@@ -1,0 +1,139 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA REVOCA SI SCRIVE SOLO DAI VERBI: IL GUARD IN a05
+#   anagrafiche.trgfn_identita_digitali_guard_revoca_dal_verbo()
+#   trg_identita_digitali_a05_guard_revoca_dal_verbo_ins_upd_dlt
+#   I rami di strada di anagrafiche.trgfn_identita_digitali_guard_revoca (il
+#   segno della revoca e la quaterna di una veste revocata, solo dal
+#   proprietario) stavano in a10, dopo i guard di valore della tabella: una
+#   scrittura diretta del segno con le date sbagliate riceveva la frase
+#   delle date (a10_date_validita). Regola di strada: a05 (D-IM-1-bis).
+#   Stesso codice, E_VESTE_REVOCA_SOLO_DAL_VERBO; il ramo esce dal guard di
+#   valore nel -17.
+#   brief-db-immutabilita-parla-per-prima §11 (giro 4a, Tid 2026-12-08).
+#   Presidio: db/pgtap/dbops/test-immutabilita-parla-per-prima-v1.sql e
+#   db/pgtap/dbops/test-immutabilita-parla-per-prima-giro-4a-v1.sql.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261207-16-create-trgfn-identita-digitali-guard-revoca-dal-verbo-mctit.yaml
+
+  - changeSet:
+      id: 20261207-16-create-trgfn-identita-digitali-guard-revoca-dal-verbo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Guard a05 di anagrafiche.identita_digitali: il segno della revoca e la quaterna di una veste revocata
+        solo dai verbi.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: 0
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc
+               WHERE oid = to_regprocedure('anagrafiche.trgfn_identita_digitali_guard_revoca_dal_verbo()')
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION anagrafiche.trgfn_identita_digitali_guard_revoca_dal_verbo()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: la revoca dell'amministratore si scrive solo dai verbi.
+              --   (1) Il segno (revocata_at, revocata_da_user_id) si scrive e si toglie
+              --       solo dal proprietario della tabella: i verbi
+              --       anagrafiche.fn_revoca_veste, anagrafiche.fn_togli_revoca_veste e il
+              --       migrate. Vale anche per il DELETE di una veste revocata.
+              --   (2) Una veste revocata non cambia credenziale, ruolo anagrafico, tipo o
+              --       azienda se non dal proprietario.
+              --   E' una regola di strada: fase a05, prima della chiave inesistente (a09)
+              --   e dei guard di valore (a10). Che sulla quaterna di una veste revocata
+              --   non ci sia una veste accesa e' un valore, e lo dice
+              --   anagrafiche.trgfn_identita_digitali_guard_revoca in a10.
+              DECLARE
+                  v_proprietario boolean;  -- risposta di una check, nessuna colonna di cui sia il riflesso
+              BEGIN
+                  v_proprietario := script.fn_is_proprietario_tabella(TG_RELID);
+                  IF v_proprietario THEN
+                      RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+                  END IF;
+
+                  IF TG_OP = 'DELETE' THEN
+                      IF num_nulls(OLD.revocata_at) = 0 THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'database', TG_NAME, 'E_VESTE_REVOCA_SOLO_DAL_VERBO',
+                              jsonb_build_object('table', TG_TABLE_NAME, 'operazione', TG_OP,
+                                                 'identita_id', OLD.id),
+                              NULL::uuid, TG_OP::text);
+                      END IF;
+                      RETURN OLD;
+                  END IF;
+
+                  -- (1) Il segno, alla nascita e in modifica.
+                  IF (TG_OP = 'INSERT'
+                      AND num_nulls(NEW.revocata_at, NEW.revocata_da_user_id) < 2)
+                     OR (TG_OP = 'UPDATE'
+                         AND (NEW.revocata_at, NEW.revocata_da_user_id)
+                             IS DISTINCT FROM (OLD.revocata_at, OLD.revocata_da_user_id))
+                  THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', TG_NAME, 'E_VESTE_REVOCA_SOLO_DAL_VERBO',
+                          jsonb_build_object('table', TG_TABLE_NAME, 'operazione', TG_OP,
+                                             'identita_id', NEW.id),
+                          NULL::uuid, TG_OP::text);
+                  END IF;
+
+                  -- (2) La quaterna di una veste revocata.
+                  IF TG_OP = 'UPDATE'
+                     AND num_nulls(OLD.revocata_at) = 0
+                     AND (NEW.auth_user_id, NEW.soggetto_ruolo_id, NEW.ruolo_applicativo, NEW.emittente_soggetto_ruolo_id)
+                         IS DISTINCT FROM (OLD.auth_user_id, OLD.soggetto_ruolo_id, OLD.ruolo_applicativo, OLD.emittente_soggetto_ruolo_id)
+                  THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', TG_NAME, 'E_VESTE_REVOCA_SOLO_DAL_VERBO',
+                          jsonb_build_object('table', TG_TABLE_NAME, 'operazione', TG_OP,
+                                             'identita_id', NEW.id,
+                                             'detail', 'cambio di coppia di una veste revocata'),
+                          NULL::uuid, TG_OP::text);
+                  END IF;
+
+                  RETURN NEW;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_identita_digitali_guard_revoca_dal_verbo() IS
+                'Guard BEFORE INSERT/UPDATE/DELETE di anagrafiche.identita_digitali, fase a05: la revoca dell''amministratore '
+                'si scrive solo dai verbi. (1) Il segno (revocata_at, revocata_da_user_id) si scrive e si toglie solo dal '
+                'proprietario della tabella, cioe'' dai verbi anagrafiche.fn_revoca_veste, anagrafiche.fn_togli_revoca_veste e '
+                'dal migrate; vale anche per il DELETE di una veste revocata. (2) Una veste revocata non cambia credenziale, '
+                'ruolo anagrafico, tipo o azienda se non dal proprietario. Codice: E_VESTE_REVOCA_SOLO_DAL_VERBO. Regola di '
+                'strada: parla prima della chiave inesistente e dei guard di valore, fra cui '
+                'anagrafiche.trgfn_identita_digitali_guard_revoca (nessuna veste accesa sulla quaterna di una revocata). '
+                'Riconosce il proprietario con script.fn_is_proprietario_tabella, senza GUC. INVOKER.';
+
+              CREATE TRIGGER trg_identita_digitali_a05_guard_revoca_dal_verbo_ins_upd_dlt
+                  BEFORE INSERT OR UPDATE OR DELETE ON anagrafiche.identita_digitali
+                  FOR EACH ROW
+                  EXECUTE FUNCTION anagrafiche.trgfn_identita_digitali_guard_revoca_dal_verbo();
+
+              COMMENT ON TRIGGER trg_identita_digitali_a05_guard_revoca_dal_verbo_ins_upd_dlt ON anagrafiche.identita_digitali IS
+                'La revoca si scrive solo dai verbi (anagrafiche.trgfn_identita_digitali_guard_revoca_dal_verbo).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER trg_identita_digitali_a05_guard_revoca_dal_verbo_ins_upd_dlt ON anagrafiche.identita_digitali;
+              DROP FUNCTION anagrafiche.trgfn_identita_digitali_guard_revoca_dal_verbo();

@@ -3,7 +3,7 @@
 -- pgTAP test per Zero ERP
 -- Test: annullare un RIPORTO confermato fa cadere il fondo che aveva creato
 --
--- Elenco test (plan 13):
+-- Elenco test (plan 14):
 --  1) Riferimenti minimi presenti, e la fattura di partenza e' sovra-incassata
 --  2) Il RIPORTO confermato ha creato il suo fondo, e nasce ASSEGNATO
 --  3) Il predicato dice SISTEMAZIONE_ATTIVA: la FK detta PRIMA che scatti
@@ -11,6 +11,8 @@
 --  5) ⚠️ Il varco non e' un'apertura: da solo, l'importo resta immutabile
 --  6) ⭐ ...e nemmeno INSIEME all'annullamento — e' l'asse delle COLONNE
 --  7) ⚠️ ...e da CONFERMATA non si torna in BOZZA
+--  7b) un atto CONFERMATO con una chiave inesistente: parla l'atto terminale
+--      (a05), prima della chiave inesistente (a09)
 --  8) ⭐ L'annullamento porta l'atto ad ANNULLATA
 --  9) ⭐ ...e il fondo cade con lui
 -- 10) ⭐ Il composito dell'esito cade INTERO
@@ -61,7 +63,7 @@ END $perm$;
 -- ⚠️ 3. VINCOLI DIFFERITI.
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(13);
+SELECT plan(14);
 
 -- ============================================================
 -- Fixture — due fatture dello stesso cliente, la prima sovra-incassata
@@ -231,6 +233,17 @@ SELECT throws_ok(
          (SELECT atto_id FROM tmp_riporto)),
   'P0001', NULL,
   '7) ⚠️ ...e da CONFERMATA non si torna in BOZZA'
+);
+
+-- 7b) L'immutabilita' parla per prima: l'atto confermato riceve una fattura
+--   di destinazione che non esiste. L'atto terminale e' in a05, la chiave
+--   inesistente in a09: risponde l'atto, col suo codice.
+SELECT is(
+  dbops.fn_pgtap_codice_errore(format(
+    $sql$UPDATE pagamenti.sistemazioni SET fattura_destinazione_id = -1 WHERE id = %s$sql$,
+    (SELECT atto_id FROM tmp_riporto))),
+  'E_SISTEMAZIONE_IMMUTABILE',
+  '7b) un atto CONFERMATO con una chiave inesistente: parla l''atto terminale (a05), prima della chiave'
 );
 
 -- ============================================================

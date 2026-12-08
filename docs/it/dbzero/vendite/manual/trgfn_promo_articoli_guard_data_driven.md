@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.trgfn_promo_articoli_guard_data_driven()`
 
+> **Ultimo aggiornamento**: 8 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
 Approfondimento tabelle:
@@ -7,6 +9,9 @@ Approfondimento tabelle:
 > [config.messaggi_errore](/dbzero/config/tabelle/messaggi_errore)
 >
 Approfondimento funzioni:
+> [vendite.fn_promo_vincoli_temporali](/dbzero/vendite/funzioni/fn_promo_vincoli_temporali) — la regola del tempo: stato, colonne ferme, date minime
+> [script.fn_capability_promo_articolo](/dbzero/script/funzioni/fn_capability_promo_articolo) — il form, che legge la stessa regola
+> [vendite.trgfn_promo_articoli_guard_campi_fermi](/dbzero/vendite/funzioni/trgfn_promo_articoli_guard_campi_fermi) — la metà dei campi fermi (promo scaduta o iniziata), che parla prima
 > [script.fn_log_and_raise_error](/dbzero/script/funzioni/fn_log_and_raise_error)
 > `script.trgfn_guard_date_validita` — il guard comune dell'ordine delle date (automazione `DATE_VALIDITA`)
 > [vendite.fn_resolve_prezzo_listino_v2](/dbzero/vendite/funzioni/fn_resolve_prezzo_listino_v2)
@@ -22,40 +27,67 @@ Linee guida:
 
 (latest review 27-04-2026)
 
-La trigger function **`vendite.trgfn_promo_articoli_guard_data_driven()`**
-applica le regole **data-driven** di immutabilita' alle promo articoli
-(STADIO 0 del resolver pricing v5):
+Le regole **data-driven** delle promo articoli (STADIO 0 del resolver
+pricing v5) sono divise fra due funzioni:
 
-* **No retroattivita'** alla creazione: una promo non puo' nascere con
-  validita' iniziale che cade nel passato o nello stesso giorno.
-* **Whitelist ristretta** sugli UPDATE quando la promo e' gia' iniziata:
-  solo descrizione, `valido_al` (>= oggi) e `meta` sono mutabili.
-* **Immutabilita' terminale** sugli UPDATE quando la promo e' scaduta:
-  nessun campo dominio puo' essere modificato.
+* **questa**, `vendite.trgfn_promo_articoli_guard_data_driven()`, tiene
+  il **valore**: le date non vanno nel passato. All'INSERT l'inizio
+  (`valido_dal`) e' dopo oggi; in UPDATE un inizio cambiato e' dopo oggi
+  e una fine (`valido_al`) cambiata non e' prima di oggi;
+* [vendite.trgfn_promo_articoli_guard_campi_fermi](/dbzero/vendite/funzioni/trgfn_promo_articoli_guard_campi_fermi)
+  tiene i **campi fermi**: su una promo scaduta nessun campo di dominio
+  cambia (**immutabilita' terminale**); su una promo iniziata cambiano
+  solo descrizione, `valido_al` e `meta` (**whitelist ristretta**).
 
-E' applicata dal trigger
+«Oggi» e' il giorno operativo, `script.fn_data_operativa()`.
+
+Le date minime non sono scritte qui: le dice
+[vendite.fn_promo_vincoli_temporali](/dbzero/vendite/funzioni/fn_promo_vincoli_temporali),
+la regola del tempo della promo, la stessa che legge la capability del
+form. Questa funzione chiede i minimi di una promo che nasce (inizio dal
+giorno dopo, fine dal giorno stesso) e li applica a ogni data che si
+scrive.
+
+Questa funzione e' applicata dal trigger
 `trg_promo_articoli_a10_guard_data_driven_ins_upd`
 (fase `_a10_`, `BEFORE INSERT OR UPDATE` `FOR EACH ROW`). Single trigger
 per INSERT + UPDATE perche' la regola "no retroattivita'" e' la stessa
 predicato (INSERT e' un caso degenere di UPDATE su promo FUTURA con OLD
-assente).
+assente). I campi fermi stanno nel trigger
+`trg_promo_articoli_a03_guard_campi_fermi_upd` (fase `_a03_`,
+`BEFORE UPDATE` `FOR EACH ROW`).
+
+---
+
+### ⭐ Chi parla prima
+
+I trigger della stessa tabella girano in ordine di nome, e la fase nel
+nome decide chi parla per primo. Il tempo non torna indietro: una promo
+iniziata non torna futura, una scaduta non torna in corso. Per questo i
+campi fermi (a03) parlano prima della chiave inesistente (a09) e dei
+guard di valore (a10), fra cui questo: chi cambia l'articolo di una promo
+scaduta, anche con un id che non esiste, riceve
+`E_PROMO_SCADUTA_IMMUTABILE`; su una promo iniziata riceve
+`E_PROMO_INIZIATA_CAMPI_RISTRETTI`.
+
+Di conseguenza questa funzione non ha bisogno di conoscere lo stato
+della promo: un inizio cambiato arriva qui solo su una promo futura,
+una fine cambiata solo su una promo non scaduta.
 
 A differenza dei guard gemelli `listini_versioni` e `contratti`, qui
 **non esiste una colonna `stato`**: lo stato della promo
 (FUTURA / INIZIATA / SCADUTA) e' **derivato dalle date**
-`valido_dal` / `valido_al` e mai persistito. Il guard ricalcola lo
-stato a runtime da `OLD.valido_dal`/`OLD.valido_al` al momento
-dell'UPDATE.
+`valido_dal` / `valido_al` e mai persistito. I campi fermi ricalcolano
+lo stato a runtime da `OLD.valido_dal`/`OLD.valido_al` al momento
+dell'UPDATE, chiedendolo alla regola del tempo.
 
 ---
 
 ### Stati derivati dalle date
 
-| Stato | Predicato | Significato |
-| --- | --- | --- |
-| FUTURA   | `CURRENT_DATE < OLD.valido_dal` | Programmata, non ancora applicata. |
-| INIZIATA | `OLD.valido_dal <= CURRENT_DATE <= OLD.valido_al` | In corso oggi: applicata dal resolver per le righe nuove. |
-| SCADUTA  | `OLD.valido_al < CURRENT_DATE` | Terminata: non piu' applicata, ma referenziata da snapshot pricing v5 storici (`commesse_attivita.promo_id`). |
+Gli stati (FUTURA, INIZIATA, SCADUTA), i loro bordi e le colonne che
+ciascuno ferma li descrive la regola,
+[vendite.fn_promo_vincoli_temporali](/dbzero/vendite/funzioni/fn_promo_vincoli_temporali).
 
 Nota: il resolver pricing
 [`vendite.fn_resolve_prezzo_listino_v2`](/dbzero/vendite/funzioni/fn_resolve_prezzo_listino_v2)
@@ -69,14 +101,14 @@ incoerente con lo snapshot pricing gia' chiuso.
 
 ### Matrice regole
 
-| Operazione | Stato (derivato OLD) | Vincolo | Errore |
-| --- | --- | --- | --- |
-| INSERT | — | `NEW.valido_dal > CURRENT_DATE` | `E_PROMO_RETROATTIVA` |
-| UPDATE | FUTURA  | tutti i campi mutabili; date solo verso il futuro (`NEW.valido_dal > today`, `NEW.valido_al >= today`) | `E_PROMO_RETROATTIVA` |
-| UPDATE | INIZIATA | solo `descrizione`, `valido_al` (>= oggi), `meta` mutabili | `E_PROMO_INIZIATA_CAMPI_RISTRETTI` |
-| UPDATE | INIZIATA | nuovo `valido_al < CURRENT_DATE` (tentativo di pre-datare la chiusura) | `E_PROMO_RETROATTIVA` |
-| UPDATE | SCADUTA  | nessun campo dominio mutabile (immutabile terminale) | `E_PROMO_SCADUTA_IMMUTABILE` |
-| UPDATE | SCADUTA  | nessun campo dominio cambia (audit-only refresh: `data_update`/`user_update`/`tx_id`) | ammesso |
+| Operazione | Stato (derivato OLD) | Vincolo | Errore | Chi lo dice |
+| --- | --- | --- | --- | --- |
+| INSERT | — | `NEW.valido_dal > oggi` | `E_PROMO_RETROATTIVA` | questa (a10) |
+| UPDATE | SCADUTA  | nessun campo dominio mutabile (immutabile terminale) | `E_PROMO_SCADUTA_IMMUTABILE` | campi fermi (a03) |
+| UPDATE | SCADUTA  | nessun campo dominio cambia (audit-only refresh: `data_update`/`user_update`/`tx_id`) | ammesso | campi fermi (a03) |
+| UPDATE | INIZIATA | solo `descrizione`, `valido_al`, `meta` mutabili | `E_PROMO_INIZIATA_CAMPI_RISTRETTI` | campi fermi (a03) |
+| UPDATE | non scaduta | nuovo `valido_al < oggi` (tentativo di pre-datare la chiusura) | `E_PROMO_RETROATTIVA` | questa (a10) |
+| UPDATE | FUTURA  | tutti i campi mutabili; nuovo `valido_dal > oggi` | `E_PROMO_RETROATTIVA` | questa (a10) |
 
 > Nota INIZIATA: l'unica via per "anticipare la chiusura" di una promo
 > in corso e' impostare `valido_al = oggi`. Il giorno dopo la promo
@@ -87,39 +119,30 @@ incoerente con lo snapshot pricing gia' chiuso.
 
 ### Logica operativa
 
-1. **Dispatch su `TG_OP`**:
-   * `INSERT`: verifica `NEW.valido_dal > CURRENT_DATE`. Il vincolo
-     `valido_al >= valido_dal` lo verifica il guard comune delle date
-     (`script.trgfn_guard_date_validita`, automazione `DATE_VALIDITA`),
-     e sotto di lui la colonna generata `validita`; non serve ripeterlo
-     nel guard.
-   * `UPDATE`: stato derivato da `OLD.valido_dal`/`OLD.valido_al`,
-     poi dispatch sui tre rami.
+Prima, in a03, i campi fermi: li descrive la pagina di
+[vendite.trgfn_promo_articoli_guard_campi_fermi](/dbzero/vendite/funzioni/trgfn_promo_articoli_guard_campi_fermi).
 
-2. **SCADUTA**: confronto a tupla `IS DISTINCT FROM` su 10 colonne
-   dominio (`codice`, `descrizione`, `articolo_id`, `uom_id`,
-   `tipo_variazione`, `valore_variazione`, `valido_dal`, `valido_al`,
-   `attivo`, `meta`). Le colonne audit (`data_update`, `user_update`,
-   `tx_id`) **non** rientrano nel confronto: i loro trigger di sistema
-   non costituiscono UPDATE applicativo e non devono essere bloccati.
+Poi, in a10, questa funzione, che non deriva lo stato. Le date minime
+le chiede alla regola del tempo, per una promo che nasce:
 
-3. **INIZIATA**: whitelist diretta. Si rifiuta la mutazione di
-   `codice`, `articolo_id`, `uom_id`, `tipo_variazione`,
-   `valore_variazione`, `valido_dal`, `attivo`. Si ammette mutazione di
-   `descrizione`, `meta`, `valido_al` (con vincolo `>= CURRENT_DATE`).
+1. **`INSERT`**: l'inizio non e' prima del minimo (il giorno dopo oggi). Il vincolo
+   `valido_al >= valido_dal` lo verifica il guard comune delle date
+   (`script.trgfn_guard_date_validita`, automazione `DATE_VALIDITA`),
+   e sotto di lui la colonna generata `validita`; non serve ripeterlo
+   nel guard.
 
-4. **FUTURA**: tutti i campi mutabili. Le sole regole sono
-   `NEW.valido_dal > CURRENT_DATE` (se cambia) e
-   `NEW.valido_al >= CURRENT_DATE` (se cambia). Confronti `IS DISTINCT
+2. **`UPDATE`**: un `valido_dal` cambiato non e' prima del minimo
+   dell'inizio (domani), un `valido_al` cambiato non e' prima del
+   minimo della fine (oggi). Confronti `IS DISTINCT
    FROM` evitano falsi positivi su no-op.
 
-5. Su violazione: `script.fn_log_and_raise_error` con codice + contesto
-   JSONB (`promo_id`, `codice`, `valido_dal`/`valido_al`, `oggi`) e tre
-   placeholder `%s` per il template messaggio (vedi
+3. Su violazione: `script.fn_log_and_raise_error` con codice + contesto
+   JSONB e tre placeholder `%s` per il template messaggio (vedi
    [config.messaggi_errore](/dbzero/config/tabelle/messaggi_errore) id
-   394/395/396).
+   394/395/396). Nel contesto di `E_PROMO_RETROATTIVA` il campo `op`
+   vale `INSERT` o `UPDATE`.
 
-Il trigger e' **senza clausola `WHEN`**: scatta su ogni INSERT/UPDATE.
+I due trigger sono **senza clausola `WHEN`**: scattano su ogni INSERT/UPDATE.
 La protezione contro falsi positivi su no-op e' interna alla funzione
 (confronti `IS DISTINCT FROM`), permettendo cosi' di lasciar passare
 gli UPDATE applicativi che toccano solo le colonne audit.
@@ -128,11 +151,11 @@ gli UPDATE applicativi che toccano solo le colonne audit.
 
 ### Errori sollevati
 
-| Codice | Contesto | Quando |
-| --- | --- | --- |
-| `E_PROMO_RETROATTIVA` | `op`, `campo`, `valore`, `oggi`. Tre `%s` nel template (`config.messaggi_errore` id 394). | INSERT con `valido_dal <= today`; UPDATE FUTURA/INIZIATA con date verso il passato. |
-| `E_PROMO_INIZIATA_CAMPI_RISTRETTI` | `promo_id`, `codice`, `valido_dal`, `oggi`. Tre `%s` nel template (id 395). | UPDATE su INIZIATA che tocca campi fuori whitelist. |
-| `E_PROMO_SCADUTA_IMMUTABILE` | `promo_id`, `codice`, `valido_al`, `oggi`. Tre `%s` nel template (id 396). | UPDATE su SCADUTA con almeno una colonna dominio modificata. |
+| Codice | Contesto | Quando | Chi lo dice |
+| --- | --- | --- | --- |
+| `E_PROMO_RETROATTIVA` | `op` (`INSERT` o `UPDATE`), `campo`, `valore`, `oggi`. Tre `%s` nel template (`config.messaggi_errore` id 394). | INSERT con `valido_dal <= oggi`; UPDATE con un `valido_dal` cambiato `<= oggi` o un `valido_al` cambiato `< oggi`. | questa (a10) |
+| `E_PROMO_INIZIATA_CAMPI_RISTRETTI` | `promo_id`, `codice`, `valido_dal`, `oggi`. Tre `%s` nel template (id 395). | UPDATE su INIZIATA che tocca campi fuori whitelist. | campi fermi (a03) |
+| `E_PROMO_SCADUTA_IMMUTABILE` | `promo_id`, `codice`, `valido_al`, `oggi`. Tre `%s` nel template (id 396). | UPDATE su SCADUTA con almeno una colonna dominio modificata. | campi fermi (a03) |
 
 Tutti e tre i codici sono mappati lato backend in
 `apps.core.services.error_policies`:
@@ -196,6 +219,16 @@ UPDATE vendite.promo_articoli
 -- ok (rimane in INIZIATA fino a fine giornata; passa in SCADUTA dal giorno successivo)
 ```
 
+**5-bis) Articolo inesistente su promo SCADUTA (bloccato dai campi fermi):**
+
+```sql
+UPDATE vendite.promo_articoli
+   SET articolo_id = -1
+ WHERE id = 42;  -- promo SCADUTA
+-- ERROR:  P0001 — E_PROMO_SCADUTA_IMMUTABILE: i campi fermi (a03) parlano
+-- prima della chiave inesistente (a09).
+```
+
 **6) UPDATE su promo SCADUTA (bloccato):**
 
 ```sql
@@ -239,14 +272,45 @@ applicativo del modello v5.
 
 ### Note operative
 
+* **Due metà, due fasi**: i campi fermi (a03) dicono cio' che lo stato
+  vieta, questa funzione (a10) il valore delle date. Lo stato lo
+  conoscono solo i campi fermi, e lo chiedono alla regola del tempo.
+* **Una regola, tre lettori**: lo stato, le colonne ferme e le date
+  minime li dice `vendite.fn_promo_vincoli_temporali`; la leggono i due
+  guard e la capability del form, che propone cio' che il guard accetta
+  (linee-guida-sql §12.2).
 * **Single trigger per INSERT + UPDATE**: dispatch via `TG_OP`. Pattern
   diverso dai gemelli listini-versioni/contratti che usano
   `BEFORE UPDATE OF stato` perche' qui non c'e' colonna stato e la
   regola e' la stessa per le due operazioni.
 * **Defense-in-depth**: il backend `apps.vendite.services.promo_articoli_service.PromoArticoliService` applica le stesse regole a livello applicativo. Il guard DB garantisce uniformita' anche per UPDATE diretti SQL e script di manutenzione.
-* **Audit-safe**: il confronto su SCADUTA esclude `data_update`/`user_update`/`tx_id`. Gli UPDATE che toccano solo audit (es. dovuti al trigger `dbops.trgfn_tx_id_managed`) non vengono bloccati.
 * **Nessuna clausola `WHEN`** sul trigger: la protezione contro falsi positivi e' interna alla fn (`IS DISTINCT FROM` per ogni colonna confrontata).
 * **Pattern data-driven puro**: e' la variante "senza colonna stato" del pattern documentato in [linee-guida-sql §7c](/linee-guida-sql). I gemelli VARCHAR/FK trattano stato esplicito + finestra; qui la finestra **e'** lo stato.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-promo-articoli-guard-data-driven-v1.sql` — le
+  regole delle due metà; i test 5b e 10b: un articolo inesistente su una
+  promo SCADUTA o INIZIATA riceve il rifiuto dei campi fermi, che
+  parlano prima della chiave inesistente.
+* `db/pgtap/vendite/test-promo-vincoli-temporali-v1.sql` — la regola del
+  tempo e i suoi tre lettori: la data minima dell'inizio (domani) passa
+  su una promo futura.
+
+---
+
+### Note di migrazione
+
+* 2026-12-08 — la funzione si divide in due: lo stato SCADUTA e
+  INIZIATA passa a `vendite.trgfn_promo_articoli_guard_campi_fermi` (a03),
+  qui restano le date nel passato (a10), senza derivare lo stato. Il
+  campo `op` del contesto di `E_PROMO_RETROATTIVA` vale sempre `UPDATE`
+  in modifica.
+* 2026-12-08 — le date minime le dice `vendite.fn_promo_vincoli_temporali`
+  (la regola del tempo, condivisa con la capability del form): stesso
+  esito, stessi codici.
 
 ---
 

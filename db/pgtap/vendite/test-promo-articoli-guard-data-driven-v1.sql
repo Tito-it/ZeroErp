@@ -17,17 +17,20 @@
 --           INIZIATA solo descrizione/valido_al(>=today)/meta
 --           SCADUTA  immutabile (nessun campo dominio mutabile)
 --
--- Indice test (1..18):
+-- Indice test (1..20):
 --   1)  INSERT con valido_dal = oggi -> E_PROMO_RETROATTIVA
 --   2)  INSERT con valido_dal = ieri -> E_PROMO_RETROATTIVA
 --   3)  INSERT con valido_dal = domani -> ammesso
 --   4)  UPDATE descrizione su SCADUTA -> E_PROMO_SCADUTA_IMMUTABILE
 --   5)  UPDATE valido_al su SCADUTA -> E_PROMO_SCADUTA_IMMUTABILE
+--   5b) UPDATE articolo inesistente su SCADUTA -> E_PROMO_SCADUTA_IMMUTABILE
+--       (a03 parla prima della chiave inesistente, a09)
 --   6)  UPDATE no-op (no campo dominio cambia) su SCADUTA -> ammesso
 --   7)  UPDATE descrizione su INIZIATA -> ammesso
 --   8)  UPDATE valido_al > oggi su INIZIATA -> ammesso
 --   9)  UPDATE valido_al < oggi su INIZIATA -> E_PROMO_RETROATTIVA
 --   10) UPDATE tipo_variazione su INIZIATA -> E_PROMO_INIZIATA_CAMPI_RISTRETTI
+--   10b) UPDATE articolo inesistente su INIZIATA -> E_PROMO_INIZIATA_CAMPI_RISTRETTI
 --   11) UPDATE valore_variazione su INIZIATA -> E_PROMO_INIZIATA_CAMPI_RISTRETTI
 --   12) UPDATE valido_dal su INIZIATA -> E_PROMO_INIZIATA_CAMPI_RISTRETTI
 --   13) UPDATE attivo=false su INIZIATA -> E_PROMO_INIZIATA_CAMPI_RISTRETTI
@@ -53,7 +56,7 @@ BEGIN;
 -- Brief: brief-db-pgtap-runner-rls-baseline §8.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(18);
+SELECT plan(20);
 
 -- ============================================================
 -- Setup fixture
@@ -190,6 +193,20 @@ SELECT throws_ok(
 );
 
 -- ============================================================
+-- 5b) L'immutabilita' parla per prima: SCADUTA con un articolo che non
+--     esiste. I campi fermi sono in a03, la chiave inesistente in a09:
+--     risponde la promo scaduta, col suo codice.
+-- ============================================================
+SELECT is(
+    dbops.fn_pgtap_codice_errore(
+        $$UPDATE vendite.promo_articoli
+             SET articolo_id = '00000000-0000-0000-0000-000000000001'::uuid
+           WHERE codice = 'PGTAP_PROMO_GD_SCAD'$$),
+    'E_PROMO_SCADUTA_IMMUTABILE',
+    '5b. SCADUTA con un articolo inesistente: parla la promo scaduta (a03), prima della chiave'
+);
+
+-- ============================================================
 -- 6) UPDATE no-op su SCADUTA -> ammesso
 --    Riassegna campi a se stessi: nessun campo dominio cambia,
 --    il guard SCADUTA lascia passare.
@@ -243,6 +260,19 @@ SELECT throws_ok(
     'P0001',
     NULL,
     'UPDATE tipo_variazione su INIZIATA fuori whitelist'
+);
+
+-- ============================================================
+-- 10b) Lo stesso per INIZIATA: l'articolo e' fra i campi fermi, e parla
+--      prima della chiave inesistente.
+-- ============================================================
+SELECT is(
+    dbops.fn_pgtap_codice_errore(
+        $$UPDATE vendite.promo_articoli
+             SET articolo_id = '00000000-0000-0000-0000-000000000001'::uuid
+           WHERE codice = 'PGTAP_PROMO_GD_INI'$$),
+    'E_PROMO_INIZIATA_CAMPI_RISTRETTI',
+    '10b. INIZIATA con un articolo inesistente: parlano i campi fermi (a03), prima della chiave'
 );
 
 -- ============================================================

@@ -1,0 +1,99 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA REGOLA DEL TEMPO DI UNA PROMO IN UNA SEDE SOLA
+#   vendite.fn_promo_vincoli_temporali(date, date, date)
+#   Lo stato temporale (FUTURA, INIZIATA, SCADUTA), le colonne che quello
+#   stato ferma e le date minime erano scritti tre volte:
+#   vendite.trgfn_promo_articoli_guard_campi_fermi (a03, i campi fermi),
+#   vendite.trgfn_promo_articoli_guard_data_driven (a10, le date nel
+#   passato) e script.fn_capability_promo_articolo (il form). Capability e
+#   guard leggono la stessa regola (linee-guida-sql §12.2 punto 1): si
+#   estrae, e le tre copie la leggono (-29, -30, -31).
+#   brief-db-immutabilita-parla-per-prima §11.10, V5 (Tid 2026-12-08).
+#   Presidio: db/pgtap/vendite/test-promo-vincoli-temporali-v1.sql.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261207-28-create-fn-promo-vincoli-temporali-mctit.yaml
+
+  - changeSet:
+      id: 20261207-28-create-fn-promo-vincoli-temporali
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.fn_promo_vincoli_temporali: lo stato temporale di una promo, le colonne ferme e le date minime,
+        in una sede sola.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: 0
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc
+               WHERE oid = to_regprocedure('vendite.fn_promo_vincoli_temporali(date,date,date)')
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION vendite.fn_promo_vincoli_temporali(
+                  p_valido_dal vendite.promo_articoli.valido_dal%TYPE,
+                  p_valido_al  vendite.promo_articoli.valido_al%TYPE,
+                  p_oggi       vendite.promo_articoli.valido_dal%TYPE)
+              -- stato_temporale e colonne_ferme: esiti calcolati, nessuna colonna
+              -- di cui siano il riflesso; le date minime sono date della promo.
+              RETURNS TABLE(
+                  stato_temporale text,
+                  colonne_ferme   text[],
+                  min_valido_dal  vendite.promo_articoli.valido_dal%TYPE,
+                  min_valido_al   vendite.promo_articoli.valido_al%TYPE)
+              LANGUAGE sql
+              IMMUTABLE
+              PARALLEL SAFE
+              AS $fn$
+                  -- Lo stato lo dicono le date contro il giorno: senza date e' una
+                  -- promo che nasce, cioe' FUTURA. Le date minime valgono per una
+                  -- data che si puo' ancora scrivere: l'inizio dopo oggi, la fine
+                  -- non prima di oggi; su una colonna ferma non c'e' minimo.
+                  SELECT s.stato,
+                         CASE s.stato
+                             WHEN 'FUTURA'   THEN ARRAY[]::text[]
+                             WHEN 'INIZIATA' THEN ARRAY['codice', 'articolo_id', 'uom_id', 'tipo_variazione',
+                                                        'valore_variazione', 'valido_dal', 'attivo']::text[]
+                             ELSE                 ARRAY['codice', 'descrizione', 'articolo_id', 'uom_id',
+                                                        'tipo_variazione', 'valore_variazione', 'valido_dal',
+                                                        'valido_al', 'attivo', 'meta']::text[]
+                         END,
+                         CASE WHEN s.stato = 'FUTURA' THEN p_oggi + 1 END,
+                         CASE WHEN s.stato <> 'SCADUTA' THEN p_oggi END
+                    FROM (SELECT CASE
+                                     WHEN p_valido_dal IS NULL OR p_oggi < p_valido_dal THEN 'FUTURA'
+                                     WHEN p_valido_al < p_oggi                          THEN 'SCADUTA'
+                                     ELSE                                                    'INIZIATA'
+                                 END AS stato) s;
+              $fn$;
+
+              COMMENT ON FUNCTION vendite.fn_promo_vincoli_temporali(date, date, date) IS
+                'La regola del tempo di una promo articolo, in una sede sola. Dalle date della promo contro il giorno '
+                '(script.fn_data_operativa, passato da chi chiama) rende lo stato temporale: FUTURA prima dell''inizio, '
+                'o senza date (la promo che nasce); SCADUTA dopo la fine; INIZIATA in mezzo. Con lo stato, le colonne che '
+                'non cambiano piu'' (FUTURA nessuna; INIZIATA tutte tranne descrizione, fine e meta; SCADUTA ogni colonna '
+                'di dominio) e le date minime di una data che si puo'' ancora scrivere: l''inizio dal giorno dopo, la fine '
+                'dal giorno stesso; vuote sulla colonna ferma. La leggono il guard dei campi fermi '
+                '(vendite.trgfn_promo_articoli_guard_campi_fermi), quello delle date nel passato '
+                '(vendite.trgfn_promo_articoli_guard_data_driven) e la capability del form '
+                '(script.fn_capability_promo_articolo): il form propone cio'' che il guard accetta.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION vendite.fn_promo_vincoli_temporali(date, date, date);

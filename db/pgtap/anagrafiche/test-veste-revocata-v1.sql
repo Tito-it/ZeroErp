@@ -21,8 +21,10 @@
 -- Elenco test (plan 24):
 --   La forma
 --    1) le due colonne e il CHECK esistono
---    2) i verbi sono SECURITY DEFINER col search_path fissato; il guard e'
---       montato su INSERT, UPDATE e DELETE
+--    2) i verbi sono SECURITY DEFINER col search_path fissato; i due guard
+--       (la strada in a05, la quaterna revocata in a10, giro 4a
+--       dell'immutabilita') sono montati: il primo su INSERT, UPDATE e DELETE,
+--       il secondo su INSERT e UPDATE
 --    3) i tre codici nuovi sono a catalogo con la classe giusta
 --   Il segno si scrive solo dai verbi
 --    4) l'app che scrive revocata_at da se' -> permesso negato (42501): dal
@@ -177,18 +179,27 @@ SELECT is(
                       FROM pg_proc p
                      WHERE p.oid IN ('anagrafiche.fn_revoca_veste'::regproc,
                                      'anagrafiche.fn_togli_revoca_veste'::regproc)),
-                   (SELECT t.tgtype & (4 | 8 | 16) = (4 | 8 | 16)
+                   -- la strada (il segno, la quaterna della revocata) su INSERT, UPDATE e DELETE;
+                   -- la quaterna senza veste accesa su INSERT e UPDATE
+                   (SELECT bool_and(CASE t.tgfoid
+                                        WHEN 'anagrafiche.trgfn_identita_digitali_guard_revoca_dal_verbo'::regproc
+                                        THEN t.tgtype & (4 | 8 | 16) = (4 | 8 | 16)
+                                        ELSE t.tgtype & (4 | 8 | 16) = (4 | 16)
+                                    END)
+                           AND count(*) = 2
                       FROM pg_trigger t
                      WHERE t.tgrelid = 'anagrafiche.identita_digitali'::regclass
-                       AND t.tgfoid  = 'anagrafiche.trgfn_identita_digitali_guard_revoca'::regproc
+                       AND t.tgfoid IN ('anagrafiche.trgfn_identita_digitali_guard_revoca'::regproc,
+                                        'anagrafiche.trgfn_identita_digitali_guard_revoca_dal_verbo'::regproc)
                        AND NOT t.tgisinternal),
-                   (SELECT t.tgtype & 2 = 2
+                   (SELECT bool_and(t.tgtype & 2 = 2)
                       FROM pg_trigger t
                      WHERE t.tgrelid = 'anagrafiche.identita_digitali'::regclass
-                       AND t.tgfoid  = 'anagrafiche.trgfn_identita_digitali_guard_revoca'::regproc
+                       AND t.tgfoid IN ('anagrafiche.trgfn_identita_digitali_guard_revoca'::regproc,
+                                        'anagrafiche.trgfn_identita_digitali_guard_revoca_dal_verbo'::regproc)
                        AND NOT t.tgisinternal))),
     't|t|t',
-    '2) i verbi sono DEFINER con search_path fissato; il guard e'' BEFORE su INSERT, UPDATE e DELETE');
+    '2) i verbi sono DEFINER con search_path fissato; i due guard sono BEFORE: la strada (a05) su INSERT, UPDATE e DELETE, la quaterna revocata (a10) su INSERT e UPDATE');
 
 SELECT is(
     (SELECT string_agg(codice || '=' || classe, ' | ' ORDER BY codice COLLATE "C")

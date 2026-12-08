@@ -27,7 +27,7 @@
 --     o un'istanza diventa fittizia (i movimenti 2-4);
 --   - la disdetta chiude anche un sospeso (C-6).
 --
--- Elenco test (plan 29):
+-- Elenco test (plan 30):
 --    0) PRECONDIZIONI: due utility senza PDP, tre aziende, la predefinita sulla terza
 --    1) C1 AT dal giorno -30 sul BA1 -> vive
 --    2) fn_clienti_stessa_chiave restituisce C1 col codice del BA1
@@ -47,6 +47,8 @@
 --   16) l'istanza di C6 punta a quella di C1 (C-9)
 --   17) * C1 CH -> AT -> E_CLIENTE_STATO_TRANSIZIONE_INVALIDA
 --   18) * C1 cambia la data di chiusura -> E_CLIENTE_DATA_CHIUSURA_IMMUTABILE
+--  18b) * e con uno stato inesistente nella stessa scrittura: parla ancora la
+--       data ferma (a03), prima della chiave inesistente (a09)
 --   19) C1 CH -> CF, stessa data -> vive
 --   20) * C1 CF -> CH -> E_CLIENTE_STATO_TRANSIZIONE_INVALIDA
 --   21) * il PR del test 6 si attiva mentre C6 e' attivo -> E_CLIENTE_STESSA_CHIAVE
@@ -78,7 +80,7 @@ BEGIN;
 --   (azienda e operatore propri): i BA della fixture nascono collegati a quella
 --   azienda (trigger z90).
 
-SELECT plan(29);
+SELECT plan(30);
 
 -- La frase dell'errore. NULL se non solleva.
 CREATE OR REPLACE FUNCTION pg_temp.frase(p_sql text) RETURNS text
@@ -314,6 +316,14 @@ SELECT is(dbops.fn_pgtap_codice_errore(format(
     'UPDATE anagrafiche.clienti SET data_chiusura = script.fn_data_operativa() + 5 WHERE id = %s',
     pg_temp.cid('c1'))),
     'E_CLIENTE_DATA_CHIUSURA_IMMUTABILE', '18. Un chiuso cambia la data di chiusura: E_CLIENTE_DATA_CHIUSURA_IMMUTABILE');
+
+-- 18b) L'immutabilita' parla per prima: la stessa scrittura porta anche uno
+--   stato che non esiste. La data ferma e' in a03, la chiave inesistente in
+--   a09, gli stati e le date in a10: risponde la data.
+SELECT is(dbops.fn_pgtap_codice_errore(format(
+    'UPDATE anagrafiche.clienti SET data_chiusura = script.fn_data_operativa() + 5, stato_cliente_id = -1 WHERE id = %s',
+    pg_temp.cid('c1'))),
+    'E_CLIENTE_DATA_CHIUSURA_IMMUTABILE', '18b. Data di chiusura e stato inesistente insieme: parla la data ferma (a03), prima della chiave');
 
 SELECT is(dbops.fn_pgtap_codice_errore(format(
     'UPDATE anagrafiche.clienti SET stato_cliente_id = pg_temp.stato(''CF'') WHERE id = %s',

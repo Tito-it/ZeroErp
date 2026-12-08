@@ -1,8 +1,10 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_is_proprietario_tabella()`
 
+> **Ultimo aggiornamento**: 8 dicembre 2026
+
 > 👀 **Vedi anche**
 >
-> **Chi la chiama:** [magazzino.trgfn_documento_interno_guard_transizione](/dbzero/magazzino/funzioni/trgfn_documento_interno_guard_transizione) · [magazzino.trgfn_documento_interno_righe_guard_testata](/dbzero/magazzino/funzioni/trgfn_documento_interno_righe_guard_testata) · [ui.trgfn_lista_definizione_guard_dichiarazioni](/dbzero/ui/funzioni/trgfn_lista_definizione_guard_dichiarazioni)
+> **Chi la chiama:** [magazzino.trgfn_documento_interno_guard_stato_strada](/dbzero/magazzino/funzioni/trgfn_documento_interno_guard_stato_strada) · [magazzino.trgfn_documento_interno_righe_guard_testata](/dbzero/magazzino/funzioni/trgfn_documento_interno_righe_guard_testata) · [ui.trgfn_lista_definizione_guard_dichiarazioni](/dbzero/ui/funzioni/trgfn_lista_definizione_guard_dichiarazioni)
 >
 > **I guard che chiedono chi agisce (non chi esegue):** [script.fn_guard_azione](/dbzero/script/funzioni/fn_guard_azione) · [script.fn_guard_super_admin](/dbzero/script/funzioni/fn_guard_super_admin)
 

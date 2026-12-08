@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pagamenti.sistemazioni`
 
-> **Ultimo aggiornamento**: 3 novembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -18,7 +18,8 @@
 >
 > * [pagamenti.fn_conferma_sistemazione](/dbzero/pagamenti/funzioni/fn_conferma_sistemazione) — il verbo che trasforma l'atto in un fatto
 > * [pagamenti.fn_annulla_sistemazione](/dbzero/pagamenti/funzioni/fn_annulla_sistemazione) — il verbo che scarta l'atto lasciandolo a registro
-> * [pagamenti.trgfn_sistemazioni_guard_transizione](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_transizione) — il percorso degli stati
+> * [pagamenti.trgfn_sistemazioni_guard_atto_terminale](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_atto_terminale) — l'atto terminale non si modifica, salvo il varco del riporto
+> * [pagamenti.trgfn_sistemazioni_guard_transizione](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_transizione) — il percorso degli stati da `BOZZA`
 > * [pagamenti.trgfn_sistemazioni_guard_dati](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_dati) — la coerenza dell'atto con i documenti che nomina
 >
 > Guide:
@@ -64,11 +65,12 @@ si torna perché **il denaro si è già mosso**, e la correzione è una sistemaz
 correzione guidata sulla distinta. È la stessa regola della distinta contabile chiusa.
 L'unico varco è `CONFERMATA → ANNULLATA` sul solo `RIPORTO`, che fa cadere il fondo insieme
 all'atto: lo descrive
-[trgfn_sistemazioni_guard_transizione](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_transizione).
+[trgfn_sistemazioni_guard_atto_terminale](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_atto_terminale), che parla prima dei
+controlli di valore.
 
 ⛔ **Non c'è una tabella-matrice** come per le contabili, e non è una dimenticanza: tre stati e
 pochi passaggi sarebbero righe che nessuno interroga, e le azioni del frontend **sono i due
-verbi**. La regola vive nel guard di transizione, e il codice errore la nomina per esteso
+verbi**. La regola vive nei due guard dell'atto, e il codice errore la nomina per esteso
 perché chi la cerca nei dati non la trova.
 
 ---

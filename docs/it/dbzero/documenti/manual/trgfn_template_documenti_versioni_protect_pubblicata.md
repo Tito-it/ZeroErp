@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `documenti.trgfn_template_documenti_versioni_protect_pubblicata`
 
-> **Ultimo aggiornamento**: 24 novembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -17,7 +17,8 @@
 >
 > * [documenti.fn_pubblica_template_documento_versione](/dbzero/documenti/funzioni/fn_pubblica_template_documento_versione) — il verbo che porta una versione fuori bozza e chiude la precedente
 > * [documenti.trgfn_template_documenti_versioni_block_delete](/dbzero/documenti/funzioni/trgfn_template_documenti_versioni_block_delete) — quali versioni si cancellano
-> * [documenti.trgfn_template_documenti_versioni_guard_derivata_da](/dbzero/documenti/funzioni/trgfn_template_documenti_versioni_guard_derivata_da) — l'origine di una copia, che ha il suo guard
+> * [documenti.trgfn_template_documenti_versioni_guard_derivata_da](/dbzero/documenti/funzioni/trgfn_template_documenti_versioni_guard_derivata_da) — il valore dell'origine di una copia, giudicato dopo (a10)
+> * [script.fn_colonne_fuori_confronto](/dbzero/script/funzioni/fn_colonne_fuori_confronto) — le colonne d'automazione che la chiusura non confronta
 > * [script.fn_is_proprietario_tabella](/dbzero/script/funzioni/fn_is_proprietario_tabella) — il proprietario: la seconda condizione della porta
 > * [dbops.fn_sessione_del_migratore](/dbzero/dbops/funzioni/fn_sessione_del_migratore) — la sessione del migratore: il seed
 > * [script.fn_log_and_raise_error](/dbzero/script/funzioni/fn_log_and_raise_error) — la registrazione dell'errore
@@ -36,7 +37,8 @@ tre regole:
 1. una versione **nasce in bozza**;
 2. **esce dalla bozza solo pubblicandosi**;
 3. **fuori bozza non si modifica**, pubblicata o obsoleta: il contenuto, la pagina, le date, la forma
-   dei dati, il modello, il numero e lo stato restano quelli della pubblicazione.
+   dei dati, il modello, il numero, l'origine della copia e lo stato restano quelli della pubblicazione. La sola chiusura
+   ammessa cambia stato e data di fine, e nient'altro.
 
 È montata `BEFORE INSERT OR UPDATE OF` quelle colonne su `documenti.template_documenti_versioni`,
 in fase `a05`.
@@ -77,8 +79,12 @@ Lo stato fa parte dell'elenco: fuori bozza non torna indietro. Senza questa rego
 versione pubblicata in bozza la renderebbe di nuovo modificabile in tutto. La forma dei dati ne fa
 parte perché la controlla la pubblicazione: cambiarla dopo aggirerebbe il controllo.
 
-Fuori dall'elenco: `titolo`, `meta`, `attivo`, l'origine della copia (ha il suo guard) e le colonne
-d'audit. Per cambiare il layout si crea una bozza nuova e la si pubblica.
+Fuori dall'elenco del montaggio: `titolo`, `meta`, `attivo` e le colonne d'audit, che fuori dalla
+chiusura restano correggibili. L'origine della copia (`derivata_da_versione_id`) è nell'elenco: che
+non cambi fuori bozza lo dice questa funzione, in a05; il valore dell'origine lo giudica
+dopo, in a10,
+[trgfn_template_documenti_versioni_guard_derivata_da](/dbzero/documenti/funzioni/trgfn_template_documenti_versioni_guard_derivata_da).
+Per cambiare il layout si crea una bozza nuova e la si pubblica.
 
 Il trigger scatta anche quando la colonna è riscritta con lo stesso valore: un salvataggio che
 riscrive tutta la riga di una versione fuori bozza è rifiutato. Nessun altro trigger `BEFORE` della
@@ -91,7 +97,17 @@ valgono tutte insieme:
 * la porta del verbo è aperta;
 * lo stato va da `PUBBLICATA` a `OBSOLETA`;
 * la data di fine diventa una data, uguale o precedente a quella di prima: la validità si accorcia;
-* ogni altra colonna protetta resta com'era.
+* **ogni altra colonna** resta com'era, non solo quelle dell'elenco: anche `titolo`, `meta`,
+  `attivo` e l'origine della copia.
+
+⭐ Il confronto è per **complemento**: si tolgono dalla riga lo stato, la data di fine e le colonne
+d'automazione
+([script.fn_colonne_fuori_confronto](/dbzero/script/funzioni/fn_colonne_fuori_confronto): audit,
+`tx_id`, generate), e quello che resta deve essere identico prima e dopo. Non si elencano le colonne
+ferme ma quelle che la chiusura cambia: così una colonna nuova sulla tabella nasce **ferma** invece di
+diventare modificabile in silenzio dentro il verbo. La guida lo dice in una frase: una versione
+pubblicata non cambia più, nemmeno quando diventa obsoleta. Il verbo scrive solo stato e data di fine,
+quindi per lui non cambia niente.
 
 Una versione già obsoleta non si chiude di nuovo.
 
@@ -116,8 +132,10 @@ come migratore è il software.
 La fase è `a05`: è un'immutabilità, e parla prima della validità del valore nuovo. Fra gli `a10`
 della tabella c'è il guard comune delle date: su una versione pubblicata con le date invertite, la
 frase è quella dell'immutabilità, non «la data di fine è inferiore alla data di inizio», che
-manderebbe a correggere una data che non si può cambiare. Il guard di sola lettura dello standard
-(`a05_guard_standard`) viene prima: dall'applicazione, su uno standard, non si scrive niente.
+manderebbe a correggere una data che non si può cambiare. Fra gli `a10` c'è anche il guard del valore
+dell'origine di una copia (`a10_guard_derivata_da`): su una versione fuori bozza parla prima
+l'immutabilità. Il guard di sola lettura dello standard (`a05_guard_standard`) viene prima:
+dall'applicazione, su uno standard, non si scrive niente.
 
 ---
 
@@ -144,6 +162,10 @@ manderebbe a correggere una data che non si può cambiare. Il guard di sola lett
   chiusura; la pubblicazione chiude come deve.
 * `db/pgtap/documenti/test-documenti-template-versioni.sql` — corpo, data di inizio e forma dei dati
   di una pubblicata non cambiano; `meta` sì.
+* `db/pgtap/dbops/test-immutabilita-parla-per-prima-giro-4a-v1.sql` — la chiusura per complemento:
+  a porta aperta, la chiusura con il titolo cambiato è rifiutata (test 1); la chiusura sola passa,
+  con le colonne d'automazione fuori dal confronto (test 2); la versione diventa obsoleta col titolo
+  di prima (test 3).
 * `db/pgtap/documenti/test-porta-pubblicazione-template-v1.sql` — come app: l'app non apre la porta,
   né con la GUC accesa né con l'id del modello, per pubblicare o per chiudere; il verbo con
   l'azione la apre per le sue due scritture e lascia la GUC vuota.
@@ -154,6 +176,11 @@ manderebbe a correggere una data che non si può cambiare. Il guard di sola lett
 
 ### Note di migrazione
 
+* 2026-12-08 — la chiusura a porta aperta si confronta per complemento: cambiano solo stato e data di
+  fine, più le colonne d'automazione. Fino ad allora il confronto era un elenco di colonne ferme, e
+  `titolo`, `meta`, `attivo` e l'origine della copia potevano cambiare dentro il verbo. L'origine
+  entra nell'elenco del montaggio: un `UPDATE` della sola origine di una versione fuori bozza la fa
+  scattare.
 * 2026-05-01 — nasce il guard, sulle sole versioni pubblicate.
 * 2026-09-30 — la forma dei dati entra fra le colonne protette.
 * 2026-11-14 — protegge anche le obsolete, e lo stato entra nell'elenco: fino ad allora un UPDATE

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pratiche.trgfn_template_flussi_guard_immutabile`
 
-> **Ultimo aggiornamento**: 2 dicembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -14,7 +14,8 @@
 > * [pratiche.fn_check_definizione_struttura_bloccata](/dbzero/pratiche/funzioni/fn_check_definizione_struttura_bloccata) — il predicato per inserimento e modifica
 > * [pratiche.fn_check_definizione_congelata](/dbzero/pratiche/funzioni/fn_check_definizione_congelata) — il predicato per la cancellazione
 > * [pratiche.trgfn_template_flussi_figli_guard_immutabile](/dbzero/pratiche/funzioni/trgfn_template_flussi_figli_guard_immutabile) — la stessa regola sui figli del template
-> * [pratiche.trgfn_workflow_definizioni_guard](/dbzero/pratiche/funzioni/trgfn_workflow_definizioni_guard) — l'intestazione e le transizioni dell'edizione
+> * [pratiche.trgfn_workflow_definizioni_guard_intestazione_ferma](/dbzero/pratiche/funzioni/trgfn_workflow_definizioni_guard_intestazione_ferma) — l'intestazione dell'edizione, ferma fuori da bozza (a03)
+> * [pratiche.trgfn_workflow_definizioni_guard](/dbzero/pratiche/funzioni/trgfn_workflow_definizioni_guard) — le transizioni dell'edizione
 > * [pratiche.fn_nuova_versione_definizione](/dbzero/pratiche/funzioni/fn_nuova_versione_definizione) — la strada per cambiare un'edizione emessa
 
 ---

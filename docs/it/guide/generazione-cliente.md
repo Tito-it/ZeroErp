@@ -1,6 +1,6 @@
 # Guida — Generazione di un Cliente
 
-> **Ultimo aggiornamento**: 7 dicembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -34,6 +34,8 @@
 > * [script.fn_subentro_cliente](/dbzero/script/funzioni/fn_subentro_cliente) — chiude il cliente precedente sul punto di prelievo
 > * [anagrafiche.fn_ricalcola_catena_dell_istanza](/dbzero/anagrafiche/funzioni/fn_ricalcola_catena_dell_istanza) — la catena dei subentri, ricalcolata intera
 > * [anagrafiche.fn_stati_cliente_fornitura](/dbzero/anagrafiche/funzioni/fn_stati_cliente_fornitura) — gli stati in cui un cliente è o è stato una fornitura
+> * [anagrafiche.fn_stati_cliente_chiusi](/dbzero/anagrafiche/funzioni/fn_stati_cliente_chiusi) — gli stati chiusi, da cui la data di chiusura non cambia
+> * [anagrafiche.trgfn_clienti_guard_data_chiusura_ferma](/dbzero/anagrafiche/funzioni/trgfn_clienti_guard_data_chiusura_ferma) — da chiuso la data di chiusura non cambia
 > * [anagrafiche.fn_guard_istanza_pdp_con_cliente](/dbzero/anagrafiche/funzioni/fn_guard_istanza_pdp_con_cliente) — un'istanza con un cliente non cambia PDP
 > * [script.fn_disdetta_cliente](/dbzero/script/funzioni/fn_disdetta_cliente) — la cessazione senza subentro
 > * [anagrafiche.trgfn_billing_account_link_ef](/dbzero/anagrafiche/funzioni/trgfn_billing_account_link_ef) — il billing account nasce collegato a un'azienda
@@ -469,7 +471,7 @@ INSERT cliente
 
 Sulle modifiche si aggiungono, in testa ai BEFORE, i blocchi delle colonne che non cambiano
 (il codice e il soggetto dell'istanza; codice, istanza, ruolo e utility del BA; la fornitura del
-cliente) e, in coda, lo storico di `billing_account` e `clienti`. La cancellazione di un BA è
+cliente; da chiuso, la data di chiusura) e, in coda, lo storico di `billing_account` e `clienti`. La cancellazione di un BA è
 rifiutata prima di ogni altro trigger (`E_BA_NON_SI_CANCELLA`).
 
 ### Dettaglio completo
@@ -502,7 +504,8 @@ rifiutata prima di ogni altro trigger (`E_BA_NON_SI_CANCELLA`).
 
 | Trigger / Funzione | Quando scatta | Cosa fa |
 | --- | --- | --- |
-| [`trgfn_clienti_guard_stato_date`](/dbzero/anagrafiche/funzioni/trgfn_clienti_guard_stato_date) | BEFORE INSERT/UPDATE | Non si nasce annullati (`E_CLIENTE_NASCE_ANNULLATO`); il cambio di stato segue il percorso; ogni stato ha la sua data; la chiusura di un chiuso non cambia |
+| [`trgfn_clienti_guard_stato_date`](/dbzero/anagrafiche/funzioni/trgfn_clienti_guard_stato_date) | BEFORE INSERT/UPDATE | Non si nasce annullati (`E_CLIENTE_NASCE_ANNULLATO`); il cambio di stato segue il percorso; ogni stato ha la sua data |
+| [`trgfn_clienti_guard_data_chiusura_ferma`](/dbzero/anagrafiche/funzioni/trgfn_clienti_guard_data_chiusura_ferma) | BEFORE UPDATE, quando la data di chiusura cambia (fase a03) | Da uno stato chiuso la data di chiusura non cambia (`E_CLIENTE_DATA_CHIUSURA_IMMUTABILE`); parla prima dello stato che non esiste e del percorso |
 | `script.trgfn_lock_columns` | BEFORE UPDATE OF BA, istanza, ruolo, utility | La fornitura del cliente non cambia (`E_CLIENTE_FORNITURA_IMMUTABILE`) |
 | [`trgfn_clienti_set_periodo`](/dbzero/anagrafiche/funzioni/trgfn_clienti_set_periodo) | BEFORE INSERT/UPDATE | Calcola `periodo` = `[data_attivazione, data_chiusura]`, la chiusura compresa; un annullato non ha date né periodo |
 | [`trgfn_clienti_sync_pdp`](/dbzero/anagrafiche/funzioni/trgfn_clienti_sync_pdp) | BEFORE INSERT/UPDATE | Copia `pdp_id` dall'istanza |

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `documenti.template_documenti_versioni`
 
-> **Ultimo aggiornamento**: 17 novembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -76,7 +76,8 @@ così che nasce uno standard.
 suo stato non torna indietro: corpo, motore, pagina, margini, date, forma dei dati, modello, numero e
 stato sono quelli della pubblicazione. Per cambiare il layout si crea una bozza nuova e la si
 pubblica. Restano liberi solo `titolo`, `meta` e `attivo`. L'unica scrittura ammessa è la chiusura
-che fa la pubblicazione della versione successiva. Le due regole stanno nel guard dello stato,
+che fa la pubblicazione della versione successiva, e cambia solo lo stato e la data di fine: dentro la
+chiusura anche `titolo`, `meta` e `attivo` restano fermi. Le due regole stanno nel guard dello stato,
 [protect_pubblicata](/dbzero/documenti/funzioni/trgfn_template_documenti_versioni_protect_pubblicata).
 
 Una versione, in qualunque stato, si copia in una bozza nuova con
@@ -148,8 +149,11 @@ in millimetri, sono numeri finiti e non negativi.
 ### L'origine di una copia
 
 `derivata_da_versione_id` dice da quale versione di uno standard è partita una copia personalizzata.
-Punta solo a una versione di uno standard dello stesso tipo e della stessa sorgente, e cambia solo in
-bozza ([guard_derivata_da](/dbzero/documenti/funzioni/trgfn_template_documenti_versioni_guard_derivata_da)).
+Punta solo a una versione di uno standard dello stesso tipo e della stessa sorgente
+([guard_derivata_da](/dbzero/documenti/funzioni/trgfn_template_documenti_versioni_guard_derivata_da)),
+e cambia solo in bozza: fuori bozza è fra le colonne ferme del guard dello stato
+([protect_pubblicata](/dbzero/documenti/funzioni/trgfn_template_documenti_versioni_protect_pubblicata)),
+che parla prima.
 Vuota vuol dire versione scritta da zero, oppure versione successiva della stessa copia, che eredita
 l'origine dalla più recente che la dichiara. La legge
 [vw_template_personalizzati_scarto](/dbzero/documenti/views/vw_template_personalizzati_scarto).
