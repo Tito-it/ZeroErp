@@ -518,7 +518,10 @@ class ApiOrdineRigheDateConsegna(DomainAPIView):
 
     «Aggiorna date di consegna»: una data su piu' righe, richiesta o
     confermata, TUTTE o SOLO_VUOTE (brief-db-date-consegna-righe-in-blocco).
-    Le righe gia' spedite si saltano; ogni altro rifiuto e' del DB.
+    Sulla confermata si saltano, e si contano per motivo, le righe gia'
+    spedite (`RIGA_SPEDITA`) e quelle ferme da una regola del lucchetto
+    (`RIGA_FERMA`); ogni altro rifiuto e' del DB e ferma il gesto intero,
+    compreso il lock vivo della colonna (`COLONNA_FERMA`).
     """
 
     area_funzionale = "vendite"

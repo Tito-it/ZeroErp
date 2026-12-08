@@ -2401,7 +2401,7 @@
       "esito_con_saltate": "Delivery date updated on {aggiornate} lines. Staying as they are: {motivi}.",
       "saltate_motivo": {
         "riga_spedita": "{n} already shipped with a delivery note",
-        "colonna_ferma": "{n} with the date locked",
+        "riga_ferma": "{n} with the date locked on that line",
         "altro": "{n} that cannot be changed"
       }
     },
@@ -4134,7 +4134,7 @@
         "stato_non_ammette": "In this status the delivery date can no longer be changed.",
         "riga_spedita": "The goods on this line have already left with a delivery note: the confirmed delivery date stays the one they left with.",
         "riga_onere": "The line is a charge: a charge is not shipped and has no delivery dates.",
-        "colonna_ferma": "The confirmed delivery date is locked: it cannot be changed.",
+        "colonna_ferma": "The confirmed delivery date is locked on every line: it cannot be changed.",
         "riga_ferma": "The confirmed delivery date of this line is locked: it cannot be changed."
       },
       "genera_ddt_reason": {

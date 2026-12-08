@@ -52,10 +52,11 @@ DATE_CONSEGNA_RESPONSE = inline_serializer(
                     help_text="Le righe saltate, contate per motivo della riga "
                               "(`reason` della check di riga): sull'ordine "
                               "`RIGA_SPEDITA` (gia' partita con un DDT) e "
-                              "`COLONNA_FERMA` (la data ferma dal lucchetto su "
-                              "quella riga: oggi anche il lock vivo della "
-                              "colonna, che fa saltare tutte le righe). Solo i "
-                              "motivi con righe; vuoto se nessuna e' saltata.",
+                              "`RIGA_FERMA` (una regola del lucchetto ferma la "
+                              "data su quella riga). Il lock vivo della colonna "
+                              "non fa saltare: rifiuta il gesto intero col 409. "
+                              "Solo i motivi con righe; vuoto se nessuna e' "
+                              "saltata.",
                 ),
             },
         ),

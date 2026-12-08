@@ -128,18 +128,26 @@ class OrdiniRepository(
     _righe_ordinamento = _ORDER_COLS_RIGHE
     _righe_ricerca = _RICERCA_RIGHE
     # Le date di consegna in blocco (BB `scrivi_data_consegna`): la confermata
-    # salta le righe gia' spedite (D-7, BF-1) e quelle in cui il lucchetto del
-    # DB ferma la data su QUELLA riga (`COLONNA_FERMA`, una regola condizionale
-    # di `dbops.lock_columns_conditional`: §10.15 di
-    # brief-db-immutabilita-parla-per-prima). Due motivi della riga, dalla
-    # sua check: nessuno dei due dipende dallo stato.
+    # salta le righe gia' spedite (D-7, BF-1) e quelle in cui una regola
+    # condizionale di `dbops.lock_columns_conditional` ferma la data su QUELLA
+    # riga (`RIGA_FERMA`). Due motivi della riga, dalla sua check: nessuno dei
+    # due dipende dallo stato.
+    # ⛔ `COLONNA_FERMA` (il lock vivo della colonna, ferma su TUTTE le righe)
+    #    non si salta: va all'UPDATE e il trigger rifiuta il gesto intero col
+    #    409 (Q-IM-DC-1 b, §10.17 di brief-db-immutabilita-parla-per-prima).
     _righe_date_consegna = {
         "data_consegna_richiesta_cliente": None,
         "data_consegna_confermata": (
             "script.fn_check_ordine_riga_data_consegna_confermata",
-            ("RIGA_SPEDITA", "COLONNA_FERMA"),
+            ("RIGA_SPEDITA", "RIGA_FERMA"),
         ),
     }
+    # Le righe che portano date di consegna: non gli ONERI (un onere non si
+    # spedisce). Lo stesso predicato del guard
+    # `vendite.trgfn_ordini_righe_guard_onere_senza_data_consegna`: merce, o
+    # natura che non si risolve (li' parla la FK). Escluse in blocco, su tutte
+    # e due le colonne; la riga singola resta il 409 `E_RIGA_ONERE_DATA_CONSEGNA`.
+    _righe_con_date_consegna = "script.fn_natura_e_merce(r.natura_vendita_id) IS NOT FALSE"
 
     # Configurazione mixin componenti (tabella + FK riga padre).
     _componenti_table_name = "vendite.ordini_righe_componenti"

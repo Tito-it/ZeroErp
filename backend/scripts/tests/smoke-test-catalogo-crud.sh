@@ -210,7 +210,7 @@ log_info "Codice errore: ${EXTRACTED:-n/d}"
 # dell'unita' operativa e' STORIA, non un figlio vivo: e' in
 # dbops.automazione_attivo_eccezioni, quindi non blocca lo spegnimento
 # dell'articolo. E la riga base non si spegne mai
-# (trgfn_articoli_uom_operativa_guard_base, E_UOM_RIGA_BASE_IMMUTABILE).
+# (trgfn_articoli_uom_operativa_guard_base_ferma, E_UOM_RIGA_BASE_IMMUTABILE).
 # Fino al 2026-11-11 lo smoke seguiva «figli prima del padre» (spegni la base,
 # poi l'articolo): oggi il primo passo e' giusto che sia rifiutato (7a), e
 # l'articolo si spegne con la base accesa (7b).

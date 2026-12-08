@@ -154,8 +154,9 @@ dettaglio (le righe dei componenti, i prezzi, il passaggio in commessa) sta nell
   valore scritto: il campo fermo e il legame già finito prima della data di chiusura, la data di chiusura prima
   delle regole sul componente. L'ordine dei controlli è descritto nelle
   [linee guida dei trigger](/linee-guida-trigger), «La fase».
-* **I campi fermi** stanno nel registro dei lucchetti (`dbops.automation_lock_columns`), da cui li leggono il
-  database e il form. La porta di manutenzione dei lucchetti li apre, solo per chi esegue una manutenzione: i
+* **I campi fermi** stanno nel registro dei lucchetti (`dbops.automation_lock_columns`), e li fa rispettare il
+  database. Il form del legame non li legge uno per uno: un legame salvato si apre tutto in sola lettura, perché
+  l'unica scrittura che l'applicazione ne fa è la chiusura, dal suo verbo. La porta di manutenzione dei lucchetti li apre, solo per chi esegue una manutenzione: i
   documenti già scritti non cambiano, perché tengono la loro copia.
 * **Che cosa si può fare su una riga** lo dice la vista di dettaglio, con la stessa regola dei controlli: il form
   la legge, e non la ricalcola.

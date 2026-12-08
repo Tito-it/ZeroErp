@@ -2,9 +2,9 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-08
 
-**Riparte: il team BE/FE col passo del §10.17.5** (riga 4-vicies); **Tid con `manage.py genera_error_policies`**
-(il seed delle note del giro 4a e i 4 codici del giro 4b), col runner sui pgTAP del giro 4b e con l'apply del
-`-50` sullo scratch. Il giro 4a è chiuso il 2026-12-08: `20261207-12` … `-31` applicati, pgTAP verdi sul runner, doc
+**Riparte: Tid**, col commit del lavoro BE/FE (le righe 4-vicies e 4-vicies-octies, fatte il 2026-12-08 su
+`dev/backend-tid`, `genera_error_policies` compreso), col runner sui pgTAP del giro 4b e con l'apply del `-50` sullo
+scratch; poi la sessione DB con l'archiviazione (riga 7). Il giro 4a è chiuso il 2026-12-08: `20261207-12` … `-31` applicati, pgTAP verdi sul runner, doc
 rigenerata, V3 e V5 fatti, committato. Il giro 4b (`-32` … `-50`, §11.11) è applicato su dbdev il 2026-12-08 (sullo
 scratch fino al `-49`), con la doc rigenerata, e committato lo stesso giorno.
 
@@ -28,7 +28,7 @@ qui e fuori (changeSet, pgTAP, doc auto-generata, codice), vanno all'archivio.**
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
-| 4-vicies | team BE/FE | La chiave `riga_ferma` (e quella del gruppo saltato del dialog); l'utility salta `RIGA_SPEDITA` e `RIGA_FERMA`, il lock vivo è il 409 del gesto; il codice nuovo di `COLONNA_FERMA`; i censimenti; test, dialog, pagine | §10.17.5 | il lato DB di Q-IM-DC-1 (b), ✅ 2026-12-07 |
+| 4-vicies | team BE/FE | ✅ 2026-12-08, da committare: la chiave `riga_ferma` (e quella del gruppo saltato del dialog); l'utility salta `RIGA_SPEDITA` e `RIGA_FERMA`, il lock vivo è il 409 del gesto; il codice nuovo di `COLONNA_FERMA`; i censimenti; test, dialog, pagine | §10.17.5 | il lato DB di Q-IM-DC-1 (b), ✅ 2026-12-07 |
 | 4-vicies-bis | sessione DB | ✅ 2026-12-08 Il §7.4 del giro 4 scritto: le 17 funzioni, la forma, Q-G4-1 … Q-G4-8 | §11 | — |
 | 4-vicies-bis-bis | sessione DB | ✅ 2026-12-08 L'analisi critica del §11: C1 … C7, Q-G4-9 … Q-G4-13, Q-G4-1, Q-G4-6 e Q-G4-8 riviste | §11.9 | — |
 | 4-vicies-ter | Tid | ✅ 2026-12-08 Q-G4-1 … Q-G4-13 come proposte; il via e il range del giro 4a | §11.10 | — |
@@ -39,13 +39,14 @@ qui e fuori (changeSet, pgTAP, doc auto-generata, codice), vanno all'archivio.**
 | 4-vicies-sexies | sessione DB | ✅ 2026-12-08 Giro 4b scritto e provato sullo scratch: `20261207-32` … `-48`, il seed, i pgTAP, guide e pagine | §11.11 | — |
 | 4-vicies-septies | Tid | ✅ 2026-12-08 `/verifica-db` (prima dell'apply, col `-49`); apply di `-32` … `-49` su dbdev e scratch; doc auto-generata. Restano `db-ci-apply`, il runner sui pgTAP del giro, `genera_error_policies` | §11.11 | 4-vicies-sexies |
 | 4-vicies-septies-bis | Tid | ✅ 2026-12-08 Apply del `-50` su dbdev (i quattro `COMMENT` vivi che nominavano la funzione ritirata dal `-37`), doc auto-generata, commit del giro 4b. Resta l'apply del `-50` sullo scratch | §11.11 | 4-vicies-septies |
-| 4-vicies-octies | team BE/FE | La richiesta del §11.6, consolidata dopo il giro 4b | §11.6 | 4-vicies-septies |
+| 4-vicies-octies | team BE/FE | ✅ 2026-12-08, da committare: la richiesta del §11.6, consolidata dopo il giro 4b; `genera_error_policies` e i 4 ripieghi | §11.6 | 4-vicies-septies |
 | 7 | sessione DB | Archiviazione in `work-done/`, coi debiti del §12 nel registro dei residui | — | 4-vicies, 4-vicies-septies |
 
 **Decisioni aperte di Tid:** nessuna: il `-50` è deciso e scritto il 2026-12-08 (§11.11). Per il giro 4a nessuna: Q-G4-1 … Q-G4-13 prese il
 2026-12-08 (§11.10).
-**Da committare:** niente: il giro 4b (`-32` … `-50`, il seed, i pgTAP, le guide, le pagine `manual/`, la doc
-rigenerata, i commenti BE/FE del §11.11) è committato il 2026-12-08.
+**Da committare:** il lavoro BE/FE di 4-vicies (§10.17.5) e 4-vicies-octies (§11.6) su `dev/backend-tid`. Il giro 4b
+(`-32` … `-50`, il seed, i pgTAP, le guide, le pagine `manual/`, la doc rigenerata, i commenti BE/FE del §11.11) è
+committato il 2026-12-08.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), dal 2026-12-04. **A chi:** Tid e team DB; il §10.17.5 al team BE/FE.
 
@@ -132,6 +133,30 @@ scrittura sbagliata).
    `backend/` e `frontend/src/` (verifica 2026-12-07), nessuna; la funzione si ritira nel `-09` (§10.17.7).
 5. **Nessuna firma che il BE chiama cambia**: le check, la capability e la vista hanno la stessa firma e le stesse
    colonne.
+
+✅ **Fatto il 2026-12-08** (sessione BE/FE, `dev/backend-tid`, da committare):
+
+* punti 1 e 2: la chiave del gruppo saltato è `saltate_motivo.riga_ferma` (testi proposti), `colonna_ferma` del
+  motivo dice ora «bloccata su tutte le righe»; la tupla è `("RIGA_SPEDITA", "RIGA_FERMA")`; schema OpenAPI, commenti
+  del mixin, dialog e spec, test BE e le tre pagine allineati. Verdi: `test_date_consegna_righe_db` (10, E2E sul DB),
+  `test_date_consegna_righe` (12), vitest del dialog (19), `check_i18n_keys`;
+* ⚠️ **il test nuovo col lock vivo non si scrive in Django**: il lock vivo è un trigger, e l'app non fa DDL. Lo prova
+  il pgTAP owner `test-data-consegna-confermata-lock-vivo-v1` (5), con gli stessi motivi da saltare; il test BE lo
+  dichiara in testata;
+* punto 3: nessun lettore BE/FE legge il `codice` del motivo della data. Il FE legge il `reason` (`motivoDaCodiceBlocco`,
+  `labelOrCode` sulla `reason_key`); l'unico `E_COLONNA_NON_MODIFICABILE` asserito è il 409 della riga singola con una
+  regola, che resta tale;
+* punto 4 (a): i lettori di `can_edit_data_consegna_confermata` (`OrdiniRigheTable`, `OrdiniDrawer`,
+  `useDateConsegnaRighe`, il dialog di riga, `ordini_service`, `views_ordini`) non contano su «false quando una regola è
+  accesa». La tabella delle righe unisce la capability al motivo di riga della vista, che porta `RIGA_FERMA`, e
+  l'utility in blocco salta la riga.
+* ⚠️ **Fuori tema, trovato da `/verifica` lo stesso giorno e corretto con ok di Tid** (va nello stesso commit BE):
+  l'utility in blocco mandava all'`UPDATE` anche le righe-**onere** dell'ordine, e il guard
+  `E_RIGA_ONERE_DATA_CONSEGNA` rifiutava il gesto intero su ogni ordine con un onere, su tutte e due le colonne.
+  Ora il repository dell'ordine dichiara le righe che portano date (`_righe_con_date_consegna`, il predicato del
+  guard): gli oneri in blocco non sono né scritti né contati; sulla riga singola resta il 409. Presidi:
+  `test_date_consegna_righe_db` 11 e 12 (l'11 rosso col codice di prima). Allineati catalogo BB e indice,
+  `api_ordini.md`, `gestione-ordini` §3.5. Nessuna richiesta al DB.
 
 #### 10.17.6 Per Tid: l'ordine
 
@@ -484,6 +509,32 @@ punto di partenza, non un confine.
   (2 colonne) e `is_base` della mappatura.
 * Il censimento si fa sui file del paragrafo, più `error_messages_fallback.py` e `ArticoloBomDrawer.vue`.
 
+**Esito del team BE/FE (sessione BE/FE, `dev/backend-tid`, 2026-12-08, da committare).** Branch allineato a
+`ac01b9a9d` (#390); prerequisiti verificati su dbdev (`-49`, `-50` applicati, i 4 codici nel catalogo).
+
+* **Rotto all'arrivo**: `test_il_file_generato_e_allineato_al_catalogo`, rosso appena git e dbdev hanno coinciso.
+  `genera_error_policies` rifatto (i 4 codici e le note del giro 4a; `--check` pulito), e i 4 ripieghi senza
+  segnaposto in `error_messages_fallback.py`, accanto ai loro vicini. Verdi i test delle policy (29) e, sul DB vero,
+  i test di catalogo, unità di misura e prelievi (208).
+* **Nomi nel log** (`function_name`): nessun lettore BE/FE.
+* **Codici spostati**: i test BE che li asseriscono (`test_uom_storia_db`, `test_vincoli_catalogo_db`) restano verdi;
+  i due smoke del catalogo asseriscono codici che non cambiano. Corretti i due commenti indietro
+  (`smoke-test-catalogo-phase3.sh`, la funzione ritirata dal `-37`; `smoke-test-catalogo-crud.sh`, la riga base
+  ferma ora la dice `…_guard_base_ferma`).
+* **`vw_articoli_componenti_dettaglio`**: stesse colonne. `puo_chiudersi` vero anche su una fine futura:
+  `ArticoloBomDrawer` segue la vista e offre «Chiudi» anche lì, come dice `distinta-dei-kit` §4.2. Nessun cambio.
+* **`vw_non_editable_fields` e la garanzia ritirata (§11.4)**: nessun lettore BE/FE dipende dal «non cambia mai».
+  Il form del legame si apre tutto in sola lettura e non legge i campi fermi; il BE non sposta un prelievo
+  (`UPDATE_KEYS_PRELIEVO` non ha la riga né il componente); `is_base` non lo scrive nessuno
+  (`ArticoloUomForm`); nessuno apre `zeroerp.allow_lock_columns_override`.
+* **Guide**: `distinta-dei-kit` §6 diceva che il form legge i campi fermi dal registro: **indietro** sul
+  meccanismo (il form è tutto in sola lettura), corretta. `unita-di-misura` coerente: `ArticoloUomForm` toglie dal
+  payload i campi fermi (`senzaCampiFermi`).
+* **Pagine API** (dopo `/verifica`, 2026-12-08), confrontate col catalogo di dbdev: `api_catalogo` (la chiusura del
+  legame anche con la fine futura e la sua sede; i flag fermi sotto una distinta, coi due codici; i quattro codici
+  della riga base dietro l'API; i `non_editable_fields` veri della mappatura, `is_base` compreso; il lucchetto della
+  struttura del legame) e `api_ddt` (la voce del prelievo non cambia: `E_DDT_PRELIEVO_RIGA_IMMUTABILE`).
+
 ### 11.7 Le decisioni prima del codice
 
 * **Q-G4-1, la forma della divisione.** Due funzioni di norma; una funzione con due montaggi quando le metà
@@ -527,15 +578,14 @@ punto di partenza, non un confine.
 - [x] 2026-12-08 Giro 4a: V5, la regola del tempo della promo in una sede sola (`-28` … `-31`,
       `test-promo-vincoli-temporali-v1`, la pagina `manual/` della regola); prova sullo scratch
 - [x] 2026-12-08 Giro 4a: Tid applica `-28` … `-31`; pgTAP verdi sul runner; doc auto-generata; commit
-- [ ] Giro 4a: `manage.py genera_error_policies` (Tid: scrive in `backend/`, una sessione DB non lo tocca)
+- [x] 2026-12-08 Giro 4a: `manage.py genera_error_policies` (sessione BE/FE, insieme al 4b; da committare)
 - [x] 2026-12-08 Giro 4b: il registro (Q-G4-4) e il censimento della garanzia ritirata, la capability condivisa
       (Q-G4-2), le divisioni del catalogo, il debito sotto la `a09`; prova sullo scratch (§11.11)
 - [x] 2026-12-08 Giro 4b: Tid applica `-32` … `-49` (dbdev e scratch) e il `-50` (dbdev); doc auto-generata; commit
 - [ ] Giro 4b: il `-50` sullo scratch
-- [ ] Giro 4b: `db-ci-apply`; pgTAP verdi sul runner;
-      `genera_error_policies`
+- [ ] Giro 4b: `db-ci-apply`; pgTAP verdi sul runner (`genera_error_policies` ✅ 2026-12-08, sessione BE/FE)
 - [x] 2026-12-08 Giro 4b: `/verifica-db` in una sessione nuova, prima dell'apply (§11.11, «La verifica»)
-- [ ] La richiesta al team BE/FE (§11.6), consolidata dopo ciascun giro
+- [x] 2026-12-08 La richiesta al team BE/FE (§11.6), consolidata dopo ciascun giro (esito al §11.6; da committare)
 
 ### 11.9 Analisi critica del §11 (sessione DB, 2026-12-08)
 
