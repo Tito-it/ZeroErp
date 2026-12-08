@@ -1,0 +1,173 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# Building block: dopo una cancellazione le righe che seguono scalano
+#   script.trgfn_righe_rinumera_dopo_cancellazione, AFTER DELETE FOR EACH
+#   STATEMENT (z10) sulle righe di preventivi, ordini, DDT, fatture e resi
+#   Brief: brief-db-righe-documento-posizione-descrizione-note, giro 2
+#   (B3, D-RD-18, D-RD-26; §11.2 K-1).
+#
+# -- PERCHE' -----------------------------------------------------
+#   Alla cancellazione di una riga il DB rinumera le successive, sotto il
+#   lucchetto della testata (D-RD-18): «la riga N» nei messaggi e' quella che
+#   l'operatore vede, e senza la rinumerazione dopo una cancellazione restava
+#   un buco.
+#
+# -- LA REGOLA -----------------------------------------------------
+#   Ogni riga che resta scala di quante righe tolte la precedevano, nel suo
+#   documento. I buchi che c'erano prima restano (D-RD-26: l'indice chiede
+#   l'unicita', non la continuita'); quelli della cancellazione si chiudono.
+#   Righe 1, 2, 3, 5: tolta la 2 restano 1, 2 (era 3), 4 (era 5).
+#   Le posizioni le scrive script.fn_righe_posizioni_applica (-21), un
+#   documento alla volta, con la porta del guard della posizione.
+#
+# -- FORMA ---------------------------------------------------------
+#   AFTER DELETE FOR EACH STATEMENT REFERENCING OLD TABLE: una cancellazione
+#   di piu' righe (o di piu' documenti) rinumera una volta per documento, non
+#   una per riga. Gli AFTER di riga della stessa istruzione (lo storico z90)
+#   scattano prima degli AFTER di istruzione: l'UPDATE della rinumerazione
+#   non riscrive righe con un evento in coda (linee-guida-trigger).
+#   Fase z10: un effetto finale. Argomento: la colonna FK verso la testata.
+#   SECURITY DEFINER del proprietario, search_path fissato: la porta del
+#   guard chiede il proprietario, e la rinumerazione deve vedere tutte le
+#   righe del documento, non solo quelle del perimetro di chi cancella.
+#   Non riceve nomi: la tabella e' TG_RELID, la colonna l'argomento del
+#   montaggio, che solo il proprietario scrive.
+#   Una cancellazione in cascata dalla testata non lascia righe di quel
+#   documento: niente da rinumerare. Una riga di un documento fuori bozza non
+#   si cancella (il lucchetto a05 ferma il DELETE prima): la rinumerazione
+#   lavora solo in bozza, e se il lucchetto la ferma parla lui.
+#   Censimento 2026-12-08: l'unica funzione DB che cancella righe di questi
+#   documenti e' vendite.fn_cleanup_fatture_by_ids, che toglie fatture intere.
+# La rollback toglie i montaggi e la funzione.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261208-22-create-trgfn-righe-rinumera-dopo-cancellazione-mctit.yaml
+
+  - changeSet:
+      id: 20261208-22-create-trgfn-righe-rinumera-dopo-cancellazione
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.trgfn_righe_rinumera_dopo_cancellazione, AFTER DELETE FOR EACH STATEMENT (z10) sulle
+        righe di preventivi, ordini, DDT, fatture e resi: le righe che restano scalano di quante righe
+        tolte le precedevano. Brief: brief-db-righe-documento-posizione-descrizione-note, giro 2, D-RD-18.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.trgfn_righe_rinumera_dopo_cancellazione()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_testata_id bigint;     -- nudo: l'id della testata di cinque documenti diversi
+                  v_righe      bigint[];   -- nudo: id di righe di cinque tabelle diverse
+                  v_posizioni  integer[];  -- nudo: riga_nr di cinque tabelle diverse
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Dopo una cancellazione, ogni riga che resta scala di
+                  --   quante righe tolte la precedevano nel suo documento.
+                  --   I buchi di prima restano; quelli della cancellazione
+                  --   si chiudono.
+                  --
+                  -- Montaggio: AFTER DELETE FOR EACH STATEMENT REFERENCING
+                  --   OLD TABLE AS righe_tolte, fase z10, con un argomento:
+                  --   la colonna FK della riga verso la testata.
+                  -- Scrive con script.fn_righe_posizioni_applica, un
+                  --   documento alla volta.
+                  -- =========================================================
+                  IF TG_OP <> 'DELETE' OR TG_WHEN <> 'AFTER' OR TG_LEVEL <> 'STATEMENT'
+                     OR TG_NARGS <> 1
+                     OR NOT EXISTS (SELECT 1
+                                      FROM pg_catalog.pg_attribute a
+                                     WHERE a.attrelid = TG_RELID
+                                       AND a.attname = TG_ARGV[0]
+                                       AND a.attnum > 0
+                                       AND NOT a.attisdropped) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', TG_NAME::text, 'E_TRIGGER_ARGOMENTI_INVALIDI',
+                          jsonb_build_object(
+                              'table',  TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                              'tgargs', to_jsonb(TG_ARGV)),
+                          NULL::uuid,
+                          TG_NAME || ': AFTER DELETE FOR EACH STATEMENT REFERENCING OLD TABLE AS righe_tolte, un argomento (la colonna FK verso la testata)');
+                  END IF;
+
+                  FOR v_testata_id, v_righe, v_posizioni IN EXECUTE format(
+                      $q$
+                      SELECT s.testata_id,
+                             array_agg(s.id    ORDER BY s.riga_nr),
+                             array_agg(s.nuovo ORDER BY s.riga_nr)
+                        FROM (SELECT r.id,
+                                     r.%1$I AS testata_id,
+                                     r.riga_nr,
+                                     (r.riga_nr - (SELECT count(*)
+                                                     FROM righe_tolte t
+                                                    WHERE t.%1$I = r.%1$I
+                                                      AND t.riga_nr < r.riga_nr))::integer AS nuovo
+                                FROM %2$s r
+                               WHERE r.%1$I IN (SELECT t.%1$I FROM righe_tolte t)) s
+                       WHERE s.nuovo <> s.riga_nr
+                       GROUP BY s.testata_id
+                       ORDER BY s.testata_id
+                      $q$,
+                      TG_ARGV[0], TG_RELID::regclass)
+                  LOOP
+                      PERFORM script.fn_righe_posizioni_applica(
+                          TG_RELID::regclass, v_testata_id, v_righe, v_posizioni);
+                  END LOOP;
+
+                  RETURN NULL;
+              END
+              $function$;
+
+              REVOKE EXECUTE ON FUNCTION script.trgfn_righe_rinumera_dopo_cancellazione() FROM PUBLIC;
+
+              COMMENT ON FUNCTION script.trgfn_righe_rinumera_dopo_cancellazione() IS
+                'Building block AFTER DELETE FOR EACH STATEMENT (fase z10, REFERENCING OLD TABLE AS righe_tolte) sulle righe dei documenti di vendita che hanno la posizione: dopo una cancellazione ogni riga che resta scala di quante righe tolte la precedevano nel suo documento. I buchi di prima restano, quelli della cancellazione si chiudono. Scrive con script.fn_righe_posizioni_applica, un documento alla volta, sotto il lucchetto della testata. SECURITY DEFINER del proprietario, search_path fissato: la porta del guard della posizione chiede il proprietario, e la rinumerazione vede tutte le righe del documento. Non riceve nomi: la tabella è quella del trigger, la colonna FK verso la testata l''argomento del montaggio. Una cancellazione in cascata dalla testata non lascia righe da rinumerare; fuori dalla bozza il DELETE lo ferma prima il lucchetto delle righe. Solleva E_TRIGGER_ARGOMENTI_INVALIDI se il montaggio è sbagliato.';
+
+              CREATE TRIGGER trg_preventivi_righe_z10_rinumera_dopo_cancellazione_dlt
+                  AFTER DELETE ON vendite.preventivi_righe
+                  REFERENCING OLD TABLE AS righe_tolte
+                  FOR EACH STATEMENT EXECUTE FUNCTION script.trgfn_righe_rinumera_dopo_cancellazione('preventivo_id');
+              CREATE TRIGGER trg_ordini_righe_z10_rinumera_dopo_cancellazione_dlt
+                  AFTER DELETE ON vendite.ordini_righe
+                  REFERENCING OLD TABLE AS righe_tolte
+                  FOR EACH STATEMENT EXECUTE FUNCTION script.trgfn_righe_rinumera_dopo_cancellazione('ordine_id');
+              CREATE TRIGGER trg_ddt_righe_z10_rinumera_dopo_cancellazione_dlt
+                  AFTER DELETE ON vendite.ddt_righe
+                  REFERENCING OLD TABLE AS righe_tolte
+                  FOR EACH STATEMENT EXECUTE FUNCTION script.trgfn_righe_rinumera_dopo_cancellazione('ddt_id');
+              CREATE TRIGGER trg_fatture_righe_z10_rinumera_dopo_cancellazione_dlt
+                  AFTER DELETE ON vendite.fatture_righe
+                  REFERENCING OLD TABLE AS righe_tolte
+                  FOR EACH STATEMENT EXECUTE FUNCTION script.trgfn_righe_rinumera_dopo_cancellazione('fattura_id');
+              CREATE TRIGGER trg_resi_righe_z10_rinumera_dopo_cancellazione_dlt
+                  AFTER DELETE ON vendite.resi_righe
+                  REFERENCING OLD TABLE AS righe_tolte
+                  FOR EACH STATEMENT EXECUTE FUNCTION script.trgfn_righe_rinumera_dopo_cancellazione('reso_id');
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_preventivi_righe_z10_rinumera_dopo_cancellazione_dlt ON vendite.preventivi_righe;
+              DROP TRIGGER IF EXISTS trg_ordini_righe_z10_rinumera_dopo_cancellazione_dlt ON vendite.ordini_righe;
+              DROP TRIGGER IF EXISTS trg_ddt_righe_z10_rinumera_dopo_cancellazione_dlt ON vendite.ddt_righe;
+              DROP TRIGGER IF EXISTS trg_fatture_righe_z10_rinumera_dopo_cancellazione_dlt ON vendite.fatture_righe;
+              DROP TRIGGER IF EXISTS trg_resi_righe_z10_rinumera_dopo_cancellazione_dlt ON vendite.resi_righe;
+              DROP FUNCTION IF EXISTS script.trgfn_righe_rinumera_dopo_cancellazione();

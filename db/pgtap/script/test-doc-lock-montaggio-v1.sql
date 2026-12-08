@@ -103,8 +103,11 @@ SELECT is(
         -- rev 2026-10-11 (20261011-21): il codice da sollevare, settimo
         -- argomento; senza, quello delle righe.
         'codice',          'E_RIGA_DOC_NON_BOZZA',
+        -- rev 2026-12-08 (20261208-25): la colonna della condizione, ottavo
+        -- argomento; senza, nessuna condizione.
+        'condizione',      NULL,
         'errore', NULL),
-    '1) RIGHE: i sei argomenti contati da 0 come TG_ARGV, liste ripulite dagli spazi; il codice di default'
+    '1) RIGHE: i sei argomenti contati da 0 come TG_ARGV, liste ripulite dagli spazi; il codice di default, nessuna condizione'
 );
 
 SELECT is(

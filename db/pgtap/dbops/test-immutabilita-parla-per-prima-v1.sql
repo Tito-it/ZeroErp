@@ -13,6 +13,8 @@
 --            · 20261207-13 … -27 (giro 4a: le funzioni miste divise)
 --            · 20261207-32 … -48 (giro 4b: distinta, unita', prelievi, dati
 --              societari, parametri)
+--            · 20261208-20 (il guard della posizione delle righe, in a05)
+--            · 20261208-31 (il guard delle note di riga della fattura, in a05)
 --
 -- Elenco test (plan 10):
 --  1) ⛔ di lucchetti vivi ce ne sono: il presidio non passa a vuoto
@@ -102,7 +104,9 @@ INSERT INTO _guard VALUES
     ('documenti.trgfn_template_documenti_versioni_protect_pubblicata()',  'a05'),
     ('magazzino.trgfn_documento_interno_guard_stato_strada()',            'a05'),
     ('pagamenti.trgfn_sistemazioni_guard_atto_terminale()',               'a05'),
-    ('catalogo.trgfn_articoli_guard_flags_struttura_bom_attiva()',        'a05');
+    ('catalogo.trgfn_articoli_guard_flags_struttura_bom_attiva()',        'a05'),
+    ('script.trgfn_righe_guard_posizione()',                              'a05'),
+    ('vendite.trgfn_note_fatture_guard_riga_dalla_generazione()',         'a05');
 
 -- I montaggi vivi dei guard, con la fase che il nome dice dopo trg_<tabella>_.
 CREATE TEMP TABLE _montaggi ON COMMIT DROP AS

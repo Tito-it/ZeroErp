@@ -1,6 +1,6 @@
 # Parametri personalizzati (GUC) in PostgreSQL
 
-> **Ultimo aggiornamento**: 23 novembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > **Destinatari**: chi scrive funzioni, trigger o verbi del database, e chi configura un'installazione
 >
@@ -183,7 +183,7 @@ Tutti per la sola transazione (`is_local = true`). Il meccanismo è spiegato sop
 
 | Gruppo                    | GUC                                                                                                                                                                  |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| porte dei verbi di documento | `zeroerp.doc_ritira_legami`, `zeroerp.ddt_cambio_stato`, `zeroerp.ddt_annullo`, `zeroerp.ddt_riconsegna`, `zeroerp.ddt_riga_correggi_qta`, `zeroerp.ddt_riga_ritira_legame`, `zeroerp.reso_cambio_stato` |
+| porte dei verbi di documento | `zeroerp.doc_ritira_legami`, `zeroerp.ddt_cambio_stato`, `zeroerp.ddt_annullo`, `zeroerp.ddt_riconsegna`, `zeroerp.ddt_riga_correggi_qta`, `zeroerp.ddt_riga_ritira_legame`, `zeroerp.reso_cambio_stato`, `zeroerp.righe_posizione` (valore `<oid tabella righe>:<id testata>`), `zeroerp.note_fattura_riga` (valore: la riga di fattura; la copia delle note dell'attività) |
 | porte del magazzino       | `zeroerp.magazzino_posting_inventario`, `zeroerp.magazzino_posting_rettifica`, `zeroerp.magazzino_posting_trasferimento`                                              |
 | porta del catalogo        | `zeroerp.articolo_correggi_struttura`                                                                                                                                 |
 | override amministrativi   | `zeroerp.allow_lock_columns_override`, `zeroerp.allow_user_emittente_delete_override`, `zeroerp.allow_contabile_riga_delete_override`                                |

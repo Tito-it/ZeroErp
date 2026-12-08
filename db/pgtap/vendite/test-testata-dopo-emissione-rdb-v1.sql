@@ -130,9 +130,11 @@ SELECT is(
     ARRAY[pg_temp.righe('DDT_VENDITA', 'ddt_id') ->> 'codice',
           pg_temp.righe('DDT_VENDITA', 'ddt_id', 'DRAFT', 'TESTATA', '', '', 'E_X') ->> 'codice',
           coalesce(pg_temp.righe('DDT_VENDITA', 'ddt_id', 'DRAFT', 'TESTATA', '', '', 'E_X') ->> 'errore', 'ok'),
-          (pg_temp.righe('DDT_VENDITA', 'ddt_id', 'DRAFT', 'TESTATA', '', '', 'E_X', 'troppo') ->> 'errore') IS NOT NULL || ''],
+          -- rev 2026-12-08 (20261208-25): l'ottavo argomento e' la colonna della
+          -- condizione; l'errore e' oltre otto.
+          (pg_temp.righe('DDT_VENDITA', 'ddt_id', 'DRAFT', 'TESTATA', '', '', 'E_X', 'in_stampa', 'troppo') ->> 'errore') IS NOT NULL || ''],
     ARRAY['E_RIGA_DOC_NON_BOZZA', 'E_X', 'ok', 'true'],
-    '1) RIGHE: il codice e'' il settimo argomento (default E_RIGA_DOC_NON_BOZZA); [4] e [5] vuoti insieme non sono un montaggio a meta''; oltre sette argomenti e'' un errore'
+    '1) RIGHE: il codice e'' il settimo argomento (default E_RIGA_DOC_NON_BOZZA); [4] e [5] vuoti insieme non sono un montaggio a meta''; oltre otto argomenti e'' un errore'
 );
 
 CREATE TEMP TABLE _sat (tabella text, documento text, fk text, bozza text);
@@ -169,6 +171,9 @@ SELECT is(
         AND m.trigger_nome = t.tgname
         AND t.tgfoid = 'vendite.trgfn_doc_righe_lock_fuori_bozza'::regproc
         AND (n.nspname || '.' || c.relname) NOT IN (SELECT tabella FROM _sat)
+        -- rev 2026-12-08 (20261208-28): le note dei documenti montano il loro
+        -- codice con la condizione in_stampa; non sono adottanti di prima.
+        AND m.regola ->> 'condizione' IS NULL
         AND m.regola ->> 'codice' IS DISTINCT FROM 'E_RIGA_DOC_NON_BOZZA'),
     0,
     '3) gli adottanti di prima (righe, componenti, rientri, prelievi) restano su E_RIGA_DOC_NON_BOZZA'

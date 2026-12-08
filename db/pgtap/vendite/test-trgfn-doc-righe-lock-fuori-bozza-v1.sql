@@ -137,6 +137,11 @@ SELECT is(
 --   TESTATA, tre porte, col settimo argomento: il codice dei satelliti
 --   E_DOC_DATI_COLLEGATI_NON_BOZZA (20261011-24). Il comportamento e' provato in
 --   vendite/test-testata-dopo-emissione-rdb-v1.
+-- ⭐ 2026-12-08 (brief-db-righe-documento-posizione-descrizione-note, giro 2,
+--   K-2): le note delle sei famiglie di documento col lucchetto, a livello
+--   TESTATA (target_id), col codice E_NOTA_DOC_NON_BOZZA e l'ottavo argomento,
+--   la condizione in_stampa (20261208-28). Il comportamento e' provato in
+--   vendite/test-note-lock-in-stampa-v1.
 -- ⚠️ La fascia e' parte del contratto: con _a10_ il nome verrebbe DOPO
 --   block_ddt_dlt e i block_deact, e l'operatore leggerebbe un rimedio che
 --   non e' il rimedio (test 9).
@@ -154,6 +159,12 @@ vendite.ddt_indirizzi:trg_ddt_indirizzi_a05_doc_bozza_ins_upd_dlt:EXECUTE FUNCTI
 vendite.ddt_righe:trg_ddt_righe_a05_doc_righe_lock_fuori_bozza_ins_upd_dlt:EXECUTE FUNCTION vendite.trgfn_doc_righe_lock_fuori_bozza('DDT_VENDITA', 'ddt_id')
 vendite.ddt_righe_componenti:trg_ddt_righe_componenti_a05_doc_bozza_ins_upd_dlt:EXECUTE FUNCTION vendite.trgfn_doc_righe_lock_fuori_bozza('DDT_VENDITA', 'riga_ddt_id', 'DRAFT', 'RIGA')
 vendite.ddt_righe_prelievi:trg_ddt_righe_prelievi_a05_doc_bozza_ins_upd_dlt:EXECUTE FUNCTION vendite.trgfn_doc_righe_lock_fuori_bozza('DDT_VENDITA', 'ddt_riga_id', 'DRAFT', 'RIGA', 'ubicazione_arrivo_id', 'EMESSO,SPEDITO')
+vendite.note_contratto:trg_note_contratto_a05_doc_bozza_ins_upd_dlt:EXECUTE FUNCTION vendite.trgfn_doc_righe_lock_fuori_bozza('CONTRATTO', 'target_id', 'DRAFT', 'TESTATA', '', '', 'E_NOTA_DOC_NON_BOZZA', 'in_stampa')
+vendite.note_ddt:trg_note_ddt_a05_doc_bozza_ins_upd_dlt:EXECUTE FUNCTION vendite.trgfn_doc_righe_lock_fuori_bozza('DDT_VENDITA', 'target_id', 'DRAFT', 'TESTATA', '', '', 'E_NOTA_DOC_NON_BOZZA', 'in_stampa')
+vendite.note_offerte_commerciali:trg_note_offerte_commerciali_a05_doc_bozza_ins_upd_dlt:EXECUTE FUNCTION vendite.trgfn_doc_righe_lock_fuori_bozza('OFFERTA_COMMERCIALE', 'target_id', 'BOZZA', 'TESTATA', '', '', 'E_NOTA_DOC_NON_BOZZA', 'in_stampa')
+vendite.note_ordini:trg_note_ordini_a05_doc_bozza_ins_upd_dlt:EXECUTE FUNCTION vendite.trgfn_doc_righe_lock_fuori_bozza('ORDINE_VENDITA', 'target_id', 'DRAFT', 'TESTATA', '', '', 'E_NOTA_DOC_NON_BOZZA', 'in_stampa')
+vendite.note_preventivo:trg_note_preventivo_a05_doc_bozza_ins_upd_dlt:EXECUTE FUNCTION vendite.trgfn_doc_righe_lock_fuori_bozza('PREVENTIVO', 'target_id', 'DRAFT', 'TESTATA', '', '', 'E_NOTA_DOC_NON_BOZZA', 'in_stampa')
+vendite.note_resi:trg_note_resi_a05_doc_bozza_ins_upd_dlt:EXECUTE FUNCTION vendite.trgfn_doc_righe_lock_fuori_bozza('RESO_VENDITA', 'target_id', 'DRAFT', 'TESTATA', '', '', 'E_NOTA_DOC_NON_BOZZA', 'in_stampa')
 vendite.offerte_commerciali_eccezioni:trg_offerte_commerciali_eccezioni_a05_doc_bozza_ins_upd_dlt:EXECUTE FUNCTION vendite.trgfn_doc_righe_lock_fuori_bozza('OFFERTA_COMMERCIALE', 'offerta_id', 'BOZZA')
 vendite.offerte_commerciali_eccezioni_componenti:trg_offerte_commerciali_eccezioni_componenti_a05_doc_bozza_iud:EXECUTE FUNCTION vendite.trgfn_doc_righe_lock_fuori_bozza('OFFERTA_COMMERCIALE', 'eccezione_offerta_id', 'BOZZA', 'RIGA')
 vendite.offerte_commerciali_indirizzi:trg_offerte_commerciali_indirizzi_a05_doc_bozza_ins_upd_dlt:EXECUTE FUNCTION vendite.trgfn_doc_righe_lock_fuori_bozza('OFFERTA_COMMERCIALE', 'offerta_id', 'BOZZA', 'TESTATA', '', '', 'E_DOC_DATI_COLLEGATI_NON_BOZZA')
@@ -168,7 +179,7 @@ vendite.preventivi_righe_componenti:trg_preventivi_righe_componenti_a05_doc_bozz
 vendite.resi_righe:trg_resi_righe_a05_doc_righe_lock_fuori_bozza_ins_upd_dlt:EXECUTE FUNCTION vendite.trgfn_doc_righe_lock_fuori_bozza('RESO_VENDITA', 'reso_id')
 vendite.resi_righe_riconsegne:trg_resi_righe_riconsegne_a05_doc_bozza_ins_upd:EXECUTE FUNCTION vendite.trgfn_doc_righe_lock_fuori_bozza('DDT_VENDITA', 'ddt_riga_id', 'DRAFT', 'RIGA')
 vendite.resi_righe_rientri:trg_resi_righe_rientri_a05_doc_bozza_ins_upd_dlt:EXECUTE FUNCTION vendite.trgfn_doc_righe_lock_fuori_bozza('RESO_VENDITA', 'resi_riga_id', 'DRAFT', 'RIGA')$atteso$,
-  '2) I ventidue adottanti (sei righe a livello TESTATA, nove a livello RIGA, sette satelliti) sono montati in fascia _a05_ con gli argomenti giusti');
+  '2) I ventotto adottanti (sei righe a livello TESTATA, nove a livello RIGA, sette satelliti, sei note con la condizione in_stampa) sono montati in fascia _a05_ con gli argomenti giusti');
 
 SELECT is(
   (SELECT count(*)::int
