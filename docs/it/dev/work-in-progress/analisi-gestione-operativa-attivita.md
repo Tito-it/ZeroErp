@@ -33,7 +33,7 @@
 >    pratiche", ma un **appuntamento non è un flusso**: l'agenda completa
 >    richiede una **sorgente di attività non-pratica** (candidata: pattern C
 >    `ext_appuntamento` di
->    [analisi-pratiche-domini-anello3.md §2.3-2.4](analisi-pratiche-domini-anello3.md))
+>    [analisi-pratiche-domini-anello3.md §2.3-2.4](../work-done/2026/analisi-pratiche-domini-anello3.md))
 >    e un'astrazione "voce d'agenda" che unifichi *flusso con scadenza* +
 >    *appuntamento* + *altra attività* su un asse-data comune. Da progettare.
 >

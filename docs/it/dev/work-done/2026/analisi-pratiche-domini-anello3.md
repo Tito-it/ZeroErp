@@ -1,5 +1,16 @@
 # Analisi — Pratiche come container di processo: integrazione domini Anello 3
 
+> 📦 **Archiviato il 2026-12-08** (decisione di Tid). Le fasi A → E della roadmap (§8) sono chiuse; la Fase F (il
+> secondo consumatore) e ogni passo aperto stanno in
+> [gestione-pratiche-come-procedere](../../work-in-progress/gestione-pratiche-come-procedere.md), unico documento vivo del dominio
+> pratiche. ⚠️ Restano **valide, e scritte solo qui** finché non passano nella guida
+> [Gestione Pratiche](../../../guide/gestione-pratiche.md) (voce aperta in come-procedere, da fare alla ripresa del
+> cantiere pratiche): i tre pattern di aggancio (§2), gli eventi `DOMINIO_*` del giornale (§3.3, §3.5), il doppio
+> ingresso e la non retroattività (§5.8, §5.8.3), le convenzioni di nome e l'idempotenza delle azioni
+> cross-dominio (§6, §6.9). Il resto è storia: §7.2 dà «APERTA» la natura di riga, decisa in §11.0 e
+> consegnata; gli esempi di seed del §11 sono superati dai seed reali; la sorgente testuale vale come detto
+> nell'avviso che segue.
+>
 > ⚠️ **Allineamento al modello della provenienza (2026-11-08).** Dove questa analisi lega la pratica e i documenti
 > derivati con la coppia `(sorgente_tipo_id, sorgente_uid)` testuale, e propone indici unici su `sorgente_uid`, oggi
 > vale il modello unico di `brief-db-sorgente-documento-e-riga`: la chiave del documento sta in `sorgente_id` o
@@ -7,7 +18,7 @@
 > tipizzate; un'unicità esiste solo dove il dominio ha una regola, sulla chiave del modello (l'ordine e il contratto
 > dall'offerta: `uq_ordini_v_sorgente_offerta`, `uq_contratti_sorgente_offerta`). Gli esempi SQL con `sorgente_uid`
 > qui sotto vanno riletti su quella struttura. Il meccanismo è nella guida
-> [Sorgente polimorfa](../../guide/sorgente-polimorfa.md).
+> [Sorgente polimorfa](../../../guide/sorgente-polimorfa.md).
 >
 > **Stato**: ANALISI infrastrutturale + **Fase E chiusa** (primo consumatore
 > PREVENTIVI validato runtime, §8.5). Documento di consolidamento delle convenzioni
@@ -16,7 +27,7 @@
 >
 > **➡️ Per i prossimi passi operativi** (urgenze, item aperti, pratiche
 > offerta/contratto/ordine) il riferimento autorevole è
-> [gestione-pratiche-come-procedere.md](gestione-pratiche-come-procedere.md). Questa
+> [gestione-pratiche-come-procedere.md](../../work-in-progress/gestione-pratiche-come-procedere.md). Questa
 > analisi resta la **visione** dell'integrazione domini.
 >
 > **Data**: 2026-05-18 (rev. 2026-05-19 — integrazione critica; aggiornamento
@@ -37,20 +48,20 @@
 >
 > **Riferimenti incrociati obbligatori**:
 >
-> - [sviluppo-concentrico.md](../../sviluppo-concentrico.md) — §III bis: dipendenza
+> - [sviluppo-concentrico.md](../../../sviluppo-concentrico.md) — §III bis: dipendenza
 >   non è ordine di costruzione, anelli di servizio si decantano sui consumatori
-> - [mappa-concentrica.md](../../mappa-concentrica.md) — §Anello 2: pratiche è
+> - [mappa-concentrica.md](../../../mappa-concentrica.md) — §Anello 2: pratiche è
 >   *predisposta, in attesa di validazione*. §Caso di studio: pratiche prima di
 >   vendite
-> - [gestione-pratiche-v2.md](../work-done/2026/gestione-pratiche-v2.md) — modello operativo
+> - [gestione-pratiche-v2.md](gestione-pratiche-v2.md) — modello operativo
 >   pratiche v2 (fasi 1-7 DB+BE+FE)
-> - [Guida Gestione Pratiche](../../guide/gestione-pratiche.md) — semantica
+> - [Guida Gestione Pratiche](../../../guide/gestione-pratiche.md) — semantica
 >   tipi_prestazione, template_flussi, handler, generazione cross-pratica
-> - [crm-ticketing-pratiche.md](crm-ticketing-pratiche.md) — pattern già aperto
+> - [crm-ticketing-pratiche.md](../../work-in-progress/crm-ticketing-pratiche.md) — pattern già aperto
 >   per assistenza/CRM, qui generalizzato
-> - [analisi-offerta-commerciale.md](../work-done/2026/analisi-offerta-commerciale.md)
+> - [analisi-offerta-commerciale.md](analisi-offerta-commerciale.md)
 >   — futuro asse `offerta_commerciale → contratto`, distinto da preventivo→ordine
-> - [pratiche_sorgenti](../../dbzero/pratiche/manual/pratiche_sorgenti.md) — tabella
+> - [pratiche_sorgenti](../../../dbzero/pratiche/manual/pratiche_sorgenti.md) — tabella
 >   ponte M:N esistente
 
 ---
@@ -135,7 +146,7 @@ combinazione, a seconda del legame semantico desiderato.
 ### 2.1 Pattern A — Sorgente (legame ponte M:N, legge i documenti esterni)
 
 **Tabella**: `pratiche.pratiche_sorgenti` (già esistente, vedi
-[manuale](../../dbzero/pratiche/manual/pratiche_sorgenti.md)).
+[manuale](../../../dbzero/pratiche/manual/pratiche_sorgenti.md)).
 
 **Semantica**: la pratica *cita* uno o più documenti esterni come fonte di
 contesto. I documenti esterni vivono autonomi nel loro schema (vendite,
@@ -520,7 +531,7 @@ Sequenza minimale, prerequisiti lineari (configurabili per varianti future):
 ### 5.3 Il flusso `CONFERMA_VENDITA`: split e idempotenza
 
 > ⚠️ **AGGIORNAMENTO — decisioni ratificate (Tid, 2026-06-08/09), prevalgono su questa prosa.**
-> Fonte autorevole: [brief-preventivi-ordini.md §0](../work-done/2026/brief-preventivi-ordini.md).
+> Fonte autorevole: [brief-preventivi-ordini.md §0](brief-preventivi-ordini.md).
 >
 > 1. **Natura ricorrente (MODALITÀ A — blocco vero):** un articolo con
 >    `destinazione_tipo = 'CONTRATTO'` (oggi `SERVIZIO_RICORRENTE`) **non può stare
@@ -1188,9 +1199,9 @@ Quattro fasi successive. Ogni fase chiude prima di iniziare la successiva.
 > stretto**: pratica **`PREVENTIVI`** (immediata/differita) → **commessa diretta**
 > (nessuno split natura, niente ordine/contratto). Tracciato in tre brief
 > dedicati:
-> [brief-db-pratica-preventivi.md](../work-done/2026/brief-db-pratica-preventivi.md),
-> [brief-be-pratica-preventivi.md](../work-done/2026/brief-be-pratica-preventivi.md),
-> [brief-fe-pratica-preventivi.md](../work-done/2026/brief-fe-pratica-preventivi.md).
+> [brief-db-pratica-preventivi.md](brief-db-pratica-preventivi.md),
+> [brief-be-pratica-preventivi.md](brief-be-pratica-preventivi.md),
+> [brief-fe-pratica-preventivi.md](brief-fe-pratica-preventivi.md).
 >
 > - **Fase B (DB)** — ✅ **CONSEGNATA** (2026-06-08): seed `PREVENTIVI_IMMEDIATA/_DIFFERITA`
 >   + 8 `template_flussi` + handler_flussi `vendita.push_preventivo`, motore
@@ -1318,7 +1329,7 @@ contiene, nell'ordine:
 > buchi della generazione cross-pratica). In corsa la Fase E si è estesa col
 > cantiere **workflow v2** (ripetibilità, bivi, lenti contesto, guard
 > chiusura): vedi
-> [analisi-pratiche-workflow-v2](../work-done/2026/analisi-pratiche-workflow-v2.md).
+> [analisi-pratiche-workflow-v2](analisi-pratiche-workflow-v2.md).
 
 - ✅ Esecuzione end-to-end sotto pratica: richiesta → preventivo misto →
   (split per natura) → ordine + commessa emittibile; preventivo EVASO,
@@ -1351,16 +1362,16 @@ fase F il motore si può promuovere a contratto stabile.
 
 ### 9.1 Documenti chiave
 
-- [sviluppo-concentrico.md](../../sviluppo-concentrico.md) §III bis, §7
-- [mappa-concentrica.md](../../mappa-concentrica.md) §Anello 2, §Caso di
+- [sviluppo-concentrico.md](../../../sviluppo-concentrico.md) §III bis, §7
+- [mappa-concentrica.md](../../../mappa-concentrica.md) §Anello 2, §Caso di
   studio pratiche prima di vendite
-- [Guida Gestione Pratiche](../../guide/gestione-pratiche.md)
-- [Guida Gestione Preventivi](../../guide/gestione-preventivi.md)
-- [Manuale vendite.ordini](../../dbzero/vendite/manual/ordini.md)
-- [gestione-pratiche-v2.md](../work-done/2026/gestione-pratiche-v2.md)
-- [crm-ticketing-pratiche.md](crm-ticketing-pratiche.md)
-- [analisi-offerta-commerciale.md](../work-done/2026/analisi-offerta-commerciale.md)
-- [pratiche_sorgenti manual](../../dbzero/pratiche/manual/pratiche_sorgenti.md)
+- [Guida Gestione Pratiche](../../../guide/gestione-pratiche.md)
+- [Guida Gestione Preventivi](../../../guide/gestione-preventivi.md)
+- [Manuale vendite.ordini](../../../dbzero/vendite/manual/ordini.md)
+- [gestione-pratiche-v2.md](gestione-pratiche-v2.md)
+- [crm-ticketing-pratiche.md](../../work-in-progress/crm-ticketing-pratiche.md)
+- [analisi-offerta-commerciale.md](analisi-offerta-commerciale.md)
+- [pratiche_sorgenti manual](../../../dbzero/pratiche/manual/pratiche_sorgenti.md)
 
 ### 9.2 Tabelle/funzioni DB di interesse
 
@@ -1436,7 +1447,7 @@ da §5.3.2.
 **Nota architetturale critica — perché 3 valori ma solo 2 ammessi**:
 
 Il modello commerciale di ZeroErp (vedi
-[analisi-offerta-commerciale.md](../work-done/2026/analisi-offerta-commerciale.md)
+[analisi-offerta-commerciale.md](analisi-offerta-commerciale.md)
 §2) tiene **strutturalmente separati** due assi:
 
 - **Preventivo → Ordine / Commessa** = proposta di transazione puntuale,
@@ -1868,7 +1879,7 @@ procede normalmente come §11.1.7.
 > l'asse "offerta commerciale → contratto". Il dominio
 > `vendite.offerte_commerciali` (tabelle, service, view, drawer) **non esiste
 > oggi in ZeroErp**: è in stato di analisi iniziale APERTA, vedi
-> [analisi-offerta-commerciale.md](../work-done/2026/analisi-offerta-commerciale.md)
+> [analisi-offerta-commerciale.md](analisi-offerta-commerciale.md)
 > §7.
 >
 > Per coerenza con il manifesto §III bis (non disegnare astrazioni che il
@@ -2030,7 +2041,7 @@ anticipo per evitare migrazioni successive).
 
 *Analisi integrazione domini Anello 3 con motore pratiche — ZeroErp
 (2026-05-18, revisione critica 2026-05-19; **Fase E chiusa 2026-06-12**, vedi
-§8.5 e [analisi-pratiche-workflow-v2](../work-done/2026/analisi-pratiche-workflow-v2.md)).
+§8.5 e [analisi-pratiche-workflow-v2](analisi-pratiche-workflow-v2.md)).
 Documento vivo, da aggiornare ad ogni Fase chiusa. Prossimo passo: Fase F —
 secondo consumatore (candidata: assistenza/ticketing,
-[crm-ticketing-pratiche](crm-ticketing-pratiche.md)).*
+[crm-ticketing-pratiche](../../work-in-progress/crm-ticketing-pratiche.md)).*

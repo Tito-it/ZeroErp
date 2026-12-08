@@ -1,7 +1,28 @@
 # Gestione Pratiche — Come procedere (stato attuale + roadmap)
 
-> **Tipo documento**: operativo "come procedere" — **autorevole per i prossimi
-> passi del dominio pratiche**. · **Data**: 2026-06-20 (revisione 2026-11-29: §3, il ripiego sul `tx_id` del giornale chiuso; prima, 2026-11-08: la bozza abbandonata dal flusso e le segnalazioni della revisione delle pagine `manual/`) · **Stato**: 🟢 vivo.
+## ⏭️ Chi riparte — aggiornato al 2026-12-08
+
+**Riparte: nessuno.** Il cantiere pratiche è fermo; alla ripresa Tid sceglie la direzione (§5.4) e fa il collaudo a
+video (§2).
+
+| # | Chi | Che cosa | Dove | Aspetta |
+|---|---|---|---|---|
+| 1 | Tid | collaudo a video delle pratiche (il giro UI reale, mai fatto) | §2 | la ripresa del cantiere |
+| 2 | Tid | la direzione: in profondità (OFFERTA, poi CONTRATTO/ORDINE) o in ampiezza (Fase F, secondo consumatore) | §5.4 | — |
+| 3 | team DB | i difetti DB della revisione `manual/`, a partire da `flussi.data_fine` | §3 | le decisioni di Tid su `data_fine` e `QUALSIASI` |
+| 4 | team BE | generalizzare gli handler accetta/push | §5.3 | la scelta del secondo dominio |
+| 5 | doc | portare nella guida Gestione Pratiche le regole ancora valide di anello3 | §4.3 | la ripresa del cantiere |
+
+**Decisioni aperte di Tid:** chi scrive `flussi.data_fine`; il significato di `QUALSIASI`; la scelta C sulla bozza
+abbandonata (§3); se le convenzioni «immutabili» degli allegati diventano regole (§3); profondità o ampiezza (§5.4).
+**Da committare:** la riorganizzazione dei documenti del 2026-12-08 (questo file, l'indice cancellato, valutazione-stato
+e anello3 archiviati).
+
+> **Tipo documento**: operativo "come procedere" — **unico documento vivo del dominio pratiche** (dal 2026-12-08
+> assorbe l'indice delle attività, cancellato, e le voci aperte di valutazione-stato e di anello3, archiviati).
+> · **Data**: 2026-06-20 (revisione 2026-12-08: i documenti del dominio riuniti qui, le voci chiuse marcate, §4
+> riscritto; prima, 2026-11-29: §3, il ripiego sul `tx_id` del giornale chiuso; 2026-11-08: la bozza abbandonata dal
+> flusso e le segnalazioni della revisione delle pagine `manual/`) · **Stato**: 🟢 vivo.
 >
 > **Origine**: consolidamento dello stato pratiche dopo che il **primo consumatore
 > (PREVENTIVI)** è stato validato end-to-end (anello3 §8.5, Fase E) e dopo
@@ -9,10 +30,7 @@
 > Raccoglie e mette in ordine i punti dispersi nei 6 handoff pratiche
 > point-in-time (ora consolidati in un unico handoff + storia git).
 >
-> **Documenti collegati**: [analisi-pratiche-domini-anello3.md](analisi-pratiche-domini-anello3.md)
-> (visione integrazione domini), [analisi-pratiche-workflow-v2.md](../work-done/2026/analisi-pratiche-workflow-v2.md)
-> (motore workflow), [gestione-pratiche-v2.md](../work-done/2026/gestione-pratiche-v2.md) (piano v1→v2,
-> ormai storico), brief PREVENTIVI in `work-done/` (db/be/fe).
+> **Documenti collegati**: la mappa completa è in §4.1.
 
 ---
 
@@ -63,9 +81,9 @@ smoke-verificata** moltiplica il rischio. Da chiudere per primi:
 
 | Pri | Item | Dettaglio | Fonte |
 |---|---|---|---|
-| 🔴 | **Smoke UI E2E pratiche MAI eseguito** | esiste solo smoke BE/unit; il giro UI reale (crea pratica → avanza flussi → accetta → conferma → commessa/fattura, su app+DB seedato+auth) non è mai stato fatto | handoff 0609, 0615, 0618 (ricorrente) |
+| 🔴 | **Smoke UI E2E pratiche MAI eseguito** | esiste lo smoke BE contro DB+API reali (anello3 §8.5, Fase E, 2026-06-12); il giro UI reale (crea pratica → avanza flussi → accetta → conferma → commessa/fattura, su app+DB seedato+auth) non è mai stato fatto. È anche il residuo «collaudo a video delle pratiche» di `brief-db-istanza-nasce-col-ba` nel [registro dei residui](registro-residui-aperti.md), rimandato da Tid alla ripresa del cantiere | handoff 0609, 0615, 0618 (ricorrente) |
 | ✅ | **Push→commessa→fatturazione (prev/ord/contratto)** | **CHIUSO 2026-06-29** → doc in `work-done`. Smoke verdi: §1 preventivo, §2 ordine (super admin + operatore reale), §3b contratto addebito standard. §3a contratto ricorrente rinviato (utilities). 4 bug reali risolti (DB gate EVASO commessa; BE `priorita_operativa`, `codice_interno` PDF contratto, `emittente_fiscale_id` in `create_contratto`). Resta fuori: ultimo miglio lotto→fattura (blocco DB `1→8`, handoff 0619), UX FE | [a-test-push-commesse-fatturazione.md](../work-done/2026/a-test-push-commesse-fatturazione.md) |
-| 🟡 | **Part B audit giornale** (append-only) | audit utente reale su `pratiche.*` — la parte giornale/append-only resta aperta lato **team DB** | handoff 0618 |
+| ✅ | **Part B audit giornale** (append-only) | **CHIUSO 2026-06-19**: audit utente reale su `pratiche.*`, giornale e tabelle append-only col solo `user_insert` (marcato il 2026-12-08) | [brief-db-audit-user-pratiche.md](../work-done/2026/brief-db-audit-user-pratiche.md) |
 
 ---
 
@@ -76,8 +94,9 @@ Oltre alle urgenze §2, item minori tracciati negli handoff (tutti su funzionali
 
 - **Workflow flussi** (handoff 0614): codici guard `FLUSSI_TRANSIZIONE_NON_AMMESSA`
   / `FLUSSI_ESITO_OBBLIGATORIO` non mappati nel registry FE + prefisso `E_`
-  disallineato; esporre `template_flussi.chiude_pratica` nella UI di config;
-  pulizia flussi generici legacy.
+  disallineato; esporre `template_flussi.chiude_pratica` nella UI di config.
+  ✅ La pulizia dei flussi generici legacy è chiusa dal 2026-06-15
+  ([brief-db-pratiche-flussi-generici-legacy](../work-done/2026/brief-db-pratiche-flussi-generici-legacy.md)).
 - **Aggancio documento↔flusso** (handoff 0617): backfill dei 13 ROOT storici non
   fatto (testare con pratiche **nuove**); handler accetta/push ancora **per-pratica**
   (da generalizzare quando nascono offerta/contratto).
@@ -145,7 +164,9 @@ Oltre alle urgenze §2, item minori tracciati negli handoff (tutti su funzionali
     NOT NULL). Il ripiego `gen_random_uuid()` dei due trigger di giornale delle sospensioni, e quello delle
     altre dieci funzioni del giornale, è chiuso il 2026-11-29 da
     [brief-db-pratiche-giornale-tx-id-senza-ripiego](../work-done/2026/brief-db-pratiche-giornale-tx-id-senza-ripiego.md).
-  - Restano in brief-db-sorgente-documento-e-riga, nel suo giro finale (Tid, 2026-11-08): il `REVOKE` da PUBLIC di
+  - ✅ Fatti nel giro finale di brief-db-sorgente-documento-e-riga (verificato il 2026-12-08: il `REVOKE` è
+    `90_end/20261110-14-postura-fn-copia-definizione-riservata`, la pagina non c'è più). Il testo originale:
+    restano in brief-db-sorgente-documento-e-riga, nel suo giro finale (Tid, 2026-11-08): il `REVOKE` da PUBLIC di
     `pratiche.fn_copia_definizione` (oggi eseguibile da PUBLIC, mentre `fn_fork_definizione` che la usa è
     riservata all'app) e la cancellazione della pagina `pratiche/manual/trgfn_sospensioni_giornale`, che descrive
     una funzione che nel DB non c'è.
@@ -157,18 +178,59 @@ Oltre alle urgenze §2, item minori tracciati negli handoff (tutti su funzionali
 
 ---
 
-## 4. Stato dei documenti pratiche (da allineare)
+## 4. I documenti del dominio e le voci di prodotto
 
-- **`analisi-pratiche-domini-anello3.md`** — quasi aggiornato (Fase E chiusa
-  2026-06-12). **Punti stale**: §8 cita ancora l'**M2** (`completa_approvazione_da_flusso`
-  + endpoint `approvazione-flusso`), **rimosso** e sostituito da
-  `vendita.accetta_preventivo`; la nota §8 dice "split natura **non consegnato**"
-  mentre §8.5 lo dà fatto (contraddizione interna). → corretti con marker 2026-06-20.
-- **`gestione-pratiche-v2.md`** — in gran parte **storico/superato** (piano v1→v2 di
-  marzo, Fasi 1-7 ✅). **Stale**: §6.2/§6.5 citano `config.modalita_fatturazione`
-  come "nuova tabella" che **non esiste** (la politica vive in `handler_params`
-  JSONB); §6.5 descrive il ramo fatturazione single-branch (ora è natura-split). →
-  marcato come superato in testa, rimanda a questo doc + anello3 + workflow-v2.
+> Riscritto il 2026-12-08. Prima questa sezione elencava i punti superati di anello3 e di `gestione-pratiche-v2`:
+> ora sono archiviati tutti e due, e ciascuno dice in testa che cosa vale ancora.
+
+### 4.1 Mappa dei documenti
+
+| Documento | Che cos'è | Stato |
+|---|---|---|
+| questo file | l'unico documento vivo del dominio: stato, urgenze, residui, roadmap | 🟢 vivo |
+| [brief-design-guida-rollout-multidominio](brief-design-guida-rollout-multidominio.md) | GUIDA (avanzamento sullo stato proiettato del documento) su OFFERTA / ORDINE / CONTRATTO, con i residui di MOSTRA | 🟢 deciso, non avviato: è il dettaglio del ramo «in profondità» di §5 |
+| [analisi-gestione-operativa-attivita](analisi-gestione-operativa-attivita.md) | l'anello esterno: agenda, avvisi, posticipazione, sospensione del singolo flusso, ferie e riallocazione | 🟡 analisi, non realizzata |
+| [crm-ticketing-pratiche](crm-ticketing-pratiche.md) | lo schema `assistenza` (ticketing) come secondo consumatore del motore | 🟡 bozza di marzo: è il ramo «in ampiezza» di §5.4 |
+| [Guida Gestione Pratiche](../../guide/gestione-pratiche.md), [Configurazione](../../guide/gestione-pratiche-configurazione.md) | il modello del dominio com'è oggi | guide |
+| [analisi-pratiche-domini-anello3](../work-done/2026/analisi-pratiche-domini-anello3.md) | la visione dell'aggancio dei domini al motore (pattern, giornale, convenzioni) | 📦 archiviata il 2026-12-08; le regole ancora valide in §4.3 |
+| [analisi-pratiche-valutazione-stato](../work-done/2026/analisi-pratiche-valutazione-stato.md) | la diagnosi di luglio (motore forte, mancano l'esperienza dell'operatore e la configurazione) e la tabella V1–V11 | 📦 archiviata il 2026-12-08; le voci aperte in §4.2 |
+| [gestione-pratiche-v2](../work-done/2026/gestione-pratiche-v2.md), [analisi-pratiche-workflow-v2](../work-done/2026/analisi-pratiche-workflow-v2.md) | il piano v1→v2 e il motore workflow v2 | 📦 storia. Residui di v2 a bassa priorità: G15 (riattivazione automatica delle sospensioni via pgAgent), G16 (avvisi SLA da `calcoli_tempo`), G17/G18 (`ext_*` e registro degli handler) |
+
+L'indice delle attività aperte del 2026-07-11 (`indice_attivita_aperte_pratiche.md`) è stato cancellato il 2026-12-08:
+era ricavato dagli altri documenti e nessuno lo citava; la sua mappa è la tabella sopra.
+
+### 4.2 Le voci di prodotto ancora aperte (dalla valutazione di luglio)
+
+La diagnosi di [valutazione-stato](../work-done/2026/analisi-pratiche-valutazione-stato.md): il motore è la parte
+forte; mancano i due strati sopra, l'esperienza dell'operatore e gli strumenti di configurazione. Chiuse V1, V2, V4
+(l'editor delle definizioni, FE compreso), V6, V11; V9 è un principio già adottato; V10 continua nel brief GUIDA (§4.1).
+Restano:
+
+- **V3 — il catalogo dei preset per settore.** La meccanica è decisa (modello C: il preset è la definizione con
+  emittente `NULL`, l'azienda fa il fork); manca la libreria dei preset da cui partire («preventivi utilities»,
+  «preventivi generico»). Design, priorità media-alta.
+- **V5 — vedere le opzioni di configurazione.** Un ispettore in sola lettura delle opzioni possibili (il §5 della
+  guida Configurazione ne è la specifica). Da verificare se l'editor delle definizioni in sola lettura già la copre.
+- **V7 — l'assistente AI per la configurazione**: genera il seed del workflow da una descrizione a parole, il DB scarta
+  le combinazioni illegali. Visione, non ora.
+- **V8 — principio di metodo**: ogni nuova manopola del motore passa prima la domanda «aiuta l'operatore o l'admin, o
+  solo il motore?».
+
+### 4.3 Le regole di anello3 da portare nella guida
+
+[anello3](../work-done/2026/analisi-pratiche-domini-anello3.md) è archiviata, ma alcune regole sono valide e scritte
+**solo lì** (verificato il 2026-12-08 contro le due guide). Vanno nella guida
+[Gestione Pratiche](../../guide/gestione-pratiche.md), come sezione «Come un dominio si aggancia alle pratiche», alla
+ripresa del cantiere (decisione di Tid, 2026-12-08), con `scripts/guide_coinvolte.py` e l'esito su ogni guida:
+
+- i tre modi di aggancio (§2): sorgente (`pratiche_sorgenti`), handler, estensione `ext_*` (solo da 4 colonne in su,
+  mai il doppione di un'entità di dominio);
+- gli eventi `DOMINIO_*` nel giornale e cosa il giornale non è (§3.3, §3.5);
+- il doppio ingresso di ogni attività (da menù e dentro la pratica) e la non retroattività (§5.8, §5.8.3);
+- le convenzioni di nome di tipi, flussi, sorgenti e `handler_key` (§6.1 – §6.4) e l'idempotenza delle azioni
+  cross-dominio garantita da un vincolo DB (§6.9).
+
+Le citazioni di anello3 nei commenti dei changeSet già applicati (§6.9.3, §5.8.2) restano: i file non si modificano.
 
 ---
 
@@ -249,8 +311,8 @@ priorità di business: estensione **in profondità** (vendite: offerta/contratto
 ## 6. Ordine consigliato
 
 1. **Chiudere lo smoke E2E** della base (UI pratiche + ordini conferma/push) — §2.
-2. **Aggiornare i 2 doc** allo stato attuale (fatto i marker stale; eventuale
-   potatura ulteriore di `gestione-pratiche-v2.md`).
+2. ~~**Aggiornare i 2 doc** allo stato attuale~~ ✅ 2026-12-08: i documenti del dominio sono riuniti qui (§4); resta
+   da portare nella guida le regole di anello3 (§4.3).
 3. **Generalizzare gli handler** accetta/push (§5.3) — prerequisito pulito al 2° dominio.
 4. **Predisporre la prima pratica nuova** (raccomandata: **OFFERTA**, perché la
    conversione a valle è già pronta) replicando il pattern §5.1.
@@ -260,7 +322,7 @@ priorità di business: estensione **in profondità** (vendite: offerta/contratto
 
 ## 7. Riferimenti
 
-- [analisi-pratiche-domini-anello3.md](analisi-pratiche-domini-anello3.md) — §2 (pattern aggancio), §5 (caso vendite), §8 (roadmap).
+- [analisi-pratiche-domini-anello3.md](../work-done/2026/analisi-pratiche-domini-anello3.md) — §2 (pattern aggancio), §5 (caso vendite), §8 (roadmap). Archiviata: vedi §4.3.
 - [analisi-pratiche-workflow-v2.md](../work-done/2026/analisi-pratiche-workflow-v2.md) — motore workflow (ripetibilità, bivi, lenti contesto, guard chiusura).
 - Brief PREVENTIVI (work-done): db / be / fe — il template implementativo.
 - [brief-preventivi-ordini.md](../work-done/2026/brief-preventivi-ordini.md) — split per natura.
@@ -268,5 +330,5 @@ priorità di business: estensione **in profondità** (vendite: offerta/contratto
 
 ---
 
-*Gestione Pratiche — come procedere — ZeroERP (2026-06-20). Documento vivo:
+*Gestione Pratiche — come procedere — ZeroERP (2026-06-20, rev. 2026-12-08). Documento vivo:
 aggiornare quando si chiude un'urgenza §2 o si avvia un nuovo dominio-pratica §5.*

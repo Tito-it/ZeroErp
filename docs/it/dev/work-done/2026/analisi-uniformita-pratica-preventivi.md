@@ -11,7 +11,7 @@
 > **Documenti collegati**: [gestione-preventivi.md](../../../guide/gestione-preventivi.md)
 > (§8 smistamento), [gestione-ordini.md](../../../guide/gestione-ordini.md) (§9-§10
 > conferma + push commessa), [gestione-pratiche-come-procedere.md](../../work-in-progress/gestione-pratiche-come-procedere.md),
-> [analisi-pratiche-domini-anello3.md](../../work-in-progress/analisi-pratiche-domini-anello3.md) (§5 caso vendite).
+> [analisi-pratiche-domini-anello3.md](analisi-pratiche-domini-anello3.md) (§5 caso vendite).
 
 ---
 

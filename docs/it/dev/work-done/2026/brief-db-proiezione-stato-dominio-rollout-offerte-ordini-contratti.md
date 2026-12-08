@@ -267,6 +267,6 @@ resolver + `vw_pratica_doc_sorgente` + update `vw_stato_sorgente`,
 ---
 
 *Brief vivo. A presa in carico: aggiornare lo stato in testa. A chiusura: riga V10 di
-[analisi-pratiche-valutazione-stato.md](../../work-in-progress/analisi-pratiche-valutazione-stato.md) e stato del
+[analisi-pratiche-valutazione-stato.md](analisi-pratiche-valutazione-stato.md) e stato del
 [brief design](brief-design-proiezione-stato-dominio.md). Regola `feedback_db_actions_passaggio_team`:
 DDL/trigger/viste/pgTAP eseguiti dal team DB su `dev/db-tid`, non da qui.*

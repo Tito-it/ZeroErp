@@ -18,7 +18,7 @@
 > **murerebbe** questo modello. Da qui un documento separato.
 >
 > **Fonte autorevole del modello**:
-> [analisi-pratiche-domini-anello3.md §5.3](../../work-in-progress/analisi-pratiche-domini-anello3.md)
+> [analisi-pratiche-domini-anello3.md §5.3](analisi-pratiche-domini-anello3.md)
 > (flusso `CONFERMA_VENDITA`).
 
 ---

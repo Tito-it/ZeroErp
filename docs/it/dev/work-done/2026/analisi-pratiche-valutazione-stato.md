@@ -1,7 +1,14 @@
 # Analisi — Valutazione dello stato della Gestione Pratiche
 
+> 📦 **Archiviato il 2026-12-08** (decisione di Tid). Il ragionamento di luglio ha dato le sue decisioni: il
+> modello sta nelle guide [Gestione Pratiche](../../../guide/gestione-pratiche.md) e
+> [Gestione Pratiche — Configurazione](../../../guide/gestione-pratiche-configurazione.md). Le voci ancora aperte
+> della tabella §4 (V3, V5, V7, e V8 come principio) e il ruolo di documento padre sono passati a
+> [gestione-pratiche-come-procedere](../../work-in-progress/gestione-pratiche-come-procedere.md), unico documento
+> vivo del dominio pratiche. Le righe V4 e V10 e la nota del §5 sono allineate allo stato del 2026-12-08.
+>
 > **Tipo**: analisi strategica / di stato (non implementativa) · **Data**: 2026-07-01
-> **Owner**: Tid · **Stato**: 🟢 aperta — documento **padre** da cui derivare i brief.
+> **Owner**: Tid · **Stato**: 📦 archiviato (2026-12-08) — era il documento **padre** da cui derivare i brief.
 >
 > **Origine**: sessione di *ragionamento libero* sullo stato del motore pratiche
 > mentre si cerca di portare a termine la **pratica PREVENTIVI**. La sensazione di
@@ -13,13 +20,13 @@
 > **Natura del documento**: qui si raccolgono le **opinioni generali** e le **cose da
 > valutare/rivalutare**. Non decide nulla: è la *lista degli spunti* da cui nascono i
 > brief operativi (BE/FE/DB). Il primo brief generato da questa analisi è già pronto:
-> [brief-fe-percorso-narrativo-operatore.md](../work-done/2026/brief-fe-percorso-narrativo-operatore.md).
+> [brief-fe-percorso-narrativo-operatore.md](brief-fe-percorso-narrativo-operatore.md).
 >
-> **Documenti collegati**: [Guida Gestione Pratiche](../../guide/gestione-pratiche.md),
-> [Gestione Pratiche — Configurazione](../../guide/gestione-pratiche-configurazione.md),
-> [gestione-pratiche-come-procedere.md](gestione-pratiche-come-procedere.md),
-> [analisi-uniformita-pratica-preventivi.md](../work-done/2026/analisi-uniformita-pratica-preventivi.md),
-> [crm-ticketing-pratiche.md](crm-ticketing-pratiche.md).
+> **Documenti collegati**: [Guida Gestione Pratiche](../../../guide/gestione-pratiche.md),
+> [Gestione Pratiche — Configurazione](../../../guide/gestione-pratiche-configurazione.md),
+> [gestione-pratiche-come-procedere.md](../../work-in-progress/gestione-pratiche-come-procedere.md),
+> [analisi-uniformita-pratica-preventivi.md](analisi-uniformita-pratica-preventivi.md),
+> [crm-ticketing-pratiche.md](../../work-in-progress/crm-ticketing-pratiche.md).
 
 ---
 
@@ -69,7 +76,7 @@ Separarli è già metà della cura, perché due dei tre **non si toccano nemmeno
 ### 2.1 Problema 1 — L'operatore non deve *mai* vedere «il flusso» (presentazione)
 
 È un problema di **presentazione**, non di motore. La risposta è già stata scritta
-dall'autore stesso in [analisi-uniformita-pratica-preventivi.md](../work-done/2026/analisi-uniformita-pratica-preventivi.md):
+dall'autore stesso in [analisi-uniformita-pratica-preventivi.md](analisi-uniformita-pratica-preventivi.md):
 *«la pratica non deve divergere dal programma standalone»*. Portato fino in fondo:
 parole come *flusso, template, prerequisito, modalità esito, direzione, handler* sono
 **vocabolario da idraulico**; l'operatore non deve incontrarle mai. Lui pensa «mi è
@@ -83,16 +90,16 @@ davvero, **peggiora con la profondità** (l'ingresso "Le mie attività" è quasi
 vista *Percorso* — che dovrebbe essere il racconto — è la più leaky), ed è **economico
 da chiudere** perché le etichette umane (`descrizione`) esistono già nel dato e non
 vengono renderizzate. Dettaglio, evidenze e piano nel brief:
-[brief-fe-percorso-narrativo-operatore.md](../work-done/2026/brief-fe-percorso-narrativo-operatore.md).
+[brief-fe-percorso-narrativo-operatore.md](brief-fe-percorso-narrativo-operatore.md).
 
 ### 2.2 Problema 2 — La variazione fra aziende non ha un asse su cui appoggiarsi (architettura)
 
 È il **vero buco architetturale**, ed è concreto. Verificato sul modello vivo:
-[`pratiche.template_flussi`](../../dbzero/pratiche/tabelle/template_flussi.md) pende da
+[`pratiche.template_flussi`](../../../dbzero/pratiche/tabelle/template_flussi.md) pende da
 `tipo_prestazione_id` e **non ha `emittente_fiscale_id`**;
-[`pratiche.tipi_prestazione`](../../dbzero/pratiche/tabelle/tipi_prestazione.md) è
+[`pratiche.tipi_prestazione`](../../../dbzero/pratiche/tabelle/tipi_prestazione.md) è
 condiviso fra tutti gli emittenti. Solo l'**istanza**
-([`pratiche.pratiche`](../../dbzero/pratiche/tabelle/pratiche.md)) è segregata per
+([`pratiche.pratiche`](../../../dbzero/pratiche/tabelle/pratiche.md)) è segregata per
 azienda. Tradotto: **oggi la società A e la società B non possono avere due workflow
 "preventivi" diversi per lo stesso tipo prestazione.** L'unica via è clonare l'intero
 tipo (`PREVENTIVI_A`, `PREVENTIVI_B`), che è il pattern brutto.
@@ -125,7 +132,7 @@ Non è greenfield: esiste già l'infrastruttura di scope multi-company
 > **sostituisce l'intero set** (copia assistita, non patch); (b) le pratiche in volo
 > **restano stabili** (pin → **V6 risolta strutturalmente**); (c) il preset **È** la
 > definizione con `emittente = NULL`. Brief:
-> [brief-design-workflow-definizioni-versionate.md](../work-done/2026/brief-design-workflow-definizioni-versionate.md).
+> [brief-design-workflow-definizioni-versionate.md](brief-design-workflow-definizioni-versionate.md).
 
 ### 2.3 Problema 3 — Gli strumenti di configurazione, e l'analogia con l'AI da correggere (governo)
 
@@ -156,7 +163,7 @@ perché un LLM generi la configurazione e il DB scarti da solo le combinazioni i
 
 > Non è un quarto problema: è la **causa sotto il Problema 1**, emersa ragionando
 > (2026-07-01). Il dettaglio e il piano stanno nel brief dedicato:
-> [brief-design-proiezione-stato-dominio.md](../work-done/2026/brief-design-proiezione-stato-dominio.md).
+> [brief-design-proiezione-stato-dominio.md](brief-design-proiezione-stato-dominio.md).
 
 Le pratiche sono una macchina a stati, ma **anche** preventivo, offerta, contratto e
 ordine lo sono — coi propri drawer che *già sanno* avanzare i loro stati. Dentro la
@@ -216,17 +223,17 @@ sforzo*, non urgenza assoluta.
 
 | # | Tema | Cosa valutare | Tipo | Priorità | Brief |
 |---|---|---|---|---|---|
-| **V1** | **Comprensibilità operatore** | Il *Percorso* è un debugger della macchina a stati, non un racconto; il lessico da motore trapela. Trasformarlo in "sei qui / prossimo passo / un pulsante". | FE (+ display fields BE) | 🔴 alta | ✅ [brief-fe-percorso-narrativo-operatore.md](../work-done/2026/brief-fe-percorso-narrativo-operatore.md) |
-| **V2** | **Variazione per azienda** | Asse `emittente`/override sui workflow (oggi i template sono globali). **✅ Deciso 2026-07-02: modello C «edizioni versionate + fork»** (§2.2) — definizioni con versione, pratica pinnata all'edizione, fork con provenance. **Assorbe V6.** **✅ Implementato 2026-07-04**: DB Fasi 0-2 + BE completo (admin edizioni Slice 1 + editing strutturale BOZZA Slice 2 anelli 1-5). Resta la UI editor (→ V4). | Design → DB → BE | 🔴 alta (strategica) | ✅ [brief-design-workflow-definizioni-versionate.md](../work-done/2026/brief-design-workflow-definizioni-versionate.md) |
+| **V1** | **Comprensibilità operatore** | Il *Percorso* è un debugger della macchina a stati, non un racconto; il lessico da motore trapela. Trasformarlo in "sei qui / prossimo passo / un pulsante". | FE (+ display fields BE) | 🔴 alta | ✅ [brief-fe-percorso-narrativo-operatore.md](brief-fe-percorso-narrativo-operatore.md) |
+| **V2** | **Variazione per azienda** | Asse `emittente`/override sui workflow (oggi i template sono globali). **✅ Deciso 2026-07-02: modello C «edizioni versionate + fork»** (§2.2) — definizioni con versione, pratica pinnata all'edizione, fork con provenance. **Assorbe V6.** **✅ Implementato 2026-07-04**: DB Fasi 0-2 + BE completo (admin edizioni Slice 1 + editing strutturale BOZZA Slice 2 anelli 1-5). Resta la UI editor (→ V4). | Design → DB → BE | 🔴 alta (strategica) | ✅ [brief-design-workflow-definizioni-versionate.md](brief-design-workflow-definizioni-versionate.md) |
 | **V3** | **Preset per settore + fork** | Formalizzare "convenzione con vie di fuga" (§3): cosa è preset, cosa è fork, quali paletti. Inquadra V2 e V4. | Design | 🟠 media-alta | da generare |
-| **V4** | **UI di amministrazione workflow** | Oggi solo seed Liquibase. Serve editor/ispettore (anche solo read-only all'inizio) che renda visibili gli step, i prerequisiti, gli esiti. **BE pronto** (`api_definizioni_workflow`: dettaglio + editing step/figli/archi); resta **l'editor FE** (Fase 3). | FE (BE ✅) | 🟠 media | BE fatto — FE da generare |
+| **V4** | **UI di amministrazione workflow** | Oggi solo seed Liquibase. Serve editor/ispettore (anche solo read-only all'inizio) che renda visibili gli step, i prerequisiti, gli esiti. **BE pronto** (`api_definizioni_workflow`: dettaglio + editing step/figli/archi). **Editor FE ✅** (Fase 3, FE-3.1 → FE-3.5 + QA). | FE (BE ✅) | 🟠 media | ✅ [brief-fe-fase3-editor-definizioni-workflow.md](brief-fe-fase3-editor-definizioni-workflow.md) |
 | **V5** | **Discoverability delle opzioni** | "Capire le opzioni possibili": il §5 della guida configurazione è già la specifica di questa vista. Può nascere gemella di V4 (ispettore read-only). | FE | 🟡 media | da generare |
 | **V6** | **Estensibilità senza rotture** | Versionamento delle definizioni: cosa accade alle pratiche aperte quando un template cambia. **Assorbita da V2** (modello C: il pin dell'edizione alla creazione la risolve strutturalmente). | DB + design | 🟡 media | → risolta nel brief V2 |
 | **V7** | **AI copilota di configurazione** | L'AI genera/valida il seed dei workflow dal linguaggio naturale, sopra il modello dichiarativo + guard. Visione, non ora. | Visione | 🟢 futura | nota |
 | **V8** | **Bilanciamento dello sforzo** | Regola di metodo: *fermarsi ad aggiungere manopole al motore* finché lo strato-prodotto (V1/V4) non recupera. Trasversale a tutto. | Metodo | — | (principio) |
-| **V9** | **Uniformità pratica ⇄ standalone** | Già in corso ([analisi-uniformita](../work-done/2026/analisi-uniformita-pratica-preventivi.md)). Confermarlo come principio guida **anche per la UX** (V1 ne è un corollario). | Design | (in corso) | esistente |
-| **V10** | **Proiezione generica dello stato di dominio** | Le pratiche non conoscono lo stato dei documenti in corso (preventivo/offerta/ordine/contratto): descrittore normalizzato (`fase`/`esito`/`terminale` + `descrizione`) che ogni dominio produce e la pratica mostra. **Radice profonda del Problema 1** (§2.4). | Design → DB/BE | 🔴 alta | ✅ [design](../work-done/2026/brief-design-proiezione-stato-dominio.md); DB ✅ ([brief chiuso](../work-done/2026/brief-db-proiezione-stato-dominio.md)); **MOSTRA BE+FE ✅ 2026-07-02 su PREVENTIVI**; **GUIDA (D4) ✅ pilota PREVENTIVI E2E-verde 2026-07-07** ([design](../work-done/2026/brief-design-guida-avanza-esito-proiettato.md) + [DB](../work-done/2026/brief-db-guida-avanza-esito-proiettato.md) chiusi; smoke `smoke-test-guida-inversione-preventivi.sh` 7/7). MOSTRA DB su tutti i domini di vendita (2026-07-02); ancora per milestone in DB (2026-11-09). **Design archiviato 2026-11-20** (modello nella guida Gestione Pratiche). Restano, nel [brief GUIDA multi-dominio](brief-design-guida-rollout-multidominio.md): roll-out GUIDA su offerta/ordine/contratto, validazione E2E in-app MOSTRA, D4 (`COLLEGATO` senza flusso sulla card), «azioni» nel descrittore |
-| **V11** | **Home operatore (launcher)** | Pagina d'atterraggio con due gesti affiancati: *comincia* (tile **data-driven da `tipi_prestazione`**, raggruppate per `categoria`) + *continua* (**coda lavoro riusata** dal BB `PraticheCodaLavoro`). Modello menu AS/400. **Decisione 2026-07-01**: la home è un **launcher puro** — ogni elemento fa *deep-link alla dashboard in uno stato preimpostato* (tile → filtro tipo attivo + "Nuova pratica" col tipo pre-impostato; attività → pratica selezionata + percorso), niente create diretto dalla tile (contesto, non verbo). Nessuna attività DB (ricognizione nel brief). | FE (+ lookup BE puro) | 🟡 media | ✅ [brief-fe-home-operatore-launcher.md](../work-done/2026/brief-fe-home-operatore-launcher.md) |
+| **V9** | **Uniformità pratica ⇄ standalone** | Già in corso ([analisi-uniformita](analisi-uniformita-pratica-preventivi.md)). Confermarlo come principio guida **anche per la UX** (V1 ne è un corollario). | Design | (in corso) | esistente |
+| **V10** | **Proiezione generica dello stato di dominio** | Le pratiche non conoscono lo stato dei documenti in corso (preventivo/offerta/ordine/contratto): descrittore normalizzato (`fase`/`esito`/`terminale` + `descrizione`) che ogni dominio produce e la pratica mostra. **Radice profonda del Problema 1** (§2.4). | Design → DB/BE | 🔴 alta | ✅ [design](brief-design-proiezione-stato-dominio.md); DB ✅ ([brief chiuso](brief-db-proiezione-stato-dominio.md)); **MOSTRA BE+FE ✅ 2026-07-02 su PREVENTIVI**; **GUIDA (D4) ✅ pilota PREVENTIVI E2E-verde 2026-07-07** ([design](brief-design-guida-avanza-esito-proiettato.md) + [DB](brief-db-guida-avanza-esito-proiettato.md) chiusi; smoke `smoke-test-guida-inversione-preventivi.sh` 7/7). MOSTRA DB su tutti i domini di vendita (2026-07-02); ancora per milestone in DB (2026-11-09). **Design archiviato 2026-11-20** (modello nella guida Gestione Pratiche). Restano, nel [brief GUIDA multi-dominio](../../work-in-progress/brief-design-guida-rollout-multidominio.md): roll-out GUIDA su offerta/ordine/contratto, validazione E2E in-app MOSTRA, D4 (`COLLEGATO` senza flusso sulla card), «azioni» nel descrittore |
+| **V11** | **Home operatore (launcher)** | Pagina d'atterraggio con due gesti affiancati: *comincia* (tile **data-driven da `tipi_prestazione`**, raggruppate per `categoria`) + *continua* (**coda lavoro riusata** dal BB `PraticheCodaLavoro`). Modello menu AS/400. **Decisione 2026-07-01**: la home è un **launcher puro** — ogni elemento fa *deep-link alla dashboard in uno stato preimpostato* (tile → filtro tipo attivo + "Nuova pratica" col tipo pre-impostato; attività → pratica selezionata + percorso), niente create diretto dalla tile (contesto, non verbo). Nessuna attività DB (ricognizione nel brief). | FE (+ lookup BE puro) | 🟡 media | ✅ [brief-fe-home-operatore-launcher.md](brief-fe-home-operatore-launcher.md) |
 
 ---
 
@@ -248,6 +255,9 @@ sforzo*, non urgenza assoluta.
 4. **V8 come guardrail continuo**: ogni proposta di nuova manopola di motore passa prima
    la domanda «questo aiuta l'operatore o l'admin, o solo il motore?».
 
+> ✅ **Chiuso il 2026-07-02** ([brief-db-esiti-flussi-selezionabilita](brief-db-esiti-flussi-selezionabilita.md),
+> opzione «riuso» di `is_verdetto`). La nota che segue è del 2026-07-01.
+>
 > Nota sul lavoro in corso (2026-07-01): il cantiere `config.esiti_flussi_pratiche`
 > (esiti data-driven per il bivio SMISTAMENTO) è **architetturalmente corretto** — «il
 > motore fornisce il meccanismo, i domini seedano i valori» — e va finito. È citato qui
