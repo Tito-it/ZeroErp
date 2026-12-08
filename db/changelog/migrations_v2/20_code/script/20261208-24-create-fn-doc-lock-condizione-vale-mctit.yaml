@@ -1,0 +1,74 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# Building block: la condizione di un lucchetto «si tocca solo in bozza»
+#   script.fn_doc_lock_condizione_vale(colonna, riga di prima, riga dopo)
+#   Brief: brief-db-righe-documento-posizione-descrizione-note, giro 2
+#   (D-RD-16, D-RD-27; §11.2 K-2).
+#
+#   Il lucchetto delle note fuori bozza non ferma ogni nota: ferma quelle da
+#   stampare, e la nota interna che diventa da stampare. La condizione e' una
+#   colonna booleana del montaggio, vera nella riga di prima o in quella dopo.
+#   La leggono due lucchetti, quello dei documenti (20261208-26) e il guard di
+#   congelamento della fattura (20261208-27): una funzione sola (regola del 2).
+#
+#   SQL, IMMUTABLE: lavora solo sui due jsonb. Tipi nudi dichiarati (un nome di
+#   colonna, due righe di tabelle diverse).
+#
+# Ritorno indietro: DROP; viene prima dei due lettori, che nel loro ritorno
+#   indietro tornano al corpo che non la chiama.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261208-24-create-fn-doc-lock-condizione-vale-mctit.yaml
+
+  - changeSet:
+      id: 20261208-24-create-fn-doc-lock-condizione-vale
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Building block script.fn_doc_lock_condizione_vale: la regola di un lucchetto con condizione
+        vale se la colonna è vera nella riga di prima o in quella dopo. Brief: brief-db-righe-
+        documento-posizione-descrizione-note, giro 2.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_doc_lock_condizione_vale(
+                  p_colonna text,    -- nudo: il nome di una colonna, dagli argomenti di un montaggio
+                  p_vecchia jsonb,   -- nudo: la riga di prima (OLD), NULL su INSERT
+                  p_nuova   jsonb    -- nudo: la riga dopo (NEW), o OLD su DELETE
+              )
+              RETURNS boolean
+              LANGUAGE sql
+              IMMUTABLE PARALLEL SAFE
+              AS $function$
+                  -- Scopo: la regola di un lucchetto con condizione vale per questa
+                  --   scrittura? Si' se la colonna della condizione e' vera nella riga
+                  --   di prima o in quella dopo: chi la rende vera e chi la toglie
+                  --   passano dalla regola. Senza condizione (p_colonna NULL) la regola
+                  --   vale sempre.
+                  SELECT p_colonna IS NULL
+                      OR COALESCE((p_vecchia ->> p_colonna)::boolean, false)
+                      OR COALESCE((p_nuova   ->> p_colonna)::boolean, false);
+              $function$;
+
+              REVOKE ALL ON FUNCTION script.fn_doc_lock_condizione_vale(text, jsonb, jsonb) FROM PUBLIC;
+
+              COMMENT ON FUNCTION script.fn_doc_lock_condizione_vale(text, jsonb, jsonb) IS
+                'La condizione di un lucchetto «si tocca solo in bozza» montato con una colonna booleana di condizione: la regola vale per la scrittura se la colonna è vera nella riga di prima (p_vecchia, NULL su INSERT) o in quella dopo (p_nuova, la riga che resta o che si toglie). Così una riga con la colonna falsa passa, ma non diventa vera e non si toglie quando è vera. p_colonna NULL: la regola vale sempre. La leggono i due lucchetti con condizione, vendite.trgfn_doc_righe_lock_fuori_bozza (argomento [7], dalla grammatica di script.fn_doc_lock_regola) e vendite.trgfn_fattura_satellite_guard_congelamento (argomento [2]), che controllano prima che la colonna esista sulla riga. Oggi la condizione è in_stampa delle note: fuori bozza (e sulla fattura congelata) le note da stampare sono ferme, quelle interne no.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_doc_lock_condizione_vale(text, jsonb, jsonb);

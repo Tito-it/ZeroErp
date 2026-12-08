@@ -1,6 +1,6 @@
 # Guida — Il modello del documento di vendita
 
-> **Ultimo aggiornamento**: 7 dicembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > **Destinatari**: chi lavora su un documento di vendita o d'acquisto — sviluppatori database,
 > backend, frontend e analisti funzionali. Prima di cambiare come un documento nasce, cambia stato,
@@ -307,9 +307,18 @@ non da una riga che cambia. Lo garantisce il database, con due blocchi montati s
 
 **Il montaggio è il registro.** Che cosa è fermo, e in quali stati si riapre, lo dicono gli argomenti del
 trigger su ciascuna tabella: il tipo di documento, la colonna che porta al padre, le colonne che si possono
-cambiare anche fuori bozza e gli stati in cui lo si può fare, il codice d'errore. Non c'è una tabella a parte.
+cambiare anche fuori bozza e gli stati in cui lo si può fare, il codice d'errore e, dove serve, la colonna che
+dice quando la regola vale. Non c'è una tabella a parte.
 Le colonne aperte fuori bozza sono un elenco di quelle ammesse, non di quelle vietate: una colonna nuova nasce
 ferma. Quale stato è la bozza non lo dice il montaggio: lo dice il vocabolario, con lo stato iniziale (§3).
+
+**Le note: ferme solo quelle che si stampano.** Le note del documento (di testata e di riga) hanno lo stesso
+blocco delle righe, con una condizione: vale solo per le note da stampare (`in_stampa`), prima o dopo la
+scrittura. Fuori bozza una nota da stampare non si aggiunge, non si cambia e non si toglie, e una nota interna
+non diventa da stampare (`E_NOTA_DOC_NON_BOZZA`); le note interne restano libere. Sulla fattura fa lo stesso il
+blocco del congelamento (`E_FATTURA_NOTA_CONGELATA`). Le note di **riga** della fattura non si scrivono a mano
+in nessuno stato: le copia il database dall'attività fatturabile quando l'attività si lega alla riga, una volta
+sola anche se più attività finiscono nella stessa riga.
 
 **Ciò che non cambia mai non sta nel montaggio.** Le colonne ferme in ogni stato, bozza compresa (il numero,
 l'emittente e la utility di preventivo, offerta e contratto, il cliente dell'ordine), le ferma il lucchetto di

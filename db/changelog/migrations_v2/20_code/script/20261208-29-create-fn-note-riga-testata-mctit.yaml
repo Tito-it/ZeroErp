@@ -1,0 +1,120 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# Lettore: la testata della riga di una nota, fuori dalla row security
+#   script.fn_note_riga_testata(tabella, trigger, riga)
+#   Brief: brief-db-righe-documento-posizione-descrizione-note, giro 2
+#   (D-RD-20; §11.1, §11.2 K-3).
+#
+#   script.trgfn_note_validate_generic decide «la riga di questa nota e' della
+#   sua testata» leggendo la riga sotto la row security di chi scrive: una riga
+#   che non vede diventa una riga «di un'altra testata». La lettura passa a un
+#   lettore SECURITY DEFINER del proprietario, che riceve il trigger e legge
+#   tabella e colonna dal montaggio (linee-guida-trigger, «BEFORE e AFTER»), sul
+#   modello di dbops.fn_trigger_padre_stato, con lo stesso controllo
+#   dbops.fn_trigger_lettura_ammessa.
+#
+#   EXECUTE all'app dai default privileges, come il modello.
+#
+# Ritorno indietro: DROP; il validatore torna al corpo che non la chiama nel suo
+#   ritorno indietro (20261208-30), che viene prima.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261208-29-create-fn-note-riga-testata-mctit.yaml
+
+  - changeSet:
+      id: 20261208-29-create-fn-note-riga-testata
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Lettore script.fn_note_riga_testata: la testata della riga di una nota, letta fuori dalla
+        row security, con tabella e colonna dal montaggio del validatore. Brief: brief-db-righe-
+        documento-posizione-descrizione-note, giro 2.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_note_riga_testata(
+                  p_tabella oid,      -- nudo: la tabella del trigger (TG_RELID)
+                  p_trigger name,     -- nudo: il nome del trigger (TG_NAME)
+                  p_riga_id bigint    -- nudo: target_riga_id di una nota, righe di nove tabelle diverse
+              )
+              RETURNS TABLE(
+                  configurato boolean,
+                  testata_id  bigint,   -- nudo: l'id della testata di nove tabelle di righe diverse
+                  dettaglio   text
+              )
+              LANGUAGE plpgsql
+              STABLE SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_chi     CONSTANT dbops.error_log.function_name%TYPE := 'script.fn_note_riga_testata';
+                  v_m       record;    -- riga di dbops.fn_trigger_lettura_ammessa
+                  v_args    text[];    -- gli argomenti del montaggio: nessuna colonna
+                  v_righe   regclass;  -- la tabella delle righe del montaggio: nessuna colonna
+                  v_testata bigint;    -- la FK della riga verso la testata, in nove tabelle diverse
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   La testata di una riga a cui si ancora una nota, letta fuori
+                  --   dalla row security: il validatore delle note decide «la riga e'
+                  --   di questa testata» su una riga che chi scrive puo' non vedere.
+                  -- Uso (dalla funzione trigger):
+                  --   SELECT * FROM script.fn_note_riga_testata(TG_RELID, TG_NAME, NEW.target_riga_id);
+                  -- La tabella delle righe e la sua FK si leggono dal montaggio, mai
+                  --   dal chiamante. configurato = false (con dettaglio) se il
+                  --   montaggio nomina una tabella o una colonna che non c'e'.
+                  -- =========================================================
+                  SELECT * INTO v_m
+                    FROM dbops.fn_trigger_lettura_ammessa(
+                             v_chi, p_tabella, p_trigger,
+                             ARRAY['script.trgfn_note_validate_generic'],
+                             'un validatore delle note');
+
+                  v_args  := dbops.fn_trigger_argomenti(v_m.tgargs);
+                  v_righe := to_regclass(v_args[1]);
+
+                  IF v_righe IS NULL THEN
+                      RETURN QUERY SELECT false, NULL::bigint,
+                          format('la tabella delle righe %s non esiste', COALESCE(v_args[1], 'NULL'));
+                      RETURN;
+                  END IF;
+
+                  IF NOT EXISTS (SELECT 1
+                                   FROM pg_catalog.pg_attribute a
+                                  WHERE a.attrelid = v_righe
+                                    AND a.attname  = v_args[2]
+                                    AND a.attnum   > 0
+                                    AND NOT a.attisdropped) THEN
+                      RETURN QUERY SELECT false, NULL::bigint,
+                          format('la colonna %s non esiste su %s', COALESCE(v_args[2], 'NULL'), v_righe);
+                      RETURN;
+                  END IF;
+
+                  EXECUTE format('SELECT %I FROM %s WHERE id = $1', v_args[2], v_righe)
+                     INTO v_testata
+                    USING p_riga_id;
+
+                  RETURN QUERY SELECT true, v_testata, NULL::text;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_note_riga_testata(oid, name, bigint) IS
+                'La testata di una riga a cui si ancora una nota, letta fuori dalla row security: configurato, testata_id (NULL se la riga non esiste) e dettaglio. Riceve il trigger (tabella e nome) e l''id della riga; la tabella delle righe e la sua colonna verso la testata le legge dal montaggio di script.trgfn_note_validate_generic, mai dal chiamante. configurato = false, col motivo in dettaglio, se il montaggio nomina una tabella o una colonna che non esiste: il codice lo sceglie il trigger. Solleva E_DBOPS_CHIAMATA_NON_VALIDA se il trigger non è un validatore delle note o se la sua tabella non è del proprietario di questa funzione (dbops.fn_trigger_lettura_ammessa). Fuori dalla row security perché la testata di una riga non dipende da chi guarda: letta da chi scrive, una riga che non vede sembrerebbe di un''altra testata. DEFINER del proprietario delle tabelle, che ha la row security abilitata e non forzata. La chiama script.trgfn_note_validate_generic.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_note_riga_testata(oid, name, bigint);

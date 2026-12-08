@@ -149,6 +149,30 @@ BEGIN
       format('le colonne ammesse %s non esistono tutte sulla riga', array_to_string(v_ammesse, ', ')));
   END IF;
 
+  -- La condizione del montaggio ([7]): la regola vale solo per le scritture
+  -- in cui la colonna e' vera, prima o dopo. Una colonna che la riga non ha
+  -- e' un refuso del montaggio, come una colonna ammessa.
+  IF v_regola ->> 'condizione' IS NOT NULL THEN
+    IF NOT (v_riga ? (v_regola ->> 'condizione')) THEN
+      PERFORM script.fn_log_and_raise_error(
+        'vendite', TG_NAME::text, 'E_DOC_RIGHE_LOCK_MONTAGGIO',
+        jsonb_build_object('trigger',    TG_NAME,
+                           'table',      TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                           'condizione', v_regola ->> 'condizione'),
+        NULL::uuid,
+        TG_NAME::text,
+        TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+        format('la colonna della condizione %s non esiste sulla riga', v_regola ->> 'condizione'));
+    END IF;
+
+    IF NOT script.fn_doc_lock_condizione_vale(
+             v_regola ->> 'condizione',
+             CASE WHEN TG_OP = 'UPDATE' THEN to_jsonb(OLD) END,
+             v_riga) THEN
+      RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+    END IF;
+  END IF;
+
   -- ── Le colonne che l'UPDATE cambia, contate una volta ─────
   -- INSERT e DELETE toccano la riga intera: v_cambiate resta
   -- NULL, e fuori bozza non c'e' eccezione.
@@ -250,7 +274,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.trgfn_doc_righe_lock_fuori_bozza()
-IS 'Trigger building block «si tocca solo in bozza» per le righe di un documento: BEFORE INSERT OR UPDATE OR DELETE FOR EACH ROW, le righe si aggiungono, si modificano e si tolgono solo finché il documento è in bozza. Gli argomenti (TG_ARGV) li legge script.fn_doc_lock_regola: [0] il codice della sorgente del documento per script.fn_get_stato_testata_documento (DDT_VENDITA, ORDINE_VENDITA, OFFERTA_COMMERCIALE, RESO_VENDITA, PREVENTIVO, CONTRATTO); [1] la colonna FK della riga verso il padre; [2] (opzionale) il codice_interno dello stato bozza, default DRAFT; [3] (opzionale) il livello del padre, TESTATA (default) o RIGA: per le tabelle nipoti la testata la dà script.fn_get_testata_id_di_riga (SECURITY DEFINER), e nel contesto entra riga_documento_id; [4] e [5] (opzionali, insieme) le colonne che un UPDATE può cambiare fuori bozza, separate da virgola, e gli stati (codice_interno) in cui si cambiano; [6] (opzionale) il codice d''errore del rifiuto, default E_RIGA_DOC_NON_BOZZA. La decisione la prende script.fn_doc_lock_colonna_bloccata: in bozza passa tutto; fuori bozza un UPDATE passa solo in uno stato [5] e se ogni colonna che cambia è ammessa [4] o tecnica (data_update, user_update, tx_id): allowlist, una colonna nuova nasce chiusa. INSERT e DELETE non hanno eccezioni. Rifiuta col codice [6] (CONFLITTO_STATO; valori: etichetta, stato, verbo; nel contesto colonne_ammesse e stati_ammessi). Un montaggio sbagliato (un [4] senza [5] o il contrario, una colonna ammessa che la riga non ha, un [4] o un [5] di sole virgole accanto a uno pieno) è E_DOC_RIGHE_LOCK_MONTAGGIO (TECNICO). Stato e testata si leggono da lettori SECURITY DEFINER, perché testate e righe hanno RLS: un guard invoker non distinguerebbe «non c''è» da «non la vedo». Padre assente (cascade dal padre, o una FK che parlerà): passa. Su UPDATE guarda anche il padre di provenienza, se la riga cambia padre. Passano anche fuori bozza la scrittura fatta da un trigger (pg_trigger_depth() > 1) su un documento nato nella transazione corrente, che è parte della sua nascita, e quella che la porta del ritiro dei legami (vendite.fn_doc_porta_ritiro_ammette) ammette, chiesta solo sul ramo del rifiuto; una scrittura diretta resta rifiutata. Fascia a05: il rifiuto di stato parla prima dei guard a10 sui legami. Lo stesso montaggio lo leggono le capability, con script.fn_doc_lock_montaggi e la stessa decisione (script.fn_doc_colonna_ferma_dal_montaggio, script.fn_doc_riga_modificabile, script.fn_doc_testata_in_stato): lock e capability non possono rispondere in due modi.';
+IS 'Trigger building block «si tocca solo in bozza» per le righe di un documento: BEFORE INSERT OR UPDATE OR DELETE FOR EACH ROW, le righe si aggiungono, si modificano e si tolgono solo finché il documento è in bozza. Gli argomenti (TG_ARGV) li legge script.fn_doc_lock_regola: [0] il codice della sorgente del documento per script.fn_get_stato_testata_documento (DDT_VENDITA, ORDINE_VENDITA, OFFERTA_COMMERCIALE, RESO_VENDITA, PREVENTIVO, CONTRATTO); [1] la colonna FK della riga verso il padre; [2] (opzionale) il codice_interno dello stato bozza, default DRAFT; [3] (opzionale) il livello del padre, TESTATA (default) o RIGA: per le tabelle nipoti la testata la dà script.fn_get_testata_id_di_riga (SECURITY DEFINER), e nel contesto entra riga_documento_id; [4] e [5] (opzionali, insieme) le colonne che un UPDATE può cambiare fuori bozza, separate da virgola, e gli stati (codice_interno) in cui si cambiano; [6] (opzionale) il codice d''errore del rifiuto, default E_RIGA_DOC_NON_BOZZA; [7] (opzionale) la colonna booleana della condizione: la regola vale solo per le scritture in cui è vera nella riga di prima o in quella dopo (script.fn_doc_lock_condizione_vale), le altre passano. Le note dei documenti la montano con in_stampa: fuori bozza una nota da stampare non si aggiunge, non si modifica e non si toglie, e una nota interna non diventa da stampare. La decisione la prende script.fn_doc_lock_colonna_bloccata: in bozza passa tutto; fuori bozza un UPDATE passa solo in uno stato [5] e se ogni colonna che cambia è ammessa [4] o tecnica (data_update, user_update, tx_id): allowlist, una colonna nuova nasce chiusa. INSERT e DELETE non hanno eccezioni. Rifiuta col codice [6] (CONFLITTO_STATO; valori: etichetta, stato, verbo; nel contesto colonne_ammesse e stati_ammessi). Un montaggio sbagliato (un [4] senza [5] o il contrario, una colonna ammessa o della condizione che la riga non ha, un [4] o un [5] di sole virgole accanto a uno pieno) è E_DOC_RIGHE_LOCK_MONTAGGIO (TECNICO). Stato e testata si leggono da lettori SECURITY DEFINER, perché testate e righe hanno RLS: un guard invoker non distinguerebbe «non c''è» da «non la vedo». Padre assente (cascade dal padre, o una FK che parlerà): passa. Su UPDATE guarda anche il padre di provenienza, se la riga cambia padre. Passano anche fuori bozza la scrittura fatta da un trigger (pg_trigger_depth() > 1) su un documento nato nella transazione corrente, che è parte della sua nascita, e quella che la porta del ritiro dei legami (vendite.fn_doc_porta_ritiro_ammette) ammette, chiesta solo sul ramo del rifiuto; una scrittura diretta resta rifiutata. Fascia a05: il rifiuto di stato parla prima dei guard a10 sui legami. Lo stesso montaggio lo leggono le capability, con script.fn_doc_lock_montaggi e la stessa decisione (script.fn_doc_colonna_ferma_dal_montaggio, script.fn_doc_riga_modificabile, script.fn_doc_testata_in_stato): lock e capability non possono rispondere in due modi.';
 ```
 
 </div>

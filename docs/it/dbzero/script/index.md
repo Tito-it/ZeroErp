@@ -143,6 +143,7 @@ search:
 - [fn_doc_date_consegna_anteriori](funzioni/fn_doc_date_consegna_anteriori.md) — (nata il 2026-10-13, dal collaudo)
 - [fn_doc_indirizzi_sede](funzioni/fn_doc_indirizzi_sede.md)
 - [fn_doc_lock_colonna_bloccata](funzioni/fn_doc_lock_colonna_bloccata.md) — (nata il 2026-10-10, brief `brief-db-testata-dopo-emissione`, fase 1)
+- [fn_doc_lock_condizione_vale](funzioni/fn_doc_lock_condizione_vale.md)
 - [fn_doc_lock_montaggi](funzioni/fn_doc_lock_montaggi.md) — (nata il 2026-10-10, brief `brief-db-testata-dopo-emissione`, fase 1)
 - [fn_doc_lock_regola](funzioni/fn_doc_lock_regola.md) — (nata il 2026-10-10, brief `brief-db-testata-dopo-emissione`, fase 1)
 - [fn_doc_passaggio](funzioni/fn_doc_passaggio.md)
@@ -267,6 +268,7 @@ search:
 - [fn_norm_testo](funzioni/fn_norm_testo.md) — (rev 2026-08-21)
 - [fn_norm_via](funzioni/fn_norm_via.md) — (rev 2026-08-21)
 - [fn_normalizza_codice_bancario](funzioni/fn_normalizza_codice_bancario.md)
+- [fn_note_riga_testata](funzioni/fn_note_riga_testata.md)
 - [fn_notify_permessi_catalogo](funzioni/fn_notify_permessi_catalogo.md) — (scritta il 04-10-2026)
 - [fn_parameter_fk_surrogate_regola](funzioni/fn_parameter_fk_surrogate_regola.md) — Dice quale regola di `config.parameter_fk_surrogate` governa un codice di parametro, e ne restituisce l'id: al massimo una. Vuoto (`NULL`) vuol dire che nessuna regola lo governa, e il parametro non è soggetto alla verifica.
 - [fn_parametro_obbligatorio_di_sessione](funzioni/fn_parametro_obbligatorio_di_sessione.md) — **Il valore di un parametro di cui chi lo chiede non può fare a meno.** Legge il parametro `p_code` con la cascata degli override (utente, gruppi, azienda attiva, chi chiede, valore predefinito), col contesto preso dalla sessione, come [`script.fn_get_parameter_di_sessione`](/dbzero/script/manual/fn_get_parameter_di_sessione). In più, non accetta un valore che manca.
@@ -296,6 +298,7 @@ search:
 - [fn_riattiva_utente_tecnico](funzioni/fn_riattiva_utente_tecnico.md)
 - [fn_ricalcola_prezzo_padre_da_componenti](funzioni/fn_ricalcola_prezzo_padre_da_componenti.md)
 - [fn_riga_posizione_in_coda](funzioni/fn_riga_posizione_in_coda.md)
+- [fn_righe_posizioni_applica](funzioni/fn_righe_posizioni_applica.md)
 - [fn_sblocca_credenziale](funzioni/fn_sblocca_credenziale.md) — (scritta il 25-09-2026)
 - [fn_scope_ba_ownership](funzioni/fn_scope_ba_ownership.md) — La funzione **`script.fn_scope_ba_ownership`** implementa la policy di scope `BA_OWNERSHIP` del catalogo `config.scope_policy`: dice se una veste di cliente può vedere uno specifico conto (`billing_account`).
 - [fn_scope_ba_perimetro](funzioni/fn_scope_ba_perimetro.md)
@@ -443,8 +446,10 @@ search:
 - [trgfn_righe_guard_esclusione_senza_dati](funzioni/trgfn_righe_guard_esclusione_senza_dati.md) — (funzione nata il 2026-10-04, `20261004-47`; trigger `20261004-48` e `-49`)
 - [trgfn_righe_guard_pending](funzioni/trgfn_righe_guard_pending.md) — (rev 2026-06-01 — estrazione)
 - [trgfn_righe_guard_periodicita_canone](funzioni/trgfn_righe_guard_periodicita_canone.md) — (funzione nata il 2026-11-01, `20261101-05`; trigger `20261101-06`; CHECK `20261101-04` — brief `brief-db-contratto-righe-periodiche-in-commessa` §6.11, passo 4)
+- [trgfn_righe_guard_posizione](funzioni/trgfn_righe_guard_posizione.md)
 - [trgfn_righe_guard_quantita_per_fonte](funzioni/trgfn_righe_guard_quantita_per_fonte.md)
 - [trgfn_righe_natura_vendita](funzioni/trgfn_righe_natura_vendita.md) — (latest review 2026-10-13, brief-db-articoli-ammessi-per-documento A-4; `20261013-14`)
+- [trgfn_righe_rinumera_dopo_cancellazione](funzioni/trgfn_righe_rinumera_dopo_cancellazione.md)
 - [trgfn_seed_primo_impianto](funzioni/trgfn_seed_primo_impianto.md) — Sulle tabelle del seed di primo impianto il CSV crea la riga, e dopo che l'installazione l'ha modificata **non la riscrive più**. Senza questo trigger un mirror `loadUpdateData` ricaricato per qualunque ritocco del CSV riporterebbe i valori di esempio sulla configurazione del cliente, password compresa.
 - [trgfn_sorgente_in_uscita](funzioni/trgfn_sorgente_in_uscita.md)
 - [trgfn_storico_generic](funzioni/trgfn_storico_generic.md) — È il trigger unico dello storico: alla modifica o alla cancellazione di una riga di una tabella storicizzata scrive la versione nella sua shadow `storico.<tabella>`. Una funzione sola per tutte le tabelle, che ricevono la differenza (il nome della colonna che nella shadow punta alla riga) come argomento del trigger.

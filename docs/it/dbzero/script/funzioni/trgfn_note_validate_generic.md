@@ -27,7 +27,8 @@ DECLARE
   -- ⚠️ `bigint` esplicito: e' l'id della testata letto dalla tabella delle righe
   --   che arriva in TG_ARGV, diversa per ogni montaggio.
   v_found_parent_id bigint;
-  v_reg regclass;
+  v_configurato boolean;  -- dal lettore: il montaggio e' giusto
+  v_dettaglio   text;     -- dal lettore: perche' non lo e'
   v_area text := TG_TABLE_SCHEMA;
 BEGIN
 
@@ -49,22 +50,23 @@ BEGIN
   END IF;
 
 
-  v_reg := to_regclass(v_child_table);
-  IF v_reg IS NULL THEN
+  -- La testata della riga, fuori dalla row security di chi scrive: una riga
+  -- che non vede non e' una riga di un'altra testata. Tabella e colonna le
+  -- legge il lettore dal montaggio.
+  SELECT r.configurato, r.testata_id, r.dettaglio
+    INTO v_configurato, v_found_parent_id, v_dettaglio
+    FROM script.fn_note_riga_testata(TG_RELID, TG_NAME, NEW.target_riga_id) AS r;
+
+  IF NOT v_configurato THEN
     PERFORM script.fn_log_and_raise_error(
       v_area, TG_TABLE_NAME, 'E_NOTE_CONFIG',
       jsonb_build_object('child_table', v_child_table,
                         'child_fk', v_child_fk,
-                        'detail','tabella righe non trovata'),
+                        'detail', v_dettaglio),
       NULL::uuid,
       v_child_table
     );
   END IF;
-
-
-  EXECUTE format('SELECT %I FROM %s WHERE id = $1', v_child_fk, v_reg)
-    INTO v_found_parent_id
-    USING NEW.target_riga_id;
 
 
   IF v_found_parent_id IS NULL OR v_found_parent_id IS DISTINCT FROM NEW.target_id THEN
@@ -97,7 +99,7 @@ END
 $function$
 
 COMMENT ON FUNCTION script.trgfn_note_validate_generic()
-IS 'Validazione delle note ancorate a una RIGA, BEFORE INSERT OR UPDATE sulle partizioni di note: la riga target_riga_id appartiene alla testata target_id. Una nota con anchor_tipo diverso da RIGA passa senza controlli. TG_ARGV[0] = la tabella delle righe, qualificata con lo schema; TG_ARGV[1] = la colonna della riga che punta alla testata. target_riga_id mancante -> E_NOTE_TARGET_ID; tabella delle righe inesistente -> E_NOTE_CONFIG (un errore del montaggio, non dei dati); riga inesistente o di un''altra testata -> E_NOTE_RIGA_MISMATCH, con NEW.target_tipo come dominio nel payload e, nella frase per l''operatore, l''etichetta della sorgente (config.sorgenti.etichetta, o il codice se il tipo non e'' una sorgente). Gli errori si sollevano nell''area dello schema della tabella su cui scatta. Montata sulle note di preventivi, offerte commerciali (le righe di un''offerta sono le sue eccezioni), contratti, ordini, DDT e fatture di vendita, e sulle note di ordini e DDT d''acquisto. SECURITY INVOKER.';
+IS 'Validazione delle note ancorate a una RIGA, BEFORE INSERT OR UPDATE sulle partizioni di note: la riga target_riga_id appartiene alla testata target_id. Una nota con anchor_tipo diverso da RIGA passa senza controlli. TG_ARGV[0] = la tabella delle righe, qualificata con lo schema; TG_ARGV[1] = la colonna della riga che punta alla testata. La riga si legge fuori dalla row security di chi scrive, con script.fn_note_riga_testata (SECURITY DEFINER, che legge i due argomenti dal montaggio): una riga che chi scrive non vede non risulta di un''altra testata. target_riga_id mancante -> E_NOTE_TARGET_ID; tabella o colonna delle righe inesistente -> E_NOTE_CONFIG (un errore del montaggio, non dei dati); riga inesistente o di un''altra testata -> E_NOTE_RIGA_MISMATCH, con NEW.target_tipo come dominio nel payload e, nella frase per l''operatore, l''etichetta della sorgente (config.sorgenti.etichetta, o il codice se il tipo non e'' una sorgente). Gli errori si sollevano nell''area dello schema della tabella su cui scatta. Montata sulle note di preventivi, offerte commerciali (le righe di un''offerta sono le sue eccezioni), contratti, ordini, DDT, fatture e resi di vendita, e sulle note di ordini e DDT d''acquisto. SECURITY INVOKER.';
 ```
 
 </div>
