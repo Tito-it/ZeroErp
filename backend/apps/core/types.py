@@ -160,21 +160,6 @@ class EmailLogRow(TypedDict):
     data_insert: str
 
 
-# --- Token Monouso (config.token_monouso) ---
-
-class TokenMonousoRow(TypedDict):
-    id: int
-    token_hash: str
-    tipo: str
-    auth_user_id: int
-    scadenza: str
-    utilizzato: bool
-    utilizzato_at: str | None
-    ip_utilizzo: str | None
-    meta: dict[str, Any]
-    data_insert: str
-
-
 # --- Email Outbox (config.email_outbox) ---
 
 class EmailOutboxRow(TypedDict):
