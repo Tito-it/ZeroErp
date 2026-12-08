@@ -9,10 +9,15 @@
 //        istanze, e una scheda chiusa esce dalla cache (la potatura).
 //        L'ospite riproduce il KeepAlive di `AppLayout`: chiave e `include`
 //        per scheda.
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { defineComponent, h, KeepAlive, nextTick, ref, Teleport } from 'vue'
 import { mount } from '@vue/test-utils'
-import { contenitoreScheda, nomeContenitore, NOME_SENZA_SCHEDA, useSchedaId } from './scheda'
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { useTabsStore } from '../stores/tabs'
+import {
+  contenitoreScheda, nomeContenitore, NOME_SENZA_SCHEDA, useRottaDellaScheda, useSchedaId,
+} from './scheda'
 
 // Una vista che dice chi e' e lascia traccia di montaggio e smontaggio. Ha
 // un figlio teleportato sul body, come un drawer.
@@ -94,5 +99,60 @@ describe('contenitore della scheda', () => {
     expect(contenitoreScheda('x')).toBe(contenitoreScheda('x'))
     expect(contenitoreScheda(null).name).toBe(NOME_SENZA_SCHEDA)
     expect(contenitoreScheda('x').name).toBe(nomeContenitore('x'))
+  })
+})
+
+// La rotta della scheda (D17, giro 5): la vista legge la pagina della SUA
+// scheda, non quella a video — il caso dello split e della scheda non davanti.
+describe('useRottaDellaScheda', () => {
+  const Vuota = { render: () => null }
+  let router
+  let pinia
+
+  beforeEach(async () => {
+    pinia = createPinia()
+    setActivePinia(pinia)
+    router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/', component: Vuota },
+        { path: '/coda/sospese', name: 'sospese', component: Vuota, meta: { coda: 'SOSPESE' } },
+        { path: '/coda/da-abbinare', name: 'da-abbinare', component: Vuota, meta: { coda: 'DA_ABBINARE' } },
+      ],
+    })
+    await router.push('/coda/da-abbinare')
+    useTabsStore().tabs = [{ id: 'a', path: '/coda/sospese', rotta: 'sospese' }]
+  })
+
+  // Si legge DENTRO il setup: smontata l'app, la rotta reattiva del router
+  // si spegne.
+  function leggi(schedaId) {
+    let letta = null
+    const Vista = defineComponent({
+      setup() {
+        const rotta = useRottaDellaScheda()
+        letta = { name: rotta.name, meta: { ...rotta.meta } }
+        return () => null
+      },
+    })
+    const radice = schedaId === undefined
+      ? Vista
+      : defineComponent({ setup: () => () => h(contenitoreScheda(schedaId), { vista: Vista }) })
+    mount(radice, { global: { plugins: [pinia, router] } }).unmount()
+    return letta
+  }
+
+  it('dentro una scheda: la rotta della scheda, non quella a video', () => {
+    const rotta = leggi('a')
+    expect(rotta.name).toBe('sospese')
+    expect(rotta.meta.coda).toBe('SOSPESE')
+  })
+
+  it('fuori da una scheda: la rotta a video', () => {
+    expect(leggi(undefined).name).toBe('da-abbinare')
+  })
+
+  it('la scheda non c\'e\' piu\': la rotta a video', () => {
+    expect(leggi('chiusa').name).toBe('da-abbinare')
   })
 })

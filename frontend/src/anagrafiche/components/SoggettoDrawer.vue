@@ -715,7 +715,12 @@ async function handleSave() {
       emit('saved')
       emit('saved-with-data', data)
       emit('update:visible', false)
-      store.fetchList()
+      // ⚠️ Niente `store.fetchList()` qui (tolto il 2026-12-08, giro 5 di
+      //    brief-fe-content-tab-piu-schede-stessa-pagina): lo store e' della
+      //    scheda, e il drawer aperto da un'altra pagina (`SoggettoResolver`)
+      //    ricarica una lista che nessuno vede. La lista Soggetti si aggiorna
+      //    da se': `store.create` avvisa con `emitDataChanged` e
+      //    `SoggettiSearchTable` ricarica con `useTabFreshness`.
     }
   }
 }

@@ -27,6 +27,7 @@ import { TAB_ENTITIES } from '../../core/constants'
 import { invalidateLookup } from '../../core/composables/useGlobalLookup'
 import { chiaveLookupCodici } from '../../core/composables/useLookupCodici'
 import { createCrudStore } from '../../core/stores/createCrudStore'
+import { storeDellaScheda } from '../../core/stores/storeDellaScheda'
 import {
   aggiornaMagazzino,
   creaMagazzino,
@@ -35,7 +36,12 @@ import {
 } from '../api/magazzino'
 import { LOOKUP_REL_MAGAZZINI } from '../vocabolari'
 
-export const useMagazziniStore = createCrudStore('magazzino-magazzini', {
+// ⭐ UNO STORE PER SCHEDA (2026-12-08, giro 5 di
+//    brief-fe-content-tab-piu-schede-stessa-pagina, gruppo 2): due schede
+//    della pagina hanno due liste coi loro filtri. La vista lo chiama
+//    `{ diCasa: true }` (gli ultimi filtri della pagina, D8). ⛔ Fuori da un
+//    setup da' errore: v. `storeDellaScheda`.
+export const useMagazziniStore = storeDellaScheda('magazzino-magazzini', (id) => createCrudStore(id, {
   api: { list: listMagazzini, detail: getMagazzino, create: creaMagazzino, update: aggiornaMagazzino },
   tabEntity: TAB_ENTITIES.MAGAZZINO,
   startsEmpty: false,
@@ -52,4 +58,4 @@ export const useMagazziniStore = createCrudStore('magazzino-magazzini', {
     invalidateLookup(chiaveLookupCodici(LOOKUP_REL_MAGAZZINI))
     invalidateLookup(chiaveLookupCodici(LOOKUP_REL_MAGAZZINI, { includiObsoleti: false }))
   },
-})
+}))

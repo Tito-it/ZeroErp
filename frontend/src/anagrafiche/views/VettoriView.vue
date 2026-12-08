@@ -14,7 +14,7 @@ import { useVettoriStore } from '../stores/vettori'
 import SpecializzazionePagina from '../components/SpecializzazionePagina.vue'
 
 useReadonlyMode(READONLY_DOMAINS.ANAGRAFICHE, READONLY_MODELS.VETTORE)
-const store = useVettoriStore()
+const store = useVettoriStore({ diCasa: true })
 </script>
 
 <template>

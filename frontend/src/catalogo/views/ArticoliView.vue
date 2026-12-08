@@ -16,7 +16,7 @@ import ArticoloBomDrawer from '../components/ArticoloBomDrawer.vue'
 import ArticoloNoteDrawer from '../components/ArticoloNoteDrawer.vue'
 
 const drawer = useDrawerState()
-const store = useArticoliStore()
+const store = useArticoliStore({ diCasa: true })
 const { onDrawerSaved } = useDrawerSavedListRefresh(store, drawer)
 useReadonlyMode(READONLY_DOMAINS.CATALOGO, READONLY_MODELS.ARTICOLO)
 

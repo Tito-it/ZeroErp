@@ -17,8 +17,9 @@
 //   5) lo slot `#footer` riceve `chiudi`, che passa dalla conferma
 //   6) ⭐ all'apertura il fuoco entra nel dialog (senza, ESC non si sente)
 //   7) un fuoco gia' dentro il dialog (un `autofocus`) resta dov'e'
-//   8) ⭐ in testa il tasto «Esc», il titolo e' quello di `aria-labelledby`
-//   9) dove ESC e' spento il tasto non si dice
+//   8) ⭐ la X dice il suo tasto, esce dalla stessa conferma; il titolo e'
+//      quello di `aria-labelledby`
+//   9) dove ESC e' spento la X non c'e'; mentre `loading` la X e' spenta
 //  10) ⭐ vista disattivata (KeepAlive): il velo si nasconde, il dialog resta aperto
 //  11) ⭐ con un drawer aperto sopra, il velo lascia scoperte topbar e schede
 //  12) ⭐ il drawer sotto si chiude (navigazione), l'offerta si riapre: e' sopra
@@ -34,7 +35,7 @@ import { monta } from '../../../test/montaggio'
 
 const DialogFinto = defineComponent({
   name: 'DialogFinto',
-  props: ['visible', 'header', 'pt'],
+  props: ['visible', 'header', 'pt', 'closable'],
   emits: ['update:visible', 'show'],
   setup(props, { slots, expose }) {
     // Come PrimeVue: la radice e' esposta come `container`.
@@ -44,7 +45,7 @@ const DialogFinto = defineComponent({
     return () =>
       h('div', { class: 'velo-finto', ...props.pt?.mask }, [
         h('div', { ref: container, class: 'dialog-finto', ...props.pt?.root }, [
-          h('header', slots.header?.({ class: 'p-dialog-title' })),
+          h('header', [slots.header?.({ class: 'p-dialog-title' }), props.closable ? slots.closebutton?.() : null]),
           h('main', slots.default?.()),
           h('footer', slots.footer?.()),
         ]),
@@ -140,17 +141,31 @@ describe('AppDialog — uscita', () => {
     expect(document.activeElement).toBe(campo)
   })
 
-  it('8) in testa il tasto Esc, e il titolo e` quello di aria-labelledby', () => {
-    const w = montaDialog()
-    expect(w.find('header kbd.app-kbd').exists()).toBe(true)
+  // ⭐ 2026-12-08 (Tid): la X col tooltip «Chiudi (Esc)» al posto
+  // dell'etichetta «Esc». La X e' nostra ed esce da `onCancel`: `cancel` e
+  // conferma, come Annulla ed ESC.
+  it('8) la X dice il suo tasto ed esce dalla stessa conferma; il titolo e` quello di aria-labelledby', async () => {
+    let procedi = null
+    const w = montaDialog({ confermaUscita: (chiudi) => { procedi = chiudi } })
+    expect(w.find('header kbd').exists()).toBe(false)
+    const x = w.find('header button')
+    // La forma «azione (tasto)» passa dalla chiave, non e' scritta qui.
+    expect(x.attributes('aria-label')).toContain('common.con_scorciatoia')
+    await x.trigger('click')
+    expect(w.emitted('update:visible')).toBeUndefined()
+    procedi()
+    expect(w.emitted('cancel')).toHaveLength(1)
+    expect(w.emitted('update:visible')).toEqual([[false]])
     const titolo = w.find('header .p-dialog-title')
     expect(titolo.text()).toBe('Prova')
     expect(w.find('.dialog-finto').attributes('aria-labelledby')).toBe(titolo.attributes('id'))
   })
 
-  it('9) dove ESC e` spento il tasto non si dice', () => {
-    const w = montaDialog({ closeOnEscape: false })
-    expect(w.find('header kbd').exists()).toBe(false)
+  it('9) dove ESC e` spento la X non c`e`; mentre loading la X e` spenta', () => {
+    const senzaEsc = montaDialog({ closeOnEscape: false })
+    expect(senzaEsc.findComponent({ name: 'DialogFinto' }).props('closable')).toBe(false)
+    const inVolo = montaDialog({ loading: true })
+    expect(inVolo.find('header button').attributes('disabled')).toBeDefined()
   })
 
   // ⭐ 2026-12-08 (collaudo del giro 4 di brief-fe-content-tab-piu-schede-

@@ -6,12 +6,18 @@ import {
   disattivaArticolo, riattivaArticolo,
 } from '../api/catalogo'
 import { createCrudStore } from '../../core/stores/createCrudStore'
+import { storeDellaScheda } from '../../core/stores/storeDellaScheda'
 import { invalidateLookup } from '../../core/composables/useGlobalLookup'
 import { chiaveLookupCodici } from '../../core/composables/useLookupCodici'
 import { TAB_ENTITIES } from '../../core/constants'
 import { CATALOGO_LOOKUP_RELS } from '../constants'
 
-export const useArticoliStore = createCrudStore('catalogo-articoli', {
+// ⭐ UNO STORE PER SCHEDA (2026-12-08, giro 5 di
+//    brief-fe-content-tab-piu-schede-stessa-pagina, gruppo 1): due schede della
+//    pagina hanno due liste coi loro filtri. La vista lo chiama `{ diCasa: true }`
+//    (gli ultimi filtri della pagina, D8). ⛔ Fuori da un setup da' errore:
+//    v. `storeDellaScheda`.
+export const useArticoliStore = storeDellaScheda('catalogo-articoli', (id) => createCrudStore(id, {
   api: { list: listArticoli, detail: getArticolo, create: createArticolo, update: updateArticolo },
   tabEntity: TAB_ENTITIES.ARTICOLO,
   // attivo: default true, inviato sempre ma NON conta per il gate lista-vuota
@@ -30,4 +36,4 @@ export const useArticoliStore = createCrudStore('catalogo-articoli', {
   // delle causali LIBERE (§9.10): la cache del lookup condiviso si invalida a
   // ogni scrittura, e la tendina la rilegge alla prossima apertura del drawer.
   afterWrite: () => invalidateLookup(chiaveLookupCodici(CATALOGO_LOOKUP_RELS.CAUSALI_ONERE_ASSEGNABILI)),
-})
+}))

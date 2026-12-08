@@ -15,7 +15,7 @@ import SottoDrawerRuolo from '../components/SottoDrawerRuolo.vue'
 import { READONLY_DOMAINS, READONLY_MODELS } from '../../core/constants'
 
 const drawer = useDrawerState()
-const store = useClientiStore()
+const store = useClientiStore({ diCasa: true })
 const { onDrawerSaved } = useDrawerSavedListRefresh(store, drawer)
 useReadonlyMode(READONLY_DOMAINS.ANAGRAFICHE, READONLY_MODELS.CLIENTE)
 

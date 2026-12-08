@@ -23,10 +23,16 @@
 // ------------------------------------------------------------
 
 import { createListaStore } from '../../core/stores/createListaStore'
+import { storeDellaScheda } from '../../core/stores/storeDellaScheda'
 import { defaultFiltroDataDaString } from '../../core/utils/date'
 import { listMovimenti } from '../api/magazzino'
 
-export const useMovimentiStore = createListaStore('magazzino-movimenti', {
+// ⭐ UNO STORE PER SCHEDA (2026-12-08, giro 5 di
+//    brief-fe-content-tab-piu-schede-stessa-pagina, gruppo 2): due schede
+//    della pagina hanno due liste coi loro filtri. La vista lo chiama
+//    `{ diCasa: true }` (gli ultimi filtri della pagina, D8). ⛔ Fuori da un
+//    setup da' errore: v. `storeDellaScheda`.
+export const useMovimentiStore = storeDellaScheda('magazzino-movimenti', (id) => createListaStore(id, {
   fetchPage: listMovimenti,
   startsEmpty: false,
   filterDefaults: {
@@ -44,4 +50,4 @@ export const useMovimentiStore = createListaStore('magazzino-movimenti', {
   //  `meta.ordinamento`, da cui la tabella accende l'intestazione.
   // Il ripiego del verso, quando `order_by` arriva senza verso.
   orderDirDefault: 'desc',
-})
+}))

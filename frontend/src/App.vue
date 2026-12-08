@@ -15,19 +15,23 @@ import DocumentoDrawerHost from './core/components/DocumentoDrawerHost.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { DIALOG_CHROME } from './core/constants'
-import { TASTO, nomeTasto } from './core/utils/scorciatoie'
-import { useUiStore } from './stores/ui'
+import { TASTO, conScorciatoia } from './core/utils/scorciatoie'
 
 // Scopo: ESC sulla radice della ConfirmDialog — ferma la risalita e chiude la
 //        sola conferma (`instance.close()` = la via di PrimeVue: `onHide`).
 //        Dentro una conferma non ci sono tendine: nessun controllo da fare.
-// ⭐ E il tasto DETTO in testa (2026-10-11, Tid), come in `AppDialog`:
-//    l'etichetta «Esc» in alto a destra, senza X. La ConfirmDialog non inoltra
-//    lo slot `#header` al suo Dialog: l'etichetta e' il `::before` delle azioni
-//    di testa (`data-tasto`, main.css `.app-dialog-tasto-css`), che un figlio
-//    non lo possono ricevere da un `pt`. Assente su `ui.isCompatto`.
+// ⭐ E la X col suo tasto (2026-12-08, Tid), come in `AppDialog`: al posto
+//    dell'etichetta «Esc» che dal 2026-10-11 stava in testa. ⚠️ La
+//    ConfirmDialog non inoltra lo slot `closebutton` al suo Dialog, e una
+//    direttiva non passa da un `pt`: la X e' quella di PrimeVue, e il tasto lo
+//    dice il `title` (tooltip del browser), con la stessa forma «Chiudi (Esc)».
+//    Esce da `instance.close()`, la stessa via di ESC (`onHide` = rifiuto).
 const { t, te } = useI18n()
-const ui = useUiStore()
+const etichettaChiudi = computed(() => conScorciatoia(t, te, t('common.close'), TASTO.ESC))
+const confirmCloseProps = computed(() => ({
+  severity: 'secondary', text: true, rounded: true,
+  'aria-label': etichettaChiudi.value, title: etichettaChiudi.value,
+}))
 const confirmDialogPt = computed(() => ({
   root: ({ instance }) => ({
     onKeydown: (event) => {
@@ -36,10 +40,6 @@ const confirmDialogPt = computed(() => ({
       if (DIALOG_CHROME.closeOnEscape) instance.close()
     },
   }),
-  headerActions:
-    DIALOG_CHROME.closeOnEscape && !ui.isCompatto
-      ? { class: 'app-dialog-tasto-css', 'data-tasto': nomeTasto(t, te, TASTO.ESC) }
-      : {},
 }))
 import {
   bersaglioDrawerVisible,
@@ -105,12 +105,17 @@ function eseguiAzione(azione, chiudi) {
        inoltra da `confirm.require` al Dialog, ma la ConfirmDialog eredita gli
        attributi (`inheritAttrs`) e li passa al Dialog radice — e' l'unico
        pezzo di chrome che vive sul tag. Il valore e' quello di DIALOG_CHROME:
-       niente X, come su ogni AppDialog (decisione Tid, 2026-09-18).
+       la X, come su ogni AppDialog (Tid, 2026-12-08), col tooltip da
+       `close-button-props` (passa al Dialog radice allo stesso modo).
        ⭐ ESC si gestisce sulla RADICE (`pt.root`), come in AppDialog: chiude
        solo la conferma e non arriva a `document`, dove il Drawer sotto si
        chiuderebbe insieme (rilievo di Tid, stesso giorno). `instance` e' il
        Dialog di PrimeVue che la ConfirmDialog renderizza. -->
-  <ConfirmDialog :closable="DIALOG_CHROME.closable" :pt="confirmDialogPt" />
+  <ConfirmDialog
+    :closable="DIALOG_CHROME.closable && DIALOG_CHROME.closeOnEscape"
+    :close-button-props="confirmCloseProps"
+    :pt="confirmDialogPt"
+  />
   <router-view />
 
   <!-- L'ospite del bersaglio: uno per tutta l'applicazione. -->

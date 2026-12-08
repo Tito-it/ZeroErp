@@ -96,9 +96,13 @@ function buildRowActions(data) {
 }
 
 useTabFreshness(props.store, props.tabEntity)
-// La lista parte vuota, salvo una ricerca precaricata (URL o contesto).
+// Al montaggio si chiede sempre la lista: se caricare lo decide il cancello
+// dello store (parte vuota senza ricerca ne' filtri). Fino al 2026-12-08 si
+// caricava solo con una ricerca: con gli ultimi filtri della pagina (D8 di
+// brief-fe-content-tab-piu-schede-stessa-pagina) una pagina riaperta con un
+// filtro e senza testo restava vuota, col filtro a video.
 onMounted(() => {
-  if (searchText.value) props.store.fetchList()
+  props.store.fetchList()
 })
 </script>
 

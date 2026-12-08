@@ -8,13 +8,19 @@
 //   - chrome (modal/closable/closeOnEscape/dismissableMask) con i default di
 //     DIALOG_CHROME (core/constants.js) — LA sede unica, condivisa con la
 //     ConfirmDialog globale. Un cambio di layout e' una riga la', non un giro
-//     sui 48 dialog. ⛔ Niente X in alto: il footer di un dialog e' sempre
-//     visibile, ogni dialog ha gia' Annulla/Chiudi (decisione Tid, 2026-09-18).
-//   - ⭐ il tasto DETTO in alto a destra (2026-10-11, Tid): l'etichetta «Esc»
-//     (`app-kbd`), come accanto alla X del drawer — ma qui SENZA X (la regola
-//     qui sopra resta). Non e' un pulsante: dice che ESC chiude, come Annulla.
-//     Non c'e' dove ESC e' spento (`closeOnEscape=false`: dirlo sarebbe
-//     falso) ne' su un dispositivo senza tastiera fisica (`ui.isCompatto`).
+//     sui 48 dialog.
+//   - ⭐ la X in alto a destra, col tasto nel tooltip «Chiudi (Esc)»
+//     (2026-12-08, Tid), come nel drawer. Dal 2026-09-18 la X non c'era (il
+//     footer e' sempre visibile) e dal 2026-10-11 il tasto lo diceva
+//     un'etichetta «Esc» (`app-kbd`): tolta dal drawer perche' ridondante,
+//     nel dialog la sostituisce la X. ⛔ La X e' la NOSTRA (slot
+//     `closebutton`) e passa da `onCancel`: la stessa uscita di Annulla ed
+//     ESC (`cancel`, poi `update:visible=false`, con `confermaUscita`) — la
+//     X di PrimeVue del 2026-09-18 «chiudeva senza `cancel`». Spenta mentre
+//     `loading`, come ESC. ⭐ La X c'e' dove c'e' ESC: e' la stessa uscita.
+//     Un dialog che spegne ESC (`closeOnEscape=false`, EmittenteAttivoDialog:
+//     una scelta che non si rimanda per distrazione) resta senza X, e non
+//     serve un secondo override sul tag.
 //     Il titolo lo rende lo slot `#header` (PrimeVue lo sostituisce intero):
 //     l'id per `aria-labelledby` lo diamo noi (`useId`), via `pt.root`.
 //   - `header` OBBLIGATORIO: un Dialog PrimeVue senza titolo rende comunque la
@@ -31,7 +37,7 @@
 //     `core/utils/escapeSoloInCima` ingoia l'ESC che sfugge alla radice.
 //     Un campo con la TENDINA APERTA (AutoComplete, Select, DatePicker...)
 //     tiene l'ESC per se': la chiude lui, il dialog resta.
-//   - UNA via d'uscita: Annulla/Chiudi ed ESC passano dallo stesso handler ed
+//   - UNA via d'uscita: Annulla/Chiudi, la X ed ESC passano dallo stesso handler ed
 //     emettono `cancel` e poi `update:visible=false`. Un consumer che pulisce
 //     stato su `@cancel` lo vede da qualunque uscita.
 //   - width da scala centralizzata DIALOG_WIDTH (sm|md|lg|xl) — niente px
@@ -40,8 +46,8 @@
 //   - footer = FormFooter integrato di default (icone ← / ✓, responsive
 //     icon-only sotto 1024px, shortcut Ctrl+S). Override via slot #footer
 //     per i casi speciali (severity dinamica, wizard multi-step).
-//     ⛔ Un footer c'e' SEMPRE: senza X, un dialog senza footer non avrebbe
-//     nessuna uscita visibile. `hideFooter` e' stato tolto il 2026-09-18.
+//     ⛔ Un footer c'e' SEMPRE: e' l'uscita esplicita (Annulla/Chiudi), la X
+//     non la sostituisce. `hideFooter` e' stato tolto il 2026-09-18.
 //
 // Uso tipico:
 //   <AppDialog v-model:visible="visible" :header="t('...')" width="sm"
@@ -58,12 +64,12 @@
 import { computed, onActivated, onDeactivated, provide, ref, shallowRef, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Dialog from 'primevue/dialog'
+import Button from 'primevue/button'
 import FormFooter from './FormFooter.vue'
-import { DIALOG_CHROME, DIALOG_WIDTH } from '../constants'
+import { DIALOG_CHROME, DIALOG_WIDTH, MANAGE_ICONS } from '../constants'
 import { READONLY_KEY, useInjectReadonly } from '../composables/useReadonlyMode'
 import { drawerAttivi } from '../composables/useDrawerInCima'
-import { TASTO, nomeTasto } from '../utils/scorciatoie'
-import { useUiStore } from '../../stores/ui'
+import { TASTO, conScorciatoia } from '../utils/scorciatoie'
 
 const props = defineProps({
   visible: { type: Boolean, required: true },
@@ -105,8 +111,10 @@ const props = defineProps({
 const emit = defineEmits(['update:visible', 'save', 'cancel'])
 
 const { t, te } = useI18n()
-const ui = useUiStore()
 const titoloId = useId()
+
+// Il tooltip della X, col suo tasto: la X c'e' solo dove ESC chiude.
+const etichettaChiudi = computed(() => conScorciatoia(t, te, t('common.close'), TASTO.ESC))
 
 // Scopo: risolve la larghezza dalla scala; fallback 'md' se taglia ignota.
 const resolvedWidth = computed(() => DIALOG_WIDTH[props.width] || DIALOG_WIDTH.md)
@@ -141,8 +149,8 @@ function onRootKeydown(event) {
 // ⭐ IL FUOCO ENTRA NEL DIALOG ALL'APERTURA (2026-10-11, rilievo di Tid: «ESC
 //    funziona su qualcuno, non su tutti»). L'ESC qui sopra si sente solo se
 //    il fuoco e' DENTRO il dialog. PrimeVue lo porta dentro da se' solo verso
-//    un `[autofocus]` o, in mancanza, verso la SUA X — che con `closable:
-//    false` non c'e'. Senza un campo `autofocus` il fuoco restava fuori (sul
+//    un `[autofocus]` o, in mancanza, verso la SUA X — che con lo slot
+//    `closebutton` non e' piu' la sua. Senza un campo `autofocus` il fuoco restava fuori (sul
 //    pulsante del drawer sotto, o sul body): l'ESC arrivava a `document`,
 //    `escapeSoloInCima` lo ingoiava, e il dialog non si chiudeva. Funzionava
 //    quindi solo nei dialog che un `autofocus` ce l'avevano, per caso.
@@ -207,7 +215,7 @@ provide(
 )
 
 // Scopo: l'UNICA uscita senza salvare — footer Annulla/Chiudi, ESC, `chiudi`
-//        dello slot (e la X o la maschera, se un consumer le riaccende).
+//        dello slot, la X (e la maschera, se un consumer la riaccende).
 //        `chiudi` esce e basta, ordine fisso: prima `cancel`, poi
 //        `update:visible=false`; `onCancel` ci arriva passando da
 //        `confermaUscita`.
@@ -237,7 +245,7 @@ function onSave() {
     :visible="visible"
     :header="header"
     :modal="modal"
-    :closable="closable"
+    :closable="closable && closeOnEscape"
     :close-on-escape="false"
     :dismissable-mask="dismissableMask"
     :style="{ width: resolvedWidth }"
@@ -247,9 +255,23 @@ function onSave() {
   >
     <template #header="{ class: classeTitolo }">
       <span :id="titoloId" :class="classeTitolo">{{ header }}</span>
-      <kbd v-if="closeOnEscape && !ui.isCompatto" class="app-kbd app-dialog-tasto" aria-hidden="true">
-        {{ nomeTasto(t, te, TASTO.ESC) }}
-      </kbd>
+    </template>
+
+    <!-- La X: aspetto di PrimeVue (classe e varianti del suo pulsante), col
+         tasto nel tooltip. Esce da `onCancel`, non dalla `closeCallback` di
+         PrimeVue: la stessa via di Annulla ed ESC, spenta mentre `loading`. -->
+    <template #closebutton>
+      <Button
+        class="p-dialog-close-button"
+        :icon="MANAGE_ICONS.CANCEL"
+        severity="secondary"
+        text
+        rounded
+        :disabled="loading"
+        :aria-label="etichettaChiudi"
+        v-tooltip.bottom="etichettaChiudi"
+        @click="onCancel"
+      />
     </template>
 
     <slot />

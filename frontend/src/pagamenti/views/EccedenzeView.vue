@@ -19,7 +19,7 @@ import { useEccedenzeStore } from '../stores/eccedenze'
 
 useReadonlyMode(READONLY_DOMAINS.PAGAMENTI)
 
-const store = useEccedenzeStore()
+const store = useEccedenzeStore({ diCasa: true })
 const drawerVisible = ref(false)
 const eccedenza = ref(null)
 

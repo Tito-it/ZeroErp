@@ -17,11 +17,10 @@
 //      il padre smontava il figlio con le sue modifiche senza chiedere. Vale
 //      da solo, anche per un figlio montato fuori dallo slot: il chiamante
 //      non scrive niente (niente `:dismissable="!figlioAperto"` a mano);
-//    · ⭐ la X DICE il suo tasto (2026-10-04, ok Tid): accanto, l'etichetta
-//      «Esc», e il tooltip «Chiudi (Esc)» (`scorciatoie.js`, la forma unica
-//      «azione (tasto)», nomi dei tasti tradotti). Su un dispositivo senza tastiera fisica
-//      (`ui.isCompatto`: stretto o senza hover) l'etichetta non c'e'. La X e'
-//      la nostra (slot `closebutton` di PrimeVue) per poterle dare il tooltip,
+//    · ⭐ la X DICE il suo tasto (2026-10-04, ok Tid) nel tooltip «Chiudi
+//      (Esc)» (`scorciatoie.js`, la forma unica «azione (tasto)», nomi dei
+//      tasti tradotti). L'etichetta «Esc» accanto alla X c'era fino al
+//      2026-12-08: tolta (Tid), ridondante. La X e' la nostra (slot `closebutton` di PrimeVue) per poterle dare il tooltip,
 //      ma chiude con la callback di PrimeVue: passa dalla stessa uscita;
 //    · il montaggio a fine animazione — `useDrawerContentReady` interno: il
 //      contenuto pesante non si monta durante lo slide (niente rimbalzo);
@@ -76,8 +75,7 @@ import { useDrawerContentReady } from '../composables/useDrawerContentReady'
 import { DRAWER_IN_CIMA_KEY, useDrawerInCima } from '../composables/useDrawerInCima'
 import { READONLY_KEY } from '../composables/useReadonlyMode'
 import { DRAWER_WIDTH, MANAGE_ICONS } from '../constants'
-import { TASTO, conScorciatoia, nomeTasto } from '../utils/scorciatoie'
-import { useUiStore } from '../../stores/ui'
+import { TASTO, conScorciatoia } from '../utils/scorciatoie'
 
 const props = defineProps({
   visible: { type: Boolean, required: true },
@@ -129,7 +127,6 @@ const props = defineProps({
 const emit = defineEmits(['update:visible', 'save', 'cancel', 'after-show'])
 
 const { t, te } = useI18n()
-const ui = useUiStore()
 const etichettaChiudi = computed(() => conScorciatoia(t, te, t('common.close'), TASTO.ESC))
 
 // La catena readonly, eventualmente stretta dal chiamante. ⚠️ OR con il
@@ -218,23 +215,22 @@ const suVisibile = gestoreVisibile(emit, chiudi)
     @update:visible="suVisibile"
     @after-show="suAfterShow"
   >
-    <!-- La X: aspetto di PrimeVue (classe e varianti del suo pulsante), con
-         il tasto detto. `closeCallback` e' l'uscita di PrimeVue, quindi passa
-         da `confermaUscita` come ESC e il clic fuori. -->
+    <!-- La X: aspetto di PrimeVue (classe e varianti del suo pulsante), col
+         tasto nel tooltip. `closeCallback` e' l'uscita di PrimeVue, quindi
+         passa da `confermaUscita` come ESC e il clic fuori.
+         ⚠️ Niente etichetta «Esc» accanto (tolta il 2026-12-08, Tid): la X
+         dice gia' che chiude, e il tasto lo dice il tooltip. -->
     <template #closebutton="{ closeCallback }">
-      <div class="app-drawer-chiudi">
-        <kbd v-if="!ui.isCompatto" class="app-kbd" aria-hidden="true">{{ nomeTasto(t, te, TASTO.ESC) }}</kbd>
-        <Button
-          class="p-drawer-close-button"
-          :icon="MANAGE_ICONS.CANCEL"
-          severity="secondary"
-          text
-          rounded
-          :aria-label="etichettaChiudi"
-          v-tooltip.bottom="etichettaChiudi"
-          @click="closeCallback"
-        />
-      </div>
+      <Button
+        class="p-drawer-close-button"
+        :icon="MANAGE_ICONS.CANCEL"
+        severity="secondary"
+        text
+        rounded
+        :aria-label="etichettaChiudi"
+        v-tooltip.bottom="etichettaChiudi"
+        @click="closeCallback"
+      />
     </template>
     <template #header>
       <DrawerTitle

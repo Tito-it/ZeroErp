@@ -3,11 +3,17 @@
 
 import { listSoggetti, getSoggetto, createSoggetto, updateSoggetto } from '../api/anagrafiche'
 import { createCrudStore } from '../../core/stores/createCrudStore'
+import { storeDellaScheda } from '../../core/stores/storeDellaScheda'
 import { TAB_ENTITIES } from '../../core/constants'
 
-export const useSoggettiStore = createCrudStore('anagrafiche-soggetti', {
+// ⭐ UNO STORE PER SCHEDA (2026-12-08, giro 5 di
+//    brief-fe-content-tab-piu-schede-stessa-pagina, gruppo 1): due schede della
+//    pagina hanno due liste coi loro filtri. La vista lo chiama `{ diCasa: true }`
+//    (gli ultimi filtri della pagina, D8). ⛔ Fuori da un setup da' errore:
+//    v. `storeDellaScheda`.
+export const useSoggettiStore = storeDellaScheda('anagrafiche-soggetti', (id) => createCrudStore(id, {
   api: { list: listSoggetti, detail: getSoggetto, create: createSoggetto, update: updateSoggetto },
   tabEntity: TAB_ENTITIES.SOGGETTO,
   filterDefaults: { tipo_soggetto_dettaglio_id: null },
   gateKeys: ['tipo_soggetto_dettaglio_id'],
-})
+}))
