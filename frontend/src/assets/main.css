@@ -503,18 +503,12 @@ a {
   color: var(--p-primary-color);
 }
 
-/* La X del drawer con il suo tasto (`AppDrawer`, 2026-10-04): l'etichetta
- * «Esc» accanto al pulsante. `.app-kbd` e' il tasto detto a video, riusabile
- * ovunque si mostri una scorciatoia come tasto (non in un tooltip). */
-.app-drawer-chiudi {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-/* `.app-dialog-tasto-css::before`: lo stesso tasto dove un elemento non si
- * puo' mettere — la testa della ConfirmDialog (App.vue), testo da `data-tasto`. */
-.app-kbd,
-.app-dialog-tasto-css::before {
+/* `.app-kbd` e' il tasto detto a video, riusabile ovunque si mostri una
+ * scorciatoia come tasto (non in un tooltip): oggi la guida rapida. Accanto
+ * alla X del drawer c'era dal 2026-10-04, in testa ai dialog (`.app-dialog-tasto`,
+ * e `.app-dialog-tasto-css::before` per la ConfirmDialog) dal 2026-10-11: tolti
+ * il 2026-12-08 (Tid), il tasto lo dice il tooltip della X. */
+.app-kbd {
   display: inline-block;
   padding: 0 0.35rem;
   border: 1px solid var(--app-border-color);
@@ -527,20 +521,6 @@ a {
   line-height: 1.4;
   white-space: nowrap;
   user-select: none;
-}
-
-/* Il tasto «Esc» in testa a un `AppDialog` (2026-10-11): in alto a destra,
- * dove nel drawer sta accanto alla X — il dialog la X non ce l'ha, e
- * l'etichetta non la sostituisce. `margin-inline-start: auto` la spinge a
- * destra anche se la testa (`space-between`) ha un terzo figlio vuoto, le
- * azioni di PrimeVue. */
-.app-dialog-tasto {
-  margin-inline-start: auto;
-  margin-inline-end: 0.5rem;
-}
-.app-dialog-tasto-css::before {
-  content: attr(data-tasto);
-  margin-inline-end: 0.5rem;
 }
 
 /* ===== Classe utility contenuto drawer =====

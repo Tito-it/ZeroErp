@@ -252,11 +252,12 @@ describe('AppDrawer', () => {
     padre.unmount()
   })
 
-  it('18) la X dice il suo tasto e passa dalla stessa conferma d`uscita', async () => {
+  it('18) la X dice il suo tasto nel tooltip e passa dalla stessa conferma d`uscita', async () => {
     let uscite = 0
     const w = montaDrawer({ confermaUscita: () => { uscite++ } })
     const x = w.find('nav button')
-    expect(w.find('nav kbd.app-kbd').exists()).toBe(true)
+    // Niente etichetta «Esc» accanto alla X (tolta il 2026-12-08, Tid).
+    expect(w.find('nav kbd.app-kbd').exists()).toBe(false)
     // La forma «azione (tasto)» passa dalla chiave, non e' scritta qui.
     expect(x.attributes('aria-label')).toContain('common.con_scorciatoia')
     await x.trigger('click')
