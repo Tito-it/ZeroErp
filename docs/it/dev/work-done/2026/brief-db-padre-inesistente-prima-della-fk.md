@@ -4,7 +4,7 @@
 
 **Chiuso e archiviato il 2026-12-04.** Il ritorno BE 7-quater è verificato dalla sessione DB (§6.12) e committato
 (`c8144216d`, PR #355). Le suite di chiusura sono verdi in CI, da zero. Il debito che resta, l'immutabilità in `a05`
-(Q-PI-6), sta in [brief-db-immutabilita-parla-per-prima](../../work-in-progress/brief-db-immutabilita-parla-per-prima.md),
+(Q-PI-6), sta in [brief-db-immutabilita-parla-per-prima](brief-db-immutabilita-parla-per-prima.md),
 aperto, non iniziato.
 Nasce da V-1 di
 [brief-db-tipi-di-garanzia-del-cliente](brief-db-tipi-di-garanzia-del-cliente.md) (§3.11), portato
@@ -81,7 +81,7 @@ brief. Applicato su dbdev lo stesso giorno, suite intera verde (Tid). **Committa
 - [x] Q-PI-6 (b) (Tid, 2026-12-03, §5.9): `20261203-06`, scritto e provato sullo scratch
 - [x] Apply di `20261203-05` e `-06`, suite intera verde, doc rigenerata (Tid, 2026-12-03)
 - [x] Il brief del cantiere generale di Q-PI-6, l'immutabilità in `a05`: aperto, non iniziato (2026-12-04,
-  [brief-db-immutabilita-parla-per-prima](../../work-in-progress/brief-db-immutabilita-parla-per-prima.md)); il via all'analisi è lì
+  [brief-db-immutabilita-parla-per-prima](brief-db-immutabilita-parla-per-prima.md)); il via all'analisi è lì
 - [x] Apply su dbdev, pgTAP verdi col runner, doc rigenerata (Tid, 2026-12-03; un rosso corretto, §5.3)
 - [x] Il commit (2026-12-03, su richiesta di Tid)
 - [x] La richiesta al team BE/FE: censimento e allineamento (2026-12-03, §6; committato)
@@ -1029,7 +1029,7 @@ test Django alla merge della PR #355 (corsa 47382589527, contiene il 7-quater). 
 
 **Il debito che resta:** il cantiere generale di Q-PI-6, l'immutabilità in `a05` (160 trigger in `a10` per nome,
 LOCK_COLUMNS compreso), in
-[brief-db-immutabilita-parla-per-prima](../../work-in-progress/brief-db-immutabilita-parla-per-prima.md), aperto,
+[brief-db-immutabilita-parla-per-prima](brief-db-immutabilita-parla-per-prima.md), aperto,
 non iniziato. Lì sta anche il rimando al debito dichiarato di D-PI-5 (i quattro prefissi accorciati, §5.2), che
 resta presidiato dal test 9 di `dbops/test-padri-esistenti-v1` e si chiude quando un cantiere riapre quelle tabelle.
 Il limite del CTE che scrive la figlia prima del padre non è debito: è un limite dichiarato nella guida

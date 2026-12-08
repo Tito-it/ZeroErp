@@ -3706,7 +3706,7 @@ nomina la check, che è il concetto; il trigger resta un dettaglio.
 **Per la richiesta al team BE/FE:** spostata il 2026-12-06 nel documento vivo, §5.15.13 («Ciò che i lotti chiusi lasciano a L8 e L9»), dove si consolida con L9.
 
 **La verifica** (`/verifica-db`, sessione nuova, 2026-12-05, insieme al giro 1 di
-[brief-db-immutabilita-parla-per-prima](../../work-in-progress/brief-db-immutabilita-parla-per-prima.md) §8.10):
+[brief-db-immutabilita-parla-per-prima](brief-db-immutabilita-parla-per-prima-storia.md) §8.10):
 - **Il guard del segno in `a05`, non in `a10`.** La norma delle fasi, scritta lo stesso giorno da quel giro
   (D-IM-1-bis, `linee-guida-trigger`), mette «solo dal verbo, solo dal proprietario» in `a05`, come i
   `*_a05_stato_solo_dal_verbo_upd`. `20261204-41` corretto: `trg_soggetti_a05_guard_da_verificare_ins_upd`; parla
@@ -3805,7 +3805,7 @@ I test Django e le fixture del BE che creano o modificano persone con codici di 
 Prima della corsa, Tid ha riportato rosso il test 1 di `anagrafiche/test-soggetto-natura-identificativo-ruoli-v1`:
 non era del lotto (lo stesso rosso c'era senza), ma del montaggio `a01` di CODICE_MAIUSCOLO del giro 1
 dell'immutabilità. È corretto lì, insieme al test 7 di `script/test-trgfn-doc-stato-iniziale-v1`
-([brief-db-immutabilita-parla-per-prima](../../work-in-progress/brief-db-immutabilita-parla-per-prima.md) §8.11). Il `/verifica-db` del lotto
+([brief-db-immutabilita-parla-per-prima](brief-db-immutabilita-parla-per-prima-storia.md) §8.11). Il `/verifica-db` del lotto
 non è stato fatto in una sessione a parte. Committato il 2026-12-06.
 
 #### 5.15.6 Il lotto L4: la finestra di correzione dell'identificativo — che cosa dice il catalogo (letto su dbdev il 2026-12-06)

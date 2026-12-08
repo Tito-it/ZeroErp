@@ -1,9 +1,11 @@
 # Brief DB — L'immutabilità parla per prima: archivio dei giri chiusi
 
 > **Ultima revisione: 2026-12-08** (Tid). Archivio dei giri chiusi del brief «L'immutabilità parla per prima»,
-> aperto il 2026-12-04. Il documento vivo, con chi riparte, il problema (§1), la domanda del giro 4 (§7.4), il passo
-> BE/FE ancora aperto (§10.17.5, §10.17.6), il giro 4 (§11) e i debiti dichiarati dei giri chiusi (§12), è
-> [brief-db-immutabilita-parla-per-prima.md](../../work-in-progress/brief-db-immutabilita-parla-per-prima.md).
+> aperto il 2026-12-04 e **chiuso il 2026-12-08**. Il brief, con la testata di chiusura, il problema (§1), la domanda
+> del giro 4 (§7.4), il passo BE/FE (§10.17.5, §10.17.6), il giro 4 (§11) e i debiti dichiarati dei giri chiusi
+> (§12, passati nel registro dei residui), è
+> [brief-db-immutabilita-parla-per-prima.md](brief-db-immutabilita-parla-per-prima.md), archiviato accanto a questo
+> file il 2026-12-08.
 > Qui, con la **numerazione originale**, perché le testate dei changeSet, i pgTAP, la doc auto-generata, il codice
 > BE e gli altri documenti citano i paragrafi: i fatti di partenza e le domande (§2-§4), l'analisi critica e le
 > decisioni D-IM-1 … D-IM-3 (§5), l'analisi (§6), la seconda analisi critica (§7, senza il §7.4), il giro 1 col
@@ -11,7 +13,7 @@
 > di Q-IM-DC-1 (b) (§10, senza il §10.17.5 e il §10.17.6); in testa la tabella di «Chi riparte» com'era il giorno
 > dello spostamento.
 > Spostato dal documento vivo il 2026-12-08 (Tid), senza riscrivere il contenuto: i numeri dentro sono fatti datati,
-> e i rimandi a §1, §7.4, §10.17.5, §10.17.6, §11 e §12 sono al documento vivo. I link relativi sono ricalcolati
+> e i rimandi a §1, §7.4, §10.17.5, §10.17.6, §11 e §12 sono al brief. I link relativi sono ricalcolati
 > sulla cartella nuova.
 
 ## La tabella di «Chi riparte» com'era al 2026-12-08
@@ -565,7 +567,7 @@ rinominano in `a03`. E6 e §6.1 si correggono nel giro.
 
 ### 7.4 D-IM-4 non è un taglio meccanico
 
-> Nel documento vivo, [brief-db-immutabilita-parla-per-prima](../../work-in-progress/brief-db-immutabilita-parla-per-prima.md), col rimando al §11 che lo scrive.
+> Nel brief, [brief-db-immutabilita-parla-per-prima](brief-db-immutabilita-parla-per-prima.md), col rimando al §11 che lo scrive.
 
 ### 7.5 Manca la sezione «Garanzie ritirate»
 
@@ -2022,11 +2024,11 @@ BE/FE il lettore noto è l'azione «Aggiorna date di consegna», che con la rego
 
 #### 10.17.5 La richiesta al team BE/FE
 
-> Nel documento vivo, [brief-db-immutabilita-parla-per-prima](../../work-in-progress/brief-db-immutabilita-parla-per-prima.md), finché il passo BE/FE (riga 4-vicies) è aperto.
+> Nel brief, [brief-db-immutabilita-parla-per-prima](brief-db-immutabilita-parla-per-prima.md), finché il passo BE/FE (riga 4-vicies) è aperto.
 
 #### 10.17.6 Per Tid: l'ordine
 
-> Nel documento vivo, [brief-db-immutabilita-parla-per-prima](../../work-in-progress/brief-db-immutabilita-parla-per-prima.md), col §10.17.5.
+> Nel brief, [brief-db-immutabilita-parla-per-prima](brief-db-immutabilita-parla-per-prima.md), col §10.17.5.
 
 #### 10.17.7 Il ritiro di `script.fn_doc_colonna_modificabile` (Tid, 2026-12-07)
 

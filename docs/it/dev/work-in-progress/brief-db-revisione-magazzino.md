@@ -41,7 +41,7 @@ decisioni del 2026-09-02, §12.4) e
 > [analisi-db-magazzino-carico-e-scarico](analisi-db-magazzino-carico-e-scarico.md) e
 > [analisi-db-magazzino-aggancio-documento-e-produzione](analisi-db-magazzino-aggancio-documento-e-produzione.md)
 > (le sedi delle decisioni M-1 … M-9 e D-1 … D-9: questo brief le cita dove una segnalazione le tocca, e non le
-> riapre senza dirlo); [brief-db-immutabilita-parla-per-prima](brief-db-immutabilita-parla-per-prima.md) (ha già
+> riapre senza dirlo); [brief-db-immutabilita-parla-per-prima](../work-done/2026/brief-db-immutabilita-parla-per-prima.md) (ha già
 > la divisione di `trgfn_documento_interno_guard_transizione` e lo spostamento dei guard d'immutabilità fra
 > `a03`/`a05`/`a10`: **fuori da qui**; i lucchetti nuovi di S-A5 e S-C2 si coordinano con il suo giro 2, §6.4).
 > Nessun altro brief aperto è una revisione della documentazione di `magazzino`.
@@ -300,7 +300,7 @@ caso costruito prima di scriverne la correzione. Quelle che sono domande di mode
 | P1 ✔︎ | Nessun pgTAP asserisce `E_MAG_TRASFERIMENTO_EMITTENTI_DIVERSI` (`trgfn_trasferimenti_guard_stesso_emittente`): la regola «nessun trasferimento fra aziende» non ha presidio | Un caso nel pgTAP dei verbi dei documenti interni: trasferimento fra magazzini di due aziende, rifiutato con la frase |
 
 **Coordinamento con l'immutabilità.** S-A5 e S-C2 aggiungono lucchetti di colonna su tabelle di magazzino; il
-[brief dell'immutabilità](brief-db-immutabilita-parla-per-prima.md) sposta i lucchetti in `a03` e ha il presidio
+[brief dell'immutabilità](../work-done/2026/brief-db-immutabilita-parla-per-prima.md) sposta i lucchetti in `a03` e ha il presidio
 dell'ordine effettivo. Il giro che li scrive parte dopo il giro 1 di quel brief (già applicato) e dichiara le
 righe nuove al suo presidio.
 
@@ -418,7 +418,7 @@ Tid ha deciso: si toglie quando il giro che lo corregge è applicato (§11).
 | 4 | Guida dei permessi §7.5: con Q5 (b) la frase «fuori dal pannello i vocabolari di sistema che il codice interpreta per codice» non descrive più le causali; quando il giro è applicato, la §7.5 prevede la forma «nel pannello con le sole colonne di presentazione, senza nascita» |
 
 `magazzini` e `lotti` hanno due trigger del codice in maiuscolo (`a01_…` e `a15_…`): è la scelta «in due
-passaggi» del giro 1 del [brief dell'immutabilità](brief-db-immutabilita-parla-per-prima.md), non un doppione.
+passaggi» del giro 1 del [brief dell'immutabilità](../work-done/2026/brief-db-immutabilita-parla-per-prima-storia.md), non un doppione.
 
 ## 10. Ricadute su BE e FE
 
