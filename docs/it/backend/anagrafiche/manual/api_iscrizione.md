@@ -88,7 +88,7 @@ Le stesse letture dell'operatore, dalla porta. Envelope uguale all'endpoint aute
 | `GET …/iscrizione/comuni/` | `search`, `limit` (1-100, default 20), `offset` | `lookup/comuni/` | `{count, results}` |
 | `GET …/iscrizione/codici-postali/` | `comune_id` **obbligatorio**, `limit` (1-200, default 200) | `codici-postali/?comune_id=` | `{count, results}` |
 | `GET …/iscrizione/stradario/` | `comune_id`, `search`, `limit` (1-100, default 30) | `search/stradario/` | `{results}` |
-| `GET …/iscrizione/stradario-generale/` | `search`, `toponomastica_id`, `limit` (1-100, default 30) | `search/stradario-generale/` | `{results}` |
+| `GET …/iscrizione/stradario-generale/` | `search` **obbligatorio** (almeno 2 caratteri, lo impone la funzione DB: `E_ADMIN_VALIDAZIONE`, 400), `toponomastica_id`, `limit` (1-100, default 30) | `search/stradario-generale/` | `{results}` |
 
 ⛔ `comune_id` mancante sui codici postali è un 400 (`comune_id_invalid`): senza, la lettura non filtra.
 Un `limit` fuori dai limiti è un 400, non un taglio muto.

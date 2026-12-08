@@ -1168,11 +1168,16 @@ Nessun parametro query, nessun corpo.
     "billing_account_codice": "BA-0000412",
     "utility_id": 1,
     "utility_codice": "EE",
-    "utility_descrizione": "Energia elettrica"
+    "utility_descrizione": "Energia elettrica",
+    "da_verificare": false
   },
   "meta": { "request_id": "..." }
 }
 ```
+
+`da_verificare` (dal 2026-12-08, B7 di brief-db-accessi-area-clienti): il soggetto nato da un'iscrizione
+che l'operatore non ha ancora verificato (§15). Lo porta anche la ricerca del lookup forniture; il FE ne fa
+un badge nella voce.
 
 I campi del billing account (`billing_account_*`, `utility_*`) sono valorizzati
 solo se l'istanza ha **un solo** BA; con piu' BA (piu' utility) restano `null`.
