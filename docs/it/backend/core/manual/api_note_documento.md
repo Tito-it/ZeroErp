@@ -53,7 +53,7 @@ Ogni dominio espone **due** rotte:
 | query param | default | note |
 |---|---|---|
 | `target_riga_id` | — | filtra le note **di una riga**; vuoto = tutte |
-| `include_invisible` | `true` | `false` esclude le note con `visibile = false` |
+| `solo_in_stampa` | `false` | `true` tiene le sole note con `in_stampa = true` |
 | `limit` | 25 | max 200; fuori da 1..200 → 400 `E_VALIDATION_INPUT` (`limit_fuori_limiti_1_200`) |
 | `offset` | 0 | negativo → 400 (`offset_negativo`) |
 
@@ -66,10 +66,12 @@ Risposta: `data: {count, results}`, envelope di lista `{count, results}` (`pagin
 Fino al 2026-11-24 portava anche `page`, `page_size` e `total_pages`
 (`envelope_da_offset`, ritirato).
 
-⭐ **`include_invisible` sta a `true` di default, ed e' la scelta giusta**:
-l'endpoint serve il drawer dell'operatore, che le note nascoste **deve** vederle
-— «invisibile» qui vuol dire «non esce in stampa», non «segreta». Chi prepara un
-documento da stampare passa `false`.
+⭐ **`solo_in_stampa` sta a `false` di default, ed e' la scelta giusta**:
+l'endpoint serve il drawer dell'operatore, che a video vede sempre tutte le
+note, anche quelle interne. Chi prepara un documento da stampare passa `true`.
+Fino al 2026-12-08 il filtro era `include_invisible` (default `true`), sul flag
+`visibile` ritirato con `solo_stampa` (D-RD-21 di
+brief-db-righe-documento-posizione-descrizione-note).
 
 ⚠️ La `GET` e' `is_search_endpoint`: vale il throttling di ricerca.
 
@@ -88,8 +90,7 @@ stretta):
 | `testo`, `testo_md` | il contenuto |
 | `anchor_tipo`, `posizione`, `seq` | dove e in che ordine si aggancia |
 | `target_riga_id` | ancora la nota a una **riga**; assente = nota di testata |
-| `visibile` | `false` = non esce in stampa |
-| `solo_stampa` | il complementare: solo per il documento stampato |
+| `in_stampa` | `true` (default) = esce nella stampa del documento; `false` = nota interna. A video si vede sempre |
 | `id_stile`, `id_lingua` | se assenti, li risolve il sistema (§5) |
 | `meta` | metadati liberi |
 

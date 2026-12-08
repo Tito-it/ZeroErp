@@ -2044,8 +2044,8 @@ def get_fattura_dettaglio(
     #    Il conteggio note passa dal service del BB note (`count_per_target`,
     #    nato "per badge UI" e finora senza consumer): stessa porta della lista
     #    note esposta dall'API, quindi un domani i due perimetri non possono
-    #    divergere. Oggi non filtra su `visibile`, esattamente come la lista
-    #    (`include_invisible=True` di default) — il badge non "salta" quando il
+    #    divergere. Non filtra su `in_stampa`, esattamente come la lista
+    #    (`solo_in_stampa=False` di default) — il badge non "salta" quando il
     #    sub-drawer note si aggiorna da solo.
     return {
         "fattura": dict(testata),

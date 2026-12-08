@@ -120,6 +120,7 @@ scartava in silenzio).
 - Lista configurabile delle righe `GET /<id>/righe/lista/` (+ `export/`): BB condiviso, vedi [api_righe_documento.md](api_righe_documento.md).
 - Righe `GET/POST /<id>/righe/`, `PATCH/DELETE /<id>/righe/<riga_id>/` — solo
   DRAFT; `prezzo_unitario`/`iva_id` nullable (DDT anche solo di trasporto).
+  `riga_nr` lo assegna il DB, in coda alla bolla (dal 2026-12-08).
   ⛔ Una chiave fuori whitelist è un `400 E_DDT_VALIDAZIONE` con le chiavi ignote
   (`unknown_keys`), sulla testata come sulle righe (dal 2026-10-19; prima si
   scartava in silenzio). In creazione della riga è ammessa anche

@@ -62,7 +62,7 @@ _TABELLE = {
 # ⭐ Ordine e bolla partono dalla SEZIONE della vista (1 articoli, 2 oneri;
 #    20261103-51/-52): gli oneri dopo gli articoli, poi la posizione della riga.
 _DOCUMENTI = (
-    (PreventiviRepository, "vendite.vw_preventivi_righe_dettaglio", "preventivo_id", ("ordine",),
+    (PreventiviRepository, "vendite.vw_preventivi_righe_dettaglio", "preventivo_id", ("riga_nr",),
      "vendite.preventivo_righe", "data_consegna_richiesta_cliente"),
     (OrdiniRepository, "vendite.vw_ordini_righe_dettaglio", "ordine_id", ("sezione_documento", "riga_nr"),
      "vendite.ordine_righe", "data_consegna_confermata"),

@@ -174,17 +174,18 @@ with transaction.atomic():
         iva_base = q("SELECT id FROM config.iva WHERE attivo ORDER BY id LIMIT 1")
         if not (art and iva_base):
             raise SystemExit("SENZA_MATERIA: nessun articolo attivo con uom, o nessuna IVA.")
-        nr = repo.get_next_fattura_riga_nr(fattura_id)
+        # `riga_nr` lo assegna il DB in coda (2026-12-08).
         q(
             """
             INSERT INTO vendite.fatture_righe
-                   (fattura_id, riga_nr, articolo_id, descrizione, uom_id, qta,
+                   (fattura_id, articolo_id, descrizione, uom_id, qta,
                     prezzo_unitario, iva_id, dest_billing_account_id)
-            VALUES (%s, %s, %s, 'smoke plafond', %s, 10, 10.00, %s, %s)
+            VALUES (%s, %s, 'smoke plafond', %s, 10, 10.00, %s, %s)
+            RETURNING riga_nr
             """,
-            [fattura_id, nr, art[0][0], art[0][1], iva_base[0][0], ba_id],
+            [fattura_id, art[0][0], art[0][1], iva_base[0][0], ba_id],
         )
-        check("riga costruita", True, f"riga_nr={nr}")
+        check("riga costruita", True)
 
     riga = q(
         """

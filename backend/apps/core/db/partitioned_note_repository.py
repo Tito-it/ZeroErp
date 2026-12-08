@@ -56,8 +56,7 @@ _NOTE_CREATE_COLUMNS: frozenset[str] = frozenset({
     "seq",
     "testo",
     "testo_md",
-    "visibile",
-    "solo_stampa",
+    "in_stampa",
     "id_stile",
     "id_lingua",
     "meta",
@@ -79,8 +78,7 @@ _NOTE_UPDATE_COLUMNS: frozenset[str] = frozenset({
     "seq",
     "testo",
     "testo_md",
-    "visibile",
-    "solo_stampa",
+    "in_stampa",
     "id_stile",
     "id_lingua",
     "meta",
@@ -120,8 +118,7 @@ _SELECT_COLUMNS = """
     v.nota_seq            AS seq,
     v.nota_testo          AS testo,
     v.nota_testo_md       AS testo_md,
-    v.nota_visibile       AS visibile,
-    v.nota_solo_stampa    AS solo_stampa,
+    v.nota_in_stampa      AS in_stampa,
     v.nota_meta           AS meta,
     v.stile_id            AS id_stile,
     v.stile_codice,
@@ -352,7 +349,7 @@ class PartitionedNoteRepository:
         target_id: int | str,
         *,
         target_riga_id: int | None = None,
-        include_invisible: bool = True,
+        solo_in_stampa: bool = False,
         search: str | None = None,
         order_by: str | None = None,
         order_dir: str | None = None,
@@ -366,8 +363,8 @@ class PartitionedNoteRepository:
         if target_riga_id is not None:
             where.append("v.nota_target_riga_id = %s")
             params.append(target_riga_id)
-        if not include_invisible:
-            where.append("v.nota_visibile = TRUE")
+        if solo_in_stampa:
+            where.append("v.nota_in_stampa IS TRUE")
         select_sql = (
             f"SELECT {_SELECT_COLUMNS} "  # noqa: S608 — vista dal costruttore (schema verificato da _validate_sql_identifier), valori come parametri
             f"FROM {self._vista} v "

@@ -3,8 +3,8 @@
 // corrente. Refactor 2026-05-21 (Fase 2.B): sostituisce il vecchio
 // CatalogoNoteDrawer ad-hoc per allinearsi al pattern usato da preventivi/
 // contratti. Lo schema DB `catalogo.note` e' gemello di `vendite.note`
-// (target_tipo/target_id/target_riga_id/anchor_tipo/posizione/seq/visibile/
-// solo_stampa/id_stile/id_lingua/meta). Dal 2026-11-11 anche il backend e'
+// (target_tipo/target_id/target_riga_id/anchor_tipo/posizione/seq/in_stampa/
+// id_stile/id_lingua/meta). Dal 2026-11-11 anche il backend e'
 // lo stesso BB (lista e dettaglio sotto il padre, `makeArticoloNotesApi`).
 // ⚠️ Nessuna nota di riga: una nota di catalogo annota l'articolo intero
 //    (`supportsRiga` resta spento).

@@ -80,8 +80,8 @@ class BuildContextHappyPathTests(SimpleTestCase):
         repo = MagicMock()
         repo.get_preventivo.return_value = _testata_row()
         repo.list_righe.return_value = [
-            {"id": 1, "ordine": 1, "descrizione": "Riga 1", "importo_riga": "50.00"},
-            {"id": 2, "ordine": 2, "descrizione": "Riga 2", "importo_riga": "50.00"},
+            {"id": 1, "riga_nr": 1, "descrizione": "Riga 1", "importo_riga": "50.00"},
+            {"id": 2, "riga_nr": 2, "descrizione": "Riga 2", "importo_riga": "50.00"},
         ]
         repo.list_riepilogo_iva.return_value = [
             {"iva_id": 1, "iva_aliquota": "22.00", "imponibile": "100.00", "imposta": "22.00"},

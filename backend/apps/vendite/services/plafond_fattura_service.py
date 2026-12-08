@@ -410,7 +410,6 @@ class PlafondFatturaService:
         )
         self.repository.insert_parte_plafond(
             riga_capofila_id=int(riga["id"]),
-            riga_nr=self.repository.get_next_fattura_riga_nr(fattura_id),
             qta=qta_residua,
             iva_id=parte_ordinaria.get("iva_id"),
             kit_qta=kit_qta_residua,

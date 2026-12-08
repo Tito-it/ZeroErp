@@ -134,7 +134,6 @@ class _RepoMock:
         self.consumi = []
         self.capofila_aggiornate = []
         self.parti_inserite = []
-        self.prossimo_nr = 9
 
     def list_fatture_by_lotto_ordinate(self, lotto_id, *, limit=50000):
         return list(self._fatture)
@@ -180,17 +179,13 @@ class _RepoMock:
              "meta": meta}
         )
 
-    def insert_parte_plafond(self, *, riga_capofila_id, riga_nr, qta, iva_id,
+    def insert_parte_plafond(self, *, riga_capofila_id, qta, iva_id,
                              kit_qta, meta):
         self.parti_inserite.append(
-            {"capofila": riga_capofila_id, "riga_nr": riga_nr, "qta": qta,
+            {"capofila": riga_capofila_id, "qta": qta,
              "iva_id": iva_id, "kit_qta": kit_qta, "meta": meta}
         )
         return 999
-
-    def get_next_fattura_riga_nr(self, fattura_id):
-        self.prossimo_nr += 1
-        return self.prossimo_nr
 
 
 # Scopo: risolutore fittizio, nella domanda di CONSUMO: quale titolo e i suoi

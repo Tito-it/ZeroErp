@@ -49,12 +49,11 @@ function formDa(n) {
         id_stile: n.id_stile ?? null,
         id_lingua: n.id_lingua ?? null,
         target_riga_id: n.target_riga_id ?? null,
-        visibile: n.visibile !== false,
-        solo_stampa: n.solo_stampa === true,
+        in_stampa: n.in_stampa !== false,
       }
     : {
         testo_md: '', id_stile: null, id_lingua: null, target_riga_id: null,
-        visibile: true, solo_stampa: false,
+        in_stampa: true,
       }
 }
 
@@ -110,8 +109,7 @@ async function onSave() {
   const payload = {
     testo_md: form.value.testo_md,
     id_stile: form.value.id_stile,
-    visibile: form.value.visibile,
-    solo_stampa: form.value.solo_stampa,
+    in_stampa: form.value.in_stampa,
   }
   // id_lingua opzionale: NULL in create = fallback BE `NOTE_DEFAULT_LINGUA`.
   if (form.value.id_lingua != null) payload.id_lingua = form.value.id_lingua
@@ -180,15 +178,11 @@ defineExpose({ modificato, chiudiConConferma })
         :invalid="campiErrati.includes('testo_md')"
       />
     </div>
-    <div class="form-grid-2col">
-      <div class="form-field form-field-inline">
-        <label>{{ t('note.field_visibile') }}</label>
-        <ToggleSwitch v-model="form.visibile" :invalid="campiErrati.includes('visibile')" />
-      </div>
-      <div class="form-field form-field-inline">
-        <label>{{ t('note.field_solo_stampa') }}</label>
-        <ToggleSwitch v-model="form.solo_stampa" :invalid="campiErrati.includes('solo_stampa')" />
-      </div>
+    <!-- Un flag solo (D-RD-21, 2026-12-08): a video la nota si vede sempre,
+         `in_stampa` dice se esce sul documento stampato. -->
+    <div class="form-field form-field-inline">
+      <label>{{ t('note.field_in_stampa') }}</label>
+      <ToggleSwitch v-model="form.in_stampa" :invalid="campiErrati.includes('in_stampa')" />
     </div>
   </div>
 

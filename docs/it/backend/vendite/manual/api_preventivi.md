@@ -400,13 +400,13 @@ Alimenta il dialog di smistamento riga-per-riga (§6c): ritorna **solo** le righ
 - Path: `/api/v1/vendite/preventivi/{id}/righe/`
 - Body JSON:
   - `articolo_id` (uuid string, **obbligatorio**)
-  - `descrizione` (string, opzionale — override descrizione articolo)
+  - `descrizione` (string, opzionale, al massimo 200 caratteri — override descrizione articolo; assente o vuota, la riempie il DB con quella dell'articolo)
   - `qta_operativa` (decimal, **obbligatorio**, `<> 0`) — quantità nell'UoM operativa scelta (sorgente). La colonna base `quantita` è **derivata dal trigger DB** `trgfn_qta_from_operativa` (`quantita = qta_operativa × factor_to_base`) e **non va inviata** (refactor 2026-05-31, allineamento a contratti/offerte). Zero vietato, negativi ammessi (es. resi/note credito)
   - `prezzo_unitario` (decimal, opzionale — **auto-fill dal resolver pricing v5 se omesso**; per articoli **compositi** non va inviato: il padre e' SUM(figli × coeff_qta) calcolato dai trigger DB)
   - `sconto_percentuale` (decimal, opzionale, default 0)
   - `uom_operativa_id` (int, opzionale); `factor_to_base` (decimal, opzionale)
-  - `ordine` (int, opzionale)
   - `meta` (object, opzionale)
+  - ⛔ `ordine` **non c'è più** (dal 2026-12-08, changeSet `20261208-08`): la posizione della riga è `riga_nr` e la assegna il DB, in coda al preventivo. Inviato, è un 400 `E_PREV_VALIDAZIONE` come ogni chiave fuori contratto. Le righe escono con `riga_nr` al posto di `ordine`
   - ⛔ `iva_id` **non c'è** (dal 2026-08-31 l'aliquota la decide il risolutore): inviato, come ogni chiave fuori contratto, è un 400 `E_PREV_VALIDAZIONE` (2026-10-20: prima scartato in silenzio)
   - `data_consegna_richiesta_cliente` (date ISO, opzionale, nullable — 2026-09-14, Blocco A di `brief-db-modifiche-certe-ciclo-vendita-e-articolo`): quando il cliente vuole la merce. Sul preventivo c'è **solo la richiesta** (non c'è ancora niente da confermare); `fn_push_preventivo_a_ordine` la porta avanti sulla riga d'ordine. Anche in `PATCH` (`null` esplicito azzera); malformata → `400` `E_PREV_VALIDAZIONE` col campo. Esce da `list_righe`/`get_riga`
   - `richiesta_approvazione` (booleano JSON, opzionale, default `false`; un altro tipo → 400) — **L3 workflow Sprint E**: se `true` e il prezzo viola L2, invece di sollevare `E_PRICING_SCONTO_ECCESSIVO`/`E_PRICING_MAGGIORAZIONE_ECCESSIVA` la riga viene salvata con `stato_approvazione_prezzo='PENDING'` collegata a una pratica `APPROVAZIONE_PREZZO` aperta automaticamente
@@ -524,7 +524,7 @@ Alimenta il dialog di smistamento riga-per-riga (§6c): ritorna **solo** le righ
 
 - Metodo: `PATCH`
 - Path: `/api/v1/vendite/preventivi/{id}/righe/{rid}/`
-- Body JSON: campi modificabili (`qta_operativa`, `prezzo_unitario`, `sconto_percentuale`, `descrizione`, `uom_operativa_id`, `factor_to_base`, `ordine`, `meta`, `data_consegna_richiesta_cliente`, `richiesta_approvazione`). `quantita` (base) è derivata dal trigger e **non aggiornabile dal client**: la sorgente è `qta_operativa`. `iva_id` non c'è: come ogni chiave ignota è un 400 `E_PREV_VALIDAZIONE` (2026-10-20: prima scartata)
+- Body JSON: campi modificabili (`qta_operativa`, `prezzo_unitario`, `sconto_percentuale`, `descrizione`, `uom_operativa_id`, `factor_to_base`, `meta`, `data_consegna_richiesta_cliente`, `richiesta_approvazione`). `ordine` non c'è più dal 2026-12-08 (400 come ogni chiave ignota): la posizione si cambierà col verbo dedicato. `descrizione` a `null` è un 400 col campo `descrizione` (la colonna è `NOT NULL`). `quantita` (base) è derivata dal trigger e **non aggiornabile dal client**: la sorgente è `qta_operativa`. `iva_id` non c'è: come ogni chiave ignota è un 400 `E_PREV_VALIDAZIONE` (2026-10-20: prima scartata)
 - Regole: ammesso solo in stato BOZZA, ricalcolo totali dopo update. La riga deve essere del preventivo dell'URL, altrimenti 404 `E_PREV_RIGA_NOT_FOUND` (2026-10-20: prima si modificava una riga di un altro preventivo)
 - Output `200`: `{ "data": { "status": "ok", "riga_id": 10 } }`
 - **L1+L2+L3 su PATCH**: se il payload tocca `prezzo_unitario`, scattano gli stessi check dell'insert (autorizzazione + audit meta + L2 limite + L3 workflow opzionale via flag `richiesta_approvazione=true`). L'articolo/UoM della riga esistente sono usati come contesto resolver

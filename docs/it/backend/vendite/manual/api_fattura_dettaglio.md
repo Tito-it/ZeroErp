@@ -271,8 +271,8 @@ Due punti di merito:
    Non lo fa solo perché il guard di testata ha già chiuso con 404. Presidiato
    da `test_note_non_contate_se_testata_none`.
 2. **Stesso perimetro della lista note.** Il conteggio usa
-   `PartitionedNoteRepository.count_for_parent`, che non filtra su `visibile` —
-   come la lista note esposta dall'API (`include_invisible=True` di default).
+   `PartitionedNoteRepository.count_for_parent`, che non filtra su `in_stampa` —
+   come la lista note esposta dall'API (`solo_in_stampa=False` di default).
    I due numeri coincidono, quindi il badge **non salta** quando il frontend lo
    aggiorna col totale che il sub-drawer restituisce dopo un salvataggio.
 

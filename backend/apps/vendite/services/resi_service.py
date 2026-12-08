@@ -509,12 +509,10 @@ def crea_reso(payload: dict[str, Any]) -> dict[str, Any]:
         )
         reso_id = int(creato["id"])
         righe_ids: list[int] = []
-        for idx, riga_payload in enumerate(righe):
-            # Testata appena creata (0 righe): riga_nr deterministico idx+1,
-            # nessun round-trip next_riga_nr per riga (era N+1).
-            out = _crea_riga(
-                repo, reso_id, ddt_id, riga_payload, riga_nr=idx + 1,
-            )
+        # Una riga per volta, nell'ordine del payload: il DB le mette in coda
+        # (`riga_nr` lo assegna lui, 2026-12-08).
+        for riga_payload in righe:
+            out = _crea_riga(repo, reso_id, ddt_id, riga_payload)
             righe_ids.append(out["riga_id"])
 
     return {**creato, "righe_ids": righe_ids}
@@ -983,12 +981,10 @@ def elimina_riga(reso_id: int, riga_id: int) -> dict[str, Any]:
 # Scopo: Crea una riga reso con snapshot dalla riga DDT (articolo/descrizione/
 #        UoM/factor/ordine_riga_id). Guard: la riga DDT deve appartenere al DDT
 #        sorgente del reso; tipo_reso_id e qta_operativa obbligatori (la base
-#        la calcola il trigger DB qta_from_operativa). `riga_nr` esplicito dal
-#        batch di crea_reso (testata nuova, numerazione deterministica);
-#        None = lookup next_riga_nr (add singolo da gestisci_riga).
+#        la calcola il trigger DB qta_from_operativa). `riga_nr` lo assegna
+#        il DB, in coda alla testata.
 def _crea_riga(
     repo: ResiRepository, reso_id: int, ddt_id: int, payload: dict[str, Any],
-    *, riga_nr: int | None = None,
 ) -> dict[str, Any]:
     # Il contratto: una chiave fuori whitelist e' un 400, mai uno scarto muto.
     data = _PAYLOAD.solo_chiavi_ammesse(payload, ammesse=CREATE_KEYS_RIGA, function_name=f"{_FN}._crea_riga")
@@ -1043,11 +1039,8 @@ def _crea_riga(
     )
     assert qta_operativa is not None
 
-    if riga_nr is None:
-        riga_nr = repo.next_riga_nr(reso_id)
     created = repo.create_riga(
         reso_id=reso_id,
-        riga_nr=riga_nr,
         ddt_riga_id=ddt_riga_id,
         # ordine_riga_id dal fulfillment della riga DDT (NULL per standalone):
         # alimenta l'addendo residuo reso-aware senza JOIN a catena.

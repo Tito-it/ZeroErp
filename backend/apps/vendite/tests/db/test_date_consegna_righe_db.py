@@ -291,15 +291,16 @@ class DateConsegnaRigheDbTests(unittest.TestCase):
                     data_doc = cur.fetchone()[0]
                     scritta = data_doc
                     righe = []
+                    # `riga_nr` non si scrive: lo assegna il DB in coda (2026-12-08).
                     for nr, data_richiesta in ((1, None), (2, scritta)):
                         cur.execute("""
                             INSERT INTO vendite.preventivi_righe (preventivo_id, articolo_id,
                                 descrizione, quantita, qta_operativa, prezzo_unitario, iva_id,
-                                ordine, meta, data_consegna_richiesta_cliente)
-                            VALUES (%s, %s, %s, 1, 1, 20, %s, %s, %s::jsonb, %s)
+                                meta, data_consegna_richiesta_cliente)
+                            VALUES (%s, %s, %s, 1, 1, 20, %s, %s::jsonb, %s)
                             RETURNING id
                         """, [prev["preventivo_id"], mondo["articolo_id"], f"Riga {nr}",
-                              mondo["iva_id"], nr, _META, data_richiesta])
+                              mondo["iva_id"], _META, data_richiesta])
                         righe.append(cur.fetchone()[0])
                     nuova = data_doc + timedelta(days=5)
                     esito = PreventiviRepository().scrivi_data_consegna(

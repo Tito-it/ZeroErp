@@ -858,9 +858,14 @@ il padre. ⛔ La rotta a parte del dettaglio (`/api/v1/catalogo/note/{nota_id}/`
   false`), e `emittente_fiscale_id` non serve.
 * `POST` vuole l'`Idempotency-Key`.
 * **Body** (`POST`/`PATCH`): `testo`, `testo_md` (almeno uno dei due in
-  creazione), `posizione`, `seq`, `visibile`, `solo_stampa`, `id_stile` e
+  creazione), `posizione`, `seq`, `in_stampa` (default `true`; `false` = nota
+  interna, a video si vede sempre), `id_stile` e
   `id_lingua` (in creazione, se mancano, dai parametri `NOTE_DEFAULT_STILE` e
-  `NOTE_DEFAULT_LINGUA`), `meta`. Una chiave fuori elenco è un 400.
+  `NOTE_DEFAULT_LINGUA`), `meta`. Una chiave fuori elenco è un 400. Fino al
+  2026-12-08 al posto di `in_stampa` c'erano `visibile` e `solo_stampa`
+  (D-RD-21 di brief-db-righe-documento-posizione-descrizione-note).
+* La lista filtra le sole note `in_stampa` con `solo_in_stampa=true` (default
+  `false`: a video tutte).
 * ⛔ **Nessuna nota di riga**: una nota di catalogo annota l'articolo o il
   legame interi (CHECK `chk_note_catalogo_ancora_documento`). `anchor_tipo` è
   `DOCUMENTO` per difetto; `RIGA`, o un `target_riga_id`, sono un 400
