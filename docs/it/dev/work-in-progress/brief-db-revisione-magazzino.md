@@ -39,7 +39,7 @@ decisioni del 2026-09-02, §12.4) e
 > [collaudo-in-app-magazzino](collaudo-in-app-magazzino.md) (il collaudo a video di Lotti 2, 3, 3-bis: nessun
 > punto in comune, il collaudo resta lì);
 > [analisi-db-magazzino-carico-e-scarico](analisi-db-magazzino-carico-e-scarico.md) e
-> [analisi-db-magazzino-aggancio-documento-e-produzione](analisi-db-magazzino-aggancio-documento-e-produzione.md)
+> [analisi-db-magazzino-aggancio-documento-e-produzione](../work-done/2026/analisi-db-magazzino-aggancio-documento-e-produzione.md)
 > (le sedi delle decisioni M-1 … M-9 e D-1 … D-9: questo brief le cita dove una segnalazione le tocca, e non le
 > riapre senza dirlo); [brief-db-immutabilita-parla-per-prima](../work-done/2026/brief-db-immutabilita-parla-per-prima.md) (ha già
 > la divisione di `trgfn_documento_interno_guard_transizione` e lo spostamento dei guard d'immutabilità fra

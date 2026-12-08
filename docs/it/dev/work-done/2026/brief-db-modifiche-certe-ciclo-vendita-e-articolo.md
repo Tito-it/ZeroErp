@@ -83,7 +83,7 @@ le voci è **una sola**:
 > cambierebbe?** Se sì, non è in questo brief.
 
 Le decisioni aperte sono le **D-1 → D-9** dell'[analisi
-magazzino](../../work-in-progress/analisi-db-magazzino-aggancio-documento-e-produzione.md) §8 (*fino al
+magazzino](analisi-db-magazzino-aggancio-documento-e-produzione.md) §8 (*fino al
 2026-09-12 qui c'era scritto «D-8»: è lo stesso off-by-one che la revisione
 incrociata del 02-09 aveva corretto negli altri tre documenti e non in questo*)
 e la **§7**
@@ -1620,7 +1620,7 @@ dominio, non perché siano indecise.
 
 * [analisi-db-commessa-e-produzione-predisposizione.md](../../work-in-progress/analisi-db-commessa-e-produzione-predisposizione.md)
   — perché il punto di fermata non è la commessa, e la §8 da cui questo brief è estratto
-* [analisi-db-magazzino-aggancio-documento-e-produzione.md](../../work-in-progress/analisi-db-magazzino-aggancio-documento-e-produzione.md)
+* [analisi-db-magazzino-aggancio-documento-e-produzione.md](analisi-db-magazzino-aggancio-documento-e-produzione.md)
   — le decisioni D-1 → D-9, nessuna delle quali tocca questo brief
 * [analisi-db-magazzino-carico-e-scarico.md](../../work-in-progress/analisi-db-magazzino-carico-e-scarico.md)
   — *(aggiunta il 2026-09-12)* M-1 → M-9, chiuse fra il 02-09 e il 04-09: sono

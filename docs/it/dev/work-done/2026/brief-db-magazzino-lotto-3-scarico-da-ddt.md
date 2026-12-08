@@ -579,7 +579,7 @@ molti più pgTAP: il censimento dei test sui DDT va fatto prima di scrivere.
 
 - Le decisioni: [analisi carico e scarico](../../work-in-progress/analisi-db-magazzino-carico-e-scarico.md)
   (§5-bis primitiva, §6 identità, §7-bis blocco, §7-quinquies storno, §8
-  lotti), [analisi aggancio](../../work-in-progress/analisi-db-magazzino-aggancio-documento-e-produzione.md)
+  lotti), [analisi aggancio](analisi-db-magazzino-aggancio-documento-e-produzione.md)
   (§8-quater), [Lotto 1](brief-db-magazzino-lotto-1-terreno-vuoto.md),
   [Lotto 2](brief-db-magazzino-lotto-2-motore.md) (§3 D-L2-g,
   D-L2-h; §9), [verbi con permesso](brief-db-magazzino-verbi-con-permesso.md),
