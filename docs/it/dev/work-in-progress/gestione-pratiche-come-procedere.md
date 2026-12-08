@@ -12,15 +12,17 @@ video (§2).
 | 3 | team DB | i difetti DB della revisione `manual/`, a partire da `flussi.data_fine` | §3 | le decisioni di Tid su `data_fine` e `QUALSIASI` |
 | 4 | team BE | generalizzare gli handler accetta/push | §5.3 | la scelta del secondo dominio |
 | 5 | doc | portare nella guida Gestione Pratiche le regole ancora valide di anello3 | §4.3 | la ripresa del cantiere |
+| 6 | team BE | il perimetro emittente letto anche lato Python: tre anomalie di forma, nessun buco (le RLS reggono), mezza giornata | [brief-be-pratiche-perimetro-emittente-lato-python](brief-be-pratiche-perimetro-emittente-lato-python.md) §4 | la ripresa del cantiere (Tid, 2026-09-21) |
 
 **Decisioni aperte di Tid:** chi scrive `flussi.data_fine`; il significato di `QUALSIASI`; la scelta C sulla bozza
-abbandonata (§3); se le convenzioni «immutabili» degli allegati diventano regole (§3); profondità o ampiezza (§5.4).
+abbandonata (§3); se le convenzioni «immutabili» degli allegati diventano regole (§3); profondità o ampiezza (§5.4);
+se l'emittente della lista pratiche resta obbligatorio per il FE (brief perimetro emittente, §4.3 del brief).
 **Da committare:** la riorganizzazione dei documenti del 2026-12-08 (questo file, l'indice cancellato, valutazione-stato
 e anello3 archiviati).
 
 > **Tipo documento**: operativo "come procedere" — **unico documento vivo del dominio pratiche** (dal 2026-12-08
 > assorbe l'indice delle attività, cancellato, e le voci aperte di valutazione-stato e di anello3, archiviati).
-> · **Data**: 2026-06-20 (revisione 2026-12-08: i documenti del dominio riuniti qui, le voci chiuse marcate, §4
+> · **Data**: 2026-06-20 (revisione 2026-12-08: i documenti del dominio riuniti qui, il brief BE del perimetro emittente nella mappa e fra i passi, le voci chiuse marcate, §4
 > riscritto; prima, 2026-11-29: §3, il ripiego sul `tx_id` del giornale chiuso; 2026-11-08: la bozza abbandonata dal
 > flusso e le segnalazioni della revisione delle pagine `manual/`) · **Stato**: 🟢 vivo.
 >
@@ -189,6 +191,7 @@ Oltre alle urgenze §2, item minori tracciati negli handoff (tutti su funzionali
 |---|---|---|
 | questo file | l'unico documento vivo del dominio: stato, urgenze, residui, roadmap | 🟢 vivo |
 | [brief-design-guida-rollout-multidominio](brief-design-guida-rollout-multidominio.md) | GUIDA (avanzamento sullo stato proiettato del documento) su OFFERTA / ORDINE / CONTRATTO, con i residui di MOSTRA | 🟢 deciso, non avviato: è il dettaglio del ramo «in profondità» di §5 |
+| [brief-be-pratiche-perimetro-emittente-lato-python](brief-be-pratiche-perimetro-emittente-lato-python.md) | lo scope emittente nel BE delle pratiche: `list_pratiche` che si fida dell'emittente mandato dal client, cinque satelliti che rispondono `200 []` fuori perimetro, il dettaglio scritto nella view | ⏸️ differito da Tid il 2026-09-21, riverificato sul codice il 2026-11-25: non superato |
 | [analisi-gestione-operativa-attivita](analisi-gestione-operativa-attivita.md) | l'anello esterno: agenda, avvisi, posticipazione, sospensione del singolo flusso, ferie e riallocazione | 🟡 analisi, non realizzata |
 | [crm-ticketing-pratiche](crm-ticketing-pratiche.md) | lo schema `assistenza` (ticketing) come secondo consumatore del motore | 🟡 bozza di marzo: è il ramo «in ampiezza» di §5.4 |
 | [Guida Gestione Pratiche](../../guide/gestione-pratiche.md), [Configurazione](../../guide/gestione-pratiche-configurazione.md) | il modello del dominio com'è oggi | guide |
