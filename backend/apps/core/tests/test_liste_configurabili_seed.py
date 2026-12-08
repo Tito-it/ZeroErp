@@ -469,6 +469,9 @@ _LISTE: tuple[tuple[str, object], ...] = (
     ("anagrafiche.vettori", _da_specializzazione("SORGENTE_VETTORE")),
     ("pagamenti.psp", _da_specializzazione("SORGENTE_PSP")),
     ("anagrafiche.soggetti", _da_costante("apps.anagrafiche.db.soggetti_repository", "_SOGGETTI_ORDER_COLS")),
+    # La coda delle domande d'iscrizione (R-B6-1, 2026-12-08).
+    ("anagrafiche.iscrizioni",
+     _da_costante("apps.anagrafiche.db.iscrizioni_operatore_repository", "_ISCRIZIONI_ORDER_COLS")),
     ("vendite.contratti", _da_costante("apps.vendite.db.contratti_repository", "_ORDER_COLS_CONTRATTI")),
     ("vendite.ddt", _da_costante("apps.vendite.db.ddt_repository", "_ORDER_COLS_DDT")),
     ("vendite.offerte", _da_costante("apps.vendite.db.offerte_repository", "_ORDER_COLS_OFFERTE")),

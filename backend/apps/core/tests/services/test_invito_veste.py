@@ -21,6 +21,8 @@ Indice test eseguiti:
 5)  EmettiTests.test_con_password_vera_token_cross
 6)  EmettiTests.test_invalida_la_veste_prima_del_token_nuovo
 7)  EmettiTests.test_veste_fuori_dalla_porta_esplode
+7a) InvitaTests.test_veste_e_token_insieme_poi_la_spedizione (Q-BE-B6-1)
+7b) InvitaTests.test_senza_veste_niente
 8)  SpedisciTests.test_email_partita_segna_l_invito
 8a) SpedisciTests.test_email_non_partita_non_segna_l_invito (F-3)
 8c) SpedisciTests.test_email_con_eccezione_non_solleva_e_non_segna_l_invito
@@ -58,7 +60,9 @@ from apps.core.services.invito_veste import (
     PORTA_OPERATORE,
     PORTA_PORTALE,
     PORTA_SHOP,
+    InvitoSpedito,
     InvitoVeste,
+    VesteDaInvitare,
     attiva_veste,
     maschera_email,
     nome_visualizzato,
@@ -201,6 +205,53 @@ class EmettiTests(TestCase):
                 ruolo_applicativo="OPERATORE", invitato_da_user_id=1,
             )
         tokens.create.assert_not_called()
+
+
+@patch(f"{_BB}.transaction")
+class InvitaTests(TestCase):
+    """Il giro intero (Q-BE-B6-1): la veste e il token nella stessa
+    transazione, la spedizione dopo; senza veste, niente."""
+
+    # Scopo: Ordine: entra, veste, emetti, esce, spedisci. Il risultato porta
+    # la veste e i due esiti.
+    def test_veste_e_token_insieme_poi_la_spedizione(self, mock_tx):
+        invito, _, _, _ = _invito(ha_password=False)
+        ordine = MagicMock()
+        mock_tx.atomic.return_value.__enter__.side_effect = lambda: ordine.entra()
+        mock_tx.atomic.return_value.__exit__.side_effect = lambda *a: ordine.esce()
+        emissione = MagicMock(is_cross=False)
+        with patch.object(invito, "emetti", side_effect=lambda *a, **k: (ordine.emetti(k), emissione)[1]), \
+                patch.object(invito, "spedisci", side_effect=lambda *a, **k: (ordine.spedisci(k), True)[1]):
+            spedito = invito.invita(
+                PORTA_OPERATORE,
+                veste=lambda: (ordine.veste(), VesteDaInvitare(auth_user_id=42, identita_id=700))[1],
+                ruolo_applicativo="OPERATORE", invitato_da_user_id=1,
+                destinatario="m@x.it", variabili={"nome": "Mario"},
+                unita_organizzativa_id=9,
+            )
+        self.assertEqual(
+            [c[0] for c in ordine.mock_calls], ["entra", "veste", "emetti", "esce", "spedisci"],
+        )
+        self.assertEqual(
+            spedito, InvitoSpedito(auth_user_id=42, identita_id=700, is_cross=False, inviato=True),
+        )
+        emessa = ordine.emetti.call_args.args[0]
+        self.assertEqual((emessa["auth_user_id"], emessa["identita_id"]), (42, 700))
+        spedita = ordine.spedisci.call_args.args[0]
+        self.assertEqual(spedita["destinatario"], "m@x.it")
+        self.assertEqual(spedita["unita_organizzativa_id"], 9)
+
+    # Scopo: La veste che non c'e' (None) → nessun token, nessuna email, None.
+    def test_senza_veste_niente(self, _tx):
+        invito, _, tokens, email = _invito(ha_password=False)
+        spedito = invito.invita(
+            PORTA_OPERATORE, veste=lambda: None,
+            ruolo_applicativo="OPERATORE", invitato_da_user_id=1,
+            destinatario="m@x.it", variabili={},
+        )
+        self.assertIsNone(spedito)
+        tokens.create.assert_not_called()
+        email.send_email.assert_not_called()
 
 
 class SpedisciTests(TestCase):

@@ -3,9 +3,10 @@
 # Copyright (C) 2026 Tid (Michele Carlo Titini)
 # Doc: Python
 # Scopo: Test unitari per InvitoOperatoreService: la parte dell'operatore
-#        (check del DB, veste spenta da invitare) e la consegna al building
-#        block `InvitoVeste` (emissione, reinvio, email). L'attivazione e'
-#        del BB: test_invito_veste. Mock DB e BB, compatibile CI.
+#        (check del DB, veste spenta da invitare, il rapporto riaperto) e la
+#        consegna al building block `InvitoVeste.invita` (emissione e email
+#        nella loro transazione: l'ordine lo prova test_invito_veste).
+#        L'attivazione e' del BB. Mock DB e BB, compatibile CI.
 # ------------------------------------------------------------
 
 """
@@ -25,7 +26,7 @@ Indice test eseguiti:
 from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
-from apps.core.services.invito_veste import PORTA_OPERATORE, EmissioneInvito
+from apps.core.services.invito_veste import PORTA_OPERATORE, InvitoSpedito
 from apps.core.services.service_errors import ServiceError
 
 _SVC_PATH = "apps.anagrafiche.services.invito_operatore_service"
@@ -46,9 +47,18 @@ def _servizio(*, invitabile=True, reason=None, reason_key=None, vesti=None):
         vesti if vesti is not None else [{"id": 700, "attivo": False}]
     )
     auth.get_unita_organizzativa_id.return_value = 5
-    invito.emetti.return_value = EmissioneInvito(token="tok", is_cross=False)
-    # Esplicito: un MagicMock e' «vero» per caso, e `inviato` lo copierebbe.
-    invito.spedisci.return_value = True
+    # Il BB finto esegue il passo della veste, come quello vero, e rende
+    # l'esito. `inviato` esplicito: un MagicMock e' «vero» per caso.
+    invito.inviato = True
+
+    def _invita(porta, *, veste, **_kwargs):
+        invitata = veste()
+        return InvitoSpedito(
+            auth_user_id=invitata.auth_user_id, identita_id=invitata.identita_id,
+            is_cross=False, inviato=invito.inviato,
+        )
+
+    invito.invita.side_effect = _invita
     svc._check_invitabile = MagicMock(return_value={
         "invitabile": invitabile, "reason": reason, "reason_key": reason_key,
         "email": "mario@test.com",
@@ -61,30 +71,17 @@ def _servizio(*, invitabile=True, reason=None, reason_key=None, vesti=None):
 
 class InvitoTests(TestCase):
 
-    def setUp(self):
-        # La transazione dell'emissione (riapertura del rapporto + token):
-        # finta, il test non parla col DB.
-        patcher = patch(f"{_SVC_PATH}.transaction")
-        self.mock_tx = patcher.start()
-        self.addCleanup(patcher.stop)
-
     # Scopo: ⭐ D-3 (2026-10-04) — l'invito e' la strada per riaccendere un
-    # operatore spento: riapre il rapporto (risorsa umana) DENTRO la
-    # transazione dell'emissione, prima del token; la veste resta al BB, che
-    # non la accende.
+    # operatore spento: riapre il rapporto (risorsa umana) nel PASSO DELLA
+    # VESTE di `InvitoVeste.invita`, che il BB esegue dentro la transazione
+    # dell'emissione, prima del token (l'ordine lo prova test_invito_veste);
+    # la veste resta al BB, che non la accende.
     def test_invito_riapre_il_rapporto_nella_transazione_dell_emissione(self):
         svc, _, invito = _servizio()
-        ordine = MagicMock()
-        ordine.attach_mock(self.mock_tx.atomic.return_value.__enter__, "entra")
-        ordine.attach_mock(svc._ru_repo.riapri_risorsa_umana_della_veste, "riapri")
-        ordine.attach_mock(invito.emetti, "emetti")
-        ordine.attach_mock(self.mock_tx.atomic.return_value.__exit__, "esci")
         svc.invia_invito(42, invitato_da_user_id=1)
-
-        nomi = [c[0] for c in ordine.mock_calls]
-        self.assertEqual(nomi, ["entra", "riapri", "emetti", "esci"])
         # Il rapporto della veste che si sta invitando, non un secondo selettore.
         svc._ru_repo.riapri_risorsa_umana_della_veste.assert_called_once_with(700)
+        invito.invita.assert_called_once()
 
     # Scopo: Un operatore non invitabile non riapre niente: il check viene prima.
     def test_non_invitabile_non_riapre_il_rapporto(self):
@@ -101,11 +98,9 @@ class InvitoTests(TestCase):
 
         self.assertIs(result["inviato"], True)
         self.assertEqual(result["email"], "m***@test.com")
-        kwargs = invito.emetti.call_args.kwargs
-        self.assertIs(invito.emetti.call_args.args[0], PORTA_OPERATORE)
-        self.assertEqual(kwargs["identita_id"], 700)
-        self.assertEqual(kwargs["ruolo_applicativo"], "OPERATORE")
-        spedisci = invito.spedisci.call_args.kwargs
+        self.assertIs(invito.invita.call_args.args[0], PORTA_OPERATORE)
+        spedisci = invito.invita.call_args.kwargs
+        self.assertEqual(spedisci["ruolo_applicativo"], "OPERATORE")
         self.assertEqual(spedisci["destinatario"], "mario@test.com")
         # Lo username entra fra le variabili (D-9, B-15): senza valore il
         # template mostrerebbe «{{username}}» letterale.
@@ -120,10 +115,10 @@ class InvitoTests(TestCase):
     # dichiarare inviato un invito che la persona non ricevera'.
     def test_email_non_partita_risponde_inviato_false(self):
         svc, _, invito = _servizio()
-        invito.spedisci.return_value = False
+        invito.inviato = False
         result = svc.invia_invito(42, invitato_da_user_id=1)
         self.assertIs(result["inviato"], False)
-        invito.emetti.assert_called_once()
+        invito.invita.assert_called_once()
 
     # Scopo: A-1 — l'invito non sovrascrive la password e non accende il
     # cambio obbligatorio: la credenziale puo' essere anche di un cliente.
@@ -152,7 +147,7 @@ class InvitoTests(TestCase):
             ctx.exception.context["reason_key"],
             "amministrazione.operatori.invito_reason.veste_gia_attiva",
         )
-        invito.emetti.assert_not_called()
+        invito.invita.assert_not_called()
 
     # Scopo: E-4 — un id che non nomina un operatore (credenziale inesistente,
     # o senza veste OPERATORE) e' un 404, non il 400 del rifiuto d'invito.
@@ -164,7 +159,7 @@ class InvitoTests(TestCase):
                     svc.invia_invito(42, invitato_da_user_id=1)
                 self.assertEqual(ctx.exception.code, "E_AMM_OPERATORE_NOT_FOUND")
                 self.assertEqual(ctx.exception.context["reason"], reason)
-                invito.emetti.assert_not_called()
+                invito.invita.assert_not_called()
 
     # Scopo: A-4 — il reinvio non invalida da se', fuori transazione: passa
     # dalla stessa emissione del BB, che invalida i token della veste dentro
@@ -172,8 +167,8 @@ class InvitoTests(TestCase):
     def test_reinvio_e_la_stessa_strada(self):
         svc, _, invito = _servizio()
         svc.reinvia_invito(42, invitato_da_user_id=1)
-        invito.emetti.assert_called_once()
-        self.assertEqual(invito.emetti.call_args.kwargs["identita_id"], 700)
+        invito.invita.assert_called_once()
+        svc._ru_repo.riapri_risorsa_umana_della_veste.assert_called_once_with(700)
         invito.invalida.assert_not_called()
 
     # Scopo: Il modello ammette piu' vesti spente: non se ne sceglie una a caso.
@@ -182,10 +177,10 @@ class InvitoTests(TestCase):
         with self.assertRaises(ServiceError) as ctx:
             svc.invia_invito(42, invitato_da_user_id=1)
         self.assertIn("intervento manuale", ctx.exception.message)
-        invito.emetti.assert_not_called()
+        invito.invita.assert_not_called()
 
     def test_nessuna_veste_spenta_rifiuta(self):
         svc, _, invito = _servizio(vesti=[{"id": 1, "attivo": True}])
         with self.assertRaises(ServiceError):
             svc.invia_invito(42, invitato_da_user_id=1)
-        invito.emetti.assert_not_called()
+        invito.invita.assert_not_called()

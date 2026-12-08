@@ -40,6 +40,7 @@ Restituisce l'elenco paginato dei soggetti con ricerca full-text e filtro per ti
 |---|---|---|---|
 | `search` | string | No | Ricerca libera sulle colonne che il catalogo della lista `anagrafiche.soggetti` accende per l'operatore (le decide il catalogo, non il codice: `ricerca_full` nella configurazione della lista). Sotto 3 caratteri non filtra (nessun 400). Vale anche per l'export |
 | `tipo_soggetto_dettaglio_id` | int | No | Filtra per tipo soggetto (PF, SRL, SPA, ecc.) |
+| `da_verificare` | bool | No | `true` / `false`: i soggetti nati da un'iscrizione e ancora (o non più) da verificare. Assente = tutti. Anche ordinabile (`order_by=da_verificare`) e nell'export (dal 2026-12-08, R-B7-1 del brief-db-accessi-area-clienti) |
 | `limit` | int | No | Righe per pagina (default 25, max 200) |
 | `offset` | int | No | Offset per paginazione |
 | `order_by` | string | No | `codice`, `ragione_sociale_completa` (default), `id_fiscale_univoco_cf_piva`, `tipo_descrizione`, `data_insert`; fuori whitelist → **400** `E_VALIDATION_INPUT` (dal 2026-10-20) |

@@ -1664,3 +1664,11 @@ class FondoFatturaDaDecidereRow(TypedDict):
     atto_data: str | None
     importo_proposto: str | None
     capienza_attuale: str | None
+
+
+# L'esito di `RigheDocumentoRepositoryMixin.scrivi_data_consegna` (le date di
+# consegna in blocco): le righe scritte e le saltate contate per motivo
+# (`reason` della check di riga → quante), solo i motivi con almeno una riga.
+class EsitoDateConsegna(TypedDict):
+    aggiornate: int
+    saltate_per_motivo: dict[str, int]

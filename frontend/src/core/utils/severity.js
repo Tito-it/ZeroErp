@@ -2,7 +2,7 @@
 // Un solo punto di modifica per i colori di stato in tutta l'applicazione.
 // Ogni mappa associa codice_interno (con trim) a una severity PrimeVue.
 
-import { LIVELLO_ACCESSO, MANAGE_ICONS, STATO_VESTE, STATUS_ICONS } from '../constants'
+import { LIVELLO_ACCESSO, MANAGE_ICONS, STATO_ISCRIZIONE, STATO_VESTE, STATUS_ICONS } from '../constants'
 
 // --- Resolver generico ---
 // Scopo: Risolve severity da una mappa. Trim automatico, fallback 'secondary'.
@@ -852,4 +852,18 @@ export const STATO_SCARTO_TEMPLATE_MAP = {
 // Scopo: Shortcut per lo stato di allineamento di una copia allo standard.
 export function statoScartoTemplateSeverity(codice) {
   return resolveSeverity(STATO_SCARTO_TEMPLATE_MAP, codice)
+}
+
+// --- Mappa dello stato di una domanda d'iscrizione ---
+// All'operatore = arancio (c'e' da decidere), confermata verde, rifiutata
+// rosso, in attesa del link azzurro.
+export const STATO_ISCRIZIONE_MAP = {
+  [STATO_ISCRIZIONE.IN_ATTESA]: 'info',
+  [STATO_ISCRIZIONE.RICHIESTA]: 'warn',
+  [STATO_ISCRIZIONE.CONFERMATA]: 'success',
+  [STATO_ISCRIZIONE.RIFIUTATA]: 'danger',
+}
+
+export function statoIscrizioneSeverity(codice) {
+  return resolveSeverity(STATO_ISCRIZIONE_MAP, codice)
 }

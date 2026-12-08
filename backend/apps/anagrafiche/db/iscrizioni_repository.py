@@ -50,6 +50,12 @@ _FACOLTATIVI: tuple[tuple[str, str], ...] = (
     ("codice_sdi", "varchar"),
     ("data_costituzione", "date"),
 )
+# Le chiavi del corpo il cui parametro del verbo ha un altro nome. La provincia
+# REA: il corpo tiene il nome di `dati_societari.id_prov_iscri_rea` (il form e'
+# quello dei dati societari), la domanda ha `provincia_rea_id` e il verbo
+# `p_provincia_rea_id` (brief-db-accessi-area-clienti §5.15.19). La traduzione
+# sta qui sola: il service e la view parlano la chiave del corpo.
+_PARAMETRO_DEL_VERBO: dict[str, str] = {"id_prov_iscri_rea": "provincia_rea_id"}
 CAMPI_FACOLTATIVI_ISCRIZIONE: tuple[str, ...] = tuple(nome for nome, _ in _FACOLTATIVI)
 # Il tipo SQL di ciascuno: il service ne ricava come leggerlo dal corpo, cosi'
 # un argomento nuovo si scrive in un posto solo.
@@ -67,7 +73,8 @@ class IscrizioniRepository:
         indirizzi: list[dict[str, Any]],
     ) -> dict[str, Any]:
         argomenti = ", ".join(
-            f"p_{nome} := %s::{tipo}" for nome, tipo in _FACOLTATIVI if nome in facoltativi
+            f"p_{_PARAMETRO_DEL_VERBO.get(nome, nome)} := %s::{tipo}"
+            for nome, tipo in _FACOLTATIVI if nome in facoltativi
         )
         valori: list[Any] = [indirizzo, email, tipo_soggetto_dettaglio_id, token_hash, provenienza]
         valori += [_valore(facoltativi[nome]) for nome, _ in _FACOLTATIVI if nome in facoltativi]
@@ -79,7 +86,7 @@ class IscrizioniRepository:
                   p_tipo_soggetto_dettaglio_id := %s::bigint,
                   p_token_hash := %s, p_provenienza := %s::inet,
                   {argomenti + ", " if argomenti else ""}p_indirizzi := %s::jsonb)
-        """  # noqa: S608 — i nomi vengono da `_FACOLTATIVI`, i valori sono parametri
+        """  # noqa: S608 — i nomi vengono da `_FACOLTATIVI` e `_PARAMETRO_DEL_VERBO`, i valori sono parametri
         with connection.cursor() as cursor:
             cursor.execute(sql, valori)
             riga = row_to_dict(cursor)

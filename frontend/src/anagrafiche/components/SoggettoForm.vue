@@ -17,6 +17,7 @@ import { DATE_FORMAT, MANAGE_ICONS } from '../../core/constants'
 import ComuneAutocomplete from './ComuneAutocomplete.vue'
 import InputMaiuscolo from '../../core/components/InputMaiuscolo.vue'
 import { naturaSpenta, primoMotivoBloccante, fraseMotivo } from '../composables/cambioNatura'
+import * as vocabolari from '../utils/vocabolariAnagrafici'
 
 const { t, te } = useI18n()
 
@@ -63,13 +64,8 @@ const props = defineProps({
   comuneNascitaItem: { type: Object, default: null }
 })
 
-// `X`: il sesso serve ma non si puo' stabilire (dati storici, CF estero o non
-// riconoscibile). Lo si sceglie esplicitamente; il vuoto vuol dire «non serve».
-const sessoOptions = [
-  { label: t('common.sesso_m'), value: 'M' },
-  { label: t('common.sesso_f'), value: 'F' },
-  { label: t('common.sesso_x'), value: 'X' }
-]
+// La terna (e il perche' di `X`) sta nel BB `vocabolariAnagrafici`.
+const sessoOptions = vocabolari.sessoOptions(t)
 
 // CF/PIVA bloccati: lo dice SOLO il backend, via non_editable_fields (Fase 6 B4).
 // `null` = nessun dettaglio letto (creazione): niente bloccato.

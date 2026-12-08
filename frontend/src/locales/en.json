@@ -461,7 +461,8 @@
       "fornitori": "Suppliers",
       "vettori": "Carriers",
       "indirizzi": "Addresses",
-      "titoli-iva-sfondati": "Exceeding VAT titles"
+      "titoli-iva-sfondati": "Exceeding VAT titles",
+      "iscrizioni": "Sign-up applications"
     },
     "config": {
       "tabelle": "Tables",
@@ -6371,6 +6372,7 @@
       "col_sosp_riatt": "Susp./React.",
       "col_sospeso_il": "Suspended",
       "col_riattivato_il": "Reactivated",
+      "col_da_verificare": "To be verified",
       "section_soggetto": "Subject",
       "section_servizio": "Service",
       "section_billing": "Billing Account",
@@ -6564,6 +6566,7 @@
       "col_ragione_sociale": "Business Name",
       "col_tipo": "Type",
       "col_ruoli": "Roles",
+      "col_da_verificare": "To be verified",
       "col_azioni": "",
       "section_contatto": "Contact",
       "section_indirizzo": "Address",
@@ -6619,7 +6622,8 @@
         "documento_fiscale": "The tax identifier is already on a tax document: it can no longer be corrected from here. If the invoice is still a draft, regenerate the batch and then correct it; otherwise ask a software administrator.",
         "altra_azienda": "The party does not belong to your company alone: its tax identifier is corrected by a software administrator.",
         "gerarchia_conti": "An account of the party is linked to the account of another party with the same tax identifier: break the link first, or ask a software administrator for the correction."
-      }
+      },
+      "filtro_da_verificare": "To be verified only"
     },
     "titoli_iva": {
       "aggiungi_ambito": "Add goods",
@@ -6724,6 +6728,69 @@
       "col_indirizzo": "Key",
       "col_principale": "Main",
       "col_attivo": "On"
+    },
+    "iscrizioni": {
+      "col_nominativo": "Name",
+      "col_data_insert": "Received on",
+      "col_stato": "Status",
+      "col_emittente_fiscale": "Company",
+      "col_porta_url": "Portal",
+      "col_email": "Email",
+      "col_natura": "Legal nature",
+      "col_utility": "Utility",
+      "col_motivo": "Reason",
+      "col_motivo_rifiuto": "Rejection reason",
+      "col_esito_at": "Outcome on",
+      "stato": {
+        "in_attesa": "Awaiting confirmation",
+        "richiesta": "To decide",
+        "confermata": "Confirmed",
+        "rifiutata": "Rejected"
+      },
+      "motivo": {
+        "altra_persona": "The email belongs to another person",
+        "da_verificare": "The party is to be verified",
+        "email_non_tra_i_contatti": "The email is not among the party's contacts",
+        "partita_iva": "VAT number, company or organisation",
+        "veste_revocata": "Access revoked at the company"
+      },
+      "search_placeholder": "Search name, email, tax code…",
+      "apri": "Open",
+      "approva": "Approve",
+      "rifiuta": "Reject",
+      "approva_conferma": "Approve the application of {nome}? The customer is created and, if the email has no access yet, the invitation is sent.",
+      "approvata": "Application approved.",
+      "approvata_invito": "Application approved: invitation sent to {email}.",
+      "approvata_veste_revocata": "The application closed as rejected: this person's access at the company is revoked.",
+      "rifiutata": "Application rejected.",
+      "rifiuta_spiegazione": "You are rejecting the application of {nome}. The reason stays on the application, next to the one it reached you for.",
+      "drawer_title": "Sign-up application",
+      "sezione_esito": "Reasons",
+      "sezione_domanda": "The application",
+      "sezione_soggetto": "Declared data",
+      "sezione_dati_societari": "Company data",
+      "sezione_indirizzi": "Addresses",
+      "nessun_indirizzo": "No address declared.",
+      "stato_nazione": "Country",
+      "ragione_sociale": "Company name",
+      "cognome": "Surname",
+      "nome": "Name",
+      "sesso": "Sex",
+      "data_nascita": "Date of birth",
+      "comune_nascita": "Municipality of birth",
+      "codice_fiscale": "Tax code",
+      "partita_iva": "VAT number",
+      "referente": "Contact person",
+      "forma_giuridica": "Legal form",
+      "provincia_rea": "REA province",
+      "iscrizione_rea": "REA number",
+      "capitale_sociale": "Share capital",
+      "socio_unico": "Sole shareholder",
+      "liquidazione": "Liquidation",
+      "data_costituzione": "Date of incorporation",
+      "destinatario_fe": "E-invoice recipient",
+      "codice_sdi": "SDI code",
+      "pec_fatturazione": "Invoicing PEC"
     }
   },
   "ui": {

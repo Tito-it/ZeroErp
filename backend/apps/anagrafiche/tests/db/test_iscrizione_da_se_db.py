@@ -33,6 +33,16 @@ Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
    stradario generale rispondono a sessione vuota dalla porta
 7) IscrizioneDaSeDbTests.test_fuori_dalla_porta — modulo e ricerche da un indirizzo che non e' una
    porta: `E_PORTA_NON_TROVATA`
+8) IscrizioneDaSeDbTests.test_societa_porta_la_provincia_rea — la societa' italiana coi dati societari:
+   la provincia REA del corpo (`id_prov_iscri_rea`, il nome dei dati societari) arriva al verbo come
+   `p_provincia_rea_id` (§5.15.19), sta nella domanda e, confermata, nei dati societari del soggetto
+9) IscrizioneDaSeDbTests.test_operatore_approva_la_richiesta — R-B6-1: una seconda domanda sullo stesso
+   soggetto, ancora da verificare, arriva all'operatore (`RICHIESTA`); la coda la porta col filtro di
+   partenza e la chiave del motivo, il dettaglio coi dati dichiarati e gli indirizzi decodificati;
+   l'approvazione e' `CONFERMATA` e manda l'invito della veste (Q-BE-B6-1) dalla porta dell'azienda
+10) IscrizioneDaSeDbTests.test_operatore_rifiuta_col_motivo — senza testo `E_ISCRIZIONE_MOTIVO_OBBLIGATORIO`
+   col campo; col testo `RIFIUTATA`, il codice del sistema resta in `motivo` e il testo in `motivo_rifiuto`;
+   uno stato fuori vocabolario nel filtro e' un 400
 """
 from __future__ import annotations
 
@@ -42,13 +52,19 @@ from typing import Any
 
 from django.db import connection, transaction
 
+from apps.anagrafiche.services.iscrizioni_operatore_service import IscrizioniOperatoreService
 from apps.anagrafiche.services.iscrizione_service import (
     MESSAGGIO_DOMANDA,
     PERCORSO_LINK,
     IscrizioneService,
 )
 from apps.core.services.error_translator import ErrorTranslator
-from apps.core.tests.db_e2e import apri_transazione_annullata, richiedi_db_provvisto
+from apps.core.tests.db_e2e import (
+    apri_contesto_su,
+    apri_transazione_annullata,
+    piva_libera,
+    richiedi_db_provvisto,
+)
 
 _PASSWORD = "Iscritto-2026!"
 
@@ -75,8 +91,10 @@ class IscrizioneDaSeDbTests(unittest.TestCase):
         apri_transazione_annullata(self)
         with connection.cursor() as cur:
             # L'azienda, la sua utility aperta (senza PDP), la sua porta.
-            cur.execute("SELECT soggetto_ruolo_id FROM dbops.fn_pgtap_crea_emittente_operatore('BEISCR')")
-            azienda = cur.fetchone()[0]
+            cur.execute(
+                "SELECT soggetto_ruolo_id, auth_user_id FROM dbops.fn_pgtap_crea_emittente_operatore('BEISCR')"
+            )
+            azienda, self.operatore = cur.fetchone()
             cur.execute(
                 "INSERT INTO anagrafiche.emittenti_fiscali_utilities"
                 "       (emittente_soggetto_ruolo_id, utility_id, aperta_iscrizione)"
@@ -97,29 +115,7 @@ class IscrizioneDaSeDbTests(unittest.TestCase):
                 " WHERE d.codice_interno = 'PR' AND d.stato_id = script.fn_stato_id_da_iso2('IT')"
             )
             self.natura = cur.fetchone()[0]
-            cur.execute(
-                """
-                SELECT jsonb_strip_nulls(jsonb_build_object(
-                           'tipo_indirizzo_id', (SELECT m.tipo_indirizzo_id
-                                                   FROM config.tipi_soggetto_dettaglio_tipi_indirizzo m
-                                                  WHERE m.tipo_soggetto_dettaglio_id = d.id
-                                                    AND anagrafiche.fn_tipo_indirizzo_obbligatorio_per_natura(
-                                                            d.id, m.tipo_indirizzo_id, script.fn_data_operativa())
-                                                  ORDER BY m.tipo_indirizzo_id LIMIT 1),
-                           'indirizzo_libero',  'Via Iscrizione 9',
-                           'stato_id',          d.stato_id,
-                           'comune_id',         f.comune_id,
-                           'codice_postale_id', f.codice_postale_id,
-                           'locality',          f.locality,
-                           'postal_code',       f.postal_code))
-                  FROM config.tipi_soggetto_dettaglio d
-                 CROSS JOIN LATERAL dbops.fn_pgtap_indirizzo_libero_forma(d.stato_id::integer) f
-                 WHERE d.id = %s
-                """,
-                [self.natura],
-            )
-            grezzo = cur.fetchone()[0]
-            self.indirizzo_soggetto = json.loads(grezzo) if isinstance(grezzo, str) else grezzo
+            self.indirizzo_soggetto = self._indirizzo_della_natura(cur, self.natura)
             cur.execute(
                 "SELECT c.id, c.descrizione FROM config.comuni c"
                 " WHERE EXISTS (SELECT 1 FROM config.codici_postali cp WHERE cp.comune_id = c.id)"
@@ -132,6 +128,46 @@ class IscrizioneDaSeDbTests(unittest.TestCase):
             cur.execute("SELECT set_config('app.current_user_id', '', true)")
         self.email = _EmailFinta()
         self.svc = IscrizioneService(email_service=self.email)  # type: ignore[arg-type]
+
+    # Scopo: il primo indirizzo obbligatorio della natura, nella forma del suo
+    #        stato (la nascita copia gli altri tipi).
+    @staticmethod
+    def _indirizzo_della_natura(cur: Any, natura: int) -> dict[str, Any]:
+        cur.execute(
+            """
+            SELECT jsonb_strip_nulls(jsonb_build_object(
+                       'tipo_indirizzo_id', (SELECT m.tipo_indirizzo_id
+                                               FROM config.tipi_soggetto_dettaglio_tipi_indirizzo m
+                                              WHERE m.tipo_soggetto_dettaglio_id = d.id
+                                                AND anagrafiche.fn_tipo_indirizzo_obbligatorio_per_natura(
+                                                        d.id, m.tipo_indirizzo_id, script.fn_data_operativa())
+                                              ORDER BY m.tipo_indirizzo_id LIMIT 1),
+                       'indirizzo_libero',  'Via Iscrizione 9',
+                       'stato_id',          d.stato_id,
+                       'comune_id',         f.comune_id,
+                       'codice_postale_id', f.codice_postale_id,
+                       'locality',          f.locality,
+                       'postal_code',       f.postal_code))
+              FROM config.tipi_soggetto_dettaglio d
+             CROSS JOIN LATERAL dbops.fn_pgtap_indirizzo_libero_forma(d.stato_id::integer) f
+             WHERE d.id = %s
+            """,
+            [natura],
+        )
+        grezzo = cur.fetchone()[0]
+        return json.loads(grezzo) if isinstance(grezzo, str) else grezzo
+
+    # Scopo: una lettura da operatore dell'azienda: le domande sono sotto RLS,
+    #        e a sessione vuota non si vedono (zero righe, non un dato). Poi la
+    #        sessione torna vuota, come i verbi anonimi la vogliono.
+    def _da_operatore(self, sql: str, *params: Any) -> tuple[Any, ...] | None:
+        with connection.cursor() as cur:
+            apri_contesto_su(cur, self.operatore)
+            cur.execute(sql, list(params))
+            riga = cur.fetchone()
+            cur.execute("SELECT set_config('app.ruolo_applicativo', '', true),"
+                        "       set_config('app.current_user_id', '', true)")
+        return riga
 
     def _domanda(self, **in_piu: Any) -> dict[str, Any]:
         payload: dict[str, Any] = {
@@ -236,3 +272,143 @@ class IscrizioneDaSeDbTests(unittest.TestCase):
             with self.subTest(), self.assertRaises(Exception) as ctx, transaction.atomic():
                 lettura()
             self.assertEqual("E_PORTA_NON_TROVATA", ErrorTranslator.to_api_error(ctx.exception).code)
+
+    # ⭐ La provincia REA ha due nomi (§5.15.19): il corpo e i dati societari
+    #    dicono `id_prov_iscri_rea`, la domanda `provincia_rea_id`. La traduzione
+    #    sta nel repository; un parametro sbagliato e' un errore di firma, che
+    #    solo una chiamata VERA vede. La si asserisce ai due capi.
+    def test_societa_porta_la_provincia_rea(self) -> None:
+        with connection.cursor() as cur:
+            cur.execute(
+                """
+                SELECT d.id, m.forma_giuridica_id, fg.rea_policy, fg.capitale_sociale_policy,
+                       (SELECT p.id FROM config.province p ORDER BY p.id LIMIT 1)
+                  FROM config.tipi_soggetto_dettaglio d
+                  JOIN config.forme_giuridiche_tipi_soggetto_dettaglio m ON m.tipo_soggetto_dettaglio_id = d.id
+                  JOIN config.forme_giuridiche fg ON fg.id = m.forma_giuridica_id
+                 WHERE d.codice_interno = 'SC' AND d.stato_id = script.fn_stato_id_da_iso2('IT')
+                   AND fg.attivo AND fg.stato_id = d.stato_id AND fg.rea_policy <> 'NONE'
+                   AND anagrafiche.fn_forma_giuridica_ammessa(m.forma_giuridica_id, d.id,
+                                                              script.fn_giorno_operativo(now()))
+                 ORDER BY m.forma_giuridica_id
+                 LIMIT 1
+                """
+            )
+            riga = cur.fetchone()
+            self.assertIsNotNone(riga, "nessuna forma giuridica col REA per la societa' italiana del seed")
+            natura, forma, _rea, capitale_policy, provincia = riga
+            indirizzo = self._indirizzo_della_natura(cur, natura)
+        piva = piva_libera()
+
+        payload: dict[str, Any] = {
+            "email": "iscritta.societa@example.invalid", "tipo_soggetto_dettaglio_id": natura,
+            "stato_iso2": "IT", "codice_fiscale": piva, "partita_iva": piva,
+            "ragione_sociale": "Societa' Iscritta BE", "referente": "Nino Referente",
+            "forma_giuridica_id": forma, "id_prov_iscri_rea": provincia, "iscrizione_rea": f"REA-{piva}",
+            "socio_unico": "SM", "liquidazione": "LN", "indirizzi": [indirizzo],
+        }
+        if capitale_policy != "NONE":
+            payload["capitale_sociale"] = "10000.00"
+        self.assertEqual(
+            {"message": MESSAGGIO_DOMANDA},
+            self.svc.registra(payload, indirizzo=self.indirizzo, provenienza="198.51.100.34"),
+        )
+        self.assertEqual(
+            (provincia,),
+            self._da_operatore("SELECT provincia_rea_id FROM anagrafiche.iscrizioni WHERE partita_iva = %s", piva),
+        )
+
+        token = self._token_spedito()
+        self._richiesta_nuova()
+        esito = self.svc.conferma(token, password=_PASSWORD, password_confirm=_PASSWORD, ip="198.51.100.33")
+        self.assertEqual("CONFERMATA", esito["esito"])
+        self.assertEqual(
+            (provincia,),
+            self._da_operatore(
+                "SELECT ds.id_prov_iscri_rea FROM anagrafiche.dati_societari ds"
+                "  JOIN anagrafiche.soggetti s ON s.id = ds.soggetto_id WHERE s.partita_iva = %s",
+                piva,
+            ),
+        )
+
+    # Scopo: una domanda che arriva all'operatore: il soggetto nasce da
+    #        verificare dalla prima, e una seconda, con un'altra email, sullo
+    #        stesso codice fiscale va in `RICHIESTA`. Poi la sessione e' quella
+    #        dell'operatore dell'azienda col livello `TUTTO` sul cliente. Rende
+    #        l'id della domanda.
+    def _richiesta_all_operatore(self, email: str) -> int:
+        self._domanda()
+        self._richiesta_nuova()
+        self.svc.conferma(self._token_spedito(), password=_PASSWORD, password_confirm=_PASSWORD, ip=None)
+        self._domanda(email=email)
+        self._richiesta_nuova()
+        esito = self.svc.conferma(self._token_spedito(), password=_PASSWORD, password_confirm=_PASSWORD, ip=None)
+        self.assertEqual("RICHIESTA", esito["esito"])
+        with connection.cursor() as cur:
+            cur.execute(
+                "SELECT dbops.fn_pgtap_concedi_livello_area("
+                "    %s, script.fn_area_di_oggetto('anagrafiche', 'cliente'), 'TUTTO'::config.livello_accesso)",
+                [self.operatore],
+            )
+            apri_contesto_su(cur, self.operatore)
+            cur.execute("SELECT id FROM anagrafiche.iscrizioni WHERE email = %s", [email])
+            return int(cur.fetchone()[0])
+
+    def test_operatore_approva_la_richiesta(self) -> None:
+        email = "iscritto.secondo@example.invalid"
+        domanda = self._richiesta_all_operatore(email)
+        operatore = IscrizioniOperatoreService(email_service=self.email)  # type: ignore[arg-type]
+
+        righe, totale = operatore.list_iscrizioni(stato="RICHIESTA", order_by="data_insert", order_dir="desc")
+        riga = next(r for r in righe if r["id"] == domanda)
+        self.assertGreaterEqual(totale, 1)
+        self.assertTrue(all(r["stato"] == "RICHIESTA" for r in righe))
+        self.assertEqual("anagrafiche.iscrizioni.stato.richiesta", riga["stato_key"])
+        self.assertTrue(riga["motivo_key"].startswith("anagrafiche.iscrizioni.motivo."), riga["motivo_key"])
+        self.assertEqual(self.url, riga["porta_url"])
+
+        dettaglio = operatore.get_iscrizione(domanda)
+        self.assertEqual(("Iscritti", "Primo", self.cf), (dettaglio["cognome"], dettaglio["nome"],
+                                                          dettaglio["codice_fiscale"]))
+        self.assertEqual(1, len(dettaglio["indirizzi"]))
+        self.assertIsNotNone(dettaglio["indirizzi"][0]["tipo_indirizzo_descrizione"])
+        self.assertIsNotNone(dettaglio["indirizzi"][0]["stato_descrizione"])
+
+        spedite = len(self.email.spedite)
+        esito = operatore.approva(domanda, invitato_da_user_id=self.operatore)
+        self.assertEqual("CONFERMATA", esito["esito"])
+        self.assertIsNotNone(esito["invito"])
+        self.assertTrue(esito["invito"]["inviato"])
+        invito = self.email.spedite[spedite]
+        self.assertEqual(email, invito["destinatario"])
+        self.assertTrue(invito["variabili"]["link"].startswith(self.url), invito["variabili"]["link"])
+        self.assertTrue(invito["variabili"]["entita"].startswith("Cliente "))
+        self.assertEqual("CONFERMATA", operatore.get_iscrizione(domanda)["stato"])
+
+        with self.assertRaises(Exception) as ctx, transaction.atomic():
+            operatore.approva(domanda, invitato_da_user_id=self.operatore)
+        self.assertEqual("E_ISCRIZIONE_NON_IN_RICHIESTA", ErrorTranslator.to_api_error(ctx.exception).code)
+
+    def test_operatore_rifiuta_col_motivo(self) -> None:
+        domanda = self._richiesta_all_operatore("iscritto.terzo@example.invalid")
+        operatore = IscrizioniOperatoreService(email_service=self.email)  # type: ignore[arg-type]
+        motivo = operatore.get_iscrizione(domanda)["motivo"]
+
+        with self.assertRaises(Exception) as ctx, transaction.atomic():
+            operatore.rifiuta(domanda, {"motivo": "   "})
+        api = ErrorTranslator.to_api_error(ctx.exception)
+        self.assertEqual("E_ISCRIZIONE_MOTIVO_OBBLIGATORIO", api.code, api.message)
+        self.assertIn("motivo", api.fields or {})
+
+        with self.assertRaises(Exception) as ctx:
+            operatore.rifiuta(domanda, {"motivo": "x", "altro": 1})
+        self.assertEqual("E_ANAG_VALIDAZIONE", ErrorTranslator.to_api_error(ctx.exception).code)
+
+        self.assertEqual({"esito": "RIFIUTATA"}, operatore.rifiuta(domanda, {"motivo": "Non e' il titolare"}))
+        dettaglio = operatore.get_iscrizione(domanda)
+        self.assertEqual(("RIFIUTATA", motivo, "Non e' il titolare"),
+                         (dettaglio["stato"], dettaglio["motivo"], dettaglio["motivo_rifiuto"]))
+
+        with self.assertRaises(Exception) as ctx:
+            operatore.list_iscrizioni(stato="BOH")
+        self.assertEqual("E_ANAG_VALIDAZIONE", ErrorTranslator.to_api_error(ctx.exception).code)

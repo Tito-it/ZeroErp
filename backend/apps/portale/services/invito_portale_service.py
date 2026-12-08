@@ -33,6 +33,7 @@ from apps.core.services.error_manager import ErrorManager
 from apps.core.services.invito_veste import (
     PORTA_PORTALE,
     InvitoVeste,
+    VesteDaInvitare,
     maschera_email,
     porta_della_veste,
 )
@@ -41,6 +42,15 @@ from apps.core.types import CredenzialePerEmailRow
 from apps.portale.db.portale_repository import PortaleRepository
 
 logger = logging.getLogger("security")
+
+
+# Scopo: L'etichetta del cliente nell'email d'invito («come <entita>»): il
+#        codice del suo conto, o l'id se il conto non ne ha uno.
+# ⭐ Regola del 2 (2026-12-08): la scrive anche l'approvazione di una domanda
+#    d'iscrizione (`IscrizioniOperatoreService.approva`), che invita la veste
+#    CLIENTE con la stessa email.
+def entita_cliente(ba_codice: str | None, cliente_id: int) -> str:
+    return f"Cliente {ba_codice or cliente_id}"
 
 E_INVITO_PORTALE = PORTA_PORTALE.codice_invito
 
@@ -80,7 +90,7 @@ class InvitoPortaleService:
             emittente_soggetto_ruolo_id=self._azienda_di_lavoro(operatore),
             email=email_clean,
             nome_destinatario=self._build_display_name(info),
-            entita_label=f"Cliente {info.get('ba_codice') or cliente_id}",
+            entita_label=entita_cliente(info.get("ba_codice"), cliente_id),
             invitato_da_user_id=invitato_da_user_id,
             riusa_auth_user_id=riusa_auth_user_id,
         )
@@ -350,7 +360,7 @@ class InvitoPortaleService:
 
     # Scopo: Flusso comune invito (cliente e fornitore). Qui la parte
     # della veste: la veste SPENTA della credenziale dell'email, in
-    # transazione (`_veste_dell_invito`). Il resto e' il BB `InvitoVeste`
+    # transazione (`_veste_dell_invito`). Il resto e' il BB `InvitoVeste.invita`
     # (regola unica, analisi §4.2): flusso scelto sulla credenziale (password
     # vera → attivazione con un clic, altrimenti la persona la sceglie), token
     # pendenti della VESTE invalidati nella stessa transazione del nuovo, email
@@ -375,8 +385,12 @@ class InvitoPortaleService:
         )
 
         porta = porta_della_veste(ruolo_applicativo)
+        riusata = False
 
-        with transaction.atomic():
+        # La veste SPENTA della credenziale dell'email, nella transazione del
+        # token (BB `InvitoVeste.invita`).
+        def _veste() -> VesteDaInvitare:
+            nonlocal riusata
             auth_user_id, identita_id, riusata = self._veste_dell_invito(
                 email=email,
                 soggetto_ruolo_id=soggetto_ruolo_id,
@@ -385,31 +399,20 @@ class InvitoPortaleService:
                 riusa_auth_user_id=riusa_auth_user_id,
                 nome_destinatario=nome_destinatario,
             )
-            # Flusso sulla credenziale, token pendenti della veste invalidati
-            # nella stessa transazione: BB.
-            emissione = self._invito.emetti(
-                porta,
-                auth_user_id=auth_user_id,
-                identita_id=identita_id,
-                ruolo_applicativo=ruolo_applicativo,
-                invitato_da_user_id=invitato_da_user_id,
-                meta={"entita": entita_label},
-            )
+            return VesteDaInvitare(auth_user_id=auth_user_id, identita_id=identita_id)
 
-        # ⭐ `inviato` e' l'esito della MAIL, non della chiamata (F-3): il
-        #    token c'e' comunque, e il client con `false` dice di reinviare.
-        inviato = self._invito.spedisci(
+        spedito = self._invito.invita(
             porta,
-            emissione,
-            auth_user_id=auth_user_id,
-            identita_id=identita_id,
-            destinatario=email,
+            veste=_veste,
+            ruolo_applicativo=ruolo_applicativo,
             invitato_da_user_id=invitato_da_user_id,
+            destinatario=email,
             variabili={
                 "nome": nome_destinatario,
                 "entita": entita_label,
                 "ruolo_applicativo": ruolo_applicativo,
             },
+            meta={"entita": entita_label},
             # L'azienda della veste: il link parte dalla sua porta principale
             # (la veste CLIENTE); senza azienda (il fornitore) da FRONTEND_URL.
             emittente_soggetto_ruolo_id=emittente_soggetto_ruolo_id,
@@ -418,22 +421,22 @@ class InvitoPortaleService:
         logger.info(
             "security.invito_portale_inviato user_id=%s ruolo=%s da=%s "
             "riusata=%s is_cross=%s identita_id=%s inviato=%s",
-            auth_user_id,
+            spedito.auth_user_id,
             ruolo_applicativo,
             invitato_da_user_id,
             riusata,
-            emissione.is_cross,
-            identita_id,
-            inviato,
+            spedito.is_cross,
+            spedito.identita_id,
+            spedito.inviato,
         )
 
         return {
-            "inviato": inviato,
+            "inviato": spedito.inviato,
             "email": maschera_email(email),
-            "auth_user_id": auth_user_id,
-            "identita_id": identita_id,
+            "auth_user_id": spedito.auth_user_id,
+            "identita_id": spedito.identita_id,
             "nuovo_utente": not riusata,
-            "is_cross": emissione.is_cross,
+            "is_cross": spedito.is_cross,
         }
 
     # Scopo: La veste SPENTA dell'invito, per la credenziale dell'email sul

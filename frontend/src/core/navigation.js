@@ -49,6 +49,8 @@ export function ingressoListaTipoRuolo(codiceTipoRuolo, { entitaId = null, sogge
 
 export const NAV_ICONS = Object.freeze({
   ANAGRAFICHE: 'pi pi-users',
+  // La coda delle domande d'iscrizione (R-B6-1, 2026-12-08): le domande che arrivano.
+  ISCRIZIONI: 'pi pi-inbox',
   CATALOGO: 'pi pi-box',
   VENDITE: 'pi pi-shopping-cart',
   ACQUISTI: 'pi pi-shopping-bag',
@@ -359,7 +361,12 @@ export const DOMAIN_MENUS = {
     { key: 'indirizzi', icon: NAV_ICONS.INDIRIZZO, to: '/anagrafiche/indirizzi' },
     // Presidio dei titoli IVA sfondati (I7/Q4): l'altra meta' della decisione
     // del team DB di NON bloccare il superamento sulle forzature.
-    { key: 'titoli-iva-sfondati', icon: MANAGE_ICONS.TITOLI_IVA, to: '/anagrafiche/titoli-iva-sfondati' }
+    { key: 'titoli-iva-sfondati', icon: MANAGE_ICONS.TITOLI_IVA, to: '/anagrafiche/titoli-iva-sfondati' },
+    // La coda delle domande d'iscrizione (R-B6-1 del brief-db-accessi-area-clienti).
+    // Nessun cancello per oggetto nel menu: il dominio porta gia' l'area, e il
+    // livello sul cliente per DECIDERE lo giudica il verbo del DB (la pagina
+    // spegne i gesti in consultazione e mostra il pannello se il cliente e' BLOCCATO).
+    { key: 'iscrizioni', icon: NAV_ICONS.ISCRIZIONI, to: '/anagrafiche/iscrizioni' }
   ],
   'catalogo': [
     { key: 'articoli', icon: NAV_ICONS.CATALOGO, to: '/catalogo/articoli' },

@@ -52,6 +52,7 @@ class SoggettiView(DomainAPIView):
         parameters=[
             param_ricerca_full(),
             OpenApiParameter(name="tipo_soggetto_dettaglio_id", type=int, required=False),
+            OpenApiParameter(name="da_verificare", type=bool, required=False),
             OpenApiParameter(name="limit", type=int, required=False),
             OpenApiParameter(name="offset", type=int, required=False),
             *parametri_ordinamento(),
@@ -65,11 +66,13 @@ class SoggettiView(DomainAPIView):
     def get(self, request: Request) -> JsonResponse:
         p = parse_list_params(request.query_params, default_order="ragione_sociale_completa")
         tipo_id = qp_int_optional(request.query_params.get("tipo_soggetto_dettaglio_id"), "tipo_soggetto_dettaglio_id", min_val=0)
+        da_verificare = qp_bool_optional(request.query_params.get("da_verificare"), "da_verificare")
         cache: dict = {}
         emittente_ids = PermissionResolver.get_emittenti_sr_ids(request.user, cache=cache)
         svc = SoggettiService()
         results, total = svc.list_soggetti(
             search=p["search"], tipo_soggetto_dettaglio_id=tipo_id,
+            da_verificare=da_verificare,
             emittente_ids=emittente_ids,
             limit=p["limit"], offset=p["offset"],
             order_by=p["order_by"], order_dir=p["order_dir"],
@@ -674,6 +677,7 @@ class SoggettiExportView(DomainAPIView):
                              description="csv (default) | xlsx"),
             param_ricerca_full(),
             OpenApiParameter(name="tipo_soggetto_dettaglio_id", type=int, required=False),
+            OpenApiParameter(name="da_verificare", type=bool, required=False),
             *parametri_ordinamento(),
         ],
         responses={
@@ -694,6 +698,7 @@ class SoggettiExportView(DomainAPIView):
             default_order="ragione_sociale_completa",
         )
         tipo_id = qp_int_optional(request.query_params.get("tipo_soggetto_dettaglio_id"), "tipo_soggetto_dettaglio_id", min_val=0)
+        da_verificare = qp_bool_optional(request.query_params.get("da_verificare"), "da_verificare")
         cache: dict = {}
         emittente_ids = PermissionResolver.get_emittenti_sr_ids(
             request.user, cache=cache,
@@ -703,6 +708,7 @@ class SoggettiExportView(DomainAPIView):
         results, total = svc.list_soggetti(
             search=p["search"],
             tipo_soggetto_dettaglio_id=tipo_id,
+            da_verificare=da_verificare,
             emittente_ids=emittente_ids,
             limit=EXPORT_MAX_ROWS + 1,
             offset=0,
@@ -711,6 +717,7 @@ class SoggettiExportView(DomainAPIView):
         )
         filtri_applicati = svc.resolve_filtri_export_label(
             tipo_soggetto_dettaglio_id=tipo_id,
+            da_verificare=da_verificare,
         )
         return build_export_response(
             request,

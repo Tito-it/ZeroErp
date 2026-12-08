@@ -25,6 +25,7 @@ from apps.anagrafiche.services.billing_account_service import richiedi_billing_a
 from apps.anagrafiche.services.contatti_service import contatto_inline_per_madre
 from apps.anagrafiche.services.soggetti_service import indirizzi_per_madre
 from apps.core.services.service_errors import ServiceError
+from apps.core.services.locale_formatters import format_bool
 from apps.core.services.error_manager import ErrorManager
 from apps.core.services.payload_helpers import INTEGER_MAX, PayloadValidator
 from apps.core.services.utility_gestita import utility_gestita_tradotta
@@ -119,6 +120,7 @@ class ClientiService:
         *,
         utility_id: int | None = None,
         stato_cliente_id: int | None = None,
+        da_verificare: bool | None = None,
     ) -> dict[str, Any]:
         out: dict[str, Any] = {}
         if utility_id is not None:
@@ -127,6 +129,8 @@ class ClientiService:
         if stato_cliente_id is not None:
             desc = self._repo.get_stato_cliente_descrizione(stato_cliente_id)
             out["Stato"] = desc or f"id={stato_cliente_id}"
+        if da_verificare is not None:
+            out["Da verificare"] = format_bool(da_verificare)
         return out
 
     # Scopo: i valori che il form di un cliente NUOVO propone: il tipo di
