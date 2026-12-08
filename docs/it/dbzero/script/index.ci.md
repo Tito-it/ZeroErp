@@ -29,7 +29,7 @@ search:
 - [fn_bersaglio_di_riga](manual/fn_bersaglio_di_riga.md) — Dato un errore che riguarda una riga di una tabella, dice **quale cosa** è quella riga, nella forma che il frontend sa leggere: un **bersaglio**, cioè il tipo (un codice di `config.tipi_entita`) e l'id. Il frontend lo mostra col nome tradotto del tipo e, dove può, con un pulsante che apre la riga. Così la frase dell'errore non deve nominare la tabella, che all'operatore non dice niente.
 - [fn_blocca_credenziale](manual/fn_blocca_credenziale.md) — (scritta il 25-09-2026)
 - [fn_canale_log_stringa](manual/fn_canale_log_stringa.md) — Dice se il **canale di log fuori transazione** (la connessione `dblink` dei registri) è acceso, e con quale stringa di connessione: restituisce la stringa se il canale è acceso, `NULL` se è spento o non configurato. È la regola unica per chi deve scrivere sul canale.
-- [fn_capability_promo_articolo](manual/fn_capability_promo_articolo.md)
+- [fn_capability_promo_articolo](manual/fn_capability_promo_articolo.md) — Dice al dettaglio di una promo articolo **che cosa il form può proporre**: lo stato temporale della promo, se si modifica e perché no, quali colonne sono ferme e da quale data si possono scrivere inizio e fine. Il backend la passa al form intatta.
 - [fn_categoria_accesso](manual/fn_categoria_accesso.md)
 - [fn_change_user_emittenti_scope](manual/fn_change_user_emittenti_scope.md) — È il **verbo** con cui il SUPER_ADMIN porta un operatore su un'azienda, o la toglie a un SUPER_ADMIN. Dietro c'è il riquadro «Scope emittenti fiscali» del drawer Operatore.
 - [fn_check_accredito_annullabile](manual/fn_check_accredito_annullabile.md) — (latest review 25-08-2026)

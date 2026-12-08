@@ -1,6 +1,6 @@
 # Guida — Risorse Umane e Accessi al Software
 
-> **Ultimo aggiornamento**: 7 dicembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, integratori e analisti funzionali
 >
@@ -41,6 +41,7 @@
 > * [dbops.fn_pgtap_imposta_veste](/dbzero/dbops/funzioni/fn_pgtap_imposta_veste) — la fixture dei test che mette una veste nello stato del caso
 > * [anagrafiche.fn_guard_gestione_veste](/dbzero/anagrafiche/funzioni/fn_guard_gestione_veste) — chi può invitare e revocare una veste, per tipo di veste e per azienda
 > * [anagrafiche.trgfn_identita_digitali_guard_conto_azienda](/dbzero/anagrafiche/funzioni/trgfn_identita_digitali_guard_conto_azienda) — la veste del cliente vuole un conto del cliente con la sua azienda
+> * [anagrafiche.trgfn_identita_digitali_guard_revoca_dal_verbo](/dbzero/anagrafiche/funzioni/trgfn_identita_digitali_guard_revoca_dal_verbo) — la revoca si scrive solo dai verbi
 > * [anagrafiche.trgfn_identita_digitali_guard_revoca](/dbzero/anagrafiche/funzioni/trgfn_identita_digitali_guard_revoca) — una veste revocata non si riaccende
 > * [script.fn_veste_utilizzabile](/dbzero/script/funzioni/fn_veste_utilizzabile) — quando una veste conta «oggi»
 > * [script.fn_stato_veste](/dbzero/script/funzioni/fn_stato_veste) — lo stato di una veste per le liste: accesa, revocata, invito pendente, invito non spedito, spenta
@@ -447,6 +448,8 @@ L'interruttore «Accesso attivo» del drawer spegne soltanto: da spento resta fe
 Una veste spenta dall'amministratore **ricorda di essere stata revocata**: [anagrafiche.fn_revoca_veste](/dbzero/anagrafiche/funzioni/fn_revoca_veste) la spegne e ci scrive quando (`revocata_at`) e chi (`revocata_da_user_id`, l'utente della sessione). Il segno lo mette anche su una veste mai accesa con l'invito ancora pendente. Vale per tutte le vesti: operatore, cliente, fornitore, utente tecnico.
 
 Finché il segno c'è, la veste **non si riaccende** da nessuna strada: né dal link di un invito vecchio, né da una scrittura diretta, né creando un'altra veste accesa sulla stessa **quaterna**: credenziale, ruolo anagrafico, tipo di veste e azienda. L'azienda conta anche quando è vuota: la revoca della veste di un cliente su un'azienda non ferma la sua veste su un'altra. Lo impedisce il guard della tabella, [trgfn_identita_digitali_guard_revoca](/dbzero/anagrafiche/funzioni/trgfn_identita_digitali_guard_revoca), con `E_VESTE_REVOCATA`. Lo stato della veste è `REVOCATA`.
+
+Il segno stesso si scrive e si toglie **solo dai verbi**, e una veste revocata non si cancella né cambia quaterna fuori da loro: lo dice [trgfn_identita_digitali_guard_revoca_dal_verbo](/dbzero/anagrafiche/funzioni/trgfn_identita_digitali_guard_revoca_dal_verbo), con `E_VESTE_REVOCA_SOLO_DAL_VERBO`. È una regola di strada e parla prima: chi tocca il segno da fuori riceve questo rifiuto anche quando la stessa scrittura avrebbe acceso una veste sulla quaterna revocata.
 
 Si torna **solo con un nuovo invito dell'amministratore**: [anagrafiche.fn_togli_revoca_veste](/dbzero/anagrafiche/funzioni/fn_togli_revoca_veste), chiamata nella transazione del token, toglie il segno dalla quaterna, e il link accende. La revoca su un'azienda non si toglie da un'altra. Per un utente tecnico il gesto è la riattivazione, [script.fn_riattiva_utente_tecnico](/dbzero/script/funzioni/fn_riattiva_utente_tecnico), che toglie il segno con lo stesso verbo.
 
@@ -909,7 +912,8 @@ I contatti non sostituiscono le risorse umane, ma possono riferirle quando serve
 | `trgfn_risorse_umane_guard_identita_attiva`        | BEFORE UPDATE di `attivo` su `risorse_umane`           | Rifiuta di spegnere una risorsa che ha ancora una veste `OPERATORE` accesa (`E_RISORSA_UMANA_IDENTITA_ATTIVA`)                                                |
 | `trgfn_identita_digitali_guard_coerenza`           | BEFORE INSERT/UPDATE su `identita_digitali`            | Rifiuta i tipi ritirati (`DISABILITATO`, `CLIENTE_PORTALE`, `SHOP_CUSTOMER`), verifica la coerenza fra veste e tipo di soggetto-ruolo, l'azienda solo sul cliente, e la persona fisica pura per `OPERATORE` persona ([R4](#r4--collegamento-a-django-solo-persona-fisica-pura)) |
 | `trgfn_identita_digitali_guard_conto_azienda`      | AFTER INSERT/UPDATE su `identita_digitali`, differito a fine transazione | La veste `CLIENTE` vuole almeno un conto del suo cliente con la sua azienda (`E_VESTE_AZIENDA_SENZA_CONTO`) |
-| `trgfn_identita_digitali_guard_revoca`             | BEFORE INSERT/UPDATE/DELETE su `identita_digitali`     | Il segno della revoca si scrive solo dai verbi; una veste revocata non si cancella né cambia quaterna; nessuna veste accesa sulla quaterna di una veste revocata ([La revoca](#la-revoca)) |
+| `trgfn_identita_digitali_guard_revoca_dal_verbo`   | BEFORE INSERT/UPDATE/DELETE su `identita_digitali` (fase a05) | Il segno della revoca si scrive solo dai verbi; una veste revocata non si cancella né cambia quaterna fuori da loro (`E_VESTE_REVOCA_SOLO_DAL_VERBO`, [La revoca](#la-revoca)) |
+| `trgfn_identita_digitali_guard_revoca`             | BEFORE INSERT/UPDATE su `identita_digitali` (fase a10) | Nessuna veste accesa sulla quaterna di una veste revocata (`E_VESTE_REVOCATA`, [La revoca](#la-revoca)) |
 | `trgfn_identita_digitali_guard_natura_credenziale` | BEFORE INSERT/UPDATE di `auth_user_id`, `ruolo_applicativo`, `tecnica` su `identita_digitali` | Rifiuta di mescolare vesti di persona e di macchina sulla stessa credenziale ([R6](#r6--persona-o-macchina)) |
 | `trgfn_identita_digitali_guard_ultimo_super_admin` | AFTER UPDATE su `identita_digitali`, quando cambiano `attivo` o le date | Presidia l'ultimo `SUPER_ADMIN` **senza scadenza** ([sopra](#lultimo-amministratore-non-scade)) dal lato della veste |
 | `trgfn_risorse_umane_guard_ultimo_super_admin`     | AFTER UPDATE su `risorse_umane`, quando cambiano `attivo`, le date o il soggetto-ruolo | Lo stesso dal lato del **rapporto** |

@@ -1,0 +1,145 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA PROMO SCADUTA O INIZIATA: IL GUARD IN a03
+#   vendite.trgfn_promo_articoli_guard_campi_fermi()
+#   trg_promo_articoli_a03_guard_campi_fermi_upd
+#   I rami SCADUTA e INIZIATA stavano in
+#   vendite.trgfn_promo_articoli_guard_data_driven, a10, dopo la chiave
+#   inesistente, l'articolo ammesso e i blocchi dello spegnimento: su una
+#   promo scaduta un cambio d'articolo riceveva la frase dell'articolo, uno
+#   spegnimento quella dei figli. Lo stato lo dicono le date contro il giorno
+#   operativo, e il tempo non torna indietro: a03. Stessi codici.
+#   brief-db-immutabilita-parla-per-prima §11 (giro 4a, Tid 2026-12-08).
+#   Presidio: db/pgtap/dbops/test-immutabilita-parla-per-prima-v1.sql e
+#   db/pgtap/dbops/test-immutabilita-parla-per-prima-giro-4a-v1.sql.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261207-26-create-trgfn-promo-articoli-guard-campi-fermi-mctit.yaml
+
+  - changeSet:
+      id: 20261207-26-create-trgfn-promo-articoli-guard-campi-fermi
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Guard a03 di vendite.promo_articoli: la promo scaduta non cambia, quella iniziata solo nei campi
+        ammessi.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: 0
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc
+               WHERE oid = to_regprocedure('vendite.trgfn_promo_articoli_guard_campi_fermi()')
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION vendite.trgfn_promo_articoli_guard_campi_fermi()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: cio' che di una promo non si cambia piu', secondo lo stato che
+              --   le date dicono contro il giorno operativo:
+              --   - SCADUTA (valido_al < oggi): nessuna colonna di dominio cambia
+              --     (E_PROMO_SCADUTA_IMMUTABILE);
+              --   - INIZIATA (valido_dal <= oggi <= valido_al): cambiano solo
+              --     descrizione, fine e meta (E_PROMO_INIZIATA_CAMPI_RISTRETTI).
+              --   Il tempo non torna indietro: una promo iniziata non torna futura, una
+              --   scaduta non torna in corso. Fase a03, prima della chiave inesistente
+              --   (a09) e dei guard di valore (a10): l'articolo ammesso, le date
+              --   (vendite.trgfn_promo_articoli_guard_data_driven), lo spegnimento.
+              DECLARE
+                  v_today CONSTANT date := script.fn_data_operativa();
+              BEGIN
+                  IF OLD.valido_al < v_today THEN
+                      IF (NEW.codice, NEW.descrizione, NEW.articolo_id,
+                          NEW.uom_id, NEW.tipo_variazione,
+                          NEW.valore_variazione, NEW.valido_dal,
+                          NEW.valido_al, NEW.attivo, NEW.meta)
+                         IS DISTINCT FROM
+                         (OLD.codice, OLD.descrizione, OLD.articolo_id,
+                          OLD.uom_id, OLD.tipo_variazione,
+                          OLD.valore_variazione, OLD.valido_dal,
+                          OLD.valido_al, OLD.attivo, OLD.meta) THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'database',
+                              TG_NAME::text,
+                              'E_PROMO_SCADUTA_IMMUTABILE',
+                              jsonb_build_object(
+                                  'promo_id',  OLD.id,
+                                  'codice',    OLD.codice,
+                                  'valido_al', OLD.valido_al,
+                                  'oggi',      v_today
+                              ),
+                              NULL::uuid,
+                              OLD.id::text,
+                              OLD.valido_al::text,
+                              v_today::text
+                          );
+                      END IF;
+                      RETURN NEW;
+                  END IF;
+
+                  IF OLD.valido_dal <= v_today THEN
+                      IF NEW.codice               IS DISTINCT FROM OLD.codice
+                         OR NEW.articolo_id       IS DISTINCT FROM OLD.articolo_id
+                         OR NEW.uom_id            IS DISTINCT FROM OLD.uom_id
+                         OR NEW.tipo_variazione   IS DISTINCT FROM OLD.tipo_variazione
+                         OR NEW.valore_variazione IS DISTINCT FROM OLD.valore_variazione
+                         OR NEW.valido_dal        IS DISTINCT FROM OLD.valido_dal
+                         OR NEW.attivo            IS DISTINCT FROM OLD.attivo THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'database',
+                              TG_NAME::text,
+                              'E_PROMO_INIZIATA_CAMPI_RISTRETTI',
+                              jsonb_build_object(
+                                  'promo_id',   OLD.id,
+                                  'codice',     OLD.codice,
+                                  'valido_dal', OLD.valido_dal,
+                                  'oggi',       v_today
+                              ),
+                              NULL::uuid,
+                              OLD.id::text,
+                              OLD.valido_dal::text,
+                              v_today::text
+                          );
+                      END IF;
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION vendite.trgfn_promo_articoli_guard_campi_fermi() IS
+                'Guard BEFORE UPDATE di vendite.promo_articoli, fase a03: su una promo SCADUTA (valido_al prima del giorno '
+                'operativo) nessuna colonna di dominio cambia -> E_PROMO_SCADUTA_IMMUTABILE; su una promo INIZIATA cambiano solo '
+                'descrizione, fine e meta -> E_PROMO_INIZIATA_CAMPI_RISTRETTI. Lo stato lo dicono le date di partenza (OLD) '
+                'contro script.fn_data_operativa, e il tempo non torna indietro: parla prima della chiave inesistente e dei '
+                'guard di valore, fra cui vendite.trgfn_promo_articoli_guard_data_driven (niente date nel passato).';
+
+              CREATE TRIGGER trg_promo_articoli_a03_guard_campi_fermi_upd
+                  BEFORE UPDATE ON vendite.promo_articoli
+                  FOR EACH ROW
+                  EXECUTE FUNCTION vendite.trgfn_promo_articoli_guard_campi_fermi();
+
+              COMMENT ON TRIGGER trg_promo_articoli_a03_guard_campi_fermi_upd ON vendite.promo_articoli IS
+                'Promo scaduta immutabile, promo iniziata coi soli campi ammessi (vendite.trgfn_promo_articoli_guard_campi_fermi).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER trg_promo_articoli_a03_guard_campi_fermi_upd ON vendite.promo_articoli;
+              DROP FUNCTION vendite.trgfn_promo_articoli_guard_campi_fermi();

@@ -1,0 +1,107 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# L'INTESTAZIONE DELL'EDIZIONE DI WORKFLOW: IL GUARD IN a03
+#   pratiche.trgfn_workflow_definizioni_guard_intestazione_ferma()
+#   trg_workflow_definizioni_a03_guard_intestazione_ferma_upd
+#   «L'intestazione non cambia fuori da BOZZA» stava in
+#   pratiche.trgfn_workflow_definizioni_guard, a10, dopo la chiave
+#   inesistente: su una definizione pubblicata, un cambio di
+#   tipo_prestazione_id o emittente_fiscale_id verso un id che non esiste
+#   riceveva E_PADRE_INESISTENTE. BOZZA -> PUBBLICATA -> RITIRATA, senza
+#   ritorno: a03, come pratiche.trgfn_template_flussi_guard_immutabile.
+#   Stesso codice; il ramo esce dal guard delle transizioni nel -25.
+#   brief-db-immutabilita-parla-per-prima §11 (giro 4a, Tid 2026-12-08).
+#   Presidio: db/pgtap/dbops/test-immutabilita-parla-per-prima-v1.sql e
+#   db/pgtap/dbops/test-immutabilita-parla-per-prima-giro-4a-v1.sql.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pratiche/20261207-24-create-trgfn-workflow-definizioni-guard-intestazione-ferma-mctit.yaml
+
+  - changeSet:
+      id: 20261207-24-create-trgfn-workflow-definizioni-guard-intestazione-ferma
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Guard a03 di pratiche.workflow_definizioni: l'intestazione non cambia fuori da BOZZA.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: 0
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc
+               WHERE oid = to_regprocedure('pratiche.trgfn_workflow_definizioni_guard_intestazione_ferma()')
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION pratiche.trgfn_workflow_definizioni_guard_intestazione_ferma()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: l'intestazione strutturale di un'edizione di workflow (tipo di
+              --   prestazione, azienda, versione, provenienza) non cambia fuori da BOZZA.
+              --   L'edizione va BOZZA -> PUBBLICATA -> RITIRATA, senza ritorno: nessuno
+              --   stato riapre l'intestazione, quindi fase a03, prima della chiave
+              --   inesistente (a09) e delle transizioni (a10,
+              --   pratiche.trgfn_workflow_definizioni_guard). Descrizione e meta restano
+              --   correggibili: sono fuori dal montaggio.
+              BEGIN
+                IF OLD.stato <> 'BOZZA' AND (
+                       NEW.tipo_prestazione_id  IS DISTINCT FROM OLD.tipo_prestazione_id
+                    OR NEW.emittente_fiscale_id IS DISTINCT FROM OLD.emittente_fiscale_id
+                    OR NEW.versione             IS DISTINCT FROM OLD.versione
+                    OR NEW.preset_origine_id    IS DISTINCT FROM OLD.preset_origine_id
+                    OR NEW.versione_origine     IS DISTINCT FROM OLD.versione_origine
+                ) THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'pratiche',
+                    'pratiche.trgfn_workflow_definizioni_guard_intestazione_ferma',
+                    'E_DEFINIZIONE_PUBBLICATA_IMMUTABILE',
+                    jsonb_build_object(
+                      'definizione_id', NEW.id,
+                      'stato',          OLD.stato
+                    ),
+                    NULL::uuid,
+                    NEW.id::text,
+                    OLD.stato
+                  );
+                END IF;
+
+                RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pratiche.trgfn_workflow_definizioni_guard_intestazione_ferma() IS
+                'Guard BEFORE UPDATE OF tipo_prestazione_id, emittente_fiscale_id, versione, preset_origine_id, '
+                'versione_origine su pratiche.workflow_definizioni, fase a03: l''intestazione strutturale non cambia fuori da '
+                'BOZZA -> E_DEFINIZIONE_PUBBLICATA_IMMUTABILE. L''edizione non torna in bozza, quindi la regola parla prima '
+                'della chiave inesistente e delle transizioni (pratiche.trgfn_workflow_definizioni_guard). Descrizione e meta '
+                'restano correggibili.';
+
+              CREATE TRIGGER trg_workflow_definizioni_a03_guard_intestazione_ferma_upd
+                  BEFORE UPDATE OF tipo_prestazione_id, emittente_fiscale_id, versione, preset_origine_id, versione_origine
+                  ON pratiche.workflow_definizioni
+                  FOR EACH ROW
+                  EXECUTE FUNCTION pratiche.trgfn_workflow_definizioni_guard_intestazione_ferma();
+
+              COMMENT ON TRIGGER trg_workflow_definizioni_a03_guard_intestazione_ferma_upd ON pratiche.workflow_definizioni IS
+                'L''intestazione dell''edizione non cambia fuori da BOZZA (pratiche.trgfn_workflow_definizioni_guard_intestazione_ferma).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER trg_workflow_definizioni_a03_guard_intestazione_ferma_upd ON pratiche.workflow_definizioni;
+              DROP FUNCTION pratiche.trgfn_workflow_definizioni_guard_intestazione_ferma();

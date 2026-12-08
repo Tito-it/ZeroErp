@@ -599,8 +599,10 @@ class MagazzinoRepository:
         ))
 
     # Scopo: Chiede al verbo il cambio di stato: la matrice la fanno
-    #        rispettare i controlli della tabella
-    #        (`E_MAG_DOCUMENTO_TRANSIZIONE_NON_AMMESSA`, la porta `POSTED`).
+    #        rispettare i controlli della tabella (la porta `POSTED` di
+    #        `trgfn_documento_interno_guard_stato_strada`, poi la matrice di
+    #        `trgfn_documento_interno_guard_transizione`,
+    #        `E_MAG_DOCUMENTO_TRANSIZIONE_NON_AMMESSA`).
     #        Ritorna lo stato scritto.
     def set_stato_documento(
         self, f: FamigliaDocumentoInterno, doc_id: int, stato: str

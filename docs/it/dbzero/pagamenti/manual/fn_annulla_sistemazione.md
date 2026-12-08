@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `pagamenti.fn_annulla_sistemazione`
 
-> **Ultimo aggiornamento**: 25 novembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -15,7 +15,8 @@
 >
 > Approfondimento funzioni:
 >
-> * [pagamenti.trgfn_sistemazioni_guard_transizione](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_transizione) — la sede unica della regola sugli stati, e del varco sul riporto
+> * [pagamenti.trgfn_sistemazioni_guard_atto_terminale](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_atto_terminale) — la sede unica dell'atto terminale, e del varco sul riporto (a05)
+> * [pagamenti.trgfn_sistemazioni_guard_transizione](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_transizione) — il percorso da `BOZZA` (a10)
 > * [vendite.fn_applica_cancellazione_fondo_fattura](/dbzero/vendite/funzioni/fn_applica_cancellazione_fondo_fattura) — la primitiva che fa cadere il fondo del riporto
 > * [script.fn_guard_livello_area](/dbzero/script/funzioni/fn_guard_livello_area) — il permesso: il livello `TUTTO` sull'area `pagamenti`
 > * [vendite.fn_reset_fondi_fattura](/dbzero/vendite/funzioni/fn_reset_fondi_fattura) — la rigenerazione automatica, che la cancellazione del fondo riapre
@@ -73,7 +74,7 @@ Esiste per tre ragioni:
 
 ⛔ **Non ricontrolla lo stato**: se l'atto è già terminale, o è un rimborso o una compensazione
 confermati, a parlare è
-[trgfn_sistemazioni_guard_transizione](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_transizione),
+[trgfn_sistemazioni_guard_atto_terminale](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_atto_terminale),
 che dice anche in che stato si trova l'atto o quale strada prendere. Ripetere qui quel
 controllo vorrebbe dire due sedi per la stessa regola, e il giorno in cui una cambia l'altra
 mente. La riga si legge per sapere se c'è un esito da disfare, non per rideliberare.

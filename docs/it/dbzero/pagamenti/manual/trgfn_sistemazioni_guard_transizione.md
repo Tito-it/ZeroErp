@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pagamenti.trgfn_sistemazioni_guard_transizione`
 
-> **Ultimo aggiornamento**: 3 novembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -11,8 +11,9 @@
 >
 > Approfondimento funzioni:
 >
+> * [pagamenti.trgfn_sistemazioni_guard_atto_terminale](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_atto_terminale) — la metà dell'atto terminale e del varco, che parla prima
 > * [pagamenti.fn_conferma_sistemazione](/dbzero/pagamenti/funzioni/fn_conferma_sistemazione) — il verbo che porta l'atto a `CONFERMATA`
-> * [pagamenti.fn_annulla_sistemazione](/dbzero/pagamenti/funzioni/fn_annulla_sistemazione) — il verbo che porta l'atto ad `ANNULLATA`, e che si affida a questo guard per lo stato
+> * [pagamenti.fn_annulla_sistemazione](/dbzero/pagamenti/funzioni/fn_annulla_sistemazione) — il verbo che porta l'atto ad `ANNULLATA`, e che si affida ai due guard per lo stato
 > * [pagamenti.fn_crea_distinta_correzione](/dbzero/pagamenti/funzioni/fn_crea_distinta_correzione) — la correzione guidata, il rimedio per un rimborso o una compensazione sbagliati
 
 ---
@@ -20,6 +21,15 @@
 ### 🎯 Scopo Principale
 
 Governa il percorso di un atto di sistemazione: nasce in `BOZZA`, va a `CONFERMATA` o ad `ANNULLATA`, e da lì non si muove più, salvo l'annullamento di un riporto confermato.
+
+La regola si divide fra due funzioni, montate sulla stessa tabella:
+
+* **questa** (fase a10, trigger `trg_sistemazioni_a10_guard_transizione_ins_upd`, prima
+  dell'inserimento e dell'aggiornamento) tiene il **percorso**: si nasce in `BOZZA`, e da
+  `BOZZA` si va a `CONFERMATA` o ad `ANNULLATA`;
+* [pagamenti.trgfn_sistemazioni_guard_atto_terminale](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_atto_terminale)
+  (fase a05, trigger `trg_sistemazioni_a05_guard_atto_terminale_upd`, prima dell'aggiornamento)
+  tiene l'**atto terminale**: non si modifica, salvo il varco del riporto.
 
 ```text
 BOZZA ──► CONFERMATA    (l'atto diventa un fatto: genera distinta o fondo)
@@ -30,6 +40,17 @@ BOZZA ──► CONFERMATA    (l'atto diventa un fatto: genera distinta o fondo)
 Non c'è ritorno da `CONFERMATA` perché a quel punto **il denaro si è già mosso**: la
 correzione è una sistemazione **nuova**, o la correzione guidata sulla distinta. È la stessa
 regola della distinta contabile chiusa.
+
+---
+
+### ⭐ Chi parla prima
+
+I trigger della stessa tabella girano in ordine di nome, e la fase nel nome decide chi parla
+per primo. L'atto terminale (a05) parla prima della chiave inesistente (a09), dei guard di
+valore e di questo percorso (a10): chi tocca un atto confermato riceve
+`E_SISTEMAZIONE_IMMUTABILE` anche se nella stessa istruzione scrive una chiave che non esiste.
+Quando l'update arriva qui, l'atto è una `BOZZA`, oppure è l'annullamento del varco, che il
+percorso lascia passare (`ANNULLATA` è fra gli arrivi ammessi).
 
 ---
 
@@ -48,61 +69,29 @@ codice errore la nomina per esteso.
 
 ---
 
-### ⚠️ Su un atto terminale si rifiuta *ogni* update
+### Tre regole, tre codici
 
-Non solo quelli che cambiano stato. Un atto confermato ha generato un documento: se il
-registro potesse cambiare sotto, racconterebbe una cosa e il documento un'altra. ⭐ La conferma
-non ci inciampa: parte da `BOZZA`.
-
+Su un atto terminale si rifiuta ogni update, salvo il varco del riporto: l'immutabilità, il varco e il perché
+li descrive la pagina della metà a05,
+[pagamenti.trgfn_sistemazioni_guard_atto_terminale](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_atto_terminale).
 Le regole sono tre, e ciascuna ha il suo codice, perché dicono cose diverse a chi legge:
 
-| Che cosa si sta facendo | Codice |
-| --- | --- |
-| far nascere l'atto in uno stato diverso da `BOZZA`, o cambiarne lo stato lungo un passaggio che non esiste | `E_SISTEMAZIONE_TRANSIZIONE_NON_AMMESSA` |
-| annullare un `RIMBORSO` o una `COMPENSAZIONE` già confermati | `E_SISTEMAZIONE_ANNULLO_NON_AMMESSO` |
-| toccare **qualunque altra cosa** di un atto già terminale | `E_SISTEMAZIONE_IMMUTABILE` |
-
-⭐ «Non può passare da `CONFERMATA` a `BOZZA`» è vero; ma se qualcuno prova a correggere
-l'importo di un atto già eseguito quella frase non lo aiuta: il problema non è lo stato, è
-che **quel denaro si è già mosso**. Per la stessa ragione il rifiuto dell'annullamento su rimborso e
-compensazione **nomina l'alternativa**, la correzione guidata sulla distinta, invece di dire
-soltanto «immutabile».
-
----
-
-### ⭐ Un varco, e uno solo: l'annullamento del riporto
-
-`CONFERMATA → ANNULLATA` si apre **per il solo `RIPORTO`**. Le altre due destinazioni lasciano
-dietro una **distinta**, e per una distinta sbagliata il rimedio esiste già: la correzione
-guidata. Il riporto lascia un **fondo** in `vendite`, e per quello non c'era niente. Una
-sistemazione nuova non è la contropartita di un riporto sbagliato: la sistemazione pretende
-un'eccedenza, e quel riporto l'ha già consumata.
-
-⚠️ **Il varco è chirurgico su tre assi**, e devono valere tutti insieme:
-
-1. **la transizione**: solo `CONFERMATA → ANNULLATA`;
-2. **la destinazione**: solo `RIPORTO`. ⛔ Due strade per disfare lo stesso fatto sono il modo
-   in cui due meccanismi cominciano a divergere: la prima volta fanno la stessa cosa, alla
-   prima regola nuova no, e nessuno sa più quale sia quella giusta;
-3. **le colonne**: passano solo `stato`, `motivo`, `data_esecuzione`, `user_esecuzione`,
-   `fondo_source_id`, `meta` e le colonne tecniche di audit; ogni altra colonna deve restare
-   com'era.
-
-⭐ Il confronto elenca le colonne **ammesse**, non quelle vietate: così una colonna nuova sulla
-tabella nasce **chiusa** invece di diventare modificabile in silenzio.
-
-⚠️ `fondo_source_id` deve uscire **azzerato**: `fk_sistemazioni_fondo_source` è `NO ACTION`, e
-finché l'atto punta il fondo il fondo non si cancella. Con lui cade `data_esecuzione`, che
-`chk_sistemazioni_eseguita` vuole vuota fuori da `CONFERMATA`, e cade `user_esecuzione`, che il
-`CHECK` non nomina ma appartiene allo stesso dato composito: si sposta intero o non si sposta.
-La memoria dell'esecuzione la conserva `fn_annulla_sistemazione` dentro `meta`.
+| Che cosa si sta facendo | Codice | Chi lo dice |
+| --- | --- | --- |
+| far nascere l'atto in uno stato diverso da `BOZZA`, o portare una `BOZZA` in uno stato che il percorso non prevede | `E_SISTEMAZIONE_TRANSIZIONE_NON_AMMESSA` | questa funzione (a10) |
+| annullare un `RIMBORSO` o una `COMPENSAZIONE` già confermati | `E_SISTEMAZIONE_ANNULLO_NON_AMMESSO` | atto terminale (a05) |
+| toccare **qualunque altra cosa** di un atto già terminale, compreso riportarlo in `BOZZA` | `E_SISTEMAZIONE_IMMUTABILE` | atto terminale (a05) |
 
 ---
 
 ### Codici errore
 
-* `E_SISTEMAZIONE_TRANSIZIONE_NON_AMMESSA` — l'atto nasce in uno stato diverso da `BOZZA`, o si
-  chiede un passaggio di stato che il percorso non prevede.
+* `E_SISTEMAZIONE_TRANSIZIONE_NON_AMMESSA` — l'atto nasce in uno stato diverso da `BOZZA`, o una
+  `BOZZA` chiede un passaggio di stato che il percorso non prevede. È l'unico codice di questa
+  funzione.
+
+Della metà a05 (`pagamenti.trgfn_sistemazioni_guard_atto_terminale`), che parla prima:
+
 * `E_SISTEMAZIONE_ANNULLO_NON_AMMESSO` — si annulla un rimborso o una compensazione già
   confermati.
 * `E_SISTEMAZIONE_IMMUTABILE` — si modifica un atto già terminale fuori dal varco.
@@ -112,9 +101,10 @@ La memoria dell'esecuzione la conserva `fn_annulla_sistemazione` dentro `meta`.
 ### Test
 
 * `db/pgtap/pagamenti/test-sistemazione-annullo-riporto.sql` — i tre assi del varco: l'importo
-  resta immutabile da solo e insieme all'annullamento, da `CONFERMATA` non si torna in `BOZZA`,
-  l'annullamento del riporto passa, e su una compensazione il rifiuto è quello che nomina
-  l'alternativa.
+  resta immutabile da solo (test 5) e insieme all'annullamento (test 6), da `CONFERMATA` non si
+  torna in `BOZZA` (test 7), un atto confermato con una chiave inesistente riceve
+  `E_SISTEMAZIONE_IMMUTABILE` (test 7b: l'atto terminale parla prima), l'annullamento del
+  riporto passa, e su una compensazione il rifiuto è quello che nomina l'alternativa.
 * `db/pgtap/pagamenti/test-sistemazioni-registro.sql` — il test 11: un atto non nasce già
   confermato.
 * `db/pgtap/pagamenti/test-sistemazioni-giro-completo.sql` — il test 8: modificare l'importo di un
@@ -124,6 +114,10 @@ La memoria dell'esecuzione la conserva `fn_annulla_sistemazione` dentro `meta`.
 
 ### Note di migrazione
 
+* 2026-12-08 — la funzione si divide in due: l'atto terminale e il varco del riporto passano a
+  `pagamenti.trgfn_sistemazioni_guard_atto_terminale` (a05), qui resta il percorso da `BOZZA`, e
+  il trigger diventa `trg_sistemazioni_a10_guard_transizione_ins_upd` (era in a15). Su un atto
+  terminale parla prima l'immutabilità, anche davanti a una chiave inesistente.
 * 2026-08-22 — nasce con il registro `sistemazioni`: percorso `BOZZA → CONFERMATA | ANNULLATA`,
   entrambi terminali senza eccezioni.
 * 2026-08-31 — si apre il varco `CONFERMATA → ANNULLATA` sul solo `RIPORTO`, con il nuovo codice

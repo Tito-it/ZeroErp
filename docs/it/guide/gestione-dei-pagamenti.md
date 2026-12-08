@@ -1,6 +1,6 @@
 # Guida — Gestione dei Pagamenti Vendite
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > **Destinatari**: sviluppatori database e backend, analisti funzionali, operatori dell'area incassi
 >
@@ -1102,6 +1102,7 @@ il backend legge la stessa funzione per spegnere l'azione a video col motivo.
 | `trgfn_vendite_contabili_righe_guard_distinta_finale`     | Cosa si può ancora fare su una riga sotto una distinta finale                                                  |
 | `trgfn_vendite_contabili_righe_guard_rata`                | **La capienza della rata**: il doppio tempo col motivo, quando si supera lo spazio                             |
 | `trgfn_vendite_contabili_righe_marca_fondo_eseguito`      | Il fondo fattura che diventa `ESEGUITO` quando la sua riga viene registrata                                    |
+| `trgfn_sistemazioni_guard_atto_terminale`                 | Un atto confermato o annullato non si modifica, salvo il varco dell'annullo di un riporto (fase a05: parla prima dei controlli di valore) |
 | `trgfn_sistemazioni_guard_transizione` / `..._guard_dati` | Gli stati e i dati di un atto di sistemazione                                                                  |
 
 ---

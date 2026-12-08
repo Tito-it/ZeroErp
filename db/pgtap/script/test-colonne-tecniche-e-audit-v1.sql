@@ -110,7 +110,7 @@ SELECT is(
                ('script',      'trgfn_righe_guard_pending',                        'script.fn_colonne_fuori_confronto('),
                ('script',      'fn_doc_lock_regola',                               'script.fn_colonne_tecniche()'),
                ('script',      'fn_audit_summary',                                 'script.fn_colonne_fuori_confronto('),
-               ('pagamenti',   'trgfn_sistemazioni_guard_transizione',             'script.fn_colonne_fuori_confronto('),
+               ('pagamenti',   'trgfn_sistemazioni_guard_atto_terminale',          'script.fn_colonne_fuori_confronto('),
                ('vendite',     'trgfn_listini_versioni_guard_per_stato',           'script.fn_colonne_fuori_confronto('),
                ('vendite',     'trgfn_listini_righe_guard_stato',                  'script.fn_colonne_fuori_confronto('),
                ('vendite',     'trgfn_listini_righe_comp_guard_immutabilita_v5',   'script.fn_colonne_fuori_confronto('),

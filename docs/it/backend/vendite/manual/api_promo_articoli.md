@@ -1,5 +1,7 @@
 # API Promo articoli `vendite.promo_articoli`
 
+> **Ultimo aggiornamento**: 8 dicembre 2026
+
 ## Scopo
 
 CRUD admin per l'overlay promo temporale **STADIO 0** del resolver prezzi v5:
@@ -110,8 +112,11 @@ persistito, nessuna `available_actions` (le promo non hanno transizioni manuali)
 | `min_valido_al` | date\|null | Vincolo minDate per il DatePicker valido_al |
 | `non_editable_fields[]` | string[] | Whitelist immutabili: in INIZIATA include codice/articolo_id/uom_id/tipo_variazione/valore_variazione/valido_dal/attivo (solo descrizione+valido_al modificabili); in SCADUTA include tutto |
 
-Specchio esatto del trigger `trgfn_promo_articoli_guard_data_driven`: il FE
-disabilita i campi proattivamente, il trigger DB e' la difesa finale.
+La regola la dice il DB in una sede sola, `vendite.fn_promo_vincoli_temporali`, che
+leggono la capability e i due trigger della promo, `trgfn_promo_articoli_guard_campi_fermi`
+(i campi fermi) e `trgfn_promo_articoli_guard_data_driven` (le date nel passato): il FE
+disabilita i campi proattivamente, il trigger DB e' la difesa finale, e i due non
+possono divergere.
 
 ## Dipendenze DB
 

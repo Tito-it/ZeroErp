@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.identita_digitali`
 
-> **Ultimo aggiornamento**: 4 dicembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -32,7 +32,8 @@
 > * [anagrafiche.fn_accendi_veste](/dbzero/anagrafiche/funzioni/fn_accendi_veste) — accende la veste
 > * [anagrafiche.fn_revoca_veste](/dbzero/anagrafiche/funzioni/fn_revoca_veste) — l'amministratore revoca la veste
 > * [anagrafiche.fn_togli_revoca_veste](/dbzero/anagrafiche/funzioni/fn_togli_revoca_veste) — il nuovo invito toglie la revoca
-> * [anagrafiche.trgfn_identita_digitali_guard_revoca](/dbzero/anagrafiche/funzioni/trgfn_identita_digitali_guard_revoca) — una veste revocata non si riaccende
+> * [anagrafiche.trgfn_identita_digitali_guard_revoca_dal_verbo](/dbzero/anagrafiche/funzioni/trgfn_identita_digitali_guard_revoca_dal_verbo) — il segno della revoca solo dai verbi (a05)
+> * [anagrafiche.trgfn_identita_digitali_guard_revoca](/dbzero/anagrafiche/funzioni/trgfn_identita_digitali_guard_revoca) — una veste revocata non si riaccende (a10)
 > * [script.fn_crea_utente_tecnico](/dbzero/script/funzioni/fn_crea_utente_tecnico) — crea l'identità tecnica di un processo
 >
 > Guide:
@@ -114,7 +115,8 @@ Il guard `trgfn_identita_digitali_guard_revoca` fa valere il segno su tutta la *
 anagrafico, tipo di veste, azienda): la veste revocata non si accende, e sulla stessa quaterna non nasce né si accende
 un'altra veste. Una revoca su un'azienda non ferma la veste dello stesso cliente su un'altra. Il segno lo scrivono e lo
 tolgono solo i verbi (la revoca, il nuovo invito con `anagrafiche.fn_togli_revoca_veste`, la riattivazione di un
-utente tecnico); una veste revocata non si cancella e non cambia quaterna. I verbi chiedono il permesso sul tipo di
+utente tecnico); una veste revocata non si cancella e non cambia quaterna. Questa strada la fa valere
+`trgfn_identita_digitali_guard_revoca_dal_verbo`, in fase a05, prima dei guard di valore della tabella. I verbi chiedono il permesso sul tipo di
 veste e, per il cliente, sull'azienda (`anagrafiche.fn_guard_gestione_veste`): l'operatore di un'azienda non gestisce
 le vesti di un'altra (`E_SCOPE_EMITTENTE`). Il perché e il percorso
 completo sono nella guida [Risorse umane e accessi](/guide/risorse-umane-e-accessi#la-revoca).

@@ -1,0 +1,168 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# L'EDIZIONE DI WORKFLOW: SOLO LE TRANSIZIONI
+#   pratiche.trgfn_workflow_definizioni_guard()
+#   trg_workflow_definizioni_a10_guard_upd: UPDATE OF stato soltanto
+#   Restano le transizioni (E_DEFINIZIONE_TRANSIZIONE_NON_AMMESSA);
+#   l'intestazione la dice in a03
+#   pratiche.trgfn_workflow_definizioni_guard_intestazione_ferma (-24). Il
+#   montaggio si ricrea con la sola colonna di stato, stesso nome.
+#   Corpo di partenza: il vivo di dbdev (2026-12-08). Rollback = quel corpo,
+#   il montaggio di prima, il COMMENT vivo.
+#   brief-db-immutabilita-parla-per-prima §11 (giro 4a, Tid 2026-12-08).
+#   Presidio: db/pgtap/dbops/test-immutabilita-parla-per-prima-v1.sql e
+#   db/pgtap/dbops/test-immutabilita-parla-per-prima-giro-4a-v1.sql.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pratiche/20261207-25-update-trgfn-workflow-definizioni-guard-solo-transizioni-mctit.yaml
+
+  - changeSet:
+      id: 20261207-25-update-trgfn-workflow-definizioni-guard-solo-transizioni
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        trgfn_workflow_definizioni_guard: solo le transizioni, montato sullo stato.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: 1
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc
+               WHERE oid = to_regprocedure('pratiche.trgfn_workflow_definizioni_guard()')
+        - sqlCheck:
+            expectedResult: 1
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc
+               WHERE oid = to_regprocedure('pratiche.trgfn_workflow_definizioni_guard_intestazione_ferma()')
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_workflow_definizioni_guard()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: le transizioni di stato dell'edizione di workflow
+              --   (BOZZA -> PUBBLICATA, PUBBLICATA -> RITIRATA). Fase a10. Che
+              --   l'intestazione non cambi fuori da BOZZA lo dice prima, in a03,
+              --   pratiche.trgfn_workflow_definizioni_guard_intestazione_ferma.
+              BEGIN
+                IF NEW.stato IS DISTINCT FROM OLD.stato THEN
+                  IF NOT (
+                       (OLD.stato = 'BOZZA'      AND NEW.stato = 'PUBBLICATA')
+                    OR (OLD.stato = 'PUBBLICATA' AND NEW.stato = 'RITIRATA')
+                  ) THEN
+                    PERFORM script.fn_log_and_raise_error(
+                      'pratiche',
+                      'pratiche.trgfn_workflow_definizioni_guard',
+                      'E_DEFINIZIONE_TRANSIZIONE_NON_AMMESSA',
+                      jsonb_build_object(
+                        'definizione_id', NEW.id,
+                        'stato_da',       OLD.stato,
+                        'stato_a',        NEW.stato
+                      ),
+                      NULL::uuid,
+                      OLD.stato,
+                      NEW.stato
+                    );
+                  END IF;
+                END IF;
+
+                RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pratiche.trgfn_workflow_definizioni_guard() IS
+                'BEFORE UPDATE OF stato su pratiche.workflow_definizioni, fase a10: transizioni ammesse BOZZA->PUBBLICATA e '
+                'PUBBLICATA->RITIRATA -> E_DEFINIZIONE_TRANSIZIONE_NON_AMMESSA. Che l''intestazione strutturale (tipo, '
+                'azienda, versione, provenienza) non cambi fuori da BOZZA lo dice prima, in a03, '
+                'pratiche.trgfn_workflow_definizioni_guard_intestazione_ferma.';
+
+              DROP TRIGGER trg_workflow_definizioni_a10_guard_upd ON pratiche.workflow_definizioni;
+
+              CREATE TRIGGER trg_workflow_definizioni_a10_guard_upd
+                  BEFORE UPDATE OF stato ON pratiche.workflow_definizioni
+                  FOR EACH ROW
+                  EXECUTE FUNCTION pratiche.trgfn_workflow_definizioni_guard();
+
+              COMMENT ON TRIGGER trg_workflow_definizioni_a10_guard_upd ON pratiche.workflow_definizioni IS
+                'Le transizioni dell''edizione di workflow (pratiche.trgfn_workflow_definizioni_guard).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_workflow_definizioni_guard()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              -- Scopo: proteggere il ciclo di vita dell'edizione di workflow.
+              --   Inv A: transizioni di stato ammesse (BOZZA->PUBBLICATA,
+              --          PUBBLICATA->RITIRATA).
+              --   Inv B: header strutturale immutabile fuori da BOZZA.
+              BEGIN
+                -- Inv A: transizioni di stato.
+                IF NEW.stato IS DISTINCT FROM OLD.stato THEN
+                  IF NOT (
+                       (OLD.stato = 'BOZZA'      AND NEW.stato = 'PUBBLICATA')
+                    OR (OLD.stato = 'PUBBLICATA' AND NEW.stato = 'RITIRATA')
+                  ) THEN
+                    PERFORM script.fn_log_and_raise_error(
+                      'pratiche',
+                      'pratiche.trgfn_workflow_definizioni_guard',
+                      'E_DEFINIZIONE_TRANSIZIONE_NON_AMMESSA',
+                      jsonb_build_object(
+                        'definizione_id', NEW.id,
+                        'stato_da',       OLD.stato,
+                        'stato_a',        NEW.stato
+                      ),
+                      NULL::uuid,
+                      OLD.stato,
+                      NEW.stato
+                    );
+                  END IF;
+                END IF;
+
+                -- Inv B: header strutturale immutabile fuori da BOZZA.
+                IF OLD.stato <> 'BOZZA' AND (
+                       NEW.tipo_prestazione_id  IS DISTINCT FROM OLD.tipo_prestazione_id
+                    OR NEW.emittente_fiscale_id IS DISTINCT FROM OLD.emittente_fiscale_id
+                    OR NEW.versione             IS DISTINCT FROM OLD.versione
+                    OR NEW.preset_origine_id    IS DISTINCT FROM OLD.preset_origine_id
+                    OR NEW.versione_origine     IS DISTINCT FROM OLD.versione_origine
+                ) THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'pratiche',
+                    'pratiche.trgfn_workflow_definizioni_guard',
+                    'E_DEFINIZIONE_PUBBLICATA_IMMUTABILE',
+                    jsonb_build_object(
+                      'definizione_id', NEW.id,
+                      'stato',          OLD.stato
+                    ),
+                    NULL::uuid,
+                    NEW.id::text,
+                    OLD.stato
+                  );
+                END IF;
+
+                RETURN NEW;
+              END;
+              $function$
+              ;
+
+              COMMENT ON FUNCTION pratiche.trgfn_workflow_definizioni_guard() IS 'BEFORE UPDATE OF stato/header su pratiche.workflow_definizioni: transizioni ammesse BOZZA->PUBBLICATA e PUBBLICATA->RITIRATA (510); header strutturale (tipo/emittente/versione/provenance) immutabile fuori da BOZZA (509). descrizione/meta sempre correggibili (fuori dall''evento UPDATE OF).';
+
+              DROP TRIGGER trg_workflow_definizioni_a10_guard_upd ON pratiche.workflow_definizioni;
+              CREATE TRIGGER trg_workflow_definizioni_a10_guard_upd BEFORE UPDATE OF stato, tipo_prestazione_id, emittente_fiscale_id, versione, preset_origine_id, versione_origine ON pratiche.workflow_definizioni FOR EACH ROW EXECUTE FUNCTION pratiche.trgfn_workflow_definizioni_guard();

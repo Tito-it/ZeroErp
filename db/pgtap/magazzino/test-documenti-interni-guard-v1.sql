@@ -3,15 +3,19 @@
 -- pgTAP test per Zero ERP
 --
 -- Test: i due guard di famiglia dei documenti interni (D-L2-h, C3, C13):
---   trgfn_documento_interno_guard_transizione (matrice, porta POSTED, DELETE)
---   e trgfn_documento_interno_righe_guard_testata (righe congelate). Brief:
---   brief-db-magazzino-lotto-2-motore, sezione 3, 4.5, 7.
+--   trgfn_documento_interno_guard_stato_strada (a05: porta POSTED, DELETE),
+--   trgfn_documento_interno_guard_transizione (a10: matrice) e
+--   trgfn_documento_interno_righe_guard_testata (righe congelate). Brief:
+--   brief-db-magazzino-lotto-2-motore, sezione 3, 4.5, 7;
+--   brief-db-immutabilita-parla-per-prima §11 (giro 4a: la strada prima della
+--   matrice, Q-G4-3).
 --
 -- Elenco test (plan 18):
 --   La matrice (la stessa per le due famiglie, senza COUNTING):
 --    1) DRAFT -> CONFIRM passa   2) CONFIRM -> DRAFT passa (riapri, C13)
 --    3) CONFIRM -> CANCEL passa  4) CANCEL -> DRAFT -> E_MAG_DOCUMENTO_TRANSIZIONE_NON_AMMESSA (terminale)
---    5) DRAFT -> POSTED -> TRANSIZIONE_NON_AMMESSA (si passa da CONFIRM)
+--    5) DRAFT -> POSTED -> POSTED_SOLO_DA_OPERAZIONE: la strada (a05) parla prima
+--       della matrice (a10), e l'operazione dice lo stato che serve
 --   La porta POSTED:
 --    6) CONFIRM -> POSTED chiesto al verbo dello stato -> E_MAG_DOCUMENTO_POSTED_SOLO_DA_OPERAZIONE
 --    7) ...anche con la GUC dell'operazione accesa DALL'APP: il verbo e' il proprietario, e la
@@ -84,8 +88,8 @@ SELECT throws_like($$ SELECT magazzino.fn_cambia_stato_documento_interno('RETTIF
     '%Il documento è in stato CANCEL: il passaggio a DRAFT non è ammesso.%',
     '4) CANCEL e'' terminale');
 SELECT throws_like($$ SELECT magazzino.fn_cambia_stato_documento_interno('INVENTARIO', (SELECT inv FROM _fix), 'POSTED') $$,
-    '%Il documento è in stato DRAFT: il passaggio a POSTED non è ammesso.%',
-    '5) DRAFT -> POSTED: fuori matrice (si passa da CONFIRM)');
+    '%non si porta a POSTED con un aggiornamento diretto: passa dall''operazione di registrazione.%',
+    '5) DRAFT -> POSTED: parla la strada (a05), prima della matrice (a10)');
 
 -- La porta POSTED
 SELECT magazzino.fn_cambia_stato_documento_interno('INVENTARIO', (SELECT inv FROM _fix), 'CONFIRM');

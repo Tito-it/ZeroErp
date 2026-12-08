@@ -1,0 +1,207 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA CAPABILITY DELLA PROMO DALLA REGOLA DEL TEMPO
+#   script.fn_capability_promo_articolo(bigint)
+#   Lo stato temporale, le colonne ferme e le date minime (prima: uno
+#   «specchio» scritto nel corpo dei due guard) li legge da
+#   vendite.fn_promo_vincoli_temporali (-28), come i guard (-29, -30): la
+#   capability e il guard leggono la stessa regola (linee-guida-sql §12.2
+#   punto 1). Firma e chiavi del JSON invariate: il backend la passa al
+#   form intatta. Parametro ancorato con %TYPE (la firma resta bigint).
+#   Attributi vivi ripetuti: STABLE, INVOKER. Corpo di partenza: il vivo di
+#   dbdev (2026-12-08). Rollback = quel corpo e il COMMENT vivo.
+#   brief-db-immutabilita-parla-per-prima §11.10, V5 (Tid 2026-12-08).
+#   Presidio: db/pgtap/vendite/test-promo-vincoli-temporali-v1.sql.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261207-31-update-fn-capability-promo-articolo-dalla-regola-mctit.yaml
+
+  - changeSet:
+      id: 20261207-31-update-fn-capability-promo-articolo-dalla-regola
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        fn_capability_promo_articolo: lo stato, le colonne ferme e le date minime da vendite.fn_promo_vincoli_temporali.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: 1
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc
+               WHERE oid = to_regprocedure('script.fn_capability_promo_articolo(bigint)')
+        - sqlCheck:
+            expectedResult: 1
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc
+               WHERE oid = to_regprocedure('vendite.fn_promo_vincoli_temporali(date,date,date)')
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_capability_promo_articolo(p_promo_id vendite.promo_articoli.id%TYPE)
+               RETURNS jsonb
+               LANGUAGE plpgsql
+               STABLE
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo:
+              --   Capability della promo articolo per il dettaglio: lo stato temporale,
+              --   se la promo si modifica e perche' no, le colonne ferme e le date minime
+              --   del form. La regola non sta qui: la dice vendite.fn_promo_vincoli_temporali,
+              --   la stessa sede che leggono i due guard della promo
+              --   (vendite.trgfn_promo_articoli_guard_campi_fermi,
+              --   vendite.trgfn_promo_articoli_guard_data_driven). Il form propone cio' che
+              --   il guard accetta (linee-guida-sql §12.2 punto 1).
+              --   Una promo SCADUTA non si modifica (tutte le colonne di dominio sono
+              --   ferme): can_update falso, col motivo.
+              --   NULL se la promo non esiste.
+              DECLARE
+                  v_dal     vendite.promo_articoli.valido_dal%TYPE;
+                  v_al      vendite.promo_articoli.valido_al%TYPE;
+                  v_today   CONSTANT date := script.fn_data_operativa();
+                  v_stato   text;    -- esito di vendite.fn_promo_vincoli_temporali, nessuna colonna
+                  v_ferme   text[];  -- nomi di colonna, dalla stessa funzione
+                  v_min_dal vendite.promo_articoli.valido_dal%TYPE;
+                  v_min_al  vendite.promo_articoli.valido_al%TYPE;
+              BEGIN
+                  SELECT pa.valido_dal, pa.valido_al
+                    INTO v_dal, v_al
+                    FROM vendite.promo_articoli pa
+                   WHERE pa.id = p_promo_id;
+
+                  IF NOT FOUND THEN
+                      RETURN NULL;
+                  END IF;
+
+                  SELECT v.stato_temporale, v.colonne_ferme, v.min_valido_dal, v.min_valido_al
+                    INTO v_stato, v_ferme, v_min_dal, v_min_al
+                    FROM vendite.fn_promo_vincoli_temporali(v_dal, v_al, v_today) v;
+
+                  RETURN jsonb_build_object(
+                      'stato_temporale',     v_stato,
+                      'can_update',          v_stato <> 'SCADUTA',
+                      'can_update_reason',   CASE WHEN v_stato = 'SCADUTA' THEN 'PROMO_SCADUTA_IMMUTABILE' END,
+                      'non_editable_fields', to_jsonb(v_ferme),
+                      'min_valido_dal',      v_min_dal::text,
+                      'min_valido_al',       v_min_al::text
+                  );
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_capability_promo_articolo(bigint) IS
+                'Capability della promo articolo per il dettaglio: stato_temporale (FUTURA, INIZIATA, SCADUTA), can_update e '
+                'can_update_reason (PROMO_SCADUTA_IMMUTABILE su una scaduta), non_editable_fields (le colonne ferme), '
+                'min_valido_dal e min_valido_al (le date minime del form, vuote sulla colonna ferma). Legge la regola da '
+                'vendite.fn_promo_vincoli_temporali, la stessa sede dei due guard della promo '
+                '(vendite.trgfn_promo_articoli_guard_campi_fermi, vendite.trgfn_promo_articoli_guard_data_driven): il form '
+                'propone cio'' che il guard accetta. NULL se la promo non esiste.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_capability_promo_articolo(p_promo_id bigint)
+               RETURNS jsonb
+               LANGUAGE plpgsql
+               STABLE
+              AS $function$
+              -- Scopo:
+              --   Capability della promo articolo per il detail API (Fase 1
+              --   refactor frontend vendite). Calcola lo stato temporale da
+              --   CURRENT_DATE vs valido_dal/valido_al e restituisce i vincoli
+              --   di editing allineati al trigger guard DB.
+              --
+              --   Dispatch stati (specchio di trgfn_promo_articoli_guard_data_driven):
+              --     FUTURA   = CURRENT_DATE < valido_dal
+              --     INIZIATA = valido_dal <= CURRENT_DATE <= valido_al
+              --     SCADUTA  = CURRENT_DATE > valido_al
+              --
+              --   Whitelist editabilita' per stato (da trigger guard):
+              --     FUTURA:   tutto (date solo verso futuro — vincoli min_valido_*)
+              --     INIZIATA: descrizione, valido_al (>= oggi), meta
+              --     SCADUTA:  nulla (immutabile)
+              --
+              --   Fallback sicuro: NULL se la promo non esiste.
+              DECLARE
+                  v_dal    vendite.promo_articoli.valido_dal%TYPE;
+                  v_al     vendite.promo_articoli.valido_al%TYPE;
+                  v_today  CONSTANT date := script.fn_data_operativa();
+                  v_stato  text;
+                  v_can    boolean;
+                  v_reason text;
+                  v_nedit  jsonb;
+                  v_mindag text;
+                  v_minal  text;
+                  -- Campi immutabili in INIZIATA.
+                  -- Editabili: descrizione, valido_al, meta.
+                  c_nedit_iniziata CONSTANT jsonb :=
+                      '["codice","articolo_id","uom_id","tipo_variazione","valore_variazione","valido_dal","attivo"]'::jsonb;
+                  -- Tutti i campi dominio immutabili in SCADUTA.
+                  c_nedit_scaduta CONSTANT jsonb :=
+                      '["codice","descrizione","articolo_id","uom_id","tipo_variazione","valore_variazione","valido_dal","valido_al","attivo","meta"]'::jsonb;
+              BEGIN
+                  SELECT pa.valido_dal, pa.valido_al
+                    INTO v_dal, v_al
+                    FROM vendite.promo_articoli pa
+                   WHERE pa.id = p_promo_id;
+
+                  IF NOT FOUND THEN
+                      RETURN NULL;
+                  END IF;
+
+                  -- Dispatch: FUTURA -> INIZIATA -> SCADUTA.
+                  -- Le condizioni sono mutuamente esclusive; equivalente al
+                  -- dispatch SCADUTA->INIZIATA->FUTURA del trigger guard.
+                  IF v_today < v_dal THEN
+                      -- FUTURA: tutto editabile, ma date devono restare nel futuro.
+                      -- min_valido_dal = domani (trigger blocca valido_dal <= today).
+                      -- min_valido_al  = oggi   (trigger blocca valido_al < today).
+                      v_stato  := 'FUTURA';
+                      v_can    := true;
+                      v_reason := NULL;
+                      v_nedit  := '[]'::jsonb;
+                      v_mindag := (v_today + 1)::text;
+                      v_minal  := v_today::text;
+                  ELSIF v_today <= v_al THEN
+                      -- INIZIATA: whitelist ristretta. valido_dal immutabile.
+                      -- min_valido_al = oggi (trigger blocca valido_al < today).
+                      v_stato  := 'INIZIATA';
+                      v_can    := true;
+                      v_reason := NULL;
+                      v_nedit  := c_nedit_iniziata;
+                      v_mindag := NULL;
+                      v_minal  := v_today::text;
+                  ELSE
+                      -- SCADUTA: nulla e' modificabile per trigger guard.
+                      v_stato  := 'SCADUTA';
+                      v_can    := false;
+                      v_reason := 'PROMO_SCADUTA_IMMUTABILE';
+                      v_nedit  := c_nedit_scaduta;
+                      v_mindag := NULL;
+                      v_minal  := NULL;
+                  END IF;
+
+                  RETURN jsonb_build_object(
+                      'stato_temporale',     v_stato,
+                      'can_update',          v_can,
+                      'can_update_reason',   v_reason,
+                      'non_editable_fields', v_nedit,
+                      'min_valido_dal',      v_mindag,
+                      'min_valido_al',       v_minal
+                  );
+              END;
+              $function$
+              ;
+
+              COMMENT ON FUNCTION script.fn_capability_promo_articolo(bigint) IS 'Capability promo articolo per detail API: stato_temporale (FUTURA/INIZIATA/SCADUTA), can_update, non_editable_fields, min_valido_dal/al. Specchio del trigger guard data-driven. Fase 1 refactor frontend vendite.';

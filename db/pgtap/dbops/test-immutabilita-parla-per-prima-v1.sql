@@ -6,10 +6,11 @@
 --
 -- Test: l'immutabilita' parla per prima — il lucchetto di colonna e i guard
 --   d'immutabilita' scritti a mano girano prima di chi giudica il valore nuovo.
--- Brief: brief-db-immutabilita-parla-per-prima §8 (giro 1), §9 (giro 2)
+-- Brief: brief-db-immutabilita-parla-per-prima §8 (giro 1), §9 (giro 2), §11 (giro 4a)
 -- ChangeSet: 20261205-06 (dbops.domini_task) · 80_data automation_rules_tbl.csv
 --            (regola 8, template in a03) · 20261206-03 (default in due passaggi)
 --            · 20261206-04 (guard in a03/a05, nomi interi)
+--            · 20261207-13 … -27 (giro 4a: le funzioni miste divise)
 --
 -- Elenco test (plan 9):
 --  1) ⛔ di lucchetti vivi ce ne sono: il presidio non passa a vuoto
@@ -70,6 +71,9 @@ INSERT INTO _guard VALUES
     ('vendite.trgfn_v_resi_protect_num()',                                'a03'),
     ('vendite.trgfn_event_log_append_only()',                             'a03'),
     ('dbops.trgfn_installazione_guard_immutabile()',                      'a03'),
+    ('anagrafiche.trgfn_clienti_guard_data_chiusura_ferma()',             'a03'),
+    ('pratiche.trgfn_workflow_definizioni_guard_intestazione_ferma()',    'a03'),
+    ('vendite.trgfn_promo_articoli_guard_campi_fermi()',                  'a03'),
     -- a05: non in questo stato, o non da questa strada
     ('anagrafiche.trgfn_indirizzi_dettaglio_protect_update()',            'a05'),
     ('config.trgfn_comuni_protect_update()',                              'a05'),
@@ -85,7 +89,11 @@ INSERT INTO _guard VALUES
     ('vendite.trgfn_listini_versioni_guard_per_stato()',                  'a05'),
     ('vendite.trgfn_listini_righe_comp_guard_immutabilita_v5()',          'a05'),
     ('vendite.trgfn_commesse_attivita_guard_quantita_immutabile()',       'a05'),
-    ('vendite.trgfn_commesse_guard_chiave_immutabile()',                  'a05');
+    ('vendite.trgfn_commesse_guard_chiave_immutabile()',                  'a05'),
+    ('anagrafiche.trgfn_identita_digitali_guard_revoca_dal_verbo()',      'a05'),
+    ('documenti.trgfn_template_documenti_versioni_protect_pubblicata()',  'a05'),
+    ('magazzino.trgfn_documento_interno_guard_stato_strada()',            'a05'),
+    ('pagamenti.trgfn_sistemazioni_guard_atto_terminale()',               'a05');
 
 -- I montaggi vivi dei guard, con la fase che il nome dice dopo trg_<tabella>_.
 CREATE TEMP TABLE _montaggi ON COMMIT DROP AS

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.promo_articoli`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -95,6 +95,16 @@ delle righe che scelgono un articolo,
 [script.trgfn_righe_guard_articolo_ammesso](/dbzero/script/manual/trgfn_righe_guard_articolo_ammesso),
 montato con `('PROMO_ARTICOLO', 'id')`. Parla prima del guard delle date
 (`…_a10_guard_data_driven`).
+
+Che cosa di una promo non si cambia piu' lo dice, prima di tutti, il guard dei campi fermi
+`trg_promo_articoli_a03_guard_campi_fermi_upd`
+([vendite.trgfn_promo_articoli_guard_campi_fermi](/dbzero/vendite/funzioni/trgfn_promo_articoli_guard_campi_fermi)):
+su una promo iniziata cambiano solo descrizione, fine e `meta`, su una scaduta niente. Le date
+nel passato le rifiuta `trg_promo_articoli_a10_guard_data_driven_ins_upd`
+([vendite.trgfn_promo_articoli_guard_data_driven](/dbzero/vendite/funzioni/trgfn_promo_articoli_guard_data_driven)).
+Lo stato della promo, le colonne ferme e le date minime li dice una regola sola,
+[vendite.fn_promo_vincoli_temporali](/dbzero/vendite/funzioni/fn_promo_vincoli_temporali),
+che leggono i due guard e la capability del form.
 
 ---
 

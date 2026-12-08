@@ -18,8 +18,10 @@ CREATE OR REPLACE FUNCTION documenti.trgfn_template_documenti_versioni_guard_der
 AS $function$
 -- Scopo: la versione di origine di una copia personalizzata
 --   (derivata_da_versione_id) e' una versione di un modello standard
---   dello stesso tipo e della stessa sorgente, e non cambia fuori
---   dalla bozza.
+--   dello stesso tipo e della stessa sorgente. E' un giudizio di valore,
+--   fase a10. Che fuori dalla bozza l'origine non cambi lo dice prima, in
+--   a05, documenti.trgfn_template_documenti_versioni_protect_pubblicata,
+--   che la ha nel suo montaggio.
 DECLARE
     v_tipo           documenti.template_documenti.tipo_documento_output_id%TYPE;
     v_sorgente       documenti.template_documenti.sorgente_tipo_id%TYPE;
@@ -28,32 +30,18 @@ DECLARE
     v_orig_sorgente  documenti.template_documenti.sorgente_tipo_id%TYPE;
     v_orig_standard  documenti.template_documenti.standard%TYPE;
 BEGIN
-    -- 2) Fuori dalla bozza l'origine non cambia.
-    IF TG_OP = 'UPDATE' THEN
-        IF NEW.derivata_da_versione_id IS NOT DISTINCT FROM OLD.derivata_da_versione_id
-           AND NEW.template_documento_id IS NOT DISTINCT FROM OLD.template_documento_id THEN
-            RETURN NEW;
-        END IF;
-        IF NEW.derivata_da_versione_id IS DISTINCT FROM OLD.derivata_da_versione_id
-           AND OLD.stato IS DISTINCT FROM 'BOZZA' THEN
-            PERFORM script.fn_log_and_raise_error(
-                'documenti', 'trgfn_template_documenti_versioni_guard_derivata_da',
-                'E_DOCUMENTI_VERSIONE_PUBBLICATA_IMMUTABILE',
-                jsonb_build_object(
-                    'template_documento_id', OLD.template_documento_id,
-                    'versione',              OLD.versione,
-                    'stato',                 OLD.stato,
-                    'column',                'derivata_da_versione_id'),
-                NULL::uuid,
-                VARIADIC ARRAY[]::text[]);
-        END IF;
+    -- Nessuna delle due colonne cambia: niente da giudicare.
+    IF TG_OP = 'UPDATE'
+       AND NEW.derivata_da_versione_id IS NOT DISTINCT FROM OLD.derivata_da_versione_id
+       AND NEW.template_documento_id IS NOT DISTINCT FROM OLD.template_documento_id THEN
+        RETURN NEW;
     END IF;
 
     IF NEW.derivata_da_versione_id IS NULL THEN
         RETURN NEW;
     END IF;
 
-    -- 1) L'origine e' di uno standard dello stesso documento, e chi
+    -- L'origine e' di uno standard dello stesso documento, e chi
     --    la porta non e' uno standard.
     SELECT t.tipo_documento_output_id, t.sorgente_tipo_id, t.standard
       INTO v_tipo, v_sorgente, v_standard
@@ -89,7 +77,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION documenti.trgfn_template_documenti_versioni_guard_derivata_da()
-IS 'Guard BEFORE INSERT/UPDATE OF derivata_da_versione_id, template_documento_id su documenti.template_documenti_versioni. L''origine di una copia personalizzata e'' una versione di un modello standard con lo stesso tipo di documento e la stessa sorgente, e la versione che la porta non e'' di uno standard -> E_DOCUMENTI_TEMPLATE_DERIVAZIONE_INVALIDA (TECNICO: la scrive l''azione «personalizza»). Fuori dalla bozza l''origine non cambia -> E_DOCUMENTI_VERSIONE_PUBBLICATA_IMMUTABILE (la colonna non e'' nell''elenco di documenti.trgfn_template_documenti_versioni_protect_pubblicata).';
+IS 'Guard BEFORE INSERT/UPDATE OF derivata_da_versione_id, template_documento_id su documenti.template_documenti_versioni, fase a10. L''origine di una copia personalizzata e'' una versione di un modello standard con lo stesso tipo di documento e la stessa sorgente, e la versione che la porta non e'' di uno standard -> E_DOCUMENTI_TEMPLATE_DERIVAZIONE_INVALIDA (TECNICO: la scrive l''azione «personalizza»). Che fuori dalla bozza l''origine non cambi lo dice prima, in a05, documenti.trgfn_template_documenti_versioni_protect_pubblicata, che ha l''origine fra le colonne del suo montaggio.';
 ```
 
 </div>

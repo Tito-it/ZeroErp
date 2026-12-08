@@ -27,6 +27,9 @@
 -- 4)  [513] UPDATE pratiche.definizione_id su pratica gia' pinnata -> rifiutato
 -- 5a) [510] edizione fork BOZZA->PUBBLICATA -> ammesso
 -- 5b) [509] cambio versione su edizione PUBBLICATA -> rifiutato
+-- 5b-bis) tipo di prestazione inesistente e PUBBLICATA->BOZZA nella stessa
+--     scrittura -> parla l'intestazione ferma (a03), prima della chiave
+--     inesistente (a09) e della transizione (a10)
 -- 5c) [C4] UPDATE descrizione su PUBBLICATA -> ammesso (display correggibile)
 -- 5d) [510] PUBBLICATA->BOZZA -> rifiutato
 -- 5e) [510] PUBBLICATA->RITIRATA -> ammesso
@@ -59,7 +62,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 -- Brief: brief-db-pgtap-runner-rls-baseline §8.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(12);
+SELECT plan(13);
 
 -- =========================================================
 -- 0) Precondizioni
@@ -193,6 +196,17 @@ SELECT throws_like(
     (SELECT def_id FROM tmp_f1_fork)),
   '%non modificabile%',
   '5b. [509] cambio versione su edizione PUBBLICATA -> rifiutato'
+);
+
+-- 5b-bis) l'immutabilita' parla per prima: la stessa scrittura porta un tipo
+--   di prestazione che non esiste e una transizione vietata. L'intestazione
+--   ferma e' in a03, la chiave inesistente in a09, le transizioni in a10:
+--   risponde l'intestazione.
+SELECT throws_like(
+  format($q$UPDATE pratiche.workflow_definizioni SET tipo_prestazione_id=-1, stato='BOZZA' WHERE id=%s$q$,
+    (SELECT def_id FROM tmp_f1_fork)),
+  '%non modificabile%',
+  '5b-bis. intestazione, chiave inesistente e transizione vietata insieme: parla l''intestazione ferma (a03)'
 );
 
 -- 5c) descrizione editabile anche su PUBBLICATA (display correggibile, C4)

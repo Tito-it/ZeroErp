@@ -22,8 +22,9 @@ AS $function$
 -- Uso:
 --   CREATE TEMP TABLE tmp_cli AS
 --   SELECT * FROM dbops.fn_pgtap_crea_cliente('RICERCA');
--- ⭐ Rev 20261018-38: la riga la scrive la madre
---   anagrafiche.fn_crea_cliente, sul BA della catena (regola del 2).
+-- ⭐ La riga la scrive la madre anagrafiche.fn_crea_cliente, sul BA
+--   della catena (regola del 2). Gli stati di fornitura e quelli chiusi
+--   si leggono dalle loro sedi, come li legge il guard.
 DECLARE
     v_ba_id       anagrafiche.billing_account.id%TYPE;
     v_ist_id      anagrafiche.billing_account.istanza_utility_id%TYPE;
@@ -57,8 +58,8 @@ BEGIN
 
     v_oggi := script.fn_data_operativa();
 
-    -- Le date come le pretende anagrafiche.trgfn_clienti_guard_stato_date
-    -- (rev 2026-10-14): attivazione per attivi, sospesi e chiusi;
+    -- Le date come le pretende anagrafiche.trgfn_clienti_guard_stato_date:
+    -- attivazione per gli stati di fornitura (attivi, sospesi e chiusi);
     -- sospensione per SF/SC; chiusura per i chiusi. PR, AN, AG
     -- senza date. Per codice_interno, non per l'etichetta `codice`.
     -- Ruolo e istanza li prende la madre dal BA.
@@ -69,12 +70,13 @@ BEGIN
                p_campi              := jsonb_build_object(
                    'stato_cliente_id', v_stato_id,
                    'data_attivazione',
-                       CASE WHEN p_stato_codice_interno IN ('AT', 'RS', 'SF', 'SC', 'CH', 'CM', 'CW', 'CF')
+                       CASE WHEN p_stato_codice_interno = ANY (anagrafiche.fn_stati_cliente_fornitura())
                             THEN v_oggi END,
                    'data_sospensione',
                        CASE WHEN p_stato_codice_interno IN ('SF', 'SC') THEN v_oggi END,
                    'data_chiusura',
-                       CASE WHEN p_stato_codice_interno IN ('CH', 'CM', 'CW', 'CF') THEN v_oggi END),
+                       CASE WHEN p_stato_codice_interno = ANY (anagrafiche.fn_stati_cliente_chiusi())
+                            THEN v_oggi END),
                p_billing_account_id := v_ba_id,
                p_istanza_utility_id := v_ist_id) c;
 
@@ -84,7 +86,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION dbops.fn_pgtap_crea_cliente(p_etichetta text, p_utility_id integer, p_emittente_soggetto_ruolo_id bigint, p_stato_codice_interno character varying)
-IS 'Fixture pgTAP: un cliente COMPLETO, cioe'' dbops.fn_pgtap_crea_cliente_ba (soggetto, ruolo CL, istanza, billing account; stessi primi tre parametri) piu'' la riga di anagrafiche.clienti sul BA appena nato, scritta dalla madre anagrafiche.fn_crea_cliente, che la rilegge a istruzione finita. Stato dal quarto parametro (codice_interno, default AT) e le date che quello stato pretende (trgfn_clienti_guard_stato_date), decise qui: attivazione = data operativa per attivi, sospesi e chiusi; sospensione per SF/SC; chiusura per i chiusi. Utility di default: la prima che non richiede il PDP. Rende cliente_id e le colonne di dbops.fn_pgtap_crea_cliente_ba. Usabile come zeroerp_app con un operatore dell''emittente del BA in sessione; altrimenti la rilettura risponde E_SCRIPT_CHIAMATA_NON_VALIDA.';
+IS 'Fixture pgTAP: un cliente COMPLETO, cioe'' dbops.fn_pgtap_crea_cliente_ba (soggetto, ruolo CL, istanza, billing account; stessi primi tre parametri) piu'' la riga di anagrafiche.clienti sul BA appena nato, scritta dalla madre anagrafiche.fn_crea_cliente, che la rilegge a istruzione finita. Stato dal quarto parametro (codice_interno, default AT) e le date che quello stato pretende (trgfn_clienti_guard_stato_date), decise qui dalle stesse sedi del guard: attivazione = data operativa per gli stati di anagrafiche.fn_stati_cliente_fornitura; sospensione per SF/SC; chiusura per quelli di anagrafiche.fn_stati_cliente_chiusi. Utility di default: la prima che non richiede il PDP. Rende cliente_id e le colonne di dbops.fn_pgtap_crea_cliente_ba. Usabile come zeroerp_app con un operatore dell''emittente del BA in sessione; altrimenti la rilettura risponde E_SCRIPT_CHIAMATA_NON_VALIDA.';
 ```
 
 </div>

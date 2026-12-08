@@ -1,4 +1,4 @@
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 
 ### 📋 I documenti interni di magazzino — la famiglia
 
@@ -35,12 +35,18 @@ da lì: un nome di tabella non arriva mai da chi chiama.
 * **Un documento registrato non si storna**: i suoi movimenti restano. Un errore si corregge
   con un documento nuovo: una rettifica, un altro inventario, il trasferimento inverso.
 * **Registrato** lo scrive solo l'operazione di registrazione: chiesto al verbo dello stato è
-  rifiutato (`E_MAG_DOCUMENTO_POSTED_SOLO_DA_OPERAZIONE`).
+  rifiutato (`E_MAG_DOCUMENTO_POSTED_SOLO_DA_OPERAZIONE`). È una regola di strada e parla
+  prima della matrice: chi chiede registrato da una bozza riceve questo rifiuto, non quello
+  della transizione.
 * **Le righe** si scrivono solo con la testata in bozza (`E_MAG_DOCUMENTO_RIGHE_CONGELATE`),
   e **la testata** si modifica solo in bozza (`E_MAG_DOCUMENTO_TESTATA_CONGELATA`): la prima
   regola la dice la tabella, la seconda il verbo di modifica.
 * **Si elimina** solo un documento in bozza (`E_MAG_DOCUMENTO_NON_ELIMINABILE`), e le righe
   vanno con lui.
+* La strada (registrato e cancellazione) la dice
+  [magazzino.trgfn_documento_interno_guard_stato_strada](/dbzero/magazzino/funzioni/trgfn_documento_interno_guard_stato_strada),
+  la matrice
+  [magazzino.trgfn_documento_interno_guard_transizione](/dbzero/magazzino/funzioni/trgfn_documento_interno_guard_transizione).
 
 ### Lo storico: come un dato deciso, bozza compresa
 

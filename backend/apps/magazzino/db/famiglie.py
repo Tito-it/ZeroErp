@@ -7,7 +7,8 @@
 #        view. Q-1 del piano (decisa da Tid il 2026-09-18): una implementazione
 #        parametrica, non due copie.
 # Note: ⭐ Il database le ha gia' fatte una famiglia: un guard di transizione
-#       parametrico (`trgfn_documento_interno_guard_transizione`, TG_ARGV), un
+#       parametrico per la strada (`trgfn_documento_interno_guard_stato_strada`)
+#       e uno per la matrice (`trgfn_documento_interno_guard_transizione`), TG_ARGV, un
 #       guard di righe parametrico, due `fn_posta_*` con la stessa forma, la
 #       stessa matrice `DRAFT → CONFIRM → POSTED | CANCEL`. Le differenze sono
 #       TRE, tutte di dato: la riga porta `qta_contata >= 0` (inventario) o
