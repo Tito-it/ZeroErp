@@ -29,7 +29,9 @@ from apps.core.db.sql_write_helpers import execute_dynamic_insert, sql_set_claus
 # None: il BB lo casta da solo. `articolo_id` NON e' qui: viene dal path.
 # ⛔ `is_base` non si scrive (2026-11-09, giro 2 di brief-db-revisione-catalogo,
 #    D12): la riga base nasce con l'articolo (`trgfn_articoli_seed_uom_base`) e
-#    non cambia piu' (`trgfn_articoli_uom_operativa_guard_base`,
+#    non cambia piu' (dal 2026-12-08 `is_base` lo ferma il lucchetto delle
+#    colonne, `E_UOM_IS_BASE_IMMUTABILE`; spegnerla o toglierla
+#    `trgfn_articoli_uom_operativa_guard_base_ferma`,
 #    `E_UOM_RIGA_BASE_IMMUTABILE`). Nessuna scrittura dall'app la puo' creare,
 #    spostare o togliere: offrirla vorrebbe dire offrire solo un rifiuto.
 # ⛔ `rounding_mode` e `require_lot` sono ritirate dalla tabella (Q4, BE16).

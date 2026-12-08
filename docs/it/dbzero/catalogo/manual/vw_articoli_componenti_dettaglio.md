@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `catalogo.vw_articoli_componenti_dettaglio`
 
-> **Ultimo aggiornamento**: 9 novembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -14,11 +14,12 @@
 > Approfondimento funzioni:
 >
 > * [script.fn_data_operativa](/dbzero/script/funzioni/fn_data_operativa) — il giorno aziendale delle date di chiusura
-> * [catalogo.trgfn_articoli_componenti_block_modifica_struttura](/dbzero/catalogo/funzioni/trgfn_articoli_componenti_block_modifica_struttura) — la regola della fine che la data minima ripete
+> * [script.fn_storia_datata_chiusura](/dbzero/script/funzioni/fn_storia_datata_chiusura) — la regola della chiusura, che le capability leggono
+> * [catalogo.trgfn_articoli_componenti_guard_chiusura](/dbzero/catalogo/funzioni/trgfn_articoli_componenti_guard_chiusura) — il guard che legge la stessa regola
 >
 > Guide:
 >
-> * [Gestione listini](/guide/gestione-listini#53-immutabilita-della-bom-pattern-chiudi-nuova-versione) — chiudi e nuova versione
+> * [La distinta dei kit](/guide/distinta-dei-kit#4-la-distinta-e-una-storia) — chiudi e nuova versione
 
 ---
 
@@ -47,12 +48,15 @@ La vista non filtra su `attivo` né sulla validità: mostra anche i legami spent
 
 ### Le capability di chiusura
 
-Chiudere è l'unica modifica di struttura ammessa su un legame, e la vista dice al frontend come proporla:
+Chiudere è l'unica modifica di struttura ammessa su un legame, e la vista dice al frontend come proporla. Le tre
+capability vengono da `script.fn_storia_datata_chiusura`, la stessa regola che i guard della chiusura leggono: il
+form propone ciò che il guard ammette.
 
-* `puo_chiudersi` è vero solo se `valido_al` è vuoto. Un legame che ha già una data di fine, anche futura, conta
-  come chiuso, e `motivo_non_chiudibile` vale `RIGA_GIA_CHIUSA`.
+* `puo_chiudersi` è vero se il legame non ha fine, o se la fine non è ancora passata (oggi o dopo): una fine futura
+  si anticipa. Un legame la cui fine è già passata non si chiude più, e `motivo_non_chiudibile` vale
+  `RIGA_GIA_CHIUSA`.
 * `data_min_chiusura` è la più tarda fra `valido_dal` e ieri: la fine di un legame non cambia i giorni già passati,
-  e il trigger d'immutabilità rifiuta una fine prima di ieri. Chiudere a ieri è ammesso, ed è il modo di far valere
+  e il guard della chiusura rifiuta una fine prima di ieri. Chiudere a ieri è ammesso, ed è il modo di far valere
   da oggi la versione nuova. Un legame che comincia nel futuro si chiude al più presto il giorno in cui comincia.
 * `data_default_chiusura` è il giorno aziendale, oppure `valido_dal` se il legame comincia nel futuro.
 
@@ -71,7 +75,8 @@ Chiudere è l'unica modifica di struttura ammessa su un legame, e la vista dice 
 ### Test
 
 * `db/pgtap/catalogo/test-vw-articoli-componenti-dettaglio-capabilities-v1.sql` — le quattro capability su un
-  legame aperto, uno chiuso e uno futuro; la data minima è ieri per un legame nato nel passato.
+  legame aperto, uno chiuso, uno futuro e uno con la fine futura; la data minima è ieri per un legame nato nel
+  passato.
 * `db/pgtap/catalogo/test-distinta-storia-e-ritorni-v1.sql` — la prima fine proposta è ieri per un legame nato nel
   passato, `valido_dal` per uno che nasce domani.
 * `db/pgtap/vendite/test-vw-righe-dettaglio-sorgente-lista-v1.sql` — come le viste delle righe dei documenti, non
@@ -88,6 +93,9 @@ Chiudere è l'unica modifica di struttura ammessa su un legame, e la vista dice 
 * 2026-10-02 — escono `partecipa_qta` e `determina_qta_padre`, ritirate dalla tabella.
 * 2026-11-09 — `data_min_chiusura` passa da `valido_dal` alla più tarda fra `valido_dal` e ieri, come la regola
   della fine nella tabella (brief-db-revisione-catalogo, giro 1).
+* 2026-12-08 — le capability leggono `script.fn_storia_datata_chiusura` (brief-db-immutabilita-parla-per-prima,
+  giro 4b). Un legame con la fine futura diventa chiudibile: prima la vista lo diceva chiuso, mentre il guard ne
+  accettava la chiusura.
 
 ---
 

@@ -279,6 +279,7 @@ search:
 - [fn_stato_rifiuto_id](manual/fn_stato_rifiuto_id.md)
 - [fn_stato_scadenza_id](manual/fn_stato_scadenza_id.md)
 - [fn_stato_veste](manual/fn_stato_veste.md)
+- [fn_storia_datata_chiusura](manual/fn_storia_datata_chiusura.md) — È **la regola della chiusura** di una riga che vale per i suoi giorni (un legame di distinta, una conversione di unità), in una sede sola. Una riga così non si corregge: si chiude spostando la fine (`valido_al`), e se ne apre un'altra. Dalle date della riga e dal giorno rende tre cose:
 - [fn_subentro_cliente](manual/fn_subentro_cliente.md) — (latest review 01-03-26)
 - [fn_tabelle_che_trattengono](manual/fn_tabelle_che_trattengono.md)
 - [fn_tipo_contatto_proposto_id](manual/fn_tipo_contatto_proposto_id.md) — **Il tipo di contatto che si propone quando chi crea un soggetto non lo dice.** Ritorna l'id di `config.tipi_contatti` indicato dal parametro `TIPO_CONTATTO_PROPOSTO`, che contiene il **codice interno** del tipo (in dotazione `PRINCIPALE`).

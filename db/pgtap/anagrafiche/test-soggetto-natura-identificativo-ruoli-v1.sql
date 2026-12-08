@@ -22,7 +22,7 @@
 --    2) il formato si giudica in a10: _ins BEFORE INSERT, _upd BEFORE UPDATE con WHEN; il trigger senza fase e' ritirato
 --    3) il guard dell'identificativo e' OF codice_fiscale, partita_iva, stato_id
 --    4) soggetti_ruoli: il lucchetto copre soggetto_id e tipo_ruolo_id; il guard della natura e' solo BEFORE INSERT
---    5) dati_societari: il lucchetto copre soggetto_id; il tipo soggetto in a05 solo BEFORE INSERT; la forma non e' OF soggetto_id
+--    5) dati_societari: il lucchetto copre soggetto_id; il tipo soggetto in a10 (giudizio di valore) solo BEFORE INSERT; la forma non e' OF soggetto_id
 --    6) codice e' NOT NULL
 --   S4, il doppione lo dice l'indice
 --    7) ⭐ la ditta individuale di chi e' gia' privato (stesso CF, P.IVA in piu') nasce
@@ -242,8 +242,8 @@ SELECT is(
                     WHERE t.tgrelid = 'anagrafiche.dati_societari'::regclass
                       AND t.tgfoid = 'anagrafiche.trgfn_dati_societari_guard_forma_giuridica'::regproc
                       AND a.attname = 'soggetto_id')::text) s),
-    'forma_of_soggetto:false,lock:soggetto_id,tipo:trg_dati_societari_a05_guard_tipo_soggetto_ins:soloI',
-    '5) dati_societari: lucchetto sul soggetto, tipo soggetto in a05 all''INSERT, forma non OF soggetto_id');
+    'forma_of_soggetto:false,lock:soggetto_id,tipo:trg_dati_societari_a10_guard_ammessi_dal_tipo_soggetto_ins:soloI',
+    '5) dati_societari: lucchetto sul soggetto, tipo soggetto in a10 all''INSERT, forma non OF soggetto_id');
 
 SELECT col_not_null('anagrafiche', 'soggetti', 'codice', '6) codice e'' NOT NULL');
 

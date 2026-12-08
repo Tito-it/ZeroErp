@@ -1,0 +1,162 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA VISTA DI DETTAGLIO DELLA DISTINTA LEGGE LA REGOLA DELLA CHIUSURA
+#   catalogo.vw_articoli_componenti_dettaglio: puo_chiudersi, data_min_chiusura,
+#   data_default_chiusura e motivo_non_chiudibile li dice
+#   script.fn_storia_datata_chiusura (-32), la stessa regola dei guard.
+#   ⚠️ Cambia una risposta al form: la vista diceva chiudibile solo un legame
+#   senza fine, mentre il guard accetta anche di spostare una fine che non e'
+#   ancora passata. Da qui puo_chiudersi e' vero anche su un legame con la fine
+#   oggi o piu' avanti, con le stesse date minima e proposta. Il form propone
+#   cio' che il guard accetta (linee-guida-sql §12.6). Il motivo resta
+#   RIGA_GIA_CHIUSA, ora sulla fine gia' passata.
+#   Stesse colonne, stesso ordine, stessi tipi: CREATE OR REPLACE, i privilegi
+#   restano. Definizione di partenza: il vivo di dbdev (pg_get_viewdef), il
+#   2026-12-08.
+#   brief-db-immutabilita-parla-per-prima §11 (giro 4b, Q-G4-2 a).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/catalogo/20261207-34-update-vw-articoli-componenti-dettaglio-dalla-regola-mctit.yaml
+
+  - changeSet:
+      id: 20261207-34-update-vw-articoli-componenti-dettaglio-dalla-regola
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        catalogo.vw_articoli_componenti_dettaglio legge la chiusura del legame da script.fn_storia_datata_chiusura.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: 1
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc
+               WHERE oid = to_regprocedure('script.fn_storia_datata_chiusura(date,date,date)')
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE VIEW catalogo.vw_articoli_componenti_dettaglio AS
+               SELECT ac.id,
+                  ac.prodotto_id,
+                  ac.componente_id,
+                  ac.coeff_qta,
+                  ac.obbligatorio,
+                  ac.valido_dal,
+                  ac.valido_al,
+                  ac.meta,
+                  ac.user_insert,
+                  ac.user_update,
+                  ac.data_insert,
+                  ac.data_update,
+                  ac.tx_id,
+                  ac.attivo,
+                  ac.note_target_tipo,
+                  ac.note_id,
+                  ap.codice AS prodotto_codice,
+                  ap.descrizione AS prodotto_descrizione,
+                  acmp.codice AS componente_codice,
+                  acmp.descrizione AS componente_descrizione,
+                  ch.chiudibile AS puo_chiudersi,
+                  ch.data_min_chiusura,
+                  ch.data_default_chiusura,
+                  CASE WHEN NOT ch.chiudibile THEN 'RIGA_GIA_CHIUSA'::text END AS motivo_non_chiudibile,
+                  ac.esposizione_in_fattura,
+                  ec.codice AS esposizione_in_fattura_codice,
+                  ec.etichetta_key AS esposizione_in_fattura_etichetta_key
+                 FROM catalogo.articoli_componenti ac
+                   CROSS JOIN (SELECT script.fn_data_operativa() AS oggi) o
+                   CROSS JOIN LATERAL script.fn_storia_datata_chiusura(ac.valido_dal, ac.valido_al, o.oggi) ch
+                   LEFT JOIN catalogo.articoli ap ON ap.id = ac.prodotto_id
+                   LEFT JOIN catalogo.articoli acmp ON acmp.id = ac.componente_id
+                   LEFT JOIN config.esposizioni_componente ec ON ec.codice_interno::text = ac.esposizione_in_fattura::text;
+
+              COMMENT ON VIEW catalogo.vw_articoli_componenti_dettaglio IS
+                'Righe della distinta base (catalogo.articoli_componenti) con codice e descrizione di prodotto e componente, '
+                'il modo di esposizione in fattura (esposizione_in_fattura, con codice ed etichetta_key da '
+                'config.esposizioni_componente: la logica confronta esposizione_in_fattura, il codice e'' solo a video) e la '
+                'capability di riga per «Chiudi riga», dalla regola della chiusura di una storia datata '
+                '(script.fn_storia_datata_chiusura, la stessa dei guard del legame): puo_chiudersi (la fine e'' vuota o non '
+                'ancora passata), data_min_chiusura (la prima fine ammessa: la piu'' tarda fra valido_dal e ieri, perche'' la '
+                'fine non cambia i giorni gia'' passati), data_default_chiusura (la piu'' tarda fra valido_dal e oggi), '
+                'motivo_non_chiudibile (RIGA_GIA_CHIUSA). Sorgente unica delle righe della lista configurabile '
+                'catalogo.articolo_componenti e del repository. Tutte le righe, anche le non attive e le chiuse: filtro e '
+                'ordine li mette chi legge.';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_dettaglio.puo_chiudersi IS
+                'Il legame si puo'' chiudere, o la sua fine spostare: la fine e'' vuota o non ancora passata '
+                '(script.fn_storia_datata_chiusura).';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_dettaglio.data_min_chiusura IS
+                'La fine piu'' presto ammessa: il piu'' tardi fra valido_dal e il giorno prima della data operativa, perche'' '
+                'la fine non toglie giorni gia'' passati. NULL su un legame la cui fine e'' gia'' passata.';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_dettaglio.data_default_chiusura IS
+                'La fine proposta: il piu'' tardi fra valido_dal e la data operativa. NULL su un legame la cui fine e'' gia'' '
+                'passata.';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_dettaglio.motivo_non_chiudibile IS
+                'RIGA_GIA_CHIUSA su un legame la cui fine e'' gia'' passata; NULL quando puo_chiudersi.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE VIEW catalogo.vw_articoli_componenti_dettaglio AS
+               SELECT ac.id,
+                  ac.prodotto_id,
+                  ac.componente_id,
+                  ac.coeff_qta,
+                  ac.obbligatorio,
+                  ac.valido_dal,
+                  ac.valido_al,
+                  ac.meta,
+                  ac.user_insert,
+                  ac.user_update,
+                  ac.data_insert,
+                  ac.data_update,
+                  ac.tx_id,
+                  ac.attivo,
+                  ac.note_target_tipo,
+                  ac.note_id,
+                  ap.codice AS prodotto_codice,
+                  ap.descrizione AS prodotto_descrizione,
+                  acmp.codice AS componente_codice,
+                  acmp.descrizione AS componente_descrizione,
+                  ac.valido_al IS NULL AS puo_chiudersi,
+                      CASE
+                          WHEN ac.valido_al IS NULL THEN GREATEST(ac.valido_dal, ( SELECT script.fn_data_operativa() - 1))
+                          ELSE NULL::date
+                      END AS data_min_chiusura,
+                      CASE
+                          WHEN ac.valido_al IS NULL THEN GREATEST(ac.valido_dal, ( SELECT script.fn_data_operativa() AS fn_data_operativa))
+                          ELSE NULL::date
+                      END AS data_default_chiusura,
+                      CASE
+                          WHEN ac.valido_al IS NULL THEN NULL::text
+                          ELSE 'RIGA_GIA_CHIUSA'::text
+                      END AS motivo_non_chiudibile,
+                  ac.esposizione_in_fattura,
+                  ec.codice AS esposizione_in_fattura_codice,
+                  ec.etichetta_key AS esposizione_in_fattura_etichetta_key
+                 FROM catalogo.articoli_componenti ac
+                   LEFT JOIN catalogo.articoli ap ON ap.id = ac.prodotto_id
+                   LEFT JOIN catalogo.articoli acmp ON acmp.id = ac.componente_id
+                   LEFT JOIN config.esposizioni_componente ec ON ec.codice_interno::text = ac.esposizione_in_fattura::text;
+
+              COMMENT ON VIEW catalogo.vw_articoli_componenti_dettaglio IS
+                'Righe della distinta base (catalogo.articoli_componenti) con codice e descrizione di prodotto e componente, il modo di esposizione in fattura (esposizione_in_fattura, con codice ed etichetta_key da config.esposizioni_componente: la logica confronta esposizione_in_fattura, il codice e'' solo a video) e la capability di riga per «Chiudi riga»: puo_chiudersi (il legame non ha ancora una fine), data_min_chiusura (la prima fine ammessa: la piu'' tarda fra valido_dal e ieri, perche'' la fine non cambia i giorni gia'' passati, come vuole catalogo.trgfn_articoli_componenti_block_modifica_struttura), data_default_chiusura (la piu'' tarda fra valido_dal e oggi), motivo_non_chiudibile (RIGA_GIA_CHIUSA). Sorgente unica delle righe della lista configurabile catalogo.articolo_componenti e del repository. Tutte le righe, anche le non attive e le chiuse: filtro e ordine li mette chi legge.';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_dettaglio.puo_chiudersi IS
+                'Il legame si puo'' chiudere: non ha ancora una fine (valido_al NULL).';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_dettaglio.data_min_chiusura IS
+                'La fine piu'' presto ammessa per un legame aperto: il piu'' tardi fra valido_dal e il giorno prima della data operativa, perche'' un legame si chiude da oggi in poi. NULL su un legame gia'' chiuso.';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_dettaglio.data_default_chiusura IS
+                'La fine proposta per un legame aperto: il piu'' tardi fra valido_dal e la data operativa. NULL su un legame gia'' chiuso.';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_dettaglio.motivo_non_chiudibile IS
+                'RIGA_GIA_CHIUSA su un legame che ha gia'' una fine; NULL quando puo_chiudersi.';

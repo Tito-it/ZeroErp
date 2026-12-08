@@ -3,9 +3,10 @@
 ## ⏭️ Chi riparte — aggiornato al 2026-12-08
 
 **Riparte: il team BE/FE col passo del §10.17.5** (riga 4-vicies); **Tid con `manage.py genera_error_policies`**
-(il seed delle note del giro 4a), e col via e il range del giro 4b. Il giro 4a è chiuso il 2026-12-08:
-`20261207-12` … `-31` applicati, pgTAP verdi sul runner, doc rigenerata, V3 e V5 fatti, committato. `-32` resta un
-segnaposto vuoto.
+(il seed delle note del giro 4a e i 4 codici del giro 4b), col runner sui pgTAP del giro 4b e con l'apply del
+`-50` sullo scratch. Il giro 4a è chiuso il 2026-12-08: `20261207-12` … `-31` applicati, pgTAP verdi sul runner, doc
+rigenerata, V3 e V5 fatti, committato. Il giro 4b (`-32` … `-50`, §11.11) è applicato su dbdev il 2026-12-08 (sullo
+scratch fino al `-49`), con la doc rigenerata, e committato lo stesso giorno.
 
 * **Il giro 4 (D-IM-4)**: il §7.4 è scritto il 2026-12-08 al §11. Il §11 legge le 17 funzioni sul catalogo e dà la
   forma di ciascuna; le decisioni sono al §11.7, il piano al §11.8.
@@ -35,13 +36,16 @@ qui e fuori (changeSet, pgTAP, doc auto-generata, codice), vanno all'archivio.**
 | 4-vicies-quinquies | Tid | ✅ 2026-12-08 `/verifica-db` del giro 4a (§11.10, «La verifica»); apply di `-12` … `-27`, runner verde, doc auto-generata | §11.8, §11.10 | 4-vicies-quater |
 | 4-vicies-quinquies-bis | sessione DB | ✅ 2026-12-08 V3 (le pagine `manual/` delle funzioni nuove) e V5 (`-28` … `-31`, la regola del tempo della promo), provati sullo scratch | §11.10 | 4-vicies-quinquies |
 | 4-vicies-quinquies-ter | Tid | ✅ 2026-12-08 Apply di `-28` … `-31`, runner verde, doc auto-generata, commit del giro 4a. Resta `manage.py genera_error_policies` (scrive in `backend/`) | §11.8, §11.10 | 4-vicies-quinquies-bis |
-| 4-vicies-sexies | sessione DB | Giro 4b, col suo via e il suo range | §11.8 | 4-vicies-quinquies-ter |
-| 7 | sessione DB | Archiviazione in `work-done/`, coi debiti del §12 nel registro dei residui | — | 4-vicies, 4-vicies-sexies |
+| 4-vicies-sexies | sessione DB | ✅ 2026-12-08 Giro 4b scritto e provato sullo scratch: `20261207-32` … `-48`, il seed, i pgTAP, guide e pagine | §11.11 | — |
+| 4-vicies-septies | Tid | ✅ 2026-12-08 `/verifica-db` (prima dell'apply, col `-49`); apply di `-32` … `-49` su dbdev e scratch; doc auto-generata. Restano `db-ci-apply`, il runner sui pgTAP del giro, `genera_error_policies` | §11.11 | 4-vicies-sexies |
+| 4-vicies-septies-bis | Tid | ✅ 2026-12-08 Apply del `-50` su dbdev (i quattro `COMMENT` vivi che nominavano la funzione ritirata dal `-37`), doc auto-generata, commit del giro 4b. Resta l'apply del `-50` sullo scratch | §11.11 | 4-vicies-septies |
+| 4-vicies-octies | team BE/FE | La richiesta del §11.6, consolidata dopo il giro 4b | §11.6 | 4-vicies-septies |
+| 7 | sessione DB | Archiviazione in `work-done/`, coi debiti del §12 nel registro dei residui | — | 4-vicies, 4-vicies-septies |
 
-**Decisioni aperte di Tid:** nessuna per il giro 4a: Q-G4-1 … Q-G4-13 prese il 2026-12-08 (§11.10); V3 e V5
-della verifica decise lo stesso giorno come proposte, e fatte (§11.10, «La verifica»). Il giro 4b riparte col suo via e il
-suo range.
-**Da committare:** niente: il giro 4a, lo spostamento nell'archivio, il §11 e il §12 sono committati il 2026-12-08.
+**Decisioni aperte di Tid:** nessuna: il `-50` è deciso e scritto il 2026-12-08 (§11.11). Per il giro 4a nessuna: Q-G4-1 … Q-G4-13 prese il
+2026-12-08 (§11.10).
+**Da committare:** niente: il giro 4b (`-32` … `-50`, il seed, i pgTAP, le guide, le pagine `manual/`, la doc
+rigenerata, i commenti BE/FE del §11.11) è committato il 2026-12-08.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), dal 2026-12-04. **A chi:** Tid e team DB; il §10.17.5 al team BE/FE.
 
@@ -423,6 +427,9 @@ nome il 2026-12-08), le pagine `manual/`.
   (§7.5). Lettori lato DB che contano sulla proprietà, da censire nel giro: chi ricopia `coeff_qta`,
   `obbligatorio`, `esposizione_in_fattura` dal legame (le righe componenti dei documenti, i prezzi bundle del legame),
   e chi legge il prelievo per riga (lo scarico di magazzino della bolla). Lato BE/FE: §11.6.
+  ✅ **Censito il 2026-12-08 (§11.11)**: i lettori della distinta prendono una fotografia, quelli del prelievo lavorano
+  fuori bozza, dove la `a05` lo ferma senza porta. In più `is_base` della riga base (Q-G4-10 a): dalla porta un
+  articolo può restare senza base, ed è dichiarato.
 * Nessun'altra. Le precondizioni tolte ai punti 3 e 10 allargano un rifiuto, non lo tolgono. La divisione cambia
   **quale** frase si legge, non **se** la scrittura passa: l'insieme dei rifiuti di ogni tabella resta lo stesso,
   tranne le aggiunte dette (punto 4, nessuna; punti 3 e 10, il legame chiuso con una fine prima dell'inizio).
@@ -462,6 +469,20 @@ noti (ricerca per nome il 2026-12-08, non letti): `backend/apps/core/services/er
 `apps/vendite/tests/services/test_promo_articoli_service.py`, due smoke di `backend/scripts/tests/`,
 `frontend/src/catalogo/components/ArticoloUomForm.vue`, `frontend/src/core/utils/senzaCampiFermi.js`. L'elenco è un
 punto di partenza, non un confine.
+
+**Consolidata dopo il giro 4b (2026-12-08):**
+
+* **La vista della distinta** (`vw_articoli_componenti_dettaglio`): un legame con la fine futura ora è chiudibile,
+  e `ArticoloBomDrawer` mostrerà «chiudi» anche lì (la data minima e quella proposta vengono dalla regola).
+* **Quattro codici nuovi**, da gestire e da coprire con un ripiego in `error_messages_fallback.py`, che è scritto
+  a mano: `E_ARTICOLO_FLAG_FERMO_DALLA_DISTINTA`, `E_UOM_RIGA_BASE_NASCITA_ERRATA`,
+  `E_DDT_PRELIEVO_RIGA_IMMUTABILE`, `E_UOM_IS_BASE_IMMUTABILE`. Dopo l'apply: `manage.py genera_error_policies`.
+* **I nomi nel log** (`function_name`): `trgfn_articoli_componenti_block_modifica_struttura` non c'è più. Le
+  funzioni nuove sono `…_guard_legame_chiuso`, `…_guard_chiusura`, `trgfn_uom_guard_chiusura` e
+  `…_guard_base_ferma`; i trigger dei parametri, dei dati societari e delle conversioni hanno cambiato nome.
+* **`vw_non_editable_fields`** prende la struttura del legame della distinta (6 colonne), la riga del prelievo
+  (2 colonne) e `is_base` della mappatura.
+* Il censimento si fa sui file del paragrafo, più `error_messages_fallback.py` e `ArticoloBomDrawer.vue`.
 
 ### 11.7 Le decisioni prima del codice
 
@@ -507,8 +528,13 @@ punto di partenza, non un confine.
       `test-promo-vincoli-temporali-v1`, la pagina `manual/` della regola); prova sullo scratch
 - [x] 2026-12-08 Giro 4a: Tid applica `-28` … `-31`; pgTAP verdi sul runner; doc auto-generata; commit
 - [ ] Giro 4a: `manage.py genera_error_policies` (Tid: scrive in `backend/`, una sessione DB non lo tocca)
-- [ ] Giro 4b: il registro (Q-G4-4) e il censimento della garanzia ritirata, la capability condivisa (Q-G4-2), le
-      divisioni del catalogo, il debito sotto la `a09`; prova; `/verifica-db`
+- [x] 2026-12-08 Giro 4b: il registro (Q-G4-4) e il censimento della garanzia ritirata, la capability condivisa
+      (Q-G4-2), le divisioni del catalogo, il debito sotto la `a09`; prova sullo scratch (§11.11)
+- [x] 2026-12-08 Giro 4b: Tid applica `-32` … `-49` (dbdev e scratch) e il `-50` (dbdev); doc auto-generata; commit
+- [ ] Giro 4b: il `-50` sullo scratch
+- [ ] Giro 4b: `db-ci-apply`; pgTAP verdi sul runner;
+      `genera_error_policies`
+- [x] 2026-12-08 Giro 4b: `/verifica-db` in una sessione nuova, prima dell'apply (§11.11, «La verifica»)
 - [ ] La richiesta al team BE/FE (§11.6), consolidata dopo ciascun giro
 
 ### 11.9 Analisi critica del §11 (sessione DB, 2026-12-08)
@@ -769,6 +795,181 @@ backend, doc).
   `test-documenti-pubblicazione-e-copia-v1` 19 ok e 8 rossi, gli stessi di prima (runner app sul proprietario).
   `pre-commit run --files` sul perimetro: verde, salvo `check-i18n-keys` (`riga_ferma`, il rosso noto del §10.17.6).
 
+### 11.11 Il giro 4b (sessione DB, 2026-12-08)
+
+**Il via di Tid, 2026-12-08** («via al giro 4b, range da 20261207-32»), con le decisioni del §11.10: Q-G4-1 rivista
+(due funzioni), Q-G4-2 (a), Q-G4-4 (a), Q-G4-5 sì, Q-G4-6 (c), Q-G4-9, Q-G4-10 (a), Q-G4-12 (a). Perimetro: i punti
+3, 9, 10, 11, 13 del §11.2 e il debito sotto la `a09` (14-17). Range usato: `20261207-32` … `-48`. Il segnaposto
+vuoto `20_code/dbops/20261207-32-segnaposto-giro-4a-immutabilita-mctit.yaml` è **tolto**: il numero `-32` lo
+prende la regola nuova.
+
+**I changeSet**, scritti e provati, non applicati:
+
+| # | Schema | Che cosa |
+| --- | --- | --- |
+| -32 | script | `fn_storia_datata_chiusura(valido_dal, valido_al, oggi)`, `IMMUTABLE`: `chiudibile`, `data_min_chiusura`, `data_default_chiusura`. La regola della chiusura di una riga datata, in una sede (Q-G4-2 a) |
+| -33 | catalogo | `fn_uom_conversione_capability` legge la regola; firma e JSON invariati |
+| -34 | catalogo | `vw_articoli_componenti_dettaglio` legge la regola. ⚠️ **Cambio di esito, voluto**: un legame con la fine futura ora è chiudibile (prima lo era solo quello senza fine, mentre il guard già lo accettava) |
+| -35 | catalogo | `trgfn_articoli_componenti_guard_legame_chiuso`, `a03`, `UPDATE` quando `valido_al` cambia: `E_BOM_LEGAME_CHIUSO` |
+| -36 | catalogo | il `DELETE` del legame: `prevent_modification_generic` (`E_BOM_MODIFICA_VIETATA`) |
+| -37 | catalogo | `trgfn_articoli_componenti_guard_chiusura`, `a10`: la fine nuova dalla regola. **Ritirata** `trgfn_articoli_componenti_block_modifica_struttura` (DROP): la struttura passa al registro |
+| -38 | catalogo | `trgfn_articoli_guard_flags_struttura_bom_attiva` rimontata in `a05`, col codice nuovo `E_ARTICOLO_FLAG_FERMO_DALLA_DISTINTA` (punto 9) |
+| -39 | catalogo | `trgfn_uom_guard_storia` in `a03`, solo ciò che non si tocca mai; sulla mappatura `WHEN (NOT OLD.is_base)` |
+| -40 | catalogo | `trgfn_uom_guard_chiusura`, `a10` sulle due tabelle: la chiusura retroattiva, dalla regola (`E_UOM_STORIA_CHIUSURA_RETROATTIVA`) |
+| -41 | catalogo | `trgfn_articoli_uom_operativa_guard_base_ferma`, `a03`, `DELETE` o `UPDATE OF attivo`, `WHEN (OLD.is_base)` |
+| -42 | catalogo | `trgfn_articoli_uom_operativa_guard_base` solo all'`INSERT`, col codice nuovo `E_UOM_RIGA_BASE_NASCITA_ERRATA` |
+| -43 | vendite | `trgfn_ddt_righe_prelievi_guard`: resta il kit, in `a10` (`trg_ddt_righe_prelievi_a10_guard_kit_ins_upd`); la riga passa al registro |
+| -44 | anagrafiche | `trg_dati_societari_a10_guard_ammessi_dal_tipo_soggetto_ins`: da `a05` ad `a10`, dopo la chiave del soggetto |
+| -45, -46 | config | i guard di valore dei parametri in `a10` (`…_guard_tipo_valore_ins_upd`, `…_guard_valore_esiste_ins_upd`, `trg_parameter_overrides_a10_guard_ammette_override_ins_upd`) |
+| -47 | catalogo | `trg_unita_misura_conversioni_a10_guard_tipo_ins_upd`: il nome intero della tabella (debito del §12) |
+| -48 | 90_end | `fn_run_automations_lock_columns('AUTO', ARRAY['catalogo','vendite'])`, dietro una preCondition `HALT` sulle 9 righe del registro e sui 3 codici. Rollback `SELECT 1` |
+| -49 | vendite | `COMMENT ON TABLE vendite.ddt_righe_prelievi` al presente: la bozza al building block, riga e componente al lucchetto, il guard alla sola regola del kit. Indietro dal 2026-10-08; scritto dalla `/verifica-db` |
+| -50 | catalogo | i `COMMENT` di `fn_chiudi_legame_distinta`, `fn_check_legame_distinta_chiudibile`, `fn_prezzi_legame_oltre_la_fine` e della colonna `articoli_componenti.esposizione_in_fattura` senza la funzione ritirata dal `-37`. Scritto dalla `/verifica-db` dopo l'apply |
+
+**Il seed**: 9 righe di `automation_lock_columns` (6 per il legame della distinta con `E_BOM_MODIFICA_VIETATA`;
+`is_base` con `E_UOM_IS_BASE_IMMUTABILE`; `ddt_riga_id` e `ddt_riga_componente_id` con
+`E_DDT_PRELIEVO_RIGA_IMMUTABILE`). Quattro codici nuovi in `codici_errore` e `messaggi_errore` (id 1621-1624). Tre
+sono quelli di Q-G4-5; **il quarto, `E_UOM_IS_BASE_IMMUTABILE`, è in più e si dichiara**: `is_base` entra nel
+lucchetto, e il codice della riga base spenta o tolta diceva una cosa diversa. `valido_al` resta fuori dal
+lucchetto della distinta: lo giudicano la `a03` del legame chiuso e la `a10` della chiusura.
+
+**%TYPE**: le firme e i `DECLARE` sono ancorati; i tipi nudi (`v_chiudibile boolean` nel `-35`, il ritorno di
+`fn_storia_datata_chiusura`) hanno la ragione accanto: nessuna colonna dietro.
+
+**I pgTAP**:
+
+| File | Che cosa cambia |
+| --- | --- |
+| `script/test-fn-storia-datata-chiusura-v1` (nuovo, plan 9) | i casi su un giorno fisso; `IMMUTABLE`; la capability e la vista dipendono dalla regola (OID da `pg_depend`); i tre guard della chiusura la chiamano (`prosrc`). Non asserisce che nessuno la ricopi |
+| `dbops/test-immutabilita-parla-per-prima-v1` (plan 10) | le `a03` e la `a05` nuove negli elenchi; le conversioni nel test 7; il test 10: le colonne del lucchetto sono le 9 |
+| `catalogo/test-uom-fattore-e-regole-v1` (plan 36) | il 20 e il 22 sul modello nuovo; 25f e 25g: `is_base` nei due versi → `E_UOM_IS_BASE_IMMUTABILE` |
+| `catalogo/test-uom-storia-v1` (plan 25) | il 25: i montaggi per funzione, la riga base fuori |
+| `catalogo/test-vw-articoli-componenti-dettaglio-capabilities-v1` (plan 13) | il legame con la fine futura, chiudibile |
+| `catalogo/test-distinta-predicati-guard-e-form-v1` | il rifiuto si legge dal codice, non dalla frase |
+| `catalogo/test-distinta-storia-e-ritorni-v1`, `test-articoli-vincoli-note-uom-overlap` | la frase e la fixture del modello nuovo. ⚠️ Il 13 attendeva la frase della simulazione del mirror, più vecchia del CSV («finche' una distinta lo legge»): rosso sul runner il 2026-12-08, allineato al CSV, verde |
+| `vendite/test-ddt-magazzino-testata-v1` (plan 10) | il 10: il prelievo spostato di riga → `E_DDT_PRELIEVO_RIGA_IMMUTABILE` |
+| `vendite/test-fatture-righe-kit-qta-periodo-v1`, `test-righe-e-componenti-debiti-residui-v1` | i montaggi per nome nuovo (il lucchetto, la `a10` del kit) |
+| `anagrafiche/test-soggetto-natura-identificativo-ruoli-v1`, `test-dati-societari-policy` (plan 14) | il nome in `a10`; il 14: sulla tabella la chiave inesistente (`a09`) parla prima del guard della natura. ⚠️ Rosso sul runner il 2026-12-08 (42501), verde sullo scratch: l'applicazione scrive la tabella solo dal verbo, e il verbo rifiuta da sé il soggetto inesistente. La prova gira col proprietario e non lo vedeva. Il 14 ora è un presidio d'ordine, coi trigger cercati per funzione: verde sul runner |
+| `script/test-trgfn-guard-date-validita-v1` | il test 8 era **indietro sul modello**: spostava `valido_dal` di una mappatura scritta, dove parla prima il lucchetto (`a03`). Ora le date invertite si provano all'inserimento, come il 9 |
+| altri cinque | solo commenti |
+
+**La prova** (`prova_changeset.py`, i 16 di `20_code` in ordine, il mirror di `80_data` e `ci_apply` simulati,
+poi il `-48`; 37 pgTAP): tutti verdi con l'estratto. Senza, erano rossi o interrotti i dodici che il giro riscrive
+sul modello nuovo (il nuovo compreso). `test-trgfn-guard-date-validita-v1` dopo la correzione del test 8: 12/12
+prima e dopo. L'estratto gira per intero, e dopo il `ROLLBACK` il catalogo è identico. Resta un rosso, uguale prima e
+dopo: `catalogo/test-chiudi-legame-con-prezzi-v1` 11, «la porta senza il proprietario non apre». È un test di
+perimetro, e dalla prova, che gira col proprietario, la porta si apre per costruzione. I ⚠️ delle preCondition
+dipendono dai changeSet precedenti del lotto o dal mirror. Non sono difetti.
+
+**Il censimento della garanzia ritirata** (§11.4, Q-G4-10 a). La porta `zeroerp.allow_lock_columns_override` ora
+apre tre cose:
+
+* **la struttura del legame della distinta**: chi copia `coeff_qta`, `obbligatorio`, `esposizione_in_fattura`
+  (l'anteprima, le righe componenti dei documenti, i prezzi bundle) prende una fotografia. La porta non cambia i
+  documenti già scritti;
+* **la riga di un prelievo**: chi la legge (`fn_posta_ddt`, la merce da movimentare, le viste dei DDT) lavora
+  fuori bozza, dove i prelievi li ferma la `a05` `doc_bozza`. Quella porta il lucchetto non la apre;
+* **`is_base`**: se la porta lo apre, un articolo può restare senza riga base. È la garanzia ritirata da dichiarare
+  (Q-G4-10 a), e vale solo per la manutenzione.
+
+**Cambi di frase, non di esito**: il flag in una distinta ora parla prima di `guard_struttura_se_usato` (punto 9);
+sugli override il perimetro dell'emittente parla prima della forma; un dato societario su un soggetto inesistente
+riceve `E_PADRE_INESISTENTE`. Il prelievo spostato di riga su una bolla fuori bozza ora lo ferma il lucchetto
+(`a03`), prima di `doc_bozza` (`a05`). **Q-G4-9**: le descrizioni di `lock_columns_conditional` nominano la
+funzione e la check, non il codice né la fase. Nessuna riga da allineare.
+
+**Le guide** (`guide_coinvolte.py` sui file del giro):
+
+* `gestione-listini` §5.3: **indietro**, aggiornata. C'erano il lucchetto e il `DELETE` generico; ora vi si dice
+  anche che una fine futura si può anticipare;
+* la nota `anagrafiche/_dati-societari`: **indietro**, aggiornata. Ora dice «fase `a10`, dopo la chiave del
+  soggetto»;
+* **coerenti**: `configurazione-e-gestione-parametri`, `automazione-db`, le guide di ordini, contratti, offerte e
+  preventivi, i presidi, `pgtap-come-si-scrive`, `architettura-permessi-e-autorizzazioni`, `soggetti-e-ruoli`;
+* **orfani**: i prelievi non avevano una pagina `manual/`. ✅ Scritte il 2026-12-08 dalla `/verifica-db`, su
+  richiesta di Tid: `vendite/manual/ddt_righe_prelievi` e `vendite/manual/trgfn_ddt_righe_prelievi_guard`.
+  Scrivendole è venuto fuori che il `COMMENT ON TABLE vendite.ddt_righe_prelievi` è indietro dal 2026-10-08: dice
+  «Si scrive solo in bozza (trgfn_ddt_righe_prelievi_guard)», mentre la bozza la dice il building block dal
+  `20261008-93`, e dal giro 4b la riga del prelievo la ferma il lucchetto. ✅ Corretto dal `20261207-49` (Tid, 2026-12-08).
+* **le due guide che mancavano**, scritte su richiesta di Tid il 2026-12-08:
+  * `guide/distinta-dei-kit`: la struttura di un kit, che cosa ammette, la storia del legame, la chiusura coi
+    prezzi. Il §5.3 di `gestione-listini` ora rimanda a questa guida e tiene solo il lato dei prezzi; ci puntano
+    le pagine `manual/` della distinta e `gestione-commesse`;
+  * `guide/unita-di-misura`: le famiglie, l'unità base e la riga base, i due modi di convertire, la conversione
+    come storia, i documenti, i listini. `gestione-preventivi` rimanda a questa guida, e le altre guide dei
+    documenti rimandano a `gestione-preventivi`;
+  * le due voci sono in `mkdocs.yml`, prima di «Gestione listini».
+
+**Le pagine `manual/`**:
+
+* nuove:
+  * `script/fn_storia_datata_chiusura`;
+  * `catalogo/trgfn_articoli_componenti_guard_legame_chiuso`;
+  * `trgfn_uom_guard_chiusura`;
+  * `trgfn_articoli_uom_operativa_guard_base_ferma`;
+* rinominata: `trgfn_articoli_componenti_block_modifica_struttura` diventa `…_guard_chiusura` (`git mv`) ed è
+  riscritta;
+* riscritta: `trgfn_articoli_uom_operativa_guard_base`;
+* aggiornate, con la data: le pagine di tabelle, viste e funzioni toccate in `catalogo`, `script`, `anagrafiche` e
+  `config`, e `dev/manual/modello-componenti-bom`.
+
+**I commenti BE/FE indietro**, corretti dalla sessione DB. Il diff non tocca nessuna riga eseguibile:
+
+* `catalogo_uom_repository.py`;
+* `error_ui_overrides.py`;
+* tre test in `apps/catalogo/tests/db/`;
+* `ArticoloUomForm.vue`;
+* `ArticoloBomDrawer.vue`.
+
+**`pre-commit`** sul perimetro: verde, tranne `check-i18n-keys` (`riga_ferma`). È il rosso noto del §10.17.6.
+
+**L'ordine per Tid**:
+
+1. apply: `20_code` (`-32` … `-47`, `-49`), poi il mirror di `80_data` (codici, messaggi, registro), poi `90_end` `-48`;
+2. `db-ci-apply`;
+3. il runner sui pgTAP del giro;
+4. la doc auto-generata;
+5. `manage.py genera_error_policies`: i 4 codici nuovi, e le note del giro 4a;
+6. ~~`/verifica-db` in una sessione nuova~~: fatta il 2026-12-08, prima dell'apply (qui sotto).
+
+**La verifica (`/verifica-db`, sessione nuova, 2026-12-08, prima dell'apply).**
+
+* **Coerente**: numeri, `id` e `logicalFilePath`; nessun changelog pushato modificato (il segnaposto `-32` era
+  vuoto); gli attributi di `pg_proc` delle sei funzioni riscritte, identici prima e dopo l'estratto (§13.7); la
+  vista senza reloptions da perdere; i montaggi (eventi, `UPDATE OF`, ordine nelle fasi) contro i trigger vivi; i
+  tre CSV (campi, LF, id e codici unici, i `%s` contro gli argomenti, il lucchetto ne passa uno); le due guide
+  nuove.
+* **Corretto**: il messaggio di `E_ARTICOLO_FLAG_FERMO_DALLA_DISTINTA` diceva «in una distinta in vigore o che
+  entrera' in vigore» anche per `is_solo_componente`, che il check 2 ferma solo su una distinta in vigore: ora
+  «non si cambia finche' una distinta lo legge». La stessa imprecisione in `guide/distinta-dei-kit` (§3 e tabella
+  degli errori). La riga del pgTAP nuovo in questo paragrafo, che gli attribuiva più di quanto asserisce.
+* **Lasciato**: il messaggio di `E_UOM_RIGA_BASE_IMMUTABILE` dice ancora «non si cambia, non si spegne e non si
+  toglie», mentre il codice copre ora lo spegnere e il togliere. La frase resta vera; la asseriscono
+  `test-uom-fattore-e-regole-v1` e il ripiego BE.
+* **La prova** (16 `20_code`, mirror di `80_data` simulato, `-48`; 76 pgTAP: i toccati, i vicini per codice o
+  tabella, i presidi del registro): nessun rosso nuovo; otto file rossi senza l'estratto diventano verdi. Restano
+  uguali prima e dopo, quindi non del giro: `test-chiudi-legame-con-prezzi-v1` (1, già detto),
+  `test-articoli-seed-uom-base-lock` (1), `test-dati-societari-alla-nascita-v1` (1),
+  `test-fn-scrivi-dati-societari-v1` (1), `test-istanza-dello-stesso-soggetto-v1` (1),
+  `test-esecutivi-ba-coppia-v1` (1), `test-lotto-dell-azienda-v1` (2), `test-documenti-numero-versione-v1` (3),
+  `test-ui-catalogo-liste-v1` (8). Sullo scratch, da owner: si leggono sul runner.
+* ✅ **Finestra fino alla doc rigenerata**, chiusa il 2026-12-08: la pagina auto-generata della funzione ritirata,
+  che includeva la `manual/` rinominata, è sparita con la rigenerazione.
+* ⚠️ **Censimento saltato, trovato dopo l'apply** (doc rigenerata, 2026-12-08): il `-37` ritira
+  `catalogo.trgfn_articoli_componenti_block_modifica_struttura`, ma quattro `COMMENT` vivi la nominano ancora **al
+  presente**, come se giudicasse: `catalogo.fn_chiudi_legame_distinta` («coi guard della distinta
+  (…block_modifica_struttura: E_BOM_LEGAME_CHIUSO, E_BOM_CHIUSURA_RETROATTIVA)»),
+  `script.fn_check_legame_distinta_chiudibile` («il primo motivo lo sollevano …block_modifica_struttura e …»),
+  `vendite.fn_prezzi_legame_oltre_la_fine` (fra i «Lettori») e la colonna
+  `catalogo.articoli_componenti.esposizione_in_fattura` («Campo di struttura: non cambia (…block_modifica_struttura)»).
+  Nei corpi non c'è (`prosrc`; `fn_prezzi_legame_oltre_la_fine` è `BEGIN ATOMIC`, e non la chiama). Le note dei CSV
+  e del registro la citano al passato, e vanno bene. La verifica le aveva viste prima dell'apply e scartate come doc
+  da rigenerare, senza guardare da dove venivano. Si corregge col `-50`, un changeSet di soli `COMMENT` sui quattro
+  oggetti. ✅ Scritto il 2026-12-08 (Tid): `20_code/catalogo/20261207-50`, cambia la sola frase che la nominava, il
+  rollback è il testo vivo. Applicato su dbdev il 2026-12-08: nessun `COMMENT` vivo nomina più la funzione, e la
+  doc rigenerata la cita solo nella storia delle pagine `manual/`. Lato BE, un commento in `backend/scripts/tests/smoke-test-catalogo-phase3.sh` (riga 231)
+  nomina la funzione: entra nella richiesta del §11.6.
+
 ## 12. I debiti dichiarati dei giri chiusi (raccolti il 2026-12-08)
 
 Sono rimasti nei paragrafi dei giri chiusi, ora nell'archivio
@@ -780,8 +981,8 @@ auto-generata, rigenerata il 2026-12-07.
 * **Il prefisso accorciato su nove tabelle** (§9.3, decisione di Tid del 2026-12-06): `offerte_eccezioni`,
   `prevrighe_comp`, `ordrighe_comp`, `ddtrighe_comp`, `contrighe_comp`, `uom_conversioni`, `tfhe`, `listrighe_comp`,
   `stiva_movimenti`. Lì il prefisso ordina **dopo** il nome intero, quindi non cambia chi parla sull'immutabilità.
-  Prendono il nome intero quando un cantiere riapre i loro trigger. ⚠️ Il giro 4 tocca le conversioni di unità
-  (§11.2, n. 10 e 11): `uom_conversioni` si valuta lì.
+  Prendono il nome intero quando un cantiere riapre i loro trigger. ✅ `uom_conversioni` è chiuso il 2026-12-08 dal
+  giro 4b (`-47`, `trg_unita_misura_conversioni_a10_guard_tipo_ins_upd`); restano le altre otto.
 * **D-IM-7, DELETE_BLOCK resta in `a10`** (§9.3): eccezione dichiarata. Si sposta quando un cantiere riapre
   l'automazione.
 * **Due commenti `--` con un nome di trigger vecchio** (§9.6), in `anagrafiche.trgfn_efba_guard_storia_emittente`

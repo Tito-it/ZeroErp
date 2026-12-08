@@ -1,0 +1,100 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I GUARD DI VALORE DI config.parameters IN a10, LA FORMA PRIMA DELL'ESISTENZA
+#   trg_parameters_a07_guard_tipo_valore_ins_upd
+#     -> trg_parameters_a10_guard_tipo_valore_ins_upd
+#   trg_parameters_a10_fk_surrogate_dispatch_ins_upd
+#     -> trg_parameters_a10_guard_valore_esiste_ins_upd
+#   La forma del valore e la sua esistenza nel catalogo che il codice indica
+#   sono due giudizi di valore: la fase e' a10, e una fase a07 non e' nella
+#   norma (linee-guida-trigger, «una fase nuova non si inventa»). Dentro a10
+#   l'ordine lo dice l'alfabeto: la forma (guard_tipo_valore) parla prima
+#   dell'esistenza (guard_valore_esiste), come oggi: un valore che non ha la
+#   forma del tipo non e' un codice da cercare (Q-G4-6 c). Su questa tabella
+#   gira anche trg_parameters_a10_guard_ammette_override_upd, che giudica
+#   un'altra colonna: ordina prima, e non cambia esito.
+#   Su config.parameters non c'e' una a09 (nessun padre): nessun difetto, solo
+#   la fase. Le funzioni non cambiano; cambia il COMMENT del guard della forma,
+#   che diceva la fase.
+#   ⛔ Si rimonta per funzione: i nomi storici si tolgono. I due trigger sono
+#   scritti a mano, non nascono dal ci_apply (§11.5 non si applica).
+#   brief-db-immutabilita-parla-per-prima §11 (giro 4b, punti 15-17).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/config/20261207-45-remount-trg-parameters-guard-valore-a10-mctit.yaml
+
+  - changeSet:
+      id: 20261207-45-remount-trg-parameters-guard-valore-a10
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        config.parameters: il guard della forma del valore e quello della sua esistenza in a10, la forma prima.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_parameters_a07_guard_tipo_valore_ins_upd ON config.parameters;
+              DROP TRIGGER IF EXISTS trg_parameters_a10_guard_tipo_valore_ins_upd ON config.parameters;
+              DROP TRIGGER IF EXISTS trg_parameters_a10_fk_surrogate_dispatch_ins_upd ON config.parameters;
+              DROP TRIGGER IF EXISTS trg_parameters_a10_guard_valore_esiste_ins_upd ON config.parameters;
+
+              CREATE TRIGGER trg_parameters_a10_guard_tipo_valore_ins_upd
+                  BEFORE INSERT OR UPDATE OF default_value, tipo_valore ON config.parameters
+                  FOR EACH ROW
+                  EXECUTE FUNCTION config.trgfn_parameters_guard_tipo_valore();
+
+              COMMENT ON TRIGGER trg_parameters_a10_guard_tipo_valore_ins_upd ON config.parameters IS
+                'Il default ha la forma del tipo del parametro, e il cambio di tipo non lascia override fuori forma '
+                '(config.trgfn_parameters_guard_tipo_valore). Parla prima dell''esistenza del valore.';
+
+              CREATE TRIGGER trg_parameters_a10_guard_valore_esiste_ins_upd
+                  BEFORE INSERT OR UPDATE OF code, default_value ON config.parameters
+                  FOR EACH ROW
+                  EXECUTE FUNCTION config.trgfn_parameters_fk_surrogate_dispatch();
+
+              COMMENT ON TRIGGER trg_parameters_a10_guard_valore_esiste_ins_upd ON config.parameters IS
+                'Dispatcher framework FK-surrogata: il valore esiste nel catalogo che il codice indica. Filtro dinamico via '
+                'config.parameter_fk_surrogate (no clausola WHEN). Parla dopo la forma del valore.';
+
+              COMMENT ON FUNCTION config.trgfn_parameters_guard_tipo_valore() IS
+                'Guard di config.parameters (a10, BEFORE INSERT OR UPDATE OF default_value, tipo_valore): default_value deve avere la '
+                'forma di tipo_valore (script.fn_valore_parametro_non_conforme), altrimenti E_PARAMETER_VALORE_NON_CONFORME. Quando '
+                'cambia il tipo, anche ogni override esistente del parametro, acceso o spento, deve averne la forma, altrimenti '
+                'E_PARAMETER_OVERRIDE_NON_CONFORME_AL_TIPO (CONFLITTO_STATO). Parla prima del dispatcher FK-surrogata '
+                '(trg_parameters_a10_guard_valore_esiste_ins_upd, stessa fase, nome maggiore): prima la forma, poi l''esistenza nel '
+                'catalogo. Il campo da correggere esce sul canale COLUMN (chiave ''campo'' del contesto: default_value, o tipo_valore '
+                'sul cambio di tipo). Gemello: config.trgfn_parameter_overrides_guard_tipo_valore.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER trg_parameters_a10_guard_tipo_valore_ins_upd ON config.parameters;
+              DROP TRIGGER trg_parameters_a10_guard_valore_esiste_ins_upd ON config.parameters;
+
+              CREATE TRIGGER trg_parameters_a07_guard_tipo_valore_ins_upd
+                  BEFORE INSERT OR UPDATE OF default_value, tipo_valore ON config.parameters
+                  FOR EACH ROW
+                  EXECUTE FUNCTION config.trgfn_parameters_guard_tipo_valore();
+
+              CREATE TRIGGER trg_parameters_a10_fk_surrogate_dispatch_ins_upd
+                  BEFORE INSERT OR UPDATE OF code, default_value ON config.parameters
+                  FOR EACH ROW
+                  EXECUTE FUNCTION config.trgfn_parameters_fk_surrogate_dispatch();
+
+              COMMENT ON TRIGGER trg_parameters_a10_fk_surrogate_dispatch_ins_upd ON config.parameters IS
+                'Dispatcher framework FK-surrogata. Filtro dinamico via config.parameter_fk_surrogate (no clausola WHEN).';
+
+              COMMENT ON FUNCTION config.trgfn_parameters_guard_tipo_valore() IS
+                'Guard di config.parameters (a07, BEFORE INSERT OR UPDATE OF default_value, tipo_valore): default_value deve avere la forma di tipo_valore (script.fn_valore_parametro_non_conforme), altrimenti E_PARAMETER_VALORE_NON_CONFORME. Quando cambia il tipo, anche ogni override esistente del parametro, acceso o spento, deve averne la forma, altrimenti E_PARAMETER_OVERRIDE_NON_CONFORME_AL_TIPO (CONFLITTO_STATO). Parla prima del dispatcher FK-surrogata (a10): prima la forma, poi l''esistenza nel catalogo. Il campo da correggere esce sul canale COLUMN (chiave ''campo'' del contesto: default_value, o tipo_valore sul cambio di tipo; fino al 2026-11-01 stava sotto ''field'' e non arrivava). Gemello: config.trgfn_parameter_overrides_guard_tipo_valore. Brief: brief-db-liste-datatable-grezze-secondo-giro (D-5).';

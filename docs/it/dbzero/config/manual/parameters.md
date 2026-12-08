@@ -1,6 +1,6 @@
 ## 📚 Documentazione Concettuale – Tabella `config.parameters`  
 
-> **Ultimo aggiornamento**: 9 novembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 
 > 👀 **Vedi anche**  
 >
@@ -72,8 +72,10 @@ Il database la fa rispettare quando si scrive:
 
 * qui, il default (`E_PARAMETER_VALORE_NON_CONFORME`); cambiando il tipo, anche ogni override
   esistente, acceso o spento (`E_PARAMETER_OVERRIDE_NON_CONFORME_AL_TIPO`). Trigger
-  `trg_parameters_a07_guard_tipo_valore_ins_upd`,
-  [la funzione](/dbzero/config/funzioni/trgfn_parameters_guard_tipo_valore);
+  `trg_parameters_a10_guard_tipo_valore_ins_upd`,
+  [la funzione](/dbzero/config/funzioni/trgfn_parameters_guard_tipo_valore): un giudizio di valore, in
+  `a10`, che parla prima dell'esistenza del valore nel catalogo che il codice indica
+  (`trg_parameters_a10_guard_valore_esiste_ins_upd`, il dispatcher FK-surrogata);
 * su `config.parameter_overrides`, il valore dell'override
   ([la funzione](/dbzero/config/funzioni/trgfn_parameter_overrides_guard_tipo_valore)).
 

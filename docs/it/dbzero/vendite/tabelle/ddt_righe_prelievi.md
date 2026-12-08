@@ -1,8 +1,9 @@
+{% include-markdown "it/dbzero/vendite/manual/ddt_righe_prelievi.md" %}
 # 📚 Tabella `ddt_righe_prelievi`
 
 > 📝 **Descrizione**
 >
-> I PRELIEVI di una riga di bolla: quanta merce esce da quale lotto, seriale e ubicazione (D-L3-b). La riga e' l'unita' commerciale, il prelievo quella fisica. E' la SORGENTE del movimento di magazzino (DDT_VENDITA_PRELIEVO, D-L3-d): un prelievo = uno scarico (due per la bolla di trasferimento, OUT e IN). Se la riga e' un kit con padre non gestito, a muoversi sono i componenti gestiti e il prelievo nomina il componente (D-L3-f). Per la merce semplice (niente lotto, seriale ne' ubicazioni) il prelievo lo crea da se' il verbo all'emissione. Si scrive solo in bozza (trgfn_ddt_righe_prelievi_guard), salvo ubicazione_arrivo_id di una bolla di trasferimento. Brief: brief-db-magazzino-lotto-3-scarico-da-ddt.
+> I prelievi di una riga di bolla: quanta merce esce, da quale lotto, con quale seriale, da quale ubicazione. La riga e' l'unita' commerciale (prezzo, IVA, legame all'ordine), il prelievo quella fisica: la stessa riga puo' uscire da piu' lotti senza spezzarsi. E' la sorgente del movimento di magazzino (DDT_VENDITA_PRELIEVO): un prelievo, uno scarico; due per la bolla di trasferimento, l'uscita e l'arrivo (ubicazione_arrivo_id). Si muove cio' che il magazzino gestisce, al livello piu' alto: senza componente l'articolo della riga; con ddt_riga_componente_id un componente gestito di un kit non gestito (vendite.trgfn_ddt_righe_prelievi_guard). Per la merce semplice (niente lotto, seriale ne' ubicazioni) il prelievo lo crea da se' il verbo dell'emissione (vendite.fn_cambia_stato_ddt). Si scrive, si cambia e si toglie solo con la bolla in bozza, salvo ubicazione_arrivo_id in EMESSO e SPEDITO (vendite.trgfn_doc_righe_lock_fuori_bozza); ddt_riga_id e ddt_riga_componente_id non cambiano mai: il prelievo si toglie e se ne scrive un altro (lucchetto delle colonne, dbops.automation_lock_columns, E_DDT_PRELIEVO_RIGA_IMMUTABILE).
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |
@@ -46,28 +47,28 @@
 ## 🚨 Trigger
 | Nome | Timing | Evento | Azione |
 |------|--------|--------|--------|
-| trg_ddt_righe_prelievi_a05_doc_bozza_ins_upd_dlt | BEFORE | INSERT | `EXECUTE FUNCTION vendite.trgfn_doc_righe_lock_fuori_bozza('DDT_VENDITA', 'ddt_riga_id', 'DRAFT', 'RIGA', 'ubicazione_arrivo_id', 'EMESSO,SPEDITO')` |
+| trg_ddt_righe_prelievi_a03_lock_columns_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_lock_columns('ddt_riga_componente_id', 'E_DDT_PRELIEVO_RIGA_IMMUTABILE', 'ddt_riga_id', 'E_DDT_PRELIEVO_RIGA_IMMUTABILE')` |
 | trg_ddt_righe_prelievi_a05_doc_bozza_ins_upd_dlt | BEFORE | DELETE | `EXECUTE FUNCTION vendite.trgfn_doc_righe_lock_fuori_bozza('DDT_VENDITA', 'ddt_riga_id', 'DRAFT', 'RIGA', 'ubicazione_arrivo_id', 'EMESSO,SPEDITO')` |
 | trg_ddt_righe_prelievi_a05_doc_bozza_ins_upd_dlt | BEFORE | UPDATE | `EXECUTE FUNCTION vendite.trgfn_doc_righe_lock_fuori_bozza('DDT_VENDITA', 'ddt_riga_id', 'DRAFT', 'RIGA', 'ubicazione_arrivo_id', 'EMESSO,SPEDITO')` |
-| trg_ddt_righe_prelievi_a05_guard_ins_upd_dlt | BEFORE | INSERT | `EXECUTE FUNCTION vendite.trgfn_ddt_righe_prelievi_guard()` |
-| trg_ddt_righe_prelievi_a05_guard_ins_upd_dlt | BEFORE | DELETE | `EXECUTE FUNCTION vendite.trgfn_ddt_righe_prelievi_guard()` |
-| trg_ddt_righe_prelievi_a05_guard_ins_upd_dlt | BEFORE | UPDATE | `EXECUTE FUNCTION vendite.trgfn_ddt_righe_prelievi_guard()` |
-| trg_ddt_righe_prelievi_a09_padri_esistenti_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
+| trg_ddt_righe_prelievi_a05_doc_bozza_ins_upd_dlt | BEFORE | INSERT | `EXECUTE FUNCTION vendite.trgfn_doc_righe_lock_fuori_bozza('DDT_VENDITA', 'ddt_riga_id', 'DRAFT', 'RIGA', 'ubicazione_arrivo_id', 'EMESSO,SPEDITO')` |
 | trg_ddt_righe_prelievi_a09_padri_esistenti_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
+| trg_ddt_righe_prelievi_a09_padri_esistenti_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
 | trg_ddt_righe_prelievi_a10_assets_require_attivo_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('magazzino', 'assets', 'attivo', 'asset_id', 'id')` |
 | trg_ddt_righe_prelievi_a10_assets_require_attivo_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('magazzino', 'assets', 'attivo', 'asset_id', 'id')` |
-| trg_ddt_righe_prelievi_a10_ddt_righe_componenti_require_93f6e8 | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('vendite', 'ddt_righe_componenti', 'attivo', 'ddt_riga_componente_id', 'id')` |
 | trg_ddt_righe_prelievi_a10_ddt_righe_componenti_require_93f6e8 | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('vendite', 'ddt_righe_componenti', 'attivo', 'ddt_riga_componente_id', 'id')` |
-| trg_ddt_righe_prelievi_a10_ddt_righe_require_attivo_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('vendite', 'ddt_righe', 'attivo', 'ddt_riga_id', 'id')` |
+| trg_ddt_righe_prelievi_a10_ddt_righe_componenti_require_93f6e8 | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('vendite', 'ddt_righe_componenti', 'attivo', 'ddt_riga_componente_id', 'id')` |
 | trg_ddt_righe_prelievi_a10_ddt_righe_require_attivo_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('vendite', 'ddt_righe', 'attivo', 'ddt_riga_id', 'id')` |
+| trg_ddt_righe_prelievi_a10_ddt_righe_require_attivo_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('vendite', 'ddt_righe', 'attivo', 'ddt_riga_id', 'id')` |
+| trg_ddt_righe_prelievi_a10_guard_kit_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION vendite.trgfn_ddt_righe_prelievi_guard()` |
+| trg_ddt_righe_prelievi_a10_guard_kit_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION vendite.trgfn_ddt_righe_prelievi_guard()` |
 | trg_ddt_righe_prelievi_a10_guard_rif_asset_emittente_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_guard_riferimento_stesso_emittente('ddt_riga', 'ddt_riga_id', 'asset', 'asset_id')` |
 | trg_ddt_righe_prelievi_a10_guard_rif_asset_emittente_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_guard_riferimento_stesso_emittente('ddt_riga', 'ddt_riga_id', 'asset', 'asset_id')` |
-| trg_ddt_righe_prelievi_a10_guard_rif_lotto_emittente_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_guard_riferimento_stesso_emittente('ddt_riga', 'ddt_riga_id', 'lotto_magazzino', 'lotto_id')` |
 | trg_ddt_righe_prelievi_a10_guard_rif_lotto_emittente_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_guard_riferimento_stesso_emittente('ddt_riga', 'ddt_riga_id', 'lotto_magazzino', 'lotto_id')` |
+| trg_ddt_righe_prelievi_a10_guard_rif_lotto_emittente_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_guard_riferimento_stesso_emittente('ddt_riga', 'ddt_riga_id', 'lotto_magazzino', 'lotto_id')` |
 | trg_ddt_righe_prelievi_a10_lotti_require_attivo_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('magazzino', 'lotti', 'attivo', 'lotto_id', 'id')` |
 | trg_ddt_righe_prelievi_a10_lotti_require_attivo_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('magazzino', 'lotti', 'attivo', 'lotto_id', 'id')` |
-| trg_ddt_righe_prelievi_a10_ubicazioni_require_attivo_ins_708662 | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('magazzino', 'ubicazioni', 'attivo', 'ubicazione_id', 'id')` |
 | trg_ddt_righe_prelievi_a10_ubicazioni_require_attivo_ins_708662 | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('magazzino', 'ubicazioni', 'attivo', 'ubicazione_id', 'id')` |
+| trg_ddt_righe_prelievi_a10_ubicazioni_require_attivo_ins_708662 | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('magazzino', 'ubicazioni', 'attivo', 'ubicazione_id', 'id')` |
 | trg_ddt_righe_prelievi_a10_ubicazioni_require_attivo_ins_b9ef73 | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('magazzino', 'ubicazioni', 'attivo', 'ubicazione_arrivo_id', 'id')` |
 | trg_ddt_righe_prelievi_a10_ubicazioni_require_attivo_ins_b9ef73 | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('magazzino', 'ubicazioni', 'attivo', 'ubicazione_arrivo_id', 'id')` |
 | trg_ddt_righe_prelievi_audit_data_user_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |

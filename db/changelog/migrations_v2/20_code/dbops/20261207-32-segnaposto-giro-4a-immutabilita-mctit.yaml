@@ -1,3 +1,0 @@
-# Segnaposto del range 20261207-12 … -32 (giro 4a, brief-db-immutabilita-parla-per-prima §11, Tid 2026-12-08).
-# Si sostituisce col changeSet vero; quelli che avanzano si tolgono a fine giro.
-databaseChangeLog: []

@@ -1,6 +1,6 @@
 # Guida Tecnica – API Commesse (DB layer)
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > Destinatari: sviluppatori backend e database di Zero ERP
 >
@@ -818,7 +818,7 @@ un consumo entra in commessa come **riga singola** (nessun fan-out).
 
 **BoM immutabile**: la struttura BoM non puo' essere modificata in place
 dopo essere stata pushata. Pattern admin: chiudi riga + duplica nuova
-versione (vedi [gestione-listini §5.3](/guide/gestione-listini#53-immutabilita-della-bom-pattern-chiudi-nuova-versione)).
+versione (vedi [La distinta dei kit](/guide/distinta-dei-kit#4-la-distinta-e-una-storia)).
 Garantisce che lo snapshot resti sempre ancorato alla struttura del momento.
 
 ### Gerarchia prezzo (riassunto)

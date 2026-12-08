@@ -1,6 +1,6 @@
 # Guida — Gestione Preventivi vendita
 
-> **Ultimo aggiornamento**: 9 novembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend/frontend, DBA.
 >
@@ -132,7 +132,8 @@ dello stesso tipo (un chilogrammo è mille grammi). Se il fattore di un articolo
 tempo, un preventivo con una data passata usa quello che valeva in quel giorno. Se non c'è
 né l'una né l'altra, la riga **non si salva**: il messaggio dice quale conversione manca, e
 la si aggiunge in anagrafica articoli. Se si cambia l'unità di una riga già scritta, il
-fattore si ricalcola per l'unità nuova.
+fattore si ricalcola per l'unità nuova. Come si cercano i fattori, e perché una conversione si chiude
+invece di correggerla, lo dice la guida [Le unità di misura](/guide/unita-di-misura).
 
 Le unità operative dell'articolo possono anche limitare la quantità: solo numeri interi, un
 numero massimo di decimali, o multipli di un passo (per esempio mezzo metro).

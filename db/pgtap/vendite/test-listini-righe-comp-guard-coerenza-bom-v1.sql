@@ -273,7 +273,8 @@ END;
 -- Guard 4 verifica padre.is_composito=TRUE, ma una riga listino esige una
 -- BoM attiva (Guard 1) e il catalogo impedisce di rendere non-composito
 -- un padre con BoM attiva (trgfn_articoli_guard_flags_struttura_bom_attiva
--- -> E_BOM_MODIFICA_VIETATA). Canarino: se il blocco sparisse, Guard 4
+-- -> E_ARTICOLO_FLAG_FERMO_DALLA_DISTINTA dal 2026-12-08; prima
+-- E_BOM_MODIFICA_VIETATA). Canarino: se il blocco sparisse, Guard 4
 -- diventerebbe raggiungibile e questo test virerebbe rosso.
 -- =========================================================
 SELECT CASE

@@ -86,7 +86,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION config.trgfn_parameters_guard_tipo_valore()
-IS 'Guard di config.parameters (a07, BEFORE INSERT OR UPDATE OF default_value, tipo_valore): default_value deve avere la forma di tipo_valore (script.fn_valore_parametro_non_conforme), altrimenti E_PARAMETER_VALORE_NON_CONFORME. Quando cambia il tipo, anche ogni override esistente del parametro, acceso o spento, deve averne la forma, altrimenti E_PARAMETER_OVERRIDE_NON_CONFORME_AL_TIPO (CONFLITTO_STATO). Parla prima del dispatcher FK-surrogata (a10): prima la forma, poi l''esistenza nel catalogo. Il campo da correggere esce sul canale COLUMN (chiave ''campo'' del contesto: default_value, o tipo_valore sul cambio di tipo; fino al 2026-11-01 stava sotto ''field'' e non arrivava). Gemello: config.trgfn_parameter_overrides_guard_tipo_valore. Brief: brief-db-liste-datatable-grezze-secondo-giro (D-5).';
+IS 'Guard di config.parameters (a10, BEFORE INSERT OR UPDATE OF default_value, tipo_valore): default_value deve avere la forma di tipo_valore (script.fn_valore_parametro_non_conforme), altrimenti E_PARAMETER_VALORE_NON_CONFORME. Quando cambia il tipo, anche ogni override esistente del parametro, acceso o spento, deve averne la forma, altrimenti E_PARAMETER_OVERRIDE_NON_CONFORME_AL_TIPO (CONFLITTO_STATO). Parla prima del dispatcher FK-surrogata (trg_parameters_a10_guard_valore_esiste_ins_upd, stessa fase, nome maggiore): prima la forma, poi l''esistenza nel catalogo. Il campo da correggere esce sul canale COLUMN (chiave ''campo'' del contesto: default_value, o tipo_valore sul cambio di tipo). Gemello: config.trgfn_parameter_overrides_guard_tipo_valore.';
 ```
 
 </div>

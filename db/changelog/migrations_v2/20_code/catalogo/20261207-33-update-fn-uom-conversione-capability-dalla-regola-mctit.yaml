@@ -1,0 +1,136 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA CAPABILITY DELLE CONVERSIONI LEGGE LA REGOLA DELLA CHIUSURA
+#   catalogo.fn_uom_conversione_capability(valido_dal, valido_al)
+#   La chiusura (puo_chiudersi, data_min_chiusura, data_default_chiusura,
+#   motivo UOM_STORIA_CHIUSA) la dice ora script.fn_storia_datata_chiusura
+#   (-32), la stessa che leggono i guard della distinta. Qui resta la regola
+#   propria delle conversioni: spegnere, riaccendere e cancellare solo una
+#   conversione che non e' ancora in vigore.
+#   Stessa firma, stesse colonne, stessi valori: il BE la legge
+#   (apps/catalogo/db/catalogo_uom_repository.py) e non cambia niente.
+#   Corpo di partenza: il vivo di dbdev (pg_get_functiondef), il 2026-12-08.
+#   brief-db-immutabilita-parla-per-prima §11 (giro 4b, Q-G4-2 a).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/catalogo/20261207-33-update-fn-uom-conversione-capability-dalla-regola-mctit.yaml
+
+  - changeSet:
+      id: 20261207-33-update-fn-uom-conversione-capability-dalla-regola
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        catalogo.fn_uom_conversione_capability legge la chiusura da script.fn_storia_datata_chiusura.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: 1
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc
+               WHERE oid = to_regprocedure('script.fn_storia_datata_chiusura(date,date,date)')
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION catalogo.fn_uom_conversione_capability(
+                  -- tipo esplicito: le date di una riga di due tabelle (la mappatura e la
+                  -- conversione generale); ancorarle a una sola direbbe il falso.
+                  p_valido_dal date,
+                  p_valido_al  date)
+               -- tipi espliciti: esiti calcolati (flag e motivi), e date proposte
+               -- per una riga di due tabelle, nessuna colonna di cui siano il riflesso.
+               RETURNS TABLE(
+                  puo_eliminarsi         boolean,
+                  puo_cambiare_attivo    boolean,
+                  puo_chiudersi          boolean,
+                  data_min_chiusura      date,
+                  data_default_chiusura  date,
+                  motivo_non_eliminabile text,
+                  motivo_non_chiudibile  text)
+               LANGUAGE sql
+               STABLE
+               SECURITY INVOKER
+              BEGIN ATOMIC
+                  SELECT NOT s.in_vigore,
+                         NOT s.in_vigore,
+                         c.chiudibile,
+                         c.data_min_chiusura,
+                         c.data_default_chiusura,
+                         CASE WHEN s.in_vigore THEN 'UOM_STORIA_IN_VIGORE' END,
+                         CASE WHEN NOT c.chiudibile THEN 'UOM_STORIA_CHIUSA' END
+                    FROM (SELECT o.oggi,
+                                 COALESCE(p_valido_dal, '-infinity'::date) < o.oggi AS in_vigore
+                            FROM (SELECT script.fn_data_operativa() AS oggi) o) s
+                   CROSS JOIN LATERAL script.fn_storia_datata_chiusura(p_valido_dal, p_valido_al, s.oggi) c;
+              END
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION catalogo.fn_uom_conversione_capability(date, date) IS
+                'Che cosa si puo'' fare oggi su una conversione versionata, dalle sue date: una mappatura di un articolo '
+                '(catalogo.articoli_uom_operativa) o una conversione generale (catalogo.unita_misura_conversioni). Una riga. '
+                'p_valido_dal NULL vuol dire «da sempre». In vigore = comincia prima di oggi (ha giorni passati). '
+                'puo_eliminarsi e puo_cambiare_attivo (spegnere o riaccendere): solo se non e'' in vigore, altrimenti '
+                'motivo_non_eliminabile UOM_STORIA_IN_VIGORE. La chiusura la dice script.fn_storia_datata_chiusura, la regola '
+                'comune con la distinta: puo_chiudersi se la fine e'' vuota o non ancora passata, altrimenti '
+                'motivo_non_chiudibile UOM_STORIA_CHIUSA; data_min_chiusura la piu'' tarda fra l''inizio e ieri, '
+                'data_default_chiusura la piu'' tarda fra l''inizio e oggi, vuote se non si chiude. Il giorno e'' '
+                'script.fn_data_operativa. Lo stesso giudizio lo danno i guard (catalogo.trgfn_uom_guard_storia per la '
+                'cancellazione, l''attivo e la fine passata; catalogo.trgfn_uom_guard_chiusura per la fine retroattiva) e lo '
+                'pubblicano le viste catalogo.vw_articoli_uom_operativa_dettaglio e catalogo.vw_unita_misura_conversioni_dettaglio. '
+                'Le colonne che fanno la conversione (unita'', articolo, fattore, inizio) non si cambiano mai: le blocca '
+                'script.trgfn_lock_columns, e il form le legge da dbops.vw_non_editable_fields. La riga dell''unita'' base non '
+                'e'' affare suo. SECURITY INVOKER.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION catalogo.fn_uom_conversione_capability(
+                  p_valido_dal date,
+                  p_valido_al  date)
+               RETURNS TABLE(
+                  puo_eliminarsi         boolean,
+                  puo_cambiare_attivo    boolean,
+                  puo_chiudersi          boolean,
+                  data_min_chiusura      date,
+                  data_default_chiusura  date,
+                  motivo_non_eliminabile text,
+                  motivo_non_chiudibile  text)
+               LANGUAGE sql
+               STABLE
+               SECURITY INVOKER
+              BEGIN ATOMIC
+                  SELECT NOT s.in_vigore,
+                         NOT s.in_vigore,
+                         s.chiudibile,
+                         CASE WHEN s.chiudibile THEN GREATEST(s.dal, s.oggi - 1) END,
+                         CASE WHEN s.chiudibile THEN GREATEST(s.dal, s.oggi) END,
+                         CASE WHEN s.in_vigore THEN 'UOM_STORIA_IN_VIGORE' END,
+                         CASE WHEN NOT s.chiudibile THEN 'UOM_STORIA_CHIUSA' END
+                    FROM (SELECT o.oggi,
+                                 COALESCE(p_valido_dal, '-infinity'::date) AS dal,
+                                 COALESCE(p_valido_dal, '-infinity'::date) < o.oggi AS in_vigore,
+                                 (p_valido_al IS NULL OR p_valido_al >= o.oggi) AS chiudibile
+                            FROM (SELECT script.fn_data_operativa() AS oggi) o) s;
+              END
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION catalogo.fn_uom_conversione_capability(date, date) IS
+                'Che cosa si puo'' fare oggi su una conversione versionata, dalle sue date: una mappatura di un articolo (catalogo.articoli_uom_operativa) o una conversione generale (catalogo.unita_misura_conversioni). Una riga. p_valido_dal NULL vuol dire «da sempre». In vigore = comincia prima di oggi (ha giorni passati). puo_eliminarsi e puo_cambiare_attivo (spegnere o riaccendere): solo se non e'' in vigore, altrimenti motivo_non_eliminabile UOM_STORIA_IN_VIGORE. puo_chiudersi: la fine e'' vuota o non ancora passata (oggi o dopo), altrimenti motivo_non_chiudibile UOM_STORIA_CHIUSA. data_min_chiusura: la prima fine ammessa, la piu'' tarda fra l''inizio e ieri; data_default_chiusura: la piu'' tarda fra l''inizio e oggi; vuote se non si chiude. Il giorno e'' script.fn_data_operativa. Sono le regole 2 e 3 di catalogo.trgfn_uom_guard_storia, che la legge: lo stesso giudizio per il guard e per le viste catalogo.vw_articoli_uom_operativa_dettaglio e catalogo.vw_unita_misura_conversioni_dettaglio. Le colonne che fanno la conversione (unita'', articolo, fattore, inizio) non si cambiano mai: le blocca script.trgfn_lock_columns, e il form le legge da dbops.vw_non_editable_fields. La riga dell''unita'' base non e'' affare suo. SECURITY INVOKER.';
