@@ -1,7 +1,21 @@
 # Analisi Critiche v2 — Orchestrator Django ClienteService
 
+> ⚠️ **Superato e archiviato il 2026-12-08 (Tid). Non è un piano da eseguire.**
+>
+> * La creazione del cliente non è un orchestratore Python con le `INSERT` nel repository, come qui
+>   sotto: è un verbo del DB, `anagrafiche.fn_crea_cliente` (dal 2026-10-18), chiamato da
+>   `ClientiRepository.crea_cliente` e da `ClientiService.crea_cliente`; l'endpoint è
+>   `POST /api/v1/anagrafiche/clienti/`. Il piano di marzo andava contro il DB-first. Le regole:
+>   guida [Generazione di un cliente](../../../guide/generazione-cliente.md).
+> * `CreaClienteParams` (DJ-02) non esiste e non serve.
+> * **Subentro e disdetta dall'applicazione** (DJ-05, DJ-06, DJ-08, DJ-09, DJ-11) sono l'unico
+>   residuo: stanno, sul modello di oggi, al §1 di
+>   [clienti-temi-aperti](../../work-in-progress/clienti-temi-aperti.md).
+> * «`fn_disdetta_cliente` accetta solo lo stato `AT`» non vale più: da quale stato si chiude lo
+>   dice il grafo `config.transizioni_stati_cliente` (2026-10-14).
+
 **Data**: 2026-03-18
-**Stato**: APERTO
+**Stato**: ~~APERTO~~ superato (2026-12-08)
 **Prerequisiti completati**: Analisi + DB (guard, disdetta, doc) tutti RISOLTI
 **Documento principale**: `docs/it/dev/work-done/2026/analisi-critiche-modello-clienti-utilities-catasto.md`
 
