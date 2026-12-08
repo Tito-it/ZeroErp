@@ -1227,7 +1227,9 @@ class PreventiviRepository(
         sql = """
             SELECT
                 s.riga_id,
-                s.riga_ordine,
+                -- `riga_nr` dal 2026-12-08 (era `riga_ordine`, colonna
+                -- `ordine` ritirata): la posizione la assegna il DB.
+                s.riga_nr,
                 s.riga_descrizione,
                 s.articolo_id,
                 a.codice            AS articolo_codice,
@@ -1246,7 +1248,7 @@ class PreventiviRepository(
               LEFT JOIN catalogo.articoli a      ON a.id  = s.articolo_id
               LEFT JOIN catalogo.unita_misura um ON um.id = s.uom_operativa_id
              WHERE s.preventivo_id = %s
-             ORDER BY s.riga_ordine NULLS LAST, s.riga_id
+             ORDER BY s.riga_nr, s.riga_id
         """
         with connection.cursor() as cursor:
             cursor.execute(sql, [preventivo_id])
