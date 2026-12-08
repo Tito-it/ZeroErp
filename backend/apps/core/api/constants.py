@@ -35,6 +35,17 @@ DEFAULT_LIMIT = 25
 # liste non standard allo standard»). Il tetto resta `MAX_LIMIT`.
 DEFAULT_LIMIT_EVENTI = 100
 
+# Le righe di un AUTOCOMPLETE geografico (comuni, stradario): un contratto suo,
+# piu' corto di una pagina, con un tetto suo. Le leggono le ricerche
+# dell'operatore (`views_lookup`) e quelle del modulo anonimo d'iscrizione
+# (`views_iscrizione`): fino al 2026-12-08 i numeri erano scritti in tutte e due,
+# e lo stradario dell'operatore riportava un `limit` troppo alto al tetto in
+# silenzio mentre quello dell'iscrizione rispondeva 400. Oltre il tetto e' un
+# 400 per tutte (api.md §Paginazione).
+LOOKUP_COMUNI_LIMIT = 20
+LOOKUP_STRADARIO_LIMIT = 30
+LOOKUP_MAX_LIMIT = 100
+
 # Tetto di righe per PAGINA di lista. L'export non e' una pagina: ha il suo
 # (`EXPORT_MAX_ROWS`) e lo passa esplicitamente.
 MAX_LIMIT = 200

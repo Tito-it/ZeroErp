@@ -424,6 +424,13 @@
   max-width: 100%;
 }
 
+/* Un modulo lungo a due colonne (l'iscrizione da se', `IscrizioneView`): i form
+   dell'operatore, piu' larghi di una card di accesso. */
+.login-card.login-card--modulo {
+  width: min(56rem, 100%);
+  text-align: left;
+}
+
 /* ── «Sicurezza dell'accesso» (SicurezzaView): il secondo fattore ───────────
    Il QR su fondo bianco anche in tema scuro: le app di autenticazione lo
    leggono come lo stampa `segno`, nero su bianco. */

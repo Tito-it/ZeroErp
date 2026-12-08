@@ -6,7 +6,7 @@
 
 import { reactive, ref, computed, watch } from 'vue'
 import { useIndirizzoDuplicato } from './useIndirizzoDuplicato'
-import { lookupCodiciPostaliByComune } from '../api/anagrafiche'
+import { useFonteLetture } from './fonteLetture'
 
 // Scopo: Estrae i campi civico normalizzati da un oggetto (form reattivo o snapshot).
 // Condiviso da: buildIndirizzoPayload, IndirizzoDrawer (edit), useIndirizzoSoggettoForm.
@@ -64,6 +64,9 @@ export function useIndirizzoBase() {
   let capVersion = 0
   let _restoring = false  // Sopprime reset CAP durante restore
 
+  // I CAP dalla fonte di chi ospita il form (BB `fonteLetture`).
+  const fonte = useFonteLetture()
+
   // Check duplicato indirizzo
   const { indirizzoWarnings, existingDettaglioId, checkDuplicato, resetWarnings } = useIndirizzoDuplicato()
 
@@ -76,7 +79,7 @@ export function useIndirizzoBase() {
       const v = ++capVersion
       loadingCap.value = true
       try {
-        const res = await lookupCodiciPostaliByComune(id)
+        const res = await fonte.lookupCodiciPostaliByComune(id)
         if (v !== capVersion) return
         capOptions.value = res.data.data.results
         if (capOptions.value.length === 1) {
@@ -192,7 +195,7 @@ export function useIndirizzoBase() {
     if (form.comune_id) {
       const v = ++capVersion
       loadingCap.value = true
-      lookupCodiciPostaliByComune(form.comune_id).then(res => {
+      fonte.lookupCodiciPostaliByComune(form.comune_id).then(res => {
         if (v !== capVersion) return
         capOptions.value = res.data.data.results
       }).finally(() => {

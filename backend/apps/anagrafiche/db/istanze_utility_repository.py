@@ -111,6 +111,7 @@ _LOOKUP_SELECT_COLUMNS = """
     iu.soggetto_id,
     s.ragione_sociale_completa,
     s.id_fiscale_univoco_cf_piva AS id_fiscale,
+    s.da_verificare,
     iu.indirizzo_dettaglio_id,
     vid.indirizzo_normalizzato AS indirizzo_display,
     iu.pdp_id,

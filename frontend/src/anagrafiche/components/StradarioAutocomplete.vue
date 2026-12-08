@@ -5,7 +5,7 @@
 
 import { computed } from 'vue'
 import AutoComplete from 'primevue/autocomplete'
-import { searchStradario } from '../../core/apiCore'
+import { useFonteLetture } from '../composables/fonteLetture'
 import { useServerAutocomplete } from '../../core/composables/useServerAutocomplete'
 import { useI18n } from 'vue-i18n'
 
@@ -19,8 +19,11 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue'])
 
+// Le letture dalla fonte di chi ospita il form (BB `fonteLetture`): le API
+// dell'operatore, o quelle anonime della pagina d'iscrizione.
+const fonte = useFonteLetture()
 const { suggestions, loading, noResults, clearNoResults, onSearch } = useServerAutocomplete(
-  (query) => searchStradario(props.comuneId, query),
+  (query) => fonte.searchStradario(props.comuneId, query),
   { minLength: 2, debounceMs: 300 }
 )
 

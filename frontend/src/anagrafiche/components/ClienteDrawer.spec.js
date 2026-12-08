@@ -29,6 +29,8 @@
 //  9. il DB rifiuta termine o modalita' di pagamento: la tendina si accende
 // 10. dopo il Salva il padre riapre in modifica col drawer aperto: il dettaglio
 //     si legge e il form lo mostra (prima restava il form della creazione)
+// 11. creato su un soggetto da verificare: il drawer propone la verifica (punto
+//     7 di brief-db-accessi-area-clienti); su un soggetto verificato no
 // ------------------------------------------------------------
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -41,6 +43,17 @@ const lookupUtility = vi.fn()
 const formDefaults = vi.fn()
 const systemError = vi.fn()
 const fetchDetail = vi.fn()
+const chiediVerifica = vi.fn()
+// Il gesto della verifica ha il suo spec (`useVerificaSoggetto.spec`): qui si
+// prova solo che il drawer lo proponga.
+vi.mock('../composables/useVerificaSoggetto', async () => {
+  const { ref: r } = await import('vue')
+  return {
+    useVerificaSoggetto: () => ({
+      puoVerificare: r(true), loading: r(false), chiediVerifica: (...a) => chiediVerifica(...a),
+    }),
+  }
+})
 vi.mock('../stores/clienti', () => ({
   useClientiStore: () => ({
     fetchDetail: (...a) => fetchDetail(...a), update: vi.fn(), create: (...a) => create(...a),
@@ -156,8 +169,8 @@ async function apriInCreazione() {
   return w
 }
 
-async function scegliSoggettoECategoria(w) {
-  w.findComponent(ResolverFinto).vm.$emit('soggetto-selezionato', { id: 'u-1', ragione_sociale: 'Rossi srl' })
+async function scegliSoggettoECategoria(w, soggetto = { id: 'u-1', ragione_sociale: 'Rossi srl' }) {
+  w.findComponent(ResolverFinto).vm.$emit('soggetto-selezionato', soggetto)
   await flushPromises()
   w.findAllComponents(LookupSelectFinta)
     .find((s) => s.props('rel') === 'anagrafiche.categorie_clienti')
@@ -178,6 +191,23 @@ describe('ClienteDrawer — creazione dal soggetto (D-BE-T13-5)', () => {
     formDefaults.mockReset().mockResolvedValue({ data: { data: { garanzia_tipo: 'F' } } })
     systemError.mockReset()
     fetchDetail.mockReset()
+    chiediVerifica.mockReset()
+  })
+
+  it('11. creato su un soggetto da verificare: propone la verifica', async () => {
+    const w = await apriInCreazione()
+    await scegliSoggettoECategoria(w, { id: 'u-2', ragione_sociale: 'Bianchi', da_verificare: true })
+    await salva(w)
+    expect(chiediVerifica).toHaveBeenCalledTimes(1)
+    const [soggettoId, { messaggio }] = chiediVerifica.mock.calls[0]
+    expect(soggettoId).toBe('u-2')
+    expect(messaggio).toBeTruthy()
+
+    const w2 = await apriInCreazione()
+    chiediVerifica.mockReset()
+    await scegliSoggettoECategoria(w2)
+    await salva(w2)
+    expect(chiediVerifica).not.toHaveBeenCalled()
   })
 
   it('si vede la sola ricerca; scelto il soggetto il drawer si apre', async () => {

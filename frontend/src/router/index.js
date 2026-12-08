@@ -112,6 +112,21 @@ const routes = [
     component: () => import('../portale/views/AttivazionePortaleView.vue'),
     meta: { public: true }
   },
+  // L'iscrizione da se' del cliente (brief-db-accessi-area-clienti §5.15.16
+  // A): la domanda dalla porta di un'azienda, e il link dell'email che la
+  // conferma. Pubbliche: chi si iscrive non ha ancora un accesso.
+  {
+    path: '/iscrizione',
+    name: 'iscrizione',
+    component: () => import('../anagrafiche/views/IscrizioneView.vue'),
+    meta: { public: true }
+  },
+  {
+    path: '/iscrizione/:token',
+    name: 'iscrizione-link',
+    component: () => import('../anagrafiche/views/IscrizioneLinkView.vue'),
+    meta: { public: true }
+  },
   // B1 §13.7: pagina attivazione account shop customer.
   // Branching INVITO (form password) vs CROSS (one-click) deciso
   // dal BE via /shop/attivazione/validate/<token>/. Pubblica (no JWT)

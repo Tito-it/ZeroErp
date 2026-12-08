@@ -1,8 +1,8 @@
 # Brief DB — Gli accessi e l'area clienti: la porta dell'azienda, l'iscrizione da sé, la veste cliente unica
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-07
+## ⏭️ Chi riparte — aggiornato al 2026-12-08
 
-**Riparte: il team BE/FE sulla richiesta consolidata (§5.15.16)**, blocco C (inviti e token): C13, C12 e C11 (BE e FE, Q-FE-C11-1 e -2 decise) fatti il 2026-12-07 (da committare); poi B6-B10; in parallelo la sessione DB sul calcolo del codice fiscale (§5.15.17, passo 8-bis). L9 è applicato, verde e committato il 2026-12-07 (`6201410a9`); arrivato al BE lo stesso giorno, che ha fatto D15 (la congruenza), rigenerato le policy coi ripieghi `E_ISCRIZIONE_*` e deciso Q-CR-7 (punto 14). ⚠️ Ciò che segue in questo paragrafo è la storia di L9, non chi riparte. `/verifica-db` di L9 fatta il 2026-12-07: un `COMMENT` di colonna rimasto indietro (`anagrafiche.iscrizioni.indirizzi`, ora in `20261207-07`) e il caso pgTAP del ruolo del soggetto nato (`test-iscrizione-percorsi-v1` 13). L9 è scritto e provato sullo scratch il 2026-12-07: i pgTAP dei casi che mancavano (P-1 … P-8), la nota di `E_TOKEN`, il «Vedi anche», la richiesta al team BE/FE consolidata (§5.15.16) e la correzione di F-18 (una società non poteva completare l'iscrizione; Q-L9-4 (a), `20261207-07`). Q-L9-1 … Q-L9-4 decise da Tid il 2026-12-07. L'analisi di L9 è fatta il 2026-12-07: tutti i codici del punto 9 sono a catalogo (resta la nota di `E_TOKEN`); dei casi pgTAP ne mancano otto (P-1 … P-8), fra cui la ricevuta vera rifiutata, che L3 dichiarava non provabile e che L8 ha reso costruibile; le guide sono coerenti; tre ritiri aspettano il BE (Q-L9-2). L8 è applicato su dbdev, verde col runner, con la doc auto-generata rifatta, e committato il 2026-12-07 (`6fc788e62`, §5.15.14, «L'apply»). Q-L8-15 decisa (a) da Tid il 2026-12-07 e costruita lo stesso giorno in `20261207-04`. `/verifica-db` fatta il 2026-12-07: due
+**Riparte: il team DB su R-B6-1 e R-B7-1 (i seed delle liste), poi il BE su B6 e le colonne del B7; B9, B8 e B7 senza le liste fatti dal BE/FE il 2026-12-08, non committati** (§5.15.16, «L'analisi BE/FE di B6-B10», 2026-12-08: Q-BE-B6-1, Q-BE-B8-1, Q-BE-B10-1 decise da Tid lo stesso giorno; B10 senza lavoro). Il blocco C (C13, C12, C11) è committato il 2026-12-08 (`0cc8bae3e`); in parallelo la sessione DB sul calcolo del codice fiscale (§5.15.17, passo 8-bis). L9 è applicato, verde e committato il 2026-12-07 (`6201410a9`); arrivato al BE lo stesso giorno, che ha fatto D15 (la congruenza), rigenerato le policy coi ripieghi `E_ISCRIZIONE_*` e deciso Q-CR-7 (punto 14). ⚠️ Ciò che segue in questo paragrafo è la storia di L9, non chi riparte. `/verifica-db` di L9 fatta il 2026-12-07: un `COMMENT` di colonna rimasto indietro (`anagrafiche.iscrizioni.indirizzi`, ora in `20261207-07`) e il caso pgTAP del ruolo del soggetto nato (`test-iscrizione-percorsi-v1` 13). L9 è scritto e provato sullo scratch il 2026-12-07: i pgTAP dei casi che mancavano (P-1 … P-8), la nota di `E_TOKEN`, il «Vedi anche», la richiesta al team BE/FE consolidata (§5.15.16) e la correzione di F-18 (una società non poteva completare l'iscrizione; Q-L9-4 (a), `20261207-07`). Q-L9-1 … Q-L9-4 decise da Tid il 2026-12-07. L'analisi di L9 è fatta il 2026-12-07: tutti i codici del punto 9 sono a catalogo (resta la nota di `E_TOKEN`); dei casi pgTAP ne mancano otto (P-1 … P-8), fra cui la ricevuta vera rifiutata, che L3 dichiarava non provabile e che L8 ha reso costruibile; le guide sono coerenti; tre ritiri aspettano il BE (Q-L9-2). L8 è applicato su dbdev, verde col runner, con la doc auto-generata rifatta, e committato il 2026-12-07 (`6fc788e62`, §5.15.14, «L'apply»). Q-L8-15 decisa (a) da Tid il 2026-12-07 e costruita lo stesso giorno in `20261207-04`. `/verifica-db` fatta il 2026-12-07: due
 difetti corretti nei file non applicati (il `BEGIN ATOMIC` di `-60` divideva il suo `sql:` col `COMMENT`; undici
 `COMMENT` vivi dei BB chiamati dal lotto restavano coi chiamanti di prima), un presidio adeguato
 (`dbops/test-character-n-v1`), una domanda di modello (Q-L8-15, il freno e la scadenza del registro), decisa (a). La costruzione di L8 è scritta:
@@ -43,7 +43,7 @@ a quei paragrafi vanno all'archivio.
 | ~~7-bis~~ | ~~Tid~~ | ~~Q-L9-1 … Q-L9-3; il via di L9~~: come proposto, 2026-12-07 | §5.15.15 | — |
 | ~~7-ter~~ | ~~Tid~~ | ~~Q-L9-4 (F-18)~~: (a), 2026-12-07; il numero: il prossimo libero, `20261207-07` | §5.15.15 | — |
 | ~~7-quater~~ | ~~sessione DB nuova~~, poi ~~Tid~~ | ~~`/verifica-db` di L9~~, 2026-12-07; ~~l'apply di `20261207-07` e del CSV, il runner, la doc auto-generata, il commit~~: `6201410a9`, 2026-12-07 | §5.15.15 | — |
-| 7-quinquies | team BE/FE | La richiesta consolidata: ~~le policy e i ripieghi `E_ISCRIZIONE_*`~~, ~~D15 la congruenza~~, ~~E19, E20~~ (già nel giro del 2026-12-06), ~~Q-CR-7~~ (Tid: l'email), 2026-12-07; ~~C13~~, ~~C12~~, ~~C11~~ (2026-12-07, da committare); poi B6-B10, A1-A5, il censimento F | §5.15.16 | — |
+| 7-quinquies | team BE/FE | La richiesta consolidata: ~~le policy e i ripieghi `E_ISCRIZIONE_*`~~, ~~D15 la congruenza~~, ~~E19, E20~~ (già nel giro del 2026-12-06), ~~Q-CR-7~~ (Tid: l'email), 2026-12-07; ~~C13~~, ~~C12~~, ~~C11~~ (committati il 2026-12-08, `0cc8bae3e`); ~~l'analisi di B6-B10~~ (2026-12-08); ~~le decisioni~~ (Tid, 2026-12-08); poi B9, B8, B7, B6, A1-A5, il censimento F | §5.15.16 | per B6 e le liste del B7: R-B6-1, R-B7-1 |
 | 8 | sessione DB | Il ritiro di `activate-shop` (BE) e la chiusura dell'`INSERT` dell'app; con Q-L9-2, la firma vecchia di `fn_invita_veste`, il ponte del JSON del token, l'`EXECUTE` dell'app su `fn_accendi_veste` | archivio §5.3.6, §5.15.15 | 7, il passaggio del BE e il via di Tid |
 | 8-bis | sessione DB | Il calcolo del codice fiscale (richiesta del BE, D15): il carattere di controllo in una funzione sua e il calcolo intero, coi pgTAP; poi il BE ritira `genera_cf_it` | §5.15.17 | — |
 | 9 | ~~Tid~~ | ~~S-T5-a: in quale giro~~: in L7, con Q-CR-2, 2026-12-06 | §5.7, §5.15.12 | — |
@@ -52,7 +52,7 @@ a quei paragrafi vanno all'archivio.
 **Decisioni aperte di Tid:** se coprire i clienti della veste per azienda in «Altri accessi» (un progressivo in più,
 `dbops.fn_pgtap_crea_cliente` col quarto parametro: archivio §5.13, «Il G6», in fondo); D-M6, che aspetta il cantiere
 del negozio ([analisi-modello-area-clienti](analisi-modello-area-clienti.md) §7).
-**Da committare:** C13, C12 e C11 del BE/FE (§5.15.16 punti 13, 12 e 11, 2026-12-07). ⚠️ Il working tree è condiviso con la sessione FE delle schede: `locales/it.json`, `locales/en.json`, il catalogo e l'indice BB del frontend portano modifiche di tutte e due. L9 è committato (`6201410a9`), il passaggio BE del 2026-12-07 pure (PR #383).
+**Da committare:** l'analisi di B6-B10 nel brief e la correzione di `risorse-umane-e-accessi` (2026-12-08). Il blocco C è committato (`0cc8bae3e`), L9 pure (`6201410a9`).
 
 ---
 
@@ -1429,6 +1429,234 @@ voci «censite» chiedono di cercare tutti i lettori, non solo i file nominati.
   `AmmSoftwareRepository.get_credenziale_per_email`; il portale è il secondo consumatore, e per la regola del 2 si
   estrae in `AuthRepository` (core), con l'endpoint dell'operatore che la chiama da lì. ✅ **Decisa** da Tid il
   2026-12-07: sì; il via a 13, poi 12, poi 11.
+
+**L'analisi BE/FE di B6-B10 (2026-12-08, letta sul catalogo e sul codice).** Nel BE/FE non c'è niente del
+blocco B: è tutto da costruire. Guide lette: `soggetti-e-ruoli-anagrafici` (§La finestra di correzione,
+§Il soggetto da verificare), `architettura-multi-face-auth` §8.2, `risorse-umane-e-accessi`: coerenti col
+blocco; `risorse-umane-e-accessi` è **indietro** su C11-C12 (le righe della madre della credenziale e
+dell'accensione dicono ancora «oggi il backend chiama la forma vecchia / la chiama da sé»), corretta in questo
+giro. Le altre (`automazione-db`, `configurazione-e-gestione-parametri`, `emittenti-fiscali`, note di dominio
+`_identificativo-fiscale`, `_emittente-del-billing-account`) toccano gli oggetti senza dire niente che il
+blocco cambi: coerenti.
+
+- **6, le domande in `RICHIESTA`.** I due verbi e i quattro codici `E_ISCRIZIONE_*` ci sono (policy generate).
+  ⛔ **Manca il prerequisito DB della lista**: la coda è una `ListaConfigurabile`, e la lista nasce dal seed
+  `ui` (`lista_definizione`, `lista_colonna`, preset) che non c'è; il BE la registra in `_LISTE` con la sua
+  whitelist. → **richiesta al team DB R-B6-1**: la lista `anagrafiche.iscrizioni` (colonne: data, porta,
+  azienda, email, natura, nome o ragione sociale, identificativo, `motivo`; filtro di partenza sullo stato
+  `RICHIESTA`), sopra la tabella o una vista `security_invoker` che porti i display field (porta, natura,
+  azienda). Il dettaglio di una domanda (i dati dichiarati e gli `indirizzi`) lo legge il BE dalla tabella.
+  L'invito dopo l'approvazione: `InvitoVeste.emetti` + `spedisci` partono già da una veste che c'è; la sequenza
+  sta oggi solo in `InvitoPortaleService._invia_invito_common`. L'approvazione è il secondo consumatore →
+  **regola del 2**: si estrae «invita la veste che c'è» (porta della veste, emetti in transazione, spedisci
+  fuori, con l'azienda per il link) e `_invia_invito_common` la chiama (Q-BE-B6-1). Il rifiuto usa
+  `MotivoDialog` con `obbligatorio`. Il menu non ha un cancello per oggetto: la voce sta sotto
+  `anagrafiche` con `requireArea`, il livello `TUTTO` sul cliente lo giudica il verbo.
+- **7, il soggetto da verificare.** `da_verificare` non è letto da nessuna parte. Lato BE: il dettaglio
+  (`soggetti_repository` 383-410), `list_soggetti`, il lookup del conto (`_LOOKUP_SELECT_COLUMNS`) e la
+  scelta del soggetto in `SoggettoResolver` (che legge `list_soggetti`). Il gesto «Verifica» sulla scheda
+  sul modello di `can_elimina_dati_societari` (primo motivo di `fn_check_verifica_soggetto` →
+  `can_verifica` + `_reason`/`_reason_key`/`_dettaglio`; nascosto senza `TUTTO` sul cliente). Dopo «crea
+  cliente» su un soggetto da verificare, il drawer propone il gesto. ⛔ **Prerequisiti DB per le due liste
+  configurabili**: la colonna `da_verificare` in `vw_clienti_lista` e nel catalogo colonne di
+  `anagrafiche.soggetti` e `anagrafiche.clienti` → **richiesta R-B7-1**. Il dettaglio, il lookup e il
+  resolver non aspettano il DB.
+  ✅ **BE/FE 2026-12-08, senza le liste** (non committato): `da_verificare` nel dettaglio, in `list_soggetti`
+  e nel lookup delle forniture (`_LOOKUP_SELECT_COLUMNS`); la terna `can_verifica_soggetto_*` nel dettaglio
+  (`_terna_primo_motivo` su `check_verifica_soggetto`); `POST soggetti/<id>/verifica/` → `fn_verifica_soggetto`,
+  `{verificato}` (`false` = era già spento), `model_permission` sul **cliente** (il livello che il verbo
+  chiede): la rotta è ritagliata dal perimetro del soggetto in quello del cliente in
+  `test_catalogo_oggetti_rotte`, come i conti bancari. FE: il composable `useVerificaSoggetto` (chi vede il
+  gesto: `TUTTO` sul cliente; la conferma; il verbo), usato dalla scheda (avviso in cima, «Verifica» spento
+  col motivo) e da `ClienteDrawer`, che dopo la creazione su un soggetto da verificare **propone** la
+  verifica; il segno «Da verificare» nei risultati di `SoggettoResolver` (che lo passa alla scelta) e in
+  `IstanzaUtilityLookup`. Test: `test_soggetto_verifica_db` 1-3 sul DB vero (verifica e ripetizione; fuori
+  azienda: la terna e il 403 col segno acceso; il lookup), `useVerificaSoggetto.spec` 1-4,
+  `ClienteDrawer.spec` 11. Manuale `api_soggetti` §1, §3, §15. Guida `soggetti-e-ruoli-anagrafici` e nota
+  `_emittente-del-billing-account` coerenti. ⏳ Restano le colonne delle due liste, dopo R-B7-1.
+- **8, la finestra di correzione.** Il form **la segue già**: `SoggettoForm` spegne CF e P.IVA da
+  `non_editable_fields`, che il BE chiede a `dbops.fn_non_editable_fields` sul record (dal 2026-11-09).
+  Mancano due cose: il **motivo** del campo spento (primo motivo di `fn_check_correzione_id_fiscale`,
+  stessa forma del punto 7, come hint sotto i tre campi) e lo **stato** del soggetto, che il form e il
+  dettaglio oggi non hanno (Q-BE-B8-1).
+  ✅ **BE/FE 2026-12-08** (non committato): il dettaglio porta `stato_id`, `stato_iso2`,
+  `stato_descrizione` e la terna `can_correggere_id_fiscale_*` (`SoggettiRepository.check_correzione_id_fiscale`,
+  primo motivo); `stato_id` entra nella PATCH (`SOGGETTO_UPDATE_COLS`, `null` è un 400). Il lock non è del BE:
+  `dbops.lock_columns_conditional` copre già i tre campi. FE: `useSoggettoForm` ha `stato_id` e il lookup
+  degli stati; `SoggettoForm` il select «Stato dell'identificativo fiscale», spento da `non_editable_fields`,
+  e la frase del motivo una volta sola sotto i tre campi, solo se ne spegne almeno uno. In creazione il
+  drawer preseleziona lo stato `proposto` prima della sua fotografia e manda `stato_iso2`. Test:
+  `test_soggetti_id_fiscale_immutabile_db` 4-6 sul DB vero (finestra aperta: stato e P.IVA si correggono;
+  azienda altrui: `E_SOGGETTO_ID_FISCALE_ALTRA_AZIENDA` col suo `reason_key` e lo stato spento; `stato_id`
+  `null` è un 400), `SoggettoForm.spec` 1-5. Manuale `api_soggetti` §2-§4.
+  ✅ **Regola del 2** (ok Tid 2026-12-08): la terna `can_<verbo>_*` dal primo motivo è l'helper privato
+  `_terna_primo_motivo(prefisso, motivi)` di `soggetti_service.py`, usato da «Elimina i dati societari» e dalla
+  finestra di correzione; lato FE `ternaDa(data, prefisso)` nel drawer.
+- **9, l'utility aperta all'iscrizione.** `EmittenteFiscaleUtilitiesTab` (matrice) e il repository con la
+  whitelist `UTILITIES_PARAMETRI`: si aggiunge `aperta_iscrizione` in lettura, scrittura e
+  `_parametri_utility` (un booleano: `optional_bool`), una colonna `SiNoTag`/interruttore nella matrice.
+  Il «ripristina» manda a `null` tutti i parametri: `aperta_iscrizione` non è un parametro di fabbrica e
+  ne resta fuori. Il rifiuto `E_UTILITY_PDP_NON_APRIBILE` ha già la policy col campo. Nessun prerequisito DB.
+  ✅ **BE/FE 2026-12-08** (non committato): `UTILITIES_SEGNI` accanto a `UTILITIES_PARAMETRI` nel
+  repository (lettura con `COALESCE(…, false)`, POST e PATCH), `_parametri_utility` lo legge con
+  `require_bool` se presente (mai `null`: la colonna è NOT NULL); lo schema OpenAPI delle due scritture.
+  `EmittenteFiscaleUtilitiesTab`: la colonna «Aperta all'iscrizione» (`SiNoTag` in lettura,
+  `ToggleSwitch` nella modifica di riga), fuori da `PARAMETRI`, quindi fuori dal «togli i parametri».
+  Test: `test_emittente_utility_gestita_db` 6-8 sul DB vero (apri e richiudi un'utility senza PDP, il
+  ripristino non la tocca; col PDP `E_UTILITY_PDP_NON_APRIBILE` col campo, dal guard; `null` è un 400),
+  lo spec del tab 5 (il ripristino esatto, senza il segno) e 6 (l'interruttore, clic vero). Manuale
+  `api_emittenti_fiscali` §6.1-6.3; guida `emittenti-fiscali` coerente.
+- **10, i parametri dell'iscrizione.** Compaiono da soli nella maschera (l'elenco è un dato) e il DB
+  valida già i codici (`parameter_fk_surrogate`). ⚠️ **Il brief e il BE dicono due cose diverse su chi
+  scrive l'override per azienda**: il brief «l'operatore dell'azienda», il BE (`ParameterOverrideView`)
+  solo `IsAdminZeroERP`, e il FE mostra la scelta dell'ambito al solo SUPER_ADMIN (Q-BE-B10-1).
+
+Ordine: **9** (nessuna dipendenza), **8**, **7** senza le liste, **6** e le colonne del 7 dopo il seed
+del team DB (R-B6-1, R-B7-1). **10** non ha lavoro (Q-BE-B10-1 (a)). Le domande, ✅ **decise** da Tid il
+2026-12-08:
+- **Q-BE-B6-1** (regola del 2): estrarre «invita la veste che c'è» da `_invia_invito_common`, chiamata anche
+  dall'approvazione. ✅ Sì.
+- **Q-BE-B8-1**: lo stato del soggetto entra nel form (oggi non c'è, nemmeno in creazione), acceso solo
+  dentro la finestra? ✅ Sì, come select degli stati, spento da `non_editable_fields` come CF e P.IVA, col
+  motivo sotto i tre campi.
+- **Q-BE-B10-1** (modello dei permessi): chi scrive l'override di un parametro per azienda? (a) resta il
+  SUPER_ADMIN, e il punto 10 si riduce a «li mostra»; (b) l'operatore dell'azienda col livello `TUTTO`
+  sull'area `config`, sulla sola azienda del suo perimetro: oggi la scrittura è del BE, quindi è un verbo
+  DB nuovo (la regola dei domini nuovi: il permesso lo applica il DB), richiesta al team DB.
+  ✅ **(a)**: l'override per azienda resta del SUPER_ADMIN. Il punto 10 è fatto (i parametri compaiono da
+  soli nella maschera, il DB valida i codici): «l'operatore dell'azienda scrive gli override» è superato.
+
+**L'analisi BE/FE di A1-A5** (2026-12-08). Guide: `architettura-multi-face-auth` §8.2 (coerente; la riga «le
+API dell'iscrizione da sé: gli endpoint sono ancora stub» si aggiorna quando ci sono), `emittenti-fiscali`,
+`risorse-umane-e-accessi`, `automazione-db`, nota `_identificativo-fiscale`: coerenti.
+- **Cosa c'è.** Nessuna API: gli stub `shop/register/check-email/` e `portale/profile/activate-shop/` rispondono
+  501. Il modello degli endpoint anonimi c'è, ed è il reset della password (`password_reset_views`): `AllowAny`,
+  nessuna sessione, la porta dalla richiesta (`porta_della_richiesta`, `indirizzo_della_richiesta`), la stessa
+  risposta per tutti, un throttle DRF accanto al freno del DB, il link dalla `url` della porta e mai dall'header
+  `Host`. Il FE ha già le rotte pubbliche senza layout (`/reset-password/:token`, `/attivazione-portale/:token`).
+- **Gli endpoint.** `POST …/iscrizione/` → `fn_registra_iscrizione` (il token lo genera il BE, al DB l'hash;
+  `p_provenienza` = l'IP del client), poi l'email col link `<url della porta>/iscrizione/<token>`;
+  `GET …/iscrizione/<token>/` → `fn_iscrizione_del_token` (chiedere la password?); `POST …/iscrizione/<token>/`
+  → `fn_conferma_iscrizione(hash, make_password(…), ip)`: `CONFERMATA` apre la sessione come
+  l'attivazione, `RICHIESTA` e `RIFIUTATA` un messaggio. A5: i serializer e i form dell'email a 254.
+- ⛔ **Prerequisito DB, richiesta R-A-1**: il template email della domanda (in `config.email_template` ci sono
+  reset, inviti, cambio password e la notifica generica: nessuno per il link dell'iscrizione).
+- ⚠️ **Il modulo è anonimo, e i suoi elenchi no.** Nature, comuni, province, stati, forme giuridiche, tipi di
+  indirizzo che la natura vuole: oggi li legge solo un utente autenticato. È la prima scelta (Q-BE-A-1).
+- ⚠️ **Quali nature si propongono.** `fn_registra_iscrizione` prova la nascita del **soggetto**
+  (`fn_crea_soggetto_da_iscrizione`, in un blocco annullato) ma non dice quali nature possono **iscriversi**:
+  da leggere col team DB se la natura che non può diventare cliente si ferma alla domanda o solo alla
+  conferma (Q-BE-A-2).
+
+Le domande, ✅ **decise** da Tid il 2026-12-08:
+- **Q-BE-A-1** (gli elenchi del modulo anonimo): (a) un endpoint solo, «il modulo della porta», che rende ciò
+  che la porta propone (utility aperte, nature, stati, province, forme giuridiche, i tipi di indirizzo per
+  natura), più la ricerca anonima dei comuni sotto throttle; (b) aprire `AllowAny` i lookup che esistono.
+  ✅ **(a)**, l'endpoint «modulo» e la ricerca dei comuni.
+- **Q-BE-A-2** (le nature dell'iscrizione): (a) quelle ammesse per il ruolo cliente (il config-resolver del
+  ruolo `CL`, la stessa regola della creazione da operatore), col DB che le giudica alla domanda (richiesta
+  R-A-2, se oggi non lo fa); (b) un elenco suo, «nature aperte all'iscrizione» per azienda (verbo e tabella
+  nuovi, lavoro DB).
+  ✅ **(a)**, le nature del ruolo cliente.
+
+✅ **BE 2026-12-08, la domanda, il link e la conferma** (non committato): `POST /api/v1/auth/iscrizione/`,
+`GET`/`POST /api/v1/auth/iscrizione/<token>/`, `AllowAny` come il reset (`views_iscrizione`,
+`IscrizioneService`, `IscrizioniRepository`). Il corpo si legge sulla firma del verbo (chiave estranea 400
+col campo); il token dal BB `TokenService.nuova_coppia()` (nuovo: la generazione resta una, `create` la usa),
+al DB l'hash; l'email col link `<url della porta>/iscrizione/<token>` best-effort fuori transazione; la
+password giudicata prima del verbo (`valida_nuova_password`, ora anche senza credenziale) e solo se il DB la
+chiede. Throttle `IscrizioneRateThrottle` (3/15m) sulla domanda, `ConfermaTokenRateThrottle` sul link. Test
+`test_iscrizione_da_se_db` 1-4 sul DB vero (domanda → link → `CONFERMATA` col soggetto da verificare; la
+password rifiutata non brucia il link; la chiave estranea; il token inventato `E_TOKEN`). Guida
+`architettura-multi-face-auth` §8.2 e «Non ancora costruito» aggiornate.
+✅ **BE 2026-12-08, il modulo della porta** (non committato, Q-BE-A-1 (a)): `GET /api/v1/auth/iscrizione/modulo/`
+rende in una lettura le utility aperte (`fn_utility_aperte_iscrizione`), le nature del ruolo `CL` col default
+dell'azienda (il config-resolver, con la cascata dell'emittente della porta: `fn_resolve_emittente_fiscale_id`
+modo `soggetto_ruolo`), e per ogni natura i tipi di indirizzo e le forme giuridiche; stati e province. Le
+ricerche del modulo sono quattro, non una: il form dell'indirizzo chiede anche i CAP del comune e lo stradario.
+`GET …/iscrizione/{comuni,codici-postali,stradario,stradario-generale}/`, sugli stessi repository
+dell'operatore. Tutte vogliono una porta accesa (`E_PORTA_NON_TROVATA`, 404), sotto
+`ModuloIscrizioneRateThrottle` (60/1m). `comune_id` dei CAP obbligatorio (senza, la lettura non filtra); `limit`
+fuori dai limiti 400. Test `test_iscrizione_da_se_db` 5-7 sul DB vero, a sessione vuota. Manuale
+[api_iscrizione](../../backend/anagrafiche/manual/api_iscrizione.md), throttle in `api_throttling`, guida §8.2.
+✅ **A5**: nessun serializer o form tagliava l'email a 100. La domanda la prende a 254; i contatti la lasciano
+giudicare al DB, che è a 254 dal giro L8.
+✅ **Tid, 2026-12-08: la pagina pubblica non valida il CF al volo e non genera il CF.** «Valida CF/P.IVA» avvisa
+dei duplicati: a un anonimo direbbe chi è già cliente. «Genera CF» si spegne con la validazione: il CF lo
+scrive chi si iscrive. Per la stessa ragione si spegne il controllo dell'indirizzo duplicato
+(`useIndirizzoDuplicato`). Gli errori dei dati arrivano dal DB all'invio della domanda, col campo.
+✅ **FE 2026-12-08, le due pagine** (non committato):
+- ✅ **Tid, 2026-12-08: una «fonte» sostituibile** delle letture dei form. È il BB nuovo
+  `anagrafiche/composables/fonteLetture.js`: `useFonteLetture()` / `fornisciFonteLetture()`, con default
+  `FONTE_OPERATORE`. I form chiamano una decina di letture autenticate e le chiedono alla fonte: soggetto,
+  indirizzo e dati societari, in `ComuneAutocomplete`, `Stradario*Autocomplete`, `useIndirizzoBase`,
+  `useIndirizzoDuplicato`, `useIndirizzoSoggettoForm`, `useSoggettoForm`, `SoggettoForm`. La fonte pubblica
+  `fonteIscrizione(leggiModulo)` sta in un modulo suo, perché i form dell'operatore non devono caricare il
+  client anonimo. Legge il modulo da un getter, perché il modulo arriva dopo il `provide`. Mette a `null`
+  genera CF, valida CF/P.IVA e indirizzo duplicato, e una funzione `null` spegne il suo aiuto.
+- ✅ **Tid, 2026-12-08, regola del 2: si allarga il BB `AttivazioneVestePage`.** Diventa la pagina di ogni
+  link con password, sul contratto di porta `{i18n, valida, conferma, esito?}`
+  (`core/api/attivazioneVeste.js`). Le tre vesti si costruiscono con `portaVeste` e restano uguali.
+  `PORTA_ISCRIZIONE` (`anagrafiche/api/iscrizione.js`) mette il token nel percorso e legge l'esito dalla
+  risposta: solo `CONFERMATA` porta al login. Il GET del link rende anche `valid: true`. Escono
+  `validaTokenAttivazione` e `confermaAttivazione`, perché le funzioni ora stanno nella porta.
+- Le pagine:
+  - `IscrizioneView` (`/iscrizione`, pubblica) legge il modulo e fornisce la fonte. Dice quando l'iscrizione è
+    chiusa (nessuna utility aperta) o la porta non esiste.
+  - `IscrizioneDomandaForm` monta gli stessi form dell'operatore, più email, utility (solo se più d'una) e
+    referente per le nature non PF. Costruisce il corpo coi nomi della firma del verbo.
+  - `IscrizioneLinkView` (`/iscrizione/:token`) è il BB sulla porta dell'iscrizione.
+  - CSS: `login-card--modulo` in `auth-pages.css`. i18n: sezione `iscrizione`.
+- Spec, tutti verdi (92 sui 14 file toccati), eslint pulito:
+  - `fonteLetture.spec` 1-7.
+  - `SoggettoForm.spec` 6-7: con la fonte senza aiuti niente «Genera CF» e niente validazione.
+  - `AttivazioneVestePage.spec` 1-6: il BB non aveva spec.
+  - `IscrizioneDomandaForm.spec` 1-4: le chiavi del corpo sono un sottoinsieme di quelle del verbo. Ha
+    trovato un difetto: il messaggio letto due volte dall'envelope.
+- ✅ (`/verifica`, 2026-12-08) **Le righe del catalogo BB FE.** Mancavano `fonteLetture` / `fonteIscrizione` (nuovo), la riga di
+  `AttivazioneVestePage` (il contratto di porta, `PORTA_ISCRIZIONE`, l'uscita di `validaTokenAttivazione`
+  e `confermaAttivazione`) e l'indice rigenerato. Il catalogo e l'indice FE sono in modifica nell'altra
+  sessione dello stesso tree: si scrivono quando l'altra ha committato.
+- ⏳ **Da provare a mano dalla porta vera:** la pagina da un host che è una porta accesa, l'email (dopo
+  R-A-1), il link, la conferma.
+
+**`/verifica` del 2026-12-08 su B7-B9 e A** (sessione nuova, non committata). Corretti:
+- il tetto di pagina scritto a mano nei CAP del modulo (`views_iscrizione`, `MAX_LIMIT`): era rosso
+  `test_paginazione_fonte_unica`;
+- ⚠️ il throttle delle conferme valeva anche sul **GET** del link (`IscrizioneTokenView`): la pagina ri-verifica
+  il link dopo ogni conferma fallita, quindi ogni tentativo contava doppio e, a contatore finito, il 429 della
+  ri-verifica faceva dire «link non valido» su un link buono. Ora solo il POST, come reset e attivazioni
+  (`test_iscrizione_throttle`, rosso col codice di prima); manuali `api_iscrizione` e `api_throttling`;
+- il tipo dei facoltativi della domanda era scritto due volte (repository e service): il service lo legge da
+  `TIPI_FACOLTATIVI_ISCRIZIONE`;
+- l'header di licenza di `IscrizioneLinkView.vue`, la classe morta `iscrizione-domanda`, due errori oxlint
+  nello spec della domanda;
+- il catalogo BB FE: la riga di `AttivazioneVestePage` (il contratto di porta) e la voce `fonteLetture` /
+  `fonteIscrizione`, con l'indice rigenerato (il ⏳ qui sopra è chiuso).
+Guide verificate: oltre a quelle dell'analisi, `gestione-degli-indirizzi` (§Gli indirizzi di chi si iscrive da
+sé), `generazione-cliente`, `gestione-delle-istanze-utility`: coerenti.
+Due estrazioni, ✅ ok Tid lo stesso giorno (regola del 2): i limiti degli autocomplete geografici sono le
+costanti `LOOKUP_COMUNI_LIMIT` / `LOOKUP_STRADARIO_LIMIT` / `LOOKUP_MAX_LIMIT` (`apps.core.api.constants`),
+lette dall'operatore e dal modulo, con un comportamento solo: oltre il tetto è un 400 (lo stradario
+dell'operatore riportava il `limit` a 100 in silenzio; `test_lookup_limiti`, rosso con la view di prima); il
+corpo della password delle conferme è `corpoPassword` (`core/api/attivazioneVeste.js`), usato dalle vesti e da
+`PORTA_ISCRIZIONE` (`attivazioneVeste.spec`). Le frasi della domanda e degli esiti restano del BE (Tid).
+
+**Le richieste al team DB nate da A** (2026-12-08):
+- **R-A-1** (prerequisito dell'email): il template `ISCRIZIONE_CONFERMA` in `config.email_template`, variabili
+  `azienda` e `link`. Il BE lo chiama già: finché manca, la domanda risponde come sempre e l'email non parte
+  (`iscrizione.email_non_spedita` nel log).
+- **R-A-2** (Q-BE-A-2 (a)): `fn_registra_iscrizione` prova la nascita del **soggetto**, non del **ruolo
+  cliente**: una natura fuori da `config.tipi_ruoli_nature_ammesse` per `CL` passa la domanda e si ferma solo
+  alla conferma. La si giudica alla domanda, col campo `tipo_soggetto_dettaglio_id`.
+- **R-A-3**: un codice per «la password non va» (vuota, diversa dalla conferma, rifiutata dalle regole), col
+  campo `password`. Oggi il BE usa `E_ISCRIZIONE_PASSWORD_MANCANTE`, che dice solo il primo caso.
+- ⚠️ **R-A-4** (difetto): `fn_registra_iscrizione` lascia i vincoli **IMMEDIATE** a chi la chiama. Il
+  `SET CONSTRAINTS ALL IMMEDIATE` della prova della nascita sopravvive al blocco annullato, contro il suo
+  commento («l'annullamento della sottotransazione rimette il modo di prima»): provato il 2026-12-08, una
+  conferma nella stessa transazione si ferma sull'indirizzo obbligatorio che la nascita scrive un attimo
+  dopo. Oggi domanda e conferma sono due richieste, quindi non si rompe niente; ma chiunque scriva dopo il
+  verbo nella stessa transazione eredita il modo. Il test BE segna il confine (`_richiesta_nuova`).
 
 **D. Le copie del BE da ritirare** (la regola sta nel DB: regola del 2)
 15. `SoggettiService._valida_cf_congruenza` e il ramo `valida_cf_congruenza_it` della validazione dei campi

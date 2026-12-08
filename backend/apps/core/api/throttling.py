@@ -150,6 +150,29 @@ class PasswordResetRateThrottle(_CustomRateAnonThrottle):
     rate = "3/15m"
 
 
+class IscrizioneRateThrottle(_CustomRateAnonThrottle):
+    """Limita le DOMANDE d'iscrizione per IP: 3 ogni 15 minuti.
+
+    Come la richiesta del reset: ogni domanda manda un'email a un indirizzo
+    scritto da chiunque. Sta ACCANTO al freno del DB per provenienza
+    (`E_ISCRIZIONE_FRENATA`, coi minuti), non al suo posto: il throttle ferma
+    le raffiche prima del DB, il freno e' la regola (brief-db-accessi-area-
+    clienti §5.15.16 A3). Contatore proprio: chi chiede un reset non perde
+    una domanda.
+    """
+    scope = "iscrizione"
+    rate = "3/15m"
+
+
+class ModuloIscrizioneRateThrottle(_CustomRateAnonThrottle):
+    """Limita la lettura del modulo d'iscrizione e la ricerca dei comuni per
+    IP: 60 al minuto, come la domanda «da quale porta entro?». Sono letture di
+    cataloghi pubblici, ma anonime: il limite frena chi le scarica a raffica.
+    """
+    scope = "modulo_iscrizione"
+    rate = "60/1m"
+
+
 class ConfermaTokenRateThrottle(_CustomRateAnonThrottle):
     """Limita le CONFERME con un link per IP: 10 ogni 15 minuti.
 

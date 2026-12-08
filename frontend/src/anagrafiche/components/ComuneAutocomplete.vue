@@ -6,7 +6,7 @@
 
 import { ref, computed, watch } from 'vue'
 import AutoComplete from 'primevue/autocomplete'
-import { searchComuni } from '../../core/apiCore'
+import { useFonteLetture } from '../composables/fonteLetture'
 import { useServerAutocomplete } from '../../core/composables/useServerAutocomplete'
 import { useI18n } from 'vue-i18n'
 
@@ -20,8 +20,11 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue', 'item-selected'])
 
+// Le letture dalla fonte di chi ospita il form (BB `fonteLetture`): le API
+// dell'operatore, o quelle anonime della pagina d'iscrizione.
+const fonte = useFonteLetture()
 const { suggestions, loading, onSearch } = useServerAutocomplete(
-  (query) => searchComuni(query),
+  (query) => fonte.searchComuni(query),
   { minLength: 2, debounceMs: 300 }
 )
 

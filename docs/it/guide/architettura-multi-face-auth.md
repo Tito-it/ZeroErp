@@ -580,9 +580,18 @@ gestisce il cancello degli obblighi (`apps/core/api/cancello_obblighi.py`).
 
 ### 8.2 L'iscrizione da sé del cliente
 
-Un cliente può chiedere l'accesso da solo, dalla porta di un'azienda. Nel database la strada è costruita;
-le API non ancora: i due stub del negozio (`POST /api/v1/shop/register/check-email/`,
-`POST /api/v1/portale/profile/activate-shop/`) rispondono `501`.
+Un cliente può chiedere l'accesso da solo, dalla porta di un'azienda. Nel database la strada è costruita.
+Le API della domanda, del link e della conferma ci sono (`POST /api/v1/auth/iscrizione/`,
+`GET`/`POST /api/v1/auth/iscrizione/<token>/`, anonime come il reset), e c'è il modulo della porta
+(`GET /api/v1/auth/iscrizione/modulo/`: utility aperte, nature del ruolo cliente, stati, province, tipi di
+indirizzo e forme giuridiche per natura; più le ricerche di comuni, CAP e vie, sempre da una porta accesa).
+Il manuale è [api_iscrizione](../backend/anagrafiche/manual/api_iscrizione.md). Le pagine ci sono:
+`/iscrizione` (la domanda, coi form del soggetto, dei dati societari e dell'indirizzo dell'operatore, che
+leggono dal modulo invece che dalle API autenticate) e `/iscrizione/:token` (il link: la stessa pagina delle
+attivazioni, che dopo la conferma va al login solo se l'iscrizione è completata). La pagina pubblica non
+valida il codice fiscale al volo e non cerca l'indirizzo duplicato: direbbe a un anonimo chi è già cliente.
+Gli errori dei dati arrivano dal DB all'invio della domanda, sul loro campo. I due stub del negozio (`POST /api/v1/shop/register/check-email/`,
+`POST /api/v1/portale/profile/activate-shop/`) rispondono ancora `501`.
 
 1. **La domanda** (`anagrafiche.fn_registra_iscrizione`, anonima). Chi la compila dà email, natura, dati
    fiscali, indirizzi e, per una società, il referente. L'azienda la dice la porta accesa da cui arriva la
@@ -819,7 +828,8 @@ cliente attiva l'accesso ed entra dalla porta di quell'azienda.
   `/api/v1/portale/` o `/api/v1/shop/`, sulle loro basi;
 * la **RLS del fornitore**: le policy su `acquisti.ordini` e `acquisti.ddt` ci sono, la RLS su quelle
   tabelle va accesa con le API del fornitore;
-* le **API dell'iscrizione da sé** (§8.2): il database c'è, gli endpoint sono ancora stub.
+* l'**email dell'iscrizione da sé** (§8.2): database, endpoint e pagine ci sono; manca il template
+  `ISCRIZIONE_CONFERMA`, e finché manca il link non parte.
 
 **Evoluzioni possibili:**
 

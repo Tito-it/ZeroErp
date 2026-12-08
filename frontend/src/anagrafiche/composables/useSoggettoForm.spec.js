@@ -49,6 +49,9 @@ vi.mock('../../core/apiCore', () => ({
   lookupTipiIndirizzoNatura,
 }))
 
+// Gli stati (B8): il lookup lo carica il drawer, qui non serve.
+vi.mock('../api/anagrafiche', () => ({ lookupStati: vi.fn() }))
+
 const { useSoggettoForm } = await import('./useSoggettoForm')
 
 const PR = 1

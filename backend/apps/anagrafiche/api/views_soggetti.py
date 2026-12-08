@@ -225,6 +225,28 @@ class SoggettoDatiSocietariView(DomainAPIView):
         return success_response(SoggettiService().elimina_dati_societari(soggetto_id))
 
 
+class SoggettoVerificaView(DomainAPIView):
+    """POST: verifica il soggetto nato da un'iscrizione (spegne `da_verificare`)."""
+    area_funzionale = "anagrafiche"
+    # Il verbo chiede `TUTTO` sul cliente (`fn_guard_livello`): la view lo
+    # dichiara, e il gesto si nasconde a chi non ce l'ha.
+    model_permission = ("anagrafiche", "cliente")
+
+    @extend_schema(
+        request=None,
+        responses={200: inline_serializer(name="SoggettoVerificaResp", fields={
+            "data": inline_serializer(name="SoggettoVerificaData", fields={
+                "verificato": serializers.BooleanField(),
+            }),
+        })},
+    )
+    # Scopo: Il verbo `fn_verifica_soggetto`. 403
+    #        `E_SOGGETTO_VERIFICA_FUORI_AZIENDA` se l'azienda di chi agisce non
+    #        ha un conto del soggetto.
+    def post(self, request: Request, soggetto_id: str) -> JsonResponse:
+        return success_response(SoggettiService().verifica_soggetto(soggetto_id))
+
+
 # =================================================================
 # Contatti di un soggetto
 # =================================================================

@@ -112,11 +112,14 @@ def validate_and_extract_token(
 #    `payload_validators.password_digitata`, che rifiuta cio' che non e' testo.
 # Un controllo in piu' del singolo flusso (es. «diversa dalla precedente» del
 # cambio password) resta al chiamante, dopo questa.
+# `user=None`: la credenziale non c'e' ancora (la conferma di una domanda
+# d'iscrizione, che la crea); i validatori di Django lo ammettono, e saltano
+# solo il confronto coi dati dell'utente.
 def valida_nuova_password(
     new_password: str,
     new_password_confirm: str,
     *,
-    user: User,
+    user: User | None,
     code: str,
 ) -> None:
     ErrorManager.require(bool(new_password), code=code, message="Nuova password obbligatoria.")

@@ -18,13 +18,14 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { usePasswordValidation } from '../composables/usePasswordValidation'
 import { extractApiError } from '../utils/apiError'
-import { validaTokenAttivazione, confermaAttivazione } from '../api/attivazioneVeste'
 import LinkInformazioni from './LinkInformazioni.vue'
 import Password from 'primevue/password'
 import Button from 'primevue/button'
 
 const props = defineProps({
-  // Una voce di PORTE_ATTIVAZIONE (core/api/attivazioneVeste.js).
+  // Una porta: una voce di PORTE_ATTIVAZIONE (core/api/attivazioneVeste.js,
+  // dove sta il contratto), o la porta dell'iscrizione da se'
+  // (`PORTA_ISCRIZIONE`, anagrafiche/api/iscrizione.js).
   porta: { type: Object, required: true }
 })
 
@@ -58,7 +59,7 @@ async function verificaToken() {
     return
   }
   try {
-    const res = await validaTokenAttivazione(props.porta, token.value)
+    const res = await props.porta.valida(token.value)
     const data = res.data?.data || {}
     tokenValid.value = data.valid === true
     requiresPassword.value = data.requires_password !== false
@@ -83,13 +84,18 @@ async function handleActivation() {
 
   loading.value = true
   try {
-    await confermaAttivazione(props.porta, {
-      token: token.value,
+    const res = await props.porta.conferma(token.value, {
       newPassword: requiresPassword.value ? newPassword.value : '',
       newPasswordConfirm: requiresPassword.value ? confirmPassword.value : ''
     })
-    successMessage.value = t(k(isCrossFlow.value ? 'activation_cross_success' : 'activation_success'))
-    setTimeout(() => router.push('/login'), 2000)
+    // La porta che ha piu' esiti li legge da se' (l'iscrizione: completata,
+    // passata all'azienda, rifiutata); le vesti hanno solo il successo.
+    const esito = props.porta.esito?.(res) ?? {
+      messaggio: t(k(isCrossFlow.value ? 'activation_cross_success' : 'activation_success')),
+      versoLogin: true,
+    }
+    successMessage.value = esito.messaggio
+    if (esito.versoLogin) setTimeout(() => router.push('/login'), 2000)
   } catch (err) {
     // Il token vale ancora? Se no, la pagina lo dice e toglie il form; se
     // si', l'errore e' dell'input (es. password rifiutata) e il form resta.

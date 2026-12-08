@@ -1757,6 +1757,8 @@
       "ut_reset_confirm": "Remove the own parameters of utility {codice}? The company and system ones apply again; the utility stays managed.",
       "ut_reset_done": "Utility parameters removed: the company and system ones apply.",
       "ut_col_stato": "Status",
+      "ut_col_aperta_iscrizione": "Open to sign-up",
+      "ut_col_aperta_iscrizione_hint": "People who sign up on their own from the company's gate can choose this utility. A utility that requires a PDP cannot be opened.",
       "ut_stato_gestita": "Managed",
       "ut_stato_non_gestita": "Not managed",
       "ut_col_descrizione": "Utility",
@@ -6592,6 +6594,13 @@
       "cambio_natura_indirizzi_ruolo": "Addresses of the {ruolo} role",
       "cambio_natura_indirizzo_o_ripiego": "{tipo}, or {ripiego}",
       "elimina_dati_societari": "Delete company data",
+      "da_verificare": "To be verified",
+      "da_verificare_avviso": "This party was created by a portal sign-up and is not verified yet: check its data. Until it is verified, its invoices and receipts cannot be issued.",
+      "verifica": "Verify",
+      "verifica_conferma": "Have you checked the party's data? Its invoices will then be issuable.",
+      "verifica_proposta": "{nome} was created by a sign-up and is not verified yet. Have you checked its data? Verifying it now unlocks its invoices.",
+      "verificato": "Party verified",
+      "stato_id_fiscale": "Country of the tax ID",
       "elimina_dati_societari_conferma": "Delete the party's company data (legal form, REA, share capital, e-invoicing)? It stays in the history, but the party will no longer have it.",
       "dati_societari_eliminati": "Company data deleted.",
       "dati_societari_non_previsti": "The chosen legal nature has no company data: delete it before the change.",
@@ -6869,5 +6878,19 @@
     "diritti": "You may use, study, modify and redistribute it under the same terms. Anyone offering it over a network, even modified, must make the source code available to its users.",
     "codice_sorgente": "Source code",
     "testo_licenza": "License text"
+  },
+  "iscrizione": {
+    "titolo": "Sign up",
+    "intro": "Fill in your details: we will send you an email with the link to complete your sign-up.",
+    "utility": "Service",
+    "referente": "Contact person",
+    "invia": "Send request",
+    "chiusa": "This company does not accept online sign-ups.",
+    "campi_mancanti": "Please fill in the highlighted required fields.",
+    "activation_welcome": "Almost there: choose the password you will log in with.",
+    "activate_btn": "Complete sign-up",
+    "activation_cross_welcome": "Almost there: you will log in with the password you already use.",
+    "activate_cross_btn": "Complete sign-up",
+    "activation_token_invalid": "The link is not valid or has expired. You can submit the sign-up request again."
   }
 }

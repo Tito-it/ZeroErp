@@ -1757,6 +1757,8 @@
       "ut_reset_confirm": "Togliere i parametri propri dell'utility {codice}? Tornano quelli dell'azienda e di sistema; l'utility resta gestita.",
       "ut_reset_done": "Parametri dell'utility tolti: valgono quelli dell'azienda e di sistema.",
       "ut_col_stato": "Stato",
+      "ut_col_aperta_iscrizione": "Aperta all'iscrizione",
+      "ut_col_aperta_iscrizione_hint": "Chi si iscrive da sé dalla porta dell'azienda può scegliere questa utility. Un'utility che chiede il PDP non si può aprire.",
       "ut_stato_gestita": "Gestita",
       "ut_stato_non_gestita": "Non gestita",
       "ut_col_descrizione": "Utility",
@@ -6592,6 +6594,13 @@
       "cambio_natura_indirizzi_ruolo": "Indirizzi del ruolo {ruolo}",
       "cambio_natura_indirizzo_o_ripiego": "{tipo}, oppure {ripiego}",
       "elimina_dati_societari": "Elimina i dati societari",
+      "da_verificare": "Da verificare",
+      "da_verificare_avviso": "Il soggetto è nato da un'iscrizione dal portale e non è ancora verificato: controllane i dati. Finché resta da verificare, le sue fatture e ricevute non si emettono.",
+      "verifica": "Verifica",
+      "verifica_conferma": "Confermi di aver controllato i dati del soggetto? Le sue fatture potranno essere emesse.",
+      "verifica_proposta": "{nome} è nato da un'iscrizione e non è ancora verificato. Hai controllato i suoi dati? Verificarlo ora sblocca le sue fatture.",
+      "verificato": "Soggetto verificato",
+      "stato_id_fiscale": "Stato dell'identificativo fiscale",
       "elimina_dati_societari_conferma": "Eliminare i dati societari del soggetto (forma giuridica, REA, capitale, fatturazione elettronica)? Restano nello storico, ma il soggetto non li avrà più.",
       "dati_societari_eliminati": "Dati societari eliminati.",
       "dati_societari_non_previsti": "La natura scelta non prevede i dati societari: vanno eliminati prima del cambio.",
@@ -6869,5 +6878,19 @@
     "diritti": "Puoi usarlo, studiarlo, modificarlo e ridistribuirlo alle stesse condizioni. Chi lo offre in rete, anche modificato, deve rendere disponibile il codice sorgente a chi lo usa.",
     "codice_sorgente": "Codice sorgente",
     "testo_licenza": "Testo della licenza"
+  },
+  "iscrizione": {
+    "titolo": "Iscriviti",
+    "intro": "Compila i tuoi dati: ti manderemo un'email con il link per completare l'iscrizione.",
+    "utility": "Servizio",
+    "referente": "Referente",
+    "invia": "Invia la domanda",
+    "chiusa": "Questa azienda non accetta iscrizioni online.",
+    "campi_mancanti": "Completa i campi obbligatori evidenziati.",
+    "activation_welcome": "Ci sei quasi: scegli la password con cui accederai.",
+    "activate_btn": "Completa l'iscrizione",
+    "activation_cross_welcome": "Ci sei quasi: accederai con la password che usi già.",
+    "activate_cross_btn": "Completa l'iscrizione",
+    "activation_token_invalid": "Il link non è valido o è scaduto. Puoi fare di nuovo la domanda d'iscrizione."
   }
 }

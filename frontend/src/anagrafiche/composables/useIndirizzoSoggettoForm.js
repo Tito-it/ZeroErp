@@ -8,8 +8,7 @@ import { useLookup } from '../../core/composables/useLookup'
 import { useFetchVersion } from '../../core/composables/useFetchVersion'
 import { useIndirizzoBase, buildIndirizzoPayload } from './useIndirizzoBase'
 import { useIndirizzoMultiTipo } from './useIndirizzoMultiTipo'
-import { lookupStati } from '../api/anagrafiche'
-import { lookupTipiIndirizzoNatura, lookupTipiIndirizzoTipoRuolo } from '../../core/apiCore'
+import { useFonteLetture } from './fonteLetture'
 import {
   assegnaCampiLiberi, campiLiberi, payloadLibero, statoDi, validaLibero,
 } from './indirizzoLibero'
@@ -61,7 +60,9 @@ export function useIndirizzoSoggettoForm() {
 
   // Lookup stati per modalita' libera (lazy). Ogni stato porta
   // `catalogo_comuni_completo` (la forma) e `proposto` (la preselezione).
-  const statiLookup = useLookup(() => lookupStati())
+  // Le letture dalla fonte di chi ospita il form (BB `fonteLetture`).
+  const fonte = useFonteLetture()
+  const statiLookup = useLookup(() => fonte.lookupStati())
 
   watch(isLibera, (val) => {
     if (val && !statiLookup.loaded.value) statiLookup.load()
@@ -167,14 +168,14 @@ export function useIndirizzoSoggettoForm() {
 
   // Scopo: Carica i tipi proponibili per la natura (soggetto da creare) e li setta nel multi-tipo.
   function loadMatriceTipo(tipoSoggettoDettaglioId) {
-    return _caricaMatrice(() => lookupTipiIndirizzoNatura(tipoSoggettoDettaglioId))
+    return _caricaMatrice(() => fonte.lookupTipiIndirizzoNatura(tipoSoggettoDettaglioId))
   }
 
   // Scopo: Carica i tipi proponibili per il tipo di ruolo (es. 'FO', 'CL': ruolo da
   //        assegnare) e per il soggetto a cui si assegna (`null` finche' non e'
   //        scelto), e li setta nel multi-tipo.
   function loadMatriceRuolo(tipoRuoloCodice, soggettoId = null) {
-    return _caricaMatrice(() => lookupTipiIndirizzoTipoRuolo(tipoRuoloCodice, soggettoId))
+    return _caricaMatrice(() => fonte.lookupTipiIndirizzoTipoRuolo(tipoRuoloCodice, soggettoId))
   }
 
   // Scopo: Il picker del ruolo da assegnare segue il soggetto scelto: a ogni

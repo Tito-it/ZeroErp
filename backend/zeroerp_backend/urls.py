@@ -26,6 +26,15 @@ from apps.core.api.auth_views import (
     ShopTokenRefreshView,
     ShopTokenView,
 )
+from apps.anagrafiche.api.views_iscrizione import (
+    IscrizioneCodiciPostaliView,
+    IscrizioneComuniView,
+    IscrizioneDomandaView,
+    IscrizioneModuloView,
+    IscrizioneStradarioGeneraleView,
+    IscrizioneStradarioView,
+    IscrizioneTokenView,
+)
 from apps.core.api.api_docs_gate import solo_se_api_docs_abilitate
 from apps.core.api.change_password_view import ChangePasswordView
 from apps.core.api.secondo_fattore_views import (
@@ -176,6 +185,16 @@ urlpatterns = [
         PasswordResetConfirmView.as_view(),
         name="auth-password-reset-confirm",
     ),
+    # L'iscrizione da se' del cliente (brief-db-accessi-area-clienti §5.15.16 A):
+    # anonima, come il reset.
+    path("api/v1/auth/iscrizione/", IscrizioneDomandaView.as_view(), name="auth-iscrizione"),
+    # ⛔ Le letture del modulo PRIMA della rotta del token, che le prenderebbe.
+    path("api/v1/auth/iscrizione/modulo/", IscrizioneModuloView.as_view(), name="auth-iscrizione-modulo"),
+    path("api/v1/auth/iscrizione/comuni/", IscrizioneComuniView.as_view(), name="auth-iscrizione-comuni"),
+    path("api/v1/auth/iscrizione/codici-postali/", IscrizioneCodiciPostaliView.as_view(), name="auth-iscrizione-codici-postali"),
+    path("api/v1/auth/iscrizione/stradario/", IscrizioneStradarioView.as_view(), name="auth-iscrizione-stradario"),
+    path("api/v1/auth/iscrizione/stradario-generale/", IscrizioneStradarioGeneraleView.as_view(), name="auth-iscrizione-stradario-generale"),
+    path("api/v1/auth/iscrizione/<str:token>/", IscrizioneTokenView.as_view(), name="auth-iscrizione-token"),
     path(
         "api/v1/auth/attivazione-validate/<str:token>/",
         AttivazioneValidateView.as_view(),
