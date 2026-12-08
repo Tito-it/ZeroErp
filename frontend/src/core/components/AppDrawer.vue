@@ -148,10 +148,11 @@ function suAfterShow() {
 }
 
 // La pila dei drawer visibili: esce solo quello in cima. Una tab in KeepAlive
-// disattivata toglie il suo drawer dalla pila e lo rimette alla riattivazione.
+// disattivata sospende il suo drawer e lo riprende alla riattivazione, al suo
+// posto nella pila (`useDrawerInCima`).
 // `corpo`: dove sta il contenuto, per i tasti delle sezioni interne.
 const corpo = ref(null)
-const { inCima, entra, esce } = useDrawerInCima(() => props.visible, () => corpo.value)
+const { inCima, sospendi, riprendi } = useDrawerInCima(() => props.visible, () => corpo.value)
 
 // ⭐ IL DRAWER E' DELLA SUA SCHEDA (giro 4 di brief-fe-content-tab-piu-schede-
 //    stessa-pagina, D4, 2026-12-07). Il contenuto teleportato sul body NON
@@ -168,11 +169,11 @@ const { inCima, entra, esce } = useDrawerInCima(() => props.visible, () => corpo
 const nascosto = ref(false)
 onDeactivated(() => {
   nascosto.value = true
-  esce()
+  sospendi()
 })
 onActivated(() => {
   nascosto.value = false
-  if (props.visible) entra()
+  riprendi()
 })
 
 // ⭐ IL VELO LASCIA SCOPERTE TOPBAR E BARRA DELLE SCHEDE (D16, Tid

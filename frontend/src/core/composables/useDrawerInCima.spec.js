@@ -3,8 +3,9 @@
 // Copyright (C) 2026 Tid (Michele Carlo Titini)
 // Doc: JavaScript
 // Scopo: Presidio della pila dei drawer di `useDrawerInCima`: esce solo il
-//        drawer in cima, qualunque sia l'ordine di chiusura, e uno smontato o
-//        disattivato non resta nella pila.
+//        drawer in cima, qualunque sia l'ordine di chiusura; uno smontato non
+//        resta nella pila, uno sospeso (tab disattivata) non conta e ci
+//        ritorna al suo posto.
 // ------------------------------------------------------------
 import { effectScope, nextTick, ref } from 'vue'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -61,7 +62,7 @@ describe('useDrawerInCima', () => {
     expect(drawerAperti()).toBe(1)
   })
 
-  it('disattivato e riattivato (KeepAlive) torna in cima senza duplicarsi', () => {
+  it('riaperto torna in cima senza duplicarsi', () => {
     const a = drawer(true)
     const b = drawer(true)
     a.esce()
@@ -70,6 +71,43 @@ describe('useDrawerInCima', () => {
     expect(a.inCima.value).toBe(true)
     a.entra()
     expect(drawerAperti()).toBe(2)
+  })
+
+  // ⭐ 2026-12-08 (collaudo del giro 4, Tid): la tab disattivata SOSPENDE i
+  // suoi drawer, che restano in pila al loro posto.
+  it('sospeso (tab disattivata) non conta; ripreso, torna dov\'era', () => {
+    const a = drawer(true)
+    const b = drawer(true)
+    b.sospendi()
+    expect(drawerAperti()).toBe(1)
+    expect(a.inCima.value).toBe(true)
+    b.riprendi()
+    expect(b.inCima.value).toBe(true)
+    expect(drawerAperti()).toBe(2)
+  })
+
+  it('⭐ una pila ripresa al contrario (Vue riattiva prima il figlio) resta nel suo ordine', () => {
+    const ordine = drawer(true)
+    const offerta = drawer(true)
+    ordine.sospendi()
+    offerta.sospendi()
+    expect(drawerAperti()).toBe(0)
+    offerta.riprendi()
+    ordine.riprendi()
+    expect(offerta.inCima.value).toBe(true)
+    expect(ordine.inCima.value).toBe(false)
+  })
+
+  it('chiuso mentre e\' sospeso esce dalla pila, e riaperto e\' in cima', async () => {
+    const a = drawer(true)
+    const b = drawer(true)
+    b.sospendi()
+    b.visibile.value = false
+    await nextTick()
+    b.visibile.value = true
+    await nextTick()
+    expect(b.inCima.value).toBe(true)
+    expect(a.inCima.value).toBe(false)
   })
 
   // ⭐ 2026-11-29: i tasti delle sezioni interne cercano il drawer davanti.

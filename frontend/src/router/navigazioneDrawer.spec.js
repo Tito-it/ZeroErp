@@ -13,10 +13,14 @@
 //   4) la query ripulita sulla stessa pagina non chiude niente
 //   5) navigazione rifiutata dal guard: niente
 //   6) il segnale del cambio di scheda chiude solo i drawer fuori da ogni scheda
+//   7) ⭐ si lascia una scheda col pallino: si chiede, e la risposta decide
+//   8) niente domanda: scheda senza pallino, cambio di scheda, query ripulita
+//   9) niente domanda senza nessuno che la mostri (fuori dal layout)
 // ------------------------------------------------------------
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from 'vue'
-import { creaNavigazioneDrawer } from './navigazioneDrawer'
+import { SCHEDA_NUOVA, creaNavigazioneDrawer } from './navigazioneDrawer'
+import { registraConfermaUscita } from '../core/confermaUscita'
 import { registraDrawerChiudibile } from '../core/composables/useDrawerChiusuraGlobale'
 import { SCHEDA_KEY } from '../core/scheda'
 import { cambioScheda } from '../stores/tabs'
@@ -35,8 +39,11 @@ function drawer(scheda) {
 const pagina = (path) => ({ path, name: path, meta: { domain: 'vendite' } })
 const HOME = { path: '/', name: 'home', meta: { domain: 'home' } }
 
-function scenario(attivaAllInizio) {
-  const tabs = { activeTabId: attivaAllInizio }
+function scenario(attivaAllInizio, { sporche = [] } = {}) {
+  const tabs = {
+    activeTabId: attivaAllInizio,
+    tabs: ['A', 'B', 'C'].map((id) => ({ id, dirty: sporche.includes(id) })),
+  }
   const nav = creaNavigazioneDrawer(() => tabs)
   rimozioni.push(nav.smetti)
   return { tabs, nav }
@@ -110,5 +117,47 @@ describe('navigazioneDrawer', () => {
     cambioScheda.emetti('B', 'A')
     expect(a.chiuso).toBe(false)
     expect(senza.chiuso).toBe(true)
+  })
+
+  // ⭐ 2026-12-08 (collaudo del giro 4, Tid): prima di perdere le modifiche.
+  describe('la conferma prima di lasciare una scheda col pallino', () => {
+    function conConferma(risposta) {
+      const chiedi = vi.fn(async () => risposta)
+      rimozioni.push(registraConfermaUscita(chiedi))
+      return chiedi
+    }
+
+    it('7) si lascia una scheda col pallino: si chiede, e la risposta decide', async () => {
+      const chiedi = conConferma(false)
+      const { nav } = scenario('A', { sporche: ['A'] })
+      nav.prima()
+      expect(await nav.primaDiLasciare(pagina('/ordini'), pagina('/preventivi'), SCHEDA_NUOVA)).toBe(false)
+      expect(await nav.primaDiLasciare(HOME, pagina('/preventivi'), null)).toBe(false)
+      expect(chiedi).toHaveBeenCalledTimes(2)
+      chiedi.mockResolvedValue(true)
+      expect(await nav.primaDiLasciare(pagina('/ordini'), pagina('/preventivi'), 'B')).toBe(true)
+    })
+
+    it('8) niente domanda: scheda senza pallino, cambio di scheda, query ripulita', async () => {
+      const chiedi = conConferma(false)
+      const pulita = scenario('A', { sporche: ['B'] })
+      pulita.nav.prima()
+      expect(await pulita.nav.primaDiLasciare(pagina('/ordini'), pagina('/preventivi'), 'B')).toBe(true)
+      // Cambio di scheda: la scheda d'arrivo e' gia' attiva quando si naviga.
+      const cambio = scenario('A', { sporche: ['A'] })
+      cambio.tabs.activeTabId = 'B'
+      cambio.nav.prima()
+      expect(await cambio.nav.primaDiLasciare(pagina('/ordini'), pagina('/preventivi'), 'B')).toBe(true)
+      const query = scenario('A', { sporche: ['A'] })
+      query.nav.prima()
+      expect(await query.nav.primaDiLasciare(pagina('/preventivi'), pagina('/preventivi'), 'A')).toBe(true)
+      expect(chiedi).not.toHaveBeenCalled()
+    })
+
+    it('9) niente domanda senza nessuno che la mostri (fuori dal layout)', async () => {
+      const { nav } = scenario('A', { sporche: ['A'] })
+      nav.prima()
+      expect(await nav.primaDiLasciare(pagina('/ordini'), pagina('/preventivi'), SCHEDA_NUOVA)).toBe(true)
+    })
   })
 })

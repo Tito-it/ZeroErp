@@ -175,6 +175,7 @@
     "modifiche_non_salvate": {
       "titolo": "Unsaved changes",
       "messaggio": "There are unsaved changes: closing will discard them. Close anyway?",
+      "messaggio_uscita": "There are unsaved changes in this tab: going to another page closes the open panels and the changes will be lost. Continue anyway?",
       "chiudi": "Close without saving",
       "indicatore": "Unsaved changes"
     },

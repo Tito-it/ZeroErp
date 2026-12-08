@@ -50,7 +50,7 @@
       "PAGINA_GIU_MAC": "fn↓",
       "PAGINA_SU": "PagSu",
       "PAGINA_SU_MAC": "fn↑",
-      "INIZIO": "Home",
+      "INIZIO": "Home (Inizio)",
       "INIZIO_MAC": "fn←",
       "FRECCIA_DESTRA": "→"
     },
@@ -175,6 +175,7 @@
     "modifiche_non_salvate": {
       "titolo": "Modifiche non salvate",
       "messaggio": "Ci sono modifiche non salvate: chiudendo andranno perse. Chiudere comunque?",
+      "messaggio_uscita": "Ci sono modifiche non salvate in questa scheda: andando in un'altra pagina i pannelli aperti si chiudono e le modifiche andranno perse. Continuare comunque?",
       "chiudi": "Chiudi senza salvare",
       "indicatore": "Modifiche non salvate"
     },

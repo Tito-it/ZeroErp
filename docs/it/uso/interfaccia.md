@@ -314,7 +314,7 @@ i tasti <kbd>F2</kbd>, <kbd>F5</kbd>… si premono insieme a <kbd>fn</kbd>.
 | --- | --- | --- |
 | <kbd>Maiusc+?</kbd> | <kbd>⇧?</kbd> | Apre questa guida. |
 | <kbd>Ctrl+K</kbd> | <kbd>⌘K</kbd> | Apre la ricerca generale. |
-| <kbd>Ctrl+Home</kbd> | <kbd>⌘fn←</kbd> | Torna alla pagina iniziale. |
+| <kbd>Ctrl+Home (Inizio)</kbd> | <kbd>⌘fn←</kbd> | Torna alla pagina iniziale. |
 | <kbd>Ctrl+B</kbd> | <kbd>⌘B</kbd> | Apre o chiude il menu a sinistra. |
 | <kbd>Ctrl+.</kbd> | <kbd>⌘.</kbd> | Apre o chiude l'assistente, se è attivo. |
 

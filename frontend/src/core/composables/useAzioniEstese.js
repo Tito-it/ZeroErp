@@ -68,7 +68,8 @@ export function useAzioniEstese(punto) {
     if (aperto.value) aperto.value.visible = v
   }
 
-  // Un cambio di rotta chiude i drawer aperti (come `useDocumentoDrawer`).
+  // La navigazione verso un'altra pagina chiude i drawer aperti (come
+  // `useDocumentoDrawer`; il cambio di scheda li nasconde, `AppDrawer`).
   // Il guard su `visible` evita di riscrivere un ref gia' falso a ogni
   // navigazione.
   registraDrawerChiudibile(() => {

@@ -403,7 +403,9 @@ onActivated(() => {
 const drawerVisible = ref(false)
 // Le sole due liste che tengono a mano lo stato del drawer invece di passare da
 // `useDrawerState`: si registrano da se' nella chiusura globale, o resterebbero
-// gli unici due pannelli a sopravvivere a un cambio di pagina.
+// gli unici due pannelli a sopravvivere a una navigazione verso un'altra
+// pagina (`router/navigazioneDrawer.js`; il cambio di scheda invece li
+// nasconde, `AppDrawer`).
 registraDrawerChiudibile(() => { drawerVisible.value = false })
 
 const drawerLottoId = ref(null)

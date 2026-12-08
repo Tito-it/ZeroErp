@@ -37,12 +37,13 @@ export function useDrawerState() {
   }
 
   // Il drawer di testa risponde alla chiusura globale: quando qualcosa porta
-  // l'utente su un'altra rotta, questo pannello non deve restare davanti alla
-  // pagina d'arrivo. Vedi `useDrawerChiusuraGlobale` per il perche' il segnale
+  // l'utente in un'altra pagina, questo pannello non deve restare davanti alla
+  // pagina d'arrivo (il cambio di scheda invece lo nasconde, `AppDrawer`; chi
+  // decide e' `router/navigazioneDrawer.js`). Vedi `useDrawerChiusuraGlobale` per il perche' il segnale
   // e' uno solo e non un evento per drawer.
   // ⚠️ Si chiude solo cio' che e' APERTO. Qui `close` non ha effetti collaterali
   // (setta un flag), ma la regola vale per tutti i registrati: la chiusura
-  // globale scatta a ogni cambio di rotta, e un callback che fa qualcosa su un
+  // globale scatta a ogni navigazione, e un callback che fa qualcosa su un
   // drawer gia' chiuso lo fa per sempre, a ogni navigazione. E' cosi' che il
   // primo giro produsse `/vendite/commesse/null/stato/` (vedi useDocumentoDrawer).
   registraDrawerChiudibile(() => {

@@ -55,12 +55,13 @@
 //
 // Override di chrome sul tag = una decisione, e si commenta sopra al tag
 // (unico oggi: EmittenteAttivoDialog, `:close-on-escape="false"`).
-import { computed, provide, ref, useId } from 'vue'
+import { computed, onActivated, onDeactivated, provide, ref, shallowRef, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Dialog from 'primevue/dialog'
 import FormFooter from './FormFooter.vue'
 import { DIALOG_CHROME, DIALOG_WIDTH } from '../constants'
 import { READONLY_KEY, useInjectReadonly } from '../composables/useReadonlyMode'
+import { drawerAttivi } from '../composables/useDrawerInCima'
 import { TASTO, nomeTasto } from '../utils/scorciatoie'
 import { useUiStore } from '../../stores/ui'
 
@@ -158,10 +159,42 @@ function onShow() {
 // footer compresi — riceve il keydown, in discesa e in risalita.
 // `app-riquadro` sul contenuto: le soglie dei form dentro la dialog si
 // misurano sulla dialog, non sulla finestra (main.css, «I riquadri»).
-const pt = {
+// ⭐ UN DIALOG CON UN DRAWER SOPRA E' DELLA SUA SCHEDA, COME I DRAWER
+//    (2026-12-08, collaudo del giro 4 di brief-fe-content-tab-piu-schede-
+//    stessa-pagina, Tid: dall'ordine, la dialog dei passaggi apre l'offerta).
+//    * Si NASCONDE quando la sua vista si disattiva, e ricompare com'era:
+//      il contenuto teleportato sul body non segue la vista (Vue 3.5,
+//      `moveTeleport`), la stessa ragione di `AppDrawer`.
+//    * Con un drawer aperto SOPRA, il velo lascia scoperte topbar e barra delle
+//      schede, come il velo del drawer (D16): si cambia scheda col mouse.
+//      `clip-path` e non `top`: il dialog resta dov'e' (centrato sulla
+//      finestra), e la parte ritagliata del velo non riceve nemmeno i clic.
+//    Davanti a tutto, il dialog copre ancora tutto: con un dialog davanti non
+//    si cambia scheda (D16). I tasti lo sanno da `dialogDavanti`.
+//    «Sopra» = a video c'e' un drawer che all'apertura del dialog non c'era.
+//    ⛔ Quali drawer, non quanti: dopo una navigazione verso un'altra pagina i
+//    drawer della scheda si chiudono e la dialog resta (sotto non ha piu'
+//    niente); l'offerta riaperta da li' riporta il conteggio a quello
+//    dell'apertura, e col conteggio il velo copriva di nuovo le schede.
+const nascosto = ref(false)
+onDeactivated(() => { nascosto.value = true })
+onActivated(() => { nascosto.value = false })
+const drawerAllApertura = shallowRef(new Set())
+watch(() => props.visible, (v) => { if (v) drawerAllApertura.value = new Set(drawerAttivi()) }, { immediate: true })
+const sottoUnDrawer = computed(
+  () => props.visible && drawerAttivi().some((id) => !drawerAllApertura.value.has(id)),
+)
+
+const pt = computed(() => ({
   root: { 'aria-labelledby': titoloId, tabindex: '-1', onKeydownCapture: onRootKeydownCapture, onKeydown: onRootKeydown },
   content: { class: 'app-riquadro' },
-}
+  mask: {
+    style: {
+      ...(sottoUnDrawer.value ? { clipPath: 'inset(var(--app-drawer-inizio, 0px) 0 0 0)' } : {}),
+      ...(nascosto.value ? { display: 'none' } : {}),
+    },
+  },
+}))
 
 // Contesto readonly per i discendenti del dialog (FormFooter + eventuali
 // campi). Se `readonly` non e' passata -> ri-fornisce il valore ereditato

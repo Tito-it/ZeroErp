@@ -44,8 +44,10 @@ export function useDocumentoDrawer(onClose = null) {
 
   // ⭐ QUI si chiude la CASCATA. Ogni drawer impilato monta la propria barra
   // collegamenti, che monta il proprio host: registrandosi qui, un ordine che ha
-  // aperto un DDT che ha aperto un reso si chiude tutto insieme al primo cambio
-  // di rotta — e nessuno dei tre ha dovuto sapere degli altri due.
+  // aperto un DDT che ha aperto un reso si chiude tutto insieme quando si va in
+  // un'altra pagina — e nessuno dei tre ha dovuto sapere degli altri due. Il
+  // cambio di scheda invece nasconde la pila intera e la ritrova al ritorno
+  // (`AppDrawer`, `router/navigazioneDrawer.js`).
   //
   // 🔴 SI CHIUDE E BASTA: niente `onVisibleChange(false)`, quindi `onClose` NON
   // scatta. La prima versione (2026-08-19) passava di li' «per fare la stessa

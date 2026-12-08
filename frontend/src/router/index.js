@@ -680,7 +680,7 @@ const routes = [
 
 // Navigation guard — protegge rotte, imposta dominio, apre tab
 
-async function guardiaNavigazione(to) {
+async function guardiaNavigazione(to, from) {
   const auth = useAuthStore()
 
   // Rotte pubbliche (login, reset, attivazione)
@@ -836,12 +836,20 @@ async function guardiaNavigazione(to) {
   //    due dialog per un clic. Oltre il limite l'operatore sceglie quali
   //    schede chiudere (proposta la piu' vecchia); «Annulla» non chiude niente
   //    e lo lascia dov'era.
+  // ⭐ E l'ultima domanda e' la conferma delle modifiche non salvate della
+  //    scheda che si lascia (`navigazioneDrawer.js`, 2026-12-08): prima di
+  //    toccare le schede, perche' «Annulla» lasci tutto com'era. Una rotta
+  //    senza scheda (la home) la chiede qui.
+  const primaDiLasciare = (arrivo) => navigazioneDrawer.primaDiLasciare(to, from, arrivo)
   if (rottaApreScheda(to)) {
     const aperta = await apriSchedaDellaRotta(useTabsStore(), to, {
       label: resolveNavigationLabel(to.meta, t) || to.path,
       icon: resolveTabIcon(to.meta),
+      primaDiLasciare,
     })
     if (!aperta) return false
+  } else if (!(await primaDiLasciare(null))) {
+    return false
   }
 }
 

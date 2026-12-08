@@ -16,6 +16,7 @@
 //     «vai a questa scheda» sulle schede della pagina gia' aperta.
 // ------------------------------------------------------------
 import { INTENZIONE } from '../stores/tabs'
+import { SCHEDA_NUOVA } from './navigazioneDrawer'
 
 // Scopo: dove porta una navigazione verso una pagina col flag gia' aperta.
 //        Risponde `{ vai: id }` (una scheda esistente), `{ nuova: true }`,
@@ -45,16 +46,25 @@ export function sceltaDellaScheda(tabs, to, intenzione) {
 // Scopo: apre (o ritrova) la scheda della rotta `to`; `false` se l'operatore
 //        ha annullato una delle domande o se non c'e' posto. `label` e `icon`
 //        li risolve il guard (traduzioni e menu).
-export async function apriSchedaDellaRotta(tabs, to, { label, icon }) {
+//        `primaDiLasciare(arrivo)` (opzionale) e' l'ultima domanda: la
+//        conferma delle modifiche non salvate della scheda che si lascia
+//        (`navigazioneDrawer.js`). `arrivo` e' l'id della scheda d'arrivo, o
+//        `SCHEDA_NUOVA`.
+// ⭐ PRIMA LE DOMANDE, POI I CAMBI (2026-12-08). Le schede si attivano, si
+//    chiudono e si aprono solo dopo l'ultima risposta: un «Annulla» lascia
+//    tutto com'era. Fino ad allora «vai a questa scheda» attivava subito.
+export async function apriSchedaDellaRotta(tabs, to, { label, icon, primaDiLasciare = null }) {
   const intenzione = tabs.prendiIntenzione(to.path)
   let nuova = false
   let pagina = null
+  let vai = null
+  let daChiudere = []
   // ⭐ PIU' SCHEDE DELLA STESSA PAGINA: solo le rotte col flag `meta.piuSchede`
   //    (D2), e solo se la pagina e' gia' aperta.
   if (to.meta?.piuSchede === true && tabs.schedeDelPercorso(to.path).length > 0) {
     const scelta = await sceltaDellaScheda(tabs, to, intenzione)
     if (!scelta) return false
-    if (scelta.vai) tabs.activateTab(scelta.vai)
+    vai = scelta.vai ?? null
     nuova = scelta.nuova === true
     pagina = to.path
   }
@@ -65,12 +75,19 @@ export async function apriSchedaDellaRotta(tabs, to, { label, icon }) {
     const risposta = await tabs.chiediSchedeDaChiudere({ pagina })
     if (!risposta) return false
     if (risposta.vai) {
-      tabs.activateTab(risposta.vai)
+      vai = risposta.vai
       nuova = false
     } else {
-      for (const id of risposta) tabs.removeTab(id)
+      daChiudere = risposta
     }
   }
+  if (primaDiLasciare) {
+    const esistente = nuova ? null : tabs.schedaDellaRotta(to.path)
+    const arrivo = vai ?? esistente?.id ?? SCHEDA_NUOVA
+    if (!(await primaDiLasciare(arrivo))) return false
+  }
+  if (vai) tabs.activateTab(vai)
+  for (const id of daChiudere) tabs.removeTab(id)
   const aperta = tabs.openTab({
     nuova,
     path: to.path,

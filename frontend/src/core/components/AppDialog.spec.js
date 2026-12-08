@@ -19,13 +19,17 @@
 //   7) un fuoco gia' dentro il dialog (un `autofocus`) resta dov'e'
 //   8) ⭐ in testa il tasto «Esc», il titolo e' quello di `aria-labelledby`
 //   9) dove ESC e' spento il tasto non si dice
+//  10) ⭐ vista disattivata (KeepAlive): il velo si nasconde, il dialog resta aperto
+//  11) ⭐ con un drawer aperto sopra, il velo lascia scoperte topbar e schede
+//  12) ⭐ il drawer sotto si chiude (navigazione), l'offerta si riapre: e' sopra
 // ------------------------------------------------------------
 
 import { describe, it, expect, beforeEach } from 'vitest'
-import { defineComponent, h, ref } from 'vue'
+import { KeepAlive, defineComponent, effectScope, h, nextTick, ref } from 'vue'
 import { setActivePinia, createPinia } from 'pinia'
 
 import AppDialog from './AppDialog.vue'
+import { useDrawerInCima } from '../composables/useDrawerInCima'
 import { monta } from '../../../test/montaggio'
 
 const DialogFinto = defineComponent({
@@ -36,11 +40,14 @@ const DialogFinto = defineComponent({
     // Come PrimeVue: la radice e' esposta come `container`.
     const container = ref(null)
     expose({ container })
+    // Come PrimeVue: il dialog sta dentro il velo, che riceve `pt.mask`.
     return () =>
-      h('div', { ref: container, class: 'dialog-finto', ...props.pt?.root }, [
-        h('header', slots.header?.({ class: 'p-dialog-title' })),
-        h('main', slots.default?.()),
-        h('footer', slots.footer?.()),
+      h('div', { class: 'velo-finto', ...props.pt?.mask }, [
+        h('div', { ref: container, class: 'dialog-finto', ...props.pt?.root }, [
+          h('header', slots.header?.({ class: 'p-dialog-title' })),
+          h('main', slots.default?.()),
+          h('footer', slots.footer?.()),
+        ]),
       ])
   },
 })
@@ -144,5 +151,68 @@ describe('AppDialog — uscita', () => {
   it('9) dove ESC e` spento il tasto non si dice', () => {
     const w = montaDialog({ closeOnEscape: false })
     expect(w.find('header kbd').exists()).toBe(false)
+  })
+
+  // ⭐ 2026-12-08 (collaudo del giro 4 di brief-fe-content-tab-piu-schede-
+  // stessa-pagina, Tid): la dialog dei passaggi resta sotto il drawer
+  // dell'offerta, e fa parte della scheda come i drawer.
+  it('10) vista disattivata: il velo si nasconde, il dialog resta aperto', async () => {
+    const Pagina = defineComponent({
+      name: 'PaginaConDialog',
+      setup: () => () => h(AppDialog, { visible: true, header: 'Passaggi' }, { default: () => h('p', 'tappe') }),
+    })
+    const AltraPagina = defineComponent({ name: 'AltraPagina', setup: () => () => h('p', 'altra') })
+    const quale = ref('a')
+    const w = monta(
+      defineComponent({ setup: () => () => h(KeepAlive, null, [quale.value === 'a' ? h(Pagina, { key: 'a' }) : h(AltraPagina, { key: 'b' })]) }),
+      {},
+      { global: { stubs: { Dialog: DialogFinto } } },
+    )
+    const velo = w.findComponent(DialogFinto).element
+    expect(velo.style.display).toBe('')
+    quale.value = 'b'
+    await nextTick()
+    expect(velo.style.display).toBe('none')
+    quale.value = 'a'
+    await nextTick()
+    expect(velo.style.display).toBe('')
+    expect(w.findComponent(AppDialog).emitted('update:visible')).toBeUndefined()
+  })
+
+  it('11) con un drawer aperto sopra, il velo lascia scoperte topbar e schede', async () => {
+    const w = montaDialog()
+    const velo = () => w.find('.velo-finto').element
+    expect(velo().style.clipPath).toBe('')
+    // L'offerta si apre dalla dialog: la pila dei drawer cresce.
+    const offerta = ref(false)
+    const scope = effectScope()
+    scope.run(() => useDrawerInCima(() => offerta.value))
+    offerta.value = true
+    await nextTick()
+    expect(velo().style.clipPath).toBe('inset(var(--app-drawer-inizio, 0px) 0 0 0)')
+    offerta.value = false
+    await nextTick()
+    expect(velo().style.clipPath).toBe('')
+    scope.stop()
+  })
+
+  // Il dialog si apre dall'ordine; una navigazione verso un'altra pagina chiude
+  // l'ordine e lascia il dialog; da li' si riapre l'offerta. Il numero dei
+  // drawer torna quello dell'apertura, ma l'offerta sta SOPRA.
+  it('12) il drawer sotto si chiude, quello riaperto dal dialog e\' sopra', async () => {
+    const ordine = ref(true)
+    const offerta = ref(false)
+    const scope = effectScope()
+    scope.run(() => useDrawerInCima(() => ordine.value))
+    const w = montaDialog()
+    const velo = () => w.find('.velo-finto').element
+    scope.run(() => useDrawerInCima(() => offerta.value))
+    ordine.value = false
+    await nextTick()
+    expect(velo().style.clipPath).toBe('')
+    offerta.value = true
+    await nextTick()
+    expect(velo().style.clipPath).toBe('inset(var(--app-drawer-inizio, 0px) 0 0 0)')
+    scope.stop()
   })
 })

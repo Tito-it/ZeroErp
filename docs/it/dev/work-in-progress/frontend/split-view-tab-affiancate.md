@@ -17,7 +17,7 @@ Permettere all'operatore di affiancare due tab aperte in una vista 50/50 (split 
 | `AppLayout.vue` | Layout flex: sidebar + main (column: topbar, tabs-bar, content) |
 | `ContentTabs.vue` | Barra tab orizzontale, un solo tab attivo alla volta |
 | `useTabsStore` (Pinia) | Array tab, activeTabId, dirty, persistenza sessionStorage |
-| `router-view` + `KeepAlive` | Renderizza UN solo componente, cachati fino a 10 |
+| `router-view` + `KeepAlive` | Renderizza UN solo componente; in cache un'istanza per scheda aperta (dal 2026-12-07 nessun `max`: vedi §KeepAlive) |
 | Router guard | Apre/attiva tab su navigazione |
 
 ### Vincolo principale
@@ -306,6 +306,25 @@ Se una view specifica dipende da route params (es. `/soggetti/:id`), si puo' pas
 ### KeepAlive
 
 Il componente pinnato nel pannello 2 e' una **nuova istanza** (non la stessa del KeepAlive primario) perche' viene renderizzato da `<component :is>` diretto, fuori dal `<KeepAlive>` del router-view. Non c'e' conflitto.
+
+⭐ **Aggiornato al 2026-12-08** (brief-fe-content-tab-piu-schede-stessa-pagina, giri 1-4):
+
+* **La vista dello split e' della scheda pinnata, non dell'attiva.** `SplitReadonlyPanel` la
+  monta nel contenitore di quella scheda (`contenitoreScheda(id)`, `core/scheda.js`): i suoi
+  figli, drawer compresi, chiedono la scheda con `useSchedaId` e ricevono la pinnata.
+  Il componente si risolve ancora dal percorso, che e' un attributo della scheda.
+* **Lo stato della pagina e' della scheda, quindi lo split lo ritrova.** Le pagine convertite
+  tengono lo store con `storeDellaScheda` (`core/stores/`): uno per scheda, che vive quanto la
+  scheda e non quanto il componente. L'istanza nuova del pannello 2 legge lo **stesso** store
+  dell'istanza in cache: stessi filtri, stessa pagina della lista. Prima della conversione
+  ogni pagina aveva uno store solo, condiviso da tutte le istanze.
+* **La cache del KeepAlive e' per scheda**: chiave = id della scheda, e in `include` le sole
+  schede aperte. Il `:max="10"` del piano qui sopra non c'e' piu': scartava la vista di una
+  scheda aperta, con un drawer non salvato dentro.
+* **I drawer del pannello 2 non si nascondono mai**: il pannello non sta sotto il KeepAlive,
+  quindi non si disattiva. Quelli della scheda attiva si nascondono quando la sua vista si
+  disattiva (`AppDrawer`, giro 4): con lo scambio dei pannelli il drawer della scheda che
+  passa a destra sparisce, e ricompare quando torna a sinistra.
 
 ### Aggiornamento dati
 

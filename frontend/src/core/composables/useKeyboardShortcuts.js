@@ -7,7 +7,7 @@
 //                 su Mac Option+W scrive «∑», e `key` non sarebbe mai 'w'
 //          neiCampi — agisce anche col fuoco in un campo (default no: la
 //                 scorciatoia non deve rubare la digitazione)
-//          soloSenzaDialog — non agisce con un dialog aperto
+//          soloSenzaDialog — non agisce con un dialog davanti (uno sotto un drawer non conta)
 //        Il nome a video si compone dalla STESSA voce (`nomeTasto` di
 //        `core/utils/scorciatoie.js`): binding e tooltip non divergono.
 // ⭐ I TASTI DELLE SCHEDE FANNO CIO' CHE PUO' FARE IL MOUSE (Tid, 2026-11-29).
@@ -25,7 +25,7 @@
 //    Ctrl+W e Ctrl+Shift+W chiudevano la scheda e la finestra del BROWSER,
 //    cioe' l'app intera, invece della scheda dell'app (fino al 2026-11-29).
 import { onMounted, onUnmounted } from 'vue'
-import { dialogAperto } from '../utils/escapeSoloInCima'
+import { dialogDavanti } from '../utils/escapeSoloInCima'
 
 // Scopo: l'evento e' la combinazione della voce? Modificatori esatti: Alt+W
 //        non scatta con Ctrl+Alt+W (AltGr su Windows), Ctrl+K non con Ctrl+Shift+K.
@@ -45,7 +45,7 @@ export function inUnCampo(target) {
 
 // Scopo: la voce puo' agire su questo evento, adesso? `sottoDialog` dice se
 //        un dialog copre la pagina (iniettabile nei test).
-export function agisce(voce, e, sottoDialog = () => dialogAperto()) {
+export function agisce(voce, e, sottoDialog = () => dialogDavanti()) {
   if (!corrisponde(voce, e)) return false
   if (!voce.neiCampi && inUnCampo(e.target)) return false
   if (voce.soloSenzaDialog && sottoDialog()) return false

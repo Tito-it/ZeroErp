@@ -148,7 +148,7 @@ watch(compatto, (ora) => { if (!ora) drawerVisibile.value = false })
 // ⭐ Il drawer entra nella CHIUSURA GLOBALE, come ogni altro drawer di questo
 //    software (`useDrawerState`, `useDocumentoDrawer`). La ragione e' la stessa:
 //    un `Drawer` e' teleportato sul `body` e la view che lo ospita vive sotto
-//    `KeepAlive`, quindi un cambio di rotta la DISATTIVA senza smontarla — il
+//    `KeepAlive`, quindi una navigazione la DISATTIVA senza smontarla — il
 //    pannello resterebbe davanti alla pagina d'arrivo, che e' un'altra lista.
 //    La de-registrazione e' automatica (scope del setup).
 registraDrawerChiudibile(() => { drawerVisibile.value = false })

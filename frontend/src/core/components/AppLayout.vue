@@ -27,12 +27,17 @@ import { useConfirmCloseTab } from '../composables/useConfirmCloseTab'
 import { contenitoreScheda, dimenticaContenitori, nomeContenitore, NOME_SENZA_SCHEDA } from '../scheda'
 import { SHORTCUTS, BREAKPOINTS } from '../constants'
 import { cambiaSezione, livelloInPrimoPiano } from '../utils/sezioniInterne'
+import { registraConfermaUscita } from '../confermaUscita'
 
 const ui = useUiStore()
 const tabs = useTabsStore()
 const router = useRouter()
 const route = useRoute()
-const { closeTab } = useConfirmCloseTab()
+const { closeTab, chiediUscita } = useConfirmCloseTab()
+// Prima di lasciare una scheda con modifiche non salvate il guard chiede: la
+// conferma la mostra il layout, il guard non ha un componente
+// (`core/confermaUscita.js`).
+onUnmounted(registraConfermaUscita(chiediUscita))
 
 // Drawer di navigazione espanso (mobile + tablet, vedi intestazione).
 const menuDrawerOpen = ref(false)
