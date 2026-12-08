@@ -57,7 +57,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION config.trgfn_parameter_overrides_guard_ammette_override()
-IS 'Guard di config.parameter_overrides (a05, BEFORE INSERT OR UPDATE OF parameter_id): un override su un parametro con config.parameters.ammette_override = false si rifiuta con E_PARAMETER_OVERRIDE_NON_AMMESSO. Vale per qualunque riga, anche spenta: una riga spenta si riaccende con un UPDATE di attivo, che il guard non vede. Parla prima del dispatcher FK-surrogata (a10): se il parametro non si personalizza, la frase giusta e'' questa e non «valore assente dal catalogo». Parametro assente: lo giudica la FK. Gemello inverso: config.trgfn_parameters_guard_ammette_override. Brief: brief-db-parametri-senza-override §3 (D-1).';
+IS 'Guard di config.parameter_overrides (a10, BEFORE INSERT OR UPDATE OF parameter_id): un override su un parametro con config.parameters.ammette_override = false si rifiuta con E_PARAMETER_OVERRIDE_NON_AMMESSO. Vale per qualunque riga, anche spenta: una riga spenta si riaccende con un UPDATE di attivo, che il guard non vede. Primo dei guard di valore (trg_parameter_overrides_a10_guard_ammette_override_ins_upd): parla prima del perimetro dell''emittente, della forma del valore e del dispatcher FK-surrogata; se il parametro non si personalizza, la frase giusta e'' questa e non «valore assente dal catalogo». Parametro assente: lo dice prima la chiave inesistente (E_PADRE_INESISTENTE). Gemello inverso: config.trgfn_parameters_guard_ammette_override.';
 ```
 
 </div>

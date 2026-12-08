@@ -344,7 +344,9 @@ SELECT is(
     --   di brief-db-contratto-righe-periodiche-in-commessa, che ha visto il rosso.
     -- ⭐ 2026-11-09: da 48 a 50. Due siti NUOVI nati sull'helper col giro 3 di
     --   brief-db-revisione-catalogo (la chiusura del legame coi prezzi bundle):
-    --   catalogo.trgfn_articoli_componenti_block_modifica_struttura (20261111-28)
+    --   catalogo.trgfn_articoli_componenti_block_modifica_struttura (20261111-28;
+    --   dal 2026-12-08 il sito sta in catalogo.trgfn_articoli_componenti_guard_chiusura,
+    --   20261207-37: il conto non cambia)
     --   e il verbo catalogo.fn_chiudi_legame_distinta (20261111-29), che
     --   sollevano il primo motivo di script.fn_check_legame_distinta_chiudibile.
     -- ⭐ 2026-11-15: da 50 a 54. Quattro siti NUOVI nati sull'helper il 2026-11-14:

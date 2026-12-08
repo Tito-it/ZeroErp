@@ -1,0 +1,63 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL COMMENT DEI PRELIEVI DELLA BOLLA, AL PRESENTE
+#   COMMENT ON TABLE vendite.ddt_righe_prelievi
+#   Brief: brief-db-immutabilita-parla-per-prima §11.11 (giro 4b, Tid 2026-12-08).
+#
+#   Il COMMENT vivo (pg_description, dbdev, 2026-12-08) dice «Si scrive solo in
+#   bozza (trgfn_ddt_righe_prelievi_guard)». E' indietro dal 20261008-92/-93: la
+#   bozza la dice il building block vendite.trgfn_doc_righe_lock_fuori_bozza. Dal
+#   20261207-43 e dal registro del lucchetto (80_data, montato dal 20261207-48)
+#   riga e componente del prelievo li ferma il lucchetto delle colonne, e il guard
+#   tiene la sola regola del kit. Portava anche id di decisione e il brief
+#   d'origine: riaperto, si riscrive al presente (§5d), con gli stessi fatti.
+#   Solo COMMENT: niente cambia nel comportamento. Nessuna fase tardiva scrive
+#   questo COMMENT (cercato in 70_, 80_, 85_, 90_, 2026-12-08).
+#
+# Ritorno indietro: il COMMENT vivo di prima.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261207-49-comment-ddt-righe-prelievi-al-presente-mctit.yaml
+
+  - changeSet:
+      id: 20261207-49-comment-ddt-righe-prelievi-al-presente
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il COMMENT di vendite.ddt_righe_prelievi al presente: la bozza la dice il building block, riga e componente
+        il lucchetto delle colonne, il guard la sola regola del kit. brief-db-immutabilita-parla-per-prima §11.11.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON TABLE vendite.ddt_righe_prelievi IS
+                'I prelievi di una riga di bolla: quanta merce esce, da quale lotto, con quale seriale, da quale '
+                'ubicazione. La riga e'' l''unita'' commerciale (prezzo, IVA, legame all''ordine), il prelievo quella '
+                'fisica: la stessa riga puo'' uscire da piu'' lotti senza spezzarsi. E'' la sorgente del movimento di '
+                'magazzino (DDT_VENDITA_PRELIEVO): un prelievo, uno scarico; due per la bolla di trasferimento, '
+                'l''uscita e l''arrivo (ubicazione_arrivo_id). Si muove cio'' che il magazzino gestisce, al livello piu'' '
+                'alto: senza componente l''articolo della riga; con ddt_riga_componente_id un componente gestito di un '
+                'kit non gestito (vendite.trgfn_ddt_righe_prelievi_guard). Per la merce semplice (niente lotto, seriale '
+                'ne'' ubicazioni) il prelievo lo crea da se'' il verbo dell''emissione (vendite.fn_cambia_stato_ddt). Si '
+                'scrive, si cambia e si toglie solo con la bolla in bozza, salvo ubicazione_arrivo_id in EMESSO e '
+                'SPEDITO (vendite.trgfn_doc_righe_lock_fuori_bozza); ddt_riga_id e ddt_riga_componente_id non '
+                'cambiano mai: il prelievo si toglie e se ne scrive un altro (lucchetto delle colonne, '
+                'dbops.automation_lock_columns, E_DDT_PRELIEVO_RIGA_IMMUTABILE).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON TABLE vendite.ddt_righe_prelievi IS
+                'I PRELIEVI di una riga di bolla: quanta merce esce da quale lotto, seriale e ubicazione (D-L3-b). La riga e'' l''unita'' commerciale, il prelievo quella fisica. E'' la SORGENTE del movimento di magazzino (DDT_VENDITA_PRELIEVO, D-L3-d): un prelievo = uno scarico (due per la bolla di trasferimento, OUT e IN). Se la riga e'' un kit con padre non gestito, a muoversi sono i componenti gestiti e il prelievo nomina il componente (D-L3-f). Per la merce semplice (niente lotto, seriale ne'' ubicazioni) il prelievo lo crea da se'' il verbo all''emissione. Si scrive solo in bozza (trgfn_ddt_righe_prelievi_guard), salvo ubicazione_arrivo_id di una bolla di trasferimento. Brief: brief-db-magazzino-lotto-3-scarico-da-ddt.';

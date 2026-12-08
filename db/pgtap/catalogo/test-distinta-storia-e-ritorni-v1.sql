@@ -3,16 +3,18 @@
 -- pgTAP test per Zero ERP
 --
 -- La distinta e' una storia, e ogni composizione nuova si giudica.
---   - catalogo.trgfn_articoli_componenti_block_modifica_struttura: il padre di un
---     legame non cambia (prodotto_id e' un campo di struttura), e la fine di un
---     legame non cambia i giorni gia' passati: una fine gia' passata non si tocca
---     (E_BOM_LEGAME_CHIUSO), le altre vanno a vuoto o da ieri in avanti
---     (E_BOM_CHIUSURA_RETROATTIVA);
+--   - il lucchetto delle colonne (dbops.automation_lock_columns): il padre di un
+--     legame non cambia (prodotto_id e' un campo di struttura, E_BOM_MODIFICA_VIETATA);
+--   - la fine di un legame non cambia i giorni gia' passati: una fine gia'
+--     passata non si tocca (catalogo.trgfn_articoli_componenti_guard_legame_chiuso,
+--     a03, E_BOM_LEGAME_CHIUSO), le altre vanno a vuoto o da ieri in avanti
+--     (catalogo.trgfn_articoli_componenti_guard_chiusura, a10,
+--     E_BOM_CHIUSURA_RETROATTIVA). La regola e' script.fn_storia_datata_chiusura;
 --   - catalogo.trgfn_articoli_componenti_guard_componente: la riattivazione e
 --     l'allungamento della fine sono composizioni nuove, e passano dalla check
 --     (padre composito, componente non ritirato);
 --   - catalogo.trgfn_articoli_guard_flags_struttura_bom_attiva, check 1: un padre
---     con una distinta solo futura resta composito;
+--     con una distinta solo futura resta composito (E_ARTICOLO_FLAG_FERMO_DALLA_DISTINTA);
 --   - catalogo.vw_articoli_componenti_dettaglio: la prima fine proposta e' ieri.
 -- Brief: brief-db-revisione-catalogo, giro 1 (D1, D9, D10, Q1, Q5).
 --
@@ -173,8 +175,8 @@ SELECT throws_like(
 SELECT throws_like(
     $$ UPDATE catalogo.articoli SET is_composito = false
         WHERE id = (SELECT kit_fut FROM _t_art) $$,
-    '%Struttura BoM immutabile%',
-    '13) un padre con una distinta solo futura resta composito (check 1, da oggi in poi)');
+    '%is_composito dell''articolo % non si cambia finche'' una distinta lo legge%',
+    '13) un padre con una distinta solo futura resta composito (check 1, da oggi in poi: E_ARTICOLO_FLAG_FERMO_DALLA_DISTINTA)');
 
 -- ============================================================
 -- La capability della vista (14-15)

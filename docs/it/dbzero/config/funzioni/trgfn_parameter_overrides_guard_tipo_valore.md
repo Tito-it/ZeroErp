@@ -68,7 +68,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION config.trgfn_parameter_overrides_guard_tipo_valore()
-IS 'Guard di config.parameter_overrides (a07, BEFORE INSERT OR UPDATE OF parameter_id, overridden_value): overridden_value deve avere la forma di config.parameters.tipo_valore del parametro padre (script.fn_valore_parametro_non_conforme), altrimenti E_PARAMETER_VALORE_NON_CONFORME, sul campo value (canale COLUMN, chiave ''campo'' del contesto; fino al 2026-11-01 stava sotto ''field'' e non arrivava). Prima veniva accettato, e l''errore arrivava in lettura (E_CONFIG_MANCANTE) su ogni lettore del parametro. Dopo a05 (ammette_override), prima di a10 (FK-surrogata). Parametro assente: lo giudica la FK. Gemello: config.trgfn_parameters_guard_tipo_valore (default e cambio di tipo). Brief: brief-db-liste-datatable-grezze-secondo-giro (D-5).';
+IS 'Guard di config.parameter_overrides (a10, BEFORE INSERT OR UPDATE OF parameter_id, overridden_value): overridden_value deve avere la forma di config.parameters.tipo_valore del parametro padre (script.fn_valore_parametro_non_conforme), altrimenti E_PARAMETER_VALORE_NON_CONFORME, sul campo value (canale COLUMN, chiave ''campo'' del contesto). Prima veniva accettato, e l''errore arrivava in lettura (E_CONFIG_MANCANTE) su ogni lettore del parametro. Dentro a10 parla dopo l''override ammesso e il perimetro dell''emittente, e prima del dispatcher FK-surrogata (trg_parameter_overrides_a10_guard_valore_esiste_ins_upd). Parametro assente: lo dice prima la chiave inesistente. Gemello: config.trgfn_parameters_guard_tipo_valore (default e cambio di tipo).';
 ```
 
 </div>

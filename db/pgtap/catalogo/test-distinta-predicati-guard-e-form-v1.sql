@@ -28,8 +28,9 @@
 --   DPG_Z  semplice, componente in vigore
 --   DPG_Y  semplice, componente di una distinta futura
 -- Il guard si prova cambiando il flag in un blocco che si annulla sempre: un
---   rifiuto della distinta (E_BOM_MODIFICA_VIETATA, E_BOM_COMPONENTE_DIVENTA_COMPOSITO)
---   vale «rifiuta», un UPDATE che passa vale «accetta», ogni altro errore si rilancia.
+--   rifiuto della distinta (E_ARTICOLO_FLAG_FERMO_DALLA_DISTINTA, E_BOM_COMPONENTE_DIVENTA_COMPOSITO,
+--   letti dal canale CONSTRAINT del rifiuto, non dalla frase) vale «rifiuta», un UPDATE
+--   che passa vale «accetta», ogni altro errore si rilancia.
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -100,6 +101,8 @@ CREATE FUNCTION pg_temp.guard_rifiuta(p_id uuid, p_col text)
  RETURNS boolean
  LANGUAGE plpgsql
 AS $f$
+DECLARE
+    v_codice text;  -- tipo esplicito: CONSTRAINT_NAME delle diagnostiche e' text
 BEGIN
     BEGIN
         EXECUTE format('UPDATE catalogo.articoli SET %1$I = NOT COALESCE(%1$I, false) WHERE id = $1', p_col)
@@ -115,7 +118,9 @@ BEGIN
         IF SQLSTATE = '23514' AND SQLERRM LIKE '%chk_articoli_composito_non_solo_componente%' THEN
             RETURN false;
         END IF;
-        IF SQLERRM LIKE '%Struttura BoM immutabile%' OR SQLERRM LIKE '%diventare composito%' THEN
+        -- Il codice di dominio esce sul canale CONSTRAINT (script.fn_log_and_raise_error).
+        GET STACKED DIAGNOSTICS v_codice = CONSTRAINT_NAME;
+        IF v_codice IN ('E_ARTICOLO_FLAG_FERMO_DALLA_DISTINTA', 'E_BOM_COMPONENTE_DIVENTA_COMPOSITO') THEN
             RETURN true;
         END IF;
         RAISE;

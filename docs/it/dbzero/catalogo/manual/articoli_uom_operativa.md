@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `catalogo.articoli_uom_operativa`
 
-> **Ultimo aggiornamento**: 11 novembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -50,11 +50,14 @@ ha al più una riga base (indice unico parziale su `is_base`).
 La riga base è fissa:
 
 * fattore 1 e nessuna data: lo impone un CHECK, quindi vale sempre e non si chiude;
-* resta sull'unità dell'articolo e sull'articolo, non smette di essere la base e una riga
-  normale non lo diventa; non si spegne; non si cancella; non se ne crea una su un'unità
-  diversa da quella dell'articolo, né una spenta. Lo garantisce
-  `trgfn_articoli_uom_operativa_guard_base` (`E_UOM_RIGA_BASE_IMMUTABILE`). Resta attiva anche
-  sotto un articolo spento: da lei l'unità base prende le regole della quantità;
+* nasce sull'unità dell'articolo, e accesa: `trgfn_articoli_uom_operativa_guard_base`
+  (`E_UOM_RIGA_BASE_NASCITA_ERRATA`);
+* resta sull'unità dell'articolo e sull'articolo (il lucchetto delle colonne,
+  `E_UOM_STORIA_IMMUTABILE`), non smette di essere la base e una riga normale non lo diventa
+  (il lucchetto, `E_UOM_IS_BASE_IMMUTABILE`);
+* non si spegne e non si cancella: `trgfn_articoli_uom_operativa_guard_base_ferma`, in `a03`
+  (`E_UOM_RIGA_BASE_IMMUTABILE`). Resta attiva anche sotto un articolo spento: da lei l'unità
+  base prende le regole della quantità. I guard della storia e della chiusura non la guardano;
 * va via solo con l'articolo: cancellare l'articolo cancella anche lei.
 
 L'unità dell'articolo a sua volta non si cambia (lock di colonna su `articoli.uom_id`): base e
@@ -157,8 +160,10 @@ Il lotto è una proprietà dell'articolo (`articoli.requires_lotto`), non dell'u
 
 ### Codici errore
 
-* `E_UOM_RIGA_BASE_IMMUTABILE` — la riga base spostata, tolta, spenta, o creata su un'unità
-  diversa da quella dell'articolo o spenta.
+* `E_UOM_RIGA_BASE_IMMUTABILE` — la riga base tolta o spenta.
+* `E_UOM_RIGA_BASE_NASCITA_ERRATA` — la riga base creata su un'unità diversa da quella
+  dell'articolo, o spenta.
+* `E_UOM_IS_BASE_IMMUTABILE` — `is_base` cambiato, in un verso o nell'altro.
 * `E_UOM_STORIA_IMMUTABILE` — fattore, unità, articolo o inizio cambiati su una mappatura scritta.
 * `E_UOM_STORIA_IN_VIGORE` — una mappatura con giorni passati spenta, riaccesa o cancellata.
 * `E_UOM_STORIA_CHIUSURA_RETROATTIVA` — una mappatura chiusa prima di ieri.
@@ -211,6 +216,12 @@ Il lotto è una proprietà dell'articolo (`articoli.requires_lotto`), non dell'u
   dettaglio pubblica la capability del guard (brief-db-revisione-catalogo, §15.11).
 * 2026-11-11 — la riga base è sempre attiva: nasce attiva, non si spegne, e quelle spente si
   sono riaccese (brief-db-revisione-catalogo, Q34).
+* 2026-12-08 — le guardie della riga base si dividono per fase (brief-db-immutabilita-parla-per-prima,
+  giro 4b): `is_base` passa al lucchetto delle colonne (`E_UOM_IS_BASE_IMMUTABILE`), lo
+  spegnimento e la cancellazione a `trgfn_articoli_uom_operativa_guard_base_ferma` (`a03`), la
+  nascita resta a `trgfn_articoli_uom_operativa_guard_base` (`a10`, `E_UOM_RIGA_BASE_NASCITA_ERRATA`).
+  La storia della mappatura va in `a03` (`trgfn_uom_guard_storia`), la chiusura in `a10`
+  (`trgfn_uom_guard_chiusura`).
 
 ---
 

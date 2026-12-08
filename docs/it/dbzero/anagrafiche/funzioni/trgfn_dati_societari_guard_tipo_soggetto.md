@@ -21,7 +21,10 @@ AS $function$
 --   natura li ammette (config.tipi_soggetto_dettaglio.dati_societari_policy):
 --   NONE -> rifiuto; OPTIONAL, REQUIRED -> ammessi (l'obbligo lo giudica
 --   al COMMIT trgfn_soggetti_guard_dati_societari_required).
--- Aggancio: BEFORE INSERT, fase a05: parla prima della forma e del canale.
+-- Aggancio: BEFORE INSERT, fase a10: e' un valore (la natura del soggetto
+--   ammette la riga?), quindi parla dopo la chiave inesistente (a09). Dentro
+--   a10 parla per primo, prima della forma giuridica e del canale FE: lo dice
+--   il nome del trigger (guard_ammessi_dal_tipo_soggetto < guard_canale_fe).
 --   Il soggetto della riga non si cambia (lucchetto
 --   E_DATI_SOCIETARI_SOGGETTO_IMMUTABILE); la natura che cambia la giudica
 --   anagrafiche.fn_check_cambio_natura_soggetto.
@@ -78,11 +81,11 @@ BEGIN
     END IF;
 
     RETURN NEW;
-END;
+END
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_dati_societari_guard_tipo_soggetto()
-IS 'Guard di anagrafiche.dati_societari (trg_dati_societari_a05_guard_tipo_soggetto_ins, BEFORE INSERT, fase a05: parla prima della forma giuridica e del canale FE): la riga nasce solo su un soggetto esistente (E_DATI_SOCIETARI_SOGGETTO_NON_TROVATO) la cui natura ha una policy dei dati societari (E_DATI_SOCIETARI_TIPO_DETTAGLIO_NON_CONFIGURATO) diversa da NONE (E_DATI_SOCIETARI_TIPO_SOGGETTO_NON_AMMESSO, con la natura nella frase). Solo all''INSERT: il soggetto della riga non si cambia (lucchetto E_DATI_SOCIETARI_SOGGETTO_IMMUTABILE), e la natura che cambia la giudica anagrafiche.fn_check_cambio_natura_soggetto. La variabile della policy segue la colonna (%TYPE).';
+IS 'Guard di anagrafiche.dati_societari (trg_dati_societari_a10_guard_ammessi_dal_tipo_soggetto_ins, BEFORE INSERT, fase a10: dopo la chiave inesistente, e primo dei guard di valore, prima della forma giuridica e del canale FE): la riga nasce solo su un soggetto che chi scrive vede (E_DATI_SOCIETARI_SOGGETTO_NON_TROVATO) la cui natura ha una policy dei dati societari (E_DATI_SOCIETARI_TIPO_DETTAGLIO_NON_CONFIGURATO) diversa da NONE (E_DATI_SOCIETARI_TIPO_SOGGETTO_NON_AMMESSO, con la natura nella frase). Il soggetto che non esiste lo dice prima la chiave inesistente (E_PADRE_INESISTENTE). Solo all''INSERT: il soggetto della riga non si cambia (lucchetto E_DATI_SOCIETARI_SOGGETTO_IMMUTABILE), e la natura che cambia la giudica anagrafiche.fn_check_cambio_natura_soggetto. La variabile della policy segue la colonna (%TYPE).';
 ```
 
 </div>

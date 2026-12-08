@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/trgfn_ddt_righe_prelievi_guard.md" %}
 # ⚙️ Funzione `trgfn_ddt_righe_prelievi_guard`
 
 ```sql
@@ -15,27 +16,22 @@ CREATE OR REPLACE FUNCTION vendite.trgfn_ddt_righe_prelievi_guard()
  RETURNS trigger
  LANGUAGE plpgsql
 AS $function$
--- Scopo: i prelievi rispettano la regola del kit (D-L3-f). Vedi
---   l'intestazione del changeSet.
--- ⭐ rev 2026-10-08: la regola «solo con la bolla in bozza, salvo
---   l'ubicazione di arrivo in EMESSO/SPEDITO» non sta piu' qui. La dice
---   il building block vendite.trgfn_doc_righe_lock_fuori_bozza, montato
---   in fascia _a05_ con un nome minore di questo
---   (trg_ddt_righe_prelievi_a05_doc_bozza_ins_upd_dlt < ..._a05_guard_...):
---   parla prima, come parlava il ramo che c'era qui.
+-- Scopo: i prelievi rispettano la regola del kit (D-L3-f): si preleva cio'
+--   che il magazzino gestisce, al livello piu' alto. Guard di valore, fase a10:
+--   parla dopo la chiave inesistente (a09). La bolla in bozza la dice il
+--   building block vendite.trgfn_doc_righe_lock_fuori_bozza (a05); che un
+--   prelievo non cambi riga ne' componente, il lucchetto di colonna (a03,
+--   dbops.automation_lock_columns).
+-- Montaggio: BEFORE INSERT OR UPDATE.
 DECLARE
     v_ddt_id        vendite.ddt_righe.ddt_id%TYPE;
     v_riga_nr       vendite.ddt_righe.riga_nr%TYPE;
     v_riga_gestita  catalogo.articoli.gestito_a_magazzino%TYPE;
     v_comp_riga_id  vendite.ddt_righe_componenti.riga_ddt_id%TYPE;
     v_comp_gestito  catalogo.articoli.gestito_a_magazzino%TYPE;
+    -- tipo esplicito: la regola violata, una frase per il messaggio.
     v_regola        text;
 BEGIN
-    -- Sul DELETE la regola del kit non ha niente da dire.
-    IF TG_OP = 'DELETE' THEN
-        RETURN OLD;
-    END IF;
-
     -- La riga, sotto RLS. Assente = cascata dalla riga o dalla testata,
     -- oppure fuori perimetro, che il WITH CHECK della policy rifiuta
     -- comunque.
@@ -49,11 +45,7 @@ BEGIN
     END IF;
 
     -- La coerenza con la regola del kit (D-L3-f).
-    IF TG_OP = 'UPDATE'
-       AND (NEW.ddt_riga_id <> OLD.ddt_riga_id
-            OR NEW.ddt_riga_componente_id IS DISTINCT FROM OLD.ddt_riga_componente_id) THEN
-        v_regola := 'un prelievo non cambia riga ne'' componente: toglierlo e scriverne un altro';
-    ELSIF NEW.ddt_riga_componente_id IS NULL THEN
+    IF NEW.ddt_riga_componente_id IS NULL THEN
         IF NOT v_riga_gestita THEN
             v_regola := 'l''articolo della riga non e'' gestito a magazzino, quindi non si preleva';
         END IF;
@@ -83,11 +75,11 @@ BEGIN
     END IF;
 
     RETURN NEW;
-END;
+END
 $function$
 
 COMMENT ON FUNCTION vendite.trgfn_ddt_righe_prelievi_guard()
-IS 'Guard BEFORE INSERT OR UPDATE OR DELETE su vendite.ddt_righe_prelievi: coerenza con la regola del kit (D-L3-f), E_DDT_PRELIEVO_INCOERENTE: senza componente l''articolo della riga e'' gestito; con componente, il componente e'' della riga ed e'' gestito, e la riga no; un prelievo non cambia riga ne'' componente. Lotto, seriale e ubicazione li giudica la check dell''emissione (script.fn_check_riga_magazzino). Brief: brief-db-magazzino-lotto-3-scarico-da-ddt. rev 2026-10-08 (brief-db-righe-e-componenti-debiti-residui §1, regola del 2): la regola «solo con la bolla in bozza, salvo un UPDATE della sola ubicazione_arrivo_id con la bolla EMESSO o SPEDITO» (D-L3-c) non e'' piu'' scritta qui: la dice il building block vendite.trgfn_doc_righe_lock_fuori_bozza, montato a livello RIGA con le colonne ammesse (trg_ddt_righe_prelievi_a05_doc_bozza_ins_upd_dlt, 20261008-93), che parla prima di questo guard. Sul DELETE questa funzione non ha piu'' niente da dire.';
+IS 'Guard BEFORE INSERT OR UPDATE su vendite.ddt_righe_prelievi, fase a10: coerenza con la regola del kit (D-L3-f), E_DDT_PRELIEVO_INCOERENTE, col numero di riga e la regola: senza componente l''articolo della riga e'' gestito; con componente, il componente e'' della riga ed e'' gestito, e la riga no. Una riga che chi scrive non vede (cascata, RLS) non si giudica. Lotto, seriale e ubicazione li giudica la check dell''emissione (script.fn_check_riga_magazzino). La bolla in bozza (salvo l''ubicazione di arrivo in EMESSO o SPEDITO) la dice il building block vendite.trgfn_doc_righe_lock_fuori_bozza (trg_ddt_righe_prelievi_a05_doc_bozza_ins_upd_dlt); che un prelievo non cambi riga ne'' componente, il lucchetto di colonna (dbops.automation_lock_columns, E_DDT_PRELIEVO_RIGA_IMMUTABILE). Tutti e due parlano prima.';
 ```
 
 </div>

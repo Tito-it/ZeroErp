@@ -248,7 +248,7 @@ class ScrittureDinamicheCatalogoDbTests(unittest.TestCase):
                 })
                 # ⛔ Dal 2026-11-11 (D27 di brief-db-revisione-catalogo) fattore,
                 #    unita' e inizio di una conversione non si cambiano sul posto
-                #    (`catalogo.trgfn_uom_guard_storia`): si cambia la FINE, dal
+                #    (il lucchetto delle colonne): si cambia la FINE, dal
                 #    giorno aziendale in poi. Il binding si prova su quella.
                 fine = oggi + timedelta(days=30)
                 self.assertTrue(repo.update_conversione(conv, {"valido_al": fine}))

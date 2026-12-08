@@ -1,0 +1,78 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I COMMENT CHE NOMINAVANO LA FUNZIONE RITIRATA DELLA DISTINTA
+#   Brief: brief-db-immutabilita-parla-per-prima §11.11, «La verifica» (Tid, 2026-12-08).
+#
+#   Il 20261207-37 ritira catalogo.trgfn_articoli_componenti_block_modifica_struttura.
+#   Quattro COMMENT vivi la nominavano ancora al presente (pg_description, dbdev,
+#   2026-12-08): catalogo.fn_chiudi_legame_distinta, script.fn_check_legame_distinta_chiudibile,
+#   vendite.fn_prezzi_legame_oltre_la_fine e la colonna
+#   catalogo.articoli_componenti.esposizione_in_fattura. Nei corpi non c'e' (prosrc).
+#   Cambia solo la frase che la nomina; il resto e' il testo vivo, senza marche di
+#   storia. I nomi nuovi, letti sul vivo il 2026-12-08:
+#     * la fine del legame la giudicano catalogo.trgfn_articoli_componenti_guard_legame_chiuso
+#       (E_BOM_LEGAME_CHIUSO, a03) e catalogo.trgfn_articoli_componenti_guard_chiusura
+#       (E_BOM_CHIUSURA_RETROATTIVA, a10);
+#     * fn_check_legame_distinta_chiudibile e fn_prezzi_legame_oltre_la_fine li chiamano
+#       guard_chiusura e fn_chiudi_legame_distinta (prosrc);
+#     * esposizione_in_fattura la ferma il lucchetto delle colonne
+#       (trg_articoli_componenti_a03_lock_columns_upd, E_BOM_MODIFICA_VIETATA).
+#   Solo COMMENT: niente cambia nel comportamento. Nessuna fase tardiva scrive questi
+#   COMMENT (cercato in 70_, 80_, 85_, 90_, 2026-12-08).
+#
+# Ritorno indietro: i quattro COMMENT vivi di prima.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/catalogo/20261207-50-comment-senza-funzione-ritirata-della-distinta-mctit.yaml
+
+  - changeSet:
+      id: 20261207-50-comment-senza-funzione-ritirata-della-distinta
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        I COMMENT di catalogo.fn_chiudi_legame_distinta, script.fn_check_legame_distinta_chiudibile,
+        vendite.fn_prezzi_legame_oltre_la_fine e catalogo.articoli_componenti.esposizione_in_fattura senza la funzione
+        ritirata catalogo.trgfn_articoli_componenti_block_modifica_struttura. brief-db-immutabilita-parla-per-prima §11.11.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION catalogo.fn_chiudi_legame_distinta(uuid, date, integer) IS
+                'VERBO «Chiudi» di un legame di distinta (catalogo.articoli_componenti) insieme ai suoi prezzi bundle: il prezzo sta dentro il periodo del legame (FK temporale fk_listrighe_comp_articoli_comp_temporal), e chiudendo il legame i prezzi che vanno oltre la fine (vendite.fn_prezzi_legame_oltre_la_fine) si chiudono alla stessa data (esito CHIUDE) o, se cominciano dopo in una versione in bozza, si tolgono (TOGLIE). Prezzo, IVA e inizio restano quelli; la versione e le altre righe non si toccano. Ordine: parametri (E_PARAMETRO_INVALIDO); permesso sul catalogo (script.fn_guard_livello su catalogo.articolo, livello TUTTO; E_PERMESSO_NEGATO); il legame (E_BOM_LEGAME_NOT_FOUND) e i suoi prezzi FOR UPDATE; prima cio'' che vieta, il primo motivo di script.fn_check_legame_distinta_chiudibile sul campo valido_al (E_BOM_CHIUSURA_PREZZI_ALTRE_AZIENDE, E_BOM_CHIUSURA_PRIMA_DEI_PREZZI); se ci sono prezzi da chiudere o togliere, il permesso sui listini (vendite.listino, TUTTO) e la conferma: p_prezzi_confermati e'' il numero di prezzi che chi conferma ha visto, e se non e'' quello di adesso -> E_BOM_CHIUSURA_CON_PREZZI (l''avviso, coi numeri). Poi i prezzi, con la porta della GUC transazionale zeroerp.legame_distinta_chiudi = id del legame (la onora vendite.trgfn_listini_righe_comp_guard_immutabilita_v5 col proprietario della tabella, anche fuori dalla bozza, per la sola fine), e infine valido_al del legame, coi guard della distinta (catalogo.trgfn_articoli_componenti_guard_legame_chiuso: E_BOM_LEGAME_CHIUSO; catalogo.trgfn_articoli_componenti_guard_chiusura: E_BOM_CHIUSURA_RETROATTIVA). Senza prezzi da toccare non serve il diritto sui listini, e la conferma non si chiede. Ritorna il legame, la fine di prima e di adesso, i prezzi chiusi e quelli tolti. SECURITY DEFINER con search_path bloccato; EXECUTE solo all''applicazione.';
+
+              COMMENT ON FUNCTION script.fn_check_legame_distinta_chiudibile(uuid, date) IS
+                'Perche'' il legame di distinta p_legame_id (catalogo.articoli_componenti) NON si chiude alla data p_valido_al per i suoi prezzi bundle: array di motivi {codice, reason, reason_key, dettaglio, valori}; ''[]'' = si chiude. Le righe le da'' vendite.fn_prezzi_legame_oltre_la_fine. Motivi, nell''ordine: E_BOM_CHIUSURA_PREZZI_ALTRE_AZIENDE (prezzi in listini fuori dal perimetro di chi chiude: la distinta e'' comune a tutte le aziende, i listini no; valori componente, kit, numero di prezzi); E_BOM_CHIUSURA_PRIMA_DEI_PREZZI (prezzi di una versione non in bozza che cominciano dopo la fine: non si accorciano e non si cancellano; valori componente, kit, prima fine ammessa, cioe'' l''inizio piu'' tardo; dettaglio.valido_al_min). Legame assente o p_valido_al NULL: ''[]''. Non solleva: il primo motivo lo sollevano catalogo.trgfn_articoli_componenti_guard_chiusura e catalogo.fn_chiudi_legame_distinta, sul campo valido_al. INVOKER.';
+
+              COMMENT ON FUNCTION vendite.fn_prezzi_legame_oltre_la_fine(uuid, date) IS
+                'I prezzi bundle di un legame di distinta (vendite.listini_righe_componenti.articolo_componente_id) che vanno oltre la data p_valido_al, cioe'' quelli che una chiusura del legame a quella data tocca: il prezzo deve stare dentro il periodo del legame (FK temporale fk_listrighe_comp_articoli_comp_temporal). Una riga per prezzo, attivi e spenti, in ogni versione e in ogni azienda. esito: CHIUDE (il prezzo comincia entro la fine e ne prende la stessa fine), TOGLIE (comincia dopo, in una versione in bozza, lo stato iniziale del vocabolario config.stati_doc_listino_versioni: si cancella), BLOCCA (comincia dopo, in una versione non in bozza: non si accorcia ne'' si cancella, e la fine del legame deve arrivare almeno al suo inizio). importo_per_kit = prezzo per il coefficiente del legame: quanto il componente pesa sul prezzo di un kit in quella versione, che e'' la somma dei suoi componenti. nel_perimetro: la riga sta nel perimetro di chi chiama (script.fn_scope_ef_whitelist_via_listino_versione, la regola della policy delle righe); fuori perimetro escono solo nel_perimetro = false e l''esito, gli altri campi sono NULL. p_valido_al NULL: nessuna riga. Ordine: prima le righe nel perimetro, poi per listino, versione e riga. Lettori: script.fn_check_legame_distinta_chiudibile, catalogo.trgfn_articoli_componenti_guard_chiusura, catalogo.fn_chiudi_legame_distinta, la finestra di conferma. SECURITY DEFINER con search_path bloccato: la distinta e'' comune a tutte le aziende, i listini no. EXECUTE solo all''applicazione.';
+
+              COMMENT ON COLUMN catalogo.articoli_componenti.esposizione_in_fattura IS
+                'Come si espone in fattura questo componente quando il kit e'' venduto: NASCOSTO (non compare, valore nel totale del kit), DESCRITTIVO (riga sotto il kit senza importo, valore nel totale del kit), VALORIZZATO (riga sotto il kit con quantita'', prezzo e importo suoi, fuori dal totale del kit). Codice di config.esposizioni_componente (codice_interno), con FK. Proprieta'' della DISTINTA, non del documento: le righe dei documenti non la copiano, il push la mette nel meta delle attivita'' e la fattura la congela su vendite.fatture_righe.kit_esposizione. Campo di struttura: non cambia (il lucchetto delle colonne, dbops.automation_lock_columns, E_BOM_MODIFICA_VIETATA).';
+
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION catalogo.fn_chiudi_legame_distinta(uuid, date, integer) IS
+                'VERBO «Chiudi» di un legame di distinta (catalogo.articoli_componenti) insieme ai suoi prezzi bundle: il prezzo sta dentro il periodo del legame (FK temporale fk_listrighe_comp_articoli_comp_temporal), e chiudendo il legame i prezzi che vanno oltre la fine (vendite.fn_prezzi_legame_oltre_la_fine) si chiudono alla stessa data (esito CHIUDE) o, se cominciano dopo in una versione in bozza, si tolgono (TOGLIE). Prezzo, IVA e inizio restano quelli; la versione e le altre righe non si toccano. Ordine: parametri (E_PARAMETRO_INVALIDO); permesso sul catalogo (script.fn_guard_livello su catalogo.articolo, livello TUTTO; E_PERMESSO_NEGATO); il legame (E_BOM_LEGAME_NOT_FOUND) e i suoi prezzi FOR UPDATE; prima cio'' che vieta, il primo motivo di script.fn_check_legame_distinta_chiudibile sul campo valido_al (E_BOM_CHIUSURA_PREZZI_ALTRE_AZIENDE, E_BOM_CHIUSURA_PRIMA_DEI_PREZZI); se ci sono prezzi da chiudere o togliere, il permesso sui listini (vendite.listino, TUTTO) e la conferma: p_prezzi_confermati e'' il numero di prezzi che chi conferma ha visto, e se non e'' quello di adesso -> E_BOM_CHIUSURA_CON_PREZZI (l''avviso, coi numeri). Poi i prezzi, con la porta della GUC transazionale zeroerp.legame_distinta_chiudi = id del legame (la onora vendite.trgfn_listini_righe_comp_guard_immutabilita_v5 col proprietario della tabella, anche fuori dalla bozza, per la sola fine), e infine valido_al del legame, coi guard della distinta (catalogo.trgfn_articoli_componenti_block_modifica_struttura: E_BOM_LEGAME_CHIUSO, E_BOM_CHIUSURA_RETROATTIVA). Senza prezzi da toccare non serve il diritto sui listini, e la conferma non si chiede. Ritorna il legame, la fine di prima e di adesso, i prezzi chiusi e quelli tolti. SECURITY DEFINER con search_path bloccato; EXECUTE solo all''applicazione.';
+
+              COMMENT ON FUNCTION script.fn_check_legame_distinta_chiudibile(uuid, date) IS
+                'Perche'' il legame di distinta p_legame_id (catalogo.articoli_componenti) NON si chiude alla data p_valido_al per i suoi prezzi bundle: array di motivi {codice, reason, reason_key, dettaglio, valori}; ''[]'' = si chiude. Le righe le da'' vendite.fn_prezzi_legame_oltre_la_fine. Motivi, nell''ordine: E_BOM_CHIUSURA_PREZZI_ALTRE_AZIENDE (prezzi in listini fuori dal perimetro di chi chiude: la distinta e'' comune a tutte le aziende, i listini no; valori componente, kit, numero di prezzi); E_BOM_CHIUSURA_PRIMA_DEI_PREZZI (prezzi di una versione non in bozza che cominciano dopo la fine: non si accorciano e non si cancellano; valori componente, kit, prima fine ammessa, cioe'' l''inizio piu'' tardo; dettaglio.valido_al_min). Legame assente o p_valido_al NULL: ''[]''. Non solleva: il primo motivo lo sollevano catalogo.trgfn_articoli_componenti_block_modifica_struttura e catalogo.fn_chiudi_legame_distinta, sul campo valido_al. INVOKER.';
+
+              COMMENT ON FUNCTION vendite.fn_prezzi_legame_oltre_la_fine(uuid, date) IS
+                'I prezzi bundle di un legame di distinta (vendite.listini_righe_componenti.articolo_componente_id) che vanno oltre la data p_valido_al, cioe'' quelli che una chiusura del legame a quella data tocca: il prezzo deve stare dentro il periodo del legame (FK temporale fk_listrighe_comp_articoli_comp_temporal). Una riga per prezzo, attivi e spenti, in ogni versione e in ogni azienda. esito: CHIUDE (il prezzo comincia entro la fine e ne prende la stessa fine), TOGLIE (comincia dopo, in una versione in bozza, lo stato iniziale del vocabolario config.stati_doc_listino_versioni: si cancella), BLOCCA (comincia dopo, in una versione non in bozza: non si accorcia ne'' si cancella, e la fine del legame deve arrivare almeno al suo inizio). importo_per_kit = prezzo per il coefficiente del legame: quanto il componente pesa sul prezzo di un kit in quella versione, che e'' la somma dei suoi componenti. nel_perimetro: la riga sta nel perimetro di chi chiama (script.fn_scope_ef_whitelist_via_listino_versione, la regola della policy delle righe); fuori perimetro escono solo nel_perimetro = false e l''esito, gli altri campi sono NULL. p_valido_al NULL: nessuna riga. Ordine: prima le righe nel perimetro, poi per listino, versione e riga. Lettori: script.fn_check_legame_distinta_chiudibile, catalogo.trgfn_articoli_componenti_block_modifica_struttura, catalogo.fn_chiudi_legame_distinta, la finestra di conferma. SECURITY DEFINER con search_path bloccato: la distinta e'' comune a tutte le aziende, i listini no. EXECUTE solo all''applicazione.';
+
+              COMMENT ON COLUMN catalogo.articoli_componenti.esposizione_in_fattura IS
+                'Come si espone in fattura questo componente quando il kit e'' venduto: NASCOSTO (non compare, valore nel totale del kit), DESCRITTIVO (riga sotto il kit senza importo, valore nel totale del kit), VALORIZZATO (riga sotto il kit con quantita'', prezzo e importo suoi, fuori dal totale del kit). Codice di config.esposizioni_componente (codice_interno), con FK. Proprieta'' della DISTINTA, non del documento: le righe dei documenti non la copiano, il push la mette nel meta delle attivita'' e la fattura la congela su vendite.fatture_righe.kit_esposizione. Campo di struttura: non cambia (catalogo.trgfn_articoli_componenti_block_modifica_struttura).';

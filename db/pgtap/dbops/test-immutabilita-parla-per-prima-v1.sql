@@ -6,13 +6,15 @@
 --
 -- Test: l'immutabilita' parla per prima — il lucchetto di colonna e i guard
 --   d'immutabilita' scritti a mano girano prima di chi giudica il valore nuovo.
--- Brief: brief-db-immutabilita-parla-per-prima §8 (giro 1), §9 (giro 2), §11 (giro 4a)
+-- Brief: brief-db-immutabilita-parla-per-prima §8 (giro 1), §9 (giro 2), §11 (giri 4a e 4b)
 -- ChangeSet: 20261205-06 (dbops.domini_task) · 80_data automation_rules_tbl.csv
 --            (regola 8, template in a03) · 20261206-03 (default in due passaggi)
 --            · 20261206-04 (guard in a03/a05, nomi interi)
 --            · 20261207-13 … -27 (giro 4a: le funzioni miste divise)
+--            · 20261207-32 … -48 (giro 4b: distinta, unita', prelievi, dati
+--              societari, parametri)
 --
--- Elenco test (plan 9):
+-- Elenco test (plan 10):
 --  1) ⛔ di lucchetti vivi ce ne sono: il presidio non passa a vuoto
 --  2) il template della regola LOCK_COLUMNS e' in a03
 --  3) ⭐ ogni lucchetto vivo si chiama come il template (anche quelli montati da
@@ -29,6 +31,9 @@
 --     forma in a01, giudizio in a10, nessun altro montaggio
 --  9) il passaggio di forma ordina prima del guard dell'edizione (a03): il guard
 --     giudica la riga con la definizione che avra'
+-- 10) le appartenenze passate al lucchetto (giro 4b) le ferma il lucchetto: i
+--     campi di struttura del legame di distinta, is_base della mappatura, la
+--     riga e il componente del prelievo (elenco chiuso, letto da tgattr)
 --
 -- ────────────────────────────────────────────────────────────────
 -- ⭐ SI CONFRONTA L'ORDINE CHE POSTGRESQL USA, NON LA FASE SCRITTA NEL NOME.
@@ -46,7 +51,7 @@ BEGIN;
 
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(9);
+SELECT plan(10);
 
 -- I guard d'immutabilita' scritti a mano e la loro fase.
 CREATE TEMP TABLE _guard (funzione regprocedure, fase text) ON COMMIT DROP;
@@ -74,6 +79,9 @@ INSERT INTO _guard VALUES
     ('anagrafiche.trgfn_clienti_guard_data_chiusura_ferma()',             'a03'),
     ('pratiche.trgfn_workflow_definizioni_guard_intestazione_ferma()',    'a03'),
     ('vendite.trgfn_promo_articoli_guard_campi_fermi()',                  'a03'),
+    ('catalogo.trgfn_articoli_componenti_guard_legame_chiuso()',          'a03'),
+    ('catalogo.trgfn_uom_guard_storia()',                                 'a03'),
+    ('catalogo.trgfn_articoli_uom_operativa_guard_base_ferma()',          'a03'),
     -- a05: non in questo stato, o non da questa strada
     ('anagrafiche.trgfn_indirizzi_dettaglio_protect_update()',            'a05'),
     ('config.trgfn_comuni_protect_update()',                              'a05'),
@@ -93,7 +101,8 @@ INSERT INTO _guard VALUES
     ('anagrafiche.trgfn_identita_digitali_guard_revoca_dal_verbo()',      'a05'),
     ('documenti.trgfn_template_documenti_versioni_protect_pubblicata()',  'a05'),
     ('magazzino.trgfn_documento_interno_guard_stato_strada()',            'a05'),
-    ('pagamenti.trgfn_sistemazioni_guard_atto_terminale()',               'a05');
+    ('pagamenti.trgfn_sistemazioni_guard_atto_terminale()',               'a05'),
+    ('catalogo.trgfn_articoli_guard_flags_struttura_bom_attiva()',        'a05');
 
 -- I montaggi vivi dei guard, con la fase che il nome dice dopo trg_<tabella>_.
 CREATE TEMP TABLE _montaggi ON COMMIT DROP AS
@@ -181,7 +190,8 @@ SELECT is(
         AND t.tgrelid IN ('anagrafiche.emittenti_fiscali_billing_account'::regclass,
                           'vendite.offerte_commerciali_eccezioni_componenti'::regclass,
                           'vendite.resi_righe_riconsegne'::regclass,
-                          'vendite.resi_righe_accrediti'::regclass)
+                          'vendite.resi_righe_accrediti'::regclass,
+                          'catalogo.unita_misura_conversioni'::regclass)
         AND t.tgfoid NOT IN ('script.trgfn_audit_data_user_generic()'::regprocedure,
                              'dbops.trgfn_tx_id_managed()'::regprocedure,
                              'script.trgfn_padri_esistenti()'::regprocedure,
@@ -212,6 +222,31 @@ SELECT ok(
           WHERE t.tgrelid = 'pratiche.template_flussi'::regclass
             AND t.tgfoid  = 'pratiche.trgfn_template_flussi_guard_immutabile()'::regprocedure) COLLATE "C",
     '9) il passaggio di forma del default ordina prima del guard dell''edizione pubblicata'
+);
+
+-- Le colonne che il giro 4b ha tolto ai guard scritti a mano: le ascolta il
+-- lucchetto della tabella (UPDATE OF, da tgattr). Se una riga del registro si
+-- spegne, o il lucchetto non e' montato, il test lo dice per colonna.
+SELECT is(
+    (SELECT array_agg(x ORDER BY x COLLATE "C")
+       FROM (SELECT t.tgrelid::regclass::text || '.' || a.attname::text AS x
+               FROM pg_catalog.pg_trigger t
+               JOIN pg_catalog.pg_attribute a ON a.attrelid = t.tgrelid AND a.attnum = ANY (t.tgattr)
+              WHERE t.tgfoid = 'script.trgfn_lock_columns()'::regprocedure
+                AND NOT t.tgisinternal
+                AND (t.tgrelid = 'catalogo.articoli_componenti'::regclass
+                     OR (t.tgrelid = 'catalogo.articoli_uom_operativa'::regclass AND a.attname = 'is_base')
+                     OR t.tgrelid = 'vendite.ddt_righe_prelievi'::regclass)) s),
+    ARRAY['catalogo.articoli_componenti.coeff_qta',
+          'catalogo.articoli_componenti.componente_id',
+          'catalogo.articoli_componenti.esposizione_in_fattura',
+          'catalogo.articoli_componenti.obbligatorio',
+          'catalogo.articoli_componenti.prodotto_id',
+          'catalogo.articoli_componenti.valido_dal',
+          'catalogo.articoli_uom_operativa.is_base',
+          'vendite.ddt_righe_prelievi.ddt_riga_componente_id',
+          'vendite.ddt_righe_prelievi.ddt_riga_id'],
+    '10) le appartenenze passate al lucchetto nel giro 4b le ascolta il lucchetto'
 );
 
 SELECT * FROM finish();

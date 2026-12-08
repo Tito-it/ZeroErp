@@ -1,0 +1,99 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA CHIUSURA DI UNA STORIA DATATA, IN UNA SEDE SOLA
+#   script.fn_storia_datata_chiusura(valido_dal, valido_al, oggi)
+#   Una riga che vale per i suoi giorni (un legame di distinta, una conversione
+#   di unita') si chiude spostando la fine; la regola della chiusura e' la
+#   stessa nei due posti:
+#     * una fine gia' passata (valido_al < oggi) ferma la riga: la sua storia e'
+#       chiusa, e non si chiude piu';
+#     * altrimenti la fine nuova va da ieri in avanti, e mai prima dell'inizio:
+#       prima di ieri toglierebbe giorni gia' passati;
+#     * la fine proposta e' oggi, o l'inizio se viene dopo.
+#   Era scritta tre volte: nel guard della distinta (OLD.valido_al < oggi,
+#   minimo oggi - 1), nella capability delle conversioni
+#   (catalogo.fn_uom_conversione_capability) e nella vista di dettaglio della
+#   distinta (catalogo.vw_articoli_componenti_dettaglio), che diceva chiudibile
+#   solo un legame senza fine e quindi rifiutava al form una fine futura che il
+#   guard accetta. La leggono tutti e quattro dal -33 al -40.
+#   La cancellazione resta per tabella (Q-G4-12 a): il legame non si cancella
+#   mai, la conversione finche' non e' in vigore.
+#   Il giorno lo passa chi chiama (script.fn_data_operativa): la funzione e'
+#   IMMUTABLE, come vendite.fn_promo_vincoli_temporali.
+#   brief-db-immutabilita-parla-per-prima §11 (giro 4b, Q-G4-2 a, Tid 2026-12-08).
+#   Presidio: db/pgtap/script/test-fn-storia-datata-chiusura-v1.sql.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261207-32-create-fn-storia-datata-chiusura-mctit.yaml
+
+  - changeSet:
+      id: 20261207-32-create-fn-storia-datata-chiusura
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_storia_datata_chiusura: la regola della chiusura di una storia datata (legame di distinta,
+        conversione di unita'), in una sede sola.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: 0
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc
+               WHERE oid = to_regprocedure('script.fn_storia_datata_chiusura(date,date,date)')
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_storia_datata_chiusura(
+                  -- tipo esplicito: le date di una riga datata di una tabella qualunque
+                  -- (legame di distinta, mappatura, conversione generale), e il giorno.
+                  p_valido_dal date,
+                  p_valido_al  date,
+                  p_oggi       date)
+              -- chiudibile: un esito calcolato; le due date sono date della riga.
+              RETURNS TABLE(
+                  chiudibile            boolean,
+                  data_min_chiusura     date,
+                  data_default_chiusura date)
+              LANGUAGE sql
+              IMMUTABLE
+              PARALLEL SAFE
+              AS $fn$
+                  -- Senza inizio la riga vale «da sempre». Una fine gia' passata
+                  -- ferma la riga; altrimenti la fine va da ieri in avanti, e non
+                  -- prima dell'inizio. Sulla riga ferma non c'e' data.
+                  SELECT s.chiudibile,
+                         CASE WHEN s.chiudibile THEN GREATEST(s.dal, p_oggi - 1) END,
+                         CASE WHEN s.chiudibile THEN GREATEST(s.dal, p_oggi) END
+                    FROM (SELECT COALESCE(p_valido_dal, '-infinity'::date)          AS dal,
+                                 (p_valido_al IS NULL OR p_valido_al >= p_oggi) AS chiudibile) s;
+              $fn$;
+
+              COMMENT ON FUNCTION script.fn_storia_datata_chiusura(date, date, date) IS
+                'La chiusura di una riga che vale per i suoi giorni (un legame di distinta, una mappatura o una '
+                'conversione di unita''), in una sede sola. Dalle date della riga contro il giorno (script.fn_data_operativa, '
+                'passato da chi chiama): chiudibile se la fine e'' vuota o non ancora passata; una fine passata ferma la riga. '
+                'Sulla riga chiudibile, la fine minima e'' ieri, o l''inizio se viene dopo (prima toglierebbe giorni gia'' '
+                'passati); la fine proposta e'' oggi, o l''inizio se viene dopo. Senza inizio la riga vale da sempre. Sulla '
+                'riga ferma le due date sono vuote. La leggono i guard delle due storie (catalogo.trgfn_articoli_componenti_guard_legame_chiuso '
+                'e catalogo.trgfn_articoli_componenti_guard_chiusura; catalogo.trgfn_uom_guard_storia e '
+                'catalogo.trgfn_uom_guard_chiusura), la capability delle conversioni (catalogo.fn_uom_conversione_capability) '
+                'e la vista di dettaglio della distinta (catalogo.vw_articoli_componenti_dettaglio): il form propone cio'' '
+                'che il guard accetta. La cancellazione non e'' qui: ha una regola per tabella.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION script.fn_storia_datata_chiusura(date, date, date);

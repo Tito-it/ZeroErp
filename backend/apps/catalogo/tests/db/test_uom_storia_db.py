@@ -6,8 +6,10 @@
 #        backend fino al DB vero (BE21 di brief-db-revisione-catalogo, D24 e
 #        D27, giro 2-bis, 2026-11-11). L'identita' (unita', fattore, inizio)
 #        non si cambia sul posto (`E_UOM_STORIA_IMMUTABILE`); una mappatura in
-#        vigore non si cancella, si chiude (`E_UOM_STORIA_IN_VIGORE`). Lo
-#        giudica `catalogo.trgfn_uom_guard_storia`.
+#        vigore non si cancella, si chiude (`E_UOM_STORIA_IN_VIGORE`).
+#        L'identita' la ferma il lucchetto delle colonne, il resto
+#        `catalogo.trgfn_uom_guard_storia` (e la chiusura, dal 2026-12-08,
+#        `catalogo.trgfn_uom_guard_chiusura`).
 # Note: ⭐ Il caso 1: un client che rimanda TUTTI i campi, fattore e inizio
 #       compresi e invariati, chiude lo stesso. Il guard giudica il
 #       cambiamento, non la presenza. (I form del FE dal 2026-11-11 i campi

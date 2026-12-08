@@ -12,8 +12,8 @@
 // Campi: factor_to_base, flags vendita/acquisto/logistica, qty_step,
 // max_decimals, forbid_fraction, gtin, valido_dal/al, attivo.
 // ⛔ `is_base` NON si scrive (2026-11-09, giro 2 di brief-db-revisione-catalogo):
-//    la riga base nasce con l'articolo e non cambia piu' (guard
-//    `trgfn_articoli_uom_operativa_guard_base`). Qui si mostra soltanto.
+//    la riga base nasce con l'articolo e non cambia piu' (dal 2026-12-08 il
+//    lucchetto delle colonne, `E_UOM_IS_BASE_IMMUTABILE`). Qui si mostra soltanto.
 //    Fino a quel giorno un `watch` la ricavava dal fattore (`fattore 1 → base`):
 //    un'unita' con fattore 1 che base non e' finiva marcata base.
 // ⛔ `rounding_mode` e `require_lot` sono ritirate dal DB (Q4, BE16).

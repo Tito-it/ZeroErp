@@ -22,10 +22,13 @@ Trigger function di **dispatch generico** del framework FK-surrogata su
 20260502-07).
 
 E' applicata dal trigger
-`trg_parameters_a10_fk_surrogate_dispatch_ins_upd`
+`trg_parameters_a10_guard_valore_esiste_ins_upd`
 (`BEFORE INSERT OR UPDATE OF code, default_value`, fase `_a10_`,
 **senza clausola WHEN**: il filtro dei `code` interessati e' fatto runtime
-dal lookup nel registry).
+dal lookup nel registry). Dentro `a10` parla dopo la forma del valore
+(`trg_parameters_a10_guard_tipo_valore_ins_upd`): un valore che non ha la
+forma del tipo non e' un codice da cercare. Il nome del trigger fino al
+2026-12-08 era `trg_parameters_a10_fk_surrogate_dispatch_ins_upd`.
 
 ### Differenza chiave vs guard ad-hoc precedente
 

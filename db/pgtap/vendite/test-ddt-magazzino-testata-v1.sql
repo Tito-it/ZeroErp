@@ -8,7 +8,7 @@
 --   regola del kit (D-L3-f), e le due colonne testuali ritirate (D-L3-k).
 --   Brief: brief-db-magazzino-lotto-3-scarico-da-ddt, sezione 3.
 --
--- Elenco test (plan 9):
+-- Elenco test (plan 10):
 --   1) due magazzini predefiniti per lo stesso emittente -> 23505
 --   2) una bolla nata senza magazzino prende il predefinito del suo emittente
 --   3) una bolla nata CON un magazzino tiene il suo
@@ -18,6 +18,8 @@
 --   7) prelievo con seriale e quantita' diversa da 1 -> 23514
 --   8) vendite.ddt_righe non ha piu' la colonna lotto
 --   9) vendite.ddt_righe non ha piu' la colonna seriale
+--  10) un prelievo non cambia riga -> E_DDT_PRELIEVO_RIGA_IMMUTABILE (il
+--      lucchetto delle colonne, dal registro: non piu' il guard del kit)
 --
 -- rev 2026-10-25 (brief-modello-documento-vendita §7, giro 5): l'emissione
 --   della bolla «senza» passa da dbops.fn_pgtap_porta_a_stato (il verbo): lo
@@ -27,12 +29,14 @@
 --   builder dbops.fn_pgtap_crea_ddt_senza_ordine (EMESSO, articolo non gestito, magazzino
 --   «altro»), separata dalla «senza» del test 4 che resta in bozza; le testate dei test 2-3
 --   (il default e' il caso) e le righe dei prelievi (6-7) restano a mano.
+-- rev 2026-12-08 (brief-db-immutabilita-parla-per-prima §11, giro 4b): test 10, la riga
+--   del prelievo ferma dal lucchetto delle colonne.
 -- ------------------------------------------------------------
 BEGIN;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(9);
+SELECT plan(10);
 
 -- Un'azienda NUOVA, non quella dell'operatore di sviluppo: su dbdev quella ha
 -- gia' dei magazzini (e forse un predefinito), che falserebbero default e giacenze.
@@ -130,6 +134,22 @@ SELECT throws_ok(
 -- 8-9) le colonne testuali ritirate (D-L3-k)
 SELECT hasnt_column('vendite', 'ddt_righe', 'lotto',   '8) ddt_righe.lotto non esiste piu'': il lotto sta sul prelievo');
 SELECT hasnt_column('vendite', 'ddt_righe', 'seriale', '9) ddt_righe.seriale non esiste piu'': il seriale sta sul prelievo');
+
+-- 10) un prelievo buono sulla riga gestita (il seriale, quantita' 1), poi spostato
+--   sull'altra riga: parla il lucchetto, prima della regola del kit.
+CREATE TEMP TABLE _p (id bigint);
+DO $p$
+DECLARE v_id vendite.ddt_righe_prelievi.id%TYPE;
+BEGIN
+    INSERT INTO vendite.ddt_righe_prelievi (ddt_riga_id, qta, asset_id)
+    VALUES ((SELECT r_g FROM _r), 1, (SELECT id FROM _as)) RETURNING id INTO v_id;
+    INSERT INTO _p VALUES (v_id);
+END $p$;
+SELECT is(
+    dbops.fn_pgtap_codice_errore(format('UPDATE vendite.ddt_righe_prelievi SET ddt_riga_id = %s WHERE id = %s',
+                                        (SELECT r_n FROM _r), (SELECT id FROM _p))),
+    'E_DDT_PRELIEVO_RIGA_IMMUTABILE',
+    '10) un prelievo non cambia riga: E_DDT_PRELIEVO_RIGA_IMMUTABILE (il lucchetto, prima della regola del kit)');
 
 SELECT * FROM finish();
 ROLLBACK;

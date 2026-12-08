@@ -40,13 +40,15 @@
 --  17) max_decimals 0: 1,5 cartoni rifiutati (E_QTA_OPERATIVA_DECIMALI)
 --  18) max_decimals 0: 2,0 cartoni ammessi (gli zeri in coda non contano)
 --  19) riga base: fattore diverso da 1 rifiutato (CHECK, anche senza il lock)
---  20) riga base: unita' spostata rifiutata (E_UOM_RIGA_BASE_IMMUTABILE)
---  21) riga base: cancellazione rifiutata
---  22) riga base nuova su un'altra unita': rifiutata
+--  20) riga base: unita' spostata rifiutata dal lock delle colonne
+--      (E_UOM_STORIA_IMMUTABILE sul campo uom_id: parla prima, in a03)
+--  21) riga base: cancellazione rifiutata (E_UOM_RIGA_BASE_IMMUTABILE)
+--  22) riga base nuova su un'altra unita': rifiutata (E_UOM_RIGA_BASE_NASCITA_ERRATA)
 --  23) riga non base senza giorni passati: si cancella
 --  24) la cancellazione dell'articolo porta via la riga base
 --  25) articolo creato spento: nasce, con la riga base attiva; la base non si
---      spegne (campo attivo), e non ne nasce una spenta
+--      spegne (campo attivo), e non ne nasce una spenta; is_base non si cambia,
+--      in nessuna delle due direzioni (E_UOM_IS_BASE_IMMUTABILE, il lucchetto)
 --  26) conversione fra tipologie diverse: E_UOM_CONVERSIONE_TIPO_DIVERSO
 --  27) tipologia di un'unita' in una conversione: E_UOM_TIPO_IN_USO
 --  28) tipologia di un'unita' senza conversioni: si cambia
@@ -64,7 +66,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(34);
+SELECT plan(36);
 
 -- Le tipologie, per codice_interno (bloccato).
 CREATE TEMP TABLE _t_tipo AS
@@ -265,8 +267,8 @@ SELECT ok(
 SELECT throws_like(
     $$ UPDATE catalogo.articoli_uom_operativa SET uom_id = (SELECT kg FROM _t_u)
         WHERE articolo_id = (SELECT b FROM _t_art) AND is_base $$,
-    '%non si cambia, non si spegne e non si toglie%',
-    '20) riga base spostata su un''altra unita'': E_UOM_RIGA_BASE_IMMUTABILE');
+    '%campo uom_id di una conversione gi_ scritta non si cambia%',
+    '20) riga base spostata su un''altra unita'': la ferma il lock delle colonne (E_UOM_STORIA_IMMUTABILE)');
 
 SELECT throws_like(
     $$ DELETE FROM catalogo.articoli_uom_operativa
@@ -277,8 +279,8 @@ SELECT throws_like(
 SELECT throws_like(
     $$ INSERT INTO catalogo.articoli_uom_operativa (articolo_id, uom_id, is_base, factor_to_base)
        SELECT a.b, u.kg, true, 1 FROM _t_art a, _t_u u $$,
-    '%non si cambia, non si spegne e non si toglie%',
-    '22) una riga base su un''unita'' diversa da quella dell''articolo: rifiutata');
+    '%nasce sull''unita'' dell''articolo%',
+    '22) una riga base su un''unita'' diversa da quella dell''articolo: E_UOM_RIGA_BASE_NASCITA_ERRATA');
 
 -- ⚠️ 2026-11-10 (brief-db-revisione-catalogo, giro 2-bis, Q28): si cancella solo
 --   una mappatura senza giorni passati (catalogo.trgfn_uom_guard_storia); quella
@@ -344,6 +346,18 @@ SELECT is(
                                     FROM catalogo.articoli a WHERE a.id = (SELECT b FROM _t_art) $$),
     'attivo',
     '25e) una riga base che nasce spenta: rifiutata, col campo attivo');
+
+SELECT is(
+    dbops.fn_pgtap_codice_errore($$ UPDATE catalogo.articoli_uom_operativa SET is_base = false
+                                     WHERE articolo_id = (SELECT b FROM _t_art) AND is_base $$),
+    'E_UOM_IS_BASE_IMMUTABILE',
+    '25f) la riga base non smette di esserlo: E_UOM_IS_BASE_IMMUTABILE (il lucchetto delle colonne)');
+
+SELECT is(
+    dbops.fn_pgtap_codice_errore($$ UPDATE catalogo.articoli_uom_operativa SET is_base = true
+                                     WHERE articolo_id = (SELECT a FROM _t_art) AND NOT is_base $$),
+    'E_UOM_IS_BASE_IMMUTABILE',
+    '25g) una riga non base non lo diventa: E_UOM_IS_BASE_IMMUTABILE (il lucchetto delle colonne)');
 
 -- ============================================================
 -- Le unita' e le conversioni (26-30)
