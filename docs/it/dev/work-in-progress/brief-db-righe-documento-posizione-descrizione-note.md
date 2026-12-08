@@ -496,6 +496,13 @@ push (`fn_push_preventivo_a_ordine`) è già ritirato nel `-11`.
    del preventivo su `riga_nr`; `ordine` tolto dal contratto della riga (creazione e
    modifica) e dal form `PreventiviRigaForm`: la posizione si cambierà col verbo del giro 2
    (riga 2). Restano su `ordine` contratti ed eccezioni d'offerta (D-RD-13).
+   ⚠️ **Un lettore mancava** (2026-12-09, trovato da `smoke-test-preventivi.sh` passo 11,
+   dopo il commit della #398): `PreventiviRepository.list_righe_smistamento` leggeva ancora
+   `vw_preventivi_smistamento_righe.riga_ordine`, e il pannello smistamento rispondeva 400
+   `E_DATABASE`. Corretto su `riga_nr` (chiave d'uscita compresa: il FE non la legge). I test
+   del service mockano il repository e non potevano vederlo: presidio nuovo sul DB vero,
+   `vendite/tests/db/test_preventivo_smistamento_db` (anche `list_righe_smistabili_ordine`),
+   rosso sul codice di prima.
 9. **`visibile` → `in_stampa`, `solo_stampa` ritirata** (D-RD-21, §8.5), in tutte le famiglie di note
    (vendite, acquisti, magazzino, catalogo): censisci chi le legge e le scrive (service, repository,
    serializer, griglie, stampe, note d'articolo che finiscono sui documenti) e adegua: le stampe
