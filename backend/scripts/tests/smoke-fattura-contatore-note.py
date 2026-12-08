@@ -14,7 +14,7 @@
 #
 # COSA PRESIDIA (oltre al fatto che la query giri):
 #   - il **perimetro** del contatore == quello della lista note esposta dall'API
-#     (caso 5). Se qualcuno cambiasse il default di `include_invisible`, il badge
+#     (caso 5). Se qualcuno cambiasse il default di `solo_in_stampa`, il badge
 #     mostrerebbe un numero e il sub-drawer un altro: il badge "salterebbe" al
 #     primo salvataggio. Nessun test unitario puo' vederlo (sono due percorsi
 #     mockati separatamente);
@@ -31,7 +31,7 @@
 #   2  `contatori` presente nel payload del dettaglio
 #   3  contatori.note coincide con la lettura diretta
 #   4  il contatore e' vivo: una nota reale lo fa salire di 1
-#   5  perimetro allineato: nota invisibile contata come nella lista API
+#   5  perimetro allineato: nota fuori stampa contata come nella lista API
 #   6  senza contesto operatore -> 404 (il cancello precede il conteggio)
 #   6b senza utente -> E_SCOPE_SENZA_UTENTE (il perimetro non si apre col None)
 # ------------------------------------------------------------
@@ -105,16 +105,16 @@ with transaction.atomic():
           f"{base} -> {det2['contatori']['note']} (nota {nota_id})")
 
     # 5) ⚠️ L'ASSERZIONE CHE CONTA. Perimetro allineato alla lista API: una nota
-    #    NON visibile deve essere contata comunque, perche' la lista note usa
-    #    `include_invisible=True` di default. Se i due perimetri divergessero il
+    #    che NON si stampa (`in_stampa = false`) deve essere contata comunque,
+    #    perche' la lista note usa `solo_in_stampa=False` di default. Se i due perimetri divergessero il
     #    badge (dal BE) e il totale che il sub-drawer ripropaga dopo un
     #    salvataggio direbbero numeri diversi — e il badge salterebbe.
     note_svc.aggiorna_nota(
-        note_id=nota_id, target_id=fattura_id, patch={"visibile": False},
+        note_id=nota_id, target_id=fattura_id, patch={"in_stampa": False},
     )
     det3 = get_fattura_dettaglio(fattura_id=fattura_id, auth_user_id=auth_user_id)
     _, totale_lista = NOTE_REPO_FATTURA.list(fattura_id, limit=200)
-    check("5) nota invisibile: contatore == totale della lista API",
+    check("5) nota fuori stampa: contatore == totale della lista API",
           det3["contatori"]["note"] == totale_lista == base + 1,
           f"contatore={det3['contatori']['note']} lista={totale_lista}")
 

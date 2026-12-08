@@ -5,7 +5,7 @@
 // sorgente: tutto cio' che cambia e' il basePath.
 //
 // Pattern URL atteso (vendite e catalogo):
-//   GET    {basePath}/note/[?target_riga_id=&include_invisible=&limit=&offset=]
+//   GET    {basePath}/note/[?target_riga_id=&solo_in_stampa=&limit=&offset=]
 //   POST   {basePath}/note/                  (Idempotency-Key obbligatoria)
 //   GET    {basePath}/note/{noteId}/
 //   PATCH  {basePath}/note/{noteId}/
@@ -41,7 +41,7 @@ export function makeNotesApi(basePath, { emittenteFiscaleId = null } = {}) {
   }
   const base = _stripTrailingSlash(basePath)
 
-  // Lista note del documento. `params` ammette {target_riga_id, include_invisible, limit, offset}.
+  // Lista note del documento. `params` ammette {target_riga_id, solo_in_stampa, limit, offset}.
   function listNote(params = {}) {
     return listNotePerPercorso(base, params)
   }
@@ -53,7 +53,7 @@ export function makeNotesApi(basePath, { emittenteFiscaleId = null } = {}) {
 
   // Crea nota (la Idempotency-Key la mette l'interceptor di `core/api.js`).
   // Il payload accetta: testo, testo_md, anchor_tipo, posizione, seq,
-  // visibile, solo_stampa, id_stile, id_lingua, meta, target_riga_id.
+  // in_stampa, id_stile, id_lingua, meta, target_riga_id.
   function createNota(payload) {
     const params = emittenteFiscaleId != null ? { emittente_fiscale_id: emittenteFiscaleId } : {}
     return api.post(`${base}/note/`, payload, { params })

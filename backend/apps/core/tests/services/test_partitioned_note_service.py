@@ -180,13 +180,13 @@ class ListNoteTests(unittest.TestCase):
         repo.list.return_value = ([{"id": 7}], 1)
         svc = _make_service(repo, _make_params_mock())
         rows, total = svc.list_note(
-            target_id=42, target_riga_id=5, include_invisible=False,
+            target_id=42, target_riga_id=5, solo_in_stampa=True,
             limit=10, offset=10,
         )
         self.assertEqual(total, 1)
         self.assertEqual(rows, [{"id": 7}])
         repo.list.assert_called_once_with(
-            42, target_riga_id=5, include_invisible=False,
+            42, target_riga_id=5, solo_in_stampa=True,
             search=None, order_by=None, order_dir=None, limit=10, offset=10,
         )
 
@@ -241,8 +241,8 @@ class CreaNotaTests(unittest.TestCase):
         self.assertEqual(normalized["anchor_tipo"], "DOCUMENTO")
         self.assertEqual(normalized["posizione"], "HEADER")
         self.assertEqual(normalized["seq"], 10)
-        self.assertTrue(normalized["visibile"])
-        self.assertFalse(normalized["solo_stampa"])
+        self.assertTrue(normalized["in_stampa"])
+        self.assertNotIn("visibile", normalized)
         self.assertEqual(normalized["id_stile"], 99)  # fallback parametro
 
     # D-seq (Tid, 2026-11-11): il range di `seq` e' quello del DB,

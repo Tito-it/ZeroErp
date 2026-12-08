@@ -1,6 +1,6 @@
 # Brief DB — Le righe del documento: posizione, descrizione e note che viaggiano fino alla fattura
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-08
+## ⏭️ Chi riparte — aggiornato al 2026-12-09
 
 **Riparte: la sessione DB col lotto C del giro 2, dopo il range di Tid** (§11.3). I lotti A e B (`20261208-19 … -32`, tre CSV di codici) sono applicati su scratch e dbdev il 2026-12-08, pgTAP verdi col runner, doc rigenerata, committati. ⚠️ Fino al 2026-12-08 qui c'era «Riparte: Tid, applicare i lotti A e B del giro 2». Scritti e provati sullo scratch il 2026-12-08, verificati con `/verifica-db` lo stesso giorno (corretti il tipo nudo di `testata_id` in `-29` e il test 3 di `vendite/test-righe-posizione-v1`, che come app perdeva `script.`; gli esiti delle guide del lotto A al §11.4); **poi la sessione DB col lotto C** (§11.3; i segnaposto `-33 … -58` sono tolti il 2026-12-08 su richiesta di Tid: il lotto C chiede il suo range). ⚠️ Il K-4 cambia il §7, riga 5: le note di riga sulla fattura le copia il database, non la pipeline. Fino al 2026-12-08 qui c'era «Riparte: la sessione DB col giro 2 (fase 3), in corso dal 2026-12-08 col via di Tid e il range `20261208-19 … -58`, occupato coi segnaposto»; e il team BE con la riga 1-bis del §7, che non aspetta il giro 2. Il giro 1 è applicato su scratch e dbdev il 2026-12-08, pgTAP verdi, doc rigenerata, committato (§6). ⚠️ Fino al 2026-12-08 qui c'era «Riparte: Tid, applicare il giro 1». Il giro 1 è scritto e provato sullo scratch il 2026-12-08 (via di Tid lo stesso giorno, range `20261208-08 … -40`): i pgTAP che rompeva sono adeguati nello stesso giro, e due sono nuovi o allargati (§6). Una deviazione dal piano: la descrizione su `commesse_attivita` e `attivita_fatturabili` (D-RD-3) passa al giro 2, coi suoi scrittori (§6). Tid, 2026-12-08, §9.3: una descrizione di reso oltre i 200 caratteri si **tronca con un segno** (`…`). ⚠️ Il resto di questo paragrafo è di prima del via. **Tutte le decisioni sono prese**: D-RD-22 … D-RD-28 (§10.5) e Q-RD-1 … Q-RD-3 (§10.6) il 2026-12-07, come proposto; le fasi 2 e 3 del piano le portano già (§0). La seconda analisi (§10, 2026-12-07) ha trovato che la D-RD-14 non si può costruire com'è scritta (C1), che la nota interna la legge anche il cliente (C2) e che il guard delle righe in attesa di approvazione ferma la rinumerazione (C3). ⚠️ Il resto di questo paragrafo è di prima della seconda analisi: «tutte le decisioni sono prese» valeva per D-RD-1 … D-RD-21 (2026-12-07). Le decisioni dell'analisi critica sono prese il 2026-12-07 come proposto (D-RD-13 … D-RD-20, D-RD-21 punti 3-4; §8.4), e la D-RD-21 punti 1-2 da Tid (un solo flag `in_stampa`, su tutte le famiglie di note; §8.5): contratti ed eccezioni d'offerta escono dal perimetro della posizione e della descrizione (D-RD-13, supera la D-RD-6). Il censimento DB delle garanzie ritirate è fatto (§9) e il trigger che riempie `riga_nr` e la descrizione passa al giro 1 (Tid, 2026-12-07, §9.5). Verifiche V-1 … V-6 fatte (§3.6, §8.2). **Gli acquisti sono fuori perimetro dal 2026-12-07**: passati ad [analisi-simmetria-acquisti-vendite](analisi-simmetria-acquisti-vendite.md) §9-quater (Tid: «lo faremo dopo»). Lo sviluppo non parte senza il via. Il brief nasce il 2026-12-07 da una
 richiesta di Tid (§1), che ha dato il via al tema trasversale sui documenti lo stesso giorno. Il
@@ -25,6 +25,13 @@ censimento sul catalogo è fatto (§3). Nessuno sviluppo, nessun changeSet, ness
 | 3 | Tid | ✅ 2026-12-08 Il via al giro 1 e il range dei changeSet (`20261208-08 … -40`) | §6 | 2-nonies, 2-ter |
 | 4 | sessione DB | ✅ 2026-12-08 Giro 1: la struttura, scritto e provato (`20261208-08 … -17`) | §6, fase 2 | 3 |
 | 4-bis | Tid | ✅ 2026-12-08 Applicare il giro 1 e lanciare i pgTAP: migrazione su scratch (da zero) e dbdev, test verdi | §6 | 4 |
+| 5 | sessione DB | Giro 2: i verbi e la catena | §6, fase 3 | 4-bis |
+| 5-bis | team BE/FE | ✅ 2026-12-08 Allineamento al giro 1 (CI rossa dopo la #396): §7 righe 8-ter e 9, e `chk_resi_note_anchor` mappato | §7 | 4-bis |
+| 5-ter | team BE/FE | ✅ 2026-12-09 Ciò che il giro 1 sblocca senza aspettare il giro 2: §7 righe 1, 1-bis, 8, 8-bis | §7 | 4-bis |
+| 6 | team BE/FE | Il passo applicativo, in un passaggio solo | §7 | 5 |
+| 7 | sessione DB | Guide nello stesso giro, poi l'archiviazione | §4, §6 fase 5 | 6 |
+
+Decisioni aperte di Tid: la guida delle righe del documento (§4, fase 5). Lavoro da committare: il passo BE/FE delle righe 5-bis e 5-ter, su `dev/backend-tid` (2026-12-09). ⚠️ Fino al 2026-12-09 qui c'era «niente (il giro 1 è nel commit del 2026-12-08)».
 | 4-ter | Tid | ✅ 2026-12-08 Il via al giro 2 e il range (`20261208-19 … -58`) | §6 | 4-bis |
 | 5 | sessione DB | Giro 2: i verbi e la catena (in corso: lotti A e B ✅ 2026-12-08 scritti, provati, applicati e committati; C e D da fare) | §6, fase 3, §11.3 | 4-ter |
 | 5-bis | Tid | ✅ 2026-12-08 Applicare i lotti A e B (`20261208-19 … -32` e i codici) e lanciare i pgTAP: scratch e dbdev, verdi col runner, doc rigenerata, committati | §11.3 | 5 |
@@ -280,6 +287,7 @@ Nessun lettore usa `riga_nr` come **chiave** di un legame fra documenti: i legam
 | [uso-di-obsoleto](../../../guide/uso-di-obsoleto.md) | ✅ aggiunta il 2026-12-07. **coerente**: cita `commesse_attivita` per l'articolo delle righe `ONERE`, che il brief non tocca |
 | `catalogo/_note-partizioni`, `magazzino/_note-partizioni`, `magazzino/_dominio-magazzino` | ✅ aggiunte il 2026-12-07. **coerenti**: descrivono le partizioni e non nominano i due flag. Esito dato sulla ricerca dei nomi (`visibile`, `solo_stampa`, stampa), non su una lettura intera |
 | [architettura-multi-face-auth](../../../guide/architettura-multi-face-auth.md) §«vesti», [automazione-db](../../../guide/automazione-db.md) §FK delle partizioni, [cruscotti-fatturazione](../../../guide/cruscotti-fatturazione.md) | ✅ aggiunte dalla verifica del giro 1, 2026-12-08. **coerenti**: la prima elenca `rls_note_cliente` fra le policy della veste e non dice che cosa filtra; la seconda: il legame dell'attivo di `note_resi` lo dà la regola delle partizioni (lo monta `ci_apply`); la terza legge le viste del cruscotto, ricreate con gli stessi corpi |
+| Passo BE/FE delle righe 5-bis e 5-ter (verifica del 2026-12-09) | **coerenti** [fatturazione](../../../guide/fatturazione.md), [gestione-preventivi](../../../guide/gestione-preventivi.md), [modello-documento-di-vendita](../../../guide/modello-documento-di-vendita.md) e le due `_note-partizioni`: nessuna dice chi assegna `riga_nr`, come la pipeline lega l'attività alla riga, né i flag delle note dell'API. Era **indietro** la pagina tecnica `backend/catalogo/manual/api_catalogo.md` (body delle note d'articolo con `visibile`/`solo_stampa`), corretta nello stesso giro |
 | [modello-documento-di-vendita](../../../guide/modello-documento-di-vendita.md), regola 7 | ✅ aggiunta il 2026-12-07. **guida indietro**: «fuori dalla bozza il documento è fermo» non dice delle note; con la D-RD-16 la nota che si stampa è contenuto del documento e si ferma, la nota interna no. Si aggiorna nel giro 2 |
 
 **Orfani**: `vendite.note_ddt`, `note_fatture`, `note_preventivo` e `resi_righe` non li cita
@@ -387,6 +395,12 @@ push (`fn_push_preventivo_a_ordine`) è già ritirato nel `-11`.
 
 1. **Ritirare le quattro copie** di `MAX(riga_nr) + 1` (`ordini_repository`, `ddt_repository`,
    `resi_repository`, `pipeline_repository`): `riga_nr` lo assegna il DB.
+   ✅ **Fatto il 2026-12-09** (team BE/FE): ritirate `next_riga_nr` di ordini, DDT e resi,
+   `get_next_fattura_riga_nr` e `get_max_riga_nrs` della pipeline; le `INSERT` non nominano più
+   `riga_nr` (anche la parte di plafond, `insert_parte_plafond`, quinta copia non censita qui).
+   Il reso creato con le righe le inserisce una per volta nell'ordine del payload: la coda le
+   numera in quell'ordine. Verificato su dbdev che nessuna delle cinque tabelle righe è `FORCE
+   ROW LEVEL SECURITY`, il solo caso in cui la coda tace.
 1-bis. ⛔ **Dal giro 1, non dopo il giro 2: la pipeline non correla più per `riga_nr`** (verifica
    del 2026-12-08). `backend/apps/vendite/db/pipeline_repository.py`,
    `batch_insert_righe_and_mark`: le righe di fattura entrano con un `riga_nr` calcolato in
@@ -400,6 +414,16 @@ push (`fn_push_preventivo_a_ordine`) è già ritirato nel `-11`.
    `WITH ORDINALITY` con un `INSERT` per riga), e poi si ritira la copia della riga 1. Elenco
    chiuso: `pipeline_repository.batch_insert_righe_and_mark`, `get_max_riga_nrs`,
    `fatture_righe_service` (il ciclo che riempie `righe_nrs` e `att_riga_nrs`).
+   ✅ **Fatto il 2026-12-09** (team BE/FE), con una terza strada rispetto alle due proposte:
+   l'`id` della riga si **preassegna** nel CTE dalla sequenza della tabella
+   (`nextval(pg_get_serial_sequence('vendite.fatture_righe', 'id'))`, CTE `MATERIALIZED`;
+   `id` è identity `BY DEFAULT`), e le attività portano l'**ordinale** della riga nell'input
+   (`WITH ORDINALITY`) al posto di `riga_nr`. La correlazione è ordinale → id preassegnato, con
+   un JOIN su `inserted` perché si leghino solo righe scritte davvero: nessuna chiave tecnica in
+   `meta`, e un solo round-trip come prima. L'`INSERT` esce in `ORDER BY ord`, che è l'ordine in
+   cui la coda numera le righe: resta l'ordinamento deterministico dei gruppi. Presidio:
+   `vendite/tests/db/test_fatture_righe_scrittura_db` test 3 (attività passate in ordine
+   incrociato, una riga già presente sulla fattura: ognuna sulla sua riga, `riga_nr` 2 e 3).
 2. **Spostare una riga**: un endpoint per documento che chiama il verbo, e a video le frecce su/giù
    (o il trascinamento) nella griglia delle righe, attive solo quando le righe sono modificabili.
    Il verbo (giro 2, `20261208-23`): `vendite.fn_documento_riga_sposta(documento, riga_id,
@@ -446,8 +470,20 @@ push (`fn_push_preventivo_a_ordine`) è già ritirato nel `-11`.
    preventivi (contratti ed eccezioni d'offerta la tengono, D-RD-13), e chi scrive
    `preventivi_righe.descrizione` a NULL. Si fa all'arrivo del giro (`/arrivi-db`), prima di
    cominciare.
+   ✅ **Censito il 2026-12-09** (team BE/FE). Stabilità di `riga_nr`: l'unico lettore che ci
+   contava era la pipeline (riga 1-bis, corretta). Gli altri lo leggono al momento per
+   **ordinare** (liste righe, smistamento, situazione merce, prelievi e rientri, legami
+   dell'annullo) o per **mostrarlo** («riga 3» in dialog e voci di prelievo/rientro): non
+   ne dipendono, perché non lo conservano. La ristampa fedele legge la fotografia salvata
+   (`documenti_generati.context_json`), non rilegge la riga. Nessun export né storico applicativo
+   correla per numero. Colonna `ordine` dei preventivi: riga 8-ter. Descrizione a NULL: in
+   creazione la riempie il trigger; in modifica il FE manda `null` e il DB la rifiuta col 23502,
+   che il traduttore porta al form col campo `descrizione` (nessun 500).
 8-bis. **Area clienti** (D-RD-24): censisci se e dove il cliente legge le note di ordini e fatture;
    dal giro 1 il DB gli restituisce solo quelle con `in_stampa = true`.
+   ✅ **Censito il 2026-12-09** (team BE/FE): il cliente non legge note da nessuna parte.
+   `portale` e `shop` (BE e FE) non nominano note né le loro viste; le rotte delle note sono
+   tutte del lato operatore (`make_note_views`, permesso di modello). Non ne dipende nessuno.
 8-ter. **Colonne delle viste che cambiano nome dal giro 1** (elenco chiuso, letto su dbdev il
    2026-12-08): `vendite.vw_preventivi_righe_dettaglio.ordine`,
    `vw_preventivi_righe_smistabili_commessa.ordine`, `vw_preventivi_righe_smistabili_ordine.ordine`
@@ -456,10 +492,20 @@ push (`fn_push_preventivo_a_ordine`) è già ritirato nel `-11`.
    `catalogo.vw_articoli_note`, `catalogo.vw_articoli_componenti_note`. Nessuna lista
    dell'interfaccia (`ui.lista_colonna`) le nomina. Il numero di riga che il BE passa in un
    `INSERT` è sostituito dalla coda; una descrizione vuota prende quella dell'articolo.
+   ✅ **Fatto il 2026-12-08** (team BE/FE, CI rossa dopo la #396): lista righe e smistamento
+   del preventivo su `riga_nr`; `ordine` tolto dal contratto della riga (creazione e
+   modifica) e dal form `PreventiviRigaForm`: la posizione si cambierà col verbo del giro 2
+   (riga 2). Restano su `ordine` contratti ed eccezioni d'offerta (D-RD-13).
 9. **`visibile` → `in_stampa`, `solo_stampa` ritirata** (D-RD-21, §8.5), in tutte le famiglie di note
    (vendite, acquisti, magazzino, catalogo): censisci chi le legge e le scrive (service, repository,
    serializer, griglie, stampe, note d'articolo che finiscono sui documenti) e adegua: le stampe
    escono le note con `in_stampa = true`, a video si vedono tutte.
+   ✅ **Fatto il 2026-12-08** (team BE/FE): censiti i lettori e gli scrittori, che passano tutti
+   dal BB delle note partizionate (`partitioned_note_repository`, `_service`, `_views`) e dal
+   form `NotaForm`, un toggle solo «Si stampa». Il filtro di lista `include_invisible` (nessun
+   chiamante di produzione) diventa `solo_in_stampa`, default falso. Le stampe oggi non leggono
+   le note: le porta la riga 6. La partizione `note_resi` ha il suo `chk_resi_note_anchor` nella
+   mappa degli errori del service; le rotte delle note del reso non ci sono ancora.
 
 ## 8. Analisi critica (2026-12-07)
 

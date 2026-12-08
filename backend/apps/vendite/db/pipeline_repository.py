@@ -2029,7 +2029,6 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
         self,
         *,
         riga_capofila_id: int,
-        riga_nr: int,
         qta: Decimal,
         iva_id: int | None,
         kit_qta: Decimal | None,
@@ -2039,14 +2038,15 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
             cursor.execute(
                 """
                 INSERT INTO vendite.fatture_righe (
-                    fattura_id, riga_nr, articolo_id, descrizione, uom_id,
+                    fattura_id, articolo_id, descrizione, uom_id,
                     qta, prezzo_unitario, sconto_percentuale, iva_id,
                     dest_billing_account_id, riga_capofila_id, competenza_dal,
                     competenza_al, kit_key, kit_esposizione,
                     kit_articolo_padre_id, kit_descrizione_padre, kit_uom_id,
                     kit_qta, meta
                 )
-                SELECT c.fattura_id, %s, c.articolo_id, c.descrizione, c.uom_id,
+                -- `riga_nr` lo assegna il DB in coda alla fattura (D-RD-26).
+                SELECT c.fattura_id, c.articolo_id, c.descrizione, c.uom_id,
                        %s, c.prezzo_unitario, c.sconto_percentuale, %s,
                        c.dest_billing_account_id, c.id,
                        -- La parte e' la stessa riga spezzata per IVA: stesso
@@ -2061,7 +2061,7 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
                  WHERE c.id = %s
                 RETURNING id
                 """,
-                [riga_nr, qta, iva_id, kit_qta, self._to_jsonb_param(meta),
+                [qta, iva_id, kit_qta, self._to_jsonb_param(meta),
                  riga_capofila_id],
             )
             row = cursor.fetchone()
@@ -3348,39 +3348,6 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
             "n_gruppi_riaperti": int(payload.get("n_gruppi_riaperti") or 0),
         }
 
-    # Scopo: Recupera `next_fattura_riga_nr` dal contesto applicativo o dal database.
-    def get_next_fattura_riga_nr(self, fattura_id: int) -> int:
-        with connection.cursor() as cursor:
-            cursor.execute(
-                """
-                SELECT COALESCE(MAX(riga_nr), 0) + 1
-                FROM vendite.fatture_righe
-                WHERE fattura_id = %s
-                """,
-                [fattura_id],
-            )
-            row = cursor.fetchone()
-            assert row is not None
-        return int(row[0])
-
-    # Scopo: Restituisce MAX(riga_nr) corrente per ogni fattura_id in un singolo round-trip.
-    # Usato dal batch per calcolare i riga_nr in Python senza N query singole.
-    def get_max_riga_nrs(self, fattura_ids: list[int]) -> dict[int, int]:
-        if not fattura_ids:
-            return {}
-        with connection.cursor() as cursor:
-            cursor.execute(
-                """
-                SELECT fattura_id, COALESCE(MAX(riga_nr), 0)
-                FROM vendite.fatture_righe
-                WHERE fattura_id = ANY(%s)
-                GROUP BY fattura_id
-                """,
-                [fattura_ids],
-            )
-            rows = cursor.fetchall()
-        return {int(row[0]): int(row[1]) for row in rows}
-
     # Scopo: Marca come RUNNING le attivita' lockate sul lotto, prima della
     #        generazione righe. Chiude il passo centrale del ciclo di vita
     #        `stato_esecuzione` (select -> PENDING, generazione -> RUNNING ->
@@ -3425,10 +3392,19 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
     #        fatturate e COMPLETED.
     #        Perimetro e risultato atteso: gli array `righe_*` descrivono UNA
     #        riga di fattura ciascuno (gia' aggregata dal servizio); gli array
-    #        `att_*` descrivono UNA attivita' ciascuno e portano le coordinate
-    #        (fattura_id, riga_nr) della riga di destinazione. La correlazione
-    #        e' quindi *n*->1 e non piu' 1:1 come prima del 2026-07-28
-    #        (brief-fix-importi-riga-fattura-zero §4.6, requisito D4).
+    #        `att_*` descrivono UNA attivita' ciascuno e portano l'ORDINALE
+    #        (1-based) della riga di destinazione negli array `righe_*`. La
+    #        correlazione e' quindi *n*->1 e non piu' 1:1 come prima del
+    #        2026-07-28 (brief-fix-importi-riga-fattura-zero §4.6, requisito D4).
+    # ⛔ La correlazione NON passa da `riga_nr` (dal 2026-12-08, riga 1-bis
+    #    del §7 di brief-db-righe-documento-posizione-descrizione-note): il
+    #    numero lo assegna il DB in coda alla fattura e riscrive quello passato,
+    #    quindi un `riga_nr` calcolato qui poteva non essere quello scritto, e
+    #    l'attivita' finiva in silenzio sulla riga sbagliata. Ogni riga riceve
+    #    invece il suo `id` dalla sequenza della tabella PRIMA dell'INSERT, e
+    #    le attivita' si legano a quell'id: una chiave che nessuno riscrive.
+    #    L'INSERT esce nell'ordine dell'input (`ORDER BY ord`): e' l'ordine in
+    #    cui la coda del DB numera le righe.
     #        `imponibile_riga` NON viene passato: lo calcola il trigger
     #        `a20_importo`, e un valore esterno verrebbe comunque sovrascritto.
     #        `kit_descrizione_padre` e' risolta qui con una sottoquery per
@@ -3437,7 +3413,6 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
         self,
         *,
         righe_fattura_ids: list[int],
-        righe_nrs: list[int],
         righe_articolo_ids: list[str],  # uuid — cast ::uuid[] nell'unnest
         righe_descrizioni: list[str | None],
         righe_uom_ids: list[int | None],
@@ -3456,8 +3431,7 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
         righe_rettificate: list[int | None],
         righe_metas: list[str | None],
         att_ids: list[int],
-        att_fattura_ids: list[int],
-        att_riga_nrs: list[int],
+        att_righe_ord: list[int],
     ) -> int:
         if not att_ids:
             return 0
@@ -3467,7 +3441,7 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
         # quindi righe di fattura silenziosamente sbagliate — non un errore.
         # Verificato su PG 18: `unnest(ARRAY[1,2,3], ARRAY[10,20])` -> 3 righe.
         righe: dict[str, list[Any]] = {
-            "fattura_ids": righe_fattura_ids, "nrs": righe_nrs,
+            "fattura_ids": righe_fattura_ids,
             "articolo_ids": righe_articolo_ids, "descrizioni": righe_descrizioni,
             "uom_ids": righe_uom_ids, "qtas": righe_qtas,
             "prezzi": righe_prezzi_unitari, "iva_ids": righe_iva_ids,
@@ -3483,10 +3457,9 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
             "competenze_al": righe_competenze_al,
         }
         att: dict[str, list[Any]] = {
-            "att_ids": att_ids, "att_fattura_ids": att_fattura_ids,
-            "att_riga_nrs": att_riga_nrs,
+            "att_ids": att_ids, "att_righe_ord": att_righe_ord,
         }
-        for gruppo, atteso in ((righe, len(righe_nrs)), (att, len(att_ids))):
+        for gruppo, atteso in ((righe, len(righe_fattura_ids)), (att, len(att_ids))):
             disallineati = {k: len(v) for k, v in gruppo.items() if len(v) != atteso}
             ErrorManager.require(
                 not disallineati,
@@ -3501,7 +3474,10 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
         with connection.cursor() as cursor:
             cursor.execute(
                 """
-                WITH righe_input AS (
+                -- ⭐ MATERIALIZED: `nextval` si valuta una volta per riga, e
+                -- l'id preassegnato e' lo stesso per l'INSERT e per la
+                -- correlazione delle attivita'.
+                WITH righe_input AS MATERIALIZED (
                     -- ⚠️ Ogni cast dichiara il tipo della COLONNA di
                     -- destinazione, non «un intero qualsiasi»: `fattura_id`,
                     -- `uom_id` e `dest_billing_account_id` sono bigint, e un
@@ -3511,11 +3487,12 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
                     -- migliaia) e non e' un difetto in esercizio — ma il cast
                     -- giusto costa lo stesso di quello sbagliato, e questo
                     -- documenta la colonna invece di indovinarla.
-                    -- `riga_nr` e `iva_id` restano `int[]`: lo sono davvero.
-                    SELECT *
+                    -- `iva_id` resta `int[]`: lo e' davvero.
+                    SELECT t.*,
+                           nextval(pg_get_serial_sequence(
+                               'vendite.fatture_righe', 'id')) AS riga_id
                     FROM unnest(
                         %s::bigint[],
-                        %s::int[],
                         %s::uuid[],
                         %s::text[],
                         %s::bigint[],
@@ -3533,19 +3510,20 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
                         %s::date[],
                         %s::date[],
                         %s::jsonb[]
-                    ) AS t(
-                        fattura_id, riga_nr, articolo_id, descrizione,
+                    ) WITH ORDINALITY AS t(
+                        fattura_id, articolo_id, descrizione,
                         uom_id, qta, prezzo_unitario, iva_id,
                         dest_billing_account_id,
                         kit_key, kit_esposizione, kit_articolo_padre_id,
                         sconto_percentuale, riga_rettificata_id,
                         kit_qta, kit_uom_id, competenza_dal, competenza_al,
-                        meta
+                        meta, ord
                     )
                 ),
                 inserted AS (
+                    -- `riga_nr` non si scrive: lo assegna il DB in coda.
                     INSERT INTO vendite.fatture_righe (
-                        fattura_id, riga_nr, articolo_id, descrizione,
+                        id, fattura_id, articolo_id, descrizione,
                         uom_id, qta, prezzo_unitario, iva_id,
                         dest_billing_account_id,
                         kit_key, kit_esposizione,
@@ -3555,7 +3533,7 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
                         meta
                     )
                     SELECT
-                        d.fattura_id, d.riga_nr, d.articolo_id, d.descrizione,
+                        d.riga_id, d.fattura_id, d.articolo_id, d.descrizione,
                         d.uom_id, d.qta, d.prezzo_unitario, d.iva_id,
                         d.dest_billing_account_id,
                         -- La riga di fattura non ha una provenienza (G-4,
@@ -3587,20 +3565,22 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
                         d.competenza_dal, d.competenza_al,
                         d.meta
                     FROM righe_input d
-                    RETURNING id, fattura_id, riga_nr
+                    ORDER BY d.ord
+                    RETURNING id
                 ),
                 att_input AS (
-                    -- Come sopra: `attivita_fatturabili.id` e `fattura_id` sono
-                    -- bigint, `riga_nr` e' integer.
+                    -- Come sopra: `attivita_fatturabili.id` e' bigint; l'ordinale
+                    -- e' quello di `WITH ORDINALITY` (bigint, 1-based).
                     SELECT *
-                    FROM unnest(%s::bigint[], %s::bigint[], %s::int[])
-                      AS t(attivita_id, fattura_id, riga_nr)
+                    FROM unnest(%s::bigint[], %s::bigint[])
+                      AS t(attivita_id, riga_ord)
                 ),
                 correlated AS (
-                    SELECT i.id AS fattura_riga_id, a.attivita_id
-                    FROM inserted i
-                    JOIN att_input a
-                      ON a.fattura_id = i.fattura_id AND a.riga_nr = i.riga_nr
+                    -- Il JOIN su `inserted` lega solo righe davvero scritte.
+                    SELECT d.riga_id AS fattura_riga_id, a.attivita_id
+                    FROM att_input a
+                    JOIN righe_input d ON d.ord = a.riga_ord
+                    JOIN inserted i ON i.id = d.riga_id
                 )
                 -- ⛔ `fatturato` NON si scrive: dal 20260826-33 e' una colonna
                 --    GENERATED ALWAYS AS (fattura_riga_id IS NOT NULL) STORED,
@@ -3619,7 +3599,6 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
                 """,
                 [
                     righe_fattura_ids,
-                    righe_nrs,
                     righe_articolo_ids,
                     righe_descrizioni,
                     righe_uom_ids,
@@ -3642,8 +3621,7 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
                     righe_competenze_al,
                     righe_metas,
                     att_ids,
-                    att_fattura_ids,
-                    att_riga_nrs,
+                    att_righe_ord,
                 ],
             )
             return cursor.rowcount

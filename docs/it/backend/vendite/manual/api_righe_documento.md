@@ -16,11 +16,11 @@ Design-of-record:
 
 | Documento | Base path | Lista a catalogo | Sorgente | Ordine del documento |
 |---|---|---|---|---|
-| Preventivo | `/api/v1/vendite/preventivi/<id>/righe/lista/` | `vendite.preventivo_righe` | `vw_preventivi_righe_dettaglio` | `ordine` |
-| Ordine | `/api/v1/vendite/ordini/<id>/righe/lista/` | `vendite.ordine_righe` | `vw_ordini_righe_dettaglio` | `riga_nr` |
-| DDT | `/api/v1/vendite/ddt/<id>/righe/lista/` | `vendite.ddt_righe` | `vw_ddt_righe_dettaglio` | `riga_nr` |
+| Preventivo | `/api/v1/vendite/preventivi/<id>/righe/lista/` | `vendite.preventivo_righe` | `vw_preventivi_righe_dettaglio` | `riga_nr` (fino al 2026-12-08 `ordine`, colonna ritirata) |
+| Ordine | `/api/v1/vendite/ordini/<id>/righe/lista/` | `vendite.ordine_righe` | `vw_ordini_righe_dettaglio` | `sezione_documento, riga_nr` |
+| DDT | `/api/v1/vendite/ddt/<id>/righe/lista/` | `vendite.ddt_righe` | `vw_ddt_righe_dettaglio` | `sezione_documento, riga_nr` |
 | Reso | `/api/v1/vendite/resi/<id>/righe/lista/` | `vendite.reso_righe` | `vw_resi_righe_dettaglio` | `riga_nr` |
-| Fattura (sola lettura) | `/api/v1/vendite/fatture/<id>/righe/lista/` | `vendite.fattura_righe` | `vw_fattura_righe_lista` | `ordinamento, riga_nr` |
+| Fattura (sola lettura) | `/api/v1/vendite/fatture/<id>/righe/lista/` | `vendite.fattura_righe` | `vw_fattura_righe_lista` | `sezione_documento, ordinamento, riga_nr` |
 | Contratto | `/api/v1/vendite/contratti/<id>/righe/lista/` | `vendite.contratto_righe` | funzione `fn_contratto_righe_preview` | `articolo_codice` |
 | Offerta | `/api/v1/vendite/offerte/<id>/righe/lista/` | `vendite.offerta_righe` | funzione `fn_offerta_righe_preview` | `articolo_codice` |
 

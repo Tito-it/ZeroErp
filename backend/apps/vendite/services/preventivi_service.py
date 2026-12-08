@@ -137,7 +137,7 @@ UPDATE_KEYS_PREVENTIVO: frozenset[str] = frozenset({
 UPDATE_KEYS_RIGA: frozenset[str] = frozenset({
     "descrizione", "qta_operativa", "uom_operativa_id",
     "factor_to_base", "prezzo_unitario", "sconto_percentuale",
-    "ordine", "meta",
+    "meta",
 })
 # Il contratto della CREAZIONE (testata e riga): le chiavi che `crea_preventivo`
 # e `gestisci_riga` leggono, ne' una di piu' ne' una di meno — e una chiave fuori
@@ -156,7 +156,7 @@ CREATE_KEYS_PREVENTIVO: frozenset[str] = frozenset({
 })
 CREATE_KEYS_RIGA: frozenset[str] = frozenset({
     "articolo_id", "descrizione", "qta_operativa", "uom_operativa_id",
-    "factor_to_base", "prezzo_unitario", "sconto_percentuale", "ordine", "meta",
+    "factor_to_base", "prezzo_unitario", "sconto_percentuale", "meta",
     "data_consegna_richiesta_cliente", "richiesta_approvazione",
     "componenti_overrides", "componenti_attivazioni", CHIAVE_PROVENIENZA_DICHIARATA,
 })
@@ -1117,7 +1117,6 @@ def gestisci_riga(
         prezzo_unitario=prezzo_finale,
         sconto_percentuale=payload.get("sconto_percentuale"),
         iva_id=iva_id_riga,
-        ordine=payload.get("ordine"),
         meta=merged_meta or None,
         stato_approvazione_prezzo=stato_approvazione,
         pratica_approvazione_prezzo_id=pratica_id_l3,

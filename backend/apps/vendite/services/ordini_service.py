@@ -802,10 +802,8 @@ def gestisci_riga(
         meta_riga = campi_prezzo["meta"]
 
     with _db_errors("gestisci_riga"), transaction.atomic():
-        riga_nr = repo.next_riga_nr(ordine_id)
         created = repo.create_riga(
             ordine_id=ordine_id,
-            riga_nr=riga_nr,
             articolo_id=str(articolo_id),
             descrizione=data.get("descrizione"),
             quantita=data.get("quantita"),

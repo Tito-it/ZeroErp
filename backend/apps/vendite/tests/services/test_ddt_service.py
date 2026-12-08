@@ -810,7 +810,6 @@ class DdtRigaSenzaPrezzoTests(SimpleTestCase):
         repo = repo_cls.return_value
         repo.get_ddt.return_value = self._testata()
         repo.is_articolo_composito.return_value = False
-        repo.next_riga_nr.return_value = 1
         repo.create_riga.return_value = {"id": 31}
         repo.get_emittente_sr_id_by_fiscale_id.return_value = 42
         self.iva.return_value = (9, {"iva_origine": "TITOLO", "iva_titolo_id": 4})
@@ -853,7 +852,6 @@ class DdtRigaSenzaPrezzoTests(SimpleTestCase):
         repo = repo_cls.return_value
         repo.get_ddt.return_value = self._testata()
         repo.is_articolo_composito.return_value = False
-        repo.next_riga_nr.return_value = 1
         repo.create_riga.return_value = {"id": 31}
         repo.get_emittente_sr_id_by_fiscale_id.return_value = 42
         self.iva.return_value = (9, {"iva_origine": "TITOLO", "iva_titolo_id": 4})
@@ -883,7 +881,6 @@ class DdtRigaSenzaPrezzoTests(SimpleTestCase):
         repo = repo_cls.return_value
         repo.get_ddt.return_value = self._testata()
         repo.is_articolo_composito.return_value = False
-        repo.next_riga_nr.return_value = 1
         repo.create_riga.return_value = {"id": 31}
         repo.get_emittente_sr_id_by_fiscale_id.return_value = 42
         pricing_cls.return_value.resolve_prezzo_esito.return_value = {
@@ -916,7 +913,6 @@ class DdtRigaSenzaPrezzoTests(SimpleTestCase):
         repo = repo_cls.return_value
         repo.get_ddt.return_value = self._testata()
         repo.is_articolo_composito.return_value = False
-        repo.next_riga_nr.return_value = 1
         repo.create_riga.return_value = {"id": 32}
         repo.get_emittente_sr_id_by_fiscale_id.return_value = 42
         pricing_cls.return_value.resolve_prezzo_esito.return_value = {
@@ -936,7 +932,6 @@ class DdtRigaSenzaPrezzoTests(SimpleTestCase):
         repo = repo_cls.return_value
         repo.get_ddt.return_value = self._testata()
         repo.is_articolo_composito.return_value = False
-        repo.next_riga_nr.return_value = 1
         repo.create_riga.return_value = {"id": 33}
         repo.get_emittente_sr_id_by_fiscale_id.return_value = 42
         pricing_cls.return_value.resolve_prezzo_esito.return_value = {
@@ -963,7 +958,6 @@ class DdtRigaSenzaPrezzoTests(SimpleTestCase):
         repo = repo_cls.return_value
         repo.get_ddt.return_value = self._testata()
         repo.is_articolo_composito.return_value = True
-        repo.next_riga_nr.return_value = 2
         repo.create_riga.return_value = {"id": 34}
         repo.get_emittente_sr_id_by_fiscale_id.return_value = 42
 

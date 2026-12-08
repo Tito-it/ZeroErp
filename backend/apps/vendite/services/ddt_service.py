@@ -687,10 +687,8 @@ def gestisci_riga(
         campi_prezzo["prezzo_resolver_context"] = {"esito_codice": esito_codice}
 
     with _db_errors("gestisci_riga"), transaction.atomic():
-        riga_nr = repo.next_riga_nr(ddt_id)
         created = repo.create_riga(
             ddt_id=ddt_id,
-            riga_nr=riga_nr,
             articolo_id=str(articolo_id),
             descrizione=data.get("descrizione"),
             quantita=data.get("quantita"),

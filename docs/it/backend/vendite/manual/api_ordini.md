@@ -364,7 +364,7 @@ stato ordine). Corpo opzionale:
 | --- | --- |
 | `GET /<id>/righe/` | TUTTE le righe attive, nell'ordine del documento, dalla vista `vw_ordini_righe_dettaglio` (decodifiche, `importo_riga`, evaso e residuo, `is_composito_caso_a`) |
 | `GET /<id>/righe/lista/` (+ `export/`) | La lista configurabile, BB condiviso: [api_righe_documento.md](api_righe_documento.md) |
-| `POST /<id>/righe/` | Aggiunge una riga (solo DRAFT). `riga_nr` autoassegnato. Pricing auto-fill via `PricingService` se prezzo assente e articolo non composito; per articolo composito init componenti BoM con override prezzi opzionali (`componenti_overrides`, vedi sotto) |
+| `POST /<id>/righe/` | Aggiunge una riga (solo DRAFT). `riga_nr` lo assegna il DB, in coda all'ordine (dal 2026-12-08; prima `MAX(riga_nr) + 1` nel repository). Pricing auto-fill via `PricingService` se prezzo assente e articolo non composito; per articolo composito init componenti BoM con override prezzi opzionali (`componenti_overrides`, vedi sotto) |
 | `PATCH /<id>/righe/<riga_id>/` | Aggiorna riga (solo DRAFT). Risposta `{ordine_id, riga_id, updated}` |
 | `DELETE /<id>/righe/<riga_id>/` | Hard-delete riga (solo DRAFT). Risposta `{ordine_id, riga_id, deleted}` |
 | `POST /<id>/righe/<riga_id>/data-consegna-confermata/` | La promessa di consegna **dopo la conferma** (2026-10-10, sotto) |

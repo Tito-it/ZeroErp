@@ -84,7 +84,6 @@ const form = ref({
   sconto_percentuale: 0,
   iva_id: null,
   uom_operativa_id: null,
-  ordine: null,
   // La data di consegna RICHIESTA dal cliente (Blocco A del brief modifiche
   // certe): sul preventivo c'e' solo la richiesta — la conferma nasce
   // sull'ordine, e `fn_push_preventivo_a_ordine` porta avanti questa.
@@ -227,8 +226,10 @@ const articoloObj = ref(null)
 
 // Cuore riga articolo/composito condiviso con OrdiniRigaForm (B11, regola del
 // 2): isEdit/isCasoA/isPadreComposito + wiring UoM + ComponentiDialog +
-// submitRiga. Lo strato resolver listino + gate L2 + cella prezzo-listino +
-// campo `ordine` qui sotto sono il superset specifico del preventivo.
+// submitRiga. Lo strato resolver listino + gate L2 + cella prezzo-listino
+// qui sotto sono il superset specifico del preventivo.
+// ⭐ Niente campo `ordine` dal 2026-12-08: la posizione e' `riga_nr` e la
+//    assegna il DB in coda (brief-db-righe-documento-posizione-descrizione-note).
 const {
   isEdit, isCasoA, isPadreComposito,
   uomOptions, uomLoading, uomLabel, caricaUomConPickBase, resetUomOptions,
@@ -265,7 +266,6 @@ seguiRiga((riga) => {
       sconto_percentuale: Number(riga.sconto_percentuale) || 0,
       iva_id: riga.iva_id || null,
       uom_operativa_id: riga.uom_operativa_id || null,
-      ordine: riga.ordine || null,
       data_consegna_richiesta_cliente: parseIsoDate(riga.data_consegna_richiesta_cliente),
     }
     articoloObj.value = riga.articolo_id ? { id: riga.articolo_id, codice: riga.articolo_codice, descrizione: riga.articolo_descrizione } : null
@@ -282,7 +282,7 @@ seguiRiga((riga) => {
       suggerisciPrezzo()
     }
   } else {
-    form.value = { articolo_id: null, descrizione: '', qta_operativa: 1, prezzo_unitario: null, sconto_percentuale: 0, iva_id: null, uom_operativa_id: null, ordine: null, data_consegna_richiesta_cliente: null }
+    form.value = { articolo_id: null, descrizione: '', qta_operativa: 1, prezzo_unitario: null, sconto_percentuale: 0, iva_id: null, uom_operativa_id: null, data_consegna_richiesta_cliente: null }
     articoloObj.value = null
     _resolverPriceLive.value = null
     resetUomOptions()
@@ -492,7 +492,6 @@ function buildRigaPayload(extras = {}) {
     qta_operativa: f.qta_operativa,
     sconto_percentuale: f.sconto_percentuale,
     uom_operativa_id: f.uom_operativa_id,
-    ordine: f.ordine,
     data_consegna_richiesta_cliente: dataConsegna,
     ...extras,
   }
@@ -652,10 +651,6 @@ defineExpose({ modificato, chiudiConConferma })
           :placeholder="form.articolo_id
             ? t('vendite.preventivi.riga_uom')
             : t('vendite.promo_articoli.field_uom_articolo_first')" />
-      </div>
-      <div class="form-field">
-        <label>{{ t('vendite.preventivi.riga_ordine') }}</label>
-        <InputNumber v-model="form.ordine" :use-grouping="false" />
       </div>
     </div>
 

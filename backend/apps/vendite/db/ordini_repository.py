@@ -561,17 +561,11 @@ class OrdiniRepository(
     #  SCRITTURE — Righe (ricalcolo totali automatico via trigger DB)
     # ══════════════════════════════════════════════════════════
 
-    # Scopo: Prossimo riga_nr disponibile per l'ordine (riga_nr e' NOT NULL +
-    #        UNIQUE per ordine, senza autoassegnazione DB).
-    def next_riga_nr(self, ordine_id: int) -> int:
-        sql = (
-            "SELECT COALESCE(MAX(riga_nr), 0) + 1 "
-            "FROM vendite.ordini_righe WHERE ordine_id = %s"
-        )
-        with connection.cursor() as cursor:
-            cursor.execute(sql, [ordine_id])
-            row = cursor.fetchone()
-            return int(row[0]) if row else 1
+    # ⭐ `riga_nr` non si calcola qui: lo assegna il DB in coda alla testata
+    #    (`script.trgfn_righe_default_posizione_descrizione`, D-RD-26 di
+    #    brief-db-righe-documento-posizione-descrizione-note, 2026-12-08), sotto
+    #    il lucchetto della testata. La copia `MAX(riga_nr) + 1` che stava qui
+    #    e' ritirata: due inserimenti concorrenti la vedevano uguale.
 
     # Scopo: Lookup lean del flag `is_composito` dell'articolo (default prezzo
     #        padre composito = 0 / NULL; il prezzo padre e' SUM(figli) calcolata
@@ -580,13 +574,12 @@ class OrdiniRepository(
         from apps.catalogo.db.catalogo_repository import CatalogoRepository
         return CatalogoRepository().is_articolo_composito(articolo_id)
 
-    # Scopo: Inserisce una nuova riga ordine. `riga_nr` assegnato dal service
-    #        via next_riga_nr. Ritorna id.
+    # Scopo: Inserisce una nuova riga ordine, in coda (`riga_nr` dal DB).
+    #        Ritorna id.
     def create_riga(
         self,
         *,
         ordine_id: int,
-        riga_nr: int,
         articolo_id: str,
         descrizione: str | None = None,
         quantita: str | None = None,
@@ -608,21 +601,21 @@ class OrdiniRepository(
         # il trigger del DB (MANUALE se c'e' un prezzo).
         sql = """
             INSERT INTO vendite.ordini_righe (
-                ordine_id, riga_nr, articolo_id, descrizione,
+                ordine_id, articolo_id, descrizione,
                 quantita, qta_operativa, uom_operativa_id, factor_to_base,
                 prezzo_unitario, sconto_percentuale, iva_id, meta,
                 data_consegna_richiesta_cliente, data_consegna_confermata,
                 origine_prezzo, listino_versione_id, listino_riga_id,
                 prezzo_resolver_context
             ) VALUES (
-                %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb,
+                %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb,
                 %s, %s, %s, %s, %s, %s::jsonb
             )
             RETURNING id
         """
         with connection.cursor() as cursor:
             cursor.execute(sql, [
-                ordine_id, riga_nr, articolo_id, descrizione,
+                ordine_id, articolo_id, descrizione,
                 quantita, qta_operativa, uom_operativa_id, factor_to_base,
                 prezzo_unitario, sconto_percentuale, iva_id,
                 json.dumps(meta or {}),

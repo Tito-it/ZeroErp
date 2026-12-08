@@ -28,7 +28,7 @@ ResiCreaTests
  7) test_crea_reso_ddt_id_non_numerico   — E_RESO_VALIDAZIONE (no 500)
  8) test_crea_reso_ddt_not_found         — E_DDT_NOT_FOUND
  9) (ritirato il 2026-11-14, BE-R1: la bolla non rendibile la rifiuta il DB, tests/db/test_resi_create_db.py)
-10) test_crea_reso_con_righe_atomic      — testata + N righe, righe_ids, riga_nr batch senza next_riga_nr
+10) test_crea_reso_con_righe_atomic      — testata + N righe, righe_ids, riga_nr dal DB (non passato)
 10b) test_crea_reso_data_non_iso         — E_RESO_VALIDAZIONE (data non ISO)
 
 ResiRigheTests
@@ -297,7 +297,7 @@ class ResiCreaTests(SimpleTestCase):
     def test_crea_reso_con_righe_atomic(self, repo_cls) -> None:
         # Pannello FE: testata + N righe in un'unica chiamata; le righe
         # ricevono lo snapshot dalla riga DDT e finiscono in righe_ids.
-        # riga_nr assegnato in batch (testata nuova): NIENTE next_riga_nr.
+        # riga_nr lo assegna il DB in coda (2026-12-08): il BE non lo passa.
         repo = repo_cls.return_value
         repo.get_ddt_sorgente.return_value = {
             "id": 30, "uid": "u-ddt-30", "stato_codice_interno": "CONSEGNATO",
@@ -313,10 +313,9 @@ class ResiCreaTests(SimpleTestCase):
         })
 
         self.assertEqual(out["righe_ids"], [71])
-        repo.next_riga_nr.assert_not_called()
         kwargs = repo.create_riga.call_args.kwargs
         self.assertEqual(kwargs["reso_id"], 7)
-        self.assertEqual(kwargs["riga_nr"], 1)
+        self.assertNotIn("riga_nr", kwargs)
         self.assertEqual(kwargs["ddt_riga_id"], 11)
         self.assertEqual(kwargs["tipo_reso_id"], 2)
         self.assertEqual(kwargs["qta_operativa"], "3")
@@ -347,7 +346,6 @@ class ResiRigheTests(SimpleTestCase):
         repo = repo_cls.return_value
         repo.get_stato_e_ddt_origine.return_value = dict(_RESO_DRAFT)
         repo.get_ddt_riga_snapshot.return_value = dict(_SNAPSHOT_RIGA)
-        repo.next_riga_nr.return_value = 2
         repo.create_riga.return_value = {"id": 72}
 
         out = resi_service.gestisci_riga(
@@ -362,7 +360,7 @@ class ResiRigheTests(SimpleTestCase):
         self.assertEqual(kwargs["factor_to_base"], "1")
         # ordine_riga_id dal fulfillment (alimenta il residuo reso-aware).
         self.assertEqual(kwargs["ordine_riga_id"], 90)
-        self.assertEqual(kwargs["riga_nr"], 2)
+        self.assertNotIn("riga_nr", kwargs)
 
     @patch(_REPO, autospec=True)
     def test_crea_riga_ddt_riga_estranea(self, repo_cls) -> None:
