@@ -1,0 +1,450 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vw_dash_competenza_attivita e vw_dash_competenza_gruppi: il conto della fattura e il
+#   cliente da verificare, il cruscotto annuncia il soggetto da verificare
+#   Brief: brief-db-accessi-area-clienti §5.15.16, R-F-2 (Q-F-1 (b), Q-F-2 (a); Tid, 2026-12-08).
+#
+# -- PERCHE' -----------------------------------------------------
+#   La fattura di un soggetto da verificare non entra in EMESSA
+#   (script.fn_check_fattura_emettibile, E_FATTURA_SOGGETTO_DA_VERIFICARE):
+#   lo step del giro si ferma. Il cruscotto dell'emissione conosceva un
+#   motivo solo, TRATTENUTO_DA_LOTTO, e l'operatore scopriva il soggetto da
+#   verificare a step fermo. Ora la riga lo dice prima del giro.
+#
+# -- CHE COSA CAMBIA ---------------------------------------------
+#   - emissione_blocco_reason / _reason_key: un secondo motivo,
+#     SOGGETTO_DA_VERIFICARE (vendite.emissione.blocco_reason.soggetto_da_verificare).
+#     TRATTENUTO_DA_LOTTO vince quando ci sono tutti e due: finche' il lotto
+#     trattiene il documento la prima cosa da fare e' liberarlo.
+#   - emissione_blocco_soggetto_id, in coda (CREATE OR REPLACE aggiunge solo
+#     in coda, linee-guida-sql §6): il soggetto da verificare, scritto anche
+#     quando vince l'altro motivo.
+#   - La regola NON si ricopia: la vista chiama
+#     anagrafiche.fn_soggetto_da_verificare_del_billing_account, lo stesso BB
+#     del cancello, sul conto della fattura. Il conto lo espone la vista
+#     base, vendite.vw_dash_competenza_attivita, in coda: ba_fatturazione_id,
+#     il conto della fattura che c'e' (riga fatturata: fatture.billing_account_id)
+#     o di quella che nascera' (il conto di vendite.fn_resolve_registro_documento,
+#     che la base chiama gia' e che da' il conto alla chiave della fattura,
+#     vendite.fn_build_fattura_key). La vista dei gruppi lo legge e lo mette
+#     nella grana, invece di ricalcolarlo (Q-RF-0 (a)): un gruppo fatturato su
+#     due conti esce su due righe.
+#   - Il motivo si accende solo in DA_EMETTERE, come il trattenuto (che lo e'
+#     per costruzione): EMESSA_NON_FATTURATA ha gia' la fattura nel lotto e lo
+#     step dice il suo errore; DA_APPROVARE non e' ancora emissione.
+#   Il resto del corpo e' quello vivo di dbdev (pg_get_viewdef, 2026-12-08).
+#   security_invoker si ripete nel WITH (§13.7); GRANT e COMMENT restano col
+#   CREATE OR REPLACE, e si riscrivono qui il COMMENT della vista, quelli
+#   delle colonne del blocco e quello del BB, che ha un lettore in piu'.
+#   Nessuna vista dipende da questa (pg_depend, 2026-12-08).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261208-18-update-vw-dash-competenza-conto-fatturazione-e-soggetto-da-verificare-mctit.yaml
+
+  - changeSet:
+      id: 20261208-18-update-vw-dash-competenza-conto-fatturazione-e-soggetto-da-verificare
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.vw_dash_competenza_attivita: ba_fatturazione_id, il conto della fattura;
+        vendite.vw_dash_competenza_gruppi: il conto nella grana, il motivo SOGGETTO_DA_VERIFICARE
+        e il bersaglio emissione_blocco_soggetto_id. Brief: brief-db-accessi-area-clienti §5.15.16 (R-F-2).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche' AND p.proname = 'fn_soggetto_da_verificare_del_billing_account'
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE VIEW vendite.vw_dash_competenza_attivita
+                WITH (security_invoker = on) AS
+               SELECT ca.competenza_mese,
+                  co.id AS commessa_id,
+                  co.codice::text AS commessa_codice,
+                  ca.id AS commessa_attivita_id,
+                  co.emittente_soggetto_ruolo_id,
+                  s.ragione_sociale_completa AS cliente_display,
+                  ca.articolo_id,
+                  ca.data_attivita,
+                  ca.quantita,
+                  ca.stato_approvazione,
+                  ca.stato_emissione,
+                  st.stadio,
+                  COALESCE(ca.prezzo_snapshot, 0::numeric) * ca.quantita AS valore,
+                  af.data_insert AS data_emissione,
+                      CASE
+                          WHEN af.id IS NULL THEN NULL::boolean
+                          ELSE script.fn_mese_di(script.fn_giorno_operativo(af.data_insert)) > ca.competenza_mese
+                      END AS emessa_in_ritardo,
+                  af.sospesa,
+                  af.posticipa_al,
+                  f.id AS fattura_id,
+                  af.fattura_riga_id,
+                  f.anno AS fattura_anno,
+                  f.serie AS fattura_serie,
+                  f.numero AS fattura_numero,
+                  sdf.codice_interno AS stato_fattura_codice_interno,
+                  sdf.codice AS stato_fattura_codice,
+                      CASE
+                          WHEN fr.id IS NULL THEN NULL::numeric
+                          WHEN COALESCE(fr.qta, 0::numeric) = 0::numeric THEN 0::numeric
+                          ELSE fr.imponibile_riga * af.quantita / fr.qta
+                      END::numeric(18,6) AS valore_fatturato,
+                  COALESCE(f.critical, false) AS fattura_critical,
+                  lf.lotto_id,
+                  ca.sorgente_tipo_id,
+                  vendite.fn_documento_uid_di_attivita(ca.sorgente_tipo_id, ca.segment_key) AS sorgente_uid,
+                  ca.tipo_movimento,
+                  vendite.fn_gruppo_fatturabile_key_di_attivita(ca.sorgente_tipo_id, ca.segment_key, ca.commessa_id) AS gruppo_key,
+                  sc.emittibile AS commessa_emittibile,
+                  sc.codice_interno AS commessa_stato_codice_interno,
+                  COALESCE(sc.descrizione, sc.codice) AS commessa_stato_descrizione,
+                  co.billing_account_id,
+                  s_ef.ragione_sociale_completa AS emittente_ragione_sociale,
+                  reg.registro_id,
+                  rf.codice AS registro_codice,
+                  reg.politica_data_documento,
+                      CASE
+                          WHEN reg.registro_id IS NOT NULL THEN vendite.fn_calcola_data_documento(p_registro_id => reg.registro_id, p_competenza_mese => ca.competenza_mese, p_serie => reg.serie, p_data_dichiarata => NULL::date)
+                          ELSE NULL::date
+                      END AS data_documento_prevista,
+                  af.id AS attivita_fatturabile_id,
+                  COALESCE(af.lock_in_fatturazione, false) AS lock_in_fatturazione,
+                  af.stato_esecuzione,
+                      CASE
+                          WHEN st.stadio::text <> 'EMESSA_NON_FATTURATA'::text THEN NULL::text
+                          WHEN af.id IS NULL THEN 'SENZA_ATTIVITA_FATTURABILE'::text
+                          WHEN NOT COALESCE(af.lock_in_fatturazione, false) THEN
+                          CASE
+                              WHEN (EXISTS ( SELECT 1
+                                 FROM vendite.vw_lotti_fase lfase
+                                WHERE lfase.lotto_id = fl.id AND lfase.pre_fiscale)) THEN 'GIRO_IN_CORSO'::text
+                              ELSE 'RESIDUO'::text
+                          END
+                          WHEN af.stato_esecuzione::text IS DISTINCT FROM 'COMPLETED'::character varying::text THEN 'GIRO_IN_CORSO'::text
+                          ELSE 'RESIDUO'::text
+                      END::character varying AS motivo_non_fatturata,
+                  fl.id AS lotto_provenienza_id,
+                  fl.codice AS lotto_provenienza_codice,
+                  art.codice AS articolo_codice,
+                  art.descrizione AS articolo_descrizione,
+                  COALESCE(cae.classe_emittibilita::text = 'TRATTENUTA'::text, false) AS emissione_trattenuta,
+                      CASE
+                          WHEN cae.classe_emittibilita::text = 'TRATTENUTA'::text THEN cae.trattenuta_da_lotti
+                          ELSE NULL::bigint[]
+                      END AS emissione_trattenuta_da_lotti,
+                      CASE
+                          WHEN af.fattura_riga_id IS NULL THEN reg.ba_fatturazione_id
+                          ELSE f.billing_account_id
+                      END AS ba_fatturazione_id
+                 FROM vendite.commesse co
+                   JOIN vendite.stati_commessa sc ON sc.id = co.stato_commessa_id
+                   JOIN vendite.commesse_attivita ca ON ca.commessa_id = co.id
+                   LEFT JOIN vendite.attivita_fatturabili af ON af.commessa_attivita_id = ca.id
+                   LEFT JOIN vendite.fatture_righe fr ON fr.id = af.fattura_riga_id
+                   LEFT JOIN vendite.fatture f ON f.id = fr.fattura_id
+                   LEFT JOIN config.stati_doc_fiscale sdf ON sdf.id = f.stato_doc_fiscale_id
+                   LEFT JOIN anagrafiche.billing_account ba ON ba.id = co.billing_account_id
+                   LEFT JOIN anagrafiche.soggetti_ruoli sr ON sr.id = ba.soggetto_ruolo_id
+                   LEFT JOIN anagrafiche.soggetti s ON s.id = sr.soggetto_id
+                   LEFT JOIN anagrafiche.soggetti_ruoli sr_ef ON sr_ef.id = co.emittente_soggetto_ruolo_id
+                   LEFT JOIN anagrafiche.soggetti s_ef ON s_ef.id = sr_ef.soggetto_id
+                   LEFT JOIN LATERAL ( SELECT flf.lotto_id
+                         FROM vendite.fatturazione_lotti_fatture flf
+                        WHERE flf.fattura_id = f.id
+                        ORDER BY flf.lotto_id DESC
+                       LIMIT 1) lf ON true
+                   LEFT JOIN LATERAL vendite.fn_resolve_registro_documento(p_billing_account_id_riga => co.billing_account_id, p_tipo_doc_fiscale_id => ca.tipo_doc_fiscale_id, p_natura_doc_id => ca.natura_doc_id) reg(ba_fatturazione_id, utility_id, emittente_soggetto_ruolo_id, registro_id, serie, politica_data_documento) ON af.fattura_riga_id IS NULL
+                   LEFT JOIN vendite.registri_fatturazione rf ON rf.id = reg.registro_id
+                   LEFT JOIN vendite.fatturazione_lotti fl ON fl.lock_batch_id = COALESCE(af.lock_batch_id, af.emit_batch_id)
+                   LEFT JOIN catalogo.articoli art ON art.id = ca.articolo_id
+                   CROSS JOIN LATERAL ( SELECT
+                              CASE
+                                  WHEN ca.stato_emissione::text <> 'EMESSA'::text AND ca.stato_approvazione::text <> 'APPROVATA'::text THEN 'DA_APPROVARE'::text
+                                  WHEN ca.stato_emissione::text <> 'EMESSA'::text THEN 'DA_EMETTERE'::text
+                                  WHEN af.fattura_riga_id IS NULL THEN 'EMESSA_NON_FATTURATA'::text
+                                  ELSE 'FATTURATA'::text
+                              END::character varying AS stadio) st
+                   CROSS JOIN LATERAL ( SELECT script.fn_get_emittenti_scope_sr_ids(script.fn_utente_di_sessione('vendite.vw_dash_competenza_attivita'::text)) AS sr_ids) escope
+                   LEFT JOIN vendite.vw_commesse_attivita_emittibilita cae ON cae.commessa_attivita_id = ca.id
+                WHERE (escope.sr_ids IS NULL OR (co.emittente_soggetto_ruolo_id = ANY (escope.sr_ids))) AND sc.codice_interno::text <> 'ANNULLATA'::text AND ca.stato_emissione::text <> 'ANNULLATA'::text AND (ca.stato_approvazione::text <> 'RIFIUTATA'::text OR ca.stato_emissione::text = 'EMESSA'::text);
+
+              COMMENT ON VIEW vendite.vw_dash_competenza_attivita IS
+                  'Lente 1 Competenza, grana ATTIVITA'': una riga per attivita'' di commessa con lo stadio del ciclo '
+                  '(DA_APPROVARE / DA_EMETTERE / EMESSA_NON_FATTURATA / FATTURATA), il valore, il collegamento a fattura e '
+                  'lotto e lo stato della commessa. Alimenta il drill-down commesse, che il backend AGGREGA per commessa. '
+                  'SCOPE EMITTENTE via fn_get_emittenti_scope_sr_ids(GUC): fail-closed. security_invoker=on. ⭐ '
+                  '`emittente_ragione_sociale` si puo'' mettere nel GROUP BY del drill-down in sicurezza: l''emittente e'' '
+                  'una colonna di vendite.commesse e commessa_id ne e'' la chiave primaria, quindi una commessa non puo'' '
+                  'avere attivita'' di emittenti diversi — l''emittente non sta sull''attivita''. La colonna nel GROUP BY '
+                  'serve comunque: su una colonna di VISTA PostgreSQL non deduce la dipendenza funzionale. ⚠️ Due catene '
+                  'distinte sulle stesse tabelle: sr/s sono il CLIENTE (via billing account), sr_ef/s_ef l''EMITTENTE. '
+                  'Scambiarle non darebbe nessun errore, solo un nome sbagliato a video. ⭐ registro_id, registro_codice, '
+                  'politica_data_documento e data_documento_prevista rispondono alle due domande che la schermata da cui si'
+                  ' fattura deve saper dire PRIMA di premere: su quale sezionale finira'' il documento, e che data '
+                  'portera''. Il sezionale si risolve chiamando vendite.fn_resolve_registro_documento, cioe'' LA STESSA '
+                  'funzione che usa fn_build_fattura_key quando la fattura nasce davvero: la previsione e'' una lettura, '
+                  'non una profezia, e non puo'' divergere dal documento perche'' non e'' una seconda implementazione. ⚠️ '
+                  'Le si passa co.billing_account_id, il BA della RIGA: la funzione risale al padre da se'', e passarle il '
+                  'BA di fatturazione darebbe una previsione plausibile e sbagliata proprio sui BA con padre. ⛔ L''aggancio'
+                  ' e'' CONDIZIONATO — ON (af.fattura_riga_id IS NULL): dove il documento esiste gia'' la previsione non si'
+                  ' fa, o la colonna mentirebbe al proprio nome. ⚠️ Il discriminante e'' la riga di fattura e non lo '
+                  'stadio: su EMESSA_NON_FATTURATA il documento non c''e'' ancora — e li'' finiscono le attivita'' rimaste '
+                  'orfane di una fattura eliminata, cioe'' lavoro da ri-emettere, per cui sapere dove finira'' e'' proprio '
+                  'l''informazione utile. ⛔ Il CASE sulla data e'' obbligatorio e non difensivo: fn_calcola_data_documento '
+                  'SOLLEVA su registro nullo, un CASE cortocircuita e un argomento no — senza, la prima riga con un '
+                  'sezionale non risolvibile farebbe morire l''intera lista. ⚠️ registro_codice viene da '
+                  'registri_fatturazione.codice, colonna MUTABILE: e'' display, l''alias e'' fedele alla sorgente '
+                  '(linee-guida-sql §6c) e quella tabella non espone codice_interno. Nessuna logica puo'' appoggiarcisi — '
+                  'chi filtra lo fa su registro_id. ℹ️ Costo dichiarato: due chiamate di funzione per riga su una vista che'
+                  ' ne alimenta altre. Tutta la catena e'' STABLE e le tabelle di configurazione lette non hanno RLS. ⛔ '
+                  'attivita_fatturabile_id e'' LA CHIAVE DEL VERBO: vendite.fn_riporta_attivita_da_emettere consuma '
+                  'vendite.attivita_fatturabili.id. Tradurre commessa_attivita_id -> af.id lato backend sarebbe una SECONDA'
+                  ' IMPLEMENTAZIONE di un legame che il database conosce gia''. E'' un identificatore, non una colonna da '
+                  'mostrare. ⭐ motivo_non_fatturata e'' LA DIMENSIONE, a vocabolario chiuso di TRE valori e NULL fuori '
+                  'dallo stadio EMESSA_NON_FATTURATA: GIRO_IN_CORSO (lucchettata con stato_esecuzione diverso da COMPLETED,'
+                  ' oppure libera col marchio di un lotto ancora pre-fiscale: il transito fra pull e select), RESIDUO '
+                  '(lucchettata e COMPLETED senza riga di fattura, oppure libera col marchio di un lotto non piu'' '
+                  'pre-fiscale o senza marchio: la DIVERGENZA fra i due livelli, che nessun giro riprende. Sono le sole che'
+                  ' il verbo tocca) e SENZA_ATTIVITA_FATTURABILE. Il lotto pre-fiscale si legge da '
+                  'vendite.vw_lotti_fase.pre_fiscale, la sede unica, con un EXISTS valutato SOLO su quel ramo del CASE (una'
+                  ' lettura per riga libera dello stadio, zero sulle altre). ⛔ Nel vocabolario non c''e'' un «il prossimo '
+                  'giro la prende da se''»: dentro questo stadio e'' falso PER COSTRUZIONE — la riga di commessa e'' '
+                  'EMESSA, il pull non la vede e la select di un altro lotto non trova il suo marchio. Un valore che la '
+                  'vista non puo'' produrre non sta nel vocabolario, e nasconderebbe il verbo proprio sulle righe che '
+                  'nessun giro riprende. ⛔ La dimensione serve perche'' lo stadio guarda SOLO fattura_riga_id, e dentro '
+                  'EMESSA_NON_FATTURATA finiscono situazioni con RIMEDI OPPOSTI: due non chiedono nessuna azione, una si''.'
+                  ' ⛔ E NON si spezza il valore EMESSA_NON_FATTURATA in due stadi: lo STADIO dice a che punto del ciclo e'''
+                  ' il lavoro, e le situazioni sono allo STESSO punto — cambia la loro salute, non il loro avanzamento; e'''
+                  ' la stessa forma di tipo_movimento in vendite.vw_dash_competenza_mensile. ⛔ I rami sono, uno per uno, '
+                  'gli stessi di script.fn_check_attivita_riportabile_da_emettere (motivo 5, motivo 4 e «nessun motivo»; il'
+                  ' motivo 3 — libera con la riga NON_EMESSA — sta fuori da questo stadio per costruzione): cambiarne uno '
+                  'qui senza cambiarlo li'' non produce nessun errore — la lista proporrebbe il verbo su una riga che la '
+                  'mutazione rifiuta, o lo nasconderebbe su una che accetta. Il presidio che lega le due superfici e'' '
+                  'db/pgtap/vendite/test-motivo-non-fatturata-v1.sql, con una fixture COSTRUITA per ciascun caso. ⛔ IS '
+                  'DISTINCT FROM ''COMPLETED'' e non <>: stato_esecuzione e'' NULLABLE e il CHECK ammette anche ERRORE, '
+                  'quindi con <> un lucchetto a NULL darebbe NULL e il CASE cadrebbe su RESIDUO dove la funzione dice '
+                  'E_ATTIVITA_IN_LAVORAZIONE. ERRORE finisce percio'' in GIRO_IN_CORSO, e il rimedio (aspettare che il '
+                  'lotto si chiuda) e'' lo stesso. ⭐ SENZA_ATTIVITA_FATTURABILE ha un ramo suo perche'' il modello AMMETTE '
+                  'una riga di commessa a EMESSA senza NESSUNA riga in attivita_fatturabili (il JOIN e'' LEFT, e il guard '
+                  'di DELETE ammette per progetto la cancellazione di una riga non fatturata): la pull filtra su '
+                  'stato_emissione e non la riprende mai piu'', e attivita_fatturabile_id e'' NULL, quindi il verbo non ha '
+                  'la chiave. ⛔ NON si usa `fatturato` come discriminante: e'' una colonna GENERATA da fattura_riga_id, '
+                  'quindi dentro EMESSA_NON_FATTURATA e'' sempre falsa e non distingue niente. ⭐ '
+                  'lotto_provenienza_id/_codice rispondono a «da dove viene questo residuo», e NON sono lotto_id: quello '
+                  'nasce dalla catena della FATTURA e su un residuo la fattura non c''e''. Arrivano da '
+                  'vendite.fatturazione_lotti via COALESCE(lock_batch_id, emit_batch_id): un residuo DIVERGENTE il '
+                  'lucchetto non ce l''ha, e la sua provenienza e'' il MARCHIO del giro (emit_batch_id), che e'' il '
+                  'lock_batch_id del lotto che l''ha presa in carico; per un''attivita'' lucchettata i due coincidono. La '
+                  'chiave sul lato lotti e'' lock_batch_id, che li'' ha un UNIQUE — quindi il LEFT JOIN non puo'' '
+                  'moltiplicare righe. LEFT e non INNER perche'' fatturazione_lotti ha la RLS: un lotto fuori perimetro '
+                  'lascia le colonne a NULL e non fa sparire il residuo. lotto_provenienza_codice viene da codice, '
+                  'MUTABILE: e'' display (§6c) e nessuna logica puo'' appoggiarcisi. ⭐ articolo_codice/articolo_descrizione'
+                  ' dicono CHE LAVORO E'': articolo_id e'' un UUID, e una lista di residui su cui si deve AGIRE senza il '
+                  'nome del lavoro non e'' azionabile. Il decode e'' lo stesso di vendite.fn_list_commessa_attivita, che lo'
+                  ' fa un livello sopra sulla stessa colonna. LEFT anche se articolo_id e'' NOT NULL: un decode non deve '
+                  'poter far sparire la riga che sta decorando, e catalogo.articoli non ha RLS. ℹ️ I due JOIN di decode NON'
+                  ' li paga chi non li usa, e la ragione e'' STRUTTURALE: sono LEFT JOIN su chiavi con indice UNIQUE '
+                  '(uq_fatturazione_lotti_lock_batch_id, pk_articoli), quindi PostgreSQL puo'' PROVARE che non moltiplicano'
+                  ' le righe e li elimina dal piano quando nessuna delle loro colonne e'' selezionata (left join removal). '
+                  '⚠️ La condizione che regge tutto e'' il UNIQUE: togliendolo l''eliminazione smetterebbe di essere lecita'
+                  ' e la vista comincerebbe a contare doppio — per questo ha un test suo. ⭐ Lo STADIO si calcola UNA volta '
+                  'sola, nella CROSS JOIN LATERAL `st`, e serve sia la colonna stadio sia motivo_non_fatturata: '
+                  'quest''ultima e'' definita SOPRA lo stadio e in SQL un alias di SELECT non e'' riferibile da un''altra '
+                  'espressione della stessa SELECT. Ricopiare il CASE metterebbe la definizione dello stadio in DUE posti '
+                  'della stessa vista, dove divergere non produce nessun errore. ⭐ ba_fatturazione_id e'' il conto della '
+                  'fattura: quella che c''e'', o quella che nascera''. Sulla riga fatturata e'' il conto della fattura vera'
+                  ' (vendite.fatture.billing_account_id), che resta quello anche se poi il padre del conto cambia; sulla '
+                  'riga non ancora fatturata e'' il conto del risolutore, vendite.fn_resolve_registro_documento, lo stesso '
+                  'con cui la fattura nascera'' (vendite.fn_build_fattura_key): il padre del conto della riga quando '
+                  'c''e''. La regola del padre non si riscrive qui ne'' sopra. NULL se la fattura o il conto sono fuori dal'
+                  ' perimetro di chi legge.';
+
+              COMMENT ON COLUMN vendite.vw_dash_competenza_attivita.ba_fatturazione_id IS
+                  'Il conto della fattura: sulla riga fatturata quello della fattura vera, sulla riga non ancora fatturata '
+                  'quello con cui nascera'' (vendite.fn_resolve_registro_documento: il padre del conto della riga quando '
+                  'c''e''). NULL se fuori dal perimetro di chi legge.';
+
+              CREATE OR REPLACE VIEW vendite.vw_dash_competenza_gruppi
+                WITH (security_invoker = on) AS
+               WITH aggregato AS (
+                       SELECT a.competenza_mese,
+                          a.gruppo_key,
+                          a.sorgente_tipo_id,
+                          a.sorgente_uid,
+                          a.commessa_id,
+                          a.commessa_codice,
+                          a.emittente_soggetto_ruolo_id,
+                          a.cliente_display,
+                          a.stadio,
+                          a.commessa_emittibile,
+                          a.commessa_stato_codice_interno,
+                          a.commessa_stato_descrizione,
+                          a.billing_account_id,
+                          a.ba_fatturazione_id,
+                          count(*) AS n_attivita,
+                          COALESCE(sum(a.valore), 0::numeric) AS valore,
+                          min(a.data_attivita) AS data_attivita_min,
+                          max(a.data_attivita) AS data_attivita_max,
+                          bool_or(a.tipo_movimento::text = 'ONERE'::text) AS ha_oneri,
+                          array_agg(DISTINCT a.registro_id) AS registri_ids,
+                          min(a.registro_codice::text) AS registro_codice_unico,
+                          min(a.data_documento_prevista) AS data_prevista_unica,
+                          bool_or(a.emissione_trattenuta) AS trattenuto,
+                          min(a.emissione_trattenuta_da_lotti[1]) AS lotto_blocco_id
+                         FROM vendite.vw_dash_competenza_attivita a
+                        GROUP BY a.competenza_mese, a.gruppo_key, a.sorgente_tipo_id, a.sorgente_uid, a.commessa_id, a.commessa_codice, a.emittente_soggetto_ruolo_id, a.cliente_display, a.stadio, a.commessa_emittibile, a.commessa_stato_codice_interno, a.commessa_stato_descrizione, a.billing_account_id, a.ba_fatturazione_id
+                      )
+               SELECT g.competenza_mese,
+                  g.gruppo_key,
+                  COALESCE(s.codice_interno, 'ONERI_COMMESSA'::character varying) AS tipo_gruppo,
+                  s.apribile AS documento_apribile,
+                  COALESCE(doc.documento_numero, g.commessa_codice, g.gruppo_key) AS riferimento,
+                  g.commessa_id,
+                  g.commessa_codice,
+                  g.emittente_soggetto_ruolo_id,
+                  g.cliente_display,
+                  g.stadio,
+                  g.n_attivita,
+                  g.valore,
+                  g.data_attivita_min,
+                  g.data_attivita_max,
+                  g.ha_oneri,
+                  g.sorgente_tipo_id,
+                  g.sorgente_uid,
+                  g.commessa_emittibile,
+                  g.commessa_stato_codice_interno,
+                  g.commessa_stato_descrizione,
+                  doc.documento_id,
+                  g.ba_fatturazione_id,
+                  ba_fatt.codice AS ba_codice_fatturazione,
+                  sog.ragione_sociale_completa AS cliente_fatturazione_display,
+                  sog.id_fiscale_univoco_cf_piva AS id_fiscale,
+                  s_ef.ragione_sociale_completa AS emittente_ragione_sociale,
+                  g.registri_ids,
+                  cardinality(g.registri_ids)::smallint AS registri_n,
+                      CASE
+                          WHEN cardinality(g.registri_ids) = 1 THEN g.registro_codice_unico
+                          ELSE NULL::text
+                      END AS registro_codice,
+                      CASE
+                          WHEN cardinality(g.registri_ids) = 1 THEN g.data_prevista_unica
+                          ELSE NULL::date
+                      END AS data_documento_prevista,
+                  esito.stato_esecuzione AS ultimo_esito,
+                  esito.errore_codice AS ultimo_errore_codice,
+                  esito.errore_messaggio AS ultimo_errore_messaggio,
+                  esito.errore_quando AS ultimo_errore_quando,
+                  esito.lotto_codice AS ultimo_lotto_codice,
+                      CASE
+                          WHEN g.trattenuto THEN 'TRATTENUTO_DA_LOTTO'::text
+                          WHEN sv.soggetto_id IS NOT NULL THEN 'SOGGETTO_DA_VERIFICARE'::text
+                          ELSE NULL::text
+                      END AS emissione_blocco_reason,
+                      CASE
+                          WHEN g.trattenuto THEN 'vendite.emissione.blocco_reason.trattenuto_da_lotto'::text
+                          WHEN sv.soggetto_id IS NOT NULL THEN 'vendite.emissione.blocco_reason.soggetto_da_verificare'::text
+                          ELSE NULL::text
+                      END AS emissione_blocco_reason_key,
+                  g.lotto_blocco_id AS emissione_blocco_lotto_id,
+                  fb.lotto_codice AS emissione_blocco_lotto_codice,
+                  esito.lotto_id AS ultimo_lotto_id,
+                  esito.lotto_stato AS ultimo_lotto_stato,
+                  esito.lotto_pre_fiscale AS ultimo_lotto_pre_fiscale,
+                  sv.soggetto_id AS emissione_blocco_soggetto_id
+                 FROM aggregato g
+                   LEFT JOIN config.sorgenti s ON s.id = g.sorgente_tipo_id
+                   LEFT JOIN LATERAL vendite.fn_get_sorgente_documento_ref(g.sorgente_tipo_id, g.sorgente_uid) doc(documento_id, documento_numero) ON s.apribile
+                   LEFT JOIN anagrafiche.billing_account ba_fatt ON ba_fatt.id = g.ba_fatturazione_id
+                   LEFT JOIN anagrafiche.soggetti_ruoli sr_fatt ON sr_fatt.id = ba_fatt.soggetto_ruolo_id
+                   LEFT JOIN anagrafiche.soggetti sog ON sog.id = sr_fatt.soggetto_id
+                   LEFT JOIN anagrafiche.soggetti_ruoli sr_ef ON sr_ef.id = g.emittente_soggetto_ruolo_id
+                   LEFT JOIN anagrafiche.soggetti s_ef ON s_ef.id = sr_ef.soggetto_id
+                   CROSS JOIN LATERAL ( SELECT
+                              CASE
+                                  WHEN g.stadio::text = 'DA_EMETTERE'::text THEN anagrafiche.fn_soggetto_da_verificare_del_billing_account(g.ba_fatturazione_id)
+                                  ELSE NULL::uuid
+                              END AS soggetto_id) sv
+                   LEFT JOIN LATERAL ( SELECT le.stato_esecuzione,
+                          le.errore_codice,
+                          le.errore_messaggio,
+                          le.errore_quando,
+                          f.lotto_codice,
+                          f.lotto_id,
+                          f.stato_codice_interno AS lotto_stato,
+                          f.pre_fiscale AS lotto_pre_fiscale
+                         FROM vendite.fatturazione_lotti_esiti le
+                           JOIN vendite.vw_lotti_fase f ON f.lotto_id = le.lotto_id
+                        WHERE le.gruppo_key = g.gruppo_key AND f.lotto_competenza_mese = g.competenza_mese
+                        ORDER BY (COALESCE(le.errore_quando, le.data_update)) DESC, le.id DESC
+                       LIMIT 1) esito ON true
+                   LEFT JOIN vendite.vw_lotti_fase fb ON fb.lotto_id = g.lotto_blocco_id;
+
+              COMMENT ON VIEW vendite.vw_dash_competenza_gruppi IS
+                  'I documenti da emettere di una competenza, un gruppo per riga, con l''esito dell''ULTIMO tentativo di '
+                  'fatturazione (ultimo_esito, ultimo_errore_codice, ultimo_errore_messaggio, ultimo_errore_quando, '
+                  'ultimo_lotto_codice). L''esito si legge da vendite.fatturazione_lotti_esiti, che c''e'' anche sui giri '
+                  'che non dichiarano un perimetro (i giri di massa): un documento fallito ha il suo segno comunque sia '
+                  'nato il giro. Il segno NON spegne stadio ne'' commessa_emittibile: dice che un tentativo e'' fallito, '
+                  'non che il documento non si possa fatturare. Il legame e'' (documento, mese di competenza): senza il '
+                  'mese, il documento di settembre erediterebbe l''errore di agosto. documento_apribile dice se la '
+                  'sorgente del documento si apre (config.sorgenti.apribile), e il numero del documento si risolve solo '
+                  'quando lo e''. emissione_blocco_reason dice perche'' un gruppo DA_EMETTERE non si emette adesso: '
+                  'TRATTENUTO_DA_LOTTO (un lotto vivo lo trattiene) oppure SOGGETTO_DA_VERIFICARE (il cliente del conto '
+                  'di fatturazione e'' da verificare, e il cancello della fattura, script.fn_check_fattura_emettibile, '
+                  'la fermerebbe). Quando valgono tutti e due vince TRATTENUTO_DA_LOTTO; il bersaglio del soggetto, '
+                  'emissione_blocco_soggetto_id, si scrive comunque. security_invoker: chi legge vede il suo perimetro.';
+
+              COMMENT ON COLUMN vendite.vw_dash_competenza_gruppi.ba_fatturazione_id IS
+                  'Il conto della fattura, da vendite.vw_dash_competenza_attivita: quello della fattura vera sul '
+                  'gruppo fatturato, quello con cui nascera'' (vendite.fn_resolve_registro_documento) sugli altri. '
+                  'E'' nella grana: un gruppo fatturato su due conti esce su due righe.';
+
+              COMMENT ON COLUMN vendite.vw_dash_competenza_gruppi.emissione_blocco_reason IS
+                  'Perche'' il gruppo non si emette adesso, solo in DA_EMETTERE: TRATTENUTO_DA_LOTTO oppure '
+                  'SOGGETTO_DA_VERIFICARE; NULL se nulla lo ferma. Con tutti e due vince TRATTENUTO_DA_LOTTO.';
+
+              COMMENT ON COLUMN vendite.vw_dash_competenza_gruppi.emissione_blocco_reason_key IS
+                  'La chiave di traduzione del motivo: vendite.emissione.blocco_reason.trattenuto_da_lotto oppure '
+                  'vendite.emissione.blocco_reason.soggetto_da_verificare.';
+
+              COMMENT ON COLUMN vendite.vw_dash_competenza_gruppi.emissione_blocco_lotto_id IS
+                  'Il lotto vivo che trattiene il gruppo; NULL se non e'' trattenuto.';
+
+              COMMENT ON COLUMN vendite.vw_dash_competenza_gruppi.emissione_blocco_lotto_codice IS
+                  'Il codice del lotto che trattiene il gruppo.';
+
+              COMMENT ON COLUMN vendite.vw_dash_competenza_gruppi.emissione_blocco_soggetto_id IS
+                  'Il soggetto da verificare del conto di fatturazione, solo in DA_EMETTERE '
+                  '(anagrafiche.fn_soggetto_da_verificare_del_billing_account, lo stesso BB del cancello della '
+                  'fattura); scritto anche quando il motivo che vince e'' TRATTENUTO_DA_LOTTO. NULL se il soggetto '
+                  'e'' verificato.';
+
+              COMMENT ON FUNCTION anagrafiche.fn_soggetto_da_verificare_del_billing_account(bigint) IS
+                  'Il soggetto del billing account, se porta il segno da_verificare (anagrafiche.soggetti.da_verificare); '
+                  'NULL se e'' verificato, se il conto non c''e'' o se l''id e'' NULL. Pura, non solleva. La leggono i '
+                  'freni dei documenti fiscali, script.fn_check_fattura_emettibile e '
+                  'shop.trgfn_ricevute_guard_soggetto_da_verificare, e il cruscotto dell''emissione, '
+                  'vendite.vw_dash_competenza_gruppi, che annuncia il freno prima del giro. SECURITY DEFINER: legge '
+                  'anche il conto fuori dal perimetro di chi chiama, e risponde solo l''id del soggetto da verificare.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Una colonna non si toglie con CREATE OR REPLACE: il ritorno si scrive in avanti.
+              SELECT 1;

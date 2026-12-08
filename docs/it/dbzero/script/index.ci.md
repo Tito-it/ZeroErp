@@ -58,7 +58,7 @@ search:
 - [fn_check_famiglia_documento_disattivabile](manual/fn_check_famiglia_documento_disattivabile.md) — *(rev 2026-09-01 — funzione nata il 2026-09-01)*
 - [fn_check_famiglia_documento_struttura_modificabile](manual/fn_check_famiglia_documento_struttura_modificabile.md) — *(rev 2026-09-01 — funzione nata il 2026-09-01)*
 - [fn_check_fattura_eliminabile_da_lotto](manual/fn_check_fattura_eliminabile_da_lotto.md) — Elenca i **motivi che impediscono di togliere una fattura da un lotto**. Funzione **pura** (`fn_check_*`): non solleva errori di dominio e non scrive. Ritorna `[]` quando la fattura si può togliere.
-- [fn_check_fattura_emettibile](manual/fn_check_fattura_emettibile.md) — (rev 2026-10-22, D-3 di Tid)
+- [fn_check_fattura_emettibile](manual/fn_check_fattura_emettibile.md) — Elenca i **motivi per cui una fattura non si può emettere**. Non solleva e non scrive: risponde `[]` se la fattura è emettibile, altrimenti l'elenco ordinato dei motivi. Il guard della fattura, entrando in EMESSA, solleva il **primo**.
 - [fn_check_fatture_con_plafond_consumato](manual/fn_check_fatture_con_plafond_consumato.md) — (funzione nata il 2026-10-04, `20261004-07`)
 - [fn_check_indirizzo_duplicato](manual/fn_check_indirizzo_duplicato.md)
 - [fn_check_legame_distinta_chiudibile](manual/fn_check_legame_distinta_chiudibile.md) — Dice **perché un legame di distinta non si chiude a una data**, per via dei suoi prezzi bundle. Restituisce un array di motivi; vuoto vuol dire che, per i prezzi, il legame si chiude (con la conferma, se ce ne sono da chiudere o da togliere). Non solleva: il primo motivo lo sollevano il guard della distinta e il verbo di chiusura, sul campo `valido_al`.

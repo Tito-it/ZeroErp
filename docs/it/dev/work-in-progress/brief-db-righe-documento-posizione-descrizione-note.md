@@ -2,7 +2,7 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-09
 
-**Riparte: la sessione DB col giro 2** (fase 3; il range lo chiede a Tid). Il team BE/FE ha fatto il 2026-12-08/09 tutto ciò che il giro 1 sblocca (§7 righe 1, 1-bis, 8, 8-bis, 8-ter, 9; righe 5-bis e 5-ter qui sotto) e aspetta il giro 2 per il resto del §7. ⚠️ Fino al 2026-12-09 qui c'era anche «e il team BE con la riga 1-bis del §7, che non aspetta il giro 2». Il giro 1 è applicato su scratch e dbdev il 2026-12-08, pgTAP verdi, doc rigenerata, committato (§6). ⚠️ Fino al 2026-12-08 qui c'era «Riparte: Tid, applicare il giro 1». Il giro 1 è scritto e provato sullo scratch il 2026-12-08 (via di Tid lo stesso giorno, range `20261208-08 … -40`): i pgTAP che rompeva sono adeguati nello stesso giro, e due sono nuovi o allargati (§6). Una deviazione dal piano: la descrizione su `commesse_attivita` e `attivita_fatturabili` (D-RD-3) passa al giro 2, coi suoi scrittori (§6). Tid, 2026-12-08, §9.3: una descrizione di reso oltre i 200 caratteri si **tronca con un segno** (`…`). ⚠️ Il resto di questo paragrafo è di prima del via. **Tutte le decisioni sono prese**: D-RD-22 … D-RD-28 (§10.5) e Q-RD-1 … Q-RD-3 (§10.6) il 2026-12-07, come proposto; le fasi 2 e 3 del piano le portano già (§0). La seconda analisi (§10, 2026-12-07) ha trovato che la D-RD-14 non si può costruire com'è scritta (C1), che la nota interna la legge anche il cliente (C2) e che il guard delle righe in attesa di approvazione ferma la rinumerazione (C3). ⚠️ Il resto di questo paragrafo è di prima della seconda analisi: «tutte le decisioni sono prese» valeva per D-RD-1 … D-RD-21 (2026-12-07). Le decisioni dell'analisi critica sono prese il 2026-12-07 come proposto (D-RD-13 … D-RD-20, D-RD-21 punti 3-4; §8.4), e la D-RD-21 punti 1-2 da Tid (un solo flag `in_stampa`, su tutte le famiglie di note; §8.5): contratti ed eccezioni d'offerta escono dal perimetro della posizione e della descrizione (D-RD-13, supera la D-RD-6). Il censimento DB delle garanzie ritirate è fatto (§9) e il trigger che riempie `riga_nr` e la descrizione passa al giro 1 (Tid, 2026-12-07, §9.5). Verifiche V-1 … V-6 fatte (§3.6, §8.2). **Gli acquisti sono fuori perimetro dal 2026-12-07**: passati ad [analisi-simmetria-acquisti-vendite](analisi-simmetria-acquisti-vendite.md) §9-quater (Tid: «lo faremo dopo»). Lo sviluppo non parte senza il via. Il brief nasce il 2026-12-07 da una
+**Riparte: la sessione DB col lotto C del giro 2, dopo il range di Tid** (§11.3). I lotti A e B (`20261208-19 … -32`, tre CSV di codici) sono applicati su scratch e dbdev il 2026-12-08, pgTAP verdi col runner, doc rigenerata, committati. ⚠️ Fino al 2026-12-08 qui c'era «Riparte: Tid, applicare i lotti A e B del giro 2». Scritti e provati sullo scratch il 2026-12-08, verificati con `/verifica-db` lo stesso giorno (corretti il tipo nudo di `testata_id` in `-29` e il test 3 di `vendite/test-righe-posizione-v1`, che come app perdeva `script.`; gli esiti delle guide del lotto A al §11.4); **poi la sessione DB col lotto C** (§11.3; i segnaposto `-33 … -58` sono tolti il 2026-12-08 su richiesta di Tid: il lotto C chiede il suo range). ⚠️ Il K-4 cambia il §7, riga 5: le note di riga sulla fattura le copia il database, non la pipeline. Fino al 2026-12-08 qui c'era «Riparte: la sessione DB col giro 2 (fase 3), in corso dal 2026-12-08 col via di Tid e il range `20261208-19 … -58`, occupato coi segnaposto»; e il team BE con la riga 1-bis del §7, che non aspetta il giro 2. Il giro 1 è applicato su scratch e dbdev il 2026-12-08, pgTAP verdi, doc rigenerata, committato (§6). ⚠️ Fino al 2026-12-08 qui c'era «Riparte: Tid, applicare il giro 1». Il giro 1 è scritto e provato sullo scratch il 2026-12-08 (via di Tid lo stesso giorno, range `20261208-08 … -40`): i pgTAP che rompeva sono adeguati nello stesso giro, e due sono nuovi o allargati (§6). Una deviazione dal piano: la descrizione su `commesse_attivita` e `attivita_fatturabili` (D-RD-3) passa al giro 2, coi suoi scrittori (§6). Tid, 2026-12-08, §9.3: una descrizione di reso oltre i 200 caratteri si **tronca con un segno** (`…`). ⚠️ Il resto di questo paragrafo è di prima del via. **Tutte le decisioni sono prese**: D-RD-22 … D-RD-28 (§10.5) e Q-RD-1 … Q-RD-3 (§10.6) il 2026-12-07, come proposto; le fasi 2 e 3 del piano le portano già (§0). La seconda analisi (§10, 2026-12-07) ha trovato che la D-RD-14 non si può costruire com'è scritta (C1), che la nota interna la legge anche il cliente (C2) e che il guard delle righe in attesa di approvazione ferma la rinumerazione (C3). ⚠️ Il resto di questo paragrafo è di prima della seconda analisi: «tutte le decisioni sono prese» valeva per D-RD-1 … D-RD-21 (2026-12-07). Le decisioni dell'analisi critica sono prese il 2026-12-07 come proposto (D-RD-13 … D-RD-20, D-RD-21 punti 3-4; §8.4), e la D-RD-21 punti 1-2 da Tid (un solo flag `in_stampa`, su tutte le famiglie di note; §8.5): contratti ed eccezioni d'offerta escono dal perimetro della posizione e della descrizione (D-RD-13, supera la D-RD-6). Il censimento DB delle garanzie ritirate è fatto (§9) e il trigger che riempie `riga_nr` e la descrizione passa al giro 1 (Tid, 2026-12-07, §9.5). Verifiche V-1 … V-6 fatte (§3.6, §8.2). **Gli acquisti sono fuori perimetro dal 2026-12-07**: passati ad [analisi-simmetria-acquisti-vendite](analisi-simmetria-acquisti-vendite.md) §9-quater (Tid: «lo faremo dopo»). Lo sviluppo non parte senza il via. Il brief nasce il 2026-12-07 da una
 richiesta di Tid (§1), che ha dato il via al tema trasversale sui documenti lo stesso giorno. Il
 censimento sul catalogo è fatto (§3). Nessuno sviluppo, nessun changeSet, nessun range.
 
@@ -32,6 +32,13 @@ censimento sul catalogo è fatto (§3). Nessuno sviluppo, nessun changeSet, ness
 | 7 | sessione DB | Guide nello stesso giro, poi l'archiviazione | §4, §6 fase 5 | 6 |
 
 Decisioni aperte di Tid: la guida delle righe del documento (§4, fase 5). Lavoro da committare: il passo BE/FE delle righe 5-bis e 5-ter, su `dev/backend-tid` (2026-12-09). ⚠️ Fino al 2026-12-09 qui c'era «niente (il giro 1 è nel commit del 2026-12-08)».
+| 4-ter | Tid | ✅ 2026-12-08 Il via al giro 2 e il range (`20261208-19 … -58`) | §6 | 4-bis |
+| 5 | sessione DB | Giro 2: i verbi e la catena (in corso: lotti A e B ✅ 2026-12-08 scritti, provati, applicati e committati; C e D da fare) | §6, fase 3, §11.3 | 4-ter |
+| 5-bis | Tid | ✅ 2026-12-08 Applicare i lotti A e B (`20261208-19 … -32` e i codici) e lanciare i pgTAP: scratch e dbdev, verdi col runner, doc rigenerata, committati | §11.3 | 5 |
+| 6 | team BE/FE | Il passo applicativo, in un passaggio solo | §7 | 5 |
+| 7 | sessione DB | Guide nello stesso giro, poi l'archiviazione | §4, §6 fase 5 | 6 |
+
+Decisioni aperte di Tid: la guida delle righe del documento (§4, fase 5). Lavoro da committare: niente (il giro 1 e i lotti A e B del giro 2 sono nei commit del 2026-12-08).
 ⚠️ Fino al 2026-12-08 qui c'era anche il via al giro 1, dato, e la seconda analisi da committare; poi il giro 1 da committare.
 
 **Brief vicini verificati** (2026-12-07):
@@ -88,12 +95,12 @@ Decisioni aperte di Tid: la guida delle righe del documento (§4, fase 5). Lavor
 - [x] 2026-12-08 (`20261208-08`: 18 viste e `fn_resi_da_accreditare`; `-14`: le 6 viste delle note) Le viste e le funzioni che bloccano `DROP COLUMN` e cambio di tipo, ricreate nello stesso changeSet (§9.2, §9.3), con le viste che poggiano su di loro (C7), `GRANT` e `COMMENT`
 
 **Fase 3 — Giro DB 2: i verbi e la catena**
-- [ ] Building block: spostare una riga (rinumera il documento sotto il lucchetto della testata); è l'unica strada per cambiare `riga_nr` (D-RD-26)
-- [ ] `riga_nr` fra le colonne ammesse da `script.trgfn_righe_guard_pending` (D-RD-25)
-- [ ] Building block: la nota di riga appartiene alla testata; lo costruisce questo brief e il magazzino lo aggancia (D-RD-20, S-A10)
-- [ ] Building block: alla cancellazione di una riga il DB rinumera le successive, sotto il lucchetto della testata; l'inserimento è sempre in coda (D-RD-18)
-- [ ] Il lucchetto delle note fuori bozza: solo le note da stampare, testata compresa; una nota interna non passa a «si stampa» (D-RD-16). È un montaggio di `trgfn_doc_righe_lock_fuori_bozza`, con un argomento in più nella grammatica per la condizione sulla riga (D-RD-27); sulla fattura il guard di congelamento
-- [ ] Le note di riga della fattura generata non si scrivono a mano: le scrive solo la generazione (D-RD-19)
+- [x] 2026-12-08 (`20261208-20`, `-21`, `-23`) Building block: spostare una riga (rinumera il documento sotto il lucchetto della testata); è l'unica strada per cambiare `riga_nr` (D-RD-26). Il guard `a05` sulle cinque righe, il building block INVOKER `script.fn_righe_posizioni_applica`, il verbo `vendite.fn_documento_riga_sposta` (preventivo, ordine, DDT, reso; non fattura e contratto, D-RD-12, D-RD-13)
+- [x] 2026-12-08 (`20261208-19`) `riga_nr` fra le colonne ammesse da `script.trgfn_righe_guard_pending` (D-RD-25)
+- [x] 2026-12-08 (`20261208-29`, `-30`) Building block: la nota di riga appartiene alla testata; il magazzino lo aggancia (D-RD-20, S-A10). C'era già (`script.trgfn_note_validate_generic`, §11.1): ora legge la riga fuori dalla row security con `script.fn_note_riga_testata`, che prende tabella e colonna dal montaggio (K-3)
+- [x] 2026-12-08 (`20261208-22`) Building block: alla cancellazione di una riga il DB rinumera le successive, sotto il lucchetto della testata; l'inserimento è sempre in coda (D-RD-18). Trigger `AFTER DELETE` per istruzione, una passata per testata
+- [x] 2026-12-08 (`20261208-24 … -28`) Il lucchetto delle note fuori bozza: solo le note da stampare, testata compresa; una nota interna non passa a «si stampa» (D-RD-16). È un montaggio di `trgfn_doc_righe_lock_fuori_bozza`, con un argomento in più nella grammatica per la condizione sulla riga (D-RD-27); sulla fattura il guard di congelamento. Codici `E_NOTA_DOC_NON_BOZZA`, `E_FATTURA_NOTA_CONGELATA`; la condizione la legge `script.fn_doc_lock_condizione_vale`, una per i due lucchetti
+- [x] 2026-12-08 (`20261208-31`, `-32`) Le note di riga della fattura generata non si scrivono a mano: le scrive solo la generazione (D-RD-19). La copia la fa il database quando l'attività si lega alla riga (K-4), un guard `a05` su `note_fatture` chiude le altre strade (porte: la copia, il reset del lotto). Codice `E_FATTURA_NOTA_RIGA_SOLO_DALLA_GENERAZIONE`
 - [ ] `descrizione` su `commesse_attivita` e `attivita_fatturabili` (D-RD-3), passata dal giro 1 il 2026-12-08, insieme ai due scrittori qui sotto
 - [ ] Le funzioni che generano un documento dall'altro copiano descrizione e note di riga (§3.3), revisione del preventivo compresa (B2). Verso la fattura: `fn_upsert_commessa_attivita` legge la descrizione dalla riga sorgente (D-RD-23); `fn_emit_attivita_fatturabili_da_commessa` copia le note della riga sorgente in `note_attivita_fatturabili` (D-RD-22, corregge la D-RD-14)
 - [ ] Il numero di riga scritto a mano esce dalle tre funzioni di generazione e dai quattro builder pgTAP del debito residuo del giro 1 (§6)
@@ -316,6 +323,8 @@ del tracciato. Qui la nota va nella stampa.
 
 Via di Tid e range il 2026-12-08: `20261208-08 … -40`; il giro 1 ha usato `-08 … -17`, i segnaposto `-18 … -40` sono tolti a fine giro (il giro 2 chiede il suo range). ⚠️ Fino al 2026-12-08 qui c'era «nessun range ancora».
 
+Via di Tid al giro 2 e range il 2026-12-08: `20261208-19 … -58` («parti dal primo numero disponibile e blocca il range che ti serve»), occupato subito coi segnaposto in `20_code/vendite/`. I lotti A e B hanno usato `-19 … -32`; i segnaposto `-33 … -58` sono tolti il 2026-12-08 su richiesta di Tid, e il lotto C chiede il suo range.
+
 **Giro 1, scritto, provato e applicato il 2026-12-08** (scratch da zero e dbdev; pgTAP verdi):
 
 | changeSet | Che cosa |
@@ -417,6 +426,20 @@ push (`fn_push_preventivo_a_ordine`) è già ritirato nel `-11`.
    incrociato, una riga già presente sulla fattura: ognuna sulla sua riga, `riga_nr` 2 e 3).
 2. **Spostare una riga**: un endpoint per documento che chiama il verbo, e a video le frecce su/giù
    (o il trascinamento) nella griglia delle righe, attive solo quando le righe sono modificabili.
+   Il verbo (giro 2, `20261208-23`): `vendite.fn_documento_riga_sposta(documento, riga_id,
+   posizione)`, con `documento` uno fra `PREVENTIVO`, `ORDINE_VENDITA`, `DDT_VENDITA`,
+   `RESO_VENDITA`; restituisce la posizione finale. Chiede il livello `TUTTO` sull'oggetto del
+   documento. Errori: `E_RIGA_POSIZIONE_FUORI_DOCUMENTO` (posizione fuori da 1 … numero di righe),
+   `E_<DOC>_RIGA_NON_TROVATA` (anche la riga fuori perimetro), `E_RIGA_DOC_NON_BOZZA` (righe non
+   modificabili), `E_VALIDAZIONE` (documento fuori elenco), `E_PERMESSO_NEGATO`. Un `UPDATE` di
+   `riga_nr` dall'app riceve `E_RIGA_POSIZIONE_SOLO_DAL_DATABASE`; una cancellazione di righe
+   rinumera da sola le successive.
+2-bis. **Codici d'errore nuovi** (giro 2): `E_FATTURA_NOTA_RIGA_SOLO_DALLA_GENERAZIONE` (riga 5),
+   `E_RIGA_POSIZIONE_SOLO_DAL_DATABASE`,
+   `E_RIGA_POSIZIONE_FUORI_DOCUMENTO`, `E_RESO_RIGA_NON_TROVATA`, `E_NOTA_DOC_NON_BOZZA` (fuori
+   bozza una nota da stampare non si aggiunge, non si cambia, non si toglie, e una interna non
+   diventa da stampare), `E_FATTURA_NOTA_CONGELATA` (lo stesso sulla fattura congelata). Il file dei codici del BE che la
+   CI confronta col catalogo si rigenera.
 3. **Note di riga a video**: sotto la riga a cui sono ancorate (`BEFORE` sopra, `AFTER` sotto),
    con creazione e modifica dal menu di riga, e il flag `in_stampa` (D-RD-5, D-RD-21): la nota si
    vede sempre a video, con un'icona quando non si stampa. Le note sono esposte su tutti i documenti del perimetro (V-3). Fuori bozza si
@@ -425,8 +448,12 @@ push (`fn_push_preventivo_a_ordine`) è già ritirato nel `-11`.
 4. **Descrizione modificabile** nel form di riga, a 200 caratteri, sui documenti del perimetro
    (non contratti ed eccezioni d'offerta, D-RD-13).
 5. **Pipeline di fatturazione**: la descrizione dall'attività (D-RD-3) e nella chiave di
-   raggruppamento (D-RD-10); le note di riga dall'attività (`note_attivita_fatturabili`, D-RD-14),
-   anche loro nella chiave di raggruppamento (D-RD-15). L'ordine delle righe secondo D-RD-12, poi
+   raggruppamento (D-RD-10); le note di riga dell'attività (`note_attivita_fatturabili`, D-RD-14)
+   nella chiave di raggruppamento (D-RD-15). ⭐ **Le note sulla riga di fattura le copia il
+   database** (K-4, giro 2, `20261208-32`): quando la pipeline scrive `fattura_riga_id`
+   sull'attività, le note dell'attività finiscono sulla riga, una volta sola. La pipeline **non**
+   le scrive, e se ci prova il database la ferma (`E_FATTURA_NOTA_RIGA_SOLO_DALLA_GENERAZIONE`):
+   una copia delle note di riga in `note_fatture` scritta dal BE, se c'è, si ritira. L'ordine delle righe secondo D-RD-12, poi
    la descrizione, poi l'ordine di arrivo (D-RD-21). ⚠️ Fino al 2026-12-07 qui c'era «la copia
    delle note di riga dalla provenienza (D-RD-4, D-RD-11)»: superata dalla D-RD-14. ⚠️ Fino alla V-4 qui c'era «segue la sorgente»: ritirato
    (§3.6).
@@ -1085,3 +1112,103 @@ spegne i trigger della tabella per quella sola istruzione e li riaccende, nella 
 transazione; (b) i preventivi fuori bozza tengono il numero che hanno e si rinumerano solo quelli
 in bozza: non regge, perché con `ordine` a 0 su più righe l'indice univoco non si crea. Proposta:
 **(a)**, da provare contro la regola §11.5 delle linee guida SQL (DDL sui trigger generati).
+
+## 11. Giro 2: come si costruisce (2026-12-08)
+
+Via di Tid e range `20261208-19 … -58` il 2026-12-08. Il censimento è fatto sul catalogo dello
+scratch (`zeroerp_ruoli`, giro 1 applicato); le scelte qui sotto sono di **costruzione**, dentro le
+decisioni prese. Una sola tocca una riga del §7 (K-4), ed è scritta come tale.
+
+### 11.1 Che cosa ha trovato il censimento
+
+* ⚠️ **Il §3.4 sbagliava: il controllo «la nota di riga appartiene alla testata» c'è già.** È
+  `script.trgfn_note_validate_generic`, montato su tutte le partizioni di vendita tranne
+  `note_attivita_fatturabili` (argomenti: la tabella delle righe e la sua FK verso la testata) e
+  su `acquisti.note_ordini`, `acquisti.note_ddt`. Rifiuta con `E_NOTE_RIGA_MISMATCH`. Il
+  censimento del 2026-12-07 ha cercato il controllo nel backend (`riga_belongs_to_parent`) e non
+  fra i trigger. La D-RD-20 non chiede quindi un building block nuovo, ma di portare quello che
+  c'è alla regola delle letture correlate (linee-guida-trigger, «`BEFORE` e `AFTER`»): oggi legge la
+  riga **sotto la row security di chi scrive**, e una riga che chi scrive non vede diventa una
+  riga «di un'altra testata». Il magazzino (S-A10) lo aggancia così com'è.
+* I verbi di vendita sul modello «una scrittura = un verbo» sono `SECURITY DEFINER`, chiedono il
+  livello con `script.fn_guard_livello(utente, 'vendite', '<oggetto>', 'TUTTO')` e il perimetro con
+  `script.fn_check_user_emittente_scope` (esempio: `vendite.fn_genera_ddt_riconsegna`). Gli oggetti
+  `preventivo`, `ordine`, `ddt`, `reso` sono in `config.area_model_overrides`.
+* Nessuna funzione DB e nessun pgTAP scrive `riga_nr` in un `UPDATE` (solo nei `WHERE`).
+* Nessuna funzione DB scrive in `vendite.note`.
+* `attivita_fatturabili.fattura_riga_id` è il legame dell'attività alla riga di fattura: lo scrive
+  la pipeline (`batch_insert_righe_and_mark`).
+* Nessuna tabella di righe ha `FORCE ROW LEVEL SECURITY`.
+
+### 11.2 Le scelte di costruzione
+
+* **K-1 — Il numero di riga si cambia solo dal database (D-RD-26).** Un guard `a05` sulle cinque
+  righe rifiuta un `riga_nr` che cambia, salvo la porta (GUC con tabella e testata, e il
+  proprietario della tabella: linee-guida-trigger, «Una porta nel guard»). Un building block
+  `INVOKER` applica le posizioni nuove di un documento in due passate (prima in negativo), sotto
+  il lucchetto della testata, e apre la porta lui: chiamato dall'app non è il proprietario, e il
+  guard lo ferma. Lo chiamano due sole strade, tutte e due `SECURITY DEFINER`:
+  * **lo spostamento** (D-RD-7, D-RD-26): un verbo solo,
+    `vendite.fn_documento_riga_sposta(documento, riga, posizione)`, con l'elenco chiuso dei
+    documenti (preventivo, ordine, DDT, reso; la fattura no, D-RD-12). Livello `TUTTO`
+    sull'oggetto del documento, perimetro dell'emittente; «solo in bozza» lo dice il lucchetto
+    `a05` delle righe, che l'`UPDATE` attraversa;
+  * **la rinumerazione alla cancellazione** (D-RD-18): un trigger `AFTER DELETE` per istruzione,
+    con la tabella di transizione. Ogni riga che resta scala di quante righe tolte la precedevano:
+    i buchi che c'erano restano (D-RD-26), quelli della cancellazione si chiudono.
+* **K-2 — Il lucchetto delle note (D-RD-16, D-RD-27).** La grammatica di
+  `trgfn_doc_righe_lock_fuori_bozza` prende un ottavo argomento, la **colonna della condizione**:
+  la regola vale se la colonna è vera nella riga di prima **o** in quella nuova. Così una nota da
+  stampare non si scrive, non si cambia e non si toglie; una nota interna sì, ma non passa a «si
+  stampa» (vera nella riga nuova). Montato sulle sei partizioni dei documenti col lucchetto
+  (preventivo, contratto, offerta, ordine, DDT, reso), con un codice suo, che parla di note. Sulla
+  fattura il guard di congelamento prende lo stesso argomento: la condizione si legge da una
+  funzione sola, usata da tutti e due (regola del 2).
+* **K-3 — `script.trgfn_note_validate_generic` legge con gli occhi del proprietario** (§11.1), con
+  la tabella e la colonna lette dal montaggio, non passate per nome.
+* **K-4 — ⚠️ La copia delle note verso la fattura la fa il database, non la pipeline.** La D-RD-19
+  vuole che le note di riga della fattura le scriva solo la generazione: il database la può
+  far rispettare solo se la copia è sua. La copia scatta quando l'attività si lega alla riga di
+  fattura (`fattura_riga_id` da vuoto a valorizzato) e scrive sulla riga le note dell'attività che
+  non ci sono già (D-RD-11: stesso testo, stessa posizione, una volta sola); un guard sulle note di
+  riga di `note_fatture` rifiuta le altre strade. **Corregge il §7, riga 5**: la pipeline non
+  copia le note, le legge per la chiave di raggruppamento (D-RD-15). Lo dico a Tid alla consegna.
+* **K-5 — La catena.** Le note di riga si copiano da una riga all'altra con un building block
+  solo (le chiamano sei funzioni): da `(tipo, righe sorgente)` a `(tipo, testata, righe nuove)`,
+  col loro `in_stampa`, `posizione` e `seq`. Le funzioni di generazione smettono di scrivere
+  `riga_nr` (debito del giro 1).
+
+### 11.3 I lotti
+
+| Lotto | Che cosa | Stato |
+| --- | --- | --- |
+| A | `riga_nr` nel guard `pending` (D-RD-25); K-1: guard, building block, verbo di spostamento, rinumerazione alla cancellazione | ✅ 2026-12-08 scritto e provato sullo scratch (`20261208-19 … -23`; tre codici d'errore nuovi; pgTAP `vendite/test-righe-posizione-v1`; il guard nella lista chiusa di `dbops/test-immutabilita-parla-per-prima-v1`; `zeroerp.righe_posizione` nel registro delle GUC). Sullo scratch, da owner: il test nuovo ha rossi il 5 e il 7 per costruzione (il proprietario è la porta) e l'8 e il 9 di conseguenza; 37 pgTAP vicini (cancellano righe, toccano `riga_nr` o il guard `pending`) invariati con e senza l'estratto; `vendite/test-documenti-numerazione-trasloco-v1` non si prova così (non comincia con `BEGIN`). ✅ 2026-12-08 applicato su scratch e dbdev, verde col runner, doc rigenerata, committato |
+| B | K-2, K-3, K-4: il lucchetto delle note, la lettura del validatore, la fattura | ✅ 2026-12-08 scritti e provati sullo scratch: K-2 e K-3 (`20261208-24 … -30`; due codici nuovi; pgTAP `vendite/test-note-lock-in-stampa-v1`, `vendite/test-note-riga-testata-v1`; aggiornati gli elenchi chiusi della grammatica e dei montaggi in `script/test-doc-lock-montaggio-v1`, `vendite/test-testata-dopo-emissione-rdb-v1`, `vendite/test-trgfn-doc-righe-lock-fuori-bozza-v1`; 61 vicini del K-2 e 8 del K-3 invariati); K-4 (`20261208-31`, `-32`; un codice nuovo; pgTAP `vendite/test-note-riga-fattura-dalla-generazione-v1`, il 5 rosso da owner per costruzione; il guard nella lista chiusa di `dbops/test-immutabilita-parla-per-prima-v1`; `zeroerp.note_fattura_riga` nel registro delle GUC). ✅ 2026-12-08 applicato su scratch e dbdev, verde col runner, doc rigenerata, committato |
+| C | K-5: descrizione su commesse e attività (D-RD-3, D-RD-23), le note all'emissione (D-RD-22), le sei funzioni di generazione, i builder pgTAP | da fare |
+| D | I sei template standard con le note di riga (Q-RD-2): aspetta la forma dei dati che il BE porta alla stampa (§7, riga 6), che va concordata | da fare |
+
+### 11.4 Guide dei lotti A e B (2026-12-08)
+
+`scripts/guide_coinvolte.py` sugli oggetti del lotto B:
+
+| Guida o nota | Esito |
+| --- | --- |
+| `guide/modello-documento-di-vendita` | guida indietro, aggiornata nello stesso giro: le note col blocco fuori bozza solo se si stampano, il congelamento della fattura, le note di riga della fattura dalla generazione |
+| `guide/fatturazione` | guida indietro, aggiornata nello stesso giro: le note di riga della fattura le copia il database dalle attività (K-4). La riga di D-RD-28 (la nota di testata persa alla rigenerazione del lotto) resta per la chiusura del giro |
+| `guide/gestione-contratti` | coerente: cita il blocco delle righe, che non cambia |
+| `guide/gestione-listini` | coerente: cita `attivita_fatturabili` per i prezzi |
+| `dbzero/catalogo/_note-partizioni`, `dbzero/magazzino/_note-partizioni` | coerenti: parlano delle loro note, fuori dal lucchetto dei documenti di vendita |
+
+Orfani: `script.trgfn_note_validate_generic`, `vendite.note_fatture`,
+`vendite.trgfn_fattura_satellite_guard_congelamento` sono dettagli interni, descritti dalle
+guide aggiornate qui sopra. ⚠️ Fino al 2026-12-08 qui c'era «gli esiti delle guide del lotto A si
+danno alla chiusura del giro»: un esito rimandato è un censimento saltato. Dati da `/verifica-db` lo
+stesso giorno, con `scripts/guide_coinvolte.py` sui `20261208-19 … -32`:
+
+| Guida o nota (lotto A) | Esito |
+| --- | --- |
+| `guide/gestione-preventivi`, `gestione-ordini`, `gestione-ddt` | **guida indietro, già nel §4**: non dicono niente della posizione; si aggiornano col giro (o con la guida delle righe, D-RD-9-bis). Lo spostamento non ha ancora una strada a video (§7): la frase «una riga col prezzo in attesa di approvazione non si modifica» di gestione-preventivi resta vera per il contenuto della riga (D-RD-25 libera solo la posizione) |
+| `guide/modello-documento-di-vendita` | **guida indietro**: non dice che la posizione delle righe la decide il database (coda all'inserimento, spostamento, rinumerazione alla cancellazione, D-RD-26). Va con la guida delle righe (D-RD-9-bis, fase 5), non ricopiata qui |
+| `guide/architettura-permessi-e-autorizzazioni` §7.4-7.5, `contratto-guc-app` | **coerenti**: il verbo è «una scrittura = un verbo» (livello, perimetro in testa, DEFINER); le due GUC nuove sono porte «GUC + proprietario», e l'elenco delle porte sta in `postgresql/parametri-personalizzati-(GUC)`, aggiornato nello stesso giro |
+| `guide/storicizzazione-tabelle` | **coerente**: lo spostamento scrive due righe di storico per riga spostata (le due passate, D-RD-17 accettato); la guida non promette una riga per gesto |
+| `guide/gestione-offerte-commerciali`, `iva-risolutore-di-riga`, `automazione-db`, `Messaggi-di-Errore-e-Generazione-Log` | **coerenti**: le eccezioni d'offerta non hanno `riga_nr` (la voce del guard `pending` non toglie niente); l'emittente del perimetro; `dbops.fn_trigger_lettura_ammessa` riusato com'è; i codici nuovi seguono la tassonomia |

@@ -199,6 +199,7 @@ search:
 - [fn_documento_lineage_sintesi](funzioni/fn_documento_lineage_sintesi.md) — (rev 2026-10-11)
 - [fn_documento_listino_operativo](funzioni/fn_documento_listino_operativo.md) — (funzione nata il 2026-10-04, `20261004-42`)
 - [fn_documento_riga_erogazioni](funzioni/fn_documento_riga_erogazioni.md)
+- [fn_documento_riga_sposta](funzioni/fn_documento_riga_sposta.md)
 - [fn_documento_righe_eccezione](funzioni/fn_documento_righe_eccezione.md) — (funzione nata il 2026-10-04, `20261004-70`)
 - [fn_documento_righe_preview](funzioni/fn_documento_righe_preview.md) — (funzione nata il 2026-10-04, `20261004-71`, dal corpo di `fn_contratto_righe_preview`)
 - [fn_documento_ritira_legami](funzioni/fn_documento_ritira_legami.md)
@@ -382,6 +383,7 @@ search:
 - [trgfn_attivita_fatturabili_guard_fatturato](funzioni/trgfn_attivita_fatturabili_guard_fatturato.md) — La funzione **`vendite.trgfn_attivita_fatturabili_guard_fatturato()`** blocca modifiche o cancellazioni di righe di `vendite.attivita_fatturabili` che risultano gia` agganciate a una riga di fattura.
 - [trgfn_attivita_fatturabili_guard_quantita_immutabile](funzioni/trgfn_attivita_fatturabili_guard_quantita_immutabile.md) — **La quantità di un'attività fatturabile deve specchiare quella della commessa madre.** Il guard blocca l'`UPDATE` che la porterebbe a un valore *diverso* da quello della riga `commesse_attivita` collegata.
 - [trgfn_attivita_fatturabili_normalize](funzioni/trgfn_attivita_fatturabili_normalize.md) — Completa, prima della scrittura, due campi di un'attività fatturabile che possono arrivare vuoti: il **tipo di documento fiscale** e la **valuta**. Montata `BEFORE INSERT` e `BEFORE UPDATE` delle colonne di competenza, della riga di commessa, del cliente, del tipo di documento fiscale e della valuta (`trg_attivita_fatturabili_normalize_ins_upd`).
+- [trgfn_attivita_fatturabili_note_alla_riga_fattura](funzioni/trgfn_attivita_fatturabili_note_alla_riga_fattura.md)
 - [trgfn_attivita_guard_contratto](funzioni/trgfn_attivita_guard_contratto.md) — (rev 2026-10-21, decisione di Tid D-1)
 - [trgfn_attivita_guard_listino_riga](funzioni/trgfn_attivita_guard_listino_riga.md) — (rev 2026-10-15, D-1 di Tid; rev 2026-10-16, §6 del brief)
 - [trgfn_commesse_attivita_guard_prezzo_rettifica](funzioni/trgfn_commesse_attivita_guard_prezzo_rettifica.md) — (rev 2026-08-21 — decisione di Tid del 2026-08-20, brief nota di credito §42.2)
@@ -468,6 +470,7 @@ search:
 - [trgfn_listini_versioni_guard_uom_periodo](funzioni/trgfn_listini_versioni_guard_uom_periodo.md) — Il periodo di una versione di listino **non si allunga** su giorni in cui l'unità di un suo prezzo non si converte per l'articolo.
 - [trgfn_logs_guard_delete](funzioni/trgfn_logs_guard_delete.md) — (rev 2026-09-18 — Passo D di `analisi-osservabilita-log.md`)   La funzione trigger **`vendite.trgfn_logs_guard_delete()`** protegge i log funzionali (`fatture_log`, `fatturazione_lotti_log`) dalla cancellazione **accidentale**, distinguendo però fra **cancellare la storia** e **ritirare ciò che è scaduto**.
 - [trgfn_lotto_fatture_guard_stato_coerente](funzioni/trgfn_lotto_fatture_guard_stato_coerente.md) — (rev 2026-08-21)
+- [trgfn_note_fatture_guard_riga_dalla_generazione](funzioni/trgfn_note_fatture_guard_riga_dalla_generazione.md)
 - [trgfn_offerte_commerciali_default_revisione_radice](funzioni/trgfn_offerte_commerciali_default_revisione_radice.md)
 - [trgfn_offerte_commerciali_default_valuta](funzioni/trgfn_offerte_commerciali_default_valuta.md) — (rev 2026-08-21)
 - [trgfn_offerte_commerciali_gen_codice](funzioni/trgfn_offerte_commerciali_gen_codice.md) — (rev 2026-08-21)

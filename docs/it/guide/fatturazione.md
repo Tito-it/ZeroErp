@@ -1,6 +1,6 @@
 # Guida — Fatturazione (processo end-to-end)
 
-> **Ultimo aggiornamento**: 5 dicembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend e database
 >
@@ -795,6 +795,14 @@ documento e la riga d'origine. È la strada di `vendite.fn_fattura_origini`, la
 catena delle origini stampata in fattura. La riga di fattura resta invece
 **bersaglio** di una provenienza: una nota di credito può dire «vengo dalla riga
 5 di questa fattura».
+
+⭐ **Le note di riga della fattura vengono dalle attività.** Quando un'attività si
+lega a una riga (`fattura_riga_id` da vuoto a valorizzato) il database copia sulla
+riga le note dell'attività (`vendite.note_attivita_fatturabili`), col loro flag di
+stampa e la loro posizione; una nota che la riga ha già, stessa posizione e stesso
+testo, non si ripete. La pipeline non le scrive, e a mano non si scrivono in nessuno
+stato (`E_FATTURA_NOTA_RIGA_SOLO_DALLA_GENERAZIONE`): una nota sulla fattura scritta
+a mano è una nota di testata.
 
 ### Come si aggrega
 

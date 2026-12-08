@@ -1,0 +1,159 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# Il numero di riga si cambia solo dal database
+#   script.trgfn_righe_guard_posizione, BEFORE UPDATE OF riga_nr (a05) sulle
+#   righe di preventivi, ordini, DDT, fatture e resi
+#   Brief: brief-db-righe-documento-posizione-descrizione-note, giro 2
+#   (§10.1 C4, D-RD-26; §11.2 K-1).
+#
+# -- PERCHE' -----------------------------------------------------
+#   riga_nr e' la posizione della riga nel documento e la decide solo il
+#   database (D-RD-26): all'INSERT la coda (script.trgfn_righe_default_
+#   posizione_descrizione, giro 1), dopo lo spostamento e la rinumerazione
+#   dopo una cancellazione. L'app ha UPDATE sulle righe: senza questo guard un
+#   UPDATE diretto di riga_nr metterebbe la riga dove vuole, e la posizione
+#   resterebbe una convenzione di chi scrive.
+#
+# -- LA PORTA -----------------------------------------------------
+#   Le due strade del database passano da script.fn_righe_posizioni_applica
+#   (-21), che accende la GUC zeroerp.righe_posizione = '<oid tabella>:<id
+#   testata>' e la rispegne. Il guard lascia passare se la GUC nomina la
+#   tabella e la testata della riga E chi scrive e' il proprietario della
+#   tabella (linee-guida-trigger, «Una porta nel guard»): la GUC da sola
+#   l'app la imposta con un set_config. Le due strade chiamano il building
+#   block da una SECURITY DEFINER del proprietario.
+#
+# -- FASE E FORMA -------------------------------------------------
+#   a05: «non da questa strada». Ordina dopo il lucchetto fuori bozza
+#   (trg_<t>_a05_doc_righe_lock_…, «d» < «g»): su un documento fuori bozza
+#   l'operatore legge «non e' piu' in bozza», che e' la ragione vera.
+#   UPDATE OF riga_nr: nessun BEFORE delle cinque tabelle scrive riga_nr in
+#   modifica (il default della coda e' solo all'INSERT, letto il 2026-12-08),
+#   e il corpo confronta OLD e NEW: un salvataggio che riscrive lo stesso
+#   numero passa.
+#   Argomento: la colonna FK della riga verso la testata (per la chiave della
+#   porta). Entra nell'elenco chiuso dei guard a05 di
+#   dbops/test-immutabilita-parla-per-prima-v1.
+#   TECNICO, come E_DDT_LEGAME_EVASIONE_SOLO_DA_VERBO: a scrivere il numero e'
+#   un programma, l'operatore non ha niente da correggere.
+# La rollback toglie i montaggi e la funzione.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261208-20-create-trgfn-righe-guard-posizione-mctit.yaml
+
+  - changeSet:
+      id: 20261208-20-create-trgfn-righe-guard-posizione
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.trgfn_righe_guard_posizione, BEFORE UPDATE OF riga_nr (a05) sulle righe di preventivi,
+        ordini, DDT, fatture e resi: riga_nr cambia solo dalla porta del database (spostamento,
+        rinumerazione). Brief: brief-db-righe-documento-posizione-descrizione-note, giro 2, D-RD-26.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.trgfn_righe_guard_posizione()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  v_vecchia jsonb;  -- OLD in forma generica: la colonna FK la dice il montaggio
+                  v_porta   text;   -- nudo: '<oid tabella>:<id testata>', la chiave della porta
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   riga_nr (la posizione della riga nel documento) si
+                  --   cambia solo dal database: dallo spostamento e dalla
+                  --   rinumerazione dopo una cancellazione, che passano da
+                  --   script.fn_righe_posizioni_applica.
+                  --
+                  -- Montaggio: BEFORE UPDATE OF riga_nr FOR EACH ROW, fase
+                  --   a05, con un argomento: la colonna FK della riga verso
+                  --   la testata.
+                  -- La porta: GUC zeroerp.righe_posizione uguale a
+                  --   '<oid tabella>:<id testata>' E chi scrive e' il
+                  --   proprietario della tabella.
+                  -- Solleva E_RIGA_POSIZIONE_SOLO_DAL_DATABASE.
+                  -- =========================================================
+                  v_vecchia := to_jsonb(OLD);
+
+                  IF TG_OP <> 'UPDATE' OR TG_WHEN <> 'BEFORE' OR TG_LEVEL <> 'ROW'
+                     OR TG_NARGS <> 1
+                     OR NOT jsonb_exists(v_vecchia, TG_ARGV[0])
+                     OR NOT jsonb_exists(v_vecchia, 'riga_nr') THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', TG_NAME::text, 'E_TRIGGER_ARGOMENTI_INVALIDI',
+                          jsonb_build_object(
+                              'table',  TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                              'tgargs', to_jsonb(TG_ARGV)),
+                          NULL::uuid,
+                          TG_NAME || ': BEFORE UPDATE OF riga_nr FOR EACH ROW, un argomento (la colonna FK verso la testata), su una tabella con riga_nr');
+                  END IF;
+
+                  -- Lo stesso numero (un salvataggio della riga intera) passa.
+                  IF (to_jsonb(NEW) -> 'riga_nr') IS NOT DISTINCT FROM (v_vecchia -> 'riga_nr') THEN
+                      RETURN NEW;
+                  END IF;
+
+                  v_porta := TG_RELID::text || ':' || (v_vecchia ->> TG_ARGV[0]);
+
+                  IF current_setting('zeroerp.righe_posizione', true) = v_porta
+                     AND script.fn_is_proprietario_tabella(TG_RELID) THEN
+                      RETURN NEW;
+                  END IF;
+
+                  PERFORM script.fn_log_and_raise_error(
+                      'database', TG_NAME::text, 'E_RIGA_POSIZIONE_SOLO_DAL_DATABASE',
+                      jsonb_build_object(
+                          'table',      TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                          'id',         v_vecchia ->> 'id',
+                          'testata_id', v_vecchia ->> TG_ARGV[0],
+                          'old_value',  v_vecchia -> 'riga_nr',
+                          'new_value',  to_jsonb(NEW) -> 'riga_nr'),
+                      NULL::uuid,
+                      v_vecchia ->> 'riga_nr');
+                  RETURN NEW;  -- non raggiunto: il log solleva
+              END
+              $function$;
+
+              COMMENT ON FUNCTION script.trgfn_righe_guard_posizione() IS
+                'Guard BEFORE UPDATE OF riga_nr (fase a05) sulle righe dei documenti di vendita che hanno la posizione: riga_nr, la posizione della riga nel documento, si cambia solo dal database, cioè dallo spostamento (vendite.fn_documento_riga_sposta) e dalla rinumerazione dopo una cancellazione (script.trgfn_righe_rinumera_dopo_cancellazione), che passano da script.fn_righe_posizioni_applica. La porta: la GUC zeroerp.righe_posizione uguale a ''<oid tabella>:<id testata>'' e chi scrive è il proprietario della tabella. Un UPDATE che riscrive lo stesso numero passa. Argomento: la colonna FK della riga verso la testata. Solleva E_RIGA_POSIZIONE_SOLO_DAL_DATABASE (TECNICO), ed E_TRIGGER_ARGOMENTI_INVALIDI se il montaggio è sbagliato.';
+
+              CREATE TRIGGER trg_preventivi_righe_a05_guard_posizione_upd
+                  BEFORE UPDATE OF riga_nr ON vendite.preventivi_righe
+                  FOR EACH ROW EXECUTE FUNCTION script.trgfn_righe_guard_posizione('preventivo_id');
+              CREATE TRIGGER trg_ordini_righe_a05_guard_posizione_upd
+                  BEFORE UPDATE OF riga_nr ON vendite.ordini_righe
+                  FOR EACH ROW EXECUTE FUNCTION script.trgfn_righe_guard_posizione('ordine_id');
+              CREATE TRIGGER trg_ddt_righe_a05_guard_posizione_upd
+                  BEFORE UPDATE OF riga_nr ON vendite.ddt_righe
+                  FOR EACH ROW EXECUTE FUNCTION script.trgfn_righe_guard_posizione('ddt_id');
+              CREATE TRIGGER trg_fatture_righe_a05_guard_posizione_upd
+                  BEFORE UPDATE OF riga_nr ON vendite.fatture_righe
+                  FOR EACH ROW EXECUTE FUNCTION script.trgfn_righe_guard_posizione('fattura_id');
+              CREATE TRIGGER trg_resi_righe_a05_guard_posizione_upd
+                  BEFORE UPDATE OF riga_nr ON vendite.resi_righe
+                  FOR EACH ROW EXECUTE FUNCTION script.trgfn_righe_guard_posizione('reso_id');
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_preventivi_righe_a05_guard_posizione_upd ON vendite.preventivi_righe;
+              DROP TRIGGER IF EXISTS trg_ordini_righe_a05_guard_posizione_upd ON vendite.ordini_righe;
+              DROP TRIGGER IF EXISTS trg_ddt_righe_a05_guard_posizione_upd ON vendite.ddt_righe;
+              DROP TRIGGER IF EXISTS trg_fatture_righe_a05_guard_posizione_upd ON vendite.fatture_righe;
+              DROP TRIGGER IF EXISTS trg_resi_righe_a05_guard_posizione_upd ON vendite.resi_righe;
+              DROP FUNCTION IF EXISTS script.trgfn_righe_guard_posizione();
