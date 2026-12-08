@@ -48,7 +48,7 @@ citano.
 >   dichiara già la cautela sulla simmetria
 > * [sviluppo-preventivi-acquisti.md](../work-done/2026/sviluppo-preventivi-acquisti.md) — l'RFQ **a monte**, assorbito al §9-ter il 2026-12-02
 > * [listini-fornitori.md](listini-fornitori.md) — il **prezzo** della riga
-> * [analisi-db-magazzino-aggancio-documento-e-produzione.md](analisi-db-magazzino-aggancio-documento-e-produzione.md) — D-1 e D-7 nominano acquisti
+> * [analisi-db-magazzino-aggancio-documento-e-produzione.md](../work-done/2026/analisi-db-magazzino-aggancio-documento-e-produzione.md) — D-1 e D-7 nominano acquisti
 > * [brief-design-partita-merce-generalizzata](../work-done/2026/brief-design-partita-merce-generalizzata.md) e
 >   [brief-db-resi-vendita](../work-done/2026/brief-db-resi-vendita.md) — il modello da specchiare per la ricezione
 > * [brief-be-fe-crud-registri-di-numerazione.md](../work-done/2026/brief-be-fe-crud-registri-di-numerazione.md) — il motore di numerazione, chiuso il 2026-09-01
@@ -147,7 +147,7 @@ Esistono però quattro documenti che ci girano intorno e che **non si possono ig
 | --- | --- | --- |
 | ~~sviluppo-preventivi-acquisti.md~~ → **§9-ter** (assorbito il 2026-12-02) | archiviato | È l'RFQ **a monte**. Dichiara come prerequisito «schema `acquisti` operativo: ordini, righe, ddt» e come proprio downstream l'ordine fornitore. ⇒ ciò che decidiamo qui sulla controparte e sugli stati **lo eredita** |
 | [listini-fornitori.md](listini-fornitori.md) | ANALISI | È il **prezzo** della riga d'ordine. Finché non c'è, il prezzo si digita (§9) |
-| [analisi-db-magazzino-aggancio-documento-e-produzione.md](analisi-db-magazzino-aggancio-documento-e-produzione.md) | APERTO | **D-1**: `magazzino.movimenti` ha due modi di dire «da dove viene», e il doppio «vale anche per `acquisti`, che ha lo stesso». **D-7**: «il DDT di acquisto non è una sorgente registrata». ⇒ il **carico** dipende da decisioni prese lì, non qui |
+| [analisi-db-magazzino-aggancio-documento-e-produzione.md](../work-done/2026/analisi-db-magazzino-aggancio-documento-e-produzione.md) | APERTO | **D-1**: `magazzino.movimenti` ha due modi di dire «da dove viene», e il doppio «vale anche per `acquisti`, che ha lo stesso». **D-7**: «il DDT di acquisto non è una sorgente registrata». ⇒ il **carico** dipende da decisioni prese lì, non qui |
 | [sviluppo-multi-face-da-completare.md](sviluppo-multi-face-da-completare.md) | APERTO | Il `FORNITORE_PORTALE` è la veste per cui esistono già (spente) le policy RLS di acquisti — §4.1 |
 
 ---
@@ -1077,7 +1077,7 @@ difetto (è la stessa lezione di ⑩).
 **b) Il carico dipende da decisioni e da un meccanismo che stanno altrove, e sono due cose
 diverse.** Le **decisioni** — `magazzino.movimenti` ha due modi di dire da dove viene un
 movimento, e il DDT di acquisto **non è una sorgente registrata** — sono D-1 e D-7 di
-[analisi-db-magazzino-aggancio-documento-e-produzione.md](analisi-db-magazzino-aggancio-documento-e-produzione.md),
+[analisi-db-magazzino-aggancio-documento-e-produzione.md](../work-done/2026/analisi-db-magazzino-aggancio-documento-e-produzione.md),
 e sono **aperte**. Il **meccanismo** del carico — verso della quantità, chi scrive, e come non
 caricare due volte lo stesso ricevimento parziale — è in
 [analisi-db-magazzino-carico-e-scarico.md](analisi-db-magazzino-carico-e-scarico.md).

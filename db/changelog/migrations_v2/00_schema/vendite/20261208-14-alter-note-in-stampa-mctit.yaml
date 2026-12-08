@@ -1,0 +1,615 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# Note: un flag solo, in_stampa, su tutte le famiglie (vendite, acquisti,
+# magazzino, catalogo)
+#   Brief: brief-db-righe-documento-posizione-descrizione-note, giro 1
+#   (D-RD-5, D-RD-21 punti 1-2, Tid 2026-12-07; §8.5, §10.3).
+#
+# -- PERCHE' -----------------------------------------------------
+#   Le note avevano due booleani (con un COMMENT solo nel catalogo): visibile (false = non esce in
+#   stampa) e solo_stampa (true = nascosta a video). Quattro combinazioni, una
+#   senza senso («da nessuna parte»). Tid: una nota inserita si vede sempre a
+#   video; l'operatore sceglie solo se stamparla. Un flag solo, che dice
+#   quello che fa: in_stampa. Su tutte le famiglie, perche' la coppia era la
+#   stessa ovunque e le famiglie non devono divergere.
+#
+# -- CHE COSA FA -------------------------------------------------
+#   1. Toglie le sei viste che proiettano i flag: vw_note delle quattro
+#      famiglie, catalogo.vw_articoli_note e catalogo.vw_articoli_componenti_note
+#      (che poggiano su catalogo.vw_note). pg_depend su dbdev, 2026-12-08:
+#      nessuna funzione, policy, indice o vincolo CHECK legge i due flag.
+#   2. visibile diventa in_stampa (RENAME: il valore resta, in_stampa =
+#      visibile, §10.3 del brief; il default true resta); solo_stampa esce.
+#      I NOT NULL portano il nome della colonna: si rifanno dal padre col nome
+#      nuovo (una partizione agganciata dopo ne porta uno suo, e PostgreSQL
+#      rinomina un vincolo ereditato solo se il nome e' uguale su tutto l'albero).
+#   3. Ricrea le viste: nota_in_stampa al posto di nota_visibile e
+#      nota_solo_stampa. Corpi vivi (pg_get_viewdef su dbdev, 2026-12-08,
+#      uguali allo scratch); opzioni, COMMENT delle colonne e GRANT dal vivo.
+#      Il COMMENT delle viste cambia solo nella frase sui flag.
+#
+# -- GARANZIA RITIRATA (brief §9) -------------------------------
+#   «solo_stampa nasconde la nota a video»: nessun lettore DB (nessuna
+#   funzione la legge; le viste la esponevano senza filtrare). I pgTAP che la
+#   scrivono si adeguano nello stesso giro. Il backend: brief §7, riga 9.
+# La rollback rimette visibile e solo_stampa (col suo default: le
+#   combinazioni di prima non si ricostruiscono) e le viste di prima.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/vendite/20261208-14-alter-note-in-stampa-mctit.yaml
+
+  - changeSet:
+      id: 20261208-14-alter-note-in-stampa
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Note di vendite, acquisti, magazzino e catalogo: visibile diventa in_stampa, solo_stampa esce; le sei
+        viste delle note ricreate. Brief: brief-db-righe-documento-posizione-descrizione-note, giro 1.
+      preConditions:
+        - onFail: HALT
+        - and:
+            - columnExists:
+                { schemaName: vendite, tableName: note, columnName: visibile }
+            - columnExists:
+                { schemaName: acquisti, tableName: note, columnName: visibile }
+            - columnExists:
+                { schemaName: magazzino, tableName: note, columnName: visibile }
+            - columnExists:
+                { schemaName: catalogo, tableName: note, columnName: visibile }
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- 1. Le viste che proiettano i due flag (e le due del catalogo che poggiano
+              --    su catalogo.vw_note).
+              DROP VIEW catalogo.vw_articoli_componenti_note;
+              DROP VIEW catalogo.vw_articoli_note;
+              DROP VIEW catalogo.vw_note;
+              DROP VIEW magazzino.vw_note;
+              DROP VIEW acquisti.vw_note;
+              DROP VIEW vendite.vw_note;
+
+              -- 2. Un flag solo, su tutte le famiglie: visibile diventa in_stampa (stesso
+              --    valore: in_stampa = visibile), solo_stampa esce. Su un padre partizionato
+              --    la rinomina e il DROP valgono anche per le partizioni.
+              ALTER TABLE vendite.note RENAME COLUMN visibile TO in_stampa;
+              ALTER TABLE vendite.note DROP COLUMN solo_stampa;
+              COMMENT ON COLUMN vendite.note.in_stampa IS
+                'La nota si stampa (true) o resta interna (false). A video la nota si vede sempre: quali mostrare non lo decide questa colonna. La stampa del documento prende le note con in_stampa = true, e il cliente, dove legge le note, legge solo quelle.';
+
+              ALTER TABLE acquisti.note RENAME COLUMN visibile TO in_stampa;
+              ALTER TABLE acquisti.note DROP COLUMN solo_stampa;
+              COMMENT ON COLUMN acquisti.note.in_stampa IS
+                'La nota si stampa (true) o resta interna (false). A video la nota si vede sempre: quali mostrare non lo decide questa colonna. La stampa del documento prende le note con in_stampa = true, e il cliente, dove legge le note, legge solo quelle.';
+
+              ALTER TABLE magazzino.note RENAME COLUMN visibile TO in_stampa;
+              ALTER TABLE magazzino.note DROP COLUMN solo_stampa;
+              COMMENT ON COLUMN magazzino.note.in_stampa IS
+                'La nota si stampa (true) o resta interna (false). A video la nota si vede sempre: quali mostrare non lo decide questa colonna. La stampa del documento prende le note con in_stampa = true, e il cliente, dove legge le note, legge solo quelle.';
+
+              ALTER TABLE catalogo.note RENAME COLUMN visibile TO in_stampa;
+              ALTER TABLE catalogo.note DROP COLUMN solo_stampa;
+              COMMENT ON COLUMN catalogo.note.in_stampa IS
+                'La nota si stampa (true) o resta interna (false). A video la nota si vede sempre: quali mostrare non lo decide questa colonna. La stampa del documento prende le note con in_stampa = true, e il cliente, dove legge le note, legge solo quelle.';
+              -- Le due partizioni hanno un COMMENT di colonna proprio («La nota si mostra.»):
+              -- la rinomina lo porta con se', e direbbe il contrario della colonna.
+              COMMENT ON COLUMN catalogo.note_articoli.in_stampa IS
+                'La nota si stampa (true) o resta interna (false). A video la nota si vede sempre: quali mostrare non lo decide questa colonna. La stampa del documento prende le note con in_stampa = true, e il cliente, dove legge le note, legge solo quelle.';
+              COMMENT ON COLUMN catalogo.note_articoli_componenti.in_stampa IS
+                'La nota si stampa (true) o resta interna (false). A video la nota si vede sempre: quali mostrare non lo decide questa colonna. La stampa del documento prende le note con in_stampa = true, e il cliente, dove legge le note, legge solo quelle.';
+
+              -- I NOT NULL portano il nome della colonna. Si rifanno dal padre, col nome
+              -- nuovo: una partizione puo' portare un nome suo (quelle agganciate dopo),
+              -- e un vincolo ereditato si rinomina solo se il nome e' lo stesso su tutto
+              -- l'albero. Tolto dal padre sparisce dalle partizioni; rimesso, lo
+              -- ereditano tutte col nome del padre.
+              ALTER TABLE vendite.note ALTER COLUMN in_stampa DROP NOT NULL;
+              ALTER TABLE vendite.note ADD CONSTRAINT note_in_stampa_not_null NOT NULL in_stampa;
+              ALTER TABLE acquisti.note ALTER COLUMN in_stampa DROP NOT NULL;
+              ALTER TABLE acquisti.note ADD CONSTRAINT note_in_stampa_not_null NOT NULL in_stampa;
+              ALTER TABLE magazzino.note ALTER COLUMN in_stampa DROP NOT NULL;
+              ALTER TABLE magazzino.note ADD CONSTRAINT note_in_stampa_not_null NOT NULL in_stampa;
+              ALTER TABLE catalogo.note ALTER COLUMN in_stampa DROP NOT NULL;
+              ALTER TABLE catalogo.note ADD CONSTRAINT note_in_stampa_not_null NOT NULL in_stampa;
+
+              -- 3. Le viste: nota_in_stampa al posto di nota_visibile e nota_solo_stampa.
+              CREATE VIEW vendite.vw_note WITH (security_invoker=true) AS
+               SELECT n.id AS nota_id,
+                  n.target_tipo AS nota_target_tipo,
+                  n.target_id AS nota_target_id,
+                  n.target_riga_id AS nota_target_riga_id,
+                  n.anchor_tipo AS nota_anchor_tipo,
+                  n.posizione AS nota_posizione,
+                  n.seq AS nota_seq,
+                  n.testo AS nota_testo,
+                  n.testo_md AS nota_testo_md,
+                  n.in_stampa AS nota_in_stampa,
+                  n.meta AS nota_meta,
+                  n.data_insert AS nota_data_insert,
+                  n.user_insert AS nota_user_insert,
+                  n.data_update AS nota_data_update,
+                  n.user_update AS nota_user_update,
+                  ns.id AS stile_id,
+                  ns.codice AS stile_codice,
+                  ns.descrizione AS stile_descrizione,
+                  l.id AS lingua_id,
+                  l.codice_iso AS lingua_codice_iso,
+                  l.descrizione AS lingua_descrizione,
+                  l.descrizione_locale AS lingua_descrizione_locale,
+                  ns.codice_interno AS stile_codice_interno
+                 FROM vendite.note n
+                   LEFT JOIN config.note_stili ns ON ns.id = n.id_stile
+                   LEFT JOIN config.lingue l ON l.id = n.id_lingua;
+
+              COMMENT ON VIEW vendite.vw_note
+                IS 'La proiezione di una nota di vendite, una riga per nota di ogni partizione di vendite.note, con la decodifica dello stile (config.note_stili: codice, descrizione, codice_interno) e della lingua (config.lingue). Non filtra: ci sono anche le note che non si stampano (nota_in_stampa = false); quali stampare lo sceglie chi legge, la stampa prende quelle con nota_in_stampa = true. Ha le stesse colonne, nello stesso ordine, di catalogo.vw_note, acquisti.vw_note, magazzino.vw_note: una vista per ogni sede delle note, e la proiezione sta solo qui. security_invoker: vendite.note e'' sotto RLS: la vista vede, per chi la interroga, le note che le policy della madre gli concedono. Si legge, non si scrive: le note si scrivono sul padre o sulla partizione.';
+              GRANT SELECT ON vendite.vw_note TO zeroerp_app;
+
+              CREATE VIEW acquisti.vw_note WITH (security_invoker=true) AS
+               SELECT n.id AS nota_id,
+                  n.target_tipo AS nota_target_tipo,
+                  n.target_id AS nota_target_id,
+                  n.target_riga_id AS nota_target_riga_id,
+                  n.anchor_tipo AS nota_anchor_tipo,
+                  n.posizione AS nota_posizione,
+                  n.seq AS nota_seq,
+                  n.testo AS nota_testo,
+                  n.testo_md AS nota_testo_md,
+                  n.in_stampa AS nota_in_stampa,
+                  n.meta AS nota_meta,
+                  n.data_insert AS nota_data_insert,
+                  n.user_insert AS nota_user_insert,
+                  n.data_update AS nota_data_update,
+                  n.user_update AS nota_user_update,
+                  ns.id AS stile_id,
+                  ns.codice AS stile_codice,
+                  ns.descrizione AS stile_descrizione,
+                  l.id AS lingua_id,
+                  l.codice_iso AS lingua_codice_iso,
+                  l.descrizione AS lingua_descrizione,
+                  l.descrizione_locale AS lingua_descrizione_locale,
+                  ns.codice_interno AS stile_codice_interno
+                 FROM acquisti.note n
+                   LEFT JOIN config.note_stili ns ON ns.id = n.id_stile
+                   LEFT JOIN config.lingue l ON l.id = n.id_lingua;
+
+              COMMENT ON VIEW acquisti.vw_note
+                IS 'La proiezione di una nota di acquisti, una riga per nota di ogni partizione di acquisti.note, con la decodifica dello stile (config.note_stili: codice, descrizione, codice_interno) e della lingua (config.lingue). Non filtra: ci sono anche le note che non si stampano (nota_in_stampa = false); quali stampare lo sceglie chi legge, la stampa prende quelle con nota_in_stampa = true. Ha le stesse colonne, nello stesso ordine, di catalogo.vw_note, vendite.vw_note, magazzino.vw_note: una vista per ogni sede delle note, e la proiezione sta solo qui. security_invoker: si legge con le policy di chi la interroga, quando la sede ne avra''. Si legge, non si scrive: le note si scrivono sul padre o sulla partizione.';
+              GRANT SELECT ON acquisti.vw_note TO zeroerp_app;
+
+              CREATE VIEW magazzino.vw_note WITH (security_invoker=true) AS
+               SELECT n.id AS nota_id,
+                  n.target_tipo AS nota_target_tipo,
+                  n.target_id AS nota_target_id,
+                  n.target_riga_id AS nota_target_riga_id,
+                  n.anchor_tipo AS nota_anchor_tipo,
+                  n.posizione AS nota_posizione,
+                  n.seq AS nota_seq,
+                  n.testo AS nota_testo,
+                  n.testo_md AS nota_testo_md,
+                  n.in_stampa AS nota_in_stampa,
+                  n.meta AS nota_meta,
+                  n.data_insert AS nota_data_insert,
+                  n.user_insert AS nota_user_insert,
+                  n.data_update AS nota_data_update,
+                  n.user_update AS nota_user_update,
+                  ns.id AS stile_id,
+                  ns.codice AS stile_codice,
+                  ns.descrizione AS stile_descrizione,
+                  l.id AS lingua_id,
+                  l.codice_iso AS lingua_codice_iso,
+                  l.descrizione AS lingua_descrizione,
+                  l.descrizione_locale AS lingua_descrizione_locale,
+                  ns.codice_interno AS stile_codice_interno
+                 FROM magazzino.note n
+                   LEFT JOIN config.note_stili ns ON ns.id = n.id_stile
+                   LEFT JOIN config.lingue l ON l.id = n.id_lingua;
+
+              COMMENT ON VIEW magazzino.vw_note
+                IS 'La proiezione di una nota di magazzino, una riga per nota di ogni partizione di magazzino.note, con la decodifica dello stile (config.note_stili: codice, descrizione, codice_interno) e della lingua (config.lingue). Non filtra: ci sono anche le note che non si stampano (nota_in_stampa = false); quali stampare lo sceglie chi legge, la stampa prende quelle con nota_in_stampa = true. Ha le stesse colonne, nello stesso ordine, di catalogo.vw_note, vendite.vw_note, acquisti.vw_note: una vista per ogni sede delle note, e la proiezione sta solo qui. security_invoker: magazzino.note e'' sotto RLS: la vista vede, per chi la interroga, le note che la policy della madre gli concede. Si legge, non si scrive: le note si scrivono sul padre o sulla partizione.';
+              GRANT SELECT ON magazzino.vw_note TO zeroerp_app;
+
+              CREATE VIEW catalogo.vw_note WITH (security_invoker=true) AS
+               SELECT n.id AS nota_id,
+                  n.target_tipo AS nota_target_tipo,
+                  n.target_id AS nota_target_id,
+                  n.target_riga_id AS nota_target_riga_id,
+                  n.anchor_tipo AS nota_anchor_tipo,
+                  n.posizione AS nota_posizione,
+                  n.seq AS nota_seq,
+                  n.testo AS nota_testo,
+                  n.testo_md AS nota_testo_md,
+                  n.in_stampa AS nota_in_stampa,
+                  n.meta AS nota_meta,
+                  n.data_insert AS nota_data_insert,
+                  n.user_insert AS nota_user_insert,
+                  n.data_update AS nota_data_update,
+                  n.user_update AS nota_user_update,
+                  ns.id AS stile_id,
+                  ns.codice AS stile_codice,
+                  ns.descrizione AS stile_descrizione,
+                  l.id AS lingua_id,
+                  l.codice_iso AS lingua_codice_iso,
+                  l.descrizione AS lingua_descrizione,
+                  l.descrizione_locale AS lingua_descrizione_locale,
+                  ns.codice_interno AS stile_codice_interno
+                 FROM catalogo.note n
+                   LEFT JOIN config.note_stili ns ON ns.id = n.id_stile
+                   LEFT JOIN config.lingue l ON l.id = n.id_lingua;
+
+              COMMENT ON VIEW catalogo.vw_note
+                IS 'La proiezione di una nota di catalogo, una riga per nota di ogni partizione di catalogo.note, con la decodifica dello stile (config.note_stili: codice, descrizione, codice_interno) e della lingua (config.lingue). Non filtra: ci sono anche le note che non si stampano (nota_in_stampa = false); quali stampare lo sceglie chi legge, la stampa prende quelle con nota_in_stampa = true. Ha le stesse colonne, nello stesso ordine, di vendite.vw_note, acquisti.vw_note e magazzino.vw_note: una vista per ogni sede delle note, e la proiezione sta solo qui. security_invoker: si legge con i privilegi e le policy di chi la interroga. catalogo.vw_articoli_note e catalogo.vw_articoli_componenti_note la leggono per il loro nota_target_tipo. Si legge, non si scrive: le note si scrivono sul padre o sulla partizione.';
+              COMMENT ON COLUMN catalogo.vw_note.stile_id IS 'Lo stile della nota (config.note_stili.id).';
+              COMMENT ON COLUMN catalogo.vw_note.stile_codice IS 'Il codice dello stile della nota (config.note_stili).';
+              COMMENT ON COLUMN catalogo.vw_note.stile_descrizione IS 'La descrizione dello stile della nota (config.note_stili).';
+              COMMENT ON COLUMN catalogo.vw_note.lingua_id IS 'La lingua della nota (config.lingue.id).';
+              COMMENT ON COLUMN catalogo.vw_note.lingua_codice_iso IS 'Il codice ISO della lingua della nota (config.lingue).';
+              COMMENT ON COLUMN catalogo.vw_note.lingua_descrizione IS 'La descrizione della lingua della nota (config.lingue).';
+              COMMENT ON COLUMN catalogo.vw_note.lingua_descrizione_locale IS 'La descrizione della lingua nella lingua stessa (config.lingue).';
+              GRANT SELECT ON catalogo.vw_note TO zeroerp_app;
+
+              CREATE VIEW catalogo.vw_articoli_note AS
+               SELECT a.id AS articolo_id,
+                  a.codice AS articolo_codice,
+                  a.descrizione AS articolo_descrizione,
+                  n.nota_id,
+                  n.nota_target_tipo,
+                  n.nota_target_id,
+                  n.nota_target_riga_id,
+                  n.nota_anchor_tipo,
+                  n.nota_posizione,
+                  n.nota_seq,
+                  n.nota_testo,
+                  n.nota_testo_md,
+                  n.nota_in_stampa,
+                  n.nota_meta,
+                  n.nota_data_insert,
+                  n.nota_user_insert,
+                  n.nota_data_update,
+                  n.nota_user_update,
+                  n.stile_id,
+                  n.stile_codice,
+                  n.stile_descrizione,
+                  n.lingua_id,
+                  n.lingua_codice_iso,
+                  n.lingua_descrizione,
+                  n.lingua_descrizione_locale
+                 FROM catalogo.vw_note n
+                   JOIN catalogo.articoli a ON a.id = n.nota_target_id
+                WHERE n.nota_target_tipo::text = 'ARTICOLO'::text;
+
+              COMMENT ON VIEW catalogo.vw_articoli_note
+                IS 'Le note degli articoli, una riga per nota, col codice e la descrizione dell''articolo annotato e la decodifica dello stile e della lingua. Le colonne di nota vengono da catalogo.vw_note (nota_target_tipo ARTICOLO, la partizione catalogo.note_articoli). Non filtra: ci sono anche le note che non si stampano (nota_in_stampa = false). Si legge; le note si scrivono sulla partizione. nota_user_insert e nota_user_update sono text.';
+              COMMENT ON COLUMN catalogo.vw_articoli_note.articolo_id IS 'L''articolo annotato: lo stesso valore di nota_target_id.';
+              COMMENT ON COLUMN catalogo.vw_articoli_note.articolo_codice IS 'Il codice dell''articolo annotato.';
+              COMMENT ON COLUMN catalogo.vw_articoli_note.articolo_descrizione IS 'La descrizione dell''articolo annotato.';
+              GRANT SELECT ON catalogo.vw_articoli_note TO zeroerp_app;
+
+              CREATE VIEW catalogo.vw_articoli_componenti_note AS
+               SELECT ac.id AS articolo_componente_id,
+                  ac.prodotto_id,
+                  ap.codice AS prodotto_codice,
+                  ap.descrizione AS prodotto_descrizione,
+                  ac.componente_id,
+                  acmp.codice AS componente_codice,
+                  acmp.descrizione AS componente_descrizione,
+                  n.nota_id,
+                  n.nota_target_tipo,
+                  n.nota_target_id,
+                  n.nota_target_riga_id,
+                  n.nota_anchor_tipo,
+                  n.nota_posizione,
+                  n.nota_seq,
+                  n.nota_testo,
+                  n.nota_testo_md,
+                  n.nota_in_stampa,
+                  n.nota_meta,
+                  n.nota_data_insert,
+                  n.nota_user_insert,
+                  n.nota_data_update,
+                  n.nota_user_update,
+                  n.stile_id,
+                  n.stile_codice,
+                  n.stile_descrizione,
+                  n.lingua_id,
+                  n.lingua_codice_iso,
+                  n.lingua_descrizione,
+                  n.lingua_descrizione_locale
+                 FROM catalogo.vw_note n
+                   JOIN catalogo.articoli_componenti ac ON ac.id = n.nota_target_id
+                   LEFT JOIN catalogo.articoli ap ON ap.id = ac.prodotto_id
+                   LEFT JOIN catalogo.articoli acmp ON acmp.id = ac.componente_id
+                WHERE n.nota_target_tipo::text = 'ARTICOLO_COMPONENTE'::text;
+
+              COMMENT ON VIEW catalogo.vw_articoli_componenti_note
+                IS 'Le note dei legami di distinta, una riga per nota, col legame, i codici e le descrizioni di padre e componente e la decodifica dello stile e della lingua. Le colonne di nota vengono da catalogo.vw_note (nota_target_tipo ARTICOLO_COMPONENTE, la partizione catalogo.note_articoli_componenti). Non filtra: ci sono anche le note che non si stampano (nota_in_stampa = false). Si legge; le note si scrivono sulla partizione. nota_user_insert e nota_user_update sono text.';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_note.articolo_componente_id IS 'Il legame di distinta annotato: lo stesso valore di nota_target_id.';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_note.prodotto_id IS 'Il kit del legame annotato.';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_note.prodotto_codice IS 'Il codice del kit del legame annotato.';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_note.prodotto_descrizione IS 'La descrizione del kit del legame annotato.';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_note.componente_id IS 'Il componente del legame annotato.';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_note.componente_codice IS 'Il codice del componente del legame annotato.';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_note.componente_descrizione IS 'La descrizione del componente del legame annotato.';
+              GRANT SELECT ON catalogo.vw_articoli_componenti_note TO zeroerp_app;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP VIEW catalogo.vw_articoli_componenti_note;
+              DROP VIEW catalogo.vw_articoli_note;
+              DROP VIEW catalogo.vw_note;
+              DROP VIEW magazzino.vw_note;
+              DROP VIEW acquisti.vw_note;
+              DROP VIEW vendite.vw_note;
+
+              ALTER TABLE vendite.note RENAME COLUMN in_stampa TO visibile;
+              ALTER TABLE vendite.note ADD COLUMN solo_stampa boolean NOT NULL DEFAULT false;
+              COMMENT ON COLUMN vendite.note.visibile IS NULL;
+
+              ALTER TABLE acquisti.note RENAME COLUMN in_stampa TO visibile;
+              ALTER TABLE acquisti.note ADD COLUMN solo_stampa boolean NOT NULL DEFAULT false;
+              COMMENT ON COLUMN acquisti.note.visibile IS NULL;
+
+              ALTER TABLE magazzino.note RENAME COLUMN in_stampa TO visibile;
+              ALTER TABLE magazzino.note ADD COLUMN solo_stampa boolean NOT NULL DEFAULT false;
+              COMMENT ON COLUMN magazzino.note.visibile IS NULL;
+
+              ALTER TABLE catalogo.note RENAME COLUMN in_stampa TO visibile;
+              ALTER TABLE catalogo.note ADD COLUMN solo_stampa boolean NOT NULL DEFAULT false;
+              COMMENT ON COLUMN catalogo.note.visibile IS 'La nota si mostra.';
+              COMMENT ON COLUMN catalogo.note.solo_stampa IS 'La nota compare solo nella stampa, non a video.';
+              COMMENT ON COLUMN catalogo.note_articoli.visibile IS 'La nota si mostra.';
+              COMMENT ON COLUMN catalogo.note_articoli.solo_stampa IS 'La nota compare solo nella stampa, non a video.';
+              COMMENT ON COLUMN catalogo.note_articoli_componenti.visibile IS 'La nota si mostra.';
+              COMMENT ON COLUMN catalogo.note_articoli_componenti.solo_stampa IS 'La nota compare solo nella stampa, non a video.';
+
+              -- I NOT NULL portano il nome della colonna. Si rifanno dal padre, col nome
+              -- nuovo: una partizione puo' portare un nome suo (quelle agganciate dopo),
+              -- e un vincolo ereditato si rinomina solo se il nome e' lo stesso su tutto
+              -- l'albero. Tolto dal padre sparisce dalle partizioni; rimesso, lo
+              -- ereditano tutte col nome del padre.
+              ALTER TABLE vendite.note ALTER COLUMN visibile DROP NOT NULL;
+              ALTER TABLE vendite.note ADD CONSTRAINT note_visibile_not_null NOT NULL visibile;
+              ALTER TABLE acquisti.note ALTER COLUMN visibile DROP NOT NULL;
+              ALTER TABLE acquisti.note ADD CONSTRAINT note_visibile_not_null NOT NULL visibile;
+              ALTER TABLE magazzino.note ALTER COLUMN visibile DROP NOT NULL;
+              ALTER TABLE magazzino.note ADD CONSTRAINT note_visibile_not_null NOT NULL visibile;
+              ALTER TABLE catalogo.note ALTER COLUMN visibile DROP NOT NULL;
+              ALTER TABLE catalogo.note ADD CONSTRAINT note_visibile_not_null NOT NULL visibile;
+
+              CREATE VIEW vendite.vw_note WITH (security_invoker=true) AS
+               SELECT n.id AS nota_id,
+                  n.target_tipo AS nota_target_tipo,
+                  n.target_id AS nota_target_id,
+                  n.target_riga_id AS nota_target_riga_id,
+                  n.anchor_tipo AS nota_anchor_tipo,
+                  n.posizione AS nota_posizione,
+                  n.seq AS nota_seq,
+                  n.testo AS nota_testo,
+                  n.testo_md AS nota_testo_md,
+                  n.visibile AS nota_visibile,
+                  n.solo_stampa AS nota_solo_stampa,
+                  n.meta AS nota_meta,
+                  n.data_insert AS nota_data_insert,
+                  n.user_insert AS nota_user_insert,
+                  n.data_update AS nota_data_update,
+                  n.user_update AS nota_user_update,
+                  ns.id AS stile_id,
+                  ns.codice AS stile_codice,
+                  ns.descrizione AS stile_descrizione,
+                  l.id AS lingua_id,
+                  l.codice_iso AS lingua_codice_iso,
+                  l.descrizione AS lingua_descrizione,
+                  l.descrizione_locale AS lingua_descrizione_locale,
+                  ns.codice_interno AS stile_codice_interno
+                 FROM vendite.note n
+                   LEFT JOIN config.note_stili ns ON ns.id = n.id_stile
+                   LEFT JOIN config.lingue l ON l.id = n.id_lingua;
+
+              COMMENT ON VIEW vendite.vw_note
+                IS 'La proiezione di una nota di vendite, una riga per nota di ogni partizione di vendite.note, con la decodifica dello stile (config.note_stili: codice, descrizione, codice_interno) e della lingua (config.lingue). Non filtra: le note nascoste e quelle di sola stampa ci sono. Ha le stesse colonne, nello stesso ordine, di catalogo.vw_note, acquisti.vw_note, magazzino.vw_note: una vista per ogni sede delle note, e la proiezione sta solo qui. security_invoker: vendite.note e'' sotto RLS: la vista vede, per chi la interroga, le note che le policy della madre gli concedono. Si legge, non si scrive: le note si scrivono sul padre o sulla partizione.';
+              GRANT SELECT ON vendite.vw_note TO zeroerp_app;
+
+              CREATE VIEW acquisti.vw_note WITH (security_invoker=true) AS
+               SELECT n.id AS nota_id,
+                  n.target_tipo AS nota_target_tipo,
+                  n.target_id AS nota_target_id,
+                  n.target_riga_id AS nota_target_riga_id,
+                  n.anchor_tipo AS nota_anchor_tipo,
+                  n.posizione AS nota_posizione,
+                  n.seq AS nota_seq,
+                  n.testo AS nota_testo,
+                  n.testo_md AS nota_testo_md,
+                  n.visibile AS nota_visibile,
+                  n.solo_stampa AS nota_solo_stampa,
+                  n.meta AS nota_meta,
+                  n.data_insert AS nota_data_insert,
+                  n.user_insert AS nota_user_insert,
+                  n.data_update AS nota_data_update,
+                  n.user_update AS nota_user_update,
+                  ns.id AS stile_id,
+                  ns.codice AS stile_codice,
+                  ns.descrizione AS stile_descrizione,
+                  l.id AS lingua_id,
+                  l.codice_iso AS lingua_codice_iso,
+                  l.descrizione AS lingua_descrizione,
+                  l.descrizione_locale AS lingua_descrizione_locale,
+                  ns.codice_interno AS stile_codice_interno
+                 FROM acquisti.note n
+                   LEFT JOIN config.note_stili ns ON ns.id = n.id_stile
+                   LEFT JOIN config.lingue l ON l.id = n.id_lingua;
+
+              COMMENT ON VIEW acquisti.vw_note
+                IS 'La proiezione di una nota di acquisti, una riga per nota di ogni partizione di acquisti.note, con la decodifica dello stile (config.note_stili: codice, descrizione, codice_interno) e della lingua (config.lingue). Non filtra: le note nascoste e quelle di sola stampa ci sono. Ha le stesse colonne, nello stesso ordine, di catalogo.vw_note, vendite.vw_note, magazzino.vw_note: una vista per ogni sede delle note, e la proiezione sta solo qui. security_invoker: si legge con le policy di chi la interroga, quando la sede ne avra''. Si legge, non si scrive: le note si scrivono sul padre o sulla partizione.';
+              GRANT SELECT ON acquisti.vw_note TO zeroerp_app;
+
+              CREATE VIEW magazzino.vw_note WITH (security_invoker=true) AS
+               SELECT n.id AS nota_id,
+                  n.target_tipo AS nota_target_tipo,
+                  n.target_id AS nota_target_id,
+                  n.target_riga_id AS nota_target_riga_id,
+                  n.anchor_tipo AS nota_anchor_tipo,
+                  n.posizione AS nota_posizione,
+                  n.seq AS nota_seq,
+                  n.testo AS nota_testo,
+                  n.testo_md AS nota_testo_md,
+                  n.visibile AS nota_visibile,
+                  n.solo_stampa AS nota_solo_stampa,
+                  n.meta AS nota_meta,
+                  n.data_insert AS nota_data_insert,
+                  n.user_insert AS nota_user_insert,
+                  n.data_update AS nota_data_update,
+                  n.user_update AS nota_user_update,
+                  ns.id AS stile_id,
+                  ns.codice AS stile_codice,
+                  ns.descrizione AS stile_descrizione,
+                  l.id AS lingua_id,
+                  l.codice_iso AS lingua_codice_iso,
+                  l.descrizione AS lingua_descrizione,
+                  l.descrizione_locale AS lingua_descrizione_locale,
+                  ns.codice_interno AS stile_codice_interno
+                 FROM magazzino.note n
+                   LEFT JOIN config.note_stili ns ON ns.id = n.id_stile
+                   LEFT JOIN config.lingue l ON l.id = n.id_lingua;
+
+              COMMENT ON VIEW magazzino.vw_note
+                IS 'La proiezione di una nota di magazzino, una riga per nota di ogni partizione di magazzino.note, con la decodifica dello stile (config.note_stili: codice, descrizione, codice_interno) e della lingua (config.lingue). Non filtra: le note nascoste e quelle di sola stampa ci sono. Ha le stesse colonne, nello stesso ordine, di catalogo.vw_note, vendite.vw_note, acquisti.vw_note: una vista per ogni sede delle note, e la proiezione sta solo qui. security_invoker: magazzino.note e'' sotto RLS: la vista vede, per chi la interroga, le note che la policy della madre gli concede. Si legge, non si scrive: le note si scrivono sul padre o sulla partizione.';
+              GRANT SELECT ON magazzino.vw_note TO zeroerp_app;
+
+              CREATE VIEW catalogo.vw_note WITH (security_invoker=true) AS
+               SELECT n.id AS nota_id,
+                  n.target_tipo AS nota_target_tipo,
+                  n.target_id AS nota_target_id,
+                  n.target_riga_id AS nota_target_riga_id,
+                  n.anchor_tipo AS nota_anchor_tipo,
+                  n.posizione AS nota_posizione,
+                  n.seq AS nota_seq,
+                  n.testo AS nota_testo,
+                  n.testo_md AS nota_testo_md,
+                  n.visibile AS nota_visibile,
+                  n.solo_stampa AS nota_solo_stampa,
+                  n.meta AS nota_meta,
+                  n.data_insert AS nota_data_insert,
+                  n.user_insert AS nota_user_insert,
+                  n.data_update AS nota_data_update,
+                  n.user_update AS nota_user_update,
+                  ns.id AS stile_id,
+                  ns.codice AS stile_codice,
+                  ns.descrizione AS stile_descrizione,
+                  l.id AS lingua_id,
+                  l.codice_iso AS lingua_codice_iso,
+                  l.descrizione AS lingua_descrizione,
+                  l.descrizione_locale AS lingua_descrizione_locale,
+                  ns.codice_interno AS stile_codice_interno
+                 FROM catalogo.note n
+                   LEFT JOIN config.note_stili ns ON ns.id = n.id_stile
+                   LEFT JOIN config.lingue l ON l.id = n.id_lingua;
+
+              COMMENT ON VIEW catalogo.vw_note
+                IS 'La proiezione di una nota di catalogo, una riga per nota di ogni partizione di catalogo.note, con la decodifica dello stile (config.note_stili: codice, descrizione, codice_interno) e della lingua (config.lingue). Non filtra: le note nascoste e quelle di sola stampa ci sono. Ha le stesse colonne, nello stesso ordine, di vendite.vw_note, acquisti.vw_note e magazzino.vw_note: una vista per ogni sede delle note, e la proiezione sta solo qui. security_invoker: si legge con i privilegi e le policy di chi la interroga. catalogo.vw_articoli_note e catalogo.vw_articoli_componenti_note la leggono per il loro nota_target_tipo. Si legge, non si scrive: le note si scrivono sul padre o sulla partizione.';
+              COMMENT ON COLUMN catalogo.vw_note.stile_id IS 'Lo stile della nota (config.note_stili.id).';
+              COMMENT ON COLUMN catalogo.vw_note.stile_codice IS 'Il codice dello stile della nota (config.note_stili).';
+              COMMENT ON COLUMN catalogo.vw_note.stile_descrizione IS 'La descrizione dello stile della nota (config.note_stili).';
+              COMMENT ON COLUMN catalogo.vw_note.lingua_id IS 'La lingua della nota (config.lingue.id).';
+              COMMENT ON COLUMN catalogo.vw_note.lingua_codice_iso IS 'Il codice ISO della lingua della nota (config.lingue).';
+              COMMENT ON COLUMN catalogo.vw_note.lingua_descrizione IS 'La descrizione della lingua della nota (config.lingue).';
+              COMMENT ON COLUMN catalogo.vw_note.lingua_descrizione_locale IS 'La descrizione della lingua nella lingua stessa (config.lingue).';
+              GRANT SELECT ON catalogo.vw_note TO zeroerp_app;
+
+              CREATE VIEW catalogo.vw_articoli_note AS
+               SELECT a.id AS articolo_id,
+                  a.codice AS articolo_codice,
+                  a.descrizione AS articolo_descrizione,
+                  n.nota_id,
+                  n.nota_target_tipo,
+                  n.nota_target_id,
+                  n.nota_target_riga_id,
+                  n.nota_anchor_tipo,
+                  n.nota_posizione,
+                  n.nota_seq,
+                  n.nota_testo,
+                  n.nota_testo_md,
+                  n.nota_visibile,
+                  n.nota_solo_stampa,
+                  n.nota_meta,
+                  n.nota_data_insert,
+                  n.nota_user_insert,
+                  n.nota_data_update,
+                  n.nota_user_update,
+                  n.stile_id,
+                  n.stile_codice,
+                  n.stile_descrizione,
+                  n.lingua_id,
+                  n.lingua_codice_iso,
+                  n.lingua_descrizione,
+                  n.lingua_descrizione_locale
+                 FROM catalogo.vw_note n
+                   JOIN catalogo.articoli a ON a.id = n.nota_target_id
+                WHERE n.nota_target_tipo::text = 'ARTICOLO'::text;
+
+              COMMENT ON VIEW catalogo.vw_articoli_note
+                IS 'Le note degli articoli, una riga per nota, col codice e la descrizione dell''articolo annotato e la decodifica dello stile e della lingua. Le colonne di nota vengono da catalogo.vw_note (nota_target_tipo ARTICOLO, la partizione catalogo.note_articoli). Non filtra le note nascoste ne'' quelle di sola stampa. Si legge; le note si scrivono sulla partizione. nota_user_insert e nota_user_update sono text.';
+              COMMENT ON COLUMN catalogo.vw_articoli_note.articolo_id IS 'L''articolo annotato: lo stesso valore di nota_target_id.';
+              COMMENT ON COLUMN catalogo.vw_articoli_note.articolo_codice IS 'Il codice dell''articolo annotato.';
+              COMMENT ON COLUMN catalogo.vw_articoli_note.articolo_descrizione IS 'La descrizione dell''articolo annotato.';
+              GRANT SELECT ON catalogo.vw_articoli_note TO zeroerp_app;
+
+              CREATE VIEW catalogo.vw_articoli_componenti_note AS
+               SELECT ac.id AS articolo_componente_id,
+                  ac.prodotto_id,
+                  ap.codice AS prodotto_codice,
+                  ap.descrizione AS prodotto_descrizione,
+                  ac.componente_id,
+                  acmp.codice AS componente_codice,
+                  acmp.descrizione AS componente_descrizione,
+                  n.nota_id,
+                  n.nota_target_tipo,
+                  n.nota_target_id,
+                  n.nota_target_riga_id,
+                  n.nota_anchor_tipo,
+                  n.nota_posizione,
+                  n.nota_seq,
+                  n.nota_testo,
+                  n.nota_testo_md,
+                  n.nota_visibile,
+                  n.nota_solo_stampa,
+                  n.nota_meta,
+                  n.nota_data_insert,
+                  n.nota_user_insert,
+                  n.nota_data_update,
+                  n.nota_user_update,
+                  n.stile_id,
+                  n.stile_codice,
+                  n.stile_descrizione,
+                  n.lingua_id,
+                  n.lingua_codice_iso,
+                  n.lingua_descrizione,
+                  n.lingua_descrizione_locale
+                 FROM catalogo.vw_note n
+                   JOIN catalogo.articoli_componenti ac ON ac.id = n.nota_target_id
+                   LEFT JOIN catalogo.articoli ap ON ap.id = ac.prodotto_id
+                   LEFT JOIN catalogo.articoli acmp ON acmp.id = ac.componente_id
+                WHERE n.nota_target_tipo::text = 'ARTICOLO_COMPONENTE'::text;
+
+              COMMENT ON VIEW catalogo.vw_articoli_componenti_note
+                IS 'Le note dei legami di distinta, una riga per nota, col legame, i codici e le descrizioni di padre e componente e la decodifica dello stile e della lingua. Le colonne di nota vengono da catalogo.vw_note (nota_target_tipo ARTICOLO_COMPONENTE, la partizione catalogo.note_articoli_componenti). Non filtra le note nascoste ne'' quelle di sola stampa. Si legge; le note si scrivono sulla partizione. nota_user_insert e nota_user_update sono text.';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_note.articolo_componente_id IS 'Il legame di distinta annotato: lo stesso valore di nota_target_id.';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_note.prodotto_id IS 'Il kit del legame annotato.';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_note.prodotto_codice IS 'Il codice del kit del legame annotato.';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_note.prodotto_descrizione IS 'La descrizione del kit del legame annotato.';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_note.componente_id IS 'Il componente del legame annotato.';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_note.componente_codice IS 'Il codice del componente del legame annotato.';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_note.componente_descrizione IS 'La descrizione del componente del legame annotato.';
+              GRANT SELECT ON catalogo.vw_articoli_componenti_note TO zeroerp_app;

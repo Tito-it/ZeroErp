@@ -8,8 +8,9 @@
 -- pgTAP test FUNZIONALE RLS — satelliti di vendite.resi
 --   Slice 20260909-40..42, brief brief-db-perimetro-emittente-righe-documento.md
 --
--- Elenco test (plan 10):
---   1) struttura: i quattro satelliti hanno la loro policy
+-- Elenco test (plan 11):
+--   1) struttura: i cinque satelliti hanno la loro policy (note_resi dal
+--      2026-12-08)
 --   2) struttura: e la RLS ACCESA — non basta che la policy esista
 --   3) l'operatore A vede la riga del PROPRIO reso
 --   4) ⛔ e NON vede quella di B
@@ -20,6 +21,8 @@
 --         permissivo della propria testata)
 --   9) ⭐⭐ nessuna riga visibile la cui DDT_RIGA non lo e' — l'ALTRO genitore
 --  10) ⚠️ l'adattatore a DUE livelli (riga -> reso) risale davvero
+--  11) ⭐ le NOTE del reso (partizione note_resi): A vede quelle del suo, di
+--        testata e di riga, non quelle di B, dalla partizione e dal padre
 --
 -- ────────────────────────────────────────────────────────────────
 -- ⭐ IL TEST 9 E' LA RAGIONE PER CUI QUESTA FAMIGLIA VIENE DOPO IL DDT.
@@ -56,6 +59,9 @@
 --   per chiedere a una funzione se dice il vero.*
 -- rev 2026-10-25 (brief-db-pgtap-reso-costruito, giro D-4): le due bolle CONSEGNATE dal builder dbops.fn_pgtap_crea_ddt_senza_ordine, ciascuna sotto il contesto del suo mondo; della bolla non resta niente a mano.
 -- rev 2026-10-25 (brief-db-pgtap-reso-costruito): i due resi con la loro riga dal builder dbops.fn_pgtap_crea_reso, in bozza; restano scritte a mano la rinuncia e la riga d'intrusione del test 6, che sono il caso.
+-- rev 2026-12-08 (brief-db-righe-documento-posizione-descrizione-note, giro 1,
+--   D-RD-8): le note del reso hanno la loro partizione, vendite.note_resi
+--   (20261208-16), con la policy del solo operatore: test 1, 2 e 11.
 -- rev 2026-10-25 (brief-modello-documento-vendita §7, giro 5): le due bolle a CONSEGNATO con dbops.fn_pgtap_porta_a_stato (i passi col verbo, nel contesto dell'operatore di ciascun mondo), non piu' con UPDATE diretti dello stato che la porta ora rifiuta.
 -- ------------------------------------------------------------
 
@@ -63,7 +69,7 @@ BEGIN;
 
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(10);
+SELECT plan(11);
 
 -- ============================================================
 -- I due mondi, e per ciascuno: DDT consegnato -> reso -> riga -> rinuncia
@@ -133,6 +139,16 @@ SELECT rr.lato, r.id AS reso_id, r.emittente_fiscale_id
 INSERT INTO vendite.resi_righe_rinunce (resi_riga_id, qta)
 SELECT rr.resi_riga_id, 1 FROM _resi_righe rr;
 
+-- Due note per reso, una di testata e una di riga: servono al test 11.
+INSERT INTO vendite.note_resi
+    (target_tipo, target_id, target_riga_id, anchor_tipo, posizione, testo, id_stile)
+SELECT 'RESO_VENDITA', rr.reso_id,
+       CASE WHEN x.anchor = 'RIGA' THEN rr.resi_riga_id END,
+       x.anchor, x.posizione, 'Nota pgTAP RLS reso ' || rr.lato,
+       (SELECT s.id FROM config.note_stili s WHERE s.codice_interno = 'NORMALE')
+  FROM _resi_righe rr,
+       (VALUES ('DOCUMENTO', 'HEADER'), ('RIGA', 'AFTER')) AS x(anchor, posizione);
+
 -- ============================================================
 -- 1..2. La struttura: policy E armamento
 -- ============================================================
@@ -140,19 +156,19 @@ SELECT is(
     (SELECT count(*)::int FROM pg_policies
       WHERE schemaname = 'vendite'
         AND tablename IN ('resi_righe', 'resi_righe_accrediti',
-                          'resi_righe_riconsegne', 'resi_righe_rinunce')),
-    4,
-    '1. i quattro satelliti di resi hanno la loro policy'
+                          'resi_righe_riconsegne', 'resi_righe_rinunce', 'note_resi')),
+    5,
+    '1. i cinque satelliti di resi hanno la loro policy'
 );
 
 SELECT is(
     (SELECT count(*)::int FROM pg_class c
        JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'vendite'
       WHERE c.relname IN ('resi_righe', 'resi_righe_accrediti',
-                          'resi_righe_riconsegne', 'resi_righe_rinunce')
+                          'resi_righe_riconsegne', 'resi_righe_rinunce', 'note_resi')
         AND c.relrowsecurity),
-    4,
-    '2. e su tutti e quattro la RLS e'' ACCESA, non solo dichiarata'
+    5,
+    '2. e su tutti e cinque la RLS e'' ACCESA, non solo dichiarata'
 );
 
 -- ============================================================
@@ -162,6 +178,8 @@ ALTER TABLE vendite.resi                   FORCE ROW LEVEL SECURITY;
 ALTER TABLE vendite.resi_righe             FORCE ROW LEVEL SECURITY;
 ALTER TABLE vendite.resi_righe_rinunce     FORCE ROW LEVEL SECURITY;
 ALTER TABLE vendite.ddt_righe              FORCE ROW LEVEL SECURITY;
+ALTER TABLE vendite.note_resi              FORCE ROW LEVEL SECURITY;
+ALTER TABLE vendite.note                   FORCE ROW LEVEL SECURITY;
 
 DO $perimetro$
 DECLARE
@@ -180,6 +198,16 @@ BEGIN
     PERFORM set_config('pgtap.righe_a', v_n::text, true);
     SELECT count(*) INTO v_n FROM vendite.resi_righe r WHERE r.reso_id = v_b.reso_id;
     PERFORM set_config('pgtap.righe_b', v_n::text, true);
+
+    -- Le note del reso, dalla partizione e dal padre: A e poi B.
+    PERFORM set_config('pgtap.note',
+        (SELECT count(*) FROM vendite.note_resi n WHERE n.target_id = v_a.reso_id)::text || '/' ||
+        (SELECT count(*) FROM vendite.note_resi n WHERE n.target_id = v_b.reso_id)::text || ' ' ||
+        (SELECT count(*) FROM vendite.note n
+          WHERE n.target_tipo = 'RESO_VENDITA' AND n.target_id = v_a.reso_id)::text || '/' ||
+        (SELECT count(*) FROM vendite.note n
+          WHERE n.target_tipo = 'RESO_VENDITA' AND n.target_id = v_b.reso_id)::text,
+        true);
 
     -- Il secondo livello, su una riga vera.
     SELECT count(*) INTO v_n
@@ -236,6 +264,8 @@ BEGIN
 END
 $perimetro$;
 
+ALTER TABLE vendite.note                   NO FORCE ROW LEVEL SECURITY;
+ALTER TABLE vendite.note_resi              NO FORCE ROW LEVEL SECURITY;
 ALTER TABLE vendite.ddt_righe              NO FORCE ROW LEVEL SECURITY;
 ALTER TABLE vendite.resi_righe_rinunce     NO FORCE ROW LEVEL SECURITY;
 ALTER TABLE vendite.resi_righe             NO FORCE ROW LEVEL SECURITY;
@@ -264,6 +294,9 @@ SELECT is(current_setting('pgtap.orfane_ddt', true), '0',
 
 SELECT is(current_setting('pgtap.riga2', true), 'true/false',
           '10. l''adattatore a due livelli risale davvero: vero sulla riga di A, falso su quella di B');
+
+SELECT is(current_setting('pgtap.note', true), '2/0 2/0',
+          '11. le note del reso: A vede le due del suo (testata e riga), nessuna di B, dalla partizione e dal padre');
 
 SELECT * FROM finish();
 

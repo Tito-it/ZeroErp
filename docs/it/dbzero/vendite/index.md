@@ -67,6 +67,7 @@ search:
 - [note_offerte_commerciali](tabelle/note_offerte_commerciali.md) — (rev 2026-05-24)
 - [note_ordini](tabelle/note_ordini.md) — `vendite.note_ordini` gestisce **note testuali**.  Vedi documento principale [vendite.note](/dbzero/vendite/tabelle/note)
 - [note_preventivo](tabelle/note_preventivo.md) — `vendite.note_preventivo` gestisce **note testuali**.  Vedi documento principale [vendite.note](/dbzero/vendite/tabelle/note)
+- [note_resi](tabelle/note_resi.md)
 - [offerte_commerciali](tabelle/offerte_commerciali.md) — (rev 2026-05-24; ultima revisione 2026-10-26)
 - [offerte_commerciali_eccezioni](tabelle/offerte_commerciali_eccezioni.md) — > **Ultimo aggiornamento**: 31 ottobre 2026
 - [offerte_commerciali_eccezioni_componenti](tabelle/offerte_commerciali_eccezioni_componenti.md) — (rev 2026-05-26)

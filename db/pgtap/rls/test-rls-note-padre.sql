@@ -12,7 +12,7 @@
 -- Elenco test (plan 9):
 --   1) struttura: il padre porta le DUE vesti (operatore, cliente)
 --   2) struttura: e la RLS e' ACCESA sul padre e sulla partizione ATTIVITA
---   3) struttura: ora tutte e SETTE le partizioni hanno la loro policy
+--   3) struttura: ora TUTTE le partizioni hanno la loro policy
 --   4) ⭐ PRESIDIO: ogni confine di partizione del padre ha un ramo nello
 --        smistatore — un tipo nuovo senza ramo fa rosso QUI
 --   5) l'operatore A vede DAL PADRE la nota del proprio DDT
@@ -49,7 +49,8 @@
 --
 -- ⛔ LA FIXTURE COSTRUISCE DUE MONDI e una nota di DDT per ciascuno: e' la
 --   famiglia piu' economica da fabbricare, e il meccanismo del padre e' lo
---   stesso per tutte e sette — il test 4 copre le altre sei per struttura.
+--   stesso per tutte — il test 4 copre le altre per struttura (dal 2026-12-08
+--   sono otto: note_resi, brief-db-righe-documento-posizione-descrizione-note).
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -115,13 +116,18 @@ SELECT is(
     '2. e la RLS e'' ACCESA sul padre e sulla partizione delle attivita'' (ATTIVITA)'
 );
 
--- ⭐ Sette su sette: prima di questa slice `note_attivita_fatturabili` era
---   l'unica senza policy nemmeno sull'accesso diretto.
+-- ⭐ Tutte, contate sulle partizioni del padre e non con un numero: una
+--   partizione nuova (note_resi, 2026-12-08) entra nel conto da sola, e una
+--   senza policy lo fa diventare rosso. Prima di questa slice
+--   `note_attivita_fatturabili` era l'unica senza policy nemmeno
+--   sull'accesso diretto.
 SELECT is(
-    (SELECT count(DISTINCT p.tablename)::int FROM pg_policies p
-      WHERE p.schemaname = 'vendite' AND p.tablename LIKE 'note!_%' ESCAPE '!'),
-    7,
-    '3. tutte e sette le partizioni hanno la loro policy sull''accesso diretto'
+    (SELECT count(*)::int
+       FROM pg_inherits i
+      WHERE i.inhparent = 'vendite.note'::regclass
+        AND EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = i.inhrelid)),
+    (SELECT count(*)::int FROM pg_inherits i WHERE i.inhparent = 'vendite.note'::regclass),
+    '3. tutte le partizioni hanno la loro policy sull''accesso diretto'
 );
 
 -- ============================================================

@@ -27,7 +27,7 @@ SELECT pr.preventivo_id,
     pr.qta_operativa,
     pr.uom_operativa_id,
     pr.factor_to_base,
-    pr.ordine
+    pr.riga_nr
    FROM ((vendite.preventivi_righe pr
      JOIN vendite.preventivi p ON ((p.id = pr.preventivo_id)))
      LEFT JOIN config.nature_vendita nv ON ((nv.id = pr.natura_vendita_id)))

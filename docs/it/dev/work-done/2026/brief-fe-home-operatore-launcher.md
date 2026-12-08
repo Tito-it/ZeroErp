@@ -8,7 +8,7 @@
 > si completa in esercizio.
 >
 > **Origine**: voce **V11** di
-> [analisi-pratiche-valutazione-stato.md](../../work-in-progress/analisi-pratiche-valutazione-stato.md)
+> [analisi-pratiche-valutazione-stato.md](analisi-pratiche-valutazione-stato.md)
 > (Home operatore / launcher, modello menu AS/400). Le decisioni di design sono
 > state prese in sessione con l'owner il 2026-07-01 e **correggono** l'idea
 > originale della riga V11 (vedi §2.3).
@@ -235,4 +235,4 @@ con MieAttivitaPanel (estrazione in auth store rinviata: superficie condivisa
 col team, serve ok esplicito).
 
 *Brief vivo: a chiusura spostare in `work-done/` e aggiornare la riga V11 di
-[analisi-pratiche-valutazione-stato.md](../../work-in-progress/analisi-pratiche-valutazione-stato.md).*
+[analisi-pratiche-valutazione-stato.md](analisi-pratiche-valutazione-stato.md).*

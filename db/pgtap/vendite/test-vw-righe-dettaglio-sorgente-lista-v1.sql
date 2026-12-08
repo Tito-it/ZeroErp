@@ -71,8 +71,11 @@ SELECT is(
 -- ---- 5..7: le colonne dei consumatori ----------------------------------------
 -- ⭐ `columns_are` e non una serie di has_column: pinna l'insieme INTERO, cosi'
 --    anche una colonna in piu' o in meno e' un rosso che qualcuno deve leggere.
+-- rev 2026-12-08 (brief-db-righe-documento-posizione-descrizione-note, giro 1):
+--   la posizione della riga di preventivo e' riga_nr, come sulle altre righe;
+--   ordine e' ritirata (20261208-08).
 SELECT columns_are('vendite', 'vw_preventivi_righe_dettaglio', ARRAY[
-    'id', 'preventivo_id', 'ordine', 'attivo', 'articolo_id', 'articolo_codice',
+    'id', 'preventivo_id', 'riga_nr', 'attivo', 'articolo_id', 'articolo_codice',
     'articolo_descrizione', 'descrizione', 'quantita', 'qta_operativa',
     'factor_to_base', 'uom_operativa_id', 'uom_codice', 'prezzo_unitario',
     'sconto_percentuale', 'iva_id', 'iva_codice', 'iva_descrizione', 'iva_aliquota',

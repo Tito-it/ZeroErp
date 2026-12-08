@@ -24,7 +24,7 @@
 >
 > **Riferimento incrociato chiave**: questo dominio è il prerequisito dell'asse
 > `OFFERTA_QUADRO` descritto in
-> [analisi-pratiche-domini-anello3.md](../../work-in-progress/analisi-pratiche-domini-anello3.md)
+> [analisi-pratiche-domini-anello3.md](analisi-pratiche-domini-anello3.md)
 > §11.2 (ossatura pratica già predisposta, in attesa di questo dominio). Vedi §9.
 
 ---
@@ -151,7 +151,7 @@ In sintesi:
 ## 4. Riepilogo simmetria dei due assi
 
 Il modello commerciale di ZeroERP tiene **strutturalmente separati** due assi (coerente con
-[analisi-pratiche-domini-anello3.md](../../work-in-progress/analisi-pratiche-domini-anello3.md)
+[analisi-pratiche-domini-anello3.md](analisi-pratiche-domini-anello3.md)
 §11.0.1):
 
 | Asse                     | Sorgente            | Destinazione      | Snapshot                 | Natura riga ammessa                  |
@@ -458,7 +458,7 @@ separazione dei due assi ribadita in §2.1 e §4.
 
 ## 9. Riferimenti incrociati
 
-- [analisi-pratiche-domini-anello3.md](../../work-in-progress/analisi-pratiche-domini-anello3.md)
+- [analisi-pratiche-domini-anello3.md](analisi-pratiche-domini-anello3.md)
   — asse `OFFERTA_QUADRO` (§11.2, ossatura pratica in attesa di questo dominio); separazione
   dei due assi commerciali (§11.0.1); idempotenza cross-dominio (§6.9).
 - [`refactor-contratti-modalita.md`](refactor-contratti-modalita.md) — refactor

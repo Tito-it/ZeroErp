@@ -84,11 +84,9 @@ BEGIN
     --   successo che una colonna prezzo diventasse facoltativa
     --   (20260819-13 su vendite.ddt_righe_componenti).
     --
-    -- ⛔ Nel dettaglio va la DESCRIZIONE e non un numero di riga:
-    --   preventivi_righe NON HA riga_nr, e `ordine` e' una chiave
-    --   di ordinamento con default 0 — un messaggio che dicesse
-    --   «la riga 0» non aiuterebbe nessuno. L'id resta per chi
-    --   diagnostica.
+    -- Nel dettaglio e nella frase va la DESCRIZIONE della riga, che
+    --   l'operatore riconosce; l'id resta per chi diagnostica. La
+    --   prima riga e' quella che viene prima nel documento (riga_nr).
     --
     -- ⚠️ ORDER BY prima del LIMIT: senza, quale riga esca dipende
     --   dal piano del planner e il messaggio nominerebbe una riga
@@ -101,7 +99,7 @@ BEGIN
        AND pr.quantita > 0
        AND pr.prezzo_unitario IS NOT NULL
        AND pr.iva_id IS NULL
-     ORDER BY pr.ordine NULLS LAST, pr.id
+     ORDER BY pr.riga_nr, pr.id
      LIMIT 1;
 
     IF v_riga_id IS NOT NULL THEN
@@ -112,11 +110,9 @@ BEGIN
             'dettaglio',  jsonb_build_object(
                               'riga_id',     v_riga_id,
                               'descrizione', v_riga_des),
-            -- ⚠️ preventivi_righe non ha riga_nr e `ordine` ha default 0: nella
-            --   frase va la DESCRIZIONE, ed e' la stessa scelta gia' dichiarata
-            --   nel commento di trgfn_preventivi_guard_transizione.
+            -- La descrizione e' NOT NULL: nessun ripiego.
             'valori',     jsonb_build_array(COALESCE(v_numero, p_preventivo_id::text),
-                                            COALESCE(v_riga_des, 'senza descrizione')));
+                                            v_riga_des));
     END IF;
 
     -- MOTIVO 2 (rev 2026-09-24) — PREZZI NON AUTORIZZATI: un preventivo
@@ -171,7 +167,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_check_preventivo_emettibile(p_preventivo_id bigint)
-IS 'Single source dei motivi che impediscono l''EMISSIONE di un preventivo. Ritorna [] se emettibile, altrimenti array ORDINATO di {codice, reason, reason_key, dettaglio}. PURA: non solleva e non scrive. Consumatori: vendite.trgfn_preventivi_guard_transizione (solleva il codice del primo motivo) e script.fn_available_actions_preventivo (spegne il bottone ed espone la reason). ⭐ Oggi UN motivo: E_PREV_RIGA_IVA_MANCANTE, una riga attiva con quantita e prezzo ma senza aliquota. Chiude un difetto silenzioso gemello di quelli sanati sul DDT (2026-08-28) e sull''ordine (2026-08-29): fn_ricalcola_riepilogo_iva_preventivo aggrega le righe attive con quantita > 0 e calcola l''imposta con COALESCE(fn_get_aliquota_iva(iva_id, stato), 0), quindi una riga senza aliquota finisce in vendite.preventivi_riepiloghi_iva con imponibile pieno e imposta zero. ⭐ IL PREDICATO E'' COPIATO DAL CONSUMATORE (attivo IS TRUE AND quantita > 0): il vincolo deve avere lo stesso perimetro di cio'' che protegge. ⚠️ E NON e'' una copia della gemella sugli ordini, perche'' i due documenti divergono su tre punti strutturali: preventivi_righe non ha riga_nr (nel messaggio va la DESCRIZIONE, non «la riga 0» che darebbe la colonna `ordine`), quantita e'' nullable e senza CHECK di positivita'' (sugli ordini c''e'' chk_ordini_v_r_qta_pos, quindi li'' il filtro sarebbe ridondante), attivo e'' nullable (su ordini_righe e'' NOT NULL). ⛔ NON contiene il motivo «documento senza righe»: quello vive nella porta vendite.fn_cambia_stato_preventivo ed e'' un''asimmetria gia'' dichiarata, non una regola dell''emissione. Piano: brief-db-be-iva-risolutore-e-regime-cliente, I9. ⭐ rev 2026-09-24: + MOTIVO 2, i prezzi non autorizzati (E_DOC_PREZZO_PENDENTE, E_DOC_PREZZO_RIFIUTATO) su righe e componenti BoM attivi, dal building block script.fn_check_prezzi_autorizzati: il predicato sta li'''', qui si decide solo che l''''emissione lo chiede. Sommati dopo il motivo dell''''aliquota. Brief: brief-db-preventivi-congelamento-pricing (D-1, D-2). rev 2026-10-11: + MOTIVO 3, E_INDIRIZZO_DOC_NON_DEL_CLIENTE (reason INDIRIZZO_NON_DEL_CLIENTE, reason_key common.azione_reason.indirizzo_non_del_cliente) da script.fn_check_indirizzi_documento_cliente(''PREVENTIVO'', id): un indirizzo d''anagrafica del cliente di prima, o di un''altra fornitura, ferma l''emissione. Dopo i prezzi. Brief: brief-db-indirizzi-documento-seguono-il-cliente (D-3). ⭐ rev 2026-10-31 (20261031-67, brief-db-scadenza-preventivi §8.7, E-4 di Tid): + MOTIVO 4, E_PREV_EMISSIONE_VALIDITA_SCADUTA (reason VALIDITA_SCADUTA, reason_key vendite.preventivi.azione_reason.validita_scaduta, dettaglio {campo validita_al, validita_al}, valori numero e data): la validita'' e'' gia'' finita (validita_al < script.fn_data_operativa(), lo stesso confronto dell''accettazione e del job delle scadenze; NULL non scade). DATO_ERRATO: in bozza la data si corregge. La data si legge per id anche dal guard BEFORE ROW: sotto la porta il passaggio a EMESSO e'' un UPDATE della sola colonna di stato (script.fn_doc_scrivi_stato).';
+IS 'I motivi che impediscono l''EMISSIONE di un preventivo: [] se emettibile, altrimenti un array ORDINATO di {codice, reason, reason_key, dettaglio, valori}. PURA: non solleva e non scrive. La leggono vendite.trgfn_preventivi_guard_transizione (solleva il codice del primo motivo) e script.fn_available_actions_preventivo (spegne il bottone ed espone la reason). I motivi, in quest''ordine: 1) E_PREV_RIGA_IVA_MANCANTE, una riga attiva con quantita e prezzo ma senza aliquota (lo stesso perimetro di fn_ricalcola_riepilogo_iva_preventivo, che altrimenti la sommerebbe con imposta zero); la riga nominata e'' la prima nel documento (riga_nr), e la frase dice la sua descrizione; 2) i prezzi non autorizzati (E_DOC_PREZZO_PENDENTE, E_DOC_PREZZO_RIFIUTATO) su righe e componenti attivi, da script.fn_check_prezzi_autorizzati; 3) E_INDIRIZZO_DOC_NON_DEL_CLIENTE, da script.fn_check_indirizzi_documento_cliente(''PREVENTIVO'', id); 4) E_PREV_EMISSIONE_VALIDITA_SCADUTA, la validita'' gia'' finita (validita_al < script.fn_data_operativa(); NULL non scade). Il documento senza righe non e'' un motivo dell''emissione: lo ferma la porta vendite.fn_cambia_stato_preventivo.';
 ```
 
 </div>

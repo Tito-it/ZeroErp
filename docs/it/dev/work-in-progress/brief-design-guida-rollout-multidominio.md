@@ -1,6 +1,6 @@
 # Brief Design — GUIDA roll-out multi-dominio (OFFERTA / ORDINE / CONTRATTO)
 
-> **Tipo**: brief di design autorevole (modello + sequenza + decisioni → poi brief DB per dominio) · **Data**: 2026-07-07
+> **Tipo**: brief di design autorevole (modello + sequenza + decisioni → poi brief DB per dominio) · **Data**: 2026-07-07 (rev. 2026-12-08: il documento padre è ora gestione-pratiche-come-procedere)
 > ⚠️ **Allineamento al modello della provenienza (2026-11-08).** Dove questo documento descrive la sorgente
 > della pratica come `(sorgente_tipo_id, sorgente_uid)` testuale, con la chiave nativa castata a testo e il
 > `key_selector` passato come letterale al trigger del reconcile, oggi vale il modello unico di
@@ -16,12 +16,13 @@
 > [brief-db-guida-avanza-esito-proiettato](../work-done/2026/brief-db-guida-avanza-esito-proiettato.md)). Questo brief
 > pianifica l'estensione del meccanismo a OFFERTA, ORDINE, CONTRATTO.
 >
-> **Documento padre**: [analisi-pratiche-valutazione-stato](analisi-pratiche-valutazione-stato.md) — è il
-> documento *padre* da cui derivano i brief della Gestione Pratiche (voce **V10** §4, processo §6 «come
-> nascono i brief»). Questo brief è un **figlio** della voce V10 e ne va aggiornata la riga a chiusura.
+> **Documento padre** (dal 2026-12-08): [gestione-pratiche-come-procedere](gestione-pratiche-come-procedere.md),
+> unico documento vivo del dominio pratiche; a chiusura si aggiorna lì la sua riga (§4.1). Il padre originale,
+> [analisi-pratiche-valutazione-stato](../work-done/2026/analisi-pratiche-valutazione-stato.md) (voce **V10** §4), è
+> archiviato: la gerarchia qui sotto è quella della nascita del brief.
 >
 > **Gerarchia dei documenti** (dalla radice a qui):
-> 1. [analisi-pratiche-valutazione-stato](analisi-pratiche-valutazione-stato.md) — **padre** (V10 §4;
+> 1. [analisi-pratiche-valutazione-stato](../work-done/2026/analisi-pratiche-valutazione-stato.md) — **padre** (V10 §4;
 >    Problema 1 §2.1 + radice §2.4 «due macchine a stati»).
 > 2. [brief-design-proiezione-stato-dominio](../work-done/2026/brief-design-proiezione-stato-dominio.md) — design MOSTRA/GUIDA
 >    (§6 le due direzioni · §8 deliverable · **D4** GUIDA).
@@ -35,7 +36,7 @@
 > perno di questo brief.
 >
 > **Correlati**: [brief-design-proiezione-stato-dominio](../work-done/2026/brief-design-proiezione-stato-dominio.md) (padre
-> MOSTRA/GUIDA), [analisi-pratiche-valutazione-stato](analisi-pratiche-valutazione-stato.md) (V10 + Problema 2
+> MOSTRA/GUIDA), [analisi-pratiche-valutazione-stato](../work-done/2026/analisi-pratiche-valutazione-stato.md) (V10 + Problema 2
 > «variazione per azienda»), [brief-design-workflow-definizioni-versionate](../work-done/2026/brief-design-workflow-definizioni-versionate.md)
 > (edizioni versionate — lo strumento con cui si *definiscono* le pratiche), il cantiere editor
 > [brief-fe-fase3-editor-definizioni-workflow](../work-done/2026/brief-fe-fase3-editor-definizioni-workflow.md).
@@ -333,5 +334,6 @@ Chiusa invece senza lavoro la voce (a) del padre: gli indici a espressione `uid:
 ordini e contratti non servono più, perché i lettori cercano sulle chiavi native
 (`20261005-23`, lotto P di `brief-db-sorgente-documento-e-riga`).
 
-*Brief vivo: a chiusura per dominio, aggiornare la tabella §2 e la riga V10 di
-[analisi-pratiche-valutazione-stato](analisi-pratiche-valutazione-stato.md).*
+*Brief vivo: a chiusura per dominio, aggiornare la tabella §2 e la riga di questo brief in
+[gestione-pratiche-come-procedere](gestione-pratiche-come-procedere.md) §4.1 (valutazione-stato è archiviata dal
+2026-12-08).*

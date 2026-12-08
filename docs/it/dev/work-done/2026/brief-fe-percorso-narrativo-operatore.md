@@ -22,7 +22,7 @@
 > stantii "B5 arriverà" aggiornati, check verde via `--app-success-color`.
 >
 > **Origine**: voce **V1** di
-> [analisi-pratiche-valutazione-stato.md](../../work-in-progress/analisi-pratiche-valutazione-stato.md)
+> [analisi-pratiche-valutazione-stato.md](analisi-pratiche-valutazione-stato.md)
 > (Problema 1 — comprensibilità operatore), con **misura** delle superfici FE reali
 > fatta il 2026-07-01. Principio guida ereditato da
 > [analisi-uniformita-pratica-preventivi.md](analisi-uniformita-pratica-preventivi.md):
@@ -382,7 +382,7 @@ nessuno stato-macchina, nessun ramo morto a video.
 
 Validazione **E2E su un tipo pratica PREVENTIVI** (coda → percorso → drawer → completamento
 con esito) prima di estendere ad altri tipi. A chiusura: aggiornare lo stato in testa e la
-riga V1 di [analisi-pratiche-valutazione-stato.md](../../work-in-progress/analisi-pratiche-valutazione-stato.md).
+riga V1 di [analisi-pratiche-valutazione-stato.md](analisi-pratiche-valutazione-stato.md).
 
 **Sequenza consigliata**: P0.1 → Fase 1 (valore subito, rischio basso) → P0.3 → Fase 2 →
 P0.2/P0.4 → Fase 3. Le fasi 1 e 2 sono indipendenti: parallelizzabili se P0.1 è pronto.
@@ -427,4 +427,4 @@ ADMIN. Rivalutare un permesso dedicato solo se serve granularità futura.
 ---
 
 *Brief vivo: aggiornare lo stato in testa e la riga V1 di
-[analisi-pratiche-valutazione-stato.md](../../work-in-progress/analisi-pratiche-valutazione-stato.md) a chiusura.*
+[analisi-pratiche-valutazione-stato.md](analisi-pratiche-valutazione-stato.md) a chiusura.*

@@ -9,6 +9,9 @@
 -- ChangeSet: 20261103-47 (la check), -48 (il gate di emissione); seed della
 --   causale TRASPORTO e di ONERE_TRASPORTO (giro 2, §10.1)
 -- Brief: brief-db-addebito-trasporto-ordine §10.2, T-3 bis
+-- rev 2026-12-08 (brief-db-righe-documento-posizione-descrizione-note, giro 1):
+--   riga_nr lo assegna il database, in coda (D-RD-26): la fixture non lo
+--   passa piu', e il motivo si confronta col numero che la riga ha davvero.
 -- ------------------------------------------------------------
 -- Indice test (plan 8):
 --   1) il codice e' a catalogo, con la sua classe
@@ -64,8 +67,8 @@ BEGIN
      SET modalita_addebito_trasporto_id = (SELECT ma.id FROM config.modalita_addebito_trasporto ma
                                             WHERE ma.codice_interno = p_modalita)
    WHERE id = v_ddt;
-  INSERT INTO vendite.ddt_righe (ddt_id, riga_nr, articolo_id, descrizione, qta_operativa, prezzo_unitario, iva_id)
-  VALUES (v_ddt, 9, p_onere, 'Fixture pgTAP: onere', 1, 15,
+  INSERT INTO vendite.ddt_righe (ddt_id, articolo_id, descrizione, qta_operativa, prezzo_unitario, iva_id)
+  VALUES (v_ddt, p_onere, 'Fixture pgTAP: onere', 1, 15,
           (SELECT i.id FROM config.iva i WHERE i.attivo ORDER BY i.id LIMIT 1));
   RETURN v_ddt;
 END $$;
@@ -92,7 +95,9 @@ SELECT is(
   (SELECT (m ->> 'codice') || '|' || (m -> 'dettaglio' ->> 'riga_nr') || '|' || (m -> 'dettaglio' ->> 'modalita')
      FROM jsonb_array_elements(pg_temp.motivi((SELECT id FROM _ass))) m
     WHERE m ->> 'codice' = 'E_DDT_TRASPORTO_NON_DOVUTO'),
-  'E_DDT_TRASPORTO_NON_DOVUTO|9|ASSEGNATO',
+  (SELECT 'E_DDT_TRASPORTO_NON_DOVUTO|' || r.riga_nr || '|ASSEGNATO'
+     FROM vendite.ddt_righe r
+    WHERE r.ddt_id = (SELECT id FROM _ass) AND r.articolo_id = (SELECT trasporto FROM _a)),
   '2) porto assegnato + onere di trasporto: il motivo, col numero di riga e la modalita''');
 
 SELECT is(

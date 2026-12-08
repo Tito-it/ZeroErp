@@ -15,7 +15,7 @@
 > handler `vendita.push_preventivo` BE+FE).
 >
 > **Sorgente**: Brief Fase B — Pratica PREVENTIVI (questo turno) +
-> [analisi-pratiche-domini-anello3.md](../../work-in-progress/analisi-pratiche-domini-anello3.md) §11 +
+> [analisi-pratiche-domini-anello3.md](analisi-pratiche-domini-anello3.md) §11 +
 > [gestione-pratiche-v2.md](gestione-pratiche-v2.md) +
 > [sviluppo-push-singolo-preventivo.md](sviluppo-push-singolo-preventivo.md)
 >

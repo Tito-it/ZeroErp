@@ -15,8 +15,7 @@
 | testo_md | text | YES |  |
 | id_stile | bigint | NO |  |
 | id_lingua | bigint | YES |  |
-| visibile | boolean | NO | true |
-| solo_stampa | boolean | NO | false |
+| in_stampa | boolean | NO | true |
 | meta | jsonb | NO | '{}'::jsonb |
 | data_insert | timestamp with time zone | NO | now() |
 | user_insert | text | NO | CURRENT_USER |

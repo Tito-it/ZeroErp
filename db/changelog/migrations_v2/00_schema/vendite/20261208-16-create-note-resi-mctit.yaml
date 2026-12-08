@@ -1,0 +1,113 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vendite.note_resi: le note del reso, partizione di vendite.note
+#   Brief: brief-db-righe-documento-posizione-descrizione-note, giro 1
+#   (D-RD-8, Q-RD-1; C6 del §10.2; Tid 2026-12-07).
+#
+# -- PERCHE' -----------------------------------------------------
+#   Le note di riga viaggiano con la riga da un documento all'altro, e il reso
+#   e' uno dei documenti della catena (DDT -> reso -> DDT di riconsegna). Era
+#   l'unico documento di vendita senza partizione di note.
+#
+# -- CHE COSA FA -------------------------------------------------
+#   La forma e' quella di vendite.note_ddt, letta dal catalogo di dbdev il
+#   2026-12-08 (il reso e', come il DDT, un documento del solo operatore):
+#   - la partizione FOR VALUES IN ('RESO_VENDITA'), il codice che
+#     config.tipi_entita ha gia' (seed di 80_data, nato il 2026-10-19) e che la
+#     FK del padre verso tipi_entita pretende per ogni nota. Nessuna
+#     preCondition sul seed: in CI 80_data arriva dopo, e la partizione nasce
+#     vuota (linee-guida-sql §11.4);
+#   - le FK forti verso la testata (vendite.resi) e la riga
+#     (vendite.resi_righe), ON DELETE CASCADE come le sorelle;
+#   - il CHECK dell'ancora (DOCUMENTO: HEADER/FOOTER/SEZIONE senza riga; RIGA:
+#     BEFORE/AFTER con la riga) e l'indice del rendering;
+#   - la RLS accesa e la policy dell'operatore sul perimetro dell'emittente
+#     del reso (script.fn_resolve_emittente_fiscale_id, modo reso). Nessuna
+#     policy del cliente: Q-RD-1 (a), le note del reso le legge solo
+#     l'operatore, come quelle del DDT;
+#   - il trigger di validazione delle note (script.trgfn_note_validate_generic),
+#     montato come sulle sorelle.
+#   Audit, tx_id, chiave che il padre non ha e attivo della riga li monta il
+#   framework delle automazioni (ci_apply), come sulle altre partizioni.
+#   Il ramo dello smistatore del padre (script.fn_scope_note_ef_perimetro)
+#   e' in 20261208-17: fino a li' le note del reso dal padre non si vedono
+#   (ELSE false), mai il contrario.
+# La rollback toglie la partizione.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/vendite/20261208-16-create-note-resi-mctit.yaml
+
+  - changeSet:
+      id: 20261208-16-create-note-resi
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.note_resi: partizione di vendite.note per RESO_VENDITA, con FK, ancora, RLS dell'operatore e
+        validazione come note_ddt. Brief: brief-db-righe-documento-posizione-descrizione-note, giro 1 (D-RD-8).
+      preConditions:
+        - onFail: HALT
+        - and:
+            - tableExists:
+                { schemaName: vendite, tableName: resi_righe }
+            - not:
+                - tableExists:
+                    { schemaName: vendite, tableName: note_resi }
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE TABLE vendite.note_resi
+                PARTITION OF vendite.note
+                FOR VALUES IN ('RESO_VENDITA');
+
+              ALTER TABLE vendite.note_resi
+                ADD CONSTRAINT fk_resi_note_testata
+                    FOREIGN KEY (target_id) REFERENCES vendite.resi(id)
+                    ON UPDATE CASCADE ON DELETE CASCADE,
+                ADD CONSTRAINT fk_resi_note_riga
+                    FOREIGN KEY (target_riga_id) REFERENCES vendite.resi_righe(id)
+                    ON UPDATE CASCADE ON DELETE CASCADE,
+                ADD CONSTRAINT chk_resi_note_anchor
+                    CHECK ((anchor_tipo = 'DOCUMENTO' AND target_riga_id IS NULL
+                            AND posizione IN ('HEADER', 'FOOTER', 'SEZIONE'))
+                        OR (anchor_tipo = 'RIGA' AND target_riga_id IS NOT NULL
+                            AND posizione IN ('BEFORE', 'AFTER')));
+
+              CREATE INDEX ix_resi_note_render
+                ON vendite.note_resi USING btree (target_id, anchor_tipo, target_riga_id, posizione, seq);
+
+              ALTER TABLE vendite.note_resi ENABLE ROW LEVEL SECURITY;
+
+              CREATE POLICY rls_note_resi_ef_whitelist ON vendite.note_resi
+                AS PERMISSIVE FOR ALL TO public
+                USING ((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('vendite.note_resi.rls_note_resi_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('reso'::text, target_id)))
+                WITH CHECK ((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('vendite.note_resi.rls_note_resi_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('reso'::text, target_id)));
+
+              COMMENT ON POLICY rls_note_resi_ef_whitelist ON vendite.note_resi IS
+                'Veste OPERATORE, lettura e scrittura: la nota del reso sta nel perimetro se l''emittente del reso (script.fn_resolve_emittente_fiscale_id, modo reso) e'' fra gli emittenti dell''utente di sessione. Il cliente non legge le note del reso.';
+
+              GRANT SELECT, INSERT, UPDATE, DELETE ON vendite.note_resi TO zeroerp_app;
+
+              CREATE TRIGGER trg_note_resi_validate_ins_upd
+                BEFORE INSERT OR UPDATE ON vendite.note_resi
+                FOR EACH ROW EXECUTE FUNCTION script.trgfn_note_validate_generic('vendite.resi_righe', 'reso_id');
+
+              COMMENT ON TABLE vendite.note_resi IS
+                'Le note del reso di vendita: partizione di vendite.note per RESO_VENDITA. Ancora DOCUMENTO (testata: HEADER, FOOTER, SEZIONE) o RIGA (prima o dopo una riga del reso: BEFORE, AFTER), con FK forti verso vendite.resi e vendite.resi_righe. Le legge e le scrive solo l''operatore, nel perimetro dell''emittente del reso.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TABLE vendite.note_resi;

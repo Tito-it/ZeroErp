@@ -20,6 +20,19 @@
 > (sorgente, chiave, verbo) resta valido; il meccanismo è nella guida
 > [Sorgente polimorfa](../../guide/sorgente-polimorfa.md).
 >
+> ⚠️ **Stato al 2026-12-08 — tre brief chiusi a ottobre e novembre che il riallineamento del 06-12 non
+> registrava.** Il [registro non conosce i consumatori](../work-done/2026/brief-db-magazzino-registro-anello-interno.md)
+> (chiuso il 2026-10-04): la registrazione di bolla e reso sta in `vendite` (`vendite.fn_posta_ddt`,
+> `vendite.fn_posta_reso`), e `magazzino` non nomina più chi lo usa. [Tutte le scritture dal
+> verbo](../work-done/2026/brief-db-magazzino-tutte-le-scritture-dal-verbo.md) (archiviato il 2026-11-23): anche
+> le anagrafiche (magazzini, ubicazioni, lotti, asset) e i documenti interni si scrivono solo dai verbi, e le
+> tabelle sono in sola lettura per l'app (§5). [Il lotto è
+> dell'azienda](../work-done/2026/brief-db-magazzino-lotto-dell-azienda.md) (chiuso il 2026-11-22): **revoca**
+> due righe di qui, l'unicità del lotto per articolo (§7-quater) e il lotto fuori dal perimetro (§7-sexies).
+> Le sezioni toccate portano un ⚠️; lo stato è in §9, «Realizzato — aggiornamento al 2026-12-08». La
+> revisione dello schema ha deciso, ma al 2026-12-08 non ha ancora scritto un changeSet: il giro 1+2 aspetta
+> il via di Tid.
+>
 > ⚠️ **Stato al 2026-12-06 — la revisione dello schema cambia tre decisioni di qui.**
 > I Lotti 3 e 3-bis sono **costruiti** (DB 28/29-09, BE/FE 13-10, brief chiusi il 14-10; collaudo a
 > video di Tid, [collaudo](collaudo-in-app-magazzino.md) Parte II): restano i lotti 4 (acquisti), 5
@@ -51,7 +64,7 @@
 >
 > ✅ **2026-09-14 — le decisioni che questo documento PRESUPPONE sono prese**
 > (D-1, D-4, D-6, D-7, D-8 dell'[analisi aggancio
-> §8-quater](analisi-db-magazzino-aggancio-documento-e-produzione.md), Tid).
+> §8-quater](../work-done/2026/analisi-db-magazzino-aggancio-documento-e-produzione.md), Tid).
 > ⚠️ **La D-6 rovescia una riga di §6** — *«resta tutto nullable»* — ed è
 > corretta lì, con la ragione. Il primo pezzo eseguibile è
 > [brief-db-magazzino-lotto-1-terreno-vuoto.md](../work-done/2026/brief-db-magazzino-lotto-1-terreno-vuoto.md):
@@ -67,7 +80,7 @@
 > della quantità, chi lo scrive, come non scriverlo due volte, e come si rilegge.
 > ⛔ **Non** è qui la scelta di *come un movimento dichiara la propria origine*:
 > quella è la D-1 dell'[analisi
-> aggancio](analisi-db-magazzino-aggancio-documento-e-produzione.md), e questo
+> aggancio](../work-done/2026/analisi-db-magazzino-aggancio-documento-e-produzione.md), e questo
 > documento la **presuppone** senza deciderla.
 
 ---
@@ -322,6 +335,11 @@ previsto.
 > `fn_posta_rettifica`, che nella prima riga chiamano `script.fn_guard_azione`
 > su `registra_magazzino`. Il perimetro RLS di `magazzino` esiste dal 15-09
 > (`20260915-16`). La sezione resta come il **perché** di §5-bis.
+> ⚠️ *2026-12-08*: oggi la primitiva la chiamano i tre verbi dei documenti interni (`fn_posta_inventario`,
+> `fn_posta_rettifica`, `fn_posta_trasferimento`), la utility di storno `magazzino.fn_storna_movimenti_sorgente`
+> e, da `vendite`, `vendite.fn_posta_ddt` e `vendite.fn_posta_reso` (spostate lì il 2026-10-01: il registro
+> non nomina i suoi consumatori). Dal 2026-11-23 anche anagrafiche e documenti interni si scrivono solo dai
+> verbi ([tutte le scritture dal verbo](../work-done/2026/brief-db-magazzino-tutte-le-scritture-dal-verbo.md)).
 
 ⚠️ **`magazzino.movimenti` non è scritto da nessuna parte.** Verificato: lo schema
 ha **due** funzioni in tutto — `fn_get_magazzino_note` (ritirata il 2026-11-12) e `trgfn_magazzini_normalize`
@@ -538,7 +556,7 @@ credendo di completarlo.
 > risposta completa è questa sezione.
 >
 > ⚠️ **È una proposta, non una decisione presa.** La **D-4** resta di Tid ed è registrata
-> nell'[analisi aggancio §8](analisi-db-magazzino-aggancio-documento-e-produzione.md): qui c'è la terza delle sue tre forme, scritta per intero perché sia scegliibile.
+> nell'[analisi aggancio §8](../work-done/2026/analisi-db-magazzino-aggancio-documento-e-produzione.md): qui c'è la terza delle sue tre forme, scritta per intero perché sia scegliibile.
 
 ### Il difetto non è che l'indice sia sbagliato: è che risponde a un'altra domanda
 
@@ -629,7 +647,7 @@ parziale è **un record per tranche**, e due riprese sono due record. Va nel
 non parziale — e va scritto `NULLS NOT DISTINCT`, perché `asset_id`, `lotto_id` e
 `ubicazione_id` restano nullable e due NULL in un indice unico sono **distinti**:
 senza quella clausola l'anti-doppio non scatterebbe proprio sui movimenti senza
-lotto né seriale, cioè i più comuni (è la trappola dell'[analisi aggancio §5](analisi-db-magazzino-aggancio-documento-e-produzione.md)).
+lotto né seriale, cioè i più comuni (è la trappola dell'[analisi aggancio §5](../work-done/2026/analisi-db-magazzino-aggancio-documento-e-produzione.md)).
 ✅ **Affinamento confermato da Tid il 2026-09-15 (D-L1-c)** — e da allora la
 riga «Colonna nuova: `operazione_verbo`» della tabella sopra **non vale più**: il «verbo» è
 **la causale stessa** — `TRASF_OUT`/`TRASF_IN` distinguono già le due righe
@@ -664,7 +682,7 @@ me stesso: una riga letta dalla macchina non è struttura finché non sta nel se
 ~~⚠️ **Perché resta tutto nullable, e non è pigrizia.** Ci saranno movimenti senza
 un'operazione a monte (una correzione a mano, un caso nuovo). Con le colonne
 obbligatorie, chi non ha una sorgente **se la inventa** — ed è esattamente il modo
-in cui il riferimento libero senza catalogo si sporca il primo giorno ([analisi aggancio §2](analisi-db-magazzino-aggancio-documento-e-produzione.md)). Chi ha una sorgente
+in cui il riferimento libero senza catalogo si sporca il primo giorno ([analisi aggancio §2](../work-done/2026/analisi-db-magazzino-aggancio-documento-e-produzione.md)). Chi ha una sorgente
 è protetto; chi non ce l'ha passa, e **si vede** che non ce l'ha.~~
 
 🔴 **ROVESCIATO il 2026-09-14 — D-6 (Tid): la sorgente sul ledger è `NOT NULL`.**
@@ -685,7 +703,7 @@ storno è impedito ovunque (§7-quinquies); e la riga «correzione a mano, sorge
 vuota» della tabella qui sotto **non esiste più**: è una rettifica.
 ⚠️ Su **`movimenti_attesi`** la sorgente resta nullable: il blocco manuale non ha
 un documento per definizione (§7-bis). Verbale completo: [analisi aggancio
-§8-quater](analisi-db-magazzino-aggancio-documento-e-produzione.md).
+§8-quater](../work-done/2026/analisi-db-magazzino-aggancio-documento-e-produzione.md).
 
 #### ⛔ E la stringa leggibile? Non può essere una colonna generata
 
@@ -752,7 +770,7 @@ la produzione non ha bisogno di niente di nuovo.
 ### Che cosa questa colonna NON fa
 
 * ⛔ **Non dice chi può scrivere un movimento**, né se il documento citato esiste:
-  quelle sono la **D-1** e i due presidi dell'[analisi aggancio §8-bis](analisi-db-magazzino-aggancio-documento-e-produzione.md).
+  quelle sono la **D-1** e i due presidi dell'[analisi aggancio §8-bis](../work-done/2026/analisi-db-magazzino-aggancio-documento-e-produzione.md).
 * ⛔ **Non sostituisce il controllo dentro la funzione**, che resta e serve a
   un'altra cosa: dare un messaggio comprensibile («questa riga ha già scaricato
   il …»).
@@ -1611,6 +1629,11 @@ programma.
 | unicità | per **articolo + codice**: lo stesso codice su articoli diversi è legittimo |
 | `movimenti.lotto_id` | FK **nullable** — non tutti gli articoli sono a lotti |
 
+> ⚠️ **Revocata in parte il 2026-11-22** ([il lotto è dell'azienda](../work-done/2026/brief-db-magazzino-lotto-dell-azienda.md),
+> D-L1, D-L2): il lotto prende `emittente_fiscale_id NOT NULL` e l'unicità è per **azienda + articolo +
+> codice** (`uq_mag_lotti_emittente_articolo_codice`): due aziende possono ricevere partite con lo stesso
+> codice. Un riferimento a un lotto di un'altra azienda si ferma (D-L4, D-L5).
+
 ⭐ **E il FIFO fisico che ne discende è un SUGGERIMENTO, non un vincolo**: al
 prelievo si propone il lotto più vecchio. ⛔ Non si rifiuta una spedizione perché
 l'operatore ha preso la scatola sbagliata — non c'è nessun invariante da proteggere,
@@ -1908,6 +1931,10 @@ una definizione** — *«questa partita di questo articolo»* — esattamente co
 l'articolo. Chi possiede la merce di quel lotto lo dice il **registro**, che è
 protetto.
 
+> ⚠️ **Revocata il 2026-11-22** ([il lotto è dell'azienda](../work-done/2026/brief-db-magazzino-lotto-dell-azienda.md),
+> D-L1): il lotto **non** è più una definizione comune a tutte le aziende. Ha l'emittente proprio, come
+> l'asset, e un perimetro RLS **diretto** sull'emittente (non ereditato dal magazzino): un'azienda non
+> vede né modifica i lotti di un'altra. L'argomento «senza ancora» resta vero, ma l'ancora l'ha presa.
 ⛔ **Fuori i vocabolari** (`causali`, `ambito_causale`): sono uguali per tutti, non
 c'è niente da nascondere. ⛔ E fuori **l'articolo**, coerentemente con la decisione
 qui sopra: non appartiene a nessuno.
@@ -2175,7 +2202,7 @@ la data dell'ordine e una categoria nata per i listini.
 ## 8. L'ordine in cui conviene costruire
 
 > Dalla nota di revisione del 2026-09-01. ⚠️ I riferimenti a **D-4**, **D-6** e
-> **D-7** sono decisioni dell'[analisi aggancio §8](analisi-db-magazzino-aggancio-documento-e-produzione.md): questo documento
+> **D-7** sono decisioni dell'[analisi aggancio §8](../work-done/2026/analisi-db-magazzino-aggancio-documento-e-produzione.md): questo documento
 > le presuppone, non le prende.
 
 | # | Passo | Perché in questo punto |
@@ -2231,7 +2258,7 @@ prova niente: la prova l'ha fatta la decisione.
 > | **3-bis** | carico da **reso cliente** (`CARICO_RESO_VEN`, sorgente `RESO_VENDITA_RIGA`): il reso impara il magazzino di rientro e i suoi prelievi — seconda occorrenza del satellite dei prelievi, regola del 2 (D-L3-i) | [brief-db-magazzino-lotto-3-bis-carico-da-reso](../work-done/2026/brief-db-magazzino-lotto-3-bis-carico-da-reso.md) — ✅ **lato DB applicato e verde** (29-09): otto D di Tid, changeSet `20260928-84 → -98` e `20260929-01 → -04`; il rientro **punta al prelievo d'origine** (non è la seconda occorrenza dei prelievi, che resta il Lotto 4); restano le richieste a BE/FE e la CI da zero |
 > | **eventi asset** | `ASSET_INSTALL`/`ASSET_RIENTRO`, `is_installazione_asset`, `assets.stato_id`: il pezzo lascia il magazzino e cambia stato — un documento in più (D-L2-l). ⚠️ *2026-12-06*: `is_installazione_asset` esce, senza lettori (revisione dello schema, Q7 (a), giro 4); rientra col consumatore, cioè con questo lotto | — |
 > | **4** | ricezione acquisti = Lotto 3 dell'[analisi acquisti §10](analisi-simmetria-acquisti-vendite.md) | — |
-> | **5** | produzione (passo 5) — serve **D-5** e la §7 dell'analisi commessa | — |
+> | **5** | produzione (passo 5) — serve **D-5** e la §7 dell'analisi commessa (⚠️ *2026-12-08*: la D-5 vive ora nella §7 dell'[analisi commessa](analisi-db-commessa-e-produzione-predisposizione.md), l'analisi aggancio è archiviata) | — |
 
 ⚠️ **E una nota sul passo 5**, per non lasciare in piedi una rassicurazione
 sbagliata: *«la produzione sarà una sorgente in più, non una riscrittura»* è vero
@@ -2300,6 +2327,22 @@ causali.
 | **anagrafiche e causali** | — | magazzino, lotto, ubicazione, asset usati non si spengono: si ritirano con `obsoleto_dal` (Q1); le causali dal pannello solo descrizione e ordine (Q5, Q11) | giro 4 |
 | **trasferimento interno** | lato DB completo | portato a video: l'involucro di capability e la richiesta al BE/FE (Q8 (a)) | giro 5 |
 
+### ✅ Realizzato — aggiornamento al 2026-12-08
+
+> La colonna «Costruito dopo il 26-09» della tabella del 06-12 è **incompleta**: non registra tre brief
+> chiusi fra ottobre e novembre e la grammatica della sorgente del lotto M. Qui ci sono le righe mancanti,
+> verificate sulla doc auto-generata (`docs/it/dbzero/magazzino/`) e sui brief chiusi. Le decisioni della
+> revisione (colonna di mezzo della tabella del 06-12) restano tutte da costruire: al 2026-12-08 nessun
+> changeSet della revisione è scritto.
+
+| # | Costruito, e non registrato il 06-12 | Brief |
+| --- | --- | --- |
+| **sorgente** | la grammatica del modello unico: tipo = documento, `sorgente_id`/`sorgente_uid`, `sorgente_riga`, `sorgente_dettaglio` (il prelievo della bolla, il rientro del reso); guard unico `script.trgfn_guard_sorgente` su registro, attesi e testate; `uq_mag_movimenti_identita` su queste colonne (2026-11-08) | [sorgente-documento-e-riga](../work-done/2026/brief-db-sorgente-documento-e-riga.md), lotto M |
+| **M-2** | la registrazione di bolla e reso sta in `vendite` (`vendite.fn_posta_ddt`, `vendite.fn_posta_reso`); un presidio impedisce al registro di tornare a nominare un consumatore; la FK dell'asset verso il contratto è tolta (2026-10-01/04) | [registro anello interno](../work-done/2026/brief-db-magazzino-registro-anello-interno.md) |
+| **M-2** | anagrafiche (magazzini, ubicazioni, lotti, asset) e documenti interni scritti solo dai verbi (`fn_crea_*`, `fn_modifica_*`, `fn_aggiungi_*`, `fn_cambia_stato_documento_interno`, …), colonne ammesse dal DB (`script.fn_guard_campi_ammessi`); le sei tabelle dei documenti interni in sola lettura per l'app (2026-11-22/23) | [tutte le scritture dal verbo](../work-done/2026/brief-db-magazzino-tutte-le-scritture-dal-verbo.md) |
+| **M-5** | il lotto è dell'azienda: `lotti.emittente_fiscale_id NOT NULL`, unicità `(emittente, articolo, codice)`; il BB `script.trgfn_guard_riferimento_stesso_emittente` sui figli che nominano un lotto o un asset; il motivo `E_MAG_LOTTO_DI_ALTRO_EMITTENTE` in `script.fn_check_riga_magazzino` (2026-11-22). **Revoca** l'unicità per articolo di §7-quater | [il lotto è dell'azienda](../work-done/2026/brief-db-magazzino-lotto-dell-azienda.md) |
+| **M-6** | `lotti` entra nel perimetro, con RLS diretta sull'emittente (2026-11-22). **Revoca** «`lotti` esce dall'elenco» di §7-sexies | idem |
+
 ---
 
 ## 10. Che cosa resta negli altri documenti, e perché
@@ -2310,7 +2353,7 @@ DOCUMENTO che lo causa e le decisioni di dominio.*
 
 | Documento | Che cosa gli resta | Perché non è di qui |
 | --- | --- | --- |
-| [analisi aggancio documento e produzione](analisi-db-magazzino-aggancio-documento-e-produzione.md) | **D-1 → D-9**: come un movimento dichiara la propria origine, il guard della sorgente polimorfa, l'ODL sorgente-o-anello | è la scelta su *come si nomina l'origine*, che questo documento **presuppone**. ⚠️ La D-4 in particolare vive lì e la sua risposta sta qui in §6: le due si leggono insieme |
+| [analisi aggancio documento e produzione](../work-done/2026/analisi-db-magazzino-aggancio-documento-e-produzione.md) — ✅ archiviata il 2026-12-08, la D-5 passata all'analisi commessa §7 | **D-1 → D-9**: come un movimento dichiara la propria origine, il guard della sorgente polimorfa, l'ODL sorgente-o-anello | è la scelta su *come si nomina l'origine*, che questo documento **presuppone**. ⚠️ La D-4 in particolare vive lì e la sua risposta sta qui in §6: le due si leggono insieme |
 | [analisi simmetria ordini acquisto](analisi-simmetria-acquisti-vendite.md) | la **ricezione come documento**: le quattro destinazioni di una riga ricevuta, i resi al fornitore, le code, la rinuncia, la porta del ramo credito (D-14) | è il ciclo di un **documento di acquisto**. Il carico è il suo effetto sul magazzino, e l'effetto è di qui |
 | [analisi commessa e produzione](analisi-db-commessa-e-produzione-predisposizione.md) | l'ODL come oggetto, la distinta, il consuntivo, le dimensioni del ciclo di vendita | i prelievi e i versamenti di produzione sono **movimenti**, e stanno qui; l'ordine di lavoro che li ordina sta lì |
 | [brief modifiche certe](../work-done/2026/brief-db-modifiche-certe-ciclo-vendita-e-articolo.md) — ✅ chiuso il 14-09 | `articoli.gestito_a_magazzino` (a DB dal 13-09). ⚠️ Il suo **registro di prontezza** invece **è passato QUI** il 14-09 (§8, riquadro): il brief lo aveva dichiarato e non scritto | è una colonna di `catalogo`, e serve a decidere **se** un articolo movimenta, non **come**. Il presidio che dice «qualcuno l'ha marcata» vive dove nasce chi la legge |
@@ -2330,7 +2373,15 @@ DOCUMENTO che lo causa e le decisioni di dominio.*
   [anagrafiche, guard ubicazioni e codici](../work-done/2026/brief-db-magazzino-anagrafiche-guard-ubicazioni-e-codici.md),
   [verbi con permesso](../work-done/2026/brief-db-magazzino-verbi-con-permesso.md),
   [piano BE/FE del Lotto 2](../work-done/2026/piano-be-fe-magazzino-lotto-2-motore.md),
-  e il [collaudo a video](collaudo-in-app-magazzino.md) (Parte I)
+  [Lotto 3](../work-done/2026/brief-db-magazzino-lotto-3-scarico-da-ddt.md),
+  [Lotto 3-bis](../work-done/2026/brief-db-magazzino-lotto-3-bis-carico-da-reso.md),
+  [piano BE/FE del Lotto 3](piano-be-fe-magazzino-lotto-3.md),
+  [registro anello interno](../work-done/2026/brief-db-magazzino-registro-anello-interno.md),
+  [sorgente documento e riga](../work-done/2026/brief-db-sorgente-documento-e-riga.md) (lotto M),
+  [tutte le scritture dal verbo](../work-done/2026/brief-db-magazzino-tutte-le-scritture-dal-verbo.md),
+  [il lotto è dell'azienda](../work-done/2026/brief-db-magazzino-lotto-dell-azienda.md),
+  e il [collaudo a video](collaudo-in-app-magazzino.md) (Parti I e II)
+* La revisione in corso dello schema: [brief-db-revisione-magazzino](brief-db-revisione-magazzino.md)
 * Il precedente dell'idempotenza per chiave ricalcolabile:
   `vendite.commesse_attivita.segment_key` e `uq_commesse_attivita_commessa_segment`
 
@@ -2362,9 +2413,11 @@ DOCUMENTO che lo causa e le decisioni di dominio.*
 | 2026-09-04 | 🔴 **REVISIONE ESTERNA — 18 rilievi, tutti accolti.** Due **bloccanti**, nati fra sezioni scritte lo stesso giorno che non si erano guardate: (1) l'identità *(sorgente, chiave, verbo)* **non regge** 30 pezzi serializzati dalla stessa riga di DDT, né una riga servita da due lotti o prelevata da due ubicazioni ⇒ **il discriminante fisico entra nella chiave** (`asset_id`/`lotto_id`/`ubicazione_id`, colonne che §7-quater mette già lì), e resta dichiarato il caso scoperto (stesso prelievo in due riprese senza discriminante ⇒ servirebbe un progressivo); (2) `assets.magazzino_id` NOT NULL **contraddiceva** §7-quater («l'asset non è il suo GPS») e costringeva a mentire su `ASSET_INSTALL` ⇒ l'asset prende un **`emittente_fiscale_id` proprio**. **Sezioni rese stale**: la tabella «guidata dalle causali» era smentita per metà ⇒ riscritta come «guidata da **due** cataloghi»; `impatto_valorizzazione = none` **non ha più consumatori** dopo M-4 ⇒ da ridurre a booleano o togliere; la «formula unica» della giacenza prevista **ritirata**; la formula di `disponibile` riscritta **in colonne**, perché con le quantità firmate la sottrazione dava il segno rovesciato. **Puntuali**: ⛔ il `CHECK` del «per chi» **non teneva** (`FALSE OR NULL` = NULL, e un CHECK passa sul NULL — **provato**) ⇒ `coalesce`; `costo_unitario` ha **tre** significati (l'entrata di trasferimento prende il valore dall'uscita gemella); «ricalcolare» è **ri-sommare**, non ri-eseguire, o si contraddice M-8; l'aggregato non-parziale vale **solo alla grana del magazzino**, non per la vista **per articolo** che è quella principale; `lotti` **esce** dal perimetro RLS (è una definizione, e non ha l'ancora); lo storno doppio è impedito **solo dove la sorgente è valorizzata**; l'impegno derivato si calcola a **due salti**, via il ponte di evasione; **D-6 → D-7/D-1** (riferimento sbagliato, due volte); mancano **due causali in più** (carico da reso cliente, inventario iniziale); `abilita_billing` **verificato morto** (quarto flag); `vw_giacenza_valorizzata` è diventata **tautologica**; §9 riordinata |
 | 2026-09-04 | ✅ **`impatto_valorizzazione` ritirata** (Tid): dopo M-4 tutte le causali valorizzano ⇒ una colonna con una risposta sola. ⚠️ Nominato il caso futuro della **merce di terzi**, con la ragione per cui nemmeno lì la colonna sarebbe la risposta: è una domanda di **proprietà**, non di valorizzazione. ⭐⭐ **E chiuso il residuo dell'aggregato parziale, ma NON come stavo per proporre**: verificato nel corpo di `fn_check_user_emittente_scope` che esiste un **emittente ATTIVO di sessione** che *«restringe chiunque, anche il super admin»* ⇒ ogni query vede **un emittente solo**, la giacenza per articolo è **completa** e raggruppare sarebbe inutile (una riga sola). ⚠️ Resta però la **prima** regola della stessa funzione — *utente NULL → vede tutto* — quindi un **ricalcolo eseguito come job attraversa gli emittenti**: finché scrive alla grana articolo × magazzino non mescola, ma va scritto, perché un aggregato «per articolo» dentro un batch romperebbe il confine in silenzio |
 | 2026-09-04 | ⭐⭐ **Precisazione di Tid che vale oltre questo documento**: *«tutte le attività legate all'emittente obbligano alla scelta di un emittente — anche il super admin, e lo facciamo già in altre attività»*. ⇒ Il meccanismo del DB (la seconda regola di `fn_check_user_emittente_scope`) e la **prassi applicativa** dicono la stessa cosa, quindi **nessuna operazione di magazzino attraversa mai due emittenti** — né una lettura, né la primitiva, né lo storno. ⇒ E il caso del **job** si chiude allo stesso modo: un ricalcolo che serve più emittenti li **itera**, non li somma |
-| 2026-09-14 | ✅ **Le decisioni presupposte sono prese** (Tid; verbale in [analisi aggancio §8-quater](analisi-db-magazzino-aggancio-documento-e-produzione.md)): D-1 catalogo, D-4 la terza forma senza progressivo, **D-6 sorgente `NOT NULL` sul ledger** — 🔴 rovescia il paragrafo «resta tutto nullable» di §6, barrato con la ragione: ogni scrittore è un'operazione con un record e la **correzione a mano è una rettifica**; il `UNIQUE` diventa pieno e `NULLS NOT DISTINCT`, il caveat dello storno doppio (§7-quinquies) cade, la riga «sorgente vuota» della tabella di §6 è ritirata — D-7 il catalogo registra le operazioni, D-8 ambito e tre flag ritirati. 🔴 **Corretta una falsa struttura in §6**: le cinque `*_RIGA` «già a catalogo» esistono **solo sul DB di sviluppo** (CSV a 10 righe, DB a 15) — verde su dev, rosso in CI. ⭐ Emerso scrivendo il brief: M-5 va **propagata alle righe delle testate**; lo storno ha bisogno di **causali sue** (`STORNO_POS`/`STORNO_NEG`, proposta); il perimetro RLS di M-6 atterra **nel Lotto 1 con l'ancora**, o il presidio del perimetro fa rosso; `FORCE` non è la postura del progetto. Aggiunto in §8 lo **spacchettamento in cinque lotti**; il primo è `brief-db-magazzino-lotto-1-terreno-vuoto.md` |
+| 2026-09-14 | ✅ **Le decisioni presupposte sono prese** (Tid; verbale in [analisi aggancio §8-quater](../work-done/2026/analisi-db-magazzino-aggancio-documento-e-produzione.md)): D-1 catalogo, D-4 la terza forma senza progressivo, **D-6 sorgente `NOT NULL` sul ledger** — 🔴 rovescia il paragrafo «resta tutto nullable» di §6, barrato con la ragione: ogni scrittore è un'operazione con un record e la **correzione a mano è una rettifica**; il `UNIQUE` diventa pieno e `NULLS NOT DISTINCT`, il caveat dello storno doppio (§7-quinquies) cade, la riga «sorgente vuota» della tabella di §6 è ritirata — D-7 il catalogo registra le operazioni, D-8 ambito e tre flag ritirati. 🔴 **Corretta una falsa struttura in §6**: le cinque `*_RIGA` «già a catalogo» esistono **solo sul DB di sviluppo** (CSV a 10 righe, DB a 15) — verde su dev, rosso in CI. ⭐ Emerso scrivendo il brief: M-5 va **propagata alle righe delle testate**; lo storno ha bisogno di **causali sue** (`STORNO_POS`/`STORNO_NEG`, proposta); il perimetro RLS di M-6 atterra **nel Lotto 1 con l'ancora**, o il presidio del perimetro fa rosso; `FORCE` non è la postura del progetto. Aggiunto in §8 lo **spacchettamento in cinque lotti**; il primo è `brief-db-magazzino-lotto-1-terreno-vuoto.md` |
 | 2026-09-15 | ✅ **Lotto 1 chiuso e mergiato** (PR #1593; brief con la fotografia in §12). Aggiunto in §8 il **Lotto 1-bis**, prerequisito del 2: l'emittente di default come BB unico con ritiro delle copie di vendite (decisione Tid, brief suo). ⚠️ Corretto un punto di §7-quater p.3 nel modo in cui era stato letto: `requires_lotto` **non eredita** il lock BoM di `requires_serial` — quello è un flag di **struttura** (congelato su un padre di distinta attiva, in `lock_columns_conditional`), questo no per decisione; e la frase «ricreare `vw_articoli_dettaglio` azzererebbe `security_invoker`» del Lotto 1 era falsa (la vista non ce l'ha e non deve averlo) |
 | 2026-09-17 (sera) | 🔵 **Nato il brief del Lotto 2** ([brief-db-magazzino-lotto-2-motore](../work-done/2026/brief-db-magazzino-lotto-2-motore.md)), con Lotto 1 e 1-bis chiusi. Scrivendolo sono usciti **tre fatti che questo documento non aveva**: (1) **l'inventario iniziale non ha un costo** — `inventari_righe` porta solo le quantità, quindi il primo carico in assoluto entrerebbe senza valore e la media resterebbe `NULL` fino al primo acquisto ⇒ `costo_unitario` sulle righe di inventario e rettifica (D-L2-c), e il costo di un movimento si decide dalla sua **struttura** (storno → originale, gemella → OUT, uscita → media, entrata → documento con ripiego sulla media), non da una colonna su `causali`; (2) **lo spostamento fra ubicazioni dello stesso magazzino non ha un documento** — §4 lo modella come coppia OUT/IN, ma `trasferimenti` vieta `from = to` e le sue righe non hanno ubicazione: sotto D-6 non si può scrivere. È una D nuova per Tid, e il posting del trasferimento esce dal Lotto 2 (D-L2-g); (3) **`causali.is_rettifica` trova il primo consumatore**: una rettifica registra un **fatto** sulla merce e non si ferma su un **blocco** (una promessa), che semmai diventa insoddisfacibile e si vede in `vw_disponibilita` — il fisico resta (D-L2-d). ⭐ E la porta di §5-bis prende la sua forma: DEFINER del proprietario + `REVOKE` nel loop dei grant, col perimetro rimesso **dal guard di scrittura BB** (`trgfn_guard_emittente_scope`, modo `magazzino`) e non da un controllo scritto a mano (D-L2-b). ⚠️ La «vista situazione merce» di M-3 si chiama `vw_disponibilita`: il nome era già preso da vendite per un'altra domanda (D-L2-j) |
 | 2026-09-26 | 🟡 **Riallineamento allo stato di sviluppo** (verifica su doc auto-generata, CSV e brief chiusi). Intestazione riscritta (analisi completa, Lotti 1, 1-bis, 2, 2-bis e verbi costruiti); note di **fotografia del 02-09** su §0, §5, §7; aggiunta in §9 la tabella **«Realizzato»**, voce per voce con i changeSet; §8 aggiornata (passi 1-2 fatti, presidio di prontezza scritto, Lotto 2 consegnato, **D-L2-g presa** nel Lotto 3 con `magazzino_id` sul DDT, riga nuova per gli **eventi asset** D-L2-l). Corretti: D-L1-c e D-L1-d **confermate** (§6, §7-quinquies); «non serve niente di nuovo» per lo spostamento fra ubicazioni (serve il documento, Lotto 3); `assets` nella riga M-6; formula unica residua in §7-bis; righe M-5 e M-8 della tabella di §9 con il numero sbagliato di celle; riga del 14-09 del registro rimessa in ordine. ⚠️ Il commit `f2e724b47` (24-09) aveva corretto due link senza lasciare una riga qui |
 | 2026-09-26 (sera) | 🔵 **Nato il brief del Lotto 3** ([brief-db-magazzino-lotto-3-scarico-da-ddt](../work-done/2026/brief-db-magazzino-lotto-3-scarico-da-ddt.md)). Tid ha deciso: il magazzino sta sulla **testata** della bolla, il dettaglio fisico in una **tabella figlia dei prelievi**, e la bolla di trasferimento carica l'arrivo al **`CONSEGNATO`**. ⚠️ Emerso scrivendolo, e aggiunge un fatto a §6: l'identità del movimento **non contiene l'articolo**, quindi con sorgente = riga di bolla i componenti senza lotto di un kit collidono. Il brief propone come sorgente il **prelievo**, che è la condizione 1 di §6 presa alla lettera (D-L3-d) |
 | 2026-12-06 | 🟡 **Riallineamento alla revisione dello schema** ([brief-db-revisione-magazzino](brief-db-revisione-magazzino.md), decisioni Q1 … Q14 del 06-12). Testata con lo stato al 06-12 (Lotti 3 e 3-bis costruiti; restano 4, 5, eventi asset, vista del portale) e la destinazione del documento: si archivia alla chiusura della revisione, quando il modello passa nella guida del magazzino. ⚠️ in testa a §2 (causali: Q5, Q7, Q11), §5-bis (**revoca parziale** del «solo in uscita»: G1-a, Q14), §7-bis (**revoca parziale** di «non si consuma da sé» e dell'esclusione per sorgente: Q2 (a) + (c), Q12), §7-ter punti 3 e 4 (la colonna `valore`, Q10; la data di chiusura, Q13), §7-quinquies (lo storno d'entrata, S-B4, S-B10, G1-f). §8: passo 3 fatto, `is_installazione_asset` esce dalla riga degli eventi asset. §9: «Realizzato — aggiornamento al 2026-12-06». Nessuna sezione cancellata |
+| 2026-12-08 | 🟡 **Riallineamento allo stato di oggi** (doc auto-generata e brief chiusi). Il riallineamento del 06-12 non registrava tre brief chiusi e il lotto M: testata con lo stato al 2026-12-08; in §9 la tabella «Realizzato — aggiornamento al 2026-12-08» (la sorgente nel modello unico; bolla e reso registrati da `vendite`; anagrafiche e documenti interni solo dai verbi; il lotto dell'azienda); ⚠️ di revoca in §7-quater (unicità del lotto per azienda) e §7-sexies (il lotto nel perimetro, RLS diretta), entrambi del 2026-11-22; nota in §5 su chi chiama oggi la primitiva; riferimenti completati. La revisione dello schema resta senza changeSet |
+| 2026-12-08 (bis) | L'analisi aggancio è archiviata in `work-done/2026/` (Tid): link aggiornati; la D-5 vive nella §7 dell'analisi commessa (§8 passo 5, §10) |

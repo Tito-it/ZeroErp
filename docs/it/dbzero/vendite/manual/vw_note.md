@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_note`
 
-> **Ultimo aggiornamento**: 12 novembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -27,14 +27,16 @@ viste delle note delle altre sedi: la forma comune è spiegata in
 
 ### Come si legge
 
-La vista non filtra: le note nascoste e quelle di sola stampa ci sono, e quali mostrare lo sceglie
-chi legge. Si legge filtrando per `nota_target_tipo`, che è la chiave di partizione: il filtro
+La vista non filtra: ci sono le note che si stampano e quelle interne, e quali stampare lo dice
+`nota_in_stampa`; a video una nota si vede sempre. Fino al 2026-12-08 i flag erano due,
+`nota_visibile` e `nota_solo_stampa`. Si legge filtrando per `nota_target_tipo`, che è la chiave di partizione: il filtro
 scende sulla madre e legge una sola partizione. Si legge e basta: le note si scrivono sulla madre
 o sulla partizione.
 
 **Chi vede che cosa.** La vista è `security_invoker` e `vendite.note` è sotto RLS, con una
 policy per veste (operatore, cliente del portale, cliente dello shop): chi la interroga vede le
-note che le policy della madre gli concedono, né una di più né una di meno.
+note che le policy della madre gli concedono, né una di più né una di meno. Il cliente vede solo
+le note che si stampano (`nota_in_stampa`): una nota interna resta all'operatore.
 
 ---
 
