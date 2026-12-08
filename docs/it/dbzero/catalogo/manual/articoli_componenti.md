@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `catalogo.articoli_componenti`
 
-> **Ultimo aggiornamento**: 9 novembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -17,7 +17,9 @@
 >
 > Approfondimento funzioni:
 >
-> * [catalogo.trgfn_articoli_componenti_block_modifica_struttura](/dbzero/catalogo/funzioni/trgfn_articoli_componenti_block_modifica_struttura) — la struttura di un legame non si modifica, la fine non cambia il passato
+> * [catalogo.trgfn_articoli_componenti_guard_legame_chiuso](/dbzero/catalogo/funzioni/trgfn_articoli_componenti_guard_legame_chiuso) — un legame già finito non cambia fine
+> * [catalogo.trgfn_articoli_componenti_guard_chiusura](/dbzero/catalogo/funzioni/trgfn_articoli_componenti_guard_chiusura) — la chiusura non cambia il passato, e non lascia fuori prezzi senza dirlo
+> * [script.fn_storia_datata_chiusura](/dbzero/script/funzioni/fn_storia_datata_chiusura) — la regola della chiusura, che guard e capability leggono
 > * [catalogo.trgfn_articoli_componenti_guard_componente](/dbzero/catalogo/funzioni/trgfn_articoli_componenti_guard_componente) — giudica ogni composizione nuova, padre e componente
 > * [script.fn_articolo_riga_contesto](/dbzero/script/funzioni/fn_articolo_riga_contesto) — il lato documento della check: il padre deve essere composito
 > * [catalogo.trgfn_articoli_guard_flags_struttura_bom_attiva](/dbzero/catalogo/funzioni/trgfn_articoli_guard_flags_struttura_bom_attiva) — le stesse regole viste dal lato articolo
@@ -25,7 +27,7 @@
 >
 > Guide:
 >
-> * [Gestione listini](/guide/gestione-listini#53-immutabilita-della-bom-pattern-chiudi-nuova-versione) — come si cambia una distinta: chiudi e nuova versione
+> * [La distinta dei kit](/guide/distinta-dei-kit#4-la-distinta-e-una-storia) — come si cambia una distinta: chiudi e nuova versione
 > * [Modello componenti BoM](/dev/manual/modello-componenti-bom) — il modello del kit e dei suoi componenti
 
 ---
@@ -76,8 +78,10 @@ Così le commesse e le fatture che hanno già usato una versione restano spiegab
 
 ### ⛔ Una riga non si corregge: si chiude e se ne inserisce un'altra
 
-Il DELETE è sempre vietato, e così la modifica di `prodotto_id`, `componente_id`, `coeff_qta`, `obbligatorio`,
-`esposizione_in_fattura` e `valido_dal` (`E_BOM_MODIFICA_VIETATA`). Si possono cambiare `attivo`, le note, `meta`, i
+Il DELETE è sempre vietato (`script.trgfn_prevent_modification_generic`), e così la modifica di `prodotto_id`,
+`componente_id`, `coeff_qta`, `obbligatorio`, `esposizione_in_fattura` e `valido_dal`, che ferma il lucchetto delle
+colonne dal registro `dbops.automation_lock_columns` (`E_BOM_MODIFICA_VIETATA`, in tutti e due i casi): il form le
+legge come non modificabili dallo stesso registro. Si possono cambiare `attivo`, le note, `meta`, i
 campi di audit e `valido_al` (è la chiusura), con le regole della fine qui sotto.
 
 Per cambiare un legame si chiude la riga corrente con `valido_al` e se ne inserisce una nuova che parte **dal
@@ -164,6 +168,11 @@ una data e a trovare in quali kit compare un componente.
   padre. Ritirati i due guard sul padre, `trgfn_articoli_componenti_guard_is_composito` e
   `trgfn_articoli_componenti_guard_solo_componente`: il secondo lo sostituisce il CHECK di `catalogo.articoli`
   (brief-db-revisione-catalogo, giro 1).
+* 2026-12-08 — la funzione mista `trgfn_articoli_componenti_block_modifica_struttura` si divide per fase
+  (brief-db-immutabilita-parla-per-prima, giro 4b): la struttura passa al lucchetto delle colonne (`a03`, con la sua
+  porta di manutenzione), il DELETE al rifiuto generico (`a03`), il legame già finito a
+  `trgfn_articoli_componenti_guard_legame_chiuso` (`a03`), la chiusura a `trgfn_articoli_componenti_guard_chiusura`
+  (`a10`). Guard e vista di dettaglio leggono la stessa regola, `script.fn_storia_datata_chiusura`.
 
 ---
 

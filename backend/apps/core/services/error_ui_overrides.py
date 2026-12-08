@@ -279,7 +279,9 @@ UI_ACTION_OVERRIDE: dict[str, str] = {
     # ══════════════════════════════════════════════════════════════════
     # ── 404: la cosa indicata non esiste ──
     # anagrafiche.trgfn_dati_societari_guard_tipo_soggetto, ramo
-    # `IF NOT FOUND` sulla SELECT su anagrafiche.soggetti.
+    # `IF NOT FOUND` sulla SELECT su anagrafiche.soggetti. Dal 2026-12-08 il
+    # guard e' in a10, dopo la chiave inesistente (a09, E_PADRE_INESISTENTE):
+    # il ramo scatta quando chi scrive non vede il soggetto.
     # ⚠️ Il messaggio a catalogo («Il soggetto richiede dati societari»)
     # descrive un'ALTRA condizione: difetto segnalato al team DB
     # (brief §14.3). Lo status non ne dipende — il ramo che solleva e'

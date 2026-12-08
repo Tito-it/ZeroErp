@@ -2,8 +2,15 @@
 -- SPDX-License-Identifier: AGPL-3.0-or-later
 -- pgTAP test per Zero ERP
 --
--- Test: catalogo.trgfn_articoli_componenti_block_modifica_struttura
+-- Test: l'immutabilita' del legame di distinta (catalogo.articoli_componenti)
 -- Riferimento: migration 20260422-01 (DB-C-1 Sprint C prereq F2-BE-12).
+-- rev 2026-12-08 (brief-db-immutabilita-parla-per-prima §11, giro 4b): la
+--   funzione mista catalogo.trgfn_articoli_componenti_block_modifica_struttura e'
+--   ritirata. I campi di struttura li ferma il lucchetto delle colonne (dal
+--   registro dbops.automation_lock_columns, a03), il DELETE
+--   script.trgfn_prevent_modification_generic (a03), la fine i due guard della
+--   chiusura (guard_legame_chiuso in a03, guard_chiusura in a10). Codice e frase
+--   restano E_BOM_MODIFICA_VIETATA: le attese non cambiano.
 --
 -- Contesto:
 --   BoM immutabile. DELETE vietato. UPDATE dei campi di struttura
@@ -323,7 +330,7 @@ SELECT lives_ok(
 -- il flow FE in errore tecnico SQLSTATE 23514. Drop del CHECK in
 -- 20260427-02 (codice morto: all'epoca trgfn_set_validita, oggi il guard
 -- comune delle date, gia' rifiuta < ; il daterange sotto rifiuterebbe con
--- 22000). Il trigger block_modifica_struttura ammette
+-- 22000). Il guard della chiusura ammette
 -- NEW.valido_al = OLD.valido_dal (controllo strict <), quindi il pattern
 -- "Chiudi riga oggi" su una riga con valido_dal=oggi passa.
 -- Targeting: la riga inserita in case 16 (UNIQUE

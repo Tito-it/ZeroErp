@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `catalogo.trgfn_articoli_componenti_guard_componente`
 
-> **Ultimo aggiornamento**: 9 novembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -15,7 +15,7 @@
 > * [script.fn_raise_primo_motivo_se_presente](/dbzero/script/funzioni/fn_raise_primo_motivo_se_presente) — solleva il primo motivo
 > * [script.trgfn_righe_guard_articolo_ammesso](/dbzero/script/funzioni/trgfn_righe_guard_articolo_ammesso) — il guard gemello sulle righe dei documenti
 > * [catalogo.trgfn_articoli_guard_flags_struttura_bom_attiva](/dbzero/catalogo/funzioni/trgfn_articoli_guard_flags_struttura_bom_attiva) — il lato articolo del livello unico
-> * [catalogo.trgfn_articoli_componenti_block_modifica_struttura](/dbzero/catalogo/funzioni/trgfn_articoli_componenti_block_modifica_struttura) — l'immutabilità del legame, che parla prima
+> * [catalogo.trgfn_articoli_componenti_guard_legame_chiuso](/dbzero/catalogo/funzioni/trgfn_articoli_componenti_guard_legame_chiuso) — l'immutabilità del legame, che parla prima
 > * [catalogo.trgfn_articoli_guard_iva_bom_attiva](/dbzero/catalogo/funzioni/trgfn_articoli_guard_iva_bom_attiva) — il lato articolo dell'IVA
 
 ---
@@ -60,8 +60,8 @@ sempre, anche se nel frattempo il componente è stato ritirato. Un UPDATE di un 
 componente né allontana la fine non si ri-giudica. Il componente e il kit sono nell'elenco delle colonne per
 prudenza: il loro cambio lo ferma prima l'immutabilità.
 
-Il cambio del componente o del kit, e la riapertura di un legame già finito, non arrivano fin qui: li rifiuta prima il trigger
-d'immutabilità (`catalogo.trgfn_articoli_componenti_block_modifica_struttura`), che parla per primo. Qui arriva
+Il cambio del componente o del kit, e la riapertura di un legame già finito, non arrivano fin qui: li rifiutano prima,
+in `a03`, il lucchetto delle colonne e `catalogo.trgfn_articoli_componenti_guard_legame_chiuso`. Qui arriva
 soltanto l'allungamento di una fine ancora futura.
 
 ---

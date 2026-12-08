@@ -1,0 +1,56 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# UN LEGAME DI DISTINTA NON SI CANCELLA: IL RIFIUTO GENERICO IN a03
+#   trg_articoli_componenti_a03_block_delete_dlt
+#     -> script.trgfn_prevent_modification_generic('E_BOM_MODIFICA_VIETATA')
+#   Il ramo DELETE stava in
+#   catalogo.trgfn_articoli_componenti_block_modifica_struttura, a10. La
+#   distinta e' una storia: un legame non si cancella mai, nemmeno prima di
+#   entrare in vigore (si chiude). E' la regola «rifiuta sempre», e il building
+#   block c'e': si monta, non si riscrive. Stesso codice di prima; la frase non
+#   ha valori, quindi nessuna colonna negli argomenti.
+#   La cancellazione di un legame non ha la stessa regola di quella di una
+#   conversione di unita' (che si cancella finche' non e' in vigore): Q-G4-12 a,
+#   la differenza e' una scelta e resta per tabella.
+#   brief-db-immutabilita-parla-per-prima §11 (giro 4b, punto 3).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/catalogo/20261207-36-create-trg-articoli-componenti-block-delete-mctit.yaml
+
+  - changeSet:
+      id: 20261207-36-create-trg-articoli-componenti-block-delete
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        catalogo.articoli_componenti: il DELETE di un legame lo rifiuta il building block «rifiuta sempre», in a03.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_articoli_componenti_a03_block_delete_dlt ON catalogo.articoli_componenti;
+
+              CREATE TRIGGER trg_articoli_componenti_a03_block_delete_dlt
+                  BEFORE DELETE ON catalogo.articoli_componenti
+                  FOR EACH ROW
+                  EXECUTE FUNCTION script.trgfn_prevent_modification_generic('E_BOM_MODIFICA_VIETATA');
+
+              COMMENT ON TRIGGER trg_articoli_componenti_a03_block_delete_dlt ON catalogo.articoli_componenti IS
+                'Un legame di distinta non si cancella: si chiude impostando la fine (E_BOM_MODIFICA_VIETATA, '
+                'script.trgfn_prevent_modification_generic).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER trg_articoli_componenti_a03_block_delete_dlt ON catalogo.articoli_componenti;

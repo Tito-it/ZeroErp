@@ -1,6 +1,6 @@
 # Guida — Gestione Listini e Pricing
 
-> **Ultimo aggiornamento**: 21 novembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend/frontend, DBA
 >
@@ -27,6 +27,8 @@
 > **Vedi anche** — guide correlate:
 >
 > * [Il modello del documento di vendita](/guide/modello-documento-di-vendita) — **le regole comuni a tutti i documenti**: nascita, cambio di stato, permesso sul passaggio, emissione, annullo
+> * [La distinta dei kit](/guide/distinta-dei-kit) — la struttura di un kit, e come si cambia
+> * [Le unità di misura](/guide/unita-di-misura) — l'unità di un prezzo, che si converte per tutto il periodo della versione
 > * [Gestione Preventivi](/guide/gestione-preventivi) — dove il prezzo viene sovrascritto (L1/L2/L3)
 > * [Gestione Commesse](/guide/gestione-commesse) — dove lo snapshot pricing vive
 > * [Fatturazione](/guide/fatturazione) — la propagazione dello snapshot alle righe fatturabili
@@ -294,7 +296,7 @@ Esempi:
 
 Un articolo composito (`is_composito = true`) ha una distinta base in `articoli_componenti`. Dal modello unificato del 2026-05-13 **ogni articolo composito è CASO A**: ogni componente attivo della distinta diventa una **riga negoziabile a se' stante** dentro il documento sorgente — vedi §5.2.1 sotto — e il prezzo del kit è la somma dei componenti. Al push, la pipeline espande l'articolo composito in N righe `commesse_attivita` separate. CASO B resta il nome dell'articolo **non** composito, con il suo prezzo unico.
 
-**Una distinta contiene solo articoli semplici.** Un kit non può contenere un altro kit: vendita, magazzino e fattura leggono i componenti diretti, e i componenti di un kit interno resterebbero invisibili. Se serve, si mettono nella distinta direttamente i componenti del kit interno. Per la stessa ragione un articolo che è componente di una distinta, in vigore o che entrerà in vigore, non si può marcare composito: nel form il campo è spento.
+**Una distinta contiene solo articoli semplici**, con la stessa IVA del kit: che cosa un kit ammette lo dice la guida [La distinta dei kit](/guide/distinta-dei-kit#3-che-cosa-un-kit-ammette).
 
 **Come si vede il componente in fattura** è un'altra scelta della distinta, per singolo componente: l'**esposizione in fattura**. Non cambia né il prezzo né le righe del documento, solo cosa legge il cliente:
 
@@ -382,28 +384,18 @@ presentazione.)
 
 ### 5.3 Immutabilità della BoM — pattern "chiudi + nuova versione"
 
-La distinta base è **immutabile nel tempo**: una volta inserita una riga in `articoli_componenti`, i campi di struttura (il kit padre, il componente, `coeff_qta`, `esposizione_in_fattura`, `obbligatorio`, `valido_dal`) non possono essere modificati in place. Il trigger DB `trgfn_articoli_componenti_block_modifica_struttura` blocca gli UPDATE con errore `E_BOM_MODIFICA_VIETATA` e le DELETE (una riga BoM non si elimina mai: si chiude).
+La distinta è una storia: un legame non si corregge, si chiude e se ne inserisce uno nuovo dal giorno dopo. I
+campi fermi, le regole della data di chiusura e il form stanno nella guida
+[La distinta dei kit](/guide/distinta-dei-kit#4-la-distinta-e-una-storia).
 
-**Perché**: le commesse e le fatturazioni che hanno già consumato quella BoM restano ancorate alla struttura del momento, e lo snapshot `prezzo_bloccato` sulle righe commessa preserva il calcolo fatto all'epoca. Modificare la BoM "sotto" a una commessa emessa romperebbe la ricostruzione storica.
+**Perché conta per i prezzi**: le commesse e le fatture che hanno già usato una distinta restano ancorate alla
+struttura del momento, e lo snapshot `prezzo_bloccato` sulle righe commessa preserva il calcolo fatto all'epoca.
 
-**Come si correggono errori o si evolve una distinta base**:
-
-1. **Chiudi la riga corrente**: imposta `valido_al` all'ultimo giorno in cui la versione vecchia vale, per esempio oggi (è l'unica data che si cambia in place, con le regole qui sotto). Dalla UI: menu kebab della riga → "Chiudi riga", oppure click sulla cella `valido_al` inline.
-2. **Inserisci una nuova versione dal giorno dopo**: dalla UI → menu kebab → "Duplica come nuova versione". Il form si pre-compila con i valori della riga sorgente e `valido_al` vuoto. Imposta `valido_dal` al **giorno successivo** alla chiusura (se hai chiuso oggi, domani), modifica i campi desiderati e salva.
-
-⚠️ **Le due date non coincidono.** Il periodo di validità comprende sia il primo sia l'ultimo giorno. Una riga chiusa oggi vale ancora per tutto oggi, e una nuova versione che parte oggi si sovrapporrebbe a lei su quel giorno: il database la rifiuta. Se la nuova versione deve valere già da oggi, chiudi la vecchia **a ieri** (si può solo se la riga vecchia era già in vigore ieri).
-
-**La fine di una riga non cambia i giorni già passati.** I documenti già emessi rileggono la distinta com'era, quindi, rispetto al giorno aziendale:
-
-* **ieri è la prima fine ammessa.** Una fine prima di ieri toglierebbe alla riga giorni in cui era in vigore, e il database la rifiuta (`E_BOM_CHIUSURA_RETROATTIVA`, che dice la prima data ammessa). Nella UI «Chiudi riga» propone come data minima ieri, o l'inizio della riga se comincia nel futuro;
-* **una riga già finita non si tocca più**: la sua fine non si sposta e non si toglie (`E_BOM_LEGAME_CHIUSO`). Per rimettere il componente nel kit si inserisce una riga nuova, che parte da oggi;
-* **una fine ancora futura si può togliere o spostare in avanti**: la riga torna a valere senza scadenza, e il database la ricontrolla come se fosse nuova (il kit deve essere composito, il componente non ritirato, non composito, con la stessa IVA).
-
-Lo stesso ricontrollo vale quando si riattiva una riga spenta: se nel frattempo il kit non è più composito, la riattivazione è rifiutata.
-
-Il vincolo `uq_articoli_componenti_no_overlap` (un `UNIQUE … WITHOUT OVERLAPS` su prodotto, componente e periodo di validità) garantisce che non ci siano sovrapposizioni temporali tra versioni dello stesso componente nello stesso kit.
-
-**Campi ancora modificabili in place**: `note`, `meta`, `attivo`, `valido_al` (la chiusura, con le regole sopra). Il kit padre di una riga non si cambia: per spostare un componente sotto un altro kit si chiude la riga e se ne inserisce una nuova nel kit giusto.
+**I prezzi bundle seguono il legame.** Un prezzo di un componente nel contesto del kit
+(`vendite.listini_righe_componenti`) sta dentro il periodo del suo legame. Chiudere il legame chiude i prezzi delle
+versioni attive che vanno oltre la fine, e toglie quelli delle bozze che cominciano dopo: la chiusura si conferma,
+e servono i permessi sul catalogo e sui listini
+([La distinta dei kit §4.3](/guide/distinta-dei-kit#43-un-legame-coi-suoi-prezzi)).
 
 ---
 

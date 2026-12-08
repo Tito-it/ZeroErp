@@ -48,7 +48,7 @@
 --   18) kit_uom_id fuori da un kit e' respinta (CHECK di coerenza)
 --   19) le competenze sono NOT NULL e senza default
 --   20) uom_operativa_id NOT NULL sui cinque *_componenti
---   21) il trigger di immutabilita' ascolta i campi di struttura (padre compreso) e la fine
+--   21) il lucchetto delle colonne della distinta ascolta i campi di struttura (padre compreso)
 --   22) la distinta non ha piu' partecipa_qta
 --   23) la distinta non ha piu' determina_qta_padre
 --   24) i due parametri di default ritirati non ci sono piu'
@@ -290,19 +290,22 @@ SELECT is(
     5,
     '20) uom_operativa_id NOT NULL sui cinque *_componenti dei documenti');
 
--- Il trigger di immutabilita' e' stato ricreato (20261002-60) senza le due
--- colonne ritirate: deve ascoltare ancora TUTTI i campi di struttura. La lista
--- UPDATE OF si legge da pg_trigger.tgattr, non dalla doc auto-gen (che stampa
--- l'evento senza colonne: e' cio' che ha nascosto il difetto di 20261001-42).
+-- I campi di struttura del legame li ferma il lucchetto delle colonne, montato
+-- dal registro dbops.automation_lock_columns: deve ascoltarli TUTTI, padre
+-- compreso, e nessuna delle due colonne ritirate. La lista UPDATE OF si legge da
+-- pg_trigger.tgattr, non dalla doc auto-gen (che stampa l'evento senza colonne:
+-- e' cio' che ha nascosto il difetto di 20261001-42). La fine (valido_al) non e'
+-- un campo di struttura: la giudicano i guard della chiusura, provati in
+-- catalogo/test-distinta-storia-e-ritorni-v1.
 SELECT is(
     (SELECT array_agg(a.attname::text ORDER BY a.attname)
        FROM pg_trigger t
        JOIN pg_attribute a ON a.attrelid = t.tgrelid AND a.attnum = ANY (t.tgattr)
       WHERE t.tgrelid = 'catalogo.articoli_componenti'::regclass
-        AND t.tgname = 'trg_articoli_componenti_a10_block_modifica_struttura_upd_dlt'),
+        AND t.tgname = 'trg_articoli_componenti_a03_lock_columns_upd'),
     ARRAY['coeff_qta', 'componente_id', 'esposizione_in_fattura', 'obbligatorio',
-          'prodotto_id', 'valido_al', 'valido_dal'],
-    '21) il guard di immutabilita'' della distinta ascolta i campi di struttura, padre compreso, e la fine');
+          'prodotto_id', 'valido_dal'],
+    '21) il lucchetto delle colonne della distinta ascolta i campi di struttura, padre compreso');
 
 -- ============================================================
 -- 22..24 — la distinta senza i due flag

@@ -421,7 +421,8 @@ SELECT is(
 
 -- =========================================================
 -- 20) I prelievi: la copia della regola e' ritirata, e il building block
---   parla prima della regola del kit (nome minore nella stessa fascia)
+--   (a05, lo stato della bolla) parla prima della regola del kit (a10, valore).
+--   Il guard del kit si trova per funzione, non per nome.
 -- =========================================================
 SELECT is(
     concat_ws(' | ',
@@ -432,8 +433,9 @@ SELECT is(
            FROM pg_trigger t
           WHERE t.tgrelid = 'vendite.ddt_righe_prelievi'::regclass
             AND NOT t.tgisinternal
-            AND t.tgname LIKE 'trg_ddt_righe_prelievi_a05_%')),
-    't | trg_ddt_righe_prelievi_a05_doc_bozza_ins_upd_dlt < trg_ddt_righe_prelievi_a05_guard_ins_upd_dlt',
+            AND (t.tgname LIKE 'trg_ddt_righe_prelievi_a05_%'
+                 OR t.tgfoid = 'vendite.trgfn_ddt_righe_prelievi_guard()'::regprocedure))),
+    't | trg_ddt_righe_prelievi_a05_doc_bozza_ins_upd_dlt < trg_ddt_righe_prelievi_a10_guard_kit_ins_upd',
     '20) prelievi: il guard non dice piu'' lo stato della bolla; lo dice il building block, che parla prima'
 );
 

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `catalogo.note_articoli_componenti`
 
-> **Ultimo aggiornamento**: 11 novembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -42,8 +42,8 @@ Sceglierne una per l'altra produce note che compaiono nel posto sbagliato in sta
 ### ⚠️ Il legame non si cancella mai, e con una nota non si spegne
 
 Il legame di distinta è struttura immutabile
-([catalogo.trgfn_articoli_componenti_block_modifica_struttura](/dbzero/catalogo/funzioni/trgfn_articoli_componenti_block_modifica_struttura)):
-la sua cancellazione è sempre rifiutata con `E_BOM_MODIFICA_VIETATA`, e per correggerlo lo si
+([catalogo.articoli_componenti](/dbzero/catalogo/tabelle/articoli_componenti)):
+la sua cancellazione è sempre rifiutata con `E_BOM_MODIFICA_VIETATA` (`script.trgfn_prevent_modification_generic`), e per correggerlo lo si
 chiude con `valido_al` e se ne apre uno nuovo. La cascata che porterebbe via le note, quindi,
 su questa partizione non scatta mai.
 

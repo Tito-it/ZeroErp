@@ -31,6 +31,9 @@
 -- 22) il rifiuto del lock porta il campo (la colonna) da evidenziare (Q32, opzione a)
 -- 23) le otto colonne della conversione sono in dbops.vw_non_editable_fields, col codice
 -- 24) il guard della storia non riceve argomenti e scatta su UPDATE OF attivo, valido_al
+-- 25) i montaggi per funzione: la storia in a03 («non si tocca mai»), la
+--     chiusura retroattiva in a10 (giudica il valore nuovo); sulla mappatura
+--     nessuno dei due guarda la riga base, che ha il suo guard (giro 4b)
 --
 -- Scopo:
 --  - D24 (Q23, Q26, Q28) e D27 (Q29): prima fattore, unita', inizio e attivo si
@@ -51,7 +54,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(24);
+SELECT plan(25);
 
 CREATE OR REPLACE FUNCTION pg_temp.oggi() RETURNS date LANGUAGE sql STABLE AS
 $fx$ SELECT script.fn_data_operativa() $fx$;
@@ -308,6 +311,19 @@ SELECT is(
       WHERE t.tgfoid = 'catalogo.trgfn_uom_guard_storia()'::regprocedure),
     'articoli_uom_operativa:0:attivo,valido_al unita_misura_conversioni:0:attivo,valido_al',
     '24) il guard della storia non riceve argomenti e scatta su UPDATE OF attivo, valido_al');
+
+-- 25
+SELECT is(
+    (SELECT string_agg(t.tgname || ':' || (pg_get_triggerdef(t.oid) LIKE '%WHEN ((NOT old.is_base))%')::text,
+                       ' ' ORDER BY t.tgname COLLATE "C")
+       FROM pg_trigger t
+      WHERE t.tgfoid IN ('catalogo.trgfn_uom_guard_storia()'::regprocedure,
+                         'catalogo.trgfn_uom_guard_chiusura()'::regprocedure)),
+    'trg_articoli_uom_operativa_a03_guard_storia_upd_dlt:true '
+    'trg_articoli_uom_operativa_a10_guard_chiusura_upd:true '
+    'trg_unita_misura_conversioni_a03_guard_storia_upd_dlt:false '
+    'trg_unita_misura_conversioni_a10_guard_chiusura_upd:false',
+    '25) storia in a03, chiusura in a10, per funzione; sulla mappatura la riga base resta fuori');
 
 SELECT * FROM finish();
 ROLLBACK;

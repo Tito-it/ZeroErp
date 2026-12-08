@@ -1,0 +1,120 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL LEGAME FINITO NON CAMBIA FINE: IL GUARD IN a03
+#   catalogo.trgfn_articoli_componenti_guard_legame_chiuso()
+#   trg_articoli_componenti_a03_guard_legame_chiuso_upd
+#   Il ramo E_BOM_LEGAME_CHIUSO stava in
+#   catalogo.trgfn_articoli_componenti_block_modifica_struttura, a10, dopo la
+#   chiave inesistente e la regola del periodo. Il tempo non torna indietro
+#   (script.fn_data_operativa e' il giorno vero dell'azienda): nessuno stato
+#   riapre un legame finito, quindi a03 (D-IM-1-bis). La regola la dice
+#   script.fn_storia_datata_chiusura (-32), sulle date di prima.
+#   Il ramo perde la precondizione «la fine nuova non precede l'inizio»: su un
+#   legame finito, una fine nuova prima dell'inizio riceve «il legame e'
+#   finito», non la frase del periodo. Prima l'immutabilita'.
+#   WHEN, non UPDATE OF: conta il cambio, non la menzione nel SET.
+#   Stesso codice, stessi valori nel messaggio, stesso contesto.
+#   brief-db-immutabilita-parla-per-prima §11 (giro 4b, punto 3, Tid 2026-12-08).
+#   Presidio: db/pgtap/dbops/test-immutabilita-parla-per-prima-v1.sql.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/catalogo/20261207-35-create-trgfn-articoli-componenti-guard-legame-chiuso-mctit.yaml
+
+  - changeSet:
+      id: 20261207-35-create-trgfn-articoli-componenti-guard-legame-chiuso
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Guard a03 di catalogo.articoli_componenti: il legame la cui fine e' gia' passata non cambia fine.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: 0
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc
+               WHERE oid = to_regprocedure('catalogo.trgfn_articoli_componenti_guard_legame_chiuso()')
+        - sqlCheck:
+            expectedResult: 1
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc
+               WHERE oid = to_regprocedure('script.fn_storia_datata_chiusura(date,date,date)')
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION catalogo.trgfn_articoli_componenti_guard_legame_chiuso()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: un legame di distinta la cui fine e' gia' passata non cambia piu'
+              --   fine: la sua storia e' chiusa, e rimettere il componente nella distinta
+              --   e' un legame nuovo. Il tempo non torna indietro, quindi fase a03, prima
+              --   della chiave inesistente (a09), della regola del periodo e dei guard di
+              --   valore (a10). La regola della chiusura: script.fn_storia_datata_chiusura,
+              --   sulle date di prima.
+              -- Montaggio: BEFORE UPDATE, WHEN la fine cambia.
+              DECLARE
+                  -- tipo esplicito: il valore di ritorno di script.fn_storia_datata_chiusura,
+                  -- nessuna colonna dietro.
+                  v_chiudibile boolean;
+              BEGIN
+                  SELECT c.chiudibile
+                    INTO v_chiudibile
+                    FROM script.fn_storia_datata_chiusura(OLD.valido_dal, OLD.valido_al,
+                                                          script.fn_data_operativa()) c;
+
+                  IF NOT v_chiudibile THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'catalogo',
+                          'catalogo.trgfn_articoli_componenti_guard_legame_chiuso',
+                          'E_BOM_LEGAME_CHIUSO',
+                          jsonb_build_object(
+                              'campo',         'valido_al',
+                              'prodotto_id',   OLD.prodotto_id,
+                              'componente_id', OLD.componente_id,
+                              'riga_id',       OLD.id,
+                              'valido_al',     OLD.valido_al),
+                          NULL::uuid,
+                          to_char(OLD.valido_al, 'DD/MM/YYYY'));
+                  END IF;
+
+                  RETURN NEW;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION catalogo.trgfn_articoli_componenti_guard_legame_chiuso() IS
+                'Guard BEFORE UPDATE di catalogo.articoli_componenti, fase a03: un legame di distinta la cui fine e'' gia'' '
+                'passata (script.fn_storia_datata_chiusura sulle date di prima, al giorno di script.fn_data_operativa) non '
+                'cambia piu'' fine -> E_BOM_LEGAME_CHIUSO, campo valido_al, con la fine nel messaggio. Rimettere il componente '
+                'nella distinta e'' un legame nuovo. Nessuno stato riapre un legame finito: parla prima della chiave '
+                'inesistente, della regola del periodo e dei guard di valore, anche quando la fine nuova precede l''inizio. '
+                'La chiusura di un legame aperto la giudica catalogo.trgfn_articoli_componenti_guard_chiusura. Montato WHEN '
+                'la fine cambia.';
+
+              CREATE TRIGGER trg_articoli_componenti_a03_guard_legame_chiuso_upd
+                  BEFORE UPDATE ON catalogo.articoli_componenti
+                  FOR EACH ROW
+                  WHEN (OLD.valido_al IS DISTINCT FROM NEW.valido_al)
+                  EXECUTE FUNCTION catalogo.trgfn_articoli_componenti_guard_legame_chiuso();
+
+              COMMENT ON TRIGGER trg_articoli_componenti_a03_guard_legame_chiuso_upd ON catalogo.articoli_componenti IS
+                'Il legame finito non cambia fine (catalogo.trgfn_articoli_componenti_guard_legame_chiuso).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER trg_articoli_componenti_a03_guard_legame_chiuso_upd ON catalogo.articoli_componenti;
+              DROP FUNCTION catalogo.trgfn_articoli_componenti_guard_legame_chiuso();

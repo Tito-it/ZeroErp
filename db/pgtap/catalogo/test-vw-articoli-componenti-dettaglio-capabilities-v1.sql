@@ -5,14 +5,18 @@
 -- Test: catalogo.vw_articoli_componenti_dettaglio campi capability
 -- (Fase 2 BE 28-04-2026, migration 20260428-03).
 --
--- Capability esposte:
---   puo_chiudersi          BOOLEAN  = (valido_al IS NULL)
+-- Capability esposte (la regola e' script.fn_storia_datata_chiusura, la stessa
+-- dei guard della chiusura e delle conversioni delle unita'):
+--   puo_chiudersi          BOOLEAN  = (valido_al IS NULL OR valido_al >= oggi)
 --   data_min_chiusura      DATE     = GREATEST(valido_dal, script.fn_data_operativa() - 1)
 --                                                    [NULL se non chiudibile]: la fine
 --                                                    non cambia i giorni gia' passati
 --   data_default_chiusura  DATE     = GREATEST(valido_dal, script.fn_data_operativa())
 --                                                    [NULL se non chiudibile]
 --   motivo_non_chiudibile  TEXT     = 'RIGA_GIA_CHIUSA' [NULL se chiudibile]
+-- rev 2026-12-08 (brief-db-immutabilita-parla-per-prima §11, giro 4b): la vista
+--   legge la regola condivisa. Un legame con una fine futura si chiude (prima la
+--   vista diceva di no, il guard lo ammetteva): test 13.
 --
 -- Nota decisione (28-04-2026 opzione i): attivo (true/false) e'
 -- ortogonale a puo_chiudersi. La verifica e' code-review only sullo
@@ -30,7 +34,7 @@
 --   rifiuta, perche' la distinta ha un livello solo. Il test misura le
 --   capability della riga, non la coppia: basta un terzo padre.
 --
--- Indice test (1..12):
+-- Indice test (1..13):
 --   Riga APERTA (BASE/FALLBACK, [oggi-30, +inf)):
 --     1. puo_chiudersi          = true
 --     2. data_min_chiusura      = ieri (valido_dal e' oggi-30)
@@ -46,6 +50,8 @@
 --    10. data_min_chiusura      = oggi+10
 --    11. data_default_chiusura  = oggi+10 (GREATEST con valido_dal futuro)
 --    12. motivo_non_chiudibile  = NULL
+--   Riga con FINE FUTURA (padre C, componente D, [oggi-30, oggi+20]):
+--    13. chiudibile, da ieri, di default oggi, nessun motivo
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -65,7 +71,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 -- Brief: brief-db-pgtap-runner-rls-baseline §8.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(12);
+SELECT plan(13);
 
 -- =========================================================
 -- Setup fixture
@@ -81,7 +87,8 @@ CREATE TEMP TABLE _t_bomcap AS
 SELECT
     dbops.fn_pgtap_crea_articolo('PGT-BOMCAP-A', p_is_composito => true) AS art_base,
     dbops.fn_pgtap_crea_articolo('PGT-BOMCAP-B')                         AS art_fallback,
-    dbops.fn_pgtap_crea_articolo('PGT-BOMCAP-C', p_is_composito => true) AS art_padre_futura;
+    dbops.fn_pgtap_crea_articolo('PGT-BOMCAP-C', p_is_composito => true) AS art_padre_futura,
+    dbops.fn_pgtap_crea_articolo('PGT-BOMCAP-D')                         AS art_comp_fine_futura;
 
 CREATE TEMP TABLE _t_righe (scenario text, riga_id uuid);
 
@@ -132,6 +139,21 @@ WITH ins AS (
 )
 INSERT INTO _t_righe (scenario, riga_id) SELECT 'futura', id FROM ins;
 
+-- Riga con FINE FUTURA: padre C, componente D (coppia sua), [oggi-30, oggi+20].
+WITH ins AS (
+    INSERT INTO catalogo.articoli_componenti (
+        prodotto_id, componente_id, coeff_qta, obbligatorio,
+        esposizione_in_fattura, valido_dal, valido_al, attivo
+    )
+    SELECT art_padre_futura, art_comp_fine_futura, 1, true, 'NASCOSTO',
+           (script.fn_data_operativa() - INTERVAL '30 days')::date,
+           (script.fn_data_operativa() + INTERVAL '20 days')::date,
+           true
+      FROM _t_bomcap
+    RETURNING id
+)
+INSERT INTO _t_righe (scenario, riga_id) SELECT 'fine_futura', id FROM ins;
+
 -- =========================================================
 -- Riga APERTA (1..4)
 -- =========================================================
@@ -172,7 +194,7 @@ SELECT is(
        FROM catalogo.vw_articoli_componenti_dettaglio
       WHERE id = (SELECT riga_id FROM _t_righe WHERE scenario = 'chiusa')),
     false,
-    '5) CHIUSA: puo_chiudersi = false (valido_al NOT NULL)'
+    '5) CHIUSA: puo_chiudersi = false (valido_al prima di oggi)'
 );
 SELECT is(
     (SELECT data_min_chiusura
@@ -226,6 +248,18 @@ SELECT is(
       WHERE id = (SELECT riga_id FROM _t_righe WHERE scenario = 'futura')),
     NULL::text,
     '12) FUTURA: motivo_non_chiudibile = NULL'
+);
+
+-- =========================================================
+-- Riga con FINE FUTURA (13): la fine si anticipa, come ammette il guard
+-- =========================================================
+SELECT is(
+    (SELECT format('%s|%s|%s|%s', puo_chiudersi, data_min_chiusura, data_default_chiusura,
+                   COALESCE(motivo_non_chiudibile, '-'))
+       FROM catalogo.vw_articoli_componenti_dettaglio
+      WHERE id = (SELECT riga_id FROM _t_righe WHERE scenario = 'fine_futura')),
+    format('%s|%s|%s|%s', true, script.fn_data_operativa() - 1, script.fn_data_operativa(), '-'),
+    '13) FINE FUTURA: chiudibile, da ieri, di default oggi, nessun motivo'
 );
 
 SELECT * FROM finish();

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `catalogo.trgfn_articoli_guard_flags_struttura_bom_attiva`
 
-> **Ultimo aggiornamento**: 9 novembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -39,15 +39,18 @@ mentre sta in un kit; una distinta a due livelli.
 
 ### I tre controlli
 
-Il guard è `BEFORE UPDATE` dei tre flag. Ogni controllo chiama il suo predicato solo se il
-flag cambia davvero: un salvataggio che riscrive lo stesso valore passa.
+Il guard è `BEFORE UPDATE` dei tre flag (`trg_articoli_a05_guard_flags_struttura_bom_attiva_upd`). Ogni controllo
+chiama il suo predicato solo se il flag cambia davvero: un salvataggio che riscrive lo stesso valore passa.
+
+La fase è `a05`, «non in questo stato»: il flag non è sbagliato, è fermo finché una distinta lo legge, e si libera
+chiudendo i legami. Parla prima dei guard di valore (`a10`) della riga dell'articolo.
 
 1. **L'articolo è padre.** Se cambiano `is_composito` o `requires_serial`, e l'articolo ha un
    legame attivo in vigore alla data operativa **o futuro**, il cambio è rifiutato
-   (`E_BOM_MODIFICA_VIETATA`).
+   (`E_ARTICOLO_FLAG_FERMO_DALLA_DISTINTA`).
 2. **L'articolo è componente.** Se cambia `is_solo_componente`, e l'articolo è componente di
    un legame attivo in vigore alla data operativa, il cambio è rifiutato
-   (`E_BOM_MODIFICA_VIETATA`).
+   (`E_ARTICOLO_FLAG_FERMO_DALLA_DISTINTA`).
 3. **Un componente non diventa composito.** Se `is_composito` passa da falso a vero, e
    l'articolo è componente di un legame attivo in vigore **o futuro**, il cambio è rifiutato
    (`E_BOM_COMPONENTE_DIVENTA_COMPOSITO`). Il messaggio porta il codice dell'articolo e quello
@@ -88,8 +91,9 @@ un articolo ancora semplice.
 
 ### Codici errore
 
-* `E_BOM_MODIFICA_VIETATA` — primo controllo: il flag cambia mentre l'articolo è padre di un
-  legame in vigore o futuro; secondo controllo: mentre è componente di un legame in vigore.
+* `E_ARTICOLO_FLAG_FERMO_DALLA_DISTINTA` — primo controllo: il flag cambia mentre l'articolo è padre di un
+  legame in vigore o futuro; secondo controllo: mentre è componente di un legame in vigore. Il campo è il flag, e
+  la frase dice il flag e il codice dell'articolo.
 * `E_BOM_COMPONENTE_DIVENTA_COMPOSITO` — terzo controllo: un componente di un legame in vigore o
   futuro diventa composito. Il campo è `is_composito`.
 
@@ -120,6 +124,9 @@ un articolo ancora semplice.
 * 2026-11-09 — il primo controllo guarda anche la distinta futura del padre: il predicato
   `catalogo.fn_articolo_padre_di_distinta_da_oggi` prende il posto di
   `catalogo.fn_articolo_padre_di_distinta_in_vigore`, ritirato (brief-db-revisione-catalogo, giro 1).
+* 2026-12-08 — il montaggio passa da `a10` ad `a05`, e i primi due controlli hanno un codice loro,
+  `E_ARTICOLO_FLAG_FERMO_DALLA_DISTINTA`: prima usavano `E_BOM_MODIFICA_VIETATA`, la cui frase parla di un legame
+  della distinta e non del flag dell'articolo (brief-db-immutabilita-parla-per-prima, giro 4b).
 
 ---
 

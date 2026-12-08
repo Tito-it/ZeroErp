@@ -424,10 +424,10 @@ BEGIN
     --   violava `uq_artuomop_articolo_uom`, uccidendo il file.
     --   ⚠️ Non e' un vincolo di troppo: e' la fixture che duplica un lavoro gia'
     --   fatto dal dominio. Si prende la riga che c'e' e le si mettono i flag che
-    --   il test richiede.
+    --   il test richiede. is_base e factor_to_base non si scrivono: la riga nasce
+    --   base, con fattore 1, e quelle colonne le ferma il lucchetto (2026-12-08).
     UPDATE catalogo.articoli_uom_operativa
-       SET is_base = true, factor_to_base = 1,
-           is_sell_uom = true, is_purchase_uom = true,
+       SET is_sell_uom = true, is_purchase_uom = true,
            is_logistic_uom = false, attivo = true
      WHERE articolo_id = (SELECT id FROM tmp_art_base)
        AND uom_id      = (SELECT uom_base_id FROM tmp_ids)
@@ -490,7 +490,7 @@ SELECT CASE
         $$,
         'P0001',
         NULL,
-        'Seconda UOM base per articolo, su un''altra unita'': bloccata (E_UOM_RIGA_BASE_IMMUTABILE)'
+        'Seconda UOM base per articolo, su un''altra unita'': bloccata (E_UOM_RIGA_BASE_NASCITA_ERRATA)'
     )
     ELSE ok(true, 'Test seconda UOM base skipped: riferimenti mancanti')
 END;

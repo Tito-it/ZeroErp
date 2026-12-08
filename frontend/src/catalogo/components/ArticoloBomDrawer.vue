@@ -472,7 +472,8 @@ async function confermaChiusura() {
 // Nascoste in readonly. La voce "elimina" non esiste: la BoM è immutabile
 // (DEC-4), il pattern è "chiudi+inserisci nuova versione".
 // `duplica` e `chiudi` seguono la capability della vista (`puo_chiudersi`:
-// riga ancora aperta, `valido_al IS NULL`).
+// riga senza fine o con la fine non ancora passata, dal 2026-12-08 la regola
+// `script.fn_storia_datata_chiusura`, la stessa del guard).
 function buildRigaActions(row) {
   return [
     {

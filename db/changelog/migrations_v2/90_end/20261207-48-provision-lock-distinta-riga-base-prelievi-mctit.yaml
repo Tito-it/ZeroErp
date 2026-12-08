@@ -1,0 +1,100 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# PROVISIONA SUBITO I LUCCHETTI DEL LEGAME DI DISTINTA, DELLA RIGA BASE E DEI PRELIEVI
+#   Brief: brief-db-immutabilita-parla-per-prima §11 (giro 4b, Q-G4-4 a e
+#   Q-G4-10 a, Tid 2026-12-08).
+#
+#   Nove colonne, ferme sempre (con la porta di manutenzione del lucchetto):
+#     * catalogo.articoli_componenti . prodotto_id, componente_id, coeff_qta,
+#       obbligatorio, esposizione_in_fattura, valido_dal -> E_BOM_MODIFICA_VIETATA
+#       (prima in catalogo.trgfn_articoli_componenti_block_modifica_struttura,
+#       ritirata dal 20_code 20261207-37);
+#     * catalogo.articoli_uom_operativa . is_base -> E_UOM_IS_BASE_IMMUTABILE
+#       (prima in catalogo.trgfn_articoli_uom_operativa_guard_base, ridotta alla
+#       nascita dal 20261207-42);
+#     * vendite.ddt_righe_prelievi . ddt_riga_id, ddt_riga_componente_id
+#       -> E_DDT_PRELIEVO_RIGA_IMMUTABILE (prima in
+#       vendite.trgfn_ddt_righe_prelievi_guard, ridotta alla regola del kit dal
+#       20261207-43).
+#   Le righe sono nel CSV di dbops.automation_lock_columns.
+#
+# -- PERCHE' SUBITO -----------------------------------------------------------------
+#   Su dbdev il ci_apply non rigira le automazioni (il job dei lock e' serale):
+#   senza questo passo le nove colonne resterebbero libere fino alla sera, dopo
+#   che il 20_code ha tolto i guard che le fermavano. Da zero il ci_apply le
+#   monta comunque; il runner converge (crea, rigenera, toglie), e rigirarlo
+#   non fa danni. Stessa forma di 20261206-35.
+#
+# -- LA FORMA -------------------------------------------------------------------------
+#   Si chiama il RUNNER, non si scrive un CREATE TRIGGER a mano. Crea
+#   trg_articoli_componenti_a03_lock_columns_upd e
+#   trg_ddt_righe_prelievi_a03_lock_columns_upd, e rigenera
+#   trg_articoli_uom_operativa_a03_lock_columns_upd con is_base.
+#   ⚠️ Il lucchetto ha la porta di manutenzione (zeroerp.allow_lock_columns_override,
+#   migratore + GUC, registrata in dbops.porte_manutenzione_passaggi), che i
+#   guard scritti a mano non avevano: e' la garanzia ritirata del brief §11.11.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261207-48-provision-lock-distinta-riga-base-prelievi-mctit.yaml
+
+  - changeSet:
+      id: 20261207-48-provision-lock-distinta-riga-base-prelievi
+      author: mctit
+      runOnChange: false
+      comment: >
+        Provisiona subito i lucchetti di colonna del legame di distinta (E_BOM_MODIFICA_VIETATA), di is_base della
+        mappatura (E_UOM_IS_BASE_IMMUTABILE) e della riga del prelievo (E_DDT_PRELIEVO_RIGA_IMMUTABILE), chiamando il
+        runner dei lock sugli schemi catalogo e vendite. brief-db-immutabilita-parla-per-prima §11 (giro 4b).
+      preConditions:
+        - onFail: HALT
+        - and:
+            # Le nove righe del registro devono esserci e essere accese: senza, il
+            # runner non crea niente e le colonne resterebbero libere.
+            - sqlCheck:
+                expectedResult: 9
+                sql: |
+                  SELECT count(*) FROM dbops.automation_lock_columns
+                   WHERE enabled IS TRUE
+                     AND upper(btrim(exec_mode)) = 'AUTO'
+                     AND (target_schema, target_table, column_name, error_code) IN (
+                         ('catalogo', 'articoli_componenti',    'prodotto_id',            'E_BOM_MODIFICA_VIETATA'),
+                         ('catalogo', 'articoli_componenti',    'componente_id',          'E_BOM_MODIFICA_VIETATA'),
+                         ('catalogo', 'articoli_componenti',    'coeff_qta',              'E_BOM_MODIFICA_VIETATA'),
+                         ('catalogo', 'articoli_componenti',    'obbligatorio',           'E_BOM_MODIFICA_VIETATA'),
+                         ('catalogo', 'articoli_componenti',    'esposizione_in_fattura', 'E_BOM_MODIFICA_VIETATA'),
+                         ('catalogo', 'articoli_componenti',    'valido_dal',             'E_BOM_MODIFICA_VIETATA'),
+                         ('catalogo', 'articoli_uom_operativa', 'is_base',                'E_UOM_IS_BASE_IMMUTABILE'),
+                         ('vendite',  'ddt_righe_prelievi',     'ddt_riga_id',            'E_DDT_PRELIEVO_RIGA_IMMUTABILE'),
+                         ('vendite',  'ddt_righe_prelievi',     'ddt_riga_componente_id', 'E_DDT_PRELIEVO_RIGA_IMMUTABILE'));
+            # I codici devono essere vivi, o il lock risponderebbe con un
+            # segnaposto irrisolto invece che con la sua frase.
+            - sqlCheck:
+                expectedResult: 3
+                sql: |
+                  SELECT count(*) FROM config.codici_errore
+                   WHERE codice IN ('E_BOM_MODIFICA_VIETATA', 'E_UOM_IS_BASE_IMMUTABILE',
+                                    'E_DDT_PRELIEVO_RIGA_IMMUTABILE')
+                     AND (obsoleto_dal IS NULL OR obsoleto_dal > CURRENT_DATE);
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              SELECT dbops.fn_run_automations_lock_columns('AUTO', ARRAY['catalogo', 'vendite'], false);
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Il trigger lo governa il registro: per toglierlo si spengono le
+              -- righe di automation_lock_columns e si rigira il runner, che
+              -- converge. Qui non si tocca niente.
+              SELECT 1;
