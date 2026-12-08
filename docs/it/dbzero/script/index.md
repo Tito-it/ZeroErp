@@ -64,7 +64,7 @@ search:
 - [fn_check_famiglia_documento_disattivabile](funzioni/fn_check_famiglia_documento_disattivabile.md) — *(rev 2026-09-01 — funzione nata il 2026-09-01)*
 - [fn_check_famiglia_documento_struttura_modificabile](funzioni/fn_check_famiglia_documento_struttura_modificabile.md) — *(rev 2026-09-01 — funzione nata il 2026-09-01)*
 - [fn_check_fattura_eliminabile_da_lotto](funzioni/fn_check_fattura_eliminabile_da_lotto.md) — Elenca i **motivi che impediscono di togliere una fattura da un lotto**. Funzione **pura** (`fn_check_*`): non solleva errori di dominio e non scrive. Ritorna `[]` quando la fattura si può togliere.
-- [fn_check_fattura_emettibile](funzioni/fn_check_fattura_emettibile.md) — (rev 2026-10-22, D-3 di Tid)
+- [fn_check_fattura_emettibile](funzioni/fn_check_fattura_emettibile.md) — Elenca i **motivi per cui una fattura non si può emettere**. Non solleva e non scrive: risponde `[]` se la fattura è emettibile, altrimenti l'elenco ordinato dei motivi. Il guard della fattura, entrando in EMESSA, solleva il **primo**.
 - [fn_check_fatture_con_plafond_consumato](funzioni/fn_check_fatture_con_plafond_consumato.md) — (funzione nata il 2026-10-04, `20261004-07`)
 - [fn_check_fatture_con_rettifiche](funzioni/fn_check_fatture_con_rettifiche.md)
 - [fn_check_indirizzi_documento_cliente](funzioni/fn_check_indirizzi_documento_cliente.md)

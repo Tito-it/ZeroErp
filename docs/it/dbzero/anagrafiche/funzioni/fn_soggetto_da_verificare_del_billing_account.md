@@ -25,7 +25,7 @@ BEGIN ATOMIC
 END
 
 COMMENT ON FUNCTION anagrafiche.fn_soggetto_da_verificare_del_billing_account(p_billing_account_id bigint)
-IS 'Il soggetto del billing account, se porta il segno da_verificare (anagrafiche.soggetti.da_verificare); NULL se e'' verificato, se il conto non c''e'' o se l''id e'' NULL. Pura, non solleva. La leggono i freni dei documenti fiscali: script.fn_check_fattura_emettibile e shop.trgfn_ricevute_guard_soggetto_da_verificare. SECURITY DEFINER: legge anche il conto fuori dal perimetro di chi chiama, e risponde solo l''id del soggetto da verificare.';
+IS 'Il soggetto del billing account, se porta il segno da_verificare (anagrafiche.soggetti.da_verificare); NULL se e'' verificato, se il conto non c''e'' o se l''id e'' NULL. Pura, non solleva. La leggono i freni dei documenti fiscali, script.fn_check_fattura_emettibile e shop.trgfn_ricevute_guard_soggetto_da_verificare, e il cruscotto dell''emissione, vendite.vw_dash_competenza_gruppi, che annuncia il freno prima del giro. SECURITY DEFINER: legge anche il conto fuori dal perimetro di chi chiama, e risponde solo l''id del soggetto da verificare.';
 ```
 
 </div>
