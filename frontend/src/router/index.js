@@ -417,13 +417,18 @@ const routes = [
         component: () => import('../vendite/views/ToolFatturazioneView.vue'),
         meta: { domain: 'vendite', menuKey: 'tool-fatturazione', piuSchede: true }
       },
+      // `piuSchede` sulle sette pagine di Strumenti (giro 5, gruppo 3,
+      // 2026-12-08, §11.5 e D11a di brief-fe-content-tab-piu-schede-stessa-
+      // pagina): code e registri, diagnostica compresa — li' non c'e' editor,
+      // solo consultazione, e confrontare due filtri dello stesso registro e'
+      // il caso d'uso della seconda scheda.
       {
         // Strumenti → Code di lavoro: vista completa a due tab (coda lavori
         // generica + coda stampa). Accesso primario dal badge top bar.
         path: 'strumenti/code-lavoro',
         name: 'strumenti-code-lavoro',
         component: () => import('../strumenti/views/CodeLavoroView.vue'),
-        meta: { domain: 'strumenti', menuKey: 'code-lavoro' }
+        meta: { domain: 'strumenti', menuKey: 'code-lavoro', piuSchede: true }
       },
       {
         // Strumenti → Giornale eventi: la vista e il client restano in
@@ -432,7 +437,7 @@ const routes = [
         path: 'strumenti/giornale',
         name: 'strumenti-giornale',
         component: () => import('../vendite/views/GiornaleListView.vue'),
-        meta: { domain: 'strumenti', menuKey: 'giornale' }
+        meta: { domain: 'strumenti', menuKey: 'giornale', piuSchede: true }
       },
       {
         // Strumenti → Email: le mail dell'operatore, voce senza area
@@ -440,7 +445,7 @@ const routes = [
         path: 'strumenti/email',
         name: 'strumenti-email',
         component: () => import('../strumenti/views/EmailLogView.vue'),
-        meta: { domain: 'strumenti', menuKey: 'email' }
+        meta: { domain: 'strumenti', menuKey: 'email', piuSchede: true }
       },
       // Strumenti → Diagnostica (Tid 2026-10-06, prima in Amm. software): le
       // viste restano in `amministrazione/` perche' endpoint e permesso
@@ -450,25 +455,25 @@ const routes = [
         path: 'strumenti/diagnostica/processi-automatici',
         name: 'strumenti-diagnostica-processi-automatici',
         component: () => import('../amministrazione/views/ProcessiAutomaticiListView.vue'),
-        meta: { domain: 'strumenti', menuKey: 'processi-automatici' }
+        meta: { domain: 'strumenti', menuKey: 'processi-automatici', piuSchede: true }
       },
       {
         path: 'strumenti/diagnostica/audit-log',
         name: 'strumenti-diagnostica-audit-log',
         component: () => import('../amministrazione/views/AuditLogView.vue'),
-        meta: { domain: 'strumenti', menuKey: 'audit-log' }
+        meta: { domain: 'strumenti', menuKey: 'audit-log', piuSchede: true }
       },
       {
         path: 'strumenti/diagnostica/error-log',
         name: 'strumenti-diagnostica-error-log',
         component: () => import('../amministrazione/views/ErrorLogListView.vue'),
-        meta: { domain: 'strumenti', menuKey: 'error-log' }
+        meta: { domain: 'strumenti', menuKey: 'error-log', piuSchede: true }
       },
       {
         path: 'strumenti/diagnostica/email-log',
         name: 'strumenti-diagnostica-email-log',
         component: () => import('../amministrazione/views/EmailLogsListView.vue'),
-        meta: { domain: 'strumenti', menuKey: 'email-log' }
+        meta: { domain: 'strumenti', menuKey: 'email-log', piuSchede: true }
       },
       {
         path: 'vendite/preventivi',
@@ -637,10 +642,13 @@ const routes = [
         meta: { domain: 'pratiche', menuKey: 'home' }
       },
       {
+        // `piuSchede` (giro 5, gruppo 4, 2026-12-08, §11.5 di
+        // brief-fe-content-tab-piu-schede-stessa-pagina): l'elenco delle
+        // pratiche. La home no: e' un launcher che rimanda qui.
         path: 'pratiche/gestione',
         name: 'pratiche-gestione',
         component: () => import('../pratiche/views/PraticheDashboard.vue'),
-        meta: { domain: 'pratiche', menuKey: 'gestione' }
+        meta: { domain: 'pratiche', menuKey: 'gestione', piuSchede: true }
       },
 
       // --- Rotte placeholder per domini senza pagine dedicate ---

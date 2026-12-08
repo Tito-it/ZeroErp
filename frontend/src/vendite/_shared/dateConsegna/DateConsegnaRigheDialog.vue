@@ -71,9 +71,11 @@ const modalita = ref(MODALITA_DATE_CONSEGNA.SOLO_VUOTE)
 // La frase di ogni motivo per cui il backend salta una riga. ⚠️ Un motivo che
 // la mappa non conosce si dice lo stesso, con la frase generica: un numero di
 // righe rimaste ferme non si perde perche' manca una traduzione.
+// ⚠️ Il lock vivo della colonna (`COLONNA_FERMA`) non e' un motivo di salto:
+//    ferma il gesto intero, e la risposta e' il 409 (Q-IM-DC-1 b).
 const FRASE_SALTATE = Object.freeze({
   RIGA_SPEDITA: 'vendite.date_consegna.saltate_motivo.riga_spedita',
-  COLONNA_FERMA: 'vendite.date_consegna.saltate_motivo.colonna_ferma',
+  RIGA_FERMA: 'vendite.date_consegna.saltate_motivo.riga_ferma',
 })
 const FRASE_SALTATE_ALTRO = 'vendite.date_consegna.saltate_motivo.altro'
 

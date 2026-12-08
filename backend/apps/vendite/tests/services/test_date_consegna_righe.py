@@ -46,7 +46,7 @@ def _repo(classe: type) -> MagicMock:
     repo = MagicMock()
     repo.colonne_date_consegna.return_value = classe.colonne_date_consegna()
     repo.scrivi_data_consegna.return_value = {
-        "aggiornate": 3, "saltate_per_motivo": {"RIGA_SPEDITA": 1, "COLONNA_FERMA": 2},
+        "aggiornate": 3, "saltate_per_motivo": {"RIGA_SPEDITA": 1, "RIGA_FERMA": 2},
     }
     return repo
 
@@ -70,7 +70,7 @@ class DateConsegnaRigheTests(SimpleTestCase):
         self.assertEqual(out["aggiornate"], 3)
         # Le saltate arrivano per motivo, com'e' il repository a contarle: il
         # service non le somma e non ne sceglie una.
-        self.assertEqual(out["saltate_per_motivo"], {"RIGA_SPEDITA": 1, "COLONNA_FERMA": 2})
+        self.assertEqual(out["saltate_per_motivo"], {"RIGA_SPEDITA": 1, "RIGA_FERMA": 2})
         self.assertFalse(out["anteprima"])
 
     def test_solo_vuote_e_anteprima_arrivano_al_repository(self) -> None:

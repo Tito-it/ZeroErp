@@ -19,8 +19,14 @@
 import { createListaStore } from '../../core/stores/createListaStore'
 import { getAuditLog } from '../api/amministrazione'
 import { defaultFiltroDataDaString } from '../../core/utils/date'
+import { storeDellaScheda } from '../../core/stores/storeDellaScheda'
 
-export const useAuditLogStore = createListaStore('amm-audit-log', {
+// ⭐ UNO STORE PER SCHEDA (2026-12-08, giro 5 di
+//    brief-fe-content-tab-piu-schede-stessa-pagina, gruppo 3): due schede
+//    della pagina hanno due liste coi loro filtri. La vista lo chiama
+//    `{ diCasa: true }` (gli ultimi filtri della pagina, D8). ⛔ Fuori da un
+//    setup da' errore: v. `storeDellaScheda`.
+export const useAuditLogStore = storeDellaScheda('amm-audit-log', (id) => createListaStore(id, {
   fetchPage: getAuditLog,
   // Parte piena: e' un registro, non una ricerca.
   startsEmpty: false,
@@ -38,4 +44,4 @@ export const useAuditLogStore = createListaStore('amm-audit-log', {
   //    l'intestazione.
   // Il ripiego del verso, quando `order_by` arriva senza verso.
   orderDirDefault: 'desc',
-})
+}))

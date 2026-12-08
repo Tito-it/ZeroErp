@@ -16,7 +16,7 @@
 import EmailLogLista from '../../core/components/EmailLogLista.vue'
 import { useEmailLogOperatoreStore } from '../stores/emailLog'
 
-const store = useEmailLogOperatoreStore()
+const store = useEmailLogOperatoreStore({ diCasa: true })
 </script>
 
 <template>

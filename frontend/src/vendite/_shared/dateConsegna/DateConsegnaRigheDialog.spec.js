@@ -157,13 +157,13 @@ describe('DateConsegnaRigheDialog — che cosa parte', () => {
   it('il toast dice le righe saltate, ogni gruppo col suo motivo (la frase vera)', async () => {
     // Una riga ferma dal lucchetto non e' una riga spedita: fino al
     // 2026-12-07 il toast le chiamava tutte «gia' partite con un DDT».
-    esitoProssimo = esito(1, { RIGA_SPEDITA: 2, COLONNA_FERMA: 1 })
+    esitoProssimo = esito(1, { RIGA_SPEDITA: 2, RIGA_FERMA: 1 })
     const wrapper = await montaConFrasi()
     await compila(wrapper)
     await salva(wrapper)
     expect(notifiche.success).toHaveBeenCalledWith(
       'Data di consegna aggiornata su 1 righe. Restano come sono: '
-      + '2 già partite con un DDT; 1 con la data bloccata.',
+      + '2 già partite con un DDT; 1 con la data bloccata su quella riga.',
     )
   })
 

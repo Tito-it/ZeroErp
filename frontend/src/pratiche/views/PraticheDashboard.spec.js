@@ -1,0 +1,191 @@
+// @vitest-environment jsdom
+// ------------------------------------------------------------
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Tid (Michele Carlo Titini)
+// Doc: JavaScript
+// Scopo: Presidio dei link d'arrivo della dashboard delle pratiche
+//        (`?tipo_prestazione_id=`, `?pratica_id=` + `flusso_id`, il solo
+//        `?flusso_id=`), passati a `useIngressoDaQuery` al giro 5 di
+//        brief-fe-content-tab-piu-schede-stessa-pagina (gruppo 4, D15). Il
+//        composable ha il suo spec: qui la regola della vista.
+// ------------------------------------------------------------
+
+/*
+Indice test eseguiti:
+1) ⭐ il tipo del link e' gia' nei filtri quando la lista figlia carica, e il gestore non ricarica
+2) `tipo_prestazione_id=0` azzera la lente; un valore illeggibile non tocca niente
+3) `pratica_id` + `flusso_id`: la pratica selezionata, nessuna chiamata per il flusso
+4) il solo `flusso_id`: la pratica si chiede al backend e si seleziona
+5) al rientro senza link il percorso della pratica selezionata si rilegge (D18)
+5-bis) al rientro con un link che non apre una pratica (la lente, un flusso non trovato) anche
+6) la vista dichiara lo store di casa (`{ diCasa: true }`, D8)
+*/
+
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { defineComponent, h, KeepAlive, nextTick, onMounted, reactive, ref } from 'vue'
+import { flushPromises, mount } from '@vue/test-utils'
+
+const route = reactive({ name: 'pratiche-gestione', query: {} })
+const router = { replace: vi.fn(({ query }) => { route.query = query }) }
+
+vi.mock('vue-router', () => ({
+  useRoute: () => route,
+  useRouter: () => router,
+}))
+vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (k) => k }) }))
+vi.mock('../../core/composables/useReadonlyMode', () => ({ useReadonlyMode: vi.fn() }))
+vi.mock('../../core/composables/useTechnicalMode', () => ({ provideTechnicalMode: vi.fn() }))
+vi.mock('../../core/composables/useNotify', () => ({ useNotify: () => ({ error: vi.fn() }) }))
+vi.mock('../../core/composables/useApiHandler', () => ({
+  useApiHandler: () => ({ execute: async (fn) => fn() }),
+}))
+vi.mock('../../stores/auth', () => ({ useAuthStore: () => ({ isSuperAdmin: false }) }))
+vi.mock('../uiActivityRegistry', () => ({ getUiActivity: () => null }))
+
+const getPraticaDiFlusso = vi.fn()
+vi.mock('../api/pratiche-api', () => ({
+  getFlusso: vi.fn(),
+  getPraticaDiFlusso: (...a) => getPraticaDiFlusso(...a),
+  createFlusso: vi.fn(),
+  cambiaStatoFlusso: vi.fn(),
+}))
+
+// La lista figlia: registra i filtri con cui fa il primo caricamento, come
+// `PraticheSearchTable` (`onMounted(() => store.fetchList())`).
+const store = reactive({
+  filters: {},
+  items: [],
+  selectedPraticaId: null,
+  hasSearched: false,
+  fetchList: vi.fn(),
+  loadPercorso: vi.fn(async () => []),
+})
+const usePraticheStore = vi.fn(() => store)
+vi.mock('../stores/pratiche', () => ({ usePraticheStore: (...a) => usePraticheStore(...a) }))
+
+vi.mock('../components/PraticheSearchTable.vue', () => ({
+  default: defineComponent({
+    name: 'PraticheSearchTable',
+    setup() {
+      onMounted(() => store.fetchList({ ...store.filters }))
+      return () => h('div')
+    },
+  }),
+}))
+const finto = (name) => ({ default: defineComponent({ name, setup: () => () => h('div') }) })
+vi.mock('../components/PraticaPercorso.vue', () => finto('PraticaPercorso'))
+vi.mock('../components/PraticaDrawer.vue', () => finto('PraticaDrawer'))
+vi.mock('../components/FlussoDrawer.vue', () => finto('FlussoDrawer'))
+
+globalThis.ResizeObserver ??= class { observe() {} disconnect() {} }
+
+const { default: PraticheDashboard } = await import('./PraticheDashboard.vue')
+
+const montati = []
+async function monta() {
+  const visibile = ref(true)
+  montati.push(mount(defineComponent({
+    setup: () => () => h(KeepAlive, null, [visibile.value ? h(PraticheDashboard) : h('span')]),
+  }), { global: { stubs: { Button: true } } }))
+  await flushPromises()
+  return {
+    async esci() { visibile.value = false; await nextTick() },
+    async entra() { visibile.value = true; await flushPromises() },
+  }
+}
+
+describe('PraticheDashboard — i link d\'arrivo', () => {
+  beforeEach(() => {
+    route.name = 'pratiche-gestione'
+    route.query = {}
+    router.replace.mockClear()
+    usePraticheStore.mockClear()
+    getPraticaDiFlusso.mockReset()
+    store.filters = { tipo_prestazione_id: 4, offset: 20 }
+    store.selectedPraticaId = null
+    store.fetchList.mockClear()
+    store.loadPercorso.mockClear()
+  })
+
+  afterEach(() => {
+    montati.splice(0).forEach((w) => w.unmount())
+  })
+
+  // ⚠️ I gestori girano dopo il montaggio, la lista carica nel suo
+  //    `onMounted`: senza `arrivatiAlMontaggio` caricava prima senza il tipo,
+  //    e il gestore ricaricava.
+  it('1) ⭐ il tipo del link e\' gia\' nei filtri al primo caricamento, una richiesta sola', async () => {
+    route.query = { tipo_prestazione_id: '7' }
+    await monta()
+    expect(store.fetchList).toHaveBeenCalledTimes(1)
+    expect(store.fetchList).toHaveBeenCalledWith({ tipo_prestazione_id: 7, offset: 0 })
+    expect(route.query).toEqual({})
+  })
+
+  it('2) `0` azzera la lente; un valore illeggibile non tocca niente', async () => {
+    route.query = { tipo_prestazione_id: '0' }
+    await monta()
+    expect(store.filters.tipo_prestazione_id).toBeNull()
+    montati.splice(0).forEach((w) => w.unmount())
+    store.filters = { tipo_prestazione_id: 4, offset: 20 }
+    route.query = { tipo_prestazione_id: 'abc' }
+    await monta()
+    expect(store.filters).toEqual({ tipo_prestazione_id: 4, offset: 20 })
+  })
+
+  it('3) `pratica_id` + `flusso_id`: la pratica selezionata, nessuna chiamata per il flusso', async () => {
+    route.query = { pratica_id: '12', flusso_id: '30' }
+    await monta()
+    expect(store.selectedPraticaId).toBe(12)
+    expect(getPraticaDiFlusso).not.toHaveBeenCalled()
+    expect(route.query).toEqual({})
+  })
+
+  it('4) il solo `flusso_id`: la pratica si chiede al backend e si seleziona', async () => {
+    getPraticaDiFlusso.mockResolvedValue({ pratica_id: 9 })
+    route.query = { flusso_id: '30' }
+    await monta()
+    expect(getPraticaDiFlusso).toHaveBeenCalledWith(30)
+    expect(store.selectedPraticaId).toBe(9)
+  })
+
+  it('5) al rientro senza link il percorso della pratica selezionata si rilegge (D18)', async () => {
+    const vista = await monta()
+    store.selectedPraticaId = 5
+    await flushPromises()
+    store.loadPercorso.mockClear()
+    await vista.esci()
+    await vista.entra()
+    expect(store.loadPercorso).toHaveBeenCalledTimes(1)
+    expect(store.loadPercorso).toHaveBeenCalledWith(5)
+  })
+
+  // ⚠️ Un link che arriva salta `alRientro` (vale come rinfresco): se non apre
+  //    una pratica, il percorso a video lo rilegge il gestore. Il caso: la
+  //    lente della home (`?tipo_prestazione_id=`), e un flusso del bersaglio
+  //    che il backend non trova.
+  it('5-bis) un rientro col link che non apre una pratica rilegge lo stesso il percorso (D18)', async () => {
+    const vista = await monta()
+    store.selectedPraticaId = 5
+    await flushPromises()
+    store.loadPercorso.mockClear()
+    await vista.esci()
+    route.query = { tipo_prestazione_id: '7' }
+    await vista.entra()
+    expect(store.loadPercorso).toHaveBeenCalledTimes(1)
+    expect(store.loadPercorso).toHaveBeenCalledWith(5)
+
+    store.loadPercorso.mockClear()
+    getPraticaDiFlusso.mockResolvedValue(null)
+    await vista.esci()
+    route.query = { flusso_id: '30' }
+    await vista.entra()
+    expect(store.loadPercorso).toHaveBeenCalledTimes(1)
+    expect(store.loadPercorso).toHaveBeenCalledWith(5)
+  })
+
+  it('6) la vista dichiara lo store di casa', async () => {
+    await monta()
+    expect(usePraticheStore).toHaveBeenCalledWith({ diCasa: true })
+  })
+})

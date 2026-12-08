@@ -160,7 +160,11 @@ scartava in silenzio).
     `ubicazione_arrivo_id` (id interi positivi). Risposta `{ddt_id, riga_id, prelievo_id}`.
   - `PATCH /<id>/righe/<rid>/prelievi/<pid>/` — `asset_id`, `lotto_id`, `qta`,
     `ubicazione_arrivo_id`, `ubicazione_id`; `DELETE` stesso path. Il prelievo
-    deve essere della riga dell'URL, altrimenti `404 E_DDT_NOT_FOUND`.
+    deve essere della riga dell'URL, altrimenti `404 E_DDT_NOT_FOUND`. La voce
+    (`ddt_riga_id`, `ddt_riga_componente_id`) non è fra le chiavi del PATCH: un
+    prelievo non cambia riga né componente, si toglie e se ne scrive un altro.
+    Dietro l'API lo ferma il lucchetto di colonna
+    (`E_DDT_PRELIEVO_RIGA_IMMUTABILE`, 409, dal 2026-12-08).
   - Chiavi estranee → `400 E_DDT_VALIDAZIONE`; le regole (bozza, kit,
     ubicazioni, lotto/seriale) sono dei trigger DB (`qta` ≤ 0, non numerica, o
     ≠ 1 su un seriale → `400 E_VENDITE_VALIDATION` col campo).

@@ -18,6 +18,21 @@
 import { INTENZIONE } from '../stores/tabs'
 import { SCHEDA_NUOVA } from './navigazioneDrawer'
 
+// ⭐ I parametri della query che NON sostituiscono i filtri: scelgono come si
+//    presenta la pagina (la sua scheda interna, `?tab=`), non che cosa mostra.
+//    Un link fatto solo di questi non e' un link diretto per D6/D13: atterra
+//    sulla scheda della pagina gia' aperta, come senza query (giro 5, gruppo 3
+//    di brief-fe-content-tab-piu-schede-stessa-pagina, 2026-12-08, Tid). Il
+//    caso: il badge delle code e il pallino dei presidi in topbar, che
+//    aprivano una scheda nuova a ogni clic. ⚠️ Un parametro nuovo entra qui
+//    solo se non tocca i filtri della scheda d'arrivo: il motivo di D6 e'
+//    proprio non sovrascriverli.
+export const PARAMETRI_DI_PRESENTAZIONE = Object.freeze(['tab'])
+
+function sostituisceFiltri(query) {
+  return Object.keys(query ?? {}).some(k => !PARAMETRI_DI_PRESENTAZIONE.includes(k))
+}
+
 // Scopo: dove porta una navigazione verso una pagina col flag gia' aperta.
 //        Risponde `{ vai: id }` (una scheda esistente), `{ nuova: true }`,
 //        `{ resta: true }` (la scheda della pagina che `openTab` trova da se')
@@ -28,8 +43,9 @@ import { SCHEDA_NUOVA } from './navigazioneDrawer'
 //          `ChiudiSchedeDialog`, che sa anche «vai a questa scheda» (D10).
 //        * Senza intenzione e' un link. Con la query, che sostituirebbe i
 //          filtri della scheda d'arrivo, apre una scheda nuova (D6, D13);
-//          senza query (indietro del browser, un widget) resta la scheda
-//          della pagina, come oggi. ⛔ Ma la navigazione che la scheda attiva
+//          senza query (indietro del browser, un widget), o con i soli
+//          parametri di presentazione (`?tab=`), resta la scheda della
+//          pagina, come oggi. ⛔ Ma la navigazione che la scheda attiva
 //          fa su se stessa (la query ripulita con `replace`, il clic sulla
 //          sua linguetta) resta sempre li'.
 export function sceltaDellaScheda(tabs, to, intenzione) {
@@ -39,7 +55,7 @@ export function sceltaDellaScheda(tabs, to, intenzione) {
     return tabs.chiediSceltaScheda(to.path)
   }
   if (tabs.activeTab?.path === to.path) return { resta: true }
-  if (Object.keys(to.query ?? {}).length > 0) return { nuova: true }
+  if (sostituisceFiltri(to.query)) return { nuova: true }
   return { resta: true }
 }
 

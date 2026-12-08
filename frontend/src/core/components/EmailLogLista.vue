@@ -18,8 +18,9 @@
 // ⛔ Qui non c'e' `useReadonlyMode`: la modalita' e' della SCHERMATA (l'admin
 //    la dichiara per Amm. Software, il dominio Personale non ha un'area).
 //
-// Uso:
-//   <EmailLogLista :store="useEmailLogsStore()" />
+// Uso (lo store lo chiama la vista, di casa: e' uno store per scheda):
+//   const store = useEmailLogsStore({ diCasa: true })
+//   <EmailLogLista :store="store" />
 import { onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Tag from 'primevue/tag'

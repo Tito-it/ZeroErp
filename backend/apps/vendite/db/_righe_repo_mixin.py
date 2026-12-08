@@ -67,9 +67,18 @@ class RigheDocumentoRepositoryMixin(RigheListaCompletaMixin):
     # la coppia (check di riga, `reason` dei motivi DELLA RIGA che la fanno
     # SALTARE). E' l'unica cosa che `scrivi_data_consegna` sa del documento;
     # un documento senza date (DDT, reso) lascia il dizionario vuoto.
-    # ⚠️ Solo motivi della RIGA (spedita, colonna ferma dal lucchetto sulla
-    #    riga): un motivo di STATO non si dichiara qui (BF-1, sotto).
+    # ⚠️ Solo motivi della RIGA (spedita, data ferma da una regola del
+    #    lucchetto su quella riga): un motivo di STATO non si dichiara qui
+    #    (BF-1, sotto), e nemmeno il lock vivo della colonna, che ferma il
+    #    gesto intero.
     _righe_date_consegna: ClassVar[dict[str, tuple[str, tuple[str, ...]] | None]] = {}
+    # QUALI righe del documento portano date di consegna: un predicato SQL
+    # sulla riga `r`, o `None` (tutte). L'ordine esclude gli ONERI (un onere
+    # non si spedisce: il guard `trgfn_ordini_righe_guard_onere_senza_data_
+    # consegna` rifiuta qualunque data sulla sua riga), con lo stesso
+    # predicato del guard. ⭐ Non e' un motivo di salto: un onere non e' una
+    # riga «rimasta com'e'», non riguarda la consegna, e non si conta.
+    _righe_con_date_consegna: ClassVar[str | None] = None
 
     # Scopo: QUANTE righe attive ha il documento: il `righe_count` del
     #        dettaglio e i guard «senza righe» (elimina, conferma).
@@ -107,16 +116,22 @@ class RigheDocumentoRepositoryMixin(RigheListaCompletaMixin):
     # ⭐ Il giudice resta il DB, riga per riga: lock di stato, guard di riga.
     #    L'unica selezione fatta qui e' saltare le righe che hanno uno dei
     #    motivi dichiarati in `_righe_date_consegna` (BF-1: la riga gia'
-    #    spedita; dal 2026-12-07 anche la colonna ferma dal lucchetto sulla
-    #    riga, §10.15 di brief-db-immutabilita-parla-per-prima). Un motivo di
-    #    STATO non fa saltare niente: la riga va all'UPDATE e il lock la
-    #    rifiuta col suo 409, invece di un «0 aggiornate» muto.
+    #    spedita; dal 2026-12-07 anche la data ferma da una regola del
+    #    lucchetto su quella riga, §10.17 di brief-db-immutabilita-parla-per-
+    #    prima). Un motivo di STATO, o il lock vivo della colonna, non fa
+    #    saltare niente: la riga va all'UPDATE e il trigger la rifiuta col suo
+    #    409, invece di un «0 aggiornate» muto.
     # ⭐ Le saltate si contano PER MOTIVO: una riga ferma non e' una riga
     #    spedita, e il messaggio deve dire perche'. Una riga con piu' motivi
     #    dichiarati conta per il PRIMO che la check restituisce (l'ordine della
     #    check e' quello del guard: il primo e' quello che solleverebbe).
-    # ⚠️ Con `riga_id` non si salta nulla: sulla riga singola il rifiuto e' la
-    #    risposta giusta, e lo dice il guard col suo codice.
+    # ⭐ Le righe che non portano date (`_righe_con_date_consegna`: gli oneri
+    #    dell'ordine) non sono candidate: ne' scritte ne' contate. Prima
+    #    andavano all'UPDATE e il guard rifiutava il gesto intero, quindi su
+    #    un ordine con merce e trasporto l'utility non andava mai.
+    # ⚠️ Con `riga_id` non si salta e non si esclude nulla: sulla riga
+    #    singola il rifiuto e' la risposta giusta, e lo dice il guard col suo
+    #    codice.
     # ⭐ `anteprima` esegue lo STESSO UPDATE in un savepoint e lo annulla: i
     #    lock e il guard girano davvero, quindi un rifiuto arriva prima della
     #    domanda di conferma, e i numeri sono quelli che la scrittura dara'.
@@ -156,6 +171,8 @@ class RigheDocumentoRepositoryMixin(RigheListaCompletaMixin):
         if riga_id is not None:
             filtri.append("r.id = %s")
             params.append(riga_id)
+        elif self._righe_con_date_consegna is not None:
+            filtri.append(f"({self._righe_con_date_consegna})")
         if solo_vuote:
             filtri.append(f"r.{colonna} IS NULL")
         candidate = f"""

@@ -19,8 +19,6 @@
 //    dichiarato nel registro): nessun drawer sa aprirsi su una scheda, e
 //    «Apri» porta al drawer dove la Storia e' una scheda — un pulsante che
 //    facesse la stessa cosa con un altro nome sarebbe una promessa vuota.
-import { onActivated } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import InputText from 'primevue/inputtext'
 import Select from 'primevue/select'
@@ -31,6 +29,7 @@ import ExportDialog from '../../core/components/ExportDialog.vue'
 import FiltroToggle from '../../core/components/FiltroToggle.vue'
 import RowActionsMenu from '../../core/components/RowActionsMenu.vue'
 import { useReadonlyMode } from '../../core/composables/useReadonlyMode'
+import { useIngressoDaQuery } from '../../core/composables/useIngressoDaQuery'
 import { useListaConfigurabilePage } from '../../core/composables/useListaConfigurabilePage'
 import { useStoreFilterBindings } from '../../core/composables/useStoreFilterBindings'
 import { useDebouncedAction } from '../../core/composables/useDebouncedAction'
@@ -52,10 +51,8 @@ import FiltriLista from '../../core/components/FiltriLista.vue'
 
 const { t } = useI18n()
 useReadonlyMode(READONLY_DOMAINS.VENDITE)
-const store = useGiornaleStore()
+const store = useGiornaleStore({ diCasa: true })
 const auth = useAuthStore()
-const route = useRoute()
-const router = useRouter()
 
 // ⭐ I due vocabolari delle tendine si LEGGONO dal catalogo, e portano ciascuno
 //    l'`etichetta_key` che il DB dichiara riga per riga — resa dal BB
@@ -135,22 +132,20 @@ function buildRowActions(data) {
 }
 
 // Scopo: il deep-link `?tx_id=` (dal registro degli errori tecnici): scrive
-//        il filo e ricarica. In `onActivated`, non in `onMounted`: sotto
-//        KeepAlive il secondo arrivo non rimonta
-//        (`feedback_keepalive_onactivated`). Senza query e' un rinfresco.
-// ⚠️ La query si PULISCE dopo l'uso (`router.replace`, come `?open=` dei
-//    lotti): lasciata li', ri-forzerebbe il filo a ogni ritorno sulla scheda
-//    anche dopo che l'operatore l'ha tolto a mano — `?tx_id=` e' un ingresso,
-//    non lo specchio dello stato (stessa regola di `useTabDaQuery`).
-function applicaDeepLink() {
-  const txId = typeof route.query.tx_id === 'string' ? route.query.tx_id.trim() : ''
+//        il filo, allarga data e gravita' e ricarica.
+// ⭐ `useIngressoDaQuery` (2026-12-08, D15 di brief-fe-content-tab-piu-schede-
+//    stessa-pagina, giro 5 gruppo 3): guard sulla rotta, `watch` e
+//    `onActivated`, la query tolta dopo l'uso, e il link lo consuma solo la
+//    scheda attiva. Prima era una copia a mano col solo `onActivated`: il link
+//    verso un giornale gia' a video non arrivava.
+// ⭐ Il giornale si rilegge a ogni rientro (`alRientro`): nessuno avvisa
+//    quando cambia. Un link che arriva vale come rinfresco, e ricarica lui.
+function filtraSulFilo(grezzo) {
+  const txId = typeof grezzo === 'string' ? grezzo.trim() : ''
   if (!txId) {
     store.fetchList()
     return
   }
-  const query = { ...route.query }
-  delete query.tx_id
-  router.replace({ query })
   store.filters.filo = txId
   // Un filo attraversa qualunque data e qualunque gravita': si allarga.
   store.filters.data_da = null
@@ -158,7 +153,11 @@ function applicaDeepLink() {
   applyFilters()
 }
 
-onActivated(applicaDeepLink)
+useIngressoDaQuery({
+  nomeRotta: 'strumenti-giornale',
+  gestori: { tx_id: filtraSulFilo },
+  alRientro: () => store.fetchList(),
+})
 </script>
 
 <template>

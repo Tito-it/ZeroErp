@@ -4,14 +4,15 @@
 // resta la sola lista pratiche con il percorso della pratica selezionata.
 // Adattabile ai piccoli schermi (niente larghezza fissa).
 // Riusa: PraticheSearchTable, PraticaPercorso, PraticaDrawer, FlussoDrawer.
-import { ref, shallowRef, computed, watch, onMounted, onActivated, onUnmounted, nextTick, markRaw } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { ref, shallowRef, computed, watch, onMounted, onUnmounted, nextTick, markRaw } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Button from 'primevue/button'
 import { useDrawerState } from '../../core/composables/useDrawerState'
 import { useApiHandler } from '../../core/composables/useApiHandler'
 import { useNotify } from '../../core/composables/useNotify'
 import { useReadonlyMode } from '../../core/composables/useReadonlyMode'
+import { useIngressoDaQuery } from '../../core/composables/useIngressoDaQuery'
+import { FORME_ID, idNellaForma } from '../../core/utils/idNellaForma'
 import { provideTechnicalMode } from '../../core/composables/useTechnicalMode'
 import { useAuthStore } from '../../stores/auth'
 import { MANAGE_ICONS, READONLY_DOMAINS, READONLY_MODELS, STATI_PRATICA_TERMINALI, STATO_FLUSSO } from '../../core/constants'
@@ -25,50 +26,16 @@ import { getUiActivity } from '../uiActivityRegistry'
 import { getFlusso, getPraticaDiFlusso, createFlusso, cambiaStatoFlusso } from '../api/pratiche-api'
 
 const { t } = useI18n()
-const route = useRoute()
-// Serve a ripulire il deep-link `?flusso_id=` dopo averlo applicato.
-const router = useRouter()
-const store = usePraticheStore()
+const store = usePraticheStore({ diCasa: true })
 const drawer = useDrawerState()
-
-// Deep-link dalla home launcher (PraticheHome): la home non esegue azioni di
-// business, apre la dashboard "in uno stato preimpostato" via query param.
-// - tipo_prestazione_id → filtro tipo attivo; il valore 0 azzera la lente
-//   ("Tutte le pratiche"); param assente = non toccare (navigazione da menu).
-// - pratica_id (+flusso_id) → selezione pratica + percorso (stessa semantica
-//   del click in coda).
-// ⚠️ KeepAlive (AppLayout, una istanza per scheda): la dashboard viene messa in cache
-// e ri-attivata senza remount — setup/onMounted girano UNA volta sola. I
-// deep-link si applicano quindi in onActivated (fired anche al primo mount),
-// in modo idempotente. Il filtro tipo e' pero' anticipato ANCHE nel setup:
-// al primo mount la SearchTable figlia inizializza i Select da store.filters
-// nel proprio setup (che gira dopo questo) e fa la fetch eager gia' filtrata.
-function _queryId(name) {
-  // vue-router: param ripetuto → array; prendi il primo. NaN/negativi → null.
-  const raw = route.query[name]
-  const v = Number(Array.isArray(raw) ? raw[0] : raw)
-  return raw != null && Number.isInteger(v) && v >= 0 ? v : null
-}
-
-// Scopo: applica il deep-link del filtro tipo. `refetch` true quando la lista
-// puo' essere gia' stata caricata (ri-attivazioni): la SearchTable in cache
-// non rifetcha da sola.
-function applyTipoDeepLink({ refetch }) {
-  const tipoId = _queryId('tipo_prestazione_id')
-  if (tipoId == null) return
-  const next = tipoId > 0 ? tipoId : null // 0 = azzera la lente
-  if (store.filters.tipo_prestazione_id === next) return
-  store.filters.tipo_prestazione_id = next
-  store.filters.offset = 0
-  if (refetch) store.fetchList()
-}
 
 // Scopo: seleziona la pratica e assicura che il percorso sia caricato.
 // ⚠️ I due rami NON sono equivalenti, e la differenza non si vede a occhio:
 // cambiare `selectedPraticaId` fa partire un watch che carica il percorso, ma a
 // PARITA' di pratica quel watch non scatta — e il carico va chiesto a mano,
 // altrimenti un rientro sulla stessa pratica mostrerebbe un percorso stantio.
-// Estratto alla 2a copia (regola del 2): lo usano i due deep-link qui sotto.
+// Estratto alla 2a copia (regola del 2): lo usano i due link d'arrivo della
+// pratica e del flusso (`apriPraticaArrivata`, `apriFlussoArrivato`).
 function selezionaPratica(praticaId) {
   if (store.selectedPraticaId !== praticaId) {
     store.selectedPraticaId = praticaId // il watch carica il percorso
@@ -77,58 +44,6 @@ function selezionaPratica(praticaId) {
   }
 }
 
-// Scopo: applica il deep-link di selezione pratica (+flusso dalla coda home).
-// La coda lavoro della home (PraticheHome) naviga qui con pratica_id [+flusso_id]:
-// selezioniamo la pratica e ne carichiamo il percorso. Il flusso_id viene tenuto
-// in `selectedFlussoId` (stato dashboard) per evidenziare lo step d'origine.
-// Ricarica il percorso anche a parita' di pratica (freshness su ri-attivazione).
-function applyPraticaDeepLink() {
-  const praticaId = _queryId('pratica_id')
-  if (!praticaId) return
-  selectedFlussoId.value = _queryId('flusso_id') || null
-  selezionaPratica(praticaId)
-}
-
-// Scopo: applica il deep-link quando arriva il SOLO `flusso_id`.
-//
-// ⭐ DEEP-LINK DAL SOLO `flusso_id`, senza la pratica (2026-08-24).
-//
-// La coda della home arriva sempre con `pratica_id` + `flusso_id`, perche' la
-// riga li ha entrambi. Ma un flusso puo' essere nominato DA FUORI da chi ha in
-// mano il solo id: il primo caso reale e' il BERSAGLIO di un errore
-// (`E_FLUSSI_GIA_ASSEGNATO`, `E_FLUSSI_PRESA_CARICO_STATO_ERRATO`), dove il
-// database scrive `FLUSSO:<id>` e nient'altro — la pratica non e' cio' di cui
-// l'errore parla.
-//
-// ⚠️ Prima, `applyPraticaDeepLink` usciva subito (`if (!praticaId) return`) e un
-// `?flusso_id=` da solo non faceva NIENTE, in silenzio: il modo peggiore di non
-// funzionare. Qui si chiede al backend dove vive il flusso e si prosegue dalla
-// porta di sempre.
-//
-// ⚠️ `silent`: se il flusso non esiste o la RLS lo nasconde, l'operatore resta
-// dov'e' senza un toast che parla di un id che non ha mai visto. E' il degrado
-// dichiarato del bersaglio — un'offerta, non una promessa.
-async function applyFlussoDeepLink() {
-  const flussoId = _queryId('flusso_id')
-  if (!flussoId || _queryId('pratica_id')) return
-  // ⚠️ IL PARAM SI RIPULISCE SUBITO, e prima della chiamata. Questa view sta
-  //    sotto KeepAlive: `onActivated` scatta a OGNI rientro nel tab, e con il
-  //    param ancora nell'URL si rifarebbe la risoluzione ogni volta — una
-  //    chiamata per attivazione, per sempre. È la stessa disciplina dei
-  //    deep-link `?open=` (contratti, lotti).
-  //    ⭐ Qui sì e in `applyPraticaDeepLink` no, ed è voluto: quello ricarica il
-  //    percorso a ogni rientro apposta (freschezza), questo risolverebbe di
-  //    nuovo lo stesso id per ottenere la stessa risposta.
-  const query = { ...route.query }
-  delete query.flusso_id
-  router.replace({ query })
-  const res = await execute(() => getPraticaDiFlusso(flussoId), { silent: true })
-  if (!res?.pratica_id) return
-  selectedFlussoId.value = flussoId
-  selezionaPratica(res.pratica_id)
-}
-
-applyTipoDeepLink({ refetch: false }) // primo mount: fetcha la SearchTable
 const { execute } = useApiHandler()
 const notify = useNotify()
 // Permessi: area `pratiche` + oggetto `pratica` (brief-db-be-fe-catalogo-
@@ -147,27 +62,6 @@ provideTechnicalMode(modalitaTecnica)
 // pratica selezionata; collassabile per ridare spazio alla lista.
 const percorsoCollapsed = ref(false)
 
-// --- Coda lavoro + deep-link (KeepAlive-aware) ---
-onMounted(() => {
-  // Remount dopo eviction dalla cache KeepAlive: selectedPraticaId persiste
-  // nello store ma il percorso (ref locale) riparte vuoto e il watch scatta
-  // solo sul CAMBIO di id → ricarica esplicita (il deep-link, se presente,
-  // e' gestito da onActivated subito dopo).
-  if (store.selectedPraticaId && !_queryId('pratica_id')) {
-    loadPercorsoPratica(store.selectedPraticaId)
-  }
-})
-
-// onActivated scatta al primo mount E ad ogni ri-attivazione dalla cache:
-// unico punto affidabile per applicare i deep-link (idempotenti).
-onActivated(() => {
-  applyTipoDeepLink({ refetch: true })
-  applyPraticaDeepLink()
-  // ⚠️ Dopo l'altro e non al suo posto: i due sono esclusivi (questo esce se
-  //    `pratica_id` c'e'), ma l'ordine rende esplicito quale vince.
-  applyFlussoDeepLink()
-})
-
 // --- Percorso (roadmap) della pratica selezionata ---
 const percorso = ref([])
 const percorsoLoading = ref(false)
@@ -184,6 +78,105 @@ async function loadPercorsoPratica(praticaId) {
     percorsoLoading.value = false
   }
 }
+
+// --- I link d'arrivo ---
+// La home (PraticheHome) non esegue azioni di business: apre la dashboard in
+// uno stato preimpostato.
+// - `tipo_prestazione_id` → la lente sul tipo; `0` la azzera («Tutte le
+//   pratiche»).
+// - `pratica_id` (+ `flusso_id`) → la pratica selezionata col suo percorso,
+//   e il flusso d'origine evidenziato (la coda di lavoro della home).
+// - il solo `flusso_id` → la pratica si chiede al backend: e' il BERSAGLIO di
+//   un errore (`FLUSSO:<id>`, `core/bersagli.js`), che ha in mano il solo
+//   flusso. Prima di 2026-08-24 un `?flusso_id=` da solo non faceva niente.
+// ⭐ `useIngressoDaQuery` (2026-12-08, D15 di brief-fe-content-tab-piu-schede-
+//    stessa-pagina, giro 5 gruppo 4): guard sulla rotta, `watch` e
+//    `onActivated`, una `replace` per tutti i parametri, e il link lo consuma
+//    solo la scheda attiva. Prima era una copia a mano in `onActivated`, e
+//    `tipo_prestazione_id` e `pratica_id` restavano nell'URL.
+
+// Scopo: la lente sul tipo portata dal link: l'id, `null` («tutte»: il valore
+//        0), o `undefined` se il valore non e' leggibile (non si tocca niente).
+function tipoArrivato(grezzo) {
+  if (grezzo === '0' || grezzo === 0) return null
+  return idNellaForma(grezzo, FORME_ID.INTERO) ?? undefined
+}
+
+// Scopo: applica la lente sul tipo. `ricarica` quando la lista puo' essere gia'
+//        caricata: la SearchTable in cache non ricarica da sola.
+function applicaTipo(tipo, { ricarica }) {
+  if (tipo === undefined || store.filters.tipo_prestazione_id === tipo) return
+  store.filters.tipo_prestazione_id = tipo
+  store.filters.offset = 0
+  if (ricarica) store.fetchList()
+}
+
+// Scopo: rilegge il percorso della pratica a video (D18): e' lo stato di una
+//        pratica che altri fanno avanzare.
+function rileggiPercorso() {
+  if (store.selectedPraticaId) loadPercorsoPratica(store.selectedPraticaId)
+}
+
+// Scopo: il link apre una pratica? Se no, il percorso a video lo rilegge chi
+//        lo applica: un link che arriva salta `alRientro`.
+function apreUnaPratica(arrivati) {
+  return Boolean(idNellaForma(arrivati.pratica_id, FORME_ID.INTERO)
+    || idNellaForma(arrivati.flusso_id, FORME_ID.INTERO))
+}
+
+// Scopo: la pratica portata dal link, col flusso d'origine evidenziato.
+function apriPraticaArrivata(grezzo, arrivati) {
+  const praticaId = idNellaForma(grezzo, FORME_ID.INTERO)
+  if (!praticaId) return
+  selectedFlussoId.value = idNellaForma(arrivati.flusso_id, FORME_ID.INTERO)
+  selezionaPratica(praticaId)
+}
+
+// Scopo: il solo `flusso_id`: si chiede al backend dove vive il flusso.
+// ⚠️ Con una `pratica_id` leggibile accanto, il flusso e' solo quello da
+//    evidenziare, e lo applica `apriPraticaArrivata`.
+// ⚠️ `silent`: se il flusso non esiste o la RLS lo nasconde, l'operatore resta
+//    dov'e' senza un toast che parla di un id che non ha mai visto. E' il
+//    degrado dichiarato del bersaglio — un'offerta, non una promessa.
+async function apriFlussoArrivato(grezzo, arrivati) {
+  if (idNellaForma(arrivati.pratica_id, FORME_ID.INTERO)) return
+  const flussoId = idNellaForma(grezzo, FORME_ID.INTERO)
+  if (!flussoId) return
+  const res = await execute(() => getPraticaDiFlusso(flussoId), { silent: true })
+  if (!res?.pratica_id) {
+    // Resta la pratica a video: il rientro e' comunque un rientro.
+    rileggiPercorso()
+    return
+  }
+  selectedFlussoId.value = flussoId
+  selezionaPratica(res.pratica_id)
+}
+
+const { arrivatiAlMontaggio } = useIngressoDaQuery({
+  nomeRotta: 'pratiche-gestione',
+  gestori: {
+    tipo_prestazione_id: (grezzo, arrivati) => {
+      applicaTipo(tipoArrivato(grezzo), { ricarica: true })
+      // La lente della home non apre una pratica: il percorso a video si
+      // rilegge qui, perche' con il link `alRientro` non gira.
+      if (!apreUnaPratica(arrivati)) rileggiPercorso()
+    },
+    pratica_id: apriPraticaArrivata,
+    flusso_id: apriFlussoArrivato,
+  },
+  // ⭐ Il percorso si rilegge a ogni rientro (D18). Prima succedeva solo se la
+  //    pratica era arrivata dal link, perche' `pratica_id` restava nell'URL; e
+  //    al rimontaggio (`onMounted`). Un link che arriva lo carica lui: la
+  //    pratica che apre, oppure quella a video (la lente, un flusso che il
+  //    backend non trova).
+  alRientro: rileggiPercorso,
+})
+
+// ⭐ La lente del link prima del primo caricamento: la SearchTable figlia
+//    carica nel suo `onMounted`, prima dei gestori. Applicata qui, la lista
+//    carica una volta e gia' filtrata; il gestore poi trova il valore uguale e
+//    non ricarica (`arrivatiAlMontaggio`, regola del 2 con Fatture).
+applicaTipo(tipoArrivato(arrivatiAlMontaggio.tipo_prestazione_id), { ricarica: false })
 
 // Quando cambia la pratica selezionata nella SearchTable
 function onRowClick(data) {

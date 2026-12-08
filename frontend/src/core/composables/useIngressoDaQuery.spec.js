@@ -17,6 +17,8 @@ Indice test eseguiti:
 6) lo stesso deep-link, ripetuto dopo la pulizia, si applica di nuovo
 7) ⭐ due schede della stessa pagina: il link lo consuma solo la scheda attiva (D15)
 8) ogni gestore riceve anche gli altri parametri arrivati, solo i presenti
+9) `alRientro` a ogni attivazione, tranne quando arriva un link (il link vale come rinfresco)
+10) `arrivatiAlMontaggio`: il link del primo ingresso, gia' nel setup; `{}` senza link o se non e' della scheda
 */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
@@ -38,11 +40,12 @@ const { useIngressoDaQuery } = await import('./useIngressoDaQuery')
 
 const montati = []
 
-function montaInCache(gestori) {
+function montaInCache(gestori, opzioni = {}, alSetup = null) {
   const Vista = defineComponent({
     name: 'VistaIngresso',
     setup() {
-      useIngressoDaQuery({ nomeRotta: 'vista', gestori })
+      const ingresso = useIngressoDaQuery({ nomeRotta: 'vista', gestori, ...opzioni })
+      alSetup?.(ingresso)
       return () => h('div')
     },
   })
@@ -182,5 +185,74 @@ describe('useIngressoDaQuery', () => {
     const arrivati = { ba: '12', eti: 'Rossi' }
     expect(ricevuti).toEqual([['ba', '12', arrivati]])
     expect(route.query).toEqual({ id_fiscale: '', altro: 'x' })
+  })
+
+  // Giro 5, gruppo 3 (2026-12-08): giornale ed errori tecnici rileggono la
+  // lista a ogni rientro, e il link `?tx_id=` ricarica col filo. Senza il
+  // segno «in arrivo», al primo arrivo col link partivano due richieste, la
+  // prima senza il filo.
+  it('9) `alRientro` a ogni attivazione, tranne quando arriva un link', async () => {
+    route.query = { tx_id: 'abc' }
+    const eventi = []
+    const vista = montaInCache(
+      { tx_id: (v) => eventi.push(['link', v]) },
+      { alRientro: () => eventi.push(['rientro']) },
+    )
+    await flushPromises()
+    // Il primo montaggio col link: solo il gestore.
+    expect(eventi).toEqual([['link', 'abc']])
+    await vista.esci()
+    await vista.entra()
+    // Il rientro senza link: solo il rinfresco.
+    expect(eventi).toEqual([['link', 'abc'], ['rientro']])
+    await vista.esci()
+    route.name = 'altra'
+    route.query = { tx_id: 'def' }
+    await flushPromises()
+    route.name = 'vista'
+    await vista.entra()
+    // Il rientro da un'altra rotta col link: di nuovo solo il gestore.
+    expect(eventi).toEqual([['link', 'abc'], ['rientro'], ['link', 'def']])
+  })
+
+  it('9-bis) `alRientro` al primo montaggio senza link', async () => {
+    const alRientro = vi.fn()
+    montaInCache({ tx_id: vi.fn() }, { alRientro })
+    await flushPromises()
+    expect(alRientro).toHaveBeenCalledTimes(1)
+  })
+
+  // Giro 5, gruppo 4 (2026-12-08): la lista figlia carica nel suo `onMounted`,
+  // prima dei gestori. Pratiche ci applica il tipo, Fatture ci salta il primo
+  // caricamento: senza, la lista caricava prima senza il filtro del link.
+  it('10) `arrivatiAlMontaggio`: il link del primo ingresso, gia\' nel setup', async () => {
+    route.query = { tipo: '3', altro: 'x' }
+    const letti = []
+    const gestore = vi.fn()
+    const vista = montaInCache({ tipo: gestore, eti: () => {} }, {}, (ingresso) => {
+      // Nel setup, prima di qualunque gestore.
+      letti.push([{ ...ingresso.arrivatiAlMontaggio }, gestore.mock.calls.length])
+    })
+    await flushPromises()
+    expect(letti).toEqual([[{ tipo: '3' }, 0]])
+    expect(gestore).toHaveBeenCalledTimes(1)
+    // Un link arrivato dopo non lo cambia: vale per il montaggio.
+    await vista.esci()
+    route.name = 'altra'
+    route.query = { tipo: '5' }
+    await flushPromises()
+    route.name = 'vista'
+    await vista.entra()
+    expect(letti).toHaveLength(1)
+  })
+
+  it('10-bis) `arrivatiAlMontaggio` e\' `{}` senza link, e per un link di un\'altra rotta', async () => {
+    const letti = []
+    montaInCache({ tipo: vi.fn() }, {}, (i) => letti.push(i.arrivatiAlMontaggio))
+    route.name = 'altra'
+    route.query = { tipo: '7' }
+    montaInCache({ tipo: vi.fn() }, {}, (i) => letti.push(i.arrivatiAlMontaggio))
+    await flushPromises()
+    expect(letti).toEqual([{}, {}])
   })
 })
