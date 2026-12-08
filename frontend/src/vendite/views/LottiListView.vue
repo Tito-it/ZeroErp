@@ -61,7 +61,7 @@ const notify = useNotify()
 // Il valore serve anche qui, non solo ai figli: in sola lettura il kebab di
 // riga non propone azioni di governo (il BE resta il guard vero).
 const { isReadonly } = useReadonlyMode(READONLY_DOMAINS.VENDITE)
-const store = useLottiStore()
+const store = useLottiStore({ diCasa: true })
 
 // Filtro stato lotto (select statico sui valori di dominio; una nuova voce si
 // mostra comunque via fail-visible).

@@ -5,7 +5,7 @@
 // Scopo: I PARAMETRI D'INGRESSO di una vista (`?open=<id>`, `?tab=`,
 //        `?competenza=`…): letti quando arrivano, applicati UNA volta, tolti
 //        dalla query. `useIngressoDaQuery({ nomeRotta, gestori })`, con
-//        `gestori = { parametro: (valoreGrezzo) => … }`.
+//        `gestori = { parametro: (valoreGrezzo, arrivati) => … }`.
 // Note: estratto il 2026-11-11 (regola del 2, ok Tid). Il deep-link `?open=`
 //       era scritto a mano in `LottiListView` e `ContrattiListView`, ognuno
 //       sbagliato in un punto diverso (vedi sotto); il terzo lo chiedevano
@@ -44,6 +44,14 @@ import { useSonoSchedaAttiva } from '../scheda'
 //    valori si applicano una volta sola; tolti i parametri, il segno si azzera
 //    e lo stesso deep-link, ripetuto, torna a funzionare.
 //
+// ⭐ Il secondo argomento del gestore sono TUTTI i parametri arrivati con lo
+//    stesso link, grezzi (2026-12-08, Fatture al giro 5 di brief-fe-content-
+//    tab-piu-schede-stessa-pagina): un parametro che dipende da un altro (il
+//    conto con la sua etichetta, il soggetto che vince sul conto) lo legge
+//    da li', invece di essere applicato due volte. Un parametro che serve
+//    solo a un altro si dichiara col gestore vuoto: cosi' si toglie anche
+//    lui dalla query.
+//
 // ⛔ La conversione del valore NON sta qui: `?open=` porta un intero o un uuid
 //    secondo la destinazione, e lo dice chi la dichiara (`idNellaForma`).
 //    Il gestore riceve il valore grezzo della query.
@@ -75,7 +83,7 @@ export function useIngressoDaQuery({ nomeRotta, gestori }) {
     router.replace({ query: resto })
     // Nell'ordine in cui i gestori sono dichiarati (il mese prima del lotto).
     nextTick(() => {
-      for (const n of presenti) gestori[n](valori[n])
+      for (const n of presenti) gestori[n](valori[n], valori)
     })
   }
 

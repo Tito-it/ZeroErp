@@ -10,7 +10,7 @@ import OrdiniSearchTable from '../components/OrdiniSearchTable.vue'
 import OrdiniDrawer from '../components/OrdiniDrawer.vue'
 
 const drawer = useDrawerState()
-const store = useOrdiniStore()
+const store = useOrdiniStore({ diCasa: true })
 
 // Permessi: livello area `vendite` + livello oggetto `ordine`, lo stesso che il
 // BE chiede su tutte le rotte `vendite/ordini/…`. Finche' il model non e' in

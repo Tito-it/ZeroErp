@@ -21,6 +21,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 
 import { useOrdiniStore } from './ordini'
+import { nellaScheda } from '../../../core/stores/storeDellaScheda'
 import {
   aggiornaDateConsegna, cambiaDataConsegnaConfermata, generaDdtFromOrdine,
 } from '../api/ordiniApi'
@@ -48,6 +49,11 @@ vi.mock('../api/ordiniApi', () => ({
   updateRiga: vi.fn(),
 }))
 
+// Lo store e' per scheda (`storeDellaScheda`, giro 5 di
+// brief-fe-content-tab-piu-schede-stessa-pagina): fuori da un setup si chiama
+// da `nellaScheda`, qui senza scheda (lo store unico).
+const ordini = () => nellaScheda(null, () => useOrdiniStore())
+
 // Scopo: raccoglie gli eventi emessi durante il test, come [entita', id].
 function ascolta() {
   const eventi = []
@@ -61,7 +67,7 @@ describe('store ordini — generaDdt', () => {
   it('avvisa ORDINE e DDT, con gli id giusti', async () => {
     generaDdtFromOrdine.mockResolvedValue({ data: { data: { ddt_id: 55 } } })
     const { eventi, stop } = ascolta()
-    const esito = await useOrdiniStore().generaDdt(12, [{ riga_id: 1, qta: 2 }])
+    const esito = await ordini().generaDdt(12, [{ riga_id: 1, qta: 2 }])
     stop()
     expect(generaDdtFromOrdine).toHaveBeenCalledWith(12, [{ riga_id: 1, qta: 2 }])
     expect(esito).toEqual({ ddt_id: 55 })
@@ -71,7 +77,7 @@ describe('store ordini — generaDdt', () => {
   it('senza ddt_id nella risposta avvisa solo l\'ORDINE', async () => {
     generaDdtFromOrdine.mockResolvedValue({ data: { data: {} } })
     const { eventi, stop } = ascolta()
-    await useOrdiniStore().generaDdt(12)
+    await ordini().generaDdt(12)
     stop()
     expect(eventi).toEqual([[TAB_ENTITIES.ORDINE, 12]])
   })
@@ -79,7 +85,7 @@ describe('store ordini — generaDdt', () => {
   it('se l\'api fallisce l\'errore risale e non parte nessun avviso', async () => {
     generaDdtFromOrdine.mockRejectedValue(new Error('rifiutato'))
     const { eventi, stop } = ascolta()
-    await expect(useOrdiniStore().generaDdt(12)).rejects.toThrow('rifiutato')
+    await expect(ordini().generaDdt(12)).rejects.toThrow('rifiutato')
     stop()
     expect(eventi).toEqual([])
   })
@@ -97,7 +103,7 @@ describe('store ordini — date di consegna', () => {
     aggiornaDateConsegna.mockResolvedValue(response)
     const { eventi, stop } = ascolta()
     const payload = { colonna: 'data_consegna_confermata', data: '2026-11-20', modalita: 'TUTTE', anteprima: false }
-    const esito = await useOrdiniStore().aggiornaDateConsegna(12, payload)
+    const esito = await ordini().aggiornaDateConsegna(12, payload)
     stop()
     expect(aggiornaDateConsegna).toHaveBeenCalledWith(12, payload)
     expect(esito).toBe(response)
@@ -107,7 +113,7 @@ describe('store ordini — date di consegna', () => {
   it('date in blocco: l\'anteprima non avvisa nessuno', async () => {
     aggiornaDateConsegna.mockResolvedValue({ data: { data: { aggiornate: 2 } } })
     const { eventi, stop } = ascolta()
-    await useOrdiniStore().aggiornaDateConsegna(12, { anteprima: true })
+    await ordini().aggiornaDateConsegna(12, { anteprima: true })
     stop()
     expect(eventi).toEqual([])
   })
@@ -115,7 +121,7 @@ describe('store ordini — date di consegna', () => {
   it('data confermata di una riga: avvisa l\'ORDINE', async () => {
     cambiaDataConsegnaConfermata.mockResolvedValue({ data: { data: { riga_id: 3 } } })
     const { eventi, stop } = ascolta()
-    const esito = await useOrdiniStore().cambiaDataConsegnaConfermata(12, 3, '2026-11-20')
+    const esito = await ordini().cambiaDataConsegnaConfermata(12, 3, '2026-11-20')
     stop()
     expect(cambiaDataConsegnaConfermata).toHaveBeenCalledWith(12, 3, '2026-11-20')
     expect(esito).toEqual({ riga_id: 3 })

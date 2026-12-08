@@ -12,7 +12,7 @@ import OffertaDrawer from '../components/OffertaDrawer.vue'
 import { useOfferteStore } from '../stores/offerte'
 
 const drawer = useDrawerState()
-const store = useOfferteStore()
+const store = useOfferteStore({ diCasa: true })
 const router = useRouter()
 
 // Permessi: livello area `vendite` + livello oggetto `offerta_commerciale`,

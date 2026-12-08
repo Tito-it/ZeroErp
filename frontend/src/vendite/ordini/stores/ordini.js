@@ -10,6 +10,7 @@
 
 import { defaultFiltroDataDaString } from '../../../core/utils/date'
 import { defineStore } from 'pinia'
+import { storeDellaScheda } from '../../../core/stores/storeDellaScheda'
 
 import { useTabEvents } from '../../../core/composables/useTabEvents'
 import { useListaStoreCore } from '../../../core/composables/useListaStoreCore'
@@ -34,7 +35,12 @@ import {
   updateRiga,
 } from '../api/ordiniApi'
 
-export const useOrdiniStore = defineStore('vendite-ordini', () => {
+// ⭐ UNO STORE PER SCHEDA (2026-12-08, giro 5 di
+//    brief-fe-content-tab-piu-schede-stessa-pagina): due schede della pagina
+//    hanno due liste coi loro filtri. La vista lo chiama `{ diCasa: true }`
+//    (gli ultimi filtri della pagina, D8). ⛔ Fuori da un setup da' errore:
+//    v. `storeDellaScheda`.
+export const useOrdiniStore = storeDellaScheda('vendite-ordini', (id) => defineStore(id, () => {
   const { emitDataChanged } = useTabEvents()
 
   // Floor temporale di default delle liste: vedi `defaultFiltroDataDaString`
@@ -212,4 +218,4 @@ export const useOrdiniStore = defineStore('vendite-ordini', () => {
   }
 }, {
   userScoped: true,
-})
+}))

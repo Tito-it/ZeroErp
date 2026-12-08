@@ -14,6 +14,7 @@
 // userScoped: true → reset al logout (memoria feedback_pinia_userscoped).
 
 import { defineStore } from 'pinia'
+import { storeDellaScheda } from '../../core/stores/storeDellaScheda'
 import { ref } from 'vue'
 
 import { useListaEmptyStateFetch } from '../../core/composables/useListaEmptyStateFetch'
@@ -31,8 +32,13 @@ function buildParams(f) {
   }
 }
 
-export const useApprovazioniPrezzoStore = defineStore(
-  'vendite-approvazioni-prezzo',
+// ⭐ UNO STORE PER SCHEDA (2026-12-08, giro 5 di
+//    brief-fe-content-tab-piu-schede-stessa-pagina): due schede della pagina
+//    hanno due liste coi loro filtri. La vista lo chiama `{ diCasa: true }`
+//    (gli ultimi filtri della pagina, D8). ⛔ Fuori da un setup da' errore:
+//    v. `storeDellaScheda`.
+export const useApprovazioniPrezzoStore = storeDellaScheda('vendite-approvazioni-prezzo', (id) => defineStore(
+  id,
   () => {
     const filters = ref({
       limit: misuraDefault(USO_MISURA.PAGINA),
@@ -62,4 +68,4 @@ export const useApprovazioniPrezzoStore = defineStore(
   {
     userScoped: true,
   },
-)
+))

@@ -56,6 +56,8 @@ export const GUIDA_SCORCIATOIE = Object.freeze([
       { id: 'chiudi_scheda', tasto: SHORTCUTS.CLOSE_TAB },
       { id: 'scambia_affiancate', tasto: SHORTCUTS.SPLIT_SWAP },
       { id: 'chiudi_affiancata', tasto: SHORTCUTS.SPLIT_CLOSE },
+      { id: 'scheda_nuova', tasto: TASTO.CTRL_CLIC },
+      { id: 'scheda_nuova_centrale', tasto: TASTO.CLIC_CENTRALE },
     ],
   },
   {

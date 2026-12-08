@@ -16,6 +16,7 @@ Indice test eseguiti:
 5) piu' parametri: una sola `replace`, gestori nell'ordine dichiarato
 6) lo stesso deep-link, ripetuto dopo la pulizia, si applica di nuovo
 7) ⭐ due schede della stessa pagina: il link lo consuma solo la scheda attiva (D15)
+8) ogni gestore riceve anche gli altri parametri arrivati, solo i presenti
 */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
@@ -72,7 +73,7 @@ describe('useIngressoDaQuery', () => {
     montaInCache({ open })
     await flushPromises()
     expect(open).toHaveBeenCalledTimes(1)
-    expect(open).toHaveBeenCalledWith('7')
+    expect(open).toHaveBeenCalledWith('7', { open: '7' })
     expect(route.query).toEqual({ altro: 'x' })
   })
 
@@ -82,7 +83,7 @@ describe('useIngressoDaQuery', () => {
     await flushPromises()
     route.query = { open: '8' }
     await flushPromises()
-    expect(open).toHaveBeenCalledWith('8')
+    expect(open).toHaveBeenCalledWith('8', { open: '8' })
   })
 
   it('3) una vista in cache NON reagisce alla query di un\'altra rotta', async () => {
@@ -108,7 +109,7 @@ describe('useIngressoDaQuery', () => {
     route.name = 'vista'
     await vista.entra()
     expect(open).toHaveBeenCalledTimes(1)
-    expect(open).toHaveBeenCalledWith('10')
+    expect(open).toHaveBeenCalledWith('10', { open: '10' })
   })
 
   it('5) piu\' parametri: una sola `replace`, gestori nell\'ordine dichiarato', async () => {
@@ -164,5 +165,22 @@ describe('useIngressoDaQuery', () => {
     route.query = { open: '4' }
     await flushPromises()
     expect(ricevuti).toEqual([[b.id, '9'], [a.id, '4']])
+  })
+
+  // Giro 5 (2026-12-08): un parametro che dipende da un altro (il conto con la
+  // sua etichetta, il soggetto che vince sul conto: Fatture) li legge dal
+  // secondo argomento. Ci sono solo i presenti: «c'e'?» si chiede con `in`.
+  it('8) ogni gestore riceve anche gli altri parametri arrivati, solo i presenti', async () => {
+    route.query = { ba: '12', eti: 'Rossi', id_fiscale: '', altro: 'x' }
+    const ricevuti = []
+    montaInCache({
+      id_fiscale: (v, arrivati) => ricevuti.push(['id_fiscale', v, arrivati]),
+      ba: (v, arrivati) => ricevuti.push(['ba', v, arrivati]),
+      eti: () => {},
+    })
+    await flushPromises()
+    const arrivati = { ba: '12', eti: 'Rossi' }
+    expect(ricevuti).toEqual([['ba', '12', arrivati]])
+    expect(route.query).toEqual({ id_fiscale: '', altro: 'x' })
   })
 })

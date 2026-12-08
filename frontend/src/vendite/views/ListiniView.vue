@@ -20,7 +20,7 @@ import CloneVersioneDrawer from '../components/CloneVersioneDrawer.vue'
 import TestResolverDialog from '../components/TestResolverDialog.vue'
 
 const drawer = useDrawerState()
-const store = useListiniStore()
+const store = useListiniStore({ diCasa: true })
 const { onDrawerSaved } = useDrawerSavedListRefresh(store, drawer)
 // Permessi: area `vendite` + oggetto `listino`, come le rotte `vendite/listini/…`
 // del BE (brief-db-be-fe-catalogo-oggetti-permessi §3.3).

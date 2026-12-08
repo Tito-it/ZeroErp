@@ -17,6 +17,7 @@
 // e `buildParams` traduceva).
 
 import { defineStore } from 'pinia'
+import { storeDellaScheda } from '../../core/stores/storeDellaScheda'
 import { ref } from 'vue'
 
 import { useListaEmptyStateFetch } from '../../core/composables/useListaEmptyStateFetch'
@@ -48,7 +49,12 @@ export function paramsPerimetro(f) {
   }
 }
 
-export const useLottiStore = defineStore('vendite-lotti', () => {
+// ⭐ UNO STORE PER SCHEDA (2026-12-08, giro 5 di
+//    brief-fe-content-tab-piu-schede-stessa-pagina): due schede della pagina
+//    hanno due liste coi loro filtri. La vista lo chiama `{ diCasa: true }`
+//    (gli ultimi filtri della pagina, D8). ⛔ Fuori da un setup da' errore:
+//    v. `storeDellaScheda`.
+export const useLottiStore = storeDellaScheda('vendite-lotti', (id) => defineStore(id, () => {
   // ⭐ I FILTRI DI DOMINIO IN UNA SEDE SOLA (2026-09-23): da qui nascono i valori
   //    di partenza della lista E il contratto che `FiltriLista` legge per il segno
   //    dei filtri attivi (`useContrattoFiltriLista`). ⛔ Due letterali divergono
@@ -160,4 +166,4 @@ export const useLottiStore = defineStore('vendite-lotti', () => {
   }
 }, {
   userScoped: true,
-})
+}))

@@ -48,6 +48,12 @@ export const TASTO = Object.freeze({
   F6: 'F6',
   F8: 'F8',
   F9: 'F9',
+  // I gesti del mouse che aprono una pagina in una scheda nuova (2026-12-08,
+  // giro 5 di brief-fe-content-tab-piu-schede-stessa-pagina): non sono tasti,
+  // ma la guida rapida li deve poter NOMINARE come i tasti. Li riconosce
+  // `chiedeNuovaScheda` (`core/navigaDalMenu.js`).
+  CTRL_CLIC: 'CTRL_CLIC',
+  CLIC_CENTRALE: 'CLIC_CENTRALE',
 })
 
 // I pezzi di una combinazione, nell'ordine in cui si dicono.

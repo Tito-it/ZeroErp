@@ -52,7 +52,10 @@
       "PAGINA_SU_MAC": "fn↑",
       "INIZIO": "Home (Inizio)",
       "INIZIO_MAC": "fn←",
-      "FRECCIA_DESTRA": "→"
+      "FRECCIA_DESTRA": "→",
+      "CTRL_CLIC": "Ctrl+clic",
+      "CTRL_CLIC_MAC": "⌘+clic",
+      "CLIC_CENTRALE": "Clic centrale"
     },
     "new": "Nuovo",
     "create": "Crea",
@@ -217,6 +220,8 @@
         "chiudi_scheda": "Chiude la scheda che stai guardando, con i suoi pannelli. Se ci sono modifiche non salvate, prima te lo chiede. Con una finestra di conferma aperta non fa niente.",
         "scambia_affiancate": "Con due schede affiancate, scambia quella di sinistra con quella di destra.",
         "chiudi_affiancata": "Chiude la scheda affiancata a destra.",
+        "scheda_nuova": "Su una voce del menu o su un preferito: apre la pagina in una scheda nuova, senza chiedere. Vale per le pagine che si possono aprire più volte (documenti, anagrafiche, code, registri), così confronti due elenchi con filtri diversi; le altre portano alla scheda già aperta. Il clic normale, con la pagina già aperta, chiede se andare su una sua scheda o aprirne una nuova.",
+        "scheda_nuova_centrale": "Premendo la rotellina del mouse su una voce del menu o su un preferito: fa lo stesso della riga sopra, apre la pagina in una scheda nuova. Sul touchpad di solito è un tocco a tre dita.",
         "pulisci_filtri": "Toglie tutti i filtri della lista.",
         "scarica_lista": "Scarica la lista in un file.",
         "ricarica": "Rilegge la lista con i dati più recenti.",
@@ -3404,6 +3409,8 @@
       "vedi_fatture": "Vedi le fatture",
       "collegamento_soggetto": "Fatture del soggetto {valore} — senza limite di data.",
       "collegamento_cliente": "Fatture di {valore} — senza limite di data.",
+      "collegamento_soggetto_con_data": "Fatture del soggetto {valore}.",
+      "collegamento_cliente_con_data": "Fatture di {valore}.",
       "collegamento_rimuovi": "Togli il filtro"
     },
     "cliente": {

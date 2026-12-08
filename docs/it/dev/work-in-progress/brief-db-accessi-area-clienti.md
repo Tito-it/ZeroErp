@@ -43,7 +43,7 @@ a quei paragrafi vanno all'archivio.
 | ~~7-bis~~ | ~~Tid~~ | ~~Q-L9-1 … Q-L9-3; il via di L9~~: come proposto, 2026-12-07 | §5.15.15 | — |
 | ~~7-ter~~ | ~~Tid~~ | ~~Q-L9-4 (F-18)~~: (a), 2026-12-07; il numero: il prossimo libero, `20261207-07` | §5.15.15 | — |
 | ~~7-quater~~ | ~~sessione DB nuova~~, poi ~~Tid~~ | ~~`/verifica-db` di L9~~, 2026-12-07; ~~l'apply di `20261207-07` e del CSV, il runner, la doc auto-generata, il commit~~: `6201410a9`, 2026-12-07 | §5.15.15 | — |
-| 7-quinquies | team BE/FE | La richiesta consolidata: ~~le policy e i ripieghi `E_ISCRIZIONE_*`~~, ~~D15 la congruenza~~, ~~E19, E20~~ (già nel giro del 2026-12-06), ~~Q-CR-7~~ (Tid: l'email), 2026-12-07; ~~C13~~, ~~C12~~, ~~C11~~ (committati il 2026-12-08, `0cc8bae3e`); ~~l'analisi di B6-B10~~ (2026-12-08); ~~le decisioni~~ (Tid, 2026-12-08); poi B9, B8, B7, B6, A1-A5, il censimento F | §5.15.16 | per B6 e le liste del B7: R-B6-1, R-B7-1 |
+| 7-quinquies | team BE/FE | La richiesta consolidata: ~~le policy e i ripieghi `E_ISCRIZIONE_*`~~, ~~D15 la congruenza~~, ~~E19, E20~~ (già nel giro del 2026-12-06), ~~Q-CR-7~~ (Tid: l'email), 2026-12-07; ~~C13~~, ~~C12~~, ~~C11~~ (committati il 2026-12-08, `0cc8bae3e`); ~~l'analisi di B6-B10~~ (2026-12-08); ~~le decisioni~~ (Tid, 2026-12-08); poi B9, B8, B7, B6, A1-A5; ~~il censimento F~~ (2026-12-08: nessun lettore da adeguare; ~~F-BE-1~~, ~~F-BE-2~~ fatti; ~~Q-F-1~~ (b); ~~Q-F-2~~ (a); R-F-1, R-F-2 al DB) | §5.15.16 | per B6 e le liste del B7: R-B6-1, R-B7-1; per il cruscotto: R-F-2 (DB) |
 | 8 | sessione DB | Il ritiro di `activate-shop` (BE) e la chiusura dell'`INSERT` dell'app; con Q-L9-2, la firma vecchia di `fn_invita_veste`, il ponte del JSON del token, l'`EXECUTE` dell'app su `fn_accendi_veste` | archivio §5.3.6, §5.15.15 | 7, il passaggio del BE e il via di Tid |
 | 8-bis | sessione DB | Il calcolo del codice fiscale (richiesta del BE, D15): il carattere di controllo in una funzione sua e il calcolo intero, coi pgTAP; poi il BE ritira `genera_cf_it` | §5.15.17 | — |
 | 9 | ~~Tid~~ | ~~S-T5-a: in quale giro~~: in L7, con Q-CR-2, 2026-12-06 | §5.7, §5.15.12 | — |
@@ -52,7 +52,7 @@ a quei paragrafi vanno all'archivio.
 **Decisioni aperte di Tid:** se coprire i clienti della veste per azienda in «Altri accessi» (un progressivo in più,
 `dbops.fn_pgtap_crea_cliente` col quarto parametro: archivio §5.13, «Il G6», in fondo); D-M6, che aspetta il cantiere
 del negozio ([analisi-modello-area-clienti](analisi-modello-area-clienti.md) §7).
-**Da committare:** l'analisi di B6-B10 nel brief e la correzione di `risorse-umane-e-accessi` (2026-12-08). Il blocco C è committato (`0cc8bae3e`), L9 pure (`6201410a9`).
+**Da committare:** niente. Il censimento F, con F-BE-1 e F-BE-2, è committato il 2026-12-08. L'analisi di B6-B10 e la correzione di `risorse-umane-e-accessi` sono in `3b15ecd74`. Il blocco C è committato (`0cc8bae3e`), L9 pure (`6201410a9`).
 
 ---
 
@@ -1715,6 +1715,117 @@ corpo della password delle conferme è `corpoPassword` (`core/api/attivazioneVes
     (`canale_origine` in `p_billing_account`).
 26. **Il reset della password** consuma il token con un `UPDATE` suo: resta così finché Tid non decide il suo
     verbo e la chiusura del DML dell'app su `config.token_monouso`.
+
+**Il censimento F, fatto dal BE il 2026-12-08** (letto sul codice di `backend/` e `frontend/src`, dopo il commit
+`3b15ecd74`). Guide lette, da `scripts/guide_coinvolte.py` sugli oggetti dei sei punti: `fatturazione` (§«Entrando
+in EMESSA la fattura passa un cancello»: dice già che sul lotto il rifiuto di una fattura ferma lo step),
+`architettura-multi-face-auth` §6.4 (il conto dell'iscrizione nasce `PORTALE`), `risorse-umane-e-accessi`,
+`soggetti-e-ruoli-anagrafici`, `generazione-cliente`: **coerenti**. Le altre undici nominano gli oggetti con regole
+che il censimento non tocca: coerenti.
+
+- **21, GR-I-1: nessun lettore ne dipende.** Il BE legge codice fiscale, partita IVA e stato **dal vivo**, con un
+  JOIN, in ogni sede: liste e dettagli di anagrafiche, pratiche, titoli IVA, istanze, pagamenti, ricerca globale,
+  tool dell'assistente AI, profilo del portale, contesti di stampa di ordine, DDT e offerta. Nessuno copia
+  l'identificativo in una sede sua o lo tiene in cache. La stampa conserva il suo valore nel documento generato
+  (ristampa fedele), che non deve seguire la correzione. Chi decide se il campo si scrive è solo il DB: il form
+  spegne i tre campi da `non_editable_fields` (`SoggettoForm`, `cfDisabled`/`pivaDisabled`/stato), e il BE non ha
+  un controllo suo (`SOGGETTO_UPDATE_COLS` li ammette, il guard giudica).
+- **22, GR-I-2: nessun lettore ne dipende.** Le letture del token nel BE (`TokenRepository.find_valid`, quindi
+  `TokenService.validate`, `validate_veste`, `consume`; `invalidate_all`, `invalidate_for_identita`) filtrano
+  **sempre per tipo**, e nessun chiamante passa `ISCRIZIONE`: il reset usa `RESET_PASSWORD`, l'invito i tipi della
+  porta. Il token di una domanda lo leggono e lo consumano solo i verbi del DB (`fn_iscrizione_del_token`,
+  `fn_conferma_iscrizione`). Le due invalidazioni filtrano anche `auth_user_id = …`, che una domanda (NULL) non
+  soddisfa. ⚠️ Un residuo di tipo: `apps.core.types.TokenMonousoRow` dichiara `auth_user_id: int` e non ha
+  `identita_id` né `iscrizione_id`; **non lo usa nessuno** (F-BE-1, sotto).
+- **23, GR-I-3: la pipeline regge, ma non c'è un test che lo provi.** L'emissione del lotto passa da
+  `vendite.fn_sync_lotto_fatture_stato`, che proietta le fatture una alla volta (`fn_fattura_proietta_stato`) dentro
+  `_execute_pipeline_step`. Il primo rifiuto del cancello ferma lo step, come per `E_FATTURA_RIGA_IVA_MANCANTE`
+  (la stessa sede dal 2026-10-22), e il runner lo traduce in errore di dominio
+  (`_errore_di_dominio_dal_database`): il lotto riceve `E_FATTURA_SOGGETTO_DA_VERIFICARE`, non `E_PIPELINE`. Il
+  messaggio di ripiego c'è. L'operatore ha le sue strade: verificare il soggetto, oppure togliere la fattura dal
+  lotto (`fn_elimina_fattura_da_lotto`), poi rilanciare. La numerazione di riserva della coda di stampa
+  (`numera_fattura_backstop`) gira su fatture già emesse dal lotto, e ha comunque l'errore per riga della coda.
+  `abilita_fattura` non la legge nessuno (BE e FE); lo stato del cliente lo leggono solo il filtro e l'export
+  della lista clienti, non la fatturazione. Mancano due cose:
+  - **un test** che costruisca il caso: un lotto con una fattura di un soggetto da verificare si ferma con quel
+    codice. Nessun test BE nomina `E_FATTURA_SOGGETTO_DA_VERIFICARE` né `E_FATTURA_RIGA_IVA_MANCANTE` (F-BE-2);
+  - **l'avviso prima del giro**: il cruscotto dell'emissione (`vw_dash_competenza_gruppi`,
+    `emissione_blocco_reason`) conosce solo `TRATTENUTO_DA_LOTTO`, quindi l'operatore scopre il soggetto da
+    verificare solo quando lo step si ferma (Q-F-1, sotto).
+- **24, la credenziale della veste invitata: nessun lettore ne dipende.** Le funzioni ritirate con C11
+  (`create_auth_user_portale`, `_build_unique_username`, `_username_exists`, `_ensure_auth_user`) non hanno più
+  chiamanti, nemmeno nei test. Lo username non è una chiave da nessuna parte: portale e shop entrano con l'email
+  (`username_field`, L-4, dal 2026-10-06; Q-CR-7). Lo username si **mostra** soltanto: profilo del portale,
+  referenti del pannello, dialog del consenso, e come ripiego del saluto dell'email (`invito_veste`, se mancano
+  nome e cognome). Lì quello scelto dal DB va bene come quello di prima.
+- **25, il canale del conto: nessun chiamante da adeguare.** Nel BE un conto nasce solo dall'operatore
+  (`ClientiRepository` → `fn_crea_cliente`), e per lui il valore giusto è il default `ADMIN`. Portale e shop non
+  creano conti: il conto `PORTALE` lo crea il verbo dell'iscrizione. Nessuno legge
+  `billing_account.canale_origine` (BE e FE); `canale_origine_id` delle pratiche è un'altra colonna.
+- **26: confermato.** `password_reset_views` è l'ultimo chiamante di `TokenService.validate` e `consume` (il suo
+  `UPDATE`). Resta così finché Tid non decide.
+
+Le proposte del censimento:
+- **F-BE-1**: togliere `TokenMonousoRow`, che non usa nessuno ed è indietro rispetto alla tabella. ✅ Ok di Tid
+  e fatto il 2026-12-08 (`apps/core/types.py`; nessun altro riferimento, mypy pulito).
+- **F-BE-2**: un test sul DB vero che costruisce il caso. ✅ Ok di Tid e fatto il 2026-12-08:
+  `vendite/tests/db/test_lotto_soggetto_da_verificare_db` 1-2. Due fatture della stessa azienda e di due clienti,
+  complete come le lascia lo step DRAFT, in un lotto. L'allineamento a EMESSA
+  (`VenditePipelineRepository.sync_lotto_fatture_stato`) si ferma, e il ramo del runner
+  (`_errore_di_dominio_dal_database`) lo traduce in `E_FATTURA_SOGGETTO_DA_VERIFICARE`, non in `E_PIPELINE`. Le
+  due fatture restano in bozza. Dopo `SoggettiService.verifica_soggetto` lo stesso allineamento le porta in
+  EMESSA. Senza il segno il test 1 è rosso («DatabaseError not raised»). Il test prova l'allineamento e la
+  traduzione, non lo step intero (lo stato del lotto non avanza): i costruttori escono coi vincoli IMMEDIATE, e il
+  test torna a DEFERRED dopo averli chiamati, come la transazione vera dello step.
+- **Q-F-1** (a Tid, modello): il soggetto da verificare **si annuncia prima** del giro di emissione? (a) no, resta
+  com'è: il rifiuto arriva allo step, come per la riga senza IVA, e la guida lo dice già; (b) sì: il cruscotto
+  dell'emissione aggiunge il motivo «soggetto da verificare» accanto a `TRATTENUTO_DA_LOTTO`. È una colonna della
+  vista, quindi lavoro DB (richiesta al team DB), e il FE la mostra. **Proposta del BE (2026-12-08): (b), solo per
+  il soggetto da verificare.** Il motivo si legge dal conto col BB che c'è
+  (`anagrafiche.fn_soggetto_da_verificare_del_billing_account`), quindi la vista lo chiama senza ricopiare la
+  regola, e l'operatore lo risolve prima del giro invece di rilanciare uno step fermo. La riga senza IVA resta
+  fuori: il suo motivo sta sulle righe della fattura, che al cruscotto non esistono ancora, e annunciarla
+  vorrebbe una seconda regola sulle attività (una seconda sede). Per lei serve un'analisi a parte.
+  ✅ **Decisa (b)** da Tid il 2026-12-08, come proposto: richiesta al team DB R-F-2, sotto.
+- **R-F-2** (al team DB, Q-F-1 (b); **chi va per primo: il DB**, il BE e il FE dopo l'apply). Il cruscotto
+  dell'emissione annuncia il gruppo il cui cliente è da verificare.
+  - **Dove.** `vendite.vw_dash_competenza_gruppi`, nella coppia `emissione_blocco_reason` /
+    `emissione_blocco_reason_key` che oggi porta solo `TRATTENUTO_DA_LOTTO`. Un motivo nuovo,
+    `SOGGETTO_DA_VERIFICARE`, chiave `vendite.emissione.blocco_reason.soggetto_da_verificare`, più una colonna
+    bersaglio `emissione_blocco_soggetto_id` (il soggetto da verificare), accanto a `emissione_blocco_lotto_id`.
+    Il bersaglio porta l'operatore alla scheda, dove sta «Verifica».
+  - **La regola non si ricopia.** La vista chiama `anagrafiche.fn_soggetto_da_verificare_del_billing_account` sul
+    conto **che avrà la fattura**. Il cancello lo chiama su `fatture.billing_account_id`; la vista calcola già
+    `ba_fatturazione_id` (`COALESCE(parent_account_id, id)` del conto della riga). La sessione DB verifica che sia la
+    stessa regola con cui la testata nasce (`vendite.fn_get_or_create_fattura_header`). Se non lo è, la vista legge
+    il conto da quella sede, perché un avviso su un conto diverso da quello del cancello sarebbe una seconda regola.
+  - **I due motivi insieme.** La coppia porta un motivo solo. Proposta: vince `TRATTENUTO_DA_LOTTO`. Finché il
+    lotto trattiene il documento, la prima cosa da fare è liberarlo, e dopo il motivo del soggetto compare da sé. Il
+    bersaglio del soggetto si scrive comunque, così il FE può mostrarlo anche quando vince l'altro motivo. Decide la
+    sessione DB, e lo scrive nel `COMMENT` della vista.
+  - **Prestazioni.** La vista è il cruscotto di una competenza intera. Il BB è `STABLE` e fa un accesso per chiave a
+    conto, ruolo e soggetto. La sessione DB lo prova con `EXPLAIN` sul DB vero
+    ([database-che-resta-veloce](../../guide/database-che-resta-veloce.md)).
+  - **pgTAP**: un gruppo di un soggetto da verificare porta il motivo e il bersaglio; dopo la verifica, niente; un
+    gruppo trattenuto e da verificare porta il motivo che vince e il bersaglio del soggetto; il conto figlio legge
+    il soggetto del padre (se la regola del conto è quella del padre).
+  - **Garanzia ritirata**: «`emissione_blocco_reason` vuol dire trattenuto da un lotto». Lettori lato DB: da censire
+    in costruzione. Lato BE/FE li ho già letti, ed è il passo dopo l'apply:
+    `VenditeRepository` (proiezione e commento, `vendite_repository.py`), e `DashboardCompetenzaView.vue`, dove
+    `motivoTrattenuto`, `isGruppoPrendibile` e il kebab trattano **ogni** motivo come trattenuto, e il bersaglio è
+    sempre il lotto. Il FE deve distinguere i due motivi (il nome, il bersaglio del soggetto) e aggiungere la chiave
+    nei locales. La riga resta non prendibile: un gruppo che non si emette non entra in un giro scelto a mano.
+  - **Q-F-2** (a Tid): l'avviso protegge solo la selezione. Il giro **di massa** prende ogni gruppo
+    emittibile, e il suo step si ferma come oggi. Va bene così (a), perché lo step dice il motivo e l'operatore
+    verifica il soggetto o toglie la fattura? Oppure (b) il pull del giro di massa lascia fuori i gruppi dei soggetti
+    da verificare, come lascia fuori i trattenuti? (b) è un cambio di modello del pull, e la decisione viene prima
+    della costruzione di R-F-2, perché ne cambia i pgTAP.
+    ✅ **Decisa (a)** da Tid il 2026-12-08: il pull del giro di massa non cambia. Lo step si ferma col motivo, come
+    prova `vendite/tests/db/test_lotto_soggetto_da_verificare_db`. R-F-2 è solo l'avviso del cruscotto, e la
+    sessione DB può costruirlo.
+- **R-F-1** (al team DB, documentazione): la pagina manuale `dbzero/script/manual/fn_check_fattura_emettibile.md`
+  elenca un motivo solo, la riga senza IVA, ed è indietro rispetto al `COMMENT` e alla guida (due motivi, il
+  soggetto da verificare per primo).
 
 **G. Dopo il vostro passaggio il DB ritira** (Q-L9-2, il passo 8 della testata). Il BE dice quando è passato:
 la firma vecchia di `anagrafiche.fn_invita_veste` (quattro argomenti, la credenziale; dopo 11); il ponte del JSON
