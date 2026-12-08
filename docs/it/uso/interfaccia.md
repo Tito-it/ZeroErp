@@ -322,9 +322,9 @@ i tasti <kbd>F2</kbd>, <kbd>F5</kbd>… si premono insieme a <kbd>fn</kbd>.
 
 | Windows e Linux | Mac | Che cosa fa |
 | --- | --- | --- |
-| <kbd>Alt+PagGiù</kbd> | <kbd>⌥fn↓</kbd> | Passa alla scheda successiva. Funziona anche mentre scrivi in un campo. Con un pannello aperto non fa niente. |
+| <kbd>Alt+PagGiù</kbd> | <kbd>⌥fn↓</kbd> | Passa alla scheda successiva. Funziona anche mentre scrivi in un campo, e con un pannello aperto: il pannello resta alla sua scheda e lo ritrovi quando ci torni. Con una finestra di conferma aperta non fa niente. |
 | <kbd>Alt+PagSu</kbd> | <kbd>⌥fn↑</kbd> | Passa alla scheda precedente. |
-| <kbd>Alt+W</kbd> | <kbd>⌥W</kbd> | Chiude la scheda che stai guardando. Se ci sono modifiche non salvate, prima te lo chiede. Con un pannello aperto non fa niente. |
+| <kbd>Alt+W</kbd> | <kbd>⌥W</kbd> | Chiude la scheda che stai guardando, con i suoi pannelli. Se ci sono modifiche non salvate, prima te lo chiede. Con una finestra di conferma aperta non fa niente. |
 | <kbd>Ctrl+Maiusc+→</kbd> | <kbd>⌘⇧→</kbd> | Con due schede affiancate, scambia quella di sinistra con quella di destra. |
 | <kbd>Alt+Maiusc+W</kbd> | <kbd>⌥⇧W</kbd> | Chiude la scheda affiancata a destra. |
 

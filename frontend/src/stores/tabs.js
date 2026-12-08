@@ -29,12 +29,12 @@ export function rottaApreScheda(rotta) {
     && rotta.name !== 'forbidden' && rotta.name !== 'not-found'
 }
 
-// ⭐ IL CAMBIO DI SCHEDA, come segnale. Fra due schede di pagine diverse
-//    cambiare scheda e' anche un cambio di percorso, e il router chiude i
-//    drawer (`afterEach`); fra due schede della STESSA pagina il percorso non
-//    cambia e il router non vede niente. Il segnale si alza a ogni cambio
+// ⭐ IL CAMBIO DI SCHEDA, come segnale. Fra due schede della STESSA pagina il
+//    percorso non cambia e il router non vede niente. Il segnale si alza a ogni cambio
 //    della scheda attiva, comunque avvenga (clic, tasti, chiusura, guard), con
-//    `(nuovoId, vecchioId)`. Lo ascolta il router per chiudere i drawer.
+//    `(nuovoId, vecchioId)`. Lo ascolta `router/navigazioneDrawer.js`: dal
+//    giro 4 (D4) chiude solo i drawer fuori da ogni scheda, quelli delle
+//    schede si nascondono da se' (`AppDrawer`).
 export const cambioScheda = creaSegnale('cambio scheda')
 
 // ⭐ L'INTENZIONE DI CHI NAVIGA (giro 3 di brief-fe-content-tab-piu-schede-

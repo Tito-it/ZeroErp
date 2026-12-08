@@ -4,7 +4,7 @@
 // Doc: JavaScript
 // Scopo: ⭐ IL SEGNALE — un elenco di ascoltatori vivi a cui qualcuno, senza
 //        conoscerli, consegna qualcosa (o chiede di fare qualcosa). E' la
-//        forma di `chiudiTuttiIDrawer` (ogni drawer registra come si chiude)
+//        forma di `chiudiDrawerDellaScheda` (ogni drawer registra come si chiude)
 //        e di `adottaTestataPresidi` (ogni pallino registra come adotta una
 //        testata letta altrove).
 //

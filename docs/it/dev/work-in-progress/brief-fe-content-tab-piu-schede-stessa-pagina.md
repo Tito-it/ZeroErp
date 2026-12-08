@@ -2,7 +2,7 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-07
 
-**Riparte: FE** dal giro 4, i drawer che restano alla loro scheda (D4). Il giro 3 è fatto e collaudato in-app da Tid (§14): Preventivi ammette più schede. Collaudati anche i giri 1 (§12.3, §12.4). Il giro 2 è fatto (§13), il giro 1 anche (§12). Il giro 0 è chiuso: censimento (§11.1…11.4)
+**Riparte: Tid** col collaudo in-app del giro 4 (§15.6): i drawer restano alla loro scheda, e il velo lascia scoperta la barra delle schede (D16). Poi FE col giro 5. Il giro 3 è fatto e collaudato in-app da Tid (§14): Preventivi ammette più schede. Collaudati anche i giri 1 (§12.3, §12.4). Il giro 2 è fatto (§13), il giro 1 anche (§12). Il giro 0 è chiuso: censimento (§11.1…11.4)
 ed elenco delle pagine col flag (§11.5), con D11 presa.
 
 | # | Chi | Che cosa | Dove | Aspetta |
@@ -13,12 +13,14 @@ ed elenco delle pagine col flag (§11.5), con D11 presa.
 | 3 | FE | ✅ Giro 1 fatto il 2026-12-07 (§12): identità = `id`, contenitore per scheda, potatura, «cambio scheda». Spec verdi; verificato (`/verifica`, due difetti di `AppLayout` corretti, §12.4); collaudo in-app di Tid superato il 2026-12-07 (§12.3, §12.4) | §6 giro 1, §12 | — |
 | 4 | FE | ✅ Giro 2 fatto il 2026-12-07 (§13): building block `storeDellaScheda`, nella forma approvata da Tid (§13.1). Spec verde, voce nel catalogo, indice rigenerato | §6 giro 2, §13 | — |
 | 5 | FE | ✅ Giro 3 fatto il 2026-12-07 (§14): pilota Preventivi, con D12…D15 prese all'apertura. Spec verdi; collaudo in-app di Tid superato il 2026-12-07 (§14.4); verificato (`/verifica`, due difetti corretti, §14.5) | §6 giro 3, §14 | — |
-| 6 | FE | I drawer appartengono alla loro scheda (D4 = sì) | §6 giro 4 | — |
-| 7 | FE | Estensione area per area | §6 giro 5 | 6 |
+| 5-bis | Tid | ✅ D16 presa il 2026-12-07, come da proposta | §15.3 | — |
+| 6 | FE | ✅ Giro 4 fatto il 2026-12-08 (§15): i drawer restano alla loro scheda (D4), velo sotto la barra delle schede (D16). Spec verdi | §6 giro 4, §15 | — |
+| 6-bis | Tid | Collaudo in-app del giro 4 | §15.6 | 6 |
+| 7 | FE | Estensione area per area | §6 giro 5 | 6-bis |
 | 8 | FE | Aggiornamento di frontend-standards §Content Tabs, catalogo BB, split view | §8 | ogni giro |
 
-**Decisioni aperte di Tid**: nessuna. Prese il 2026-12-07: D1…D15; D6, D8 e D10 in forma diversa dalla proposta in tabella, D12…D15 all'apertura del giro 3 (§7). La forma del building block del giro 2 l'ha approvata Tid il 2026-12-07 (§13.1).
-**Da committare**: giri 0…3 (codice, spec, traduzioni, catalogo e indice BB, frontend-standards, questo brief).
+**Decisioni aperte di Tid**: nessuna. Prese il 2026-12-07: D1…D16; D6, D8 e D10 in forma diversa dalla proposta in tabella, D12…D15 all'apertura del giro 3 (§7). La forma del building block del giro 2 l'ha approvata Tid il 2026-12-07 (§13.1).
+**Da committare**: il giro 4 (codice, spec, traduzioni, catalogo e indice BB, frontend-standards, `docs/it/uso/interfaccia.md` rigenerata, questo brief). I giri 0…3 li ha committati Tid il 2026-12-07.
 
 ⚠️ **Analisi critica del 2026-12-07** (stessa data della stesura, verifica sul codice): ha
 corretto §5.1, §5.2, §5.3, §5.4, l'ordine dei giri e ha aggiunto §5.5 e D7…D10. L'elenco di
@@ -315,6 +317,10 @@ D9 (dopo F5 filtri iniziali).
 | D8 | Lo store della scheda vale per **tutte** le pagine, o solo per quelle che ammettono più schede? | **Tutte.** Un solo ciclo di vita: chiudere una scheda ne butta lo stato, ovunque. Il flag di D2 decide solo se si può aprire la seconda. Con «solo quelle col flag», chiudere e riaprire conserva i filtri su alcune pagine e li perde su altre. In entrambi i casi cambia il comportamento di oggi (i filtri sopravvivono alla chiusura) |
 | D9 | Dopo un ricaricamento della pagina (F5) le schede tornano coi filtri iniziali: va bene? | Sì, come oggi: i filtri non sono salvati nemmeno adesso. Salvarli per scheda è uno sviluppo a parte |
 | D10 | «Apri nuova scheda» senza posto libero: due dialog di seguito (scelta, poi cosa chiudere)? | Sì: sono due domande diverse, e la seconda compare solo al limite. L'alternativa è spegnere «Apri nuova scheda» al limite, con la spiegazione |
+
+✅ **D16 — presa da Tid il 2026-12-07, come da proposta** (apertura del giro 4, §15.3): col
+drawer aperto si cambia scheda; il velo del drawer lascia scoperte topbar e barra delle schede,
+e i tasti delle schede agiscono anche col drawer aperto (non con un dialog).
 
 ✅ **Prese da Tid il 2026-12-07 all'apertura del giro 3, come da proposta** (domande poste in
 chat dopo la lettura del codice):
@@ -741,4 +747,115 @@ la prima.
 Guide (`scripts/guide_coinvolte.py` sui file dei giri 1-3): `emittenti-fiscali` e
 `architettura-multi-face-auth`, trovate per `/api/v1/core/me/` letto dal guard: **coerenti**,
 come all'apertura del brief; nessuna delle due descrive le schede.
+
+
+## 15. Giro 4 — apertura (2026-12-07)
+
+Lettura del codice prima di scrivere, senza modifiche.
+
+### 15.1 Cosa dice il codice
+
+* **Il contenuto teleportato resta a video quando la vista si disattiva.** Vue 3.5.47
+  (`moveTeleport`): il `KeepAlive` sposta la vista nel suo contenitore nascosto, ma i figli di
+  un `Teleport` attivo non li sposta. Il drawer di una scheda disattivata resta sul body,
+  davanti alla scheda nuova: è il motivo della chiusura globale del 2026-08-19, e oggi del
+  segnale `cambioScheda`.
+* **`AppDrawer` sa già quando la sua vista si disattiva.** `onDeactivated`/`onActivated` lo
+  tolgono e lo rimettono nella pila di `useDrawerInCima` (ESC e clic fuori non arrivano a un
+  drawer fuori dalla pila). È il punto unico in cui nascondere: lo usano tutti i drawer salvo
+  `FiltriLista` (Drawer di PrimeVue diretto).
+* ⛔ **Oggi non si può cambiare scheda con un drawer aperto**, salvo un caso. Il drawer è
+  modale: il velo copre barra delle schede e topbar, e il clic sul velo chiude il drawer (con
+  la conferma se ci sono modifiche). I tasti delle schede (Alt+PagGiù/PagSu, Alt+W) sono
+  `soloPaginaLibera`: col drawer aperto non agiscono, per la decisione di Tid del 2026-11-29
+  «i tasti delle schede fanno ciò che il mouse può fare». L'unico cambio di scheda possibile
+  è lo **scambio dello split** (Ctrl+Maiusc+→, che non è `soloPaginaLibera`). Tutto il resto
+  che si può fare dal drawer (collegamenti, «apri la coda filtrata», ricerca Ctrl+K) è una
+  **navigazione**, che per D4 continua a chiudere.
+
+Ne segue che D4 da solo, nascondere invece di chiudere, cambia il comportamento solo dello
+scambio dello split. Il collaudo del giro 4 («drawer aperto, cambio scheda, ritorno») oggi
+non ha un gesto per il «cambio scheda»: lo dà D16.
+
+### 15.2 Il disegno proposto
+
+* **Nascondere**: `AppDrawer`, alla disattivazione della sua vista, resta `visible` e nasconde
+  il velo (e il drawer che ci sta dentro) con una classe; alla riattivazione lo mostra.
+  Contenuto, form e modifiche restano montati, il pallino sulla scheda resta. Un punto solo per
+  tutti i drawer. Il pannello dello split è fuori dal `KeepAlive` e non si disattiva mai: non
+  cambia niente.
+* **La navigazione chiude solo i drawer della scheda che si lascia** (e quelli fuori da ogni
+  scheda: l'ospite del bersaglio, la topbar). Oggi `chiudiTuttiIDrawer` chiude tutti i
+  registrati: con D4 chiuderebbe anche i drawer nascosti di altre schede, con le loro
+  modifiche, senza conferma. La registrazione nella chiusura globale porta quindi la scheda
+  (`useSchedaId`), e il segnale dice quale scheda chiudere.
+* Il segnale `cambioScheda` smette di chiudere i drawer di `AppDrawer`. `FiltriLista` (pannello
+  dei filtri, non lavoro) si decide nel giro: nasconderlo come gli altri o chiuderlo.
+* ⚠️ Corretto dal §15.5: «vai a questa scheda» è dentro una navigazione dal menu, e chiude.
+  Il cambio di scheda **dentro** una navigazione (menu, link) resta una navigazione: chiude i
+  drawer della scheda lasciata. Il cambio di scheda **senza** navigazione nuova (clic sulla
+  linguetta, Alt+PagGiù, scambio dello split, «vai a questa scheda» delle due dialog) li
+  nasconde. Come distinguerli nel router si decide nel giro (intenzione dichiarata, come per il
+  menu nel giro 3).
+
+### 15.3 D16 — ✅ presa da Tid il 2026-12-07, come da proposta
+
+| # | Domanda | Proposta |
+| --- | --- | --- |
+| D16 | Con un drawer aperto, come si cambia scheda? Oggi il velo copre la barra delle schede e i tasti delle schede sono spenti (§15.1): D4 non ha un gesto | **Il velo del drawer lascia scoperte topbar e barra delle schede**, e Alt+PagGiù/PagSu tornano attivi col drawer aperto (la regola del 2026-11-29 resta: i tasti fanno ciò che fa il mouse). Il drawer comincia sotto la barra delle schede. Alt+W e la X della linguetta chiudono la scheda con la conferma di `useConfirmCloseTab`, che conta già le modifiche del drawer. ⚠️ Cambia l'aspetto di tutti i drawer, ed è più esposta la topbar (menu, ricerca) col drawer aperto: menu e link sono navigazioni e chiudono il drawer della scheda (D4). Alternative: solo i tasti, col velo com'è; oppure nessun gesto nuovo, e il giro 4 si riduce allo scambio dello split |
+
+### 15.4 Cosa è cambiato (2026-12-08)
+
+| Pezzo | Che cosa |
+| --- | --- |
+| `AppDrawer` | Alla disattivazione della vista nasconde il velo (`pt.mask`, `display: none`) restando `visible`; alla riattivazione ricompare. Il velo comincia a `var(--app-drawer-inizio, 0px)` (D16) |
+| `AppLayout` | Misura dove comincia `main.app-content` (`ResizeObserver`) e lo scrive in `--app-drawer-inizio`; lo toglie allo smontaggio |
+| `useDrawerChiusuraGlobale` | `registraDrawerChiudibile` legge la scheda di chi registra; `chiudiTuttiIDrawer()` diventa `chiudiDrawerDellaScheda(id)`: quella scheda più i drawer fuori da ogni scheda (`null`: solo questi) |
+| `router/navigazioneDrawer.js` (nuovo) e spec | `creaNavigazioneDrawer`: la scheda attiva all'inizio della navigazione (`beforeEach`, prima del guard) e alla fine (`afterEach`). Lasciata da una navigazione (o verso una rotta senza scheda) → si chiudono i suoi drawer; cambio di scheda → solo i drawer fuori da ogni scheda. Sostituisce `chiudiDrawerAlCambioPagina` e l'ascolto di `cambioScheda` in `router/index.js` |
+| `useKeyboardShortcuts`, `SHORTCUTS` | `soloPaginaLibera` → `soloSenzaDialog`: i tasti delle schede agiscono col drawer aperto, non con un dialog (D16) |
+| `FiltriLista` | Il suo `Drawer` di PrimeVue diretto si chiude in `onDeactivated`: non ha il nascondersi di `AppDrawer`, ed è il pannello dei filtri, non lavoro |
+| Traduzioni, guida rapida | Testi di Alt+PagGiù e Alt+W (it, en); `docs/it/uso/interfaccia.md` rigenerata dal suo script |
+
+Spec: `AppDrawer.spec.js` 19 (nascosto, non chiuso, e di nuovo a video) e 20 (il velo); `navigazioneDrawer.spec.js` (6 test); `useKeyboardShortcuts.spec.js` (tasti col drawer aperto). Ognuno provato rosso togliendo ciò che fissa: il `display: none`, il filtro per scheda della chiusura, la scheda di partenza al posto di quella d'arrivo, il vecchio «coperto anche dal drawer». Suite completa verde (249 file, 1587 test), eslint, oxlint, guardie e build verdi.
+
+### 15.5 Cosa ha trovato il giro
+
+* **Il gesto decide, non la scheda d'arrivo.** Il menu che finisce su una scheda già aperta
+  («vai a questa scheda» delle due dialog, o una pagina senza flag già aperta) è una
+  navigazione e chiude i drawer della scheda da cui si parte. Corregge il §15.2, che metteva
+  «vai a questa scheda» fra i cambi di scheda: lì la scheda la attiva il guard, durante una
+  navigazione partita dal menu, e il criterio del router non la distingue (né deve: il gesto è
+  il menu).
+* **Come il router distingue i due gesti, senza un'intenzione nuova.** Chi cambia scheda
+  (linguetta, tasti, scambio dello split, chiusura dell'attiva) la attiva **prima** di
+  navigare; il menu e i link lasciano che la attivi il guard. Basta confrontare la scheda
+  attiva all'inizio e alla fine della navigazione.
+* **La chiusura di una scheda** smonta la sua vista (potatura del giro 1): i suoi drawer si
+  smontano con lei. La conferma è quella di `useConfirmCloseTab`, che conta le modifiche dei
+  drawer anche nascosti.
+* Guide (`scripts/guide_coinvolte.py` sui file del giro): `emittenti-fiscali` e
+  `architettura-multi-face-auth`, **coerenti**. Il cambio di emittente conta le schede con
+  modifiche: ora conta anche quelle coi drawer nascosti, che è il conteggio giusto.
+
+### 15.6 Collaudo in-app (da fare, Tid)
+
+1. Apri un drawer in una scheda, modifica un campo senza salvare: topbar e barra delle schede
+   restano scoperte e cliccabili; il drawer comincia sotto la barra.
+2. Clic su un'altra scheda: il drawer sparisce. Torna sulla prima: il drawer è lì, con la
+   modifica e il pallino sulla scheda.
+3. Lo stesso con due schede Preventivi, e con Alt+PagGiù/PagSu col drawer aperto (anche col
+   fuoco in un campo del drawer).
+4. Una pila (ordine → DDT collegato): cambio scheda e ritorno, tutta la pila al suo posto; ESC
+   chiude solo quello in cima.
+5. Col drawer aperto, una voce di menu o un preferito verso un'altra pagina: il drawer della
+   scheda lasciata si chiude (tornando, non c'è più). I drawer nascosti in altre schede restano.
+6. Col drawer aperto, «apri la coda filtrata» (o un collegamento che cambia pagina): come il
+   punto 5.
+7. Alt+W, o la X della scheda, con un drawer con modifiche: chiede conferma; confermando la
+   scheda si chiude col drawer.
+8. Split: drawer aperto nella scheda di sinistra, scambio dei pannelli (Ctrl+Maiusc+→) e di
+   nuovo: il drawer ricompare.
+9. Filtri su schermo stretto (pannello dei filtri aperto) e cambio scheda: il pannello si chiude.
+10. Un dialog aperto (una conferma): Alt+PagGiù non fa niente.
+11. Ctrl+Home col drawer aperto: si va alla home e il drawer si chiude.
 

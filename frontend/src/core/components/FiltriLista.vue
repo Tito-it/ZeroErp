@@ -58,7 +58,7 @@
 //    lista e' gia' pronta.
 //
 // Brief: docs/it/dev/work-done/brief-fe-filtri-lista-su-schermo-compatto.md
-import { computed, getCurrentInstance, ref, watch } from 'vue'
+import { computed, getCurrentInstance, onDeactivated, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Button from 'primevue/button'
 import Drawer from 'primevue/drawer'
@@ -152,6 +152,14 @@ watch(compatto, (ora) => { if (!ora) drawerVisibile.value = false })
 //    pannello resterebbe davanti alla pagina d'arrivo, che e' un'altra lista.
 //    La de-registrazione e' automatica (scope del setup).
 registraDrawerChiudibile(() => { drawerVisibile.value = false })
+// ⭐ ...e si chiude anche al CAMBIO DI SCHEDA (giro 4 di brief-fe-content-
+//    tab-piu-schede-stessa-pagina, 2026-12-07). Dal giro 4 il cambio di
+//    scheda non chiude piu' i drawer: quelli di `AppDrawer` si nascondono
+//    alla disattivazione della vista e ricompaiono al ritorno. Questo e' un
+//    `Drawer` di PrimeVue diretto, senza quel nascondersi: resterebbe davanti
+//    alla scheda nuova. E' il pannello dei filtri, non lavoro in corso:
+//    chiuderlo non perde niente (i filtri stanno nello store).
+onDeactivated(() => { drawerVisibile.value = false })
 
 // ⛔ FAIL-VISIBLE, e ha due destinatari. Uno store che non dichiara le chiavi
 //    dei filtri non fa fallire niente: il segno direbbe «nessun filtro» su una

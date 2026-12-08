@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // ------------------------------------------------------------
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Tid (Michele Carlo Titini)
@@ -7,6 +8,8 @@
 //        «∑»), campi e pagina coperta — e che nessuna voce di `SHORTCUTS`
 //        dichiari un tasto che il browser si riserva.
 // ------------------------------------------------------------
+import { effectScope } from 'vue'
+import { drawerAperti, useDrawerInCima } from './useDrawerInCima'
 import { describe, expect, it } from 'vitest'
 import { SHORTCUTS } from '../constants'
 import { agisce, corrisponde } from './useKeyboardShortcuts'
@@ -49,12 +52,25 @@ describe('useKeyboardShortcuts: quando agisce', () => {
     expect(agisce(SHORTCUTS.CLOSE_TAB, tasto({ code: 'KeyW', altKey: true, ...nelCampo }), libera)).toBe(false)
   })
 
-  it('con un drawer o un dialog aperti i tasti delle schede non agiscono', () => {
+  it('con un dialog aperto i tasti delle schede non agiscono', () => {
     for (const voce of [SHORTCUTS.NEXT_TAB, SHORTCUTS.PREV_TAB, SHORTCUTS.CLOSE_TAB, SHORTCUTS.SPLIT_CLOSE]) {
-      expect(voce.soloPaginaLibera).toBe(true)
+      expect(voce.soloSenzaDialog).toBe(true)
     }
     expect(agisce(SHORTCUTS.CLOSE_TAB, tasto({ code: 'KeyW', altKey: true }), coperta)).toBe(false)
     expect(agisce(SHORTCUTS.CLOSE_TAB, tasto({ code: 'KeyW', altKey: true }), libera)).toBe(true)
+  })
+
+  // ⭐ D16 (Tid, 2026-12-07, giro 4 di brief-fe-content-tab-piu-schede-
+  //    stessa-pagina): il velo del drawer lascia scoperta la barra delle
+  //    schede, quindi i tasti delle schede agiscono anche col drawer aperto.
+  //    Fino a quel giorno un drawer li spegneva come un dialog.
+  it('con un drawer aperto i tasti delle schede agiscono: lo copre solo un dialog', () => {
+    const scope = effectScope()
+    scope.run(() => useDrawerInCima(() => true))
+    expect(drawerAperti()).toBe(1)
+    expect(agisce(SHORTCUTS.NEXT_TAB, tasto({ key: 'PageDown', altKey: true }))).toBe(true)
+    expect(agisce(SHORTCUTS.CLOSE_TAB, tasto({ code: 'KeyW', altKey: true }))).toBe(true)
+    scope.stop()
   })
 
   // ⭐ Dal 2026-11-29 (Tid) le SEZIONI: con Maiusc, sul livello davanti

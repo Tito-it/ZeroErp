@@ -1,14 +1,14 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useNavigationStore } from '../stores/navigation'
-import { cambioScheda, rottaApreScheda, useTabsStore } from '../stores/tabs'
+import { rottaApreScheda, useTabsStore } from '../stores/tabs'
 import { apriSchedaDellaRotta } from './aperturaScheda'
+import { creaNavigazioneDrawer } from './navigazioneDrawer'
 import { DOMAINS, findMenuItem, isMenuItemAllowed, resolveNavigationLabel, resolveTabIcon } from '../core/navigation'
 import { FE_NAMESPACE, STATUS_ICONS, resolveRuoloFeConfig } from '../core/constants'
 import { MOTIVO_USCITA, sessioneDichiarataChiusa } from '../core/sessione'
 import { caricaMisurePagina } from '../core/misurePagina'
 import i18n from '../core/i18n'
-import { chiudiTuttiIDrawer } from '../core/composables/useDrawerChiusuraGlobale'
 import { CODE } from '../pagamenti/vocabolari'
 import { FAMIGLIA } from '../magazzino/vocabolari'
 import { UOM_TABS } from '../catalogo/constants'
@@ -845,34 +845,14 @@ async function guardiaNavigazione(to) {
   }
 }
 
-// ⭐ CHIUSURA GLOBALE DEI DRAWER a ogni cambio di PAGINA.
-// I drawer sono teleportati sul body e le view vivono sotto KeepAlive: senza
-// questo, cambiare rotta lascia la pila di pannelli aperta DAVANTI alla pagina
-// d'arrivo — misurato in-app il 2026-08-19 partendo dal «apri la coda filtrata»
-// del pannello merce, con ordine e DDT ancora impilati sopra la coda.
-//
-// ⚠️ `afterEach` e non `beforeEach`: si chiude solo quando la navigazione e'
-// davvero avvenuta. Il guard sopra puo' ancora rifiutarla (limite tab
-// raggiunto, area bloccata, redirect al login) e chiudere i drawer di una
-// navigazione poi annullata significherebbe far sparire il pannello su cui
-// l'utente sta lavorando senza che si sia mosso nulla.
-//
-// ⚠️ Solo sul PATH, mai sulla query: le liste sincronizzano filtri e ripuliscono
-// i deep-link con `router.replace` sulla stessa pagina (es. la coda accrediti
-// che toglie `ddt_id` dall'URL). Chiudere li' sarebbe un drawer che si chiude
-// da solo mentre si filtra.
-function chiudiDrawerAlCambioPagina(to, from) {
-  if (to.path !== from.path) chiudiTuttiIDrawer()
-}
-
-// ⭐ ...e a ogni cambio di SCHEDA (giro 1 di
-//    brief-fe-content-tab-piu-schede-stessa-pagina, 2026-12-07). Fra due
-//    schede della stessa pagina il percorso non cambia e `afterEach` non vede
-//    niente: il drawer della prima resterebbe aperto sopra la seconda. Fra
-//    due pagine diverse chiudono tutti e due, e chiudere due volte non fa
-//    niente. Se i drawer debbano invece restare alla loro scheda, nascosti,
-//    lo fa il giro 4 (D4).
-cambioScheda.ascolta(chiudiTuttiIDrawer)
+// ⭐ I DRAWER ALLA NAVIGAZIONE: la navigazione verso un'altra pagina chiude i
+//    drawer della scheda che si lascia; il cambio di scheda li lascia
+//    nascosti (giro 4 di brief-fe-content-tab-piu-schede-stessa-pagina, D4).
+//    La regola e il suo perche' stanno in `navigazioneDrawer.js`. Fino al
+//    2026-12-07 ogni cambio di percorso, e dal giro 1 ogni cambio di scheda,
+//    chiudeva TUTTI i drawer (rilievo in-app del 2026-08-19: la pila di
+//    pannelli restava davanti alla pagina d'arrivo).
+const navigazioneDrawer = creaNavigazioneDrawer(() => useTabsStore())
 
 // Scopo: il router dell'app, sulla BASE della porta da cui si entra
 //        (P-PERCORSO-2 di brief-db-accessi-area-clienti, §5.14.6 punto 5,
@@ -887,7 +867,9 @@ cambioScheda.ascolta(chiudiTuttiIDrawer)
 //    pagina da aprire.
 export function creaRouter(base = import.meta.env.BASE_URL) {
   const router = createRouter({ history: createWebHistory(base), routes })
+  // Prima del guard: la scheda di partenza si legge prima che il guard la cambi.
+  router.beforeEach(navigazioneDrawer.prima)
   router.beforeEach(guardiaNavigazione)
-  router.afterEach(chiudiDrawerAlCambioPagina)
+  router.afterEach(navigazioneDrawer.dopo)
   return router
 }
