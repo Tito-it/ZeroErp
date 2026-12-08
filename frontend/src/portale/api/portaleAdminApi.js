@@ -10,19 +10,37 @@ import api from '../../core/api'
 // `E_EMITTENTE_NON_RISOLTO`).
 // ⭐ Dal 2026-12-04 niente piu' `invitaClienteShop` / `disattivaShopCliente`:
 //    la veste SHOP_CUSTOMER e' ritirata (brief-db-accessi-area-clienti §5.10.5).
-export function invitaClientePortale(clienteId, { email, reinvio = false } = {}) {
+// `riusa_auth_user_id`: il consenso al riuso della credenziale dell'email
+// (dal 2026-12-07), dato solo al secondo tempo, dopo il 409
+// `E_CREDENZIALE_DA_CONFERMARE` (BB `useRiusoCredenziale`).
+export function invitaClientePortale(clienteId, { email, reinvio = false, riusa_auth_user_id } = {}) {
   return api.post(`/anagrafiche/clienti/${clienteId}/invita-portale/`, {
     email,
     reinvio,
+    riusa_auth_user_id,
   })
 }
 
 // Scopo: Invita un fornitore al portale. Simmetrico a invitaClientePortale.
-export function invitaFornitorePortale(fornitoreId, { email, reinvio = false } = {}) {
+export function invitaFornitorePortale(fornitoreId, { email, reinvio = false, riusa_auth_user_id } = {}) {
   return api.post(`/anagrafiche/fornitori/${fornitoreId}/invita-portale/`, {
     email,
     reinvio,
+    riusa_auth_user_id,
   })
+}
+
+// Scopo: La credenziale di un'email per il dialog del consenso al riuso
+// (`{ credenziale: {auth_user_id, username, vesti} | null }`), col permesso
+// dell'invito: del cliente o del fornitore. Le vesti sono quelle che chi chiede
+// puo' vedere (row level security del DB). Dal 2026-12-07.
+export function getCredenzialeInvitoCliente(clienteId, email) {
+  return api.get(`/anagrafiche/clienti/${clienteId}/invita-portale/credenziale/`, { params: { email } })
+}
+
+// Scopo: Simmetrico a getCredenzialeInvitoCliente.
+export function getCredenzialeInvitoFornitore(fornitoreId, email) {
+  return api.get(`/anagrafiche/fornitori/${fornitoreId}/invita-portale/credenziale/`, { params: { email } })
 }
 
 // ── Stato + disattivazione veste (§6.2.4 + §6.2.6) ────────────────────

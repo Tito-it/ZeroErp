@@ -23,7 +23,6 @@ from apps.core.db._helpers import (
     limiti_pagina,
     add_ricerca_full_condition,
     fetch_paged_with_total,
-    jsonb_out,
     RicercaFull,
     row_to_dict,
     rows_to_list,
@@ -40,7 +39,7 @@ from apps.core.services.auth_constants import (
 from apps.core.services.error_manager import ErrorManager
 from apps.core.services.payload_helpers import MISSING
 from apps.amm_software.constants import DEFAULT_LIMIT
-from apps.amm_software.types import CredenzialePerEmailRow, OperatoreDetailRow, OperatoreRow
+from apps.amm_software.types import OperatoreDetailRow, OperatoreRow
 
 # ⛔ IL TAB DELL'AREA ACCESSI IN CUI STA UNA CREDENZIALE LO DICE IL DATABASE:
 #    `script.fn_categoria_accesso` → OPERATORE / SISTEMA / ALTRO, un valore
@@ -698,25 +697,6 @@ class AmmSoftwareRepository:
             "credenziale_riusata": bool(row[2]),
         }
 
-    # Scopo: La credenziale che porta un'email, con username e vesti, per il
-    #        dialog di conferma del riuso (B-20). Sede unica della lettura:
-    #        `script.fn_get_credenziale_per_email`, la stessa che la madre usa
-    #        per il rifiuto E_CREDENZIALE_DA_CONFERMARE. Email assente, vuota o
-    #        di nessuno -> None (zero righe: lo decide il DB, non qui); due
-    #        credenziali con la stessa email -> E_CREDENZIALE_EMAIL_AMBIGUA
-    #        dal DB. `vesti` e' jsonb: fuori dall'ORM arriva `str`, lo decodifica
-    #        `jsonb_out` (BB, esplode su un JSON malformato).
-    def get_credenziale_per_email(self, email: str | None) -> CredenzialePerEmailRow | None:
-        with connection.cursor() as cursor:
-            cursor.execute(
-                "SELECT auth_user_id, username, vesti"
-                "  FROM script.fn_get_credenziale_per_email(%s)",
-                [email],
-            )
-            row = cursor.fetchone()
-        if row is None:
-            return None
-        return {"auth_user_id": int(row[0]), "username": row[1], "vesti": jsonb_out(row[2])}
 
     # Scopo: Lista unita' organizzative per dropdown filtro.
     def list_unita_organizzative(self) -> list[dict[str, Any]]:

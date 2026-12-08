@@ -9,12 +9,13 @@
 #        ⛔ Fino al 2026-09-25 `TokenRepository.create` invalidava per tipo e
 #        credenziale, e la regola «per veste» del building block era vera solo
 #        nei test con i mock. Qui i token si fabbricano sul DB vero, dentro una
-#        transazione annullata; la credenziale e' finta, le vesti sono solo
-#        l'`identita_id` nel meta (il repository non ne guarda altro).
-#        ⚠️ Tranne il test 3: dal 2026-11-26 `InvitoVeste.emetti` toglie il
-#        segno della revoca col verbo del DB (R2-b, brief-db-accessi-area-
-#        clienti §4.1), che vuole una veste VERA e un amministratore di
-#        contesto. Il test se le costruisce.
+#        transazione annullata, su due vesti VERE della stessa credenziale.
+#        ⭐ Dal 2026-12-07 la veste del token sta nella colonna `identita_id`
+#        (brief-db-accessi-area-clienti §5.15.16 punto 13), con la FK
+#        composita verso la veste della credenziale: fino ad allora i test 1 e
+#        2 usavano due `identita_id` finti nel meta, che la FK rifiuta.
+#        `InvitoVeste.emetti` toglie anche il segno della revoca col verbo del
+#        DB (R2-b, §4.1), che vuole un amministratore di contesto.
 # ------------------------------------------------------------
 
 """
@@ -22,6 +23,10 @@ Indice test eseguiti:
 1) TokenVesteDbTests.test_create_non_spegne_il_token_di_un_altra_veste
 2) TokenVesteDbTests.test_invalida_la_veste_e_non_l_altra
 3) TokenVesteDbTests.test_emissione_bb_spegne_solo_il_link_precedente_della_veste
+3-bis) TokenVesteDbTests.test_la_veste_sta_in_colonna_non_nel_meta
+3-ter) TokenVesteDbTests.test_attivazione_dal_verbo_accende_la_veste_e_mette_la_password
+3-quater) TokenVesteDbTests.test_link_usato_non_attiva_di_nuovo
+3-quinquies) TokenVesteDbTests.test_link_consumato_dopo_la_lettura_lascia_la_riga_di_sicurezza
 4) ResetPasswordDbTests.test_vale_solo_l_ultimo_link
 5) ResetPasswordDbTests.test_reset_chiesto_con_l_email_senza_maiuscole (L-4)
 6) ResetPasswordDbTests.test_fuori_dalle_porte_senza_operatore_nessun_link — nessun token
@@ -35,12 +40,13 @@ from unittest.mock import patch
 
 from django.contrib.auth.hashers import make_password
 from django.contrib.auth.models import User
-from django.db import connection
+from django.db import DatabaseError, connection
 from django.test import override_settings
 from rest_framework.test import APIClient
 
 from apps.core.api.throttling import ConfermaTokenRateThrottle, PasswordResetRateThrottle
-from apps.core.services.invito_veste import PORTA_PORTALE, InvitoVeste
+from apps.core.services.invito_veste import PORTA_PORTALE, InvitoVeste, attiva_veste
+from apps.core.services.service_errors import ServiceError
 from apps.core.services.token_service import TokenService
 from apps.core.tests.db_e2e import (
     apri_super_admin_costruito,
@@ -49,9 +55,8 @@ from apps.core.tests.db_e2e import (
     richiedi_db_provvisto,
 )
 
-# Due vesti finte della stessa porta: bastano due identita_id distinti.
-_VESTE_CLIENTE = 900_001
-_VESTE_FORNITORE = 900_002
+# La password scelta all'attivazione: passa i validatori di Django.
+_PASSWORD = "Zq8-Lontana-dal-nome"  # password di test, non un segreto  # gitleaks:allow
 
 
 # Scopo: Credenziale fabbricata senza password vera (come quella di un invito).
@@ -77,7 +82,7 @@ class TokenVesteDbTests(_TransazioneAnnullata):
     def _crea(self, uid: int, identita_id: int) -> str:
         return self.tokens.create(
             tipo=PORTA_PORTALE.token_invito, auth_user_id=uid, scadenza_ore=1,
-            meta={"identita_id": identita_id},
+            identita_id=identita_id,
         )
 
     def _vale(self, token: str) -> bool:
@@ -116,17 +121,19 @@ class TokenVesteDbTests(_TransazioneAnnullata):
     # Scopo: Il token della seconda veste non spegne quello della prima.
     def test_create_non_spegne_il_token_di_un_altra_veste(self):
         uid = _credenziale().id
-        cliente = self._crea(uid, _VESTE_CLIENTE)
-        fornitore = self._crea(uid, _VESTE_FORNITORE)
+        _, veste_cliente, veste_fornitore = self._vesti_vere(uid)
+        cliente = self._crea(uid, veste_cliente)
+        fornitore = self._crea(uid, veste_fornitore)
         self.assertTrue(self._vale(cliente))
         self.assertTrue(self._vale(fornitore))
 
     # Scopo: L'invalidazione per veste spegne quella veste e non l'altra.
     def test_invalida_la_veste_e_non_l_altra(self):
         uid = _credenziale().id
-        cliente = self._crea(uid, _VESTE_CLIENTE)
-        fornitore = self._crea(uid, _VESTE_FORNITORE)
-        n = self.tokens.invalidate_for_identita(PORTA_PORTALE.token_tipi, uid, _VESTE_CLIENTE)
+        _, veste_cliente, veste_fornitore = self._vesti_vere(uid)
+        cliente = self._crea(uid, veste_cliente)
+        fornitore = self._crea(uid, veste_fornitore)
+        n = self.tokens.invalidate_for_identita(PORTA_PORTALE.token_tipi, uid, veste_cliente)
         self.assertEqual(n, 1)
         self.assertFalse(self._vale(cliente))
         self.assertTrue(self._vale(fornitore))
@@ -149,6 +156,126 @@ class TokenVesteDbTests(_TransazioneAnnullata):
         self.assertFalse(self._vale(primo.token))
         self.assertTrue(self._vale(secondo.token))
         self.assertTrue(self._vale(fornitore))
+
+    # Scopo: L'emissione scrive la veste nella colonna, e il meta non la porta
+    # piu': il ponte del DB (`trg_token_monouso_a01_…`) non ha niente da
+    # copiare, e si puo' ritirare. La lettura dell'attivazione la ritrova.
+    def test_la_veste_sta_in_colonna_non_nel_meta(self):
+        uid = _credenziale().id
+        admin, veste_cliente, _ = self._vesti_vere(uid)
+        emissione = InvitoVeste().emetti(
+            PORTA_PORTALE, auth_user_id=uid, identita_id=veste_cliente,
+            ruolo_applicativo="CLIENTE", invitato_da_user_id=admin,
+        )
+        with connection.cursor() as cur:
+            cur.execute(
+                "SELECT identita_id, meta ? 'identita_id' FROM config.token_monouso "
+                "WHERE auth_user_id = %s AND NOT utilizzato",
+                [uid],
+            )
+            self.assertEqual(cur.fetchall(), [(veste_cliente, False)])
+        self.assertEqual(
+            self.tokens.validate_veste(emissione.token, PORTA_PORTALE.token_invito),
+            (uid, veste_cliente),
+        )
+
+
+    # Scopo: Il giro intero dell'attivazione sul DB vero (§5.15.16 punto 12,
+    # 2026-12-07): il verbo `fn_accetta_invito_veste` consuma il token e
+    # accende la veste dell'invito, e nella stessa transazione la credenziale
+    # prende la password. L'altra veste della credenziale resta spenta.
+    def test_attivazione_dal_verbo_accende_la_veste_e_mette_la_password(self):
+        utente = _credenziale()
+        admin, veste_cliente, veste_fornitore = self._vesti_vere(utente.id)
+        emissione = InvitoVeste().emetti(
+            PORTA_PORTALE, auth_user_id=utente.id, identita_id=veste_cliente,
+            ruolo_applicativo="CLIENTE", invitato_da_user_id=admin,
+        )
+        self.assertFalse(emissione.is_cross)
+        esito = attiva_veste(
+            PORTA_PORTALE, token=emissione.token,
+            new_password=_PASSWORD, new_password_confirm=_PASSWORD, ip="203.0.113.9",
+        )
+        self.assertEqual((esito.auth_user_id, esito.identita_id), (utente.id, veste_cliente))
+        self.assertFalse(esito.is_cross)
+        with connection.cursor() as cur:
+            cur.execute(
+                "SELECT id, attivo FROM anagrafiche.identita_digitali WHERE id IN (%s, %s) ORDER BY id",
+                [veste_cliente, veste_fornitore],
+            )
+            self.assertEqual(dict(cur.fetchall()), {veste_cliente: True, veste_fornitore: False})
+            cur.execute(
+                "SELECT utilizzato, host(ip_utilizzo) FROM config.token_monouso "
+                "WHERE auth_user_id = %s AND identita_id = %s",
+                [utente.id, veste_cliente],
+            )
+            self.assertEqual(cur.fetchall(), [(True, "203.0.113.9")])
+        utente.refresh_from_db()
+        self.assertTrue(utente.check_password(_PASSWORD))
+
+    # Scopo: Il link si usa una volta: il secondo giro si ferma alla lettura,
+    # col codice della porta, e la password non cambia.
+    def test_link_usato_non_attiva_di_nuovo(self):
+        utente = _credenziale()
+        admin, veste_cliente, _ = self._vesti_vere(utente.id)
+        emissione = InvitoVeste().emetti(
+            PORTA_PORTALE, auth_user_id=utente.id, identita_id=veste_cliente,
+            ruolo_applicativo="CLIENTE", invitato_da_user_id=admin,
+        )
+        attiva_veste(
+            PORTA_PORTALE, token=emissione.token,
+            new_password=_PASSWORD, new_password_confirm=_PASSWORD, ip=None,
+        )
+        with self.assertRaises(ServiceError) as ctx:
+            attiva_veste(
+                PORTA_PORTALE, token=emissione.token,
+                new_password="Altra-Password-77", new_password_confirm="Altra-Password-77", ip=None,
+            )
+        self.assertEqual(ctx.exception.code, PORTA_PORTALE.codice_attivazione)
+        utente.refresh_from_db()
+        self.assertTrue(utente.check_password(_PASSWORD))
+
+    # Scopo: La corsa: il link vale alla lettura e non piu' al verbo (consumato
+    # nel mezzo). Il verbo rifiuta, il rollback lascia la password com'era, e
+    # resta la riga di sicurezza col codice del DB letto dal campo dell'errore.
+    # ⭐ Dal 2026-12-08: la riga era sparita quando il rifiuto e' passato al
+    #    verbo, ed e' tornata.
+    def test_link_consumato_dopo_la_lettura_lascia_la_riga_di_sicurezza(self):
+        utente = _credenziale()
+        admin, veste_cliente, _ = self._vesti_vere(utente.id)
+        emissione = InvitoVeste().emetti(
+            PORTA_PORTALE, auth_user_id=utente.id, identita_id=veste_cliente,
+            ruolo_applicativo="CLIENTE", invitato_da_user_id=admin,
+        )
+        password_prima = utente.password
+        leggi = TokenService.validate_veste
+
+        def leggi_poi_consuma(svc, token, tipo):
+            risolto = leggi(svc, token, tipo)
+            if risolto is not None:
+                with connection.cursor() as cur:
+                    cur.execute(
+                        "UPDATE config.token_monouso SET utilizzato = true, utilizzato_at = now() "
+                        "WHERE auth_user_id = %s AND identita_id = %s",
+                        [utente.id, veste_cliente],
+                    )
+            return risolto
+
+        with (
+            patch.object(TokenService, "validate_veste", leggi_poi_consuma),
+            self.assertRaises(DatabaseError),
+            self.assertLogs("security", "WARNING") as log,
+        ):
+            attiva_veste(
+                PORTA_PORTALE, token=emissione.token,
+                new_password=_PASSWORD, new_password_confirm=_PASSWORD, ip=None,
+            )
+        righe = [r for r in log.output if "security.attivazione_veste_fallita" in r]
+        self.assertEqual(len(righe), 1, log.output)
+        self.assertIn(f"user_id={utente.id} identita_id={veste_cliente}", righe[0])
+        self.assertIn("motivo=E_TOKEN", righe[0])
+        utente.refresh_from_db()
+        self.assertEqual(utente.password, password_prima)
 
 
 # Il reset password si appoggiava all'invalidazione dentro `create`: ora la fa

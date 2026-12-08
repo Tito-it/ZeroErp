@@ -22,6 +22,13 @@
 //    dell'operatore (la sceglie il BE), e l'operatore vede le vesti della sua
 //    azienda (row level security).
 //
+// ⭐ Dal 2026-12-07 (brief-db-accessi-area-clienti §5.15.16 punto 11) la
+//    credenziale dell'email la trova o la crea il DB, e una che c'e' la riusa
+//    solo col consenso: l'invito e' il gesto a due tempi del BB
+//    `useRiusoCredenziale` + `RiusoCredenzialeDialog` (lo stesso della
+//    creazione di un operatore). La credenziale si legge con l'endpoint
+//    dell'invito, e il dialog mostra le vesti del perimetro di chi invita.
+//
 // Stato caricato all'apertura via `getStatoAccessi*` + ricaricato dopo
 // ogni mutazione (invio, reinvio, disattiva) per mantenere coerenza UI.
 
@@ -35,6 +42,8 @@ import { useApiHandler } from '../../core/composables/useApiHandler'
 import { useNotify } from '../../core/composables/useNotify'
 import { useEsitoInvito } from '../../core/composables/useEsitoInvito'
 import { useConfirmAction } from '../../core/composables/useConfirmAction'
+import { useRiusoCredenziale } from '../../core/composables/useRiusoCredenziale'
+import RiusoCredenzialeDialog from '../../core/components/RiusoCredenzialeDialog.vue'
 import { isEmailValid } from '../../core/utils/validators'
 import { extractApiError } from '../../core/utils/apiError'
 import { displayDate } from '../../core/utils/date'
@@ -44,6 +53,8 @@ import { vesteFermaOggi } from '../../core/utils/veste'
 import {
   disattivaPortaleCliente,
   disattivaPortaleFornitore,
+  getCredenzialeInvitoCliente,
+  getCredenzialeInvitoFornitore,
   getStatoAccessiCliente,
   getStatoAccessiFornitore,
   invitaClientePortale,
@@ -51,7 +62,7 @@ import {
 } from '../api/portaleAdminApi'
 
 const { t } = useI18n()
-const { execute, loading } = useApiHandler()
+const { execute, loading: loadingAzioni } = useApiHandler()
 const notify = useNotify()
 const { notificaEsitoInvito } = useEsitoInvito()
 const { confirmAction } = useConfirmAction()
@@ -63,6 +74,22 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['stato-cambiato'])
+
+// L'invito col consenso al riuso della credenziale (BB). Il messaggio di
+// successo dipende dal gesto (invito o reinvio): lo fissa `_confirmInvio`.
+let messaggioInvito = ''
+const riuso = useRiusoCredenziale({
+  leggiCredenziale: (indirizzo) => (props.entitaTipo === 'cliente'
+    ? getCredenzialeInvitoCliente
+    : getCredenzialeInvitoFornitore)(props.entitaId, indirizzo),
+  dopoRiuscito: async (esito) => {
+    notificaEsitoInvito(esito, messaggioInvito)
+    await loadStato()
+    emit('stato-cambiato')
+  },
+})
+// Un gesto in volo: un'azione, o l'invito (anche la lettura della credenziale).
+const loading = computed(() => loadingAzioni.value || riuso.loading.value)
 
 const email = ref('')
 const referenti = ref({ portale: [] })
@@ -133,6 +160,8 @@ onMounted(() => { if (props.entitaId) loadStato() })
 // ⚠️ Un'altra entita' riparte da campo vuoto: l'email della precedente
 //    bloccherebbe la proposta della nuova (`proponiEmail` non scavalca).
 watch(() => props.entitaId, (newId) => {
+  // La domanda di riuso era dell'entita' di prima.
+  riuso.annulla()
   email.value = ''
   if (newId) loadStato()
 })
@@ -140,31 +169,29 @@ watch(() => props.entitaId, (newId) => {
 // ── Helper unificato: esegue una API mutante, mostra toast, ricarica
 // stato e notifica il parent. `successKey`/`errorKey` sono chiavi i18n;
 // `apiCall` e' un thunk che chiama la funzione API con gli argomenti
-// gia' legati.
-// `invito`: la risposta porta `inviato` (l'email e' partita?), e il toast lo
-// sceglie `notificaEsitoInvito` invece del successo fisso (F-3).
-async function _runAction({ apiCall, successKey, errorKey, invito = false }) {
+// gia' legati. L'invito non passa di qui: e' il gesto a due tempi del BB
+// `useRiusoCredenziale`, e il suo toast lo sceglie `notificaEsitoInvito` dalla
+// risposta (`inviato`: l'email e' partita?, F-3).
+async function _runAction({ apiCall, successKey, errorKey }) {
   const res = await execute(apiCall, {
-    successMessage: invito ? null : t(successKey),
+    successMessage: t(successKey),
     errorHandler: (err) => {
       notify.error(extractApiError(err, t(errorKey)))
     },
   })
   if (res !== null) {
-    if (invito) notificaEsitoInvito(res, t(successKey))
     await loadStato()
     emit('stato-cambiato')
   }
 }
 
-// Scopo: Dialog conferma + esecuzione azione generica. `danger` per il
-// reinvio e la disattivazione.
-function _confirmAndRun({ titleKey, msgKey, msgParams = {}, danger = false, apiCall, successKey, errorKey, invito = false }) {
+// Scopo: Dialog conferma + esecuzione azione generica (la disattivazione).
+function _confirmAndRun({ titleKey, msgKey, msgParams = {}, danger = false, apiCall, successKey, errorKey }) {
   confirmAction({
     header: t(titleKey),
     message: t(msgKey, msgParams),
     danger,
-    onAccept: () => _runAction({ apiCall, successKey, errorKey, invito }),
+    onAccept: () => _runAction({ apiCall, successKey, errorKey }),
   })
 }
 
@@ -179,15 +206,20 @@ function _confirmInvio(sezione, destinatario, { reinvio }) {
   }
   const action = reinvio ? 'reinvio' : 'invio'
   const ns = sezione.namespace
-  _confirmAndRun({
-    titleKey: `${ns}.${action}_confirm_title`,
-    msgKey: `${ns}.${action}_confirm_msg`,
-    msgParams: { email: destinatario },
+  const indirizzo = destinatario.trim()
+  confirmAction({
+    header: t(`${ns}.${action}_confirm_title`),
+    message: t(`${ns}.${action}_confirm_msg`, { email: destinatario }),
     danger: reinvio,
-    apiCall: () => sezione.apiInvito(props.entitaId, { email: destinatario.trim(), reinvio }),
-    successKey: reinvio ? `${ns}.invito_reinviato` : `${ns}.invito_inviato`,
-    errorKey: `${ns}.invito_errore`,
-    invito: true,
+    // Il primo tempo, sempre senza consenso: se l'email ha gia' una
+    // credenziale il DB chiede, e il dialog del riuso si apre (BB).
+    onAccept: () => {
+      messaggioInvito = t(reinvio ? `${ns}.invito_reinviato` : `${ns}.invito_inviato`)
+      return riuso.esegui(
+        indirizzo,
+        (dichiarazione) => sezione.apiInvito(props.entitaId, { email: indirizzo, reinvio, ...dichiarazione }),
+      )
+    },
   })
 }
 
@@ -306,6 +338,7 @@ function onDisattiva(sezione, voce) {
         />
       </div>
     </div>
+    <RiusoCredenzialeDialog :riuso="riuso" :spiegazione="t('portale.riuso_spiegazione')" />
   </section>
 </template>
 

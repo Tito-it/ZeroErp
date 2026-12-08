@@ -4,7 +4,6 @@
 # Doc: Python
 # Scopo: Helper riutilizzabili per flussi autenticazione:
 #        - extract_identita_id_from_request: claim `identita_id` dal JWT
-#        - extract_identita_id_from_token_meta: `identita_id` dal meta token monouso
 #        - validate_and_extract_token: validazione token senza consumo
 #        - valida_nuova_password: presente, uguale alla conferma, valida
 #        - apply_new_password: set password + reset flag + blacklist JWT
@@ -14,7 +13,6 @@
 
 from __future__ import annotations
 
-import json
 import logging
 from typing import Any
 
@@ -83,24 +81,6 @@ def extract_emittente_attivo_from_request(request: Any) -> int | None:
     if claim is None:
         return None
     return _safe_int_or_none(claim.get(JWT_CLAIM_EMITTENTE_ATTIVO_ID))
-
-
-# Scopo: Estrae `identita_id` dal meta JSONB di un token monouso
-#        (iniettato da InvitoOperatoreService / InvitoPortaleService
-#        §8.4.1). Il meta arriva tipicamente come dict Python dal
-#        TokenService.validate, ma a seconda dell'adapter psycopg (v2
-#        registra il default json decoder, v3 puo' restituire jsonb come
-#        str) puo' essere una stringa JSON serializzata. Gestiamo
-#        entrambi i casi + fail-soft su input incoerente.
-def extract_identita_id_from_token_meta(meta: Any) -> int | None:
-    if isinstance(meta, str):
-        try:
-            meta = json.loads(meta)
-        except (ValueError, TypeError):
-            return None
-    if not isinstance(meta, dict):
-        return None
-    return _safe_int_or_none(meta.get("identita_id"))
 
 
 # Scopo: Valida un token monouso senza consumarlo. Estrae auth_user_id e meta.

@@ -22,9 +22,11 @@ from apps.anagrafiche.api.views_clienti import (
 )
 from apps.anagrafiche.api.views_risorse_umane import RisorseUmaneLookupView
 from apps.anagrafiche.api.views_invito_portale import (
+    ClientiCredenzialeInvitoView,
     ClientiDisattivaPortaleView,
     ClientiInvitaPortaleView,
     ClientiStatoAccessiView,
+    FornitoriCredenzialeInvitoView,
     FornitoriDisattivaPortaleView,
     FornitoriInvitaPortaleView,
     FornitoriStatoAccessiView,
@@ -126,6 +128,11 @@ urlpatterns = [
         name="anagrafiche-clienti-invita-portale",
     ),
     path(
+        "clienti/<int:cliente_id>/invita-portale/credenziale/",
+        ClientiCredenzialeInvitoView.as_view(),
+        name="anagrafiche-clienti-invita-portale-credenziale",
+    ),
+    path(
         "clienti/<int:cliente_id>/stato-accessi/",
         ClientiStatoAccessiView.as_view(),
         name="anagrafiche-clienti-stato-accessi",
@@ -151,6 +158,11 @@ urlpatterns = [
         "fornitori/<int:fornitore_id>/invita-portale/",
         FornitoriInvitaPortaleView.as_view(),
         name="anagrafiche-fornitori-invita-portale",
+    ),
+    path(
+        "fornitori/<int:fornitore_id>/invita-portale/credenziale/",
+        FornitoriCredenzialeInvitoView.as_view(),
+        name="anagrafiche-fornitori-invita-portale-credenziale",
     ),
     path(
         "fornitori/<int:fornitore_id>/stato-accessi/",

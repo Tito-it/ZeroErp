@@ -292,6 +292,16 @@
         "superato": "Doppia freccia in su: c'è una versione più recente.",
         "piu_di_uno": "Più di uno."
       }
+    },
+    "riuso_credenziale": {
+      "titolo": "Questa email ha già un accesso",
+      "username": "Nome utente",
+      "vesti": "Accessi collegati alla credenziale",
+      "nessuna_veste": "Nessuno fra quelli che puoi vedere.",
+      "veste_attiva": "attiva",
+      "veste_spenta": "spenta",
+      "conferma": "Usa questo accesso",
+      "sparita": "La credenziale di questa email non esiste più: riprova."
     }
   },
   "strumenti": {
@@ -858,7 +868,7 @@
     "disattiva_confirm_msg": "{email} non potrà più accedere al portale per questo soggetto. I token di attivazione pendenti verranno invalidati. L'accesso potrà essere ripristinato con un nuovo invito.",
     "invito_inviato": "Invito portale inviato",
     "invito_reinviato": "Invito portale reinviato",
-    "invito_errore": "Errore durante l'invio dell'invito",
+    "riuso_spiegazione": "Confermando, il referente userà questo accesso: nome utente e password restano quelli di oggi, e l'invito gli servirà solo ad attivare l'accesso al portale. Se non è la stessa persona, annulla e correggi l'email.",
     "invito_confermato": "Invito inviato a {email}",
     "invito_pending_info": "Invito inviato, in attesa di attivazione. Il link scadrà automaticamente.",
     "disattivato_ok": "Accesso portale disattivato",
@@ -1960,15 +1970,8 @@
       "dettaglio_context_vuoto": "Nessun contesto registrato"
     },
     "col_codice_reparto": "Codice",
-    "riuso_titolo": "Questa email ha già un accesso",
-    "riuso_username": "Nome utente",
     "riuso_vesti": "Accessi collegati alla credenziale",
-    "riuso_nessuna_veste": "Nessuno: la credenziale non ha altre vesti.",
-    "riuso_veste_attiva": "attiva",
-    "riuso_veste_spenta": "spenta",
-    "riuso_conferma": "Usa questo accesso",
     "riuso_spiegazione": "Confermando, l'operatore userà questo accesso: nome utente e password restano quelli di oggi. Se non è la stessa persona, annulla e correggi l'email.",
-    "riuso_credenziale_sparita": "La credenziale di questa email non esiste più: salva di nuovo.",
     "secondo_fattore": {
       "titolo": "Secondo fattore",
       "stato": {

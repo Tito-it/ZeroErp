@@ -1,6 +1,6 @@
 # Guida — Architettura Multi-Face Auth
 
-> **Ultimo aggiornamento**: 7 dicembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, frontend e analisti funzionali
 >
@@ -158,7 +158,8 @@ corso. Una veste scaduta non entra e non vede più i suoi dati.
   (`anagrafiche.fn_applica_credenziale_dell_email`), così due nascite insieme sulla stessa email non si urtano.
 * ⭐ **La veste che passa dall'invito nasce spenta** e la accende l'**attivazione**
   (`anagrafiche.fn_accetta_invito_veste`, che consuma il token e accende la veste che il token porta;
-  oggi il backend consuma da sé e chiama `anagrafiche.fn_accendi_veste`): nessuno entra da una porta
+  il backend passa da lì dal 2026-12-07, prima consumava da sé e chiamava `anagrafiche.fn_accendi_veste`):
+  nessuno entra da una porta
   prima di averla accettata. Se la
   credenziale ha già una password, l'attivazione è un clic; altrimenti chiede di sceglierla. Per
   l'operatore è la regola sempre: `anagrafiche.fn_crea_operatore` crea la veste `OPERATORE` spenta,
@@ -545,9 +546,14 @@ il logout è comune (`/api/v1/auth/logout/`).
    (`POST /api/v1/anagrafiche/clienti/<id>/invita-portale/`, `…/fornitori/<id>/invita-portale/`);
 2. il sistema crea (o riusa, §3.1, col consenso) la credenziale e la veste **spenta** (`anagrafiche.fn_invita_veste`
    con l'email: rende anche se la credenziale è stata riusata, e da qui il backend sceglie il tipo del token;
-   la veste `CLIENTE` vale presso l'azienda su cui lavora l'operatore), ed emette un token monouso. ⚠️ Oggi il
-   backend crea ancora da sé la credenziale e chiama la forma del verbo che la riceve: quando passa a quella con
-   l'email, la forma vecchia si ritira. La veste
+   la veste `CLIENTE` vale presso l'azienda su cui lavora l'operatore), ed emette un token monouso. Se l'email
+   ha già una credenziale, il primo invito torna con la domanda del DB (`E_CREDENZIALE_DA_CONFERMARE`) e il
+   pannello mostra all'operatore lo username e le vesti della credenziale
+   (`GET …/invita-portale/credenziale/?email=`, col permesso dell'invito): **le vesti che lui può vedere**, perché
+   `script.fn_get_credenziale_per_email` le legge sotto la row level security, e le vesti `CLIENTE` di un'altra
+   azienda restano fuori. Confermato, l'invito si rimanda con `riusa_auth_user_id`. Il reinvio di una veste che la
+   credenziale ha già non chiede consenso. Dal 2026-12-07 (prima il backend creava da sé la credenziale, con uno
+   username suo, e la riusava in silenzio). La veste
    `CLIENTE` si apre solo dalle porte della sua azienda: l'invito, e il nuovo invito dopo una revoca, vogliono che
    l'azienda abbia una porta principale, e senza non partono (`E_AZIENDA_SENZA_PORTA`). L'indirizzo per il link lo
    dà il database (`script.fn_url_porta_principale`, [Emittenti fiscali §Le porte](/guide/emittenti-fiscali));

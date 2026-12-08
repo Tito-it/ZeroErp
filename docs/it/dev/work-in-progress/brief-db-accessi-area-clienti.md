@@ -2,7 +2,7 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-07
 
-**Riparte: l'apply di Tid di L9** (§5.15.15, «La verifica»). `/verifica-db` di L9 fatta il 2026-12-07: un `COMMENT` di colonna rimasto indietro (`anagrafiche.iscrizioni.indirizzi`, ora in `20261207-07`) e il caso pgTAP del ruolo del soggetto nato (`test-iscrizione-percorsi-v1` 13). L9 è scritto e provato sullo scratch il 2026-12-07: i pgTAP dei casi che mancavano (P-1 … P-8), la nota di `E_TOKEN`, il «Vedi anche», la richiesta al team BE/FE consolidata (§5.15.16) e la correzione di F-18 (una società non poteva completare l'iscrizione; Q-L9-4 (a), `20261207-07`). Q-L9-1 … Q-L9-4 decise da Tid il 2026-12-07. L'analisi di L9 è fatta il 2026-12-07: tutti i codici del punto 9 sono a catalogo (resta la nota di `E_TOKEN`); dei casi pgTAP ne mancano otto (P-1 … P-8), fra cui la ricevuta vera rifiutata, che L3 dichiarava non provabile e che L8 ha reso costruibile; le guide sono coerenti; tre ritiri aspettano il BE (Q-L9-2). L8 è applicato su dbdev, verde col runner, con la doc auto-generata rifatta, e committato il 2026-12-07 (`6fc788e62`, §5.15.14, «L'apply»). Q-L8-15 decisa (a) da Tid il 2026-12-07 e costruita lo stesso giorno in `20261207-04`. `/verifica-db` fatta il 2026-12-07: due
+**Riparte: il team BE/FE sulla richiesta consolidata (§5.15.16)**, blocco C (inviti e token): C13, C12 e C11 (BE e FE, Q-FE-C11-1 e -2 decise) fatti il 2026-12-07 (da committare); poi B6-B10; in parallelo la sessione DB sul calcolo del codice fiscale (§5.15.17, passo 8-bis). L9 è applicato, verde e committato il 2026-12-07 (`6201410a9`); arrivato al BE lo stesso giorno, che ha fatto D15 (la congruenza), rigenerato le policy coi ripieghi `E_ISCRIZIONE_*` e deciso Q-CR-7 (punto 14). ⚠️ Ciò che segue in questo paragrafo è la storia di L9, non chi riparte. `/verifica-db` di L9 fatta il 2026-12-07: un `COMMENT` di colonna rimasto indietro (`anagrafiche.iscrizioni.indirizzi`, ora in `20261207-07`) e il caso pgTAP del ruolo del soggetto nato (`test-iscrizione-percorsi-v1` 13). L9 è scritto e provato sullo scratch il 2026-12-07: i pgTAP dei casi che mancavano (P-1 … P-8), la nota di `E_TOKEN`, il «Vedi anche», la richiesta al team BE/FE consolidata (§5.15.16) e la correzione di F-18 (una società non poteva completare l'iscrizione; Q-L9-4 (a), `20261207-07`). Q-L9-1 … Q-L9-4 decise da Tid il 2026-12-07. L'analisi di L9 è fatta il 2026-12-07: tutti i codici del punto 9 sono a catalogo (resta la nota di `E_TOKEN`); dei casi pgTAP ne mancano otto (P-1 … P-8), fra cui la ricevuta vera rifiutata, che L3 dichiarava non provabile e che L8 ha reso costruibile; le guide sono coerenti; tre ritiri aspettano il BE (Q-L9-2). L8 è applicato su dbdev, verde col runner, con la doc auto-generata rifatta, e committato il 2026-12-07 (`6fc788e62`, §5.15.14, «L'apply»). Q-L8-15 decisa (a) da Tid il 2026-12-07 e costruita lo stesso giorno in `20261207-04`. `/verifica-db` fatta il 2026-12-07: due
 difetti corretti nei file non applicati (il `BEGIN ATOMIC` di `-60` divideva il suo `sql:` col `COMMENT`; undici
 `COMMENT` vivi dei BB chiamati dal lotto restavano coi chiamanti di prima), un presidio adeguato
 (`dbops/test-character-n-v1`), una domanda di modello (Q-L8-15, il freno e la scadenza del registro), decisa (a). La costruzione di L8 è scritta:
@@ -39,19 +39,20 @@ a quei paragrafi vanno all'archivio.
 | 6-bis | ~~Tid~~ | ~~Q-L8-1 … Q-L8-9~~: come proposto, Q-L8-9 in L8, Q-L8-7 a 254, 2026-12-06; ~~il via e il range di L8~~: `20261206-60` … `77`, 2026-12-06 | §5.15.14 | — |
 | 6-ter | ~~Tid~~ | ~~Q-L8-10 (gli indirizzi della domanda), Q-L8-11 (il motivo della richiesta)~~: come proposto, 2026-12-07 | §5.15.14 | — |
 | 6-quater | ~~Tid~~ | ~~Q-L8-12 (la categoria del cliente nuovo), Q-L8-13 (il canale del conto)~~: i parametri con l'override per azienda; `PORTALE`, 2026-12-07 | §5.15.14 | — |
-| 7 | sessione DB | L9, i codici, i pgTAP trasversali, le guide; la richiesta al team BE/FE consolidata: ~~l'analisi~~, 2026-12-07; la costruzione | §5.6.5, §5.15.13, §5.15.15 | 7-bis |
+| ~~7~~ | ~~sessione DB~~ | ~~L9, i codici, i pgTAP trasversali, le guide; la richiesta al team BE/FE consolidata~~: analisi e costruzione, 2026-12-07 | §5.6.5, §5.15.13, §5.15.15 | — |
 | ~~7-bis~~ | ~~Tid~~ | ~~Q-L9-1 … Q-L9-3; il via di L9~~: come proposto, 2026-12-07 | §5.15.15 | — |
 | ~~7-ter~~ | ~~Tid~~ | ~~Q-L9-4 (F-18)~~: (a), 2026-12-07; il numero: il prossimo libero, `20261207-07` | §5.15.15 | — |
-| 7-quater | ~~sessione DB nuova~~, poi Tid | ~~`/verifica-db` di L9~~, 2026-12-07; poi l'apply di `20261207-07` e del CSV, il runner (i pgTAP nuovi e cambiati), la doc auto-generata, il commit | §5.15.15 | — |
+| ~~7-quater~~ | ~~sessione DB nuova~~, poi ~~Tid~~ | ~~`/verifica-db` di L9~~, 2026-12-07; ~~l'apply di `20261207-07` e del CSV, il runner, la doc auto-generata, il commit~~: `6201410a9`, 2026-12-07 | §5.15.15 | — |
+| 7-quinquies | team BE/FE | La richiesta consolidata: ~~le policy e i ripieghi `E_ISCRIZIONE_*`~~, ~~D15 la congruenza~~, ~~E19, E20~~ (già nel giro del 2026-12-06), ~~Q-CR-7~~ (Tid: l'email), 2026-12-07; ~~C13~~, ~~C12~~, ~~C11~~ (2026-12-07, da committare); poi B6-B10, A1-A5, il censimento F | §5.15.16 | — |
 | 8 | sessione DB | Il ritiro di `activate-shop` (BE) e la chiusura dell'`INSERT` dell'app; con Q-L9-2, la firma vecchia di `fn_invita_veste`, il ponte del JSON del token, l'`EXECUTE` dell'app su `fn_accendi_veste` | archivio §5.3.6, §5.15.15 | 7, il passaggio del BE e il via di Tid |
 | 8-bis | sessione DB | Il calcolo del codice fiscale (richiesta del BE, D15): il carattere di controllo in una funzione sua e il calcolo intero, coi pgTAP; poi il BE ritira `genera_cf_it` | §5.15.17 | — |
 | 9 | ~~Tid~~ | ~~S-T5-a: in quale giro~~: in L7, con Q-CR-2, 2026-12-06 | §5.7, §5.15.12 | — |
-| 10 | sessione DB | Archiviazione in `work-done/` | — | 8 |
+| 10 | sessione DB | Archiviazione in `work-done/` | — | 7-quinquies, 8, 8-bis |
 
 **Decisioni aperte di Tid:** se coprire i clienti della veste per azienda in «Altri accessi» (un progressivo in più,
 `dbops.fn_pgtap_crea_cliente` col quarto parametro: archivio §5.13, «Il G6», in fondo); D-M6, che aspetta il cantiere
 del negozio ([analisi-modello-area-clienti](analisi-modello-area-clienti.md) §7).
-**Da committare:** L9 (§5.15.15): `20261207-07`, i tre pgTAP nuovi o cambiati e l'intestazione di `test-iscrizione-v1`, le tre pagine degli indirizzi di F-18, la dichiarazione del test dello shop, la nota di `E_TOKEN`, il «Vedi anche» di `architettura-multi-face-auth`, questa testata. L8 e il link a `fn_login_freno_passo` sono committati (`6fc788e62`, `d81b72100`, 2026-12-07).
+**Da committare:** C13, C12 e C11 del BE/FE (§5.15.16 punti 13, 12 e 11, 2026-12-07). ⚠️ Il working tree è condiviso con la sessione FE delle schede: `locales/it.json`, `locales/en.json`, il catalogo e l'indice BB del frontend portano modifiche di tutte e due. L9 è committato (`6201410a9`), il passaggio BE del 2026-12-07 pure (PR #383).
 
 ---
 
@@ -1334,14 +1335,100 @@ voci «censite» chiedono di cercare tutti i lettori, non solo i file nominati.
     nuovi: `E_CREDENZIALE_DA_CONFERMARE` (il dialogo di conferma, come per l'operatore, con
     `script.fn_get_credenziale_per_email`) ed `E_CREDENZIALE_ALTRA_PERSONA`. Vale per il cliente **e per il
     fornitore**.
+    ✅ **BE 2026-12-07** (non committato; il FE no, vedi sotto): `InvitoPortaleService._veste_dell_invito` legge la
+    credenziale dell'email (`AuthRepository.get_credenziale_per_email`, estratta in core per Q-BE-C11-1:
+    `AmmSoftwareService` e `crea_primo_amministratore` la chiamano da lì) e la veste con `find_veste_credenziale`: se
+    la credenziale ha già la veste è il reinvio, senza consenso (accesa: `E_INVITO_PORTALE` come prima); altrimenti
+    `PortaleRepository.invita_veste` chiama il verbo con l'email (parametri per nome) e `riusa_auth_user_id`, che le
+    view dei due inviti leggono dal corpo (`optional_int`) e passano a `invia_*`/`reinvia_*`. `nuovo_utente` nella
+    risposta è `not riusata`. Ritirati `create_auth_user_portale`, `_build_unique_username`, `_username_exists`,
+    `_ensure_auth_user`, `_ensure_identita`: **lo username lo sceglie il DB** (censimento F24). Test: il service coi
+    mock (il rifiuto del verbo ferma l'invito prima del token), la view (il consenso dal corpo al service, cliente e
+    fornitore), `test_creazioni_dalle_madri_db` 4 riscritto sulla firma con l'email (senza consenso e con un altro id
+    `E_CREDENZIALE_DA_CONFERMARE`, col consenso `riusata`), `portale/tests/db/test_invito_portale_db` nuovo (il
+    percorso del service sul DB vero: email nuova, reinvio senza consenso, un altro cliente vuole il consenso, veste
+    accesa). Per il DB: **dopo 11** la firma di `fn_invita_veste` con `auth_user_id` non ha più chiamanti BE, e si
+    ritira appena il commit è su `Tito-dev`.
+    - **Q-FE-C11-1** (regola del 2): il dialog del consenso al riuso, con la sua logica, stava in
+      `OperatoreDrawer.vue`; `PortaleAccessoPanel.vue` è il secondo consumatore. ✅ **Decisa** da Tid il 2026-12-07:
+      si estrae il BB.
+    - **Q-FE-C11-2** (perimetro): `fn_get_credenziale_per_email` rende lo username e le vesti della credenziale,
+      anche su soggetti e aziende che l'operatore non vede? ✅ **Decisa** da Tid il 2026-12-07: le sole vesti del
+      perimetro. Il perimetro lo dà già il DB: la funzione è `SECURITY INVOKER` e legge `identita_digitali` sotto la
+      row level security (le vesti CLIENTE le vede l'operatore della loro azienda, le altre tutti), quindi il BE non
+      filtra niente; lo prova `test_invito_portale_db` 5 (l'operatore di un'altra azienda legge la credenziale ma non
+      la veste CLIENTE). Guida coerente, aggiornata al §8.1 di `architettura-multi-face-auth` (lì c'era ancora «oggi
+      il backend crea da sé la credenziale»).
+    ✅ **FE 2026-12-07** (non committato): estratti `useRiusoCredenziale` (sopra `useForzaturaConfermata`: la lettura
+    della credenziale fra i due tempi con l'email del gesto, la dichiarazione `{ riusa_auth_user_id }`, la domanda
+    nuova che rilegge, la credenziale sparita) e `RiusoCredenzialeDialog` (la frase di spiegazione è del dominio,
+    prop `spiegazione`), con la spec; `OperatoreDrawer` li usa al posto della sua copia; `PortaleAccessoPanel`
+    invita col gesto a due tempi e legge la credenziale da `getCredenzialeInvitoCliente/Fornitore` (endpoint BE
+    nuovi `…/invita-portale/credenziale/?email=`, permesso dell'invito); `invitaClientePortale` /
+    `invitaFornitorePortale` portano `riusa_auth_user_id`. I testi comuni del dialog passano in
+    `common.riuso_credenziale.*` (da `amministrazione.riuso_*`; la radice in cima `riuso_credenziale.*` spostata
+    sotto `common` dalla /verifica del 2026-12-08, §7 delle radici i18n), più `portale.riuso_spiegazione`; `portale.invito_errore`,
+    che nessuno leggeva più, è tolta. Catalogo BB (BE e FE) e indici rigenerati.
 12. **L'accettazione dell'invito passa dal verbo.** In `attiva_veste` (`apps/core/services/invito_veste.py`), al
     posto di `svc.consume` + `repo.attiva_identita`: `anagrafiche.fn_accetta_invito_veste(hash, token_tipi, ruoli,
     ip)`, nella stessa transazione della password, con la validazione della password prima (una password rifiutata
     non brucia il link). Il verbo risponde `E_TOKEN` per ogni rifiuto.
+    ✅ **BE 2026-12-07** (non committato): `attiva_veste` chiama il verbo (`TokenService.accetta_invito_veste` →
+    `TokenRepository.accetta_invito_veste`, BB nuovo a catalogo) con i tipi e le vesti della porta, poi la password,
+    in una transazione; la lettura senza consumo resta (decide se chiedere la password e la valida prima), e la
+    password va solo alla credenziale letta, quella che il verbo rende. `AuthRepository.attiva_identita` è ritirata:
+    i due test DB che la usavano (`test_revoca_veste_db` 3-4, `test_operatore_altre_vesti_db`) passano ora da un
+    token vero e dal verbo; `test_token_veste_db` 3-ter e 3-quater provano il giro intero sul DB (veste accesa, l'altra
+    spenta, token consumato con l'IP, password; il link usato non riattiva). Il FE non cambia: le pagine
+    d'attivazione mostrano il messaggio dell'envelope. Per il DB: **dopo 12** l'`EXECUTE` dell'app su
+    `anagrafiche.fn_accendi_veste` si può togliere, appena il commit è su `Tito-dev`; nessun altro chiamante BE.
 13. **Il token scrive la veste in colonna.** `token_repository.create` scrive `identita_id` in colonna e non più in
     `meta`; `invalidate_for_identita` filtra sulla colonna; `extract_identita_id_from_token_meta` si ritira. Il
     token di una domanda lo scrive solo il DB, col tipo `ISCRIZIONE`.
+    ✅ **BE 2026-12-07** (non committato): `TokenService.create(…, identita_id=)` e `TokenRepository.create` scrivono
+    la colonna, `InvitoVeste.emetti` non mette più la chiave nel `meta`; `invalidate_for_identita` filtra
+    `identita_id = … OR identita_id IS NULL`; `risolvi_token` legge la veste dalla colonna
+    (`TokenService.validate_veste`, BB nuovo a catalogo) ed `extract_identita_id_from_token_meta` è ritirata. Il
+    `test_token_veste_db` usava due vesti finte nel meta, che la FK composita rifiuta: ora vesti vere, più il caso
+    3-bis (la colonna scritta, il meta senza la chiave). Per il DB: **dopo 13** il ponte (`a01`, la funzione,
+    `chk_token_monouso_veste_come_meta`) si può ritirare, appena il commit è su `Tito-dev`; nello stesso giro
+    la pagina manuale `dbzero/config/manual/token_monouso.md` («Il ponte col backend»: dice ancora che il backend
+    scrive la veste in `meta.identita_id`).
+    🔎 **`/verifica` di C11-C13, 2026-12-08** (non committata, come il resto): `GET …/invita-portale/credenziale/`
+    chiedeva la sola lettura del cliente o del fornitore (`view`) mentre l'invito chiede `add`, e rende lo
+    username di un'email qualunque: ora `get_accesso = "add"` sulle due view, col test
+    (`test_invito_portale_views` 7, rosso senza la correzione). Guide indietro sul punto 12, aggiornate:
+    `architettura-multi-face-auth` §3.1 e `architettura-permessi-e-autorizzazioni` («l'accensione di una
+    veste»: il limite che resta è l'`EXECUTE` dell'app su `fn_accendi_veste`); `risorse-umane-e-accessi`
+    coerente. Pagine manuali BE allineate (`api_invito_operatore`, `api_invito_portale_shop`: il verbo del
+    link, la colonna `identita_id`, il consenso, l'endpoint della credenziale). La radice i18n
+    `riuso_credenziale.*`, nuova in cima, è passata sotto `common` (§7 delle radici). La riga
+    `security.attivazione_veste_fallita`, sparita col punto 12 (scattava sul rowcount 0 di `attiva_identita`), è
+    tornata sul rifiuto del verbo (`motivo=` il codice del DB, letto da `db_error_code`) e sulla credenziale
+    diversa: test `test_invito_veste` 10/10b e `test_token_veste_db` 3-quinquies (la corsa sul DB vero, `E_TOKEN`),
+    rossi senza la riga.
 14. **Domanda aperta (Q-CR-7):** il login delle porte usa lo username o l'email?
+
+**L'analisi BE di C11-C13 (2026-12-07, letta sul catalogo di dbdev).** Ordine proposto: 13, 12, 11.
+- **13** non dipende da nulla: `chk_token_monouso_veste_come_meta` ammette un `meta` senza la chiave, quindi
+  `TokenService.create` riceve `identita_id` e `TokenRepository.create` lo scrive in colonna; `InvitoVeste.emetti`
+  lo toglie dal `meta`; `invalidate_for_identita` filtra `identita_id = … OR identita_id IS NULL` (la stessa
+  semantica di oggi: i token senza veste si spengono anch'essi). Vale per le tre porte, operatore compreso.
+- **12** in `attiva_veste` (tutte le porte): la lettura senza consumo resta, perché decide se chiedere la password e
+  la valida prima; nella transazione `fn_accetta_invito_veste(hash, porta.token_tipi, porta.ruoli, ip)` al posto di
+  `consume` + `attiva_identita`, poi la password. Si ritirano `AuthRepository.attiva_identita` (nessun altro chiamante
+  di produzione; due test DB la usano come fixture) ed `extract_identita_id_from_token_meta`: la veste la rende il
+  verbo. Il rifiuto della corsa (token consumato fra lettura e verbo, veste sparita) diventa `E_TOKEN`.
+- **11** cambia un comportamento: oggi la credenziale di un'email che c'è si riusa **in silenzio**; col verbo serve
+  il consenso (`E_CREDENZIALE_DA_CONFERMARE`), quindi il pannello dell'invito (`PortaleAccessoPanel`) prende il
+  dialog di conferma dell'operatore (`useForzaturaConfermata`) e una lettura `fn_get_credenziale_per_email` con il
+  permesso dell'invito, non quello dell'amministrazione. Il reinvio su una veste che c'è non chiede consenso: la
+  credenziale si trova con `fn_get_credenziale_per_email` e la veste con `find_veste_credenziale`. Si ritirano
+  `create_auth_user_portale`, `_build_unique_username`, `_ensure_auth_user` (lo username lo sceglie il DB: censimento
+  F24). **Q-BE-C11-1** (a Tid): la lettura della credenziale per email ha oggi una sede sola,
+  `AmmSoftwareRepository.get_credenziale_per_email`; il portale è il secondo consumatore, e per la regola del 2 si
+  estrae in `AuthRepository` (core), con l'endpoint dell'operatore che la chiama da lì. ✅ **Decisa** da Tid il
+  2026-12-07: sì; il via a 13, poi 12, poi 11.
 
 **D. Le copie del BE da ritirare** (la regola sta nel DB: regola del 2)
 15. `SoggettiService._valida_cf_congruenza` e il ramo `valida_cf_congruenza_it` della validazione dei campi

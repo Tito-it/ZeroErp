@@ -292,6 +292,16 @@
         "superato": "Double up arrow: there is a newer version.",
         "piu_di_uno": "More than one."
       }
+    },
+    "riuso_credenziale": {
+      "titolo": "This email already has an access",
+      "username": "Username",
+      "vesti": "Accesses linked to the credential",
+      "nessuna_veste": "None among those you can see.",
+      "veste_attiva": "active",
+      "veste_spenta": "inactive",
+      "conferma": "Use this access",
+      "sparita": "This email no longer has a credential: try again."
     }
   },
   "strumenti": {
@@ -858,7 +868,7 @@
     "disattiva_confirm_msg": "{email} will no longer be able to access the portal for this party. Pending activation tokens will be invalidated. Access can be restored with a new invitation.",
     "invito_inviato": "Portal invitation sent",
     "invito_reinviato": "Portal invitation resent",
-    "invito_errore": "Error while sending invitation",
+    "riuso_spiegazione": "By confirming, the contact will use this access: username and password stay as they are, and the invitation will only activate the portal access. If it is not the same person, cancel and correct the email.",
     "invito_confermato": "Invitation sent to {email}",
     "invito_pending_info": "Invitation sent, awaiting activation. The link will expire automatically.",
     "disattivato_ok": "Portal access disabled",
@@ -1960,15 +1970,8 @@
       "dettaglio_context_vuoto": "No context recorded"
     },
     "col_codice_reparto": "Code",
-    "riuso_titolo": "This email already has an access",
-    "riuso_username": "Username",
     "riuso_vesti": "Accesses linked to the credential",
-    "riuso_nessuna_veste": "None: the credential has no other roles.",
-    "riuso_veste_attiva": "active",
-    "riuso_veste_spenta": "inactive",
-    "riuso_conferma": "Use this access",
     "riuso_spiegazione": "By confirming, the operator will use this access: username and password stay as they are. If it is not the same person, cancel and correct the email.",
-    "riuso_credenziale_sparita": "This email no longer has a credential: save again.",
     "secondo_fattore": {
       "titolo": "Two-factor authentication",
       "stato": {

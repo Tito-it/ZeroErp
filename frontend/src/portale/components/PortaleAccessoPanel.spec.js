@@ -23,6 +23,11 @@
 //     spegne quello della riga
 //  9) la veste accesa che oggi non apre la porta lo dice sotto il referente
 // 10) nessun referente: la frase, e «Invita un referente» resta
+// 11) l'email ha gia' una credenziale: il primo tempo senza consenso, la
+//     credenziale dall'endpoint dell'invito, la conferma col suo id (BB
+//     `useRiusoCredenziale`, 2026-12-07)
+// 12) fornitore: la credenziale dall'endpoint del fornitore; annullando non
+//     si rimanda niente
 // ------------------------------------------------------------
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
@@ -33,6 +38,10 @@ import { monta } from '../../../test/montaggio'
 const risposte = { cliente: {}, fornitore: {}, vesti: null }
 const chiamate = []
 const disattivaPortaleCliente = vi.fn(() => Promise.resolve({ data: { data: { disattivato: true } } }))
+const invitaClientePortale = vi.fn()
+const invitaFornitorePortale = vi.fn()
+const getCredenzialeInvitoCliente = vi.fn()
+const getCredenzialeInvitoFornitore = vi.fn()
 function stato(email_suggerita) {
   const vesti = risposte.vesti || { portale: [] }
   return Promise.resolve({ data: { data: { ...vesti, email_suggerita } } })
@@ -42,8 +51,10 @@ vi.mock('../api/portaleAdminApi', () => ({
   getStatoAccessiFornitore: (id) => { chiamate.push(['fornitore', id]); return stato(risposte.fornitore[id]) },
   disattivaPortaleCliente: (...args) => disattivaPortaleCliente(...args),
   disattivaPortaleFornitore: vi.fn(),
-  invitaClientePortale: vi.fn(),
-  invitaFornitorePortale: vi.fn(),
+  invitaClientePortale: (...args) => invitaClientePortale(...args),
+  invitaFornitorePortale: (...args) => invitaFornitorePortale(...args),
+  getCredenzialeInvitoCliente: (...args) => getCredenzialeInvitoCliente(...args),
+  getCredenzialeInvitoFornitore: (...args) => getCredenzialeInvitoFornitore(...args),
 }))
 
 // La conferma e' un contorno: accetta subito, cosi' il gesto arriva all'API.
@@ -175,5 +186,65 @@ describe('PortaleAccessoPanel — pulsanti per stato della veste', () => {
     const w = await montaPanel({ entitaTipo: 'fornitore', entitaId: 7 })
     expect(w.text()).toContain('portale.referenti_nessuno')
     expect(etichette(w)).toContain('portale.btn_invita_referente')
+  })
+})
+
+// ⭐ Dal 2026-12-07 (brief-db-accessi-area-clienti §5.15.16 punto 11) la
+// credenziale di un'email che c'e' si riusa solo col consenso: il DB rifiuta il
+// primo tempo (409 `confirm_and_retry`), il pannello legge la credenziale con
+// l'endpoint dell'INVITO e, confermato, rimanda dichiarandone l'id.
+describe('PortaleAccessoPanel — consenso al riuso della credenziale', () => {
+  const domanda = {
+    response: { status: 409, data: { error: {
+      code: 'E_CREDENZIALE_DA_CONFERMARE', message: 'Email gia\' di mrossi', ui_action: 'confirm_and_retry',
+    } } },
+  }
+  const credenziale = { auth_user_id: 99, username: 'mrossi', vesti: [] }
+  const invitato = { data: { data: { inviato: true, nuovo_utente: false } } }
+
+  beforeEach(() => {
+    risposte.cliente = {}
+    risposte.fornitore = {}
+    risposte.vesti = null
+    for (const f of [invitaClientePortale, invitaFornitorePortale,
+      getCredenzialeInvitoCliente, getCredenzialeInvitoFornitore]) f.mockReset()
+  })
+
+  it('cliente: primo tempo senza consenso, credenziale dall\'invito, conferma col suo id', async () => {
+    invitaClientePortale.mockRejectedValueOnce(domanda).mockResolvedValueOnce(invitato)
+    getCredenzialeInvitoCliente.mockResolvedValue({ data: { data: { credenziale } } })
+    const w = await montaPanel({ entitaTipo: 'cliente', entitaId: 5 })
+    await w.find('#portale-email').setValue(' mario@x.test ')
+    w.vm.$.setupState.onInvitaReferente(w.vm.$.setupState.sezioni[0])
+    await flushPromises()
+
+    expect(invitaClientePortale).toHaveBeenCalledWith(5, { email: 'mario@x.test', reinvio: false })
+    expect(getCredenzialeInvitoCliente).toHaveBeenCalledWith(5, 'mario@x.test')
+    const { riuso } = w.vm.$.setupState
+    expect(riuso.dialogVisibile.value).toBe(true)
+
+    await riuso.conferma()
+    await flushPromises()
+    expect(invitaClientePortale).toHaveBeenLastCalledWith(
+      5, { email: 'mario@x.test', reinvio: false, riusa_auth_user_id: 99 },
+    )
+    expect(riuso.dialogVisibile.value).toBe(false)
+  })
+
+  it('fornitore: la credenziale dal suo endpoint; annullando non si rimanda niente', async () => {
+    invitaFornitorePortale.mockRejectedValueOnce(domanda)
+    getCredenzialeInvitoFornitore.mockResolvedValue({ data: { data: { credenziale } } })
+    const w = await montaPanel({ entitaTipo: 'fornitore', entitaId: 7 })
+    await w.find('#portale-email').setValue('mario@x.test')
+    w.vm.$.setupState.onInvitaReferente(w.vm.$.setupState.sezioni[0])
+    await flushPromises()
+
+    expect(getCredenzialeInvitoFornitore).toHaveBeenCalledWith(7, 'mario@x.test')
+    expect(getCredenzialeInvitoCliente).not.toHaveBeenCalled()
+    const { riuso } = w.vm.$.setupState
+    riuso.annulla()
+    await flushPromises()
+    expect(riuso.dialogVisibile.value).toBe(false)
+    expect(invitaFornitorePortale).toHaveBeenCalledTimes(1)
   })
 })

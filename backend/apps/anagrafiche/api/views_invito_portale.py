@@ -21,13 +21,13 @@ from __future__ import annotations
 from typing import Any
 
 from django.http import JsonResponse
-from drf_spectacular.utils import extend_schema, inline_serializer
+from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.request import Request
 
 from apps.core.api.base_views import DomainAPIView
 from apps.core.api.endpoint_helpers import handle_post_json, utente_autenticato_id
-from apps.core.api.payload_validators import optional_bool
+from apps.core.api.payload_validators import optional_bool, optional_int, qp_str
 from apps.core.services.service_errors import E_VALIDATION_INPUT
 from apps.core.services.payload_helpers import PayloadValidator
 from apps.core.api.success_responses import success_response
@@ -35,6 +35,19 @@ from apps.portale.services.invito_portale_service import InvitoPortaleService
 
 # Il corpo delle disattivazioni: la veste del referente da spegnere.
 _CORPO = PayloadValidator(validation_code=E_VALIDATION_INPUT)
+
+# Il consenso al riuso della credenziale, nel corpo dei due inviti.
+# ⭐ Dal 2026-12-07 (brief-db-accessi-area-clienti §5.15.16 punto 11): la
+#    credenziale dell'email la trova o la crea il DB (`fn_invita_veste`), e
+#    una che c'e' la riusa solo col consenso. Fino ad allora la riusava il BE
+#    in silenzio.
+_RIUSA_HELP = (
+    "Consenso al riuso: l'id della credenziale che l'email porta gia', "
+    "confermato dall'operatore. Senza (o con un altro id) l'invito di un'email "
+    "che ha gia' una credenziale risponde 409 `E_CREDENZIALE_DA_CONFERMARE`; "
+    "una credenziale di un'altra persona fisica e' `E_CREDENZIALE_ALTRA_PERSONA`. "
+    "Non serve al reinvio di una veste che la credenziale ha gia'."
+)
 
 # Lo schema del corpo delle due disattivazioni (una veste per referente, D-M7).
 _DISATTIVA_REQ_FIELDS: dict[str, serializers.Field] = {
@@ -58,9 +71,13 @@ class ClientiInvitaPortaleView(DomainAPIView):
             name="ClienteInvitaPortaleReq",
             fields={
                 "email": serializers.CharField(
-                    help_text="Email destinatario. Il sistema crea la "
-                    "credenziale se manca, e la veste CLIENTE sull'azienda di "
+                    help_text="Email destinatario. Il DB crea la "
+                    "credenziale se manca (riusa quella che c'e' col consenso, "
+                    "`riusa_auth_user_id`), e la veste CLIENTE sull'azienda di "
                     "lavoro dell'operatore (spenta: la accende il link)."
+                ),
+                "riusa_auth_user_id": serializers.IntegerField(
+                    required=False, help_text=_RIUSA_HELP,
                 ),
                 "reinvio": serializers.BooleanField(
                     required=False,
@@ -75,7 +92,8 @@ class ClientiInvitaPortaleView(DomainAPIView):
         )},
     )
     # Scopo: Admin-only endpoint per invitare un cliente al portale.
-    #        Input: email destinatario + flag reinvio. Delega al service.
+    #        Input: email destinatario, flag reinvio, consenso al riuso della
+    #        credenziale. Delega al service.
     def post(self, request: Request, cliente_id: int) -> JsonResponse:
         service = InvitoPortaleService()
 
@@ -92,6 +110,7 @@ class ClientiInvitaPortaleView(DomainAPIView):
                 email=email,
                 invitato_da_user_id=utente_autenticato_id(request),
                 operatore=request.user,
+                riusa_auth_user_id=optional_int(payload, "riusa_auth_user_id"),
             )
 
         return handle_post_json(request, handler=_handler)
@@ -110,6 +129,9 @@ class FornitoriInvitaPortaleView(DomainAPIView):
             fields={
                 "email": serializers.CharField(),
                 "reinvio": serializers.BooleanField(required=False),
+                "riusa_auth_user_id": serializers.IntegerField(
+                    required=False, help_text=_RIUSA_HELP,
+                ),
             },
         ),
         responses={200: inline_serializer(
@@ -133,9 +155,85 @@ class FornitoriInvitaPortaleView(DomainAPIView):
                 fornitore_id=fornitore_id,
                 email=email,
                 invitato_da_user_id=utente_autenticato_id(request),
+                riusa_auth_user_id=optional_int(payload, "riusa_auth_user_id"),
             )
 
         return handle_post_json(request, handler=_handler)
+
+
+# ── La credenziale di un'email: il dialog del consenso al riuso ──────
+# ⭐ Dal 2026-12-07 (brief-db-accessi-area-clienti §5.15.16 punto 11): il
+#    dialog del consenso (`RiusoCredenzialeDialog`) chiede la credenziale con
+#    il permesso dell'invito (il cliente o il fornitore), non con quello
+#    dell'amministrazione (`/amm-software/operatori/credenziale-per-email/`).
+#    Le vesti sono quelle del perimetro di chi chiede (Q-FE-C11-2): lo
+#    decide la row level security, vedi
+#    `InvitoPortaleService.get_credenziale_per_email`.
+# ⛔ IL PERMESSO E' QUELLO DELL'INVITO, non della lettura del cliente: la
+#    GET dichiara `get_accesso = "add"`, lo stesso tipo d'accesso che la POST
+#    dell'invito chiede (`METHOD_REQUIRES['POST']`). La risposta dice lo
+#    username di un'email qualunque: serve solo a chi sta per invitare, e un
+#    operatore che il cliente lo legge soltanto non la ottiene (fino alla
+#    /verifica del 2026-12-08 la GET chiedeva `view`).
+
+
+def _credenziale_schema(nome: str) -> dict[str, Any]:
+    return {
+        "summary": "Credenziale di un'email (dialog del consenso al riuso)",
+        "description": (
+            "La credenziale che porta l'email, con username e le vesti che chi "
+            "chiede puo' vedere (le vesti CLIENTE di un'altra azienda no: row "
+            "level security). E' cio' che il pannello mostra sul 409 "
+            "`E_CREDENZIALE_DA_CONFERMARE` dell'invito; confermato, l'invito si "
+            "rimanda con `riusa_auth_user_id` = `auth_user_id` letto qui. "
+            "`data.credenziale` e' null se l'email non ha credenziale (anche "
+            "assente o vuota). Legge `script.fn_get_credenziale_per_email`, la "
+            "stessa lettura del rifiuto."
+        ),
+        "parameters": [OpenApiParameter(
+            name="email", type=str, required=False,
+            description="L'email dell'invito. Assente o vuota = nessuna credenziale (null, nessun 400).",
+        )],
+        "responses": {200: inline_serializer(name=nome, fields={
+            "data": inline_serializer(name=f"{nome}Data", fields={
+                "credenziale": serializers.DictField(allow_null=True),
+            }),
+        })},
+    }
+
+
+# Scopo: La risposta delle due view: la credenziale dell'email della query.
+def _credenziale_per_email(request: Request) -> JsonResponse:
+    email = qp_str(request.query_params.get("email"))
+    return success_response(
+        {"credenziale": InvitoPortaleService().get_credenziale_per_email(email)}
+    )
+
+
+class ClientiCredenzialeInvitoView(DomainAPIView):
+    """GET la credenziale di un'email, per il consenso al riuso dell'invito del cliente."""
+
+    area_funzionale = "anagrafiche"
+    model_permission = ("anagrafiche", "cliente")
+    # Il tipo d'accesso dell'invito, non della lettura (vedi sopra).
+    get_accesso = "add"
+
+    @extend_schema(**_credenziale_schema("ClienteCredenzialeInvitoResp"))
+    def get(self, request: Request, cliente_id: int) -> JsonResponse:
+        return _credenziale_per_email(request)
+
+
+class FornitoriCredenzialeInvitoView(DomainAPIView):
+    """GET la credenziale di un'email, per il consenso al riuso dell'invito del fornitore."""
+
+    area_funzionale = "anagrafiche"
+    model_permission = ("anagrafiche", "fornitore")
+    # Il tipo d'accesso dell'invito, non della lettura (vedi sopra).
+    get_accesso = "add"
+
+    @extend_schema(**_credenziale_schema("FornitoreCredenzialeInvitoResp"))
+    def get(self, request: Request, fornitore_id: int) -> JsonResponse:
+        return _credenziale_per_email(request)
 
 
 # ── Stato + disattivazione veste (§6.2.4 + §6.2.6) ──────────────────
