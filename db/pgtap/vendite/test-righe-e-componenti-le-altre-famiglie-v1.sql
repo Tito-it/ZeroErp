@@ -70,6 +70,10 @@
 -- rev 2026-10-25 (brief-db-pgtap-reso-costruito, giro D-4): la testata della bolla (CONTO_VISIONE, indirizzi) da dbops.fn_pgtap_crea_ddt; restano a mano la riga kit coi componenti di ogni famiglia (il caso del lock) e le testate di preventivo e ordine, che portano righe kit fuori dalla portata dei builder.
 -- ------------------------------------------------------------
 
+-- rev 2026-12-08 (brief-db-righe-documento-posizione-descrizione-note, giro 1):
+--   preventivi_righe.ordine e' ritirata; la posizione e' riga_nr, e la assegna il
+--   database in coda (D-RD-26). La fixture non la passa piu'.
+
 BEGIN;
 
 -- Contesto applicativo: il test gira come l'applicazione (zeroerp_app, RLS
@@ -174,16 +178,16 @@ BEGIN
 
     INSERT INTO vendite.preventivi_righe
         (preventivo_id, articolo_id, quantita, qta_operativa, uom_operativa_id,
-         prezzo_unitario, iva_id, ordine)
-    VALUES (v_id, k.kit_a, 1, 1, k.uom_id, 100, k.iva_id, 2)
+         prezzo_unitario, iva_id)
+    VALUES (v_id, k.kit_a, 1, 1, k.uom_id, 100, k.iva_id)
     RETURNING id INTO v_riga;
 
     INSERT INTO vendite.preventivi_righe
         (preventivo_id, articolo_id, quantita, qta_operativa, uom_operativa_id,
-         prezzo_unitario, iva_id, ordine)
+         prezzo_unitario, iva_id)
     VALUES (v_id, k.kit_b, 1, 1,
             (SELECT ar.uom_id FROM catalogo.articoli ar WHERE ar.id = k.kit_b),
-            100, k.iva_id, 1)
+            100, k.iva_id)
     RETURNING id INTO v_rigab;
 
     INSERT INTO vendite.preventivi_righe_componenti

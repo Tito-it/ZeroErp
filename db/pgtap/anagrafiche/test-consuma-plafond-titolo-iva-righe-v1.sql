@@ -35,7 +35,7 @@
 --   11) ⭐ kit con componente negativo (+100, -30) su plafond 35 -> +50, -15
 --   12) kit a netto zero (+50, -50): coperto per intero, consumo zero
 --   13) una riga negativa senza positivi: all'ordinaria, nessun movimento
---   14) l'ordine e' quello di stampa: la riga sciolta 1 prima del kit 5-6
+--   14) l'ordine e' quello di stampa: la riga sciolta 1 prima del kit 2-3
 --   15) guard: un kit passato a meta'
 --   16) guard: una riga di un'altra fattura
 --   17) guard: una PARTE di plafond (riga_capofila_id valorizzata)
@@ -61,6 +61,13 @@
 --   ora consuma K2, un kit gemello nella stessa fattura. I test 7 e 8 passano K
 --   su titoli che non scrivono movimenti (capienza zero, nessun tetto), e il
 --   guard non li vede.
+
+-- ⭐ rev 2026-12-08 (brief-db-righe-documento-posizione-descrizione-note,
+--   giro 1, D-RD-26): riga_nr lo assegna il database, in coda, nell'ordine in
+--   cui le righe entrano; la fixture non lo passa piu' (p_nr resta solo
+--   nell'etichetta, come posizione attesa). Il caso del test 14 (la riga
+--   sciolta stampata prima del kit) si costruisce inserendola per prima: righe
+--   1 e poi 2-3, non piu' 1 e 5-6.
 
 BEGIN;
 -- ⚠️ Vincoli DIFFERITI: senza questa riga il test smetterebbe di verificarli.
@@ -117,15 +124,16 @@ SELECT (SELECT f.fattura_id FROM dbops.fn_pgtap_crea_fattura('plafond kit', 'DRA
 
 -- Scopo: una riga di fattura, sciolta (p_kit NULL) o componente di un kit;
 -- ritorna l'id. Le colonne kit seguono chk_fatture_righe_kit_coerente.
+-- p_nr: la posizione attesa, solo nell'etichetta: riga_nr lo assegna la coda.
 CREATE OR REPLACE FUNCTION pg_temp.fx_cpr_riga(
     p_fattura bigint, p_nr integer, p_art uuid, p_qta numeric, p_prezzo numeric,
     p_kit text DEFAULT NULL)
 RETURNS bigint LANGUAGE sql AS $fx$
-  INSERT INTO vendite.fatture_righe (fattura_id, riga_nr, articolo_id, descrizione, uom_id,
+  INSERT INTO vendite.fatture_righe (fattura_id, articolo_id, descrizione, uom_id,
          qta, prezzo_unitario, iva_id, competenza_dal, competenza_al,
          kit_key, kit_esposizione, kit_articolo_padre_id, kit_descrizione_padre,
          kit_qta, kit_uom_id)
-  SELECT p_fattura, p_nr, p_art, 'Riga ' || p_nr, r.uom_id,
+  SELECT p_fattura, p_art, 'Riga ' || p_nr, r.uom_id,
          p_qta, p_prezzo, r.iva_id, script.fn_data_operativa(), script.fn_data_operativa(),
          p_kit,
          CASE WHEN p_kit IS NOT NULL THEN 'VALORIZZATO' END,
@@ -160,17 +168,17 @@ UNION ALL SELECT 'E', 2, pg_temp.fx_cpr_riga((SELECT f4 FROM tmp_cpr_fatt), 2, (
 UNION ALL SELECT 'Z', 1, pg_temp.fx_cpr_riga((SELECT f4 FROM tmp_cpr_fatt), 3, (SELECT c1 FROM tmp_cpr_refs), 1, 50, 'Z')
 UNION ALL SELECT 'Z', 2, pg_temp.fx_cpr_riga((SELECT f4 FROM tmp_cpr_fatt), 4, (SELECT c2 FROM tmp_cpr_refs), 1, -50, 'Z')
 UNION ALL SELECT 'N', 1, pg_temp.fx_cpr_riga((SELECT f4 FROM tmp_cpr_fatt), 5, (SELECT c3 FROM tmp_cpr_refs), 1, -40)
--- f5: il kit alle righe 5-6, la riga sciolta alla riga 1
-UNION ALL SELECT 'M', 1, pg_temp.fx_cpr_riga((SELECT f5 FROM tmp_cpr_fatt), 5, (SELECT c1 FROM tmp_cpr_refs), 1, 10, 'M')
-UNION ALL SELECT 'M', 2, pg_temp.fx_cpr_riga((SELECT f5 FROM tmp_cpr_fatt), 6, (SELECT c2 FROM tmp_cpr_refs), 1, 10, 'M')
-UNION ALL SELECT 'L', 1, pg_temp.fx_cpr_riga((SELECT f5 FROM tmp_cpr_fatt), 1, (SELECT c3 FROM tmp_cpr_refs), 1, 10);
+-- f5: la riga sciolta alla riga 1, poi il kit alle righe 2-3
+UNION ALL SELECT 'L', 1, pg_temp.fx_cpr_riga((SELECT f5 FROM tmp_cpr_fatt), 1, (SELECT c3 FROM tmp_cpr_refs), 1, 10)
+UNION ALL SELECT 'M', 1, pg_temp.fx_cpr_riga((SELECT f5 FROM tmp_cpr_fatt), 2, (SELECT c1 FROM tmp_cpr_refs), 1, 10, 'M')
+UNION ALL SELECT 'M', 2, pg_temp.fx_cpr_riga((SELECT f5 FROM tmp_cpr_fatt), 3, (SELECT c2 FROM tmp_cpr_refs), 1, 10, 'M');
 
 -- La PARTE di plafond della riga sciolta di f5 (guard 17).
 CREATE TEMP TABLE tmp_cpr_parte AS
 WITH p AS (
-  INSERT INTO vendite.fatture_righe (fattura_id, riga_nr, articolo_id, descrizione, uom_id,
+  INSERT INTO vendite.fatture_righe (fattura_id, articolo_id, descrizione, uom_id,
          qta, prezzo_unitario, iva_id, competenza_dal, competenza_al, riga_capofila_id)
-  SELECT (SELECT f5 FROM tmp_cpr_fatt), 2, r.c3, 'Parte', r.uom_id, 1, 5, r.iva_id,
+  SELECT (SELECT f5 FROM tmp_cpr_fatt), r.c3, 'Parte', r.uom_id, 1, 5, r.iva_id,
          script.fn_data_operativa(), script.fn_data_operativa(), (SELECT id FROM tmp_cpr_righe WHERE caso = 'L')
     FROM tmp_cpr_refs r
   RETURNING id)
@@ -353,7 +361,7 @@ SELECT is(
        FROM pg_temp.fx_cpr_consuma((SELECT t_ordine FROM tmp_cpr_tit), (SELECT f5 FROM tmp_cpr_fatt), ARRAY['L', 'M'], 2049) c
        JOIN tmp_cpr_righe g ON g.id = c.fattura_riga_id),
     ARRAY[10.00, 2.50, 2.50]::numeric[],
-    '14) ordine di stampa: la riga sciolta (riga 1) per intera, il kit (righe 5-6) col resto');
+    '14) ordine di stampa: la riga sciolta (riga 1) per intera, il kit (righe 2-3) col resto');
 
 -- ============================================================
 -- 15..20 — i guard di invocazione, e la forma ritirata

@@ -64,6 +64,11 @@
 --
 -- ⚠️ I vincoli restano IMMEDIATE dalla riga di preambolo: gli helper della
 --   fixture aprono e richiudono da soli la loro finestra differita.
+--
+-- ⭐ rev 2026-12-08 (brief-db-righe-documento-posizione-descrizione-note,
+--   giro 1): la posizione della riga di preventivo e' riga_nr, e la assegna il
+--   database in coda (D-RD-26). Le righe entrano con ORDER BY sulla posizione
+--   attesa (1 con la data, 2 senza) e si riconoscono per riga_nr.
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -186,15 +191,16 @@ SELECT id AS preventivo_id FROM p;
 CREATE TEMP TABLE _righe_prev AS
 WITH r AS (
     INSERT INTO vendite.preventivi_righe
-        (preventivo_id, articolo_id, prezzo_unitario, qta_operativa, iva_id, ordine,
+        (preventivo_id, articolo_id, prezzo_unitario, qta_operativa, iva_id,
          data_consegna_richiesta_cliente)
-    SELECT p.preventivo_id, a.articolo_id, 10.00, 2, i.iva_id, x.ordine, x.data_richiesta
+    SELECT p.preventivo_id, a.articolo_id, 10.00, 2, i.iva_id, x.data_richiesta
       FROM _preventivo p, _articolo a,
            (SELECT i.id AS iva_id FROM config.iva i WHERE i.attivo IS TRUE ORDER BY i.id LIMIT 1) i,
-           (VALUES (1, (SELECT richiesta FROM _d)), (2, NULL::date)) AS x(ordine, data_richiesta)
-    RETURNING id, ordine, data_consegna_richiesta_cliente
+           (VALUES (1, (SELECT richiesta FROM _d)), (2, NULL::date)) AS x(pos, data_richiesta)
+     ORDER BY x.pos
+    RETURNING id, riga_nr, data_consegna_richiesta_cliente
 )
-SELECT id AS riga_prev_id, ordine, data_consegna_richiesta_cliente FROM r;
+SELECT id AS riga_prev_id, riga_nr, data_consegna_richiesta_cliente FROM r;
 
 DO $x$ BEGIN
     PERFORM dbops.fn_pgtap_porta_a_stato('vendite.preventivi',
@@ -205,7 +211,7 @@ END $x$;
 -- 3) PRIMA DEL PUSH: la vista-predicato porta la data, dalla sorgente
 -- ============================================================
 SELECT is(
-    (SELECT string_agg(COALESCE(v.data_consegna_richiesta_cliente::text, 'NULL'), ',' ORDER BY v.ordine)
+    (SELECT string_agg(COALESCE(v.data_consegna_richiesta_cliente::text, 'NULL'), ',' ORDER BY v.riga_nr)
        FROM vendite.vw_preventivi_righe_smistabili_ordine v
       WHERE v.preventivo_id = (SELECT preventivo_id FROM _preventivo)),
     (SELECT richiesta::text || ',NULL' FROM _d),
@@ -228,7 +234,7 @@ SELECT is(
     (SELECT o.data_consegna_richiesta_cliente
        FROM _righe_ord o
        JOIN _righe_prev p ON p.riga_prev_id = o.preventivo_riga_id
-      WHERE p.ordine = 1),
+      WHERE p.riga_nr = 1),
     (SELECT richiesta FROM _d),
     '4) la data richiesta dal cliente SOPRAVVIVE al push: sulla riga d''ordine c''e'' la stessa del preventivo'
 );
@@ -237,7 +243,7 @@ SELECT is(
     (SELECT o.data_consegna_richiesta_cliente
        FROM _righe_ord o
        JOIN _righe_prev p ON p.riga_prev_id = o.preventivo_riga_id
-      WHERE p.ordine = 2),
+      WHERE p.riga_nr = 2),
     NULL::date,
     '5) la riga di preventivo senza data resta senza data sull''ordine: il push non inventa'
 );
@@ -264,11 +270,11 @@ SELECT is(
 -- scendere e poi risalire. Cosi' si prova sia il min sia il filtro «attive».
 UPDATE vendite.ordini_righe
    SET data_consegna_richiesta_cliente = (SELECT bassa FROM _d)
- WHERE id = (SELECT o.riga_ord_id FROM _righe_ord o JOIN _righe_prev p ON p.riga_prev_id = o.preventivo_riga_id WHERE p.ordine = 2);
+ WHERE id = (SELECT o.riga_ord_id FROM _righe_ord o JOIN _righe_prev p ON p.riga_prev_id = o.preventivo_riga_id WHERE p.riga_nr = 2);
 
 UPDATE vendite.ordini_righe
    SET attivo = false
- WHERE id = (SELECT o.riga_ord_id FROM _righe_ord o JOIN _righe_prev p ON p.riga_prev_id = o.preventivo_riga_id WHERE p.ordine = 2);
+ WHERE id = (SELECT o.riga_ord_id FROM _righe_ord o JOIN _righe_prev p ON p.riga_prev_id = o.preventivo_riga_id WHERE p.riga_nr = 2);
 
 SELECT is(
     (SELECT v.data_consegna_richiesta_cliente_min
@@ -287,7 +293,7 @@ SELECT lives_ok(
          SET data_consegna_confermata = (SELECT confermata FROM _d)
        WHERE id = (SELECT o.riga_ord_id FROM _righe_ord o
                     JOIN _righe_prev p ON p.riga_prev_id = o.preventivo_riga_id
-                   WHERE p.ordine = 1)$$,
+                   WHERE p.riga_nr = 1)$$,
     '9) si puo'' confermare una consegna PRIMA di quanto chiesto: nessun CHECK fra le due date'
 );
 
@@ -296,7 +302,7 @@ SELECT is(
        FROM vendite.ordini_righe orr
       WHERE orr.id = (SELECT o.riga_ord_id FROM _righe_ord o
                        JOIN _righe_prev p ON p.riga_prev_id = o.preventivo_riga_id
-                      WHERE p.ordine = 1)),
+                      WHERE p.riga_nr = 1)),
     (SELECT richiesta::text || ' -> ' || confermata::text FROM _d),
     '10) le due date si rileggono dalla riga tali e quali: richiesta dal cliente e confermata da noi'
 );
@@ -329,12 +335,13 @@ SELECT id AS preventivo_id FROM p;
 -- da quella del test 4, cosi' un'asserzione che leggesse per sbaglio l'altro
 -- preventivo non passerebbe per caso.
 INSERT INTO vendite.preventivi_righe
-    (preventivo_id, articolo_id, prezzo_unitario, qta_operativa, iva_id, ordine,
+    (preventivo_id, articolo_id, prezzo_unitario, qta_operativa, iva_id,
      data_consegna_richiesta_cliente)
-SELECT p.preventivo_id, a.articolo_id, 10.00, 2, i.iva_id, x.ordine, x.data_richiesta
+SELECT p.preventivo_id, a.articolo_id, 10.00, 2, i.iva_id, x.data_richiesta
   FROM _preventivo_rev p, _articolo a,
        (SELECT i.id AS iva_id FROM config.iva i WHERE i.attivo IS TRUE ORDER BY i.id LIMIT 1) i,
-       (VALUES (1, (SELECT rev FROM _d)), (2, NULL::date)) AS x(ordine, data_richiesta);
+       (VALUES (1, (SELECT rev FROM _d)), (2, NULL::date)) AS x(pos, data_richiesta)
+ ORDER BY x.pos;
 
 DO $x$ BEGIN
     PERFORM dbops.fn_pgtap_porta_a_stato('vendite.preventivi',
@@ -347,13 +354,13 @@ CREATE TEMP TABLE _rev AS
 SELECT r.nuovo_preventivo_id, r.nuova_rev
   FROM vendite.fn_crea_revisione_preventivo((SELECT preventivo_id FROM _preventivo_rev)) r;
 
--- La riga della rev N+1 si riconosce per `ordine`, che la revisione copia:
--- e' la stessa chiave con cui la funzione rimappa i componenti.
+-- La riga della rev N+1 si riconosce per `riga_nr`: la revisione copia le
+-- righe nell'ordine della rev N, e la coda le rinumera nello stesso ordine.
 SELECT is(
     (SELECT pr.data_consegna_richiesta_cliente
        FROM vendite.preventivi_righe pr
       WHERE pr.preventivo_id = (SELECT nuovo_preventivo_id FROM _rev)
-        AND pr.ordine = 1),
+        AND pr.riga_nr = 1),
     (SELECT rev FROM _d),
     '11) la data richiesta dal cliente SOPRAVVIVE alla revisione: sulla riga della rev N+1 c''e'' la stessa del preventivo'
 );
@@ -362,7 +369,7 @@ SELECT is(
     (SELECT pr.data_consegna_richiesta_cliente
        FROM vendite.preventivi_righe pr
       WHERE pr.preventivo_id = (SELECT nuovo_preventivo_id FROM _rev)
-        AND pr.ordine = 2),
+        AND pr.riga_nr = 2),
     NULL::date,
     '12) la riga di preventivo senza data resta senza data sulla rev N+1: la revisione non inventa'
 );
@@ -371,7 +378,7 @@ SELECT is(
 -- giorno SPOSTASSE la data invece di copiarla, questo fa rosso.
 SELECT is(
     (SELECT (SELECT nuova_rev FROM _rev)::text || ' | ' ||
-            string_agg(pr.ordine || ':' || COALESCE(pr.data_consegna_richiesta_cliente::text, 'NULL'), ',' ORDER BY pr.ordine)
+            string_agg(pr.riga_nr || ':' || COALESCE(pr.data_consegna_richiesta_cliente::text, 'NULL'), ',' ORDER BY pr.riga_nr)
        FROM vendite.preventivi_righe pr
       WHERE pr.preventivo_id = (SELECT preventivo_id FROM _preventivo_rev)),
     (SELECT '1 | 1:' || rev::text || ',2:NULL' FROM _d),

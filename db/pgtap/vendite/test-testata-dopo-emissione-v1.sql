@@ -59,6 +59,10 @@
 --  - i rifiuti si leggono dal canale CONSTRAINT (P0001 + codice).
 -- ------------------------------------------------------------
 
+-- rev 2026-12-08 (brief-db-righe-documento-posizione-descrizione-note, giro 1):
+--   preventivi_righe.ordine e' ritirata; la posizione e' riga_nr, e la assegna il
+--   database in coda (D-RD-26). La fixture non la passa piu'.
+
 BEGIN;
 
 SET CONSTRAINTS ALL IMMEDIATE;
@@ -244,8 +248,8 @@ BEGIN
     RETURNING id INTO v_id;
 
     INSERT INTO vendite.preventivi_righe
-        (preventivo_id, articolo_id, quantita, qta_operativa, prezzo_unitario, iva_id, ordine)
-    VALUES (v_id, (SELECT id FROM _art), 2, 2, 10, k.iva_id, 1);
+        (preventivo_id, articolo_id, quantita, qta_operativa, prezzo_unitario, iva_id)
+    VALUES (v_id, (SELECT id FROM _art), 2, 2, 10, k.iva_id);
 
     INSERT INTO _doc VALUES ('PREV', v_id);
 

@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Le note dei legami di distinta, una riga per nota, col legame, i codici e le descrizioni di padre e componente e la decodifica dello stile e della lingua. Le colonne di nota vengono da catalogo.vw_note (nota_target_tipo ARTICOLO_COMPONENTE, la partizione catalogo.note_articoli_componenti). Non filtra le note nascoste ne' quelle di sola stampa. Si legge; le note si scrivono sulla partizione. nota_user_insert e nota_user_update sono text.
+> Le note dei legami di distinta, una riga per nota, col legame, i codici e le descrizioni di padre e componente e la decodifica dello stile e della lingua. Le colonne di nota vengono da catalogo.vw_note (nota_target_tipo ARTICOLO_COMPONENTE, la partizione catalogo.note_articoli_componenti). Non filtra: ci sono anche le note che non si stampano (nota_in_stampa = false). Si legge; le note si scrivono sulla partizione. nota_user_insert e nota_user_update sono text.
 
 > 🔐 **Sicurezza**: definer (default delle viste) — le tabelle sotto si leggono con i privilegi dell'owner `zeroerp_owner`, e la RLS che vale e' la sua, non quella di chi interroga.
 
@@ -27,8 +27,7 @@ SELECT ac.id AS articolo_componente_id,
     n.nota_seq,
     n.nota_testo,
     n.nota_testo_md,
-    n.nota_visibile,
-    n.nota_solo_stampa,
+    n.nota_in_stampa,
     n.nota_meta,
     n.nota_data_insert,
     n.nota_user_insert,

@@ -16,7 +16,7 @@ CREATE OR REPLACE VIEW vendite.vw_preventivi_righe_dettaglio
 WITH (security_invoker=true) AS
 SELECT pr.id,
     pr.preventivo_id,
-    pr.ordine,
+    pr.riga_nr,
     pr.attivo,
     pr.articolo_id,
     a.codice AS articolo_codice,

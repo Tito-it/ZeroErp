@@ -377,6 +377,9 @@ SELECT is(
 -- ============================================================
 -- 1b) Note su vendite.note e partizione note_attivita_fatturabili
 -- ============================================================
+-- rev 2026-12-08 (brief-db-righe-documento-posizione-descrizione-note, giro 1,
+--   D-RD-21): le note hanno un flag solo, in_stampa, al posto di visibile e
+--   solo_stampa (20261208-14).
 CREATE TEMP TABLE tmp_note_attivita AS
 WITH ins AS (
     INSERT INTO vendite.note (
@@ -387,8 +390,7 @@ WITH ins AS (
         posizione,
         seq,
         testo,
-        visibile,
-        solo_stampa,
+        in_stampa,
         meta,
         id_stile,
         id_lingua
@@ -402,7 +404,6 @@ WITH ins AS (
         10,
         'Nota test attivita fatturabili',
         true,
-        false,
         jsonb_build_object('test_scope', k.test_scope, 'case', 'note_attivita'),
         s.id_stile,
         NULL

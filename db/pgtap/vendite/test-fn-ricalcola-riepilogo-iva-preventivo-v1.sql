@@ -32,6 +32,10 @@
 --   10) Riga inattiva o qta=0: NON contribuisce al riepilogo.
 -- ------------------------------------------------------------
 
+-- rev 2026-12-08 (brief-db-righe-documento-posizione-descrizione-note, giro 1):
+--   preventivi_righe.ordine e' ritirata; la posizione e' riga_nr, e la assegna il
+--   database in coda (D-RD-26). La fixture non la passa piu'.
+
 BEGIN;
 -- ⚠️ Vincoli DIFFERITI: senza questa riga il test smetterebbe di verificarli.
 --   Un trigger DEFERRABLE INITIALLY DEFERRED scatta al COMMIT, e qui il COMMIT
@@ -160,10 +164,10 @@ SELECT is(
 INSERT INTO vendite.preventivi_righe (
   preventivo_id, articolo_id, qta_operativa, quantita,
   prezzo_unitario, sconto_percentuale, iva_id,
-  attivo, ordine, meta
+  attivo, meta
 )
 SELECT p.id, r.articolo_id, 10, 10, 100.00, 0, r.iva_a_id,
-       true, 1, jsonb_build_object('test_scope', 'pgtap_riepilogo_iva')
+       true, jsonb_build_object('test_scope', 'pgtap_riepilogo_iva')
   FROM tmp_rr_prev p, tmp_rr_refs r;
 
 SELECT is(
@@ -181,10 +185,10 @@ SELECT is(
 INSERT INTO vendite.preventivi_righe (
   preventivo_id, articolo_id, qta_operativa, quantita,
   prezzo_unitario, sconto_percentuale, iva_id,
-  attivo, ordine, meta
+  attivo, meta
 )
 SELECT p.id, r.articolo_id, 5, 5, 200.00, 0, r.iva_b_id,
-       true, 2, jsonb_build_object('test_scope', 'pgtap_riepilogo_iva')
+       true, jsonb_build_object('test_scope', 'pgtap_riepilogo_iva')
   FROM tmp_rr_prev p, tmp_rr_refs r;
 
 SELECT is(
@@ -202,10 +206,10 @@ SELECT is(
 INSERT INTO vendite.preventivi_righe (
   preventivo_id, articolo_id, qta_operativa, quantita,
   prezzo_unitario, sconto_percentuale, iva_id,
-  attivo, ordine, meta
+  attivo, meta
 )
 SELECT p.id, r.articolo_id, 1, 1, 33.335::numeric, 0, r.iva_a_id,
-       true, 10 + n, jsonb_build_object('test_scope', 'pgtap_riepilogo_iva')
+       true, jsonb_build_object('test_scope', 'pgtap_riepilogo_iva')
   FROM tmp_rr_prev p, tmp_rr_refs r,
        generate_series(1, 3) n;
 
@@ -263,7 +267,7 @@ SELECT totale_imponibile FROM vendite.preventivi
 UPDATE vendite.preventivi_righe
    SET attivo = false
  WHERE preventivo_id = (SELECT id FROM tmp_rr_prev)
-   AND ordine = 1;
+   AND riga_nr = 1;
 
 SELECT cmp_ok(
   (SELECT totale_imponibile FROM vendite.preventivi

@@ -66,6 +66,10 @@
 --   9)  T.1: la colonna porta il valore del documento, non un NULL fisso
 -- ------------------------------------------------------------
 
+-- rev 2026-12-08 (brief-db-righe-documento-posizione-descrizione-note, giro 1):
+--   preventivi_righe.ordine e' ritirata; la posizione e' riga_nr, e la assegna il
+--   database in coda (D-RD-26). La fixture non la passa piu'.
+
 BEGIN;
 -- ⚠️ Vincoli DIFFERITI: senza questa riga il test smetterebbe di verificarli.
 --   Un trigger DEFERRABLE INITIALLY DEFERRED scatta al COMMIT, e qui il COMMIT
@@ -246,8 +250,8 @@ BEGIN
     RETURNING id INTO v_id;
 
     INSERT INTO vendite.preventivi_righe
-        (preventivo_id, articolo_id, quantita, qta_operativa, prezzo_unitario, iva_id, ordine)
-    VALUES (v_id, (SELECT id FROM _srv), 2, 2, 10, k.iva_id, 1);
+        (preventivo_id, articolo_id, quantita, qta_operativa, prezzo_unitario, iva_id)
+    VALUES (v_id, (SELECT id FROM _srv), 2, 2, 10, k.iva_id);
 
     PERFORM dbops.fn_pgtap_porta_a_stato('vendite.preventivi', v_id, 'EMESSO');
     -- L'accettazione come la fa il backend: le condizioni di fatturazione si

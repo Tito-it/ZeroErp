@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `catalogo.vw_articoli_componenti_note`
 
-> **Ultimo aggiornamento**: 12 novembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -31,11 +31,10 @@ Si legge per mostrare o stampare le note di una distinta; si scrive sulla partiz
 
 Le colonne della nota, dello stile e della lingua vengono da
 [catalogo.vw_note](/dbzero/catalogo/views/vw_note), per le note con `target_tipo`
-`ARTICOLO_COMPONENTE`. La vista non filtra: espone le note visibili e quelle nascoste, quelle di sola stampa e le
-altre, e le note dei legami chiusi nel tempo come quelle dei legami in vigore. Chi cerca le
-note della distinta a una data deve filtrare il legame per la sua validità; quali note far
-vedere, e in che ordine, si sceglie con i flag `visibile` e `solo_stampa` e con posizione e
-sequenza della nota.
+`ARTICOLO_COMPONENTE`. La vista non filtra: espone le note che si stampano e quelle interne, e le note dei legami chiusi nel tempo come quelle dei legami in vigore. Chi cerca le
+note della distinta a una data deve filtrare il legame per la sua validità; quali note
+stampare lo dice `nota_in_stampa` (a video si vedono tutte), e l'ordine lo danno posizione e
+sequenza della nota. Fino al 2026-12-08 i flag erano due, `visibile` e `solo_stampa`.
 
 Un legame senza note non compare.
 

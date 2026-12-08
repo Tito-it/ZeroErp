@@ -74,14 +74,14 @@ BEGIN
           FROM (
             SELECT r.stato_approvazione_prezzo AS stato, r.id AS riga_id,
                    NULL::bigint AS componente_id,
-                   r.ordine::integer AS k_riga, NULL::integer AS k_comp
+                   r.riga_nr AS k_riga, NULL::integer AS k_comp
               FROM vendite.preventivi_righe r
              WHERE r.preventivo_id = p_documento_id
                AND r.attivo IS TRUE
                AND r.stato_approvazione_prezzo = ANY (v_stati)
             UNION ALL
             SELECT c.stato_approvazione_prezzo, r.id, c.id,
-                   r.ordine::integer, c.ordine::integer
+                   r.riga_nr, c.ordine::integer
               FROM vendite.preventivi_righe r
               JOIN vendite.preventivi_righe_componenti c
                 ON c.riga_preventivo_id = r.id
@@ -205,8 +205,8 @@ BEGIN
     --   REJECTED (si corregge).
     -- ⭐ Nella frase va il CONTEGGIO: la riga precisa viaggia nel
     --   dettaglio, per chi diagnostica. Le tabelle non hanno
-    --   tutte un numero di riga da mostrare (preventivi_righe e
-    --   le eccezioni d'offerta non hanno riga_nr).
+    --   tutte un numero di riga da mostrare (le eccezioni
+    --   d'offerta non hanno riga_nr).
     -- ⚠️ Codice e reason_key LETTERALI, uno per motivo, e non in
     --   un CASE: dbops.vw_funzioni_check_codici e
     --   scripts/check_i18n_keys.py li riconoscono nella forma

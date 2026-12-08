@@ -1,0 +1,115 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_scope_note_ef_perimetro: il ramo delle note del reso
+#   Brief: brief-db-righe-documento-posizione-descrizione-note, giro 1 (D-RD-8, C6).
+#
+# -- PERCHE' -----------------------------------------------------
+#   vendite.note_resi (20261208-16) e' una partizione nuova del padre
+#   vendite.note. Le policy delle partizioni non risalgono al padre: senza il
+#   ramo, l'ELSE false rende le note del reso invisibili da vendite.note.
+#
+# -- CHE COSA CAMBIA ---------------------------------------------
+#   WHEN 'RESO_VENDITA', col modo reso del risolutore: lo stesso della policy
+#   della partizione. Firma, dichiarazione e resto del corpo dallo YAML
+#   20261025-62, uguale al vivo di dbdev (2026-12-08). Firma uguale: COMMENT
+#   e GRANT restano. Il presidio rls/test-rls-note-padre (ogni confine di
+#   partizione ha il suo ramo) lo vede.
+# La rollback rimette il corpo di prima.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261208-17-update-fn-scope-note-ef-perimetro-reso-mctit.yaml
+
+  - changeSet:
+      id: 20261208-17-update-fn-scope-note-ef-perimetro-reso
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_scope_note_ef_perimetro: ramo RESO_VENDITA per la partizione vendite.note_resi.
+        Brief: brief-db-righe-documento-posizione-descrizione-note, giro 1 (D-RD-8).
+      preConditions:
+        - onFail: HALT
+        - tableExists:
+            { schemaName: vendite, tableName: note_resi }
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_scope_note_ef_perimetro(
+                  -- ⚠️ `bigint[]` esplicito: elementi = anagrafiche.emittenti_fiscali.id.
+                  p_perimetro   bigint[],
+                  p_target_tipo vendite.note.target_tipo%TYPE,
+                  p_target_id   vendite.note.target_id%TYPE)
+               RETURNS boolean
+               LANGUAGE sql
+               STABLE SECURITY INVOKER COST 5000
+              AS $function$
+                  -- Scopo: la nota sta nel perimetro dell'operatore? Smista su
+                  --   target_tipo per il PADRE partizionato vendite.note, che non
+                  --   eredita le policy delle partizioni.
+                  -- Il perimetro NON lo calcola lei: glielo passa la policy in UNA
+                  --   sottoquery non correlata su script.fn_get_emittenti_scope_pk_ids
+                  --   (InitPlan, una volta per istruzione). Per riga resta l'emittente,
+                  --   dal risolutore DEFINER con lo stesso modo della partizione.
+                  -- ⛔ L'ELSE false e' la riga che conta: un target_tipo nuovo e non
+                  --   gestito rende quelle note INVISIBILI dal padre, non visibili a
+                  --   tutti (neanche al super admin). Presidio: rls/test-rls-note-padre,
+                  --   contro i confini delle partizioni.
+                  SELECT CASE p_target_tipo
+                      WHEN 'PREVENTIVO'          THEN script.fn_scope_ef_perimetro(p_perimetro, script.fn_resolve_emittente_fiscale_id('preventivo', p_target_id))
+                      WHEN 'ORDINE_VENDITA'      THEN script.fn_scope_ef_perimetro(p_perimetro, script.fn_resolve_emittente_fiscale_id('ordine', p_target_id))
+                      WHEN 'DDT_VENDITA'         THEN script.fn_scope_ef_perimetro(p_perimetro, script.fn_resolve_emittente_fiscale_id('ddt', p_target_id))
+                      WHEN 'CONTRATTO'           THEN script.fn_scope_ef_perimetro(p_perimetro, script.fn_resolve_emittente_fiscale_id('contratto', p_target_id))
+                      WHEN 'FATTURA'             THEN script.fn_scope_ef_perimetro(p_perimetro, script.fn_resolve_emittente_fiscale_id('fattura', p_target_id))
+                      WHEN 'OFFERTA_COMMERCIALE' THEN script.fn_scope_ef_perimetro(p_perimetro, script.fn_resolve_emittente_fiscale_id('offerta', p_target_id))
+                      WHEN 'ATTIVITA'            THEN script.fn_scope_ef_perimetro(p_perimetro, script.fn_resolve_emittente_fiscale_id('attivita_fatturabile', p_target_id))
+                      WHEN 'RESO_VENDITA'        THEN script.fn_scope_ef_perimetro(p_perimetro, script.fn_resolve_emittente_fiscale_id('reso', p_target_id))
+                      ELSE false
+                  END
+              $function$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_scope_note_ef_perimetro(
+                  -- ⚠️ `bigint[]` esplicito: elementi = anagrafiche.emittenti_fiscali.id.
+                  p_perimetro   bigint[],
+                  p_target_tipo vendite.note.target_tipo%TYPE,
+                  p_target_id   vendite.note.target_id%TYPE)
+               RETURNS boolean
+               LANGUAGE sql
+               STABLE SECURITY INVOKER COST 5000
+              AS $function$
+                  -- Scopo: la nota sta nel perimetro dell'operatore? Smista su
+                  --   target_tipo per il PADRE partizionato vendite.note, che non
+                  --   eredita le policy delle partizioni.
+                  -- Il perimetro NON lo calcola lei: glielo passa la policy in UNA
+                  --   sottoquery non correlata su script.fn_get_emittenti_scope_pk_ids
+                  --   (InitPlan, una volta per istruzione). Per riga resta l'emittente,
+                  --   dal risolutore DEFINER con lo stesso modo della partizione.
+                  -- ⛔ L'ELSE false e' la riga che conta: un target_tipo nuovo e non
+                  --   gestito rende quelle note INVISIBILI dal padre, non visibili a
+                  --   tutti (neanche al super admin). Presidio: rls/test-rls-note-padre,
+                  --   contro i confini delle partizioni.
+                  SELECT CASE p_target_tipo
+                      WHEN 'PREVENTIVO'          THEN script.fn_scope_ef_perimetro(p_perimetro, script.fn_resolve_emittente_fiscale_id('preventivo', p_target_id))
+                      WHEN 'ORDINE_VENDITA'      THEN script.fn_scope_ef_perimetro(p_perimetro, script.fn_resolve_emittente_fiscale_id('ordine', p_target_id))
+                      WHEN 'DDT_VENDITA'         THEN script.fn_scope_ef_perimetro(p_perimetro, script.fn_resolve_emittente_fiscale_id('ddt', p_target_id))
+                      WHEN 'CONTRATTO'           THEN script.fn_scope_ef_perimetro(p_perimetro, script.fn_resolve_emittente_fiscale_id('contratto', p_target_id))
+                      WHEN 'FATTURA'             THEN script.fn_scope_ef_perimetro(p_perimetro, script.fn_resolve_emittente_fiscale_id('fattura', p_target_id))
+                      WHEN 'OFFERTA_COMMERCIALE' THEN script.fn_scope_ef_perimetro(p_perimetro, script.fn_resolve_emittente_fiscale_id('offerta', p_target_id))
+                      WHEN 'ATTIVITA'            THEN script.fn_scope_ef_perimetro(p_perimetro, script.fn_resolve_emittente_fiscale_id('attivita_fatturabile', p_target_id))
+                      ELSE false
+                  END
+              $function$;

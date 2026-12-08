@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_preventivi_righe_dettaglio`
 
+> **Ultimo aggiornamento**: 8 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
 Approfondimento tabelle:
@@ -86,7 +88,7 @@ singola riga); non e' mai un input di aggregazione.
 
 * Include sia righe **attive** che **inattive** (campo `attivo`): le inattive
   servono per consultare lo storico revisioni.
-* Ordinamento: `preventivo_id, ordine, id`.
+* Ordinamento: `preventivo_id, riga_nr` (la posizione; fino al 2026-12-08 era `ordine`).
 
 ---
 

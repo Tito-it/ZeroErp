@@ -16,7 +16,7 @@
 
 ### Il tipo della nota (`target_tipo`)
 
-> Ultima revisione: 2026-10-25 (brief-db-grammatica-unica-documenti, lotto 3).
+> Ultima revisione: 2026-12-08 (la partizione del reso).
 
 `target_tipo` nomina la cosa a cui la nota è ancorata col **codice di `config.tipi_entita`**, che per un
 documento è il `codice_interno` della sua sorgente. È `varchar(50)` e ha la **FK** `fk_vendite_note_target_tipo` verso
@@ -32,6 +32,7 @@ senza partizione è rifiutato dal routing.
 | `vendite.note_ddt` | `DDT_VENDITA` | `DDT` |
 | `vendite.note_attivita_fatturabili` | `ATTIVITA` | `ATTIVITAFT` |
 | `vendite.note_offerte_commerciali` | `OFFERTA_COMMERCIALE` | `OFFERTA` |
+| `vendite.note_resi` | `RESO_VENDITA` | non c'era (dal 2026-12-08) |
 
 Un tipo nuovo di nota è una riga di `tipi_entita.csv` più la sua partizione.
 
@@ -46,7 +47,7 @@ Un tipo nuovo di nota è una riga di `tipi_entita.csv` più la sua partizione.
 * **Ordinamento**: `seq ≥ 0` (default 10) per controllare l’ordine di resa all’interno della stessa area di ancoraggio/posizione.
 * **Contenuti**: `testo` (plain) e/o `testo_md` (Markdown); `stile` per resa (es. NORMALE, AVVISO…).
 * **Localizzazione**: `lingua` (char(5), es. `it-IT`).
-* **Visibilità**: `visibile` e `solo_stampa`.
+* **Stampa**: `in_stampa` (default `true`) dice se la nota esce nella stampa del documento; a video una nota si vede sempre. Il cliente legge solo le note con `in_stampa = true`: una nota interna resta all'operatore. Fino al 2026-12-08 i flag erano due, `visibile` e `solo_stampa`.
 * **Meta**: JSONB estendibile.
 
 Indici globali utili:
@@ -89,6 +90,13 @@ Ogni partizione applica **FK** coerenti con il dominio e un **CHECK combinato** 
    * FK: `target_id → vendite.preventivi(id)`, `target_riga_id → vendite.preventivi_righe(id)`.
    * CHECK analogo a `CONTRATTO`.
    * Trigger: `trg_note_preventivo_ins_upd_prevnote_validate()`.
+
+6. **`vendite.note_resi`** – `FOR VALUES IN ('RESO_VENDITA')`
+
+   * FK: `target_id → vendite.resi(id)`, `target_riga_id → vendite.resi_righe(id)`.
+   * CHECK analogo a `CONTRATTO`.
+   * Indice dedicato `ix_resi_note_render`.
+   * Le legge e le scrive solo l'operatore, nel perimetro dell'emittente del reso: il cliente non legge le note del reso.
 
 > **Perché partizionare?**
 >

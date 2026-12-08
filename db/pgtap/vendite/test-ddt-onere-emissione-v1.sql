@@ -9,6 +9,9 @@
 --   senza legame).
 -- ChangeSet: 20261103-39, -41, -42
 -- Brief: brief-db-addebito-trasporto-ordine §8.3 (K-2, K-7, K-8, K-9).
+-- rev 2026-12-08 (brief-db-righe-documento-posizione-descrizione-note, giro 1):
+--   riga_nr lo assegna il database, in coda (D-RD-26): la fixture non lo
+--   passa piu', e il motivo si confronta col numero che la riga ha davvero.
 -- ------------------------------------------------------------
 -- Indice test (plan 13):
 --  A — onere a mano su una bolla di un ordine che fattura alla conferma
@@ -68,11 +71,11 @@ SELECT dbops.fn_pgtap_crea_articolo('PGT-DOE-ONERE', false,
          p_causale_onere_id  => (SELECT id FROM _caus)) AS onere,
        dbops.fn_pgtap_crea_articolo('PGT-DOE-MERCE', false) AS merce;
 
--- L'onere scritto a mano sulla bolla in bozza (riga 9), prezzo e aliquota.
+-- L'onere scritto a mano sulla bolla in bozza, prezzo e aliquota (riga_nr in coda).
 CREATE OR REPLACE FUNCTION pg_temp.onere_a_mano(p_ddt bigint) RETURNS bigint
 LANGUAGE sql AS $$
-  INSERT INTO vendite.ddt_righe (ddt_id, riga_nr, articolo_id, descrizione, qta_operativa, prezzo_unitario, iva_id)
-  VALUES (p_ddt, 9, (SELECT onere FROM _a), 'Fixture pgTAP: onere a mano', 1, 15,
+  INSERT INTO vendite.ddt_righe (ddt_id, articolo_id, descrizione, qta_operativa, prezzo_unitario, iva_id)
+  VALUES (p_ddt, (SELECT onere FROM _a), 'Fixture pgTAP: onere a mano', 1, 15,
           (SELECT i.id FROM config.iva i WHERE i.attivo ORDER BY i.id LIMIT 1))
   RETURNING id
 $$;
@@ -119,7 +122,9 @@ SELECT ok(
   pg_temp.motivi((SELECT ddt_id FROM _ba))
     @> jsonb_build_array(jsonb_build_object(
          'codice', 'E_DDT_ONERE_NON_FATTURABILE',
-         'dettaglio', jsonb_build_object('riga_id', (SELECT id FROM _ba_r), 'riga_nr', 9))),
+         'dettaglio', jsonb_build_object('riga_id', (SELECT id FROM _ba_r), 'riga_nr',
+                                             (SELECT r.riga_nr FROM vendite.ddt_righe r
+                                               WHERE r.id = (SELECT id FROM _ba_r))))),
   '1) onere a mano su bolla di ordine alla conferma: motivo E_DDT_ONERE_NON_FATTURABILE {riga_id, riga_nr}');
 
 SELECT is(

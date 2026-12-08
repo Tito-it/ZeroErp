@@ -58,6 +58,10 @@
 -- rev 2026-10-25 (brief-db-pgtap-reso-costruito, giro D-4): i due ordini in bozza con la riga semplice da dbops.fn_pgtap_crea_ordine_con_righe ('DRAFT', p_righe con l'aliquota del test); restano a mano le transizioni (il test 1 prova porta_a_stato), la riga del test 7, preventivo e offerta coi componenti del kit.
 -- ------------------------------------------------------------
 
+-- rev 2026-12-08 (brief-db-righe-documento-posizione-descrizione-note, giro 1):
+--   preventivi_righe.ordine e' ritirata; la posizione e' riga_nr, e la assegna il
+--   database in coda (D-RD-26). La fixture non la passa piu'.
+
 BEGIN;
 
 SET CONSTRAINTS ALL IMMEDIATE;
@@ -178,13 +182,13 @@ BEGIN
     RETURNING id INTO v_id;
 
     INSERT INTO vendite.preventivi_righe
-        (preventivo_id, articolo_id, quantita, qta_operativa, prezzo_unitario, iva_id, ordine)
-    VALUES (v_id, pg_temp.art('S'), 2, 2, 10, k.iva_id, 1)
+        (preventivo_id, articolo_id, quantita, qta_operativa, prezzo_unitario, iva_id)
+    VALUES (v_id, pg_temp.art('S'), 2, 2, 10, k.iva_id)
     RETURNING id INTO v_riga;
 
     INSERT INTO vendite.preventivi_righe
-        (preventivo_id, articolo_id, quantita, qta_operativa, prezzo_unitario, iva_id, ordine)
-    VALUES (v_id, pg_temp.art('P'), 1, 1, 100, k.iva_id, 2)
+        (preventivo_id, articolo_id, quantita, qta_operativa, prezzo_unitario, iva_id)
+    VALUES (v_id, pg_temp.art('P'), 1, 1, 100, k.iva_id)
     RETURNING id INTO v_kit;
 
     INSERT INTO vendite.preventivi_righe_componenti
@@ -332,8 +336,8 @@ SELECT is(
 
 SELECT is(
     dbops.fn_pgtap_codice_errore(format($$INSERT INTO vendite.preventivi_righe
-                              (preventivo_id, articolo_id, quantita, qta_operativa, prezzo_unitario, iva_id, ordine)
-                            VALUES (%s, %L, 1, 1, 1, %s, 9)$$,
+                              (preventivo_id, articolo_id, quantita, qta_operativa, prezzo_unitario, iva_id)
+                            VALUES (%s, %L, 1, 1, 1, %s)$$,
                          pg_temp.doc('PREVENTIVO'), pg_temp.art('S'), (SELECT iva_id FROM _k))),
     'E_RIGA_DOC_NON_BOZZA',
     '12) preventivo EMESSO: una riga nuova non si aggiunge'

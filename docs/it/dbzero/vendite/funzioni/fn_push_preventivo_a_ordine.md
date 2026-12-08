@@ -192,8 +192,12 @@ BEGIN
     -- 5) Copia le righe residue (snapshot prezzi) dalla vista-predicato.
     --    La INNER JOIN a catalogo.articoli e' PROIEZIONE: serve
     --    is_composito e, come oggi, scarta righe senza articolo.
-    --    riga_nr progressivo; quantita derivata dal trigger
-    --    qta_from_operativa; link di riga preventivo_riga_id (idempotenza).
+    --    Le righe entrano nel loro ordine (riga_nr del preventivo): la
+    --    posizione sull'ordine la assegna il database in coda
+    --    (script.trgfn_righe_default_posizione_descrizione). Quantita
+    --    derivata dal trigger qta_from_operativa; link di riga
+    --    preventivo_riga_id (idempotenza). La descrizione e' NOT NULL sul
+    --    preventivo: si copia com'e'.
     FOR v_riga IN
         SELECT v.id AS riga_id, v.articolo_id, v.descrizione,
                v.prezzo_unitario, v.sconto_percentuale, v.iva_id,
@@ -206,17 +210,16 @@ BEGIN
                a.is_composito,
                -- La provenienza del prezzo, dalla riga (la vista non la espone).
                pr.origine_prezzo, pr.listino_versione_id, pr.listino_riga_id,
-               pr.prezzo_resolver_context,
-               row_number() OVER (ORDER BY v.ordine NULLS LAST, v.id) AS rn
+               pr.prezzo_resolver_context
           FROM vendite.vw_preventivi_righe_smistabili_ordine v
           JOIN catalogo.articoli a ON a.id = v.articolo_id
           JOIN vendite.preventivi_righe pr ON pr.id = v.id
          WHERE v.preventivo_id = p_preventivo_id
            AND (p_righe_ids IS NULL OR v.id = ANY(p_righe_ids))
-         ORDER BY rn
+         ORDER BY v.riga_nr, v.id
     LOOP
         INSERT INTO vendite.ordini_righe (
-            ordine_id, riga_nr, articolo_id, descrizione,
+            ordine_id, articolo_id, descrizione,
             prezzo_unitario, sconto_percentuale, iva_id,
             qta_operativa, uom_operativa_id, factor_to_base,
             stato_doc_ordine_id, preventivo_riga_id,
@@ -224,10 +227,7 @@ BEGIN
             origine_prezzo, listino_versione_id, listino_riga_id, prezzo_resolver_context,
             sorgente_tipo_id, sorgente_id, sorgente_uid, sorgente_riga)
         VALUES (
-            v_ordine_id, v_riga.rn::integer, v_riga.articolo_id,
-            COALESCE(v_riga.descrizione,
-                     (SELECT descrizione FROM catalogo.articoli
-                       WHERE id = v_riga.articolo_id)),
+            v_ordine_id, v_riga.articolo_id, v_riga.descrizione,
             -- Padre composito: 0 placeholder, il prezzo lo ricalcola
             -- il trigger dai componenti inizializzati sotto.
             CASE WHEN v_riga.is_composito THEN 0 ELSE v_riga.prezzo_unitario END,

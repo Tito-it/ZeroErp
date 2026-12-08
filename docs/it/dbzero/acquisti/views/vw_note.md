@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> La proiezione di una nota di acquisti, una riga per nota di ogni partizione di acquisti.note, con la decodifica dello stile (config.note_stili: codice, descrizione, codice_interno) e della lingua (config.lingue). Non filtra: le note nascoste e quelle di sola stampa ci sono. Ha le stesse colonne, nello stesso ordine, di catalogo.vw_note, vendite.vw_note, magazzino.vw_note: una vista per ogni sede delle note, e la proiezione sta solo qui. security_invoker: si legge con le policy di chi la interroga, quando la sede ne avra'. Si legge, non si scrive: le note si scrivono sul padre o sulla partizione.
+> La proiezione di una nota di acquisti, una riga per nota di ogni partizione di acquisti.note, con la decodifica dello stile (config.note_stili: codice, descrizione, codice_interno) e della lingua (config.lingue). Non filtra: ci sono anche le note che non si stampano (nota_in_stampa = false); quali stampare lo sceglie chi legge, la stampa prende quelle con nota_in_stampa = true. Ha le stesse colonne, nello stesso ordine, di catalogo.vw_note, vendite.vw_note, magazzino.vw_note: una vista per ogni sede delle note, e la proiezione sta solo qui. security_invoker: si legge con le policy di chi la interroga, quando la sede ne avra'. Si legge, non si scrive: le note si scrivono sul padre o sulla partizione.
 
 > 🔒 **Opzioni di sicurezza**: `security_invoker=true` — reloption non visibile in `pg_get_viewdef`, riportata qui esplicitamente. Va **ri-specificata** in ogni `CREATE OR REPLACE VIEW`, altrimenti PostgreSQL la azzera.
 
@@ -23,8 +23,7 @@ SELECT n.id AS nota_id,
     n.seq AS nota_seq,
     n.testo AS nota_testo,
     n.testo_md AS nota_testo_md,
-    n.visibile AS nota_visibile,
-    n.solo_stampa AS nota_solo_stampa,
+    n.in_stampa AS nota_in_stampa,
     n.meta AS nota_meta,
     n.data_insert AS nota_data_insert,
     n.user_insert AS nota_user_insert,

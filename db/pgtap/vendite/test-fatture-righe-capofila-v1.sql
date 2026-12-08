@@ -180,9 +180,12 @@ SELECT throws_ok(
 -- ⛔ Serve una TERZA capofila: quella della fattura 2 non va bene, perche' il
 --   vincolo di fattura la respingerebbe prima per un altro motivo — e il test
 --   direbbe verde per il presidio sbagliato.
+-- rev 2026-12-08 (brief-db-righe-documento-posizione-descrizione-note, giro 1,
+--   D-RD-26): riga_nr lo assegna il database in coda; la terza capofila si
+--   riconosce per descrizione, non piu' per il numero 5 scritto a mano.
 INSERT INTO vendite.fatture_righe
-    (fattura_id, riga_nr, descrizione, qta, prezzo_unitario, iva_id, meta, competenza_dal, competenza_al)
-SELECT (SELECT fattura_id FROM tmp_cf_capo WHERE n = 1), 5,
+    (fattura_id, descrizione, qta, prezzo_unitario, iva_id, meta, competenza_dal, competenza_al)
+SELECT (SELECT fattura_id FROM tmp_cf_capo WHERE n = 1),
        'Terza capofila, stessa fattura', 1, 100,
        (SELECT iva_id FROM tmp_cf_refs),
        jsonb_build_object('test_scope', 'pgtap_capofila'), script.fn_data_operativa(), script.fn_data_operativa();
@@ -191,7 +194,7 @@ SELECT throws_ok(
   format($$UPDATE vendite.fatture_righe SET riga_capofila_id = %s WHERE id = %s$$,
          (SELECT r.id FROM vendite.fatture_righe r
            WHERE r.fattura_id = (SELECT fattura_id FROM tmp_cf_capo WHERE n = 1)
-             AND r.riga_nr = 5),
+             AND r.descrizione = 'Terza capofila, stessa fattura'),
          (SELECT id FROM tmp_cf_capo WHERE n = 1)),
   'P0001',
   NULL::text,

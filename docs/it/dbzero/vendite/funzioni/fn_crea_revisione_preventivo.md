@@ -16,6 +16,9 @@ CREATE OR REPLACE FUNCTION vendite.fn_crea_revisione_preventivo(p_preventivo_id 
  RETURNS TABLE(nuovo_preventivo_id bigint, numero character varying, nuova_rev integer)
  LANGUAGE plpgsql
 AS $function$
+-- La posizione delle righe copiate (riga_nr) la riassegna il database in coda
+--   (script.trgfn_righe_default_posizione_descrizione): le righe entrano nel
+--   loro ordine, quindi la revisione ha le stesse posizioni, compattate.
 -- rev 2026-12-01 (brief-db-storico-scrivibile-dall-app §5.7.5, passo 9d;
 --   20261129-30): p_user esce dalla firma, e le colonne di audit escono
 --   dalle INSERT: user_insert e user_update li scrive il trigger di audit
@@ -64,7 +67,7 @@ BEGIN
   --     2026-10-31, quello di scadenza (SCADUTO): dal vocabolario
   --   - non deve esistere gia' una revisione DRAFT per lo stesso numero
   --   - la nuova revisione ha rev = max(rev)+1, stato DRAFT
-  --   - righe copiate: solo attive con quantita > 0, ORDER BY ordine, id
+  --   - righe copiate: solo attive con quantita > 0, ORDER BY riga_nr, id
   --   - componenti BoM delle righe copiate: TUTTI, anche gli opzionali
   --     spenti, rimappati sulla riga nuova per identita' (rev 2026-10-08)
   --   - indirizzi: tutti copiati
@@ -276,12 +279,12 @@ BEGIN
        WHERE pr.preventivo_id = p_preventivo_id
          AND pr.attivo IS TRUE
          AND pr.quantita > 0
-       ORDER BY pr.ordine, pr.id
+       ORDER BY pr.riga_nr, pr.id
   LOOP
     INSERT INTO vendite.preventivi_righe (
       preventivo_id, articolo_id, descrizione,
       quantita, prezzo_unitario, sconto_percentuale,
-      iva_id, ordine, attivo,
+      iva_id, attivo,
       qta_operativa, uom_operativa_id, factor_to_base,
       data_consegna_richiesta_cliente,
       stato_approvazione_prezzo, pratica_approvazione_prezzo_id,
@@ -292,7 +295,7 @@ BEGIN
     VALUES (
       v_new_id, v_riga.articolo_id, v_riga.descrizione,
       v_riga.quantita, v_riga.prezzo_unitario, v_riga.sconto_percentuale,
-      v_riga.iva_id, v_riga.ordine, v_riga.attivo,
+      v_riga.iva_id, v_riga.attivo,
       v_riga.qta_operativa, v_riga.uom_operativa_id, v_riga.factor_to_base,
       -- rev 2026-10-13 (collaudo date di consegna, decisione di Tid): una
       -- richiesta ANTERIORE alla data della rev N+1 arriva NULL — la regola
