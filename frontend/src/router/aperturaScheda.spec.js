@@ -16,12 +16,15 @@
 //     la scheda attiva che naviga su se stessa resta li'
 //  6. al limite: solo la dialog di chiusura, con «vai» per le schede della pagina
 //  7. un'intenzione dichiarata per un altro percorso non vale
+//  8. ⭐ l'ultima domanda (`primaDiLasciare`, 2026-12-08) riceve la scheda
+//     d'arrivo, e un «Annulla» lascia le schede com'erano
 // ------------------------------------------------------------
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { TABS } from '../core/constants'
 import { INTENZIONE, useTabsStore } from '../stores/tabs'
 import { apriSchedaDellaRotta } from './aperturaScheda'
+import { SCHEDA_NUOVA } from './navigazioneDrawer'
 
 vi.mock('../core/navigation', () => ({ DOMAIN_MENUS: {}, resolveTabIcon: () => null }))
 vi.mock('../core/storage', () => ({
@@ -198,5 +201,48 @@ describe('apriSchedaDellaRotta', () => {
     await apri(rotta(PREVENTIVI))
     expect(tabs.tabs).toHaveLength(2)
     expect(tabs.prendiIntenzione('/vendite/altro')).toBeNull()
+  })
+
+  // ⭐ 2026-12-08 (collaudo del giro 4, Tid): prima di perdere le modifiche
+  // si chiede, e le schede si toccano solo dopo l'ultima risposta.
+  describe('l\'ultima domanda: la conferma della scheda che si lascia', () => {
+    const conDomanda = (to, risposta, intenzione = null) => {
+      if (intenzione) tabs.dichiaraIntenzione(to.path, intenzione)
+      const primaDiLasciare = vi.fn(async () => risposta)
+      return { esito: apriSchedaDellaRotta(tabs, to, { label: 'x', icon: null, primaDiLasciare }), primaDiLasciare }
+    }
+
+    it('riceve la scheda d\'arrivo: una gia\' aperta, o una nuova', async () => {
+      await apri(rotta('/vendite/ordini', { piuSchede: false }))
+      const ordini = tabs.activeTabId
+      await apri(rotta('/vendite/altro'))
+      const verso = conDomanda(rotta('/vendite/ordini', { piuSchede: false }), true)
+      expect(await verso.esito).toBe(true)
+      expect(verso.primaDiLasciare).toHaveBeenCalledWith(ordini)
+      const nuova = conDomanda(rotta('/vendite/ddt'), true)
+      expect(await nuova.esito).toBe(true)
+      expect(nuova.primaDiLasciare).toHaveBeenCalledWith(SCHEDA_NUOVA)
+    })
+
+    it('«Annulla»: nessuna scheda aperta ne\' attivata', async () => {
+      await apri(rotta('/vendite/altro'))
+      const prima = tabs.activeTabId
+      const { esito } = conDomanda(rotta('/vendite/ddt'), false)
+      expect(await esito).toBe(false)
+      expect(percorsi()).toEqual(['/vendite/altro'])
+      expect(tabs.activeTabId).toBe(prima)
+    })
+
+    it('«Annulla» dopo «vai a questa scheda»: la scheda non si attiva', async () => {
+      await apri(rotta(PREVENTIVI))
+      const preventivi = tabs.activeTabId
+      await apri(rotta('/vendite/altro'))
+      const altro = tabs.activeTabId
+      const { esito, primaDiLasciare } = conDomanda(rotta(PREVENTIVI), false, INTENZIONE.MENU)
+      tabs.richiestaScelta.rispondi({ vai: preventivi })
+      expect(await esito).toBe(false)
+      expect(primaDiLasciare).toHaveBeenCalledWith(preventivi)
+      expect(tabs.activeTabId).toBe(altro)
+    })
   })
 })

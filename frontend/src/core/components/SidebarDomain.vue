@@ -144,7 +144,7 @@ function handleToggleFavorite(item) {
     <SidebarItem
       :icon="NAV_ICONS.BACK"
       :label="t('nav.back_home')"
-      class="back-home"
+      class="back-home sidebar-item-testa"
       @click="handleBackHome"
     />
 

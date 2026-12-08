@@ -19,6 +19,7 @@ Indice test eseguiti:
 7)  InvitoPortaleTests.test_cross_non_riattiva_identita_disattivata
 8)  InvitoPortaleTests.test_identita_gia_attiva_solleva
 9)  InvitoPortaleTests.test_secondo_referente_nasce_con_la_sua_veste — D-M7: la veste si cerca per credenziale
+10) InvitoPortaleTests.test_rifiuto_del_verbo_niente_token — `E_CREDENZIALE_DA_CONFERMARE` del DB: niente token, niente email
 11) InvitoPortaleTests.test_build_display_name_pg_e_pf
 12) InvitoClienteAziendaTests.test_email_non_partita_risponde_inviato_false (F-3)
 13) InvitoClienteAziendaTests.test_veste_cliente_sull_azienda_dell_operatore
@@ -37,6 +38,8 @@ Indice test eseguiti:
 
 from unittest import TestCase
 from unittest.mock import patch
+
+from django.db import DatabaseError
 
 from apps.core.services.service_errors import ServiceError
 
@@ -63,6 +66,18 @@ _AZIENDA = f"{_SVC_PATH}.InvitoPortaleService._azienda_di_lavoro"
 _AZIENDA_SR = 77
 # L'operatore che invita: il servizio lo passa a `_azienda_di_lavoro` (finta).
 _OPERATORE = sentinel("_OPERATORE")
+
+
+# Scopo: La credenziale di un'email come la legge
+#        `AuthRepository.get_credenziale_per_email` (la stessa lettura del
+#        rifiuto del DB): qui contano solo id e username.
+def _credenziale(auth_user_id: int) -> dict:
+    return {"auth_user_id": auth_user_id, "username": f"u{auth_user_id}", "vesti": []}
+
+
+# Scopo: La riga del verbo `fn_invita_veste` (firma con l'email).
+def _invitata(identita_id: int, auth_user_id: int, *, riusata: bool) -> dict:
+    return {"identita_id": identita_id, "auth_user_id": auth_user_id, "riusata": riusata}
 
 
 class InvitoPortaleTests(TestCase):
@@ -98,11 +113,10 @@ class InvitoPortaleTests(TestCase):
             "nome": None,
             "codice_fiscale": None,
         }
-        MockAuth.return_value.find_auth_user_id_per_email.return_value = None  # utente nuovo
-        repo.create_auth_user_portale.return_value = 200
+        MockAuth.return_value.get_credenziale_per_email.return_value = None  # utente nuovo
         MockAuth.return_value.auth_user_ha_password.return_value = False  # segnaposto `!`
         repo.find_veste_credenziale.return_value = None  # identita nuova
-        repo.invita_veste.return_value = 500
+        repo.invita_veste.return_value = _invitata(500, 200, riusata=False)
 
         auth = MockAuth.return_value
         auth.set_deve_cambiare_password.return_value = True
@@ -130,17 +144,21 @@ class InvitoPortaleTests(TestCase):
         self.assertTrue(result["nuovo_utente"])
         self.assertFalse(result["is_cross"])
         self.assertIn("***", result["email"])
-        repo.create_auth_user_portale.assert_called_once()
-        # Flow INVITO (email nuova): la veste la invita il verbo del DB, che la
-        # fa nascere SPENTA (si accende al consumo del token, M-3), sull'azienda
-        # di lavoro dell'operatore.
+        # Flow INVITO (email nuova): credenziale e veste le crea il verbo del
+        # DB con l'email (la veste SPENTA: si accende al consumo del token,
+        # M-3), sull'azienda di lavoro dell'operatore. Il nome della
+        # credenziale nuova viene dal soggetto.
         create_kwargs = repo.invita_veste.call_args.kwargs
+        self.assertEqual(create_kwargs["email"], "admin@acme.test")
         self.assertEqual(create_kwargs["emittente_soggetto_ruolo_id"], _AZIENDA_SR)
+        self.assertIsNone(create_kwargs["riusa_auth_user_id"])
+        self.assertEqual(create_kwargs["nome"], "ACME")
+        self.assertEqual(create_kwargs["cognome"], "S.p.A.")
         # Il cambio password obbligatorio e\' della credenziale (D-7), non della veste.
         self.assertNotIn("deve_cambiare_password", create_kwargs)
         token_kwargs = token.create.call_args.kwargs
         self.assertEqual(token_kwargs["tipo"], "INVITO_PORTALE")
-        self.assertEqual(token_kwargs["meta"]["identita_id"], 500)
+        self.assertEqual(token_kwargs["identita_id"], 500)
         MockEmail.return_value.send_email.assert_called_once()
         auth.set_deve_cambiare_password.assert_not_called()
         auth.segna_invito_inviato.assert_called_once_with(500)
@@ -193,11 +211,10 @@ class InvitoPortaleTests(TestCase):
             "nome": None,
             "codice_fiscale": None,
         }
-        MockAuth.return_value.find_auth_user_id_per_email.return_value = None
-        repo.create_auth_user_portale.return_value = 201
+        MockAuth.return_value.get_credenziale_per_email.return_value = None
         MockAuth.return_value.auth_user_ha_password.return_value = False
         repo.find_veste_credenziale.return_value = None
-        repo.invita_veste.return_value = 501
+        repo.invita_veste.return_value = _invitata(501, 201, riusata=False)
 
         MockAuth.return_value.set_deve_cambiare_password.return_value = True
         MockAuth.return_value.segna_invito_inviato.return_value = "2026-11-27T10:00:00+00:00"
@@ -277,7 +294,7 @@ class InvitoPortaleTests(TestCase):
             "attivo": False,
             "invito_inviato_at": None,
         }
-        MockAuth.return_value.find_auth_user_id_per_email.return_value = 200
+        MockAuth.return_value.get_credenziale_per_email.return_value = _credenziale(200)
         MockAuth.return_value.set_deve_cambiare_password.return_value = True
         MockAuth.return_value.segna_invito_inviato.return_value = "2026-11-27T10:00:00+00:00"
         MockToken.return_value.create.return_value = "new_tk"
@@ -325,7 +342,7 @@ class InvitoPortaleTests(TestCase):
             "soggetto_id": "u",
             "ragione_sociale": "ACME",
         }
-        MockAuth.return_value.find_auth_user_id_per_email.return_value = 200  # creato dal primo invito
+        MockAuth.return_value.get_credenziale_per_email.return_value = _credenziale(200)  # creato dal primo invito
         MockAuth.return_value.auth_user_ha_password.return_value = False  # mai attivato
         repo.find_veste_credenziale.return_value = {
             "identita_id": 500,
@@ -357,7 +374,9 @@ class InvitoPortaleTests(TestCase):
         # repository non ha piu' un `riattiva_identita` (mock `autospec`:
         # `hasattr` legge la classe vera), quindi il servizio non la riattiva.
         self.assertFalse(hasattr(repo, "riattiva_identita"))
-        repo.create_auth_user_portale.assert_not_called()
+        # Il reinvio di una veste che la credenziale ha gia': niente verbo
+        # dell'invito, niente consenso da chiedere.
+        repo.invita_veste.assert_not_called()
 
     # Scopo: Se email esiste gia' in auth_user (operatore o altra veste
     # portale), il service entra nel flow CROSS §8.4.1:
@@ -387,10 +406,10 @@ class InvitoPortaleTests(TestCase):
             "soggetto_id": "u",
             "ragione_sociale": "ACME",
         }
-        MockAuth.return_value.find_auth_user_id_per_email.return_value = 999  # auth_user gia' esistente
+        MockAuth.return_value.get_credenziale_per_email.return_value = _credenziale(999)  # auth_user gia' esistente
         MockAuth.return_value.auth_user_ha_password.return_value = True  # ... con una password vera
         repo.find_veste_credenziale.return_value = None  # ma veste CLIENTE nuova
-        repo.invita_veste.return_value = 501
+        repo.invita_veste.return_value = _invitata(501, 999, riusata=True)
 
         MockAuth.return_value.segna_invito_inviato.return_value = "2026-11-27T10:00:00+00:00"
         MockToken.return_value.create.return_value = "tk_cross"
@@ -404,6 +423,7 @@ class InvitoPortaleTests(TestCase):
             email="existing@acme.test",
             invitato_da_user_id=1,
             operatore=_OPERATORE,
+            riusa_auth_user_id=999,
         )
 
         # Contract di ritorno flag cross + nuovo_utente False
@@ -412,18 +432,17 @@ class InvitoPortaleTests(TestCase):
         self.assertFalse(result["nuovo_utente"])
         self.assertTrue(result["is_cross"])
 
-        # NO auth_user creato
-        repo.create_auth_user_portale.assert_not_called()
-
-        # La veste invitata (nasce spenta) senza flag cambio password
+        # La credenziale che c'e' la riusa il verbo del DB col consenso
+        # dell'operatore, che passa com'e'.
         create_kwargs = repo.invita_veste.call_args.kwargs
+        self.assertEqual(create_kwargs["riusa_auth_user_id"], 999)
         # Il cambio password obbligatorio e\' della credenziale (D-7), non della veste.
         self.assertNotIn("deve_cambiare_password", create_kwargs)
 
         # Token tipo CROSS (non INVITO_PORTALE)
         token_kwargs = MockToken.return_value.create.call_args.kwargs
         self.assertEqual(token_kwargs["tipo"], "ATTIVAZIONE_PORTALE_CROSS")
-        self.assertEqual(token_kwargs["meta"]["identita_id"], 501)
+        self.assertEqual(token_kwargs["identita_id"], 501)
 
         # Nessun reset flag (flow cross salta completamente quella riga)
         MockAuth.return_value.set_deve_cambiare_password.assert_not_called()
@@ -452,7 +471,7 @@ class InvitoPortaleTests(TestCase):
             "soggetto_id": "u",
             "ragione_sociale": "ACME",
         }
-        MockAuth.return_value.find_auth_user_id_per_email.return_value = 999  # esistente → flow CROSS
+        MockAuth.return_value.get_credenziale_per_email.return_value = _credenziale(999)  # esistente → flow CROSS
         MockAuth.return_value.auth_user_ha_password.return_value = True
         # Identita CROSS gia' creata in passato ma disattivata (invito
         # scaduto o revoca admin): riattivazione deve avvenire SOLO con
@@ -504,7 +523,7 @@ class InvitoPortaleTests(TestCase):
             "soggetto_id": "u",
             "ragione_sociale": "ACME",
         }
-        MockAuth.return_value.find_auth_user_id_per_email.return_value = 999  # email esistente → CROSS
+        MockAuth.return_value.get_credenziale_per_email.return_value = _credenziale(999)  # email esistente → CROSS
         repo.find_veste_credenziale.return_value = {
             "identita_id": 500,
             "auth_user_id": 999,
@@ -552,10 +571,10 @@ class InvitoPortaleTests(TestCase):
         }
         # La persona nuova (999) non ha vesti su questo cliente: quella del
         # primo referente (888) non la riguarda.
-        MockAuth.return_value.find_auth_user_id_per_email.return_value = 999
+        MockAuth.return_value.get_credenziale_per_email.return_value = _credenziale(999)
         MockAuth.return_value.auth_user_ha_password.return_value = True
         repo.find_veste_credenziale.return_value = None
-        repo.invita_veste.return_value = 501
+        repo.invita_veste.return_value = _invitata(501, 999, riusata=True)
         MockAuth.return_value.segna_invito_inviato.return_value = "2026-11-28T10:00:00+00:00"
         MockToken.return_value.create.return_value = "tok"
         MockEmail.return_value.send_email.return_value = (1, True)
@@ -566,15 +585,58 @@ class InvitoPortaleTests(TestCase):
             email="seconda@acme.test",
             invitato_da_user_id=1,
             operatore=_OPERATORE,
+            riusa_auth_user_id=999,
         )
         repo.find_veste_credenziale.assert_called_once_with(999, 100, "CLIENTE", _AZIENDA_SR)
         repo.invita_veste.assert_called_once_with(
-            auth_user_id=999,
+            email="seconda@acme.test",
             soggetto_ruolo_id=100,
             ruolo_applicativo="CLIENTE",
             emittente_soggetto_ruolo_id=_AZIENDA_SR,
+            riusa_auth_user_id=999,
+            nome="ACME",
+            cognome=None,
         )
         self.assertEqual(result["identita_id"], 501)
+
+    # Scopo: L'email ha gia' una credenziale e l'operatore non ha confermato
+    # il riuso: il verbo del DB rifiuta (`E_CREDENZIALE_DA_CONFERMARE`, che
+    # l'API rende 409 e il pannello trasforma nel dialog del consenso). Il
+    # rifiuto risale com'e', e prima del token: niente link, niente email.
+    # ⭐ Dal 2026-12-07 (brief-db-accessi-area-clienti §5.15.16 punto 11):
+    # fino ad allora la credenziale che c'era si riusava in silenzio.
+    @patch(_SETTINGS)
+    @patch(_EMAIL_SVC)
+    @patch(_TOKEN_SVC)
+    @patch(_AUTH_REPO, autospec=True)
+    @patch(_REPO, autospec=True)
+    def test_rifiuto_del_verbo_niente_token(
+        self, MockRepo, MockAuth, MockToken, MockEmail, mock_settings
+    ):
+        mock_settings.FRONTEND_URL = "https://localhost"
+        repo = MockRepo.return_value
+        repo.get_cliente_info.return_value = {
+            "billing_account_id": 42,
+            "ba_codice": "BA-42",
+            "soggetto_ruolo_id": 100,
+            "soggetto_id": "u",
+            "ragione_sociale": "ACME",
+        }
+        MockAuth.return_value.get_credenziale_per_email.return_value = _credenziale(999)
+        repo.find_veste_credenziale.return_value = None
+        repo.invita_veste.side_effect = DatabaseError("E_CREDENZIALE_DA_CONFERMARE")
+
+        from apps.portale.services.invito_portale_service import InvitoPortaleService
+        with self.assertRaises(DatabaseError):
+            InvitoPortaleService().invia_invito_cliente(
+                cliente_id=42,
+                email="existing@acme.test",
+                invitato_da_user_id=1,
+                operatore=_OPERATORE,
+            )
+        self.assertIsNone(repo.invita_veste.call_args.kwargs["riusa_auth_user_id"])
+        MockToken.return_value.create.assert_not_called()
+        MockEmail.return_value.send_email.assert_not_called()
 
     # Scopo: Display name preferisce ragione_sociale; fallback PF cognome+nome.
     def test_build_display_name_pg_e_pf(self) -> None:
@@ -629,11 +691,10 @@ class InvitoClienteAziendaTests(TestCase):
             "ragione_sociale": "ACME",
             "cognome": None, "nome": None, "codice_fiscale": None,
         }
-        MockAuth.return_value.find_auth_user_id_per_email.return_value = None
-        repo.create_auth_user_portale.return_value = 300
+        MockAuth.return_value.get_credenziale_per_email.return_value = None
         MockAuth.return_value.auth_user_ha_password.return_value = False
         repo.find_veste_credenziale.return_value = None
-        repo.invita_veste.return_value = 600
+        repo.invita_veste.return_value = _invitata(600, 300, riusata=False)
         MockToken.return_value.create.return_value = "tk_new"
         MockEmail.return_value.send_email.return_value = (1, False)
 
@@ -668,24 +729,25 @@ class InvitoClienteAziendaTests(TestCase):
             "ragione_sociale": "ACME", "cognome": None, "nome": None,
             "codice_fiscale": None,
         }
-        MockAuth.return_value.find_auth_user_id_per_email.return_value = 999
+        MockAuth.return_value.get_credenziale_per_email.return_value = _credenziale(999)
         MockAuth.return_value.auth_user_ha_password.return_value = True
         repo.find_veste_credenziale.return_value = None
-        repo.invita_veste.return_value = 700
+        repo.invita_veste.return_value = _invitata(700, 999, riusata=True)
         MockToken.return_value.create.return_value = "tk_cross"
         MockEmail.return_value.send_email.return_value = (1, True)
 
         from apps.portale.services.invito_portale_service import InvitoPortaleService
         InvitoPortaleService().invia_invito_cliente(
             cliente_id=42, email="tid@example.com", invitato_da_user_id=1,
-            operatore=_OPERATORE,
+            operatore=_OPERATORE, riusa_auth_user_id=999,
         )
 
         self.azienda.assert_called_once_with(_OPERATORE)
         repo.find_veste_credenziale.assert_called_once_with(999, 100, "CLIENTE", _AZIENDA_SR)
         repo.invita_veste.assert_called_once_with(
-            auth_user_id=999, soggetto_ruolo_id=100,
+            email="tid@example.com", soggetto_ruolo_id=100,
             ruolo_applicativo="CLIENTE", emittente_soggetto_ruolo_id=_AZIENDA_SR,
+            riusa_auth_user_id=999, nome="ACME", cognome=None,
         )
         self.assertEqual(
             MockToken.return_value.create.call_args.kwargs["tipo"], "ATTIVAZIONE_PORTALE_CROSS",
@@ -719,7 +781,7 @@ class InvitoClienteAziendaTests(TestCase):
         repo.find_veste_credenziale.return_value = {
             "identita_id": 700, "auth_user_id": 999, "attivo": False,
         }
-        MockAuth.return_value.find_auth_user_id_per_email.return_value = 999
+        MockAuth.return_value.get_credenziale_per_email.return_value = _credenziale(999)
         MockAuth.return_value.auth_user_ha_password.return_value = True
         MockToken.return_value.create.return_value = "tk_re"
         MockEmail.return_value.send_email.return_value = (1, True)

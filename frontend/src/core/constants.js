@@ -1256,15 +1256,15 @@ export const PROCESSI_TABS = Object.freeze({
 //    dice «→», e «Home» su Mac si preme fn+← (chiavi `common.tasti.*`).
 export const SHORTCUTS = {
   SEARCH: { key: 'k', ctrl: true, shift: false },
-  NEXT_TAB: { key: 'PageDown', tasto: 'PAGINA_GIU', alt: true, neiCampi: true, soloPaginaLibera: true },
-  PREV_TAB: { key: 'PageUp', tasto: 'PAGINA_SU', alt: true, neiCampi: true, soloPaginaLibera: true },
+  NEXT_TAB: { key: 'PageDown', tasto: 'PAGINA_GIU', alt: true, neiCampi: true, soloSenzaDialog: true },
+  PREV_TAB: { key: 'PageUp', tasto: 'PAGINA_SU', alt: true, neiCampi: true, soloSenzaDialog: true },
   NEXT_SECTION: { key: 'PageDown', tasto: 'PAGINA_GIU', alt: true, shift: true, neiCampi: true },
   PREV_SECTION: { key: 'PageUp', tasto: 'PAGINA_SU', alt: true, shift: true, neiCampi: true },
-  CLOSE_TAB: { code: 'KeyW', alt: true, soloPaginaLibera: true },
+  CLOSE_TAB: { code: 'KeyW', alt: true, soloSenzaDialog: true },
   TOGGLE_SIDEBAR: { key: 'b', ctrl: true, shift: false },
   GO_HOME: { key: 'Home', tasto: 'INIZIO', ctrl: true, shift: false },
   SPLIT_SWAP: { key: 'ArrowRight', tasto: 'FRECCIA_DESTRA', ctrl: true, shift: true },
-  SPLIT_CLOSE: { code: 'KeyW', alt: true, shift: true, soloPaginaLibera: true },
+  SPLIT_CLOSE: { code: 'KeyW', alt: true, shift: true, soloSenzaDialog: true },
   AI_ASSISTANT: { key: '.', ctrl: true, shift: false },
   GUIDA_RAPIDA: { key: '?', shift: true },
 }

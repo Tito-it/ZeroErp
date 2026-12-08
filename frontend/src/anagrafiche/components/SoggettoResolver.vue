@@ -161,7 +161,10 @@ async function confermaSelezionato() {
     piva: s.partita_iva,
     email,
     ruoli: s.ruoli || [],
-    tipo_soggetto_dettaglio_id: s.tipo_soggetto_dettaglio_id || null
+    tipo_soggetto_dettaglio_id: s.tipo_soggetto_dettaglio_id || null,
+    // Chi crea un ruolo su un soggetto da verificare si vede proporre la
+    // verifica (punto 7): il segno viaggia con la scelta.
+    da_verificare: !!s.da_verificare
   })
   emit('update:visible', false)
 }
@@ -226,6 +229,11 @@ async function onSoggettoCreatoDaDrawer(data) {
           <div class="resolver-suggestion-name">
             <strong>{{ option.ragione_sociale_completa }}</strong>
             <span class="resolver-suggestion-tipo">{{ option.tipo_descrizione }}</span>
+            <!-- Nato da un'iscrizione, non ancora verificato (punto 7 di
+                 brief-db-accessi-area-clienti). -->
+            <span v-if="option.da_verificare" class="app-lookup-badge">
+              {{ t('anagrafiche.soggetti.da_verificare') }}
+            </span>
           </div>
           <div class="resolver-suggestion-detail">
             <span v-if="option.codice_fiscale">CF: {{ option.codice_fiscale }}</span>

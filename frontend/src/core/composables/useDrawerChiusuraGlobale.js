@@ -18,7 +18,7 @@
 // ⭐ LA FORMA GIUSTA e' quella dei formati a pila dei gestionali classici: una
 // PROPRIETA' SOLA, uguale per tutte le finestre; quando si alza, tutto quello
 // che sta sotto si chiude. Qui la proprieta' e' questo modulo: ogni drawer
-// registra COME si chiude, e `chiudiTuttiIDrawer()` lo chiede a tutti insieme.
+// registra COME si chiude, e `chiudiDrawerDellaScheda()` lo chiede a tutti insieme.
 // Chi apre drawer non deve sapere chi altro e' aperto — che e' il solo modo per
 // cui una pila di profondita' ignota si chiude tutta.
 //
@@ -28,8 +28,8 @@
 // interni a un drawer (note, indirizzi, dialog) non servono: il loro contenuto
 // vive DENTRO il genitore e sparisce quando il genitore si chiude.
 //
-// Dove si alza il segnale: `router/index.js`, su cambio di PATH. Non sulla
-// query: i filtri di lista e i deep-link si ripuliscono da soli con
+// Dove si alza il segnale: `router/navigazioneDrawer.js`, alla navigazione
+// verso un'altra pagina (sotto, il giro 4). Non sulla query: i filtri di lista e i deep-link si ripuliscono da soli con
 // `router.replace` sulla stessa pagina, e chiudere i drawer li' sarebbe un
 // pannello che sparisce da solo mentre si filtra.
 // Le protezioni del segnale (iterazione su una copia, chiusure isolate l'una
@@ -37,25 +37,46 @@
 // una chiusura puo' smontare un componente e de-registrare se stessa mentre il
 // ciclo gira, e un drawer rotto non e' una buona ragione per lasciarne aperti
 // altri quattro sopra la pagina d'arrivo.
+// ⭐ I DRAWER SONO DELLA LORO SCHEDA (giro 4 di brief-fe-content-tab-piu-
+//    schede-stessa-pagina, D4, 2026-12-07). Cambiare scheda non chiude piu'
+//    niente: il drawer di una scheda lasciata si NASCONDE da se' (`AppDrawer`,
+//    alla disattivazione della sua vista) e ricompare al ritorno, con le sue
+//    modifiche. Chiude ancora la NAVIGAZIONE verso un'altra pagina (menu, link,
+//    indietro del browser), ma solo i drawer della scheda che si lascia:
+//    quelli nascosti delle altre schede hanno il loro lavoro in corso, e
+//    chiuderli lo butterebbe senza conferma.
+//    Ogni drawer si registra quindi con la sua scheda (`useSchedaId`, letta
+//    alla registrazione). Un drawer fuori da ogni scheda (l'ospite del
+//    bersaglio in `App.vue`, i drawer della topbar) non e' di nessuna, e si
+//    chiude a ogni navigazione e a ogni cambio di scheda: come prima del
+//    giro 4, perche' non ha una scheda dietro cui nascondersi.
 import { creaSegnale } from '../segnale'
+import { useSchedaId } from '../scheda'
 
 const chiusura = creaSegnale('chiusura globale drawer')
 
 /**
- * Registra la chiusura di un drawer nel segnale globale. Dentro uno scope
- * reattivo si de-registra da sola allo smontaggio.
+ * Registra la chiusura di un drawer nel segnale globale, con la scheda di chi
+ * lo registra. Dentro uno scope reattivo si de-registra da sola allo
+ * smontaggio.
  *
  * @param {Function} chiudi - come si chiude QUESTO drawer
  * @returns {Function} de-registrazione manuale (per chi non ha uno scope)
  */
 export function registraDrawerChiudibile(chiudi) {
-  return chiusura.ascolta(chiudi)
+  const scheda = useSchedaId()
+  return chiusura.ascolta((daChiudere) => {
+    if (scheda === null || scheda === daChiudere) chiudi()
+  })
 }
 
 /**
- * Chiude TUTTO quello che e' aperto. Non ritorna niente e non fallisce: e' un
+ * Chiude i drawer della scheda `schedaId` e quelli fuori da ogni scheda. Con
+ * `null` chiude solo questi ultimi. Non ritorna niente e non fallisce: e' un
  * segnale, non un'operazione.
+ *
+ * @param {string|null} schedaId
  */
-export function chiudiTuttiIDrawer() {
-  chiusura.emetti()
+export function chiudiDrawerDellaScheda(schedaId) {
+  chiusura.emetti(schedaId ?? null)
 }

@@ -160,6 +160,12 @@ export function deleteSoggettoDatiSocietari(soggettoId) {
   return api.delete(`${BASE}/soggetti/${soggettoId}/dati-societari/`)
 }
 
+// «Verifica» il soggetto nato da un'iscrizione: `fn_verifica_soggetto` spegne
+// `da_verificare`. Rende `{ verificato }` (false = era gia' spento).
+export function verificaSoggetto(soggettoId) {
+  return api.post(`${BASE}/soggetti/${soggettoId}/verifica/`)
+}
+
 export function listSoggettoContatti(soggettoId) {
   return api.get(`${BASE}/soggetti/${soggettoId}/contatti/`)
 }

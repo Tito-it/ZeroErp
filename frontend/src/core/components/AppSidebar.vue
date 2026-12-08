@@ -88,24 +88,41 @@ function onToggle() {
   min-height: 0;
 }
 
+/* Alta quanto la topbar, bordo compreso: le due linee sotto (logo e topbar)
+   stanno alla stessa altezza (rilievo in-app di Tid, 2026-12-08). Prima era
+   alta quanto il padding attorno al logo, ~17px piu' della topbar. */
 .sidebar-header {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 1rem 1.25rem;
+  flex-shrink: 0;
+  height: var(--app-topbar-height);
+  padding: 0 1.25rem;
   border-bottom: 1px solid var(--app-sidebar-border);
 }
 
 .collapsed .sidebar-header {
   justify-content: center;
-  padding: 1rem 0.25rem;
+  padding: 0 0.25rem;
 }
 
+/* Senza margine in cima: la voce di testa (sotto) comincia subito sotto
+   l'intestazione, come la barra delle schede sotto la topbar. */
 .sidebar-nav {
   flex: 1;
-  padding: 0.5rem;
+  padding: 0 0.5rem 0.5rem;
   overflow-y: auto;
   min-height: 0;
+}
+
+/* ⭐ LA VOCE DI TESTA E' ALLINEATA ALLE SCHEDE (rilievo in-app di Tid,
+   2026-12-08). «Home» nella home e «← Home» nelle aree, con la linea sotto:
+   la linea cade sulla stessa riga del bordo della barra delle schede. La barra
+   e' alta `--app-toolbar-height`, bordo compreso; qui la voce, lo spazio fra
+   voce e linea e la linea (1px) fanno la stessa altezza. */
+:deep(.sidebar-item-testa) {
+  flex-shrink: 0;
+  height: calc(var(--app-toolbar-height) - var(--app-sidebar-item-gap) - 1px);
 }
 
 .sidebar-footer {

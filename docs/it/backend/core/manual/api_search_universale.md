@@ -185,7 +185,7 @@ form indirizzo.
 |---|---|---|
 | `comune_id` | — | filtra le vie del comune |
 | `search` | — | ricerca su toponimo + denominazione |
-| `limit` | 30 | **max 100** |
+| `limit` | 30 (`LOOKUP_STRADARIO_LIMIT`) | **max 100** (`LOOKUP_MAX_LIMIT`): oltre è un 400 `limit_fuori_limiti_1_100`, non più riportato a 100 in silenzio (2026-12-08) |
 
 Risposta `{"data": {"results": [...]}}`: ogni riga porta `stradario_id`, via
 completa, comune, provincia, CAP — l'indirizzo esce gia' normalizzato, non da

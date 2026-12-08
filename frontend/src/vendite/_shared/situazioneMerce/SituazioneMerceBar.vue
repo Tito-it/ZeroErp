@@ -92,7 +92,8 @@ function apriCodaAccrediti() {
     return
   }
   // La pila di drawer che ci ospita non si chiude qui: ci pensa la chiusura
-  // globale su cambio rotta (`useDrawerChiusuraGlobale`, agganciata nel router).
+  // globale alla navigazione verso un'altra pagina (`router/navigazioneDrawer.js`,
+  // che prima chiede conferma se la scheda ha modifiche non salvate).
   // Farlo anche qui sarebbe una seconda strada per la stessa cosa — e quella
   // locale chiuderebbe UN anello solo, lasciando aperti quelli sopra.
   router.push({

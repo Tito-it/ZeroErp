@@ -24,10 +24,17 @@
 // ⚠️ ESC dello stesso evento: padre e figlio lo ricevono entrambi, ma la pila
 //    cambia solo al ridisegno successivo (la prop `visible` si aggiorna dopo):
 //    durante l'evento il figlio e' ancora in cima, e il padre lo ignora.
-// ⚠️ Una tab in KeepAlive tiene montato il suo drawer: `AppDrawer` lo toglie
-//    dalla pila a tab disattivata (`esce`) e lo rimette in cima alla
-//    riattivazione (`entra`), o il drawer di un'altra tab resterebbe «sotto»
-//    per sempre.
+// ⚠️ Una tab in KeepAlive tiene montato il suo drawer: `AppDrawer` lo
+//    SOSPENDE a tab disattivata (`sospendi`) e lo riprende alla riattivazione
+//    (`riprendi`), o il drawer di un'altra tab resterebbe «sotto» per sempre.
+//    ⛔ Sospeso, non tolto: resta in pila al SUO posto. Fino al 2026-12-08 la
+//    disattivazione lo toglieva (`esce`) e la riattivazione lo rimetteva in
+//    cima (`entra`). Con una pila (ordine -> offerta) Vue riattiva per primo
+//    il drawer montato per ultimo (gli `onActivated` profondi si mettono in
+//    TESTA alla lista della radice del KeepAlive): l'offerta rientrava prima
+//    dell'ordine, e in cima finiva l'ordine. ESC chiudeva il padre con il
+//    figlio davanti (collaudo del giro 4 di brief-fe-content-tab-piu-schede-
+//    stessa-pagina, Tid).
 //
 // ⭐ DOVE STA IL DRAWER IN CIMA (2026-11-29, Tid). Chi passa `elemento` (la
 //    radice del contenuto) lo rende trovabile con `elementoDrawerInCima()`:
@@ -38,12 +45,16 @@
 //    sotto.
 //
 // Uso (in `AppDrawer`):
-//   const { inCima, entra, esce } = useDrawerInCima(() => props.visible, () => corpo.value)
+//   const { inCima, sospendi, riprendi } = useDrawerInCima(() => props.visible, () => corpo.value)
 //   function chiudi() { if (!inCima.value) return; ... }
 
 import { computed, getCurrentScope, onScopeDispose, shallowRef, watch } from 'vue'
 
 const pila = shallowRef([])
+// I drawer della pila che non sono a video (la loro tab e' disattivata). Non
+// contano: davanti c'e' l'ultimo dei drawer NON sospesi.
+const sospesi = shallowRef(new Set())
+const attivi = computed(() => pila.value.filter((x) => !sospesi.value.has(x)))
 // La radice di ogni drawer che l'ha dichiarata, per id. Non reattiva: si
 // legge al momento del tasto.
 const elementi = new Map()
@@ -56,13 +67,19 @@ export const DRAWER_IN_CIMA_KEY = Symbol('drawer-in-cima')
 // Scopo: quanti drawer sono aperti. Lo legge `useScorciatoie` (la pagina e'
 //        davanti solo senza drawer aperti), e i test.
 export function drawerAperti() {
-  return pila.value.length
+  return attivi.value.length
+}
+
+// Scopo: gli id dei drawer aperti e a video, dal fondo alla cima. Lo legge
+//        `AppDialog`, per sapere se un drawer gli si e' aperto sopra.
+export function drawerAttivi() {
+  return attivi.value
 }
 
 // Scopo: la radice del contenuto del drawer in cima, o null (nessun drawer,
 //        o quello in cima non l'ha dichiarata).
 export function elementoDrawerInCima() {
-  const id = pila.value.at(-1)
+  const id = attivi.value.at(-1)
   return (id && elementi.get(id)?.()) || null
 }
 
@@ -72,6 +89,17 @@ export function useDrawerInCima(visibile, elemento = null) {
 
   function esce() {
     if (pila.value.includes(id)) pila.value = pila.value.filter((x) => x !== id)
+    riprendi()
+  }
+  // Fuori da video e di nuovo a video, senza perdere il posto nella pila.
+  function sospendi() {
+    if (!sospesi.value.has(id)) sospesi.value = new Set([...sospesi.value, id])
+  }
+  function riprendi() {
+    if (!sospesi.value.has(id)) return
+    const resto = new Set(sospesi.value)
+    resto.delete(id)
+    sospesi.value = resto
   }
   // Riaprire sposta in cima: un drawer gia' in pila non si duplica.
   function entra() {
@@ -86,6 +114,6 @@ export function useDrawerInCima(visibile, elemento = null) {
     })
   }
 
-  const inCima = computed(() => pila.value.at(-1) === id)
-  return { inCima, entra, esce }
+  const inCima = computed(() => attivi.value.at(-1) === id)
+  return { inCima, entra, esce, sospendi, riprendi }
 }

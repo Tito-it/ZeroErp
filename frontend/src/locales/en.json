@@ -175,6 +175,7 @@
     "modifiche_non_salvate": {
       "titolo": "Unsaved changes",
       "messaggio": "There are unsaved changes: closing will discard them. Close anyway?",
+      "messaggio_uscita": "There are unsaved changes in this tab: going to another page closes the open panels and the changes will be lost. Continue anyway?",
       "chiudi": "Close without saving",
       "indicatore": "Unsaved changes"
     },
@@ -211,9 +212,9 @@
         "home": "Goes back to the home page.",
         "menu": "Opens or closes the menu on the left.",
         "assistente": "Opens or closes the assistant, if enabled.",
-        "scheda_successiva": "Goes to the next tab. Works while typing in a field too. Does nothing while a panel is open.",
+        "scheda_successiva": "Goes to the next tab. Works while typing in a field too, and with a panel open: the panel stays with its tab and you find it again when you go back. Does nothing while a confirmation window is open.",
         "scheda_precedente": "Goes to the previous tab.",
-        "chiudi_scheda": "Closes the tab you are looking at. If there are unsaved changes, it asks first. Does nothing while a panel is open.",
+        "chiudi_scheda": "Closes the tab you are looking at, with its panels. If there are unsaved changes, it asks first. Does nothing while a confirmation window is open.",
         "scambia_affiancate": "With two tabs side by side, swaps the left one with the right one.",
         "chiudi_affiancata": "Closes the tab shown on the right.",
         "pulisci_filtri": "Removes all the list filters.",
@@ -292,6 +293,16 @@
         "superato": "Double up arrow: there is a newer version.",
         "piu_di_uno": "More than one."
       }
+    },
+    "riuso_credenziale": {
+      "titolo": "This email already has an access",
+      "username": "Username",
+      "vesti": "Accesses linked to the credential",
+      "nessuna_veste": "None among those you can see.",
+      "veste_attiva": "active",
+      "veste_spenta": "inactive",
+      "conferma": "Use this access",
+      "sparita": "This email no longer has a credential: try again."
     }
   },
   "strumenti": {
@@ -858,7 +869,7 @@
     "disattiva_confirm_msg": "{email} will no longer be able to access the portal for this party. Pending activation tokens will be invalidated. Access can be restored with a new invitation.",
     "invito_inviato": "Portal invitation sent",
     "invito_reinviato": "Portal invitation resent",
-    "invito_errore": "Error while sending invitation",
+    "riuso_spiegazione": "By confirming, the contact will use this access: username and password stay as they are, and the invitation will only activate the portal access. If it is not the same person, cancel and correct the email.",
     "invito_confermato": "Invitation sent to {email}",
     "invito_pending_info": "Invitation sent, awaiting activation. The link will expire automatically.",
     "disattivato_ok": "Portal access disabled",
@@ -1746,6 +1757,8 @@
       "ut_reset_confirm": "Remove the own parameters of utility {codice}? The company and system ones apply again; the utility stays managed.",
       "ut_reset_done": "Utility parameters removed: the company and system ones apply.",
       "ut_col_stato": "Status",
+      "ut_col_aperta_iscrizione": "Open to sign-up",
+      "ut_col_aperta_iscrizione_hint": "People who sign up on their own from the company's gate can choose this utility. A utility that requires a PDP cannot be opened.",
       "ut_stato_gestita": "Managed",
       "ut_stato_non_gestita": "Not managed",
       "ut_col_descrizione": "Utility",
@@ -1960,15 +1973,8 @@
       "dettaglio_context_vuoto": "No context recorded"
     },
     "col_codice_reparto": "Code",
-    "riuso_titolo": "This email already has an access",
-    "riuso_username": "Username",
     "riuso_vesti": "Accesses linked to the credential",
-    "riuso_nessuna_veste": "None: the credential has no other roles.",
-    "riuso_veste_attiva": "active",
-    "riuso_veste_spenta": "inactive",
-    "riuso_conferma": "Use this access",
     "riuso_spiegazione": "By confirming, the operator will use this access: username and password stay as they are. If it is not the same person, cancel and correct the email.",
-    "riuso_credenziale_sparita": "This email no longer has a credential: save again.",
     "secondo_fattore": {
       "titolo": "Two-factor authentication",
       "stato": {
@@ -6588,6 +6594,13 @@
       "cambio_natura_indirizzi_ruolo": "Addresses of the {ruolo} role",
       "cambio_natura_indirizzo_o_ripiego": "{tipo}, or {ripiego}",
       "elimina_dati_societari": "Delete company data",
+      "da_verificare": "To be verified",
+      "da_verificare_avviso": "This party was created by a portal sign-up and is not verified yet: check its data. Until it is verified, its invoices and receipts cannot be issued.",
+      "verifica": "Verify",
+      "verifica_conferma": "Have you checked the party's data? Its invoices will then be issuable.",
+      "verifica_proposta": "{nome} was created by a sign-up and is not verified yet. Have you checked its data? Verifying it now unlocks its invoices.",
+      "verificato": "Party verified",
+      "stato_id_fiscale": "Country of the tax ID",
       "elimina_dati_societari_conferma": "Delete the party's company data (legal form, REA, share capital, e-invoicing)? It stays in the history, but the party will no longer have it.",
       "dati_societari_eliminati": "Company data deleted.",
       "dati_societari_non_previsti": "The chosen legal nature has no company data: delete it before the change.",
@@ -6865,5 +6878,19 @@
     "diritti": "You may use, study, modify and redistribute it under the same terms. Anyone offering it over a network, even modified, must make the source code available to its users.",
     "codice_sorgente": "Source code",
     "testo_licenza": "License text"
+  },
+  "iscrizione": {
+    "titolo": "Sign up",
+    "intro": "Fill in your details: we will send you an email with the link to complete your sign-up.",
+    "utility": "Service",
+    "referente": "Contact person",
+    "invia": "Send request",
+    "chiusa": "This company does not accept online sign-ups.",
+    "campi_mancanti": "Please fill in the highlighted required fields.",
+    "activation_welcome": "Almost there: choose the password you will log in with.",
+    "activate_btn": "Complete sign-up",
+    "activation_cross_welcome": "Almost there: you will log in with the password you already use.",
+    "activate_cross_btn": "Complete sign-up",
+    "activation_token_invalid": "The link is not valid or has expired. You can submit the sign-up request again."
   }
 }

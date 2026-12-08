@@ -50,7 +50,7 @@
       "PAGINA_GIU_MAC": "fn↓",
       "PAGINA_SU": "PagSu",
       "PAGINA_SU_MAC": "fn↑",
-      "INIZIO": "Home",
+      "INIZIO": "Home (Inizio)",
       "INIZIO_MAC": "fn←",
       "FRECCIA_DESTRA": "→"
     },
@@ -175,6 +175,7 @@
     "modifiche_non_salvate": {
       "titolo": "Modifiche non salvate",
       "messaggio": "Ci sono modifiche non salvate: chiudendo andranno perse. Chiudere comunque?",
+      "messaggio_uscita": "Ci sono modifiche non salvate in questa scheda: andando in un'altra pagina i pannelli aperti si chiudono e le modifiche andranno perse. Continuare comunque?",
       "chiudi": "Chiudi senza salvare",
       "indicatore": "Modifiche non salvate"
     },
@@ -211,9 +212,9 @@
         "home": "Torna alla pagina iniziale.",
         "menu": "Apre o chiude il menu a sinistra.",
         "assistente": "Apre o chiude l'assistente, se è attivo.",
-        "scheda_successiva": "Passa alla scheda successiva. Funziona anche mentre scrivi in un campo. Con un pannello aperto non fa niente.",
+        "scheda_successiva": "Passa alla scheda successiva. Funziona anche mentre scrivi in un campo, e con un pannello aperto: il pannello resta alla sua scheda e lo ritrovi quando ci torni. Con una finestra di conferma aperta non fa niente.",
         "scheda_precedente": "Passa alla scheda precedente.",
-        "chiudi_scheda": "Chiude la scheda che stai guardando. Se ci sono modifiche non salvate, prima te lo chiede. Con un pannello aperto non fa niente.",
+        "chiudi_scheda": "Chiude la scheda che stai guardando, con i suoi pannelli. Se ci sono modifiche non salvate, prima te lo chiede. Con una finestra di conferma aperta non fa niente.",
         "scambia_affiancate": "Con due schede affiancate, scambia quella di sinistra con quella di destra.",
         "chiudi_affiancata": "Chiude la scheda affiancata a destra.",
         "pulisci_filtri": "Toglie tutti i filtri della lista.",
@@ -292,6 +293,16 @@
         "superato": "Doppia freccia in su: c'è una versione più recente.",
         "piu_di_uno": "Più di uno."
       }
+    },
+    "riuso_credenziale": {
+      "titolo": "Questa email ha già un accesso",
+      "username": "Nome utente",
+      "vesti": "Accessi collegati alla credenziale",
+      "nessuna_veste": "Nessuno fra quelli che puoi vedere.",
+      "veste_attiva": "attiva",
+      "veste_spenta": "spenta",
+      "conferma": "Usa questo accesso",
+      "sparita": "La credenziale di questa email non esiste più: riprova."
     }
   },
   "strumenti": {
@@ -858,7 +869,7 @@
     "disattiva_confirm_msg": "{email} non potrà più accedere al portale per questo soggetto. I token di attivazione pendenti verranno invalidati. L'accesso potrà essere ripristinato con un nuovo invito.",
     "invito_inviato": "Invito portale inviato",
     "invito_reinviato": "Invito portale reinviato",
-    "invito_errore": "Errore durante l'invio dell'invito",
+    "riuso_spiegazione": "Confermando, il referente userà questo accesso: nome utente e password restano quelli di oggi, e l'invito gli servirà solo ad attivare l'accesso al portale. Se non è la stessa persona, annulla e correggi l'email.",
     "invito_confermato": "Invito inviato a {email}",
     "invito_pending_info": "Invito inviato, in attesa di attivazione. Il link scadrà automaticamente.",
     "disattivato_ok": "Accesso portale disattivato",
@@ -1746,6 +1757,8 @@
       "ut_reset_confirm": "Togliere i parametri propri dell'utility {codice}? Tornano quelli dell'azienda e di sistema; l'utility resta gestita.",
       "ut_reset_done": "Parametri dell'utility tolti: valgono quelli dell'azienda e di sistema.",
       "ut_col_stato": "Stato",
+      "ut_col_aperta_iscrizione": "Aperta all'iscrizione",
+      "ut_col_aperta_iscrizione_hint": "Chi si iscrive da sé dalla porta dell'azienda può scegliere questa utility. Un'utility che chiede il PDP non si può aprire.",
       "ut_stato_gestita": "Gestita",
       "ut_stato_non_gestita": "Non gestita",
       "ut_col_descrizione": "Utility",
@@ -1960,15 +1973,8 @@
       "dettaglio_context_vuoto": "Nessun contesto registrato"
     },
     "col_codice_reparto": "Codice",
-    "riuso_titolo": "Questa email ha già un accesso",
-    "riuso_username": "Nome utente",
     "riuso_vesti": "Accessi collegati alla credenziale",
-    "riuso_nessuna_veste": "Nessuno: la credenziale non ha altre vesti.",
-    "riuso_veste_attiva": "attiva",
-    "riuso_veste_spenta": "spenta",
-    "riuso_conferma": "Usa questo accesso",
     "riuso_spiegazione": "Confermando, l'operatore userà questo accesso: nome utente e password restano quelli di oggi. Se non è la stessa persona, annulla e correggi l'email.",
-    "riuso_credenziale_sparita": "La credenziale di questa email non esiste più: salva di nuovo.",
     "secondo_fattore": {
       "titolo": "Secondo fattore",
       "stato": {
@@ -6588,6 +6594,13 @@
       "cambio_natura_indirizzi_ruolo": "Indirizzi del ruolo {ruolo}",
       "cambio_natura_indirizzo_o_ripiego": "{tipo}, oppure {ripiego}",
       "elimina_dati_societari": "Elimina i dati societari",
+      "da_verificare": "Da verificare",
+      "da_verificare_avviso": "Il soggetto è nato da un'iscrizione dal portale e non è ancora verificato: controllane i dati. Finché resta da verificare, le sue fatture e ricevute non si emettono.",
+      "verifica": "Verifica",
+      "verifica_conferma": "Confermi di aver controllato i dati del soggetto? Le sue fatture potranno essere emesse.",
+      "verifica_proposta": "{nome} è nato da un'iscrizione e non è ancora verificato. Hai controllato i suoi dati? Verificarlo ora sblocca le sue fatture.",
+      "verificato": "Soggetto verificato",
+      "stato_id_fiscale": "Stato dell'identificativo fiscale",
       "elimina_dati_societari_conferma": "Eliminare i dati societari del soggetto (forma giuridica, REA, capitale, fatturazione elettronica)? Restano nello storico, ma il soggetto non li avrà più.",
       "dati_societari_eliminati": "Dati societari eliminati.",
       "dati_societari_non_previsti": "La natura scelta non prevede i dati societari: vanno eliminati prima del cambio.",
@@ -6865,5 +6878,19 @@
     "diritti": "Puoi usarlo, studiarlo, modificarlo e ridistribuirlo alle stesse condizioni. Chi lo offre in rete, anche modificato, deve rendere disponibile il codice sorgente a chi lo usa.",
     "codice_sorgente": "Codice sorgente",
     "testo_licenza": "Testo della licenza"
+  },
+  "iscrizione": {
+    "titolo": "Iscriviti",
+    "intro": "Compila i tuoi dati: ti manderemo un'email con il link per completare l'iscrizione.",
+    "utility": "Servizio",
+    "referente": "Referente",
+    "invia": "Invia la domanda",
+    "chiusa": "Questa azienda non accetta iscrizioni online.",
+    "campi_mancanti": "Completa i campi obbligatori evidenziati.",
+    "activation_welcome": "Ci sei quasi: scegli la password con cui accederai.",
+    "activate_btn": "Completa l'iscrizione",
+    "activation_cross_welcome": "Ci sei quasi: accederai con la password che usi già.",
+    "activate_cross_btn": "Completa l'iscrizione",
+    "activation_token_invalid": "Il link non è valido o è scaduto. Puoi fare di nuovo la domanda d'iscrizione."
   }
 }

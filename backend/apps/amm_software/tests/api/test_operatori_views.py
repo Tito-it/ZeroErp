@@ -388,7 +388,7 @@ class TestOperatoriDisabilitaView(TestCase):
 # (`core/tests/db/test_login_credenziale_db`, consenso in due tempi).
 class TestCredenzialePerEmailView(TestCase):
 
-    @patch("apps.amm_software.services.amm_software_service.AmmSoftwareRepository", autospec=True)
+    @patch("apps.amm_software.services.amm_software_service.AuthRepository", autospec=True)
     def test_credenziale_per_email_trovata(self, MockRepo: MagicMock) -> None:
         """Scopo: la credenziale arriva intera, e l'email passa com'e' (ripulita) al DB."""
         credenziale = {
@@ -405,7 +405,7 @@ class TestCredenzialePerEmailView(TestCase):
         self.assertEqual(json.loads(response.content)["data"], {"credenziale": credenziale})
         MockRepo.return_value.get_credenziale_per_email.assert_called_once_with("Mario.Rossi@example.com")
 
-    @patch("apps.amm_software.services.amm_software_service.AmmSoftwareRepository", autospec=True)
+    @patch("apps.amm_software.services.amm_software_service.AuthRepository", autospec=True)
     def test_credenziale_per_email_assente(self, MockRepo: MagicMock) -> None:
         """Scopo: email senza credenziale (o vuota) -> `credenziale` null, non un errore."""
         MockRepo.return_value.get_credenziale_per_email.return_value = None

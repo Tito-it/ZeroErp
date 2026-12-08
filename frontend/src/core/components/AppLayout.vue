@@ -10,7 +10,7 @@
 //    nulla. Ora: mobile → l'hamburger apre il drawer ESPANSO; tablet → il rail
 //    inline resta la scorciatoia e il suo pulsante «espandi» apre lo stesso
 //    drawer; desktop → nessun drawer, la sidebar si espande inline.
-import { ref, computed, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Drawer from 'primevue/drawer'
 import AppSidebar from './AppSidebar.vue'
@@ -27,12 +27,17 @@ import { useConfirmCloseTab } from '../composables/useConfirmCloseTab'
 import { contenitoreScheda, dimenticaContenitori, nomeContenitore, NOME_SENZA_SCHEDA } from '../scheda'
 import { SHORTCUTS, BREAKPOINTS } from '../constants'
 import { cambiaSezione, livelloInPrimoPiano } from '../utils/sezioniInterne'
+import { registraConfermaUscita } from '../confermaUscita'
 
 const ui = useUiStore()
 const tabs = useTabsStore()
 const router = useRouter()
 const route = useRoute()
-const { closeTab } = useConfirmCloseTab()
+const { closeTab, chiediUscita } = useConfirmCloseTab()
+// Prima di lasciare una scheda con modifiche non salvate il guard chiede: la
+// conferma la mostra il layout, il guard non ha un componente
+// (`core/confermaUscita.js`).
+onUnmounted(registraConfermaUscita(chiediUscita))
 
 // Drawer di navigazione espanso (mobile + tablet, vedi intestazione).
 const menuDrawerOpen = ref(false)
@@ -88,6 +93,33 @@ function sezione(verso) {
   const { contenitore } = livelloInPrimoPiano(document, { pagina: () => pannelloPrincipale.value })
   cambiaSezione(contenitore, verso)
 }
+
+// ⭐ DOVE COMINCIA IL VELO DEI DRAWER (D16 di brief-fe-content-tab-piu-schede-
+//    stessa-pagina, Tid 2026-12-07): sotto topbar e barra delle schede, che
+//    restano cliccabili col drawer aperto. L'altezza di quelle due barre non
+//    e' fissa (la barra delle schede non c'e' senza schede, su mobile e' una
+//    tendina, la topbar va a capo): si misura dove comincia il contenuto.
+//    `main` e' l'ultimo figlio di una colonna alta quanto la finestra: ogni
+//    cambio d'altezza di cio' che gli sta sopra gli cambia l'altezza, e
+//    l'osservatore se ne accorge. Fuori dal layout la variabile non c'e', e il
+//    velo copre tutto (`AppDrawer`).
+const contenuto = ref(null)
+const INIZIO_DRAWER = '--app-drawer-inizio'
+let osservatore = null
+function misuraInizioDrawer() {
+  const top = contenuto.value?.getBoundingClientRect().top ?? 0
+  document.documentElement.style.setProperty(INIZIO_DRAWER, `${Math.max(0, Math.round(top))}px`)
+}
+onMounted(() => {
+  misuraInizioDrawer()
+  if (typeof ResizeObserver === 'undefined' || !contenuto.value) return
+  osservatore = new ResizeObserver(misuraInizioDrawer)
+  osservatore.observe(contenuto.value)
+})
+onUnmounted(() => {
+  osservatore?.disconnect()
+  document.documentElement.style.removeProperty(INIZIO_DRAWER)
+})
 
 // Chiude lo split automaticamente se la finestra scende sotto la soglia desktop
 watch(() => ui.windowWidth, (w) => {
@@ -209,7 +241,7 @@ function onDrawerNavigate() {
            qui sopra e la voce del menu utente in topbar. -->
       <GuidaRapidaDialog />
       <ContentTabs />
-      <main class="app-content" :class="{ 'split-active': tabs.isSplit }">
+      <main ref="contenuto" class="app-content" :class="{ 'split-active': tabs.isSplit }">
         <!-- Pannello primario (sempre presente) -->
         <div ref="pannelloPrincipale" class="app-content-panel primary">
           <AppBreadcrumb />

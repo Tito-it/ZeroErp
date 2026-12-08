@@ -5,7 +5,7 @@
 import { reactive, ref, computed, watch } from 'vue'
 import { useLookup } from '../../core/composables/useLookup'
 import { useFetchVersion } from '../../core/composables/useFetchVersion'
-import { lookupTipiSoggettoDettaglio, lookupTipiIndirizzoNatura } from '../../core/apiCore'
+import { useFonteLetture } from './fonteLetture'
 
 // Il sesso che il form PROPONE a video a un privato in creazione: una proposta
 // visibile, mai un default scritto senza che nessuno l'abbia visto.
@@ -32,6 +32,10 @@ export function useSoggettoForm(options = {}) {
     // Comuni PF/PG
     codice_fiscale: '',
     partita_iva: '',
+    // Lo stato dell'identificativo fiscale (B8 di brief-db-accessi-area-clienti):
+    // dice a quale paese appartengono CF e P.IVA. Si corregge con loro, nella
+    // stessa finestra (`non_editable_fields`), e per la stessa ragione.
+    stato_id: null,
     // Regime fiscale della controparte (I0/D8, 2026-08-29): saliti da
     // `anagrafiche.clienti`, che li teneva su una riga PER FORNITURA — lo stesso
     // soggetto poteva dichiarare valori opposti per gas e acqua. Un ente E' o
@@ -43,8 +47,14 @@ export function useSoggettoForm(options = {}) {
     cliente_pa: 'N'
   })
 
+  // Le letture dalla fonte di chi ospita il form (BB `fonteLetture`): le API
+  // dell'operatore, o il modulo della pagina d'iscrizione.
+  const fonte = useFonteLetture()
   // Lookup tipi soggetto dettaglio
-  const tipiSoggetto = useLookup(lookupTipiSoggettoDettaglio, { immediate: true })
+  const tipiSoggetto = useLookup(() => fonte.lookupTipiSoggettoDettaglio(), { immediate: true })
+  // Gli stati, con `proposto` (parametro STATO_PROPOSTO_ISO2, dal DB): la
+  // preselezione in creazione la fa il drawer, PRIMA della sua fotografia.
+  const statiLookup = useLookup(() => fonte.lookupStati())
 
   // Tipo corrente selezionato (con safe access)
   const tipoCorrente = computed(() =>
@@ -122,7 +132,7 @@ export function useSoggettoForm(options = {}) {
     }
     let righe
     try {
-      const res = await lookupTipiIndirizzoNatura(id)
+      const res = await fonte.lookupTipiIndirizzoNatura(id)
       righe = res.data.data.results
     } catch {
       righe = []
@@ -161,6 +171,7 @@ export function useSoggettoForm(options = {}) {
     form.ragione_sociale = ''
     form.codice_fiscale = ''
     form.partita_iva = ''
+    form.stato_id = null
     form.split_payment = 'N'
     form.cliente_pa = 'N'
     // La lettura in volo del tipo di prima non arriva dopo il reset.
@@ -171,6 +182,7 @@ export function useSoggettoForm(options = {}) {
   return {
     form,
     tipiSoggetto,
+    statiLookup,
     tipoCorrente,
     isPF,
     showPartitaIva,

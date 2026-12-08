@@ -44,7 +44,7 @@ sezione «Invito e attivazione di una veste»).
    → risorsa umana riaperta se chiusa (attivo=true, valido_al=NULL,
      valido_dal intatto), nella transazione del token (D-3)
    → token: INVITO_OPERATORE se la credenziale non ha una password vera,
-     ATTIVAZIONE_OPERATORE_CROSS se ce l'ha (72 ore, meta con identita_id)
+     ATTIVAZIONE_OPERATORE_CROSS se ce l'ha (72 ore, la veste nella colonna identita_id)
    → email con link {FRONTEND_URL}/attivazione/{token}
    → invito_inviato_at sulla veste (solo se l'email e' partita)
    → Response: { inviato, email: "m***@azienda.it", is_cross }
@@ -54,7 +54,8 @@ sezione «Invito e attivazione di una veste»).
    |
 4. POST /auth/attivazione/ { token [, new_password, new_password_confirm] }
    → (con password) validata PRIMA del consumo
-   → consumo + (password) + veste accesa, in una transazione
+   → anagrafiche.fn_accetta_invito_veste (consumo + veste accesa) + (password),
+     in una transazione
    |
 5. Login con il nome utente (D-9) e la password
 ```
@@ -195,7 +196,8 @@ payload si **ignora**.
 1. `token` non vuoto
 2. Token valido di uno dei due tipi della porta — **validato senza consumare**
 3. utente del token esistente
-4. `identita_id` (la veste) nel meta del token (obbligatorio: un token senza non attiva niente)
+4. la veste del token, nella colonna `identita_id` (obbligatoria: un token senza non attiva niente; fino al
+   2026-12-07 la chiave `identita_id` del meta)
 5. (solo con password) `new_password` non vuota, `new_password == new_password_confirm`,
    poi i validators di `AUTH_PASSWORD_VALIDATORS`
 6. **Solo dopo**: il token viene consumato
@@ -208,11 +210,16 @@ salva la password digitata, e il login non la ripulisce (S-5, 2026-09-27).
 
 ### Azioni (atomiche)
 
-1. consumo del token
-2. (con password) `apply_new_password`: password + cambio obbligatorio spento
-   (della credenziale, D-7)
-3. **la veste si accende** (`AuthRepository.attiva_identita`, guard su
-   credenziale e porta); se non c'è più, tutto si annulla
+1. il verbo del DB `anagrafiche.fn_accetta_invito_veste` (`TokenService.accetta_invito_veste`):
+   **consuma il token e accende la veste** che il token porta, se è fra quelle della porta.
+   Credenziale e veste vengono dalle colonne del token, non dal chiamante; ogni rifiuto è del
+   DB (`E_TOKEN`: token non più valido, senza veste o di un'altra porta; `E_VESTE_REVOCATA`)
+2. (con password) `apply_new_password`, alla credenziale del token consumato: password +
+   cambio obbligatorio spento (della credenziale, D-7)
+
+Un rifiuto annulla tutto, consumo e password. ⚠️ Fino al 2026-12-07 (brief-db-accessi-area-clienti
+§5.15.16 punto 12) il BE consumava da sé (`consume`) e accendeva con `AuthRepository.attiva_identita`,
+ritirata.
 
 ### Output
 
@@ -236,7 +243,8 @@ con le tue credenziali esistenti.».
 | Codice | HTTP | Causa |
 | --- | --- | --- |
 | `E_ATTIVAZIONE` | 400 | Token assente, non valido, scaduto o gia' usato; utente inesistente; token senza veste; veste non più disponibile; password vuota, mismatch, troppo semplice |
-| `E_TOKEN` | 400 | Il token era valido alla verifica ma il consumo non riesce (es. consumato in parallelo) |
+| `E_TOKEN` | 400 | Il token era valido alla verifica ma il verbo lo rifiuta (consumato in parallelo, veste sparita o di un'altra porta), dal DB |
+| `E_VESTE_REVOCATA` | 409 | La veste del token è stata revocata fra l'invito e l'attivazione (guard della tabella) |
 
 ---
 
@@ -259,7 +267,8 @@ con le tue credenziali esistenti.».
 | --- | --- |
 | `script.fn_check_operatore_invitabile(auth_user_id)` | Invitabilità (veste spenta, finestra, email) |
 | `anagrafiche.fn_crea_operatore` | Creazione: credenziale riusata o nuova, veste spenta |
-| `config.token_monouso` | Token invito con scadenza 72h |
+| `config.token_monouso` | Token invito con scadenza 72h; la veste nella colonna `identita_id` |
+| `anagrafiche.fn_accetta_invito_veste` | Il link dell'invito: consuma il token e accende la sua veste |
 | `anagrafiche.identita_digitali.invito_inviato_at` | Timestamp ultimo invito |
 | `anagrafiche.identita_digitali.attivo` | La veste: spenta fino all'attivazione |
 
@@ -272,4 +281,4 @@ con le tue credenziali esistenti.».
 | `apps/anagrafiche/services/invito_operatore_service.py` | Parte dell'operatore: check del DB, veste da invitare |
 | `apps/amm_software/api/invito_views.py` | 2 endpoint admin (invita, reinvia) |
 | `apps/core/api/attivazione_view.py` | Le view pubbliche sulla porta OPERATORE |
-| `apps/core/db/auth_repository.py` | `find_identita_per_ruolo`, `auth_user_ha_password`, `attiva_identita`, `segna_invito_inviato` (verbo `anagrafiche.fn_segna_invito_inviato`) |
+| `apps/core/db/auth_repository.py` | `find_identita_per_ruolo`, `auth_user_ha_password`, `get_credenziale_per_email`, `segna_invito_inviato` (verbo `anagrafiche.fn_segna_invito_inviato`) |

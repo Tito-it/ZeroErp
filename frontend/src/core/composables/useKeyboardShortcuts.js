@@ -7,20 +7,25 @@
 //                 su Mac Option+W scrive «∑», e `key` non sarebbe mai 'w'
 //          neiCampi — agisce anche col fuoco in un campo (default no: la
 //                 scorciatoia non deve rubare la digitazione)
-//          soloPaginaLibera — non agisce con un drawer o un dialog aperti
+//          soloSenzaDialog — non agisce con un dialog davanti (uno sotto un drawer non conta)
 //        Il nome a video si compone dalla STESSA voce (`nomeTasto` di
 //        `core/utils/scorciatoie.js`): binding e tooltip non divergono.
-// ⭐ PAGINA LIBERA (Tid, 2026-11-29): i tasti delle schede fanno cio' che il
-//    mouse puo' fare. Con un drawer o un dialog aperti la barra delle schede
-//    e' coperta dalla maschera, e Alt+W chiuderebbe la scheda sotto un drawer
-//    con modifiche, saltando la sua conferma.
+// ⭐ I TASTI DELLE SCHEDE FANNO CIO' CHE PUO' FARE IL MOUSE (Tid, 2026-11-29).
+//    Con un dialog aperto la barra delle schede e' coperta dalla maschera:
+//    i tasti delle schede non agiscono.
+//    ⚠️ Fino al 2026-12-07 valeva anche col drawer aperto («pagina libera»).
+//    Da D16 (giro 4 di brief-fe-content-tab-piu-schede-stessa-pagina) il velo
+//    del drawer lascia scoperte topbar e barra delle schede: col mouse si
+//    cambia e si chiude la scheda, quindi anche coi tasti. Il drawer della
+//    scheda lasciata resta aperto, nascosto (`AppDrawer`); chiudere la scheda
+//    passa dalla conferma di `useConfirmCloseTab`, che conta le modifiche
+//    non salvate dei suoi drawer.
 // ⛔ Un tasto che il browser si riserva (Ctrl+Tab, Ctrl+W, Ctrl+Shift+W,
 //    Ctrl+T, Ctrl+N, Ctrl+PagGiu') NON arriva alla pagina: non si dichiara.
 //    Ctrl+W e Ctrl+Shift+W chiudevano la scheda e la finestra del BROWSER,
 //    cioe' l'app intera, invece della scheda dell'app (fino al 2026-11-29).
 import { onMounted, onUnmounted } from 'vue'
-import { dialogAperto } from '../utils/escapeSoloInCima'
-import { drawerAperti } from './useDrawerInCima'
+import { dialogDavanti } from '../utils/escapeSoloInCima'
 
 // Scopo: l'evento e' la combinazione della voce? Modificatori esatti: Alt+W
 //        non scatta con Ctrl+Alt+W (AltGr su Windows), Ctrl+K non con Ctrl+Shift+K.
@@ -38,12 +43,12 @@ export function inUnCampo(target) {
   return target.isContentEditable === true
 }
 
-// Scopo: la voce puo' agire su questo evento, adesso? `coperta` dice se un
-//        drawer o un dialog coprono la pagina (iniettabile nei test).
-export function agisce(voce, e, coperta = () => dialogAperto() || drawerAperti() > 0) {
+// Scopo: la voce puo' agire su questo evento, adesso? `sottoDialog` dice se
+//        un dialog copre la pagina (iniettabile nei test).
+export function agisce(voce, e, sottoDialog = () => dialogDavanti()) {
   if (!corrisponde(voce, e)) return false
   if (!voce.neiCampi && inUnCampo(e.target)) return false
-  if (voce.soloPaginaLibera && coperta()) return false
+  if (voce.soloSenzaDialog && sottoDialog()) return false
   return true
 }
 

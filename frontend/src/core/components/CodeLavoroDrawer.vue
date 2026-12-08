@@ -177,8 +177,9 @@ watch(() => props.visible, (v) => { if (v) load() })
 //    (il router e `navigation.js`) e una terza copia qui si sfilerebbe in
 //    silenzio il giorno che cambia — un `push` verso un indirizzo che non
 //    esiste più non solleva, porta alla pagina «non trovato».
-// ⚠️ Il drawer va chiuso a mano: la chiusura globale scatta sul cambio di
-//    PATH, e da questa vista il path è lo stesso — cambia solo la query.
+// ⚠️ Il drawer va chiuso a mano: la chiusura globale scatta quando si va in
+//    un'altra PAGINA (`router/navigazioneDrawer.js`), e da questa vista il path
+//    è lo stesso — cambia solo la query.
 function apriCoda(tab) {
   onClose()
   router.push({ name: 'strumenti-code-lavoro', query: { tab } })

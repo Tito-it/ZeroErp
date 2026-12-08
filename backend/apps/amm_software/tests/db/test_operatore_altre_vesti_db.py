@@ -142,16 +142,31 @@ class OperatoreAltreVestiDbTests(TestCase):
                 #    accessi-area-clienti): senza un nuovo invito l'attivazione
                 #    si ferma. Il nuovo invito toglie il segno (lo fa
                 #    `InvitoVeste.emetti`, qui il suo verbo).
+                #    Il link passa dal verbo `fn_accetta_invito_veste` (dal
+                #    2026-12-07, §5.15.16 punto 12): un token della veste
+                #    revocata non la accende.
+                tokens = TokenService()
+                fermato = tokens.create(
+                    tipo=PORTA_OPERATORE.token_invito, auth_user_id=uid, scadenza_ore=1,
+                    identita_id=operatore,
+                )
                 with self.assertRaises(DatabaseError), transaction.atomic():
-                    AuthRepository().attiva_identita(
-                        operatore, auth_user_id=uid, ruoli_applicativi=PORTA_OPERATORE.ruoli,
+                    tokens.accetta_invito_veste(
+                        fermato, PORTA_OPERATORE.token_tipi, PORTA_OPERATORE.ruoli, None,
                     )
                 self.assertTrue(AuthRepository().togli_revoca_veste(operatore))
 
                 # L'attivazione della persona accende la veste.
-                self.assertTrue(AuthRepository().attiva_identita(
-                    operatore, auth_user_id=uid, ruoli_applicativi=PORTA_OPERATORE.ruoli,
-                ))
+                link = tokens.create(
+                    tipo=PORTA_OPERATORE.token_invito, auth_user_id=uid, scadenza_ore=1,
+                    identita_id=operatore,
+                )
+                self.assertEqual(
+                    tokens.accetta_invito_veste(
+                        link, PORTA_OPERATORE.token_tipi, PORTA_OPERATORE.ruoli, None,
+                    )[:2],
+                    (uid, operatore),
+                )
                 self.assertEqual(self._veste(cur, operatore), ("OPERATORE", True))
                 self.assertEqual(self._veste(cur, cliente), ("CLIENTE", True))
                 raise Annulla

@@ -34,7 +34,7 @@ from typing import Any
 
 from django.conf import settings
 from django.contrib.auth.models import User
-from django.db import transaction
+from django.db import DatabaseError, transaction
 
 from apps.core.db.auth_repository import AuthRepository
 from apps.core.db.porte_repository import PorteRepository
@@ -46,9 +46,9 @@ from apps.core.services.auth_constants import (
 )
 from apps.core.services.auth_helpers import (
     apply_new_password,
-    extract_identita_id_from_token_meta,
     valida_nuova_password,
 )
+from apps.core.services.db_error_fields import db_error_code
 from apps.core.services.email_service import EmailDispatchService
 from apps.core.services.error_manager import ErrorManager
 from apps.core.services.permissions_cache import invalidate_user
@@ -265,11 +265,13 @@ class InvitoVeste:
                 tipo=porta.token_cross if is_cross else porta.token_invito,
                 auth_user_id=auth_user_id,
                 scadenza_ore=porta.scadenza_ore,
+                # ⭐ La veste in colonna, non nel meta (dal 2026-12-07,
+                #    brief-db-accessi-area-clienti §5.15.16 punto 13).
+                identita_id=identita_id,
                 meta={
                     **(meta or {}),
                     "invitato_da_user_id": invitato_da_user_id,
                     "ruolo_applicativo": ruolo_applicativo,
-                    "identita_id": identita_id,
                 },
             )
         return EmissioneInvito(token=token, is_cross=is_cross)
@@ -367,20 +369,23 @@ class InvitoVeste:
         return True
 
 
-# Scopo: Un token della porta risolto senza consumarlo: credenziale, meta e
-# tipo (cioe' il flusso). None se non vale per nessuno dei due tipi. I due
-# tipi sono esclusivi: lo stesso hash esiste una volta sola.
+# Scopo: Un token della porta risolto senza consumarlo: credenziale, veste
+# (la colonna `identita_id`, None se il token non ne porta) e tipo (cioe' il
+# flusso). None se non vale per nessuno dei due tipi. I due tipi sono
+# esclusivi: lo stesso hash esiste una volta sola.
+# ⚠️ Fino al 2026-12-07 rendeva il meta, e la veste se ne estraeva
+#    (`extract_identita_id_from_token_meta`, ritirata).
 def risolvi_token(
     porta: PortaInvito,
     token: str,
     token_service: TokenService | None = None,
-) -> tuple[int, dict[str, Any], str] | None:
+) -> tuple[int, int | None, str] | None:
     svc = token_service or TokenService()
     for tipo in porta.token_tipi:
-        risolto = svc.validate(token, tipo)
+        risolto = svc.validate_veste(token, tipo)
         if risolto is not None:
-            auth_user_id, meta = risolto
-            return auth_user_id, meta, tipo
+            auth_user_id, identita_id = risolto
+            return auth_user_id, identita_id, tipo
     return None
 
 
@@ -409,12 +414,36 @@ class EsitoAttivazione:
     is_cross: bool
 
 
+# Scopo: La riga di sicurezza di un'attivazione rifiutata DOPO la lettura del
+# token: chi ha letto il link (`user_id`), la veste e il tipo letti, e il
+# motivo (il codice del verbo, o la credenziale diversa). Il rollback annulla
+# consumo e password; la riga resta.
+# ⭐ C'era fino al 2026-12-07 sul rowcount 0 di `attiva_identita`; tornata il
+#    2026-12-08 sul rifiuto del verbo `fn_accetta_invito_veste`.
+def _log_attivazione_fallita(
+    porta: PortaInvito, user_id: int, identita_id: int | None, token_type: str, motivo: str,
+) -> None:
+    logger.warning(
+        "security.attivazione_veste_fallita porta=%s user_id=%s identita_id=%s "
+        "token_type=%s motivo=%s — rollback",
+        porta.nome, user_id, identita_id, token_type, motivo,
+    )
+
+
 # Scopo: Attiva la veste di un invito: consuma il token e ACCENDE la veste
-# nella stessa transazione; nel flusso INVITO la persona sceglie anche la
-# password (validata PRIMA di consumare: una password rifiutata non brucia il
-# link). Senza password da scegliere (`richiede_password`) una password nel
-# payload si IGNORA: non si sovrascrive quella che la persona usa gia'.
-# ⛔ `identita_id` nel meta e' obbligatorio: un token senza non appartiene a
+# nella stessa transazione, col verbo del DB `anagrafiche.fn_accetta_invito_veste`
+# (`TokenService.accetta_invito_veste`); nel flusso INVITO la persona sceglie
+# anche la password, nella stessa transazione e validata PRIMA (una password
+# rifiutata non brucia il link). Senza password da scegliere
+# (`richiede_password`) una password nel payload si IGNORA: non si sovrascrive
+# quella che la persona usa gia'.
+# ⭐ Dal 2026-12-07 (brief-db-accessi-area-clienti §5.15.16 punto 12): fino ad
+#    allora `consume` + `AuthRepository.attiva_identita` (ritirata). La lettura
+#    senza consumo resta: decide se chiedere la password e la fa validare
+#    prima. Il rifiuto della corsa (token consumato fra lettura e verbo, veste
+#    sparita o di un'altra porta) e' del verbo: `E_TOKEN`; una veste revocata
+#    `E_VESTE_REVOCATA`. Tutti annullano consumo e password insieme.
+# ⛔ La veste del token e' obbligatoria: un token senza non appartiene a
 # nessuna veste, e accendere «qualcosa» della credenziale non e' un'opzione.
 def attiva_veste(
     porta: PortaInvito,
@@ -440,13 +469,12 @@ def attiva_veste(
         message="Token non valido, scaduto o gia' utilizzato.",
     )
     assert risolto is not None
-    auth_user_id, meta, token_type = risolto
+    auth_user_id, identita_id, token_type = risolto
 
     user = User.objects.filter(id=auth_user_id).first()
     ErrorManager.require(user is not None, code=codice, message="Utente non trovato.")
     assert user is not None
 
-    identita_id = extract_identita_id_from_token_meta(meta)
     ErrorManager.require(
         identita_id is not None,
         code=codice,
@@ -455,35 +483,43 @@ def attiva_veste(
             "Richiedere un nuovo invito dall'amministratore."
         ),
     )
-    assert identita_id is not None
 
     is_cross = not richiede_password(porta, token_type, auth_user_id, repo)
     if not is_cross:
         valida_nuova_password(new_password, new_password_confirm, user=user, code=codice)
 
     with transaction.atomic():
-        svc.consume(token, token_type, ip=ip)
+        # Credenziale, veste e tipo li rende il verbo, dalle colonne del token:
+        # da qui in giu' valgono i suoi.
+        letto = auth_user_id
+        try:
+            auth_user_id, identita_id, token_type = svc.accetta_invito_veste(
+                token, porta.token_tipi, porta.ruoli, ip,
+            )
+        except DatabaseError as exc:
+            # ⭐ Il rifiuto e' del verbo, la traccia di sicurezza resta qui:
+            #    un link letto valido e rifiutato al consumo e' una corsa o
+            #    una veste sparita/revocata. L'errore risale com'e'.
+            _log_attivazione_fallita(
+                porta, letto, identita_id, token_type, db_error_code(exc) or "?",
+            )
+            raise
+        # ⛔ La password va alla credenziale del token consumato, e a nessun
+        #    altro: lo stesso hash e' una riga sola, quindi e' quella letta
+        #    prima. Se non lo fosse, si annulla tutto.
+        if auth_user_id != letto:
+            _log_attivazione_fallita(
+                porta, letto, identita_id, token_type,
+                f"credenziale del verbo {auth_user_id}",
+            )
+        ErrorManager.require(
+            auth_user_id == letto,
+            code=codice,
+            message="Token non valido, scaduto o gia' utilizzato.",
+        )
         if not is_cross:
             # Primo accesso: nessuna sessione da chiudere.
             apply_new_password(user, new_password, blacklist_tokens=False, auth_repo=repo)
-        # Rowcount 0 = veste rimossa fra invito e consumo, o token che non le
-        # appartiene: sollevare annulla consumo e password insieme.
-        if not repo.attiva_identita(
-            identita_id, auth_user_id=auth_user_id, ruoli_applicativi=porta.ruoli
-        ):
-            logger.warning(
-                "security.attivazione_veste_fallita porta=%s user_id=%s identita_id=%s "
-                "— veste non trovata per la credenziale e la porta, rollback",
-                porta.nome, auth_user_id, identita_id,
-            )
-            ErrorManager.require(
-                False,
-                code=codice,
-                message=(
-                    "Accesso non piu' disponibile. "
-                    "Contattare l'amministratore per un nuovo invito."
-                ),
-            )
 
     logger.info(
         "security.veste_attivata porta=%s user_id=%s identita_id=%s token_type=%s",

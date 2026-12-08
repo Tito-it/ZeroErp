@@ -30,10 +30,13 @@
 //  16) `#footer-azioni` aggiunge pulsanti accanto ad Annulla/Salva, che restano del guscio
 //  17) ⭐ esce solo il drawer in cima: sotto un drawer aperto ESC/X non fanno niente
 //  18) ⭐ la X dice il suo tasto (etichetta + aria-label) e passa dalla conferma d'uscita
+//  19) ⭐ la vista disattivata dal KeepAlive NASCONDE il drawer senza chiuderlo; al
+//      ritorno ricompare col suo contenuto (giro 4, D4)
+//  20) il velo comincia sotto topbar e barra delle schede (`--app-drawer-inizio`, D16)
 // ------------------------------------------------------------
 
 import { describe, it, expect, beforeEach } from 'vitest'
-import { defineComponent, h, ref } from 'vue'
+import { KeepAlive, defineComponent, h, ref } from 'vue'
 import { setActivePinia, createPinia } from 'pinia'
 
 import AppDrawer from './AppDrawer.vue'
@@ -43,18 +46,19 @@ import { monta } from '../../../test/montaggio'
 
 const DrawerFinto = defineComponent({
   name: 'DrawerFinto',
-  props: ['visible', 'dismissable', 'position'],
+  props: ['visible', 'dismissable', 'position', 'pt'],
   emits: ['update:visible', 'after-show'],
   setup(props, { slots, attrs, emit }) {
     // Lo slot `closebutton` riceve la callback di uscita, come in PrimeVue
     // (`hide()` emette `update:visible` false).
     return () =>
-      h('div', { class: 'drawer-finto', style: attrs.style }, [
+      // Il velo di PrimeVue riceve `pt.mask`: qui lo rende un contenitore.
+      h('div', { class: 'velo-finto', style: props.pt?.mask?.style }, [h('div', { class: 'drawer-finto', style: attrs.style }, [
         h('nav', slots.closebutton?.({ closeCallback: () => emit('update:visible', false) })),
         h('header', slots.header?.()),
         h('main', slots.default?.()),
         slots.footer ? h('footer', slots.footer()) : null,
-      ])
+      ])])
   },
 })
 
@@ -258,6 +262,56 @@ describe('AppDrawer', () => {
     await x.trigger('click')
     expect(uscite).toBe(1)
     expect(w.emitted('update:visible')).toBeUndefined()
+    w.unmount()
+  })
+  it('19) la vista disattivata dal KeepAlive nasconde il drawer senza chiuderlo', async () => {
+    // 🔴 Il difetto che previene: il contenuto teleportato non segue la vista
+    //    disattivata (Vue 3.5) e restava davanti alla scheda nuova; fino al
+    //    giro 4 lo si chiudeva, e il lavoro in corso si perdeva.
+    let chiusure = 0
+    const Pagina = defineComponent({
+      name: 'PaginaConDrawer',
+      setup: () => () => h(
+        AppDrawer,
+        { visible: true, title: 'Canale', 'onUpdate:visible': () => { chiusure++ } },
+        { default: () => h('p', { class: 'contenuto' }, 'campi') },
+      ),
+    })
+    const Altra = defineComponent({ name: 'AltraPagina', setup: () => () => h('p', 'altra') })
+    const aVideo = ref('pagina')
+    const Host = defineComponent({
+      setup: () => () => h(KeepAlive, null, [aVideo.value === 'pagina' ? h(Pagina) : h(Altra)]),
+    })
+    const w = monta(Host, {}, { global: { stubs: { Drawer: DrawerFinto } } })
+    await aperto(w)
+    // ⚠️ Qui il drawer non e' teleportato: il KeepAlive lo sposta nel suo
+    //    contenitore nascosto insieme alla vista. Si tiene il riferimento
+    //    all'elemento, che resta vivo, e se ne legge lo stile.
+    const velo = w.findComponent(DrawerFinto).element
+    const guscio = w.findComponent(AppDrawer).vm
+    expect(velo.style.display).not.toBe('none')
+    expect(velo.querySelector('.contenuto')).not.toBeNull()
+
+    aVideo.value = 'altra'
+    await w.vm.$nextTick()
+    // Nascosto, non chiuso: il contenuto resta montato, nessuna uscita.
+    expect(velo.style.display).toBe('none')
+    expect(velo.querySelector('.contenuto')).not.toBeNull()
+    expect(guscio.$.isUnmounted).toBe(false)
+    expect(chiusure).toBe(0)
+
+    aVideo.value = 'pagina'
+    await w.vm.$nextTick()
+    expect(velo.style.display).not.toBe('none')
+    expect(w.find('.contenuto').exists()).toBe(true)
+    w.unmount()
+  })
+
+  it('20) il velo comincia sotto topbar e barra delle schede', () => {
+    const w = montaDrawer()
+    const stile = w.findComponent(DrawerFinto).props('pt').mask.style
+    expect(stile.top).toBe('var(--app-drawer-inizio, 0px)')
+    expect(stile.bottom).toBe('0')
     w.unmount()
   })
 })

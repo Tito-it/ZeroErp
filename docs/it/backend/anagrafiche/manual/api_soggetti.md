@@ -62,6 +62,7 @@ Restituisce l'elenco paginato dei soggetti con ricerca full-text e filtro per ti
         "cognome": "Rossi",
         "nome": "Mario",
         "ragione_sociale": null,
+        "da_verificare": false,
         "tipo_descrizione": "Privato",
         "tipo_soggetto_dettaglio_id": 1,
         "natura_soggetto": "PF",
@@ -109,7 +110,7 @@ i tipi indirizzo obbligatori non compilati, secondo la matrice indirizzi del tip
 | `ragione_sociale` | string | Si (PG) | Ragione sociale della persona giuridica |
 | `codice_fiscale` | string | Si (PF), facoltativo (PG) | Codice fiscale — validato per congruenza (PF) |
 | `partita_iva` | string | No | Partita IVA — anche per la ditta individuale (PF), dove la pretende il DB |
-| `stato_iso2` | string | No | Codice ISO2 dello stato (default: `IT`) |
+| `stato_iso2` | string | No | Codice ISO2 dello stato dell'identificativo fiscale. Assente o `null` = lo stato proposto dal DB (parametro `STATO_PROPOSTO_ISO2`); il form lo preseleziona a video dal lookup degli stati (`proposto`) |
 | `data_nascita` | string (ISO) | No | Data di nascita (PF), formato `YYYY-MM-DD` |
 | `sesso` | string | Secondo il tipo | `M`, `F` o `X` («serve, ma non si puo' stabilire»); vuoto = non indicato. **Nessun default**: quando serve lo dice `sesso_policy` del tipo (vedi sotto) |
 | `auto_clone` | bool | No | Clona indirizzo per tipi obbligatori mancanti (default: `true`) |
@@ -264,6 +265,10 @@ scope emittente dell'operatore.
     "ragione_sociale_completa": "Rossi Mario",
     "codice_fiscale": "RSSMRA80A01H501Z",
     "partita_iva": null,
+    "stato_id": 1,
+    "stato_iso2": "IT",
+    "stato_descrizione": "Italia",
+    "da_verificare": false,
     "cognome": "Rossi",
     "nome": "Mario",
     "ragione_sociale": null,
@@ -306,13 +311,25 @@ scope emittente dell'operatore.
     "dati_societari": null,
     "conti_bancari": [],
     "titoli_iva": [],
-    "non_editable_fields": ["codice_fiscale"]
+    "non_editable_fields": ["codice_fiscale"],
+    "can_correggere_id_fiscale": true,
+    "can_correggere_id_fiscale_reason": null,
+    "can_correggere_id_fiscale_reason_key": null,
+    "can_correggere_id_fiscale_dettaglio": null,
+    "can_verifica_soggetto": true,
+    "can_verifica_soggetto_reason": null,
+    "can_verifica_soggetto_reason_key": null,
+    "can_verifica_soggetto_dettaglio": null
   },
   "meta": { "request_id": "..." }
 }
 ```
 
-Il dettaglio non porta `codice` ne' `stato_iso2`. `conti_bancari` ha la forma
+Il dettaglio non porta `codice`. Lo stato dell'identificativo fiscale c'è dal
+2026-12-08 (`stato_id`, `stato_iso2`, `stato_descrizione`: B8 di
+brief-db-accessi-area-clienti), come il segno `da_verificare` (anche nella lista
+di §1): il soggetto è nato da un'iscrizione dal portale e nessuno l'ha ancora
+verificato (§15); le sue fatture non si emettono. `conti_bancari` ha la forma
 dei legami soggetto-conto (`id`, `conto_bancario_id`, `uso`, `predefinito`,
 `valido_dal`, `valido_al`, `intestazione_dichiarata`, `verificato`, `bloccato` e i
 dati del conto); `titoli_iva` la forma della lista titoli IVA
@@ -324,7 +341,9 @@ dati del conto); `titoli_iva` la forma della lista titoli IVA
 | Campo | Tipo | Descrizione |
 | --- | --- | --- |
 | `tipi_modificabili_ids` | int[] | ID dei `tipi_soggetto_dettaglio` ammessi in edit per questo soggetto (stessa natura del corrente). Il frontend filtra la dropdown con questa lista invece di ricostruire la regola `natura_soggetto`. |
-| `non_editable_fields` | string[] | Lista dei campi anagrafici NON modificabili nello stato corrente (es. `["codice_fiscale", "partita_iva"]` se valorizzati). Il frontend deriva `cfDisabled`/`pivaDisabled` da questa lista. Vuoto = niente bloccato. |
+| `non_editable_fields` | string[] | Lista dei campi anagrafici NON modificabili nello stato corrente (es. `["codice_fiscale", "partita_iva", "stato_id"]`), dal DB (`dbops.fn_non_editable_fields`). Il frontend spegne CF, P.IVA e stato da questa lista. Vuoto = niente bloccato. |
+| `can_correggere_id_fiscale` (+ `_reason`, `_reason_key`, `_dettaglio`) | bool + terna | La finestra di correzione dell'identificativo fiscale (dal 2026-12-08): il primo motivo di `anagrafiche.fn_check_correzione_id_fiscale` (`E_SOGGETTO_ID_FISCALE_DOCUMENTO_FISCALE`, `_ALTRA_AZIENDA`, `_GERARCHIA_CONTI`). È la **frase** che il form mostra sotto i tre campi spenti; **quali** campi sono spenti lo dice `non_editable_fields` (un campo vuoto si riempie anche a finestra chiusa, e senza il livello `TUTTO` i campi sono spenti senza un motivo qui). |
+| `can_verifica_soggetto` (+ `_reason`, `_reason_key`, `_dettaglio`) | bool + terna | «Verifica» (§15, dal 2026-12-08): il primo motivo di `anagrafiche.fn_check_verifica_soggetto` (`E_SOGGETTO_VERIFICA_FUORI_AZIENDA`: l'azienda di chi agisce non ha un conto del soggetto). Il livello `TUTTO` sul cliente la check non lo giudica: lo applica il verbo, e il frontend nasconde il gesto senza. Ha senso solo con `da_verificare` vero. |
 
 > **Nota**: questi campi sono backend-driven per evitare drift della
 > regola di immutabilita'/mutabilita' tra layer. Estendibili senza
@@ -363,6 +382,7 @@ Aggiorna uno o piu' campi del soggetto. Invia solo i campi da modificare.
 | `ragione_sociale` | string | Ragione sociale (PG) |
 | `codice_fiscale` | string | Codice fiscale |
 | `partita_iva` | string | Partita IVA |
+| `stato_id` | int | Lo stato dell'identificativo fiscale (dal 2026-12-08). Si corregge con CF e P.IVA, nella stessa finestra; `null` → 400 `E_ANAG_VALIDAZIONE` (la colonna è NOT NULL) |
 | `sesso` | string | `M`, `F`, `X`; vuoto = `NULL`. Lo giudica il guard secondo `sesso_policy` (vedi la creazione) |
 | `data_nascita`, `comune_nascita_id` | string (ISO) / int | Dati di nascita (PF) |
 | `cliente_pa`, `split_payment` | string | `S` / `N` (minuscole e spazi normalizzati). Ammessi solo dove la natura lo dice (`cliente_pa_ammesso`, `split_payment_ammesso` del lookup dei tipi): altrimenti `E_CLIENTE_PA_NON_AMMESSO` / `E_SPLIT_PAYMENT_NON_AMMESSO` (400, `error.fields` = il flag) |
@@ -409,6 +429,9 @@ obbligatorio scoperto è rifiutato col codice del layer.
 | `E_DATI_SOCIETARI_CODICE_SDI_*`, `E_DATI_SOCIETARI_PEC_FATTURAZIONE_MANCANTE` | 400 | `codice_sdi` / `pec_fatturazione` |
 | `E_CLIENTE_PA_NON_AMMESSO` / `E_SPLIT_PAYMENT_NON_AMMESSO` | 400 | `cliente_pa` / `split_payment` |
 | `E_TIPO_SOGGETTO_CON_TITOLI_IVA_NON_AMMESSI` | 409 | — (chiudere prima il titolo in vigore) |
+| `E_SOGGETTO_ID_FISCALE_IMMUTABILE` | 409 | `codice_fiscale` / `partita_iva` / `stato_id`: valore già scritto, e chi agisce non può correggerlo (né `SUPER_ADMIN` né livello `TUTTO` dentro la finestra), oppure lo svuota |
+| `E_SOGGETTO_ID_FISCALE_DOCUMENTO_FISCALE` / `_GERARCHIA_CONTI` | 409 | La colonna: la finestra di correzione è chiusa, col suo motivo |
+| `E_SOGGETTO_ID_FISCALE_ALTRA_AZIENDA` | 403 | La colonna: il soggetto non è solo dell'azienda di chi agisce |
 
 ### Risposta (200)
 
@@ -1487,6 +1510,44 @@ natura, che non la chiama: chi cambia una ditta in privato elimina prima i dati 
 ```bash
 curl -s -X DELETE -H "Authorization: Bearer $TOKEN" \
   "https://host/api/v1/anagrafiche/soggetti/a1b2c3d4-.../dati-societari/"
+```
+
+---
+
+## 15. Verifica del soggetto
+
+Spegne il segno `da_verificare` di un soggetto nato da un'iscrizione dal portale: l'operatore ne ha
+controllato i dati, e le sue fatture si possono emettere. La scheda del soggetto mostra il gesto;
+il drawer del cliente lo **propone** dopo aver creato un cliente su un soggetto da verificare.
+(brief-db-accessi-area-clienti punto 7, dal 2026-12-08.)
+
+| | |
+|---|---|
+| **Metodo** | `POST` (senza corpo) |
+| **URL** | `/api/v1/anagrafiche/soggetti/{soggetto_id}/verifica/` |
+| **Verbo DB** | `anagrafiche.fn_verifica_soggetto` (`SECURITY DEFINER`: l'unica porta che spegne il segno) |
+| **Permesso** | `TUTTO` sull'oggetto `cliente` dell'area `anagrafiche` (`model_permission`), lo stesso livello che il verbo chiede (`fn_guard_livello`) |
+
+### Risposta (200)
+
+`verificato: false` = il segno era già spento (non è un errore).
+
+```json
+{ "data": { "verificato": true } }
+```
+
+### Errori
+
+| Codice | HTTP | Quando |
+|---|---|---|
+| `E_ANAG_NOT_FOUND` | 404 | Soggetto inesistente |
+| `E_SOGGETTO_VERIFICA_FUORI_AZIENDA` | 403 | L'azienda di chi agisce non ha un conto del soggetto: lo verifica l'azienda che lo serve (il motivo di `fn_check_verifica_soggetto`, la terna `can_verifica_soggetto_*` del dettaglio) |
+
+### Esempio
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $TOKEN" \
+  "https://host/api/v1/anagrafiche/soggetti/a1b2c3d4-.../verifica/"
 ```
 
 ---

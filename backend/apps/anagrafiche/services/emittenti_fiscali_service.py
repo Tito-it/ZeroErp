@@ -15,6 +15,7 @@ from apps.core.api.constants import DEFAULT_LIMIT
 from apps.anagrafiche.db.emittenti_fiscali_repository import (
     EMITTENTE_UPDATE_ALLOWED,
     UTILITIES_PARAMETRI,
+    UTILITIES_SEGNI,
     UTILITIES_UPDATE_ALLOWED,
     EmittentiFiscaliBillingAccountRepository,
     EmittentiFiscaliPorteRepository,
@@ -57,7 +58,7 @@ _CREA_EMITTENTE_KEYS: frozenset[str] = frozenset({
 _UPDATE_UTILITY_KEYS: frozenset[str] = UTILITIES_UPDATE_ALLOWED
 # L'attivazione: l'utility e, facoltativi, i parametri. ⛔ `attivo` non c'e'
 # piu' (D-U-11): una POST o una PATCH che lo porta e' un 400 che lo nomina.
-_CREA_UTILITY_KEYS: frozenset[str] = UTILITIES_PARAMETRI | {"utility_id"}
+_CREA_UTILITY_KEYS: frozenset[str] = UTILITIES_UPDATE_ALLOWED | {"utility_id"}
 
 # Validator stateless del dominio (solo il codice errore): condivisibile.
 _V = PayloadValidator(validation_code=E_ANAG_VALIDAZIONE)
@@ -462,6 +463,10 @@ def _parametri_utility(payload: dict[str, Any]) -> dict[str, Any]:
             letti[campo] = _V.optional_string(uno, campo)
         else:
             letti[campo] = _V.optional_decimal(uno, campo)
+    # Il segno dell'iscrizione: presente = un booleano, mai null (la colonna e'
+    # NOT NULL e non ha un «vale il sistema»); assente = non si scrive.
+    for campo in UTILITIES_SEGNI & payload.keys():
+        letti[campo] = _V.require_bool(payload, campo)
     return letti
 
 

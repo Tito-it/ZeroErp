@@ -148,12 +148,50 @@ function suAfterShow() {
 }
 
 // La pila dei drawer visibili: esce solo quello in cima. Una tab in KeepAlive
-// disattivata toglie il suo drawer dalla pila e lo rimette alla riattivazione.
+// disattivata sospende il suo drawer e lo riprende alla riattivazione, al suo
+// posto nella pila (`useDrawerInCima`).
 // `corpo`: dove sta il contenuto, per i tasti delle sezioni interne.
 const corpo = ref(null)
-const { inCima, entra, esce } = useDrawerInCima(() => props.visible, () => corpo.value)
-onDeactivated(esce)
-onActivated(() => { if (props.visible) entra() })
+const { inCima, sospendi, riprendi } = useDrawerInCima(() => props.visible, () => corpo.value)
+
+// ⭐ IL DRAWER E' DELLA SUA SCHEDA (giro 4 di brief-fe-content-tab-piu-schede-
+//    stessa-pagina, D4, 2026-12-07). Il contenuto teleportato sul body NON
+//    segue la vista quando il KeepAlive la disattiva (Vue 3.5, `moveTeleport`):
+//    resterebbe davanti alla scheda nuova. Alla disattivazione il drawer
+//    quindi si NASCONDE, restando aperto: contenuto, form, modifiche non
+//    salvate e pallino sulla scheda restano; alla riattivazione ricompare
+//    com'era. Nasconde il velo, che contiene il drawer. Vale per ogni drawer
+//    della scheda, a qualunque profondita' della pila, senza che il chiamante
+//    scriva niente. La navigazione verso un'altra pagina invece li chiude
+//    (`router/navigazioneDrawer.js`).
+//    Il pannello dello split e i drawer fuori da ogni scheda non sono sotto
+//    KeepAlive: non si disattivano mai.
+const nascosto = ref(false)
+onDeactivated(() => {
+  nascosto.value = true
+  sospendi()
+})
+onActivated(() => {
+  nascosto.value = false
+  riprendi()
+})
+
+// ⭐ IL VELO LASCIA SCOPERTE TOPBAR E BARRA DELLE SCHEDE (D16, Tid
+//    2026-12-07): col drawer aperto si cambia scheda col mouse, come con i
+//    tasti. Il velo, e il drawer che contiene, cominciano dove comincia il
+//    contenuto della pagina: `--app-drawer-inizio`, misurato da `AppLayout`
+//    (0 fuori dal layout: il velo copre tutto, come prima). Lo stile inline
+//    di PrimeVue mette il velo a `top: 0; height: 100%`: si sostituisce qui.
+const ptDrawer = computed(() => ({
+  mask: {
+    style: {
+      top: 'var(--app-drawer-inizio, 0px)',
+      height: 'auto',
+      bottom: '0',
+      ...(nascosto.value ? { display: 'none' } : {}),
+    },
+  },
+}))
 // Il livello del drawer per chi vive dentro (le scorciatoie della barra).
 provide(DRAWER_IN_CIMA_KEY, inCima)
 
@@ -176,6 +214,7 @@ const suVisibile = gestoreVisibile(emit, chiudi)
     position="right"
     :style="{ width }"
     :dismissable="dismissable"
+    :pt="ptDrawer"
     @update:visible="suVisibile"
     @after-show="suAfterShow"
   >

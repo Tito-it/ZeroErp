@@ -27,8 +27,9 @@ Indice test eseguiti:
 8b) SpedisciTests.test_il_flusso_sceglie_il_template_della_porta
 8d) SpedisciTests.test_con_azienda_il_link_parte_dalla_porta_principale
 8e) SpedisciTests.test_azienda_senza_porta_l_invito_non_parte — sale col suo codice, niente mail
-9)  AttivaTests.test_con_password_consuma_imposta_e_accende
-10) AttivaTests.test_veste_sparita_solleva_dopo_il_consumo
+9)  AttivaTests.test_con_password_il_verbo_poi_la_password
+10) AttivaTests.test_rifiuto_del_verbo_niente_password — e la riga di sicurezza
+10b) AttivaTests.test_credenziale_diversa_dal_verbo_niente_password — e la riga di sicurezza
 11) AttivaTests.test_con_password_senza_password_solleva_senza_consumare
 12) AttivaTests.test_conferma_diversa_solleva_senza_consumare
 13) AttivaTests.test_policy_password_rifiutata_non_brucia_il_token
@@ -36,7 +37,7 @@ Indice test eseguiti:
 15) AttivaTests.test_token_invito_ma_password_vera_diventa_un_clic
 16) AttivaTests.test_token_mancante_solleva
 17) AttivaTests.test_token_non_valido_solleva
-18) AttivaTests.test_meta_senza_identita_solleva
+18) AttivaTests.test_token_senza_veste_solleva
 19) ViewTests.test_validate_dice_se_chiedere_la_password
 20) ViewTests.test_validate_token_non_valido
 21) ChiudiVesteSpentaTests.test_inviti_sessioni_della_veste_e_cache_a_commit
@@ -50,6 +51,7 @@ from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import DatabaseError
 from django.test import override_settings
 
 from apps.core.services.invito_veste import (
@@ -147,7 +149,9 @@ class EmettiTests(TestCase):
         self.assertFalse(esito.is_cross)
         kwargs = tokens.create.call_args.kwargs
         self.assertEqual(kwargs["tipo"], "INVITO_OPERATORE")
-        self.assertEqual(kwargs["meta"]["identita_id"], 700)
+        # La veste in colonna, non nel meta (dal 2026-12-07).
+        self.assertEqual(kwargs["identita_id"], 700)
+        self.assertNotIn("identita_id", kwargs["meta"])
         self.assertEqual(kwargs["meta"]["ruolo_applicativo"], "OPERATORE")
         tokens.invalidate_for_identita.assert_called_once_with(
             PORTA_OPERATORE.token_tipi, 42, 700,
@@ -347,11 +351,11 @@ class AttivaTests(TestCase):
 
     def _mocks(self, *, tipo: str, identita_id: int | None = 700, ha_password: bool = False):
         repo, tokens = MagicMock(), MagicMock()
-        meta = {"identita_id": identita_id} if identita_id is not None else {}
         # risolvi_token cerca i due tipi in ordine: risponde solo quello giusto.
-        tokens.validate.side_effect = lambda tok, t: (42, meta) if t == tipo else None
+        tokens.validate_veste.side_effect = lambda tok, t: (42, identita_id) if t == tipo else None
         repo.auth_user_ha_password.return_value = ha_password
-        repo.attiva_identita.return_value = True
+        # Il verbo rende credenziale, veste e tipo dalle colonne del token.
+        tokens.accetta_invito_veste.return_value = (42, identita_id or 0, tipo)
         return repo, tokens
 
     def _attiva(self, repo, tokens, *, token="tk", pw="Str0ng!pass", conferma=None):
@@ -361,40 +365,61 @@ class AttivaTests(TestCase):
             ip="203.0.113.7", auth_repo=repo, token_service=tokens,
         )
 
-    # Scopo: Flusso con password: consuma, imposta la password, ACCENDE la
-    # veste (A-3) con il guard su credenziale e porta.
-    def test_con_password_consuma_imposta_e_accende(self, MockUser, _vp, mock_apply, _tx):
+    # Scopo: Flusso con password: il verbo del DB consuma e ACCENDE la veste
+    # (tipi e vesti della porta), POI la password (§5.15.16 punto 12).
+    def test_con_password_il_verbo_poi_la_password(self, MockUser, _vp, mock_apply, _tx):
         repo, tokens = self._mocks(tipo="INVITO_OPERATORE")
+        ordine = MagicMock()
+        tokens.accetta_invito_veste.side_effect = lambda *a: (ordine.verbo(), (42, 700, "INVITO_OPERATORE"))[1]
+        mock_apply.side_effect = lambda *a, **k: ordine.password()
         esito = self._attiva(repo, tokens)
         self.assertFalse(esito.is_cross)
         self.assertEqual(esito.identita_id, 700)
-        tokens.consume.assert_called_once_with("tk", "INVITO_OPERATORE", ip="203.0.113.7")
-        mock_apply.assert_called_once()
-        self.assertFalse(mock_apply.call_args.kwargs["blacklist_tokens"])
-        repo.attiva_identita.assert_called_once_with(
-            700, auth_user_id=42, ruoli_applicativi=("OPERATORE",),
+        tokens.accetta_invito_veste.assert_called_once_with(
+            "tk", PORTA_OPERATORE.token_tipi, ("OPERATORE",), "203.0.113.7",
         )
+        self.assertEqual([c[0] for c in ordine.mock_calls], ["verbo", "password"])
+        self.assertFalse(mock_apply.call_args.kwargs["blacklist_tokens"])
+        tokens.consume.assert_not_called()
 
-    # Scopo: Veste sparita fra invito e consumo → errore (la transazione
-    # annulla consumo e password insieme).
-    def test_veste_sparita_solleva_dopo_il_consumo(self, MockUser, _vp, _apply, _tx):
+    # Scopo: Il verbo rifiuta (token consumato fra lettura e verbo, veste
+    # sparita o revocata): l'errore del DB risale com'e', e la password non
+    # si tocca (la transazione annulla tutto).
+    def test_rifiuto_del_verbo_niente_password(self, MockUser, _vp, mock_apply, _tx):
         repo, tokens = self._mocks(tipo="INVITO_OPERATORE")
-        repo.attiva_identita.return_value = False
-        with self.assertRaises(ServiceError) as ctx:
+        tokens.accetta_invito_veste.side_effect = DatabaseError("E_TOKEN")
+        with self.assertRaises(DatabaseError), self.assertLogs("security", "WARNING") as log:
+            self._attiva(repo, tokens)
+        mock_apply.assert_not_called()
+        # La traccia di sicurezza del rifiuto, col codice del verbo.
+        self.assertEqual(len(log.output), 1)
+        self.assertIn("security.attivazione_veste_fallita", log.output[0])
+        self.assertIn("user_id=42 identita_id=700", log.output[0])
+        self.assertIn("motivo=E_TOKEN", log.output[0])
+
+    # Scopo: ⛔ La password va solo alla credenziale letta prima: se il verbo
+    # ne rendesse un'altra, si annulla senza toccarla.
+    def test_credenziale_diversa_dal_verbo_niente_password(self, MockUser, _vp, mock_apply, _tx):
+        repo, tokens = self._mocks(tipo="INVITO_OPERATORE")
+        tokens.accetta_invito_veste.return_value = (43, 700, "INVITO_OPERATORE")
+        with self.assertRaises(ServiceError) as ctx, self.assertLogs("security", "WARNING") as log:
             self._attiva(repo, tokens)
         self.assertEqual(ctx.exception.code, "E_ATTIVAZIONE")
+        mock_apply.assert_not_called()
+        self.assertIn("security.attivazione_veste_fallita", log.output[0])
+        self.assertIn("user_id=42", log.output[0])
 
     def test_con_password_senza_password_solleva_senza_consumare(self, MockUser, _vp, _apply, _tx):
         repo, tokens = self._mocks(tipo="INVITO_OPERATORE")
         with self.assertRaises(ServiceError):
             self._attiva(repo, tokens, pw="")
-        tokens.consume.assert_not_called()
+        tokens.accetta_invito_veste.assert_not_called()
 
     def test_conferma_diversa_solleva_senza_consumare(self, MockUser, _vp, _apply, _tx):
         repo, tokens = self._mocks(tipo="INVITO_OPERATORE")
         with self.assertRaises(ServiceError):
             self._attiva(repo, tokens, conferma="altra")
-        tokens.consume.assert_not_called()
+        tokens.accetta_invito_veste.assert_not_called()
 
     # Scopo: Una password rifiutata dalla policy non brucia il link.
     def test_policy_password_rifiutata_non_brucia_il_token(self, MockUser, mock_vp, _apply, _tx):
@@ -403,7 +428,7 @@ class AttivaTests(TestCase):
         with self.assertRaises(ServiceError) as ctx:
             self._attiva(repo, tokens)
         self.assertIn("Troppo corta", ctx.exception.message)
-        tokens.consume.assert_not_called()
+        tokens.accetta_invito_veste.assert_not_called()
 
     # Scopo: Con un clic la password passata si IGNORA: mai sovrascrivere
     # quella che la persona usa gia'.
@@ -412,8 +437,7 @@ class AttivaTests(TestCase):
         esito = self._attiva(repo, tokens, pw="Digitata-per-sbaglio1")
         self.assertTrue(esito.is_cross)
         mock_apply.assert_not_called()
-        tokens.consume.assert_called_once_with("tk", "ATTIVAZIONE_OPERATORE_CROSS", ip="203.0.113.7")
-        repo.attiva_identita.assert_called_once()
+        tokens.accetta_invito_veste.assert_called_once()
 
     # Scopo: Token INVITO, ma nel frattempo la credenziale ha una password
     # vera (ha attivato un'altra veste): decide la credenziale ADESSO, e
@@ -423,13 +447,13 @@ class AttivaTests(TestCase):
         esito = self._attiva(repo, tokens)
         self.assertTrue(esito.is_cross)
         mock_apply.assert_not_called()
-        tokens.consume.assert_called_once_with("tk", "INVITO_OPERATORE", ip="203.0.113.7")
+        tokens.accetta_invito_veste.assert_called_once()
 
     def test_token_mancante_solleva(self, MockUser, _vp, _apply, _tx):
         repo, tokens = self._mocks(tipo="INVITO_OPERATORE")
         with self.assertRaises(ServiceError):
             self._attiva(repo, tokens, token="")
-        tokens.validate.assert_not_called()
+        tokens.validate_veste.assert_not_called()
 
     def test_token_non_valido_solleva(self, MockUser, _vp, _apply, _tx):
         repo, tokens = self._mocks(tipo="NESSUNO")
@@ -437,13 +461,13 @@ class AttivaTests(TestCase):
             self._attiva(repo, tokens)
         self.assertIn("non valido", ctx.exception.message)
 
-    # Scopo: Senza `identita_id` il token non e' di nessuna veste: rifiuto.
-    def test_meta_senza_identita_solleva(self, MockUser, _vp, _apply, _tx):
+    # Scopo: Senza veste (colonna `identita_id` vuota) il token non e' di
+    # nessuna: rifiuto.
+    def test_token_senza_veste_solleva(self, MockUser, _vp, _apply, _tx):
         repo, tokens = self._mocks(tipo="INVITO_OPERATORE", identita_id=None)
         with self.assertRaises(ServiceError):
             self._attiva(repo, tokens)
-        tokens.consume.assert_not_called()
-        repo.attiva_identita.assert_not_called()
+        tokens.accetta_invito_veste.assert_not_called()
 
 
 class ViewTests(TestCase):
@@ -455,7 +479,7 @@ class ViewTests(TestCase):
     def test_validate_dice_se_chiedere_la_password(self, mock_risolvi, mock_richiede):
         from apps.shop.api.views_attivazione import AttivazioneShopValidateView
 
-        mock_risolvi.return_value = (42, {"identita_id": 600}, "INVITO_SHOP")
+        mock_risolvi.return_value = (42, 600, "INVITO_SHOP")
         for richiede in (True, False):
             mock_richiede.return_value = richiede
             body = json.loads(AttivazioneShopValidateView().get(MagicMock(), token="tk").content)["data"]

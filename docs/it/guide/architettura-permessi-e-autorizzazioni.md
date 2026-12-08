@@ -1,6 +1,6 @@
 # Guida — Architettura Permessi e Autorizzazioni
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -1025,10 +1025,11 @@ porta il token, e la persona che accende una propria veste. Una veste revocata l
 ferma il guard della tabella. Il verbo del link c'e':
 [`anagrafiche.fn_accetta_invito_veste`](/dbzero/anagrafiche/funzioni/fn_accetta_invito_veste)
 consuma il token e accende la veste che il token porta, nella stessa transazione, e
-anche lui non ha guard: il permesso e' il token. ⚠️ Il limite resta finche' il backend
-non passa dal verbo: oggi consuma il token da se' e chiama `fn_accendi_veste`, che
-accende la veste spenta che le passa, purche' sia di quella credenziale. Dopo,
-l'applicazione non la esegue piu'.
+anche lui non ha guard: il permesso e' il token. Il backend passa dal verbo dal
+2026-12-07; fino ad allora consumava il token da se' e chiamava `fn_accendi_veste`,
+che accende la veste spenta che le passa, purche' sia di quella credenziale. ⚠️ Il
+limite resta finche' l'applicazione conserva l'`EXECUTE` su `fn_accendi_veste`, che
+nessun chiamante del backend usa piu': lo ritira il database.
 
 ⚠️ **Funzioni senza guard per i test, dichiarate: le fixture dei pgTAP.**
 [`dbops.fn_pgtap_fixture_crea_operatore`](/dbzero/dbops/funzioni/fn_pgtap_fixture_crea_operatore)

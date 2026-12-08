@@ -104,13 +104,18 @@ class Perimetro:
 # un pezzo del cliente (D-5): la sua rotta chiede `cliente`.
 _PERIMETRI: tuple[Perimetro, ...] = (
     Perimetro(("anagrafiche", "soggetto"), (
-        # I conti bancari sotto il soggetto sono l'oggetto `conto_bancario`.
-        r"^api/v1/anagrafiche/soggetti/(?!<str:soggetto_id>/conti-bancari/)",
+        # I conti bancari sotto il soggetto sono l'oggetto `conto_bancario`; la
+        # verifica del soggetto e' del `cliente` (sotto).
+        r"^api/v1/anagrafiche/soggetti/(?!<str:soggetto_id>/(conti-bancari|verifica)/)",
         r"^api/v1/anagrafiche/titoli-iva/",
     )),
     Perimetro(("anagrafiche", "cliente"), (
         r"^api/v1/anagrafiche/clienti/",
         r"^api/v1/anagrafiche/billing-account/<int:billing_account_id>/utilities/",
+        # «Verifica» il soggetto nato da un'iscrizione: il verbo
+        # `fn_verifica_soggetto` chiede `TUTTO` sul cliente
+        # (brief-db-accessi-area-clienti punto 7, 2026-12-08).
+        r"^api/v1/anagrafiche/soggetti/<str:soggetto_id>/verifica/",
     )),
     Perimetro(("anagrafiche", "fornitore"), (r"^api/v1/anagrafiche/fornitori/",)),
     # T13 (D-T13-10, 2026-11-30): vettore in Anagrafiche, PSP in Pagamenti.

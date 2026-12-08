@@ -137,6 +137,11 @@ watch(() => props.utilityId, (newUtility, oldUtility) => {
           <span v-if="option.fittizia" class="app-lookup-badge">
             {{ t('istanza_utility.fittizia_badge') }}
           </span>
+          <!-- Il soggetto nato da un'iscrizione, non ancora verificato: la sua
+               fattura non si emette (punto 7 di brief-db-accessi-area-clienti). -->
+          <span v-if="option.da_verificare" class="app-lookup-badge">
+            {{ t('anagrafiche.soggetti.da_verificare') }}
+          </span>
         </div>
         <div class="app-lookup-option__secondary">
           {{ option.codice }}

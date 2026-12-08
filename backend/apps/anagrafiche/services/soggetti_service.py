@@ -174,6 +174,25 @@ def indirizzi_per_madre(indirizzi_data: list[Any] | None) -> list[dict[str, Any]
     return [indirizzo_per_madre(ind) for ind in indirizzi_data or []]
 
 
+# Scopo: La terna di un verbo del soggetto (famiglia 1 di api.md §Capability di
+#        riga) dai motivi della sua `fn_check_*`: il flag, il codice del primo
+#        motivo, la sua chiave i18n e i parametri con nome della frase.
+#        Lista vuota = azione ammessa.
+# ⭐ Estratto il 2026-12-08 alla seconda occorrenza (regola del 2, ok Tid):
+#    «Elimina i dati societari» e la finestra di correzione dell'identificativo
+#    fiscale (B8 di brief-db-accessi-area-clienti). Lato SQL la stessa lettura e'
+#    il BB `sql_lateral_primo_motivo`; qui la check si chiama dal repository.
+# ⛔ Trasporta, non giudica: i motivi sono quelli del DB, nell'ordine del DB.
+def _terna_primo_motivo(prefisso: str, motivi: list[dict[str, Any]]) -> dict[str, Any]:
+    primo = motivi[0] if motivi else None
+    return {
+        prefisso: primo is None,
+        f"{prefisso}_reason": primo.get("codice") if primo else None,
+        f"{prefisso}_reason_key": primo.get("reason_key") if primo else None,
+        f"{prefisso}_dettaglio": primo.get("dettaglio") if primo else None,
+    }
+
+
 class SoggettiService:
     """Service per gestione soggetti completa."""
 
@@ -244,6 +263,9 @@ class SoggettiService:
         # brief-db-cambio-natura-soggetto): tutte, le non ammesse col motivo.
         soggetto["nature_proponibili"] = self._repo.nature_proponibili(soggetto_id)
         soggetto.update(self._capability_elimina_dati_societari(soggetto_id))
+        soggetto.update(self._capability_correzione_id_fiscale(soggetto_id))
+        soggetto.update(_terna_primo_motivo(
+            "can_verifica_soggetto", self._repo.check_verifica_soggetto(soggetto_id)))
         return soggetto
 
     # Scopo: La terna dell'azione «Elimina i dati societari» (famiglia 1 di
@@ -254,14 +276,21 @@ class SoggettiService:
     # ⚠️ Con niente da eliminare la check risponde `[]`: l'azione e' «ammessa»
     #    e la sezione vuota la nasconde da se' (non c'e' niente su cui farla).
     def _capability_elimina_dati_societari(self, soggetto_id: str) -> dict[str, Any]:
-        motivi = self._repo.check_elimina_dati_societari(soggetto_id)
-        primo = motivi[0] if motivi else None
-        return {
-            "can_elimina_dati_societari": primo is None,
-            "can_elimina_dati_societari_reason": primo.get("codice") if primo else None,
-            "can_elimina_dati_societari_reason_key": primo.get("reason_key") if primo else None,
-            "can_elimina_dati_societari_dettaglio": primo.get("dettaglio") if primo else None,
-        }
+        return _terna_primo_motivo(
+            "can_elimina_dati_societari", self._repo.check_elimina_dati_societari(soggetto_id))
+
+    # Scopo: La terna della finestra di correzione dell'identificativo fiscale
+    #        (brief-db-accessi-area-clienti §5.15.16 punto 8): il flag, il
+    #        codice del primo motivo, la sua chiave i18n e i parametri della
+    #        frase. Il form la mostra sotto CF, P.IVA e stato SPENTI.
+    # ⛔ Il backend TRASPORTA: i motivi sono quelli di
+    #    `fn_check_correzione_id_fiscale`, che il guard dei soggetti solleva.
+    #    Quali campi sono spenti lo dice `non_editable_fields`, non questa
+    #    terna: un campo vuoto si riempie anche a finestra chiusa, e il livello
+    #    `TUTTO` (che la check non giudica) spegne i campi senza un motivo qui.
+    def _capability_correzione_id_fiscale(self, soggetto_id: str) -> dict[str, Any]:
+        return _terna_primo_motivo(
+            "can_correggere_id_fiscale", self._repo.check_correzione_id_fiscale(soggetto_id))
 
     # Scopo: Computa la lista dei campi non modificabili per il soggetto in
     #        edit, tutta dal DB: il BB `compute_non_editable_fields` con il
@@ -357,6 +386,9 @@ class SoggettiService:
         # La stessa forma della creazione: «x» e' «X», non un rifiuto del CHECK.
         if "sesso" in dati:
             dati["sesso"] = _V.optional_upper(dati, "sesso")
+        if "stato_id" in dati:
+            # NOT NULL a DB: lo stato si corregge, non si toglie.
+            dati["stato_id"] = _V.require_positive_int(dati, "stato_id")
         if "tipo_soggetto_dettaglio_id" in dati:
             # NOT NULL a DB per chi la scrive da qui: la natura si cambia, non si toglie.
             dati["tipo_soggetto_dettaglio_id"] = _V.require_positive_int(
@@ -536,6 +568,20 @@ class SoggettiService:
         with transaction.atomic():
             eliminati = self._repo.elimina_dati_societari(soggetto_id)
         return {"eliminati": eliminati}
+
+    # Scopo: «Verifica» il soggetto (punto 7 di brief-db-accessi-area-clienti):
+    #        il verbo `fn_verifica_soggetto` spegne `da_verificare`. Livello
+    #        `TUTTO` sul cliente e un conto del soggetto con l'azienda di chi
+    #        agisce li giudica il verbo (`E_SOGGETTO_VERIFICA_FUORI_AZIENDA`).
+    # ⚠️ `verificato` = il segno era acceso e ora e' spento; `false` = era gia'
+    #    spento (il gesto ripetuto non e' un errore).
+    def verifica_soggetto(self, soggetto_id: str) -> dict[str, Any]:
+        from django.db import transaction
+
+        self._require_soggetto_exists(soggetto_id)
+        with transaction.atomic():
+            verificato = self._repo.verifica_soggetto(soggetto_id)
+        return {"verificato": verificato}
 
     # Scopo: Valida la sezione `dati_societari` della PATCH e della creazione
     #        (contratto: un oggetto con le sole chiavi del verbo) e ne

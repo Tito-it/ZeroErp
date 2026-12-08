@@ -4,7 +4,6 @@
 # Doc: Python
 # Scopo: Helper riutilizzabili per flussi autenticazione:
 #        - extract_identita_id_from_request: claim `identita_id` dal JWT
-#        - extract_identita_id_from_token_meta: `identita_id` dal meta token monouso
 #        - validate_and_extract_token: validazione token senza consumo
 #        - valida_nuova_password: presente, uguale alla conferma, valida
 #        - apply_new_password: set password + reset flag + blacklist JWT
@@ -14,7 +13,6 @@
 
 from __future__ import annotations
 
-import json
 import logging
 from typing import Any
 
@@ -85,24 +83,6 @@ def extract_emittente_attivo_from_request(request: Any) -> int | None:
     return _safe_int_or_none(claim.get(JWT_CLAIM_EMITTENTE_ATTIVO_ID))
 
 
-# Scopo: Estrae `identita_id` dal meta JSONB di un token monouso
-#        (iniettato da InvitoOperatoreService / InvitoPortaleService
-#        §8.4.1). Il meta arriva tipicamente come dict Python dal
-#        TokenService.validate, ma a seconda dell'adapter psycopg (v2
-#        registra il default json decoder, v3 puo' restituire jsonb come
-#        str) puo' essere una stringa JSON serializzata. Gestiamo
-#        entrambi i casi + fail-soft su input incoerente.
-def extract_identita_id_from_token_meta(meta: Any) -> int | None:
-    if isinstance(meta, str):
-        try:
-            meta = json.loads(meta)
-        except (ValueError, TypeError):
-            return None
-    if not isinstance(meta, dict):
-        return None
-    return _safe_int_or_none(meta.get("identita_id"))
-
-
 # Scopo: Valida un token monouso senza consumarlo. Estrae auth_user_id e meta.
 #        Lancia ServiceError se il token non e' valido, scaduto o gia' utilizzato.
 def validate_and_extract_token(
@@ -132,11 +112,14 @@ def validate_and_extract_token(
 #    `payload_validators.password_digitata`, che rifiuta cio' che non e' testo.
 # Un controllo in piu' del singolo flusso (es. «diversa dalla precedente» del
 # cambio password) resta al chiamante, dopo questa.
+# `user=None`: la credenziale non c'e' ancora (la conferma di una domanda
+# d'iscrizione, che la crea); i validatori di Django lo ammettono, e saltano
+# solo il confronto coi dati dell'utente.
 def valida_nuova_password(
     new_password: str,
     new_password_confirm: str,
     *,
-    user: User,
+    user: User | None,
     code: str,
 ) -> None:
     ErrorManager.require(bool(new_password), code=code, message="Nuova password obbligatoria.")
