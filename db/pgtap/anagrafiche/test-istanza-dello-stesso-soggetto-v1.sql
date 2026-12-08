@@ -18,7 +18,10 @@
 --  5)   la madre con l'istanza dello stesso soggetto: passa
 --  6)   la madre senza istanza: passa
 --  7)   UPDATE dell'istanza verso quella di un altro soggetto: rifiutato
---  8)   UPDATE del ruolo verso quello di un altro soggetto: rifiutato
+--  8)   UPDATE del ruolo verso quello di un altro soggetto: rifiutato dal lucchetto
+--       del titolare (E_INDIRIZZO_RUOLO_TITOLARE_IMMUTABILE, a03): il ruolo di un
+--       indirizzo non cambia mai, e l'immutabilita' parla prima del guard
+--       dell'istanza (linee-guida-trigger, «La fase»)
 --  9)   UPDATE che non tocca ruolo e istanza: passa
 --  -- conti del ruolo (D-17a) --
 --  10)  INSERT con l'istanza di un altro soggetto: rifiutato
@@ -190,7 +193,7 @@ SELECT is(
     (SELECT pg_temp.esito(format(
          'UPDATE anagrafiche.indirizzi SET soggetto_ruolo_id = %s WHERE id = %s', f.sr_b, _ind.id))
        FROM _f f, _ind),
-    'E_ISTANZA_ALTRO_SOGGETTO/istanza_utility_id',
+    'E_INDIRIZZO_RUOLO_TITOLARE_IMMUTABILE/soggetto_ruolo_id',
     '8) UPDATE: l''indirizzo dell''istanza di A passa al ruolo di B: rifiutato');
 
 SELECT is(

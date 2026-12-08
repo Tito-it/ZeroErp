@@ -17,18 +17,21 @@
 --   anagrafiche.trgfn_soggetti_normalize          lo usa (20261206-12)
 --   anagrafiche.emittenti_fiscali_porte           la chiave con l'azienda (20261206-13)
 --   anagrafiche.iscrizioni                        la tabella (20261206-14); il motivo
---                                                 anche in RICHIESTA (20261206-69)
+--                                                 anche in RICHIESTA (20261206-69); il
+--                                                 codice in motivo, il testo in
+--                                                 motivo_rifiuto (20261208-01)
+--   anagrafiche.vw_iscrizioni_lista               la lista delle domande (20261208-05)
 --   rls_iscrizioni_ef_whitelist                   la policy (20261206-15)
 --   90_end/20261206-17                            l'app legge e non scrive
 --   CSV automation_rules_tbl, id 30               la regola CLEANUP_AT
 -- Brief: brief-db-accessi-area-clienti §5.6.5 punto 5, §5.15.10 (lotto L5);
---   D-IS-3 (b), D-P5, D-P7, B4, Q-IS-1.
+--   D-IS-3 (b), D-P5, D-P7, B4, Q-IS-1; §5.15.18 (R-B6-1, Q-LI-1 a).
 --
 -- ⭐ Il caso si COSTRUISCE (regola zero): due aziende A e B, ciascuna con la
 --   sua porta e un'utility gestita; le domande nascono qui. Gli indirizzi
 --   delle porte portano una chiave casuale sotto .test.
 --
--- Elenco test (plan 15):
+-- Elenco test (plan 17):
 --   La forma
 --    1) il building block: maiuscole, senza spazi, vuoto -> NULL, IMMUTABLE
 --    2) la tabella in RLS con una sola policy, FOR SELECT
@@ -48,7 +51,8 @@
 --   10) ⛔ CONFERMATA senza data o senza soggetto; RIFIUTATA o RICHIESTA
 --       senza motivo; IN_ATTESA con un motivo (chk_iscrizioni_motivo,
 --       20261206-69, Q-L8-11)
---   11) CONFERMATA e RIFIUTATA complete nascono
+--   11) CONFERMATA e RIFIUTATA complete nascono (la rifiutata dall'operatore:
+--       il codice della richiesta e il testo)
 --   La lettura dell'operatore
 --   12) l'operatore di A vede le domande di A e non quelle di B; senza
 --       ruolo OPERATORE nella sessione non vede niente
@@ -57,6 +61,14 @@
 --   14) il giro sul pregresso: la CONFERMATA senza scadenza la riceve
 --       (esito + 30 giorni), la RICHIESTA no
 --   15) il purge: cade la IN_ATTESA col token scaduto, resta la RICHIESTA
+--   Il codice e il testo (20261208-01)
+--   16) ⛔ un motivo fuori dal vocabolario; un testo vuoto o con spazi ai
+--       bordi; il testo fuori da RIFIUTATA; la RIFIUTATA col solo codice
+--       VESTE_REVOCATA nasce
+--   La lista (20261208-05)
+--   17) l'operatore di A vede dalla vista le sole domande di A, coi display
+--       (porta, azienda, natura, nominativo, identificativo) e le chiavi
+--       i18n; la chiave del motivo solo dove c'e' il codice
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -64,7 +76,7 @@ BEGIN;
 -- ⚠️ Vincoli DIFFERITI: scattano al COMMIT, e qui il COMMIT non arriva mai.
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(15);
+SELECT plan(17);
 
 -- Esegue un'istruzione e ne restituisce il nome del vincolo violato, lo
 -- SQLSTATE per un altro errore, 'ok' se passa.
@@ -125,19 +137,20 @@ CREATE OR REPLACE FUNCTION pg_temp.domanda(
     p_stato text DEFAULT 'IN_ATTESA',
     p_cleanup text DEFAULT 'now() + interval ''1 day''',
     p_esito text DEFAULT 'NULL', p_soggetto boolean DEFAULT false, p_motivo text DEFAULT NULL,
-    p_azienda_di text DEFAULT NULL, p_utility integer DEFAULT NULL)
+    p_azienda_di text DEFAULT NULL, p_utility integer DEFAULT NULL, p_motivo_rifiuto text DEFAULT NULL)
 RETURNS text LANGUAGE sql AS $$
     SELECT format(
         'INSERT INTO anagrafiche.iscrizioni (porta_id, emittente_soggetto_ruolo_id, utility_id, email, '
         'tipo_soggetto_dettaglio_id, stato_id, codice_fiscale, cognome, nome, stato, cleanup_at, esito_at, '
-        'soggetto_id, motivo) VALUES (%s, %s, %s, %L, %s, %s, %L, ''Rossi'', ''Mario'', %L, %s, %s, %s, %L)',
+        'soggetto_id, motivo, motivo_rifiuto) VALUES (%s, %s, %s, %L, %s, %s, %L, ''Rossi'', ''Mario'', %L, %s, %s, '
+        '%s, %L, %L)',
         (SELECT porta FROM _porte WHERE lato = p_lato),
         (SELECT azienda FROM _porte WHERE lato = COALESCE(p_azienda_di, p_lato)),
         COALESCE(p_utility, (SELECT utility FROM _c)),
         p_email, (SELECT natura FROM _c), (SELECT stato FROM _c), p_cf,
         p_stato, p_cleanup, p_esito,
         CASE WHEN p_soggetto THEN quote_literal((SELECT soggetto FROM _c)) ELSE 'NULL' END,
-        p_motivo)
+        p_motivo, p_motivo_rifiuto)
 $$;
 
 -- ============================================================
@@ -241,7 +254,7 @@ SELECT is(
         pg_temp.codice(pg_temp.domanda('A', 'anna@esempio.test', 'BNCNNA80A41H501X', 'CONFERMATA', 'NULL',
                                        'now() - interval ''10 days''', true)),
         pg_temp.codice(pg_temp.domanda('B', 'anna@esempio.test', 'BNCNNA80A41H501X', 'RIFIUTATA', 'NULL',
-                                       'now()', false, 'Dati non veri'))),
+                                       'now()', false, 'DA_VERIFICARE', p_motivo_rifiuto := 'Dati non veri'))),
     'ok|ok',
     '11. la CONFERMATA e la RIFIUTATA complete nascono');
 
@@ -300,6 +313,58 @@ SELECT is(
       WHERE i.emittente_soggetto_ruolo_id = (SELECT azienda FROM _porte WHERE lato = 'A')),
     'CONFERMATA,RICHIESTA',
     '15. il purge toglie le IN_ATTESA scadute e lascia la RICHIESTA e la CONFERMATA non scaduta');
+
+-- ============================================================
+-- Il codice e il testo (20261208-01)
+-- ============================================================
+SELECT is(
+    concat_ws('|',
+        pg_temp.codice(pg_temp.domanda('B', 'eva@esempio.test', 'BNCNNA80A41H501X', 'RIFIUTATA', 'NULL',
+                                       'now()', false, 'Dati non veri')),
+        pg_temp.codice(pg_temp.domanda('B', 'eva@esempio.test', 'BNCNNA80A41H501X', 'RIFIUTATA', 'NULL',
+                                       'now()', false, 'DA_VERIFICARE', p_motivo_rifiuto := ' Dati non veri')),
+        pg_temp.codice(pg_temp.domanda('B', 'eva@esempio.test', 'BNCNNA80A41H501X', 'RIFIUTATA', 'NULL',
+                                       'now()', false, 'DA_VERIFICARE', p_motivo_rifiuto := '')),
+        pg_temp.codice(pg_temp.domanda('B', 'eva@esempio.test', 'BNCNNA80A41H501X', 'RICHIESTA', 'NULL',
+                                       p_motivo := 'DA_VERIFICARE', p_motivo_rifiuto := 'Dati non veri')),
+        pg_temp.codice(pg_temp.domanda('B', 'eva@esempio.test', 'BNCNNA80A41H501X', 'CONFERMATA', 'NULL',
+                                       'now()', true, 'DA_VERIFICARE', p_motivo_rifiuto := 'Dati non veri')),
+        pg_temp.codice(pg_temp.domanda('B', 'eva@esempio.test', 'BNCNNA80A41H501X', 'RIFIUTATA', 'NULL',
+                                       'now()', false, 'VESTE_REVOCATA'))),
+    'chk_iscrizioni_motivo_codice|chk_iscrizioni_motivo_rifiuto_testo|chk_iscrizioni_motivo_rifiuto_testo'
+    || '|chk_iscrizioni_motivo|chk_iscrizioni_motivo|ok',
+    '16. motivo e'' solo un codice; il testo dell''operatore non e'' vuoto, e c''e'' solo in RIFIUTATA');
+
+-- ============================================================
+-- La lista (20261208-05)
+-- ============================================================
+ALTER TABLE anagrafiche.iscrizioni FORCE ROW LEVEL SECURITY;
+DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
+    (SELECT auth_user_id FROM _mondi WHERE lato = 'A')); END $ctx$;
+CREATE TEMP TABLE _lista_a AS
+SELECT v.* FROM anagrafiche.vw_iscrizioni_lista v
+ WHERE v.emittente_soggetto_ruolo_id IN (SELECT azienda FROM _porte);
+ALTER TABLE anagrafiche.iscrizioni NO FORCE ROW LEVEL SECURITY;
+
+SELECT is(
+    (SELECT string_agg(concat_ws(':',
+                l.stato, l.stato_key,
+                coalesce(l.motivo_key, 'NULL'),
+                l.ragione_sociale_completa,
+                l.id_fiscale_univoco_cf_piva,
+                l.natura_codice_interno,
+                (l.porta_url = p.url)::text,
+                (l.emittente_ragione_sociale = s_ef.ragione_sociale_completa)::text,
+                (l.emittente_soggetto_ruolo_id = (SELECT azienda FROM _porte WHERE lato = 'A'))::text),
+            ',' ORDER BY l.stato)
+       FROM _lista_a l
+       JOIN anagrafiche.emittenti_fiscali_porte p ON p.id = l.porta_id
+       JOIN anagrafiche.soggetti_ruoli sr ON sr.id = l.emittente_soggetto_ruolo_id
+       JOIN anagrafiche.soggetti s_ef ON s_ef.id = sr.soggetto_id),
+    'CONFERMATA:anagrafiche.iscrizioni.stato.confermata:NULL:Rossi Mario:BNCNNA80A41H501X:PR:true:true:true,'
+    || 'RICHIESTA:anagrafiche.iscrizioni.stato.richiesta:anagrafiche.iscrizioni.motivo.da_verificare:Rossi Mario:'
+    || 'RSSMRA80A01H501U:PR:true:true:true',
+    '17. dalla vista l''operatore di A vede solo le domande di A, coi display e le chiavi i18n');
 
 SELECT * FROM finish();
 ROLLBACK;

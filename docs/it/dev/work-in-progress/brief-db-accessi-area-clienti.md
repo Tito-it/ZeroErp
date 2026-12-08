@@ -2,7 +2,7 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-08
 
-**Riparte: il team DB su R-B6-1 e R-B7-1 (i seed delle liste), poi il BE su B6 e le colonne del B7; B9, B8 e B7 senza le liste fatti dal BE/FE il 2026-12-08, non committati** (§5.15.16, «L'analisi BE/FE di B6-B10», 2026-12-08: Q-BE-B6-1, Q-BE-B8-1, Q-BE-B10-1 decise da Tid lo stesso giorno; B10 senza lavoro). Il blocco C (C13, C12, C11) è committato il 2026-12-08 (`0cc8bae3e`); in parallelo la sessione DB sul calcolo del codice fiscale (§5.15.17, passo 8-bis). L9 è applicato, verde e committato il 2026-12-07 (`6201410a9`); arrivato al BE lo stesso giorno, che ha fatto D15 (la congruenza), rigenerato le policy coi ripieghi `E_ISCRIZIONE_*` e deciso Q-CR-7 (punto 14). ⚠️ Ciò che segue in questo paragrafo è la storia di L9, non chi riparte. `/verifica-db` di L9 fatta il 2026-12-07: un `COMMENT` di colonna rimasto indietro (`anagrafiche.iscrizioni.indirizzi`, ora in `20261207-07`) e il caso pgTAP del ruolo del soggetto nato (`test-iscrizione-percorsi-v1` 13). L9 è scritto e provato sullo scratch il 2026-12-07: i pgTAP dei casi che mancavano (P-1 … P-8), la nota di `E_TOKEN`, il «Vedi anche», la richiesta al team BE/FE consolidata (§5.15.16) e la correzione di F-18 (una società non poteva completare l'iscrizione; Q-L9-4 (a), `20261207-07`). Q-L9-1 … Q-L9-4 decise da Tid il 2026-12-07. L'analisi di L9 è fatta il 2026-12-07: tutti i codici del punto 9 sono a catalogo (resta la nota di `E_TOKEN`); dei casi pgTAP ne mancano otto (P-1 … P-8), fra cui la ricevuta vera rifiutata, che L3 dichiarava non provabile e che L8 ha reso costruibile; le guide sono coerenti; tre ritiri aspettano il BE (Q-L9-2). L8 è applicato su dbdev, verde col runner, con la doc auto-generata rifatta, e committato il 2026-12-07 (`6fc788e62`, §5.15.14, «L'apply»). Q-L8-15 decisa (a) da Tid il 2026-12-07 e costruita lo stesso giorno in `20261207-04`. `/verifica-db` fatta il 2026-12-07: due
+**Riparte: il BE/FE su B6 e le colonne del B7 (R-B6-1 e R-B7-1 applicati, verdi col runner e committati il 2026-12-08: `20261208-01` … `-07` e i CSV di `ui`, §5.15.18, «L'apply» e la richiesta al team) e sulla chiamata di `fn_registra_iscrizione` col nome nuovo (passo 9-ter: i due rossi del §5.15.19 applicati e committati lo stesso giorno); poi la sessione DB su R-F-2 e R-F-1; B9, B8 e B7 senza le liste fatti dal BE/FE il 2026-12-08, non committati** (§5.15.16, «L'analisi BE/FE di B6-B10», 2026-12-08: Q-BE-B6-1, Q-BE-B8-1, Q-BE-B10-1 decise da Tid lo stesso giorno; B10 senza lavoro). Il blocco C (C13, C12, C11) è committato il 2026-12-08 (`0cc8bae3e`); in parallelo la sessione DB sul calcolo del codice fiscale (§5.15.17, passo 8-bis). L9 è applicato, verde e committato il 2026-12-07 (`6201410a9`); arrivato al BE lo stesso giorno, che ha fatto D15 (la congruenza), rigenerato le policy coi ripieghi `E_ISCRIZIONE_*` e deciso Q-CR-7 (punto 14). ⚠️ Ciò che segue in questo paragrafo è la storia di L9, non chi riparte. `/verifica-db` di L9 fatta il 2026-12-07: un `COMMENT` di colonna rimasto indietro (`anagrafiche.iscrizioni.indirizzi`, ora in `20261207-07`) e il caso pgTAP del ruolo del soggetto nato (`test-iscrizione-percorsi-v1` 13). L9 è scritto e provato sullo scratch il 2026-12-07: i pgTAP dei casi che mancavano (P-1 … P-8), la nota di `E_TOKEN`, il «Vedi anche», la richiesta al team BE/FE consolidata (§5.15.16) e la correzione di F-18 (una società non poteva completare l'iscrizione; Q-L9-4 (a), `20261207-07`). Q-L9-1 … Q-L9-4 decise da Tid il 2026-12-07. L'analisi di L9 è fatta il 2026-12-07: tutti i codici del punto 9 sono a catalogo (resta la nota di `E_TOKEN`); dei casi pgTAP ne mancano otto (P-1 … P-8), fra cui la ricevuta vera rifiutata, che L3 dichiarava non provabile e che L8 ha reso costruibile; le guide sono coerenti; tre ritiri aspettano il BE (Q-L9-2). L8 è applicato su dbdev, verde col runner, con la doc auto-generata rifatta, e committato il 2026-12-07 (`6fc788e62`, §5.15.14, «L'apply»). Q-L8-15 decisa (a) da Tid il 2026-12-07 e costruita lo stesso giorno in `20261207-04`. `/verifica-db` fatta il 2026-12-07: due
 difetti corretti nei file non applicati (il `BEGIN ATOMIC` di `-60` divideva il suo `sql:` col `COMMENT`; undici
 `COMMENT` vivi dei BB chiamati dal lotto restavano coi chiamanti di prima), un presidio adeguato
 (`dbops/test-character-n-v1`), una domanda di modello (Q-L8-15, il freno e la scadenza del registro), decisa (a). La costruzione di L8 è scritta:
@@ -44,15 +44,19 @@ a quei paragrafi vanno all'archivio.
 | ~~7-ter~~ | ~~Tid~~ | ~~Q-L9-4 (F-18)~~: (a), 2026-12-07; il numero: il prossimo libero, `20261207-07` | §5.15.15 | — |
 | ~~7-quater~~ | ~~sessione DB nuova~~, poi ~~Tid~~ | ~~`/verifica-db` di L9~~, 2026-12-07; ~~l'apply di `20261207-07` e del CSV, il runner, la doc auto-generata, il commit~~: `6201410a9`, 2026-12-07 | §5.15.15 | — |
 | 7-quinquies | team BE/FE | La richiesta consolidata: ~~le policy e i ripieghi `E_ISCRIZIONE_*`~~, ~~D15 la congruenza~~, ~~E19, E20~~ (già nel giro del 2026-12-06), ~~Q-CR-7~~ (Tid: l'email), 2026-12-07; ~~C13~~, ~~C12~~, ~~C11~~ (committati il 2026-12-08, `0cc8bae3e`); ~~l'analisi di B6-B10~~ (2026-12-08); ~~le decisioni~~ (Tid, 2026-12-08); poi B9, B8, B7, B6, A1-A5; ~~il censimento F~~ (2026-12-08: nessun lettore da adeguare; ~~F-BE-1~~, ~~F-BE-2~~ fatti; ~~Q-F-1~~ (b); ~~Q-F-2~~ (a); R-F-1, R-F-2 al DB) | §5.15.16 | per B6 e le liste del B7: R-B6-1, R-B7-1; per il cruscotto: R-F-2 (DB) |
+| 7-sexies | ~~sessione DB~~, poi Tid | ~~R-B6-1, R-B7-1: l'analisi sul catalogo~~ (2026-12-08); ~~Q-LI-1 (`iscrizioni.motivo` dice due cose)~~ (a), ~~Q-LI-2 (il segno nei preset)~~ sì, 2026-12-08; ~~il via e il range~~ (`20261208-01` …), 2026-12-08 | §5.15.18 | — |
+| 7-septies | ~~sessione DB, sessione DB nuova, Tid~~, poi sessione DB | ~~R-B6-1, R-B7-1: la costruzione e la prova~~ (`20261208-01` … `-07`, i CSV di `ui`; ~~Q-LI-3~~, BB e ritiro; ~~Q-LI-4~~, il contatto sul BB, 2026-12-08); ~~`/verifica-db`; apply, `db-ci-apply`, runner, doc auto-generata, commit~~ (2026-12-08); R-F-2 e R-F-1 a seguire | §5.15.18, §5.15.16 | — |
 | 8 | sessione DB | Il ritiro di `activate-shop` (BE) e la chiusura dell'`INSERT` dell'app; con Q-L9-2, la firma vecchia di `fn_invita_veste`, il ponte del JSON del token, l'`EXECUTE` dell'app su `fn_accendi_veste` | archivio §5.3.6, §5.15.15 | 7, il passaggio del BE e il via di Tid |
 | 8-bis | sessione DB | Il calcolo del codice fiscale (richiesta del BE, D15): il carattere di controllo in una funzione sua e il calcolo intero, coi pgTAP; poi il BE ritira `genera_cf_it` | §5.15.17 | — |
 | 9 | ~~Tid~~ | ~~S-T5-a: in quale giro~~: in L7, con Q-CR-2, 2026-12-06 | §5.7, §5.15.12 | — |
-| 10 | sessione DB | Archiviazione in `work-done/` | — | 7-quinquies, 8, 8-bis |
+| 9-bis | ~~sessione DB, Tid~~ | ~~I due rossi del lotto L5/L6 (il nome della FK della provincia REA, il token fuori dal perimetro RLS)~~: `20261207-51` … `-53` e la riga 93 del registro del debito, scritti e provati sullo scratch, 2026-12-08; ~~l'apply, il runner, la doc auto-generata, il commit~~ (2026-12-08) | §5.15.19 | — |
+| 9-ter | team BE/FE | `p_id_prov_iscri_rea` diventa `p_provincia_rea_id` nella chiamata di `fn_registra_iscrizione` (il DB va per primo) | §5.15.19 | 9-bis (l'apply) |
+| 10 | sessione DB | Archiviazione in `work-done/` | — | 7-quinquies, 8, 8-bis, 9-ter |
 
 **Decisioni aperte di Tid:** se coprire i clienti della veste per azienda in «Altri accessi» (un progressivo in più,
 `dbops.fn_pgtap_crea_cliente` col quarto parametro: archivio §5.13, «Il G6», in fondo); D-M6, che aspetta il cantiere
 del negozio ([analisi-modello-area-clienti](analisi-modello-area-clienti.md) §7).
-**Da committare:** niente. Il censimento F, con F-BE-1 e F-BE-2, è committato il 2026-12-08. L'analisi di B6-B10 e la correzione di `risorse-umane-e-accessi` sono in `3b15ecd74`. Il blocco C è committato (`0cc8bae3e`), L9 pure (`6201410a9`).
+**Da committare:** niente. R-B6-1 e R-B7-1 (§5.15.18) e i due rossi del §5.15.19 sono committati insieme il 2026-12-08. Il censimento F, con F-BE-1 e F-BE-2, è committato il 2026-12-08. L'analisi di B6-B10 e la correzione di `risorse-umane-e-accessi` sono in `3b15ecd74`. Il blocco C è committato (`0cc8bae3e`), L9 pure (`6201410a9`).
 
 ---
 
@@ -112,6 +116,23 @@ Il piano dei giri e dei lotti chiusi, tutto spuntato, è nell'archivio (com'era 
     - [x] Apply (Tid), doc auto-generata, commit (`6201410a9`, PR #380) — 2026-12-07
   - [x] Apply di ogni lotto (Tid), doc auto-generata: L1 … L9 — 2026-12-07
   - [x] La richiesta al team BE/FE, consolidata con quelle del §5.15.13 (§5.15.16) — 2026-12-07
+- **Le richieste del BE/FE dopo B6-B10** (§5.15.16)
+  - [x] R-B6-1, R-B7-1: l'analisi sul catalogo, Q-LI-1, Q-LI-2 (§5.15.18) — 2026-12-08
+  - [x] Q-LI-1 (a), Q-LI-2 sì, come proposto (Tid) — 2026-12-08
+  - [x] Il via e il range (Tid): `20261208-01` … — 2026-12-08
+  - [x] Q-LI-3 (Tid): il BB del nominativo e il ritiro della copia nella colonna generata — 2026-12-08
+  - [x] R-B6-1, R-B7-1: la costruzione (`20261208-01` … `-06`, i CSV), la prova sullo scratch, le guide — 2026-12-08
+  - [x] Q-LI-4 (Tid): sì, stesso significato; il contatto prende il nominativo dal BB (`20261208-07`), provato — 2026-12-08
+  - [x] `/verifica-db` in una sessione nuova, insieme al §5.15.19 (due correzioni di testo, quattro guide in più
+    coerenti, il cancello i18n rosso per il FE: §5.15.18, «La verifica») — 2026-12-08
+  - [x] Apply (Tid), `db-ci-apply`, pgTAP col runner, doc auto-generata, `EXPLAIN` della vista come app, commit (§5.15.18, «L'apply») — 2026-12-08
+  - [ ] R-F-2 (il cruscotto dell'emissione), R-F-1 (la pagina di `fn_check_fattura_emettibile`)
+- **I due rossi del lotto L5/L6** (§5.15.19, riportati da Tid il 2026-12-08)
+  - [x] La colonna `iscrizioni.id_prov_iscri_rea` diventa `provincia_rea_id`, e il parametro del verbo la segue (Tid); `20261207-51` … `-53`, provati sullo scratch — 2026-12-08
+  - [x] `config.token_monouso` nel registro del debito RLS (riga 93), legato al punto 26 (Tid) — 2026-12-08
+  - [x] Apply (Tid), runner, doc auto-generata, commit (insieme al §5.15.18) — 2026-12-08
+  - [ ] Il BE chiama il verbo con `p_provincia_rea_id`
+  - [ ] Il punto 26: il verbo del reset e la chiusura del DML; si arma la RLS e si toglie la riga 93
 - **Dopo l'iscrizione**: il ritiro di `activate-shop` (BE) e la chiusura dell'`INSERT` dell'app (archivio §5.3.6; la
   fusione è passata nel giro «la veste cliente per azienda», D-P3)
   - [ ] Il via di Tid
@@ -1715,6 +1736,10 @@ corpo della password delle conferme è `corpoPassword` (`core/api/attivazioneVes
     (`canale_origine` in `p_billing_account`).
 26. **Il reset della password** consuma il token con un `UPDATE` suo: resta così finché Tid non decide il suo
     verbo e la chiusura del DML dell'app su `config.token_monouso`.
+    ⚠️ **Il debito RLS del token si paga qui** (§5.15.19, 2026-12-08): il giro che chiude il punto arma la RLS di
+    `config.token_monouso`, o toglie all'app ogni privilegio sulla tabella, e nello stesso giro toglie la riga 93
+    da `80_data/sql/dbops/rls_perimetro_debito.csv` con un `DELETE` forward-only. Se la riga resta, il presidio
+    `rls/test-rls-perimetro-scoperto` (2) la vede come `DEBITO_ESTINTO` e diventa rosso.
 
 **Il censimento F, fatto dal BE il 2026-12-08** (letto sul codice di `backend/` e `frontend/src`, dopo il commit
 `3b15ecd74`). Guide lette, da `scripts/guide_coinvolte.py` sugli oggetti dei sei punti: `fatturazione` (§«Entrando
@@ -1887,6 +1912,250 @@ ritiro del modulo la riga si toglie).
 dopo il giro: va aggiunta la funzione del calcolo nel «Vedi anche» e una riga «il calcolo proposto ha la stessa
 sede delle parti». **Garanzie ritirate:** nessuna (funzioni nuove, `fn_valida_codice_fiscale` cambia solo
 dentro, stesso esito).
+
+#### 5.15.18 R-B6-1 e R-B7-1: le liste — che cosa dice il catalogo (letto su dbdev il 2026-12-08)
+
+Le due richieste del §5.15.16 («L'analisi BE/FE di B6-B10», punti 6 e 7). Letti: `anagrafiche.iscrizioni`
+(colonne, `CHECK`, policy, `COMMENT`), `vw_clienti_lista` (corpo, `security_invoker`, dipendenti), `ui.lista_definizione`,
+`ui.lista_colonna` e `ui.lista_preset` delle liste 1 (clienti), 2 (soggetti) e 116 (porte, il modello più recente), i
+corpi di `fn_applica_conferma_iscrizione` e `fn_rifiuta_iscrizione`.
+
+**R-B7-1, il segno «da verificare» nelle due liste.** Nessun ostacolo.
+- **Clienti (lista 1, `vw_clienti_lista`).** La vista non ha dipendenti (`pg_depend`): `s.da_verificare` si aggiunge
+  **in fondo** con `CREATE OR REPLACE VIEW`, `security_invoker` resta, il `COMMENT` si riscrive. Poi la riga di
+  `lista_colonna` e la riga nel preset di sistema `clienti_default` (il segno è un avviso: se sta solo nel catalogo,
+  nessuno lo vede finché non personalizza la lista).
+- **Soggetti (lista 2).** `vista_sql` è vuota: la lista la serve il BE, che legge già `da_verificare` in
+  `list_soggetti` (B7 del 2026-12-08). Basta la riga di `lista_colonna` (il campo sorgente non si valida, la lista non ha
+  una vista) e quella in `soggetti_default`.
+- **La resa.** `tipo_dato = boolean`, `formato = yesno`, il formato dei booleani in lista
+  ([configurazione-liste](../../guide/configurazione-liste.md) §5.2.1): «Sì» sulle poche righe da verificare, «No» su
+  tutte le altre. Un formato che mostra solo il vero (come `predefinito`, ma come avviso) sarebbe un formato nuovo, cioè
+  lavoro FE: non lo propongo, lo dico.
+
+**R-B6-1, la lista delle domande.** Una lista nuova, `anagrafiche.iscrizioni`, sopra una vista nuova
+`anagrafiche.vw_iscrizioni_lista` (`security_invoker`): la RLS della tabella (l'operatore vede le domande delle aziende
+del suo perimetro) arriva alla lista da sola.
+- **Le colonne** (quelle chieste, coi nomi delle liste vicine): la data (`data_insert`), la porta (`porta_url`,
+  da `emittenti_fiscali_porte.url`), l'azienda (`emittente_fiscale` → `emittente_ragione_sociale`, il nome che hanno
+  le liste dei documenti), l'email, la natura (`tipi_soggetto_dettaglio.descrizione`), il nominativo (la ragione
+  sociale, oppure cognome e nome), l'identificativo (`script.fn_id_fiscale_univoco_cf_piva`, la sede che c'è), lo stato,
+  il motivo, l'azione. La vista porta anche gli id (domanda, porta, azienda, soggetto, cliente) per il dettaglio e i
+  bersagli.
+- **Il filtro su `RICHIESTA`** non è del DB: i filtri di partenza li decide la schermata, non il preset
+  (configurazione-liste §2.3). Il BE lo mette nella schermata.
+- **Perimetro e bollino.** `perimetro_emittente = true` (ogni domanda è di un'azienda). La lista **può** guadagnare il
+  bollino `multi_emittente`, perché espone l'azienda in una colonna; la guida vuole che si accenda «quando la colonna
+  mostra un nome su dati veri» (§11.6): nasce spento, e lo si accende in un seed successivo, dopo il collaudo a video.
+- **Le prestazioni.** I join (porta, azienda, natura) sono per chiave su tabelle sotto policy: la vista si prova come
+  app con `EXPLAIN` sul vivo (il join sotto policy che diventa un nested loop si vede solo da app).
+
+⚠️ **Il buco: `iscrizioni.motivo` dice due cose.** In `RICHIESTA` è un **codice** scritto dal verbo
+(`ALTRA_PERSONA`, `DA_VERIFICARE`, `EMAIL_NON_TRA_I_CONTATTI`, `PARTITA_IVA`, da
+`fn_esito_conferma_iscrizione`); in `RIFIUTATA` è il codice `VESTE_REVOCATA` **oppure il testo libero
+dell'operatore**, che `fn_rifiuta_iscrizione` scrive **sopra** il codice della richiesta. Due conseguenze:
+1. una colonna «motivo» della lista non sa se tradurre il valore (un codice va in una chiave i18n) o mostrarlo com'è;
+   `esito_da_user_id` non basta a distinguerli, perché anche l'approvazione dell'operatore può chiudere in
+   `RIFIUTATA` con `VESTE_REVOCATA`;
+2. una domanda rifiutata dall'operatore perde il perché era arrivata a lui.
+
+Riconoscere i codici dentro la vista con un elenco scritto lì sarebbe una seconda sede del vocabolario (la prima è
+`fn_esito_conferma_iscrizione`).
+
+| # | Domanda | Proposta |
+| --- | --- | --- |
+| Q-LI-1 | Come si separano il codice del sistema e il testo dell'operatore? (a) una colonna nuova, `iscrizioni.motivo_rifiuto` (il testo dell'operatore), e `motivo` resta **solo** codice: il rifiuto dell'operatore non lo sovrascrive più; (b) la vista riconosce i codici con un elenco suo; (c) resta com'è, e il FE prova a tradurre e ripiega sul valore grezzo | **(a)**. Una colonna per un significato. `motivo` diventa un vocabolario chiuso (un `CHECK` sui codici, la sede unica), e la vista ne fa la chiave i18n (`motivo_key`) accanto al testo dell'operatore. Cambiano `fn_rifiuta_iscrizione` (scrive `motivo_rifiuto`, `motivo` resta il codice), `chk_iscrizioni_motivo` (in `RIFIUTATA` almeno uno dei due) e il `COMMENT`. Le domande `RIFIUTATA` dall'operatore che ci sono: il testo passa in `motivo_rifiuto` e `motivo` torna `NULL` (il codice di prima è perso), con un `UPDATE` di bonifica nello stesso changeSet |
+| Q-LI-2 | Il segno «da verificare» nei preset di sistema delle liste clienti e soggetti, o solo nel catalogo? | **Nei preset**: è un avviso; nel solo catalogo non lo vede nessuno finché non personalizza la lista ✅ **Tid, 2026-12-08: sì.** |
+
+✅ **Q-LI-1 decisa (a) da Tid il 2026-12-08**: `motivo_rifiuto` per il testo dell'operatore, `motivo` solo codice
+(vocabolario chiuso col `CHECK`), `motivo_key` nella vista, la bonifica delle domande già rifiutate dall'operatore nello
+stesso changeSet. La garanzia ritirata qui sotto entra nel giro.
+
+**Garanzie ritirate** (con Q-LI-1 (a)): «in `RIFIUTATA` `motivo` è il perché del rifiuto». Lettori lato DB:
+`fn_rifiuta_iscrizione` (**si adegua**), `fn_applica_conferma_iscrizione` (**non ne dipende**: scrive solo codici),
+`fn_esito_conferma_iscrizione` (**non ne dipende**: produce i codici), `chk_iscrizioni_motivo` (**si adegua**). Lato
+BE/FE: **censisci i lettori di `anagrafiche.iscrizioni.motivo` che contano sul testo dell'operatore in `RIFIUTATA`**;
+quelli noti: il `MotivoDialog` del rifiuto (scrive, non legge) e il dettaglio della domanda, che non c'è ancora.
+
+**Le guide** (`scripts/guide_coinvolte.py` sugli oggetti delle due liste, 2026-12-08: 16 guide, 2 note):
+
+| Guida o nota | Esito |
+| --- | --- |
+| [configurazione-liste](../../guide/configurazione-liste.md) | coerente: lista nuova col perimetro e senza bollino, booleano `yesno`, filtro della schermata |
+| [soggetti-e-ruoli-anagrafici](../../guide/soggetti-e-ruoli-anagrafici.md), [generazione-cliente](../../guide/generazione-cliente.md) | coerenti: il segno c'è già e lo descrivono; le liste lo mostrano soltanto |
+| [automazione-db](../../guide/automazione-db.md), `_identificativo-fiscale` | coerenti; con Q-LI-1 (a) la tabella cambia colonne, non regole d'automazione |
+| le altre (istanze, pgTAP, permessi, catasto, commesse, contatti, pratiche, IVA, audit, processi, risorse umane, `uso-di-obsoleto`, `_emittente-del-billing-account`) | coerenti: nominano soggetti e clienti per regole che le liste non toccano |
+
+`vw_clienti_lista` non la cita nessuna guida: è la sorgente di una lista, un dettaglio interno, non un concetto del
+dominio.
+
+**I pgTAP.** La vista nuova: un operatore vede le domande della sua azienda e non quelle di un'altra; il nominativo
+della persona e della società; con Q-LI-1 (a), il rifiuto dell'operatore lascia il codice della richiesta e scrive il
+testo a parte, e `motivo_key` c'è solo sul codice. Le liste: il campo sorgente valido (il presidio del catalogo), la
+colonna nei preset.
+
+**Dopo l'apply, il BE/FE** (chi va per primo: il DB): la lista 6 in `_LISTE` con la sua whitelist e il filtro
+`RICHIESTA` della schermata; le chiavi i18n dei codici del motivo; le colonne `da_verificare` delle liste 1 e 2.
+⚠️ *Sostituita dalla richiesta completa in «La costruzione», sotto.*
+
+**La costruzione (via e range `20261208-01` … di Tid, 2026-12-08).** Scritta e provata sullo scratch; applicata lo stesso giorno («L'apply», sotto).
+
+| # | File | Che cosa |
+| --- | --- | --- |
+| `-01` | `00_schema/anagrafiche/…-alter-iscrizioni-motivo-rifiuto` | `motivo_rifiuto`; `chk_iscrizioni_motivo` riscritto (il testo solo in `RIFIUTATA`), `chk_iscrizioni_motivo_codice` (i cinque codici), `chk_iscrizioni_motivo_rifiuto_testo`; la bonifica delle domande rifiutate dall'operatore; i due `COMMENT` |
+| `-02` | `20_code/anagrafiche/…-update-fn-rifiuta-iscrizione-motivo-rifiuto` | il testo in `motivo_rifiuto`, il codice della richiesta resta; firma ri-ancorata con `%TYPE` (stessi tipi risolti: nessun overload) |
+| `-03` | `20_code/script/…-create-fn-ragione-sociale-completa` | **Q-LI-3** (sotto): il BB del nominativo, `IMMUTABLE`, `BEGIN ATOMIC` |
+| `-04` | `00_schema/anagrafiche/…-alter-soggetti-ragione-sociale-completa-dal-bb` | la colonna generata adotta il BB (`SET EXPRESSION`, riscrive `soggetti` e i suoi due indici; nessun valore cambia) |
+| `-05` | `20_code/anagrafiche/…-create-vw-iscrizioni-lista` | la vista della lista, `security_invoker`, display in `LEFT JOIN`, `stato_key` e `motivo_key` |
+| `-06` | `20_code/anagrafiche/…-update-vw-clienti-lista-da-verificare` | `da_verificare` in coda |
+| `-07` | `20_code/anagrafiche/…-update-fn-crea-soggetto-pf-nominativo-dal-bb` | **Q-LI-4** (sotto): il contatto di default prende il nominativo del soggetto (`RETURNING ragione_sociale_completa`), non lo ricompone |
+| CSV | `80_data/sql/ui/lista_definizione` (117), `lista_colonna` (1196 … 1208 della lista 117; 1209 e 1210, `da_verificare` delle liste 1 e 2), `lista_preset` (117, ordinata per `data_insert` decrescente), `lista_preset_colonna` (la lista 117; la colonna nei preset 1 e 2, Q-LI-2) | |
+
+- **Q-LI-3** (Tid, 2026-12-08, durante la costruzione): il nominativo della domanda è la regola della colonna generata
+  `soggetti.ragione_sociale_completa`, che non aveva una funzione sua. ✅ **BB e ritiro della copia**:
+  `script.fn_ragione_sociale_completa`, letta dalla colonna generata e dalla vista. Per questo il range è passato da
+  quattro a sei file, e la vista è andata a `-05` (da zero si va per numero: la funzione nasce prima).
+- **Q-LI-4** (Tid, 2026-12-08): `anagrafiche.fn_crea_soggetto_pf` componeva il nominativo del contatto predefinito
+  con `TRIM(p_cognome) || ' ' || TRIM(p_nome)`, la terza copia della regola. ✅ **Stesso significato, sul BB**
+  (`-07`): l'`INSERT` del soggetto rende `ragione_sociale_completa` (la colonna generata, cioè il BB sui valori già
+  scritti) e il contatto la usa. Il valore non cambia: cognome e nome sono pretesi e scritti già ripuliti.
+  `vw_accessi_altri` («nome cognome» della credenziale Django, con l'username di ripiego) è un altro oggetto e resta.
+- **La prova** (`scripts/prova_changeset.py`, mirror dei CSV simulati dalle righe nuove, 2026-12-08): l'estratto gira
+  per intero. Verdi: `anagrafiche/test-iscrizioni-tabella-v1` 17/17 (casi 16, il vocabolario, e 17, la vista come
+  operatore di A; il caso 11 riscritto), `script/test-fn-ragione-sociale-completa-v1` 4/4 (nuovo),
+  `anagrafiche/test-iscrizione-v1` 42/42 (il caso 29 riscritto: il codice resta, il testo in `motivo_rifiuto`),
+  `test-iscrizione-percorsi-v1` 13/13 e `test-iscrizione-conferme-insieme-v1`; con `-07`,
+  `anagrafiche/test-fn-crea-soggetto-pf` 10/10 (il caso 10, nuovo: il nominativo del contatto è quello del soggetto;
+  verde anche senza `-07`, perché il valore non cambia: presidia la regola, non la correzione),
+  `test-fn-pgtap-crea-soggetto-pf-v1` 9/9 e `test-soggetto-natura-identificativo-ruoli-v1` 32/32; i presidi trasversali (COMMENT,
+  `character(n)`, `stati-check-scrittori`, `security-definer-search-path`, `definer-senza-public`,
+  `parallel-safe-non-solleva`, `rls-viste-security-invoker`) e quelli di `ui` (campo sorgente, testi, vuoto
+  ordinato, preset di default, perimetro, multi-emittente, catalogo, legami dei preset, casi del modello, ricerca)
+  hanno lo stesso esito senza e con il giro. Tre note:
+  - `dbops/test-viste-app-solo-select-v1` è rosso sullo scratch col giro e torna alla sua baseline col loop dei
+    grant di `ci_apply` (`90_end/ci_apply/20260205-41`) in coda: la vista nuova nasce coi privilegi di default
+    (`arwd` all'app) e la chiude quella passata. Su dbdev, dopo il migrate, serve `db-ci-apply`;
+  - `test-iscrizione-percorsi-v1` si interrompe sullo scratch senza i changeSet del §5.15.19 (`p_provincia_rea_id`):
+    provato con `20261207-51` … `-53` in testa;
+  - le prestazioni della vista come app (`EXPLAIN`, §13.1) si leggono sul vivo dopo l'apply: lo scratch non ha
+    domande.
+- **Le guide**: `architettura-multi-face-auth` (il «Vedi anche» con la tabella e la lista; il rifiuto lascia il
+  codice accanto al testo) e `soggetti-e-ruoli-anagrafici` (il BB nel «Vedi anche», coi suoi tre lettori) aggiornate; le altre del §5.15.18
+  restano coerenti.
+
+**La verifica** (`/verifica-db`, sessione nuova, 2026-12-08, insieme al §5.15.19). Nessuno dei dieci changeSet è
+applicato su dbdev. I corpi di `-52`, `-53`, `-02` e `-07` sono confrontati con `pg_get_functiondef` del vivo: cambia
+solo ciò che dichiarano, e i `%TYPE` delle firme risolvono agli stessi tipi (nessun overload). Le viste `-05` e `-06`
+sono coerenti col vivo e con le liste vicine.
+- Corretti due testi: l'intestazione di `-01` citava `20261208-03` come la vista (rinumerata a `-05` con Q-LI-3);
+  in `test-documenti-template-standard-app-v1` (§5.15.19) il caso 4 diceva «idem» rispetto al 3, che ha cambiato codice.
+- Censimenti: nessun altro scrittore di `iscrizioni.motivo` (corpi vivi, pgTAP, seed) né copia della riga con elenco
+  esplicito; nessun'altra copia della regola del nominativo fra funzioni e viste (`prosrc`, `pg_get_viewdef`).
+- Guide che `guide_coinvolte.py` trova sugli oggetti del perimetro e che il brief non nominava: `gestione-dei-contatti`
+  (non dice come nasce il nominativo del contatto di default), `emittenti-fiscali` (le porte, che la vista legge
+  soltanto), `gestione-degli-indirizzi` (`config.province`, non la colonna) e `presidi-e-registri-del-debito` (non
+  elenca le righe del registro): coerenti. Le altre nuove dell'elenco arrivano da `script.fn_log_and_raise_error` e
+  `config.stati`, che il perimetro non tocca.
+- La prova (scratch, mirror dei CSV simulati dalle righe aggiunte): gli esiti di «La costruzione» e del §5.15.19 si
+  ripetono identici; i presidi di `ui` e `rls/test-rls-perimetro-scoperto` (8/8) col mirror simulato.
+- ⚠️ **Il cancello `check-i18n-keys` è rosso** finché il FE non aggiunge ai locales le 13 intestazioni di colonna
+  del catalogo: `anagrafiche.iscrizioni.col_` + `nominativo`, `data_insert`, `stato`, `emittente_fiscale`,
+  `porta_url`, `email`, `natura`, `utility`, `motivo`, `motivo_rifiuto`, `esito_at`;
+  `anagrafiche.clienti.col_da_verificare`; `anagrafiche.soggetti.col_da_verificare`. È il rosso del lato FE: la
+  richiesta è qui sotto.
+
+**La richiesta al team BE/FE, dopo l'apply** (chi va per primo: il DB; l'elenco è il punto di partenza, non il
+confine):
+- **R-B6-1, la lista delle domande** (`anagrafiche.iscrizioni`, lista 117, vista `vw_iscrizioni_lista`): la voce in
+  `_LISTE` con la whitelist; il filtro di partenza su `stato = RICHIESTA` nella schermata; lo stato e il motivo si
+  traducono dalle chiavi della vista (`stato_key`, `motivo_key`: prefissi `anagrafiche.iscrizioni.stato.*` e
+  `anagrafiche.iscrizioni.motivo.*`, i quattro stati e i cinque codici), con uno slot di cella; le etichette delle
+  colonne (`anagrafiche.iscrizioni.col_*`, le undici elencate in «La verifica»: finché mancano, il cancello
+  `check-i18n-keys` è rosso).
+- **Il motivo del rifiuto** (Q-LI-1 a): il dettaglio di una domanda mostra `motivo` (il codice, tradotto) e
+  `motivo_rifiuto` (il testo dell'operatore). Il verbo del rifiuto non cambia firma, e il rifiuto senza testo resta
+  `E_ISCRIZIONE_MOTIVO_OBBLIGATORIO` col campo `motivo`. **Censisci i lettori di `anagrafiche.iscrizioni.motivo` che
+  contano sul testo dell'operatore in `RIFIUTATA`** (garanzia ritirata).
+- **R-B7-1**: le colonne `da_verificare` delle liste 1 (dalla vista) e 2 (la lista dei soggetti la serve il BE: la
+  whitelist la deve portare, filtrabile e ordinabile), chiavi `anagrafiche.clienti.col_da_verificare` e
+  `anagrafiche.soggetti.col_da_verificare`; sono nei preset di sistema.
+
+**L'apply** (Tid, 2026-12-08). `20261208-01` … `-07` e i mirror dei CSV di `ui` applicati su dbdev, insieme al
+§5.15.19; `db-ci-apply` fatto: l'app ha solo `SELECT` su `vw_iscrizioni_lista`. I pgTAP col runner sono verdi e la doc
+auto-generata è rifatta (le pagine di `iscrizioni`, `fn_rifiuta_iscrizione`, `fn_crea_soggetto_pf`,
+`vw_clienti_lista`, le nuove di `vw_iscrizioni_lista` e di `fn_ragione_sociale_completa`).
+- **`EXPLAIN` della vista come app** (`zeroerp_app`, la lista ordinata per `data_insert` decrescente, 50 righe;
+  dbdev, 2026-12-08, **nessuna domanda**): la policy delle domande si valuta una volta (`InitPlan`) e poi riga per
+  riga; azienda e soggetto per chiave primaria (`pk_soggetti_ruoli`, `pk_soggetto`); porta, utility e natura in
+  `Seq Scan` su tabelle vuote o di poche righe. Nessun join sotto policy degenerato. È un fatto datato su una tabella
+  vuota: il piano si rilegge quando le domande ci sono.
+
+#### 5.15.19 I due rossi del lotto L5/L6: il nome della provincia REA e il token fuori dal perimetro (2026-12-08)
+
+Tid ha riportato cinque pgTAP rossi il 2026-12-08. Tre erano test rimasti indietro rispetto al codice, e sono
+corretti nel file del test: `test-dati-societari-alla-nascita-v1` (3), `test-istanza-dello-stesso-soggetto-v1` (8)
+e `test-documenti-template-standard-app-v1` (3). Gli altri due sono difetti dei lotti L5 e L6 di questo brief.
+
+**1. Una FK nuova con un nome fuori regola** (`dbops/test-fk-nome-dice-cosa-porta-v1` 1). La colonna
+`anagrafiche.iscrizioni.id_prov_iscri_rea` (L5, `20261206-14`) aveva copiato il nome storico di
+`dati_societari`. La regola (linee-guida-sql §2, D-2 «b» del 2026-11-21) dice che una FK nuova fuori regola non
+entra nell'elenco congelato: si rinomina. **Tid, 2026-12-08: si rinomina, e il parametro del verbo la segue.**
+
+| changeSet | Che cosa |
+| --- | --- |
+| `00_schema/anagrafiche/20261207-51` | la colonna diventa `provincia_rea_id`, il vincolo `fk_iscrizioni_provincia_rea`; il `COMMENT` dice che alla nascita del soggetto il valore va in `dati_societari.id_prov_iscri_rea`, che tiene il nome storico |
+| `20_code/anagrafiche/20261207-52` | `fn_registra_iscrizione`: `DROP` + `CREATE` col parametro `p_provincia_rea_id` (tipo e posto invariati), il corpo vivo di `-04` col solo nome nuovo; `REVOKE` da `PUBLIC`, l'`EXECUTE` dell'app dai privilegi di default |
+| `20_code/anagrafiche/20261207-53` | `fn_crea_soggetto_da_iscrizione`: legge `v_isc.provincia_rea_id`; alle porte di creazione il parametro resta `p_id_prov_iscri_rea`, il nome storico di `dati_societari` |
+
+Il censimento dei lettori (corpi, firme, viste, registri, 2026-12-08): solo i due verbi del `-52` e del `-53`. Gli
+altri verbi dell'iscrizione leggono la riga in un `%ROWTYPE` senza nominare il campo. Nessuna vista legge la
+tabella, e nessun indice, trigger con `UPDATE OF`, lucchetto o riga di registro tocca la colonna o il vincolo. La
+vista della lista delle domande (R-B7-1, §5.15.18) non è ancora scritta: nasce col nome nuovo.
+
+Il pgTAP: `test-iscrizione-percorsi-v1` passa la chiave nuova al verbo, e il 10 e l'11 asseriscono ora la provincia
+REA ai due capi, nella domanda e poi nei dati societari del soggetto nato. Prima il passaggio non lo guardava
+nessuno.
+
+**2. Il token fuori dal perimetro RLS** (`rls/test-rls-perimetro-scoperto` 2). Dal `20261206-19` (L6)
+`config.token_monouso` ha due FK verso tabelle protette, `iscrizione_id` verso `anagrafiche.iscrizioni` e
+`identita_id` verso `anagrafiche.identita_digitali`: il criterio la trova `FIGLIA_DI_TABELLA_PROTETTA`, non
+dichiarata. In L7 la scelta era stata «niente RLS, l'app ha tutto il DML» (archivio §5.15.12), e la chiusura del DML
+aspetta il punto 26 del §5.15.16 (il verbo del reset della password). **Tid, 2026-12-08: una riga di debito, che il
+punto 26 paga.** È la riga 93 di `80_data/sql/dbops/rls_perimetro_debito.csv`: la ragione rimanda al punto 26 e
+dice che cosa lo chiude. Il punto 26 porta la nota del pagamento. L'`id` 93 non è mai stato usato: il 91 e il 92
+sono nella storia del CSV.
+
+Che cosa garantisce che il debito si paghi: il presidio rende rossa una riga rimasta senza il suo difetto
+(`DEBITO_ESTINTO`), quindi chi arma la RLS deve togliere la riga. Il presidio non obbliga però ad armarla: lo
+obbligano la riga del piano a spunta e la nota sul punto 26.
+
+**La prova** (scratch, in `ROLLBACK`, 2026-12-08; il mirror del CSV simulato con un `INSERT` della riga 93):
+
+| pgTAP | Senza | Con |
+| --- | --- | --- |
+| `dbops/test-fk-nome-dice-cosa-porta-v1` | 1/2 | 2/2 |
+| `rls/test-rls-perimetro-scoperto` | 7/8 | 8/8 |
+| `anagrafiche/test-iscrizione-percorsi-v1` | interrotto (la chiave nuova) | 13/13 |
+| `anagrafiche/test-iscrizione-v1` (la postura del verbo) | 42/42 | 42/42 |
+| `anagrafiche/test-iscrizione-conferme-insieme-v1` | 6/6 | 6/6 |
+| `dbops/test-character-n-v1` | 8/8 | 8/8 |
+
+**Le guide** (`scripts/guide_coinvolte.py --oggetti anagrafiche.iscrizioni config.token_monouso`, 2026-12-08):
+`automazione-db`, `architettura-multi-face-auth`, `risorse-umane-e-accessi` e la nota `_identificativo-fiscale`
+sono coerenti. Nessuna nomina la colonna, e il token resta la sede di prima. Nessuna pagina `manual/` nomina la
+colonna o il parametro.
+
+**Al team BE/FE** (il DB va per primo; dopo l'apply la chiamata col nome vecchio fallisce): in
+`backend/apps/anagrafiche/db/iscrizioni_repository.py` la chiamata di `fn_registra_iscrizione` passa
+`p_provincia_rea_id` al posto di `p_id_prov_iscri_rea`. Censisci anche gli altri lettori del nome della colonna o
+del parametro: quello che si conosce è `frontend/src/anagrafiche/components/IscrizioneDomandaForm.spec.js`. La chiave
+del form può restare quella dei dati societari: decide il BE dove fa la traduzione.
+
+**L'apply** (Tid, 2026-12-08, insieme al §5.15.18): `20261207-51` … `-53` e il mirror di `rls_perimetro_debito.csv`
+applicati, il runner verde sui sei pgTAP della prova e sui tre test corretti, la doc auto-generata rifatta
+(`fn_registra_iscrizione`, `fn_crea_soggetto_da_iscrizione`, `iscrizioni`). Tocca al BE la chiamata col nome nuovo
+(passo 9-ter).
+
 
 ### Giri successivi — l'ordine (riscritto il 2026-12-03, dopo D-P3)
 

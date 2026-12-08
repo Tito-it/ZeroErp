@@ -1,0 +1,263 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# anagrafiche.fn_crea_soggetto_da_iscrizione — legge la provincia REA col nome nuovo
+#   Brief: brief-db-accessi-area-clienti §5.15.19 (Tid, 2026-12-08).
+#
+# -- CHE COSA CAMBIA -----------------------------------------------
+#   20261207-51 rinomina anagrafiche.iscrizioni.id_prov_iscri_rea in
+#   provincia_rea_id. Il corpo la legge dal %ROWTYPE della domanda
+#   (v_isc.provincia_rea_id) e la passa alle porte di creazione, dove il
+#   parametro resta p_id_prov_iscri_rea: e' il nome storico di
+#   anagrafiche.dati_societari (D-2 «b»), e le porte non cambiano.
+#   Il resto del corpo e' quello vivo di 20261206-67. Firma, ritorno,
+#   postura (interna, nessun EXECUTE all'app) e COMMENT restano: CREATE OR
+#   REPLACE li conserva.
+#
+# -- ALL'INDIETRO --------------------------------------------------
+#   Il corpo di 20261206-67. Gira prima dell'indietro di -51: fra i due la
+#   funzione legge un campo che non c'e', e nessuno la chiama.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261207-53-update-fn-crea-soggetto-da-iscrizione-provincia-rea-id-mctit.yaml
+
+  - changeSet:
+      id: 20261207-53-update-fn-crea-soggetto-da-iscrizione-provincia-rea-id
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_crea_soggetto_da_iscrizione: legge la provincia REA della domanda col nome nuovo,
+        provincia_rea_id (20261207-51); il resto invariato. Brief: brief-db-accessi-area-clienti §5.15.19.
+      preConditions:
+        - onFail: HALT
+        - and:
+            - columnExists:
+                { schemaName: anagrafiche, tableName: iscrizioni, columnName: provincia_rea_id }
+            - sqlCheck:
+                expectedResult: "1"
+                sql: |
+                  SELECT count(*)
+                    FROM pg_catalog.pg_proc p
+                    JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+                   WHERE n.nspname = 'anagrafiche'
+                     AND p.proname = 'fn_crea_soggetto_da_iscrizione';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_crea_soggetto_da_iscrizione(
+                  p_iscrizione_id anagrafiche.iscrizioni.id%TYPE)
+              RETURNS anagrafiche.soggetti.id%TYPE
+              LANGUAGE plpgsql
+              VOLATILE
+              SECURITY INVOKER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_isc  anagrafiche.iscrizioni%ROWTYPE;
+                  v_tipo config.tipi_soggetto_dettaglio.tipo_soggetto_id%TYPE;
+                  v_iso2 config.stati.codice_iso2%TYPE;
+                  v_soggetto anagrafiche.soggetti.id%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Creare il soggetto dichiarato dalla domanda
+                  --   p_iscrizione_id, dalle porte di creazione: pf per una
+                  --   natura PF, pg per le altre; poi i suoi indirizzi.
+                  --   Ritorna il soggetto.
+                  --
+                  -- Regole:
+                  --   - domanda che non c'e': E_SCRIPT_CHIAMATA_NON_VALIDA;
+                  --   - il resto lo dicono le porte e i guard dei soggetti,
+                  --     con i loro codici e il loro campo.
+                  -- =========================================================
+                  SELECT i.*
+                    INTO v_isc
+                    FROM anagrafiche.iscrizioni i
+                   WHERE i.id = p_iscrizione_id;
+
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', 'anagrafiche.fn_crea_soggetto_da_iscrizione',
+                          'E_SCRIPT_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('iscrizione_id', p_iscrizione_id),
+                          NULL::uuid,
+                          'anagrafiche.fn_crea_soggetto_da_iscrizione',
+                          'domanda d''iscrizione inesistente');
+                  END IF;
+
+                  SELECT tsd.tipo_soggetto_id
+                    INTO v_tipo
+                    FROM config.tipi_soggetto_dettaglio tsd
+                   WHERE tsd.id = v_isc.tipo_soggetto_dettaglio_id;
+
+                  SELECT st.codice_iso2
+                    INTO v_iso2
+                    FROM config.stati st
+                   WHERE st.id = v_isc.stato_id;
+
+                  IF v_tipo = 'PF' THEN
+                      v_soggetto := anagrafiche.fn_crea_soggetto_pf(
+                          p_cognome                    := v_isc.cognome,
+                          p_nome                       := v_isc.nome,
+                          p_codice_fiscale             := v_isc.codice_fiscale,
+                          p_email                      := v_isc.email,
+                          p_data_nascita               := v_isc.data_nascita,
+                          p_sesso                      := v_isc.sesso,
+                          p_stato_iso2                 := v_iso2,
+                          p_comune_nascita_id          := v_isc.comune_nascita_id,
+                          p_tipo_soggetto_dettaglio_id := v_isc.tipo_soggetto_dettaglio_id,
+                          p_partita_iva                := v_isc.partita_iva,
+                          p_forma_giuridica_id         := v_isc.forma_giuridica_id,
+                          p_id_prov_iscri_rea          := v_isc.provincia_rea_id,
+                          p_iscrizione_rea             := v_isc.iscrizione_rea,
+                          p_capitale_sociale           := v_isc.capitale_sociale,
+                          p_socio_unico                := v_isc.socio_unico,
+                          p_liquidazione               := v_isc.liquidazione,
+                          p_destinatario_fe            := v_isc.destinatario_fe,
+                          p_pec_fatturazione           := v_isc.pec_fatturazione,
+                          p_codice_sdi                 := v_isc.codice_sdi,
+                          p_data_costituzione          := v_isc.data_costituzione);
+                  ELSE
+                      v_soggetto := anagrafiche.fn_crea_soggetto_pg(
+                      p_ragione_sociale            := v_isc.ragione_sociale,
+                      p_tipo_soggetto_dettaglio_id := v_isc.tipo_soggetto_dettaglio_id,
+                      p_email                      := v_isc.email,
+                      p_codice_fiscale             := v_isc.codice_fiscale,
+                      p_partita_iva                := v_isc.partita_iva,
+                      p_stato_iso2                 := v_iso2,
+                      p_forma_giuridica_id         := v_isc.forma_giuridica_id,
+                      p_id_prov_iscri_rea          := v_isc.provincia_rea_id,
+                      p_iscrizione_rea             := v_isc.iscrizione_rea,
+                      p_capitale_sociale           := v_isc.capitale_sociale,
+                      p_socio_unico                := v_isc.socio_unico,
+                      p_liquidazione               := v_isc.liquidazione,
+                      p_destinatario_fe            := v_isc.destinatario_fe,
+                      p_pec_fatturazione           := v_isc.pec_fatturazione,
+                      p_codice_sdi                 := v_isc.codice_sdi,
+                      p_data_costituzione          := v_isc.data_costituzione,
+                      p_nominativo_contatto        := v_isc.referente);
+                  END IF;
+
+                  -- Gli indirizzi della domanda (Q-L8-10), coi tipi obbligatori della
+                  -- natura copiati dal primo, come li scrive il backend.
+                  PERFORM anagrafiche.fn_crea_indirizzi_soggetto(v_soggetto, v_isc.indirizzi, true);
+
+                  RETURN v_soggetto;
+              END;
+              $function$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_crea_soggetto_da_iscrizione(
+                  p_iscrizione_id anagrafiche.iscrizioni.id%TYPE)
+              RETURNS anagrafiche.soggetti.id%TYPE
+              LANGUAGE plpgsql
+              VOLATILE
+              SECURITY INVOKER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_isc  anagrafiche.iscrizioni%ROWTYPE;
+                  v_tipo config.tipi_soggetto_dettaglio.tipo_soggetto_id%TYPE;
+                  v_iso2 config.stati.codice_iso2%TYPE;
+                  v_soggetto anagrafiche.soggetti.id%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Creare il soggetto dichiarato dalla domanda
+                  --   p_iscrizione_id, dalle porte di creazione: pf per una
+                  --   natura PF, pg per le altre; poi i suoi indirizzi.
+                  --   Ritorna il soggetto.
+                  --
+                  -- Regole:
+                  --   - domanda che non c'e': E_SCRIPT_CHIAMATA_NON_VALIDA;
+                  --   - il resto lo dicono le porte e i guard dei soggetti,
+                  --     con i loro codici e il loro campo.
+                  -- =========================================================
+                  SELECT i.*
+                    INTO v_isc
+                    FROM anagrafiche.iscrizioni i
+                   WHERE i.id = p_iscrizione_id;
+
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', 'anagrafiche.fn_crea_soggetto_da_iscrizione',
+                          'E_SCRIPT_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('iscrizione_id', p_iscrizione_id),
+                          NULL::uuid,
+                          'anagrafiche.fn_crea_soggetto_da_iscrizione',
+                          'domanda d''iscrizione inesistente');
+                  END IF;
+
+                  SELECT tsd.tipo_soggetto_id
+                    INTO v_tipo
+                    FROM config.tipi_soggetto_dettaglio tsd
+                   WHERE tsd.id = v_isc.tipo_soggetto_dettaglio_id;
+
+                  SELECT st.codice_iso2
+                    INTO v_iso2
+                    FROM config.stati st
+                   WHERE st.id = v_isc.stato_id;
+
+                  IF v_tipo = 'PF' THEN
+                      v_soggetto := anagrafiche.fn_crea_soggetto_pf(
+                          p_cognome                    := v_isc.cognome,
+                          p_nome                       := v_isc.nome,
+                          p_codice_fiscale             := v_isc.codice_fiscale,
+                          p_email                      := v_isc.email,
+                          p_data_nascita               := v_isc.data_nascita,
+                          p_sesso                      := v_isc.sesso,
+                          p_stato_iso2                 := v_iso2,
+                          p_comune_nascita_id          := v_isc.comune_nascita_id,
+                          p_tipo_soggetto_dettaglio_id := v_isc.tipo_soggetto_dettaglio_id,
+                          p_partita_iva                := v_isc.partita_iva,
+                          p_forma_giuridica_id         := v_isc.forma_giuridica_id,
+                          p_id_prov_iscri_rea          := v_isc.id_prov_iscri_rea,
+                          p_iscrizione_rea             := v_isc.iscrizione_rea,
+                          p_capitale_sociale           := v_isc.capitale_sociale,
+                          p_socio_unico                := v_isc.socio_unico,
+                          p_liquidazione               := v_isc.liquidazione,
+                          p_destinatario_fe            := v_isc.destinatario_fe,
+                          p_pec_fatturazione           := v_isc.pec_fatturazione,
+                          p_codice_sdi                 := v_isc.codice_sdi,
+                          p_data_costituzione          := v_isc.data_costituzione);
+                  ELSE
+                      v_soggetto := anagrafiche.fn_crea_soggetto_pg(
+                      p_ragione_sociale            := v_isc.ragione_sociale,
+                      p_tipo_soggetto_dettaglio_id := v_isc.tipo_soggetto_dettaglio_id,
+                      p_email                      := v_isc.email,
+                      p_codice_fiscale             := v_isc.codice_fiscale,
+                      p_partita_iva                := v_isc.partita_iva,
+                      p_stato_iso2                 := v_iso2,
+                      p_forma_giuridica_id         := v_isc.forma_giuridica_id,
+                      p_id_prov_iscri_rea          := v_isc.id_prov_iscri_rea,
+                      p_iscrizione_rea             := v_isc.iscrizione_rea,
+                      p_capitale_sociale           := v_isc.capitale_sociale,
+                      p_socio_unico                := v_isc.socio_unico,
+                      p_liquidazione               := v_isc.liquidazione,
+                      p_destinatario_fe            := v_isc.destinatario_fe,
+                      p_pec_fatturazione           := v_isc.pec_fatturazione,
+                      p_codice_sdi                 := v_isc.codice_sdi,
+                      p_data_costituzione          := v_isc.data_costituzione,
+                      p_nominativo_contatto        := v_isc.referente);
+                  END IF;
+
+                  -- Gli indirizzi della domanda (Q-L8-10), coi tipi obbligatori della
+                  -- natura copiati dal primo, come li scrive il backend.
+                  PERFORM anagrafiche.fn_crea_indirizzi_soggetto(v_soggetto, v_isc.indirizzi, true);
+
+                  RETURN v_soggetto;
+              END;
+              $function$;

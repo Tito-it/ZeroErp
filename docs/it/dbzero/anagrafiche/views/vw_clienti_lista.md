@@ -3,9 +3,9 @@
 
 > 📝 **Descrizione**
 >
-> Vista flat clienti per la lista UI (anagrafiche.clienti). Espone anagrafica soggetto (incl. id_fiscale_univoco_cf_piva), codice BA, servizio, stato e date del ciclo di vita. stato_codice_interno = codice_interno (logica), stato_codice = codice (display). Sorgente dati per ui.lista_definizione codice='anagrafiche.clienti'.
+> Una riga per cliente (anagrafiche.clienti), sorgente della lista configurabile anagrafiche.clienti: il soggetto (codice, ragione sociale, codice fiscale, partita IVA, identificativo univoco, il segno da_verificare del soggetto nato da un'iscrizione e non ancora verificato), il codice del billing account, l'utility, lo stato (stato_codice_interno per la logica, stato_codice e stato_descrizione a video) e le date del ciclo di vita. security_invoker: chi legge vede il suo perimetro.
 
-> 🔒 **Opzioni di sicurezza**: `security_invoker=on` — reloption non visibile in `pg_get_viewdef`, riportata qui esplicitamente. Va **ri-specificata** in ogni `CREATE OR REPLACE VIEW`, altrimenti PostgreSQL la azzera.
+> 🔒 **Opzioni di sicurezza**: `security_invoker=true` — reloption non visibile in `pg_get_viewdef`, riportata qui esplicitamente. Va **ri-specificata** in ogni `CREATE OR REPLACE VIEW`, altrimenti PostgreSQL la azzera.
 
 > 🔓 **Sicurezza**: `security_invoker` — le tabelle sotto si leggono con i privilegi e la RLS di chi interroga; owner `zeroerp_owner`.
 
@@ -13,7 +13,7 @@
 
 ```sql
 CREATE OR REPLACE VIEW anagrafiche.vw_clienti_lista
-WITH (security_invoker=on) AS
+WITH (security_invoker=true) AS
 SELECT cl.id,
     cl.soggetto_ruolo_id,
     cl.istanza_utility_id,
@@ -34,7 +34,8 @@ SELECT cl.id,
     cl.data_attivazione,
     cl.data_sospensione,
     cl.data_riattivazione,
-    cl.data_chiusura
+    cl.data_chiusura,
+    s.da_verificare
    FROM (((((anagrafiche.clienti cl
      JOIN anagrafiche.istanze_utilities iu ON ((iu.id = cl.istanza_utility_id)))
      JOIN anagrafiche.soggetti s ON ((s.id = iu.soggetto_id)))

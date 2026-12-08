@@ -8,6 +8,7 @@
 >
 > * [anagrafiche.identita_digitali](/dbzero/anagrafiche/tabelle/identita_digitali) — la veste: chi entra, per quale soggetto_ruolo e, se è un cliente, presso quale azienda
 > * [anagrafiche.emittenti_fiscali_porte](/dbzero/anagrafiche/tabelle/emittenti_fiscali_porte) — le porte delle aziende: gli indirizzi da cui entrano i loro clienti
+> * [anagrafiche.iscrizioni](/dbzero/anagrafiche/tabelle/iscrizioni) · [anagrafiche.vw_iscrizioni_lista](/dbzero/anagrafiche/views/vw_iscrizioni_lista) — le domande d'iscrizione, e la lista da cui l'operatore le decide
 > * [config.credenziali](/dbzero/config/tabelle/credenziali) — lo stato della credenziale (tentativi, blocco, cambio password, secondo fattore)
 > * [config.profili_accesso](/dbzero/config/tabelle/profili_accesso) · [config.profili_accesso_bindings](/dbzero/config/tabelle/profili_accesso_bindings) — cosa si può fare
 > * [config.scope_policy](/dbzero/config/tabelle/scope_policy) · [config.identita_scope_bindings](/dbzero/config/tabelle/identita_scope_bindings) — il registro delle regole di scope
@@ -620,7 +621,10 @@ Gli errori dei dati arrivano dal DB all'invio della domanda, sul loro campo. I d
      `VESTE_REVOCATA`). La revoca tiene, come per l'invito.
 4. **L'operatore** dell'azienda, col livello `TUTTO` sul cliente, approva
    (`anagrafiche.fn_approva_iscrizione`) o rifiuta col motivo (`anagrafiche.fn_rifiuta_iscrizione`) solo
-   una domanda in `RICHIESTA` della sua azienda (`E_ISCRIZIONE_ALTRA_AZIENDA`). L'approvazione crea come
+   una domanda in `RICHIESTA` della sua azienda (`E_ISCRIZIONE_ALTRA_AZIENDA`). Il motivo che scrive resta
+   accanto al codice per cui la domanda era arrivata a lui: il codice dice perché è passata dall'operatore,
+   il testo perché l'operatore l'ha rifiutata. Le domande le trova nella lista delle iscrizioni della sua
+   azienda. L'approvazione crea come
    la conferma. Se l'email non aveva una credenziale, questa nasce senza password, la veste nasce
    **spenta** e il backend manda l'invito del §8.1: l'approvazione è un invito dell'operatore. Approvare
    non verifica il soggetto: è un gesto a parte.

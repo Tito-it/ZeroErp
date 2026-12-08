@@ -15,13 +15,15 @@
 --   prova il percorso base (una porta, un privato italiano, gli esiti della
 --   tabella del punto 8); questo prova le domande d'altra forma e gli esiti
 --   che vengono da un soggetto d'altra forma.
---   anagrafiche.fn_registra_iscrizione            20261207-04 (la prova della nascita)
+--   anagrafiche.fn_registra_iscrizione            20261207-04 (la prova della nascita),
+--                                                 20261207-52 (p_provincia_rea_id)
 --   anagrafiche.fn_iscrizione_del_token           20261206-70
 --   anagrafiche.fn_conferma_iscrizione            20261206-72
 --   anagrafiche.fn_applica_conferma_iscrizione    20261206-71 (il cliente che c'e'),
 --                                                 20261207-07 (il ruolo del soggetto nato, F-18)
 --   anagrafiche.fn_esito_conferma_iscrizione      20261206-68 (la natura non PF)
---   anagrafiche.fn_crea_soggetto_da_iscrizione    20261206-67 (la societa')
+--   anagrafiche.fn_crea_soggetto_da_iscrizione    20261206-67 (la societa'),
+--                                                 20261207-53 (la provincia REA col nome nuovo)
 --   anagrafiche.trgfn_soggetti_guard_cf_coerente  (lotto L1)
 -- Brief: brief-db-accessi-area-clienti §5.6.5 punto 9, §5.15.15 (lotto L9),
 --   P-1 … P-5, P-7; Q-L9-1; F-18, Q-L9-4.
@@ -381,7 +383,11 @@ SELECT is(
 -- P-7. La societa' dal verbo
 -- ============================================================
 -- I dati societari che la natura e la sua prima forma giuridica vogliono,
--- come li sceglie dbops.fn_pgtap_crea_soggetto_pg.
+-- come li sceglie dbops.fn_pgtap_crea_soggetto_pg. La provincia REA passa
+-- dalla domanda (provincia_rea_id, 20261207-51) al soggetto
+-- (dati_societari.id_prov_iscri_rea, il nome storico): il 10 e l'11 la
+-- asseriscono ai due capi. Una societa' di capitali ha il REA: una forma
+-- senza REA darebbe NULL, e il confronto sarebbe rosso, non verde a vuoto.
 CREATE TEMP TABLE _ds AS
 SELECT dbops.fn_pgtap_piva_libera() AS piva, m.forma_giuridica_id AS forma, fg.rea_policy, fg.capitale_sociale_policy,
        (SELECT p.id FROM config.province p ORDER BY p.id LIMIT 1) AS provincia
@@ -400,7 +406,7 @@ SELECT pg_temp.esegui(pg_temp.domanda('nuova', 'SC', jsonb_strip_nulls(jsonb_bui
            'stato_iso2', 'IT', 'partita_iva', d.piva, 'codice_fiscale', d.piva,
            'ragione_sociale', 'Societa'' Nuova pgTAP ' || (SELECT k FROM _k), 'referente', 'Nino Referente',
            'forma_giuridica_id', d.forma,
-           'id_prov_iscri_rea', CASE WHEN d.rea_policy <> 'NONE' THEN d.provincia END,
+           'provincia_rea_id', CASE WHEN d.rea_policy <> 'NONE' THEN d.provincia END,
            'iscrizione_rea', CASE WHEN d.rea_policy <> 'NONE' THEN 'REA-' || d.piva END,
            'capitale_sociale', CASE WHEN d.capitale_sociale_policy <> 'NONE' THEN 10000.00 END,
            'socio_unico', 'SM', 'liquidazione', 'LN'))))
@@ -409,10 +415,11 @@ SELECT pg_temp.esegui(pg_temp.domanda('nuova', 'SC', jsonb_strip_nulls(jsonb_bui
 
 SELECT is(
     (SELECT i.stato || '|' || i.referente || '|' || (i.forma_giuridica_id = (SELECT forma FROM _ds)) || '|'
+            || (i.provincia_rea_id = (SELECT provincia FROM _ds)) || '|'
             || (SELECT count(*) FROM anagrafiche.soggetti s WHERE s.partita_iva = (SELECT piva FROM _ds))
        FROM anagrafiche.iscrizioni i WHERE i.id = (SELECT (r ->> 'iscrizione_id')::bigint FROM _r_nuova)),
-    'IN_ATTESA|Nino Referente|true|0',
-    '10. la domanda di una societa'' nasce IN_ATTESA coi dati societari e il referente; il soggetto no');
+    'IN_ATTESA|Nino Referente|true|true|0',
+    '10. la domanda di una societa'' nasce IN_ATTESA coi dati societari (forma e provincia REA) e il referente; il soggetto no');
 
 -- La conferma rende la riga, o il codice che la ferma: un rifiuto e' un rosso
 -- del 11, non un file interrotto.
@@ -428,14 +435,15 @@ CREATE TEMP TABLE _c_nuova AS SELECT pg_temp.esegui_o_codice(pg_temp.conferma('n
 
 SELECT is(
     (SELECT concat_ws('|', (SELECT r ->> 'esito' FROM _c_nuova), td.tipo_soggetto_id, s.da_verificare::text,
-                      (ds.forma_giuridica_id = (SELECT forma FROM _ds))::text)
+                      (ds.forma_giuridica_id = (SELECT forma FROM _ds))::text,
+                      (ds.id_prov_iscri_rea = (SELECT provincia FROM _ds))::text)
        FROM anagrafiche.iscrizioni i
        LEFT JOIN anagrafiche.soggetti s ON s.id = i.soggetto_id
        LEFT JOIN config.tipi_soggetto_dettaglio td ON td.id = s.tipo_soggetto_dettaglio_id
        LEFT JOIN anagrafiche.dati_societari ds ON ds.soggetto_id = s.id
       WHERE i.id = pg_temp.domanda_del('nuova')),
-    'CONFERMATA|PG|true|true',
-    '11. la conferma: la societa'' nasce da verificare, coi dati societari della domanda');
+    'CONFERMATA|PG|true|true|true',
+    '11. la conferma: la societa'' nasce da verificare, coi dati societari della domanda (forma e provincia REA)');
 
 SELECT is(
     (SELECT string_agg(c.nominativo || '|' || c.email, ',')

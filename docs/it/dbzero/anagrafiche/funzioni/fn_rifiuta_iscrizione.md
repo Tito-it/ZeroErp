@@ -21,14 +21,15 @@ DECLARE
     v_chi      text := 'anagrafiche.fn_rifiuta_iscrizione';  -- un nome: nessuna colonna
     v_utente   anagrafiche.iscrizioni.esito_da_user_id%TYPE;
     v_isc      anagrafiche.iscrizioni%ROWTYPE;
-    v_motivo   anagrafiche.iscrizioni.motivo%TYPE := NULLIF(btrim(p_motivo), '');
+    v_motivo   anagrafiche.iscrizioni.motivo_rifiuto%TYPE := NULLIF(btrim(p_motivo), '');
     v_esito_at anagrafiche.iscrizioni.esito_at%TYPE := now();
     v_ttl      integer;  -- ttl della regola CLEANUP_AT: nessuna colonna
 BEGIN
     -- =========================================================
     -- Scopo:
     --   L'operatore rifiuta la domanda p_iscrizione_id col motivo
-    --   p_motivo.
+    --   p_motivo. Il testo va in motivo_rifiuto; in motivo resta
+    --   il codice della richiesta.
     --
     -- Regole:
     --   - livello TUTTO sul cliente (E_PERMESSO_NEGATO);
@@ -88,7 +89,7 @@ BEGIN
 
     UPDATE anagrafiche.iscrizioni i
        SET stato            = 'RIFIUTATA',
-           motivo           = v_motivo,
+           motivo_rifiuto   = v_motivo,
            esito_at         = v_esito_at,
            esito_da_user_id = v_utente,
            cleanup_at       = CASE WHEN v_ttl IS NOT NULL
@@ -98,7 +99,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_rifiuta_iscrizione(p_iscrizione_id bigint, p_motivo text)
-IS 'Verbo dell''operatore: rifiuta una domanda d''iscrizione in RICHIESTA col motivo che scrive. Niente nasce; la domanda chiude RIFIUTATA, firmata da chi agisce, con la scadenza della regola CLEANUP_AT. Vuole il livello TUTTO sul cliente e che la domanda sia dell''azienda di chi agisce (E_ISCRIZIONE_ALTRA_AZIENDA); una domanda che non c''e'' e'' E_ISCRIZIONE_NON_TROVATA, un motivo vuoto E_ISCRIZIONE_MOTIVO_OBBLIGATORIO, una domanda non in richiesta E_ISCRIZIONE_NON_IN_RICHIESTA. SECURITY DEFINER, search_path fissato.';
+IS 'Verbo dell''operatore: rifiuta una domanda d''iscrizione in RICHIESTA col motivo che scrive. Niente nasce; la domanda chiude RIFIUTATA, firmata da chi agisce, con la scadenza della regola CLEANUP_AT. Il testo, ripulito dagli spazi ai bordi, va in motivo_rifiuto; in motivo resta il codice della richiesta. Vuole il livello TUTTO sul cliente e che la domanda sia dell''azienda di chi agisce (E_ISCRIZIONE_ALTRA_AZIENDA); una domanda che non c''e'' e'' E_ISCRIZIONE_NON_TROVATA, un motivo vuoto E_ISCRIZIONE_MOTIVO_OBBLIGATORIO, una domanda non in richiesta E_ISCRIZIONE_NON_IN_RICHIESTA. SECURITY DEFINER, search_path fissato.';
 ```
 
 </div>

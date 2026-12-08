@@ -43,6 +43,7 @@ DECLARE
     v_tipo_contatto_id            config.tipi_contatti.id%TYPE;
     v_soggetto_id                 anagrafiche.soggetti.id%TYPE;
     v_vincolo                     pg_catalog.pg_constraint.conname%TYPE;
+    v_nominativo                  anagrafiche.soggetti.ragione_sociale_completa%TYPE;
 BEGIN
     -- Validazione parametri obbligatori
     IF p_cognome IS NULL OR TRIM(p_cognome) = '' THEN
@@ -159,7 +160,7 @@ BEGIN
             v_stato_id, p_tipo_soggetto_dettaglio_id,
             p_comune_nascita_id, true
         )
-        RETURNING id INTO v_soggetto_id;
+        RETURNING id, ragione_sociale_completa INTO v_soggetto_id, v_nominativo;
     EXCEPTION
         WHEN unique_violation THEN
             GET STACKED DIAGNOSTICS v_vincolo = CONSTRAINT_NAME;
@@ -181,11 +182,14 @@ BEGIN
     END;
 
     -- Step 2: Creazione contatto default con tipo_contatto_id
+    --         Il nominativo e' quello del soggetto appena nato
+    --         (ragione_sociale_completa, cioe' script.fn_ragione_sociale_completa):
+    --         una regola sola per il nome della persona.
     --         (BB anagrafiche.fn_crea_contatto, rev 2026-10-17)
     PERFORM anagrafiche.fn_crea_contatto(
         v_soggetto_id, NULL,
         jsonb_build_object('tipo_contatto_id', v_tipo_contatto_id,
-                           'nominativo',       TRIM(p_cognome) || ' ' || TRIM(p_nome),
+                           'nominativo',       v_nominativo,
                            'email',            TRIM(p_email),
                            'is_default',       true));
 
@@ -211,7 +215,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_crea_soggetto_pf(p_cognome text, p_nome text, p_codice_fiscale text, p_email character varying, p_data_nascita date, p_sesso character, p_stato_iso2 character, p_comune_nascita_id integer, p_tipo_contatto_id integer, p_tipo_soggetto_dettaglio_id bigint, p_partita_iva text, p_forma_giuridica_id bigint, p_id_prov_iscri_rea integer, p_iscrizione_rea character varying, p_capitale_sociale numeric, p_socio_unico anagrafiche.socio_unico_enum, p_liquidazione anagrafiche.liquidazione_enum, p_destinatario_fe character varying, p_pec_fatturazione character varying, p_codice_sdi character varying, p_data_costituzione date)
-IS 'Crea un soggetto PERSONA FISICA (natura base PF: privato PR o ditta individuale DI, scelta dal chiamante con p_tipo_soggetto_dettaglio_id, obbligatorio), il suo contatto di default e, se la natura li pretende o se ne riceve almeno un campo, i dati societari (anagrafiche.fn_scrivi_dati_societari_alla_nascita): una ditta individuale li porta se passati, un privato con la sezione lo rifiuta il guard della natura. Il contatto lo scrive anagrafiche.fn_crea_contatto; il tipo di contatto, se non passato, e'' quello proposto (script.fn_tipo_contatto_proposto_id, dal parametro TIPO_CONTATTO_PROPOSTO, senza ripiego). Una natura che non e'' PF si rifiuta con E_SOGGETTO_CREAZIONE_NATURA_ERRATA (la porta giusta e'' fn_crea_soggetto_pg). p_partita_iva per la DI (la pretende il guard su CF e P.IVA). Il sesso passa com''e'', senza default: quando serve lo decide config.tipi_soggetto_dettaglio.sesso_policy nel guard trgfn_soggetti_guard_sesso_policy. Stato: p_stato_iso2 se detto, altrimenti lo stato proposto (script.fn_stato_id_dichiarato: E_STATO_ISO2_AMBIGUO se il codice indica piu'' stati, E_CODICE se nessuno). CF e P.IVA entrano come arrivano: li normalizza trgfn_soggetti_normalize. Il doppione lo dice l''indice uq_soggetto_idstato_id_fiscale_univoco sulla coppia (stato, CF + P.IVA), tradotto in E_ADMIN_CF_DUPLICATO con campo codice_fiscale: la ditta individuale di chi e'' gia'' privato nasce. NON crea indirizzi.';
+IS 'Crea un soggetto PERSONA FISICA (natura base PF: privato PR o ditta individuale DI, scelta dal chiamante con p_tipo_soggetto_dettaglio_id, obbligatorio), il suo contatto di default e, se la natura li pretende o se ne riceve almeno un campo, i dati societari (anagrafiche.fn_scrivi_dati_societari_alla_nascita): una ditta individuale li porta se passati, un privato con la sezione lo rifiuta il guard della natura. Il contatto lo scrive anagrafiche.fn_crea_contatto; il tipo di contatto, se non passato, e'' quello proposto (script.fn_tipo_contatto_proposto_id, dal parametro TIPO_CONTATTO_PROPOSTO, senza ripiego). Una natura che non e'' PF si rifiuta con E_SOGGETTO_CREAZIONE_NATURA_ERRATA (la porta giusta e'' fn_crea_soggetto_pg). p_partita_iva per la DI (la pretende il guard su CF e P.IVA). Il sesso passa com''e'', senza default: quando serve lo decide config.tipi_soggetto_dettaglio.sesso_policy nel guard trgfn_soggetti_guard_sesso_policy. Stato: p_stato_iso2 se detto, altrimenti lo stato proposto (script.fn_stato_id_dichiarato: E_STATO_ISO2_AMBIGUO se il codice indica piu'' stati, E_CODICE se nessuno). CF e P.IVA entrano come arrivano: li normalizza trgfn_soggetti_normalize. Il doppione lo dice l''indice uq_soggetto_idstato_id_fiscale_univoco sulla coppia (stato, CF + P.IVA), tradotto in E_ADMIN_CF_DUPLICATO con campo codice_fiscale: la ditta individuale di chi e'' gia'' privato nasce. Il nominativo del contatto e'' quello del soggetto (ragione_sociale_completa, script.fn_ragione_sociale_completa). NON crea indirizzi.';
 ```
 
 </div>
