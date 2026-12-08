@@ -24,7 +24,7 @@
 | ragione_sociale | text | YES |  |
 | referente | text | YES |  |
 | forma_giuridica_id | bigint | YES |  |
-| id_prov_iscri_rea | integer | YES |  |
+| provincia_rea_id | integer | YES |  |
 | iscrizione_rea | character varying(30) | YES |  |
 | capitale_sociale | numeric(15,2) | YES |  |
 | socio_unico | anagrafiche.socio_unico_enum | YES |  |
@@ -46,6 +46,7 @@
 | data_update | timestamp with time zone | NO | now() |
 | user_update | text | NO | CURRENT_USER |
 | indirizzi | jsonb | NO | '[]'::jsonb |
+| motivo_rifiuto | text | YES |  |
 
 ## 🔒 Vincoli
 | Tipo | Nome | Colonne |
@@ -59,6 +60,8 @@
 | CHECK | chk_iscrizioni_identificativo_presente |  |
 | CHECK | chk_iscrizioni_indirizzi_elenco |  |
 | CHECK | chk_iscrizioni_motivo |  |
+| CHECK | chk_iscrizioni_motivo_codice |  |
+| CHECK | chk_iscrizioni_motivo_rifiuto_testo |  |
 | CHECK | chk_iscrizioni_scadenza |  |
 | CHECK | chk_iscrizioni_stato |  |
 | FOREIGN KEY | fk_iscrizioni_cliente | cliente_id |
@@ -66,7 +69,7 @@
 | FOREIGN KEY | fk_iscrizioni_esito_da_auth_user | esito_da_user_id |
 | FOREIGN KEY | fk_iscrizioni_forma_giuridica | forma_giuridica_id |
 | FOREIGN KEY | fk_iscrizioni_porta_dell_azienda | porta_id, emittente_soggetto_ruolo_id |
-| FOREIGN KEY | fk_iscrizioni_prov_iscri_rea | id_prov_iscri_rea |
+| FOREIGN KEY | fk_iscrizioni_provincia_rea | provincia_rea_id |
 | FOREIGN KEY | fk_iscrizioni_soggetto | soggetto_id |
 | FOREIGN KEY | fk_iscrizioni_stato | stato_id |
 | FOREIGN KEY | fk_iscrizioni_tipo_soggetto_dettaglio | tipo_soggetto_dettaglio_id |

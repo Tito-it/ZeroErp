@@ -18,7 +18,8 @@
 --   struttura
 --    1) una funzione sola per nome (BB, pg, pf): nessun overload dal DROP+CREATE
 --    2) il BB e' SECURITY INVOKER (la porta di scrittura resta il verbo DEFINER)
---    3) fn_crea_soggetto_pg: p_data_costituzione e' l'ultimo parametro, date
+--    3) fn_crea_soggetto_pg: gli ultimi due parametri sono p_data_costituzione date
+--       e p_nominativo_contatto (in coda dal 20261206-66): le aggiunte vanno in coda
 --    4) fn_crea_soggetto_pf: i dieci campi in coda, coi nomi di fn_crea_soggetto_pg
 --    5) regola del 2: le due porte chiamano il BB, nessuna chiama piu' il verbo
 --   il BB
@@ -88,12 +89,16 @@ SELECT ok(
                AND NOT p.prosecdef),
     '2. il BB della nascita e'' SECURITY INVOKER: la porta di scrittura resta il verbo');
 
+-- p_data_costituzione e' entrata in coda (20261020-02); dopo di lei e' entrato,
+-- sempre in coda, p_nominativo_contatto (20261206-66): un chiamante posizionale
+-- dei parametri di prima non si sposta.
 SELECT is(
-    (SELECT p.proargnames[p.pronargs] || ' ' || format_type(p.proargtypes[p.pronargs - 1], NULL)
+    (SELECT p.proargnames[p.pronargs - 1] || ' ' || format_type(p.proargtypes[p.pronargs - 2], NULL)
+            || ',' || p.proargnames[p.pronargs] || ' ' || format_type(p.proargtypes[p.pronargs - 1], NULL)
        FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
       WHERE n.nspname = 'anagrafiche' AND p.proname = 'fn_crea_soggetto_pg'),
-    'p_data_costituzione date',
-    '3. fn_crea_soggetto_pg: p_data_costituzione e'' l''ultimo parametro (in coda)');
+    'p_data_costituzione date,p_nominativo_contatto character varying',
+    '3. fn_crea_soggetto_pg: p_data_costituzione e poi p_nominativo_contatto, in coda');
 
 -- I dieci campi della sezione: in pg stanno fra p_stato_iso2 e p_tipo_contatto_id
 -- (posizioni 7..15) piu' la data in coda; in pf sono gli ultimi dieci.

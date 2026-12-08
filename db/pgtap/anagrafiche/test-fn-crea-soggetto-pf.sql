@@ -16,6 +16,9 @@
 --   7. Errore: email NULL
 --   8. Creazione con p_comune_nascita_id valorizzato
 --   9. Verifica comune_id salvato correttamente su soggetti
+--  10. Il nominativo del contatto default e' quello del soggetto
+--      (ragione_sociale_completa, script.fn_ragione_sociale_completa).
+--      Rev 2026-12-08, 20261208-07 (brief-db-accessi-area-clienti §5.15.18, Q-LI-4)
 -- ------------------------------------------------------------
 BEGIN;
 
@@ -53,7 +56,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 --   La finestra la riapre il file, e dice da se' cosa vuole.
 SET CONSTRAINTS ALL DEFERRED;
 
-SELECT plan(9);
+SELECT plan(10);
 
 -- =========================================================
 -- Setup
@@ -132,6 +135,20 @@ SELECT ok(
         AND email = (SELECT test_email FROM tmp_sogg_pf_ctx)
     ),
     '4. Contatto default creato con email corretta'
+  );
+
+-- =========================================================
+-- 10) Il nominativo del contatto default e' quello del soggetto
+--     (numerato 10 perche' arrivato dopo: legge la fixture del caso 1)
+-- =========================================================
+SELECT is(
+    (SELECT c.nominativo || '|' || (c.nominativo = s.ragione_sociale_completa)
+       FROM anagrafiche.contatti c
+       JOIN anagrafiche.soggetti s ON s.id = c.soggetto_id
+      WHERE c.soggetto_id = (SELECT soggetto_id FROM tmp_sogg_pf_ctx)
+        AND c.is_default),
+    'Ponzi Ferdinando|true',
+    '10. il nominativo del contatto default e'' la ragione_sociale_completa del soggetto'
   );
 
 -- =========================================================

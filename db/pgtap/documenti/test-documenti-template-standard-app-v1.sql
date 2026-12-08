@@ -6,8 +6,10 @@
 -- Elenco test (plan 8):
 --  1) il seed porta lo standard predefinito di (PREVENTIVO, PREVENTIVO)
 --  2) l'app non crea uno standard                    -> E_DOCUMENTI_TEMPLATE_STANDARD_SOLA_LETTURA
---  3) l'app non trasforma un suo modello in standard -> idem (il guard parla prima del CHECK e del lock)
---  4) l'app non modifica uno standard                -> idem
+--  3) l'app non trasforma un suo modello in standard -> E_COLONNA_NON_MODIFICABILE: la colonna
+--     standard non cambia mai, e il lucchetto (a03) parla prima del guard «sola lettura» (a05)
+--     e del CHECK (linee-guida-trigger, «La fase»)
+--  4) l'app non modifica uno standard                -> E_DOCUMENTI_TEMPLATE_STANDARD_SOLA_LETTURA
 --  5) l'app non aggiunge versioni a uno standard     -> idem
 --  6) l'app non cancella uno standard                -> idem
 --  7) l'app risolve lo standard per un'azienda senza modelli suoi
@@ -85,7 +87,7 @@ SELECT is(
        SET standard = true, emittente_fiscale_id = NULL
      WHERE codice_interno = 'pgtap-app-1'
        AND emittente_fiscale_id = (SELECT e FROM _k)$$),
-  'E_DOCUMENTI_TEMPLATE_STANDARD_SOLA_LETTURA',
+  'E_COLONNA_NON_MODIFICABILE',
   '3) l''app non trasforma un suo modello in standard');
 
 SELECT is(

@@ -1,0 +1,83 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# anagrafiche.iscrizioni: id_prov_iscri_rea diventa provincia_rea_id
+#   Brief: brief-db-accessi-area-clienti §5.15.19 (Tid, 2026-12-08).
+#
+# -- PERCHE' -----------------------------------------------------
+#   La colonna FK dice che cosa porta (linee-guida-sql §2, D-2 «b» del
+#   2026-11-21): verso un id si chiama <cosa>_id, col suffisso in fondo. La
+#   colonna e' nata col lotto L5 (20261206-14) copiando il nome storico di
+#   anagrafiche.dati_societari.id_prov_iscri_rea: una FK nuova fuori regola
+#   non entra nell'elenco congelato di dbops/test-fk-nome-dice-cosa-porta-v1,
+#   si rinomina. Il nome storico di dati_societari resta (D-2 «b»): il valore
+#   cambia nome passando dalla domanda al soggetto, e il COMMENT lo dice.
+#   Il vincolo segue la colonna: fk_iscrizioni_prov_iscri_rea diventa
+#   fk_iscrizioni_provincia_rea.
+#
+# -- CHI LA NOMINA (censimento 2026-12-08: corpi, firme, viste, registri) --
+#   - anagrafiche.fn_registra_iscrizione: la firma (%TYPE e nome del
+#     parametro) e il corpo (INSERT … ON CONFLICT). La riscrive 20261207-52,
+#     DROP + CREATE: cambia anche il nome del parametro;
+#   - anagrafiche.fn_crea_soggetto_da_iscrizione: il corpo legge
+#     v_isc.id_prov_iscri_rea. La riscrive 20261207-53;
+#   - gli altri verbi dell'iscrizione leggono la riga in un %ROWTYPE ma non
+#     nominano il campo; nessuna vista legge la tabella; nessun indice,
+#     trigger con UPDATE OF, lucchetto o riga di registro (lista, storico,
+#     policy degli indici delle FK) sulla colonna o sul vincolo.
+#   I corpi plpgsql non sono dipendenze: fra questo file e i due di 20_code,
+#   nella stessa migrate, nessuno chiama i verbi.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/anagrafiche/20261207-51-alter-iscrizioni-provincia-rea-id-mctit.yaml
+
+  - changeSet:
+      id: 20261207-51-alter-iscrizioni-provincia-rea-id
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.iscrizioni: la colonna id_prov_iscri_rea diventa provincia_rea_id e il vincolo
+        fk_iscrizioni_prov_iscri_rea diventa fk_iscrizioni_provincia_rea (la colonna FK dice che cosa porta,
+        linee-guida-sql §2). I due lettori li riscrivono 20261207-52 e -53. Brief:
+        brief-db-accessi-area-clienti §5.15.19.
+      preConditions:
+        - onFail: HALT
+        - columnExists:
+            schemaName: anagrafiche
+            tableName: iscrizioni
+            columnName: id_prov_iscri_rea
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE anagrafiche.iscrizioni
+                  RENAME COLUMN id_prov_iscri_rea TO provincia_rea_id;
+
+              ALTER TABLE anagrafiche.iscrizioni
+                  RENAME CONSTRAINT fk_iscrizioni_prov_iscri_rea TO fk_iscrizioni_provincia_rea;
+
+              COMMENT ON COLUMN anagrafiche.iscrizioni.provincia_rea_id IS
+                  'La provincia d''iscrizione al REA dichiarata (config.province). Alla nascita del soggetto '
+                  'diventa anagrafiche.dati_societari.id_prov_iscri_rea, che tiene il nome storico.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              ALTER TABLE anagrafiche.iscrizioni
+                  RENAME CONSTRAINT fk_iscrizioni_provincia_rea TO fk_iscrizioni_prov_iscri_rea;
+
+              ALTER TABLE anagrafiche.iscrizioni
+                  RENAME COLUMN provincia_rea_id TO id_prov_iscri_rea;
+
+              COMMENT ON COLUMN anagrafiche.iscrizioni.id_prov_iscri_rea IS
+                  'La provincia d''iscrizione al REA dichiarata (config.province).';

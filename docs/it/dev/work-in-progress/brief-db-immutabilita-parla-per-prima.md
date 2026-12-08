@@ -1003,6 +1003,15 @@ funzione e la check, non il codice né la fase. Nessuna riga da allineare.
   `test-fn-scrivi-dati-societari-v1` (1), `test-istanza-dello-stesso-soggetto-v1` (1),
   `test-esecutivi-ba-coppia-v1` (1), `test-lotto-dell-azienda-v1` (2), `test-documenti-numero-versione-v1` (3),
   `test-ui-catalogo-liste-v1` (8). Sullo scratch, da owner: si leggono sul runner.
+  ✅ **Tre sono chiusi il 2026-12-08** (rossi riportati da Tid dal runner): erano test rimasti indietro, e si è
+  corretto il test. `test-istanza-dello-stesso-soggetto-v1` (8): spostare un indirizzo su un altro ruolo lo rifiuta
+  per primo il lucchetto `a03` del titolare (`E_INDIRIZZO_RUOLO_TITOLARE_IMMUTABILE`), come vuole la norma.
+  `test-documenti-template-standard-app-v1` (3): la colonna `standard` la ferma il lucchetto `a03`
+  (`E_COLONNA_NON_MODIFICABILE`) prima del guard `a05` «sola lettura». `test-dati-societari-alla-nascita-v1` (3):
+  `20261206-66` ha aggiunto in coda `p_nominativo_contatto`, e il test controlla ora gli ultimi due parametri.
+  ⚠️ Resta la nota della riga `documenti,template_documenti,standard` di `automation_lock_columns.csv`, che dice
+  ancora «dall'applicazione su una riga standard parla prima il guard a05»: per la colonna `standard` non è più
+  vero. È un seed di `80_data`, si corregge con un apply (Tid decide).
 * ✅ **Finestra fino alla doc rigenerata**, chiusa il 2026-12-08: la pagina auto-generata della funzione ritirata,
   che includeva la `manual/` rinominata, è sparita con la rigenerazione.
 * ⚠️ **Censimento saltato, trovato dopo l'apply** (doc rigenerata, 2026-12-08): il `-37` ritira

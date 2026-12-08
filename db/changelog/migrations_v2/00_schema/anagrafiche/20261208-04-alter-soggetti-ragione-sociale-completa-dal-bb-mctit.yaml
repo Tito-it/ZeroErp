@@ -1,0 +1,80 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL NOMINATIVO DEL SOGGETTO DAL BUILDING BLOCK
+#   anagrafiche.soggetti.ragione_sociale_completa: SET EXPRESSION
+#   Brief: brief-db-accessi-area-clienti §5.15.18, R-B6-1 (Tid, 2026-12-08: BB e
+#   ritiro della copia).
+#
+# -- CHE COSA ----------------------------------------------------
+#   L'espressione della colonna generata passa dal COALESCE scritto qui a
+#   script.fn_ragione_sociale_completa (20261208-03), che la lista delle
+#   domande d'iscrizione usa per il nominativo dichiarato: una regola, due
+#   lettori. Il valore non cambia per nessuna riga: la funzione e' lo stesso
+#   COALESCE.
+#
+# -- COSTO -------------------------------------------------------
+#   SET EXPRESSION riscrive la tabella dei soggetti e ricostruisce i suoi
+#   indici (ix_anagrafiche_soggetti_ragione_sociale_completa, l'indice
+#   trigram): un lucchetto esclusivo per la durata. Le viste che leggono la
+#   colonna non si ricreano: il tipo resta text. I trigger della tabella non
+#   scattano.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/anagrafiche/20261208-04-alter-soggetti-ragione-sociale-completa-dal-bb-mctit.yaml
+
+  - changeSet:
+      id: 20261208-04-alter-soggetti-ragione-sociale-completa-dal-bb
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.soggetti.ragione_sociale_completa: l'espressione della colonna generata e'
+        script.fn_ragione_sociale_completa(ragione_sociale, cognome, nome), lo stesso COALESCE in una sede sola.
+        Brief: brief-db-accessi-area-clienti §5.15.18 (R-B6-1).
+      preConditions:
+        - onFail: HALT
+        - and:
+            - sqlCheck:
+                expectedResult: "1"
+                sql: |
+                  SELECT count(*)
+                    FROM pg_catalog.pg_proc p
+                    JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+                   WHERE n.nspname = 'script'
+                     AND p.proname = 'fn_ragione_sociale_completa';
+            - sqlCheck:
+                expectedResult: "1"
+                sql: |
+                  SELECT count(*)
+                    FROM pg_catalog.pg_attribute a
+                    JOIN pg_catalog.pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
+                   WHERE a.attrelid = 'anagrafiche.soggetti'::regclass
+                     AND a.attname = 'ragione_sociale_completa'
+                     AND a.attgenerated = 's'
+                     AND pg_catalog.pg_get_expr(d.adbin, d.adrelid) NOT LIKE '%fn_ragione_sociale_completa%';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE anagrafiche.soggetti
+                  ALTER COLUMN ragione_sociale_completa
+                  SET EXPRESSION AS (script.fn_ragione_sociale_completa(ragione_sociale, cognome, nome));
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              ALTER TABLE anagrafiche.soggetti
+                  ALTER COLUMN ragione_sociale_completa
+                  SET EXPRESSION AS (
+                      COALESCE(ragione_sociale,
+                               NULLIF(btrim(COALESCE(cognome, '') || ' ' || COALESCE(nome, '')), '')));

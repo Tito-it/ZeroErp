@@ -1,7 +1,7 @@
 # ⚙️ Funzione `fn_registra_iscrizione`
 
 ```sql
-CREATE FUNCTION fn_registra_iscrizione(p_indirizzo text, p_email character varying, p_tipo_soggetto_dettaglio_id bigint, p_token_hash character varying, p_provenienza inet, p_utility_id integer, p_stato_iso2 character, p_codice_fiscale text, p_partita_iva text, p_cognome text, p_nome text, p_sesso character varying, p_data_nascita date, p_comune_nascita_id integer, p_ragione_sociale text, p_referente text, p_forma_giuridica_id bigint, p_id_prov_iscri_rea integer, p_iscrizione_rea character varying, p_capitale_sociale numeric, p_socio_unico anagrafiche.socio_unico_enum, p_liquidazione anagrafiche.liquidazione_enum, p_destinatario_fe character varying, p_pec_fatturazione character varying, p_codice_sdi character varying, p_data_costituzione date, p_indirizzi jsonb)
+CREATE FUNCTION fn_registra_iscrizione(p_indirizzo text, p_email character varying, p_tipo_soggetto_dettaglio_id bigint, p_token_hash character varying, p_provenienza inet, p_utility_id integer, p_stato_iso2 character, p_codice_fiscale text, p_partita_iva text, p_cognome text, p_nome text, p_sesso character varying, p_data_nascita date, p_comune_nascita_id integer, p_ragione_sociale text, p_referente text, p_forma_giuridica_id bigint, p_provincia_rea_id integer, p_iscrizione_rea character varying, p_capitale_sociale numeric, p_socio_unico anagrafiche.socio_unico_enum, p_liquidazione anagrafiche.liquidazione_enum, p_destinatario_fe character varying, p_pec_fatturazione character varying, p_codice_sdi character varying, p_data_costituzione date, p_indirizzi jsonb)
 ```
 
 > 🔐 **Sicurezza**: `SECURITY DEFINER` — gira con i privilegi dell'owner `zeroerp_owner`: GRANT e RLS sono i suoi, non quelli di chi la chiama.
@@ -11,7 +11,7 @@ CREATE FUNCTION fn_registra_iscrizione(p_indirizzo text, p_email character varyi
 <div data-search-exclude markdown>
 
 ```sql
-CREATE OR REPLACE FUNCTION anagrafiche.fn_registra_iscrizione(p_indirizzo text, p_email character varying, p_tipo_soggetto_dettaglio_id bigint, p_token_hash character varying, p_provenienza inet, p_utility_id integer DEFAULT NULL::integer, p_stato_iso2 character DEFAULT NULL::bpchar, p_codice_fiscale text DEFAULT NULL::text, p_partita_iva text DEFAULT NULL::text, p_cognome text DEFAULT NULL::text, p_nome text DEFAULT NULL::text, p_sesso character varying DEFAULT NULL::character varying, p_data_nascita date DEFAULT NULL::date, p_comune_nascita_id integer DEFAULT NULL::integer, p_ragione_sociale text DEFAULT NULL::text, p_referente text DEFAULT NULL::text, p_forma_giuridica_id bigint DEFAULT NULL::bigint, p_id_prov_iscri_rea integer DEFAULT NULL::integer, p_iscrizione_rea character varying DEFAULT NULL::character varying, p_capitale_sociale numeric DEFAULT NULL::numeric, p_socio_unico anagrafiche.socio_unico_enum DEFAULT NULL::anagrafiche.socio_unico_enum, p_liquidazione anagrafiche.liquidazione_enum DEFAULT NULL::anagrafiche.liquidazione_enum, p_destinatario_fe character varying DEFAULT NULL::character varying, p_pec_fatturazione character varying DEFAULT NULL::character varying, p_codice_sdi character varying DEFAULT NULL::character varying, p_data_costituzione date DEFAULT NULL::date, p_indirizzi jsonb DEFAULT '[]'::jsonb)
+CREATE OR REPLACE FUNCTION anagrafiche.fn_registra_iscrizione(p_indirizzo text, p_email character varying, p_tipo_soggetto_dettaglio_id bigint, p_token_hash character varying, p_provenienza inet, p_utility_id integer DEFAULT NULL::integer, p_stato_iso2 character DEFAULT NULL::bpchar, p_codice_fiscale text DEFAULT NULL::text, p_partita_iva text DEFAULT NULL::text, p_cognome text DEFAULT NULL::text, p_nome text DEFAULT NULL::text, p_sesso character varying DEFAULT NULL::character varying, p_data_nascita date DEFAULT NULL::date, p_comune_nascita_id integer DEFAULT NULL::integer, p_ragione_sociale text DEFAULT NULL::text, p_referente text DEFAULT NULL::text, p_forma_giuridica_id bigint DEFAULT NULL::bigint, p_provincia_rea_id integer DEFAULT NULL::integer, p_iscrizione_rea character varying DEFAULT NULL::character varying, p_capitale_sociale numeric DEFAULT NULL::numeric, p_socio_unico anagrafiche.socio_unico_enum DEFAULT NULL::anagrafiche.socio_unico_enum, p_liquidazione anagrafiche.liquidazione_enum DEFAULT NULL::anagrafiche.liquidazione_enum, p_destinatario_fe character varying DEFAULT NULL::character varying, p_pec_fatturazione character varying DEFAULT NULL::character varying, p_codice_sdi character varying DEFAULT NULL::character varying, p_data_costituzione date DEFAULT NULL::date, p_indirizzi jsonb DEFAULT '[]'::jsonb)
  RETURNS TABLE(iscrizione_id bigint, scadenza timestamp with time zone)
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -157,7 +157,7 @@ BEGIN
         porta_id, emittente_soggetto_ruolo_id, utility_id, email,
         tipo_soggetto_dettaglio_id, stato_id, codice_fiscale, partita_iva,
         cognome, nome, sesso, data_nascita, comune_nascita_id,
-        ragione_sociale, referente, forma_giuridica_id, id_prov_iscri_rea,
+        ragione_sociale, referente, forma_giuridica_id, provincia_rea_id,
         iscrizione_rea, capitale_sociale, socio_unico, liquidazione,
         destinatario_fe, pec_fatturazione, codice_sdi, data_costituzione,
         indirizzi, cleanup_at)
@@ -165,7 +165,7 @@ BEGIN
         v_porta_id, v_azienda, v_utility_id, v_email,
         p_tipo_soggetto_dettaglio_id, v_stato_id, v_cf, v_piva,
         p_cognome, p_nome, p_sesso, p_data_nascita, p_comune_nascita_id,
-        p_ragione_sociale, p_referente, p_forma_giuridica_id, p_id_prov_iscri_rea,
+        p_ragione_sociale, p_referente, p_forma_giuridica_id, p_provincia_rea_id,
         p_iscrizione_rea, p_capitale_sociale, p_socio_unico, p_liquidazione,
         p_destinatario_fe, p_pec_fatturazione, p_codice_sdi, p_data_costituzione,
         COALESCE(p_indirizzi, '[]'), v_scadenza)
@@ -183,7 +183,7 @@ BEGIN
         ragione_sociale             = EXCLUDED.ragione_sociale,
         referente                   = EXCLUDED.referente,
         forma_giuridica_id          = EXCLUDED.forma_giuridica_id,
-        id_prov_iscri_rea           = EXCLUDED.id_prov_iscri_rea,
+        provincia_rea_id            = EXCLUDED.provincia_rea_id,
         iscrizione_rea              = EXCLUDED.iscrizione_rea,
         capitale_sociale            = EXCLUDED.capitale_sociale,
         socio_unico                 = EXCLUDED.socio_unico,
@@ -277,7 +277,7 @@ BEGIN
 END;
 $function$
 
-COMMENT ON FUNCTION anagrafiche.fn_registra_iscrizione(p_indirizzo text, p_email character varying, p_tipo_soggetto_dettaglio_id bigint, p_token_hash character varying, p_provenienza inet, p_utility_id integer, p_stato_iso2 character, p_codice_fiscale text, p_partita_iva text, p_cognome text, p_nome text, p_sesso character varying, p_data_nascita date, p_comune_nascita_id integer, p_ragione_sociale text, p_referente text, p_forma_giuridica_id bigint, p_id_prov_iscri_rea integer, p_iscrizione_rea character varying, p_capitale_sociale numeric, p_socio_unico anagrafiche.socio_unico_enum, p_liquidazione anagrafiche.liquidazione_enum, p_destinatario_fe character varying, p_pec_fatturazione character varying, p_codice_sdi character varying, p_data_costituzione date, p_indirizzi jsonb)
+COMMENT ON FUNCTION anagrafiche.fn_registra_iscrizione(p_indirizzo text, p_email character varying, p_tipo_soggetto_dettaglio_id bigint, p_token_hash character varying, p_provenienza inet, p_utility_id integer, p_stato_iso2 character, p_codice_fiscale text, p_partita_iva text, p_cognome text, p_nome text, p_sesso character varying, p_data_nascita date, p_comune_nascita_id integer, p_ragione_sociale text, p_referente text, p_forma_giuridica_id bigint, p_provincia_rea_id integer, p_iscrizione_rea character varying, p_capitale_sociale numeric, p_socio_unico anagrafiche.socio_unico_enum, p_liquidazione anagrafiche.liquidazione_enum, p_destinatario_fe character varying, p_pec_fatturazione character varying, p_codice_sdi character varying, p_data_costituzione date, p_indirizzi jsonb)
 IS 'Verbo anonimo della domanda d''iscrizione da se''. In ordine: nessun utente in sessione (E_SCRIPT_CHIAMATA_NON_VALIDA); il freno per provenienza (E_ISCRIZIONE_FRENATA); l''azienda dalla porta accesa dell''indirizzo (E_PORTA_NON_TROVATA); l''utility fra le aperte dell''azienda (nessuna: E_ISCRIZIONE_CHIUSA; una non aperta: E_ISCRIZIONE_UTILITY_NON_APERTA; piu'' d''una e nessuna scelta: E_ISCRIZIONE_UTILITY_DA_SCEGLIERE); lo stato (script.fn_stato_id_dichiarato); la domanda, indirizzi compresi, che sostituisce quella in attesa con la stessa porta, email e identificativo; se il soggetto non c''e'', la prova della nascita (anagrafiche.fn_crea_soggetto_da_iscrizione in una sottotransazione annullata), che controlla i dati con le regole e i codici della creazione vera; il token di tipo ISCRIZIONE con l''hash del backend e la scadenza da iscrizione_token_ore, uguale al cleanup_at della domanda; il passo del freno, con la finestra iscrizione_freno_finestra_minuti, e la scadenza della riga del freno: la piu'' lontana fra l''ultima domanda piu'' il ttl della regola CLEANUP_AT, la fine della finestra e la fine del freno, perche'' la riga non scada mentre conta. Rende la domanda e la scadenza. Non dice mai se il soggetto esiste: lo decide la conferma. Il freno conta solo le domande che restano scritte. SECURITY DEFINER, search_path fissato; riceve l''hash, mai il token in chiaro.';
 ```
 

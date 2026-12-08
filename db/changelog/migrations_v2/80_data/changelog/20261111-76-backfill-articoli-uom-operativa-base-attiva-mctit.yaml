@@ -21,6 +21,12 @@
 #   l'articolo e' fra le eccezioni (Q31): una base attiva sotto un articolo spento e'
 #   il modello. Su un database ricostruito da zero gli articoli li carica il seed,
 #   dopo -74: questo UPDATE non trova righe. Idempotente.
+#   La preCondition chiede il guard che oggi tiene accesa la base:
+#   trg_articoli_uom_operativa_a03_guard_base_ferma_upd_dlt (20261207-41). Il
+#   trigger del -75 (a10_guard_base_ins_upd_dlt) lo smonta 20261207-42, che da
+#   zero gira prima di tutto 80_data (linee-guida-sql §11.14). Corretta il
+#   2026-12-08: su dbdev il changeSet era gia' applicato, la preCondition non
+#   entra nel checksum.
 #
 # ⚠️ L'UPDATE attraversa i trigger della tabella (audit, tx_id, storico): ogni base
 #   riaccesa riceve una versione nello storico.
@@ -45,8 +51,8 @@ databaseChangeLog:
             sql: >
               SELECT count(*) FROM pg_trigger t
                WHERE t.tgrelid = to_regclass('catalogo.articoli_uom_operativa')
-                 AND t.tgname = 'trg_articoli_uom_operativa_a10_guard_base_ins_upd_dlt'
-                 AND pg_get_triggerdef(t.oid) LIKE '%UPDATE OF articolo_id, uom_id, is_base, attivo%'
+                 AND t.tgname = 'trg_articoli_uom_operativa_a03_guard_base_ferma_upd_dlt'
+                 AND pg_get_triggerdef(t.oid) LIKE '%UPDATE OF attivo%'
       changes:
         - sql:
             dbms: postgresql

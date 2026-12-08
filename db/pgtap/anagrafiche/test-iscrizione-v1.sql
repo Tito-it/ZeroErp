@@ -18,7 +18,7 @@
 --   anagrafiche.fn_applica_conferma_iscrizione    20261206-71 (interna)
 --   anagrafiche.fn_conferma_iscrizione            20261206-72
 --   anagrafiche.fn_approva_iscrizione             20261206-73
---   anagrafiche.fn_rifiuta_iscrizione             20261206-74
+--   anagrafiche.fn_rifiuta_iscrizione             20261206-74; il testo in motivo_rifiuto 20261208-02
 --   anagrafiche.fn_esito_conferma_iscrizione      20261206-68 (interna)
 --   anagrafiche.fn_crea_soggetto_da_iscrizione    20261206-67 (interna)
 --   anagrafiche.fn_iscrizione_cliente_proposto    20261207-05
@@ -81,7 +81,8 @@
 --   Il rifiuto
 --   27) l'email non fra i contatti: RICHIESTA, EMAIL_NON_TRA_I_CONTATTI
 --   28) ⛔ rifiutare senza motivo: E_ISCRIZIONE_MOTIVO_OBBLIGATORIO
---   29) il rifiuto: RIFIUTATA col motivo, firmata, con la scadenza
+--   29) il rifiuto: RIFIUTATA, il codice della richiesta resta, il testo in
+--       motivo_rifiuto (20261208-01, -02), firmata, con la scadenza
 --   30) ⛔ rifiutare di nuovo: E_ISCRIZIONE_NON_IN_RICHIESTA
 --   Gli altri esiti (la tabella del punto 8)
 --   31) PARTITA_IVA: un privato con partita IVA va all'operatore
@@ -549,11 +550,12 @@ SELECT is(
 SELECT pg_temp.esegui(format('SELECT anagrafiche.fn_rifiuta_iscrizione(%s, ''Non e'''' il titolare'')',
                              (SELECT r ->> 'iscrizione_id' FROM _r4)));
 SELECT is(
-    (SELECT i.stato || '|' || i.motivo || '|' || (i.esito_da_user_id = (SELECT operatore FROM _porte WHERE lato = 'A'))
+    (SELECT i.stato || '|' || i.motivo || '|' || i.motivo_rifiuto
+            || '|' || (i.esito_da_user_id = (SELECT operatore FROM _porte WHERE lato = 'A'))
             || '|' || (i.cleanup_at = i.esito_at + interval '30 days')
        FROM anagrafiche.iscrizioni i WHERE i.id = (SELECT (r ->> 'iscrizione_id')::bigint FROM _r4)),
-    'RIFIUTATA|Non e'' il titolare|true|true',
-    '29. il rifiuto: RIFIUTATA col motivo, firmata, con la scadenza');
+    'RIFIUTATA|EMAIL_NON_TRA_I_CONTATTI|Non e'' il titolare|true|true',
+    '29. il rifiuto: RIFIUTATA, il codice della richiesta resta e il testo va in motivo_rifiuto, firmata, con la scadenza');
 
 SELECT is(
     pg_temp.codice(format('SELECT anagrafiche.fn_rifiuta_iscrizione(%s, ''di nuovo'')',
