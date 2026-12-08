@@ -4134,7 +4134,8 @@
         "stato_non_ammette": "In questo stato la data di consegna non si cambia più.",
         "riga_spedita": "La merce di questa riga è già partita con un DDT: la data di consegna confermata resta quella con cui è partita.",
         "riga_onere": "La riga è un onere: un onere non si spedisce e non porta date di consegna.",
-        "colonna_ferma": "La data di consegna confermata è bloccata: non si cambia."
+        "colonna_ferma": "La data di consegna confermata è bloccata: non si cambia.",
+        "riga_ferma": "La data di consegna confermata di questa riga è bloccata: non si cambia."
       },
       "genera_ddt_reason": {
         "stato_non_evadibile": "La bolla si genera da un ordine confermato o evaso in parte: in questo stato l'ordine non si evade."

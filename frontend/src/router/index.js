@@ -279,29 +279,32 @@ const routes = [
       },
 
       // --- Anagrafiche ---
+      // `piuSchede` (D2, §11.5 di brief-fe-content-tab-piu-schede-stessa-pagina):
+      // le anagrafiche e la coda dei titoli IVA sfondati ammettono piu' schede
+      // (giro 5, gruppo 1, 2026-12-08); le tabelle geografiche no.
       {
         path: 'anagrafiche/soggetti',
         name: 'anagrafiche-soggetti',
         component: () => import('../anagrafiche/views/SoggettiView.vue'),
-        meta: { domain: 'anagrafiche', menuKey: 'soggetti' }
+        meta: { domain: 'anagrafiche', menuKey: 'soggetti', piuSchede: true }
       },
       {
         path: 'anagrafiche/clienti',
         name: 'anagrafiche-clienti',
         component: () => import('../anagrafiche/views/ClientiView.vue'),
-        meta: { domain: 'anagrafiche', menuKey: 'clienti' }
+        meta: { domain: 'anagrafiche', menuKey: 'clienti', piuSchede: true }
       },
       {
         path: 'anagrafiche/fornitori',
         name: 'anagrafiche-fornitori',
         component: () => import('../anagrafiche/views/FornitoriView.vue'),
-        meta: { domain: 'anagrafiche', menuKey: 'fornitori' }
+        meta: { domain: 'anagrafiche', menuKey: 'fornitori', piuSchede: true }
       },
       {
         path: 'anagrafiche/vettori',
         name: 'anagrafiche-vettori',
         component: () => import('../anagrafiche/views/VettoriView.vue'),
-        meta: { domain: 'anagrafiche', menuKey: 'vettori' }
+        meta: { domain: 'anagrafiche', menuKey: 'vettori', piuSchede: true }
       },
       {
         path: 'anagrafiche/indirizzi',
@@ -313,7 +316,7 @@ const routes = [
         path: 'anagrafiche/titoli-iva-sfondati',
         name: 'anagrafiche-titoli-iva-sfondati',
         component: () => import('../anagrafiche/views/TitoliIvaSfondatiView.vue'),
-        meta: { domain: 'anagrafiche', menuKey: 'titoli-iva-sfondati' }
+        meta: { domain: 'anagrafiche', menuKey: 'titoli-iva-sfondati', piuSchede: true }
       },
 
       // --- Config ---
@@ -343,11 +346,13 @@ const routes = [
       },
 
       // --- Catalogo ---
+      // `piuSchede` sugli articoli (giro 5, gruppo 1, 2026-12-08); le unita' di
+      // misura sono configurazione dell'impianto e restano senza (§11.5).
       {
         path: 'catalogo/articoli',
         name: 'catalogo-articoli',
         component: () => import('../catalogo/views/ArticoliView.vue'),
-        meta: { domain: 'catalogo', menuKey: 'articoli' }
+        meta: { domain: 'catalogo', menuKey: 'articoli', piuSchede: true }
       },
       {
         path: 'catalogo/unita-misura',
@@ -490,11 +495,14 @@ const routes = [
         meta: { domain: 'vendite', menuKey: 'fatture', piuSchede: true }
       },
       // ── Incassi ───────────────────────────────────────────────
+      // `piuSchede` (D2, §11.5 di brief-fe-content-tab-piu-schede-stessa-pagina):
+      // distinte e code ammettono piu' schede (giro 5, gruppo 2, 2026-12-08);
+      // i canali d'incasso no, sono configurazione dell'impianto.
       {
         path: 'pagamenti/distinte',
         name: 'pagamenti-distinte',
         component: () => import('../pagamenti/views/DistinteListView.vue'),
-        meta: { domain: 'pagamenti', menuKey: 'distinte' }
+        meta: { domain: 'pagamenti', menuKey: 'distinte', piuSchede: true }
       },
       // ⭐ Due rotte, UNA vista: la coda che si apre la dice `meta.coda`
       // (Q-4 -> c). Cosi' le due porte sono deep-linkabili e distinguibili
@@ -503,25 +511,25 @@ const routes = [
         path: 'pagamenti/righe/da-abbinare',
         name: 'pagamenti-coda-abbinare',
         component: () => import('../pagamenti/views/CodaRigheView.vue'),
-        meta: { domain: 'pagamenti', menuKey: 'coda-abbinare', coda: CODE.DA_ABBINARE }
+        meta: { domain: 'pagamenti', menuKey: 'coda-abbinare', coda: CODE.DA_ABBINARE, piuSchede: true }
       },
       {
         path: 'pagamenti/righe/sospese',
         name: 'pagamenti-coda-sospese',
         component: () => import('../pagamenti/views/CodaRigheView.vue'),
-        meta: { domain: 'pagamenti', menuKey: 'coda-sospese', coda: CODE.SOSPESE }
+        meta: { domain: 'pagamenti', menuKey: 'coda-sospese', coda: CODE.SOSPESE, piuSchede: true }
       },
       {
         path: 'pagamenti/rate-fuori-capienza',
         name: 'pagamenti-rate-fuori-capienza',
         component: () => import('../pagamenti/views/RateFuoriCapienzaView.vue'),
-        meta: { domain: 'pagamenti', menuKey: 'rate-fuori-capienza' }
+        meta: { domain: 'pagamenti', menuKey: 'rate-fuori-capienza', piuSchede: true }
       },
       {
         path: 'pagamenti/eccedenze',
         name: 'pagamenti-eccedenze',
         component: () => import('../pagamenti/views/EccedenzeView.vue'),
-        meta: { domain: 'pagamenti', menuKey: 'eccedenze' }
+        meta: { domain: 'pagamenti', menuKey: 'eccedenze', piuSchede: true }
       },
       {
         path: 'pagamenti/canali-incasso',
@@ -530,12 +538,17 @@ const routes = [
         meta: { domain: 'pagamenti', menuKey: 'canali-incasso' }
       },
       {
+        // `piuSchede` (giro 5, gruppo 1, 2026-12-08): i PSP sono un'anagrafica e
+        // usano la pagina dei vettori (`SpecializzazionePagina`).
         path: 'pagamenti/psp',
         name: 'pagamenti-psp',
         component: () => import('../pagamenti/views/PspView.vue'),
-        meta: { domain: 'pagamenti', menuKey: 'psp' }
+        meta: { domain: 'pagamenti', menuKey: 'psp', piuSchede: true }
       },
       // ── Magazzino ─────────────────────────────────────────────
+      // `piuSchede` (D2, §11.5 di brief-fe-content-tab-piu-schede-stessa-pagina):
+      // tutte le pagine del dominio (giro 5, gruppo 2, 2026-12-08). Inventari e
+      // rettifiche sono due pagine: ognuna ricorda i suoi filtri (D8).
       // ⭐ Due rotte, UNA vista per il documento interno: la famiglia che si
       //    apre la dice `meta.famiglia` (Q-1: inventario e rettifica sono una
       //    implementazione con due configurazioni, `FAMIGLIE` di
@@ -548,25 +561,25 @@ const routes = [
         path: 'magazzino/magazzini',
         name: 'magazzino-magazzini',
         component: () => import('../magazzino/views/MagazziniListView.vue'),
-        meta: { domain: 'magazzino', menuKey: 'magazzini' }
+        meta: { domain: 'magazzino', menuKey: 'magazzini', piuSchede: true }
       },
       {
         path: 'magazzino/inventari',
         name: 'magazzino-inventari',
         component: () => import('../magazzino/views/DocumentiInterniListView.vue'),
-        meta: { domain: 'magazzino', menuKey: 'inventari', famiglia: FAMIGLIA.INVENTARI }
+        meta: { domain: 'magazzino', menuKey: 'inventari', famiglia: FAMIGLIA.INVENTARI, piuSchede: true }
       },
       {
         path: 'magazzino/rettifiche',
         name: 'magazzino-rettifiche',
         component: () => import('../magazzino/views/DocumentiInterniListView.vue'),
-        meta: { domain: 'magazzino', menuKey: 'rettifiche', famiglia: FAMIGLIA.RETTIFICHE }
+        meta: { domain: 'magazzino', menuKey: 'rettifiche', famiglia: FAMIGLIA.RETTIFICHE, piuSchede: true }
       },
       {
         path: 'magazzino/disponibilita',
         name: 'magazzino-disponibilita',
         component: () => import('../magazzino/views/DisponibilitaView.vue'),
-        meta: { domain: 'magazzino', menuKey: 'disponibilita' }
+        meta: { domain: 'magazzino', menuKey: 'disponibilita', piuSchede: true }
       },
       {
         // Il registro: sola lettura per costruzione (la porta e' la primitiva
@@ -575,7 +588,7 @@ const routes = [
         path: 'magazzino/movimenti',
         name: 'magazzino-movimenti',
         component: () => import('../magazzino/views/MovimentiView.vue'),
-        meta: { domain: 'magazzino', menuKey: 'movimenti' }
+        meta: { domain: 'magazzino', menuKey: 'movimenti', piuSchede: true }
       },
       {
         path: 'vendite/ddt',

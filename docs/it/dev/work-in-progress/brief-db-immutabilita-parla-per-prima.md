@@ -97,7 +97,8 @@ scrittura sbagliata).
 1. **FE, la chiave nuova** in `frontend/src/locales/it.json` e `en.json`, sotto
    `vendite.ordini.data_consegna_confermata_reason`: `riga_ferma`. Testo proposto: it «La data di consegna confermata
    di questa riga è bloccata: non si cambia.», en «The confirmed delivery date of this line is locked: it cannot be
-   changed.». Nessun segnaposto. La chiave `colonna_ferma` resta, e ora vuol dire il lock di tutta la colonna:
+   changed.». Nessun segnaposto. ✅ **Aggiunta il 2026-12-08** col testo proposto (sessione FE del brief delle schede,
+   ok Tid: il guard i18n fermava ogni commit FE). Il resto del passo resta da fare. La chiave `colonna_ferma` resta, e ora vuol dire il lock di tutta la colonna:
    valutare se il testo lo dice («La data di consegna confermata è bloccata su tutte le righe: non si cambia.»).
    ⚠️ (verifica 2026-12-07) **Una seconda chiave**, quella del gruppo saltato nel dialog: in
    `frontend/src/locales/it.json` e `en.json` (L2382) `vendite.date_consegna.saltate_motivo.colonna_ferma` («{n} con la

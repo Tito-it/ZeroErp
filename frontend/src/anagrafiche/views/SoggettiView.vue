@@ -9,6 +9,7 @@ import { useIngressoDaQuery } from '../../core/composables/useIngressoDaQuery'
 import { FORME_ID, idNellaForma } from '../../core/utils/idNellaForma'
 import { useReadonlyMode } from '../../core/composables/useReadonlyMode'
 import { READONLY_DOMAINS, READONLY_MODELS } from '../../core/constants'
+import { useSoggettiStore } from '../stores/soggetti'
 import SoggettiSearchTable from '../components/SoggettiSearchTable.vue'
 import SoggettoDrawer from '../components/SoggettoDrawer.vue'
 import ContattiSoggettoDrawer from '../components/ContattiSoggettoDrawer.vue'
@@ -16,6 +17,11 @@ import IndirizziSoggettoDrawer from '../components/IndirizziSoggettoDrawer.vue'
 import ContiBancariDrawer from '../components/ContiBancariDrawer.vue'
 
 const drawer = useDrawerState()
+
+// Lo store di casa della scheda (`storeDellaScheda`, D8): lo dichiara la
+// vista, prima dei figli. `SoggettiSearchTable` e `SoggettoDrawer` lo chiamano
+// senza opzioni e ricevono lo stesso.
+useSoggettiStore({ diCasa: true })
 useReadonlyMode(READONLY_DOMAINS.ANAGRAFICHE, READONLY_MODELS.SOGGETTO)
 
 // Drawer contatti/indirizzi/conti bancari dalla lista

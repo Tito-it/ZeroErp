@@ -19,7 +19,7 @@ import { useDistinteStore } from '../stores/distinte'
 
 useReadonlyMode(READONLY_DOMAINS.PAGAMENTI)
 
-const store = useDistinteStore()
+const store = useDistinteStore({ diCasa: true })
 const drawerVisible = ref(false)
 const apriVisible = ref(false)
 const distintaId = ref(null)

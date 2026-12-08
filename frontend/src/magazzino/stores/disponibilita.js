@@ -22,6 +22,7 @@
 // ------------------------------------------------------------
 
 import { createListaStore } from '../../core/stores/createListaStore'
+import { storeDellaScheda } from '../../core/stores/storeDellaScheda'
 import { listDisponibilita, listDisponibilitaArticoli } from '../api/magazzino'
 
 // I filtri comuni alle due letture.
@@ -31,18 +32,24 @@ const FILTRI_COMUNI = {
   solo_con_giacenza: null,
 }
 
-export const useDisponibilitaStore = createListaStore('magazzino-disponibilita', {
+// ⭐ UNO STORE PER SCHEDA, tutti e due (2026-12-08, giro 5 di
+//    brief-fe-content-tab-piu-schede-stessa-pagina, gruppo 2): due schede
+//    della pagina hanno due coppie di liste coi loro filtri. La vista li
+//    chiama tutti e due `{ diCasa: true }`, anche se li usa solo il figlio
+//    (gli ultimi filtri della pagina, D8). ⛔ Fuori da un setup da' errore:
+//    v. `storeDellaScheda`.
+export const useDisponibilitaStore = storeDellaScheda('magazzino-disponibilita', (id) => createListaStore(id, {
   fetchPage: listDisponibilita,
   startsEmpty: false,
   filterDefaults: { magazzino_id: null, ...FILTRI_COMUNI },
   // Il default del backend: articolo, poi magazzino. Non si dichiara qui, cosi'
   // la lista si apre com'e' e il primo click su una colonna e' il primo.
   orderDir: null,
-})
+}))
 
-export const useDisponibilitaArticoliStore = createListaStore('magazzino-disponibilita-articoli', {
+export const useDisponibilitaArticoliStore = storeDellaScheda('magazzino-disponibilita-articoli', (id) => createListaStore(id, {
   fetchPage: listDisponibilitaArticoli,
   startsEmpty: false,
   filterDefaults: { ...FILTRI_COMUNI },
   orderDir: null,
-})
+}))

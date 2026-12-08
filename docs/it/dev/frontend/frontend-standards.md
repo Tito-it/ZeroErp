@@ -273,10 +273,11 @@ logica di navigazione.
 - Una pila di drawer (ordine → offerta) torna nel suo ordine: la tab disattivata **sospende** i suoi drawer, che restano in pila al loro posto (`useDrawerInCima`)
 - Le schede aperte si ripristinano dopo un ricaricamento, nell'ordine e con l'attiva e la pinnata; i filtri no (D9). Le ripristina lo store alla nascita, prima del guard
 - ⭐ **Lo stato di una pagina è della scheda** (2026-12-07, giro 2, D8): lo store di pagina si dichiara con `storeDellaScheda` (`core/stores/`) e la vista della pagina lo chiama con `{ diCasa: true }`; i drawer lo chiamano senza opzioni. Chiudere la scheda distrugge il suo store; la pagina ricorda gli ultimi filtri e li riprende solo se non è aperta in un'altra scheda. ⛔ Lo store di pagina non si chiama fuori da un setup (azioni di altri store, callback asincrone): dà errore. Le pagine si convertono dal giro 3 del brief (pilota Preventivi, convertito il 2026-12-07)
-- ⭐ **Più schede della stessa pagina** (2026-12-07, giro 3): le ammette la rotta col flag `meta.piuSchede: true` (D2; dal giro 5, 2026-12-08, tutte le liste di lavoro delle Vendite: le altre aree del brief §11.5 seguono area per area). Dal menu, con la pagina già aperta, compare `SceltaSchedaDialog` (una sua scheda o una nuova); Ctrl+clic o tasto centrale ne aprono una nuova senza dialog; al limite c'è solo `ChiudiSchedeDialog`, con «vai a questa scheda». La seconda scheda si chiama «Preventivi (2)», col riassunto dei filtri nel tooltip
+- ⭐ **Più schede della stessa pagina** (2026-12-07, giro 3): le ammette la rotta col flag `meta.piuSchede: true` (D2; dal giro 5, 2026-12-08, tutte le liste di lavoro delle Vendite, poi delle Anagrafiche (non le tabelle geografiche), gli articoli del Catalogo, i PSP, e le liste di Pagamenti (non i canali d'incasso) e Magazzino: le altre aree del brief §11.5 seguono area per area). Dal menu, con la pagina già aperta, compare `SceltaSchedaDialog` (una sua scheda o una nuova); Ctrl+clic o tasto centrale ne aprono una nuova senza dialog; al limite c'è solo `ChiudiSchedeDialog`, con «vai a questa scheda». La seconda scheda si chiama «Preventivi (2)», col riassunto dei filtri nel tooltip
 - ⛔ **Una rotta nuova nasce SENZA `meta.piuSchede`**: chi la aggiunge decide col criterio di D2 (brief-fe-content-tab-piu-schede-stessa-pagina §11.5), letto sul **modello** della pagina e non sull'uso di oggi. **Col flag** una pagina che presenta un elenco di fatti o di soggetti del dominio su cui si lavora filtrandolo: documenti, anagrafiche, code, registri (anche quelli della diagnostica). **Senza** una pagina che definisce come lavora il sistema (configurazione, amministrazione del software, tabelle dell'impianto) o che non è un elenco filtrabile (home, launcher, cruscotti, pagine d'errore, segnaposto, portale e shop, account). Il flag sta sulla **rotta**, non sulla vista: due rotte con la stessa vista sono due pagine. Una rotta di solo `redirect` non lo porta: lo porta quella d'arrivo. ⚠️ Col flag la pagina tiene il suo store con `storeDellaScheda` (la vista con `{ diCasa: true }`): con uno store solo, due schede della pagina si scriverebbero i filtri a vicenda
 - ⛔ **Un menu naviga con `navigaDalMenu`**, non con `router.push`: dichiara l'intenzione (dialog o scheda nuova) e forza la navigazione verso la pagina in cui si è già. Un link (`router.push` con la query: `?search=`, `?open=`…) verso una pagina col flag già aperta apre una scheda nuova, perché sostituirebbe i filtri di quella esistente (D6, D13); senza query arriva alla scheda già aperta
 - ⛔ **Un link si consuma solo nella scheda attiva**: chi legge la query sotto `KeepAlive` lo fa con `useIngressoDaQuery` (o `useTabDaQuery`), che lo controlla con `useSonoSchedaAttiva`. La ricerca universale arriva solo alla lista in cui si atterra (`?search=`); le liste aperte non seguono più `ctx.searchTerm` (D7)
+- ⛔ **Ciò che la pagina dichiara si legge dalla rotta della scheda**, non da `useRoute()` (D17, 2026-12-08): `useRottaDellaScheda()` (`core/scheda.js`) per `meta`, `name`, `params`. `useRoute()` è la rotta **a video**: una scheda non davanti la seguirebbe, e nello split la vista pinnata leggerebbe la pagina dell'altra scheda (Code righe, Documenti interni)
 - Shortcut (Tid, 2026-11-29): **Alt+PagGiù / Alt+PagSu** scheda successiva / precedente (anche col fuoco in un campo), **Alt+W** chiude la scheda (con la conferma se ha modifiche, come la X), **Alt+Shift+W** chiude lo split. Su Mac Option+fn+↓/↑ e Option+W. Non agiscono con un drawer o un dialog aperti: la tastiera fa ciò che può fare il mouse. ⭐ Le **sezioni** (`Tabs`) di ciò che sta davanti — dialog, drawer o pagina — si guidano con **Alt+Maiusc+PagGiù/PagSu** (Tid, 2026-11-29; `core/utils/sezioniInterne.js`, §Scorciatoie): senza Maiusc fra le schede, con Maiusc dentro la scheda. ⛔ Fino a quel giorno erano Ctrl+Tab, Ctrl+Shift+Tab, Ctrl+W e Ctrl+Shift+W, che il browser si riserva: i due Ctrl+W chiudevano la scheda e la finestra **del browser**. I tasti si dicono nei tooltip della barra, dalla stessa voce di `SHORTCUTS`
 - Tab label derivata automaticamente da route meta via `resolveNavigationLabel()` (a video: `resolveTabDisplayLabel`)
 
@@ -1261,8 +1262,15 @@ async function fetchList() {
 return { items, totalRecords, loading, hasSearched, filters, fetchList, ... }
 ```
 
-**2. SearchTable — placeholder + fetch condizionale** (modello reale:
+**2. SearchTable — placeholder + primo caricamento** (modello reale:
 `anagrafiche/components/FornitoriSearchTable.vue`):
+
+⚠️ Al montaggio la lista si chiede **sempre**, e il cancello dello store decide se
+caricare: lui sa se ci sono ricerca o filtri. Fino al 2026-12-08 il montaggio
+caricava solo con un testo di ricerca. Con gli ultimi filtri della pagina
+(`storeDellaScheda`, D8) una pagina riaperta con un filtro e la casella vuota
+restava vuota, col filtro a video (brief-fe-content-tab-piu-schede-stessa-pagina,
+giro 5, gruppo 1; presidio `SpecializzazioniSearchTable.spec.js`).
 
 ```vue
 <script setup>
@@ -1277,11 +1285,10 @@ const {
 } = useListaConfigurabilePage(store, { ... })
 
 useTabFreshness(store, TAB_ENTITIES.ENTITA)
-// La lista parte vuota — salvo che arrivi con search precaricata da URL/context.
+// Al montaggio si chiede sempre la lista: se caricare lo decide il cancello
+// dello store (parte vuota senza ricerca ne' filtri).
 onMounted(() => {
-  if (searchText.value) {
-    store.fetchList()
-  }
+  store.fetchList()
 })
 </script>
 

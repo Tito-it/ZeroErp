@@ -14,60 +14,55 @@
 // `?inventario_id=…` (oppure `?rettifica_id=…`): apre il registro GIA'
 // filtrato sui movimenti nati dalle righe di quel documento.
 //
-// ⚠️ In `onActivated`, non solo al mount: la vista vive sotto KeepAlive
-//    (AppLayout, un'istanza per scheda), quindi un deep-link su una vista gia'
-//    in cache non rimonta niente e un'applicazione fatta al mount non
-//    scatterebbe mai (memoria feedback_keepalive_onactivated).
-// ⚠️ Idempotente, e la query si PULISCE dopo averla applicata: lasciarla
-//    significherebbe ri-filtrare il registro ogni volta che si torna su questa
-//    vista, anche dopo che l'operatore ha tolto il filtro a mano.
+// ⭐ `useIngressoDaQuery` (2026-12-08, D15 di brief-fe-content-tab-piu-schede-
+//    stessa-pagina, giro 5 gruppo 2): guard sulla rotta, `watch` e
+//    `onActivated`, una sola `replace` per i due parametri, e il link lo
+//    consuma solo la scheda attiva. Prima era una copia a mano col solo
+//    `onActivated`: il link verso un registro gia' a video non arrivava.
 // ⚠️ Azzera il floor `data_da`: un documento registrato tre mesi fa ha
 //    movimenti piu' vecchi del floor, e col floor il deep-link mostrerebbe una
 //    lista VUOTA per un documento che ha scritto — cioe' un'affermazione falsa.
-import { onActivated } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
 import { useReadonlyMode } from '../../core/composables/useReadonlyMode'
+import { useIngressoDaQuery } from '../../core/composables/useIngressoDaQuery'
 import { READONLY_DOMAINS } from '../../core/constants'
+import { FORME_ID, idNellaForma } from '../../core/utils/idNellaForma'
 import MovimentiSearchTable from '../components/MovimentiSearchTable.vue'
 import { useMovimentiStore } from '../stores/movimenti'
 import { FAMIGLIE } from '../vocabolari'
 
 useReadonlyMode(READONLY_DOMAINS.MAGAZZINO)
 
-const route = useRoute()
-const router = useRouter()
-const store = useMovimentiStore()
+const store = useMovimentiStore({ diCasa: true })
 
 // I due parametri di deep-link, che sono anche i nomi dei filtri nello store.
+// L'ordine e' quello di `FAMIGLIE`: decide chi vince se arrivano tutti e due.
 const CHIAVI_DEEP_LINK = Object.values(FAMIGLIE).map((f) => f.filtroMovimenti)
 
-function numeroQuery(chiave) {
-  const raw = route.query[chiave]
-  const n = Number(raw)
-  return raw != null && raw !== '' && Number.isInteger(n) && n > 0 ? n : null
-}
-
-function applicaDeepLink() {
-  if (route.name !== 'magazzino-movimenti') return
-  const valori = Object.fromEntries(CHIAVI_DEEP_LINK.map((k) => [k, numeroQuery(k)]))
-  if (Object.values(valori).every((v) => v == null)) return
-
-  // I due filtri sono ALTERNATIVI (un movimento nasce da una riga sola): il
-  // primo valorizzato vince, l'altro si azzera.
+// Scopo: il registro ristretto a UN documento.
+// Note: I due filtri sono ALTERNATIVI (un movimento nasce da una riga sola):
+//       vince il primo valido, l'altro si azzera. Lo decide UNA funzione sugli
+//       arrivati, cosi' ogni gestore applica la stessa scelta e il link si
+//       applica una volta sola.
+//       ⛔ Nessuna fetch qui: la decide la lista, che osserva i filtri di
+//       documento e ricarica — se e' montata. Se non lo e' ancora, li trova
+//       gia' impostati al proprio mount.
+function filtraSuDocumento(chiave, arrivati) {
+  const valori = Object.fromEntries(
+    CHIAVI_DEEP_LINK.map((k) => [k, idNellaForma(arrivati[k], FORME_ID.INTERO)]),
+  )
   const scelta = CHIAVI_DEEP_LINK.find((k) => valori[k] != null)
+  if (scelta !== chiave) return
   for (const k of CHIAVI_DEEP_LINK) store.filters[k] = k === scelta ? valori[k] : null
   store.filters.data_da = null
   store.filters.offset = 0
-
-  // ⛔ Nessuna fetch qui: la decide la lista, che osserva i filtri di
-  //    documento e ricarica — se e' montata. Se non lo e' ancora, li trova
-  //    gia' impostati al proprio mount.
-  const resto = { ...route.query }
-  for (const k of CHIAVI_DEEP_LINK) delete resto[k]
-  router.replace({ query: resto })
 }
 
-onActivated(applicaDeepLink)
+useIngressoDaQuery({
+  nomeRotta: 'magazzino-movimenti',
+  gestori: Object.fromEntries(
+    CHIAVI_DEEP_LINK.map((k) => [k, (_grezzo, arrivati) => filtraSuDocumento(k, arrivati)]),
+  ),
+})
 </script>
 
 <template>

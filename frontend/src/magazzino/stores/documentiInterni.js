@@ -23,6 +23,7 @@
 
 import { useTabEvents } from '../../core/composables/useTabEvents'
 import { createListaStore } from '../../core/stores/createListaStore'
+import { storeDellaScheda } from '../../core/stores/storeDellaScheda'
 import { defaultFiltroDataDaString } from '../../core/utils/date'
 import {
   aggiornaDocumento,
@@ -38,9 +39,10 @@ import {
 } from '../api/magazzino'
 import { FAMIGLIE } from '../vocabolari'
 
-// Scopo: costruisce lo store-lista di UNA famiglia.
-function creaStoreFamiglia(f) {
-  return createListaStore(`magazzino-${f.codice}`, {
+// Scopo: costruisce lo store-lista di UNA famiglia, con l'id che gli da'
+//        `storeDellaScheda` (`magazzino-<famiglia>@<scheda>`).
+function creaStoreFamiglia(f, id) {
+  return createListaStore(id, {
     fetchPage: (params) => listDocumenti(f.codice, params),
     // Una lista di documenti parte PIENA, col floor temporale standard delle
     // liste (oggi-60gg al 1° del mese, `feedback_filtro_data_liste`): non e'
@@ -136,14 +138,24 @@ function creaStoreFamiglia(f) {
 
 // I due store, per codice di famiglia. ⛔ Chiuso come `FAMIGLIE`: una terza
 // famiglia e' una riga in `vocabolari.js`, non un file qui.
+// ⭐ UNO STORE PER SCHEDA (2026-12-08, giro 5 di
+//    brief-fe-content-tab-piu-schede-stessa-pagina, gruppo 2): due schede
+//    della stessa famiglia hanno due liste coi loro filtri; inventari e
+//    rettifiche, una vista e due rotte, restano due store diversi. La vista
+//    lo chiama `{ diCasa: true }` (gli ultimi filtri della pagina, D8).
+//    ⛔ Fuori da un setup da' errore: v. `storeDellaScheda`.
 const STORES = Object.fromEntries(
-  Object.values(FAMIGLIE).map((f) => [f.codice, creaStoreFamiglia(f)]),
+  Object.values(FAMIGLIE).map((f) => [
+    f.codice,
+    storeDellaScheda(`magazzino-${f.codice}`, (id) => creaStoreFamiglia(f, id)),
+  ]),
 )
 
 // Scopo: lo store della famiglia chiesta. I componenti unici (lista, drawer,
-//        dialog) lo prendono da qui con la famiglia in prop.
-export function useDocumentiInterniStore(famiglia) {
+//        dialog) lo prendono da qui con la famiglia in prop; la vista con
+//        `{ diCasa: true }`.
+export function useDocumentiInterniStore(famiglia, opzioni) {
   const useStore = STORES[famiglia]
   if (!useStore) throw new Error(`[magazzino] famiglia sconosciuta: ${famiglia}`)
-  return useStore()
+  return useStore(opzioni)
 }

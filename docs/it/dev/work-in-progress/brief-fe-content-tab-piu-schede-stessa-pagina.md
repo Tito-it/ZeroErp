@@ -2,7 +2,7 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-08
 
-**Riparte: FE** col giro 5, gruppo 1 (Anagrafiche + Catalogo + PSP, §17). Il giro sulle Vendite è committato (2026-12-08). Le aree che restano sono divise in tre gruppi, un giro ciascuno (§17). Il giro 5 sulle Vendite è fatto e collaudato in-app da Tid il 2026-12-08 (§16): le dodici liste di lavoro dell'area ammettono più schede, e due delle sei copie a mano dei link diretti passano a `useIngressoDaQuery` (D15). Il giro 4 è fatto e collaudato in-app da Tid il 2026-12-08 (§15.6, §15.7): i drawer restano alla loro scheda, il velo lascia scoperta la barra delle schede (D16), e prima di perdere modifiche non salvate si chiede. Il giro 3 è fatto e collaudato in-app da Tid (§14): Preventivi ammette più schede. Collaudati anche i giri 1 (§12.3, §12.4). Il giro 2 è fatto (§13), il giro 1 anche (§12). Il giro 0 è chiuso: censimento (§11.1…11.4)
+**Riparte: FE** col gruppo 3 del giro 5 (Pratiche + Strumenti, §17). I gruppi 1 (Anagrafiche + Catalogo + PSP, §18) e 2 (Pagamenti + Magazzino, §19, con D17 in §19.3) sono fatti il 2026-12-08 in parallelo, collaudati in-app da Tid lo stesso giorno senza rilievi (§18.5, §19.5) e committati insieme. Il giro sulle Vendite è committato (2026-12-08). Le aree che restano sono divise in tre gruppi, un giro ciascuno (§17). Il giro 5 sulle Vendite è fatto e collaudato in-app da Tid il 2026-12-08 (§16): le dodici liste di lavoro dell'area ammettono più schede, e due delle sei copie a mano dei link diretti passano a `useIngressoDaQuery` (D15). Il giro 4 è fatto e collaudato in-app da Tid il 2026-12-08 (§15.6, §15.7): i drawer restano alla loro scheda, il velo lascia scoperta la barra delle schede (D16), e prima di perdere modifiche non salvate si chiede. Il giro 3 è fatto e collaudato in-app da Tid (§14): Preventivi ammette più schede. Collaudati anche i giri 1 (§12.3, §12.4). Il giro 2 è fatto (§13), il giro 1 anche (§12). Il giro 0 è chiuso: censimento (§11.1…11.4)
 ed elenco delle pagine col flag (§11.5), con D11 presa.
 
 | # | Chi | Che cosa | Dove | Aspetta |
@@ -18,16 +18,18 @@ ed elenco delle pagine col flag (§11.5), con D11 presa.
 | 6-bis | Tid | ✅ Collaudo in-app del giro 4 superato il 2026-12-08: quattro rilievi, corretti nello stesso giro (§15.7) | §15.6, §15.7 | 6 |
 | 7 | FE | ✅ Giro 5, Vendite, fatto il 2026-12-08 (§16): flag sulle 11 rotte che mancavano, 13 store per scheda, Resi e Fatture su `useIngressoDaQuery`, il collegamento delle fatture nello store. Spec, lint e build verdi | §16 | — |
 | 7-bis | Tid | ✅ Collaudo in-app del giro 5 sulle Vendite superato il 2026-12-08, senza rilievi | §16.5 | — |
-| 7-ter | FE | Giro 5, gruppo 1: Anagrafiche + Catalogo + PSP (7 rotte) | §17 | — |
-| 7-quater | Tid | Collaudo in-app del gruppo 1 | §17 | 7-ter |
-| 7-quinquies | FE | Giro 5, gruppo 2: Pagamenti (senza PSP) + Magazzino (10 rotte), con la copia a mano di Movimenti | §17 | 7-quater |
-| 7-sexies | Tid | Collaudo in-app del gruppo 2 | §17 | 7-quinquies |
+| 7-ter | FE | ✅ Giro 5, gruppo 1, fatto il 2026-12-08 in parallelo al gruppo 2 (§18): flag sulle 7 rotte, 7 store per scheda; le liste che partono vuote chiedono la lista al montaggio e decide il cancello (§18.3). Spec, lint e build verdi | §18 | — |
+| 7-quater | Tid | ✅ Collaudo in-app del gruppo 1 superato il 2026-12-08 | §18.5 | 7-ter |
+| 7-quinquies | FE | ✅ Giro 5, gruppo 2, fatto il 2026-12-08 in parallelo al gruppo 1 (§19): flag sulle 10 rotte, 10 store per scheda, Movimenti su `useIngressoDaQuery`. Spec, lint e build verdi | §19 | — |
+| 7-quinquies-bis | Tid | ✅ D17 decisa il 2026-12-08: la vista legge la rotta della SUA scheda, non quella a video (difetto di oggi di Code righe e Documenti interni) | §19.3 | — |
+| 7-quinquies-ter | FE | ✅ D17 fatta il 2026-12-08: `useRottaDellaScheda()` in `core/scheda.js`, Code righe e Documenti interni la usano. Spec, lint e build verdi | §19.3 | 7-quinquies-bis |
+| 7-sexies | Tid | ✅ Collaudo in-app del gruppo 2 superato il 2026-12-08, senza rilievi (D17 compresa, punto 9) | §19.5 | 7-quinquies |
 | 7-septies | FE | Giro 5, gruppo 3: Pratiche + Strumenti (8 rotte), con le copie a mano di Pratiche, Giornale, Error log. Divisibile in due giri | §17 | 7-sexies |
 | 7-octies | Tid | Collaudo in-app del gruppo 3; poi la chiusura del brief (§8, suite intera) | §17 | 7-septies |
 | 8 | FE | Aggiornamento di frontend-standards §Content Tabs, catalogo BB, split view | §8 | ogni giro |
 
-**Decisioni aperte di Tid**: nessuna. Prese il 2026-12-07: D1…D16; D6, D8 e D10 in forma diversa dalla proposta in tabella, D12…D15 all'apertura del giro 3 (§7). La forma del building block del giro 2 l'ha approvata Tid il 2026-12-07 (§13.1).
-**Da committare**: niente. Il giro 5 sulle Vendite è committato il 2026-12-08, con la verifica (`/verifica`, §16.3) e i gesti nella guida rapida (§16.5); le correzioni del collaudo del giro 4 in `de6e834f5`, il giro 4 in `918ae5cfe`; i giri 0…3 li ha committati Tid il 2026-12-07.
+**Decisioni aperte di Tid**: nessuna. D17 presa il 2026-12-08 (§19.3). Prese il 2026-12-07: D1…D16; D6, D8 e D10 in forma diversa dalla proposta in tabella, D12…D15 all'apertura del giro 3 (§7). La forma del building block del giro 2 l'ha approvata Tid il 2026-12-07 (§13.1).
+**Da committare**: niente di questo brief. I gruppi 1 e 2 del giro 5 sono committati insieme il 2026-12-08, dopo i collaudi: `router/index.js`, questo brief, il catalogo BB e frontend-standards portavano le modifiche di tutti e due. Il giro 5 sulle Vendite è committato il 2026-12-08, con la verifica (`/verifica`, §16.3) e i gesti nella guida rapida (§16.5); le correzioni del collaudo del giro 4 in `de6e834f5`, il giro 4 in `918ae5cfe`; i giri 0…3 li ha committati Tid il 2026-12-07.
 
 ⚠️ **Analisi critica del 2026-12-07** (stessa data della stesura, verifica sul codice): ha
 corretto §5.1, §5.2, §5.3, §5.4, l'ordine dei giri e ha aggiunto §5.5 e D7…D10. L'elenco di
@@ -1121,3 +1123,228 @@ guardare, non sostituiscono il censimento dell'apertura**, che ogni gruppo rifà
   build; catalogo BB (adottanti di `storeDellaScheda`, consumatori di `useIngressoDaQuery`),
   frontend-standards §Content Tabs; una sezione di questo brief col collaudo per Tid, sullo stampo
   del §16.5.
+
+## 18. Giro 5, gruppo 1 — Anagrafiche, Catalogo e PSP (2026-12-08)
+
+Sette rotte del §11.5: `anagrafiche-soggetti`, `-clienti`, `-fornitori`, `-vettori`,
+`anagrafiche-titoli-iva-sfondati`, `catalogo-articoli`, `pagamenti-psp`. Fatto in parallelo al
+gruppo 2 (§19), nello stesso working tree: i file in comune sono `router/index.js`, questo brief,
+il catalogo BB e frontend-standards.
+
+### 18.1 Censimento dell'area
+
+Sola lettura sul codice, prima di scrivere. Conti datati: dicono dove guardare.
+
+| Domanda | Esito |
+| --- | --- |
+| Lo store di ogni pagina, e chi lo chiama per primo | Sette pagine, sette store: sei su `createCrudStore`, i titoli IVA sfondati su `createListaStore`. In **Soggetti** lo chiama solo il figlio (`SoggettiSearchTable`), non la vista; vettori e PSP passano lo store a `SpecializzazionePagina` come prop |
+| Componenti di lista usati fuori dalla loro pagina | `SpecializzazionePagina` e `SpecializzazioniSearchTable` servono vettori e PSP, con lo store per prop: nessun import di store dentro |
+| Store presi in prestito da altre pagine (§11.1) | Solo i drawer: `SoggettoDrawer` (aperto da `SoggettoResolver` in creazione e da `SottoDrawerRuolo` in modifica, quindi da clienti, fornitori, specializzazioni, pratiche, operatori, emittenti), `ClienteDrawer`, `FornitoreDrawer`, `ArticoloDrawer`. Usano solo azioni (`fetchDetail`, `create`, `update`, `disattiva`, `riattiva`), tranne **una** chiamata di lista in `SoggettoDrawer` (§18.3). ⚠️ Il §11.1 contava 16 viste per `useSoggettiStore`: oggi lo importano due file, il drawer e la lista; le altre pagine ci arrivano dal drawer |
+| Store chiamati fuori da un setup | Nessuno |
+| Store scritti a mano | Nessuno |
+| Spec che chiamano uno store fuori da un componente | Nessuno: `ClienteDrawer.spec.js` e `FornitoreDrawer.spec.js` mockano il modulo dello store |
+| Chi legge la query (§11.3) | Tutte su `useIngressoDaQuery` già prima del giro (Soggetti, Clienti, Fornitori, Articoli, `SpecializzazionePagina`); i titoli IVA sfondati non leggono la query. Nessuna copia a mano (D15) |
+| Stato oltre i filtri (§17.2) | Nessuno: le viste tengono solo lo stato dei drawer |
+| Viste che leggono la rotta (D17, §19.3) | Nessuna. `SpecializzazionePagina` riceve il nome della rotta come prop fissa |
+
+### 18.2 Cosa è cambiato
+
+| Pezzo | Che cosa |
+| --- | --- |
+| `router/index.js` | `meta.piuSchede: true` sulle sette rotte, un commento per area (le tabelle geografiche e le unità di misura restano senza, §11.5) |
+| Sette store | `storeDellaScheda`: soggetti, clienti, fornitori, vettori, titoli IVA sfondati, articoli, PSP |
+| Viste | Chiamano lo store di casa con `{ diCasa: true }`. `SoggettiView` lo dichiara anche se lo usano solo i figli |
+| `SoggettoDrawer` | Tolto `store.fetchList()` dopo la nascita del soggetto (§18.3) |
+| Sei liste che partono vuote | Al montaggio chiedono la lista sempre, e decide il cancello dello store (§18.3): `SoggettiSearchTable`, `ClientiSearchTable`, `FornitoriSearchTable`, `ArticoliSearchTable`, `SpecializzazioniSearchTable`, e `IndirizziSearchTable` (senza flag: stessa riga, tenuta uguale alle altre) |
+| Doc | Catalogo BB (`storeDellaScheda`), frontend-standards §Content Tabs e §Empty state (il modello della SearchTable) |
+
+Spec: `SpecializzazioniSearchTable.spec.js` (nuovo, tre test; il 2 provato rosso rimettendo la
+condizione di prima). `src/anagrafiche`, `src/catalogo`, `src/pagamenti/views`, `src/core`,
+`src/router`, `src/stores`: 175 file, 1162 test verdi; eslint e oxlint verdi sui file del gruppo;
+build verde. ⚠️ Durante il giro `src/pagamenti/stores/ricercaFull.spec.js` era rosso (16 test):
+chiama fuori da un componente gli store di Pagamenti, che il gruppo 2 stava convertendo. È del
+§19, non di questo gruppo.
+
+### 18.3 Cosa ha trovato il giro
+
+* ⛔ **Le liste che partono vuote, riaperte con un filtro e senza testo, restavano vuote col filtro
+  a video.** Le cinque liste del gruppo (e quella degli indirizzi) al montaggio caricavano **solo
+  con un testo di ricerca**. Con D8 la pagina riaperta riprende gli ultimi filtri: chi aveva
+  filtrato i clienti per utility, senza scrivere nulla nella casella, ritrovava il filtro scelto e
+  il segnaposto «fai una ricerca», cioè una lista che non corrisponde ai filtri che mostra. Prima
+  del giro non si vedeva perché lo store unico sopravviveva alla chiusura con le sue righe. Ora il
+  montaggio chiede sempre la lista e decide il cancello di `useListaEmptyStateFetch`, che sa se ci
+  sono ricerca o filtri: su uno store nuovo resta vuota senza richieste, come prima (le chiavi del
+  cancello nascono tutte `null`, verificato store per store).
+* ⚠️ **`SoggettoDrawer` ricaricava la lista dopo la nascita di un soggetto.** Con lo store della
+  scheda, il drawer aperto da `SoggettoResolver` in un'altra pagina riceve lo store dei soggetti di
+  **quella** scheda: la chiamata ricaricava una lista che nessuno vede. Era già ridondante sulla
+  pagina Soggetti: `store.create` avvisa con `emitDataChanged`, e `SoggettiSearchTable` ricarica
+  con `useTabFreshness`. Tolta.
+* ⛔ **Indirizzi: il filtro comune a video non era quello applicato** (trovato da `/verifica` il
+  2026-12-08, difetto di prima del giro). Il comune stava in un `ref` locale di
+  `IndirizziSearchTable`, mentre lo store degli indirizzi (senza flag, store unico) sopravvive alla
+  chiusura della scheda. Riaperta la pagina, la lista si caricava filtrata su un comune che il campo
+  non mostrava; «Pulisci» azzerava lo store e lasciava il comune a video. Ora passa da `bindLookup`
+  (`useStoreFilterBindings`, l'oggetto in `comune_id_obj`), come l'articolo di Movimenti e
+  Disponibilità. Presidio: `IndirizziSearchTable.spec.js` (tre test, rossi col codice di prima).
+* **Cambio visibile, voluto (D8)**: chiusa una pagina del gruppo e riaperta, si ritrovano i filtri,
+  non le righe; la lista si ricarica da quei filtri.
+
+### 18.4 Guide verificate
+
+`scripts/guide_coinvolte.py` sugli store, le viste, `SoggettoDrawer` e il router: 21 guide e una
+nota di dominio, a partire da `soggetti-e-ruoli-anagrafici` (4 oggetti in comune), `uso-di-obsoleto`,
+`configurazione-liste`, `generazione-cliente`. Tutte **coerenti**: descrivono gli oggetti del dominio
+(soggetti, clienti, vettori, PSP, articoli), e nessuna descrive le schede, i filtri delle liste o
+il loro primo caricamento. Nessun orfano.
+
+### 18.5 Collaudo in-app (Tid)
+
+✅ **Superato da Tid il 2026-12-08.** Committato insieme al gruppo 2.
+
+Su ogni pagina del gruppo (soggetti, clienti, fornitori, vettori, titoli IVA sfondati, articoli,
+PSP):
+
+1. Dal menu, con la pagina aperta: la dialog di scelta; «Apri nuova scheda» → «Clienti (2)» vuota
+   (le liste partono vuote). Ctrl+clic e clic centrale: scheda nuova senza dialog.
+2. Ricerche diverse nelle due schede: passando dall'una all'altra ognuna tiene la sua; il tooltip
+   della linguetta mostra il riassunto.
+3. **Il caso del §18.3**: in Clienti un filtro (utility o stato) **senza testo** nella casella;
+   chiusa l'unica scheda Clienti e riaperta dal menu: filtro ripreso **e lista caricata**. Lo stesso
+   su Fornitori (stato), Articoli (tipo voce), Vettori o PSP (attivo).
+4. Chiusa e riaperta con un testo nella casella: testo e lista tornano.
+5. **Ricerca universale** (D7): cercato un soggetto, l'arrivo apre la lista giusta (Soggetti,
+   Clienti, Vettori…) in una scheda nuova con la ricerca e la scheda aperta (`?open=`); le altre
+   schede della stessa pagina restano coi loro filtri.
+6. **Il drawer del soggetto da un'altra pagina**: da un cliente, «Soggetto» dal kebab (o un soggetto
+   nuovo dal resolver nella creazione di un fornitore). Salvato: la scheda Soggetti, se aperta, si
+   aggiorna (`useTabFreshness`); nessun effetto sulle altre schede.
+7. **Vettori e PSP**: due schede PSP con «attivo» diverso; una scheda Vettori accanto. Ognuna tiene
+   il suo filtro; chiusa e riaperta, ognuna riprende il suo (i ricordi sono per rotta, la pagina è
+   la stessa).
+8. **Titoli IVA sfondati**: due schede, ordinamento o pagina diversi; la lista parte piena, come
+   prima.
+9. **Articoli**: un articolo disattivato in una scheda; l'altra, col filtro «attivi», si aggiorna e
+   non lo mostra più.
+10. **Indirizzi** (senza flag, §18.3): filtro per comune, chiusa la scheda e riaperta: il comune è
+    nel campo e la lista è filtrata su quello. «Pulisci»: il campo si svuota insieme al filtro.
+
+## 19. Giro 5, gruppo 2 — Pagamenti e Magazzino (2026-12-08)
+
+Fatto in parallelo al gruppo 1, da un'altra sessione, d'accordo con Tid: i due gruppi non hanno
+file in comune salvo `router/index.js` (righe diverse), `pagamenti/` (il gruppo 1 tocca solo PSP)
+e la documentazione. Il numero 18 resta al gruppo 1.
+
+### 19.1 Censimento dell'area
+
+Sola lettura sul codice, prima di scrivere, come il §16.1. Conti datati: dicono dove guardare.
+
+| Domanda | Esito |
+| --- | --- |
+| Lo store di ogni pagina, e chi lo chiama per primo | Dieci rotte, dieci store: uno per Distinte, Coda righe (una vista per le due code), Rate fuori capienza, Eccedenze, Magazzini, Movimenti; Documenti interni uno per famiglia (inventari, rettifiche: una vista per due rotte, già due store); Disponibilità due, uno per sezione interna. In Coda righe, Rate fuori capienza, Magazzini, Documenti interni e Disponibilità lo store lo chiama **solo il componente figlio**, non la vista |
+| Componenti di lista o drawer usati fuori dalla loro pagina | Nessuno: ogni `*SearchTable`, `DistintaDrawer`, `SistemazioneDrawer`, `MagazzinoDrawer`, `DocumentoInternoDrawer`, `ApriDocumentoInternoDialog` ha un solo importatore, la sua vista |
+| Store presi in prestito da altre pagine (§11.1) | Nessuno |
+| Store chiamati fuori da un setup | Nessuno. In `DisponibilitaSearchTable` la chiamata è un ternario nel setup, come in `ResiCodaTable` |
+| Store scritti a mano (§11.1) | I quattro dei pagamenti (`defineStore` su `useListaEmptyStateFetch`): hanno tutti `filters`, il ricorda di default basta |
+| Stato oltre i filtri (§17.2) | Nessuno nuovo. Il chip «filtrato sul documento» di Movimenti legge già lo store (`inventario_id`, `rettifica_id` sono filtri); il lookup dell'articolo tiene l'oggetto in `filters.articolo_id_obj` (`bindLookup`), quindi torna coi ricordi |
+| Spec che chiamano uno store fuori da un componente | Solo `ricercaFull.spec.js` (i quattro dei pagamenti): passa da `nellaScheda` |
+| Chi legge la query (§11.3) | `useTabDaQuery` già in Disponibilità; **a mano** in `MovimentiView` (solo `onActivated`) |
+
+### 19.2 Cosa è cambiato
+
+| Pezzo | Che cosa |
+| --- | --- |
+| `router/index.js` | `meta.piuSchede: true` su distinte, le due code, rate fuori capienza, eccedenze, magazzini, inventari, rettifiche, disponibilità, movimenti. Un commento in testa ai blocchi Incassi e Magazzino; i canali d'incasso restano senza (configurazione, §11.5) |
+| Dieci store | `storeDellaScheda`: distinte, coda righe, rate fuori capienza, eccedenze (i quattro su `defineStore`), magazzini (`createCrudStore`), movimenti e le due disponibilità (`createListaStore`), documenti interni (uno per famiglia, dalla factory `creaStoreFamiglia`, che ora riceve l'id) |
+| Viste | Chiamano lo store di casa con `{ diCasa: true }`, anche dove lo usa solo il figlio (§17.2); Disponibilità dichiara di casa tutti e due i suoi. `useDocumentiInterniStore(famiglia, opzioni)` passa le opzioni |
+| `MovimentiView` | Il link dal documento registrato (`?inventario_id=`, `?rettifica_id=`) passa a `useIngressoDaQuery` (D15). I due filtri sono alternativi: una funzione sola decide sugli arrivati (vince il primo valido nell'ordine di `FAMIGLIE`), ogni gestore applica la stessa scelta |
+| Doc | Catalogo BB (`storeDellaScheda`, `useIngressoDaQuery`), frontend-standards §Content Tabs. Indice BB rigenerato, invariato |
+
+Spec: `ricercaFull.spec.js` (da `nellaScheda`), `MovimentiView.spec.js` (nuovo, quattro test; il 3,
+«l'inventario non valido: vince la rettifica», provato rosso scegliendo sul solo parametro presente).
+`src/pagamenti`, `src/magazzino`, `src/core`, `src/router`, `src/stores`: 150 file, 1059 test verdi;
+eslint, oxlint e build verdi. ⚠️ Il tree aveva in corso anche il gruppo 1: i verdi valgono per i
+due insieme.
+
+### 19.3 Cosa ha trovato il giro
+
+* **Cambio visibile, voluto: Movimenti riceve il link anche già a video.** Prima il link era letto
+  nel solo `onActivated`: dal drawer di un documento registrato, con il registro già nella scheda
+  attiva, non arrivava. Ora, con la pagina col flag, un link con query apre comunque una scheda
+  nuova (D6, D13); `useIngressoDaQuery` copre anche l'arrivo sulla scheda esistente.
+* **Le due code (e inventari/rettifiche) ricordano ciascuna i suoi filtri.** Lo store ha lo stesso
+  id base per le due code, ma i ricordi sono per **rotta** (§11.5): «sospese» chiusa e riaperta
+  riparte dai suoi, non da quelli di «da abbinare». Prima del giro le due code aperte insieme
+  condividevano un solo store: la coda la rimetteva a posto `onActivated` a ogni ritorno.
+* ⚠️ **Difetto di oggi, non corretto: due viste leggono la rotta A VIDEO, non quella della loro
+  scheda.** Trovato leggendo il codice, provato con uno spec di prova (una vista disattivata sotto
+  `KeepAlive` si ridisegna, e il figlio vede la prop cambiare), non visto in-app.
+  * `CodaRigheView` passa la coda da `useRoute().meta.coda`, reattivo. Una scheda «sospese» non
+    a video segue la rotta di chi è a video: lasciata per qualunque altra pagina, la sua coda passa
+    a «da abbinare» (il ripiego) con una richiesta in background; tornandoci, `onActivated` rimette
+    «sospese» e **riparte da pagina 1**, con un'altra richiesta. C'è dal 2026-09 (le due porte, Q-4);
+    col gruppo 2 resta uguale, scheda per scheda.
+  * Nello **split** il pannello rende la vista pinnata senza navigare: la rotta è quella della
+    scheda attiva. La coda pinnata mostra la coda dell'altra scheda; `DocumentiInterniListView`
+    legge `route.meta.famiglia` e, con a video una pagina che non è un documento interno,
+    **lancia** «la rotta non dichiara una famiglia valida» (con a video l'altra famiglia, mostra
+    quella sbagliata senza errore).
+
+  **D17 — proposta**: la vista legge la rotta della **sua** scheda. Un building block in
+  `core/scheda.js`, `useRottaDellaScheda()`: la rotta risolta dal percorso della scheda di chi
+  chiama (`useSchedaId`, `router.resolve(tab.path)`, come fa già `SplitReadonlyPanel` per il
+  componente), e fuori da una scheda `useRoute()`. Due consumatori subito (regola del 2: ok Tid
+  prima di scriverlo): `CodaRigheView` (la coda) e `DocumentiInterniListView` (la famiglia). Le
+  altre viste del gruppo non leggono la rotta. Alternativa: correggere solo la coda (leggerla una
+  volta al setup, come la famiglia) e lasciare lo split com'è.
+
+  **D17 — decisa da Tid il 2026-12-08: il building block.** Fatto lo stesso giorno.
+  `useRottaDellaScheda()` risolve **una volta**, al setup, il percorso della scheda di chi
+  chiama: il percorso è fisso (una pagina diversa è un'altra scheda), e il risultato non serve
+  reattivo. Fuori da una scheda, o con la scheda già chiusa, è `useRoute()`. Serve a leggere ciò
+  che la pagina dichiara (`meta`, `name`); la query del link diretto resta a `useIngressoDaQuery`.
+  `CodaRigheView` legge la coda una volta (non più un `computed` sulla rotta a video),
+  `DocumentiInterniListView` la famiglia. Presidio: tre test in `core/scheda.spec.js` (dentro la
+  scheda la sua rotta con a video un'altra; fuori da una scheda e a scheda chiusa la rotta a
+  video), il primo provato rosso leggendo la rotta a video. Test delle aree, lint e build verdi.
+
+### 19.4 Guide verificate
+
+`scripts/guide_coinvolte.py` sugli store, le viste e il router toccati: `storicizzazione-tabelle`,
+`architettura-multi-face-auth`, `emittenti-fiscali`, `uso-di-obsoleto`; note di dominio
+`magazzino/_documenti-interni`, `magazzino/_dominio-magazzino`, `storico/_tabelle-storico`. Tutte
+**coerenti**: descrivono gli oggetti del dominio (documenti interni, movimenti, magazzini,
+obsoleti), e nessuna descrive le schede, i filtri delle liste o i link diretti. Nessun orfano.
+
+### 19.5 Collaudo in-app (Tid)
+
+✅ **Superato da Tid il 2026-12-08, senza rilievi**, D17 compresa (punto 9). Committato insieme al
+gruppo 1.
+
+Su ogni pagina col flag (distinte, le due code, rate fuori capienza, eccedenze, magazzini,
+inventari, rettifiche, disponibilità, movimenti):
+
+1. Dal menu, con la pagina aperta: la dialog di scelta; «Apri nuova scheda» → «Distinte (2)» coi
+   filtri iniziali. Ctrl+clic: scheda nuova senza dialog.
+2. Filtri diversi nelle due schede: passando dall'una all'altra ognuna tiene i suoi; il tooltip
+   della linguetta mostra il riassunto.
+3. Chiusa l'unica scheda di una pagina con dei filtri e riaperta dal menu: riparte da quei filtri,
+   ricerca nella casella compresa.
+4. **Le due coppie**: filtri diversi in «da abbinare» e «sospese», chiuse e riaperte: ognuna
+   riprende i suoi. Lo stesso per inventari e rettifiche. Dalla coda, il selettore «coda» porta
+   all'altra pagina (sulla sua scheda se aperta, se no una nuova).
+5. **Movimenti**: dal menu di riga di un inventario registrato, l'azione verso i movimenti → scheda Movimenti nuova, filtrata
+   sul documento, chip a video, data «dal» vuota. Lo stesso da una rettifica. Chiusa la scheda e
+   riaperta Movimenti dal menu: lista ristretta **e** chip; «togli» sul chip: lista di sempre.
+6. **Disponibilità**: due schede, filtri diversi in «per magazzino» e «per articolo» (articolo
+   scelto dal lookup): chiusa e riaperta, tornano tutti e due, articolo nel lookup compreso.
+7. **Drawer**: una distinta aperta in una scheda Distinte, cambio verso la seconda e ritorno: il
+   drawer è lì. Salvata, la seconda si aggiorna (`useTabFreshness`).
+8. Magazzini: un magazzino salvato in una scheda; nei filtri e nei documenti dell'altra il lookup
+   lo propone.
+9. **D17**: una scheda «sospese» e una «da abbinare», sulla seconda pagina della lista «sospese»;
+   passando per un'altra pagina e tornando, «sospese» mostra ancora le sospese, alla stessa
+   pagina. Split con Inventari pinnato e a video Distinte: il pannello mostra gli inventari, senza
+   errore; con a video Rettifiche, il pannello mostra ancora gli inventari. Lo stesso con la coda
+   «sospese» pinnata e a video «da abbinare».

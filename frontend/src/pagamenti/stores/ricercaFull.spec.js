@@ -23,6 +23,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
+import { nellaScheda } from '../../core/stores/storeDellaScheda'
 
 vi.mock('../api/pagamenti', () => {
   const vuota = () => vi.fn(async () => ({ data: { data: { results: [], count: 0 } } }))
@@ -47,7 +48,12 @@ const CASI = [
   ['eccedenze', useEccedenzeStore, 'listEccedenze'],
 ]
 
-describe.each(CASI)('pagamenti/%s — la ricerca libera', (_nome, useStore, fn) => {
+// Gli store sono per scheda (`storeDellaScheda`, giro 5 di
+// brief-fe-content-tab-piu-schede-stessa-pagina, gruppo 2): fuori da un setup
+// si chiamano da `nellaScheda`, qui senza scheda (lo store unico).
+describe.each(CASI)('pagamenti/%s — la ricerca libera', (_nome, useStoreDellaScheda, fn) => {
+  const useStore = () => nellaScheda(null, () => useStoreDellaScheda())
+
   beforeEach(() => {
     setActivePinia(createPinia())
     api[fn].mockClear()

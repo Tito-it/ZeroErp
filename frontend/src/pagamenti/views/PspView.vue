@@ -17,7 +17,7 @@ import { usePspStore } from '../stores/psp'
 import SpecializzazionePagina from '../../anagrafiche/components/SpecializzazionePagina.vue'
 
 useReadonlyMode(READONLY_DOMAINS.PAGAMENTI, READONLY_MODELS.PSP)
-const store = usePspStore()
+const store = usePspStore({ diCasa: true })
 </script>
 
 <template>

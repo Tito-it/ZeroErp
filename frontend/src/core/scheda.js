@@ -31,6 +31,7 @@
 //    poi, la vista di una scheda aperta.
 // ------------------------------------------------------------
 import { defineComponent, h, hasInjectionContext, inject, provide } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useTabsStore } from '../stores/tabs'
 
 export const SCHEDA_KEY = Symbol('scheda')
@@ -64,6 +65,31 @@ export function useSonoSchedaAttiva() {
   if (!schedaId) return () => true
   const tabs = useTabsStore()
   return () => tabs.activeTabId === schedaId
+}
+
+// Scopo: la rotta della scheda di chi chiama, non quella a video. Fuori da
+//        una scheda (la home, uno spec senza contenitore) e' `useRoute()`.
+//        Va chiamata nel setup.
+// ⭐ PERCHE' NON `useRoute()` (D17 di brief-fe-content-tab-piu-schede-stessa-
+//    pagina, giro 5): `useRoute()` e' la rotta A VIDEO. Sotto KeepAlive una
+//    vista vive anche quando la sua scheda non e' davanti, e nello split la
+//    vista della scheda pinnata nasce mentre a video c'e' un'altra pagina:
+//    una vista che legge da li' cio' che la sua pagina dichiara (`meta.coda`,
+//    `meta.famiglia`) legge la pagina di un'altra scheda.
+// ⭐ La rotta si risolve UNA volta dal percorso della scheda: il percorso e'
+//    un attributo fisso della scheda (una pagina diversa e' un'altra scheda),
+//    e lo split risolve il componente allo stesso modo (`SplitReadonlyPanel`).
+//    Il risultato non e' reattivo, e non serve: non cambia.
+// ⚠️ Serve a leggere cio' che la PAGINA dichiara (`meta`, `name`, `params`).
+//    La query del link diretto non si legge da qui: la consuma la scheda
+//    attiva con `useIngressoDaQuery` (D15).
+export function useRottaDellaScheda() {
+  const schedaId = useSchedaId()
+  const scheda = schedaId ? useTabsStore().tabs.find(t => t.id === schedaId) : null
+  // Senza la scheda (gia' chiusa mentre la vista nasce) non c'e' altro da
+  // leggere che la rotta a video: e' quella in cui la scheda stava.
+  if (!scheda) return useRoute()
+  return useRouter().resolve(scheda.path)
 }
 
 // Scopo: costruisce un contenitore. Rende la vista che riceve in `vista` e

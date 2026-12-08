@@ -18,6 +18,7 @@
 // ------------------------------------------------------------
 
 import { defineStore } from 'pinia'
+import { storeDellaScheda } from '../../core/stores/storeDellaScheda'
 import { ref } from 'vue'
 
 import { useListaEmptyStateFetch } from '../../core/composables/useListaEmptyStateFetch'
@@ -40,8 +41,13 @@ function buildParams(f, _termine, ricerca) {
   return p
 }
 
-export const useCodaRigheStore = defineStore(
-  'pagamenti-coda-righe',
+// ⭐ UNO STORE PER SCHEDA (2026-12-08, giro 5 di
+//    brief-fe-content-tab-piu-schede-stessa-pagina, gruppo 2): due schede
+//    della pagina hanno due liste coi loro filtri. La vista lo chiama
+//    `{ diCasa: true }` (gli ultimi filtri della pagina, D8). ⛔ Fuori da un
+//    setup da' errore: v. `storeDellaScheda`.
+export const useCodaRigheStore = storeDellaScheda('pagamenti-coda-righe', (id) => defineStore(
+  id,
   () => {
     // ⭐ I FILTRI DI DOMINIO IN UNA SEDE SOLA (2026-09-23): da qui nascono i valori
     //    di partenza della lista E il contratto che `FiltriLista` legge per il segno
@@ -124,4 +130,4 @@ export const useCodaRigheStore = defineStore(
     }
   },
   { userScoped: true },
-)
+))
