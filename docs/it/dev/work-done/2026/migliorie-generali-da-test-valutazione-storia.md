@@ -1,13 +1,15 @@
 # Migliorie generali da test valutazione — archivio
 
-> **Ultima revisione: 2026-11-14.** Archivio della valutazione dello strato DB aperta il 2026-09-08.
+> **Ultima revisione: 2026-12-09.** Archivio della valutazione dello strato DB aperta il 2026-09-08.
 > Il documento vivo — chi riparte, difetti aperti, scorecard, checklist — è
 > [migliorie-generali-da-test-valutazione.md](../../work-in-progress/migliorie-generali-da-test-valutazione.md).
 > Qui, con la numerazione originale: i riallineamenti della testata fino al 2026-10-27, la
 > valutazione di febbraio (§1), ciò che è nato in sette mesi (§2), la valutazione del design del
 > 2026-10-04 (§2-bis), le voci chiuse di §3 (D32), la checklist delle voci chiuse (§6) e le
 > attività svolte (§7). Il 2026-11-14 sono entrate in §6 e §7 D6-bis, D16 e D24, chiuse il
-> 2026-11-03, col testo che avevano nel documento vivo. Spostato dal documento vivo il 2026-10-27, senza riscrivere il contenuto:
+> 2026-11-03, col testo che avevano nel documento vivo. Il 2026-12-09 sono entrate D17 (Q-2, chiusa il 2026-11-27) e D18
+> (chiusa il 2026-12-01), le misure della CI di §3 D7 dal 09-09 al 29-11 e le chiusure annotate
+> nella testata fino al 2026-12-01. Spostato dal documento vivo il 2026-10-27, senza riscrivere il contenuto:
 > i numeri dentro sono fatti datati.
 
 ## Testata storica (riallineamenti e correzioni fino al 2026-10-27)
@@ -117,6 +119,24 @@
 > entrata in §3 come **D18**.
 ---
 
+
+## Testata: le chiusure annotate fino al 2026-12-01
+
+Le righe «chiuse dalla testata» del documento vivo, spostate il 2026-12-09.
+
+✅ **Chiusa dalla testata il 01-12**: D18, la catena delle istanze (§3 D18).
+✅ **Chiuse dalla testata il 29-11**: il rientrato `vendite/test-documento-trattenuto-da-lotto-v1`
+(tolto dal registro in `aa2064bb2`, 29-11) e D17 Q-2 (chiusa il 27-11, §3 D17).
+✅ **Chiuse dalla testata il 21-11**: la regressione `catalogo/test-comment-al-presente-catalogo-v1`
+e la riga di contesto di `config/test-stati-raggiungibili-v1`.
+
+⚠️ Fuori dal perimetro di questo documento, ma è la stessa catena: il 29-11 `CI-Validate` su
+`Tito-dev` è **verde** dopo il merge BE (`46296892553`, Django compreso) e **rosso al pre-commit**
+su due merge dello stesso giorno, per ganci del lato FE: `check-i18n-keys` (una intestazione di
+colonna senza traduzione, `46293361112`) e `check-doc-interfaccia` (`vue` non trovato dal nodo
+della CI, `46284803593`). Sono del team BE/FE.
+
+---
 
 ## 1. La valutazione di febbraio, riletta
 
@@ -715,6 +735,12 @@ il brief d'origine è archiviato in `work-done/` (V-3 di Tid, §8.11).
 * [x] **D24** — il presidio C2 e le policy leggono i codici negli argomenti dei trigger
       (`20261103-01 … -03`); il BE ha tolto l'esenzione lo stesso giorno — chiusa il 2026-11-03
       (§7 D24).
+* [x] **D18** — ✅ chiusa il 2026-12-01 (§3 D18). La catena delle istanze su un PDP: ricalcolo DEFINER della
+      catena intera da un trigger `AFTER` senza `OF`; brief
+      `work-done/2026/brief-db-catena-istanze-pdp.md`.
+* [x] **D17** — ✅ chiusa il 2026-11-27 (§3 D17). Q-2: legare le GUC di bypass al proprietario delle tabelle (proposta in
+      `work-done/2026/brief-db-esclusioni-implicite.md` §4). Via di Tid il 2026-11-03; il brief suo non è
+      ancora aperto (14-11). Il resto di D17 è chiuso (§7), R-1 del BE compresa.
 
 ---
 
@@ -729,6 +755,186 @@ il brief d'origine è archiviato in `work-done/` (V-3 di Tid, §8.11).
 > Le date sono quelle dichiarate nei brief, e i brief restano la sede del
 > dettaglio: qui si dice **che cosa è cambiato nel sistema**, non come ci si è
 > arrivati.
+
+### ✅ D18 — La catena delle istanze su un PDP si rompe quando un anello esce o entra — chiusa il 2026-12-01
+
+✅ **Chiusa il 2026-12-01.** Il ricalcolo della catena intera, DEFINER, per PDP e per chiave del cliente manuale, con i guard `E_ISTANZA_PDP_CON_CLIENTE` ed `E_ISTANZA_FITTIZIA_PIU_UTILITY`: [brief-db-catena-istanze-pdp](../work-done/2026/brief-db-catena-istanze-pdp.md) (DB nella PR #318, BE in `ec32618dc`, §8.1). La storia qui sotto resta com'era.
+
+Trovata il 2026-10-05 verificando il censimento `UPDATE OF` di D17. Su un PDP i
+clienti si succedono, e ogni istanza punta a quella del cliente precedente
+(`istanze_utilities.parent_istanza_id`, da cui il subentro clona il catasto). Il
+calcolo ha tre difetti, tutti sul modello:
+
+* **annullare un cliente non lo toglie dalla catena**: il trigger è `UPDATE OF
+  pdp_id, data_attivazione`, l'annullamento cambia lo stato, e `data_attivazione`
+  la azzera un altro trigger `BEFORE`. I due rami scritti per l'annullamento non
+  si raggiungono mai da un UPDATE;
+* **si ricalcola un anello, non la catena**: annullare, inserire in mezzo,
+  spostare una data, cambiare PDP o cancellare lascia sbagliato il **successore**;
+* **il calcolo legge sotto RLS**: il subentro attraversa le aziende, e il
+  predecessore di un'altra azienda per chi lavora non esiste.
+
+Proposta nel brief
+[brief-db-catena-istanze-pdp.md](../work-done/2026/brief-db-catena-istanze-pdp.md): un ricalcolo
+DEFINER della catena intera del PDP, da un trigger `AFTER` senza `OF`. Cinque
+decisioni aperte per Tid.
+
+⏸️ **Al 2026-10-23: ferma dal 05-10**, ancora proposta da analizzare. ⚠️ Nel frattempo
+`trgfn_clienti_set_parent_istanza` è stata riscritta (`20261014-17`, la catena delle istanze
+fittizie di D33): i tre difetti valgono anche per quel ramo, e la riscrittura parte dal corpo
+della doc auto-generata (lo dice il brief). 🔴 resta: è un difetto vero, che non dà errore.
+
+⏸️ **Al 2026-11-14: invariata.** Il brief è fermo al 2026-10-16 («proposta da analizzare», niente
+in `migrations_v2/`), e `trgfn_clienti_set_parent_istanza` non ha changeSet dopo `20261014-17`.
+
+Spostata dal documento vivo il 2026-12-09, col testo che aveva lì.
+
+### ✅ D17 — Q-2: le GUC di bypass che chiunque poteva accendere — chiusa il 2026-11-27
+
+✅ **Q-2 chiusa il 2026-11-27.** Le dieci GUC censite il 2026-10-04
+([brief-db-esclusioni-implicite](../work-done/2026/brief-db-esclusioni-implicite.md) §4.2) non spengono più
+un blocco per l'applicazione. Due lavori:
+
+* le porte di **manutenzione** del framework (il lucchetto di colonna, il blocco `DELETE` di clienti,
+  emittenti e banche, l'append-only dei log di vendita, il guard commessa delle attività fatturabili):
+  dal 2026-11-17 si aprono solo alla sessione del migratore, da `script.fn_porta_manutenzione_aperta`,
+  e lasciano una riga in `dbops.porte_manutenzione_passaggi`;
+* le altre cinque (righe contabili, scope degli emittenti, indirizzi, toponomastica, reset del lotto),
+  con cinque GUC che quel censimento non aveva (registrazione tardiva, riconsegna, legami della bolla,
+  pubblicazione del template, `tx_id`): [brief-db-porte-aperte-dalla-sola-guc](../work-done/2026/brief-db-porte-aperte-dalla-sola-guc.md) (chiuso il 2026-11-27). Ogni porta del flusso chiede la GUC sulla riga **e** il
+  proprietario, e la accende un verbo `SECURITY DEFINER` col suo permesso; le porte della toponomastica e
+  degli indirizzi sono strumenti DBA; il reset del lotto resta un interruttore, ma solo del proprietario
+  e solo nella pulizia.
+
+Restano con la sola GUC due strade **dichiarate**: la bozza del legame della bolla e il bypass del
+`tx_id`, che non è una porta. Il modello è in `architettura-permessi-e-autorizzazioni` §7.4, la ricetta
+in `linee-guida-trigger`. Il testo qui sotto è la storia della voce.
+
+✅ **Il resto di D17 è chiuso il 2026-10-04** (§7): Q-4, Q-1, Q-3, `UPDATE OF`, v1.
+Resta la parte che Tid ha **rimandato** lo stesso giorno: dieci blocchi del DB si
+spengono con una GUC che anche l'applicazione può accendere (il lock di colonna,
+cioè anche `codice_interno`; il divieto di DELETE su clienti ed emittenti; otto
+guard del lotto e delle fatture…). Il backend non ne accende nessuna, ma un blocco
+che l'applicazione può spegnere da sola protegge solo finché l'applicazione non
+sbaglia. Proposta nel brief
+[brief-db-esclusioni-implicite.md](../work-done/2026/brief-db-esclusioni-implicite.md) §4: un
+building block che lega il bypass al **proprietario delle tabelle** (la forma di
+`zeroerp.ddt_cambio_stato`), i verbi del lotto DEFINER (approvato), circa 45 pgTAP
+da riscrivere perché usano quelle GUC come scorciatoia di fixture.
+
+✅ **R-1 del brief chiusa dal BE il 2026-10-04**: i due codici nuovi di Q-4 in
+`error_policies_generated.py`, con i ripieghi (`63deeb194`).
+
+⏸️ **Al 2026-10-23: invariata.** Nessun brief aperto, la decisione resta rimandata. Il bisogno non
+è cambiato, e nel frattempo è nato il modello dei ruoli di sistema (un proprietario solo,
+`zeroerp_owner`, dal 15-10): il «proprietario delle tabelle» su cui legare il bypass oggi è uno
+solo, e la forma proposta si scrive più semplice di quanto sarebbe stata il 04-10.
+
+⏸️ **Al 2026-11-14: via di Tid il 2026-11-03, brief non ancora aperto.** Nessun file in
+`work-in-progress/` porta il lavoro; la voce è ferma da sei settimane.
+
+Spostata dal documento vivo il 2026-12-09, col testo che aveva lì.
+
+### ✅ D7 — La suite fuori dalla macchina di sviluppo: le misure dal 09-09 al 29-11
+
+Il paragrafo «Il numero che conta davvero» di §3 D7, come stava nel documento vivo al 2026-11-29; spostato il 2026-12-09. La regressione del 29-11 (`dbops/test-storico-scope-policy-v1`) è chiusa dalla correzione committata il 2026-12-01 (`11de105b3`): i test 30 e 31 sono in `dbops/test-storico-scope-madre-costruita-v1`, col runner `owner`, e la corsa `48179366771` (08-12) non la nomina più.
+
+Dallo stesso «Che cosa resta» di §3 D7, spostato lo stesso giorno: ✅ i file che fissano
+`SET LOCAL app.current_user_id = '1'` sono **zero** dal 2026-10-27 (4 al 23-10, 7 al 13-10, 28 al
+22-09: l'utente 1 non esiste in CI). Gli ultimi quattro (due della porta oneri,
+`test-vw-af-merce-per-riga-v1`, `test-numera-nota-credito-riferimento-v1`) sono usciti con la
+famiglia 2 del lotto 4: l'utente di sessione è l'operatore del contesto.
+
+
+Su un database **ricostruito da zero** — quello che serve il giorno in cui si
+prepara un'installazione nuova — la prima misura della CI (2026-09-09) ha dato
+**407 rossi su 601**. La misura più recente della CI, **227 rossi su 714**
+(2026-09-26; lo scratch `zeroerp_ci` dava 229 su 687 il 24-09), dice che
+fuori dalla macchina di sviluppo la suite era **verde su due terzi dei file**.
+⚠️ È ancora l'ultima misura CI registrata: al 14-10 la suite è a **830** file (corsa di Tid su dev), e il
+corsa di Tid sullo scratch `zeroerp_ci` del 14-10 dà **164** rossi su 830, tutti
+noti nel suo registro (`baseline-rossi-scratch.tsv`: 133 `ERRORE_FIXTURE`, 30
+`ASSERZIONE`, 1 `SORGENTE_POLIMORFA`). Sullo scratch, ricostruito da zero, la suite è
+quindi verde su circa **l'80%** dei file.
+
+✅ **Al 2026-10-23** lo scratch non è più `zeroerp_ci` (ritirato il 15-10) ma `zeroerp_ruoli`,
+costruito col modello dei ruoli di sistema; il suo registro è a **147** su 887 (120
+`ERRORE_FIXTURE`, 26 `ASSERZIONE`, 1 `SORGENTE_POLIMORFA`; ultimo aggiornamento il 20-10):
+verde su circa l'**83%**. Anche la CI di GitHub gira ora col modello (owner `zeroerp_owner`), ma
+**dopo il 26-09 il repo non registra nessuna sua misura**: il numero che vale è ancora il vecchio. ⛔ *Lo scratch non è
+la CI*: il numero che vale resta quello del registro della CI. Il calo è
+lavoro vero, non igiene: la fixture che **costruisce** il mondo invece di
+cercarlo (§7 D7).
+
+✅ **Al 2026-10-27** (lotti 3 e 4 di D7, corsa di Tid): il registro dello scratch è a **24** su 916
+(4 `ERRORE_FIXTURE`, 20 `ASSERZIONE`), cioè verde al **97%**. `pratiche` e `vendite` non hanno più
+rossi di fixture: quelli che restano sono asserzioni, più quattro fixture in `anagrafiche` e
+`script`.
+
+✅ **Al 2026-11-01 lo dice la CI, e il registro lo sa.** La corsa `41326840441` su `Tito-dev`
+(`84de5e28d`, push del merge della PR #5, database ricostruito da zero col modello dei ruoli) dà
+**23 rossi su 936**, tutti già noti: verde al **97,5%**, contro 227 su 714 il 26-09 e 407 su 601
+il 09-09. Lo stesso giorno `pgtap-baseline-ci-rientrati.sh` ha tolto dal registro i **335
+rientrati**: `baseline-rossi-ci.tsv` passa da 358 a **23** righe (6 `ERRORE_FIXTURE`, 17
+`ASSERZIONE`). Il verde guadagnato dai lotti 1-4 ora è **protetto**: una regressione su uno di
+quei file ferma il merge. La misura della CI e quella dello scratch (22 il 01-11) coincidono quasi
+del tutto: la fixture che costruisce funziona anche fuori dalla macchina di sviluppo.
+
+⏸️ **Al 2026-11-03**: l'ultima corsa utile, `41359455206` (`855bab60b`, 01-11 sera), dà **23 rossi su
+939**, gli stessi; `pgtap-baseline-ci-rientrati.sh --dry-run` non trova rientrati. ⚠️
+`test-indirizzi-fallback` è uscito dalla baseline di sviluppo il 01-11 (`223269431b`) ma restava
+rosso in CI e sullo scratch: pescava il gestore (`MIN(id)` su `anagrafiche.gestori`, vuota da zero) e
+ogni scrittura lavorava su zero righe. In CI era un rosso di **asserzione** — nessun `ERROR` della
+sessione nel log del container — e l'etichetta `ERRORE_FIXTURE` del registro era quella di una corsa
+precedente: ⛔ lo script ristampa la causa solo per i rossi **nuovi**, quella dei noti non si rinfresca.
+Corretto il 03-11 con `fn_pgtap_crea_gestore` (e l'indirizzo da `fn_pgtap_crea_indirizzo_dettaglio`);
+verde alla corsa di Tid del 03-11 e tolto dal registro dello scratch (22 → 21); esce da quello della
+CI con lo script dei rientrati, dopo la push.
+
+⛔ **La corsa precedente non era una misura** (corsa `41325095742`, stesso giorno): il B-7 rosso
+aveva saltato «Django migrate», la suite era partita lo stesso su un database senza schema
+`django`, e ha dato **909 rossi su 936**, tutti `relation "django.auth_user" does not exist`. La
+condizione della suite guardava `ci_apply`, che viene **prima** del secondo migratore. Corretto in
+`ci-validate.yaml`: la suite parte su `steps.fase_post`, e il migrate e la fase post hanno il loro
+`if` su `ci_apply`, così un cancello in mezzo non zittisce la suite. ⚠️ Il log di una corsa scade
+in pochi giorni: i rientrati si tolgono **il giorno stesso** della push che tocca `db/`.
+
+🔴 **La CI di `Tito-dev` dall'11-11: rossa a ogni corsa della suite** (letto il 2026-11-14 dalle
+corse di `ci-validate` con `pgtap-baseline-ci-rientrati.sh --dry-run`). Il registro della CI è stato
+toccato una volta sola dopo il 01-11 (11-11, `44042d9a8d`: esce `test-indirizzi-fallback`, 23 → 22),
+ma da quel giorno nessuna corsa della suite è verde:
+
+| Corsa | Giorno | Rossi | Regressioni |
+| --- | --- | --- | --- |
+| `43104161131` | 11-11 | 23 su 1.040 | `catalogo/test-comment-al-presente-catalogo-v1` |
+| `43500698887` | 13-11 | 23 su 1.057 | la stessa, più `config/test-codici-errore-identita` (`ERRORE_FIXTURE`, poi rientrata) |
+| `43577800656` | 14-11 | 22 su 1.060 | la stessa; e `vendite/test-documento-trattenuto-da-lotto-v1` **rientrato** |
+
+* `test-comment-al-presente-catalogo-v1` è nato l'11-11 (`9f2899c8ba`, giro 5-A di
+  `brief-db-revisione-catalogo`): è verde su dbdev e rosso su un database ricostruito da zero, e non
+  sta in nessuno dei tre registri. È il caso che il cancello deve fermare, e lo ferma: da tre giorni
+  ogni merge di `dev/db-tid` su `Tito-dev` porta la CI rossa. La causa non è letta qui: il runner
+  della CI stampa solo il nome del file, e quale dei cinque test cade (e su quale `COMMENT`) si vede
+  rilanciandolo sullo scratch ricostruito.
+  ✍️ *Aggiornato il 2026-11-17.* La causa la scrive la testata del `20261114-98`: il COMMENT di
+  `catalogo.articoli.modo_approvvigionamento_id` lo riscriveva `80_data/20260913-11`, che su un
+  database ricostruito da zero gira dopo `00_schema` e rimetteva il testo vecchio (asserzioni 2 e 4).
+  Il `-98` lo riscrive dopo, in `80_data`. Il file non c'è più: il giro 5 di
+  `brief-db-revisione-documenti` (§15) ha portato `catalogo` nel presidio unico
+  `dbops/test-comment-al-presente-v1`, che ora vede anche i trigger e le policy. La trappola delle fasi tardive è
+  scritta in `linee-guida-sql` §5d. Resta da vedere la prima corsa verde della suite dopo l'apply.
+* Il rientrato non è stato tolto: la corsa è del 14-11 mattina, e il log scade.
+* All'ultimo merge (`e10c71f1d`, PR #114) la suite non è nemmeno partita: il «Guardrail preambolo
+  pgTAP» è rosso su `config/test-stati-raggiungibili-v1` senza la riga di contesto. La correzione è
+  nell'albero di `dev/db-tid`, non committata (14-11).
+* ⚠️ Nelle stesse corse sono rossi anche i **test Django** (13 su 7.266 alla `43577800656`,
+  `E_DOCUMENTI_TEMPLATE_NON_RISOLTO` in `apps.documenti.tests.db`), verdi alla `43584113226` del 14-11
+  dopo il merge BE: non è lavoro di questo documento, ma un rosso Django fa saltare il segnale della
+  suite allo stesso modo.
+
+⛔ La lezione è quella del 01-11 vista dall'altra parte: un cancello che è rosso **per giorni** smette
+di essere letto. Il registro certificato vale finché ogni regressione si chiude il giorno in cui la CI
+la nomina.
 
 ### ✅ D6-bis — Una forma di `search_path` per le `SECURITY DEFINER` — chiusa il 2026-11-03
 
