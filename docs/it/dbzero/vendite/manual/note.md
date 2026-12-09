@@ -57,6 +57,28 @@ Indici globali utili:
 
 ---
 
+### Dove va la nota sulla carta
+
+> Ultima revisione: 2026-12-09
+
+Le note con `in_stampa = true` si stampano tutte, di testata e di riga. Le legge
+[vendite.fn_note_da_stampare](/dbzero/vendite/funzioni/fn_note_da_stampare),
+e per ogni posizione nell'ordine in cui vanno; il builder le passa al modello.
+
+| `anchor_tipo` | `posizione` | Sulla carta |
+| --- | --- | --- |
+| `DOCUMENTO` | `HEADER` | in testa: dopo le parti, prima delle righe |
+| `DOCUMENTO` | `SEZIONE` | nel corpo: dopo le righe, prima dei totali |
+| `DOCUMENTO` | `FOOTER` | in fondo al documento |
+| `RIGA` | `BEFORE` | sopra la riga |
+| `RIGA` | `AFTER` | sotto la riga |
+
+Dentro la stessa posizione l'ordine è `seq`. Esce `testo` se c'è, altrimenti
+`testo_md`, trasformato in HTML. Lo stile diventa la classe CSS della nota. La
+lingua non filtra.
+
+---
+
 ### Partizioni e regole
 
 Ogni partizione applica **FK** coerenti con il dominio e un **CHECK combinato** che allinea `anchor_tipo`/`posizione`/`target_riga_id`:

@@ -1,6 +1,6 @@
 # Guida — Gestione Offerte commerciali
 
-> **Ultimo aggiornamento**: 21 novembre 2026
+> **Ultimo aggiornamento**: 9 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend/frontend, DBA.
 >
@@ -30,6 +30,7 @@
 > * [Il modello del documento di vendita](/guide/modello-documento-di-vendita) — **le regole comuni a tutti i documenti**: nascita, cambio di stato, permesso sul passaggio, emissione, annullo
 > * [Gestione Contratti](/guide/gestione-contratti) — la destinazione dell'offerta accettata; modello simmetrico
 > * [Gestione Preventivi](/guide/gestione-preventivi) — proposta puntuale (→ commessa); confronto in §1.2
+> * [Le righe del documento](/guide/righe-del-documento) — le note di riga delle eccezioni passano alla revisione dell'offerta e alle righe dell'ordine generato dall'offerta
 > * [Gestione Listini e Pricing v5](/guide/gestione-listini) — cascata promo → contratto → categoria
 > * [Modello componenti BoM](/dev/manual/modello-componenti-bom) — simmetria cross-dominio
 

@@ -1,6 +1,6 @@
 # Guida — Il modello del documento di vendita
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 9 dicembre 2026
 >
 > **Destinatari**: chi lavora su un documento di vendita o d'acquisto — sviluppatori database,
 > backend, frontend e analisti funzionali. Prima di cambiare come un documento nasce, cambia stato,
@@ -48,6 +48,7 @@
 > * [Architettura Permessi e Autorizzazioni](/guide/architettura-permessi-e-autorizzazioni) — §7.4, «una scrittura = un verbo»: il modello generale di cui questo è il caso dei documenti
 > * [Numerazione dei documenti e codici](/guide/numerazione-documenti-e-codici) — come nasce il numero all'emissione
 > * [Documenti e Stampe](/guide/documenti-e-stampe) — come nasce il PDF all'emissione
+> * [Le righe del documento](/guide/righe-del-documento) — il posto delle righe lo decide il database (coda, spostamento, rinumerazione), e le note da stampare fuori dalla bozza
 > * Le guide dei singoli documenti: [preventivi](/guide/gestione-preventivi) · [offerte](/guide/gestione-offerte-commerciali) · [contratti](/guide/gestione-contratti) · [ordini](/guide/gestione-ordini) · [DDT e resi](/guide/gestione-ddt) · [commesse](/guide/gestione-commesse) · [fatturazione](/guide/fatturazione) · [listini](/guide/gestione-listini)
 
 ---

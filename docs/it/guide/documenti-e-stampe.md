@@ -1,6 +1,6 @@
 # Guida — Documenti e Stampe
 
-> **Ultimo aggiornamento**: 24 novembre 2026
+> **Ultimo aggiornamento**: 9 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend/frontend, operatori configuratori.
 >
@@ -26,10 +26,12 @@
 > * [documenti.vw_template_personalizzati_scarto](/dbzero/documenti/views/vw_template_personalizzati_scarto) — quanto una copia è rimasta indietro rispetto al suo standard
 > * [documenti.fn_pubblica_template_documento_versione](/dbzero/documenti/funzioni/fn_pubblica_template_documento_versione) — la pubblicazione di una versione
 > * [documenti.trgfn_template_documenti_versioni_protect_pubblicata](/dbzero/documenti/funzioni/trgfn_template_documenti_versioni_protect_pubblicata) — il guard dello stato: una versione esce dalla bozza solo pubblicandosi
+> * [vendite.fn_note_da_stampare](/dbzero/vendite/funzioni/fn_note_da_stampare) — le note che un documento di vendita stampa; dentro una posizione, nell'ordine della carta
 >
 > **Vedi anche** — guide correlate:
 >
 > * [Gestione degli indirizzi](/guide/gestione-degli-indirizzi) — gli indirizzi congelati sui documenti
+> * [Le righe del documento](/guide/righe-del-documento) — che cos'è una nota, dove sta e quando si stampa
 
 ---
 
@@ -253,6 +255,23 @@ valore di ripiego (`campo or "…"`) stampa invece un'**affermazione** al suo po
 proprio» per un vettore non indicato. Prima di decidere che un documento generato «non eredita» un
 campo si legge come il modello rende il vuoto: il confronto vero può essere fra due affermazioni,
 non fra pieno e vuoto.
+
+**Le note del documento.** I documenti di vendita stampano le note che l'operatore ha segnato «da
+stampare», di testata e di riga. Chi scrive la nota sceglie dove va:
+
+| Nota | Sulla carta |
+| --- | --- |
+| di testata, in intestazione | dopo le parti, prima delle righe |
+| di testata, in sezione | dopo le righe, prima dei totali |
+| di testata, a piè di pagina | in fondo al documento |
+| di riga, prima | sopra la riga |
+| di riga, dopo | sotto la riga |
+
+Quali note e in che ordine lo dice il database
+([vendite.fn_note_da_stampare](/dbzero/vendite/funzioni/fn_note_da_stampare)); il backend le mette
+nel contesto, e il modello le stampa senza scegliere. Una nota scritta in Markdown arriva al modello
+già trasformata in HTML ripulito; lo stile della nota (grassetto, avviso, piccolo) diventa la sua
+classe CSS. Senza note, il documento non stampa niente al loro posto.
 
 La **fattura** non legge i dati «vivi»: intestazione delle due parti e indirizzo arrivano dai
 valori congelati sul documento quando è nata. Cambiando l'anagrafica e ristampando, il PDF della

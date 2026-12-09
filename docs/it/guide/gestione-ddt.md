@@ -1,6 +1,6 @@
 # Guida — Gestione DDT di vendita
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 9 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, operatori commerciali/logistici,
 > sviluppatori backend/frontend, DBA.
@@ -45,6 +45,7 @@
 > * [Gestione Indirizzi documento](/guide/gestione-delle-istanze-utility) — l'indirizzo di consegna del DDT
 > * [Numerazione dei documenti e codici](/guide/numerazione-documenti-e-codici) — **il motore che assegna il numero**: è lo stesso di ordini, fatture, resi e commesse
 > * [Il risolutore IVA di riga](/guide/iva-risolutore-di-riga) — **la sede unica** che decide il codice IVA di una riga
+> * [Le righe del documento](/guide/righe-del-documento) — il posto, la descrizione e le note della riga, e che cosa passa al documento successivo
 
 ---
 
@@ -226,7 +227,9 @@ modificata. Vedi §10.
 ### 3.5 Note
 
 Il DDT supporta le **note partizionate** (di testata o di riga), con lo stesso
-comportamento di preventivi, ordini, offerte e contratti.
+comportamento di preventivi, ordini, offerte e contratti. Il posto delle righe, la descrizione, le
+note che si stampano e quelle che passano dall'ordine (o dal reso) alla bolla sono in
+[Le righe del documento](/guide/righe-del-documento).
 
 ### 3.6 Gli oneri sulla bolla
 

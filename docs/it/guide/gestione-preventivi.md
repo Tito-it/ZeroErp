@@ -1,6 +1,6 @@
 # Guida — Gestione Preventivi vendita
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 9 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend/frontend, DBA.
 >
@@ -34,6 +34,7 @@
 > * [Il modello del documento di vendita](/guide/modello-documento-di-vendita) — **le regole comuni a tutti i documenti**: nascita, cambio di stato, permesso sul passaggio, emissione, annullo
 > * [Gestione Listini e Pricing v5](/guide/gestione-listini)
 > * [Fatturazione end-to-end](/guide/fatturazione) — il push commessa attiva la pipeline fatturazione
+> * [Le righe del documento](/guide/righe-del-documento) — il posto, la descrizione e le note della riga, e che cosa passa al documento successivo
 > * [Documenti e stampe](/guide/documenti-e-stampe) — generazione PDF preventivo
 > * [Gestione Pratiche](/guide/gestione-pratiche) — flusso approvazione prezzo L3
 > * [Modello componenti BoM](/dev/manual/modello-componenti-bom)
@@ -107,7 +108,8 @@ Ogni riga rappresenta una voce dell'offerta:
 
 - articolo + UoM operativa + quantità
 - prezzo unitario, sconto percentuale, IVA
-- ordine di presentazione
+- il posto nel documento (`riga_nr`), la descrizione e le note di riga: le regole, comuni a
+  ordini, DDT, resi e fatture, sono in [Le righe del documento](/guide/righe-del-documento)
 - **data di consegna richiesta dal cliente** (`data_consegna_richiesta_cliente`),
   facoltativa — vedi sotto
 
