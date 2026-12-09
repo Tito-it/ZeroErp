@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_get_ba_nuovo_emittente_sr_id`
 
-> **Ultimo aggiornamento**: 28 novembre 2026
+> **Ultimo aggiornamento**: 9 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -9,6 +9,7 @@
 > * [anagrafiche.trgfn_billing_account_link_ef](/dbzero/anagrafiche/manual/trgfn_billing_account_link_ef) — il trigger che scrive il collegamento con questa azienda
 > * [script.fn_get_ba_emittente_sr_id](/dbzero/script/manual/fn_get_ba_emittente_sr_id) — l'azienda di un billing account, che per quello non ancora collegato risponde con questa
 > * [dbops.fn_pgtap_crea_cliente_ba](/dbzero/dbops/manual/fn_pgtap_crea_cliente_ba) — il builder dei pgTAP, che sceglie l'utility fra quelle di questa azienda
+> * [anagrafiche.fn_check_decisione_iscrizione](/dbzero/anagrafiche/funzioni/fn_check_decisione_iscrizione) — chi può decidere una domanda d'iscrizione: l'operatore dell'azienda che riceverà il conto
 > * [script.fn_resolve_emittente_for_user](/dbzero/script/manual/fn_resolve_emittente_for_user) — l'azienda di chi agisce
 > * [script.fn_utente_di_sessione](/dbzero/script/funzioni/fn_utente_di_sessione) — l'utente della richiesta
 >
@@ -47,15 +48,18 @@ registro errori.
 
 ### ⭐ Perché una funzione sola
 
-La stessa scelta serve in tre momenti, e deve dare la stessa risposta in tutti e tre:
+La stessa scelta serve in quattro momenti, e deve dare la stessa risposta in tutti:
 
 * il trigger di nascita la usa per **scrivere** il collegamento;
 * la risoluzione dell'azienda di un billing account la usa per **rispondere** nell'istante fra l'inserimento
   e il collegamento, che è il momento in cui la policy giudica il `RETURNING`;
 * il builder dei pgTAP la usa per sapere **prima** di creare il billing account a quale azienda andrà, e
-  scegliere un'utility che quell'azienda gestisce: l'utility del billing account non cambia più.
+  scegliere un'utility che quell'azienda gestisce: l'utility del billing account non cambia più;
+* la check della decisione su una domanda d'iscrizione (`anagrafiche.fn_check_decisione_iscrizione`, che i
+  due verbi dell'operatore e la coda delle domande chiamano) la usa per dire se chi agisce lavora
+  sull'azienda della domanda: è l'azienda che riceverà il conto del cliente approvato.
 
-Tre copie della stessa regola prima o poi rispondono in modo diverso. Qui ce n'è una.
+Più copie della stessa regola prima o poi rispondono in modo diverso. Qui ce n'è una.
 
 ---
 

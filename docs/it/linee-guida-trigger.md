@@ -1,6 +1,6 @@
 # Linee guida Trigger (PostgreSQL + Liquibase)
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 9 dicembre 2026
 >
 > **Destinatari**: chi scrive o modifica un trigger o una funzione trigger
 >
@@ -375,7 +375,15 @@ istruzioni). Tre cose da sapere:
 * i pgTAP girano con `SET CONSTRAINTS ALL IMMEDIATE`, come le fixture: lì un trigger differito scatta a
   fine istruzione, anche dentro i verbi;
 * un evento differito in sospeso fa fallire un `ALTER TABLE` nella stessa transazione («pending trigger
-  events»).
+  events»);
+* ⛔ **un verbo non fa `SET CONSTRAINTS ALL IMMEDIATE`** per giudicare il proprio lavoro (la prova di
+  una nascita in un blocco annullato): fa scattare anche i controlli che **chi chiama** ha già in
+  coda nella stessa transazione, e il verbo fallisce per un vincolo che non è suo. Si nominano i
+  vincoli: `SET CONSTRAINTS <nomi> IMMEDIATE`, con i nomi dei vincoli differibili delle tabelle che il
+  verbo ha scritto, lette dai conteggi della transazione (`pg_stat_xact_all_tables`) prima e dopo.
+  Il nome vale per lo schema, non per la tabella: un vincolo di chi chiama con lo stesso nome, nello
+  stesso schema, scatta anche lui (scatta un controllo in più, non uno in meno).
+  Precedente: `anagrafiche.fn_registra_iscrizione`.
 
 ⚠️ **Un effetto «alla nascita» che deve cedere a scritture successive non è un trigger.** Se il
 documento nasce e subito dopo il verbo o il backend scrivono le sue righe collegate, un trigger

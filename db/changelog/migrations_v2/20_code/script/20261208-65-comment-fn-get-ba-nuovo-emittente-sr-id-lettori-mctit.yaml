@@ -1,0 +1,47 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# L'AZIENDA DI LAVORO: I LETTORI DI OGGI
+#   script.fn_get_ba_nuovo_emittente_sr_id (solo COMMENT)
+#   Brief: brief-db-accessi-area-clienti §5.15.18 (R-B6-2)
+#
+#   Il COMMENT vivo (20261206-73) nomina fra i lettori i due verbi della
+#   decisione sulle domande d'iscrizione. Da -62 e -63 non la leggono piu':
+#   la legge anagrafiche.fn_check_decisione_iscrizione (-61), che i verbi
+#   chiamano. Stesso testo, il lettore aggiornato. Il corpo non cambia.
+#
+# Ritorno indietro: il COMMENT vivo di prima.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261208-65-comment-fn-get-ba-nuovo-emittente-sr-id-lettori-mctit.yaml
+
+  - changeSet:
+      id: 20261208-65-comment-fn-get-ba-nuovo-emittente-sr-id-lettori
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il COMMENT di script.fn_get_ba_nuovo_emittente_sr_id nomina come lettore
+        anagrafiche.fn_check_decisione_iscrizione al posto dei due verbi.
+        Brief: brief-db-accessi-area-clienti §5.15.18 (R-B6-2).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_get_ba_nuovo_emittente_sr_id(text) IS
+                  'L''azienda (soggetto_ruolo_id dell''emittente) a cui nasce legato un billing account: in sessione quella di chi agisce (script.fn_resolve_emittente_for_user), altrimenti, o se chi agisce non ha un''azienda, la predefinita (is_default, al massimo una). NULL se l''installazione non ha nessuna azienda: decide il chiamante. Un app.current_user_id che non e'' l''id di un utente lo rifiuta script.fn_utente_di_sessione, a nome di p_chi. Sede unica della regola: la leggono anagrafiche.trgfn_billing_account_link_ef (che scrive il collegamento), script.fn_get_ba_emittente_sr_id (per il billing account non ancora collegato), dbops.fn_pgtap_crea_cliente_ba (che sceglie l''utility fra quelle che l''azienda gestisce) e la check della decisione sulle domande d''iscrizione, anagrafiche.fn_check_decisione_iscrizione (la domanda dev''essere dell''azienda che ricevera'' il conto), che i due verbi dell''operatore chiamano. STABLE, SECURITY INVOKER: legge con gli occhi di chi chiama.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_get_ba_nuovo_emittente_sr_id(text) IS
+                  'L''azienda (soggetto_ruolo_id dell''emittente) a cui nasce legato un billing account: in sessione quella di chi agisce (script.fn_resolve_emittente_for_user), altrimenti, o se chi agisce non ha un''azienda, la predefinita (is_default, al massimo una). NULL se l''installazione non ha nessuna azienda: decide il chiamante. Un app.current_user_id che non e'' l''id di un utente lo rifiuta script.fn_utente_di_sessione, a nome di p_chi. Sede unica della regola: la leggono anagrafiche.trgfn_billing_account_link_ef (che scrive il collegamento), script.fn_get_ba_emittente_sr_id (per il billing account non ancora collegato), dbops.fn_pgtap_crea_cliente_ba (che sceglie l''utility fra quelle che l''azienda gestisce) e i verbi dell''operatore sulle domande d''iscrizione, anagrafiche.fn_approva_iscrizione e fn_rifiuta_iscrizione (la domanda dev''essere dell''azienda che ricevera'' il conto). STABLE, SECURITY INVOKER: legge con gli occhi di chi chiama.';

@@ -2,7 +2,7 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-09
 
-**Riparte: la sessione DB con R-F-3 (la riga `SOGGETTO` di `config.tipi_entita`), poi R-A-1, R-A-3, R-B6-2; Tid, l'`EXPLAIN` del cruscotto come app. Il team BE/FE riparte dopo l'apply di R-F-3, col bersaglio del soggetto.** Il BE/FE di R-F-2 è fatto, verificato (`/verifica`) e committato il 2026-12-09, tranne il bersaglio del soggetto (§5.15.16, «R-F-2 a video, il BE/FE»). ⚠️ Fino al 2026-12-09 qui c'era «Riparte: la sessione DB con R-F-3, R-A-1, R-A-3, R-B6-2; Tid, l'`EXPLAIN` del cruscotto come app e il commit del BE/FE di R-F-2», e prima «Riparte: Tid, l'`EXPLAIN` del cruscotto come app; il team BE/FE con la riga 2». Il nucleo INVOKER (`20261208-51`, `-52`) è verificato, applicato su dbdev il 2026-12-09, pgTAP verdi, doc rigenerata, committato lo stesso giorno (§5.15.16, «Il nucleo INVOKER, la costruzione»). ⚠️
+**Riparte: il team BE/FE, prima le tre chiavi i18n che il DB emette (richiesta 5 del §5.15.16, «Il giro DB del 2026-12-09, la costruzione»): il giro DB del 2026-12-09 è applicato e committato, ma `check-i18n-keys` (CI) lo rifiuta finché le chiavi mancano, e il push del branch DB le aspetta. Poi il team BE/FE con le richieste 1-4 dello stesso paragrafo e il bersaglio del soggetto; Tid, l'`EXPLAIN` del cruscotto come app; la sessione DB con R-A-2, dopo Q-A2-a.** ⚠️ Fino al 2026-12-09 qui c'era «Riparte: il team BE/FE, le tre chiavi i18n …; poi Tid (apply, pgTAP, commit) del giro DB del 2026-12-09 … e l'`EXPLAIN` del cruscotto come app».  R-A-1, R-A-3, R-B6-2 e 8-bis sono scritti e provati sullo scratch il 2026-12-09; R-A-4 è riprodotto in un pgTAP e corretto lo stesso giorno (Q-RA4-1 ✅ (a), `20261208-71`). ⚠️ Fino al 2026-12-09 qui c'era anche «Riparte: Tid, la decisione Q-RA4-1 (R-A-4)», e «R-A-4 è riprodotto in un pgTAP che resta rosso finché Tid non decide la correzione». ⚠️ Fino al 2026-12-09 qui c'era «Riparte: `/verifica-db` di R-F-3 in una sessione nuova, poi Tid (apply, pgTAP, commit) e l'`EXPLAIN` del cruscotto come app; poi la sessione DB con R-A-3, R-A-1, R-B6-2. Il team BE/FE riparte dopo l'apply di R-F-3, col bersaglio del soggetto». R-F-3 è scritto e provato sullo scratch il 2026-12-09 (§5.15.16, «R-F-3, la costruzione»). ⚠️ Fino al 2026-12-09 qui c'era «Riparte: la sessione DB con R-F-3 (la riga `SOGGETTO` di `config.tipi_entita`), poi R-A-1, R-A-3, R-B6-2; Tid, l'`EXPLAIN` del cruscotto come app. Il team BE/FE riparte dopo l'apply di R-F-3, col bersaglio del soggetto». Il BE/FE di R-F-2 è fatto, verificato (`/verifica`) e committato il 2026-12-09, tranne il bersaglio del soggetto (§5.15.16, «R-F-2 a video, il BE/FE»). ⚠️ Fino al 2026-12-09 qui c'era «Riparte: la sessione DB con R-F-3, R-A-1, R-A-3, R-B6-2; Tid, l'`EXPLAIN` del cruscotto come app e il commit del BE/FE di R-F-2», e prima «Riparte: Tid, l'`EXPLAIN` del cruscotto come app; il team BE/FE con la riga 2». Il nucleo INVOKER (`20261208-51`, `-52`) è verificato, applicato su dbdev il 2026-12-09, pgTAP verdi, doc rigenerata, committato lo stesso giorno (§5.15.16, «Il nucleo INVOKER, la costruzione»). ⚠️
 Fino al 2026-12-09 qui c'era «Riparte: Tid, il commit del nucleo INVOKER; l'`EXPLAIN` del cruscotto come app», «Riparte: Tid, l'apply del nucleo INVOKER», e prima «Riparte: `/verifica-db` in una
 sessione nuova del nucleo INVOKER». Poi la sessione DB prende R-A-1, R-A-3 e R-B6-2 (Q-B6-2-a ✅ (a)); R-A-2 aspetta Q-A2-a dal BE/FE.
 Q-CH-1 ✅: tutto resta in questo brief, 8-bis, punto 26 e ritiri compresi. R-A-4 prima si riproduce in
@@ -17,11 +17,11 @@ Qui resta solo ciò che serve per chiudere.
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | sessione DB, poi Tid | **R-F-2 e R-F-1**: il nucleo INVOKER è scritto e provato (`20261208-51` il nucleo e la porta, `-52` la vista). `/verifica-db` ✅ 2026-12-09 (`-51`, `-52`, i due pgTAP, le pagine: nessun difetto; `-18`, già committato, fuori dal suo perimetro). ✅ 2026-12-09 apply, pgTAP verdi, doc auto-generata, commit. Resta l'`EXPLAIN` come app | §5.15.16, «Il nucleo INVOKER, la costruzione» | — |
-| 2 | team BE/FE, poi sessione DB, poi team BE/FE | R-F-2 a video: ✅ 2026-12-09 il secondo motivo, la chiave, i segni, i totali (Q-RF-3), le tre guide e il manuale API, verificati e committati. Resta il bersaglio del soggetto: prima **R-F-3** (sessione DB, la riga `SOGGETTO` in `config.tipi_entita`, Q-RF-2), poi la destinazione nel FE | §5.15.16, «R-F-2 a video, il BE/FE» | R-F-3 per il bersaglio; R-F-3 aspetta Q-RF3-1 (la colonna `tabella`) |
-| 3 | sessione DB | **R-A-1** (il template `ISCRIZIONE_CONFERMA`; la variabile `scadenza`, Q-RA1-1 al BE), **R-A-2** (la natura giudicata alla domanda; prima Q-A2-a), **R-A-3** (il codice della password, solo catalogo), **R-A-4** (prima la riproduzione in un pgTAP, coi due casi della seconda analisi critica: la diagnosi «`fn_registra_iscrizione` lascia i vincoli IMMEDIATE» è smentita dalla prova minima) | §5.15.16, «Le richieste al team DB nate da A», «L'analisi critica di ciò che resta» e «La seconda analisi critica» | Q-A2-a per R-A-2 |
-| 4 | team BE/FE | La parte A (le pagine anonime dell'iscrizione): ✅ committata in `3b15ecd74`; resta la prova a mano dalla porta vera (la pagina, l'email, il link, la conferma) | §5.15.16, A e «L'analisi BE/FE di A1-A5» | 3 (R-A-1, per l'email) |
-| 5 | sessione DB, poi team BE/FE | **R-B6-2**: la regola «questa domanda la può decidere chi agisce» (livello, azienda di lavoro, stato; primo motivo) in una check; i verbi le chiedono livello e azienda, lo stato resta sotto il lucchetto della madre (Q-B6-2-a ✅ (a)); il BE ne compone `can_decidere_*` nella coda e nel dettaglio | §5.15.18 | — |
-| 6 | sessione DB, poi team BE/FE | **8-bis**: il calcolo del codice fiscale nel DB (il carattere di controllo, il calcolo intero, i pgTAP); poi il BE ritira `genera_cf_it` | §5.15.17 | — |
+| 2 | team BE/FE, poi sessione DB, poi team BE/FE | R-F-2 a video: ✅ 2026-12-09 il secondo motivo, la chiave, i segni, i totali (Q-RF-3), le tre guide e il manuale API, verificati e committati. Resta il bersaglio del soggetto: prima **R-F-3** (sessione DB, la riga `SOGGETTO` in `config.tipi_entita`, Q-RF-2), poi la destinazione nel FE | §5.15.16, «R-F-2 a video, il BE/FE» | R-F-3 per il bersaglio: scritto e provato 2026-12-09 (Q-RF3-1 ✅ `anagrafiche.soggetti`), ✅ applicato e committato 2026-12-09; aspetta le chiavi i18n nei locales, poi la destinazione nel FE |
+| 3 | sessione DB | ✅ 2026-12-09 scritti e provati: **R-A-1** (il template `ISCRIZIONE_CONFERMA`, `azienda` e `link`; `scadenza` aspetta Q-RA1-1), **R-A-3** (`E_ISCRIZIONE_PASSWORD_NON_VALIDA`), **R-A-4** riprodotto (caso 43: domanda e conferma nella stessa transazione; caso 44: il verbo faceva scattare i controlli differiti di chi chiama) e corretto (Q-RA4-1 ✅ (a), `20261208-71`); ✅ 2026-12-09 applicati, pgTAP verdi, doc rigenerata, committati. Resta **R-A-2** (prima Q-A2-a) | §5.15.16, «Il giro DB del 2026-12-09, la costruzione» | Q-A2-a per R-A-2 |
+| 4 | team BE/FE | La parte A (le pagine anonime dell'iscrizione): ✅ committata in `3b15ecd74`; resta la prova a mano dalla porta vera (la pagina, l'email, il link, la conferma), e il codice della password (R-A-3) | §5.15.16, A e «L'analisi BE/FE di A1-A5» | — (R-A-1 applicato il 2026-12-09) |
+| 5 | sessione DB, poi team BE/FE | **R-B6-2**: ✅ 2026-12-09 scritta e provata la check `fn_check_decisione_iscrizione` (azienda di lavoro e stato; il livello resta al verbo, come per la verifica del soggetto), chiamata dai due verbi dopo il lucchetto, e la vista `vw_iscrizioni_azioni` registrata in `config.azioni_riga`; ✅ 2026-12-09 applicata e committata; poi il BE ne legge i motivi nella coda e nel dettaglio | §5.15.18, «R-B6-2, la costruzione» | le chiavi i18n, poi il team BE/FE |
+| 6 | sessione DB, poi team BE/FE | **8-bis**: ✅ 2026-12-09 scritti e provati il carattere di controllo (`script.fn_codice_fiscale_controllo`), il calcolo intero (`script.fn_codice_fiscale_calcolato`) e i pgTAP; ✅ 2026-12-09 applicati e committati; poi il BE ritira `genera_cf_it` | §5.15.17, «8-bis, la costruzione» | il team BE/FE |
 | 7 | Tid, poi sessione DB e team BE/FE | **Il punto 26**: il verbo del reset della password e la chiusura del DML dell'app su `config.token_monouso`; nello stesso giro la RLS del token e il `DELETE` della riga 93 del registro del debito | §5.15.16, punto 26 | la decisione di Tid sul verbo |
 | 8 | team BE/FE, poi sessione DB | **I ritiri**: la firma vecchia di `fn_invita_veste`, il ponte del JSON del token, l'`EXECUTE` dell'app su `fn_accendi_veste`; poi `activate-shop`, lo stub `shop/register/check-email/` e la chiusura dell'`INSERT` dell'app sulle vesti; i template email delle porte ritirate, dopo il censimento Q-RT-1 | §5.15.16, G; archivio §5.3.6, §5.15.15 | il passaggio del BE, Q-RT-1 e il via di Tid |
 | 9 | sessione DB | La chiusura: la suite pgTAP intera una volta, i debiti residui in un brief nuovo, l'archiviazione in `work-done/` | — | 1 … 8 |
@@ -30,7 +30,7 @@ Qui resta solo ciò che serve per chiudere.
 clienti della veste per azienda in «Altri accessi» (un progressivo in più, `dbops.fn_pgtap_crea_cliente` col quarto
 parametro: archivio §5.13, «Il G6», in fondo). D-M6 aspetta il cantiere del negozio
 ([analisi-modello-area-clienti](analisi-modello-area-clienti.md) §7): non blocca la chiusura, resta un residuo.
-**Decise da Tid il 2026-12-09:** Q-RF-2 (il bersaglio del soggetto: la riga a catalogo, poi il FE); Q-RF-3 (i totali
+**Decise da Tid il 2026-12-09:** Q-RA4-1 (a) (la prova della nascita fa scattare per nome solo i vincoli delle tabelle che scrive); Q-RF-2 (il bersaglio del soggetto: la riga a catalogo, poi il FE); Q-RF-3 (i totali
 della lista tolgono solo i trattenuti).
 **Decise da Tid il 2026-12-08 sera:** Q-RF-1 sì (il nucleo INVOKER, la porta DEFINER); Q-B6-2-a (a) (i verbi
 chiedono alla check livello e azienda, lo stato resta alla madre sotto il lucchetto); Q-CH-1: l'8-bis, il punto 26 e
@@ -39,8 +39,8 @@ i ritiri **restano in questo brief e si fanno qui**, e la chiusura (passo 9) li 
 **Domande al team BE/FE:** **Q-A2-a** (al team BE/FE, poi Tid se è una seconda regola; §5.15.16, R-A-2): le nature che il modulo propone e quelle
 che il DB accetta sono la stessa regola? **Proposta:** il BB di R-A-2 è la sede unica, e il modulo lo legge.
 **Q-RT-1** (al team BE/FE; §5.15.16, G): chi compone ancora `INVITO_SHOP`, `INVITO_SHOP_CROSS`, `INVITO_PORTALE`,
-`INVITO_PORTALE_CROSS`. **Q-RA1-1** (al team BE/FE; R-A-1): la variabile `scadenza` nel template dell'iscrizione.
-**Da committare:** niente. Il BE/FE di R-F-2 è committato il 2026-12-09 (repository, tipi, la vista Vue, i locales, i due test, le tre guide, il manuale API, questo brief); il nucleo INVOKER in `69cfaaac9`. ⚠️ (analisi critica, 2026-12-08 sera) R-F-2 e R-F-1 **non aspettano più**
+`INVITO_PORTALE_CROSS`. **Q-RA1-1** (al team BE/FE; R-A-1): la variabile `scadenza` nel template dell'iscrizione. Il template del 2026-12-09 non la usa, perché il BE oggi passa solo `azienda` e `link`: se il BE la passa, la riga del CSV la aggiunge.
+**Da committare:** niente del giro DB del 2026-12-09, committato il 2026-12-09 dopo la verifica, l'apply, i pgTAP verdi e la doc rigenerata (⚠️ il push aspetta le tre chiavi i18n del FE, richiesta 5). Il giro: R-F-3 (la riga `SOGGETTO` del CSV, la testata del caricatore `20260822-55` che non la dice più speculativa, il caso 22 di `dbops/test-bersaglio-guard-attivo-v1`); R-A-1 (la riga 10 di `email_template.csv`); R-A-3 (il codice e il messaggio 1631); R-B6-2 (`20261208-61` … `-65`, le righe 13 e 14 di `azioni_riga.csv`, le note dei due codici, la pagina manuale di `vw_iscrizioni_azioni`); 8-bis (`20261208-66` … `-70`, i sei codici `E_CF_CALCOLO_*` e i messaggi 1632-1637, `script/test-codice-fiscale-calcolato-v1`, il caso 2 di `anagrafiche/test-soggetti-cf-coerente-v1`); R-A-4 (`20261208-71`, la regola nelle `linee-guida-trigger` §«Trigger differiti»); i casi 41-49 di `anagrafiche/test-iscrizione-v1`; le pagine manuali di `dbops.fn_pgtap_cf_libero`, `script.fn_valida_codice_fiscale`, `script.fn_get_ba_nuovo_emittente_sr_id` (dalla verifica); la riga di `script.fn_codice_fiscale_calcolato` nel registro di `dbops/test-character-n-v1`; le guide `architettura-multi-face-auth`, `soggetti-e-ruoli-anagrafici`, `gestione-mail`; questo brief. Il BE/FE di R-F-2 è committato il 2026-12-09 (repository, tipi, la vista Vue, i locales, i due test, le tre guide, il manuale API, questo brief); il nucleo INVOKER in `69cfaaac9`; la doc auto-generata del giro DB del 2026-12-09 nello stesso commit. ⚠️ (analisi critica, 2026-12-08 sera) R-F-2 e R-F-1 **non aspettano più**
 l'apply né il commit: `20261208-18` è applicato su dbdev (`databasechangelog`, 2026-12-08), ed è committato con il
 pgTAP, le pagine manuali, la doc auto-generata, questo brief e l'archivio in `09d427daf`, mergiato in `Tito-dev`
 (PR #397). Quindi `-18` non si rinumera più, e il rosso di `rls/test-rls-viste-security-invoker` 2 è sul vivo: la
@@ -84,18 +84,24 @@ Il piano dei giri e dei lotti chiusi, tutto spuntato, è nell'archivio (com'era 
   - [x] Il BE/FE: il secondo motivo a video, la chiave, i segni, i totali (Q-RF-3); le tre guide e il manuale
     API — 2026-12-09, verificato e committato
   - [x] Q-RF-2 e Q-RF-3 (Tid) — 2026-12-09
-  - [ ] R-F-3: la riga `SOGGETTO` in `config.tipi_entita` (sessione DB)
+  - [x] R-F-3: la riga `SOGGETTO` in `config.tipi_entita`, scritta e provata sullo scratch (sessione DB) — 2026-12-09
+  - [x] `/verifica-db` (sessione nuova) di tutto il giro DB del 2026-12-09 — 2026-12-09
+  - [x] apply, pgTAP, doc rigenerata (Tid), commit del giro DB del 2026-12-09 — 2026-12-09
   - [ ] Il bersaglio del soggetto nel FE, dopo l'apply di R-F-3 (team BE/FE)
 - **Le richieste nate dalla parte A** (§5.15.16)
-  - [ ] R-A-1, R-A-2, R-A-3 (sessione DB)
-  - [ ] R-A-4: riprodurre domanda e conferma nella stessa transazione in un pgTAP; se passa, la richiesta torna al
-    BE/FE (sessione DB)
+  - [x] R-A-1, R-A-3, scritti e provati sullo scratch (sessione DB) — 2026-12-09
+  - [ ] R-A-2 (sessione DB, dopo Q-A2-a)
+  - [x] R-A-4: riprodotto in un pgTAP (casi 43 e 44 di `test-iscrizione-v1`): domanda e conferma insieme reggono; il
+    verbo fa scattare i controlli differiti di chi chiama (sessione DB) — 2026-12-09
+  - [x] R-A-4: Q-RA4-1 (a) (Tid), la correzione `20261208-71`, scritta e provata (sessione DB) — 2026-12-09
   - [x] Il commit della parte A (team BE/FE) — `3b15ecd74`
   - [ ] La prova a mano dalla porta vera (team BE/FE)
 - **R-B6-2**: quali domande della coda sono decidibili (§5.15.18)
-  - [ ] La check, chiamata anche dai due verbi (sessione DB), poi il BE/FE spegne i gesti
+  - [x] La check, chiamata anche dai due verbi, la vista e il registro, scritti e provati (sessione DB) — 2026-12-09
+  - [ ] Il BE/FE legge la vista e spegne i gesti
 - **8-bis**: il calcolo del codice fiscale (§5.15.17)
-  - [ ] Il DB, coi pgTAP; poi il BE ritira `genera_cf_it`
+  - [x] Il DB, coi pgTAP, scritto e provato sullo scratch (sessione DB) — 2026-12-09
+  - [ ] Il BE chiama `fn_codice_fiscale_calcolato` e ritira `genera_cf_it`
 - **Il punto 26**: il verbo del reset della password (§5.15.16)
   - [ ] La decisione di Tid
   - [ ] Il verbo e la chiusura del DML; si arma la RLS di `config.token_monouso` e si toglie la riga 93
@@ -126,7 +132,7 @@ Il piano dei giri e dei lotti chiusi, tutto spuntato, è nell'archivio (com'era 
 > [brief-db-be-fe-permessi-sotto-oggetti](brief-db-be-fe-permessi-sotto-oggetti.md) (verificato il 2026-12-03: il
 > permesso dell'operatore sul sotto-oggetto; le vesti dei portali le dichiara «altro tema»; si rilegge se D-VA-1
 > tocca il guard di gestione della veste).
-> **Guide verificate:** quelle di R-F-2 al §5.15.16 («R-F-2 e R-F-1, la costruzione»; a video: `cruscotti-fatturazione`, `fatturazione`, `soggetti-e-ruoli-anagrafici`, coerenti dopo l'aggiornamento, «R-F-2 a video, il BE/FE»); quelle dell'8-bis al §5.15.17. Nell'archivio: l'iscrizione (§5.6.5), L7 (§5.15.12), L8 (§5.15.14), L9 (§5.15.15), le liste (§5.15.18), i giri chiusi
+> **Guide verificate:** quelle del giro DB del 2026-12-09 al §5.15.16, «Il giro DB del 2026-12-09, la costruzione»; quelle di R-F-2 al §5.15.16 («R-F-2 e R-F-1, la costruzione»; a video: `cruscotti-fatturazione`, `fatturazione`, `soggetti-e-ruoli-anagrafici`, coerenti dopo l'aggiornamento, «R-F-2 a video, il BE/FE»); quelle dell'8-bis al §5.15.17. Nell'archivio: l'iscrizione (§5.6.5), L7 (§5.15.12), L8 (§5.15.14), L9 (§5.15.15), le liste (§5.15.18), i giri chiusi
 > (§3.3), D-VA-1 (§5.9), il giro «la veste cliente per azienda» (§5.10.4, §5.12, §5.13), il giro delle porte (§5.14.3,
 > §5.14.5) e i lotti L1 … L6 (§5.15.2-§5.15.11), ciascuno con le guide trovate dalla sua `/verifica-db`.
 
@@ -627,11 +633,36 @@ Scritti e provati sullo scratch; aspettano `/verifica-db`, poi l'apply.
     `sorgente-polimorfa` coerente (la chiave di `tipi_entita` è quella con cui si apre a video);
     `catalogo/_note-partizioni` coerente (la FK delle note accetta il codice, il routing rifiuta un soggetto senza
     partizione: voluto, e nessuna nota sul soggetto è prevista).
-  - **Q-RF3-1** (a Tid): la richiesta tace la colonna `tabella`. Il COMMENT della tabella la vuole quando il tipo
+  - **Q-RF3-1** ✅ (Tid, 2026-12-09: `anagrafiche.soggetti`): la richiesta tace la colonna `tabella`. Il COMMENT della tabella la vuole quando il tipo
     ha una tabella sola (come `ARTICOLO`, `FLUSSO`); **proposta:** `anagrafiche.soggetti`, provata con
     `chk_tipi_entita_tabella_forma`, `uq_tipi_entita_tabella` e `chk_tipi_entita_tabella_non_sorgente`.
   - Fuori perimetro, residuo: con la riga, `E_SOGGETTO_NO_CONTATTI` ed `E_FORNITORE_NON_ATTIVO` potrebbero avere un
     bersaglio; il bersaglio resta opt-in per codice (T-5b), la riga da sola non ne accende nessuno.
+  - **R-F-3, la costruzione** (sessione DB, 2026-12-09, scritto e provato sullo scratch; aspetta `/verifica-db`).
+    Nessun changeSet: la riga si appende al CSV, e il mirror `20260822-55` (`runOnChange`, `ANY`) la carica (§11.2
+    delle linee guida). La riga: `SOGGETTO`, `config.tipi_entita.soggetto`, modo `NULL`, `key_selector` `id`, non
+    sorgente, `tabella` `anagrafiche.soggetti`, con la nota.
+    - ⚠️ **Effetto in più, voluto dal disegno**: `script.fn_bersaglio_di_riga` legge `tabella`, quindi i rifiuti dei
+      guard ATTIVO verso un soggetto (`E_ATTIVO_PADRE_NON_ATTIVO`, `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` dai require
+      montati sulle FK verso `anagrafiche.soggetti`) portano da ora il bersaglio `SOGGETTO`. È il contratto del BB
+      (S-BE-1: il bersaglio del padre quando il catalogo ne dichiara la tabella). Nessun pgTAP asserisce l'assenza di
+      bersaglio su un rifiuto verso un soggetto (censiti i pgTAP che nominano bersaglio e soggetto). Al team BE/FE:
+      la destinazione `SOGGETTO` del FE vale anche per questi rifiuti, non solo per il cruscotto.
+    - **pgTAP**: `dbops/test-bersaglio-guard-attivo-v1` 22 (nuovo, plan 22): `fn_bersaglio_di_riga` su
+      `anagrafiche.soggetti` dà `SOGGETTO` con la chiave uuid. I presidi 3 e 4 dello stesso file coprono già la riga
+      (la colonna chiave esiste; `anagrafiche.soggetti` non è la `target_table` di una sorgente).
+    - **Prova** (`prova_changeset.py`, mirror SIMULATO con un `INSERT … ON CONFLICT` generato dal CSV, il caricatore
+      non è provato): `test-bersaglio-guard-attivo-v1` 21 ok / 1 not ok senza la riga (il 22, il rosso voluto) → 22/22
+      con; invariati e verdi `test-vw-bersagli-non-dichiarati` 4/4, `test-grammatica-catalogo-sorgenti-entita-v1` 9/9,
+      `test-grammatica-note-target-tipo-v1` 10/10, `test-costanti-catalogo-citate-dal-codice-v1` 6/6,
+      `test-giornale-registri-catalogo-v1` 13/13. Catalogo identico prima e dopo.
+    - **Guide** (`guide_coinvolte.py` sul CSV e sul pgTAP): `automazione-db` coerente (descrive il bersaglio del
+      require dal catalogo, senza elenco dei tipi); `cruscotti-fatturazione` §7.5 e `soggetti-e-ruoli-anagrafici`
+      coerenti (il pulsante lo scriverà il FE con la destinazione); `sorgente-polimorfa` e
+      `catalogo/_note-partizioni` coerenti (sopra). Le altre che lo script elenca le porta il testo delle note del CSV.
+      Doc auto-generata: la struttura di `config.tipi_entita` non cambia, niente da rigenerare.
+    - **Dopo l'apply** (team BE/FE): la destinazione `SOGGETTO` in `core/bersagli.js` (rotta `anagrafiche-soggetti`,
+      `?open=<uuid>`) e la chiave `config.tipi_entita.soggetto` nei due locales.
 - **Test**: `test_dashboard_competenza_service` 24-novies-ter (il mapping del soggetto) e il 24-novies-bis con il
   campo nuovo; `tests/db/test_riepilogo_esclude_trattenuti` 2, sul DB vero (il cliente reso da verificare accende il
   motivo e resta nei totali; il mutante col filtro sul motivo è rosso). 82 verdi. Il cruscotto non ha uno spec FE:
@@ -662,6 +693,118 @@ righe (dopo 13); l'`EXECUTE` dell'app su `anagrafiche.fn_accendi_veste` (dopo 12
 file noti. **Proposta:** i template che nessuno compone escono dal CSV con `attivo = false` (riga mista del seed: la
 procedura del ritiro di una riga CSV), nello stesso giro degli altri ritiri; quelli ancora composti restano, col
 motivo scritto qui.
+
+**Il giro DB del 2026-12-09, la costruzione** (sessione DB, 2026-12-09; scritto e provato sullo scratch, non applicato).
+
+- **R-A-1.** La riga 10 di `config.email_template` (`80_data/sql/config/email_template.csv`), `ISCRIZIONE_CONFERMA`,
+  in italiano, senza reparto né tipo di prestazione: è il ripiego di sistema che `config.fn_resolve_email_template`
+  trova per codice. Il massimo id era 9 sullo scratch e su dbdev. È una riga mista del seed di primo impianto
+  (`dbops.automazione_seed_primo_impianto`, riga 2): il software tiene codice e variabili, l'installazione i testi.
+  Variabili `azienda` e `link`, le due che il BE passa oggi (`iscrizione_service`, `TEMPLATE_ISCRIZIONE`): il testo
+  dice che il link vale una volta e per un tempo limitato, senza la data. `scadenza` entra se il BE risponde sì a
+  Q-RA1-1, nello stesso giro in cui la passa. Il file è in CRLF dalla nascita, e la riga nuova lo segue.
+  Prova: la riga simulata, `config/test-fn-resolve-email-template` 12/12, `dbops/test-seed-primo-impianto-software-v1`
+  27/27; `config/test-seed-primo-impianto-installazione-v1` e `config/test-posta-solo-disattivazione-v1` danno sullo
+  scratch gli stessi rossi con e senza la riga (11 e 3, preesistenti).
+- **R-A-3.** `E_ISCRIZIONE_PASSWORD_NON_VALIDA` (`DATO_ERRATO`) in `config.codici_errore`, messaggio 1631 «La password
+  scelta non si può usare.», con causa e soluzione. Lo solleva il BE, sul campo `password`, accanto a
+  `E_ISCRIZIONE_PASSWORD_MANCANTE`. Il caso 41 di `anagrafiche/test-iscrizione-v1` elenca i dieci codici
+  `E_ISCRIZIONE_*`.
+- **R-A-4, la riproduzione.** Due casi nuovi in `anagrafiche/test-iscrizione-v1`, con un aiuto
+  (`pg_temp.in_una_transazione`) che esegue più istruzioni in una transazione coi vincoli differiti e li fa scattare
+  alla fine, come il COMMIT:
+  - **43**, domanda e conferma nella stessa transazione: `ok|CONFERMATA`, verde. La diagnosi «il verbo lascia i
+    vincoli IMMEDIATE» resta smentita: il confine `_richiesta_nuova` che il BE ha visto nasce dal test del BE, non
+    dal verbo.
+  - **44**, una domanda con un controllo differito di chi chiama già in coda (una FK `DEFERRABLE INITIALLY
+    DEFERRED` violata, che chi chiama sistemerebbe prima del COMMIT): atteso `ok|1`, esce
+    `fk_coda_figlia_padre|0`. È il difetto vero: `SET CONSTRAINTS ALL IMMEDIATE` dentro la prova della nascita
+    (`fn_registra_iscrizione`, il blocco annullato) fa scattare **tutti** i controlli in coda della transazione, anche
+    quelli di chi chiama, e la domanda muore per un vincolo che non è suo.
+  - **Q-RA4-1** (a Tid): come la prova smette di toccare i controlli di chi chiama. ✅ **Decisa (a)** da Tid il
+    2026-12-09.
+    - (a) **proposta**: il verbo nomina i vincoli che fa scattare (`SET CONSTRAINTS <nomi> IMMEDIATE`), quelli
+      differiti delle tabelle che la nascita del soggetto scrive, letti dal catalogo e non scritti a mano in una
+      lista. I controlli di chi chiama su altre tabelle restano in coda fino al suo COMMIT. Resta un caso: un
+      controllo di chi chiama sulle **stesse** tabelle scatta lo stesso, ed è proprio la nascita che il verbo prova;
+    - (b) la prova senza `SET CONSTRAINTS`, coi soli controlli immediati: più semplice, ma i guard differiti dei
+      soggetti (indirizzi, contatti, dati societari) non parlano più alla domanda, e il rifiuto si sposta alla
+      conferma;
+    - (c) nessuna correzione: il verbo si dichiara «prima istruzione della sua transazione», e il COMMENT lo dice.
+      Scartata come proposta: la regola sta in un commento e non la presidia nessuno.
+  - **La correzione** (`20261208-71`, `anagrafiche.fn_registra_iscrizione`; corpo dalla doc auto-generata, firma
+    ri-ancorata al `%TYPE`). ⚠️ «Le tabelle della nascita lette dal catalogo», come diceva la proposta, non si può
+    fare: le scritture di una plpgsql non stanno in `pg_depend`, e lo schema non basta, perché la nascita scrive
+    anche `config.stradario_generale` (`anagrafiche.fn_create_indirizzo`), che ha un controllo differito
+    (`plpgsql_show_dependency_tb` sulla catena, dbdev, 2026-12-09). Le tabelle si leggono allora dai conteggi della
+    transazione: `pg_stat_xact_all_tables` prima e dopo la nascita; scattano per nome i vincoli differibili delle
+    tabelle cresciute, dal lato di chi referenzia e da quello del referenziato (`conrelid`, `confrelid`). Nessuna
+    lista da tenere. Con `track_counts` spento i conteggi non ci sono: scattano tutti, come prima (la domanda non
+    perde controlli, al più li perde chi chiama). Il caso residuo di (a) resta, voluto. La regola entra nelle
+    `linee-guida-trigger` (§«Trigger differiti»).
+    Prova sullo scratch, col giro intero: `anagrafiche/test-iscrizione-v1` 48/48 (il 44 verde, il 9, il guard
+    differito degli indirizzi, ancora verde), `test-iscrizione-percorsi-v1` 13/13,
+    `test-iscrizione-conferme-insieme-v1` 6/6. ⚠️ La stessa corsa ha trovato un rosso dell'8-bis che la prova di
+    prima non aveva girato: `dbops/test-character-n-v1` 3 (`script.fn_codice_fiscale_calcolato` ha `p_sesso`
+    `character` dal `%TYPE` di `soggetti.sesso`, colonna del registro): la funzione entra nel registro, 8/8.
+- **Le richieste al team BE/FE di questo giro** (dopo l'apply; elenco chiuso):
+  1. R-A-3: il BE solleva `E_ISCRIZIONE_PASSWORD_NON_VALIDA` sul campo `password` nei tre casi (vuota, diversa
+     dalla conferma, rifiutata dalle regole delle password), prima di chiamare `fn_conferma_iscrizione`, al posto di
+     `E_ISCRIZIONE_PASSWORD_MANCANTE`, che resta il rifiuto del DB quando la password non arriva.
+  2. R-B6-2: la coda e il dettaglio delle domande leggono `anagrafiche.vw_iscrizioni_azioni` (per `iscrizione_id`:
+     `approvazione_blocco_reason`/`_key`, `rifiuto_blocco_reason`/`_key`) e ne compongono `can_decidere_*` come per
+     `can_verifica_soggetto_*`; le chiavi i18n sono `anagrafiche.iscrizioni.decisione_blocco.altra_azienda` e
+     `….non_in_richiesta`. Il livello resta al BE e al verbo, come oggi. Il BE non confronta più l'azienda né lo stato.
+  3. R-B6-2: il rifiuto giudica azienda e stato **prima** del motivo: una domanda già decisa senza motivo risponde
+     `E_ISCRIZIONE_NON_IN_RICHIESTA`, non più `E_ISCRIZIONE_MOTIVO_OBBLIGATORIO`. Un test del BE che si aspetta
+     l'ordine vecchio va corretto.
+  4. 8-bis: `SoggettiService.genera_cf` chiama `script.fn_codice_fiscale_calcolato(cognome, nome, data_nascita,
+     sesso, comune_id)` e ne traduce i rifiuti (§5.15.17, «8-bis, la costruzione»); il campo del luogo è
+     `comune_id`, la colonna del soggetto, non `comune_nascita_id`. Poi ritira `genera_cf_it`.
+  5. ⛔ **Prima del commit DB** (chi va per primo: il FE): le tre chiavi che il DB emette entrano in `it.json` e
+     `en.json`: `config.tipi_entita.soggetto` (R-F-3), `anagrafiche.iscrizioni.decisione_blocco.altra_azienda` e
+     `anagrafiche.iscrizioni.decisione_blocco.non_in_richiesta` (R-B6-2). Senza, `scripts/check_i18n_keys.py`
+     (pre-commit e CI) rifiuta il CSV di R-F-3 («chiavi emesse dal DB e assenti dai locales», misurato il 2026-12-09),
+     e le due di R-B6-2 dopo la doc rigenerata. La sessione DB non tocca `frontend/`.
+- **Guide** (`scripts/guide_coinvolte.py` sugli oggetti del giro, 2026-12-09):
+  `architettura-multi-face-auth` — **guida indietro**, aggiornata: il punto 4 della coda (tutte le aziende del
+  perimetro, i gesti spenti col motivo, una regola) e la riga dell'email dell'iscrizione;
+  `gestione-mail` — **guida indietro**, aggiornata: la tabella dei template di sistema ne diceva 4 su 9, ora li dice
+  tutti, `ISCRIZIONE_CONFERMA` compreso; `risorse-umane-e-accessi` — coerente (descrive il flusso, non la regola
+  dell'azienda); `soggetti-e-ruoli-anagrafici` — **guida indietro**, aggiornata (§«Il codice proposto», 8-bis);
+  `modello-documento-di-vendita`, `anagrafiche/_copia-indirizzo` (`config.azioni_riga`) — coerenti;
+  `sorgente-polimorfa`, `catalogo/_note-partizioni` (`config.tipi_entita`) — coerenti (R-F-3).
+  **Garanzie ritirate:** nessuna.
+- **La verifica del giro DB del 2026-12-09** (`/verifica-db`, sessione nuova, 2026-12-09). Nessun changeSet
+  del giro è applicato (né scratch né dbdev): le correzioni stanno nei file.
+  - Corpi di `-62`, `-63`, `-67`, `-68`, `-71` confrontati con `pg_get_functiondef` di dbdev: cambia solo ciò
+    che le testate dicono; `SET`, volatilità, `SECURITY` ripetuti; i COMMENT di partenza di `-65` e `-70` sono
+    quelli vivi.
+  - Corretto: il caso **49** di `anagrafiche/test-iscrizione-v1` (plan 49). L'ordine nuovo del rifiuto (una
+    domanda già chiusa, senza motivo, dice `E_ISCRIZIONE_NON_IN_RICHIESTA` e non più
+    `E_ISCRIZIONE_MOTIVO_OBBLIGATORIO`) era chiesto al BE (richiesta 3) senza un pgTAP che lo costruisse.
+  - Corrette, **guida indietro**: `dbops/manual/fn_pgtap_cf_libero` (diceva «il carattere di controllo non si
+    calcola, si cerca» sulle 26 lettere, e un corpo fittizio di 676 combinazioni: già indietro dal 28-11);
+    `script/manual/fn_valida_codice_fiscale` (descriveva l'algoritmo dentro la funzione, e la coerenza «demandata
+    al backend»: riscritta sullo stato attuale); `script/manual/fn_get_ba_nuovo_emittente_sr_id` (tre lettori, ora
+    quattro con la check della decisione); `linee-guida-trigger` §«Trigger differiti» (il nome di
+    `SET CONSTRAINTS` vale per lo schema: un omonimo di chi chiama nello stesso schema scatta anche lui, un
+    controllo in più e non uno in meno; nessun vincolo differibile omonimo sullo stesso schema su dbdev,
+    2026-12-09).
+  - Guide che `guide_coinvolte.py` trova e che il giro non nominava, tutte **coerenti**:
+    `pgtap-come-si-scrive-un-test` («Il codice fiscale di una persona è coerente coi suoi dati»: la fixture
+    compone con le funzioni del confronto), `emittenti-fiscali`, `anagrafiche/_emittente-del-billing-account`
+    (non elencano i lettori dell'iscrizione), `anagrafiche/_identificativo-fiscale` (la conferma, non la
+    decisione).
+  - Prova (`prova_changeset.py`, `-61` … `-71` in ordine, poi i cinque mirror simulati dal CSV attuale):
+    `anagrafiche/test-iscrizione-v1` 49/49, `script/test-codice-fiscale-calcolato-v1` 12/12,
+    `anagrafiche/test-soggetti-cf-coerente-v1` 22/22, `dbops/test-bersaglio-guard-attivo-v1` 22/22,
+    `dbops/test-character-n-v1` 8/8, `config/test-azioni-riga-registro-v1` 8/8,
+    `anagrafiche/test-iscrizione-percorsi-v1` 13/13, `anagrafiche/test-iscrizione-conferme-insieme-v1` 6/6,
+    `config/test-fn-resolve-email-template` 12/12; `config/test-porta-tabelle-accesso-v1` gli stessi 4 rossi con
+    e senza; `dbops/test-viste-app-solo-select-v1` 1 rosso nuovo, la finestra fino a `db-ci-apply` (sopra,
+    R-B6-2). Catalogo identico prima e dopo. `pre-commit` sui file del giro: verde tranne `check-i18n-keys`
+    (`config.tipi_entita.soggetto`), la richiesta 5.
 
 #### 5.15.17 Richiesta del BE: il calcolo del codice fiscale (D15, 2026-12-07)
 
@@ -718,6 +861,26 @@ dopo il giro: va aggiunta la funzione del calcolo nel «Vedi anche» e una riga 
 sede delle parti». **Garanzie ritirate:** nessuna (funzioni nuove, `fn_valida_codice_fiscale` cambia solo
 dentro, stesso esito).
 
+**8-bis, la costruzione** (sessione DB, 2026-12-09; scritto e provato sullo scratch, non applicato).
+
+- `20261208-66` `script.fn_codice_fiscale_controllo(p_corpo text)`: il carattere di controllo dei primi 15
+  caratteri, IMMUTABLE; un corpo che non è di 15 lettere o cifre rende NULL. È la sede unica dell'algoritmo.
+- `20261208-67` `script.fn_valida_codice_fiscale`: la forma, poi il confronto col carattere della funzione sopra.
+  Stesso esito di prima; la firma col `%TYPE` di `soggetti.codice_fiscale`. Lettori: `fn_check_codice_fiscale_coerente`,
+  `fn_validate_cf_piva_it`, la fixture; nessun vincolo né indice la usa.
+- `20261208-68` `dbops.fn_pgtap_cf_libero`: la fixture compone il codice col carattere calcolato, invece di provare
+  le 26 lettere.
+- `20261208-69` `script.fn_codice_fiscale_calcolato(p_cognome, p_nome, p_data_nascita, p_sesso, p_comune_id)`, tutti
+  `%TYPE` del soggetto, STABLE, INVOKER: rifiuta nell'ordine `E_CF_CALCOLO_COGNOME_MANCANTE` (`cognome`),
+  `_NOME_MANCANTE` (`nome`), `_SESSO_NON_VALIDO` (`sesso`, fuori da M e F), `_DATA_NASCITA_MANCANTE`
+  (`data_nascita`), `_COMUNE_MANCANTE` (`comune_id`, NULL o fuori catalogo), `_LUOGO_SENZA_CODICE` (`comune_id`,
+  `NON_DISPONIBILE`, col nome del comune); poi compone le quattro parti e il controllo. Messaggi 1632-1637.
+- `20261208-70`: i COMMENT delle quattro parti nominano il lettore nuovo.
+- pgTAP: `script/test-codice-fiscale-calcolato-v1` (12; i letterali attesi calcolati a parte, fuori dal DB:
+  `RSSMRA80A01H501U`, `RSSMRA80A41H501Y`, `RSSMRA80A41Z110F`, il corpo omocodico `RSSMRAULALMHRLM` → `D`);
+  `anagrafiche/test-soggetti-cf-coerente-v1` caso 2 (le funzioni `script` del codice fiscale ora sono sei). Prova:
+  12/12, 22/22; `test-porta-tabelle-accesso-v1`, altro lettore della fixture, ha gli stessi 4 rossi con e senza.
+
 #### 5.15.18 R-B6-1 e R-B7-1: le liste — ciò che resta (R-B6-2)
 
 L'analisi, la costruzione, la verifica e il BE/FE di R-B6-1 e R-B7-1 sono nell'archivio, nello stesso paragrafo. Resta la richiesta nata dalla `/verifica` del FE:
@@ -745,6 +908,26 @@ L'analisi, la costruzione, la verifica e il BE/FE di R-B6-1 e R-B7-1 sono nell'a
   - (c) la check solo per la lista, i verbi come oggi: scartata, è la seconda sede della regola.
 
   ✅ **Decisa (a)** da Tid il 2026-12-08 sera.
+
+**R-B6-2, la costruzione** (sessione DB, 2026-12-09; scritto e provato sullo scratch, non applicato).
+
+- `20261208-61` `anagrafiche.fn_check_decisione_iscrizione(p_iscrizione_id)`: check pura (§12.5), STABLE, INVOKER;
+  rende `[]` o i motivi: `ALTRA_AZIENDA` (l'azienda di lavoro di chi agisce non è quella della domanda) e
+  `NON_IN_RICHIESTA`. ⚠️ Rispetto alla proposta (a) il **livello** non è nella check: lo giudica il verbo con
+  `fn_guard_livello`, come per `fn_check_verifica_soggetto`. La regola della domanda resta una.
+- `-62`, `-63`: `fn_approva_iscrizione` e `fn_rifiuta_iscrizione` chiamano la check con
+  `script.fn_raise_primo_motivo_se_presente`, dopo il lucchetto della riga nel rifiuto; i loro confronti con l'azienda
+  e con lo stato sono tolti. Lo stato lo giudica ancora la madre sotto il lucchetto (Q-B6-2-a (a)).
+- `-64` `anagrafiche.vw_iscrizioni_azioni` (`security_invoker`): per ogni domanda il primo motivo dell'approvazione e
+  del rifiuto; righe 13 e 14 di `config.azioni_riga` (`APPROVA_ISCRIZIONE`, `RIFIUTA_ISCRIZIONE`; il massimo id era 12
+  sullo scratch e su dbdev); la pagina manuale.
+- `-65`: il COMMENT di `script.fn_get_ba_nuovo_emittente_sr_id` nomina la check come lettrice, al posto dei due verbi.
+- pgTAP: casi 45-48 di `anagrafiche/test-iscrizione-v1` (la check per due operatori, le colonne della vista, i due
+  verbi senza il confronto proprio, il rifiuto di un operatore di un'altra azienda); `config/test-azioni-riga-registro-v1`
+  8/8. Le richieste al BE/FE sono nel §5.15.16, «Il giro DB del 2026-12-09, la costruzione».
+  ⚠️ Come ogni vista nuova, `vw_iscrizioni_azioni` nasce col DML all'app dai privilegi di default, e lo toglie il
+  loop di `ci_apply` (`20260205-41`): fino a `db-ci-apply` dopo il migrate `test-viste-app-solo-select-v1` 1 è rosso
+  (prova sullo scratch col loop in coda: nessun rosso nuovo, 2026-12-09).
 
 ---
 

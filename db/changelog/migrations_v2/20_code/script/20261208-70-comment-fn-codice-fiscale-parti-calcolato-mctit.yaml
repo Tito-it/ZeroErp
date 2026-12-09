@@ -1,0 +1,64 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE QUATTRO PARTI DEL CODICE FISCALE: IL LETTORE NUOVO
+#   script.fn_codice_fiscale_cognome, _nome, _data, _luogo (solo COMMENT)
+#   Brief: brief-db-accessi-area-clienti §5.15.17 (8-bis)
+#
+#   I COMMENT vivi (20261205-08) nominano i loro lettori: la check della
+#   coerenza e la fixture. Da -69 le legge anche il calcolo del codice,
+#   script.fn_codice_fiscale_calcolato. Stesso testo, il lettore in piu'.
+#   I corpi non cambiano.
+#
+# Ritorno indietro: i quattro COMMENT vivi di prima.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261208-70-comment-fn-codice-fiscale-parti-calcolato-mctit.yaml
+
+  - changeSet:
+      id: 20261208-70-comment-fn-codice-fiscale-parti-calcolato
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        I COMMENT delle quattro parti del codice fiscale nominano il calcolo,
+        script.fn_codice_fiscale_calcolato. Brief: brief-db-accessi-area-clienti §5.15.17 (8-bis).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_codice_fiscale_cognome(anagrafiche.soggetti.cognome%TYPE) IS
+                  'I tre caratteri del cognome nel codice fiscale italiano: dalle lettere (tolti accenti, apostrofi, spazi e segni), le consonanti nell''ordine, poi le vocali, poi X fino a tre. Senza lettere: NULL. La leggono script.fn_check_codice_fiscale_coerente, script.fn_codice_fiscale_calcolato (che rifiuta il NULL col campo) e la fixture dbops.fn_pgtap_cf_libero.';
+
+              COMMENT ON FUNCTION script.fn_codice_fiscale_nome(anagrafiche.soggetti.nome%TYPE) IS
+                  'I tre caratteri del nome nel codice fiscale italiano: dalle lettere (tolti accenti, apostrofi, spazi e segni), con quattro consonanti o piu'' la prima, la terza e la quarta; altrimenti le consonanti, poi le vocali, poi X fino a tre. Senza lettere: NULL. La leggono script.fn_check_codice_fiscale_coerente, script.fn_codice_fiscale_calcolato (che rifiuta il NULL col campo) e la fixture dbops.fn_pgtap_cf_libero.';
+
+              COMMENT ON FUNCTION script.fn_codice_fiscale_data(anagrafiche.soggetti.data_nascita%TYPE, anagrafiche.soggetti.sesso%TYPE) IS
+                  'I cinque caratteri della data di nascita e del sesso nel codice fiscale italiano: le ultime due cifre dell''anno, la lettera del mese (A B C D E H L M P R S T), il giorno, piu'' 40 se il sesso e'' F (M, X e NULL: il giorno com''e''). Data NULL: NULL. La leggono script.fn_check_codice_fiscale_coerente (col sesso M, per la sola data), script.fn_codice_fiscale_calcolato (che rifiuta il NULL col campo) e la fixture dbops.fn_pgtap_cf_libero.';
+
+              COMMENT ON FUNCTION script.fn_codice_fiscale_luogo(anagrafiche.soggetti.comune_id%TYPE) IS
+                  'I quattro caratteri del luogo di nascita nel codice fiscale italiano, dal comune di nascita: il codice catastale del comune se il suo stato (provincia, regione, stato) ha ISO2 IT, altrimenti quello dello stato (il codice Z… di chi e'' nato all''estero), dal JSON extra_country di config.comuni e config.stati. Comune NULL o inesistente, catena interrotta, codice mancante: NULL, il luogo non si confronta. La leggono script.fn_check_codice_fiscale_coerente, script.fn_codice_fiscale_calcolato (che rifiuta il NULL col campo) e la fixture dbops.fn_pgtap_cf_libero.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_codice_fiscale_cognome(anagrafiche.soggetti.cognome%TYPE) IS
+                  'I tre caratteri del cognome nel codice fiscale italiano: dalle lettere (tolti accenti, apostrofi, spazi e segni), le consonanti nell''ordine, poi le vocali, poi X fino a tre. Senza lettere: NULL. La leggono script.fn_check_codice_fiscale_coerente e la fixture dbops.fn_pgtap_cf_libero.';
+
+              COMMENT ON FUNCTION script.fn_codice_fiscale_nome(anagrafiche.soggetti.nome%TYPE) IS
+                  'I tre caratteri del nome nel codice fiscale italiano: dalle lettere (tolti accenti, apostrofi, spazi e segni), con quattro consonanti o piu'' la prima, la terza e la quarta; altrimenti le consonanti, poi le vocali, poi X fino a tre. Senza lettere: NULL. La leggono script.fn_check_codice_fiscale_coerente e la fixture dbops.fn_pgtap_cf_libero.';
+
+              COMMENT ON FUNCTION script.fn_codice_fiscale_data(anagrafiche.soggetti.data_nascita%TYPE, anagrafiche.soggetti.sesso%TYPE) IS
+                  'I cinque caratteri della data di nascita e del sesso nel codice fiscale italiano: le ultime due cifre dell''anno, la lettera del mese (A B C D E H L M P R S T), il giorno, piu'' 40 se il sesso e'' F (M, X e NULL: il giorno com''e''). Data NULL: NULL. La leggono script.fn_check_codice_fiscale_coerente (col sesso M, per la sola data) e la fixture dbops.fn_pgtap_cf_libero.';
+
+              COMMENT ON FUNCTION script.fn_codice_fiscale_luogo(anagrafiche.soggetti.comune_id%TYPE) IS
+                  'I quattro caratteri del luogo di nascita nel codice fiscale italiano, dal comune di nascita: il codice catastale del comune se il suo stato (provincia, regione, stato) ha ISO2 IT, altrimenti quello dello stato (il codice Z… di chi e'' nato all''estero), dal JSON extra_country di config.comuni e config.stati. Comune NULL o inesistente, catena interrotta, codice mancante: NULL, il luogo non si confronta. La leggono script.fn_check_codice_fiscale_coerente e la fixture dbops.fn_pgtap_cf_libero.';
