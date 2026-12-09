@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_resi_righe_dettaglio`
 ### 🎯 Scopo Principale
-(latest review 25-08-2026)
+(latest review 09-12-2026)
 
 **Le righe di un reso, come le vede il drawer di dettaglio**: anagrafica di riga,
 copertura della ri-consegna, quota già accreditata e — dal 2026-08-25 — il
@@ -138,6 +138,27 @@ La riga porta il codice; il frontend spegne il pulsante e mostra il motivo con
 `annullo`) sono in `CROSS JOIN LATERAL`: valutate **una volta** per riga e
 riusate: `STABLE` non garantisce il riuso fra occorrenze, e senza il `LATERAL`
 `qta_residua` e i tre rami della `CASE` farebbero tre chiamate invece di una.
+
+---
+
+### Le frecce (2026-12-09)
+
+In coda quattro colonne, le stesse di preventivo, ordine e bolla:
+
+| Colonna | Che cosa |
+| --- | --- |
+| `sale_blocco_reason`, `sale_blocco_reason_key` | perché la freccia «su» è spenta: `GIA_IN_CIMA`, la riga è la prima della sua sezione. `NULL` = accesa |
+| `scende_blocco_reason`, `scende_blocco_reason_key` | perché la freccia «giù» è spenta: `GIA_IN_FONDO`, la riga è l'ultima della sua sezione. `NULL` = accesa |
+
+I motivi vengono da [script.fn_check_documento_riga_scambiabile](/dbzero/script/funzioni/fn_check_documento_riga_scambiabile),
+la stessa check che il verbo [vendite.fn_documento_riga_scambia](/dbzero/vendite/funzioni/fn_documento_riga_scambia)
+chiama e solleva: la freccia spenta e l'errore non possono dire cose diverse. Le due azioni sono iscritte nel
+registro [config.azioni_riga](/dbzero/config/tabelle/azioni_riga). La vicina si cerca fra tutte le righe, attive o
+no, e i buchi della numerazione non contano. Il «solo in bozza» non è un motivo di queste colonne: lo dice la
+capability del documento.
+
+La sezione della riga la dà [script.fn_riga_sezione_documento](/dbzero/script/funzioni/fn_riga_sezione_documento),
+come sugli altri documenti: un reso di soli articoli ha una sezione sola. La vista non la proietta.
 
 ---
 

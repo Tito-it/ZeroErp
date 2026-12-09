@@ -20,7 +20,10 @@
 >
 > * [script.trgfn_righe_default_posizione_descrizione](/dbzero/script/funzioni/trgfn_righe_default_posizione_descrizione) — la riga nasce in coda e, senza descrizione, con quella dell'articolo
 > * [script.fn_riga_posizione_in_coda](/dbzero/script/funzioni/fn_riga_posizione_in_coda) — il primo posto libero in fondo al documento
-> * [vendite.fn_documento_riga_sposta](/dbzero/vendite/funzioni/fn_documento_riga_sposta) — il verbo che sposta una riga
+> * [vendite.fn_documento_riga_scambia](/dbzero/vendite/funzioni/fn_documento_riga_scambia) — il verbo delle frecce: scambia la riga con la vicina della sua sezione
+> * [script.fn_check_documento_riga_scambiabile](/dbzero/script/funzioni/fn_check_documento_riga_scambiabile), [script.fn_documento_riga_vicina](/dbzero/script/funzioni/fn_documento_riga_vicina) — perché una freccia è spenta, e qual è la riga vicina
+> * [script.fn_riga_sezione_documento](/dbzero/script/funzioni/fn_riga_sezione_documento) — la sezione della riga: 1 articoli, 2 oneri
+> * [vendite.fn_documento_riga_sposta](/dbzero/vendite/funzioni/fn_documento_riga_sposta) — il verbo che porta una riga a un posto dato: in ritiro, sostituito dal verbo delle frecce
 > * [script.trgfn_righe_guard_posizione](/dbzero/script/funzioni/trgfn_righe_guard_posizione) — la posizione si cambia solo dal database
 > * [script.fn_righe_posizioni_applica](/dbzero/script/funzioni/fn_righe_posizioni_applica) — scrive le posizioni nuove, per lo spostamento e per la cancellazione
 > * [script.trgfn_righe_rinumera_dopo_cancellazione](/dbzero/script/funzioni/trgfn_righe_rinumera_dopo_cancellazione) — tolta una riga, le successive scalano
@@ -59,7 +62,8 @@ rimandano.
 
 | Tema | La regola |
 | --- | --- |
-| Il posto della riga | Lo decide il database: una riga nuova va in fondo; si sposta solo col verbo dello spostamento, e solo quando le righe si possono modificare; tolta una riga, le successive scalano |
+| Il posto della riga | Lo decide il database: una riga nuova va in fondo; si sposta solo con le frecce, che la scambiano con la vicina della sua sezione, e solo quando le righe si possono modificare; tolta una riga, le successive scalano |
+| La sezione della riga | Gli oneri stanno dopo gli articoli, su preventivo, ordine, bolla e fattura: una riga non esce dalla sua sezione |
 | La fattura | Le sue righe le compone la generazione, in ordine di codice articolo, e non si spostano a mano |
 | La descrizione | Fino a 200 caratteri, sempre presente: se chi scrive la riga non la dà, è quella dell'articolo |
 | Le note | Di testata (del documento) o di riga; ognuna dice dove sta e se **si stampa**. A video si vedono tutte |
@@ -83,15 +87,28 @@ Il numero lo decide **solo il database**, in tre momenti:
 
 * **Quando la riga nasce** va in fondo al documento, anche se chi la scrive passa un numero. Due
   righe aggiunte insieme allo stesso documento si mettono in fila, e non prendono lo stesso posto.
-* **Quando la si sposta**, col verbo [vendite.fn_documento_riga_sposta](/dbzero/vendite/funzioni/fn_documento_riga_sposta):
-  la riga va al posto chiesto, e le righe fra il posto vecchio e il nuovo scalano di uno. Il verbo
-  vale per preventivo, ordine, DDT e reso, chiede il permesso pieno sul documento e funziona solo
-  quando le righe si possono modificare: fuori dalla bozza il documento è fermo
-  ([Il modello del documento di vendita](/guide/modello-documento-di-vendita), §7).
-  A video, nel menu della riga, **Sposta su** e **Sposta giù** le fanno prendere il posto della riga
-  che la precede o la segue nel documento. Le due voci ci sono solo quando le righe si possono
-  modificare. «Su» è spento sulla prima riga, «giù» sull'ultima.
+* **Quando la si sposta**, con le frecce **Sposta su** e **Sposta giù** del menu della riga, cioè col
+  verbo [vendite.fn_documento_riga_scambia](/dbzero/vendite/funzioni/fn_documento_riga_scambia):
+  la riga si scambia con la vicina **della sua sezione**, quella che la precede o la segue. Le altre
+  righe non si muovono. Il verbo vale per preventivo, ordine, DDT e reso, chiede il permesso pieno sul
+  documento e funziona solo quando le righe si possono modificare: fuori dalla bozza il documento è
+  fermo ([Il modello del documento di vendita](/guide/modello-documento-di-vendita), §7), e le due voci
+  non ci sono.
 * **Quando una riga si toglie**: le righe che la seguivano scalano, e il buco si chiude.
+
+**La sezione.** Le righe di un documento stanno in due gruppi: prima gli **articoli**, poi gli
+**oneri** (trasporto, urgenza, spese). Una riga è un onere quando il suo articolo è un articolo-onere;
+un servizio o un canone che onere non è resta con gli articoli. La regola è una sola per preventivo,
+ordine, bolla e fattura ([script.fn_riga_sezione_documento](/dbzero/script/funzioni/fn_riga_sezione_documento)),
+e il documento si mostra e si stampa per sezione e poi per numero di riga.
+
+Le frecce quindi non fanno attraversare la sezione: un articolo non scavalca un onere, né il contrario.
+Fra due articoli separati da un onere nella numerazione, «giù» porta l'articolo al posto dell'articolo
+seguente, e l'onere resta dov'è. «Su» è spento sulla prima riga della sua sezione e «giù» sull'ultima,
+e la freccia spenta dice il motivo: lo legge la stessa regola che userebbe il verbo
+([script.fn_check_documento_riga_scambiabile](/dbzero/script/funzioni/fn_check_documento_riga_scambiabile)),
+e chiamarlo lo stesso dà `E_RIGA_SPOSTAMENTO_AL_BORDO`. La vicina si cerca fra tutte le righe del
+documento, anche quelle spente, e se la numerazione ha dei buchi lo scambio li lascia dove sono.
 
 Una riga col prezzo **in attesa di approvazione** non si modifica, ma si può spostare: il posto non
 è il suo contenuto.
@@ -205,11 +222,18 @@ modello di stampa. Come una nota in Markdown e lo stile arrivano sulla carta è 
 ## 8. Per il backend e il frontend
 
 * La posizione non si scrive: una riga nuova si inserisce senza `riga_nr`, e per cambiarla si chiama
-  il verbo dello spostamento. Un errore sul posto chiesto è `E_RIGA_POSIZIONE_FUORI_DOCUMENTO` (fuori
-  da 1 … numero di righe); righe non modificabili, `E_RIGA_DOC_NON_BOZZA`. Il backend lo espone come
-  `POST …/<documento>/<id>/righe/<riga>/posizione/` con `{"posizione": n}`, e risponde la posizione
-  finale. Le frecce del frontend mandano il numero della riga vicina nel documento (`riga_nr` ∓ 1), non
-  quello della vicina a video, che con un ordinamento o una ricerca può essere un'altra.
+  il verbo delle frecce con la riga e il verso (`SU` o `GIU`): la vicina la trova il database, non il
+  frontend, che con un ordinamento o una ricerca a video vedrebbe un'altra riga. Il verbo risponde il
+  numero finale della riga. Al bordo della sezione l'errore è `E_RIGA_SPOSTAMENTO_AL_BORDO`; righe non
+  modificabili, `E_RIGA_DOC_NON_BOZZA`.
+* Le frecce si accendono e si spengono dalle colonne `sale_blocco_reason(_key)` e
+  `scende_blocco_reason(_key)` delle viste di dettaglio delle righe (preventivo, ordine, DDT, reso);
+  le azioni sono nel registro [config.azioni_riga](/dbzero/config/tabelle/azioni_riga).
+* La lista delle righe si ordina per `sezione_documento, riga_nr`, su ogni documento che ha la sezione.
+* Il verbo che porta una riga a un posto dato
+  ([vendite.fn_documento_riga_sposta](/dbzero/vendite/funzioni/fn_documento_riga_sposta), con
+  `E_RIGA_POSIZIONE_FUORI_DOCUMENTO`) è in ritiro dal 2026-12-09: le frecce passano al verbo dello
+  scambio.
 * La descrizione si può lasciare vuota alla creazione: la riempie il database.
 * Le note di riga dei documenti generati non si copiano dal backend: le copia il passaggio che
   genera il documento, e sulla fattura il database.

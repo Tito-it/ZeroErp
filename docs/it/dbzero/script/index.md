@@ -60,6 +60,7 @@ search:
 - [fn_check_disponibilita_uscita](funzioni/fn_check_disponibilita_uscita.md) — **Quanto può uscire.** Dati magazzino, articolo, una quantità positiva e — se ci sono — lotto, seriale e la provenienza di chi chiede, risponde un elenco **ordinato** di motivi per cui l'uscita non è ammessa: vuoto se è ammessa.
 - [fn_check_documento_escludibile_da_giro](funzioni/fn_check_documento_escludibile_da_giro.md) — (latest review 2026-09-08)
 - [fn_check_documento_interno_registrabile](funzioni/fn_check_documento_interno_registrabile.md) — Elenca i motivi, **ordinati**, che impediscono di **registrare** un documento interno di magazzino: un inventario, una rettifica o un trasferimento. Risponde `[]` quando si può.
+- [fn_check_documento_riga_scambiabile](funzioni/fn_check_documento_riga_scambiabile.md)
 - [fn_check_esclusione_articolo_documento](funzioni/fn_check_esclusione_articolo_documento.md) — (funzione nata il 2026-10-04, `20261004-43`)
 - [fn_check_famiglia_documento_disattivabile](funzioni/fn_check_famiglia_documento_disattivabile.md) — *(rev 2026-09-01 — funzione nata il 2026-09-01)*
 - [fn_check_famiglia_documento_struttura_modificabile](funzioni/fn_check_famiglia_documento_struttura_modificabile.md) — *(rev 2026-09-01 — funzione nata il 2026-09-01)*
@@ -157,6 +158,7 @@ search:
 - [fn_doc_stato_modello](funzioni/fn_doc_stato_modello.md)
 - [fn_doc_terminali_con_uscita_manuale](funzioni/fn_doc_terminali_con_uscita_manuale.md)
 - [fn_doc_testata_in_stato](funzioni/fn_doc_testata_in_stato.md) — (nata il 2026-10-10, brief `brief-db-testata-dopo-emissione`, fase 2)
+- [fn_documento_riga_vicina](funzioni/fn_documento_riga_vicina.md)
 - [fn_e_obsoleto](funzioni/fn_e_obsoleto.md)
 - [fn_elimina_credenziale](funzioni/fn_elimina_credenziale.md) — (scritta il 06-10-2026)
 - [fn_ensure_logconn](funzioni/fn_ensure_logconn.md) — Apre la connessione `dblink` persistente di nome **`logconn`** verso il canale di log, se il canale è acceso e la connessione non è già aperta. Su quella connessione i registri fuori transazione scrivono righe che sopravvivono all'annullamento della transazione di chi le scrive.
@@ -301,6 +303,7 @@ search:
 - [fn_riattiva_utente_tecnico](funzioni/fn_riattiva_utente_tecnico.md)
 - [fn_ricalcola_prezzo_padre_da_componenti](funzioni/fn_ricalcola_prezzo_padre_da_componenti.md)
 - [fn_riga_posizione_in_coda](funzioni/fn_riga_posizione_in_coda.md)
+- [fn_riga_sezione_documento](funzioni/fn_riga_sezione_documento.md)
 - [fn_righe_posizioni_applica](funzioni/fn_righe_posizioni_applica.md)
 - [fn_sblocca_credenziale](funzioni/fn_sblocca_credenziale.md) — (scritta il 25-09-2026)
 - [fn_scope_ba_ownership](funzioni/fn_scope_ba_ownership.md) — La funzione **`script.fn_scope_ba_ownership`** implementa la policy di scope `BA_OWNERSHIP` del catalogo `config.scope_policy`: dice se una veste di cliente può vedere uno specifico conto (`billing_account`).

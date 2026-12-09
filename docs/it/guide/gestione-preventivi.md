@@ -109,7 +109,11 @@ Ogni riga rappresenta una voce dell'offerta:
 - articolo + UoM operativa + quantità
 - prezzo unitario, sconto percentuale, IVA
 - il posto nel documento (`riga_nr`), la descrizione e le note di riga: le regole, comuni a
-  ordini, DDT, resi e fatture, sono in [Le righe del documento](/guide/righe-del-documento)
+  ordini, DDT, resi e fatture, sono in [Le righe del documento](/guide/righe-del-documento).
+  A video e in stampa gli oneri (trasporto, urgenza, spese) stanno **dopo** gli articoli, come su
+  ordine, bolla e fattura; un servizio o un canone che onere non è resta con gli articoli. Le frecce
+  «su» e «giù» spostano una riga dentro il suo gruppo
+  ([Le righe del documento](/guide/righe-del-documento), §3)
 - **data di consegna richiesta dal cliente** (`data_consegna_richiesta_cliente`),
   facoltativa — vedi sotto
 

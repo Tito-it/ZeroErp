@@ -57,11 +57,7 @@ SELECT x.riga_key,
     afm.tipo_movimento,
     (x.causale_onere_id IS NOT NULL) AS e_onere,
     x.causale_onere_id,
-    (
-        CASE
-            WHEN (x.causale_onere_id IS NOT NULL) THEN 2
-            ELSE 1
-        END)::smallint AS sezione_documento
+    script.fn_riga_sezione_documento(x.articolo_id) AS sezione_documento
    FROM ((((( SELECT e.fattura_id,
             e.tipo_riga,
             e.riga_nr,

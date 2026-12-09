@@ -3,9 +3,9 @@
 ## ⏭️ Chi riparte — aggiornato al 2026-12-09
 
 **Riparte: Tid col riavvio del BE e lo script una tantum delle copie (le righe 6, 2 e 2-bis del §7 sono fatte e
-committate il 2026-12-09); la sessione DB con D-SP-1 (a), il verbo dello spostamento per direzione (§7 riga 2); il team
-BE/FE con le altre righe aperte del §7; poi la sessione DB con la suite intera e l'archiviazione.** ⚠️ Fino al
-2026-12-09 sera qui c'era «le righe 6, 2 e 2-bis … da committare»; prima ancora «Riparte: il team BE/FE con la riga 6
+committate il 2026-12-09); il team
+BE/FE con il §14.4 e le altre righe aperte del §7; poi la sessione DB con la suite intera e l'archiviazione.** ⚠️ Fino
+al 2026-12-09 sera qui c'era «Tid con apply, pgTAP e doc di `20261208-72 … -80`», prima «la sessione DB con D-SP-1 (a)», prima «le righe 6, 2 e 2-bis … da committare»; prima ancora «Riparte: il team BE/FE con la riga 6
 del §7». Tutto il lato DB è
 applicato, verde e committato il 2026-12-09: il lotto D, la guida delle righe del documento con le guide che la
 richiamano, `20261208-60` (le note di riga nella revisione dell'offerta, §12.4), e il pgTAP dei resi rimasto
@@ -38,12 +38,14 @@ ripartire (§12) e il lotto D (§13).
 | 4-bis | Tid | Lo script una tantum delle copie degli emittenti, dopo il riavvio del BE con la riga 6 | §13.4 | 4-ter |
 | 4-quater | team BE/FE | Le righe aperte del §7 (3, 4, 5, 5-bis, 5-ter, 7); ✅ 2026-12-09 le righe 2 e 2-bis, committate | §7 | — |
 | 5 | sessione DB | ✅ 2026-12-09 La guida delle righe del documento (D-RD-9-bis) e le guide che la richiamano (§12.4). Resta la suite intera (Tid), che non aspetta il BE | §12.4, §0 fase 5 | 3 |
-| 4-quinquies | sessione DB | D-SP-1 (a): il verbo dello spostamento per direzione, la vicina nell'ordine del documento, e le due capability di riga | §7 riga 2 | — |
-| 4-sexies | team BE/FE | D-SP-1: l'endpoint riceve la direzione, le frecce leggono le capability; poi il ritiro del verbo per posizione | §7 riga 2 | 4-quinquies |
+| 4-quinquies | sessione DB | ✅ 2026-12-09 D-SP-1 (a): il verbo dello scambio per direzione, la vicina nella sezione, la sezione da una sede, le capability di riga (`20261208-72 … -80`, due pgTAP nuovi); `/verifica-db` fatta | §14 | — |
+| 4-quinquies-bis | Tid | ✅ 2026-12-09 le decisioni del §14.2 confermate, il segnaposto `-81` tolto, apply, pgTAP verdi, doc rigenerata, commit | §14.2, §14.3 | 4-quinquies |
+| 4-sexies | team BE/FE | D-SP-1: l'endpoint riceve la direzione, le frecce leggono le capability, il preventivo per sezione; poi il ritiro del verbo per posizione | §14.4 | 4-quinquies-bis |
 | 5-bis | sessione DB | Archiviazione del brief | §0 fase 5 | 4-bis, 4-quater, 4-sexies |
 
-Decisioni aperte di Tid: nessuna. **D-SP-1** decisa il 2026-12-09: strada **(a)**, la vicina la sceglie il verbo
-del DB (§7 riga 2). Le altre chiuse (la D-RD-9-bis e le note nella revisione dell'offerta decise e fatte il 2026-12-09,
+Decisioni aperte di Tid: nessuna (le quattro scelte del giro D-SP-1 (a), §14.2, confermate il 2026-12-09). Lavoro da committare: nessuno lato DB (D-SP-1 (a), `20261208-72 … -80`, applicato, verde e committato il 2026-12-09;
+il segnaposto `-81` tolto, §14.3). **D-SP-1** decisa il
+2026-12-09: strada **(a)**, la vicina la sceglie il verbo del DB (§7 riga 2). Le altre chiuse (la D-RD-9-bis e le note nella revisione dell'offerta decise e fatte il 2026-12-09,
 §12.4; la libreria `Markdown` nel backend autorizzata il 2026-12-09, Q-LD-4 (a)). Lavoro da committare: nessuno (le righe
 6, 2 e 2-bis del §7 committate su `dev/backend-tid` il 2026-12-09, con la verifica e la richiesta D-SP-1). Il lato DB è tutto committato (commit del 2026-12-09:
 lotto D, `20261208-60`, la guida nuova e le sette guide del §12.4, il pgTAP dei resi, questo brief e il suo
@@ -81,6 +83,10 @@ piano a spunta di quei giorni è nell'archivio.
 **Fase 4 — Passo BE/FE** (§7)
 - [x] 2026-12-08 / 2026-12-09 Righe 1, 1-bis, 8, 8-bis, 8-ter, 9 (nell'archivio, §7)
 - [x] 2026-12-09 Righe 2 e 2-bis: lo spostamento (rotte, frecce a video) e i codici d'errore nuovi (§7); committate; le frecce aspettano D-SP-1 (a)
+- [x] 2026-12-09 D-SP-1 (a), lato DB: `20261208-72 … -80` scritti e provati, `/verifica-db` (§14)
+- [x] 2026-12-09 D-SP-1 (a): decisioni del §14.2 confermate da Tid, segnaposto `-81` tolto
+- [x] 2026-12-09 D-SP-1 (a): apply, pgTAP verdi, doc rigenerata, commit (Tid)
+- [ ] D-SP-1 (a), lato BE/FE (§14.4); poi il ritiro di `fn_documento_riga_sposta` (sessione DB)
 - [ ] Righe 3, 4, 5, 5-bis, 5-ter, 7
 - [x] 2026-12-09 Riga 6: le note nei dati della stampa, i sei builder nella forma nuova (§7); committata, resta il riavvio
 - [ ] Lo script una tantum delle copie degli emittenti (Tid), dopo il riavvio del BE con la riga 6 (§13.4)
@@ -180,7 +186,7 @@ all'archivio.
       `SU` / `GIU`, stessi documenti, permesso, perimetro e lucchetto di `fn_documento_riga_sposta`. Scambia il
       `riga_nr` della riga con quello della **vicina nell'ordine del documento**: la riga precedente o successiva
       **della stessa sezione** (ordine e DDT: `sezione_documento`, gli oneri dopo gli articoli; preventivo e reso:
-      una sezione sola), per `riga_nr`. Lo scambio dei due numeri lascia i buchi dove sono (D-RD-26) e passa da
+      una sezione sola), per `riga_nr`. ⚠️ Il giro ha dato la sezione degli oneri anche al preventivo (§14.2). Lo scambio dei due numeri lascia i buchi dove sono (D-RD-26) e passa da
       `script.fn_righe_posizioni_applica`. Restituisce il `riga_nr` finale della riga. ⚠️ Un nome distinto, non un
       overload di `fn_documento_riga_sposta` con gli stessi primi due argomenti.
    2. **La sezione da una sede sola**: oggi la calcolano le viste di dettaglio di ordine e DDT (`20261103-51`,
@@ -644,3 +650,82 @@ pgTAP non girano su quello scratch (fermo a metà migrate): li dà la ricostruzi
 Orfani: `documenti.fn_guard_versione_contesto` e `vendite.vw_fattura_righe_lista` sono descritti da
 `documenti-e-stampe` (§2.3, §6) senza essere nominati: dettagli interni. `vendite.fn_annotazioni_fattura` è il
 precedente della Q-LD-1, non un oggetto che il lotto tocca. La funzione nuova ha la sua pagina `manual/` (2026-12-09).
+
+## 14. Il giro D-SP-1 (a): lo scambio con la vicina (2026-12-09)
+
+⚠️ Sezione scritta da `/verifica-db` il 2026-12-09: il giro ha scritto changeSet, pgTAP, seed e doc senza
+aggiornare il brief. Qui c'è ciò che i file fanno; le decisioni sono quelle che le intestazioni dei changeSet
+attribuiscono a Tid, confermate da Tid il 2026-12-09 (§14.2).
+
+### 14.1 Che cosa si è costruito (applicato, verde e committato il 2026-12-09)
+
+| ChangeSet | Che cosa |
+| --- | --- |
+| `20261208-72` | `script.fn_riga_sezione_documento(articolo)`: 1 articoli, 2 oneri, dall'articolo-onere (`causale_onere_id`). Sede unica della regola (D-SP-1 punto 2) |
+| `20261208-73` | `script.fn_documento_riga_vicina(documento, testata, riga_nr, sezione, direzione)`: la vicina della stessa sezione, fra tutte le righe, attive o no; i buchi non contano |
+| `20261208-74` | `script.fn_check_documento_riga_scambiabile(…)`: la check della capability, `GIA_IN_CIMA` / `GIA_IN_FONDO` (`E_RIGA_SPOSTAMENTO_AL_BORDO`) |
+| `20261208-75` | il verbo `vendite.fn_documento_riga_scambia(documento, riga_id, direzione)`: permesso, perimetro, lucchetto della testata, la check sollevata, lo scambio dei due `riga_nr` da `script.fn_righe_posizioni_applica` |
+| `20261208-76 … -79` | le quattro viste di dettaglio delle righe: in coda `sale_blocco_reason(_key)` e `scende_blocco_reason(_key)`; preventivo, ordine e DDT leggono `sezione_documento` dalla sede unica (sul preventivo è nuova) |
+| `20261208-80` | `vw_fattura_righe_lista`: `sezione_documento` dalla sede unica, stesso risultato |
+
+Seed: le otto azioni `SALI_RIGA_*` / `SCENDI_RIGA_*` in `config.azioni_riga` (id 15 … 22), il codice
+`E_RIGA_SPOSTAMENTO_AL_BORDO` (`CONFLITTO_STATO`) col messaggio (id 1638). pgTAP nuovi:
+`vendite/test-righe-scambio-vicina-v1` (24, come l'applicazione), `vendite/test-righe-scambio-buchi-v1` (6, dal
+proprietario: i buchi 1, 5, 6); aggiornati `test-vw-resi-righe-dettaglio-v1` e
+`test-vw-righe-dettaglio-sorgente-lista-v1` (le colonne in coda). `fn_documento_riga_sposta` resta com'è (punto 6).
+
+### 14.2 Le decisioni del giro (confermate da Tid il 2026-12-09)
+
+* **La sezione è l'articolo-onere, non la natura.** Fino a qui ordine e DDT la leggevano dalla natura congelata
+  (`e_onere`), la fattura dall'articolo. Sul modello coincidono per le righe ammesse oggi; il controesempio è del
+  2026-12-09 su dbdev: due righe d'ordine di un servizio una tantum, scritte prima dell'ammissione degli oneri,
+  passano dalla sezione degli oneri a quella degli articoli. `e_onere` resta la natura, e su quelle righe le due
+  colonne dicono cose diverse (`onere_in_bolla` valorizzato in sezione 1).
+* **Il preventivo ha la sezione degli oneri.** Il §7 riga 2 (punto 1) diceva «preventivo e reso: una sezione
+  sola»: è un cambio di modello, e cambia l'ordine del preventivo a video e in stampa (§14.4, riga 4).
+* **La vicina fra tutte le righe, attive o no.**
+* **Il reso non espone una sezione**: un onere non si rende (`E_RESO_RIGA_ONERE`, sulla natura della riga di
+  bolla), e la vicina legge comunque la stessa regola.
+
+### 14.3 Il segnaposto `20261208-81`
+
+`20261208-81-drop-fn-documento-riga-sposta` è un segnaposto di numero (una riga di commento). ⛔ Non entra
+nell'apply né nel commit di questo giro: la cartella è letta da `includeAll`, e il ritiro del verbo per posizione
+viene dopo il passo del BE (§7 riga 2, punto 6), che oggi lo chiama ancora (`_righe_repo_mixin.py`, i test
+`test_riga_posizione_db`). ✅ Tolto il 2026-12-09 (Tid): il giro del ritiro prende il suo numero da
+`scripts/prossimo_changeset.py` quando parte.
+
+### 14.4 Passo BE/FE (elenco chiuso)
+
+| # | Che cosa |
+| --- | --- |
+| 1 | La rotta delle frecce riceve `{"direzione": "SU" \| "GIU"}` e chiama `vendite.fn_documento_riga_scambia(documento, riga_id, direzione)`, che restituisce il `riga_nr` finale. Errori: `E_RIGA_SPOSTAMENTO_AL_BORDO` (nuovo, `CONFLITTO_STATO`, valori il numero di riga), `E_VALIDAZIONE` (campo `direzione`, o documento fuori elenco), `E_<DOC>_RIGA_NON_TROVATA`, `E_RIGA_DOC_NON_BOZZA`, `E_PERMESSO_NEGATO` |
+| 2 | Il file dei codici che la CI confronta col catalogo si rigenera (`E_RIGA_SPOSTAMENTO_AL_BORDO`), col ripiego senza segnaposto. ⚠️ Dall'apply fino a qui `test_error_policies_divergenza_db` è rosso |
+| 3 | Le frecce si accendono dalle colonne `sale_blocco_reason(_key)` e `scende_blocco_reason(_key)` delle quattro viste di dettaglio (registro `config.azioni_riga`, `SALI_RIGA_*` / `SCENDI_RIGA_*`); le reason_key nuove nei locales it/en: `vendite.righe.sposta_reason.gia_in_cima`, `vendite.righe.sposta_reason.gia_in_fondo` |
+| 4 | Il preventivo si ordina per `sezione_documento, riga_nr`, a video e in stampa, come ordine e DDT (`_righe_ordine_documento` del repository dei preventivi, il builder della stampa). Censisci i lettori dell'ordine delle righe del preventivo che contano su «solo `riga_nr`» |
+| 5 | Poi il ritiro: il BE smette di chiamare `fn_documento_riga_sposta` (rotta `…/posizione/`, i suoi test); dopo, il DB ritira il verbo e, se non serve più, `E_RIGA_POSIZIONE_FUORI_DOCUMENTO` |
+
+### 14.5 Guide verificate (`scripts/guide_coinvolte.py` sugli oggetti del giro, 2026-12-09)
+
+| Guida o nota | Esito |
+| --- | --- |
+| `guide/righe-del-documento` §2, §3, §8 | aggiornata dal giro: le frecce col verbo nuovo, la sezione, il verbo per posizione «in ritiro». ⚠️ Descrive già lo stato dopo il passo BE (§14.4): fino ad allora le frecce mandano la posizione |
+| `guide/gestione-ordini` §3, `guide/gestione-ddt` §3 | aggiornate dal giro: gli oneri dopo gli articoli, le frecce dentro il gruppo. **Coerenti** |
+| `guide/gestione-preventivi` §2.2 | **guida indietro**: non diceva che il preventivo ha la sezione degli oneri. ✅ aggiornata da `/verifica-db` |
+| `guide/modello-documento-di-vendita` §6, `dbzero/anagrafiche/_copia-indirizzo` | **coerenti**: citano il registro `config.azioni_riga`, che il giro allunga |
+| `configurazione-liste`, `distinta-dei-kit`, `gestione-commesse`, `iva-risolutore-di-riga`, `unita-di-misura`, `uso-di-obsoleto` | **coerenti**: trovate per `catalogo.articoli`, non parlano della sezione |
+
+Orfani: le cinque viste di riga, che nessuna guida nomina; hanno la loro pagina `manual/`, aggiornata dal giro.
+
+### 14.6 Prove (`/verifica-db`, 2026-12-09, sullo scratch, da owner)
+
+`-72 … -80` in fila, con il seed dei CSV simulato in coda (SIMULAZIONE: non prova il caricatore):
+`test-righe-scambio-vicina-v1` 24/24, `test-righe-scambio-buchi-v1` 6/6, `test-vw-righe-dettaglio-sorgente-lista-v1`
+9/9, `test-vw-resi-righe-dettaglio-v1` 6/6, `test-azioni-riga-registro-v1` 8/8; i tredici pgTAP che leggono gli
+oggetti toccati senza rossi nuovi (i rossi già presenti sono gli stessi senza l'estratto). Corpi delle cinque viste
+confrontati col catalogo vivo di dbdev: cambiano solo le colonne e le laterali del giro. Corretto: il `COMMENT ON
+VIEW` del preventivo in `-76` (diceva «l'ordine lo chiede chi legge»).
+
+✅ Tid, 2026-12-09: `20261208-72 … -80` applicati su dbdev, i cinque pgTAP del giro verdi, doc rigenerata
+(le quattro funzioni nuove e le cinque viste); committato. Da qui riparte il team BE/FE col §14.4: fino alla sua riga 2
+`test_error_policies_divergenza_db` è rosso, ed è atteso.

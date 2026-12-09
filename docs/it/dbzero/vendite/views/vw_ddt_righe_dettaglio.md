@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Righe del DDT con articolo, UoM e IVA: la SORGENTE delle righe per la lista configurabile vendite.ddt_righe e per il repository (brief-db-liste-righe-documento, D-8.6, 2026-09-28; prima esistevano solo come due query Python con proiezioni diverse). Tutte le righe, anche le non attive: il filtro lo mette chi legge. Nessun ORDER BY. importo_riga = round(…, 2) per mostrare, imponibile_riga_full pieno per chi aggrega, entrambi da script.fn_imponibile_riga: NULL sulla riga senza prezzo (DDT di solo trasporto), mai uno zero finto (V-2/DEC-6). security_invoker: ddt_righe e' in RLS. Rev 2026-10-11 (20261011-19): evasa e correggi_qta_evasa_blocco. Rev 2026-11-03 (20261103-34, brief-db-addebito-trasporto-ordine §7.3, §8.1, decisione 9 di Tid): gli oneri diventano righe della bolla; in coda e_onere (la riga e' un onere: NOT script.fn_natura_e_merce sulla natura congelata) e causale_onere_id (dall'articolo), perche' il BE in stampa metta gli oneri dopo gli articoli senza ricostruire la regola. evasa resta il predicato del guard (un onere copiato dall'ordine e' evaso: la sua quantita' e' ferma); il blocco della correzione dice RIGA_ONERE. Rev 2026-11-03 (20261103-52, brief-db-addebito-trasporto-ordine §9.8): in coda sezione_documento smallint (1 articoli, 2 oneri, da e_onere): l'ordine del documento e' sezione_documento, riga_nr, cosi' lista e stampa mettono gli oneri dopo gli articoli e la regola sta nel DB. Gemella di vw_fattura_righe_lista.
+> Righe del DDT con articolo, UoM e IVA: la sorgente delle righe per la lista configurabile vendite.ddt_righe e per il repository del backend. Tutte le righe, anche le non attive: il filtro lo mette chi legge. Nessun ORDER BY: l'ordine del documento e' sezione_documento, riga_nr (gli oneri dopo gli articoli, a video e in stampa, come su vw_fattura_righe_lista). importo_riga = round(…, 2) per mostrare, imponibile_riga_full pieno per chi aggrega, entrambi da script.fn_imponibile_riga: NULL sulla riga senza prezzo (DDT di solo trasporto), mai uno zero finto. evasa e' il predicato del guard (vendite.fn_ddt_riga_evasa): un onere copiato dall'ordine e' evaso. e_onere e causale_onere_id dicono l'onere. correggi_qta_evasa_blocco, sale_blocco_* e scende_blocco_* sono i motivi delle azioni di riga (NULL = ammessa), dalle stesse check dei verbi. security_invoker: ddt_righe e' in RLS.
 
 > 🔒 **Opzioni di sicurezza**: `security_invoker=true` — reloption non visibile in `pg_get_viewdef`, riportata qui esplicitamente. Va **ri-specificata** in ogni `CREATE OR REPLACE VIEW`, altrimenti PostgreSQL la azzera.
 
@@ -45,15 +45,18 @@ SELECT r.id,
     ((script.fn_check_ddt_riga_correggi_qta_evasa(r.id) -> 0) ->> 'reason'::text) AS correggi_qta_evasa_blocco,
     (NOT script.fn_natura_e_merce(r.natura_vendita_id)) AS e_onere,
     a.causale_onere_id,
-    (
-        CASE
-            WHEN (script.fn_natura_e_merce(r.natura_vendita_id) IS FALSE) THEN 2
-            ELSE 1
-        END)::smallint AS sezione_documento
-   FROM (((vendite.ddt_righe r
+    sez.sezione_documento,
+    ((su.m -> 0) ->> 'reason'::text) AS sale_blocco_reason,
+    ((su.m -> 0) ->> 'reason_key'::text) AS sale_blocco_reason_key,
+    ((giu.m -> 0) ->> 'reason'::text) AS scende_blocco_reason,
+    ((giu.m -> 0) ->> 'reason_key'::text) AS scende_blocco_reason_key
+   FROM ((((((vendite.ddt_righe r
      LEFT JOIN catalogo.articoli a ON ((a.id = r.articolo_id)))
      LEFT JOIN catalogo.unita_misura um ON ((um.id = r.uom_operativa_id)))
-     LEFT JOIN config.iva iva ON ((iva.id = r.iva_id)));
+     LEFT JOIN config.iva iva ON ((iva.id = r.iva_id)))
+     CROSS JOIN LATERAL ( SELECT script.fn_riga_sezione_documento(r.articolo_id) AS sezione_documento) sez)
+     CROSS JOIN LATERAL ( SELECT script.fn_check_documento_riga_scambiabile('DDT_VENDITA'::character varying, r.ddt_id, r.riga_nr, sez.sezione_documento, 'SU'::text) AS m) su)
+     CROSS JOIN LATERAL ( SELECT script.fn_check_documento_riga_scambiabile('DDT_VENDITA'::character varying, r.ddt_id, r.riga_nr, sez.sezione_documento, 'GIU'::text) AS m) giu);
 ```
 
 </div>
