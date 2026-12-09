@@ -1,0 +1,146 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# La fattura legge la sezione dalla sede unica
+#   vendite.vw_fattura_righe_lista
+#   Richiesta BE del 2026-12-09 (D-SP-1 (a)): la regola della sezione da una
+#   sede sola.
+#
+# -- COSA CAMBIA --------------------------------------------------
+#   sezione_documento si legge da script.fn_riga_sezione_documento(articolo)
+#   invece che dalla copia in linea (causale_onere_id IS NOT NULL): e' la
+#   stessa regola, l'articolo-onere, ora in un posto solo con ordine, bolla,
+#   preventivo, lo scambio delle righe e le sue capability (regola del 2: la
+#   copia si ritira nello stesso giro). Stesso risultato su ogni riga, anche
+#   senza articolo (sezione 1). La fattura non ha lo scambio.
+#
+# -- COSA NON CAMBIA ----------------------------------------------
+#   Il resto, colonna per colonna: corpo dal catalogo vivo di dbdev
+#   (pg_get_viewdef con search_path = pg_catalog), security_invoker ripetuto.
+#   Il COMMENT della vista resta: descrive ancora la vista com'e'.
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261208-80-update-vw-fattura-righe-lista-sezione-mctit.yaml
+
+  - changeSet:
+      id: 20261208-80-update-vw-fattura-righe-lista-sezione
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.vw_fattura_righe_lista: sezione_documento da script.fn_riga_sezione_documento, la sede unica della
+        regola «gli oneri dopo gli articoli»; stesso risultato.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE VIEW vendite.vw_fattura_righe_lista
+              WITH (security_invoker=true) AS
+              SELECT x.riga_key,
+                  x.fattura_id,
+                  x.tipo_riga,
+                  x.riga_nr,
+                  x.ordinamento,
+                  x.fatture_righe_id,
+                  x.articolo_id,
+                  x.articolo_codice,
+                  x.articolo_descrizione,
+                  x.descrizione,
+                  x.uom_id,
+                  x.uom_codice,
+                  x.qta AS quantita,
+                  x.prezzo_unitario,
+                  x.sconto_percentuale,
+                  x.iva_id,
+                  x.iva_codice,
+                  x.iva_descrizione,
+                  x.iva_aliquota,
+                  x.iva_natura,
+                  x.imponibile AS importo_riga,
+                  x.dest_billing_account_id,
+                  x.riga_capofila_id,
+                  fr.riga_rettificata_id,
+                  orig.riga_nr AS riga_rettificata_nr,
+                  forig.id AS riga_rettificata_fattura_id,
+                  vendite.fn_numero_documento_fattura(forig.numero, forig.serie) AS riga_rettificata_documento,
+                  x.componenti,
+                  x.componenti_numero,
+                  x.competenza_dal,
+                  x.competenza_al,
+                  x.ha_periodo,
+                      CASE
+                          WHEN x.ha_periodo THEN x.competenza_dal
+                          ELSE NULL::date
+                      END AS periodo_dal,
+                      CASE
+                          WHEN x.ha_periodo THEN x.competenza_al
+                          ELSE NULL::date
+                      END AS periodo_al,
+                  afm.tipo_movimento,
+                  x.causale_onere_id IS NOT NULL AS e_onere,
+                  x.causale_onere_id,
+                  script.fn_riga_sezione_documento(x.articolo_id) AS sezione_documento
+                 FROM ( SELECT e.fattura_id,
+                          e.tipo_riga,
+                          e.riga_nr,
+                          e.ordinamento,
+                          e.livello,
+                          e.fatture_righe_id,
+                          e.articolo_id,
+                          a.codice AS articolo_codice,
+                          a.descrizione AS articolo_descrizione,
+                          a.causale_onere_id,
+                          e.descrizione,
+                          e.uom_id,
+                          um.codice AS uom_codice,
+                          e.qta,
+                          e.prezzo_unitario,
+                          e.sconto_percentuale,
+                          e.iva_id,
+                          iva.codice AS iva_codice,
+                          iva.descrizione AS iva_descrizione,
+                          iva.aliquota_iva AS iva_aliquota,
+                          e.iva_natura,
+                          e.imponibile,
+                          e.dest_billing_account_id,
+                          e.riga_capofila_id,
+                          e.competenza_dal,
+                          e.competenza_al,
+                          e.ha_periodo,
+                              CASE
+                                  WHEN e.fatture_righe_id IS NOT NULL THEN 'R:'::text || e.fatture_righe_id::text
+                                  ELSE (('K:'::text || e.fattura_id::text) || ':'::text) || md5(concat_ws('|'::text, e.kit_key, e.iva_id, e.dest_billing_account_id, e.articolo_id, e.descrizione, e.competenza_dal, e.competenza_al))
+                              END AS riga_key,
+                          jsonb_agg(jsonb_build_object('fatture_righe_id', e.fatture_righe_id, 'riga_nr', e.riga_nr, 'articolo_id', e.articolo_id, 'articolo_codice', a.codice, 'descrizione', e.descrizione, 'quantita', e.qta, 'uom_codice', um.codice, 'esposizione', e.esposizione, 'prezzo_unitario', e.prezzo_unitario, 'sconto_percentuale', e.sconto_percentuale, 'importo_riga', e.imponibile)) FILTER (WHERE e.livello = 1) OVER kit AS componenti,
+                          count(*) FILTER (WHERE e.livello = 1) OVER kit::integer AS componenti_numero
+                         FROM vendite.vw_fattura_righe_esposte e
+                           LEFT JOIN catalogo.articoli a ON a.id = e.articolo_id
+                           LEFT JOIN catalogo.unita_misura um ON um.id = e.uom_id
+                           LEFT JOIN config.iva iva ON iva.id = e.iva_id
+                        WINDOW kit AS (PARTITION BY e.fattura_id, e.kit_key, e.iva_id, e.dest_billing_account_id, e.competenza_dal, e.competenza_al ORDER BY e.riga_nr, e.fatture_righe_id ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)) x
+                   LEFT JOIN vendite.fatture_righe fr ON fr.id = x.fatture_righe_id
+                   LEFT JOIN vendite.fatture_righe orig ON orig.id = fr.riga_rettificata_id
+                   LEFT JOIN vendite.fatture forig ON forig.id = orig.fattura_id
+                   LEFT JOIN LATERAL ( SELECT af.tipo_movimento
+                         FROM vendite.attivita_fatturabili af
+                        WHERE af.fattura_riga_id = x.fatture_righe_id
+                        ORDER BY af.id
+                       LIMIT 1) afm ON true
+                WHERE x.livello = 0;
+
+              -- Nessun COMMENT riscritto: la vista e le colonne restano descritte come sono.
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Una vista non perde colonne con CREATE OR REPLACE: il ritorno indietro e'
+              -- un DROP + CREATE dal changeSet precedente, da fare a mano se servisse.
+              SELECT 1;

@@ -257,6 +257,10 @@ e dice il motivo):
 Un onere copiato da un ordine che fattura alla conferma invece è lecito: lo fattura l'ordine. Un onere
 a mano su una bolla senza ordine, o di un ordine che fattura alla consegna, va in commessa con la bolla.
 
+A video e in stampa gli oneri stanno **dopo** gli articoli. Le frecce «su» e «giù» spostano una
+riga dentro il suo gruppo: un articolo non scavalca un onere, né il contrario
+([Le righe del documento di vendita](/guide/righe-del-documento), §3).
+
 ---
 
 ## 4. Ciclo di vita e stati

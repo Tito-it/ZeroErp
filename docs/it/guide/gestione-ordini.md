@@ -391,6 +391,10 @@ nessun documento si fa dalla commessa, con la porta degli oneri
 Un onere su un preventivo o su un'offerta **non** passa all'ordine: lì va in commessa da sé, e
 sull'ordine lo aggiunge l'operatore.
 
+A video e in stampa gli oneri stanno **dopo** gli articoli. Le frecce «su» e «giù» spostano una
+riga dentro il suo gruppo: un articolo non scavalca un onere, né il contrario
+([Le righe del documento di vendita](/guide/righe-del-documento), §3).
+
 ---
 
 ## 4. Ciclo di vita e stati

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_preventivi_righe_dettaglio`
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 9 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -88,7 +88,7 @@ singola riga); non e' mai un input di aggregazione.
 
 * Include sia righe **attive** che **inattive** (campo `attivo`): le inattive
   servono per consultare lo storico revisioni.
-* Ordinamento: `preventivo_id, riga_nr` (la posizione; fino al 2026-12-08 era `ordine`).
+* Ordinamento del documento: `sezione_documento, riga_nr` — gli oneri dopo gli articoli (sotto).
 
 ---
 
@@ -102,7 +102,7 @@ SELECT articolo_codice, descrizione, quantita, prezzo_unitario,
   FROM vendite.vw_preventivi_righe_dettaglio
  WHERE preventivo_id = 42
    AND attivo IS TRUE
- ORDER BY ordine;
+ ORDER BY sezione_documento, riga_nr;
 
 -- Imponibile totale calcolato lato applicativo (full precision + ROUND)
 SELECT ROUND(SUM(imponibile_riga_full), 2) AS imponibile_totale
@@ -122,6 +122,25 @@ SELECT iva_codice, iva_aliquota, imponibile, imposta
 ### 🔄 rev 2026-09-28 — brief-db-liste-righe-documento
 
 **Diventa la sorgente delle righe del preventivo** (`20260928-17`, D-8.6): la lista configurabile `vendite.preventivo_righe` e il repository la leggono. In coda `data_consegna_richiesta_cliente`, `stato_approvazione_prezzo`, `pratica_approvazione_prezzo_id`, `is_composito_caso_a` (prima solo nella query Python). Tolto l'`ORDER BY` dal corpo: l'ordine lo chiede chi legge. L'imponibile di riga della riga non è più scritto qui: viene da [script.fn_imponibile_riga](/dbzero/script/funzioni/fn_imponibile_riga), la sede unica della formula (`20260928-17`). Stesso valore — provato su una griglia di 252 casi e sui dati di dev — ma una regola sola: prezzo o quantità assenti danno **nessun valore**, mai zero; sconto assente è nessuno sconto; l'arrotondamento resta a chi consuma. Gemelle: [vw_ordini_righe_dettaglio](/dbzero/vendite/views/vw_ordini_righe_dettaglio), [vw_ddt_righe_dettaglio](/dbzero/vendite/views/vw_ddt_righe_dettaglio).
+
+---
+
+### La sezione e le frecce (2026-12-09)
+
+In coda cinque colonne:
+
+| Colonna | Che cosa |
+| --- | --- |
+| `sezione_documento` | 1 articoli, 2 oneri, da [script.fn_riga_sezione_documento](/dbzero/script/funzioni/fn_riga_sezione_documento): la riga è un onere quando il suo articolo è un articolo-onere. Un servizio o un canone che non è un onere resta con gli articoli. È la prima chiave dell'ordine del documento, come su ordine, bolla e fattura |
+| `sale_blocco_reason`, `sale_blocco_reason_key` | perché la freccia «su» è spenta: `GIA_IN_CIMA`, la riga è la prima della sua sezione. `NULL` = accesa |
+| `scende_blocco_reason`, `scende_blocco_reason_key` | perché la freccia «giù» è spenta: `GIA_IN_FONDO`, la riga è l'ultima della sua sezione. `NULL` = accesa |
+
+I motivi vengono da [script.fn_check_documento_riga_scambiabile](/dbzero/script/funzioni/fn_check_documento_riga_scambiabile),
+la stessa check che il verbo [vendite.fn_documento_riga_scambia](/dbzero/vendite/funzioni/fn_documento_riga_scambia)
+chiama e solleva: la freccia spenta e l'errore non possono dire cose diverse. Le due azioni sono iscritte nel
+registro [config.azioni_riga](/dbzero/config/tabelle/azioni_riga). La vicina si cerca fra tutte le righe, attive o
+no, e i buchi della numerazione non contano. Il «solo in bozza» non è un motivo di queste colonne: lo dice la
+capability del documento.
 
 ---
 

@@ -491,7 +491,7 @@ search:
 - [vw_resi_da_accreditare](manual/vw_resi_da_accreditare.md) — (rev 2026-09-21 — la vista è la proiezione di `fn_resi_da_accreditare`; rev 2026-08-17 — agganciata alla partita di merce; rev 2026-07-26 etichetta reso-aware; rev 2026-07-18 forma cambiata)
 - [vw_resi_da_riconsegnare](manual/vw_resi_da_riconsegnare.md) — (rev 2026-07-26)
 - [vw_resi_lista](manual/vw_resi_lista.md) — La vista **lista e dettaglio** dei resi per backend e frontend, gemella di `vw_ddt_lista`: la testata del reso con i join di display — stato (`stato_codice_interno`, `stato_descrizione`) e `fase`, destinatario, cliente, emittente, utility, valuta, registro — la **bolla d'origine** (`ddt_origine_*`) e la **pratica**.
-- [vw_resi_righe_dettaglio](manual/vw_resi_righe_dettaglio.md) — (latest review 25-08-2026)
+- [vw_resi_righe_dettaglio](manual/vw_resi_righe_dettaglio.md) — (latest review 09-12-2026)
 - [vw_resi_righe_effettive](manual/vw_resi_righe_effettive.md) — (latest review 2026-07-18)
 - [vw_segnalazioni_con_documento_ignoto](manual/vw_segnalazioni_con_documento_ignoto.md) — (latest review 2026-09-08)
 - [vw_situazione_merce_ordine](manual/vw_situazione_merce_ordine.md) — (rev 2026-11-03 — solo righe merce, gli oneri no · rev 2026-09-21 — la vista è la proiezione di `fn_situazione_merce_ordine` · rev 2026-09-13 — le date e il ritardo · rev 2026-08-18 — soglia dell'impegno · rev 2026-08-17 — nuova)

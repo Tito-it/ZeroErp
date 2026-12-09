@@ -1,0 +1,86 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# Building block: la sezione del documento di una riga
+#   script.fn_riga_sezione_documento(articolo) -> 1 articoli, 2 oneri
+#   Richiesta BE del 2026-12-09 (D-SP-1 (a): spostare una riga per
+#   direzione), decisioni di Tid del 2026-12-09 (il preventivo ha anche lui
+#   la sezione degli oneri).
+#
+# -- PERCHE' -----------------------------------------------------
+#   Sui documenti di vendita gli oneri (trasporto, urgenza, spese) si
+#   mostrano e si stampano dopo gli articoli: l'ordine del documento e'
+#   sezione_documento, poi riga_nr. Fino a qui la regola era scritta in linea
+#   in tre viste (vw_ordini_righe_dettaglio, vw_ddt_righe_dettaglio,
+#   vw_fattura_righe_lista), con due criteri dallo stesso significato. Ora la
+#   leggono anche lo scambio di una riga con la vicina e le sue capability:
+#   alla quarta lettura la regola ha una sede sola (regola del 2), e le
+#   copie si ritirano nello stesso giro (-75, -76, -77, -80).
+#
+# -- LA REGOLA ----------------------------------------------------
+#   Una riga e' un onere quando il suo articolo e' un articolo-onere, cioe'
+#   ha la causale onere (catalogo.articoli.causale_onere_id): e' la
+#   definizione dell'onere (guida gestione-ordini §3.6), la stessa che
+#   usava la fattura, e vale su ogni documento. «Natura non merce» non e'
+#   la stessa domanda: sul preventivo non merce sono anche i servizi e i
+#   canoni, che non sono oneri. Su ordine e bolla le due regole coincidono
+#   per l'ammissione (merce e articoli-onere soltanto). La causale di un
+#   articolo usato non cambia (catalogo.trgfn_articoli_guard_struttura_se_usato):
+#   la sezione di una riga non si sposta da sola.
+#   Articolo assente o NULL: sezione 1 (mai NULL: la sezione e' una chiave
+#   d'ordinamento).
+#
+# -- FORMA --------------------------------------------------------
+#   LANGUAGE sql BEGIN ATOMIC (linee-guida-sql §5c): la dipendenza da
+#   catalogo.articoli sta in pg_depend. STABLE PARALLEL SAFE. INVOKER:
+#   catalogo.articoli non e' sotto RLS. COMMENT in un secondo sql: (pgjdbc).
+# La rollback toglie la funzione.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261208-72-create-fn-riga-sezione-documento-mctit.yaml
+
+  - changeSet:
+      id: 20261208-72-create-fn-riga-sezione-documento
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Building block script.fn_riga_sezione_documento: la sezione del documento di una riga di vendita
+        (1 articoli, 2 oneri), dall'articolo-onere. Sede unica della regola letta dalle viste di riga,
+        dallo scambio di una riga con la vicina e dalle sue capability.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_riga_sezione_documento(
+                  p_articolo_id catalogo.articoli.id%TYPE
+              )
+              RETURNS smallint  -- nudo: la sezione (1, 2), calcolata, nessuna colonna di cui sia il riflesso
+              LANGUAGE sql
+              STABLE PARALLEL SAFE
+              BEGIN ATOMIC
+                  SELECT (CASE WHEN EXISTS (SELECT 1
+                                              FROM catalogo.articoli a
+                                             WHERE a.id = p_articolo_id
+                                               AND a.causale_onere_id IS NOT NULL)
+                               THEN 2 ELSE 1 END)::smallint;
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_riga_sezione_documento(catalogo.articoli.id%TYPE) IS
+              'Building block: la sezione del documento di una riga di vendita, 1 articoli e 2 oneri. L''ordine di preventivo, ordine, DDT, reso e fattura, a video e in stampa, e'' sezione, poi posizione: gli oneri dopo gli articoli. Una riga e'' un onere quando il suo articolo e'' un articolo-onere (catalogo.articoli.causale_onere_id valorizzata), su ogni documento: sul preventivo «non merce» comprende anche servizi e canoni, che non sono oneri. Articolo NULL o assente: 1, mai NULL. Sede unica della regola: la leggono le viste di riga (vendite.vw_preventivi_righe_dettaglio, vw_ordini_righe_dettaglio, vw_ddt_righe_dettaglio, vw_fattura_righe_lista), script.fn_documento_riga_vicina e il verbo vendite.fn_documento_riga_scambia.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            sql: DROP FUNCTION IF EXISTS script.fn_riga_sezione_documento(uuid);
