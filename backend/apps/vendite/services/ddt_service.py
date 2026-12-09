@@ -1237,10 +1237,10 @@ _risolvi_iva_riga = make_risolvi_iva_riga(
 # ══════════════════════════════════════════════════════════
 
 
-# Scopo: Sposta una riga del DDT alla posizione del corpo (`posizione`) e
-#        restituisce `{riga_id, posizione}` con la posizione finale. La testata
+# Scopo: Sposta una riga del DDT di un posto nel verso del corpo
+#        (`direzione`, SU o GIU) e restituisce `{riga_id, posizione}` con la posizione finale. La testata
 #        e la riga DEL documento si verificano qui (il verbo riceve la sola
-#        riga); il resto (permesso, bozza, fuori documento) e' del verbo del DB,
+#        riga); il resto (permesso, bozza, bordo della sezione) e' del verbo del DB,
 #        dietro il gesto comune `_riga_posizione.sposta_riga`.
 def sposta_riga(ddt_id: int, riga_id: int, payload: dict[str, Any]) -> dict[str, int]:
     fn = f"{_FN}.sposta_riga"

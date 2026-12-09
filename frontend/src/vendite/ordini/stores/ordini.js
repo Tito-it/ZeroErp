@@ -154,10 +154,10 @@ export const useOrdiniStore = storeDellaScheda('vendite-ordini', (id) => defineS
     return res.data.data
   }
 
-  // Scopo: Sposta la riga alla posizione data (§7 riga 2 di
+  // Scopo: Sposta la riga di un posto, SU o GIU (§7 riga 2 e §14.4 di
   //        brief-db-righe-documento-posizione-descrizione-note).
-  async function spostaRiga(ordineId, rigaId, posizione) {
-    const res = await postSpostaRiga(ordineId, rigaId, posizione)
+  async function spostaRiga(ordineId, rigaId, direzione) {
+    const res = await postSpostaRiga(ordineId, rigaId, direzione)
     emitDataChanged(TAB_ENTITIES.ORDINE, ordineId)
     return res.data.data
   }

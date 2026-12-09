@@ -118,6 +118,7 @@ scartava in silenzio).
   (sorgente `DDT_VENDITA`, fatturazione differita). DDT senza righe eleggibili
   → `409 E_DDT_NESSUNA_RIGA`.
 - Lista configurabile delle righe `GET /<id>/righe/lista/` (+ `export/`): BB condiviso, vedi [api_righe_documento.md](api_righe_documento.md).
+- Le righe portano anche `sale_blocco_reason(_key)` e `scende_blocco_reason(_key)`, i motivi delle frecce «sposta su/giù» spente (NULL = ammessa); lo spostamento (`POST …/righe/<riga_id>/posizione/`, corpo `{"direzione": "SU"|"GIU"}`) è in [api_righe_documento.md](api_righe_documento.md) §«Spostare una riga».
 - Righe `GET/POST /<id>/righe/`, `PATCH/DELETE /<id>/righe/<riga_id>/` — solo
   DRAFT; `prezzo_unitario`/`iva_id` nullable (DDT anche solo di trasporto).
   `riga_nr` lo assegna il DB, in coda alla bolla (dal 2026-12-08).

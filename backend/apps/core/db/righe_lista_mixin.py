@@ -64,8 +64,8 @@ class RigheListaMixin:
     - ``_righe_fk_documento``: colonna FK al padre (``"ordine_id"``, ``"prodotto_id"``);
     - ``_righe_ordine_documento``: l'ordine del PADRE, colonna di posizione
       (``"riga_nr"``; ``"valido_dal"`` sulla
-      distinta; ``"sezione_documento"`` su ordine, bolla e fattura, dove la
-      vista mette gli oneri dopo gli articoli). E' l'ordine di partenza della
+      distinta; ``"sezione_documento"`` su preventivo, ordine, bolla e
+      fattura, dove la vista mette gli oneri dopo gli articoli). E' l'ordine di partenza della
       lista e quello della lettura completa;
     - ``_righe_ordinamento``: whitelist `campo_sorgente -> colonna` delle
       colonne `ordinabile = t` della lista a catalogo;

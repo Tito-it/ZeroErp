@@ -174,8 +174,8 @@ urlpatterns = [
         ApiPreventivoRigaDetail.as_view(),
         name="vendite-preventivi-righe-detail",
     ),
-    # Lo spostamento di una riga: la posizione la decide il DB (verbo
-    # vendite.fn_documento_riga_sposta, brief-db-righe-documento-posizione-…).
+    # Lo spostamento di una riga, SU o GIU: la vicina e la posizione le decide
+    # il DB (verbo vendite.fn_documento_riga_scambia, brief-db-righe-documento-posizione-… §14).
     path(
         "<int:preventivo_id>/righe/<int:riga_id>/posizione/",
         ApiPreventivoRigaPosizione.as_view(),

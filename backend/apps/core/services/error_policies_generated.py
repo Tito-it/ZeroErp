@@ -12,7 +12,7 @@
 #        Per cambiare la classe di un codice si cambia il CATALOGO
 #        (`db/changelog/migrations_v2/80_data/sql/config/codici_errore.csv`) e si
 #        rigenera. Il commento sopra ogni voce e' la sua `note` a catalogo.
-# Note: ⚠️ Le voci sono 1373, di cui 140 RITIRATE. Un codice
+# Note: ⚠️ Le voci sono 1374, di cui 140 RITIRATE. Un codice
 #        ritirato resta qui e continua a risolvere, ed e' voluto: il diario
 #        (`dbops.error_log`) contiene le sue righe e devono restare leggibili.
 #        `obsoleto_dal` non e' `attivo = false`.
@@ -1898,6 +1898,8 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_RIGA_PREZZO_PENDENTE": "CONFLITTO_STATO",
     # script.trgfn_righe_guard_quantita_per_fonte (trigger _a10_ BEFORE INSERT OR UPDATE WHEN tipo_eccezione <> ESCLUSIONE su vendite.contratti_righe e vendite.offerte_commerciali_eccezioni): la riga porta qta_operativa con una fonte che non porta la quantita' (script.fn_fonte_porta_quantita = false: MANUALE, LETTURE, TIMESHEET; la porta solo FISSA dal 2026-10-21, quando DERIVATA_COMPONENTI e' stata ritirata: brief §I.1). quantita non e' materia del rifiuto: e' calcolata, e con una fonte a valle la porta a NULL script.trgfn_qta_from_operativa (rev 2026-10-08, §F.1). Rete: i CHECK chk_contrighe_quantita_per_fonte e chk_offerte_eccezioni_quantita_per_fonte. * DATO_ERRATO: c'e' un campo da svuotare; campo = qta_operativa (canale COLUMN), con fonte_quantita_attesa, riga_id, contratto_id o offerta_id, articolo_id. * Frase chiusa, nessun valore. * Prende il posto della copia Python _apply_fonte_quantita_logic, che azzerava in silenzio e solo sul contratto. * Nasce il 2026-10-07 (brief-db-offerta-emissione-ed-erogazione §D.4 punto 2, decisione di Tid: «DB, rifiuto»).
     "E_RIGA_QUANTITA_CON_FONTE_A_VALLE": "DATO_ERRATO",
+    # script.fn_check_documento_riga_scambiabile (motivi GIA_IN_CIMA e GIA_IN_FONDO), sollevato da vendite.fn_documento_riga_scambia: la riga e' gia' la prima (su) o l'ultima (giu') della sua sezione del documento (gli articoli, poi gli oneri: script.fn_riga_sezione_documento) e non ha una vicina con cui scambiarsi (script.fn_documento_riga_vicina). CONFLITTO_STATO: a video la freccia e' spenta col motivo (colonne sale_blocco_* e scende_blocco_* delle viste di dettaglio delle righe); il codice arriva quando il documento e' cambiato fra la lettura e il gesto. VALORI: il numero della riga. CONTESTO: motivi, dettaglio (documento, testata_id, riga_nr, sezione, direzione), riga_id.
+    "E_RIGA_SPOSTAMENTO_AL_BORDO": "CONFLITTO_STATO",
     # Primo motivo di script.fn_check_riga_erogazione, sollevato da script.trgfn_righe_guard_erogazione_perimetro: l'articolo della riga ha una tipologia di listino che la utility del documento non prevede (config.listini_tipologie_utilities). Campo articolo_id. Su un OVERRIDE e' vero per costruzione (lo garantisce il listino); morde sull'AGGIUNTA. DATO_ERRATO: lo rimedia l'operatore scegliendo un altro articolo. Frase chiusa. Nasce il 2026-10-07 (brief-db-offerta-emissione-ed-erogazione §C.5.1).
     "E_RIGA_TIPOLOGIA_FUORI_UTILITY": "DATO_ERRATO",
     # anagrafiche.fn_crea_risorsa_umana: il soggetto e' gia' una risorsa umana (uq_risorse_umane_soggetto_ruolo, anche se spenta). Lo raggiunge il flusso B di fn_crea_operatore su un soggetto che ha gia' il suo operatore. Prima arrivava come 23505/E_DATABASE. Campo = soggetto_id. Segnaposto: il nome del soggetto (con ripiego su nome e cognome, poi Il soggetto).

@@ -2372,6 +2372,10 @@
   },
   "vendite": {
     "righe": {
+      "sposta_reason": {
+        "gia_in_cima": "È già la prima riga del suo gruppo (gli articoli, poi gli oneri): non sale oltre.",
+        "gia_in_fondo": "È già l'ultima riga del suo gruppo (gli articoli, poi gli oneri): non scende oltre."
+      },
       "articolo_reason": {
         "solo_componente": "Articolo usabile solo dentro un kit: inserisci il kit che lo contiene.",
         "ricorrente_usa_offerta": "Servizio ricorrente: si vende con un'offerta commerciale, non con un preventivo.",

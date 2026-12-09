@@ -2,11 +2,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Tid (Michele Carlo Titini)
 # Doc: Python
-# Scopo: La rotta dello spostamento di una riga,
+# Scopo: La rotta dello spostamento di una riga (le frecce su e giu'),
 #        `POST /api/v1/vendite/<documento>/<id>/righe/<riga_id>/posizione/`,
-#        una factory per preventivo, ordine, DDT e reso (§7 riga 2 di
+#        una factory per preventivo, ordine, DDT e reso (§7 riga 2 e §14.4 di
 #        brief-db-righe-documento-posizione-descrizione-note; regola del 2, ok
-#        Tid 2026-12-09). Stessa architettura di `build_passaggi_view`: il
+#        Tid 2026-12-09). Dal 2026-12-09 (D-SP-1 (a)) il corpo porta il verso,
+#        non la posizione: la vicina la sceglie il DB. Stessa architettura di `build_passaggi_view`: il
 #        delta fra i documenti e' il service, il nome del parametro dell'URL e
 #        l'oggetto del catalogo permessi. Il permesso vero (TUTTO sul
 #        documento) lo chiede il verbo del DB.
@@ -50,10 +51,10 @@ def build_riga_posizione_view(
         @extend_schema(
             request=inline_serializer(
                 name=f"Vendite{schema_prefix}RigaPosizioneReq",
-                fields={"posizione": serializers.IntegerField(
-                    min_value=1,
-                    help_text="La posizione che la riga deve prendere (il suo riga_nr), "
-                              "fra 1 e il numero di riga piu' alto del documento.",
+                fields={"direzione": serializers.ChoiceField(
+                    choices=["SU", "GIU"],
+                    help_text="Il verso: la riga si scambia con la vicina, sopra o sotto, "
+                              "della sua sezione (gli articoli, poi gli oneri).",
                 )},
             ),
             responses={200: inline_serializer(
@@ -69,8 +70,8 @@ def build_riga_posizione_view(
                 )},
             )},
         )
-        # Scopo: Sposta la riga alla posizione del corpo e restituisce la
-        #        posizione finale (POST con `Idempotency-Key`).
+        # Scopo: Sposta la riga di un posto nel verso del corpo e restituisce
+        #        la posizione finale (POST con `Idempotency-Key`).
         def post(self, request: Request, riga_id: int, **kwargs: int) -> JsonResponse:
             documento_id = int(kwargs[url_kwarg])
             return handle_post_json(
@@ -80,12 +81,12 @@ def build_riga_posizione_view(
 
     _RigaPosizioneView.__doc__ = f"""POST /api/v1/vendite/.../<{url_kwarg}>/righe/<riga_id>/posizione/
 
-    Sposta una riga del documento ({schema_prefix}) alla posizione chiesta, col
-    verbo del DB `vendite.fn_documento_riga_sposta`: le righe fra la posizione
-    vecchia e la nuova scalano di uno. Solo con le righe modificabili
-    (`E_RIGA_DOC_NON_BOZZA`); fuori da 1 … numero di riga piu' alto del
-    documento `E_RIGA_POSIZIONE_FUORI_DOCUMENTO`; una riga di un altro
-    documento e' un 404.
+    Sposta una riga del documento ({schema_prefix}) di un posto, `SU` o `GIU`,
+    col verbo del DB `vendite.fn_documento_riga_scambia`: la riga si scambia
+    con la vicina della sua sezione (gli articoli, poi gli oneri), le altre
+    non si muovono. Solo con le righe modificabili (`E_RIGA_DOC_NON_BOZZA`);
+    la prima riga della sezione non sale e l'ultima non scende
+    (`E_RIGA_SPOSTAMENTO_AL_BORDO`); una riga di un altro documento e' un 404.
     """
     _RigaPosizioneView.__name__ = f"Api{schema_prefix}RigaPosizione"
     _RigaPosizioneView.__qualname__ = _RigaPosizioneView.__name__
