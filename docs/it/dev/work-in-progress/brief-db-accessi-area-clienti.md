@@ -2,7 +2,7 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-09
 
-**Riparte: Tid, l'`EXPLAIN` del cruscotto come app; il team BE/FE con la riga 2.** Il nucleo INVOKER (`20261208-51`, `-52`) è verificato, applicato su dbdev il 2026-12-09, pgTAP verdi, doc rigenerata, committato lo stesso giorno (§5.15.16, «Il nucleo INVOKER, la costruzione»). ⚠️
+**Riparte: la sessione DB con R-F-3 (la riga `SOGGETTO` di `config.tipi_entita`), poi R-A-1, R-A-3, R-B6-2; Tid, l'`EXPLAIN` del cruscotto come app. Il team BE/FE riparte dopo l'apply di R-F-3, col bersaglio del soggetto.** Il BE/FE di R-F-2 è fatto, verificato (`/verifica`) e committato il 2026-12-09, tranne il bersaglio del soggetto (§5.15.16, «R-F-2 a video, il BE/FE»). ⚠️ Fino al 2026-12-09 qui c'era «Riparte: la sessione DB con R-F-3, R-A-1, R-A-3, R-B6-2; Tid, l'`EXPLAIN` del cruscotto come app e il commit del BE/FE di R-F-2», e prima «Riparte: Tid, l'`EXPLAIN` del cruscotto come app; il team BE/FE con la riga 2». Il nucleo INVOKER (`20261208-51`, `-52`) è verificato, applicato su dbdev il 2026-12-09, pgTAP verdi, doc rigenerata, committato lo stesso giorno (§5.15.16, «Il nucleo INVOKER, la costruzione»). ⚠️
 Fino al 2026-12-09 qui c'era «Riparte: Tid, il commit del nucleo INVOKER; l'`EXPLAIN` del cruscotto come app», «Riparte: Tid, l'apply del nucleo INVOKER», e prima «Riparte: `/verifica-db` in una
 sessione nuova del nucleo INVOKER». Poi la sessione DB prende R-A-1, R-A-3 e R-B6-2 (Q-B6-2-a ✅ (a)); R-A-2 aspetta Q-A2-a dal BE/FE.
 Q-CH-1 ✅: tutto resta in questo brief, 8-bis, punto 26 e ritiri compresi. R-A-4 prima si riproduce in
@@ -17,9 +17,9 @@ Qui resta solo ciò che serve per chiudere.
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | sessione DB, poi Tid | **R-F-2 e R-F-1**: il nucleo INVOKER è scritto e provato (`20261208-51` il nucleo e la porta, `-52` la vista). `/verifica-db` ✅ 2026-12-09 (`-51`, `-52`, i due pgTAP, le pagine: nessun difetto; `-18`, già committato, fuori dal suo perimetro). ✅ 2026-12-09 apply, pgTAP verdi, doc auto-generata, commit. Resta l'`EXPLAIN` come app | §5.15.16, «Il nucleo INVOKER, la costruzione» | — |
-| 2 | team BE/FE | R-F-2 è applicato: il secondo motivo del cruscotto a video, la chiave, il bersaglio del soggetto; poi le tre guide (`cruscotti-fatturazione` §7.5, `fatturazione`, `soggetti-e-ruoli-anagrafici`). Le colonne non cambiano con Q-RF-1 | §5.15.16, «Al team BE/FE, dopo l'apply» | — |
+| 2 | team BE/FE, poi sessione DB, poi team BE/FE | R-F-2 a video: ✅ 2026-12-09 il secondo motivo, la chiave, i segni, i totali (Q-RF-3), le tre guide e il manuale API, verificati e committati. Resta il bersaglio del soggetto: prima **R-F-3** (sessione DB, la riga `SOGGETTO` in `config.tipi_entita`, Q-RF-2), poi la destinazione nel FE | §5.15.16, «R-F-2 a video, il BE/FE» | R-F-3 per il bersaglio |
 | 3 | sessione DB | **R-A-1** (il template `ISCRIZIONE_CONFERMA`; la variabile `scadenza`, Q-RA1-1 al BE), **R-A-2** (la natura giudicata alla domanda; prima Q-A2-a), **R-A-3** (il codice della password, solo catalogo), **R-A-4** (prima la riproduzione in un pgTAP, coi due casi della seconda analisi critica: la diagnosi «`fn_registra_iscrizione` lascia i vincoli IMMEDIATE» è smentita dalla prova minima) | §5.15.16, «Le richieste al team DB nate da A», «L'analisi critica di ciò che resta» e «La seconda analisi critica» | Q-A2-a per R-A-2 |
-| 4 | team BE/FE | La parte A (le pagine anonime dell'iscrizione): il commit; la prova a mano dalla porta vera (la pagina, l'email, il link, la conferma) | §5.15.16, A e «L'analisi BE/FE di A1-A5» | 3 (R-A-1, per l'email) |
+| 4 | team BE/FE | La parte A (le pagine anonime dell'iscrizione): ✅ committata in `3b15ecd74`; resta la prova a mano dalla porta vera (la pagina, l'email, il link, la conferma) | §5.15.16, A e «L'analisi BE/FE di A1-A5» | 3 (R-A-1, per l'email) |
 | 5 | sessione DB, poi team BE/FE | **R-B6-2**: la regola «questa domanda la può decidere chi agisce» (livello, azienda di lavoro, stato; primo motivo) in una check; i verbi le chiedono livello e azienda, lo stato resta sotto il lucchetto della madre (Q-B6-2-a ✅ (a)); il BE ne compone `can_decidere_*` nella coda e nel dettaglio | §5.15.18 | — |
 | 6 | sessione DB, poi team BE/FE | **8-bis**: il calcolo del codice fiscale nel DB (il carattere di controllo, il calcolo intero, i pgTAP); poi il BE ritira `genera_cf_it` | §5.15.17 | — |
 | 7 | Tid, poi sessione DB e team BE/FE | **Il punto 26**: il verbo del reset della password e la chiusura del DML dell'app su `config.token_monouso`; nello stesso giro la RLS del token e il `DELETE` della riga 93 del registro del debito | §5.15.16, punto 26 | la decisione di Tid sul verbo |
@@ -30,6 +30,8 @@ Qui resta solo ciò che serve per chiudere.
 clienti della veste per azienda in «Altri accessi» (un progressivo in più, `dbops.fn_pgtap_crea_cliente` col quarto
 parametro: archivio §5.13, «Il G6», in fondo). D-M6 aspetta il cantiere del negozio
 ([analisi-modello-area-clienti](analisi-modello-area-clienti.md) §7): non blocca la chiusura, resta un residuo.
+**Decise da Tid il 2026-12-09:** Q-RF-2 (il bersaglio del soggetto: la riga a catalogo, poi il FE); Q-RF-3 (i totali
+della lista tolgono solo i trattenuti).
 **Decise da Tid il 2026-12-08 sera:** Q-RF-1 sì (il nucleo INVOKER, la porta DEFINER); Q-B6-2-a (a) (i verbi
 chiedono alla check livello e azienda, lo stato resta alla madre sotto il lucchetto); Q-CH-1: l'8-bis, il punto 26 e
 i ritiri **restano in questo brief e si fanno qui**, e la chiusura (passo 9) li aspetta. La proposta di farli uscire
@@ -38,7 +40,7 @@ i ritiri **restano in questo brief e si fanno qui**, e la chiusura (passo 9) li 
 che il DB accetta sono la stessa regola? **Proposta:** il BB di R-A-2 è la sede unica, e il modulo lo legge.
 **Q-RT-1** (al team BE/FE; §5.15.16, G): chi compone ancora `INVITO_SHOP`, `INVITO_SHOP_CROSS`, `INVITO_PORTALE`,
 `INVITO_PORTALE_CROSS`. **Q-RA1-1** (al team BE/FE; R-A-1): la variabile `scadenza` nel template dell'iscrizione.
-**Da committare:** il nucleo INVOKER (`20261208-51`, `-52`, i due pgTAP, le due pagine manuali, questo brief), dopo `/verifica-db` e l'apply. ⚠️ (analisi critica, 2026-12-08 sera) R-F-2 e R-F-1 **non aspettano più**
+**Da committare:** niente. Il BE/FE di R-F-2 è committato il 2026-12-09 (repository, tipi, la vista Vue, i locales, i due test, le tre guide, il manuale API, questo brief); il nucleo INVOKER in `69cfaaac9`. ⚠️ (analisi critica, 2026-12-08 sera) R-F-2 e R-F-1 **non aspettano più**
 l'apply né il commit: `20261208-18` è applicato su dbdev (`databasechangelog`, 2026-12-08), ed è committato con il
 pgTAP, le pagine manuali, la doc auto-generata, questo brief e l'archivio in `09d427daf`, mergiato in `Tito-dev`
 (PR #397). Quindi `-18` non si rinumera più, e il rosso di `rls/test-rls-viste-security-invoker` 2 è sul vivo: la
@@ -79,12 +81,17 @@ Il piano dei giri e dei lotti chiusi, tutto spuntato, è nell'archivio (com'era 
     l'estratto del lotto C delle righe davanti, stessi esiti — 2026-12-09
   - [x] Apply (Tid), pgTAP verdi, doc rigenerata, commit — 2026-12-09
   - [ ] L'`EXPLAIN` del cruscotto come app (Tid)
-  - [ ] Il BE/FE: il secondo motivo a video, la chiave, il bersaglio; le tre guide
+  - [x] Il BE/FE: il secondo motivo a video, la chiave, i segni, i totali (Q-RF-3); le tre guide e il manuale
+    API — 2026-12-09, verificato e committato
+  - [x] Q-RF-2 e Q-RF-3 (Tid) — 2026-12-09
+  - [ ] R-F-3: la riga `SOGGETTO` in `config.tipi_entita` (sessione DB)
+  - [ ] Il bersaglio del soggetto nel FE, dopo l'apply di R-F-3 (team BE/FE)
 - **Le richieste nate dalla parte A** (§5.15.16)
   - [ ] R-A-1, R-A-2, R-A-3 (sessione DB)
   - [ ] R-A-4: riprodurre domanda e conferma nella stessa transazione in un pgTAP; se passa, la richiesta torna al
     BE/FE (sessione DB)
-  - [ ] Il commit della parte A e la prova a mano dalla porta vera (team BE/FE)
+  - [x] Il commit della parte A (team BE/FE) — `3b15ecd74`
+  - [ ] La prova a mano dalla porta vera (team BE/FE)
 - **R-B6-2**: quali domande della coda sono decidibili (§5.15.18)
   - [ ] La check, chiamata anche dai due verbi (sessione DB), poi il BE/FE spegne i gesti
 - **8-bis**: il calcolo del codice fiscale (§5.15.17)
@@ -119,7 +126,7 @@ Il piano dei giri e dei lotti chiusi, tutto spuntato, è nell'archivio (com'era 
 > [brief-db-be-fe-permessi-sotto-oggetti](brief-db-be-fe-permessi-sotto-oggetti.md) (verificato il 2026-12-03: il
 > permesso dell'operatore sul sotto-oggetto; le vesti dei portali le dichiara «altro tema»; si rilegge se D-VA-1
 > tocca il guard di gestione della veste).
-> **Guide verificate:** quelle di R-F-2 al §5.15.16 («R-F-2 e R-F-1, la costruzione»); quelle dell'8-bis al §5.15.17. Nell'archivio: l'iscrizione (§5.6.5), L7 (§5.15.12), L8 (§5.15.14), L9 (§5.15.15), le liste (§5.15.18), i giri chiusi
+> **Guide verificate:** quelle di R-F-2 al §5.15.16 («R-F-2 e R-F-1, la costruzione»; a video: `cruscotti-fatturazione`, `fatturazione`, `soggetti-e-ruoli-anagrafici`, coerenti dopo l'aggiornamento, «R-F-2 a video, il BE/FE»); quelle dell'8-bis al §5.15.17. Nell'archivio: l'iscrizione (§5.6.5), L7 (§5.15.12), L8 (§5.15.14), L9 (§5.15.15), le liste (§5.15.18), i giri chiusi
 > (§3.3), D-VA-1 (§5.9), il giro «la veste cliente per azienda» (§5.10.4, §5.12, §5.13), il giro delle porte (§5.14.3,
 > §5.14.5) e i lotti L1 … L6 (§5.15.2-§5.15.11), ciascuno con le guide trovate dalla sua `/verifica-db`.
 
@@ -585,6 +592,52 @@ Scritti e provati sullo scratch; aspettano `/verifica-db`, poi l'apply.
   - `cruscotti-fatturazione` §7.5: resta indietro come già scritto, col passo FE.
 
   Le altre che lo script elenca le porta il nome degli oggetti delle fixture.
+
+**R-F-2 a video, il BE/FE** (sessione BE/FE, 2026-12-09, verificato con `/verifica` e committato).
+- **BE.** `VenditeRepository.list_dash_competenza_gruppi` proietta `emissione_blocco_soggetto_id` (in coda, l'uuid
+  come stringa) e `DashCompetenzaGruppoRow` lo dichiara; i commenti del motivo dicono i due motivi.
+- **I totali, Q-RF-3** (a Tid, 2026-12-09): il riepilogo della lista toglieva ogni riga con un motivo e la chiamava
+  «trattenuti». Col motivo nuovo avrebbe tolto anche i clienti da verificare, mentre la card «Da emettere»
+  (`vw_dash_competenza_mensile`) toglie solo i trattenuti: le due cifre tornavano diverse, il difetto corretto il
+  2026-09-09. ✅ **Decisa: solo i trattenuti.** Il riepilogo legge il trattenuto dal suo bersaglio
+  (`emissione_blocco_lotto_id IS NULL`), non dal motivo, e senza scrivere nel BE il codice del motivo. Il gruppo col
+  cliente da verificare resta lavoro da emettere, come lo conta la card e come lo prende il giro di massa (Q-F-2 (a)).
+  Era il lettore di `emissione_blocco_reason` che contava su «trattenuto», oltre ai due noti: il censimento della
+  garanzia ritirata non ne ha trovati altri nel BE/FE (`types.py`, il repository, la vista Vue, i test).
+- **FE** (`DashboardCompetenzaView.vue`): il motivo si legge per qualunque codice (`motivoBloccoEmissione`); il segno
+  del lotto si accende sul **bersaglio** del lotto e non sul motivo (col solo cliente da verificare compariva il segno
+  del lotto); il segno del soggetto (`MANAGE_ICONS.SOGGETTO`) si accende su `emissione_blocco_soggetto_id`, anche
+  quando vince il lotto, col tooltip del suo motivo; la riga non si prende e il kebab spegne «Fattura questo» col
+  motivo. La chiave `vendite.emissione.blocco_reason.soggetto_da_verificare` nei due locales.
+- **Il bersaglio del soggetto, Q-RF-2** (a Tid, 2026-12-09). Il BB dei bersagli (`core/bersagli.js`) apre solo i tipi
+  di `config.tipi_entita`, e `SOGGETTO` lì non c'è. ✅ **Decisa: riga DB, poi FE.** Il FE aggiunge la destinazione
+  dopo l'apply (rotta `anagrafiche-soggetti`, `?open=<uuid>`, forma `UUID`, area `anagrafiche`), e il gesto compare
+  accanto al segno del soggetto.
+- **Richiesta al team DB, R-F-3** (chi va per primo: il DB): la riga `SOGGETTO` nel CSV di `config.tipi_entita`
+  (`80_data/sql/config/tipi_entita.csv`), etichetta `config.tipi_entita.soggetto`, `key_selector` `id` (l'uuid),
+  `modo_risoluzione_emittente` vuoto come `RICEVUTA` (il soggetto non è di un'azienda), non sorgente. Con la riga, la
+  chiave `config.tipi_entita.soggetto` nei due locales la aggiunge il FE nello stesso giro della destinazione.
+  Da verificare dalla sessione DB: chi legge il catalogo (il giornale, `dbops.vw_bersagli_non_dichiarati`, il lookup
+  `lookupTipiEntita`) e se un tipo senza risoluzione dell'emittente ci entra senza altro.
+- **Test**: `test_dashboard_competenza_service` 24-novies-ter (il mapping del soggetto) e il 24-novies-bis con il
+  campo nuovo; `tests/db/test_riepilogo_esclude_trattenuti` 2, sul DB vero (il cliente reso da verificare accende il
+  motivo e resta nei totali; il mutante col filtro sul motivo è rosso). 82 verdi. Il cruscotto non ha uno spec FE:
+  eslint, oxlint e `check_i18n_keys` puliti.
+- **Guide**: `cruscotti-fatturazione` §7.5 (i due motivi della riga, i totali; «Vedi anche» con
+  `vw_dash_competenza_gruppi`), `fatturazione` (il cancello: il primo motivo il cruscotto lo annuncia),
+  `soggetti-e-ruoli-anagrafici` («Il soggetto da verificare»): erano indietro, aggiornate. Manuale
+  `api_dashboard_competenza` (i campi del blocco, i totali).
+- **`/verifica`** (2026-12-09, sessione di revisione): nessun bug di comportamento. Il filtro dei totali sul lotto
+  equivale al trattenuto (`vw_commesse_attivita_emittibilita`: la lista dei lotti è NULL esattamente fuori da
+  `TRATTENUTA`) ed è il criterio della card (`emissione_trattenuta`); nessun altro lettore del motivo nel BE/FE.
+  Corretti due ritardi di documentazione: il manuale API diceva i totali calcolati da
+  `vw_dash_competenza_gruppi_riepilogo`, ritirata il 2026-09-09 (`20260909-64`), e non nominava
+  `ultimo_lotto_id` / `_stato` / `_pre_fiscale` né i campi delle facet `tipi` e `registri`; il commento del
+  verdetto nel repository diceva ancora un solo motivo. Lo schema OpenAPI dell'endpoint dichiara le righe come
+  dizionari: niente da allineare. 82 test verdi (DB vero compreso, nessuno saltato), ruff, eslint,
+  `check_i18n_keys`, `check_classi_morte` puliti. Non rilanciato il mutante del test 2. Resta una costante FE
+  (`MOTIVO_SOGGETTO_DA_VERIFICARE`) che ripete codice e chiave del `CASE` della vista: si toglie se i motivi
+  diventano un catalogo a DB.
 
 **G. Dopo il vostro passaggio il DB ritira** (Q-L9-2, il passo 8 della testata). Il BE dice quando è passato:
 la firma vecchia di `anagrafiche.fn_invita_veste` (quattro argomenti, la credenziale; dopo 11); il ponte del JSON

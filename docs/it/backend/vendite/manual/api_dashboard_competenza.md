@@ -350,9 +350,13 @@ stesso tiebreak.
 Envelope di lista `{count, offset_effettivo, results}` **più** la chiave `riepilogo` — i totali di TUTTO il
 perimetro, non della pagina: `n_gruppi`, `n_attivita`, `valore`,
 `n_gruppi_oneri`, `n_gruppi_trattenuti` (i primi quattro **escludono** i gruppi
-trattenuti da un lotto ancora in gioco, che restano visibili in lista). Vengono dal DB
-(`vw_dash_competenza_gruppi_riepilogo` **aggrega** la vista di dettaglio, quindi
-i due numeri non possono divergere); sommare le righe della pagina corrente lato
+trattenuti da un lotto ancora in gioco, che restano visibili in lista). Trattenuto si legge dal
+bersaglio `emissione_blocco_lotto_id`, non dal motivo: il gruppo col cliente da verificare
+(`SOGGETTO_DA_VERIFICARE`) resta nei totali, come nella card del mese. Vengono dal DB:
+la stessa query del backend che dà le facet **aggrega** `vw_dash_competenza_gruppi` col perimetro e
+i filtri della lista, quindi i due numeri non possono divergere (la vista
+`vw_dash_competenza_gruppi_riepilogo` citata qui fino al 2026-12-09 non applicava i filtri ed è
+ritirata dal 2026-09-09, `20260909-64`); sommare le righe della pagina corrente lato
 client produrrebbe un parziale con l'aria di un totale.
 
 Ogni riga: `gruppo_key`, `tipo_gruppo` (`codice_interno` della sorgente, oppure
@@ -366,12 +370,29 @@ documento, o la commessa per gli oneri), `documento_id`,
 `commessa_emittibile`, `commessa_stato_codice_interno` /
 `commessa_stato_descrizione`, `ba_codice_fatturazione`, `id_fiscale`,
 `emittente_ragione_sociale` e l'esito dell'ultimo tentativo (`ultimo_esito`,
-`ultimo_errore_*`, `ultimo_lotto_codice`).
+`ultimo_errore_codice` / `ultimo_errore_messaggio` / `ultimo_errore_quando`, `ultimo_lotto_codice`).
 
-Oltre a `riepilogo`, la risposta porta le facet `tipi`, `clienti`
+Il lotto del tentativo arriva anche col suo stato (dal 2026-09-09; qui dal 2026-12-09):
+`ultimo_lotto_id`, `ultimo_lotto_stato` (`codice_interno` dello stato del lotto) e
+`ultimo_lotto_pre_fiscale` (`vw_lotti_fase.pre_fiscale`: il giro può ancora agire sul documento).
+Con `false` il tentativo è concluso (per esempio lotto annullato): il codice resta come traccia, ma
+non è un bersaglio. Tutti e tre `null` quando nessun giro ha toccato il gruppo, un terzo caso che non
+vuol dire «concluso».
+
+Perché il gruppo non si emette adesso: `emissione_blocco_reason` /
+`emissione_blocco_reason_key` (`null` = la riga si può prendere), con un bersaglio per motivo.
+I motivi sono due, e se valgono tutti e due vince il primo:
+`TRATTENUTO_DA_LOTTO` (bersaglio `emissione_blocco_lotto_id` / `emissione_blocco_lotto_codice`)
+e `SOGGETTO_DA_VERIFICARE`, il cliente del conto di fatturazione da verificare (bersaglio
+`emissione_blocco_soggetto_id`, l'uuid del soggetto, scritto anche quando vince il lotto).
+
+Oltre a `riepilogo`, la risposta porta le facet `tipi` (`tipo_gruppo`,
+`documento_apribile`, `n_gruppi`, `n_attivita`), `clienti`
 (`ba_fatturazione_id`, `cliente_display`, `ba_codice_fatturazione`,
 `id_fiscale`, `n_gruppi`, `n_attivita`; `ba_fatturazione_id: null` = cliente
-non determinabile), `registri` e `n_gruppi_perimetro` — tutte sul perimetro
+non determinabile), `registri` (`registro_id`, `codice`, `descrizione`, `n_gruppi`,
+`n_attivita`; `registro_id: null` = sezionale non risolvibile; un gruppo su due sezionali conta sotto
+tutti e due, quindi la somma può superare il perimetro) e `n_gruppi_perimetro` — tutte sul perimetro
 **base** (mese + stadio), non sui filtri. L'export restituisce le sole righe.
 
 #### ⭐ `respinta_il` / `respinta_motivo` — la bandiera della commessa respinta

@@ -478,7 +478,10 @@ _ACCESSORI_COLONNE_AGGREGATI = (
     "g.registri_ids",
     # ⭐ `20260909-66`: il riepilogo ESCLUDE i gruppi trattenuti e li dichiara.
     #    Serve agli aggregati, quindi sta qui.
-    "g.emissione_blocco_reason",
+    # ⚠️ Dal 2026-12-09 (R-F-2) il motivo del blocco non vuol piu' dire
+    #    «trattenuto»: c'e' anche il cliente da verificare. Trattenuto e' «un
+    #    lotto vivo lo tiene», cioe' il suo BERSAGLIO, e si legge da li'.
+    "g.emissione_blocco_lotto_id",
 )
 
 # I lotti ANNULLATI nel perimetro della lista (2026-09-12): fuori di default
@@ -2548,6 +2551,9 @@ class VenditeRepository:
                 g.ultimo_lotto_codice,
                 -- ⭐ IL VERDETTO «questo documento e' trattenuto da un lotto
                 --    VIVO» (`20260909-24`), non la materia per dedurlo.
+                --    ⚠️ Dal 2026-12-09 (R-F-2, `20261208-18`) il motivo ha un
+                --    secondo valore, `SOGGETTO_DA_VERIFICARE`: chi vuole il
+                --    solo trattenuto legge `emissione_blocco_lotto_id`.
                 -- ⛔ E il perche' e' una misura: `ultimo_esito` sembrava
                 --    bastare e rispondeva GIUSTO PER CASO. Su tre documenti in
                 --    `DA_EMETTERE` due avevano `COMPLETED` con il lotto
@@ -2573,7 +2579,11 @@ class VenditeRepository:
                 --    pulsante no.
                 g.ultimo_lotto_id,
                 g.ultimo_lotto_stato,
-                g.ultimo_lotto_pre_fiscale
+                g.ultimo_lotto_pre_fiscale,
+                -- ⭐ R-F-2 (`20261208-18`): il soggetto da verificare del conto
+                --    di fatturazione, come BERSAGLIO. In coda e non accanto al
+                --    lotto, per non spostare gli indici delle colonne qui sopra.
+                g.emissione_blocco_soggetto_id
             FROM vendite.vw_dash_competenza_gruppi g
             {where_clause}
             """,  # noqa: S608 — WHERE da _where_gruppi (clausole letterali + BB add_ricerca_full_condition), valori come parametri
@@ -2677,10 +2687,15 @@ class VenditeRepository:
                         row[26].isoformat() if row[26] is not None else None
                     ),
                     "ultimo_lotto_codice": None if row[27] is None else str(row[27]),
-                    # ═══ TRATTENUTO DA UN LOTTO VIVO (2026-09-09) ═══════════
+                    # ═══ PERCHE' NON SI EMETTE ADESSO (2026-09-09) ═══════════
                     # ⚠️ `None` = la riga si puo' prendere. Il motivo e la
-                    # chiave i18n viaggiano insieme al BERSAGLIO del lotto: la
-                    # frase dice cosa fare, il bersaglio ci porta.
+                    # chiave i18n viaggiano insieme ai BERSAGLI: la frase dice
+                    # cosa fare, il bersaglio ci porta.
+                    # ⚠️ Dal 2026-12-09 i motivi sono due (R-F-2):
+                    # `TRATTENUTO_DA_LOTTO` (bersaglio: il lotto) e
+                    # `SOGGETTO_DA_VERIFICARE` (bersaglio: il soggetto). Quando
+                    # valgono tutti e due vince il lotto, e il bersaglio del
+                    # soggetto c'e' comunque: lo decide la vista, non qui.
                     "emissione_blocco_reason": (
                         None if row[28] is None else str(row[28])
                     ),
@@ -2704,6 +2719,12 @@ class VenditeRepository:
                     ),
                     "ultimo_lotto_pre_fiscale": (
                         None if row[34] is None else bool(row[34])
+                    ),
+                    # ⭐ Il soggetto da verificare (uuid): porta alla scheda,
+                    # dove sta «Verifica». Scritto anche quando il motivo che
+                    # vince e' il lotto.
+                    "emissione_blocco_soggetto_id": (
+                        None if row[35] is None else str(row[35])
                     ),
                     # ═══ D3 · la bandiera della commessa respinta ════════════
                     # Nascono vuote e le riempie `_applica_bandiera_respinta`
@@ -2884,18 +2905,25 @@ class VenditeRepository:
                     --    righe fuori sparirebbero anche dalla LISTA, e la
                     --    decisione D-1 del brief precedente e' che la riga
                     --    RESTA visibile e spenta — sparire non spiega niente.
+                    -- ⚠️ 2026-12-09 (R-F-2, decisione di Tid): si toglie solo
+                    --    il TRATTENUTO, letto dal suo lotto e non dal motivo.
+                    --    Il gruppo col cliente da verificare resta lavoro da
+                    --    emettere: lo conta cosi' la card del mese
+                    --    (`vw_dash_competenza_mensile`) e lo prende il giro di
+                    --    massa (Q-F-2 (a)), e il suo step si ferma col motivo.
+                    --    Toglierlo solo qui rifarebbe le due cifre diverse.
                     -- ⭐ E `n_gruppi_trattenuti` non e' un di piu': senza, il
                     --    numero cala e nessuno sa di quanto.
-                    SELECT COUNT(*) FILTER (WHERE g.emissione_blocco_reason IS NULL)::int
+                    SELECT COUNT(*) FILTER (WHERE g.emissione_blocco_lotto_id IS NULL)::int
                                                                   AS n_gruppi,
-                           COALESCE(SUM(g.n_attivita) FILTER (WHERE g.emissione_blocco_reason IS NULL), 0)::bigint
+                           COALESCE(SUM(g.n_attivita) FILTER (WHERE g.emissione_blocco_lotto_id IS NULL), 0)::bigint
                                                                   AS n_attivita,
-                           COALESCE(SUM(g.valore) FILTER (WHERE g.emissione_blocco_reason IS NULL), 0)::text
+                           COALESCE(SUM(g.valore) FILTER (WHERE g.emissione_blocco_lotto_id IS NULL), 0)::text
                                                                   AS valore,
                            COUNT(*) FILTER (WHERE g.tipo_gruppo = %s
-                                              AND g.emissione_blocco_reason IS NULL)::int
+                                              AND g.emissione_blocco_lotto_id IS NULL)::int
                                                                   AS n_gruppi_oneri,
-                           COUNT(*) FILTER (WHERE g.emissione_blocco_reason IS NOT NULL)::int
+                           COUNT(*) FILTER (WHERE g.emissione_blocco_lotto_id IS NOT NULL)::int
                                                                   AS n_gruppi_trattenuti
                       FROM filtrato g
                 ),

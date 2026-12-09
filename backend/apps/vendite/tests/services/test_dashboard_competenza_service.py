@@ -65,6 +65,7 @@ Indice test eseguiti:
 31) DashCompetenzaFatturePerCellaTests.test_errore_solo_dove_ci_sono_attivita
 """
 
+import uuid
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from unittest import TestCase
@@ -1033,7 +1034,7 @@ class DashCompetenzaGruppiRepositoryTests(TestCase):
               blocco_reason=None, blocco_reason_key=None,
               blocco_lotto_id=None, blocco_lotto_codice=None,
               ultimo_lotto_id=None, ultimo_lotto_stato=None,
-              ultimo_lotto_pre_fiscale=None):
+              ultimo_lotto_pre_fiscale=None, blocco_soggetto_id=None):
         return [(
             "ORDINE_VENDITA:uid-1", "ORDINE_VENDITA", True, "ORD0005174",
             4277, "CMM-2026…", "Rossi SRL", "DA_EMETTERE", 3, Decimal("731.00"),
@@ -1063,6 +1064,9 @@ class DashCompetenzaGruppiRepositoryTests(TestCase):
             # I default `None` sono la forma che il database produce su un
             # gruppo che nessun giro ha ancora lavorato, cioe' il caso normale.
             ultimo_lotto_id, ultimo_lotto_stato, ultimo_lotto_pre_fiscale,
+            # ⭐ R-F-2 (`20261208-18`): il soggetto da verificare come
+            # bersaglio, in coda. Default `None`: il cliente e' verificato.
+            blocco_soggetto_id,
         )]
 
     # 24-novies) 🟢 IL VERDETTO «TRATTENUTO DA UN LOTTO VIVO» arriva dalla vista
@@ -1112,8 +1116,34 @@ class DashCompetenzaGruppiRepositoryTests(TestCase):
             competenza_mese=date(2026, 9, 1), stadio="DA_EMETTERE", limit=10, offset=0,
         )
         for campo in ("emissione_blocco_reason", "emissione_blocco_reason_key",
-                      "emissione_blocco_lotto_id", "emissione_blocco_lotto_codice"):
+                      "emissione_blocco_lotto_id", "emissione_blocco_lotto_codice",
+                      "emissione_blocco_soggetto_id"):
             self.assertIsNone(righe[0][campo], campo)
+
+    # 24-novies-ter) 🟢 R-F-2: il SECONDO motivo, il cliente da verificare, col
+    #     bersaglio del SOGGETTO (l'uuid, come stringa: la scheda si apre con
+    #     `?open=<uuid>`). Il lotto resta vuoto: non c'e' niente da liberare.
+    @patch.object(VenditeRepository, "_applica_bandiera_respinta", autospec=True)
+    @patch.object(VenditeRepository, "_query_paged_view", autospec=True)
+    def test_mapping_espone_il_soggetto_da_verificare_col_bersaglio(
+        self, mock_query, _band,
+    ):
+        soggetto = uuid.UUID("01936a2e-0000-7000-8000-000000000001")
+        mock_query.return_value = (
+            self._rows(
+                99,
+                blocco_reason="SOGGETTO_DA_VERIFICARE",
+                blocco_reason_key="vendite.emissione.blocco_reason.soggetto_da_verificare",
+                blocco_soggetto_id=soggetto,
+            ),
+            1,
+        )
+        righe, _ = VenditeRepository().list_dash_competenza_gruppi(
+            competenza_mese=date(2026, 9, 1), stadio="DA_EMETTERE", limit=10, offset=0,
+        )
+        self.assertEqual(righe[0]["emissione_blocco_reason"], "SOGGETTO_DA_VERIFICARE")
+        self.assertEqual(righe[0]["emissione_blocco_soggetto_id"], str(soggetto))
+        self.assertIsNone(righe[0]["emissione_blocco_lotto_id"])
 
     # 24-decies) 🟢 L'ESITO DELL'ULTIMO TENTATIVO arriva dalla VISTA e il
     #     mapping lo consegna (brief-db-esito-gruppo-lotto R-3, changeSet DB

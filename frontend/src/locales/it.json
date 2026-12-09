@@ -4847,7 +4847,8 @@
     },
     "emissione": {
       "blocco_reason": {
-        "trattenuto_da_lotto": "È già preso in carico dal lotto che lo trattiene: per fatturarlo a parte va prima tolto da quel giro."
+        "trattenuto_da_lotto": "È già preso in carico dal lotto che lo trattiene: per fatturarlo a parte va prima tolto da quel giro.",
+        "soggetto_da_verificare": "Il cliente è un soggetto da verificare: la fattura non si emette finché un operatore non lo verifica dalla sua scheda."
       }
     },
     "giornale": {

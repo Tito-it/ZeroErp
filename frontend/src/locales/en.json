@@ -4847,7 +4847,8 @@
     },
     "emissione": {
       "blocco_reason": {
-        "trattenuto_da_lotto": "A live batch is already holding this document: to invoice it separately, remove it from that run first."
+        "trattenuto_da_lotto": "A live batch is already holding this document: to invoice it separately, remove it from that run first.",
+        "soggetto_da_verificare": "The customer is a party still to be verified: the invoice cannot be issued until an operator verifies it from its record."
       }
     },
     "giornale": {

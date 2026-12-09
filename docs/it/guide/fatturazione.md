@@ -480,7 +480,10 @@ fattura o l'allineamento del lotto): i motivi di
 ferma il passaggio. Oggi sono due, in quest'ordine: il cliente è un soggetto **da verificare**, nato da
 un'iscrizione e non ancora guardato da un operatore (`E_FATTURA_SOGGETTO_DA_VERIFICARE`, vedi
 [Soggetti e ruoli](/guide/soggetti-e-ruoli-anagrafici#il-soggetto-da-verificare)); una riga non ha
-l'aliquota IVA (`E_FATTURA_RIGA_IVA_MANCANTE`). La bozza resta libera. ⚠️ Sul lotto il rifiuto di una
+l'aliquota IVA (`E_FATTURA_RIGA_IVA_MANCANTE`). Il primo motivo il cruscotto della competenza lo
+annuncia già sulla riga da emettere ([Cruscotti fatturazione](/guide/cruscotti-fatturazione), «Quando
+qualcosa si ferma»); la riga senza IVA no, perché lì le righe della fattura non ci sono ancora. La
+bozza resta libera. ⚠️ Sul lotto il rifiuto di una
 sola fattura ferma l'allineamento dello step.
 
 * **MASSIVO**: la fattura fa `1→2→8→3`. Lo step EMESSA prepara il documento pre-fiscale,
