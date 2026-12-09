@@ -26,7 +26,7 @@ AS $function$
 $function$
 
 COMMENT ON FUNCTION script.fn_codice_fiscale_data(p_data_nascita date, p_sesso character)
-IS 'I cinque caratteri della data di nascita e del sesso nel codice fiscale italiano: le ultime due cifre dell''anno, la lettera del mese (A B C D E H L M P R S T), il giorno, piu'' 40 se il sesso e'' F (M, X e NULL: il giorno com''e''). Data NULL: NULL. La leggono script.fn_check_codice_fiscale_coerente (col sesso M, per la sola data) e la fixture dbops.fn_pgtap_cf_libero.';
+IS 'I cinque caratteri della data di nascita e del sesso nel codice fiscale italiano: le ultime due cifre dell''anno, la lettera del mese (A B C D E H L M P R S T), il giorno, piu'' 40 se il sesso e'' F (M, X e NULL: il giorno com''e''). Data NULL: NULL. La leggono script.fn_check_codice_fiscale_coerente (col sesso M, per la sola data), script.fn_codice_fiscale_calcolato (che rifiuta il NULL col campo) e la fixture dbops.fn_pgtap_cf_libero.';
 ```
 
 </div>

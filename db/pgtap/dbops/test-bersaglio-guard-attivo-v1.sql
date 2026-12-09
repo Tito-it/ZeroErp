@@ -23,7 +23,7 @@
 --     «padre inesistente» e il BLOCK no;
 --   - i motivi delle due check di disattivazione non portano piu' i valori della frase.
 --
--- Elenco test (plan 21):
+-- Elenco test (plan 22):
 --   1)  config.tipi_entita.tabella esiste, text
 --   2)  i tre vincoli della colonna (forma, non sorgente, univoca)
 --   3)  PRESIDIO: ogni tabella dichiarata esiste e ha la colonna chiave del tipo
@@ -45,6 +45,7 @@
 --  19)  BLOCK con figlie senza attivo, padre col ritiro: E_ATTIVO_BLOCK_SI_RITIRA (il ritiro precede i due rami)
 --  20)  PRESIDIO sul testo: nessun motivo di script.fn_check_registro_disattivabile porta valori
 --  21)  ... ne' di script.fn_check_famiglia_documento_disattivabile
+--  22)  bersaglio di una riga di anagrafiche.soggetti (SOGGETTO, chiave uuid)
 --
 -- ⚠️ I test 3, 4 e 11 sono presidi sul catalogo che c'e'; la regola la provano i test 5-10 e 12-20
 --   sulla fixture che si costruiscono. 20 e 21 leggono il corpo.
@@ -62,7 +63,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 -- pgtap-contesto: escluso — il file legge i cataloghi e scrive solo tabelle TEMP sue e un tipo di
 --   prova: nessuna tabella sotto RLS, nessuna veste da aprire.
 
-SELECT plan(21);
+SELECT plan(22);
 
 -- Il rifiuto, nei tre canali che il backend legge: codice, frase, bersaglio.
 CREATE FUNCTION pg_temp.rifiuto(p_sql text) RETURNS jsonb
@@ -253,6 +254,15 @@ SELECT unalike(pg_get_functiondef('script.fn_check_registro_disattivabile(bigint
 SELECT unalike(pg_get_functiondef('script.fn_check_famiglia_documento_disattivabile(integer)'::regprocedure),
     '%''valori''%',
     '21) ... ne'' quelli di script.fn_check_famiglia_documento_disattivabile');
+
+-- ============================================================
+-- 22) Il soggetto, sul catalogo vero (R-F-3, 2026-12-09)
+-- ============================================================
+-- Il tipo SOGGETTO dichiara la sua tabella: il cruscotto apre il cliente da verificare, e i guard
+--   ATTIVO verso il soggetto portano il suo bersaglio. La chiave e' l'uuid, e passa com'e'.
+SELECT is(script.fn_bersaglio_di_riga('anagrafiche', 'soggetti', 'id', '019a0000-0000-7000-8000-000000000001'),
+    jsonb_build_array(jsonb_build_object('tipo', 'SOGGETTO', 'id', '019a0000-0000-7000-8000-000000000001')),
+    '22) una riga di anagrafiche.soggetti e'' il bersaglio SOGGETTO, con la chiave uuid');
 
 SELECT * FROM finish();
 ROLLBACK;

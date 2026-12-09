@@ -1,6 +1,6 @@
 # Guida — Soggetti e Ruoli Anagrafici
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 9 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -42,6 +42,7 @@
 > * [script.fn_check_codice_fiscale_coerente](/dbzero/script/funzioni/fn_check_codice_fiscale_coerente) — i motivi per cui un codice fiscale non corrisponde ai dati della persona
 > * [anagrafiche.trgfn_soggetti_guard_cf_coerente](/dbzero/anagrafiche/funzioni/trgfn_soggetti_guard_cf_coerente) — il guard che rifiuta il codice fiscale incoerente col primo motivo
 > * [script.fn_codice_fiscale_cognome](/dbzero/script/funzioni/fn_codice_fiscale_cognome), [script.fn_codice_fiscale_nome](/dbzero/script/funzioni/fn_codice_fiscale_nome), [script.fn_codice_fiscale_data](/dbzero/script/funzioni/fn_codice_fiscale_data), [script.fn_codice_fiscale_luogo](/dbzero/script/funzioni/fn_codice_fiscale_luogo) — le parti del codice fiscale, dai dati della persona
+> * [script.fn_codice_fiscale_controllo](/dbzero/script/funzioni/fn_codice_fiscale_controllo) · [script.fn_codice_fiscale_calcolato](/dbzero/script/funzioni/fn_codice_fiscale_calcolato) — il carattere di controllo, e il codice calcolato che il modulo propone
 > * [anagrafiche.fn_verifica_soggetto](/dbzero/anagrafiche/funzioni/fn_verifica_soggetto), [anagrafiche.fn_check_verifica_soggetto](/dbzero/anagrafiche/funzioni/fn_check_verifica_soggetto) — la verifica del soggetto nato da un'iscrizione, e chi può farla
 > * [anagrafiche.trgfn_soggetti_ruoli_guard_natura_ammessa](/dbzero/anagrafiche/funzioni/trgfn_soggetti_ruoli_guard_natura_ammessa) — la natura ammessa per il ruolo richiesto
 > * [anagrafiche.fn_titolo_iva_ammesso](/dbzero/anagrafiche/funzioni/fn_titolo_iva_ammesso) — la natura ammette il tipo di titolo IVA?
@@ -209,6 +210,17 @@ soggetto, per ogni strada di scrittura, e rifiuta il primo che non torna:
 
 Il confronto ha una sede sola, [script.fn_check_codice_fiscale_coerente](/dbzero/script/funzioni/fn_check_codice_fiscale_coerente),
 che rende i motivi senza sollevare; il guard dei soggetti solleva il primo.
+
+**Il codice proposto.** Il modulo del soggetto può proporre il codice dai dati della persona. Lo
+calcola il database, con le stesse parti del confronto e lo stesso carattere di controllo
+([script.fn_codice_fiscale_calcolato](/dbzero/script/funzioni/fn_codice_fiscale_calcolato)): un
+codice calcolato è sempre coerente coi dati da cui nasce. Servono cognome e nome con almeno una
+lettera, il sesso `M` o `F` (con `X` il giorno non si sa scrivere), la data e il comune di nascita;
+ogni dato che manca è un rifiuto col suo campo (`E_CF_CALCOLO_*`). Chi è nato all'estero riceve il
+codice dello stato, come nel confronto. Il calcolo rende il codice base: la variante omocodica la
+assegna l'Agenzia delle entrate e si scrive a mano, e se il codice è già di un altro soggetto lo dice
+il controllo dei duplicati, non il calcolo. Un comune che il catalogo non sa codificare ferma il
+calcolo (`E_CF_CALCOLO_LUOGO_SENZA_CODICE`): il codice si scrive a mano.
 
 La natura sul soggetto può mancare, ma solo finché non la si scrive: **una natura scritta non si
 toglie** (`E_CAMBIO_NATURA_VERSO_NESSUNA`), per nessuno. Senza natura i controlli che dipendono da

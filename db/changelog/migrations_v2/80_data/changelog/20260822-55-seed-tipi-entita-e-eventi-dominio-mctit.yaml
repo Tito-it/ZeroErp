@@ -30,9 +30,10 @@
 #   **sottoinsieme proprio** del bersaglio, e perche' il catalogo non va
 #   tagliato sui soli tipi con un modo.
 #
-#   ⚠️ Non si seminano tipi speculativi (SOGGETTO, DDT_VENDITA, ...): entrano
-#   quando il cantiere del bersaglio ne avra' bisogno davvero. Un catalogo che
-#   nasce pieno di righe che nessuno usa smette di dire qualcosa.
+#   ⚠️ Non si seminano tipi speculativi: un tipo entra quando qualcuno lo usa
+#   davvero, una riga del CSV alla volta. Un catalogo che nasce pieno di righe
+#   che nessuno usa smette di dire qualcosa. Cosi' sono entrati, dopo i primi
+#   quattro, i tipi dei documenti (DDT_VENDITA, ...) e SOGGETTO (2026-12-09).
 #   Riferimento: `brief-db-bersaglio-errore.md`, passo T-1c.
 #
 # ── SUL CONTENUTO DI `eventi_dominio` ──────────────────────────────

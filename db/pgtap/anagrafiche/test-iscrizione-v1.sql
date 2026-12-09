@@ -13,7 +13,7 @@
 --
 -- L'iscrizione da se': la domanda, la conferma col token, l'approvazione e il
 -- rifiuto dell'operatore, il freno per provenienza.
---   anagrafiche.fn_registra_iscrizione            20261207-04
+--   anagrafiche.fn_registra_iscrizione            20261207-04; i vincoli della prova per nome 20261208-71
 --   anagrafiche.fn_iscrizione_del_token           20261206-70
 --   anagrafiche.fn_applica_conferma_iscrizione    20261206-71 (interna)
 --   anagrafiche.fn_conferma_iscrizione            20261206-72
@@ -40,7 +40,7 @@
 --   chiamano ogni verbo fra DEFERRED e IMMEDIATE, come un COMMIT: i guard
 --   differiti dei soggetti parlano a creazione finita.
 --
--- Elenco test (plan 42):
+-- Elenco test (plan 48):
 --   La postura
 --    1) i cinque verbi sono SECURITY DEFINER, l'app li esegue, PUBLIC no
 --    2) le tre interne: l'app non le esegue
@@ -99,15 +99,30 @@
 --   39) la riga frenata scade a fine freno
 --   La forma
 --   40) un'email di 254 caratteri passa la domanda e la conferma (Q-L8-7)
---   41) i nove codici E_ISCRIZIONE_* sono a catalogo con la loro classe
+--   41) i dieci codici E_ISCRIZIONE_* sono a catalogo con la loro classe
+--       (E_ISCRIZIONE_PASSWORD_NON_VALIDA, R-A-3, lo emette il backend)
 --   42) i parametri dell'iscrizione: il valore di sistema e l'override
+--   Una transazione sola (R-A-4)
+--   43) domanda e conferma nella stessa transazione: la conferma passa, CONFERMATA
+--   44) la domanda con un controllo differito di chi chiama gia' in coda: passa, e
+--       il controllo resta di chi chiama, che lo sistema prima del COMMIT (la prova
+--       della nascita fa scattare solo i vincoli delle tabelle che scrive)
+--   Chi puo' decidere una domanda (R-B6-2)
+--   45) la check: [] per la propria azienda in RICHIESTA; ALTRA_AZIENDA per un'altra
+--       azienda; NON_IN_RICHIESTA per una chiusa; [] per una che non c'e'; NULL rifiutato
+--   46) la vista delle azioni: le due coppie di colonne dicono il primo motivo, NULL se si decide
+--   47) PRESIDIO: i due verbi non scrivono piu' il confronto con l'azienda ne' lo stato
+--       (rifiuto): lo chiedono alla check (linee-guida-sql §12.5.2)
+--   48) il rifiuto dall'operatore di un'altra azienda: E_ISCRIZIONE_ALTRA_AZIENDA, dalla check
+--   49) l'ordine del rifiuto: una domanda gia' chiusa, senza motivo, dice lo stato
+--       (E_ISCRIZIONE_NON_IN_RICHIESTA) e non il motivo mancante: azienda e stato prima del motivo
 -- ------------------------------------------------------------
 
 BEGIN;
 
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(42);
+SELECT plan(49);
 
 -- Esegue un'istruzione fra DEFERRED e IMMEDIATE e ne restituisce il nome del
 -- vincolo (il codice d'errore del dominio), lo SQLSTATE per un altro errore,
@@ -236,7 +251,8 @@ $$;
 CREATE TEMP TABLE _cf AS
 SELECT x.chi, dbops.fn_pgtap_cf_libero(x.cognome, x.nome, 'M', DATE '1980-05-17') AS cf, x.cognome, x.nome
   FROM (VALUES ('nuovo', 'Iscritto', 'Primo'), ('lungo', 'Lunghi', 'Secondo'),
-               ('freno', 'Frenati', 'Terzo'), ('altra', 'Altri', 'Quarto')) x(chi, cognome, nome);
+               ('freno', 'Frenati', 'Terzo'), ('altra', 'Altri', 'Quarto'),
+               ('stessa', 'Stessi', 'Quinto'), ('coda', 'Codati', 'Sesto')) x(chi, cognome, nome);
 
 -- I soggetti che ci sono gia': verificato, da verificare, senza l'email, con
 -- partita IVA, un altro privato. L'email della domanda sta fra i contatti di tutti, tranne l'estraneo.
@@ -702,9 +718,10 @@ SELECT is(
     'E_ISCRIZIONE_ALTRA_AZIENDA=NON_PERMESSO | E_ISCRIZIONE_CHIUSA=NON_DISPONIBILE | '
     'E_ISCRIZIONE_FRENATA=NON_PERMESSO | E_ISCRIZIONE_MOTIVO_OBBLIGATORIO=DATO_ERRATO | '
     'E_ISCRIZIONE_NON_IN_RICHIESTA=CONFLITTO_STATO | E_ISCRIZIONE_NON_TROVATA=NON_TROVATO | '
-    'E_ISCRIZIONE_PASSWORD_MANCANTE=DATO_ERRATO | E_ISCRIZIONE_UTILITY_DA_SCEGLIERE=DATO_ERRATO | '
+    'E_ISCRIZIONE_PASSWORD_MANCANTE=DATO_ERRATO | E_ISCRIZIONE_PASSWORD_NON_VALIDA=DATO_ERRATO | '
+    'E_ISCRIZIONE_UTILITY_DA_SCEGLIERE=DATO_ERRATO | '
     'E_ISCRIZIONE_UTILITY_NON_APERTA=DATO_ERRATO',
-    '41. i nove codici sono a catalogo con la loro classe');
+    '41. i dieci codici sono a catalogo con la loro classe');
 
 SELECT is(
     (SELECT string_agg(r::text, '|')
@@ -718,6 +735,146 @@ SELECT is(
                FROM anagrafiche.fn_iscrizione_cliente_proposto((SELECT azienda FROM _porte WHERE lato = 'B')) p) x),
     'true|true',
     '42. le condizioni di partenza: l''override di A, il valore di sistema per B');
+
+-- ============================================================
+-- Una transazione sola (R-A-4)
+-- ============================================================
+-- Le istruzioni in un solo tratto DEFERRED, come una transazione del backend fino al COMMIT:
+--   l'IMMEDIATE finale e' il COMMIT. Rende 'ok', o il nome del vincolo (lo SQLSTATE) del primo rifiuto.
+CREATE OR REPLACE FUNCTION pg_temp.in_una_transazione(p_sql text[]) RETURNS text
+LANGUAGE plpgsql AS $$
+DECLARE
+    v_sql    text;  -- un'istruzione dell'elenco: nessuna colonna
+    v_codice text;  -- un nome di vincolo, nessuna colonna
+BEGIN
+    SET CONSTRAINTS ALL DEFERRED;
+    FOREACH v_sql IN ARRAY p_sql LOOP
+        EXECUTE v_sql;
+    END LOOP;
+    SET CONSTRAINTS ALL IMMEDIATE;
+    RETURN 'ok';
+EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_codice = CONSTRAINT_NAME;
+    RETURN COALESCE(NULLIF(v_codice, ''), SQLSTATE);
+END $$;
+
+SELECT pg_temp.anonimo();
+
+-- La domanda e la conferma una dopo l'altra, senza COMMIT in mezzo: la prova della nascita non
+--   lascia i vincoli IMMEDIATE a chi viene dopo (il blocco annullato rimette il modo di prima).
+-- ⚠️ L'esito si scrive prima e si legge dopo: una lettura nella stessa istruzione della chiamata
+--   vede la fotografia di prima, senza le righe che la funzione scrive.
+CREATE TEMP TABLE _t43 AS
+SELECT pg_temp.in_una_transazione(ARRAY[
+        pg_temp.domanda('A', pg_temp.email('stessa'), (SELECT cf FROM _cf WHERE chi = 'stessa'),
+                        'Stessi', 'Quinto', md5('t-stessa' || (SELECT k FROM _k)), '192.0.2.20'),
+        format('SELECT * FROM anagrafiche.fn_conferma_iscrizione(%L, %L, ''192.0.2.20'')',
+               md5('t-stessa' || (SELECT k FROM _k)), 'pbkdf2_sha256$pgtap$s')]) AS esito;
+SELECT is(
+    (SELECT esito FROM _t43)
+    || '|' || COALESCE((SELECT string_agg(i.stato, ',') FROM anagrafiche.iscrizioni i
+                         WHERE i.email = pg_temp.email('stessa')), 'nessuna'),
+    'ok|CONFERMATA',
+    '43. domanda e conferma nella stessa transazione: la conferma passa');
+
+-- Chi chiama ha gia' in coda un controllo differito (una figlia senza il padre, che scrive dopo):
+--   la domanda non lo giudica, e non lo consuma. Il contatore dice quante volte il controllo e'
+--   scattato davvero: una sola, al COMMIT. Lo scatto dentro la prova della nascita, se c'e', si
+--   annulla con lei, e il controllo deve restare in coda.
+CREATE TEMP TABLE _coda_padre (id integer PRIMARY KEY);
+CREATE TEMP TABLE _coda_figlia (
+    id       integer PRIMARY KEY,
+    padre_id integer CONSTRAINT fk_coda_figlia_padre REFERENCES _coda_padre (id) DEFERRABLE INITIALLY DEFERRED);
+CREATE TEMP TABLE _coda_scatti (figlia_id integer);
+CREATE OR REPLACE FUNCTION pg_temp.trgfn_coda_conta() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    INSERT INTO _coda_scatti (figlia_id) VALUES (NEW.id);
+    RETURN NULL;
+END $$;
+CREATE CONSTRAINT TRIGGER trg_coda_conta AFTER INSERT ON _coda_figlia
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION pg_temp.trgfn_coda_conta();
+CREATE TEMP TABLE _t44 AS
+SELECT pg_temp.in_una_transazione(ARRAY[
+        'INSERT INTO _coda_figlia (id, padre_id) VALUES (1, 1)',
+        pg_temp.domanda('A', pg_temp.email('coda'), (SELECT cf FROM _cf WHERE chi = 'coda'),
+                        'Codati', 'Sesto', md5('t-coda' || (SELECT k FROM _k)), '192.0.2.21'),
+        'INSERT INTO _coda_padre (id) VALUES (1)']) AS esito;
+SELECT is(
+    (SELECT esito FROM _t44) || '|' || (SELECT count(*) FROM _coda_scatti WHERE figlia_id = 1),
+    'ok|1',
+    '44. un controllo differito di chi chiama: la domanda passa, e il controllo scatta una volta, al COMMIT');
+
+-- ============================================================
+-- Chi puo' decidere una domanda (R-B6-2)
+-- ============================================================
+-- La domanda del privato con partita IVA (31), confermata: va all'operatore, RICHIESTA.
+SELECT pg_temp.anonimo();
+SELECT pg_temp.esegui(format('SELECT * FROM anagrafiche.fn_conferma_iscrizione(%L, %L, ''192.0.2.5'')',
+                             md5('t-piva' || (SELECT k FROM _k)), 'pbkdf2_sha256$pgtap$p'));
+CREATE TEMP TABLE _dec AS
+SELECT (SELECT (r ->> 'iscrizione_id')::bigint FROM _r5) AS richiesta,
+       (SELECT (r ->> 'iscrizione_id')::bigint FROM _r3) AS chiusa;
+
+DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT operatore FROM _porte WHERE lato = 'A')); END $ctx$;
+CREATE TEMP TABLE _chk_a AS
+SELECT (SELECT stato FROM anagrafiche.iscrizioni WHERE id = (SELECT richiesta FROM _dec)) AS stato,
+       anagrafiche.fn_check_decisione_iscrizione((SELECT richiesta FROM _dec)) AS richiesta,
+       anagrafiche.fn_check_decisione_iscrizione((SELECT chiusa FROM _dec)) -> 0 ->> 'reason' AS chiusa,
+       anagrafiche.fn_check_decisione_iscrizione(-1) AS assente,
+       pg_temp.codice('SELECT anagrafiche.fn_check_decisione_iscrizione(NULL)') AS nulla;
+DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT operatore FROM _porte WHERE lato = 'B')); END $ctx$;
+CREATE TEMP TABLE _chk_b AS
+SELECT anagrafiche.fn_check_decisione_iscrizione((SELECT richiesta FROM _dec)) -> 0 AS motivo;
+SELECT is(
+    (SELECT concat_ws('|', a.stato, a.richiesta, a.chiusa, a.assente, a.nulla,
+                      b.motivo ->> 'codice', b.motivo ->> 'reason', b.motivo ->> 'reason_key')
+       FROM _chk_a a CROSS JOIN _chk_b b),
+    'RICHIESTA|[]|NON_IN_RICHIESTA|[]|E_SCRIPT_CHIAMATA_NON_VALIDA|'
+    'E_ISCRIZIONE_ALTRA_AZIENDA|ALTRA_AZIENDA|anagrafiche.iscrizioni.decisione_blocco.altra_azienda',
+    '45. la check: decide la propria azienda in richiesta; un''altra azienda, una chiusa, una assente, NULL');
+
+DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT operatore FROM _porte WHERE lato = 'A')); END $ctx$;
+SELECT is(
+    (SELECT string_agg(concat_ws(':', CASE v.iscrizione_id WHEN d.richiesta THEN 'richiesta' ELSE 'chiusa' END,
+                                 COALESCE(v.approvazione_blocco_reason, '-'), COALESCE(v.approvazione_blocco_reason_key, '-'),
+                                 COALESCE(v.rifiuto_blocco_reason, '-'), COALESCE(v.rifiuto_blocco_reason_key, '-')),
+                       ' | ' ORDER BY v.iscrizione_id = d.richiesta)
+       FROM anagrafiche.vw_iscrizioni_azioni v CROSS JOIN _dec d
+      WHERE v.iscrizione_id IN (d.richiesta, d.chiusa)),
+    'chiusa:NON_IN_RICHIESTA:anagrafiche.iscrizioni.decisione_blocco.non_in_richiesta:'
+    'NON_IN_RICHIESTA:anagrafiche.iscrizioni.decisione_blocco.non_in_richiesta | richiesta:-:-:-:-',
+    '46. la vista delle azioni: il primo motivo nelle due coppie di colonne, niente dove si decide');
+
+SELECT is(
+    (SELECT string_agg(p.proname || ':'
+                       || (pg_get_functiondef(p.oid) LIKE '%fn_get_ba_nuovo_emittente_sr_id%') || ':'
+                       || (pg_get_functiondef(p.oid) LIKE '%<> ''RICHIESTA''%') || ':'
+                       || (pg_get_functiondef(p.oid) LIKE '%fn_check_decisione_iscrizione%'),
+                       ',' ORDER BY p.proname)
+       FROM pg_proc p
+      WHERE p.pronamespace = 'anagrafiche'::regnamespace
+        AND p.proname IN ('fn_approva_iscrizione', 'fn_rifiuta_iscrizione')),
+    'fn_approva_iscrizione:false:false:true,fn_rifiuta_iscrizione:false:false:true',
+    '47. i due verbi non scrivono il predicato: lo chiedono alla check');
+
+DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT operatore FROM _porte WHERE lato = 'B')); END $ctx$;
+SELECT is(
+    pg_temp.codice(format('SELECT anagrafiche.fn_rifiuta_iscrizione(%s, ''Non e'''' nostra'')',
+                          (SELECT richiesta FROM _dec)))
+    || '|' || (SELECT stato FROM anagrafiche.iscrizioni WHERE id = (SELECT richiesta FROM _dec)),
+    'E_ISCRIZIONE_ALTRA_AZIENDA|RICHIESTA',
+    '48. il rifiuto dall''operatore di un''altra azienda: il primo motivo della check, la domanda resta');
+
+-- La domanda del caso 29, gia' RIFIUTATA dall'operatore A: rifiutata di nuovo senza motivo. Prima
+--   di 20261208-63 il motivo si giudicava prima dello stato, e l'esito era MOTIVO_OBBLIGATORIO.
+DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT operatore FROM _porte WHERE lato = 'A')); END $ctx$;
+SELECT is(
+    pg_temp.codice(format('SELECT anagrafiche.fn_rifiuta_iscrizione(%s, ''  '')',
+                          (SELECT r ->> 'iscrizione_id' FROM _r4))),
+    'E_ISCRIZIONE_NON_IN_RICHIESTA',
+    '49. una domanda gia'' chiusa, rifiutata senza motivo: lo stato prima del motivo');
+SELECT pg_temp.anonimo();
 
 SELECT * FROM finish();
 ROLLBACK;

@@ -29,7 +29,7 @@ AS $function$
 $function$
 
 COMMENT ON FUNCTION script.fn_codice_fiscale_cognome(p_cognome text)
-IS 'I tre caratteri del cognome nel codice fiscale italiano: dalle lettere (tolti accenti, apostrofi, spazi e segni), le consonanti nell''ordine, poi le vocali, poi X fino a tre. Senza lettere: NULL. La leggono script.fn_check_codice_fiscale_coerente e la fixture dbops.fn_pgtap_cf_libero.';
+IS 'I tre caratteri del cognome nel codice fiscale italiano: dalle lettere (tolti accenti, apostrofi, spazi e segni), le consonanti nell''ordine, poi le vocali, poi X fino a tre. Senza lettere: NULL. La leggono script.fn_check_codice_fiscale_coerente, script.fn_codice_fiscale_calcolato (che rifiuta il NULL col campo) e la fixture dbops.fn_pgtap_cf_libero.';
 ```
 
 </div>

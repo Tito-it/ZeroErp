@@ -119,7 +119,9 @@ search:
 - [fn_cliente_dal_billing_account](funzioni/fn_cliente_dal_billing_account.md) — **Il cliente e la utility di un documento sono quelli del suo billing account.**
 - [fn_clone_catasto_from_parent_by_istanza](funzioni/fn_clone_catasto_from_parent_by_istanza.md) — (latest review 25-11-26) La funzione **`script.fn_clone_catasto_from_parent_by_istanza(p_istanza_utilities_id)`** gestisce la **clonazione** di un record catastale (`anagrafiche.catasto_unita_immobiliari`) dalla **parent_istanza** verso l’istanza corrente, tipicamente nel flusso di **subentro**.
 - [fn_codice_dominio](funzioni/fn_codice_dominio.md) — Dice se un errore **catturato** è un errore di dominio, e qual è il suo codice. Riceve lo SQLSTATE e il canale `CONSTRAINT` della diagnostica (`GET STACKED DIAGNOSTICS … RETURNED_SQLSTATE, CONSTRAINT_NAME`) e risponde:
+- [fn_codice_fiscale_calcolato](funzioni/fn_codice_fiscale_calcolato.md)
 - [fn_codice_fiscale_cognome](funzioni/fn_codice_fiscale_cognome.md)
+- [fn_codice_fiscale_controllo](funzioni/fn_codice_fiscale_controllo.md)
 - [fn_codice_fiscale_data](funzioni/fn_codice_fiscale_data.md)
 - [fn_codice_fiscale_luogo](funzioni/fn_codice_fiscale_luogo.md)
 - [fn_codice_fiscale_nome](funzioni/fn_codice_fiscale_nome.md)
@@ -393,7 +395,7 @@ search:
 - [fn_url_porta_principale](funzioni/fn_url_porta_principale.md)
 - [fn_username_di_default](funzioni/fn_username_di_default.md)
 - [fn_utente_di_sessione](funzioni/fn_utente_di_sessione.md) — Dà l'utente della richiesta: l'id che il backend scrive nella sessione (`app.current_user_id`) a ogni chiamata autenticata. Ogni funzione, vista e policy RLS del database che ha bisogno di sapere chi sta agendo lo legge da qui, invece di convertire il valore da sé.
-- [fn_valida_codice_fiscale](funzioni/fn_valida_codice_fiscale.md) — * **Validazione formale** del Codice Fiscale (CF) calcolando e confrontando il carattere di controllo. * **Supporto omocodici**, garantendo validità anche per CF derivati con omolettere. * **Delegare al backend** i controlli di congruenza con data di nascita, sesso e luogo di nascita per mantenere flessibilità applicativa.
+- [fn_valida_codice_fiscale](funzioni/fn_valida_codice_fiscale.md) — Risponde a una domanda: **il codice fiscale italiano è formalmente valido?** Rende `true` o `false`, mai un errore.
 - [fn_valida_partita_iva](funzioni/fn_valida_partita_iva.md) — Verificare **formalmente** la correttezza di una Partita IVA italiana (11 cifre) calcolando il **check digit** con l’algoritmo di Luhn modificato, restituendo:
 - [fn_validate_cf_piva_it](funzioni/fn_validate_cf_piva_it.md) — * **Centralizzazione Validazioni**: Unico punto per verificare CF e P.IVA in accordo ai formati configurati. * **Dinamicità**: I formati (alfanumerico, numerico, lunghezza) sono letti da `config.tipi_soggetto_dettaglio` e possono variare per Stato. * **Estendibilità**: Aggiunta futura di funzioni con suffissi di Stato, es. `_FR`, `_DE`, `_UK`.
 - [fn_valore_parametro_non_conforme](funzioni/fn_valore_parametro_non_conforme.md)

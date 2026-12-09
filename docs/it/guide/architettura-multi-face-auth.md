@@ -1,6 +1,6 @@
 # Guida — Architettura Multi-Face Auth
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 9 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, frontend e analisti funzionali
 >
@@ -26,6 +26,7 @@
 > * [anagrafiche.fn_registra_iscrizione](/dbzero/anagrafiche/funzioni/fn_registra_iscrizione) · [anagrafiche.fn_iscrizione_del_token](/dbzero/anagrafiche/funzioni/fn_iscrizione_del_token) · [anagrafiche.fn_conferma_iscrizione](/dbzero/anagrafiche/funzioni/fn_conferma_iscrizione) — la domanda d'iscrizione da sé, la pagina del link, la conferma
 > * [anagrafiche.fn_esito_conferma_iscrizione](/dbzero/anagrafiche/funzioni/fn_esito_conferma_iscrizione) — la decisione della conferma: quale dei quattro esiti, e con quale motivo, senza scrivere niente
 > * [anagrafiche.fn_approva_iscrizione](/dbzero/anagrafiche/funzioni/fn_approva_iscrizione) · [anagrafiche.fn_rifiuta_iscrizione](/dbzero/anagrafiche/funzioni/fn_rifiuta_iscrizione) — l'operatore decide una domanda che passa da lui
+> * [anagrafiche.fn_check_decisione_iscrizione](/dbzero/anagrafiche/funzioni/fn_check_decisione_iscrizione) · [anagrafiche.vw_iscrizioni_azioni](/dbzero/anagrafiche/views/vw_iscrizioni_azioni) — chi può decidere una domanda, e perché no, riga per riga
 > * [script.fn_login_freno_passo](/dbzero/script/funzioni/fn_login_freno_passo) — il passo del freno, una regola sola per il login e per l'iscrizione da sé
 >
 > **Vedi anche** — API e service backend:
@@ -623,10 +624,15 @@ Gli errori dei dati arrivano dal DB all'invio della domanda, sul loro campo. I d
      `VESTE_REVOCATA`). La revoca tiene, come per l'invito.
 4. **L'operatore** dell'azienda, col livello `TUTTO` sul cliente, approva
    (`anagrafiche.fn_approva_iscrizione`) o rifiuta col motivo (`anagrafiche.fn_rifiuta_iscrizione`) solo
-   una domanda in `RICHIESTA` della sua azienda (`E_ISCRIZIONE_ALTRA_AZIENDA`). Il motivo che scrive resta
+   una domanda in `RICHIESTA` della sua azienda (`E_ISCRIZIONE_ALTRA_AZIENDA`, `E_ISCRIZIONE_NON_IN_RICHIESTA`).
+   Il motivo che scrive resta
    accanto al codice per cui la domanda era arrivata a lui: il codice dice perché è passata dall'operatore,
-   il testo perché l'operatore l'ha rifiutata. Le domande le trova nella lista delle iscrizioni della sua
-   azienda. L'approvazione crea come
+   il testo perché l'operatore l'ha rifiutata. La lista delle iscrizioni mostra le domande di tutte le
+   aziende del suo perimetro; su quelle che non può decidere «Approva» e «Rifiuta» sono spenti, col motivo.
+   La regola è una sola (`anagrafiche.fn_check_decisione_iscrizione`): la chiamano i due verbi e la legge la
+   lista, riga per riga (`anagrafiche.vw_iscrizioni_azioni`). Lo stato, per l'approvazione, lo giudica di
+   nuovo la funzione della conferma sotto il lucchetto della riga: due operatori sulla stessa domanda non la
+   decidono due volte. L'approvazione crea come
    la conferma. Se l'email non aveva una credenziale, questa nasce senza password, la veste nasce
    **spenta** e il backend manda l'invito del §8.1: l'approvazione è un invito dell'operatore. Approvare
    non verifica il soggetto: è un gesto a parte.
@@ -834,8 +840,9 @@ cliente attiva l'accesso ed entra dalla porta di quell'azienda.
   `/api/v1/portale/` o `/api/v1/shop/`, sulle loro basi;
 * la **RLS del fornitore**: le policy su `acquisti.ordini` e `acquisti.ddt` ci sono, la RLS su quelle
   tabelle va accesa con le API del fornitore;
-* l'**email dell'iscrizione da sé** (§8.2): database, endpoint e pagine ci sono; manca il template
-  `ISCRIZIONE_CONFERMA`, e finché manca il link non parte.
+* l'**email dell'iscrizione da sé** (§8.2): database, endpoint, pagine e template `ISCRIZIONE_CONFERMA`
+  (variabili `azienda` e `link`) ci sono; la mail non dice ancora fino a quando il link vale, anche se la
+  domanda rende la scadenza.
 
 **Evoluzioni possibili:**
 

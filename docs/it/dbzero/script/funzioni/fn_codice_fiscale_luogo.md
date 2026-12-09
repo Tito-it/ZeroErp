@@ -29,7 +29,7 @@ AS $function$
 $function$
 
 COMMENT ON FUNCTION script.fn_codice_fiscale_luogo(p_comune_id integer)
-IS 'I quattro caratteri del luogo di nascita nel codice fiscale italiano, dal comune di nascita: il codice catastale del comune se il suo stato (provincia, regione, stato) ha ISO2 IT, altrimenti quello dello stato (il codice Z… di chi e'' nato all''estero), dal JSON extra_country di config.comuni e config.stati. Comune NULL o inesistente, catena interrotta, codice mancante: NULL, il luogo non si confronta. La leggono script.fn_check_codice_fiscale_coerente e la fixture dbops.fn_pgtap_cf_libero.';
+IS 'I quattro caratteri del luogo di nascita nel codice fiscale italiano, dal comune di nascita: il codice catastale del comune se il suo stato (provincia, regione, stato) ha ISO2 IT, altrimenti quello dello stato (il codice Z… di chi e'' nato all''estero), dal JSON extra_country di config.comuni e config.stati. Comune NULL o inesistente, catena interrotta, codice mancante: NULL, il luogo non si confronta. La leggono script.fn_check_codice_fiscale_coerente, script.fn_codice_fiscale_calcolato (che rifiuta il NULL col campo) e la fixture dbops.fn_pgtap_cf_libero.';
 ```
 
 </div>
