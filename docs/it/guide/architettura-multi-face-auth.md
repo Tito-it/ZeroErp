@@ -601,8 +601,13 @@ Gli errori dei dati arrivano dal DB all'invio della domanda, sul loro campo. I d
 1. **La domanda** (`anagrafiche.fn_registra_iscrizione`, anonima). Chi la compila dà email, natura, dati
    fiscali, indirizzi e, per una società, il referente. L'azienda la dice la porta accesa da cui arriva la
    richiesta (`E_PORTA_NON_TROVATA`). L'utility si sceglie fra quelle che l'azienda tiene aperte
-   ([Emittenti fiscali](/guide/emittenti-fiscali)). I dati si controllano con le regole della creazione
-   vera del soggetto: un dato sbagliato risponde subito, col suo codice. La domanda non dice mai se il
+   ([Emittenti fiscali](/guide/emittenti-fiscali)). La natura dichiarata deve essere fra quelle che il
+   ruolo cliente ammette oggi, con la stessa regola che la giudica quando il ruolo nasce
+   ([Soggetti e ruoli](/guide/soggetti-e-ruoli-anagrafici#la-compatibilita-natura-ruolo)):
+   altrimenti `E_RUOLO_NATURA_NON_AMMESSA`, sul campo della natura. Si giudica la natura dichiarata
+   anche se il soggetto c'è già, perché il rifiuto dipenda solo da ciò che si è scritto; la natura del
+   soggetto che c'è la giudica la conferma, quando il ruolo nasce. I dati si controllano con le regole
+   della creazione vera del soggetto: un dato sbagliato risponde subito, col suo codice. La domanda non dice mai se il
    soggetto o l'email esistono già. Una domanda nuova con la stessa email e lo stesso identificativo dalla
    stessa porta prende il posto di quella in attesa, e il link vecchio non vale più. Sopra c'è il freno
    per provenienza (§3.2).
@@ -841,9 +846,6 @@ cliente attiva l'accesso ed entra dalla porta di quell'azienda.
   `/api/v1/portale/` o `/api/v1/shop/`, sulle loro basi;
 * la **RLS del fornitore**: le policy su `acquisti.ordini` e `acquisti.ddt` ci sono, la RLS su quelle
   tabelle va accesa con le API del fornitore;
-* l'**email dell'iscrizione da sé** (§8.2): database, endpoint, pagine e template `ISCRIZIONE_CONFERMA`
-  (variabili `azienda` e `link`) ci sono; la mail non dice ancora fino a quando il link vale, anche se la
-  domanda rende la scadenza.
 
 **Evoluzioni possibili:**
 

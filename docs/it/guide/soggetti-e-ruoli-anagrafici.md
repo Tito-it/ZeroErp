@@ -44,6 +44,7 @@
 > * [script.fn_codice_fiscale_cognome](/dbzero/script/funzioni/fn_codice_fiscale_cognome), [script.fn_codice_fiscale_nome](/dbzero/script/funzioni/fn_codice_fiscale_nome), [script.fn_codice_fiscale_data](/dbzero/script/funzioni/fn_codice_fiscale_data), [script.fn_codice_fiscale_luogo](/dbzero/script/funzioni/fn_codice_fiscale_luogo) — le parti del codice fiscale, dai dati della persona
 > * [script.fn_codice_fiscale_controllo](/dbzero/script/funzioni/fn_codice_fiscale_controllo) · [script.fn_codice_fiscale_calcolato](/dbzero/script/funzioni/fn_codice_fiscale_calcolato) — il carattere di controllo, e il codice calcolato che il modulo propone
 > * [anagrafiche.fn_verifica_soggetto](/dbzero/anagrafiche/funzioni/fn_verifica_soggetto), [anagrafiche.fn_check_verifica_soggetto](/dbzero/anagrafiche/funzioni/fn_check_verifica_soggetto) — la verifica del soggetto nato da un'iscrizione, e chi può farla
+> * [anagrafiche.fn_nature_ammesse_per_ruolo](/dbzero/anagrafiche/funzioni/fn_nature_ammesse_per_ruolo) — le nature che un ruolo ammette oggi: la matrice letta in un posto solo
 > * [anagrafiche.trgfn_soggetti_ruoli_guard_natura_ammessa](/dbzero/anagrafiche/funzioni/trgfn_soggetti_ruoli_guard_natura_ammessa) — la natura ammessa per il ruolo richiesto
 > * [anagrafiche.fn_titolo_iva_ammesso](/dbzero/anagrafiche/funzioni/fn_titolo_iva_ammesso) — la natura ammette il tipo di titolo IVA?
 > * [script.fn_get_or_create_soggetto_ruolo](/dbzero/script/funzioni/fn_get_or_create_soggetto_ruolo) — il ruolo di un soggetto, creato se manca
@@ -512,13 +513,19 @@ I soggetti usano un UUID come chiave, perché sono entità che possono passare f
 
 Non ogni ruolo si assegna a ogni natura. La matrice
 [config.tipi_ruoli_nature_ammesse](/dbzero/config/tabelle/tipi_ruoli_nature_ammesse) dice, per
-ogni ruolo, quali **macro-tipologie** lo possono ricoprire, e
+ogni ruolo, quali **macro-tipologie** lo possono ricoprire. La legge una funzione sola,
+[anagrafiche.fn_nature_ammesse_per_ruolo](/dbzero/anagrafiche/funzioni/fn_nature_ammesse_per_ruolo),
+che per un ruolo e un giorno dà le nature ammesse e se il ruolo è vincolato.
 [anagrafiche.trgfn_soggetti_ruoli_guard_natura_ammessa](/dbzero/anagrafiche/funzioni/trgfn_soggetti_ruoli_guard_natura_ammessa)
-lo controlla quando il ruolo nasce (`E_RUOLO_NATURA_NON_AMMESSA`, col ruolo e la natura nella frase).
+la chiede quando il ruolo nasce (`E_RUOLO_NATURA_NON_AMMESSA`, col ruolo e la natura nella frase), e
+la chiede anche chi propone le nature prima che il ruolo esista: la domanda d'iscrizione da sé giudica
+la natura dichiarata per il ruolo cliente ([Architettura Multi-Face Auth](/guide/architettura-multi-face-auth)),
+e il modulo propone solo le nature che la funzione ammette.
 
 * Una riga della matrice vale se è attiva e valida alla data operativa.
 * Un ruolo **senza nessuna riga** nella matrice è aperto a ogni natura. Basta una riga, anche
-  spenta, perché il ruolo sia vincolato.
+  spenta o scaduta, perché il ruolo sia vincolato: un ruolo con le righe tutte spente non ammette
+  nessuna natura.
 
 ---
 

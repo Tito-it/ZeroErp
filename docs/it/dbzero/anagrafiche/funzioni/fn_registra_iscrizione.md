@@ -36,6 +36,9 @@ DECLARE
     v_ttl          integer;  -- ttl della regola CLEANUP_AT: nessuna colonna
     v_scritte      jsonb;    -- le righe scritte per tabella prima della nascita: nessuna colonna
     v_vincoli      text;     -- i vincoli differiti da far scattare, per nome: nessuna colonna
+    v_ammessa      boolean;  -- la natura dichiarata e' ammessa per il cliente: nessuna colonna
+    v_ruolo        config.tipi_ruoli.descrizione%TYPE;
+    v_natura       config.tipi_soggetto.descrizione%TYPE;
 BEGIN
     -- =========================================================
     -- Scopo:
@@ -52,6 +55,8 @@ BEGIN
     --   - nessuna utility aperta: E_ISCRIZIONE_CHIUSA; utility
     --     non aperta: E_ISCRIZIONE_UTILITY_NON_APERTA; piu'
     --     d'una e nessuna scelta: E_ISCRIZIONE_UTILITY_DA_SCEGLIERE;
+    --   - natura dichiarata che il ruolo cliente non ammette
+    --     oggi: E_RUOLO_NATURA_NON_AMMESSA;
     --   - i dati: le regole della creazione del soggetto, coi
     --     loro codici (la prova della nascita);
     --   - mai «esiste gia'».
@@ -151,6 +156,32 @@ BEGIN
     v_stato_id := script.fn_stato_id_dichiarato(p_stato_iso2, v_chi);
     v_cf       := script.fn_identificativo_fiscale_forma(p_codice_fiscale);
     v_piva     := script.fn_identificativo_fiscale_forma(p_partita_iva);
+
+    -- 5-bis. La natura dichiarata, per il ruolo cliente: la stessa
+    --    regola del guard che la giudica quando il ruolo nasce. Si
+    --    giudica sempre, anche se il soggetto c'e' gia': il rifiuto
+    --    dipende solo da cio' che chi compila ha scritto. Una natura
+    --    che non c'e' la dice la FK della domanda.
+    SELECT n.ammessa,
+           COALESCE(tr.descrizione, tr.codice_interno),
+           COALESCE(ts.descrizione, ts.id)
+      INTO v_ammessa, v_ruolo, v_natura
+      FROM config.tipi_ruoli tr
+      JOIN config.tipi_soggetto_dettaglio tsd ON tsd.id = p_tipo_soggetto_dettaglio_id
+      JOIN config.tipi_soggetto ts ON ts.id = tsd.tipo_soggetto_id
+      JOIN anagrafiche.fn_nature_ammesse_per_ruolo(tr.id, script.fn_data_operativa()) n
+        ON n.tipo_soggetto_id = tsd.tipo_soggetto_id
+     WHERE tr.codice_interno = 'CL';
+
+    IF v_ammessa IS FALSE THEN
+        PERFORM script.fn_log_and_raise_error(
+            'anagrafiche', v_chi, 'E_RUOLO_NATURA_NON_AMMESSA',
+            jsonb_build_object('campo', 'tipo_soggetto_dettaglio_id',
+                               'tipo_soggetto_dettaglio_id', p_tipo_soggetto_dettaglio_id,
+                               'porta_id', v_porta_id),
+            NULL::uuid,
+            v_ruolo, v_natura);
+    END IF;
 
     -- 6. La domanda: la nuova sostituisce quella in attesa (D-P7).
     v_scadenza := now() + make_interval(hours => v_par.token_ore);
@@ -304,7 +335,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_registra_iscrizione(p_indirizzo text, p_email character varying, p_tipo_soggetto_dettaglio_id bigint, p_token_hash character varying, p_provenienza inet, p_utility_id integer, p_stato_iso2 character, p_codice_fiscale text, p_partita_iva text, p_cognome text, p_nome text, p_sesso character varying, p_data_nascita date, p_comune_nascita_id integer, p_ragione_sociale text, p_referente text, p_forma_giuridica_id bigint, p_provincia_rea_id integer, p_iscrizione_rea character varying, p_capitale_sociale numeric, p_socio_unico anagrafiche.socio_unico_enum, p_liquidazione anagrafiche.liquidazione_enum, p_destinatario_fe character varying, p_pec_fatturazione character varying, p_codice_sdi character varying, p_data_costituzione date, p_indirizzi jsonb)
-IS 'Verbo anonimo della domanda d''iscrizione da se''. In ordine: nessun utente in sessione (E_SCRIPT_CHIAMATA_NON_VALIDA); il freno per provenienza (E_ISCRIZIONE_FRENATA); l''azienda dalla porta accesa dell''indirizzo (E_PORTA_NON_TROVATA); l''utility fra le aperte dell''azienda (nessuna: E_ISCRIZIONE_CHIUSA; una non aperta: E_ISCRIZIONE_UTILITY_NON_APERTA; piu'' d''una e nessuna scelta: E_ISCRIZIONE_UTILITY_DA_SCEGLIERE); lo stato (script.fn_stato_id_dichiarato); la domanda, indirizzi compresi, che sostituisce quella in attesa con la stessa porta, email e identificativo; se il soggetto non c''e'', la prova della nascita (anagrafiche.fn_crea_soggetto_da_iscrizione in una sottotransazione annullata), che controlla i dati con le regole e i codici della creazione vera e fa scattare solo i vincoli differiti delle tabelle che la nascita scrive: i controlli che chi chiama ha gia'' in coda su altre tabelle aspettano il suo COMMIT; il token di tipo ISCRIZIONE con l''hash del backend e la scadenza da iscrizione_token_ore, uguale al cleanup_at della domanda; il passo del freno, con la finestra iscrizione_freno_finestra_minuti, e la scadenza della riga del freno: la piu'' lontana fra l''ultima domanda piu'' il ttl della regola CLEANUP_AT, la fine della finestra e la fine del freno, perche'' la riga non scada mentre conta. Rende la domanda e la scadenza. Non dice mai se il soggetto esiste: lo decide la conferma. Il freno conta solo le domande che restano scritte. SECURITY DEFINER, search_path fissato; riceve l''hash, mai il token in chiaro.';
+IS 'Verbo anonimo della domanda d''iscrizione da se''. In ordine: nessun utente in sessione (E_SCRIPT_CHIAMATA_NON_VALIDA); il freno per provenienza (E_ISCRIZIONE_FRENATA); l''azienda dalla porta accesa dell''indirizzo (E_PORTA_NON_TROVATA); l''utility fra le aperte dell''azienda (nessuna: E_ISCRIZIONE_CHIUSA; una non aperta: E_ISCRIZIONE_UTILITY_NON_APERTA; piu'' d''una e nessuna scelta: E_ISCRIZIONE_UTILITY_DA_SCEGLIERE); lo stato (script.fn_stato_id_dichiarato); la natura dichiarata, che il ruolo cliente deve ammettere oggi secondo anagrafiche.fn_nature_ammesse_per_ruolo, la regola del guard che la giudica quando il ruolo nasce (E_RUOLO_NATURA_NON_AMMESSA, campo tipo_soggetto_dettaglio_id), giudicata anche se il soggetto c''e'' gia'', perche'' il rifiuto dipende solo da cio'' che si dichiara; la domanda, indirizzi compresi, che sostituisce quella in attesa con la stessa porta, email e identificativo; se il soggetto non c''e'', la prova della nascita (anagrafiche.fn_crea_soggetto_da_iscrizione in una sottotransazione annullata), che controlla i dati con le regole e i codici della creazione vera e fa scattare solo i vincoli differiti delle tabelle che la nascita scrive: i controlli che chi chiama ha gia'' in coda su altre tabelle aspettano il suo COMMIT; il token di tipo ISCRIZIONE con l''hash del backend e la scadenza da iscrizione_token_ore, uguale al cleanup_at della domanda; il passo del freno, con la finestra iscrizione_freno_finestra_minuti, e la scadenza della riga del freno: la piu'' lontana fra l''ultima domanda piu'' il ttl della regola CLEANUP_AT, la fine della finestra e la fine del freno, perche'' la riga non scada mentre conta. Rende la domanda e la scadenza. Non dice mai se il soggetto esiste: lo decide la conferma. Il freno conta solo le domande che restano scritte. SECURITY DEFINER, search_path fissato; riceve l''hash, mai il token in chiaro.';
 ```
 
 </div>
