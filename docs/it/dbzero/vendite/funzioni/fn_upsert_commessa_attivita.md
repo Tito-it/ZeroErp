@@ -18,6 +18,7 @@ CREATE OR REPLACE FUNCTION vendite.fn_upsert_commessa_attivita(p_commessa_id big
 AS $function$
 DECLARE
   v_attivita_id              vendite.commesse_attivita.id%TYPE;
+  -- boolean nudo: dice se la riga e' nata ora, nessuna colonna dietro.
   v_is_new                   boolean;
   v_existing_stato_emissione vendite.commesse_attivita.stato_emissione%TYPE;
   v_modificabile             vendite.stati_commessa.modificabile%TYPE;
@@ -25,9 +26,10 @@ DECLARE
   v_tipo_doc_fiscale_id      vendite.commesse_attivita.tipo_doc_fiscale_id%TYPE;
   v_tipo_movimento           vendite.commesse_attivita.tipo_movimento%TYPE;
   v_natura_doc_id            vendite.commesse_attivita.natura_doc_id%TYPE;
-  v_meta_effective           jsonb;
+  v_meta_effective           vendite.commesse_attivita.meta%TYPE;
   v_sorgente_id              vendite.commesse_attivita.sorgente_id%TYPE;
   v_sorgente_uid             vendite.commesse_attivita.sorgente_uid%TYPE;
+  v_descrizione              vendite.commesse_attivita.descrizione%TYPE;
 BEGIN
   -- =========================================================
   -- Upsert idempotente su (commessa_id, segment_key) con
@@ -301,6 +303,39 @@ BEGIN
       FROM script.fn_sorgente_chiave(p_sorgente_tipo_id, p_sorgente_chiave) k;
   END IF;
 
+  -- =========================================================
+  -- La descrizione della riga, quella che arriva in fattura: la
+  -- legge la funzione dalla provenienza, senza un parametro (una
+  -- chiamata che lo dimenticasse manderebbe in fattura quella
+  -- dell'articolo senza errore).
+  --   1. la riga di documento che l'attivita' E'
+  --      (vendite.fn_riga_documento_dell_attivita): p_sorgente_riga,
+  --      nella tabella delle righe del tipo di sorgente, se porta lo
+  --      stesso articolo. Il pezzo di un kit cita la riga del kit
+  --      con l'articolo del componente: non e' quella riga, e prende
+  --      la descrizione del suo articolo. Le righe di contratto non
+  --      hanno la colonna: il contratto modifica il listino, non
+  --      stampa righe sue;
+  --   2. la riga di fattura che una rettifica corregge
+  --      (la nota di credito dice cio' che la fattura aveva detto);
+  --   3. nessuna: resta NULL e la riga prende quella dell'articolo
+  --      dal building block delle righe in a01
+  --      (script.trgfn_righe_default_posizione_descrizione): consumi,
+  --      oneri, quote del listino di un contratto.
+  -- La riga si legge con gli occhi di chi chiama, come la legge il
+  -- guard della provenienza: una riga che non si vede la rifiuta lui.
+  -- =========================================================
+  SELECT r.descrizione
+    INTO v_descrizione
+    FROM vendite.fn_riga_documento_dell_attivita(
+             p_sorgente_tipo_id, p_sorgente_riga, p_articolo_id) r;
+  IF v_descrizione IS NULL AND p_fattura_riga_rettificata_id IS NOT NULL THEN
+    SELECT NULLIF(btrim(fr.descrizione), '')
+      INTO v_descrizione
+      FROM vendite.fatture_righe fr
+     WHERE fr.id = p_fattura_riga_rettificata_id;
+  END IF;
+
   -- Upsert idempotente su (commessa_id, segment_key).
   INSERT INTO vendite.commesse_attivita (
     commessa_id, segment_key, articolo_id, istanza_utility_id, data_attivita,
@@ -310,7 +345,7 @@ BEGIN
     listino_riga_id,
     prezzo_snapshot, prezzo_bloccato, pricing_mode, prezzo_da_riallineare,
     stato_approvazione, stato_emissione, sorgente_tipo_id, sorgente_id, sorgente_uid,
-    sorgente_riga,
+    sorgente_riga, descrizione,
     tipo_movimento, causale_onere_id, meta,
     -- Natura del documento e riga di fattura rettificata (2026-08-18)
     natura_doc_id, fattura_riga_rettificata_id,
@@ -328,7 +363,7 @@ BEGIN
     p_listino_riga_id,
     p_prezzo_snapshot, COALESCE(p_prezzo_bloccato, false), COALESCE(p_pricing_mode, 'FIXED'::varchar), COALESCE(p_prezzo_da_riallineare, false),
     COALESCE(p_stato_approvazione, 'BOZZA'::varchar), COALESCE(p_stato_emissione, 'NON_EMESSA'::varchar), p_sorgente_tipo_id, v_sorgente_id, v_sorgente_uid,
-    p_sorgente_riga,
+    p_sorgente_riga, v_descrizione,
     v_tipo_movimento, p_causale_onere_id, v_meta_effective,
     v_natura_doc_id, p_fattura_riga_rettificata_id,
     p_prezzo_base_snapshot, p_origine_prezzo,
@@ -371,6 +406,11 @@ BEGIN
       sorgente_id                    = EXCLUDED.sorgente_id,
       sorgente_uid                   = EXCLUDED.sorgente_uid,
       sorgente_riga                  = EXCLUDED.sorgente_riga,
+      -- La descrizione segue la provenienza, come il prezzo: e' quella
+      -- che la riga di documento dice ADESSO. EXCLUDED la porta gia'
+      -- completata dall'articolo, se la provenienza non ne ha una (il
+      -- BEFORE INSERT giudica la riga proposta).
+      descrizione                    = EXCLUDED.descrizione,
       -- Il registro della riga lo dichiara il chiamante (mai NULL:
       -- normalizzato a NORMALE). I segment_key non si incrociano fra
       -- push (ORD:/DDT:) e porta manuale (MAN:), quindi un push
@@ -404,7 +444,7 @@ END
 $function$
 
 COMMENT ON FUNCTION vendite.fn_upsert_commessa_attivita(p_commessa_id bigint, p_segment_key character varying, p_articolo_id uuid, p_istanza_utility_id bigint, p_data_attivita date, p_uom_id bigint, p_quantita numeric, p_competenza_mese date, p_competenza_dal date, p_competenza_al date, p_prezzo_snapshot numeric, p_prezzo_base_snapshot numeric, p_origine_prezzo character varying, p_tipo_variazione_applicata character varying, p_valore_variazione_applicata numeric, p_promo_id bigint, p_contratto_id bigint, p_categoria_cliente_id_snapshot smallint, p_classe_utenza_id_snapshot integer, p_qta_operativa numeric, p_uom_operativa_id bigint, p_factor_to_base numeric, p_posticipa_al date, p_tipo_doc_fiscale_id bigint, p_valuta_id integer, p_area_geografica_id bigint, p_listino_versione_id bigint, p_prezzo_bloccato boolean, p_pricing_mode character varying, p_prezzo_da_riallineare boolean, p_stato_approvazione character varying, p_stato_emissione character varying, p_sorgente_tipo_id bigint, p_sorgente_chiave text, p_tipo_movimento character varying, p_meta jsonb, p_causale_onere_id bigint, p_natura_doc_id bigint, p_fattura_riga_rettificata_id bigint, p_listino_riga_id bigint, p_sorgente_riga bigint)
-IS 'La madre della riga di commessa: upsert idempotente su (commessa_id, segment_key) di una riga operativa, con lo snapshot di prezzo obbligatorio. Ritorna (attivita_id, is_new). La segment_key la compone chi chiama, con script.fn_segment_key. La provenienza: p_sorgente_tipo_id con la chiave del documento come la ha il chiamante (p_sorgente_chiave, l''id o l''uid in testo, per qualunque tipo) e la riga del documento (p_sorgente_riga); la chiave si scrive nella colonna del key_selector del tipo (sorgente_id o sorgente_uid), tradotta da script.fn_sorgente_chiave, che solleva su un documento che non esiste o non si vede (E_SORG_NOT_FOUND, E_SORG_FORMATO, E_SORG_NORM_NON_RISOLTA); documento e riga li verifica script.trgfn_guard_sorgente (E_SORG_RIGA_NON_DEL_DOCUMENTO), la coerenza fra chiave del push e documento trg_commesse_attivita_a10_guard_sorgente_segment_ins_upd. NULL in p_sorgente_riga vuol dire provenienza dal documento intero (consumi, quote fisse del listino di un contratto). Le righe senza documento (ONERE manuale, RETTIFICA) passano tipo e chiave NULL. Una riga con un documento di scope PUSH_COMMESSA lega il documento alla commessa dalla porta vendite.fn_link_commessa_sorgente prima di scriversi: un documento sta in una sola commessa aperta. La riga porta anche la natura del documento che produrra'' (p_natura_doc_id, default per chiave naturale), la riga di fattura che una RETTIFICA corregge (p_fattura_riga_rettificata_id) e la riga di listino che ha dato il prezzo (p_listino_riga_id, che segue il chiamante anche nell''ON CONFLICT: «propagata» vuol dire citata adesso). p_quantita ammette valori negativi (la nota di credito entra da qui). Solleva E_COMMESSA_NON_TROVATA, E_COMMESSA_NON_MODIFICABILE, E_COMMESSA_ATTIVITA_GIA_EMESSA (la riga esistente non e'' piu'' NON_EMESSA), E_PARAMETRO_INVALIDO. I chiamanti passano gli argomenti per nome: vendite.fn_batch_upsert_commessa_attivita, vendite.fn_aggiungi_onere_commessa, vendite.fn_accredita_riga_reso, il builder dbops.fn_pgtap_crea_commessa_attivita e il backend.';
+IS 'La madre della riga di commessa: upsert idempotente su (commessa_id, segment_key) di una riga operativa, con lo snapshot di prezzo obbligatorio. Ritorna (attivita_id, is_new). La segment_key la compone chi chiama, con script.fn_segment_key. La provenienza: p_sorgente_tipo_id con la chiave del documento come la ha il chiamante (p_sorgente_chiave, l''id o l''uid in testo, per qualunque tipo) e la riga del documento (p_sorgente_riga); la chiave si scrive nella colonna del key_selector del tipo (sorgente_id o sorgente_uid), tradotta da script.fn_sorgente_chiave, che solleva su un documento che non esiste o non si vede (E_SORG_NOT_FOUND, E_SORG_FORMATO, E_SORG_NORM_NON_RISOLTA); documento e riga li verifica script.trgfn_guard_sorgente (E_SORG_RIGA_NON_DEL_DOCUMENTO), la coerenza fra chiave del push e documento trg_commesse_attivita_a10_guard_sorgente_segment_ins_upd. NULL in p_sorgente_riga vuol dire provenienza dal documento intero (consumi, quote fisse del listino di un contratto). Le righe senza documento (ONERE manuale, RETTIFICA) passano tipo e chiave NULL. Una riga con un documento di scope PUSH_COMMESSA lega il documento alla commessa dalla porta vendite.fn_link_commessa_sorgente prima di scriversi: un documento sta in una sola commessa aperta. La riga porta anche la natura del documento che produrra'' (p_natura_doc_id, default per chiave naturale), la riga di fattura che una RETTIFICA corregge (p_fattura_riga_rettificata_id) e la riga di listino che ha dato il prezzo (p_listino_riga_id, che segue il chiamante anche nell''ON CONFLICT: «propagata» vuol dire citata adesso). La descrizione la legge la funzione dalla provenienza, senza un parametro: quella della riga di documento che l''attività è (vendite.fn_riga_documento_dell_attivita: p_sorgente_riga con lo stesso articolo; il pezzo di un kit, che cita la riga del kit con l''articolo del componente, prende quella del suo articolo); senza, quella della riga di fattura che la rettifica corregge; senza nemmeno quella resta vuota e la riga prende quella dell''articolo (script.trgfn_righe_default_posizione_descrizione): consumi, oneri, righe di contratto. Segue il chiamante anche nell''ON CONFLICT, come il prezzo. p_quantita ammette valori negativi (la nota di credito entra da qui). Solleva E_COMMESSA_NON_TROVATA, E_COMMESSA_NON_MODIFICABILE, E_COMMESSA_ATTIVITA_GIA_EMESSA (la riga esistente non e'' piu'' NON_EMESSA), E_PARAMETRO_INVALIDO. I chiamanti passano gli argomenti per nome: vendite.fn_batch_upsert_commessa_attivita, vendite.fn_aggiungi_onere_commessa, vendite.fn_accredita_riga_reso, il builder dbops.fn_pgtap_crea_commessa_attivita e il backend.';
 ```
 
 </div>

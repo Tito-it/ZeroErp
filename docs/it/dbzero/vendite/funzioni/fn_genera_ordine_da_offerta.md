@@ -65,6 +65,11 @@ DECLARE
     v_emittente_fiscale_id vendite.ordini.emittente_fiscale_id%TYPE;
     v_emittente_sr_id      anagrafiche.emittenti_fiscali.soggetto_ruolo_id%TYPE;
     v_riga_id       vendite.ordini_righe.id%TYPE;
+    -- Le eccezioni dell'offerta e le righe d'ordine nate da loro, nello stesso
+    -- ordine: le coppie della copia delle note di riga (la riga del solo
+    -- listino non ha eccezione, e non ha note di riga).
+    v_righe_eccezione vendite.offerte_commerciali_eccezioni.id%TYPE[] := '{}';
+    v_righe_ordine    vendite.ordini_righe.id%TYPE[]                  := '{}';
     v_prov_tipo_id   vendite.ordini_righe.sorgente_tipo_id%TYPE;
     v_prov_id        vendite.ordini_righe.sorgente_id%TYPE;
     v_prov_uid       vendite.ordini_righe.sorgente_uid%TYPE;
@@ -194,22 +199,23 @@ BEGIN
      WHERE ef.id = v_emittente_fiscale_id;
 
     FOR v_riga IN
-        -- Le colonne per nome, la posizione da ordinality: una colonna nuova in coda
-        -- alle righe espanse non sposta riga_nr.
-        SELECT r.*, r.ordinality AS riga_nr
+        -- Le colonne per nome, nell'ordine dell'espansione: la posizione
+        -- sull'ordine la assegna il database in coda
+        -- (script.trgfn_righe_default_posizione_descrizione).
+        SELECT r.*
           FROM vendite.fn_offerta_righe_espanse(p_offerta_id) WITH ORDINALITY AS r
          ORDER BY r.ordinality
     LOOP
         -- La provenienza del prezzo la dice l'espansione (dal listino dell'offerta,
         -- dall'eccezione; nessuna sul kit, che la scrive COMPONENTI la somma).
         INSERT INTO vendite.ordini_righe (
-            ordine_id, riga_nr, articolo_id, descrizione,
+            ordine_id, articolo_id, descrizione,
             quantita, qta_operativa, uom_operativa_id, factor_to_base,
             prezzo_unitario, sconto_percentuale, iva_id,
             origine_prezzo, listino_versione_id, listino_riga_id, prezzo_resolver_context,
             sorgente_tipo_id, sorgente_id, sorgente_uid, sorgente_riga)
         VALUES (
-            v_ordine_id, v_riga.riga_nr::integer, v_riga.articolo_id, v_riga.descrizione,
+            v_ordine_id, v_riga.articolo_id, v_riga.descrizione,
             v_riga.quantita, v_riga.qta_operativa, v_riga.uom_operativa_id, v_riga.factor_to_base,
             CASE WHEN v_riga.is_composito THEN 0 ELSE v_riga.prezzo_unitario END,
             v_riga.sconto_percentuale, v_riga.iva_id,
@@ -219,6 +225,11 @@ BEGIN
             -- (NULL per la riga del solo listino: la provenienza e' l'offerta).
             v_prov_tipo_id, v_prov_id, v_prov_uid, v_riga.eccezione_id)
         RETURNING id INTO v_riga_id;
+
+        IF v_riga.eccezione_id IS NOT NULL THEN
+            v_righe_eccezione := v_righe_eccezione || v_riga.eccezione_id;
+            v_righe_ordine    := v_righe_ordine    || v_riga_id;
+        END IF;
 
         IF v_riga.is_composito IS TRUE THEN
             -- L'override e' l'elemento intero: prezzo e provenienza
@@ -237,12 +248,23 @@ BEGIN
         END IF;
     END LOOP;
 
+    -- Le note di riga dell'eccezione sulla riga dell'ordine che ne nasce, col
+    -- loro flag di stampa (D-RD-14): il building block delle note di riga.
+    PERFORM script.fn_note_righe_copia(
+        p_note                 => 'vendite.note'::regclass,
+        p_tipo_origine         => 'OFFERTA_COMMERCIALE',
+        p_righe_origine        => v_righe_eccezione,
+        p_tipo_destinazione    => 'ORDINE_VENDITA',
+        p_testata_destinazione => v_ordine_id,
+        p_righe_destinazione   => v_righe_ordine,
+        p_una_volta            => false);
+
     RETURN v_ordine_id;
 END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_genera_ordine_da_offerta(p_offerta_id bigint)
-IS 'Genera un ordine DRAFT da un''offerta in uno stato di accettazione, in una transazione, e ne restituisce l''id. Gemello di vendite.fn_push_offerta_a_contratto. Passi: l''offerta FOR UPDATE, sotto RLS (assente: E_OFFERTA_NON_TROVATA); solo da uno stato di accettazione del vocabolario (E_ORD_ORIGINE_NON_CONVERTIBILE); i documenti vivi da vendite.fn_offerta_documenti_vivi, un ordine (E_ORD_OFFERTA_GIA_CONVERTITA) o un contratto (E_OFFERTA_CONTRATTO_GIA_GENERATO), col bersaglio nel contesto; il primo motivo di script.fn_check_righe_offerta_in_ordine (E_DOC_RIGA_NON_AMMESSA), lo stesso della capability, prima di scrivere; la testata con cliente, emittente e valuta dell''offerta e la provenienza nella stessa INSERT: OFFERTA_COMMERCIALE con la chiave dell''offerta da script.fn_sorgente_provenienza (letta una volta per testata e righe); l''indirizzo di default (vendite.fn_doc_indirizzo_default); le righe di vendite.fn_offerta_righe_espanse nel loro ordine (riga_nr dalla posizione), coi prezzi negoziati e la provenienza del prezzo che l''espansione da'' loro (origine, versione e riga di listino, contesto), ognuna con la sua provenienza documentale: OFFERTA_COMMERCIALE con la chiave dell''offerta da script.fn_sorgente_provenienza, e in sorgente_riga l''eccezione da cui viene, NULL per la riga del solo listino. Il composito nasce a 0 e prende il prezzo dai componenti, che crea vendite.fn_ordine_riga_componenti_init coi prezzi dell''offerta come override, ciascuno con la sua provenienza (esclusi quelli a 0, che la init rifiuta). SECURITY INVOKER: sotto RLS e coi guard dell''ordine, come se scrivesse l''operatore. L''unicita'' la tiene uq_ordini_v_sorgente_offerta, sulla provenienza.';
+IS 'Genera un ordine DRAFT da un''offerta in uno stato di accettazione, in una transazione, e ne restituisce l''id. Gemello di vendite.fn_push_offerta_a_contratto. Passi: l''offerta FOR UPDATE, sotto RLS (assente: E_OFFERTA_NON_TROVATA); solo da uno stato di accettazione del vocabolario (E_ORD_ORIGINE_NON_CONVERTIBILE); i documenti vivi da vendite.fn_offerta_documenti_vivi, un ordine (E_ORD_OFFERTA_GIA_CONVERTITA) o un contratto (E_OFFERTA_CONTRATTO_GIA_GENERATO), col bersaglio nel contesto; il primo motivo di script.fn_check_righe_offerta_in_ordine (E_DOC_RIGA_NON_AMMESSA), lo stesso della capability, prima di scrivere; la testata con cliente, emittente e valuta dell''offerta e la provenienza nella stessa INSERT: OFFERTA_COMMERCIALE con la chiave dell''offerta da script.fn_sorgente_provenienza (letta una volta per testata e righe); l''indirizzo di default (vendite.fn_doc_indirizzo_default); le righe di vendite.fn_offerta_righe_espanse nel loro ordine (la posizione sull''ordine la assegna il database in coda), coi prezzi negoziati e la provenienza del prezzo che l''espansione da'' loro (origine, versione e riga di listino, contesto), ognuna con la sua provenienza documentale: OFFERTA_COMMERCIALE con la chiave dell''offerta da script.fn_sorgente_provenienza, e in sorgente_riga l''eccezione da cui viene, NULL per la riga del solo listino. Il composito nasce a 0 e prende il prezzo dai componenti, che crea vendite.fn_ordine_riga_componenti_init coi prezzi dell''offerta come override, ciascuno con la sua provenienza (esclusi quelli a 0, che la init rifiuta). Le note di riga dell''eccezione passano sulla riga dell''ordine che ne nasce, col loro flag di stampa (script.fn_note_righe_copia); la riga del solo listino non ne ha. SECURITY INVOKER: sotto RLS e coi guard dell''ordine, come se scrivesse l''operatore. L''unicita'' la tiene uq_ordini_v_sorgente_offerta, sulla provenienza.';
 ```
 
 </div>

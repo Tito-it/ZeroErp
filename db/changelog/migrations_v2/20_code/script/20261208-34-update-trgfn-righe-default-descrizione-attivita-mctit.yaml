@@ -1,0 +1,199 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# Il building block della descrizione anche sulle attivita'
+#   script.trgfn_righe_default_posizione_descrizione, montato BEFORE INSERT in
+#   a01 su vendite.commesse_attivita e vendite.attivita_fatturabili.
+#   Brief: brief-db-righe-documento-posizione-descrizione-note, giro 2, lotto C
+#   (D-RD-3, D-RD-23; §9.5).
+#
+# -- PERCHE' -----------------------------------------------------
+#   Dal 20261208-33 le due tabelle hanno descrizione NOT NULL. Le scrivono
+#   l'upsert e l'emissione, ma anche le fixture dei pgTAP, che le scrivono dirette, e
+#   per quanto ne sa il database, il backend: una riga che nasce senza
+#   descrizione la prende dall'articolo, come le righe dei documenti dal giro
+#   1. «Vuota -> quella dell'articolo» ha gia' una sede, questo building
+#   block: un trigger nuovo ne sarebbe una seconda copia (regola del 2).
+#
+# -- CHE COSA CAMBIA ---------------------------------------------
+#   La grammatica del montaggio la dice la tabella: con riga_nr un argomento
+#   (la FK verso la testata, come oggi), senza riga_nr nessuno, e allora la
+#   posizione non si tocca. Un montaggio senza argomento su una tabella con
+#   riga_nr solleva ancora (vendite/test-righe-posizione-in-coda-v1, test 12):
+#   l'argomento non ha un ripiego. Corpo dal 20261208-13, uguale al vivo di
+#   scratch e dbdev (2026-12-08); attributi invariati (INVOKER, nessun SET).
+#   COMMENT riscritto al presente.
+# La rollback toglie i due montaggi e rimette corpo e COMMENT di prima.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261208-34-update-trgfn-righe-default-descrizione-attivita-mctit.yaml
+
+  - changeSet:
+      id: 20261208-34-update-trgfn-righe-default-descrizione-attivita
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.trgfn_righe_default_posizione_descrizione: sulle tabelle senza riga_nr assegna solo la
+        descrizione dall'articolo; montato BEFORE INSERT in a01 su vendite.commesse_attivita e
+        vendite.attivita_fatturabili. Brief: brief-db-righe-documento-posizione-descrizione-note, giro 2,
+        lotto C.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.trgfn_righe_default_posizione_descrizione()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  v_riga           jsonb;    -- NEW in forma generica: la colonna FK la dice il montaggio
+                  v_con_posizione  boolean;  -- la tabella ha riga_nr: la riga ha una posizione nel documento
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Una riga di documento nasce in coda: riga_nr lo assegna
+                  --   sempre il database, anche se chi scrive ne passa uno
+                  --   (D-RD-26). E una riga senza descrizione prende quella
+                  --   dell'articolo.
+                  --
+                  -- Montaggio: BEFORE INSERT FOR EACH ROW, fase a01. La tabella
+                  --   ha descrizione e articolo_id. Se ha anche riga_nr la riga ha
+                  --   una posizione nel documento, e il montaggio porta un
+                  --   argomento: la colonna FK della riga verso la testata. Se
+                  --   riga_nr non c'e' (le attivita' di commessa e fatturabili:
+                  --   la loro riga non si stampa in un ordine scelto) il montaggio
+                  --   non porta argomenti, e resta la sola descrizione. Il numero
+                  --   degli argomenti lo dice la tabella, non chi monta: un
+                  --   montaggio senza argomento su una tabella con riga_nr
+                  --   solleva.
+                  -- ⭐ La coda la legge script.fn_riga_posizione_in_coda, con gli
+                  --   occhi del proprietario e sotto il lucchetto della testata.
+                  -- ⚠️ In modifica riga_nr non si scrive qui: lo cambia solo lo
+                  --   spostamento della riga.
+                  -- =========================================================
+                  v_riga := to_jsonb(NEW);
+                  v_con_posizione := jsonb_exists(v_riga, 'riga_nr');
+
+                  IF TG_OP <> 'INSERT' OR TG_WHEN <> 'BEFORE' OR TG_LEVEL <> 'ROW'
+                     OR NOT jsonb_exists_all(v_riga, ARRAY['descrizione', 'articolo_id'])
+                     OR (v_con_posizione
+                         AND (TG_NARGS <> 1 OR NOT jsonb_exists(v_riga, TG_ARGV[0])))
+                     OR (NOT v_con_posizione AND TG_NARGS <> 0) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', TG_NAME::text, 'E_TRIGGER_ARGOMENTI_INVALIDI',
+                          jsonb_build_object(
+                              'table',  TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                              'tgargs', to_jsonb(TG_ARGV)),
+                          NULL::uuid,
+                          TG_NAME || ': BEFORE INSERT FOR EACH ROW, su una tabella con descrizione e articolo_id; con riga_nr un argomento (la colonna FK verso la testata), senza riga_nr nessuno');
+                  END IF;
+
+                  -- NULL solo sotto FORCE (coda taciuta): resta il numero passato.
+                  IF v_con_posizione THEN
+                      NEW.riga_nr := COALESCE(
+                                         script.fn_riga_posizione_in_coda(
+                                             TG_RELID, TG_NAME, (v_riga ->> TG_ARGV[0])::bigint),
+                                         NEW.riga_nr);
+                  END IF;
+
+                  IF NULLIF(btrim(NEW.descrizione), '') IS NULL THEN
+                      NEW.descrizione := (SELECT a.descrizione
+                                            FROM catalogo.articoli a
+                                           WHERE a.id = NEW.articolo_id);
+                  END IF;
+
+                  RETURN NEW;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION script.trgfn_righe_default_posizione_descrizione() IS
+                'Building block delle righe di documento, BEFORE INSERT FOR EACH ROW in fase a01: se la descrizione è vuota la prende dall''articolo (catalogo.articoli.descrizione); sulle righe con la posizione (la tabella ha riga_nr) assegna riga_nr in coda, SEMPRE, anche se chi scrive ne passa uno (la posizione la decide solo il database; cambia solo dallo spostamento della riga; sotto FORCE la coda tace e resta quello passato). Su una tabella con riga_nr il montaggio porta un argomento, la colonna FK della riga verso la testata; senza riga_nr nessuno. La coda la legge script.fn_riga_posizione_in_coda sotto il lucchetto della testata. Montaggio sbagliato (evento, numero di argomenti, colonne mancanti): E_TRIGGER_ARGOMENTI_INVALIDI. Montato con la posizione su vendite.preventivi_righe, ordini_righe, ddt_righe, fatture_righe, resi_righe; senza su vendite.commesse_attivita e attivita_fatturabili.';
+
+              CREATE TRIGGER trg_commesse_attivita_a01_default_descrizione_ins
+                BEFORE INSERT ON vendite.commesse_attivita
+                FOR EACH ROW EXECUTE FUNCTION script.trgfn_righe_default_posizione_descrizione();
+
+              COMMENT ON TRIGGER trg_commesse_attivita_a01_default_descrizione_ins ON vendite.commesse_attivita IS
+                'Un''attività che nasce senza descrizione prende quella dell''articolo: script.trgfn_righe_default_posizione_descrizione, senza posizione.';
+
+              CREATE TRIGGER trg_attivita_fatturabili_a01_default_descrizione_ins
+                BEFORE INSERT ON vendite.attivita_fatturabili
+                FOR EACH ROW EXECUTE FUNCTION script.trgfn_righe_default_posizione_descrizione();
+
+              COMMENT ON TRIGGER trg_attivita_fatturabili_a01_default_descrizione_ins ON vendite.attivita_fatturabili IS
+                'Un''attività fatturabile che nasce senza descrizione prende quella dell''articolo: script.trgfn_righe_default_posizione_descrizione, senza posizione.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_attivita_fatturabili_a01_default_descrizione_ins ON vendite.attivita_fatturabili;
+              DROP TRIGGER IF EXISTS trg_commesse_attivita_a01_default_descrizione_ins ON vendite.commesse_attivita;
+
+              CREATE OR REPLACE FUNCTION script.trgfn_righe_default_posizione_descrizione()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  v_riga jsonb;  -- NEW in forma generica: la colonna FK la dice il montaggio
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Una riga di documento nasce in coda: riga_nr lo assegna
+                  --   sempre il database, anche se chi scrive ne passa uno
+                  --   (D-RD-26). E una riga senza descrizione prende quella
+                  --   dell'articolo.
+                  --
+                  -- Montaggio: BEFORE INSERT FOR EACH ROW, fase a01, con un
+                  --   argomento: la colonna FK della riga verso la testata.
+                  --   La tabella ha riga_nr, descrizione e articolo_id.
+                  -- ⭐ La coda la legge script.fn_riga_posizione_in_coda, con gli
+                  --   occhi del proprietario e sotto il lucchetto della testata.
+                  -- ⚠️ In modifica riga_nr non si scrive qui: lo cambia solo lo
+                  --   spostamento della riga.
+                  -- =========================================================
+                  v_riga := to_jsonb(NEW);
+
+                  IF TG_OP <> 'INSERT' OR TG_WHEN <> 'BEFORE' OR TG_LEVEL <> 'ROW'
+                     OR TG_NARGS <> 1
+                     OR NOT jsonb_exists(v_riga, TG_ARGV[0])
+                     OR NOT jsonb_exists_all(v_riga, ARRAY['riga_nr', 'descrizione', 'articolo_id']) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', TG_NAME::text, 'E_TRIGGER_ARGOMENTI_INVALIDI',
+                          jsonb_build_object(
+                              'table',  TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                              'tgargs', to_jsonb(TG_ARGV)),
+                          NULL::uuid,
+                          TG_NAME || ': BEFORE INSERT FOR EACH ROW, un argomento (la colonna FK verso la testata), su una tabella con riga_nr, descrizione e articolo_id');
+                  END IF;
+
+                  -- NULL solo sotto FORCE (coda taciuta): resta il numero passato.
+                  NEW.riga_nr := COALESCE(
+                                     script.fn_riga_posizione_in_coda(
+                                         TG_RELID, TG_NAME, (v_riga ->> TG_ARGV[0])::bigint),
+                                     NEW.riga_nr);
+
+                  IF NULLIF(btrim(NEW.descrizione), '') IS NULL THEN
+                      NEW.descrizione := (SELECT a.descrizione
+                                            FROM catalogo.articoli a
+                                           WHERE a.id = NEW.articolo_id);
+                  END IF;
+
+                  RETURN NEW;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION script.trgfn_righe_default_posizione_descrizione() IS
+                'Building block delle righe di documento, BEFORE INSERT FOR EACH ROW in fase a01: assegna riga_nr in coda, SEMPRE, anche se chi scrive ne passa uno (la posizione la decide solo il database; cambia solo dallo spostamento della riga; sotto FORCE la coda tace e resta quello passato), e se la descrizione e'' vuota la prende dall''articolo (catalogo.articoli.descrizione). Un argomento: la colonna FK della riga verso la testata. La coda la legge script.fn_riga_posizione_in_coda sotto il lucchetto della testata. Montaggio sbagliato (evento, numero di argomenti, colonne mancanti): E_TRIGGER_ARGOMENTI_INVALIDI. Montato su vendite.preventivi_righe, ordini_righe, ddt_righe, fatture_righe, resi_righe.';

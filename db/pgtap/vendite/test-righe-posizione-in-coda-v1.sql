@@ -9,12 +9,16 @@
 --   della testata).
 --   Brief: brief-db-righe-documento-posizione-descrizione-note, giro 1
 --   (D-RD-2, D-RD-18, D-RD-26; §9.5). ChangeSet 20261208-13.
+--   Giro 2, lotto C (D-RD-3, D-RD-23; 20261208-34): il building block si monta
+--   anche sulle righe senza posizione (le attivita' di commessa e fatturabili),
+--   senza argomento; resta la sola descrizione.
 --
--- Elenco test (plan 14):
+-- Elenco test (plan 16):
 --   1) la lettura e' SECURITY DEFINER col search_path fissato
 --   2) ⭐ PRESIDIO: il building block e' montato su ESATTAMENTE le cinque righe
 --      di vendita con la posizione, BEFORE INSERT FOR EACH ROW, fase a01, con
---      la colonna FK verso la testata come argomento
+--      la colonna FK verso la testata come argomento, e sulle due righe di
+--      attivita' (commessa e fatturabile), senza argomento
 --   3) ⭐ tre righe in un INSERT solo, ciascuna con un numero passato (7): il
 --      database le numera 1, 2, 3, nell'ordine in cui entrano
 --   4) la riga dopo va in coda: 4, anche se chi scrive passa 1
@@ -29,6 +33,9 @@
 --  12) montato senza argomento: E_TRIGGER_ARGOMENTI_INVALIDI
 --  13) l'argomento non e' una colonna della tabella: E_TRIGGER_ARGOMENTI_INVALIDI
 --  14) la tabella non ha articolo_id: E_TRIGGER_ARGOMENTI_INVALIDI
+--  15) ⭐ tabella senza riga_nr, montaggio senza argomento: la descrizione
+--      vuota prende quella dell'articolo, quella scritta resta
+--  16) tabella senza riga_nr con un argomento: E_TRIGGER_ARGOMENTI_INVALIDI
 --
 -- ⚠️ Non provato qui: due inserimenti CONCORRENTI sullo stesso documento (il
 --   lucchetto della testata li mette in fila). Serve una seconda sessione, e
@@ -48,7 +55,7 @@ BEGIN;
 -- ⚠️ Vincoli DIFFERITI: senza questa riga il test smetterebbe di verificarli.
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(14);
+SELECT plan(16);
 
 -- Il contesto applicativo: il test gira come l'applicazione (RLS attiva). Il
 -- builder del preventivo apre poi quello del suo mondo.
@@ -74,12 +81,14 @@ SELECT is(
         AND NOT t.tgisinternal
         -- BEFORE (2) INSERT (4) ROW (1), e nessun altro evento
         AND t.tgtype::integer = 7),
+    'vendite.attivita_fatturabili:trg_attivita_fatturabili_a01_default_descrizione_ins:{} '
+    'vendite.commesse_attivita:trg_commesse_attivita_a01_default_descrizione_ins:{} '
     'vendite.ddt_righe:trg_ddt_righe_a01_default_posizione_descrizione_ins:{ddt_id} '
     'vendite.fatture_righe:trg_fatture_righe_a01_default_posizione_descrizione_ins:{fattura_id} '
     'vendite.ordini_righe:trg_ordini_righe_a01_default_posizione_descrizione_ins:{ordine_id} '
     'vendite.preventivi_righe:trg_preventivi_righe_a01_default_posizione_descrizione_ins:{preventivo_id} '
     'vendite.resi_righe:trg_resi_righe_a01_default_posizione_descrizione_ins:{reso_id}',
-    '2) PRESIDIO: montato sulle cinque righe di vendita, BEFORE INSERT FOR EACH ROW, a01, con la FK verso la testata');
+    '2) PRESIDIO: montato sulle cinque righe di vendita, con la FK verso la testata, e sulle due di attivita'', senza argomento; BEFORE INSERT FOR EACH ROW, a01');
 
 -- ============================================================
 -- La fixture
@@ -223,6 +232,31 @@ SELECT is(
     dbops.fn_pgtap_codice_errore($$INSERT INTO _t_senza_articolo VALUES (1, NULL, NULL)$$),
     'E_TRIGGER_ARGOMENTI_INVALIDI',
     '14) la tabella non ha articolo_id: E_TRIGGER_ARGOMENTI_INVALIDI');
+
+-- ============================================================
+-- 15-16) Le righe senza posizione (le attivita'): la sola descrizione
+-- ============================================================
+CREATE TEMP TABLE _t_senza_pos (k integer, descrizione text, articolo_id uuid)
+    ON COMMIT DROP;
+CREATE TRIGGER trg_t_senza_pos BEFORE INSERT ON _t_senza_pos
+    FOR EACH ROW EXECUTE FUNCTION script.trgfn_righe_default_posizione_descrizione();
+INSERT INTO _t_senza_pos
+SELECT x.k, x.descrizione, a.articolo_id
+  FROM _art a, (VALUES (1, NULL), (2, '  '), (3, 'Scritta')) AS x(k, descrizione);
+SELECT is(
+    (SELECT string_agg(t.k || '=' || (t.descrizione = ar.descrizione)::text, ',' ORDER BY t.k)
+       FROM _t_senza_pos t JOIN catalogo.articoli ar ON ar.id = t.articolo_id),
+    '1=true,2=true,3=false',
+    '15) senza riga_nr e senza argomento: la descrizione vuota e'' quella dell''articolo, la scritta resta');
+
+CREATE TEMP TABLE _t_senza_pos_arg (testata_id bigint, descrizione text, articolo_id uuid)
+    ON COMMIT DROP;
+CREATE TRIGGER trg_t_senza_pos_arg BEFORE INSERT ON _t_senza_pos_arg
+    FOR EACH ROW EXECUTE FUNCTION script.trgfn_righe_default_posizione_descrizione('testata_id');
+SELECT is(
+    dbops.fn_pgtap_codice_errore($$INSERT INTO _t_senza_pos_arg VALUES (1, NULL, NULL)$$),
+    'E_TRIGGER_ARGOMENTI_INVALIDI',
+    '16) senza riga_nr con un argomento: E_TRIGGER_ARGOMENTI_INVALIDI');
 
 SELECT * FROM finish();
 ROLLBACK;

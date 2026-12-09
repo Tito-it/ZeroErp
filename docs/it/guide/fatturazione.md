@@ -1,6 +1,6 @@
 # Guida — Fatturazione (processo end-to-end)
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 9 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend e database
 >
@@ -803,6 +803,13 @@ stampa e la loro posizione; una nota che la riga ha già, stessa posizione e ste
 testo, non si ripete. La pipeline non le scrive, e a mano non si scrivono in nessuno
 stato (`E_FATTURA_NOTA_RIGA_SOLO_DALLA_GENERAZIONE`): una nota sulla fattura scritta
 a mano è una nota di testata.
+
+Le note dell'attività le scrive l'**emissione dalla commessa**: sono le note di riga
+della riga di documento che l'attività è, copiate al momento dell'emissione (il pezzo di
+un kit non le prende: le note della riga del kit restano sul documento). La
+**descrizione** fa la stessa strada un passo prima: la riga di commessa la prende dalla
+riga di documento quando nasce, e l'attività dalla riga di commessa
+([Commesse](/guide/gestione-commesse), §2 e §6).
 
 ### Come si aggrega
 
