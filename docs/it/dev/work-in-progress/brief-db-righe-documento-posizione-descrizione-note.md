@@ -494,6 +494,21 @@ Guardrail sui file del lotto (2026-12-09): tutti verdi.
 **Applicato** su dbdev il 2026-12-09 (`20261208-57 … -59`), coi quattro pgTAP del lotto verdi e la doc
 auto-generata rigenerata (Tid).
 
+⚠️ **Da zero `-59` falliva** (Tid, 2026-12-09, scratch `zeroerp_ruoli --fresh`): `E_DOCUMENTI_VERSIONE_OVERLAP`. Su
+un database costruito da zero le sorgenti di cinque standard le pubblica **lo stesso giorno** un changeSet precedente
+dello stesso migrate (`20261020-25` l'ordine, `20261028-01` la fattura, `20261029-06` preventivo, contratto e
+offerta), e due versioni dallo stesso giorno non possono stampare tutte e due. Su dbdev le sorgenti erano di giorni
+prima: il ramo non scattava, e la prova sullo scratch di allora non lo vedeva. **Corretto in `-59`** (Tid: «se serve
+modifichiamo il checksum»): una sorgente che comincia oggi, se non ha stampato e nessuna copia ne deriva, si spegne
+(`attivo = false`) e la nuova la sostituisce dallo stesso giorno; se è in uso, il changeSet si ferma col motivo.
+`validCheckSums` porta il checksum registrato su dbdev (`9:3093ab4f…`), così dbdev non lo riesegue. Prova sullo
+scratch fermo prima di `-59`: l'estratto passa (cinque sorgenti spente, il DDT chiuso come prima), e un changeSet di
+controllo nella stessa transazione trova per ogni standard una sola versione stampabile oggi, nella forma nuova. I
+pgTAP non girano su quello scratch (fermo a metà migrate): li dà la ricostruzione da zero. La versione spenta resta
+`PUBBLICATA` con `attivo = false`: non stampa (`documenti.vw_template_versioni_stampabili`), e non ha mai stampato. ✅ Tid,
+2026-12-09: lo scratch ricostruito da zero arriva in fondo, verde; il migrate su dbdev passa e non riesegue `-59`
+(checksum registrato invariato). Committato.
+
 ### 13.5 Guide (`scripts/guide_coinvolte.py`, 2026-12-09)
 
 | Guida o nota | Esito |
