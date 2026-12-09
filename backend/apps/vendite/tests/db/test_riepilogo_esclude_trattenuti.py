@@ -39,6 +39,7 @@
 #
 # Indice test:
 #   1. test_il_riepilogo_esclude_e_dichiara_il_trattenuto
+#   2. test_il_soggetto_da_verificare_resta_nei_totali (R-F-2, 2026-12-09)
 # ------------------------------------------------------------
 
 from __future__ import annotations
@@ -292,3 +293,80 @@ class RiepilogoEscludeTrattenuti(TestCase):
                 "il totale di perimetro e' calato: e' l'ALTRO numero, e deve "
                 "restare quello di tutta la cella",
             )
+
+    # 2) ⭐ R-F-2 (decisione di Tid, 2026-12-09): il cliente DA VERIFICARE spegne
+    #    la riga col suo motivo, ma NON esce dai totali e NON e' un trattenuto.
+    #    La card del mese (`vw_dash_competenza_mensile`) lo conta, il giro di
+    #    massa lo prende (Q-F-2 (a)): toglierlo solo dalla lista rifarebbe le due
+    #    cifre diverse, il difetto da cui nasce il test 1.
+    # ⛔ Il caso si COSTRUISCE: il gruppo e' materiale (come al test 1), il segno
+    #    lo accende `dbops.fn_pgtap_segna_da_verificare`, come una conferma
+    #    d'iscrizione. ⚠️ Il gruppo dev'essere `DA_EMETTERE`: solo li' la vista
+    #    dice il motivo, e altrove la mossa non avrebbe effetto.
+    def test_il_soggetto_da_verificare_resta_nei_totali(self) -> None:
+        richiedi_db_provvisto("dbops.fn_pgtap_segna_da_verificare(uuid)")
+        with transaction.atomic():
+            with connection.cursor() as cur:
+                apri_contesto_operatore(cur)
+                cur.execute(
+                    """
+                    SELECT g.gruppo_key, g.competenza_mese, g.stadio, sr.soggetto_id
+                      FROM vendite.vw_dash_competenza_gruppi g
+                      JOIN anagrafiche.billing_account ba ON ba.id = g.ba_fatturazione_id
+                      JOIN anagrafiche.soggetti_ruoli sr ON sr.id = ba.soggetto_ruolo_id
+                     WHERE g.emissione_blocco_reason IS NULL
+                       AND g.stadio = 'DA_EMETTERE'
+                     ORDER BY g.competenza_mese DESC
+                     LIMIT 1
+                    """
+                )
+                riga = cur.fetchone()
+                if riga is None:
+                    self.skipTest(
+                        "nessun gruppo DA_EMETTERE libero col conto di fatturazione "
+                        "visibile: non c'e' materiale su cui la mossa avrebbe effetto"
+                    )
+                gruppo_key, competenza, stadio, soggetto_id = (
+                    str(riga[0]), riga[1], str(riga[2]), str(riga[3]),
+                )
+                prima_n, prima_trat, prima_perim = self._misura(competenza, stadio)
+
+                cur.execute(
+                    "SELECT dbops.fn_pgtap_segna_da_verificare(%s::uuid)", [soggetto_id],
+                )
+                # ⚠️ L'effetto si legge PRIMA delle uguaglianze: senza il motivo
+                #    acceso, tutte le cifre resterebbero uguali per la ragione
+                #    sbagliata, e il test sarebbe verde a vuoto.
+                cur.execute(
+                    """
+                    SELECT emissione_blocco_reason, emissione_blocco_soggetto_id::text,
+                           emissione_blocco_lotto_id
+                      FROM vendite.vw_dash_competenza_gruppi
+                     WHERE gruppo_key = %s AND competenza_mese = %s
+                    """,
+                    [gruppo_key, competenza],
+                )
+                effetto = cur.fetchall()
+
+                dopo_n, dopo_trat, dopo_perim = self._misura(competenza, stadio)
+
+            # ⛔ Il rollback esplicito: vedi il test 1.
+            transaction.set_rollback(True)
+
+            self.assertTrue(effetto, "il gruppo non si rilegge dopo la mossa")
+            self.assertTrue(
+                all(r[0] == "SOGGETTO_DA_VERIFICARE" and r[1] == soggetto_id
+                    and r[2] is None for r in effetto),
+                f"la vista non dice il cliente da verificare: {effetto}",
+            )
+            self.assertEqual(
+                dopo_n, prima_n,
+                "il riepilogo ha tolto il gruppo del cliente da verificare: la "
+                "card del mese lo conta, e le due cifre tornerebbero diverse",
+            )
+            self.assertEqual(
+                dopo_trat, prima_trat,
+                "il cliente da verificare e' stato contato fra i trattenuti: "
+                "nessun lotto lo tiene",
+            )
+            self.assertEqual(dopo_perim, prima_perim)
