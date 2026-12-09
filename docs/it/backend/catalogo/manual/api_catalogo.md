@@ -222,6 +222,14 @@ immutabilita' (Fase 5):
   dedicati (§1.5 e §1.6).
 - L'endpoint aggiorna solo i campi presenti nel payload.
 - In assenza di campi supportati, restituisce `400`.
+- ⭐ **I flag di struttura sotto una distinta** (dal 2026-12-08, giro 4b di
+  brief-db-immutabilita-parla-per-prima): `is_composito` e `requires_serial`
+  non cambiano finché l'articolo è il kit di una distinta in vigore o futura,
+  `is_solo_componente` finché è componente di una distinta in vigore
+  (`E_ARTICOLO_FLAG_FERMO_DALLA_DISTINTA`, `409`); un componente di una
+  distinta in vigore non diventa composito (`E_BOM_COMPONENTE_DIVENTA_COMPOSITO`,
+  `409`). Fino a quel giorno i primi due rispondevano `E_BOM_MODIFICA_VIETATA`,
+  che parla dei campi della distinta. Si liberano chiudendo la distinta.
 - ⭐ **L'IVA di un kit e dei suoi componenti** deve coincidere sui legami
   attivi da oggi in poi (`E_BOM_IVA_DISCORDANTE`, `400`, campo `iva_id`). Dal
   2026-11-10 la regola si giudica **a fine transazione**: il guard
@@ -494,7 +502,7 @@ globale, `emittente_fiscale_id` non serve.
         "motivo_non_eliminabile": null
       }
     ],
-    "non_editable_fields": ["uom_id"]
+    "non_editable_fields": ["articolo_id", "factor_to_base", "is_base", "uom_id", "valido_dal"]
   }
 }
 ```
@@ -567,8 +575,15 @@ Campi principali:
 
 ⛔ **Fuori contratto (400) dal 2026-11-09** (giro 2 di brief-db-revisione-catalogo):
 `is_base` — la riga dell'unita' base nasce con l'articolo e non si crea, non
-si sposta, non si toglie (`E_UOM_RIGA_BASE_IMMUTABILE`); `rounding_mode` e
-`require_lot` — colonne ritirate.
+si sposta, non si toglie; `rounding_mode` e `require_lot` — colonne ritirate.
+Il DB, dietro l'API, lo dice con quattro codici (dal 2026-12-08, giro 4b di
+brief-db-immutabilita-parla-per-prima): `is_base` non cambia
+(`E_UOM_IS_BASE_IMMUTABILE`, 409, lucchetto di colonna); articolo e unita'
+non si spostano (`E_UOM_STORIA_IMMUTABILE`, 409, lucchetto di colonna); la
+riga base non si spegne e non si toglie (`E_UOM_RIGA_BASE_IMMUTABILE`, 409);
+una riga base nasce sull'unita' dell'articolo, e accesa
+(`E_UOM_RIGA_BASE_NASCITA_ERRATA`, 400). Dall'API arriva solo il terzo
+(§3.4): gli altri il contratto non li lascia raggiungere.
 
 #### Regole dal DB (giro 2)
 
@@ -599,7 +614,9 @@ Letti dal FE via `useParameterDefaults` per popolare il form di create.
 
 #### Risposta create/update (200)
 
-Singola riga arricchita con `non_editable_fields: ["uom_id"]` (Fase 5).
+Singola riga arricchita con `non_editable_fields` (Fase 5): oggi
+`["articolo_id", "factor_to_base", "is_base", "uom_id", "valido_dal"]`, il lock vivo della mappatura
+(`is_base` dal 2026-12-08).
 
 ### 3.3 Aggiorna UoM operativa
 
@@ -638,14 +655,17 @@ Singola riga arricchita con `non_editable_fields: ["uom_id"]` (Fase 5).
 #### Capability di chiusura riga (Fase 2)
 
 Ogni riga della response include 4 campi calcolati per pilotare il dialog
-"Chiudi riga" lato FE (single source of truth lato dominio: la riga e'
-chiudibile finche' `valido_al IS NULL`):
+"Chiudi riga" lato FE. La regola è del DB, la stessa dei guard del legame e
+delle conversioni di unità (`script.fn_storia_datata_chiusura`, dal
+2026-12-08): la riga è chiudibile finché la fine è vuota **o non ancora
+passata**, al giorno aziendale. ⚠️ Fino al 2026-12-08 lo era solo con la fine
+vuota: un legame con la fine futura ora si può anticipare.
 
 | Campo | Tipo | Significato |
 |---|---|---|
-| `puo_chiudersi` | bool | `true` se `valido_al IS NULL` (riga aperta) |
+| `puo_chiudersi` | bool | `true` se `valido_al` è vuota oppure è oggi o più avanti |
 | `data_min_chiusura` | date \| null | La prima fine ammessa: la più tarda fra `valido_dal` e **ieri** (la fine non cambia i giorni già passati), se chiudibile; altrimenti `null` |
-| `data_default_chiusura` | date \| null | `GREATEST(valido_dal, today)` se chiudibile, altrimenti `null` |
+| `data_default_chiusura` | date \| null | La più tarda fra `valido_dal` e oggi, se chiudibile; altrimenti `null` |
 | `motivo_non_chiudibile` | string \| null | `'RIGA_GIA_CHIUSA'` o `null` |
 
 Su righe non chiudibili i 3 campi data sono `null` (autodocumentante: il
@@ -725,7 +745,9 @@ sono stati ritirati con i loro due campi (`20261002-67`).
 Il `PATCH` di un legame non esiste più, e con lui la rotta
 `/api/v1/catalogo/articoli/{articolo_id}/componenti/{comp_id}/` (decisione di
 Tid, §14.10.3 di brief-db-revisione-catalogo). La distinta è una storia: i campi
-di struttura sono immutabili (`E_BOM_MODIFICA_VIETATA`), e l'unica cosa che di
+di struttura sono immutabili (`E_BOM_MODIFICA_VIETATA`: dal 2026-12-08 li ferma
+il lucchetto di colonna, dal registro, e il `DELETE` un guard che rifiuta
+sempre, con lo stesso codice), e l'unica cosa che di
 un legame cambia, la **fine**, passa dal verbo (§4.5), che sa portare la
 conferma dei prezzi bundle. Il PATCH su `valido_al` era una seconda strada per
 la stessa scrittura, e su un legame con prezzi riceveva un avviso
@@ -836,9 +858,14 @@ il padre. ⛔ La rotta a parte del dettaglio (`/api/v1/catalogo/note/{nota_id}/`
   false`), e `emittente_fiscale_id` non serve.
 * `POST` vuole l'`Idempotency-Key`.
 * **Body** (`POST`/`PATCH`): `testo`, `testo_md` (almeno uno dei due in
-  creazione), `posizione`, `seq`, `visibile`, `solo_stampa`, `id_stile` e
+  creazione), `posizione`, `seq`, `in_stampa` (default `true`; `false` = nota
+  interna, a video si vede sempre), `id_stile` e
   `id_lingua` (in creazione, se mancano, dai parametri `NOTE_DEFAULT_STILE` e
-  `NOTE_DEFAULT_LINGUA`), `meta`. Una chiave fuori elenco è un 400.
+  `NOTE_DEFAULT_LINGUA`), `meta`. Una chiave fuori elenco è un 400. Fino al
+  2026-12-08 al posto di `in_stampa` c'erano `visibile` e `solo_stampa`
+  (D-RD-21 di brief-db-righe-documento-posizione-descrizione-note).
+* La lista filtra le sole note `in_stampa` con `solo_in_stampa=true` (default
+  `false`: a video tutte).
 * ⛔ **Nessuna nota di riga**: una nota di catalogo annota l'articolo o il
   legame interi (CHECK `chk_note_catalogo_ancora_documento`). `anchor_tipo` è
   `DOCUMENTO` per difetto; `RIGA`, o un `target_riga_id`, sono un 400
@@ -1015,7 +1042,9 @@ permesso di **livello oggetto** sui rispettivi modelli.
 - `non_editable_fields: string[]` (Fase 5) sta su: dettaglio articolo,
   envelope lista/lookup UoM operative, riga di create/update UoM operativa,
   dettaglio conversione. **Non** c'è su dettaglio unità di misura, dettaglio
-  tipologia UoM, create/update componente. Il FE pilota i `:disabled`
+  tipologia UoM, create/update componente: le sei colonne di struttura del
+  legame il DB le dichiara ferme dal 2026-12-08, ma nessuna risposta le porta,
+  perché il form del legame salvato è tutto in sola lettura. Il FE pilota i `:disabled`
   da questa lista invece di cablare regole. Source: vista
   `dbops.vw_non_editable_fields` (il lock vivo), letta dal BB
   `compute_non_editable_fields`. ⛔ Nessun gap Python: `_NON_EDITABLE_DB_GAPS`

@@ -5,7 +5,7 @@
 --   contesto operatore non cambierebbe una riga del risultato, e metterlo
 --   darebbe l'impressione che la RLS qui sia esercitata, che sarebbe falso.
 -- pgtap-runner: owner
--- pgtap-runner-motivo: i test 3..18 CREANO uno schema di prova e funzioni
+-- pgtap-runner-motivo: i test 3..19 CREANO uno schema di prova e funzioni
 --   plpgsql (in transazione, poi annullata) perche' un criterio si prova
 --   COSTRUENDO i casi. E' DDL piu' CREATE FUNCTION: il ruolo applicativo non
 --   ne fa e non ne deve fare. Stesso criterio del gemello
@@ -19,10 +19,12 @@
 --                           20260922-11..13 (i 9 A del §4-ter.2),
 --                           20260924-08 (la delega fra check, t.15-16),
 --                           20261103-01..03 (il codice negli argomenti del
---                           trigger, t.17-18 — D24)
+--                           trigger, t.17-18 — D24),
+--                           20261208-81 (il primo motivo e le check senza
+--                           motivi, t.19)
 -- Brief: brief-be-presidio-ui-action-e-canale-campi §2, §3-bis.4, §4, §4-bis, §4-ter
 --
--- Indice test (plan 18):
+-- Indice test (plan 19):
 --   1) ⛔ LA SANATURA NON SI DISFA: i 27 guard sanati il 21-09 e le 8 funzioni
 --      del 22-09 portano ancora il canale (IN_CHIAMATA, chiave campo) per i
 --      loro codici — un corpo riemesso da uno YAML stantio qui diventa rosso
@@ -66,6 +68,10 @@
 --  18) ⛔ la stessa lettura nella MISURA del terzo lato (20261103-01, -03):
 --      vw_codici_errore_argomenti_trigger dice tabella e posizione, e
 --      vw_codici_errore_da_dichiarare conta il codice, da trigger (COSTRUITO)
+--  19) ⛔ una fn_check_* SENZA motivi (una booleana) accanto a una coi
+--      motivi non aggiunge al primo motivo una riga senza codice; da sola,
+--      il ramo cieco resta visibile (20261208-81, COSTRUITO — la forma di
+--      vendite.fn_documento_riga_scambia, che il 09-12 faceva rosso il 2)
 --
 -- ────────────────────────────────────────────────────────────────
 -- ⛔ IL PROBLEMA, E PERCHE' NON SI VEDE.
@@ -96,7 +102,7 @@ BEGIN;
 -- ⚠️ Vincoli DIFFERITI: senza questa riga il test smetterebbe di verificarli.
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(18);
+SELECT plan(19);
 
 -- ============================================================
 -- I casi costruiti — da qui in giu' si semina
@@ -355,6 +361,42 @@ CREATE TRIGGER trg_t_argomenti_a10_pgtap_uno_ins BEFORE INSERT ON pgtap_c2.t_arg
 CREATE TRIGGER trg_t_argomenti_a10_pgtap_due_ins BEFORE INSERT ON pgtap_c2.t_argomenti
     FOR EACH ROW EXECUTE FUNCTION pgtap_c2.trgfn_codice_negli_argomenti('E_PGTAP_TGARGS_DUE', 'data');
 
+-- 19) ⛔ una fn_check_* SENZA motivi (una booleana: la forma di
+--     script.fn_check_user_emittente_scope, che un verbo chiama per il
+--     perimetro) non aggiunge codici al primo motivo (20261208-81).
+CREATE FUNCTION pgtap_c2.fn_check_pgtap_booleana(p_x int)
+RETURNS boolean LANGUAGE plpgsql AS $f$
+BEGIN
+    RETURN p_x > 0;
+END
+$f$;
+
+-- accanto a una check coi motivi: la booleana non da' una riga senza codice
+--   (la forma di vendite.fn_documento_riga_scambia)
+CREATE FUNCTION pgtap_c2.fn_primo_motivo_con_booleana(p_x int) RETURNS void LANGUAGE plpgsql AS $f$
+DECLARE
+    v_motivi jsonb;
+BEGIN
+    IF NOT pgtap_c2.fn_check_pgtap_booleana(p_x) THEN
+        RETURN;
+    END IF;
+    v_motivi := pgtap_c2.fn_check_pgtap_canale(p_x);
+    PERFORM script.fn_raise_primo_motivo_se_presente('dbops', 'pgtap', v_motivi, 'x', NULL::uuid);
+END
+$f$;
+
+-- da sola: nessuna check del corpo nomina un codice, e il ramo cieco si vede
+CREATE FUNCTION pgtap_c2.fn_primo_motivo_solo_booleana(p_x int) RETURNS void LANGUAGE plpgsql AS $f$
+DECLARE
+    v_motivi jsonb := '[]'::jsonb;
+BEGIN
+    IF NOT pgtap_c2.fn_check_pgtap_booleana(p_x) THEN
+        v_motivi := jsonb_build_array(jsonb_build_object('reason', 'NO'));
+    END IF;
+    PERFORM script.fn_raise_primo_motivo_se_presente('dbops', 'pgtap', v_motivi, 'x', NULL::uuid);
+END
+$f$;
+
 -- ⚠️ Le due viste si leggono UNA volta sola, dopo la semina, e le asserzioni
 --   leggono le copie. Sono scansioni di tutto pg_proc (~3,8 s la prima, ~1,1 s
 --   la seconda, misura del 2026-09-26 su dbdev) e un filtro su `funzione` NON
@@ -609,6 +651,28 @@ SELECT is(
     || ' | ' ||
     'E_PGTAP_TGARGS_DUE:true/pgtap_c2.trgfn_codice_negli_argomenti, E_PGTAP_TGARGS_UNO:true/pgtap_c2.trgfn_codice_negli_argomenti',
     '18. la sede unica vede i codici degli argomenti (tabella, posizione) e la misura del terzo lato li conta, da trigger — nessun falso da ORDINE_E_PGTAP_FINTO'
+);
+
+-- ============================================================
+-- 19. ⛔ Una check SENZA motivi non e' un ramo cieco (20261208-81)
+-- ============================================================
+-- Il primo motivo si lega all'UNIONE dei codici delle check del corpo: una
+--   booleana chiamata accanto non aggiunge niente. Prima del -81 la LEFT JOIN
+--   le dava una riga senza codice, e il test 2 diventava rosso su
+--   vendite.fn_documento_riga_scambia. Il verso opposto resta: un sito le cui
+--   check non nominano nessun codice e' ancora una riga senza codice.
+SELECT is(
+    (SELECT string_agg(coalesce(codice, '(nessuno)') || ':' || coalesce(check_funzioni, '-'), ', '
+                       ORDER BY codice NULLS FIRST)
+       FROM _c2 WHERE funzione = 'pgtap_c2.fn_primo_motivo_con_booleana' AND via = 'PRIMO_MOTIVO')
+    || ' | ' ||
+    (SELECT string_agg(coalesce(codice, '(nessuno)') || ':' || coalesce(check_funzioni, '-'), ', '
+                       ORDER BY codice NULLS FIRST)
+       FROM _c2 WHERE funzione = 'pgtap_c2.fn_primo_motivo_solo_booleana' AND via = 'PRIMO_MOTIVO'),
+    'E_PGTAP_MOTIVO_CON:fn_check_pgtap_canale, E_PGTAP_MOTIVO_SENZA:fn_check_pgtap_canale'
+    || ' | ' ||
+    '(nessuno):-',
+    '19. una fn_check_* senza motivi accanto a una coi motivi non aggiunge una riga senza codice; da sola, il ramo cieco resta visibile'
 );
 
 DROP SCHEMA pgtap_c2 CASCADE;

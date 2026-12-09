@@ -25,7 +25,7 @@ SELECT preventivo_id,
     qta_operativa,
     uom_operativa_id,
     factor_to_base,
-    ordine,
+    riga_nr,
     data_consegna_richiesta_cliente
    FROM vendite.preventivi_righe pr
   WHERE ((COALESCE(attivo, true) IS TRUE) AND (script.fn_natura_e_merce(natura_vendita_id) IS TRUE) AND (NOT (EXISTS ( SELECT 1

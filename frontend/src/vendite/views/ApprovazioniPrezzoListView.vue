@@ -34,7 +34,7 @@ import { useApprovazioniPrezzoStore } from '../stores/approvazioniPrezzo'
 
 const { t } = useI18n()
 const notify = useNotify()
-const store = useApprovazioniPrezzoStore()
+const store = useApprovazioniPrezzoStore({ diCasa: true })
 
 // Errore di lista fail-visible (403 scope emittente o errore generico): una
 // tabella vuota per errore non deve sembrare "nessuna richiesta".

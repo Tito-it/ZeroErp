@@ -9,7 +9,7 @@
 > Quando un residuo si chiude, la voce si **toglie** da tutti e due i posti (non si marca ✅). I percorsi
 > `work-done/…` e `work-in-progress/…` sono relativi a `docs/it/dev/`.
 >
-> Ultima revisione: 2026-12-06 (l'analisi dei contratti: il documento v1 archiviato senza essere avviato, l'idea entra qui); il 2026-12-04 (le colonne «predefinito»: la parte DB fatta, resta il FE; anagrafiche: la revisione chiusa e archiviata, i residui qui; il `tx_id` dei guard:
+> Ultima revisione: 2026-12-09 (chiusa «La coerenza tra codice fiscale e sesso»: il guard nel DB col lotto L1 dell'iscrizione, la copia del BE ritirata in `6b973d2bc`); il 2026-12-08 (pratiche: anello3 archiviata, il suo percorso corretto; l'immutabilità parla per prima: il brief chiuso e archiviato, i quattro debiti del §12 qui); il 2026-12-06 (l'analisi dei contratti: il documento v1 archiviato senza essere avviato, l'idea entra qui); il 2026-12-04 (le colonne «predefinito»: la parte DB fatta, resta il FE; anagrafiche: la revisione chiusa e archiviata, i residui qui; il `tx_id` dei guard:
 > la bonifica chiusa e archiviata in `work-done/2026/brief-db-tx-id-dei-guard.md`, la voce esce); il 2026-12-03 (il `tx_id` dei guard: 137 funzioni, riletto il conteggio); il 2026-12-02: i titoli IVA: il brief della restituzione del plafond chiuso, D-T10-3-bis e
 > D-T10-12 restano qui; il 2026-12-01: lo storico, il brief chiuso, i residui restano qui; l'unità catastale
 > lasciata da un'istanza cancellata, da D-SP-4).
@@ -153,14 +153,6 @@
   - ⏭️ **collaudo a video delle pratiche** (§7.4): la tendina della fornitura (una riga per fornitura, con la
     utility), nessun campo fornitura su chi non è cliente, offerta e contratto col cliente ereditato dalla
     pratica. Rimandato da Tid: si fa alla ripresa del cantiere pratiche;
-- **La coerenza tra codice fiscale e sesso ha una sede sola, e parziale** (DB + BE, ereditata il 2026-10-10
-  dalla chiusura di `work-done/2026/brief-db-sesso-senza-default.md`, D5, rimandata da Tid il 2026-10-09): la
-  controlla solo `SoggettiService._valida_cf_congruenza`, e solo nella **creazione** di una persona fisica.
-  Una modifica (`PATCH`) di sesso o CF, o chi scrive senza passare dal BE, può mettere un CF da donna con
-  sesso `M`. `X` e i CF esteri non si possono confrontare. Da decidere, di Tid: se la regola scende nel
-  guard del DB, o resta nel BE estesa alla modifica. ✅ **Decisa da Tid il 2026-12-03 (D-IC-1)**: scende nel guard del DB, su
-  tutti i dati che compongono il codice fiscale, e la copia del BE si ritira. Si costruisce col giro dell'iscrizione:
-  [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.6.5, punto 1. Si toglie da qui alla chiusura di quel giro.
 - **La corsa appesa non è «in corso» nella liveness del BE** (BE/FE, ereditata il 2026-10-10 dalla chiusura
   di `work-done/2026/brief-db-corsa-saltata-non-e-una-corsa.md` §8.7): una corsa col processo vivo che tiene il
   lock, seguita da skip, ha come riga più recente la skip, chiusa; `job_liveness`/`list_job_summary` dicono
@@ -485,7 +477,7 @@
     ordini, pagamenti, termini di pagamento, documenti e stampe, IVA di riga, configurazione di dashboard, liste e
     installazione, operazioni che non si ripetono, riclassificazione vie); le altre sono per sviluppatori e analisti,
     fra cui anagrafiche, indirizzi e magazzino. Alcuni documenti rimandano alla «documentazione utente» come a una
-    cosa che esiste (`work-in-progress/analisi-pratiche-domini-anello3.md` §3.4);
+    cosa che esiste (`work-done/2026/analisi-pratiche-domini-anello3.md` §3.4);
   - **l'assistente AI è anche per gli operatori** (Tid, 2026-09-11, D5 di
     `work-done/2026/migliorie-generali-BE-FE-da-test-valutazione.md`), ma della documentazione legge solo
     `docs/it/ai/ai-context.md`, iniettato nel prompt (ultimo commit 2026-05-15). `AI_DOCS_PATH` e le impostazioni
@@ -521,6 +513,23 @@
   dashboard hanno già i loro building block (`dash_export_helpers`, le viste dashboard di vendite).
   Da decidere (Tid), quando si riprende: l'orizzonte dei «non rinnovati» (solo cessati, o anche in scadenza
   entro N giorni, e dove si configura N); chi vede l'analisi, con quale azione o area.
+
+- **Residui di `work-done/2026/brief-db-immutabilita-parla-per-prima.md`** [DB] (ereditati il 2026-12-08 dalla
+  chiusura, §12; verificati aperti lo stesso giorno sul catalogo di dbdev). Nessuno bloccante: ognuno si chiude
+  quando un cantiere riapre gli oggetti, non con un giro suo. Il dettaglio dei giri d'origine è nell'archivio
+  `work-done/2026/brief-db-immutabilita-parla-per-prima-storia.md`:
+  - **il prefisso accorciato su otto tabelle** (§9.3, decisione di Tid del 2026-12-06): `offerte_eccezioni`,
+    `prevrighe_comp`, `ordrighe_comp`, `ddtrighe_comp`, `contrighe_comp`, `tfhe`, `listrighe_comp`,
+    `stiva_movimenti`. Il prefisso ordina dopo il nome intero, quindi non cambia chi parla sull'immutabilità.
+    Prendono il nome intero quando un cantiere riapre i loro trigger (`uom_conversioni` chiuso dal `20261207-47`);
+  - **D-IM-7, DELETE_BLOCK resta in `a10`** (§9.3): eccezione dichiarata alla norma della fase
+    (`linee-guida-trigger`). Si sposta quando un cantiere riapre l'automazione;
+  - **due commenti `--` con un nome di trigger vecchio** (§9.6): in `anagrafiche.trgfn_efba_guard_storia_emittente`
+    (`trg_emittenti_fiscali_ba_a05_block_sposta_upd`) e in `vendite.fn_imposta_data_documento_lotto`
+    (`trg_fatture_a10_guard_data_numerata_upd`). Si riscrivono quando un lavoro riapre le funzioni;
+  - **il `COMMENT` di `vendite.trgfn_doc_fornitura_segue_cliente`** (§10.9) dice ancora «la coppia si cambia solo in
+    bozza (lock di testata)»: vero per `istanza_utility_id`, mentre la utility non si cambia mai e la ferma il
+    lucchetto. Si corregge al prossimo giro che ricrea la funzione.
 
 **Residui della roadmap fatturazione** (archiviata il 2026-09-12 in
 `docs/it/dev/work-done/2026/fatturazione-roadmap.md`, dove sta il *perché* di

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `catalogo.unita_misura_conversioni`
 
-> **Ultimo aggiornamento**: 11 novembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -53,7 +53,8 @@ non stanno qui ma in `articoli_uom_operativa`, dove il fattore è per articolo.
 
 ### La conversione è storia
 
-Le regole sono quelle della mappatura di un articolo (`trgfn_uom_guard_storia`):
+Le regole sono quelle della mappatura di un articolo (`trgfn_uom_guard_storia` in `a03`, `trgfn_uom_guard_chiusura`
+in `a10`, sulla regola della chiusura comune con la distinta, `script.fn_storia_datata_chiusura`):
 
 * **le due unità, il fattore e l'inizio** non si cambiano mai (`E_UOM_STORIA_IMMUTABILE`): un
   fattore nuovo è una riga nuova, dal giorno dopo la chiusura della vecchia. Le blocca il lock di

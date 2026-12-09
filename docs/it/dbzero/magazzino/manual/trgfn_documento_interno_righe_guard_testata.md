@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `magazzino.trgfn_documento_interno_righe_guard_testata`
 
-> **Ultimo aggiornamento**: 1 novembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -12,7 +12,8 @@
 >
 > Approfondimento funzioni:
 >
-> * [magazzino.trgfn_documento_interno_guard_transizione](/dbzero/magazzino/funzioni/trgfn_documento_interno_guard_transizione) — il gemello sulla testata
+> * [magazzino.trgfn_documento_interno_guard_stato_strada](/dbzero/magazzino/funzioni/trgfn_documento_interno_guard_stato_strada) — il gemello sulla testata: la porta `POSTED` e il `DELETE`
+> * [magazzino.trgfn_documento_interno_guard_transizione](/dbzero/magazzino/funzioni/trgfn_documento_interno_guard_transizione) — la matrice degli stati della testata
 > * [script.fn_is_proprietario_tabella](/dbzero/script/funzioni/fn_is_proprietario_tabella) — «chi scrive è un verbo»
 
 ---

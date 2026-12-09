@@ -41,10 +41,14 @@ DECLARE
     v_orig           RECORD;
     v_riga           RECORD;
     v_ord            RECORD;
-    v_residuo_ric    numeric;
-    v_qta_ric        numeric;
-    v_qta_op         numeric;
-    v_riga_nr        vendite.ddt_righe.riga_nr%TYPE := 0;
+    v_residuo_ric    vendite.resi_righe.quantita%TYPE;     -- residuo in base della riga di reso
+    v_qta_ric        vendite.resi_righe.quantita%TYPE;     -- la parte che si rispedisce, in base
+    v_qta_op         vendite.ddt_righe.qta_operativa%TYPE; -- la quantita' operativa della riga di bolla
+    -- Le righe del reso e le righe di bolla nate da loro, nello stesso
+    -- ordine: le coppie della copia delle note di riga.
+    v_righe_reso     vendite.resi_righe.id%TYPE[] := '{}';
+    v_righe_bolla    vendite.ddt_righe.id%TYPE[]  := '{}';
+    -- integer nudo: un conteggio delle righe copiate, nessuna colonna dietro.
     v_n              integer := 0;
     v_prov_tipo_id   vendite.ddt_righe.sorgente_tipo_id%TYPE;
     v_prov_id        vendite.ddt_righe.sorgente_id%TYPE;
@@ -346,7 +350,6 @@ BEGIN
         END IF;
 
         v_qta_op := v_qta_ric / v_riga.factor;
-        v_riga_nr := v_riga_nr + 1;
 
         -- Riga DDT (qta_operativa -> quantita via qta_from_operativa).
         --
@@ -376,14 +379,14 @@ BEGIN
         --    l'aliquota) e produce una riga di riepilogo con
         --    imponibile pieno, codice IVA vuoto e imposta zero.
         INSERT INTO vendite.ddt_righe (
-            ddt_id, riga_nr, articolo_id, descrizione,
+            ddt_id, articolo_id, descrizione,
             prezzo_unitario, sconto_percentuale, iva_id,
             qta_operativa, uom_operativa_id, factor_to_base,
             natura_vendita_id,
             origine_prezzo, listino_versione_id, listino_riga_id, prezzo_resolver_context,
             sorgente_tipo_id, sorgente_id, sorgente_uid, sorgente_riga)
         VALUES (
-            v_new_ddt_id, v_riga_nr, v_riga.articolo_id, v_riga.descrizione,
+            v_new_ddt_id, v_riga.articolo_id, v_riga.descrizione,
             CASE WHEN v_riga.ordine_riga_id IS NULL
                  THEN v_riga.src_prezzo_unitario END,
             CASE WHEN v_riga.ordine_riga_id IS NULL
@@ -404,6 +407,9 @@ BEGIN
             v_prov_tipo_id, v_prov_id, v_prov_uid, v_riga.resi_riga_id)
         RETURNING id, quantita INTO v_new_riga_id, v_qta_base;
 
+        v_righe_reso  := v_righe_reso  || v_riga.resi_riga_id;
+        v_righe_bolla := v_righe_bolla || v_new_riga_id;
+
         -- Aggancio duro: ponte reso -> riga DDT (chiude la coda).
         INSERT INTO vendite.resi_righe_riconsegne (
             resi_riga_id, ddt_riga_id, qta)
@@ -420,6 +426,18 @@ BEGIN
         v_n := v_n + 1;
     END LOOP;
     PERFORM set_config('zeroerp.ddt_riconsegna', '', true);
+
+    -- 5-bis) Le note di riga del reso sulle righe della bolla, col loro flag
+    --    di stampa (D-RD-14): il building block delle note di riga. Da
+    --    proprietario, come il resto: il perimetro l'ha giudicato l'ingresso.
+    PERFORM script.fn_note_righe_copia(
+        p_note                 => 'vendite.note'::regclass,
+        p_tipo_origine         => 'RESO_VENDITA',
+        p_righe_origine        => v_righe_reso,
+        p_tipo_destinazione    => 'DDT_VENDITA',
+        p_testata_destinazione => v_new_ddt_id,
+        p_righe_destinazione   => v_righe_bolla,
+        p_una_volta            => false);
 
     -- 6) Nessuna ri-consegna pendente -> errore (rollback testata orfana).
     IF v_n = 0 THEN
@@ -449,7 +467,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_genera_ddt_riconsegna(p_reso_id bigint, p_righe jsonb, p_data date)
-IS 'Madre della ri-spedizione di un reso emesso (lo stato del reso ha la colonna emissione di config.stati_doc_reso; altrimenti E_RESO_NON_CONFERMATO, la porta di vendite.fn_chiudi_riconsegna_reso, vendite.fn_riapri_riconsegna_reso e di can_riconsegna nella capability): una bolla nuova, nello stato iniziale del suo vocabolario, legata all''ordine (order-backed) o senza ordine (standalone). La provenienza e'' il reso, per la testata e per ogni riga: RESO_VENDITA con la chiave del reso da script.fn_sorgente_provenienza, e sulla riga in sorgente_riga la riga del reso. Il legame con l''ordine resta nel fulfillment, e la corsia di fatturazione dell''ordine la trova vendite.fn_ddt_trigger_ordine_testata. Per ogni riga del reso con un residuo da riconsegnare (vendite.fn_resi_riga_residuo_riconsegna, al netto di riconsegne e rinunce; p_righe [{resi_riga_id, qta}], NULL = tutto il residuo) scrive la riga di bolla, il ponte vendite.resi_righe_riconsegne e, se order-backed, il fulfillment che richiude il residuo dell''ordine. La bolla d''origine del reso si legge da resi.sorgente_id (la bolla ha chiave id). Eredita dalla bolla d''origine le scelte (causale, aspetto, modalita'' di addebito, mittente, vettore, fatturazione_immediata) e gli indirizzi di ambito DDT_VENDITA, non le misure del viaggio (colli, pesi, volume, targa, autista, date, tracking). Ogni eredita'' di catalogo, e il vettore, passa da un LEFT JOIN filtrato su attivo: un elemento ritirato o un vettore spento lascia il campo vuoto invece di far fallire la generazione, e il vettore lo si sceglie sulla bozza. Nel solo ramo standalone copia prezzo, sconto e aliquota dalla riga della bolla d''origine; nell''order-backed il valore lo risale vendite.fn_list_ddt_da_pushare dal fulfillment. La riga porta la natura della riga resa. Mentre scrive le righe accende la porta zeroerp.ddt_riconsegna (l''id del reso), con cui il guard delle regole sull''articolo esenta gli articoli del reso, e che apre solo al proprietario della tabella; la spegne all''ingresso e la richiude subito dopo le righe. Lo stato dell''ordine lo proietta vendite.fn_ordine_proietta_stato_evasione. SECURITY DEFINER: in prima riga chiede all''utente di sessione il livello TUTTO sull''oggetto vendite.reso, con la ricaduta sull''area vendite se l''oggetto non ha un livello suo (script.fn_guard_livello: E_PERMESSO_NEGATO), lo stesso che l''endpoint controlla. Gira fuori dalla row security e rimette il perimetro all''ingresso, sul reso: un reso di un emittente fuori dal perimetro di chi agisce non c''e'' (E_RESO_NOT_FOUND, la stessa risposta di un reso inesistente), prima di dire il suo stato. Il resto discende dal reso; la bolla nuova la giudica anche il guard di scope di vendite.ddt.';
+IS 'Madre della ri-spedizione di un reso emesso (lo stato del reso ha la colonna emissione di config.stati_doc_reso; altrimenti E_RESO_NON_CONFERMATO, la porta di vendite.fn_chiudi_riconsegna_reso, vendite.fn_riapri_riconsegna_reso e di can_riconsegna nella capability): una bolla nuova, nello stato iniziale del suo vocabolario, legata all''ordine (order-backed) o senza ordine (standalone). La provenienza e'' il reso, per la testata e per ogni riga: RESO_VENDITA con la chiave del reso da script.fn_sorgente_provenienza, e sulla riga in sorgente_riga la riga del reso. Il legame con l''ordine resta nel fulfillment, e la corsia di fatturazione dell''ordine la trova vendite.fn_ddt_trigger_ordine_testata. Per ogni riga del reso con un residuo da riconsegnare (vendite.fn_resi_riga_residuo_riconsegna, al netto di riconsegne e rinunce; p_righe [{resi_riga_id, qta}], NULL = tutto il residuo) scrive la riga di bolla, il ponte vendite.resi_righe_riconsegne e, se order-backed, il fulfillment che richiude il residuo dell''ordine. La bolla d''origine del reso si legge da resi.sorgente_id (la bolla ha chiave id). Eredita dalla bolla d''origine le scelte (causale, aspetto, modalita'' di addebito, mittente, vettore, fatturazione_immediata) e gli indirizzi di ambito DDT_VENDITA, non le misure del viaggio (colli, pesi, volume, targa, autista, date, tracking). Ogni eredita'' di catalogo, e il vettore, passa da un LEFT JOIN filtrato su attivo: un elemento ritirato o un vettore spento lascia il campo vuoto invece di far fallire la generazione, e il vettore lo si sceglie sulla bozza. Nel solo ramo standalone copia prezzo, sconto e aliquota dalla riga della bolla d''origine; nell''order-backed il valore lo risale vendite.fn_list_ddt_da_pushare dal fulfillment. La riga porta la natura della riga resa. Le note di riga del reso passano sulle righe della bolla, col loro flag di stampa (script.fn_note_righe_copia); la posizione sulla bolla la assegna il database in coda, nell''ordine delle righe del reso. Mentre scrive le righe accende la porta zeroerp.ddt_riconsegna (l''id del reso), con cui il guard delle regole sull''articolo esenta gli articoli del reso, e che apre solo al proprietario della tabella; la spegne all''ingresso e la richiude subito dopo le righe. Lo stato dell''ordine lo proietta vendite.fn_ordine_proietta_stato_evasione. SECURITY DEFINER: in prima riga chiede all''utente di sessione il livello TUTTO sull''oggetto vendite.reso, con la ricaduta sull''area vendite se l''oggetto non ha un livello suo (script.fn_guard_livello: E_PERMESSO_NEGATO), lo stesso che l''endpoint controlla. Gira fuori dalla row security e rimette il perimetro all''ingresso, sul reso: un reso di un emittente fuori dal perimetro di chi agisce non c''e'' (E_RESO_NOT_FOUND, la stessa risposta di un reso inesistente), prima di dire il suo stato. Il resto discende dal reso; la bolla nuova la giudica anche il guard di scope di vendite.ddt.';
 ```
 
 </div>

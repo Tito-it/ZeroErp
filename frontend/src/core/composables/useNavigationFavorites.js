@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../../stores/auth'
 import { useNavigationStore } from '../../stores/navigation'
+import { navigaDalMenu } from '../navigaDalMenu'
 import {
   DOMAINS,
   DOMAIN_MENUS,
@@ -55,16 +56,17 @@ export function useNavigationFavorites() {
   )
 
   // Scopo: apre il preferito come una normale voce L2, mantenendo tab e sidebar coerenti.
-  function navigateToFavorite(favoriteLike) {
+  // `event`: il clic, per il Ctrl+clic (una scheda nuova, `navigaDalMenu`).
+  function navigateToFavorite(favoriteLike, event = null) {
     const favorite = favoriteLike?.item
       ? favoriteLike
       : resolveFavorite(favoriteLike?.domain, favoriteLike?.path)
     if (!favorite) return false
 
     // La scheda la apre il guard del router (unico punto, anche per la
-    // sostituzione oltre il limite): qui si naviga e basta.
+    // sostituzione oltre il limite): un preferito e' una voce di menu.
     nav.setDomain(favorite.domain)
-    router.push(favorite.path)
+    navigaDalMenu(router, favorite.path, event)
     return true
   }
 

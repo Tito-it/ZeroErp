@@ -5,9 +5,8 @@
 //        ri-consegnare" (righe per ri-consegna con copertura pendente).
 //        Host del drawer reso. Il reso NASCE solo dal DDT (pannello nel
 //        drawer DDT): nessuna azione "Nuovo" qui. Clone ridotto di DdtView.
-import { onActivated, ref } from 'vue'
+import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRoute, useRouter } from 'vue-router'
 import Tab from 'primevue/tab'
 import Tabs from 'primevue/tabs'
 import TabList from 'primevue/tablist'
@@ -17,17 +16,19 @@ import TabPanels from 'primevue/tabpanels'
 import { useDrawerState } from '../../../core/composables/useDrawerState'
 import { useDrawerSavedListRefresh } from '../../../core/composables/useDrawerSavedListRefresh'
 import { useReadonlyMode } from '../../../core/composables/useReadonlyMode'
+import { useIngressoDaQuery } from '../../../core/composables/useIngressoDaQuery'
+import { FORME_ID, idNellaForma } from '../../../core/utils/idNellaForma'
 import { READONLY_DOMAINS, READONLY_MODELS } from '../../../core/constants'
-import { TAB_RESI } from '../constants'
+import { ROUTE_RESI, TAB_RESI } from '../constants'
 import { useResiStore } from '../stores/resi'
-import { useResiCodaAccreditareStore } from '../stores/resiCoda'
+import { useResiCodaAccreditareStore, useResiCodaRiconsegnareStore } from '../stores/resiCoda'
 import ResiSearchTable from '../components/ResiSearchTable.vue'
 import ResiCodaTable from '../components/ResiCodaTable.vue'
 import ResoDrawer from '../components/ResoDrawer.vue'
 
 const { t } = useI18n()
 const drawer = useDrawerState()
-const store = useResiStore()
+const store = useResiStore({ diCasa: true })
 const activeTab = ref(TAB_RESI.LISTA)
 
 // Permessi: livello area `vendite` + livello oggetto `reso` (fallback ad
@@ -90,49 +91,44 @@ function openReso(resoId) {
 // `?tab=da-accreditare&ddt_id=…` (oppure `ordine_id`): apre la coda GIA'
 // filtrata sul documento da cui si arriva.
 //
-// ⚠️ In `onActivated`, non solo in `setup`/`onMounted`: la vista vive sotto
-//    KeepAlive (AppLayout, `:key="$route.path"`), quindi un deep-link su una
-//    vista gia' in cache non rimonta niente e un'applicazione fatta al mount
-//    non scatterebbe mai (memoria feedback_keepalive_onactivated).
-// ⚠️ Idempotente, e la query si PULISCE dopo averla applicata: lasciarla
-//    significherebbe ri-filtrare la coda ogni volta che si torna su questa
-//    vista, anche dopo che l'operatore ha tolto il filtro a mano.
-const route = useRoute()
-const router = useRouter()
-const codaAccrediti = useResiCodaAccreditareStore()
+// ⭐ `useIngressoDaQuery` (2026-12-08, D15 di brief-fe-content-tab-piu-schede-
+//    stessa-pagina): guard sulla rotta, `watch` e `onActivated`, una sola
+//    `replace` per i tre parametri, e il link lo consuma solo la scheda
+//    attiva. Prima era una copia a mano col solo `onActivated`.
+// ⚠️ I gestori girano nell'ordine dichiarato: `ordine_id` prima di `ddt_id`,
+//    perche' i due filtri sono ALTERNATIVI (il backend rifiuta la coppia) e
+//    vince il DDT, il piu' specifico; `tab` per ultimo, perche' sceglie la
+//    scheda interna sopra quella che i due filtri portano.
+const codaAccrediti = useResiCodaAccreditareStore({ diCasa: true })
+// Gli store di casa li dichiara la VISTA, prima dei figli (`storeDellaScheda`,
+// D8): la coda delle riconsegne la usa solo `ResiCodaTable`, che la chiama
+// senza opzioni e riceve questa.
+useResiCodaRiconsegnareStore({ diCasa: true })
 
-function numeroQuery(chiave) {
-  const raw = route.query[chiave]
-  const n = Number(raw)
-  return raw != null && raw !== '' && Number.isInteger(n) && n > 0 ? n : null
-}
-
-function applicaDeepLinkCoda() {
-  const ddtId = numeroQuery('ddt_id')
-  const ordineId = numeroQuery('ordine_id')
-  if (ddtId == null && ordineId == null) return
-
-  // I due filtri sono ALTERNATIVI (il backend rifiuta la coppia): vince il DDT,
-  // che e' il piu' specifico dei due.
-  codaAccrediti.filters.ddt_id = ddtId
-  codaAccrediti.filters.ordine_id = ddtId != null ? null : ordineId
+// Scopo: la coda accrediti ristretta a UN documento, e la sua scheda a video.
+// ⛔ Nessuna fetch qui: la decide il pannello della coda, che e' l'unico a
+//    sapere se e' montato — se lo e', osserva i filtri e ricarica; se non lo
+//    e' ancora, li trova gia' impostati al proprio mount. Provare a
+//    indovinarlo da qui produceva una doppia chiamata.
+function filtraCodaSu(chiave, grezzo) {
+  const id = idNellaForma(grezzo, FORME_ID.INTERO)
+  if (id == null) return
+  codaAccrediti.filters.ddt_id = chiave === 'ddt_id' ? id : null
+  codaAccrediti.filters.ordine_id = chiave === 'ordine_id' ? id : null
   codaAccrediti.filters.offset = 0
-  activeTab.value = route.query.tab === TAB_RESI.DA_RICONSEGNARE
-    ? TAB_RESI.DA_RICONSEGNARE
-    : TAB_RESI.DA_ACCREDITARE
-
-  // ⛔ Nessuna fetch qui: la decide il pannello della coda, che e' l'unico a
-  //    sapere se e' montato — se lo e', osserva i filtri e ricarica; se non lo
-  //    e' ancora, li trova gia' impostati al proprio mount. Provare a
-  //    indovinarlo da qui produceva una doppia chiamata.
-  const resto = { ...route.query }
-  delete resto.tab
-  delete resto.ddt_id
-  delete resto.ordine_id
-  router.replace({ query: resto })
+  activeTab.value = TAB_RESI.DA_ACCREDITARE
 }
 
-onActivated(applicaDeepLinkCoda)
+useIngressoDaQuery({
+  nomeRotta: ROUTE_RESI,
+  gestori: {
+    ordine_id: (grezzo) => filtraCodaSu('ordine_id', grezzo),
+    ddt_id: (grezzo) => filtraCodaSu('ddt_id', grezzo),
+    tab: (grezzo) => {
+      if (Object.values(TAB_RESI).includes(grezzo)) activeTab.value = grezzo
+    },
+  },
+})
 </script>
 
 <template>

@@ -18,8 +18,13 @@ import { READONLY_DOMAINS } from '../../core/constants'
 import MagazziniSearchTable from '../components/MagazziniSearchTable.vue'
 import MagazzinoDrawer from '../components/MagazzinoDrawer.vue'
 import MagazzinoUbicazioniDrawer from '../components/MagazzinoUbicazioniDrawer.vue'
+import { useMagazziniStore } from '../stores/magazzini'
 
 useReadonlyMode(READONLY_DOMAINS.MAGAZZINO)
+// Lo store di casa lo dichiara la VISTA, prima del figlio che lo usa
+// (`storeDellaScheda`, D8: riprende gli ultimi filtri della pagina solo se la
+// prima chiamata e' `{ diCasa: true }`).
+useMagazziniStore({ diCasa: true })
 const drawer = useDrawerState()
 
 // Il drawer delle ubicazioni aperto dal kebab: porta il magazzino della riga.

@@ -123,6 +123,13 @@ export function deleteRiga(ddtId, rigaId) {
   return api.delete(`${BASE}/${ddtId}/righe/${rigaId}/`)
 }
 
+// Sposta la riga di un posto, `direzione` 'SU' o 'GIU': il verbo del DB la
+// scambia con la vicina della sua sezione e risponde `{ riga_id, posizione }`
+// (la posizione finale).
+export function spostaRiga(ddtId, rigaId, direzione) {
+  return api.post(`${BASE}/${ddtId}/righe/${rigaId}/posizione/`, { direzione })
+}
+
 // Scopo: Corregge la quantita' evasa di una riga legata a un ordine o a un reso
 // (verbo DB, D-2): riga, legami e stato dell'ordine cambiano insieme. Ritorna
 // { ddt_id, riga_id, qta_evasa } (unita' base).

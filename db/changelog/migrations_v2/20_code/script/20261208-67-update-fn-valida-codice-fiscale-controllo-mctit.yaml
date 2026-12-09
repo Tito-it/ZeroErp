@@ -1,0 +1,93 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA VALIDAZIONE FORMALE DEL CODICE FISCALE CHIEDE IL CONTROLLO ALLA SUA SEDE
+#   script.fn_valida_codice_fiscale
+#   Brief: brief-db-accessi-area-clienti §5.15.17 (8-bis, punto 1)
+#
+#   Corpo dalla doc auto-generata, testata ri-ancorata. Il ciclo che
+#   ricalcolava il carattere di controllo esce: lo dice
+#   script.fn_codice_fiscale_controllo (-66), con le stesse tabelle. Stesso
+#   esito su ogni ingresso: la forma (sedici caratteri A-Z/0-9, maiuscole o
+#   minuscole) si controlla qui come prima, e dentro la forma ogni carattere
+#   ha un valore, quindi il ramo «carattere non riconosciuto» non poteva
+#   scattare. Firma, nome del parametro e volatilita' (IMMUTABLE) invariati.
+#
+#   Il COMMENT si riscrive al presente: diceva la congruenza coi dati della
+#   persona «demandata al backend», e dal 2026-12-05 la giudica il DB
+#   (script.fn_check_codice_fiscale_coerente).
+#
+#   Lettori (pg_depend e prosrc su dbdev, 2026-12-09): script.fn_check_codice_fiscale_coerente,
+#   script.fn_validate_cf_piva_it, dbops.fn_pgtap_cf_libero; nessun vincolo
+#   ne' indice. Nessuno cambia.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261208-67-update-fn-valida-codice-fiscale-controllo-mctit.yaml
+
+  - changeSet:
+      id: 20261208-67-update-fn-valida-codice-fiscale-controllo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_valida_codice_fiscale chiede il carattere di controllo a
+        script.fn_codice_fiscale_controllo. Brief: brief-db-accessi-area-clienti §5.15.17 (8-bis).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script'
+                 AND p.proname = 'fn_codice_fiscale_controllo';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_valida_codice_fiscale(
+                  cf anagrafiche.soggetti.codice_fiscale%TYPE)
+              RETURNS boolean
+              LANGUAGE plpgsql
+              IMMUTABLE
+              AS $function$
+              DECLARE
+                  cf_up anagrafiche.soggetti.codice_fiscale%TYPE := upper(cf);
+              BEGIN
+                  -- ----------------------------------------------------------------
+                  -- La validazione formale: la forma e il carattere di controllo.
+                  -- Vale anche per un codice omocodico. La congruenza coi dati della
+                  -- persona la giudica script.fn_check_codice_fiscale_coerente.
+                  -- ----------------------------------------------------------------
+
+                  -- 1) la forma
+                  IF cf_up IS NULL OR length(cf_up) <> 16 OR cf_up ~ '[^A-Z0-9]' THEN
+                      RETURN false;
+                  END IF;
+
+                  -- 2) il sedicesimo carattere e' il controllo dei primi quindici
+                  RETURN script.fn_codice_fiscale_controllo(left(cf_up, 15)) = substr(cf_up, 16, 1);
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_valida_codice_fiscale(anagrafiche.soggetti.codice_fiscale%TYPE) IS
+                  'La validita'' formale del codice fiscale italiano: sedici caratteri A-Z o 0-9 (minuscole ammesse) e il '
+                  'sedicesimo uguale al carattere di controllo dei primi quindici (script.fn_codice_fiscale_controllo). '
+                  'Vale anche per un codice omocodico. Non giudica la congruenza coi dati della persona: la giudica '
+                  'script.fn_check_codice_fiscale_coerente. NULL: false. IMMUTABLE.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Il corpo di prima sta nella doc auto-generata: si ripristina in avanti.
+              SELECT 1;

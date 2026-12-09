@@ -96,10 +96,11 @@ AS $function$
 --   NOT NULL, il ramo non si raggiungeva. Brief:
 --   brief-db-istanza-nasce-col-ba-residui (R-1).
 --   rev 2026-10-18: via c_sempre_non_edit. La sola colonna che
---   nominava, utility_id, e' ora ferma sempre nel montaggio del lock di
---   testata (con l'emittente): non_editable_fields la riceve da li', in
---   ogni stato. La lista era la seconda copia della regola. Brief:
---   brief-db-indirizzi-documento-seguono-il-cliente (§8.7).
+--   nominava, utility_id, e' ferma sempre (con l'emittente):
+--   non_editable_fields la riceve da script.fn_doc_testata_in_stato, in
+--   ogni stato, dal lucchetto di colonna. La lista era la seconda copia
+--   della regola. Brief: brief-db-indirizzi-documento-seguono-il-cliente
+--   (§8.7).
 DECLARE
     -- Tipi nudi solo per valori CALCOLATI (azioni e motivi jsonb, flag,
     -- motivi e chiavi i18n composti): nessuna colonna di cui siano il riflesso.
@@ -370,11 +371,12 @@ BEGIN
         v_ordine_reason_key := 'vendite.preventivi.genera_ordine_reason.nessuna_riga';
     END IF;
 
-    -- La testata nello stato, letta dal montaggio del lock di testata
-    -- (rev 2026-10-10): le colonne che il lock blocca in questo stato,
-    -- comprese quelle ferme sempre (rev 2026-10-18). Nessuno stato e
-    -- nessuna colonna scritti qui.
-    v_testata := script.fn_doc_testata_in_stato('vendite.preventivi'::regclass, v_stato_cod);
+    -- La testata nello stato, da cio' che il database rifiuta: il
+    -- lucchetto di colonna di questo preventivo (dbops.fn_lucchetto_colonne:
+    -- numero, utility, emittente dal registro, e le regole condizionali
+    -- valutate sul preventivo), poi il montaggio del lock di testata.
+    -- Nessuno stato e nessuna colonna scritti qui.
+    v_testata := script.fn_doc_testata_in_stato('vendite.preventivi'::regclass, v_stato_cod, '[]'::jsonb, p_preventivo_id::text);
 
     RETURN jsonb_build_object(
         'available_actions',            v_actions,
@@ -402,7 +404,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_available_actions_preventivo(p_preventivo_id bigint)
-IS 'Capability del preventivo per il dettaglio (NULL se il preventivo non c''e''). available_actions: i passaggi manuali permessi da script.fn_doc_azioni_permesse (matrice viva, manuale; un passaggio con un''azione di processo si nasconde a chi non ce l''ha), ognuno con enabled, reason e reason_key dal primo motivo e reasons, l''array intero; target_state e target_state_descrizione dalla destinazione; label_key, requires_confirm, outlined dal meta del passaggio. I motivi, sul significato della destinazione: verso lo stato di annullo (is_abortito) script.fn_check_preventivo_annullabile, verso lo stato di emissione script.fn_check_preventivo_emettibile, verso lo stato di accettazione script.fn_check_preventivo_accettabile (la validita'' finita, poi i prezzi non autorizzati); poi DOCUMENTO_SENZA_RIGHE dove il meta del passaggio chiede requires_righe e il preventivo non ha righe attive. Sono gli stessi predicati di vendite.trgfn_preventivi_guard_annullamento e vendite.trgfn_preventivi_guard_transizione. Azioni applicative: crea_revisione dallo stato di emissione e da quello di scadenza, spenta col motivo di script.fn_check_prezzi_in_attesa, le strade e il predicato di vendite.fn_crea_revisione_preventivo (can_create_revisione e'' vero solo se la revisione si puo'' creare); push_commessa e genera_ordine dallo stato di accettazione con un residuo su quella strada (vendite.fn_preventivo_ha_residuo_commessa, vendite.fn_preventivo_ha_residuo_ordine). in_smistamento: lo stato corrente e'' uno da cui il preventivo si smista (vendite.fn_preventivo_in_smistamento: lo stato di accettazione o EVASO), la stessa risposta da cui parte vendite.fn_preventivo_proietta_stato_smistamento; non dice che un invio si possa fare adesso. can_push_commessa, can_genera_ordine e i loro reason e reason_key: PREVENTIVO_STATO_CHIUSO nella fase CHIUSO, PREVENTIVO_NON_ACCETTATO fuori dallo stato di accettazione, altrimenti PREVENTIVO_NESSUNA_RIGA_COMMESSA o PREVENTIVO_NESSUNA_RIGA_ORDINE. Cosa si modifica: can_edit_testata e non_editable_fields dal montaggio del lock di testata (script.fn_doc_testata_in_stato), can_edit_righe e can_edit_indirizzi dal lock delle righe e dei satelliti (script.fn_doc_riga_modificabile), lo stesso che il trigger fa rispettare. pdf {mode, allow_allegati} dal vocabolario. stato_info_key: la nota dello stato dal suo meta (proprieta'' nessuna_azione_key), sempre presente, null quando lo stato non la dichiara. stato_codice: il codice_interno dello stato corrente. Le reason_key sono chiavi i18n del frontend.';
+IS 'Capability del preventivo per il dettaglio (NULL se il preventivo non c''e''). available_actions: i passaggi manuali permessi da script.fn_doc_azioni_permesse (matrice viva, manuale; un passaggio con un''azione di processo si nasconde a chi non ce l''ha), ognuno con enabled, reason e reason_key dal primo motivo e reasons, l''array intero; target_state e target_state_descrizione dalla destinazione; label_key, requires_confirm, outlined dal meta del passaggio. I motivi, sul significato della destinazione: verso lo stato di annullo (is_abortito) script.fn_check_preventivo_annullabile, verso lo stato di emissione script.fn_check_preventivo_emettibile, verso lo stato di accettazione script.fn_check_preventivo_accettabile (la validita'' finita, poi i prezzi non autorizzati); poi DOCUMENTO_SENZA_RIGHE dove il meta del passaggio chiede requires_righe e il preventivo non ha righe attive. Sono gli stessi predicati di vendite.trgfn_preventivi_guard_annullamento e vendite.trgfn_preventivi_guard_transizione. Azioni applicative: crea_revisione dallo stato di emissione e da quello di scadenza, spenta col motivo di script.fn_check_prezzi_in_attesa, le strade e il predicato di vendite.fn_crea_revisione_preventivo (can_create_revisione e'' vero solo se la revisione si puo'' creare); push_commessa e genera_ordine dallo stato di accettazione con un residuo su quella strada (vendite.fn_preventivo_ha_residuo_commessa, vendite.fn_preventivo_ha_residuo_ordine). in_smistamento: lo stato corrente e'' uno da cui il preventivo si smista (vendite.fn_preventivo_in_smistamento: lo stato di accettazione o EVASO), la stessa risposta da cui parte vendite.fn_preventivo_proietta_stato_smistamento; non dice che un invio si possa fare adesso. can_push_commessa, can_genera_ordine e i loro reason e reason_key: PREVENTIVO_STATO_CHIUSO nella fase CHIUSO, PREVENTIVO_NON_ACCETTATO fuori dallo stato di accettazione, altrimenti PREVENTIVO_NESSUNA_RIGA_COMMESSA o PREVENTIVO_NESSUNA_RIGA_ORDINE. Cosa si modifica: can_edit_testata dal montaggio del lock di testata, non_editable_fields dal lucchetto di colonna del documento (il lucchetto vivo della tabella e le regole condizionali che valgono per il documento, dbops.fn_lucchetto_colonne) e dal montaggio (script.fn_doc_testata_in_stato), can_edit_righe e can_edit_indirizzi dal lock delle righe e dei satelliti (script.fn_doc_riga_modificabile), lo stesso che il trigger fa rispettare. pdf {mode, allow_allegati} dal vocabolario. stato_info_key: la nota dello stato dal suo meta (proprieta'' nessuna_azione_key), sempre presente, null quando lo stato non la dichiara. stato_codice: il codice_interno dello stato corrente. Le reason_key sono chiavi i18n del frontend.';
 ```
 
 </div>

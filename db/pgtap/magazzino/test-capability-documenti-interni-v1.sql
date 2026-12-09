@@ -19,13 +19,15 @@
 -- ⚠️ Fixture COSTRUITA: un magazzino a ubicazioni, un articolo gestito, uno
 --   NON gestito — il mondo di oggi su dbdev non c'entra.
 --
--- Elenco test (plan 14):
+-- Elenco test (plan 15):
 --   La matrice, in una sede sola:
 --    1) fn_documento_interno_transizioni: DRAFT, CONFIRM, POSTED, CANCEL
 --    2) uno stato che non esiste (e NULL) -> {}, non un errore
---    3) ⭐ la matrice COINCIDE col guard, su tutte e dodici le transizioni fra i
---       quattro stati: le cinque ammesse passano, le sette vietate sollevano
---       E_MAG_DOCUMENTO_TRANSIZIONE_NON_AMMESSA
+--    3) ⭐ la matrice COINCIDE col guard, sulle nove transizioni fra i quattro
+--       stati che non vanno a POSTED: le quattro ammesse passano, le cinque
+--       vietate sollevano E_MAG_DOCUMENTO_TRANSIZIONE_NON_AMMESSA
+--   3b) verso POSTED, come app, parla la porta (a05) prima della matrice (a10),
+--       da tutti e tre gli stati; la matrice lo ammette solo da CONFIRM
 --   Le azioni:
 --    4) DRAFT: conferma (CONFIRM) + annulla (CANCEL), in quest'ordine, e POSTED NON c'e'
 --    5) CONFIRM: riapri (DRAFT) + annulla (CANCEL); can_change_state vero
@@ -44,7 +46,7 @@ BEGIN;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(14);
+SELECT plan(15);
 
 CREATE TEMP TABLE _mondo AS SELECT * FROM dbops.fn_pgtap_crea_emittente_operatore();
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT auth_user_id FROM _mondo)); END $ctx$;
@@ -88,7 +90,7 @@ SELECT is(
 --   stati e si confronta «la funzione la ammette» con «il guard l'ha lasciata
 --   passare». Un elenco scritto a mano qui sarebbe una TERZA copia.
 -- ============================================================
-CREATE TEMP TABLE _matrice (stato_da text, stato_a text, ammessa_funzione boolean, passata_guard boolean);
+CREATE TEMP TABLE _matrice (stato_da text, stato_a text, ammessa_funzione boolean, passata_guard boolean, codice text);
 DO $m$
 DECLARE v_da text; v_a text; v_id bigint; v_ok boolean; v_cod text;
 BEGIN
@@ -112,23 +114,24 @@ BEGIN
             END IF;
 
             -- ⚠️ La porta POSTED e' un cancello A PARTE (GUC dell'operazione E
-            --    proprietario, D-V1): come app CONFIRM -> POSTED la rifiuta sempre,
-            --    pur essendo nella matrice. Il guard controlla la matrice PRIMA
-            --    della porta, quindi il rifiuto della porta vuol dire «la matrice
-            --    l'ha ammessa»: si legge dal codice (CONSTRAINT_NAME), e il test
-            --    misura la sola MATRICE. La porta ha il suo test in
-            --    test-documenti-interni-guard-v1. (Fino al 2026-09-25 qui si
-            --    accendeva la GUC dall'app: dopo D-V1 non apre piu'.)
+            --    proprietario, D-V1), e parla PRIMA della matrice: e' in a05, la
+            --    matrice in a10 (giro 4a dell'immutabilita', Q-G4-3). Come app ogni
+            --    passaggio a POSTED si ferma alla porta, da qualunque stato: la
+            --    matrice verso POSTED non si vede da qui, e il test 3 la misura
+            --    sulle altre nove transizioni. Le tre verso POSTED le guarda il 3b;
+            --    la strada buona (CONFIRM -> POSTED dal verbo) e' il 7b di
+            --    test-documenti-interni-guard-v1.
+            v_cod := NULL;
             BEGIN
                 PERFORM dbops.fn_pgtap_cambia_stato_documento_interno('INVENTARIO', v_id, v_a);
                 v_ok := true;
             EXCEPTION WHEN OTHERS THEN
                 GET STACKED DIAGNOSTICS v_cod = CONSTRAINT_NAME;
-                v_ok := v_cod IS NOT DISTINCT FROM 'E_MAG_DOCUMENTO_POSTED_SOLO_DA_OPERAZIONE';
+                v_ok := false;
             END;
 
             INSERT INTO _matrice
-            VALUES (v_da, v_a, v_a = ANY (magazzino.fn_documento_interno_transizioni(v_da)), v_ok);
+            VALUES (v_da, v_a, v_a = ANY (magazzino.fn_documento_interno_transizioni(v_da)), v_ok, v_cod);
         END LOOP;
     END LOOP;
 END $m$;
@@ -136,9 +139,21 @@ END $m$;
 SELECT is(
     (SELECT (count(*) FILTER (WHERE ammessa_funzione IS DISTINCT FROM passata_guard),
              count(*) FILTER (WHERE ammessa_funzione),
-             count(*))::text FROM _matrice),
-    '(0,5,12)',
-    '3) la funzione e il guard dicono la STESSA cosa su tutte e dodici le transizioni (cinque ammesse)');
+             count(*) FILTER (WHERE NOT passata_guard
+                                AND codice IS DISTINCT FROM 'E_MAG_DOCUMENTO_TRANSIZIONE_NON_AMMESSA'),
+             count(*))::text
+       FROM _matrice WHERE stato_a <> 'POSTED'),
+    '(0,4,0,9)',
+    '3) la funzione e il guard dicono la STESSA cosa sulle nove transizioni che non vanno a POSTED (quattro ammesse, le altre fuori matrice)');
+
+SELECT is(
+    (SELECT string_agg(stato_da || '>' || coalesce(codice, 'passata') || ':' || ammessa_funzione::text,
+                       ' ' ORDER BY stato_da)
+       FROM _matrice WHERE stato_a = 'POSTED'),
+    'CANCEL>E_MAG_DOCUMENTO_POSTED_SOLO_DA_OPERAZIONE:false '
+    'CONFIRM>E_MAG_DOCUMENTO_POSTED_SOLO_DA_OPERAZIONE:true '
+    'DRAFT>E_MAG_DOCUMENTO_POSTED_SOLO_DA_OPERAZIONE:false',
+    '3b) verso POSTED, come app, parla sempre la porta (a05), prima della matrice; la matrice lo ammette solo da CONFIRM');
 
 -- ============================================================
 -- 4-9 Le azioni che il drawer disegna

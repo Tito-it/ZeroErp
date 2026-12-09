@@ -15,6 +15,7 @@
 // BE si auto-limitano ai resi CONFERMATO con copertura/credito pendente.
 
 import { defineStore } from 'pinia'
+import { storeDellaScheda } from '../../../core/stores/storeDellaScheda'
 import { ref } from 'vue'
 
 import { useListaEmptyStateFetch } from '../../../core/composables/useListaEmptyStateFetch'
@@ -122,9 +123,14 @@ function createResiCodaStore(id, fetchPage, extraFilters = {}) {
   })
 }
 
-export const useResiCodaAccreditareStore = createResiCodaStore(
-  'vendite-resi-coda-accreditare', listDaAccreditare, { etichetta: null },
+// ⭐ UNO STORE PER SCHEDA (2026-12-08, giro 5 di
+//    brief-fe-content-tab-piu-schede-stessa-pagina): due schede Resi hanno le
+//    loro code coi loro filtri. La vista le chiama `{ diCasa: true }` (gli
+//    ultimi filtri della pagina, D8: ogni coda li ricorda sotto il suo id).
+//    ⛔ Fuori da un setup da' errore: v. `storeDellaScheda`.
+export const useResiCodaAccreditareStore = storeDellaScheda('vendite-resi-coda-accreditare',
+  (id) => createResiCodaStore(id, listDaAccreditare, { etichetta: null }),
 )
-export const useResiCodaRiconsegnareStore = createResiCodaStore(
-  'vendite-resi-coda-riconsegnare', listDaRiconsegnare,
+export const useResiCodaRiconsegnareStore = storeDellaScheda('vendite-resi-coda-riconsegnare',
+  (id) => createResiCodaStore(id, listDaRiconsegnare),
 )

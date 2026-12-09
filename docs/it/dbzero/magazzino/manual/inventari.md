@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `magazzino.inventari`
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -108,7 +108,7 @@ Meccanismo comune: [Linee guida SQL — sezione 10 RLS](/linee-guida-sql#10-row-
   documento.
 * **La porta `POSTED`**: la apre solo l'operazione, firmandosi per quel documento e girando
   dentro il verbo; l'applicazione da sola non può segnare un inventario come registrato
-  ([trgfn_documento_interno_guard_transizione](/dbzero/magazzino/funzioni/trgfn_documento_interno_guard_transizione)).
+  ([trgfn_documento_interno_guard_stato_strada](/dbzero/magazzino/funzioni/trgfn_documento_interno_guard_stato_strada), che parla prima della matrice).
 * **Il `DELETE`** è ammesso solo in `DRAFT`, e le righe se ne vanno con la testata: un
   documento già registrato lascerebbe orfani i movimenti che ha prodotto. Le righe seguono lo
   stato della testata

@@ -51,7 +51,7 @@ import PresidiProcessiPanel from '../components/PresidiProcessiPanel.vue'
 import { SEGMENTO_NON_LETTI, statoPallino } from '../../core/utils/pallinoPresidi'
 
 const { t } = useI18n()
-const store = useProcessiAutomaticiStore()
+const store = useProcessiAutomaticiStore({ diCasa: true })
 
 // La scheda attiva, pilotabile da fuori con `?tab=` (il pallino in topbar apre
 // i presidi). Guard sulla rotta, pulizia della query e agganci KeepAlive

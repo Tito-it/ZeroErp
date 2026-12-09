@@ -26,6 +26,7 @@ import ListaConfigurabile from '../../core/components/ListaConfigurabile.vue'
 import ExportDialog from '../../core/components/ExportDialog.vue'
 import { useInjectBlocked } from '../../core/composables/useReadonlyMode'
 import FiltriLista from '../../core/components/FiltriLista.vue'
+import FiltroToggle from '../../core/components/FiltroToggle.vue'
 import { useStoreFilterBindings } from '../../core/composables/useStoreFilterBindings'
 import { useAzioniSottoDrawerRuolo } from '../composables/useAzioniSottoDrawerRuolo'
 
@@ -58,8 +59,10 @@ const tipiSoggetto = useLookup(lookupTipiSoggettoDettaglio, { immediate: true })
 //    «Pulisci filtri» del drawer, un deep-link, un reset. Scritti a mano (un
 //    `ref` che spinge nello store e basta) il filtro si pulisce e la combo
 //    continua a mostrare il valore di prima, senza nessun errore.
-const { bindSelect } = useStoreFilterBindings(store, applyFilters)
+const { bindSelect, bindToggle } = useStoreFilterBindings(store, applyFilters)
 const { value: tipoFilter, onChange: onTipoChange } = bindSelect('tipo_soggetto_dettaglio_id')
+// «Solo da verificare» (R-B7-1): restringe, quindi senza conteggio.
+const { value: soloDaVerificare, onChange: onSoloDaVerificareChange } = bindToggle('da_verificare')
 
 // Params export: la lista che stai guardando, dalla sede unica dello store
 // (`paramsFiltro`: ricerca, filtri di dominio, ORDINAMENTO). ⚠️ Fino al
@@ -101,11 +104,13 @@ function buildRowActions(data) {
 }
 
 useTabFreshness(store, TAB_ENTITIES.SOGGETTO)
-// La lista parte vuota — salvo che arrivi con search precaricata da URL/context.
+// Al montaggio si chiede sempre la lista: se caricare lo decide il cancello
+// dello store (parte vuota senza ricerca ne' filtri). Fino al 2026-12-08 si
+// caricava solo con una ricerca: con gli ultimi filtri della pagina (D8 di
+// brief-fe-content-tab-piu-schede-stessa-pagina) una pagina riaperta con un
+// filtro e senza testo restava vuota, col filtro a video.
 onMounted(() => {
-  if (searchText.value) {
-    store.fetchList()
-  }
+  store.fetchList()
 })
 </script>
 
@@ -133,6 +138,11 @@ onMounted(() => {
             :placeholder="t('anagrafiche.soggetti.filtro_tipo')"
             show-clear
             @change="onTipoChange"
+          />
+          <FiltroToggle
+            v-model="soloDaVerificare"
+            :label="t('anagrafiche.soggetti.filtro_da_verificare')"
+            @change="onSoloDaVerificareChange"
           />
         </FiltriLista>
         <PageActionsBar :actions="pageActions">

@@ -1,0 +1,142 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL GUARD DELLA NATURA LEGGE LA MATRICE DAL BUILDING BLOCK
+#   anagrafiche.trgfn_soggetti_ruoli_guard_natura_ammessa
+#   Brief: brief-db-accessi-area-clienti §5.15.16 (R-A-2)
+#
+#   Corpo da pg_get_functiondef di dbdev (l'ultimo YAML che lo scrive e'
+#   20261204-15, il tx_id NULL del log). Le due letture di
+#   config.tipi_ruoli_nature_ammesse (il ruolo vincolato, la coppia ammessa)
+#   escono dal corpo: le dice anagrafiche.fn_nature_ammesse_per_ruolo (-82),
+#   chiamata una volta con la macro-tipologia del soggetto gia' letta.
+#   Esiti, codici, campi e frasi invariati:
+#   * ruolo libero: passa, anche col soggetto senza natura;
+#   * ruolo vincolato, soggetto senza natura: E_RUOLO_NATURA_TIPO_DET_NULL;
+#   * ruolo vincolato, natura senza una riga attiva e valida oggi:
+#     E_RUOLO_NATURA_NON_AMMESSA.
+#   Cambia l'ordine delle letture: la natura del soggetto si legge prima di
+#   sapere se il ruolo e' vincolato (una lettura per chiave in piu' sul ruolo
+#   libero). Il trigger resta com'e' (BEFORE INSERT, a10): cambia solo il corpo.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261208-83-update-trgfn-soggetti-ruoli-guard-natura-ammessa-dal-bb-mctit.yaml
+
+  - changeSet:
+      id: 20261208-83-update-trgfn-soggetti-ruoli-guard-natura-ammessa-dal-bb
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.trgfn_soggetti_ruoli_guard_natura_ammessa: la matrice delle nature la legge
+        anagrafiche.fn_nature_ammesse_per_ruolo, non il corpo. Esiti invariati.
+        Brief: brief-db-accessi-area-clienti §5.15.16 (R-A-2).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche'
+                 AND p.proname = 'trgfn_soggetti_ruoli_guard_natura_ammessa';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_soggetti_ruoli_guard_natura_ammessa()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              -- Guard: la natura (macro-tipologia) del soggetto e' ammessa per il
+              -- ruolo che nasce. La matrice la legge
+              -- anagrafiche.fn_nature_ammesse_per_ruolo, con «matrice assente =
+              -- libero». Solo all'INSERT: il tipo del ruolo non si cambia (lucchetto
+              -- E_SOGGETTO_RUOLO_TIPO_IMMUTABILE), il soggetto nemmeno.
+              DECLARE
+                  v_tipo_soggetto_id  config.tipi_soggetto.id%TYPE;
+                  v_vincolato         boolean;  -- il ruolo ha una matrice: nessuna colonna
+                  v_ammessa           boolean;  -- la natura del soggetto e' ammessa: nessuna colonna
+                  v_ruolo             config.tipi_ruoli.descrizione%TYPE;
+                  v_natura            config.tipi_soggetto.descrizione%TYPE;
+              BEGIN
+                  -- La macro-tipologia del soggetto: NULL se il soggetto non ha natura.
+                  SELECT tsd.tipo_soggetto_id
+                    INTO v_tipo_soggetto_id
+                    FROM anagrafiche.soggetti s
+                    JOIN config.tipi_soggetto_dettaglio tsd ON tsd.id = s.tipo_soggetto_dettaglio_id
+                   WHERE s.id = NEW.soggetto_id;
+
+                  SELECT bool_or(n.vincolato),
+                         bool_or(n.ammessa AND n.tipo_soggetto_id = v_tipo_soggetto_id)
+                    INTO v_vincolato, v_ammessa
+                    FROM anagrafiche.fn_nature_ammesse_per_ruolo(NEW.tipo_ruolo_id,
+                                                                script.fn_data_operativa()) n;
+
+                  -- Caso A: nessuna matrice per il ruolo -> nature libere
+                  IF NOT COALESCE(v_vincolato, false) THEN
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT COALESCE(tr.descrizione, tr.codice_interno)
+                    INTO v_ruolo
+                    FROM config.tipi_ruoli tr
+                   WHERE tr.id = NEW.tipo_ruolo_id;
+
+                  -- Caso B: matrice definita, soggetto senza natura
+                  IF v_tipo_soggetto_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          'trgfn_soggetti_ruoli_guard_natura_ammessa',
+                          'E_RUOLO_NATURA_TIPO_DET_NULL',
+                          jsonb_build_object(
+                              'campo',         'tipo_soggetto_dettaglio_id',
+                              'soggetto_id',   NEW.soggetto_id,
+                              'tipo_ruolo_id', NEW.tipo_ruolo_id),
+                          NULL::uuid,
+                          v_ruolo);
+                  END IF;
+
+                  -- Caso C: la natura e' ammessa, attiva e valida oggi
+                  IF NOT COALESCE(v_ammessa, false) THEN
+                      SELECT COALESCE(ts.descrizione, ts.id)
+                        INTO v_natura
+                        FROM config.tipi_soggetto ts
+                       WHERE ts.id = v_tipo_soggetto_id;
+
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          'trgfn_soggetti_ruoli_guard_natura_ammessa',
+                          'E_RUOLO_NATURA_NON_AMMESSA',
+                          jsonb_build_object(
+                              'campo',            'tipo_ruolo_id',
+                              'soggetto_id',      NEW.soggetto_id,
+                              'tipo_ruolo_id',    NEW.tipo_ruolo_id,
+                              'tipo_soggetto_id', v_tipo_soggetto_id),
+                          NULL::uuid,
+                          v_ruolo,
+                          v_natura);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_ruoli_guard_natura_ammessa() IS
+                  'Guard di anagrafiche.soggetti_ruoli (BEFORE INSERT): la macro-tipologia del soggetto e'' ammessa per il ruolo che nasce, secondo anagrafiche.fn_nature_ammesse_per_ruolo alla data operativa: ruolo senza nessuna riga di matrice = libero; con una riga, anche spenta, il ruolo e'' vincolato, e la natura passa solo con una riga attiva e valida. Rifiuti: E_RUOLO_NATURA_NON_AMMESSA (campo tipo_ruolo_id) ed E_RUOLO_NATURA_TIPO_DET_NULL (soggetto senza natura, campo tipo_soggetto_dettaglio_id), con le descrizioni di ruolo e natura nella frase, senza id. Solo all''INSERT: il tipo del ruolo non si cambia (lucchetto E_SOGGETTO_RUOLO_TIPO_IMMUTABILE) e il soggetto nemmeno (E_SOGGETTO_RUOLO_SOGGETTO_IMMUTABILE). Una riga di matrice spenta non tocca i ruoli che esistono: la configurazione vale alla scrittura.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Forward-only: il corpo di prima e' quello di 20261204-15.
+              SELECT 1;

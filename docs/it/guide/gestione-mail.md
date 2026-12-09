@@ -1,6 +1,6 @@
 # Guida – Gestione Mail
 
-> **Ultimo aggiornamento**: 20 novembre 2026
+> **Ultimo aggiornamento**: 9 dicembre 2026
 >
 > Destinatari: amministratori di sistema, sviluppatori backend, analisti funzionali
 >
@@ -209,14 +209,20 @@ Da **Amm. Software → Account Email**, bottone **Test** sull'account:
 
 ### Template di sistema (seed)
 
-Il seed iniziale crea 4 template in italiano:
+Il seed iniziale crea questi template in italiano:
 
 | Codice | Scopo | Variabili |
 | --- | --- | --- |
 | `INVITO_OPERATORE` | Email di invito al primo accesso | `nome`, `cognome`, `azienda`, `link`, `scadenza_ore`, `invitato_da` |
+| `INVITO_OPERATORE_CROSS` | Invito al gestionale di chi ha già un accesso (la credenziale c'è già) | come `INVITO_OPERATORE` |
+| `INVITO_PORTALE` | Invito di una veste del portale (cliente o fornitore) | `nome`, `entita`, `azienda`, `link`, `scadenza_ore`, `invitato_da`, `ruolo_applicativo` |
+| `INVITO_PORTALE_CROSS` | Lo stesso invito, per una credenziale che c'è già | come `INVITO_PORTALE` |
+| `ISCRIZIONE_CONFERMA` | Il link che conferma una domanda d'iscrizione fatta da sé dalla porta di un'azienda ([Architettura Multi-Face Auth §8.2](/guide/architettura-multi-face-auth)) | `azienda`, `link`, `scadenza` (data e ora fino a cui il link vale, resa dal verbo della domanda) |
 | `RESET_PASSWORD` | Email per reset password dimenticata | `nome`, `azienda`, `link`, `scadenza_ore` |
 | `CAMBIO_PASSWORD_CONFERMA` | Notifica cambio password avvenuto | `nome`, `azienda`, `data_cambio` |
 | `NOTIFICA_GENERICA` | Template generico per notifiche | `oggetto_custom`, `corpo_custom` |
+
+Le variabili le decide il codice che compone la mail: un template ne usa solo quelle che quel codice passa.
 
 ### Variabili template
 

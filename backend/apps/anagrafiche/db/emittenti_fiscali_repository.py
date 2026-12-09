@@ -514,7 +514,14 @@ UTILITIES_PARAMETRI: frozenset[str] = frozenset({
     "arrotondamento_importi_dec",
     "metodo_arrotondamento_importi",
 })
-UTILITIES_UPDATE_ALLOWED: frozenset[str] = UTILITIES_PARAMETRI
+# Il segno `aperta_iscrizione` (brief-db-accessi-area-clienti §5.15.16 punto 9,
+# 2026-12-08): l'azienda apre l'utility a chi si iscrive da se'. Sta sulla riga
+# ma NON e' un parametro d'importo: e' NOT NULL (default false), non ha un
+# valore «di sistema» da ereditare, e il «togli i parametri» non lo tocca.
+# Un'utility che chiede il PDP non si apre: lo rifiuta il guard del DB
+# (`E_UTILITY_PDP_NON_APRIBILE`, campo `aperta_iscrizione`).
+UTILITIES_SEGNI: frozenset[str] = frozenset({"aperta_iscrizione"})
+UTILITIES_UPDATE_ALLOWED: frozenset[str] = UTILITIES_PARAMETRI | UTILITIES_SEGNI
 
 
 class EmittentiFiscaliUtilitiesRepository:
@@ -549,6 +556,7 @@ class EmittentiFiscaliUtilitiesRepository:
                    b.gestita,
                    b.riga_id                         AS record_id,
                    b.personalizzata,
+                   COALESCE(e.aperta_iscrizione, false) AS aperta_iscrizione,
                    e.minimo_soglia_min,
                    e.minimo_soglia_max,
                    e.arrotondamento_importi_dec,
@@ -585,7 +593,7 @@ class EmittentiFiscaliUtilitiesRepository:
                 "utility_id": utility_id,
                 **(parametri or {}),
             },
-            allowed=UTILITIES_PARAMETRI | {"emittente_soggetto_ruolo_id", "utility_id"},
+            allowed=UTILITIES_UPDATE_ALLOWED | {"emittente_soggetto_ruolo_id", "utility_id"},
             skip_none=True,
         )
         return riga["id"]

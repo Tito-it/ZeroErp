@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `catalogo.trgfn_uom_conversioni_guard_tipo`
 
-> **Ultimo aggiornamento**: 9 novembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -73,6 +73,10 @@ una conversione fra famiglie diverse.
 * 2026-04-28 — nasce con le famiglie delle unità.
 * 2026-11-09 — un codice registrato al posto di `E_GENERICO`, il nome della funzione nel log,
   le unità lette `FOR SHARE` (brief-db-revisione-catalogo, giro 2).
+* 2026-12-08 — il montaggio prende il nome intero della tabella,
+  `trg_unita_misura_conversioni_a10_guard_tipo_ins_upd` (era `trg_uom_conversioni_a10_guard_tipo_ins_upd`): col
+  prefisso accorciato ordinava dopo ogni trigger della tabella, qualunque fase avesse
+  (brief-db-immutabilita-parla-per-prima, giro 4b).
 
 ---
 

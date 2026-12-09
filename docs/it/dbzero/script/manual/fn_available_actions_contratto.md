@@ -1,6 +1,6 @@
 # fn_available_actions_contratto
 
-> **Ultimo aggiornamento**: 15 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 
 ### Scopo
 
@@ -121,6 +121,11 @@ qualsiasi azione con `requires_date=true` senza accoppiarsi al nome `cessa`.
 > bozza), seguite da quelle che il lock blocca nello stato. Fuori bozza `can_edit_testata` è vero
 > negli stati in cui una colonna resta aperta (le note di un documento vivo, `valido_al` e
 > CIG/CUP del contratto attivo), falso a documento chiuso. La tabella resta per la storia.
+>
+> 🔄 **rev 2026-12-06** (brief `brief-db-immutabilita-parla-per-prima` §10.3): prima di quelle del
+> montaggio vengono le colonne del lucchetto di colonna vivo della tabella (`numero`,
+> `utility_id`, `emittente_fiscale_id`), ferme anche in bozza; in `DRAFT` `non_editable_fields`
+> non è più vuoto.
 
 | Stato | `can_edit_testata` | `can_edit_righe` | `non_editable_fields` |
 |---|:---:|:---:|---|
@@ -243,3 +248,12 @@ il pulsante si spegne sulla seconda solo quando la prima è attivata.
 motivo: il pulsante resta acceso e alla conferma risponde il vincolo di esclusione.
 
 (changeSet `20261020-20`.)
+
+## Rev 2026-12-06 — le regole condizionali del documento
+
+La capability passa a [`script.fn_doc_testata_in_stato`](/dbzero/script/funzioni/fn_doc_testata_in_stato)
+l'id del documento. Il lucchetto di colonna lo legge
+[`dbops.fn_lucchetto_colonne`](/dbzero/dbops/funzioni/fn_lucchetto_colonne), la stessa sede del form:
+oltre alle colonne ferme sempre, entrano in `non_editable_fields` quelle di una regola condizionale di
+`dbops.lock_columns_conditional` che vale per **questo** documento. Brief
+`brief-db-immutabilita-parla-per-prima` §10.12.

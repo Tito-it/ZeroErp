@@ -17,6 +17,7 @@ from django.contrib.auth.hashers import make_password
 from django.db import DatabaseError, transaction
 
 from apps.core.api.constants import MAX_LIMIT
+from apps.core.db.auth_repository import AuthRepository
 from apps.core.services.auth_constants import CATEGORIA_ACCESSO_OPERATORE
 from apps.core.services.error_manager import ErrorManager
 from apps.core.services.error_policies import ErrorPolicyRegistry
@@ -27,7 +28,8 @@ from apps.core.services.payload_helpers import MISSING, PayloadValidator, transl
 from apps.core.services.service_errors import ServiceError
 from apps.core.services.permissions_cache import invalidate_department, invalidate_user
 from apps.amm_software.db.amm_software_repository import AmmSoftwareRepository
-from apps.amm_software.types import CredenzialePerEmailRow, OperatoreDetailRow
+from apps.amm_software.types import OperatoreDetailRow
+from apps.core.types import CredenzialePerEmailRow
 
 E_AMM_VALIDAZIONE = "E_AMM_VALIDAZIONE"
 E_AMM_NOT_FOUND = "E_AMM_OPERATORE_NOT_FOUND"
@@ -623,8 +625,10 @@ class AmmSoftwareService:
     #        conferma del riuso: il pannello la mostra sul 409
     #        E_CREDENZIALE_DA_CONFERMARE e, confermato, rimanda la creazione
     #        con il suo `auth_user_id`. None = l'email non ha credenziale.
+    #        La lettura e' di core (`AuthRepository.get_credenziale_per_email`,
+    #        dal 2026-12-07): la usa anche l'invito del portale.
     def get_credenziale_per_email(self, email: str | None) -> CredenzialePerEmailRow | None:
-        return self._repo.get_credenziale_per_email(email)
+        return AuthRepository().get_credenziale_per_email(email)
 
     # Scopo: Lista operatori con filtri.
     def list_operatori(self, **params) -> tuple[list, int]:

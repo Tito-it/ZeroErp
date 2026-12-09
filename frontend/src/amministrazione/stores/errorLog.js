@@ -18,8 +18,14 @@ import { ref } from 'vue'
 import { createListaStore } from '../../core/stores/createListaStore'
 import { defaultFiltroDataDaString } from '../../core/utils/date'
 import { listErrorLogs } from '../api/amministrazione'
+import { storeDellaScheda } from '../../core/stores/storeDellaScheda'
 
-export const useErrorLogStore = createListaStore('amm-error-log', {
+// ⭐ UNO STORE PER SCHEDA (2026-12-08, giro 5 di
+//    brief-fe-content-tab-piu-schede-stessa-pagina, gruppo 3): due schede
+//    della pagina hanno due liste coi loro filtri. La vista lo chiama
+//    `{ diCasa: true }` (gli ultimi filtri della pagina, D8). ⛔ Fuori da un
+//    setup da' errore: v. `storeDellaScheda`.
+export const useErrorLogStore = storeDellaScheda('amm-error-log', (id) => createListaStore(id, {
   fetchPage: listErrorLogs,
   startsEmpty: false,
   filterDefaults: {
@@ -44,4 +50,4 @@ export const useErrorLogStore = createListaStore('amm-error-log', {
     const rigaCorrente = ref(null)
     return { rigaCorrente }
   },
-})
+}))

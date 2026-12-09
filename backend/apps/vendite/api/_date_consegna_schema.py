@@ -47,9 +47,16 @@ DATE_CONSEGNA_RESPONSE = inline_serializer(
                 "modalita": serializers.CharField(),
                 "anteprima": serializers.BooleanField(),
                 "aggiornate": serializers.IntegerField(),
-                "saltate_spedite": serializers.IntegerField(
-                    help_text="Righe d'ordine gia' partite con un DDT: la loro "
-                              "data confermata non si cambia, e si saltano.",
+                "saltate_per_motivo": serializers.DictField(
+                    child=serializers.IntegerField(),
+                    help_text="Le righe saltate, contate per motivo della riga "
+                              "(`reason` della check di riga): sull'ordine "
+                              "`RIGA_SPEDITA` (gia' partita con un DDT) e "
+                              "`RIGA_FERMA` (una regola del lucchetto ferma la "
+                              "data su quella riga). Il lock vivo della colonna "
+                              "non fa saltare: rifiuta il gesto intero col 409. "
+                              "Solo i motivi con righe; vuoto se nessuna e' "
+                              "saltata.",
                 ),
             },
         ),

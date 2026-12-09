@@ -81,6 +81,13 @@
 #        fattura non cita niente. Via `fattura.origine` ({codice, tipo}, mai
 #        popolata): una versione scritta per la forma 5 la leggerebbe e il
 #        render StrictUndefined si fermerebbe, per questo e' una forma nuova.
+#
+#        ⭐ FORMA 7 dal 2026-12-09 (lotto D di
+#        brief-db-righe-documento-posizione-descrizione-note): le note da
+#        stampare, `note_documento` ({intestazione, sezione, piede}) e su ogni
+#        riga `note_prima`/`note_dopo` (`_note_di_stampa`). Una versione che
+#        le stampa su dati senza note stamperebbe in silenzio senza, ed e' per
+#        questo una forma nuova (Q-LD-5).
 # ------------------------------------------------------------
 
 from __future__ import annotations
@@ -105,6 +112,7 @@ from apps.documenti.services.context_builders.base import (
 from apps.documenti.services.context_builders.registry import register_builder
 from apps.vendite.db.fatture_repository import FattureRepository
 from apps.vendite.db.vendite_repository import VenditeRepository
+from apps.vendite.services._note_di_stampa import leggi_note_di_stampa
 
 E_VALIDATION = "E_DOCUMENTI_VALIDATION"
 E_NOT_FOUND = "E_DOCUMENTI_NOT_FOUND"
@@ -115,7 +123,7 @@ class FatturaDocumentContextBuilder(DocumentContextBuilder):
 
     CODE = SORGENTE_FATTURA
     # La forma dei dati prodotti: sede unica (vedi DocumentContextBuilder).
-    CONTEXT_VERSION = 6
+    CONTEXT_VERSION = 7
 
     # Scopo: Iniezione opzionale dei repository per testabilità (mock). In
     #        runtime il default va benissimo: l'istanza è singleton di processo
@@ -136,7 +144,7 @@ class FatturaDocumentContextBuilder(DocumentContextBuilder):
     #         3. righe (primo livello, kit coi componenti dentro) + riepilogo
     #            IVA (tabella reale fatture_riepiloghi_iva) + annotazioni di
     #            legge (decise dal DB) + origini (catena dal DB);
-    #         4. compone la shape della forma `CONTEXT_VERSION` (6).
+    #         4. compone la shape della forma `CONTEXT_VERSION` (7).
     def build_context(
         self,
         sorgente_id: int,
@@ -163,9 +171,17 @@ class FatturaDocumentContextBuilder(DocumentContextBuilder):
         # con la scala della colonna (`7.000000`), qui prendono il formato
         # italiano. Misure e importi seguono due regole diverse — vedi
         # `_number_formatting`.
-        righe = [
-            self._shape_riga(r) for r in self._righe_repo.list_righe(sorgente_id)
-        ]
+        # Le note da stampare (forma 7, lotto D di
+        # brief-db-righe-documento-posizione-descrizione-note): dopo il
+        # cancello della testata, perche' la funzione e' INVOKER. Una nota di
+        # riga e' ancorata a `fatture_righe_id`; la testa di un kit
+        # (`KIT_PADRE`) non ha una riga di `fatture_righe` e non ne ha
+        # (riga 5-ter del §7).
+        note = leggi_note_di_stampa(self.CODE, sorgente_id, repo=self._repo)
+        righe = note.sulle_righe(
+            (self._shape_riga(r) for r in self._righe_repo.list_righe(sorgente_id)),
+            chiave="fatture_righe_id",
+        )
         riepilogo_iva = [
             formatta_campi(
                 r,
@@ -192,6 +208,7 @@ class FatturaDocumentContextBuilder(DocumentContextBuilder):
             "riepilogo_iva": riepilogo_iva,
             "scadenze": [self._shape_scadenza(s) for s in scadenze],
             "annotazioni": annotazioni,
+            "note_documento": note.documento,
             # `_meta`: parametri di rendering stabili a parità di chiamata
             # (locale, utente). NON inserire qui timestamp/random: il
             # `context_hash` deve restare deterministico per il dedup logico

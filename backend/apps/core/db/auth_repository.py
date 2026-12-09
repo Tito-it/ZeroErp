@@ -19,7 +19,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
 
@@ -28,6 +27,7 @@ from django.db import connection
 
 from apps.core.db._helpers import fetchone_scalar, jsonb_out, row_to_dict, rows_to_list
 from apps.core.services.auth_constants import PORTA_LOGIN_PORTALE, ruoli_della_porta
+from apps.core.types import CredenzialePerEmailRow
 
 # Le colonne di una veste, lette da `get_identita_dettaglio` (a sessione
 # aperta: dopo le GUC la credenziale vede le sue vesti). La domanda «vale?»
@@ -377,30 +377,28 @@ class AuthRepository:
             row = cursor.fetchone()
         return bool(row) and is_password_usable(row[0])
 
-    # Scopo: Accende la veste di un invito, al consumo del token. Il filtro su
-    # credenziale e ruolo e' il guard: l'`identita_id` viene dal meta del
-    # token, e una veste di un'altra credenziale o di un'altra porta non si
-    # accende da qui. Ritorna False se nessuna riga corrisponde (veste
-    # rimossa, o token che non le appartiene): il chiamante annulla.
-    def attiva_identita(
-        self,
-        identita_id: int,
-        *,
-        auth_user_id: int,
-        ruoli_applicativi: Sequence[str],
-    ) -> bool:
-        # Dal 2026-10-18 (2b-2) la madre del DB `anagrafiche.fn_accendi_veste`:
-        # stesso filtro (credenziale e vesti ammesse), una veste gia' accesa
-        # resta com'e', l'audit lo scrivono i trigger. Era la terza copia
-        # dell'UPDATE, con il builder pgTAP e il provisioning di sviluppo.
+    # Scopo: La credenziale che porta un'email, con username e vesti, per il
+    #        dialog di conferma del riuso (B-20): la creazione dell'operatore
+    #        e l'invito del portale (in core dal 2026-12-07, regola del 2,
+    #        Q-BE-C11-1 del brief-db-accessi-area-clienti; prima in
+    #        `AmmSoftwareRepository`). Sede unica della lettura:
+    #        `script.fn_get_credenziale_per_email`, la stessa che la madre usa
+    #        per il rifiuto E_CREDENZIALE_DA_CONFERMARE. Email assente, vuota o
+    #        di nessuno -> None (zero righe: lo decide il DB, non qui); due
+    #        credenziali con la stessa email -> E_CREDENZIALE_EMAIL_AMBIGUA
+    #        dal DB. `vesti` e' jsonb: fuori dall'ORM arriva `str`, lo decodifica
+    #        `jsonb_out` (BB, esplode su un JSON malformato).
+    def get_credenziale_per_email(self, email: str | None) -> CredenzialePerEmailRow | None:
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT anagrafiche.fn_accendi_veste("
-                "%s::bigint, %s::integer, %s::config.ruolo_applicativo[])",
-                [identita_id, auth_user_id, list(ruoli_applicativi)],
+                "SELECT auth_user_id, username, vesti"
+                "  FROM script.fn_get_credenziale_per_email(%s)",
+                [email],
             )
             row = cursor.fetchone()
-        return bool(row and row[0])
+        if row is None:
+            return None
+        return {"auth_user_id": int(row[0]), "username": row[1], "vesti": jsonb_out(row[2])}
 
     # Scopo: Revoca una veste: la spegne e ci scrive il segno della revoca
     # (quando, chi), col verbo del DB `anagrafiche.fn_revoca_veste`. Ritorna

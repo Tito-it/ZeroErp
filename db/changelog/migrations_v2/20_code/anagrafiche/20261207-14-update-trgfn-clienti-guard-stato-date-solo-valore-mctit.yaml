@@ -1,0 +1,356 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL GUARD DEGLI STATI DEL CLIENTE: SOLO VALORE
+#   anagrafiche.trgfn_clienti_guard_stato_date()
+#   1. Il ramo «da chiuso la data di chiusura non cambia» esce: lo dice in a03
+#      anagrafiche.trgfn_clienti_guard_data_chiusura_ferma (-13).
+#   2. Gli stati chiusi da anagrafiche.fn_stati_cliente_chiusi (-12).
+#   3. «Non si nasce annullati» su codice interno (AN, AG), non sul gruppo
+#      config.stati_cliente.codice, che il pannello scrive (Q-G4-13).
+#   Montaggio invariato (a10). Attributi vivi invariati: VOLATILE, INVOKER.
+#   Corpo di partenza: il vivo di dbdev (pg_get_functiondef, 2026-12-08).
+#   Rollback = quel corpo e i COMMENT vivi.
+#   brief-db-immutabilita-parla-per-prima §11 (giro 4a, Tid 2026-12-08).
+#   Presidio: db/pgtap/dbops/test-immutabilita-parla-per-prima-v1.sql e
+#   db/pgtap/dbops/test-immutabilita-parla-per-prima-giro-4a-v1.sql.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261207-14-update-trgfn-clienti-guard-stato-date-solo-valore-mctit.yaml
+
+  - changeSet:
+      id: 20261207-14-update-trgfn-clienti-guard-stato-date-solo-valore
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        trgfn_clienti_guard_stato_date: il ramo d'immutabilita' esce (a03), gli stati chiusi dalla loro sede,
+        l'annullato su codice interno.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: 1
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc
+               WHERE oid = to_regprocedure('anagrafiche.trgfn_clienti_guard_stato_date()')
+        - sqlCheck:
+            expectedResult: 1
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc
+               WHERE oid = to_regprocedure('anagrafiche.trgfn_clienti_guard_data_chiusura_ferma()')
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_clienti_guard_stato_date()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  v_a          config.stati_cliente.codice_interno%TYPE;
+                  v_a_descr    config.stati_cliente.descrizione%TYPE;
+                  v_da         config.stati_cliente.codice_interno%TYPE;
+                  v_da_descr   config.stati_cliente.descrizione%TYPE;
+                  v_cliente    text;
+                  v_campo      text;
+                  v_data_nome  text;
+              BEGIN
+                  SELECT sc.codice_interno, sc.descrizione
+                    INTO v_a, v_a_descr
+                    FROM config.stati_cliente sc
+                   WHERE sc.id = NEW.stato_cliente_id;
+
+                  IF TG_OP = 'UPDATE' THEN
+                      SELECT sc.codice_interno, sc.descrizione
+                        INTO v_da, v_da_descr
+                        FROM config.stati_cliente sc
+                       WHERE sc.id = OLD.stato_cliente_id;
+                  END IF;
+
+                  -- Come l'operatore riconosce il cliente: il codice del
+                  -- suo BA. NEW.id c'e' gia' anche su INSERT (default
+                  -- della identity, calcolato prima dei BEFORE).
+                  SELECT ba.codice
+                    INTO v_cliente
+                    FROM anagrafiche.billing_account ba
+                   WHERE ba.id = NEW.billing_account_id;
+                  v_cliente := COALESCE(v_cliente, '#' || NEW.id::text);
+
+                  -- 0. Non si nasce annullati (AN, AG). Per codice interno, che il
+                  --    lucchetto ferma: il gruppo (config.stati_cliente.codice) lo
+                  --    scrive il pannello, e una regola non si sposta da li'.
+                  IF TG_OP = 'INSERT' AND v_a IN ('AN', 'AG') THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche',
+                          'trgfn_clienti_guard_stato_date',
+                          'E_CLIENTE_NASCE_ANNULLATO',
+                          jsonb_build_object(
+                              'campo',      'stato_cliente_id',
+                              'cliente_id', NEW.id,
+                              'stato',      v_a),
+                          NULL::uuid,
+                          v_cliente, v_a_descr::text);
+                  END IF;
+
+                  -- 1. Il grafo, sul cambio di stato.
+                  IF TG_OP = 'UPDATE'
+                     AND NEW.stato_cliente_id IS DISTINCT FROM OLD.stato_cliente_id
+                     AND NOT EXISTS (
+                             SELECT 1
+                               FROM config.transizioni_stati_cliente t
+                              WHERE t.stato_da_id = OLD.stato_cliente_id
+                                AND t.stato_a_id  = NEW.stato_cliente_id
+                                AND t.attivo) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche',
+                          'trgfn_clienti_guard_stato_date',
+                          'E_CLIENTE_STATO_TRANSIZIONE_INVALIDA',
+                          jsonb_build_object(
+                              'campo',      'stato_cliente_id',
+                              'cliente_id', NEW.id,
+                              'stato_da',   v_da,
+                              'stato_a',    v_a),
+                          NULL::uuid,
+                          v_cliente, v_da_descr::text, v_a_descr::text);
+                  END IF;
+
+                  -- 2. Da chiuso la data di chiusura non cambia: e' immutabilita', la
+                  --    dice anagrafiche.trgfn_clienti_guard_data_chiusura_ferma in a03,
+                  --    prima della chiave inesistente e di questo guard.
+
+                  -- 3. La data che lo stato pretende. Una per volta, nell'ordine
+                  --    in cui la vita del cliente le scrive.
+                  -- Ogni stato di fornitura (e' o e' stato una fornitura) ha
+                  -- un'attivazione: l'elenco e' quello unico.
+                  IF v_a = ANY (anagrafiche.fn_stati_cliente_fornitura())
+                     AND NEW.data_attivazione IS NULL THEN
+                      v_campo := 'data_attivazione';
+                      v_data_nome := 'attivazione';
+                  ELSIF v_a IN ('SF', 'SC')
+                     AND NEW.data_sospensione IS NULL THEN
+                      v_campo := 'data_sospensione';
+                      v_data_nome := 'sospensione';
+                  ELSIF v_a = ANY (anagrafiche.fn_stati_cliente_chiusi())
+                     AND NEW.data_chiusura IS NULL THEN
+                      v_campo := 'data_chiusura';
+                      v_data_nome := 'chiusura';
+                  ELSIF TG_OP = 'UPDATE'
+                     AND v_a = 'AT' AND v_da IN ('SF', 'SC')
+                     AND NEW.data_riattivazione IS NULL THEN
+                      v_campo := 'data_riattivazione';
+                      v_data_nome := 'riattivazione';
+                  END IF;
+
+                  IF v_campo IS NOT NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche',
+                          'trgfn_clienti_guard_stato_date',
+                          'E_CLIENTE_STATO_SENZA_DATA',
+                          jsonb_build_object(
+                              'campo',      v_campo,
+                              'cliente_id', NEW.id,
+                              'stato',      v_a),
+                          NULL::uuid,
+                          v_cliente, v_a_descr::text, v_data_nome);
+                  END IF;
+
+                  -- La chiusura non precede l'attivazione (AN escluso: il
+                  -- periodo gli azzera le date). Uguale e' un giorno di
+                  -- fornitura: la chiusura e' compresa nel periodo.
+                  IF v_a IS DISTINCT FROM 'AN'
+                     AND NEW.data_chiusura < NEW.data_attivazione THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche',
+                          'trgfn_clienti_guard_stato_date',
+                          'E_DATA_CHIUSURA',
+                          jsonb_build_object(
+                              'campo',      'data_chiusura',
+                              'cliente_id', NEW.id),
+                          NULL::uuid,
+                          v_cliente, NEW.data_chiusura::text, NEW.data_attivazione::text);
+                  END IF;
+
+                  RETURN NEW;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_clienti_guard_stato_date() IS
+                'Trigger BEFORE INSERT OR UPDATE su anagrafiche.clienti, fase a10, le regole di valore dello stato e delle '
+                'date: un cliente non nasce annullato (AN, AG: E_CLIENTE_NASCE_ANNULLATO); il cambio di stato segue '
+                'config.transizioni_stati_cliente (E_CLIENTE_STATO_TRANSIZIONE_INVALIDA); ogni stato pretende la sua data '
+                '(E_CLIENTE_STATO_SENZA_DATA: gli stati di anagrafiche.fn_stati_cliente_fornitura l''attivazione, i sospesi la '
+                'sospensione, quelli di anagrafiche.fn_stati_cliente_chiusi la chiusura, il ritorno ad attivo da sospeso la '
+                'riattivazione); la chiusura non precede l''attivazione (E_DATA_CHIUSURA), e uguale e'' un giorno di '
+                'fornitura. Che da chiuso la data di chiusura non cambi lo dice prima, in a03, '
+                'anagrafiche.trgfn_clienti_guard_data_chiusura_ferma. Il cliente nella frase e'' il codice del suo billing '
+                'account.';
+
+              COMMENT ON TRIGGER trg_clienti_a10_guard_stato_date_ins_upd ON anagrafiche.clienti IS
+                'Il grafo degli stati del cliente e la data che ogni stato pretende (anagrafiche.trgfn_clienti_guard_stato_date).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_clienti_guard_stato_date()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  v_a          config.stati_cliente.codice_interno%TYPE;
+                  v_a_gruppo   config.stati_cliente.codice%TYPE;
+                  v_a_descr    config.stati_cliente.descrizione%TYPE;
+                  v_da         config.stati_cliente.codice_interno%TYPE;
+                  v_da_descr   config.stati_cliente.descrizione%TYPE;
+                  v_cliente    text;
+                  v_campo      text;
+                  v_data_nome  text;
+              BEGIN
+                  SELECT sc.codice_interno, sc.codice, sc.descrizione
+                    INTO v_a, v_a_gruppo, v_a_descr
+                    FROM config.stati_cliente sc
+                   WHERE sc.id = NEW.stato_cliente_id;
+
+                  IF TG_OP = 'UPDATE' THEN
+                      SELECT sc.codice_interno, sc.descrizione
+                        INTO v_da, v_da_descr
+                        FROM config.stati_cliente sc
+                       WHERE sc.id = OLD.stato_cliente_id;
+                  END IF;
+
+                  -- Come l'operatore riconosce il cliente: il codice del
+                  -- suo BA. NEW.id c'e' gia' anche su INSERT (default
+                  -- della identity, calcolato prima dei BEFORE).
+                  SELECT ba.codice
+                    INTO v_cliente
+                    FROM anagrafiche.billing_account ba
+                   WHERE ba.id = NEW.billing_account_id;
+                  v_cliente := COALESCE(v_cliente, '#' || NEW.id::text);
+
+                  -- 0. Non si nasce annullati (gruppo AN: AN, AG).
+                  IF TG_OP = 'INSERT' AND v_a_gruppo = 'AN' THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche',
+                          'trgfn_clienti_guard_stato_date',
+                          'E_CLIENTE_NASCE_ANNULLATO',
+                          jsonb_build_object(
+                              'campo',      'stato_cliente_id',
+                              'cliente_id', NEW.id,
+                              'stato',      v_a),
+                          NULL::uuid,
+                          v_cliente, v_a_descr::text);
+                  END IF;
+
+                  -- 1. Il grafo, sul cambio di stato.
+                  IF TG_OP = 'UPDATE'
+                     AND NEW.stato_cliente_id IS DISTINCT FROM OLD.stato_cliente_id
+                     AND NOT EXISTS (
+                             SELECT 1
+                               FROM config.transizioni_stati_cliente t
+                              WHERE t.stato_da_id = OLD.stato_cliente_id
+                                AND t.stato_a_id  = NEW.stato_cliente_id
+                                AND t.attivo) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche',
+                          'trgfn_clienti_guard_stato_date',
+                          'E_CLIENTE_STATO_TRANSIZIONE_INVALIDA',
+                          jsonb_build_object(
+                              'campo',      'stato_cliente_id',
+                              'cliente_id', NEW.id,
+                              'stato_da',   v_da,
+                              'stato_a',    v_a),
+                          NULL::uuid,
+                          v_cliente, v_da_descr::text, v_a_descr::text);
+                  END IF;
+
+                  -- 2. Da chiuso la data di chiusura non cambia.
+                  IF TG_OP = 'UPDATE'
+                     AND v_da IN ('CH', 'CM', 'CW', 'CF')
+                     AND NEW.data_chiusura IS DISTINCT FROM OLD.data_chiusura THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche',
+                          'trgfn_clienti_guard_stato_date',
+                          'E_CLIENTE_DATA_CHIUSURA_IMMUTABILE',
+                          jsonb_build_object(
+                              'campo',      'data_chiusura',
+                              'cliente_id', NEW.id),
+                          NULL::uuid,
+                          v_cliente, OLD.data_chiusura::text);
+                  END IF;
+
+                  -- 3. La data che lo stato pretende. Una per volta, nell'ordine
+                  --    in cui la vita del cliente le scrive.
+                  -- Ogni stato di fornitura (e' o e' stato una fornitura) ha
+                  -- un'attivazione: l'elenco e' quello unico.
+                  IF v_a = ANY (anagrafiche.fn_stati_cliente_fornitura())
+                     AND NEW.data_attivazione IS NULL THEN
+                      v_campo := 'data_attivazione';
+                      v_data_nome := 'attivazione';
+                  ELSIF v_a IN ('SF', 'SC')
+                     AND NEW.data_sospensione IS NULL THEN
+                      v_campo := 'data_sospensione';
+                      v_data_nome := 'sospensione';
+                  ELSIF v_a IN ('CH', 'CM', 'CW', 'CF')
+                     AND NEW.data_chiusura IS NULL THEN
+                      v_campo := 'data_chiusura';
+                      v_data_nome := 'chiusura';
+                  ELSIF TG_OP = 'UPDATE'
+                     AND v_a = 'AT' AND v_da IN ('SF', 'SC')
+                     AND NEW.data_riattivazione IS NULL THEN
+                      v_campo := 'data_riattivazione';
+                      v_data_nome := 'riattivazione';
+                  END IF;
+
+                  IF v_campo IS NOT NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche',
+                          'trgfn_clienti_guard_stato_date',
+                          'E_CLIENTE_STATO_SENZA_DATA',
+                          jsonb_build_object(
+                              'campo',      v_campo,
+                              'cliente_id', NEW.id,
+                              'stato',      v_a),
+                          NULL::uuid,
+                          v_cliente, v_a_descr::text, v_data_nome);
+                  END IF;
+
+                  -- La chiusura non precede l'attivazione (AN escluso: il
+                  -- periodo gli azzera le date). Uguale e' un giorno di
+                  -- fornitura: la chiusura e' compresa nel periodo.
+                  IF v_a IS DISTINCT FROM 'AN'
+                     AND NEW.data_chiusura < NEW.data_attivazione THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche',
+                          'trgfn_clienti_guard_stato_date',
+                          'E_DATA_CHIUSURA',
+                          jsonb_build_object(
+                              'campo',      'data_chiusura',
+                              'cliente_id', NEW.id),
+                          NULL::uuid,
+                          v_cliente, NEW.data_chiusura::text, NEW.data_attivazione::text);
+                  END IF;
+
+                  RETURN NEW;
+              END
+              $function$
+              ;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_clienti_guard_stato_date() IS 'Trigger BEFORE INSERT OR UPDATE su anagrafiche.clienti, le regole dello stato e delle date:
+              un cliente non nasce in uno stato del gruppo AN (E_CLIENTE_NASCE_ANNULLATO); il cambio di
+              stato segue config.transizioni_stati_cliente (E_CLIENTE_STATO_TRANSIZIONE_INVALIDA); da chiuso
+              la data di chiusura non cambia (E_CLIENTE_DATA_CHIUSURA_IMMUTABILE); ogni stato pretende la sua
+              data (E_CLIENTE_STATO_SENZA_DATA); la chiusura non precede l''attivazione (E_DATA_CHIUSURA),
+              e uguale e'' un giorno di fornitura. Il cliente nella frase e'' il codice del suo billing account.';
+
+              COMMENT ON TRIGGER trg_clienti_a10_guard_stato_date_ins_upd ON anagrafiche.clienti IS
+                'Il grafo degli stati del cliente, la data di chiusura ferma da chiuso, la data che ogni stato pretende (anagrafiche.trgfn_clienti_guard_stato_date).';

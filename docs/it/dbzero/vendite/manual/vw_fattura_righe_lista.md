@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_fattura_righe_lista`
 
-> **Ultimo aggiornamento**: 3 novembre 2026
+> **Ultimo aggiornamento**: 9 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -84,7 +84,7 @@ Dal `20261103-50`, in coda:
 | --- | --- |
 | `tipo_movimento` | quello delle attività fatturabili della riga (`NORMALE`, `RETTIFICA`, `ONERE`); NULL sul padre di un kit |
 | `e_onere`, `causale_onere_id` | l'articolo della riga è un articolo-onere (trasporto, urgenza…), arrivato da un documento o dalla porta oneri; vale anche per la rettifica di un onere |
-| `sezione_documento` | 1 articoli, 2 oneri |
+| `sezione_documento` | 1 articoli, 2 oneri. Dal 2026-12-09 viene da [script.fn_riga_sezione_documento](/dbzero/script/funzioni/fn_riga_sezione_documento), la regola di preventivo, ordine e bolla: prima era scritta qui in linea |
 
 L'**ordine del documento** è `sezione_documento, ordinamento, riga_nr, riga_key`: gli oneri in fondo,
 a video e in stampa, con la stessa regola di ordine e bolla (`vw_ordini_righe_dettaglio`,

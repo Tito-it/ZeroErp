@@ -39,7 +39,7 @@ import TitoloIvaDrawer from '../components/TitoloIvaDrawer.vue'
 
 const { t } = useI18n()
 useReadonlyMode(READONLY_DOMAINS.ANAGRAFICHE)
-const store = useTitoliIvaSfondatiStore()
+const store = useTitoliIvaSfondatiStore({ diCasa: true })
 
 const drawerVisible = ref(false)
 const titoloSelezionato = ref({ soggettoId: null, titoloId: null })

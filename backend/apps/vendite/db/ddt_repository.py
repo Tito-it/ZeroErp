@@ -116,6 +116,7 @@ class DdtRepository(
     _righe_vista = "vendite.vw_ddt_righe_dettaglio"
     _righe_tabella = "vendite.ddt_righe"
     _righe_fk_documento = "ddt_id"
+    _righe_sorgente = SORGENTE_DDT_VENDITA
     # Gli oneri dopo gli articoli: la sezione (1 articoli, 2 oneri) e' del DB
     # (20261103-52), poi la posizione della riga.
     _righe_ordine_documento = "sezione_documento"
@@ -500,16 +501,11 @@ class DdtRepository(
     #  SCRITTURE — Righe (quantita base derivata da qta_operativa via trigger DB)
     # ══════════════════════════════════════════════════════════
 
-    # Scopo: Prossimo riga_nr disponibile per il DDT (NOT NULL + UNIQUE per DDT).
-    def next_riga_nr(self, ddt_id: int) -> int:
-        sql = (
-            "SELECT COALESCE(MAX(riga_nr), 0) + 1 "
-            "FROM vendite.ddt_righe WHERE ddt_id = %s"
-        )
-        with connection.cursor() as cursor:
-            cursor.execute(sql, [ddt_id])
-            row = cursor.fetchone()
-            return int(row[0]) if row else 1
+    # ⭐ `riga_nr` non si calcola qui: lo assegna il DB in coda alla testata
+    #    (`script.trgfn_righe_default_posizione_descrizione`, D-RD-26 di
+    #    brief-db-righe-documento-posizione-descrizione-note, 2026-12-08), sotto
+    #    il lucchetto della testata. La copia `MAX(riga_nr) + 1` che stava qui
+    #    e' ritirata: due inserimenti concorrenti la vedevano uguale.
 
     # Scopo: Lookup lean del flag `is_composito` dell'articolo (default prezzo
     #        padre composito = 0 / NULL; il prezzo padre e' SUM(figli) calcolata
@@ -518,13 +514,12 @@ class DdtRepository(
         from apps.catalogo.db.catalogo_repository import CatalogoRepository
         return CatalogoRepository().is_articolo_composito(articolo_id)
 
-    # Scopo: Inserisce una nuova riga DDT. `riga_nr` assegnato dal service via
-    #        next_riga_nr. Ritorna id.
+    # Scopo: Inserisce una nuova riga DDT, in coda (`riga_nr` dal DB).
+    #        Ritorna id.
     def create_riga(
         self,
         *,
         ddt_id: int,
-        riga_nr: int,
         articolo_id: str,
         descrizione: str | None = None,
         quantita: str | None = None,
@@ -545,20 +540,20 @@ class DdtRepository(
         # (`esito_codice`), come sui componenti.
         sql = """
             INSERT INTO vendite.ddt_righe (
-                ddt_id, riga_nr, articolo_id, descrizione,
+                ddt_id, articolo_id, descrizione,
                 quantita, qta_operativa, uom_operativa_id, factor_to_base,
                 prezzo_unitario, sconto_percentuale, iva_id, meta,
                 origine_prezzo, listino_versione_id, listino_riga_id,
                 prezzo_resolver_context
             ) VALUES (
-                %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb,
+                %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb,
                 %s, %s, %s, %s::jsonb
             )
             RETURNING id
         """
         with connection.cursor() as cursor:
             cursor.execute(sql, [
-                ddt_id, riga_nr, articolo_id, descrizione,
+                ddt_id, articolo_id, descrizione,
                 quantita, qta_operativa, uom_operativa_id, factor_to_base,
                 prezzo_unitario, sconto_percentuale, iva_id,
                 json.dumps(meta or {}),

@@ -20,6 +20,7 @@ from apps.core.api.openapi_params import param_ricerca_full, parametri_ordinamen
 from apps.core.api.payload_validators import (
     corpo_oggetto,
     parse_list_params,
+    qp_bool_optional,
     qp_int_optional,
 )
 from apps.core.api.success_responses import success_response
@@ -46,6 +47,7 @@ class ClientiView(DomainAPIView):
             param_ricerca_full(),
             OpenApiParameter(name="utility_id", type=int, required=False),
             OpenApiParameter(name="stato_cliente_id", type=int, required=False),
+            OpenApiParameter(name="da_verificare", type=bool, required=False),
             OpenApiParameter(name="limit", type=int, required=False),
             OpenApiParameter(name="offset", type=int, required=False),
             *parametri_ordinamento(),
@@ -61,6 +63,7 @@ class ClientiView(DomainAPIView):
         p = parse_list_params(request.query_params, default_order="ragione_sociale_completa")
         utility_id = qp_int_optional(request.query_params.get("utility_id"), "utility_id", min_val=0)
         stato_id = qp_int_optional(request.query_params.get("stato_cliente_id"), "stato_cliente_id", min_val=0)
+        da_verificare = qp_bool_optional(request.query_params.get("da_verificare"), "da_verificare")
         # sr_ids perche' la query filtra su
         # emittenti_fiscali_billing_account.emittente_soggetto_ruolo_id
         cache: dict = {}
@@ -70,6 +73,7 @@ class ClientiView(DomainAPIView):
             search=p["search"],
             utility_id=utility_id,
             stato_cliente_id=stato_id,
+            da_verificare=da_verificare,
             emittente_ids=emittente_ids,
             limit=p["limit"], offset=p["offset"],
             order_by=p["order_by"], order_dir=p["order_dir"],
@@ -217,6 +221,7 @@ class ClientiExportView(DomainAPIView):
             param_ricerca_full(),
             OpenApiParameter(name="utility_id", type=int, required=False),
             OpenApiParameter(name="stato_cliente_id", type=int, required=False),
+            OpenApiParameter(name="da_verificare", type=bool, required=False),
             *parametri_ordinamento(),
         ],
         responses={
@@ -241,6 +246,7 @@ class ClientiExportView(DomainAPIView):
         )
         utility_id = qp_int_optional(request.query_params.get("utility_id"), "utility_id", min_val=0)
         stato_id = qp_int_optional(request.query_params.get("stato_cliente_id"), "stato_cliente_id", min_val=0)
+        da_verificare = qp_bool_optional(request.query_params.get("da_verificare"), "da_verificare")
         cache: dict = {}
         emittente_ids = PermissionResolver.get_emittenti_sr_ids(
             request.user, cache=cache,
@@ -251,6 +257,7 @@ class ClientiExportView(DomainAPIView):
             search=p["search"],
             utility_id=utility_id,
             stato_cliente_id=stato_id,
+            da_verificare=da_verificare,
             emittente_ids=emittente_ids,
             limit=EXPORT_MAX_ROWS + 1,
             offset=0,
@@ -260,6 +267,7 @@ class ClientiExportView(DomainAPIView):
         filtri_applicati = svc.resolve_filtri_export_label(
             utility_id=utility_id,
             stato_cliente_id=stato_id,
+            da_verificare=da_verificare,
         )
         return build_export_response(
             request,

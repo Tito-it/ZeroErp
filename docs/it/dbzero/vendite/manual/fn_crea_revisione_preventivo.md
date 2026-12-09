@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_crea_revisione_preventivo(...)`
 
-> **Ultimo aggiornamento**: 1 dicembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -43,9 +43,10 @@ rimosso dalla tabella e sostituito dalla colonna derivata `is_attiva` in `vendit
 * **Attivazione derivata**: non viene piu' aggiornato alcun flag sul predecessore.
   `is_attiva` e' calcolata dinamicamente in `vendite.vw_preventivi` — la nuova rev
   in bozza (non abortita) rende automaticamente non-attiva la rev precedente.
-* **Righe copiate**: solo attive con `quantita > 0`, `ORDER BY ordine, id`, una
+* **Righe copiate**: solo attive con `quantita > 0`, `ORDER BY riga_nr, id`, una
   alla volta col suo `RETURNING` (dal 2026-10-08: è l'id restituito che lega i
-  componenti, non l'ordinamento).
+  componenti, non l'ordinamento). La posizione non si copia: la rev N+1 la riceve
+  dalla coda, nello stesso ordine (fino al 2026-12-08 si copiava `ordine`).
   ⚠️ **La copia ha un elenco ESPLICITO di colonne**: una colonna nuova sulla
   riga **non passa** finché qualcuno non la nomina qui. È il punto in cui una
   colonna si perde senza errore — successo con la data di consegna.

@@ -115,3 +115,4 @@ id,codice,descrizione,schema_dati,vista_sql,attivo,data_insert,user_insert,multi
 114,anagrafiche.vettori,Vettori,anagrafiche,vw_vettori_dettaglio,t,2026-11-29 00:00:00,SEED,f,t,3,PAGINA,f
 115,pagamenti.psp,PSP,anagrafiche,vw_psp_dettaglio,t,2026-11-29 00:00:00,SEED,f,t,3,PAGINA,f
 116,anagrafiche.emittenti_fiscali_porte,Porte di un emittente fiscale,anagrafiche,emittenti_fiscali_porte,t,2026-12-04 00:00:00,SEED,f,t,3,COMPATTA,f
+117,anagrafiche.iscrizioni,Domande d'iscrizione,anagrafiche,vw_iscrizioni_lista,t,2026-12-08 00:00:00,SEED,f,t,3,PAGINA,f

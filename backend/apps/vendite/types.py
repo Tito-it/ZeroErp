@@ -1393,6 +1393,8 @@ class DashCompetenzaGruppoRow(TypedDict):
     # lotto ANNULLATO, cioe' erano liberi. Dedurlo avrebbe tenuto bloccato per
     # sempre il contenuto di ogni lotto annullato.
     # ⚠️ `None` = la riga si puo' prendere.
+    # ⚠️ Dal 2026-12-09 (R-F-2) i motivi sono due: `TRATTENUTO_DA_LOTTO` e
+    # `SOGGETTO_DA_VERIFICARE` (vince il lotto). Il dettaglio sta in fondo.
     emissione_blocco_reason: str | None
     emissione_blocco_reason_key: str | None
     # ⭐ Il lotto che trattiene, come BERSAGLIO: la frase dice cosa fare, il
@@ -1413,6 +1415,15 @@ class DashCompetenzaGruppoRow(TypedDict):
     ultimo_lotto_id: int | None
     ultimo_lotto_stato: str | None
     ultimo_lotto_pre_fiscale: bool | None
+    # ═══ IL SOGGETTO DA VERIFICARE (R-F-2, `20261208-18`) ════════════════════
+    # ⭐ Il secondo motivo di `emissione_blocco_reason`
+    # (`SOGGETTO_DA_VERIFICARE`): il cliente del conto di fatturazione e' da
+    # verificare, e il cancello della fattura la fermerebbe. Qui il BERSAGLIO,
+    # l'uuid del soggetto: porta alla scheda, dove sta «Verifica».
+    # ⚠️ Scritto anche quando il motivo che vince e' il lotto.
+    emissione_blocco_soggetto_id: str | None
+    # ⚠️ Dal 2026-12-09 `emissione_blocco_reason` NON vuol piu' dire
+    # «trattenuto»: chi conta i trattenuti legge `emissione_blocco_lotto_id`.
 
 
 class DashCompetenzaGruppoRegistroRow(TypedDict):
@@ -1476,6 +1487,8 @@ class DashCompetenzaGruppiRiepilogoRow(TypedDict):
     # ⭐ Dal 2026-09-09 i tre totali ESCLUDONO i gruppi trattenuti da un lotto
     # in gioco, e `n_gruppi_trattenuti` dichiara quanti: un numero che cala
     # senza dire di quanto e' un numero che non si sa leggere.
+    # ⚠️ Solo i trattenuti (Tid, 2026-12-09, R-F-2): il gruppo col cliente da
+    # verificare resta nei totali, come nella card del mese.
     n_gruppi: int
     n_attivita: int
     valore: str | None
@@ -1664,3 +1677,11 @@ class FondoFatturaDaDecidereRow(TypedDict):
     atto_data: str | None
     importo_proposto: str | None
     capienza_attuale: str | None
+
+
+# L'esito di `RigheDocumentoRepositoryMixin.scrivi_data_consegna` (le date di
+# consegna in blocco): le righe scritte e le saltate contate per motivo
+# (`reason` della check di riga → quante), solo i motivi con almeno una riga.
+class EsitoDateConsegna(TypedDict):
+    aggiornate: int
+    saltate_per_motivo: dict[str, int]

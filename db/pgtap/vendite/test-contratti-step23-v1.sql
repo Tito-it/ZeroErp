@@ -212,7 +212,7 @@ SELECT ok(
 --    guard del listino. Si chiede al montaggio, col lettore.
 -- ============================================================
 SELECT ok(
-    (SELECT bool_and(NOT script.fn_doc_colonna_modificabile('vendite.contratti'::regclass, c.col::name, s.stato))
+    (SELECT bool_and(script.fn_doc_colonna_ferma_dal_montaggio('vendite.contratti'::regclass, c.col::name, s.stato))
        FROM (VALUES ('listino_id'), ('listino_versione_id'), ('tipo_variazione_globale'),
                     ('valore_variazione_globale')) AS c(col),
             (VALUES ('ATTIVO'), ('CESSATO'), ('ANNULLATO')) AS s(stato))

@@ -11,6 +11,9 @@
 //   - Togliere i parametri (PATCH a NULL): l'utility resta gestita
 //   - Disattivare (DELETE): il DB lo rifiuta se un billing account o un
 //     documento usa l'utility
+//   - Aprire l'utility a chi si iscrive da se' (`aperta_iscrizione`, nella
+//     stessa modifica di riga; brief-db-accessi-area-clienti §5.15.16 punto 9):
+//     un'utility che chiede il PDP la rifiuta il DB, col campo
 // ⛔ Non c'e' un interruttore `attivo`: la riga non ha uno stato suo (D-U-11).
 // Editing inline multi-riga: piu' righe possono essere in modifica insieme.
 // Reagisce automaticamente al cambio di emittenteId.
@@ -29,6 +32,8 @@ import MatriceCatalogo from '../../core/components/MatriceCatalogo.vue'
 import InputNumber from 'primevue/inputnumber'
 import Button from 'primevue/button'
 import Tag from 'primevue/tag'
+import ToggleSwitch from 'primevue/toggleswitch'
+import SiNoTag from '../../core/components/SiNoTag.vue'
 import Message from 'primevue/message'
 import RowActionsMenu from '../../core/components/RowActionsMenu.vue'
 import EmittenteRoundingModeSelect from './EmittenteRoundingModeSelect.vue'
@@ -66,6 +71,11 @@ const PARAMETRI = [
   'arrotondamento_importi_dec',
   'metodo_arrotondamento_importi',
 ]
+// Cio' che la modifica di riga scrive: i parametri piu' il segno
+// dell'iscrizione. ⛔ Il segno NON sta in `PARAMETRI`: non e' un parametro
+// d'importo, e' NOT NULL e non ha un «vale il sistema», quindi il «togli i
+// parametri» (tutti a null) non lo deve toccare.
+const CAMPI_RIGA = [...PARAMETRI, 'aperta_iscrizione']
 
 // `metodo_arrotondamento_importi`: Select riusabile EmittenteRoundingModeSelect
 // (Fase 3 — A6). 4 codici allineati al CHECK constraint DB
@@ -101,7 +111,8 @@ function valore(row, campo) {
 }
 
 function startEdit(row) {
-  editing[row.utility_id] = Object.fromEntries(PARAMETRI.map(k => [k, row[k] ?? null]))
+  editing[row.utility_id] = Object.fromEntries(CAMPI_RIGA.map(k => [k, row[k] ?? null]))
+  editing[row.utility_id].aperta_iscrizione = !!row.aperta_iscrizione
 }
 
 function cancelEdit(row) {
@@ -275,6 +286,22 @@ watch(() => props.emittenteId, async (id) => {
               :value="t('amministrazione.emittenti_fiscali.ut_stato_non_gestita')"
               severity="secondary"
             />
+          </template>
+        </Column>
+        <Column style="width: 130px; min-width: 130px;">
+          <template #header>
+            <span v-tooltip.bottom="t('amministrazione.emittenti_fiscali.ut_col_aperta_iscrizione_hint')">
+              {{ t('amministrazione.emittenti_fiscali.ut_col_aperta_iscrizione') }}
+            </span>
+          </template>
+          <template #body="{ data }">
+            <ToggleSwitch
+              v-if="isEditing(data)"
+              v-model="editing[data.utility_id].aperta_iscrizione"
+              :aria-label="t('amministrazione.emittenti_fiscali.ut_col_aperta_iscrizione')"
+            />
+            <SiNoTag v-else-if="isGestita(data)" :value="!!data.aperta_iscrizione" />
+            <span v-else class="app-text-muted">—</span>
           </template>
         </Column>
         <Column :header="t('amministrazione.emittenti_fiscali.ut_col_soglia_min')" style="width: 150px; min-width: 150px;">

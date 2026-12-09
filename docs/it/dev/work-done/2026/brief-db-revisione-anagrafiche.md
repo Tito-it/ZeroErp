@@ -123,7 +123,7 @@ Le voci dei giri chiusi, una per una, sono nell'archivio [brief-db-revisione-ana
 > `trgfn_clienti_set_parent_istanza` (suo §2.1) e cinque decisioni aperte: qui quel trigger si documenta com'è e la
 > segnalazione rimanda lì. [sviluppo-gestione-clienti-v2](sviluppo-gestione-clienti-v2.md) tiene subentro e disdetta
 > come sviluppo da fare: la segnalazione S1 (§7) tocca le stesse due funzioni e va letta insieme.
-> [analisi-critiche-modello-clienti-utilities-catasto-v2](../../work-in-progress/analisi-critiche-modello-clienti-utilities-catasto-v2.md)
+> [analisi-critiche-modello-clienti-utilities-catasto-v2](analisi-critiche-modello-clienti-utilities-catasto-v2.md)
 > parla dell'orchestratore Django del cliente, che la guida `generazione-cliente` dà ancora per «previsto» (§6).
 > [piano-be-fe-accessi-credenziale-e-vesti](piano-be-fe-accessi-credenziale-e-vesti.md) e
 > [sviluppo-multi-face-da-completare](../../work-in-progress/sviluppo-multi-face-da-completare.md) sono lavoro BE/FE sugli accessi: non

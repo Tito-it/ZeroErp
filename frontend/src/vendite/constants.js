@@ -139,6 +139,18 @@ export const AZIONE_RIGA_RIGA_LISTINO = Object.freeze({
   RETTIFICA: 'RETTIFICA_RIGA_LISTINO',
 })
 
+// Le frecce «sposta su» / «sposta giu'» delle righe di preventivo, ordine, DDT
+// e reso (registro `config.azioni_riga`, `SALI_RIGA_*` / `SCENDI_RIGA_*`;
+// brief-db-righe-documento-posizione-descrizione-note §14.4): il registro dice
+// quali colonne della vista di dettaglio portano il motivo della freccia
+// spenta. Le riceve `RigheMasterDetailTable` (`azioniSposta`).
+export const AZIONE_RIGA_SPOSTA = Object.freeze({
+  PREVENTIVO: Object.freeze({ su: 'SALI_RIGA_PREVENTIVO', giu: 'SCENDI_RIGA_PREVENTIVO' }),
+  ORDINE: Object.freeze({ su: 'SALI_RIGA_ORDINE', giu: 'SCENDI_RIGA_ORDINE' }),
+  DDT: Object.freeze({ su: 'SALI_RIGA_DDT', giu: 'SCENDI_RIGA_DDT' }),
+  RESO: Object.freeze({ su: 'SALI_RIGA_RESO', giu: 'SCENDI_RIGA_RESO' }),
+})
+
 // Codici azione di processo (`config.azioni_processo.permission_codename`).
 // Usati con `auth.isActionAllowed(...)` per gating UI lato FE.
 export const PRICING_ACTIONS = Object.freeze({

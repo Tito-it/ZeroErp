@@ -35,26 +35,56 @@
 // La maschera di ogni `Dialog` PrimeVue aperto (AppDialog e ConfirmDialog):
 // c'e' finche' il dialog e' montato, transizione di uscita compresa.
 const MASCHERA_DIALOG = '.p-dialog-mask'
+// Il velo di ogni `Drawer` aperto: contiene il drawer (`AppDrawer`, i filtri).
+const MASCHERA_DRAWER = '.p-drawer-mask'
 
-// Scopo: c'e' un dialog aperto?
-export function dialogAperto(doc = document) {
-  return Boolean(doc.querySelector(MASCHERA_DIALOG))
+// ⭐ UN DIALOG PUO' STARE SOTTO UN DRAWER (2026-12-08, collaudo del giro 4 di
+//    brief-fe-content-tab-piu-schede-stessa-pagina, Tid). Dalla dialog dei
+//    passaggi di un ordine si apre l'offerta: il drawer dell'offerta si apre
+//    SOPRA la dialog, che resta aperta sotto. Contava come aperta lo stesso, e
+//    davanti: Alt+PagGiu'/PagSu e Alt+W spenti, ESC ingoiato (l'offerta non
+//    si chiudeva). Conta solo il dialog che sta DAVANTI a ogni drawer.
+//    Chi sta davanti lo dice lo z-index del velo: PrimeVue lo da' a dialog e
+//    drawer dallo stesso contatore (`ZIndex.set('modal', mask)`), crescente
+//    all'apertura. A parita', l'ultimo nel documento.
+// ⚠️ Un velo nascosto non copre niente: e' quello di una scheda non attiva
+//    (`AppDialog`, `AppDrawer`, alla disattivazione della vista).
+const aVideo = (velo) => velo.style?.display !== 'none'
+const quota = (velo) => Number.parseInt(velo.style?.zIndex, 10) || 0
+
+// Il velo piu' davanti di un elenco in ordine di documento.
+function piuDavanti(veli) {
+  return veli.reduce((cima, velo) => (cima === null || quota(velo) >= quota(cima) ? velo : cima), null)
 }
 
-// Scopo: la maschera del dialog IN CIMA, o null. PrimeVue teletrasporta ogni
-//        dialog in coda al `body` all'apertura: l'ultima maschera e' quella
-//        davanti. La usano le scorciatoie (`useScorciatoie`): con un dialog
-//        aperto agisce solo cio' che sta dentro di lui.
+// `a` sta davanti a `b`? (veli di elenchi diversi)
+function davantiA(a, b) {
+  if (quota(a) !== quota(b)) return quota(a) > quota(b)
+  return Boolean(b.compareDocumentPosition?.(a) & 4) // 4: `a` viene dopo `b`
+}
+
+// Scopo: la maschera del dialog DAVANTI, o null: nessun dialog aperto, o
+//        tutti sotto un drawer. La usano le scorciatoie (`useScorciatoie`,
+//        `sezioniInterne`): con un dialog davanti agisce solo cio' che sta
+//        dentro di lui.
 export function dialogInCima(doc = document) {
-  const maschere = doc.querySelectorAll(MASCHERA_DIALOG)
-  return maschere.length ? maschere[maschere.length - 1] : null
+  const dialog = piuDavanti([...doc.querySelectorAll(MASCHERA_DIALOG)].filter(aVideo))
+  if (!dialog) return null
+  const drawer = piuDavanti([...doc.querySelectorAll(MASCHERA_DRAWER)].filter(aVideo))
+  return drawer && drawer !== dialog && davantiA(drawer, dialog) ? null : dialog
+}
+
+// Scopo: c'e' un dialog davanti? Spegne i tasti delle schede (D16) e ingoia
+//        ESC (la regola qui sotto).
+export function dialogDavanti(doc = document) {
+  return dialogInCima(doc) !== null
 }
 
 // Scopo: la regola, pura — vero se l'ESC e' stato ingoiato. Separata
 //        dall'installazione per poterla provare senza DOM.
 export function escapeSoloInCima(event, doc) {
   if (event.code !== 'Escape') return false
-  if (!dialogAperto(doc)) return false
+  if (!dialogDavanti(doc)) return false
   event.stopImmediatePropagation()
   return true
 }

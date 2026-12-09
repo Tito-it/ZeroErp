@@ -1,6 +1,6 @@
 # Guida — Architettura Permessi e Autorizzazioni
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -39,7 +39,7 @@
 > * [script.fn_area_di_oggetto](/dbzero/script/funzioni/fn_area_di_oggetto) — l'area a cui appartiene un oggetto, sede unica per DB e backend
 > * [vendite.fn_porta_reset_lotto_aperta](/dbzero/vendite/funzioni/fn_porta_reset_lotto_aperta) — la porta del reset del lotto: l'interruttore che apre solo al proprietario
 > * [vendite.fn_applica_cancellazione_fondo_fattura](/dbzero/vendite/funzioni/fn_applica_cancellazione_fondo_fattura) — una primitiva riservata dietro tre verbi, ognuno col suo permesso; apre la porta delle righe contabili sulla riga
-> * [magazzino.trgfn_documento_interno_guard_transizione](/dbzero/magazzino/funzioni/trgfn_documento_interno_guard_transizione) / [magazzino.fn_documento_interno_blocca](/dbzero/magazzino/funzioni/fn_documento_interno_blocca) — la porta della registrazione dei documenti interni di magazzino, e la presa della testata che la spegne in ogni altro verbo
+> * [magazzino.trgfn_documento_interno_guard_stato_strada](/dbzero/magazzino/funzioni/trgfn_documento_interno_guard_stato_strada) / [magazzino.fn_documento_interno_blocca](/dbzero/magazzino/funzioni/fn_documento_interno_blocca) — la porta della registrazione dei documenti interni di magazzino, e la presa della testata che la spegne in ogni altro verbo
 > * [script.fn_notify_permessi_catalogo](/dbzero/script/funzioni/fn_notify_permessi_catalogo) / [script.trgfn_notify_permessi_catalogo](/dbzero/script/funzioni/trgfn_notify_permessi_catalogo) — l'avviso al backend che il catalogo dei permessi è cambiato
 > * [config.fn_pannello_scrivi](/dbzero/config/funzioni/fn_pannello_scrivi) / [config.fn_pannello_colonne_scrivibili](/dbzero/config/funzioni/fn_pannello_colonne_scrivibili) — il verbo del pannello di configurazione e le colonne che scrive
 >
@@ -1021,11 +1021,15 @@ questo: e' l'unico caso in cui chi agisce, per costruzione, non esiste.
 [`anagrafiche.fn_accendi_veste`](/dbzero/anagrafiche/funzioni/fn_accendi_veste)
 gira come proprietario e non chiama nessun guard, perche' la chiamano richieste senza
 un amministratore: il link dell'invito, che e' anonimo (nessuna GUC d'identita') e
-porta il token che il backend consuma nella stessa transazione, e la persona che
-accende una propria veste. Il limite e' dichiarato: la funzione accende la veste
-spenta che il backend le passa, purche' sia di quella credenziale. Una veste revocata
-la ferma il guard della tabella. Il verbo che consumera' il token a DB nasce con
-l'iscrizione da se'.
+porta il token, e la persona che accende una propria veste. Una veste revocata la
+ferma il guard della tabella. Il verbo del link c'e':
+[`anagrafiche.fn_accetta_invito_veste`](/dbzero/anagrafiche/funzioni/fn_accetta_invito_veste)
+consuma il token e accende la veste che il token porta, nella stessa transazione, e
+anche lui non ha guard: il permesso e' il token. Il backend passa dal verbo dal
+2026-12-07; fino ad allora consumava il token da se' e chiamava `fn_accendi_veste`,
+che accende la veste spenta che le passa, purche' sia di quella credenziale. ⚠️ Il
+limite resta finche' l'applicazione conserva l'`EXECUTE` su `fn_accendi_veste`, che
+nessun chiamante del backend usa piu': lo ritira il database.
 
 ⚠️ **Funzioni senza guard per i test, dichiarate: le fixture dei pgTAP.**
 [`dbops.fn_pgtap_fixture_crea_operatore`](/dbzero/dbops/funzioni/fn_pgtap_fixture_crea_operatore)

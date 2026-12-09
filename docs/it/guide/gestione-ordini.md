@@ -1,6 +1,6 @@
 # Guida — Gestione Ordini di vendita
 
-> **Ultimo aggiornamento**: 29 novembre 2026
+> **Ultimo aggiornamento**: 9 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, operatori commerciali, sviluppatori
 > backend/frontend, DBA.
@@ -45,6 +45,7 @@
 > * [Fatturazione end-to-end](/guide/fatturazione) — il push a commessa avvia la pipeline di fatturazione
 > * [Numerazione dei documenti e codici](/guide/numerazione-documenti-e-codici) — **il motore che assegna il numero**: è lo stesso di DDT, fatture, resi e commesse
 > * [Il risolutore IVA di riga](/guide/iva-risolutore-di-riga) — **la sede unica** che decide il codice IVA di una riga
+> * [Le righe del documento](/guide/righe-del-documento) — il posto, la descrizione e le note della riga, e che cosa passa al documento successivo
 > * [Documenti e stampe](/guide/documenti-e-stampe) — generazione del PDF di conferma d'ordine
 > * [Gestione Listini e Pricing v5](/guide/gestione-listini) — risoluzione dei prezzi
 
@@ -247,7 +248,9 @@ inserisce a mano. La composizione (quali componenti, in quali proporzioni) è
 ### 3.4 Note `note_ordini`
 
 L'ordine supporta le **note partizionate** (di testata o di singola riga), con lo
-stesso comportamento di preventivi, offerte e contratti.
+stesso comportamento di preventivi, offerte e contratti. Il posto delle righe, la descrizione, le
+note che si stampano e quelle che passano dal preventivo all'ordine e dall'ordine alla bolla sono in
+[Le righe del documento](/guide/righe-del-documento).
 
 > `ordini_indirizzi` alimenta la sezione indirizzi del documento, e
 > `ordini_righe_fulfillment` registra l'**evasione** dell'ordine in uno o più
@@ -344,9 +347,17 @@ L'azione **«Aggiorna date di consegna»**, nella barra del drawer, chiede:
   sovrascrive anche le date già scritte. Con «tutte» si vede prima quante righe
   verranno toccate, e si conferma.
 
+Le righe degli **oneri** (§3.6) non si toccano: un onere non porta date di
+consegna, e l'azione scrive solo sulle righe della merce.
 Le righe già spedite si **saltano**: la data confermata resta quella con cui
-sono partite, e il messaggio finale dice quante sono. Ogni altro rifiuto ferma
-il gesto per intero, e nessuna riga cambia.
+sono partite. Si saltano anche le righe in cui una regola del **lucchetto**
+ferma la data confermata su quella riga (una regola condizionale di
+[automazione-db](/guide/automazione-db) §4.1). Il messaggio finale,
+e prima la conferma di «tutte», dice quante righe restano come sono **per
+ciascun motivo** («2 già partite con un DDT; 1 con la data bloccata su quella
+riga»). Ogni altro rifiuto ferma il gesto per intero, e nessuna riga cambia:
+lo stato dell'ordine, e il lucchetto dell'intera colonna, che ferma la data su
+tutte le righe.
 
 > **Esempio.** Ordine di dodici righe, confermato. Si scrive «tutto il 20
 > novembre»: *Aggiorna date di consegna* → data confermata → 20/11 → *tutte*.
@@ -379,6 +390,10 @@ nessun documento si fa dalla commessa, con la porta degli oneri
 
 Un onere su un preventivo o su un'offerta **non** passa all'ordine: lì va in commessa da sé, e
 sull'ordine lo aggiunge l'operatore.
+
+A video e in stampa gli oneri stanno **dopo** gli articoli. Le frecce «su» e «giù» spostano una
+riga dentro il suo gruppo: un articolo non scavalca un onere, né il contrario
+([Le righe del documento di vendita](/guide/righe-del-documento), §3).
 
 ---
 

@@ -1298,7 +1298,7 @@ non si lancia; l'autogen (`changelog-autogen.yaml`) non si rigenera a mano.
 
 - Le decisioni: [analisi carico e scarico](../../work-in-progress/analisi-db-magazzino-carico-e-scarico.md)
   (M-1 → M-9, §5-bis la primitiva, §7-bis la formula, §8 i lotti),
-  [analisi aggancio §8-quater](../../work-in-progress/analisi-db-magazzino-aggancio-documento-e-produzione.md)
+  [analisi aggancio §8-quater](analisi-db-magazzino-aggancio-documento-e-produzione.md)
   (D-1 → D-9), [Lotto 1](brief-db-magazzino-lotto-1-terreno-vuoto.md)
   (§3 D-L1-*, §5 le lezioni, §9 che cosa rinvia qui),
   [emittente di default](brief-db-emittente-di-default-un-bb-solo.md),

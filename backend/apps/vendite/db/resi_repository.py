@@ -168,6 +168,7 @@ class ResiRepository(RigheDocumentoRepositoryMixin):
     _righe_vista = "vendite.vw_resi_righe_dettaglio"
     _righe_tabella = "vendite.resi_righe"
     _righe_fk_documento = "reso_id"
+    _righe_sorgente = SORGENTE_RESO_VENDITA
     _righe_ordine_documento = "riga_nr"
     _righe_ordinamento = _ORDER_COLS_RIGHE
     _righe_ricerca = _RICERCA_RIGHE
@@ -723,16 +724,11 @@ class ResiRepository(RigheDocumentoRepositoryMixin):
     #  over-return bloccato dal guard DB a20 con lock FOR UPDATE)
     # ══════════════════════════════════════════════════════════
 
-    # Scopo: Prossimo riga_nr disponibile per il reso (NOT NULL + UNIQUE per reso).
-    def next_riga_nr(self, reso_id: int) -> int:
-        sql = (
-            "SELECT COALESCE(MAX(riga_nr), 0) + 1 "
-            "FROM vendite.resi_righe WHERE reso_id = %s"
-        )
-        with connection.cursor() as cursor:
-            cursor.execute(sql, [reso_id])
-            row = cursor.fetchone()
-            return int(row[0]) if row else 1
+    # ⭐ `riga_nr` non si calcola qui: lo assegna il DB in coda alla testata
+    #    (`script.trgfn_righe_default_posizione_descrizione`, D-RD-26 di
+    #    brief-db-righe-documento-posizione-descrizione-note, 2026-12-08), sotto
+    #    il lucchetto della testata. La copia `MAX(riga_nr) + 1` che stava qui
+    #    e' ritirata: due inserimenti concorrenti la vedevano uguale.
 
     # Scopo: Inserisce una nuova riga reso. Lo snapshot articolo/descrizione/
     #        UoM/factor/ordine_riga_id arriva dal service (copiato dalla riga
@@ -743,7 +739,6 @@ class ResiRepository(RigheDocumentoRepositoryMixin):
         self,
         *,
         reso_id: int,
-        riga_nr: int,
         ddt_riga_id: int,
         ordine_riga_id: int | None,
         articolo_id: str,
@@ -757,18 +752,18 @@ class ResiRepository(RigheDocumentoRepositoryMixin):
     ) -> dict[str, Any]:
         sql = """
             INSERT INTO vendite.resi_righe (
-                reso_id, riga_nr, ddt_riga_id, ordine_riga_id,
+                reso_id, ddt_riga_id, ordine_riga_id,
                 articolo_id, descrizione, tipo_reso_id,
                 qta_operativa, uom_operativa_id, factor_to_base,
                 motivo, meta
             ) VALUES (
-                %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb
+                %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb
             )
             RETURNING id
         """
         with connection.cursor() as cursor:
             cursor.execute(sql, [
-                reso_id, riga_nr, ddt_riga_id, ordine_riga_id,
+                reso_id, ddt_riga_id, ordine_riga_id,
                 articolo_id, descrizione, tipo_reso_id,
                 qta_operativa, uom_operativa_id, factor_to_base,
                 motivo, json.dumps(meta or {}),

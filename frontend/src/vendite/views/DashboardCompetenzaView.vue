@@ -557,17 +557,39 @@ function isGruppoEmittibile(row) {
 // ⚠️ `labelOrCode` e non `t()` secco: il vocabolario dei motivi vive a
 //    database ed è estensibile — una chiave che i locales non conoscono ancora
 //    mostra il codice grezzo invece del vuoto.
-function motivoTrattenuto(row) {
+// ⚠️ Dal 2026-12-09 (R-F-2) i motivi sono DUE: `TRATTENUTO_DA_LOTTO` e
+//    `SOGGETTO_DA_VERIFICARE`, il cliente del conto di fatturazione da
+//    verificare (il cancello della fattura la fermerebbe). Quando valgono
+//    tutti e due vince il lotto: lo decide la vista, qui si legge.
+function motivoBloccoEmissione(row) {
   if (!row.emissione_blocco_reason) return undefined
   return labelOrCode(
     t, te, row.emissione_blocco_reason_key, row.emissione_blocco_reason,
   )
 }
 
+// Scopo: la frase del cliente da verificare, anche quando il motivo che vince
+//        è il lotto: la riga porta il segno del soggetto comunque, e il suo
+//        tooltip non può dire la frase dell'altro motivo.
+// ⚠️ Chiave e codice sono il vocabolario della vista (il `COMMENT` di
+//    `emissione_blocco_reason_key` li elenca): quando il motivo che vince è
+//    proprio questo, si legge dalla riga.
+const MOTIVO_SOGGETTO_DA_VERIFICARE = Object.freeze({
+  codice: 'SOGGETTO_DA_VERIFICARE',
+  chiave: 'vendite.emissione.blocco_reason.soggetto_da_verificare',
+})
+function motivoSoggettoDaVerificare(row) {
+  if (!row.emissione_blocco_soggetto_id) return undefined
+  return labelOrCode(
+    t, te, MOTIVO_SOGGETTO_DA_VERIFICARE.chiave, MOTIVO_SOGGETTO_DA_VERIFICARE.codice,
+  )
+}
+
 // Scopo: si può PRENDERE questa riga per fatturarla? Due blocchi diversi, e
 //        vanno tenuti distinti perché hanno due vie d'uscita diverse: la
 //        testata non emittibile si sblocca cambiando stato alla commessa, il
-//        documento trattenuto si sblocca togliendolo dal giro del suo lotto.
+//        documento fermo si sblocca togliendolo dal giro del suo lotto, o
+//        verificando il cliente (R-F-2).
 function isGruppoPrendibile(row) {
   return isGruppoEmittibile(row) && !row.emissione_blocco_reason
 }
@@ -580,6 +602,17 @@ function isGruppoPrendibile(row) {
 function bersagliLottoTrattiene(row) {
   return row.emissione_blocco_lotto_id
     ? [{ type: BERSAGLIO_TIPI.LOTTO, id: row.emissione_blocco_lotto_id }]
+    : []
+}
+
+// Scopo: il cliente DA VERIFICARE, come BERSAGLIO (2026-12-09, R-F-3): il
+//        segno del soggetto dice chi trattiene, il gesto porta alla sua scheda,
+//        dove lo si verifica. Anche quando il motivo che vince è il lotto: il
+//        segno c'è comunque, e un segno senza via d'uscita è la metà del lavoro.
+// ⛔ Elenco vuoto quando non c'è, come per il lotto (§4.3).
+function bersagliSoggettoDaVerificare(row) {
+  return row.emissione_blocco_soggetto_id
+    ? [{ type: BERSAGLIO_TIPI.SOGGETTO, id: row.emissione_blocco_soggetto_id }]
     : []
 }
 
@@ -1854,7 +1887,9 @@ function buildGruppoRowActions(row) {
   //    commessa, il documento trattenuto togliendolo dal giro del suo lotto.
   //    Fonderli in un `bloccato` solo farebbe comparire «Sblocca commessa» su
   //    una riga dove non c'è niente da sbloccare.
-  const trattenuto = !!row.emissione_blocco_reason
+  // ⚠️ Dal 2026-12-09 anche il cliente da verificare (R-F-2): qualunque
+  //    motivo della vista ferma il gesto, e il tooltip dice quale.
+  const fermoEmissione = !!row.emissione_blocco_reason
   // Riga già in lavorazione: il motivo lo dice la riga stessa (chip «in
   // corso»), ma l'azione resta disabilitata col suo tooltip — chi apre il
   // kebab senza aver visto il chip deve leggere perché non può premere.
@@ -1879,16 +1914,16 @@ function buildGruppoRowActions(row) {
         ? t('vendite.dashboard_competenza.gruppo_in_corso_tooltip')
         : bloccato
           ? tooltipBloccato(row)
-          : trattenuto
-            ? motivoTrattenuto(row)
+          : fermoEmissione
+            ? motivoBloccoEmissione(row)
             : attesaMese
               ? t('vendite.dashboard_competenza.fattura_selezionati_attesa_mese_tooltip')
               : '',
-      // 🔴 `trattenuto` mancava, e il kebab offriva «Fattura questo» su una riga
+      // 🔴 `trattenuto` (oggi `fermoEmissione`) mancava, e il kebab offriva «Fattura questo» su una riga
       //    che un lotto vivo sta gia' tenendo — cioe' proprio il doppio giro che
       //    questo cantiere esiste per impedire. La casella era spenta e il kebab
       //    no: due superfici dello stesso verbo che dicevano cose diverse.
-      disabled: azioneLoading.value || inCorso || bloccato || trattenuto
+      disabled: azioneLoading.value || inCorso || bloccato || fermoEmissione
         || giroMeseInCorso.value,
       command: () => fatturaGruppi([row]),
     },
@@ -2692,10 +2727,22 @@ onActivated(() => {
                          L'icona dice CHI trattiene.
                          ⚠️ Il `v-if` guarda il DATO e non la traduzione: la
                          frase serve al tooltip, non a decidere. -->
+                    <!-- ⚠️ Dal 2026-12-09 (R-F-2) il segno si accende sul
+                         BERSAGLIO del suo motivo e non sul motivo: col cliente
+                         da verificare la riga ha un motivo e nessun lotto, e
+                         l'icona del lotto direbbe chi non trattiene niente. -->
                     <i
-                      v-if="data.emissione_blocco_reason"
+                      v-if="data.emissione_blocco_lotto_id"
                       :class="[MANAGE_ICONS.LOTTO, 'app-dash-gruppo-bloccato']"
-                      v-tooltip.bottom="motivoTrattenuto(data)"
+                      v-tooltip.bottom="motivoBloccoEmissione(data)"
+                    />
+                    <!-- ⭐ IL CLIENTE DA VERIFICARE (R-F-2): il segno del
+                         SOGGETTO, anche quando il motivo che vince è il lotto.
+                         Si esce verificandolo dalla sua scheda. -->
+                    <i
+                      v-if="data.emissione_blocco_soggetto_id"
+                      :class="[MANAGE_ICONS.SOGGETTO, 'app-dash-gruppo-bloccato']"
+                      v-tooltip.bottom="motivoSoggettoDaVerificare(data)"
                     />
                     <!-- Fatturazione in corso su QUESTA riga: il verbo è asincrono
                          (accoda + polling) e senza un segno qui la riga restava
@@ -2734,8 +2781,13 @@ onActivated(() => {
                          contenuto inline mandava a capo tutto ciò che veniva
                          dopo — l'icona d'errore finiva su una seconda riga e la
                          riga cresceva in altezza. -->
-                    <span v-if="data.emissione_blocco_reason" class="app-cella-gesto-inline">
+                    <span v-if="data.emissione_blocco_lotto_id" class="app-cella-gesto-inline">
                       <BersaglioAzioni :bersagli="bersagliLottoTrattiene(data)" />
+                    </span>
+                    <!-- ⭐ Il gesto del cliente da verificare (R-F-3): accanto a
+                         quello del lotto, nello stesso ordine dei segni. -->
+                    <span v-if="data.emissione_blocco_soggetto_id" class="app-cella-gesto-inline">
+                      <BersaglioAzioni :bersagli="bersagliSoggettoDaVerificare(data)" />
                     </span>
                   </template>
                   <!-- Le cinque colonne dell'esito nascono SPENTE a catalogo

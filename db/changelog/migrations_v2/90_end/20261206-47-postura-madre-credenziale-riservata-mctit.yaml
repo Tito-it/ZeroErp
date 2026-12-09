@@ -1,0 +1,70 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA MADRE DELLA CREDENZIALE E' RISERVATA AI VERBI
+#   REVOKE EXECUTE FROM PUBLIC, zeroerp_app su anagrafiche.fn_applica_credenziale_dell_email
+#   Brief: brief-db-accessi-area-clienti §5.15.12 (lotto L7)
+#
+# -- PERCHE' -------------------------------------------------------------
+#   La madre trova o crea una credenziale senza chiedere permessi: il
+#   permesso lo chiede il verbo che la chiama (la creazione dell'operatore,
+#   l'invito della veste, in L8 la conferma dell'iscrizione). Come
+#   anagrafiche.fn_crea_auth_user, che chiama, l'app non la esegue.
+#
+# -- LE SEDI -------------------------------------------------------------
+#   Le TRE sedi di linee-guida-sql §11.8:
+#     1. questo forward, per dbdev;
+#     2. il loop 90_end/ci_apply/20260205-41, voce in v_fn_riservate;
+#     3. scripts/sql/provision_zeroerp.sql, blocco «LA PORTA SULLE FUNZIONI».
+#   Presidio: anagrafiche/test-credenziale-dell-email-v1.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261206-47-postura-madre-credenziale-riservata-mctit.yaml
+
+  - changeSet:
+      id: 20261206-47-postura-madre-credenziale-riservata
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_applica_credenziale_dell_email riservata al proprietario: niente EXECUTE a PUBLIC e
+        all'app. Postura resa stabile dal loop 20260205-41 e dal provisioning. Brief:
+        brief-db-accessi-area-clienti §5.15.12 (lotto L7).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche'
+                 AND p.proname = 'fn_applica_credenziale_dell_email';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $porta$
+              BEGIN
+                  REVOKE EXECUTE ON FUNCTION anagrafiche.fn_applica_credenziale_dell_email(text, text, text, text, text) FROM PUBLIC;
+                  IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      REVOKE EXECUTE ON FUNCTION anagrafiche.fn_applica_credenziale_dell_email(text, text, text, text, text) FROM zeroerp_app;
+                  END IF;
+              END
+              $porta$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Riapre la madre all'app e a PUBLIC. Senza togliere la voce dal loop
+              -- 20260205-41 e dal provisioning, la passata ci_apply successiva la richiude.
+              GRANT EXECUTE ON FUNCTION anagrafiche.fn_applica_credenziale_dell_email(text, text, text, text, text) TO PUBLIC;

@@ -71,14 +71,19 @@ SELECT is(
 -- ---- 5..7: le colonne dei consumatori ----------------------------------------
 -- ⭐ `columns_are` e non una serie di has_column: pinna l'insieme INTERO, cosi'
 --    anche una colonna in piu' o in meno e' un rosso che qualcuno deve leggere.
+-- rev 2026-12-08 (brief-db-righe-documento-posizione-descrizione-note, giro 1):
+--   la posizione della riga di preventivo e' riga_nr, come sulle altre righe;
+--   ordine e' ritirata (20261208-08).
 SELECT columns_are('vendite', 'vw_preventivi_righe_dettaglio', ARRAY[
-    'id', 'preventivo_id', 'ordine', 'attivo', 'articolo_id', 'articolo_codice',
+    'id', 'preventivo_id', 'riga_nr', 'attivo', 'articolo_id', 'articolo_codice',
     'articolo_descrizione', 'descrizione', 'quantita', 'qta_operativa',
     'factor_to_base', 'uom_operativa_id', 'uom_codice', 'prezzo_unitario',
     'sconto_percentuale', 'iva_id', 'iva_codice', 'iva_descrizione', 'iva_aliquota',
     'importo_riga', 'imponibile_riga_full', 'meta', 'data_insert', 'data_update',
     'data_consegna_richiesta_cliente', 'stato_approvazione_prezzo',
-    'pratica_approvazione_prezzo_id', 'is_composito_caso_a'],
+    'pratica_approvazione_prezzo_id', 'is_composito_caso_a',
+    -- 2026-12-09 (20261208-76): la sezione degli oneri e i motivi delle frecce su/giu'.
+    'sezione_documento', 'sale_blocco_reason', 'sale_blocco_reason_key', 'scende_blocco_reason', 'scende_blocco_reason_key'],
     '5) righe preventivo: le colonne del repository, piu'' le quattro in coda');
 
 SELECT columns_are('vendite', 'vw_ordini_righe_dettaglio', ARRAY[
@@ -90,7 +95,9 @@ SELECT columns_are('vendite', 'vw_ordini_righe_dettaglio', ARRAY[
     'qta_residua_operativa', 'meta', 'data_insert', 'data_update',
     'data_consegna_richiesta_cliente', 'data_consegna_confermata',
     'is_composito_caso_a', 'data_consegna_confermata_blocco',
-    'e_onere', 'causale_onere_id', 'sezione_documento', 'onere_in_bolla'],
+    'e_onere', 'causale_onere_id', 'sezione_documento', 'onere_in_bolla',
+    -- 2026-12-09 (20261208-77): i motivi delle frecce su/giu'.
+    'sale_blocco_reason', 'sale_blocco_reason_key', 'scende_blocco_reason', 'scende_blocco_reason_key'],
     -- rev 2026-10-11 (20261012-07, brief-db-date-consegna-righe-in-blocco D-7):
     --   + data_consegna_confermata_blocco, il motivo per cui la data
     --   confermata della riga non si cambia (NULL = si cambia).
@@ -114,7 +121,9 @@ SELECT columns_are('vendite', 'vw_ddt_righe_dettaglio', ARRAY[
     -- rev 2026-11-03 (20261103-34, brief-db-addebito-trasporto-ordine §8.1):
     -- e_onere e causale_onere_id in coda.
     -- rev 2026-11-03 (20261103-52, §9.8): + sezione_documento in coda.
-    'e_onere', 'causale_onere_id', 'sezione_documento'],
+    'e_onere', 'causale_onere_id', 'sezione_documento',
+    -- 2026-12-09 (20261208-78): i motivi delle frecce su/giu'.
+    'sale_blocco_reason', 'sale_blocco_reason_key', 'scende_blocco_reason', 'scende_blocco_reason_key'],
     '7) righe DDT: le colonne del repository');
 
 -- ---- 8..9: la distinta base -------------------------------------------------

@@ -49,8 +49,8 @@ delle colonne da bloccare.
   era ancora in bozza.
 * Il terzo elemento della terna dice dove la colonna resta aperta: **vuoto**, la colonna è ferma
   appena il documento esce dalla bozza; **una lista di stati**, la colonna si cambia ancora in quegli
-  stati e si ferma negli altri (il documento chiuso); **`-`**, la colonna è ferma **sempre**,
-  anche in bozza.
+  stati e si ferma negli altri (il documento chiuso). Un `-` fra gli stati è un montaggio
+  sbagliato (dal 2026-12-06): ciò che è fermo anche in bozza lo ferma il lucchetto di colonna.
 * Parla per la **prima** colonna della lista che cambia, nell'ordine del montaggio, col suo codice;
   nella frase c'è lo stato del documento.
 * Si monta in fascia `_a05_`: «non si tocca» deve parlare prima dei guard che giudicano il valore
@@ -83,8 +83,10 @@ Il **documento d'origine** è la provenienza della testata, nelle tre colonne de
 preventivo o l'offerta, per il reso la bolla, per la bolla l'ordine o il reso.
 
 Su preventivo, offerta e contratto la **utility** e l'**emittente** non si cambiano nemmeno in
-bozza: in bozza si cambia il cliente, dentro la stessa utility. I codici sono propri, perché la frase
-«si sceglie solo in bozza» lì sarebbe falsa:
+bozza: in bozza si cambia il cliente, dentro la stessa utility. Dal 2026-12-06 non le ferma questo
+trigger ma il lucchetto di colonna (`LOCK_COLUMNS`, in `a03`, prima di lui), con codici propri, perché
+la frase «si sceglie solo in bozza» lì sarebbe falsa (brief-db-immutabilita-parla-per-prima §10,
+D-IM-2-bis):
 
 | Colonna | Codice |
 | --- | --- |

@@ -22,8 +22,11 @@ tabella `config.parameter_overrides`. Speculare a
 del default ai valori override.
 
 E' applicata dal trigger
-`trg_parameter_overrides_a10_fk_surrogate_dispatch_ins_upd`
-(`BEFORE INSERT OR UPDATE OF parameter_id, overridden_value`, fase `_a10_`).
+`trg_parameter_overrides_a10_guard_valore_esiste_ins_upd`
+(`BEFORE INSERT OR UPDATE OF parameter_id, overridden_value`, fase `_a10_`),
+l'ultimo dei guard di valore: dopo l'override ammesso, il perimetro
+dell'emittente e la forma del valore. Il nome del trigger fino al
+2026-12-08 era `trg_parameter_overrides_a10_fk_surrogate_dispatch_ins_upd`.
 
 ### Perche' un dispatcher su `parameter_overrides`
 

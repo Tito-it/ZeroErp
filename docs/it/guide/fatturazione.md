@@ -1,6 +1,6 @@
 # Guida — Fatturazione (processo end-to-end)
 
-> **Ultimo aggiornamento**: 5 dicembre 2026
+> **Ultimo aggiornamento**: 9 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend e database
 >
@@ -42,6 +42,7 @@
 > * [Messaggi di errore e log](/guide/Messaggi-di-Errore-e-Generazione-Log)
 > * [Termini di pagamento](/guide/termini-di-pagamento) — il piano rate della fattura
 > * [Cruscotti fatturazione](/guide/cruscotti-fatturazione) — le stesse operazioni viste dall'operatore
+> * [Le righe del documento](/guide/righe-del-documento) — descrizione e note di riga dal documento alla fattura
 > * [Numerazione dei documenti e codici](/guide/numerazione-documenti-e-codici) — **il motore dei registri**: la numerazione fiscale non è un meccanismo della fattura, è quello condiviso con ordini, DDT, resi e commesse
 > * [Il risolutore IVA di riga](/guide/iva-risolutore-di-riga) — **la sede unica** che decide il codice IVA di una riga, e dove il plafond di un titolo si consuma davvero
 
@@ -480,7 +481,10 @@ fattura o l'allineamento del lotto): i motivi di
 ferma il passaggio. Oggi sono due, in quest'ordine: il cliente è un soggetto **da verificare**, nato da
 un'iscrizione e non ancora guardato da un operatore (`E_FATTURA_SOGGETTO_DA_VERIFICARE`, vedi
 [Soggetti e ruoli](/guide/soggetti-e-ruoli-anagrafici#il-soggetto-da-verificare)); una riga non ha
-l'aliquota IVA (`E_FATTURA_RIGA_IVA_MANCANTE`). La bozza resta libera. ⚠️ Sul lotto il rifiuto di una
+l'aliquota IVA (`E_FATTURA_RIGA_IVA_MANCANTE`). Il primo motivo il cruscotto della competenza lo
+annuncia già sulla riga da emettere ([Cruscotti fatturazione](/guide/cruscotti-fatturazione), «Quando
+qualcosa si ferma»); la riga senza IVA no, perché lì le righe della fattura non ci sono ancora. La
+bozza resta libera. ⚠️ Sul lotto il rifiuto di una
 sola fattura ferma l'allineamento dello step.
 
 * **MASSIVO**: la fattura fa `1→2→8→3`. Lo step EMESSA prepara il documento pre-fiscale,
@@ -795,6 +799,23 @@ documento e la riga d'origine. È la strada di `vendite.fn_fattura_origini`, la
 catena delle origini stampata in fattura. La riga di fattura resta invece
 **bersaglio** di una provenienza: una nota di credito può dire «vengo dalla riga
 5 di questa fattura».
+
+⭐ **Le note di riga della fattura vengono dalle attività.** Quando un'attività si
+lega a una riga (`fattura_riga_id` da vuoto a valorizzato) il database copia sulla
+riga le note dell'attività (`vendite.note_attivita_fatturabili`), col loro flag di
+stampa e la loro posizione; una nota che la riga ha già, stessa posizione e stesso
+testo, non si ripete. La pipeline non le scrive, e a mano non si scrivono in nessuno
+stato (`E_FATTURA_NOTA_RIGA_SOLO_DALLA_GENERAZIONE`): una nota sulla fattura scritta
+a mano è una nota di testata. ⚠️ Una nota di testata scritta a mano su una fattura in bozza
+si perde se il lotto si rigenera: la fattura si ricrea, e la nota con lei. Va scritta dopo
+l'ultima rigenerazione ([Le righe del documento](/guide/righe-del-documento), §6).
+
+Le note dell'attività le scrive l'**emissione dalla commessa**: sono le note di riga
+della riga di documento che l'attività è, copiate al momento dell'emissione (il pezzo di
+un kit non le prende: le note della riga del kit restano sul documento). La
+**descrizione** fa la stessa strada un passo prima: la riga di commessa la prende dalla
+riga di documento quando nasce, e l'attività dalla riga di commessa
+([Commesse](/guide/gestione-commesse), §2 e §6).
 
 ### Come si aggrega
 

@@ -18,7 +18,6 @@ CREATE OR REPLACE FUNCTION anagrafiche.trgfn_clienti_guard_stato_date()
 AS $function$
 DECLARE
     v_a          config.stati_cliente.codice_interno%TYPE;
-    v_a_gruppo   config.stati_cliente.codice%TYPE;
     v_a_descr    config.stati_cliente.descrizione%TYPE;
     v_da         config.stati_cliente.codice_interno%TYPE;
     v_da_descr   config.stati_cliente.descrizione%TYPE;
@@ -26,8 +25,8 @@ DECLARE
     v_campo      text;
     v_data_nome  text;
 BEGIN
-    SELECT sc.codice_interno, sc.codice, sc.descrizione
-      INTO v_a, v_a_gruppo, v_a_descr
+    SELECT sc.codice_interno, sc.descrizione
+      INTO v_a, v_a_descr
       FROM config.stati_cliente sc
      WHERE sc.id = NEW.stato_cliente_id;
 
@@ -47,8 +46,10 @@ BEGIN
      WHERE ba.id = NEW.billing_account_id;
     v_cliente := COALESCE(v_cliente, '#' || NEW.id::text);
 
-    -- 0. Non si nasce annullati (gruppo AN: AN, AG).
-    IF TG_OP = 'INSERT' AND v_a_gruppo = 'AN' THEN
+    -- 0. Non si nasce annullati (AN, AG). Per codice interno, che il
+    --    lucchetto ferma: il gruppo (config.stati_cliente.codice) lo
+    --    scrive il pannello, e una regola non si sposta da li'.
+    IF TG_OP = 'INSERT' AND v_a IN ('AN', 'AG') THEN
         PERFORM script.fn_log_and_raise_error(
             'anagrafiche',
             'trgfn_clienti_guard_stato_date',
@@ -83,20 +84,9 @@ BEGIN
             v_cliente, v_da_descr::text, v_a_descr::text);
     END IF;
 
-    -- 2. Da chiuso la data di chiusura non cambia.
-    IF TG_OP = 'UPDATE'
-       AND v_da IN ('CH', 'CM', 'CW', 'CF')
-       AND NEW.data_chiusura IS DISTINCT FROM OLD.data_chiusura THEN
-        PERFORM script.fn_log_and_raise_error(
-            'anagrafiche',
-            'trgfn_clienti_guard_stato_date',
-            'E_CLIENTE_DATA_CHIUSURA_IMMUTABILE',
-            jsonb_build_object(
-                'campo',      'data_chiusura',
-                'cliente_id', NEW.id),
-            NULL::uuid,
-            v_cliente, OLD.data_chiusura::text);
-    END IF;
+    -- 2. Da chiuso la data di chiusura non cambia: e' immutabilita', la
+    --    dice anagrafiche.trgfn_clienti_guard_data_chiusura_ferma in a03,
+    --    prima della chiave inesistente e di questo guard.
 
     -- 3. La data che lo stato pretende. Una per volta, nell'ordine
     --    in cui la vita del cliente le scrive.
@@ -110,7 +100,7 @@ BEGIN
        AND NEW.data_sospensione IS NULL THEN
         v_campo := 'data_sospensione';
         v_data_nome := 'sospensione';
-    ELSIF v_a IN ('CH', 'CM', 'CW', 'CF')
+    ELSIF v_a = ANY (anagrafiche.fn_stati_cliente_chiusi())
        AND NEW.data_chiusura IS NULL THEN
         v_campo := 'data_chiusura';
         v_data_nome := 'chiusura';
@@ -155,12 +145,7 @@ END
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_clienti_guard_stato_date()
-IS 'Trigger BEFORE INSERT OR UPDATE su anagrafiche.clienti, le regole dello stato e delle date:
-un cliente non nasce in uno stato del gruppo AN (E_CLIENTE_NASCE_ANNULLATO); il cambio di
-stato segue config.transizioni_stati_cliente (E_CLIENTE_STATO_TRANSIZIONE_INVALIDA); da chiuso
-la data di chiusura non cambia (E_CLIENTE_DATA_CHIUSURA_IMMUTABILE); ogni stato pretende la sua
-data (E_CLIENTE_STATO_SENZA_DATA); la chiusura non precede l''attivazione (E_DATA_CHIUSURA),
-e uguale e'' un giorno di fornitura. Il cliente nella frase e'' il codice del suo billing account.';
+IS 'Trigger BEFORE INSERT OR UPDATE su anagrafiche.clienti, fase a10, le regole di valore dello stato e delle date: un cliente non nasce annullato (AN, AG: E_CLIENTE_NASCE_ANNULLATO); il cambio di stato segue config.transizioni_stati_cliente (E_CLIENTE_STATO_TRANSIZIONE_INVALIDA); ogni stato pretende la sua data (E_CLIENTE_STATO_SENZA_DATA: gli stati di anagrafiche.fn_stati_cliente_fornitura l''attivazione, i sospesi la sospensione, quelli di anagrafiche.fn_stati_cliente_chiusi la chiusura, il ritorno ad attivo da sospeso la riattivazione); la chiusura non precede l''attivazione (E_DATA_CHIUSURA), e uguale e'' un giorno di fornitura. Che da chiuso la data di chiusura non cambi lo dice prima, in a03, anagrafiche.trgfn_clienti_guard_data_chiusura_ferma. Il cliente nella frase e'' il codice del suo billing account.';
 ```
 
 </div>

@@ -17,10 +17,11 @@
 //  2) SOLO_VUOTE: una chiamata sola, senza anteprima e senza conferma
 //  3) TUTTE: prima l'anteprima, poi la conferma col numero, poi la scrittura
 //  4) TUTTE annullata: l'anteprima non scrive, e nient'altro parte
-//  5) il toast dice le righe saltate perche' gia' spedite
+//  5) il toast dice le righe saltate, ogni gruppo col suo motivo (la frase vera)
 //  6) una colonna sola: niente scelta, la colonna e' quella
 //  7) l'esito con la chiave `data` (la data scritta) arriva intero
 //  8) TUTTE rifiutata dal DB gia' nell'anteprima: nessuna conferma, niente scritto
+//  9) un motivo che il dialog non conosce si dice con la frase generica
 // ------------------------------------------------------------
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
@@ -57,8 +58,23 @@ const DUE_COLONNE = [
   { colonna: 'data_consegna_confermata', label: 'Confermata' },
 ]
 
-function esito(aggiornate, saltate = 0, anteprima = false) {
-  return { aggiornate, saltate_spedite: saltate, anteprima }
+// `saltate`: `{ reason: righe }`, come lo conta il backend.
+function esito(aggiornate, saltate = {}, anteprima = false) {
+  return { aggiornate, saltate_per_motivo: saltate, anteprima }
+}
+
+// Le frasi VERE della conferma e del toast (`it.json`), per i test che le leggono.
+const { default: it_ } = await import('../../../locales/it.json')
+const FRASI = { vendite: { date_consegna: it_.vendite.date_consegna } }
+
+async function montaConFrasi(props = {}) {
+  const wrapper = monta(
+    DateConsegnaRigheDialog,
+    { visible: true, invia, colonne: DUE_COLONNE, ...props },
+    { messages: FRASI, global: { stubs: { AppDialog: CorniceFinta } } },
+  )
+  await flushPromises()
+  return wrapper
 }
 
 async function montaDialog(props = {}) {
@@ -114,7 +130,7 @@ describe('DateConsegnaRigheDialog — che cosa parte', () => {
   })
 
   it('TUTTE: prima l\'anteprima, poi la conferma col numero, poi la scrittura', async () => {
-    esitoProssimo = (payload) => esito(3, 1, payload.anteprima)
+    esitoProssimo = (payload) => esito(3, { RIGA_SPEDITA: 1 }, payload.anteprima)
     const wrapper = await montaDialog()
     await compila(wrapper, { colonna: 'data_consegna_confermata', modalita: 'TUTTE' })
     await salva(wrapper)
@@ -129,7 +145,7 @@ describe('DateConsegnaRigheDialog — che cosa parte', () => {
   })
 
   it('TUTTE annullata: l\'anteprima non scrive, e nient\'altro parte', async () => {
-    esitoProssimo = esito(3, 0, true)
+    esitoProssimo = esito(3, {}, true)
     const wrapper = await montaDialog()
     await compila(wrapper, { modalita: 'TUTTE' })
     await salva(wrapper)
@@ -138,12 +154,28 @@ describe('DateConsegnaRigheDialog — che cosa parte', () => {
     expect(wrapper.emitted('aggiornate')).toBeUndefined()
   })
 
-  it('il toast dice le righe saltate perche\' gia\' spedite', async () => {
-    esitoProssimo = esito(1, 2)
-    const wrapper = await montaDialog()
+  it('il toast dice le righe saltate, ogni gruppo col suo motivo (la frase vera)', async () => {
+    // Una riga ferma dal lucchetto non e' una riga spedita: fino al
+    // 2026-12-07 il toast le chiamava tutte «gia' partite con un DDT».
+    esitoProssimo = esito(1, { RIGA_SPEDITA: 2, RIGA_FERMA: 1 })
+    const wrapper = await montaConFrasi()
     await compila(wrapper)
     await salva(wrapper)
-    expect(notifiche.success).toHaveBeenCalledWith('vendite.date_consegna.esito_con_saltate')
+    expect(notifiche.success).toHaveBeenCalledWith(
+      'Data di consegna aggiornata su 1 righe. Restano come sono: '
+      + '2 già partite con un DDT; 1 con la data bloccata su quella riga.',
+    )
+  })
+
+  it('un motivo che il dialog non conosce si dice con la frase generica', async () => {
+    esitoProssimo = (payload) => esito(2, { MOTIVO_NUOVO: 3 }, payload.anteprima)
+    const wrapper = await montaConFrasi()
+    await compila(wrapper, { modalita: 'TUTTE' })
+    await salva(wrapper)
+    expect(confirmAction.mock.calls[0][0].message).toBe(
+      'La data verrà scritta su 2 righe, sostituendo quelle già presenti. '
+      + 'Restano come sono: 3 che non si possono cambiare. Continuare?',
+    )
   })
 
   it('una colonna sola: niente scelta, la colonna e\' quella', async () => {

@@ -1,0 +1,158 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# DOCUMENTI INTERNI DI MAGAZZINO: LO STATO E LA STRADA IN a05
+#   magazzino.trgfn_documento_interno_guard_stato_strada()
+#   trg_{inventari,rettifiche,trasferimenti}_a05_guard_stato_strada_upd_dlt
+#   Il DELETE solo in DRAFT e la porta POSTED (solo l'operazione, dentro un
+#   verbo) stavano in magazzino.trgfn_documento_interno_guard_transizione,
+#   a10, dopo la matrice: DRAFT -> POSTED scritto dall'app riceveva
+#   «transizione non ammessa». Da CONFIRM si torna in DRAFT e la porta dice la
+#   strada: a05. L'ordine si rovescia di proposito (Q-G4-3 (a)): ora parla
+#   «POSTED solo dall'operazione», la strada prima del valore.
+#   Stessi codici; i rami escono dalla matrice nel -21.
+#   brief-db-immutabilita-parla-per-prima §11 (giro 4a, Tid 2026-12-08).
+#   Presidio: db/pgtap/dbops/test-immutabilita-parla-per-prima-v1.sql e
+#   db/pgtap/dbops/test-immutabilita-parla-per-prima-giro-4a-v1.sql.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/magazzino/20261207-20-create-trgfn-documento-interno-guard-stato-strada-mctit.yaml
+
+  - changeSet:
+      id: 20261207-20-create-trgfn-documento-interno-guard-stato-strada
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Guard a05 dei documenti interni di magazzino: il DELETE solo in DRAFT, POSTED solo dall'operazione.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: 0
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc
+               WHERE oid = to_regprocedure('magazzino.trgfn_documento_interno_guard_stato_strada()')
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION magazzino.trgfn_documento_interno_guard_stato_strada()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: i due rifiuti di stato e di strada dei documenti interni di
+              --   magazzino (inventari, rettifiche, trasferimenti):
+              --   - il DELETE solo in DRAFT (E_MAG_DOCUMENTO_NON_ELIMINABILE);
+              --   - POSTED solo dall'operazione, dentro un verbo
+              --     (E_MAG_DOCUMENTO_POSTED_SOLO_DA_OPERAZIONE).
+              --   Fase a05: da CONFIRM si torna in DRAFT, e la porta POSTED dice la
+              --   strada. Parlano prima della chiave inesistente (a09) e della matrice
+              --   delle transizioni (a10, magazzino.trgfn_documento_interno_guard_transizione):
+              --   chi scrive POSTED fuori dall'operazione riceve la strada, anche se
+              --   dallo stato di partenza la transizione non e' ammessa.
+              -- TG_ARGV = (colonna di stato, nome della GUC di posting).
+              DECLARE
+                  v_col_stato    text := TG_ARGV[0];
+                  v_guc          text := TG_ARGV[1];
+                  v_old          text;
+                  v_new          text;
+                  v_guc_valore   text;
+                  v_dentro_verbo boolean;
+              BEGIN
+                  IF TG_OP = 'DELETE' THEN
+                      v_old := to_jsonb(OLD) ->> v_col_stato;
+                      IF v_old <> 'DRAFT' THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'magazzino', 'magazzino.trgfn_documento_interno_guard_stato_strada',
+                              'E_MAG_DOCUMENTO_NON_ELIMINABILE',
+                              jsonb_build_object('detail', 'DELETE di un documento interno non in DRAFT',
+                                                 'tabella', TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                                                 'documento_id', OLD.id, 'stato', v_old),
+                              NULL::uuid,
+                              v_old);
+                      END IF;
+                      RETURN OLD;
+                  END IF;
+
+                  v_old := to_jsonb(OLD) ->> v_col_stato;
+                  v_new := to_jsonb(NEW) ->> v_col_stato;
+                  IF v_new IS NOT DISTINCT FROM v_old OR v_new IS DISTINCT FROM 'POSTED' THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- La porta POSTED: la GUC porta NEW.id (quale operazione, quale
+                  --   documento) E chi esegue e' il proprietario della tabella (un verbo
+                  --   DEFINER, non l'app che accende la GUC da se').
+                  v_guc_valore   := current_setting(v_guc, true);
+                  v_dentro_verbo := script.fn_is_proprietario_tabella(TG_RELID);
+                  IF v_guc_valore IS DISTINCT FROM NEW.id::text OR NOT v_dentro_verbo THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'magazzino', 'magazzino.trgfn_documento_interno_guard_stato_strada',
+                          'E_MAG_DOCUMENTO_POSTED_SOLO_DA_OPERAZIONE',
+                          jsonb_build_object('detail', 'POSTED senza la GUC dell''operazione o fuori da un verbo',
+                                             'tabella', TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                                             'documento_id', NEW.id, 'guc', v_guc,
+                                             'guc_valore', v_guc_valore,
+                                             'dentro_verbo', v_dentro_verbo,
+                                             'db_user', current_user),
+                          NULL::uuid,
+                          NEW.id::text);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION magazzino.trgfn_documento_interno_guard_stato_strada() IS
+                'Guard di famiglia dei documenti interni di magazzino (inventari, rettifiche, trasferimenti), fase a05: il '
+                'DELETE solo in DRAFT (E_MAG_DOCUMENTO_NON_ELIMINABILE) e POSTED solo dall''operazione '
+                '(E_MAG_DOCUMENTO_POSTED_SOLO_DA_OPERAZIONE). La porta POSTED chiede le DUE condizioni: la GUC porta NEW.id '
+                '(quale operazione, quale documento) E chi esegue e'' il proprietario della tabella, '
+                'script.fn_is_proprietario_tabella(TG_RELID) (un verbo DEFINER, non l''app che accende la GUC da se''). Monta '
+                'su BEFORE DELETE OR UPDATE OF <colonna stato> con TG_ARGV = (colonna di stato, nome della GUC di posting). '
+                'Parla prima della matrice delle transizioni (magazzino.trgfn_documento_interno_guard_transizione, a10): la '
+                'strada prima del valore.';
+
+              CREATE TRIGGER trg_inventari_a05_guard_stato_strada_upd_dlt
+                  BEFORE DELETE OR UPDATE OF stato_mag_inventario ON magazzino.inventari
+                  FOR EACH ROW
+                  EXECUTE FUNCTION magazzino.trgfn_documento_interno_guard_stato_strada(
+                      'stato_mag_inventario', 'zeroerp.magazzino_posting_inventario');
+
+              CREATE TRIGGER trg_rettifiche_a05_guard_stato_strada_upd_dlt
+                  BEFORE DELETE OR UPDATE OF stato_mag_rettifiche ON magazzino.rettifiche
+                  FOR EACH ROW
+                  EXECUTE FUNCTION magazzino.trgfn_documento_interno_guard_stato_strada(
+                      'stato_mag_rettifiche', 'zeroerp.magazzino_posting_rettifica');
+
+              CREATE TRIGGER trg_trasferimenti_a05_guard_stato_strada_upd_dlt
+                  BEFORE DELETE OR UPDATE OF stato_trasferimento ON magazzino.trasferimenti
+                  FOR EACH ROW
+                  EXECUTE FUNCTION magazzino.trgfn_documento_interno_guard_stato_strada(
+                      'stato_trasferimento', 'zeroerp.magazzino_posting_trasferimento');
+
+              COMMENT ON TRIGGER trg_inventari_a05_guard_stato_strada_upd_dlt ON magazzino.inventari IS
+                'DELETE solo in DRAFT, POSTED solo dall''operazione (magazzino.trgfn_documento_interno_guard_stato_strada).';
+              COMMENT ON TRIGGER trg_rettifiche_a05_guard_stato_strada_upd_dlt ON magazzino.rettifiche IS
+                'DELETE solo in DRAFT, POSTED solo dall''operazione (magazzino.trgfn_documento_interno_guard_stato_strada).';
+              COMMENT ON TRIGGER trg_trasferimenti_a05_guard_stato_strada_upd_dlt ON magazzino.trasferimenti IS
+                'DELETE solo in DRAFT, POSTED solo dall''operazione (magazzino.trgfn_documento_interno_guard_stato_strada).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER trg_inventari_a05_guard_stato_strada_upd_dlt ON magazzino.inventari;
+              DROP TRIGGER trg_rettifiche_a05_guard_stato_strada_upd_dlt ON magazzino.rettifiche;
+              DROP TRIGGER trg_trasferimenti_a05_guard_stato_strada_upd_dlt ON magazzino.trasferimenti;
+              DROP FUNCTION magazzino.trgfn_documento_interno_guard_stato_strada();

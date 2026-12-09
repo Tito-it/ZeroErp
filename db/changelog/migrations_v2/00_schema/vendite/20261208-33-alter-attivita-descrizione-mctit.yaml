@@ -1,0 +1,203 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# La descrizione sulle attivita': vendite.commesse_attivita e
+# vendite.attivita_fatturabili
+#   Brief: brief-db-righe-documento-posizione-descrizione-note, giro 2, lotto C
+#   (D-RD-3, D-RD-23; §6 «Deviazione dal piano», §11.2 K-5).
+#
+# -- PERCHE' -----------------------------------------------------
+#   La descrizione di riga e' del documento e deve arrivare in fattura
+#   (D-RD-3 (a), si copia): la catena verso la fattura passa dalla commessa,
+#   e le due tabelle non avevano la colonna. La riga di fattura prendeva la
+#   descrizione dell'anagrafica dell'articolo, non quella che il documento
+#   aveva venduto. E' lo stesso schema del prezzo (prezzo_snapshot).
+#
+# -- CHE COSA FA -------------------------------------------------
+#   1. descrizione varchar(200) sulle due tabelle, la lunghezza delle righe
+#      dei documenti (D-RD-2).
+#   2. Le righe che esistono, coi trigger delle due tabelle spenti per queste
+#      sole istruzioni (letti da pg_trigger, ciascuno riacceso nel suo modo:
+#      nessun nome di trigger generato nel testo, linee-guida-sql §11.5;
+#      linee-guida-trigger, «Il backfill di una colonna derivata non passa
+#      dai trigger»): un guard di immutabilita' su un'attivita' fatturata
+#      fermerebbe una scrittura che non e' di dominio.
+#      * l'attivita' di commessa prende la descrizione della riga di documento
+#        da cui nasce: la tabella delle righe del tipo di sorgente
+#        (config.sorgenti.righe_table), se ha la colonna, per sorgente_riga;
+#        poi quella della riga di fattura che una rettifica corregge; poi
+#        quella dell'articolo (consumi, oneri, righe di contratto: D-RD-23).
+#        E' la regola che da qui in poi applica vendite.fn_upsert_commessa_attivita
+#        (20261208-36), e la tabella delle righe si legge dalla stessa sede,
+#        config.fn_sorgente_livelli (nata in 20261106-10: da zero gira prima di
+#        questo changeSet, §11.14). Su un database nuovo config.sorgenti e' vuota
+#        (80_data) e il ciclo non gira.
+#      * l'attivita' fatturabile gia' su una riga di fattura prende la
+#        descrizione di quella riga (e' quella che la fattura ha stampato);
+#        le altre quella dell'attivita' di commessa; il resto quella
+#        dell'articolo.
+#      Una descrizione vuota o di soli spazi conta come assente.
+#   3. NOT NULL e COMMENT. Chi scrive le due tabelle da qui in poi: l'upsert
+#      e l'emissione (20261208-36, -37), e una riga che nasce senza prende
+#      quella dell'articolo dal building block delle righe
+#      (script.trgfn_righe_default_posizione_descrizione, montato in
+#      20261208-34). Il NOT NULL non arriva senza chi lo riempie (§9.5).
+#
+# -- CHI SCRIVE LE DUE TABELLE (§11.14, quattro sedi) ---------------
+#   80_data: nessun INSERT (il backfill 20260224-37 aggiorna, non inserisce).
+#   Funzioni: fn_upsert_commessa_attivita e fn_emit_attivita_fatturabili_da_commessa
+#   (riscritte nel giro). pgTAP e backend: un INSERT senza descrizione la riceve
+#   dal building block (20261208-34). La richiesta al backend (la pipeline legge
+#   la descrizione dall'attivita') e' al §7, riga 5, del brief.
+#
+# comment-al-presente: i COMMENT delle due colonne sono nuovi e al presente.
+# La rollback toglie le due colonne.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/vendite/20261208-33-alter-attivita-descrizione-mctit.yaml
+
+  - changeSet:
+      id: 20261208-33-alter-attivita-descrizione
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        La descrizione su vendite.commesse_attivita e vendite.attivita_fatturabili, varchar(200)
+        NOT NULL, riempita sulle righe che esistono dalla riga di documento di provenienza, dalla
+        riga di fattura rettificata o dall'articolo. Brief: brief-db-righe-documento-posizione-
+        descrizione-note, giro 2, lotto C.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- DML e ALTER TABLE sulle stesse tabelle: i vincoli differiti si
+              -- giudicano subito (linee-guida-sql §11.12).
+              SET CONSTRAINTS ALL IMMEDIATE;
+
+              ALTER TABLE vendite.commesse_attivita    ADD COLUMN descrizione varchar(200);
+              ALTER TABLE vendite.attivita_fatturabili ADD COLUMN descrizione varchar(200);
+
+              DO $do$
+              DECLARE
+                  v_tabelle  CONSTANT regclass[] := ARRAY['vendite.commesse_attivita'::regclass,
+                                                          'vendite.attivita_fatturabili'::regclass];
+                  v_tab      regclass;  -- nudo: una delle due tabelle del ciclo
+                  v_nomi     pg_catalog.pg_trigger.tgname%TYPE[];
+                  v_modi     pg_catalog.pg_trigger.tgenabled%TYPE[];
+                  v_tutti    text[] := ARRAY[]::text[];  -- nudo: 'tabella|trigger|modo', per riaccendere
+                  v_sorg_id  config.sorgenti.id%TYPE;
+                  v_righe    config.sorgenti.righe_table%TYPE;
+                  v_voce     text;     -- nudo: un elemento di v_tutti
+                  v_parti    text[];   -- nudo: la voce spezzata
+                  i          integer;  -- indice di ciclo
+              BEGIN
+                  -- L'elenco si legge UNA volta, prima di spegnere: uno spento di proposito
+                  -- resta spento, uno ALWAYS torna ALWAYS.
+                  FOREACH v_tab IN ARRAY v_tabelle LOOP
+                      SELECT array_agg(t.tgname    ORDER BY t.tgname),
+                             array_agg(t.tgenabled ORDER BY t.tgname)
+                        INTO v_nomi, v_modi
+                        FROM pg_catalog.pg_trigger t
+                       WHERE t.tgrelid = v_tab
+                         AND NOT t.tgisinternal
+                         AND t.tgenabled <> 'D';
+
+                      FOR i IN 1 .. COALESCE(cardinality(v_nomi), 0) LOOP
+                          EXECUTE format('ALTER TABLE %s DISABLE TRIGGER %I', v_tab, v_nomi[i]);
+                          v_tutti := array_append(v_tutti, v_tab::text || '|' || v_nomi[i]::text || '|' || v_modi[i]::text);
+                      END LOOP;
+                  END LOOP;
+
+                  -- L'attivita' di commessa: la riga di documento da cui nasce, se la
+                  -- tabella delle righe del suo tipo di sorgente ha la descrizione.
+                  FOR v_sorg_id, v_righe IN
+                      SELECT s.id, l.righe_relid::regclass
+                        FROM config.sorgenti s
+                       CROSS JOIN LATERAL config.fn_sorgente_livelli(s.id) l
+                       WHERE l.righe_relid IS NOT NULL
+                         AND EXISTS (SELECT 1
+                                       FROM pg_catalog.pg_attribute a
+                                      WHERE a.attrelid = l.righe_relid
+                                        AND a.attname  = 'descrizione'
+                                        AND a.attnum   > 0
+                                        AND NOT a.attisdropped)
+                       ORDER BY s.id
+                  LOOP
+                      EXECUTE format(
+                          'UPDATE vendite.commesse_attivita ca
+                              SET descrizione = NULLIF(btrim(r.descrizione), '''')
+                             FROM %s r
+                            WHERE ca.sorgente_tipo_id = $1
+                              AND r.id = ca.sorgente_riga
+                              AND ca.descrizione IS NULL', v_righe)
+                        USING v_sorg_id;
+                  END LOOP;
+
+                  -- poi la riga di fattura che una rettifica corregge
+                  UPDATE vendite.commesse_attivita ca
+                     SET descrizione = NULLIF(btrim(fr.descrizione), '')
+                    FROM vendite.fatture_righe fr
+                   WHERE fr.id = ca.fattura_riga_rettificata_id
+                     AND ca.descrizione IS NULL;
+
+                  -- poi l'articolo
+                  UPDATE vendite.commesse_attivita ca
+                     SET descrizione = a.descrizione
+                    FROM catalogo.articoli a
+                   WHERE a.id = ca.articolo_id
+                     AND ca.descrizione IS NULL;
+
+                  -- L'attivita' fatturabile: la riga di fattura su cui sta, poi
+                  -- l'attivita' di commessa, poi l'articolo.
+                  UPDATE vendite.attivita_fatturabili af
+                     SET descrizione = NULLIF(btrim(fr.descrizione), '')
+                    FROM vendite.fatture_righe fr
+                   WHERE fr.id = af.fattura_riga_id;
+
+                  UPDATE vendite.attivita_fatturabili af
+                     SET descrizione = ca.descrizione
+                    FROM vendite.commesse_attivita ca
+                   WHERE ca.id = af.commessa_attivita_id
+                     AND af.descrizione IS NULL;
+
+                  UPDATE vendite.attivita_fatturabili af
+                     SET descrizione = a.descrizione
+                    FROM catalogo.articoli a
+                   WHERE a.id = af.articolo_id
+                     AND af.descrizione IS NULL;
+
+                  FOREACH v_voce IN ARRAY v_tutti LOOP
+                      v_parti := string_to_array(v_voce, '|');
+                      EXECUTE format('ALTER TABLE %s ENABLE %s TRIGGER %I',
+                                     v_parti[1],
+                                     CASE v_parti[3] WHEN 'A' THEN 'ALWAYS'
+                                                     WHEN 'R' THEN 'REPLICA'
+                                                     ELSE '' END,
+                                     v_parti[2]);
+                  END LOOP;
+              END;
+              $do$;
+
+              ALTER TABLE vendite.commesse_attivita    ALTER COLUMN descrizione SET NOT NULL;
+              ALTER TABLE vendite.attivita_fatturabili ALTER COLUMN descrizione SET NOT NULL;
+
+              COMMENT ON COLUMN vendite.commesse_attivita.descrizione IS
+                'La descrizione dell''attività, quella che arriva in fattura. È la descrizione della riga di documento da cui l''attività nasce (sorgente_riga, nella tabella delle righe del tipo di sorgente, se la tabella ha la colonna); senza, quella della riga di fattura che una rettifica corregge (fattura_riga_rettificata_id); senza nemmeno quella, quella dell''articolo (consumi, oneri, righe di contratto). La scrive vendite.fn_upsert_commessa_attivita a ogni smistamento, finché l''attività non è emessa. Una riga che nasce senza prende quella dell''articolo (script.trgfn_righe_default_posizione_descrizione).';
+              COMMENT ON COLUMN vendite.attivita_fatturabili.descrizione IS
+                'La descrizione dell''attività fatturabile, quella che la riga di fattura stampa: la copia dall''attività di commessa vendite.fn_emit_attivita_fatturabili_da_commessa, all''emissione e a ogni riemissione finché l''attività non è fatturata. Una riga che nasce senza prende quella dell''articolo (script.trgfn_righe_default_posizione_descrizione).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE vendite.attivita_fatturabili DROP COLUMN IF EXISTS descrizione;
+              ALTER TABLE vendite.commesse_attivita    DROP COLUMN IF EXISTS descrizione;

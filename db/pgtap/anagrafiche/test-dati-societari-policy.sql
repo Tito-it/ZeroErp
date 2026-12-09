@@ -12,6 +12,10 @@
 --   - PR  → policy = NONE      → vietato avere dati_societari
 --   - SP  → policy = OPTIONAL  → dati_societari ammessi ma non obbligatori
 --   - SC  → policy = REQUIRED  → dati_societari obbligatori
+--   - un soggetto che non esiste: sulla tabella la chiave inesistente (a09)
+--     parla prima del guard della natura (a10, dal 2026-12-08: in a05
+--     rispondeva «soggetto non trovato»). Presidio d'ordine, non un INSERT: dal
+--     ruolo dell'applicazione la tabella si scrive solo dal verbo
 --
 -- Nota: per ogni soggetto viene creato almeno un contatto di soggetto
 --       per rispettare i vincoli/trigger esistenti.
@@ -35,7 +39,7 @@ BEGIN;
 -- Brief: brief-db-pgtap-runner-rls-baseline §8.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(13);
+SELECT plan(14);
 
 -- ⚠️ fn(0), fn(1), fn(2) e non tre fn(): nella stessa istruzione la versione
 --   senza argomenti tornerebbe sempre lo stesso valore, perche' fra una
@@ -653,6 +657,23 @@ SET CONSTRAINTS ALL IMMEDIATE;
 $$,
 'Soggetto SC REQUIRED con dati_societari: tutto OK (constraint passato)'
 );
+-- 14) Un soggetto che non esiste: sulla tabella parla la chiave inesistente (a09),
+--     prima del guard della natura (a10) (brief-db-immutabilita-parla-per-prima §11,
+--     giro 4b). ⚠️ Non si prova con un INSERT: l'applicazione scrive la tabella solo
+--     dal verbo (diretta: 42501), e il verbo il soggetto inesistente lo rifiuta da se'
+--     (E_DATI_SOCIETARI_SOGGETTO_NON_TROVATO) prima di arrivarci. E' un presidio
+--     d'ordine: i due trigger cercati per funzione (OID), nell'ordine del nome.
+SELECT is(
+    (SELECT array_agg(p.proname::text ORDER BY t.tgname COLLATE "C")
+       FROM pg_trigger t
+       JOIN pg_proc p ON p.oid = t.tgfoid
+      WHERE t.tgrelid = 'anagrafiche.dati_societari'::regclass
+        AND NOT t.tgisinternal
+        AND t.tgfoid IN ('script.trgfn_padri_esistenti'::regproc,
+                         'anagrafiche.trgfn_dati_societari_guard_tipo_soggetto'::regproc)),
+    ARRAY['trgfn_padri_esistenti', 'trgfn_dati_societari_guard_tipo_soggetto'],
+    'Soggetto inesistente: la chiave inesistente (a09) parla prima del guard della natura (a10)');
+
 -- Fine test
 SELECT *
 FROM finish();

@@ -17,8 +17,7 @@
 | seq | integer | NO | 10 |
 | testo | text | YES |  |
 | testo_md | text | YES |  |
-| visibile | boolean | NO | true |
-| solo_stampa | boolean | NO | false |
+| in_stampa | boolean | NO | true |
 | meta | jsonb | NO | '{}'::jsonb |
 | data_insert | timestamp with time zone | NO | now() |
 | user_insert | text | NO | CURRENT_USER |

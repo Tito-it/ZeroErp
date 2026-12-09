@@ -377,7 +377,6 @@ class OrdiniRigaComponentiOverrideTests(SimpleTestCase):
         repo = repo_cls.return_value
         repo.get_ordine.return_value = {"stato_codice_interno": "DRAFT"}
         repo.is_articolo_composito.return_value = True
-        repo.next_riga_nr.return_value = 1
         repo.create_riga.return_value = {"id": 50}
 
         payload = {
@@ -413,7 +412,6 @@ class OrdiniRigaComponentiOverrideTests(SimpleTestCase):
         repo = repo_cls.return_value
         repo.get_ordine.return_value = {"stato_codice_interno": "DRAFT"}
         repo.is_articolo_composito.return_value = True
-        repo.next_riga_nr.return_value = 1
         repo.create_riga.return_value = {"id": 51}
 
         ordini_service.gestisci_riga(
@@ -448,7 +446,6 @@ class OrdiniRigaComponentiOverrideTests(SimpleTestCase):
         #    pretende il billing account in testata, e qui non si sta provando
         #    il prezzo — si sta provando che l'IVA del payload non arriva.
         repo.is_articolo_composito.return_value = True
-        repo.next_riga_nr.return_value = 1
         repo.create_riga.return_value = {"id": 52}
 
         # ⛔ Dal 2026-10-20 `iva_id` nel payload e' un 400 (chiave fuori
@@ -954,7 +951,6 @@ class OrdiniRigaDateConsegnaTests(SimpleTestCase):
         repo = repo_cls.return_value
         repo.get_ordine.return_value = {"stato_codice_interno": "DRAFT"}
         repo.is_articolo_composito.return_value = True
-        repo.next_riga_nr.return_value = 1
         repo.create_riga.return_value = {"id": 60}
         return repo
 
@@ -1031,7 +1027,7 @@ class OrdiniDataConsegnaConfermataTests(SimpleTestCase):
         repo = repo_cls.return_value
         repo.get_ordine.return_value = {"id": 7, "stato_codice_interno": stato}
         repo.get_riga.return_value = {"id": 60, "ordine_id": 7}
-        repo.scrivi_data_consegna.return_value = {"aggiornate": 1, "saltate": 0}
+        repo.scrivi_data_consegna.return_value = {"aggiornate": 1, "saltate_per_motivo": {}}
         return repo
 
     @patch(_REPO, autospec=True)

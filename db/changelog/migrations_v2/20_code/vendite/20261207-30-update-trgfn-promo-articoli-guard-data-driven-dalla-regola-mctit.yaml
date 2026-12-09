@@ -1,0 +1,223 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE DATE NEL PASSATO DELLA PROMO DALLA REGOLA DEL TEMPO
+#   vendite.trgfn_promo_articoli_guard_data_driven()
+#   I minimi delle date (prima: «<= oggi» e «< oggi» nel corpo, la stessa
+#   regola dei min_valido_dal/al della capability) li legge da
+#   vendite.fn_promo_vincoli_temporali (-28), per una promo che nasce:
+#   valgono per ogni data che si scrive. Stessi codici, stessi valori,
+#   stesso esito. Montaggio invariato (a10). Corpo di partenza: il vivo di
+#   dbdev (2026-12-08, -27). Rollback = quel corpo e il COMMENT vivo.
+#   brief-db-immutabilita-parla-per-prima §11.10, V5 (Tid 2026-12-08).
+#   Presidio: db/pgtap/vendite/test-promo-vincoli-temporali-v1.sql e
+#   db/pgtap/vendite/test-promo-articoli-guard-data-driven-v1.sql.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261207-30-update-trgfn-promo-articoli-guard-data-driven-dalla-regola-mctit.yaml
+
+  - changeSet:
+      id: 20261207-30-update-trgfn-promo-articoli-guard-data-driven-dalla-regola
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        trgfn_promo_articoli_guard_data_driven: le date minime da vendite.fn_promo_vincoli_temporali.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: 1
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc
+               WHERE oid = to_regprocedure('vendite.trgfn_promo_articoli_guard_data_driven()')
+        - sqlCheck:
+            expectedResult: 1
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc
+               WHERE oid = to_regprocedure('vendite.fn_promo_vincoli_temporali(date,date,date)')
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_promo_articoli_guard_data_driven()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: le date di una promo non vanno nel passato. Una data che si scrive
+              --   ha i minimi di una promo che nasce, letti da
+              --   vendite.fn_promo_vincoli_temporali (la stessa sede della capability del
+              --   form): l'inizio dal giorno dopo, la fine dal giorno stesso
+              --   (E_PROMO_RETROATTIVA). All'INSERT l'inizio; in modifica, un inizio
+              --   CAMBIATO e una fine CAMBIATA. Fase a10: e' il valore. Non serve sapere lo
+              --   stato della promo: cio' che una promo scaduta o iniziata non cambia lo
+              --   rifiuta prima, in a03, vendite.trgfn_promo_articoli_guard_campi_fermi.
+              --   L'inizio arriva qui cambiato solo su una promo futura, la fine solo su una
+              --   non scaduta.
+              DECLARE
+                  v_today   CONSTANT date := script.fn_data_operativa();
+                  v_min_dal vendite.promo_articoli.valido_dal%TYPE;
+                  v_min_al  vendite.promo_articoli.valido_al%TYPE;
+              BEGIN
+                  SELECT v.min_valido_dal, v.min_valido_al
+                    INTO v_min_dal, v_min_al
+                    FROM vendite.fn_promo_vincoli_temporali(NULL, NULL, v_today) v;
+
+                  IF TG_OP = 'INSERT' THEN
+                      IF NEW.valido_dal < v_min_dal THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'database',
+                              TG_NAME::text,
+                              'E_PROMO_RETROATTIVA',
+                              jsonb_build_object(
+                                  'op',     'INSERT',
+                                  'campo',  'valido_dal',
+                                  'valore', NEW.valido_dal,
+                                  'oggi',   v_today
+                              ),
+                              NULL::uuid,
+                              'valido_dal',
+                              NEW.valido_dal::text,
+                              v_today::text
+                          );
+                      END IF;
+                      RETURN NEW;
+                  END IF;
+
+                  IF NEW.valido_dal IS DISTINCT FROM OLD.valido_dal
+                     AND NEW.valido_dal < v_min_dal THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          TG_NAME::text,
+                          'E_PROMO_RETROATTIVA',
+                          jsonb_build_object(
+                              'op',     'UPDATE',
+                              'campo',  'valido_dal',
+                              'valore', NEW.valido_dal,
+                              'oggi',   v_today
+                          ),
+                          NULL::uuid,
+                          'valido_dal',
+                          NEW.valido_dal::text,
+                          v_today::text
+                      );
+                  END IF;
+                  IF NEW.valido_al IS DISTINCT FROM OLD.valido_al
+                     AND NEW.valido_al < v_min_al THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          TG_NAME::text,
+                          'E_PROMO_RETROATTIVA',
+                          jsonb_build_object(
+                              'op',     'UPDATE',
+                              'campo',  'valido_al',
+                              'valore', NEW.valido_al,
+                              'oggi',   v_today
+                          ),
+                          NULL::uuid,
+                          'valido_al',
+                          NEW.valido_al::text,
+                          v_today::text
+                      );
+                  END IF;
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION vendite.trgfn_promo_articoli_guard_data_driven() IS
+                'Guard BEFORE INSERT OR UPDATE di vendite.promo_articoli, fase a10: le date non vanno nel passato. Una data che '
+                'si scrive ha i minimi di una promo che nasce, letti da vendite.fn_promo_vincoli_temporali (la sede della '
+                'capability del form): l''inizio dal giorno dopo il giorno operativo, la fine dal giorno stesso -> '
+                'E_PROMO_RETROATTIVA. All''INSERT l''inizio; in modifica un inizio cambiato e una fine cambiata. Cio'' che una '
+                'promo scaduta o iniziata non cambia lo dice prima, in a03, vendite.trgfn_promo_articoli_guard_campi_fermi.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_promo_articoli_guard_data_driven()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              -- Scopo: le date di una promo non vanno nel passato. All'INSERT l'inizio
+              --   e' dopo oggi; in modifica, un inizio CAMBIATO e' dopo oggi e una fine
+              --   CAMBIATA non e' prima di oggi (E_PROMO_RETROATTIVA). Fase a10: e' il
+              --   valore. Non serve sapere lo stato della promo: cio' che una promo
+              --   scaduta o iniziata non cambia lo rifiuta prima, in a03,
+              --   vendite.trgfn_promo_articoli_guard_campi_fermi. L'inizio arriva qui
+              --   cambiato solo su una promo futura, la fine solo su una non scaduta.
+              DECLARE
+                  v_today CONSTANT date := script.fn_data_operativa();
+              BEGIN
+                  IF TG_OP = 'INSERT' THEN
+                      IF NEW.valido_dal <= v_today THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'database',
+                              TG_NAME::text,
+                              'E_PROMO_RETROATTIVA',
+                              jsonb_build_object(
+                                  'op',     'INSERT',
+                                  'campo',  'valido_dal',
+                                  'valore', NEW.valido_dal,
+                                  'oggi',   v_today
+                              ),
+                              NULL::uuid,
+                              'valido_dal',
+                              NEW.valido_dal::text,
+                              v_today::text
+                          );
+                      END IF;
+                      RETURN NEW;
+                  END IF;
+
+                  IF NEW.valido_dal IS DISTINCT FROM OLD.valido_dal
+                     AND NEW.valido_dal <= v_today THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          TG_NAME::text,
+                          'E_PROMO_RETROATTIVA',
+                          jsonb_build_object(
+                              'op',     'UPDATE',
+                              'campo',  'valido_dal',
+                              'valore', NEW.valido_dal,
+                              'oggi',   v_today
+                          ),
+                          NULL::uuid,
+                          'valido_dal',
+                          NEW.valido_dal::text,
+                          v_today::text
+                      );
+                  END IF;
+                  IF NEW.valido_al IS DISTINCT FROM OLD.valido_al
+                     AND NEW.valido_al < v_today THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          TG_NAME::text,
+                          'E_PROMO_RETROATTIVA',
+                          jsonb_build_object(
+                              'op',     'UPDATE',
+                              'campo',  'valido_al',
+                              'valore', NEW.valido_al,
+                              'oggi',   v_today
+                          ),
+                          NULL::uuid,
+                          'valido_al',
+                          NEW.valido_al::text,
+                          v_today::text
+                      );
+                  END IF;
+                  RETURN NEW;
+              END;
+              $function$
+              ;
+
+              COMMENT ON FUNCTION vendite.trgfn_promo_articoli_guard_data_driven() IS 'Guard BEFORE INSERT OR UPDATE di vendite.promo_articoli, fase a10: le date non vanno nel passato. All''INSERT l''inizio e'' dopo il giorno operativo; in modifica, un inizio cambiato e'' dopo oggi e una fine cambiata non e'' prima di oggi -> E_PROMO_RETROATTIVA. Cio'' che una promo scaduta o iniziata non cambia lo dice prima, in a03, vendite.trgfn_promo_articoli_guard_campi_fermi.';

@@ -435,8 +435,10 @@ class FattureRigheService:
     #        `a20_importo` sul DB (requisito D1).
     #        Riferimento: brief-fix-importi-riga-fattura-zero §4.6 (D4) e
     #        §4.7-bis (D5).
-    # Round-trip DB: 4 (lista attività, marcatura RUNNING + group inputs, testate,
-    #        max riga_nr) + 1 finale (INSERT righe + UPDATE attività in una CTE).
+    # Round-trip DB: 5 (lista attività, marcatura RUNNING, natura dal segno,
+    #        group inputs, testate) + 1 finale (INSERT righe + UPDATE attività
+    #        in una CTE). Il `MAX(riga_nr)` per fattura non c'è più: il numero
+    #        lo assegna il DB in coda (2026-12-08).
     def generate_fatture_righe(self, lotto_id: int, *, dry_run: bool = False) -> int:
         ErrorManager.require(
             lotto_id is not None,
@@ -552,17 +554,13 @@ class FattureRigheService:
                 attivita_list, group_keys, header_map, group_inputs, function_name=fn
             )
 
-            # 6. riga_nr progressivo per fattura, su ordinamento deterministico
-            #    dei gruppi: altrimenti l'ordine delle righe cambierebbe a ogni
-            #    rigenerazione dello stesso lotto.
-            distinct_fattura_ids = list({g.fattura_id for g in gruppi})
-            max_riga_nrs = self.repository.get_max_riga_nrs(distinct_fattura_ids)
-            riga_nr_counters: dict[int, int] = {
-                fid: max_riga_nrs.get(fid, 0) + 1 for fid in distinct_fattura_ids
-            }
-
+            # 6. Le righe nell'ordinamento deterministico dei gruppi: e' l'ordine
+            #    in cui il DB le mette in coda (`riga_nr` lo assegna lui, dal
+            #    2026-12-08), altrimenti l'ordine delle righe cambierebbe a ogni
+            #    rigenerazione dello stesso lotto. Le attivita' si legano alla
+            #    riga per ORDINALE nell'input, mai per `riga_nr` (riga 1-bis di
+            #    brief-db-righe-documento-posizione-descrizione-note §7).
             righe_fattura_ids: list[int] = []
-            righe_nrs: list[int] = []
             righe_articolo_ids: list[str] = []
             righe_descrizioni: list[str | None] = []
             righe_uom_ids: list[int | None] = []
@@ -584,16 +582,12 @@ class FattureRigheService:
             righe_rettificate: list[int | None] = []
 
             att_ids: list[int] = []
-            att_fattura_ids: list[int] = []
-            att_riga_nrs: list[int] = []
+            att_righe_ord: list[int] = []
 
-            for gruppo in gruppi:
-                riga_nr = riga_nr_counters[gruppo.fattura_id]
-                riga_nr_counters[gruppo.fattura_id] = riga_nr + 1
+            for ord_riga, gruppo in enumerate(gruppi, start=1):
                 gk = gruppo.group_key
 
                 righe_fattura_ids.append(gruppo.fattura_id)
-                righe_nrs.append(riga_nr)
                 righe_articolo_ids.append(gruppo.articolo_id)
                 righe_descrizioni.append(gruppo.descrizione)
                 righe_uom_ids.append(gk["uom_id"])
@@ -639,13 +633,11 @@ class FattureRigheService:
 
                 for aid in gruppo.attivita_ids:
                     att_ids.append(aid)
-                    att_fattura_ids.append(gruppo.fattura_id)
-                    att_riga_nrs.append(riga_nr)
+                    att_righe_ord.append(ord_riga)
 
             # 7. INSERT righe + UPDATE attività (1 round-trip CTE, correlazione n→1).
             self.repository.batch_insert_righe_and_mark(
                 righe_fattura_ids=righe_fattura_ids,
-                righe_nrs=righe_nrs,
                 righe_articolo_ids=righe_articolo_ids,
                 righe_descrizioni=righe_descrizioni,
                 righe_uom_ids=righe_uom_ids,
@@ -664,8 +656,7 @@ class FattureRigheService:
                 righe_rettificate=righe_rettificate,
                 righe_metas=righe_metas,
                 att_ids=att_ids,
-                att_fattura_ids=att_fattura_ids,
-                att_riga_nrs=att_riga_nrs,
+                att_righe_ord=att_righe_ord,
             )
 
         return len(attivita_list)

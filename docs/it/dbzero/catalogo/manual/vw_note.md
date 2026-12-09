@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `catalogo.vw_note`
 
-> **Ultimo aggiornamento**: 12 novembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -29,9 +29,10 @@ delle note di un bersaglio la leggono e aggiungono i nomi del loro oggetto.
 ### Una riga per nota
 
 Le colonne della nota hanno il prefisso `nota_`, quelle dello stile `stile_` (anche
-`stile_codice_interno`, in coda), quelle della lingua `lingua_`. La vista non filtra: le note nascoste e quelle di sola stampa ci sono, e
-quali mostrare lo sceglie chi legge, con `nota_visibile`, `nota_solo_stampa`, la posizione e la
-sequenza.
+`stile_codice_interno`, in coda), quelle della lingua `lingua_`. La vista non filtra: ci sono le note che si stampano e quelle interne, e
+quali stampare lo dice `nota_in_stampa`; a video una nota si vede sempre. L'ordine lo danno la
+posizione e la sequenza. Fino al 2026-12-08 i flag erano due, `nota_visibile` e
+`nota_solo_stampa`.
 
 Si legge filtrando per `nota_target_tipo`, che è la chiave di partizione: il filtro scende sulla
 tabella madre e legge una sola partizione. Si legge e basta: le note si scrivono sulla madre o

@@ -59,10 +59,12 @@ _TABELLE = {
 }
 
 # (repository, vista, FK, colonne d'ordine del documento, lista, data DESC o None)
-# ⭐ Ordine e bolla partono dalla SEZIONE della vista (1 articoli, 2 oneri;
-#    20261103-51/-52): gli oneri dopo gli articoli, poi la posizione della riga.
+# ⭐ Preventivo, ordine e bolla partono dalla SEZIONE della vista (1 articoli,
+#    2 oneri; 20261103-51/-52, il preventivo dal 20261208-76): gli oneri dopo
+#    gli articoli, poi la posizione della riga. Il reso non ha la sezione.
 _DOCUMENTI = (
-    (PreventiviRepository, "vendite.vw_preventivi_righe_dettaglio", "preventivo_id", ("ordine",),
+    (PreventiviRepository, "vendite.vw_preventivi_righe_dettaglio", "preventivo_id",
+     ("sezione_documento", "riga_nr"),
      "vendite.preventivo_righe", "data_consegna_richiesta_cliente"),
     (OrdiniRepository, "vendite.vw_ordini_righe_dettaglio", "ordine_id", ("sezione_documento", "riga_nr"),
      "vendite.ordine_righe", "data_consegna_confermata"),

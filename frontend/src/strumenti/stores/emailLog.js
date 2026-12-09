@@ -17,8 +17,14 @@
 import { createListaStore } from '../../core/stores/createListaStore'
 import { defaultFiltroDataDaString } from '../../core/utils/date'
 import { listEmailLog } from '../../core/api/email'
+import { storeDellaScheda } from '../../core/stores/storeDellaScheda'
 
-export const useEmailLogOperatoreStore = createListaStore('strumenti-email-log', {
+// ⭐ UNO STORE PER SCHEDA (2026-12-08, giro 5 di
+//    brief-fe-content-tab-piu-schede-stessa-pagina, gruppo 3): due schede
+//    della pagina hanno due liste coi loro filtri. La vista lo chiama
+//    `{ diCasa: true }` (gli ultimi filtri della pagina, D8). ⛔ Fuori da un
+//    setup da' errore: v. `storeDellaScheda`.
+export const useEmailLogOperatoreStore = storeDellaScheda('strumenti-email-log', (id) => createListaStore(id, {
   fetchPage: listEmailLog,
   // Parte piena: e' un registro, non una ricerca.
   startsEmpty: false,
@@ -35,4 +41,4 @@ export const useEmailLogOperatoreStore = createListaStore('strumenti-email-log',
   // Il ripiego del verso, quando l'operatore sceglie la colonna e non il
   // verso: il piu' recente in cima.
   orderDirDefault: 'desc',
-})
+}))

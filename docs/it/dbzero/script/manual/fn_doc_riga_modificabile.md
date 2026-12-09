@@ -1,9 +1,11 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_doc_riga_modificabile()`
 
+> **Ultimo aggiornamento**: 7 dicembre 2026
+
 > 👀 **Vedi anche**
 >
 > • [script.fn_doc_lock_montaggi](/dbzero/script/funzioni/fn_doc_lock_montaggi) — il lettore del montaggio, dove sta il quadro intero
-> • [script.fn_doc_colonna_modificabile](/dbzero/script/funzioni/fn_doc_colonna_modificabile) — la sorella, per una colonna sola
+> • [script.fn_doc_colonna_ferma_dal_montaggio](/dbzero/script/funzioni/fn_doc_colonna_ferma_dal_montaggio) — la sorella, per una colonna sola
 
 ---
 

@@ -4,7 +4,8 @@
 // Doc: JavaScript
 // Scopo: `risolviBersaglio` — dal bersaglio di un errore a una destinazione,
 //        con l'id nella FORMA dichiarata (2026-11-11, S-BE-1: ARTICOLO e
-//        PROMO_ARTICOLO, il padre spento del require ATTIVO).
+//        PROMO_ARTICOLO, il padre spento del require ATTIVO; 2026-12-09,
+//        R-F-3: SOGGETTO, il cliente da verificare).
 //
 // Indice test:
 //  1) ARTICOLO: l'id uuid resta stringa, si va alla lista col deep-link `?open=`
@@ -13,6 +14,8 @@
 //  4) un tipo numerico (FATTURA) con un uuid → nessun pulsante
 //  5) area bloccata a chi legge → nessun pulsante
 //  6) un tipo che nessuna schermata apre dal solo id (LISTINO_VERSIONE) → nessun pulsante
+//  7) SOGGETTO (2026-12-09, R-F-3): uuid, lista Soggetti col deep-link; area
+//     anagrafiche bloccata o id numerico → nessun pulsante
 // ------------------------------------------------------------
 import { describe, expect, it } from 'vitest'
 import { BERSAGLIO_TIPI, risolviBersaglio } from './bersagli'
@@ -48,5 +51,15 @@ describe('risolviBersaglio', () => {
 
   it('6) LISTINO_VERSIONE non si apre dal solo id → null', () => {
     expect(risolviBersaglio({ tipo: 'LISTINO_VERSIONE', id: '3' }, libero)).toBeNull()
+  })
+
+  it('7) SOGGETTO: uuid, lista Soggetti; area bloccata o id numerico → null', () => {
+    const r = risolviBersaglio({ tipo: BERSAGLIO_TIPI.SOGGETTO, id: UUID }, libero)
+    expect(r).toMatchObject({
+      tipo: 'SOGGETTO', id: UUID, rotta: { name: 'anagrafiche-soggetti', queryKey: 'open' },
+    })
+    const bloccato = { isAreaBlocked: (area) => area === 'anagrafiche', isSuperAdmin: false }
+    expect(risolviBersaglio({ tipo: 'SOGGETTO', id: UUID }, bloccato)).toBeNull()
+    expect(risolviBersaglio({ tipo: 'SOGGETTO', id: '42' }, libero)).toBeNull()
   })
 })

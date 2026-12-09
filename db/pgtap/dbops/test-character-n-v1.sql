@@ -91,18 +91,21 @@ INSERT INTO _registro_funzioni VALUES
     ('anagrafiche.fn_crea_primo_amministratore'),  -- p_sesso (20261125-32)
     ('anagrafiche.fn_crea_soggetto_pf'),       -- p_sesso, p_stato_iso2
     ('anagrafiche.fn_crea_soggetto_pg'),       -- p_stato_iso2
+    ('anagrafiche.fn_registra_iscrizione'),    -- p_stato_iso2 (la domanda d'iscrizione, 20261207-04)
     ('anagrafiche.fn_regime_pa_campo_non_ammesso'),   -- p_cliente_pa, p_split_payment (20261114-61)
     ('dbops.fn_admin_merge_comune'),           -- p_event_type
     ('dbops.fn_admin_merge_stradario'),        -- p_event_type
     ('dbops.fn_pgtap_cf_libero'),              -- p_sesso (20261205-11, il codice fiscale coerente)
     ('dbops.fn_pgtap_fixture_crea_operatore'), -- p_sesso (la fixture, con la firma del verbo, giro 10-bis)
     ('script.fn_check_codice_fiscale_coerente'),  -- p_sesso (20261205-09)
+    ('script.fn_codice_fiscale_calcolato'),   -- p_sesso (il codice proposto, 20261208-69)
     ('script.fn_codice_fiscale_data'),         -- p_sesso (20261205-08)
     ('script.fn_esigibilita_iva'),             -- p_cliente_split_payment, esigibilita
     ('script.fn_esigibilita_iva_documento'),   -- esigibilita
     ('script.fn_get_indirizzi_by_ruolo'),      -- stato_iso2
     ('script.fn_get_indirizzo'),               -- stato_iso2
     ('script.fn_get_soggetto_dati_by_ruolo'),  -- sesso
+    ('script.fn_stato_id_dichiarato'),         -- p_stato_iso2 (lo stato detto o proposto, 20261206-77)
     ('vendite.fn_esigibilita_iva_fattura'),    -- esigibilita
     ('vendite.fn_list_lotto_segnalazioni'),    -- p_livello, livello
     ('vendite.fn_log_pipeline_fase'),          -- p_status

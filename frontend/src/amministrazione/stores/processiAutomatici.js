@@ -18,9 +18,15 @@ import { computed, ref } from 'vue'
 import { createListaStore } from '../../core/stores/createListaStore'
 import { listProcessi, getProcessiPresidi } from '../api/amministrazione'
 import { adottaTestataPresidi } from '../../core/composables/usePresidiPolling'
+import { storeDellaScheda } from '../../core/stores/storeDellaScheda'
 
-export const useProcessiAutomaticiStore = createListaStore(
-  'amm-processi-automatici',
+// ⭐ UNO STORE PER SCHEDA (2026-12-08, giro 5 di
+//    brief-fe-content-tab-piu-schede-stessa-pagina, gruppo 3): due schede
+//    della pagina hanno due liste coi loro filtri. La vista lo chiama
+//    `{ diCasa: true }` (gli ultimi filtri della pagina, D8). ⛔ Fuori da un
+//    setup da' errore: v. `storeDellaScheda`.
+export const useProcessiAutomaticiStore = storeDellaScheda('amm-processi-automatici', (id) => createListaStore(
+  id,
   {
     fetchPage: listProcessi,
     startsEmpty: false,
@@ -89,4 +95,4 @@ export const useProcessiAutomaticiStore = createListaStore(
       }
     },
   },
-)
+))

@@ -1,6 +1,6 @@
 # Guida — Il modello del documento di vendita
 
-> **Ultimo aggiornamento**: 2 dicembre 2026
+> **Ultimo aggiornamento**: 9 dicembre 2026
 >
 > **Destinatari**: chi lavora su un documento di vendita o d'acquisto — sviluppatori database,
 > backend, frontend e analisti funzionali. Prima di cambiare come un documento nasce, cambia stato,
@@ -37,7 +37,9 @@
 > * [vendite.trgfn_doc_righe_lock_fuori_bozza](/dbzero/vendite/funzioni/trgfn_doc_righe_lock_fuori_bozza) e [vendite.trgfn_doc_testata_lock_fuori_bozza](/dbzero/vendite/funzioni/trgfn_doc_testata_lock_fuori_bozza) — fuori dalla bozza righe e colonne della testata sono ferme
 > * [script.fn_doc_lock_regola](/dbzero/script/funzioni/fn_doc_lock_regola) e [script.fn_doc_lock_colonna_bloccata](/dbzero/script/funzioni/fn_doc_lock_colonna_bloccata) — la grammatica del montaggio e la decisione, comuni ai due blocchi
 > * [script.fn_doc_lock_montaggi](/dbzero/script/funzioni/fn_doc_lock_montaggi) — il lettore del montaggio: che cosa è fermo su una tabella, in quali stati
-> * [script.fn_doc_colonna_modificabile](/dbzero/script/funzioni/fn_doc_colonna_modificabile) — la stessa decisione, chiesta prima di scrivere
+> * [script.fn_doc_colonna_ferma_dal_montaggio](/dbzero/script/funzioni/fn_doc_colonna_ferma_dal_montaggio) — la decisione del solo montaggio, senza il lucchetto
+> * [script.fn_doc_testata_in_stato](/dbzero/script/funzioni/fn_doc_testata_in_stato) — le colonne ferme della testata di un documento in uno stato, per la capability: lucchetto di colonna e montaggio insieme
+> * [dbops.fn_lucchetto_colonne](/dbzero/dbops/funzioni/fn_lucchetto_colonne) — il lucchetto di colonna di un documento: il registro e le regole condizionali che valgono per lui
 > * [script.fn_get_testata_id_di_riga](/dbzero/script/funzioni/fn_get_testata_id_di_riga) — di quale testata è una riga, senza passare dalla RLS
 > * [script.fn_get_stato_testata_documento](/dbzero/script/funzioni/fn_get_stato_testata_documento) — lo stato e l'etichetta di una testata, e se c'è ancora
 >
@@ -46,6 +48,7 @@
 > * [Architettura Permessi e Autorizzazioni](/guide/architettura-permessi-e-autorizzazioni) — §7.4, «una scrittura = un verbo»: il modello generale di cui questo è il caso dei documenti
 > * [Numerazione dei documenti e codici](/guide/numerazione-documenti-e-codici) — come nasce il numero all'emissione
 > * [Documenti e Stampe](/guide/documenti-e-stampe) — come nasce il PDF all'emissione
+> * [Le righe del documento](/guide/righe-del-documento) — il posto delle righe lo decide il database (coda, spostamento, rinumerazione), e le note da stampare fuori dalla bozza
 > * Le guide dei singoli documenti: [preventivi](/guide/gestione-preventivi) · [offerte](/guide/gestione-offerte-commerciali) · [contratti](/guide/gestione-contratti) · [ordini](/guide/gestione-ordini) · [DDT e resi](/guide/gestione-ddt) · [commesse](/guide/gestione-commesse) · [fatturazione](/guide/fatturazione) · [listini](/guide/gestione-listini)
 
 ---
@@ -305,20 +308,39 @@ non da una riga che cambia. Lo garantisce il database, con due blocchi montati s
 
 **Il montaggio è il registro.** Che cosa è fermo, e in quali stati si riapre, lo dicono gli argomenti del
 trigger su ciascuna tabella: il tipo di documento, la colonna che porta al padre, le colonne che si possono
-cambiare anche fuori bozza e gli stati in cui lo si può fare, il codice d'errore. Non c'è una tabella a parte.
+cambiare anche fuori bozza e gli stati in cui lo si può fare, il codice d'errore e, dove serve, la colonna che
+dice quando la regola vale. Non c'è una tabella a parte.
 Le colonne aperte fuori bozza sono un elenco di quelle ammesse, non di quelle vietate: una colonna nuova nasce
-ferma. Alcune colonne della testata sono ferme sempre, bozza compresa (l'emittente e la utility di preventivo,
-offerta e contratto). Quale stato è la bozza non lo dice il montaggio: lo dice il vocabolario, con lo stato
-iniziale (§3).
+ferma. Quale stato è la bozza non lo dice il montaggio: lo dice il vocabolario, con lo stato iniziale (§3).
+
+**Le note: ferme solo quelle che si stampano.** Le note del documento (di testata e di riga) hanno lo stesso
+blocco delle righe, con una condizione: vale solo per le note da stampare (`in_stampa`), prima o dopo la
+scrittura. Fuori bozza una nota da stampare non si aggiunge, non si cambia e non si toglie, e una nota interna
+non diventa da stampare (`E_NOTA_DOC_NON_BOZZA`); le note interne restano libere. Sulla fattura fa lo stesso il
+blocco del congelamento (`E_FATTURA_NOTA_CONGELATA`). Le note di **riga** della fattura non si scrivono a mano
+in nessuno stato: le copia il database dall'attività fatturabile quando l'attività si lega alla riga, una volta
+sola anche se più attività finiscono nella stessa riga.
+
+**Ciò che non cambia mai non sta nel montaggio.** Le colonne ferme in ogni stato, bozza compresa (il numero,
+l'emittente e la utility di preventivo, offerta e contratto, il cliente dell'ordine), le ferma il lucchetto di
+colonna, il registro delle colonne immutabili descritto in [Automazione DB](/guide/automazione-db) (§4.1, LOCK_COLUMNS). Il montaggio
+dice solo che cosa si riapre e dove; una colonna non sta in tutti e due. Parla per primo il lucchetto: su un
+cambio dell'emittente l'operatore legge che l'emittente non si cambia, non che il documento non è in bozza.
 
 **Una grammatica e una decisione, per chi scrive e per chi chiede prima.** Gli argomenti li legge
 [`script.fn_doc_lock_regola`](/dbzero/script/funzioni/fn_doc_lock_regola), la decisione «questa colonna, in
 questo stato, è ferma?» la prende [`script.fn_doc_lock_colonna_bloccata`](/dbzero/script/funzioni/fn_doc_lock_colonna_bloccata).
 Le usano i due trigger e anche chi deve sapere **prima** di scrivere se una modifica passerà:
 [`script.fn_doc_lock_montaggi`](/dbzero/script/funzioni/fn_doc_lock_montaggi) restituisce i montaggi accesi
-su una tabella, con la regola già letta, e
-[`script.fn_doc_colonna_modificabile`](/dbzero/script/funzioni/fn_doc_colonna_modificabile) risponde per una
-colonna e uno stato. Così il pulsante che il backend spegne e il rifiuto del database non possono dare due
+su una tabella, con la regola già letta,
+[`script.fn_doc_colonna_ferma_dal_montaggio`](/dbzero/script/funzioni/fn_doc_colonna_ferma_dal_montaggio)
+risponde per una colonna e uno stato, e
+[`script.fn_doc_testata_in_stato`](/dbzero/script/funzioni/fn_doc_testata_in_stato) dà alla capability di
+ogni documento l'elenco delle colonne ferme. Quest'ultima legge anche il lucchetto di colonna del documento,
+dalla stessa sede del form ([`dbops.fn_lucchetto_colonne`](/dbzero/dbops/funzioni/fn_lucchetto_colonne)): le
+colonne ferme sempre e quelle ferme per una regola condizionale che vale per **quel** documento. Per questo le
+capability passano l'id del documento; una domanda senza documento conta come ferma ogni colonna di una regola
+condizionale accesa. Così il pulsante che il backend spegne e il rifiuto del database non possono dare due
 risposte diverse.
 
 **Dalla riga alla testata.** Il blocco delle righe deve sapere in che stato è il documento a cui la riga

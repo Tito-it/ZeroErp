@@ -269,12 +269,47 @@
 #   fn_modifica_porta_emittente. Forward su dev `90_end/20261203-42`; terza
 #   sede il blocco del provisioning; il pgTAP arriva col lotto G.
 #
+# ── ⭐ LE DOMANDE D'ISCRIZIONE (dal 2026-12-06) ──────────────────────────────
+#   Brief: brief-db-accessi-area-clienti §5.15.10 (lotto L5)
+#   `anagrafiche.iscrizioni` entra in `v_tabelle_sola_lettura_app`: la scrivono
+#   solo i verbi DEFINER dell'iscrizione (lotto L8), la cancella il giro
+#   CLEANUP. Forward su dev `90_end/20261206-17`; terza sede il blocco del
+#   provisioning.
+#
 # ── ⭐ LA MADRE DELLA VESTE (dal 2026-12-04) ─────────────────────────────────
 #   Brief: brief-db-accessi-area-clienti §5.13 (lotto D, E-3)
 #   `anagrafiche.fn_crea_veste` entra in `v_fn_riservate`: crea una veste senza
 #   permesso, e l'app ci arriva solo dal verbo dell'invito fn_invita_veste.
 #   Forward su dev `90_end/20261203-52`; terza sede il blocco del provisioning;
 #   il pgTAP arriva col lotto G.
+#
+# ── ⭐ IL CONSUMO DEL TOKEN (dal 2026-12-06) ─────────────────────────────────
+#   Brief: brief-db-accessi-area-clienti §5.15.11 (lotto L6)
+#   `config.fn_consuma_token` entra in `v_fn_riservate`: segna usato un token
+#   senza fare cio' che il token promette, e l'app ci arriva solo dai verbi
+#   DEFINER (fn_accetta_invito_veste, la conferma della domanda). Forward su
+#   dev `90_end/20261206-26`; terza sede il blocco del provisioning; pgTAP
+#   `db/pgtap/config/test-token-sede-unica-v1.sql`.
+#
+# ── ⭐ LA MADRE DELLA CREDENZIALE (dal 2026-12-06) ───────────────────────────
+#   Brief: brief-db-accessi-area-clienti §5.15.12 (lotto L7)
+#   `anagrafiche.fn_applica_credenziale_dell_email` entra in `v_fn_riservate`:
+#   trova o crea una credenziale senza permesso, e l'app ci arriva solo dai
+#   verbi (la creazione dell'operatore, l'invito della veste, la conferma
+#   dell'iscrizione). Forward su dev `90_end/20261206-47`; terza sede il blocco
+#   del provisioning; pgTAP `db/pgtap/anagrafiche/test-credenziale-dell-email-v1.sql`.
+#
+# ── ⭐ I VERBI DELL'ISCRIZIONE (dal 2026-12-06) ─────────────────────────────
+#   Brief: brief-db-accessi-area-clienti §5.15.14 (lotto L8)
+#   Entrano in `v_fn_riservate` le tre funzioni interne dei verbi: la madre
+#   della conferma `anagrafiche.fn_applica_conferma_iscrizione` (crea soggetto,
+#   cliente, credenziale e veste senza permesso), la decisione
+#   `anagrafiche.fn_esito_conferma_iscrizione` e la nascita del soggetto da una
+#   domanda `anagrafiche.fn_crea_soggetto_da_iscrizione`: l'app ci arriva solo
+#   dai verbi DEFINER. `config.iscrizioni_provenienze`, il freno, entra in
+#   `v_tabelle_sola_lettura_app`: lo scrive solo fn_registra_iscrizione.
+#   Forward su dev `90_end/20261206-75`; terza sede i blocchi del provisioning;
+#   pgTAP `db/pgtap/anagrafiche/test-iscrizione-v1.sql`.
 # ------------------------------------------------------------
 
 databaseChangeLog:
@@ -396,7 +431,23 @@ databaseChangeLog:
                   --   l'app ci arriva solo dal verbo dell'invito anagrafiche.fn_invita_veste
                   --   (guard per azienda). Brief: brief-db-accessi-area-clienti §5.13,
                   --   lotto D (90_end/20261203-52).
-                  'anagrafiche.fn_crea_veste'
+                  'anagrafiche.fn_crea_veste',
+                  -- ⭐ Dal 2026-12-06 il consumo del token: segna usato un token senza
+                  --   fare cio' che promette; l'app ci arriva solo dai verbi DEFINER
+                  --   (anagrafiche.fn_accetta_invito_veste, la conferma della domanda).
+                  --   Brief: brief-db-accessi-area-clienti §5.15.11, lotto L6 (90_end/20261206-26).
+                  'config.fn_consuma_token',
+                  -- ⭐ Dal 2026-12-06 la madre della credenziale: trova o crea una
+                  --   credenziale senza permesso; l'app ci arriva solo dai verbi.
+                  --   Brief: brief-db-accessi-area-clienti §5.15.12, lotto L7 (90_end/20261206-47).
+                  'anagrafiche.fn_applica_credenziale_dell_email',
+                  -- ⭐ Dal 2026-12-06 le funzioni interne dell'iscrizione: la madre della
+                  --   conferma, la decisione, la nascita del soggetto da una domanda;
+                  --   l'app ci arriva solo dai verbi DEFINER dell'iscrizione.
+                  --   Brief: brief-db-accessi-area-clienti §5.15.14, lotto L8 (90_end/20261206-75).
+                  'anagrafiche.fn_applica_conferma_iscrizione',
+                  'anagrafiche.fn_esito_conferma_iscrizione',
+                  'anagrafiche.fn_crea_soggetto_da_iscrizione'
                 ];
                 -- ⭐ Schemi in SOLA LETTURA per l'applicazione: le shadow di storico le
                 --   scrive solo il trigger, SECURITY DEFINER del proprietario; la
@@ -557,7 +608,16 @@ databaseChangeLog:
                   --   DEFINER del super admin fn_crea_porta_emittente e
                   --   fn_modifica_porta_emittente (brief-db-accessi-area-clienti §5.13,
                   --   lotto C). Forward 90_end/20261203-42.
-                  'anagrafiche.emittenti_fiscali_porte'
+                  'anagrafiche.emittenti_fiscali_porte',
+                  -- ⭐ Dal 2026-12-06 LE DOMANDE D'ISCRIZIONE: le scrivono solo i verbi
+                  --   dell'iscrizione (lotto L8), le cancella il giro CLEANUP
+                  --   (brief-db-accessi-area-clienti §5.15.10, lotto L5). Forward
+                  --   90_end/20261206-17.
+                  'anagrafiche.iscrizioni',
+                  -- ⭐ Dal 2026-12-06 IL FRENO DELL'ISCRIZIONE: lo scrive solo
+                  --   anagrafiche.fn_registra_iscrizione, DEFINER (brief-db-accessi-area-clienti
+                  --   §5.15.14, lotto L8). Forward 90_end/20261206-75.
+                  'config.iscrizioni_provenienze'
                 ];
                 -- ⭐ Tabelle SENZA DELETE per l'applicazione: un blocco di magazzino si chiude
                 --   (APERTA -> CHIUSA, D-L1-b), non si cancella.

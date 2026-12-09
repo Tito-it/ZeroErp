@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pratiche.workflow_definizioni`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -20,7 +20,8 @@
 > * [pratiche.fn_risolvi_definizione](/dbzero/pratiche/funzioni/fn_risolvi_definizione) — quale edizione vale per un tipo e un emittente
 > * [pratiche.fn_fork_definizione](/dbzero/pratiche/funzioni/fn_fork_definizione) · [pratiche.fn_nuova_versione_definizione](/dbzero/pratiche/funzioni/fn_nuova_versione_definizione) · [pratiche.fn_pubblica_definizione](/dbzero/pratiche/funzioni/fn_pubblica_definizione) — i verbi del ciclo di vita
 > * [pratiche.fn_copia_definizione](/dbzero/pratiche/funzioni/fn_copia_definizione) — il motore di copia dei verbi
-> * [pratiche.trgfn_workflow_definizioni_guard](/dbzero/pratiche/funzioni/trgfn_workflow_definizioni_guard) — transizioni e testata immutabile
+> * [pratiche.trgfn_workflow_definizioni_guard_intestazione_ferma](/dbzero/pratiche/funzioni/trgfn_workflow_definizioni_guard_intestazione_ferma) — l'intestazione ferma fuori da bozza (a03)
+> * [pratiche.trgfn_workflow_definizioni_guard](/dbzero/pratiche/funzioni/trgfn_workflow_definizioni_guard) — le transizioni (a10)
 > * [pratiche.trgfn_tipi_prestazione_bootstrap_definizione](/dbzero/pratiche/funzioni/trgfn_tipi_prestazione_bootstrap_definizione) — il preset che nasce col tipo
 > * [pratiche.trgfn_pratiche_default_definizione](/dbzero/pratiche/funzioni/trgfn_pratiche_default_definizione) · [pratiche.trgfn_template_flussi_default_definizione](/dbzero/pratiche/funzioni/trgfn_template_flussi_default_definizione) — l'edizione risolta alla nascita di pratica e passo
 > * [pratiche.fn_check_definizione_struttura_bloccata](/dbzero/pratiche/funzioni/fn_check_definizione_struttura_bloccata) · [pratiche.fn_check_definizione_congelata](/dbzero/pratiche/funzioni/fn_check_definizione_congelata) — i due predicati dell'immutabilità

@@ -51,6 +51,10 @@
 -- 16) …e non nasce nessun legame SUPER_ADMIN
 -- 17) Col consenso il verbo passa e riusa la credenziale
 -- 18) fn_crea_indirizzi_operatore: un indirizzo che porta il tipo si rifiuta
+-- 19) Sul vuoto, una credenziale nuova senza password: E_ADMIN_VALIDAZIONE
+-- 20) …senza username: E_ADMIN_VALIDAZIONE
+-- 21) …e non nasce niente: nessuna credenziale, nessun legame SUPER_ADMIN
+--   (il 17 riusa la credenziale SENZA password: sul riuso non serve)
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -66,7 +70,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 -- pgtap-contesto: escluso — il verbo e' DEFINER e non legge il contesto
 --   dell'operatore: sul primo impianto nessuna persona e' autenticata.
 
-SELECT plan(18);
+SELECT plan(21);
 
 -- =========================================================
 -- Helper
@@ -137,7 +141,10 @@ $$;
 -- fn_pgtap_codice_errore, al SET CONSTRAINTS ALL IMMEDIATE: interrompe il
 -- file, come interromperebbe il COMMIT. E' voluto: non e' un rifiuto del verbo
 -- da asserire, e' un amministratore che non potrebbe nascere.
-CREATE OR REPLACE FUNCTION pg_temp.chiama(p_etichetta text, p_riusa integer DEFAULT NULL)
+-- p_username NULL vuol dire «l'etichetta»; '' e' lo username mancante.
+CREATE OR REPLACE FUNCTION pg_temp.chiama(p_etichetta text, p_riusa integer DEFAULT NULL,
+                                          p_password text DEFAULT 'pbkdf2_sha256$1$pgtap$pgtap',
+                                          p_username text DEFAULT NULL)
 RETURNS text
 LANGUAGE plpgsql
 AS $$
@@ -153,12 +160,13 @@ BEGIN
                p_sesso               := 'F',
                p_email               := %L,
                p_username            := %L,
-               p_password_hash       := 'pbkdf2_sha256$1$pgtap$pgtap',
+               p_password_hash       := %L,
                p_indirizzo_residenza := %L::jsonb,
                p_riusa_auth_user_id  := %s)$f$,
         dbops.fn_pgtap_cf_libero('Primo', 'Amministratore', 'F'),
         p_etichetta || '@primo-impianto.pgtap.invalid',
-        p_etichetta,
+        COALESCE(p_username, p_etichetta),
+        p_password,
         pg_temp.residenza()::text,
         COALESCE(p_riusa::text, 'NULL')));
     SET CONSTRAINTS ALL IMMEDIATE;
@@ -277,8 +285,9 @@ SELECT is(pg_temp.chiama('pgtap_riuso'), 'E_CREDENZIALE_DA_CONFERMARE',
 SELECT is(pg_temp.legami_sa(), 0::bigint,
     '16) …e non nasce nessun legame SUPER_ADMIN');
 
-SELECT is(pg_temp.chiama('pgtap_riuso', pg_temp.credenziale('pgtap_riuso')), NULL,
-    '17) Col consenso il verbo passa, sulla credenziale che c''era');
+-- Senza password: sulla credenziale riusata non serve (Q-CR-8).
+SELECT is(pg_temp.chiama('pgtap_riuso', pg_temp.credenziale('pgtap_riuso'), NULL), NULL,
+    '17) Col consenso il verbo passa, sulla credenziale che c''era, anche senza password');
 
 -- =========================================================
 -- 18) Il building block degli indirizzi: il tipo lo dice il parametro
@@ -289,6 +298,28 @@ SELECT is(
         (pg_temp.residenza() || '{"tipo_indirizzo_codice_interno": "FATT"}')::text)),
     'E_SCRIPT_CHIAMATA_NON_VALIDA',
     '18) fn_crea_indirizzi_operatore: un indirizzo che porta il tipo e'' una chiamata non valida');
+
+-- =========================================================
+-- 19-21) La credenziale nuova vuole username e password (Q-CR-8)
+-- =========================================================
+-- La veste del primo amministratore si accende senza invito: la password di
+-- default della primitiva (inutilizzabile) lascerebbe un amministratore che
+-- non entra, e il verbo non si riaprirebbe. Il vuoto si ricostruisce: il 17
+-- ha appena fatto nascere un amministratore.
+-- brief-db-accessi-area-clienti §5.15.12, Q-CR-8 (Tid, 2026-12-06).
+SELECT pg_temp.svuota_legami_sa();
+
+SELECT is(pg_temp.chiama('pgtap_senza_password', NULL, NULL), 'E_ADMIN_VALIDAZIONE',
+    '19) Sul vuoto, una credenziale nuova senza password: E_ADMIN_VALIDAZIONE');
+
+SELECT is(pg_temp.chiama('pgtap_senza_username', NULL, 'pbkdf2_sha256$1$pgtap$pgtap', ''), 'E_ADMIN_VALIDAZIONE',
+    '20) …senza username: E_ADMIN_VALIDAZIONE');
+
+SELECT is(
+    (pg_temp.credenziale('pgtap_senza_password') IS NULL
+     AND pg_temp.credenziale('pgtap_senza_username') IS NULL)::text || '|' || pg_temp.legami_sa()::text,
+    'true|0',
+    '21) …e non nasce niente: nessuna credenziale, nessun legame SUPER_ADMIN');
 
 SELECT * FROM finish();
 ROLLBACK;

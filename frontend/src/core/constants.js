@@ -23,12 +23,16 @@ export const DIALOG_WIDTH = {
 // Chrome delle dialog modali — LA sede unica (decisione di Tid, 2026-09-18).
 // La leggono `AppDialog` (default delle prop) e il tag `<ConfirmDialog>` di
 // `App.vue`: un cambio di layout e' una riga qui, non un giro sui 48 dialog.
-//   · closable false  — niente X in alto: il footer di un dialog e' SEMPRE
-//                       visibile (max-height 90%, footer in coda), quindi ogni
-//                       dialog ha gia' Annulla o Chiudi e la X era un doppione
-//                       con una semantica sua (chiudeva senza `cancel`). Nel
-//                       DRAWER la X resta, per la ragione opposta: il footer di
-//                       un form lungo sta sotto il fold.
+//   · closable true   — la X in alto a destra, col tooltip «Chiudi (Esc)»,
+//                       come nel drawer (2026-12-08, Tid: tolta l'etichetta
+//                       «Esc» che dal 2026-10-11 diceva il tasto). Dal
+//                       2026-09-18 al 2026-12-08 la X non c'era: il footer e'
+//                       sempre visibile, e la X di PrimeVue chiudeva senza
+//                       `cancel`. ⛔ Per questo la X di `AppDialog` e' la sua
+//                       (slot `closebutton`) ed esce da `onCancel`, come
+//                       Annulla ed ESC; quella della ConfirmDialog passa da
+//                       `onHide`, che `useConfirmAction` tratta come il
+//                       rifiuto — la stessa via di ESC.
 //   · closeOnEscape   — ESC = Annulla, la direzione sicura resta aperta da
 //                       tastiera (AppDialog la spegne mentre `loading`).
 //                       ⭐ E chiude SOLO il dialog in cima: gestita sulla
@@ -36,12 +40,12 @@ export const DIALOG_WIDTH = {
 //                       PrimeVue che convive con quello del Drawer sotto
 //                       (`core/utils/escapeSoloInCima`).
 //   · dismissableMask — il clic fuori non chiude: terza uscita accidentale,
-//                       stessa ragione della X.
+//                       una terza uscita accidentale.
 // ⚠️ `closable` NON e' un'opzione di `confirm.require` (PrimeVue 4 non la
 //    inoltra al Dialog): per la ConfirmDialog va sul tag, in App.vue.
 export const DIALOG_CHROME = Object.freeze({
   modal: true,
-  closable: false,
+  closable: true,
   closeOnEscape: true,
   dismissableMask: false,
 })
@@ -290,6 +294,25 @@ export const STATO_VESTE = Object.freeze({
   NON_SPEDITO: 'NON_SPEDITO',
   DISATTIVO: 'DISATTIVO',
   NESSUNO: 'NESSUNO',
+})
+
+// Lo stato di una domanda d'iscrizione (`anagrafiche.iscrizioni.stato`, CHECK
+// del DB): in attesa del link, all'operatore, confermata, rifiutata.
+export const STATO_ISCRIZIONE = Object.freeze({
+  IN_ATTESA: 'IN_ATTESA',
+  RICHIESTA: 'RICHIESTA',
+  CONFERMATA: 'CONFERMATA',
+  RIFIUTATA: 'RIFIUTATA',
+})
+
+// Le due azioni di riga di una domanda d'iscrizione (registro
+// `config.azioni_riga`, superficie `anagrafiche.vw_iscrizioni_azioni`; R-B6-2
+// del brief-db-accessi-area-clienti): il registro dice quali colonne della riga
+// portano il motivo del gesto spento (l'azienda di lavoro, lo stato), e il BB
+// `useAzioneRiga` le legge.
+export const AZIONE_RIGA_ISCRIZIONE = Object.freeze({
+  APPROVA: 'APPROVA_ISCRIZIONE',
+  RIFIUTA: 'RIFIUTA_ISCRIZIONE',
 })
 
 // Da dove viene l'obbligo del secondo fattore (`motivo` dello stato).
@@ -1256,15 +1279,15 @@ export const PROCESSI_TABS = Object.freeze({
 //    dice «→», e «Home» su Mac si preme fn+← (chiavi `common.tasti.*`).
 export const SHORTCUTS = {
   SEARCH: { key: 'k', ctrl: true, shift: false },
-  NEXT_TAB: { key: 'PageDown', tasto: 'PAGINA_GIU', alt: true, neiCampi: true, soloPaginaLibera: true },
-  PREV_TAB: { key: 'PageUp', tasto: 'PAGINA_SU', alt: true, neiCampi: true, soloPaginaLibera: true },
+  NEXT_TAB: { key: 'PageDown', tasto: 'PAGINA_GIU', alt: true, neiCampi: true, soloSenzaDialog: true },
+  PREV_TAB: { key: 'PageUp', tasto: 'PAGINA_SU', alt: true, neiCampi: true, soloSenzaDialog: true },
   NEXT_SECTION: { key: 'PageDown', tasto: 'PAGINA_GIU', alt: true, shift: true, neiCampi: true },
   PREV_SECTION: { key: 'PageUp', tasto: 'PAGINA_SU', alt: true, shift: true, neiCampi: true },
-  CLOSE_TAB: { code: 'KeyW', alt: true, soloPaginaLibera: true },
+  CLOSE_TAB: { code: 'KeyW', alt: true, soloSenzaDialog: true },
   TOGGLE_SIDEBAR: { key: 'b', ctrl: true, shift: false },
   GO_HOME: { key: 'Home', tasto: 'INIZIO', ctrl: true, shift: false },
   SPLIT_SWAP: { key: 'ArrowRight', tasto: 'FRECCIA_DESTRA', ctrl: true, shift: true },
-  SPLIT_CLOSE: { code: 'KeyW', alt: true, shift: true, soloPaginaLibera: true },
+  SPLIT_CLOSE: { code: 'KeyW', alt: true, shift: true, soloSenzaDialog: true },
   AI_ASSISTANT: { key: '.', ctrl: true, shift: false },
   GUIDA_RAPIDA: { key: '?', shift: true },
 }

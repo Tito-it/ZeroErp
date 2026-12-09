@@ -18,7 +18,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from django.db import connection, transaction
+from django.db import connection
 
 from apps.core.db._helpers import jsonb_out
 from apps.core.db.auth_repository import AuthRepository
@@ -26,7 +26,7 @@ from apps.core.db.risorse_umane_core_repository import RisorseUmaneCoreRepositor
 from apps.core.services.auth_constants import RUOLO_APPLICATIVO_OPERATORE
 from apps.core.services.error_manager import ErrorManager
 from apps.core.services.error_policies import ErrorPolicyRegistry
-from apps.core.services.invito_veste import PORTA_OPERATORE, InvitoVeste, maschera_email
+from apps.core.services.invito_veste import PORTA_OPERATORE, InvitoVeste, VesteDaInvitare, maschera_email
 
 logger = logging.getLogger("security")
 
@@ -90,26 +90,22 @@ class InvitoOperatoreService:
         email = check["email"]
         identita_id = self._veste_da_invitare(auth_user_id)
 
-        with transaction.atomic():
+        riaperta = False
+
+        # Nella transazione del token: la riapertura del rapporto (BB
+        # `InvitoVeste.invita`).
+        def _veste() -> VesteDaInvitare:
+            nonlocal riaperta
             riaperta = self._ru_repo.riapri_risorsa_umana_della_veste(identita_id) > 0
-            emissione = self._invito.emetti(
-                PORTA_OPERATORE,
-                auth_user_id=auth_user_id,
-                identita_id=identita_id,
-                ruolo_applicativo=RUOLO_APPLICATIVO_OPERATORE,
-                invitato_da_user_id=invitato_da_user_id,
-            )
+            return VesteDaInvitare(auth_user_id=auth_user_id, identita_id=identita_id)
 
         nomi = self._auth_repo.get_nomi_credenziale(auth_user_id) or {}
-        # ⭐ `inviato` e' l'esito della MAIL, non della chiamata (F-3): il
-        #    token c'e' comunque, e il client con `false` dice di reinviare.
-        inviato = self._invito.spedisci(
+        spedito = self._invito.invita(
             PORTA_OPERATORE,
-            emissione,
-            auth_user_id=auth_user_id,
-            identita_id=identita_id,
-            destinatario=email,
+            veste=_veste,
+            ruolo_applicativo=RUOLO_APPLICATIVO_OPERATORE,
             invitato_da_user_id=invitato_da_user_id,
+            destinatario=email,
             # Il nome utente (D-9): il template lo scrive, e senza valore il
             # motore lascerebbe il segnaposto letterale «{{username}}».
             variabili={
@@ -124,10 +120,10 @@ class InvitoOperatoreService:
         logger.info(
             "security.invito_inviato user_id=%s identita_id=%s da=%s reinvio=%s is_cross=%s "
             "inviato=%s risorsa_umana_riaperta=%s",
-            auth_user_id, identita_id, invitato_da_user_id, reinvio, emissione.is_cross,
-            inviato, riaperta,
+            auth_user_id, identita_id, invitato_da_user_id, reinvio, spedito.is_cross,
+            spedito.inviato, riaperta,
         )
-        return {"inviato": inviato, "email": maschera_email(email), "is_cross": emissione.is_cross}
+        return {"inviato": spedito.inviato, "email": maschera_email(email), "is_cross": spedito.is_cross}
 
     # Scopo: Reinvia l'invito: la stessa strada (i token pendenti della veste
     # si invalidano DENTRO la transazione del nuovo; prima era una scrittura

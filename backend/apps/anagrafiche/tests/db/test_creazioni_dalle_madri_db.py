@@ -30,8 +30,10 @@ Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
 3e) IstanzaDelloStessoSoggettoDbTests.test_creare_con_l_istanza_di_un_altro_soggetto — 400
    `E_ISTANZA_ALTRO_SOGGETTO` sul campo `istanza_utility_id`; l'istanza dello stesso soggetto passa (R-DB-17a)
 3f) IstanzaDelloStessoSoggettoDbTests.test_spostare_sull_istanza_di_un_altro_soggetto — la modifica, lo stesso rifiuto
-4) VestePortaleDbTests.test_veste_portale_dalla_madre — `fn_invita_veste`: CLIENTE spenta sull'azienda; senza porta principale
-   E_AZIENDA_SENZA_PORTA; una veste OPERATORE non nasce da qui; un'azienda senza conto del cliente: E_VESTE_AZIENDA_SENZA_CONTO
+4) VestePortaleDbTests.test_veste_portale_dalla_madre — `fn_invita_veste` con l'email: credenziale e CLIENTE spenta
+   sull'azienda; senza porta principale E_AZIENDA_SENZA_PORTA; l'email con una credenziale senza consenso (o con un
+   altro id) E_CREDENZIALE_DA_CONFERMARE; una veste OPERATORE non nasce da qui; col consenso la credenziale si
+   riusa, e un'azienda senza conto del cliente: E_VESTE_AZIENDA_SENZA_CONTO
 5) PreferenzeDbTests.test_emittente_attivo_dalla_madre — la scelta e il suo cambio, una riga
 6) PreferenzeDbTests.test_override_valido_dal_null_resta_null — la chiave viaggia sempre: null e'
    «senza inizio», non il DEFAULT della data operativa
@@ -581,44 +583,60 @@ class VestePortaleDbTests(unittest.TestCase):
             cur.execute("SELECT dbops.fn_pgtap_crea_porta(%s)", [azienda])
             # Il verbo vuole il permesso sulla veste: un SUPER_ADMIN.
             apri_super_admin_costruito(cur, etichetta="madri veste admin")
-        utente = User.objects.create_user(username=f"e2e_veste_{uuid.uuid4().hex[:10]}")
+        email = f"e2e_veste_{uuid.uuid4().hex[:10]}@example.test"
         repo = PortaleRepository()
+
+        def invita(ruolo: str, azienda_sr: int | None, riusa: int | None = None) -> dict:
+            return repo.invita_veste(
+                email=email, soggetto_ruolo_id=sr_id, ruolo_applicativo=ruolo,
+                emittente_soggetto_ruolo_id=azienda_sr, riusa_auth_user_id=riusa,
+                nome="Mario", cognome="Veste",
+            )
 
         # Un'azienda senza porta principale: l'invito non parte (D-PO-3).
         with self.assertRaises(DatabaseError) as ctx, transaction.atomic():
-            repo.invita_veste(
-                auth_user_id=utente.id, soggetto_ruolo_id=sr_id,
-                ruolo_applicativo="CLIENTE", emittente_soggetto_ruolo_id=altra_azienda,
-            )
+            invita("CLIENTE", altra_azienda)
         self.assertEqual("E_AZIENDA_SENZA_PORTA", structured_db_error_code(ctx.exception))
         with connection.cursor() as cur:
             cur.execute("SELECT dbops.fn_pgtap_crea_porta(%s)", [altra_azienda])
 
-        identita_id = repo.invita_veste(
-            auth_user_id=utente.id, soggetto_ruolo_id=sr_id,
-            ruolo_applicativo="CLIENTE", emittente_soggetto_ruolo_id=azienda,
-        )
+        # Un'email senza credenziale: il verbo la crea (lo username lo sceglie
+        # il DB) e crea la veste spenta.
+        invitata = invita("CLIENTE", azienda)
+        self.assertFalse(invitata["riusata"])
+        credenziale = int(invitata["auth_user_id"])
         with connection.cursor() as cur:
             cur.execute(
                 "SELECT auth_user_id, soggetto_ruolo_id, ruolo_applicativo::text, "
                 "       emittente_soggetto_ruolo_id, attivo"
                 "  FROM anagrafiche.identita_digitali WHERE id = %s",
-                [identita_id],
+                [invitata["identita_id"]],
             )
-            self.assertEqual((utente.id, sr_id, "CLIENTE", azienda, False), cur.fetchone())
+            self.assertEqual((credenziale, sr_id, "CLIENTE", azienda, False), cur.fetchone())
+            cur.execute("SELECT lower(email) FROM auth_user WHERE id = %s", [credenziale])
+            self.assertEqual(email, cur.fetchone()[0])
+
+        # ⭐ Dal 2026-12-07 (brief-db-accessi-area-clienti §5.15.16 punto 11):
+        #    l'email ha ora una credenziale, e la si riusa solo col consenso.
+        #    Senza, o con un'altra credenziale, il DB rifiuta.
+        for riusa in (None, credenziale + 1_000_000):
+            with self.subTest(riusa=riusa):
+                with self.assertRaises(DatabaseError) as ctx, transaction.atomic():
+                    invita("CLIENTE", altra_azienda, riusa)
+                self.assertEqual(
+                    "E_CREDENZIALE_DA_CONFERMARE", structured_db_error_code(ctx.exception),
+                )
 
         with self.assertRaises(DatabaseError) as ctx, transaction.atomic():
-            repo.invita_veste(
-                auth_user_id=utente.id, soggetto_ruolo_id=sr_id,
-                ruolo_applicativo="OPERATORE", emittente_soggetto_ruolo_id=None,
-            )
+            invita("OPERATORE", None, credenziale)
         self.assertEqual("E_SCRIPT_CHIAMATA_NON_VALIDA", structured_db_error_code(ctx.exception))
 
+        # Col consenso la credenziale si riusa: un'azienda con cui il cliente
+        # non ha un conto la rifiuta il vincolo differito, a fine transazione.
         with self.assertRaises(DatabaseError) as ctx, transaction.atomic():
-            repo.invita_veste(
-                auth_user_id=utente.id, soggetto_ruolo_id=sr_id,
-                ruolo_applicativo="CLIENTE", emittente_soggetto_ruolo_id=altra_azienda,
-            )
+            riusata = invita("CLIENTE", altra_azienda, credenziale)
+            self.assertTrue(riusata["riusata"])
+            self.assertEqual(credenziale, int(riusata["auth_user_id"]))
             with connection.cursor() as cur:
                 cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
         self.assertEqual("E_VESTE_AZIENDA_SENZA_CONTO", structured_db_error_code(ctx.exception))

@@ -1,0 +1,141 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# L'APPROVAZIONE CHIAMA LA CHECK DELLA DECISIONE
+#   anagrafiche.fn_approva_iscrizione
+#   Brief: brief-db-accessi-area-clienti §5.15.18 (R-B6-2, Q-B6-2-a (a))
+#
+#   Corpo dalla doc auto-generata (20261206-73), testata ri-ancorata. Cambia
+#   una cosa: il confronto con l'azienda di chi agisce non e' piu' scritto
+#   qui, si chiede ad anagrafiche.fn_check_decisione_iscrizione (-61) e se ne
+#   solleva il primo motivo (script.fn_raise_primo_motivo_se_presente,
+#   linee-guida-sql §12.5.2: il verbo non contiene piu' il predicato).
+#   La check legge anche lo stato: qui, prima del lucchetto, e' un anticipo.
+#   Il cancello dello stato resta nella madre
+#   anagrafiche.fn_applica_conferma_iscrizione, sotto il lucchetto della riga
+#   (Q-B6-2-a (a)). La lettura della domanda serve solo a dire
+#   E_ISCRIZIONE_NON_TROVATA, prima della check. Livello: come prima.
+#   Firma, esiti e codici invariati; il COMMENT nomina la check.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261208-62-update-fn-approva-iscrizione-check-decisione-mctit.yaml
+
+  - changeSet:
+      id: 20261208-62-update-fn-approva-iscrizione-check-decisione
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_approva_iscrizione solleva il primo motivo di
+        anagrafiche.fn_check_decisione_iscrizione al posto del suo confronto con l'azienda.
+        Brief: brief-db-accessi-area-clienti §5.15.18 (R-B6-2).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche'
+                 AND p.proname = 'fn_check_decisione_iscrizione';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_approva_iscrizione(
+                  p_iscrizione_id anagrafiche.iscrizioni.id%TYPE)
+              RETURNS TABLE(
+                  esito        anagrafiche.iscrizioni.stato%TYPE,
+                  auth_user_id anagrafiche.identita_digitali.auth_user_id%TYPE,
+                  identita_id  anagrafiche.identita_digitali.id%TYPE,
+                  serve_invito boolean)  -- un esito calcolato: nessuna colonna
+              LANGUAGE plpgsql
+              VOLATILE
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_chi     text := 'anagrafiche.fn_approva_iscrizione';  -- un nome: nessuna colonna
+                  v_utente  anagrafiche.iscrizioni.esito_da_user_id%TYPE;
+                  -- l'esito della madre: una riga di una funzione, nessuna colonna
+                  v_app     record;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   L'operatore approva la domanda p_iscrizione_id. Rende lo
+                  --   stato della domanda, la credenziale, la veste e se il
+                  --   backend deve mandare l'invito.
+                  --
+                  -- Regole:
+                  --   - livello TUTTO sul cliente (E_PERMESSO_NEGATO);
+                  --   - domanda che non c'e': E_ISCRIZIONE_NON_TROVATA;
+                  --   - chi puo' decidere la domanda lo dice
+                  --     anagrafiche.fn_check_decisione_iscrizione (l'azienda,
+                  --     E_ISCRIZIONE_ALTRA_AZIENDA; lo stato, in anticipo,
+                  --     E_ISCRIZIONE_NON_IN_RICHIESTA): se ne solleva il primo
+                  --     motivo;
+                  --   - domanda non in richiesta: E_ISCRIZIONE_NON_IN_RICHIESTA
+                  --     (dalla madre, sotto il lucchetto della riga: e' il
+                  --     cancello);
+                  --   - una veste revocata tiene: la domanda chiude RIFIUTATA.
+                  -- =========================================================
+                  v_utente := script.fn_utente_di_sessione(v_chi);
+                  PERFORM script.fn_guard_livello(v_utente, 'anagrafiche', 'cliente', 'TUTTO');
+
+                  PERFORM 1
+                     FROM anagrafiche.iscrizioni i
+                    WHERE i.id = p_iscrizione_id;
+
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', v_chi, 'E_ISCRIZIONE_NON_TROVATA',
+                          jsonb_build_object('iscrizione_id', p_iscrizione_id),
+                          NULL::uuid,
+                          COALESCE(p_iscrizione_id::text, ''));
+                  END IF;
+
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'anagrafiche', v_chi,
+                      anagrafiche.fn_check_decisione_iscrizione(p_iscrizione_id),
+                      NULL,
+                      NULL::uuid,
+                      jsonb_build_object('iscrizione_id', p_iscrizione_id));
+
+                  SELECT a.* INTO v_app
+                    FROM anagrafiche.fn_applica_conferma_iscrizione(p_iscrizione_id) a;
+
+                  esito        := v_app.esito;
+                  auth_user_id := v_app.auth_user_id;
+                  identita_id  := v_app.identita_id;
+                  serve_invito := v_app.serve_invito;
+                  RETURN NEXT;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_approva_iscrizione(anagrafiche.iscrizioni.id%TYPE) IS
+                  'Verbo dell''operatore: approva una domanda d''iscrizione in RICHIESTA. Vuole il livello TUTTO sul '
+                  'cliente; una domanda che non c''e'' e'' E_ISCRIZIONE_NON_TROVATA. Chi puo'' decidere la domanda lo dice '
+                  'anagrafiche.fn_check_decisione_iscrizione, di cui solleva il primo motivo: la domanda dev''essere '
+                  'dell''azienda di chi agisce (E_ISCRIZIONE_ALTRA_AZIENDA) e in richiesta '
+                  '(E_ISCRIZIONE_NON_IN_RICHIESTA, che la madre giudica di nuovo sotto il lucchetto della riga). Crea o '
+                  'aggancia come la conferma, con la stessa madre (anagrafiche.fn_applica_conferma_iscrizione): il '
+                  'soggetto da verificare se non c''e'', il cliente sotto l''azienda, la credenziale, la veste CLIENTE. Con '
+                  'una credenziale nuova la veste nasce spenta e serve_invito chiede al backend l''invito che esiste. Non '
+                  'verifica il soggetto. Una veste revocata tiene: la domanda chiude RIFIUTATA. SECURITY DEFINER, '
+                  'search_path fissato.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Il corpo di prima sta nella doc auto-generata del 2026-12-07: si ripristina in avanti.
+              SELECT 1;

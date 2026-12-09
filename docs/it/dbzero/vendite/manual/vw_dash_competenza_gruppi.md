@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_dash_competenza_gruppi`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 9 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -17,6 +17,9 @@
 > * [vendite.fn_build_gruppo_fatturabile_key](/dbzero/vendite/funzioni/fn_build_gruppo_fatturabile_key) — la forma della chiave di gruppo
 > * [vendite.fn_get_sorgente_documento_ref](/dbzero/vendite/funzioni/fn_get_sorgente_documento_ref) — **da qui** vengono `riferimento` e `documento_id`
 > * [script.fn_sorgente_documento_da_chiave](/dbzero/script/funzioni/fn_sorgente_documento_da_chiave) — il ponte delle chiavi in testo, su cui quella è scritta
+> * [anagrafiche.fn_soggetto_da_verificare_del_billing_account_visibile](/dbzero/anagrafiche/funzioni/fn_soggetto_da_verificare_del_billing_account_visibile) — il soggetto da verificare del conto di fatturazione: il nucleo INVOKER della regola, che la vista chiama
+> * [anagrafiche.fn_soggetto_da_verificare_del_billing_account](/dbzero/anagrafiche/funzioni/fn_soggetto_da_verificare_del_billing_account) — la porta DEFINER della stessa regola, quella del cancello
+> * [script.fn_check_fattura_emettibile](/dbzero/script/manual/fn_check_fattura_emettibile) — il cancello della fattura, che il motivo `SOGGETTO_DA_VERIFICARE` annuncia
 >
 > Guide:
 >
@@ -157,6 +160,53 @@ produce per un documento che esiste.
 
 ---
 
+### Perché un gruppo non si emette adesso: `emissione_blocco_*`
+
+Su un gruppo `DA_EMETTERE` la riga dice se qualcosa lo ferma **prima** che il giro ci provi. I
+motivi sono due, e la coppia `emissione_blocco_reason` / `emissione_blocco_reason_key` ne porta uno:
+
+| Motivo | Quando | Il bersaglio |
+| --- | --- | --- |
+| `TRATTENUTO_DA_LOTTO` | un lotto ancora in gioco tiene il documento | `emissione_blocco_lotto_id`, `emissione_blocco_lotto_codice` |
+| `SOGGETTO_DA_VERIFICARE` | il cliente del **conto di fatturazione** è da verificare: il cancello della fattura la fermerebbe entrando in EMESSA | `emissione_blocco_soggetto_id`, la scheda dove sta «Verifica» |
+
+⭐ **La regola del soggetto non si ricopia.** La vista chiama
+`anagrafiche.fn_soggetto_da_verificare_del_billing_account_visibile`, il nucleo della regola del
+cancello (`script.fn_check_fattura_emettibile`), sul conto che avrà la fattura: `ba_fatturazione_id`,
+il padre del conto della riga quando c'è, come lo risolve `vendite.fn_resolve_registro_documento` per
+la chiave della fattura. Un avviso letto su un altro conto sarebbe una seconda regola.
+
+**Il nucleo, non la porta.** La regola ha un corpo solo e due ingressi. Il cancello entra dalla
+porta, `anagrafiche.fn_soggetto_da_verificare_del_billing_account`, che è `SECURITY DEFINER` e vede
+ogni conto. La vista chiama il nucleo, che è `SECURITY INVOKER` e legge con i diritti di chi legge:
+una funzione DEFINER sul cammino della vista spegnerebbe la catena della RLS, e il presidio
+`rls/test-rls-viste-security-invoker` la ferma.
+
+**Il perimetro non toglie niente.** Il nucleo legge i billing account con la RLS di chi guarda, ma
+chi vede una riga vede anche il suo billing account di fatturazione. L'azienda della commessa, su cui
+la vista filtra, è quella del suo billing account (`vendite.trgfn_commesse_guard_emittente_ba`), e
+padre e figlio stanno nella stessa azienda (`anagrafiche.fn_guard_albero_ba_emittente`). Sulle righe
+del cruscotto il nucleo dice quello che direbbe il cancello.
+
+**Con tutti e due vince `TRATTENUTO_DA_LOTTO`**: finché il lotto trattiene il documento la prima
+cosa da fare è liberarlo, e dopo il motivo del soggetto compare da sé. Il bersaglio del soggetto si
+scrive **comunque**, così chi guarda la riga sa anche dell'altro.
+
+**Solo in `DA_EMETTERE`.** Un gruppo da approvare non è ancora emissione; uno già emesso ha la
+fattura nel lotto, e lo step dice il suo errore. Fuori da `DA_EMETTERE` le colonne sono vuote.
+
+⚠️ **L'avviso protegge la scelta a mano, non il giro di massa.** Il giro di massa prende ogni gruppo
+emettibile, e la fattura di un soggetto da verificare si ferma allo step col suo codice: l'operatore
+verifica il soggetto, oppure toglie la fattura dal lotto, e rilancia.
+
+ℹ️ **La riga senza IVA non si annuncia qui**: il suo motivo sta sulle righe della fattura, che prima
+del giro non esistono.
+
+Il presidio: `db/pgtap/vendite/test-vw-dash-competenza-gruppi-soggetto-da-verificare-v1.sql`; il
+trattenuto, i casi 15-bis … 15-septies di `test-vw-dash-competenza-v1.sql`.
+
+---
+
 ### ⚠️ `security_invoker=on` va ri-specificato
 
 La reloption **non compare** in `pg_get_viewdef` e PostgreSQL la **azzera** a
@@ -241,6 +291,8 @@ passerebbe a vuoto sempre.
   tipi `*_RIGA` escono dal catalogo dei tipi (brief-db-sorgente-documento-e-riga).
 * 2026-11-07 — la base porta l'uid del documento in testo dal `segment_key`; il tipo `ATTIVITA` esce
   dal catalogo dei tipi.
+* 2026-12-08 — il secondo motivo del blocco, `SOGGETTO_DA_VERIFICARE`, col bersaglio
+  `emissione_blocco_soggetto_id` (brief-db-accessi-area-clienti, R-F-2).
 
 ---
 

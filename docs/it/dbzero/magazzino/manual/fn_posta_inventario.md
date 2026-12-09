@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `magazzino.fn_posta_inventario`
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -15,7 +15,7 @@
 > * [magazzino.fn_scrivi_movimento](/dbzero/magazzino/funzioni/fn_scrivi_movimento) — la primitiva che chiama per riga
 > * [script.fn_check_documento_interno_registrabile](/dbzero/script/funzioni/fn_check_documento_interno_registrabile) — le condizioni per registrare
 > * [script.fn_sorgente_provenienza](/dbzero/script/funzioni/fn_sorgente_provenienza) — la sorgente da scrivere sui movimenti
-> * [magazzino.trgfn_documento_interno_guard_transizione](/dbzero/magazzino/funzioni/trgfn_documento_interno_guard_transizione) — la porta `POSTED`
+> * [magazzino.trgfn_documento_interno_guard_stato_strada](/dbzero/magazzino/funzioni/trgfn_documento_interno_guard_stato_strada) — la porta `POSTED`
 >
 > Guide:
 >
@@ -76,7 +76,7 @@ divergere, perché vengono dalla stessa sede.
 
 Un inventario va a `POSTED` **solo** da qui: la funzione si firma con un'impostazione di
 sessione valida per la sola transazione (`zeroerp.magazzino_posting_inventario`, che porta
-l'id del documento). Il [guard di famiglia](/dbzero/magazzino/funzioni/trgfn_documento_interno_guard_transizione)
+l'id del documento). Il [guard di famiglia della strada](/dbzero/magazzino/funzioni/trgfn_documento_interno_guard_stato_strada)
 la pretende per ammettere lo stato, e le righe in `CONFIRM` la accettano per lasciar scrivere
 `qta_sistema`. Un aggiornamento diretto a `POSTED` è rifiutato.
 

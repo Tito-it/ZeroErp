@@ -1,0 +1,107 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE NATURE CHE UN RUOLO AMMETTE OGGI: LA MATRICE IN UN POSTO SOLO
+#   anagrafiche.fn_nature_ammesse_per_ruolo(tipo ruolo, oggi)
+#     -> (tipo_soggetto_id, ammessa, vincolato), una riga per macro-tipologia
+#   Brief: brief-db-accessi-area-clienti §5.15.16 (R-A-2, Q-A2-a)
+#
+# -- PERCHE' -----------------------------------------------------------------------
+#   La matrice config.tipi_ruoli_nature_ammesse la legge oggi il solo corpo del
+#   guard anagrafiche.trgfn_soggetti_ruoli_guard_natura_ammessa. Due lettori in
+#   piu' fanno la stessa domanda: la domanda d'iscrizione (la natura dichiarata,
+#   per il ruolo cliente, -84) e il config-resolver del backend, che propone le
+#   nature con una query sua. Quella query intendeva «matrice assente» come
+#   «nessuna riga attiva e valida oggi», il guard come «nessuna riga»: col ruolo
+#   che ha tutte le righe spente o scadute il modulo proponeva ogni natura e il
+#   guard le rifiutava tutte. Vale il guard, perche' lo dice la guida
+#   soggetti-e-ruoli-anagrafici («basta una riga, anche spenta, perche' il ruolo
+#   sia vincolato»). Regola del 2: si estrae, e il guard la legge nello stesso
+#   giro (-83).
+#
+# -- LA FORMA ------------------------------------------------------------------------
+#   Un elenco, non un booleano: il backend propone le nature, e gli serve la
+#   lista. Una riga per ogni macro-tipologia di config.tipi_soggetto:
+#   * vincolato: il ruolo ha almeno una riga di matrice, in qualunque stato.
+#     Uguale su ogni riga. Serve al guard per il soggetto senza natura
+#     (E_RUOLO_NATURA_TIPO_DET_NULL), che si rifiuta solo se il ruolo e'
+#     vincolato: dall'elenco delle ammesse non si ricava, perche' un ruolo
+#     vincolato che ammette tutte le nature ha lo stesso elenco di uno libero;
+#   * ammessa: il ruolo e' libero, oppure c'e' una riga per la coppia attiva e
+#     valida il giorno passato.
+#   Senza macro-tipologie le righe sono zero, e il ruolo non e' vincolato: una
+#   riga di matrice nomina una macro-tipologia (FK), quindi un ruolo vincolato
+#   ha sempre almeno una riga qui. Tipo di ruolo NULL o senza righe: libero,
+#   come anagrafiche.fn_tipo_indirizzo_ammesso_per_ruolo, la gemella del layer
+#   indirizzi. Il giorno lo passa il chiamante (il guard e il verbo usano
+#   script.fn_data_operativa()).
+#   BEGIN ATOMIC (linee-guida-sql §5c): COMMENT in un secondo sql:. STABLE,
+#   INVOKER: legge due tabelle di config, senza policy. L'EXECUTE a zeroerp_app
+#   lo da' il loop dei grant di 90_end.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261208-82-create-fn-nature-ammesse-per-ruolo-mctit.yaml
+
+  - changeSet:
+      id: 20261208-82-create-fn-nature-ammesse-per-ruolo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Le nature (macro-tipologie) che un tipo di ruolo ammette il giorno passato, con «matrice
+        assente = libero»: sede unica della lettura di config.tipi_ruoli_nature_ammesse.
+        Brief: brief-db-accessi-area-clienti §5.15.16 (R-A-2).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_nature_ammesse_per_ruolo(
+                  p_tipo_ruolo_id config.tipi_ruoli_nature_ammesse.tipo_ruolo_id%TYPE,
+                  p_oggi          config.tipi_ruoli_nature_ammesse.valido_dal%TYPE)
+              RETURNS TABLE(
+                  tipo_soggetto_id config.tipi_soggetto.id%TYPE,
+                  ammessa          boolean,   -- un giudizio sulla coppia: nessuna colonna
+                  vincolato        boolean)   -- un giudizio sul ruolo: nessuna colonna
+              LANGUAGE sql
+              STABLE
+              BEGIN ATOMIC
+                  SELECT ts.id,
+                         NOT r.vincolato
+                         OR EXISTS (
+                                SELECT 1
+                                  FROM config.tipi_ruoli_nature_ammesse m
+                                 WHERE m.tipo_ruolo_id    = p_tipo_ruolo_id
+                                   AND m.tipo_soggetto_id = ts.id
+                                   AND m.attivo
+                                   AND (m.valido_dal IS NULL OR m.valido_dal <= p_oggi)
+                                   AND (m.valido_al  IS NULL OR m.valido_al  >= p_oggi)),
+                         r.vincolato
+                    FROM config.tipi_soggetto ts
+                   CROSS JOIN (
+                         SELECT EXISTS (
+                                    SELECT 1
+                                      FROM config.tipi_ruoli_nature_ammesse m
+                                     WHERE m.tipo_ruolo_id = p_tipo_ruolo_id) AS vincolato) r
+                   ORDER BY ts.id;
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION anagrafiche.fn_nature_ammesse_per_ruolo(
+                  config.tipi_ruoli_nature_ammesse.tipo_ruolo_id%TYPE,
+                  config.tipi_ruoli_nature_ammesse.valido_dal%TYPE)
+              IS 'Le nature (macro-tipologie di config.tipi_soggetto) che il tipo di ruolo ammette il giorno passato, secondo config.tipi_ruoli_nature_ammesse: una riga per ogni macro-tipologia. vincolato dice se il ruolo ha almeno una riga di matrice, in qualunque stato: basta una riga, anche spenta o scaduta, perche'' il ruolo sia vincolato. ammessa e'' vera se il ruolo non e'' vincolato, altrimenti solo se c''e'' una riga per la coppia attiva e valida il giorno passato. Tipo di ruolo NULL o senza righe: libero, ogni natura ammessa. Il giorno lo passa il chiamante. Sede unica della lettura della matrice: la leggono il guard anagrafiche.trgfn_soggetti_ruoli_guard_natura_ammessa (il ruolo che nasce), il verbo anagrafiche.fn_registra_iscrizione (la natura dichiarata, per il ruolo cliente) e il backend, per le nature che propone. Gemella di anagrafiche.fn_tipo_indirizzo_ammesso_per_ruolo, che giudica la matrice dei tipi di indirizzo.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            sql: DROP FUNCTION IF EXISTS anagrafiche.fn_nature_ammesse_per_ruolo(integer, date);

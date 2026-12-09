@@ -1,67 +1,71 @@
-##  📘 Documentazione Concettuale – Funzione `script.fn_valida_codice_fiscale(cf TEXT)`
+## 📘 Documentazione Concettuale – Funzione `script.fn_valida_codice_fiscale(cf TEXT)`
 
+> **Ultimo aggiornamento**: 9 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-Approfondimento Tabelle:   
+> Approfondimento tabelle:
 >
-[anagrafiche.soggetti](/dbzero/anagrafiche/tabelle/soggetti)      
+> * [anagrafiche.soggetti](/dbzero/anagrafiche/tabelle/soggetti) — il codice fiscale della persona
 >
-Approfondimento funzioni :    
+> Approfondimento funzioni:
 >
-[script.fn_valida_partita_iva](/dbzero/script/funzioni/fn_valida_partita_iva)    
-> [anagrafiche.trgfn_soggetti_valida_cf_piva_dispatch](/dbzero/anagrafiche/funzioni/trgfn_soggetti_valida_cf_piva_dispatch)    
+> * [script.fn_codice_fiscale_controllo](/dbzero/script/funzioni/fn_codice_fiscale_controllo) — il carattere di controllo, la sede unica dell'algoritmo
+> * [script.fn_check_codice_fiscale_coerente](/dbzero/script/funzioni/fn_check_codice_fiscale_coerente) — la coerenza del codice coi dati della persona
+> * [script.fn_validate_cf_piva_it](/dbzero/script/funzioni/fn_validate_cf_piva_it) — la validazione di codice fiscale e partita IVA italiani
+> * [script.fn_valida_partita_iva](/dbzero/script/funzioni/fn_valida_partita_iva) — la gemella per la partita IVA
+> * [anagrafiche.trgfn_soggetti_valida_cf_piva_dispatch](/dbzero/anagrafiche/funzioni/trgfn_soggetti_valida_cf_piva_dispatch) — il trigger che valida il soggetto
+>
+> Guide:
+>
+> * [Soggetti e ruoli anagrafici](/guide/soggetti-e-ruoli-anagrafici) — il codice fiscale della persona e il codice proposto
+
 ---
+
 ### 🎯 Scopo Principale
-* **Validazione formale** del Codice Fiscale (CF) calcolando e confrontando il carattere di controllo.
-* **Supporto omocodici**, garantendo validità anche per CF derivati con omolettere.
-* **Delegare al backend** i controlli di congruenza con data di nascita, sesso e luogo di nascita per mantenere flessibilità applicativa.
+
+Risponde a una domanda: **il codice fiscale italiano è formalmente valido?** Rende `true` o `false`,
+mai un errore.
 
 ---
 
-### Parametri di Input
+### Logica Operativa
 
-| Nome | Tipo   | Descrizione                                             |
-| ---- | ------ | ------------------------------------------------------- |
-| `cf` | `TEXT` | Codice Fiscale da validare (16 caratteri alfanumerici). |
+1. **La forma.** Sedici caratteri, solo lettere `A-Z` o cifre `0-9`; le minuscole sono ammesse e si
+   confrontano in maiuscolo. Un codice `NULL` o di un'altra forma: `false`.
+2. **Il carattere di controllo.** Il sedicesimo carattere dev'essere quello che
+   [`script.fn_codice_fiscale_controllo`](/dbzero/script/funzioni/fn_codice_fiscale_controllo) calcola dai
+   primi quindici.
 
----
-
-### Flusso Operativo
-
-1. **Verifica preliminare**
-
-   * `cf` non `NULL`, lunghezza = 16, e solo caratteri `A-Z` o `0-9`.
-   * Se fallisce, ritorna `FALSE`.
-2. **Calcolo somma parziale**
-
-   * Ciclo su posizioni 1..15:
-
-     * **Posizioni dispari**: mappatura “strana” per numeri e lettere.
-     * **Posizioni pari**: numeri trasformati in valore numerico, lettere `A→0`, …, `Z→25`.
-   * Accumula i valori in `somma`.
-3. **Determinazione carattere di controllo**
-
-   * `check_char := CHR(65 + (somma % 26))`.
-4. **Confronto finale**
-
-   * Ritorna `TRUE` se `check_char` = sedicesimo carattere di `cf`, altrimenti `FALSE`.
+Vale anche per un codice **omocodico**, in cui alcune cifre sono scritte come lettere per distinguere
+due persone con gli stessi dati.
 
 ---
 
-### Limiti e Scelte di Design
+### Che cosa non fa
 
-* **Solo Check Digit**: non verifica congruenza con data di nascita, sesso, luogo di nascita.
-* **Omocodici**: supporta CF omocodici (stessa data, sesso, luogo, nome e cognome).
-* **Layer Applicativo**: controlli avanzati demandati a backend (es. Django/FastAPI) o servizi esterni per facilitare aggiornamenti e regole di business.
-
----
-
-### Vantaggi Operativi
-
-* **Efficienza**: logica SQL compatta e `IMMUTABLE`, ottimizzata per database-level validation.
-* **Affidabilità**: garantisce uniformità del controllo formale in tutta l’applicazione.
-* **Manutenibilità**: separazione netta tra validazione formale al DB e logica di business nel backend.
+* **Non calcola il carattere di controllo da sé**: lo chiede alla funzione che ne è la sede unica, la stessa
+  che usano il calcolo del codice proposto (`script.fn_codice_fiscale_calcolato`) e la fixture dei pgTAP
+  (`dbops.fn_pgtap_cf_libero`).
+* **Non giudica la coerenza coi dati della persona** (cognome, nome, data e comune di nascita, sesso): la
+  giudica [`script.fn_check_codice_fiscale_coerente`](/dbzero/script/funzioni/fn_check_codice_fiscale_coerente).
 
 ---
 
-> **“Una validazione del CF snella e centralizzata al DB accelera i controlli di input, lasciando al backend la gestione delle regole di contesto e di business.”**
+### Test
+
+* `db/pgtap/script/test-codice-fiscale-calcolato-v1.sql` — il carattere di controllo, anche su un corpo
+  omocodico, e la validazione dei codici calcolati.
+* `db/pgtap/anagrafiche/test-soggetti-cf-coerente-v1.sql` — la volatilità delle funzioni del codice fiscale.
+
+---
+
+### Note di migrazione
+
+* 2026-12-09 — il carattere di controllo si calcola in `script.fn_codice_fiscale_controllo`
+  (`20261208-66`, `-67`); la firma porta il `%TYPE` di `anagrafiche.soggetti.codice_fiscale`. Stesso esito
+  di prima.
+
+---
+
+{% include-markdown "signature-core.md" %}

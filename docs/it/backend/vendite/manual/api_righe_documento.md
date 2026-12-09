@@ -16,11 +16,11 @@ Design-of-record:
 
 | Documento | Base path | Lista a catalogo | Sorgente | Ordine del documento |
 |---|---|---|---|---|
-| Preventivo | `/api/v1/vendite/preventivi/<id>/righe/lista/` | `vendite.preventivo_righe` | `vw_preventivi_righe_dettaglio` | `ordine` |
-| Ordine | `/api/v1/vendite/ordini/<id>/righe/lista/` | `vendite.ordine_righe` | `vw_ordini_righe_dettaglio` | `riga_nr` |
-| DDT | `/api/v1/vendite/ddt/<id>/righe/lista/` | `vendite.ddt_righe` | `vw_ddt_righe_dettaglio` | `riga_nr` |
+| Preventivo | `/api/v1/vendite/preventivi/<id>/righe/lista/` | `vendite.preventivo_righe` | `vw_preventivi_righe_dettaglio` | `sezione_documento, riga_nr` (dal 2026-12-09, `20261208-76`: gli oneri dopo gli articoli; prima `riga_nr`) |
+| Ordine | `/api/v1/vendite/ordini/<id>/righe/lista/` | `vendite.ordine_righe` | `vw_ordini_righe_dettaglio` | `sezione_documento, riga_nr` |
+| DDT | `/api/v1/vendite/ddt/<id>/righe/lista/` | `vendite.ddt_righe` | `vw_ddt_righe_dettaglio` | `sezione_documento, riga_nr` |
 | Reso | `/api/v1/vendite/resi/<id>/righe/lista/` | `vendite.reso_righe` | `vw_resi_righe_dettaglio` | `riga_nr` |
-| Fattura (sola lettura) | `/api/v1/vendite/fatture/<id>/righe/lista/` | `vendite.fattura_righe` | `vw_fattura_righe_lista` | `ordinamento, riga_nr` |
+| Fattura (sola lettura) | `/api/v1/vendite/fatture/<id>/righe/lista/` | `vendite.fattura_righe` | `vw_fattura_righe_lista` | `sezione_documento, ordinamento, riga_nr` |
 | Contratto | `/api/v1/vendite/contratti/<id>/righe/lista/` | `vendite.contratto_righe` | funzione `fn_contratto_righe_preview` | `articolo_codice` |
 | Offerta | `/api/v1/vendite/offerte/<id>/righe/lista/` | `vendite.offerta_righe` | funzione `fn_offerta_righe_preview` | `articolo_codice` |
 
@@ -113,6 +113,53 @@ ed export dal factory, permesso `("vendite", "offerta_commerciale")`.
   fuori whitelist è un **400** `E_VALIDATION_INPUT` (dal 2026-10-20). Senza `order_dir`
   la colonna chiesta va in crescente; il default della lista resta il suo;
 - `limit` / `offset` — pagina (tetto `MAX_LIMIT` di `apps.core.api.constants`).
+
+## Spostare una riga (2026-12-09)
+
+Sui quattro documenti con una tabella di righe la riga si sposta di un posto,
+su o giù, con un verbo solo, che chiama
+`vendite.fn_documento_riga_scambia(documento, riga, direzione)`: la riga si
+scambia con la **vicina della sua sezione** (gli articoli, poi gli oneri), e la
+vicina la sceglie il database. Dal 2026-12-09 sera (D-SP-1 (a)); prima il corpo
+portava la posizione e il verbo era `vendite.fn_documento_riga_sposta`, in
+ritiro.
+
+| Documento | Metodo / Path |
+|---|---|
+| Preventivo | `POST /api/v1/vendite/preventivi/<id>/righe/<riga_id>/posizione/` |
+| Ordine | `POST /api/v1/vendite/ordini/<id>/righe/<riga_id>/posizione/` |
+| DDT | `POST /api/v1/vendite/ddt/<id>/righe/<riga_id>/posizione/` |
+| Reso | `POST /api/v1/vendite/resi/<id>/righe/<riga_id>/posizione/` |
+
+- **Corpo**: `{"direzione": "SU" | "GIU"}`, e nient'altro (maiuscole e spazi
+  si normalizzano). Una chiave in più (anche la vecchia `posizione`), una
+  direzione mancante o fuori elenco sono un **400** del codice di validazione
+  del documento (`E_PREV_VALIDAZIONE`, `E_ORD_VALIDAZIONE`,
+  `E_DDT_VALIDAZIONE`, `E_RESO_VALIDAZIONE`), con `field: direzione`;
+- **Risposta**: `{"data": {"riga_id", "posizione"}}`, dove `posizione` è il
+  `riga_nr` **finale** della riga, restituito dal database. Si scambiano i due
+  numeri: le altre righe non si muovono e i buchi della numerazione restano;
+- **Header** `Idempotency-Key` come ogni `POST` (`handle_post_json`);
+- **Errori**: documento inesistente o fuori perimetro → 404 del documento; riga
+  di un altro documento → 404 (`E_PREV_RIGA_NOT_FOUND` sul preventivo; sugli
+  altri tre il codice del documento, `E_ORD_NOT_FOUND`, `E_DDT_NOT_FOUND`,
+  `E_RESO_NOT_FOUND`, come in ogni scrittura di riga);
+  prima riga della sezione verso l'alto, o ultima verso il basso → 409
+  `E_RIGA_SPOSTAMENTO_AL_BORDO` (a video la freccia è già spenta: arriva quando
+  il documento è cambiato fra la lettura e il gesto); documento non più in
+  bozza → 409 `E_RIGA_DOC_NON_BOZZA`. La colonna `riga_nr` non si scrive
+  direttamente (`E_RIGA_POSIZIONE_SOLO_DAL_DATABASE`): si sposta la riga.
+- **Le frecce a video**: accese o spente dalle colonne `sale_blocco_reason(_key)`
+  e `scende_blocco_reason(_key)` della vista di dettaglio (arrivano nella
+  lista delle righe), che il registro `config.azioni_riga` nomina per i codici
+  `SALI_RIGA_*` / `SCENDI_RIGA_*`.
+
+Backend: `RigheDocumentoRepositoryMixin.scambia_riga` (la sorgente nel
+`_righe_sorgente` del repository), il service condiviso
+`apps/vendite/services/_riga_posizione.py` richiamato da `sposta_riga` dei
+quattro service dopo i controlli «la testata, poi la riga del documento», e le
+view dal factory `build_riga_posizione_view`
+(`apps/vendite/api/_riga_posizione_views.py`), col permesso del documento.
 
 ## ⭐ Perché `…/righe/lista/` e non `…/righe/`
 

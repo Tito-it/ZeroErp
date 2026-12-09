@@ -16,9 +16,11 @@
 #    capability (D-3), il rifiuto vero dal lock delle righe (409). Un
 #    `richiedi_righe_in_bozza` qui sarebbe sbagliato, non solo ridondante:
 #    la data confermata si scrive anche fuori bozza.
-# ⚠️ Le righe gia' spedite si SALTANO e si contano (BF-1): non fanno fallire
-#    il gesto. Ogni altro rifiuto del DB (stato, approvazione prezzo in
-#    attesa sul preventivo, BF-2) lo fa fallire per intero: e' un UPDATE solo.
+# ⚠️ Le righe con un motivo DELLA RIGA dichiarato dal repository (la gia'
+#    spedita, BF-1; la data ferma dal lucchetto su quella riga) si SALTANO e
+#    si contano per motivo: non fanno fallire il gesto, e il messaggio dice
+#    perche'. Ogni altro rifiuto del DB (stato, approvazione prezzo in attesa
+#    sul preventivo, BF-2) lo fa fallire per intero: e' un UPDATE solo.
 
 from typing import Any
 
@@ -38,7 +40,8 @@ CHIAVI_DATE_CONSEGNA: frozenset[str] = frozenset({"colonna", "data", "modalita",
 #        righe del documento. Il chiamante ha gia' letto la testata («leggi
 #        prima la testata»: fuori perimetro e' un 404) e passa il SUO
 #        codice di validazione, cosi' l'errore porta il codice del dominio.
-# Ritorna: colonna, data, modalita', `aggiornate`, `saltate_spedite`, `anteprima`.
+# Ritorna: colonna, data, modalita', `aggiornate`, `saltate_per_motivo`
+#          (`{reason: n}`, solo i motivi con righe), `anteprima`.
 def aggiorna_date_consegna_righe(
     repo: RigheDocumentoRepositoryMixin,
     documento_id: int,
@@ -83,5 +86,5 @@ def aggiorna_date_consegna_righe(
         "modalita": modalita,
         "anteprima": anteprima,
         "aggiornate": esito["aggiornate"],
-        "saltate_spedite": esito["saltate"],
+        "saltate_per_motivo": esito["saltate_per_motivo"],
     }

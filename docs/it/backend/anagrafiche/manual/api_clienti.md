@@ -44,6 +44,7 @@ via `parse_list_params`.
 | `search` | str | Ricerca libera sulle colonne che il catalogo della lista `anagrafiche.clienti` accende per l'operatore (le decide il catalogo, non il codice: `ricerca_full` nella configurazione della lista). Sotto 3 caratteri non filtra (nessun 400). Vale anche per l'export |
 | `utility_id` | int | Filtra per utility |
 | `stato_cliente_id` | int | Filtra per stato cliente |
+| `da_verificare` | bool | `true` / `false`: i clienti il cui soggetto, nato da un'iscrizione, è (o non è) ancora da verificare. Assente = tutti. Anche ordinabile (`order_by=da_verificare`) e nell'export (dal 2026-12-08, R-B7-1 del brief-db-accessi-area-clienti) |
 | `limit`/`offset`/`order_by`/`order_dir` | — | Paginazione/ordinamento standard |
 
 **Scope emittente (RLS).** La lista restituisce solo i clienti i cui BA appartengono agli

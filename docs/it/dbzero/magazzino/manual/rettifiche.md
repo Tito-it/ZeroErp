@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `magazzino.rettifiche`
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -89,7 +89,8 @@ degli stati è la stessa degli inventari
 ([fn_documento_interno_transizioni](/dbzero/magazzino/funzioni/fn_documento_interno_transizioni)),
 compreso il ritorno da `CONFIRM` a `DRAFT`; la porta `POSTED` la apre solo l'operazione, dentro
 il verbo, e il `DELETE` è ammesso solo in `DRAFT`
-([trgfn_documento_interno_guard_transizione](/dbzero/magazzino/funzioni/trgfn_documento_interno_guard_transizione)).
+([trgfn_documento_interno_guard_stato_strada](/dbzero/magazzino/funzioni/trgfn_documento_interno_guard_stato_strada), che parla prima della
+matrice).
 `POSTED` è definitivo: una rettifica registrata non si storna, e un errore si corregge con una
 rettifica nuova, di segno opposto.
 

@@ -1,0 +1,119 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_iscrizione_parametri — i parametri dell'iscrizione da se'
+#   Brief: brief-db-accessi-area-clienti §5.15.14 (lotto L8), D-IC-3, Q-L8-2, Q-L8-4 (Tid, 2026-12-06).
+#
+# ── CHE COSA ─────────────────────────────────────────────────────
+#   I quattro parametri di config.parameters (80_data/sql/config/parameters.csv,
+#   id 66 … 69): il freno (domande, durata, finestra) e la durata del link di
+#   conferma. Gemella di script.fn_login_parametri: fail-loud dalla regola unica
+#   script.fn_intero_positivo_da_testo (assente, vuoto o non intero positivo:
+#   E_CONFIG_MANCANTE), mai un valore di ripiego. Parametri suoi e non quelli
+#   del login: il login conta fallimenti, l'iscrizione conta domande (D-IC-3).
+#
+#   RETURNS TABLE a interi espliciti: sono valori di parametri validati,
+#   nessuna colonna dietro.
+#
+#   Il COMMENT di script.fn_intero_positivo_da_testo elenca i consumatori:
+#   entra questa funzione (testo vivo di dbdev, 2026-12-07, senza le marche di
+#   storia, linee-guida-sql §5d). Il rollback rimette quello di prima.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261206-65-create-fn-iscrizione-parametri-mctit.yaml
+
+  - changeSet:
+      id: 20261206-65-create-fn-iscrizione-parametri
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_iscrizione_parametri: i parametri del freno dell'iscrizione e la durata del link di conferma,
+        letti fail-loud. Brief: brief-db-accessi-area-clienti §5.15.14 (lotto L8).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script'
+                 AND p.proname = 'fn_iscrizione_parametri';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_iscrizione_parametri()
+              RETURNS TABLE (
+                  freno_max_domande     integer,  -- parametro validato: nessuna colonna
+                  freno_blocco_minuti   integer,  -- parametro validato: nessuna colonna
+                  freno_finestra_minuti integer,  -- parametro validato: nessuna colonna
+                  token_ore             integer)  -- parametro validato: nessuna colonna
+              LANGUAGE plpgsql
+              STABLE
+              AS $function$
+              -- Scopo: i parametri dell'iscrizione, dal default nudo di config.parameters.
+              --   Fail-loud: un parametro assente, vuoto o non intero positivo e' una
+              --   installazione rotta (E_CONFIG_MANCANTE, dalla regola unica
+              --   script.fn_intero_positivo_da_testo), mai un valore di ripiego.
+              DECLARE
+                  -- i valori grezzi dei quattro parametri, per codice: un oggetto
+                  -- costruito qui, nessuna colonna
+                  v_valori jsonb;
+              BEGIN
+                  SELECT jsonb_object_agg(p.code, p.default_value)
+                    INTO v_valori
+                    FROM config.parameters p
+                   WHERE p.code IN ('iscrizione_freno_max_domande',
+                                    'iscrizione_freno_blocco_minuti',
+                                    'iscrizione_freno_finestra_minuti',
+                                    'iscrizione_token_ore');
+
+                  -- Un parametro alla volta: il primo sbagliato e' quello che si segnala.
+                  freno_max_domande := script.fn_intero_positivo_da_testo(
+                      v_valori ->> 'iscrizione_freno_max_domande',
+                      'iscrizione_freno_max_domande', 'script.fn_iscrizione_parametri');
+                  freno_blocco_minuti := script.fn_intero_positivo_da_testo(
+                      v_valori ->> 'iscrizione_freno_blocco_minuti',
+                      'iscrizione_freno_blocco_minuti', 'script.fn_iscrizione_parametri');
+                  freno_finestra_minuti := script.fn_intero_positivo_da_testo(
+                      v_valori ->> 'iscrizione_freno_finestra_minuti',
+                      'iscrizione_freno_finestra_minuti', 'script.fn_iscrizione_parametri');
+                  token_ore := script.fn_intero_positivo_da_testo(
+                      v_valori ->> 'iscrizione_token_ore',
+                      'iscrizione_token_ore', 'script.fn_iscrizione_parametri');
+                  RETURN NEXT;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_iscrizione_parametri() IS
+                  'I parametri dell''iscrizione da se'', dal default di config.parameters: le domande ammesse da una '
+                  'provenienza dentro la finestra (iscrizione_freno_max_domande), la durata del freno '
+                  '(iscrizione_freno_blocco_minuti), la finestra (iscrizione_freno_finestra_minuti) e le ore di '
+                  'validita'' del link di conferma (iscrizione_token_ore). Fail-loud: un parametro assente, vuoto o '
+                  'non intero positivo e'' E_CONFIG_MANCANTE (script.fn_intero_positivo_da_testo). Parametri suoi e '
+                  'non quelli del login: il login conta fallimenti, l''iscrizione conta domande. La legge '
+                  'anagrafiche.fn_registra_iscrizione.';
+
+              -- La regola «intero positivo» elenca i suoi consumatori: entra il lettore nuovo.
+              COMMENT ON FUNCTION script.fn_intero_positivo_da_testo(config.parameters.default_value%TYPE, config.parameters.code%TYPE, text) IS
+                  'La regola «intero positivo» del valore di un parametro di sistema, letta: restituisce l''intero (da 1 a 999999, senza zeri iniziali, segno, decimali o spazi), oppure solleva E_CONFIG_MANCANTE col nome del parametro (assente, vuoto o forma non ammessa). La forma la dice script.fn_valore_parametro_non_conforme (tipo INTERO_POSITIVO), la stessa che i guard applicano in scrittura. Fail-loud, niente ripiego, niente btrim. Non legge tabelle: il valore lo passa il chiamante, che lo legge dove sta. p_chi: chi la chiama, per il log. Consumatori: dbops.fn_idempotency_soglia_secondi, script.fn_login_parametri, script.fn_iscrizione_parametri, vendite.fn_listini_in_scadenza_senza_successore.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_iscrizione_parametri();
+
+              -- Il COMMENT vivo di prima.
+              COMMENT ON FUNCTION script.fn_intero_positivo_da_testo(text, character varying, text) IS
+                  'La regola «intero positivo» del valore di un parametro di sistema, letta: restituisce l''intero (da 1 a 999999, senza zeri iniziali, segno, decimali o spazi), oppure solleva E_CONFIG_MANCANTE col nome del parametro (assente, vuoto o forma non ammessa). La forma la dice script.fn_valore_parametro_non_conforme (tipo INTERO_POSITIVO, rev 2026-10-31), la stessa che i guard applicano in scrittura. Fail-loud, niente ripiego, niente btrim. Non legge tabelle: il valore lo passa il chiamante, che lo legge dove sta. p_chi: chi la chiama, per il log. Consumatori: dbops.fn_idempotency_soglia_secondi, script.fn_login_parametri, vendite.fn_listini_in_scadenza_senza_successore. Brief: brief-be-verifica-documentazione-api §I.11.0, brief-db-liste-datatable-grezze-secondo-giro (D-5).';

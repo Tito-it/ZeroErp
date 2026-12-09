@@ -13,6 +13,7 @@
 
 import { defaultFiltroDataDaString } from '../../../core/utils/date'
 import { defineStore } from 'pinia'
+import { storeDellaScheda } from '../../../core/stores/storeDellaScheda'
 
 import { useTabEvents } from '../../../core/composables/useTabEvents'
 import { useListaStoreCore } from '../../../core/composables/useListaStoreCore'
@@ -25,6 +26,7 @@ import {
   createRiga,
   deleteDdt,
   deleteRiga,
+  spostaRiga as postSpostaRiga,
   emettiDdt,
   getDdt,
   getRiepilogoIva,
@@ -34,7 +36,12 @@ import {
   updateRiga,
 } from '../api/ddtApi'
 
-export const useDdtStore = defineStore('vendite-ddt', () => {
+// ⭐ UNO STORE PER SCHEDA (2026-12-08, giro 5 di
+//    brief-fe-content-tab-piu-schede-stessa-pagina): due schede della pagina
+//    hanno due liste coi loro filtri. La vista lo chiama `{ diCasa: true }`
+//    (gli ultimi filtri della pagina, D8). ⛔ Fuori da un setup da' errore:
+//    v. `storeDellaScheda`.
+export const useDdtStore = storeDellaScheda('vendite-ddt', (id) => defineStore(id, () => {
   const { emitDataChanged } = useTabEvents()
 
   // Floor temporale di default delle liste: vedi `defaultFiltroDataDaString`
@@ -151,6 +158,14 @@ export const useDdtStore = defineStore('vendite-ddt', () => {
     return res.data.data
   }
 
+  // Scopo: Sposta la riga di un posto, SU o GIU (§7 riga 2 e §14.4 di
+  //        brief-db-righe-documento-posizione-descrizione-note).
+  async function spostaRiga(ddtId, rigaId, direzione) {
+    const res = await postSpostaRiga(ddtId, rigaId, direzione)
+    emitDataChanged(TAB_ENTITIES.DDT, ddtId)
+    return res.data.data
+  }
+
   // La quantita' evasa di una riga legata a un ordine o a un reso (D-2): cambia
   // anche il residuo (e lo stato) dell'ordine e la copertura del reso.
   async function correggiQtaEvasa(ddtId, rigaId, qtaOperativa) {
@@ -172,8 +187,8 @@ export const useDdtStore = defineStore('vendite-ddt', () => {
     // riepilogo IVA
     loadRiepilogoIva,
     // righe
-    addRiga, aggiornaRiga, eliminaRiga, correggiQtaEvasa,
+    addRiga, aggiornaRiga, eliminaRiga, spostaRiga, correggiQtaEvasa,
   }
 }, {
   userScoped: true,
-})
+}))

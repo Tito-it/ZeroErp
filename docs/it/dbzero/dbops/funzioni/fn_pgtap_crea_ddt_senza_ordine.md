@@ -99,10 +99,10 @@ BEGIN
      LIMIT 1;
 
     INSERT INTO vendite.ddt_righe (
-        ddt_id, riga_nr, articolo_id, descrizione,
+        ddt_id, articolo_id, descrizione,
         qta_operativa, quantita, prezzo_unitario, iva_id, meta)
     VALUES (
-        v_ddt, 1, v_articolo, left('Fixture pgTAP: ' || p_etichetta, 150),
+        v_ddt, v_articolo, left('Fixture pgTAP: ' || p_etichetta, 150),
         COALESCE(p_quantita, 10), COALESCE(p_quantita, 10), COALESCE(p_prezzo, 25),
         v_iva_id, jsonb_build_object('test_scope', 'pgtap_' || p_etichetta))
     RETURNING id INTO v_riga;

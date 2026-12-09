@@ -86,6 +86,7 @@ from apps.vendite.services._approvazioni_prezzo_constants import (
     STATO_APPROVAZIONE_REJECTED,
 )
 from apps.core.services.list_helpers import pagina_con_totale
+from apps.vendite.services import _riga_posizione
 
 
 # ── Costanti di validazione ──
@@ -124,7 +125,7 @@ _db_errors = make_db_errors_translator(
 #        `test_whitelist_service_dentro_repository` le confronta con le
 #        colonne che il repository sa scrivere.
 # ⚠️ `utility_id` ed `emittente_fiscale_id` NON ci sono: si scelgono alla
-#    creazione (lock del DB «ferma sempre»), e le rifiuta sul campo
+#    creazione (il lucchetto di colonna del DB), e le rifiuta sul campo
 #    `rifiuta_colonne_ferme`. `iva_id` nemmeno (`I6`,
 #    2026-08-31: l'aliquota la decide il risolutore). `quantita` e' derivata
 #    dal trigger: la sorgente e' `qta_operativa`.
@@ -137,7 +138,7 @@ UPDATE_KEYS_PREVENTIVO: frozenset[str] = frozenset({
 UPDATE_KEYS_RIGA: frozenset[str] = frozenset({
     "descrizione", "qta_operativa", "uom_operativa_id",
     "factor_to_base", "prezzo_unitario", "sconto_percentuale",
-    "ordine", "meta",
+    "meta",
 })
 # Il contratto della CREAZIONE (testata e riga): le chiavi che `crea_preventivo`
 # e `gestisci_riga` leggono, ne' una di piu' ne' una di meno — e una chiave fuori
@@ -156,7 +157,7 @@ CREATE_KEYS_PREVENTIVO: frozenset[str] = frozenset({
 })
 CREATE_KEYS_RIGA: frozenset[str] = frozenset({
     "articolo_id", "descrizione", "qta_operativa", "uom_operativa_id",
-    "factor_to_base", "prezzo_unitario", "sconto_percentuale", "ordine", "meta",
+    "factor_to_base", "prezzo_unitario", "sconto_percentuale", "meta",
     "data_consegna_richiesta_cliente", "richiesta_approvazione",
     "componenti_overrides", "componenti_attivazioni", CHIAVE_PROVENIENZA_DICHIARATA,
 })
@@ -586,7 +587,9 @@ def elimina_preventivo(preventivo_id: int) -> dict[str, Any]:
 #
 # Quali colonne si cambiano in quale stato lo dice il DB, colonna per colonna:
 # il lock di testata `vendite.trgfn_doc_testata_lock_fuori_bozza` (in bozza
-# tutto; emesso e accettato le note e la competenza, D-9; chiuso niente). Fino
+# tutto; emesso e accettato le note e la competenza, D-9; chiuso niente);
+# quelle ferme in ogni stato (`numero`, `utility_id`, `emittente_fiscale_id`)
+# il lucchetto di colonna, dal 2026-12-06. Fino
 # al 2026-10-10 qui c'era un «solo in DRAFT» che ne era la seconda copia
 # (brief-db-testata-dopo-emissione, D-0 e R-BE-2): il 409 del lock passa com'e'.
 def aggiorna_preventivo(preventivo_id: int, payload: dict[str, Any]) -> dict[str, Any]:
@@ -1115,7 +1118,6 @@ def gestisci_riga(
         prezzo_unitario=prezzo_finale,
         sconto_percentuale=payload.get("sconto_percentuale"),
         iva_id=iva_id_riga,
-        ordine=payload.get("ordine"),
         meta=merged_meta or None,
         stato_approvazione_prezzo=stato_approvazione,
         pratica_approvazione_prezzo_id=pratica_id_l3,
@@ -2222,3 +2224,26 @@ def genera_pratica(
     }
 
 
+# ══════════════════════════════════════════════════════════
+#  SPOSTAMENTO DI UNA RIGA
+# ══════════════════════════════════════════════════════════
+
+
+# Scopo: Sposta una riga del preventivo di un posto nel verso del corpo
+#        (`direzione`, SU o GIU) e restituisce `{riga_id, posizione}` con la posizione finale. La testata
+#        e la riga DEL documento si verificano qui (il verbo riceve la sola
+#        riga); il resto (permesso, bozza, bordo della sezione) e' del verbo del DB,
+#        dietro il gesto comune `_riga_posizione.sposta_riga`.
+def sposta_riga(preventivo_id: int, riga_id: int, payload: dict[str, Any]) -> dict[str, int]:
+    fn = f"{_FN}.sposta_riga"
+    repo = PreventiviRepository()
+    _get_testata_or_raise(repo, preventivo_id, op="sposta_riga")
+    riga_del_padre_o_not_found(
+        repo.get_riga, riga_id, padre_id=preventivo_id, chiave_padre="preventivo_id",
+        code="E_PREV_RIGA_NOT_FOUND", message="Riga preventivo non trovata.",
+        function_name=fn,
+    )
+    return _riga_posizione.sposta_riga(
+        repo, riga_id=riga_id, payload=payload,
+        codice_validazione=E_PREV_VALIDAZIONE, db_errors=_db_errors, function_name=fn,
+    )

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `catalogo.vw_articoli_note`
 
-> **Ultimo aggiornamento**: 12 novembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -29,12 +29,11 @@ Si legge per mostrare o stampare le note di un articolo; si scrive sulla partizi
 
 ### Mostra ogni nota, anche quelle da non mostrare
 
-La vista non filtra: espone le note visibili e quelle nascoste, quelle di sola stampa e le
-altre. Le colonne della nota, dello stile e della lingua vengono da
+La vista non filtra: espone le note che si stampano e quelle interne. Le colonne della nota, dello stile e della lingua vengono da
 [catalogo.vw_note](/dbzero/catalogo/views/vw_note), per le note con `target_tipo` `ARTICOLO`.
-Scegliere
-quali note far vedere, e in che ordine, tocca a chi legge, con i flag `visibile` e
-`solo_stampa` e con posizione e sequenza della nota.
+Quali
+note stampare lo dice `nota_in_stampa` (a video si vedono tutte); l'ordine lo danno posizione e
+sequenza della nota. Fino al 2026-12-08 i flag erano due, `visibile` e `solo_stampa`.
 
 Un articolo senza note non compare.
 

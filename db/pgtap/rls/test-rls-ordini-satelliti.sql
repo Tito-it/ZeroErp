@@ -10,9 +10,13 @@
 --   ciascun mondo da dbops.fn_pgtap_crea_ordine_con_righe (DRAFT, 1 x 100), un'azienda alla
 --   volta sotto il contesto del suo operatore; poi il contesto si richiude. Resta a mano la
 --   riga 99 «intrusione», che e' il caso del test 5.
+-- rev 2026-12-08 (brief-db-righe-documento-posizione-descrizione-note, giro 1,
+--   D-RD-24): test 10, il cliente legge solo le note che si stampano. Due note
+--   sull'ordine di A, una in_stampa e una interna, lette dalla partizione e
+--   dal padre (le policy delle due strade sono diverse: si provano entrambe).
 --   Slice 20260909-33..35, brief brief-db-perimetro-emittente-righe-documento.md
 --
--- Elenco test (plan 9):
+-- Elenco test (plan 10):
 --  1) struttura: i cinque satelliti hanno tutte e DUE le vesti della testata
 --  2) struttura: e la RLS ACCESA — non basta che la policy esista
 --  3) l'operatore A vede la riga del PROPRIO ordine
@@ -26,6 +30,9 @@
 --        canale non conta), non quella dell'altro cliente, e nessuna riga il
 --        cui ordine non vede
 --  9) ⚠️ l'adattatore a DUE livelli (riga -> ordine) risale davvero
+-- 10) ⭐ la veste CLIENTE legge solo le note da stampare del suo ordine, dalla
+--        partizione note_ordini e dal padre vendite.note; l'operatore le
+--        legge tutte e due
 --
 -- ────────────────────────────────────────────────────────────────
 -- ⭐ PERCHE' ORDINI HA UN TEST PIU' LUNGO DI PREVENTIVI.
@@ -48,7 +55,7 @@ BEGIN;
 
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(9);
+SELECT plan(10);
 
 -- ============================================================
 -- I due mondi, e un ordine per ciascuno
@@ -128,6 +135,17 @@ BEGIN
 END
 $veste$;
 
+-- Le due note dell'ordine di A per il test 10: una si stampa, l'altra e'
+-- un'annotazione interna (in_stampa = false).
+INSERT INTO vendite.note_ordini
+    (target_tipo, target_id, anchor_tipo, posizione, testo, in_stampa, id_stile)
+SELECT 'ORDINE_VENDITA', o.ordine_id, 'DOCUMENTO', x.posizione, x.testo, x.in_stampa,
+       (SELECT s.id FROM config.note_stili s WHERE s.codice_interno = 'NORMALE')
+  FROM _ordini o,
+       (VALUES ('HEADER', 'Nota pgTAP da stampare', true),
+               ('FOOTER', 'Nota pgTAP interna',     false)) AS x(posizione, testo, in_stampa)
+ WHERE o.lato = 'A';
+
 -- ⛔ NESSUNA riga di `ordini_righe_componenti` nella fixture, ed e' una scelta.
 --   Un componente pretende `componente_id` verso `catalogo.articoli_componenti`,
 --   cioe' una distinta base: 25 righe su dbdev, ZERO su un database ricostruito
@@ -167,6 +185,8 @@ SELECT is(
 ALTER TABLE vendite.ordini                   FORCE ROW LEVEL SECURITY;
 ALTER TABLE vendite.ordini_righe             FORCE ROW LEVEL SECURITY;
 ALTER TABLE vendite.ordini_righe_componenti  FORCE ROW LEVEL SECURITY;
+ALTER TABLE vendite.note_ordini              FORCE ROW LEVEL SECURITY;
+ALTER TABLE vendite.note                     FORCE ROW LEVEL SECURITY;
 
 DO $perimetro$
 DECLARE
@@ -180,6 +200,14 @@ BEGIN
     SELECT o.* INTO v_b FROM _ordini o WHERE o.lato = 'B';
 
     PERFORM script.fn_pgtap_set_contesto_operatore(v_a.auth_user_id);
+
+    -- Le note dell'ordine di A, con gli occhi dell'operatore: tutte e due.
+    PERFORM set_config('pgtap.note_operatore',
+        (SELECT count(*) FROM vendite.note_ordini n WHERE n.target_id = v_a.ordine_id)::text
+        || '/' ||
+        (SELECT count(*) FROM vendite.note n
+          WHERE n.target_tipo = 'ORDINE_VENDITA' AND n.target_id = v_a.ordine_id)::text,
+        true);
 
     SELECT count(*) INTO v_n FROM vendite.ordini_righe r WHERE r.ordine_id = v_a.ordine_id;
     PERFORM set_config('pgtap.righe_a', v_n::text, true);
@@ -231,6 +259,15 @@ BEGIN
         (SELECT count(*) FROM vendite.ordini_righe r
           WHERE NOT EXISTS (SELECT 1 FROM vendite.ordini o WHERE o.id = r.ordine_id))::text,
         true);
+    -- ⭐ Le note dell'ordine di A con gli occhi del cliente: quella da stampare,
+    --   dalla partizione e dal padre; mai l'annotazione interna.
+    PERFORM set_config('pgtap.note_cliente',
+        (SELECT string_agg(n.testo, ',' ORDER BY n.testo) FROM vendite.note_ordini n
+          WHERE n.target_id = v_a.ordine_id)
+        || ' / ' ||
+        (SELECT string_agg(n.testo, ',' ORDER BY n.testo) FROM vendite.note n
+          WHERE n.target_tipo = 'ORDINE_VENDITA' AND n.target_id = v_a.ordine_id),
+        true);
 
     -- ⛔ Nessuna veste: fail-closed.
     PERFORM set_config('app.ruolo_applicativo', '', true);
@@ -242,6 +279,8 @@ BEGIN
 END
 $perimetro$;
 
+ALTER TABLE vendite.note                     NO FORCE ROW LEVEL SECURITY;
+ALTER TABLE vendite.note_ordini              NO FORCE ROW LEVEL SECURITY;
 ALTER TABLE vendite.ordini_righe_componenti  NO FORCE ROW LEVEL SECURITY;
 ALTER TABLE vendite.ordini_righe             NO FORCE ROW LEVEL SECURITY;
 ALTER TABLE vendite.ordini                   NO FORCE ROW LEVEL SECURITY;
@@ -266,6 +305,10 @@ SELECT is(current_setting('pgtap.cliente', true), '1/0/0',
 
 SELECT is(current_setting('pgtap.riga2', true), 'true/false',
           '9. l''adattatore a due livelli risale davvero: vero sulla riga di A, falso su quella di B');
+
+SELECT is(current_setting('pgtap.note_operatore', true) || ' | ' || current_setting('pgtap.note_cliente', true),
+          '2/2 | Nota pgTAP da stampare / Nota pgTAP da stampare',
+          '10. il cliente legge solo la nota da stampare del suo ordine, dalla partizione e dal padre; l''operatore le legge tutte e due');
 
 SELECT * FROM finish();
 

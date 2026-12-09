@@ -1,6 +1,6 @@
 # Guida — Generazione di un Cliente
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -24,15 +24,18 @@
 > **Vedi anche** — funzioni DB:
 >
 > * [anagrafiche.fn_crea_cliente](/dbzero/anagrafiche/funzioni/fn_crea_cliente) — fa di un soggetto un cliente: ruolo, billing account, cliente
-> * [anagrafiche.fn_crea_billing_account](/dbzero/anagrafiche/funzioni/fn_crea_billing_account) — il billing account e, se serve, l'istanza fittizia
+> * [anagrafiche.fn_crea_billing_account](/dbzero/anagrafiche/funzioni/fn_crea_billing_account) — il billing account (col canale da cui nasce) e, se serve, l'istanza fittizia
 > * [anagrafiche.fn_update_cliente](/dbzero/anagrafiche/funzioni/fn_update_cliente) — la modifica del cliente
 > * [anagrafiche.fn_garanzia_tipo_proposto](/dbzero/anagrafiche/manual/fn_garanzia_tipo_proposto) — il tipo di garanzia proposto alla nascita
+> * [anagrafiche.fn_iscrizione_cliente_proposto](/dbzero/anagrafiche/funzioni/fn_iscrizione_cliente_proposto) — le condizioni di partenza del cliente che si iscrive da sé, dai parametri dell'azienda
 > * [script.trgfn_padri_esistenti](/dbzero/script/funzioni/trgfn_padri_esistenti) — tipo di garanzia, termine e modalità di pagamento, stato che non esistono (l'automazione della chiave inesistente)
 > * [anagrafiche.fn_check_pdp_occupato](/dbzero/anagrafiche/funzioni/fn_check_pdp_occupato) — un cliente occupa il PDP in un giorno?
 > * [script.fn_cliente_dal_billing_account](/dbzero/script/funzioni/fn_cliente_dal_billing_account) — ruolo e utility del cliente vengono dal billing account
 > * [script.fn_subentro_cliente](/dbzero/script/funzioni/fn_subentro_cliente) — chiude il cliente precedente sul punto di prelievo
 > * [anagrafiche.fn_ricalcola_catena_dell_istanza](/dbzero/anagrafiche/funzioni/fn_ricalcola_catena_dell_istanza) — la catena dei subentri, ricalcolata intera
 > * [anagrafiche.fn_stati_cliente_fornitura](/dbzero/anagrafiche/funzioni/fn_stati_cliente_fornitura) — gli stati in cui un cliente è o è stato una fornitura
+> * [anagrafiche.fn_stati_cliente_chiusi](/dbzero/anagrafiche/funzioni/fn_stati_cliente_chiusi) — gli stati chiusi, da cui la data di chiusura non cambia
+> * [anagrafiche.trgfn_clienti_guard_data_chiusura_ferma](/dbzero/anagrafiche/funzioni/trgfn_clienti_guard_data_chiusura_ferma) — da chiuso la data di chiusura non cambia
 > * [anagrafiche.fn_guard_istanza_pdp_con_cliente](/dbzero/anagrafiche/funzioni/fn_guard_istanza_pdp_con_cliente) — un'istanza con un cliente non cambia PDP
 > * [script.fn_disdetta_cliente](/dbzero/script/funzioni/fn_disdetta_cliente) — la cessazione senza subentro
 > * [anagrafiche.trgfn_billing_account_link_ef](/dbzero/anagrafiche/funzioni/trgfn_billing_account_link_ef) — il billing account nasce collegato a un'azienda
@@ -235,6 +238,25 @@ L'operatore crea il cliente direttamente dall'interfaccia, che nella scelta dell
 
 Per utility con ciclo tecnico complesso (contatore, allaccio, verifica fisica), la creazione del cliente passa dal motore pratiche. L'istanza e reale, collegata a un indirizzo e a un PDP, e il flusso include step di verifica e approvazione. Il database lo pretende dal lato del cliente: per una utility con `richiede_pdp = true` un cliente senza PDP viene rifiutato (`E_PDP_OBBLIGATORIO`). L'istanza reale non la crea un verbo del database: `fn_crea_billing_account` crea solo istanze fittizie, e a `fn_crea_cliente` l'istanza reale si passa gia scritta.
 
+**Creazione dall'iscrizione da sé**:
+
+Il cliente può nascere anche senza un operatore, quando una persona si iscrive dalla porta di un'azienda e
+conferma col link della mail ([Architettura Multi-Face Auth §8.2](/guide/architettura-multi-face-auth)). La
+strada è la stessa, `fn_crea_cliente`, sull'utility che la persona ha scelto fra quelle che l'azienda tiene
+aperte all'iscrizione: sono solo utility senza PDP, quindi l'istanza è fittizia. Nessuno compila il modulo,
+e le condizioni di partenza vengono da cinque parametri dell'iscrizione, che ogni azienda può
+personalizzare:
+
+* `iscrizione_categoria_cliente` e `iscrizione_fatturazione_ordini`: obbligatori; senza un valore la
+  conferma si ferma (`E_CONFIG_MANCANTE`);
+* `iscrizione_valuta`, `iscrizione_modalita_pagamento`, `iscrizione_termine_pagamento`: facoltativi;
+  vuoti, il conto prende la valuta come sempre, e il cliente nasce senza modalità e senza termine.
+
+Poi l'operatore le cambia sul cliente, secondo il rapporto commerciale. Il conto nasce col canale `PORTALE`.
+Gli indirizzi della domanda sono del soggetto. Il ruolo cliente senza indirizzi riceve come Fatturazione
+l'indirizzo del soggetto, che il soggetto nasca con la domanda o ci fosse già
+([Gestione degli indirizzi](/guide/gestione-degli-indirizzi)).
+
 ---
 
 ## Flusso operativo step-by-step
@@ -301,6 +323,9 @@ Due conseguenze pratiche:
   **quante fatture** riceverà. Il perché sta in
   [Termini di pagamento §4](/guide/termini-di-pagamento).
 
+Il cliente che si iscrive da sé li riceve dai parametri dell'azienda (vedi
+[Creazione dall'iscrizione da sé](#creazione-manuale-vs-creazione-da-pratica)).
+
 ### 4. Dati catastali
 
 I dati catastali (foglio, particella, subalterno, categoria, rendita) sono legati all'istanza tramite `catasto_unita_immobiliare_id`. Il collegamento tra catasto e indirizzo civico avviene tramite la tabella ponte `catasto_unita_immobiliari_indirizzi`, mantenuta in automatico dal trigger `trgfn_iu_sync_catasto_unita_indirizzo`.
@@ -358,7 +383,8 @@ guida [Gli Emittenti Fiscali](/guide/emittenti-fiscali)) non nasce né un billin
 né un cliente nuovo su un billing account che c'è già (`E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`); i
 clienti che ci sono vanno avanti. Chi crea il cliente con
 `fn_crea_cliente` puo indicare l'emittente esplicitamente; se un operatore e in
-sessione, l'emittente indicato deve essere il suo.
+sessione, l'emittente indicato deve essere il suo. La conferma di un'iscrizione da sé, che è anonima,
+indica l'azienda della porta da cui la persona si è iscritta.
 
 ⚠️ **Conseguenza pratica da conoscere**: se l'operatore sta lavorando
 sull'emittente sbagliato, il cliente **nasce sbagliato**. È un errore di
@@ -445,7 +471,7 @@ INSERT cliente
 
 Sulle modifiche si aggiungono, in testa ai BEFORE, i blocchi delle colonne che non cambiano
 (il codice e il soggetto dell'istanza; codice, istanza, ruolo e utility del BA; la fornitura del
-cliente) e, in coda, lo storico di `billing_account` e `clienti`. La cancellazione di un BA è
+cliente; da chiuso, la data di chiusura) e, in coda, lo storico di `billing_account` e `clienti`. La cancellazione di un BA è
 rifiutata prima di ogni altro trigger (`E_BA_NON_SI_CANCELLA`).
 
 ### Dettaglio completo
@@ -478,7 +504,8 @@ rifiutata prima di ogni altro trigger (`E_BA_NON_SI_CANCELLA`).
 
 | Trigger / Funzione | Quando scatta | Cosa fa |
 | --- | --- | --- |
-| [`trgfn_clienti_guard_stato_date`](/dbzero/anagrafiche/funzioni/trgfn_clienti_guard_stato_date) | BEFORE INSERT/UPDATE | Non si nasce annullati (`E_CLIENTE_NASCE_ANNULLATO`); il cambio di stato segue il percorso; ogni stato ha la sua data; la chiusura di un chiuso non cambia |
+| [`trgfn_clienti_guard_stato_date`](/dbzero/anagrafiche/funzioni/trgfn_clienti_guard_stato_date) | BEFORE INSERT/UPDATE | Non si nasce annullati (`E_CLIENTE_NASCE_ANNULLATO`); il cambio di stato segue il percorso; ogni stato ha la sua data |
+| [`trgfn_clienti_guard_data_chiusura_ferma`](/dbzero/anagrafiche/funzioni/trgfn_clienti_guard_data_chiusura_ferma) | BEFORE UPDATE, quando la data di chiusura cambia (fase a03) | Da uno stato chiuso la data di chiusura non cambia (`E_CLIENTE_DATA_CHIUSURA_IMMUTABILE`); parla prima dello stato che non esiste e del percorso |
 | `script.trgfn_lock_columns` | BEFORE UPDATE OF BA, istanza, ruolo, utility | La fornitura del cliente non cambia (`E_CLIENTE_FORNITURA_IMMUTABILE`) |
 | [`trgfn_clienti_set_periodo`](/dbzero/anagrafiche/funzioni/trgfn_clienti_set_periodo) | BEFORE INSERT/UPDATE | Calcola `periodo` = `[data_attivazione, data_chiusura]`, la chiusura compresa; un annullato non ha date né periodo |
 | [`trgfn_clienti_sync_pdp`](/dbzero/anagrafiche/funzioni/trgfn_clienti_sync_pdp) | BEFORE INSERT/UPDATE | Copia `pdp_id` dall'istanza |

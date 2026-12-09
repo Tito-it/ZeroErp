@@ -616,6 +616,7 @@ descrizione dell'utility (l'ordine lo fissa il repository, non il BB).
         "gestita": true,
         "record_id": 100,
         "personalizzata": true,
+        "aperta_iscrizione": true,
         "minimo_soglia_min": null,
         "minimo_soglia_max": null,
         "arrotondamento_importi_dec": 0,
@@ -636,6 +637,7 @@ descrizione dell'utility (l'ordine lo fissa il repository, non il BB).
         "gestita": false,
         "record_id": null,
         "personalizzata": false,
+        "aperta_iscrizione": false,
         "minimo_soglia_min": null,
         "minimo_soglia_max": null,
         "arrotondamento_importi_dec": null,
@@ -659,6 +661,7 @@ descrizione dell'utility (l'ordine lo fissa il repository, non il BB).
 | `gestita` | bool | L'azienda ha la riga ed e' accesa |
 | `record_id` | int \| null | La riga dell'azienda, `null` se non c'e' |
 | `personalizzata` | bool | Almeno un parametro scritto sulla riga |
+| `aperta_iscrizione` | bool | L'utility e' aperta a chi si iscrive da se' dalle porte dell'azienda (`false` anche senza riga). Non e' un parametro: non rende la riga `personalizzata` |
 | `can_attivare` | bool | Nessuna riga ed emittente acceso: si puo' attivare |
 | `can_update` | bool | La riga c'e': si scrivono i parametri |
 | `can_reset` | bool | La riga ha parametri suoi: si riportano a `null` |
@@ -683,6 +686,7 @@ non anticipa il «in uso»: lo decide la FK alla cancellazione.
 | `metodo_arrotondamento_importi` | string \| null | No | `HALF_UP`, `HALF_DOWN`, `UP`, `DOWN` (CHECK DB) |
 | `minimo_soglia_min` | numeric \| null | No | Soglia minima |
 | `minimo_soglia_max` | numeric \| null | No | Soglia massima (`>= minimo_soglia_min`) |
+| `aperta_iscrizione` | bool | No | Apre l'utility a chi si iscrive da se' (default `false`). Mai `null`: la colonna e' NOT NULL. Un'utility che chiede il PDP non si apre: `409 E_UTILITY_PDP_NON_APRIBILE` col campo, dal guard del DB |
 
 ⛔ `attivo` non e' nel contratto: una chiave fuori contratto e' un `400
 E_ANAG_VALIDAZIONE` che la nomina.
@@ -733,6 +737,9 @@ Campi editabili, tutti facoltativi e annullabili: `minimo_soglia_min`,
 `minimo_soglia_max`, `arrotondamento_importi_dec`, `metodo_arrotondamento_importi`.
 «Togli i parametri» = i quattro a `null`: l'utility resta gestita. `utility_id` e
 `attivo` fuori contratto (`400`).
+Si scrive qui anche `aperta_iscrizione` (bool, mai `null`: `400 E_ANAG_VALIDAZIONE` che
+lo nomina): il «togli i parametri» non lo tocca. Aprire un'utility che chiede il PDP e'
+`409 E_UTILITY_PDP_NON_APRIBILE`, col campo `aperta_iscrizione`.
 
 #### Esempio cURL — PATCH utility
 

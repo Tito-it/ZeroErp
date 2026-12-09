@@ -20,8 +20,8 @@
 --       «Offerta» (il seed: sono le parole sulla carta)
 --  7) ⭐ lo standard dell'ordine, nella versione che si stampa oggi, legge
 --       ordine.origine.etichetta e non piu' ordine.origine.tipo (il codice)
---  8) ...e dichiara la forma dei dati 3, quella in cui il builder porta
---       l'etichetta (il patto di documenti.fn_guard_versione_contesto)
+--  8) ...e dichiara una forma dei dati che porta l'etichetta: la 3 o una
+--       successiva (il patto di documenti.fn_guard_versione_contesto)
 --
 -- ⭐ Legge il SEED e lo standard, non una popolazione: le righe le portano
 --   il CSV di 80_data e i changeSet 20261020-16/-25, presenti anche sul
@@ -106,10 +106,14 @@ SELECT results_eq(
     $$VALUES (true, 2)$$,
     '7) lo standard dell''ordine stampa la provenienza con ordine.origine.etichetta (2 volte), non piu'' col codice');
 
-SELECT is(
+-- Almeno 3: la forma 3 e' quella che porta l'etichetta, e le forme dopo la
+-- tengono (la 4 aggiunge le note di stampa). La forma esatta di ogni standard
+-- la asserisce test-template-standard-note-di-stampa-v1.
+SELECT cmp_ok(
     (SELECT versione_contesto FROM tmp_std),
+    '>=',
     3,
-    '8) la versione che si stampa oggi dichiara la forma dei dati 3 (il builder porta origine.etichetta)');
+    '8) la versione che si stampa oggi dichiara una forma dei dati che porta origine.etichetta (almeno la 3)');
 
 SELECT * FROM finish();
 ROLLBACK;

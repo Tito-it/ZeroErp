@@ -45,6 +45,12 @@ DECLARE
     v_n_residue            integer;
     v_ordine_id            vendite.ordini.id%TYPE;
     v_new_riga_id          vendite.ordini_righe.id%TYPE;
+    -- Le righe del preventivo e le righe d'ordine nate da loro, nello stesso
+    -- ordine: le coppie della copia delle note di riga.
+    v_righe_preventivo     vendite.preventivi_righe.id%TYPE[] := '{}';
+    v_righe_ordine         vendite.ordini_righe.id%TYPE[]     := '{}';
+    -- jsonb nudo: gli override dei componenti, un frammento composto,
+    -- non il valore di una colonna.
     v_overrides            jsonb;
     v_riga                 RECORD;
     v_prov_tipo_id         vendite.ordini_righe.sorgente_tipo_id%TYPE;
@@ -192,8 +198,12 @@ BEGIN
     -- 5) Copia le righe residue (snapshot prezzi) dalla vista-predicato.
     --    La INNER JOIN a catalogo.articoli e' PROIEZIONE: serve
     --    is_composito e, come oggi, scarta righe senza articolo.
-    --    riga_nr progressivo; quantita derivata dal trigger
-    --    qta_from_operativa; link di riga preventivo_riga_id (idempotenza).
+    --    Le righe entrano nel loro ordine (riga_nr del preventivo): la
+    --    posizione sull'ordine la assegna il database in coda
+    --    (script.trgfn_righe_default_posizione_descrizione). Quantita
+    --    derivata dal trigger qta_from_operativa; link di riga
+    --    preventivo_riga_id (idempotenza). La descrizione e' NOT NULL sul
+    --    preventivo: si copia com'e'.
     FOR v_riga IN
         SELECT v.id AS riga_id, v.articolo_id, v.descrizione,
                v.prezzo_unitario, v.sconto_percentuale, v.iva_id,
@@ -206,17 +216,16 @@ BEGIN
                a.is_composito,
                -- La provenienza del prezzo, dalla riga (la vista non la espone).
                pr.origine_prezzo, pr.listino_versione_id, pr.listino_riga_id,
-               pr.prezzo_resolver_context,
-               row_number() OVER (ORDER BY v.ordine NULLS LAST, v.id) AS rn
+               pr.prezzo_resolver_context
           FROM vendite.vw_preventivi_righe_smistabili_ordine v
           JOIN catalogo.articoli a ON a.id = v.articolo_id
           JOIN vendite.preventivi_righe pr ON pr.id = v.id
          WHERE v.preventivo_id = p_preventivo_id
            AND (p_righe_ids IS NULL OR v.id = ANY(p_righe_ids))
-         ORDER BY rn
+         ORDER BY v.riga_nr, v.id
     LOOP
         INSERT INTO vendite.ordini_righe (
-            ordine_id, riga_nr, articolo_id, descrizione,
+            ordine_id, articolo_id, descrizione,
             prezzo_unitario, sconto_percentuale, iva_id,
             qta_operativa, uom_operativa_id, factor_to_base,
             stato_doc_ordine_id, preventivo_riga_id,
@@ -224,10 +233,7 @@ BEGIN
             origine_prezzo, listino_versione_id, listino_riga_id, prezzo_resolver_context,
             sorgente_tipo_id, sorgente_id, sorgente_uid, sorgente_riga)
         VALUES (
-            v_ordine_id, v_riga.rn::integer, v_riga.articolo_id,
-            COALESCE(v_riga.descrizione,
-                     (SELECT descrizione FROM catalogo.articoli
-                       WHERE id = v_riga.articolo_id)),
+            v_ordine_id, v_riga.articolo_id, v_riga.descrizione,
             -- Padre composito: 0 placeholder, il prezzo lo ricalcola
             -- il trigger dai componenti inizializzati sotto.
             CASE WHEN v_riga.is_composito THEN 0 ELSE v_riga.prezzo_unitario END,
@@ -260,6 +266,9 @@ BEGIN
             v_prov_tipo_id, v_prov_id, v_prov_uid, v_riga.riga_id)
         RETURNING id INTO v_new_riga_id;
 
+        v_righe_preventivo := v_righe_preventivo || v_riga.riga_id;
+        v_righe_ordine     := v_righe_ordine     || v_new_riga_id;
+
         -- 6) BoM CASO A: prezzi snapshot del preventivo come override
         --    (no ri-prezzatura). Stesso pattern del push offerta->ordine.
         IF v_riga.is_composito THEN
@@ -281,6 +290,17 @@ BEGIN
                 v_new_riga_id, v_emittente_sr_id, v_data, v_overrides);
         END IF;
     END LOOP;
+
+    -- 6-bis) Le note di riga del preventivo sulle righe dell'ordine, col loro
+    --    flag di stampa (D-RD-14): il building block delle note di riga.
+    PERFORM script.fn_note_righe_copia(
+        p_note                 => 'vendite.note'::regclass,
+        p_tipo_origine         => 'PREVENTIVO',
+        p_righe_origine        => v_righe_preventivo,
+        p_tipo_destinazione    => 'ORDINE_VENDITA',
+        p_testata_destinazione => v_ordine_id,
+        p_righe_destinazione   => v_righe_ordine,
+        p_una_volta            => false);
 
     -- 7) Aggancio pratica (D4, solo se la pratica esiste):
     --    preventivo ROOT + ordine COLLEGATO. Idempotente.
@@ -317,7 +337,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_push_preventivo_a_ordine(p_preventivo_id bigint, p_righe_ids bigint[], p_pratica_id bigint, p_fatturazione_trigger character varying, p_flusso_id bigint)
-IS 'Push di un preventivo in uno stato di accettazione in un ordine DRAFT: testata, righe e componenti, in una transazione. La testata porta la provenienza: PREVENTIVO con la chiave del preventivo da script.fn_sorgente_provenienza (letta una volta per testata e righe). Le righe sono quelle residue di vendite.vw_preventivi_righe_smistabili_ordine (tutte, o quelle di p_righe_ids), con i prezzi del preventivo, la natura che il preventivo ha venduto e la data chiesta dal cliente, NULL se anteriore alla data dell''ordine (script.fn_data_consegna_ammessa). Ogni riga porta due legami alla riga del preventivo: preventivo_riga_id, il legame di consumo che l''annullo dell''ordine azzera (vendite.fn_documento_ritira_legami), e la provenienza, che resta: PREVENTIVO con la chiave del preventivo da script.fn_sorgente_provenienza, e la riga in sorgente_riga. Il composito prende i prezzi dei componenti del preventivo come override (vendite.fn_ordine_riga_componenti_init). La corsia di fatturazione p_fatturazione_trigger passa in testata com''e'', NULL compreso: la risolve vendite.trgfn_ordini_normalize. Aggancio opzionale alla pratica (ROOT il preventivo, COLLEGATO l''ordine, con p_flusso_id). Lo stato del preventivo (accettato o evaso) lo proietta vendite.fn_preventivo_proietta_stato_smistamento. Il rifiuto per stato porta il bersaglio sul preventivo, citato per id, solo se il preventivo esiste. SECURITY INVOKER.';
+IS 'Push di un preventivo in uno stato di accettazione in un ordine DRAFT: testata, righe e componenti, in una transazione. La testata porta la provenienza: PREVENTIVO con la chiave del preventivo da script.fn_sorgente_provenienza (letta una volta per testata e righe). Le righe sono quelle residue di vendite.vw_preventivi_righe_smistabili_ordine (tutte, o quelle di p_righe_ids), con i prezzi del preventivo, la natura che il preventivo ha venduto e la data chiesta dal cliente, NULL se anteriore alla data dell''ordine (script.fn_data_consegna_ammessa). Ogni riga porta due legami alla riga del preventivo: preventivo_riga_id, il legame di consumo che l''annullo dell''ordine azzera (vendite.fn_documento_ritira_legami), e la provenienza, che resta: PREVENTIVO con la chiave del preventivo da script.fn_sorgente_provenienza, e la riga in sorgente_riga. Il composito prende i prezzi dei componenti del preventivo come override (vendite.fn_ordine_riga_componenti_init). Le note di riga del preventivo passano sulle righe dell''ordine, col loro flag di stampa (script.fn_note_righe_copia). La corsia di fatturazione p_fatturazione_trigger passa in testata com''e'', NULL compreso: la risolve vendite.trgfn_ordini_normalize. Aggancio opzionale alla pratica (ROOT il preventivo, COLLEGATO l''ordine, con p_flusso_id). Lo stato del preventivo (accettato o evaso) lo proietta vendite.fn_preventivo_proietta_stato_smistamento. Il rifiuto per stato porta il bersaglio sul preventivo, citato per id, solo se il preventivo esiste. SECURITY INVOKER.';
 ```
 
 </div>

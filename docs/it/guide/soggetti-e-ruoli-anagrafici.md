@@ -1,6 +1,6 @@
 # Guida — Soggetti e Ruoli Anagrafici
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 9 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -30,6 +30,7 @@
 >
 > * [anagrafiche.fn_crea_soggetto_pf](/dbzero/anagrafiche/funzioni/fn_crea_soggetto_pf) — la nascita di una persona fisica, coi suoi dati societari se ne ha
 > * [anagrafiche.fn_crea_soggetto_pg](/dbzero/anagrafiche/funzioni/fn_crea_soggetto_pg) — la nascita di una società o di un ente
+> * [script.fn_ragione_sociale_completa](/dbzero/script/funzioni/fn_ragione_sociale_completa) — il nominativo del soggetto (la ragione sociale, oppure cognome e nome): la colonna generata `ragione_sociale_completa`, la lista delle domande d'iscrizione e il contatto di default che `fn_crea_soggetto_pf` crea lo leggono da qui
 > * [anagrafiche.fn_scrivi_dati_societari](/dbzero/anagrafiche/funzioni/fn_scrivi_dati_societari) — crea o aggiorna i dati societari, a stato intero
 > * [anagrafiche.fn_elimina_dati_societari](/dbzero/anagrafiche/funzioni/fn_elimina_dati_societari) — toglie i dati societari, se la natura lo consente
 > * [anagrafiche.fn_check_cambio_natura_soggetto](/dbzero/anagrafiche/funzioni/fn_check_cambio_natura_soggetto) — i motivi che impediscono un cambio di natura
@@ -41,7 +42,9 @@
 > * [script.fn_check_codice_fiscale_coerente](/dbzero/script/funzioni/fn_check_codice_fiscale_coerente) — i motivi per cui un codice fiscale non corrisponde ai dati della persona
 > * [anagrafiche.trgfn_soggetti_guard_cf_coerente](/dbzero/anagrafiche/funzioni/trgfn_soggetti_guard_cf_coerente) — il guard che rifiuta il codice fiscale incoerente col primo motivo
 > * [script.fn_codice_fiscale_cognome](/dbzero/script/funzioni/fn_codice_fiscale_cognome), [script.fn_codice_fiscale_nome](/dbzero/script/funzioni/fn_codice_fiscale_nome), [script.fn_codice_fiscale_data](/dbzero/script/funzioni/fn_codice_fiscale_data), [script.fn_codice_fiscale_luogo](/dbzero/script/funzioni/fn_codice_fiscale_luogo) — le parti del codice fiscale, dai dati della persona
+> * [script.fn_codice_fiscale_controllo](/dbzero/script/funzioni/fn_codice_fiscale_controllo) · [script.fn_codice_fiscale_calcolato](/dbzero/script/funzioni/fn_codice_fiscale_calcolato) — il carattere di controllo, e il codice calcolato che il modulo propone
 > * [anagrafiche.fn_verifica_soggetto](/dbzero/anagrafiche/funzioni/fn_verifica_soggetto), [anagrafiche.fn_check_verifica_soggetto](/dbzero/anagrafiche/funzioni/fn_check_verifica_soggetto) — la verifica del soggetto nato da un'iscrizione, e chi può farla
+> * [anagrafiche.fn_nature_ammesse_per_ruolo](/dbzero/anagrafiche/funzioni/fn_nature_ammesse_per_ruolo) — le nature che un ruolo ammette oggi: la matrice letta in un posto solo
 > * [anagrafiche.trgfn_soggetti_ruoli_guard_natura_ammessa](/dbzero/anagrafiche/funzioni/trgfn_soggetti_ruoli_guard_natura_ammessa) — la natura ammessa per il ruolo richiesto
 > * [anagrafiche.fn_titolo_iva_ammesso](/dbzero/anagrafiche/funzioni/fn_titolo_iva_ammesso) — la natura ammette il tipo di titolo IVA?
 > * [script.fn_get_or_create_soggetto_ruolo](/dbzero/script/funzioni/fn_get_or_create_soggetto_ruolo) — il ruolo di un soggetto, creato se manca
@@ -141,6 +144,11 @@ una ditta individuale è una persona fisica, e nasce col primo. Nella stessa chi
 verbo crea il contatto del soggetto (col tipo [proposto](/guide/gestione-dei-contatti#il-tipo-proposto), se il
 chiamante non lo dice) e, se la natura li pretende o se ne riceve almeno un campo,
 i dati societari (con [anagrafiche.fn_scrivi_dati_societari_alla_nascita](/dbzero/anagrafiche/funzioni/fn_scrivi_dati_societari_alla_nascita)).
+Per una società o un ente il nome del contatto è quello del referente, se chi crea lo indica;
+altrimenti è la ragione sociale.
+
+Anche il soggetto che nasce da un'iscrizione da sé passa da questi due verbi: la domanda non ha una
+strada sua.
 
 ### La natura decide le regole
 
@@ -203,6 +211,17 @@ soggetto, per ogni strada di scrittura, e rifiuta il primo che non torna:
 
 Il confronto ha una sede sola, [script.fn_check_codice_fiscale_coerente](/dbzero/script/funzioni/fn_check_codice_fiscale_coerente),
 che rende i motivi senza sollevare; il guard dei soggetti solleva il primo.
+
+**Il codice proposto.** Il modulo del soggetto può proporre il codice dai dati della persona. Lo
+calcola il database, con le stesse parti del confronto e lo stesso carattere di controllo
+([script.fn_codice_fiscale_calcolato](/dbzero/script/funzioni/fn_codice_fiscale_calcolato)): un
+codice calcolato è sempre coerente coi dati da cui nasce. Servono cognome e nome con almeno una
+lettera, il sesso `M` o `F` (con `X` il giorno non si sa scrivere), la data e il comune di nascita;
+ogni dato che manca è un rifiuto col suo campo (`E_CF_CALCOLO_*`). Chi è nato all'estero riceve il
+codice dello stato, come nel confronto. Il calcolo rende il codice base: la variante omocodica la
+assegna l'Agenzia delle entrate e si scrive a mano, e se il codice è già di un altro soggetto lo dice
+il controllo dei duplicati, non il calcolo. Un comune che il catalogo non sa codificare ferma il
+calcolo (`E_CF_CALCOLO_LUOGO_SENZA_CODICE`): il codice si scrive a mano.
 
 La natura sul soggetto può mancare, ma solo finché non la si scrive: **una natura scritta non si
 toglie** (`E_CAMBIO_NATURA_VERSO_NESSUNA`), per nessuno. Senza natura i controlli che dipendono da
@@ -274,10 +293,12 @@ Un soggetto nato da un'**iscrizione da sé** ha dati che nessun operatore ha gua
 segno `da_verificare`. Finché è acceso il soggetto **non riceve documenti fiscali**: la fattura non
 si emette (`E_FATTURA_SOGGETTO_DA_VERIFICARE`) e la ricevuta dello shop non nasce
 (`E_RICEVUTA_SOGGETTO_DA_VERIFICARE`). Vale per il privato e per la partita IVA. L'ordine invece si
-accetta: la bozza e il lavoro vanno avanti, si ferma solo il documento fiscale.
+accetta: la bozza e il lavoro vanno avanti, si ferma solo il documento fiscale. Il cruscotto della
+competenza lo dice prima del giro: la riga del documento da emettere porta il segno del soggetto,
+non si prende, e un pulsante porta alla scheda del soggetto da verificare ([Cruscotti fatturazione](/guide/cruscotti-fatturazione), «Quando qualcosa si ferma»).
 
-Il segno lo accende solo la conferma di un'iscrizione che crea il soggetto, e lo spegne solo la
-verifica, [anagrafiche.fn_verifica_soggetto](/dbzero/anagrafiche/funzioni/fn_verifica_soggetto). Ogni
+Il segno lo accende solo la nascita del soggetto da una domanda d'iscrizione, alla conferma col link
+o all'approvazione dell'operatore, e lo spegne solo la verifica, [anagrafiche.fn_verifica_soggetto](/dbzero/anagrafiche/funzioni/fn_verifica_soggetto). Ogni
 altra scrittura che lo cambia è rifiutata (`E_SOGGETTO_VERIFICA_SOLO_DAL_VERBO`), anche il salvataggio
 del form; un salvataggio che lo riscrive com'era passa. I soggetti che crea l'operatore nascono
 verificati.
@@ -289,6 +310,9 @@ regola la legge il gestionale da
 per proporre o nascondere il gesto. Quando un operatore crea un cliente su un soggetto da
 verificare, il gestionale gli propone la verifica, ma resta un gesto suo. Verificare un soggetto già
 verificato non cambia niente. Chi l'ha verificato e quando lo dice lo storico dei soggetti.
+
+Approvare una domanda d'iscrizione non verifica il soggetto: sono due gesti. Una nuova domanda su un
+soggetto ancora da verificare non si aggancia da sola: passa dall'operatore.
 
 ### Il cambio di natura
 
@@ -489,13 +513,19 @@ I soggetti usano un UUID come chiave, perché sono entità che possono passare f
 
 Non ogni ruolo si assegna a ogni natura. La matrice
 [config.tipi_ruoli_nature_ammesse](/dbzero/config/tabelle/tipi_ruoli_nature_ammesse) dice, per
-ogni ruolo, quali **macro-tipologie** lo possono ricoprire, e
+ogni ruolo, quali **macro-tipologie** lo possono ricoprire. La legge una funzione sola,
+[anagrafiche.fn_nature_ammesse_per_ruolo](/dbzero/anagrafiche/funzioni/fn_nature_ammesse_per_ruolo),
+che per un ruolo e un giorno dà le nature ammesse e se il ruolo è vincolato.
 [anagrafiche.trgfn_soggetti_ruoli_guard_natura_ammessa](/dbzero/anagrafiche/funzioni/trgfn_soggetti_ruoli_guard_natura_ammessa)
-lo controlla quando il ruolo nasce (`E_RUOLO_NATURA_NON_AMMESSA`, col ruolo e la natura nella frase).
+la chiede quando il ruolo nasce (`E_RUOLO_NATURA_NON_AMMESSA`, col ruolo e la natura nella frase), e
+la chiede anche chi propone le nature prima che il ruolo esista: la domanda d'iscrizione da sé giudica
+la natura dichiarata per il ruolo cliente ([Architettura Multi-Face Auth](/guide/architettura-multi-face-auth)),
+e il modulo propone solo le nature che la funzione ammette.
 
 * Una riga della matrice vale se è attiva e valida alla data operativa.
 * Un ruolo **senza nessuna riga** nella matrice è aperto a ogni natura. Basta una riga, anche
-  spenta, perché il ruolo sia vincolato.
+  spenta o scaduta, perché il ruolo sia vincolato: un ruolo con le righe tutte spente non ammette
+  nessuna natura.
 
 ---
 

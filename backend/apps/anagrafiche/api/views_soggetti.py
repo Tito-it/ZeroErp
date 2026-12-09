@@ -52,6 +52,7 @@ class SoggettiView(DomainAPIView):
         parameters=[
             param_ricerca_full(),
             OpenApiParameter(name="tipo_soggetto_dettaglio_id", type=int, required=False),
+            OpenApiParameter(name="da_verificare", type=bool, required=False),
             OpenApiParameter(name="limit", type=int, required=False),
             OpenApiParameter(name="offset", type=int, required=False),
             *parametri_ordinamento(),
@@ -65,11 +66,13 @@ class SoggettiView(DomainAPIView):
     def get(self, request: Request) -> JsonResponse:
         p = parse_list_params(request.query_params, default_order="ragione_sociale_completa")
         tipo_id = qp_int_optional(request.query_params.get("tipo_soggetto_dettaglio_id"), "tipo_soggetto_dettaglio_id", min_val=0)
+        da_verificare = qp_bool_optional(request.query_params.get("da_verificare"), "da_verificare")
         cache: dict = {}
         emittente_ids = PermissionResolver.get_emittenti_sr_ids(request.user, cache=cache)
         svc = SoggettiService()
         results, total = svc.list_soggetti(
             search=p["search"], tipo_soggetto_dettaglio_id=tipo_id,
+            da_verificare=da_verificare,
             emittente_ids=emittente_ids,
             limit=p["limit"], offset=p["offset"],
             order_by=p["order_by"], order_dir=p["order_dir"],
@@ -223,6 +226,28 @@ class SoggettoDatiSocietariView(DomainAPIView):
     #        riga eliminata resta nello storico.
     def delete(self, request: Request, soggetto_id: str) -> JsonResponse:
         return success_response(SoggettiService().elimina_dati_societari(soggetto_id))
+
+
+class SoggettoVerificaView(DomainAPIView):
+    """POST: verifica il soggetto nato da un'iscrizione (spegne `da_verificare`)."""
+    area_funzionale = "anagrafiche"
+    # Il verbo chiede `TUTTO` sul cliente (`fn_guard_livello`): la view lo
+    # dichiara, e il gesto si nasconde a chi non ce l'ha.
+    model_permission = ("anagrafiche", "cliente")
+
+    @extend_schema(
+        request=None,
+        responses={200: inline_serializer(name="SoggettoVerificaResp", fields={
+            "data": inline_serializer(name="SoggettoVerificaData", fields={
+                "verificato": serializers.BooleanField(),
+            }),
+        })},
+    )
+    # Scopo: Il verbo `fn_verifica_soggetto`. 403
+    #        `E_SOGGETTO_VERIFICA_FUORI_AZIENDA` se l'azienda di chi agisce non
+    #        ha un conto del soggetto.
+    def post(self, request: Request, soggetto_id: str) -> JsonResponse:
+        return success_response(SoggettiService().verifica_soggetto(soggetto_id))
 
 
 # =================================================================
@@ -593,7 +618,11 @@ class SoggettiRuoliView(DomainAPIView):
 
 
 class ValidaCFPIVAView(DomainAPIView):
-    """POST validazione CF (congruenza + duplicato) e P.IVA (duplicato)."""
+    """POST validazione CF (coerenza coi dati della persona + duplicato) e P.IVA (duplicato).
+
+    La coerenza la dice il DB (`script.fn_check_codice_fiscale_coerente`):
+    ogni motivo e' un `errors[]` con `field`, `campo`, `codice` e `message`.
+    """
     area_funzionale = "anagrafiche"
     # Una LETTURA che viaggia in POST: permesso di lettura e niente
     # `Idempotency-Key` (brief-be-verifica-documentazione-api §A5).
@@ -603,6 +632,8 @@ class ValidaCFPIVAView(DomainAPIView):
         request=inline_serializer(name="ValidaCFPIVAReq", fields={
             "codice_fiscale": serializers.CharField(required=False),
             "partita_iva": serializers.CharField(required=False),
+            "cognome": serializers.CharField(required=False),
+            "nome": serializers.CharField(required=False),
             "sesso": serializers.CharField(required=False),
             "data_nascita": serializers.DateField(required=False),
             "comune_nascita_id": serializers.IntegerField(required=False),
@@ -646,6 +677,7 @@ class SoggettiExportView(DomainAPIView):
                              description="csv (default) | xlsx"),
             param_ricerca_full(),
             OpenApiParameter(name="tipo_soggetto_dettaglio_id", type=int, required=False),
+            OpenApiParameter(name="da_verificare", type=bool, required=False),
             *parametri_ordinamento(),
         ],
         responses={
@@ -666,6 +698,7 @@ class SoggettiExportView(DomainAPIView):
             default_order="ragione_sociale_completa",
         )
         tipo_id = qp_int_optional(request.query_params.get("tipo_soggetto_dettaglio_id"), "tipo_soggetto_dettaglio_id", min_val=0)
+        da_verificare = qp_bool_optional(request.query_params.get("da_verificare"), "da_verificare")
         cache: dict = {}
         emittente_ids = PermissionResolver.get_emittenti_sr_ids(
             request.user, cache=cache,
@@ -675,6 +708,7 @@ class SoggettiExportView(DomainAPIView):
         results, total = svc.list_soggetti(
             search=p["search"],
             tipo_soggetto_dettaglio_id=tipo_id,
+            da_verificare=da_verificare,
             emittente_ids=emittente_ids,
             limit=EXPORT_MAX_ROWS + 1,
             offset=0,
@@ -683,6 +717,7 @@ class SoggettiExportView(DomainAPIView):
         )
         filtri_applicati = svc.resolve_filtri_export_label(
             tipo_soggetto_dettaglio_id=tipo_id,
+            da_verificare=da_verificare,
         )
         return build_export_response(
             request,

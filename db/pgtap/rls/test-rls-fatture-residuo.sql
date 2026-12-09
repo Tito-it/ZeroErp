@@ -9,7 +9,7 @@
 --   Slice 20260909-69..71, brief brief-db-perimetro-emittente-righe-documento.md
 --   Passo 7: le sette figlie che il §2 del brief dava per protette e non lo erano.
 --
--- Elenco test (plan 12):
+-- Elenco test (plan 13):
 --   1) struttura: le sette tabelle portano ENTRAMBE le vesti = 14 policy
 --   2) struttura: e la RLS ACCESA su tutte e sette
 --   3) l'operatore A vede il LOG della propria fattura
@@ -23,6 +23,9 @@
 --  11) ⛔ e NON vede quello delle fatture di un altro cliente
 --  12) ⭐ `fatture_rettifiche` ha due genitori: le due fatture condividono
 --        l'emittente — invariante di dominio, non decisione della policy
+--  13) ⭐ il CLIENTE legge dalla partizione note_fatture solo le note che si
+--        stampano: l'annotazione interna (in_stampa = false) resta all'operatore
+--        (rls_note_fatture_ba_ownership, dal 2026-12-08)
 --
 -- ────────────────────────────────────────────────────────────────
 -- ⭐ PERCHE' QUESTO FILE ESERCITA DUE VESTI, unico del brief.
@@ -66,7 +69,7 @@ BEGIN;
 
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(12);
+SELECT plan(13);
 
 -- ============================================================
 -- I due mondi
@@ -148,6 +151,12 @@ INSERT INTO vendite.note_fatture (target_tipo, target_id, anchor_tipo, posizione
 SELECT 'FATTURA', f.fattura_id, 'DOCUMENTO', 'HEADER', 'Nota pgTAP RLS',
        (SELECT s.id FROM config.note_stili s WHERE s.codice_interno = 'NORMALE')
   FROM _fatture f WHERE f.nr = 1;
+
+-- Il test 13: sulla fattura di A anche un'annotazione interna, che non si stampa.
+INSERT INTO vendite.note_fatture (target_tipo, target_id, anchor_tipo, posizione, testo, in_stampa, id_stile)
+SELECT 'FATTURA', f.fattura_id, 'DOCUMENTO', 'FOOTER', 'Nota pgTAP RLS interna', false,
+       (SELECT s.id FROM config.note_stili s WHERE s.codice_interno = 'NORMALE')
+  FROM _fatture f WHERE f.nr = 1 AND f.lato = 'A';
 
 INSERT INTO vendite.fatture_fondi_fattura (fattura_id, tipo_fondo_fattura_id, importo)
 SELECT f.fattura_id,
@@ -266,6 +275,12 @@ BEGIN
     SELECT count(*) INTO v_n FROM vendite.fatture_log l WHERE l.fattura_id = v_b.fattura_id;
     PERFORM set_config('pgtap.portale_altrui', v_n::text, true);
 
+    -- Le note della fattura di A con gli occhi del cliente: solo quella da stampare.
+    PERFORM set_config('pgtap.portale_note',
+        COALESCE((SELECT string_agg(nf.testo, ',' ORDER BY nf.testo)
+                    FROM vendite.note_fatture nf WHERE nf.target_id = v_a.fattura_id), '(nessuna)'),
+        true);
+
     -- ⛔ Nessuna veste: fail-closed.
     PERFORM set_config('app.ruolo_applicativo', '', true);
     PERFORM set_config('app.current_identita_id', '', true);
@@ -310,6 +325,9 @@ SELECT is(current_setting('pgtap.portale_altrui', true), '0',
 
 SELECT is(current_setting('pgtap.rett_orfane', true), '0',
           '12. nessuna rettifica visibile la cui fattura RETTIFICATA non lo e'': i due genitori concordano sull''emittente');
+
+SELECT is(current_setting('pgtap.portale_note', true), 'Nota pgTAP RLS',
+          '13. il CLIENTE legge dalla partizione solo la nota da stampare della sua fattura, non l''annotazione interna');
 
 SELECT * FROM finish();
 

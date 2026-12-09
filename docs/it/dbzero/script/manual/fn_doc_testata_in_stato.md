@@ -4,6 +4,7 @@
 >
 > • [script.fn_doc_lock_montaggi](/dbzero/script/funzioni/fn_doc_lock_montaggi) — il lettore del montaggio, dove sta il quadro intero
 > • [vendite.trgfn_doc_testata_lock_fuori_bozza](/dbzero/vendite/funzioni/trgfn_doc_testata_lock_fuori_bozza) — il lock che legge
+> • [dbops.fn_lucchetto_colonne](/dbzero/dbops/funzioni/fn_lucchetto_colonne) — il lucchetto di colonna del documento, regole condizionali comprese
 
 ---
 
@@ -21,8 +22,13 @@ Restituisce:
 
 | Chiave | Che cosa |
 | --- | --- |
-| `non_modificabili` | le colonne che la capability dichiara ferme **sempre** (campi di sistema, lock assoluti come il cliente dell'ordine), seguite da quelle che il lock ferma in questo stato, senza doppioni. Dal 2026-10-18 il lock stesso può dire una colonna ferma sempre, bozza compresa (utility ed emittente di preventivo, offerta e contratto): esce in ogni stato, e la capability non la ripete |
+| `non_modificabili` | in quest'ordine, senza doppioni: le colonne di sistema che la capability passa in `p_sempre` (uid, stato, date dei passaggi); le colonne del **lucchetto di colonna** del documento (`dbops.fn_lucchetto_colonne`: quelle ferme sempre, come il numero, il cliente dell'ordine, utility ed emittente di preventivo, offerta e contratto, e quelle ferme per una regola condizionale che vale per quel documento); quelle che il montaggio del lock ferma in questo stato. Dal 2026-12-06 nessuna capability ricopia il registro del lucchetto in `p_sempre` (brief-db-immutabilita-parla-per-prima §10.3) |
 | `modificabile` | vero se in questo stato almeno una colonna nominata dal lock si cambia: in bozza tutte, dopo l'emissione quelle aperte (le note, i dati di trasporto della bolla, la fine validità del contratto attivo), a documento chiuso nessuna |
 
 Le colonne che il lock non nomina non compaiono: le scrive il database, o il form non le
 mostra.
+
+**L'id del documento** (`p_id`, dal 2026-12-06, brief-db-immutabilita-parla-per-prima §10.12): le
+regole condizionali si valutano su quel documento, e le capability lo passano sempre. Senza id una
+regola condizionale accesa conta come bloccata: il form spegne la colonna, dalla parte sicura. Il
+parametro ha un valore predefinito solo perché la sintassi lo chiede dopo `p_sempre`.

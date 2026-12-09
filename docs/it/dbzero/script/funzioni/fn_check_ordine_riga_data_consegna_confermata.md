@@ -17,6 +17,7 @@ CREATE OR REPLACE FUNCTION script.fn_check_ordine_riga_data_consegna_confermata(
  STABLE
 AS $function$
 
+
 DECLARE
   v_ordine_id  vendite.ordini_righe.ordine_id%TYPE;
   v_riga_nr    vendite.ordini_righe.riga_nr%TYPE;
@@ -87,10 +88,11 @@ BEGIN
                                       COALESCE(v_articolo, '?'))));
   END IF;
 
-  -- 1. Lo stato dell'ordine: i motivi della check di documento, cosi'
-  --    come sono (leggono il montaggio del lock delle righe). NULL =
+  -- 1. Il lucchetto di colonna e lo stato dell'ordine: i motivi della
+  --    check di documento cosi' come sono, chiesti per QUESTA riga (una
+  --    regola condizionale vale per la riga per cui e' vera). NULL =
   --    l'ordine non si vede.
-  v_motivi := script.fn_check_ordine_data_consegna_confermata(v_ordine_id);
+  v_motivi := script.fn_check_ordine_data_consegna_confermata(v_ordine_id, p_ordine_riga_id);
   IF v_motivi IS NULL OR jsonb_array_length(v_motivi) > 0 THEN
     RETURN v_motivi;
   END IF;
@@ -117,7 +119,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_check_ordine_riga_data_consegna_confermata(p_ordine_riga_id bigint)
-IS 'Check di riga (2026-10-11, brief-db-date-consegna-righe-in-blocco D-7, P-1, linee-guida-sql §12.5): la data di consegna confermata di questa riga d''ordine si cambia ora? Funzione pura. NULL: riga, o il suo ordine, assente o non visibile (RLS). []: ammessa. Altrimenti i motivi, in quest''ordine (l''ordine e'' il contratto: il guard solleva il primo): 0) RIGA_ONERE (E_RIGA_ONERE_DATA_CONSEGNA, DATO_ERRATO; rev 2026-11-03, 20261103-46, brief-db-addebito-trasporto-ordine K-3 e §9.5 P-2): la riga e'' un onere (NOT script.fn_natura_e_merce sulla natura congelata) e sull''onere la data non si scrive in nessuno stato — primo per questo; stesso codice e stessi valori del guard vendite.trgfn_ordini_righe_guard_onere_senza_data_consegna (etichetta dell''ordine, numero di riga, codice articolo), reason_key vendite.ordini.data_consegna_confermata_reason.riga_onere; 1) lo stato dell''ordine, cioe'' i motivi di script.fn_check_ordine_data_consegna_confermata cosi'' come sono (STATO_NON_AMMETTE, E_RIGA_DOC_NON_BOZZA: gli stati ammessi stanno nel montaggio del lock di vendite.ordini_righe; in DRAFT nessun motivo); 2) RIGA_SPEDITA (E_ORDINE_RIGA_DATA_CONSEGNA_SPEDITA, CONFLITTO_STATO): la riga e'' gia'' partita con un DDT uscito dalla bozza, anche per una parte (vendite.fn_ordine_riga_spedita) — la data di consegna si scrive prima di spedire. reason_key vendite.ordini.data_consegna_confermata_reason.riga_spedita; valori etichetta dell''ordine e numero di riga. Consumatori: il guard vendite.trgfn_ordini_righe_guard_data_consegna_spedita, la colonna data_consegna_confermata_blocco di vendite.vw_ordini_righe_dettaglio, la selezione dell''utility del backend che aggiorna le date di consegna in blocco (salta le righe con un motivo). ⭐ rev 2026-10-19 (20261019-58, brief-db-grammatica-unica-documenti lotto 2a, G-1 di Tid): la grammatica delle testate passa ai codici delle sorgenti; dove sopra si legge un codice corto come selettore, oggi vale il codice della sorgente.';
+IS 'Check di riga (linee-guida-sql §12.5): la data di consegna confermata di questa riga d''ordine si cambia ora? Funzione pura. NULL: riga, o il suo ordine, assente o non visibile (RLS). []: ammessa. Altrimenti i motivi, in quest''ordine (l''ordine e'' il contratto: il guard solleva il primo): 0) RIGA_ONERE (E_RIGA_ONERE_DATA_CONSEGNA): la riga e'' un onere (NOT script.fn_natura_e_merce sulla natura congelata) e sull''onere la data non si scrive in nessuno stato; stesso codice e stessi valori del guard vendite.trgfn_ordini_righe_guard_onere_senza_data_consegna (etichetta dell''ordine, numero di riga, codice articolo), reason_key vendite.ordini.data_consegna_confermata_reason.riga_onere; 1) i motivi di script.fn_check_ordine_data_consegna_confermata chiesti per questa riga, cosi'' come sono: COLONNA_FERMA (la data e'' nel lock vivo della tabella, ferma su ogni riga in ogni stato; il codice e'' quello del trigger di lock), RIGA_FERMA (E_COLONNA_NON_MODIFICABILE: una regola condizionale vale per questa riga, in ogni stato) oppure STATO_NON_AMMETTE (E_RIGA_DOC_NON_BOZZA: gli stati ammessi stanno nel montaggio del lock di vendite.ordini_righe; in DRAFT nessun motivo); 2) RIGA_SPEDITA (E_ORDINE_RIGA_DATA_CONSEGNA_SPEDITA, CONFLITTO_STATO): la riga e'' gia'' partita con un DDT uscito dalla bozza, anche per una parte (vendite.fn_ordine_riga_spedita); la data di consegna si scrive prima di spedire. reason_key vendite.ordini.data_consegna_confermata_reason.riga_spedita; valori etichetta dell''ordine e numero di riga. Consumatori: il guard vendite.trgfn_ordini_righe_guard_data_consegna_spedita, la colonna data_consegna_confermata_blocco di vendite.vw_ordini_righe_dettaglio, la selezione dell''utility del backend che aggiorna le date di consegna in blocco (salta le righe coi motivi della riga, RIGA_SPEDITA e RIGA_FERMA; il lock vivo e lo stato fermano il gesto intero).';
 ```
 
 </div>

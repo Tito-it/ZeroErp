@@ -97,10 +97,11 @@ SELECT is(
                        || CASE WHEN p.prosrc LIKE '%relowner%' THEN ',legge_relowner' ELSE '' END,
                        ' ' ORDER BY n.nspname, p.proname)
        FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-      WHERE (n.nspname, p.proname) IN (('magazzino', 'trgfn_documento_interno_guard_transizione'),
+      -- la porta POSTED: dal giro 4a dell'immutabilita' sta nel guard a05 dello stato e della strada
+      WHERE (n.nspname, p.proname) IN (('magazzino', 'trgfn_documento_interno_guard_stato_strada'),
                                        ('magazzino', 'trgfn_documento_interno_righe_guard_testata'),
                                        ('ui', 'trgfn_lista_definizione_guard_dichiarazioni'))),
-    'magazzino.trgfn_documento_interno_guard_transizione=true '
+    'magazzino.trgfn_documento_interno_guard_stato_strada=true '
     'magazzino.trgfn_documento_interno_righe_guard_testata=true '
     'ui.trgfn_lista_definizione_guard_dichiarazioni=true',
     '7) i tre guard chiamano il BB con TG_RELID, nessuno legge il proprietario da se''');

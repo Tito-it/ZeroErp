@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `documenti.trgfn_template_documenti_versioni_guard_derivata_da`
 
-> **Ultimo aggiornamento**: 14 novembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -16,7 +16,7 @@
 > Approfondimento funzioni:
 >
 > * [documenti.fn_personalizza_template_standard](/dbzero/documenti/funzioni/fn_personalizza_template_standard) — chi scrive l'origine
-> * [documenti.trgfn_template_documenti_versioni_protect_pubblicata](/dbzero/documenti/funzioni/trgfn_template_documenti_versioni_protect_pubblicata) — le altre colonne di una versione fuori bozza
+> * [documenti.trgfn_template_documenti_versioni_protect_pubblicata](/dbzero/documenti/funzioni/trgfn_template_documenti_versioni_protect_pubblicata) — l'immutabilità di una versione fuori bozza, origine compresa, che parla prima (a05)
 > * [script.fn_log_and_raise_error](/dbzero/script/funzioni/fn_log_and_raise_error) — la registrazione dell'errore
 >
 > Guide:
@@ -28,9 +28,12 @@
 ### 🎯 Scopo Principale
 
 Garantisce che l'**origine di una copia personalizzata** (`derivata_da_versione_id`) sia una versione
-di uno standard dello stesso documento, e che non cambi fuori bozza. È montata
+di uno standard dello stesso documento. È un giudizio di valore, in fase a10: è montata
 `BEFORE INSERT OR UPDATE OF derivata_da_versione_id, template_documento_id` su
-`documenti.template_documenti_versioni`.
+`documenti.template_documenti_versioni`, col trigger
+`trg_template_documenti_versioni_a10_guard_derivata_da_ins_upd`.
+
+Se nessuna delle due colonne cambia, non c'è niente da giudicare e la funzione esce subito.
 
 ---
 
@@ -52,11 +55,14 @@ chiamante, e il codice è di classe tecnica.
 
 ---
 
-### Fuori bozza l'origine non cambia
+### Fuori bozza l'origine non cambia: lo dice l'immutabilità, prima
 
-L'origine non è fra le colonne del guard d'immutabilità delle versioni, quindi la protegge questo:
-su una versione pubblicata o obsoleta cambiare l'origine è rifiutato con lo stesso codice
-dell'immutabilità. In bozza si cambia.
+Che l'origine non cambi su una versione pubblicata o obsoleta non lo dice questa funzione: lo dice
+[documenti.trgfn_template_documenti_versioni_protect_pubblicata](/dbzero/documenti/funzioni/trgfn_template_documenti_versioni_protect_pubblicata),
+in fase a05, che ha l'origine fra le colonne del suo montaggio, con
+`E_DOCUMENTI_VERSIONE_PUBBLICATA_IMMUTABILE`. Parla prima di questo guard: su una versione fuori
+bozza, un'origine cambiata riceve il rifiuto dell'immutabilità, non il giudizio sul valore. In bozza
+l'origine si cambia, e qui si giudica.
 
 ---
 
@@ -64,8 +70,10 @@ dell'immutabilità. In bozza si cambia.
 
 * `E_DOCUMENTI_TEMPLATE_DERIVAZIONE_INVALIDA` — origine che non è una versione dello standard dello
   stesso documento, o versione di uno standard che dichiara un'origine. Il contesto dice quale delle
-  quattro condizioni manca.
-* `E_DOCUMENTI_VERSIONE_PUBBLICATA_IMMUTABILE` — origine cambiata su una versione fuori bozza.
+  quattro condizioni manca. È l'unico codice di questa funzione.
+
+L'origine cambiata su una versione fuori bozza è `E_DOCUMENTI_VERSIONE_PUBBLICATA_IMMUTABILE`, di
+`protect_pubblicata` (a05).
 
 ---
 
@@ -73,12 +81,14 @@ dell'immutabilità. In bozza si cambia.
 
 * `db/pgtap/documenti/test-documenti-template-standard-v1.sql` — una copia che deriva dallo standard
   della stessa coppia passa; derivare da una versione non standard o dallo standard di un altro tipo
-  è rifiutato; l'origine non cambia su una pubblicata e cambia in bozza.
+  è rifiutato; l'origine non cambia su una pubblicata (rifiuto dell'immutabilità) e cambia in bozza.
 
 ---
 
 ### Note di migrazione
 
+* 2026-12-08 — esce il ramo «fuori bozza l'origine non cambia»: lo dice prima, in a05,
+  `protect_pubblicata`. Qui resta il giudizio sul valore dell'origine.
 * 2026-10-20 — nasce con la colonna `derivata_da_versione_id` e il modello standard.
 
 ---

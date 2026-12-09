@@ -5,32 +5,41 @@
 <script setup>
 // Scopo: pagina della LISTA del documento interno di magazzino — inventari o
 //        rettifiche: UNA vista per due rotte, la famiglia la dice
-//        `route.meta.famiglia` (Q-1). Host dell'elenco configurabile, del
+//        `meta.famiglia` della sua rotta (Q-1). Host dell'elenco configurabile, del
 //        dialog di apertura e del drawer del documento.
 //
 // ⚠️ Il permesso e' di AREA (`magazzino`): il dominio non ha un livello
 //    oggetto a catalogo, quindi non si dichiara un `modelName` che il backend
 //    non presidia — sarebbe una granularita' che non esiste.
 //
-// ⚠️ La famiglia si legge dalla rotta UNA volta: la vista vive sotto KeepAlive
-//    con `:key="$route.path"`, quindi le due porte sono due istanze diverse e
-//    nessuna cambia famiglia sotto i piedi.
+// ⚠️ La famiglia si legge dalla rotta della SCHEDA, UNA volta
+//    (`useRottaDellaScheda`, D17): la vista vive sotto KeepAlive con
+//    un'istanza per scheda, e nello split nasce mentre a video c'e' un'altra
+//    pagina. Con la rotta a video la scheda pinnata leggerebbe la famiglia
+//    di un'altra pagina, o nessuna.
 import { ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRottaDellaScheda } from '../../core/scheda'
 import { useReadonlyMode } from '../../core/composables/useReadonlyMode'
 import { READONLY_DOMAINS } from '../../core/constants'
 import ApriDocumentoInternoDialog from '../components/ApriDocumentoInternoDialog.vue'
 import DocumentiInterniSearchTable from '../components/DocumentiInterniSearchTable.vue'
 import DocumentoInternoDrawer from '../components/DocumentoInternoDrawer.vue'
+import { useDocumentiInterniStore } from '../stores/documentiInterni'
 import { FAMIGLIE } from '../vocabolari'
 
 useReadonlyMode(READONLY_DOMAINS.MAGAZZINO)
 
-const route = useRoute()
-const famiglia = route.meta.famiglia
+const rotta = useRottaDellaScheda()
+const famiglia = rotta.meta.famiglia
 if (!(famiglia in FAMIGLIE)) {
-  throw new Error(`[magazzino] la rotta ${String(route.name)} non dichiara una famiglia valida`)
+  throw new Error(`[magazzino] la rotta ${String(rotta.name)} non dichiara una famiglia valida`)
 }
+
+// Lo store di casa lo dichiara la VISTA, prima dei figli che lo usano
+// (`storeDellaScheda`, D8: riprende gli ultimi filtri della pagina solo se la
+// prima chiamata e' `{ diCasa: true }`). Ogni famiglia ha il suo store, e
+// ricorda sotto la sua rotta.
+useDocumentiInterniStore(famiglia, { diCasa: true })
 
 const drawerVisible = ref(false)
 const apriVisible = ref(false)

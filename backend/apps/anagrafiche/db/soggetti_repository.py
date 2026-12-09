@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import json
+from datetime import date
 from typing import Any
 
 from apps.core.api.constants import DEFAULT_LIMIT
@@ -56,6 +57,8 @@ _SOGGETTI_ORDER_COLS: dict[str, str] = {
     "id_fiscale_univoco_cf_piva": "s.id_fiscale_univoco_cf_piva",
     "tipo_descrizione": "tipo_descrizione",
     "data_insert": "s.data_insert",
+    # R-B7-1 del brief-db-accessi-area-clienti (2026-12-08).
+    "da_verificare": "s.da_verificare",
 }
 
 # Cosa si PUO' cercare; cosa si cerca lo dice il catalogo (`add_ricerca_full_condition`).
@@ -153,9 +156,19 @@ SOGGETTO_UPDATE_COLS: frozenset[str] = frozenset({
     # contratto e il cambio non arrivava mai al DB. Cosa la natura nuova
     # ammette (flag PA/split, forma giuridica, titoli IVA) lo giudicano i guard.
     "tipo_soggetto_dettaglio_id",
+    # Lo stato (2026-12-08, brief-db-accessi-area-clienti §5.15.16 punto 8,
+    # Q-BE-B8-1): fa parte dell'identificativo fiscale, e si corregge con CF e
+    # P.IVA dentro la finestra. Chi puo' cambiarlo lo decide il guard del DB
+    # (`trgfn_soggetti_guard_id_fiscale_immutabile`), che il form legge da
+    # `non_editable_fields`.
+    "stato_id",
 })
 # Alias frontend → colonna DB accettati da `update_soggetto`.
 SOGGETTO_UPDATE_ALIAS: dict[str, str] = {"comune_nascita_id": "comune_id"}
+# Il contrario, per gli errori: la colonna che il DB nomina, sulla chiave del
+# corpo e del form (`campi_payload` di `translate_db_errors` e
+# `campi_db_sul_corpo`). Il guard del codice fiscale nomina `comune_id`.
+CAMPI_PAYLOAD_SOGGETTO: dict[str, str] = {col: chiave for chiave, col in SOGGETTO_UPDATE_ALIAS.items()}
 # La riga di un contatto nella lista del RUOLO (alias `c` = contatti, `tc` =
 # tipi_contatti): `utility_codice` e' la utility dell'istanza del contatto, dai
 # dati precontrattuali o dal billing account.
@@ -239,6 +252,7 @@ class SoggettiRepository:
     def list_soggetti(
         self, *, search: str | None = None,
         tipo_soggetto_dettaglio_id: int | None = None,
+        da_verificare: bool | None = None,
         emittente_ids: list[int] | None = None,
         limit: int = DEFAULT_LIMIT, offset: int = 0,
         order_by: str = "ragione_sociale_completa", order_dir: str = "asc",
@@ -252,8 +266,14 @@ class SoggettiRepository:
         # ⚠️ I due parametri dello scope dei ruoli stanno nella SELECT (la
         #    subquery dei badge), quindi PRIMA di quelli del WHERE.
         params: list[Any] = [emittente_ids, emittente_ids]
-        conditions: list[str] = ["(%s::bigint IS NULL OR s.tipo_soggetto_dettaglio_id = %s)"]
-        params.extend([tipo_soggetto_dettaglio_id, tipo_soggetto_dettaglio_id])
+        conditions: list[str] = [
+            "(%s::bigint IS NULL OR s.tipo_soggetto_dettaglio_id = %s)",
+            "(%s::boolean IS NULL OR s.da_verificare = %s)",
+        ]
+        params.extend([
+            tipo_soggetto_dettaglio_id, tipo_soggetto_dettaglio_id,
+            da_verificare, da_verificare,
+        ])
         # ⚠️ Sotto la soglia della lista (catalogo) il termine non filtra: fino al
         #    2026-09-24 la ricerca scritta a mano filtrava da un carattere.
         add_ricerca_full_condition(conditions, params, search, _RICERCA_SOGGETTI, alias="s")
@@ -261,6 +281,7 @@ class SoggettiRepository:
             SELECT s.id, s.codice, s.ragione_sociale_completa, s.codice_fiscale,
                    s.partita_iva, s.id_fiscale_univoco_cf_piva,
                    s.cognome, s.nome, s.ragione_sociale,
+                   s.da_verificare,
                    tsd.descrizione AS tipo_descrizione,
                    tsd.id AS tipo_soggetto_dettaglio_id,
                    ts.natura_soggetto,
@@ -296,17 +317,56 @@ class SoggettiRepository:
                 r["ruoli"] = []
         return results, total_count
 
-    # Scopo: Recupera il codice catastale (Belfiore) di un comune da extra_country.
-    def get_codice_catastale(self, comune_id: int) -> str | None:
+    # Scopo: Il codice fiscale proposto dai dati della persona, dalla sede unica
+    #        dell'algoritmo (`script.fn_codice_fiscale_calcolato`, 8-bis del
+    #        brief-db-accessi-area-clienti §5.15.17): le quattro parti e il
+    #        carattere di controllo. Un dato che manca o non va e' un rifiuto
+    #        `E_CF_CALCOLO_*` col campo (le colonne del soggetto: `comune_id`
+    #        per il luogo); il chiamante lo porta sulle chiavi del corpo.
+    # ⚠️ Rende il codice BASE: l'omocodia la assegna l'Agenzia delle entrate, e
+    #    il duplicato lo dice il referto e, al salvataggio, il vincolo.
+    def codice_fiscale_calcolato(
+        self, *, cognome: str | None, nome: str | None, data_nascita: date | None,
+        sesso: str | None, comune_id: int | None,
+    ) -> str:
         sql = """
-            SELECT extra_country->>'codice_catastale'
-              FROM config.comuni
-             WHERE id = %s
+            SELECT script.fn_codice_fiscale_calcolato(
+                p_cognome := %s, p_nome := %s, p_data_nascita := %s,
+                p_sesso := %s, p_comune_id := %s)
         """
         with connection.cursor() as cursor:
-            cursor.execute(sql, [comune_id])
-            row = cursor.fetchone()
-            return str(row[0]) if row and row[0] else None
+            cursor.execute(sql, [cognome, nome, data_nascita, sesso, comune_id])
+            return str(fetchone_scalar(cursor))
+
+    # Scopo: I motivi per cui un codice fiscale non corrisponde ai dati della
+    #        persona, dalla sede unica della regola
+    #        (`script.fn_check_codice_fiscale_coerente`, la stessa che il guard
+    #        dei soggetti solleva). Lista di `{codice, reason, dettaglio:
+    #        {campo, atteso, letto}, valori}`, vuota se il codice torna o se la
+    #        sua forma non e' quella di un codice di persona (la forma la giudica
+    #        `script.fn_valida_codice_fiscale`). Non solleva: e' un referto.
+    # ⚠️ Si confronta solo il dato presente: `None` su un dato vuol dire «niente
+    #    da confrontare su quella parte», come nel guard.
+    def motivi_codice_fiscale_incoerente(
+        self,
+        codice_fiscale: str,
+        *,
+        cognome: str | None,
+        nome: str | None,
+        data_nascita: date | None,
+        sesso: str | None,
+        comune_nascita_id: int | None,
+    ) -> list[dict[str, Any]]:
+        sql = """
+            SELECT script.fn_check_codice_fiscale_coerente(
+                       %s, %s, %s, %s::date, %s::char(1), %s::int)
+        """
+        with connection.cursor() as cursor:
+            cursor.execute(
+                sql, [codice_fiscale, cognome, nome, data_nascita, sesso, comune_nascita_id],
+            )
+            motivi = jsonb_out(fetchone_scalar(cursor))
+        return list(motivi or [])
 
     # Scopo: Verifica esistenza soggetto (query leggera, SELECT 1).
     def exists_soggetto(self, soggetto_id: str) -> bool:
@@ -366,10 +426,18 @@ class SoggettiRepository:
                    p.sigla AS comune_nascita_provincia_sigla,
                    tsd.id AS tipo_soggetto_dettaglio_id,
                    tsd.descrizione AS tipo_descrizione,
-                   ts.natura_soggetto
+                   ts.natura_soggetto,
+                   -- Lo stato, parte dell'identificativo fiscale (punto 8).
+                   s.stato_id,
+                   st.codice_iso2 AS stato_iso2,
+                   st.descrizione AS stato_descrizione,
+                   -- Il segno della conferma di un'iscrizione (punto 7): lo
+                   -- spegne solo `fn_verifica_soggetto`.
+                   s.da_verificare
               FROM anagrafiche.soggetti s
               JOIN config.tipi_soggetto_dettaglio tsd ON tsd.id = s.tipo_soggetto_dettaglio_id
               JOIN config.tipi_soggetto ts ON ts.id = tsd.tipo_soggetto_id
+              JOIN config.stati st ON st.id = s.stato_id
               LEFT JOIN config.comuni c ON c.id = s.comune_id
               LEFT JOIN config.province p ON p.id = c.provincia_id
              WHERE s.id = %s::uuid
@@ -466,11 +534,42 @@ class SoggettiRepository:
             cursor.execute(sql, [soggetto_id])
             return list(jsonb_out(fetchone_scalar(cursor)) or [])
 
+    # Scopo: I motivi per cui la finestra di correzione dell'identificativo
+    #        fiscale (CF, P.IVA, stato) e' chiusa per l'utente di sessione
+    #        (`[]` = aperta). La stessa check che il guard dei soggetti solleva.
+    def check_correzione_id_fiscale(self, soggetto_id: str) -> list[dict[str, Any]]:
+        sql = "SELECT anagrafiche.fn_check_correzione_id_fiscale(%s::uuid)"
+        with connection.cursor() as cursor:
+            cursor.execute(sql, [soggetto_id])
+            return list(jsonb_out(fetchone_scalar(cursor)) or [])
+
     # Scopo: Elimina la riga dei dati societari col verbo del DB. Vero =
     #        eliminata, falso = non c'era niente da eliminare. La riga resta
     #        nello storico (la tabella e' nel registro dello storico, D-12).
     def elimina_dati_societari(self, soggetto_id: str) -> bool:
         sql = "SELECT anagrafiche.fn_elimina_dati_societari(%s::uuid)"
+        with connection.cursor() as cursor:
+            cursor.execute(sql, [soggetto_id])
+            return bool(fetchone_scalar(cursor))
+
+    # =================================================================
+    # La verifica del soggetto (brief-db-accessi-area-clienti, punto 7)
+    # =================================================================
+
+    # Scopo: I motivi per cui chi agisce non puo' verificare il soggetto, in
+    #        ordine (`[]` = puo'). La stessa check che il verbo solleva.
+    # ⚠️ Il livello `TUTTO` sul cliente non lo giudica la check: lo applica il
+    #    verbo (`fn_guard_livello`), e il frontend nasconde il gesto senza.
+    def check_verifica_soggetto(self, soggetto_id: str) -> list[dict[str, Any]]:
+        sql = "SELECT anagrafiche.fn_check_verifica_soggetto(%s::uuid)"
+        with connection.cursor() as cursor:
+            cursor.execute(sql, [soggetto_id])
+            return list(jsonb_out(fetchone_scalar(cursor)) or [])
+
+    # Scopo: Il verbo `fn_verifica_soggetto`: spegne `da_verificare`. Rende
+    #        se il soggetto ERA da verificare (`false` = niente da fare).
+    def verifica_soggetto(self, soggetto_id: str) -> bool:
+        sql = "SELECT anagrafiche.fn_verifica_soggetto(%s::uuid)"
         with connection.cursor() as cursor:
             cursor.execute(sql, [soggetto_id])
             return bool(fetchone_scalar(cursor))

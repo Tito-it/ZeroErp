@@ -9,7 +9,10 @@ import PreventiviList from '../components/PreventiviList.vue'
 import PreventiviDrawer from '../components/PreventiviDrawer.vue'
 
 const drawer = useDrawerState()
-const store = usePreventiviStore()
+// Lo store di casa della scheda: i suoi filtri sono gli «ultimi filtri della
+// pagina» alla chiusura (D8, `storeDellaScheda`). I componenti figli lo
+// chiamano senza opzioni e ricevono lo stesso.
+const store = usePreventiviStore({ diCasa: true })
 // Permessi: area `vendite` + oggetto `preventivo`, lo stesso che il BE chiede
 // su tutte le rotte `vendite/preventivi/…` (brief-db-be-fe-catalogo-oggetti-
 // permessi §3.3): un override sul preventivo dice la stessa cosa a video e all'API.

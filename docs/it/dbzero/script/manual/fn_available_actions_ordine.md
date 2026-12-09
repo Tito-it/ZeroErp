@@ -1,6 +1,6 @@
 # fn_available_actions_ordine
 
-> **Ultimo aggiornamento**: 15 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 
 ### Scopo
 
@@ -145,6 +145,12 @@ Il significato dello stato (iniziale, annullo) si legge dal vocabolario, non dal
 > bozza), seguite da quelle che il lock blocca nello stato. Fuori bozza `can_edit_testata` è vero
 > negli stati in cui una colonna resta aperta (le note di un documento vivo, `valido_al` e
 > CIG/CUP del contratto attivo), falso a documento chiuso. La tabella resta per la storia.
+>
+> 🔄 **rev 2026-12-06** (brief `brief-db-immutabilita-parla-per-prima` §10.3): la lista del
+> cliente scritta nella funzione è ritirata. Le colonne ferme anche in bozza le legge
+> `script.fn_doc_testata_in_stato` dal lucchetto di colonna vivo (`dbops.vw_non_editable_fields`):
+> in `DRAFT` `non_editable_fields` è l'elenco del lucchetto di `vendite.ordini`, cliente e numero
+> compresi.
 
 | Stato | `can_edit_testata` | `can_edit_righe` | `non_editable_fields` |
 |---|:---:|:---:|---|
@@ -263,3 +269,12 @@ Il drawer accende «Genera bolla» da qui, non da una lista di stati sua.
 Nuovo `can_edit_indirizzi`: vero se gli indirizzi si possono scrivere nello stato del
 documento, letto dal lock montato sui suoi indirizzi (in bozza sì, fuori no). Il backend li
 rifiutava da sé fuori DRAFT: ora la regola sta nel lock.
+
+## Rev 2026-12-06 — le regole condizionali del documento
+
+La capability passa a [`script.fn_doc_testata_in_stato`](/dbzero/script/funzioni/fn_doc_testata_in_stato)
+l'id del documento. Il lucchetto di colonna lo legge
+[`dbops.fn_lucchetto_colonne`](/dbzero/dbops/funzioni/fn_lucchetto_colonne), la stessa sede del form:
+oltre alle colonne ferme sempre, entrano in `non_editable_fields` quelle di una regola condizionale di
+`dbops.lock_columns_conditional` che vale per **questo** documento. Brief
+`brief-db-immutabilita-parla-per-prima` §10.12.

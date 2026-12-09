@@ -17,15 +17,11 @@ CREATE OR REPLACE FUNCTION anagrafiche.fn_soggetto_da_verificare_del_billing_acc
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 BEGIN ATOMIC
- SELECT s.id
-    FROM ((anagrafiche.billing_account ba
-      JOIN anagrafiche.soggetti_ruoli sr ON ((sr.id = ba.soggetto_ruolo_id)))
-      JOIN anagrafiche.soggetti s ON ((s.id = sr.soggetto_id)))
-   WHERE ((ba.id = fn_soggetto_da_verificare_del_billing_account.p_billing_account_id) AND s.da_verificare);
+ SELECT anagrafiche.fn_soggetto_da_verificare_del_billing_account_visibile(p_billing_account_id) AS fn_soggetto_da_verificare_del_billing_account_visibile;
 END
 
 COMMENT ON FUNCTION anagrafiche.fn_soggetto_da_verificare_del_billing_account(p_billing_account_id bigint)
-IS 'Il soggetto del billing account, se porta il segno da_verificare (anagrafiche.soggetti.da_verificare); NULL se e'' verificato, se il conto non c''e'' o se l''id e'' NULL. Pura, non solleva. La leggono i freni dei documenti fiscali: script.fn_check_fattura_emettibile e shop.trgfn_ricevute_guard_soggetto_da_verificare. SECURITY DEFINER: legge anche il conto fuori dal perimetro di chi chiama, e risponde solo l''id del soggetto da verificare.';
+IS 'Il soggetto del billing account, se porta il segno da_verificare (anagrafiche.soggetti.da_verificare); NULL se e'' verificato, se il conto non c''e'' o se l''id e'' NULL. Pura, non solleva. E'' la porta della regola: chiama il nucleo, anagrafiche.fn_soggetto_da_verificare_del_billing_account_visibile, che dentro la porta legge come il proprietario. SECURITY DEFINER: legge anche il conto fuori dal perimetro di chi chiama, e risponde solo l''id del soggetto da verificare. La leggono i freni dei documenti fiscali, script.fn_check_fattura_emettibile e shop.trgfn_ricevute_guard_soggetto_da_verificare. Il cruscotto dell''emissione chiama il nucleo, non la porta.';
 ```
 
 </div>

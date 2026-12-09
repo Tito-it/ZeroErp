@@ -5,7 +5,7 @@
 > storico delle iterazioni e' in
 > [changelog-decisioni-componenti.md](changelog-decisioni-componenti.md).
 >
-> **Ultimo aggiornamento**: 9 novembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 
 ---
 
@@ -30,7 +30,9 @@ Ogni riga BoM e' immutabile per design (UPDATE strutturale bloccato):
 per evolvere la BoM si applica il pattern "chiudi+inserisci nuova
 versione" (chiudi `valido_al` della riga corrente, inserisci nuova riga
 con `valido_dal` successivo). Garantisce ricostruzione storica e audit.
-Il guard e' [`catalogo.trgfn_articoli_componenti_block_modifica_struttura`](/dbzero/catalogo/funzioni/trgfn_articoli_componenti_block_modifica_struttura).
+I campi di struttura li ferma il lucchetto delle colonne (registro
+`dbops.automation_lock_columns`), il DELETE il rifiuto generico; la chiusura la
+giudica [`catalogo.trgfn_articoli_componenti_guard_chiusura`](/dbzero/catalogo/funzioni/trgfn_articoli_componenti_guard_chiusura).
 
 Colonne strutturali (immutabili; anche il padre: un legame non passa
 sotto un altro kit):

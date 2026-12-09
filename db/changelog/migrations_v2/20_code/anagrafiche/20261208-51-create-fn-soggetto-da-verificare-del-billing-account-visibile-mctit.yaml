@@ -1,0 +1,159 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# anagrafiche.fn_soggetto_da_verificare_del_billing_account_visibile: il nucleo
+#   INVOKER della regola «il soggetto da verificare del conto»; il BB DEFINER
+#   diventa la porta che lo chiama.
+#   Brief: brief-db-accessi-area-clienti §5.15.16, R-F-2 (Q-RF-1, Tid, 2026-12-08).
+#
+# -- PERCHE' -----------------------------------------------------
+#   Il cruscotto dell'emissione (vendite.vw_dash_competenza_gruppi, 20261208-18)
+#   chiama il BB della regola, che e' SECURITY DEFINER: una DEFINER sul cammino
+#   di una vista security_invoker spegne la catena della RLS
+#   (rls/test-rls-viste-security-invoker, 2 e 7). La regola si divide:
+#   - il NUCLEO, SECURITY INVOKER, BEGIN ATOMIC (linee-guida-sql §5c: la
+#     dipendenza sta in pg_depend, e il presidio la attraversa): legge conto,
+#     ruolo e soggetto con i diritti di chi chiama. Lo chiama la vista;
+#   - la PORTA, il BB di sempre, SECURITY DEFINER: chiama il nucleo, che dentro
+#     una DEFINER gira come il suo proprietario e legge anche il conto fuori dal
+#     perimetro. La chiamano i freni (script.fn_check_fattura_emettibile,
+#     shop.trgfn_ricevute_guard_soggetto_da_verificare): per loro non cambia
+#     niente.
+#   La regola ha un corpo solo, quello del nucleo: la porta non la ripete.
+#
+# -- ATTRIBUTI -----------------------------------------------------
+#   La porta ripete gli attributi vivi (pg_proc su dbdev, 2026-12-08; §13.7):
+#   LANGUAGE sql, STABLE, SECURITY DEFINER, SET search_path, COST 100 (il
+#   default), PARALLEL UNSAFE (il default), proprietario e EXECUTE invariati
+#   (CREATE OR REPLACE li conserva). Il nucleo: STABLE, INVOKER, EXECUTE a
+#   zeroerp_app dai privilegi di default dello schema.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261208-51-create-fn-soggetto-da-verificare-del-billing-account-visibile-mctit.yaml
+
+  - changeSet:
+      id: 20261208-51-create-fn-soggetto-da-verificare-del-billing-account-visibile
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_soggetto_da_verificare_del_billing_account_visibile: il nucleo INVOKER della regola;
+        anagrafiche.fn_soggetto_da_verificare_del_billing_account diventa la porta DEFINER che lo chiama.
+        Brief: brief-db-accessi-area-clienti §5.15.16 (R-F-2, Q-RF-1).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche'
+                 AND p.proname = 'fn_soggetto_da_verificare_del_billing_account_visibile'
+        - sqlCheck:
+            expectedResult: "1"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche'
+                 AND p.proname = 'fn_soggetto_da_verificare_del_billing_account'
+                 AND p.prosecdef
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION anagrafiche.fn_soggetto_da_verificare_del_billing_account_visibile(
+                  p_billing_account_id anagrafiche.billing_account.id%TYPE)
+              RETURNS anagrafiche.soggetti.id%TYPE
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              BEGIN ATOMIC
+                  SELECT s.id
+                    FROM anagrafiche.billing_account ba
+                    JOIN anagrafiche.soggetti_ruoli sr ON sr.id = ba.soggetto_ruolo_id
+                    JOIN anagrafiche.soggetti s ON s.id = sr.soggetto_id
+                   WHERE ba.id = p_billing_account_id
+                     AND s.da_verificare;
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_soggetto_da_verificare_del_billing_account(
+                  p_billing_account_id anagrafiche.billing_account.id%TYPE)
+              RETURNS anagrafiche.soggetti.id%TYPE
+              LANGUAGE sql
+              STABLE
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              BEGIN ATOMIC
+                  SELECT anagrafiche.fn_soggetto_da_verificare_del_billing_account_visibile(p_billing_account_id);
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION anagrafiche.fn_soggetto_da_verificare_del_billing_account_visibile(
+                  anagrafiche.billing_account.id%TYPE) IS
+                  'Il soggetto del billing account, se porta il segno da_verificare '
+                  '(anagrafiche.soggetti.da_verificare), per quanto chi chiama vede: e'' il corpo della regola. '
+                  'NULL se e'' verificato, se il conto non c''e'', se l''id e'' NULL o se il conto e'' fuori dal '
+                  'perimetro di chi chiama. Pura, non solleva. SECURITY INVOKER: la chiama il cruscotto '
+                  'dell''emissione, vendite.vw_dash_competenza_gruppi, che resta nella catena della RLS. I freni '
+                  'la raggiungono dalla porta DEFINER, anagrafiche.fn_soggetto_da_verificare_del_billing_account.';
+
+              COMMENT ON FUNCTION anagrafiche.fn_soggetto_da_verificare_del_billing_account(
+                  anagrafiche.billing_account.id%TYPE) IS
+                  'Il soggetto del billing account, se porta il segno da_verificare '
+                  '(anagrafiche.soggetti.da_verificare); NULL se e'' verificato, se il conto non c''e'' o se l''id '
+                  'e'' NULL. Pura, non solleva. E'' la porta della regola: chiama il nucleo, '
+                  'anagrafiche.fn_soggetto_da_verificare_del_billing_account_visibile, che dentro la porta legge '
+                  'come il proprietario. SECURITY DEFINER: legge anche il conto fuori dal perimetro di chi chiama, '
+                  'e risponde solo l''id del soggetto da verificare. La leggono i freni dei documenti fiscali, '
+                  'script.fn_check_fattura_emettibile e shop.trgfn_ricevute_guard_soggetto_da_verificare. Il '
+                  'cruscotto dell''emissione chiama il nucleo, non la porta.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_soggetto_da_verificare_del_billing_account(
+                  p_billing_account_id anagrafiche.billing_account.id%TYPE)
+              RETURNS anagrafiche.soggetti.id%TYPE
+              LANGUAGE sql
+              STABLE
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              BEGIN ATOMIC
+                  SELECT s.id
+                    FROM anagrafiche.billing_account ba
+                    JOIN anagrafiche.soggetti_ruoli sr ON sr.id = ba.soggetto_ruolo_id
+                    JOIN anagrafiche.soggetti s ON s.id = sr.soggetto_id
+                   WHERE ba.id = p_billing_account_id
+                     AND s.da_verificare;
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION anagrafiche.fn_soggetto_da_verificare_del_billing_account(
+                  anagrafiche.billing_account.id%TYPE) IS
+                  'Il soggetto del billing account, se porta il segno da_verificare (anagrafiche.soggetti.da_verificare); '
+                  'NULL se e'' verificato, se il conto non c''e'' o se l''id e'' NULL. Pura, non solleva. La leggono i '
+                  'freni dei documenti fiscali, script.fn_check_fattura_emettibile e '
+                  'shop.trgfn_ricevute_guard_soggetto_da_verificare, e il cruscotto dell''emissione, '
+                  'vendite.vw_dash_competenza_gruppi, che annuncia il freno prima del giro. SECURITY DEFINER: legge '
+                  'anche il conto fuori dal perimetro di chi chiama, e risponde solo l''id del soggetto da verificare.';
+
+              DROP FUNCTION IF EXISTS anagrafiche.fn_soggetto_da_verificare_del_billing_account_visibile(
+                  anagrafiche.billing_account.id%TYPE);

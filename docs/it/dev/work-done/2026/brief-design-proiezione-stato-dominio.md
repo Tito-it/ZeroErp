@@ -106,7 +106,7 @@
 > *quella* è il D4 pinning per-step della nota **(b)**.
 >
 > **Origine**: voce **V10** e §2.4 di
-> [analisi-pratiche-valutazione-stato.md](../../work-in-progress/analisi-pratiche-valutazione-stato.md) — la
+> [analisi-pratiche-valutazione-stato.md](analisi-pratiche-valutazione-stato.md) — la
 > *radice profonda del Problema 1*: pratica e documenti di dominio sono **due macchine a
 > stati sovrapposte**, e la pratica non conosce lo stato del documento in corso.
 > Cicli di vita **verificati** sui quattro domini reali (§3).
@@ -344,4 +344,4 @@ la vista-racconto deve renderizzare.
 ---
 
 *Brief archiviato il 2026-11-20: la riga V10 di
-[analisi-pratiche-valutazione-stato.md](../../work-in-progress/analisi-pratiche-valutazione-stato.md) è aggiornata.*
+[analisi-pratiche-valutazione-stato.md](analisi-pratiche-valutazione-stato.md) è aggiornata.*

@@ -1,13 +1,14 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useNavigationStore } from '../stores/navigation'
-import { useTabsStore } from '../stores/tabs'
+import { rottaApreScheda, useTabsStore } from '../stores/tabs'
+import { apriSchedaDellaRotta } from './aperturaScheda'
+import { creaNavigazioneDrawer } from './navigazioneDrawer'
 import { DOMAINS, findMenuItem, isMenuItemAllowed, resolveNavigationLabel, resolveTabIcon } from '../core/navigation'
 import { FE_NAMESPACE, STATUS_ICONS, resolveRuoloFeConfig } from '../core/constants'
 import { MOTIVO_USCITA, sessioneDichiarataChiusa } from '../core/sessione'
 import { caricaMisurePagina } from '../core/misurePagina'
 import i18n from '../core/i18n'
-import { chiudiTuttiIDrawer } from '../core/composables/useDrawerChiusuraGlobale'
 import { CODE } from '../pagamenti/vocabolari'
 import { FAMIGLIA } from '../magazzino/vocabolari'
 import { UOM_TABS } from '../catalogo/constants'
@@ -109,6 +110,21 @@ const routes = [
     path: '/attivazione-portale/:token',
     name: 'attivazione-portale',
     component: () => import('../portale/views/AttivazionePortaleView.vue'),
+    meta: { public: true }
+  },
+  // L'iscrizione da se' del cliente (brief-db-accessi-area-clienti §5.15.16
+  // A): la domanda dalla porta di un'azienda, e il link dell'email che la
+  // conferma. Pubbliche: chi si iscrive non ha ancora un accesso.
+  {
+    path: '/iscrizione',
+    name: 'iscrizione',
+    component: () => import('../anagrafiche/views/IscrizioneView.vue'),
+    meta: { public: true }
+  },
+  {
+    path: '/iscrizione/:token',
+    name: 'iscrizione-link',
+    component: () => import('../anagrafiche/views/IscrizioneLinkView.vue'),
     meta: { public: true }
   },
   // B1 §13.7: pagina attivazione account shop customer.
@@ -263,29 +279,32 @@ const routes = [
       },
 
       // --- Anagrafiche ---
+      // `piuSchede` (D2, §11.5 di brief-fe-content-tab-piu-schede-stessa-pagina):
+      // le anagrafiche e la coda dei titoli IVA sfondati ammettono piu' schede
+      // (giro 5, gruppo 1, 2026-12-08); le tabelle geografiche no.
       {
         path: 'anagrafiche/soggetti',
         name: 'anagrafiche-soggetti',
         component: () => import('../anagrafiche/views/SoggettiView.vue'),
-        meta: { domain: 'anagrafiche', menuKey: 'soggetti' }
+        meta: { domain: 'anagrafiche', menuKey: 'soggetti', piuSchede: true }
       },
       {
         path: 'anagrafiche/clienti',
         name: 'anagrafiche-clienti',
         component: () => import('../anagrafiche/views/ClientiView.vue'),
-        meta: { domain: 'anagrafiche', menuKey: 'clienti' }
+        meta: { domain: 'anagrafiche', menuKey: 'clienti', piuSchede: true }
       },
       {
         path: 'anagrafiche/fornitori',
         name: 'anagrafiche-fornitori',
         component: () => import('../anagrafiche/views/FornitoriView.vue'),
-        meta: { domain: 'anagrafiche', menuKey: 'fornitori' }
+        meta: { domain: 'anagrafiche', menuKey: 'fornitori', piuSchede: true }
       },
       {
         path: 'anagrafiche/vettori',
         name: 'anagrafiche-vettori',
         component: () => import('../anagrafiche/views/VettoriView.vue'),
-        meta: { domain: 'anagrafiche', menuKey: 'vettori' }
+        meta: { domain: 'anagrafiche', menuKey: 'vettori', piuSchede: true }
       },
       {
         path: 'anagrafiche/indirizzi',
@@ -297,7 +316,13 @@ const routes = [
         path: 'anagrafiche/titoli-iva-sfondati',
         name: 'anagrafiche-titoli-iva-sfondati',
         component: () => import('../anagrafiche/views/TitoliIvaSfondatiView.vue'),
-        meta: { domain: 'anagrafiche', menuKey: 'titoli-iva-sfondati' }
+        meta: { domain: 'anagrafiche', menuKey: 'titoli-iva-sfondati', piuSchede: true }
+      },
+      {
+        path: 'anagrafiche/iscrizioni',
+        name: 'anagrafiche-iscrizioni',
+        component: () => import('../anagrafiche/views/IscrizioniView.vue'),
+        meta: { domain: 'anagrafiche', menuKey: 'iscrizioni', piuSchede: true }
       },
 
       // --- Config ---
@@ -327,11 +352,13 @@ const routes = [
       },
 
       // --- Catalogo ---
+      // `piuSchede` sugli articoli (giro 5, gruppo 1, 2026-12-08); le unita' di
+      // misura sono configurazione dell'impianto e restano senza (§11.5).
       {
         path: 'catalogo/articoli',
         name: 'catalogo-articoli',
         component: () => import('../catalogo/views/ArticoliView.vue'),
-        meta: { domain: 'catalogo', menuKey: 'articoli' }
+        meta: { domain: 'catalogo', menuKey: 'articoli', piuSchede: true }
       },
       {
         path: 'catalogo/unita-misura',
@@ -358,6 +385,9 @@ const routes = [
       },
 
       // --- Vendite ---
+      // `piuSchede` (D2, §11.5 di brief-fe-content-tab-piu-schede-stessa-pagina):
+      // le liste di lavoro delle vendite ammettono piu' schede (Preventivi dal
+      // giro 3, le altre dal giro 5, 2026-12-08); i cruscotti no (D11b).
       {
         path: 'vendite/situazione-aperta',
         name: 'vendite-situazione-aperta',
@@ -380,7 +410,7 @@ const routes = [
         path: 'vendite/lotti',
         name: 'vendite-lotti',
         component: () => import('../vendite/views/LottiListView.vue'),
-        meta: { domain: 'vendite', menuKey: 'lotti' }
+        meta: { domain: 'vendite', menuKey: 'lotti', piuSchede: true }
       },
       {
         // Tool della fatturazione: contenitore a tab degli elenchi che il
@@ -391,15 +421,20 @@ const routes = [
         path: 'vendite/tool-fatturazione',
         name: 'vendite-tool-fatturazione',
         component: () => import('../vendite/views/ToolFatturazioneView.vue'),
-        meta: { domain: 'vendite', menuKey: 'tool-fatturazione' }
+        meta: { domain: 'vendite', menuKey: 'tool-fatturazione', piuSchede: true }
       },
+      // `piuSchede` sulle sette pagine di Strumenti (giro 5, gruppo 3,
+      // 2026-12-08, §11.5 e D11a di brief-fe-content-tab-piu-schede-stessa-
+      // pagina): code e registri, diagnostica compresa — li' non c'e' editor,
+      // solo consultazione, e confrontare due filtri dello stesso registro e'
+      // il caso d'uso della seconda scheda.
       {
         // Strumenti → Code di lavoro: vista completa a due tab (coda lavori
         // generica + coda stampa). Accesso primario dal badge top bar.
         path: 'strumenti/code-lavoro',
         name: 'strumenti-code-lavoro',
         component: () => import('../strumenti/views/CodeLavoroView.vue'),
-        meta: { domain: 'strumenti', menuKey: 'code-lavoro' }
+        meta: { domain: 'strumenti', menuKey: 'code-lavoro', piuSchede: true }
       },
       {
         // Strumenti → Giornale eventi: la vista e il client restano in
@@ -408,7 +443,7 @@ const routes = [
         path: 'strumenti/giornale',
         name: 'strumenti-giornale',
         component: () => import('../vendite/views/GiornaleListView.vue'),
-        meta: { domain: 'strumenti', menuKey: 'giornale' }
+        meta: { domain: 'strumenti', menuKey: 'giornale', piuSchede: true }
       },
       {
         // Strumenti → Email: le mail dell'operatore, voce senza area
@@ -416,7 +451,7 @@ const routes = [
         path: 'strumenti/email',
         name: 'strumenti-email',
         component: () => import('../strumenti/views/EmailLogView.vue'),
-        meta: { domain: 'strumenti', menuKey: 'email' }
+        meta: { domain: 'strumenti', menuKey: 'email', piuSchede: true }
       },
       // Strumenti → Diagnostica (Tid 2026-10-06, prima in Amm. software): le
       // viste restano in `amministrazione/` perche' endpoint e permesso
@@ -426,56 +461,59 @@ const routes = [
         path: 'strumenti/diagnostica/processi-automatici',
         name: 'strumenti-diagnostica-processi-automatici',
         component: () => import('../amministrazione/views/ProcessiAutomaticiListView.vue'),
-        meta: { domain: 'strumenti', menuKey: 'processi-automatici' }
+        meta: { domain: 'strumenti', menuKey: 'processi-automatici', piuSchede: true }
       },
       {
         path: 'strumenti/diagnostica/audit-log',
         name: 'strumenti-diagnostica-audit-log',
         component: () => import('../amministrazione/views/AuditLogView.vue'),
-        meta: { domain: 'strumenti', menuKey: 'audit-log' }
+        meta: { domain: 'strumenti', menuKey: 'audit-log', piuSchede: true }
       },
       {
         path: 'strumenti/diagnostica/error-log',
         name: 'strumenti-diagnostica-error-log',
         component: () => import('../amministrazione/views/ErrorLogListView.vue'),
-        meta: { domain: 'strumenti', menuKey: 'error-log' }
+        meta: { domain: 'strumenti', menuKey: 'error-log', piuSchede: true }
       },
       {
         path: 'strumenti/diagnostica/email-log',
         name: 'strumenti-diagnostica-email-log',
         component: () => import('../amministrazione/views/EmailLogsListView.vue'),
-        meta: { domain: 'strumenti', menuKey: 'email-log' }
+        meta: { domain: 'strumenti', menuKey: 'email-log', piuSchede: true }
       },
       {
         path: 'vendite/preventivi',
         name: 'vendite-preventivi',
         component: () => import('../vendite/preventivi/views/PreventiviView.vue'),
-        meta: { domain: 'vendite', menuKey: 'preventivi' }
+        meta: { domain: 'vendite', menuKey: 'preventivi', piuSchede: true }
       },
       {
         path: 'vendite/offerte',
         name: 'vendite-offerte',
         component: () => import('../vendite/offerte/views/OfferteView.vue'),
-        meta: { domain: 'vendite', menuKey: 'offerte' }
+        meta: { domain: 'vendite', menuKey: 'offerte', piuSchede: true }
       },
       {
         path: 'vendite/ordini',
         name: 'vendite-ordini',
         component: () => import('../vendite/ordini/views/OrdiniView.vue'),
-        meta: { domain: 'vendite', menuKey: 'ordini' }
+        meta: { domain: 'vendite', menuKey: 'ordini', piuSchede: true }
       },
       {
         path: 'vendite/fatture',
         name: 'vendite-fatture',
         component: () => import('../vendite/views/FattureListView.vue'),
-        meta: { domain: 'vendite', menuKey: 'fatture' }
+        meta: { domain: 'vendite', menuKey: 'fatture', piuSchede: true }
       },
       // ── Incassi ───────────────────────────────────────────────
+      // `piuSchede` (D2, §11.5 di brief-fe-content-tab-piu-schede-stessa-pagina):
+      // distinte e code ammettono piu' schede (giro 5, gruppo 2, 2026-12-08);
+      // i canali d'incasso no, sono configurazione dell'impianto.
       {
         path: 'pagamenti/distinte',
         name: 'pagamenti-distinte',
         component: () => import('../pagamenti/views/DistinteListView.vue'),
-        meta: { domain: 'pagamenti', menuKey: 'distinte' }
+        meta: { domain: 'pagamenti', menuKey: 'distinte', piuSchede: true }
       },
       // ⭐ Due rotte, UNA vista: la coda che si apre la dice `meta.coda`
       // (Q-4 -> c). Cosi' le due porte sono deep-linkabili e distinguibili
@@ -484,25 +522,25 @@ const routes = [
         path: 'pagamenti/righe/da-abbinare',
         name: 'pagamenti-coda-abbinare',
         component: () => import('../pagamenti/views/CodaRigheView.vue'),
-        meta: { domain: 'pagamenti', menuKey: 'coda-abbinare', coda: CODE.DA_ABBINARE }
+        meta: { domain: 'pagamenti', menuKey: 'coda-abbinare', coda: CODE.DA_ABBINARE, piuSchede: true }
       },
       {
         path: 'pagamenti/righe/sospese',
         name: 'pagamenti-coda-sospese',
         component: () => import('../pagamenti/views/CodaRigheView.vue'),
-        meta: { domain: 'pagamenti', menuKey: 'coda-sospese', coda: CODE.SOSPESE }
+        meta: { domain: 'pagamenti', menuKey: 'coda-sospese', coda: CODE.SOSPESE, piuSchede: true }
       },
       {
         path: 'pagamenti/rate-fuori-capienza',
         name: 'pagamenti-rate-fuori-capienza',
         component: () => import('../pagamenti/views/RateFuoriCapienzaView.vue'),
-        meta: { domain: 'pagamenti', menuKey: 'rate-fuori-capienza' }
+        meta: { domain: 'pagamenti', menuKey: 'rate-fuori-capienza', piuSchede: true }
       },
       {
         path: 'pagamenti/eccedenze',
         name: 'pagamenti-eccedenze',
         component: () => import('../pagamenti/views/EccedenzeView.vue'),
-        meta: { domain: 'pagamenti', menuKey: 'eccedenze' }
+        meta: { domain: 'pagamenti', menuKey: 'eccedenze', piuSchede: true }
       },
       {
         path: 'pagamenti/canali-incasso',
@@ -511,12 +549,17 @@ const routes = [
         meta: { domain: 'pagamenti', menuKey: 'canali-incasso' }
       },
       {
+        // `piuSchede` (giro 5, gruppo 1, 2026-12-08): i PSP sono un'anagrafica e
+        // usano la pagina dei vettori (`SpecializzazionePagina`).
         path: 'pagamenti/psp',
         name: 'pagamenti-psp',
         component: () => import('../pagamenti/views/PspView.vue'),
-        meta: { domain: 'pagamenti', menuKey: 'psp' }
+        meta: { domain: 'pagamenti', menuKey: 'psp', piuSchede: true }
       },
       // ── Magazzino ─────────────────────────────────────────────
+      // `piuSchede` (D2, §11.5 di brief-fe-content-tab-piu-schede-stessa-pagina):
+      // tutte le pagine del dominio (giro 5, gruppo 2, 2026-12-08). Inventari e
+      // rettifiche sono due pagine: ognuna ricorda i suoi filtri (D8).
       // ⭐ Due rotte, UNA vista per il documento interno: la famiglia che si
       //    apre la dice `meta.famiglia` (Q-1: inventario e rettifica sono una
       //    implementazione con due configurazioni, `FAMIGLIE` di
@@ -529,25 +572,25 @@ const routes = [
         path: 'magazzino/magazzini',
         name: 'magazzino-magazzini',
         component: () => import('../magazzino/views/MagazziniListView.vue'),
-        meta: { domain: 'magazzino', menuKey: 'magazzini' }
+        meta: { domain: 'magazzino', menuKey: 'magazzini', piuSchede: true }
       },
       {
         path: 'magazzino/inventari',
         name: 'magazzino-inventari',
         component: () => import('../magazzino/views/DocumentiInterniListView.vue'),
-        meta: { domain: 'magazzino', menuKey: 'inventari', famiglia: FAMIGLIA.INVENTARI }
+        meta: { domain: 'magazzino', menuKey: 'inventari', famiglia: FAMIGLIA.INVENTARI, piuSchede: true }
       },
       {
         path: 'magazzino/rettifiche',
         name: 'magazzino-rettifiche',
         component: () => import('../magazzino/views/DocumentiInterniListView.vue'),
-        meta: { domain: 'magazzino', menuKey: 'rettifiche', famiglia: FAMIGLIA.RETTIFICHE }
+        meta: { domain: 'magazzino', menuKey: 'rettifiche', famiglia: FAMIGLIA.RETTIFICHE, piuSchede: true }
       },
       {
         path: 'magazzino/disponibilita',
         name: 'magazzino-disponibilita',
         component: () => import('../magazzino/views/DisponibilitaView.vue'),
-        meta: { domain: 'magazzino', menuKey: 'disponibilita' }
+        meta: { domain: 'magazzino', menuKey: 'disponibilita', piuSchede: true }
       },
       {
         // Il registro: sola lettura per costruzione (la porta e' la primitiva
@@ -556,43 +599,43 @@ const routes = [
         path: 'magazzino/movimenti',
         name: 'magazzino-movimenti',
         component: () => import('../magazzino/views/MovimentiView.vue'),
-        meta: { domain: 'magazzino', menuKey: 'movimenti' }
+        meta: { domain: 'magazzino', menuKey: 'movimenti', piuSchede: true }
       },
       {
         path: 'vendite/ddt',
         name: 'vendite-ddt',
         component: () => import('../vendite/ddt/views/DdtView.vue'),
-        meta: { domain: 'vendite', menuKey: 'ddt' }
+        meta: { domain: 'vendite', menuKey: 'ddt', piuSchede: true }
       },
       {
         path: 'vendite/resi',
         name: 'vendite-resi',
         component: () => import('../vendite/resi/views/ResiView.vue'),
-        meta: { domain: 'vendite', menuKey: 'resi' }
+        meta: { domain: 'vendite', menuKey: 'resi', piuSchede: true }
       },
       {
         path: 'vendite/listini',
         name: 'vendite-listini',
         component: () => import('../vendite/views/ListiniView.vue'),
-        meta: { domain: 'vendite', menuKey: 'listini' }
+        meta: { domain: 'vendite', menuKey: 'listini', piuSchede: true }
       },
       {
         path: 'vendite/contratti',
         name: 'vendite-contratti',
         component: () => import('../vendite/views/ContrattiListView.vue'),
-        meta: { domain: 'vendite', menuKey: 'contratti' }
+        meta: { domain: 'vendite', menuKey: 'contratti', piuSchede: true }
       },
       {
         path: 'vendite/promo-articoli',
         name: 'vendite-promo-articoli',
         component: () => import('../vendite/views/PromoArticoliListView.vue'),
-        meta: { domain: 'vendite', menuKey: 'promo-articoli' }
+        meta: { domain: 'vendite', menuKey: 'promo-articoli', piuSchede: true }
       },
       {
         path: 'vendite/approvazioni-prezzo',
         name: 'vendite-approvazioni-prezzo',
         component: () => import('../vendite/views/ApprovazioniPrezzoListView.vue'),
-        meta: { domain: 'vendite', menuKey: 'approvazioni-prezzo' }
+        meta: { domain: 'vendite', menuKey: 'approvazioni-prezzo', piuSchede: true }
       },
 
       // --- Pratiche ---
@@ -605,10 +648,13 @@ const routes = [
         meta: { domain: 'pratiche', menuKey: 'home' }
       },
       {
+        // `piuSchede` (giro 5, gruppo 4, 2026-12-08, §11.5 di
+        // brief-fe-content-tab-piu-schede-stessa-pagina): l'elenco delle
+        // pratiche. La home no: e' un launcher che rimanda qui.
         path: 'pratiche/gestione',
         name: 'pratiche-gestione',
         component: () => import('../pratiche/views/PraticheDashboard.vue'),
-        meta: { domain: 'pratiche', menuKey: 'gestione' }
+        meta: { domain: 'pratiche', menuKey: 'gestione', piuSchede: true }
       },
 
       // --- Rotte placeholder per domini senza pagine dedicate ---
@@ -676,7 +722,8 @@ const routes = [
 ]
 
 // Navigation guard — protegge rotte, imposta dominio, apre tab
-async function guardiaNavigazione(to) {
+
+async function guardiaNavigazione(to, from) {
   const auth = useAuthStore()
 
   // Rotte pubbliche (login, reset, attivazione)
@@ -832,43 +879,31 @@ async function guardiaNavigazione(to) {
   //    due dialog per un clic. Oltre il limite l'operatore sceglie quali
   //    schede chiudere (proposta la piu' vecchia); «Annulla» non chiude niente
   //    e lo lascia dov'era.
-  if (domain && domain !== 'home' && to.name !== 'forbidden' && to.name !== 'not-found') {
-    const tabs = useTabsStore()
-    if (tabs.serveFarePosto(to.path)) {
-      const daChiudere = await tabs.chiediSchedeDaChiudere()
-      if (!daChiudere) return false
-      for (const id of daChiudere) tabs.removeTab(id)
-    }
-    const opened = tabs.openTab({
-      path: to.path,
+  // ⭐ E l'ultima domanda e' la conferma delle modifiche non salvate della
+  //    scheda che si lascia (`navigazioneDrawer.js`, 2026-12-08): prima di
+  //    toccare le schede, perche' «Annulla» lasci tutto com'era. Una rotta
+  //    senza scheda (la home) la chiede qui.
+  const primaDiLasciare = (arrivo) => navigazioneDrawer.primaDiLasciare(to, from, arrivo)
+  if (rottaApreScheda(to)) {
+    const aperta = await apriSchedaDellaRotta(useTabsStore(), to, {
       label: resolveNavigationLabel(to.meta, t) || to.path,
-      domain: domain,
-      menuKey: to.meta.menuKey || null,
-      icon: resolveTabIcon(to.meta)
+      icon: resolveTabIcon(to.meta),
+      primaDiLasciare,
     })
-    if (!opened) return false
+    if (!aperta) return false
+  } else if (!(await primaDiLasciare(null))) {
+    return false
   }
 }
 
-// ⭐ CHIUSURA GLOBALE DEI DRAWER a ogni cambio di PAGINA.
-// I drawer sono teleportati sul body e le view vivono sotto KeepAlive: senza
-// questo, cambiare rotta lascia la pila di pannelli aperta DAVANTI alla pagina
-// d'arrivo — misurato in-app il 2026-08-19 partendo dal «apri la coda filtrata»
-// del pannello merce, con ordine e DDT ancora impilati sopra la coda.
-//
-// ⚠️ `afterEach` e non `beforeEach`: si chiude solo quando la navigazione e'
-// davvero avvenuta. Il guard sopra puo' ancora rifiutarla (limite tab
-// raggiunto, area bloccata, redirect al login) e chiudere i drawer di una
-// navigazione poi annullata significherebbe far sparire il pannello su cui
-// l'utente sta lavorando senza che si sia mosso nulla.
-//
-// ⚠️ Solo sul PATH, mai sulla query: le liste sincronizzano filtri e ripuliscono
-// i deep-link con `router.replace` sulla stessa pagina (es. la coda accrediti
-// che toglie `ddt_id` dall'URL). Chiudere li' sarebbe un drawer che si chiude
-// da solo mentre si filtra.
-function chiudiDrawerAlCambioPagina(to, from) {
-  if (to.path !== from.path) chiudiTuttiIDrawer()
-}
+// ⭐ I DRAWER ALLA NAVIGAZIONE: la navigazione verso un'altra pagina chiude i
+//    drawer della scheda che si lascia; il cambio di scheda li lascia
+//    nascosti (giro 4 di brief-fe-content-tab-piu-schede-stessa-pagina, D4).
+//    La regola e il suo perche' stanno in `navigazioneDrawer.js`. Fino al
+//    2026-12-07 ogni cambio di percorso, e dal giro 1 ogni cambio di scheda,
+//    chiudeva TUTTI i drawer (rilievo in-app del 2026-08-19: la pila di
+//    pannelli restava davanti alla pagina d'arrivo).
+const navigazioneDrawer = creaNavigazioneDrawer(() => useTabsStore())
 
 // Scopo: il router dell'app, sulla BASE della porta da cui si entra
 //        (P-PERCORSO-2 di brief-db-accessi-area-clienti, §5.14.6 punto 5,
@@ -883,7 +918,9 @@ function chiudiDrawerAlCambioPagina(to, from) {
 //    pagina da aprire.
 export function creaRouter(base = import.meta.env.BASE_URL) {
   const router = createRouter({ history: createWebHistory(base), routes })
+  // Prima del guard: la scheda di partenza si legge prima che il guard la cambi.
+  router.beforeEach(navigazioneDrawer.prima)
   router.beforeEach(guardiaNavigazione)
-  router.afterEach(chiudiDrawerAlCambioPagina)
+  router.afterEach(navigazioneDrawer.dopo)
   return router
 }

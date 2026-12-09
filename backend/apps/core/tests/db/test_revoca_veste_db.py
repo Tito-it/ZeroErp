@@ -34,6 +34,7 @@ from apps.amm_software.db.amm_software_repository import AmmSoftwareRepository
 from apps.core.db.auth_repository import AuthRepository
 from apps.core.services.db_error_fields import structured_db_error_code
 from apps.core.services.invito_veste import PORTA_PORTALE, InvitoVeste
+from apps.core.services.token_service import TokenService
 from apps.core.tests.db_e2e import (
     apri_super_admin_costruito,
     apri_transazione_annullata,
@@ -102,12 +103,18 @@ class RevocaVesteDbTests(unittest.TestCase):
         self.assertIs(AuthRepository().revoca_veste(self.veste_cliente), False)
         self.assertEqual(self._veste(self.veste_cliente)[0], "REVOCATA")
 
+    # ⭐ Dal 2026-12-07 il link passa dal verbo `fn_accetta_invito_veste`
+    #    (§5.15.16 punto 12): un token della veste, emesso dopo la revoca senza
+    #    togliere il segno, non la riaccende. Prima si accendeva la veste con
+    #    `AuthRepository.attiva_identita`, ritirata.
     def test_la_veste_revocata_non_si_riaccende(self):
         AuthRepository().revoca_veste(self.veste_cliente)
+        token = TokenService().create(
+            tipo=PORTA_PORTALE.token_invito, auth_user_id=self.cliente, scadenza_ore=1,
+            identita_id=self.veste_cliente,
+        )
         with self.assertRaises(DatabaseError) as ctx, transaction.atomic():
-            AuthRepository().attiva_identita(
-                self.veste_cliente, auth_user_id=self.cliente, ruoli_applicativi=("CLIENTE",),
-            )
+            TokenService().accetta_invito_veste(token, PORTA_PORTALE.token_tipi, PORTA_PORTALE.ruoli, None)
         self.assertEqual(structured_db_error_code(ctx.exception), "E_VESTE_REVOCATA")
 
     # Il nuovo invito toglie il segno nella transazione del token, e la veste
@@ -119,7 +126,7 @@ class RevocaVesteDbTests(unittest.TestCase):
     def test_il_nuovo_invito_toglie_il_segno(self):
         self.cur.execute("SELECT dbops.fn_pgtap_crea_porta(%s)", [self.azienda])
         AuthRepository().revoca_veste(self.veste_cliente)
-        InvitoVeste().emetti(
+        emissione = InvitoVeste().emetti(
             PORTA_PORTALE,
             auth_user_id=self.cliente,
             identita_id=self.veste_cliente,
@@ -130,12 +137,14 @@ class RevocaVesteDbTests(unittest.TestCase):
         self.assertNotEqual(stato, "REVOCATA")
         self.assertIs(attivo, False)
         self.assertIsNone(revocata_da)
-        self.assertIs(
-            AuthRepository().attiva_identita(
-                self.veste_cliente, auth_user_id=self.cliente, ruoli_applicativi=("CLIENTE",),
-            ),
-            True,
+        # Il link del nuovo invito la accende: il verbo rende la veste.
+        self.assertEqual(
+            TokenService().accetta_invito_veste(
+                emissione.token, PORTA_PORTALE.token_tipi, PORTA_PORTALE.ruoli, None,
+            )[:2],
+            (self.cliente, self.veste_cliente),
         )
+        self.assertIs(self._veste(self.veste_cliente)[1], True)
 
     # Senza porta principale il nuovo invito non parte: `E_AZIENDA_SENZA_PORTA`,
     # e la veste resta revocata (D-PO-3).

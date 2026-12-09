@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_clienti_guard_stato_date`
 
-> **Ultimo aggiornamento**: 1 dicembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -15,6 +15,8 @@
 > * [anagrafiche.trgfn_clienti_set_periodo](/dbzero/anagrafiche/funzioni/trgfn_clienti_set_periodo) — il periodo calcolato dalle stesse date
 > * [script.fn_disdetta_cliente](/dbzero/script/funzioni/fn_disdetta_cliente) — la chiusura del cliente
 > * [anagrafiche.fn_stati_cliente_fornitura](/dbzero/anagrafiche/funzioni/fn_stati_cliente_fornitura) — gli stati che pretendono l'attivazione
+> * [anagrafiche.fn_stati_cliente_chiusi](/dbzero/anagrafiche/funzioni/fn_stati_cliente_chiusi) — gli stati chiusi, che pretendono la chiusura
+> * [anagrafiche.trgfn_clienti_guard_data_chiusura_ferma](/dbzero/anagrafiche/funzioni/trgfn_clienti_guard_data_chiusura_ferma) — da chiuso la data di chiusura non cambia
 >
 > Guide:
 >
@@ -25,8 +27,14 @@
 ### 🎯 Scopo Principale
 
 `anagrafiche.trgfn_clienti_guard_stato_date` tiene in regola lo stato del cliente e le date che lo
-accompagnano, a ogni nascita e a ogni modifica: il percorso degli stati, la data di chiusura che non cambia,
-la data che ogni stato pretende.
+accompagnano, a ogni nascita e a ogni modifica: il percorso degli stati e la data che ogni stato pretende.
+È un guard di valore (fase `a10`): giudica lo stato e le date nuovi.
+
+Che la data di chiusura di un cliente chiuso non cambi non lo dice lui: è una regola d'immutabilità e
+parla prima, in fase `a03`,
+[anagrafiche.trgfn_clienti_guard_data_chiusura_ferma](/dbzero/anagrafiche/funzioni/trgfn_clienti_guard_data_chiusura_ferma)
+(`E_CLIENTE_DATA_CHIUSURA_IMMUTABILE`). Una scrittura che cambia la data di un chiuso e porta anche uno
+stato che non esiste riceve quel rifiuto, non quello dello stato.
 
 ---
 
@@ -34,9 +42,8 @@ la data che ogni stato pretende.
 
 | Regola | Codice |
 | --- | --- |
-| un cliente non nasce annullato né aggregante (il gruppo `AN` di `config.stati_cliente.codice`): annullato non ha date, non occupa e terrebbe per sempre il posto del suo billing account | `E_CLIENTE_NASCE_ANNULLATO` |
+| un cliente non nasce annullato né aggregante (`codice_interno` `AN` o `AG`): annullato non ha date, non occupa e terrebbe per sempre il posto del suo billing account | `E_CLIENTE_NASCE_ANNULLATO` |
 | lo stato cambia solo lungo il percorso di `config.transizioni_stati_cliente` (le transizioni attive) | `E_CLIENTE_STATO_TRANSIZIONE_INVALIDA` |
-| un cliente chiuso, in qualunque forma, non cambia più la data di chiusura, nemmeno quando diventa «chiuso e fatturato» | `E_CLIENTE_DATA_CHIUSURA_IMMUTABILE` |
 | ogni stato pretende la sua data | `E_CLIENTE_STATO_SENZA_DATA` |
 | la chiusura non precede l'attivazione (l'annullato escluso: il periodo gli toglie le date); uguale è un giorno di fornitura | `E_DATA_CHIUSURA` |
 
@@ -46,13 +53,14 @@ Le date che ogni stato pretende:
 | --- | --- |
 | attivo, richiesta di sospensione | attivazione |
 | sospeso (fatturabile o no) | attivazione, sospensione |
-| chiuso (`CH`, `CM`, `CW`, `CF`) | attivazione, chiusura |
+| chiuso (`anagrafiche.fn_stati_cliente_chiusi`: `CH`, `CM`, `CW`, `CF`) | attivazione, chiusura |
 | attivo dopo una sospensione | anche la riattivazione |
 | pre-contrattuale, annullato, aggregante | nessuna |
 
 Gli stati che pretendono l'attivazione sono gli **stati di fornitura**, quelli in cui il cliente è o è stato una
 fornitura: il guard li legge da `anagrafiche.fn_stati_cliente_fornitura`, la stessa sede della chiave del cliente
-manuale e della catena delle istanze.
+manuale e della catena delle istanze. Gli stati chiusi li legge da `anagrafiche.fn_stati_cliente_chiusi`, la
+stessa sede del guard della data ferma.
 
 Il percorso vale per i **cambi** di stato. Un cliente nasce in qualunque stato tranne il gruppo annullato,
 purché abbia le date che lo stato pretende; all'annullato si arriva dal percorso. Quando mancano più date, il rifiuto nomina la prima nell'ordine in cui la vita del cliente le
@@ -74,7 +82,6 @@ vincolo sul PDP e della chiave del cliente manuale.
 ### Codici errore
 
 * `E_CLIENTE_STATO_TRANSIZIONE_INVALIDA` — un cambio di stato fuori percorso. Campo `stato_cliente_id`.
-* `E_CLIENTE_DATA_CHIUSURA_IMMUTABILE` — la data di chiusura di un cliente chiuso cambia. Campo `data_chiusura`.
 * `E_CLIENTE_STATO_SENZA_DATA` — manca la data che lo stato pretende. Il campo è la data mancante.
 * `E_DATA_CHIUSURA` — la chiusura precede l'attivazione. Campo `data_chiusura`.
 
@@ -83,8 +90,8 @@ vincolo sul PDP e della chiave del cliente manuale.
 ### Test
 
 * `db/pgtap/anagrafiche/test-cliente-manuale-chiave-unica-v1.sql` — le date pretese da sospeso, riattivato e
-  chiuso, il chiuso che non torna attivo, la data di chiusura che non cambia, il passaggio a «chiuso e
-  fatturato» e il ritorno indietro rifiutato, la disdetta di un sospeso.
+  chiuso, il chiuso che non torna attivo, il passaggio a «chiuso e fatturato» e il ritorno indietro rifiutato,
+  la disdetta di un sospeso; (18, 18b) la data di chiusura ferma, che parla prima di uno stato inesistente.
 * `db/pgtap/anagrafiche/test-cliente-chiusura-inclusiva-e-nascita-v1.sql` (7-9, 13) — la nascita annullata o
   aggregante rifiutata, quella pre-contrattuale ammessa; (13) nato senza date, chiede l'attivazione esattamente
   ogni stato di fornitura.
@@ -93,6 +100,10 @@ vincolo sul PDP e della chiave del cliente manuale.
 
 ### Note di migrazione
 
+* 2026-12-08 — la data di chiusura ferma passa a `anagrafiche.trgfn_clienti_guard_data_chiusura_ferma`, in fase
+  `a03`: parla prima della chiave inesistente e del percorso. Qui restano le regole di valore. Gli stati chiusi
+  si leggono da `anagrafiche.fn_stati_cliente_chiusi`; la nascita annullata si riconosce da `codice_interno`
+  (`AN`, `AG`).
 * 2026-12-01 — gli stati che pretendono l'attivazione si leggono da `anagrafiche.fn_stati_cliente_fornitura`,
   non più per elenco. Stesso comportamento.
 * 2026-11-30 — la nascita in uno stato del gruppo annullato è rifiutata. I log passano la transazione in corso,

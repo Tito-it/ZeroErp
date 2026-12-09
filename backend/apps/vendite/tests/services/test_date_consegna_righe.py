@@ -45,7 +45,9 @@ _REPO_PREVENTIVI = "apps.vendite.services.preventivi_service.PreventiviRepositor
 def _repo(classe: type) -> MagicMock:
     repo = MagicMock()
     repo.colonne_date_consegna.return_value = classe.colonne_date_consegna()
-    repo.scrivi_data_consegna.return_value = {"aggiornate": 3, "saltate": 1}
+    repo.scrivi_data_consegna.return_value = {
+        "aggiornate": 3, "saltate_per_motivo": {"RIGA_SPEDITA": 1, "RIGA_FERMA": 2},
+    }
     return repo
 
 
@@ -66,7 +68,9 @@ class DateConsegnaRigheTests(SimpleTestCase):
             solo_vuote=False, anteprima=False,
         )
         self.assertEqual(out["aggiornate"], 3)
-        self.assertEqual(out["saltate_spedite"], 1)
+        # Le saltate arrivano per motivo, com'e' il repository a contarle: il
+        # service non le somma e non ne sceglie una.
+        self.assertEqual(out["saltate_per_motivo"], {"RIGA_SPEDITA": 1, "RIGA_FERMA": 2})
         self.assertFalse(out["anteprima"])
 
     def test_solo_vuote_e_anteprima_arrivano_al_repository(self) -> None:
@@ -137,11 +141,15 @@ class OrdiniDateConsegnaTests(SimpleTestCase):
         repo = repo_cls.return_value
         repo.colonne_date_consegna.return_value = OrdiniRepository.colonne_date_consegna()
         repo.get_stato_codice.return_value = "PARZIALMENTE_EVASO"
-        repo.scrivi_data_consegna.return_value = {"aggiornate": 2, "saltate": 1}
+        repo.scrivi_data_consegna.return_value = {
+            "aggiornate": 2, "saltate_per_motivo": {"RIGA_SPEDITA": 1},
+        }
         out = ordini_service.aggiorna_date_consegna(7, {
             "colonna": "data_consegna_confermata", "data": "2026-11-20", "modalita": "TUTTE",
         })
-        self.assertEqual((out["aggiornate"], out["saltate_spedite"]), (2, 1))
+        self.assertEqual(
+            (out["aggiornate"], out["saltate_per_motivo"]), (2, {"RIGA_SPEDITA": 1}),
+        )
         repo.get_ordine.assert_not_called()
 
     @patch(_REPO_ORDINI, autospec=True)

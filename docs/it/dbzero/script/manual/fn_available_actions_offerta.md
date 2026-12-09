@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_available_actions_offerta`
 
-> **Ultimo aggiornamento**: 15 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -110,9 +110,11 @@ vivi, e negli indici unici che ammettono al più un contratto vivo e un ordine v
 ### Che cosa si modifica nello stato
 
 * **La testata**: le colonne non modificabili sono quelle «sempre» (i campi di sistema e quelli che
-  scrivono i passaggi di stato: codice, uid, numero e padre della revisione, stato, date di
-  emissione, accettazione, rifiuto e annullo), seguite da quelle che il lock di testata blocca nello
-  stato, lette con `script.fn_doc_testata_in_stato`. La testata è modificabile se nello stato almeno
+  scrivono i passaggi di stato: uid, numero della revisione, stato, date di emissione,
+  accettazione, rifiuto e annullo), poi quelle del lucchetto di colonna (il codice, il padre della
+  revisione, la utility, l'emittente), poi quelle che il lock di testata blocca nello stato, tutte
+  lette con `script.fn_doc_testata_in_stato`. Dal 2026-12-06 codice e padre della revisione non
+  sono più fra le «sempre» della capability: li dice il lucchetto. La testata è modificabile se nello stato almeno
   una colonna si cambia: fuori bozza restano aperte, per esempio, le note di un documento vivo e la
   motivazione del rifiuto.
 * **Fornitura e indirizzi**: dal lock montato sui satelliti, con `script.fn_doc_riga_modificabile`.
@@ -167,6 +169,16 @@ suo elenco degli stati terminali.
   loro indice unico sono ritirati (`brief-db-sorgente-documento-e-riga`).
 * 2026-11-13 — «in bozza» dallo stato iniziale del vocabolario, non dal codice; nasce
   `stato_terminale` (`brief-db-stati-documento-dal-vocabolario`, giro 2).
+
+
+## Rev 2026-12-06 — le regole condizionali del documento
+
+La capability passa a [`script.fn_doc_testata_in_stato`](/dbzero/script/funzioni/fn_doc_testata_in_stato)
+l'id del documento. Il lucchetto di colonna lo legge
+[`dbops.fn_lucchetto_colonne`](/dbzero/dbops/funzioni/fn_lucchetto_colonne), la stessa sede del form:
+oltre alle colonne ferme sempre, entrano in `non_editable_fields` quelle di una regola condizionale di
+`dbops.lock_columns_conditional` che vale per **questo** documento. Brief
+`brief-db-immutabilita-parla-per-prima` §10.12.
 
 ---
 

@@ -7,7 +7,7 @@
 >
 > **Vedi anche** — viste DB:
 >
-> * [vendite.vw_dash_competenza_mensile](/dbzero/vendite/manual/vw_dash_competenza_mensile) / [vw_dash_competenza_attivita](/dbzero/vendite/manual/vw_dash_competenza_attivita) / [vw_dash_competenza_errori](/dbzero/vendite/manual/vw_dash_competenza_errori)
+> * [vendite.vw_dash_competenza_mensile](/dbzero/vendite/manual/vw_dash_competenza_mensile) / [vw_dash_competenza_attivita](/dbzero/vendite/manual/vw_dash_competenza_attivita) / [vw_dash_competenza_errori](/dbzero/vendite/manual/vw_dash_competenza_errori) / [vw_dash_competenza_gruppi](/dbzero/vendite/manual/vw_dash_competenza_gruppi)
 > * [vendite.vw_dash_backlog_riepilogo](/dbzero/vendite/manual/vw_dash_backlog_riepilogo) / [vw_dash_backlog_documenti](/dbzero/vendite/manual/vw_dash_backlog_documenti)
 > * [vendite.vw_dash_aperto_riepilogo](/dbzero/vendite/manual/vw_dash_aperto_riepilogo) / [vw_dash_aperto_documenti](/dbzero/vendite/manual/vw_dash_aperto_documenti)
 >
@@ -496,7 +496,23 @@ verranno eseguiti. È il caso in cui vale la pena avvisare chi gestisce il siste
 
 ### 7.5 Quando qualcosa si ferma
 
-Gli errori vivi del mese compaiono nel **pannello errori** della Lente 1. Da lì il
+**Prima del giro, sulla riga.** Nella lista dei documenti da emettere, un gruppo che adesso non si
+può emettere resta visibile, ma non si seleziona e «Fattura questo» è spento col motivo. I motivi
+sono due, e accanto al riferimento compare il segno di chi ferma la riga:
+
+* **trattenuto da un lotto** (segno del lotto): un giro ancora vivo lo ha già preso in carico. Il
+  pulsante porta al lotto, e per fatturarlo a parte va prima tolto da quel giro;
+* **cliente da verificare** (segno del soggetto): il cliente del conto di fatturazione è nato da
+  un'iscrizione e nessun operatore l'ha ancora verificato, quindi la fattura non passerebbe il
+  cancello dell'emissione ([Soggetti e ruoli](/guide/soggetti-e-ruoli-anagrafici#il-soggetto-da-verificare)).
+  Il pulsante porta alla sua scheda, dove lo si verifica.
+
+Se valgono tutti e due, il motivo scritto è quello del lotto, ma il segno del soggetto c'è comunque.
+I totali sopra la lista tolgono solo i trattenuti, e dicono quanti sono. Il gruppo col cliente da
+verificare resta lavoro da emettere, come lo conta la card del mese, e il giro di tutto il mese lo
+prende: lì lo step si ferma col motivo, come una fattura che non passa il cancello.
+
+**Dopo il giro.** Gli errori vivi del mese compaiono nel **pannello errori** della Lente 1. Da lì il
 codice del lotto è **cliccabile** e porta direttamente al lotto interessato, dove si
 vedono le fatture, i tentativi già fatti e il motivo del blocco — senza doverlo
 cercare a mano nell'elenco dei lotti.

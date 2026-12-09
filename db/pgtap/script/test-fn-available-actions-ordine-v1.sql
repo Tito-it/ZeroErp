@@ -11,7 +11,7 @@
 -- 4)  DRAFT -> seconda azione 'annulla' (ANNULLATO, ordine=60)
 -- 5)  DRAFT -> can_edit_testata=true, can_edit_righe=true, can_change_state=true
 -- 6)  DRAFT -> can_push_commessa=false, reason='ORDINE_NON_CONFERMATO'
--- 7)  DRAFT -> non_editable_fields = solo cliente (billing_account_id, soggetto_ruolo_id)
+-- 7)  DRAFT -> non_editable_fields = il lucchetto di colonna di vendite.ordini (cliente compreso)
 -- 8)  DRAFT -> tutte le azioni hanno label_key valorizzato
 -- 9)  CONFERMATO (riga pushabile) -> can_push_commessa=true, push_commessa in azioni
 -- 10) CONFERMATO -> can_change_state=true (CONFERMATO->ANNULLATO RIACCESA dal
@@ -138,15 +138,22 @@ SELECT ok(
 );
 
 -- ============================================================
--- TEST 7) DRAFT -> non_editable_fields = solo cliente (2 campi)
+-- TEST 7) DRAFT -> non_editable_fields = il lucchetto di colonna
 -- ============================================================
+-- 2026-12-06 (brief-db-immutabilita-parla-per-prima §10.3): la lista scritta a
+--   mano del cliente e' ritirata; in bozza il montaggio non ferma niente, e
+--   non_editable_fields sono le colonne del lucchetto vivo della tabella, che
+--   comprendono il cliente (E_ORD_CLIENTE_IMMUTABILE) e il numero.
 SELECT ok(
   (SELECT (script.fn_available_actions_ordine(o.id)->'non_editable_fields')
-            @> '["billing_account_id","soggetto_ruolo_id"]'::jsonb
-      AND jsonb_array_length(
-            script.fn_available_actions_ordine(o.id)->'non_editable_fields') = 2
+            @> '["billing_account_id","soggetto_ruolo_id","numero"]'::jsonb
+      AND (SELECT array_agg(x ORDER BY x)
+             FROM jsonb_array_elements_text(script.fn_available_actions_ordine(o.id)->'non_editable_fields') x)
+          = (SELECT array_agg(DISTINCT f.column_name ORDER BY f.column_name)
+               FROM dbops.vw_non_editable_fields f
+              WHERE f.target_schema = 'vendite' AND f.target_table = 'ordini')
      FROM tmp_ord_draft o),
-  'DRAFT: non_editable_fields = cliente immutabile (billing_account_id, soggetto_ruolo_id)'
+  'DRAFT: non_editable_fields = il lucchetto di colonna di vendite.ordini (cliente e numero compresi)'
 );
 
 -- ============================================================

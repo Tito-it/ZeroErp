@@ -38,9 +38,12 @@ export function onBersaglioDrawerVisible(v) {
   bersaglioDrawerVisible.value = v
 }
 
-// ⭐ Anche l'ospite globale si chiude al cambio di rotta, come tutti gli altri.
-// Senza, un drawer aperto da un toast resterebbe davanti alla pagina d'arrivo —
-// che e' esattamente il difetto per cui la chiusura globale esiste.
+// ⭐ Anche l'ospite globale si chiude quando si va in un'altra pagina, come
+// tutti gli altri. Senza, un drawer aperto da un toast resterebbe davanti alla
+// pagina d'arrivo — che e' esattamente il difetto per cui la chiusura globale
+// esiste. ⚠️ E si chiude anche al CAMBIO DI SCHEDA, a differenza dei drawer
+// delle schede: sta fuori da ogni scheda (`App.vue`), non ha una vista dietro
+// cui nascondersi (`router/navigazioneDrawer.js`).
 registraDrawerChiudibile(() => {
   if (bersaglioDrawerVisible.value) bersaglioDrawerVisible.value = false
 })

@@ -17,7 +17,7 @@
 //       lo azzera «Pulisci filtri»). Finche' manca — arriva col dettaglio —
 //       la lista non legge ed e' in `attesaPadre`.
 //       ⛔ NESSUN ordinamento di partenza: senza indicazioni il backend ordina
-//       per l'ordine del DOCUMENTO (`riga_nr`, `ordine` sul preventivo).
+//       per l'ordine del DOCUMENTO (`riga_nr`).
 //       Scriverne uno qui farebbe aprire le righe in un ordine diverso da
 //       quello del documento stampato, senza che nessuno l'abbia chiesto.
 // ------------------------------------------------------------

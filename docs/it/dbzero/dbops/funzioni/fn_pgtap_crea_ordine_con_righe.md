@@ -45,7 +45,6 @@ DECLARE
     v_chiavi     text[];     -- chiavi sconosciute di una riga
     v_articolo   catalogo.articoli.id%TYPE;
     v_qta        vendite.ordini_righe.qta_operativa%TYPE;
-    v_riga_nr    vendite.ordini_righe.riga_nr%TYPE;
     v_riga_id    vendite.ordini_righe.id%TYPE;
 BEGIN
     -- 0. I parametri si giudicano PRIMA di costruire.
@@ -137,16 +136,12 @@ BEGIN
             ('PGT-ORD-' || substr(md5(clock_timestamp()::text || v_ordine::text), 1, 12))::varchar,
             false));
 
-        SELECT COALESCE(max(r.riga_nr), 0) + 1 INTO v_riga_nr
-          FROM vendite.ordini_righe r
-         WHERE r.ordine_id = v_ordine;
-
         INSERT INTO vendite.ordini_righe (
-            ordine_id, riga_nr, articolo_id, descrizione,
+            ordine_id, articolo_id, descrizione,
             qta_operativa, quantita, prezzo_unitario, iva_id,
             data_consegna_richiesta_cliente, data_consegna_confermata, meta)
         VALUES (
-            v_ordine, v_riga_nr, v_articolo,
+            v_ordine, v_articolo,
             left(COALESCE(v_riga->>'descrizione', 'Fixture pgTAP: ' || p_etichetta), 150),
             v_qta, v_qta, COALESCE((v_riga->>'prezzo')::numeric, 25),
             COALESCE((v_riga->>'iva_id')::integer, v_iva_id),

@@ -38,7 +38,9 @@
 --   10) B -> N: il contratto resta senza scheda
 --   11) N -> A: la riceve dall'anagrafica, anche se prima non c'era (D-5-bis)
 --   12) A -> G, su un'altra utility: rifiutato, la scheda resta quella di A
---       (rev 2026-10-18: la utility della testata e' ferma sempre, §8.7 del brief)
+--       (rev 2026-10-18: la utility della testata e' ferma sempre, §8.7 del brief;
+--       dal 2026-12-06 la ferma il lucchetto di colonna, stesso codice:
+--       brief-db-immutabilita-parla-per-prima §10)
 --   IL GUARD DELLA COPPIA (D-6)
 --   13) una scheda con la coppia di un altro cliente: E_DOC_FORNITURA_FUORI_TESTATA
 --   14) spostare la coppia di una scheda gia' scritta: E_DOC_FORNITURA_FUORI_TESTATA

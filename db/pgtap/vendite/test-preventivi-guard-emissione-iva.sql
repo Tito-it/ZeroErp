@@ -54,6 +54,10 @@
 -- ------------------------------------------------------------
 
 -- ⚠️ 1. TRANSAZIONE: senza, un fallimento a meta' lascia la fixture nel database.
+-- rev 2026-12-08 (brief-db-righe-documento-posizione-descrizione-note, giro 1):
+--   preventivi_righe.ordine e' ritirata; la posizione e' riga_nr, e la assegna il
+--   database in coda (D-RD-26). La fixture non la passa piu'.
+
 BEGIN;
 
 -- ⚠️ 2. CONTESTO APPLICATIVO: il test gira come gira l'applicazione (ruolo
@@ -116,9 +120,9 @@ SELECT preventivo_id AS id FROM tmp_pi_pb;
 
 INSERT INTO vendite.preventivi_righe (
     preventivo_id, articolo_id, descrizione, quantita, qta_operativa,
-    prezzo_unitario, iva_id, attivo, ordine, meta)
+    prezzo_unitario, iva_id, attivo, meta)
 SELECT (SELECT id FROM tmp_pi_prev), r.articolo_id, 'Voce senza aliquota',
-       2.000000, 2.000000, 100.000000, NULL, true, 1,
+       2.000000, 2.000000, 100.000000, NULL, true,
        jsonb_build_object('test_scope', 'pgtap_preventivo_emissione_iva')
   FROM tmp_pi_refs r;
 

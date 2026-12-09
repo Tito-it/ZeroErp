@@ -5,9 +5,9 @@
 # Scopo: Repository accesso DB per app Portale.
 #        Risoluzione entita' origine (billing_account / fornitori) ->
 #        soggetto_ruolo_id + dati anagrafici usati dal service invito.
-#        Orchestra anche la creazione di auth_user e l'invito della veste
-#        (`anagrafiche.fn_invita_veste`) per i flussi invito portale (simmetrica a amm_software_repository
-#        per gli operatori interni).
+#        Orchestra anche l'invito della veste (`anagrafiche.fn_invita_veste`,
+#        che trova o crea la credenziale dell'email) per i flussi invito
+#        portale.
 # ------------------------------------------------------------
 
 from __future__ import annotations
@@ -158,66 +158,55 @@ class PortaleRepository:
             ])
             return row_to_dict(cursor)
 
-    # Scopo: Crea una nuova riga auth_user per un portale user.
-    # Username derivato da email (prefisso prima della @), con suffisso
-    # progressivo se gia' esistente. is_active=true: se la persona entra lo
-    # decide la veste (`identita_digitali.attivo`).
-    # Ritorna l'id del nuovo auth_user.
-    def create_auth_user_portale(
-        self,
-        *,
-        email: str,
-        password_hash: str,
-        first_name: str,
-        last_name: str,
-    ) -> int:
-        username = self._build_unique_username(email)
-        sql = """
-            INSERT INTO django.auth_user
-                   (username, email, password, first_name, last_name,
-                    is_active, is_staff, is_superuser, date_joined)
-            VALUES (%s, %s, %s, %s, %s, true, false, false, now())
-            RETURNING id
-        """
-        with connection.cursor() as cursor:
-            cursor.execute(
-                sql,
-                [username, email, password_hash, first_name, last_name],
-            )
-            row = cursor.fetchone()
-            assert row is not None
-            return int(row[0])
-
-    # Scopo: Invita una credenziale su un ruolo: crea la veste SPENTA (la
-    #        accende il link dell'invito) col verbo del DB
-    #        `anagrafiche.fn_invita_veste`, che controlla il permesso sul tipo e
-    #        sull'azienda (`E_PERMESSO_NEGATO`, `E_SCOPE_EMITTENTE`) e lascia il
-    #        resto alla madre coi guard della tabella. Ritorna l'id della veste.
+    # Scopo: Invita un'EMAIL su un ruolo col verbo del DB
+    #        `anagrafiche.fn_invita_veste` (firma con l'email): il DB trova o
+    #        crea la credenziale dell'email e crea la veste SPENTA (la accende
+    #        il link dell'invito). Ritorna `identita_id`, `auth_user_id` e
+    #        `riusata` (la credenziale c'era gia').
     #        `emittente_soggetto_ruolo_id`: l'azienda della veste CLIENTE (quella
     #        di lavoro dell'operatore), None per il fornitore.
-    # ⭐ Dal 2026-12-04 (brief-db-accessi-area-clienti §5.10.5, punto 5): fino
-    #    ad allora la madre `anagrafiche.fn_crea_veste_portale(…, attivo)`,
-    #    ritirata. La veste nasce sempre spenta: non c'e' piu' un `attivo` da
-    #    passare (lo shop che la creava accesa e' spento, D-VC-7 b).
-    # ⛔ `E_VESTE_AZIENDA_SENZA_CONTO` arriva a fine transazione (vincolo
-    #    differito): il cliente senza un conto con l'azienda.
+    #        `riusa_auth_user_id`: il consenso al riuso, l'id della credenziale
+    #        che l'operatore ha visto nel dialog; None al primo tentativo.
+    #        `nome`/`cognome`: solo per una credenziale nuova.
+    # ⛔ I rifiuti sono del DB: `E_PERMESSO_NEGATO`, `E_SCOPE_EMITTENTE`
+    #    (permesso sul tipo e sull'azienda), `E_AZIENDA_SENZA_PORTA`,
+    #    `E_CREDENZIALE_DA_CONFERMARE` (l'email ha una credenziale e il riuso
+    #    non e' confermato, o la conferma dichiara un'altra credenziale),
+    #    `E_CREDENZIALE_ALTRA_PERSONA` (la credenziale e' di un'altra persona
+    #    fisica); `E_VESTE_AZIENDA_SENZA_CONTO` a fine transazione.
+    # ⭐ Dal 2026-12-07 (brief-db-accessi-area-clienti §5.15.16 punto 11): fino
+    #    ad allora la credenziale la creava il BE (`create_auth_user_portale`,
+    #    con uno username suo) e l'invito la riusava in silenzio; la firma con
+    #    `auth_user_id` del verbo esce di scena e la ritira il DB.
     def invita_veste(
         self,
         *,
-        auth_user_id: int,
+        email: str,
         soggetto_ruolo_id: int,
         ruolo_applicativo: str,
         emittente_soggetto_ruolo_id: int | None,
-    ) -> int:
+        riusa_auth_user_id: int | None,
+        nome: str | None,
+        cognome: str | None,
+    ) -> dict[str, Any]:
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT anagrafiche.fn_invita_veste("
-                "%s::integer, %s::bigint, %s::config.ruolo_applicativo, %s::bigint)",
-                [auth_user_id, soggetto_ruolo_id, ruolo_applicativo, emittente_soggetto_ruolo_id],
+                "SELECT identita_id, auth_user_id, riusata"
+                "  FROM anagrafiche.fn_invita_veste("
+                "p_email := %s::text, p_soggetto_ruolo_id := %s::bigint,"
+                " p_ruolo_applicativo := %s::config.ruolo_applicativo,"
+                " p_emittente_soggetto_ruolo_id := %s::bigint,"
+                " p_riusa_auth_user_id := %s::integer,"
+                " p_nome := %s::text, p_cognome := %s::text)",
+                [
+                    email, soggetto_ruolo_id, ruolo_applicativo,
+                    emittente_soggetto_ruolo_id, riusa_auth_user_id, nome, cognome,
+                ],
             )
-            row = cursor.fetchone()
-        assert row is not None
-        return int(row[0])
+            riga = row_to_dict(cursor)
+        # Il verbo rende una riga o solleva.
+        assert riga is not None
+        return riga
 
     # Scopo: I REFERENTI di un soggetto per un tipo di veste, per la scheda
     #        accessi del cliente e del fornitore: una voce per veste, anche
@@ -242,9 +231,9 @@ class PortaleRepository:
     #    (`anagrafiche.vw_accessi_altri`). Sono due domande: lo stato e' il
     #    ciclo di vita dell'invito e della revoca, `utilizzabile` dice se la
     #    veste apre la porta oggi (una veste `ATTIVO` fuori dalle sue date no).
-    # ⚠️ Il token della veste lo riconosce `fn_stato_veste` dall'`identita_id`
-    #    nel meta (§7.4 del brief area accessi): lo scrive solo l'emissione di
-    #    un invito (`InvitoVeste.emetti`).
+    # ⚠️ Il token della veste lo riconosce `fn_stato_veste` dalla colonna
+    #    `identita_id` del token: la scrive solo l'emissione di un invito
+    #    (`InvitoVeste.emetti`; fino al 2026-12-07 la chiave del meta).
     def list_referenti(
         self,
         soggetto_ruolo_id: int,
@@ -281,32 +270,3 @@ class PortaleRepository:
                 sql, [soggetto_ruolo_id, ruolo_applicativo, identita_id, identita_id],
             )
             return rows_to_list(cursor)
-
-    # Scopo: Genera uno username unico a partire dall'email.
-    # Strategia: prefisso email + suffisso _2/_3... se il base esiste.
-    # Fallback completo all'email se il prefisso e' vuoto o troppo corto.
-    def _build_unique_username(self, email: str) -> str:
-        base = (email.split("@", 1)[0] or email).strip().lower()
-        if not base:
-            base = "user"
-        candidate = base
-        idx = 2
-        while self._username_exists(candidate):
-            candidate = f"{base}_{idx}"
-            idx += 1
-            if idx > 100:
-                # Fallback: aggiunge random — il caller vedra' eventuale
-                # errore UNIQUE dal DB se persiste.
-                import secrets
-                candidate = f"{base}_{secrets.token_hex(4)}"
-                break
-        return candidate
-
-    # Scopo: Check esistenza username (case-sensitive come da auth_user).
-    def _username_exists(self, username: str) -> bool:
-        with connection.cursor() as cursor:
-            cursor.execute(
-                "SELECT 1 FROM django.auth_user WHERE username = %s LIMIT 1",
-                [username],
-            )
-            return cursor.fetchone() is not None

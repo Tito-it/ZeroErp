@@ -1,0 +1,188 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE NOTE CHE UN DOCUMENTO DI VENDITA STAMPA, IN ORDINE STABILE
+#   vendite.fn_note_da_stampare(p_target_tipo, p_target_id)
+#   Brief: brief-db-righe-documento-posizione-descrizione-note, giro 2, lotto D
+#   (§13.2: Q-LD-1 (a), Q-LD-2 (a), Q-LD-3 (a), Q-LD-4 (a); Tid 2026-12-09)
+#
+# -- IL CONTRATTO --------------------------------------------------------
+#   Una riga per ogni nota del documento con in_stampa = true, di testata e di
+#   riga, in un ordine stabile: prima la testata, poi le righe (per
+#   target_riga_id); dentro la testata HEADER, SEZIONE, FOOTER; dentro la
+#   riga BEFORE, AFTER; poi seq, poi id. Nessuna nota = nessuna riga.
+#   ⚠️ Non e' l'ordine dell'intera carta: e' l'ordine DENTRO un gruppo
+#   (una posizione di testata, o una posizione di una riga). Dove sta ogni
+#   gruppo lo decide il modello: la sezione e il piede vanno dopo le righe,
+#   e le righe nell'ordine del documento (riga_nr), che dopo uno spostamento
+#   (vendite.fn_documento_riga_sposta) non e' quello di target_riga_id.
+#   Per questo il risultato non porta un numero d'ordine: il builder
+#   aggancia ogni nota alla sua riga e alla sua posizione, e dentro il
+#   gruppo tiene l'ordine in cui arriva (Tid, 2026-12-09, /verifica-db).
+#   Il builder della stampa la chiama e mette il risultato nel contesto
+#   (note_documento, e note_prima / note_dopo su ogni riga): e' la forma di
+#   vendite.fn_annotazioni_fattura e vendite.fn_fattura_origini. «Che cosa
+#   si stampa» ha cosi' una sede sola, la stessa del lucchetto delle note
+#   fuori bozza (in_stampa).
+#
+# -- IL TESTO -------------------------------------------------------------
+#   Una nota ha testo, testo_md o tutti e due (chk_note_testo_non_vuoto).
+#   Si stampa testo, se c'e': e' il testo semplice scritto per la carta;
+#   altrimenti testo_md, e in_markdown lo dice (il BE lo trasforma in HTML
+#   ripulito, Q-LD-4 (a)). La scelta sta qui, non nel template.
+#
+# -- LA LINGUA ------------------------------------------------------------
+#   Non filtra: il documento non ha una lingua con cui confrontarla (§13.2,
+#   dichiarato). Si stampano tutte le note da stampare.
+#
+# -- I DIRITTI ------------------------------------------------------------
+#   INVOKER: legge con la policy di chi stampa. L'operatore vede le note del
+#   suo perimetro; il cliente vede gia' solo quelle con in_stampa = true
+#   (rls_note_cliente). Un documento fuori perimetro e' un documento senza
+#   note: il builder ha appena letto lo stesso documento con lo stesso
+#   contesto.
+#
+# -- IL GUARD -------------------------------------------------------------
+#   VOLATILE, non STABLE: il guard di parametro solleva e scrive il log. Un
+#   id nullo o non positivo, o un tipo che non e' una partizione di
+#   vendite.note, lo produce solo un chiamante rotto (TECNICO): una lista
+#   vuota lo nasconderebbe (un documento con le note stamperebbe senza).
+#   «E' una partizione» si legge dal catalogo (pg_inherits): la lista dei
+#   tipi e' quella delle partizioni, senza un elenco da tenere allineato.
+#
+# -- I TIPI DEL RISULTATO ---------------------------------------------------
+#   Ancorati alle colonne di vendite.note e config.note_stili; testo a
+#   vendite.note.testo (testo e testo_md sono text). in_markdown non ha
+#   una colonna: tipo esplicito con la ragione.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261208-58-create-fn-note-da-stampare-mctit.yaml
+
+  - changeSet:
+      id: 20261208-58-create-fn-note-da-stampare
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.fn_note_da_stampare: le note con in_stampa = true di un documento di vendita, di
+        testata e di riga, in ordine stabile (dentro una posizione, l'ordine della carta), col testo da stampare e lo stile. La legge il
+        builder della stampa. Brief: brief-db-righe-documento-posizione-descrizione-note, lotto D.
+      preConditions:
+        - onFail: HALT
+        - and:
+            - columnExists:
+                schemaName: vendite
+                tableName: note
+                columnName: in_stampa
+            - columnExists:
+                schemaName: config
+                tableName: note_stili
+                columnName: codice_interno
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_note_da_stampare(
+                  p_target_tipo  vendite.note.target_tipo%TYPE,
+                  p_target_id    vendite.note.target_id%TYPE
+              )
+              RETURNS TABLE(
+                  nota_id         vendite.note.id%TYPE,
+                  target_riga_id  vendite.note.target_riga_id%TYPE,
+                  anchor_tipo     vendite.note.anchor_tipo%TYPE,
+                  posizione       vendite.note.posizione%TYPE,
+                  seq             vendite.note.seq%TYPE,
+                  testo           vendite.note.testo%TYPE,
+                  in_markdown     boolean,  -- il testo e' Markdown (non c'e' testo semplice): nessuna colonna
+                  stile           config.note_stili.codice_interno%TYPE
+              )
+              LANGUAGE plpgsql
+              VOLATILE
+              SECURITY INVOKER
+              AS $function$
+              -- Scopo: le note da stampare del documento (p_target_tipo, p_target_id),
+              --   di testata e di riga, una per riga, in ordine stabile. Nessuna
+              --   nota = nessuna riga.
+              BEGIN
+                  -- Guard di parametro: un id nullo o non positivo lo produce solo
+                  -- un chiamante rotto (TECNICO).
+                  IF p_target_id IS NULL OR p_target_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_note_da_stampare', 'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('parametro', 'p_target_id', 'valore', p_target_id),
+                          NULL::uuid,
+                          'vendite.fn_note_da_stampare',
+                          'p_target_id obbligatorio e maggiore di zero');
+                  END IF;
+
+                  -- Il tipo e' una partizione di vendite.note: letto dal catalogo,
+                  -- non da un elenco. Un tipo senza partizione darebbe zero note
+                  -- in silenzio.
+                  IF p_target_tipo IS NULL OR NOT EXISTS (
+                         SELECT 1
+                           FROM pg_catalog.pg_inherits i
+                           JOIN pg_catalog.pg_class c ON c.oid = i.inhrelid
+                          WHERE i.inhparent = 'vendite.note'::regclass
+                            AND pg_catalog.pg_get_expr(c.relpartbound, c.oid)
+                                = format('FOR VALUES IN (%L)', p_target_tipo)) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_note_da_stampare', 'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('parametro', 'p_target_tipo', 'valore', p_target_tipo),
+                          NULL::uuid,
+                          'vendite.fn_note_da_stampare',
+                          'p_target_tipo deve essere un tipo che ha note di vendita');
+                  END IF;
+
+                  RETURN QUERY
+                  SELECT x.id, x.target_riga_id, x.anchor_tipo, x.posizione, x.seq,
+                         x.testo, x.in_markdown, x.stile
+                    FROM (
+                          SELECT n.id, n.target_riga_id, n.anchor_tipo, n.posizione, n.seq,
+                                 COALESCE(n.testo, n.testo_md)              AS testo,
+                                 (n.testo IS NULL)                          AS in_markdown,
+                                 s.codice_interno                           AS stile,
+                                 -- la testata prima delle righe
+                                 (n.anchor_tipo <> 'DOCUMENTO')::integer    AS k_riga,
+                                 CASE n.posizione
+                                     WHEN 'HEADER'  THEN 1
+                                     WHEN 'SEZIONE' THEN 2
+                                     WHEN 'FOOTER'  THEN 3
+                                     WHEN 'BEFORE'  THEN 1
+                                     WHEN 'AFTER'   THEN 2
+                                 END                                        AS k_posizione
+                            FROM vendite.note n
+                            JOIN config.note_stili s ON s.id = n.id_stile
+                           WHERE n.target_tipo = p_target_tipo
+                             AND n.target_id   = p_target_id
+                             AND n.in_stampa
+                         ) x
+                   ORDER BY x.k_riga, x.target_riga_id NULLS FIRST, x.k_posizione, x.seq, x.id;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION vendite.fn_note_da_stampare(vendite.note.target_tipo%TYPE, vendite.note.target_id%TYPE) IS
+                  'Le note che il documento (p_target_tipo, p_target_id) stampa: quelle con in_stampa = true, '
+                  'di testata e di riga, una per riga, in un ordine stabile: prima la '
+                  'testata, poi le righe per target_riga_id; nella testata HEADER, SEZIONE, FOOTER; nella '
+                  'riga BEFORE, AFTER; poi seq e id. Dentro una posizione e'' l''ordine della carta; dove '
+                  'sta ogni posizione, e in che ordine le righe, lo decide il modello (la sezione e il '
+                  'piede dopo le righe, le righe per riga_nr). Nessuna nota = nessuna riga. Il testo e'' testo se '
+                  'c''e'', altrimenti testo_md, e in_markdown lo dice; stile e'' il codice_interno di '
+                  'config.note_stili. La lingua non filtra. Legge con la policy di chi chiama (INVOKER): '
+                  'un documento fuori perimetro non ha note. La chiama il builder della stampa. Solleva '
+                  'E_VENDITE_CHIAMATA_NON_VALIDA su un id nullo o non positivo, o su un tipo che non e'' '
+                  'una partizione di vendite.note.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS vendite.fn_note_da_stampare(vendite.note.target_tipo%TYPE, vendite.note.target_id%TYPE);

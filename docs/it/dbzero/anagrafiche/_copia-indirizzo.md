@@ -1,6 +1,6 @@
 ### 📋 La copia di un indirizzo
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 7 dicembre 2026
 
 Copiare un indirizzo vuol dire scrivere **lo stesso indirizzo sotto altri tipi**: «la sede legale è anche
 spedizione, fatturazione e posta». È un gesto del drawer degli indirizzi, «Copia come…», sulla card di una riga:
@@ -70,3 +70,8 @@ resta nel registro, spenta.
 
 Il **permesso** lo controlla l'applicazione. Le **regole dell'indirizzo** (la forma libera, gli obbligatori, il tipo
 ammesso) le dicono la singolare e i guard della tabella: i verbi della copia non ne ripetono nessuna.
+
+La copia dal soggetto al ruolo ha anche un chiamante che non è il drawer: la conferma di un cliente che si iscrive
+da sé. Lì il ruolo cliente senza indirizzi riceve come Fatturazione l'indirizzo del soggetto (appena nato dalla
+domanda, o che c'era già), verso il ruolo stesso. È lo stesso verbo, con le stesse regole, e il permesso è quello del verbo dell'iscrizione
+che lo chiama.

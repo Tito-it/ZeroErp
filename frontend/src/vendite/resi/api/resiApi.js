@@ -117,6 +117,13 @@ export function deleteRiga(resoId, rigaId) {
   return api.delete(`${BASE}/${resoId}/righe/${rigaId}/`)
 }
 
+// Sposta la riga di un posto, `direzione` 'SU' o 'GIU': il verbo del DB la
+// scambia con la vicina della sua sezione e risponde `{ riga_id, posizione }`
+// (la posizione finale).
+export function spostaRiga(resoId, rigaId, direzione) {
+  return api.post(`${BASE}/${resoId}/righe/${rigaId}/posizione/`, { direzione })
+}
+
 // --- Rientri: dove rientra la merce (3-bis R-1b) ---
 // La situazione del reso: { muove_merce, magazzino_id, magazzino_usa_ubicazioni,
 // voci: [{ resi_riga_id, ddt_riga_componente_id, riga_nr, articolo_*, uom_codice,

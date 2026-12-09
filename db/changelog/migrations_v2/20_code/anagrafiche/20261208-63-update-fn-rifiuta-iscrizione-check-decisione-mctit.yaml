@@ -1,0 +1,149 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL RIFIUTO CHIAMA LA CHECK DELLA DECISIONE
+#   anagrafiche.fn_rifiuta_iscrizione
+#   Brief: brief-db-accessi-area-clienti §5.15.18 (R-B6-2, Q-B6-2-a (a))
+#
+#   Corpo dalla doc auto-generata (20261208-02), testata ri-ancorata. I due
+#   confronti scritti qui (l'azienda di chi agisce, lo stato RICHIESTA)
+#   escono: si chiede ad anagrafiche.fn_check_decisione_iscrizione (-61) e se
+#   ne solleva il primo motivo (linee-guida-sql §12.5.2). La check si chiama
+#   DOPO il lucchetto della riga (FOR UPDATE): qui la sua lettura dello stato
+#   e' il cancello, e due operatori sulla stessa domanda si mettono in fila.
+#   ⚠️ L'ordine cambia per un caso solo: una domanda non in richiesta
+#   rifiutata senza motivo risponde E_ISCRIZIONE_NON_IN_RICHIESTA, non piu'
+#   E_ISCRIZIONE_MOTIVO_OBBLIGATORIO. Prima chi puo' decidere, poi il dato
+#   del gesto. Firma e codici invariati; il COMMENT nomina la check.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261208-63-update-fn-rifiuta-iscrizione-check-decisione-mctit.yaml
+
+  - changeSet:
+      id: 20261208-63-update-fn-rifiuta-iscrizione-check-decisione
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_rifiuta_iscrizione solleva il primo motivo di
+        anagrafiche.fn_check_decisione_iscrizione, dopo il lucchetto, al posto dei suoi confronti.
+        Brief: brief-db-accessi-area-clienti §5.15.18 (R-B6-2).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche'
+                 AND p.proname = 'fn_check_decisione_iscrizione';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_rifiuta_iscrizione(
+                  p_iscrizione_id anagrafiche.iscrizioni.id%TYPE,
+                  p_motivo        anagrafiche.iscrizioni.motivo_rifiuto%TYPE)
+              RETURNS void
+              LANGUAGE plpgsql
+              VOLATILE
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_chi      text := 'anagrafiche.fn_rifiuta_iscrizione';  -- un nome: nessuna colonna
+                  v_utente   anagrafiche.iscrizioni.esito_da_user_id%TYPE;
+                  v_motivo   anagrafiche.iscrizioni.motivo_rifiuto%TYPE := NULLIF(btrim(p_motivo), '');
+                  v_esito_at anagrafiche.iscrizioni.esito_at%TYPE := now();
+                  v_ttl      integer;  -- ttl della regola CLEANUP_AT: nessuna colonna
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   L'operatore rifiuta la domanda p_iscrizione_id col motivo
+                  --   p_motivo. Il testo va in motivo_rifiuto; in motivo resta
+                  --   il codice della richiesta.
+                  --
+                  -- Regole:
+                  --   - livello TUTTO sul cliente (E_PERMESSO_NEGATO);
+                  --   - domanda che non c'e': E_ISCRIZIONE_NON_TROVATA;
+                  --   - chi puo' decidere la domanda lo dice
+                  --     anagrafiche.fn_check_decisione_iscrizione, chiamata
+                  --     dopo il lucchetto della riga: l'azienda
+                  --     (E_ISCRIZIONE_ALTRA_AZIENDA), lo stato
+                  --     (E_ISCRIZIONE_NON_IN_RICHIESTA);
+                  --   - motivo vuoto: E_ISCRIZIONE_MOTIVO_OBBLIGATORIO.
+                  -- =========================================================
+                  v_utente := script.fn_utente_di_sessione(v_chi);
+                  PERFORM script.fn_guard_livello(v_utente, 'anagrafiche', 'cliente', 'TUTTO');
+
+                  PERFORM 1
+                     FROM anagrafiche.iscrizioni i
+                    WHERE i.id = p_iscrizione_id
+                      FOR UPDATE;
+
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', v_chi, 'E_ISCRIZIONE_NON_TROVATA',
+                          jsonb_build_object('iscrizione_id', p_iscrizione_id),
+                          NULL::uuid,
+                          COALESCE(p_iscrizione_id::text, ''));
+                  END IF;
+
+                  -- Dopo il lucchetto: lo stato che la check legge e' quello vero.
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'anagrafiche', v_chi,
+                      anagrafiche.fn_check_decisione_iscrizione(p_iscrizione_id),
+                      NULL,
+                      NULL::uuid,
+                      jsonb_build_object('iscrizione_id', p_iscrizione_id));
+
+                  IF v_motivo IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', v_chi, 'E_ISCRIZIONE_MOTIVO_OBBLIGATORIO',
+                          jsonb_build_object('campo', 'motivo',
+                                             'iscrizione_id', p_iscrizione_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  SELECT r.ttl_days INTO v_ttl
+                    FROM dbops.fn_cleanup_at_regola('anagrafiche', 'iscrizioni') r
+                   WHERE r.motivo_salto IS NULL;
+
+                  UPDATE anagrafiche.iscrizioni i
+                     SET stato            = 'RIFIUTATA',
+                         motivo_rifiuto   = v_motivo,
+                         esito_at         = v_esito_at,
+                         esito_da_user_id = v_utente,
+                         cleanup_at       = CASE WHEN v_ttl IS NOT NULL
+                                                 THEN v_esito_at + make_interval(days => v_ttl) END
+                   WHERE i.id = p_iscrizione_id;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_rifiuta_iscrizione(anagrafiche.iscrizioni.id%TYPE, anagrafiche.iscrizioni.motivo_rifiuto%TYPE) IS
+                  'Verbo dell''operatore: rifiuta una domanda d''iscrizione in RICHIESTA col motivo che scrive. Niente '
+                  'nasce; la domanda chiude RIFIUTATA, firmata da chi agisce, con la scadenza della regola CLEANUP_AT. '
+                  'Il testo, ripulito dagli spazi ai bordi, va in motivo_rifiuto; in motivo resta il codice della '
+                  'richiesta. Vuole il livello TUTTO sul cliente; una domanda che non c''e'' e'' E_ISCRIZIONE_NON_TROVATA. '
+                  'Dopo il lucchetto della riga chiede chi puo'' decidere la domanda ad '
+                  'anagrafiche.fn_check_decisione_iscrizione, di cui solleva il primo motivo: la domanda dev''essere '
+                  'dell''azienda di chi agisce (E_ISCRIZIONE_ALTRA_AZIENDA) e in richiesta '
+                  '(E_ISCRIZIONE_NON_IN_RICHIESTA). Poi il motivo: vuoto e'' E_ISCRIZIONE_MOTIVO_OBBLIGATORIO. '
+                  'SECURITY DEFINER, search_path fissato.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Il corpo di prima sta nella doc auto-generata del 2026-12-08: si ripristina in avanti.
+              SELECT 1;

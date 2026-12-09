@@ -43,8 +43,7 @@ _PAYLOAD_KEYS: frozenset[str] = frozenset({
     "seq",
     "testo",
     "testo_md",
-    "visibile",
-    "solo_stampa",
+    "in_stampa",
     "id_stile",
     "id_lingua",
     "meta",
@@ -117,6 +116,11 @@ _VINCOLI_PARTIZIONE: tuple[_VincoliPartizione, ...] = (
     ),
     _VincoliPartizione(
         "chk_ven_note_att_anchor", None,
+    ),
+    # `vendite.note_resi` (dal 2026-12-08, changeSet 20261208-16): il testo
+    # lo presidia solo `chk_note_testo_non_vuoto` della madre.
+    _VincoliPartizione(
+        "chk_resi_note_anchor", None,
     ),
 )
 
@@ -255,7 +259,7 @@ class PartitionedNoteService:
         *,
         target_id: int | str,
         target_riga_id: int | None = None,
-        include_invisible: bool = True,
+        solo_in_stampa: bool = False,
         search: str | None = None,
         order_by: str | None = None,
         order_dir: str | None = None,
@@ -278,7 +282,7 @@ class PartitionedNoteService:
         return self._repo.list(
             target_id,
             target_riga_id=target_riga_id,
-            include_invisible=include_invisible,
+            solo_in_stampa=solo_in_stampa,
             search=search,
             order_by=order_by,
             order_dir=order_dir,
@@ -403,7 +407,7 @@ class PartitionedNoteService:
 
     # Scopo: Normalizza e valida il payload note. Applica whitelist, default
     #        derivati (anchor_tipo da target_riga_id, posizione da anchor_tipo,
-    #        seq=10, visibile=True, solo_stampa=False), fallback id_stile.
+    #        seq=10, in_stampa=True), fallback id_stile.
     #        `auth_user_id` riservato per estensioni future (gating campi).
     def _normalize_payload(
         self,
@@ -524,18 +528,15 @@ class PartitionedNoteService:
         elif is_create:
             normalized["seq"] = 10
 
-        # visibile / solo_stampa: bool. Default true/false in create.
-        visibile = self._validator.optional_bool(payload, "visibile")
-        if visibile is not None:
-            normalized["visibile"] = visibile
+        # in_stampa: bool, default true in create (il default della colonna).
+        #    Un flag solo dal 2026-12-08 (D-RD-21 di
+        #    brief-db-righe-documento-posizione-descrizione-note): `visibile` e
+        #    `solo_stampa` sono ritirati, a video la nota si vede sempre.
+        in_stampa = self._validator.optional_bool(payload, "in_stampa")
+        if in_stampa is not None:
+            normalized["in_stampa"] = in_stampa
         elif is_create:
-            normalized["visibile"] = True
-
-        solo_stampa = self._validator.optional_bool(payload, "solo_stampa")
-        if solo_stampa is not None:
-            normalized["solo_stampa"] = solo_stampa
-        elif is_create:
-            normalized["solo_stampa"] = False
+            normalized["in_stampa"] = True
 
         # id_stile: fallback al parametro di sistema.
         id_stile = self._validator.optional_positive_int(payload, "id_stile")

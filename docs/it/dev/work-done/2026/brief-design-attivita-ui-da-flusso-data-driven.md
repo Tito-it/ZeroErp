@@ -46,7 +46,7 @@ server-side). Dettaglio:
 
 ## 1. Problema
 
-Il modello ([analisi-pratiche-domini-anello3 §5.8](../../work-in-progress/analisi-pratiche-domini-anello3.md))
+Il modello ([analisi-pratiche-domini-anello3 §5.8](analisi-pratiche-domini-anello3.md))
 prevede che ogni attività di dominio abbia **due punti di ingresso**: autonomo dal
 menù **e dentro un flusso di pratica**. Oggi il secondo punto di ingresso è
 **implementato ma hardcoded al solo processo PREVENTIVI** nel FE:

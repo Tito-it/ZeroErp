@@ -38,15 +38,16 @@ cliente del portale la veste `SHOP_CUSTOMER`, dal 2026-12-04 risponde 501
 
 | Building block | Note |
 | --- | --- |
-| `InvitoPortaleService` (cliente e fornitore) | Parte della veste: entità → `soggetto_ruolo_id`, l'azienda della veste `CLIENTE` (quella di lavoro dell'operatore, BB `emittente_per_scrivere`), credenziale e veste spenta |
-| `PortaleRepository.invita_veste` | Il verbo `anagrafiche.fn_invita_veste`: crea la veste spenta, col permesso sul tipo e sull'azienda (`E_PERMESSO_NEGATO`, `E_SCOPE_EMITTENTE`) |
+| `InvitoPortaleService` (cliente e fornitore) | Parte della veste: entità → `soggetto_ruolo_id`, l'azienda della veste `CLIENTE` (quella di lavoro dell'operatore, BB `emittente_per_scrivere`), la veste spenta della credenziale dell'email (`_veste_dell_invito`) |
+| `PortaleRepository.invita_veste` | Il verbo `anagrafiche.fn_invita_veste` **con l'email** (dal 2026-12-07): trova o crea la credenziale (lo username lo sceglie il DB), la riusa solo col consenso (`riusa_auth_user_id`), crea la veste spenta col permesso sul tipo e sull'azienda (`E_PERMESSO_NEGATO`, `E_SCOPE_EMITTENTE`); rende `identita_id`, `auth_user_id`, `riusata` |
+| `AuthRepository.get_credenziale_per_email` | La credenziale di un'email con username e vesti (`script.fn_get_credenziale_per_email`, sotto la row level security di chi chiede): il reinvio e il dialog del consenso |
 | `InvitoVeste` · `attiva_veste` · `PORTA_PORTALE` / `PORTA_SHOP` | Building block unico (`apps/core/services/invito_veste.py`): token, reinvio, email, attivazione; la porta porta tipi token, template, link, codici |
 | `TokenService` | Token monouso tipo `INVITO_PORTALE` / `ATTIVAZIONE_PORTALE_CROSS` / `INVITO_SHOP` / `ATTIVAZIONE_SHOP_CROSS`, scadenza 72h |
-| `EmailDispatchService` | Template `INVITO_PORTALE` (clienti/fornitori) e `INVITO_SHOP` (shop customer); nel flusso CROSS `INVITO_PORTALE_CROSS` / `INVITO_SHOP_CROSS` |
+| `EmailDispatchService` | Template `INVITO_PORTALE` (clienti e fornitori); nel flusso CROSS `INVITO_PORTALE_CROSS`. La porta shop non spedisce: non ha template |
 | `apply_new_password` | Set password + reset flag `deve_cambiare_password` in transazione |
 | `AuthRepository.auth_user_ha_password` | Discriminante dei due flussi: l'`auth_user` ha una password utilizzabile? |
-| `AuthRepository.attiva_identita` | UPDATE `attivo=true` su `identita_digitali` al consumo del token (entrambi i flussi), col guard su credenziale e porta |
-| `AuthRepository.find_auth_user_id_per_email` (dal 2026-10-06; prima `PortaleRepository.find_auth_user_by_email`) | `script.fn_get_auth_user_id_for_email`: la credenziale dell'email senza maiuscole (P-2); email doppie → `E_CREDENZIALE_EMAIL_AMBIGUA` |
+| `TokenService.accetta_invito_veste` | Il verbo `anagrafiche.fn_accetta_invito_veste`: consuma il token e accende la sua veste (entrambi i flussi), dal 2026-12-07; prima `consume` + `AuthRepository.attiva_identita`, ritirata |
+| ~~`AuthRepository.find_auth_user_id_per_email`~~ | Non serve più all'invito dal 2026-12-07 (resta all'ingresso): la credenziale la trova il verbo, e il reinvio la legge con `get_credenziale_per_email`; email doppie → `E_CREDENZIALE_EMAIL_AMBIGUA` |
 
 ---
 
@@ -74,9 +75,19 @@ accettavano anche stringhe).
 ```json
 {
   "email": "destinatario@example.com",
-  "reinvio": false
+  "reinvio": false,
+  "riusa_auth_user_id": 200
 }
 ```
+
+`riusa_auth_user_id` è opzionale: è il **consenso al riuso** della credenziale che l'email porta già
+(dal 2026-12-07, brief-db-accessi-area-clienti §5.15.16 punto 11). La credenziale la trova o la crea il
+DB; se l'email ne ha già una, il primo invito risponde 409 `E_CREDENZIALE_DA_CONFERMARE` (il messaggio
+nomina lo username), il pannello mostra la credenziale (`GET …/invita-portale/credenziale/`, sotto) e,
+confermato, rimanda l'invito con l'`auth_user_id` letto. Un altro id è la stessa domanda; una credenziale
+di un'altra persona fisica è 400 `E_CREDENZIALE_ALTRA_PERSONA`. Il reinvio di una veste che la credenziale
+ha già non chiede il consenso. ⚠️ Fino a quel giorno la credenziale la creava il BE (col segnaposto `!` e
+uno username suo) e quella che c'era si riusava in silenzio.
 
 **Chi e' invitato** lo dice l'email: la veste si cerca per (credenziale
 dell'email, ruolo anagrafico, tipo, azienda; l'azienda dal 2026-12-04), dal 2026-11-28 (giro 4 del
@@ -89,7 +100,7 @@ era un errore («gia' collegata a un altro utente»): era il divieto «un refere
 per cliente» che D-M7 ha ritirato.
 
 Ogni invito, con `reinvio` `true` o `false`, invalida i token pendenti **della
-veste** (i due tipi della porta, con quell'`identita_id` nel meta) nella stessa
+veste** (i due tipi della porta, con quella veste nella colonna `identita_id`; fino al 2026-12-07 nel meta) nella stessa
 transazione del nuovo: vale un link solo. ⭐ Per veste e non per credenziale:
 cliente e fornitore portale della stessa persona condividono i tipi, e
 l'invito dell'uno non spegne quello dell'altro (fino al 2026-09-25 lo spegneva:
@@ -140,7 +151,7 @@ Stesso contratto per le tre vesti (la strada e' una: `InvitoVeste.spedisci`).
 
 `is_cross=true` quando l'`auth_user` ha gia' una password vera: viene aggiunta
 una **2a identita** in attesa di attivazione cross. `nuovo_utente` dice solo se
-l'`auth_user` e' stato creato ora. In **tutti** i casi l'identita' e'
+l'`auth_user` e' stato creato ora (`not riusata` del verbo; il reinvio di una veste che c'era e' `false`). In **tutti** i casi l'identita' e'
 `attivo=false`, `deve_cambiare_password=false`, e nessuna password viene scritta:
 la accende il consumo del token (e nel flow INVITO l'utente sceglie la password
 nello stesso gesto).
@@ -150,6 +161,28 @@ nello stesso gesto).
 ### POST `/api/v1/anagrafiche/fornitori/{fornitore_id}/invita-portale/`
 
 Simmetrico al precedente per `FORNITORE_PORTALE`.
+
+---
+
+### GET `/api/v1/anagrafiche/clienti/{cliente_id}/invita-portale/credenziale/?email=`
+
+(e `…/fornitori/{fornitore_id}/invita-portale/credenziale/?email=`, simmetrico). Dal 2026-12-07: la
+credenziale che porta l'email, per il dialog del consenso al riuso (`RiusoCredenzialeDialog`) sul 409
+`E_CREDENZIALE_DA_CONFERMARE` dell'invito.
+
+```json
+{ "data": { "credenziale": { "auth_user_id": 200, "username": "mrossi",
+                             "vesti": [{ "ruolo_applicativo": "OPERATORE", "attivo": true, "soggetto": "Mario Rossi" }] } } }
+```
+
+`credenziale` è `null` se l'email non ha credenziale (anche assente o vuota: nessun 400). La lettura è
+`script.fn_get_credenziale_per_email`, la stessa del rifiuto. Le vesti sono **quelle che chi chiede può
+vedere**: la funzione le legge sotto la row level security di `anagrafiche.identita_digitali`, e le vesti
+`CLIENTE` di un'altra azienda restano fuori (Q-FE-C11-2); il BE non filtra niente.
+
+Auth: lo stesso `model_permission` dell'invito e **lo stesso tipo d'accesso**, `add`
+(`get_accesso = "add"`, dalla /verifica del 2026-12-08): la risposta dice lo username di un'email
+qualunque, e serve solo a chi sta per invitare.
 
 ---
 
@@ -333,7 +366,7 @@ la scheda.
 ambiguita. Per rimettere in linea un accesso disattivato, l'admin
 **rinvia un invito**: flow CROSS se l'utente ha una password vera (aveva gia'
 attivato), INVITO se non l'ha mai scelta. L'identita' esistente resta disattivata
-e la riattiva il consumo del token nuovo (`AuthRepository.attiva_identita`).
+e la riattiva il link del token nuovo (`anagrafiche.fn_accetta_invito_veste`).
 
 ---
 
@@ -488,7 +521,11 @@ credenziali del portale (stesso `auth_user`).
 | `E_FORNITORE_NON_TROVATO` | 404 | `fornitore_id` (PK di `anagrafiche.fornitori`) inesistente, stessi endpoint |
 | `E_INVITO_PORTALE` | 400 | Validazione lato admin (email assente, veste della stessa credenziale gia' accesa, veste non supportata). Un altro auth_user sullo stesso cliente non e' piu' un errore: e' un referente in piu' (D-M7, 2026-11-28) |
 | `E_VESTE_NON_TROVATA` | 404 | Disattivazione: l'`identita_id` del corpo non e' una veste di questo soggetto e di questo tipo |
-| `E_ATTIVAZIONE_PORTALE` | 400 | Token portale assente/invalido/scaduto, password mismatch, meta senza identita_id, riga identita rimossa tra invio e conferma |
+| `E_ATTIVAZIONE_PORTALE` | 400 | Token portale assente/invalido/scaduto, password mismatch, token senza veste (colonna `identita_id`) |
+| `E_TOKEN` | 400 | Il link rifiutato dal verbo `fn_accetta_invito_veste` (consumato in parallelo, veste sparita o di un'altra porta) |
+| `E_VESTE_REVOCATA` | 409 | La veste del token revocata fra invito e attivazione |
+| `E_CREDENZIALE_DA_CONFERMARE` | 409 | Invito di un'email che ha gia' una credenziale, senza il consenso (`riusa_auth_user_id`) o con un altro id (DB) |
+| `E_CREDENZIALE_ALTRA_PERSONA` | 400 | La credenziale dell'email e' di un'altra persona fisica (DB) |
 | `E_ATTIVAZIONE_SHOP` | 400 | Stesso perimetro di `E_ATTIVAZIONE_PORTALE` per i 2 endpoint shop |
 | ~~`E_ATTIVAZIONE_SHOP_CROSS`~~ | — | Ritirato il 2026-12-04 con il gesto cross-veste (ora 501 `E_SHOP_NON_DISPONIBILE`) |
 | `E_EMITTENTE_NON_RISOLTO` | 400 | Invito di un cliente senza un'azienda di lavoro risolta |
@@ -522,11 +559,15 @@ ogni porta dice cio' che distingue un invito dall'altro:
 | --- | --- | --- |
 | `token_invito` | `INVITO_PORTALE` | `INVITO_SHOP` |
 | `token_cross` | `ATTIVAZIONE_PORTALE_CROSS` | `ATTIVAZIONE_SHOP_CROSS` |
-| `template` | `INVITO_PORTALE` | `INVITO_SHOP` |
-| `template_cross` | `INVITO_PORTALE_CROSS` | `INVITO_SHOP_CROSS` |
+| `template` | `INVITO_PORTALE` | nessuno (`None`) |
+| `template_cross` | `INVITO_PORTALE_CROSS` | nessuno (`None`) |
 | `link_path` | `/attivazione-portale` | `/attivazione-shop` |
 | `codice_invito` / `codice_attivazione` | `E_INVITO_PORTALE` / `E_ATTIVAZIONE_PORTALE` | `E_INVITO_PORTALE` / `E_ATTIVAZIONE_SHOP` |
 | `scadenza_ore` | 72 | 72 |
+
+⛔ **Una porta senza template non invita** (`PortaInvito.invita` falso): `emetti` e `spedisci`
+su `PORTA_SHOP` sollevano `ValueError`, errore del chiamante come una veste fuori dalla porta.
+`porta_della_veste` non la sceglie mai, perché per `CLIENTE` trova prima la porta del portale.
 
 ⭐ **La base del link** (2026-12-04, brief-db-accessi-area-clienti §5.14.6 punto 3): il
 link è `{base}{link_path}/{token}`. Per la veste `CLIENTE` la base è l'`url` della **porta
@@ -553,16 +594,14 @@ fornitore, che un'azienda non ha, la base è `FRONTEND_URL`. Fino ad allora era 
 
 ## Dipendenza DB
 
-Il template email `INVITO_SHOP` deve essere seedato in
-`config.email_template`. Proposta SQL idempotente disponibile in
-[backend/scripts/db-proposals/PROPOSTA_seed_email_invito_shop.sql](../../../../../backend/scripts/db-proposals/PROPOSTA_seed_email_invito_shop.sql)
-— da applicare su `dev/db-tid` aggiungendo la riga al file CSV
-`email_template.csv` (changelog `runOnChange` + UPSERT).
+I template `INVITO_PORTALE` e `INVITO_PORTALE_CROSS` stanno in `config.email_template`, e la
+giuntura fra i loro segnaposto e le variabili del BE la prova
+[test_template_invito_db.py](../../../../../backend/apps/core/tests/db/test_template_invito_db.py).
+`INVITO_SHOP` e `INVITO_SHOP_CROSS` non li compone nessuno, perché la porta shop non ha template, ed
+escono dal seed nel giro dei ritiri (brief-db-accessi-area-clienti §5.15.16, G, Q-RT-1).
 
-Senza il seed, l'invito shop **funziona comunque end-to-end** (token
-emesso, identita creata, response 200) ma **l'email non parte** (si
-logga `email_failed` ma il flow non si rompe — `try/except` esplicito
-per garantire il recovery via copia manuale del link).
+Se il template manca o l'email non parte, il token resta valido: `spedisci` rende `inviato: false`,
+lo scrive nel log e non segna l'invito. L'operatore rimanda.
 
 ---
 

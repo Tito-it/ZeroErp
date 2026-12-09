@@ -1,9 +1,10 @@
 ### 🪪 L'identificativo fiscale del soggetto
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 7 dicembre 2026
 
 Un soggetto si riconosce dal suo **stato** e dal suo **identificativo fiscale**. La colonna generata
-`id_fiscale_univoco_cf_piva` lo ricava da codice fiscale e partita IVA: vale tutti e due, separati da uno
+`id_fiscale_univoco_cf_piva` lo ricava da codice fiscale e partita IVA con la regola di un building block,
+`script.fn_id_fiscale_univoco_cf_piva`: vale tutti e due, separati da uno
 spazio, quando ci sono entrambi e sono diversi; altrimenti quello dei due che c'è. L'indice unico
 `uq_soggetto_idstato_id_fiscale_univoco` vieta due soggetti dello stesso stato con lo stesso identificativo.
 Un soggetto senza CF e senza P.IVA non ha identificativo, e non urta nessuno.
@@ -22,6 +23,11 @@ la partita IVA per una società che la passa) e la frase «identificativo fiscal
 di chi è già un privato nasce, il doppione vero ha il suo codice, e anche due creazioni concorrenti dello
 stesso soggetto ricevono lo stesso rifiuto. Una scrittura diretta che urta l'indice riceve il `23505` del
 database.
+
+La conferma di una domanda d'iscrizione cerca il soggetto con la stessa chiave: lo stato e l'identificativo
+composti dallo stesso building block della colonna, non il solo codice fiscale. Così il privato e la sua ditta
+individuale restano due soggetti anche lì. La ricerca avviene sotto un lucchetto su quella chiave: due conferme
+dello stesso codice non creano due soggetti.
 
 #### ⛔ Un identificativo scritto non si cambia
 
@@ -93,9 +99,11 @@ prevedere e che rifiuta il guard. Il registro, da solo, non blocca niente: a blo
 #### ⭐ La forma che il database confronta
 
 Codice fiscale, partita IVA e P.IVA di gruppo si scrivono in **una forma sola**: maiuscole, nessuno spazio,
-e un campo vuoto è `NULL`. La dà il database a ogni scrittura, da qualunque strada arrivi, col trigger
+e un campo vuoto è `NULL`. La regola sta in un building block, `script.fn_identificativo_fiscale_forma`;
+la applica il database a ogni scrittura, da qualunque strada arrivi, col trigger
 `trg_soggetti_a01_normalize_ins_upd` (`anagrafiche.trgfn_soggetti_normalize`), che gira prima di tutti i
-guard. Per questo:
+guard. La domanda d'iscrizione (`anagrafiche.iscrizioni`) salva l'identificativo dichiarato nella stessa
+forma, e un vincolo lo pretende: alla conferma la chiave si confronta senza normalizzare. Per questo:
 
 * lo stesso CF scritto in minuscolo urta l'indice come quello in maiuscolo;
 * riscrivere in minuscolo un CF scritto non è un cambio, e passa anche a chi non può cambiarlo;

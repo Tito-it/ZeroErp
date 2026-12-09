@@ -47,6 +47,9 @@ _CLIENTI_ORDER_COLS: dict[str, str] = {
         "ragione_sociale_completa", "id_fiscale_univoco_cf_piva",
         "soggetto_codice", "ba_codice", "utility_descrizione", "stato_descrizione",
         "data_attivazione", "data_sospensione", "data_riattivazione", "data_chiusura",
+        # Il segno del soggetto nato da un'iscrizione e non ancora verificato
+        # (R-B7-1 del brief-db-accessi-area-clienti, 2026-12-08).
+        "da_verificare",
     )
 }
 
@@ -219,6 +222,7 @@ class ClientiRepository:
         self, *, search: str | None = None,
         utility_id: int | None = None,
         stato_cliente_id: int | None = None,
+        da_verificare: bool | None = None,
         emittente_ids: list[int] | None = None,
         limit: int = DEFAULT_LIMIT, offset: int = 0,
         order_by: str = "ragione_sociale_completa", order_dir: str = "asc",
@@ -232,12 +236,14 @@ class ClientiRepository:
         conditions: list[str] = [
             "(%s::integer IS NULL OR v.utility_id = %s)",
             "(%s::integer IS NULL OR v.stato_cliente_id = %s)",
+            "(%s::boolean IS NULL OR v.da_verificare = %s)",
             "(%s::bigint[] IS NULL"
             " OR script.fn_check_ba_visible_for_emittenti(v.billing_account_id, %s::bigint[]))",
         ]
         params: list[Any] = [
             utility_id, utility_id,
             stato_cliente_id, stato_cliente_id,
+            da_verificare, da_verificare,
             emittente_ids, emittente_ids,
         ]
         # ⚠️ Sotto la soglia della lista (catalogo) il termine non filtra: fino al
@@ -271,6 +277,7 @@ class ClientiRepository:
                    v.data_chiusura,
                    v.data_sospensione,
                    v.data_riattivazione,
+                   v.da_verificare,
                    COUNT(*) OVER () AS total_count
               FROM anagrafiche.vw_clienti_lista v
              WHERE {" AND ".join(conditions)}

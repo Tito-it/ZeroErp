@@ -5,6 +5,8 @@
 # Scopo: Endpoint attivazione shop customer (B1 §13.7 admin-driven). Sono il
 #        building block `attivazione_veste_views` sulla porta SHOP: token
 #        INVITO_SHOP / ATTIVAZIONE_SHOP_CROSS, codice E_ATTIVAZIONE_SHOP.
+#        Attiva solo i token gia' emessi: la porta non invita piu' e non ha
+#        template (Q-RT-1, 2026-12-09).
 #        Flusso con password (credenziale senza password vera) o con un clic.
 # ------------------------------------------------------------
 

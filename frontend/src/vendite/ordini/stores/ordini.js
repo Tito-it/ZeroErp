@@ -10,6 +10,7 @@
 
 import { defaultFiltroDataDaString } from '../../../core/utils/date'
 import { defineStore } from 'pinia'
+import { storeDellaScheda } from '../../../core/stores/storeDellaScheda'
 
 import { useTabEvents } from '../../../core/composables/useTabEvents'
 import { useListaStoreCore } from '../../../core/composables/useListaStoreCore'
@@ -23,6 +24,7 @@ import {
   createRiga,
   deleteOrdine,
   deleteRiga,
+  spostaRiga as postSpostaRiga,
   emettiOrdine,
   generaDdtFromOrdine,
   getOrdine,
@@ -34,7 +36,12 @@ import {
   updateRiga,
 } from '../api/ordiniApi'
 
-export const useOrdiniStore = defineStore('vendite-ordini', () => {
+// ⭐ UNO STORE PER SCHEDA (2026-12-08, giro 5 di
+//    brief-fe-content-tab-piu-schede-stessa-pagina): due schede della pagina
+//    hanno due liste coi loro filtri. La vista lo chiama `{ diCasa: true }`
+//    (gli ultimi filtri della pagina, D8). ⛔ Fuori da un setup da' errore:
+//    v. `storeDellaScheda`.
+export const useOrdiniStore = storeDellaScheda('vendite-ordini', (id) => defineStore(id, () => {
   const { emitDataChanged } = useTabEvents()
 
   // Floor temporale di default delle liste: vedi `defaultFiltroDataDaString`
@@ -147,6 +154,14 @@ export const useOrdiniStore = defineStore('vendite-ordini', () => {
     return res.data.data
   }
 
+  // Scopo: Sposta la riga di un posto, SU o GIU (§7 riga 2 e §14.4 di
+  //        brief-db-righe-documento-posizione-descrizione-note).
+  async function spostaRiga(ordineId, rigaId, direzione) {
+    const res = await postSpostaRiga(ordineId, rigaId, direzione)
+    emitDataChanged(TAB_ENTITIES.ORDINE, ordineId)
+    return res.data.data
+  }
+
   // --- Date di consegna (brief-db-date-consegna-righe-in-blocco) ---
 
   // Scopo: la data di consegna confermata di UNA riga, anche dopo la
@@ -202,7 +217,7 @@ export const useOrdiniStore = defineStore('vendite-ordini', () => {
     // transizioni
     emetti, push, cambiaStato,
     // righe
-    loadRighe, addRiga, aggiornaRiga, eliminaRiga,
+    loadRighe, addRiga, aggiornaRiga, eliminaRiga, spostaRiga,
     // date di consegna
     cambiaDataConsegnaConfermata, aggiornaDateConsegna,
     // evasione
@@ -212,4 +227,4 @@ export const useOrdiniStore = defineStore('vendite-ordini', () => {
   }
 }, {
   userScoped: true,
-})
+}))

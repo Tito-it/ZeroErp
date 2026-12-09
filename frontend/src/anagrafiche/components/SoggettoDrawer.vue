@@ -22,6 +22,7 @@ import { lookupFormeGiuridiche } from '../../core/apiCore'
 import { lookupProvince, getMotiviCambioNatura, deleteSoggettoDatiSocietari } from '../api/anagrafiche'
 import { useConfirmAction } from '../../core/composables/useConfirmAction'
 import { useDebouncedAction } from '../../core/composables/useDebouncedAction'
+import { useVerificaSoggetto } from '../composables/useVerificaSoggetto'
 import { motivoBloccoRiga, bloccoAttivo } from '../../core/utils/bloccoMotivo'
 import { campiDaMotivi, fraseMotivo } from '../composables/cambioNatura'
 import { DRAWER_WIDTH, MANAGE_ICONS } from '../../core/constants'
@@ -113,9 +114,41 @@ const haDatiSocietari = ref(false)
 // api.md §Capability di riga): `can_elimina_dati_societari` + motivo.
 const capabilityElimina = ref({})
 const PREFISSO_ELIMINA = 'can_elimina_dati_societari'
-const capabilityEliminaDa = (data) => Object.fromEntries(
-  ['', '_reason', '_reason_key', '_dettaglio'].map(s => [PREFISSO_ELIMINA + s, data?.[PREFISSO_ELIMINA + s] ?? null]),
+// La terna di un verbo, copiata dal dettaglio: flag, codice, chiave, parametri.
+const ternaDa = (data, prefisso) => Object.fromEntries(
+  ['', '_reason', '_reason_key', '_dettaglio'].map(s => [prefisso + s, data?.[prefisso + s] ?? null]),
 )
+// La finestra di correzione dell'identificativo fiscale (B8 di
+// brief-db-accessi-area-clienti): il motivo per cui CF, P.IVA e stato sono
+// spenti. QUALI campi sono spenti lo dice `non_editable_fields`, non la terna.
+const capabilityCorrezione = ref({})
+const PREFISSO_CORREZIONE = 'can_correggere_id_fiscale'
+// Il soggetto nato da un'iscrizione, da verificare (punto 7): il segno e il
+// motivo per cui chi agisce non puo' verificarlo (`can_verifica_soggetto_*`).
+const daVerificare = ref(false)
+const capabilityVerifica = ref({})
+const PREFISSO_VERIFICA = 'can_verifica_soggetto'
+const verifica = useVerificaSoggetto()
+const verificaSpenta = computed(() =>
+  bloccoAttivo(capabilityVerifica.value, PREFISSO_VERIFICA, PREFISSO_VERIFICA))
+const motivoVerifica = computed(() =>
+  motivoBloccoRiga(t, te, capabilityVerifica.value, PREFISSO_VERIFICA))
+
+function chiediVerifica() {
+  verifica.chiediVerifica(props.itemId, {
+    onVerificato: () => {
+      // Il segno si spegne qui, senza rileggere il form: le modifiche non
+      // salvate restano. La lista si aggiorna dal `saved`.
+      daVerificare.value = false
+      emit('saved')
+    },
+  })
+}
+
+const motivoIdFiscale = computed(() =>
+  bloccoAttivo(capabilityCorrezione.value, PREFISSO_CORREZIONE, PREFISSO_CORREZIONE)
+    ? motivoBloccoRiga(t, te, capabilityCorrezione.value, PREFISSO_CORREZIONE)
+    : '')
 
 // ── I motivi del cambio di natura (K-4/K-7 di brief-db-cambio-natura-soggetto)
 // ⭐ TUTTI i motivi per cui la natura scelta non passerebbe, coi valori che il
@@ -325,6 +358,7 @@ function populateFromDetail(data) {
   soggetto.form.ragione_sociale = data.ragione_sociale || ''
   soggetto.form.codice_fiscale = data.codice_fiscale || ''
   soggetto.form.partita_iva = data.partita_iva || ''
+  soggetto.form.stato_id = data.stato_id ?? null
   // ⛔ Mai `|| 'M'`: un sesso che il DB non ha non si inventa a video.
   soggetto.form.sesso = data.sesso?.trim() || ''
   // ⚠️ `parseIsoDate` e non `new Date('YYYY-MM-DD')` (mezzanotte UTC): nei
@@ -373,7 +407,10 @@ function populateFromDetail(data) {
   // Meta-info edit (Fase 6 B3+B4): sempre array dopo populate (anche
   // []), distingue dal sentinel null usato in create mode.
   natureProponibili.value = data.nature_proponibili ?? []
-  capabilityElimina.value = capabilityEliminaDa(data)
+  capabilityElimina.value = ternaDa(data, PREFISSO_ELIMINA)
+  capabilityCorrezione.value = ternaDa(data, PREFISSO_CORREZIONE)
+  capabilityVerifica.value = ternaDa(data, PREFISSO_VERIFICA)
+  daVerificare.value = !!data.da_verificare
   motiviCambio.value = []
   indirizziMancanti.value = []
   motiviNonVerificati.value = false
@@ -443,6 +480,9 @@ watch(() => props.visible, async (val) => {
     ruoliAssegnati.value = []
     natureProponibili.value = null
     capabilityElimina.value = {}
+    capabilityCorrezione.value = {}
+    capabilityVerifica.value = {}
+    daVerificare.value = false
     motiviCambio.value = []
     indirizziMancanti.value = []
     motiviNonVerificati.value = false
@@ -462,6 +502,12 @@ watch(() => props.visible, async (val) => {
   // E a ogni apertura: il lookup e' in cache, e un watch sulla lista non
   // scattava piu' dalla seconda creazione in poi.
   try { await contatto.tipiContatto.load() } catch { /* best-effort: resta da scegliere */ }
+  // Gli stati, e in creazione lo stato PROPOSTO dal DB (STATO_PROPOSTO_ISO2):
+  // a video, mai scelto in silenzio; prima della fotografia come il tipo.
+  try { await soggetto.statiLookup.load() } catch { /* best-effort: il DB propone il suo */ }
+  if (!isEdit.value && soggetto.form.stato_id == null) {
+    soggetto.form.stato_id = soggetto.statiLookup.items.value.find((s) => s.proposto)?.id ?? null
+  }
   const tipi = contatto.tipiContatto.items.value
   if (!isEdit.value && !contatto.form.tipo_contatto_id && tipi.length > 0) {
     contatto.form.tipo_contatto_id = tipi[0].id
@@ -524,7 +570,7 @@ async function eliminaDatiSocietari() {
       formaDelDettaglio.value = null
     }
     natureProponibili.value = data.nature_proponibili ?? []
-    capabilityElimina.value = capabilityEliminaDa(data)
+    capabilityElimina.value = ternaDa(data, PREFISSO_ELIMINA)
     if (!eraModificato) {
       await nextTick()
       fissa()
@@ -568,6 +614,8 @@ async function handleSave() {
     }
     payload.codice_fiscale = f.codice_fiscale?.trim() || null
     payload.partita_iva = f.partita_iva?.trim() || null
+    // Lo stato si corregge con CF e P.IVA; NULL non e' un valore (NOT NULL).
+    if (f.stato_id != null) payload.stato_id = f.stato_id
     // Regime fiscale (I0/D8). Solo in EDIT: alla creazione il DB applica il
     // default 'N', che e' la direzione sicura — un soggetto di cui nessuno ha
     // detto nulla non e' in scissione dei pagamenti.
@@ -628,6 +676,9 @@ async function handleSave() {
       ragione_sociale: soggetto.form.ragione_sociale,
       codice_fiscale: soggetto.form.codice_fiscale,
       partita_iva: soggetto.form.partita_iva,
+      // In creazione il verbo prende il codice ISO2; vuoto = lo propone il DB.
+      stato_iso2: soggetto.statiLookup.items.value
+        .find((s) => s.id === soggetto.form.stato_id)?.codice_iso2 ?? null,
       sesso: soggetto.showSesso.value ? (soggetto.form.sesso || null) : null,
       data_nascita: toDateString(soggetto.form.data_nascita),
       comune_nascita_id: soggetto.form.comune_nascita_id,
@@ -664,7 +715,12 @@ async function handleSave() {
       emit('saved')
       emit('saved-with-data', data)
       emit('update:visible', false)
-      store.fetchList()
+      // ⚠️ Niente `store.fetchList()` qui (tolto il 2026-12-08, giro 5 di
+      //    brief-fe-content-tab-piu-schede-stessa-pagina): lo store e' della
+      //    scheda, e il drawer aperto da un'altra pagina (`SoggettoResolver`)
+      //    ricarica una lista che nessuno vede. La lista Soggetti si aggiorna
+      //    da se': `store.create` avvisa con `emitDataChanged` e
+      //    `SoggettiSearchTable` ricarica con `useTabFreshness`.
     }
   }
 }
@@ -686,6 +742,24 @@ async function handleSave() {
     @update:visible="(v) => emit('update:visible', v)"
     @save="handleSave"
   >
+    <!-- Il soggetto nato da un'iscrizione, da verificare (punto 7 di
+         brief-db-accessi-area-clienti): il gesto a chi ha `TUTTO` sul
+         cliente, spento col motivo quando il verbo lo rifiuterebbe. -->
+    <Message v-if="isEdit && daVerificare" severity="warn" :closable="false">
+      <div>{{ t('anagrafiche.soggetti.da_verificare_avviso') }}</div>
+      <div v-if="verifica.puoVerificare.value" class="mt-025">
+        <Button
+          :label="t('anagrafiche.soggetti.verifica')"
+          :icon="MANAGE_ICONS.CONFIRM"
+          size="small"
+          class="app-escape"
+          :disabled="verificaSpenta || verifica.loading.value"
+          @click="chiediVerifica"
+        />
+        <small v-if="verificaSpenta" class="app-field-hint">{{ motivoVerifica }}</small>
+      </div>
+    </Message>
+
     <!-- Sezione: Dati soggetto -->
     <SoggettoForm
       :form="soggetto.form"
@@ -700,6 +774,8 @@ async function handleSave() {
       :tipi-ammessi-ids="tipiAmmessiIds"
       :nature-proponibili="natureProponibili"
       :non-editable-fields="nonEditableFields"
+      :stati-lookup="soggetto.statiLookup"
+      :motivo-id-fiscale="motivoIdFiscale"
       :comune-nascita-item="comuneNascitaItem"
     />
 

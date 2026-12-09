@@ -30,6 +30,13 @@ Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
    coppia la cancellazione e' `E_ANAG_FK` col messaggio parlante, la riga resta
 5) EmittenteUtilityGestitaDbTests.test_attivo_rifiutato — `attivo` in una PATCH e' un 400
    che lo nomina, prima del DB
+6) EmittenteUtilityGestitaDbTests.test_aperta_iscrizione_senza_pdp — un'utility che non
+   chiede il PDP si apre e si richiude; la lista lo dice; il «togli i parametri» non la tocca
+7) EmittenteUtilityGestitaDbTests.test_aperta_iscrizione_col_pdp_rifiutata — un'utility che
+   chiede il PDP non si apre: `E_UTILITY_PDP_NON_APRIBILE` col campo, dal guard del DB
+8) EmittenteUtilityGestitaDbTests.test_aperta_iscrizione_null_rifiutata — `null` sul segno e'
+   un 400 che lo nomina, prima del DB (la colonna e' NOT NULL, non ha un «vale il sistema»)
+(brief-db-accessi-area-clienti §5.15.16 punto 9, 2026-12-08)
 """
 from __future__ import annotations
 
@@ -181,3 +188,63 @@ class EmittenteUtilityGestitaDbTests(unittest.TestCase):
         with self.assertRaises(ServiceError) as ctx:
             self.svc.aggiorna_record(self.emittente_id, riga["record_id"], {"attivo": False})
         self.assertEqual("E_ANAG_VALIDAZIONE", ctx.exception.code)
+
+    # Scopo: la riga gestita di un'utility che chiede (o non chiede) il PDP,
+    #        letta dal catalogo. ⭐ Si sceglie per `richiede_pdp`, non per codice:
+    #        il caso lo decide la colonna (il seed oggi da' TEL senza ed ENE con).
+    def _gestita_con_pdp(self, richiede_pdp: bool) -> dict:
+        with connection.cursor() as cur:
+            cur.execute(
+                "SELECT min(e.utility_id)"
+                "  FROM anagrafiche.emittenti_fiscali_utilities e"
+                "  JOIN config.utilities u ON u.id = e.utility_id"
+                " WHERE e.emittente_soggetto_ruolo_id = %s AND u.richiede_pdp = %s",
+                [self.sr_id, richiede_pdp],
+            )
+            utility_id = cur.fetchone()[0]
+        if utility_id is None:
+            self.skipTest(
+                f"nessuna utility ammessa per EF con richiede_pdp = {richiede_pdp}:"
+                " il caso non si costruisce senza scrivere il catalogo delle utility")
+        self._apri_admin()
+        return self._righe()[int(utility_id)]
+
+    def test_aperta_iscrizione_senza_pdp(self) -> None:
+        riga = self._gestita_con_pdp(False)
+        self.assertFalse(riga["aperta_iscrizione"], "un'azienda nuova non apre niente")
+
+        self.svc.aggiorna_record(
+            self.emittente_id, riga["record_id"], {"aperta_iscrizione": True})
+        aperta = self._righe()[riga["utility_id"]]
+        self.assertTrue(aperta["aperta_iscrizione"])
+        # Il segno non e' un parametro: non rende la riga «personalizzata».
+        self.assertFalse(aperta["personalizzata"])
+
+        # Il «togli i parametri» (i quattro a NULL) lascia il segno com'e'.
+        self.svc.aggiorna_record(self.emittente_id, riga["record_id"], {
+            "minimo_soglia_min": None, "minimo_soglia_max": None,
+            "arrotondamento_importi_dec": None, "metodo_arrotondamento_importi": None,
+        })
+        self.assertTrue(self._righe()[riga["utility_id"]]["aperta_iscrizione"])
+
+        self.svc.aggiorna_record(
+            self.emittente_id, riga["record_id"], {"aperta_iscrizione": False})
+        self.assertFalse(self._righe()[riga["utility_id"]]["aperta_iscrizione"])
+
+    def test_aperta_iscrizione_col_pdp_rifiutata(self) -> None:
+        riga = self._gestita_con_pdp(True)
+        with self.assertRaises(ServiceError) as ctx, transaction.atomic():
+            self.svc.aggiorna_record(
+                self.emittente_id, riga["record_id"], {"aperta_iscrizione": True})
+        self.assertEqual("E_UTILITY_PDP_NON_APRIBILE", ctx.exception.code)
+        self.assertIn("aperta_iscrizione", str(ctx.exception.detail))
+        self.assertFalse(self._righe()[riga["utility_id"]]["aperta_iscrizione"])
+
+    def test_aperta_iscrizione_null_rifiutata(self) -> None:
+        self._apri_admin()
+        riga = self._una_gestita()
+        with self.assertRaises(ServiceError) as ctx:
+            self.svc.aggiorna_record(
+                self.emittente_id, riga["record_id"], {"aperta_iscrizione": None})
+        self.assertEqual("E_ANAG_VALIDAZIONE", ctx.exception.code)
+        self.assertIn("aperta_iscrizione", ctx.exception.message)

@@ -1,6 +1,6 @@
 ### 🏢 I dati societari: chi decide che cosa, e da dove si scrivono
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 
 I dati societari di un soggetto (forma giuridica, REA, capitale, socio unico, liquidazione, canale della
 fattura elettronica, data di costituzione) stanno in `anagrafiche.dati_societari`, una riga al più per
@@ -13,7 +13,7 @@ facoltativa o pretesa:
 
 | Policy | Che cosa vuol dire | Chi la tiene |
 | --- | --- | --- |
-| `NONE` (il privato) | la riga non può esserci | `anagrafiche.trgfn_dati_societari_guard_tipo_soggetto`, alla nascita della riga, per primo (fase `a05`: prima della forma e del canale) |
+| `NONE` (il privato) | la riga non può esserci | `anagrafiche.trgfn_dati_societari_guard_tipo_soggetto`, alla nascita della riga, per primo fra i giudizi di valore (fase `a10`, dopo la chiave del soggetto: prima della forma e del canale) |
 | `OPTIONAL` (ditta individuale, società di persone, ente non commerciale) | la riga può esserci o no | — |
 | `REQUIRED` (società di capitali) | la riga deve esserci | `anagrafiche.trgfn_soggetti_guard_dati_societari_required`, al COMMIT, e il verbo di eliminazione, che non la toglie |
 

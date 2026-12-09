@@ -17,16 +17,14 @@ CREATE OR REPLACE FUNCTION anagrafiche.fn_applica_crea_operatore(p_soggetto_id u
  LANGUAGE plpgsql
 AS $function$
 DECLARE
-    -- integer/text espliciti: colonne di django.auth_user (niente %TYPE).
-    v_auth_user_id     integer;
-    v_username         text;
-    v_riusata          boolean := false;
+    v_auth_user_id     anagrafiche.identita_digitali.auth_user_id%TYPE;
+    v_username         text;     -- colonna di django.auth_user: niente %TYPE
+    v_riusata          boolean := false;  -- un esito: nessuna colonna
     v_soggetto_id      anagrafiche.soggetti.id%TYPE;
     v_ru_id            anagrafiche.risorse_umane.id%TYPE;
     v_tipo_soggetto_id config.tipi_soggetto_dettaglio.tipo_soggetto_id%TYPE;
     v_veste_attiva     anagrafiche.identita_digitali.attivo%TYPE;
-    v_trovata          integer;   -- la credenziale dell'email, se c'era (django: niente %TYPE)
-    v_vesti            jsonb;
+    v_trovata          anagrafiche.identita_digitali.auth_user_id%TYPE;  -- la credenziale dell'email, se c'era
     v_dettaglio_pr     config.tipi_soggetto_dettaglio.id%TYPE;
 BEGIN
     -- =========================================================
@@ -36,18 +34,20 @@ BEGIN
     --   chiamano anche il primo amministratore, il provisioning
     --   di sviluppo e la fixture dei pgTAP.
     --   Due flussi sul soggetto (A: nuovo / B: esistente).
-    --   - la credenziale dell'email, se c'e', si RIUSA: password,
-    --     username e nome restano i suoi;
+    --   - la credenziale dell'email la trova o la crea la madre
+    --     anagrafiche.fn_applica_credenziale_dell_email; se c'e' si
+    --     RIUSA: password, username e nome restano i suoi;
     --   - la veste OPERATORE nasce SPENTA, sempre: la accende
     --     l'attivazione dell'invito;
     --   - una credenziale che ha gia' una veste OPERATORE (attiva
     --     o spenta) si rifiuta: il rimedio e' il (re)invito;
     --   - se la credenziale ha una veste su una PERSONA FISICA diversa
-    --     dall'operatore, e' un'altra persona: E_CREDENZIALE_ALTRA_PERSONA;
+    --     dall'operatore, e' un'altra persona: E_CREDENZIALE_ALTRA_PERSONA
+    --     (anagrafiche.fn_guard_credenziale_stessa_persona);
     --   - negli altri casi il riuso vuole il CONSENSO: p_riusa_auth_user_id
     --     deve dichiarare la credenziale trovata, altrimenti
-    --     E_CREDENZIALE_DA_CONFERMARE; username e vesti li legge
-    --     script.fn_get_credenziale_per_email, come il dialog;
+    --     E_CREDENZIALE_DA_CONFERMARE
+    --     (anagrafiche.fn_guard_riuso_credenziale_confermato);
     --   - p_sesso non ha default: nel flusso A il soggetto nasce
     --     PRIVATO (PR), chiesto per nome a fn_crea_soggetto_pf, e il
     --     sesso del PR e' obbligatorio (lo rifiuta il guard
@@ -58,8 +58,9 @@ BEGIN
 
     -- ============ Guard comuni ============
     -- ⚠️ Username e password_hash NON si validano qui: servono solo
-    --   se la credenziale va creata, e allora li valida
-    --   fn_crea_auth_user. Sulla credenziale riusata non servono.
+    --   se la credenziale va creata, e allora la madre li prende come
+    --   arrivano o, se mancano, usa lo username di default e una password
+    --   inutilizzabile. Sulla credenziale riusata non servono.
     IF p_email IS NULL OR TRIM(p_email) = '' THEN
         PERFORM script.fn_log_and_raise_error(
             'database', 'anagrafiche.fn_crea_operatore',
@@ -79,18 +80,20 @@ BEGIN
     END IF;
 
     -- ============ Step 1: la credenziale — riusata o creata ============
-    -- La regola «quale credenziale ha questa email» sta in un posto
-    -- solo, senza distinguere maiuscole e minuscole.
-    v_auth_user_id := script.fn_get_auth_user_id_for_email(p_email);
+    -- La madre della credenziale trova o crea quella dell'email, sotto un
+    --   lucchetto sull'email: due creazioni sulla stessa email non arrivano
+    --   all'indice unico, e la riga trovata resta bloccata (la seconda
+    --   creazione rilegge le vesti DOPO il COMMIT della prima).
+    SELECT c.auth_user_id, c.riusata
+      INTO v_auth_user_id, v_riusata
+      FROM anagrafiche.fn_applica_credenziale_dell_email(
+               p_email         := p_email,
+               p_username      := p_username,
+               p_password_hash := p_password_hash,
+               p_nome          := p_nome,
+               p_cognome       := p_cognome) c;
 
-    IF v_auth_user_id IS NOT NULL THEN
-        -- ⭐ Serializza due creazioni sulla stessa credenziale: la
-        --   seconda rilegge le vesti DOPO il COMMIT della prima.
-        PERFORM 1
-          FROM django.auth_user au
-         WHERE au.id = v_auth_user_id
-           FOR UPDATE;
-
+    IF v_riusata THEN
         -- ⛔ Gia' operatore (attiva o spenta): con la veste che nasce
         --   spenta l'unique WHERE attivo qui non scatterebbe mai, e il
         --   duplicato scoppierebbe all'attivazione.
@@ -111,45 +114,15 @@ BEGIN
                 TRIM(p_email));
         END IF;
 
-        -- ⛔ ALTRA PERSONA, dove il modello lo sa dire: una
-        --   veste della credenziale sta su un soggetto PERSONA FISICA che non
-        --   e' l'operatore (flusso B: un altro soggetto; flusso A: un altro
-        --   codice fiscale). Con lo STESSO codice fiscale nel flusso A non si
-        --   solleva qui: e' la stessa persona, e fn_crea_soggetto_pf dira'
-        --   E_ADMIN_CF_DUPLICATO (va usato il soggetto esistente).
-        --   Vesti su un'azienda, o nessuna veste: non decidibile -> consenso.
-        IF EXISTS (
-            SELECT 1
-              FROM anagrafiche.identita_digitali idg
-              JOIN anagrafiche.soggetti_ruoli sr         ON sr.id  = idg.soggetto_ruolo_id
-              JOIN anagrafiche.soggetti s                ON s.id   = sr.soggetto_id
-              JOIN config.tipi_soggetto_dettaglio tsd    ON tsd.id = s.tipo_soggetto_dettaglio_id
-             WHERE idg.auth_user_id = v_auth_user_id
-               AND tsd.tipo_soggetto_id = 'PF'
-               AND CASE WHEN p_soggetto_id IS NOT NULL
-                        THEN s.id <> p_soggetto_id
-                        ELSE s.id_fiscale_univoco_cf_piva IS DISTINCT FROM UPPER(TRIM(p_codice_fiscale))
-                   END
-        ) THEN
-            PERFORM script.fn_log_and_raise_error(
-                'database', 'anagrafiche.fn_crea_operatore',
-                'E_CREDENZIALE_ALTRA_PERSONA',
-                jsonb_build_object('campo',        'email',
-                                   'auth_user_id', v_auth_user_id),
-                NULL::uuid,
-                TRIM(p_email));
-        END IF;
+        -- ⛔ ALTRA PERSONA: una veste della credenziale sta su una persona
+        --   fisica che non e' l'operatore (flusso B: il soggetto; flusso A:
+        --   il codice fiscale). La regola sta nel building block: il privato
+        --   e la sua ditta individuale sono la stessa persona.
+        PERFORM anagrafiche.fn_guard_credenziale_stessa_persona(
+            v_auth_user_id, p_soggetto_id, p_codice_fiscale, p_email,
+            'anagrafiche.fn_crea_operatore');
 
-        v_riusata := true;
         v_trovata := v_auth_user_id;
-    ELSE
-        SELECT anagrafiche.fn_crea_auth_user(
-            p_username      := p_username,
-            p_email         := p_email,
-            p_password_hash := p_password_hash,
-            p_first_name    := COALESCE(p_nome, ''),
-            p_last_name     := COALESCE(p_cognome, '')
-        ) INTO v_auth_user_id;
     END IF;
 
     -- ============ Step 2: Soggetto (flusso A o B) ============
@@ -253,29 +226,8 @@ BEGIN
     --   e' nuova, l'id trovato se esiste. Qualunque differenza — nessun
     --   consenso, un'altra credenziale, una credenziale sparita nel frattempo —
     --   ferma PRIMA che il riuso diventi definitivo.
-    IF p_riusa_auth_user_id IS DISTINCT FROM v_trovata THEN
-        -- ⭐ Username e vesti dal building
-        --   block che legge anche il dialog di conferma del backend: rifiuto e
-        --   dialog mostrano la stessa cosa (regola del 2). Zero righe se l'email
-        --   non ha credenziale (v_trovata NULL): SELECT INTO azzera le variabili,
-        --   e le vesti tornano all'array vuoto di prima.
-        SELECT c.username, c.vesti
-          INTO v_username, v_vesti
-          FROM script.fn_get_credenziale_per_email(p_email) c;
-        v_vesti := COALESCE(v_vesti, '[]'::jsonb);
-
-        PERFORM script.fn_log_and_raise_error(
-            'database', 'anagrafiche.fn_crea_operatore',
-            'E_CREDENZIALE_DA_CONFERMARE',
-            jsonb_build_object('campo',                'email',
-                               'auth_user_id',         v_trovata,
-                               'username',             v_username,
-                               'vesti',                v_vesti,
-                               'riusa_auth_user_id',   p_riusa_auth_user_id),
-            NULL::uuid,
-            TRIM(p_email),
-            COALESCE(v_username, '-'));
-    END IF;
+    PERFORM anagrafiche.fn_guard_riuso_credenziale_confermato(
+        p_email, v_trovata, p_riusa_auth_user_id, 'anagrafiche.fn_crea_operatore');
 
     -- ============ Step 3: risorsa umana + veste OPERATORE SPENTA ============
     -- ⭐ p_attivo := false, sempre: la veste la accende
@@ -314,7 +266,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_applica_crea_operatore(p_soggetto_id uuid, p_cognome text, p_nome text, p_codice_fiscale text, p_username text, p_email text, p_password_hash text, p_qualifica_id integer, p_unita_organizzativa_id integer, p_data_nascita date, p_sesso character, p_is_super_admin boolean, p_valido_dal date, p_valido_al date, p_comune_nascita_id integer, p_indirizzo_resid_dettaglio_id bigint, p_indirizzo_domfisc_dettaglio_id bigint, p_riusa_auth_user_id integer)
-IS 'Primitiva: crea un operatore in una transazione. Due strade sul soggetto: una persona nuova (nasce persona fisica privata, con codice fiscale e sesso obbligatori) o un soggetto persona fisica esistente (p_soggetto_id). La credenziale dell''email, se c''è, si riusa solo col consenso del chiamante (p_riusa_auth_user_id, E_CREDENZIALE_DA_CONFERMARE finché non arriva), mai se è di un''altra persona fisica (E_CREDENZIALE_ALTRA_PERSONA) o ha già una veste operatore (E_CREDENZIALE_GIA_OPERATORE: il rimedio è il reinvito); altrimenti nasce. Poi il rapporto e la veste OPERATORE SPENTA con anagrafiche.fn_crea_risorsa_umana (la accende l''attivazione dell''invito), il SUPER_ADMIN se richiesto, gli indirizzi di residenza e domicilio fiscale. Ritorna la credenziale, lo username e se è stata riusata. Non chiede permessi, e l''applicazione non la esegue: la chiamano il verbo anagrafiche.fn_crea_operatore, anagrafiche.fn_crea_primo_amministratore, anagrafiche.fn_provisiona_dati_di_sviluppo e la fixture dei pgTAP dbops.fn_pgtap_fixture_crea_operatore.';
+IS 'Primitiva: crea un operatore in una transazione. Due strade sul soggetto: una persona nuova (nasce persona fisica privata, con codice fiscale e sesso obbligatori) o un soggetto persona fisica esistente (p_soggetto_id). La credenziale dell''email la trova o la crea la madre anagrafiche.fn_applica_credenziale_dell_email, sotto un lucchetto sull''email; senza username o password la credenziale nuova prende lo username di default e una password inutilizzabile. Quella che c''e'' si riusa solo col consenso del chiamante (p_riusa_auth_user_id, E_CREDENZIALE_DA_CONFERMARE finche'' non arriva, anagrafiche.fn_guard_riuso_credenziale_confermato), mai se ha gia'' una veste operatore (E_CREDENZIALE_GIA_OPERATORE: il rimedio e'' il reinvito) o se e'' di un''altra persona fisica (E_CREDENZIALE_ALTRA_PERSONA, anagrafiche.fn_guard_credenziale_stessa_persona: il privato e la sua ditta individuale sono la stessa persona). Poi il rapporto e la veste OPERATORE SPENTA con anagrafiche.fn_crea_risorsa_umana (la accende l''attivazione dell''invito), il SUPER_ADMIN se richiesto, gli indirizzi di residenza e domicilio fiscale. Ritorna la credenziale, lo username e se e'' stata riusata. Non chiede permessi, e l''applicazione non la esegue: la chiamano il verbo anagrafiche.fn_crea_operatore, anagrafiche.fn_crea_primo_amministratore, anagrafiche.fn_provisiona_dati_di_sviluppo e la fixture dei pgTAP dbops.fn_pgtap_fixture_crea_operatore.';
 ```
 
 </div>

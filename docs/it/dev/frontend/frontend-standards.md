@@ -265,7 +265,19 @@ logica di navigazione.
 - Barra tab sotto la topbar per navigazione multi-entita'
 - Massimo 10 tab aperti (`TABS.MAX_OPEN` in `constants.js`). ⭐ **Oltre il limite l'operatore sceglie cosa chiudere** (Tid, 2026-11-29): `ChiudiSchedeDialog` elenca le schede aperte con le spunte, ed è spuntata la **più vecchia** (la prima in fila: le schede non si riordinano). Se ne spunta più d'una libera più posto. Il pulsante diventa **rosso** se fra le spuntate c'è una scheda con modifiche non salvate, come la X di chiusura. «Annulla» non chiude niente e lascia l'operatore dov'era. Dal 2026-09-30 a quel giorno si sostituiva l'ultima in fila con un sì/no; prima ancora l'undicesima era bloccata con un toast
 - ⛔ **Le schede le apre solo il guard del router** (`router.beforeEach`): sidebar, preferiti e widget fanno solo `router.push`. Un secondo punto che chiama `openTab` prima del push farebbe due conferme per un clic. La dialog la monta `ContentTabs`, perché il guard non ha un componente in cui aprirla: lo store custodisce la richiesta in attesa (`chiediSchedeDaChiudere`) e `ChiudiSchedeDialog` risponde. Presidio: `stores/tabs.spec.js`, `ChiudiSchedeDialog.spec.js`
-- KeepAlive per preservare lo stato dei tab
+- ⭐ **La scheda si riconosce dal suo `id`, non dal percorso** (2026-12-07, giro 1 di brief-fe-content-tab-piu-schede-stessa-pagina): modifiche non salvate, etichetta, split e persistenza si legano all'id; il percorso serve a trovare la scheda di una navigazione (`schedaDellaRotta`). Ciò che è **della scheda** si chiede al contenitore (`useSchedaId`, `core/scheda.js`), mai alla rotta né alla scheda attiva
+- KeepAlive per preservare lo stato dei tab: **un'istanza per scheda** (chiave = id della scheda, contenitore `scheda:<id>`), e in `include` le sole schede aperte — chiusa una scheda, la sua istanza è smontata. Le pagine senza scheda (home, errori) restano in cache una per **nome di rotta** (`not-found` risponde a qualunque percorso). ⛔ Il KeepAlive non ha `max`: la cache è già limitata dalle schede aperte più le poche pagine senza scheda, e un limite faceva scartare la vista di una scheda aperta (con un drawer non salvato dentro) appena si visitava la home con dieci schede aperte
+- ⭐ **I drawer sono della loro scheda** (2026-12-07, giro 4, D4): cambiare scheda (linguetta, Alt+PagGiù/PagSu, scambio dello split) li lascia aperti e nascosti, e al ritorno ricompaiono con le loro modifiche; lo fa `AppDrawer` alla disattivazione della vista. **Navigare verso un'altra pagina** (menu, link, indietro, home) chiude i drawer della scheda da cui si parte, mai quelli nascosti delle altre (`router/navigazioneDrawer.js`). ⭐ Se la scheda che si lascia ha modifiche non salvate (il pallino), prima si chiede la solita conferma «Modifiche non salvate» (2026-12-08): «Annulla» ferma la navigazione e lascia le schede com'erano. Il cambio di scheda non chiede ⛔ Un drawer scritto col `Drawer` di PrimeVue diretto non si nasconde da sé: o passa da `AppDrawer`, o si chiude in `onDeactivated` (`FiltriLista`)
+- ⭐ **Il velo del drawer lascia scoperte topbar e barra delle schede** (D16, Tid 2026-12-07): col drawer aperto si cambia o si chiude una scheda col mouse e coi tasti; la chiusura chiede conferma se la scheda ha modifiche non salvate. Il velo comincia a `--app-drawer-inizio`, misurato da `AppLayout`
+- ⭐ **Un dialog con un drawer aperto sopra è della scheda come i drawer** (2026-12-08, collaudo del giro 4: la dialog dei passaggi di un ordine apre l'offerta). Si nasconde e ricompare con la sua scheda, il suo velo lascia scoperte topbar e schede, e non spegne tasti ed ESC: conta solo il dialog **davanti** a ogni drawer (`dialogDavanti`, `core/utils/escapeSoloInCima.js`). Lo fa `AppDialog`. Un dialog davanti a tutto copre ancora tutto: con un dialog davanti non si cambia scheda
+- Una pila di drawer (ordine → offerta) torna nel suo ordine: la tab disattivata **sospende** i suoi drawer, che restano in pila al loro posto (`useDrawerInCima`)
+- Le schede aperte si ripristinano dopo un ricaricamento, nell'ordine e con l'attiva e la pinnata; i filtri no (D9). Le ripristina lo store alla nascita, prima del guard
+- ⭐ **Lo stato di una pagina è della scheda** (2026-12-07, giro 2, D8): lo store di pagina si dichiara con `storeDellaScheda` (`core/stores/`) e la vista della pagina lo chiama con `{ diCasa: true }`; i drawer lo chiamano senza opzioni. Chiudere la scheda distrugge il suo store; la pagina ricorda gli ultimi filtri e li riprende solo se non è aperta in un'altra scheda. ⛔ Lo store di pagina non si chiama fuori da un setup (azioni di altri store, callback asincrone): dà errore. Le pagine si convertono dal giro 3 del brief (pilota Preventivi, convertito il 2026-12-07)
+- ⭐ **Più schede della stessa pagina** (2026-12-07, giro 3): le ammette la rotta col flag `meta.piuSchede: true` (D2; dal giro 5, 2026-12-08, tutte le liste di lavoro delle Vendite, poi delle Anagrafiche (non le tabelle geografiche), gli articoli del Catalogo, i PSP, e le liste di Pagamenti (non i canali d'incasso) e Magazzino, le code e i registri di Strumenti (diagnostica compresa, D11a), la gestione delle Pratiche (non la home): tutte le pagine del brief §11.5). Dal menu, con la pagina già aperta, compare `SceltaSchedaDialog` (una sua scheda o una nuova); Ctrl+clic o tasto centrale ne aprono una nuova senza dialog; al limite c'è solo `ChiudiSchedeDialog`, con «vai a questa scheda». La seconda scheda si chiama «Preventivi (2)», col riassunto dei filtri nel tooltip
+- ⛔ **Una rotta nuova nasce SENZA `meta.piuSchede`**: chi la aggiunge decide col criterio di D2 (brief-fe-content-tab-piu-schede-stessa-pagina §11.5), letto sul **modello** della pagina e non sull'uso di oggi. **Col flag** una pagina che presenta un elenco di fatti o di soggetti del dominio su cui si lavora filtrandolo: documenti, anagrafiche, code, registri (anche quelli della diagnostica). **Senza** una pagina che definisce come lavora il sistema (configurazione, amministrazione del software, tabelle dell'impianto) o che non è un elenco filtrabile (home, launcher, cruscotti, pagine d'errore, segnaposto, portale e shop, account). Il flag sta sulla **rotta**, non sulla vista: due rotte con la stessa vista sono due pagine. Una rotta di solo `redirect` non lo porta: lo porta quella d'arrivo. ⚠️ Col flag la pagina tiene il suo store con `storeDellaScheda` (la vista con `{ diCasa: true }`): con uno store solo, due schede della pagina si scriverebbero i filtri a vicenda
+- ⛔ **Un menu naviga con `navigaDalMenu`**, non con `router.push`: dichiara l'intenzione (dialog o scheda nuova) e forza la navigazione verso la pagina in cui si è già. Un link (`router.push` con la query: `?search=`, `?open=`…) verso una pagina col flag già aperta apre una scheda nuova, perché sostituirebbe i filtri di quella esistente (D6, D13); senza query arriva alla scheda già aperta. ⭐ Anche con i soli **parametri di presentazione** (`PARAMETRI_DI_PRESENTAZIONE` in `router/aperturaScheda.js`, oggi `?tab=`): scelgono la scheda interna e non toccano i filtri, quindi non sono un link diretto (2026-12-08, Tid: il badge delle code e il pallino dei presidi aprivano una scheda nuova a ogni clic). Un parametro entra in quell'elenco solo se non tocca i filtri della scheda d'arrivo
+- ⛔ **Un link si consuma solo nella scheda attiva**: chi legge la query sotto `KeepAlive` lo fa con `useIngressoDaQuery` (o `useTabDaQuery`), che lo controlla con `useSonoSchedaAttiva`. Una vista che rilegge la lista a ogni rientro (i registri) lo dichiara con `alRientro` dello stesso building block, non con un `onActivated` suo: il link che arriva vale come rinfresco, e la lista si chiede una volta. Il primo caricamento che deve sapere del link in arrivo (saltarlo, o partire già filtrato) legge `arrivatiAlMontaggio`, mai `route.query`. La ricerca universale arriva solo alla lista in cui si atterra (`?search=`); le liste aperte non seguono più `ctx.searchTerm` (D7)
+- ⛔ **Ciò che la pagina dichiara si legge dalla rotta della scheda**, non da `useRoute()` (D17, 2026-12-08): `useRottaDellaScheda()` (`core/scheda.js`) per `meta`, `name`, `params`. `useRoute()` è la rotta **a video**: una scheda non davanti la seguirebbe, e nello split la vista pinnata leggerebbe la pagina dell'altra scheda (Code righe, Documenti interni)
 - Shortcut (Tid, 2026-11-29): **Alt+PagGiù / Alt+PagSu** scheda successiva / precedente (anche col fuoco in un campo), **Alt+W** chiude la scheda (con la conferma se ha modifiche, come la X), **Alt+Shift+W** chiude lo split. Su Mac Option+fn+↓/↑ e Option+W. Non agiscono con un drawer o un dialog aperti: la tastiera fa ciò che può fare il mouse. ⭐ Le **sezioni** (`Tabs`) di ciò che sta davanti — dialog, drawer o pagina — si guidano con **Alt+Maiusc+PagGiù/PagSu** (Tid, 2026-11-29; `core/utils/sezioniInterne.js`, §Scorciatoie): senza Maiusc fra le schede, con Maiusc dentro la scheda. ⛔ Fino a quel giorno erano Ctrl+Tab, Ctrl+Shift+Tab, Ctrl+W e Ctrl+Shift+W, che il browser si riserva: i due Ctrl+W chiudevano la scheda e la finestra **del browser**. I tasti si dicono nei tooltip della barra, dalla stessa voce di `SHORTCUTS`
 - Tab label derivata automaticamente da route meta via `resolveNavigationLabel()` (a video: `resolveTabDisplayLabel`)
 
@@ -401,7 +413,7 @@ abbassata nello stesso giro. Prima ancora del guard, l'import lo ferma il lint
   §«Filtri della lista» qui sotto): in linea su desktop, in un drawer dal basso
   in modalità compatta. Flex-wrap per il responsive della riga in linea
 - **Ricerca** con debounce 400ms (gestito da `useSearchTable`)
-- **DataTable** sempre con: `lazy`, `removable-sort`, `striped-rows`, `scrollable`, `scrollHeight="flex"`
+- **DataTable** sempre con: `lazy`, `removable-sort`, `striped-rows`, `scrollable`, `scrollHeight="flex"`. Sulla colonna di partenza (l'ordinamento del preset) `removable-sort` si spegne da sé: lo dichiara `useSearchTable` nelle `paginatorProps` e `<ListaConfigurabile>` lo rispetta (2026-12-07)
 - **Scroll orizzontale** gestito globalmente da `.app-datatable` — non impostare `table-style="min-width: ..."` nelle singole liste salvo eccezioni documentate. Le soglie per 8/10/12 colonne partono dal root `.app-datatable`, così restano valide anche quando PrimeVue ricalcola il container scrollable dopo il caricamento dei record.
 - **Liste annidate** dentro drawer, expansion row o sub-pannelli devono aggiungere `app-datatable--inner` oltre a `app-datatable`: restano compatte e sono escluse dalle soglie larghezza delle liste principali. Esempio: righe preventivo e pannello componenti BoM.
 
@@ -1250,8 +1262,15 @@ async function fetchList() {
 return { items, totalRecords, loading, hasSearched, filters, fetchList, ... }
 ```
 
-**2. SearchTable — placeholder + fetch condizionale** (modello reale:
+**2. SearchTable — placeholder + primo caricamento** (modello reale:
 `anagrafiche/components/FornitoriSearchTable.vue`):
+
+⚠️ Al montaggio la lista si chiede **sempre**, e il cancello dello store decide se
+caricare: lui sa se ci sono ricerca o filtri. Fino al 2026-12-08 il montaggio
+caricava solo con un testo di ricerca. Con gli ultimi filtri della pagina
+(`storeDellaScheda`, D8) una pagina riaperta con un filtro e la casella vuota
+restava vuota, col filtro a video (brief-fe-content-tab-piu-schede-stessa-pagina,
+giro 5, gruppo 1; presidio `SpecializzazioniSearchTable.spec.js`).
 
 ```vue
 <script setup>
@@ -1266,11 +1285,10 @@ const {
 } = useListaConfigurabilePage(store, { ... })
 
 useTabFreshness(store, TAB_ENTITIES.ENTITA)
-// La lista parte vuota — salvo che arrivi con search precaricata da URL/context.
+// Al montaggio si chiede sempre la lista: se caricare lo decide il cancello
+// dello store (parte vuota senza ricerca ne' filtri).
 onMounted(() => {
-  if (searchText.value) {
-    store.fetchList()
-  }
+  store.fetchList()
 })
 </script>
 
@@ -1481,9 +1499,9 @@ il tasto con `conTastoDiAzione`.
 | `Ctrl+S` (⌘S) | Il form a video al livello davanti (dialog in cima, o drawer in cima) | Salva — rispetta disabled/loading/readonly | `FormFooter` → `useScorciatoie` |
 | `Esc` | Il drawer in cima | Chiude quel drawer, con la sua conferma (`useDrawerInCima`) | `AppDrawer` |
 | `Ctrl+K` | Globale (fuori dai campi di input) | Apre ricerca universale | `AppLayout` (`SHORTCUTS.SEARCH`) |
-| `Alt+PagGiù` / `Alt+PagSu` (⌥fn↓ / ⌥fn↑) | Globale, **anche nei campi**, solo a pagina libera (nessun drawer o dialog aperto) | Scheda successiva / precedente | `AppLayout` (`SHORTCUTS.NEXT_TAB`/`PREV_TAB`) |
+| `Alt+PagGiù` / `Alt+PagSu` (⌥fn↓ / ⌥fn↑) | Globale, **anche nei campi**, anche col drawer aperto (D16, 2026-12-07); non con un dialog davanti (uno sotto un drawer non conta) | Scheda successiva / precedente | `AppLayout` (`SHORTCUTS.NEXT_TAB`/`PREV_TAB`) |
 | `Alt+Maiusc+PagGiù` / `Alt+Maiusc+PagSu` (⌥⇧fn↓ / ⌥⇧fn↑) | Globale, **anche nei campi** e anche coperti. Agisce sul livello davanti: il dialog in cima, altrimenti il drawer in cima, altrimenti la pagina (il pannello principale; con lo split, quello di sinistra). Un livello senza sezioni non fa niente, mai quello sotto | Sezione (`Tabs`) successiva / precedente — la ereditano tutte le `Tabs`, nessuno scrive niente | `AppLayout` (`SHORTCUTS.NEXT_SECTION`/`PREV_SECTION`) → `livelloInPrimoPiano` + `cambiaSezione` |
-| `Alt+W` (⌥W) · `Alt+Shift+W` (⌥⇧W) | Globale (fuori dai campi), solo a pagina libera | Chiude la scheda (conferma se dirty) · chiude lo split | `AppLayout` (`SHORTCUTS.CLOSE_TAB`/`SPLIT_CLOSE`) |
+| `Alt+W` (⌥W) · `Alt+Shift+W` (⌥⇧W) | Globale (fuori dai campi), anche col drawer aperto; non con un dialog davanti (uno sotto un drawer non conta) | Chiude la scheda (conferma se dirty) · chiude lo split | `AppLayout` (`SHORTCUTS.CLOSE_TAB`/`SPLIT_CLOSE`) |
 | `Ctrl+B`, `Ctrl+Home`, `Ctrl+.` … | Globale (fuori dai campi di input) | Sidebar, home, assistente AI — elenco completo in `SHORTCUTS` | `AppLayout` |
 | `?` (Maiusc+?) | Globale (fuori dai campi di input) | Apre/chiude la guida rapida (`GuidaRapidaDialog`) | `AppLayout` (`SHORTCUTS.GUIDA_RAPIDA`) |
 
@@ -1937,9 +1955,9 @@ chiamante porta solo il **contenuto** (dettaglio nel catalogo BB frontend).
   Il chiamante non dichiara niente: niente `:dismissable="!figlioAperto"` per
   un figlio **drawer** (resta per un figlio dialog, o `!loading`).
 - ⭐ **Una scorciatoia che funziona si dice** (2026-10-04, ok Tid), nella forma
-  unica «azione (tasto)» di `core/utils/scorciatoie.js`: la X del drawer ha
-  accanto l'etichetta «Esc» (`app-kbd`, nascosta su `ui.isCompatto`) e il
-  tooltip «Chiudi (Esc)»; il Salva di `FormFooter` il tooltip «Salva
+  unica «azione (tasto)» di `core/utils/scorciatoie.js`: la X del drawer ha il
+  tooltip «Chiudi (Esc)» (l'etichetta «Esc» accanto, `app-kbd`, c'era fino al
+  2026-12-08: tolta da Tid, ridondante); il Salva di `FormFooter` il tooltip «Salva
   (Ctrl+S)». ⭐ **Multilingua anche il tasto**: i nomi in `common.tasti.*`
   (variante `_MAC`), la forma in `common.con_scorciatoia`. Lo fa il guscio:
   il chiamante non scrive niente.
@@ -2035,9 +2053,10 @@ const onClose = useDrawerClose(emit, 'cancelled') // con notifica al parent
 ```
 
 Note: la X in alto del drawer PrimeVue resta come escape rapido (semantica diversa da "Chiudi"): X = dismiss/escape, Chiudi = completion deliberata. Non sono duplicati, vanno tenuti entrambi.
-⚠️ **Vale per il drawer, NON per il dialog** (2026-09-18): nel drawer il footer di
-un form lungo sta sotto il fold e la X in alto ha un ruolo; nel dialog il footer
-è **sempre visibile**, e la X è un doppione — vedi §`AppDialog`, «Chrome».
+Dal 2026-12-08 vale anche per il dialog (Tid): la X in alto c'è, col tooltip
+«Chiudi (Esc)», e passa dalla stessa uscita di Annulla ed ESC — vedi §`AppDialog`.
+Dal 2026-09-18 al 2026-12-08 il dialog era senza X (footer sempre visibile) e il
+tasto lo diceva un'etichetta «Esc».
 
 ### Componente `AppDialog` (OBBLIGATORIO per le dialog modali)
 
@@ -2082,13 +2101,12 @@ Cosa centralizza:
 
 | Regola | Perché |
 | --- | --- |
-| ⛔ **Niente X in alto** (`closable: false`) | Il footer di un dialog è **sempre visibile** (`max-height: 90%`, footer in coda): ogni dialog ha già Annulla o Chiudi, e la X era un doppione con una semantica sua (chiude senza `cancel`). Nel **drawer** la X resta, per la ragione opposta — il footer di un form lungo sta sotto il fold (§`FormFooter`) |
-| ⭐ **Il tasto detto in alto a destra** (2026-10-11, Tid): l'etichetta «Esc» (`app-kbd`) | Come accanto alla X del drawer, ma **senza X**: l'etichetta non è un pulsante e non la sostituisce, dice che ESC chiude come Annulla. In `AppDialog` è nello slot `#header` (il titolo lo rende il BB, con l'id di `aria-labelledby` via `useId`); nella `ConfirmDialog` di `App.vue`, che quello slot non lo inoltra, è il `::before` delle azioni di testa (`.app-dialog-tasto-css`, testo da `data-tasto`). Non c'è dove ESC è spento (`closeOnEscape=false`) né su `ui.isCompatto` |
+| ⭐ **La X in alto a destra, col tooltip «Chiudi (Esc)»** (`closable: true`, 2026-12-08, Tid), come nel drawer | ⛔ È la **stessa uscita** di Annulla ed ESC: in `AppDialog` la X è nostra (slot `closebutton`) ed esce da `onCancel` — `cancel`, poi `update:visible=false`, con `confermaUscita` — e si spegne mentre `loading`. La X di PrimeVue che c'era fino al 2026-09-18 chiudeva **senza** `cancel`: per questo era stata tolta. ⭐ **La X c'è dove c'è ESC**: un dialog con `closeOnEscape=false` (`EmittenteAttivoDialog`; `AttivaVersioneDialog` mentre lavora) resta senza X, senza un secondo override sul tag. Nella `ConfirmDialog` di `App.vue` la X è quella di PrimeVue (lo slot non lo inoltra) e esce da `onHide`, che `useConfirmAction` tratta come il rifiuto, la via di ESC; il tooltip lì è il `title` del browser (una direttiva non passa da `close-button-props`). Storia: dal 2026-09-18 niente X (footer sempre visibile), dal 2026-10-11 il tasto lo diceva l'etichetta «Esc» (`app-kbd`) in testa; tolta il 2026-12-08, ridondante come nel drawer |
 | ⭐ **`header` obbligatorio** (prop `required`) | Un `Dialog` PrimeVue senza titolo rende comunque la riga di testa, e con `justify-content: space-between` l'unico figlio — le azioni — finiva **a sinistra**: era la «X a sinistra» vista in-app, non un secondo chrome. Il titolo è un fatto dell'azione, non un ornamento |
 | **ESC = Annulla**, e **si spegne mentre lavora** (`closeOnEscape && !loading`) | La direzione sicura resta aperta da tastiera; a salvataggio in volo il dialog non si chiude sotto la risposta. Era riscritto a mano in due dialog (`ExportDialog`, `AttivaVersioneDialog`): ora lo fa il BB |
-| ⭐ **ESC chiude SOLO il dialog in cima**, mai il drawer sotto | In PrimeVue `Dialog` e `Drawer` hanno ciascuno un listener `keydown` su `document` e si chiudono per conto proprio: un ESC in un dialog aperto da un drawer chiudeva **entrambi** (rilievo di Tid, 2026-09-18). Il BB gestisce ESC **sulla propria radice** (`pt.root.onKeydown`, prima di `document` nella risalita) e tiene spento il listener di PrimeVue; `core/utils/escapeSoloInCima` — installato in `main.js` **prima** di ogni Drawer — ingoia l'ESC che sfugge alla radice quando c'è un dialog aperto. Il dialog vede l'ESC **per primo** (fase capture) e lo cede solo a un campo con la **tendina aperta** — segnale ARIA `aria-expanded="true"` sul controllo a fuoco (AutoComplete della lookup, Select, DatePicker): lì l'ESC chiude la tendina, il dialog resta. ⛔ Non `defaultPrevented`: l'AutoComplete di PrimeVue lo fa **sempre**, anche a tendina chiusa — con quel criterio ESC in «Abbina fattura» non chiudeva niente (rilievo di Tid, stesso giorno). ⭐ **All'apertura il fuoco entra nel dialog** (2026-10-11, rilievo di Tid: «ESC funziona su qualcuno, non su tutti»): l'ESC sulla radice si sente solo col fuoco **dentro**, e PrimeVue ce lo porta solo verso un `[autofocus]` o verso la **sua** X — che con `closable: false` non c'è. Nei dialog senza `autofocus` il fuoco restava sul drawer sotto o sul body, e `escapeSoloInCima` ingoiava l'ESC senza chiudere niente. Ora `AppDialog` su `show` mette il fuoco sulla radice (`tabindex=-1`) se non è già dentro; un `autofocus` lo sposta poi PrimeVue. Stessa forma sulla `ConfirmDialog` in `App.vue` (lì il fuoco lo porta già l'`autofocus` del pulsante Conferma). Due **drawer** impilati: la stessa regola nel chrome del drawer, `useDrawerInCima` (§«Sede: `AppDrawer`») |
-| **Click fuori non chiude** (`dismissableMask: false`) | Terza via d'uscita accidentale, stessa ragione della X |
-| **Un footer c'è sempre** | Nessuna prop `hide-footer`: senza X, un dialog senza footer non avrebbe **nessuna** uscita visibile. Il caso speciale (wizard, terzo bottone) è lo slot `#footer`, che il chrome lo mantiene |
+| ⭐ **ESC chiude SOLO il dialog in cima**, mai il drawer sotto | In PrimeVue `Dialog` e `Drawer` hanno ciascuno un listener `keydown` su `document` e si chiudono per conto proprio: un ESC in un dialog aperto da un drawer chiudeva **entrambi** (rilievo di Tid, 2026-09-18). Il BB gestisce ESC **sulla propria radice** (`pt.root.onKeydown`, prima di `document` nella risalita) e tiene spento il listener di PrimeVue; `core/utils/escapeSoloInCima` — installato in `main.js` **prima** di ogni Drawer — ingoia l'ESC che sfugge alla radice quando c'è un dialog aperto. Il dialog vede l'ESC **per primo** (fase capture) e lo cede solo a un campo con la **tendina aperta** — segnale ARIA `aria-expanded="true"` sul controllo a fuoco (AutoComplete della lookup, Select, DatePicker): lì l'ESC chiude la tendina, il dialog resta. ⛔ Non `defaultPrevented`: l'AutoComplete di PrimeVue lo fa **sempre**, anche a tendina chiusa — con quel criterio ESC in «Abbina fattura» non chiudeva niente (rilievo di Tid, stesso giorno). ⭐ **All'apertura il fuoco entra nel dialog** (2026-10-11, rilievo di Tid: «ESC funziona su qualcuno, non su tutti»): l'ESC sulla radice si sente solo col fuoco **dentro**, e PrimeVue ce lo porta solo verso un `[autofocus]` o verso la **sua** X — che non c'era, e dal 2026-12-08 è la nostra (slot `closebutton`). Nei dialog senza `autofocus` il fuoco restava sul drawer sotto o sul body, e `escapeSoloInCima` ingoiava l'ESC senza chiudere niente. Ora `AppDialog` su `show` mette il fuoco sulla radice (`tabindex=-1`) se non è già dentro; un `autofocus` lo sposta poi PrimeVue. Stessa forma sulla `ConfirmDialog` in `App.vue` (lì il fuoco lo porta già l'`autofocus` del pulsante Conferma). Due **drawer** impilati: la stessa regola nel chrome del drawer, `useDrawerInCima` (§«Sede: `AppDrawer`») |
+| **Click fuori non chiude** (`dismissableMask: false`) | Una via d'uscita accidentale: si esce da un pulsante (X o footer) o da ESC |
+| **Un footer c'è sempre** | Nessuna prop `hide-footer`: il footer è l'uscita esplicita (Annulla/Chiudi), e dove ESC è spento non c'è nemmeno la X. Il caso speciale (wizard, terzo bottone) è lo slot `#footer`, che il chrome lo mantiene |
 
 ⚠️ **Un override di chrome è una decisione, e si scrive sopra al tag.** L'unico
 oggi è `EmittenteAttivoDialog` (`:close-on-escape="false"`: la scelta
@@ -2990,7 +3008,7 @@ Qualsiasi azione irreversibile richiede un **dialog di conferma** centrato:
   l'aveva persino scoperto e annotato sul sito invece di correggere la sorgente
 - Due pulsanti: **Annulla** (secondario, icona ←) e **Conferma** (primario, icona
   ✓; rosso per distruttive)
-- **Niente X** (stessa regola di `AppDialog`, §«Chrome»); **ESC = Annulla**
+- **La X col tooltip «Chiudi (Esc)»** (stessa regola di `AppDialog`, §«Chrome», dal 2026-12-08: esce come ESC); **ESC = Annulla**
   (direzione sicura, resta aperta da tastiera); **clic fuori non chiude**.
   ⚠️ Fino al 2026-09-18 questa riga diceva «né con ESC», ma ESC chiudeva da
   sempre: la doc descriveva un comportamento che non c'era
@@ -4649,7 +4667,7 @@ caso peggiore. Il test è nato da lì.
 16. Azioni processo via `action` su `PageActionsBar`/`FormFooter` — mai `v-if` manuali per permessi
 17. `ConfirmDialog` solo globale in `App.vue` — mai dentro Drawer (interferenza overlay)
 18-bis. Un campo letto da un blob `capabilities.*` deve essere un campo che il database emette: il contratto si legge dalla doc auto-generata, non da un elenco ricopiato (presidio: `npm run guards` → `check-capability-contratto.mjs`). ⛔ Un refuso lì non rompe niente — lascia un pulsante spento che sembra una regola. ⛔ E il blob si legge **sotto `capabilities`** (via `useEntityCapabilities` o `capabilities.x`), mai `detail.can_x` / `detail.pdf`: la forma piatta è chiusa (api.md §«Il blob sta SOTTO `capabilities`», 2026-09-23) e lo stesso guard la conta
-18. Dialog modali solo `AppDialog`, con `header`, **senza X** e senza `:closable` sul tag — il chrome è `DIALOG_CHROME`, un cambio di layout è una riga lì (presidio: `npm run guards` → `check-dialog-chrome.mjs`)
+18. Dialog modali solo `AppDialog`, con `header` e senza `:closable` sul tag (la X la decide `DIALOG_CHROME`, accesa dal 2026-12-08, e c'è dove c'è ESC) — il chrome è `DIALOG_CHROME`, un cambio di layout è una riga lì (presidio: `npm run guards` → `check-dialog-chrome.mjs`)
 
 ---
 
@@ -4856,7 +4874,6 @@ Soggetto, indirizzi, contatti, conti bancari e geografia: fino al 2026-09-26 sta
 | Modulo | Scopo | Esempio d'uso |
 | --- | --- | --- |
 | `anagrafiche/services/_validators.py` | `require_str`, `optional_str`, `create_with_dedup`, `update_with_dedup` | Tutti i service anagrafiche |
-| `anagrafiche/services/cf_validator_it.py` | Validazione congruenza CF + generazione CF (con omocodia) | SoggettiService |
 | `core/utils/date.js` | `toDateString()` — conversione date frontend→backend | TemplateVersioniSection |
 | `core/api/endpoint_helpers.py` | `handle_post_json` — wrapper POST con parsing + error handling | Tutte le view |
 | `core/api/payload_validators.py` | `optional_int`, `optional_bool`, `parse_list_params` | Tutte le view |

@@ -26,7 +26,11 @@
 --   La madre (regola del 2)
 --    8) il rifiuto E_CREDENZIALE_DA_CONFERMARE nomina lo username che la
 --       funzione restituisce
---    9) la madre chiama la funzione e non compone piu' le vesti da se'
+--    9) il guard del consenso (anagrafiche.fn_guard_riuso_credenziale_confermato)
+--       chiama la funzione e non compone le vesti da se'; l'operatore e
+--       l'invito con l'email chiamano il guard (dal lotto L7 dell'iscrizione,
+--       brief-db-accessi-area-clienti §5.15.12: il blocco del consenso e' uscito
+--       dalla madre dell'operatore)
 --
 -- ⚠️ Il 9 e' un presidio sul TESTO della madre: conta la chiamata (nome
 --   seguito da `(`) e l'assenza di un'aggregazione jsonb propria. Il corpo
@@ -170,9 +174,16 @@ SELECT is(
             (p.prosrc !~ 'jsonb_agg')::text
        FROM pg_proc p
        JOIN pg_namespace n ON n.oid = p.pronamespace
-      WHERE n.nspname = 'anagrafiche' AND p.proname = 'fn_applica_crea_operatore'),
-    'true|true',
-    '9) la madre chiama script.fn_get_credenziale_per_email e non compone le vesti da se''');
+      WHERE n.nspname = 'anagrafiche' AND p.proname = 'fn_guard_riuso_credenziale_confermato')
+    || '|' ||
+    (SELECT count(*)::text
+       FROM pg_proc p
+       JOIN pg_namespace n ON n.oid = p.pronamespace
+      WHERE n.nspname = 'anagrafiche'
+        AND p.proname IN ('fn_applica_crea_operatore', 'fn_invita_veste')
+        AND p.prosrc ~ 'anagrafiche\.fn_guard_riuso_credenziale_confermato\s*\('),
+    'true|true|2',
+    '9) il guard del consenso chiama script.fn_get_credenziale_per_email e non compone le vesti; operatore e invito con l''email chiamano il guard');
 
 SELECT * FROM finish();
 ROLLBACK;

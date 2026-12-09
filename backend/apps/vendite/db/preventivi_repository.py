@@ -205,7 +205,13 @@ class PreventiviRepository(
     #    arriva nel blob delle capability (brief-db-preventivi-congelamento-
     #    pricing §6.1).
     _righe_fk_documento = "preventivo_id"
-    _righe_ordine_documento = "ordine"
+    _righe_sorgente = SORGENTE_PREVENTIVO
+    # Gli oneri dopo gli articoli, come ordine, bolla e fattura: la sezione
+    # (1 articoli, 2 oneri) e' del DB (20261208-76, sede unica
+    # `script.fn_riga_sezione_documento`), poi la posizione della riga, che
+    # assegna il DB (`riga_nr`, 20261208-08).
+    _righe_ordine_documento = "sezione_documento"
+    _righe_ordine_documento_extra = ("riga_nr",)
     _righe_ordinamento = _ORDER_COLS_RIGHE
     _righe_ricerca = _RICERCA_RIGHE
     # Le date di consegna in blocco (BB `scrivi_data_consegna`): la sola
@@ -572,7 +578,7 @@ class PreventiviRepository(
     RIGA_UPDATE_COLUMNS: frozenset[str] = frozenset({
         "descrizione", "qta_operativa", "uom_operativa_id",
         "factor_to_base", "prezzo_unitario", "sconto_percentuale",
-        "ordine", "meta", "data_consegna_richiesta_cliente",
+        "meta", "data_consegna_richiesta_cliente",
         "stato_approvazione_prezzo", "pratica_approvazione_prezzo_id",
         # La provenienza del prezzo (K-5): la scrive il gate prezzi, tutte e
         # quattro insieme (`COLONNE_PROVENIENZA_RIGA`).
@@ -833,7 +839,6 @@ class PreventiviRepository(
         prezzo_unitario: str | None = None,
         sconto_percentuale: str | None = None,
         iva_id: int | None = None,
-        ordine: int | None = None,
         meta: dict[str, Any] | None = None,
         stato_approvazione_prezzo: str | None = None,
         pratica_approvazione_prezzo_id: int | None = None,
@@ -845,17 +850,20 @@ class PreventiviRepository(
     ) -> dict[str, Any]:
         # La provenienza del prezzo (K-5) la dice il gate; assente, la decide
         # il trigger del DB (MANUALE se c'e' un prezzo).
+        # ⭐ `riga_nr` non si scrive: lo assegna il DB in coda alla testata
+        #    (`script.trgfn_righe_default_posizione_descrizione`, 2026-12-08),
+        #    che riempie anche la descrizione vuota con quella dell'articolo.
         sql = """
             INSERT INTO vendite.preventivi_righe (
                 preventivo_id, articolo_id, descrizione,
                 quantita, qta_operativa, uom_operativa_id, factor_to_base,
-                prezzo_unitario, sconto_percentuale, iva_id, ordine, meta,
+                prezzo_unitario, sconto_percentuale, iva_id, meta,
                 stato_approvazione_prezzo, pratica_approvazione_prezzo_id,
                 data_consegna_richiesta_cliente,
                 origine_prezzo, listino_versione_id, listino_riga_id,
                 prezzo_resolver_context
             ) VALUES (
-                %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s,
+                %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s,
                 %s, %s, %s, %s, %s::jsonb
             )
             RETURNING id
@@ -864,7 +872,7 @@ class PreventiviRepository(
             cursor.execute(sql, [
                 preventivo_id, articolo_id, descrizione,
                 quantita, qta_operativa, uom_operativa_id, factor_to_base,
-                prezzo_unitario, sconto_percentuale, iva_id, ordine,
+                prezzo_unitario, sconto_percentuale, iva_id,
                 json.dumps(meta or {}),
                 stato_approvazione_prezzo, pratica_approvazione_prezzo_id,
                 data_consegna_richiesta_cliente,
@@ -1137,7 +1145,7 @@ class PreventiviRepository(
         sql = """
             SELECT
                 s.id,
-                s.ordine,
+                s.riga_nr,
                 s.articolo_id,
                 a.codice            AS articolo_codice,
                 a.descrizione       AS articolo_descrizione,
@@ -1151,7 +1159,7 @@ class PreventiviRepository(
               LEFT JOIN catalogo.articoli a    ON a.id  = s.articolo_id
               LEFT JOIN catalogo.unita_misura um ON um.id = s.uom_operativa_id
              WHERE s.preventivo_id = %s
-             ORDER BY s.ordine NULLS LAST, s.id
+             ORDER BY s.riga_nr, s.id
         """
         with connection.cursor() as cursor:
             cursor.execute(sql, [preventivo_id])
@@ -1223,7 +1231,9 @@ class PreventiviRepository(
         sql = """
             SELECT
                 s.riga_id,
-                s.riga_ordine,
+                -- `riga_nr` dal 2026-12-08 (era `riga_ordine`, colonna
+                -- `ordine` ritirata): la posizione la assegna il DB.
+                s.riga_nr,
                 s.riga_descrizione,
                 s.articolo_id,
                 a.codice            AS articolo_codice,
@@ -1242,7 +1252,7 @@ class PreventiviRepository(
               LEFT JOIN catalogo.articoli a      ON a.id  = s.articolo_id
               LEFT JOIN catalogo.unita_misura um ON um.id = s.uom_operativa_id
              WHERE s.preventivo_id = %s
-             ORDER BY s.riga_ordine NULLS LAST, s.riga_id
+             ORDER BY s.riga_nr, s.riga_id
         """
         with connection.cursor() as cursor:
             cursor.execute(sql, [preventivo_id])

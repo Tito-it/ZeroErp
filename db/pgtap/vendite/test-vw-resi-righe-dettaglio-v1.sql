@@ -20,7 +20,7 @@
 -- Indice test (1..6):
 --   1) la vista esiste
 --   2) security_invoker attivo (la RLS di chi chiede resta applicata)
---   3) le colonne, tutte e 29
+--   3) le colonne, tutte e 33 (dal 2026-12-09 i motivi delle frecce su/giu')
 --   4) ⛔ PERIMETRO: nessuna riga appartiene a un reso che il chiamante non vede
 --   5) ⚠️ NESSUN FILTRO NASCOSTO: la vista proietta, non seleziona
 --   6) ⛔⛔ annullo_blocco_codice coincide con script.fn_check_accredito_annullabile
@@ -64,7 +64,10 @@ SELECT columns_are('vendite', 'vw_resi_righe_dettaglio',
           'gia_accreditato',
           -- ⭐ la colonna per cui questa vista e' nata
           'annullo_blocco_codice',
-          'meta','data_insert','data_update'],
+          'meta','data_insert','data_update',
+          -- 2026-12-09 (20261208-79): i motivi delle frecce su/giu'.
+          'sale_blocco_reason','sale_blocco_reason_key',
+          'scende_blocco_reason','scende_blocco_reason_key'],
     '3) le colonne di vw_resi_righe_dettaglio');
 
 -- ---- 4: il perimetro -----------------------------------------------------

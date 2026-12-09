@@ -22,7 +22,7 @@
 --  6) risorse_umane: stesso giorno -> passa (il periodo di un giorno esiste)
 --  7) risorse_umane: valido_al NULL -> passa (periodo aperto)
 --  8) articoli_uom_operativa (validita generata, NESSUN CHECK): date
---     invertite -> il guard
+--     invertite all'inserimento -> il guard
 --  9) articoli_uom_operativa: stesso giorno -> passa
 -- 10) identita_digitali (niente validita, solo CHECK): date invertite -> il
 --     guard, non il CHECK
@@ -173,10 +173,19 @@ SELECT lives_ok(
 -- ============================================================
 -- 8-9) articoli_uom_operativa: validita generata, NESSUN CHECK
 -- ============================================================
+-- ⚠️ 2026-12-08 (brief-db-immutabilita-parla-per-prima, giro 4b): l'inizio di una
+--   mappatura scritta non si sposta, e quel lucchetto (a03) parla prima della regola del
+--   periodo (a10). Le date invertite si provano all'inserimento, come il periodo di un
+--   giorno del test 9.
 SELECT throws_like(
-    format($q$UPDATE catalogo.articoli_uom_operativa
-                 SET valido_dal = DATE '2026-03-10', valido_al = DATE '2026-03-01'
-               WHERE id = %s$q$, (SELECT id FROM tmp_gdv_uom)),
+    format($q$INSERT INTO catalogo.articoli_uom_operativa (articolo_id, uom_id, factor_to_base, valido_dal, valido_al)
+              SELECT o.articolo_id, u.id, 3, DATE '2026-03-10', DATE '2026-03-01'
+                FROM catalogo.articoli_uom_operativa o
+                JOIN catalogo.articoli a ON a.id = o.articolo_id
+                JOIN catalogo.unita_misura u ON u.attivo AND u.id NOT IN (o.uom_id, a.uom_id)
+               WHERE o.id = %s
+               ORDER BY u.id
+               LIMIT 1$q$, (SELECT id FROM tmp_gdv_uom)),
     '%è inferiore alla data dal%',
     '8) articoli_uom_operativa (nessun CHECK), date invertite: parla il guard'
 );

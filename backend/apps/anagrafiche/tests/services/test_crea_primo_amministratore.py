@@ -72,6 +72,8 @@ class CreaPrimoAmministratoreTests(SimpleTestCase):
         self.password: list[str] = [_PASSWORD, _PASSWORD]
         for nome, valore in (
             ("AmmSoftwareRepository", MagicMock(return_value=self.repo)),
+            # La lettura della credenziale e' di core dal 2026-12-07.
+            ("AuthRepository", MagicMock(return_value=self.repo)),
             ("make_password", MagicMock(side_effect=lambda p: f"hash:{p}")),
             ("chiedi", MagicMock(side_effect=lambda _domanda: self.risposte.pop(0))),
             ("chiedi_password", MagicMock(side_effect=lambda _domanda: self.password.pop(0))),

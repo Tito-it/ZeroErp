@@ -16,6 +16,9 @@ CREATE OR REPLACE FUNCTION vendite.fn_crea_revisione_preventivo(p_preventivo_id 
  RETURNS TABLE(nuovo_preventivo_id bigint, numero character varying, nuova_rev integer)
  LANGUAGE plpgsql
 AS $function$
+-- La posizione delle righe copiate (riga_nr) la riassegna il database in coda
+--   (script.trgfn_righe_default_posizione_descrizione): le righe entrano nel
+--   loro ordine, quindi la revisione ha le stesse posizioni, compattate.
 -- rev 2026-12-01 (brief-db-storico-scrivibile-dall-app §5.7.5, passo 9d;
 --   20261129-30): p_user esce dalla firma, e le colonne di audit escono
 --   dalle INSERT: user_insert e user_update li scrive il trigger di audit
@@ -44,9 +47,14 @@ DECLARE
   -- e' il riferimento delle date di consegna copiate.
   v_new_data            vendite.preventivi.data%TYPE;
   v_new_rev             vendite.preventivi.rev%TYPE;
+  -- boolean nudo: c'e' gia' una revisione in bozza? Nessuna colonna dietro.
   v_has_draft           boolean;
   v_riga                vendite.preventivi_righe%ROWTYPE;
   v_new_riga_id         vendite.preventivi_righe.id%TYPE;
+  -- Le righe della rev N e quelle copiate sulla N+1, nello stesso ordine:
+  -- le coppie della copia delle note di riga.
+  v_righe_rev_n         vendite.preventivi_righe.id%TYPE[] := '{}';
+  v_righe_rev_nuova     vendite.preventivi_righe.id%TYPE[] := '{}';
   v_prov_tipo_id        vendite.preventivi_righe.sorgente_tipo_id%TYPE;
   v_prov_id             vendite.preventivi_righe.sorgente_id%TYPE;
   v_prov_uid            vendite.preventivi_righe.sorgente_uid%TYPE;
@@ -64,7 +72,7 @@ BEGIN
   --     2026-10-31, quello di scadenza (SCADUTO): dal vocabolario
   --   - non deve esistere gia' una revisione DRAFT per lo stesso numero
   --   - la nuova revisione ha rev = max(rev)+1, stato DRAFT
-  --   - righe copiate: solo attive con quantita > 0, ORDER BY ordine, id
+  --   - righe copiate: solo attive con quantita > 0, ORDER BY riga_nr, id
   --   - componenti BoM delle righe copiate: TUTTI, anche gli opzionali
   --     spenti, rimappati sulla riga nuova per identita' (rev 2026-10-08)
   --   - indirizzi: tutti copiati
@@ -276,12 +284,12 @@ BEGIN
        WHERE pr.preventivo_id = p_preventivo_id
          AND pr.attivo IS TRUE
          AND pr.quantita > 0
-       ORDER BY pr.ordine, pr.id
+       ORDER BY pr.riga_nr, pr.id
   LOOP
     INSERT INTO vendite.preventivi_righe (
       preventivo_id, articolo_id, descrizione,
       quantita, prezzo_unitario, sconto_percentuale,
-      iva_id, ordine, attivo,
+      iva_id, attivo,
       qta_operativa, uom_operativa_id, factor_to_base,
       data_consegna_richiesta_cliente,
       stato_approvazione_prezzo, pratica_approvazione_prezzo_id,
@@ -292,7 +300,7 @@ BEGIN
     VALUES (
       v_new_id, v_riga.articolo_id, v_riga.descrizione,
       v_riga.quantita, v_riga.prezzo_unitario, v_riga.sconto_percentuale,
-      v_riga.iva_id, v_riga.ordine, v_riga.attivo,
+      v_riga.iva_id, v_riga.attivo,
       v_riga.qta_operativa, v_riga.uom_operativa_id, v_riga.factor_to_base,
       -- rev 2026-10-13 (collaudo date di consegna, decisione di Tid): una
       -- richiesta ANTERIORE alla data della rev N+1 arriva NULL — la regola
@@ -309,6 +317,9 @@ BEGIN
       v_prov_tipo_id, v_prov_id, v_prov_uid, v_riga.id
     )
     RETURNING id INTO v_new_riga_id;
+
+    v_righe_rev_n     := v_righe_rev_n     || v_riga.id;
+    v_righe_rev_nuova := v_righe_rev_nuova || v_new_riga_id;
 
     -- I componenti si copiano TUTTI, attivi e no (D-1 di Tid, 2026-10-08).
     -- Il trigger trgfn_componenti_calcola_quantita (BEFORE INSERT)
@@ -344,6 +355,17 @@ BEGIN
      ORDER BY prc.ordine, prc.id;
   END LOOP;
 
+  -- Le note di riga della rev N sulle righe della N+1, col loro flag di
+  -- stampa (D-RD-14): il building block delle note di riga.
+  PERFORM script.fn_note_righe_copia(
+      p_note                 => 'vendite.note'::regclass,
+      p_tipo_origine         => 'PREVENTIVO',
+      p_righe_origine        => v_righe_rev_n,
+      p_tipo_destinazione    => 'PREVENTIVO',
+      p_testata_destinazione => v_new_id,
+      p_righe_destinazione   => v_righe_rev_nuova,
+      p_una_volta            => false);
+
   -- Copia indirizzi
   INSERT INTO vendite.preventivi_indirizzi (
     preventivo_id, tipo_indirizzo_id, snapshot,
@@ -362,7 +384,7 @@ END
 $function$
 
 COMMENT ON FUNCTION vendite.fn_crea_revisione_preventivo(p_preventivo_id bigint)
-IS 'Crea la revisione N+1, nello stato iniziale, di un preventivo nello stato di emissione o in quello di scadenza del vocabolario (altrimenti E_PREV_REVISIONE_STATO_NON_AMMESSO; E_PREV_STATO_CORRENTE_NON_TROVATO se lo stato non si legge), se non ne esiste gia'' una nello stato iniziale del vocabolario (E_PREV_REVISIONE_BOZZA_ESISTENTE) e se nessun prezzo e'' in attesa (il primo motivo di script.fn_check_prezzi_in_attesa, lo stesso della capability). Copia la testata, con l''emittente della revisione N; le righe attive con quantita'' maggiore di zero, nel loro ordine; per ogni riga tutti i suoi componenti, anche gli opzionali spenti, rimappati sulla riga nuova; gli indirizzi. Ogni riga copiata porta la provenienza: PREVENTIVO con la chiave della revisione N da script.fn_sorgente_provenienza, e in sorgente_riga la riga copiata. La data chiesta dal cliente si copia, NULL se anteriore alla data della revisione (script.fn_data_consegna_ammessa). Le marche di approvazione prezzo si copiano 1:1 su righe e componenti; il componente spento in attesa si copia senza marca. Lo stato della revisione N non cambia; lo stato iniziale della N+1 lo mette script.trgfn_doc_stato_iniziale. L''elenco delle colonne copiate lo presidia vendite/test-fn-crea-revisione-preventivo-riga-completa-v1.';
+IS 'Crea la revisione N+1, nello stato iniziale, di un preventivo nello stato di emissione o in quello di scadenza del vocabolario (altrimenti E_PREV_REVISIONE_STATO_NON_AMMESSO; E_PREV_STATO_CORRENTE_NON_TROVATO se lo stato non si legge), se non ne esiste gia'' una nello stato iniziale del vocabolario (E_PREV_REVISIONE_BOZZA_ESISTENTE) e se nessun prezzo e'' in attesa (il primo motivo di script.fn_check_prezzi_in_attesa, lo stesso della capability). Copia la testata, con l''emittente della revisione N; le righe attive con quantita'' maggiore di zero, nel loro ordine; per ogni riga tutti i suoi componenti, anche gli opzionali spenti, rimappati sulla riga nuova; le note di riga, col loro flag di stampa (script.fn_note_righe_copia); gli indirizzi. Ogni riga copiata porta la provenienza: PREVENTIVO con la chiave della revisione N da script.fn_sorgente_provenienza, e in sorgente_riga la riga copiata. La data chiesta dal cliente si copia, NULL se anteriore alla data della revisione (script.fn_data_consegna_ammessa). Le marche di approvazione prezzo si copiano 1:1 su righe e componenti; il componente spento in attesa si copia senza marca. Lo stato della revisione N non cambia; lo stato iniziale della N+1 lo mette script.trgfn_doc_stato_iniziale. L''elenco delle colonne copiate lo presidia vendite/test-fn-crea-revisione-preventivo-riga-completa-v1.';
 ```
 
 </div>

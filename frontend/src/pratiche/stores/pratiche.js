@@ -20,8 +20,17 @@ import { TAB_ENTITIES } from '../../core/constants'
 import { useAuthStore } from '../../stores/auth'
 import { USO_MISURA } from '../../core/misurePagina'
 import { toDateString, oggiAziendale } from '../../core/utils/date'
+import { storeDellaScheda } from '../../core/stores/storeDellaScheda'
 
-export const usePraticheStore = defineStore('pratiche', () => {
+// ⭐ UNO STORE PER SCHEDA (2026-12-08, giro 5 di
+//    brief-fe-content-tab-piu-schede-stessa-pagina, gruppo 4): due schede
+//    della dashboard hanno due liste coi loro filtri e la loro pratica
+//    selezionata. La vista lo chiama `{ diCasa: true }` (gli ultimi filtri
+//    della pagina, D8). I drawer e i dialog della pratica, aperti anche dai
+//    documenti di vendita, e la home lo chiamano senza opzioni e ne usano
+//    solo le azioni (la home la sua coda di lavoro). ⛔ Fuori da un setup da'
+//    errore: v. `storeDellaScheda`.
+export const usePraticheStore = storeDellaScheda('pratiche', (id) => defineStore(id, () => {
   const { emitDataChanged } = useTabEvents()
   const auth = useAuthStore()
 
@@ -227,4 +236,4 @@ export const usePraticheStore = defineStore('pratiche', () => {
   // successivo sullo stesso browser (`feedback_pinia_userscoped`). Fino al
   // 2026-09-18 questo store non lo dichiarava.
   userScoped: true,
-})
+}))

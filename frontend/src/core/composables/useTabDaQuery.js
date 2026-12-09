@@ -26,7 +26,7 @@ import { useIngressoDaQuery } from './useIngressoDaQuery'
 //     vocabolari disgiunti lo sono per caso, non per costruzione.
 //  2. ⚠️ **servono ENTRAMBI `watch` e `onActivated`**, e nessuno dei due copre
 //     l'altro: `onActivated` prende l'arrivo da un'altra rotta (la vista vive
-//     sotto KeepAlive con `:key="$route.path"`, quindi un deep-link su una
+//     sotto KeepAlive, un'istanza per scheda, quindi un deep-link su una
 //     vista gia' in cache non rimonta niente — [[feedback_keepalive_onactivated]]);
 //     il `watch` prende il caso in cui si e' GIA' sulla pagina e cambia solo la
 //     query (path invariato ⇒ nessuna riattivazione).

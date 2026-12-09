@@ -29,12 +29,13 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, overload
 
 from django.conf import settings
 from django.contrib.auth.models import User
-from django.db import transaction
+from django.db import DatabaseError, transaction
 
 from apps.core.db.auth_repository import AuthRepository
 from apps.core.db.porte_repository import PorteRepository
@@ -46,9 +47,9 @@ from apps.core.services.auth_constants import (
 )
 from apps.core.services.auth_helpers import (
     apply_new_password,
-    extract_identita_id_from_token_meta,
     valida_nuova_password,
 )
+from apps.core.services.db_error_fields import db_error_code
 from apps.core.services.email_service import EmailDispatchService
 from apps.core.services.error_manager import ErrorManager
 from apps.core.services.permissions_cache import invalidate_user
@@ -71,12 +72,15 @@ class PortaInvito:
     ruoli: tuple[str, ...]
     token_invito: str
     token_cross: str
-    template: str
+    # ⚠️ `None` = la porta non INVITA piu': attiva solo i token gia' emessi
+    #    (`PORTA_SHOP`, Q-RT-1, 2026-12-09). Emettere o spedire da lei e' un
+    #    errore del chiamante (`invita`).
+    template: str | None
     # Il template del flusso con un clic (credenziale che ha gia' una
     # password): un testo diverso, non un ramo dentro lo stesso testo — il
     # motore dei template sostituisce `{{chiave}}` e basta (brief
     # blocco-login §15, B-16). Il testo resta dato, nel DB.
-    template_cross: str
+    template_cross: str | None
     link_path: str
     codice_invito: str
     codice_attivazione: str
@@ -86,6 +90,20 @@ class PortaInvito:
     @property
     def token_tipi(self) -> tuple[str, str]:
         return (self.token_invito, self.token_cross)
+
+    # Scopo: La porta emette e spedisce inviti, o attiva solo quelli gia'
+    #        emessi (senza template).
+    @property
+    def invita(self) -> bool:
+        return self.template is not None and self.template_cross is not None
+
+    # Scopo: Il template del flusso: nuovo o con un clic. Su una porta che non
+    #        invita esplode, come una veste fuori dalla porta.
+    def template_del_flusso(self, *, is_cross: bool) -> str:
+        codice = self.template_cross if is_cross else self.template
+        if codice is None:
+            raise ValueError(f"La porta {self.nome} non spedisce inviti")
+        return codice
 
 
 PORTA_OPERATORE = PortaInvito(
@@ -116,13 +134,16 @@ PORTA_PORTALE = PortaInvito(
 # ATTIVARE i token shop gia' emessi: il DB ne ha portato il meta a CLIENTE
 # (brief-db-accessi-area-clienti §5.10.5, punto 1). Che cosa diventa lo shop e'
 # la decisione D2 di Tid.
+# ⛔ Senza template dal 2026-12-09 (Q-RT-1): `INVITO_SHOP` e `INVITO_SHOP_CROSS`
+#    non li componeva nessuno, ed escono dal seed. I TIPI di token `INVITO_SHOP`
+#    e `ATTIVAZIONE_SHOP_CROSS` restano: sono quelli dei link gia' spediti.
 PORTA_SHOP = PortaInvito(
     nome="SHOP",
     ruoli=(RUOLO_APPLICATIVO_CLIENTE,),
     token_invito="INVITO_SHOP",  # noqa: S106 — codice del tipo token, non un segreto
     token_cross="ATTIVAZIONE_SHOP_CROSS",  # noqa: S106 — codice del tipo token, non un segreto
-    template="INVITO_SHOP",
-    template_cross="INVITO_SHOP_CROSS",
+    template=None,
+    template_cross=None,
     link_path="/attivazione-shop",
     codice_invito="E_INVITO_PORTALE",
     codice_attivazione="E_ATTIVAZIONE_SHOP",
@@ -157,6 +178,25 @@ def _token_tipi_delle_vesti(porta: PortaInvito) -> tuple[str, ...]:
 class EmissioneInvito:
     token: str
     is_cross: bool
+
+
+# Scopo: La veste da invitare, come la rende il passo della veste di
+# `InvitoVeste.invita`: di chi e' e quale.
+@dataclass(frozen=True)
+class VesteDaInvitare:
+    auth_user_id: int
+    identita_id: int
+
+
+# Scopo: L'esito di `InvitoVeste.invita`. `inviato` e' l'esito della MAIL,
+# non della chiamata: il token c'e' comunque, e con `False` il client dice di
+# reinviare.
+@dataclass(frozen=True)
+class InvitoSpedito:
+    auth_user_id: int
+    identita_id: int
+    is_cross: bool
+    inviato: bool
 
 
 # Scopo: Maschera un'email per le risposte API (es. "m***@azienda.it").
@@ -251,6 +291,8 @@ class InvitoVeste:
         invitato_da_user_id: int,
         meta: dict[str, Any] | None = None,
     ) -> EmissioneInvito:
+        if not porta.invita:
+            raise ValueError(f"La porta {porta.nome} non emette inviti")
         if ruolo_applicativo not in porta.ruoli:
             raise ValueError(f"Veste {ruolo_applicativo!r} fuori dalla porta {porta.nome}")
         with transaction.atomic():
@@ -265,11 +307,13 @@ class InvitoVeste:
                 tipo=porta.token_cross if is_cross else porta.token_invito,
                 auth_user_id=auth_user_id,
                 scadenza_ore=porta.scadenza_ore,
+                # ⭐ La veste in colonna, non nel meta (dal 2026-12-07,
+                #    brief-db-accessi-area-clienti §5.15.16 punto 13).
+                identita_id=identita_id,
                 meta={
                     **(meta or {}),
                     "invitato_da_user_id": invitato_da_user_id,
                     "ruolo_applicativo": ruolo_applicativo,
-                    "identita_id": identita_id,
                 },
             )
         return EmissioneInvito(token=token, is_cross=is_cross)
@@ -323,12 +367,13 @@ class InvitoVeste:
         # ⛔ La base PRIMA della mail e fuori dal `try`: un invito senza link
         #    giusto non parte, e il rifiuto risale col suo codice
         #    (`E_AZIENDA_SENZA_PORTA`), non come «mail non partita».
+        codice_template = porta.template_del_flusso(is_cross=emissione.is_cross)
         link = f"{self._base_del_link(emittente_soggetto_ruolo_id)}{porta.link_path}/{emissione.token}"
         try:
             log_id, spedita = self._email_service.send_email(
                 # Il flusso sceglie il TESTO: «scegli la password» (nuovo) o
                 # «entra con le credenziali che usi gia'» (un clic).
-                codice_template=porta.template_cross if emissione.is_cross else porta.template,
+                codice_template=codice_template,
                 destinatario=destinatario,
                 variabili={
                     **variabili,
@@ -366,21 +411,113 @@ class InvitoVeste:
         self._auth_repo.segna_invito_inviato(identita_id)
         return True
 
+    # Scopo: «Invita la veste che c'e'», in un gesto: il passo della veste
+    #        (`veste`, che la crea, la trova o la riapre e rende di chi e' e
+    #        quale) e l'emissione del token nella STESSA transazione, poi
+    #        l'email FUORI. Rende `None` se `veste` rende `None` (non c'e'
+    #        niente da invitare: nessun token, nessuna email).
+    # ⭐ Regola del 2 (Q-BE-B6-1, ok Tid 2026-12-08, brief-db-accessi-area-
+    #    clienti §5.15.16 punto 6): la sequenza era scritta due volte,
+    #    nell'invito del portale e in quello dell'operatore, e l'approvazione
+    #    di una domanda d'iscrizione era la terza. Le copie sono ritirate nello
+    #    stesso giro. Il log e la risposta restano a chi chiama: dicono cose
+    #    diverse per ogni veste.
+    # ⛔ `veste` gira DENTRO la transazione del token: se l'emissione fallisce,
+    #    anche la veste nuova si annulla (e viceversa).
+    # ⭐ Due firme: chi passa una `veste` che rende SEMPRE la veste (l'invito
+    #    del portale e quello dell'operatore) riceve sempre l'esito, e non
+    #    deve escludere il `None` con un `assert` (che `python -O` toglie).
+    @overload
+    def invita(
+        self,
+        porta: PortaInvito,
+        *,
+        veste: Callable[[], VesteDaInvitare],
+        ruolo_applicativo: str,
+        invitato_da_user_id: int,
+        destinatario: str,
+        variabili: dict[str, str],
+        meta: dict[str, Any] | None = None,
+        unita_organizzativa_id: int | None = None,
+        emittente_soggetto_ruolo_id: int | None = None,
+    ) -> InvitoSpedito: ...
 
-# Scopo: Un token della porta risolto senza consumarlo: credenziale, meta e
-# tipo (cioe' il flusso). None se non vale per nessuno dei due tipi. I due
-# tipi sono esclusivi: lo stesso hash esiste una volta sola.
+    @overload
+    def invita(
+        self,
+        porta: PortaInvito,
+        *,
+        veste: Callable[[], VesteDaInvitare | None],
+        ruolo_applicativo: str,
+        invitato_da_user_id: int,
+        destinatario: str,
+        variabili: dict[str, str],
+        meta: dict[str, Any] | None = None,
+        unita_organizzativa_id: int | None = None,
+        emittente_soggetto_ruolo_id: int | None = None,
+    ) -> InvitoSpedito | None: ...
+
+    def invita(
+        self,
+        porta: PortaInvito,
+        *,
+        veste: Callable[[], VesteDaInvitare | None],
+        ruolo_applicativo: str,
+        invitato_da_user_id: int,
+        destinatario: str,
+        variabili: dict[str, str],
+        meta: dict[str, Any] | None = None,
+        unita_organizzativa_id: int | None = None,
+        emittente_soggetto_ruolo_id: int | None = None,
+    ) -> InvitoSpedito | None:
+        with transaction.atomic():
+            invitata = veste()
+            if invitata is None:
+                return None
+            emissione = self.emetti(
+                porta,
+                auth_user_id=invitata.auth_user_id,
+                identita_id=invitata.identita_id,
+                ruolo_applicativo=ruolo_applicativo,
+                invitato_da_user_id=invitato_da_user_id,
+                meta=meta,
+            )
+        inviato = self.spedisci(
+            porta,
+            emissione,
+            auth_user_id=invitata.auth_user_id,
+            identita_id=invitata.identita_id,
+            destinatario=destinatario,
+            invitato_da_user_id=invitato_da_user_id,
+            variabili=variabili,
+            unita_organizzativa_id=unita_organizzativa_id,
+            emittente_soggetto_ruolo_id=emittente_soggetto_ruolo_id,
+        )
+        return InvitoSpedito(
+            auth_user_id=invitata.auth_user_id,
+            identita_id=invitata.identita_id,
+            is_cross=emissione.is_cross,
+            inviato=inviato,
+        )
+
+
+# Scopo: Un token della porta risolto senza consumarlo: credenziale, veste
+# (la colonna `identita_id`, None se il token non ne porta) e tipo (cioe' il
+# flusso). None se non vale per nessuno dei due tipi. I due tipi sono
+# esclusivi: lo stesso hash esiste una volta sola.
+# ⚠️ Fino al 2026-12-07 rendeva il meta, e la veste se ne estraeva
+#    (`extract_identita_id_from_token_meta`, ritirata).
 def risolvi_token(
     porta: PortaInvito,
     token: str,
     token_service: TokenService | None = None,
-) -> tuple[int, dict[str, Any], str] | None:
+) -> tuple[int, int | None, str] | None:
     svc = token_service or TokenService()
     for tipo in porta.token_tipi:
-        risolto = svc.validate(token, tipo)
+        risolto = svc.validate_veste(token, tipo)
         if risolto is not None:
-            auth_user_id, meta = risolto
-            return auth_user_id, meta, tipo
+            auth_user_id, identita_id = risolto
+            return auth_user_id, identita_id, tipo
     return None
 
 
@@ -409,12 +546,36 @@ class EsitoAttivazione:
     is_cross: bool
 
 
+# Scopo: La riga di sicurezza di un'attivazione rifiutata DOPO la lettura del
+# token: chi ha letto il link (`user_id`), la veste e il tipo letti, e il
+# motivo (il codice del verbo, o la credenziale diversa). Il rollback annulla
+# consumo e password; la riga resta.
+# ⭐ C'era fino al 2026-12-07 sul rowcount 0 di `attiva_identita`; tornata il
+#    2026-12-08 sul rifiuto del verbo `fn_accetta_invito_veste`.
+def _log_attivazione_fallita(
+    porta: PortaInvito, user_id: int, identita_id: int | None, token_type: str, motivo: str,
+) -> None:
+    logger.warning(
+        "security.attivazione_veste_fallita porta=%s user_id=%s identita_id=%s "
+        "token_type=%s motivo=%s — rollback",
+        porta.nome, user_id, identita_id, token_type, motivo,
+    )
+
+
 # Scopo: Attiva la veste di un invito: consuma il token e ACCENDE la veste
-# nella stessa transazione; nel flusso INVITO la persona sceglie anche la
-# password (validata PRIMA di consumare: una password rifiutata non brucia il
-# link). Senza password da scegliere (`richiede_password`) una password nel
-# payload si IGNORA: non si sovrascrive quella che la persona usa gia'.
-# ⛔ `identita_id` nel meta e' obbligatorio: un token senza non appartiene a
+# nella stessa transazione, col verbo del DB `anagrafiche.fn_accetta_invito_veste`
+# (`TokenService.accetta_invito_veste`); nel flusso INVITO la persona sceglie
+# anche la password, nella stessa transazione e validata PRIMA (una password
+# rifiutata non brucia il link). Senza password da scegliere
+# (`richiede_password`) una password nel payload si IGNORA: non si sovrascrive
+# quella che la persona usa gia'.
+# ⭐ Dal 2026-12-07 (brief-db-accessi-area-clienti §5.15.16 punto 12): fino ad
+#    allora `consume` + `AuthRepository.attiva_identita` (ritirata). La lettura
+#    senza consumo resta: decide se chiedere la password e la fa validare
+#    prima. Il rifiuto della corsa (token consumato fra lettura e verbo, veste
+#    sparita o di un'altra porta) e' del verbo: `E_TOKEN`; una veste revocata
+#    `E_VESTE_REVOCATA`. Tutti annullano consumo e password insieme.
+# ⛔ La veste del token e' obbligatoria: un token senza non appartiene a
 # nessuna veste, e accendere «qualcosa» della credenziale non e' un'opzione.
 def attiva_veste(
     porta: PortaInvito,
@@ -440,13 +601,12 @@ def attiva_veste(
         message="Token non valido, scaduto o gia' utilizzato.",
     )
     assert risolto is not None
-    auth_user_id, meta, token_type = risolto
+    auth_user_id, identita_id, token_type = risolto
 
     user = User.objects.filter(id=auth_user_id).first()
     ErrorManager.require(user is not None, code=codice, message="Utente non trovato.")
     assert user is not None
 
-    identita_id = extract_identita_id_from_token_meta(meta)
     ErrorManager.require(
         identita_id is not None,
         code=codice,
@@ -455,35 +615,43 @@ def attiva_veste(
             "Richiedere un nuovo invito dall'amministratore."
         ),
     )
-    assert identita_id is not None
 
     is_cross = not richiede_password(porta, token_type, auth_user_id, repo)
     if not is_cross:
         valida_nuova_password(new_password, new_password_confirm, user=user, code=codice)
 
     with transaction.atomic():
-        svc.consume(token, token_type, ip=ip)
+        # Credenziale, veste e tipo li rende il verbo, dalle colonne del token:
+        # da qui in giu' valgono i suoi.
+        letto = auth_user_id
+        try:
+            auth_user_id, identita_id, token_type = svc.accetta_invito_veste(
+                token, porta.token_tipi, porta.ruoli, ip,
+            )
+        except DatabaseError as exc:
+            # ⭐ Il rifiuto e' del verbo, la traccia di sicurezza resta qui:
+            #    un link letto valido e rifiutato al consumo e' una corsa o
+            #    una veste sparita/revocata. L'errore risale com'e'.
+            _log_attivazione_fallita(
+                porta, letto, identita_id, token_type, db_error_code(exc) or "?",
+            )
+            raise
+        # ⛔ La password va alla credenziale del token consumato, e a nessun
+        #    altro: lo stesso hash e' una riga sola, quindi e' quella letta
+        #    prima. Se non lo fosse, si annulla tutto.
+        if auth_user_id != letto:
+            _log_attivazione_fallita(
+                porta, letto, identita_id, token_type,
+                f"credenziale del verbo {auth_user_id}",
+            )
+        ErrorManager.require(
+            auth_user_id == letto,
+            code=codice,
+            message="Token non valido, scaduto o gia' utilizzato.",
+        )
         if not is_cross:
             # Primo accesso: nessuna sessione da chiudere.
             apply_new_password(user, new_password, blacklist_tokens=False, auth_repo=repo)
-        # Rowcount 0 = veste rimossa fra invito e consumo, o token che non le
-        # appartiene: sollevare annulla consumo e password insieme.
-        if not repo.attiva_identita(
-            identita_id, auth_user_id=auth_user_id, ruoli_applicativi=porta.ruoli
-        ):
-            logger.warning(
-                "security.attivazione_veste_fallita porta=%s user_id=%s identita_id=%s "
-                "— veste non trovata per la credenziale e la porta, rollback",
-                porta.nome, auth_user_id, identita_id,
-            )
-            ErrorManager.require(
-                False,
-                code=codice,
-                message=(
-                    "Accesso non piu' disponibile. "
-                    "Contattare l'amministratore per un nuovo invito."
-                ),
-            )
 
     logger.info(
         "security.veste_attivata porta=%s user_id=%s identita_id=%s token_type=%s",

@@ -10,8 +10,8 @@
 //    nulla. Ora: mobile → l'hamburger apre il drawer ESPANSO; tablet → il rail
 //    inline resta la scorciatoia e il suo pulsante «espandi» apre lo stesso
 //    drawer; desktop → nessun drawer, la sidebar si espande inline.
-import { ref, onMounted, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import Drawer from 'primevue/drawer'
 import AppSidebar from './AppSidebar.vue'
 import AppTopbar from './AppTopbar.vue'
@@ -21,24 +21,63 @@ import AppBreadcrumb from './AppBreadcrumb.vue'
 import SplitReadonlyPanel from './SplitReadonlyPanel.vue'
 import GuidaRapidaDialog from './GuidaRapidaDialog.vue'
 import { useUiStore } from '../../stores/ui'
-import { useTabsStore } from '../../stores/tabs'
+import { rottaApreScheda, useTabsStore } from '../../stores/tabs'
 import { useKeyboardShortcuts } from '../composables/useKeyboardShortcuts'
 import { useConfirmCloseTab } from '../composables/useConfirmCloseTab'
+import { contenitoreScheda, dimenticaContenitori, nomeContenitore, NOME_SENZA_SCHEDA } from '../scheda'
 import { SHORTCUTS, BREAKPOINTS } from '../constants'
 import { cambiaSezione, livelloInPrimoPiano } from '../utils/sezioniInterne'
+import { registraConfermaUscita } from '../confermaUscita'
 
 const ui = useUiStore()
 const tabs = useTabsStore()
 const router = useRouter()
-const { closeTab } = useConfirmCloseTab()
+const route = useRoute()
+const { closeTab, chiediUscita } = useConfirmCloseTab()
+// Prima di lasciare una scheda con modifiche non salvate il guard chiede: la
+// conferma la mostra il layout, il guard non ha un componente
+// (`core/confermaUscita.js`).
+onUnmounted(registraConfermaUscita(chiediUscita))
 
 // Drawer di navigazione espanso (mobile + tablet, vedi intestazione).
 const menuDrawerOpen = ref(false)
 
-// Ripristina tab da sessionStorage al primo caricamento
-onMounted(() => {
-  tabs.restoreTabs()
+// ⭐ LA VISTA A VIDEO E' DELLA SUA SCHEDA, non del percorso (giro 1 di
+//    brief-fe-content-tab-piu-schede-stessa-pagina, 2026-12-07). La chiave
+//    del KeepAlive e il contenitore sono quelli della scheda della rotta
+//    (`schedaDellaRotta`: l'attiva se e' su questo percorso — fra due schede
+//    della stessa pagina il percorso non cambia, cambia l'attiva — altrimenti
+//    quella del percorso).
+//    ⚠️ Non «la scheda attiva» e basta: il guard attiva la scheda d'arrivo
+//    PRIMA che la rotta cambi, e per un istante la vista vecchia finirebbe
+//    nel contenitore della nuova.
+//    ⚠️ E nemmeno «la prima del percorso» in quell'istante: lasciando la
+//    seconda di due schede della stessa pagina si attiverebbe la prima, coi
+//    suoi `onActivated`. Resta la scheda gia' a video (`precedente`).
+//    ⚠️ Una rotta che apre schede ma non ne ha (la sua scheda e' appena stata
+//    chiusa, la navigazione verso la prossima e' in corso) non rende niente:
+//    rendere la vista fuori dalla sua scheda ne monterebbe una copia nuova.
+//    ⚠️ Le pagine senza scheda (home, pagine d'errore) hanno la chiave del
+//    NOME della rotta, non del percorso: `not-found` risponde a qualunque
+//    percorso, e una chiave per percorso farebbe crescere la cache a ogni
+//    indirizzo sbagliato. Le viste leggono la rotta, una istanza basta.
+const vistaCorrente = computed((precedente) => {
+  const scheda = tabs.schedaDellaRotta(route.path, precedente?.chiave)
+  if (scheda) return { contenitore: contenitoreScheda(scheda.id), chiave: scheda.id }
+  if (rottaApreScheda(route)) return null
+  return { contenitore: contenitoreScheda(null), chiave: `pagina:${String(route.name ?? route.path)}` }
 })
+
+// La potatura: in cache restano solo le schede aperte (e le pagine senza
+// scheda). Chiusa una scheda, il suo nome esce da qui e KeepAlive ne smonta
+// l'istanza (vedi `core/scheda.js`).
+// ⛔ Niente `max` sul KeepAlive: la cache e' gia' limitata dalle schede
+//    aperte (al piu' `TABS.MAX_OPEN`, le pota `include`) piu' le poche pagine
+//    senza scheda. Con `max = MAX_OPEN` (o il 10 di prima), dieci schede e
+//    la home facevano scartare la scheda usata meno di recente: la sua vista
+//    smontata, e con lei un drawer con modifiche non salvate, senza conferma.
+const viveInCache = computed(() => [NOME_SENZA_SCHEDA, ...tabs.tabs.map(t => nomeContenitore(t.id))])
+watch(() => tabs.tabs.map(t => t.id), dimenticaContenitori)
 
 // Naviga alla tab attiva dopo un cambio (usato dai shortcut)
 function navigateToActiveTab() {
@@ -54,6 +93,33 @@ function sezione(verso) {
   const { contenitore } = livelloInPrimoPiano(document, { pagina: () => pannelloPrincipale.value })
   cambiaSezione(contenitore, verso)
 }
+
+// ⭐ DOVE COMINCIA IL VELO DEI DRAWER (D16 di brief-fe-content-tab-piu-schede-
+//    stessa-pagina, Tid 2026-12-07): sotto topbar e barra delle schede, che
+//    restano cliccabili col drawer aperto. L'altezza di quelle due barre non
+//    e' fissa (la barra delle schede non c'e' senza schede, su mobile e' una
+//    tendina, la topbar va a capo): si misura dove comincia il contenuto.
+//    `main` e' l'ultimo figlio di una colonna alta quanto la finestra: ogni
+//    cambio d'altezza di cio' che gli sta sopra gli cambia l'altezza, e
+//    l'osservatore se ne accorge. Fuori dal layout la variabile non c'e', e il
+//    velo copre tutto (`AppDrawer`).
+const contenuto = ref(null)
+const INIZIO_DRAWER = '--app-drawer-inizio'
+let osservatore = null
+function misuraInizioDrawer() {
+  const top = contenuto.value?.getBoundingClientRect().top ?? 0
+  document.documentElement.style.setProperty(INIZIO_DRAWER, `${Math.max(0, Math.round(top))}px`)
+}
+onMounted(() => {
+  misuraInizioDrawer()
+  if (typeof ResizeObserver === 'undefined' || !contenuto.value) return
+  osservatore = new ResizeObserver(misuraInizioDrawer)
+  osservatore.observe(contenuto.value)
+})
+onUnmounted(() => {
+  osservatore?.disconnect()
+  document.documentElement.style.removeProperty(INIZIO_DRAWER)
+})
 
 // Chiude lo split automaticamente se la finestra scende sotto la soglia desktop
 watch(() => ui.windowWidth, (w) => {
@@ -175,13 +241,18 @@ function onDrawerNavigate() {
            qui sopra e la voce del menu utente in topbar. -->
       <GuidaRapidaDialog />
       <ContentTabs />
-      <main class="app-content" :class="{ 'split-active': tabs.isSplit }">
+      <main ref="contenuto" class="app-content" :class="{ 'split-active': tabs.isSplit }">
         <!-- Pannello primario (sempre presente) -->
         <div ref="pannelloPrincipale" class="app-content-panel primary">
           <AppBreadcrumb />
           <router-view v-slot="{ Component }">
-            <KeepAlive :max="10">
-              <component :is="Component" :key="$route.path" />
+            <KeepAlive :include="viveInCache">
+              <component
+                v-if="Component && vistaCorrente"
+                :is="vistaCorrente.contenitore"
+                :key="vistaCorrente.chiave"
+                :vista="Component"
+              />
             </KeepAlive>
           </router-view>
         </div>

@@ -9,10 +9,11 @@
 
 import { defaultFiltroDataDaString } from '../../../core/utils/date'
 import { defineStore } from 'pinia'
+import { storeDellaScheda } from '../../../core/stores/storeDellaScheda'
 import {
   listPreventivi, getPreventivo, createPreventivo, updatePreventivo, deletePreventivo,
   cambiaStatoPreventivo, emettiPreventivo, creaRevisione,
-  createRiga, updateRiga, deleteRiga, getRiepilogoIva,
+  createRiga, updateRiga, deleteRiga, spostaRiga as postSpostaRiga, getRiepilogoIva,
   aggiornaDateConsegna as postDateConsegna,
   pushCommessa, getSmistamento, generaPratica, generaOrdineFromPreventivo,
 } from '../api/preventiviApi'
@@ -21,7 +22,13 @@ import { useListaStoreCore } from '../../../core/composables/useListaStoreCore'
 import { TAB_ENTITIES } from '../../../core/constants'
 import { avvisaDopoAzione } from '../../_shared/annullo/avvisoDocumentiCollegati'
 
-export const usePreventiviStore = defineStore('vendite-preventivi', () => {
+// ⭐ UNO STORE PER SCHEDA (2026-12-07, pilota del giro 3 di
+//    brief-fe-content-tab-piu-schede-stessa-pagina): due schede Preventivi
+//    hanno due liste coi loro filtri. Il nome `usePreventiviStore` resta: lo
+//    store e' quello della scheda di chi chiama, drawer compresi. La vista lo
+//    chiama `{ diCasa: true }` (gli ultimi filtri della pagina, D8).
+//    ⛔ Fuori da un setup da' errore: v. `storeDellaScheda`.
+export const usePreventiviStore = storeDellaScheda('vendite-preventivi', (id) => defineStore(id, () => {
   const { emitDataChanged } = useTabEvents()
 
   // Floor temporale di default delle liste: vedi `defaultFiltroDataDaString`
@@ -153,6 +160,14 @@ export const usePreventiviStore = defineStore('vendite-preventivi', () => {
     return res.data.data
   }
 
+  // Scopo: Sposta la riga di un posto, SU o GIU (§7 riga 2 e §14.4 di
+  //        brief-db-righe-documento-posizione-descrizione-note).
+  async function spostaRiga(preventivoId, rigaId, direzione) {
+    const res = await postSpostaRiga(preventivoId, rigaId, direzione)
+    emitDataChanged(TAB_ENTITIES.PREVENTIVO, preventivoId)
+    return res.data.data
+  }
+
   // Scopo: «Aggiorna date di consegna» (brief-db-date-consegna-righe-in-blocco):
   //        la data richiesta su piu' righe. Si avvisa solo quando si scrive:
   //        l'anteprima conta e basta.
@@ -219,7 +234,7 @@ export const usePreventiviStore = defineStore('vendite-preventivi', () => {
     ...lista,
     fetchDetail, create, update, elimina,
     cambiaStato, emetti, nuovaRevisione,
-    addRiga, aggiornaRiga, eliminaRiga, aggiornaDateConsegna, loadRiepilogoIva,
+    addRiga, aggiornaRiga, eliminaRiga, spostaRiga, aggiornaDateConsegna, loadRiepilogoIva,
     inviaACommessa, generaOrdine, loadSmistamento,
     creaPratica,
   }
@@ -227,4 +242,4 @@ export const usePreventiviStore = defineStore('vendite-preventivi', () => {
   // Reset automatico al logout (autoResetPlugin): items + filters dell'utente
   // non devono persistere per l'eventuale utente successivo sullo stesso browser.
   userScoped: true,
-})
+}))

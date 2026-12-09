@@ -52,7 +52,10 @@
       "PAGINA_SU_MAC": "fn↑",
       "INIZIO": "Home",
       "INIZIO_MAC": "fn←",
-      "FRECCIA_DESTRA": "→"
+      "FRECCIA_DESTRA": "→",
+      "CTRL_CLIC": "Ctrl+click",
+      "CTRL_CLIC_MAC": "⌘+click",
+      "CLIC_CENTRALE": "Middle click"
     },
     "new": "New",
     "create": "Create",
@@ -175,6 +178,7 @@
     "modifiche_non_salvate": {
       "titolo": "Unsaved changes",
       "messaggio": "There are unsaved changes: closing will discard them. Close anyway?",
+      "messaggio_uscita": "There are unsaved changes in this tab: going to another page closes the open panels and the changes will be lost. Continue anyway?",
       "chiudi": "Close without saving",
       "indicatore": "Unsaved changes"
     },
@@ -211,11 +215,13 @@
         "home": "Goes back to the home page.",
         "menu": "Opens or closes the menu on the left.",
         "assistente": "Opens or closes the assistant, if enabled.",
-        "scheda_successiva": "Goes to the next tab. Works while typing in a field too. Does nothing while a panel is open.",
+        "scheda_successiva": "Goes to the next tab. Works while typing in a field too, and with a panel open: the panel stays with its tab and you find it again when you go back. Does nothing while a confirmation window is open.",
         "scheda_precedente": "Goes to the previous tab.",
-        "chiudi_scheda": "Closes the tab you are looking at. If there are unsaved changes, it asks first. Does nothing while a panel is open.",
+        "chiudi_scheda": "Closes the tab you are looking at, with its panels. If there are unsaved changes, it asks first. Does nothing while a confirmation window is open.",
         "scambia_affiancate": "With two tabs side by side, swaps the left one with the right one.",
         "chiudi_affiancata": "Closes the tab shown on the right.",
+        "scheda_nuova": "On a menu item or a favourite: opens the page in a new tab, without asking. It works for pages that can be opened more than once (documents, registries, queues, logs), so you can compare two lists with different filters; the others take you to the tab already open. A normal click, with the page already open, asks whether to go to one of its tabs or open a new one.",
+        "scheda_nuova_centrale": "Pressing the mouse wheel on a menu item or a favourite: same as the row above, opens the page in a new tab. On a touchpad it is usually a three-finger tap.",
         "pulisci_filtri": "Removes all the list filters.",
         "scarica_lista": "Downloads the list to a file.",
         "ricarica": "Reloads the list with the latest data.",
@@ -292,7 +298,19 @@
         "superato": "Double up arrow: there is a newer version.",
         "piu_di_uno": "More than one."
       }
-    }
+    },
+    "riuso_credenziale": {
+      "titolo": "This email already has an access",
+      "username": "Username",
+      "vesti": "Accesses linked to the credential",
+      "nessuna_veste": "None among those you can see.",
+      "veste_attiva": "active",
+      "veste_spenta": "inactive",
+      "conferma": "Use this access",
+      "sparita": "This email no longer has a credential: try again."
+    },
+    "riga_sposta_su": "Move up",
+    "riga_sposta_giu": "Move down"
   },
   "strumenti": {
     "code": {
@@ -445,7 +463,8 @@
       "fornitori": "Suppliers",
       "vettori": "Carriers",
       "indirizzi": "Addresses",
-      "titoli-iva-sfondati": "Exceeding VAT titles"
+      "titoli-iva-sfondati": "Exceeding VAT titles",
+      "iscrizioni": "Sign-up applications"
     },
     "config": {
       "tabelle": "Tables",
@@ -752,9 +771,20 @@
       "messaggio": "You have reached the maximum number of open tabs. Choose which ones to close to open the new one: the oldest is suggested.",
       "modifiche": "unsaved changes",
       "avviso_modifiche": "Some of the selected tabs have unsaved changes: closing them will discard those changes.",
-      "conferma": "Close and open"
+      "conferma": "Close and open",
+      "vai": "Go to this tab"
     },
-    "naviga": "{nome} — next tab {succ}, previous tab {prec}"
+    "naviga": "{nome} — next tab {succ}, previous tab {prec}",
+    "scelta_scheda": {
+      "titolo": "Page already open",
+      "messaggio": "This page is already open. Pick one of its tabs, or open a new one with the initial filters.",
+      "nuova": "Open new tab"
+    },
+    "riassunto": {
+      "ricerca": "“{testo}”",
+      "filtri": "{n} filter | {n} filters",
+      "nessuno": "no filters"
+    }
   },
   "errors": {
     "not_found_title": "Page not found",
@@ -847,7 +877,7 @@
     "disattiva_confirm_msg": "{email} will no longer be able to access the portal for this party. Pending activation tokens will be invalidated. Access can be restored with a new invitation.",
     "invito_inviato": "Portal invitation sent",
     "invito_reinviato": "Portal invitation resent",
-    "invito_errore": "Error while sending invitation",
+    "riuso_spiegazione": "By confirming, the contact will use this access: username and password stay as they are, and the invitation will only activate the portal access. If it is not the same person, cancel and correct the email.",
     "invito_confermato": "Invitation sent to {email}",
     "invito_pending_info": "Invitation sent, awaiting activation. The link will expire automatically.",
     "disattivato_ok": "Portal access disabled",
@@ -1735,6 +1765,8 @@
       "ut_reset_confirm": "Remove the own parameters of utility {codice}? The company and system ones apply again; the utility stays managed.",
       "ut_reset_done": "Utility parameters removed: the company and system ones apply.",
       "ut_col_stato": "Status",
+      "ut_col_aperta_iscrizione": "Open to sign-up",
+      "ut_col_aperta_iscrizione_hint": "People who sign up on their own from the company's gate can choose this utility. A utility that requires a PDP cannot be opened.",
       "ut_stato_gestita": "Managed",
       "ut_stato_non_gestita": "Not managed",
       "ut_col_descrizione": "Utility",
@@ -1949,15 +1981,8 @@
       "dettaglio_context_vuoto": "No context recorded"
     },
     "col_codice_reparto": "Code",
-    "riuso_titolo": "This email already has an access",
-    "riuso_username": "Username",
     "riuso_vesti": "Accesses linked to the credential",
-    "riuso_nessuna_veste": "None: the credential has no other roles.",
-    "riuso_veste_attiva": "active",
-    "riuso_veste_spenta": "inactive",
-    "riuso_conferma": "Use this access",
     "riuso_spiegazione": "By confirming, the operator will use this access: username and password stay as they are. If it is not the same person, cancel and correct the email.",
-    "riuso_credenziale_sparita": "This email no longer has a credential: save again.",
     "secondo_fattore": {
       "titolo": "Two-factor authentication",
       "stato": {
@@ -2347,6 +2372,10 @@
   },
   "vendite": {
     "righe": {
+      "sposta_reason": {
+        "gia_in_cima": "It is already the first line of its group (items, then charges): it cannot move further up.",
+        "gia_in_fondo": "It is already the last line of its group (items, then charges): it cannot move further down."
+      },
       "articolo_reason": {
         "solo_componente": "Item usable only inside a kit: add the kit that contains it.",
         "ricorrente_usa_offerta": "Recurring service: it is sold with a commercial offer, not with a quote.",
@@ -2374,9 +2403,14 @@
       "modalita_tutte": "All lines (overwrites the dates already set)",
       "conferma_titolo": "Overwrite the dates?",
       "conferma_tutte": "The date will be written on {aggiornate} lines, replacing those already set. Continue?",
-      "conferma_tutte_con_saltate": "The date will be written on {aggiornate} lines, replacing those already set. {saltate} lines have already left with a delivery note and stay as they are. Continue?",
+      "conferma_tutte_con_saltate": "The date will be written on {aggiornate} lines, replacing those already set. Staying as they are: {motivi}. Continue?",
       "esito": "Delivery date updated on {aggiornate} lines.",
-      "esito_con_saltate": "Delivery date updated on {aggiornate} lines; {saltate} already shipped with a delivery note stay as they are."
+      "esito_con_saltate": "Delivery date updated on {aggiornate} lines. Staying as they are: {motivi}.",
+      "saltate_motivo": {
+        "riga_spedita": "{n} already shipped with a delivery note",
+        "riga_ferma": "{n} with the date locked on that line",
+        "altro": "{n} that cannot be changed"
+      }
     },
     "approvazioni_prezzo": {
       "page_title": "Price approvals",
@@ -3382,6 +3416,8 @@
       "vedi_fatture": "View invoices",
       "collegamento_soggetto": "Invoices for entity {valore} — no date limit.",
       "collegamento_cliente": "Invoices for {valore} — no date limit.",
+      "collegamento_soggetto_con_data": "Invoices for entity {valore}.",
+      "collegamento_cliente_con_data": "Invoices for {valore}.",
       "collegamento_rimuovi": "Clear filter"
     },
     "cliente": {
@@ -4104,7 +4140,9 @@
         "in_bozza": "In draft the date is changed by editing the line.",
         "stato_non_ammette": "In this status the delivery date can no longer be changed.",
         "riga_spedita": "The goods on this line have already left with a delivery note: the confirmed delivery date stays the one they left with.",
-        "riga_onere": "The line is a charge: a charge is not shipped and has no delivery dates."
+        "riga_onere": "The line is a charge: a charge is not shipped and has no delivery dates.",
+        "colonna_ferma": "The confirmed delivery date is locked on every line: it cannot be changed.",
+        "riga_ferma": "The confirmed delivery date of this line is locked: it cannot be changed."
       },
       "genera_ddt_reason": {
         "stato_non_evadibile": "A delivery note is generated from a confirmed or partially shipped order: in this status the order cannot be shipped."
@@ -4278,7 +4316,6 @@
       "riga_sconto": "Discount",
       "riga_importo": "Amount",
       "riga_iva": "VAT",
-      "riga_ordine": "Order",
       "riga_data_consegna_richiesta_cliente": "Delivery requested by customer",
       "riga_aggiunta": "Line added",
       "riga_salvata": "Line saved",
@@ -4816,7 +4853,8 @@
     },
     "emissione": {
       "blocco_reason": {
-        "trattenuto_da_lotto": "A live batch is already holding this document: to invoice it separately, remove it from that run first."
+        "trattenuto_da_lotto": "A live batch is already holding this document: to invoice it separately, remove it from that run first.",
+        "soggetto_da_verificare": "The customer is a party still to be verified: the invoice cannot be issued until an operator verifies it from its record."
       }
     },
     "giornale": {
@@ -5692,8 +5730,7 @@
     "field_riga": "Line",
     "field_stile": "Style",
     "field_testo": "Text",
-    "field_visibile": "Visible",
-    "field_solo_stampa": "Print only",
+    "field_in_stampa": "Printed",
     "placeholder_riga_doc": "Leave empty for document-level note",
     "placeholder_stile": "Select a style",
     "placeholder_testo": "Note text (markdown supported)",
@@ -6244,7 +6281,8 @@
       "articolo_componente": "BOM component",
       "asset": "Asset",
       "movimento": "Stock movement",
-      "ricevuta": "Receipt"
+      "ricevuta": "Receipt",
+      "soggetto": "Subject"
     },
     "registri_giornale": {
       "event_log": "Domain events",
@@ -6340,6 +6378,7 @@
       "col_sosp_riatt": "Susp./React.",
       "col_sospeso_il": "Suspended",
       "col_riattivato_il": "Reactivated",
+      "col_da_verificare": "To be verified",
       "section_soggetto": "Subject",
       "section_servizio": "Service",
       "section_billing": "Billing Account",
@@ -6533,6 +6572,7 @@
       "col_ragione_sociale": "Business Name",
       "col_tipo": "Type",
       "col_ruoli": "Roles",
+      "col_da_verificare": "To be verified",
       "col_azioni": "",
       "section_contatto": "Contact",
       "section_indirizzo": "Address",
@@ -6547,6 +6587,7 @@
       "aggiungi_ruolo": "Add role",
       "select_ruolo": "Select role...",
       "genera_cf": "Generate tax code from personal data",
+      "genera_cf_errore": "The tax code could not be calculated.",
       "soggetto": "Subject",
       "cambio_natura_blocco": {
         "altra_macro_tipologia": "The chosen legal nature belongs to another family: a natural person does not become a company, and vice versa. Choose a nature of the same family, or create a new party.",
@@ -6571,6 +6612,13 @@
       "cambio_natura_indirizzi_ruolo": "Addresses of the {ruolo} role",
       "cambio_natura_indirizzo_o_ripiego": "{tipo}, or {ripiego}",
       "elimina_dati_societari": "Delete company data",
+      "da_verificare": "To be verified",
+      "da_verificare_avviso": "This party was created by a portal sign-up and is not verified yet: check its data. Until it is verified, its invoices and receipts cannot be issued.",
+      "verifica": "Verify",
+      "verifica_conferma": "Have you checked the party's data? Its invoices will then be issuable.",
+      "verifica_proposta": "{nome} was created by a sign-up and is not verified yet. Have you checked its data? Verifying it now unlocks its invoices.",
+      "verificato": "Party verified",
+      "stato_id_fiscale": "Country of the tax ID",
       "elimina_dati_societari_conferma": "Delete the party's company data (legal form, REA, share capital, e-invoicing)? It stays in the history, but the party will no longer have it.",
       "dati_societari_eliminati": "Company data deleted.",
       "dati_societari_non_previsti": "The chosen legal nature has no company data: delete it before the change.",
@@ -6581,7 +6629,8 @@
         "documento_fiscale": "The tax identifier is already on a tax document: it can no longer be corrected from here. If the invoice is still a draft, regenerate the batch and then correct it; otherwise ask a software administrator.",
         "altra_azienda": "The party does not belong to your company alone: its tax identifier is corrected by a software administrator.",
         "gerarchia_conti": "An account of the party is linked to the account of another party with the same tax identifier: break the link first, or ask a software administrator for the correction."
-      }
+      },
+      "filtro_da_verificare": "To be verified only"
     },
     "titoli_iva": {
       "aggiungi_ambito": "Add goods",
@@ -6686,6 +6735,73 @@
       "col_indirizzo": "Key",
       "col_principale": "Main",
       "col_attivo": "On"
+    },
+    "iscrizioni": {
+      "col_nominativo": "Name",
+      "col_data_insert": "Received on",
+      "col_stato": "Status",
+      "col_emittente_fiscale": "Company",
+      "col_porta_url": "Portal",
+      "col_email": "Email",
+      "col_natura": "Legal nature",
+      "col_utility": "Utility",
+      "col_motivo": "Reason",
+      "col_motivo_rifiuto": "Rejection reason",
+      "col_esito_at": "Outcome on",
+      "stato": {
+        "in_attesa": "Awaiting confirmation",
+        "richiesta": "To decide",
+        "confermata": "Confirmed",
+        "rifiutata": "Rejected"
+      },
+      "motivo": {
+        "altra_persona": "The email belongs to another person",
+        "da_verificare": "The party is to be verified",
+        "email_non_tra_i_contatti": "The email is not among the party's contacts",
+        "partita_iva": "VAT number, company or organisation",
+        "veste_revocata": "Access revoked at the company"
+      },
+      "search_placeholder": "Search name, email, tax code…",
+      "apri": "Open",
+      "approva": "Approve",
+      "rifiuta": "Reject",
+      "approva_conferma": "Approve the application of {nome}? The customer is created and, if the email has no access yet, the invitation is sent.",
+      "approvata": "Application approved.",
+      "approvata_invito": "Application approved: invitation sent to {email}.",
+      "approvata_veste_revocata": "The application closed as rejected: this person's access at the company is revoked.",
+      "rifiutata": "Application rejected.",
+      "rifiuta_spiegazione": "You are rejecting the application of {nome}. The reason stays on the application, next to the one it reached you for.",
+      "decisione_blocco": {
+        "altra_azienda": "The application belongs to another company: it is approved or rejected by whoever works on the company it reached.",
+        "non_in_richiesta": "The application is no longer waiting for an operator: it is still waiting for the email confirmation, or it has already been closed."
+      },
+      "drawer_title": "Sign-up application",
+      "sezione_esito": "Reasons",
+      "sezione_domanda": "The application",
+      "sezione_soggetto": "Declared data",
+      "sezione_dati_societari": "Company data",
+      "sezione_indirizzi": "Addresses",
+      "nessun_indirizzo": "No address declared.",
+      "stato_nazione": "Country",
+      "ragione_sociale": "Company name",
+      "cognome": "Surname",
+      "nome": "Name",
+      "sesso": "Sex",
+      "data_nascita": "Date of birth",
+      "comune_nascita": "Municipality of birth",
+      "codice_fiscale": "Tax code",
+      "partita_iva": "VAT number",
+      "referente": "Contact person",
+      "forma_giuridica": "Legal form",
+      "provincia_rea": "REA province",
+      "iscrizione_rea": "REA number",
+      "capitale_sociale": "Share capital",
+      "socio_unico": "Sole shareholder",
+      "liquidazione": "Liquidation",
+      "data_costituzione": "Date of incorporation",
+      "destinatario_fe": "E-invoice recipient",
+      "codice_sdi": "SDI code",
+      "pec_fatturazione": "Invoicing PEC"
     }
   },
   "ui": {
@@ -6848,5 +6964,19 @@
     "diritti": "You may use, study, modify and redistribute it under the same terms. Anyone offering it over a network, even modified, must make the source code available to its users.",
     "codice_sorgente": "Source code",
     "testo_licenza": "License text"
+  },
+  "iscrizione": {
+    "titolo": "Sign up",
+    "intro": "Fill in your details: we will send you an email with the link to complete your sign-up.",
+    "utility": "Service",
+    "referente": "Contact person",
+    "invia": "Send request",
+    "chiusa": "This company does not accept online sign-ups.",
+    "campi_mancanti": "Please fill in the highlighted required fields.",
+    "activation_welcome": "Almost there: choose the password you will log in with.",
+    "activate_btn": "Complete sign-up",
+    "activation_cross_welcome": "Almost there: you will log in with the password you already use.",
+    "activate_cross_btn": "Complete sign-up",
+    "activation_token_invalid": "The link is not valid or has expired. You can submit the sign-up request again."
   }
 }

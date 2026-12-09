@@ -15,12 +15,12 @@ from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serial
 from rest_framework import serializers
 from rest_framework.request import Request
 from apps.core.api.base_views import DomainAPIView
+from apps.core.api.constants import LOOKUP_COMUNI_LIMIT, LOOKUP_MAX_LIMIT, LOOKUP_STRADARIO_LIMIT
 from apps.core.api.endpoint_helpers import get_scope_user_id
 
 from apps.core.api.payload_validators import (
     parse_list_params,
     qp_bool_optional,
-    qp_int_strict,
     qp_str,
     qp_uuid_optional,
     qp_int_optional,
@@ -366,7 +366,7 @@ class LookupComuniView(DomainAPIView):
             OpenApiParameter(name="search", type=str, required=False,
                              description="Ricerca ILIKE su denominazione comune."),
             OpenApiParameter(name="limit", type=int, required=False,
-                             description="Righe massime (default 20, max 100)."),
+                             description=f"Righe massime (default {LOOKUP_COMUNI_LIMIT}, max {LOOKUP_MAX_LIMIT}; oltre: 400)."),
             OpenApiParameter(name="offset", type=int, required=False,
                              description="Offset paginazione (default 0)."),
         ],
@@ -383,7 +383,7 @@ class LookupComuniView(DomainAPIView):
     # Scopo: Ricerca comuni per autocomplete. Accetta search ILIKE su denominazione.
     # Restituisce id, descrizione, provincia_sigla con paginazione.
     def get(self, request: Request) -> JsonResponse:
-        p = parse_list_params(request.query_params, default_limit=20, max_limit=100)
+        p = parse_list_params(request.query_params, default_limit=LOOKUP_COMUNI_LIMIT, max_limit=LOOKUP_MAX_LIMIT)
 
         repo = LookupRepository()
         results, total_count = repo.search_comuni(
@@ -404,7 +404,7 @@ class SearchStradarioView(DomainAPIView):
             OpenApiParameter(name="search", type=str, required=False,
                              description="Ricerca su toponimo + denominazione via."),
             OpenApiParameter(name="limit", type=int, required=False,
-                             description="Righe massime (default 30, max 100)."),
+                             description=f"Righe massime (default {LOOKUP_STRADARIO_LIMIT}, max {LOOKUP_MAX_LIMIT}; oltre: 400)."),
         ],
         responses={200: risposta_lookup("StradarioSearchResponse")},
     )
@@ -414,12 +414,13 @@ class SearchStradarioView(DomainAPIView):
     def get(self, request: Request) -> JsonResponse:
         qp = request.query_params
         comune_id = qp_int_optional(qp.get("comune_id"), "comune_id", min_val=0)
-        search = qp_str(qp.get("search"))
-        limit = min(qp_int_strict(qp.get("limit"), "limit", 30), 100)
+        # Oltre il tetto e' un 400, non un clamp muto (fino al 2026-12-08 il
+        # `limit` si riportava a 100 in silenzio).
+        p = parse_list_params(qp, default_limit=LOOKUP_STRADARIO_LIMIT, max_limit=LOOKUP_MAX_LIMIT)
 
         repo = LookupRepository()
         results = repo.search_stradario(
-            comune_id=comune_id, search=search, limit=limit,
+            comune_id=comune_id, search=p["search"], limit=p["limit"],
         )
         return success_response({"results": results})
 
@@ -436,7 +437,7 @@ class SearchStradarioGeneraleView(DomainAPIView):
             OpenApiParameter(name="toponomastica_id", type=int, required=False,
                              description="Filtro opzionale per tipo strada."),
             OpenApiParameter(name="limit", type=int, required=False,
-                             description="Righe massime (default 30, max 100)."),
+                             description=f"Righe massime (default {LOOKUP_STRADARIO_LIMIT}, max {LOOKUP_MAX_LIMIT}; oltre: 400)."),
         ],
         responses={200: risposta_lookup("StradarioGeneraleSearchResponse")},
     )
@@ -444,12 +445,11 @@ class SearchStradarioGeneraleView(DomainAPIView):
     # L'utente cerca una via in tutta Italia, poi sceglie comune e CAP separatamente.
     def get(self, request: Request) -> JsonResponse:
         qp = request.query_params
-        search = qp_str(qp.get("search"))
         toponomastica_id = qp_int_optional(qp.get("toponomastica_id"), "toponomastica_id", min_val=0)
-        limit = min(qp_int_strict(qp.get("limit"), "limit", 30), 100)
+        p = parse_list_params(qp, default_limit=LOOKUP_STRADARIO_LIMIT, max_limit=LOOKUP_MAX_LIMIT)
 
         repo = LookupRepository()
         results = repo.search_stradario_generale(
-            search=search, toponomastica_id=toponomastica_id, limit=limit,
+            search=p["search"], toponomastica_id=toponomastica_id, limit=p["limit"],
         )
         return success_response({"results": results})

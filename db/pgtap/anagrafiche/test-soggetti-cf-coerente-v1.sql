@@ -18,7 +18,7 @@
 -- Elenco test (plan 22):
 --   La forma
 --    1) i due montaggi: BEFORE INSERT e BEFORE UPDATE, fase a11, dopo la forma
---    2) le funzioni: volatilita'; la versione senza dati ritirata
+--    2) le funzioni: volatilita' (anche il controllo e il calcolo, 20261208-66, -69); la versione senza dati ritirata
 --   Le parti
 --    3) il cognome: consonanti, vocali, X; accenti e apostrofi tolti; senza lettere NULL
 --    4) il nome: quattro consonanti -> la prima, la terza, la quarta
@@ -120,8 +120,8 @@ SELECT is(
     WHERE n.nspname = 'script' AND p.proname LIKE '%codice_fiscale%'
       AND p.proname <> 'fn_valida_codice_fiscale')
   || ' / ' || coalesce(to_regprocedure('dbops.fn_pgtap_cf_libero()')::text, 'ritirata'),
-  'fn_check_codice_fiscale_coerente:s,fn_codice_fiscale_cognome:s,fn_codice_fiscale_data:i,'
-  'fn_codice_fiscale_luogo:s,fn_codice_fiscale_nome:s / ritirata',
+  'fn_check_codice_fiscale_coerente:s,fn_codice_fiscale_calcolato:s,fn_codice_fiscale_cognome:s,'
+  'fn_codice_fiscale_controllo:i,fn_codice_fiscale_data:i,fn_codice_fiscale_luogo:s,fn_codice_fiscale_nome:s / ritirata',
   '2) le parti e la check, con la volatilita''; la fixture senza dati ritirata');
 
 -- ============================================================

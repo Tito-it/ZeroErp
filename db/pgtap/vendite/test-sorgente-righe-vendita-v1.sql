@@ -295,16 +295,19 @@ SELECT pg_temp.mk_preventivo('bozza', 'DRAFT', (SELECT art_prev FROM _ref));
 
 SELECT is(
   dbops.fn_pgtap_codice_errore(format(
-    $q$INSERT INTO vendite.ordini_righe (ordine_id, riga_nr, articolo_id, descrizione, qta_operativa,
+    $q$INSERT INTO vendite.ordini_righe (ordine_id, articolo_id, descrizione, qta_operativa,
                                          prezzo_unitario, iva_id, sorgente_tipo_id, sorgente_uid, sorgente_riga)
-       SELECT %s, 99, k.art_prev, 'pgTAP sorgente righe', 1, 10, k.iva_id, k.t_prev, p.uid, %s
+       SELECT %s, k.art_prev, 'pgTAP sorgente righe', 1, 10, k.iva_id, k.t_prev, p.uid, %s
          FROM _ref k, vendite.preventivi p WHERE p.id = %s$q$,
     pg_temp.fix('ord_prev'), pg_temp.fix('bozza_riga'), pg_temp.fix('bozza'))),
   NULL,
   '13) una riga scritta a mano che cita il documento e una sua riga: il guard la ammette');
 
+-- rev 2026-12-08 (brief-db-righe-documento-posizione-descrizione-note, giro 1,
+--   D-RD-26): riga_nr lo assegna il database in coda; la riga scritta a mano si
+--   riconosce per la riga che cita, non piu' per il numero 99.
 INSERT INTO _fix SELECT 'mano', r.id FROM vendite.ordini_righe r
- WHERE r.ordine_id = pg_temp.fix('ord_prev') AND r.riga_nr = 99;
+ WHERE r.ordine_id = pg_temp.fix('ord_prev') AND r.sorgente_riga = pg_temp.fix('bozza_riga');
 
 SELECT is(
   dbops.fn_pgtap_codice_errore(format('UPDATE vendite.ordini_righe SET sorgente_riga = %s WHERE id = %s',

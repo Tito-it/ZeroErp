@@ -28,6 +28,15 @@ from apps.vendite.services.contratto_document_context_builder import (
 )
 
 
+
+# Scopo: Il repository delle note da stampare, finto e senza note (forma dei
+#        dati del lotto D): il builder lo legge sempre, e un test senza DB non
+#        puo' arrivare al repository vero.
+def _senza_note() -> MagicMock:
+    note_repo = MagicMock()
+    note_repo.list_note_da_stampare.return_value = []
+    return note_repo
+
 def _testata_row(*, listino_id: int | None = 100) -> dict[str, Any]:
     return {
         "id": 7,
@@ -78,7 +87,7 @@ class BuildContextContrattoTests(SimpleTestCase):
             {"articolo_descrizione": "Canone da listino", "prezzo_finale": "90.00"},
         ]
 
-        ctx = ContrattoDocumentContextBuilder(repo=repo).build_context(
+        ctx = ContrattoDocumentContextBuilder(repo=repo, note_repo=_senza_note()).build_context(
             7, auth_user_id=9,
         )
 
@@ -92,6 +101,7 @@ class BuildContextContrattoTests(SimpleTestCase):
                 "righe",
                 "righe_contratto",
                 "righe_preview",
+                "note_documento",
                 "_meta",
             },
         )
@@ -116,7 +126,7 @@ class BuildContextContrattoTests(SimpleTestCase):
         self.assertEqual(ctx["_meta"]["context_code"], "CONTRATTO")
         # La forma dei dati (`CONTEXT_VERSION`): v2 dal 2026-08-05, il blocco
         # `indirizzi`. Cambiarla vuole una versione di template che la legga.
-        self.assertEqual(ctx["_meta"]["context_version"], 2)
+        self.assertEqual(ctx["_meta"]["context_version"], 3)
         self.assertEqual(ctx["_meta"]["auth_user_id"], 9)
         repo.list_righe_preview.assert_called_once_with(7)
 
@@ -129,7 +139,7 @@ class BuildContextContrattoTests(SimpleTestCase):
         ]
         repo.get_utility.return_value = None
 
-        ctx = ContrattoDocumentContextBuilder(repo=repo).build_context(7, auth_user_id=1)
+        ctx = ContrattoDocumentContextBuilder(repo=repo, note_repo=_senza_note()).build_context(7, auth_user_id=1)
 
         self.assertEqual(ctx["contratto"]["pricing"]["modalita"], "C")
         self.assertEqual(ctx["righe"], ctx["righe_contratto"])
@@ -145,7 +155,7 @@ class BuildContextContrattoGuardTests(SimpleTestCase):
     # 2. id non valido -> VALIDATION, no DB.
     def test_build_context_id_non_valido_raises_validation(self) -> None:
         repo = MagicMock()
-        builder = ContrattoDocumentContextBuilder(repo=repo)
+        builder = ContrattoDocumentContextBuilder(repo=repo, note_repo=_senza_note())
         for bad in (0, -1, True, "stringa"):
             with self.subTest(value=bad):
                 with self.assertRaises(ServiceError) as ctx:
@@ -157,7 +167,7 @@ class BuildContextContrattoGuardTests(SimpleTestCase):
     def test_build_context_contratto_inesistente_raises_not_found(self) -> None:
         repo = MagicMock()
         repo.get_contratto.return_value = None
-        builder = ContrattoDocumentContextBuilder(repo=repo)
+        builder = ContrattoDocumentContextBuilder(repo=repo, note_repo=_senza_note())
         with self.assertRaises(ServiceError) as ctx:
             builder.build_context(999, auth_user_id=1)
         self.assertEqual(ctx.exception.code, "E_DOCUMENTI_NOT_FOUND")

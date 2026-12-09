@@ -39,6 +39,10 @@
 --   mano la testata dell'ordine e le righe dei tre documenti, che sono il caso.
 -- ------------------------------------------------------------
 
+-- rev 2026-12-08 (brief-db-righe-documento-posizione-descrizione-note, giro 1):
+--   preventivi_righe.ordine e' ritirata; la posizione e' riga_nr, e la assegna il
+--   database in coda (D-RD-26). La fixture non la passa piu'.
+
 BEGIN;
 -- ⚠️ Vincoli DIFFERITI: senza questa riga il test smetterebbe di verificarli.
 --   Un trigger DEFERRABLE INITIALLY DEFERRED scatta al COMMIT, e qui il COMMIT
@@ -266,17 +270,17 @@ SELECT p.preventivo_id AS id
 
 INSERT INTO vendite.preventivi_righe (
   preventivo_id, articolo_id, qta_operativa, quantita,
-  prezzo_unitario, sconto_percentuale, iva_id, attivo, ordine, meta
+  prezzo_unitario, sconto_percentuale, iva_id, attivo, meta
 )
-SELECT p.id, r.articolo_id, 1, 1, 33.335, 0, r.iva_a_id, true, gs.n,
+SELECT p.id, r.articolo_id, 1, 1, 33.335, 0, r.iva_a_id, true,
        jsonb_build_object('test_scope', 'pgtap_eqiva')
 FROM tmp_eqiva_prev p CROSS JOIN tmp_eqiva_refs r CROSS JOIN generate_series(1, 3) AS gs(n);
 
 INSERT INTO vendite.preventivi_righe (
   preventivo_id, articolo_id, qta_operativa, quantita,
-  prezzo_unitario, sconto_percentuale, iva_id, attivo, ordine, meta
+  prezzo_unitario, sconto_percentuale, iva_id, attivo, meta
 )
-SELECT p.id, r.articolo_id, 1, 1, 200, 10, r.iva_b_id, true, 20,
+SELECT p.id, r.articolo_id, 1, 1, 200, 10, r.iva_b_id, true,
        jsonb_build_object('test_scope', 'pgtap_eqiva')
 FROM tmp_eqiva_prev p CROSS JOIN tmp_eqiva_refs r;
 

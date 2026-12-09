@@ -1,0 +1,92 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_ragione_sociale_completa — il nominativo di un soggetto in una sede
+#   Brief: brief-db-accessi-area-clienti §5.15.18, R-B6-1 (Tid, 2026-12-08: BB e
+#   ritiro della copia).
+#
+# -- PERCHE' -----------------------------------------------------
+#   La lista delle domande d'iscrizione (anagrafiche.vw_iscrizioni_lista,
+#   20261208-05) mostra il nominativo dichiarato con la regola della colonna
+#   generata anagrafiche.soggetti.ragione_sociale_completa: la ragione sociale,
+#   oppure cognome e nome. Seconda occorrenza: la regola si estrae qui, e la
+#   colonna generata la adotta in 20261208-04 (regola del 2, la copia si ritira
+#   nello stesso giro).
+#
+# -- CONTRATTO ---------------------------------------------------
+#   Lo stesso COALESCE della colonna generata (letta su dbdev il 2026-12-08):
+#   nessun valore cambia. IMMUTABLE: lo pretende la colonna generata.
+#   BEGIN ATOMIC (linee-guida-sql §5c), da sola nel suo sql:; il COMMENT nel
+#   secondo. Tipi ancorati alle colonne del soggetto (%TYPE).
+#   ⚠️ La colonna generata e' STORED: un CREATE OR REPLACE futuro che cambia
+#   il risultato non ricalcola le righe che ci sono. Lo dice il COMMENT.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261208-03-create-fn-ragione-sociale-completa-mctit.yaml
+
+  - changeSet:
+      id: 20261208-03-create-fn-ragione-sociale-completa
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_ragione_sociale_completa: il nominativo del soggetto (la ragione sociale, oppure cognome e nome)
+        in una sede sola (colonna generata dei soggetti e lista delle domande d'iscrizione). Brief:
+        brief-db-accessi-area-clienti §5.15.18 (R-B6-1).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script'
+                 AND p.proname = 'fn_ragione_sociale_completa';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_ragione_sociale_completa(
+                  p_ragione_sociale anagrafiche.soggetti.ragione_sociale%TYPE,
+                  p_cognome         anagrafiche.soggetti.cognome%TYPE,
+                  p_nome            anagrafiche.soggetti.nome%TYPE)
+              RETURNS anagrafiche.soggetti.ragione_sociale_completa%TYPE
+              LANGUAGE sql
+              IMMUTABLE
+              PARALLEL SAFE
+              BEGIN ATOMIC
+                  SELECT COALESCE(p_ragione_sociale,
+                                  NULLIF(btrim(COALESCE(p_cognome, '') || ' ' || COALESCE(p_nome, '')), ''));
+              END;
+        # BEGIN ATOMIC da solo nel suo sql: (linee-guida-sql §5c): pgjdbc dopo l'END
+        # non spezza piu', e il COMMENT nello stesso blocco morirebbe all'apply.
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_ragione_sociale_completa(
+                  anagrafiche.soggetti.ragione_sociale%TYPE,
+                  anagrafiche.soggetti.cognome%TYPE,
+                  anagrafiche.soggetti.nome%TYPE) IS
+                  'Il nominativo di un soggetto: la ragione sociale, se c''e''; altrimenti cognome e nome separati da '
+                  'uno spazio, senza spazi ai bordi; NULL se non c''e'' niente. La usano la colonna generata '
+                  'anagrafiche.soggetti.ragione_sociale_completa e la lista delle domande d''iscrizione '
+                  '(anagrafiche.vw_iscrizioni_lista), che mostra il nominativo dichiarato con la stessa regola. '
+                  'IMMUTABLE: lo pretende la colonna generata, che e'' STORED; cambiarne il risultato non ricalcola '
+                  'le righe dei soggetti che ci sono.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_ragione_sociale_completa(text, text, text);

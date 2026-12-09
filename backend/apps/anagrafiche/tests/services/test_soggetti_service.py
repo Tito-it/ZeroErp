@@ -49,12 +49,12 @@ Indice test eseguiti:
 31) test_by_id_not_found — record inesistente → E_ANAG_NOT_FOUND
 32) test_create_soggetto_pf_senza_sesso_non_lo_inventa — sesso assente → None al repository: lo giudica il guard DB
 33) test_create_soggetto_pf_passa_dettaglio_e_piva — DI: dettaglio scelto e P.IVA arrivano al repository
-34) test_genera_cf_con_sesso_x_rifiutato — il CF codifica solo M/F: con X niente calcolo
+34) test_genera_cf_dal_db — il calcolo e' del DB: i dati nella forma del soggetto, nessun giudizio qui
 35) test_assign_ruolo_con_indirizzi_del_ruolo — gli indirizzi vanno al RUOLO, dalla madre del DB
 35-bis) test_indirizzi_ruolo_pre_check_della_via_nuova — via nuova incompleta, non-oggetto, non-lista: 400 prima di scrivere
 36) test_assign_ruolo_con_flusso_dedicato_rifiutato — CL/FO/EF/RIS_UMANA → E_ANAG_VALIDAZIONE, rimando al flusso
 35) test_update_soggetto_sesso_stessa_forma_della_creazione — «x» → «X», vuoto → None
-36) test_create_soggetto_pf_congruenza_cf_legge_il_sesso_normalizzato — « f » su CF maschile → E_ANAG_VALIDAZIONE
+36) test_create_soggetto_pf_non_giudica_la_coerenza_del_cf — CF incoerente al repository, sesso normalizzato: lo giudica il guard DB
 37) test_update_soggetto_dati_societari_al_verbo — `dati_societari` al verbo, stato intero; la natura all'UPDATE
 38) test_update_soggetto_solo_dati_societari_non_tocca_il_soggetto — niente UPDATE vuoto, il «non trovato» e' del verbo
 39) test_update_soggetto_dati_societari_contratto — sezione non oggetto, chiave ignota, tipo errato → E_ANAG_VALIDAZIONE
@@ -63,6 +63,8 @@ Indice test eseguiti:
 42) test_create_soggetto_senza_sezione_la_porta_non_la_riceve — chiave assente → None alla porta
 43) test_create_soggetto_dati_societari_contratto — in creazione lo stesso contratto della PATCH, PF e PG
 44) test_create_soggetto_pf_cf_duplicato_accende_il_campo — il vincolo CF/P.IVA della PF → campo `codice_fiscale`
+45) test_valida_cf_piva_motivi_dal_db — i dati della persona al DB, normalizzati; un errore per motivo,
+    col codice, il campo e la frase del registro
 """
 
 from unittest import TestCase
@@ -305,37 +307,79 @@ class TestSoggettiCreate(TestCase):
         )
 
     @patch(SOGG_REPO, autospec=True)
-    def test_create_soggetto_pf_congruenza_cf_legge_il_sesso_normalizzato(self, mock_repo):
-        """« f » e' F: su un CF maschile la congruenza lo rifiuta. Prima la
-        verifica rileggeva il sesso grezzo, « F » non era ne' M ne' F e il
-        controllo si saltava in silenzio."""
+    def test_create_soggetto_pf_non_giudica_la_coerenza_del_cf(self, mock_repo):
+        """Un CF maschile con « f » arriva al repository, col sesso normalizzato:
+        la coerenza la giudica il guard del DB (`E_CF_INCOERENTE_*`, sede unica
+        `script.fn_check_codice_fiscale_coerente`), che lascia passare il
+        SUPER_ADMIN col codice vero della tessera. Fino al 2026-12-07 una copia
+        Python rifiutava qui con `E_ANAG_VALIDAZIONE`, per tutti. Il rifiuto del
+        guard sul percorso del service: `tests/db/test_soggetti_cf_coerente_db`."""
         repo = mock_repo.return_value
         repo.get_natura_by_tipo_id.return_value = "PF"
+        repo.crea_soggetto_pf.return_value = FAKE_UUID
         from apps.anagrafiche.services.soggetti_service import SoggettiService
-        with self.assertRaises(ServiceError) as ctx:
-            SoggettiService().create_soggetto({
-                "tipo_soggetto_dettaglio_id": 1,
-                "cognome": "Rossi",
-                "nome": "Mario",
-                "codice_fiscale": "RSSMRA80A01H501Z",
-                "sesso": " f ",
-                "contatto": {"nominativo": "Mario Rossi", "tipo_contatto_id": 1, "email": "m@r.it"},
-            })
-        self.assertEqual(ctx.exception.code, "E_ANAG_VALIDAZIONE")
-        repo.crea_soggetto_pf.assert_not_called()
+        SoggettiService().create_soggetto({
+            "tipo_soggetto_dettaglio_id": 1,
+            "cognome": "Rossi",
+            "nome": "Mario",
+            "codice_fiscale": "RSSMRA80A01H501Z",
+            "sesso": " f ",
+            "contatto": {"nominativo": "Mario Rossi", "tipo_contatto_id": 1, "email": "m@r.it"},
+        })
+        kwargs = repo.crea_soggetto_pf.call_args.kwargs
+        self.assertEqual(
+            (kwargs["codice_fiscale"], kwargs["sesso"]), ("RSSMRA80A01H501Z", "F"),
+        )
+        repo.codice_fiscale_calcolato.assert_not_called()
 
     @patch(SOGG_REPO, autospec=True)
-    def test_genera_cf_con_sesso_x_rifiutato(self, mock_repo):
-        """Il CF codifica solo M e F: con X un calcolo darebbe il CF di un
-        uomo, cioe' un sesso inventato."""
+    def test_valida_cf_piva_motivi_dal_db(self, mock_repo):
+        """La coerenza la dice il DB: il service passa i dati, normalizzati, e
+        traduce ogni motivo in un errore del referto. Il binding vero della
+        funzione: `tests/db/test_soggetti_cf_coerente_db` (4)."""
+        repo = mock_repo.return_value
+        repo.motivi_codice_fiscale_incoerente.return_value = [{
+            "codice": "E_CF_INCOERENTE_NOME", "reason": "NOME",
+            "dettaglio": {"campo": "nome", "atteso": "MRA", "letto": "XXX"},
+            "valori": ["RSSMRA80A01H501Z", "Mario"],
+        }]
+        repo.find_by_codice_fiscale.return_value = None
+        from datetime import date
         from apps.anagrafiche.services.soggetti_service import SoggettiService
-        with self.assertRaises(ServiceError) as ctx:
-            SoggettiService().genera_cf({
-                "cognome": "Rossi", "nome": "Mario", "sesso": "X",
-                "comune_nascita_id": 1, "data_nascita": "1980-01-01",
-            })
-        self.assertEqual(ctx.exception.code, "E_ANAG_VALIDAZIONE")
-        mock_repo.return_value.get_codice_catastale.assert_not_called()
+        from apps.core.services.error_messages_fallback import USER_MESSAGE_FALLBACK
+        referto = SoggettiService().valida_cf_piva({
+            "codice_fiscale": " rssmra80a01h501z ", "cognome": " Rossi ", "nome": "Mario",
+            "sesso": " m ", "data_nascita": "1980-01-01", "comune_nascita_id": 7,
+        })
+        repo.motivi_codice_fiscale_incoerente.assert_called_once_with(
+            "RSSMRA80A01H501Z", cognome="Rossi", nome="Mario",
+            data_nascita=date(1980, 1, 1), sesso="M", comune_nascita_id=7,
+        )
+        self.assertEqual(referto["errors"], [{
+            "field": "codice_fiscale", "campo": "nome", "codice": "E_CF_INCOERENTE_NOME",
+            "message": USER_MESSAGE_FALLBACK["E_CF_INCOERENTE_NOME"],
+        }])
+
+    @patch(SOGG_REPO, autospec=True)
+    def test_genera_cf_dal_db(self, mock_repo):
+        """Il calcolo e' del DB (8-bis, `script.fn_codice_fiscale_calcolato`):
+        il service passa i dati nella forma del soggetto (sesso maiuscolo, la
+        data come data, il luogo `comune_nascita_id` come `comune_id`) e non
+        giudica niente, nemmeno il sesso X: lo rifiuta la funzione, col campo.
+        Il binding e i rifiuti veri: `tests/db/test_soggetti_cf_coerente_db`
+        (5, 6)."""
+        from datetime import date
+        from apps.anagrafiche.services.soggetti_service import SoggettiService
+        repo = mock_repo.return_value
+        repo.codice_fiscale_calcolato.return_value = "RSSMRA80A01H501U"
+        esito = SoggettiService().genera_cf({
+            "cognome": " Rossi ", "nome": "Mario", "sesso": " x ",
+            "comune_nascita_id": 7, "data_nascita": "1980-01-01",
+        })
+        self.assertEqual(esito, {"codice_fiscale": "RSSMRA80A01H501U"})
+        repo.codice_fiscale_calcolato.assert_called_once_with(
+            cognome="Rossi", nome="Mario", data_nascita=date(1980, 1, 1), sesso="X", comune_id=7,
+        )
 
     @patch(SOGG_REPO, autospec=True)
     def test_create_soggetto_pg_ok(self, mock_repo):

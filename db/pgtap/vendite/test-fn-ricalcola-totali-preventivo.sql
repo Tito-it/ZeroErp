@@ -15,6 +15,10 @@
 -- 8) Delete riga: totali tornano a 0
 -- ------------------------------------------------------------
 
+-- rev 2026-12-08 (brief-db-righe-documento-posizione-descrizione-note, giro 1):
+--   preventivi_righe.ordine e' ritirata; la posizione e' riga_nr, e la assegna il
+--   database in coda (D-RD-26). La fixture non la passa piu'.
+
 BEGIN;
 -- ⚠️ Vincoli DIFFERITI: senza questa riga il test smetterebbe di verificarli.
 --   Un trigger DEFERRABLE INITIALLY DEFERRED scatta al COMMIT, e qui il COMMIT
@@ -147,11 +151,11 @@ WITH ins AS (
   INSERT INTO vendite.preventivi_righe (
     preventivo_id, articolo_id, qta_operativa, quantita,
     prezzo_unitario, sconto_percentuale, iva_id,
-    attivo, ordine, meta
+    attivo, meta
   )
   SELECT
     p.id, r.articolo_id, 10, 10, 100.00, 0, r.iva_id,
-    true, 1, jsonb_build_object('test_scope', 'pgtap_ricalcola')
+    true, jsonb_build_object('test_scope', 'pgtap_ricalcola')
   FROM tmp_rc_prev p, tmp_rc_refs r
   RETURNING id
 )
@@ -172,11 +176,11 @@ SELECT ok(
 INSERT INTO vendite.preventivi_righe (
   preventivo_id, articolo_id, qta_operativa, quantita,
   prezzo_unitario, sconto_percentuale, iva_id,
-  attivo, ordine, meta
+  attivo, meta
 )
 SELECT
   p.id, r.articolo_id, 5, 5, 200.00, 20, r.iva_id,
-  true, 2, jsonb_build_object('test_scope', 'pgtap_ricalcola')
+  true, jsonb_build_object('test_scope', 'pgtap_ricalcola')
 FROM tmp_rc_prev p, tmp_rc_refs r;
 
 SELECT ok(

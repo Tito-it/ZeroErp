@@ -227,8 +227,9 @@ check "Lista componenti BoM" "200" ".data.count"
 log_info "Componenti trovati: ${EXTRACTED:-?}"
 
 # --- 11. Cambiare il coefficiente: chiudi + inserisci ---
-# ⭐ La BoM e' immutabile nei campi di struttura (trigger
-# catalogo.trgfn_articoli_componenti_block_modifica_struttura, E_BOM_MODIFICA_VIETATA):
+# ⭐ La BoM e' immutabile nei campi di struttura (dal 2026-12-08 il lucchetto di
+# colonna, registro dbops.automation_lock_columns, E_BOM_MODIFICA_VIETATA; il
+# DELETE lo rifiuta script.trgfn_prevent_modification_generic, stesso codice):
 # una riga non si corregge, si CHIUDE (valido_al) e se ne inserisce una nuova,
 # come le versioni dei listini v5. Dal 2026-11-10 (brief-db-revisione-catalogo
 # §14.10.3) la rotta PATCH del legame non esiste piu': l'unica scrittura di un

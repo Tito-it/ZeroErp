@@ -21,10 +21,18 @@ from apps.anagrafiche.api.views_clienti import (
     ClientiView,
 )
 from apps.anagrafiche.api.views_risorse_umane import RisorseUmaneLookupView
+from apps.anagrafiche.api.views_iscrizioni import (
+    IscrizioneApprovaView,
+    IscrizioneDetailView,
+    IscrizioneRifiutaView,
+    IscrizioniView,
+)
 from apps.anagrafiche.api.views_invito_portale import (
+    ClientiCredenzialeInvitoView,
     ClientiDisattivaPortaleView,
     ClientiInvitaPortaleView,
     ClientiStatoAccessiView,
+    FornitoriCredenzialeInvitoView,
     FornitoriDisattivaPortaleView,
     FornitoriInvitaPortaleView,
     FornitoriStatoAccessiView,
@@ -71,6 +79,7 @@ from apps.anagrafiche.api.views_soggetti import (
     GeneraCFView,
     SoggettoCambioNaturaMotiviView,
     SoggettoDatiSocietariView,
+    SoggettoVerificaView,
     ValidaCFPIVAView,
     SoggettiContattiDetailView,
     SoggettiContattiView,
@@ -126,6 +135,11 @@ urlpatterns = [
         name="anagrafiche-clienti-invita-portale",
     ),
     path(
+        "clienti/<int:cliente_id>/invita-portale/credenziale/",
+        ClientiCredenzialeInvitoView.as_view(),
+        name="anagrafiche-clienti-invita-portale-credenziale",
+    ),
+    path(
         "clienti/<int:cliente_id>/stato-accessi/",
         ClientiStatoAccessiView.as_view(),
         name="anagrafiche-clienti-stato-accessi",
@@ -151,6 +165,11 @@ urlpatterns = [
         "fornitori/<int:fornitore_id>/invita-portale/",
         FornitoriInvitaPortaleView.as_view(),
         name="anagrafiche-fornitori-invita-portale",
+    ),
+    path(
+        "fornitori/<int:fornitore_id>/invita-portale/credenziale/",
+        FornitoriCredenzialeInvitoView.as_view(),
+        name="anagrafiche-fornitori-invita-portale-credenziale",
     ),
     path(
         "fornitori/<int:fornitore_id>/stato-accessi/",
@@ -208,10 +227,16 @@ urlpatterns = [
     # <str:soggetto_id> per evitare il match del path parametrico.
     path("soggetti-ruoli/lookup/", SoggettiRuoliLookupView.as_view(), name="anagrafiche-soggetti-ruoli-lookup"),
     path("soggetti-ruoli/lookup-by-id/", SoggettiRuoliLookupByIdView.as_view(), name="anagrafiche-soggetti-ruoli-lookup-by-id"),
+    # Le domande d'iscrizione per l'operatore (R-B6-1, brief-db-accessi-area-clienti).
+    path("iscrizioni/", IscrizioniView.as_view(), name="anagrafiche-iscrizioni-list"),
+    path("iscrizioni/<int:iscrizione_id>/", IscrizioneDetailView.as_view(), name="anagrafiche-iscrizioni-detail"),
+    path("iscrizioni/<int:iscrizione_id>/approva/", IscrizioneApprovaView.as_view(), name="anagrafiche-iscrizioni-approva"),
+    path("iscrizioni/<int:iscrizione_id>/rifiuta/", IscrizioneRifiutaView.as_view(), name="anagrafiche-iscrizioni-rifiuta"),
     path("soggetti/", SoggettiView.as_view(), name="anagrafiche-soggetti-list"),
     path("soggetti/<str:soggetto_id>/", SoggettiDetailView.as_view(), name="anagrafiche-soggetti-detail"),
     path("soggetti/<str:soggetto_id>/cambio-natura/motivi/", SoggettoCambioNaturaMotiviView.as_view(), name="anagrafiche-soggetti-cambio-natura-motivi"),
     path("soggetti/<str:soggetto_id>/dati-societari/", SoggettoDatiSocietariView.as_view(), name="anagrafiche-soggetti-dati-societari"),
+    path("soggetti/<str:soggetto_id>/verifica/", SoggettoVerificaView.as_view(), name="anagrafiche-soggetti-verifica"),
     path("soggetti/<str:soggetto_id>/contatti/", SoggettiContattiView.as_view(), name="anagrafiche-soggetti-contatti"),
     path("soggetti/<str:soggetto_id>/contatti/<int:contatto_id>/", SoggettiContattiDetailView.as_view(), name="anagrafiche-soggetti-contatti-detail"),
     path("soggetti/<str:soggetto_id>/contatti/<int:contatto_id>/predefinito/", SoggettiContattoPredefinitoView.as_view(), name="anagrafiche-soggetti-contatti-predefinito"),

@@ -214,10 +214,6 @@ class _RepoMock:
             mappa[self._articolo_di(aid)] = iva
         return mappa
 
-    # Scopo: Restituisce MAX(riga_nr) per lista di fattura_id.
-    def get_max_riga_nrs(self, fattura_ids):
-        return dict.fromkeys(fattura_ids, 0)
-
     # Scopo: Batch INSERT righe + UPDATE attivita in un solo round-trip.
     def batch_insert_righe_and_mark(self, **kwargs):
         self.batch_insert_and_mark_calls += 1
@@ -371,11 +367,14 @@ class FattureRigheServiceAggregazioneTests(SimpleTestCase):
         result = _genera(repo)
         kw = repo.last_kwargs
         self.assertEqual(result, 2)
-        self.assertEqual(len(kw["righe_nrs"]), 1)
+        self.assertEqual(len(kw["righe_fattura_ids"]), 1)
         self.assertEqual(kw["righe_qtas"], [Decimal("8.0")])
         # Entrambe le attività puntano alla stessa riga (correlazione n→1).
         self.assertEqual(kw["att_ids"], [11, 12])
-        self.assertEqual(kw["att_riga_nrs"], [1, 1])
+        # La correlazione e' per ORDINALE della riga nell'input, non per
+        # `riga_nr` (che il DB riscrive): riga 1-bis del brief righe documento.
+        self.assertEqual(kw["att_righe_ord"], [1, 1])
+        self.assertNotIn("righe_nrs", kw)
 
     # Scopo: Il prezzo sta nella chiave: prezzi diversi non si fondono.
     def test_prezzo_diverso_produce_due_righe(self):
@@ -385,7 +384,7 @@ class FattureRigheServiceAggregazioneTests(SimpleTestCase):
         )
         _genera(repo)
         kw = repo.last_kwargs
-        self.assertEqual(len(kw["righe_nrs"]), 2)
+        self.assertEqual(len(kw["righe_fattura_ids"]), 2)
         self.assertEqual(sorted(kw["righe_qtas"]), [Decimal("3.0"), Decimal("5.0")])
 
     # Scopo: La somma delle quantità è esatta, mai arrotondata (D4-quantità).
@@ -417,7 +416,10 @@ class FattureRigheServiceAggregazioneTests(SimpleTestCase):
         _genera(repo)
         kw = repo.last_kwargs
         self.assertEqual(kw["righe_articolo_ids"], [ART_B, ART_A])
-        self.assertEqual(kw["righe_nrs"], [1, 2])
+        # Ogni attivita' punta alla SUA riga: 12 (ART_B) alla prima, 11 alla
+        # seconda.
+        self.assertEqual(kw["att_ids"], [12, 11])
+        self.assertEqual(kw["att_righe_ord"], [1, 2])
 
     # Scopo: ⭐ l'altra metà dello scopo di questa chiave, e va tenuta: il
     # `riga_nr` non deve dipendere dall'ordine in cui le attività arrivano.
@@ -498,7 +500,7 @@ class FattureRigheServiceKitTests(SimpleTestCase):
         )
         _genera(repo)
         kw = repo.last_kwargs
-        self.assertEqual(len(kw["righe_nrs"]), 2)
+        self.assertEqual(len(kw["righe_fattura_ids"]), 2)
         self.assertEqual(len(set(kw["righe_kit_keys"])), 2)
 
     # Scopo: R10 e' ritirata (R-BE-B3, 2026-10-02): con quantita' e UoM del
@@ -543,7 +545,7 @@ class FattureRigheServiceKitTests(SimpleTestCase):
         )
         _genera(repo)
         kw = repo.last_kwargs
-        self.assertEqual(len(kw["righe_nrs"]), 2)
+        self.assertEqual(len(kw["righe_fattura_ids"]), 2)
         self.assertEqual(sorted(kw["righe_qtas"]), [Decimal("2.0"), Decimal("6.0")])
 
     # Scopo: il modo arriva sulla riga com'e' nel meta, codice e non booleano:
@@ -723,7 +725,7 @@ class FattureRigheServiceRettificaTests(SimpleTestCase):
             rettifiche={11: _rettifica(7001), 12: _rettifica(7002)},
         )
         _genera(repo)
-        self.assertEqual(len(repo.last_kwargs["righe_nrs"]), 2)
+        self.assertEqual(len(repo.last_kwargs["righe_fattura_ids"]), 2)
         self.assertEqual(
             repo.last_kwargs["righe_rettificate"], [7001, 7002]
         )
@@ -742,7 +744,7 @@ class FattureRigheServiceRettificaTests(SimpleTestCase):
             rettifiche={11: _rettifica(7001), 12: _rettifica(7001)},
         )
         _genera(repo)
-        self.assertEqual(len(repo.last_kwargs["righe_nrs"]), 1)
+        self.assertEqual(len(repo.last_kwargs["righe_fattura_ids"]), 1)
         self.assertEqual(repo.last_kwargs["righe_qtas"], [Decimal("-5.0")])
         self.assertEqual(repo.last_kwargs["righe_rettificate"], [7001])
 
@@ -872,7 +874,7 @@ class FattureRigheServiceRettificaTests(SimpleTestCase):
             rettifiche={11: _rettifica(7001), 12: _rettifica(7002)},
         )
         _genera(repo)
-        atteso = len(repo.last_kwargs["righe_nrs"])
+        atteso = len(repo.last_kwargs["righe_fattura_ids"])
         for chiave in ("righe_sconti", "righe_rettificate"):
             self.assertEqual(len(repo.last_kwargs[chiave]), atteso, chiave)
 
@@ -895,7 +897,7 @@ class FattureRigheServiceContrattoTests(SimpleTestCase):
         )
         _genera(repo)
         kw = repo.last_kwargs
-        self.assertEqual(len(kw["righe_nrs"]), 2)
+        self.assertEqual(len(kw["righe_fattura_ids"]), 2)
         self.assertEqual(sorted(kw["righe_qtas"]), [Decimal("3.0"), Decimal("5.0")])
 
     # Scopo: ⭐ IL GEMELLO, e senza di lui il test precedente non discrimina —
@@ -909,7 +911,7 @@ class FattureRigheServiceContrattoTests(SimpleTestCase):
         )
         _genera(repo)
         kw = repo.last_kwargs
-        self.assertEqual(len(kw["righe_nrs"]), 1)
+        self.assertEqual(len(kw["righe_fattura_ids"]), 1)
         self.assertEqual(kw["righe_qtas"], [Decimal("8.0")])
 
     # Scopo: la promessa scritta nel brief — «non sposta nessun raggruppamento
@@ -920,7 +922,7 @@ class FattureRigheServiceContrattoTests(SimpleTestCase):
     def test_senza_contratto_il_raggruppamento_non_cambia(self):
         repo = _RepoMock(attivita=[_attivita_base(11, "5.0"), _attivita_base(12, "3.0")])
         _genera(repo)
-        self.assertEqual(len(repo.last_kwargs["righe_nrs"]), 1)
+        self.assertEqual(len(repo.last_kwargs["righe_fattura_ids"]), 1)
         self.assertEqual(repo.last_kwargs["righe_qtas"], [Decimal("8.0")])
 
     # Scopo: ⭐ finché `vendite.fatture_atti` non esiste, `fatture_righe` non ha
@@ -977,7 +979,7 @@ class FattureRigheServiceContrattoTests(SimpleTestCase):
             contratti={11: 3001, 12: 3002},
         )
         _genera(repo)
-        self.assertEqual(len(repo.last_kwargs["righe_nrs"]), 1)
+        self.assertEqual(len(repo.last_kwargs["righe_fattura_ids"]), 1)
         self.assertEqual(repo.last_kwargs["righe_qtas"], [Decimal("-5.0")])
 
 
@@ -1104,7 +1106,7 @@ class FattureRigheServicePeriodoTests(SimpleTestCase):
         )
         _genera(repo)
         kw = repo.last_kwargs
-        self.assertEqual(len(kw["righe_nrs"]), 1)
+        self.assertEqual(len(kw["righe_fattura_ids"]), 1)
         self.assertEqual(kw["righe_competenze_dal"], [date(2026, 3, 20)])
         self.assertEqual(kw["righe_competenze_al"], [date(2026, 3, 20)])
 
@@ -1149,7 +1151,7 @@ class FattureRigheServicePeriodoTests(SimpleTestCase):
         )
         _genera(repo)
         kw = repo.last_kwargs
-        self.assertEqual(len(kw["righe_nrs"]), 2)
+        self.assertEqual(len(kw["righe_fattura_ids"]), 2)
         self.assertEqual(kw["righe_kit_qtas"], [Decimal("1"), Decimal("1")])
         self.assertEqual(
             kw["righe_competenze_dal"], [date(2026, 1, 1), date(2026, 2, 1)]
@@ -1177,7 +1179,7 @@ class FattureRigheServicePeriodoTests(SimpleTestCase):
         )
         _genera(repo)
         kw = repo.last_kwargs
-        self.assertEqual(len(kw["righe_nrs"]), 3)
+        self.assertEqual(len(kw["righe_fattura_ids"]), 3)
         self.assertEqual(set(kw["righe_competenze_dal"]), {date(2026, 3, 20)})
         self.assertEqual(set(kw["righe_competenze_al"]), {date(2026, 3, 20)})
 

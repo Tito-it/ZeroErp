@@ -1,0 +1,70 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA FORMA DELL'IDENTIFICATIVO FISCALE — script.fn_identificativo_fiscale_forma
+#   Brief: brief-db-accessi-area-clienti §5.15.10 (lotto L5)
+#
+# ── CHE COSA ─────────────────────────────────────────────────────
+#   Codice fiscale e partita IVA nella forma che l'indice d'unicita' dei
+#   soggetti e i guard confrontano: maiuscole, nessuno spazio, vuoto -> NULL.
+#
+# ── PERCHE' UN BUILDING BLOCK (regola del 2) ─────────────────────
+#   La regola stava scritta una volta, dentro anagrafiche.trgfn_soggetti_normalize.
+#   La domanda d'iscrizione (anagrafiche.iscrizioni, 20261206-14) salva
+#   l'identificativo dichiarato nella stessa forma, per confrontarlo col
+#   soggetto alla conferma: e' la seconda occorrenza. Il trigger del soggetto
+#   la prende da qui nello stesso lotto (20261206-12).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261206-11-create-fn-identificativo-fiscale-forma-mctit.yaml
+
+  - changeSet:
+      id: 20261206-11-create-fn-identificativo-fiscale-forma
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_identificativo_fiscale_forma: codice fiscale e partita IVA in maiuscolo, senza spazi, vuoto
+        -> NULL. Brief: brief-db-accessi-area-clienti §5.15.10 (lotto L5).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script'
+                 AND p.proname = 'fn_identificativo_fiscale_forma';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_identificativo_fiscale_forma(p_valore text)
+              RETURNS text
+              LANGUAGE sql
+              IMMUTABLE
+              PARALLEL SAFE
+              RETURN NULLIF(upper(regexp_replace(p_valore, '\s', '', 'g')), '');
+
+              COMMENT ON FUNCTION script.fn_identificativo_fiscale_forma(text) IS
+                  'La forma di un identificativo fiscale (codice fiscale, partita IVA, partita IVA del gruppo): '
+                  'maiuscole, nessuno spazio, la stringa vuota diventa NULL. E'' la forma che confrontano l''indice '
+                  'uq_soggetto_idstato_id_fiscale_univoco, il guard dell''identificativo e il validatore del formato. '
+                  'Sede unica: la applicano anagrafiche.trgfn_soggetti_normalize a ogni scrittura del soggetto e '
+                  'il vincolo della domanda d''iscrizione (anagrafiche.iscrizioni), che salva l''identificativo '
+                  'dichiarato in questa forma. Non valida: la forma corretta di un codice la dice il validatore.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_identificativo_fiscale_forma(text);

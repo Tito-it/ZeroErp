@@ -1,6 +1,6 @@
 # fn_available_actions_preventivo
 
-> **Ultimo aggiornamento**: 15 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 
 ### Scopo
 
@@ -61,7 +61,7 @@ script.fn_available_actions_preventivo(
     "can_genera_ordine_reason_key": "preventivi.genera_ordine_reason.non_accettato",
     "can_create_revisione":         false,   // true solo in EMESSO
     "in_smistamento":               false,   // stato da cui il preventivo si smista: accettazione o EVASO
-    "non_editable_fields":          ["utility_id", "emittente_fiscale_id"],  // in bozza; vedi dettaglio sotto
+    "non_editable_fields":          ["emittente_fiscale_id", "numero", "utility_id"],  // in bozza; vedi dettaglio sotto
     "stato_codice":                 "DRAFT"  // codice_interno stato corrente
 }
 ```
@@ -107,21 +107,25 @@ BA e utility del preventivo sono `NOT NULL` — `brief-db-istanza-nasce-col-ba-r
 ### Dettaglio `non_editable_fields`
 
 Le colonne della testata che il form non lascia cambiare **nello stato del preventivo**. Non
-sono scritte nella funzione: le dice il montaggio del lock di testata
-(`trg_preventivi_a05_lock_fuori_bozza_upd`), letto con
+sono scritte nella funzione: le dicono il lucchetto di colonna della tabella
+(`trg_preventivi_a03_lock_columns_upd`, dal registro `dbops.automation_lock_columns`) e il
+montaggio del lock di testata (`trg_preventivi_a05_lock_fuori_bozza_upd`), letti insieme con
 [`script.fn_doc_testata_in_stato`](/dbzero/script/funzioni/fn_doc_testata_in_stato). Così il
-form e il lock che rifiuta l'aggiornamento non possono dire due cose diverse.
+form e i trigger che rifiutano l'aggiornamento non possono dire due cose diverse.
 
-* **Sempre**, bozza compresa: `utility_id` ed `emittente_fiscale_id`. In bozza si cambia il
-  cliente, dentro la stessa utility e dello stesso emittente.
+* **Sempre**, bozza compresa, dal lucchetto: `utility_id`, `emittente_fiscale_id` e `numero`.
+  In bozza si cambia il cliente, dentro la stessa utility e dello stesso emittente.
 * **Fuori bozza**: in più le colonne che il montaggio ferma in quello stato (cliente,
   identità, condizioni); `competenza_mese` e le note restano aperte in `EMESSO` e `ACCETTATO`.
 
 `can_edit_testata` è vero se nello stato almeno una colonna del montaggio si cambia.
 
 > Storia: fino al 2026-10-10 le liste erano scritte a mano qui (la terza copia della regola);
-> fino al 2026-10-18 la funzione teneva una sua lista «sempre» con la sola `utility_id`.
-> Brief: `brief-db-testata-dopo-emissione` (fase 2), `brief-db-indirizzi-documento-seguono-il-cliente` (§8.7).
+> fino al 2026-10-18 la funzione teneva una sua lista «sempre» con la sola `utility_id`;
+> fino al 2026-12-06 utility ed emittente le fermava il montaggio (la terna `-`), e il numero
+> non arrivava al form.
+> Brief: `brief-db-testata-dopo-emissione` (fase 2), `brief-db-indirizzi-documento-seguono-il-cliente` (§8.7),
+> `brief-db-immutabilita-parla-per-prima` (§10.3).
 
 ### Dettaglio `available_actions` per stato
 
@@ -167,7 +171,7 @@ fatturazione, push commessa).
    - `can_create_revisione = (stato di emissione)`
    - Accettazione, emissione e annullo si leggono dalle colonne del vocabolario
      (`accettazione`, `emissione`, `is_abortito`), non dal codice *(rev 31-10-2026)*
-   - `non_editable_fields`: dal montaggio del lock di testata, nello stato.
+   - `non_editable_fields`: dal lucchetto di colonna e dal montaggio del lock di testata, nello stato.
 5. **Build JSONB** — `jsonb_build_object` con tutte le chiavi.
 
 > **Nota** — la "Fase 3" anticipata nelle revisioni precedenti è stata
@@ -244,3 +248,12 @@ diventa **veritiero**: vero solo se la revisione si può davvero creare.
 Nuovo `can_edit_indirizzi`: vero se gli indirizzi si possono scrivere nello stato del
 documento, letto dal lock montato sui suoi indirizzi (in bozza sì, fuori no). Il backend li
 rifiutava da sé fuori DRAFT: ora la regola sta nel lock.
+
+## Rev 2026-12-06 — le regole condizionali del documento
+
+La capability passa a [`script.fn_doc_testata_in_stato`](/dbzero/script/funzioni/fn_doc_testata_in_stato)
+l'id del documento. Il lucchetto di colonna lo legge
+[`dbops.fn_lucchetto_colonne`](/dbzero/dbops/funzioni/fn_lucchetto_colonne), la stessa sede del form:
+oltre alle colonne ferme sempre, entrano in `non_editable_fields` quelle di una regola condizionale di
+`dbops.lock_columns_conditional` che vale per **questo** documento. Brief
+`brief-db-immutabilita-parla-per-prima` §10.12.

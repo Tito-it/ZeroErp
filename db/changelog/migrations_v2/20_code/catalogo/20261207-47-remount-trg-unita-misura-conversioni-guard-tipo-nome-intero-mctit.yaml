@@ -1,0 +1,65 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL GUARD DELLA TIPOLOGIA DELLE CONVERSIONI COL NOME INTERO DELLA TABELLA
+#   trg_uom_conversioni_a10_guard_tipo_ins_upd
+#     -> trg_unita_misura_conversioni_a10_guard_tipo_ins_upd
+#   Il prefisso accorciato (uom_conversioni) ordinava dopo ogni trigger col nome
+#   intero, qualunque fase avesse: la fase non governava (linee-guida-trigger,
+#   «Il prefisso rompe la fase»). Era un debito dichiarato dei giri chiusi,
+#   da valutare quando un giro avesse riaperto i trigger della tabella: questo
+#   giro li riapre (-39, -40). Il guard e' di valore e resta a10; col nome
+#   intero ordina dopo la regola del periodo e la chiusura
+#   (date_validita < guard_chiusura < guard_tipo), come prima rispetto a loro.
+#   La funzione non cambia.
+#   brief-db-immutabilita-parla-per-prima §12 (prefisso accorciato) e §11
+#   (giro 4b).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/catalogo/20261207-47-remount-trg-unita-misura-conversioni-guard-tipo-nome-intero-mctit.yaml
+
+  - changeSet:
+      id: 20261207-47-remount-trg-unita-misura-conversioni-guard-tipo-nome-intero
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        catalogo.unita_misura_conversioni: il guard della tipologia col nome intero della tabella.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_uom_conversioni_a10_guard_tipo_ins_upd ON catalogo.unita_misura_conversioni;
+              DROP TRIGGER IF EXISTS trg_unita_misura_conversioni_a10_guard_tipo_ins_upd ON catalogo.unita_misura_conversioni;
+
+              CREATE TRIGGER trg_unita_misura_conversioni_a10_guard_tipo_ins_upd
+                  BEFORE INSERT OR UPDATE OF uom_from_id, uom_to_id ON catalogo.unita_misura_conversioni
+                  FOR EACH ROW
+                  EXECUTE FUNCTION catalogo.trgfn_uom_conversioni_guard_tipo();
+
+              COMMENT ON TRIGGER trg_unita_misura_conversioni_a10_guard_tipo_ins_upd ON catalogo.unita_misura_conversioni IS
+                'Una conversione generale vale solo fra unita'' della stessa tipologia (catalogo.trgfn_uom_conversioni_guard_tipo, '
+                'E_UOM_CONVERSIONE_TIPO_DIVERSO). BEFORE INSERT OR UPDATE OF uom_from_id, uom_to_id.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER trg_unita_misura_conversioni_a10_guard_tipo_ins_upd ON catalogo.unita_misura_conversioni;
+
+              CREATE TRIGGER trg_uom_conversioni_a10_guard_tipo_ins_upd
+                  BEFORE INSERT OR UPDATE OF uom_from_id, uom_to_id ON catalogo.unita_misura_conversioni
+                  FOR EACH ROW
+                  EXECUTE FUNCTION catalogo.trgfn_uom_conversioni_guard_tipo();
+
+              COMMENT ON TRIGGER trg_uom_conversioni_a10_guard_tipo_ins_upd ON catalogo.unita_misura_conversioni IS
+                'Una conversione generale vale solo fra unita'' della stessa tipologia (catalogo.trgfn_uom_conversioni_guard_tipo, E_UOM_CONVERSIONE_TIPO_DIVERSO). BEFORE INSERT OR UPDATE OF uom_from_id, uom_to_id.';

@@ -42,9 +42,30 @@ solo da lotto e attivita`, mai dalle chiavi.
 3. TESTATE  →  contesto IVA per fattura  →  risoluzione per attivita'
 4. validazioni + chiavi di gruppo
 5. aggregazione
-6. riga_nr progressivo
+6. righe nell'ordine deterministico dei gruppi
 7. INSERT righe + UPDATE attivita' (CTE)
 ```
+
+### ⛔ `riga_nr` lo assegna il DB, e la correlazione non passa da lui (2026-12-08)
+
+`riga_nr` non si calcola più qui (`get_max_riga_nrs`, il `MAX(riga_nr) + 1` per
+fattura, è ritirato): lo assegna il trigger
+`script.trgfn_righe_default_posizione_descrizione` in coda alla fattura, e
+riscrive un valore passato. Per questo le attivita` non si legano più alla riga
+per `(fattura_id, riga_nr)`: un numero calcolato in Python poteva non essere
+quello scritto, e l'attivita` finiva in silenzio sulla riga sbagliata.
+
+* il CTE preassegna l'`id` di ogni riga dalla sequenza della tabella
+  (`nextval(pg_get_serial_sequence('vendite.fatture_righe', 'id'))`, CTE
+  `MATERIALIZED`; `id` è identity `BY DEFAULT`);
+* ogni attivita` porta l'**ordinale** (1-based) della sua riga negli array
+  `righe_*` (`att_righe_ord`); la correlazione è ordinale → id preassegnato, con
+  un JOIN su `inserted` perché si leghino solo righe scritte davvero;
+* l'`INSERT` esce in `ORDER BY ord`, l'ordine in cui la coda del DB numera le
+  righe: resta l'ordinamento deterministico dei gruppi (sezione sotto).
+
+Riferimento: riga 1-bis del §7 di brief-db-righe-documento-posizione-descrizione-note.
+Presidio: `vendite/tests/db/test_fatture_righe_scrittura_db` test 3.
 
 ⭐ **Una risoluzione per (fattura, articolo), non per attivita`.** La risposta
 dipende da articolo, cliente, emittente e data, e dentro una fattura gli ultimi
@@ -72,7 +93,8 @@ riga (`group_key.contratto_id`) e` gia` scritto oggi — prima che
 
 ### ⛔ L'ordinamento delle righe e` per CODICE articolo, non per UUID
 
-`riga_nr` discende da una chiave di ordinamento che fino al 2026-08-31 usava
+L'ordine delle righe (e quindi il `riga_nr` che la coda del DB assegna) discende
+da una chiave di ordinamento che fino al 2026-08-31 usava
 `articolo_id`, cioe` un **UUID**: deterministico per la macchina, **rumore** per
 chi guarda la fattura. Ora usa `catalogo.articoli.codice`.
 

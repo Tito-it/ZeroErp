@@ -37,6 +37,10 @@
 --     testata, righe e indirizzi: non lo passa il chiamante
 -- ------------------------------------------------------------
 
+-- rev 2026-12-08 (brief-db-righe-documento-posizione-descrizione-note, giro 1):
+--   preventivi_righe.ordine e' ritirata; la posizione e' riga_nr, e la assegna il
+--   database in coda (D-RD-26). La fixture non la passa piu'.
+
 BEGIN;
 -- ⚠️ Vincoli DIFFERITI: senza questa riga il test smetterebbe di verificarli.
 --   Un trigger DEFERRABLE INITIALLY DEFERRED scatta al COMMIT, e qui il COMMIT
@@ -144,17 +148,17 @@ SELECT p.id, p.uid, p.numero
 -- 2 righe attive + 1 inattiva
 INSERT INTO vendite.preventivi_righe (
   preventivo_id, articolo_id, qta_operativa, quantita,
-  prezzo_unitario, iva_id, attivo, ordine, meta
+  prezzo_unitario, iva_id, attivo, meta
 )
-SELECT p.id, r.articolo_id, 10, 10, 100.00, r.iva_id, true, 1,
+SELECT p.id, r.articolo_id, 10, 10, 100.00, r.iva_id, true,
        jsonb_build_object('test_scope', 'pgtap_revisione', 'riga', 1)
 FROM tmp_rv_prev p, tmp_rv_refs r
 UNION ALL
-SELECT p.id, r.articolo_id, 5, 5, 50.00, r.iva_id, true, 2,
+SELECT p.id, r.articolo_id, 5, 5, 50.00, r.iva_id, true,
        jsonb_build_object('test_scope', 'pgtap_revisione', 'riga', 2)
 FROM tmp_rv_prev p, tmp_rv_refs r
 UNION ALL
-SELECT p.id, r.articolo_id, 1, 1, 10.00, r.iva_id, false, 3,
+SELECT p.id, r.articolo_id, 1, 1, 10.00, r.iva_id, false,
        jsonb_build_object('test_scope', 'pgtap_revisione', 'riga', 3)
 FROM tmp_rv_prev p, tmp_rv_refs r;
 
@@ -294,9 +298,9 @@ SELECT p.id, p.uid, p.numero
 -- Riga attiva con quantita > 0 (copiata dalla revisione)
 INSERT INTO vendite.preventivi_righe (
   preventivo_id, articolo_id, qta_operativa, quantita,
-  prezzo_unitario, iva_id, attivo, ordine, meta
+  prezzo_unitario, iva_id, attivo, meta
 )
-SELECT p.id, r.articolo_id, 10, 10, 100.00, r.iva_id, true, 1,
+SELECT p.id, r.articolo_id, 10, 10, 100.00, r.iva_id, true,
        jsonb_build_object('test_scope', 'pgtap_revisione')
 FROM tmp_rv_prev_antireg p, tmp_rv_refs r;
 

@@ -11,6 +11,7 @@ import { useDrawerFormPreserve } from '../../core/composables/useDrawerFormPrese
 import { useNotify } from '../../core/composables/useNotify'
 import { useLookup } from '../../core/composables/useLookup'
 import { useNascitaRuolo } from '../composables/useNascitaRuolo'
+import { useVerificaSoggetto } from '../composables/useVerificaSoggetto'
 import { useUtilityDefaultId } from '../../core/composables/useUtilityDefaultId'
 import { useFetchVersion } from '../../core/composables/useFetchVersion'
 import { listUtilitiesPerBillingAccount, getClienteFormDefaults } from '../api/anagrafiche'
@@ -50,6 +51,10 @@ const { warn } = useNotify()
 //    si chiude (D-BE-T13-5).
 const nascita = useNascitaRuolo(TIPO_RUOLO.CLIENTE, { onAbbandono: () => emit('update:visible', false) })
 const soggettoSelezionato = nascita.soggetto
+// Il cliente nato su un soggetto da verificare: e' il momento naturale per
+// verificarlo, e il drawer lo PROPONE (punto 7 di brief-db-accessi-area-clienti).
+// Resta un gesto dell'operatore: rifiutare la proposta non cambia il cliente.
+const verifica = useVerificaSoggetto()
 // ⛔ `useParameterDefaults(['DEFAULT_IVA_ID'])` rimosso il 2026-08-29 (I0/D7-bis
 //    del brief brief-be-fe-iva-risolutore-e-regime-cliente): il cliente non
 //    porta piu' un codice IVA, quindi non c'e' piu' nessun default da
@@ -354,7 +359,18 @@ async function onSave() {
       { successMessage: t('anagrafiche.clienti.cliente_creato') }
     )
     // Salvato: la fotografia e' il form di adesso (il parent decide se chiudere o riaprire in edit).
-    if (result !== null) { fissa(); emit('saved', result) }
+    if (result !== null) {
+      // Il soggetto della proposta si legge PRIMA del `saved`: il parent puo'
+      // chiudere il drawer, e la nascita si azzera.
+      const soggetto = soggettoSelezionato.value
+      fissa()
+      emit('saved', result)
+      if (soggetto?.da_verificare && verifica.puoVerificare.value) {
+        verifica.chiediVerifica(soggetto.id, {
+          messaggio: t('anagrafiche.soggetti.verifica_proposta', { nome: soggetto.ragione_sociale || '' }),
+        })
+      }
+    }
   }
 }
 

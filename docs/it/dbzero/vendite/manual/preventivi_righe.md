@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.preventivi_righe`
 
+> **Ultimo aggiornamento**: 8 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
 **Approfondimento tabelle:**
@@ -79,10 +81,15 @@ base e' **derivata** dal trigger:
 ### Campi chiave funzionali
 
 * `preventivo_id`, `articolo_id`
-* `descrizione`
+* `descrizione`: obbligatoria, fino a 200 caratteri; una riga che nasce senza prende
+  quella dell'articolo
 * `quantita`, `qta_operativa`, `uom_operativa_id`, `factor_to_base`
 * `prezzo_unitario`, `sconto_percentuale`, `iva_id`
-* `ordine`, `attivo`
+* `riga_nr`: la posizione della riga nel preventivo. La assegna il database, in coda,
+  anche se chi scrive ne passa una
+  ([script.trgfn_righe_default_posizione_descrizione](/dbzero/script/funzioni/trgfn_righe_default_posizione_descrizione));
+  fino al 2026-12-08 la posizione era `ordine`, libera e senza unicità
+* `attivo`
 * `meta`
 
 ---

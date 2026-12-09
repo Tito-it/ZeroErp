@@ -58,6 +58,10 @@
 -- rev 2026-10-25 (brief-db-pgtap-reso-costruito, giro D-4): i due ordini in bozza con la riga semplice da dbops.fn_pgtap_crea_ordine_con_righe ('DRAFT', p_righe con l'aliquota del test); restano a mano le transizioni (il test 1 prova porta_a_stato), la riga del test 7, preventivo e offerta coi componenti del kit.
 -- ------------------------------------------------------------
 
+-- rev 2026-12-08 (brief-db-righe-documento-posizione-descrizione-note, giro 1):
+--   preventivi_righe.ordine e' ritirata; la posizione e' riga_nr, e la assegna il
+--   database in coda (D-RD-26). La fixture non la passa piu'.
+
 BEGIN;
 
 SET CONSTRAINTS ALL IMMEDIATE;
@@ -178,13 +182,13 @@ BEGIN
     RETURNING id INTO v_id;
 
     INSERT INTO vendite.preventivi_righe
-        (preventivo_id, articolo_id, quantita, qta_operativa, prezzo_unitario, iva_id, ordine)
-    VALUES (v_id, pg_temp.art('S'), 2, 2, 10, k.iva_id, 1)
+        (preventivo_id, articolo_id, quantita, qta_operativa, prezzo_unitario, iva_id)
+    VALUES (v_id, pg_temp.art('S'), 2, 2, 10, k.iva_id)
     RETURNING id INTO v_riga;
 
     INSERT INTO vendite.preventivi_righe
-        (preventivo_id, articolo_id, quantita, qta_operativa, prezzo_unitario, iva_id, ordine)
-    VALUES (v_id, pg_temp.art('P'), 1, 1, 100, k.iva_id, 2)
+        (preventivo_id, articolo_id, quantita, qta_operativa, prezzo_unitario, iva_id)
+    VALUES (v_id, pg_temp.art('P'), 1, 1, 100, k.iva_id)
     RETURNING id INTO v_kit;
 
     INSERT INTO vendite.preventivi_righe_componenti
@@ -332,8 +336,8 @@ SELECT is(
 
 SELECT is(
     dbops.fn_pgtap_codice_errore(format($$INSERT INTO vendite.preventivi_righe
-                              (preventivo_id, articolo_id, quantita, qta_operativa, prezzo_unitario, iva_id, ordine)
-                            VALUES (%s, %L, 1, 1, 1, %s, 9)$$,
+                              (preventivo_id, articolo_id, quantita, qta_operativa, prezzo_unitario, iva_id)
+                            VALUES (%s, %L, 1, 1, 1, %s)$$,
                          pg_temp.doc('PREVENTIVO'), pg_temp.art('S'), (SELECT iva_id FROM _k))),
     'E_RIGA_DOC_NON_BOZZA',
     '12) preventivo EMESSO: una riga nuova non si aggiunge'
@@ -421,7 +425,8 @@ SELECT is(
 
 -- =========================================================
 -- 20) I prelievi: la copia della regola e' ritirata, e il building block
---   parla prima della regola del kit (nome minore nella stessa fascia)
+--   (a05, lo stato della bolla) parla prima della regola del kit (a10, valore).
+--   Il guard del kit si trova per funzione, non per nome.
 -- =========================================================
 SELECT is(
     concat_ws(' | ',
@@ -432,8 +437,9 @@ SELECT is(
            FROM pg_trigger t
           WHERE t.tgrelid = 'vendite.ddt_righe_prelievi'::regclass
             AND NOT t.tgisinternal
-            AND t.tgname LIKE 'trg_ddt_righe_prelievi_a05_%')),
-    't | trg_ddt_righe_prelievi_a05_doc_bozza_ins_upd_dlt < trg_ddt_righe_prelievi_a05_guard_ins_upd_dlt',
+            AND (t.tgname LIKE 'trg_ddt_righe_prelievi_a05_%'
+                 OR t.tgfoid = 'vendite.trgfn_ddt_righe_prelievi_guard()'::regprocedure))),
+    't | trg_ddt_righe_prelievi_a05_doc_bozza_ins_upd_dlt < trg_ddt_righe_prelievi_a10_guard_kit_ins_upd',
     '20) prelievi: il guard non dice piu'' lo stato della bolla; lo dice il building block, che parla prima'
 );
 

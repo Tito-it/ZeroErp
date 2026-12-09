@@ -5,7 +5,8 @@
 
 import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { generaCF, validaCFPIVA } from '../api/anagrafiche'
+import { useFonteLetture } from '../composables/fonteLetture'
+import { extractApiError } from '../../core/utils/apiError'
 import { toDateString, displayDate } from '../../core/utils/date'
 import { capitalizeWords, capitalizeFirst, blockNonAlphanumeric } from '../../core/utils/string'
 import InputText from 'primevue/inputtext'
@@ -17,6 +18,7 @@ import { DATE_FORMAT, MANAGE_ICONS } from '../../core/constants'
 import ComuneAutocomplete from './ComuneAutocomplete.vue'
 import InputMaiuscolo from '../../core/components/InputMaiuscolo.vue'
 import { naturaSpenta, primoMotivoBloccante, fraseMotivo } from '../composables/cambioNatura'
+import * as vocabolari from '../utils/vocabolariAnagrafici'
 
 const { t, te } = useI18n()
 
@@ -51,18 +53,20 @@ const props = defineProps({
   // cablata. [] = popolato vuoto (edit con CF/PIVA mancanti) → niente
   // bloccato.
   nonEditableFields: { type: Array, default: null },
+  // Gli stati (`useLookup` di `lookupStati`): lo stato dell'identificativo
+  // fiscale. `null` = il campo non si mostra.
+  statiLookup: { type: Object, default: null },
+  // La frase del perche' CF, P.IVA e stato sono spenti (la terna
+  // `can_correggere_id_fiscale_*` del dettaglio, composta dal padre). Vuota =
+  // nessun motivo da dire.
+  motivoIdFiscale: { type: String, default: '' },
   isEdit: { type: Boolean, default: false },
   disabled: { type: Boolean, default: false },
   comuneNascitaItem: { type: Object, default: null }
 })
 
-// `X`: il sesso serve ma non si puo' stabilire (dati storici, CF estero o non
-// riconoscibile). Lo si sceglie esplicitamente; il vuoto vuol dire «non serve».
-const sessoOptions = [
-  { label: t('common.sesso_m'), value: 'M' },
-  { label: t('common.sesso_f'), value: 'F' },
-  { label: t('common.sesso_x'), value: 'X' }
-]
+// La terna (e il perche' di `X`) sta nel BB `vocabolariAnagrafici`.
+const sessoOptions = vocabolari.sessoOptions(t)
 
 // CF/PIVA bloccati: lo dice SOLO il backend, via non_editable_fields (Fase 6 B4).
 // `null` = nessun dettaglio letto (creazione): niente bloccato.
@@ -72,6 +76,11 @@ const sessoOptions = [
 //    sua. In modifica il drawer passa sempre la lista del dettaglio.
 const cfDisabled = computed(() => !!props.nonEditableFields?.includes('codice_fiscale'))
 const pivaDisabled = computed(() => !!props.nonEditableFields?.includes('partita_iva'))
+const statoDisabled = computed(() => !!props.nonEditableFields?.includes('stato_id'))
+// Il motivo si dice una volta sola, sotto i tre campi, quando ne spegne almeno
+// uno: un campo vuoto si riempie anche a finestra chiusa.
+const mostraMotivoIdFiscale = computed(() =>
+  !!props.motivoIdFiscale && (cfDisabled.value || pivaDisabled.value || statoDisabled.value))
 
 // Tipo soggetto filtrato: per ids ammessi (resolver, in creazione) o dalle
 // nature proponibili (modifica, dal DB).
@@ -112,10 +121,18 @@ const tipiSoggettoFiltrati = computed(() => {
   }
 })
 
+// Genera CF e valida CF/P.IVA dalla fonte di chi ospita il form (BB
+// `fonteLetture`). ⛔ La pagina anonima dell'iscrizione non li ha: la
+// validazione avvisa dei duplicati, e direbbe a un anonimo chi e' gia' cliente
+// (Tid, 2026-12-08). Senza, il pulsante non c'e' e il referto non si chiede:
+// gli errori arrivano dal DB all'invio, col campo (`campiErrati`).
+const fonte = useFonteLetture()
+
 // === Genera CF ===
 const cfLoading = ref(false)
 const canGeneraCF = computed(() =>
-  props.isPF
+  !!fonte.generaCF
+  && props.isPF
   && form.value.cognome?.trim()
   && form.value.nome?.trim()
   // Il CF codifica solo M e F: con X (o vuoto) non si calcola.
@@ -129,7 +146,7 @@ async function onGeneraCF() {
   if (!canGeneraCF.value) return
   cfLoading.value = true
   try {
-    const res = await generaCF({
+    const res = await fonte.generaCF({
       cognome: form.value.cognome.trim(),
       nome: form.value.nome.trim(),
       sesso: form.value.sesso,
@@ -138,8 +155,12 @@ async function onGeneraCF() {
     })
     form.value.codice_fiscale = res.data.data.codice_fiscale
     onValidaCF()
-  } catch {
-    cfMessages.value = [{ severity: 'error', text: 'Errore generazione codice fiscale.' }]
+  } catch (err) {
+    // Il calcolo lo rifiuta il DB con la sua frase (`E_CF_CALCOLO_*`): il
+    // comune senza il codice dice di scriverlo a mano, e non si perde.
+    cfMessages.value = [{
+      severity: 'error', text: extractApiError(err, t('anagrafiche.soggetti.genera_cf_errore')),
+    }]
   } finally {
     cfLoading.value = false
   }
@@ -164,10 +185,15 @@ const cfHaErrore = computed(() => cfMessages.value.some(m => m.severity === 'err
 
 async function onValidaCF() {
   const cf = (form.value.codice_fiscale || '').trim()
-  if (cf.length < 16) { cfMessages.value = []; return }
+  if (!fonte.validaCFPIVA || cf.length < 16) { cfMessages.value = []; return }
   try {
-    const res = await validaCFPIVA({
+    // Cognome e nome servono: la coerenza la giudica il DB
+    // (`script.fn_check_codice_fiscale_coerente`), che confronta anche le
+    // prime sei lettere del codice.
+    const res = await fonte.validaCFPIVA({
       codice_fiscale: cf,
+      cognome: form.value.cognome?.trim() || null,
+      nome: form.value.nome?.trim() || null,
       sesso: form.value.sesso || null,
       data_nascita: toDateString(form.value.data_nascita),
       comune_nascita_id: form.value.comune_nascita_id || null,
@@ -184,9 +210,9 @@ async function onValidaCF() {
 
 async function onValidaPIVA() {
   const piva = (form.value.partita_iva || '').trim()
-  if (piva.length < 11) { pivaMessages.value = []; return }
+  if (!fonte.validaCFPIVA || piva.length < 11) { pivaMessages.value = []; return }
   try {
-    const res = await validaCFPIVA({ partita_iva: piva })
+    const res = await fonte.validaCFPIVA({ partita_iva: piva })
     const data = res.data.data
     pivaMessages.value = data.warnings
       .filter(w => w.field === 'partita_iva')
@@ -280,7 +306,7 @@ async function onValidaPIVA() {
             @blur="onValidaCF"
             @keypress="blockNonAlphanumeric" />
           <Button
-            v-if="isPF && !cfDisabled"
+            v-if="fonte.generaCF && isPF && !cfDisabled"
             :icon="MANAGE_ICONS.GENERA"
             :loading="cfLoading"
             :disabled="!canGeneraCF"
@@ -307,6 +333,24 @@ async function onValidaPIVA() {
         </Message>
       </div>
     </div>
+
+    <div v-if="statiLookup" class="form-grid-2col">
+      <div class="form-field">
+        <label>{{ t('anagrafiche.soggetti.stato_id_fiscale') }}</label>
+        <Select
+          v-model="form.stato_id"
+          :options="statiLookup.items.value"
+          :loading="statiLookup.loading.value"
+          option-label="descrizione"
+          option-value="id"
+          :placeholder="t('geo.select_stato')"
+          :disabled="disabled || statoDisabled"
+          :invalid="campiErrati.includes('stato_id')"
+          filter
+        />
+      </div>
+    </div>
+    <small v-if="mostraMotivoIdFiscale" class="app-field-hint">{{ motivoIdFiscale }}</small>
   </div>
 </template>
 

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_ordini_righe_dettaglio`
 
-> **Ultimo aggiornamento**: 3 novembre 2026
+> **Ultimo aggiornamento**: 9 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -45,7 +45,7 @@ vista, e il repository la legge.
 | `e_onere` | la riga è un **onere** (addebito, non merce): `NOT script.fn_natura_e_merce` sulla natura congelata della riga. Lo legge il BE per la stampa (oneri **dopo** gli articoli) e la maschera; la regola non si ricostruisce fuori dal DB (dal 2026-11-03) |
 | `causale_onere_id` | la causale dell'onere, letta dall'articolo; `NULL` sulla merce (dal 2026-11-03) |
 | `is_composito_caso_a` | la riga ha componenti attivi: il FE mostra la freccia di espansione |
-| `data_consegna_confermata_blocco` | perché la data confermata della riga **non** si cambia ora: `STATO_NON_AMMETTE` (lo stato dell'ordine) o `RIGA_SPEDITA` (la riga è già partita con un DDT, anche in parte). `NULL` = si cambia. Dalla stessa check del guard, `script.fn_check_ordine_riga_data_consegna_confermata` (dal 2026-10-11, `20261012-07`) |
+| `data_consegna_confermata_blocco` | perché la data confermata della riga **non** si cambia ora: `RIGA_ONERE` (la riga è un onere), `COLONNA_FERMA` (la data è nel lock vivo della tabella, ferma su ogni riga), `RIGA_FERMA` (una regola condizionale ferma la data su questa riga), `STATO_NON_AMMETTE` (lo stato dell'ordine) o `RIGA_SPEDITA` (la riga è già partita con un DDT, anche in parte). `NULL` = si cambia. Dalla stessa check del guard, `script.fn_check_ordine_riga_data_consegna_confermata` (dal 2026-10-11, `20261012-07`) |
 
 ⚠️ Un `factor_to_base` a zero dà evaso e residuo **NULL**, non una divisione per
 zero. Sulla **riga-onere** evaso e residuo sono **NULL**: l'onere non si evade
@@ -65,9 +65,31 @@ coda: `CREATE OR REPLACE VIEW` non sposta le colonne che ci sono.
 
 ### Sezione del documento (rev 2026-11-03)
 
-Dal `20261103-51`, in coda `sezione_documento` (1 articoli, 2 oneri, da `e_onere`). L'ordine del
+Dal `20261103-51`, in coda `sezione_documento` (1 articoli, 2 oneri). L'ordine del
 documento è `sezione_documento, riga_nr`: gli oneri dopo gli articoli, a video e in stampa, come
 sulla fattura (`vw_fattura_righe_lista`).
+
+### La sezione e le frecce (2026-12-09)
+
+`sezione_documento` viene da [script.fn_riga_sezione_documento](/dbzero/script/funzioni/fn_riga_sezione_documento),
+la sede unica della regola per preventivo, ordine, bolla e fattura: la riga è un onere quando il suo
+articolo è un articolo-onere. Prima la vista la ricavava da `e_onere`, cioè dalla natura «non merce», che
+manda fra gli oneri anche un servizio che onere non è. `e_onere` resta com'era.
+
+In coda quattro colonne:
+
+| Colonna | Che cosa |
+| --- | --- |
+| `sale_blocco_reason`, `sale_blocco_reason_key` | perché la freccia «su» è spenta: `GIA_IN_CIMA`, la riga è la prima della sua sezione. `NULL` = accesa |
+| `scende_blocco_reason`, `scende_blocco_reason_key` | perché la freccia «giù» è spenta: `GIA_IN_FONDO`, la riga è l'ultima della sua sezione. `NULL` = accesa |
+
+I motivi vengono da [script.fn_check_documento_riga_scambiabile](/dbzero/script/funzioni/fn_check_documento_riga_scambiabile),
+la stessa check che il verbo [vendite.fn_documento_riga_scambia](/dbzero/vendite/funzioni/fn_documento_riga_scambia)
+chiama e solleva: la freccia spenta e l'errore non possono dire cose diverse. Le due azioni sono iscritte nel
+registro [config.azioni_riga](/dbzero/config/tabelle/azioni_riga). La vicina si cerca fra tutte le righe, attive o
+no, e i buchi della numerazione non contano. Il «solo in bozza» non è un motivo di queste colonne: lo dice la
+capability del documento.
+
 
 ### L'onere è già passato in una bolla? (rev 2026-11-03)
 

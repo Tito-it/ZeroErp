@@ -1,0 +1,269 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_check_ordine_data_consegna_confermata: IL LUCCHETTO HA UN MOTIVO SUO, E SI CHIEDE SULLA RIGA
+#   Brief: brief-db-immutabilita-parla-per-prima §10.14.3, Q-IM-3B-1 (a) (Tid,
+#   2026-12-06); §10.15.
+#
+#   Due difetti dello stesso punto.
+#   1. Il motivo. La check rispondeva «lo stato non lo ammette»
+#      (STATO_NON_AMMETTE, E_RIGA_DOC_NON_BOZZA) ogni volta che
+#      script.fn_doc_colonna_modificabile diceva no, anche quando la data la ferma
+#      il lucchetto di colonna (il lock vivo di vendite.ordini_righe o una regola
+#      condizionale di dbops.lock_columns_conditional): lo stato non c'entra. Ora
+#      il lucchetto si chiede PRIMA, con dbops.fn_lucchetto_colonne, e da' il
+#      motivo COLONNA_FERMA (E_COLONNA_NON_MODIFICABILE, il codice generico della
+#      colonna congelata, CONFLITTO_STATO). Primo perche' vale in ogni stato.
+#      Dopo, fn_doc_colonna_modificabile dice no solo per il montaggio: il motivo
+#      dello stato resta vero.
+#   2. La riga. Dal 20261206-52 la check chiedeva senza riga (p_id NULL), e senza
+#      riga una regola condizionale accesa conta come ferma (D-IM-11-c (a)). La
+#      check per riga (script.fn_check_ordine_riga_data_consegna_confermata) la
+#      chiama per lo stato, e il guard
+#      vendite.trgfn_ordini_righe_guard_data_consegna_spedita ne solleva il primo
+#      motivo: una regola accesa per UNA riga avrebbe fermato la data su ogni riga
+#      di ogni ordine, bozza compresa. Ora la check riceve la riga in coda,
+#      p_ordine_riga_id, e la passa al lucchetto e al montaggio; il 20261207-02 la
+#      fa passare alla check per riga. Oggi nessuna regola condizionale sta su
+#      vendite.ordini_righe (fatto datato, 2026-12-06).
+#
+#   Firma: + p_ordine_riga_id IN CODA, DEFAULT NULL (linee-guida-sql §5f): NULL e'
+#   la domanda sull'ordine intero, quella di prima e quella della capability
+#   (script.fn_available_actions_ordine non cambia). La riga e' una riga di
+#   p_ordine_id: lo garantisce il chiamante (la check per riga la legge dalla
+#   riga stessa). Un id di riga non valido (<= 0) e' E_PARAMETRO_INVALIDO, come
+#   l'ordine.
+#   Firma cambiata = DROP + CREATE (§5f): COMMENT e GRANT si ripetono, EXECUTE a
+#   PUBLIC resta il default. Nessun dipendente in pg_depend (i due chiamanti sono
+#   plpgsql). Fra questo changeSet e il -02 la check per riga chiama la firma
+#   nuova col default: la risposta e' quella di oggi, piu' il motivo nuovo.
+#   STABLE, INVOKER, nessun SET, come prima.
+#   Corpo dal 20261206-52 (verificato uguale al vivo di dbdev, 2026-12-06), con le
+#   sole modifiche dichiarate. La colonna si nomina una volta (c_colonna,
+#   ancorata a pg_attribute.attname). Il COMMENT si riscrive al presente (§5d):
+#   la storia sta qui e nella pagina manual.
+#
+#   Chi riceve il motivo nuovo: la capability (can_edit_data_consegna_confermata
+#   _reason = COLONNA_FERMA, la reason_key nuova
+#   vendite.ordini.data_consegna_confermata_reason.colonna_ferma, richiesta al FE
+#   nel brief §10.15), la check per riga, il guard (solleva
+#   E_COLONNA_NON_MODIFICABILE, gia' a catalogo e nelle policy del BE), la vista
+#   vendite.vw_ordini_righe_dettaglio (data_consegna_confermata_blocco), l'utility
+#   delle date in blocco del BE (richiesta nel brief).
+#
+# Ritorno indietro: DROP della firma nuova, il corpo e il COMMENT vivi di prima,
+#   GRANT all'app.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261207-01-update-fn-check-ordine-data-consegna-confermata-lucchetto-della-riga-mctit.yaml
+
+  - changeSet:
+      id: 20261207-01-update-fn-check-ordine-data-consegna-confermata-lucchetto-della-riga
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_check_ordine_data_consegna_confermata(bigint, bigint): + p_ordine_riga_id in coda (DEFAULT NULL,
+        l'ordine intero); il lucchetto di colonna si chiede prima e sulla riga, col motivo COLONNA_FERMA.
+        brief-db-immutabilita-parla-per-prima §10.15 (Q-IM-3B-1 (a)).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_check_ordine_data_consegna_confermata(vendite.ordini.id%TYPE);
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_check_ordine_data_consegna_confermata(
+                  p_ordine_id      vendite.ordini.id%TYPE,
+                  p_ordine_riga_id vendite.ordini_righe.id%TYPE DEFAULT NULL)
+              RETURNS jsonb
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY INVOKER
+              AS $function$
+
+              DECLARE
+                c_colonna    CONSTANT pg_catalog.pg_attribute.attname%TYPE := 'data_consegna_confermata';
+                v_stato      config.stati_doc_ordini.codice_interno%TYPE;
+                -- La frase del lock (script.fn_get_stato_testata_documento):
+                -- composta, nessuna colonna di cui sia il riflesso.
+                v_etichetta  text;
+              BEGIN
+                -- =========================================================
+                -- Scopo:
+                --   La promessa di consegna (data_consegna_confermata) si
+                --   cambia ora, da sola? Sulle righe di quest'ordine
+                --   (p_ordine_riga_id NULL) o su una sua riga. Funzione PURA
+                --   (fn_check_*): [] se si', un motivo se no, NULL se l'ordine
+                --   non si vede. La regola non sta qui: sta nel lucchetto di
+                --   colonna (dbops.fn_lucchetto_colonne) e nel montaggio del
+                --   lock delle righe (script.fn_doc_colonna_modificabile).
+                --   Senza la riga una regola condizionale accesa sulla data la
+                --   conta come ferma.
+                --   Consumatori: script.fn_available_actions_ordine
+                --   (can_edit_data_consegna_confermata, l'ordine intero) e
+                --   script.fn_check_ordine_riga_data_consegna_confermata (la
+                --   riga, per il guard e per la vista).
+                -- =========================================================
+                IF p_ordine_id IS NULL OR p_ordine_id <= 0 THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'script', 'fn_check_ordine_data_consegna_confermata', 'E_PARAMETRO_INVALIDO',
+                    jsonb_build_object('parametro', 'ordine_id', 'valore', p_ordine_id),
+                    NULL::uuid, 'l''ordine e'' obbligatorio');
+                END IF;
+
+                IF p_ordine_riga_id IS NOT NULL AND p_ordine_riga_id <= 0 THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'script', 'fn_check_ordine_data_consegna_confermata', 'E_PARAMETRO_INVALIDO',
+                    jsonb_build_object('parametro', 'ordine_riga_id', 'valore', p_ordine_riga_id),
+                    NULL::uuid, 'la riga, se data, e'' un id maggiore di zero');
+                END IF;
+
+                -- Lo stato, sotto la RLS di chi chiede: un ordine che non
+                -- vede non ha risposta.
+                SELECT sdo.codice_interno
+                  INTO v_stato
+                  FROM vendite.ordini o
+                  JOIN config.stati_doc_ordini sdo ON sdo.id = o.stato_doc_ordine_id
+                 WHERE o.id = p_ordine_id;
+
+                IF NOT FOUND THEN
+                  RETURN NULL;
+                END IF;
+
+                -- 1. Il lucchetto di colonna, prima dello stato: vale in ogni
+                --    stato. Sulla riga se c'e'; senza, una regola condizionale
+                --    accesa conta come ferma.
+                IF c_colonna::text = ANY (dbops.fn_lucchetto_colonne('vendite.ordini_righe'::regclass,
+                                                                     p_ordine_riga_id::text)) THEN
+                  RETURN jsonb_build_array(jsonb_build_object(
+                    'codice',     'E_COLONNA_NON_MODIFICABILE',
+                    'reason',     'COLONNA_FERMA',
+                    'reason_key', 'vendite.ordini.data_consegna_confermata_reason.colonna_ferma',
+                    'dettaglio',  jsonb_build_object('colonna', c_colonna, 'ordine_riga_id', p_ordine_riga_id),
+                    'valori',     jsonb_build_array(c_colonna)));
+                END IF;
+
+                -- 2. Lo stato: lo dice il montaggio del lock delle righe (il
+                --    lucchetto, gia' chiesto, qui risponde si').
+                IF script.fn_doc_colonna_modificabile('vendite.ordini_righe'::regclass,
+                                                      c_colonna,
+                                                      v_stato,
+                                                      p_ordine_riga_id::text) THEN
+                  RETURN jsonb_build_array();
+                END IF;
+
+                -- La frase del rifiuto, la stessa del lock.
+                SELECT t.etichetta
+                  INTO v_etichetta
+                  FROM script.fn_get_stato_testata_documento('ORDINE_VENDITA', p_ordine_id) AS t;
+
+                RETURN jsonb_build_array(jsonb_build_object(
+                  'codice',     'E_RIGA_DOC_NON_BOZZA',
+                  'reason',     'STATO_NON_AMMETTE',
+                  'reason_key', 'vendite.ordini.data_consegna_confermata_reason.stato_non_ammette',
+                  'dettaglio',  jsonb_build_object('stato', v_stato),
+                  'valori',     jsonb_build_array(v_etichetta, v_stato, 'modificare')));
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_check_ordine_data_consegna_confermata(vendite.ordini.id%TYPE, vendite.ordini_righe.id%TYPE) IS
+                'Check: la promessa di consegna (data_consegna_confermata) si cambia ora, da sola? Sulle righe dell''ordine p_ordine_id (p_ordine_riga_id NULL) o sulla sua riga p_ordine_riga_id. Funzione pura. NULL: ordine assente o non visibile (RLS). []: la data si cambia (anche in DRAFT: che in bozza il verbo giusto sia la modifica della riga lo decide la capability). Altrimenti un motivo, nell''ordine: 1) COLONNA_FERMA, la data e'' nel lucchetto di colonna di vendite.ordini_righe (dbops.fn_lucchetto_colonne: il lock vivo e le regole condizionali accese che valgono per la riga; senza riga una regola accesa conta come ferma), in ogni stato: codice E_COLONNA_NON_MODIFICABILE, reason_key vendite.ordini.data_consegna_confermata_reason.colonna_ferma, dettaglio {colonna, ordine_riga_id}, valori il nome della colonna; 2) STATO_NON_AMMETTE, il montaggio del lock delle righe non ammette la data in questo stato (script.fn_doc_colonna_modificabile; gli stati stanno negli argomenti del lock): codice E_RIGA_DOC_NON_BOZZA, reason_key vendite.ordini.data_consegna_confermata_reason.stato_non_ammette, dettaglio {stato}, valori etichetta, stato, verbo. La riga e'' una riga dell''ordine: lo garantisce il chiamante. Consumatori: script.fn_available_actions_ordine (can_edit_data_consegna_confermata, l''ordine intero) e script.fn_check_ordine_riga_data_consegna_confermata (la riga: il guard vendite.trgfn_ordini_righe_guard_data_consegna_spedita e la vista vendite.vw_ordini_righe_dettaglio).';
+
+              GRANT EXECUTE ON FUNCTION script.fn_check_ordine_data_consegna_confermata(vendite.ordini.id%TYPE, vendite.ordini_righe.id%TYPE) TO zeroerp_app;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_check_ordine_data_consegna_confermata(vendite.ordini.id%TYPE, vendite.ordini_righe.id%TYPE);
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_check_ordine_data_consegna_confermata(
+                  p_ordine_id vendite.ordini.id%TYPE)
+              RETURNS jsonb
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY INVOKER
+              AS $function$
+
+              DECLARE
+                v_stato      config.stati_doc_ordini.codice_interno%TYPE;
+                -- La frase del lock (script.fn_get_stato_testata_documento):
+                -- composta, nessuna colonna di cui sia il riflesso.
+                v_etichetta  text;
+              BEGIN
+                -- =========================================================
+                -- Scopo:
+                --   La promessa di consegna (data_consegna_confermata) delle
+                --   righe di quest'ordine si cambia ora, da sola? Funzione
+                --   PURA (fn_check_*): [] se si', un motivo se no, NULL se
+                --   l'ordine non si vede. La regola non sta qui: sta nel
+                --   montaggio del lock delle righe e nel lucchetto di colonna,
+                --   letti da script.fn_doc_colonna_modificabile. La domanda e'
+                --   su tutte le righe dell'ordine, non su una: p_id NULL, e una
+                --   regola condizionale attiva sulla data la conta come ferma.
+                --   Consumatore: script.fn_available_actions_ordine
+                --   (can_edit_data_consegna_confermata).
+                -- =========================================================
+                IF p_ordine_id IS NULL OR p_ordine_id <= 0 THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'script', 'fn_check_ordine_data_consegna_confermata', 'E_PARAMETRO_INVALIDO',
+                    jsonb_build_object('parametro', 'ordine_id', 'valore', p_ordine_id),
+                    NULL::uuid, 'l''ordine e'' obbligatorio');
+                END IF;
+
+                -- Lo stato, sotto la RLS di chi chiede: un ordine che non
+                -- vede non ha risposta.
+                SELECT sdo.codice_interno
+                  INTO v_stato
+                  FROM vendite.ordini o
+                  JOIN config.stati_doc_ordini sdo ON sdo.id = o.stato_doc_ordine_id
+                 WHERE o.id = p_ordine_id;
+
+                IF NOT FOUND THEN
+                  RETURN NULL;
+                END IF;
+
+                -- La sola data, in questo stato e senza una riga: lo dicono il
+                -- montaggio del lock e il lucchetto di colonna.
+                IF script.fn_doc_colonna_modificabile('vendite.ordini_righe'::regclass,
+                                                      'data_consegna_confermata',
+                                                      v_stato,
+                                                      NULL) THEN
+                  RETURN jsonb_build_array();
+                END IF;
+
+                -- La frase del rifiuto, la stessa del lock.
+                SELECT t.etichetta
+                  INTO v_etichetta
+                  FROM script.fn_get_stato_testata_documento('ORDINE_VENDITA', p_ordine_id) AS t;
+
+                RETURN jsonb_build_array(jsonb_build_object(
+                  'codice',     'E_RIGA_DOC_NON_BOZZA',
+                  'reason',     'STATO_NON_AMMETTE',
+                  'reason_key', 'vendite.ordini.data_consegna_confermata_reason.stato_non_ammette',
+                  'dettaglio',  jsonb_build_object('stato', v_stato),
+                  'valori',     jsonb_build_array(v_etichetta, v_stato, 'modificare')));
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_check_ordine_data_consegna_confermata(vendite.ordini.id%TYPE) IS
+                'Check (2026-10-10, brief-db-testata-dopo-emissione fase 1, R-1): la promessa di consegna (data_consegna_confermata) delle righe di quest''ordine si cambia ora, da sola? Funzione pura. NULL: ordine assente o non visibile (RLS). []: il lock delle righe la lascia cambiare (anche in DRAFT: che in bozza il verbo giusto sia la modifica della riga lo decide la capability). Un motivo quando lo stato non lo ammette: codice E_RIGA_DOC_NON_BOZZA (quello che il lock solleva), reason STATO_NON_AMMETTE, reason_key vendite.ordini.data_consegna_confermata_reason.stato_non_ammette, dettaglio {stato}, valori etichetta, stato, verbo. La regola non e'' scritta qui: gli stati ammessi stanno negli argomenti del lock di vendite.ordini_righe (oggi CONFERMATO e PARZIALMENTE_EVASO, 20261008-90) e si leggono con script.fn_doc_colonna_modificabile, che decide con la funzione del trigger. Consumatore: script.fn_available_actions_ordine (can_edit_data_consegna_confermata). ⭐ rev 2026-10-19 (20261019-57, brief-db-grammatica-unica-documenti lotto 2a, G-1 di Tid): la grammatica delle testate passa ai codici delle sorgenti (DDT -> DDT_VENDITA, ORDINE -> ORDINE_VENDITA, OFFERTA -> OFFERTA_COMMERCIALE, RESO -> RESO_VENDITA, EMAIL_BOZZA -> EMAIL; PREVENTIVO, CONTRATTO, COMMESSA, FATTURA invariati); dove sopra si legge un codice corto come selettore, oggi vale il codice della sorgente.';
+
+              GRANT EXECUTE ON FUNCTION script.fn_check_ordine_data_consegna_confermata(vendite.ordini.id%TYPE) TO zeroerp_app;

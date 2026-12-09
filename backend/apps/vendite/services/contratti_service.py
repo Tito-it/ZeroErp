@@ -291,7 +291,8 @@ UPDATE_KEYS_CONTRATTO: frozenset[str] = UPDATE_KEYS_TESTATA | {"utility"}
 # Quali colonne della testata si cambiano in quale stato lo dice il DB,
 # colonna per colonna: il lock `vendite.trgfn_doc_testata_lock_fuori_bozza`
 # (DRAFT tutto; ATTIVO `valido_al`, i riferimenti dell'atto e `meta`; CESSATO e
-# ANNULLATO niente). Fino al 2026-10-10 qui c'era la tabella per stato
+# ANNULLATO niente); quelle ferme in ogni stato (`numero`, `utility_id`,
+# `emittente_fiscale_id`) il lucchetto di colonna, dal 2026-12-06. Fino al 2026-10-10 qui c'era la tabella per stato
 # `_CONTRATTO_PATCH_ALLOWED_BY_STATE`, la seconda copia di quella regola
 # (brief-db-testata-dopo-emissione, D-0 e R-BE-2): il 409 del lock passa com'e'.
 

@@ -441,7 +441,9 @@ class PromoArticoliService:
     #        valido_al e' ridondante: valido_al >= valido_dal (guard comune
     #        delle date a DB) + valido_dal > today implica valido_al > today
     #        per costruzione. Coerente con la decisione DB nel trigger
-    #        trgfn_promo_articoli_guard_data_driven.
+    #        trgfn_promo_articoli_guard_data_driven (le date nel passato;
+    #        i campi fermi di una promo iniziata o scaduta li dice prima
+    #        trgfn_promo_articoli_guard_campi_fermi).
     def _assert_create_non_retroattiva(self, data: dict[str, Any]) -> None:
         today = oggi_aziendale()
         ErrorManager.require(

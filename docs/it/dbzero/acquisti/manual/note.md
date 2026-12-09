@@ -15,7 +15,7 @@
 
 ### Il tipo della nota (`target_tipo`)
 
-> Ultima revisione: 2026-10-25 (brief-db-grammatica-unica-documenti, lotto 3).
+> Ultima revisione: 2026-12-08 (il flag `in_stampa`).
 
 `target_tipo` nomina la cosa a cui la nota è ancorata col **codice di `config.tipi_entita`**, che per un
 documento è il `codice_interno` della sua sorgente. È `varchar(50)` e ha la **FK** `fk_acq_note_target_tipo` verso
@@ -46,7 +46,7 @@ della grammatica lo stesso nome per due documenti diversi non c'è più.
 * **Ordinamento**: `seq ≥ 0` (default 10) per controllare l’ordine di resa all’interno della stessa area di ancoraggio/posizione.
 * **Contenuti**: `testo` (plain) e/o `testo_md` (Markdown); `stile` per resa (es. NORMALE, AVVISO…).
 * **Localizzazione**: `lingua` (char(5), es. `it-IT`).
-* **Visibilità**: `visibile` e `solo_stampa`.
+* **Stampa**: `in_stampa` (default `true`) dice se la nota esce nella stampa del documento; a video una nota si vede sempre. Fino al 2026-12-08 i flag erano due, `visibile` e `solo_stampa`.
 * **Meta**: JSONB estendibile.
 
 Indici globali utili:

@@ -7,6 +7,7 @@
 //    passa da una factory perche' lo store e' anche righe, emissione
 //    e cambio stato: la lista e' una parte.
 import { defineStore } from 'pinia'
+import { storeDellaScheda } from '../../core/stores/storeDellaScheda'
 import { defaultFiltroDataDaString } from '../../core/utils/date'
 import {
   listContratti, getContratto, createContratto, updateContratto, cambiaStatoContratto,
@@ -20,7 +21,12 @@ import { avvisaDopoAzione } from '../_shared/annullo/avvisoDocumentiCollegati'
 
 const defaultDataDa = defaultFiltroDataDaString()
 
-export const useContrattiStore = defineStore('vendite-contratti', () => {
+// ⭐ UNO STORE PER SCHEDA (2026-12-08, giro 5 di
+//    brief-fe-content-tab-piu-schede-stessa-pagina): due schede della pagina
+//    hanno due liste coi loro filtri. La vista lo chiama `{ diCasa: true }`
+//    (gli ultimi filtri della pagina, D8). ⛔ Fuori da un setup da' errore:
+//    v. `storeDellaScheda`.
+export const useContrattiStore = storeDellaScheda('vendite-contratti', (id) => defineStore(id, () => {
   const { emitDataChanged } = useTabEvents()
 
   // Parte piena: questa lista si e' sempre caricata anche senza filtri (il
@@ -117,4 +123,4 @@ export const useContrattiStore = defineStore('vendite-contratti', () => {
   // Reset automatico al logout (autoResetPlugin): items + filters dell'utente
   // non devono persistere per l'eventuale utente successivo sullo stesso browser.
   userScoped: true,
-})
+}))

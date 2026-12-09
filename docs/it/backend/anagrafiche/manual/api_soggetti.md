@@ -40,6 +40,7 @@ Restituisce l'elenco paginato dei soggetti con ricerca full-text e filtro per ti
 |---|---|---|---|
 | `search` | string | No | Ricerca libera sulle colonne che il catalogo della lista `anagrafiche.soggetti` accende per l'operatore (le decide il catalogo, non il codice: `ricerca_full` nella configurazione della lista). Sotto 3 caratteri non filtra (nessun 400). Vale anche per l'export |
 | `tipo_soggetto_dettaglio_id` | int | No | Filtra per tipo soggetto (PF, SRL, SPA, ecc.) |
+| `da_verificare` | bool | No | `true` / `false`: i soggetti nati da un'iscrizione e ancora (o non più) da verificare. Assente = tutti. Anche ordinabile (`order_by=da_verificare`) e nell'export (dal 2026-12-08, R-B7-1 del brief-db-accessi-area-clienti) |
 | `limit` | int | No | Righe per pagina (default 25, max 200) |
 | `offset` | int | No | Offset per paginazione |
 | `order_by` | string | No | `codice`, `ragione_sociale_completa` (default), `id_fiscale_univoco_cf_piva`, `tipo_descrizione`, `data_insert`; fuori whitelist → **400** `E_VALIDATION_INPUT` (dal 2026-10-20) |
@@ -62,6 +63,7 @@ Restituisce l'elenco paginato dei soggetti con ricerca full-text e filtro per ti
         "cognome": "Rossi",
         "nome": "Mario",
         "ragione_sociale": null,
+        "da_verificare": false,
         "tipo_descrizione": "Privato",
         "tipo_soggetto_dettaglio_id": 1,
         "natura_soggetto": "PF",
@@ -109,8 +111,9 @@ i tipi indirizzo obbligatori non compilati, secondo la matrice indirizzi del tip
 | `ragione_sociale` | string | Si (PG) | Ragione sociale della persona giuridica |
 | `codice_fiscale` | string | Si (PF), facoltativo (PG) | Codice fiscale — validato per congruenza (PF) |
 | `partita_iva` | string | No | Partita IVA — anche per la ditta individuale (PF), dove la pretende il DB |
-| `stato_iso2` | string | No | Codice ISO2 dello stato (default: `IT`) |
+| `stato_iso2` | string | No | Codice ISO2 dello stato dell'identificativo fiscale. Assente o `null` = lo stato proposto dal DB (parametro `STATO_PROPOSTO_ISO2`); il form lo preseleziona a video dal lookup degli stati (`proposto`) |
 | `data_nascita` | string (ISO) | No | Data di nascita (PF), formato `YYYY-MM-DD` |
+| `comune_nascita_id` | int | No | Comune di nascita (PF); per chi è nato all'estero, il comune dello stato. Nella tabella è `comune_id`: un rifiuto del DB sul luogo torna su questa chiave (vedi «Regole trasversali») |
 | `sesso` | string | Secondo il tipo | `M`, `F` o `X` («serve, ma non si puo' stabilire»); vuoto = non indicato. **Nessun default**: quando serve lo dice `sesso_policy` del tipo (vedi sotto) |
 | `auto_clone` | bool | No | Clona indirizzo per tipi obbligatori mancanti (default: `true`) |
 | `contatto` | object | Si | Contatto principale (vedi sotto) |
@@ -264,6 +267,10 @@ scope emittente dell'operatore.
     "ragione_sociale_completa": "Rossi Mario",
     "codice_fiscale": "RSSMRA80A01H501Z",
     "partita_iva": null,
+    "stato_id": 1,
+    "stato_iso2": "IT",
+    "stato_descrizione": "Italia",
+    "da_verificare": false,
     "cognome": "Rossi",
     "nome": "Mario",
     "ragione_sociale": null,
@@ -306,13 +313,25 @@ scope emittente dell'operatore.
     "dati_societari": null,
     "conti_bancari": [],
     "titoli_iva": [],
-    "non_editable_fields": ["codice_fiscale"]
+    "non_editable_fields": ["codice_fiscale"],
+    "can_correggere_id_fiscale": true,
+    "can_correggere_id_fiscale_reason": null,
+    "can_correggere_id_fiscale_reason_key": null,
+    "can_correggere_id_fiscale_dettaglio": null,
+    "can_verifica_soggetto": true,
+    "can_verifica_soggetto_reason": null,
+    "can_verifica_soggetto_reason_key": null,
+    "can_verifica_soggetto_dettaglio": null
   },
   "meta": { "request_id": "..." }
 }
 ```
 
-Il dettaglio non porta `codice` ne' `stato_iso2`. `conti_bancari` ha la forma
+Il dettaglio non porta `codice`. Lo stato dell'identificativo fiscale c'è dal
+2026-12-08 (`stato_id`, `stato_iso2`, `stato_descrizione`: B8 di
+brief-db-accessi-area-clienti), come il segno `da_verificare` (anche nella lista
+di §1): il soggetto è nato da un'iscrizione dal portale e nessuno l'ha ancora
+verificato (§15); le sue fatture non si emettono. `conti_bancari` ha la forma
 dei legami soggetto-conto (`id`, `conto_bancario_id`, `uso`, `predefinito`,
 `valido_dal`, `valido_al`, `intestazione_dichiarata`, `verificato`, `bloccato` e i
 dati del conto); `titoli_iva` la forma della lista titoli IVA
@@ -324,7 +343,9 @@ dati del conto); `titoli_iva` la forma della lista titoli IVA
 | Campo | Tipo | Descrizione |
 | --- | --- | --- |
 | `tipi_modificabili_ids` | int[] | ID dei `tipi_soggetto_dettaglio` ammessi in edit per questo soggetto (stessa natura del corrente). Il frontend filtra la dropdown con questa lista invece di ricostruire la regola `natura_soggetto`. |
-| `non_editable_fields` | string[] | Lista dei campi anagrafici NON modificabili nello stato corrente (es. `["codice_fiscale", "partita_iva"]` se valorizzati). Il frontend deriva `cfDisabled`/`pivaDisabled` da questa lista. Vuoto = niente bloccato. |
+| `non_editable_fields` | string[] | Lista dei campi anagrafici NON modificabili nello stato corrente (es. `["codice_fiscale", "partita_iva", "stato_id"]`), dal DB (`dbops.fn_non_editable_fields`). Il frontend spegne CF, P.IVA e stato da questa lista. Vuoto = niente bloccato. |
+| `can_correggere_id_fiscale` (+ `_reason`, `_reason_key`, `_dettaglio`) | bool + terna | La finestra di correzione dell'identificativo fiscale (dal 2026-12-08): il primo motivo di `anagrafiche.fn_check_correzione_id_fiscale` (`E_SOGGETTO_ID_FISCALE_DOCUMENTO_FISCALE`, `_ALTRA_AZIENDA`, `_GERARCHIA_CONTI`). È la **frase** che il form mostra sotto i tre campi spenti; **quali** campi sono spenti lo dice `non_editable_fields` (un campo vuoto si riempie anche a finestra chiusa, e senza il livello `TUTTO` i campi sono spenti senza un motivo qui). |
+| `can_verifica_soggetto` (+ `_reason`, `_reason_key`, `_dettaglio`) | bool + terna | «Verifica» (§15, dal 2026-12-08): il primo motivo di `anagrafiche.fn_check_verifica_soggetto` (`E_SOGGETTO_VERIFICA_FUORI_AZIENDA`: l'azienda di chi agisce non ha un conto del soggetto). Il livello `TUTTO` sul cliente la check non lo giudica: lo applica il verbo, e il frontend nasconde il gesto senza. Ha senso solo con `da_verificare` vero. |
 
 > **Nota**: questi campi sono backend-driven per evitare drift della
 > regola di immutabilita'/mutabilita' tra layer. Estendibili senza
@@ -363,6 +384,7 @@ Aggiorna uno o piu' campi del soggetto. Invia solo i campi da modificare.
 | `ragione_sociale` | string | Ragione sociale (PG) |
 | `codice_fiscale` | string | Codice fiscale |
 | `partita_iva` | string | Partita IVA |
+| `stato_id` | int | Lo stato dell'identificativo fiscale (dal 2026-12-08). Si corregge con CF e P.IVA, nella stessa finestra; `null` → 400 `E_ANAG_VALIDAZIONE` (la colonna è NOT NULL) |
 | `sesso` | string | `M`, `F`, `X`; vuoto = `NULL`. Lo giudica il guard secondo `sesso_policy` (vedi la creazione) |
 | `data_nascita`, `comune_nascita_id` | string (ISO) / int | Dati di nascita (PF) |
 | `cliente_pa`, `split_payment` | string | `S` / `N` (minuscole e spazi normalizzati). Ammessi solo dove la natura lo dice (`cliente_pa_ammesso`, `split_payment_ammesso` del lookup dei tipi): altrimenti `E_CLIENTE_PA_NON_AMMESSO` / `E_SPLIT_PAYMENT_NON_AMMESSO` (400, `error.fields` = il flag) |
@@ -409,6 +431,9 @@ obbligatorio scoperto è rifiutato col codice del layer.
 | `E_DATI_SOCIETARI_CODICE_SDI_*`, `E_DATI_SOCIETARI_PEC_FATTURAZIONE_MANCANTE` | 400 | `codice_sdi` / `pec_fatturazione` |
 | `E_CLIENTE_PA_NON_AMMESSO` / `E_SPLIT_PAYMENT_NON_AMMESSO` | 400 | `cliente_pa` / `split_payment` |
 | `E_TIPO_SOGGETTO_CON_TITOLI_IVA_NON_AMMESSI` | 409 | — (chiudere prima il titolo in vigore) |
+| `E_SOGGETTO_ID_FISCALE_IMMUTABILE` | 409 | `codice_fiscale` / `partita_iva` / `stato_id`: valore già scritto, e chi agisce non può correggerlo (né `SUPER_ADMIN` né livello `TUTTO` dentro la finestra), oppure lo svuota |
+| `E_SOGGETTO_ID_FISCALE_DOCUMENTO_FISCALE` / `_GERARCHIA_CONTI` | 409 | La colonna: la finestra di correzione è chiusa, col suo motivo |
+| `E_SOGGETTO_ID_FISCALE_ALTRA_AZIENDA` | 403 | La colonna: il soggetto non è solo dell'azienda di chi agisce |
 
 ### Risposta (200)
 
@@ -1145,11 +1170,16 @@ Nessun parametro query, nessun corpo.
     "billing_account_codice": "BA-0000412",
     "utility_id": 1,
     "utility_codice": "EE",
-    "utility_descrizione": "Energia elettrica"
+    "utility_descrizione": "Energia elettrica",
+    "da_verificare": false
   },
   "meta": { "request_id": "..." }
 }
 ```
+
+`da_verificare` (dal 2026-12-08, B7 di brief-db-accessi-area-clienti): il soggetto nato da un'iscrizione
+che l'operatore non ha ancora verificato (§15). Lo porta anche la ricerca del lookup forniture; il FE ne fa
+un badge nella voce.
 
 I campi del billing account (`billing_account_*`, `utility_*`) sono valorizzati
 solo se l'istanza ha **un solo** BA; con piu' BA (piu' utility) restano `null`.
@@ -1168,9 +1198,16 @@ risponde come un id inesistente.
 
 ## 10. Validazione CF e P.IVA
 
-Verifica la congruenza del codice fiscale con i dati anagrafici e segnala
+Verifica che il codice fiscale corrisponda ai dati della persona e segnala
 eventuali duplicati nel sistema. Per la P.IVA, verifica solo i duplicati.
-Restituisce `errors` (bloccanti) e `warnings` (informativi).
+Restituisce `errors` (da correggere) e `warnings` (informativi): è un referto,
+risponde sempre 200.
+
+La coerenza la giudica il database, con la stessa regola del guard che rifiuta al
+salvataggio ([script.fn_check_codice_fiscale_coerente](/dbzero/script/funzioni/fn_check_codice_fiscale_coerente)):
+un `errors[]` per ogni parte che non torna. Si confronta solo il dato presente, e
+il sesso `X` non si confronta. Dal 2026-12-07; prima la diceva una copia Python
+che non confrontava cognome e nome.
 
 | | |
 |---|---|
@@ -1181,11 +1218,13 @@ Restituisce `errors` (bloccanti) e `warnings` (informativi).
 
 | Campo | Tipo | Obbligatorio | Descrizione |
 |---|---|---|---|
-| `codice_fiscale` | string | No | Codice fiscale da validare (16 caratteri per congruenza) |
+| `codice_fiscale` | string | No | Codice fiscale da validare (16 caratteri per la coerenza) |
 | `partita_iva` | string | No | Partita IVA da verificare per duplicati |
-| `sesso` | string | No | `M` o `F` — per congruenza CF |
-| `data_nascita` | string (ISO) | No | Data di nascita — per congruenza CF |
-| `comune_nascita_id` | int | No | ID comune di nascita — per congruenza CF (codice catastale) |
+| `cognome` | string | No | Cognome — per la coerenza (lettere 1-3) |
+| `nome` | string | No | Nome — per la coerenza (lettere 4-6) |
+| `sesso` | string | No | `M`, `F` o `X` — per la coerenza (`X` non si confronta) |
+| `data_nascita` | string (ISO) | No | Data di nascita — per la coerenza. Malformata: 400 `E_ANAG_VALIDAZIONE` sul campo |
+| `comune_nascita_id` | int | No | ID comune di nascita — per la coerenza (comune, o stato per chi è nato all'estero) |
 
 ### Risposta (200)
 
@@ -1195,7 +1234,9 @@ Restituisce `errors` (bloccanti) e `warnings` (informativi).
     "errors": [
       {
         "field": "codice_fiscale",
-        "message": "Il sesso nel CF non corrisponde al sesso indicato."
+        "campo": "sesso",
+        "codice": "E_CF_INCOERENTE_SESSO",
+        "message": "Il codice fiscale non corrisponde al sesso indicato."
       }
     ],
     "warnings": [
@@ -1216,6 +1257,8 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" \
   "https://host/api/v1/anagrafiche/soggetti/valida-cf-piva/" \
   -d '{
     "codice_fiscale": "RSSMRA80A01H501Z",
+    "cognome": "Rossi",
+    "nome": "Mario",
     "sesso": "M",
     "data_nascita": "1980-01-01",
     "comune_nascita_id": 1234
@@ -1226,8 +1269,13 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" \
 
 ## 11. Generazione codice fiscale
 
-Genera il codice fiscale italiano a partire dai dati anagrafici della persona fisica.
-Tutti i campi sono obbligatori.
+Il codice fiscale proposto dai dati della persona fisica («Genera CF»). Lo calcola il database,
+`script.fn_codice_fiscale_calcolato` (8-bis di brief-db-accessi-area-clienti §5.15.17, dal 2026-12-09): le stesse
+quattro parti e lo stesso carattere di controllo con cui `fn_check_codice_fiscale_coerente` confronta il codice
+coi dati, quindi il codice proposto è sempre coerente coi dati da cui nasce. Chi è nato all'estero riceve il
+codice dello stato (`Z…`). Il backend trasporta: forma dei campi qui, regole al DB. Rende il codice **base**:
+la variante omocodica la assegna l'Agenzia delle entrate e si scrive a mano, il duplicato lo dice la
+validazione (§10).
 
 | | |
 |---|---|
@@ -1236,20 +1284,36 @@ Tutti i campi sono obbligatori.
 
 ### Body (JSON)
 
-| Campo | Tipo | Obbligatorio | Descrizione |
-|---|---|---|---|
-| `cognome` | string | Si | Cognome |
-| `nome` | string | Si | Nome |
-| `data_nascita` | string (ISO) | Si | Data di nascita, formato `YYYY-MM-DD` |
-| `sesso` | string | Si | `M` o `F`. Con `X` il calcolo e' rifiutato (`E_ANAG_VALIDAZIONE`, campo `sesso`): il codice fiscale codifica solo M e F |
-| `comune_nascita_id` | int | Si | ID del comune di nascita (per ricavare il codice catastale) |
+| Campo | Tipo | Descrizione |
+|---|---|---|
+| `cognome` | string | Cognome, con almeno una lettera |
+| `nome` | string | Nome, con almeno una lettera |
+| `data_nascita` | string (ISO) | Data di nascita, `YYYY-MM-DD` (una data che non si legge: 400 `E_ANAG_VALIDAZIONE`) |
+| `sesso` | string | `M` o `F` (spazi e minuscole ammessi). Con `X` il giorno non si sa scrivere: rifiutato |
+| `comune_nascita_id` | int | Il comune di nascita; per chi è nato all'estero, il comune dello stato |
+
+Un valore della forma sbagliata (non una stringa, una data che non si legge, un id non intero) è un 400
+`E_ANAG_VALIDAZIONE` del backend, col campo. Un dato che manca o non va lo rifiuta la funzione, nell'ordine, col
+**campo** del corpo:
+
+| Codice | HTTP | Campo |
+|---|---|---|
+| `E_CF_CALCOLO_COGNOME_MANCANTE` | 400 | `cognome` |
+| `E_CF_CALCOLO_NOME_MANCANTE` | 400 | `nome` |
+| `E_CF_CALCOLO_SESSO_NON_VALIDO` | 400 | `sesso` |
+| `E_CF_CALCOLO_DATA_NASCITA_MANCANTE` | 400 | `data_nascita` |
+| `E_CF_CALCOLO_COMUNE_MANCANTE` | 400 | `comune_nascita_id` (assente, o non è un comune del catalogo) |
+| `E_CF_CALCOLO_LUOGO_SENZA_CODICE` | 501 (classe `NON_DISPONIBILE`) | `comune_nascita_id`: il catalogo non sa il codice del comune, e il codice si scrive a mano |
+
+⚠️ Il DB nomina il luogo `comune_id`, la colonna del soggetto; il BE lo porta sulla chiave del corpo e del form,
+`comune_nascita_id` (`translate_db_errors`, `campi_payload` = `CAMPI_PAYLOAD_SOGGETTO`).
 
 ### Risposta (200)
 
 ```json
 {
   "data": {
-    "codice_fiscale": "RSSMRA80A01H501Z"
+    "codice_fiscale": "RSSMRA80A01H501U"
   }
 }
 ```
@@ -1478,11 +1542,50 @@ curl -s -X DELETE -H "Authorization: Bearer $TOKEN" \
 
 ---
 
+## 15. Verifica del soggetto
+
+Spegne il segno `da_verificare` di un soggetto nato da un'iscrizione dal portale: l'operatore ne ha
+controllato i dati, e le sue fatture si possono emettere. La scheda del soggetto mostra il gesto;
+il drawer del cliente lo **propone** dopo aver creato un cliente su un soggetto da verificare.
+(brief-db-accessi-area-clienti punto 7, dal 2026-12-08.)
+
+| | |
+|---|---|
+| **Metodo** | `POST` (senza corpo) |
+| **URL** | `/api/v1/anagrafiche/soggetti/{soggetto_id}/verifica/` |
+| **Verbo DB** | `anagrafiche.fn_verifica_soggetto` (`SECURITY DEFINER`: l'unica porta che spegne il segno) |
+| **Permesso** | `TUTTO` sull'oggetto `cliente` dell'area `anagrafiche` (`model_permission`), lo stesso livello che il verbo chiede (`fn_guard_livello`) |
+
+### Risposta (200)
+
+`verificato: false` = il segno era già spento (non è un errore).
+
+```json
+{ "data": { "verificato": true } }
+```
+
+### Errori
+
+| Codice | HTTP | Quando |
+|---|---|---|
+| `E_ANAG_NOT_FOUND` | 404 | Soggetto inesistente |
+| `E_SOGGETTO_VERIFICA_FUORI_AZIENDA` | 403 | L'azienda di chi agisce non ha un conto del soggetto: lo verifica l'azienda che lo serve (il motivo di `fn_check_verifica_soggetto`, la terna `can_verifica_soggetto_*` del dettaglio) |
+
+### Esempio
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $TOKEN" \
+  "https://host/api/v1/anagrafiche/soggetti/a1b2c3d4-.../verifica/"
+```
+
+---
+
 ## Regole trasversali
 
 - **Autenticazione**: tutti gli endpoint richiedono `Authorization: Bearer <token>`.
 - **Envelope**: tutte le risposte sono racchiuse in `{"data": ..., "meta": {...}}`.
 - **Errori**: in caso di errore viene restituito `{"error": {"code": "...", "message": "..."}}` con HTTP status appropriato (400, 404, 409, 500).
+- **Il luogo di nascita nell'errore** (dal 2026-12-09): i guard del soggetto (il codice fiscale coerente, `E_CF_INCOERENTE_LUOGO_NASCITA`) nominano la colonna `comune_id`; creazione (§2) e aggiornamento (§4) la riportano in `error.fields` come `comune_nascita_id`, la chiave del corpo e del form (BB `campi_db_sul_corpo`). Gli altri errori del DB arrivano come prima.
 - **UUID**: l'identificativo `soggetto_id` e' di tipo UUID (stringa).
 - **Ownership**: le operazioni su contatti e indirizzi verificano che la risorsa appartenga al soggetto indicato nel path.
 - **Idempotenza**: l'assegnazione ruolo e' idempotente; la creazione soggetto con CF/PIVA duplicata restituisce errore.

@@ -15,6 +15,8 @@ import { useContextStore } from '../../stores/context'
 import { useUiStore } from '../../stores/ui'
 import { useConfirmCloseTab } from '../composables/useConfirmCloseTab'
 import ChiudiSchedeDialog from './ChiudiSchedeDialog.vue'
+import SceltaSchedaDialog from './SceltaSchedaDialog.vue'
+import { useRiassuntoScheda } from '../composables/useRiassuntoScheda'
 import { BREAKPOINTS, MANAGE_ICONS, SHORTCUTS, TABS } from '../constants'
 import { conScorciatoia, nomeTasto } from '../utils/scorciatoie'
 import { resolveTabDisplayLabel } from '../navigation'
@@ -49,8 +51,15 @@ const tooltipSplit = computed(() => (tabs.isSplit
   ? conScorciatoia(t, te, t('tabs.split_close'), SHORTCUTS.SPLIT_CLOSE)
   : t('tabs.split_open')))
 
+// ⭐ Due schede della stessa pagina si distinguono anche dal riassunto dei
+//    filtri, nel tooltip (D5, giro 3 di brief-fe-content-tab-piu-schede-
+//    stessa-pagina): solo per le pagine aperte piu' volte.
+const riassunto = useRiassuntoScheda()
+
 function tooltipScheda(tab) {
-  return t('tabs.naviga', { nome: tabLabel(tab), ...tastiNavigazione.value })
+  const filtri = tabs.schedeDelPercorso(tab.path).length > 1 ? riassunto(tab) : ''
+  const nome = filtri ? `${tabLabel(tab)} (${filtri})` : tabLabel(tab)
+  return t('tabs.naviga', { nome, ...tastiNavigazione.value })
 }
 
 function tabLabel(tab) {
@@ -205,9 +214,11 @@ function handlePinTab(tab) {
       />
     </div>
 
-    <!-- Oltre il limite: quali schede chiudere (la chiede il guard del router,
-         vedi `stores/tabs`). C'e' sempre una scheda aperta quando serve. -->
+    <!-- Le due domande del guard del router (vedi `stores/tabs`): oltre il
+         limite quali schede chiudere; con una pagina gia' aperta quale sua
+         scheda, o una nuova. C'e' sempre una scheda aperta quando servono. -->
     <ChiudiSchedeDialog />
+    <SceltaSchedaDialog />
   </div>
 </template>
 

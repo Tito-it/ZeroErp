@@ -1,0 +1,133 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I GUARD DI VALORE DI config.parameter_overrides IN a10, DOPO LA CHIAVE INESISTENTE
+#   trg_parameter_overrides_a05_guard_ammette_override_ins_upd
+#     -> trg_parameter_overrides_a10_guard_ammette_override_ins_upd
+#   trg_parameter_overrides_a07_guard_tipo_valore_ins_upd
+#     -> trg_parameter_overrides_a10_guard_tipo_valore_ins_upd
+#   trg_parameter_overrides_a10_fk_surrogate_dispatch_ins_upd
+#     -> trg_parameter_overrides_a10_guard_valore_esiste_ins_upd
+#   Tre giudizi di valore che stavano sotto la a09: un override verso un
+#   parametro che non esiste riceveva la frase del guard invece di
+#   E_PADRE_INESISTENTE col campo. In a10 l'ordine e':
+#     a09 padri esistenti -> guard_ammette_override -> guard_emittente_scope
+#     -> guard_tipo_valore -> guard_valore_esiste.
+#   Il parametro che non si personalizza parla prima del perimetro, della forma
+#   e dell'esistenza del valore: se l'override non e' ammesso, la frase giusta
+#   e' quella. La forma parla prima dell'esistenza (Q-G4-6 c). Il perimetro
+#   dell'emittente ora parla prima della forma: due giudizi di valore, nessuno
+#   dei due manda l'operatore a correggere la cosa sbagliata.
+#   Le funzioni non cambiano; cambiano i COMMENT dei due guard, che dicevano la
+#   fase.
+#   ⛔ Si rimonta per funzione: i nomi storici si tolgono. Trigger scritti a
+#   mano, non dal ci_apply.
+#   brief-db-immutabilita-parla-per-prima §11 (giro 4b, punti 15-17).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/config/20261207-46-remount-trg-parameter-overrides-guard-valore-a10-mctit.yaml
+
+  - changeSet:
+      id: 20261207-46-remount-trg-parameter-overrides-guard-valore-a10
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        config.parameter_overrides: i guard di valore (override ammesso, forma, esistenza) in a10, dopo la chiave
+        inesistente.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_parameter_overrides_a05_guard_ammette_override_ins_upd ON config.parameter_overrides;
+              DROP TRIGGER IF EXISTS trg_parameter_overrides_a10_guard_ammette_override_ins_upd ON config.parameter_overrides;
+              DROP TRIGGER IF EXISTS trg_parameter_overrides_a07_guard_tipo_valore_ins_upd ON config.parameter_overrides;
+              DROP TRIGGER IF EXISTS trg_parameter_overrides_a10_guard_tipo_valore_ins_upd ON config.parameter_overrides;
+              DROP TRIGGER IF EXISTS trg_parameter_overrides_a10_fk_surrogate_dispatch_ins_upd ON config.parameter_overrides;
+              DROP TRIGGER IF EXISTS trg_parameter_overrides_a10_guard_valore_esiste_ins_upd ON config.parameter_overrides;
+
+              CREATE TRIGGER trg_parameter_overrides_a10_guard_ammette_override_ins_upd
+                  BEFORE INSERT OR UPDATE OF parameter_id ON config.parameter_overrides
+                  FOR EACH ROW
+                  EXECUTE FUNCTION config.trgfn_parameter_overrides_guard_ammette_override();
+
+              COMMENT ON TRIGGER trg_parameter_overrides_a10_guard_ammette_override_ins_upd ON config.parameter_overrides IS
+                'Un override su un parametro che vale per tutti si rifiuta (config.trgfn_parameter_overrides_guard_ammette_override). '
+                'Primo dei guard di valore.';
+
+              CREATE TRIGGER trg_parameter_overrides_a10_guard_tipo_valore_ins_upd
+                  BEFORE INSERT OR UPDATE OF parameter_id, overridden_value ON config.parameter_overrides
+                  FOR EACH ROW
+                  EXECUTE FUNCTION config.trgfn_parameter_overrides_guard_tipo_valore();
+
+              COMMENT ON TRIGGER trg_parameter_overrides_a10_guard_tipo_valore_ins_upd ON config.parameter_overrides IS
+                'Il valore dell''override ha la forma del tipo del parametro (config.trgfn_parameter_overrides_guard_tipo_valore). '
+                'Parla prima dell''esistenza del valore.';
+
+              CREATE TRIGGER trg_parameter_overrides_a10_guard_valore_esiste_ins_upd
+                  BEFORE INSERT OR UPDATE OF parameter_id, overridden_value ON config.parameter_overrides
+                  FOR EACH ROW
+                  EXECUTE FUNCTION config.trgfn_parameter_overrides_fk_surrogate_dispatch();
+
+              COMMENT ON TRIGGER trg_parameter_overrides_a10_guard_valore_esiste_ins_upd ON config.parameter_overrides IS
+                'Dispatcher framework FK-surrogata sugli override: il valore esiste nel catalogo che il codice indica. Filtro '
+                'dinamico via config.parameter_fk_surrogate. Parla dopo la forma del valore.';
+
+              COMMENT ON FUNCTION config.trgfn_parameter_overrides_guard_ammette_override() IS
+                'Guard di config.parameter_overrides (a10, BEFORE INSERT OR UPDATE OF parameter_id): un override su un parametro con '
+                'config.parameters.ammette_override = false si rifiuta con E_PARAMETER_OVERRIDE_NON_AMMESSO. Vale per qualunque riga, '
+                'anche spenta: una riga spenta si riaccende con un UPDATE di attivo, che il guard non vede. Primo dei guard di valore '
+                '(trg_parameter_overrides_a10_guard_ammette_override_ins_upd): parla prima del perimetro dell''emittente, della forma '
+                'del valore e del dispatcher FK-surrogata; se il parametro non si personalizza, la frase giusta e'' questa e non '
+                '«valore assente dal catalogo». Parametro assente: lo dice prima la chiave inesistente (E_PADRE_INESISTENTE). Gemello '
+                'inverso: config.trgfn_parameters_guard_ammette_override.';
+
+              COMMENT ON FUNCTION config.trgfn_parameter_overrides_guard_tipo_valore() IS
+                'Guard di config.parameter_overrides (a10, BEFORE INSERT OR UPDATE OF parameter_id, overridden_value): '
+                'overridden_value deve avere la forma di config.parameters.tipo_valore del parametro padre '
+                '(script.fn_valore_parametro_non_conforme), altrimenti E_PARAMETER_VALORE_NON_CONFORME, sul campo value (canale '
+                'COLUMN, chiave ''campo'' del contesto). Prima veniva accettato, e l''errore arrivava in lettura (E_CONFIG_MANCANTE) su '
+                'ogni lettore del parametro. Dentro a10 parla dopo l''override ammesso e il perimetro dell''emittente, e prima del '
+                'dispatcher FK-surrogata (trg_parameter_overrides_a10_guard_valore_esiste_ins_upd). Parametro assente: lo dice prima '
+                'la chiave inesistente. Gemello: config.trgfn_parameters_guard_tipo_valore (default e cambio di tipo).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER trg_parameter_overrides_a10_guard_ammette_override_ins_upd ON config.parameter_overrides;
+              DROP TRIGGER trg_parameter_overrides_a10_guard_tipo_valore_ins_upd ON config.parameter_overrides;
+              DROP TRIGGER trg_parameter_overrides_a10_guard_valore_esiste_ins_upd ON config.parameter_overrides;
+
+              CREATE TRIGGER trg_parameter_overrides_a05_guard_ammette_override_ins_upd
+                  BEFORE INSERT OR UPDATE OF parameter_id ON config.parameter_overrides
+                  FOR EACH ROW
+                  EXECUTE FUNCTION config.trgfn_parameter_overrides_guard_ammette_override();
+
+              CREATE TRIGGER trg_parameter_overrides_a07_guard_tipo_valore_ins_upd
+                  BEFORE INSERT OR UPDATE OF parameter_id, overridden_value ON config.parameter_overrides
+                  FOR EACH ROW
+                  EXECUTE FUNCTION config.trgfn_parameter_overrides_guard_tipo_valore();
+
+              CREATE TRIGGER trg_parameter_overrides_a10_fk_surrogate_dispatch_ins_upd
+                  BEFORE INSERT OR UPDATE OF parameter_id, overridden_value ON config.parameter_overrides
+                  FOR EACH ROW
+                  EXECUTE FUNCTION config.trgfn_parameter_overrides_fk_surrogate_dispatch();
+
+              COMMENT ON TRIGGER trg_parameter_overrides_a10_fk_surrogate_dispatch_ins_upd ON config.parameter_overrides IS
+                'Dispatcher framework FK-surrogata sugli override. Filtro dinamico via config.parameter_fk_surrogate.';
+
+              COMMENT ON FUNCTION config.trgfn_parameter_overrides_guard_ammette_override() IS
+                'Guard di config.parameter_overrides (a05, BEFORE INSERT OR UPDATE OF parameter_id): un override su un parametro con config.parameters.ammette_override = false si rifiuta con E_PARAMETER_OVERRIDE_NON_AMMESSO. Vale per qualunque riga, anche spenta: una riga spenta si riaccende con un UPDATE di attivo, che il guard non vede. Parla prima del dispatcher FK-surrogata (a10): se il parametro non si personalizza, la frase giusta e'' questa e non «valore assente dal catalogo». Parametro assente: lo giudica la FK. Gemello inverso: config.trgfn_parameters_guard_ammette_override. Brief: brief-db-parametri-senza-override §3 (D-1).';
+
+              COMMENT ON FUNCTION config.trgfn_parameter_overrides_guard_tipo_valore() IS
+                'Guard di config.parameter_overrides (a07, BEFORE INSERT OR UPDATE OF parameter_id, overridden_value): overridden_value deve avere la forma di config.parameters.tipo_valore del parametro padre (script.fn_valore_parametro_non_conforme), altrimenti E_PARAMETER_VALORE_NON_CONFORME, sul campo value (canale COLUMN, chiave ''campo'' del contesto; fino al 2026-11-01 stava sotto ''field'' e non arrivava). Prima veniva accettato, e l''errore arrivava in lettura (E_CONFIG_MANCANTE) su ogni lettore del parametro. Dopo a05 (ammette_override), prima di a10 (FK-surrogata). Parametro assente: lo giudica la FK. Gemello: config.trgfn_parameters_guard_tipo_valore (default e cambio di tipo). Brief: brief-db-liste-datatable-grezze-secondo-giro (D-5).';

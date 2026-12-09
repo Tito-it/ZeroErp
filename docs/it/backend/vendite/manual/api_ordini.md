@@ -364,7 +364,8 @@ stato ordine). Corpo opzionale:
 | --- | --- |
 | `GET /<id>/righe/` | TUTTE le righe attive, nell'ordine del documento, dalla vista `vw_ordini_righe_dettaglio` (decodifiche, `importo_riga`, evaso e residuo, `is_composito_caso_a`) |
 | `GET /<id>/righe/lista/` (+ `export/`) | La lista configurabile, BB condiviso: [api_righe_documento.md](api_righe_documento.md) |
-| `POST /<id>/righe/` | Aggiunge una riga (solo DRAFT). `riga_nr` autoassegnato. Pricing auto-fill via `PricingService` se prezzo assente e articolo non composito; per articolo composito init componenti BoM con override prezzi opzionali (`componenti_overrides`, vedi sotto) |
+| `POST /<id>/righe/<riga_id>/posizione/` | Sposta la riga di un posto, `{"direzione": "SU" \| "GIU"}`, dentro la sua sezione (solo DRAFT): [api_righe_documento.md](api_righe_documento.md) §«Spostare una riga». I motivi delle frecce spente sono le colonne `sale_blocco_*` / `scende_blocco_*` delle righe |
+| `POST /<id>/righe/` | Aggiunge una riga (solo DRAFT). `riga_nr` lo assegna il DB, in coda all'ordine (dal 2026-12-08; prima `MAX(riga_nr) + 1` nel repository). Pricing auto-fill via `PricingService` se prezzo assente e articolo non composito; per articolo composito init componenti BoM con override prezzi opzionali (`componenti_overrides`, vedi sotto) |
 | `PATCH /<id>/righe/<riga_id>/` | Aggiorna riga (solo DRAFT). Risposta `{ordine_id, riga_id, updated}` |
 | `DELETE /<id>/righe/<riga_id>/` | Hard-delete riga (solo DRAFT). Risposta `{ordine_id, riga_id, deleted}` |
 | `POST /<id>/righe/<riga_id>/data-consegna-confermata/` | La promessa di consegna **dopo la conferma** (2026-10-10, sotto) |
@@ -417,6 +418,15 @@ si scrive modificando la riga). Risposta: `{ordine_id, riga_id, data_consegna_co
 ⛔ Dal 2026-10-12 una riga **già spedita** (un DDT uscito dalla bozza, anche per
 una parte) tiene la sua data: 409 `E_ORDINE_RIGA_DATA_CONSEGNA_SPEDITA` del guard
 di riga ([brief-db-date-consegna-righe-in-blocco](/dev/work-done/2026/brief-db-date-consegna-righe-in-blocco) D-7).
+⛔ Una data ferma dal **lucchetto** del DB è un 409 e viene **prima** dello stato,
+con due motivi secondo l'origine (dal 2026-12-07,
+[brief-db-immutabilita-parla-per-prima](/dev/work-done/2026/brief-db-immutabilita-parla-per-prima-storia) §10.17):
+`COLONNA_FERMA` è il lock vivo della colonna, ferma su tutte le righe, e lo dicono
+la capability (fuori da `DRAFT`: in bozza resta `ORDINE_IN_BOZZA`) e la lista
+righe, col codice del trigger che lo solleva;
+`RIGA_FERMA` è una regola condizionale di `dbops.lock_columns_conditional` che
+vale per quella riga, codice `E_COLONNA_NON_MODIFICABILE`, e lo dice la sola
+lista righe (la capability è dell'ordine intero).
 Lo si sa prima dalla lista righe: `data_consegna_confermata_blocco` (il `reason`
 del primo motivo, `NULL` = si cambia; chiave i18n
 `vendite.ordini.data_consegna_confermata_reason.<reason minuscolo>`).
@@ -425,14 +435,24 @@ del primo motivo, `NULL` = si cambia; chiave i18n
 `POST /<id>/righe/date-consegna/`, corpo
 `{"colonna": "data_consegna_richiesta_cliente" | "data_consegna_confermata",
 "data": "AAAA-MM-GG", "modalita": "TUTTE" | "SOLO_VUOTE", "anteprima": false}`.
-Un solo UPDATE sulle righe attive (`SOLO_VUOTE`: le sole senza data). Le righe
-già spedite si **saltano e si contano** (solo per la confermata); ogni altro
-rifiuto del DB — lo stato che non ammette la colonna (`E_RIGA_DOC_NON_BOZZA`) —
-fa fallire il gesto per intero. Nessun pre-check di stato nel backend.
+Un solo UPDATE sulle righe attive (`SOLO_VUOTE`: le sole senza data), esclusi
+gli **oneri**: un onere non porta date di consegna, e in blocco non è né scritto
+né contato (dal 2026-12-08; prima il guard `E_RIGA_ONERE_DATA_CONSEGNA` rifiutava
+il gesto intero su ogni ordine con un onere). Solo per
+la confermata, le righe con un motivo **della riga** si **saltano e si contano
+per motivo**: `RIGA_SPEDITA` (già partita con un DDT) e `RIGA_FERMA` (una regola
+del lucchetto ferma la data su quella riga; dal 2026-12-08,
+brief-db-immutabilita-parla-per-prima §10.17). Ogni altro rifiuto del DB — il
+**lock vivo** della colonna (`COLONNA_FERMA`, Q-IM-DC-1 b), lo stato che non
+ammette la colonna (`E_RIGA_DOC_NON_BOZZA`) — fa
+fallire il gesto per intero. Nessun pre-check di stato nel backend.
 `anteprima: true` esegue lo stesso UPDATE e lo annulla: i numeri sono quelli
 della scrittura, un rifiuto del DB arriva già qui, e niente resta scritto. Risposta: `{documento_id, colonna, data,
-modalita, anteprima, aggiornate, saltate_spedite}`. Errori: `E_ORD_NOT_FOUND`
-(404), `E_ORD_VALIDAZIONE` (400, col campo), `E_RIGA_DOC_NON_BOZZA` (409). La
+modalita, anteprima, aggiornate, saltate_per_motivo}`, con
+`saltate_per_motivo` = `{reason: righe}` dei soli motivi con righe (`{}` se
+nessuna è saltata). Errori: `E_ORD_NOT_FOUND`
+(404), `E_ORD_VALIDAZIONE` (400, col campo), `E_RIGA_DOC_NON_BOZZA` (409), il
+codice del trigger del lock vivo (409, `COLONNA_FERMA`). La
 scrittura è il BB `RigheDocumentoRepositoryMixin.scrivi_data_consegna`, la stessa
 del verbo per riga.
 

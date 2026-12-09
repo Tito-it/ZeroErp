@@ -1,0 +1,90 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# anagrafiche.vw_clienti_lista: il segno «da verificare» del soggetto
+#   Brief: brief-db-accessi-area-clienti §5.15.18, R-B7-1 (Tid, 2026-12-08).
+#
+# -- PERCHE' -----------------------------------------------------
+#   La lista dei clienti (ui.lista_definizione «anagrafiche.clienti») mostra
+#   il segno del soggetto che un'iscrizione ha creato e che nessun operatore
+#   ha ancora verificato (anagrafiche.soggetti.da_verificare). La colonna del
+#   catalogo delle liste si valida sulla vista: la vista la deve portare.
+#
+# -- CHE COSA CAMBIA ---------------------------------------------
+#   s.da_verificare in coda (CREATE OR REPLACE aggiunge colonne solo in coda,
+#   linee-guida-sql §6). Il resto del corpo e' quello vivo di dbdev
+#   (pg_get_viewdef, 2026-12-08). security_invoker si ripete nel WITH (§13.7);
+#   il GRANT resta col CREATE OR REPLACE. Nessuna vista ne' funzione dipende
+#   dalla vista (pg_depend, 2026-12-08). Il COMMENT si riscrive.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261208-06-update-vw-clienti-lista-da-verificare-mctit.yaml
+
+  - changeSet:
+      id: 20261208-06-update-vw-clienti-lista-da-verificare
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.vw_clienti_lista: da_verificare del soggetto in coda. Brief: brief-db-accessi-area-clienti
+        §5.15.18 (R-B7-1).
+      preConditions:
+        - onFail: HALT
+        - columnExists:
+            { schemaName: anagrafiche, tableName: soggetti, columnName: da_verificare }
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE VIEW anagrafiche.vw_clienti_lista
+              WITH (security_invoker = true) AS
+              SELECT cl.id,
+                     cl.soggetto_ruolo_id,
+                     cl.istanza_utility_id,
+                     cl.billing_account_id,
+                     s.id AS soggetto_id,
+                     s.codice AS soggetto_codice,
+                     ba.codice AS ba_codice,
+                     s.ragione_sociale_completa,
+                     s.codice_fiscale,
+                     s.partita_iva,
+                     s.id_fiscale_univoco_cf_piva,
+                     u.id AS utility_id,
+                     u.descrizione AS utility_descrizione,
+                     sc.id AS stato_cliente_id,
+                     sc.codice_interno AS stato_codice_interno,
+                     sc.codice AS stato_codice,
+                     sc.descrizione_breve AS stato_descrizione,
+                     cl.data_attivazione,
+                     cl.data_sospensione,
+                     cl.data_riattivazione,
+                     cl.data_chiusura,
+                     s.da_verificare
+                FROM anagrafiche.clienti cl
+                JOIN anagrafiche.istanze_utilities iu ON iu.id = cl.istanza_utility_id
+                JOIN anagrafiche.soggetti s ON s.id = iu.soggetto_id
+                JOIN anagrafiche.billing_account ba ON ba.id = cl.billing_account_id
+                JOIN config.utilities u ON u.id = cl.utility_id
+                JOIN config.stati_cliente sc ON sc.id = cl.stato_cliente_id;
+
+              COMMENT ON VIEW anagrafiche.vw_clienti_lista IS
+                  'Una riga per cliente (anagrafiche.clienti), sorgente della lista configurabile anagrafiche.clienti: '
+                  'il soggetto (codice, ragione sociale, codice fiscale, partita IVA, identificativo univoco, il segno '
+                  'da_verificare del soggetto nato da un''iscrizione e non ancora verificato), il codice del billing '
+                  'account, l''utility, lo stato (stato_codice_interno per la logica, stato_codice e stato_descrizione '
+                  'a video) e le date del ciclo di vita. security_invoker: chi legge vede il suo perimetro.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Una colonna non si toglie con CREATE OR REPLACE: il ritorno si scrive in avanti.
+              SELECT 1;

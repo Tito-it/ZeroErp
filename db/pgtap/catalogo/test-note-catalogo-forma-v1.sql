@@ -23,12 +23,16 @@
 --  7)  su un articolo spento una nota si scrive
 --  8)  nessun block_deact ne' require fra le note e i loro bersagli
 --  9)  vw_articoli_note: le note dell'articolo sono quelle di vw_note per ARTICOLO
---  10) vw_articoli_note: le colonne di prima, nello stesso ordine
---  11) vw_articoli_componenti_note: le colonne di prima, nello stesso ordine
+--  10) vw_articoli_note: le colonne di prima, nello stesso ordine (il flag di
+--      stampa al posto dei due flag di prima)
+--  11) vw_articoli_componenti_note: idem
 --  12) vw_note: una riga per nota del padre
 --
 -- Fixture costruita (ROLLBACK finale): l'articolo e' del test; stile e lingua
 -- sono seed di 80_data.
+-- rev 2026-12-08 (brief-db-righe-documento-posizione-descrizione-note, giro 1,
+--   D-RD-21): le note hanno un flag solo, in_stampa, al posto di visibile e
+--   solo_stampa (20261208-14).
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -124,7 +128,7 @@ SELECT is(
       WHERE attrelid = 'catalogo.vw_articoli_note'::regclass AND attnum > 0),
     'articolo_id,articolo_codice,articolo_descrizione,nota_id,nota_target_tipo,nota_target_id,'
     'nota_target_riga_id,nota_anchor_tipo,nota_posizione,nota_seq,nota_testo,nota_testo_md,'
-    'nota_visibile,nota_solo_stampa,nota_meta,nota_data_insert,nota_user_insert,nota_data_update,'
+    'nota_in_stampa,nota_meta,nota_data_insert,nota_user_insert,nota_data_update,'
     'nota_user_update,stile_id,stile_codice,stile_descrizione,lingua_id,lingua_codice_iso,'
     'lingua_descrizione,lingua_descrizione_locale',
     '10) vw_articoli_note ha le colonne di prima, nello stesso ordine');
@@ -135,7 +139,7 @@ SELECT is(
     'articolo_componente_id,prodotto_id,prodotto_codice,prodotto_descrizione,componente_id,'
     'componente_codice,componente_descrizione,nota_id,nota_target_tipo,nota_target_id,'
     'nota_target_riga_id,nota_anchor_tipo,nota_posizione,nota_seq,nota_testo,nota_testo_md,'
-    'nota_visibile,nota_solo_stampa,nota_meta,nota_data_insert,nota_user_insert,nota_data_update,'
+    'nota_in_stampa,nota_meta,nota_data_insert,nota_user_insert,nota_data_update,'
     'nota_user_update,stile_id,stile_codice,stile_descrizione,lingua_id,lingua_codice_iso,'
     'lingua_descrizione,lingua_descrizione_locale',
     '11) vw_articoli_componenti_note ha le colonne di prima, nello stesso ordine');

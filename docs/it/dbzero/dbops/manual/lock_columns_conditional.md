@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `dbops.lock_columns_conditional`
 
-> **Ultimo aggiornamento**: 9 novembre 2026
+> **Ultimo aggiornamento**: 7 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -14,7 +14,9 @@
 >
 > Approfondimento funzioni:
 >
-> * [dbops.fn_non_editable_fields](/dbzero/dbops/funzioni/fn_non_editable_fields) — valuta le regole su una riga e dice al form quali campi spegnere
+> * [dbops.fn_lucchetto_colonne_origine](/dbzero/dbops/funzioni/fn_lucchetto_colonne_origine) — valuta le regole su una riga: la sede del lucchetto, con l'origine di ogni colonna
+> * [dbops.fn_lucchetto_colonne](/dbzero/dbops/funzioni/fn_lucchetto_colonne) — lo stesso lucchetto come elenco: lo leggono il form e le capability dei documenti
+> * [dbops.fn_non_editable_fields](/dbzero/dbops/funzioni/fn_non_editable_fields) — la stessa risposta per il form, per schema e nome di tabella
 > * [catalogo.fn_articolo_colonne_struttura](/dbzero/catalogo/funzioni/fn_articolo_colonne_struttura) — legge da qui le colonne strutturali di un articolo
 > * [catalogo.fn_articolo_usato](/dbzero/catalogo/funzioni/fn_articolo_usato) — il predicato condiviso dalla regola del form e dal guard
 > * [catalogo.fn_articolo_padre_di_distinta_da_oggi](/dbzero/catalogo/funzioni/fn_articolo_padre_di_distinta_da_oggi), [catalogo.fn_articolo_componente_di_distinta_in_vigore](/dbzero/catalogo/funzioni/fn_articolo_componente_di_distinta_in_vigore), [catalogo.fn_articolo_primo_padre_da_oggi](/dbzero/catalogo/funzioni/fn_articolo_primo_padre_da_oggi) — i predicati della distinta, condivisi con il guard
@@ -30,13 +32,17 @@
 Il registro dei **lock condizionali**: colonne che non si possono modificare solo quando una
 condizione sulla riga è vera — per esempio un flag di struttura di un articolo che è padre di una
 distinta in vigore, una colonna strutturale di un articolo già usato, o il codice fiscale di un
-soggetto già scritto. Serve al **form**: dice quali campi spegnere per quella riga.
+soggetto già scritto. Serve al **form** e alle **capability dei documenti**: dice quali campi
+spegnere per quella riga.
 
 Le regole stanno su due tabelle: `catalogo.articoli` e, dal 2026-11-09,
 `anagrafiche.soggetti`.
 
 È il complemento dei lock statici di `dbops.automation_lock_columns`, che valgono sempre. Le due
-fonti arrivano insieme al form attraverso `dbops.fn_non_editable_fields`.
+fonti le unisce `dbops.fn_lucchetto_colonne_origine`, che dice di ogni colonna da quale delle due
+viene; il suo elenco, `dbops.fn_lucchetto_colonne`, il form lo legge attraverso
+`dbops.fn_non_editable_fields` e le capability dei documenti attraverso
+`script.fn_doc_testata_in_stato`. Senza una riga, una regola accesa conta come bloccata.
 
 ---
 
@@ -91,6 +97,10 @@ che la condizione chiama.
 
 * Si scrive **solo da migrazione**: nessuna API espone il registro, e la revisione del codice è
   la protezione dell'espressione. Non c'è una validazione della sintassi.
+* ⛔ **Un'espressione legge e non scrive**, e chiama solo funzioni stabili o immutabili: la valuta
+  una funzione stabile, ma PostgreSQL non ferma una funzione volatile chiamata da lei. Lo presidia
+  `db/pgtap/dbops/test-lucchetto-colonne-v1.sql`, che rifiuta una regola accesa con una chiamata
+  volatile diretta, col nome dello schema o senza.
 * `enabled` falso spegne la regola senza cancellarla.
 * La chiave unica è (`schema_name`, `table_name`, `column_name`, `condition_expr`): più regole
   sulla stessa colonna sono ammesse, e il campo si spegne se una qualsiasi vale.
@@ -138,6 +148,11 @@ che la condizione chiama.
 * 2026-11-09 — entrano le prime regole fuori da `catalogo.articoli`: `codice_fiscale` e
   `partita_iva` di `anagrafiche.soggetti`, gemelle del guard sull'immutabilità (`20261110-97`,
   `brief-db-revisione-dbops`, S-BE-3).
+* 2026-12-06 — il lettore diventa `dbops.fn_lucchetto_colonne`, e le regole arrivano anche alle
+  capability dei documenti di vendita (`20261206-49`, brief-db-immutabilita-parla-per-prima
+  §10.12).
+* 2026-12-07 — il lettore diventa `dbops.fn_lucchetto_colonne_origine`, che distingue la regola dal
+  lock vivo; `dbops.fn_lucchetto_colonne` ne dà l'elenco (`20261207-08`, stesso brief §10.17).
 
 ---
 

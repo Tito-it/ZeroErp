@@ -512,7 +512,7 @@ class TestCreateRetroattiva(TestCase):
         # valido_al >= valido_dal rispettato): la guard sul valido_dal
         # blocca per prima. Il check valido_al < today separato non c'e'
         # piu' (ridondante con valido_dal > today + range >= dal, vedi
-        # decisione DB nel trigger trgfn_promo_articoli_guard_data_driven).
+        # decisione DB nel trigger trgfn_promo_articoli_guard_data_driven, le date nel passato).
         with self.assertRaises(ServiceError) as ctx:
             PromoArticoliService().create_promo(_base_payload(
                 valido_dal=(_TODAY - timedelta(days=20)).isoformat(),

@@ -14,10 +14,13 @@ import uuid
 from typing import Any
 
 from apps.core.services.error_manager import ErrorManager
+from apps.core.services.locale_formatters import format_bool
+from apps.core.services.error_policies import ErrorPolicyRegistry
 from apps.core.services.non_editable_fields_helper import compute_non_editable_fields
 from apps.anagrafiche.db.conti_bancari_repository import ContiBancariRepository
 from apps.anagrafiche.db.indirizzi_repository import IndirizziRepository
 from apps.anagrafiche.db.soggetti_repository import (
+    CAMPI_PAYLOAD_SOGGETTO,
     CONTATTO_UPDATE_COLS,
     DATI_SOCIETARI_COLS,
     INDIRIZZO_RUOLO_UPDATE_COLS,
@@ -38,14 +41,17 @@ from apps.anagrafiche.services._validators import (
     require_str,
     update_with_dedup,
 )
-from apps.anagrafiche.services.cf_validator_it import genera_cf_it, valida_cf_congruenza_it
 from apps.anagrafiche.services.geo_service import richiedi_id_via_positivi
 from apps.anagrafiche.services.contatti_service import (
     VINCOLI_CONTATTO,
     crea_contatto_validato,
     richiedi_contatto_valido,
 )
-from apps.core.services.payload_helpers import PayloadValidator
+from apps.core.services.payload_helpers import (
+    PayloadValidator,
+    campi_db_sul_corpo,
+    translate_db_errors,
+)
 
 
 # Ruoli che hanno un flusso di creazione proprio, per CODICE INTERNO (la chiave
@@ -173,6 +179,25 @@ def indirizzi_per_madre(indirizzi_data: list[Any] | None) -> list[dict[str, Any]
     return [indirizzo_per_madre(ind) for ind in indirizzi_data or []]
 
 
+# Scopo: La terna di un verbo del soggetto (famiglia 1 di api.md §Capability di
+#        riga) dai motivi della sua `fn_check_*`: il flag, il codice del primo
+#        motivo, la sua chiave i18n e i parametri con nome della frase.
+#        Lista vuota = azione ammessa.
+# ⭐ Estratto il 2026-12-08 alla seconda occorrenza (regola del 2, ok Tid):
+#    «Elimina i dati societari» e la finestra di correzione dell'identificativo
+#    fiscale (B8 di brief-db-accessi-area-clienti). Lato SQL la stessa lettura e'
+#    il BB `sql_lateral_primo_motivo`; qui la check si chiama dal repository.
+# ⛔ Trasporta, non giudica: i motivi sono quelli del DB, nell'ordine del DB.
+def _terna_primo_motivo(prefisso: str, motivi: list[dict[str, Any]]) -> dict[str, Any]:
+    primo = motivi[0] if motivi else None
+    return {
+        prefisso: primo is None,
+        f"{prefisso}_reason": primo.get("codice") if primo else None,
+        f"{prefisso}_reason_key": primo.get("reason_key") if primo else None,
+        f"{prefisso}_dettaglio": primo.get("dettaglio") if primo else None,
+    }
+
+
 class SoggettiService:
     """Service per gestione soggetti completa."""
 
@@ -203,6 +228,7 @@ class SoggettiService:
         self,
         *,
         tipo_soggetto_dettaglio_id: int | None = None,
+        da_verificare: bool | None = None,
     ) -> dict[str, Any]:
         out: dict[str, Any] = {}
         if tipo_soggetto_dettaglio_id is not None:
@@ -210,6 +236,8 @@ class SoggettiService:
                 tipo_soggetto_dettaglio_id,
             )
             out["Tipo"] = desc or f"id={tipo_soggetto_dettaglio_id}"
+        if da_verificare is not None:
+            out["Da verificare"] = format_bool(da_verificare)
         return out
 
     # Scopo: Dettaglio soggetto con contatti, indirizzi, ruoli e dati societari.
@@ -243,6 +271,9 @@ class SoggettiService:
         # brief-db-cambio-natura-soggetto): tutte, le non ammesse col motivo.
         soggetto["nature_proponibili"] = self._repo.nature_proponibili(soggetto_id)
         soggetto.update(self._capability_elimina_dati_societari(soggetto_id))
+        soggetto.update(self._capability_correzione_id_fiscale(soggetto_id))
+        soggetto.update(_terna_primo_motivo(
+            "can_verifica_soggetto", self._repo.check_verifica_soggetto(soggetto_id)))
         return soggetto
 
     # Scopo: La terna dell'azione «Elimina i dati societari» (famiglia 1 di
@@ -253,14 +284,21 @@ class SoggettiService:
     # ⚠️ Con niente da eliminare la check risponde `[]`: l'azione e' «ammessa»
     #    e la sezione vuota la nasconde da se' (non c'e' niente su cui farla).
     def _capability_elimina_dati_societari(self, soggetto_id: str) -> dict[str, Any]:
-        motivi = self._repo.check_elimina_dati_societari(soggetto_id)
-        primo = motivi[0] if motivi else None
-        return {
-            "can_elimina_dati_societari": primo is None,
-            "can_elimina_dati_societari_reason": primo.get("codice") if primo else None,
-            "can_elimina_dati_societari_reason_key": primo.get("reason_key") if primo else None,
-            "can_elimina_dati_societari_dettaglio": primo.get("dettaglio") if primo else None,
-        }
+        return _terna_primo_motivo(
+            "can_elimina_dati_societari", self._repo.check_elimina_dati_societari(soggetto_id))
+
+    # Scopo: La terna della finestra di correzione dell'identificativo fiscale
+    #        (brief-db-accessi-area-clienti §5.15.16 punto 8): il flag, il
+    #        codice del primo motivo, la sua chiave i18n e i parametri della
+    #        frase. Il form la mostra sotto CF, P.IVA e stato SPENTI.
+    # ⛔ Il backend TRASPORTA: i motivi sono quelli di
+    #    `fn_check_correzione_id_fiscale`, che il guard dei soggetti solleva.
+    #    Quali campi sono spenti lo dice `non_editable_fields`, non questa
+    #    terna: un campo vuoto si riempie anche a finestra chiusa, e il livello
+    #    `TUTTO` (che la check non giudica) spegne i campi senza un motivo qui.
+    def _capability_correzione_id_fiscale(self, soggetto_id: str) -> dict[str, Any]:
+        return _terna_primo_motivo(
+            "can_correggere_id_fiscale", self._repo.check_correzione_id_fiscale(soggetto_id))
 
     # Scopo: Computa la lista dei campi non modificabili per il soggetto in
     #        edit, tutta dal DB: il BB `compute_non_editable_fields` con il
@@ -313,7 +351,9 @@ class SoggettiService:
         #    `bool(...)`: la stringa "false" accendeva la copia).
         copia_obbligatori = _V.optional_bool(payload, "auto_clone") is not False
 
-        with transaction.atomic():
+        # Il guard del codice fiscale nomina la colonna (`comune_id`): il
+        # campo torna sulla chiave del corpo (V-1, BB `campi_db_sul_corpo`).
+        with campi_db_sul_corpo(CAMPI_PAYLOAD_SOGGETTO), transaction.atomic():
             if natura == "PF":
                 soggetto_id = self._create_pf(payload, tipo_id)
             else:
@@ -356,6 +396,9 @@ class SoggettiService:
         # La stessa forma della creazione: «x» e' «X», non un rifiuto del CHECK.
         if "sesso" in dati:
             dati["sesso"] = _V.optional_upper(dati, "sesso")
+        if "stato_id" in dati:
+            # NOT NULL a DB: lo stato si corregge, non si toglie.
+            dati["stato_id"] = _V.require_positive_int(dati, "stato_id")
         if "tipo_soggetto_dettaglio_id" in dati:
             # NOT NULL a DB per chi la scrive da qui: la natura si cambia, non si toglie.
             dati["tipo_soggetto_dettaglio_id"] = _V.require_positive_int(
@@ -373,7 +416,8 @@ class SoggettiService:
         _V.require_campi_da_aggiornare(
             dati, sotto_oggetti={_CHIAVE_DATI_SOCIETARI: ds_raw},
         )
-        with transaction.atomic():
+        # Il campo del DB sulla chiave del corpo, come alla creazione (V-1).
+        with campi_db_sul_corpo(CAMPI_PAYLOAD_SOGGETTO), transaction.atomic():
             # ⚠️ Con i soli dati societari non c'e' niente da scrivere sul
             #    soggetto: l'UPDATE vuoto risponderebbe «non trovato». Il
             #    soggetto inesistente lo dice allora il verbo
@@ -535,6 +579,20 @@ class SoggettiService:
         with transaction.atomic():
             eliminati = self._repo.elimina_dati_societari(soggetto_id)
         return {"eliminati": eliminati}
+
+    # Scopo: «Verifica» il soggetto (punto 7 di brief-db-accessi-area-clienti):
+    #        il verbo `fn_verifica_soggetto` spegne `da_verificare`. Livello
+    #        `TUTTO` sul cliente e un conto del soggetto con l'azienda di chi
+    #        agisce li giudica il verbo (`E_SOGGETTO_VERIFICA_FUORI_AZIENDA`).
+    # ⚠️ `verificato` = il segno era acceso e ora e' spento; `false` = era gia'
+    #    spento (il gesto ripetuto non e' un errore).
+    def verifica_soggetto(self, soggetto_id: str) -> dict[str, Any]:
+        from django.db import transaction
+
+        self._require_soggetto_exists(soggetto_id)
+        with transaction.atomic():
+            verificato = self._repo.verifica_soggetto(soggetto_id)
+        return {"verificato": verificato}
 
     # Scopo: Valida la sezione `dati_societari` della PATCH e della creazione
     #        (contratto: un oggetto con le sole chiavi del verbo) e ne
@@ -1110,44 +1168,43 @@ class SoggettiService:
     # Utility
     # =================================================================
 
-    # Scopo: Validazione CF (congruenza + duplicato) e P.IVA (duplicato).
-    #        Ritorna warnings e errors per feedback immediato nel frontend.
+    # Scopo: Validazione CF (coerenza coi dati della persona + duplicato) e
+    #        P.IVA (duplicato). Ritorna warnings e errors per il feedback
+    #        immediato nel frontend: e' un REFERTO (200), non un rifiuto.
+    # ⛔ La coerenza la dice il DB (`script.fn_check_codice_fiscale_coerente`,
+    #    sede unica della regola, la stessa del guard che rifiuta al
+    #    salvataggio). Fino al 2026-12-07 la diceva una copia Python
+    #    (`valida_cf_congruenza_it`), che non conosceva cognome e nome e non
+    #    leggeva il luogo di chi e' nato all'estero (D15 di
+    #    brief-db-accessi-area-clienti §5.15.16).
+    #    Ogni motivo: `field` = codice_fiscale (dove il FE mostra il referto),
+    #    `campo` = il dato che non torna, `codice` = `E_CF_INCOERENTE_*`, e la
+    #    frase senza valori del registro degli errori.
     def valida_cf_piva(self, payload: dict[str, Any]) -> dict[str, Any]:
-        from datetime import date as _date
-
         warnings: list[dict[str, str]] = []
-        errors: list[dict[str, str]] = []
+        errors: list[dict[str, Any]] = []
 
         cf = (payload.get("codice_fiscale") or "").strip().upper()
         piva = (payload.get("partita_iva") or "").strip().upper()
-        sesso = _V.optional_upper(payload, "sesso")
-        data_nascita_raw = payload.get("data_nascita")
-        comune_nascita_id = _V.optional_int(payload, "comune_nascita_id")
 
-        # --- Validazione congruenza CF ---
+        # --- Coerenza del CF coi dati della persona ---
         if cf and len(cf) == 16:
-            data_nascita = None
-            if data_nascita_raw:
-                if isinstance(data_nascita_raw, str):
-                    try:
-                        data_nascita = _date.fromisoformat(data_nascita_raw)
-                    except ValueError:
-                        pass
-                else:
-                    data_nascita = data_nascita_raw
-
-            codice_catastale = None
-            if comune_nascita_id:
-                codice_catastale = self._repo.get_codice_catastale(comune_nascita_id)
-
-            cf_errors = valida_cf_congruenza_it(
+            motivi = self._repo.motivi_codice_fiscale_incoerente(
                 cf,
-                data_nascita=data_nascita,
-                sesso=sesso,
-                codice_catastale_comune=codice_catastale,
+                cognome=optional_str(payload, "cognome"),
+                nome=optional_str(payload, "nome"),
+                data_nascita=_V.optional_date(payload, "data_nascita"),
+                sesso=_V.optional_upper(payload, "sesso"),
+                comune_nascita_id=_V.optional_int(payload, "comune_nascita_id"),
             )
-            for e in cf_errors:
-                errors.append({"field": "codice_fiscale", "message": e})
+            for m in motivi:
+                codice = str(m.get("codice"))
+                errors.append({
+                    "field": "codice_fiscale",
+                    "campo": (m.get("dettaglio") or {}).get("campo"),
+                    "codice": codice,
+                    "message": ErrorPolicyRegistry.resolve(codice).user_message,
+                })
 
             # Duplicato CF
             existing = self._repo.find_by_codice_fiscale(cf)
@@ -1168,51 +1225,32 @@ class SoggettiService:
 
         return {"errors": errors, "warnings": warnings}
 
-    # Scopo: Genera codice fiscale italiano da dati anagrafici.
+    # Scopo: Il codice fiscale proposto dai dati della persona («Genera CF»):
+    #        lo calcola il DB (`script.fn_codice_fiscale_calcolato`, 8-bis del
+    #        brief-db-accessi-area-clienti §5.15.17), la stessa sede delle
+    #        quattro parti con cui `fn_check_codice_fiscale_coerente` lo
+    #        confronta. Il BE trasporta: forma dei campi qui, regole al DB.
+    # ⛔ Nessuna regola dei dati qui: sesso solo M o F, cognome e nome con
+    #    lettere, data, comune col suo codice (anche lo stato estero, `Z…`) li
+    #    giudica la funzione, e rifiuta `E_CF_CALCOLO_*` col campo. Il luogo il
+    #    DB lo chiama `comune_id` (la colonna del soggetto), il corpo
+    #    `comune_nascita_id` come il form: il campo torna sulla chiave del corpo.
+    #    Fino al 2026-12-09 il calcolo era una copia Python (`genera_cf_it`) che
+    #    per chi e' nato all'estero dava un codice sbagliato.
     def genera_cf(self, payload: dict[str, Any]) -> dict[str, Any]:
-        from datetime import date as _date
-
-        cognome = require_str(payload, "cognome", "Cognome obbligatorio.")
-        nome = require_str(payload, "nome", "Nome obbligatorio.")
-        sesso = require_str(payload, "sesso", "Sesso obbligatorio.").upper()
-        # ⛔ Il codice fiscale codifica solo M e F (il giorno +40). Con `X`
-        #    («non si puo' stabilire») un calcolo darebbe il CF di un uomo:
-        #    un sesso inventato, rientrato dalla finestra.
-        ErrorManager.require(
-            sesso in ("M", "F"),
-            code=E_ANAG_VALIDAZIONE,
-            message="Il codice fiscale si calcola solo con sesso M o F.",
-            context={"field": "sesso"},
-        )
-        comune_id = _V.optional_int(payload, "comune_nascita_id")
-        ErrorManager.require(
-            comune_id is not None and comune_id > 0,
-            code=E_ANAG_VALIDAZIONE,
-            message="Comune di nascita obbligatorio.",
-        )
-        assert comune_id is not None
-
-        data_nascita_raw = payload.get("data_nascita")
-        ErrorManager.require(
-            data_nascita_raw is not None,
-            code=E_ANAG_VALIDAZIONE,
-            message="Data di nascita obbligatoria.",
-        )
-        assert data_nascita_raw is not None
-        if isinstance(data_nascita_raw, str):
-            data_nascita = _date.fromisoformat(data_nascita_raw)
-        else:
-            data_nascita = data_nascita_raw
-
-        codice_catastale = self._repo.get_codice_catastale(comune_id)
-        ErrorManager.require(
-            codice_catastale is not None,
-            code=E_ANAG_VALIDAZIONE,
-            message="Codice catastale non trovato per il comune selezionato.",
-        )
-        assert codice_catastale is not None
-
-        cf = genera_cf_it(cognome, nome, data_nascita, sesso, codice_catastale)
+        with translate_db_errors(
+            context={"op": "anagrafiche.soggetti.genera_cf"},
+            fallback_code=E_ANAG_VALIDAZIONE,
+            fallback_message="Il codice fiscale non si puo' calcolare.",
+            campi_payload=CAMPI_PAYLOAD_SOGGETTO,
+        ):
+            cf = self._repo.codice_fiscale_calcolato(
+                cognome=_V.optional_string(payload, "cognome"),
+                nome=_V.optional_string(payload, "nome"),
+                data_nascita=_V.optional_date(payload, "data_nascita"),
+                sesso=_V.optional_upper(payload, "sesso"),
+                comune_id=_V.optional_int(payload, "comune_nascita_id"),
+            )
         return {"codice_fiscale": cf}
 
     # =================================================================
@@ -1221,7 +1259,13 @@ class SoggettiService:
 
     # Scopo: Crea soggetto PF (privato PR o ditta individuale DI) via building
     #        block DB, con la natura di dettaglio SCELTA e la partita IVA.
-    #        Include validazione congruenza CF con dati anagrafici (data, sesso, comune).
+    # ⛔ La coerenza del codice fiscale coi dati della persona NON si controlla
+    #    qui (dal 2026-12-07, D15 di brief-db-accessi-area-clienti §5.15.16): la
+    #    regola ha una sede sola, `script.fn_check_codice_fiscale_coerente`, e il
+    #    guard `trgfn_soggetti_guard_cf_coerente` rifiuta col primo motivo
+    #    (`E_CF_INCOERENTE_*`) e il suo campo. La copia Python che stava qui
+    #    rifiutava anche il SUPER_ADMIN, che per la guida scrive il codice vero e
+    #    incoerente della tessera (soggetti-e-ruoli-anagrafici).
     # ⚠️ Fino al 2026-10-09 la funzione DB cablava `PR` e non riceveva la P.IVA:
     #    chi sceglieva «Ditta individuale» otteneva un privato, e la P.IVA si
     #    perdeva senza errore (brief-db-sesso-senza-default §2).
@@ -1240,9 +1284,6 @@ class SoggettiService:
         #    `COLUMN`. Un controllo qui sarebbe una seconda sede della regola, e
         #    per la DI (sesso facoltativo) una sede sbagliata.
         sesso = _V.optional_upper(payload, "sesso")
-
-        # Validazione congruenza CF con dati anagrafici
-        self._valida_cf_congruenza(payload, codice_fiscale, sesso)
         dati_societari = self._dati_societari_in_creazione(payload)
 
         contatto = payload.get("contatto") or {}
@@ -1434,38 +1475,6 @@ class SoggettiService:
                 message="Indirizzo non trovato o non appartiene al ruolo.",
             )
             return self.create_indirizzo_ruolo(soggetto_ruolo_id, payload)
-
-    # Scopo: Validazione congruenza CF italiano con dati anagrafici (data, sesso, comune).
-    #        Non blocca se i dati opzionali non sono forniti — valida solo quelli presenti.
-    # ⚠️ `sesso` gia' normalizzato dal chiamante: riletto grezzo dal payload,
-    #    « m » non era ne' M ne' F e la congruenza col CF si saltava in silenzio.
-    def _valida_cf_congruenza(
-        self, payload: dict[str, Any], codice_fiscale: str, sesso: str | None,
-    ) -> None:
-        from datetime import date as date_type
-
-        data_nascita = None
-        dn_str = optional_str(payload, "data_nascita")
-        if dn_str:
-            try:
-                data_nascita = date_type.fromisoformat(dn_str)
-            except ValueError:
-                pass
-
-        codice_catastale = None
-        comune_id = _V.optional_int(payload, "comune_nascita_id") or _V.optional_int(payload, "comune_id")
-        if comune_id:
-            codice_catastale = self._repo.get_codice_catastale(comune_id)
-
-        errors = valida_cf_congruenza_it(
-            codice_fiscale,
-            data_nascita=data_nascita,
-            sesso=sesso,
-            codice_catastale_comune=codice_catastale,
-        )
-        if errors:
-            ErrorManager.raise_error(code=E_ANAG_VALIDAZIONE,
-                                     message=" ".join(errors))
 
     # Scopo: Guard leggero — verifica che il soggetto esista (SELECT 1).
     def _require_soggetto_exists(self, soggetto_id: str) -> None:

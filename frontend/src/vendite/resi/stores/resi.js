@@ -13,6 +13,7 @@
 
 import { defaultFiltroDataDaString } from '../../../core/utils/date'
 import { defineStore } from 'pinia'
+import { storeDellaScheda } from '../../../core/stores/storeDellaScheda'
 
 import { useTabEvents } from '../../../core/composables/useTabEvents'
 import { useListaStoreCore } from '../../../core/composables/useListaStoreCore'
@@ -24,6 +25,7 @@ import {
   createRiga,
   deleteReso,
   deleteRiga,
+  spostaRiga as postSpostaRiga,
   chiudiRiconsegna as apiChiudiRiconsegna,
   generaDdtRiconsegna,
   riapriRiconsegna as apiRiapriRiconsegna,
@@ -34,7 +36,12 @@ import {
   updateRiga,
 } from '../api/resiApi'
 
-export const useResiStore = defineStore('vendite-resi', () => {
+// ⭐ UNO STORE PER SCHEDA (2026-12-08, giro 5 di
+//    brief-fe-content-tab-piu-schede-stessa-pagina): due schede della pagina
+//    hanno due liste coi loro filtri. La vista lo chiama `{ diCasa: true }`
+//    (gli ultimi filtri della pagina, D8). ⛔ Fuori da un setup da' errore:
+//    v. `storeDellaScheda`.
+export const useResiStore = storeDellaScheda('vendite-resi', (id) => defineStore(id, () => {
   const { emitDataChanged } = useTabEvents()
 
   // Floor temporale di default delle liste: vedi `defaultFiltroDataDaString`
@@ -166,6 +173,14 @@ export const useResiStore = defineStore('vendite-resi', () => {
     return res.data.data
   }
 
+  // Scopo: Sposta la riga di un posto, SU o GIU (§7 riga 2 e §14.4 di
+  //        brief-db-righe-documento-posizione-descrizione-note).
+  async function spostaRiga(resoId, rigaId, direzione) {
+    const res = await postSpostaRiga(resoId, rigaId, direzione)
+    emitDataChanged(TAB_ENTITIES.RESO, resoId)
+    return res.data.data
+  }
+
 
   return {
     // Lista: TUTTO il core, non un sottoinsieme (`fetchSospesa` e
@@ -176,8 +191,8 @@ export const useResiStore = defineStore('vendite-resi', () => {
     // azioni di dominio
     conferma, annulla, generaRiconsegna, chiudiRiconsegna, riapriRiconsegna,
     // righe
-    loadRighe, addRiga, aggiornaRiga, eliminaRiga,
+    loadRighe, addRiga, aggiornaRiga, eliminaRiga, spostaRiga,
   }
 }, {
   userScoped: true,
-})
+}))

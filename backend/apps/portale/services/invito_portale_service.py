@@ -6,7 +6,8 @@
 #        Qui resta solo cio' che e' della veste: risolvere l'entita' sorgente
 #        (clienti per CLIENTE, fornitori per FORNITORE_PORTALE) →
 #        soggetto_ruolo_id, l'azienda della veste CLIENTE (quella di lavoro
-#        dell'operatore), e creare se mancano credenziale e veste (spenta).
+#        dell'operatore), e la veste spenta dell'invito: la credenziale
+#        dell'email la trova o la crea il DB (`fn_invita_veste`).
 #        Emissione del token, reinvio, email e attivazione sono il building
 #        block unico `apps.core.services.invito_veste` (L-3, regola del 2): la
 #        stessa strada dell'operatore.
@@ -32,13 +33,24 @@ from apps.core.services.error_manager import ErrorManager
 from apps.core.services.invito_veste import (
     PORTA_PORTALE,
     InvitoVeste,
+    VesteDaInvitare,
     maschera_email,
     porta_della_veste,
 )
 from apps.core.services.perimetro_emittente import emittente_per_scrivere
+from apps.core.types import CredenzialePerEmailRow
 from apps.portale.db.portale_repository import PortaleRepository
 
 logger = logging.getLogger("security")
+
+
+# Scopo: L'etichetta del cliente nell'email d'invito («come <entita>»): il
+#        codice del suo conto, o l'id se il conto non ne ha uno.
+# ⭐ Regola del 2 (2026-12-08): la scrive anche l'approvazione di una domanda
+#    d'iscrizione (`IscrizioniOperatoreService.approva`), che invita la veste
+#    CLIENTE con la stessa email.
+def entita_cliente(ba_codice: str | None, cliente_id: int) -> str:
+    return f"Cliente {ba_codice or cliente_id}"
 
 E_INVITO_PORTALE = PORTA_PORTALE.codice_invito
 
@@ -68,6 +80,7 @@ class InvitoPortaleService:
         email: str,
         invitato_da_user_id: int,
         operatore: Any,
+        riusa_auth_user_id: int | None = None,
     ) -> dict[str, Any]:
         email_clean = self._clean_email(email)
         info = self._cliente_info(cliente_id)
@@ -77,8 +90,9 @@ class InvitoPortaleService:
             emittente_soggetto_ruolo_id=self._azienda_di_lavoro(operatore),
             email=email_clean,
             nome_destinatario=self._build_display_name(info),
-            entita_label=f"Cliente {info.get('ba_codice') or cliente_id}",
+            entita_label=entita_cliente(info.get("ba_codice"), cliente_id),
             invitato_da_user_id=invitato_da_user_id,
+            riusa_auth_user_id=riusa_auth_user_id,
         )
 
     # Scopo: Invia invito portale fornitore. Simmetrico a invia_invito_cliente
@@ -90,6 +104,7 @@ class InvitoPortaleService:
         fornitore_id: int,
         email: str,
         invitato_da_user_id: int,
+        riusa_auth_user_id: int | None = None,
     ) -> dict[str, Any]:
         email_clean = self._clean_email(email)
         info = self._fornitore_info(fornitore_id)
@@ -102,6 +117,7 @@ class InvitoPortaleService:
             nome_destinatario=self._build_display_name(info),
             entita_label=f"Fornitore {fornitore_id}",
             invitato_da_user_id=invitato_da_user_id,
+            riusa_auth_user_id=riusa_auth_user_id,
         )
 
     # Scopo: Reinvia invito portale invalidando token precedenti per
@@ -114,6 +130,7 @@ class InvitoPortaleService:
         email: str,
         invitato_da_user_id: int,
         operatore: Any,
+        riusa_auth_user_id: int | None = None,
     ) -> dict[str, Any]:
         # Fix analisi-fix-transazioni #17: l'invalidazione dei token della
         # veste sta DENTRO l'atomic dell'emissione (BB `InvitoVeste.emetti`,
@@ -124,6 +141,7 @@ class InvitoPortaleService:
             email=email,
             invitato_da_user_id=invitato_da_user_id,
             operatore=operatore,
+            riusa_auth_user_id=riusa_auth_user_id,
         )
 
     # Scopo: L'azienda della veste CLIENTE che l'operatore invita: la sua
@@ -148,12 +166,14 @@ class InvitoPortaleService:
         fornitore_id: int,
         email: str,
         invitato_da_user_id: int,
+        riusa_auth_user_id: int | None = None,
     ) -> dict[str, Any]:
         # Stessa strada dell'invito: vedi reinvia_invito_cliente.
         return self.invia_invito_fornitore(
             fornitore_id=fornitore_id,
             email=email,
             invitato_da_user_id=invitato_da_user_id,
+            riusa_auth_user_id=riusa_auth_user_id,
         )
 
     # ── Stato + disattivazione veste (§6.2.4 + §6.2.6) ────────────────
@@ -322,14 +342,30 @@ class InvitoPortaleService:
             "identita_id": identita_id,
         }
 
+    # Scopo: La credenziale di un'email (username e vesti) per il dialog del
+    #        consenso al riuso, sul 409 `E_CREDENZIALE_DA_CONFERMARE`
+    #        dell'invito: confermato, l'invito si rimanda con il suo
+    #        `auth_user_id`. None = l'email non ha credenziale (anche vuota).
+    #        La stessa lettura del rifiuto del DB
+    #        (`AuthRepository.get_credenziale_per_email`).
+    # ⛔ IL PERIMETRO E' DEL DB: la funzione gira coi privilegi di chi chiama
+    #    e legge le vesti sotto la row level security di
+    #    `anagrafiche.identita_digitali` (le vesti CLIENTE le vede l'operatore
+    #    della loro azienda, le altre tutti). L'operatore non vede le vesti
+    #    CLIENTE di un'altra azienda: qui non si filtra niente in piu'.
+    # ⭐ Dal 2026-12-07 (brief-db-accessi-area-clienti §5.15.16 punto 11,
+    #    Q-FE-C11-2 decisa da Tid: «le sole vesti del perimetro»).
+    def get_credenziale_per_email(self, email: str | None) -> CredenzialePerEmailRow | None:
+        return self._auth_repo.get_credenziale_per_email(email)
+
     # Scopo: Flusso comune invito (cliente e fornitore). Qui la parte
-    # della veste: credenziale (riusata per email o creata col segnaposto
-    # non utilizzabile) e veste SPENTA, in transazione. Il resto e' il BB
-    # `InvitoVeste` (regola unica, analisi §4.2): flusso scelto sulla
-    # credenziale (password vera → attivazione con un clic, altrimenti la
-    # persona la sceglie), token pendenti della VESTE invalidati nella
-    # stessa transazione del nuovo, email fuori transazione (se fallisce il token
-    # resta valido). ⛔ La veste la accende solo il consumo del token (M-3).
+    # della veste: la veste SPENTA della credenziale dell'email, in
+    # transazione (`_veste_dell_invito`). Il resto e' il BB `InvitoVeste.invita`
+    # (regola unica, analisi §4.2): flusso scelto sulla credenziale (password
+    # vera → attivazione con un clic, altrimenti la persona la sceglie), token
+    # pendenti della VESTE invalidati nella stessa transazione del nuovo, email
+    # fuori transazione (se fallisce il token resta valido). ⛔ La veste la
+    # accende solo il consumo del token (M-3).
     def _invia_invito_common(
         self,
         *,
@@ -340,6 +376,7 @@ class InvitoPortaleService:
         nome_destinatario: str,
         entita_label: str,
         invitato_da_user_id: int,
+        riusa_auth_user_id: int | None = None,
     ) -> dict[str, Any]:
         ErrorManager.require(
             "@" in email,
@@ -348,42 +385,34 @@ class InvitoPortaleService:
         )
 
         porta = porta_della_veste(ruolo_applicativo)
+        riusata = False
 
-        with transaction.atomic():
-            auth_user_id, was_created = self._ensure_auth_user(
-                email=email, nome_destinatario=nome_destinatario
-            )
-            identita_id = self._ensure_identita(
-                auth_user_id=auth_user_id,
+        # La veste SPENTA della credenziale dell'email, nella transazione del
+        # token (BB `InvitoVeste.invita`).
+        def _veste() -> VesteDaInvitare:
+            nonlocal riusata
+            auth_user_id, identita_id, riusata = self._veste_dell_invito(
+                email=email,
                 soggetto_ruolo_id=soggetto_ruolo_id,
                 ruolo_applicativo=ruolo_applicativo,
                 emittente_soggetto_ruolo_id=emittente_soggetto_ruolo_id,
+                riusa_auth_user_id=riusa_auth_user_id,
+                nome_destinatario=nome_destinatario,
             )
-            # Flusso sulla credenziale, token pendenti della veste invalidati
-            # nella stessa transazione: BB.
-            emissione = self._invito.emetti(
-                porta,
-                auth_user_id=auth_user_id,
-                identita_id=identita_id,
-                ruolo_applicativo=ruolo_applicativo,
-                invitato_da_user_id=invitato_da_user_id,
-                meta={"entita": entita_label},
-            )
+            return VesteDaInvitare(auth_user_id=auth_user_id, identita_id=identita_id)
 
-        # ⭐ `inviato` e' l'esito della MAIL, non della chiamata (F-3): il
-        #    token c'e' comunque, e il client con `false` dice di reinviare.
-        inviato = self._invito.spedisci(
+        spedito = self._invito.invita(
             porta,
-            emissione,
-            auth_user_id=auth_user_id,
-            identita_id=identita_id,
-            destinatario=email,
+            veste=_veste,
+            ruolo_applicativo=ruolo_applicativo,
             invitato_da_user_id=invitato_da_user_id,
+            destinatario=email,
             variabili={
                 "nome": nome_destinatario,
                 "entita": entita_label,
                 "ruolo_applicativo": ruolo_applicativo,
             },
+            meta={"entita": entita_label},
             # L'azienda della veste: il link parte dalla sua porta principale
             # (la veste CLIENTE); senza azienda (il fornitore) da FRONTEND_URL.
             emittente_soggetto_ruolo_id=emittente_soggetto_ruolo_id,
@@ -391,107 +420,94 @@ class InvitoPortaleService:
 
         logger.info(
             "security.invito_portale_inviato user_id=%s ruolo=%s da=%s "
-            "created_user=%s is_cross=%s identita_id=%s inviato=%s",
-            auth_user_id,
+            "riusata=%s is_cross=%s identita_id=%s inviato=%s",
+            spedito.auth_user_id,
             ruolo_applicativo,
             invitato_da_user_id,
-            was_created,
-            emissione.is_cross,
-            identita_id,
-            inviato,
+            riusata,
+            spedito.is_cross,
+            spedito.identita_id,
+            spedito.inviato,
         )
 
         return {
-            "inviato": inviato,
+            "inviato": spedito.inviato,
             "email": maschera_email(email),
-            "auth_user_id": auth_user_id,
-            "identita_id": identita_id,
-            "nuovo_utente": was_created,
-            "is_cross": emissione.is_cross,
+            "auth_user_id": spedito.auth_user_id,
+            "identita_id": spedito.identita_id,
+            "nuovo_utente": not riusata,
+            "is_cross": spedito.is_cross,
         }
 
-    # Scopo: Restituisce l'auth_user_id se esiste per quell'email, altrimenti
-    # ne crea uno nuovo. Il second flag (bool) indica se e' stato creato.
-    def _ensure_auth_user(
-        self, *, email: str, nome_destinatario: str
-    ) -> tuple[int, bool]:
-        existing = self._auth_repo.find_auth_user_id_per_email(email)
-        if existing is not None:
-            return existing, False
-        # Split nome in first/last best-effort: usa l'unico campo
-        # nome_destinatario come first_name se non contiene spazi, altrimenti
-        # split al primo spazio. Il valore anagrafico vero vive sul soggetto.
-        first, last = self._split_name(nome_destinatario)
-        new_id = self._repo.create_auth_user_portale(
-            email=email,
-            # Password NON utilizzabile finche' l'invito non si attiva: e' cio'
-            # che al reinvio tiene l'utente nel flow INVITO.
-            password_hash="!",  # noqa: S106 — "!" = password inutilizzabile (convenzione Django), non un segreto
-            first_name=first,
-            last_name=last,
-        )
-        return new_id, True
-
-    # Scopo: Garantisce che esista la veste della credenziale sul soggetto
-    # per il tipo e l'azienda: la quaterna (credenziale, ruolo anagrafico,
-    # tipo, azienda). Ritorna
-    # l'`identita_id` (nuova o esistente) per consentire al caller di
-    # puntare la riga giusta nei verbi successivi (pattern richiesto dal
-    # modello 1:N §8.4.1, vedi `segna_invito_inviato`).
-    #
-    # Comportamento per stato della veste di QUESTA credenziale:
-    # - Non esiste: la invita (`fn_invita_veste`, nasce spenta). Si attiva
-    #   al consumo del token. Su un soggetto che ha gia' un referente e' un
-    #   referente in piu' (D-M7, giro 4 del brief-db-accessi-area-clienti,
-    #   2026-11-28).
-    # - Esiste gia' ATTIVA: ERRORE — la persona ha gia' accesso con quella
-    #   veste; un nuovo invito non ha senso (se serve reset credenziali, il
-    #   self-service password reset copre il caso).
-    # - Esiste spenta: e' il caso legittimo del reinvio (invito scaduto, mai
-    #   attivato, o veste revocata): la si lascia spenta, la accendera' il
-    #   consumo del token nuovo.
-    # ⭐ Fino al 2026-11-28 la veste si cercava per (ruolo anagrafico, tipo), e
-    #    quella di un'altra credenziale era un errore («gia' collegata a un
-    #    altro utente»): era il divieto «un referente per cliente» che D-M7 ha
-    #    ritirato. Cercando per credenziale, la veste di un'altra persona non
-    #    si trova per costruzione.
-    def _ensure_identita(
+    # Scopo: La veste SPENTA dell'invito, per la credenziale dell'email sul
+    # soggetto, il tipo e l'azienda (la quaterna). Ritorna (auth_user_id,
+    # identita_id, riusata).
+    # - La credenziale dell'email ha gia' la veste: e' il REINVIO (invito
+    #   scaduto, mai attivato, veste revocata). La veste resta spenta, la
+    #   accendera' il token nuovo. Nessun consenso da chiedere: la persona e'
+    #   gia' stata invitata con quella credenziale.
+    # - La veste e' gia' ACCESA: errore, la persona ha gia' accesso; per le
+    #   credenziali c'e' il reset della password.
+    # - Altrimenti l'invito: il verbo del DB `fn_invita_veste` con l'email
+    #   (`PortaleRepository.invita_veste`), che trova o crea la credenziale e
+    #   crea la veste spenta. Su un soggetto che ha gia' un referente e' un
+    #   referente in piu' (D-M7). La credenziale che c'e' la riusa solo col
+    #   consenso (`riusa_auth_user_id`, `E_CREDENZIALE_DA_CONFERMARE`), e mai
+    #   se e' di un'altra persona fisica (`E_CREDENZIALE_ALTRA_PERSONA`).
+    # ⭐ Dal 2026-12-07 (brief-db-accessi-area-clienti §5.15.16 punto 11): fino
+    #    ad allora la credenziale la cercava o la creava il BE
+    #    (`_ensure_auth_user`, `create_auth_user_portale` con uno username
+    #    suo) e una credenziale che c'era si riusava in silenzio. La
+    #    credenziale si legge con la stessa funzione del rifiuto del DB
+    #    (`AuthRepository.get_credenziale_per_email`).
+    def _veste_dell_invito(
         self,
         *,
-        auth_user_id: int,
+        email: str,
         soggetto_ruolo_id: int,
         ruolo_applicativo: str,
         emittente_soggetto_ruolo_id: int | None,
-    ) -> int:
-        existing = self._repo.find_veste_credenziale(
-            auth_user_id, soggetto_ruolo_id, ruolo_applicativo,
-            emittente_soggetto_ruolo_id,
-        )
-        if existing is None:
-            return self._repo.invita_veste(
-                auth_user_id=auth_user_id,
-                soggetto_ruolo_id=soggetto_ruolo_id,
-                ruolo_applicativo=ruolo_applicativo,
-                emittente_soggetto_ruolo_id=emittente_soggetto_ruolo_id,
+        riusa_auth_user_id: int | None,
+        nome_destinatario: str,
+    ) -> tuple[int, int, bool]:
+        credenziale = self._auth_repo.get_credenziale_per_email(email)
+        existing = (
+            self._repo.find_veste_credenziale(
+                credenziale["auth_user_id"], soggetto_ruolo_id, ruolo_applicativo,
+                emittente_soggetto_ruolo_id,
             )
-
-        identita_id = int(existing["identita_id"])
-
-        # Guard logico: identita gia' attiva = utente gia' ha accesso al
-        # portale con quella veste. Nuovo invito non ha senso: se serve
-        # reset credenziali l'utente usa "ho dimenticato la password".
-        if existing.get("attivo"):
+            if credenziale is not None
+            else None
+        )
+        if existing is not None:
+            # Guard logico: veste gia' accesa = la persona ha gia' accesso.
             ErrorManager.require(
-                False,
+                not existing.get("attivo"),
                 code=E_INVITO_PORTALE,
                 message=(
                     "L'utente ha gia' accesso a questa veste del portale. "
                     "Per problemi di credenziali usare il reset password."
                 ),
             )
+            assert credenziale is not None
+            return int(credenziale["auth_user_id"]), int(existing["identita_id"]), True
 
-        # Identita disattivata (reinvio): resta com'e', la attiva il token.
-        return identita_id
+        nome, cognome = self._split_name(nome_destinatario)
+        invitata = self._repo.invita_veste(
+            email=email,
+            soggetto_ruolo_id=soggetto_ruolo_id,
+            ruolo_applicativo=ruolo_applicativo,
+            emittente_soggetto_ruolo_id=emittente_soggetto_ruolo_id,
+            riusa_auth_user_id=riusa_auth_user_id,
+            # Solo per una credenziale nuova: il nome vero sta sul soggetto.
+            nome=nome or None,
+            cognome=cognome or None,
+        )
+        return (
+            int(invitata["auth_user_id"]),
+            int(invitata["identita_id"]),
+            bool(invitata["riusata"]),
+        )
 
     # Scopo: Costruisce il nome da mostrare nell'email a partire dal record
     # soggetto. Preferisce ragione_sociale_completa (PG/ENTE) con fallback

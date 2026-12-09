@@ -33,8 +33,12 @@
 > ⚠️ **Perimetro:** questa analisi guarda la **commessa e il ciclo di vendita**.
 > Il lato magazzino — l'aggancio del movimento al documento di origine, l'ODL come
 > sorgente, l'unicità del ledger — è già aperto e non si duplica qui:
-> [analisi-db-magazzino-aggancio-documento-e-produzione](analisi-db-magazzino-aggancio-documento-e-produzione.md).
+> [analisi-db-magazzino-aggancio-documento-e-produzione](../work-done/2026/analisi-db-magazzino-aggancio-documento-e-produzione.md).
 > I due brief sono **gemelli** e le loro decisioni si tengono (vedi §7).
+>
+> ⚠️ **2026-12-08 — la D-5 del magazzino vive qui.** L'analisi aggancio è archiviata (Tid, 2026-12-08):
+> otto decisioni su nove sono costruite, e l'unica aperta, la D-5 (l'ODL è una sorgente o un anello?), è
+> passata in §7, «La D-5 del magazzino», accanto alla sua gemella. Le due si decidono insieme.
 
 ---
 
@@ -166,7 +170,7 @@ scrive, la seconda si costruisce, la terza si aggiunge a ciò che esiste già.
 
 ### A. L'oggetto ODL: nominato e mai nato
 
-L'[analisi magazzino](analisi-db-magazzino-aggancio-documento-e-produzione.md) lo
+L'[analisi magazzino](../work-done/2026/analisi-db-magazzino-aggancio-documento-e-produzione.md) lo
 copre (§6 e D-5). Quello che si aggiunge qui, verificato sul codice:
 
 * ⛔ `causali.richiede_odl` e `causali.contabilizza_cdc` sono **flag morti**:
@@ -254,6 +258,42 @@ Le due strade, con il loro costo dichiarato:
 * la BoM è **immutabile per disegno** (ancorata agli snapshot di
   `commesse_attivita`): una distinta di produzione ha bisogno di **varianti per
   ODL**, che è il requisito opposto (§8.4).
+
+### La D-5 del magazzino — arrivata qui il 2026-12-08
+
+> Trasferita dall'[analisi aggancio](../work-done/2026/analisi-db-magazzino-aggancio-documento-e-produzione.md)
+> (§7, §8), archiviata il 2026-12-08 su decisione di Tid. ⏸️ **Aperta**: la prende Tid, **insieme** alla
+> domanda di questa sezione.
+
+**La domanda.** L'ordine di lavoro (ODL) sarà una **sorgente** come le altre, cioè una riga in
+`config.sorgenti` che il registro di magazzino nomina, oppure un **anello proprio**, con un ledger suo che
+riversa in `magazzino`? La prima strada riusa ciò che esiste; la seconda si sceglie quando il dominio ha un
+ciclo di vita che il magazzino non deve conoscere.
+
+**Perché la produzione non è «un consumatore in più»:** rompe due assunzioni, ed entrambe sono già risolte
+sul modello di oggi.
+
+1. **Una riga di documento genera N movimenti, in tempi diversi** (prelievi e versamenti parziali). Il
+   registro lo regge: l'identità del movimento è `uq_mag_movimenti_identita` (tipo, chiave del documento,
+   riga, dettaglio, causale, discriminanti fisici), e un'operazione parziale è **un record per tranche**
+   (analisi carico e scarico §6). Due riprese sono due record.
+2. **Un movimento ha sempre una sorgente** (D-6, 2026-09-14, `movimenti.sorgente_tipo_id NOT NULL`):
+   l'ODL, o una sua riga o un suo dettaglio, è quella sorgente.
+
+**Che cosa c'è già sul lato magazzino** (struttura, 2026-12-08):
+
+* le causali `ODL_USCITA_MAT`, `ODL_ENTRATA_MAT` e `ODL_VERSAMENTO_PF` nel seed di `magazzino.causali`;
+* la grammatica del modello unico della sorgente: un tipo a catalogo dichiara la tabella del documento, delle
+  righe e del dettaglio (`target_table`, `righe_table`, `dettaglio_table`), e il guard unico
+  `script.trgfn_guard_sorgente` e la vista degli orfani (`dbops.vw_sorgenti_orfane`) lo coprono senza
+  codice nuovo ([Sorgente polimorfa](../../guide/sorgente-polimorfa.md));
+* nessuna sorgente ODL e nessuna tabella dell'ordine di lavoro.
+
+**Come si tiene con la domanda di questa sezione:** se la commessa resta il contenitore di fatturazione
+(prima colonna della tabella sopra), la produzione nasce in un anello suo e l'ODL entra nel magazzino come
+**sorgente** (+1 riga in `config.sorgenti`). Se la commessa diventa la testata di progetto (seconda
+colonna), la sorgente del magazzino sarebbe la riga di commessa. In tutti e due i casi il registro non
+cambia forma: cambia **chi** è la sorgente.
 
 ---
 
@@ -413,7 +453,7 @@ cui possono partire prima che la §7 abbia una risposta.
 
 * **L'aggancio del movimento al documento**, l'ODL come sorgente o anello,
   l'unicità del ledger, il guard tipizzato: stanno nell'[analisi
-  magazzino](analisi-db-magazzino-aggancio-documento-e-produzione.md),
+  magazzino](../work-done/2026/analisi-db-magazzino-aggancio-documento-e-produzione.md),
   decisioni D-1 → D-9.
 * **La decisione sulla testata** (§7): analisi separata, per volontà di Tid.
 * **Valorizzazione, lotti, seriali, ubicazioni, RLS su `magazzino`**: §9 del brief
@@ -426,7 +466,7 @@ cui possono partire prima che la §7 abbia una risposta.
 ## 11. Riferimenti
 
 * Il gemello sul magazzino:
-  [analisi-db-magazzino-aggancio-documento-e-produzione.md](analisi-db-magazzino-aggancio-documento-e-produzione.md)
+  [analisi-db-magazzino-aggancio-documento-e-produzione.md](../work-done/2026/analisi-db-magazzino-aggancio-documento-e-produzione.md)
 * Convenzione della sorgente polimorfa: [sorgente-polimorfa.md](../../guide/sorgente-polimorfa.md)
 * Stato dei domini: [mappa-concentrica.md](../../mappa-concentrica.md) § Anello 3
 * Il punto d'aggancio operativo:

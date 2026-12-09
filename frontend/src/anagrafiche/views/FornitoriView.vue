@@ -15,7 +15,7 @@ import FornitoreDrawer from '../components/FornitoreDrawer.vue'
 import SottoDrawerRuolo from '../components/SottoDrawerRuolo.vue'
 
 const drawer = useDrawerState()
-const store = useFornitoriStore()
+const store = useFornitoriStore({ diCasa: true })
 const { onDrawerSaved } = useDrawerSavedListRefresh(store, drawer)
 useReadonlyMode(READONLY_DOMAINS.ANAGRAFICHE, READONLY_MODELS.FORNITORE)
 

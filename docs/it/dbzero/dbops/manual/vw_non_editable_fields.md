@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `dbops.vw_non_editable_fields`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -64,7 +64,7 @@ presidio `dbops/test-lock-columns-convergenza`, e il runner li riallinea.
 
 * **i blocchi condizionali**, che dipendono dallo stato della riga (i flag di struttura di un
   articolo padre di una distinta in vigore, i campi di un documento in uno stato chiuso): per
-  quelli, data una riga, c'è `dbops.fn_non_editable_fields`. Le regole di modifica più complesse
+  quelli, data una riga, c'è `dbops.fn_lucchetto_colonne` (per il form `dbops.fn_non_editable_fields`). Le regole di modifica più complesse
   restano nei guard di dominio e nei service.
 
 ---

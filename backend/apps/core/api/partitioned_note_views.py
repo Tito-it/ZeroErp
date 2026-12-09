@@ -115,8 +115,7 @@ def make_note_views(
             "anchor_tipo": serializers.CharField(required=False),
             "posizione": serializers.CharField(required=False),
             "seq": serializers.IntegerField(required=False),
-            "visibile": serializers.BooleanField(required=False),
-            "solo_stampa": serializers.BooleanField(required=False),
+            "in_stampa": serializers.BooleanField(required=False),
             "id_stile": serializers.IntegerField(required=False),
             "id_lingua": serializers.IntegerField(required=False),
             "meta": serializers.JSONField(required=False),
@@ -132,8 +131,7 @@ def make_note_views(
             "anchor_tipo": serializers.CharField(required=False),
             "posizione": serializers.CharField(required=False),
             "seq": serializers.IntegerField(required=False),
-            "visibile": serializers.BooleanField(required=False),
-            "solo_stampa": serializers.BooleanField(required=False),
+            "in_stampa": serializers.BooleanField(required=False),
             "id_stile": serializers.IntegerField(required=False),
             "id_lingua": serializers.IntegerField(required=False),
             "meta": serializers.JSONField(required=False),
@@ -218,9 +216,9 @@ def make_note_views(
                 *_parametri_perimetro,
                 *_parametri_riga,
                 OpenApiParameter(
-                    name="include_invisible", type=bool,
+                    name="solo_in_stampa", type=bool,
                     location=OpenApiParameter.QUERY, required=False,
-                    description="Default True; passare False per filtrare visibile=TRUE.",
+                    description="Default False (a video si vedono tutte); True per le sole note in_stampa.",
                 ),
                 *parametri_finestra(),
             ],
@@ -235,7 +233,7 @@ def make_note_views(
                 qp_int_strict(raw_riga, "target_riga_id", default=0)
                 if raw_riga is not None else None
             )
-            include_invisible = qp_bool_optional(qp.get("include_invisible"), "include_invisible", default=True)
+            solo_in_stampa = qp_bool_optional(qp.get("solo_in_stampa"), "solo_in_stampa", default=False)
             # Finestra (`limit`/`offset`, dal 2026-10-21 un dialetto solo),
             # ricerca e ordinamento (dal 2026-10-31) in una lettura: senza
             # `order_by` vale l'ordine di partenza delle note.
@@ -246,7 +244,7 @@ def make_note_views(
             results, total = svc.list_note(
                 target_id=target_id,
                 target_riga_id=target_riga_id,
-                include_invisible=include_invisible,
+                solo_in_stampa=solo_in_stampa,
                 search=p["search"],
                 order_by=p["order_by"],
                 order_dir=p["order_dir"],

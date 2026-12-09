@@ -1,0 +1,134 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA RIGA BASE NON SI SPEGNE E NON SI TOGLIE: IL GUARD IN a03
+#   catalogo.trgfn_articoli_uom_operativa_guard_base_ferma()
+#   trg_articoli_uom_operativa_a03_guard_base_ferma_upd_dlt (WHEN OLD.is_base)
+#   I rami di modifica e di cancellazione stavano in
+#   catalogo.trgfn_articoli_uom_operativa_guard_base, a10. Qui restano «non si
+#   spegne» e «non si toglie». «Non si sposta» (unita', articolo) era una copia
+#   del lucchetto di colonna, che ferma gia' articolo_id e uom_id in a03 e
+#   parlava per primo: il ramo si raggiungeva solo a porta di manutenzione
+#   aperta. Con Q-G4-10 (a) il ramo si ritira, anche is_base entra nel registro
+#   del lucchetto (80_data), e la porta di manutenzione vale anche per la riga
+#   base: la manutenzione esiste per correggere, e la riga base sbagliata e' il
+#   caso tipico. E' una garanzia ritirata (brief §11.11).
+#   In a03 ordina prima del lucchetto («guard» < «lock»): su un UPDATE che
+#   spegne la base e ne cambia l'unita' parla «non si spegne», tutte e due
+#   immutabilita'.
+#   Stesso codice e stessa frase di prima (E_UOM_RIGA_BASE_IMMUTABILE, campo
+#   attivo o uom_id).
+#   brief-db-immutabilita-parla-per-prima §11 (giro 4b, punto 11, Q-G4-10 a).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/catalogo/20261207-41-create-trgfn-articoli-uom-operativa-guard-base-ferma-mctit.yaml
+
+  - changeSet:
+      id: 20261207-41-create-trgfn-articoli-uom-operativa-guard-base-ferma
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Guard a03 di catalogo.articoli_uom_operativa: la riga base non si spegne e non si toglie.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: 0
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc
+               WHERE oid = to_regprocedure('catalogo.trgfn_articoli_uom_operativa_guard_base_ferma()')
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION catalogo.trgfn_articoli_uom_operativa_guard_base_ferma()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: la riga dell'unita' base di un articolo non si spegne e non si toglie:
+              --   e' l'unita' in cui l'articolo si conta. Nessuno stato la riapre, quindi
+              --   fase a03, prima della chiave inesistente (a09) e dei guard di valore (a10).
+              --   La riaccensione di una base spenta passa. Passa la sua cancellazione quando
+              --   l'articolo non c'e' piu' (ON DELETE CASCADE).
+              --   Che la riga base non cambi unita', articolo ne' is_base lo dice il
+              --   lucchetto di colonna (dbops.automation_lock_columns); fattore 1 e nessuna
+              --   data il CHECK chk_articoli_uom_operativa_base_fissa; la nascita
+              --   catalogo.trgfn_articoli_uom_operativa_guard_base (a10).
+              -- Montaggio: BEFORE UPDATE OF attivo OR DELETE, WHEN OLD.is_base.
+              DECLARE
+                  v_codice     catalogo.articoli.codice%TYPE;
+                  v_uom_codice catalogo.unita_misura.codice%TYPE;
+                  -- tipo esplicito: il NOME della colonna da evidenziare nel form.
+                  v_campo      text;
+              BEGIN
+                  IF TG_OP = 'DELETE' THEN
+                      v_campo := 'uom_id';
+                  ELSIF OLD.attivo IS TRUE AND NEW.attivo IS NOT TRUE THEN
+                      v_campo := 'attivo';
+                  ELSE
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT a.codice, u.codice INTO v_codice, v_uom_codice
+                    FROM catalogo.articoli a
+                    LEFT JOIN catalogo.unita_misura u ON u.id = a.uom_id
+                   WHERE a.id = OLD.articolo_id;
+
+                  -- Articolo che non c'e' piu': e' la sua cancellazione, e la riga base va
+                  -- con lui.
+                  IF NOT FOUND THEN
+                      RETURN OLD;
+                  END IF;
+
+                  PERFORM script.fn_log_and_raise_error(
+                      'catalogo', 'catalogo.trgfn_articoli_uom_operativa_guard_base_ferma',
+                      'E_UOM_RIGA_BASE_IMMUTABILE',
+                      jsonb_build_object(
+                          'campo',       v_campo,
+                          'operazione',  TG_OP,
+                          'articolo_id', OLD.articolo_id,
+                          'riga_id',     OLD.id,
+                          'bersaglio',   jsonb_build_array(
+                                             jsonb_build_object('tipo', 'ARTICOLO', 'id', OLD.articolo_id::text))),
+                      NULL::uuid,
+                      COALESCE(v_uom_codice, '—'), COALESCE(v_codice, '—'));
+                  RETURN NULL;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION catalogo.trgfn_articoli_uom_operativa_guard_base_ferma() IS
+                'Guard BEFORE UPDATE OF attivo OR DELETE di catalogo.articoli_uom_operativa, fase a03, montato WHEN OLD.is_base: la '
+                'riga dell''unita'' base di un articolo non si spegne e non si toglie (E_UOM_RIGA_BASE_IMMUTABILE, campo attivo o '
+                'uom_id, coi codici dell''unita'' base e dell''articolo; bersaglio l''articolo). La riaccensione di una base spenta '
+                'passa; passa la cancellazione quando l''articolo non c''e'' piu'' (ON DELETE CASCADE). Che la riga base non cambi '
+                'unita'', articolo ne'' is_base lo dice il lucchetto di colonna (dbops.automation_lock_columns, con la porta di '
+                'manutenzione); fattore 1 e nessuna data il CHECK chk_articoli_uom_operativa_base_fissa; la nascita '
+                'catalogo.trgfn_articoli_uom_operativa_guard_base (a10).';
+
+              DROP TRIGGER IF EXISTS trg_articoli_uom_operativa_a03_guard_base_ferma_upd_dlt ON catalogo.articoli_uom_operativa;
+
+              CREATE TRIGGER trg_articoli_uom_operativa_a03_guard_base_ferma_upd_dlt
+                  BEFORE DELETE OR UPDATE OF attivo ON catalogo.articoli_uom_operativa
+                  FOR EACH ROW
+                  WHEN (OLD.is_base)
+                  EXECUTE FUNCTION catalogo.trgfn_articoli_uom_operativa_guard_base_ferma();
+
+              COMMENT ON TRIGGER trg_articoli_uom_operativa_a03_guard_base_ferma_upd_dlt ON catalogo.articoli_uom_operativa IS
+                'La riga dell''unita'' base non si spegne e non si toglie (catalogo.trgfn_articoli_uom_operativa_guard_base_ferma).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER trg_articoli_uom_operativa_a03_guard_base_ferma_upd_dlt ON catalogo.articoli_uom_operativa;
+              DROP FUNCTION catalogo.trgfn_articoli_uom_operativa_guard_base_ferma();

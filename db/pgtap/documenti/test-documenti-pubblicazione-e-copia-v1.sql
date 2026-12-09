@@ -15,7 +15,8 @@
 --   La forma
 --   1) valido_dal e' obbligatorio per ogni stato fuori bozza (la definizione)
 --   2) il CHECK della sola PUBBLICATA non c'e' piu'
---   3) il guard dello stato e' montato una volta, su INSERT e UPDATE
+--   3) il guard dello stato e' montato una volta, su INSERT e UPDATE (l'origine,
+--      derivata_da_versione_id, nell'elenco dal giro 4a dell'immutabilita')
 --   4) ... e scatta prima del guard comune delle date
 --   Uno stato fuori bozza si scrive solo dalla pubblicazione
 --   5) una versione non nasce PUBBLICATA
@@ -161,8 +162,8 @@ SELECT is(
        FROM pg_trigger t
       WHERE t.tgrelid = 'documenti.template_documenti_versioni'::regclass
         AND t.tgfoid = 'documenti.trgfn_template_documenti_versioni_protect_pubblicata'::regproc),
-    'CREATE TRIGGER trg_template_documenti_versioni_a05_protect_pubblicata_ins_upd BEFORE INSERT OR UPDATE OF html_template, css_template, markdown_template, render_engine_id, formato_template, page_format, page_orientation, margin_top_mm, margin_right_mm, margin_bottom_mm, margin_left_mm, valido_dal, valido_al, context_schema, versione_contesto, template_documento_id, versione, stato',
-    '3) il guard dello stato e'' montato una volta, su INSERT e UPDATE, con lo stato nell''elenco');
+    'CREATE TRIGGER trg_template_documenti_versioni_a05_protect_pubblicata_ins_upd BEFORE INSERT OR UPDATE OF html_template, css_template, markdown_template, render_engine_id, formato_template, page_format, page_orientation, margin_top_mm, margin_right_mm, margin_bottom_mm, margin_left_mm, valido_dal, valido_al, context_schema, versione_contesto, template_documento_id, versione, derivata_da_versione_id, stato',
+    '3) il guard dello stato e'' montato una volta, su INSERT e UPDATE, con lo stato e l''origine nell''elenco');
 
 -- Fra i BEFORE della stessa riga l'ordine e' alfabetico: l'immutabilita' prima
 -- del guard comune delle date (linee guida trigger, «La fase»).

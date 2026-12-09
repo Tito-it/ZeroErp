@@ -1,0 +1,180 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# Building block: la riga vicina, sopra o sotto, nella stessa sezione
+#   script.fn_documento_riga_vicina(documento, testata, riga_nr, sezione, direzione)
+#   Richiesta BE del 2026-12-09 (D-SP-1 (a): spostare una riga per
+#   direzione); decisioni di Tid del 2026-12-09 (tutte le righe, attive o
+#   no; il preventivo ha la sezione degli oneri).
+#
+# -- PERCHE' -----------------------------------------------------
+#   Le frecce su/giu' scambiano una riga con la vicina nell'ordine in cui il
+#   documento si mostra e si stampa: sezione_documento, poi riga_nr. Con una
+#   posizione assoluta (riga_nr -+ 1) le frecce non fanno niente sui buchi
+#   (righe 1, 5, 6) e attraversano la sezione degli oneri. «Qual e' la
+#   vicina» e' la regola che leggono la capability (lo spegnimento della
+#   freccia, script.fn_check_documento_riga_scambiabile) e il verbo
+#   (vendite.fn_documento_riga_scambia): sta qui, una volta.
+#
+# -- LA REGOLA ----------------------------------------------------
+#   La vicina e' la riga dello stesso documento e della stessa sezione
+#   (script.fn_riga_sezione_documento) con il riga_nr piu' alto sotto quello
+#   dato (SU), o il piu' basso sopra (GIU). Tutte le righe, attive o no: la
+#   posizione e' di tutte, e le viste di riga le restituiscono tutte.
+#   Nessuna vicina: NULL (la riga e' al bordo della sua sezione).
+#   I buchi non contano: la vicina di 1 in 1, 5, 6 e' 5.
+#
+# -- FORMA --------------------------------------------------------
+#   Riceve i dati della riga, non il suo id: la vista di riga li ha gia' in
+#   mano (linee-guida-sql §13.2, lettura e giudizio in due meta'), il verbo
+#   li legge dopo il lucchetto della testata. Elenco CHIUSO di tabelle,
+#   scelto dal documento: nessun nome dal chiamante, nessun SQL dinamico, e
+#   ogni ricerca scende l'indice (testata, riga_nr) fermandosi alla prima
+#   riga della sezione. SECURITY INVOKER, STABLE: chi chiede vede le righe
+#   che la sua RLS gli lascia, e le righe di un documento hanno il perimetro
+#   del documento.
+#
+# -- CODICI -------------------------------------------------------
+#   E_DOC_TIPO_NON_GESTITO (documento fuori elenco), E_DBOPS_CHIAMATA_NON_VALIDA
+#   (testata, riga_nr, sezione o direzione mancanti o fuori dominio): errori
+#   di chiamante, nessuna persona sceglie questi valori.
+# La rollback toglie la funzione.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261208-73-create-fn-documento-riga-vicina-mctit.yaml
+
+  - changeSet:
+      id: 20261208-73-create-fn-documento-riga-vicina
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Building block script.fn_documento_riga_vicina: la riga sopra o sotto nella stessa sezione di
+        preventivo, ordine, DDT o reso, per lo scambio di una riga con la vicina e le sue capability.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_documento_riga_vicina(
+                  p_documento  config.sorgenti.codice_interno%TYPE,
+                  p_testata_id bigint,    -- nudo: l'id della testata di quattro documenti diversi
+                  p_riga_nr    integer,   -- nudo: il riga_nr di quattro tabelle diverse
+                  p_sezione    smallint,  -- nudo: la sezione, calcolata da script.fn_riga_sezione_documento
+                  p_direzione  text       -- nudo: SU o GIU, scelta del chiamante, nessuna colonna
+              )
+              RETURNS bigint              -- nudo: l'id di una riga di quattro tabelle diverse
+              LANGUAGE plpgsql
+              STABLE
+              AS $fn$
+              DECLARE
+                  v_chi CONSTANT dbops.error_log.function_name%TYPE := 'script.fn_documento_riga_vicina';
+                  v_id  bigint;  -- nudo: come il risultato
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   La riga vicina di una riga di documento, nell'ordine in
+                  --   cui il documento si mostra: stessa sezione, riga_nr
+                  --   precedente (SU) o successivo (GIU). NULL: nessuna, la
+                  --   riga e' al bordo della sua sezione.
+                  -- Consumatori: script.fn_check_documento_riga_scambiabile
+                  --   (la capability) e vendite.fn_documento_riga_scambia (il
+                  --   verbo).
+                  -- =========================================================
+                  IF p_testata_id IS NULL OR p_testata_id <= 0
+                     OR p_riga_nr IS NULL OR p_sezione IS NULL
+                     OR p_direzione IS NULL OR p_direzione NOT IN ('SU', 'GIU') THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', v_chi, 'E_DBOPS_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('documento', p_documento, 'testata_id', p_testata_id,
+                                             'riga_nr', p_riga_nr, 'sezione', p_sezione,
+                                             'direzione', p_direzione),
+                          NULL::uuid,
+                          v_chi, 'testata (> 0), riga_nr e sezione obbligatori, direzione SU o GIU');
+                  END IF;
+
+                  -- Per ogni documento due ricerche, una per verso: quella
+                  -- dell'altro verso si spegne sul parametro, e quella che
+                  -- resta scende l'indice (testata, riga_nr) fino alla prima
+                  -- riga della stessa sezione.
+                  IF p_documento = 'PREVENTIVO' THEN
+                      SELECT x.id INTO v_id
+                        FROM ((SELECT r.id FROM vendite.preventivi_righe r
+                                WHERE p_direzione = 'SU' AND r.preventivo_id = p_testata_id
+                                  AND r.riga_nr < p_riga_nr
+                                  AND script.fn_riga_sezione_documento(r.articolo_id) = p_sezione
+                                ORDER BY r.riga_nr DESC LIMIT 1)
+                              UNION ALL
+                              (SELECT r.id FROM vendite.preventivi_righe r
+                                WHERE p_direzione = 'GIU' AND r.preventivo_id = p_testata_id
+                                  AND r.riga_nr > p_riga_nr
+                                  AND script.fn_riga_sezione_documento(r.articolo_id) = p_sezione
+                                ORDER BY r.riga_nr LIMIT 1)) x;
+
+                  ELSIF p_documento = 'ORDINE_VENDITA' THEN
+                      SELECT x.id INTO v_id
+                        FROM ((SELECT r.id FROM vendite.ordini_righe r
+                                WHERE p_direzione = 'SU' AND r.ordine_id = p_testata_id
+                                  AND r.riga_nr < p_riga_nr
+                                  AND script.fn_riga_sezione_documento(r.articolo_id) = p_sezione
+                                ORDER BY r.riga_nr DESC LIMIT 1)
+                              UNION ALL
+                              (SELECT r.id FROM vendite.ordini_righe r
+                                WHERE p_direzione = 'GIU' AND r.ordine_id = p_testata_id
+                                  AND r.riga_nr > p_riga_nr
+                                  AND script.fn_riga_sezione_documento(r.articolo_id) = p_sezione
+                                ORDER BY r.riga_nr LIMIT 1)) x;
+
+                  ELSIF p_documento = 'DDT_VENDITA' THEN
+                      SELECT x.id INTO v_id
+                        FROM ((SELECT r.id FROM vendite.ddt_righe r
+                                WHERE p_direzione = 'SU' AND r.ddt_id = p_testata_id
+                                  AND r.riga_nr < p_riga_nr
+                                  AND script.fn_riga_sezione_documento(r.articolo_id) = p_sezione
+                                ORDER BY r.riga_nr DESC LIMIT 1)
+                              UNION ALL
+                              (SELECT r.id FROM vendite.ddt_righe r
+                                WHERE p_direzione = 'GIU' AND r.ddt_id = p_testata_id
+                                  AND r.riga_nr > p_riga_nr
+                                  AND script.fn_riga_sezione_documento(r.articolo_id) = p_sezione
+                                ORDER BY r.riga_nr LIMIT 1)) x;
+
+                  ELSIF p_documento = 'RESO_VENDITA' THEN
+                      SELECT x.id INTO v_id
+                        FROM ((SELECT r.id FROM vendite.resi_righe r
+                                WHERE p_direzione = 'SU' AND r.reso_id = p_testata_id
+                                  AND r.riga_nr < p_riga_nr
+                                  AND script.fn_riga_sezione_documento(r.articolo_id) = p_sezione
+                                ORDER BY r.riga_nr DESC LIMIT 1)
+                              UNION ALL
+                              (SELECT r.id FROM vendite.resi_righe r
+                                WHERE p_direzione = 'GIU' AND r.reso_id = p_testata_id
+                                  AND r.riga_nr > p_riga_nr
+                                  AND script.fn_riga_sezione_documento(r.articolo_id) = p_sezione
+                                ORDER BY r.riga_nr LIMIT 1)) x;
+
+                  ELSE
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', v_chi, 'E_DOC_TIPO_NON_GESTITO',
+                          jsonb_build_object('documento', p_documento, 'testata_id', p_testata_id),
+                          NULL::uuid,
+                          COALESCE(p_documento, '<null>'));
+                  END IF;
+
+                  RETURN v_id;
+              END
+              $fn$;
+
+              COMMENT ON FUNCTION script.fn_documento_riga_vicina(config.sorgenti.codice_interno%TYPE, bigint, integer, smallint, text) IS
+              'Building block: la riga vicina di una riga di documento nell''ordine in cui il documento si mostra e si stampa (sezione, poi posizione). Riceve il documento (PREVENTIVO, ORDINE_VENDITA, DDT_VENDITA, RESO_VENDITA), la testata, il riga_nr e la sezione della riga (script.fn_riga_sezione_documento) e la direzione: SU restituisce l''id della riga della stessa sezione col riga_nr piu'' alto sotto quello dato, GIU col piu'' basso sopra. NULL: nessuna vicina, la riga e'' al bordo della sua sezione. Conta tutte le righe del documento, attive o no; i buchi nella numerazione non contano. Elenco chiuso di tabelle, nessun SQL dinamico; SECURITY INVOKER, legge le righe con la RLS di chi chiede. Solleva E_DOC_TIPO_NON_GESTITO per un documento fuori elenco ed E_DBOPS_CHIAMATA_NON_VALIDA per testata, posizione, sezione o direzione mancanti o fuori dominio. Consumatori: script.fn_check_documento_riga_scambiabile e vendite.fn_documento_riga_scambia.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            sql: DROP FUNCTION IF EXISTS script.fn_documento_riga_vicina(character varying, bigint, integer, smallint, text);

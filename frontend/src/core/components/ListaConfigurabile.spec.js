@@ -44,6 +44,8 @@
 //  14) ⭐ il verso che parte e' quello che la freccia mostra, anche su una
 //      colonna data di una lista aperta DESC: giro crescente -> decrescente
 //      -> niente
+//  15) ⭐ sulla colonna di partenza (`removableSort: false` dal caller) il giro
+//      e' solo crescente <-> decrescente: il passo «niente» non c'e'
 // ------------------------------------------------------------
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -293,5 +295,37 @@ describe('ListaConfigurabile', () => {
     const terzo = await clic()
     expect(terzo.sortField ?? null).toBeNull()
     expect(intestazione().attributes('aria-sort')).toBe('none')
+  })
+
+  // 🔴 Visto da Tid il 2026-12-07 (collaudo della partenza delle liste dal
+  //    preset): sulla colonna di partenza il passo «niente» chiede la lista
+  //    senza `order_by`, il backend rimette il preset, e il clic ripristina un
+  //    ordine gia' a video. `useSearchTable` spegne quel passo con
+  //    `removableSort: false` nelle `paginatorProps`; qui si prova che la
+  //    lista lo rispetta e che freccia e verso inviato restano uguali.
+  it('15) sulla colonna di partenza il giro e\' solo crescente <-> decrescente', async () => {
+    const w = montaLista({
+      rows: RIGHE, total: 7, sortField: 'scadenza', sortOrder: -1,
+      paginatorOptions: { removableSort: false },
+    })
+    await w.vm.$nextTick()
+    const intestazione = () => w.findAll('th').find((th) => th.text().includes('Scadenza'))
+    const clic = async () => {
+      await intestazione().trigger('click')
+      const ev = w.emitted('sort').at(-1)[0]
+      await w.setProps({ sortField: ev.sortField ?? null, sortOrder: ev.sortOrder ?? null })
+      return ev
+    }
+    expect(intestazione().attributes('aria-sort')).toBe('descending')
+
+    const versi = []
+    for (let i = 0; i < 4; i += 1) {
+      const ev = await clic()
+      expect(ev.sortField).toBe('scadenza')
+      versi.push([ev.sortOrder, intestazione().attributes('aria-sort')])
+    }
+    expect(versi).toEqual([
+      [1, 'ascending'], [-1, 'descending'], [1, 'ascending'], [-1, 'descending'],
+    ])
   })
 })

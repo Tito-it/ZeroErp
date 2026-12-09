@@ -1,0 +1,95 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_id_fiscale_univoco_cf_piva — la chiave del soggetto, in una sede sola
+#   Brief: brief-db-accessi-area-clienti §5.15.14 (lotto L8), F-7, Q-L8-9 (Tid, 2026-12-06).
+#
+# ── CHE COSA ─────────────────────────────────────────────────────
+#   La composizione «CF P.IVA» che fa la chiave del soggetto con lo stato
+#   (uq_soggetto_idstato_id_fiscale_univoco): tutti e due e diversi, uniti da
+#   uno spazio; altrimenti quello che c'e'. Fino a oggi stava solo
+#   nell'espressione della colonna generata anagrafiche.soggetti.
+#   id_fiscale_univoco_cf_piva; la conferma dell'iscrizione (L8) cerca il
+#   soggetto con la stessa chiave: seconda copia, quindi un BB (regola del 2).
+#   La colonna lo adotta in 00_schema/20261206-61, nello stesso lotto (Q-L8-9).
+#
+# ── FORMA ────────────────────────────────────────────────────────
+#   SQL standard (BEGIN ATOMIC), IMMUTABLE e PARALLEL SAFE: una colonna
+#   generata pretende un'espressione immutabile. I valori entrano gia' nella
+#   forma del soggetto (li normalizza trgfn_soggetti_normalize, e la domanda
+#   d'iscrizione li scrive con script.fn_identificativo_fiscale_forma): il BB
+#   compone, non normalizza.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261206-60-create-fn-id-fiscale-univoco-cf-piva-mctit.yaml
+
+  - changeSet:
+      id: 20261206-60-create-fn-id-fiscale-univoco-cf-piva
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_id_fiscale_univoco_cf_piva: la composizione «CF P.IVA» della chiave del soggetto, in una
+        sede sola (colonna generata dei soggetti e conferma dell'iscrizione). Brief:
+        brief-db-accessi-area-clienti §5.15.14 (lotto L8), Q-L8-9.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script'
+                 AND p.proname = 'fn_id_fiscale_univoco_cf_piva';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_id_fiscale_univoco_cf_piva(
+                  p_codice_fiscale anagrafiche.soggetti.codice_fiscale%TYPE,
+                  p_partita_iva    anagrafiche.soggetti.partita_iva%TYPE)
+              RETURNS anagrafiche.soggetti.id_fiscale_univoco_cf_piva%TYPE
+              LANGUAGE sql
+              IMMUTABLE
+              PARALLEL SAFE
+              BEGIN ATOMIC
+                  SELECT CASE
+                             WHEN p_codice_fiscale IS NOT NULL
+                              AND p_partita_iva IS NOT NULL
+                              AND p_codice_fiscale <> p_partita_iva
+                             THEN p_codice_fiscale || ' ' || p_partita_iva
+                             ELSE COALESCE(p_codice_fiscale, p_partita_iva)
+                         END;
+              END;
+        # BEGIN ATOMIC da solo nel suo sql: (linee-guida-sql §5c): pgjdbc dopo l'END
+        # non spezza piu', e il COMMENT nello stesso blocco morirebbe all'apply.
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_id_fiscale_univoco_cf_piva(
+                  anagrafiche.soggetti.codice_fiscale%TYPE,
+                  anagrafiche.soggetti.partita_iva%TYPE) IS
+                  'La chiave fiscale del soggetto, che con lo stato fa l''indice unico '
+                  'uq_soggetto_idstato_id_fiscale_univoco: codice fiscale e partita IVA uniti da uno spazio, se ci '
+                  'sono tutti e due e sono diversi; altrimenti quello che c''e''. Il privato (CF) e la sua ditta '
+                  'individuale (CF P.IVA) hanno chiavi diverse: sono due soggetti. Compone e non normalizza: i valori '
+                  'entrano nella forma del soggetto. La usano la colonna generata '
+                  'anagrafiche.soggetti.id_fiscale_univoco_cf_piva e la conferma dell''iscrizione, che cerca il '
+                  'soggetto con la stessa chiave. IMMUTABLE: lo pretende la colonna generata.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_id_fiscale_univoco_cf_piva(text, text);

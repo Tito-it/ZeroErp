@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_stato_veste()`
 
+> **Ultimo aggiornamento**: 6 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
 > [anagrafiche.vw_accessi_altri](/dbzero/anagrafiche/views/vw_accessi_altri) ·
@@ -23,15 +25,22 @@ il backend. La regola è quella del backend, portata com'era:
 Restituisce anche `token_scade_at`, la scadenza del token pendente più lontano (`NULL` se
 non ce n'è): la scheda la usa per «scade tra N ore».
 
-* **Invito pendente** = un token di `config.token_monouso` non usato e non scaduto che porta
-  nel meta l'`identita_id` della veste. Il token della **veste**, non della credenziale:
-  cliente e fornitore portale della stessa persona condividono i tipi di token.
-* ⚠️ Il backend filtrava anche il **tipo** del token; qui no, perché l'`identita_id` nel
-  meta lo scrive solo l'emissione di un invito. È il punto da guardare se un giorno un token
-  che non è un invito lo porterà.
+| `REVOCATA` | spenta dall'amministratore (`revocata_at`): non si riaccende col link, anche se un token è in volo |
+
+* **Invito pendente** = un token di `config.token_monouso` non usato e non scaduto della
+  veste, cioè con la sua colonna `identita_id`. Il token della **veste**, non della
+  credenziale: cliente e fornitore portale della stessa persona condividono i tipi di token.
+  Fino al 6 dicembre 2026 la veste si leggeva in `meta.identita_id`; ora la colonna la lega
+  con una FK composita alla credenziale del token, e il ponte copia ancora il JSON che scrive
+  il backend.
+* ⚠️ Il backend filtrava anche il **tipo** del token; qui no, perché la veste la porta solo il
+  token di un invito. È il punto da guardare se un giorno un token che non è un invito la
+  porterà.
 * `NESSUNO` (nessuna veste) non è uno stato di una veste: resta a chi cerca la veste.
 * Zero righe per un id assente: è la chiave di un `JOIN LATERAL`.
 
 ### Test
 
-`db/pgtap/anagrafiche/test-area-accessi-v1.sql` (casi 8-10).
+`db/pgtap/anagrafiche/test-area-accessi-v1.sql` (casi 8-10);
+`db/pgtap/config/test-token-sede-unica-v1.sql` (caso 9, la veste dalla colonna);
+`db/pgtap/anagrafiche/test-veste-revocata-v1.sql` (caso 11, `REVOCATA`).

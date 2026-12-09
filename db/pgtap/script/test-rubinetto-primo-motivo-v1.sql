@@ -184,7 +184,7 @@ SELECT is(
     (SELECT count(*)::int FROM pg_proc p
       WHERE regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~ 'fn_raise_primo_motivo_se_presente\s*\('
         AND p.proname <> 'fn_raise_primo_motivo_se_presente'),
-    66,
+    69,
     -- ⚠️ 2026-09-09: da 10 a 16. E' un'uguaglianza ESATTA, non una soglia:
     --   scende se una bonifica viene disfatta (ed e' il test che ha morso nella
     --   prova per mutazione), sale se qualcuno ne bonifica un'altra senza
@@ -344,7 +344,9 @@ SELECT is(
     --   di brief-db-contratto-righe-periodiche-in-commessa, che ha visto il rosso.
     -- ⭐ 2026-11-09: da 48 a 50. Due siti NUOVI nati sull'helper col giro 3 di
     --   brief-db-revisione-catalogo (la chiusura del legame coi prezzi bundle):
-    --   catalogo.trgfn_articoli_componenti_block_modifica_struttura (20261111-28)
+    --   catalogo.trgfn_articoli_componenti_block_modifica_struttura (20261111-28;
+    --   dal 2026-12-08 il sito sta in catalogo.trgfn_articoli_componenti_guard_chiusura,
+    --   20261207-37: il conto non cambia)
     --   e il verbo catalogo.fn_chiudi_legame_distinta (20261111-29), che
     --   sollevano il primo motivo di script.fn_check_legame_distinta_chiudibile.
     -- ⭐ 2026-11-15: da 50 a 54. Quattro siti NUOVI nati sull'helper il 2026-11-14:
@@ -415,7 +417,16 @@ SELECT is(
     --   anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile (20261205-22),
     --   che dentro la finestra chiusa solleva il primo motivo di
     --   anagrafiche.fn_check_correzione_id_fiscale (-19).
-    'le sessantasei funzioni bonificate chiamano l''helper');
+    -- ⭐ 2026-12-09: da 66 a 69. Tre siti NUOVI sull'helper. Due col giro 6 di
+    --   brief-db-accessi-area-clienti (§5.15.18): i verbi
+    --   anagrafiche.fn_approva_iscrizione (20261208-62) e
+    --   anagrafiche.fn_rifiuta_iscrizione (-63), che sollevano il primo motivo
+    --   di anagrafiche.fn_check_decisione_iscrizione (-61) al posto del loro
+    --   confronto. Uno con D-SP-1 (a) delle righe del documento: il verbo
+    --   vendite.fn_documento_riga_scambia (20261208-75), primo motivo di
+    --   script.fn_check_documento_riga_scambiabile (-74). Il numero era rimasto
+    --   a 66: rosso nella prova del 2026-12-09.
+    'le sessantanove funzioni bonificate chiamano l''helper');
 
 -- 6) ⚠️ Il marcatore non e' troppo LARGO. vendite.fn_cleanup_fatture_by_ids
 --    solleva un codice LETTERALE e dal primo motivo legge solo un valore per la

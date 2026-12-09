@@ -24,10 +24,18 @@ import { useReadonlyMode } from '../../core/composables/useReadonlyMode'
 import { useTabDaQuery } from '../../core/composables/useTabDaQuery'
 import { READONLY_DOMAINS } from '../../core/constants'
 import DisponibilitaSearchTable from '../components/DisponibilitaSearchTable.vue'
+import { useDisponibilitaArticoliStore, useDisponibilitaStore } from '../stores/disponibilita'
 import { TAB_DISPONIBILITA } from '../vocabolari'
 
 const { t } = useI18n()
 useReadonlyMode(READONLY_DOMAINS.MAGAZZINO)
+
+// Gli store di casa li dichiara la VISTA, prima dei figli che li usano
+// (`storeDellaScheda`, D8: riprende gli ultimi filtri della pagina solo se la
+// prima chiamata e' `{ diCasa: true }`). Sono due, uno per sezione interna, e
+// la sezione «per articolo» si monta solo quando la si apre (`Tabs lazy`).
+useDisponibilitaStore({ diCasa: true })
+useDisponibilitaArticoliStore({ diCasa: true })
 
 // La scheda attiva, pilotabile da fuori con `?tab=`.
 const activeTab = useTabDaQuery({

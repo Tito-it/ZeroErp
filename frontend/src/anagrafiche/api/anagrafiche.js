@@ -160,6 +160,12 @@ export function deleteSoggettoDatiSocietari(soggettoId) {
   return api.delete(`${BASE}/soggetti/${soggettoId}/dati-societari/`)
 }
 
+// «Verifica» il soggetto nato da un'iscrizione: `fn_verifica_soggetto` spegne
+// `da_verificare`. Rende `{ verificato }` (false = era gia' spento).
+export function verificaSoggetto(soggettoId) {
+  return api.post(`${BASE}/soggetti/${soggettoId}/verifica/`)
+}
+
 export function listSoggettoContatti(soggettoId) {
   return api.get(`${BASE}/soggetti/${soggettoId}/contatti/`)
 }
@@ -354,6 +360,30 @@ export function lookupContiBancari(search) {
 
 export function lookupBankBranches(search) {
   return api.get(`${BASE}/bank-branches/lookup/`, { params: { search } })
+}
+
+// --- Domande d'iscrizione (la coda dell'operatore, R-B6-1) ---
+// Manuale: docs/it/backend/anagrafiche/manual/api_iscrizioni_operatore.md.
+
+// La coda: `stato` (IN_ATTESA | RICHIESTA | CONFERMATA | RIFIUTATA), ricerca,
+// paginazione e ordinamento della lista `anagrafiche.iscrizioni`.
+export function listIscrizioni(params = {}) {
+  return api.get(`${BASE}/iscrizioni/`, { params })
+}
+
+// Una domanda con i dati dichiarati e gli indirizzi decodificati.
+export function getIscrizione(id) {
+  return api.get(`${BASE}/iscrizioni/${id}/`)
+}
+
+// Approva: rende `{ esito, invito }` — `invito` null se non e' partito niente.
+export function approvaIscrizione(id) {
+  return api.post(`${BASE}/iscrizioni/${id}/approva/`)
+}
+
+// Rifiuta col testo dell'operatore (obbligatorio: lo rifiuta il DB col campo `motivo`).
+export function rifiutaIscrizione(id, motivo) {
+  return api.post(`${BASE}/iscrizioni/${id}/rifiuta/`, { motivo })
 }
 
 // --- Clienti ---

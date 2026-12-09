@@ -29,7 +29,7 @@ search:
 - [ddt_indirizzi](tabelle/ddt_indirizzi.md) — vendite.ddt_indirizzi gestisce gli indirizzi associati alla testata DDT tramite snapshot JSON al momento dell’emissione (o conferma logistica). Per ogni DDT è ammesso al più un indirizzo per tipo — nella pratica la **consegna (`CON`)** — garantito dall’univocità (ddt_id, tipo_indirizzo_id).
 - [ddt_righe](tabelle/ddt_righe.md) — `vendite.ddt_righe` rappresenta le **righe dei Documenti di Trasporto di vendita**. Ogni record corrisponde a una **voce di spedizione** associata a una testata DDT (`vendite.ddt`), identificando articolo, quantità, unità di misura e dettagli di tracciabilità (lotto, seriale).
 - [ddt_righe_componenti](tabelle/ddt_righe_componenti.md) — `vendite.ddt_righe_componenti` modella il **prezzo negoziabile per singolo componente** di un articolo composito CASO A nell'ambito di un DDT: una riga per ogni componente attivo e valido della distinta (modello unificato del 2026-05-13). L'esposizione del componente in fattura (`catalogo.articoli_componenti.esposizione_in_fattura`) è una regola di presentazione della fattura, non un filtro su queste righe.
-- [ddt_righe_prelievi](tabelle/ddt_righe_prelievi.md)
+- [ddt_righe_prelievi](tabelle/ddt_righe_prelievi.md) — Dice **da dove esce la merce** di una riga di bolla: quanta, da quale lotto, con quale seriale, da quale ubicazione. La riga è l'unità **commerciale** (prezzo, IVA, legame all'ordine, reso, fattura); il prelievo è l'unità **fisica**. Trenta pezzi possono uscire venti dal lotto A e dieci dal lotto B: si scrivono due prelievi sulla stessa riga, invece di spezzare la riga e con lei il prezzo e il legame all'ordine.
 - [event_log](tabelle/event_log.md) — `vendite.event_log` centralizza in un unico stream temporale gli eventi tecnici/funzionali dei domini vendite (pipeline, commesse, SDI, fatture), con modello **append-only**.
 - [famiglie_documento](tabelle/famiglie_documento.md) — `vendite.famiglie_documento` è il catalogo dei tipi di documento che prendono il numero da un registro: fattura, documento di trasporto, ordine, commessa, reso, distinta d'incasso. Per ognuno dice dove il documento porta il numero, il cliente e la serie, e con che forma nascono i suoi registri.
 - [fatturazione_lotti](tabelle/fatturazione_lotti.md) — (latest review 12-11-2026) `vendite.fatturazione_lotti` rappresenta il **lotto di fatturazione**, ovvero il contenitore operativo che fissa i **parametri di calcolo** (competenza, utility, tipo documento, BA, emittente fiscale) e consente la gestione coerente di **ricalcoli**, **job** e **processi successivi** (emissione, invio, statistiche).
@@ -67,6 +67,7 @@ search:
 - [note_offerte_commerciali](tabelle/note_offerte_commerciali.md) — (rev 2026-05-24)
 - [note_ordini](tabelle/note_ordini.md) — `vendite.note_ordini` gestisce **note testuali**.  Vedi documento principale [vendite.note](/dbzero/vendite/tabelle/note)
 - [note_preventivo](tabelle/note_preventivo.md) — `vendite.note_preventivo` gestisce **note testuali**.  Vedi documento principale [vendite.note](/dbzero/vendite/tabelle/note)
+- [note_resi](tabelle/note_resi.md)
 - [offerte_commerciali](tabelle/offerte_commerciali.md) — (rev 2026-05-24; ultima revisione 2026-10-26)
 - [offerte_commerciali_eccezioni](tabelle/offerte_commerciali_eccezioni.md) — > **Ultimo aggiornamento**: 31 ottobre 2026
 - [offerte_commerciali_eccezioni_componenti](tabelle/offerte_commerciali_eccezioni_componenti.md) — (rev 2026-05-26)
@@ -198,6 +199,8 @@ search:
 - [fn_documento_lineage_sintesi](funzioni/fn_documento_lineage_sintesi.md) — (rev 2026-10-11)
 - [fn_documento_listino_operativo](funzioni/fn_documento_listino_operativo.md) — (funzione nata il 2026-10-04, `20261004-42`)
 - [fn_documento_riga_erogazioni](funzioni/fn_documento_riga_erogazioni.md)
+- [fn_documento_riga_scambia](funzioni/fn_documento_riga_scambia.md)
+- [fn_documento_riga_sposta](funzioni/fn_documento_riga_sposta.md)
 - [fn_documento_righe_eccezione](funzioni/fn_documento_righe_eccezione.md) — (funzione nata il 2026-10-04, `20261004-70`)
 - [fn_documento_righe_preview](funzioni/fn_documento_righe_preview.md) — (funzione nata il 2026-10-04, `20261004-71`, dal corpo di `fn_contratto_righe_preview`)
 - [fn_documento_ritira_legami](funzioni/fn_documento_ritira_legami.md)
@@ -281,6 +284,7 @@ search:
 - [fn_lotto_da_emit_batch](funzioni/fn_lotto_da_emit_batch.md) — (latest review 12-09-2026)
 - [fn_lotto_natura_dal_segno](funzioni/fn_lotto_natura_dal_segno.md)
 - [fn_lotto_proietta_stato_step](funzioni/fn_lotto_proietta_stato_step.md)
+- [fn_note_da_stampare](funzioni/fn_note_da_stampare.md)
 - [fn_numera_fattura_opz_emessa](funzioni/fn_numera_fattura_opz_emessa.md) — (latest review 09-02-2026) La funzione **`vendite.fn_numera_fattura_opz_emessa()`** assegna il numero fattura in modo **idempotente** e, opzionalmente, imposta lo stato documento **EMESSA** usando `codice_interno`.
 - [fn_numero_documento_fattura](funzioni/fn_numero_documento_fattura.md) — **È la sede unica che dice come si scrive il numero di una fattura.**
 - [fn_offerta_documenti_vivi](funzioni/fn_offerta_documenti_vivi.md)
@@ -314,6 +318,7 @@ search:
 - [fn_prezzi_legame_oltre_la_fine](funzioni/fn_prezzi_legame_oltre_la_fine.md) — Dice **quali prezzi bundle di un legame di distinta vanno oltre una data di fine**, cioè quelli che una chiusura del legame a quella data tocca, e che cosa ne fa la chiusura. Lo leggono la check e il guard della distinta, il verbo di chiusura e la finestra di conferma.
 - [fn_prezzo_resolver_contesto](funzioni/fn_prezzo_resolver_contesto.md)
 - [fn_programma_chiusura_versione_listino](funzioni/fn_programma_chiusura_versione_listino.md)
+- [fn_promo_vincoli_temporali](funzioni/fn_promo_vincoli_temporali.md) — È **la regola del tempo** di una promo articolo, in una sede sola. Dalle date della promo contro il giorno rende tre cose:
 - [fn_provenienza_prezzo_coerente](funzioni/fn_provenienza_prezzo_coerente.md)
 - [fn_provenienza_prezzo_esplosa](funzioni/fn_provenienza_prezzo_esplosa.md)
 - [fn_provision_registri](funzioni/fn_provision_registri.md) — *(rev 2026-09-01 — funzione nata il 2026-09-01)*
@@ -351,6 +356,7 @@ search:
 - [fn_ricalcola_totali_ordine](funzioni/fn_ricalcola_totali_ordine.md) — (latest review 05-06-2026)
 - [fn_ricalcola_totali_preventivo](funzioni/fn_ricalcola_totali_preventivo.md) — (latest review 02-05-2026)
 - [fn_riferimento_gruppo_fatturabile](funzioni/fn_riferimento_gruppo_fatturabile.md) — (latest review 2026-09-08)
+- [fn_riga_documento_dell_attivita](funzioni/fn_riga_documento_dell_attivita.md)
 - [fn_riga_documento_emittente](funzioni/fn_riga_documento_emittente.md)
 - [fn_riporta_attivita_da_emettere](funzioni/fn_riporta_attivita_da_emettere.md) — (latest review 26-08-2026)
 - [fn_riporta_lotto_a_draft](funzioni/fn_riporta_lotto_a_draft.md) — La funzione **`vendite.fn_riporta_lotto_a_draft()`** riporta **in bozza** un lotto già lavorato, perché l'operatore possa correggere qualcosa a monte e **rifare il giro**. È il pezzo mancante del disegno *«EMESSA = documento non modificabile; per correggere si riporta a DRAFT e si ricalcola»*: fino al 03-08-2026 la matrice degli stati ammetteva il ritorno, ma **nessuna funzione lo eseguiva**.
@@ -380,6 +386,7 @@ search:
 - [trgfn_attivita_fatturabili_guard_fatturato](funzioni/trgfn_attivita_fatturabili_guard_fatturato.md) — La funzione **`vendite.trgfn_attivita_fatturabili_guard_fatturato()`** blocca modifiche o cancellazioni di righe di `vendite.attivita_fatturabili` che risultano gia` agganciate a una riga di fattura.
 - [trgfn_attivita_fatturabili_guard_quantita_immutabile](funzioni/trgfn_attivita_fatturabili_guard_quantita_immutabile.md) — **La quantità di un'attività fatturabile deve specchiare quella della commessa madre.** Il guard blocca l'`UPDATE` che la porterebbe a un valore *diverso* da quello della riga `commesse_attivita` collegata.
 - [trgfn_attivita_fatturabili_normalize](funzioni/trgfn_attivita_fatturabili_normalize.md) — Completa, prima della scrittura, due campi di un'attività fatturabile che possono arrivare vuoti: il **tipo di documento fiscale** e la **valuta**. Montata `BEFORE INSERT` e `BEFORE UPDATE` delle colonne di competenza, della riga di commessa, del cliente, del tipo di documento fiscale e della valuta (`trg_attivita_fatturabili_normalize_ins_upd`).
+- [trgfn_attivita_fatturabili_note_alla_riga_fattura](funzioni/trgfn_attivita_fatturabili_note_alla_riga_fattura.md)
 - [trgfn_attivita_guard_contratto](funzioni/trgfn_attivita_guard_contratto.md) — (rev 2026-10-21, decisione di Tid D-1)
 - [trgfn_attivita_guard_listino_riga](funzioni/trgfn_attivita_guard_listino_riga.md) — (rev 2026-10-15, D-1 di Tid; rev 2026-10-16, §6 del brief)
 - [trgfn_commesse_attivita_guard_prezzo_rettifica](funzioni/trgfn_commesse_attivita_guard_prezzo_rettifica.md) — (rev 2026-08-21 — decisione di Tid del 2026-08-20, brief nota di credito §42.2)
@@ -414,7 +421,7 @@ search:
 - [trgfn_ddt_riga_legame_guard](funzioni/trgfn_ddt_riga_legame_guard.md)
 - [trgfn_ddt_righe_componenti_guard_pending](funzioni/trgfn_ddt_righe_componenti_guard_pending.md) — - **Decisione L3 sul componente esatto** — quando un componente di una riga DDT ha un prezzo out-of-policy in attesa di approvazione, l'approvatore L3 deve decidere sulla riga esatta proposta. - **Pattern denylist difensivo** — elenco esplicito dei campi struttura. Se `ddt_righe_componenti` viene estesa con nuove colonne struttura, il trigger va aggiornato.
 - [trgfn_ddt_righe_guard_riga_evasa](funzioni/trgfn_ddt_righe_guard_riga_evasa.md)
-- [trgfn_ddt_righe_prelievi_guard](funzioni/trgfn_ddt_righe_prelievi_guard.md)
+- [trgfn_ddt_righe_prelievi_guard](funzioni/trgfn_ddt_righe_prelievi_guard.md) — Un prelievo di bolla rispetta la **regola del kit**: si muove ciò che il magazzino gestisce, al livello più alto, mai entrambi.
 - [trgfn_dlt_block_ordrig_ddtrig](funzioni/trgfn_dlt_block_ordrig_ddtrig.md) — **Traduce in una frase il rifiuto di togliere una riga di documento — di un DDT o di un ordine — che ha legami a valle.**
 - [trgfn_doc_fornitura_guard_coppia](funzioni/trgfn_doc_fornitura_guard_coppia.md)
 - [trgfn_doc_fornitura_segue_cliente](funzioni/trgfn_doc_fornitura_segue_cliente.md)
@@ -466,6 +473,7 @@ search:
 - [trgfn_listini_versioni_guard_uom_periodo](funzioni/trgfn_listini_versioni_guard_uom_periodo.md) — Il periodo di una versione di listino **non si allunga** su giorni in cui l'unità di un suo prezzo non si converte per l'articolo.
 - [trgfn_logs_guard_delete](funzioni/trgfn_logs_guard_delete.md) — (rev 2026-09-18 — Passo D di `analisi-osservabilita-log.md`)   La funzione trigger **`vendite.trgfn_logs_guard_delete()`** protegge i log funzionali (`fatture_log`, `fatturazione_lotti_log`) dalla cancellazione **accidentale**, distinguendo però fra **cancellare la storia** e **ritirare ciò che è scaduto**.
 - [trgfn_lotto_fatture_guard_stato_coerente](funzioni/trgfn_lotto_fatture_guard_stato_coerente.md) — (rev 2026-08-21)
+- [trgfn_note_fatture_guard_riga_dalla_generazione](funzioni/trgfn_note_fatture_guard_riga_dalla_generazione.md)
 - [trgfn_offerte_commerciali_default_revisione_radice](funzioni/trgfn_offerte_commerciali_default_revisione_radice.md)
 - [trgfn_offerte_commerciali_default_valuta](funzioni/trgfn_offerte_commerciali_default_valuta.md) — (rev 2026-08-21)
 - [trgfn_offerte_commerciali_gen_codice](funzioni/trgfn_offerte_commerciali_gen_codice.md) — (rev 2026-08-21)
@@ -488,6 +496,7 @@ search:
 - [trgfn_preventivi_normalize](funzioni/trgfn_preventivi_normalize.md) — La trigger function `vendite.trgfn_preventivi_normalize()` completa i dati minimi di data documento in insert quando il numero preventivo e` gia` presente.
 - [trgfn_preventivi_righe_componenti_guard_pending](funzioni/trgfn_preventivi_righe_componenti_guard_pending.md) — - **Decisione L3 sul componente esatto** — quando un componente ha un prezzo out-of-policy in attesa di approvazione, l'approvatore L3 deve decidere sulla riga esatta che è stata proposta. Cambi a prezzo, quantita' o articolo durante la fase di approvazione renderebbero la decisione ambigua. - **Coerenza con il controllo di testata** — [`script.fn_check_prezzi_autorizzati`](/dbzero/script/funzioni/fn_check_prezzi_autorizzati), chiesto dal guard di transizione del preventivo, blocca le transizioni verso EMESSO e ACCETTATO se un componente attivo è PENDING o REJECTED (dal 2026-09-24; prima lo faceva il trigger ritirato `trgfn_preventivi_guard_transizione_approvazione`, solo verso ACCETTATO e solo sul PENDING). Insieme garantiscono che nessuna decisione commerciale avvenga con prezzi incerti sui componenti BoM CASO A. - **Pattern denylist difensivo** — elenco esplicito dei campi struttura: se `preventivi_righe_componenti` viene estesa con nuove colonne struttura, il trigger va aggiornato.
 - [trgfn_preventivi_righe_ricalcola_totali](funzioni/trgfn_preventivi_righe_ricalcola_totali.md) — (latest review 03-04-2026) `vendite.trgfn_preventivi_righe_ricalcola_totali()` e' la trigger function **STATEMENT-level** che mantiene i totali testata preventivo sempre coerenti con le righe. Invoca `vendite.fn_ricalcola_totali_preventivo()` **una sola volta per ogni preventivo_id coinvolto**, anche in caso di operazioni bulk (es. copia righe in revisione).
+- [trgfn_promo_articoli_guard_campi_fermi](funzioni/trgfn_promo_articoli_guard_campi_fermi.md) — Dice che cosa di una promo articolo **non si cambia più**, secondo lo stato che le sue date dicono contro il giorno operativo:
 - [trgfn_promo_articoli_guard_data_driven](funzioni/trgfn_promo_articoli_guard_data_driven.md) — (latest review 27-04-2026)
 - [trgfn_registri_fatturazione_guard_coppia_unica](funzioni/trgfn_registri_fatturazione_guard_coppia_unica.md)
 - [trgfn_registri_fatturazione_guard_forma_numero](funzioni/trgfn_registri_fatturazione_guard_forma_numero.md)
@@ -574,7 +583,7 @@ search:
 - [vw_resi_da_accreditare](views/vw_resi_da_accreditare.md) — (rev 2026-09-21 — la vista è la proiezione di `fn_resi_da_accreditare`; rev 2026-08-17 — agganciata alla partita di merce; rev 2026-07-26 etichetta reso-aware; rev 2026-07-18 forma cambiata)
 - [vw_resi_da_riconsegnare](views/vw_resi_da_riconsegnare.md) — (rev 2026-07-26)
 - [vw_resi_lista](views/vw_resi_lista.md) — La vista **lista e dettaglio** dei resi per backend e frontend, gemella di `vw_ddt_lista`: la testata del reso con i join di display — stato (`stato_codice_interno`, `stato_descrizione`) e `fase`, destinatario, cliente, emittente, utility, valuta, registro — la **bolla d'origine** (`ddt_origine_*`) e la **pratica**.
-- [vw_resi_righe_dettaglio](views/vw_resi_righe_dettaglio.md) — (latest review 25-08-2026)
+- [vw_resi_righe_dettaglio](views/vw_resi_righe_dettaglio.md) — (latest review 09-12-2026)
 - [vw_resi_righe_effettive](views/vw_resi_righe_effettive.md) — (latest review 2026-07-18)
 - [vw_segnalazioni_con_documento_ignoto](views/vw_segnalazioni_con_documento_ignoto.md) — (latest review 2026-09-08)
 - [vw_situazione_merce_ordine](views/vw_situazione_merce_ordine.md) — (rev 2026-11-03 — solo righe merce, gli oneri no · rev 2026-09-21 — la vista è la proiezione di `fn_situazione_merce_ordine` · rev 2026-09-13 — le date e il ritardo · rev 2026-08-18 — soglia dell'impegno · rev 2026-08-17 — nuova)

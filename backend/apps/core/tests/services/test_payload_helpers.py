@@ -100,6 +100,7 @@ Indice test eseguiti:
 82) test_map_integrity_error_function_name_e_log_to_db — 2026-11-09: il chiamante li passa, il diario li riceve su match e fallback; senza, nessun log
 83) test_missing_conserva_identita_*             — 2026-11-29: `copy`, `deepcopy` e `pickle` restituiscono lo STESSO `MISSING` (la classe a mano ne faceva uno nuovo, e `is MISSING` mentiva)
 84) TestCampiNelPayload                         — 2026-12-03 (D-BE-2): `campi_payload` porta la colonna che il DB nomina sulla chiave del corpo, nel P0001 (`translate_db_errors`) e nel ripiego di `map_integrity_error`; senza mappa, e per una colonna che la mappa non nomina, il campo passa com'e'
+85) TestCampiDbSulCorpo                         — 2026-12-09 (V-1 di brief-db-accessi-area-clienti): `campi_db_sul_corpo` rinomina il campo di un errore di dominio e tiene il resto come il middleware (codice, frase, soluzione, bersaglio); un errore senza codice (anche ritentabile), o con un campo che la mappa non nomina, risale INTATTO
 """
 
 import copy
@@ -1159,3 +1160,47 @@ class TestCampiNelPayload(TestCase):
         )
         self.assertIsNone(campi_nel_payload(None, {"area_id": "aree"}))
         self.assertIsNone(campi_nel_payload((), None))
+
+
+from apps.core.services.payload_helpers import campi_db_sul_corpo
+from apps.core.tests.db_error_fakes import make_db_error as _make_db_error
+
+
+class TestCampiDbSulCorpo(TestCase):
+    """Il campo del DB sulla chiave del corpo, per gli errori che altrimenti
+    arrivano NUDI al middleware (V-1, 2026-12-09): il guard del codice fiscale
+    nomina `comune_id`, il form accende `comune_nascita_id`."""
+
+    _MAPPA = {"comune_id": "comune_nascita_id"}
+
+    # Scopo: il P0001 di dominio col campo rinominato: lo stesso codice, la
+    #        stessa frase, la soluzione e il bersaglio; il campo del corpo.
+    def test_errore_di_dominio_sul_campo_del_corpo(self) -> None:
+        with self.assertRaises(ServiceError) as cm, campi_db_sul_corpo(self._MAPPA):
+            raise _make_db_error(
+                "Il codice fiscale non corrisponde al luogo di nascita.",
+                codice="E_CF_INCOERENTE_LUOGO_NASCITA", campo="comune_id",
+                hint="Correggere il comune.", bersaglio="SOGGETTO:abc",
+            )
+        exc = cm.exception
+        self.assertEqual(exc.code, "E_CF_INCOERENTE_LUOGO_NASCITA")
+        self.assertEqual(exc.message, "Il codice fiscale non corrisponde al luogo di nascita.")
+        self.assertEqual(exc.hint, "Correggere il comune.")
+        self.assertEqual(tuple(exc.fields or ()), ("comune_nascita_id",))
+        self.assertTrue(exc.targets)
+        self.assertFalse(exc.retryable)
+
+    # Scopo: tutto cio' che la mappa non tocca risale com'e': il middleware lo
+    #        traduce come prima (un ritentabile resta ritentabile).
+    def test_il_resto_risale_intatto(self) -> None:
+        casi = (
+            _make_db_error("x", codice="E_ALTRO", campo="cognome"),
+            _make_db_error("x", codice="E_ALTRO"),
+            _make_db_error("deadlock detected", sqlstate="40P01"),
+            _make_db_error("x", campo="comune_id"),
+        )
+        for originale in casi:
+            with self.subTest(testo=str(originale)):
+                with self.assertRaises(Exception) as cm, campi_db_sul_corpo(self._MAPPA):
+                    raise originale
+                self.assertIs(cm.exception, originale)

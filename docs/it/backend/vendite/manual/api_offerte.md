@@ -429,9 +429,10 @@ che la vista chiama (D-SCAD): dettaglio e lista dicono la stessa cosa. `contator
       "can_genera_ordine_reason": "OFFERTA_NON_ACCETTATA",
       "can_genera_ordine_reason_key": "vendite.offerte.push_reason.non_accettata",
       "non_editable_fields": [
-        "codice", "uid", "revisione_numero", "revisione_padre_id",
-        "stato_doc_offerta_id", "data_emissione", "data_accettazione",
-        "data_rifiuto", "data_annullamento", "motivazione_rifiuto"
+        "uid", "revisione_numero", "stato_doc_offerta_id", "data_emissione",
+        "data_accettazione", "data_rifiuto", "data_annullamento",
+        "codice", "emittente_fiscale_id", "revisione_padre_id",
+        "revisione_radice_id", "utility_id"
       ],
       "stato_codice": "BOZZA"
     },
@@ -475,7 +476,9 @@ che la vista chiama (D-SCAD): dettaglio e lista dicono la stessa cosa. `contator
   flag e la coppia reason seguono il primo motivo. Fuori da quel caso le due
   azioni non compaiono e il motivo sta solo nella coppia reason;
   `non_editable_fields[]` lista
-  immutabili (sempre + workflow-dipendenti, lista lunga fuori BOZZA);
+  immutabili (le «sempre» della capability, il lucchetto di colonna — codice,
+  catena delle revisioni, utility, emittente — e il montaggio del lock di
+  testata nello stato: lista lunga fuori BOZZA; `script.fn_doc_testata_in_stato`);
   `stato_codice` discriminante macchina (equivalente a
   `stato_codice_interno`, esposto anche dalla fn DB).
 
@@ -483,18 +486,28 @@ che la vista chiama (D-SCAD): dettaglio e lista dicono la stessa cosa. `contator
 
 Nessun guard di stato nel service: quali colonne si cambiano in quale stato lo
 decide il lock di testata del DB (`trgfn_doc_testata_lock_fuori_bozza`, il 409
-`E_DOC_*` passa com'e'; vedi §Regole 3). Offerta inesistente o fuori perimetro →
-404. Whitelist campi mutabili: `emittente_fiscale_id`,
-`billing_account_id`, `istanza_utility_id`, `utility_id`, `listino_id`,
-`listino_versione_id`, `valore_variazione_globale`,
-`tipo_variazione_globale`, `validita_dal`, `validita_al`, `meta`,
-`utility` (sub-oggetto opzionale).
+`E_DOC_*` passa com'e'; vedi §Regole 3); quelle ferme in ogni stato, bozza
+compresa, il lucchetto di colonna (`trg_offerte_commerciali_a03_lock_columns_upd`,
+dal 2026-12-06). Offerta inesistente o fuori perimetro → 404. Whitelist campi
+mutabili (`UPDATE_KEYS_OFFERTA`): `billing_account_id`, `istanza_utility_id`,
+`listino_id`, `listino_versione_id`, `valore_variazione_globale`,
+`tipo_variazione_globale`, `validita_dal`, `validita_al`,
+`generazione_canone`, `mese_partenza_canone`, `meta`, `utility` (sub-oggetto
+opzionale). Ogni altra chiave → 400 `E_VENDITE_VALIDATION`.
 
 Immutabili (lock applicativo + DB):
 
+- `utility_id`, `emittente_fiscale_id` — si scelgono alla creazione e non si
+  cambiano, nemmeno in bozza (E-3 di Tid): in bozza si cambia il cliente,
+  dentro la stessa utility. Nel payload → 400 `E_VENDITE_VALIDATION` sul campo
+  (`rifiuta_colonne_ferme`, dal 2026-10-19), con la frase di
+  `E_DOC_UTILITY_IMMUTABILE` / `E_DOC_EMITTENTE_IMMUTABILE`; per ogni altro
+  scrittore li ferma il lucchetto di colonna del DB (409, stessi codici).
 - `codice`, `uid`, `stato_doc_offerta_id` — per il cambio stato c'e'
   l'endpoint dedicato `/emetti/` / `/registra-esito/` / `/annulla/`.
-- `revisione_*` — gestiti dal flusso revisione (step 7 brief DB).
+- `revisione_*` — gestiti dal flusso revisione (step 7 brief DB);
+  `revisione_padre_id` e `revisione_radice_id` li ferma il lucchetto di colonna
+  (`E_OFFERTA_REVISIONE_CATENA_IMMUTABILE`).
 - `data_*` di transizione + `motivazione_rifiuto` — valorizzati dal
   trigger DB al cambio stato.
 

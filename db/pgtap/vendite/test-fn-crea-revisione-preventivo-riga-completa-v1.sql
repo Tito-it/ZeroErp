@@ -103,7 +103,10 @@ INSERT INTO _escluse VALUES
     ('user_insert',       'audit: le scrive il trigger di audit, dall''operatore della sessione'),
     ('user_update',       'audit: le scrive il trigger di audit, dall''operatore della sessione'),
     ('tx_id',             'framework tx_id: trgfn_tx_id_managed'),
-    ('natura_vendita_id', 'la deriva e la CONGELA dall''articolo trgfn_preventivi_righe_set_natura_vendita (BEFORE INSERT): nominarla scriverebbe un valore sovrascritto');
+    ('natura_vendita_id', 'la deriva e la CONGELA dall''articolo trgfn_preventivi_righe_set_natura_vendita (BEFORE INSERT): nominarla scriverebbe un valore sovrascritto'),
+    -- rev 2026-12-08 (brief-db-righe-documento-posizione-descrizione-note,
+    --   giro 1, D-RD-26): ordine e' ritirata, la posizione e' riga_nr.
+    ('riga_nr',           'la posizione la assegna il database in coda (script.trgfn_righe_default_posizione_descrizione, BEFORE INSERT): la copia inserisce le righe nell''ordine della rev N, e la coda le numera uguali');
 -- rev 2026-11-06 (lotto R di brief-db-sorgente-documento-e-riga, 20261106-53):
 --   le quattro sorgente_* NON sono piu' escluse: la copia le NOMINA. Non le
 --   ricopia dalla rev N (direbbero da dove veniva lei): ci scrive la rev N e la
@@ -227,19 +230,20 @@ SELECT id AS preventivo_id FROM p;
 CREATE TEMP TABLE _righe_prev AS
 WITH r AS (
     INSERT INTO vendite.preventivi_righe
-        (preventivo_id, articolo_id, prezzo_unitario, qta_operativa, iva_id, ordine,
+        (preventivo_id, articolo_id, prezzo_unitario, qta_operativa, iva_id,
          stato_approvazione_prezzo, pratica_approvazione_prezzo_id)
-    SELECT p.preventivo_id, a.articolo_id, 10.00, 2, i.iva_id, x.ordine,
+    SELECT p.preventivo_id, a.articolo_id, 10.00, 2, i.iva_id,
            x.stato::config.stato_approvazione_prezzo,
            (SELECT pr.pratica_id FROM _pratiche pr WHERE pr.tag = x.tag)
       FROM _preventivo p, _articolo a,
            (SELECT i.id AS iva_id FROM config.iva i WHERE i.attivo IS TRUE ORDER BY i.id LIMIT 1) i,
            (VALUES (1, 'APPROVED', 'approvata'),
                    (2, NULL,       NULL),
-                   (3, NULL,       NULL)) AS x(ordine, stato, tag)
-    RETURNING id, ordine, stato_approvazione_prezzo, pratica_approvazione_prezzo_id
+                   (3, NULL,       NULL)) AS x(pos, stato, tag)
+     ORDER BY x.pos
+    RETURNING id, riga_nr, stato_approvazione_prezzo, pratica_approvazione_prezzo_id
 )
-SELECT id AS riga_prev_id, ordine, stato_approvazione_prezzo, pratica_approvazione_prezzo_id FROM r;
+SELECT id AS riga_prev_id, riga_nr, stato_approvazione_prezzo, pratica_approvazione_prezzo_id FROM r;
 
 -- L'emissione, per le transizioni vere (rev 2026-10-08).
 DO $emetti$ BEGIN
@@ -253,11 +257,13 @@ CREATE TEMP TABLE _rev AS
 SELECT r.nuovo_preventivo_id, r.nuova_rev
   FROM vendite.fn_crea_revisione_preventivo((SELECT preventivo_id FROM _preventivo)) r;
 
--- La riga della rev N+1 si riconosce per `ordine`, che la revisione copia.
+-- La riga della rev N+1 si riconosce per `riga_nr`: la revisione copia le
+-- righe nell'ordine della rev N, e la coda le rinumera uguali (fino al
+-- 2026-12-08 la chiave era `ordine`, che la revisione copiava).
 -- (Fino al 20261008-35 era anche la chiave con cui la funzione rimappava i
 -- componenti; ora li lega per identita', col RETURNING della riga.)
 CREATE TEMP TABLE _righe_rev AS
-SELECT pr.ordine, pr.stato_approvazione_prezzo, pr.pratica_approvazione_prezzo_id, pr.id AS riga_rev_id
+SELECT pr.riga_nr, pr.stato_approvazione_prezzo, pr.pratica_approvazione_prezzo_id, pr.id AS riga_rev_id
   FROM vendite.preventivi_righe pr
  WHERE pr.preventivo_id = (SELECT nuovo_preventivo_id FROM _rev);
 
@@ -268,7 +274,7 @@ SELECT is(
 );
 
 SELECT is(
-    (SELECT r.stato_approvazione_prezzo::text || '|' || r.pratica_approvazione_prezzo_id::text FROM _righe_rev r WHERE r.ordine = 1),
+    (SELECT r.stato_approvazione_prezzo::text || '|' || r.pratica_approvazione_prezzo_id::text FROM _righe_rev r WHERE r.riga_nr = 1),
     'APPROVED|' || (SELECT pratica_id::text FROM _pratiche WHERE tag = 'approvata'),
     '4) la riga APPROVED porta stato e pratica IDENTICI sulla rev N+1: un prezzo approvato resta marcato'
 );
@@ -282,16 +288,16 @@ SELECT skip(
 
 SELECT is(
     (SELECT COALESCE(r.stato_approvazione_prezzo::text, 'NULL') || '|' || COALESCE(r.pratica_approvazione_prezzo_id::text, 'NULL')
-       FROM _righe_rev r WHERE r.ordine = 3),
+       FROM _righe_rev r WHERE r.riga_nr = 3),
     'NULL|NULL',
     '6) la riga senza marca resta senza marca sulla rev N+1: la revisione non inventa un''approvazione'
 );
 
 SELECT is(
-    (SELECT string_agg(pr.ordine || ':' || COALESCE(pr.stato_approvazione_prezzo::text, 'NULL') || '|' || COALESCE(pr.pratica_approvazione_prezzo_id::text, 'NULL'), ',' ORDER BY pr.ordine)
+    (SELECT string_agg(pr.riga_nr || ':' || COALESCE(pr.stato_approvazione_prezzo::text, 'NULL') || '|' || COALESCE(pr.pratica_approvazione_prezzo_id::text, 'NULL'), ','ORDER BY pr.riga_nr)
        FROM vendite.preventivi_righe pr
       WHERE pr.preventivo_id = (SELECT preventivo_id FROM _preventivo)),
-    (SELECT string_agg(p.ordine || ':' || COALESCE(p.stato_approvazione_prezzo::text, 'NULL') || '|' || COALESCE(p.pratica_approvazione_prezzo_id::text, 'NULL'), ',' ORDER BY p.ordine)
+    (SELECT string_agg(p.riga_nr || ':' || COALESCE(p.stato_approvazione_prezzo::text, 'NULL') || '|' || COALESCE(p.pratica_approvazione_prezzo_id::text, 'NULL'), ',' ORDER BY p.riga_nr)
        FROM _righe_prev p),
     '7) la rev N conserva le sue marche tali e quali: la revisione COPIA, non sposta'
 );

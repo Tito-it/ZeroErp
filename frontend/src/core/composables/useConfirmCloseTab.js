@@ -35,5 +35,21 @@ export function useConfirmCloseTab() {
     closeTabAndNavigate(tab)
   }
 
-  return { closeTab }
+  // Scopo: la stessa conferma, per la navigazione che lascia una scheda con
+  //        modifiche non salvate: i suoi drawer si chiuderanno
+  //        (`router/navigazioneDrawer.js`, 2026-12-08). Risponde una promessa:
+  //        vero = si va, falso = si resta.
+  function chiediUscita() {
+    return new Promise((resolve) => {
+      confirmAction({
+        header: t('common.modifiche_non_salvate.titolo'),
+        message: t('common.modifiche_non_salvate.messaggio_uscita'),
+        acceptLabel: t('common.modifiche_non_salvate.chiudi'),
+        onAccept: () => resolve(true),
+        onReject: () => resolve(false),
+      })
+    })
+  }
+
+  return { closeTab, chiediUscita }
 }

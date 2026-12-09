@@ -289,9 +289,11 @@ BEGIN
         );
     END IF;
 
-    -- La testata nello stato, letta dal montaggio del lock di testata
-    -- (rev 2026-10-10): le colonne «sempre» della capability, poi quelle
-    -- che il lock blocca in questo stato. Nessuno stato scritto qui.
+    -- La testata nello stato, da cio' che il database rifiuta: le colonne
+    -- «sempre» della capability, poi il lucchetto di colonna di questo
+    -- documento (dbops.fn_lucchetto_colonne: il registro e le regole
+    -- condizionali valutate sulla riga), poi il montaggio del lock di
+    -- testata. Nessuno stato scritto qui.
     -- ⭐ Il cliente (rev 2026-10-11, brief-db-testata-dopo-emissione
     -- §11, R-DB-1): fermo anche in bozza se la bolla ha una sorgente
     -- (ordine o reso) o evade gia' righe d'ordine. I vincoli li dice
@@ -308,7 +310,7 @@ BEGIN
                                      v_ddt.sorgente_id))
                         THEN '["billing_account_id"]'::jsonb
                         ELSE '[]'::jsonb END;
-    v_testata := script.fn_doc_testata_in_stato('vendite.ddt'::regclass, v_stato_cod, v_sempre);
+    v_testata := script.fn_doc_testata_in_stato('vendite.ddt'::regclass, v_stato_cod, v_sempre, p_ddt_id::text);
 
     -- Il reso dalla bolla (rev 2026-11-14, giro 6e): la stessa check da cui
     -- vendite.trgfn_resi_guard_ddt_consegnato rifiuta. Il flag discende dal motivo.
@@ -339,7 +341,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_available_actions_ddt(p_ddt_id bigint)
-IS 'La capability della bolla per il dettaglio API. available_actions: i passaggi manuali permessi da script.fn_doc_azioni_permesse, con target_state e target_state_descrizione; un passaggio con un''azione di processo si nasconde a chi non l''ha (script.fn_check_azione_processo: permesso => nascondi, stato => disabilita col motivo); verso lo stato di emissione (la colonna emissione di config.stati_doc_ddt) il primo motivo di script.fn_check_ddt_emittibile, gli altri col predicato requires_righe del passaggio. push_commessa: la partita del push si legge una volta da vendite.fn_ddt_push_diagnosi, la fonte unica dell''eleggibilita'' (can_push_commessa = esiste una riga senza motivo; poi il segmento, ALLOCATA -> DDT_GIA_INVIATO, EMESSA -> DDT_GIA_FATTURATO; poi il motivo piu'' forte, mappato per stringa con un ELSE generico). can_change_state; can_edit_testata e non_editable_fields dal montaggio del lock di testata (script.fn_doc_testata_in_stato); billing_account_id fra le colonne ferme solo se un vincolo lo tiene, letto da vendite.fn_ddt_vincoli_cliente con la sorgente intera (tipo, uid, id), la stessa del guard vendite.trgfn_ddt_guard_cliente_sorgente; can_edit_righe e can_edit_indirizzi dal lock di vendite.ddt_righe e vendite.ddt_indirizzi (script.fn_doc_riga_modificabile), lo stesso che i trigger fanno rispettare. stato_info_key dal meta dello stato corrente (proprieta'' nessuna_azione_key), sempre presente nel blob, null quando non si applica. stato_codice. can_genera_reso, con can_genera_reso_reason, can_genera_reso_reason_key e can_genera_reso_reason_valori (i valori della frase, [] quando il flag e'' vero o la frase non ha segnaposti), dal primo motivo di script.fn_check_ddt_rendibile, la stessa check da cui vendite.trgfn_resi_guard_ddt_consegnato rifiuta il reso. Le azioni portano il significato (key, label_key, outlined): icona e colore li sceglie il frontend dal verbo. Gemella di script.fn_available_actions_ordine.';
+IS 'La capability della bolla per il dettaglio API. available_actions: i passaggi manuali permessi da script.fn_doc_azioni_permesse, con target_state e target_state_descrizione; un passaggio con un''azione di processo si nasconde a chi non l''ha (script.fn_check_azione_processo: permesso => nascondi, stato => disabilita col motivo); verso lo stato di emissione (la colonna emissione di config.stati_doc_ddt) il primo motivo di script.fn_check_ddt_emittibile, gli altri col predicato requires_righe del passaggio. push_commessa: la partita del push si legge una volta da vendite.fn_ddt_push_diagnosi, la fonte unica dell''eleggibilita'' (can_push_commessa = esiste una riga senza motivo; poi il segmento, ALLOCATA -> DDT_GIA_INVIATO, EMESSA -> DDT_GIA_FATTURATO; poi il motivo piu'' forte, mappato per stringa con un ELSE generico). can_change_state; can_edit_testata dal montaggio del lock di testata, non_editable_fields dal lucchetto di colonna del documento (il lucchetto vivo della tabella e le regole condizionali che valgono per il documento, dbops.fn_lucchetto_colonne) e dal montaggio (script.fn_doc_testata_in_stato); billing_account_id fra le colonne ferme solo se un vincolo lo tiene, letto da vendite.fn_ddt_vincoli_cliente con la sorgente intera (tipo, uid, id), la stessa del guard vendite.trgfn_ddt_guard_cliente_sorgente; can_edit_righe e can_edit_indirizzi dal lock di vendite.ddt_righe e vendite.ddt_indirizzi (script.fn_doc_riga_modificabile), lo stesso che i trigger fanno rispettare. stato_info_key dal meta dello stato corrente (proprieta'' nessuna_azione_key), sempre presente nel blob, null quando non si applica. stato_codice. can_genera_reso, con can_genera_reso_reason, can_genera_reso_reason_key e can_genera_reso_reason_valori (i valori della frase, [] quando il flag e'' vero o la frase non ha segnaposti), dal primo motivo di script.fn_check_ddt_rendibile, la stessa check da cui vendite.trgfn_resi_guard_ddt_consegnato rifiuta il reso. Le azioni portano il significato (key, label_key, outlined): icona e colore li sceglie il frontend dal verbo. Gemella di script.fn_available_actions_ordine.';
 ```
 
 </div>

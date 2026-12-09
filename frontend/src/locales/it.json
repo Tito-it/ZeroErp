@@ -50,9 +50,12 @@
       "PAGINA_GIU_MAC": "fn↓",
       "PAGINA_SU": "PagSu",
       "PAGINA_SU_MAC": "fn↑",
-      "INIZIO": "Home",
+      "INIZIO": "Home (Inizio)",
       "INIZIO_MAC": "fn←",
-      "FRECCIA_DESTRA": "→"
+      "FRECCIA_DESTRA": "→",
+      "CTRL_CLIC": "Ctrl+clic",
+      "CTRL_CLIC_MAC": "⌘+clic",
+      "CLIC_CENTRALE": "Clic centrale"
     },
     "new": "Nuovo",
     "create": "Crea",
@@ -175,6 +178,7 @@
     "modifiche_non_salvate": {
       "titolo": "Modifiche non salvate",
       "messaggio": "Ci sono modifiche non salvate: chiudendo andranno perse. Chiudere comunque?",
+      "messaggio_uscita": "Ci sono modifiche non salvate in questa scheda: andando in un'altra pagina i pannelli aperti si chiudono e le modifiche andranno perse. Continuare comunque?",
       "chiudi": "Chiudi senza salvare",
       "indicatore": "Modifiche non salvate"
     },
@@ -211,11 +215,13 @@
         "home": "Torna alla pagina iniziale.",
         "menu": "Apre o chiude il menu a sinistra.",
         "assistente": "Apre o chiude l'assistente, se è attivo.",
-        "scheda_successiva": "Passa alla scheda successiva. Funziona anche mentre scrivi in un campo. Con un pannello aperto non fa niente.",
+        "scheda_successiva": "Passa alla scheda successiva. Funziona anche mentre scrivi in un campo, e con un pannello aperto: il pannello resta alla sua scheda e lo ritrovi quando ci torni. Con una finestra di conferma aperta non fa niente.",
         "scheda_precedente": "Passa alla scheda precedente.",
-        "chiudi_scheda": "Chiude la scheda che stai guardando. Se ci sono modifiche non salvate, prima te lo chiede. Con un pannello aperto non fa niente.",
+        "chiudi_scheda": "Chiude la scheda che stai guardando, con i suoi pannelli. Se ci sono modifiche non salvate, prima te lo chiede. Con una finestra di conferma aperta non fa niente.",
         "scambia_affiancate": "Con due schede affiancate, scambia quella di sinistra con quella di destra.",
         "chiudi_affiancata": "Chiude la scheda affiancata a destra.",
+        "scheda_nuova": "Su una voce del menu o su un preferito: apre la pagina in una scheda nuova, senza chiedere. Vale per le pagine che si possono aprire più volte (documenti, anagrafiche, code, registri), così confronti due elenchi con filtri diversi; le altre portano alla scheda già aperta. Il clic normale, con la pagina già aperta, chiede se andare su una sua scheda o aprirne una nuova.",
+        "scheda_nuova_centrale": "Premendo la rotellina del mouse su una voce del menu o su un preferito: fa lo stesso della riga sopra, apre la pagina in una scheda nuova. Sul touchpad di solito è un tocco a tre dita.",
         "pulisci_filtri": "Toglie tutti i filtri della lista.",
         "scarica_lista": "Scarica la lista in un file.",
         "ricarica": "Rilegge la lista con i dati più recenti.",
@@ -292,7 +298,19 @@
         "superato": "Doppia freccia in su: c'è una versione più recente.",
         "piu_di_uno": "Più di uno."
       }
-    }
+    },
+    "riuso_credenziale": {
+      "titolo": "Questa email ha già un accesso",
+      "username": "Nome utente",
+      "vesti": "Accessi collegati alla credenziale",
+      "nessuna_veste": "Nessuno fra quelli che puoi vedere.",
+      "veste_attiva": "attiva",
+      "veste_spenta": "spenta",
+      "conferma": "Usa questo accesso",
+      "sparita": "La credenziale di questa email non esiste più: riprova."
+    },
+    "riga_sposta_su": "Sposta su",
+    "riga_sposta_giu": "Sposta giù"
   },
   "strumenti": {
     "code": {
@@ -445,7 +463,8 @@
       "fornitori": "Fornitori",
       "vettori": "Vettori",
       "indirizzi": "Indirizzi",
-      "titoli-iva-sfondati": "Titoli IVA eccedenti"
+      "titoli-iva-sfondati": "Titoli IVA eccedenti",
+      "iscrizioni": "Domande d'iscrizione"
     },
     "config": {
       "tabelle": "Tabelle",
@@ -752,9 +771,20 @@
       "messaggio": "Hai raggiunto il massimo di schede aperte. Scegli quali chiudere per aprire la nuova: è proposta la più vecchia.",
       "modifiche": "modifiche non salvate",
       "avviso_modifiche": "Fra le schede scelte ce ne sono con modifiche non salvate: chiudendole andranno perse.",
-      "conferma": "Chiudi e apri"
+      "conferma": "Chiudi e apri",
+      "vai": "Vai a questa scheda"
     },
-    "naviga": "{nome} — scheda successiva {succ}, precedente {prec}"
+    "naviga": "{nome} — scheda successiva {succ}, precedente {prec}",
+    "scelta_scheda": {
+      "titolo": "Pagina già aperta",
+      "messaggio": "Questa pagina è già aperta. Scegli una sua scheda, o aprine una nuova coi filtri iniziali.",
+      "nuova": "Apri nuova scheda"
+    },
+    "riassunto": {
+      "ricerca": "«{testo}»",
+      "filtri": "{n} filtro | {n} filtri",
+      "nessuno": "nessun filtro"
+    }
   },
   "errors": {
     "not_found_title": "Pagina non trovata",
@@ -847,7 +877,7 @@
     "disattiva_confirm_msg": "{email} non potrà più accedere al portale per questo soggetto. I token di attivazione pendenti verranno invalidati. L'accesso potrà essere ripristinato con un nuovo invito.",
     "invito_inviato": "Invito portale inviato",
     "invito_reinviato": "Invito portale reinviato",
-    "invito_errore": "Errore durante l'invio dell'invito",
+    "riuso_spiegazione": "Confermando, il referente userà questo accesso: nome utente e password restano quelli di oggi, e l'invito gli servirà solo ad attivare l'accesso al portale. Se non è la stessa persona, annulla e correggi l'email.",
     "invito_confermato": "Invito inviato a {email}",
     "invito_pending_info": "Invito inviato, in attesa di attivazione. Il link scadrà automaticamente.",
     "disattivato_ok": "Accesso portale disattivato",
@@ -1735,6 +1765,8 @@
       "ut_reset_confirm": "Togliere i parametri propri dell'utility {codice}? Tornano quelli dell'azienda e di sistema; l'utility resta gestita.",
       "ut_reset_done": "Parametri dell'utility tolti: valgono quelli dell'azienda e di sistema.",
       "ut_col_stato": "Stato",
+      "ut_col_aperta_iscrizione": "Aperta all'iscrizione",
+      "ut_col_aperta_iscrizione_hint": "Chi si iscrive da sé dalla porta dell'azienda può scegliere questa utility. Un'utility che chiede il PDP non si può aprire.",
       "ut_stato_gestita": "Gestita",
       "ut_stato_non_gestita": "Non gestita",
       "ut_col_descrizione": "Utility",
@@ -1949,15 +1981,8 @@
       "dettaglio_context_vuoto": "Nessun contesto registrato"
     },
     "col_codice_reparto": "Codice",
-    "riuso_titolo": "Questa email ha già un accesso",
-    "riuso_username": "Nome utente",
     "riuso_vesti": "Accessi collegati alla credenziale",
-    "riuso_nessuna_veste": "Nessuno: la credenziale non ha altre vesti.",
-    "riuso_veste_attiva": "attiva",
-    "riuso_veste_spenta": "spenta",
-    "riuso_conferma": "Usa questo accesso",
     "riuso_spiegazione": "Confermando, l'operatore userà questo accesso: nome utente e password restano quelli di oggi. Se non è la stessa persona, annulla e correggi l'email.",
-    "riuso_credenziale_sparita": "La credenziale di questa email non esiste più: salva di nuovo.",
     "secondo_fattore": {
       "titolo": "Secondo fattore",
       "stato": {
@@ -2347,6 +2372,10 @@
   },
   "vendite": {
     "righe": {
+      "sposta_reason": {
+        "gia_in_cima": "È già la prima riga del suo gruppo (gli articoli, poi gli oneri): non sale oltre.",
+        "gia_in_fondo": "È già l'ultima riga del suo gruppo (gli articoli, poi gli oneri): non scende oltre."
+      },
       "articolo_reason": {
         "solo_componente": "Articolo usabile solo dentro un kit: inserisci il kit che lo contiene.",
         "ricorrente_usa_offerta": "Servizio ricorrente: si vende con un'offerta commerciale, non con un preventivo.",
@@ -2374,9 +2403,14 @@
       "modalita_tutte": "Tutte le righe (sovrascrive le date già scritte)",
       "conferma_titolo": "Sovrascrivere le date?",
       "conferma_tutte": "La data verrà scritta su {aggiornate} righe, sostituendo quelle già presenti. Continuare?",
-      "conferma_tutte_con_saltate": "La data verrà scritta su {aggiornate} righe, sostituendo quelle già presenti. {saltate} righe sono già partite con un DDT e restano come sono. Continuare?",
+      "conferma_tutte_con_saltate": "La data verrà scritta su {aggiornate} righe, sostituendo quelle già presenti. Restano come sono: {motivi}. Continuare?",
       "esito": "Data di consegna aggiornata su {aggiornate} righe.",
-      "esito_con_saltate": "Data di consegna aggiornata su {aggiornate} righe; {saltate} già partite con un DDT restano come sono."
+      "esito_con_saltate": "Data di consegna aggiornata su {aggiornate} righe. Restano come sono: {motivi}.",
+      "saltate_motivo": {
+        "riga_spedita": "{n} già partite con un DDT",
+        "riga_ferma": "{n} con la data bloccata su quella riga",
+        "altro": "{n} che non si possono cambiare"
+      }
     },
     "approvazioni_prezzo": {
       "page_title": "Approvazioni prezzo",
@@ -3382,6 +3416,8 @@
       "vedi_fatture": "Vedi le fatture",
       "collegamento_soggetto": "Fatture del soggetto {valore} — senza limite di data.",
       "collegamento_cliente": "Fatture di {valore} — senza limite di data.",
+      "collegamento_soggetto_con_data": "Fatture del soggetto {valore}.",
+      "collegamento_cliente_con_data": "Fatture di {valore}.",
       "collegamento_rimuovi": "Togli il filtro"
     },
     "cliente": {
@@ -4104,7 +4140,9 @@
         "in_bozza": "In bozza la data si cambia modificando la riga.",
         "stato_non_ammette": "In questo stato la data di consegna non si cambia più.",
         "riga_spedita": "La merce di questa riga è già partita con un DDT: la data di consegna confermata resta quella con cui è partita.",
-        "riga_onere": "La riga è un onere: un onere non si spedisce e non porta date di consegna."
+        "riga_onere": "La riga è un onere: un onere non si spedisce e non porta date di consegna.",
+        "colonna_ferma": "La data di consegna confermata è bloccata su tutte le righe: non si cambia.",
+        "riga_ferma": "La data di consegna confermata di questa riga è bloccata: non si cambia."
       },
       "genera_ddt_reason": {
         "stato_non_evadibile": "La bolla si genera da un ordine confermato o evaso in parte: in questo stato l'ordine non si evade."
@@ -4278,7 +4316,6 @@
       "riga_sconto": "Sconto",
       "riga_importo": "Importo",
       "riga_iva": "IVA",
-      "riga_ordine": "Ordine",
       "riga_data_consegna_richiesta_cliente": "Consegna richiesta dal cliente",
       "riga_aggiunta": "Riga aggiunta",
       "riga_salvata": "Riga salvata",
@@ -4816,7 +4853,8 @@
     },
     "emissione": {
       "blocco_reason": {
-        "trattenuto_da_lotto": "È già preso in carico dal lotto che lo trattiene: per fatturarlo a parte va prima tolto da quel giro."
+        "trattenuto_da_lotto": "È già preso in carico dal lotto che lo trattiene: per fatturarlo a parte va prima tolto da quel giro.",
+        "soggetto_da_verificare": "Il cliente è un soggetto da verificare: la fattura non si emette finché un operatore non lo verifica dalla sua scheda."
       }
     },
     "giornale": {
@@ -5692,8 +5730,7 @@
     "field_riga": "Riga",
     "field_stile": "Stile",
     "field_testo": "Testo",
-    "field_visibile": "Visibile",
-    "field_solo_stampa": "Solo stampa",
+    "field_in_stampa": "Si stampa",
     "placeholder_riga_doc": "Lascia vuoto per nota del documento",
     "placeholder_stile": "Seleziona uno stile",
     "placeholder_testo": "Inserisci il testo della nota (markdown supportato)",
@@ -6244,7 +6281,8 @@
       "articolo_componente": "Componente di distinta",
       "asset": "Asset",
       "movimento": "Movimento di magazzino",
-      "ricevuta": "Ricevuta"
+      "ricevuta": "Ricevuta",
+      "soggetto": "Soggetto"
     },
     "registri_giornale": {
       "event_log": "Eventi di dominio",
@@ -6340,6 +6378,7 @@
       "col_sosp_riatt": "Sosp./Riatt.",
       "col_sospeso_il": "Sospeso",
       "col_riattivato_il": "Riattivato",
+      "col_da_verificare": "Da verificare",
       "section_soggetto": "Soggetto",
       "section_servizio": "Servizio",
       "section_billing": "Billing Account",
@@ -6533,6 +6572,7 @@
       "col_ragione_sociale": "Ragione Sociale",
       "col_tipo": "Tipo",
       "col_ruoli": "Ruoli",
+      "col_da_verificare": "Da verificare",
       "col_azioni": "",
       "section_contatto": "Contatto",
       "section_indirizzo": "Indirizzo",
@@ -6547,6 +6587,7 @@
       "aggiungi_ruolo": "Aggiungi ruolo",
       "select_ruolo": "Seleziona ruolo...",
       "genera_cf": "Genera codice fiscale dai dati anagrafici",
+      "genera_cf_errore": "Il codice fiscale non si è potuto calcolare.",
       "soggetto": "Soggetto",
       "cambio_natura_blocco": {
         "altra_macro_tipologia": "La natura scelta è di un'altra famiglia: una persona fisica non diventa una società, e viceversa. Si sceglie una natura della stessa famiglia, oppure si crea un soggetto nuovo.",
@@ -6571,6 +6612,13 @@
       "cambio_natura_indirizzi_ruolo": "Indirizzi del ruolo {ruolo}",
       "cambio_natura_indirizzo_o_ripiego": "{tipo}, oppure {ripiego}",
       "elimina_dati_societari": "Elimina i dati societari",
+      "da_verificare": "Da verificare",
+      "da_verificare_avviso": "Il soggetto è nato da un'iscrizione dal portale e non è ancora verificato: controllane i dati. Finché resta da verificare, le sue fatture e ricevute non si emettono.",
+      "verifica": "Verifica",
+      "verifica_conferma": "Confermi di aver controllato i dati del soggetto? Le sue fatture potranno essere emesse.",
+      "verifica_proposta": "{nome} è nato da un'iscrizione e non è ancora verificato. Hai controllato i suoi dati? Verificarlo ora sblocca le sue fatture.",
+      "verificato": "Soggetto verificato",
+      "stato_id_fiscale": "Stato dell'identificativo fiscale",
       "elimina_dati_societari_conferma": "Eliminare i dati societari del soggetto (forma giuridica, REA, capitale, fatturazione elettronica)? Restano nello storico, ma il soggetto non li avrà più.",
       "dati_societari_eliminati": "Dati societari eliminati.",
       "dati_societari_non_previsti": "La natura scelta non prevede i dati societari: vanno eliminati prima del cambio.",
@@ -6581,7 +6629,8 @@
         "documento_fiscale": "L'identificativo fiscale è già su un documento fiscale: non si corregge più da qui. Se la fattura è ancora in bozza, rigenera il lotto e poi correggi; altrimenti chiedi a un amministratore del software.",
         "altra_azienda": "Il soggetto non è solo della tua azienda: l'identificativo fiscale lo corregge un amministratore del software.",
         "gerarchia_conti": "Un conto del soggetto è legato al conto di un altro soggetto con lo stesso identificativo fiscale: sciogli prima il legame, o chiedi la correzione a un amministratore del software."
-      }
+      },
+      "filtro_da_verificare": "Solo da verificare"
     },
     "titoli_iva": {
       "aggiungi_ambito": "Aggiungi una merce",
@@ -6686,6 +6735,73 @@
       "col_indirizzo": "Chiave",
       "col_principale": "Principale",
       "col_attivo": "Attiva"
+    },
+    "iscrizioni": {
+      "col_nominativo": "Nominativo",
+      "col_data_insert": "Ricevuta il",
+      "col_stato": "Stato",
+      "col_emittente_fiscale": "Azienda",
+      "col_porta_url": "Porta",
+      "col_email": "Email",
+      "col_natura": "Natura",
+      "col_utility": "Utility",
+      "col_motivo": "Motivo",
+      "col_motivo_rifiuto": "Motivo del rifiuto",
+      "col_esito_at": "Esito il",
+      "stato": {
+        "in_attesa": "In attesa della conferma",
+        "richiesta": "Da decidere",
+        "confermata": "Confermata",
+        "rifiutata": "Rifiutata"
+      },
+      "motivo": {
+        "altra_persona": "L'email è di un'altra persona",
+        "da_verificare": "Il soggetto è da verificare",
+        "email_non_tra_i_contatti": "L'email non è fra i contatti del soggetto",
+        "partita_iva": "Partita IVA, società o ente",
+        "veste_revocata": "Accesso revocato presso l'azienda"
+      },
+      "search_placeholder": "Cerca nominativo, email, codice fiscale…",
+      "apri": "Apri",
+      "approva": "Approva",
+      "rifiuta": "Rifiuta",
+      "approva_conferma": "Approvare la domanda di {nome}? Nasce il cliente e, se l'email non ha ancora un accesso, parte l'invito.",
+      "approvata": "Domanda approvata.",
+      "approvata_invito": "Domanda approvata: invito spedito a {email}.",
+      "approvata_veste_revocata": "La domanda si è chiusa rifiutata: l'accesso di questa persona presso l'azienda è revocato.",
+      "rifiutata": "Domanda rifiutata.",
+      "rifiuta_spiegazione": "Rifiuti la domanda di {nome}. Il motivo resta sulla domanda, accanto a quello per cui è arrivata a te.",
+      "decisione_blocco": {
+        "altra_azienda": "La domanda è di un'altra azienda: la approva o la rifiuta chi lavora sull'azienda a cui è arrivata.",
+        "non_in_richiesta": "La domanda non aspetta più un operatore: aspetta ancora la conferma dell'email, oppure è già stata chiusa."
+      },
+      "drawer_title": "Domanda d'iscrizione",
+      "sezione_esito": "Motivi",
+      "sezione_domanda": "La domanda",
+      "sezione_soggetto": "Dati dichiarati",
+      "sezione_dati_societari": "Dati societari",
+      "sezione_indirizzi": "Indirizzi",
+      "nessun_indirizzo": "Nessun indirizzo dichiarato.",
+      "stato_nazione": "Stato",
+      "ragione_sociale": "Ragione sociale",
+      "cognome": "Cognome",
+      "nome": "Nome",
+      "sesso": "Sesso",
+      "data_nascita": "Data di nascita",
+      "comune_nascita": "Comune di nascita",
+      "codice_fiscale": "Codice fiscale",
+      "partita_iva": "Partita IVA",
+      "referente": "Referente",
+      "forma_giuridica": "Forma giuridica",
+      "provincia_rea": "Provincia REA",
+      "iscrizione_rea": "Numero REA",
+      "capitale_sociale": "Capitale sociale",
+      "socio_unico": "Socio unico",
+      "liquidazione": "Liquidazione",
+      "data_costituzione": "Data di costituzione",
+      "destinatario_fe": "Destinatario fattura elettronica",
+      "codice_sdi": "Codice SDI",
+      "pec_fatturazione": "PEC di fatturazione"
     }
   },
   "ui": {
@@ -6848,5 +6964,19 @@
     "diritti": "Puoi usarlo, studiarlo, modificarlo e ridistribuirlo alle stesse condizioni. Chi lo offre in rete, anche modificato, deve rendere disponibile il codice sorgente a chi lo usa.",
     "codice_sorgente": "Codice sorgente",
     "testo_licenza": "Testo della licenza"
+  },
+  "iscrizione": {
+    "titolo": "Iscriviti",
+    "intro": "Compila i tuoi dati: ti manderemo un'email con il link per completare l'iscrizione.",
+    "utility": "Servizio",
+    "referente": "Referente",
+    "invia": "Invia la domanda",
+    "chiusa": "Questa azienda non accetta iscrizioni online.",
+    "campi_mancanti": "Completa i campi obbligatori evidenziati.",
+    "activation_welcome": "Ci sei quasi: scegli la password con cui accederai.",
+    "activate_btn": "Completa l'iscrizione",
+    "activation_cross_welcome": "Ci sei quasi: accederai con la password che usi già.",
+    "activate_cross_btn": "Completa l'iscrizione",
+    "activation_token_invalid": "Il link non è valido o è scaduto. Puoi fare di nuovo la domanda d'iscrizione."
   }
 }

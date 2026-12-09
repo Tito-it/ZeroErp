@@ -26,10 +26,16 @@
 //    cancello di perimetro emittente alzato continuava a chiedere pagine che il
 //    backend rifiuta con 422. Il BB la espone per tutte.
 import { createListaStore } from '../../core/stores/createListaStore'
+import { storeDellaScheda } from '../../core/stores/storeDellaScheda'
 import { listTitoliIvaSfondati } from '../api/anagrafiche'
 
-export const useTitoliIvaSfondatiStore = createListaStore(
-  'anagrafiche-titoli-iva-sfondati',
+// ⭐ UNO STORE PER SCHEDA (2026-12-08, giro 5 di
+//    brief-fe-content-tab-piu-schede-stessa-pagina, gruppo 1): due schede della
+//    pagina hanno due liste coi loro filtri. La vista lo chiama `{ diCasa: true }`
+//    (gli ultimi filtri della pagina, D8). ⛔ Fuori da un setup da' errore:
+//    v. `storeDellaScheda`.
+export const useTitoliIvaSfondatiStore = storeDellaScheda('anagrafiche-titoli-iva-sfondati', (id) => createListaStore(
+  id,
   {
     fetchPage: listTitoliIvaSfondati,
     // ⛔ Un presidio vuoto perche' nessuno ha ancora cercato non presidia
@@ -41,4 +47,4 @@ export const useTitoliIvaSfondatiStore = createListaStore(
     //    dice in `meta.ordinamento` (BE29 di brief-db-revisione-ui): nessuna
     //    copia qui.
   },
-)
+))

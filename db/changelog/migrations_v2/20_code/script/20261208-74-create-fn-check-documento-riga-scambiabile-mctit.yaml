@@ -1,0 +1,127 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# La capability delle frecce: la riga si scambia con la vicina?
+#   script.fn_check_documento_riga_scambiabile(documento, testata, riga_nr, sezione, direzione)
+#   Richiesta BE del 2026-12-09 (D-SP-1 (a)); linee-guida-sql §12.5.
+#
+# -- PERCHE' -----------------------------------------------------
+#   La lista delle righe e' paginata e filtrata: il frontend non sa da solo
+#   se una riga e' la prima o l'ultima della sua sezione, e senza il motivo
+#   la freccia resta accesa su uno scambio che il verbo rifiuterebbe (§12.1,
+#   la «terza via»). La forma e' quella delle azioni per riga (§12.5): una
+#   fn_check pura, che la vista di riga espone come motivo e chiave (le
+#   colonne sale_blocco_* e scende_blocco_* delle quattro viste di dettaglio)
+#   e che il verbo vendite.fn_documento_riga_scambia chiama e solleva
+#   (§12.5.2): tooltip ed errore dalla stessa funzione.
+#
+# -- IL CONTRATTO --------------------------------------------------
+#   [] : lo scambio si fa. Altrimenti un motivo solo:
+#     GIA_IN_CIMA (SU) / GIA_IN_FONDO (GIU), codice E_RIGA_SPOSTAMENTO_AL_BORDO:
+#     la riga non ha una vicina nella sua sezione in quel verso
+#     (script.fn_documento_riga_vicina NULL). Valori: il numero di riga.
+#   «Solo in bozza» non e' un motivo di questa check: lo dice il lucchetto
+#   delle righe (vendite.trgfn_doc_righe_lock_fuori_bozza) che lo scambio
+#   attraversa, e a video la capability del documento, che spegne la
+#   modifica delle righe (richiesta BE). Il permesso nasconde, non spegne
+#   (§12.1): e' del verbo.
+#   Riceve i dati della riga, non il suo id (§13.2): la vista li ha gia' in
+#   mano, il verbo li legge dopo il lucchetto della testata.
+#
+# -- FORMA --------------------------------------------------------
+#   plpgsql STABLE, SECURITY INVOKER: nessuna lettura propria, la ricerca e'
+#   di script.fn_documento_riga_vicina. Ogni motivo accanto alla sua
+#   condizione (§12.5.1). reason_key nuove, da tradurre nei locales del
+#   frontend (§12.3): vendite.righe.sposta_reason.gia_in_cima e .gia_in_fondo.
+# La rollback toglie la funzione.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261208-74-create-fn-check-documento-riga-scambiabile-mctit.yaml
+
+  - changeSet:
+      id: 20261208-74-create-fn-check-documento-riga-scambiabile
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Check script.fn_check_documento_riga_scambiabile: la riga di preventivo, ordine, DDT o reso si scambia
+        con la vicina sopra o sotto nella sua sezione? Motivo GIA_IN_CIMA / GIA_IN_FONDO
+        (E_RIGA_SPOSTAMENTO_AL_BORDO). La leggono le viste di dettaglio delle righe e il verbo dello scambio.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_check_documento_riga_scambiabile(
+                  p_documento  config.sorgenti.codice_interno%TYPE,
+                  p_testata_id bigint,    -- nudo: l'id della testata di quattro documenti diversi
+                  p_riga_nr    integer,   -- nudo: il riga_nr di quattro tabelle diverse
+                  p_sezione    smallint,  -- nudo: la sezione, calcolata da script.fn_riga_sezione_documento
+                  p_direzione  text       -- nudo: SU o GIU, scelta del chiamante, nessuna colonna
+              )
+              RETURNS jsonb
+              LANGUAGE plpgsql
+              STABLE
+              AS $fn$
+              DECLARE
+                  v_vicina bigint;  -- nudo: l'id di una riga di quattro tabelle diverse
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   La riga si scambia con la vicina nel verso chiesto?
+                  --   Funzione PURA (fn_check_*): [] se si', il motivo se no.
+                  --   La vicina la dice script.fn_documento_riga_vicina, che
+                  --   valida anche la chiamata (direzione SU o GIU).
+                  -- Consumatori: vendite.fn_documento_riga_scambia (solleva il
+                  --   primo motivo) e le colonne sale_blocco_* / scende_blocco_*
+                  --   di vw_preventivi_righe_dettaglio, vw_ordini_righe_dettaglio,
+                  --   vw_ddt_righe_dettaglio, vw_resi_righe_dettaglio.
+                  -- =========================================================
+                  v_vicina := script.fn_documento_riga_vicina(p_documento, p_testata_id, p_riga_nr,
+                                                              p_sezione, p_direzione);
+
+                  -- 1. SU: la riga e' la prima della sua sezione.
+                  IF v_vicina IS NULL AND p_direzione = 'SU' THEN
+                      RETURN jsonb_build_array(jsonb_build_object(
+                          'codice',     'E_RIGA_SPOSTAMENTO_AL_BORDO',
+                          'reason',     'GIA_IN_CIMA',
+                          'reason_key', 'vendite.righe.sposta_reason.gia_in_cima',
+                          'dettaglio',  jsonb_build_object('documento', p_documento,
+                                                           'testata_id', p_testata_id,
+                                                           'riga_nr', p_riga_nr,
+                                                           'sezione', p_sezione,
+                                                           'direzione', p_direzione),
+                          'valori',     jsonb_build_array(p_riga_nr::text)));
+                  END IF;
+
+                  -- 2. GIU: la riga e' l'ultima della sua sezione.
+                  IF v_vicina IS NULL AND p_direzione = 'GIU' THEN
+                      RETURN jsonb_build_array(jsonb_build_object(
+                          'codice',     'E_RIGA_SPOSTAMENTO_AL_BORDO',
+                          'reason',     'GIA_IN_FONDO',
+                          'reason_key', 'vendite.righe.sposta_reason.gia_in_fondo',
+                          'dettaglio',  jsonb_build_object('documento', p_documento,
+                                                           'testata_id', p_testata_id,
+                                                           'riga_nr', p_riga_nr,
+                                                           'sezione', p_sezione,
+                                                           'direzione', p_direzione),
+                          'valori',     jsonb_build_array(p_riga_nr::text)));
+                  END IF;
+
+                  RETURN jsonb_build_array();
+              END
+              $fn$;
+
+              COMMENT ON FUNCTION script.fn_check_documento_riga_scambiabile(config.sorgenti.codice_interno%TYPE, bigint, integer, smallint, text) IS
+              'Check dell''azione di riga «sposta su / sposta giu''»: la riga di preventivo, ordine, DDT o reso si scambia con la vicina nel verso chiesto? Funzione pura. Riceve il documento (PREVENTIVO, ORDINE_VENDITA, DDT_VENDITA, RESO_VENDITA), la testata, il riga_nr e la sezione della riga (script.fn_riga_sezione_documento) e la direzione (SU, GIU). []: si scambia. Altrimenti un motivo: GIA_IN_CIMA (SU) o GIA_IN_FONDO (GIU), codice E_RIGA_SPOSTAMENTO_AL_BORDO, quando script.fn_documento_riga_vicina non trova una vicina nella stessa sezione; reason_key vendite.righe.sposta_reason.gia_in_cima e vendite.righe.sposta_reason.gia_in_fondo; valori il numero di riga; dettaglio documento, testata_id, riga_nr, sezione, direzione. Il «solo in bozza» non e'' un suo motivo: lo dice il lucchetto delle righe che lo scambio attraversa. Una direzione fuori dominio e'' una chiamata non valida (E_DBOPS_CHIAMATA_NON_VALIDA). SECURITY INVOKER. Consumatori: il verbo vendite.fn_documento_riga_scambia e le colonne sale_blocco_reason, sale_blocco_reason_key, scende_blocco_reason, scende_blocco_reason_key delle viste vendite.vw_preventivi_righe_dettaglio, vw_ordini_righe_dettaglio, vw_ddt_righe_dettaglio, vw_resi_righe_dettaglio.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            sql: DROP FUNCTION IF EXISTS script.fn_check_documento_riga_scambiabile(character varying, bigint, integer, smallint, text);

@@ -21,6 +21,7 @@ import { ref } from 'vue'
 import { useListaStoreCore } from '../../core/composables/useListaStoreCore'
 import { defaultFiltroDataDaString } from '../../core/utils/date'
 import { listGiornale } from '../api/giornale'
+import { storeDellaScheda } from '../../core/stores/storeDellaScheda'
 
 // I due valori dell'interruttore «solo errori»: acceso = i soli ERROR
 // (col NULL, che il backend include), spento = anche gli avvisi.
@@ -30,8 +31,13 @@ export const GRAVITA_CON_AVVISI = 'ERROR,WARN'
 // ⚠️ `defineStore` + `useListaStoreCore` e non `createListaStore`: il
 //    contatore delle ritirate lo scrive `onPayload`, che deve chiudere su un
 //    ref nato PRIMA del core — la forma di `distintaRighe`.
-export const useGiornaleStore = defineStore(
-  'vendite-giornale',
+// ⭐ UNO STORE PER SCHEDA (2026-12-08, giro 5 di
+//    brief-fe-content-tab-piu-schede-stessa-pagina, gruppo 3): due schede
+//    della pagina hanno due liste coi loro filtri. La vista lo chiama
+//    `{ diCasa: true }` (gli ultimi filtri della pagina, D8). ⛔ Fuori da un
+//    setup da' errore: v. `storeDellaScheda`.
+export const useGiornaleStore = storeDellaScheda('vendite-giornale', (id) => defineStore(
+  id,
   () => {
     // Quante segnalazioni RITIRATE il perimetro sta nascondendo (dal BE):
     // senza, «nessun errore» e «tre errori, tutti superati» si leggono uguali.
@@ -67,4 +73,4 @@ export const useGiornaleStore = defineStore(
     return { ...base, reset, ritirateCount }
   },
   { userScoped: true },
-)
+))

@@ -1,0 +1,74 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL CONSUMO DEL TOKEN E' RISERVATO AI VERBI
+#   REVOKE EXECUTE FROM PUBLIC, zeroerp_app su config.fn_consuma_token
+#   Brief: brief-db-accessi-area-clienti §5.15.11 (lotto L6)
+#
+# -- PERCHE' -------------------------------------------------------------
+#   Consumare un token e' meta' di un gesto: l'altra meta' e' cio' che il
+#   token promette (accendere la veste, confermare la domanda). Se l'app
+#   eseguisse il building block, brucerebbe un token senza il resto. La
+#   chiamano i verbi DEFINER del proprietario: anagrafiche.fn_accetta_invito_veste
+#   e, con L8, la conferma della domanda.
+#
+#   ⚠️ Oggi l'app ha ancora il DML di config.token_monouso (il backend scrive e
+#   consuma gli inviti da se'): la porta si chiude del tutto quando il backend
+#   passa dai verbi (richiesta nel brief, §5.15.11).
+#
+# -- LE SEDI -------------------------------------------------------------
+#   Le TRE sedi di linee-guida-sql §11.8:
+#     1. questo forward, per dbdev;
+#     2. il loop 90_end/ci_apply/20260205-41, voce in v_fn_riservate;
+#     3. scripts/sql/provision_zeroerp.sql, blocco «LA PORTA SULLE FUNZIONI».
+#   Presidio: config/test-token-sede-unica-v1.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261206-26-postura-consumo-token-riservato-mctit.yaml
+
+  - changeSet:
+      id: 20261206-26-postura-consumo-token-riservato
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        config.fn_consuma_token riservata al proprietario: niente EXECUTE a PUBLIC e all'app. Postura resa
+        stabile dal loop 20260205-41 e dal provisioning. Brief: brief-db-accessi-area-clienti §5.15.11 (lotto L6).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'config'
+                 AND p.proname = 'fn_consuma_token';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $porta$
+              BEGIN
+                  REVOKE EXECUTE ON FUNCTION config.fn_consuma_token(character varying, text[], inet) FROM PUBLIC;
+                  IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      REVOKE EXECUTE ON FUNCTION config.fn_consuma_token(character varying, text[], inet) FROM zeroerp_app;
+                  END IF;
+              END
+              $porta$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Riapre il building block all'app e a PUBLIC. Senza togliere la voce dal
+              -- loop 20260205-41 e dal provisioning, la passata ci_apply successiva lo richiude.
+              GRANT EXECUTE ON FUNCTION config.fn_consuma_token(character varying, text[], inet) TO PUBLIC;

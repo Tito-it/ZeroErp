@@ -1,119 +1,77 @@
-# fn_capability_promo_articolo
+## 📘 Documentazione Concettuale – Funzione `script.fn_capability_promo_articolo`
 
-### Scopo
-
-Restituisce in un **unico JSONB** le capability di editing della promo
-articolo per il detail endpoint BE (Fase 1 refactor frontend vendite,
-2026-04-30).
-
-A differenza di
-[fn_available_actions_preventivo](/dbzero/script/funzioni/fn_available_actions_preventivo)
-e
-[fn_available_actions_contratto](/dbzero/script/funzioni/fn_available_actions_contratto),
-le promo **non hanno stato persistito né transizioni manuali**: lo
-stato è date-driven, calcolato live da `CURRENT_DATE` vs `valido_dal` /
-`valido_al`. Il JSONB non include `available_actions` (non esistono
-azioni di cambio-stato) — da qui il nome `fn_capability_*` invece di
-`fn_available_actions_*`.
-
-La logica del dispatch è uno specchio esatto del trigger
-[trgfn_promo_articoli_guard_data_driven](/dbzero/vendite/funzioni/trgfn_promo_articoli_guard_data_driven),
-garantendo consistenza totale tra capability esposta all'API e guard DB.
-
-> **Vedi anche**
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
-> - [trgfn_promo_articoli_guard_data_driven](/dbzero/vendite/funzioni/trgfn_promo_articoli_guard_data_driven) — guard reale (usa `OLD.*` su UPDATE)
-> - [promo_articoli](/dbzero/vendite/tabelle/promo_articoli) — entità sorgente
+> 👀 **Vedi anche**
+>
+> Approfondimento tabelle:
+>
+> * [vendite.promo_articoli](/dbzero/vendite/tabelle/promo_articoli) — la promo di cui dice le capability
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_promo_vincoli_temporali](/dbzero/vendite/funzioni/fn_promo_vincoli_temporali) — la regola del tempo, che legge
+> * [vendite.trgfn_promo_articoli_guard_campi_fermi](/dbzero/vendite/funzioni/trgfn_promo_articoli_guard_campi_fermi) — il guard dei campi fermi, che legge la stessa regola
+> * [vendite.trgfn_promo_articoli_guard_data_driven](/dbzero/vendite/funzioni/trgfn_promo_articoli_guard_data_driven) — il guard delle date nel passato, che legge la stessa regola
+> * [script.fn_available_actions_preventivo](/dbzero/script/funzioni/fn_available_actions_preventivo) — una capability con le azioni di stato, per confronto
+>
+> Linee guida:
+>
+> * [Linee guida SQL](/linee-guida-sql) — §12.2, il predicato della capability è quello del guard
 
-## Schema
+---
 
-`script` (cross-dominio: legge `vendite.*`).
+### 🎯 Scopo Principale
 
-## Firma
+Dice al dettaglio di una promo articolo **che cosa il form può proporre**: lo stato temporale della promo, se si
+modifica e perché no, quali colonne sono ferme e da quale data si possono scrivere inizio e fine. Il backend la
+passa al form intatta.
 
-```sql
-script.fn_capability_promo_articolo(
-    p_promo_id vendite.promo_articoli.id%TYPE  -- bigint
-) RETURNS jsonb
-```
+La regola non sta qui: la dice
+[vendite.fn_promo_vincoli_temporali](/dbzero/vendite/funzioni/fn_promo_vincoli_temporali), la stessa sede che
+leggono i due guard della promo. Il form propone ciò che il guard accetta, e una regola cambiata cambia insieme il
+form e il guard.
 
-## Parametri
+Una promo non ha uno stato scritto né azioni di cambio di stato: lo stato lo dicono le date. Per questo la
+funzione si chiama `fn_capability_*` e non `fn_available_actions_*`, e la risposta non porta un elenco di azioni.
 
-| Parametro | Tipo | Obbligatorio | Descrizione |
-|---|---|:---:|---|
-| `p_promo_id` | `bigint` | Sì, `> 0` | ID della promo. Ritorna `NULL` se non esiste (gestito dal BE come 404). |
+---
 
-## Output
+### Che cosa rende
 
-`jsonb` con le seguenti chiavi (contratto API stabile):
+Un oggetto con sei chiavi, stabili perché il form le legge:
 
-```jsonc
-{
-    "stato_temporale":     "FUTURA",      // FUTURA | INIZIATA | SCADUTA
-    "can_update":          true,          // false solo in SCADUTA
-    "can_update_reason":   null,          // reason code se false
-    "non_editable_fields": [],            // varia per stato (vedi sotto)
-    "min_valido_dal":      "2026-05-01",  // null se non applicabile
-    "min_valido_al":       "2026-04-30"   // null se non applicabile
-}
-```
+| Chiave | Che cosa dice |
+| --- | --- |
+| `stato_temporale` | `FUTURA`, `INIZIATA` o `SCADUTA` |
+| `can_update` | se la promo si modifica: no solo da scaduta |
+| `can_update_reason` | il motivo quando non si modifica: `PROMO_SCADUTA_IMMUTABILE` |
+| `non_editable_fields` | le colonne ferme, nell'ordine della regola |
+| `min_valido_dal` | da quale giorno si può scrivere l'inizio; vuoto quando l'inizio è fermo |
+| `min_valido_al` | da quale giorno si può scrivere la fine; vuoto quando la fine è ferma |
 
-### Stati temporali
+Gli stati, le colonne ferme di ciascuno e le date minime sono descritti nella pagina della regola. Se la promo non
+esiste la risposta è vuota (`NULL`), e il backend risponde che non c'è.
 
-| Stato | Condizione | `can_update` |
-|---|---|:---:|
-| `FUTURA` | `CURRENT_DATE < valido_dal` | `true` |
-| `INIZIATA` | `valido_dal ≤ CURRENT_DATE ≤ valido_al` | `true` |
-| `SCADUTA` | `CURRENT_DATE > valido_al` | `false` |
+Lo stato si calcola sulle date salvate della promo: sono le stesse da cui il guard lo calcolerà alla prossima
+scrittura, quindi la capability e il guard rispondono allo stesso modo.
 
-### `non_editable_fields` per stato
+---
 
-Allineati alla whitelist del trigger guard (usa `OLD.*`):
+### Test
 
-| Stato | `non_editable_fields` | Campi ancora editabili |
-|---|---|---|
-| `FUTURA` | `[]` | tutti (con vincoli su date) |
-| `INIZIATA` | `codice`, `articolo_id`, `uom_id`, `tipo_variazione`, `valore_variazione`, `valido_dal`, `attivo` | `descrizione`, `valido_al`, `meta` |
-| `SCADUTA` | tutti i campi dominio | nessuno |
+* `db/pgtap/vendite/test-promo-vincoli-temporali-v1.sql` — su una promo costruita in ogni stato la capability
+  rende la risposta di sempre, chiave per chiave, e le colonne ferme della regola; una promo che non esiste rende
+  `NULL`; la capability chiama la regola.
 
-### `min_valido_dal` / `min_valido_al` per stato
+---
 
-| Stato | `min_valido_dal` | `min_valido_al` |
-|---|---|---|
-| `FUTURA` | `CURRENT_DATE + 1` — trigger blocca `valido_dal ≤ oggi` | `CURRENT_DATE` — trigger blocca `valido_al < oggi` |
-| `INIZIATA` | `null` — `valido_dal` immutabile | `CURRENT_DATE` — trigger blocca `valido_al < oggi` |
-| `SCADUTA` | `null` | `null` |
+### Note di migrazione
 
-## Algoritmo
+* 2026-12-08 — lo stato, le colonne ferme e le date minime si leggono da `vendite.fn_promo_vincoli_temporali`;
+  prima erano una copia, nel corpo, della regola dei due guard. Firma e risposta invariate.
+* 2026-04-30 — nasce per il dettaglio della promo nel frontend delle vendite.
 
-1. **Lookup promo** — `SELECT valido_dal, valido_al FROM vendite.promo_articoli WHERE id = p_promo_id`. `NOT FOUND` → `RETURN NULL`.
-2. **Dispatch stato** — confronti mutuamente esclusivi con `v_today = CURRENT_DATE`:
-   - `v_today < valido_dal` → `FUTURA`
-   - `v_today <= valido_al` → `INIZIATA` (necessariamente `valido_dal ≤ oggi`)
-   - `ELSE` → `SCADUTA`
-3. **Assegnazione variabili** — `can_update`, `non_editable_fields`, `min_valido_dal`, `min_valido_al` assegnate nel ramo corretto.
-4. **Build JSONB** — `jsonb_build_object`.
+---
 
-### Consistenza con il trigger guard
-
-Il trigger usa `OLD.valido_dal` / `OLD.valido_al` (valori prima dell'UPDATE).
-La funzione usa i valori correnti della riga, che saranno `OLD.*` al momento
-del successivo UPDATE: la capability calcolata è sempre coerente con il guard
-che verrà eseguito sull'operazione.
-
-## Dipendenze
-
-| Oggetto | Tipo | Ruolo |
-|---|---|---|
-| `vendite.promo_articoli` | tabella | sorgente `valido_dal` / `valido_al` |
-| `trgfn_promo_articoli_guard_data_driven` | trigger | guard reale — logica speculare |
-
-## Note operative
-
-- **STABLE**: solo lettura. `CURRENT_DATE` è stabile per transazione
-  (PostgreSQL snapshot consistency) → `STABLE` è corretto.
-- **Nessun file 80_data**: il calcolo non dipende da dati di configurazione.
-- **Fallback NULL**: il BE interpreta `NULL` come promo non trovata (404).
-- **`tipo_variazione_options`**: il documento di analisi menziona questo
-  campo nel detail. È un lookup statico gestito in Fase 2 (endpoint dedicato)
-  e **non è incluso** in questa funzione.
+{% include-markdown "signature-core.md" %}

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_crea_operatore`
 
-> **Ultimo aggiornamento**: 27 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -11,7 +11,10 @@
 >
 > Approfondimento funzioni:
 >
+> * [anagrafiche.fn_applica_credenziale_dell_email](/dbzero/anagrafiche/funzioni/fn_applica_credenziale_dell_email) — trova o crea la credenziale dell'email, sotto un lucchetto sull'email
 > * [anagrafiche.fn_crea_auth_user](/dbzero/anagrafiche/funzioni/fn_crea_auth_user) — crea la credenziale quando l'email non ne ha una
+> * [anagrafiche.fn_guard_credenziale_stessa_persona](/dbzero/anagrafiche/funzioni/fn_guard_credenziale_stessa_persona) · [anagrafiche.fn_credenziale_di_altra_persona](/dbzero/anagrafiche/funzioni/fn_credenziale_di_altra_persona) — la credenziale di un'altra persona
+> * [anagrafiche.fn_guard_riuso_credenziale_confermato](/dbzero/anagrafiche/funzioni/fn_guard_riuso_credenziale_confermato) — il consenso al riuso, lo stesso dell'invito
 > * [anagrafiche.fn_crea_soggetto_pf](/dbzero/anagrafiche/funzioni/fn_crea_soggetto_pf) — crea la persona fisica nel flusso A
 > * [anagrafiche.fn_crea_risorsa_umana](/dbzero/anagrafiche/funzioni/fn_crea_risorsa_umana) — il rapporto, la veste e il legame SUPER_ADMIN
 > * [anagrafiche.fn_crea_indirizzi_operatore](/dbzero/anagrafiche/funzioni/fn_crea_indirizzi_operatore) — residenza e domicilio fiscale, e il domicilio che manca
@@ -49,13 +52,17 @@ esegue. La chiamano direttamente le strade senza un SUPER_ADMIN in sessione: il 
 
 ### Una persona, una credenziale
 
-Se l'email ha già una credenziale (la persona è già cliente del portale o dello shop), la funzione la **riusa** e
-non ne tocca password, username e nome. La cerca `script.fn_get_auth_user_id_for_email`, senza distinguere
-maiuscole e minuscole; se ne trova più di una si ferma con `E_CREDENZIALE_EMAIL_AMBIGUA`. Solo se non c'è la crea
-`anagrafiche.fn_crea_auth_user`, ed è allora che servono e si validano username e password.
+La credenziale la trova o la crea la madre della credenziale,
+`anagrafiche.fn_applica_credenziale_dell_email`, la stessa dell'invito di una veste. Se l'email ha già una
+credenziale (la persona è già cliente del portale o dello shop), la funzione la **riusa** e non ne tocca password,
+username e nome. La cerca `script.fn_get_auth_user_id_for_email`, senza distinguere maiuscole e minuscole; se ne
+trova più di una si ferma con `E_CREDENZIALE_EMAIL_AMBIGUA`. Solo se non c'è la crea `anagrafiche.fn_crea_auth_user`,
+con lo username e la password passati; se mancano, lo username di default (l'email, `script.fn_username_di_default`)
+e una password inutilizzabile.
 
-Sulla credenziale trovata la funzione prende un lucchetto: due creazioni sulla stessa persona si mettono in fila,
-e la seconda rilegge le vesti dopo che la prima ha finito.
+La madre prende un lucchetto sull'email: due creazioni sulla stessa email si mettono in fila, anche quando l'email è
+nuova. La seconda trova la credenziale nata dalla prima, invece di urtare l'indice unico, e rilegge le vesti dopo
+che la prima ha finito.
 
 Il ritorno dice lo username **effettivo**: su una credenziale riusata è il suo, non quello passato, e la password
 passata è ignorata. Chi chiama deve dirlo a chi ha compilato il modulo.
@@ -75,9 +82,12 @@ sulla stessa persona.
 Un'email sbagliata non deve poter collegare la veste all'accesso di un'altra persona.
 
 * **Dove il modello sa dire chi è la persona** — la credenziale ha una veste su un soggetto persona fisica — quel
-  soggetto dev'essere l'operatore: nel flusso B lo stesso soggetto, nel flusso A lo stesso codice fiscale.
-  Altrimenti `E_CREDENZIALE_ALTRA_PERSONA`. Con lo stesso codice fiscale nel flusso A parla `fn_crea_soggetto_pf`
-  (`E_ADMIN_CF_DUPLICATO`): la persona esiste già, e si sceglie il soggetto esistente.
+  soggetto dev'essere l'operatore. Decide il codice fiscale quando ce l'hanno tutti e due: il privato e la sua
+  ditta individuale sono la stessa persona, anche se sono due soggetti. Quando un codice manca, decide il soggetto
+  (nel flusso B lo stesso soggetto; nel flusso A il soggetto non c'è ancora, e un altro soggetto è un'altra
+  persona). Altrimenti `E_CREDENZIALE_ALTRA_PERSONA` (`anagrafiche.fn_guard_credenziale_stessa_persona`). Con lo
+  stesso codice fiscale nel flusso A parla `fn_crea_soggetto_pf` se il privato esiste già (`E_ADMIN_CF_DUPLICATO`):
+  si sceglie il soggetto esistente.
 * **Negli altri casi** (vesti su un'azienda, o nessuna veste) decide l'amministratore, con una dichiarazione:
   `p_riusa_auth_user_id` dev'essere la credenziale trovata, oppure vuoto se l'email è nuova. Una dichiarazione
   assente o diversa ferma con `E_CREDENZIALE_DA_CONFERMARE`: un id e non un sì, perché dice *a che cosa* si è detto
@@ -152,7 +162,7 @@ consegnerebbe la riga intera in un campo solo.
 | `E_CREDENZIALE_DA_CONFERMARE` | la credenziale esiste e `p_riusa_auth_user_id` non la dichiara, o dichiara una credenziale che non c'è |
 | `E_CODICE` | il dettaglio `PR` non è in `config.tipi_soggetto_dettaglio` |
 
-Più quelli propagati da `fn_crea_auth_user` (username o email già presi, dati della credenziale mancanti),
+Più quelli propagati da `fn_crea_auth_user` (username o email già presi),
 `fn_crea_soggetto_pf` (fra gli altri `E_ADMIN_CF_DUPLICATO`), dal guard del sesso, da
 `fn_crea_risorsa_umana` (`E_RISORSA_UMANA_GIA_PRESENTE`, `E_ADMIN_UO_NON_TROVATA`, `E_CONFIG_MANCANTE`) e da
 `fn_crea_indirizzo_soggetto`.
@@ -194,6 +204,9 @@ Più quelli propagati da `fn_crea_auth_user` (username o email già presi, dati 
 * 2026-10-18 — gli indirizzi passano a `fn_crea_indirizzo_soggetto` nel contratto nuovo della madre.
 * 2026-11-25 — la regola dei due indirizzi passa a `fn_crea_indirizzi_operatore`, condivisa col verbo del primo
   amministratore; comportamento invariato.
+* 2026-12-06 — la credenziale dalla madre `fn_applica_credenziale_dell_email`, col lucchetto sull'email anche quando
+  è nuova; l'altra persona sul codice fiscale (la ditta individuale della stessa persona non lo è più) e il consenso
+  da due guard condivisi con l'invito; username e password, se mancano, di default.
 
 ---
 

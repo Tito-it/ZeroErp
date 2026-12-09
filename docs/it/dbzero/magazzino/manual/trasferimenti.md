@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `magazzino.trasferimenti`
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -93,7 +93,8 @@ partenza e l'entrata in quelli di arrivo, legate dall'identificativo del trasfer
 l'entrata prenda il costo dell'uscita, e porta il documento a `POSTED`, tutto in una
 transazione. La porta `POSTED` la apre solo l'operazione, dentro il verbo, e il `DELETE` è
 ammesso solo in `DRAFT`
-([trgfn_documento_interno_guard_transizione](/dbzero/magazzino/funzioni/trgfn_documento_interno_guard_transizione)).
+([trgfn_documento_interno_guard_stato_strada](/dbzero/magazzino/funzioni/trgfn_documento_interno_guard_stato_strada), che parla prima della
+matrice).
 
 ---
 

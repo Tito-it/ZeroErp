@@ -145,7 +145,7 @@ permessi — colonne nascoste escluse, ordine utente rispettato).
 | `can_push_commessa` | bool | `true` per ACCETTATO (push verso commesse) |
 | `can_push_commessa_reason` | string\|null | Codice tecnico ostativo (es. `PREVENTIVO_NON_ACCETTATO`) |
 | `can_push_commessa_reason_key` | string\|null | Chiave i18n pronta da tradurre, es. `preventivi.push_commessa_reason.non_accettato` |
-| `non_editable_fields[]` | string[] | Whitelist campi immutabili nello stato corrente. **`utility_id` sempre incluso** (regola di dominio: utility immutabile post-create) |
+| `non_editable_fields[]` | string[] | Le colonne ferme nello stato corrente, da `script.fn_doc_testata_in_stato`: **`utility_id`, `emittente_fiscale_id` e `numero` in ogni stato, bozza compresa** (lucchetto di colonna del DB, `trg_preventivi_a03_lock_columns_upd`, dal 2026-12-06), più quelle che il montaggio del lock di testata ferma nello stato |
 
 Il frontend (`PreventiviDrawer.vue`) consuma questi metadata direttamente: niente `if (stato === 'DRAFT')` cablato.
 
@@ -168,8 +168,8 @@ tutti ritirati
 
 - Metodo: `PATCH`
 - Path: `/api/v1/vendite/preventivi/{id}/`
-- Body JSON: campi modificabili — **`billing_account_id`**, `istanza_utility_id`, `valuta_id`, `termine_pagamento_id`, `validita_dal`, `validita_al`, `competenza_mese`, `fatturazione_immediata`, `meta`. Passare `null` per azzerare campi nullable. **`utility_id` non e' aggiornabile** (regola di dominio, vedi `non_editable_fields` nel detail).
-- Regole: **nessun guard di stato nel service**: quali colonne si cambiano in quale stato lo decide il lock di testata del DB (`trgfn_doc_testata_lock_fuori_bozza`: in bozza tutto, in EMESSO/ACCETTATO note e competenza), il cui 409 `E_DOC_*` passa com'è. `utility_id` ed `emittente_fiscale_id` → 400 `E_PREV_VALIDAZIONE` sul campo (colonne ferme); ogni altra chiave ignota → 400. BA e istanza si cambiano per coppia
+- Body JSON: campi modificabili — **`billing_account_id`**, `istanza_utility_id`, `valuta_id`, `termine_pagamento_id`, `validita_dal`, `validita_al`, `competenza_mese`, `fatturazione_immediata`, `meta`. Passare `null` per azzerare campi nullable. **`utility_id` ed `emittente_fiscale_id` non sono aggiornabili** (si scelgono alla creazione, B-4 di Tid; vedi `non_editable_fields` nel detail).
+- Regole: **nessun guard di stato nel service**: quali colonne si cambiano in quale stato lo decide il lock di testata del DB (`trgfn_doc_testata_lock_fuori_bozza`: in bozza tutto, in EMESSO/ACCETTATO note e competenza), il cui 409 `E_DOC_*` passa com'è; quelle ferme sempre il lucchetto di colonna (`utility_id`, `emittente_fiscale_id`, `numero`). `utility_id` ed `emittente_fiscale_id` → 400 `E_PREV_VALIDAZIONE` sul campo (colonne ferme, `rifiuta_colonne_ferme`, con la frase di `E_DOC_UTILITY_IMMUTABILE` / `E_DOC_EMITTENTE_IMMUTABILE`); ogni altra chiave ignota → 400. BA e istanza si cambiano per coppia
 - Output `200`: `{ "data": { "status": "ok", "preventivo_id": 1 } }`
 - Errori: `E_PREV_NOT_FOUND` (404), `E_PREV_VALIDAZIONE` (400), `E_DOC_*` (409, lock di testata)
 
@@ -389,7 +389,7 @@ Alimenta il dialog di smistamento riga-per-riga (§6c): ritorna **solo** le righ
 
 - Metodo: `GET`
 - Path: `/api/v1/vendite/preventivi/{id}/righe/`
-- Output `200`: TUTTE le righe attive, nell'ordine del documento, dalla vista `vw_preventivi_righe_dettaglio`
+- Output `200`: TUTTE le righe attive, nell'ordine del documento — `sezione_documento, riga_nr`, gli oneri dopo gli articoli (dal 2026-12-09; prima solo `riga_nr`) — dalla vista `vw_preventivi_righe_dettaglio`. Le righe portano anche `sale_blocco_reason(_key)` e `scende_blocco_reason(_key)`, i motivi delle frecce «sposta su/giù» spente (NULL = ammessa); lo spostamento (`POST …/righe/<riga_id>/posizione/`, corpo `{"direzione": "SU"|"GIU"}`) è in [api_righe_documento.md](api_righe_documento.md) §«Spostare una riga».
 - La **lista configurabile** delle righe (pagina ed export, `…/righe/lista/`) è il BB condiviso: vedi [api_righe_documento.md](api_righe_documento.md).
 
 ---
@@ -400,13 +400,13 @@ Alimenta il dialog di smistamento riga-per-riga (§6c): ritorna **solo** le righ
 - Path: `/api/v1/vendite/preventivi/{id}/righe/`
 - Body JSON:
   - `articolo_id` (uuid string, **obbligatorio**)
-  - `descrizione` (string, opzionale — override descrizione articolo)
+  - `descrizione` (string, opzionale, al massimo 200 caratteri — override descrizione articolo; assente o vuota, la riempie il DB con quella dell'articolo)
   - `qta_operativa` (decimal, **obbligatorio**, `<> 0`) — quantità nell'UoM operativa scelta (sorgente). La colonna base `quantita` è **derivata dal trigger DB** `trgfn_qta_from_operativa` (`quantita = qta_operativa × factor_to_base`) e **non va inviata** (refactor 2026-05-31, allineamento a contratti/offerte). Zero vietato, negativi ammessi (es. resi/note credito)
   - `prezzo_unitario` (decimal, opzionale — **auto-fill dal resolver pricing v5 se omesso**; per articoli **compositi** non va inviato: il padre e' SUM(figli × coeff_qta) calcolato dai trigger DB)
   - `sconto_percentuale` (decimal, opzionale, default 0)
   - `uom_operativa_id` (int, opzionale); `factor_to_base` (decimal, opzionale)
-  - `ordine` (int, opzionale)
   - `meta` (object, opzionale)
+  - ⛔ `ordine` **non c'è più** (dal 2026-12-08, changeSet `20261208-08`): la posizione della riga è `riga_nr` e la assegna il DB, in coda al preventivo. Inviato, è un 400 `E_PREV_VALIDAZIONE` come ogni chiave fuori contratto. Le righe escono con `riga_nr` al posto di `ordine`
   - ⛔ `iva_id` **non c'è** (dal 2026-08-31 l'aliquota la decide il risolutore): inviato, come ogni chiave fuori contratto, è un 400 `E_PREV_VALIDAZIONE` (2026-10-20: prima scartato in silenzio)
   - `data_consegna_richiesta_cliente` (date ISO, opzionale, nullable — 2026-09-14, Blocco A di `brief-db-modifiche-certe-ciclo-vendita-e-articolo`): quando il cliente vuole la merce. Sul preventivo c'è **solo la richiesta** (non c'è ancora niente da confermare); `fn_push_preventivo_a_ordine` la porta avanti sulla riga d'ordine. Anche in `PATCH` (`null` esplicito azzera); malformata → `400` `E_PREV_VALIDAZIONE` col campo. Esce da `list_righe`/`get_riga`
   - `richiesta_approvazione` (booleano JSON, opzionale, default `false`; un altro tipo → 400) — **L3 workflow Sprint E**: se `true` e il prezzo viola L2, invece di sollevare `E_PRICING_SCONTO_ECCESSIVO`/`E_PRICING_MAGGIORAZIONE_ECCESSIVA` la riga viene salvata con `stato_approvazione_prezzo='PENDING'` collegata a una pratica `APPROVAZIONE_PREZZO` aperta automaticamente
@@ -431,7 +431,7 @@ Alimenta il dialog di smistamento riga-per-riga (§6c): ritorna **solo** le righ
 - Path: `/api/v1/vendite/preventivi/{id}/righe/date-consegna/`
 - Body JSON: `colonna` (`data_consegna_richiesta_cliente`, l'unica data della riga di preventivo), `data` (`AAAA-MM-GG`, **obbligatoria**), `modalita` (`TUTTE` | `SOLO_VUOTE`), `anteprima` (bool, opzionale: esegue lo stesso UPDATE e lo annulla — i numeri della scrittura, il rifiuto del DB già qui, niente resta scritto)
 - Scopo: scrive la stessa data richiesta su più righe attive, in un solo UPDATE ([brief-db-date-consegna-righe-in-blocco](/dev/work-done/2026/brief-db-date-consegna-righe-in-blocco) §5, §8). La giudica il lock delle righe: solo in `DRAFT`. Nessun pre-check di stato nel backend
-- Output `200`: `{ "data": { "documento_id": 9, "colonna": "data_consegna_richiesta_cliente", "data": "2026-11-20", "modalita": "SOLO_VUOTE", "anteprima": false, "aggiornate": 3, "saltate_spedite": 0 } }`
+- Output `200`: `{ "data": { "documento_id": 9, "colonna": "data_consegna_richiesta_cliente", "data": "2026-11-20", "modalita": "SOLO_VUOTE", "anteprima": false, "aggiornate": 3, "saltate_per_motivo": {} } }`
 - Errori: `E_PREV_NOT_FOUND` (404), `E_PREV_VALIDAZIONE` (400, col campo), `E_RIGA_DOC_NON_BOZZA` (409), `E_RIGA_PREZZO_PENDENTE` (409: una riga col prezzo in attesa di approvazione ferma il gesto per intero)
 
 ---
@@ -524,7 +524,7 @@ Alimenta il dialog di smistamento riga-per-riga (§6c): ritorna **solo** le righ
 
 - Metodo: `PATCH`
 - Path: `/api/v1/vendite/preventivi/{id}/righe/{rid}/`
-- Body JSON: campi modificabili (`qta_operativa`, `prezzo_unitario`, `sconto_percentuale`, `descrizione`, `uom_operativa_id`, `factor_to_base`, `ordine`, `meta`, `data_consegna_richiesta_cliente`, `richiesta_approvazione`). `quantita` (base) è derivata dal trigger e **non aggiornabile dal client**: la sorgente è `qta_operativa`. `iva_id` non c'è: come ogni chiave ignota è un 400 `E_PREV_VALIDAZIONE` (2026-10-20: prima scartata)
+- Body JSON: campi modificabili (`qta_operativa`, `prezzo_unitario`, `sconto_percentuale`, `descrizione`, `uom_operativa_id`, `factor_to_base`, `meta`, `data_consegna_richiesta_cliente`, `richiesta_approvazione`). `ordine` non c'è più dal 2026-12-08 (400 come ogni chiave ignota): la posizione si cambierà col verbo dedicato. `descrizione` a `null` è un 400 col campo `descrizione` (la colonna è `NOT NULL`). `quantita` (base) è derivata dal trigger e **non aggiornabile dal client**: la sorgente è `qta_operativa`. `iva_id` non c'è: come ogni chiave ignota è un 400 `E_PREV_VALIDAZIONE` (2026-10-20: prima scartata)
 - Regole: ammesso solo in stato BOZZA, ricalcolo totali dopo update. La riga deve essere del preventivo dell'URL, altrimenti 404 `E_PREV_RIGA_NOT_FOUND` (2026-10-20: prima si modificava una riga di un altro preventivo)
 - Output `200`: `{ "data": { "status": "ok", "riga_id": 10 } }`
 - **L1+L2+L3 su PATCH**: se il payload tocca `prezzo_unitario`, scattano gli stessi check dell'insert (autorizzazione + audit meta + L2 limite + L3 workflow opzionale via flag `richiesta_approvazione=true`). L'articolo/UoM della riga esistente sono usati come contesto resolver

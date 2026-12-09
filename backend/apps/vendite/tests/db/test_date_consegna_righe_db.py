@@ -10,7 +10,19 @@
 #            scrittura, il rifiuto del lock arriva gia' li', e niente resta;
 #          · sulla riga singola la spedita NON si salta: 409 del guard di riga;
 #          · un motivo di STATO non fa saltare: lo rifiuta il lock (BF-1);
-#          · SOLO_VUOTE tocca le sole righe senza data, su ordine e preventivo.
+#          · SOLO_VUOTE tocca le sole righe senza data, su ordine e preventivo;
+#          · la data ferma dal LUCCHETTO su una riga (una regola condizionale
+#            di `dbops.lock_columns_conditional`, costruita nella transazione)
+#            si salta e si conta a parte, `RIGA_FERMA`; l'altra riga si
+#            scrive (§10.17 di brief-db-immutabilita-parla-per-prima).
+#          · ⚠️ il LOCK VIVO della colonna (`COLONNA_FERMA`) non si salta: il
+#            trigger rifiuta il gesto intero. Qui non si prova, perche' il
+#            lock vivo e' un trigger e l'applicazione non fa DDL: lo prova il
+#            pgTAP owner `test-data-consegna-confermata-lock-vivo-v1` (5),
+#            con i motivi da saltare di questo repository.
+#          · le righe ONERE dell'ordine non sono candidate (un onere non porta
+#            date): in blocco ne' scritte ne' contate, su tutte e due le
+#            colonne; sulla riga singola il 409 del guard (2026-12-08).
 # Note: ⚠️ Il mondo si COSTRUISCE (regola zero), come nel pgTAP
 #       `test-data-consegna-confermata-riga-spedita-v1`: ordini che nascono
 #       DRAFT e salgono con `dbops.fn_pgtap_porta_a_stato`, bolle da
@@ -26,6 +38,11 @@ Indice test eseguiti:
 5) DateConsegnaRigheDbTests.test_ordine_confermato_la_data_richiesta_la_rifiuta_il_lock
 6) DateConsegnaRigheDbTests.test_preventivo_in_bozza_solo_vuote
 7) DateConsegnaRigheDbTests.test_anteprima_il_lock_rifiuta_gia_li_e_niente_resta
+8) DateConsegnaRigheDbTests.test_ordine_la_riga_ferma_dal_lucchetto_si_salta_a_parte
+9) DateConsegnaRigheDbTests.test_ordine_spedita_e_ferma_contate_ciascuna_col_suo_motivo
+10) DateConsegnaRigheDbTests.test_ordine_riga_singola_ferma_e_409_del_lucchetto
+11) DateConsegnaRigheDbTests.test_ordine_le_righe_onere_non_sono_candidate
+12) DateConsegnaRigheDbTests.test_ordine_riga_singola_onere_e_409_del_guard
 """
 from __future__ import annotations
 
@@ -126,6 +143,34 @@ class DateConsegnaRigheDbTests(unittest.TestCase):
         )
         return [r[0] for r in cur.fetchall()]
 
+    # Una regola condizionale ACCESA che ferma la data confermata sulle sole
+    # righe date (il registro e' scrivibile dall'app: §10.15 del brief).
+    def _ferma_data_sulle_righe(self, cur: Any, *righe: int) -> None:
+        cur.execute("""
+            INSERT INTO dbops.lock_columns_conditional
+                (schema_name, table_name, column_name, condition_expr, descrizione, enabled)
+            VALUES ('vendite', 'ordini_righe', %s, %s,
+                    'test BE: la data ferma sulle righe del test', true)
+        """, [_CONFERMATA, f"$1::bigint IN ({', '.join(str(int(r)) for r in righe)})"])
+
+    # La riga 2 diventa un ONERE (natura di servizio con causale onere), con
+    # l'ordine ancora in DRAFT: la natura la deriva il trigger dall'articolo.
+    def _rendi_onere(self, cur: Any, riga_id: int) -> None:
+        cur.execute("""
+            INSERT INTO config.causali_onere (codice_interno, codice, descrizione)
+            VALUES ('BE_DC_ONERE', 'BE_DC_ONERE', 'test BE: onere sull''ordine')
+            RETURNING id
+        """)
+        causale_id = cur.fetchone()[0]
+        cur.execute("""
+            SELECT dbops.fn_pgtap_crea_articolo('BE-DC-ONERE', false,
+                p_natura_vendita_id => (SELECT id FROM config.nature_vendita
+                                         WHERE codice_interno = 'SERVIZIO_UNA_TANTUM'),
+                p_causale_onere_id  => %s)
+        """, [causale_id])
+        cur.execute("UPDATE vendite.ordini_righe SET articolo_id = %s WHERE id = %s",
+                    [cur.fetchone()[0], riga_id])
+
     # Il rifiuto del DB, tradotto come lo traduce il service (il codice al client).
     def _codice_rifiuto(self, scrittura: Any) -> str:
         with self.assertRaises(ServiceError) as cm, transaction.atomic(), _db_errors("test"):
@@ -147,11 +192,11 @@ class DateConsegnaRigheDbTests(unittest.TestCase):
                     nuova = date(2026, 12, 1)
 
                     anteprima = repo.scrivi_data_consegna(ordine_id, _CONFERMATA, nuova, anteprima=True)
-                    self.assertEqual(anteprima, {"aggiornate": 1, "saltate": 1})
+                    self.assertEqual(anteprima, {"aggiornate": 1, "saltate_per_motivo": {"RIGA_SPEDITA": 1}})
                     self.assertEqual(self._date(cur, "vendite.ordini_righe", _CONFERMATA, (r1, r2)), [d, d])
 
                     esito = repo.scrivi_data_consegna(ordine_id, _CONFERMATA, nuova)
-                    self.assertEqual(esito, {"aggiornate": 1, "saltate": 1})
+                    self.assertEqual(esito, {"aggiornate": 1, "saltate_per_motivo": {"RIGA_SPEDITA": 1}})
                     self.assertEqual(
                         self._date(cur, "vendite.ordini_righe", _CONFERMATA, (r1, r2)), [d, nuova],
                     )
@@ -202,7 +247,7 @@ class DateConsegnaRigheDbTests(unittest.TestCase):
                     nuova = date(2026, 11, 20)
 
                     esito = repo.scrivi_data_consegna(ordine_id, _RICHIESTA, nuova, solo_vuote=True)
-                    self.assertEqual(esito, {"aggiornate": 1, "saltate": 0})
+                    self.assertEqual(esito, {"aggiornate": 1, "saltate_per_motivo": {}})
                     self.assertEqual(
                         self._date(cur, "vendite.ordini_righe", _RICHIESTA, (r1, r2)), [nuova, scritta],
                     )
@@ -210,9 +255,9 @@ class DateConsegnaRigheDbTests(unittest.TestCase):
                     # In bozza la check di riga non ha motivi: la confermata si
                     # scrive su tutte e due.
                     esito = repo.scrivi_data_consegna(ordine_id, _CONFERMATA, nuova)
-                    self.assertEqual(esito, {"aggiornate": 2, "saltate": 0})
+                    self.assertEqual(esito, {"aggiornate": 2, "saltate_per_motivo": {}})
                     esito = repo.scrivi_data_consegna(ordine_id, _RICHIESTA, date(2026, 11, 22))
-                    self.assertEqual(esito, {"aggiornate": 2, "saltate": 0})
+                    self.assertEqual(esito, {"aggiornate": 2, "saltate_per_motivo": {}})
             finally:
                 transaction.set_rollback(True)
 
@@ -246,21 +291,22 @@ class DateConsegnaRigheDbTests(unittest.TestCase):
                     data_doc = cur.fetchone()[0]
                     scritta = data_doc
                     righe = []
+                    # `riga_nr` non si scrive: lo assegna il DB in coda (2026-12-08).
                     for nr, data_richiesta in ((1, None), (2, scritta)):
                         cur.execute("""
                             INSERT INTO vendite.preventivi_righe (preventivo_id, articolo_id,
                                 descrizione, quantita, qta_operativa, prezzo_unitario, iva_id,
-                                ordine, meta, data_consegna_richiesta_cliente)
-                            VALUES (%s, %s, %s, 1, 1, 20, %s, %s, %s::jsonb, %s)
+                                meta, data_consegna_richiesta_cliente)
+                            VALUES (%s, %s, %s, 1, 1, 20, %s, %s::jsonb, %s)
                             RETURNING id
                         """, [prev["preventivo_id"], mondo["articolo_id"], f"Riga {nr}",
-                              mondo["iva_id"], nr, _META, data_richiesta])
+                              mondo["iva_id"], _META, data_richiesta])
                         righe.append(cur.fetchone()[0])
                     nuova = data_doc + timedelta(days=5)
                     esito = PreventiviRepository().scrivi_data_consegna(
                         prev["preventivo_id"], _RICHIESTA, nuova, solo_vuote=True,
                     )
-                    self.assertEqual(esito, {"aggiornate": 1, "saltate": 0})
+                    self.assertEqual(esito, {"aggiornate": 1, "saltate_per_motivo": {}})
                     self.assertEqual(
                         self._date(cur, "vendite.preventivi_righe", _RICHIESTA, tuple(righe)),
                         [nuova, scritta],
@@ -290,9 +336,127 @@ class DateConsegnaRigheDbTests(unittest.TestCase):
                     # La confermata in CONFERMATO si scrive: l'anteprima conta
                     # le due righe, e nessuna data cambia.
                     anteprima = repo.scrivi_data_consegna(ordine_id, _CONFERMATA, nuova, anteprima=True)
-                    self.assertEqual(anteprima, {"aggiornate": 2, "saltate": 0})
+                    self.assertEqual(anteprima, {"aggiornate": 2, "saltate_per_motivo": {}})
                     self.assertEqual(
                         self._date(cur, "vendite.ordini_righe", _CONFERMATA, (r1, r2)), [d, d],
                     )
+            finally:
+                transaction.set_rollback(True)
+
+    def test_ordine_la_riga_ferma_dal_lucchetto_si_salta_a_parte(self) -> None:
+        # Senza `RIGA_FERMA` fra i motivi del salto, la riga 1 andrebbe
+        # all'UPDATE e il guard rifiuterebbe il gesto INTERO col 409.
+        with transaction.atomic():
+            try:
+                with connection.cursor() as cur:
+                    mondo = self._mondo(cur)
+                    d = date(2026, 11, 20)
+                    ordine_id, r1, r2 = self._ordine(cur, mondo, "CONFERMATO", confermate=(d, d))
+                    self._ferma_data_sulle_righe(cur, r1)
+                    repo = OrdiniRepository()
+                    nuova = date(2026, 12, 1)
+
+                    anteprima = repo.scrivi_data_consegna(ordine_id, _CONFERMATA, nuova, anteprima=True)
+                    self.assertEqual(
+                        anteprima, {"aggiornate": 1, "saltate_per_motivo": {"RIGA_FERMA": 1}},
+                    )
+                    esito = repo.scrivi_data_consegna(ordine_id, _CONFERMATA, nuova)
+                    self.assertEqual(
+                        esito, {"aggiornate": 1, "saltate_per_motivo": {"RIGA_FERMA": 1}},
+                    )
+                    self.assertEqual(
+                        self._date(cur, "vendite.ordini_righe", _CONFERMATA, (r1, r2)), [d, nuova],
+                    )
+            finally:
+                transaction.set_rollback(True)
+
+    def test_ordine_spedita_e_ferma_contate_ciascuna_col_suo_motivo(self) -> None:
+        # Una spedita e una ferma: due numeri, non un «2 spedite».
+        with transaction.atomic():
+            try:
+                with connection.cursor() as cur:
+                    mondo = self._mondo(cur)
+                    d = date(2026, 11, 20)
+                    ordine_id, r1, r2 = self._ordine(cur, mondo, "CONFERMATO", confermate=(d, d))
+                    self._spedisci(cur, ordine_id, [(r1, 4)])
+                    self._ferma_data_sulle_righe(cur, r2)
+                    esito = OrdiniRepository().scrivi_data_consegna(
+                        ordine_id, _CONFERMATA, date(2026, 12, 1),
+                    )
+                    self.assertEqual(esito, {
+                        "aggiornate": 0,
+                        "saltate_per_motivo": {"RIGA_SPEDITA": 1, "RIGA_FERMA": 1},
+                    })
+                    self.assertEqual(
+                        self._date(cur, "vendite.ordini_righe", _CONFERMATA, (r1, r2)), [d, d],
+                    )
+            finally:
+                transaction.set_rollback(True)
+
+    def test_ordine_riga_singola_ferma_e_409_del_lucchetto(self) -> None:
+        # Sulla riga singola non si salta nulla: il rifiuto e' la risposta.
+        with transaction.atomic():
+            try:
+                with connection.cursor() as cur:
+                    mondo = self._mondo(cur)
+                    d = date(2026, 11, 20)
+                    ordine_id, r1, _ = self._ordine(cur, mondo, "CONFERMATO", confermate=(d, d))
+                    self._ferma_data_sulle_righe(cur, r1)
+                    codice = self._codice_rifiuto(lambda: OrdiniRepository().scrivi_data_consegna(
+                        ordine_id, _CONFERMATA, date(2026, 12, 1), riga_id=r1,
+                    ))
+                    self.assertEqual(codice, "E_COLONNA_NON_MODIFICABILE")
+            finally:
+                transaction.set_rollback(True)
+
+    def test_ordine_le_righe_onere_non_sono_candidate(self) -> None:
+        # Un onere non porta date di consegna (il guard
+        # `trgfn_ordini_righe_guard_onere_senza_data_consegna`): l'utility in
+        # blocco non lo considera, su tutte e due le colonne, e non lo conta fra
+        # le saltate. Prima la riga andava all'UPDATE e il guard rifiutava il
+        # gesto INTERO: su un ordine con merce e trasporto l'utility non andava.
+        with transaction.atomic():
+            try:
+                with connection.cursor() as cur:
+                    mondo = self._mondo(cur)
+                    repo = OrdiniRepository()
+                    nuova = date(2026, 12, 1)
+
+                    bozza, m1, o1 = self._ordine(cur, mondo, "DRAFT")
+                    self._rendi_onere(cur, o1)
+                    for colonna in (_RICHIESTA, _CONFERMATA):
+                        esito = repo.scrivi_data_consegna(bozza, colonna, nuova)
+                        self.assertEqual(esito, {"aggiornate": 1, "saltate_per_motivo": {}})
+                        self.assertEqual(self._date(cur, "vendite.ordini_righe", colonna, (m1, o1)),
+                                         [nuova, None])
+
+                    ordine_id, m2, o2 = self._ordine(cur, mondo, "DRAFT")
+                    # Lo stesso articolo-onere, sull'ordine che poi si conferma.
+                    cur.execute("SELECT id FROM catalogo.articoli WHERE codice = 'BE-DC-ONERE'")
+                    cur.execute("UPDATE vendite.ordini_righe SET articolo_id = %s WHERE id = %s",
+                                [cur.fetchone()[0], o2])
+                    cur.execute("SELECT dbops.fn_pgtap_porta_a_stato('vendite.ordini', %s, 'CONFERMATO')",
+                                [ordine_id])
+                    anteprima = repo.scrivi_data_consegna(ordine_id, _CONFERMATA, nuova, anteprima=True)
+                    self.assertEqual(anteprima, {"aggiornate": 1, "saltate_per_motivo": {}})
+                    esito = repo.scrivi_data_consegna(ordine_id, _CONFERMATA, nuova)
+                    self.assertEqual(esito, {"aggiornate": 1, "saltate_per_motivo": {}})
+                    self.assertEqual(self._date(cur, "vendite.ordini_righe", _CONFERMATA, (m2, o2)),
+                                     [nuova, None])
+            finally:
+                transaction.set_rollback(True)
+
+    def test_ordine_riga_singola_onere_e_409_del_guard(self) -> None:
+        # Sulla riga singola non si esclude nulla: il rifiuto e' la risposta.
+        with transaction.atomic():
+            try:
+                with connection.cursor() as cur:
+                    mondo = self._mondo(cur)
+                    ordine_id, _, o1 = self._ordine(cur, mondo, "DRAFT")
+                    self._rendi_onere(cur, o1)
+                    codice = self._codice_rifiuto(lambda: OrdiniRepository().scrivi_data_consegna(
+                        ordine_id, _CONFERMATA, date(2026, 12, 1), riga_id=o1,
+                    ))
+                    self.assertEqual(codice, "E_RIGA_ONERE_DATA_CONSEGNA")
             finally:
                 transaction.set_rollback(True)

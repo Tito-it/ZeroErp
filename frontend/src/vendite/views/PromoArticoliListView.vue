@@ -11,7 +11,7 @@ import PromoArticoliSearchTable from '../components/PromoArticoliSearchTable.vue
 import PromoArticoloDrawer from '../components/PromoArticoloDrawer.vue'
 
 const drawer = useDrawerState()
-const store = usePromoArticoliStore()
+const store = usePromoArticoliStore({ diCasa: true })
 
 // Provider readonly con override per model 'promo_articolo' (v2 permessi):
 // default = livello area 'vendite', ma admin puo' impostare un override

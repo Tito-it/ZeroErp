@@ -13,7 +13,7 @@ import ContrattoDrawer from '../components/ContrattoDrawer.vue'
 import ContrattoRigheDrawer from '../components/ContrattoRigheDrawer.vue'
 
 const drawer = useDrawerState()
-const store = useContrattiStore()
+const store = useContrattiStore({ diCasa: true })
 const { onDrawerSaved } = useDrawerSavedListRefresh(store, drawer)
 
 // Provider readonly dominio vendite.

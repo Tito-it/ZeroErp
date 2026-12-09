@@ -190,7 +190,8 @@ SELECT is(
                ('vendite',     'trgfn_doc_testata_lock_fuori_bozza'),
                ('vendite',     'trgfn_doc_righe_lock_fuori_bozza'),
                ('anagrafiche', 'trgfn_istanze_dati_precontrattuali_protect_update'),
-               ('pagamenti',   'trgfn_sistemazioni_guard_transizione'),
+               -- il varco dell'atto terminale: dal giro 4a dell'immutabilita' sta in a05
+               ('pagamenti',   'trgfn_sistemazioni_guard_atto_terminale'),
                ('pratiche',    'trgfn_template_flussi_guard_immutabile'),
                ('config',      'trgfn_email_allegato_guard_solo_bozza')
             ) AS r(schema_name, fn_name)

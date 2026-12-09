@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `catalogo.fn_chiudi_legame_distinta`
 
-> **Ultimo aggiornamento**: 9 novembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -13,7 +13,7 @@
 >
 > * [vendite.fn_prezzi_legame_oltre_la_fine](/dbzero/vendite/funzioni/fn_prezzi_legame_oltre_la_fine) — quali prezzi la chiusura tocca, e come
 > * [script.fn_check_legame_distinta_chiudibile](/dbzero/script/funzioni/fn_check_legame_distinta_chiudibile) — perché un legame non si chiude
-> * [catalogo.trgfn_articoli_componenti_block_modifica_struttura](/dbzero/catalogo/funzioni/trgfn_articoli_componenti_block_modifica_struttura) — il guard che dà l'avviso al primo tentativo
+> * [catalogo.trgfn_articoli_componenti_guard_chiusura](/dbzero/catalogo/funzioni/trgfn_articoli_componenti_guard_chiusura) — il guard che dà l'avviso al primo tentativo
 > * [vendite.trgfn_listini_righe_comp_guard_immutabilita_v5](/dbzero/vendite/funzioni/trgfn_listini_righe_comp_guard_immutabilita_v5) — l'immutabilità dei prezzi, e la sua porta
 > * [script.fn_guard_livello](/dbzero/script/funzioni/fn_guard_livello) — il permesso, nel verbo
 >

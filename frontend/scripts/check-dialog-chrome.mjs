@@ -22,8 +22,9 @@
 //     1. `primevue/dialog`        si importa SOLO in core/components/AppDialog.vue
 //     2. `primevue/confirmdialog` si importa SOLO in App.vue
 //     3. `primevue/useconfirm`    si importa SOLO in core/composables/useConfirmAction.js
-//     4. ogni `<AppDialog` ha `header` e NON ha `closable` (la X e' andata per
-//        decisione: rimetterla su un tag non e' un override, e' una seconda regola)
+//     4. ogni `<AppDialog` ha `header` e NON ha `closable` (la X la decide
+//        DIALOG_CHROME per tutti, dal 2026-12-08 accesa: cambiarla su un tag
+//        non e' un override, e' una seconda regola)
 //     5. ogni `confirmAction({...})` ha `header:` e non ha `title:`
 //     6. ogni `<AppDialog>` che contiene CAMPI passa `conferma-uscita`
 //        (2026-10-03, D-14 di work-done/analisi-fe-chrome-drawer.md,
@@ -156,7 +157,7 @@ for (const percorso of fileSorgente(SRC)) {
         colpevoli.push(`${rel}:${riga}: <AppDialog> senza \`header\` — senza titolo la testa resta vuota e la riga si rompe`)
       }
       if (/(^|\s):?closable(=|\s|$)/.test(attrs)) {
-        colpevoli.push(`${rel}:${riga}: <AppDialog> con \`closable\` — la X e' andata per decisione (DIALOG_CHROME), non si rimette sul tag`)
+        colpevoli.push(`${rel}:${riga}: <AppDialog> con \`closable\` — la X la decide DIALOG_CHROME per tutti i dialog, non si cambia sul tag`)
       }
       if (CAMPO.test(corpo) && !/(^|\s):?conferma-uscita=/.test(attrs) && !marcatoSenzaDati(grezzo, riga)) {
         colpevoli.push(`${rel}:${riga}: <AppDialog> con dei campi senza \`conferma-uscita\` — uscendo si butterebbe cio' che si e' scritto senza chiedere (D-14)`)

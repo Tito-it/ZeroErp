@@ -54,6 +54,8 @@ from apps.documenti.services.context_builders.base import (
 )
 from apps.documenti.services.context_builders.registry import register_builder
 from apps.vendite.db.ddt_repository import DdtRepository
+from apps.vendite.db.vendite_repository import VenditeRepository
+from apps.vendite.services._note_di_stampa import leggi_note_di_stampa
 from apps.vendite.services._indirizzi_documento_helpers import (
     shape_indirizzi_context,
 )
@@ -67,13 +69,18 @@ class DdtDocumentContextBuilder(DocumentContextBuilder):
 
     CODE = SORGENTE_DDT_VENDITA
     # La forma dei dati prodotti: sede unica (vedi DocumentContextBuilder).
-    CONTEXT_VERSION = 2
+    CONTEXT_VERSION = 3
 
     # Scopo: Iniezione opzionale del repository per testabilita' (mock).
     #        In runtime il default va benissimo: l'istanza e' singleton di
     #        processo (registry).
-    def __init__(self, repo: DdtRepository | None = None) -> None:
+    def __init__(
+        self,
+        repo: DdtRepository | None = None,
+        note_repo: VenditeRepository | None = None,
+    ) -> None:
         self._repo = repo or DdtRepository()
+        self._note_repo = note_repo
         self._v = PayloadValidator(validation_code=E_VALIDATION)
 
     # Scopo: Costruisce il dict di contesto a partire dall'id del DDT.
@@ -98,14 +105,18 @@ class DdtDocumentContextBuilder(DocumentContextBuilder):
         )
 
         # Numeri pronti per la stampa (2026-08-04): vedi `_number_formatting`.
-        righe = [
+        # Le note da stampare (lotto D di
+        # brief-db-righe-documento-posizione-descrizione-note): dopo il
+        # cancello della testata, perche' la funzione e' INVOKER.
+        note = leggi_note_di_stampa(self.CODE, sorgente_id, repo=self._note_repo)
+        righe = note.sulle_righe(
             formatta_campi(
                 r,
                 misure=("quantita", "qta_operativa", "factor_to_base"),
                 importi=("importo_riga",),
             )
             for r in self._repo.list_righe(sorgente_id)
-        ]
+        )
 
         return {
             "ddt": self._shape_ddt(testata),
@@ -113,6 +124,7 @@ class DdtDocumentContextBuilder(DocumentContextBuilder):
             "indirizzi": self._shape_indirizzi(sorgente_id),
             "trasporto": self._shape_trasporto(testata),
             "righe": righe,
+            "note_documento": note.documento,
             # `_meta`: parametri di rendering stabili a parita' di chiamata
             # (locale, utente). NON inserire qui timestamp/random: il
             # `context_hash` deve restare deterministico per il dedup logico
@@ -121,6 +133,8 @@ class DdtDocumentContextBuilder(DocumentContextBuilder):
             "_meta": {
                 "locale": locale,
                 "auth_user_id": auth_user_id,
+                # v3 (2026-12-09): `note_documento` e, su ogni riga,
+                # `note_prima`/`note_dopo` (`_note_di_stampa`).
                 "context_version": self.CONTEXT_VERSION,
                 "context_code": self.CODE,
             },

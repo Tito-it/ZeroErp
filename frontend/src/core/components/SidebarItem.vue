@@ -27,6 +27,7 @@ defineEmits(['click'])
     class="sidebar-item"
     :class="{ active, collapsed: isCollapsed }"
     @click="$emit('click', $event)"
+    @auxclick="$event.button === 1 && $emit('click', $event)"
     v-tooltip.right="isCollapsed ? label : null"
   >
     <i :class="icon"></i>

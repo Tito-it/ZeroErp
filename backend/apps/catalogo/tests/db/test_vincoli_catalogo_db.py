@@ -161,7 +161,7 @@ class VincoliCatalogoDbTests(unittest.TestCase):
     # 5. La riga base ha fattore 1, e non lo cambia.
     # ⚠️ Dal 2026-11-11 (D24/D27 di brief-db-revisione-catalogo, giro 2-bis) il
     #    fattore di QUALSIASI mappatura scritta e' fermo:
-    #    `catalogo.trgfn_uom_guard_storia` (BEFORE) rifiuta prima che il CHECK
+    #    il lucchetto delle colonne (BEFORE, a03) rifiuta prima che il CHECK
     #    `chk_articoli_uom_operativa_base_fissa` venga valutato. Fino a quel
     #    giorno qui si provava la frase del CHECK (`E_CATALOGO_VALIDATION`): il
     #    CHECK resta, come ultima difesa del DB, ma da un UPDATE non si raggiunge.

@@ -243,4 +243,4 @@ in-pratica) → **roll-out domini** (offerta/ordine/contratto).
 
 *Brief vivo: a chiusura aggiornare §8-D4 e la nota GUIDA in
 [brief-design-proiezione-stato-dominio.md](brief-design-proiezione-stato-dominio.md) e la riga
-V10 di [analisi-pratiche-valutazione-stato.md](../../work-in-progress/analisi-pratiche-valutazione-stato.md).*
+V10 di [analisi-pratiche-valutazione-stato.md](analisi-pratiche-valutazione-stato.md).*

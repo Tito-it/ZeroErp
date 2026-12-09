@@ -1,0 +1,119 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# Il lucchetto delle note da stampare, fuori bozza e sulla fattura congelata
+#   Brief: brief-db-righe-documento-posizione-descrizione-note, giro 2
+#   (D-RD-16, D-RD-27; §11.2 K-2).
+#
+#   Sei montaggi di vendite.trgfn_doc_righe_lock_fuori_bozza, uno per partizione
+#   delle note dei documenti col lucchetto (preventivo, contratto, offerta,
+#   ordine, DDT, reso), con la testata in target_id, livello TESTATA, nessuna
+#   colonna ammessa, il codice E_NOTA_DOC_NON_BOZZA e la condizione in_stampa
+#   (20261208-25, -26). Fase a05 come gli altri satelliti del documento.
+#
+#   Sulla fattura un montaggio del guard di congelamento, con la condizione
+#   in_stampa (20261208-27) e il codice E_FATTURA_NOTA_CONGELATA. Fase a03
+#   come gli altri satelliti della fattura.
+#
+#   Le note delle attivita' fatturabili non sono di un documento: niente
+#   lucchetto. Le note di riga della fattura generata le chiude un guard loro
+#   (K-4), non questo.
+#
+#   Viene dopo i due corpi che leggono la condizione: un montaggio a otto
+#   argomenti sul corpo di prima e' un montaggio sbagliato.
+#
+# Ritorno indietro: DROP dei sette trigger.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261208-28-create-trg-note-lock-fuori-bozza-in-stampa-mctit.yaml
+
+  - changeSet:
+      id: 20261208-28-create-trg-note-lock-fuori-bozza-in-stampa
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il lucchetto delle note da stampare: sei montaggi di
+        vendite.trgfn_doc_righe_lock_fuori_bozza sulle note dei documenti e uno del guard di
+        congelamento su vendite.note_fatture, con la condizione in_stampa. Brief: brief-db-righe-
+        documento-posizione-descrizione-note, giro 2.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE TRIGGER trg_note_preventivo_a05_doc_bozza_ins_upd_dlt
+                BEFORE INSERT OR UPDATE OR DELETE ON vendite.note_preventivo
+                FOR EACH ROW EXECUTE FUNCTION vendite.trgfn_doc_righe_lock_fuori_bozza(
+                  'PREVENTIVO', 'target_id', 'DRAFT', 'TESTATA', '', '', 'E_NOTA_DOC_NON_BOZZA', 'in_stampa');
+
+              COMMENT ON TRIGGER trg_note_preventivo_a05_doc_bozza_ins_upd_dlt ON vendite.note_preventivo IS
+                'Fuori bozza le note da stampare (in_stampa) non si aggiungono, non si modificano e non si tolgono, e una nota interna non diventa da stampare; le note interne restano libere. Lucchetto vendite.trgfn_doc_righe_lock_fuori_bozza con la condizione in_stampa, rifiuto E_NOTA_DOC_NON_BOZZA.';
+
+              CREATE TRIGGER trg_note_contratto_a05_doc_bozza_ins_upd_dlt
+                BEFORE INSERT OR UPDATE OR DELETE ON vendite.note_contratto
+                FOR EACH ROW EXECUTE FUNCTION vendite.trgfn_doc_righe_lock_fuori_bozza(
+                  'CONTRATTO', 'target_id', 'DRAFT', 'TESTATA', '', '', 'E_NOTA_DOC_NON_BOZZA', 'in_stampa');
+
+              COMMENT ON TRIGGER trg_note_contratto_a05_doc_bozza_ins_upd_dlt ON vendite.note_contratto IS
+                'Fuori bozza le note da stampare (in_stampa) non si aggiungono, non si modificano e non si tolgono, e una nota interna non diventa da stampare; le note interne restano libere. Lucchetto vendite.trgfn_doc_righe_lock_fuori_bozza con la condizione in_stampa, rifiuto E_NOTA_DOC_NON_BOZZA.';
+
+              CREATE TRIGGER trg_note_offerte_commerciali_a05_doc_bozza_ins_upd_dlt
+                BEFORE INSERT OR UPDATE OR DELETE ON vendite.note_offerte_commerciali
+                FOR EACH ROW EXECUTE FUNCTION vendite.trgfn_doc_righe_lock_fuori_bozza(
+                  'OFFERTA_COMMERCIALE', 'target_id', 'BOZZA', 'TESTATA', '', '', 'E_NOTA_DOC_NON_BOZZA', 'in_stampa');
+
+              COMMENT ON TRIGGER trg_note_offerte_commerciali_a05_doc_bozza_ins_upd_dlt ON vendite.note_offerte_commerciali IS
+                'Fuori bozza le note da stampare (in_stampa) non si aggiungono, non si modificano e non si tolgono, e una nota interna non diventa da stampare; le note interne restano libere. Lucchetto vendite.trgfn_doc_righe_lock_fuori_bozza con la condizione in_stampa, rifiuto E_NOTA_DOC_NON_BOZZA.';
+
+              CREATE TRIGGER trg_note_ordini_a05_doc_bozza_ins_upd_dlt
+                BEFORE INSERT OR UPDATE OR DELETE ON vendite.note_ordini
+                FOR EACH ROW EXECUTE FUNCTION vendite.trgfn_doc_righe_lock_fuori_bozza(
+                  'ORDINE_VENDITA', 'target_id', 'DRAFT', 'TESTATA', '', '', 'E_NOTA_DOC_NON_BOZZA', 'in_stampa');
+
+              COMMENT ON TRIGGER trg_note_ordini_a05_doc_bozza_ins_upd_dlt ON vendite.note_ordini IS
+                'Fuori bozza le note da stampare (in_stampa) non si aggiungono, non si modificano e non si tolgono, e una nota interna non diventa da stampare; le note interne restano libere. Lucchetto vendite.trgfn_doc_righe_lock_fuori_bozza con la condizione in_stampa, rifiuto E_NOTA_DOC_NON_BOZZA.';
+
+              CREATE TRIGGER trg_note_ddt_a05_doc_bozza_ins_upd_dlt
+                BEFORE INSERT OR UPDATE OR DELETE ON vendite.note_ddt
+                FOR EACH ROW EXECUTE FUNCTION vendite.trgfn_doc_righe_lock_fuori_bozza(
+                  'DDT_VENDITA', 'target_id', 'DRAFT', 'TESTATA', '', '', 'E_NOTA_DOC_NON_BOZZA', 'in_stampa');
+
+              COMMENT ON TRIGGER trg_note_ddt_a05_doc_bozza_ins_upd_dlt ON vendite.note_ddt IS
+                'Fuori bozza le note da stampare (in_stampa) non si aggiungono, non si modificano e non si tolgono, e una nota interna non diventa da stampare; le note interne restano libere. Lucchetto vendite.trgfn_doc_righe_lock_fuori_bozza con la condizione in_stampa, rifiuto E_NOTA_DOC_NON_BOZZA.';
+
+              CREATE TRIGGER trg_note_resi_a05_doc_bozza_ins_upd_dlt
+                BEFORE INSERT OR UPDATE OR DELETE ON vendite.note_resi
+                FOR EACH ROW EXECUTE FUNCTION vendite.trgfn_doc_righe_lock_fuori_bozza(
+                  'RESO_VENDITA', 'target_id', 'DRAFT', 'TESTATA', '', '', 'E_NOTA_DOC_NON_BOZZA', 'in_stampa');
+
+              COMMENT ON TRIGGER trg_note_resi_a05_doc_bozza_ins_upd_dlt ON vendite.note_resi IS
+                'Fuori bozza le note da stampare (in_stampa) non si aggiungono, non si modificano e non si tolgono, e una nota interna non diventa da stampare; le note interne restano libere. Lucchetto vendite.trgfn_doc_righe_lock_fuori_bozza con la condizione in_stampa, rifiuto E_NOTA_DOC_NON_BOZZA.';
+
+              CREATE TRIGGER trg_note_fatture_a03_guard_congelamento_ins_upd_dlt
+                BEFORE INSERT OR UPDATE OR DELETE ON vendite.note_fatture
+                FOR EACH ROW EXECUTE FUNCTION vendite.trgfn_fattura_satellite_guard_congelamento(
+                  'target_id', 'E_FATTURA_NOTA_CONGELATA', 'in_stampa');
+
+              COMMENT ON TRIGGER trg_note_fatture_a03_guard_congelamento_ins_upd_dlt ON vendite.note_fatture IS
+                'Sulla fattura congelata le note da stampare (in_stampa) non si aggiungono, non si modificano e non si tolgono, e una nota interna non diventa da stampare; le note interne restano libere. Guard vendite.trgfn_fattura_satellite_guard_congelamento con la condizione in_stampa, rifiuto E_FATTURA_NOTA_CONGELATA.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_note_preventivo_a05_doc_bozza_ins_upd_dlt ON vendite.note_preventivo;
+              DROP TRIGGER IF EXISTS trg_note_contratto_a05_doc_bozza_ins_upd_dlt ON vendite.note_contratto;
+              DROP TRIGGER IF EXISTS trg_note_offerte_commerciali_a05_doc_bozza_ins_upd_dlt ON vendite.note_offerte_commerciali;
+              DROP TRIGGER IF EXISTS trg_note_ordini_a05_doc_bozza_ins_upd_dlt ON vendite.note_ordini;
+              DROP TRIGGER IF EXISTS trg_note_ddt_a05_doc_bozza_ins_upd_dlt ON vendite.note_ddt;
+              DROP TRIGGER IF EXISTS trg_note_resi_a05_doc_bozza_ins_upd_dlt ON vendite.note_resi;
+              DROP TRIGGER IF EXISTS trg_note_fatture_a03_guard_congelamento_ins_upd_dlt ON vendite.note_fatture;

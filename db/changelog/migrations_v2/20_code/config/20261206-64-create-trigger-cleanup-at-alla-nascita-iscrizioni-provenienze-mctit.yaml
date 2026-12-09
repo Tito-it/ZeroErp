@@ -1,0 +1,58 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA SCADENZA NASCE CON LA RIGA: config.iscrizioni_provenienze
+#   Brief: brief-db-accessi-area-clienti §5.15.14 (lotto L8), Q-L8-2.
+#
+#   Uno dei quattro pezzi della retention (colonna, regola CLEANUP_AT con base
+#   ultima_domanda_at in dbops/automation_rules_tbl.csv, trigger alla nascita,
+#   nessun guard sul DELETE da aprire): senza, una riga nuova resterebbe a
+#   cleanup_at NULL fino al giro del framework. Al rinnovo ci pensa
+#   anagrafiche.fn_registra_iscrizione. Stampo di 20260925-58
+#   (config.nomi_tentati_provenienze).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/config/20261206-64-create-trigger-cleanup-at-alla-nascita-iscrizioni-provenienze-mctit.yaml
+
+  - changeSet:
+      id: 20261206-64-create-trigger-cleanup-at-alla-nascita-iscrizioni-provenienze
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Trigger trg_iscrizioni_provenienze_m50_cleanup_at_ins (BEFORE INSERT,
+        dbops.trgfn_cleanup_at_alla_nascita): la scadenza di una riga nasce con la riga, dalla
+        regola CLEANUP_AT (base ultima_domanda_at). Brief: brief-db-accessi-area-clienti §5.15.14 (lotto L8).
+      preConditions:
+        - onFail: HALT
+        - and:
+            - tableExists:
+                { schemaName: config, tableName: iscrizioni_provenienze }
+            - sqlCheck:
+                expectedResult: "1"
+                sql: >
+                  SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                   WHERE n.nspname = 'dbops' AND p.proname = 'trgfn_cleanup_at_alla_nascita';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_iscrizioni_provenienze_m50_cleanup_at_ins ON config.iscrizioni_provenienze;
+              CREATE TRIGGER trg_iscrizioni_provenienze_m50_cleanup_at_ins
+                  BEFORE INSERT ON config.iscrizioni_provenienze
+                  FOR EACH ROW
+                  EXECUTE FUNCTION dbops.trgfn_cleanup_at_alla_nascita();
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_iscrizioni_provenienze_m50_cleanup_at_ins ON config.iscrizioni_provenienze;

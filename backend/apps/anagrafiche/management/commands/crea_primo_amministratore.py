@@ -48,6 +48,7 @@ from django.db import transaction
 
 from apps.amm_software.db.amm_software_repository import AmmSoftwareRepository
 from apps.anagrafiche.services.soggetti_service import indirizzo_per_madre
+from apps.core.db.auth_repository import AuthRepository
 from apps.core.management.comando_aziendale import ComandoAziendale
 from apps.core.services.auth_helpers import valida_nuova_password
 from apps.core.services.payload_helpers import translate_db_errors
@@ -190,7 +191,7 @@ class Command(ComandoAziendale):
     #        stessa del rifiuto, `script.fn_get_credenziale_per_email`) e chiede
     #        se riusarla. Ritorna l'id dichiarato; senza conferma si ferma.
     def _conferma_riuso(self, email: str, *, noinput: bool) -> int:
-        credenziale = AmmSoftwareRepository().get_credenziale_per_email(email)
+        credenziale = AuthRepository().get_credenziale_per_email(email)
         if credenziale is None:
             raise CommandError(
                 f"Il database chiede di confermare una credenziale con l'email {email}, ma non la "

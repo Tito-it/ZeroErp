@@ -1,6 +1,6 @@
 # Guida — Risorse Umane e Accessi al Software
 
-> **Ultimo aggiornamento**: 4 dicembre 2026
+> **Ultimo aggiornamento**: 8 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, integratori e analisti funzionali
 >
@@ -18,7 +18,7 @@
 > * [config.profili_accesso_bindings](/dbzero/config/tabelle/profili_accesso_bindings) — i binding profilo ↔ identità, fra cui `SUPER_ADMIN`
 > * [config.credenziali](/dbzero/config/tabelle/credenziali) — lo stato della credenziale (tentativi, blocco, cambio password, secondo fattore)
 > * [config.user_emittenti_fiscali](/dbzero/config/tabelle/user_emittenti_fiscali) — il perimetro di emittenti fiscali di un operatore
-> * [config.token_monouso](/dbzero/config/tabelle/token_monouso) — i token di invito e reset password
+> * [config.token_monouso](/dbzero/config/tabelle/token_monouso) — i token monouso, in una sede sola: invito, reset password, conferma di una domanda d'iscrizione
 > * [config.email_account](/dbzero/config/tabelle/email_account) — gli account SMTP per l'invio email
 >
 > **Vedi anche** — funzioni e trigger DB:
@@ -27,16 +27,21 @@
 > * [anagrafiche.fn_crea_primo_amministratore](/dbzero/anagrafiche/funzioni/fn_crea_primo_amministratore) — il primo SUPER_ADMIN di un'installazione nuova, con la veste accesa
 > * [anagrafiche.fn_crea_indirizzi_operatore](/dbzero/anagrafiche/funzioni/fn_crea_indirizzi_operatore) — residenza e domicilio fiscale dell'operatore
 > * [anagrafiche.fn_crea_risorsa_umana](/dbzero/anagrafiche/funzioni/fn_crea_risorsa_umana) — crea la risorsa umana e, se c'è la credenziale, la veste `OPERATORE`
+> * [anagrafiche.fn_applica_credenziale_dell_email](/dbzero/anagrafiche/funzioni/fn_applica_credenziale_dell_email) — la madre della credenziale: trova o crea quella dell'email, sotto un lucchetto sull'email
 > * [anagrafiche.fn_crea_auth_user](/dbzero/anagrafiche/funzioni/fn_crea_auth_user) — crea la credenziale Django quando l'email non ne ha una
-> * [anagrafiche.fn_invita_veste](/dbzero/anagrafiche/funzioni/fn_invita_veste) — l'amministratore invita una credenziale: la veste del cliente o del fornitore nasce spenta, per il cliente con l'azienda
-> * [anagrafiche.fn_crea_veste](/dbzero/anagrafiche/funzioni/fn_crea_veste) — la madre delle vesti esterne, riservata: la chiamano il verbo dell'invito e i dati di sviluppo
-> * [anagrafiche.fn_accendi_veste](/dbzero/anagrafiche/funzioni/fn_accendi_veste) — accende una veste (l'attivazione dell'invito)
+> * [anagrafiche.fn_guard_credenziale_stessa_persona](/dbzero/anagrafiche/funzioni/fn_guard_credenziale_stessa_persona) · [anagrafiche.fn_credenziale_di_altra_persona](/dbzero/anagrafiche/funzioni/fn_credenziale_di_altra_persona) — la credenziale di un'altra persona
+> * [anagrafiche.fn_guard_riuso_credenziale_confermato](/dbzero/anagrafiche/funzioni/fn_guard_riuso_credenziale_confermato) — il consenso al riuso di una credenziale
+> * [script.fn_username_di_default](/dbzero/script/funzioni/fn_username_di_default) · [script.fn_password_inutilizzabile](/dbzero/script/funzioni/fn_password_inutilizzabile) — username e password della credenziale che nessuno ha scelto
+> * [anagrafiche.fn_invita_veste](/dbzero/anagrafiche/funzioni/fn_invita_veste) — l'amministratore invita un'email (o una credenziale): la veste del cliente o del fornitore nasce spenta, per il cliente con l'azienda
+> * [anagrafiche.fn_crea_veste](/dbzero/anagrafiche/funzioni/fn_crea_veste) — la madre delle vesti esterne, riservata: la chiamano il verbo dell'invito, la conferma di una domanda d'iscrizione e i dati di sviluppo
+> * [anagrafiche.fn_accendi_veste](/dbzero/anagrafiche/funzioni/fn_accendi_veste) — accende una veste (l'attivazione dell'invito, la conferma di una domanda d'iscrizione)
 > * [anagrafiche.fn_revoca_veste](/dbzero/anagrafiche/funzioni/fn_revoca_veste) — l'amministratore revoca una veste: la spegne e ci lascia il segno
 > * [anagrafiche.fn_togli_revoca_veste](/dbzero/anagrafiche/funzioni/fn_togli_revoca_veste) — il nuovo invito toglie il segno della revoca
 > * [anagrafiche.fn_segna_invito_inviato](/dbzero/anagrafiche/funzioni/fn_segna_invito_inviato) — la mail dell'invito è partita
 > * [dbops.fn_pgtap_imposta_veste](/dbzero/dbops/funzioni/fn_pgtap_imposta_veste) — la fixture dei test che mette una veste nello stato del caso
 > * [anagrafiche.fn_guard_gestione_veste](/dbzero/anagrafiche/funzioni/fn_guard_gestione_veste) — chi può invitare e revocare una veste, per tipo di veste e per azienda
 > * [anagrafiche.trgfn_identita_digitali_guard_conto_azienda](/dbzero/anagrafiche/funzioni/trgfn_identita_digitali_guard_conto_azienda) — la veste del cliente vuole un conto del cliente con la sua azienda
+> * [anagrafiche.trgfn_identita_digitali_guard_revoca_dal_verbo](/dbzero/anagrafiche/funzioni/trgfn_identita_digitali_guard_revoca_dal_verbo) — la revoca si scrive solo dai verbi
 > * [anagrafiche.trgfn_identita_digitali_guard_revoca](/dbzero/anagrafiche/funzioni/trgfn_identita_digitali_guard_revoca) — una veste revocata non si riaccende
 > * [script.fn_veste_utilizzabile](/dbzero/script/funzioni/fn_veste_utilizzabile) — quando una veste conta «oggi»
 > * [script.fn_stato_veste](/dbzero/script/funzioni/fn_stato_veste) — lo stato di una veste per le liste: accesa, revocata, invito pendente, invito non spedito, spenta
@@ -275,7 +280,7 @@ Sul soggetto la sync scatta quando si spegne o si riaccende, e guarda ogni crede
 | `NON_SPEDITO` | spenta, con un invito pendente la cui email non e partita                   |
 | `DISATTIVO`   | spenta, senza inviti pendenti                                               |
 
-Un invito e pendente quando un token di `config.token_monouso` della veste non e usato e non e scaduto. Insieme allo stato la funzione da la scadenza del token pendente.
+Un invito e pendente quando un token di `config.token_monouso` della veste (la colonna `identita_id`) non e usato e non e scaduto. Insieme allo stato la funzione da la scadenza del token pendente.
 
 `ATTIVO` legge solo `attivo`: una veste accesa ma fuori dalle sue date, o con il rapporto chiuso, è `ATTIVO` anche se non apre la porta. Lo stato racconta il ciclo di vita della veste (l'invito, l'accensione, la revoca), non la porta: le due domande restano separate. Per questo la lista «Altri accessi» ([anagrafiche.vw_accessi_altri](/dbzero/anagrafiche/views/vw_accessi_altri)) mette accanto allo stato di ogni veste anche `utilizzabile`, letto da `fn_veste_utilizzabile`. Una veste `ATTIVO` con `utilizzabile` falso è accesa ma oggi non lascia entrare. La scheda accessi del cliente e del fornitore fa lo stesso per ogni referente. La porta la decide sempre `fn_veste_utilizzabile`.
 
@@ -341,15 +346,17 @@ Una persona entra nell'organico attraverso le **funzioni di creazione** del DB, 
 | --- | --- | --- |
 | Operatore che accede al software | [anagrafiche.fn_crea_operatore](/dbzero/anagrafiche/funzioni/fn_crea_operatore) | Solo dal `SUPER_ADMIN`. Tutto in una transazione: la credenziale, il soggetto, la risorsa umana, la veste `OPERATORE` **spenta**, il binding `SUPER_ADMIN` se richiesto, gli indirizzi |
 | Risorsa umana, con o senza credenziale | [anagrafiche.fn_crea_risorsa_umana](/dbzero/anagrafiche/funzioni/fn_crea_risorsa_umana) | Il ruolo `RIS_UMANA` ([R1](#r1--ruolo-corretto)), la risorsa (che nasce attiva) e, se riceve la credenziale, la veste `OPERATORE` e l'eventuale binding `SUPER_ADMIN`. È il passo interno della funzione dell'operatore, e l'applicazione non la chiama da sola |
-| Credenziale nuova | [anagrafiche.fn_crea_auth_user](/dbzero/anagrafiche/funzioni/fn_crea_auth_user) | Crea l'utente Django; rifiuta uno username o un'email gia presenti. È un passo interno: la chiama la funzione dell'operatore solo quando l'email non ha ancora una credenziale |
+| Credenziale di un'email | [anagrafiche.fn_applica_credenziale_dell_email](/dbzero/anagrafiche/funzioni/fn_applica_credenziale_dell_email) | Trova o crea la credenziale dell'email, sotto un lucchetto sull'email: due nascite insieme sulla stessa email non si urtano, la seconda trova la credenziale della prima. Quella nuova la crea [anagrafiche.fn_crea_auth_user](/dbzero/anagrafiche/funzioni/fn_crea_auth_user), che rifiuta uno username o un'email gia presenti; se chi chiama non li passa, lo username e l'email minuscola (o un nome derivato, se l'email e troppo lunga o lo username e gia preso) e la password e inutilizzabile, e la sceglie la persona dal link. È un passo interno: la chiamano la funzione dell'operatore, l'invito di una veste e la conferma o l'approvazione di una domanda d'iscrizione, e l'applicazione non la esegue |
 | Profilo di un'identità o di un reparto | [config.fn_lega_profilo_identita](/dbzero/config/funzioni/fn_lega_profilo_identita) / [config.fn_lega_profilo_reparto](/dbzero/config/funzioni/fn_lega_profilo_reparto) e i loro contrari | Solo dal `SUPER_ADMIN`. Il contenuto del profilo (aree e azioni) lo scrive [config.fn_scrivi_profilo_accesso](/dbzero/config/funzioni/fn_scrivi_profilo_accesso), anch'esso solo dal `SUPER_ADMIN` |
-| Veste del cliente o del fornitore | [anagrafiche.fn_invita_veste](/dbzero/anagrafiche/funzioni/fn_invita_veste) | L'amministratore invita una credenziale su un ruolo: la veste nasce **spenta** e la accende il link. `CLIENTE` sull'azienda di lavoro dell'operatore, `FORNITORE_PORTALE` senza azienda. Il permesso guarda il tipo e l'azienda ([La revoca](#la-revoca)). La veste `CLIENTE` vuole che l'azienda abbia una porta principale, da cui parte il link: senza, `E_AZIENDA_SENZA_PORTA` ([Emittenti fiscali §Le porte](/guide/emittenti-fiscali)). La veste la scrive la madre, [anagrafiche.fn_crea_veste](/dbzero/anagrafiche/funzioni/fn_crea_veste), che l'applicazione non esegue: la chiamano solo il verbo dell'invito e i dati di sviluppo |
-| Accensione di una veste | [anagrafiche.fn_accendi_veste](/dbzero/anagrafiche/funzioni/fn_accendi_veste) | Accende la veste di una credenziale: e il gesto dell'attivazione dell'invito. Non chiede permessi, perché la chiamano richieste senza un amministratore: il link dell'invito, che è anonimo e porta il token, e la persona che accende una propria veste. Una veste revocata la ferma il guard della tabella |
+| Veste del cliente o del fornitore | [anagrafiche.fn_invita_veste](/dbzero/anagrafiche/funzioni/fn_invita_veste) | L'amministratore invita un'email su un ruolo: il verbo trova o crea la credenziale (la madre qui sopra), e una credenziale che c'e gia la riusa solo col consenso (`E_CREDENZIALE_DA_CONFERMARE`) e mai se e di un'altra persona fisica (`E_CREDENZIALE_ALTRA_PERSONA`), come per l'operatore; rende la veste, la credenziale e se e stata riusata. Il backend chiama la forma con l'email; quella che riceve la credenziale resta finché il team DB non la ritira. La veste nasce **spenta** e la accende il link. `CLIENTE` sull'azienda di lavoro dell'operatore, `FORNITORE_PORTALE` senza azienda. Il permesso guarda il tipo e l'azienda ([La revoca](#la-revoca)). La veste `CLIENTE` vuole che l'azienda abbia una porta principale, da cui parte il link: senza, `E_AZIENDA_SENZA_PORTA` ([Emittenti fiscali §Le porte](/guide/emittenti-fiscali)). La veste la scrive la madre, [anagrafiche.fn_crea_veste](/dbzero/anagrafiche/funzioni/fn_crea_veste), che l'applicazione non esegue: la chiamano il verbo dell'invito, la conferma e l'approvazione di una domanda d'iscrizione, e i dati di sviluppo |
+| Il link dell'invito | [anagrafiche.fn_accetta_invito_veste](/dbzero/anagrafiche/funzioni/fn_accetta_invito_veste) | Consuma il token dell'invito e accende la sua veste, nella stessa transazione: credenziale e veste vengono dal token, non da chi chiama. Non chiede permessi: la richiesta è anonima, e il permesso è il token. Un token che non vale, o la cui veste non è fra quelle della porta, risponde `E_TOKEN`, sempre uguale. La password dell'invito resta del backend, nella stessa transazione |
+| Accensione di una veste | [anagrafiche.fn_accendi_veste](/dbzero/anagrafiche/funzioni/fn_accendi_veste) | Accende la veste di una credenziale: la chiamano il verbo del link dell'invito, dopo aver consumato il token, e la conferma di una domanda d'iscrizione che trova la veste spenta. Non chiede permessi. Una veste revocata la ferma il guard della tabella. Il backend ci arriva dal verbo del link, [anagrafiche.fn_accetta_invito_veste](/dbzero/anagrafiche/funzioni/fn_accetta_invito_veste), che consuma il token e la accende nella stessa transazione; l'`EXECUTE` dell'app sulla funzione resta finché il team DB non lo toglie |
 | Invito spedito | [anagrafiche.fn_segna_invito_inviato](/dbzero/anagrafiche/funzioni/fn_segna_invito_inviato) | Segna sulla veste che la mail dell'invito è partita, col permesso del tipo di veste, come la revoca |
 | Revoca di una veste | [anagrafiche.fn_revoca_veste](/dbzero/anagrafiche/funzioni/fn_revoca_veste) | L'amministratore spegne la veste e ci scrive quando e chi ([La revoca](#la-revoca)) |
 | Nuovo invito su una veste revocata | [anagrafiche.fn_togli_revoca_veste](/dbzero/anagrafiche/funzioni/fn_togli_revoca_veste) | Toglie il segno della revoca: la veste resta spenta e la accende il link. Come l'invito, per una veste `CLIENTE` vuole la porta principale dell'azienda (`E_AZIENDA_SENZA_PORTA`) |
+| Il cliente che si iscrive da sé | [anagrafiche.fn_registra_iscrizione](/dbzero/anagrafiche/funzioni/fn_registra_iscrizione), [anagrafiche.fn_conferma_iscrizione](/dbzero/anagrafiche/funzioni/fn_conferma_iscrizione), [anagrafiche.fn_approva_iscrizione](/dbzero/anagrafiche/funzioni/fn_approva_iscrizione), [anagrafiche.fn_rifiuta_iscrizione](/dbzero/anagrafiche/funzioni/fn_rifiuta_iscrizione) | La domanda anonima dalla porta di un'azienda, la conferma col link, e l'operatore per le domande che passano da lui. Alla conferma la veste `CLIENTE` nasce accesa; all'approvazione di un'email senza credenziale nasce spenta, e parte l'invito. Il flusso: [Architettura Multi-Face Auth §8.2](/guide/architettura-multi-face-auth) |
 
-La creazione dell'operatore segue due strade sul soggetto: una persona nuova (nasce persona fisica privata, con codice fiscale e sesso obbligatori) o un soggetto persona fisica che esiste gia. Sulla credenziale vale «una persona, un accesso»: se l'email ha gia una credenziale si **riusa**, ma solo con il consenso esplicito di chi crea (`E_CREDENZIALE_DA_CONFERMARE` finche non lo dichiara), e mai se la credenziale e di un'altra persona fisica (`E_CREDENZIALE_ALTRA_PERSONA`) o porta gia una veste operatore (`E_CREDENZIALE_GIA_OPERATORE`, il rimedio e il reinvito). Una persona che e gia risorsa umana riceve `E_RISORSA_UMANA_GIA_PRESENTE` ([R5](#r5--unicita-per-persona)).
+La creazione dell'operatore segue due strade sul soggetto: una persona nuova (nasce persona fisica privata, con codice fiscale e sesso obbligatori) o un soggetto persona fisica che esiste gia. Sulla credenziale vale «una persona, un accesso»: se l'email ha gia una credenziale si **riusa**, ma solo con il consenso esplicito di chi crea (`E_CREDENZIALE_DA_CONFERMARE` finche non lo dichiara), e mai se la credenziale e di un'altra persona fisica (`E_CREDENZIALE_ALTRA_PERSONA`: decide il codice fiscale quando ce l'hanno tutte e due le persone, e il privato e la sua ditta individuale sono la stessa persona; senza codice decide il soggetto) o porta gia una veste operatore (`E_CREDENZIALE_GIA_OPERATORE`, il rimedio e il reinvito). Una persona che e gia risorsa umana riceve `E_RISORSA_UMANA_GIA_PRESENTE` ([R5](#r5--unicita-per-persona)).
 
 La veste dell'operatore nasce spenta: la accende la persona, attivando l'invito ([Invito operatore](#invito-operatore)). Alla nascita della veste spenta il trigger di sync porta `auth_user.is_active` a `false`, se la credenziale non ha un'altra veste utilizzabile. L'utente tecnico di un processo automatico nasce invece da [script.fn_crea_utente_tecnico](/dbzero/script/funzioni/fn_crea_utente_tecnico), con la veste gia accesa: anche lui solo dal `SUPER_ADMIN`, salvo gli utenti tecnici che il software installa da sé.
 
@@ -442,6 +449,8 @@ Una veste spenta dall'amministratore **ricorda di essere stata revocata**: [anag
 
 Finché il segno c'è, la veste **non si riaccende** da nessuna strada: né dal link di un invito vecchio, né da una scrittura diretta, né creando un'altra veste accesa sulla stessa **quaterna**: credenziale, ruolo anagrafico, tipo di veste e azienda. L'azienda conta anche quando è vuota: la revoca della veste di un cliente su un'azienda non ferma la sua veste su un'altra. Lo impedisce il guard della tabella, [trgfn_identita_digitali_guard_revoca](/dbzero/anagrafiche/funzioni/trgfn_identita_digitali_guard_revoca), con `E_VESTE_REVOCATA`. Lo stato della veste è `REVOCATA`.
 
+Il segno stesso si scrive e si toglie **solo dai verbi**, e una veste revocata non si cancella né cambia quaterna fuori da loro: lo dice [trgfn_identita_digitali_guard_revoca_dal_verbo](/dbzero/anagrafiche/funzioni/trgfn_identita_digitali_guard_revoca_dal_verbo), con `E_VESTE_REVOCA_SOLO_DAL_VERBO`. È una regola di strada e parla prima: chi tocca il segno da fuori riceve questo rifiuto anche quando la stessa scrittura avrebbe acceso una veste sulla quaterna revocata.
+
 Si torna **solo con un nuovo invito dell'amministratore**: [anagrafiche.fn_togli_revoca_veste](/dbzero/anagrafiche/funzioni/fn_togli_revoca_veste), chiamata nella transazione del token, toglie il segno dalla quaterna, e il link accende. La revoca su un'azienda non si toglie da un'altra. Per un utente tecnico il gesto è la riattivazione, [script.fn_riattiva_utente_tecnico](/dbzero/script/funzioni/fn_riattiva_utente_tecnico), che toglie il segno con lo stesso verbo.
 
 I due verbi controllano il permesso dall'utente della sessione, con [anagrafiche.fn_guard_gestione_veste](/dbzero/anagrafiche/funzioni/fn_guard_gestione_veste): `SUPER_ADMIN` per una veste operatore o tecnica, il livello `TUTTO` sui fornitori per la veste del fornitore, il livello `TUTTO` sui clienti **e l'azienda della veste nel perimetro di chi agisce** per la veste del cliente: l'operatore di un'azienda non invita, non revoca e non reinvita la veste di un cliente su un'altra (`E_SCOPE_EMITTENTE`). Lo stesso guard lo chiedono l'invito e l'invito spedito. Il segno non si scrive né si cancella in altro modo: chi prova a scriverlo direttamente, o a cancellare una veste revocata, riceve `E_VESTE_REVOCA_SOLO_DAL_VERBO`.
@@ -507,7 +516,9 @@ L'invito presuppone un amministratore che inviti. Il primo di un'installazione n
 che si lancia una volta, dopo l'installazione, e che chiama
 [`anagrafiche.fn_crea_primo_amministratore`](/dbzero/anagrafiche/funzioni/fn_crea_primo_amministratore). Chi lo lancia
 è la persona che diventerà amministratore, e la password la sceglie lei: è l'unico account che nasce con una password
-e con la veste già accesa, senza invito, perché non c'è nessuno che possa mandarlo.
+e con la veste già accesa, senza invito, perché non c'è nessuno che possa mandarlo. Per questo, se la sua credenziale
+è nuova, username e password sono obbligatori (`E_ADMIN_VALIDAZIONE`): gli altri operatori, senza, ricevono quelli di
+default e la password la scelgono dal link dell'invito, ma un primo amministratore così non potrebbe entrare.
 
 La strada si apre solo finché nessun accesso ha mai avuto il profilo SUPER_ADMIN, e si chiude da sola appena nasce il
 primo. Non serve a recuperare un sistema che ha perso i suoi amministratori: come se ne esce lo dice
@@ -643,18 +654,20 @@ e riduce il carico sul sistema email.
 
 ### Token monouso
 
-Sia l'invito che il reset password usano lo stesso meccanismo di **token monouso generico**
-(`config.token_monouso`):
+L'invito, il reset password e la conferma di una domanda d'iscrizione usano la stessa sede,
+`config.token_monouso`. Un token è di una credenziale oppure di una domanda d'iscrizione, e il token
+dell'invito porta la sua veste. Il manuale della tabella dice il resto: di chi è un token, il consumo,
+il ciclo di vita.
 
 | Caratteristica | Valore                                                                               |
 | -------------- | ------------------------------------------------------------------------------------ |
 | Lunghezza      | 32 bytes casuali → 64 caratteri hex                                                  |
 | Storage        | Solo hash SHA-256 in DB — il token in chiaro **non e' recuperabile**                 |
-| Invalidazione  | Alla creazione, tutti i token precedenti dello stesso tipo/utente vengono invalidati |
-| Consumo        | Registra IP e timestamp                                                              |
-| Pulizia        | `config.fn_cleanup_token_scaduti()` — job pgAgent periodico                          |
+| Invalidazione  | Alla creazione, tutti i token precedenti dello stesso tipo/utente vengono invalidati; il token di una domanda d'iscrizione si cancella quando una domanda nuova prende il posto di quella in attesa |
+| Consumo        | [config.fn_consuma_token](/dbzero/config/funzioni/fn_consuma_token): una volta sola, con IP e ora; la chiamano i verbi, non l'app |
+| Pulizia        | La riga scade 30 giorni dopo la scadenza del token (`cleanup_at`), e la cancella il purge delle automazioni ([Automazione DB §4.5](/guide/automazione-db)) |
 
-Il token in chiaro viaggia **solo** nell'email di invito o reset. Non e' mai salvato
+Il token in chiaro viaggia **solo** nell'email di invito, di reset o di conferma di una domanda d'iscrizione. Non e' mai salvato
 in DB, non e' mai visibile nell'API, non e' mai loggato.
 
 ### Sicurezza login
@@ -899,7 +912,8 @@ I contatti non sostituiscono le risorse umane, ma possono riferirle quando serve
 | `trgfn_risorse_umane_guard_identita_attiva`        | BEFORE UPDATE di `attivo` su `risorse_umane`           | Rifiuta di spegnere una risorsa che ha ancora una veste `OPERATORE` accesa (`E_RISORSA_UMANA_IDENTITA_ATTIVA`)                                                |
 | `trgfn_identita_digitali_guard_coerenza`           | BEFORE INSERT/UPDATE su `identita_digitali`            | Rifiuta i tipi ritirati (`DISABILITATO`, `CLIENTE_PORTALE`, `SHOP_CUSTOMER`), verifica la coerenza fra veste e tipo di soggetto-ruolo, l'azienda solo sul cliente, e la persona fisica pura per `OPERATORE` persona ([R4](#r4--collegamento-a-django-solo-persona-fisica-pura)) |
 | `trgfn_identita_digitali_guard_conto_azienda`      | AFTER INSERT/UPDATE su `identita_digitali`, differito a fine transazione | La veste `CLIENTE` vuole almeno un conto del suo cliente con la sua azienda (`E_VESTE_AZIENDA_SENZA_CONTO`) |
-| `trgfn_identita_digitali_guard_revoca`             | BEFORE INSERT/UPDATE/DELETE su `identita_digitali`     | Il segno della revoca si scrive solo dai verbi; una veste revocata non si cancella né cambia quaterna; nessuna veste accesa sulla quaterna di una veste revocata ([La revoca](#la-revoca)) |
+| `trgfn_identita_digitali_guard_revoca_dal_verbo`   | BEFORE INSERT/UPDATE/DELETE su `identita_digitali` (fase a05) | Il segno della revoca si scrive solo dai verbi; una veste revocata non si cancella né cambia quaterna fuori da loro (`E_VESTE_REVOCA_SOLO_DAL_VERBO`, [La revoca](#la-revoca)) |
+| `trgfn_identita_digitali_guard_revoca`             | BEFORE INSERT/UPDATE su `identita_digitali` (fase a10) | Nessuna veste accesa sulla quaterna di una veste revocata (`E_VESTE_REVOCATA`, [La revoca](#la-revoca)) |
 | `trgfn_identita_digitali_guard_natura_credenziale` | BEFORE INSERT/UPDATE di `auth_user_id`, `ruolo_applicativo`, `tecnica` su `identita_digitali` | Rifiuta di mescolare vesti di persona e di macchina sulla stessa credenziale ([R6](#r6--persona-o-macchina)) |
 | `trgfn_identita_digitali_guard_ultimo_super_admin` | AFTER UPDATE su `identita_digitali`, quando cambiano `attivo` o le date | Presidia l'ultimo `SUPER_ADMIN` **senza scadenza** ([sopra](#lultimo-amministratore-non-scade)) dal lato della veste |
 | `trgfn_risorse_umane_guard_ultimo_super_admin`     | AFTER UPDATE su `risorse_umane`, quando cambiano `attivo`, le date o il soggetto-ruolo | Lo stesso dal lato del **rapporto** |

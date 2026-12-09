@@ -35,6 +35,8 @@ from apps.documenti.services.context_builders.base import (
 )
 from apps.documenti.services.context_builders.registry import register_builder
 from apps.vendite.db.contratti_repository import ContrattiRepository
+from apps.vendite.db.vendite_repository import VenditeRepository
+from apps.vendite.services._note_di_stampa import leggi_note_di_stampa
 from apps.vendite.services._indirizzi_documento_helpers import (
     shape_indirizzi_context,
 )
@@ -48,7 +50,7 @@ class ContrattoDocumentContextBuilder(DocumentContextBuilder):
 
     CODE = SORGENTE_CONTRATTO
     # La forma dei dati prodotti: sede unica (vedi DocumentContextBuilder).
-    CONTEXT_VERSION = 2
+    CONTEXT_VERSION = 3
 
     # Tipi indirizzo ammessi nell'ambito CONTRATTO
     # (`config.tipi_indirizzi_allowed`). Dichiarati qui e non letti a runtime:
@@ -58,8 +60,13 @@ class ContrattoDocumentContextBuilder(DocumentContextBuilder):
     _INDIRIZZI_CODICI: tuple[str, ...] = ("CON", "FATT", "FORNITURA")
 
     # Scopo: Iniezione opzionale del repository per testabilita' mock-only.
-    def __init__(self, repo: ContrattiRepository | None = None) -> None:
+    def __init__(
+        self,
+        repo: ContrattiRepository | None = None,
+        note_repo: VenditeRepository | None = None,
+    ) -> None:
         self._repo = repo or ContrattiRepository()
+        self._note_repo = note_repo
         self._v = PayloadValidator(validation_code=E_VALIDATION)
 
     # Scopo: Costruisce il dict di contesto a partire dall'id del contratto.
@@ -92,7 +99,22 @@ class ContrattoDocumentContextBuilder(DocumentContextBuilder):
             if testata.get("listino_id") is not None
             else []
         )
-        righe_documento = self._shape_righe(righe_preview or righe_contratto)
+        # Le note da stampare (lotto D di
+        # brief-db-righe-documento-posizione-descrizione-note): dopo il
+        # cancello della testata, perche' la funzione e' INVOKER.
+        note = leggi_note_di_stampa(self.CODE, sorgente_id, repo=self._note_repo)
+        # Una nota di riga e' ancorata a una riga di `contratti_righe`: sulle
+        # righe del contratto la chiave e' `id`, su quelle dell'anteprima del
+        # listino `override_riga_id` (la riga di contratto che la sovrascrive
+        # o la aggiunge; una riga di solo listino non ha note). L'avviso delle
+        # note fuori contesto lo da' l'elenco completo, le righe del contratto.
+        righe_contratto_shaped = note.sulle_righe(self._shape_righe(righe_contratto))
+        righe_preview_shaped = note.sulle_righe(
+            self._shape_righe(righe_preview),
+            chiave="override_riga_id",
+            avvisa_orfane=False,
+        )
+        righe_documento = righe_preview_shaped or righe_contratto_shaped
 
         return {
             "contratto": self._shape_contratto(testata),
@@ -107,8 +129,9 @@ class ContrattoDocumentContextBuilder(DocumentContextBuilder):
             ),
             "utility": utility,
             "righe": righe_documento,
-            "righe_contratto": self._shape_righe(righe_contratto),
-            "righe_preview": self._shape_righe(righe_preview),
+            "righe_contratto": righe_contratto_shaped,
+            "righe_preview": righe_preview_shaped,
+            "note_documento": note.documento,
             # `_meta` qui e' una sezione del context, non
             # `documenti_generati.meta`. Deve restare deterministica:
             # niente timestamp/random; la data generazione vive nel DB.
@@ -116,6 +139,8 @@ class ContrattoDocumentContextBuilder(DocumentContextBuilder):
                 "locale": locale,
                 "auth_user_id": auth_user_id,
                 # v2 (2026-08-05): aggiunto il blocco `indirizzi`.
+                # v3 (2026-12-09): `note_documento` e, su ogni riga,
+                # `note_prima`/`note_dopo` (`_note_di_stampa`).
                 "context_version": self.CONTEXT_VERSION,
                 "context_code": self.CODE,
                 "righe_source": (

@@ -56,6 +56,11 @@
 --   azienda coi suoi registri, cliente legato a QUELLA azienda, articolo MERCE.
 -- ⚠️ Le date sono RELATIVE A OGGI (script.fn_data_operativa()): il push e la
 --   revisione datano il documento nuovo oggi, e una data fissa invecchierebbe.
+--
+-- ⭐ rev 2026-12-08 (brief-db-righe-documento-posizione-descrizione-note,
+--   giro 1): la posizione della riga di preventivo e' riga_nr, e la assegna il
+--   database in coda (D-RD-26). Le righe entrano con ORDER BY sulla posizione
+--   attesa e si leggono per riga_nr.
 -- ------------------------------------------------------------
 BEGIN;
 
@@ -341,22 +346,22 @@ WITH p AS (
 )
 SELECT id AS preventivo_id FROM p;
 
-CREATE OR REPLACE FUNCTION pg_temp.ins_riga_prev(p_prev bigint, p_ordine integer, p_richiesta date)
+CREATE OR REPLACE FUNCTION pg_temp.ins_riga_prev(p_prev bigint, p_richiesta date)
 RETURNS text AS $$
   SELECT pg_temp.esito(format(
     'INSERT INTO vendite.preventivi_righe (preventivo_id, articolo_id, prezzo_unitario, qta_operativa,
-                                           iva_id, ordine, data_consegna_richiesta_cliente)
-     SELECT %s, a.articolo_id, 10.00, 2, r.iva_id, %s, %L::date
-       FROM _articolo a, _refs r', p_prev, p_ordine, p_richiesta))
+                                           iva_id, data_consegna_richiesta_cliente)
+     SELECT %s, a.articolo_id, 10.00, 2, r.iva_id, %L::date
+       FROM _articolo a, _refs r', p_prev, p_richiesta))
 $$ LANGUAGE sql;
 
 SELECT is(
-  pg_temp.ins_riga_prev((SELECT preventivo_id FROM _prev), 1, pg_temp.gg(-1)),
+  pg_temp.ins_riga_prev((SELECT preventivo_id FROM _prev), pg_temp.gg(-1)),
   'E_DOC_RIGA_DATA_CONSEGNA_ANTERIORE|data_consegna_richiesta_cliente',
   '15) riga di preventivo con la richiesta di ieri: rifiutata');
 
 SELECT is(
-  pg_temp.ins_riga_prev((SELECT preventivo_id FROM _prev), 1, pg_temp.gg(5))
+  pg_temp.ins_riga_prev((SELECT preventivo_id FROM _prev), pg_temp.gg(5))
   || ' / ' ||
   pg_temp.esito(format('UPDATE vendite.preventivi SET data = %L::date WHERE id = %s',
                        pg_temp.gg(10), (SELECT preventivo_id FROM _prev))),
@@ -383,11 +388,12 @@ BEGIN
     RETURNING id INTO v_id;
 
     INSERT INTO vendite.preventivi_righe
-        (preventivo_id, articolo_id, prezzo_unitario, qta_operativa, iva_id, ordine,
+        (preventivo_id, articolo_id, prezzo_unitario, qta_operativa, iva_id,
          data_consegna_richiesta_cliente)
-    SELECT v_id, a.articolo_id, 10.00, 2, r.iva_id, x.ordine, x.d
+    SELECT v_id, a.articolo_id, 10.00, 2, r.iva_id, x.d
       FROM _articolo a, _refs r,
-           (VALUES (1, pg_temp.gg(-5)), (2, pg_temp.gg(5)), (3, NULL::date)) AS x(ordine, d);
+           (VALUES (1, pg_temp.gg(-5)), (2, pg_temp.gg(5)), (3, NULL::date)) AS x(pos, d)
+     ORDER BY x.pos;
 
     PERFORM dbops.fn_pgtap_porta_a_stato('vendite.preventivi', v_id, p_stato);
     RETURN v_id;
@@ -401,8 +407,8 @@ CREATE TEMP TABLE _push_ord AS
 SELECT vendite.fn_push_preventivo_a_ordine((SELECT preventivo_id FROM _push)) AS ordine_id;
 
 SELECT is(
-  (SELECT string_agg(pr.ordine || ':' || coalesce((orr.data_consegna_richiesta_cliente - pg_temp.gg(0))::text, 'NULL'),
-                     ',' ORDER BY pr.ordine)
+  (SELECT string_agg(pr.riga_nr || ':' || coalesce((orr.data_consegna_richiesta_cliente - pg_temp.gg(0))::text, 'NULL'),
+                     ',' ORDER BY pr.riga_nr)
      FROM vendite.ordini_righe orr
      JOIN vendite.preventivi_righe pr ON pr.id = orr.preventivo_riga_id
     WHERE orr.ordine_id = (SELECT ordine_id FROM _push_ord)),
@@ -410,8 +416,8 @@ SELECT is(
   '17) ⭐ push: la richiesta di 5 giorni fa arriva NULL (anteriore all''ordine di oggi), quella fra 5 giorni si copia, la vuota resta vuota');
 
 SELECT is(
-  (SELECT string_agg(pr.ordine || ':' || coalesce((pr.data_consegna_richiesta_cliente - pg_temp.gg(0))::text, 'NULL'),
-                     ',' ORDER BY pr.ordine)
+  (SELECT string_agg(pr.riga_nr || ':' || coalesce((pr.data_consegna_richiesta_cliente - pg_temp.gg(0))::text, 'NULL'),
+                     ',' ORDER BY pr.riga_nr)
      FROM vendite.preventivi_righe pr
     WHERE pr.preventivo_id = (SELECT preventivo_id FROM _push)),
   '1:-5,2:5,3:NULL',
@@ -435,16 +441,16 @@ SELECT r.nuovo_preventivo_id
   FROM vendite.fn_crea_revisione_preventivo((SELECT preventivo_id FROM _rev_n)) r;
 
 SELECT is(
-  (SELECT string_agg(pr.ordine || ':' || coalesce((pr.data_consegna_richiesta_cliente - pg_temp.gg(0))::text, 'NULL'),
-                     ',' ORDER BY pr.ordine)
+  (SELECT string_agg(pr.riga_nr || ':' || coalesce((pr.data_consegna_richiesta_cliente - pg_temp.gg(0))::text, 'NULL'),
+                     ',' ORDER BY pr.riga_nr)
      FROM vendite.preventivi_righe pr
     WHERE pr.preventivo_id = (SELECT nuovo_preventivo_id FROM _rev)),
   '1:NULL,2:5,3:NULL',
   '20) ⭐ revisione: la richiesta di 5 giorni fa arriva NULL sulla rev N+1, quella fra 5 giorni si copia');
 
 SELECT is(
-  (SELECT string_agg(pr.ordine || ':' || coalesce((pr.data_consegna_richiesta_cliente - pg_temp.gg(0))::text, 'NULL'),
-                     ',' ORDER BY pr.ordine)
+  (SELECT string_agg(pr.riga_nr || ':' || coalesce((pr.data_consegna_richiesta_cliente - pg_temp.gg(0))::text, 'NULL'),
+                     ',' ORDER BY pr.riga_nr)
      FROM vendite.preventivi_righe pr
     WHERE pr.preventivo_id = (SELECT preventivo_id FROM _rev_n)),
   '1:-5,2:5,3:NULL',

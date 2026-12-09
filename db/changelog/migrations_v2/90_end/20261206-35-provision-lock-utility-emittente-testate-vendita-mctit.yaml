@@ -1,0 +1,91 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# PROVISIONA SUBITO I LUCCHETTI DI UTILITY ED EMITTENTE DI PREVENTIVO, OFFERTA E CONTRATTO
+#   Brief: brief-db-immutabilita-parla-per-prima §10 (giro 3, D-IM-2-bis, Tid
+#   2026-12-04 e 2026-12-06).
+#
+#   Sei colonne, ferme in ogni stato, bozza compresa:
+#     * vendite.preventivi / offerte_commerciali / contratti . utility_id
+#       -> E_DOC_UTILITY_IMMUTABILE
+#     * vendite.preventivi / offerte_commerciali / contratti . emittente_fiscale_id
+#       -> E_DOC_EMITTENTE_IMMUTABILE
+#   La regola stava nel montaggio dei documenti (terna '-'), tolto dal 20_code
+#   20261206-31. La sua sede e' il registro: le righe sono nel CSV di
+#   dbops.automation_lock_columns (la riga dell'emittente del preventivo esisteva,
+#   spenta dal 2026-10-09 col codice E_EMITTENTE_NON_MODIFICABILE: riaccesa sulla
+#   sua chiave col codice dei documenti).
+#
+# -- PERCHE' SUBITO -----------------------------------------------------------------
+#   Su dbdev il ci_apply non rigira le automazioni (il job dei lock e' serale):
+#   senza questo passo le sei colonne resterebbero senza trigger fino alla sera.
+#   Da zero il ci_apply lo monta comunque; il runner converge (crea, rigenera,
+#   toglie), e rigirarlo non fa danni. Stessa forma di 20261123-62 e 20260901-21.
+#
+# -- LA FORMA -------------------------------------------------------------------------
+#   Si chiama il RUNNER, non si scrive un CREATE TRIGGER a mano. Rigenera
+#   trg_{preventivi,contratti,offerte_commerciali}_a03_lock_columns_upd con le
+#   coppie nuove. In a03 parla prima del lock di testata (a05), della chiave
+#   inesistente (a09) e del guard del listino (a10): su un UPDATE di utility o
+#   emittente l'operatore legge «non si cambia».
+#   ⚠️ Il lucchetto ha la porta di manutenzione (zeroerp.allow_lock_columns_override,
+#   migratore + GUC, registrata in dbops.porte_manutenzione_passaggi), che il
+#   montaggio dei documenti non aveva: e' la garanzia ritirata del brief §10.9.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261206-35-provision-lock-utility-emittente-testate-vendita-mctit.yaml
+
+  - changeSet:
+      id: 20261206-35-provision-lock-utility-emittente-testate-vendita
+      author: mctit
+      runOnChange: false
+      comment: >
+        Provisiona subito i lucchetti di colonna di utility_id (E_DOC_UTILITY_IMMUTABILE) ed
+        emittente_fiscale_id (E_DOC_EMITTENTE_IMMUTABILE) su preventivi, offerte commerciali e contratti,
+        chiamando il runner dei lock sullo schema vendite. brief-db-immutabilita-parla-per-prima §10 (D-IM-2-bis).
+      preConditions:
+        - onFail: HALT
+        - and:
+            # Le sei righe del registro devono esserci e essere accese: senza, il
+            # runner non crea niente e le colonne resterebbero libere.
+            - sqlCheck:
+                expectedResult: 6
+                sql: |
+                  SELECT count(*) FROM dbops.automation_lock_columns
+                   WHERE enabled IS TRUE
+                     AND upper(btrim(exec_mode)) = 'AUTO'
+                     AND target_schema = 'vendite'
+                     AND target_table IN ('preventivi', 'offerte_commerciali', 'contratti')
+                     AND (column_name, error_code) IN (
+                         ('utility_id',           'E_DOC_UTILITY_IMMUTABILE'),
+                         ('emittente_fiscale_id', 'E_DOC_EMITTENTE_IMMUTABILE'));
+            # I codici devono essere vivi, o il lock risponderebbe con un
+            # segnaposto irrisolto invece che con la sua frase.
+            - sqlCheck:
+                expectedResult: 2
+                sql: |
+                  SELECT count(*) FROM config.codici_errore
+                   WHERE codice IN ('E_DOC_UTILITY_IMMUTABILE', 'E_DOC_EMITTENTE_IMMUTABILE')
+                     AND (obsoleto_dal IS NULL OR obsoleto_dal > CURRENT_DATE);
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              SELECT dbops.fn_run_automations_lock_columns('AUTO', ARRAY['vendite'], false);
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Il trigger lo governa il registro: per toglierlo si spengono le
+              -- righe di automation_lock_columns e si rigira il runner, che
+              -- converge. Qui non si tocca niente.
+              SELECT 1;

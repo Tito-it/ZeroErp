@@ -721,6 +721,26 @@ FROM (VALUES ('anagrafiche.emittenti_fiscali_porte')) AS t(nome)
 WHERE to_regclass(t.nome) IS NOT NULL
 \gexec
 
+-- ⭐ LE DOMANDE D'ISCRIZIONE (dal 2026-12-06): brief brief-db-accessi-area-clienti
+--   §5.15.10, lotto L5. `anagrafiche.iscrizioni` la scrivono solo i verbi DEFINER
+--   dell'iscrizione (lotto L8) e la cancella il giro CLEANUP. Stesso elenco di
+--   `v_tabelle_sola_lettura_app` nel loop 20260205-41 e del forward
+--   90_end/20261206-17.
+SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
+FROM (VALUES ('anagrafiche.iscrizioni')) AS t(nome)
+WHERE to_regclass(t.nome) IS NOT NULL
+\gexec
+
+-- ⭐ IL FRENO DELL'ISCRIZIONE (dal 2026-12-06): brief brief-db-accessi-area-clienti
+--   §5.15.14, lotto L8. `config.iscrizioni_provenienze` la scrive solo
+--   anagrafiche.fn_registra_iscrizione (DEFINER) e la cancella il giro CLEANUP.
+--   Stesso elenco di `v_tabelle_sola_lettura_app` nel loop 20260205-41 e del
+--   forward 90_end/20261206-75; presidio anagrafiche/test-iscrizione-v1.
+SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
+FROM (VALUES ('config.iscrizioni_provenienze')) AS t(nome)
+WHERE to_regclass(t.nome) IS NOT NULL
+\gexec
+
 -- ⭐ LE VESTI SI CAMBIANO DAI VERBI (dal 2026-11-27): brief
 --   brief-db-accessi-area-clienti, passo 3c. Su `anagrafiche.identita_digitali`
 --   l'applicazione legge e inserisce, ma non aggiorna e non cancella: accensione,
@@ -830,7 +850,21 @@ WHERE (n.nspname, p.proname) IN (
         -- ⭐ Dal 2026-12-04 la madre della veste: ci si arriva solo dal verbo dell'invito
         --   anagrafiche.fn_invita_veste (guard per azienda). Forward 90_end/20261203-52;
         --   il pgTAP di postura arriva col lotto G del brief degli accessi.
-        ('anagrafiche', 'fn_crea_veste'))
+        ('anagrafiche', 'fn_crea_veste'),
+        -- ⭐ Dal 2026-12-06 il consumo del token: ci si arriva solo dai verbi DEFINER
+        --   (anagrafiche.fn_accetta_invito_veste, la conferma della domanda). Forward
+        --   90_end/20261206-26; presidio config/test-token-sede-unica-v1.
+        ('config', 'fn_consuma_token'),
+        -- ⭐ Dal 2026-12-06 la madre della credenziale: ci si arriva solo dai verbi
+        --   (operatore, invito, conferma dell'iscrizione). Forward 90_end/20261206-47;
+        --   presidio anagrafiche/test-credenziale-dell-email-v1.
+        ('anagrafiche', 'fn_applica_credenziale_dell_email'),
+        -- ⭐ Dal 2026-12-06 le funzioni interne dell'iscrizione (la madre della conferma,
+        --   la decisione, la nascita del soggetto da una domanda): ci si arriva solo dai
+        --   verbi DEFINER. Forward 90_end/20261206-75; presidio anagrafiche/test-iscrizione-v1.
+        ('anagrafiche', 'fn_applica_conferma_iscrizione'),
+        ('anagrafiche', 'fn_esito_conferma_iscrizione'),
+        ('anagrafiche', 'fn_crea_soggetto_da_iscrizione'))
   AND p.prokind = 'f'
 \gexec
 
