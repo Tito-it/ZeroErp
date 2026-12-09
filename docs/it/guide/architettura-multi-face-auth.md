@@ -569,7 +569,8 @@ il logout è comune (`/api/v1/auth/logout/`).
 Ogni porta ha due tipi di token (`apps/core/services/invito_veste.py`): l'**invito** (`INVITO_PORTALE`,
 `INVITO_SHOP`, `INVITO_OPERATORE`), quando la credenziale è nuova e la password va scelta, e
 l'**attivazione cross** (`ATTIVAZIONE_PORTALE_CROSS`, `…_SHOP_CROSS`, `…_OPERATORE_CROSS`), quando la
-credenziale ha già una password e attivare è un clic. Ogni tipo ha il suo template email.
+credenziale ha già una password e attivare è un clic. Ogni tipo ha il suo template email, tranne quelli
+dello shop: la porta shop attiva solo i link già spediti, e non spedisce inviti.
 
 Un cliente o un fornitore ha **più referenti**, ognuno con la sua veste: l'invito cerca la veste della
 credenziale dell'email su quel soggetto, quindi un'email nuova aggiunge un referente e quella di un referente

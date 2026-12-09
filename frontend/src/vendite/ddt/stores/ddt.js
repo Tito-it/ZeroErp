@@ -158,10 +158,10 @@ export const useDdtStore = storeDellaScheda('vendite-ddt', (id) => defineStore(i
     return res.data.data
   }
 
-  // Scopo: Sposta la riga alla posizione data (§7 riga 2 di
+  // Scopo: Sposta la riga di un posto, SU o GIU (§7 riga 2 e §14.4 di
   //        brief-db-righe-documento-posizione-descrizione-note).
-  async function spostaRiga(ddtId, rigaId, posizione) {
-    const res = await postSpostaRiga(ddtId, rigaId, posizione)
+  async function spostaRiga(ddtId, rigaId, direzione) {
+    const res = await postSpostaRiga(ddtId, rigaId, direzione)
     emitDataChanged(TAB_ENTITIES.DDT, ddtId)
     return res.data.data
   }

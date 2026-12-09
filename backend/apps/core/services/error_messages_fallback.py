@@ -1410,6 +1410,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_RIGA_POSIZIONE_SOLO_DAL_DATABASE": "La posizione di una riga non si scrive direttamente: si sposta la riga.",
     "E_RIGA_PREZZO_PENDENTE": "La riga e' in attesa di approvazione: solo lo stato di approvazione e i campi audit sono modificabili.",
     "E_RIGA_QUANTITA_CON_FONTE_A_VALLE": "Con questa fonte la quantita' non si indica sulla riga: arriva a valle, periodo per periodo. Svuotare la quantita', o scegliere la fonte fissa.",
+    "E_RIGA_SPOSTAMENTO_AL_BORDO": "La riga e' gia' la prima o l'ultima del suo gruppo di righe: non c'e' una riga accanto con cui scambiarla. Ricaricare il documento.",
     "E_RIGA_TIPOLOGIA_FUORI_UTILITY": "Questo articolo appartiene a una tipologia che la utility del documento non prevede.",
     "E_RISORSA_UMANA_GIA_PRESENTE": "Questa persona e' gia' una risorsa umana.",
     "E_RISORSA_UMANA_IDENTITA_ATTIVA": "Non si puo' disattivare la risorsa umana: l'utente ha ancora un'identita' operatore attiva.",

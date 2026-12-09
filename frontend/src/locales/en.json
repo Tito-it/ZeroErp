@@ -2372,6 +2372,10 @@
   },
   "vendite": {
     "righe": {
+      "sposta_reason": {
+        "gia_in_cima": "It is already the first line of its group (items, then charges): it cannot move further up.",
+        "gia_in_fondo": "It is already the last line of its group (items, then charges): it cannot move further down."
+      },
       "articolo_reason": {
         "solo_componente": "Item usable only inside a kit: add the kit that contains it.",
         "ricorrente_usa_offerta": "Recurring service: it is sold with a commercial offer, not with a quote.",

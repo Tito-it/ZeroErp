@@ -232,8 +232,8 @@ modello di stampa. Come una nota in Markdown e lo stile arrivano sulla carta è 
 * La lista delle righe si ordina per `sezione_documento, riga_nr`, su ogni documento che ha la sezione.
 * Il verbo che porta una riga a un posto dato
   ([vendite.fn_documento_riga_sposta](/dbzero/vendite/funzioni/fn_documento_riga_sposta), con
-  `E_RIGA_POSIZIONE_FUORI_DOCUMENTO`) è in ritiro dal 2026-12-09: le frecce passano al verbo dello
-  scambio.
+  `E_RIGA_POSIZIONE_FUORI_DOCUMENTO`) è in ritiro dal 2026-12-09: le frecce usano il verbo dello
+  scambio, e il backend non lo chiama più.
 * La descrizione si può lasciare vuota alla creazione: la riempie il database.
 * Le note di riga dei documenti generati non si copiano dal backend: le copia il passaggio che
   genera il documento, e sulla fattura il database.

@@ -23,6 +23,7 @@
 
 1. test_ogni_porta_ha_i_suoi_due_template
 2. test_ogni_segnaposto_riceve_un_valore_dal_backend
+3. test_solo_lo_shop_non_invita
 """
 
 from __future__ import annotations
@@ -34,6 +35,7 @@ from unittest.mock import MagicMock
 from django.db import connection
 from django.test import override_settings
 
+from apps.core.services import invito_veste
 from apps.core.services.invito_veste import (
     PORTA_OPERATORE,
     PORTA_PORTALE,
@@ -44,13 +46,14 @@ from apps.core.services.invito_veste import (
 )
 from apps.core.tests.db_e2e import richiedi_db_provvisto
 
-_PORTE: tuple[PortaInvito, ...] = (PORTA_OPERATORE, PORTA_PORTALE, PORTA_SHOP)
+# Le porte che spediscono inviti. `PORTA_SHOP` attiva soltanto (Q-RT-1): non
+# nomina template, e il test 3 lo presidia.
+_PORTE: tuple[PortaInvito, ...] = (PORTA_OPERATORE, PORTA_PORTALE)
 
 # Le variabili che il servizio di ciascuna veste passa a `spedisci`.
 _VARIABILI_DELLA_VESTE: dict[str, frozenset[str]] = {
     PORTA_OPERATORE.nome: frozenset({"nome", "cognome", "username"}),
     PORTA_PORTALE.nome: frozenset({"nome", "entita", "ruolo_applicativo"}),
-    PORTA_SHOP.nome: frozenset({"nome", "entita", "ruolo_applicativo"}),
 }
 
 _SEGNAPOSTO = re.compile(r"\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}\}")
@@ -108,3 +111,20 @@ class TemplateInvitoDbTests(TestCase):
                     usate = {m for t in testi if t for m in _SEGNAPOSTO.findall(t)}
                     with self.subTest(porta=porta.nome, codice=codice):
                         self.assertEqual(usate - passate, set())
+
+    # 3. Le porte qui sopra sono tutte quelle che invitano: una porta nuova
+    #    che invita e non entra in `_PORTE` sfuggirebbe ai test 1 e 2. Si
+    #    contano le porte DICHIARATE nel modulo, non quelle di `_PORTE`:
+    #    scorrere `_PORTE` non vedrebbe proprio la porta che manca.
+    def test_solo_lo_shop_non_invita(self) -> None:
+        dichiarate = {
+            v.nome: v for v in vars(invito_veste).values() if isinstance(v, PortaInvito)
+        }
+        self.assertEqual(
+            {nome for nome, porta in dichiarate.items() if porta.invita},
+            {porta.nome for porta in _PORTE},
+        )
+        self.assertEqual(
+            {nome for nome, porta in dichiarate.items() if not porta.invita},
+            {PORTA_SHOP.nome},
+        )

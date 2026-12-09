@@ -13,6 +13,7 @@ import { useDdtRigheStore } from '../stores/ddtRighe'
 import { exportRigheLista } from '../api/ddtApi'
 import CellaConfigurabile from '../../../core/components/CellaConfigurabile.vue'
 import { unisciFotografie } from '../../../core/composables/useDrawerFormPreserve'
+import { AZIONE_RIGA_SPOSTA } from '../../constants'
 import RigheMasterDetailTable from '../../../core/components/RigheMasterDetailTable.vue'
 import DdtRigaForm from './DdtRigaForm.vue'
 
@@ -61,7 +62,8 @@ defineExpose({
     :emittente-fiscale-id="emittenteFiscaleId"
     :export-fn="exportRigheLista"
     :delete-action="(id, rigaId) => store.eliminaRiga(id, rigaId)"
-    :sposta-action="(id, rigaId, posizione) => store.spostaRiga(id, rigaId, posizione)"
+    :sposta-action="(id, rigaId, direzione) => store.spostaRiga(id, rigaId, direzione)"
+    :azioni-sposta="AZIONE_RIGA_SPOSTA.DDT"
     :is-modificabile="isModificabile"
     title-key="vendite.ddt.section_righe"
     new-tooltip-key="vendite.ddt.aggiungi_riga"

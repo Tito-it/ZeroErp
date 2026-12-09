@@ -2,10 +2,10 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-09
 
-**Riparte: Tid col riavvio del BE e lo script una tantum delle copie (le righe 6, 2 e 2-bis del §7 sono fatte e
-committate il 2026-12-09); il team
-BE/FE con il §14.4 e le altre righe aperte del §7; poi la sessione DB con la suite intera e l'archiviazione.** ⚠️ Fino
-al 2026-12-09 sera qui c'era «Tid con apply, pgTAP e doc di `20261208-72 … -80`», prima «la sessione DB con D-SP-1 (a)», prima «le righe 6, 2 e 2-bis … da committare»; prima ancora «Riparte: il team BE/FE con la riga 6
+**Riparte: Tid col riavvio del BE, lo script una tantum delle copie e la decisione D-SP-2 (§14.7) (il passo BE/FE
+del §14.4 è fatto e committato il 2026-12-09); la sessione DB col ritiro di `fn_documento_riga_sposta` (§14.4
+riga 5); il team BE/FE con le altre righe aperte del §7; poi la sessione DB con la suite intera e l'archiviazione.**
+⚠️ Fino al commit del 2026-12-09 notte qui c'era «il commit del passo BE/FE del §14.4 (fatto, da committare)», prima «il team BE/FE con il §14.4»; fino al 2026-12-09 sera «Tid con apply, pgTAP e doc di `20261208-72 … -80`», prima «la sessione DB con D-SP-1 (a)», prima «le righe 6, 2 e 2-bis … da committare»; prima ancora «Riparte: il team BE/FE con la riga 6
 del §7». Tutto il lato DB è
 applicato, verde e committato il 2026-12-09: il lotto D, la guida delle righe del documento con le guide che la
 richiamano, `20261208-60` (le note di riga nella revisione dell'offerta, §12.4), e il pgTAP dei resi rimasto
@@ -40,10 +40,14 @@ ripartire (§12) e il lotto D (§13).
 | 5 | sessione DB | ✅ 2026-12-09 La guida delle righe del documento (D-RD-9-bis) e le guide che la richiamano (§12.4). Resta la suite intera (Tid), che non aspetta il BE | §12.4, §0 fase 5 | 3 |
 | 4-quinquies | sessione DB | ✅ 2026-12-09 D-SP-1 (a): il verbo dello scambio per direzione, la vicina nella sezione, la sezione da una sede, le capability di riga (`20261208-72 … -80`, due pgTAP nuovi); `/verifica-db` fatta | §14 | — |
 | 4-quinquies-bis | Tid | ✅ 2026-12-09 le decisioni del §14.2 confermate, il segnaposto `-81` tolto, apply, pgTAP verdi, doc rigenerata, commit | §14.2, §14.3 | 4-quinquies |
-| 4-sexies | team BE/FE | D-SP-1: l'endpoint riceve la direzione, le frecce leggono le capability, il preventivo per sezione; poi il ritiro del verbo per posizione | §14.4 | 4-quinquies-bis |
-| 5-bis | sessione DB | Archiviazione del brief | §0 fase 5 | 4-bis, 4-quater, 4-sexies |
+| 4-sexies | team BE/FE | ✅ 2026-12-09 D-SP-1: l'endpoint riceve la direzione, le frecce leggono le capability, il preventivo per sezione, il BE non chiama più il verbo per posizione; committato | §14.4 | 4-quinquies-bis |
+| 4-septies | sessione DB | Il ritiro di `fn_documento_riga_sposta` e, se non serve più, di `E_RIGA_POSIZIONE_FUORI_DOCUMENTO` | §14.4 riga 5 | 4-sexies |
+| 4-octies | Tid | D-SP-2: le due liste di smistamento del preventivo seguono l'ordine per sezione? | §14.7 | — |
+| 5-bis | sessione DB | Archiviazione del brief | §0 fase 5 | 4-bis, 4-quater, 4-septies, 4-octies |
 
-Decisioni aperte di Tid: nessuna (le quattro scelte del giro D-SP-1 (a), §14.2, confermate il 2026-12-09). Lavoro da committare: nessuno lato DB (D-SP-1 (a), `20261208-72 … -80`, applicato, verde e committato il 2026-12-09;
+Decisioni aperte di Tid: **D-SP-2** (§14.7, 2026-12-09). Le quattro scelte del giro D-SP-1 (a), §14.2, confermate il
+2026-12-09. Lavoro BE/FE da committare: nessuno (il passo del §14.4, righe 1-4 e la parte BE della 5, committato su
+`dev/backend-tid` il 2026-12-09). Lavoro da committare: nessuno lato DB (D-SP-1 (a), `20261208-72 … -80`, applicato, verde e committato il 2026-12-09;
 il segnaposto `-81` tolto, §14.3). **D-SP-1** decisa il
 2026-12-09: strada **(a)**, la vicina la sceglie il verbo del DB (§7 riga 2). Le altre chiuse (la D-RD-9-bis e le note nella revisione dell'offerta decise e fatte il 2026-12-09,
 §12.4; la libreria `Markdown` nel backend autorizzata il 2026-12-09, Q-LD-4 (a)). Lavoro da committare: nessuno (le righe
@@ -86,7 +90,9 @@ piano a spunta di quei giorni è nell'archivio.
 - [x] 2026-12-09 D-SP-1 (a), lato DB: `20261208-72 … -80` scritti e provati, `/verifica-db` (§14)
 - [x] 2026-12-09 D-SP-1 (a): decisioni del §14.2 confermate da Tid, segnaposto `-81` tolto
 - [x] 2026-12-09 D-SP-1 (a): apply, pgTAP verdi, doc rigenerata, commit (Tid)
-- [ ] D-SP-1 (a), lato BE/FE (§14.4); poi il ritiro di `fn_documento_riga_sposta` (sessione DB)
+- [x] 2026-12-09 D-SP-1 (a), lato BE/FE (§14.4 righe 1-4, e il BE non chiama più il verbo per posizione); committato
+- [ ] Il ritiro di `fn_documento_riga_sposta` (sessione DB, §14.4 riga 5)
+- [ ] D-SP-2: lo smistamento del preventivo per sezione? (Tid, §14.7)
 - [ ] Righe 3, 4, 5, 5-bis, 5-ter, 7
 - [x] 2026-12-09 Riga 6: le note nei dati della stampa, i sei builder nella forma nuova (§7); committata, resta il riavvio
 - [ ] Lo script una tantum delle copie degli emittenti (Tid), dopo il riavvio del BE con la riga 6 (§13.4)
@@ -705,6 +711,19 @@ viene dopo il passo del BE (§7 riga 2, punto 6), che oggi lo chiama ancora (`_r
 | 4 | Il preventivo si ordina per `sezione_documento, riga_nr`, a video e in stampa, come ordine e DDT (`_righe_ordine_documento` del repository dei preventivi, il builder della stampa). Censisci i lettori dell'ordine delle righe del preventivo che contano su «solo `riga_nr`» |
 | 5 | Poi il ritiro: il BE smette di chiamare `fn_documento_riga_sposta` (rotta `…/posizione/`, i suoi test); dopo, il DB ritira il verbo e, se non serve più, `E_RIGA_POSIZIONE_FUORI_DOCUMENTO` |
 
+✅ **2026-12-09, team BE/FE: righe 1-4 fatte, e la parte BE della 5** (committate su `dev/backend-tid` il 2026-12-09).
+
+| # | Esito |
+| --- | --- |
+| 1 | La rotta resta `POST …/righe/<riga_id>/posizione/` (la risorsa è la posizione della riga), col corpo `{"direzione": "SU" \| "GIU"}` e nient'altro: la vecchia chiave `posizione` è un 400 del dominio con `field`. Repository `scambia_riga` (`_righe_repo_mixin.py`) su `vendite.fn_documento_riga_scambia`; service `_riga_posizione.sposta_riga`. Test e2e sul DB vero (`test_riga_posizione_db`, 6): scambio su e giù, 404 della riga d'altro documento, bordo, ⭐ l'articolo che salta l'onere su un ordine costruito (articolo, onere, articolo), non in bozza, sorgente di DDT e reso |
+| 2 | `error_policies_generated.py` rigenerato: il diff è la sola voce `E_RIGA_SPOSTAMENTO_AL_BORDO` (il DB non era avanti a git); ripiego senza segnaposto in `error_messages_fallback.py`. `test_error_policies_divergenza_db` verde |
+| 3 | Le frecce di `RigheMasterDetailTable` dal BB `useAzioneRiga`, coi codici `AZIONE_RIGA_SPOSTA.<DOCUMENTO>` (`vendite/constants.js`): accese o spente dalle colonne `sale_blocco_*` / `scende_blocco_*`, motivo nel tooltip, fail-closed senza codici. Ritirato il calcolo a video (`riga_nr` ∓ 1, «giù» acceso con la ricerca). Le due reason_key in it/en |
+| 4 | `PreventiviRepository._righe_ordine_documento = "sezione_documento"`, poi `riga_nr`: lista, lettura completa e stampa (il builder legge `list_righe`). `EXPLAIN` dell'SQL vero sul DB. Censimento dei lettori «solo `riga_nr`»: le due liste dello smistamento (`list_righe_smistabili_ordine`, `list_righe_smistamento`) leggono viste senza `sezione_documento`: **D-SP-2** (§14.7). Gli altri lettori a `riga_nr` sono di ordine, DDT e reso, non del preventivo |
+| 5 | Il BE non chiama più `fn_documento_riga_sposta` (nessun riferimento in `backend/` né `frontend/`, fuori dal file generato delle policy e dal ripiego). Resta il ritiro lato DB (4-septies) |
+
+Guide dopo il passo: `righe-del-documento` §3, §8 **coerente** (la riga «in ritiro» dice ora che il backend non lo
+chiama più); `gestione-preventivi` §2.2, `gestione-ordini` §3, `gestione-ddt` §3 **coerenti**.
+
 ### 14.5 Guide verificate (`scripts/guide_coinvolte.py` sugli oggetti del giro, 2026-12-09)
 
 | Guida o nota | Esito |
@@ -729,3 +748,12 @@ VIEW` del preventivo in `-76` (diceva «l'ordine lo chiede chi legge»).
 ✅ Tid, 2026-12-09: `20261208-72 … -80` applicati su dbdev, i cinque pgTAP del giro verdi, doc rigenerata
 (le quattro funzioni nuove e le cinque viste); committato. Da qui riparte il team BE/FE col §14.4: fino alla sua riga 2
 `test_error_policies_divergenza_db` è rosso, ed è atteso.
+
+### 14.7 D-SP-2 — lo smistamento del preventivo segue la sezione? (aperta, Tid, 2026-12-09)
+
+Il preventivo si mostra e si stampa per `sezione_documento, riga_nr` (§14.2). Due liste dello stesso preventivo
+restano per `riga_nr`: le righe smistabili a ordine (`vendite.vw_preventivi_righe_smistabili_ordine`, il dialog di
+smistamento riga per riga) e il pannello di smistamento (`vendite.vw_preventivi_smistamento_righe`). Nessuna delle
+due viste espone `sezione_documento`. Se devono seguire l'ordine del documento, è una richiesta al team DB (la
+colonna, dalla sede unica `script.fn_riga_sezione_documento`) e poi una riga d'ordine nel repository; se no, la
+guida lo dice. Il BE non lo ha deciso da sé.

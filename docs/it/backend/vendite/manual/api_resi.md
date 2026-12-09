@@ -94,6 +94,7 @@ export via `ListaExportService`, scope emittente RLS + filtro applicativo).
 ### Righe
 
 - Lista configurabile delle righe `GET /<id>/righe/lista/` (+ `export/`): BB condiviso, vedi [api_righe_documento.md](api_righe_documento.md).
+- Le righe portano anche `sale_blocco_reason(_key)` e `scende_blocco_reason(_key)`, i motivi delle frecce «sposta su/giù» spente (NULL = ammessa); lo spostamento (`POST …/righe/<riga_id>/posizione/`, corpo `{"direzione": "SU"|"GIU"}`) è in [api_righe_documento.md](api_righe_documento.md) §«Spostare una riga».
 - `GET/POST /<id>/righe/`, `PATCH/DELETE /<id>/righe/<riga_id>/` — scrittura
   solo DRAFT (`E_RIGA_DOC_NON_BOZZA`). Articolo/UoM/factor sono **snapshot** dalla
   riga DDT sorgente. `riga_nr` lo assegna il DB, in coda al reso (dal

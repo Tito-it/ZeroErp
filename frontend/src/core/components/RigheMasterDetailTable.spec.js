@@ -4,22 +4,26 @@
 // Copyright (C) 2026 Tid (Michele Carlo Titini)
 // Doc: JavaScript
 // Scopo: le voci «Sposta su» / «Sposta giu'» di `RigheMasterDetailTable`
-//        (2026-12-09, §7 riga 2 di brief-db-righe-documento-posizione-
-//        descrizione-note): la riga prende il posto della vicina NEL
-//        DOCUMENTO (`riga_nr` ∓ 1), le voci ci sono solo a righe modificabili
-//        e con `spostaAction`, si spengono sulla prima e sull'ultima riga, e
-//        dopo lo spostamento la lista si rilegge.
+//        (§7 riga 2 e §14.4 di brief-db-righe-documento-posizione-descrizione-
+//        note; D-SP-1 (a), 2026-12-09): la voce manda il VERSO (`SU`/`GIU`) e
+//        la vicina la sceglie il DB; le voci ci sono solo a righe modificabili
+//        e con `spostaAction`; accese o spente le dice la riga, dalle colonne
+//        che il registro delle azioni di riga nomina per il codice
+//        (`azioniSposta`), col motivo nel tooltip; dopo lo spostamento la
+//        lista si rilegge.
 //
 // ⚠️ Si fingono i CONTORNI: il guscio `DrawerTabLista` (il vero chiede la
 //    config del catalogo) rende la ricerca e lo slot `#actions` per riga, e `RowActionsMenu`
-//    rende le voci visibili come pulsanti. Lo store (`createListaStore`, con
-//    le opzioni di `createRigheListaStore`), `useDrawerTabLista` e
-//    `useFormInline` sono veri.
+//    rende le voci visibili come pulsanti. Il BB `useAzioneRiga` e' finto
+//    col registro del DB per i due codici del preventivo (il BB ha il suo
+//    spec): qui si prova che la tabella gli passa i codici giusti e ne usa la
+//    risposta. Lo store (`createListaStore`, con le opzioni di
+//    `createRigheListaStore`), `useDrawerTabLista` e `useFormInline` sono veri.
 //
 // Indice test:
-//   1) su: posizione riga_nr - 1; giu': riga_nr + 1; poi rilegge ed emette `changed`
-//   2) ⭐ prima riga: «su» spento; ultima: «giu'» spento
-//   3) ⭐ con la ricerca il totale non e' il documento: «giu'» resta acceso
+//   1) su: direzione SU; giu': GIU; poi rilegge ed emette `changed`
+//   2) ⭐ spente dove la riga porta il motivo, col motivo nel tooltip
+//   3) ⭐ senza `azioniSposta` le frecce restano spente (fail-closed)
 //   4) righe non modificabili, o senza `spostaAction`: le voci non ci sono
 //   5) uno spostamento rifiutato rilegge comunque e non emette `changed`
 // ------------------------------------------------------------
@@ -33,6 +37,17 @@ vi.mock('vue-router', () => ({
   useRoute: () => ({ query: {} }),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }))
+
+// Il registro (`config.azioni_riga`, seed 15-16): il codice -> la colonna del
+// motivo. Un codice che non c'e' e' un'azione non registrata: spenta.
+const REGISTRO = { SALI_RIGA_PREVENTIVO: 'sale_blocco_reason', SCENDI_RIGA_PREVENTIVO: 'scende_blocco_reason' }
+vi.mock('../composables/useAzioneRiga', () => ({
+  useAzioneRiga: (codice) => {
+    const motivo = (riga) => (codice in REGISTRO ? (riga?.[REGISTRO[codice]] || undefined) : 'non registrata')
+    return { motivo, bloccata: (riga) => Boolean(motivo(riga)) }
+  },
+}))
+const AZIONI = { su: 'SALI_RIGA_PREVENTIVO', giu: 'SCENDI_RIGA_PREVENTIVO' }
 
 const { monta } = await import('../../../test/montaggio')
 const { createListaStore } = await import('../stores/createListaStore')
@@ -55,11 +70,18 @@ const RowActionsMenuFinto = defineComponent({
   setup(props) {
     return () => h('span', props.actions
       .filter((a) => a.visible !== false)
-      .map((a) => h('button', { class: `voce-${a.key}`, disabled: !!a.disabled, onClick: a.command }, a.key)))
+      .map((a) => h('button', {
+        class: `voce-${a.key}`, disabled: !!a.disabled, title: a.tooltip || null, onClick: a.command,
+      }, a.key)))
   },
 })
 
-const RIGHE = [{ id: 11, riga_nr: 1 }, { id: 12, riga_nr: 2 }, { id: 13, riga_nr: 3 }]
+// Come le scrive la vista: la prima non sale, l'ultima non scende.
+const RIGHE = [
+  { id: 11, riga_nr: 1, sale_blocco_reason: 'GIA_IN_CIMA', scende_blocco_reason: null },
+  { id: 12, riga_nr: 2, sale_blocco_reason: null, scende_blocco_reason: null },
+  { id: 13, riga_nr: 3, sale_blocco_reason: null, scende_blocco_reason: 'GIA_IN_FONDO' },
+]
 
 let n = 0
 function creaStore() {
@@ -102,46 +124,51 @@ function voce(w, rigaId, key) {
 describe('RigheMasterDetailTable — spostare una riga', () => {
   beforeEach(() => { setActivePinia(createPinia()) })
 
-  it('1) su: riga_nr - 1; giu\': riga_nr + 1; poi rilegge ed emette `changed`', async () => {
+  it('1) su: direzione SU; giu\': GIU; poi rilegge ed emette `changed`', async () => {
     const { store, fetchPage } = creaStore()
     const sposta = vi.fn(async () => ({ data: { data: { riga_id: 12, posizione: 1 } } }))
-    const w = apri(store, { spostaAction: sposta })
+    const w = apri(store, { spostaAction: sposta, azioniSposta: AZIONI })
     await flushPromises()
     const letture = fetchPage.mock.calls.length
 
     await voce(w, 12, 'sposta_su').trigger('click')
     await flushPromises()
-    expect(sposta).toHaveBeenLastCalledWith(7, 12, 1)
+    expect(sposta).toHaveBeenLastCalledWith(7, 12, 'SU')
     expect(fetchPage.mock.calls.length).toBe(letture + 1)
     expect(w.emitted('changed')).toHaveLength(1)
 
     await voce(w, 12, 'sposta_giu').trigger('click')
     await flushPromises()
-    expect(sposta).toHaveBeenLastCalledWith(7, 12, 3)
+    expect(sposta).toHaveBeenLastCalledWith(7, 12, 'GIU')
   })
 
-  it('2) prima riga: «su» spento; ultima: «giu\'» spento', async () => {
+  it('2) spente dove la riga porta il motivo, col motivo nel tooltip', async () => {
     const { store } = creaStore()
-    const w = apri(store, { spostaAction: vi.fn() })
+    const w = apri(store, { spostaAction: vi.fn(), azioniSposta: AZIONI })
     await flushPromises()
     expect(voce(w, 11, 'sposta_su').attributes('disabled')).toBeDefined()
+    expect(voce(w, 11, 'sposta_su').attributes('title')).toBe('GIA_IN_CIMA')
     expect(voce(w, 11, 'sposta_giu').attributes('disabled')).toBeUndefined()
+    expect(voce(w, 12, 'sposta_su').attributes('disabled')).toBeUndefined()
+    expect(voce(w, 12, 'sposta_giu').attributes('disabled')).toBeUndefined()
     expect(voce(w, 13, 'sposta_su').attributes('disabled')).toBeUndefined()
     expect(voce(w, 13, 'sposta_giu').attributes('disabled')).toBeDefined()
+    expect(voce(w, 13, 'sposta_giu').attributes('title')).toBe('GIA_IN_FONDO')
   })
 
-  it('3) con la ricerca il totale non e\' il documento: «giu\'» resta acceso', async () => {
+  it('3) senza `azioniSposta` le frecce restano spente (fail-closed)', async () => {
     const { store } = creaStore()
     const w = apri(store, { spostaAction: vi.fn() })
     await flushPromises()
-    await w.find('input').setValue('vite')
-    await flushPromises()
-    expect(voce(w, 13, 'sposta_giu').attributes('disabled')).toBeUndefined()
+    for (const id of [11, 12, 13]) {
+      expect(voce(w, id, 'sposta_su').attributes('disabled')).toBeDefined()
+      expect(voce(w, id, 'sposta_giu').attributes('disabled')).toBeDefined()
+    }
   })
 
   it('4) righe non modificabili, o senza `spostaAction`: le voci non ci sono', async () => {
     const { store } = creaStore()
-    const ferma = apri(store, { spostaAction: vi.fn(), isModificabile: false })
+    const ferma = apri(store, { spostaAction: vi.fn(), azioniSposta: AZIONI, isModificabile: false })
     await flushPromises()
     expect(ferma.find('.voce-sposta_su').exists()).toBe(false)
     expect(ferma.find('.voce-sposta_giu').exists()).toBe(false)
@@ -155,11 +182,11 @@ describe('RigheMasterDetailTable — spostare una riga', () => {
 
   it('5) uno spostamento rifiutato rilegge comunque e non emette `changed`', async () => {
     const { store, fetchPage } = creaStore()
-    const errore = Object.assign(new Error('fuori'), {
-      response: { status: 400, data: { code: 'E_RIGA_POSIZIONE_FUORI_DOCUMENTO', message: 'fuori' } },
+    const errore = Object.assign(new Error('al bordo'), {
+      response: { status: 409, data: { code: 'E_RIGA_SPOSTAMENTO_AL_BORDO', message: 'al bordo' } },
     })
     const sposta = vi.fn(async () => { throw errore })
-    const w = apri(store, { spostaAction: sposta })
+    const w = apri(store, { spostaAction: sposta, azioniSposta: AZIONI })
     await flushPromises()
     const letture = fetchPage.mock.calls.length
 

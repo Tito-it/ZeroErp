@@ -16,7 +16,7 @@ Design-of-record:
 
 | Documento | Base path | Lista a catalogo | Sorgente | Ordine del documento |
 |---|---|---|---|---|
-| Preventivo | `/api/v1/vendite/preventivi/<id>/righe/lista/` | `vendite.preventivo_righe` | `vw_preventivi_righe_dettaglio` | `riga_nr` (fino al 2026-12-08 `ordine`, colonna ritirata) |
+| Preventivo | `/api/v1/vendite/preventivi/<id>/righe/lista/` | `vendite.preventivo_righe` | `vw_preventivi_righe_dettaglio` | `sezione_documento, riga_nr` (dal 2026-12-09, `20261208-76`: gli oneri dopo gli articoli; prima `riga_nr`) |
 | Ordine | `/api/v1/vendite/ordini/<id>/righe/lista/` | `vendite.ordine_righe` | `vw_ordini_righe_dettaglio` | `sezione_documento, riga_nr` |
 | DDT | `/api/v1/vendite/ddt/<id>/righe/lista/` | `vendite.ddt_righe` | `vw_ddt_righe_dettaglio` | `sezione_documento, riga_nr` |
 | Reso | `/api/v1/vendite/resi/<id>/righe/lista/` | `vendite.reso_righe` | `vw_resi_righe_dettaglio` | `riga_nr` |
@@ -116,8 +116,13 @@ ed export dal factory, permesso `("vendite", "offerta_commerciale")`.
 
 ## Spostare una riga (2026-12-09)
 
-Sui quattro documenti con una tabella di righe la riga si sposta con un verbo
-solo, che chiama `vendite.fn_documento_riga_sposta(documento, riga, posizione)`:
+Sui quattro documenti con una tabella di righe la riga si sposta di un posto,
+su o giù, con un verbo solo, che chiama
+`vendite.fn_documento_riga_scambia(documento, riga, direzione)`: la riga si
+scambia con la **vicina della sua sezione** (gli articoli, poi gli oneri), e la
+vicina la sceglie il database. Dal 2026-12-09 sera (D-SP-1 (a)); prima il corpo
+portava la posizione e il verbo era `vendite.fn_documento_riga_sposta`, in
+ritiro.
 
 | Documento | Metodo / Path |
 |---|---|
@@ -126,26 +131,30 @@ solo, che chiama `vendite.fn_documento_riga_sposta(documento, riga, posizione)`:
 | DDT | `POST /api/v1/vendite/ddt/<id>/righe/<riga_id>/posizione/` |
 | Reso | `POST /api/v1/vendite/resi/<id>/righe/<riga_id>/posizione/` |
 
-- **Corpo**: `{"posizione": <intero ≥ 1>}`, e nient'altro. La posizione è il
-  `riga_nr` che la riga deve prendere: le righe in mezzo scalano di uno. Una
-  chiave in più, una posizione mancante, non intera, minore di 1 o fuori
-  dall'intero del database sono un **400** del codice di validazione del
-  documento (`E_PREV_VALIDAZIONE`, `E_ORD_VALIDAZIONE`, `E_DDT_VALIDAZIONE`,
-  `E_RESO_VALIDAZIONE`), con `field: posizione`;
-- **Risposta**: `{"data": {"riga_id", "posizione"}}`, dove `posizione` è quella
-  **finale** restituita dal database. I buchi della numerazione restano: la
-  funzione non rinumera il documento;
+- **Corpo**: `{"direzione": "SU" | "GIU"}`, e nient'altro (maiuscole e spazi
+  si normalizzano). Una chiave in più (anche la vecchia `posizione`), una
+  direzione mancante o fuori elenco sono un **400** del codice di validazione
+  del documento (`E_PREV_VALIDAZIONE`, `E_ORD_VALIDAZIONE`,
+  `E_DDT_VALIDAZIONE`, `E_RESO_VALIDAZIONE`), con `field: direzione`;
+- **Risposta**: `{"data": {"riga_id", "posizione"}}`, dove `posizione` è il
+  `riga_nr` **finale** della riga, restituito dal database. Si scambiano i due
+  numeri: le altre righe non si muovono e i buchi della numerazione restano;
 - **Header** `Idempotency-Key` come ogni `POST` (`handle_post_json`);
 - **Errori**: documento inesistente o fuori perimetro → 404 del documento; riga
   di un altro documento → 404 (`E_PREV_RIGA_NOT_FOUND` sul preventivo; sugli
   altri tre il codice del documento, `E_ORD_NOT_FOUND`, `E_DDT_NOT_FOUND`,
   `E_RESO_NOT_FOUND`, come in ogni scrittura di riga);
-  posizione oltre l'ultimo `riga_nr` → 400 `E_RIGA_POSIZIONE_FUORI_DOCUMENTO`;
-  documento non più in bozza → 409 `E_RIGA_DOC_NON_BOZZA`. La colonna `riga_nr`
-  non si scrive direttamente (`E_RIGA_POSIZIONE_SOLO_DAL_DATABASE`): si sposta
-  la riga.
+  prima riga della sezione verso l'alto, o ultima verso il basso → 409
+  `E_RIGA_SPOSTAMENTO_AL_BORDO` (a video la freccia è già spenta: arriva quando
+  il documento è cambiato fra la lettura e il gesto); documento non più in
+  bozza → 409 `E_RIGA_DOC_NON_BOZZA`. La colonna `riga_nr` non si scrive
+  direttamente (`E_RIGA_POSIZIONE_SOLO_DAL_DATABASE`): si sposta la riga.
+- **Le frecce a video**: accese o spente dalle colonne `sale_blocco_reason(_key)`
+  e `scende_blocco_reason(_key)` della vista di dettaglio (arrivano nella
+  lista delle righe), che il registro `config.azioni_riga` nomina per i codici
+  `SALI_RIGA_*` / `SCENDI_RIGA_*`.
 
-Backend: `RigheDocumentoRepositoryMixin.sposta_riga` (la sorgente nel
+Backend: `RigheDocumentoRepositoryMixin.scambia_riga` (la sorgente nel
 `_righe_sorgente` del repository), il service condiviso
 `apps/vendite/services/_riga_posizione.py` richiamato da `sposta_riga` dei
 quattro service dopo i controlli «la testata, poi la riga del documento», e le

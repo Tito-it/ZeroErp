@@ -206,9 +206,12 @@ class PreventiviRepository(
     #    pricing §6.1).
     _righe_fk_documento = "preventivo_id"
     _righe_sorgente = SORGENTE_PREVENTIVO
-    # ⭐ `riga_nr` dal 2026-12-08 (changeSet 20261208-08): la colonna `ordine`
-    #    e' ritirata, e il numero lo assegna il DB (coda della testata).
-    _righe_ordine_documento = "riga_nr"
+    # Gli oneri dopo gli articoli, come ordine, bolla e fattura: la sezione
+    # (1 articoli, 2 oneri) e' del DB (20261208-76, sede unica
+    # `script.fn_riga_sezione_documento`), poi la posizione della riga, che
+    # assegna il DB (`riga_nr`, 20261208-08).
+    _righe_ordine_documento = "sezione_documento"
+    _righe_ordine_documento_extra = ("riga_nr",)
     _righe_ordinamento = _ORDER_COLS_RIGHE
     _righe_ricerca = _RICERCA_RIGHE
     # Le date di consegna in blocco (BB `scrivi_data_consegna`): la sola

@@ -11,6 +11,7 @@ import { useI18n } from 'vue-i18n'
 import Tag from 'primevue/tag'
 
 import { unisciFotografie } from '../../../core/composables/useDrawerFormPreserve'
+import { AZIONE_RIGA_SPOSTA } from '../../constants'
 import RigheMasterDetailTable from '../../../core/components/RigheMasterDetailTable.vue'
 import { useActionPermission } from '../../../core/composables/useActionPermission'
 import { MANAGE_ICONS } from '../../../core/constants'
@@ -123,7 +124,8 @@ function azioniRiga(riga) {
     :emittente-fiscale-id="emittenteFiscaleId"
     :export-fn="exportRigheLista"
     :delete-action="(id, rigaId) => store.eliminaRiga(id, rigaId)"
-    :sposta-action="(id, rigaId, posizione) => store.spostaRiga(id, rigaId, posizione)"
+    :sposta-action="(id, rigaId, direzione) => store.spostaRiga(id, rigaId, direzione)"
+    :azioni-sposta="AZIONE_RIGA_SPOSTA.RESO"
     :is-modificabile="isModificabile"
     :extra-row-actions="azioniRiga"
     title-key="vendite.resi.section_righe"

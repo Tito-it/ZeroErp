@@ -14,7 +14,7 @@ import { usePreventivoRigheStore } from '../stores/preventivoRighe'
 import { exportRigheLista } from '../api/preventiviApi'
 import CellaConfigurabile from '../../../core/components/CellaConfigurabile.vue'
 import { coerceJsonbToObject } from '../../../core/utils/meta'
-import { STATO_APPROVAZIONE } from '../../constants'
+import { AZIONE_RIGA_SPOSTA, STATO_APPROVAZIONE } from '../../constants'
 import { unisciFotografie } from '../../../core/composables/useDrawerFormPreserve'
 import RigheMasterDetailTable from '../../../core/components/RigheMasterDetailTable.vue'
 import PreventiviRigaForm from './PreventiviRigaForm.vue'
@@ -100,7 +100,8 @@ defineExpose({
     :emittente-fiscale-id="emittenteFiscaleId"
     :export-fn="exportRigheLista"
     :delete-action="(id, rigaId) => store.eliminaRiga(id, rigaId)"
-    :sposta-action="(id, rigaId, posizione) => store.spostaRiga(id, rigaId, posizione)"
+    :sposta-action="(id, rigaId, direzione) => store.spostaRiga(id, rigaId, direzione)"
+    :azioni-sposta="AZIONE_RIGA_SPOSTA.PREVENTIVO"
     :is-modificabile="isModificabile"
     :delete-disabled="deleteDisabled"
     title-key="vendite.preventivi.section_righe"

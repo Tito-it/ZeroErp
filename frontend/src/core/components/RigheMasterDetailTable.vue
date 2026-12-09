@@ -42,7 +42,8 @@
 //     :parent-id="ordineId" :emittente-fiscale-id="emittenteId"
 //     :export-fn="exportRigheLista"
 //     :delete-action="(id, rigaId) => store.eliminaRiga(id, rigaId)"
-//     :sposta-action="(id, rigaId, posizione) => store.spostaRiga(id, rigaId, posizione)"
+//     :sposta-action="(id, rigaId, direzione) => store.spostaRiga(id, rigaId, direzione)"
+//     :azioni-sposta="AZIONE_RIGA_SPOSTA.ORDINE"
 //     :is-modificabile="isModificabile" title-key="..." new-tooltip-key="..."
 //     confirm-delete-key="..." deleted-message-key="..."
 //     new-label-key="..." edit-label-key="..."
@@ -57,6 +58,7 @@ import { useI18n } from 'vue-i18n'
 import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
 import { useApiHandler } from '../composables/useApiHandler'
+import { useAzioneRiga } from '../composables/useAzioneRiga'
 import { useConfirmAction } from '../composables/useConfirmAction'
 import { useDrawerTabLista } from '../composables/useDrawerTabLista'
 import { useFormInline } from '../composables/useFormInline'
@@ -87,10 +89,16 @@ const props = defineProps({
   exportFn: { type: Function, required: true },
   // (parentId, rigaId) => Promise — store.eliminaRiga.
   deleteAction: { type: Function, required: true },
-  // (parentId, rigaId, posizione) => Promise — store.spostaRiga: le voci
-  // «Sposta su» / «Sposta giu'» (§7 riga 2 di brief-db-righe-documento-
-  // posizione-descrizione-note). Senza, le voci non ci sono.
+  // (parentId, rigaId, direzione) => Promise — store.spostaRiga, `direzione`
+  // 'SU' o 'GIU': le voci «Sposta su» / «Sposta giu'» (§7 riga 2 e §14.4 di
+  // brief-db-righe-documento-posizione-descrizione-note). Senza, le voci non
+  // ci sono.
   spostaAction: { type: Function, default: null },
+  // `{ su, giu }`: i codici delle due frecce nel registro delle azioni di riga
+  // (`AZIONE_RIGA_SPOSTA.<DOCUMENTO>`). Obbligatorio con `spostaAction`: senza,
+  // le frecce restano spente (fail-closed di `useAzioneRiga`). Si legge una
+  // volta, al setup: il documento della tabella non cambia.
+  azioniSposta: { type: Object, default: null },
   isModificabile: { type: Boolean, default: true },
   titleKey: { type: String, required: true },
   newTooltipKey: { type: String, required: true },
@@ -208,31 +216,30 @@ function onDeleteRiga(riga) {
   })
 }
 
-// ⭐ SPOSTARE UNA RIGA (2026-12-09, §7 riga 2 di brief-db-righe-documento-
-//    posizione-descrizione-note). La riga prende il posto della vicina NEL
-//    DOCUMENTO: `riga_nr` - 1 o + 1. La numerazione e' contigua (una riga nuova
-//    va in coda, una cancellazione rinumera le successive), quindi la vicina e'
-//    quella anche a lista ordinata per un'altra colonna, filtrata o su
-//    un'altra pagina: per questo non si legge la vicina a video.
-//    Il verbo del DB fa il resto (la scalata, la bozza, il fuori documento).
-//    ⚠️ «Giu'» si spegne sull'ultima riga solo a lista NON filtrata: con la
-//    ricerca il totale a video non e' il numero delle righe del documento, e
-//    la voce resta accesa (sull'ultima riga risponde il DB, col suo messaggio).
+// ⭐ SPOSTARE UNA RIGA (§7 riga 2 e §14.4 di brief-db-righe-documento-
+//    posizione-descrizione-note; D-SP-1 (a), 2026-12-09). La voce manda il
+//    VERSO, non una posizione: la riga si scambia con la vicina della sua
+//    sezione (gli articoli, poi gli oneri), e la vicina la sceglie il DB
+//    (`vendite.fn_documento_riga_scambia`). Il frontend non la cerca: a lista
+//    ordinata per un'altra colonna, filtrata o su un'altra pagina ne
+//    vedrebbe un'altra.
+//    ⭐ Accesa o spenta la dice la riga: le colonne `sale_blocco_*` /
+//    `scende_blocco_*` della vista di dettaglio, scritte dalla stessa check
+//    con cui il verbo rifiuta (`E_RIGA_SPOSTAMENTO_AL_BORDO`), lette dal
+//    registro delle azioni di riga (BB `useAzioneRiga`). La voce spenta porta
+//    il motivo. Il «solo in bozza» resta `isModificabile` (la voce non c'e').
 const spostamentoInCorso = ref(false)
+// Il registro si chiede solo dove le frecce ci sono (una tabella senza
+// `spostaAction` non le mostra). `azioniSposta` assente con `spostaAction`
+// presente: le frecce restano spente col motivo del registro, mai accese.
+const conFrecce = Boolean(props.spostaAction)
+const azioneSale = conFrecce ? useAzioneRiga(props.azioniSposta?.su ?? null) : null
+const azioneScende = conFrecce ? useAzioneRiga(props.azioniSposta?.giu ?? null) : null
 
-function posizioneDi(riga) {
-  const nr = Number(riga?.riga_nr)
-  return Number.isInteger(nr) && nr > 0 ? nr : null
-}
-
-function ultimaPosizioneNota() {
-  return (searchText.value || '').trim() ? null : props.store.totalRecords
-}
-
-async function spostaRiga(riga, posizione) {
+async function spostaRiga(riga, direzione) {
   spostamentoInCorso.value = true
   try {
-    const result = await execute(() => props.spostaAction(props.parentId, riga.id, posizione))
+    const result = await execute(() => props.spostaAction(props.parentId, riga.id, direzione))
     await rileggi()
     if (result !== null) emit('changed')
   } finally {
@@ -241,25 +248,25 @@ async function spostaRiga(riga, posizione) {
 }
 
 function azioniSposta(riga) {
-  if (!props.spostaAction) return []
-  const nr = posizioneDi(riga)
-  const ultima = ultimaPosizioneNota()
+  if (!conFrecce) return []
   return [
     {
       key: 'sposta_su',
       label: t('common.riga_sposta_su'),
       icon: MANAGE_ICONS.SPOSTA_SU,
       visible: props.isModificabile,
-      disabled: spostamentoInCorso.value || nr === null || nr <= 1,
-      command: () => spostaRiga(riga, nr - 1),
+      disabled: spostamentoInCorso.value || azioneSale.bloccata(riga),
+      tooltip: azioneSale.motivo(riga),
+      command: () => spostaRiga(riga, 'SU'),
     },
     {
       key: 'sposta_giu',
       label: t('common.riga_sposta_giu'),
       icon: MANAGE_ICONS.SPOSTA_GIU,
       visible: props.isModificabile,
-      disabled: spostamentoInCorso.value || nr === null || (ultima !== null && nr >= ultima),
-      command: () => spostaRiga(riga, nr + 1),
+      disabled: spostamentoInCorso.value || azioneScende.bloccata(riga),
+      tooltip: azioneScende.motivo(riga),
+      command: () => spostaRiga(riga, 'GIU'),
     },
   ]
 }

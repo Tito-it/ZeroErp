@@ -173,10 +173,10 @@ export const useResiStore = storeDellaScheda('vendite-resi', (id) => defineStore
     return res.data.data
   }
 
-  // Scopo: Sposta la riga alla posizione data (§7 riga 2 di
+  // Scopo: Sposta la riga di un posto, SU o GIU (§7 riga 2 e §14.4 di
   //        brief-db-righe-documento-posizione-descrizione-note).
-  async function spostaRiga(resoId, rigaId, posizione) {
-    const res = await postSpostaRiga(resoId, rigaId, posizione)
+  async function spostaRiga(resoId, rigaId, direzione) {
+    const res = await postSpostaRiga(resoId, rigaId, direzione)
     emitDataChanged(TAB_ENTITIES.RESO, resoId)
     return res.data.data
   }
