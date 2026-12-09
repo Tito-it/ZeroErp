@@ -1,6 +1,6 @@
 # Guida Tecnica – API Commesse (DB layer)
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 9 dicembre 2026
 >
 > Destinatari: sviluppatori backend e database di Zero ERP
 >
@@ -13,6 +13,7 @@
 > * [vendite.stati_commessa](/dbzero/vendite/tabelle/stati_commessa)
 > * [vendite.commesse_attivita](/dbzero/vendite/tabelle/commesse_attivita)
 > * [vendite.commesse_sorgenti](/dbzero/vendite/tabelle/commesse_sorgenti)
+> * [vendite.fn_riga_documento_dell_attivita](/dbzero/vendite/funzioni/fn_riga_documento_dell_attivita) — la riga di documento che un'attività è: da lì descrizione e note, non per il pezzo di un kit
 > * [API stato commessa](/backend/vendite/manual/api_commessa_stato) — `GET/POST …/stato/`, `GET …/legami/` e `PATCH /commesse/<id>/`
 > * [API lookup risorse umane](/backend/anagrafiche/manual/api_risorse_umane_lookup) — il picker del responsabile
 > * [BoMComponentExpander (catalogo BB backend)](/dev/backend/catalogo-building-block-backend) — espansione compositi nella pipeline push
@@ -379,6 +380,16 @@ SELECT vendite.fn_get_or_create_commessa(
 
 **Guard**: la commessa deve avere `stati_commessa.modificabile = true`.
 
+**La descrizione** della riga di commessa la prende la madre, non chi chiama: è la
+descrizione della riga di documento che l'attività **è**: `p_sorgente_riga`, se porta lo
+stesso articolo e se la tabella delle righe di quel tipo di documento ha una descrizione
+(`vendite.fn_riga_documento_dell_attivita`). Il pezzo di un kit cita la riga del kit ma ha
+l'articolo del componente: non è quella riga, e prende il nome del suo articolo; il nome del
+kit la fattura lo porta a parte, nella riga di testa del kit. Per una rettifica, quella della
+riga di fattura che corregge (`p_fattura_riga_rettificata_id`); altrimenti, e per i consumi,
+quella dell'articolo. Si ferma al push: se la riga di documento cambia
+dopo, la riga di commessa tiene la sua finché la stessa riga non torna dalla madre.
+
 ```sql
 SELECT vendite.fn_upsert_commessa_attivita(
   p_commessa_id => 12345,
@@ -535,6 +546,12 @@ FROM vendite.fn_list_commesse_emittibili(
 * Idempotenza sulla riga di commessa: una riga produce al più un'AF
 * Blocco se riga AF già fatturata
 * Aggiorna `stato_emissione = EMESSA` sulle righe processate
+* L'AF porta la **descrizione** della riga di commessa e le **note di riga** della riga di
+  documento che la riga di commessa è, col loro flag di stampa. Le note si fermano
+  qui: una riemissione le riscrive come la riga di documento le ha in quel momento. Una
+  riga senza riga di documento (consumi, oneri, rettifiche) non ne ha, e nemmeno il pezzo
+  di un kit: le note della riga del kit restano sul documento. Dall'AF, le note
+  passano alla riga di fattura quando l'AF ci si lega ([Fatturazione](/guide/fatturazione))
 
 ```sql
 SELECT *

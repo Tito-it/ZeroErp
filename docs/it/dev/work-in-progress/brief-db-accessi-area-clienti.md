@@ -1,12 +1,12 @@
 # Brief DB — Gli accessi e l'area clienti: la porta dell'azienda, l'iscrizione da sé, la veste cliente unica
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-08
+## ⏭️ Chi riparte — aggiornato al 2026-12-09
 
-**Riparte: Tid su Q-RF-1 (il BB del soggetto da verificare è `SECURITY DEFINER` e spegne la catena
-`security_invoker` del cruscotto: la proposta è un nucleo INVOKER; §5.15.16, «R-F-2 e R-F-1, la costruzione»), poi la
-sessione DB lo costruisce, poi `/verifica-db` di R-F-2 e R-F-1 in una sessione nuova e l'apply di Tid.** In parallelo
-la sessione DB può prendere R-A-1 … R-A-3 e R-B6-2, che non dipendono da Q-RF-1. R-A-4 prima si riproduce in un pgTAP:
-l'analisi critica del 2026-12-08 ne smentisce la diagnosi (§5.15.16, «L'analisi critica di ciò che resta»).
+**Riparte: Tid, l'`EXPLAIN` del cruscotto come app; il team BE/FE con la riga 2.** Il nucleo INVOKER (`20261208-51`, `-52`) è verificato, applicato su dbdev il 2026-12-09, pgTAP verdi, doc rigenerata, committato lo stesso giorno (§5.15.16, «Il nucleo INVOKER, la costruzione»). ⚠️
+Fino al 2026-12-09 qui c'era «Riparte: Tid, il commit del nucleo INVOKER; l'`EXPLAIN` del cruscotto come app», «Riparte: Tid, l'apply del nucleo INVOKER», e prima «Riparte: `/verifica-db` in una
+sessione nuova del nucleo INVOKER». Poi la sessione DB prende R-A-1, R-A-3 e R-B6-2 (Q-B6-2-a ✅ (a)); R-A-2 aspetta Q-A2-a dal BE/FE.
+Q-CH-1 ✅: tutto resta in questo brief, 8-bis, punto 26 e ritiri compresi. R-A-4 prima si riproduce in
+un pgTAP: l'analisi critica del 2026-12-08 ne smentisce la diagnosi (§5.15.16, «L'analisi critica di ciò che resta»).
 
 Il 2026-12-08 il lavoro chiuso (§5.6, §5.7, §5.15.1-§5.15.15, le parti chiuse del §5.15.16, §5.15.18 tranne R-B6-2,
 §5.15.19, «Giri successivi») è passato nell'archivio
@@ -16,26 +16,33 @@ Qui resta solo ciò che serve per chiudere.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
-| 1 | Tid, poi sessione DB | **R-F-2 e R-F-1**: Q-RF-1 (il nucleo INVOKER del soggetto da verificare, il BB DEFINER che lo chiama; i numeri da Tid, il nucleo prima delle viste: `-19` è del cantiere delle righe); prima della costruzione, la RLS del nucleo e il rosso di `anagrafiche/test-soggetto-da-verificare-v1`; la costruzione, l'`EXPLAIN` rifatto; `/verifica-db` in una sessione nuova; apply, runner, doc auto-generata, commit | §5.15.16, «R-F-2 e R-F-1, la costruzione» e «L'analisi critica di ciò che resta» | Q-RF-1 |
-| 2 | team BE/FE | Dopo l'apply di R-F-2: il secondo motivo del cruscotto a video, la chiave, il bersaglio del soggetto; poi le tre guide (`cruscotti-fatturazione` §7.5, `fatturazione`, `soggetti-e-ruoli-anagrafici`) | §5.15.16, «Al team BE/FE, dopo l'apply» | 1 |
-| 3 | sessione DB | **R-A-1** (il template `ISCRIZIONE_CONFERMA`), **R-A-2** (la natura giudicata alla domanda), **R-A-3** (il codice della password, solo catalogo), **R-A-4** (prima la riproduzione in un pgTAP: la diagnosi «`fn_registra_iscrizione` lascia i vincoli IMMEDIATE» è smentita dalla prova minima) | §5.15.16, «Le richieste al team DB nate da A» e «L'analisi critica di ciò che resta» | — |
+| 1 | sessione DB, poi Tid | **R-F-2 e R-F-1**: il nucleo INVOKER è scritto e provato (`20261208-51` il nucleo e la porta, `-52` la vista). `/verifica-db` ✅ 2026-12-09 (`-51`, `-52`, i due pgTAP, le pagine: nessun difetto; `-18`, già committato, fuori dal suo perimetro). ✅ 2026-12-09 apply, pgTAP verdi, doc auto-generata, commit. Resta l'`EXPLAIN` come app | §5.15.16, «Il nucleo INVOKER, la costruzione» | — |
+| 2 | team BE/FE | R-F-2 è applicato: il secondo motivo del cruscotto a video, la chiave, il bersaglio del soggetto; poi le tre guide (`cruscotti-fatturazione` §7.5, `fatturazione`, `soggetti-e-ruoli-anagrafici`). Le colonne non cambiano con Q-RF-1 | §5.15.16, «Al team BE/FE, dopo l'apply» | — |
+| 3 | sessione DB | **R-A-1** (il template `ISCRIZIONE_CONFERMA`; la variabile `scadenza`, Q-RA1-1 al BE), **R-A-2** (la natura giudicata alla domanda; prima Q-A2-a), **R-A-3** (il codice della password, solo catalogo), **R-A-4** (prima la riproduzione in un pgTAP, coi due casi della seconda analisi critica: la diagnosi «`fn_registra_iscrizione` lascia i vincoli IMMEDIATE» è smentita dalla prova minima) | §5.15.16, «Le richieste al team DB nate da A», «L'analisi critica di ciò che resta» e «La seconda analisi critica» | Q-A2-a per R-A-2 |
 | 4 | team BE/FE | La parte A (le pagine anonime dell'iscrizione): il commit; la prova a mano dalla porta vera (la pagina, l'email, il link, la conferma) | §5.15.16, A e «L'analisi BE/FE di A1-A5» | 3 (R-A-1, per l'email) |
-| 5 | sessione DB, poi team BE/FE | **R-B6-2**: la regola «questa domanda la può decidere chi agisce» (livello, azienda di lavoro, stato; primo motivo) in una check, che chiamano anche `fn_approva_iscrizione` e `fn_rifiuta_iscrizione` al posto del loro confronto; il BE ne compone `can_decidere_*` nella coda e nel dettaglio | §5.15.18 | — |
+| 5 | sessione DB, poi team BE/FE | **R-B6-2**: la regola «questa domanda la può decidere chi agisce» (livello, azienda di lavoro, stato; primo motivo) in una check; i verbi le chiedono livello e azienda, lo stato resta sotto il lucchetto della madre (Q-B6-2-a ✅ (a)); il BE ne compone `can_decidere_*` nella coda e nel dettaglio | §5.15.18 | — |
 | 6 | sessione DB, poi team BE/FE | **8-bis**: il calcolo del codice fiscale nel DB (il carattere di controllo, il calcolo intero, i pgTAP); poi il BE ritira `genera_cf_it` | §5.15.17 | — |
 | 7 | Tid, poi sessione DB e team BE/FE | **Il punto 26**: il verbo del reset della password e la chiusura del DML dell'app su `config.token_monouso`; nello stesso giro la RLS del token e il `DELETE` della riga 93 del registro del debito | §5.15.16, punto 26 | la decisione di Tid sul verbo |
-| 8 | team BE/FE, poi sessione DB | **I ritiri**: la firma vecchia di `fn_invita_veste`, il ponte del JSON del token, l'`EXECUTE` dell'app su `fn_accendi_veste`; poi `activate-shop`, lo stub `shop/register/check-email/` e la chiusura dell'`INSERT` dell'app sulle vesti | §5.15.16, G; archivio §5.3.6, §5.15.15 | il passaggio del BE e il via di Tid |
+| 8 | team BE/FE, poi sessione DB | **I ritiri**: la firma vecchia di `fn_invita_veste`, il ponte del JSON del token, l'`EXECUTE` dell'app su `fn_accendi_veste`; poi `activate-shop`, lo stub `shop/register/check-email/` e la chiusura dell'`INSERT` dell'app sulle vesti; i template email delle porte ritirate, dopo il censimento Q-RT-1 | §5.15.16, G; archivio §5.3.6, §5.15.15 | il passaggio del BE, Q-RT-1 e il via di Tid |
 | 9 | sessione DB | La chiusura: la suite pgTAP intera una volta, i debiti residui in un brief nuovo, l'archiviazione in `work-done/` | — | 1 … 8 |
 
-**Decisioni aperte di Tid:** Q-RF-1 (§5.15.16, R-F-2); il verbo del reset della password (punto 26); se coprire i
+**Decisioni aperte di Tid:** il verbo del reset della password (punto 26); se coprire i
 clienti della veste per azienda in «Altri accessi» (un progressivo in più, `dbops.fn_pgtap_crea_cliente` col quarto
 parametro: archivio §5.13, «Il G6», in fondo). D-M6 aspetta il cantiere del negozio
 ([analisi-modello-area-clienti](analisi-modello-area-clienti.md) §7): non blocca la chiusura, resta un residuo.
-**Q-CH-1** (analisi critica del 2026-12-08): la chiusura (passo 9) aspetta anche l'8-bis (il codice fiscale, tema dei
-soggetti), il punto 26 (una decisione) e i ritiri (il passaggio del BE, senza data). Escono dal brief come residui o
-in un brief loro, e il brief chiude su R-F-2, R-A e R-B6-2? Oppure restano qui?
-**Da committare:** R-F-2 e R-F-1 (`20261208-18`, `vendite/test-vw-dash-competenza-gruppi-soggetto-da-verificare-v1`,
-le pagine manuali di `fn_check_fattura_emettibile` e `vw_dash_competenza_gruppi`), dopo Q-RF-1, `/verifica-db` e
-l'apply; questo brief e l'archivio, col terzo spostamento. Lato BE/FE la parte A non è committata.
+**Decise da Tid il 2026-12-08 sera:** Q-RF-1 sì (il nucleo INVOKER, la porta DEFINER); Q-B6-2-a (a) (i verbi
+chiedono alla check livello e azienda, lo stato resta alla madre sotto il lucchetto); Q-CH-1: l'8-bis, il punto 26 e
+i ritiri **restano in questo brief e si fanno qui**, e la chiusura (passo 9) li aspetta. La proposta di farli uscire
+è scartata.
+**Domande al team BE/FE:** **Q-A2-a** (al team BE/FE, poi Tid se è una seconda regola; §5.15.16, R-A-2): le nature che il modulo propone e quelle
+che il DB accetta sono la stessa regola? **Proposta:** il BB di R-A-2 è la sede unica, e il modulo lo legge.
+**Q-RT-1** (al team BE/FE; §5.15.16, G): chi compone ancora `INVITO_SHOP`, `INVITO_SHOP_CROSS`, `INVITO_PORTALE`,
+`INVITO_PORTALE_CROSS`. **Q-RA1-1** (al team BE/FE; R-A-1): la variabile `scadenza` nel template dell'iscrizione.
+**Da committare:** il nucleo INVOKER (`20261208-51`, `-52`, i due pgTAP, le due pagine manuali, questo brief), dopo `/verifica-db` e l'apply. ⚠️ (analisi critica, 2026-12-08 sera) R-F-2 e R-F-1 **non aspettano più**
+l'apply né il commit: `20261208-18` è applicato su dbdev (`databasechangelog`, 2026-12-08), ed è committato con il
+pgTAP, le pagine manuali, la doc auto-generata, questo brief e l'archivio in `09d427daf`, mergiato in `Tito-dev`
+(PR #397). Quindi `-18` non si rinumera più, e il rosso di `rls/test-rls-viste-security-invoker` 2 è sul vivo: la
+correzione di Q-RF-1 è un changeSet nuovo dopo `-18`. Lato BE/FE la parte A non è committata.
 
 ---
 
@@ -49,20 +56,29 @@ Il piano dei giri e dei lotti chiusi, tutto spuntato, è nell'archivio (com'era 
     R-F-1 e la pagina della vista — 2026-12-08
   - [x] Q-RF-0 (a) (Tid): il conto di fatturazione letto dalla vista base, non ricalcolato; il gruppo fatturato su due
     conti su due righe; costruito e provato (10/10, il mutante rosso) — 2026-12-08
-  - [ ] Q-RF-1 (Tid): il nucleo INVOKER del soggetto da verificare (`rls/test-rls-viste-security-invoker` 2 rosso)
-  - [ ] Il nucleo e i numeri (`-18` il nucleo, `-19` le viste); la prova coi vicini, il presidio RLS verde.
+  - [x] Q-RF-1 (Tid): il nucleo INVOKER del soggetto da verificare (`rls/test-rls-viste-security-invoker` 2 rosso),
+    sì — 2026-12-08
+  - [x] Il nucleo e i numeri: `20261208-51` (il nucleo e la porta), `-52` (la vista); la prova coi vicini, il
+    presidio RLS verde con l'estratto — 2026-12-09. Il testo qui sotto è della stesura del 2026-12-08:
     ⚠️ `/verifica-db` del 2026-12-08: `-19` è ormai del giro 2 delle righe del documento (il guard `pending`); le
     viste vogliono un altro numero da Tid. Lo stesso giorno `id` e `logicalFilePath` di `-18` allineati al nome del
     file (`…-conto-fatturazione-e-soggetto-da-verificare`), e la testata alla scelta Q-RF-0 (a).
     Il nucleo deve venire prima delle viste nell'ordine dei numeri: o il file di `-18` si rinumera dopo il nucleo, o
-    nucleo e viste prendono due numeri nuovi (`prossimo_changeset.py`, alle 2026-12-08: libero dal `-33`)
-  - [ ] Prima della costruzione: il nucleo INVOKER vede ciò che vede il cancello, per le righe che l'operatore vede
+    nucleo e viste prendono due numeri nuovi (`prossimo_changeset.py`, alle 2026-12-08: libero dal `-33`).
+    ⚠️ (2026-12-08 sera) `-18` è applicato e mergiato in `Tito-dev`: la prima strada è chiusa. Nucleo e viste
+    prendono numeri nuovi dopo `-18`
+  - [x] Prima della costruzione: il nucleo INVOKER vede ciò che vede il cancello, per le righe che l'operatore vede
     (le policy di `billing_account`, `soggetti_ruoli` e `soggetti` contro quelle della vista base), oppure un pgTAP come
     `zeroerp_app` con un operatore di perimetro ristretto; `anagrafiche/test-soggetto-da-verificare-v1` 3 verde o
-    spiegato col runner
-  - [ ] Dopo la costruzione: l'`EXPLAIN` come app rifatto (la misura del 2026-12-08 è della chiamata DEFINER)
-  - [ ] `/verifica-db` in una sessione nuova
-  - [ ] Apply (Tid), pgTAP col runner, doc auto-generata, commit
+    spiegato col runner — 2026-12-09: lo vede, escluso sul modello dai guard dell'azienda (§«Il nucleo INVOKER, la
+    costruzione», «Il perimetro, sul modello»); «3» erano i tre rossi del runner owner, già dichiarati nel file, non il
+    test 3
+  - [ ] Dopo l'apply: l'`EXPLAIN` come app rifatto (la misura del 2026-12-08 è della chiamata DEFINER; la sessione DB
+    non ha le credenziali dell'app su dbdev)
+  - [x] `/verifica-db` in una sessione nuova: `-51`, `-52`, i due pgTAP e le pagine, nessun difetto; prova con
+    l'estratto del lotto C delle righe davanti, stessi esiti — 2026-12-09
+  - [x] Apply (Tid), pgTAP verdi, doc rigenerata, commit — 2026-12-09
+  - [ ] L'`EXPLAIN` del cruscotto come app (Tid)
   - [ ] Il BE/FE: il secondo motivo a video, la chiave, il bersaglio; le tre guide
 - **Le richieste nate dalla parte A** (§5.15.16)
   - [ ] R-A-1, R-A-2, R-A-3 (sessione DB)
@@ -80,12 +96,17 @@ Il piano dei giri e dei lotti chiusi, tutto spuntato, è nell'archivio (com'era 
   - [ ] Il passaggio del BE e il via di Tid
   - [ ] La firma vecchia di `fn_invita_veste`, il ponte del JSON del token, l'`EXECUTE` su `fn_accendi_veste`;
     `activate-shop`, `check-email`, l'`INSERT` dell'app sulle vesti
+- **La seconda analisi critica** (2026-12-08 sera; §5.15.16, «La seconda analisi critica»)
+  - [x] `-18` trovato applicato e mergiato; testata e piano allineati; Q-B6-2-a, Q-A2-a, Q-RT-1, Q-RA1-1 scritte con
+    le proposte — 2026-12-08
+  - [x] Q-B6-2-a (Tid): (a) — 2026-12-08
+  - [ ] Q-A2-a e Q-RT-1, Q-RA1-1 (team BE/FE)
 - **La chiusura**
-  - [ ] Q-CH-1 (Tid): che cosa aspetta la chiusura
+  - [x] Q-CH-1 (Tid): l'8-bis, il punto 26 e i ritiri restano qui, e la chiusura li aspetta — 2026-12-08
   - [ ] La suite pgTAP intera; i debiti residui in un brief nuovo (fra questi i builder senza soggetto estero);
     l'archiviazione
 
-> **Chi scrive:** sessione DB (`dev/db-tid`), 2026-11-25; riorganizzato il 2026-12-03, il 2026-12-06 e il 2026-12-08 (il lavoro chiuso nell'archivio); analisi critica di ciò che resta il 2026-12-08. **A chi:** Tid; il team BE/FE
+> **Chi scrive:** sessione DB (`dev/db-tid`), 2026-11-25; riorganizzato il 2026-12-03, il 2026-12-06 e il 2026-12-08 (il lavoro chiuso nell'archivio); analisi critica di ciò che resta il 2026-12-08, la seconda la sera dello stesso giorno. **A chi:** Tid; il team BE/FE
 > per le richieste dei giri.
 > **Origine:** T9 di [brief-db-revisione-anagrafiche](../work-done/2026/brief-db-revisione-anagrafiche.md) §17.1 e R-4 di
 > [brief-be-accessi-credenziale-e-vesti](../work-done/2026/brief-be-accessi-credenziale-e-vesti.md); il modello dei
@@ -255,6 +276,10 @@ corpo della password delle conferme è `corpoPassword` (`core/api/attivazioneVes
 - **R-A-1** (prerequisito dell'email): il template `ISCRIZIONE_CONFERMA` in `config.email_template`, variabili
   `azienda` e `link`. Il BE lo chiama già: finché manca, la domanda risponde come sempre e l'email non parte
   (`iscrizione.email_non_spedita` nel log).
+  La riga nasce nel CSV di `config.email_template` (riga mista del seed di primo impianto: il software scrive
+  codice e variabili, l'installazione adatta i testi), con l'id esplicito letto contro il massimo su scratch e dbdev.
+  **Q-RA1-1** (al team BE/FE, 2026-12-08 sera): la variabile `scadenza` accanto ad `azienda` e `link`? **Proposta:**
+  sì, il verbo la rende già.
 - **R-A-2** (Q-BE-A-2 (a)): `fn_registra_iscrizione` prova la nascita del **soggetto**, non del **ruolo
   cliente**: una natura fuori da `config.tipi_ruoli_nature_ammesse` per `CL` passa la domanda e si ferma solo
   alla conferma. La si giudica alla domanda, col campo `tipo_soggetto_dettaglio_id`.
@@ -263,6 +288,12 @@ corpo della password delle conferme è `corpoPassword` (`core/api/attivazioneVes
     perché un rifiuto direbbe che il soggetto esiste. Lo stop alla conferma resta il secondo cancello, e resta voluto;
   - la regola «matrice assente = libero» oggi sta in `anagrafiche.trgfn_soggetti_ruoli_guard_natura_ammessa`. Il verbo
     chiama la **stessa** regola, estratta in un BB che anche il trigger chiama (regola del 2), non una seconda copia.
+  - **Q-A2-a** (seconda analisi critica, 2026-12-08 sera): il modulo della porta propone le nature col config-resolver
+    del ruolo `CL` per azienda, il DB le giudica con la matrice globale. Al team BE/FE: da dove legge il resolver, e
+    può proporre una natura fuori dalla matrice, o tacerne una dentro? Se la risposta è «è un filtro dentro la
+    matrice» (un default, una scelta di presentazione), R-A-2 si costruisce com'è. Se è una seconda regola, decide Tid
+    quale vale. **Proposta:** il BB estratto per R-A-2 è la sede unica della regola «questa natura può diventare
+    cliente oggi»; il modulo lo legge per l'elenco che propone, e il resolver dà solo il default.
 - **R-A-3**: un codice per «la password non va» (vuota, diversa dalla conferma, rifiutata dalle regole), col
   campo `password`. Oggi il BE usa `E_ISCRIZIONE_PASSWORD_MANCANTE`, che dice solo il primo caso.
   ⚠️ È **solo catalogo** (codice e messaggio): il DB non vede mai la password in chiaro, quindi i tre casi li giudica
@@ -298,7 +329,9 @@ scratch, e corregge il piano (§0) e la testata.
 - **L'`EXPLAIN` del 2026-12-08 scade con Q-RF-1.** È stato preso con la chiamata DEFINER, che non si incorpora nella
   query della vista (nemmeno una funzione con `SET search_path` si incorpora). Il nucleo cambia il piano: la misura
   si rifà come app dopo la costruzione.
-- **Un rosso preesistente sull'oggetto del cantiere.** `anagrafiche/test-soggetto-da-verificare-v1` 3 è il test del
+- ⚠️ (2026-12-09) **Lettura sbagliata, corretta al §«Il nucleo INVOKER, la costruzione»: «3» è il numero dei rossi
+  (4, 7, 19, dichiarati nel file come rossi del runner owner), non il test 3, che è verde.**
+  **Un rosso preesistente sull'oggetto del cantiere.** `anagrafiche/test-soggetto-da-verificare-v1` 3 è il test del
   BB che R-F-2 tocca (il `COMMENT`) e che Q-RF-1 riscrive (diventa la porta del nucleo). Finché è rosso copre ogni
   regressione del BB: va reso verde o spiegato col runner prima della `/verifica-db`.
 - **I numeri.** Il nucleo viene prima delle viste. `-19` è del cantiere delle righe del documento (lo ha già segnato
@@ -309,7 +342,43 @@ scratch, e corregge il piano (§0) e la testata.
   `dbops.fn_pgtap_crea_soggetto_pf` non costruiscono un soggetto estero. Per questo il caso padre/figlio con due
   soggetti diversi non è provato. Va fra i debiti residui alla chiusura, non si perde con l'archiviazione.
 - **R-A-2, R-A-3, R-B6-2**: le precisioni stanno nelle loro voci.
-- **Q-CH-1**, la chiusura: nella testata, fra le decisioni aperte.
+- **Q-CH-1**, la chiusura: ✅ decisa da Tid il 2026-12-08 sera, tutto resta in questo brief (testata).
+
+**La seconda analisi critica** (sessione DB, 2026-12-08 sera). Rilegge il brief sul catalogo di dbdev e su git.
+- **`-18` è già applicato e mergiato.** `20261208-18` è in `databasechangelog` di dbdev (2026-12-08) ed è committato in
+  `09d427daf`, mergiato in `Tito-dev` (PR #397), col pgTAP, le pagine manuali e la doc auto-generata. Su dbdev
+  `vendite.vw_dash_competenza_gruppi` chiama `anagrafiche.fn_soggetto_da_verificare_del_billing_account`, che è
+  `SECURITY DEFINER`: il rosso di `rls/test-rls-viste-security-invoker` 2 è sul vivo, e in CI. Conseguenze:
+  - `-18` non si rinumera (un changelog pushato non si tocca). Il nucleo INVOKER e il `CREATE OR REPLACE` delle due
+    viste vanno in changeSet nuovi dopo `-18`, col numero letto da `prossimo_changeset.py` subito prima di salvare;
+  - `/verifica-db` copre anche `-18`, già sul vivo;
+  - il passo BE/FE del cruscotto non aspetta più l'apply: le colonne ci sono, e Q-RF-1 non le cambia.
+- **Q-RF-1, che cosa si decide** (✅ sì, Tid, 2026-12-08 sera). Il BB è una join sola: conto, ruolo, soggetto, `da_verificare`. La proposta resta
+  quella scritta: un nucleo `SECURITY INVOKER` `BEGIN ATOMIC` col corpo del BB, che la vista chiama; il BB DEFINER
+  diventa la porta che chiama il nucleo, e per il cancello e lo step non cambia niente (la DEFINER legge come
+  proprietario anche dentro il nucleo). La sola differenza è sul cruscotto: il nucleo legge con la RLS
+  dell'operatore. La costruzione parte dal controllo già scritto (le policy di `billing_account`, `soggetti_ruoli` e
+  `soggetti` contro quelle della vista base). Le alternative scartate: lasciare la vista DEFINER sul cammino (spegne
+  la catena `security_invoker`, il presidio resta rosso); ricopiare la join nella vista (seconda sede della regola).
+- **R-B6-2, lo stato sotto il lucchetto (Q-B6-2-a, ✅ (a), Tid, 2026-12-08 sera).** In `anagrafiche.fn_approva_iscrizione` (catalogo di dbdev,
+  2026-12-08) il verbo controlla livello e azienda; lo stato (`E_ISCRIZIONE_NON_IN_RICHIESTA`) lo giudica la madre
+  `fn_applica_conferma_iscrizione` **sotto il lucchetto della riga**. Una check chiamata prima del lucchetto, messa al
+  posto di quel controllo, riapre la corsa fra due operatori che decidono la stessa domanda. Dettaglio al §5.15.18.
+- **R-A-2, le nature del modulo e quelle del DB (Q-A2-a).** Il DB giudica la natura con la matrice **globale**
+  `config.tipi_ruoli_nature_ammesse` («matrice assente = libero»), letta da un solo oggetto,
+  `anagrafiche.trgfn_soggetti_ruoli_guard_natura_ammessa`. Il modulo della porta del BE propone le nature col
+  config-resolver del ruolo `CL` e la cascata dell'emittente, cioè per azienda. Se i due insiemi possono divergere, il
+  modulo propone una natura che il DB rifiuta, o tace una natura che il DB accetta: due regole. Dettaglio in R-A-2.
+- **R-A-1, la scadenza (Q-RA1-1).** Il verbo rende la scadenza del link; il template può portarla (`scadenza`), così
+  il cliente sa fino a quando il link vale. Le variabili le decide il codice che compone la mail: lo dice il BE.
+- **R-A-4, i due casi del pgTAP.** La correzione della diagnosi regge, ma resta un effetto vero da provare:
+  `SET CONSTRAINTS ALL IMMEDIATE` dentro la prova della nascita fa scattare anche i controlli differiti **già in coda
+  prima del verbo** nella stessa transazione. L'esito della prova può allora dipendere da ciò che chi chiama ha scritto
+  prima (una nascita giudicata impossibile per un vincolo che non è suo). Il pgTAP di riproduzione prova due casi:
+  domanda e poi conferma nella stessa transazione; domanda con un evento differito già in coda.
+- **I ritiri, i template orfani (Q-RT-1).** In `config.email_template` ci sono ancora `INVITO_SHOP`,
+  `INVITO_SHOP_CROSS`, `INVITO_PORTALE` e `INVITO_PORTALE_CROSS`, mentre l'invito allo shop è ritirato dal 2026-12-04
+  e portale e shop non sono più due porte. L'elenco G non li nomina. Dettaglio in G.
 
 **F. Da censire nel BE** — il punto che resta (21-25 e il censimento F sono chiusi, nell'archivio)
 26. **Il reset della password** consuma il token con un `UPDATE` suo: resta così finché Tid non decide il suo
@@ -406,7 +475,8 @@ Scritti e provati sullo scratch; aspettano `/verifica-db`, poi l'apply.
   verificare, che è `SECURITY DEFINER` e legge `billing_account` (RLS), e il presidio tratta una DEFINER sul cammino
   come un anello spento. C'era già nella prima stesura di R-F-2, e il pgTAP non era stato lanciato. **Q-RF-1** a Tid
   (chat, 2026-12-08): la regola in un nucleo `SECURITY INVOKER` `BEGIN ATOMIC`, che la vista chiama; il BB DEFINER
-  dei freni diventa la porta che chiama il nucleo, con lo stesso comportamento di oggi. Aspetta la decisione.
+  dei freni diventa la porta che chiama il nucleo, con lo stesso comportamento di oggi. ✅ **Deciso sì** da Tid il
+  2026-12-08 sera; il changeSet è nuovo, dopo `-18` (§«La seconda analisi critica»).
 - **I vicini con l'estratto**, uguali senza e con: `test-vw-dash-competenza-v1` 23/23, `-gruppi-v1` 8/8,
   `-gruppi-cliente-v1` 8/8, `-gruppi-riferimento-sorgente-v1` 6/6, `test-viste-dash-emittente-v1` 11/11,
   `test-documento-trattenuto-da-lotto-v1` 6/6, `test-registro-documento-previsto-v1` 11/11, `test-motivo-non-fatturata-v1` 20/20, `rls/test-rls-viste-fattura-invarianza` 5/5, `test-annulla-commessa-attivita-v1` 28/28, `test-commessa-pronta-fatturazione-v1` 7/7, `test-fn-list-commessa-attivita-provenienza-v1` 30/30; rossi preesistenti e invariati (la prova gira come proprietario):
@@ -442,11 +512,90 @@ Scritti e provati sullo scratch; aspettano `/verifica-db`, poi l'apply.
   `CASE`, linee-guida-sql §12.3), quindi l'elenco è il `COMMENT` della colonna. Censite i lettori di
   `emissione_blocco_reason` che contano su «trattenuto», oltre ai due noti. Poi le tre guide del punto sopra.
 
+**Il nucleo INVOKER, la costruzione** (sessione DB, 2026-12-09; Q-RF-1 ✅; via di Tid, «primo progressivo libero
+`-51`»). Scritti e provati sullo scratch; aspettano `/verifica-db`, poi l'apply.
+- **`20261208-51-create-fn-soggetto-da-verificare-del-billing-account-visibile`** (`20_code/anagrafiche`). Il nucleo
+  `anagrafiche.fn_soggetto_da_verificare_del_billing_account_visibile`, `LANGUAGE sql`, `STABLE`, `SECURITY INVOKER`,
+  `BEGIN ATOMIC`, col corpo del BB; firma e risultato in `%TYPE`. La porta,
+  `anagrafiche.fn_soggetto_da_verificare_del_billing_account`, `CREATE OR REPLACE` con gli attributi vivi (DEFINER,
+  `STABLE`, `search_path`, `COST` e `PARALLEL` di default) e il corpo che chiama il nucleo: la regola ha un corpo solo.
+  Dentro la porta il nucleo legge come il proprietario, quindi per il cancello e lo step non cambia niente. `COMMENT`
+  delle due. Rollback: la porta col corpo di prima, il suo `COMMENT`, il `DROP` del nucleo (firme in `%TYPE`).
+- **`20261208-52-update-vw-dash-competenza-gruppi-soggetto-da-verificare-dal-nucleo`** (`20_code/vendite`). La vista
+  dei gruppi chiama il nucleo invece della porta, e cambia solo quella chiamata. Il corpo è quello di `-18`, verificato
+  uguale al vivo: una vista temporanea dallo YAML contro la vista viva di dbdev, `pg_get_viewdef` uguali, in
+  `ROLLBACK`. `security_invoker` ripetuto, e `COMMENT` riscritti della vista e di `emissione_blocco_soggetto_id`.
+  Rollback: il corpo e i `COMMENT` di `-18`.
+- **pgTAP.** `anagrafiche/test-soggetto-da-verificare-v1` (ora 23):
+  - 3: il nucleo è `STABLE` INVOKER;
+  - 3-bis: in `pg_depend`, per OID, la porta dipende solo dal nucleo;
+  - 12-bis: per l'operatore dell'altra azienda il nucleo tace sul conto e la porta no; da proprietario c'è lo `skip`
+    motivato.
+
+  `vendite/test-vw-dash-competenza-gruppi-soggetto-da-verificare-v1` (ora 11):
+  - 11: in `pg_depend` la vista chiama il nucleo e non la porta.
+- **La prova** (`prova_changeset.py`, scratch, 2026-12-09):
+  - `rls/test-rls-viste-security-invoker` è 6/7 senza l'estratto e 7/7 con: il rosso del merge di `-18` si chiude;
+  - `-gruppi-soggetto-da-verificare-v1` 11/11;
+  - i vicini sono uguali senza e con l'estratto: `test-vw-dash-competenza-v1` 23/23, `-gruppi-v1` 8/8,
+    `-gruppi-cliente-v1` 8/8, `-gruppi-riferimento-sorgente-v1` 6/6, `test-documento-trattenuto-da-lotto-v1` 6/6,
+    `rls/test-rls-viste-fattura-invarianza` 5/5;
+  - `anagrafiche/test-soggetto-da-verificare-v1` con l'estratto: 20 ok e i tre rossi del runner owner (4, 7, 19,
+    dichiarati nel file: il guard esenta il proprietario). Senza l'estratto il file si ferma al 3, perché il nucleo
+    non c'è, e la prova li segna «nuovi»: non lo sono.
+
+  Con un changeSet di simulazione nello scratchpad:
+  - firma e risultato della porta restano byte-identici al vivo (`p_billing_account_id bigint` → `uuid`): una
+    funzione sola, nessun overload;
+  - i due rollback rimettono la porta e tolgono il nucleo.
+
+  Cancelli verdi: `comment_al_presente`, `forme_changeset`, `sql_letterali`, `run_on_change`, `precondition_seed`,
+  `timestamp_senza_fuso`, `grant_ruolo_batch`, `ddl_su_trigger_automazione`, `pgtap_preambolo`,
+  `pgtap_testo_catalogo`.
+  La precondition di `-52` sul nucleo legge 0 sullo scratch: la prova la legge prima di `-51`, e all'apply la trova
+  dopo.
+- ⚠️ **Limite della prova, il 12-bis.** Da proprietario non si può fare `SET ROLE zeroerp_app`. Con
+  `FORCE ROW LEVEL SECURITY` su `billing_account`, in una copia del test nello scratchpad, il nucleo tace: è la metà
+  provata. Il `FORCE` però colpisce anche la porta DEFINER del proprietario, quindi la metà «la porta risponde» si
+  vede solo col runner app, dopo l'apply.
+- **Il perimetro, sul modello** (riverificato il 2026-12-09 sul catalogo di dbdev). Fra le tre tabelle del nucleo
+  solo `billing_account` è in RLS: l'operatore vede un billing account se l'azienda a cui è collegato
+  (`script.fn_get_ba_emittente_sr_id`) è nel suo scope. Il cruscotto filtra le righe sull'azienda della **commessa**,
+  e la catena fra le due azienda è chiusa da due guard:
+  - l'azienda della commessa è quella del suo billing account: `vendite.trgfn_commesse_guard_emittente_ba`, e il
+    `COMMENT` di `vendite.commesse.emittente_soggetto_ruolo_id`;
+  - padre e figlio stanno nella stessa azienda: `anagrafiche.fn_guard_albero_ba_emittente`
+    (`E_ALBERO_EMITTENTE_MISTO`), montato su `billing_account` e su `emittenti_fiscali_billing_account`.
+
+  Lo scope nullo vale «tutto» in tutti e due i posti (`script.fn_scope_ef_perimetro`). Quindi chi vede la riga vede
+  anche il billing account di fatturazione, e il nucleo risponde come il cancello: **nessuna divergenza**.
+  ⚠️ **Q-RF-1-bis, ritirata** il 2026-12-09. La prima stesura diceva che «nessun guard vieta un padre collegato a
+  un'altra azienda»: aveva letto solo `trgfn_billing_account_guard_normalize` e `fn_check_ba_padre`, e non il guard
+  dell'albero. Il 12-bis resta: prova il nucleo su un operatore di un'altra azienda, che però la riga del cruscotto
+  non la vede proprio.
+- **Prestazioni**: l'`EXPLAIN` come app si rifà dopo l'apply. La sessione DB non ha le credenziali di `zeroerp_app`
+  su dbdev. La misura del 2026-12-08 è della chiamata DEFINER.
+- **Pagine**: `dbzero/vendite/manual/vw_dash_competenza_gruppi.md` («Il nucleo, non la porta» e il prezzo del
+  perimetro; il «Vedi anche» col nucleo e la porta); `dbzero/script/manual/fn_check_fattura_emettibile.md` (il
+  cancello entra dalla porta, il cruscotto legge il nucleo). Il link al nucleo vive dopo la rigenerazione della doc.
+- **Guide** (`scripts/guide_coinvolte.py` sui file del giro). Nessuna guida nomina il BB, né la porta né il nucleo,
+  che sono un dettaglio interno della regola. Guide lette:
+  - `soggetti-e-ruoli-anagrafici` e `fatturazione`: coerenti, raccontano il cancello e il cruscotto, non chi chiama
+    cosa;
+  - `cruscotti-fatturazione` §7.5: resta indietro come già scritto, col passo FE.
+
+  Le altre che lo script elenca le porta il nome degli oggetti delle fixture.
+
 **G. Dopo il vostro passaggio il DB ritira** (Q-L9-2, il passo 8 della testata). Il BE dice quando è passato:
 la firma vecchia di `anagrafiche.fn_invita_veste` (quattro argomenti, la credenziale; dopo 11); il ponte del JSON
 del token, cioè il trigger `a01`, la funzione e `chk_token_monouso_veste_come_meta`, con la chiave che esce dalle
 righe (dopo 13); l'`EXECUTE` dell'app su `anagrafiche.fn_accendi_veste` (dopo 12). Poi `activate-shop`, lo stub
 `shop/register/check-email/` e la chiusura dell'`INSERT` dell'app sulle vesti.
+**Q-RT-1** (al team BE/FE, seconda analisi critica, 2026-12-08 sera): chi compone ancora `INVITO_SHOP`,
+`INVITO_SHOP_CROSS`, `INVITO_PORTALE`, `INVITO_PORTALE_CROSS`? Censite i lettori del codice del template, non solo i
+file noti. **Proposta:** i template che nessuno compone escono dal CSV con `attivo = false` (riga mista del seed: la
+procedura del ritiro di una riga CSV), nello stesso giro degli altri ritiri; quelli ancora composti restano, col
+motivo scritto qui.
 
 #### 5.15.17 Richiesta del BE: il calcolo del codice fiscale (D15, 2026-12-07)
 
@@ -517,6 +666,19 @@ L'analisi, la costruzione, la verifica e il BE/FE di R-B6-1 e R-B7-1 sono nell'a
   ⚠️ (analisi critica, 2026-12-08) Il lato DB vale la stessa regola: `fn_approva_iscrizione` e
   `fn_rifiuta_iscrizione` chiamano la check al posto del loro confronto (livello, azienda, stato), nello stesso
   giro. Una check accanto ai guard dei verbi sarebbe la seconda sede della regola.
+  ⚠️ **Q-B6-2-a** (a Tid, seconda analisi critica, 2026-12-08 sera). Lo stato non lo controlla il verbo: lo giudica la
+  madre `fn_applica_conferma_iscrizione` sotto il lucchetto della riga (`E_ISCRIZIONE_NON_IN_RICHIESTA`; catalogo di
+  dbdev, 2026-12-08). Una check letta prima del lucchetto, usata al posto di quel controllo, lascia passare due
+  operatori sulla stessa domanda: tutti e due la leggono `RICHIESTA`.
+  - (a) **proposta**: la check giudica livello, azienda e stato e rende il primo motivo, per la lista e per il
+    dettaglio. I verbi la chiamano al posto del loro confronto di livello e azienda, e lo stato resta giudicato dalla
+    madre dopo il lucchetto. Per il verbo la lettura dello stato nella check è un anticipo, non il cancello: la regola
+    è una (la check la dice), il cancello resta dove è sicuro;
+  - (b) i verbi prendono il lucchetto della domanda, poi chiamano la check intera; la madre tiene il suo controllo
+    come difesa. Una sede sola anche per lo stato, ma il lucchetto sale nei due verbi, e la madre lo prende due volte;
+  - (c) la check solo per la lista, i verbi come oggi: scartata, è la seconda sede della regola.
+
+  ✅ **Decisa (a)** da Tid il 2026-12-08 sera.
 
 ---
 

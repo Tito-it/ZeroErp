@@ -1,0 +1,164 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# La descrizione dei pezzi di un kit, riparata: vendite.commesse_attivita e
+# vendite.attivita_fatturabili
+#   Brief: brief-db-righe-documento-posizione-descrizione-note, giro 2, lotto C,
+#   V-C-1 (Tid, 2026-12-09: V-C-1-a (a), V-C-1-b (a)).
+#
+# -- PERCHE' -----------------------------------------------------
+#   Il riempimento di 20261208-33 ha dato alle righe di commessa la
+#   descrizione della riga di documento citata in sorgente_riga. I pezzi di un
+#   kit citano la riga del kit, con l'articolo del componente: hanno preso il
+#   nome del kit. Da 20261208-54 lo smistamento non lo fa piu'; qui si
+#   riparano le righe che esistono.
+#
+# -- CHE COSA FA -------------------------------------------------
+#   1. Le righe di commessa con una riga di documento (sorgente_riga) che non
+#      SONO quella riga (vendite.fn_riga_documento_dell_attivita, 20261208-53:
+#      stesso articolo) prendono la descrizione che lo smistamento darebbe
+#      adesso: quella della riga di fattura che una rettifica corregge, poi
+#      quella dell'articolo. Solo dove cambia.
+#   2. Le loro attivita' fatturabili non ancora su una riga di fattura
+#      (fattura_riga_id vuoto) prendono la descrizione della riga di commessa,
+#      come all'emissione. Quelle gia' su una riga di fattura tengono la loro:
+#      e' quella che la riga di fattura dice (20261208-33).
+#   Coi trigger delle due tabelle spenti per queste sole istruzioni, letti da
+#   pg_trigger e riaccesi ciascuno nel suo modo, come in 20261208-33
+#   (linee-guida-sql §11.5; linee-guida-trigger, «Il backfill di una colonna
+#   derivata non passa dai trigger»): un guard su una riga emessa o fatturata
+#   fermerebbe una scrittura che non e' di dominio.
+#   ⚠️ Il building block legge con gli occhi di chi migra: se la RLS si
+#   applicasse a lui, una riga di documento invisibile farebbe sembrare un
+#   pezzo ogni attivita'. Il changeSet si ferma se la row security e' attiva
+#   su una delle tabelle delle righe (row_security_active). Il proprietario,
+#   senza FORCE, non la vede (2026-12-09, dbdev).
+#   Su un database nuovo le tabelle sono vuote e non cambia niente.
+#
+# -- CHI SCRIVE LE DUE TABELLE (§11.14) -------------------------------
+#   Nessun vincolo nuovo: si scrive solo la descrizione, gia' NOT NULL.
+#
+# Nessuna rollback di dati: la descrizione di prima era il difetto.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/vendite/20261208-56-alter-attivita-descrizione-pezzi-del-kit-mctit.yaml
+
+  - changeSet:
+      id: 20261208-56-alter-attivita-descrizione-pezzi-del-kit
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        La descrizione dei pezzi di un kit su vendite.commesse_attivita e vendite.attivita_fatturabili non
+        ancora fatturate: quella del loro articolo (o della riga di fattura rettificata), non quella della
+        riga del kit. Brief: brief-db-righe-documento-posizione-descrizione-note, giro 2, lotto C, V-C-1.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- DML sulle stesse tabelle di ALTER TABLE ... TRIGGER: i vincoli
+              -- differiti si giudicano subito (linee-guida-sql §11.12).
+              SET CONSTRAINTS ALL IMMEDIATE;
+
+              DO $do$
+              DECLARE
+                  v_tabelle  CONSTANT regclass[] := ARRAY['vendite.commesse_attivita'::regclass,
+                                                          'vendite.attivita_fatturabili'::regclass];
+                  v_tab      regclass;  -- nudo: una delle due tabelle del ciclo
+                  v_nomi     pg_catalog.pg_trigger.tgname%TYPE[];
+                  v_modi     pg_catalog.pg_trigger.tgenabled%TYPE[];
+                  v_tutti    text[] := ARRAY[]::text[];  -- nudo: 'tabella|trigger|modo', per riaccendere
+                  v_voce     text;     -- nudo: un elemento di v_tutti
+                  v_parti    text[];   -- nudo: la voce spezzata
+                  v_vista    text;     -- nudo: le tabelle delle righe che chi migra vede sotto RLS
+                  i          integer;  -- indice di ciclo
+              BEGIN
+                  -- Chi migra deve vedere tutte le righe di documento citate.
+                  SELECT string_agg(s.righe_table::text, ', ' ORDER BY s.righe_table::text)
+                    INTO v_vista
+                    FROM (SELECT DISTINCT ca.sorgente_tipo_id
+                            FROM vendite.commesse_attivita ca
+                           WHERE ca.sorgente_riga IS NOT NULL) t
+                    JOIN config.sorgenti s ON s.id = t.sorgente_tipo_id
+                   WHERE s.righe_table IS NOT NULL
+                     AND row_security_active(s.righe_table);
+                  IF v_vista IS NOT NULL THEN
+                      RAISE EXCEPTION 'vendite: la row security e'' attiva per chi migra su %: la riparazione dei pezzi del kit non puo'' riconoscere le righe di documento', v_vista;
+                  END IF;
+
+                  FOREACH v_tab IN ARRAY v_tabelle LOOP
+                      SELECT array_agg(t.tgname    ORDER BY t.tgname),
+                             array_agg(t.tgenabled ORDER BY t.tgname)
+                        INTO v_nomi, v_modi
+                        FROM pg_catalog.pg_trigger t
+                       WHERE t.tgrelid = v_tab
+                         AND NOT t.tgisinternal
+                         AND t.tgenabled <> 'D';
+
+                      FOR i IN 1 .. COALESCE(cardinality(v_nomi), 0) LOOP
+                          EXECUTE format('ALTER TABLE %s DISABLE TRIGGER %I', v_tab, v_nomi[i]);
+                          v_tutti := array_append(v_tutti, v_tab::text || '|' || v_nomi[i]::text || '|' || v_modi[i]::text);
+                      END LOOP;
+                  END LOOP;
+
+                  -- 1. Le righe di commessa che non sono la loro riga di documento.
+                  UPDATE vendite.commesse_attivita ca
+                     SET descrizione = COALESCE(
+                             (SELECT NULLIF(btrim(fr.descrizione), '')
+                                FROM vendite.fatture_righe fr
+                               WHERE fr.id = ca.fattura_riga_rettificata_id),
+                             a.descrizione)
+                    FROM catalogo.articoli a
+                   WHERE a.id = ca.articolo_id
+                     AND ca.sorgente_riga IS NOT NULL
+                     AND NOT EXISTS (SELECT 1
+                                       FROM vendite.fn_riga_documento_dell_attivita(
+                                                ca.sorgente_tipo_id, ca.sorgente_riga, ca.articolo_id))
+                     AND ca.descrizione IS DISTINCT FROM COALESCE(
+                             (SELECT NULLIF(btrim(fr.descrizione), '')
+                                FROM vendite.fatture_righe fr
+                               WHERE fr.id = ca.fattura_riga_rettificata_id),
+                             a.descrizione);
+
+                  -- 2. Le loro attivita' fatturabili non ancora su una riga di fattura.
+                  UPDATE vendite.attivita_fatturabili af
+                     SET descrizione = ca.descrizione
+                    FROM vendite.commesse_attivita ca
+                   WHERE ca.id = af.commessa_attivita_id
+                     AND af.fattura_riga_id IS NULL
+                     AND ca.sorgente_riga IS NOT NULL
+                     AND NOT EXISTS (SELECT 1
+                                       FROM vendite.fn_riga_documento_dell_attivita(
+                                                ca.sorgente_tipo_id, ca.sorgente_riga, ca.articolo_id))
+                     AND af.descrizione IS DISTINCT FROM ca.descrizione;
+
+                  FOREACH v_voce IN ARRAY v_tutti LOOP
+                      v_parti := string_to_array(v_voce, '|');
+                      EXECUTE format('ALTER TABLE %s ENABLE %s TRIGGER %I',
+                                     v_parti[1],
+                                     CASE v_parti[3] WHEN 'A' THEN 'ALWAYS'
+                                                     WHEN 'R' THEN 'REPLICA'
+                                                     ELSE '' END,
+                                     v_parti[2]);
+                  END LOOP;
+              END;
+              $do$;
+
+              COMMENT ON COLUMN vendite.commesse_attivita.descrizione IS
+                'La descrizione dell''attività, quella che arriva in fattura. È la descrizione della riga di documento che l''attività è (vendite.fn_riga_documento_dell_attivita: sorgente_riga, nella tabella delle righe del tipo di sorgente, con lo stesso articolo); il pezzo di un kit, che cita la riga del kit con l''articolo del componente, non è quella riga. Senza, quella della riga di fattura che una rettifica corregge (fattura_riga_rettificata_id); senza nemmeno quella, quella dell''articolo (pezzi di un kit, consumi, oneri, righe di contratto). La scrive vendite.fn_upsert_commessa_attivita a ogni smistamento, finché l''attività non è emessa. Una riga che nasce senza prende quella dell''articolo (script.trgfn_righe_default_posizione_descrizione).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON COLUMN vendite.commesse_attivita.descrizione IS
+                'La descrizione dell''attività, quella che arriva in fattura. È la descrizione della riga di documento da cui l''attività nasce (sorgente_riga, nella tabella delle righe del tipo di sorgente, se la tabella ha la colonna); senza, quella della riga di fattura che una rettifica corregge (fattura_riga_rettificata_id); senza nemmeno quella, quella dell''articolo (consumi, oneri, righe di contratto). La scrive vendite.fn_upsert_commessa_attivita a ogni smistamento, finché l''attività non è emessa. Una riga che nasce senza prende quella dell''articolo (script.trgfn_righe_default_posizione_descrizione).';

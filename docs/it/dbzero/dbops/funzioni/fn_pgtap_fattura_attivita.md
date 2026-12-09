@@ -31,10 +31,10 @@ AS $function$
 -- ⚠️ La madre emette TUTTE le attivita' approvate e non emesse delle
 --   commesse coinvolte. Esce con i vincoli IMMEDIATE, come ogni helper.
 DECLARE
-    v_ba_ids     bigint[];   -- conti delle attivita': devono essere uno
+    v_ba_ids     anagrafiche.billing_account.id%TYPE[];     -- conti delle attivita': devono essere uno
     v_commessa   vendite.commesse.id%TYPE;
     v_batch      vendite.fatturazione_lotti.lock_batch_id%TYPE;
-    v_af_ids     bigint[];   -- attivita' fatturabili, nell'ordine delle attivita'
+    v_af_ids     vendite.attivita_fatturabili.id%TYPE[];   -- attivita' fatturabili, nell'ordine delle attivita'
     v_af         vendite.attivita_fatturabili.id%TYPE;
     v_att        vendite.attivita_fatturabili.commessa_attivita_id%TYPE;
     v_fatt       vendite.fatture.id%TYPE;
@@ -123,12 +123,10 @@ BEGIN
 
     FOR v_n IN 1 .. cardinality(v_af_ids) LOOP
         INSERT INTO vendite.fatture_righe (
-            fattura_id, riga_nr, articolo_id, descrizione, uom_id,
+            fattura_id, articolo_id, descrizione, uom_id,
             qta, prezzo_unitario, iva_id, imponibile_riga,
             competenza_dal, competenza_al, meta)
         SELECT v_fatt,
-               COALESCE((SELECT max(fr.riga_nr) FROM vendite.fatture_righe fr
-                          WHERE fr.fattura_id = v_fatt), 0) + 1,
                af.articolo_id, left('Fixture pgTAP: ' || p_etichetta, 150), af.uom_id,
                af.quantita, af.prezzo_unitario, v_iva_id, af.quantita * af.prezzo_unitario,
                af.competenza_dal, af.competenza_al,

@@ -167,6 +167,7 @@ search:
 - [fn_scrivi_dati_societari_alla_nascita](funzioni/fn_scrivi_dati_societari_alla_nascita.md) — `anagrafiche.fn_scrivi_dati_societari_alla_nascita` decide, quando nasce un soggetto, se i suoi dati societari vanno scritti, e li scrive col verbo `anagrafiche.fn_scrivi_dati_societari`. Restituisce l'id della riga, o `NULL` se non c'era niente da scrivere.
 - [fn_segna_invito_inviato](funzioni/fn_segna_invito_inviato.md)
 - [fn_soggetto_da_verificare_del_billing_account](funzioni/fn_soggetto_da_verificare_del_billing_account.md)
+- [fn_soggetto_da_verificare_del_billing_account_visibile](funzioni/fn_soggetto_da_verificare_del_billing_account_visibile.md)
 - [fn_soggetto_ha_documento_fiscale](funzioni/fn_soggetto_ha_documento_fiscale.md)
 - [fn_soggetto_id_fiscale_bloccato](funzioni/fn_soggetto_id_fiscale_bloccato.md) — `anagrafiche.fn_soggetto_id_fiscale_bloccato` dice se il codice fiscale o la partita IVA di un soggetto, dato il soggetto e il nome della colonna, sono bloccati. È la regola di `anagrafiche.fn_id_fiscale_bloccato` letta sulla riga, per il form.
 - [fn_soggetto_primo_documento](funzioni/fn_soggetto_primo_documento.md) — `anagrafiche.fn_soggetto_primo_documento` dice se un soggetto compare in un documento, in qualunque ruolo: restituisce il codice del primo tipo di documento in cui lo trova, oppure niente. È la domanda del motivo `E_CAMBIO_NATURA_CON_DOCUMENTI`, il motivo che non si toglie.

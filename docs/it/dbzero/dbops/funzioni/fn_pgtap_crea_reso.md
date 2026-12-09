@@ -58,7 +58,6 @@ DECLARE
     v_ddt_riga    vendite.ddt_righe.id%TYPE;
     v_ord_riga    vendite.resi_righe.ordine_riga_id%TYPE;
     v_qta_riga    vendite.ddt_righe.qta_operativa%TYPE;
-    v_riga_nr     vendite.resi_righe.riga_nr%TYPE;
     v_resi_riga   vendite.resi_righe.id%TYPE;
 BEGIN
     -- 0. I parametri si giudicano PRIMA di costruire.
@@ -175,15 +174,11 @@ BEGIN
          LIMIT 1;
     END IF;
 
-    SELECT COALESCE(max(rr.riga_nr), 0) + 1 INTO v_riga_nr
-      FROM vendite.resi_righe rr
-     WHERE rr.reso_id = v_reso;
-
     INSERT INTO vendite.resi_righe (
-        reso_id, riga_nr, ddt_riga_id, ordine_riga_id,
+        reso_id, ddt_riga_id, ordine_riga_id,
         articolo_id, descrizione, qta_operativa, uom_operativa_id, factor_to_base,
         tipo_reso_id, meta)
-    SELECT v_reso, v_riga_nr, dr.id, v_ord_riga,
+    SELECT v_reso, dr.id, v_ord_riga,
            dr.articolo_id, dr.descrizione,
            COALESCE(p_quantita, ceil(v_qta_riga / 2)),
            dr.uom_operativa_id, dr.factor_to_base,

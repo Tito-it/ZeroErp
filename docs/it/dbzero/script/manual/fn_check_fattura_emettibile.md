@@ -8,7 +8,7 @@
 >
 > • [script.fn_check_preventivo_emettibile](/dbzero/script/funzioni/fn_check_preventivo_emettibile) — la gemella del preventivo
 >
-> • [anagrafiche.fn_soggetto_da_verificare_del_billing_account](/dbzero/anagrafiche/funzioni/fn_soggetto_da_verificare_del_billing_account) — la regola del primo motivo, la stessa che legge il cruscotto
+> • [anagrafiche.fn_soggetto_da_verificare_del_billing_account](/dbzero/anagrafiche/funzioni/fn_soggetto_da_verificare_del_billing_account) — la regola del primo motivo: la porta DEFINER; il cruscotto ne legge il nucleo INVOKER, `fn_soggetto_da_verificare_del_billing_account_visibile`
 >
 > • [vendite.vw_dash_competenza_gruppi](/dbzero/vendite/manual/vw_dash_competenza_gruppi) — il cruscotto dell'emissione, che annuncia il primo motivo prima del giro
 >
@@ -29,8 +29,10 @@ entrando in EMESSA, solleva il **primo**.
 fiscali finché un operatore non lo verifica (`anagrafiche.fn_verifica_soggetto`). Il motivo dice se
 la fattura può andare **a lui**, quindi viene prima delle righe. La regola sta in un building
 block, `anagrafiche.fn_soggetto_da_verificare_del_billing_account`, letto sul conto della fattura
-(il padre del conto della riga, quando c'è): lo stesso che legge il cruscotto dell'emissione,
-`vendite.vw_dash_competenza_gruppi`, per annunciarlo sulla riga del gruppo **prima** del giro. Il
+(il padre del conto della riga, quando c'è). Il cancello entra dalla porta DEFINER, che vede ogni
+conto; il cruscotto dell'emissione, `vendite.vw_dash_competenza_gruppi`, legge la stessa regola dal
+suo nucleo INVOKER (`…_visibile`), col perimetro di chi guarda, per annunciarla sulla riga del gruppo
+**prima** del giro. Il
 messaggio dice la fattura e il nome del cliente; nel dettaglio ci sono il soggetto e il conto.
 
 **L'aliquota su ogni riga.** Il riepilogo IVA della fattura le aggrega **tutte**, e la fattura

@@ -4,10 +4,11 @@
 -- Test: vendite.vw_dash_competenza_gruppi — il cruscotto dell'emissione annuncia
 --       il cliente da verificare (emissione_blocco_reason SOGGETTO_DA_VERIFICARE,
 --       emissione_blocco_soggetto_id).
--- Brief: brief-db-accessi-area-clienti §5.15.16, R-F-2 (Q-F-1 (b), Q-F-2 (a)).
--- ChangeSet: 20261208-18-update-vw-dash-competenza-conto-fatturazione-e-soggetto-da-verificare
+-- Brief: brief-db-accessi-area-clienti §5.15.16, R-F-2 (Q-F-1 (b), Q-F-2 (a), Q-RF-1).
+-- ChangeSet: 20261208-18-update-vw-dash-competenza-conto-fatturazione-e-soggetto-da-verificare,
+--            20261208-52-update-vw-dash-competenza-gruppi-soggetto-da-verificare-dal-nucleo
 -- ------------------------------------------------------------
--- Indice test (plan 10):
+-- Indice test (plan 11):
 --  1) la colonna emissione_blocco_soggetto_id esiste
 --  2) gruppo DA_EMETTERE di un cliente verificato: nessun motivo, nessun bersaglio
 --  3) ⭐ il cliente segnato: SOGGETTO_DA_VERIFICARE, la chiave, il soggetto
@@ -21,6 +22,8 @@
 --     padre del conto e' cambiato; fatturato su due conti, esce su due righe
 -- 10) ⭐ il gruppo non fatturato prende il conto del risolutore: tolto il padre, il
 --     conto della riga
+-- 11) ⛔ la vista chiama il nucleo INVOKER della regola, non la porta DEFINER
+--     (pg_depend): una DEFINER sul cammino spegnerebbe la catena della RLS
 -- ------------------------------------------------------------
 -- ⚠️ LIMITE DICHIARATO, IL TEST 8. Il cancello della fattura
 --   (script.fn_check_fattura_emettibile) legge il soggetto di
@@ -61,7 +64,7 @@ SELECT * FROM dbops.fn_pgtap_crea_mondo_cliente('pgTAP cruscotto soggetto da ver
 --   riga lo dichiara). La vista base e' fail-closed senza contesto.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT auth_user_id FROM t_mondo)); END $ctx$;
 
-SELECT plan(10);
+SELECT plan(11);
 
 -- ============================================================
 -- Fixture
@@ -334,6 +337,24 @@ SELECT CASE
     (SELECT billing_account_id FROM t_x),
     '10) gruppo da emettere: il conto del risolutore, che senza padre e'' il conto della riga')
 END;
+
+-- ============================================================
+-- La forma
+-- ============================================================
+-- Il criterio generale e' rls/test-rls-viste-security-invoker (2, 7): qui il
+--   caso preciso, perche' la porta e il nucleo hanno lo stesso corpo e la
+--   stessa risposta da proprietario, e nessun test di comportamento come owner
+--   li distingue.
+SELECT is(
+  (SELECT array_agg(DISTINCT d.refobjid ORDER BY d.refobjid)
+     FROM pg_rewrite rw
+     JOIN pg_depend d ON d.classid = 'pg_rewrite'::regclass AND d.objid = rw.oid
+    WHERE rw.ev_class = 'vendite.vw_dash_competenza_gruppi'::regclass
+      AND d.refclassid = 'pg_proc'::regclass
+      AND d.refobjid IN ('anagrafiche.fn_soggetto_da_verificare_del_billing_account(bigint)'::regprocedure,
+                         'anagrafiche.fn_soggetto_da_verificare_del_billing_account_visibile(bigint)'::regprocedure)),
+  ARRAY['anagrafiche.fn_soggetto_da_verificare_del_billing_account_visibile(bigint)'::regprocedure::oid],
+  '11) la vista chiama il nucleo INVOKER, non la porta DEFINER');
 
 SELECT * FROM finish();
 ROLLBACK;

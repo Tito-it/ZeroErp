@@ -35,9 +35,12 @@ DECLARE
     v_new_riga_id     vendite.ddt_righe.id%TYPE;
     v_qta_base        vendite.ddt_righe.quantita%TYPE;
     v_riga            RECORD;
-    v_residuo_base    numeric;
-    v_qta_op          numeric;
-    v_riga_nr         vendite.ddt_righe.riga_nr%TYPE := 0;
+    v_residuo_base    vendite.ordini_righe.quantita%TYPE;      -- residuo in base della riga d'ordine
+    v_qta_op          vendite.ddt_righe.qta_operativa%TYPE;    -- la quantita' operativa della riga di bolla
+    -- Le righe d'ordine e le righe di bolla nate da loro, nello stesso
+    -- ordine: le coppie della copia delle note di riga.
+    v_righe_ordine    vendite.ordini_righe.id%TYPE[] := '{}';
+    v_righe_bolla     vendite.ddt_righe.id%TYPE[]    := '{}';
     -- ⚠️ `integer` esplicito: un conteggio. Conta le righe di MERCE copiate
     --    (rev 2026-11-03): gli oneri viaggiano con la merce, non la sostituiscono.
     v_n_evase         integer := 0;
@@ -192,20 +195,18 @@ BEGIN
         -- NB: over-shipping (v_qta_op*factor > residuo_base) e'
         -- bloccato dal guard fulfillment (E_QTA_SUPERA_RESIDUO, C2).
 
-        v_riga_nr := v_riga_nr + 1;
-
         -- Riga DDT (snapshot A-2). Padre composito: prezzo 0
         -- placeholder (ricalcolato dai componenti). qta_operativa
         -- valorizzata: il trigger qta_from_operativa deriva quantita.
         INSERT INTO vendite.ddt_righe (
-            ddt_id, riga_nr, articolo_id, descrizione,
+            ddt_id, articolo_id, descrizione,
             prezzo_unitario, sconto_percentuale, iva_id,
             qta_operativa, uom_operativa_id, factor_to_base,
             natura_vendita_id,
             origine_prezzo, listino_versione_id, listino_riga_id, prezzo_resolver_context,
             sorgente_tipo_id, sorgente_id, sorgente_uid, sorgente_riga)
         VALUES (
-            v_ddt_id, v_riga_nr, v_riga.articolo_id, v_riga.descrizione,
+            v_ddt_id, v_riga.articolo_id, v_riga.descrizione,
             CASE WHEN v_riga.is_composito THEN 0 ELSE v_riga.prezzo_unitario END,
             v_riga.sconto_percentuale, v_riga.iva_id,
             v_qta_op, v_riga.uom_operativa_id, v_riga.factor_to_base,
@@ -220,6 +221,9 @@ BEGIN
             -- evasa e' del fulfillment, qui sotto.
             v_prov_tipo_id, v_prov_id, v_prov_uid, v_riga.ordine_riga_id)
         RETURNING id, quantita INTO v_new_riga_id, v_qta_base;
+
+        v_righe_ordine := v_righe_ordine || v_riga.ordine_riga_id;
+        v_righe_bolla  := v_righe_bolla  || v_new_riga_id;
 
         -- Componenti CASO A (A-2): copia 1:1 (no resolver). La qta
         -- del componente la scala m50_calcola_quantita (coeff*qta_padre);
@@ -265,6 +269,17 @@ BEGIN
         END IF;
     END LOOP;
 
+    -- 5-bis) Le note di riga dell'ordine sulle righe della bolla, col loro
+    --    flag di stampa (D-RD-14): il building block delle note di riga.
+    PERFORM script.fn_note_righe_copia(
+        p_note                 => 'vendite.note'::regclass,
+        p_tipo_origine         => 'ORDINE_VENDITA',
+        p_righe_origine        => v_righe_ordine,
+        p_tipo_destinazione    => 'DDT_VENDITA',
+        p_testata_destinazione => v_ddt_id,
+        p_righe_destinazione   => v_righe_bolla,
+        p_una_volta            => false);
+
     -- 6) Idempotenza/completezza: se nulla da evadere -> errore
     --    (rollback della testata orfana, atomico).
     --    rev 2026-11-03: «nulla» = nessuna riga di MERCE. Una bolla di soli
@@ -292,7 +307,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_genera_ddt_da_ordine(p_ordine_id bigint, p_righe jsonb, p_data date)
-IS 'Madre dell''evasione ordine -> bolla in bozza. Se dall''ordine non si evade, il primo motivo di script.fn_check_ordine_evadibile, la stessa check della capability (lo stato di emissione e PARZIALMENTE_EVASO lo ammettono; negli altri stati E_DDT_ORDINE_STATO_NON_EVADIBILE). Piu'' bolle per lo stesso ordine; p_righe [{ordine_riga_id, qta_da_evadere (operativa)}], NULL = tutto il residuo. La provenienza si legge una volta con script.fn_sorgente_provenienza (ORDINE_VENDITA con la chiave dell''ordine): la testata dichiara l''ordine, ogni riga lo dichiara con in sorgente_riga la riga d''ordine. Per ogni riga copia lo snapshot di prezzi e componenti e la natura che l''ordine ha venduto, e scrive il fulfillment (vendite.ordini_righe_fulfillment, la quantita'' evasa; l''eccesso lo ferma il guard). La riga-onere (script.fn_natura_e_merce = false sulla natura congelata) passa intera nella prima bolla, anche se p_righe non la nomina; dopo, il suo residuo e'' 0. Rifiuti: E_DDT_ORDINE_NOT_FOUND, senza bersaglio (l''ordine non c''e'' o non e'' visibile); E_DDT_ORDINE_STATO_NON_EVADIBILE ed E_DDT_NIENTE_DA_EVADERE, col bersaglio sull''ordine; una bolla che porterebbe solo oneri e'' E_DDT_NIENTE_DA_EVADERE. Lo stato dell''ordine lo proietta vendite.fn_ordine_proietta_stato_evasione. Indirizzi di ambito DDT_VENDITA.';
+IS 'Madre dell''evasione ordine -> bolla in bozza. Se dall''ordine non si evade, il primo motivo di script.fn_check_ordine_evadibile, la stessa check della capability (lo stato di emissione e PARZIALMENTE_EVASO lo ammettono; negli altri stati E_DDT_ORDINE_STATO_NON_EVADIBILE). Piu'' bolle per lo stesso ordine; p_righe [{ordine_riga_id, qta_da_evadere (operativa)}], NULL = tutto il residuo. La provenienza si legge una volta con script.fn_sorgente_provenienza (ORDINE_VENDITA con la chiave dell''ordine): la testata dichiara l''ordine, ogni riga lo dichiara con in sorgente_riga la riga d''ordine. Per ogni riga copia lo snapshot di prezzi e componenti e la natura che l''ordine ha venduto, e scrive il fulfillment (vendite.ordini_righe_fulfillment, la quantita'' evasa; l''eccesso lo ferma il guard). Le note di riga dell''ordine passano sulle righe della bolla, col loro flag di stampa (script.fn_note_righe_copia); la posizione sulla bolla la assegna il database in coda, nell''ordine delle righe d''ordine. La riga-onere (script.fn_natura_e_merce = false sulla natura congelata) passa intera nella prima bolla, anche se p_righe non la nomina; dopo, il suo residuo e'' 0. Rifiuti: E_DDT_ORDINE_NOT_FOUND, senza bersaglio (l''ordine non c''e'' o non e'' visibile); E_DDT_ORDINE_STATO_NON_EVADIBILE ed E_DDT_NIENTE_DA_EVADERE, col bersaglio sull''ordine; una bolla che porterebbe solo oneri e'' E_DDT_NIENTE_DA_EVADERE. Lo stato dell''ordine lo proietta vendite.fn_ordine_proietta_stato_evasione. Indirizzi di ambito DDT_VENDITA.';
 ```
 
 </div>

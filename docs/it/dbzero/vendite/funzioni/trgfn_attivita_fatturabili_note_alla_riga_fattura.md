@@ -27,7 +27,8 @@ BEGIN
     --   stampa, posizione e stile. Una nota che la riga ha gia'
     --   (stessa posizione, stesso testo) non si ripete: piu' attivita'
     --   raggruppate nella stessa riga portano la stessa nota una
-    --   volta sola.
+    --   volta sola. La copia e' script.fn_note_righe_copia, con
+    --   p_una_volta: la stessa delle altre strade delle note di riga.
     -- SECURITY DEFINER: scrive dalla porta del guard delle note di riga
     --   della fattura (GUC zeroerp.note_fattura_riga e proprietario).
     -- =========================================================
@@ -46,32 +47,14 @@ BEGIN
 
     PERFORM set_config('zeroerp.note_fattura_riga', NEW.fattura_riga_id::text, true);
     BEGIN
-        INSERT INTO vendite.note
-            (target_tipo, target_id, target_riga_id, anchor_tipo, posizione, seq,
-             testo, testo_md, in_stampa, id_stile, id_lingua)
-        SELECT 'FATTURA', v_fattura, NEW.fattura_riga_id, 'RIGA', n.posizione,
-               COALESCE((SELECT max(f.seq)
-                           FROM vendite.note_fatture f
-                          WHERE f.target_tipo    = 'FATTURA'
-                            AND f.target_id      = v_fattura
-                            AND f.target_riga_id = NEW.fattura_riga_id
-                            AND f.posizione      = n.posizione), -1)
-               + row_number() OVER (PARTITION BY n.posizione ORDER BY n.seq, n.id),
-               n.testo, n.testo_md, n.in_stampa, n.id_stile, n.id_lingua
-          FROM (SELECT DISTINCT ON (a.posizione, a.testo, a.testo_md) a.*
-                  FROM vendite.note_attivita_fatturabili a
-                 WHERE a.target_tipo = 'ATTIVITA'
-                   AND a.target_id   = NEW.id
-                 ORDER BY a.posizione, a.testo, a.testo_md, a.seq, a.id) n
-         WHERE NOT EXISTS (
-                 SELECT 1
-                   FROM vendite.note_fatture f
-                  WHERE f.target_tipo    = 'FATTURA'
-                    AND f.target_id      = v_fattura
-                    AND f.target_riga_id = NEW.fattura_riga_id
-                    AND f.posizione      = n.posizione
-                    AND f.testo    IS NOT DISTINCT FROM n.testo
-                    AND f.testo_md IS NOT DISTINCT FROM n.testo_md);
+        PERFORM script.fn_note_righe_copia(
+            p_note                 => 'vendite.note'::regclass,
+            p_tipo_origine         => 'ATTIVITA',
+            p_righe_origine        => ARRAY[NEW.id]::bigint[],
+            p_tipo_destinazione    => 'FATTURA',
+            p_testata_destinazione => v_fattura,
+            p_righe_destinazione   => ARRAY[NEW.fattura_riga_id]::bigint[],
+            p_una_volta            => true);
     EXCEPTION WHEN OTHERS THEN
         PERFORM set_config('zeroerp.note_fattura_riga', '', true);
         RAISE;
@@ -83,7 +66,7 @@ END
 $function$
 
 COMMENT ON FUNCTION vendite.trgfn_attivita_fatturabili_note_alla_riga_fattura()
-IS 'Trigger AFTER INSERT OR UPDATE OF fattura_riga_id FOR EACH ROW su vendite.attivita_fatturabili: quando l''attività si lega a una riga di fattura (fattura_riga_id da vuoto a valorizzato, o valorizzato alla nascita), copia sulla riga le note dell''attività (vendite.note_attivita_fatturabili) come note di RIGA della fattura (vendite.note_fatture), con posizione, flag di stampa (in_stampa), stile e lingua; seq in coda a quelle che la riga ha già, nella stessa posizione. Una nota che la riga ha già, stessa posizione e stesso testo, non si ripete: più attività raggruppate nella stessa riga la portano una volta sola. Un cambio di riga (da una riga a un''altra) non copia: l''attività si stacca prima. SECURITY DEFINER del proprietario: scrive dalla porta del guard vendite.trgfn_note_fatture_guard_riga_dalla_generazione (GUC zeroerp.note_fattura_riga uguale alla riga, accesa e spenta qui, anche in errore), ed è l''unica strada per le note di riga della fattura.';
+IS 'Trigger AFTER INSERT OR UPDATE OF fattura_riga_id FOR EACH ROW su vendite.attivita_fatturabili: quando l''attività si lega a una riga di fattura (fattura_riga_id da vuoto a valorizzato, o valorizzato alla nascita), copia sulla riga le note dell''attività (vendite.note_attivita_fatturabili) come note di RIGA della fattura (vendite.note_fatture), con posizione, flag di stampa (in_stampa), stile e lingua; seq in coda a quelle che la riga ha già, nella stessa posizione. Una nota che la riga ha già, stessa posizione e stesso testo, non si ripete: più attività raggruppate nella stessa riga la portano una volta sola. La copia è script.fn_note_righe_copia con p_una_volta, la stessa delle altre strade delle note di riga. Un cambio di riga (da una riga a un''altra) non copia: l''attività si stacca prima. SECURITY DEFINER del proprietario: scrive dalla porta del guard vendite.trgfn_note_fatture_guard_riga_dalla_generazione (GUC zeroerp.note_fattura_riga uguale alla riga, accesa e spenta qui, anche in errore), ed è l''unica strada per le note di riga della fattura.';
 ```
 
 </div>

@@ -354,6 +354,7 @@ search:
 - [fn_ricalcola_totali_ordine](funzioni/fn_ricalcola_totali_ordine.md) — (latest review 05-06-2026)
 - [fn_ricalcola_totali_preventivo](funzioni/fn_ricalcola_totali_preventivo.md) — (latest review 02-05-2026)
 - [fn_riferimento_gruppo_fatturabile](funzioni/fn_riferimento_gruppo_fatturabile.md) — (latest review 2026-09-08)
+- [fn_riga_documento_dell_attivita](funzioni/fn_riga_documento_dell_attivita.md)
 - [fn_riga_documento_emittente](funzioni/fn_riga_documento_emittente.md)
 - [fn_riporta_attivita_da_emettere](funzioni/fn_riporta_attivita_da_emettere.md) — (latest review 26-08-2026)
 - [fn_riporta_lotto_a_draft](funzioni/fn_riporta_lotto_a_draft.md) — La funzione **`vendite.fn_riporta_lotto_a_draft()`** riporta **in bozza** un lotto già lavorato, perché l'operatore possa correggere qualcosa a monte e **rifare il giro**. È il pezzo mancante del disegno *«EMESSA = documento non modificabile; per correggere si riporta a DRAFT e si ricalcola»*: fino al 03-08-2026 la matrice degli stati ammetteva il ritorno, ma **nessuna funzione lo eseguiva**.

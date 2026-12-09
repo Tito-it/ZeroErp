@@ -1,0 +1,135 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# Building block: la riga di documento che un'attivita' di commessa E'
+#   vendite.fn_riga_documento_dell_attivita(tipo sorgente, riga sorgente, articolo)
+#   Brief: brief-db-righe-documento-posizione-descrizione-note, giro 2, lotto C,
+#   V-C-1 (Tid, 2026-12-09: V-C-1-a (a), V-C-1-b (a), V-C-1-c (a)).
+#
+# -- PERCHE' -----------------------------------------------------
+#   Dal lotto C la riga di commessa prende la descrizione dalla riga di
+#   documento da cui nasce (20261208-36), e l'attivita' fatturabile le sue
+#   note di riga (20261208-37). Un kit pero' genera una riga di commessa per
+#   ogni pezzo, e tutte citano come sorgente_riga la riga del kit: i pezzi
+#   prendevano nome e note del kit. Il pezzo ha l'articolo del componente,
+#   la riga del kit quello del kit: l'attivita' «e'» la riga di documento
+#   solo se l'articolo e' lo stesso (V-C-1-b (a): la struttura, non il segno
+#   meta.componente_di che scrive il backend).
+#   La regola la leggono tre strade: lo smistamento (la descrizione), l'emissione
+#   (le note) e la riparazione dei pezzi (20261208-56). Sta qui, una volta
+#   (regola del 2).
+#
+# -- COME LAVORA ---------------------------------------------------
+#   La tabella delle righe del tipo di sorgente da config.fn_sorgente_livelli,
+#   la stessa sede di 20261208-33 e -36. Se la tabella ha articolo_id e la
+#   riga c'e' con lo stesso articolo, una riga con la sua descrizione (NULL se
+#   la tabella non ha la colonna, come le righe di contratto, o se e' vuota).
+#   Altrimenti nessuna riga. SQL dinamico con %I su nomi letti dal catalogo.
+#
+# -- PERCHE' SECURITY INVOKER -----------------------------------------
+#   La riga si legge con gli occhi di chi chiama, come la leggeva lo smistamento
+#   (20261208-36) e come la legge il guard della provenienza: le due madri che
+#   la chiamano sono INVOKER. EXECUTE all'app dai privilegi di default.
+# La rollback toglie la funzione.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261208-53-create-fn-riga-documento-dell-attivita-mctit.yaml
+
+  - changeSet:
+      id: 20261208-53-create-fn-riga-documento-dell-attivita
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Building block vendite.fn_riga_documento_dell_attivita: la riga di documento che un'attività di
+        commessa è (la sorgente_riga con lo stesso articolo), con la sua descrizione. Brief: brief-db-righe-
+        documento-posizione-descrizione-note, giro 2, lotto C, V-C-1.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION vendite.fn_riga_documento_dell_attivita(
+                  p_sorgente_tipo_id vendite.commesse_attivita.sorgente_tipo_id%TYPE,
+                  p_sorgente_riga    vendite.commesse_attivita.sorgente_riga%TYPE,
+                  p_articolo_id      vendite.commesse_attivita.articolo_id%TYPE
+              )
+              RETURNS TABLE (descrizione text)  -- nudo: la descrizione di righe di tabelle diverse, secondo il tipo
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  v_righe_schema  pg_catalog.pg_namespace.nspname%TYPE;
+                  v_righe_tabella pg_catalog.pg_class.relname%TYPE;
+                  v_ha_descr      boolean;  -- nudo: la tabella delle righe ha la descrizione
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   La riga di documento che un'attivita' di commessa E': la
+                  --   sorgente_riga, nella tabella delle righe del tipo di
+                  --   sorgente, se porta lo stesso articolo dell'attivita'. Una
+                  --   riga in uscita, con la descrizione della riga di documento
+                  --   (NULL se vuota o se la tabella non ha la colonna).
+                  --   Nessuna riga se l'attivita' non e' quella riga: il pezzo di
+                  --   un kit (l'articolo del componente, la riga del kit), una
+                  --   provenienza senza riga o senza tabella delle righe, una
+                  --   riga che chi chiama non vede.
+                  --
+                  -- Uso:
+                  --   SELECT r.descrizione
+                  --     FROM vendite.fn_riga_documento_dell_attivita(
+                  --              ca.sorgente_tipo_id, ca.sorgente_riga, ca.articolo_id) r;
+                  --
+                  -- SECURITY INVOKER: legge la riga con gli occhi di chi chiama.
+                  -- Pura, non solleva.
+                  -- =========================================================
+                  IF p_sorgente_tipo_id IS NULL OR p_sorgente_riga IS NULL OR p_articolo_id IS NULL THEN
+                      RETURN;
+                  END IF;
+
+                  SELECT l.righe_schema, l.righe_tabella,
+                         EXISTS (SELECT 1
+                                   FROM pg_catalog.pg_attribute a
+                                  WHERE a.attrelid = l.righe_relid
+                                    AND a.attname  = 'descrizione'
+                                    AND a.attnum   > 0
+                                    AND NOT a.attisdropped)
+                    INTO v_righe_schema, v_righe_tabella, v_ha_descr
+                    FROM config.fn_sorgente_livelli(p_sorgente_tipo_id) l
+                   WHERE EXISTS (SELECT 1
+                                   FROM pg_catalog.pg_attribute a
+                                  WHERE a.attrelid = l.righe_relid
+                                    AND a.attname  = 'articolo_id'
+                                    AND a.attnum   > 0
+                                    AND NOT a.attisdropped);
+
+                  IF v_righe_tabella IS NULL THEN
+                      RETURN;
+                  END IF;
+
+                  RETURN QUERY EXECUTE format(
+                      'SELECT %s FROM %I.%I r WHERE r.id = $1 AND r.articolo_id = $2',
+                      CASE WHEN v_ha_descr THEN 'NULLIF(btrim(r.descrizione), '''')::text'
+                           ELSE 'NULL::text' END,
+                      v_righe_schema, v_righe_tabella)
+                    USING p_sorgente_riga, p_articolo_id;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION vendite.fn_riga_documento_dell_attivita(vendite.commesse_attivita.sorgente_tipo_id%TYPE, vendite.commesse_attivita.sorgente_riga%TYPE, vendite.commesse_attivita.articolo_id%TYPE) IS
+                'Building block: la riga di documento che un''attività di commessa è. La riga p_sorgente_riga, nella tabella delle righe del tipo di sorgente p_sorgente_tipo_id (config.fn_sorgente_livelli), se porta lo stesso articolo dell''attività (p_articolo_id): una riga in uscita, con la descrizione della riga di documento (NULL se vuota o se la tabella non ha la colonna, come le righe di contratto). Nessuna riga se l''attività non è quella riga: il pezzo di un kit, che ha l''articolo del componente e cita la riga del kit; una provenienza senza riga o senza tabella delle righe; una riga che chi chiama non vede. Dice da dove l''attività prende descrizione (vendite.fn_upsert_commessa_attivita) e note di riga (vendite.fn_emit_attivita_fatturabili_da_commessa): il pezzo di un kit prende la descrizione del suo articolo, e le note del kit non scendono sui pezzi. SECURITY INVOKER, pura, non solleva.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS vendite.fn_riga_documento_dell_attivita(vendite.commesse_attivita.sorgente_tipo_id%TYPE, vendite.commesse_attivita.sorgente_riga%TYPE, vendite.commesse_attivita.articolo_id%TYPE);
