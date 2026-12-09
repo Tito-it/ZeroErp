@@ -505,7 +505,7 @@ sono due, e accanto al riferimento compare il segno di chi ferma la riga:
 * **cliente da verificare** (segno del soggetto): il cliente del conto di fatturazione è nato da
   un'iscrizione e nessun operatore l'ha ancora verificato, quindi la fattura non passerebbe il
   cancello dell'emissione ([Soggetti e ruoli](/guide/soggetti-e-ruoli-anagrafici#il-soggetto-da-verificare)).
-  Si esce verificandolo dalla sua scheda.
+  Il pulsante porta alla sua scheda, dove lo si verifica.
 
 Se valgono tutti e due, il motivo scritto è quello del lotto, ma il segno del soggetto c'è comunque.
 I totali sopra la lista tolgono solo i trattenuti, e dicono quanti sono. Il gruppo col cliente da

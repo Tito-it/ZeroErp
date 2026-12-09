@@ -305,6 +305,16 @@ export const STATO_ISCRIZIONE = Object.freeze({
   RIFIUTATA: 'RIFIUTATA',
 })
 
+// Le due azioni di riga di una domanda d'iscrizione (registro
+// `config.azioni_riga`, superficie `anagrafiche.vw_iscrizioni_azioni`; R-B6-2
+// del brief-db-accessi-area-clienti): il registro dice quali colonne della riga
+// portano il motivo del gesto spento (l'azienda di lavoro, lo stato), e il BB
+// `useAzioneRiga` le legge.
+export const AZIONE_RIGA_ISCRIZIONE = Object.freeze({
+  APPROVA: 'APPROVA_ISCRIZIONE',
+  RIFIUTA: 'RIFIUTA_ISCRIZIONE',
+})
+
 // Da dove viene l'obbligo del secondo fattore (`motivo` dello stato).
 export const MOTIVO_OBBLIGO_SECONDO_FATTORE = {
   CREDENZIALE: 'CREDENZIALE',

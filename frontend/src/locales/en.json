@@ -6277,7 +6277,8 @@
       "articolo_componente": "BOM component",
       "asset": "Asset",
       "movimento": "Stock movement",
-      "ricevuta": "Receipt"
+      "ricevuta": "Receipt",
+      "soggetto": "Subject"
     },
     "registri_giornale": {
       "event_log": "Domain events",
@@ -6582,6 +6583,7 @@
       "aggiungi_ruolo": "Add role",
       "select_ruolo": "Select role...",
       "genera_cf": "Generate tax code from personal data",
+      "genera_cf_errore": "The tax code could not be calculated.",
       "soggetto": "Subject",
       "cambio_natura_blocco": {
         "altra_macro_tipologia": "The chosen legal nature belongs to another family: a natural person does not become a company, and vice versa. Choose a nature of the same family, or create a new party.",
@@ -6765,6 +6767,10 @@
       "approvata_veste_revocata": "The application closed as rejected: this person's access at the company is revoked.",
       "rifiutata": "Application rejected.",
       "rifiuta_spiegazione": "You are rejecting the application of {nome}. The reason stays on the application, next to the one it reached you for.",
+      "decisione_blocco": {
+        "altra_azienda": "The application belongs to another company: it is approved or rejected by whoever works on the company it reached.",
+        "non_in_richiesta": "The application is no longer waiting for an operator: it is still waiting for the email confirmation, or it has already been closed."
+      },
       "drawer_title": "Sign-up application",
       "sezione_esito": "Reasons",
       "sezione_domanda": "The application",

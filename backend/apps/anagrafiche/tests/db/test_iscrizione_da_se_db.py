@@ -22,7 +22,7 @@ Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
    password (l'email non ha una credenziale); la conferma e' `CONFERMATA` e il soggetto
    nasce da verificare
 2) IscrizioneDaSeDbTests.test_password_rifiutata_non_brucia_il_link — una password che le
-   regole di Django rifiutano e' un 400 col campo, e il link resta buono
+   regole di Django rifiutano e' un 400 col campo del corpo (`new_password`), e il link resta buono
 3) IscrizioneDaSeDbTests.test_chiave_estranea_rifiutata — una chiave fuori dal verbo e' un 400
    che la nomina, prima del DB
 4) IscrizioneDaSeDbTests.test_token_che_non_vale — il link inventato e' `E_TOKEN`
@@ -39,10 +39,15 @@ Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
 9) IscrizioneDaSeDbTests.test_operatore_approva_la_richiesta — R-B6-1: una seconda domanda sullo stesso
    soggetto, ancora da verificare, arriva all'operatore (`RICHIESTA`); la coda la porta col filtro di
    partenza e la chiave del motivo, il dettaglio coi dati dichiarati e gli indirizzi decodificati;
-   l'approvazione e' `CONFERMATA` e manda l'invito della veste (Q-BE-B6-1) dalla porta dell'azienda
+   l'approvazione e' `CONFERMATA` e manda l'invito della veste (Q-BE-B6-1) dalla porta dell'azienda.
+   R-B6-2: in `RICHIESTA` i motivi delle due azioni sono vuoti, decisa portano `NON_IN_RICHIESTA`
 10) IscrizioneDaSeDbTests.test_operatore_rifiuta_col_motivo — senza testo `E_ISCRIZIONE_MOTIVO_OBBLIGATORIO`
    col campo; col testo `RIFIUTATA`, il codice del sistema resta in `motivo` e il testo in `motivo_rifiuto`;
+   gia' chiusa e senza testo `E_ISCRIZIONE_NON_IN_RICHIESTA` (R-B6-2: prima lo stato, poi il motivo);
    uno stato fuori vocabolario nel filtro e' un 400
+11) IscrizioneDaSeDbTests.test_luogo_che_non_torna_sul_campo_della_domanda — V-1 (/verifica del
+   2026-12-09): la prova della nascita rifiuta il luogo col campo che il guard nomina (`comune_id`), e il
+   rifiuto accende la chiave della domanda, `comune_nascita_id`; nessuna email parte
 """
 from __future__ import annotations
 
@@ -220,7 +225,9 @@ class IscrizioneDaSeDbTests(unittest.TestCase):
         with self.assertRaises(Exception) as ctx, transaction.atomic():
             self.svc.conferma(token, password="corta", password_confirm="corta", ip=None)
         api = ErrorTranslator.to_api_error(ctx.exception)
-        self.assertEqual("E_ISCRIZIONE_PASSWORD_MANCANTE", api.code, api.message)
+        # R-A-3: il codice suo, sul campo del corpo `new_password` (V-2).
+        self.assertEqual("E_ISCRIZIONE_PASSWORD_NON_VALIDA", api.code, api.message)
+        self.assertEqual(("new_password",), tuple(api.fields or ()))
         # Il link resta buono.
         self.assertEqual({"valid": True, "requires_password": True}, self.svc.richiede_password(token))
 
@@ -366,6 +373,10 @@ class IscrizioneDaSeDbTests(unittest.TestCase):
         self.assertEqual("anagrafiche.iscrizioni.stato.richiesta", riga["stato_key"])
         self.assertTrue(riga["motivo_key"].startswith("anagrafiche.iscrizioni.motivo."), riga["motivo_key"])
         self.assertEqual(self.url, riga["porta_url"])
+        # R-B6-2: la domanda della mia azienda in RICHIESTA si decide, senza motivo.
+        self.assertEqual((None, None, None, None), (
+            riga["approvazione_blocco_reason"], riga["approvazione_blocco_reason_key"],
+            riga["rifiuto_blocco_reason"], riga["rifiuto_blocco_reason_key"]))
 
         dettaglio = operatore.get_iscrizione(domanda)
         self.assertEqual(("Iscritti", "Primo", self.cf), (dettaglio["cognome"], dettaglio["nome"],
@@ -383,7 +394,13 @@ class IscrizioneDaSeDbTests(unittest.TestCase):
         self.assertEqual(email, invito["destinatario"])
         self.assertTrue(invito["variabili"]["link"].startswith(self.url), invito["variabili"]["link"])
         self.assertTrue(invito["variabili"]["entita"].startswith("Cliente "))
-        self.assertEqual("CONFERMATA", operatore.get_iscrizione(domanda)["stato"])
+        decisa = operatore.get_iscrizione(domanda)
+        self.assertEqual("CONFERMATA", decisa["stato"])
+        # R-B6-2: decisa, i due gesti si spengono col motivo della check.
+        self.assertEqual(
+            ("NON_IN_RICHIESTA", "anagrafiche.iscrizioni.decisione_blocco.non_in_richiesta"),
+            (decisa["approvazione_blocco_reason"], decisa["approvazione_blocco_reason_key"]))
+        self.assertEqual("NON_IN_RICHIESTA", decisa["rifiuto_blocco_reason"])
 
         with self.assertRaises(Exception) as ctx, transaction.atomic():
             operatore.approva(domanda, invitato_da_user_id=self.operatore)
@@ -409,6 +426,26 @@ class IscrizioneDaSeDbTests(unittest.TestCase):
         self.assertEqual(("RIFIUTATA", motivo, "Non e' il titolare"),
                          (dettaglio["stato"], dettaglio["motivo"], dettaglio["motivo_rifiuto"]))
 
+        # R-B6-2, l'ordine nuovo: una domanda gia' chiusa, senza motivo, dice
+        # che non aspetta piu' un operatore, non che manca il motivo.
+        with self.assertRaises(Exception) as ctx, transaction.atomic():
+            operatore.rifiuta(domanda, {})
+        self.assertEqual("E_ISCRIZIONE_NON_IN_RICHIESTA", ErrorTranslator.to_api_error(ctx.exception).code)
+
         with self.assertRaises(Exception) as ctx:
             operatore.list_iscrizioni(stato="BOH")
         self.assertEqual("E_ANAG_VALIDAZIONE", ErrorTranslator.to_api_error(ctx.exception).code)
+
+    def test_luogo_che_non_torna_sul_campo_della_domanda(self) -> None:
+        # Il codice della domanda porta Roma (il builder senza comune); il
+        # comune dichiarato e' un altro.
+        with connection.cursor() as cur:
+            cur.execute("SELECT id FROM config.comuni WHERE extra_country ->> 'codice_catastale' <> 'H501'"
+                        " ORDER BY id LIMIT 1")
+            altrove = cur.fetchone()[0]
+        with self.assertRaises(Exception) as ctx, transaction.atomic():
+            self._domanda(comune_nascita_id=altrove)
+        api = ErrorTranslator.to_api_error(ctx.exception)
+        self.assertEqual("E_CF_INCOERENTE_LUOGO_NASCITA", api.code, api.message)
+        self.assertEqual(("comune_nascita_id",), tuple(api.fields or ()))
+        self.assertEqual([], self.email.spedite)

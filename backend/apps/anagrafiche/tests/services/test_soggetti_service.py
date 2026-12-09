@@ -49,7 +49,7 @@ Indice test eseguiti:
 31) test_by_id_not_found — record inesistente → E_ANAG_NOT_FOUND
 32) test_create_soggetto_pf_senza_sesso_non_lo_inventa — sesso assente → None al repository: lo giudica il guard DB
 33) test_create_soggetto_pf_passa_dettaglio_e_piva — DI: dettaglio scelto e P.IVA arrivano al repository
-34) test_genera_cf_con_sesso_x_rifiutato — il CF codifica solo M/F: con X niente calcolo
+34) test_genera_cf_dal_db — il calcolo e' del DB: i dati nella forma del soggetto, nessun giudizio qui
 35) test_assign_ruolo_con_indirizzi_del_ruolo — gli indirizzi vanno al RUOLO, dalla madre del DB
 35-bis) test_indirizzi_ruolo_pre_check_della_via_nuova — via nuova incompleta, non-oggetto, non-lista: 400 prima di scrivere
 36) test_assign_ruolo_con_flusso_dedicato_rifiutato — CL/FO/EF/RIS_UMANA → E_ANAG_VALIDAZIONE, rimando al flusso
@@ -330,7 +330,7 @@ class TestSoggettiCreate(TestCase):
         self.assertEqual(
             (kwargs["codice_fiscale"], kwargs["sesso"]), ("RSSMRA80A01H501Z", "F"),
         )
-        repo.get_codice_catastale.assert_not_called()
+        repo.codice_fiscale_calcolato.assert_not_called()
 
     @patch(SOGG_REPO, autospec=True)
     def test_valida_cf_piva_motivi_dal_db(self, mock_repo):
@@ -361,17 +361,25 @@ class TestSoggettiCreate(TestCase):
         }])
 
     @patch(SOGG_REPO, autospec=True)
-    def test_genera_cf_con_sesso_x_rifiutato(self, mock_repo):
-        """Il CF codifica solo M e F: con X un calcolo darebbe il CF di un
-        uomo, cioe' un sesso inventato."""
+    def test_genera_cf_dal_db(self, mock_repo):
+        """Il calcolo e' del DB (8-bis, `script.fn_codice_fiscale_calcolato`):
+        il service passa i dati nella forma del soggetto (sesso maiuscolo, la
+        data come data, il luogo `comune_nascita_id` come `comune_id`) e non
+        giudica niente, nemmeno il sesso X: lo rifiuta la funzione, col campo.
+        Il binding e i rifiuti veri: `tests/db/test_soggetti_cf_coerente_db`
+        (5, 6)."""
+        from datetime import date
         from apps.anagrafiche.services.soggetti_service import SoggettiService
-        with self.assertRaises(ServiceError) as ctx:
-            SoggettiService().genera_cf({
-                "cognome": "Rossi", "nome": "Mario", "sesso": "X",
-                "comune_nascita_id": 1, "data_nascita": "1980-01-01",
-            })
-        self.assertEqual(ctx.exception.code, "E_ANAG_VALIDAZIONE")
-        mock_repo.return_value.get_codice_catastale.assert_not_called()
+        repo = mock_repo.return_value
+        repo.codice_fiscale_calcolato.return_value = "RSSMRA80A01H501U"
+        esito = SoggettiService().genera_cf({
+            "cognome": " Rossi ", "nome": "Mario", "sesso": " x ",
+            "comune_nascita_id": 7, "data_nascita": "1980-01-01",
+        })
+        self.assertEqual(esito, {"codice_fiscale": "RSSMRA80A01H501U"})
+        repo.codice_fiscale_calcolato.assert_called_once_with(
+            cognome="Rossi", nome="Mario", data_nascita=date(1980, 1, 1), sesso="X", comune_id=7,
+        )
 
     @patch(SOGG_REPO, autospec=True)
     def test_create_soggetto_pg_ok(self, mock_repo):

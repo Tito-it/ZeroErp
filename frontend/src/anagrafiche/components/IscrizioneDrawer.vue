@@ -11,6 +11,10 @@
 //    `approva`/`rifiuta` con la domanda e la pagina, che li fa anche dal kebab
 //    della lista, possiede dialog e chiamate. Una sede sola per la decisione.
 //    Dopo la decisione la pagina chiama `ricarica()` (esposto).
+// ⭐ Quando non si decide lo dice il DB (R-B6-2): il dettaglio porta il primo
+//    motivo della check della decisione (l'azienda di lavoro, lo stato), e i
+//    due gesti si spengono con la sua frase (BB `useAzioneRiga`). Il livello lo
+//    sa la pagina (`puoDecidere`): senza, i gesti non ci sono.
 // ⭐ Due motivi, due significati (Q-LI-1 (a)): `motivo` e' il CODICE del
 //    sistema (perche' la domanda e' arrivata all'operatore), tradotto da
 //    `motivo_key`; `motivo_rifiuto` e' il TESTO dell'operatore, com'e'.
@@ -20,7 +24,8 @@ import Tag from 'primevue/tag'
 import AppDrawer from '../../core/components/AppDrawer.vue'
 import DrawerActionsBar from '../../core/components/DrawerActionsBar.vue'
 import { useApiHandler } from '../../core/composables/useApiHandler'
-import { DRAWER_WIDTH, MANAGE_ICONS, STATO_ISCRIZIONE, STATUS_ICONS } from '../../core/constants'
+import { useAzioneRiga } from '../../core/composables/useAzioneRiga'
+import { AZIONE_RIGA_ISCRIZIONE, DRAWER_WIDTH, MANAGE_ICONS, STATUS_ICONS } from '../../core/constants'
 import { displayDate, displayTimestamp } from '../../core/utils/date'
 import { formatCurrency } from '../../core/utils/format'
 import { labelOrCode } from '../../core/utils/i18nLabel'
@@ -59,20 +64,24 @@ watch(
 )
 defineExpose({ ricarica })
 
-const inRichiesta = computed(() => domanda.value?.stato === STATO_ISCRIZIONE.RICHIESTA)
+const approvazione = useAzioneRiga(AZIONE_RIGA_ISCRIZIONE.APPROVA)
+const rifiuto = useAzioneRiga(AZIONE_RIGA_ISCRIZIONE.RIFIUTA)
 
 const azioni = computed(() => {
-  if (!domanda.value || !inRichiesta.value || !props.puoDecidere) return []
+  const d = domanda.value
+  if (!d || !props.puoDecidere) return []
   return [
     {
       key: 'approva', kind: 'state', severity: 'success',
       label: t('anagrafiche.iscrizioni.approva'), icon: MANAGE_ICONS.APPROVE,
-      command: () => emit('approva', domanda.value),
+      disabled: approvazione.bloccata(d), tooltip: approvazione.motivo(d),
+      command: () => emit('approva', d),
     },
     {
       key: 'rifiuta', kind: 'state', severity: 'danger', outlined: true,
       label: t('anagrafiche.iscrizioni.rifiuta'), icon: MANAGE_ICONS.REJECT,
-      command: () => emit('rifiuta', domanda.value),
+      disabled: rifiuto.bloccata(d), tooltip: rifiuto.motivo(d),
+      command: () => emit('rifiuta', d),
     },
   ]
 })

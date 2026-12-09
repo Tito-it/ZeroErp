@@ -2,7 +2,7 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-09
 
-**Riparte: il team BE/FE, prima le tre chiavi i18n che il DB emette (richiesta 5 del §5.15.16, «Il giro DB del 2026-12-09, la costruzione»): il giro DB del 2026-12-09 è applicato e committato, ma `check-i18n-keys` (CI) lo rifiuta finché le chiavi mancano, e il push del branch DB le aspetta. Poi il team BE/FE con le richieste 1-4 dello stesso paragrafo e il bersaglio del soggetto; Tid, l'`EXPLAIN` del cruscotto come app; la sessione DB con R-A-2, dopo Q-A2-a.** ⚠️ Fino al 2026-12-09 qui c'era «Riparte: il team BE/FE, le tre chiavi i18n …; poi Tid (apply, pgTAP, commit) del giro DB del 2026-12-09 … e l'`EXPLAIN` del cruscotto come app».  R-A-1, R-A-3, R-B6-2 e 8-bis sono scritti e provati sullo scratch il 2026-12-09; R-A-4 è riprodotto in un pgTAP e corretto lo stesso giorno (Q-RA4-1 ✅ (a), `20261208-71`). ⚠️ Fino al 2026-12-09 qui c'era anche «Riparte: Tid, la decisione Q-RA4-1 (R-A-4)», e «R-A-4 è riprodotto in un pgTAP che resta rosso finché Tid non decide la correzione». ⚠️ Fino al 2026-12-09 qui c'era «Riparte: `/verifica-db` di R-F-3 in una sessione nuova, poi Tid (apply, pgTAP, commit) e l'`EXPLAIN` del cruscotto come app; poi la sessione DB con R-A-3, R-A-1, R-B6-2. Il team BE/FE riparte dopo l'apply di R-F-3, col bersaglio del soggetto». R-F-3 è scritto e provato sullo scratch il 2026-12-09 (§5.15.16, «R-F-3, la costruzione»). ⚠️ Fino al 2026-12-09 qui c'era «Riparte: la sessione DB con R-F-3 (la riga `SOGGETTO` di `config.tipi_entita`), poi R-A-1, R-A-3, R-B6-2; Tid, l'`EXPLAIN` del cruscotto come app. Il team BE/FE riparte dopo l'apply di R-F-3, col bersaglio del soggetto». Il BE/FE di R-F-2 è fatto, verificato (`/verifica`) e committato il 2026-12-09, tranne il bersaglio del soggetto (§5.15.16, «R-F-2 a video, il BE/FE»). ⚠️ Fino al 2026-12-09 qui c'era «Riparte: la sessione DB con R-F-3, R-A-1, R-A-3, R-B6-2; Tid, l'`EXPLAIN` del cruscotto come app e il commit del BE/FE di R-F-2», e prima «Riparte: Tid, l'`EXPLAIN` del cruscotto come app; il team BE/FE con la riga 2». Il nucleo INVOKER (`20261208-51`, `-52`) è verificato, applicato su dbdev il 2026-12-09, pgTAP verdi, doc rigenerata, committato lo stesso giorno (§5.15.16, «Il nucleo INVOKER, la costruzione»). ⚠️
+**Riparte: il team BE/FE con la prova a mano dalla porta vera (riga 4); Tid, l'`EXPLAIN` del cruscotto come app; la sessione DB con R-A-2, dopo Q-A2-a.** ⚠️ Fino al 2026-12-09 qui c'era «Riparte: Tid, il commit del BE/FE del giro DB del 2026-12-09 …»: il BE/FE è verificato e committato il 2026-12-09. ⚠️ Fino al 2026-12-09 qui c'era «Riparte: Tid, le decisioni V-1 e V-2 della `/verifica` …» (decise da Tid il 2026-12-09: V-1 (b), V-2 come proposto; fatte). ⚠️ Fino al 2026-12-09 qui c'era «Riparte: Tid, `/verifica` e il commit del BE/FE del giro DB del 2026-12-09 …». ⚠️ Fino al 2026-12-09 qui c'era «Riparte: il team BE/FE, prima le tre chiavi i18n che il DB emette (richiesta 5 …); poi il team BE/FE con le richieste 1-4 dello stesso paragrafo e il bersaglio del soggetto; Tid, l'`EXPLAIN` del cruscotto come app; la sessione DB con R-A-2, dopo Q-A2-a». ⚠️ Fino al 2026-12-09 qui c'era «Riparte: il team BE/FE, le tre chiavi i18n …; poi Tid (apply, pgTAP, commit) del giro DB del 2026-12-09 … e l'`EXPLAIN` del cruscotto come app».  R-A-1, R-A-3, R-B6-2 e 8-bis sono scritti e provati sullo scratch il 2026-12-09; R-A-4 è riprodotto in un pgTAP e corretto lo stesso giorno (Q-RA4-1 ✅ (a), `20261208-71`). ⚠️ Fino al 2026-12-09 qui c'era anche «Riparte: Tid, la decisione Q-RA4-1 (R-A-4)», e «R-A-4 è riprodotto in un pgTAP che resta rosso finché Tid non decide la correzione». ⚠️ Fino al 2026-12-09 qui c'era «Riparte: `/verifica-db` di R-F-3 in una sessione nuova, poi Tid (apply, pgTAP, commit) e l'`EXPLAIN` del cruscotto come app; poi la sessione DB con R-A-3, R-A-1, R-B6-2. Il team BE/FE riparte dopo l'apply di R-F-3, col bersaglio del soggetto». R-F-3 è scritto e provato sullo scratch il 2026-12-09 (§5.15.16, «R-F-3, la costruzione»). ⚠️ Fino al 2026-12-09 qui c'era «Riparte: la sessione DB con R-F-3 (la riga `SOGGETTO` di `config.tipi_entita`), poi R-A-1, R-A-3, R-B6-2; Tid, l'`EXPLAIN` del cruscotto come app. Il team BE/FE riparte dopo l'apply di R-F-3, col bersaglio del soggetto». Il BE/FE di R-F-2 è fatto, verificato (`/verifica`) e committato il 2026-12-09, tranne il bersaglio del soggetto (§5.15.16, «R-F-2 a video, il BE/FE»). ⚠️ Fino al 2026-12-09 qui c'era «Riparte: la sessione DB con R-F-3, R-A-1, R-A-3, R-B6-2; Tid, l'`EXPLAIN` del cruscotto come app e il commit del BE/FE di R-F-2», e prima «Riparte: Tid, l'`EXPLAIN` del cruscotto come app; il team BE/FE con la riga 2». Il nucleo INVOKER (`20261208-51`, `-52`) è verificato, applicato su dbdev il 2026-12-09, pgTAP verdi, doc rigenerata, committato lo stesso giorno (§5.15.16, «Il nucleo INVOKER, la costruzione»). ⚠️
 Fino al 2026-12-09 qui c'era «Riparte: Tid, il commit del nucleo INVOKER; l'`EXPLAIN` del cruscotto come app», «Riparte: Tid, l'apply del nucleo INVOKER», e prima «Riparte: `/verifica-db` in una
 sessione nuova del nucleo INVOKER». Poi la sessione DB prende R-A-1, R-A-3 e R-B6-2 (Q-B6-2-a ✅ (a)); R-A-2 aspetta Q-A2-a dal BE/FE.
 Q-CH-1 ✅: tutto resta in questo brief, 8-bis, punto 26 e ritiri compresi. R-A-4 prima si riproduce in
@@ -17,11 +17,11 @@ Qui resta solo ciò che serve per chiudere.
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | sessione DB, poi Tid | **R-F-2 e R-F-1**: il nucleo INVOKER è scritto e provato (`20261208-51` il nucleo e la porta, `-52` la vista). `/verifica-db` ✅ 2026-12-09 (`-51`, `-52`, i due pgTAP, le pagine: nessun difetto; `-18`, già committato, fuori dal suo perimetro). ✅ 2026-12-09 apply, pgTAP verdi, doc auto-generata, commit. Resta l'`EXPLAIN` come app | §5.15.16, «Il nucleo INVOKER, la costruzione» | — |
-| 2 | team BE/FE, poi sessione DB, poi team BE/FE | R-F-2 a video: ✅ 2026-12-09 il secondo motivo, la chiave, i segni, i totali (Q-RF-3), le tre guide e il manuale API, verificati e committati. Resta il bersaglio del soggetto: prima **R-F-3** (sessione DB, la riga `SOGGETTO` in `config.tipi_entita`, Q-RF-2), poi la destinazione nel FE | §5.15.16, «R-F-2 a video, il BE/FE» | R-F-3 per il bersaglio: scritto e provato 2026-12-09 (Q-RF3-1 ✅ `anagrafiche.soggetti`), ✅ applicato e committato 2026-12-09; aspetta le chiavi i18n nei locales, poi la destinazione nel FE |
+| 2 | team BE/FE, poi sessione DB, poi team BE/FE | R-F-2 a video: ✅ 2026-12-09 il secondo motivo, la chiave, i segni, i totali (Q-RF-3), le tre guide e il manuale API, verificati e committati. Resta il bersaglio del soggetto: prima **R-F-3** (sessione DB, la riga `SOGGETTO` in `config.tipi_entita`, Q-RF-2), poi la destinazione nel FE | §5.15.16, «R-F-2 a video, il BE/FE» | R-F-3 per il bersaglio: scritto e provato 2026-12-09 (Q-RF3-1 ✅ `anagrafiche.soggetti`), ✅ applicato e committato 2026-12-09; ✅ 2026-12-09 le chiavi i18n e la destinazione `SOGGETTO` nel FE, col gesto accanto al segno del soggetto (committato il 2026-12-09) |
 | 3 | sessione DB | ✅ 2026-12-09 scritti e provati: **R-A-1** (il template `ISCRIZIONE_CONFERMA`, `azienda` e `link`; `scadenza` aspetta Q-RA1-1), **R-A-3** (`E_ISCRIZIONE_PASSWORD_NON_VALIDA`), **R-A-4** riprodotto (caso 43: domanda e conferma nella stessa transazione; caso 44: il verbo faceva scattare i controlli differiti di chi chiama) e corretto (Q-RA4-1 ✅ (a), `20261208-71`); ✅ 2026-12-09 applicati, pgTAP verdi, doc rigenerata, committati. Resta **R-A-2** (prima Q-A2-a) | §5.15.16, «Il giro DB del 2026-12-09, la costruzione» | Q-A2-a per R-A-2 |
-| 4 | team BE/FE | La parte A (le pagine anonime dell'iscrizione): ✅ committata in `3b15ecd74`; resta la prova a mano dalla porta vera (la pagina, l'email, il link, la conferma), e il codice della password (R-A-3) | §5.15.16, A e «L'analisi BE/FE di A1-A5» | — (R-A-1 applicato il 2026-12-09) |
-| 5 | sessione DB, poi team BE/FE | **R-B6-2**: ✅ 2026-12-09 scritta e provata la check `fn_check_decisione_iscrizione` (azienda di lavoro e stato; il livello resta al verbo, come per la verifica del soggetto), chiamata dai due verbi dopo il lucchetto, e la vista `vw_iscrizioni_azioni` registrata in `config.azioni_riga`; ✅ 2026-12-09 applicata e committata; poi il BE ne legge i motivi nella coda e nel dettaglio | §5.15.18, «R-B6-2, la costruzione» | le chiavi i18n, poi il team BE/FE |
-| 6 | sessione DB, poi team BE/FE | **8-bis**: ✅ 2026-12-09 scritti e provati il carattere di controllo (`script.fn_codice_fiscale_controllo`), il calcolo intero (`script.fn_codice_fiscale_calcolato`) e i pgTAP; ✅ 2026-12-09 applicati e committati; poi il BE ritira `genera_cf_it` | §5.15.17, «8-bis, la costruzione» | il team BE/FE |
+| 4 | team BE/FE | La parte A (le pagine anonime dell'iscrizione): ✅ committata in `3b15ecd74`; resta la prova a mano dalla porta vera (la pagina, l'email, il link, la conferma); il codice della password (R-A-3) ✅ 2026-12-09, committato | §5.15.16, A e «L'analisi BE/FE di A1-A5» | — (R-A-1 applicato il 2026-12-09) |
+| 5 | sessione DB, poi team BE/FE | **R-B6-2**: ✅ 2026-12-09 scritta e provata la check `fn_check_decisione_iscrizione` (azienda di lavoro e stato; il livello resta al verbo, come per la verifica del soggetto), chiamata dai due verbi dopo il lucchetto, e la vista `vw_iscrizioni_azioni` registrata in `config.azioni_riga`; ✅ 2026-12-09 applicata e committata; ✅ 2026-12-09 il BE ne legge i motivi nella coda e nel dettaglio, il FE li mostra col registro (`useAzioneRiga`), committato il 2026-12-09 | §5.15.18, «R-B6-2, la costruzione»; §5.15.16, «Il BE/FE del giro DB del 2026-12-09» | — |
+| 6 | sessione DB, poi team BE/FE | **8-bis**: ✅ 2026-12-09 scritti e provati il carattere di controllo (`script.fn_codice_fiscale_controllo`), il calcolo intero (`script.fn_codice_fiscale_calcolato`) e i pgTAP; ✅ 2026-12-09 applicati e committati; ✅ 2026-12-09 il BE calcola dal DB (`genera_cf`), committato il 2026-12-09; ✅ 2026-12-09 cancellato `cf_validator_it.py` (ok di Tid) | §5.15.17, «8-bis, la costruzione»; §5.15.16, «Il BE/FE del giro DB del 2026-12-09» | — |
 | 7 | Tid, poi sessione DB e team BE/FE | **Il punto 26**: il verbo del reset della password e la chiusura del DML dell'app su `config.token_monouso`; nello stesso giro la RLS del token e il `DELETE` della riga 93 del registro del debito | §5.15.16, punto 26 | la decisione di Tid sul verbo |
 | 8 | team BE/FE, poi sessione DB | **I ritiri**: la firma vecchia di `fn_invita_veste`, il ponte del JSON del token, l'`EXECUTE` dell'app su `fn_accendi_veste`; poi `activate-shop`, lo stub `shop/register/check-email/` e la chiusura dell'`INSERT` dell'app sulle vesti; i template email delle porte ritirate, dopo il censimento Q-RT-1 | §5.15.16, G; archivio §5.3.6, §5.15.15 | il passaggio del BE, Q-RT-1 e il via di Tid |
 | 9 | sessione DB | La chiusura: la suite pgTAP intera una volta, i debiti residui in un brief nuovo, l'archiviazione in `work-done/` | — | 1 … 8 |
@@ -40,7 +40,7 @@ i ritiri **restano in questo brief e si fanno qui**, e la chiusura (passo 9) li 
 che il DB accetta sono la stessa regola? **Proposta:** il BB di R-A-2 è la sede unica, e il modulo lo legge.
 **Q-RT-1** (al team BE/FE; §5.15.16, G): chi compone ancora `INVITO_SHOP`, `INVITO_SHOP_CROSS`, `INVITO_PORTALE`,
 `INVITO_PORTALE_CROSS`. **Q-RA1-1** (al team BE/FE; R-A-1): la variabile `scadenza` nel template dell'iscrizione. Il template del 2026-12-09 non la usa, perché il BE oggi passa solo `azienda` e `link`: se il BE la passa, la riga del CSV la aggiunge.
-**Da committare:** niente del giro DB del 2026-12-09, committato il 2026-12-09 dopo la verifica, l'apply, i pgTAP verdi e la doc rigenerata (⚠️ il push aspetta le tre chiavi i18n del FE, richiesta 5). Il giro: R-F-3 (la riga `SOGGETTO` del CSV, la testata del caricatore `20260822-55` che non la dice più speculativa, il caso 22 di `dbops/test-bersaglio-guard-attivo-v1`); R-A-1 (la riga 10 di `email_template.csv`); R-A-3 (il codice e il messaggio 1631); R-B6-2 (`20261208-61` … `-65`, le righe 13 e 14 di `azioni_riga.csv`, le note dei due codici, la pagina manuale di `vw_iscrizioni_azioni`); 8-bis (`20261208-66` … `-70`, i sei codici `E_CF_CALCOLO_*` e i messaggi 1632-1637, `script/test-codice-fiscale-calcolato-v1`, il caso 2 di `anagrafiche/test-soggetti-cf-coerente-v1`); R-A-4 (`20261208-71`, la regola nelle `linee-guida-trigger` §«Trigger differiti»); i casi 41-49 di `anagrafiche/test-iscrizione-v1`; le pagine manuali di `dbops.fn_pgtap_cf_libero`, `script.fn_valida_codice_fiscale`, `script.fn_get_ba_nuovo_emittente_sr_id` (dalla verifica); la riga di `script.fn_codice_fiscale_calcolato` nel registro di `dbops/test-character-n-v1`; le guide `architettura-multi-face-auth`, `soggetti-e-ruoli-anagrafici`, `gestione-mail`; questo brief. Il BE/FE di R-F-2 è committato il 2026-12-09 (repository, tipi, la vista Vue, i locales, i due test, le tre guide, il manuale API, questo brief); il nucleo INVOKER in `69cfaaac9`; la doc auto-generata del giro DB del 2026-12-09 nello stesso commit. ⚠️ (analisi critica, 2026-12-08 sera) R-F-2 e R-F-1 **non aspettano più**
+**Da committare:** niente. Committato il 2026-12-09 il BE/FE del giro DB del 2026-12-09 (§5.15.16, «Il BE/FE del giro DB del 2026-12-09»: i locales, la policy e i ripieghi, `auth_helpers`, l'iscrizione, il repository delle domande, `genera_cf` e il suo repository, i test BE e DB, le due view Vue e i loro spec, `core/constants.js`, `core/bersagli.js` e lo spec, il cruscotto di competenza, il `SoggettoForm` e il suo spec, il BB `campi_db_sul_corpo` coi suoi test e le tre scritture che lo montano (da `/verifica`, V-1 e V-2), i tre manuali API, le guide `cruscotti-fatturazione` e `soggetti-e-ruoli-anagrafici`, i cataloghi BB e l'indice, `frontend-standards`, la cancellazione di `cf_validator_it.py`, questo brief). Del DB, niente del giro DB del 2026-12-09, committato il 2026-12-09 dopo la verifica, l'apply, i pgTAP verdi e la doc rigenerata (le tre chiavi i18n del FE, richiesta 5, sono nel commit del BE/FE: il push non aspetta più). Il giro: R-F-3 (la riga `SOGGETTO` del CSV, la testata del caricatore `20260822-55` che non la dice più speculativa, il caso 22 di `dbops/test-bersaglio-guard-attivo-v1`); R-A-1 (la riga 10 di `email_template.csv`); R-A-3 (il codice e il messaggio 1631); R-B6-2 (`20261208-61` … `-65`, le righe 13 e 14 di `azioni_riga.csv`, le note dei due codici, la pagina manuale di `vw_iscrizioni_azioni`); 8-bis (`20261208-66` … `-70`, i sei codici `E_CF_CALCOLO_*` e i messaggi 1632-1637, `script/test-codice-fiscale-calcolato-v1`, il caso 2 di `anagrafiche/test-soggetti-cf-coerente-v1`); R-A-4 (`20261208-71`, la regola nelle `linee-guida-trigger` §«Trigger differiti»); i casi 41-49 di `anagrafiche/test-iscrizione-v1`; le pagine manuali di `dbops.fn_pgtap_cf_libero`, `script.fn_valida_codice_fiscale`, `script.fn_get_ba_nuovo_emittente_sr_id` (dalla verifica); la riga di `script.fn_codice_fiscale_calcolato` nel registro di `dbops/test-character-n-v1`; le guide `architettura-multi-face-auth`, `soggetti-e-ruoli-anagrafici`, `gestione-mail`; questo brief. Il BE/FE di R-F-2 è committato il 2026-12-09 (repository, tipi, la vista Vue, i locales, i due test, le tre guide, il manuale API, questo brief); il nucleo INVOKER in `69cfaaac9`; la doc auto-generata del giro DB del 2026-12-09 nello stesso commit. ⚠️ (analisi critica, 2026-12-08 sera) R-F-2 e R-F-1 **non aspettano più**
 l'apply né il commit: `20261208-18` è applicato su dbdev (`databasechangelog`, 2026-12-08), ed è committato con il
 pgTAP, le pagine manuali, la doc auto-generata, questo brief e l'archivio in `09d427daf`, mergiato in `Tito-dev`
 (PR #397). Quindi `-18` non si rinumera più, e il rosso di `rls/test-rls-viste-security-invoker` 2 è sul vivo: la
@@ -87,7 +87,7 @@ Il piano dei giri e dei lotti chiusi, tutto spuntato, è nell'archivio (com'era 
   - [x] R-F-3: la riga `SOGGETTO` in `config.tipi_entita`, scritta e provata sullo scratch (sessione DB) — 2026-12-09
   - [x] `/verifica-db` (sessione nuova) di tutto il giro DB del 2026-12-09 — 2026-12-09
   - [x] apply, pgTAP, doc rigenerata (Tid), commit del giro DB del 2026-12-09 — 2026-12-09
-  - [ ] Il bersaglio del soggetto nel FE, dopo l'apply di R-F-3 (team BE/FE)
+  - [x] Il bersaglio del soggetto nel FE, dopo l'apply di R-F-3 (team BE/FE) — 2026-12-09, committato
 - **Le richieste nate dalla parte A** (§5.15.16)
   - [x] R-A-1, R-A-3, scritti e provati sullo scratch (sessione DB) — 2026-12-09
   - [ ] R-A-2 (sessione DB, dopo Q-A2-a)
@@ -98,10 +98,10 @@ Il piano dei giri e dei lotti chiusi, tutto spuntato, è nell'archivio (com'era 
   - [ ] La prova a mano dalla porta vera (team BE/FE)
 - **R-B6-2**: quali domande della coda sono decidibili (§5.15.18)
   - [x] La check, chiamata anche dai due verbi, la vista e il registro, scritti e provati (sessione DB) — 2026-12-09
-  - [ ] Il BE/FE legge la vista e spegne i gesti
+  - [x] Il BE/FE legge la vista e spegne i gesti — 2026-12-09, committato
 - **8-bis**: il calcolo del codice fiscale (§5.15.17)
   - [x] Il DB, coi pgTAP, scritto e provato sullo scratch (sessione DB) — 2026-12-09
-  - [ ] Il BE chiama `fn_codice_fiscale_calcolato` e ritira `genera_cf_it`
+  - [x] Il BE chiama `fn_codice_fiscale_calcolato` e ritira `genera_cf_it` (il modulo `cf_validator_it.py` cancellato, ok di Tid) — 2026-12-09, committato
 - **Il punto 26**: il verbo del reset della password (§5.15.16)
   - [ ] La decisione di Tid
   - [ ] Il verbo e la chiusura del DML; si arma la RLS di `config.token_monouso` e si toglie la riga 93
@@ -805,6 +805,86 @@ motivo scritto qui.
     e senza; `dbops/test-viste-app-solo-select-v1` 1 rosso nuovo, la finestra fino a `db-ci-apply` (sopra,
     R-B6-2). Catalogo identico prima e dopo. `pre-commit` sui file del giro: verde tranne `check-i18n-keys`
     (`config.tipi_entita.soggetto`), la richiesta 5.
+
+- **Il BE/FE del giro DB del 2026-12-09** (team BE/FE, 2026-12-09; verificato con `/verifica` e committato il 2026-12-09). Le cinque
+  richieste dell'elenco qui sopra, e il bersaglio del soggetto.
+  - **Richiesta 5, le chiavi.** `config.tipi_entita.soggetto`, `anagrafiche.iscrizioni.decisione_blocco.altra_azienda`
+    e `….non_in_richiesta` in `it.json` ed `en.json`; `check_i18n_keys` pulito. Con loro, la policy generata
+    (`genera_error_policies`: i sei `E_CF_CALCOLO_*` ed `E_ISCRIZIONE_PASSWORD_NON_VALIDA`) e i sette ripieghi senza
+    `%s` in `error_messages_fallback.py`.
+  - **Richiesta 1, R-A-3.** Il BB `valida_nuova_password` prende un `campo` facoltativo e lo mette nei tre rifiuti
+    (`error.fields`); l'iscrizione lo chiama con `E_ISCRIZIONE_PASSWORD_NON_VALIDA` e il campo `password`. Gli altri
+    tre consumatori non cambiano. Test: `test_password_bb` 8 e 9; `tests/db/test_iscrizione_da_se_db` 2 sul DB vero.
+  - **Richieste 2 e 3, R-B6-2.** La coda e il dettaglio leggono le quattro colonne di `vw_iscrizioni_azioni`
+    (`LEFT JOIN` per `iscrizione_id`, `iscrizioni_operatore_repository`). ⚠️ **Scostamento dalla richiesta, e la
+    ragione**: la richiesta diceva di comporne `can_decidere_*` come `can_verifica_soggetto_*`; il giro DB ha però
+    registrato le due azioni in `config.azioni_riga` (righe 13 e 14), e per un'azione registrata il FE ha già il BB
+    `useAzioneRiga`, che legge dal registro quali colonne portano il motivo. Una terna `can_*` scritta a mano
+    sarebbe stata la seconda forma della stessa cosa. Il BE trasporta le colonne com'erano, il FE spegne «Approva» e
+    «Rifiuta» col motivo (`AZIONE_RIGA_ISCRIZIONE` in `core/constants.js`; `IscrizioniView`, `IscrizioneDrawer`),
+    e non confronta più azienda e stato. Il livello resta al BE (`puoDecidere`, l'operatore in sola lettura non vede
+    i gesti). Il BE non confrontava né l'azienda né lo stato: niente da togliere. L'ordine nuovo del rifiuto è
+    provato in `test_iscrizione_da_se_db` 10 (una domanda chiusa, senza motivo: `E_ISCRIZIONE_NON_IN_RICHIESTA`);
+    il 9 legge i motivi dalla vista. Spec FE: `IscrizioniView.spec`, `IscrizioneDrawer.spec`.
+  - **Richiesta 4, 8-bis.** `SoggettiService.genera_cf` chiama `script.fn_codice_fiscale_calcolato`
+    (`SoggettiRepository.codice_fiscale_calcolato`, al posto di `get_codice_catastale`) e ne traduce i rifiuti con
+    `translate_db_errors`: il campo `comune_id` del DB arriva al form come `comune_nascita_id` (`campi_payload`).
+    Il sesso passa com'è: lo giudica il DB. Test: `test_soggetti_service` 34; `tests/db/test_soggetti_cf_coerente_db`
+    5 e 6 sul DB vero (il mutante senza `campi_payload` è rosso). `cf_validator_it.py`, rimasto senza
+    chiamanti, è cancellato il 2026-12-09 con l'ok di Tid, e con lui la sua riga in `frontend-standards`.
+  - **Il bersaglio del soggetto (R-F-3).** La destinazione `SOGGETTO` in `core/bersagli.js` (forma `UUID`, rotta
+    `anagrafiche-soggetti` col deep-link `?open=`, area anagrafiche, icona della voce «Soggetti»); vale anche per i
+    rifiuti dei guard ATTIVO verso un soggetto, che dal catalogo ricevono il bersaglio. Nel cruscotto di competenza
+    il gesto sta accanto a quello del lotto, sul solo `emissione_blocco_soggetto_id`, anche quando il motivo che
+    vince è il lotto. Test: `bersagli.spec` 7.
+  - **Guide** (`guide_coinvolte.py` sui file toccati): `architettura-multi-face-auth` coerente (i gesti spenti col
+    motivo); `soggetti-e-ruoli-anagrafici` — **guida indietro**, aggiornata (§«Il soggetto da verificare»: il
+    pulsante verso la scheda); `cruscotti-fatturazione` §7.5 — **guida indietro**, aggiornata (il pulsante porta
+    alla scheda); `sorgente-polimorfa`, `risorse-umane-e-accessi` coerenti. Manuali API: `api_iscrizioni_operatore`
+    (le quattro colonne, l'ordine del rifiuto), `api_soggetti` §11 (il calcolo dal DB, i codici e i campi).
+    Cataloghi BB: `valida_nuova_password` (il `campo`), `useAzioneRiga` (i consumatori nuovi), `bersagli`
+    (`SOGGETTO`); indice rigenerato.
+  - **Prove**: ruff pulito; eslint pulito; vitest `src/anagrafiche` 157/157, `bersagli.spec` 7/7;
+    `genera_error_policies --check` allineato; i moduli BE toccati verdi, i due test DB sul DB vero
+    (`ZEROERP_TEST_DB_E2E=1`) 10/10 e 6/6.
+  - ⚠️ ~~Da guardare, non verificato~~ → **verificato da `/verifica` il 2026-12-09, è un difetto** (decide Tid, sotto):
+    nel salvataggio del soggetto i rifiuti `E_CF_INCOERENTE` col campo `comune_id` non accendono il campo del form,
+    che si chiama `comune_nascita_id`.
+  - **`/verifica` del 2026-12-09.** Corretti: il manuale `api_iscrizione` diceva ancora
+    `E_ISCRIZIONE_PASSWORD_MANCANTE` per la password che non va (ora `E_ISCRIZIONE_PASSWORD_NON_VALIDA`, e il
+    `MANCANTE` come cancello del verbo); «Genera CF» nel `SoggettoForm` buttava via il rifiuto del DB e mostrava un
+    testo fisso fuori da i18n («Errore generazione codice fiscale.»): il comune senza codice
+    (`E_CF_CALCOLO_LUOGO_SENZA_CODICE`, «il codice si scrive a mano») non arrivava a chi clicca. Ora la frase del DB
+    (`extractApiError`), col ripiego `anagrafiche.soggetti.genera_cf_errore`; `SoggettoForm.spec` 8, rosso col
+    codice di prima. Guide: `architettura-multi-face-auth` §8.2 e `soggetti-e-ruoli-anagrafici` §«Il codice
+    proposto» coerenti; `vendite.vw_dash_competenza_gruppi` orfano per lo script, ma descritto da
+    `cruscotti-fatturazione`, che non lo nomina nel «Vedi anche».
+    **Decise da Tid il 2026-12-09 (V-1 (b), V-2 come proposto) e fatte e committate lo stesso giorno:**
+    - **V-1, il luogo di nascita col nome della colonna.** Il guard del CF (`trgfn_soggetti_guard_cf_coerente`)
+      nomina `comune_id`; il corpo e il form `comune_nascita_id`. Le strade toccate: il salvataggio del soggetto
+      (`create_soggetto`, `update_soggetto`) e la domanda d'iscrizione (la prova della nascita di
+      `fn_registra_iscrizione`), dove l'errore arriva NUDO al middleware, che non sa tradurre i nomi. (a) Avvolgere
+      le due scritture in `translate_db_errors` con la mappa del calcolo: semplice, ma un errore DB senza codice di
+      dominio (un deadlock, una serializzazione) diventa il `fallback_code` del dominio invece di
+      `E_DATABASE_RETRYABLE`. (b) Un `campi_payload` anche per la strada del middleware (BB nuovo, o
+      un'estensione di `ErrorTranslator`), che tiene la sua semantica. Proposta: (b), perché le due scritture
+      oggi riconoscono il ritentabile. La mappa è l'inverso di `SOGGETTO_UPDATE_ALIAS`: si deriva da lì.
+      ✅ **Fatto (b)**: il BB `campi_db_sul_corpo(campi_payload)` in `payload_helpers` (catalogo BB e indice): solo un
+      errore col codice di dominio e un campo da rinominare diventa `ServiceError`, con tutto il resto come lo dà il
+      middleware; ogni altro errore risale intatto. La mappa `CAMPI_PAYLOAD_SOGGETTO` in `soggetti_repository`
+      (l'inverso dell'alias, la usa anche `genera_cf`). Montato su `create_soggetto`, `update_soggetto` e
+      `IscrizioneService.registra`. Test: `test_payload_helpers` 85; sul DB vero `test_soggetti_cf_coerente_db` 7
+      (creazione e modifica) e `test_iscrizione_da_se_db` 11, rossi senza il BB. Manuali `api_soggetti` (regole
+      trasversali) e `api_iscrizione`.
+    - **V-2, il campo della password dell'iscrizione.** Il corpo della conferma porta `new_password`; il rifiuto
+      nomina `password` (R-A-3, e così fa il DB per `E_ISCRIZIONE_PASSWORD_MANCANTE`). La regola dei `fields` è
+      «la chiave del corpo» (BB `campi_nel_payload`). Oggi non si vede, perché la pagina del link
+      (`AttivazioneVestePage`) non legge `campiErrati`. Proposta: `CAMPO_PASSWORD = "new_password"`, e la stessa
+      mappa sul `MANCANTE` del DB.
+      ✅ **Fatto**: `CAMPO_PASSWORD = "new_password"`, e `conferma` monta `campi_db_sul_corpo({"password": "new_password"})`
+      per il `MANCANTE` del DB. Test: `test_iscrizione_da_se_db` 2, rosso col campo di prima. Manuale `api_iscrizione`.
+    Non verificato: un errore nel primo lancio dei test DB dell'iscrizione (`fn_pgtap_crea_porta`, riga 6,
+    un'assegnazione), che non si è ripetuto in quattro lanci successivi.
 
 #### 5.15.17 Richiesta del BE: il calcolo del codice fiscale (D15, 2026-12-07)
 

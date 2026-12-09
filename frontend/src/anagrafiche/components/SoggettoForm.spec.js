@@ -20,9 +20,12 @@
 //  6. fonte dell'operatore: «Genera CF» c'e' e il CF si valida al blur
 //  7. fonte senza aiuti (la pagina anonima dell'iscrizione): niente «Genera
 //     CF», niente validazione al blur (avviserebbe dei duplicati)
+//  8. «Genera CF» rifiutato dal DB (`E_CF_CALCOLO_*`): sotto il campo la frase
+//     del DB, non un testo fisso (2026-12-09, il calcolo e' del DB)
 // ------------------------------------------------------------
 
 import { describe, expect, it, vi } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
 import { ref, toRaw } from 'vue'
 
 vi.mock('../api/anagrafiche', () => ({
@@ -91,11 +94,12 @@ describe('SoggettoForm — lo stato dell\'identificativo fiscale', () => {
 })
 
 // Una persona fisica col CF intero, montata con la fonte data.
-function montePF(fonte) {
+function montePF(fonte, persona = {}) {
   return monta(SoggettoForm, {
     form: {
       tipo_soggetto_dettaglio_id: 1, cognome: 'Rossi', nome: 'Mario', sesso: 'M',
       data_nascita: null, comune_nascita_id: null, codice_fiscale: 'RSSMRA79C11H501X', partita_iva: '',
+      ...persona,
     },
     tipiSoggetto: { items: ref([]), loading: ref(false) },
     isPF: true,
@@ -119,5 +123,17 @@ describe('SoggettoForm — gli aiuti dalla fonte delle letture', () => {
     expect(pulsanteGenera(w)).toBeUndefined()
     await campoCF(w).trigger('blur')
     expect(anagrafiche.validaCFPIVA).not.toHaveBeenCalled()
+  })
+
+  it('8. «Genera CF» rifiutato dal DB: la frase del DB sotto il campo', async () => {
+    const frase = 'Il comune di nascita non ha il codice per il codice fiscale: il calcolo non si puo\' fare.'
+    anagrafiche.generaCF.mockRejectedValueOnce({
+      response: { data: { error: { code: 'E_CF_CALCOLO_LUOGO_SENZA_CODICE', message: frase } } },
+    })
+    const w = montePF(FONTE_OPERATORE, { data_nascita: new Date(1980, 0, 1), comune_nascita_id: 7 })
+    await pulsanteGenera(w).trigger('click')
+    await flushPromises()
+    expect(anagrafiche.generaCF).toHaveBeenCalled()
+    expect(w.text()).toContain(frase)
   })
 })

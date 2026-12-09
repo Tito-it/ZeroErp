@@ -4,16 +4,18 @@
 // Copyright (C) 2026 Tid (Michele Carlo Titini)
 // Doc: JavaScript
 // Scopo: Il dettaglio di una domanda d'iscrizione (R-B6-1 del
-//        brief-db-accessi-area-clienti): i gesti solo su una domanda in
-//        `RICHIESTA` e a chi puo' decidere, e il drawer li EMETTE soltanto;
+//        brief-db-accessi-area-clienti): i gesti spenti col motivo del DB
+//        (R-B6-2), solo a chi puo' decidere, e il drawer li EMETTE soltanto;
 //        i due motivi (codice tradotto, testo com'e'); le righe vuote non si
 //        mostrano.
 // Note: `AppDrawer` ridotto al contenuto, `DrawerActionsBar` a un finto che
-//       espone le azioni; l'API del dettaglio e' finta.
+//       espone le azioni; l'API del dettaglio e il registro delle azioni di
+//       riga sono finti.
 //
 // Indice test:
 //   1) `RICHIESTA` e chi puo' decidere: «Approva» e «Rifiuta» emettono la domanda
-//   2) niente gesti fuori da `RICHIESTA`, e niente gesti a chi non puo' decidere
+//   2) fuori da `RICHIESTA` i gesti si spengono col motivo del DB; a chi non
+//      puo' decidere non si mostrano
 //   3) il motivo dal codice tradotto, il testo dell'operatore com'e'; la
 //      sezione societaria sparisce se non ha valori
 //   4) i codici dichiarati (sesso, socio unico, liquidazione, canale FE) con la
@@ -27,6 +29,17 @@ import { createPinia, setActivePinia } from 'pinia'
 
 const getIscrizione = vi.fn()
 vi.mock('../api/anagrafiche', () => ({ getIscrizione: (...a) => getIscrizione(...a) }))
+
+// Il registro `config.azioni_riga` con le due righe di R-B6-2 (CSV 13 e 14).
+vi.mock('../../core/apiCore', async (originale) => ({
+  ...(await originale()),
+  lookupAzioniRiga: vi.fn().mockResolvedValue({ data: { data: { results: [
+    { codice_interno: 'APPROVA_ISCRIZIONE', colonna_motivo: 'approvazione_blocco_reason',
+      colonna_motivo_chiave: 'approvazione_blocco_reason_key' },
+    { codice_interno: 'RIFIUTA_ISCRIZIONE', colonna_motivo: 'rifiuto_blocco_reason',
+      colonna_motivo_chiave: 'rifiuto_blocco_reason_key' },
+  ] } } }),
+}))
 
 const { monta } = await import('../../../test/montaggio')
 const { default: IscrizioneDrawer } = await import('./IscrizioneDrawer.vue')
@@ -42,7 +55,10 @@ const BarraFinta = defineComponent({
 })
 
 const MESSAGGI = {
-  anagrafiche: { iscrizioni: { motivo: { da_verificare: 'Il soggetto è da verificare' } } },
+  anagrafiche: { iscrizioni: {
+    motivo: { da_verificare: 'Il soggetto è da verificare' },
+    decisione_blocco: { non_in_richiesta: 'La domanda non aspetta più un operatore' },
+  } },
   common: { sesso_f: 'Femmina' },
   dati_societari: { su_piu_soci: 'Più soci', liq_si: 'In liquidazione', fe_sdi: 'Codice SDI' },
 }
@@ -77,15 +93,23 @@ describe('IscrizioneDrawer — il dettaglio della domanda', () => {
     expect(getIscrizione).toHaveBeenCalledWith(7)
     const azioni = barra(w).props('actions')
     expect(azioni.map(a => a.key)).toEqual(['approva', 'rifiuta'])
+    expect(azioni.map(a => a.disabled)).toEqual([false, false])
     azioni[0].command()
     azioni[1].command()
     expect(w.emitted('approva')[0][0].id).toBe(7)
     expect(w.emitted('rifiuta')[0][0].id).toBe(7)
   })
 
-  it('2) niente gesti fuori da RICHIESTA o a chi non puo\' decidere', async () => {
-    const chiusa = await montaDrawer({ ...DOMANDA, stato: 'CONFERMATA' })
-    expect(barra(chiusa).exists()).toBe(false)
+  it('2) fuori da RICHIESTA spenti col motivo; a chi non puo\' decidere niente', async () => {
+    const chiave = 'anagrafiche.iscrizioni.decisione_blocco.non_in_richiesta'
+    const chiusa = await montaDrawer({
+      ...DOMANDA, stato: 'CONFERMATA',
+      approvazione_blocco_reason: 'NON_IN_RICHIESTA', approvazione_blocco_reason_key: chiave,
+      rifiuto_blocco_reason: 'NON_IN_RICHIESTA', rifiuto_blocco_reason_key: chiave,
+    })
+    for (const a of barra(chiusa).props('actions')) {
+      expect(a).toMatchObject({ disabled: true, tooltip: 'La domanda non aspetta più un operatore' })
+    }
     const senzaLivello = await montaDrawer(DOMANDA, { puoDecidere: false })
     expect(barra(senzaLivello).exists()).toBe(false)
   })

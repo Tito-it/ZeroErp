@@ -115,23 +115,30 @@ def validate_and_extract_token(
 # `user=None`: la credenziale non c'e' ancora (la conferma di una domanda
 # d'iscrizione, che la crea); i validatori di Django lo ammettono, e saltano
 # solo il confronto coi dati dell'utente.
+# `campo`: il nome del campo del form da evidenziare (`context={"field": …}`,
+# letto da `ErrorTranslator`), lo stesso nei tre casi; `None` = nessun campo,
+# come per i flussi che non lo chiedono.
 def valida_nuova_password(
     new_password: str,
     new_password_confirm: str,
     *,
     user: User | None,
     code: str,
+    campo: str | None = None,
 ) -> None:
-    ErrorManager.require(bool(new_password), code=code, message="Nuova password obbligatoria.")
+    contesto = {"field": campo} if campo else None
+    ErrorManager.require(bool(new_password), code=code, message="Nuova password obbligatoria.",
+                         context=contesto)
     ErrorManager.require(
         new_password == new_password_confirm,
         code=code,
         message="La nuova password e la conferma non coincidono.",
+        context=contesto,
     )
     try:
         validate_password(new_password, user=user)
     except DjangoValidationError as exc:
-        ErrorManager.raise_error(code=code, message=" ".join(exc.messages), cause=exc)
+        ErrorManager.raise_error(code=code, message=" ".join(exc.messages), cause=exc, context=contesto)
 
 
 # Scopo: Applica nuova password, spegne il cambio password obbligatorio,

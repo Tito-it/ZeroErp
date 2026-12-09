@@ -182,6 +182,25 @@ const DESTINAZIONI = Object.freeze({
     etichettaKey: 'config.tipi_entita.promo_articolo',
     icona: NAV_ICONS.PROMO_ARTICOLI,
   },
+  // ⭐ SOGGETTO (2026-12-09, R-F-3 di brief-db-accessi-area-clienti): la riga
+  //    del catalogo `config.tipi_entita` e' del giro DB dello stesso giorno.
+  //    Due strade portano qui: il cliente DA VERIFICARE del cruscotto di
+  //    competenza (il gesto accanto al segno del soggetto) e i rifiuti dei
+  //    guard ATTIVO montati sulle FK verso `anagrafiche.soggetti`, che dal
+  //    catalogo ricevono il bersaglio senza un elenco dei tipi.
+  //    Ci si arriva col deep-link `?open=<uuid>` della lista Soggetti (BB
+  //    `useIngressoDaQuery`), lo stesso della ricerca universale e della veste.
+  //    ⚠️ Il pulsante APRE e basta: verificare il cliente resta dei permessi
+  //    di chi clicca e del DB.
+  SOGGETTO: {
+    area: READONLY_DOMAINS.ANAGRAFICHE,
+    // ⚠️ `key_selector` e' `id`, ma l'id del soggetto e' un UUID.
+    forma: FORME_ID.UUID,
+    rotta: { name: 'anagrafiche-soggetti', queryKey: 'open' },
+    etichettaKey: 'config.tipi_entita.soggetto',
+    // La voce «Soggetti» del menu anagrafiche porta questo segno.
+    icona: NAV_ICONS.ANAGRAFICHE,
+  },
   // ⛔ I tipi del catalogo che NON sono qui non sono una svista: nessuna
   //    schermata li apre dal solo id. `TASK_RUN` (serve al giornale degli
   //    eventi, non al bersaglio); ASSET, ARTICOLO_COMPONENTE, LISTINO_VERSIONE

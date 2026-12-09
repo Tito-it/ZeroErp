@@ -13,6 +13,13 @@
 #       ⛔ Chi puo' decidere (livello `TUTTO` sul cliente, la domanda
 #       dell'azienda di chi agisce, solo una `RICHIESTA`) lo dicono i verbi
 #       `fn_approva_iscrizione` e `fn_rifiuta_iscrizione`.
+#       ⭐ Perche' «Approva» e «Rifiuta» sono spenti lo dice la vista
+#       `anagrafiche.vw_iscrizioni_azioni` (R-B6-2, §5.15.18): il primo motivo
+#       di `fn_check_decisione_iscrizione`, la stessa check che i due verbi
+#       sollevano (l'azienda di lavoro, lo stato). Le colonne sono quelle del
+#       registro `config.azioni_riga` (`APPROVA_ISCRIZIONE`,
+#       `RIFIUTA_ISCRIZIONE`), e il FE le legge col BB `useAzioneRiga`: qui
+#       si proiettano e basta. Il livello resta al permesso e al verbo.
 # ------------------------------------------------------------
 from __future__ import annotations
 
@@ -60,8 +67,13 @@ _COLONNE_VISTA = """
     v.email, v.tipo_soggetto_dettaglio_id, v.natura_codice_interno, v.natura_descrizione,
     v.ragione_sociale_completa, v.codice_fiscale, v.partita_iva, v.id_fiscale_univoco_cf_piva,
     v.motivo, v.motivo_key, v.motivo_rifiuto, v.esito_at,
-    v.soggetto_id, v.cliente_id
+    v.soggetto_id, v.cliente_id,
+    az.approvazione_blocco_reason, az.approvazione_blocco_reason_key,
+    az.rifiuto_blocco_reason, az.rifiuto_blocco_reason_key
 """
+
+# La superficie delle due azioni di riga, accanto alla vista della coda.
+_JOIN_AZIONI = "LEFT JOIN anagrafiche.vw_iscrizioni_azioni az ON az.iscrizione_id = v.id"
 
 
 class IscrizioniOperatoreRepository:
@@ -88,6 +100,7 @@ class IscrizioniOperatoreRepository:
             SELECT {_COLONNE_VISTA},
                    COUNT(*) OVER () AS total_count
               FROM anagrafiche.vw_iscrizioni_lista v
+              {_JOIN_AZIONI}
              WHERE {" AND ".join(conditions)}
              ORDER BY {ordinamento}
              LIMIT %s OFFSET %s
@@ -130,6 +143,7 @@ class IscrizioniOperatoreRepository:
                    ), '[]'::jsonb) AS indirizzi
               FROM anagrafiche.vw_iscrizioni_lista v
               JOIN anagrafiche.iscrizioni i ON i.id = v.id
+              {_JOIN_AZIONI}
               LEFT JOIN config.stati st ON st.id = i.stato_id
               LEFT JOIN config.comuni cn ON cn.id = i.comune_nascita_id
               LEFT JOIN config.forme_giuridiche fg ON fg.id = i.forma_giuridica_id

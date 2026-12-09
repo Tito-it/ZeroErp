@@ -293,8 +293,8 @@ segno `da_verificare`. Finché è acceso il soggetto **non riceve documenti fisc
 si emette (`E_FATTURA_SOGGETTO_DA_VERIFICARE`) e la ricevuta dello shop non nasce
 (`E_RICEVUTA_SOGGETTO_DA_VERIFICARE`). Vale per il privato e per la partita IVA. L'ordine invece si
 accetta: la bozza e il lavoro vanno avanti, si ferma solo il documento fiscale. Il cruscotto della
-competenza lo dice prima del giro: la riga del documento da emettere porta il segno del soggetto e
-non si prende ([Cruscotti fatturazione](/guide/cruscotti-fatturazione), «Quando qualcosa si ferma»).
+competenza lo dice prima del giro: la riga del documento da emettere porta il segno del soggetto,
+non si prende, e un pulsante porta alla scheda del soggetto da verificare ([Cruscotti fatturazione](/guide/cruscotti-fatturazione), «Quando qualcosa si ferma»).
 
 Il segno lo accende solo la nascita del soggetto da una domanda d'iscrizione, alla conferma col link
 o all'approvazione dell'operatore, e lo spegne solo la verifica, [anagrafiche.fn_verifica_soggetto](/dbzero/anagrafiche/funzioni/fn_verifica_soggetto). Ogni
