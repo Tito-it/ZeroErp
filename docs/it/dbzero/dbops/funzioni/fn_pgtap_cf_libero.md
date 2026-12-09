@@ -17,7 +17,6 @@ CREATE OR REPLACE FUNCTION dbops.fn_pgtap_cf_libero(p_cognome text, p_nome text,
  LANGUAGE plpgsql
 AS $function$
 DECLARE
-    v_lettere  text  := 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';  -- l'alfabeto: nessuna colonna
     v_omocodia text  := 'LMNPQRSTUV';                  -- le lettere delle cifre 0 … 9: nessuna colonna
     v_pos      int[] := ARRAY[7, 8, 10, 11, 13, 14, 15];  -- le posizioni delle cifre: nessuna colonna
     v_testa    text;   -- cognome e nome, sei caratteri: nessuna colonna
@@ -28,7 +27,6 @@ DECLARE
     v_maschera int;    -- quali cifre si scrivono come lettere: nessuna colonna
     v_k        int;    -- il candidato: nessuna colonna
     v_p        int;    -- la posizione: nessuna colonna
-    v_j        int;    -- il carattere di controllo: nessuna colonna
 BEGIN
     v_testa := coalesce(script.fn_codice_fiscale_cognome(p_cognome), 'XXX')
                || coalesce(script.fn_codice_fiscale_nome(p_nome), 'XXX');
@@ -50,18 +48,14 @@ BEGIN
             END IF;
         END LOOP;
 
-        FOR v_j IN 1 .. 26 LOOP
-            v_cf := v_corpo || substr(v_lettere, v_j, 1);
-            CONTINUE WHEN NOT script.fn_valida_codice_fiscale(v_cf);
-            -- Il controllo e' uno solo per corpo: se il codice
-            -- valido e' occupato si passa al corpo seguente.
-            IF NOT EXISTS (SELECT 1 FROM anagrafiche.soggetti s
-                            WHERE s.codice_fiscale = v_cf
-                               OR s.id_fiscale_univoco_cf_piva = v_cf) THEN
-                RETURN v_cf;
-            END IF;
-            EXIT;
-        END LOOP;
+        -- Il controllo e' uno solo per corpo: se il codice
+        -- e' occupato si passa al corpo seguente.
+        v_cf := v_corpo || script.fn_codice_fiscale_controllo(v_corpo);
+        IF NOT EXISTS (SELECT 1 FROM anagrafiche.soggetti s
+                        WHERE s.codice_fiscale = v_cf
+                           OR s.id_fiscale_univoco_cf_piva = v_cf) THEN
+            RETURN v_cf;
+        END IF;
     END LOOP;
 
     RAISE EXCEPTION 'fn_pgtap_cf_libero: nessun codice fiscale libero per % %', p_cognome, p_nome;
@@ -69,7 +63,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION dbops.fn_pgtap_cf_libero(p_cognome text, p_nome text, p_sesso character, p_data_nascita date, p_comune_id integer)
-IS 'Fixture pgTAP: un codice fiscale valido, libero (nessun soggetto lo porta) e coerente coi dati che il test scrive sul soggetto, composto con script.fn_codice_fiscale_cognome, _nome, _data, _luogo, come lo confronta script.fn_check_codice_fiscale_coerente. Senza data di nascita varia sulla data dal 1950-01-01; con la data varia sull''omocodia (128 combinazioni). Luogo: quello del comune, altrimenti H501. Il carattere di controllo si cerca con script.fn_valida_codice_fiscale. Si chiama subito prima di scrivere il soggetto, una volta.';
+IS 'Fixture pgTAP: un codice fiscale valido, libero (nessun soggetto lo porta) e coerente coi dati che il test scrive sul soggetto, composto con script.fn_codice_fiscale_cognome, _nome, _data, _luogo, come lo confronta script.fn_check_codice_fiscale_coerente. Senza data di nascita varia sulla data dal 1950-01-01; con la data varia sull''omocodia (128 combinazioni). Luogo: quello del comune, altrimenti H501. Il carattere di controllo lo dice script.fn_codice_fiscale_controllo. Si chiama subito prima di scrivere il soggetto, una volta.';
 ```
 
 </div>

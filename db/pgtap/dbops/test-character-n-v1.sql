@@ -98,6 +98,7 @@ INSERT INTO _registro_funzioni VALUES
     ('dbops.fn_pgtap_cf_libero'),              -- p_sesso (20261205-11, il codice fiscale coerente)
     ('dbops.fn_pgtap_fixture_crea_operatore'), -- p_sesso (la fixture, con la firma del verbo, giro 10-bis)
     ('script.fn_check_codice_fiscale_coerente'),  -- p_sesso (20261205-09)
+    ('script.fn_codice_fiscale_calcolato'),   -- p_sesso (il codice proposto, 20261208-69)
     ('script.fn_codice_fiscale_data'),         -- p_sesso (20261205-08)
     ('script.fn_esigibilita_iva'),             -- p_cliente_split_payment, esigibilita
     ('script.fn_esigibilita_iva_documento'),   -- esigibilita

@@ -20,7 +20,6 @@ AS $function$
 DECLARE
     v_chi      text := 'anagrafiche.fn_rifiuta_iscrizione';  -- un nome: nessuna colonna
     v_utente   anagrafiche.iscrizioni.esito_da_user_id%TYPE;
-    v_isc      anagrafiche.iscrizioni%ROWTYPE;
     v_motivo   anagrafiche.iscrizioni.motivo_rifiuto%TYPE := NULLIF(btrim(p_motivo), '');
     v_esito_at anagrafiche.iscrizioni.esito_at%TYPE := now();
     v_ttl      integer;  -- ttl della regola CLEANUP_AT: nessuna colonna
@@ -34,19 +33,20 @@ BEGIN
     -- Regole:
     --   - livello TUTTO sul cliente (E_PERMESSO_NEGATO);
     --   - domanda che non c'e': E_ISCRIZIONE_NON_TROVATA;
-    --   - domanda di un'azienda diversa da quella di chi agisce:
-    --     E_ISCRIZIONE_ALTRA_AZIENDA;
-    --   - motivo vuoto: E_ISCRIZIONE_MOTIVO_OBBLIGATORIO;
-    --   - domanda non in richiesta: E_ISCRIZIONE_NON_IN_RICHIESTA.
+    --   - chi puo' decidere la domanda lo dice
+    --     anagrafiche.fn_check_decisione_iscrizione, chiamata
+    --     dopo il lucchetto della riga: l'azienda
+    --     (E_ISCRIZIONE_ALTRA_AZIENDA), lo stato
+    --     (E_ISCRIZIONE_NON_IN_RICHIESTA);
+    --   - motivo vuoto: E_ISCRIZIONE_MOTIVO_OBBLIGATORIO.
     -- =========================================================
     v_utente := script.fn_utente_di_sessione(v_chi);
     PERFORM script.fn_guard_livello(v_utente, 'anagrafiche', 'cliente', 'TUTTO');
 
-    SELECT i.*
-      INTO v_isc
-      FROM anagrafiche.iscrizioni i
-     WHERE i.id = p_iscrizione_id
-       FOR UPDATE;
+    PERFORM 1
+       FROM anagrafiche.iscrizioni i
+      WHERE i.id = p_iscrizione_id
+        FOR UPDATE;
 
     IF NOT FOUND THEN
         PERFORM script.fn_log_and_raise_error(
@@ -56,29 +56,19 @@ BEGIN
             COALESCE(p_iscrizione_id::text, ''));
     END IF;
 
-    IF script.fn_get_ba_nuovo_emittente_sr_id(v_chi) IS DISTINCT FROM v_isc.emittente_soggetto_ruolo_id THEN
-        PERFORM script.fn_log_and_raise_error(
-            'anagrafiche', v_chi, 'E_ISCRIZIONE_ALTRA_AZIENDA',
-            jsonb_build_object('iscrizione_id', p_iscrizione_id,
-                               'emittente_soggetto_ruolo_id', v_isc.emittente_soggetto_ruolo_id),
-            NULL::uuid,
-            VARIADIC ARRAY[]::text[]);
-    END IF;
+    -- Dopo il lucchetto: lo stato che la check legge e' quello vero.
+    PERFORM script.fn_raise_primo_motivo_se_presente(
+        'anagrafiche', v_chi,
+        anagrafiche.fn_check_decisione_iscrizione(p_iscrizione_id),
+        NULL,
+        NULL::uuid,
+        jsonb_build_object('iscrizione_id', p_iscrizione_id));
 
     IF v_motivo IS NULL THEN
         PERFORM script.fn_log_and_raise_error(
             'anagrafiche', v_chi, 'E_ISCRIZIONE_MOTIVO_OBBLIGATORIO',
             jsonb_build_object('campo', 'motivo',
                                'iscrizione_id', p_iscrizione_id),
-            NULL::uuid,
-            VARIADIC ARRAY[]::text[]);
-    END IF;
-
-    IF v_isc.stato <> 'RICHIESTA' THEN
-        PERFORM script.fn_log_and_raise_error(
-            'anagrafiche', v_chi, 'E_ISCRIZIONE_NON_IN_RICHIESTA',
-            jsonb_build_object('iscrizione_id', p_iscrizione_id,
-                               'stato', v_isc.stato),
             NULL::uuid,
             VARIADIC ARRAY[]::text[]);
     END IF;
@@ -99,7 +89,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_rifiuta_iscrizione(p_iscrizione_id bigint, p_motivo text)
-IS 'Verbo dell''operatore: rifiuta una domanda d''iscrizione in RICHIESTA col motivo che scrive. Niente nasce; la domanda chiude RIFIUTATA, firmata da chi agisce, con la scadenza della regola CLEANUP_AT. Il testo, ripulito dagli spazi ai bordi, va in motivo_rifiuto; in motivo resta il codice della richiesta. Vuole il livello TUTTO sul cliente e che la domanda sia dell''azienda di chi agisce (E_ISCRIZIONE_ALTRA_AZIENDA); una domanda che non c''e'' e'' E_ISCRIZIONE_NON_TROVATA, un motivo vuoto E_ISCRIZIONE_MOTIVO_OBBLIGATORIO, una domanda non in richiesta E_ISCRIZIONE_NON_IN_RICHIESTA. SECURITY DEFINER, search_path fissato.';
+IS 'Verbo dell''operatore: rifiuta una domanda d''iscrizione in RICHIESTA col motivo che scrive. Niente nasce; la domanda chiude RIFIUTATA, firmata da chi agisce, con la scadenza della regola CLEANUP_AT. Il testo, ripulito dagli spazi ai bordi, va in motivo_rifiuto; in motivo resta il codice della richiesta. Vuole il livello TUTTO sul cliente; una domanda che non c''e'' e'' E_ISCRIZIONE_NON_TROVATA. Dopo il lucchetto della riga chiede chi puo'' decidere la domanda ad anagrafiche.fn_check_decisione_iscrizione, di cui solleva il primo motivo: la domanda dev''essere dell''azienda di chi agisce (E_ISCRIZIONE_ALTRA_AZIENDA) e in richiesta (E_ISCRIZIONE_NON_IN_RICHIESTA). Poi il motivo: vuoto e'' E_ISCRIZIONE_MOTIVO_OBBLIGATORIO. SECURITY DEFINER, search_path fissato.';
 ```
 
 </div>

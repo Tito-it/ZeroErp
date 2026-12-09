@@ -3,7 +3,7 @@
 > Questo file è pensato per essere letto all'inizio di ogni sessione Claude Code,
 > su qualsiasi server (DB o backend). Integra AGENTS.md con lo stato corrente del progetto.
 >
-> Ultima revisione: 2026-12-09 (GUIDA roll-out: non avviato, la direzione la sceglie Tid alla ripresa delle pratiche, riletto sul catalogo; `portale/`, `shop/` e lo schema `shop` sul modello della veste `CLIENTE`; sfoltito: la testata tiene solo l'ultima revisione, la storia sta in git; i cantieri ridotti allo stato e a chi riparte; chiuso il residuo «La coerenza tra codice fiscale e sesso», DB col lotto L1 e BE in `6b973d2bc`; via i riferimenti a documenti archiviati; righe del documento: la storia del brief nell'archivio `-storia`, riparte il lotto D).
+> Ultima revisione: 2026-12-09 (area clienti: il giro DB del 2026-12-09 verificato, applicato e committato; riparte il team BE/FE con le chiavi i18n).
 
 ## Identità del Progetto
 

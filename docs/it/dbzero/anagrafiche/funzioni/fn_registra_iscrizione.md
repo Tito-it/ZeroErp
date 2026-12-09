@@ -34,6 +34,8 @@ DECLARE
     v_scadenza     config.token_monouso.scadenza%TYPE;
     v_codice       config.codici_errore.codice%TYPE;  -- dal CONSTRAINT_NAME dell'errore
     v_ttl          integer;  -- ttl della regola CLEANUP_AT: nessuna colonna
+    v_scritte      jsonb;    -- le righe scritte per tabella prima della nascita: nessuna colonna
+    v_vincoli      text;     -- i vincoli differiti da far scattare, per nome: nessuna colonna
 BEGIN
     -- =========================================================
     -- Scopo:
@@ -208,9 +210,33 @@ BEGIN
             -- societari) aspettano la creazione intera, come al COMMIT, e
             -- parlano all'IMMEDIATE; l'annullamento della sottotransazione
             -- rimette il modo di prima.
+            -- Scattano solo i vincoli differiti delle tabelle che la nascita
+            -- scrive: quelle le cui righe scritte nella transazione
+            -- (pg_stat_xact_all_tables) crescono durante la nascita. I
+            -- controlli che chi chiama ha in coda su altre tabelle restano in
+            -- coda fino al suo COMMIT. Senza conteggi (track_counts spento)
+            -- scattano tutti.
             SET CONSTRAINTS ALL DEFERRED;
+            SELECT jsonb_object_agg(t.relid::text, t.n_tup_ins + t.n_tup_upd + t.n_tup_del)
+              INTO v_scritte
+              FROM pg_catalog.pg_stat_xact_all_tables t;
             PERFORM anagrafiche.fn_crea_soggetto_da_iscrizione(v_id);
-            SET CONSTRAINTS ALL IMMEDIATE;
+            IF current_setting('track_counts')::boolean THEN
+                SELECT string_agg(DISTINCT format('%I.%I', n.nspname, c.conname), ', ')
+                  INTO v_vincoli
+                  FROM pg_catalog.pg_stat_xact_all_tables t
+                  JOIN pg_catalog.pg_constraint c
+                    ON c.condeferrable
+                   AND t.relid IN (c.conrelid, c.confrelid)
+                  JOIN pg_catalog.pg_namespace n ON n.oid = c.connamespace
+                 WHERE t.n_tup_ins + t.n_tup_upd + t.n_tup_del
+                       > COALESCE((v_scritte ->> t.relid::text)::bigint, 0);
+                IF v_vincoli IS NOT NULL THEN
+                    EXECUTE 'SET CONSTRAINTS ' || v_vincoli || ' IMMEDIATE';
+                END IF;
+            ELSE
+                SET CONSTRAINTS ALL IMMEDIATE;
+            END IF;
             RAISE EXCEPTION 'prova della nascita: si annulla' USING ERRCODE = 'ZL801';
         EXCEPTION
             WHEN SQLSTATE 'ZL801' THEN
@@ -278,7 +304,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_registra_iscrizione(p_indirizzo text, p_email character varying, p_tipo_soggetto_dettaglio_id bigint, p_token_hash character varying, p_provenienza inet, p_utility_id integer, p_stato_iso2 character, p_codice_fiscale text, p_partita_iva text, p_cognome text, p_nome text, p_sesso character varying, p_data_nascita date, p_comune_nascita_id integer, p_ragione_sociale text, p_referente text, p_forma_giuridica_id bigint, p_provincia_rea_id integer, p_iscrizione_rea character varying, p_capitale_sociale numeric, p_socio_unico anagrafiche.socio_unico_enum, p_liquidazione anagrafiche.liquidazione_enum, p_destinatario_fe character varying, p_pec_fatturazione character varying, p_codice_sdi character varying, p_data_costituzione date, p_indirizzi jsonb)
-IS 'Verbo anonimo della domanda d''iscrizione da se''. In ordine: nessun utente in sessione (E_SCRIPT_CHIAMATA_NON_VALIDA); il freno per provenienza (E_ISCRIZIONE_FRENATA); l''azienda dalla porta accesa dell''indirizzo (E_PORTA_NON_TROVATA); l''utility fra le aperte dell''azienda (nessuna: E_ISCRIZIONE_CHIUSA; una non aperta: E_ISCRIZIONE_UTILITY_NON_APERTA; piu'' d''una e nessuna scelta: E_ISCRIZIONE_UTILITY_DA_SCEGLIERE); lo stato (script.fn_stato_id_dichiarato); la domanda, indirizzi compresi, che sostituisce quella in attesa con la stessa porta, email e identificativo; se il soggetto non c''e'', la prova della nascita (anagrafiche.fn_crea_soggetto_da_iscrizione in una sottotransazione annullata), che controlla i dati con le regole e i codici della creazione vera; il token di tipo ISCRIZIONE con l''hash del backend e la scadenza da iscrizione_token_ore, uguale al cleanup_at della domanda; il passo del freno, con la finestra iscrizione_freno_finestra_minuti, e la scadenza della riga del freno: la piu'' lontana fra l''ultima domanda piu'' il ttl della regola CLEANUP_AT, la fine della finestra e la fine del freno, perche'' la riga non scada mentre conta. Rende la domanda e la scadenza. Non dice mai se il soggetto esiste: lo decide la conferma. Il freno conta solo le domande che restano scritte. SECURITY DEFINER, search_path fissato; riceve l''hash, mai il token in chiaro.';
+IS 'Verbo anonimo della domanda d''iscrizione da se''. In ordine: nessun utente in sessione (E_SCRIPT_CHIAMATA_NON_VALIDA); il freno per provenienza (E_ISCRIZIONE_FRENATA); l''azienda dalla porta accesa dell''indirizzo (E_PORTA_NON_TROVATA); l''utility fra le aperte dell''azienda (nessuna: E_ISCRIZIONE_CHIUSA; una non aperta: E_ISCRIZIONE_UTILITY_NON_APERTA; piu'' d''una e nessuna scelta: E_ISCRIZIONE_UTILITY_DA_SCEGLIERE); lo stato (script.fn_stato_id_dichiarato); la domanda, indirizzi compresi, che sostituisce quella in attesa con la stessa porta, email e identificativo; se il soggetto non c''e'', la prova della nascita (anagrafiche.fn_crea_soggetto_da_iscrizione in una sottotransazione annullata), che controlla i dati con le regole e i codici della creazione vera e fa scattare solo i vincoli differiti delle tabelle che la nascita scrive: i controlli che chi chiama ha gia'' in coda su altre tabelle aspettano il suo COMMIT; il token di tipo ISCRIZIONE con l''hash del backend e la scadenza da iscrizione_token_ore, uguale al cleanup_at della domanda; il passo del freno, con la finestra iscrizione_freno_finestra_minuti, e la scadenza della riga del freno: la piu'' lontana fra l''ultima domanda piu'' il ttl della regola CLEANUP_AT, la fine della finestra e la fine del freno, perche'' la riga non scada mentre conta. Rende la domanda e la scadenza. Non dice mai se il soggetto esiste: lo decide la conferma. Il freno conta solo le domande che restano scritte. SECURITY DEFINER, search_path fissato; riceve l''hash, mai il token in chiaro.';
 ```
 
 </div>
