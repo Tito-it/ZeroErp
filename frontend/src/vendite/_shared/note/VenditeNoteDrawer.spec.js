@@ -18,6 +18,8 @@
 //   4) `saved` riporta il totale (badge del padre)
 //   5) senza id il drawer non si monta
 //   6) ⭐ aperto senza emittente: in DEV lo dice in console; con l'emittente no
+//   7) «Note della riga» (§7 riga 3): la riga arriva al BB, il titolo la
+//      nomina; la posizione si sceglie sempre; il reso ha il suo percorso
 // ------------------------------------------------------------
 
 import { describe, it, expect, vi, afterEach } from 'vitest'
@@ -30,12 +32,18 @@ import VenditeNoteDrawer from './VenditeNoteDrawer.vue'
 
 const NoteDrawerFinto = defineComponent({
   name: 'NoteDrawer',
-  props: ['visible', 'apiClient', 'codice', 'emittenteFiscaleId', 'title', 'supportsRiga', 'righeOptions'],
+  props: {
+    visible: Boolean, apiClient: Object, codice: String, emittenteFiscaleId: Number, title: String,
+    supportsRiga: Boolean, righeOptions: Array, scegliePosizione: Boolean, rigaId: Number,
+  },
   emits: ['update:visible', 'saved'],
   setup: () => () => h('div', { class: 'note-drawer-finto' }),
 })
 
-const MESSAGGI = { vendite: { offerte: { note_titolo: 'Note offerta' } } }
+const MESSAGGI = {
+  vendite: { offerte: { note_titolo: 'Note offerta' }, resi: { note_titolo: 'Note reso' } },
+  note: { della_riga_titolo: '{titolo} — riga {riga}' },
+}
 
 function montaDrawer(props) {
   return monta(VenditeNoteDrawer, props, {
@@ -100,5 +108,20 @@ describe('VenditeNoteDrawer', () => {
     await w.setProps({ emittenteFiscaleId: null })
     expect(warn).toHaveBeenCalledTimes(1)
     expect(warn.mock.calls[0][0]).toContain('emittenteFiscaleId')
+  })
+
+  it('7) «Note della riga»: riga al BB, titolo che la nomina; il reso ha il suo percorso', async () => {
+    const w = montaDrawer({
+      dominio: 'resi', id: 4, emittenteFiscaleId: 3,
+      riga: { id: 21, articolo_codice: 'A1', descrizione: 'Primo' },
+    })
+    const nd = w.findComponent(NoteDrawerFinto)
+    expect(nd.props('apiClient').basePath).toBe('/vendite/resi/4')
+    expect(nd.props('rigaId')).toBe(21)
+    expect(nd.props('title')).toBe('Note reso — riga A1 — Primo')
+    expect(nd.props('scegliePosizione')).toBe(true)
+    await w.setProps({ riga: null })
+    expect(nd.props('rigaId')).toBe(null)
+    expect(nd.props('title')).toBe('Note reso')
   })
 })

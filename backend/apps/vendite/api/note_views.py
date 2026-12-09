@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Tid (Michele Carlo Titini)
 # Doc: Python
-# Scopo: Cablaggio note partizionate dei 6 domini del ciclo attivo vendite sul
+# Scopo: Cablaggio note partizionate dei 7 domini del ciclo attivo vendite sul
 #        building block apps.core.partitioned_note_*. Qui vive SOLO il cablaggio
 #        (service factory + view): i parametri di partizione stanno in
 #        `apps/vendite/db/note_repositories.py`, perche' li consuma anche il
@@ -25,6 +25,7 @@ from apps.vendite.db.note_repositories import (
     NOTE_REPO_OFFERTA,
     NOTE_REPO_ORDINE,
     NOTE_REPO_PREVENTIVO,
+    NOTE_REPO_RESO,
 )
 
 
@@ -111,4 +112,18 @@ ApiFatturaNoteList, ApiFatturaNoteDetail = make_note_views(
     service_factory=_fattura_service_factory,
     target_tipo=NOTE_REPO_FATTURA.target_tipo,
     model_permission=("vendite", "fattura"),
+)
+
+
+# Scopo: Factory dei service note reso.
+def _reso_service_factory() -> PartitionedNoteService:
+    return PartitionedNoteService(repo=NOTE_REPO_RESO)
+
+
+ApiResoNoteList, ApiResoNoteDetail = make_note_views(
+    area_funzionale="vendite",
+    parent_path_param="reso_id",
+    service_factory=_reso_service_factory,
+    target_tipo=NOTE_REPO_RESO.target_tipo,
+    model_permission=("vendite", "reso"),
 )

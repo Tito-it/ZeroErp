@@ -75,6 +75,17 @@
 // Convive col ritiro dinamico: a riga aperta si vedono prima le colonne
 // ritirate, poi il dettaglio.
 //
+// Righe accessorie (2026-12-09, §7 riga 3 di brief-db-righe-documento-
+// posizione-descrizione-note): slot `riga-prima` / `riga-dopo` = una riga a
+// TUTTA LARGHEZZA sopra / sotto ogni riga dati, sempre visibile (le note di
+// riga di un documento). E' il `rowGroupMode="subheader"` di PrimeVue con un
+// gruppo per riga (`groupRowsBy` = la `dataKey` della riga, come funzione):
+// `groupheader` e `groupfooter`.
+//   <template #riga-dopo="{ data }"> <NoteDiRiga :note="data.note_dopo" /> </template>
+// ⚠️ Una riga accessoria che non rende niente si nasconde (CSS `:has(td:empty)`):
+//    lo slot deve rendere NULLA (un `v-if`), non un contenitore vuoto.
+// ⚠️ Solo con questi slot la lista e' raggruppata: le altre non cambiano.
+//
 // ⛔ NIENTE SCROLLBAR ORIZZONTALE, per costruzione (2026-09-18, decisione Tid):
 //    in modalita' responsive la larghezza di catalogo e' anche il TETTO della
 //    cella (`--col-w` + `.app-lista-cella`, main.css), quindi la tabella rende la
@@ -397,6 +408,14 @@ const haSelezione = computed(() => !!slots.selection)
 // riga, es. le versioni sotto ogni listino. Convive con le colonne ritirate —
 // una riga aperta mostra prima quelle, poi il dettaglio.
 const haRowExpansion = computed(() => !!slots['row-expansion'])
+
+// Righe accessorie sopra/sotto ogni riga (vedi la testata): un gruppo per riga.
+const haRigheAccessorie = computed(() => !!slots['riga-prima'] || !!slots['riga-dopo'])
+// ⛔ Il gruppo per riga si dice con una FUNZIONE, non col nome del campo: in
+//    `subheader` PrimeVue toglie dalla testata e dal corpo la colonna il cui
+//    `field` e' `groupRowsBy`, e una colonna di catalogo sulla `dataKey` (`id`)
+//    sparirebbe senza errore (spec 17).
+const gruppoPerRiga = (riga) => riga?.[props.dataKey]
 
 // Ritiro dinamico colonne (prop `responsive`). Il composable osserva la
 // larghezza reale del contenitore (root della lista) e ritira le colonne a
@@ -881,6 +900,8 @@ defineExpose({
       :selection-mode="selectionMode"
       :data-key="dataKey"
       :row-class="classeRiga"
+      :row-group-mode="haRigheAccessorie ? 'subheader' : undefined"
+      :group-rows-by="haRigheAccessorie ? gruppoPerRiga : undefined"
       v-model:expandedRows="expandedRows"
       @page="onPage"
       @sort="onSort"
@@ -954,6 +975,17 @@ defineExpose({
           </CellaAzioniRiga>
         </template>
       </Column>
+
+      <!-- Righe accessorie a tutta larghezza (vedi la testata). ⚠️ La tabella
+           e' `max-content`: il contenuto dello slot non deve allargarla
+           (`width: 0; min-width: 100%` sul suo involucro, come il dettaglio
+           inline: lo fa `NoteDiRiga`). -->
+      <template v-if="$slots['riga-prima']" #groupheader="{ data }">
+        <slot name="riga-prima" :data="data" />
+      </template>
+      <template v-if="$slots['riga-dopo']" #groupfooter="{ data }">
+        <slot name="riga-dopo" :data="data" />
+      </template>
 
       <!-- Empty-state opzionale del caller: passthrough dello slot `#empty` di
            PrimeVue. Registrato SOLO quando il caller lo fornisce, cosi' le
@@ -1052,6 +1084,22 @@ defineExpose({
 .lista-config-dettaglio {
   width: 0;
   min-width: 100%;
+}
+
+/* Righe accessorie (`riga-prima` / `riga-dopo`): PrimeVue le disegna per ogni
+   riga, anche quando lo slot non rende niente; quelle vuote spariscono. E non
+   restano incollate in cima allo scroll come le intestazioni di gruppo: sono
+   parte della riga, scorrono con lei. */
+:deep(.p-datatable-row-group-header:has(> td:empty)),
+:deep(.p-datatable-row-group-footer:has(> td:empty)) {
+  display: none;
+}
+:deep(.p-datatable-row-group-header) {
+  position: static;
+}
+:deep(.p-datatable-row-group-header > td),
+:deep(.p-datatable-row-group-footer > td) {
+  white-space: normal;
 }
 
 /* Riga di espansione con le colonne ritirate dal packing responsive.

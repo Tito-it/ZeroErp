@@ -114,6 +114,42 @@ ed export dal factory, permesso `("vendite", "offerta_commerciale")`.
   la colonna chiesta va in crescente; il default della lista resta il suo;
 - `limit` / `offset` — pagina (tetto `MAX_LIMIT` di `apps.core.api.constants`).
 
+## Le note di riga sulla pagina (2026-12-09)
+
+Su preventivo, ordine, DDT, reso e fattura ogni riga della pagina porta le sue
+note di riga (§7 riga 3 di
+`brief-db-righe-documento-posizione-descrizione-note`), così la videata le
+mostra sopra e sotto la riga senza chiederle a parte:
+
+```json
+{
+  "id": 21,
+  "note_prima": [],
+  "note_dopo": [
+    {"id": 7, "testo": "Consegna al piano", "testo_md": "Consegna al piano",
+     "in_stampa": false, "stile_codice_interno": "DEFAULT",
+     "stile_descrizione": "Stile predefinito note documenti",
+     "lingua_codice_iso": "it"}
+  ]
+}
+```
+
+- `note_prima` sono le note in posizione `BEFORE`, `note_dopo` quelle in
+  `AFTER`, in ordine `seq`: due elenchi, anche vuoti;
+- ci sono **tutte**, anche quelle interne (`in_stampa = false`): a video la nota
+  si vede sempre; quali vanno sulla carta lo dice
+  `vendite.fn_note_da_stampare`;
+- sulla fattura la chiave della riga è `fatture_righe_id`: la testa sintetica
+  di un kit non ne ha, e porta due elenchi vuoti;
+- una lettura sola per pagina, dal BB `NoteDiRigaPaginaMixin`
+  (`apps/vendite/db/_note_di_riga_pagina.py`);
+- l'export non le porta: non sono colonne della lista (passa dalla stessa
+  pagina, quindi la lettura delle note la fa anche lui, ma il file scrive solo
+  le colonne del catalogo).
+
+Le note di UNA riga, per scriverle, sono la lista delle note del documento
+ristretta con `?target_riga_id=` ([api_note_documento](../../core/manual/api_note_documento.md)).
+
 ## Spostare una riga (2026-12-09)
 
 Sui quattro documenti con una tabella di righe la riga si sposta di un posto,

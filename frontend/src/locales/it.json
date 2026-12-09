@@ -296,7 +296,8 @@
         "bloccato": "Fermo: non disponibile, oppure serve un'autorizzazione.",
         "escluso": "Cerchio col trattino: chiuso o escluso, non conta più.",
         "superato": "Doppia freccia in su: c'è una versione più recente.",
-        "piu_di_uno": "Più di uno."
+        "piu_di_uno": "Più di uno.",
+        "non_si_stampa": "La nota non si stampa: resta interna."
       }
     },
     "riuso_credenziale": {
@@ -4445,6 +4446,8 @@
       }
     },
     "resi": {
+      "gestisci_note": "Gestisci note",
+      "note_titolo": "Note reso",
       "reso": "Reso",
       "search_placeholder": "Cerca numero, destinatario, DDT...",
       "filtro_stato": "Stato",
@@ -5734,7 +5737,18 @@
     "placeholder_riga_doc": "Lascia vuoto per nota del documento",
     "placeholder_stile": "Seleziona uno stile",
     "placeholder_testo": "Inserisci il testo della nota (markdown supportato)",
-    "col_seq": "Sequenza"
+    "col_seq": "Sequenza",
+    "non_si_stampa": "Non si stampa: nota interna",
+    "della_riga": "Note della riga",
+    "della_riga_titolo": "{titolo} — riga {riga}",
+    "field_posizione": "Posizione",
+    "posizione": {
+      "HEADER": "In intestazione, prima delle righe",
+      "SEZIONE": "In sezione, dopo le righe",
+      "FOOTER": "A piè di pagina",
+      "BEFORE": "Sopra la riga",
+      "AFTER": "Sotto la riga"
+    }
   },
   "geo": {
     "tab_province": "Province",

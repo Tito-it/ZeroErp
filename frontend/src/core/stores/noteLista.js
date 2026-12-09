@@ -19,17 +19,34 @@
 //       `userScoped` (default di `createListaStore`).
 // ------------------------------------------------------------
 
+import { ref } from 'vue'
 import { listNotePerPercorso } from '../api/notes'
 import { createListaStore } from './createListaStore'
 import { storePerIstanza } from './storePerIstanza'
 
-const STORE_NOTE = {
-  'vendite.note': storePerIstanza('note-lista-vendite', (id) => createListaStore(id, {
-    fetchPage: listNotePerPercorso,
+// ⭐ LE NOTE DI UNA RIGA (2026-12-09, §7 riga 3 di brief-db-righe-documento-
+//    posizione-descrizione-note): `rigaFiltro` restringe la lista alle note di
+//    quella riga (`?target_riga_id=`, filtro dell'endpoint). Non e' un filtro
+//    della lista ne' una parte del padre: e' il CONTESTO con cui il drawer e'
+//    stato aperto («Note della riga»), lo scrive `NoteDrawer`, e il cambio di
+//    padre non lo azzera (`reset()` tocca i filtri, non lui).
+//    ⚠️ Un ref per ISTANZA: la factory gira una volta per store.
+function storeNoteVendite(id) {
+  const rigaFiltro = ref(null)
+  return createListaStore(id, {
+    fetchPage: (padre, params) => listNotePerPercorso(
+      padre,
+      rigaFiltro.value != null ? { ...params, target_riga_id: rigaFiltro.value } : params,
+    ),
     parentField: 'padreId',
     emittenteParam: 'emittente_fiscale_id',
     startsEmpty: false,
-  })),
+    extend: () => ({ rigaFiltro }),
+  })
+}
+
+const STORE_NOTE = {
+  'vendite.note': storePerIstanza('note-lista-vendite', storeNoteVendite),
   'catalogo.note': storePerIstanza('note-lista-catalogo', (id) => createListaStore(id, {
     fetchPage: listNotePerPercorso,
     parentField: 'padreId',

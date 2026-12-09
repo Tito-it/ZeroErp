@@ -18,6 +18,7 @@ from apps.core.services.error_manager import ErrorManager
 from apps.vendite.db.commesse_repository import TIPO_MOVIMENTO_RETTIFICA
 from apps.vendite.db.pipeline_repository import (
     AttivitaDaFatturare,
+    NotaDiRigaAttivita,
     GroupAttivitaInput,
     VenditePipelineRepository,
 )
@@ -55,7 +56,9 @@ class _GruppoRiga:
     group_key: GroupAttivitaKey
     kit: _KitSnapshot
     articolo_id: str
-    descrizione: str | None
+    # La descrizione dell'attivita' (della riga di documento, D-RD-3): e' nel
+    # bucket, quindi e' la stessa per tutte le attivita' del gruppo (D-RD-10).
+    descrizione: str
     # Il codice a video dell'articolo: NON entra nella chiave di gruppo (due
     # attivita' dello stesso `articolo_id` hanno lo stesso codice per
     # costruzione) — serve solo all'ORDINAMENTO, che deve essere leggibile.
@@ -662,9 +665,11 @@ class FattureRigheService:
         return len(attivita_list)
 
     # Scopo: Raggruppa le attività in righe di fattura e ne ordina l'esito.
-    # L'ordinamento è esplicito (fattura, articolo, competenza, prezzo, uom, kit)
-    # e non segue l'ordine di arrivo delle attività: è ciò che rende stabile il
-    # `riga_nr` fra due rigenerazioni dello stesso lotto.
+    # L'ordinamento è esplicito (fattura, codice articolo, descrizione,
+    # competenza, prezzo, uom, kit, rettifica, contratto, poi la prima attività
+    # del gruppo) e non dipende dall'ordine in cui le attività arrivano dalla
+    # lettura: è ciò che rende stabile il `riga_nr` fra due rigenerazioni dello
+    # stesso lotto.
     # Risolve anche, per gruppo, il periodo della riga e la quantità padre del
     # kit (somma, come la quantità).
     @staticmethod
@@ -686,6 +691,14 @@ class FattureRigheService:
             # contenere lo stesso componente allo stesso prezzo, e fonderle
             # darebbe una riga che appartiene a due kit e non è esponibile in
             # nessuno dei due (R7).
+            # ⭐ Descrizione e note di riga entrano nel bucket (D-RD-10, D-RD-15
+            #    di brief-db-righe-documento-posizione-descrizione-note): una
+            #    riga di fattura dice UNA descrizione e porta le note che il DB
+            #    ci copia dalle sue attivita'. Fondere due attivita' con
+            #    descrizioni diverse ne perderebbe una senza dirlo; con note
+            #    diverse la riga porterebbe le note di entrambe.
+            #    Fuori dalla `group_key`, come il kit: sono dati dell'attivita',
+            #    non dell'input del raggruppamento.
             bucket = json.dumps(
                 {
                     "fattura_id": fattura_id,
@@ -694,6 +707,8 @@ class FattureRigheService:
                     "kit_padre": kit.articolo_padre_id,
                     "kit_esposizione": kit.esposizione,
                     "kit_uom_padre": kit.uom_padre_id,
+                    "descrizione": attivita.descrizione,
+                    "note_di_riga": _note_sulla_riga(attivita.note_di_riga),
                 },
                 sort_keys=True,
             )
@@ -705,7 +720,7 @@ class FattureRigheService:
                     group_key=gk,
                     kit=kit,
                     articolo_id=attivita.articolo_id,
-                    descrizione=attivita.articolo_descrizione,
+                    descrizione=attivita.descrizione,
                     articolo_codice=attivita.articolo_codice,
                 )
                 gruppi[bucket] = gruppo
@@ -754,6 +769,10 @@ class FattureRigheService:
             # ℹ️ Le righe senza articolo (rettifiche, oneri) restano in testa
             # come prima: chiave vuota.
             str(g.articolo_codice or ""),
+            # A parita' di codice, la descrizione (D-RD-21 punto 3): dal
+            # 2026-12-09 lo stesso articolo puo' dare piu' righe con
+            # descrizioni diverse (D-RD-10), e chi legge le trova in ordine.
+            g.descrizione,
             g.group_key["competenza_dal"] or "",
             g.group_key["competenza_al"] or "",
             prezzo is None,
@@ -775,6 +794,13 @@ class FattureRigheService:
             # instabile la numerazione delle righe, e il sintomo si vede solo
             # rigenerando lo stesso lotto due volte.
             g.group_key["contratto_id"] or 0,
+            # ⭐ Ultimo, l'ORDINE DI ARRIVO (D-RD-21 punto 3): la prima
+            # attivita' del gruppo (`attivita_ids` e' ordinato). Due gruppi che
+            # differiscono solo per le NOTE di riga (D-RD-15) non hanno altro
+            # che li distingua qui sopra; senza, il loro ordine sarebbe quello
+            # in cui le attivita' arrivano dalla lettura. L'id dell'attivita'
+            # resta lo stesso fra due rigenerazioni del lotto.
+            g.attivita_ids[0] if g.attivita_ids else 0,
         )
 
     # Scopo: Il periodo della riga di fattura (`competenza_dal/_al`, NOT NULL
@@ -854,6 +880,27 @@ class FattureRigheService:
             data = piu_recente[(g.fattura_id, g.kit.key)]
             g.competenza_dal = data
             g.competenza_al = data
+
+
+# Scopo: Le note di riga che un'attivita' porta sulla riga di fattura, nella
+#        forma del bucket. Il DB le copia con `p_una_volta`
+#        (`vendite.trgfn_attivita_fatturabili_note_alla_riga_fattura`): una nota
+#        con la stessa posizione e lo stesso testo di una precedente non si
+#        ripete, e resta la prima. Qui la stessa regola, cosi' la chiave e' cio'
+#        che arriva sulla riga: un'attivita' con la stessa nota scritta due
+#        volte si fonde con una che la porta una volta sola.
+def _note_sulla_riga(note: tuple[NotaDiRigaAttivita, ...]) -> list[list[Any]]:
+    viste: set[tuple[str, str | None, str | None]] = set()
+    elenco: list[list[Any]] = []
+    for n in note:
+        uguale = (n.posizione, n.testo, n.testo_md)
+        if uguale in viste:
+            continue
+        viste.add(uguale)
+        elenco.append(
+            [n.posizione, n.testo, n.testo_md, n.in_stampa, n.id_stile, n.id_lingua]
+        )
+    return elenco
 
 
 # Scopo: Il rifiuto di un'attivita' con dati incompleti o incoerenti per il

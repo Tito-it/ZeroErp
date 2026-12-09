@@ -38,9 +38,11 @@ from apps.core.db._helpers import (
     sql_order_direction_lista,
 )
 from apps.core.db.emittente_scope_helpers import add_emittente_scope_condition
+from apps.vendite.db._note_di_riga_pagina import NoteDiRigaPaginaMixin
 from apps.vendite.db._coda_documento_filtro import lettura_coda_per_documento
 from apps.vendite.db._lineage_sintesi import unisci_sintesi_lineage
 from apps.vendite.db._righe_repo_mixin import RigheDocumentoRepositoryMixin
+from apps.vendite.db.note_repositories import NOTE_REPO_DDT, NOTE_REPO_RESO
 from apps.core.db.sql_write_helpers import execute_dynamic_insert, execute_dynamic_update
 
 # Scopo: Whitelist colonne ORDER BY per la lista resi (SQL injection safe). Le
@@ -155,7 +157,7 @@ _ORDER_COLS_RIGHE: dict[str, str] = colonne_identita(
 )
 
 
-class ResiRepository(RigheDocumentoRepositoryMixin):
+class ResiRepository(NoteDiRigaPaginaMixin, RigheDocumentoRepositoryMixin):
     """Repository resi di vendita (motore resi su DDT)."""
 
     # Righe (BB `RigheDocumentoRepositoryMixin`) dalla vista canonica
@@ -166,6 +168,8 @@ class ResiRepository(RigheDocumentoRepositoryMixin):
     #    non ce l'ha. Dal 2026-09-28 anche la riga singola legge la vista:
     #    prima leggeva la tabella, cioe' fuori dalla RLS.
     _righe_vista = "vendite.vw_resi_righe_dettaglio"
+    # Le note di riga sulla pagina (BB `NoteDiRigaPaginaMixin`, §7 riga 3).
+    _righe_note = NOTE_REPO_RESO
     _righe_tabella = "vendite.resi_righe"
     _righe_fk_documento = "reso_id"
     _righe_sorgente = SORGENTE_RESO_VENDITA
@@ -735,6 +739,15 @@ class ResiRepository(RigheDocumentoRepositoryMixin):
     #        DDT: il reso non inventa articoli). `quantita` (base) NON si
     #        passa: la calcola SEMPRE il trigger `qta_from_operativa` da
     #        `qta_operativa` (obbligatoria, E_QTA_MISSING se assente).
+    #        ⭐ Nella stessa transazione la riga prende le NOTE DI RIGA della
+    #        riga di bolla, col loro flag di stampa (riga 5-bis di
+    #        brief-db-righe-documento-posizione-descrizione-note §7, D-RD-4):
+    #        come la descrizione, viaggiano con la riga. La copia e' il BB del
+    #        DB `script.fn_note_righe_copia` (INVOKER: sotto le policy e i guard
+    #        delle note, il reso e' in bozza), lo stesso delle cinque
+    #        generazioni; qui solo la chiamata. Le note di testata della bolla
+    #        non viaggiano. Sta qui e non nel service perche' ogni strada che
+    #        crea una riga di reso passa da questo metodo.
     def create_riga(
         self,
         *,
@@ -770,6 +783,13 @@ class ResiRepository(RigheDocumentoRepositoryMixin):
             ])
             result = row_to_dict(cursor)
             assert result is not None
+            cursor.execute(
+                "SELECT script.fn_note_righe_copia("
+                "    'vendite.note'::regclass, %s, ARRAY[%s]::bigint[],"
+                "    %s, %s, ARRAY[%s]::bigint[], false)",
+                [NOTE_REPO_DDT.target_tipo, ddt_riga_id,
+                 NOTE_REPO_RESO.target_tipo, reso_id, result["id"]],
+            )
             return result
 
     # Scopo: Aggiorna una riga reso esistente (qta/tipo/motivo/meta). Meta ::jsonb.

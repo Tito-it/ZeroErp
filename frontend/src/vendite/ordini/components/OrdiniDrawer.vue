@@ -9,7 +9,7 @@ import { ref, watch, computed, nextTick, provide } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useOrdiniStore } from '../stores/ordini'
 import { useApiHandler } from '../../../core/composables/useApiHandler'
-import { useContatoreNote } from '../../../core/composables/useContatoreNote'
+import { useNoteDocumento } from '../../../core/composables/useNoteDocumento'
 import { useNotify } from '../../../core/composables/useNotify'
 import { useInjectReadonly, READONLY_KEY } from '../../../core/composables/useReadonlyMode'
 import { useConfirmAction } from '../../../core/composables/useConfirmAction'
@@ -108,10 +108,16 @@ const corpo = useCorpoDocumento({
   sezioni: ['can_edit_righe', 'can_edit_indirizzi'],
   presente: () => isEdit.value || detail.value !== null,
 })
-const noteDrawerVisible = ref(false)
-// Il pulsante «Gestisci note» standard, col numero delle note del documento
-// (BB `useContatoreNote`: dal dettaglio, poi dal sotto-drawer dopo un salvataggio).
-const contatoreNote = useContatoreNote(() => detail.value)
+// Le note: il pulsante «Gestisci note» col contatore, il sotto-drawer sulle
+// note del documento o di UNA riga, il rinfresco di badge e righe dopo un
+// salvataggio (BB `useNoteDocumento`).
+const {
+  contatore: contatoreNote,
+  visibile: noteDrawerVisible,
+  riga: noteRiga,
+  apri: apriNote,
+  onSalvate: onNoteSalvate,
+} = useNoteDocumento({ dettaglio: () => detail.value, righe: () => righeTableRef.value })
 // Riepilogo IVA aggregato per aliquota (lettura da `vw_ordini_riepilogo_iva_dettaglio`).
 // Auto-popolato a ogni loadDetail e ogni `@changed` delle righe: la vista DB
 // e' la single source dei totali documento (regola fiscale DPR 633/72 art. 21).
@@ -676,7 +682,7 @@ const drawerActions = computed(() => {
     ...dateConsegnaAzione.value,
     contatoreNote.azione({
       label: t('vendite.ordini.gestisci_note'),
-      command: () => { noteDrawerVisible.value = true },
+      command: () => apriNote(),
     }),
   ]
 })
@@ -806,6 +812,7 @@ const drawerActions = computed(() => {
         :readonly="isReadonlyPuro"
         :data-documento="detail?.data ?? null"
         @changed="loadDetail()"
+        @note-riga="apriNote"
         @form-aperto="onFormAperto" />
 
       <!-- Riepilogo IVA aggregato (regola fiscale DPR 633/72 art. 21).
@@ -823,7 +830,8 @@ const drawerActions = computed(() => {
   <VenditeNoteDrawer
     v-if="effectiveOrdineId"
     v-model:visible="noteDrawerVisible"
-    @saved="contatoreNote.aggiorna"
+    :riga="noteRiga"
+    @saved="onNoteSalvate"
     dominio="ordini"
     :id="effectiveOrdineId"
     :emittente-fiscale-id="detail?.emittente_fiscale_id ?? null"

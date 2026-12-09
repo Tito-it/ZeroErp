@@ -30,6 +30,8 @@ from apps.core.db._helpers import (
 )
 from apps.core.db.emittente_scope_helpers import add_emittente_scope_condition
 from apps.core.db.sql_write_helpers import execute_dynamic_update
+from apps.vendite.db._note_di_riga_pagina import NoteDiRigaPaginaMixin
+from apps.vendite.db.note_repositories import NOTE_REPO_PREVENTIVO
 from apps.vendite.db._componenti_repo_mixin import ComponentiRepositoryMixin
 from apps.vendite.db._indirizzi_repo_mixin import IndirizziDocumentoRepositoryMixin
 from apps.vendite.db._lineage_sintesi import unisci_sintesi_lineage
@@ -180,6 +182,7 @@ TESTATA_PREVENTIVI = "vendite.preventivi"
 
 
 class PreventiviRepository(
+    NoteDiRigaPaginaMixin,
     RigheDocumentoRepositoryMixin,
     ComponentiRepositoryMixin,
     RiepilogoIvaRepositoryMixin,
@@ -199,6 +202,8 @@ class PreventiviRepository(
     # Righe (BB `RigheDocumentoRepositoryMixin`): vista, chiave, ordine del
     # documento, whitelist e ricerca della lista `vendite.preventivo_righe`.
     _righe_vista = "vendite.vw_preventivi_righe_dettaglio"
+    # Le note di riga sulla pagina (BB `NoteDiRigaPaginaMixin`, §7 riga 3).
+    _righe_note = NOTE_REPO_PREVENTIVO
     _righe_tabella = "vendite.preventivi_righe"
     # ⛔ `count_righe` (BB) non conta per stato di approvazione del prezzo:
     #    quella domanda ha una sede sola, script.fn_check_prezzi_autorizzati, e
