@@ -1,0 +1,74 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# dbops: il test di ruolo delle policy RLS in una sottoquery, calcolato una
+#   volta per istruzione.
+#   Brief: brief-db-policy-test-di-ruolo-una-volta-per-istruzione (Q-TR-1, Q-TR-2).
+#
+# Il perche': scritto nudo, current_setting('app.ruolo_applicativo', true) =
+#   '<VESTE>' sotto una policy e' stimato come un'uguaglianza qualunque (lo 0,5%
+#   delle righe): ogni tabella sotto policy risulta stimata a una manciata di
+#   righe, e i piani con piu' tabelle sotto policy degenerano in cicli annidati.
+#   In una sottoquery scalare non correlata, la forma del perimetro
+#   (linee-guida-sql §10.3), il test e' un valore calcolato una volta per
+#   istruzione e la stima perde quel fattore. La semantica non cambia: la GUC ha
+#   lo stesso valore per tutta l'istruzione, e senza GUC il test vale falso.
+# Le policy (1):
+#   dbops.coda_lavori.rls_coda_lavori_ef_perimetro
+# ALTER POLICY ... USING / WITH CHECK: nome, comando, ruoli e PERMISSIVE
+#   invariati, cambia solo il test di ruolo. Espressioni dal vivo (dbdev,
+#   2026-12-09), lette con search_path = pg_catalog (ogni nome qualificato) e
+#   uguali sullo scratch. Le espressioni di prima tornano col blocco di ritorno.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/dbops/20261209-05-update-policy-dbops-test-di-ruolo-mctit.yaml
+
+  - changeSet:
+      id: 20261209-05-update-policy-dbops-test-di-ruolo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        dbops: il test di ruolo delle 1 policy RLS in una sottoquery, calcolato una volta per istruzione.
+        Brief: brief-db-policy-test-di-ruolo-una-volta-per-istruzione (Q-TR-2).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_policies
+               WHERE (schemaname, tablename, policyname) IN (('dbops', 'coda_lavori', 'rls_coda_lavori_ef_perimetro'))
+                 AND coalesce(qual, '') || ' ' || coalesce(with_check, '') ~ 'current_setting\(''app\.ruolo_applicativo'''
+                 AND coalesce(qual, '') || ' ' || coalesce(with_check, '') !~ 'SELECT \(current_setting\(''app\.ruolo_applicativo'''
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $r$
+              BEGIN
+                  ALTER POLICY rls_coda_lavori_ef_perimetro ON dbops.coda_lavori
+                      USING ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_coda_lavori_perimetro(( SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('dbops.coda_lavori.rls_coda_lavori_ef_perimetro'::text)) AS fn_is_super_admin), ( SELECT script.fn_scope_identita_processo(script.fn_utente_di_sessione('dbops.coda_lavori.rls_coda_lavori_ef_perimetro'::text), 'draina_coda_lavori'::text) AS fn_scope_identita_processo), ( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('dbops.coda_lavori.rls_coda_lavori_ef_perimetro'::text)) AS fn_get_emittenti_scope_pk_ids), run_as, emittente_fiscale_id)))
+                      WITH CHECK ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_coda_lavori_perimetro(( SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('dbops.coda_lavori.rls_coda_lavori_ef_perimetro'::text)) AS fn_is_super_admin), ( SELECT script.fn_scope_identita_processo(script.fn_utente_di_sessione('dbops.coda_lavori.rls_coda_lavori_ef_perimetro'::text), 'draina_coda_lavori'::text) AS fn_scope_identita_processo), ( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('dbops.coda_lavori.rls_coda_lavori_ef_perimetro'::text)) AS fn_get_emittenti_scope_pk_ids), run_as, emittente_fiscale_id)));
+              END
+              $r$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $r$
+              BEGIN
+                  ALTER POLICY rls_coda_lavori_ef_perimetro ON dbops.coda_lavori
+                      USING (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_coda_lavori_perimetro(( SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('dbops.coda_lavori.rls_coda_lavori_ef_perimetro'::text)) AS fn_is_super_admin), ( SELECT script.fn_scope_identita_processo(script.fn_utente_di_sessione('dbops.coda_lavori.rls_coda_lavori_ef_perimetro'::text), 'draina_coda_lavori'::text) AS fn_scope_identita_processo), ( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('dbops.coda_lavori.rls_coda_lavori_ef_perimetro'::text)) AS fn_get_emittenti_scope_pk_ids), run_as, emittente_fiscale_id)))
+                      WITH CHECK (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_coda_lavori_perimetro(( SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('dbops.coda_lavori.rls_coda_lavori_ef_perimetro'::text)) AS fn_is_super_admin), ( SELECT script.fn_scope_identita_processo(script.fn_utente_di_sessione('dbops.coda_lavori.rls_coda_lavori_ef_perimetro'::text), 'draina_coda_lavori'::text) AS fn_scope_identita_processo), ( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('dbops.coda_lavori.rls_coda_lavori_ef_perimetro'::text)) AS fn_get_emittenti_scope_pk_ids), run_as, emittente_fiscale_id)));
+              END
+              $r$;

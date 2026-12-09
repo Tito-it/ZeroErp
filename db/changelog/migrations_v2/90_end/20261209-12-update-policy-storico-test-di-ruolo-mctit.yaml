@@ -1,0 +1,138 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# storico: il test di ruolo delle policy di lettura delle shadow in una
+#   sottoquery, calcolato una volta per istruzione.
+#   Brief: brief-db-policy-test-di-ruolo-una-volta-per-istruzione (Q-TR-2,
+#   Q-TR-4; la forma di questo file, §6-ter).
+#
+# Il perche': scritto nudo, current_setting('app.ruolo_applicativo', true) =
+#   'OPERATORE' sotto una policy e' stimato come un'uguaglianza qualunque (lo
+#   0,5% delle righe), e i piani con piu' tabelle sotto policy degenerano in
+#   cicli annidati. In una sottoquery scalare non correlata e' un valore
+#   calcolato una volta per istruzione. La semantica non cambia.
+#
+# ── PERCHE' NON UN ELENCO, COME NEGLI ALTRI SCHEMI ──────────────────
+#   Le policy dello storico non le scrive un changeSet: le crea
+#   dbops.fn_storico_arma_scope su ogni shadow che l'automazione fa nascere,
+#   su ogni macchina quando serve. L'insieme delle shadow armate e' quindi di
+#   ciascun database (56 su dbdev, 42 sullo scratch, il 2026-12-09), e un
+#   elenco chiuso fermerebbe chi ne ha meno. Il testo invece e' uno solo, ed
+#   e' scritto qui: e' il modello del generatore, col nome della shadow e della
+#   policy, nella forma vecchia (20261128-41) e in quella nuova (20261209-01).
+#   Per ogni policy dello storico che legge la veste:
+#   * uguale al modello vecchio  -> ALTER POLICY al modello nuovo;
+#   * gia' nella forma nuova     -> niente;
+#   * qualunque altro testo      -> errore, col nome: un testo che non viene
+#     dal generatore non si riscrive alla cieca.
+#   Il testo si legge con search_path = pg_catalog (ogni nome qualificato) e
+#   il percorso di prima si rimette alla fine.
+#
+# ── 90_end ──────────────────────────────────────────────────────────
+#   Le policy dello storico nascono in 90_end (20260911-29, ci_apply
+#   20260912-31): un changeSet non tocca un oggetto di una fase successiva
+#   (linee-guida-sql §11.14). Su un database da zero il generatore le ha gia'
+#   create nella forma nuova, o non le ha ancora create: il blocco non trova
+#   niente da fare. Idempotente, quindi senza preCondition (§11.13).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261209-12-update-policy-storico-test-di-ruolo-mctit.yaml
+
+  - changeSet:
+      id: 20261209-12-update-policy-storico-test-di-ruolo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        storico: il test di ruolo delle policy di lettura delle shadow in una sottoquery, calcolato una volta per
+        istruzione; ogni shadow armata, dal modello del generatore. Brief:
+        brief-db-policy-test-di-ruolo-una-volta-per-istruzione (Q-TR-2, Q-TR-4).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $r$
+              DECLARE
+                  v_path   text := pg_catalog.current_setting('search_path');
+                  v_pol    record;
+                  v_chi    text;
+                  v_testo  text;
+                  v_fatte  integer := 0;
+                  v_nuove  integer := 0;
+              BEGIN
+                  PERFORM pg_catalog.set_config('search_path', 'pg_catalog', true);
+                  FOR v_pol IN
+                      SELECT p.polname, c.relname, pg_catalog.pg_get_expr(p.polqual, p.polrelid) AS testo
+                        FROM pg_catalog.pg_policy p
+                        JOIN pg_catalog.pg_class c ON c.oid = p.polrelid
+                        JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+                       WHERE n.nspname = 'storico'
+                         AND pg_catalog.pg_get_expr(p.polqual, p.polrelid) ~ 'current_setting\(''app\.ruolo_applicativo'''
+                       ORDER BY c.relname, p.polname
+                  LOOP
+                      -- Chi legge, per script.fn_utente_di_sessione: come lo scrive il generatore.
+                      v_chi := format('storico.%I', v_pol.relname) || '.' || v_pol.polname;
+                      -- Il modello vecchio, come PostgreSQL lo ricostruisce.
+                      v_testo := format($t$((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione(%L::text)) AS fn_get_emittenti_scope_pk_ids), scope_emittente_fiscale_id))$t$, v_chi);
+                      IF v_pol.testo = v_testo THEN
+                          EXECUTE format($p$ALTER POLICY %I ON storico.%I
+                              USING ((SELECT current_setting('app.ruolo_applicativo', true) = 'OPERATORE')
+                                     AND script.fn_scope_ef_perimetro(
+                                             (SELECT script.fn_get_emittenti_scope_pk_ids(
+                                                 script.fn_utente_di_sessione(%L))),
+                                             scope_emittente_fiscale_id))$p$,
+                              v_pol.polname, v_pol.relname, v_chi);
+                          v_fatte := v_fatte + 1;
+                      ELSIF v_pol.testo ~ 'SELECT \(current_setting\(''app\.ruolo_applicativo''' THEN
+                          v_nuove := v_nuove + 1;
+                      ELSE
+                          RAISE EXCEPTION 'storico.%.%: la policy legge la veste con un testo che non viene dal generatore, non la riscrivo: %',
+                              v_pol.relname, v_pol.polname, v_pol.testo;
+                      END IF;
+                  END LOOP;
+                  PERFORM pg_catalog.set_config('search_path', v_path, true);
+                  RAISE NOTICE 'storico: % policy riscritte, % gia'' nella forma nuova', v_fatte, v_nuove;
+              END
+              $r$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $r$
+              DECLARE
+                  v_path   text := pg_catalog.current_setting('search_path');
+                  v_pol    record;
+                  v_chi    text;
+              BEGIN
+                  PERFORM pg_catalog.set_config('search_path', 'pg_catalog', true);
+                  FOR v_pol IN
+                      SELECT p.polname, c.relname
+                        FROM pg_catalog.pg_policy p
+                        JOIN pg_catalog.pg_class c ON c.oid = p.polrelid
+                        JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+                       WHERE n.nspname = 'storico'
+                         AND pg_catalog.pg_get_expr(p.polqual, p.polrelid) ~ 'SELECT \(current_setting\(''app\.ruolo_applicativo'''
+                         AND p.polname = left(format('rls_sto_%s_ef_whitelist', c.relname), 63)
+                  LOOP
+                      v_chi := format('storico.%I', v_pol.relname) || '.' || v_pol.polname;
+                      EXECUTE format($p$ALTER POLICY %I ON storico.%I
+                          USING ((current_setting('app.ruolo_applicativo', true) = 'OPERATORE')
+                                 AND script.fn_scope_ef_perimetro(
+                                         (SELECT script.fn_get_emittenti_scope_pk_ids(
+                                             script.fn_utente_di_sessione(%L))),
+                                         scope_emittente_fiscale_id))$p$,
+                          v_pol.polname, v_pol.relname, v_chi);
+                  END LOOP;
+                  PERFORM pg_catalog.set_config('search_path', v_path, true);
+              END
+              $r$;

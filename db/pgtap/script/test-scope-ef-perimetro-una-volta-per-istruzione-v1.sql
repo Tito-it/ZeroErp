@@ -67,7 +67,7 @@
 --   dicesse. fn_scope_note_shop_perimetro e' ritirata (20261203-34): esce
 --   dalla regex; il test 6 continua a rifiutarne il nome.
 --
--- Elenco test (plan 6):
+-- Elenco test (plan 8):
 --  1) la derivazione non e' cieca: ci sono policy che chiamano una funzione
 --     di scope col perimetro
 --  2) ⭐ nessuna policy chiama piu' fn_scope_ef_whitelist( — la forma per riga
@@ -88,6 +88,21 @@
 --     (identita', veste, veste utilizzabile a ogni riga) non stanno in nessuna
 --     policy, salvo quelle DICHIARATE qui per nome: il debito dei giri
 --     successivi del brief, che deve solo calare.
+--  7) ⭐ il test di ruolo (app.ruolo_applicativo) sta in una sottoquery in
+--     ogni policy, USING e WITH CHECK, senza eccezioni
+--  8) ⭐ la stima: su una tabella sotto policy il test di ruolo in sottoquery
+--     non riduce la stima a una manciata di righe, scritto nudo si'
+--
+-- ⭐ Rev 2026-12-09 (20261209-01 … -12, brief-db-policy-test-di-ruolo-una-
+--   volta-per-istruzione, Q-TR-3): anche la VESTE si calcola una volta per
+--   istruzione. Scritto nudo, current_setting('app.ruolo_applicativo', true)
+--   = 'X' costa poco per riga, ma sotto una policy il pianificatore lo stima
+--   come un'uguaglianza qualunque (lo 0,5% delle righe): ogni tabella sotto
+--   policy risultava stimata a una manciata di righe, e i piani con piu'
+--   tabelle sotto policy degeneravano in cicli annidati. In sottoquery e' un
+--   parametro calcolato una volta. Lo guardano tre test: il 7 sul testo (ogni
+--   occorrenza preceduta da «( SELECT (»), il 4 sul piano (la veste non sta in
+--   un Filter per riga), l'8 sulla conseguenza (la stima).
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -98,7 +113,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 -- Contesto applicativo: il test gira come gira l'applicazione (OPERATORE + RLS).
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(6);
+SELECT plan(8);
 
 -- La funzione di scope col perimetro, in tutte le sue forme (vedi testata).
 CREATE TEMP TABLE _re AS SELECT 'fn_scope_((note_|note_magazzino_)?ef|sr|ba|note_cliente|email_ambito|coda_lavori)_perimetro\('::text AS perimetro;
@@ -188,6 +203,9 @@ SELECT is(
             GROUP BY tabella
            HAVING NOT bool_or(riga ~ 'InitPlan')
                OR bool_or(riga ~ 'Filter' AND riga ~ 'fn_get_emittenti_scope_pk_ids\(|fn_get_emittenti_scope_sr_ids\(|fn_check_user_emittente_scope\(')
+               -- Rev 2026-12-09: la veste nel Filter e' un test per riga, stimato
+               --   come un'uguaglianza qualunque (test 7 e 8).
+               OR bool_or(riga ~ 'Filter' AND riga ~ 'current_setting\(''app\.ruolo_applicativo''')
                -- La catena di controparte (giro 2), salvo sulle tabelle con una
                --   policy nel debito dichiarato: li' e' ancora per riga, ed e' detto.
                --   Rev 2026-12-04: e quella del cliente sui conti (fn_get_identita_ba_perimetro).
@@ -227,6 +245,77 @@ SELECT is(
     WHERE m[1] NOT IN (SELECT nome FROM _debito_controparte)),
   '',
   '6) nessuna policy chiama una funzione di scope di controparte per riga fuori dal debito dichiarato');
+
+-- ============================================================
+-- 7) ⭐ La veste in una sottoquery, in ogni policy. Il catalogo stampa la
+--    forma giusta come «( SELECT (current_setting('app.ruolo_applicativo'…»:
+--    ogni occorrenza della GUC deve esserlo. Nessuna eccezione. current_setting
+--    e' di pg_catalog: il deparse non cambia col search_path di chi legge.
+--    ⚠️ Se nessuna policy legge la veste il test e' rosso: la derivazione
+--    sarebbe cieca, non verde.
+-- ============================================================
+SELECT is(
+  (SELECT CASE WHEN count(*) FILTER (WHERE testo ~ 'current_setting\(''app\.ruolo_applicativo''') = 0
+               THEN 'nessuna policy legge la veste: la derivazione e'' cieca'
+               ELSE coalesce(string_agg(rel::regclass::text || '.' || polname, ', ' ORDER BY 1)
+                               FILTER (WHERE (SELECT count(*) FROM regexp_matches(testo, 'current_setting\(''app\.ruolo_applicativo''', 'g'))
+                                          <> (SELECT count(*) FROM regexp_matches(testo, '\( SELECT \(current_setting\(''app\.ruolo_applicativo''', 'g'))),
+                             '')
+          END
+     FROM _pol),
+  '',
+  format('7) %s policy leggono la veste, e tutte in una sottoquery (calcolata una volta per istruzione)',
+         (SELECT count(*) FROM _pol WHERE testo ~ 'current_setting\(''app\.ruolo_applicativo''')));
+
+-- ============================================================
+-- 8) ⭐ La conseguenza, costruita: due tabelle uguali, due policy che
+--    differiscono solo nella grafia del test di ruolo. Nuda, il pianificatore
+--    la stima come un'uguaglianza qualunque (0,5%); in sottoquery come un
+--    parametro booleano (1/2). Si confrontano le due stime fra loro, non con
+--    un numero: i default possono cambiare con la versione di PostgreSQL.
+--    FORCE perche' chi crea la tabella ne e' il proprietario; un ruolo che
+--    passa sopra la RLS (superuser, BYPASSRLS) non vedrebbe le policy, e il
+--    test lo dice invece di confrontare due piani senza policy.
+-- ============================================================
+CREATE TEMP TABLE _stima_nuda  (id integer);
+CREATE TEMP TABLE _stima_sotto (id integer);
+INSERT INTO _stima_nuda  SELECT g FROM generate_series(1, 1000) g;
+INSERT INTO _stima_sotto SELECT g FROM generate_series(1, 1000) g;
+ANALYZE _stima_nuda;
+ANALYZE _stima_sotto;
+ALTER TABLE _stima_nuda  ENABLE ROW LEVEL SECURITY;
+ALTER TABLE _stima_nuda  FORCE ROW LEVEL SECURITY;
+ALTER TABLE _stima_sotto ENABLE ROW LEVEL SECURITY;
+ALTER TABLE _stima_sotto FORCE ROW LEVEL SECURITY;
+CREATE POLICY p_nuda ON _stima_nuda
+    USING (current_setting('app.ruolo_applicativo', true) = 'OPERATORE');
+CREATE POLICY p_sotto ON _stima_sotto
+    USING ((SELECT current_setting('app.ruolo_applicativo', true) = 'OPERATORE'));
+
+CREATE TEMP TABLE _stime (forma text, righe numeric, rls boolean);
+DO $stime$
+DECLARE
+    v_piano json;
+BEGIN
+    EXECUTE 'EXPLAIN (FORMAT JSON) SELECT * FROM _stima_nuda' INTO v_piano;
+    INSERT INTO _stime VALUES ('nuda', (v_piano -> 0 -> 'Plan' ->> 'Plan Rows')::numeric,
+                               row_security_active('_stima_nuda'));
+    EXECUTE 'EXPLAIN (FORMAT JSON) SELECT * FROM _stima_sotto' INTO v_piano;
+    INSERT INTO _stime VALUES ('sotto', (v_piano -> 0 -> 'Plan' ->> 'Plan Rows')::numeric,
+                               row_security_active('_stima_sotto'));
+END
+$stime$;
+
+SELECT is(
+  (SELECT CASE WHEN NOT bool_and(rls) THEN 'la RLS non e'' attiva per chi esegue: le policy non entrano nel piano'
+               WHEN max(righe) FILTER (WHERE forma = 'sotto') >= 10 * max(righe) FILTER (WHERE forma = 'nuda') THEN 'ok'
+               ELSE format('stima in sottoquery %s, nuda %s', max(righe) FILTER (WHERE forma = 'sotto'),
+                           max(righe) FILTER (WHERE forma = 'nuda'))
+          END
+     FROM _stime),
+  'ok',
+  format('8) su 1000 righe, la veste in sottoquery stima %s righe, nuda %s: la sottoquery non riduce la tabella a una manciata',
+         (SELECT righe FROM _stime WHERE forma = 'sotto'), (SELECT righe FROM _stime WHERE forma = 'nuda')));
 
 SELECT finish();
 
