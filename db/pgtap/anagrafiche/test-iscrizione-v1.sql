@@ -13,7 +13,8 @@
 --
 -- L'iscrizione da se': la domanda, la conferma col token, l'approvazione e il
 -- rifiuto dell'operatore, il freno per provenienza.
---   anagrafiche.fn_registra_iscrizione            20261207-04; i vincoli della prova per nome 20261208-71
+--   anagrafiche.fn_registra_iscrizione            20261207-04; i vincoli della prova per nome 20261208-71;
+--                                                 la natura dichiarata per il cliente 20261208-84
 --   anagrafiche.fn_iscrizione_del_token           20261206-70
 --   anagrafiche.fn_applica_conferma_iscrizione    20261206-71 (interna)
 --   anagrafiche.fn_conferma_iscrizione            20261206-72
@@ -40,7 +41,7 @@
 --   chiamano ogni verbo fra DEFERRED e IMMEDIATE, come un COMMIT: i guard
 --   differiti dei soggetti parlano a creazione finita.
 --
--- Elenco test (plan 48):
+-- Elenco test (plan 52):
 --   La postura
 --    1) i cinque verbi sono SECURITY DEFINER, l'app li esegue, PUBLIC no
 --    2) le tre interne: l'app non le esegue
@@ -116,13 +117,21 @@
 --   48) il rifiuto dall'operatore di un'altra azienda: E_ISCRIZIONE_ALTRA_AZIENDA, dalla check
 --   49) l'ordine del rifiuto: una domanda gia' chiusa, senza motivo, dice lo stato
 --       (E_ISCRIZIONE_NON_IN_RICHIESTA) e non il motivo mancante: azienda e stato prima del motivo
+--   La natura dichiarata, per il ruolo cliente (R-A-2)
+--   50) ⛔ la matrice del cliente costruita: la riga della natura dichiarata (persona fisica)
+--       spenta, le altre accese: la domanda e' rifiutata,
+--       E_RUOLO_NATURA_NON_AMMESSA sul campo tipo_soggetto_dettaglio_id, e non e' scritta;
+--       per un soggetto che c'e' gia' la stessa risposta (il rifiuto non dice che esiste)
+--   51) ⛔ tutte le righe del cliente spente (il controesempio del BE, Q-A2-a): il ruolo
+--       resta vincolato, la domanda e' rifiutata
+--   52) nessuna riga per il cliente: le nature sono libere, la domanda passa
 -- ------------------------------------------------------------
 
 BEGIN;
 
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(49);
+SELECT plan(52);
 
 -- Esegue un'istruzione fra DEFERRED e IMMEDIATE e ne restituisce il nome del
 -- vincolo (il codice d'errore del dominio), lo SQLSTATE per un altro errore,
@@ -875,6 +884,76 @@ SELECT is(
     'E_ISCRIZIONE_NON_IN_RICHIESTA',
     '49. una domanda gia'' chiusa, rifiutata senza motivo: lo stato prima del motivo');
 SELECT pg_temp.anonimo();
+
+-- ============================================================
+-- La natura dichiarata, per il ruolo cliente (R-A-2)
+-- ============================================================
+-- Come pg_temp.codice, col campo che l'errore accende (il canale COLUMN).
+CREATE OR REPLACE FUNCTION pg_temp.codice_campo(p_sql text) RETURNS text
+LANGUAGE plpgsql AS $$
+DECLARE
+    v_codice text;  -- un nome di vincolo, nessuna colonna
+    v_campo  text;  -- un nome di colonna, nessuna colonna
+BEGIN
+    SET CONSTRAINTS ALL DEFERRED;
+    EXECUTE p_sql;
+    SET CONSTRAINTS ALL IMMEDIATE;
+    RETURN 'ok';
+EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_codice = CONSTRAINT_NAME, v_campo = COLUMN_NAME;
+    RETURN COALESCE(NULLIF(v_codice, ''), SQLSTATE) || ':' || COALESCE(NULLIF(v_campo, ''), '-');
+END $$;
+
+-- La matrice del cliente si cambia qui, in fondo: i casi sopra l'hanno letta com'e'.
+CREATE TEMP TABLE _nat AS
+SELECT (SELECT tr.id FROM config.tipi_ruoli tr WHERE tr.codice_interno = 'CL') AS ruolo,
+       dbops.fn_pgtap_cf_libero('Naturali', 'Settimo', 'M', DATE '1980-05-17') AS cf;
+
+-- Le domande della natura, tutte di un privato nuovo con la stessa email.
+CREATE OR REPLACE FUNCTION pg_temp.domanda_natura(p_token text, p_provenienza text) RETURNS text
+LANGUAGE sql AS $$
+    SELECT pg_temp.domanda('A', pg_temp.email('natura'), (SELECT cf FROM _nat), 'Naturali', 'Settimo',
+                           md5(p_token || (SELECT k FROM _k)), p_provenienza)
+$$;
+
+-- La matrice del cliente si costruisce (regola zero): la riga della natura
+-- dichiarata spenta, una riga accesa per ogni altra macro-tipologia. Id
+-- espliciti alti: il seed carica id espliciti senza far avanzare l'identity.
+DELETE FROM config.tipi_ruoli_nature_ammesse m WHERE m.tipo_ruolo_id = (SELECT ruolo FROM _nat);
+INSERT INTO config.tipi_ruoli_nature_ammesse (id, tipo_ruolo_id, tipo_soggetto_id, attivo)
+SELECT (SELECT COALESCE(max(id), 0) + 1000 FROM config.tipi_ruoli_nature_ammesse)
+       + row_number() OVER (ORDER BY ts.id),
+       (SELECT ruolo FROM _nat), ts.id,
+       ts.id <> (SELECT tsd.tipo_soggetto_id FROM config.tipi_soggetto_dettaglio tsd
+                  WHERE tsd.id = (SELECT natura FROM _c))
+  FROM config.tipi_soggetto ts;
+-- La domanda e il conteggio in due istruzioni: nella stessa, il conteggio vedrebbe la tabella di prima.
+CREATE TEMP TABLE _t50 AS
+SELECT pg_temp.codice_campo(pg_temp.domanda_natura('t-natura-pf', '192.0.2.50')) AS nuovo,
+       pg_temp.codice_campo(pg_temp.del_soggetto('aggancia', pg_temp.email('aggancia'),
+                                                 md5('t-natura-c' || (SELECT k FROM _k)))) AS esistente;
+SELECT is(
+    (SELECT nuovo FROM _t50) || '|'
+    || (SELECT count(*) FROM anagrafiche.iscrizioni WHERE email = pg_temp.email('natura')) || '|'
+    || (SELECT esistente FROM _t50),
+    'E_RUOLO_NATURA_NON_AMMESSA:tipo_soggetto_dettaglio_id|0|E_RUOLO_NATURA_NON_AMMESSA:tipo_soggetto_dettaglio_id',
+    '50. la persona fisica spenta per il cliente: la domanda e'' rifiutata sul campo della natura, non scritta; '
+    'per un soggetto che c''e'' gia'' la stessa risposta');
+
+UPDATE config.tipi_ruoli_nature_ammesse m SET attivo = false WHERE m.tipo_ruolo_id = (SELECT ruolo FROM _nat);
+SELECT is(
+    pg_temp.codice_campo(pg_temp.domanda_natura('t-natura-spente', '192.0.2.51')),
+    'E_RUOLO_NATURA_NON_AMMESSA:tipo_soggetto_dettaglio_id',
+    '51. tutte le righe del cliente spente: il ruolo resta vincolato, la domanda e'' rifiutata');
+
+DELETE FROM config.tipi_ruoli_nature_ammesse m WHERE m.tipo_ruolo_id = (SELECT ruolo FROM _nat);
+CREATE TEMP TABLE _t52 AS
+SELECT pg_temp.codice_campo(pg_temp.domanda_natura('t-natura-libere', '192.0.2.52')) AS esito;
+SELECT is(
+    (SELECT esito FROM _t52) || '|'
+    || (SELECT count(*) FROM anagrafiche.iscrizioni WHERE email = pg_temp.email('natura')),
+    'ok|1',
+    '52. nessuna riga per il cliente: le nature sono libere, la domanda passa');
 
 SELECT * FROM finish();
 ROLLBACK;

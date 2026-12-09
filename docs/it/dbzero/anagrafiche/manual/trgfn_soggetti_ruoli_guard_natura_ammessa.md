@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_soggetti_ruoli_guard_natura_ammessa`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 9 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -13,6 +13,7 @@
 >
 > Approfondimento funzioni:
 >
+> * [anagrafiche.fn_nature_ammesse_per_ruolo](/dbzero/anagrafiche/funzioni/fn_nature_ammesse_per_ruolo) — la matrice letta in un posto solo, da cui il guard prende la risposta
 > * [anagrafiche.trgfn_indirizzi_guard_tipo_ruolo_tipi_indirizzo](/dbzero/anagrafiche/funzioni/trgfn_indirizzi_guard_tipo_ruolo_tipi_indirizzo) — lo stesso schema «matrice assente, nessun vincolo» per gli indirizzi del ruolo
 
 ---
@@ -29,7 +30,9 @@ umana non si dà a una società.
 
 La matrice `config.tipi_ruoli_nature_ammesse` lega i tipi di ruolo alle **macro-tipologie** (persona fisica,
 persona giuridica, ente), non alle nature di dettaglio: il guard risale dalla natura del soggetto alla sua
-famiglia e cerca la coppia.
+famiglia, e la risposta la chiede ad `anagrafiche.fn_nature_ammesse_per_ruolo`: il guard non legge la
+matrice da sé. La stessa funzione la leggono la domanda d'iscrizione e il backend, per le nature che
+propongono.
 
 * **Un tipo di ruolo senza righe nella matrice è libero**: lo può avere qualunque soggetto, anche senza
   natura.
@@ -42,8 +45,9 @@ famiglia e cerca la coppia.
 
 ### Quando scatta
 
-Prima della nascita del ruolo e prima di ogni modifica del suo tipo. Il soggetto del ruolo non si cambia
-(`E_SOGGETTO_RUOLO_SOGGETTO_IMMUTABILE`), quindi non c'è un'altra strada dalla parte del ruolo.
+Prima della nascita del ruolo (`BEFORE INSERT`). Il tipo del ruolo non si cambia
+(`E_SOGGETTO_RUOLO_TIPO_IMMUTABILE`) e il soggetto nemmeno (`E_SOGGETTO_RUOLO_SOGGETTO_IMMUTABILE`), quindi
+non c'è un'altra strada dalla parte del ruolo.
 
 Dalla parte del soggetto, un cambio di natura resta nella stessa macro-tipologia (la regola del cambio di
 natura rifiuta le altre), e la risposta della matrice non cambia: il guard non ha bisogno di rigirare.
@@ -57,16 +61,15 @@ natura rifiuta le altre), e la risposta della matrice non cambia: il guard non h
   il ruolo.
 * **Una riga della matrice che si spegne o scade** non tocca i ruoli che già ci sono: vale per i ruoli che
   nascono dopo.
-* **La frase dice gli id, non i nomi.** I due rifiuti riempiono la frase con l'id della macro-tipologia, del
-  tipo di ruolo e del soggetto, invece dei loro nomi, e il contesto non nomina un campo da evidenziare nel
-  form.
 
 ---
 
 ### Codici errore
 
-* `E_RUOLO_NATURA_NON_AMMESSA` — la macro-tipologia del soggetto non è fra quelle ammesse dal tipo di ruolo.
-* `E_RUOLO_NATURA_TIPO_DET_NULL` — il tipo di ruolo ha una matrice e il soggetto non ha natura.
+* `E_RUOLO_NATURA_NON_AMMESSA` — la macro-tipologia del soggetto non è fra quelle ammesse dal tipo di ruolo
+  (campo `tipo_ruolo_id`; nella frase i nomi del ruolo e della natura).
+* `E_RUOLO_NATURA_TIPO_DET_NULL` — il tipo di ruolo ha una matrice e il soggetto non ha natura (campo
+  `tipo_soggetto_dettaglio_id`).
 
 ---
 
@@ -75,6 +78,8 @@ natura rifiuta le altre), e la risposta della matrice non cambia: il guard non h
 * `db/pgtap/anagrafiche/test-soggetti-ruoli-guard-natura-ammessa.sql` — persona giuridica ammessa e persona
   fisica rifiutata per il gestore, il contrario per la risorsa umana, persona fisica ed ente ammessi per il
   cliente, il soggetto senza natura rifiutato.
+* `db/pgtap/anagrafiche/test-nature-ammesse-per-ruolo-v1.sql` (8-12) — il guard chiede alla funzione e non
+  legge la matrice; col ruolo vincolato dalla sola riga spenta rifiuta, senza righe passa.
 
 ---
 
