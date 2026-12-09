@@ -147,7 +147,7 @@ WITH funzioni AS MATERIALIZED (
             cc.nome_in_chiave,
             k.check_funzione
            FROM (chiamate_canale cc
-             LEFT JOIN dbops.vw_funzioni_check_codici k ON ((k.funzione = cc.funzione)))
+             LEFT JOIN dbops.vw_funzioni_check_codici k ON (((k.funzione = cc.funzione) AND (k.codice IS NOT NULL))))
           WHERE (cc.via = 'PRIMO_MOTIVO'::text)
         ), motivo AS (
          SELECT DISTINCT ((k.check_schema || '.'::text) || k.check_funzione) AS funzione,
@@ -174,18 +174,18 @@ WITH funzioni AS MATERIALIZED (
          SELECT diretti_variabile.oid,
             diretti_variabile.funzione,
             diretti_variabile.codice,
-            'DIRETTO'::text AS text,
+            'DIRETTO'::text,
             diretti_variabile.n,
             diretti_variabile.canale,
             diretti_variabile.chiave,
             diretti_variabile.nome_in_chiave,
-            NULL::text AS text
+            NULL::text
            FROM diretti_variabile
         UNION ALL
          SELECT primo_motivo.oid,
             primo_motivo.funzione,
             primo_motivo.codice,
-            'PRIMO_MOTIVO'::text AS text,
+            'PRIMO_MOTIVO'::text,
             primo_motivo.n,
             primo_motivo.canale,
             primo_motivo.chiave,
