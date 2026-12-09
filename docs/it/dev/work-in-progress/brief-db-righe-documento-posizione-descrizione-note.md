@@ -2,14 +2,18 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-09
 
-**Riparte: il team BE/FE con la riga 6 del §7 (sbloccata; in parallelo le altre righe aperte), poi Tid con lo
-script una tantum delle copie; poi la sessione DB con la suite intera e l'archiviazione.** Tutto il lato DB è
+**Riparte: Tid col riavvio del BE e lo script una tantum delle copie (le righe 6, 2 e 2-bis del §7 sono fatte e
+committate il 2026-12-09); la sessione DB con D-SP-1 (a), il verbo dello spostamento per direzione (§7 riga 2); il team
+BE/FE con le altre righe aperte del §7; poi la sessione DB con la suite intera e l'archiviazione.** ⚠️ Fino al
+2026-12-09 sera qui c'era «le righe 6, 2 e 2-bis … da committare»; prima ancora «Riparte: il team BE/FE con la riga 6
+del §7». Tutto il lato DB è
 applicato, verde e committato il 2026-12-09: il lotto D, la guida delle righe del documento con le guide che la
 richiamano, `20261208-60` (le note di riga nella revisione dell'offerta, §12.4), e il pgTAP dei resi rimasto
 indietro dal giro 1 (§12.3). Il lotto D è verificato, applicato su dbdev, coi
 pgTAP verdi e la doc rigenerata il 2026-12-09 (§13.4): la funzione delle note da stampare, i sei standard nella
-forma nuova, lo script una tantum delle copie, i pgTAP e la doc. Dal momento dell'apply gli standard dei sei tipi
-rispondono 409 `E_DOCUMENTI_VERSIONE_CONTESTO_DIVERSA` finché non passa la riga 6. Q-LD-1 … Q-LD-7 le ha decise
+forma nuova, lo script una tantum delle copie, i pgTAP e la doc. Dall'apply gli standard dei sei tipi rispondono 409
+`E_DOCUMENTI_VERSIONE_CONTESTO_DIVERSA` finché il BE con la riga 6 (fatta il 2026-12-09) non gira: serve il
+riavvio. Q-LD-1 … Q-LD-7 le ha decise
 Tid il 2026-12-09, tutte come proposto (§13.2); la verifica ha tolto `ordine_stampa` (Tid, (b), §13.4). ⚠️ Fino al
 2026-12-09 qui c'era «Riparte: Tid con `/verifica-db` di `20261208-60` … e col commit del lotto D», prima «Tid con
 `/verifica-db` del lotto D», prima «Tid con Q-LD-1 … Q-LD-7», e prima
@@ -29,14 +33,21 @@ ripartire (§12) e il lotto D (§13).
 | 2 | Tid | ✅ 2026-12-09 Q-LD-1 … Q-LD-7, tutte come proposto; il via | §13.2 | 1 |
 | 3 | sessione DB | ✅ 2026-12-09 Lotto D scritto e provato (`20261208-57 … -59`, due pgTAP nuovi, due corretti, lo script delle copie, la doc) | §13.4 | 2 |
 | 3-bis | Tid | ✅ 2026-12-09 `/verifica-db` (tolto `ordine_stampa`, presidio di F1 e F2), apply, pgTAP verdi, doc rigenerata, commit | §0 fase 3 | 3 |
-| 4 | team BE/FE | Le righe aperte del §7 (2, 2-bis, 3, 4, 5, 5-bis, 5-ter, 7); la riga 6, sbloccata dall'apply del lotto D (2026-12-09) | §7 | — |
-| 4-bis | Tid | Lo script una tantum delle copie degli emittenti, dopo il riavvio del BE con la riga 6 | §13.4 | 4 (riga 6) |
+| 4 | team BE/FE | ✅ 2026-12-09 La riga 6 (le note nei dati della stampa, i sei builder nella forma nuova) | §7 | — |
+| 4-ter | Tid | ✅ 2026-12-09 Commit delle righe 6, 2 e 2-bis su `dev/backend-tid`. Resta il riavvio del BE (`kill -HUP`) | §7 riga 6 | 4 |
+| 4-bis | Tid | Lo script una tantum delle copie degli emittenti, dopo il riavvio del BE con la riga 6 | §13.4 | 4-ter |
+| 4-quater | team BE/FE | Le righe aperte del §7 (3, 4, 5, 5-bis, 5-ter, 7); ✅ 2026-12-09 le righe 2 e 2-bis, committate | §7 | — |
 | 5 | sessione DB | ✅ 2026-12-09 La guida delle righe del documento (D-RD-9-bis) e le guide che la richiamano (§12.4). Resta la suite intera (Tid), che non aspetta il BE | §12.4, §0 fase 5 | 3 |
-| 5-bis | sessione DB | Archiviazione del brief | §0 fase 5 | 4, 4-bis |
+| 4-quinquies | sessione DB | D-SP-1 (a): il verbo dello spostamento per direzione, la vicina nell'ordine del documento, e le due capability di riga | §7 riga 2 | — |
+| 4-sexies | team BE/FE | D-SP-1: l'endpoint riceve la direzione, le frecce leggono le capability; poi il ritiro del verbo per posizione | §7 riga 2 | 4-quinquies |
+| 5-bis | sessione DB | Archiviazione del brief | §0 fase 5 | 4-bis, 4-quater, 4-sexies |
 
-Decisioni aperte di Tid: nessuna (la D-RD-9-bis e le note nella revisione dell'offerta decise e fatte il 2026-12-09, §12.4). Lavoro da committare: nessuno
-del cantiere (commit del 2026-12-09: lotto D, `20261208-60`, la guida nuova e le sette guide del §12.4, il pgTAP dei
-resi, questo brief e il suo archivio `-storia`).
+Decisioni aperte di Tid: nessuna. **D-SP-1** decisa il 2026-12-09: strada **(a)**, la vicina la sceglie il verbo
+del DB (§7 riga 2). Le altre chiuse (la D-RD-9-bis e le note nella revisione dell'offerta decise e fatte il 2026-12-09,
+§12.4; la libreria `Markdown` nel backend autorizzata il 2026-12-09, Q-LD-4 (a)). Lavoro da committare: nessuno (le righe
+6, 2 e 2-bis del §7 committate su `dev/backend-tid` il 2026-12-09, con la verifica e la richiesta D-SP-1). Il lato DB è tutto committato (commit del 2026-12-09:
+lotto D, `20261208-60`, la guida nuova e le sette guide del §12.4, il pgTAP dei resi, questo brief e il suo
+archivio `-storia`).
 
 **Brief vicini verificati** (2026-12-07, riletti il 2026-12-09):
 
@@ -69,8 +80,9 @@ piano a spunta di quei giorni è nell'archivio.
 
 **Fase 4 — Passo BE/FE** (§7)
 - [x] 2026-12-08 / 2026-12-09 Righe 1, 1-bis, 8, 8-bis, 8-ter, 9 (nell'archivio, §7)
-- [ ] Righe 2, 2-bis, 3, 4, 5, 5-bis, 5-ter, 7
-- [ ] Riga 6, sbloccata: il lotto D è applicato dal 2026-12-09 (la richiesta, con l'elenco chiuso, è nel §7)
+- [x] 2026-12-09 Righe 2 e 2-bis: lo spostamento (rotte, frecce a video) e i codici d'errore nuovi (§7); committate; le frecce aspettano D-SP-1 (a)
+- [ ] Righe 3, 4, 5, 5-bis, 5-ter, 7
+- [x] 2026-12-09 Riga 6: le note nei dati della stampa, i sei builder nella forma nuova (§7); committata, resta il riavvio
 - [ ] Lo script una tantum delle copie degli emittenti (Tid), dopo il riavvio del BE con la riga 6 (§13.4)
 
 **Fase 5 — Chiusura**
@@ -120,12 +132,83 @@ all'archivio.
    modificabili), `E_VALIDAZIONE` (documento fuori elenco), `E_PERMESSO_NEGATO`. Un `UPDATE` di
    `riga_nr` dall'app riceve `E_RIGA_POSIZIONE_SOLO_DAL_DATABASE`; una cancellazione di righe
    rinumera da sola le successive.
+
+   ✅ **Fatta il 2026-12-09** (team BE/FE, committata su `dev/backend-tid` il 2026-12-09; Tid: una sede, frecce su/giù):
+   * **una sede** (regola del 2): `RigheDocumentoRepositoryMixin.sposta_riga` chiama il verbo con la sorgente
+     del repository (`_righe_sorgente`); il service `apps/vendite/services/_riga_posizione.py` legge il corpo
+     (solo `posizione`, intero ≥ 1 fino al tetto dell'`integer`: 400 col codice di validazione del documento e
+     `field`) e traduce gli errori col traduttore del dominio; le view dal factory `build_riga_posizione_view`
+     (`apps/vendite/api/_riga_posizione_views.py`, `handle_post_json`). Prima del verbo il service del
+     documento controlla la testata e che la riga sia di quel documento: una riga di un altro documento è il 404
+     del documento (`E_PREV_RIGA_NOT_FOUND`; su ordine, DDT e reso il codice di ogni scrittura di riga);
+   * le rotte `POST …/{preventivi,ordini,ddt,resi}/<id>/righe/<riga>/posizione/`, risposta
+     `{riga_id, posizione}` con la posizione finale; doc in `api_righe_documento.md` §«Spostare una riga»;
+   * a video, nel menu di riga di `RigheMasterDetailTable` (prop `spostaAction`, i quattro documenti): «Sposta
+     su» / «Sposta giù», solo a righe modificabili. La riga prende il posto della vicina **nel documento**
+     (`riga_nr` ∓ 1), non della vicina a video: la numerazione è contigua, quindi vale anche a lista ordinata
+     per un'altra colonna, filtrata o su un'altra pagina. «Su» spento sulla prima riga, «giù» sull'ultima a
+     lista non filtrata (con la ricerca risponde il DB). Dopo il gesto la lista si rilegge;
+   * guida `righe-del-documento` §7 e §8: le frecce e la rotta (guida indietro, allineata);
+     `configurazione-liste` non toccata. Cataloghi BB backend e frontend aggiornati, indici rigenerati.
+
+   Prove (2026-12-09): `test_riga_posizione` (nuovo, 6); sul DB vero `test_riga_posizione_db` (nuovo, 6:
+   preventivo e ordine in bozza si spostano, riga di un altro documento 404, fuori documento, ordine confermato
+   `E_RIGA_DOC_NON_BOZZA`, DDT e reso con la loro sorgente); i presidi delle rotte (catalogo oggetti, copertura
+   doc, idempotenza, unità di lavoro: 42); `apps.vendite` + `apps.core.tests` senza DB, 4588 verdi; mypy a
+   cricchetto senza rilievi nuovi. FE: `RigheMasterDetailTable.spec.js` (nuovo, 5), vitest intero 1694 verdi,
+   ESLint pulito. Non provata a video nel browser.
+
+   ⚠️ **Difetto trovato da `/verifica` (2026-12-09); D-SP-1 decisa da Tid lo stesso giorno: strada (a)**, la richiesta al team DB è subito sotto. Le frecce
+   mandano `riga_nr` ∓ 1 contando su una numerazione **contigua e uguale all'ordine a video**, e il modello
+   non garantisce né l'una né l'altra cosa:
+   * **i buchi**: la D-RD-26 li lascia dove sono (l'indice chiede l'unicità, non la continuità; il COMMENT
+     del verbo: «i buchi del documento restano dove sono»). Con righe 1, 5, 6 «giù» sulla 1 la porta a 2 e
+     a video non cambia niente; «giù» sulla 5 è spento (5 ≥ 3 righe a video) anche se sotto c'è la 6;
+   * **la sezione**: ordine e DDT mostrano e stampano per `sezione_documento, riga_nr` (gli oneri dopo gli
+     articoli). Con articolo 1, onere 2, articolo 3, «su» sull'articolo 3 lo scambia con l'onere: a video
+     l'ordine resta quello, e serve un secondo clic.
+   Strade: **(a)** il verbo del DB riceve la direzione (`SU`/`GIU`) e sceglie la vicina nell'ordine del
+   documento, sezione compresa, sotto il suo lucchetto: richiesta al team DB, poi l'endpoint cambia corpo;
+   **(b)** l'endpoint riceve la direzione e il BE legge il `riga_nr` della vicina nell'ordine che il
+   repository già dichiara (`_righe_ordine_documento` + `_righe_ordine_documento_extra`) e lo passa al verbo
+   com'è: nessun cambio al DB, ma la lettura sta fuori dal lucchetto della testata. La rotta è nuova e non
+   ancora committata: i chiamanti sono tutti nel perimetro. Il test che manca in tutti e due i casi: un
+   documento con un buco e uno con un onere in mezzo, costruiti nel test.
+
+   **Richiesta al team DB (D-SP-1 (a), 2026-12-09)**:
+   1. **Un verbo per direzione**: `vendite.<nome a scelta del DB>(documento, riga_id, direzione)`, `direzione` in
+      `SU` / `GIU`, stessi documenti, permesso, perimetro e lucchetto di `fn_documento_riga_sposta`. Scambia il
+      `riga_nr` della riga con quello della **vicina nell'ordine del documento**: la riga precedente o successiva
+      **della stessa sezione** (ordine e DDT: `sezione_documento`, gli oneri dopo gli articoli; preventivo e reso:
+      una sezione sola), per `riga_nr`. Lo scambio dei due numeri lascia i buchi dove sono (D-RD-26) e passa da
+      `script.fn_righe_posizioni_applica`. Restituisce il `riga_nr` finale della riga. ⚠️ Un nome distinto, non un
+      overload di `fn_documento_riga_sposta` con gli stessi primi due argomenti.
+   2. **La sezione da una sede sola**: oggi la calcolano le viste di dettaglio di ordine e DDT (`20261103-51`,
+      `-52`); il verbo la legge dalla stessa regola, non da una copia.
+   3. **Il bordo**: la riga prima della sua sezione (`SU`) o ultima (`GIU`) non ha vicina. Codice nuovo
+      (`CONFLITTO_STATO`: il documento è cambiato sotto chi guarda), con policy, ripiego e nota a catalogo.
+   4. **Le capability di riga** nelle quattro viste di dettaglio delle righe (`vw_preventivi_righe_dettaglio`,
+      `vw_ordini_righe_dettaglio`, `vw_ddt_righe_dettaglio`, `vw_resi_righe_dettaglio`): due booleani, «sale» e
+      «scende» (la riga ha una vicina in quella direzione), dalla stessa regola del verbo. Senza, il FE non sa
+      spegnere le frecce: la lista è paginata e filtrata, e il numero di righe a video non dice dove sta il bordo.
+      Il «solo in bozza» resta del lucchetto e della capability del documento.
+   5. **pgTAP**: un documento con un buco (1, 5, 6), un ordine con un onere fra due articoli, il bordo di sezione,
+      il bordo del documento, una riga fuori perimetro; le capability uguali al verbo su gli stessi casi.
+   6. **Chi cambia per primo**: il DB **aggiunge** il verbo nuovo e lascia `fn_documento_riga_sposta` com'è,
+      perché il BE di oggi (rotta `…/posizione/`, non ancora committata) la chiama. Il BE passa al verbo nuovo
+      (corpo `{"direzione": "SU" | "GIU"}`, le frecce dalle capability); poi il DB ritira il verbo per posizione
+      e, se non serve più, `E_RIGA_POSIZIONE_FUORI_DOCUMENTO`.
 2-bis. **Codici d'errore nuovi** (giro 2): `E_FATTURA_NOTA_RIGA_SOLO_DALLA_GENERAZIONE` (riga 5),
    `E_RIGA_POSIZIONE_SOLO_DAL_DATABASE`,
    `E_RIGA_POSIZIONE_FUORI_DOCUMENTO`, `E_RESO_RIGA_NON_TROVATA`, `E_NOTA_DOC_NON_BOZZA` (fuori
    bozza una nota da stampare non si aggiunge, non si cambia, non si toglie, e una interna non
    diventa da stampare), `E_FATTURA_NOTA_CONGELATA` (lo stesso sulla fattura congelata). Il file dei codici del BE che la
    CI confronta col catalogo si rigenera.
+
+   ✅ **Fatta il 2026-12-09**: `error_policies_generated.py` rigenerato (entrano esattamente i sei codici),
+   un ripiego senza segnaposto per ciascuno in `error_messages_fallback.py`, e `E_RESO_RIGA_NON_TROVATA` in
+   `show_error_banner` come le gemelle di riga (`error_ui_overrides.py`). Presidi verdi, compreso
+   `test_error_policies_divergenza_db` sul DB vero.
 3. **Note di riga a video**: sotto la riga a cui sono ancorate (`BEFORE` sopra, `AFTER` sotto),
    con creazione e modifica dal menu di riga, e il flag `in_stampa` (D-RD-5, D-RD-21): la nota si
    vede sempre a video, con un'icona quando non si stampa. Le note sono esposte su tutti i documenti del perimetro (V-3). Fuori bozza si
@@ -192,6 +275,43 @@ all'archivio.
 
    Dopo il riavvio del BE, Tid lancia lo script una tantum delle copie (§13.4). Fra l'apply e il passo
    BE gli standard non stampano: è il patto della forma, non un guasto.
+
+   ✅ **Fatta il 2026-12-09** (team BE/FE, committata su `dev/backend-tid` il 2026-12-09):
+   * **una sede**, `backend/apps/vendite/services/_note_di_stampa.py` (`leggi_note_di_stampa`, `NoteDiStampa`),
+     col lettore `VenditeRepository.list_note_da_stampare` (`WITH ORDINALITY`: l'ordine è quello della funzione).
+     Le note si agganciano alla riga per id, con la chiave che il builder dichiara: `id`; `fatture_righe_id` sulla
+     fattura (la testa del kit ha due elenchi vuoti, riga 5-ter); sull'offerta l'`id` dell'eccezione; sul
+     contratto `id` delle righe del contratto e `override_riga_id` delle righe di anteprima del listino (una riga
+     di solo listino non ha note). Le note arrivano anche su `righe_contratto` e `righe_preview`, non solo su `righe`;
+   * i sei builder nella forma nuova (preventivo 3, contratto 3, offerta 3, ordine 4, DDT 3, fattura 7), ognuno
+     con `note_documento` sempre presente e `note_prima`/`note_dopo` su ogni riga; il repository delle note è
+     iniettabile (`note_repo`) come gli altri;
+   * il Markdown: `markdown_in_html_sicuro` in `core/services/html_sanitizer_service.py` (`Markdown` con
+     `nl2br` e `sane_lists`, poi `bleach` a lista chiusa: titoli, paragrafi, a capo, grassetto, corsivo, elenchi,
+     nessun attributo, niente link né immagini). La libreria `Markdown` entra in `backend/requirements.in`
+     (Tid, 2026-12-09), i suoi stub `types-Markdown` in `requirements-dev.in` (mypy li chiede, come
+     `types-bleach`); i due lock rigenerati senza `--upgrade`: cambiano solo quelle voci;
+   * **confermati i due punti aperti**: l'autoescape del render resta com'è e protegge `testo`; `html` è
+     `Markup` dal builder, e il `| safe` del modello standard su quel campo diventa superfluo ma innocuo.
+     ⚠️ Per la sessione DB, non urgente: il catalogo BB del render dice «un blocco già HTML va marcato `Markup`
+     dal builder, mai `|safe` nel template», e i sei standard del lotto D usano `| safe` su `n.get("html")`.
+     Oggi coincide; se un giorno un altro campo arrivasse a quel filtro senza `Markup` passerebbe senza escape;
+   * una posizione o un'ancora che la forma non conosce ferma la stampa (`E_DOCUMENTI_RENDER_FAILED`) invece di
+     lasciare fuori una nota da stampare; una nota su una riga che il contesto non porta va nel log;
+   * guida `documenti-e-stampe` §5: che cosa resta del Markdown sulla carta (guida indietro, allineata);
+     `righe-del-documento` §7-§8 coerente. Catalogo BB backend: le due voci nuove, l'indice rigenerato.
+
+   Prove (2026-12-09): `test_note_di_stampa` (nuovo, 12), i sei test dei builder allineati alla forma e alle
+   chiavi, `test_html_sanitizer_service` (+5 sul Markdown): 84 verdi senza DB; sul DB vero
+   `test_template_standard_db`, `test_versione_contesto_db`, `test_ristampa_fedele_db`,
+   `test_origine_ordine_sorgente_db`, `test_scope_senza_utente`, `test_date_validita_guard_comune_db`: 36 verdi,
+   nessuno saltato. Mypy a cricchetto: nessun rilievo nuovo. Sul DB di sviluppo, in transazione annullata con un
+   SUPER_ADMIN costruito: i sei contesti costruiti dai builder veri e resi coi sei standard pubblicati
+   (`StrictUndefined`), con la forma del modello uguale a quella del builder; su un preventivo in bozza, con note
+   di riga e di testata costruite nella transazione, l'HTML porta la nota Markdown sotto la prima riga, la nota
+   semplice sopra la seconda (col `<b>` scritto dall'operatore reso innocuo), non porta la nota interna, porta
+   sezione e piede; WeasyPrint produce il PDF. ⚠️ Non provato a video (l'anteprima dalla schermata): serve il
+   riavvio del BE.
 7. **Guide**: le sezioni applicative indicate al §4.
 
 

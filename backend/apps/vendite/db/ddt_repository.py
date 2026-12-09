@@ -116,6 +116,7 @@ class DdtRepository(
     _righe_vista = "vendite.vw_ddt_righe_dettaglio"
     _righe_tabella = "vendite.ddt_righe"
     _righe_fk_documento = "ddt_id"
+    _righe_sorgente = SORGENTE_DDT_VENDITA
     # Gli oneri dopo gli articoli: la sezione (1 articoli, 2 oneri) e' del DB
     # (20261103-52), poi la posizione della riga.
     _righe_ordine_documento = "sezione_documento"

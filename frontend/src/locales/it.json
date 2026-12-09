@@ -308,7 +308,9 @@
       "veste_spenta": "spenta",
       "conferma": "Usa questo accesso",
       "sparita": "La credenziale di questa email non esiste più: riprova."
-    }
+    },
+    "riga_sposta_su": "Sposta su",
+    "riga_sposta_giu": "Sposta giù"
   },
   "strumenti": {
     "code": {

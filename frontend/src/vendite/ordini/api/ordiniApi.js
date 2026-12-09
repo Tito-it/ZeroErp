@@ -127,6 +127,12 @@ export function deleteRiga(ordineId, rigaId) {
   return api.delete(`${BASE}/${ordineId}/righe/${rigaId}/`)
 }
 
+// Sposta la riga alla posizione data (il `riga_nr` che prendera'): il verbo
+// del DB scala le righe in mezzo e risponde `{ riga_id, posizione }`.
+export function spostaRiga(ordineId, rigaId, posizione) {
+  return api.post(`${BASE}/${ordineId}/righe/${rigaId}/posizione/`, { posizione })
+}
+
 // La promessa di consegna di UNA riga, anche dopo la conferma (verbo dedicato,
 // brief-db-testata-dopo-emissione fase 1). `data` = 'AAAA-MM-GG' oppure null,
 // che toglie la promessa. In quali stati si puo' lo dice il DB.

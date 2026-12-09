@@ -73,6 +73,7 @@ from apps.vendite.services._pricing_gate_helpers import (
     validate_componenti_overrides_authorization,
 )
 from apps.vendite.services._prezzo_riga_testata import RegolePrezzoTestata
+from apps.vendite.services import _riga_posizione
 
 logger = logging.getLogger(__name__)
 
@@ -1218,3 +1219,24 @@ def _parse_date_riga(data: dict[str, Any], *, function_name: str) -> None:
             data[chiave] = _V.optional_date(
                 data, chiave, function_name=function_name,
             )
+
+
+# ══════════════════════════════════════════════════════════
+#  SPOSTAMENTO DI UNA RIGA
+# ══════════════════════════════════════════════════════════
+
+
+# Scopo: Sposta una riga del ordine alla posizione del corpo (`posizione`) e
+#        restituisce `{riga_id, posizione}` con la posizione finale. La testata
+#        e la riga DEL documento si verificano qui (il verbo riceve la sola
+#        riga); il resto (permesso, bozza, fuori documento) e' del verbo del DB,
+#        dietro il gesto comune `_riga_posizione.sposta_riga`.
+def sposta_riga(ordine_id: int, riga_id: int, payload: dict[str, Any]) -> dict[str, int]:
+    fn = f"{_FN}.sposta_riga"
+    repo = OrdiniRepository()
+    _get_testata_or_raise(repo, ordine_id, op="sposta_riga")
+    _get_riga_or_raise(repo, ordine_id, riga_id, op="sposta_riga")
+    return _riga_posizione.sposta_riga(
+        repo, riga_id=riga_id, payload=payload,
+        codice_validazione="E_ORD_VALIDAZIONE", db_errors=_db_errors, function_name=fn,
+    )

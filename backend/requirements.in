@@ -48,6 +48,11 @@ segno>=1.6
 # Sanitizzazione HTML (preview template email — Fase 6 amm-software)
 bleach>=6.2
 
+# Le note in Markdown sulla carta (autorizzata da Tid il 2026-12-09, Q-LD-4 (a) di
+# brief-db-righe-documento-posizione-descrizione-note): il testo diventa HTML qui
+# e passa da `bleach` prima di arrivare al modello di stampa.
+Markdown>=3.11
+
 # Export Excel (DEF-1 personalizzazioni liste, decisione 1 — autorizzata 2026-05-10).
 # Usato da apps.ui.services.lista_export_service per generare .xlsx con foglio
 # "Filtri applicati" oltre alle righe dati. CSV native (no dep extra).

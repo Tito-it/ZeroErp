@@ -30,6 +30,15 @@ from apps.vendite.services.ordine_document_context_builder import (
 )
 
 
+
+# Scopo: Il repository delle note da stampare, finto e senza note (forma dei
+#        dati del lotto D): il builder lo legge sempre, e un test senza DB non
+#        puo' arrivare al repository vero.
+def _senza_note() -> MagicMock:
+    note_repo = MagicMock()
+    note_repo.list_note_da_stampare.return_value = []
+    return note_repo
+
 def _testata_row() -> dict[str, Any]:
     """Riga gemella di `vendite.vw_ordini_lista` (get_ordine)."""
     return {
@@ -82,13 +91,13 @@ class BuildContextOrdineTests(SimpleTestCase):
         repo.list_righe.return_value = []
         repo.list_riepilogo_iva.return_value = []
 
-        ctx = OrdineDocumentContextBuilder(repo=repo).build_context(
+        ctx = OrdineDocumentContextBuilder(repo=repo, note_repo=_senza_note()).build_context(
             7, auth_user_id=9,
         )
 
         self.assertEqual(
             set(ctx.keys()),
-            {"ordine", "cliente", "indirizzi", "righe", "riepilogo_iva", "_meta"},
+            {"ordine", "cliente", "indirizzi", "righe", "riepilogo_iva", "note_documento", "_meta"},
         )
         # Slot indirizzi SEMPRE presenti anche senza righe (qui il repo mock non
         # ne restituisce): è ciò che permette al template l'accesso diretto
@@ -121,7 +130,7 @@ class BuildContextOrdineTests(SimpleTestCase):
 
         self.assertEqual(ctx["_meta"]["context_code"], "ORDINE_VENDITA")
         # v3 dal 2026-10-20: `ordine.origine.etichetta`.
-        self.assertEqual(ctx["_meta"]["context_version"], 3)
+        self.assertEqual(ctx["_meta"]["context_version"], 4)
         self.assertEqual(ctx["_meta"]["auth_user_id"], 9)
         self.assertEqual(ctx["_meta"]["locale"], "it-IT")
 
@@ -135,7 +144,7 @@ class BuildContextOrdineTests(SimpleTestCase):
         ]
         repo.list_riepilogo_iva.return_value = []
 
-        ctx = OrdineDocumentContextBuilder(repo=repo).build_context(7, auth_user_id=1)
+        ctx = OrdineDocumentContextBuilder(repo=repo, note_repo=_senza_note()).build_context(7, auth_user_id=1)
 
         self.assertEqual(len(ctx["righe"]), 2)
         self.assertEqual(ctx["righe"][0]["articolo_descrizione"], "Art A")
@@ -154,7 +163,7 @@ class BuildContextOrdineTests(SimpleTestCase):
             },
         ]
 
-        ctx = OrdineDocumentContextBuilder(repo=repo).build_context(7, auth_user_id=1)
+        ctx = OrdineDocumentContextBuilder(repo=repo, note_repo=_senza_note()).build_context(7, auth_user_id=1)
 
         self.assertEqual(len(ctx["riepilogo_iva"]), 1)
         self.assertEqual(ctx["riepilogo_iva"][0]["iva_aliquota"], "22,00")
@@ -176,7 +185,7 @@ class BuildContextOrdineTests(SimpleTestCase):
         repo.list_righe.return_value = []
         repo.list_riepilogo_iva.return_value = []
 
-        ctx = OrdineDocumentContextBuilder(repo=repo).build_context(7, auth_user_id=1)
+        ctx = OrdineDocumentContextBuilder(repo=repo, note_repo=_senza_note()).build_context(7, auth_user_id=1)
 
         self.assertEqual(
             ctx["ordine"]["origine"],
@@ -190,7 +199,7 @@ class BuildContextOrdineGuardTests(SimpleTestCase):
     # 3. id non valido -> VALIDATION, no DB.
     def test_build_context_id_non_valido_raises_validation(self) -> None:
         repo = MagicMock()
-        builder = OrdineDocumentContextBuilder(repo=repo)
+        builder = OrdineDocumentContextBuilder(repo=repo, note_repo=_senza_note())
         for bad in (0, -1, True, "stringa"):
             with self.subTest(value=bad):
                 with self.assertRaises(ServiceError) as ctx:
@@ -202,7 +211,7 @@ class BuildContextOrdineGuardTests(SimpleTestCase):
     def test_build_context_ordine_inesistente_raises_not_found(self) -> None:
         repo = MagicMock()
         repo.get_ordine.return_value = None
-        builder = OrdineDocumentContextBuilder(repo=repo)
+        builder = OrdineDocumentContextBuilder(repo=repo, note_repo=_senza_note())
         with self.assertRaises(ServiceError) as ctx:
             builder.build_context(999, auth_user_id=1)
         self.assertEqual(ctx.exception.code, "E_DOCUMENTI_NOT_FOUND")

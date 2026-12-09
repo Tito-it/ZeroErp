@@ -78,6 +78,8 @@ jsonschema==4.26.0
     # via drf-spectacular
 jsonschema-specifications==2025.9.1
     # via jsonschema
+markdown==3.11.4
+    # via -r ../requirements.in
 markupsafe==3.0.4
     # via jinja2
 openpyxl==3.1.5

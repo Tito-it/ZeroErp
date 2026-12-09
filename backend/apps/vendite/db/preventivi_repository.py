@@ -205,6 +205,7 @@ class PreventiviRepository(
     #    arriva nel blob delle capability (brief-db-preventivi-congelamento-
     #    pricing §6.1).
     _righe_fk_documento = "preventivo_id"
+    _righe_sorgente = SORGENTE_PREVENTIVO
     # ⭐ `riga_nr` dal 2026-12-08 (changeSet 20261208-08): la colonna `ordine`
     #    e' ritirata, e il numero lo assegna il DB (coda della testata).
     _righe_ordine_documento = "riga_nr"

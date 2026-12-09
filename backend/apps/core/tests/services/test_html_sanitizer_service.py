@@ -4,6 +4,8 @@
 # Doc: Python
 # Scopo: Test unitari per sanitize_email_html (Fase 6 amm-software).
 #        Whitelist tag/attr/protocol — defense-in-depth con iframe sandbox FE.
+#        E per markdown_in_html_sicuro: il Markdown di una nota sulla carta
+#        (lotto D di brief-db-righe-documento-posizione-descrizione-note).
 # ------------------------------------------------------------
 
 """
@@ -19,11 +21,21 @@ Indice test eseguiti:
  9) test_html_comment_stripped — commenti HTML rimossi
 10) test_table_tags_preserved — table/tr/td/th preservati
 11) test_mailto_protocol_allowed — href="mailto:..." passa
+12) TestMarkdownInHtmlSicuro.test_vuoto — None, '' → ''
+13) TestMarkdownInHtmlSicuro.test_titoli_elenchi_grassetto_corsivo — passano
+14) TestMarkdownInHtmlSicuro.test_a_capo — un a capo e' un <br>
+15) TestMarkdownInHtmlSicuro.test_html_grezzo_tolto — <script> col contenuto,
+    <div style>, onclick: non arrivano alla carta
+16) TestMarkdownInHtmlSicuro.test_link_e_immagini_senza_tag — resta il testo
+    del link, nessun href; nessuna <img>
 """
 
 from unittest import TestCase
 
-from apps.core.services.html_sanitizer_service import sanitize_email_html
+from apps.core.services.html_sanitizer_service import (
+    markdown_in_html_sicuro,
+    sanitize_email_html,
+)
 
 
 class TestSanitizeEmailHtml(TestCase):
@@ -101,3 +113,41 @@ class TestSanitizeEmailHtml(TestCase):
         html = '<a href="mailto:a@b.it">scrivici</a>'
         result = sanitize_email_html(html)
         self.assertIn('href="mailto:a@b.it"', result)
+
+
+class TestMarkdownInHtmlSicuro(TestCase):
+    """Il Markdown di una nota diventa HTML a lista chiusa, senza attributi."""
+
+    def test_vuoto(self) -> None:
+        self.assertEqual(markdown_in_html_sicuro(None), "")
+        self.assertEqual(markdown_in_html_sicuro(""), "")
+
+    def test_titoli_elenchi_grassetto_corsivo(self) -> None:
+        html = markdown_in_html_sicuro("## Condizioni\n\n- **uno**\n- *due*\n\n1. tre")
+        self.assertIn("<h2>Condizioni</h2>", html)
+        self.assertIn("<li><strong>uno</strong></li>", html)
+        self.assertIn("<li><em>due</em></li>", html)
+        self.assertIn("<ol>", html)
+
+    def test_a_capo(self) -> None:
+        # Un a capo scritto nella nota e' un a capo sulla carta (nl2br).
+        self.assertEqual(markdown_in_html_sicuro("riga uno\nriga due"), "<p>riga uno<br>\nriga due</p>")
+
+    def test_html_grezzo_tolto(self) -> None:
+        html = markdown_in_html_sicuro(
+            'testo <script>alert(1)</script> e <div style="color:red" onclick="x()">blocco</div>'
+        )
+        self.assertNotIn("script", html)
+        self.assertNotIn("alert", html)
+        self.assertNotIn("style", html)
+        self.assertNotIn("onclick", html)
+        self.assertNotIn("<div", html)
+        self.assertIn("blocco", html)
+
+    def test_link_e_immagini_senza_tag(self) -> None:
+        html = markdown_in_html_sicuro("vedi [il sito](https://example.com) ![logo](file:///etc/passwd)")
+        self.assertIn("il sito", html)
+        self.assertNotIn("<a", html)
+        self.assertNotIn("href", html)
+        self.assertNotIn("<img", html)
+        self.assertNotIn("passwd", html)

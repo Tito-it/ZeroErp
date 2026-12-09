@@ -114,6 +114,44 @@ ed export dal factory, permesso `("vendite", "offerta_commerciale")`.
   la colonna chiesta va in crescente; il default della lista resta il suo;
 - `limit` / `offset` — pagina (tetto `MAX_LIMIT` di `apps.core.api.constants`).
 
+## Spostare una riga (2026-12-09)
+
+Sui quattro documenti con una tabella di righe la riga si sposta con un verbo
+solo, che chiama `vendite.fn_documento_riga_sposta(documento, riga, posizione)`:
+
+| Documento | Metodo / Path |
+|---|---|
+| Preventivo | `POST /api/v1/vendite/preventivi/<id>/righe/<riga_id>/posizione/` |
+| Ordine | `POST /api/v1/vendite/ordini/<id>/righe/<riga_id>/posizione/` |
+| DDT | `POST /api/v1/vendite/ddt/<id>/righe/<riga_id>/posizione/` |
+| Reso | `POST /api/v1/vendite/resi/<id>/righe/<riga_id>/posizione/` |
+
+- **Corpo**: `{"posizione": <intero ≥ 1>}`, e nient'altro. La posizione è il
+  `riga_nr` che la riga deve prendere: le righe in mezzo scalano di uno. Una
+  chiave in più, una posizione mancante, non intera, minore di 1 o fuori
+  dall'intero del database sono un **400** del codice di validazione del
+  documento (`E_PREV_VALIDAZIONE`, `E_ORD_VALIDAZIONE`, `E_DDT_VALIDAZIONE`,
+  `E_RESO_VALIDAZIONE`), con `field: posizione`;
+- **Risposta**: `{"data": {"riga_id", "posizione"}}`, dove `posizione` è quella
+  **finale** restituita dal database. I buchi della numerazione restano: la
+  funzione non rinumera il documento;
+- **Header** `Idempotency-Key` come ogni `POST` (`handle_post_json`);
+- **Errori**: documento inesistente o fuori perimetro → 404 del documento; riga
+  di un altro documento → 404 (`E_PREV_RIGA_NOT_FOUND` sul preventivo; sugli
+  altri tre il codice del documento, `E_ORD_NOT_FOUND`, `E_DDT_NOT_FOUND`,
+  `E_RESO_NOT_FOUND`, come in ogni scrittura di riga);
+  posizione oltre l'ultimo `riga_nr` → 400 `E_RIGA_POSIZIONE_FUORI_DOCUMENTO`;
+  documento non più in bozza → 409 `E_RIGA_DOC_NON_BOZZA`. La colonna `riga_nr`
+  non si scrive direttamente (`E_RIGA_POSIZIONE_SOLO_DAL_DATABASE`): si sposta
+  la riga.
+
+Backend: `RigheDocumentoRepositoryMixin.sposta_riga` (la sorgente nel
+`_righe_sorgente` del repository), il service condiviso
+`apps/vendite/services/_riga_posizione.py` richiamato da `sposta_riga` dei
+quattro service dopo i controlli «la testata, poi la riga del documento», e le
+view dal factory `build_riga_posizione_view`
+(`apps/vendite/api/_riga_posizione_views.py`), col permesso del documento.
+
 ## ⭐ Perché `…/righe/lista/` e non `…/righe/`
 
 `GET …/righe/` **resta** la lettura completa delle righe attive, nell'ordine

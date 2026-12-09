@@ -9,6 +9,7 @@ from django.urls import path
 
 from apps.vendite.api.legami_views import ApiOrdineLegami
 from apps.vendite.api.lineage_views import ApiOrdinePassaggi
+from apps.vendite.api._riga_posizione_views import ApiOrdineRigaPosizione
 from apps.vendite.api.situazione_merce_views import ApiOrdineSituazioneMerce
 from apps.vendite.api.note_views import ApiOrdineNoteDetail, ApiOrdineNoteList
 from apps.vendite.api.ordini_documenti_views import (
@@ -117,6 +118,9 @@ urlpatterns = [
          name="vendite-ordine-righe-preview-componenti"),
     path("<int:ordine_id>/righe/<int:riga_id>/", ApiOrdineRigaDetail.as_view(),
          name="vendite-ordine-riga-detail"),
+    # Lo spostamento di una riga: la posizione la decide il DB.
+    path("<int:ordine_id>/righe/<int:riga_id>/posizione/", ApiOrdineRigaPosizione.as_view(),
+         name="vendite-ordine-riga-posizione"),
     # La promessa di consegna dopo la conferma: verbo dedicato, la regola e'
     # del lock delle righe (brief-db-testata-dopo-emissione, fase 1).
     path("<int:ordine_id>/righe/<int:riga_id>/data-consegna-confermata/",

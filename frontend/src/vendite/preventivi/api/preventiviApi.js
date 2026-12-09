@@ -115,6 +115,12 @@ export function deleteRiga(preventivoId, rigaId) {
   return api.delete(`${BASE}/${preventivoId}/righe/${rigaId}/`)
 }
 
+// Sposta la riga alla posizione data (il `riga_nr` che prendera'): il verbo
+// del DB scala le righe in mezzo e risponde `{ riga_id, posizione }`.
+export function spostaRiga(preventivoId, rigaId, posizione) {
+  return api.post(`${BASE}/${preventivoId}/righe/${rigaId}/posizione/`, { posizione })
+}
+
 // Suggerisce il prezzo riga via pricing resolver v5. Il BE deriva BA, utility
 // e data riferimento dal preventivo; al FE basta passare articolo_id + uom_id.
 // Risposta: { prezzo_finale, prezzo_base_snapshot, origine, listino_id,

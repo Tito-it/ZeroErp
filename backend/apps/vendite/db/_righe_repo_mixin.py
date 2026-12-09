@@ -63,6 +63,11 @@ class RigheDocumentoRepositoryMixin(RigheListaCompletaMixin):
     """
 
     _righe_tabella: str
+    # Il codice del documento per il verbo dello spostamento
+    # (`vendite.fn_documento_riga_sposta`, elenco chiuso del DB: PREVENTIVO,
+    # ORDINE_VENDITA, DDT_VENDITA, RESO_VENDITA), cioe' il `codice_interno`
+    # della sua sorgente. Lo dichiara ogni repository; vedi `sposta_riga`.
+    _righe_sorgente: ClassVar[str]
     # Le date di consegna che le righe di QUESTO documento portano
     # (brief-db-date-consegna-righe-in-blocco, D-4): colonna -> `None`, oppure
     # la coppia (check di riga, `reason` dei motivi DELLA RIGA che la fanno
@@ -228,3 +233,20 @@ class RigheDocumentoRepositoryMixin(RigheListaCompletaMixin):
         with connection.cursor() as cursor:
             cursor.execute(sql, [riga_id])
             return row_to_dict(cursor)
+
+    # Scopo: sposta una riga alla posizione chiesta e restituisce la posizione
+    #        finale, dal verbo del DB (`vendite.fn_documento_riga_sposta`,
+    #        brief-db-righe-documento-posizione-descrizione-note, giro 2). La
+    #        posizione (`riga_nr`) la scrive solo il DB: un UPDATE da qui e'
+    #        `E_RIGA_POSIZIONE_SOLO_DAL_DATABASE`.
+    # ⚠️ Il verbo chiede il livello TUTTO sul documento, guarda il perimetro e
+    #    la bozza: qui non si ripete niente. Che la riga sia DEL documento
+    #    dell'URL lo controlla il service prima (`riga_del_padre_o_not_found`),
+    #    perche' il verbo riceve la sola riga.
+    def sposta_riga(self, riga_id: int, posizione: int) -> int:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT vendite.fn_documento_riga_sposta(%s, %s, %s)",
+                [self._righe_sorgente, riga_id, posizione],
+            )
+            return int(fetchone_scalar(cursor))

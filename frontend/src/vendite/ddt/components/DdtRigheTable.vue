@@ -61,6 +61,7 @@ defineExpose({
     :emittente-fiscale-id="emittenteFiscaleId"
     :export-fn="exportRigheLista"
     :delete-action="(id, rigaId) => store.eliminaRiga(id, rigaId)"
+    :sposta-action="(id, rigaId, posizione) => store.spostaRiga(id, rigaId, posizione)"
     :is-modificabile="isModificabile"
     title-key="vendite.ddt.section_righe"
     new-tooltip-key="vendite.ddt.aggiungi_riga"

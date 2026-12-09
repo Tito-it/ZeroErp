@@ -25,6 +25,7 @@ import {
   createRiga,
   deleteReso,
   deleteRiga,
+  spostaRiga as postSpostaRiga,
   chiudiRiconsegna as apiChiudiRiconsegna,
   generaDdtRiconsegna,
   riapriRiconsegna as apiRiapriRiconsegna,
@@ -172,6 +173,14 @@ export const useResiStore = storeDellaScheda('vendite-resi', (id) => defineStore
     return res.data.data
   }
 
+  // Scopo: Sposta la riga alla posizione data (§7 riga 2 di
+  //        brief-db-righe-documento-posizione-descrizione-note).
+  async function spostaRiga(resoId, rigaId, posizione) {
+    const res = await postSpostaRiga(resoId, rigaId, posizione)
+    emitDataChanged(TAB_ENTITIES.RESO, resoId)
+    return res.data.data
+  }
+
 
   return {
     // Lista: TUTTO il core, non un sottoinsieme (`fetchSospesa` e
@@ -182,7 +191,7 @@ export const useResiStore = storeDellaScheda('vendite-resi', (id) => defineStore
     // azioni di dominio
     conferma, annulla, generaRiconsegna, chiudiRiconsegna, riapriRiconsegna,
     // righe
-    loadRighe, addRiga, aggiornaRiga, eliminaRiga,
+    loadRighe, addRiga, aggiornaRiga, eliminaRiga, spostaRiga,
   }
 }, {
   userScoped: true,

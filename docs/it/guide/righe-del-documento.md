@@ -88,6 +88,9 @@ Il numero lo decide **solo il database**, in tre momenti:
   vale per preventivo, ordine, DDT e reso, chiede il permesso pieno sul documento e funziona solo
   quando le righe si possono modificare: fuori dalla bozza il documento è fermo
   ([Il modello del documento di vendita](/guide/modello-documento-di-vendita), §7).
+  A video, nel menu della riga, **Sposta su** e **Sposta giù** le fanno prendere il posto della riga
+  che la precede o la segue nel documento. Le due voci ci sono solo quando le righe si possono
+  modificare. «Su» è spento sulla prima riga, «giù» sull'ultima.
 * **Quando una riga si toglie**: le righe che la seguivano scalano, e il buco si chiude.
 
 Una riga col prezzo **in attesa di approvazione** non si modifica, ma si può spostare: il posto non
@@ -203,7 +206,10 @@ modello di stampa. Come una nota in Markdown e lo stile arrivano sulla carta è 
 
 * La posizione non si scrive: una riga nuova si inserisce senza `riga_nr`, e per cambiarla si chiama
   il verbo dello spostamento. Un errore sul posto chiesto è `E_RIGA_POSIZIONE_FUORI_DOCUMENTO` (fuori
-  da 1 … numero di righe); righe non modificabili, `E_RIGA_DOC_NON_BOZZA`.
+  da 1 … numero di righe); righe non modificabili, `E_RIGA_DOC_NON_BOZZA`. Il backend lo espone come
+  `POST …/<documento>/<id>/righe/<riga>/posizione/` con `{"posizione": n}`, e risponde la posizione
+  finale. Le frecce del frontend mandano il numero della riga vicina nel documento (`riga_nr` ∓ 1), non
+  quello della vicina a video, che con un ordinamento o una ricerca può essere un'altra.
 * La descrizione si può lasciare vuota alla creazione: la riempie il database.
 * Le note di riga dei documenti generati non si copiano dal backend: le copia il passaggio che
   genera il documento, e sulla fattura il database.
