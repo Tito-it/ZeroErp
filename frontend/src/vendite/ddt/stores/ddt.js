@@ -26,6 +26,7 @@ import {
   createRiga,
   deleteDdt,
   deleteRiga,
+  spostaRiga as postSpostaRiga,
   emettiDdt,
   getDdt,
   getRiepilogoIva,
@@ -157,6 +158,14 @@ export const useDdtStore = storeDellaScheda('vendite-ddt', (id) => defineStore(i
     return res.data.data
   }
 
+  // Scopo: Sposta la riga alla posizione data (§7 riga 2 di
+  //        brief-db-righe-documento-posizione-descrizione-note).
+  async function spostaRiga(ddtId, rigaId, posizione) {
+    const res = await postSpostaRiga(ddtId, rigaId, posizione)
+    emitDataChanged(TAB_ENTITIES.DDT, ddtId)
+    return res.data.data
+  }
+
   // La quantita' evasa di una riga legata a un ordine o a un reso (D-2): cambia
   // anche il residuo (e lo stato) dell'ordine e la copertura del reso.
   async function correggiQtaEvasa(ddtId, rigaId, qtaOperativa) {
@@ -178,7 +187,7 @@ export const useDdtStore = storeDellaScheda('vendite-ddt', (id) => defineStore(i
     // riepilogo IVA
     loadRiepilogoIva,
     // righe
-    addRiga, aggiornaRiga, eliminaRiga, correggiQtaEvasa,
+    addRiga, aggiornaRiga, eliminaRiga, spostaRiga, correggiQtaEvasa,
   }
 }, {
   userScoped: true,

@@ -35,6 +35,15 @@ from apps.vendite.services.preventivo_document_context_builder import (
 )
 
 
+
+# Scopo: Il repository delle note da stampare, finto e senza note (forma dei
+#        dati del lotto D): il builder lo legge sempre, e un test senza DB non
+#        puo' arrivare al repository vero.
+def _senza_note() -> MagicMock:
+    note_repo = MagicMock()
+    note_repo.list_note_da_stampare.return_value = []
+    return note_repo
+
 def _testata_row() -> dict[str, Any]:
     return {
         "id": 1,
@@ -97,13 +106,13 @@ class BuildContextHappyPathTests(SimpleTestCase):
             },
         ]
 
-        builder = PreventivoDocumentContextBuilder(repo=repo)
+        builder = PreventivoDocumentContextBuilder(repo=repo, note_repo=_senza_note())
         ctx = builder.build_context(1, auth_user_id=5, locale="it-IT")
 
         # Sezioni top-level previste.
         self.assertEqual(
             set(ctx.keys()),
-            {"preventivo", "cliente", "indirizzi", "righe", "riepilogo_iva", "_meta"},
+            {"preventivo", "cliente", "indirizzi", "righe", "riepilogo_iva", "note_documento", "_meta"},
         )
 
         # Preventivo: chiavi principali + sotto-dict totali/stato.
@@ -165,10 +174,10 @@ class BuildContextHappyPathTests(SimpleTestCase):
         self.assertEqual(ctx["_meta"]["locale"], "it-IT")
         self.assertEqual(ctx["_meta"]["auth_user_id"], 5)
         self.assertEqual(ctx["_meta"]["context_code"], "PREVENTIVO")
-        self.assertEqual(ctx["_meta"]["context_version"], 2)
+        self.assertEqual(ctx["_meta"]["context_version"], 3)
         self.assertNotIn("built_at", ctx["_meta"])
         # Doppia chiamata a parita' di input -> dict identici (deterministico).
-        ctx2 = PreventivoDocumentContextBuilder(repo=repo).build_context(
+        ctx2 = PreventivoDocumentContextBuilder(repo=repo, note_repo=_senza_note()).build_context(
             1, auth_user_id=5, locale="it-IT",
         )
         self.assertEqual(ctx, ctx2)
@@ -181,7 +190,7 @@ class BuildContextHappyPathTests(SimpleTestCase):
         repo.list_riepilogo_iva.return_value = []
         repo.list_indirizzi.return_value = []
 
-        PreventivoDocumentContextBuilder(repo=repo).build_context(1, auth_user_id=1)
+        PreventivoDocumentContextBuilder(repo=repo, note_repo=_senza_note()).build_context(1, auth_user_id=1)
 
         repo.get_preventivo.assert_called_once_with(1)
         repo.list_righe.assert_called_once_with(1)
@@ -195,7 +204,7 @@ class BuildContextGuardTests(SimpleTestCase):
     # 1. id non valido (0, negativo, bool, non-int) -> VALIDATION, no DB.
     def test_build_context_id_non_valido_raises_validation(self) -> None:
         repo = MagicMock()
-        builder = PreventivoDocumentContextBuilder(repo=repo)
+        builder = PreventivoDocumentContextBuilder(repo=repo, note_repo=_senza_note())
         for bad in (0, -1, True, "stringa"):
             with self.subTest(value=bad):
                 with self.assertRaises(ServiceError) as ctx:
@@ -209,7 +218,7 @@ class BuildContextGuardTests(SimpleTestCase):
     ) -> None:
         repo = MagicMock()
         repo.get_preventivo.return_value = None
-        builder = PreventivoDocumentContextBuilder(repo=repo)
+        builder = PreventivoDocumentContextBuilder(repo=repo, note_repo=_senza_note())
         with self.assertRaises(ServiceError) as ctx:
             builder.build_context(999, auth_user_id=1)
         self.assertEqual(ctx.exception.code, "E_DOCUMENTI_NOT_FOUND")

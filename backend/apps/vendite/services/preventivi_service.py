@@ -86,6 +86,7 @@ from apps.vendite.services._approvazioni_prezzo_constants import (
     STATO_APPROVAZIONE_REJECTED,
 )
 from apps.core.services.list_helpers import pagina_con_totale
+from apps.vendite.services import _riga_posizione
 
 
 # ── Costanti di validazione ──
@@ -2223,3 +2224,26 @@ def genera_pratica(
     }
 
 
+# ══════════════════════════════════════════════════════════
+#  SPOSTAMENTO DI UNA RIGA
+# ══════════════════════════════════════════════════════════
+
+
+# Scopo: Sposta una riga del preventivo alla posizione del corpo (`posizione`) e
+#        restituisce `{riga_id, posizione}` con la posizione finale. La testata
+#        e la riga DEL documento si verificano qui (il verbo riceve la sola
+#        riga); il resto (permesso, bozza, fuori documento) e' del verbo del DB,
+#        dietro il gesto comune `_riga_posizione.sposta_riga`.
+def sposta_riga(preventivo_id: int, riga_id: int, payload: dict[str, Any]) -> dict[str, int]:
+    fn = f"{_FN}.sposta_riga"
+    repo = PreventiviRepository()
+    _get_testata_or_raise(repo, preventivo_id, op="sposta_riga")
+    riga_del_padre_o_not_found(
+        repo.get_riga, riga_id, padre_id=preventivo_id, chiave_padre="preventivo_id",
+        code="E_PREV_RIGA_NOT_FOUND", message="Riga preventivo non trovata.",
+        function_name=fn,
+    )
+    return _riga_posizione.sposta_riga(
+        repo, riga_id=riga_id, payload=payload,
+        codice_validazione=E_PREV_VALIDAZIONE, db_errors=_db_errors, function_name=fn,
+    )

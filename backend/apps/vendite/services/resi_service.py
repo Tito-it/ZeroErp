@@ -56,6 +56,7 @@ from apps.core.services.testata_guard import (
 from apps.core.services.value_normalizer import empty_to_none
 from apps.vendite.db.ddt_repository import DdtRepository
 from apps.vendite.db.resi_repository import ResiRepository
+from apps.vendite.services import _riga_posizione
 
 logger = logging.getLogger(__name__)
 
@@ -1243,3 +1244,24 @@ def _richiedi_righe_in_bozza(
         function_name=f"{_FN}.{op}",
     )
     return reso
+
+
+# ══════════════════════════════════════════════════════════
+#  SPOSTAMENTO DI UNA RIGA
+# ══════════════════════════════════════════════════════════
+
+
+# Scopo: Sposta una riga del reso alla posizione del corpo (`posizione`) e
+#        restituisce `{riga_id, posizione}` con la posizione finale. La testata
+#        e la riga DEL documento si verificano qui (il verbo riceve la sola
+#        riga); il resto (permesso, bozza, fuori documento) e' del verbo del DB,
+#        dietro il gesto comune `_riga_posizione.sposta_riga`.
+def sposta_riga(reso_id: int, riga_id: int, payload: dict[str, Any]) -> dict[str, int]:
+    fn = f"{_FN}.sposta_riga"
+    repo = ResiRepository()
+    _get_testata_or_raise(repo, reso_id, op="sposta_riga")
+    _get_riga_or_raise(repo, reso_id, riga_id, op="sposta_riga")
+    return _riga_posizione.sposta_riga(
+        repo, riga_id=riga_id, payload=payload,
+        codice_validazione="E_RESO_VALIDAZIONE", db_errors=_db_errors, function_name=fn,
+    )

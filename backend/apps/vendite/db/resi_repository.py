@@ -168,6 +168,7 @@ class ResiRepository(RigheDocumentoRepositoryMixin):
     _righe_vista = "vendite.vw_resi_righe_dettaglio"
     _righe_tabella = "vendite.resi_righe"
     _righe_fk_documento = "reso_id"
+    _righe_sorgente = SORGENTE_RESO_VENDITA
     _righe_ordine_documento = "riga_nr"
     _righe_ordinamento = _ORDER_COLS_RIGHE
     _righe_ricerca = _RICERCA_RIGHE

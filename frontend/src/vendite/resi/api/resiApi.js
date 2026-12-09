@@ -117,6 +117,12 @@ export function deleteRiga(resoId, rigaId) {
   return api.delete(`${BASE}/${resoId}/righe/${rigaId}/`)
 }
 
+// Sposta la riga alla posizione data (il `riga_nr` che prendera'): il verbo
+// del DB scala le righe in mezzo e risponde `{ riga_id, posizione }`.
+export function spostaRiga(resoId, rigaId, posizione) {
+  return api.post(`${BASE}/${resoId}/righe/${rigaId}/posizione/`, { posizione })
+}
+
 // --- Rientri: dove rientra la merce (3-bis R-1b) ---
 // La situazione del reso: { muove_merce, magazzino_id, magazzino_usa_ubicazioni,
 // voci: [{ resi_riga_id, ddt_riga_componente_id, riga_nr, articolo_*, uom_codice,

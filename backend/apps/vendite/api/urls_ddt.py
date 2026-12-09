@@ -8,6 +8,7 @@
 
 from django.urls import path
 
+from apps.vendite.api._riga_posizione_views import ApiDdtRigaPosizione
 from apps.vendite.api.ddt_documenti_views import (
     ApiDdtDocumentiList,
     ApiDdtDocumentoAllegati,
@@ -125,6 +126,9 @@ urlpatterns = [
          name="vendite-ddt-righe-preview-componenti"),
     path("<int:ddt_id>/righe/<int:riga_id>/", ApiDdtRigaDetail.as_view(),
          name="vendite-ddt-riga-detail"),
+    # Lo spostamento di una riga: la posizione la decide il DB.
+    path("<int:ddt_id>/righe/<int:riga_id>/posizione/", ApiDdtRigaPosizione.as_view(),
+         name="vendite-ddt-riga-posizione"),
     # La quantita' evasa di una riga legata a un ordine o a un reso (D-2).
     path("<int:ddt_id>/righe/<int:riga_id>/qta-evasa/", ApiDdtRigaQtaEvasa.as_view(),
          name="vendite-ddt-riga-qta-evasa"),

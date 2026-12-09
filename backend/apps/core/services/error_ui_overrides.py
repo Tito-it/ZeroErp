@@ -543,6 +543,11 @@ UI_ACTION_OVERRIDE: dict[str, str] = {
     "E_QTA_NON_POSITIVA": "highlight_form_fields",  # classe DATO_ERRATO
     "E_QTA_OPERATIVA_NON_INTERA": "highlight_form_fields",  # classe DATO_ERRATO
     "E_QTA_OPER_STEP_INVALIDO": "highlight_form_fields",  # classe DATO_ERRATO
+    # Lo spostamento di una riga di reso (`vendite.fn_documento_riga_sposta`,
+    # 2026-12-09): la riga sparisce mentre l'operatore guarda il documento,
+    # che resta. Banner come i tre gemelli (preventivo, ordine, DDT), non lo
+    # stato vuoto di una pagina che non c'e'.
+    "E_RESO_RIGA_NON_TROVATA": "show_error_banner",  # classe NON_TROVATO
     "E_RESO_VALIDAZIONE": "highlight_form_fields",  # classe DATO_ERRATO
     # Annullamento riga MANUALE di commessa (guard DB 564-567,
     # brief-annullamento-righe-manuali-commessa §4d). Quattro codici

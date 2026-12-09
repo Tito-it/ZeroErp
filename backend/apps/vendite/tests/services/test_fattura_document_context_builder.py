@@ -125,7 +125,7 @@ class BuildContextFatturaTests(SimpleTestCase):
         self.assertEqual(
             set(ctx.keys()),
             {"fattura", "cliente", "righe", "riepilogo_iva", "scadenze", "annotazioni",
-             "_meta"},
+             "note_documento", "_meta"},
         )
         fattura = ctx["fattura"]
         self.assertEqual(fattura["numero"], 137)
@@ -172,7 +172,7 @@ class BuildContextFatturaTests(SimpleTestCase):
         # VALORIZZATI coi numeri loro, le annotazioni di legge, il periodo di
         # riga) con `origini` al posto di `origine`. Pubblicare/stampare vuole
         # una versione che la legga.
-        self.assertEqual(ctx["_meta"]["context_version"], 6)
+        self.assertEqual(ctx["_meta"]["context_version"], 7)
         # Nessuna annotazione = lista vuota, non chiave assente (StrictUndefined).
         self.assertEqual(ctx["annotazioni"], [])
         self.assertEqual(ctx["_meta"]["auth_user_id"], 9)

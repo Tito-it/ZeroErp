@@ -44,6 +44,8 @@ from apps.documenti.services.context_builders.base import (
 )
 from apps.documenti.services.context_builders.registry import register_builder
 from apps.vendite.db.offerte_repository import OfferteRepository
+from apps.vendite.db.vendite_repository import VenditeRepository
+from apps.vendite.services._note_di_stampa import leggi_note_di_stampa
 from apps.vendite.services._indirizzi_documento_helpers import (
     shape_indirizzi_context,
 )
@@ -57,7 +59,7 @@ class OffertaDocumentContextBuilder(DocumentContextBuilder):
 
     CODE = SORGENTE_OFFERTA_COMMERCIALE
     # La forma dei dati prodotti: sede unica (vedi DocumentContextBuilder).
-    CONTEXT_VERSION = 2
+    CONTEXT_VERSION = 3
 
     # Tipi indirizzo ammessi nell'ambito OFFERTA_COMMERCIALE
     # (`config.tipi_indirizzi_allowed`). Dichiarati qui e non letti a runtime:
@@ -67,8 +69,13 @@ class OffertaDocumentContextBuilder(DocumentContextBuilder):
     _INDIRIZZI_CODICI: tuple[str, ...] = ("CON", "FATT", "FORNITURA", "RES")
 
     # Scopo: Iniezione opzionale del repository per testabilita' mock-only.
-    def __init__(self, repo: OfferteRepository | None = None) -> None:
+    def __init__(
+        self,
+        repo: OfferteRepository | None = None,
+        note_repo: VenditeRepository | None = None,
+    ) -> None:
         self._repo = repo or OfferteRepository()
+        self._note_repo = note_repo
         self._v = PayloadValidator(validation_code=E_VALIDATION)
 
     # Scopo: Costruisce il dict di contesto a partire dall'id dell'offerta.
@@ -92,7 +99,15 @@ class OffertaDocumentContextBuilder(DocumentContextBuilder):
             id_name="offerta_id", function_name="OffertaDocumentContextBuilder.build",
         )
 
-        eccezioni = self._repo.list_eccezioni(sorgente_id)
+        # Le note da stampare (lotto D di
+        # brief-db-righe-documento-posizione-descrizione-note): dopo il
+        # cancello della testata, perche' la funzione e' INVOKER.
+        note = leggi_note_di_stampa(self.CODE, sorgente_id, repo=self._note_repo)
+        # Le righe del documento sono le eccezioni: la nota si aggancia
+        # all'`id` dell'eccezione (`target_riga_id`).
+        eccezioni = note.sulle_righe(
+            self._shape_eccezioni(self._repo.list_eccezioni(sorgente_id)),
+        )
         utility = self._repo.get_utility(sorgente_id)
 
         return {
@@ -108,7 +123,8 @@ class OffertaDocumentContextBuilder(DocumentContextBuilder):
                 codici_ammessi=self._INDIRIZZI_CODICI,
             ),
             "utility": utility,
-            "eccezioni": self._shape_eccezioni(eccezioni),
+            "eccezioni": eccezioni,
+            "note_documento": note.documento,
             # `_meta` qui e' una sezione del context (non
             # `documenti_generati.meta`). Deve restare deterministica:
             # niente timestamp/random; la data generazione vive nel DB.
@@ -116,6 +132,8 @@ class OffertaDocumentContextBuilder(DocumentContextBuilder):
                 "locale": locale,
                 "auth_user_id": auth_user_id,
                 # v2 (2026-08-05): aggiunto il blocco `indirizzi`.
+                # v3 (2026-12-09): `note_documento` e, su ogni eccezione,
+                # `note_prima`/`note_dopo` (`_note_di_stampa`).
                 "context_version": self.CONTEXT_VERSION,
                 "context_code": self.CODE,
                 "righe_source": "OFFERTE_ECCEZIONI",

@@ -32,6 +32,15 @@ from apps.vendite.services.ddt_document_context_builder import (
 )
 
 
+
+# Scopo: Il repository delle note da stampare, finto e senza note (forma dei
+#        dati del lotto D): il builder lo legge sempre, e un test senza DB non
+#        puo' arrivare al repository vero.
+def _senza_note() -> MagicMock:
+    note_repo = MagicMock()
+    note_repo.list_note_da_stampare.return_value = []
+    return note_repo
+
 def _testata_row() -> dict[str, Any]:
     """Riga gemella di `vendite.vw_ddt_lista` (get_ddt)."""
     return {
@@ -94,13 +103,13 @@ class BuildContextDdtTests(SimpleTestCase):
         repo.list_righe.return_value = []
         repo.list_indirizzi.return_value = []
 
-        ctx = DdtDocumentContextBuilder(repo=repo).build_context(
+        ctx = DdtDocumentContextBuilder(repo=repo, note_repo=_senza_note()).build_context(
             54, auth_user_id=9,
         )
 
         self.assertEqual(
             set(ctx.keys()),
-            {"ddt", "destinatario", "indirizzi", "trasporto", "righe", "_meta"},
+            {"ddt", "destinatario", "indirizzi", "trasporto", "righe", "note_documento", "_meta"},
         )
         ddt = ctx["ddt"]
         self.assertEqual(ddt["numero"], "DDT0000030")
@@ -137,7 +146,7 @@ class BuildContextDdtTests(SimpleTestCase):
         self.assertEqual(trasporto["tracking_code"], "TRK-001")
 
         self.assertEqual(ctx["_meta"]["context_code"], "DDT_VENDITA")
-        self.assertEqual(ctx["_meta"]["context_version"], 2)
+        self.assertEqual(ctx["_meta"]["context_version"], 3)
         self.assertEqual(ctx["_meta"]["auth_user_id"], 9)
         self.assertEqual(ctx["_meta"]["locale"], "it-IT")
 
@@ -151,7 +160,7 @@ class BuildContextDdtTests(SimpleTestCase):
             {"id": 2, "articolo_descrizione": "Art B", "qta_operativa": "1"},
         ]
 
-        ctx = DdtDocumentContextBuilder(repo=repo).build_context(54, auth_user_id=1)
+        ctx = DdtDocumentContextBuilder(repo=repo, note_repo=_senza_note()).build_context(54, auth_user_id=1)
 
         self.assertEqual(len(ctx["righe"]), 2)
         self.assertEqual(ctx["righe"][0]["articolo_descrizione"], "Art A")
@@ -171,7 +180,7 @@ class BuildContextDdtTests(SimpleTestCase):
         repo.list_righe.return_value = []
         repo.list_indirizzi.return_value = []
 
-        ctx = DdtDocumentContextBuilder(repo=repo).build_context(54, auth_user_id=1)
+        ctx = DdtDocumentContextBuilder(repo=repo, note_repo=_senza_note()).build_context(54, auth_user_id=1)
 
         self.assertIsNone(ctx["ddt"]["numero"])
         self.assertEqual(ctx["ddt"]["stato"]["codice_interno"], "DRAFT")
@@ -197,7 +206,7 @@ class BuildContextDdtTests(SimpleTestCase):
             },
         ]
 
-        ctx = DdtDocumentContextBuilder(repo=repo).build_context(54, auth_user_id=1)
+        ctx = DdtDocumentContextBuilder(repo=repo, note_repo=_senza_note()).build_context(54, auth_user_id=1)
 
         consegna = ctx["indirizzi"]["consegna"]
         self.assertIsNotNone(consegna)
@@ -215,7 +224,7 @@ class BuildContextDdtTests(SimpleTestCase):
         repo.list_righe.return_value = []
         repo.list_indirizzi.return_value = []
 
-        ctx = DdtDocumentContextBuilder(repo=repo).build_context(54, auth_user_id=1)
+        ctx = DdtDocumentContextBuilder(repo=repo, note_repo=_senza_note()).build_context(54, auth_user_id=1)
 
         self.assertIsNone(ctx["indirizzi"]["consegna"])
 
@@ -226,7 +235,7 @@ class BuildContextDdtGuardTests(SimpleTestCase):
     # 3. id non valido -> VALIDATION, no DB.
     def test_build_context_id_non_valido_raises_validation(self) -> None:
         repo = MagicMock()
-        builder = DdtDocumentContextBuilder(repo=repo)
+        builder = DdtDocumentContextBuilder(repo=repo, note_repo=_senza_note())
         for bad in (0, -1, True, "stringa"):
             with self.subTest(value=bad):
                 with self.assertRaises(ServiceError) as ctx:
@@ -238,7 +247,7 @@ class BuildContextDdtGuardTests(SimpleTestCase):
     def test_build_context_ddt_inesistente_raises_not_found(self) -> None:
         repo = MagicMock()
         repo.get_ddt.return_value = None
-        builder = DdtDocumentContextBuilder(repo=repo)
+        builder = DdtDocumentContextBuilder(repo=repo, note_repo=_senza_note())
         with self.assertRaises(ServiceError) as ctx:
             builder.build_context(999, auth_user_id=1)
         self.assertEqual(ctx.exception.code, "E_DOCUMENTI_NOT_FOUND")

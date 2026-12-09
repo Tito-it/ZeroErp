@@ -9,6 +9,7 @@ from django.urls import path
 
 from apps.vendite.api.legami_views import ApiPreventivoLegami
 from apps.vendite.api.lineage_views import ApiPreventivoPassaggi
+from apps.vendite.api._riga_posizione_views import ApiPreventivoRigaPosizione
 from apps.vendite.api.note_views import (
     ApiPreventivoNoteDetail,
     ApiPreventivoNoteList,
@@ -172,6 +173,13 @@ urlpatterns = [
         "<int:preventivo_id>/righe/<int:riga_id>/",
         ApiPreventivoRigaDetail.as_view(),
         name="vendite-preventivi-righe-detail",
+    ),
+    # Lo spostamento di una riga: la posizione la decide il DB (verbo
+    # vendite.fn_documento_riga_sposta, brief-db-righe-documento-posizione-…).
+    path(
+        "<int:preventivo_id>/righe/<int:riga_id>/posizione/",
+        ApiPreventivoRigaPosizione.as_view(),
+        name="vendite-preventivi-riga-posizione",
     ),
     # Righe: le date di consegna in blocco (brief-db-date-consegna-righe-in-blocco)
     path(

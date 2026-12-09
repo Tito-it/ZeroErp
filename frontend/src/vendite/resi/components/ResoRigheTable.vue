@@ -123,6 +123,7 @@ function azioniRiga(riga) {
     :emittente-fiscale-id="emittenteFiscaleId"
     :export-fn="exportRigheLista"
     :delete-action="(id, rigaId) => store.eliminaRiga(id, rigaId)"
+    :sposta-action="(id, rigaId, posizione) => store.spostaRiga(id, rigaId, posizione)"
     :is-modificabile="isModificabile"
     :extra-row-actions="azioniRiga"
     title-key="vendite.resi.section_righe"

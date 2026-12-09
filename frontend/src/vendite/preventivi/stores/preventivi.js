@@ -13,7 +13,7 @@ import { storeDellaScheda } from '../../../core/stores/storeDellaScheda'
 import {
   listPreventivi, getPreventivo, createPreventivo, updatePreventivo, deletePreventivo,
   cambiaStatoPreventivo, emettiPreventivo, creaRevisione,
-  createRiga, updateRiga, deleteRiga, getRiepilogoIva,
+  createRiga, updateRiga, deleteRiga, spostaRiga as postSpostaRiga, getRiepilogoIva,
   aggiornaDateConsegna as postDateConsegna,
   pushCommessa, getSmistamento, generaPratica, generaOrdineFromPreventivo,
 } from '../api/preventiviApi'
@@ -160,6 +160,14 @@ export const usePreventiviStore = storeDellaScheda('vendite-preventivi', (id) =>
     return res.data.data
   }
 
+  // Scopo: Sposta la riga alla posizione data (§7 riga 2 di
+  //        brief-db-righe-documento-posizione-descrizione-note).
+  async function spostaRiga(preventivoId, rigaId, posizione) {
+    const res = await postSpostaRiga(preventivoId, rigaId, posizione)
+    emitDataChanged(TAB_ENTITIES.PREVENTIVO, preventivoId)
+    return res.data.data
+  }
+
   // Scopo: «Aggiorna date di consegna» (brief-db-date-consegna-righe-in-blocco):
   //        la data richiesta su piu' righe. Si avvisa solo quando si scrive:
   //        l'anteprima conta e basta.
@@ -226,7 +234,7 @@ export const usePreventiviStore = storeDellaScheda('vendite-preventivi', (id) =>
     ...lista,
     fetchDetail, create, update, elimina,
     cambiaStato, emetti, nuovaRevisione,
-    addRiga, aggiornaRiga, eliminaRiga, aggiornaDateConsegna, loadRiepilogoIva,
+    addRiga, aggiornaRiga, eliminaRiga, spostaRiga, aggiornaDateConsegna, loadRiepilogoIva,
     inviaACommessa, generaOrdine, loadSmistamento,
     creaPratica,
   }

@@ -31,6 +31,15 @@ from apps.vendite.services.offerta_document_context_builder import (
 )
 
 
+
+# Scopo: Il repository delle note da stampare, finto e senza note (forma dei
+#        dati del lotto D): il builder lo legge sempre, e un test senza DB non
+#        puo' arrivare al repository vero.
+def _senza_note() -> MagicMock:
+    note_repo = MagicMock()
+    note_repo.list_note_da_stampare.return_value = []
+    return note_repo
+
 def _testata_row(*, listino_id: int | None = 100) -> dict[str, Any]:
     return {
         "id": 7,
@@ -82,13 +91,13 @@ class BuildContextOffertaTests(SimpleTestCase):
         repo.list_eccezioni.return_value = []
         repo.get_utility.return_value = {"id": 5, "classe_utenza_codice": "DOM"}
 
-        ctx = OffertaDocumentContextBuilder(repo=repo).build_context(
+        ctx = OffertaDocumentContextBuilder(repo=repo, note_repo=_senza_note()).build_context(
             7, auth_user_id=9,
         )
 
         self.assertEqual(
             set(ctx.keys()),
-            {"offerta", "cliente", "indirizzi", "utility", "eccezioni", "_meta"},
+            {"offerta", "cliente", "indirizzi", "utility", "eccezioni", "note_documento", "_meta"},
         )
         # Slot indirizzi SEMPRE presenti anche senza righe: garantisce al
         # template l'accesso diretto sotto StrictUndefined.
@@ -113,7 +122,7 @@ class BuildContextOffertaTests(SimpleTestCase):
         self.assertEqual(ctx["_meta"]["context_code"], "OFFERTA_COMMERCIALE")
         # La forma dei dati (`CONTEXT_VERSION`): v2 dal 2026-08-05, il blocco
         # `indirizzi`. Cambiarla vuole una versione di template che la legga.
-        self.assertEqual(ctx["_meta"]["context_version"], 2)
+        self.assertEqual(ctx["_meta"]["context_version"], 3)
         self.assertEqual(ctx["_meta"]["righe_source"], "OFFERTE_ECCEZIONI")
         self.assertEqual(ctx["_meta"]["auth_user_id"], 9)
 
@@ -124,7 +133,7 @@ class BuildContextOffertaTests(SimpleTestCase):
         repo.list_eccezioni.return_value = []
         repo.get_utility.return_value = None
 
-        ctx = OffertaDocumentContextBuilder(repo=repo).build_context(7, auth_user_id=1)
+        ctx = OffertaDocumentContextBuilder(repo=repo, note_repo=_senza_note()).build_context(7, auth_user_id=1)
 
         self.assertEqual(ctx["offerta"]["pricing"]["modalita"], "C")
         self.assertIsNone(ctx["offerta"]["listino"]["id"])
@@ -155,7 +164,7 @@ class BuildContextOffertaTests(SimpleTestCase):
         ]
         repo.get_utility.return_value = None
 
-        ctx = OffertaDocumentContextBuilder(repo=repo).build_context(7, auth_user_id=1)
+        ctx = OffertaDocumentContextBuilder(repo=repo, note_repo=_senza_note()).build_context(7, auth_user_id=1)
 
         riga = ctx["eccezioni"][0]
         self.assertEqual(riga["prezzo_unitario"], "12,50")
@@ -186,7 +195,7 @@ class BuildContextOffertaTests(SimpleTestCase):
         ]
         repo.get_utility.return_value = None
 
-        ctx = OffertaDocumentContextBuilder(repo=repo).build_context(7, auth_user_id=1)
+        ctx = OffertaDocumentContextBuilder(repo=repo, note_repo=_senza_note()).build_context(7, auth_user_id=1)
 
         riga = ctx["eccezioni"][0]
         self.assertIsInstance(riga["componenti"], list)
@@ -210,7 +219,7 @@ class BuildContextOffertaTests(SimpleTestCase):
         ]
         repo.get_utility.return_value = None
 
-        ctx = OffertaDocumentContextBuilder(repo=repo).build_context(7, auth_user_id=1)
+        ctx = OffertaDocumentContextBuilder(repo=repo, note_repo=_senza_note()).build_context(7, auth_user_id=1)
         for riga in ctx["eccezioni"]:
             self.assertEqual(riga["componenti"], [])
 
@@ -221,7 +230,7 @@ class BuildContextOffertaGuardTests(SimpleTestCase):
     # 3. id non valido -> VALIDATION, no DB.
     def test_build_context_id_non_valido_raises_validation(self) -> None:
         repo = MagicMock()
-        builder = OffertaDocumentContextBuilder(repo=repo)
+        builder = OffertaDocumentContextBuilder(repo=repo, note_repo=_senza_note())
         for bad in (0, -1, True, "stringa"):
             with self.subTest(value=bad):
                 with self.assertRaises(ServiceError) as ctx:
@@ -233,7 +242,7 @@ class BuildContextOffertaGuardTests(SimpleTestCase):
     def test_build_context_offerta_inesistente_raises_not_found(self) -> None:
         repo = MagicMock()
         repo.get_offerta.return_value = None
-        builder = OffertaDocumentContextBuilder(repo=repo)
+        builder = OffertaDocumentContextBuilder(repo=repo, note_repo=_senza_note())
         with self.assertRaises(ServiceError) as ctx:
             builder.build_context(999, auth_user_id=1)
         self.assertEqual(ctx.exception.code, "E_DOCUMENTI_NOT_FOUND")

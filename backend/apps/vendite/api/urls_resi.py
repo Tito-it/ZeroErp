@@ -9,6 +9,7 @@
 from django.urls import path
 
 from apps.vendite.api.lineage_views import ApiResoPassaggi
+from apps.vendite.api._riga_posizione_views import ApiResoRigaPosizione
 from apps.vendite.api.views_resi import (
     ApiResiAccrediti,
     ApiResiDaAccreditare,
@@ -92,6 +93,9 @@ urlpatterns = [
          name="vendite-resi-righe-lista-export"),
     path("<int:reso_id>/righe/<int:riga_id>/", ApiResoRigaDetail.as_view(),
          name="vendite-resi-riga-detail"),
+    # Lo spostamento di una riga: la posizione la decide il DB.
+    path("<int:reso_id>/righe/<int:riga_id>/posizione/", ApiResoRigaPosizione.as_view(),
+         name="vendite-resi-riga-posizione"),
     # Annullo dell'accredito (D-NC-11): sta A MONTE del documento ed e' un'altra
     # cosa dal reset di lotto, che invece RIGENERA la nota al giro dopo.
     path("<int:reso_id>/righe/<int:riga_id>/annulla-accredito/",

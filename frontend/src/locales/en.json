@@ -308,7 +308,9 @@
       "veste_spenta": "inactive",
       "conferma": "Use this access",
       "sparita": "This email no longer has a credential: try again."
-    }
+    },
+    "riga_sposta_su": "Move up",
+    "riga_sposta_giu": "Move down"
   },
   "strumenti": {
     "code": {

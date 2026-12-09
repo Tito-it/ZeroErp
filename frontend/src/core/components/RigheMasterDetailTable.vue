@@ -23,7 +23,7 @@
 //    per chi vede piu' emittenti; finche' non arriva — col dettaglio — la
 //    lista e' in attesa, non vuota (`useListaStoreCore`, «il padre composto»).
 //
-// Azioni di riga: «elimina» e' del BB; il chiamante ne aggiunge di proprie con
+// Azioni di riga: «sposta su/giu'» ed «elimina» sono del BB; il chiamante ne aggiunge di proprie con
 // `extraRowActions(riga) => actions[]`, che vivono anche a documento non
 // modificabile (l'annullo di un accredito su un reso confermato).
 //
@@ -42,6 +42,7 @@
 //     :parent-id="ordineId" :emittente-fiscale-id="emittenteId"
 //     :export-fn="exportRigheLista"
 //     :delete-action="(id, rigaId) => store.eliminaRiga(id, rigaId)"
+//     :sposta-action="(id, rigaId, posizione) => store.spostaRiga(id, rigaId, posizione)"
 //     :is-modificabile="isModificabile" title-key="..." new-tooltip-key="..."
 //     confirm-delete-key="..." deleted-message-key="..."
 //     new-label-key="..." edit-label-key="..."
@@ -86,6 +87,10 @@ const props = defineProps({
   exportFn: { type: Function, required: true },
   // (parentId, rigaId) => Promise — store.eliminaRiga.
   deleteAction: { type: Function, required: true },
+  // (parentId, rigaId, posizione) => Promise — store.spostaRiga: le voci
+  // «Sposta su» / «Sposta giu'» (§7 riga 2 di brief-db-righe-documento-
+  // posizione-descrizione-note). Senza, le voci non ci sono.
+  spostaAction: { type: Function, default: null },
   isModificabile: { type: Boolean, default: true },
   titleKey: { type: String, required: true },
   newTooltipKey: { type: String, required: true },
@@ -203,8 +208,65 @@ function onDeleteRiga(riga) {
   })
 }
 
+// ⭐ SPOSTARE UNA RIGA (2026-12-09, §7 riga 2 di brief-db-righe-documento-
+//    posizione-descrizione-note). La riga prende il posto della vicina NEL
+//    DOCUMENTO: `riga_nr` - 1 o + 1. La numerazione e' contigua (una riga nuova
+//    va in coda, una cancellazione rinumera le successive), quindi la vicina e'
+//    quella anche a lista ordinata per un'altra colonna, filtrata o su
+//    un'altra pagina: per questo non si legge la vicina a video.
+//    Il verbo del DB fa il resto (la scalata, la bozza, il fuori documento).
+//    ⚠️ «Giu'» si spegne sull'ultima riga solo a lista NON filtrata: con la
+//    ricerca il totale a video non e' il numero delle righe del documento, e
+//    la voce resta accesa (sull'ultima riga risponde il DB, col suo messaggio).
+const spostamentoInCorso = ref(false)
+
+function posizioneDi(riga) {
+  const nr = Number(riga?.riga_nr)
+  return Number.isInteger(nr) && nr > 0 ? nr : null
+}
+
+function ultimaPosizioneNota() {
+  return (searchText.value || '').trim() ? null : props.store.totalRecords
+}
+
+async function spostaRiga(riga, posizione) {
+  spostamentoInCorso.value = true
+  try {
+    const result = await execute(() => props.spostaAction(props.parentId, riga.id, posizione))
+    await rileggi()
+    if (result !== null) emit('changed')
+  } finally {
+    spostamentoInCorso.value = false
+  }
+}
+
+function azioniSposta(riga) {
+  if (!props.spostaAction) return []
+  const nr = posizioneDi(riga)
+  const ultima = ultimaPosizioneNota()
+  return [
+    {
+      key: 'sposta_su',
+      label: t('common.riga_sposta_su'),
+      icon: MANAGE_ICONS.SPOSTA_SU,
+      visible: props.isModificabile,
+      disabled: spostamentoInCorso.value || nr === null || nr <= 1,
+      command: () => spostaRiga(riga, nr - 1),
+    },
+    {
+      key: 'sposta_giu',
+      label: t('common.riga_sposta_giu'),
+      icon: MANAGE_ICONS.SPOSTA_GIU,
+      visible: props.isModificabile,
+      disabled: spostamentoInCorso.value || nr === null || (ultima !== null && nr >= ultima),
+      command: () => spostaRiga(riga, nr + 1),
+    },
+  ]
+}
+
 function buildRowActions(riga) {
   return [
+    ...azioniSposta(riga),
     // Le azioni di dominio PRIMA della distruttiva: «elimina» resta l'ultima
     // voce del menu, dove l'operatore si aspetta di trovarla.
     ...props.extraRowActions(riga),

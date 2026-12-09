@@ -4635,6 +4635,29 @@ class VenditeRepository:
             cursor.execute(sql, [int(fattura_id)])
             return rows_to_list(cursor)
 
+    # Scopo: Le NOTE DA STAMPARE di un documento di vendita, di testata e di
+    #        riga: `{target_riga_id, anchor_tipo, posizione, testo, in_markdown,
+    #        stile}`. QUALI note (`in_stampa = true`) lo decide il database
+    #        (`vendite.fn_note_da_stampare`, lotto D di
+    #        brief-db-righe-documento-posizione-descrizione-note), e la stessa
+    #        colonna la guardano il lucchetto fuori bozza e la policy del
+    #        cliente: qui non si filtra niente.
+    # ⭐ L'ordine e' quello in cui la funzione le consegna, fissato con
+    #    `WITH ORDINALITY`: dentro una posizione e' l'ordine della carta. Un
+    #    `ORDER BY seq` qui sarebbe una seconda sede della regola.
+    # ⚠️ La funzione e' INVOKER: si chiama DOPO il cancello della testata, e un
+    #    documento fuori perimetro e' un documento senza note.
+    def list_note_da_stampare(self, target_tipo: str, documento_id: int) -> list[dict[str, Any]]:
+        sql = """
+            SELECT n.target_riga_id, n.anchor_tipo, n.posizione,
+                   n.testo, n.in_markdown, n.stile
+              FROM vendite.fn_note_da_stampare(%s, %s) WITH ORDINALITY AS n
+             ORDER BY n.ordinality
+        """
+        with connection.cursor() as cursor:
+            cursor.execute(sql, [target_tipo, int(documento_id)])
+            return rows_to_list(cursor)
+
     # Scopo: Le ORIGINI della fattura, i documenti a monte che cita (DDT,
     #        ordine, contratto…; per la nota di credito la fattura rettificata e
     #        il reso): una lista `{livello, tipo_id, tipo_codice_interno,

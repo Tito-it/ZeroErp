@@ -24,6 +24,7 @@ import {
   createRiga,
   deleteOrdine,
   deleteRiga,
+  spostaRiga as postSpostaRiga,
   emettiOrdine,
   generaDdtFromOrdine,
   getOrdine,
@@ -153,6 +154,14 @@ export const useOrdiniStore = storeDellaScheda('vendite-ordini', (id) => defineS
     return res.data.data
   }
 
+  // Scopo: Sposta la riga alla posizione data (§7 riga 2 di
+  //        brief-db-righe-documento-posizione-descrizione-note).
+  async function spostaRiga(ordineId, rigaId, posizione) {
+    const res = await postSpostaRiga(ordineId, rigaId, posizione)
+    emitDataChanged(TAB_ENTITIES.ORDINE, ordineId)
+    return res.data.data
+  }
+
   // --- Date di consegna (brief-db-date-consegna-righe-in-blocco) ---
 
   // Scopo: la data di consegna confermata di UNA riga, anche dopo la
@@ -208,7 +217,7 @@ export const useOrdiniStore = storeDellaScheda('vendite-ordini', (id) => defineS
     // transizioni
     emetti, push, cambiaStato,
     // righe
-    loadRighe, addRiga, aggiornaRiga, eliminaRiga,
+    loadRighe, addRiga, aggiornaRiga, eliminaRiga, spostaRiga,
     // date di consegna
     cambiaDataConsegnaConfermata, aggiornaDateConsegna,
     // evasione

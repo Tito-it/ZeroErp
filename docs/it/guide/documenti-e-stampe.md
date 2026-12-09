@@ -270,8 +270,10 @@ stampare», di testata e di riga. Chi scrive la nota sceglie dove va:
 Quali note e in che ordine lo dice il database
 ([vendite.fn_note_da_stampare](/dbzero/vendite/funzioni/fn_note_da_stampare)); il backend le mette
 nel contesto, e il modello le stampa senza scegliere. Una nota scritta in Markdown arriva al modello
-già trasformata in HTML ripulito; lo stile della nota (grassetto, avviso, piccolo) diventa la sua
-classe CSS. Senza note, il documento non stampa niente al loro posto.
+già trasformata in HTML ripulito: sulla carta restano titoli, elenchi, grassetto, corsivo e gli a
+capo; i link diventano testo semplice, le immagini e l'HTML scritto a mano non si stampano. Una nota
+in testo semplice si stampa com'è scritta, a capo compresi. Lo stile della nota (grassetto, avviso,
+piccolo) diventa la sua classe CSS. Senza note, il documento non stampa niente al loro posto.
 
 La **fattura** non legge i dati «vivi»: intestazione delle due parti e indirizzo arrivano dai
 valori congelati sul documento quando è nata. Cambiando l'anagrafica e ristampando, il PDF della
