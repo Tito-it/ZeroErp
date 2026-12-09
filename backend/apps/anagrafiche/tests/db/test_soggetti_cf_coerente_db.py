@@ -26,6 +26,15 @@ Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
 4) SoggettiCfCoerenteDbTests.test_referto_dal_db_col_campo — `valida_cf_piva` legge i motivi da
    `script.fn_check_codice_fiscale_coerente` (binding per nome e tipi): cognome e sesso che non
    tornano, due errori col codice e il campo; il codice coerente, nessuno
+5) SoggettiCfCoerenteDbTests.test_genera_cf_dal_db — «Genera CF» calcola nel DB
+   (`script.fn_codice_fiscale_calcolato`, 8-bis): il codice d'esempio di Mario Rossi nato a Roma, e il
+   codice proposto e' coerente coi dati da cui nasce (il referto non ha errori)
+6) SoggettiCfCoerenteDbTests.test_genera_cf_rifiuti_col_campo — il sesso X e il comune che manca:
+   `E_CF_CALCOLO_*` col campo, e il luogo sulla chiave del corpo (`comune_nascita_id`, non la
+   colonna `comune_id` che il DB nomina)
+7) SoggettiCfCoerenteDbTests.test_luogo_diverso_sul_campo_del_form — V-1 (/verifica del 2026-12-09):
+   il guard nomina `comune_id`, alla creazione e alla modifica il rifiuto accende `comune_nascita_id`
+   (BB `campi_db_sul_corpo`), col codice e la classe del DB
 """
 from __future__ import annotations
 
@@ -139,3 +148,73 @@ class SoggettiCfCoerenteDbTests(unittest.TestCase):
             "data_nascita": None, "comune_nascita_id": None,
         })
         self.assertEqual(coerente["errors"], [])
+
+    # Scopo: l'id di Roma (codice catastale H501, dal seed dei comuni).
+    def _roma(self) -> int:
+        with connection.cursor() as cur:
+            cur.execute(
+                "SELECT id FROM config.comuni WHERE extra_country ->> 'codice_catastale' = 'H501'"
+            )
+            riga = cur.fetchone()
+        self.assertIsNotNone(riga, "Roma (H501) non e' nel catalogo dei comuni")
+        return int(riga[0])
+
+    # 5. Il calcolo dal DB: il binding per nome e tipi lo vede solo il DB vero.
+    #    Il letterale atteso e' calcolato fuori dal DB (lo stesso del pgTAP
+    #    `script/test-codice-fiscale-calcolato-v1`).
+    def test_genera_cf_dal_db(self):
+        from apps.anagrafiche.services.soggetti_service import SoggettiService
+
+        persona = {
+            "cognome": " Rossi ", "nome": "Mario", "sesso": " m ",
+            "data_nascita": "1980-01-01", "comune_nascita_id": self._roma(),
+        }
+        cf = SoggettiService().genera_cf(persona)["codice_fiscale"]
+        self.assertEqual(cf, "RSSMRA80A01H501U")
+        referto = SoggettiService().valida_cf_piva({**persona, "codice_fiscale": cf})
+        self.assertEqual(
+            [e["codice"] for e in referto["errors"] if e["codice"].startswith("E_CF_INCOERENTE")], [])
+
+    # 6. I rifiuti del calcolo, col campo del form.
+    def test_genera_cf_rifiuti_col_campo(self):
+        from apps.anagrafiche.services.soggetti_service import SoggettiService
+
+        persona = {
+            "cognome": "Rossi", "nome": "Mario", "sesso": "M",
+            "data_nascita": "1980-01-01", "comune_nascita_id": self._roma(),
+        }
+        self._rifiuto(
+            lambda: SoggettiService().genera_cf({**persona, "sesso": "X"}),
+            "E_CF_CALCOLO_SESSO_NON_VALIDO", "sesso",
+        )
+        self._rifiuto(
+            lambda: SoggettiService().genera_cf({**persona, "comune_nascita_id": None}),
+            "E_CF_CALCOLO_COMUNE_MANCANTE", "comune_nascita_id",
+        )
+
+    # Scopo: un comune diverso da Roma (il luogo che il builder mette nel
+    #        codice quando il soggetto non ha comune).
+    def _non_roma(self) -> int:
+        with connection.cursor() as cur:
+            cur.execute(
+                "SELECT id FROM config.comuni WHERE extra_country ->> 'codice_catastale' <> 'H501'"
+                " ORDER BY id LIMIT 1"
+            )
+            riga = cur.fetchone()
+        self.assertIsNotNone(riga, "nessun comune diverso da Roma nel catalogo")
+        return int(riga[0])
+
+    # 7. Il luogo che non torna: il guard nomina la colonna, il form la chiave.
+    def test_luogo_diverso_sul_campo_del_form(self):
+        from apps.anagrafiche.services.soggetti_service import SoggettiService
+
+        altrove = self._non_roma()
+        self._rifiuto(
+            lambda: SoggettiService().create_soggetto(self._privato("M", comune_nascita_id=altrove)),
+            "E_CF_INCOERENTE_LUOGO_NASCITA", "comune_nascita_id",
+        )
+        creato = SoggettiService().create_soggetto(self._privato("M"))
+        self._rifiuto(
+            lambda: SoggettiService().update_soggetto(creato["id"], {"comune_nascita_id": altrove}),
+            "E_CF_INCOERENTE_LUOGO_NASCITA", "comune_nascita_id",
+        )

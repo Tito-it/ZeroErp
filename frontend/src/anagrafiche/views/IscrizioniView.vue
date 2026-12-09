@@ -13,9 +13,12 @@
 // ⭐ Stato e motivo si traducono dalle chiavi della vista (`stato_key`,
 //    `motivo_key`), fail-visible (`labelOrCode`): il codice grezzo, mai il
 //    percorso della chiave.
-// ⚠️ Chi puo' decidere lo dice il DB (livello `TUTTO` sul cliente, la domanda
-//    della sua azienda): qui i gesti si spengono solo in consultazione, per
-//    non offrire un clic che il backend rifiuterebbe comunque.
+// ⭐ Chi puo' decidere lo dice il DB. L'azienda e lo stato: ogni riga porta il
+//    primo motivo di `fn_check_decisione_iscrizione` (R-B6-2), e «Approva» e
+//    «Rifiuta» si spengono con la sua frase (BB `useAzioneRiga`, dal registro
+//    `config.azioni_riga`): la coda mostra le domande di tutte le aziende del
+//    perimetro, e quelle di un'altra azienda non si decidono. Il livello
+//    (`TUTTO` sul cliente): in consultazione i due gesti non si mostrano.
 import { onActivated, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import InputText from 'primevue/inputtext'
@@ -30,6 +33,7 @@ import PageActionsBar from '../../core/components/PageActionsBar.vue'
 import ReadonlyBadge from '../../core/components/ReadonlyBadge.vue'
 import RowActionsMenu from '../../core/components/RowActionsMenu.vue'
 import { useApiHandler } from '../../core/composables/useApiHandler'
+import { useAzioneRiga } from '../../core/composables/useAzioneRiga'
 import { useConfirmAction } from '../../core/composables/useConfirmAction'
 import { useEsitoInvito } from '../../core/composables/useEsitoInvito'
 import { useListaConfigurabilePage } from '../../core/composables/useListaConfigurabilePage'
@@ -38,7 +42,7 @@ import { useReadonlyMode } from '../../core/composables/useReadonlyMode'
 import { useStoreFilterBindings } from '../../core/composables/useStoreFilterBindings'
 import { useTabEvents } from '../../core/composables/useTabEvents'
 import {
-  MANAGE_ICONS, READONLY_DOMAINS, READONLY_MODELS, STATO_ISCRIZIONE, TAB_ENTITIES,
+  AZIONE_RIGA_ISCRIZIONE, MANAGE_ICONS, READONLY_DOMAINS, READONLY_MODELS, STATO_ISCRIZIONE, TAB_ENTITIES,
 } from '../../core/constants'
 import { labelOrCode } from '../../core/utils/i18nLabel'
 import { buildOptionsConTutti } from '../../core/utils/options'
@@ -55,6 +59,8 @@ const { execute, loading, campiErrati } = useApiHandler()
 const { confirmAction } = useConfirmAction()
 const { notificaEsitoInvito } = useEsitoInvito()
 const { emitDataChanged } = useTabEvents()
+const approvazione = useAzioneRiga(AZIONE_RIGA_ISCRIZIONE.APPROVA)
+const rifiuto = useAzioneRiga(AZIONE_RIGA_ISCRIZIONE.RIFIUTA)
 
 const {
   searchText, applyFilters, onPage, onSort, paginatorProps, tablePage, reload,
@@ -144,7 +150,6 @@ async function confermaRifiuta(motivo) {
 }
 
 function buildRowActions(riga) {
-  const decidibile = riga.stato === STATO_ISCRIZIONE.RICHIESTA && !isReadonly.value
   return [
     {
       key: 'apri', label: t('anagrafiche.iscrizioni.apri'), icon: MANAGE_ICONS.INSPECT,
@@ -152,12 +157,14 @@ function buildRowActions(riga) {
     },
     {
       key: 'approva', label: t('anagrafiche.iscrizioni.approva'), icon: MANAGE_ICONS.APPROVE,
-      severity: 'primary', disabled: !decidibile,
+      severity: 'primary', visible: !isReadonly.value,
+      disabled: approvazione.bloccata(riga), tooltip: approvazione.motivo(riga),
       command: () => chiediApprova(riga),
     },
     {
       key: 'rifiuta', label: t('anagrafiche.iscrizioni.rifiuta'), icon: MANAGE_ICONS.REJECT,
-      severity: 'danger', disabled: !decidibile,
+      severity: 'danger', visible: !isReadonly.value,
+      disabled: rifiuto.bloccata(riga), tooltip: rifiuto.motivo(riga),
       command: () => chiediRifiuta(riga),
     },
   ]

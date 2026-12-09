@@ -1,6 +1,6 @@
 # API Iscrizione da sé (Anagrafiche)
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 9 dicembre 2026
 
 ## Scopo
 
@@ -177,7 +177,8 @@ verbo, con le regole di Django: una password rifiutata è un 400 e il link resta
 | `E_ANAG_VALIDAZIONE` | 400 | Corpo non valido, chiave estranea, email o natura mancanti |
 | `E_VALIDATION_INPUT` | 400 | Parametro di query non valido (`comune_id`, `limit`) |
 | `E_ISCRIZIONE_CHIUSA`, `E_ISCRIZIONE_UTILITY_NON_APERTA` | dal DB | L'azienda non tiene aperta nessuna utility, o non quella scelta |
-| `E_ISCRIZIONE_PASSWORD_MANCANTE` | 400 | La password non va (vuota, diversa dalla conferma, rifiutata dalle regole). Un codice suo è la richiesta R-A-3 |
+| `E_ISCRIZIONE_PASSWORD_NON_VALIDA` | 400 | La password non va (vuota, diversa dalla conferma, rifiutata dalle regole), col campo `new_password` (`error.fields`, la chiave del corpo). La giudica il backend prima del verbo: il link resta buono (R-A-3, 2026-12-09) |
+| `E_ISCRIZIONE_PASSWORD_MANCANTE` | dal DB | Il cancello del verbo: la conferma creerebbe la credenziale e la password non è arrivata. Il DB nomina `password`, l'envelope `new_password` |
 | `E_TOKEN` | dal DB | Il link non vale |
-| I codici delle regole del soggetto | dal DB | I dati del soggetto, col campo (`error.fields`) |
+| I codici delle regole del soggetto | dal DB | I dati del soggetto, col campo (`error.fields`) sulla chiave della domanda: il luogo di nascita, che i guard chiamano `comune_id`, torna come `comune_nascita_id` |
 | — | 429 | Throttle |

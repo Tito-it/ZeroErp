@@ -1,6 +1,6 @@
 # API Domande d'iscrizione (operatore)
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 9 dicembre 2026
 
 ## Scopo
 
@@ -18,7 +18,9 @@ il cliente, e i due verbi chiedono il livello `TUTTO` sul cliente.
 - **Il perimetro è del DB.** La lista e il dettaglio leggono `anagrafiche.vw_iscrizioni_lista` (`security_invoker`):
   la RLS della tabella dà all'operatore le sole domande delle aziende del suo perimetro. Il BE non filtra altro.
 - **Chi può decidere** (livello, la domanda dell'azienda di chi agisce, solo una `RICHIESTA`) lo dicono i verbi
-  `anagrafiche.fn_approva_iscrizione` e `fn_rifiuta_iscrizione`.
+  `anagrafiche.fn_approva_iscrizione` e `fn_rifiuta_iscrizione`. L'azienda e lo stato li giudica
+  `anagrafiche.fn_check_decisione_iscrizione`, la stessa check che la coda legge per spegnere i gesti (R-B6-2,
+  §5.15.18); il livello resta al verbo.
 
 ## 1. La coda
 
@@ -41,6 +43,13 @@ Ogni riga porta le colonne della vista: `id`, `data_insert`, `stato` e **`stato_
 `codice_fiscale`, `partita_iva`, `id_fiscale_univoco_cf_piva`, `motivo` e **`motivo_key`**, `motivo_rifiuto`,
 `esito_at`, `soggetto_id`, `cliente_id`.
 
+⭐ **Perché «Approva» e «Rifiuta» sono spenti** (R-B6-2): `approvazione_blocco_reason` / `_key` e
+`rifiuto_blocco_reason` / `_key`, da `anagrafiche.vw_iscrizioni_azioni`, il primo motivo della check della decisione
+(`ALTRA_AZIENDA`, `NON_IN_RICHIESTA`; chiavi `anagrafiche.iscrizioni.decisione_blocco.*`). NULL = il gesto si può
+fare. Sono le colonne del registro `config.azioni_riga` (`APPROVA_ISCRIZIONE`, `RIFIUTA_ISCRIZIONE`): il FE le legge
+col BB `useAzioneRiga`. La coda porta le domande di tutte le aziende del perimetro, e quelle di un'altra azienda
+arrivano coi gesti spenti e il loro motivo.
+
 ⭐ **Due motivi, due significati** (Q-LI-1 (a)): `motivo` è il **codice** del sistema (perché la domanda è arrivata
 all'operatore, o `VESTE_REVOCATA`), e si traduce con `motivo_key` (`anagrafiche.iscrizioni.motivo.*`); `motivo_rifiuto`
 è il **testo** dell'operatore, e si mostra com'è. Lo stato si traduce con `stato_key`
@@ -57,7 +66,8 @@ La riga della vista più ciò che la persona ha dichiarato: `stato_id` (`stato_n
 `forma_giuridica_id` (`forma_giuridica_descrizione`), `provincia_rea_id` (`provincia_rea_sigla`,
 `provincia_rea_descrizione`), `iscrizione_rea`, `capitale_sociale`, `socio_unico`, `liquidazione`, `destinatario_fe`,
 `pec_fatturazione`, `codice_sdi`, `data_costituzione`, e `indirizzi`: l'elenco dichiarato, ogni voce com'era nella
-domanda più `tipo_indirizzo_descrizione`, `comune_descrizione`, `stato_descrizione`.
+domanda più `tipo_indirizzo_descrizione`, `comune_descrizione`, `stato_descrizione`. Porta anche i quattro motivi
+dei gesti, come la coda.
 
 Una domanda che non c'è o non è nel perimetro è lo stesso 404 `E_ISCRIZIONE_NON_TROVATA`.
 
@@ -93,6 +103,9 @@ POST /api/v1/anagrafiche/iscrizioni/<id>/rifiuta/
 
 Solo la chiave `motivo` (un'altra è 400 `E_ANAG_VALIDAZIONE`). Il testo va in `motivo_rifiuto`; il codice del sistema
 resta in `motivo`. Risposta `{ "esito": "RIFIUTATA" }`.
+
+Il verbo giudica prima l'azienda e lo stato, poi il testo: una domanda già chiusa, senza testo, risponde
+`E_ISCRIZIONE_NON_IN_RICHIESTA`, non `E_ISCRIZIONE_MOTIVO_OBBLIGATORIO` (R-B6-2, 2026-12-09).
 
 ## Errori
 

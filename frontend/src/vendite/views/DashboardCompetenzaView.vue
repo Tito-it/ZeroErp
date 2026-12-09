@@ -605,6 +605,17 @@ function bersagliLottoTrattiene(row) {
     : []
 }
 
+// Scopo: il cliente DA VERIFICARE, come BERSAGLIO (2026-12-09, R-F-3): il
+//        segno del soggetto dice chi trattiene, il gesto porta alla sua scheda,
+//        dove lo si verifica. Anche quando il motivo che vince è il lotto: il
+//        segno c'è comunque, e un segno senza via d'uscita è la metà del lavoro.
+// ⛔ Elenco vuoto quando non c'è, come per il lotto (§4.3).
+function bersagliSoggettoDaVerificare(row) {
+  return row.emissione_blocco_soggetto_id
+    ? [{ type: BERSAGLIO_TIPI.SOGGETTO, id: row.emissione_blocco_soggetto_id }]
+    : []
+}
+
 // Gruppi attualmente IN LAVORAZIONE, per GIRO: `jobId → gruppo_key[]`.
 // ⭐ La macchina (mappa per giro + sostituzione invece di mutazione, con le due
 //    trappole che ne sono la ragione) e' stata estratta il 2026-08-27 nel BB
@@ -2772,6 +2783,11 @@ onActivated(() => {
                          riga cresceva in altezza. -->
                     <span v-if="data.emissione_blocco_lotto_id" class="app-cella-gesto-inline">
                       <BersaglioAzioni :bersagli="bersagliLottoTrattiene(data)" />
+                    </span>
+                    <!-- ⭐ Il gesto del cliente da verificare (R-F-3): accanto a
+                         quello del lotto, nello stesso ordine dei segni. -->
+                    <span v-if="data.emissione_blocco_soggetto_id" class="app-cella-gesto-inline">
+                      <BersaglioAzioni :bersagli="bersagliSoggettoDaVerificare(data)" />
                     </span>
                   </template>
                   <!-- Le cinque colonne dell'esito nascono SPENTE a catalogo

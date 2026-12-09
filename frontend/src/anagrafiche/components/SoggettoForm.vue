@@ -6,6 +6,7 @@
 import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useFonteLetture } from '../composables/fonteLetture'
+import { extractApiError } from '../../core/utils/apiError'
 import { toDateString, displayDate } from '../../core/utils/date'
 import { capitalizeWords, capitalizeFirst, blockNonAlphanumeric } from '../../core/utils/string'
 import InputText from 'primevue/inputtext'
@@ -154,8 +155,12 @@ async function onGeneraCF() {
     })
     form.value.codice_fiscale = res.data.data.codice_fiscale
     onValidaCF()
-  } catch {
-    cfMessages.value = [{ severity: 'error', text: 'Errore generazione codice fiscale.' }]
+  } catch (err) {
+    // Il calcolo lo rifiuta il DB con la sua frase (`E_CF_CALCOLO_*`): il
+    // comune senza il codice dice di scriverlo a mano, e non si perde.
+    cfMessages.value = [{
+      severity: 'error', text: extractApiError(err, t('anagrafiche.soggetti.genera_cf_errore')),
+    }]
   } finally {
     cfLoading.value = false
   }

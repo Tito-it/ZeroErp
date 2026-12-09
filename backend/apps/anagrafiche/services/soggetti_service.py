@@ -20,6 +20,7 @@ from apps.core.services.non_editable_fields_helper import compute_non_editable_f
 from apps.anagrafiche.db.conti_bancari_repository import ContiBancariRepository
 from apps.anagrafiche.db.indirizzi_repository import IndirizziRepository
 from apps.anagrafiche.db.soggetti_repository import (
+    CAMPI_PAYLOAD_SOGGETTO,
     CONTATTO_UPDATE_COLS,
     DATI_SOCIETARI_COLS,
     INDIRIZZO_RUOLO_UPDATE_COLS,
@@ -40,14 +41,17 @@ from apps.anagrafiche.services._validators import (
     require_str,
     update_with_dedup,
 )
-from apps.anagrafiche.services.cf_validator_it import genera_cf_it
 from apps.anagrafiche.services.geo_service import richiedi_id_via_positivi
 from apps.anagrafiche.services.contatti_service import (
     VINCOLI_CONTATTO,
     crea_contatto_validato,
     richiedi_contatto_valido,
 )
-from apps.core.services.payload_helpers import PayloadValidator
+from apps.core.services.payload_helpers import (
+    PayloadValidator,
+    campi_db_sul_corpo,
+    translate_db_errors,
+)
 
 
 # Ruoli che hanno un flusso di creazione proprio, per CODICE INTERNO (la chiave
@@ -347,7 +351,9 @@ class SoggettiService:
         #    `bool(...)`: la stringa "false" accendeva la copia).
         copia_obbligatori = _V.optional_bool(payload, "auto_clone") is not False
 
-        with transaction.atomic():
+        # Il guard del codice fiscale nomina la colonna (`comune_id`): il
+        # campo torna sulla chiave del corpo (V-1, BB `campi_db_sul_corpo`).
+        with campi_db_sul_corpo(CAMPI_PAYLOAD_SOGGETTO), transaction.atomic():
             if natura == "PF":
                 soggetto_id = self._create_pf(payload, tipo_id)
             else:
@@ -410,7 +416,8 @@ class SoggettiService:
         _V.require_campi_da_aggiornare(
             dati, sotto_oggetti={_CHIAVE_DATI_SOCIETARI: ds_raw},
         )
-        with transaction.atomic():
+        # Il campo del DB sulla chiave del corpo, come alla creazione (V-1).
+        with campi_db_sul_corpo(CAMPI_PAYLOAD_SOGGETTO), transaction.atomic():
             # ⚠️ Con i soli dati societari non c'e' niente da scrivere sul
             #    soggetto: l'UPDATE vuoto risponderebbe «non trovato». Il
             #    soggetto inesistente lo dice allora il verbo
@@ -1218,51 +1225,32 @@ class SoggettiService:
 
         return {"errors": errors, "warnings": warnings}
 
-    # Scopo: Genera codice fiscale italiano da dati anagrafici.
+    # Scopo: Il codice fiscale proposto dai dati della persona («Genera CF»):
+    #        lo calcola il DB (`script.fn_codice_fiscale_calcolato`, 8-bis del
+    #        brief-db-accessi-area-clienti §5.15.17), la stessa sede delle
+    #        quattro parti con cui `fn_check_codice_fiscale_coerente` lo
+    #        confronta. Il BE trasporta: forma dei campi qui, regole al DB.
+    # ⛔ Nessuna regola dei dati qui: sesso solo M o F, cognome e nome con
+    #    lettere, data, comune col suo codice (anche lo stato estero, `Z…`) li
+    #    giudica la funzione, e rifiuta `E_CF_CALCOLO_*` col campo. Il luogo il
+    #    DB lo chiama `comune_id` (la colonna del soggetto), il corpo
+    #    `comune_nascita_id` come il form: il campo torna sulla chiave del corpo.
+    #    Fino al 2026-12-09 il calcolo era una copia Python (`genera_cf_it`) che
+    #    per chi e' nato all'estero dava un codice sbagliato.
     def genera_cf(self, payload: dict[str, Any]) -> dict[str, Any]:
-        from datetime import date as _date
-
-        cognome = require_str(payload, "cognome", "Cognome obbligatorio.")
-        nome = require_str(payload, "nome", "Nome obbligatorio.")
-        sesso = require_str(payload, "sesso", "Sesso obbligatorio.").upper()
-        # ⛔ Il codice fiscale codifica solo M e F (il giorno +40). Con `X`
-        #    («non si puo' stabilire») un calcolo darebbe il CF di un uomo:
-        #    un sesso inventato, rientrato dalla finestra.
-        ErrorManager.require(
-            sesso in ("M", "F"),
-            code=E_ANAG_VALIDAZIONE,
-            message="Il codice fiscale si calcola solo con sesso M o F.",
-            context={"field": "sesso"},
-        )
-        comune_id = _V.optional_int(payload, "comune_nascita_id")
-        ErrorManager.require(
-            comune_id is not None and comune_id > 0,
-            code=E_ANAG_VALIDAZIONE,
-            message="Comune di nascita obbligatorio.",
-        )
-        assert comune_id is not None
-
-        data_nascita_raw = payload.get("data_nascita")
-        ErrorManager.require(
-            data_nascita_raw is not None,
-            code=E_ANAG_VALIDAZIONE,
-            message="Data di nascita obbligatoria.",
-        )
-        assert data_nascita_raw is not None
-        if isinstance(data_nascita_raw, str):
-            data_nascita = _date.fromisoformat(data_nascita_raw)
-        else:
-            data_nascita = data_nascita_raw
-
-        codice_catastale = self._repo.get_codice_catastale(comune_id)
-        ErrorManager.require(
-            codice_catastale is not None,
-            code=E_ANAG_VALIDAZIONE,
-            message="Codice catastale non trovato per il comune selezionato.",
-        )
-        assert codice_catastale is not None
-
-        cf = genera_cf_it(cognome, nome, data_nascita, sesso, codice_catastale)
+        with translate_db_errors(
+            context={"op": "anagrafiche.soggetti.genera_cf"},
+            fallback_code=E_ANAG_VALIDAZIONE,
+            fallback_message="Il codice fiscale non si puo' calcolare.",
+            campi_payload=CAMPI_PAYLOAD_SOGGETTO,
+        ):
+            cf = self._repo.codice_fiscale_calcolato(
+                cognome=_V.optional_string(payload, "cognome"),
+                nome=_V.optional_string(payload, "nome"),
+                data_nascita=_V.optional_date(payload, "data_nascita"),
+                sesso=_V.optional_upper(payload, "sesso"),
+                comune_id=_V.optional_int(payload, "comune_nascita_id"),
+            )
         return {"codice_fiscale": cf}
 
     # =================================================================

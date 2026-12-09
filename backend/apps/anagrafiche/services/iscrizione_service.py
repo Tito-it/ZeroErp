@@ -30,7 +30,7 @@ from apps.anagrafiche.db.iscrizioni_repository import (
     TIPI_FACOLTATIVI_ISCRIZIONE,
     IscrizioniRepository,
 )
-from apps.anagrafiche.db.soggetti_repository import SoggettiRepository
+from apps.anagrafiche.db.soggetti_repository import CAMPI_PAYLOAD_SOGGETTO, SoggettiRepository
 from apps.anagrafiche.services.geo_service import GeoService
 from apps.core.db.lookup_repository import LookupRepository
 from apps.core.db.porte_repository import PorteRepository
@@ -38,7 +38,7 @@ from apps.core.services.auth_constants import NOME_SISTEMA_EMAIL
 from apps.core.services.auth_helpers import valida_nuova_password
 from apps.core.services.email_service import EmailDispatchService
 from apps.core.services.error_manager import ErrorManager
-from apps.core.services.payload_helpers import PayloadValidator
+from apps.core.services.payload_helpers import PayloadValidator, campi_db_sul_corpo
 from apps.core.services.token_service import TokenService
 
 logger = logging.getLogger(__name__)
@@ -50,10 +50,16 @@ E_PORTA_NON_TROVATA = "E_PORTA_NON_TROVATA"
 # Il ruolo che l'iscrizione da se' crea: le nature del modulo sono le sue
 # (Q-BE-A-2 (a)), la stessa regola della creazione del cliente da operatore.
 TIPO_RUOLO_ISCRIZIONE = "CL"
-# ⚠️ Il codice delle regole della password (vuota, diversa dalla conferma,
-#    rifiutata dai validatori di Django): oggi quello del DB per la password
-#    mancante. Un codice suo per «la password non va» e' la richiesta R-A-3.
-E_ISCRIZIONE_PASSWORD = "E_ISCRIZIONE_PASSWORD_MANCANTE"  # noqa: S105 — codice errore, non una password
+# Il codice delle regole della password (vuota, diversa dalla conferma,
+# rifiutata dai validatori di Django), sul campo della password (R-A-3). Lo
+# giudica il backend: il DB non vede mai la password in chiaro, e resta suo
+# `E_ISCRIZIONE_PASSWORD_MANCANTE` (la password non arrivata alla conferma).
+E_ISCRIZIONE_PASSWORD = "E_ISCRIZIONE_PASSWORD_NON_VALIDA"  # noqa: S105 — codice errore, non una password
+# Il campo e' la CHIAVE DEL CORPO della conferma, `new_password` (V-2 della
+# /verifica, 2026-12-09): il DB lo chiama `password`, e anche il suo
+# `E_ISCRIZIONE_PASSWORD_MANCANTE` torna su questa chiave.
+CAMPO_PASSWORD = "new_password"  # noqa: S105 — nome del campo, non una password
+_CAMPI_PAYLOAD_CONFERMA = {"password": CAMPO_PASSWORD}
 # Il template dell'email col link: lo semina il team DB (richiesta R-A-1).
 TEMPLATE_ISCRIZIONE = "ISCRIZIONE_CONFERMA"
 # Il percorso della pagina del link nel FE, sotto l'url della porta.
@@ -104,7 +110,9 @@ class IscrizioneService:
         indirizzi = _V.voci(payload.get("indirizzi", []), lambda voce, _i: voce, campo="indirizzi")
 
         token_plain, token_hash = TokenService.nuova_coppia()
-        with transaction.atomic():
+        # La prova della nascita giudica coi guard del soggetto, che nominano
+        # le colonne (`comune_id`): il campo torna sulla chiave della domanda.
+        with campi_db_sul_corpo(CAMPI_PAYLOAD_SOGGETTO), transaction.atomic():
             self._repo.registra(
                 indirizzo=indirizzo, email=email, tipo_soggetto_dettaglio_id=tipo_id,
                 token_hash=token_hash, provenienza=provenienza,
@@ -132,9 +140,10 @@ class IscrizioneService:
         token_hash = TokenService.hash_di(token)
         password_hash: str | None = None
         if self._repo.richiede_password(token_hash):
-            valida_nuova_password(password, password_confirm, user=None, code=E_ISCRIZIONE_PASSWORD)
+            valida_nuova_password(password, password_confirm, user=None, code=E_ISCRIZIONE_PASSWORD,
+                                  campo=CAMPO_PASSWORD)
             password_hash = make_password(password)
-        with transaction.atomic():
+        with campi_db_sul_corpo(_CAMPI_PAYLOAD_CONFERMA), transaction.atomic():
             esito = self._repo.conferma(token_hash=token_hash, password_hash=password_hash, ip=ip)
         codice = str(esito["esito"])
         return {"esito": codice, "message": MESSAGGI_ESITO.get(codice, codice)}

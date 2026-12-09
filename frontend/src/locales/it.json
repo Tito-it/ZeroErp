@@ -6277,7 +6277,8 @@
       "articolo_componente": "Componente di distinta",
       "asset": "Asset",
       "movimento": "Movimento di magazzino",
-      "ricevuta": "Ricevuta"
+      "ricevuta": "Ricevuta",
+      "soggetto": "Soggetto"
     },
     "registri_giornale": {
       "event_log": "Eventi di dominio",
@@ -6582,6 +6583,7 @@
       "aggiungi_ruolo": "Aggiungi ruolo",
       "select_ruolo": "Seleziona ruolo...",
       "genera_cf": "Genera codice fiscale dai dati anagrafici",
+      "genera_cf_errore": "Il codice fiscale non si è potuto calcolare.",
       "soggetto": "Soggetto",
       "cambio_natura_blocco": {
         "altra_macro_tipologia": "La natura scelta è di un'altra famiglia: una persona fisica non diventa una società, e viceversa. Si sceglie una natura della stessa famiglia, oppure si crea un soggetto nuovo.",
@@ -6765,6 +6767,10 @@
       "approvata_veste_revocata": "La domanda si è chiusa rifiutata: l'accesso di questa persona presso l'azienda è revocato.",
       "rifiutata": "Domanda rifiutata.",
       "rifiuta_spiegazione": "Rifiuti la domanda di {nome}. Il motivo resta sulla domanda, accanto a quello per cui è arrivata a te.",
+      "decisione_blocco": {
+        "altra_azienda": "La domanda è di un'altra azienda: la approva o la rifiuta chi lavora sull'azienda a cui è arrivata.",
+        "non_in_richiesta": "La domanda non aspetta più un operatore: aspetta ancora la conferma dell'email, oppure è già stata chiusa."
+      },
       "drawer_title": "Domanda d'iscrizione",
       "sezione_esito": "Motivi",
       "sezione_domanda": "La domanda",

@@ -5,17 +5,19 @@
 // Doc: JavaScript
 // Scopo: La coda delle domande d'iscrizione (R-B6-1 del
 //        brief-db-accessi-area-clienti): stato e motivo tradotti dalle chiavi
-//        della vista, i gesti solo su una domanda in `RICHIESTA`, «Approva»
+//        della vista, i gesti spenti col motivo del DB (R-B6-2), «Approva»
 //        con l'esito dell'invito, «Rifiuta» col motivo.
-// Note: si monta la vista vera; sono finti le API, lo scaffolding della
-//       pagina, la conferma (accetta subito) e `ListaConfigurabile`, ridotta
-//       alle celle e al kebab delle righe.
+// Note: si monta la vista vera; sono finti le API (il registro delle azioni
+//       di riga compreso), lo scaffolding della pagina, la conferma (accetta
+//       subito) e `ListaConfigurabile`, ridotta alle celle e al kebab delle
+//       righe.
 //
 // Indice test:
 //   1) il filtro di partenza e' `RICHIESTA`
 //   2) stato e motivo dalle chiavi della vista; una chiave che manca mostra il
 //      codice, mai il percorso
-//   3) «Approva» e «Rifiuta» accesi solo in `RICHIESTA`, spenti in consultazione
+//   3) «Approva» e «Rifiuta» spenti col motivo della riga (l'altra azienda, la
+//      domanda chiusa), accesi senza; in consultazione non ci sono
 //   4) «Approva» con l'invito: la chiamata, l'esito dell'invito (BB
 //      `useEsitoInvito`, anche a email non partita), la coda riletta
 //   5) «Approva» che chiude rifiutata (veste revocata): un avviso, niente
@@ -42,6 +44,16 @@ vi.mock('../api/anagrafiche', () => ({
   getIscrizione: vi.fn().mockResolvedValue({ data: { data: null } }),
   approvaIscrizione: (...a) => approvaIscrizione(...a),
   rifiutaIscrizione: (...a) => rifiutaIscrizione(...a),
+}))
+// Il registro `config.azioni_riga` con le due righe di R-B6-2 (CSV 13 e 14).
+vi.mock('../../core/apiCore', async (originale) => ({
+  ...(await originale()),
+  lookupAzioniRiga: vi.fn().mockResolvedValue({ data: { data: { results: [
+    { codice_interno: 'APPROVA_ISCRIZIONE', colonna_motivo: 'approvazione_blocco_reason',
+      colonna_motivo_chiave: 'approvazione_blocco_reason_key' },
+    { codice_interno: 'RIFIUTA_ISCRIZIONE', colonna_motivo: 'rifiuto_blocco_reason',
+      colonna_motivo_chiave: 'rifiuto_blocco_reason_key' },
+  ] } } }),
 }))
 vi.mock('../../core/composables/useListaConfigurabilePage', async () => {
   const { ref: r } = await import('vue')
@@ -99,16 +111,32 @@ const MESSAGGI = {
   anagrafiche: { iscrizioni: {
     stato: { richiesta: 'Da decidere', confermata: 'Confermata' },
     motivo: { da_verificare: 'Il soggetto è da verificare' },
+    decisione_blocco: {
+      altra_azienda: 'La domanda è di un\'altra azienda',
+      non_in_richiesta: 'La domanda non aspetta più un operatore',
+    },
   } },
+}
+
+const BLOCCO = (reason) => {
+  const key = reason && `anagrafiche.iscrizioni.decisione_blocco.${reason.toLowerCase()}`
+  return {
+    approvazione_blocco_reason: reason, approvazione_blocco_reason_key: key,
+    rifiuto_blocco_reason: reason, rifiuto_blocco_reason_key: key,
+  }
 }
 
 const RIGHE = [
   { id: 1, stato: 'RICHIESTA', stato_key: 'anagrafiche.iscrizioni.stato.richiesta',
     motivo: 'DA_VERIFICARE', motivo_key: 'anagrafiche.iscrizioni.motivo.da_verificare',
-    ragione_sociale_completa: 'Rossi Mario' },
+    ragione_sociale_completa: 'Rossi Mario', ...BLOCCO(null) },
   { id: 2, stato: 'CONFERMATA', stato_key: 'anagrafiche.iscrizioni.stato.confermata',
     motivo: 'NUOVO_CODICE', motivo_key: 'anagrafiche.iscrizioni.motivo.nuovo_codice',
-    ragione_sociale_completa: 'Bianchi Anna' },
+    ragione_sociale_completa: 'Bianchi Anna', ...BLOCCO('NON_IN_RICHIESTA') },
+  // In RICHIESTA, ma di un'altra azienda del perimetro: la decide un suo operatore.
+  { id: 3, stato: 'RICHIESTA', stato_key: 'anagrafiche.iscrizioni.stato.richiesta',
+    motivo: 'DA_VERIFICARE', motivo_key: 'anagrafiche.iscrizioni.motivo.da_verificare',
+    ragione_sociale_completa: 'Verdi Luca', ...BLOCCO('ALTRA_AZIENDA') },
 ]
 
 async function montaCoda() {
@@ -157,17 +185,23 @@ describe('IscrizioniView — la coda delle domande', () => {
     expect(righe[1].find('.cella-motivo').text()).toBe('NUOVO_CODICE')
   })
 
-  it('3) i gesti solo in RICHIESTA, e mai in consultazione', async () => {
+  it('3) i gesti spenti col motivo del DB, e mai in consultazione', async () => {
     const { w } = await montaCoda()
     expect(azione(w, 1, 'approva').disabled).toBe(false)
     expect(azione(w, 1, 'rifiuta').disabled).toBe(false)
-    expect(azione(w, 2, 'approva').disabled).toBe(true)
+    expect(azione(w, 1, 'approva').tooltip).toBeUndefined()
+    expect(azione(w, 2, 'approva')).toMatchObject({
+      disabled: true, tooltip: 'La domanda non aspetta più un operatore' })
     expect(azione(w, 2, 'apri').disabled).toBeFalsy()
+    // La stessa RICHIESTA, di un'altra azienda: lo stato non basta, decide il DB.
+    expect(azione(w, 3, 'approva')).toMatchObject({
+      disabled: true, tooltip: 'La domanda è di un\'altra azienda' })
+    expect(azione(w, 3, 'rifiuta').disabled).toBe(true)
 
     readonly.value = true
     await flushPromises()
-    expect(azione(w, 1, 'approva').disabled).toBe(true)
-    expect(azione(w, 1, 'rifiuta').disabled).toBe(true)
+    expect(azione(w, 1, 'approva').visible).toBe(false)
+    expect(azione(w, 1, 'rifiuta').visible).toBe(false)
   })
 
   it('4) «Approva» con l\'invito: esito dell\'invito e coda riletta', async () => {

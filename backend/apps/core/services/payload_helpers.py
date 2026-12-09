@@ -1575,6 +1575,43 @@ def campi_nel_payload(
     return tuple(tradotti)
 
 
+# Scopo: ⭐ IL CAMPO DEL DB SUL CORPO, SENZA TRADURRE NIENT'ALTRO (2026-12-09,
+#        V-1 della /verifica di brief-db-accessi-area-clienti, ok Tid, strada
+#        (b)). Per le scritture che lasciano l'errore del DB NUDO al middleware
+#        (`ErrorTranslator._from_database_error`), che non sa tradurre i nomi:
+#        il guard del codice fiscale nomina `comune_id`, la colonna del
+#        soggetto, e il form accende `comune_nascita_id`.
+#        Solo un errore col codice di dominio e con un campo che la mappa
+#        rinomina diventa `ServiceError`, con gli stessi codice, frase,
+#        dettaglio, soluzione, ritentabile e bersagli che darebbe il
+#        middleware, e il campo sulla chiave del corpo. Ogni altro errore
+#        risale INTATTO.
+# ⛔ Non e' `translate_db_errors`: quello da' il `fallback_code` del dominio
+#    a un errore senza codice, e un deadlock o una serializzazione smettono
+#    di dirsi ritentabili (`E_DATABASE_RETRYABLE`). Qui non succede.
+# ⚠️ Niente riga nel diario: il codice di dominio l'ha gia' scritta il DB
+#    (`fn_log_and_raise_error`), come per la strada del middleware.
+@contextmanager
+def campi_db_sul_corpo(campi_payload: Mapping[str, str]) -> Iterator[None]:
+    try:
+        yield
+    except DatabaseError as exc:
+        diag = diagnostica_db(exc)
+        campi = diag.fields
+        if not diag.codice or not campi or not any(c in campi_payload for c in campi):
+            raise
+        ErrorManager.raise_error(
+            code=diag.codice,
+            message=diag.messaggio or diag.testo,
+            detail=diag.detail,
+            hint=diag.hint,
+            retryable=diag.retryable,
+            fields=campi_nel_payload(campi, campi_payload),
+            targets=diag.bersagli or None,
+            cause=exc,
+        )
+
+
 # Scopo: Traduce IntegrityError DB in ServiceError con codice parlante
 #        del dominio. Le mappe associano frammento di vincolo DB (UNIQUE
 #        UNIQUE, FK o CHECK) a una coppia (error_code, message). Il match e' case-insensitive

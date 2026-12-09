@@ -16,6 +16,8 @@ Indice test eseguiti:
 5) test_conferma_diversa_rifiutata
 6) test_validatori_django_col_codice_del_flusso
 7) test_nuova_password_valida_passa
+8) test_campo_dichiarato_nei_tre_rifiuti
+9) test_senza_campo_nessun_campo
 """
 
 from unittest import TestCase
@@ -79,3 +81,22 @@ class ValidaNuovaPasswordTests(TestCase):
         user = MagicMock()
         valida_nuova_password(" Nuova-2026!x ", " Nuova-2026!x ", user=user, code="E_X")
         mock_validate.assert_called_once_with(" Nuova-2026!x ", user=user)
+
+    # Scopo: Col `campo` i tre rifiuti nominano il campo del form (R-A-3 del
+    #        brief-db-accessi-area-clienti: la conferma dell'iscrizione lo
+    #        chiede su `password`), cosi' `ErrorTranslator` lo mette in `fields`.
+    @patch(_VALIDATE, side_effect=DjangoValidationError(["Troppo corta."]))
+    def test_campo_dichiarato_nei_tre_rifiuti(self, _validate):
+        casi = (("", ""), ("Nuova-2026!x", "Nuova-2026!y"), ("abc", "abc"))
+        for nuova, conferma in casi:
+            with self.subTest(nuova=nuova, conferma=conferma), self.assertRaises(ServiceError) as ctx:
+                valida_nuova_password(nuova, conferma, user=None, code="E_X", campo="password")
+            self.assertEqual(ctx.exception.context, {"field": "password"})
+
+    # Scopo: Senza `campo` (reset, attivazione, cambio password) nessun campo,
+    #        come prima.
+    @patch(_VALIDATE)
+    def test_senza_campo_nessun_campo(self, _validate):
+        with self.assertRaises(ServiceError) as ctx:
+            valida_nuova_password("", "", user=MagicMock(), code="E_X")
+        self.assertNotIn("field", ctx.exception.context)

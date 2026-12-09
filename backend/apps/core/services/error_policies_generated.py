@@ -12,7 +12,7 @@
 #        Per cambiare la classe di un codice si cambia il CATALOGO
 #        (`db/changelog/migrations_v2/80_data/sql/config/codici_errore.csv`) e si
 #        rigenera. Il commento sopra ogni voce e' la sua `note` a catalogo.
-# Note: ⚠️ Le voci sono 1366, di cui 140 RITIRATE. Un codice
+# Note: ⚠️ Le voci sono 1373, di cui 140 RITIRATE. Un codice
 #        ritirato resta qui e continua a risolvere, ed e' voluto: il diario
 #        (`dbops.error_log`) contiene le sue righe e devono restare leggibili.
 #        `obsoleto_dal` non e' `attivo = false`.
@@ -308,6 +308,18 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_CATEGORIA_LISTINO_UTILITY_DIVERSA": "DATO_ERRATO",
     # pagamenti.trgfn_vendite_contabili_guard_ente_centro: la testata porta un compensazione_id ma il suo centro di riscossione non ha is_compensazione. Dal 2026-08-21 (passo P-1 dello stesso lotto) il centro di compensazione e' garantito unico da un indice unico PARZIALE: prima l'unicita' era dichiarata e non esisteva, perche' il where: era stato scritto su un addUniqueConstraint che quell'attributo non ha.
     "E_CENTRO_NON_ABILITATO_COMPENSAZIONE": "DATO_ERRATO",
+    # script.fn_codice_fiscale_calcolato: il cognome non ha lettere (vuoto, o solo segni e cifre), e i tre caratteri del cognome non si compongono. Contesto con `campo` = cognome. Frase chiusa. Brief: brief-db-accessi-area-clienti §5.15.17 (8-bis).
+    "E_CF_CALCOLO_COGNOME_MANCANTE": "DATO_ERRATO",
+    # script.fn_codice_fiscale_calcolato: il comune di nascita manca, o l'id non e' di un comune a catalogo. Contesto con `campo` = comune_id. Frase chiusa. Brief: brief-db-accessi-area-clienti §5.15.17 (8-bis).
+    "E_CF_CALCOLO_COMUNE_MANCANTE": "DATO_ERRATO",
+    # script.fn_codice_fiscale_calcolato: la data di nascita manca. Contesto con `campo` = data_nascita. Frase chiusa. Brief: brief-db-accessi-area-clienti §5.15.17 (8-bis).
+    "E_CF_CALCOLO_DATA_NASCITA_MANCANTE": "DATO_ERRATO",
+    # script.fn_codice_fiscale_calcolato: il comune di nascita c'e', ma il catalogo non sa il suo codice per il codice fiscale (script.fn_codice_fiscale_luogo: il codice catastale del comune, o dello stato se e' estero, in extra_country). Non e' un dato sbagliato della persona: manca nel catalogo dei comuni o degli stati. Contesto con `campo` = comune_id; il nome del comune nella frase. Brief: brief-db-accessi-area-clienti §5.15.17 (8-bis).
+    "E_CF_CALCOLO_LUOGO_SENZA_CODICE": "NON_DISPONIBILE",
+    # script.fn_codice_fiscale_calcolato: il nome non ha lettere, e i tre caratteri del nome non si compongono. Contesto con `campo` = nome. Frase chiusa. Brief: brief-db-accessi-area-clienti §5.15.17 (8-bis).
+    "E_CF_CALCOLO_NOME_MANCANTE": "DATO_ERRATO",
+    # script.fn_codice_fiscale_calcolato: il sesso non e' M ne' F (NULL o X). Il giorno di nascita nel codice cambia col sesso (+40 per F): un sesso non dichiarato sarebbe un M inventato. Contesto con `campo` = sesso. Frase chiusa. Brief: brief-db-accessi-area-clienti §5.15.17 (8-bis).
+    "E_CF_CALCOLO_SESSO_NON_VALIDO": "DATO_ERRATO",
     # script.fn_check_codice_fiscale_coerente, sollevato da anagrafiche.trgfn_soggetti_guard_cf_coerente (e dal verbo dell'iscrizione): i tre caratteri del cognome nel codice fiscale italiano (script.fn_codice_fiscale_cognome) non sono quelli del codice. DATO_ERRATO: lo compila una persona nel form, campo nel contesto. Il SUPER_ADMIN scrive un codice incoerente (Q-CF-3). I VALORI: il codice fiscale, il cognome. Brief: brief-db-accessi-area-clienti §5.15 (L1).
     "E_CF_INCOERENTE_COGNOME": "DATO_ERRATO",
     # script.fn_check_codice_fiscale_coerente, sollevato da anagrafiche.trgfn_soggetti_guard_cf_coerente (e dal verbo dell'iscrizione): anno, mese o giorno (letto a meno di 40, omocodia sciolta) non sono quelli della data di nascita (script.fn_codice_fiscale_data). DATO_ERRATO: lo compila una persona nel form, campo nel contesto. Il SUPER_ADMIN scrive un codice incoerente (Q-CF-3). I VALORI: il codice fiscale, la data in GG/MM/AAAA. Brief: brief-db-accessi-area-clienti §5.15 (L1).
@@ -1144,7 +1156,7 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_INVALID_SNAPSHOT": "TECNICO",
     "E_INVITO_OPERATORE": "DATO_ERRATO",
     "E_INVITO_PORTALE": "DATO_ERRATO",
-    # anagrafiche.fn_approva_iscrizione, anagrafiche.fn_rifiuta_iscrizione: la domanda e' di un'azienda diversa da quella di chi agisce (script.fn_get_ba_nuovo_emittente_sr_id, la stessa che riceve il conto nuovo). L'operatore ha la sua azienda; il SUPER_ADMIN deve lavorare sull'azienda della domanda. Si dice prima di scrivere: il conto non nasce sotto l'azienda sbagliata. Frase chiusa; domanda e azienda nel contesto. Brief: brief-db-accessi-area-clienti §5.15.14 (lotto L8).
+    # anagrafiche.fn_check_decisione_iscrizione (reason ALTRA_AZIENDA), sollevato da anagrafiche.fn_approva_iscrizione e anagrafiche.fn_rifiuta_iscrizione; la coda lo legge da anagrafiche.vw_iscrizioni_azioni: la domanda e' di un'azienda diversa da quella di chi agisce (script.fn_get_ba_nuovo_emittente_sr_id, la stessa che riceve il conto nuovo). L'operatore ha la sua azienda; il SUPER_ADMIN deve lavorare sull'azienda della domanda. Si dice prima di scrivere: il conto non nasce sotto l'azienda sbagliata. Frase chiusa; domanda e azienda nel contesto. Brief: brief-db-accessi-area-clienti §5.15.14 (lotto L8), §5.15.18 (R-B6-2).
     "E_ISCRIZIONE_ALTRA_AZIENDA": "NON_PERMESSO",
     # anagrafiche.fn_registra_iscrizione: l'azienda della porta non tiene aperta all'iscrizione nessuna utility (anagrafiche.fn_utility_aperte_iscrizione non rende righe). Stessa famiglia di E_SHOP_NON_DISPONIBILE: la funzione c'e', su questa porta non e' servita. Frase chiusa: si rivolge a chi si iscrive. Porta nel contesto. Brief: brief-db-accessi-area-clienti §5.15.14 (lotto L8).
     "E_ISCRIZIONE_CHIUSA": "NON_DISPONIBILE",
@@ -1152,12 +1164,14 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_ISCRIZIONE_FRENATA": "NON_PERMESSO",
     # anagrafiche.fn_rifiuta_iscrizione: il rifiuto di una domanda vuole il motivo (vuoto o soli spazi). Contesto con `campo` = motivo. Frase chiusa. Brief: brief-db-accessi-area-clienti §5.15.14 (lotto L8).
     "E_ISCRIZIONE_MOTIVO_OBBLIGATORIO": "DATO_ERRATO",
-    # anagrafiche.fn_approva_iscrizione (dalla madre anagrafiche.fn_applica_conferma_iscrizione, sotto il lucchetto della riga), anagrafiche.fn_rifiuta_iscrizione: la domanda non e' in RICHIESTA. Si approva o si rifiuta solo una domanda che aspetta l'operatore: una in attesa della conferma dell'email, o gia' chiusa (anche da un altro operatore nel frattempo), no. Frase chiusa; lo stato nel contesto. Brief: brief-db-accessi-area-clienti §5.15.14 (lotto L8).
+    # anagrafiche.fn_check_decisione_iscrizione (reason NON_IN_RICHIESTA), sollevato da anagrafiche.fn_rifiuta_iscrizione dopo il suo lucchetto e da anagrafiche.fn_approva_iscrizione in anticipo; per l'approvazione il cancello e' la madre anagrafiche.fn_applica_conferma_iscrizione, sotto il lucchetto della riga. La coda lo legge da anagrafiche.vw_iscrizioni_azioni: la domanda non e' in RICHIESTA. Si approva o si rifiuta solo una domanda che aspetta l'operatore: una in attesa della conferma dell'email, o gia' chiusa (anche da un altro operatore nel frattempo), no. Frase chiusa; lo stato nel contesto. Brief: brief-db-accessi-area-clienti §5.15.14 (lotto L8), §5.15.18 (R-B6-2).
     "E_ISCRIZIONE_NON_IN_RICHIESTA": "CONFLITTO_STATO",
     # anagrafiche.fn_approva_iscrizione, anagrafiche.fn_rifiuta_iscrizione: la domanda d'iscrizione indicata non c'e' (cancellata dal giro CLEANUP, o un id sbagliato). Nel VARIADIC l'id. Brief: brief-db-accessi-area-clienti §5.15.14 (lotto L8).
     "E_ISCRIZIONE_NON_TROVATA": "NON_TROVATO",
     # anagrafiche.fn_applica_conferma_iscrizione (dalla conferma col token, anagrafiche.fn_conferma_iscrizione): la conferma creerebbe la credenziale dell'email, e la password non c'e'. La pagina lo sa prima da anagrafiche.fn_iscrizione_del_token. Il rifiuto annulla anche il consumo del token: il link resta buono. Contesto con `campo` = password. Gemello di Q-CR-8 per il primo amministratore. Brief: brief-db-accessi-area-clienti §5.15.14 (lotto L8).
     "E_ISCRIZIONE_PASSWORD_MANCANTE": "DATO_ERRATO",
+    # Sollevato dal backend (la conferma dell'iscrizione dalla pagina del link), nessuna funzione DB: la password scelta non va, cioe' e' vuota, non coincide con la conferma, oppure le regole delle password la rifiutano. Il DB non vede mai la password in chiaro, quindi i tre casi li giudica il backend, prima di chiamare anagrafiche.fn_conferma_iscrizione: il token non si consuma e il link resta buono. Contesto con `campo` = password. Frase chiusa. Accanto a E_ISCRIZIONE_PASSWORD_MANCANTE, che resta il cancello del DB (la password non e' arrivata alla conferma). Brief: brief-db-accessi-area-clienti §5.15.16 (R-A-3).
+    "E_ISCRIZIONE_PASSWORD_NON_VALIDA": "DATO_ERRATO",
     # anagrafiche.fn_registra_iscrizione: l'azienda della porta tiene aperte all'iscrizione piu' utility e la domanda non ne sceglie una. Con una sola utility aperta la sceglie il verbo. Contesto con `campo` = utility_id, la porta e quante sono aperte. Frase chiusa. Brief: brief-db-accessi-area-clienti §5.15.14 (lotto L8).
     "E_ISCRIZIONE_UTILITY_DA_SCEGLIERE": "DATO_ERRATO",
     # anagrafiche.fn_registra_iscrizione: l'utility scelta non e' fra quelle che l'azienda della porta tiene aperte all'iscrizione. Contesto con `campo` = utility_id, l'utility e la porta. Frase chiusa. Brief: brief-db-accessi-area-clienti §5.15.14 (lotto L8).

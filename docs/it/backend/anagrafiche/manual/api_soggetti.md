@@ -113,6 +113,7 @@ i tipi indirizzo obbligatori non compilati, secondo la matrice indirizzi del tip
 | `partita_iva` | string | No | Partita IVA — anche per la ditta individuale (PF), dove la pretende il DB |
 | `stato_iso2` | string | No | Codice ISO2 dello stato dell'identificativo fiscale. Assente o `null` = lo stato proposto dal DB (parametro `STATO_PROPOSTO_ISO2`); il form lo preseleziona a video dal lookup degli stati (`proposto`) |
 | `data_nascita` | string (ISO) | No | Data di nascita (PF), formato `YYYY-MM-DD` |
+| `comune_nascita_id` | int | No | Comune di nascita (PF); per chi è nato all'estero, il comune dello stato. Nella tabella è `comune_id`: un rifiuto del DB sul luogo torna su questa chiave (vedi «Regole trasversali») |
 | `sesso` | string | Secondo il tipo | `M`, `F` o `X` («serve, ma non si puo' stabilire»); vuoto = non indicato. **Nessun default**: quando serve lo dice `sesso_policy` del tipo (vedi sotto) |
 | `auto_clone` | bool | No | Clona indirizzo per tipi obbligatori mancanti (default: `true`) |
 | `contatto` | object | Si | Contatto principale (vedi sotto) |
@@ -1268,8 +1269,13 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" \
 
 ## 11. Generazione codice fiscale
 
-Genera il codice fiscale italiano a partire dai dati anagrafici della persona fisica.
-Tutti i campi sono obbligatori.
+Il codice fiscale proposto dai dati della persona fisica («Genera CF»). Lo calcola il database,
+`script.fn_codice_fiscale_calcolato` (8-bis di brief-db-accessi-area-clienti §5.15.17, dal 2026-12-09): le stesse
+quattro parti e lo stesso carattere di controllo con cui `fn_check_codice_fiscale_coerente` confronta il codice
+coi dati, quindi il codice proposto è sempre coerente coi dati da cui nasce. Chi è nato all'estero riceve il
+codice dello stato (`Z…`). Il backend trasporta: forma dei campi qui, regole al DB. Rende il codice **base**:
+la variante omocodica la assegna l'Agenzia delle entrate e si scrive a mano, il duplicato lo dice la
+validazione (§10).
 
 | | |
 |---|---|
@@ -1278,20 +1284,36 @@ Tutti i campi sono obbligatori.
 
 ### Body (JSON)
 
-| Campo | Tipo | Obbligatorio | Descrizione |
-|---|---|---|---|
-| `cognome` | string | Si | Cognome |
-| `nome` | string | Si | Nome |
-| `data_nascita` | string (ISO) | Si | Data di nascita, formato `YYYY-MM-DD` |
-| `sesso` | string | Si | `M` o `F`. Con `X` il calcolo e' rifiutato (`E_ANAG_VALIDAZIONE`, campo `sesso`): il codice fiscale codifica solo M e F |
-| `comune_nascita_id` | int | Si | ID del comune di nascita (per ricavare il codice catastale) |
+| Campo | Tipo | Descrizione |
+|---|---|---|
+| `cognome` | string | Cognome, con almeno una lettera |
+| `nome` | string | Nome, con almeno una lettera |
+| `data_nascita` | string (ISO) | Data di nascita, `YYYY-MM-DD` (una data che non si legge: 400 `E_ANAG_VALIDAZIONE`) |
+| `sesso` | string | `M` o `F` (spazi e minuscole ammessi). Con `X` il giorno non si sa scrivere: rifiutato |
+| `comune_nascita_id` | int | Il comune di nascita; per chi è nato all'estero, il comune dello stato |
+
+Un valore della forma sbagliata (non una stringa, una data che non si legge, un id non intero) è un 400
+`E_ANAG_VALIDAZIONE` del backend, col campo. Un dato che manca o non va lo rifiuta la funzione, nell'ordine, col
+**campo** del corpo:
+
+| Codice | HTTP | Campo |
+|---|---|---|
+| `E_CF_CALCOLO_COGNOME_MANCANTE` | 400 | `cognome` |
+| `E_CF_CALCOLO_NOME_MANCANTE` | 400 | `nome` |
+| `E_CF_CALCOLO_SESSO_NON_VALIDO` | 400 | `sesso` |
+| `E_CF_CALCOLO_DATA_NASCITA_MANCANTE` | 400 | `data_nascita` |
+| `E_CF_CALCOLO_COMUNE_MANCANTE` | 400 | `comune_nascita_id` (assente, o non è un comune del catalogo) |
+| `E_CF_CALCOLO_LUOGO_SENZA_CODICE` | 501 (classe `NON_DISPONIBILE`) | `comune_nascita_id`: il catalogo non sa il codice del comune, e il codice si scrive a mano |
+
+⚠️ Il DB nomina il luogo `comune_id`, la colonna del soggetto; il BE lo porta sulla chiave del corpo e del form,
+`comune_nascita_id` (`translate_db_errors`, `campi_payload` = `CAMPI_PAYLOAD_SOGGETTO`).
 
 ### Risposta (200)
 
 ```json
 {
   "data": {
-    "codice_fiscale": "RSSMRA80A01H501Z"
+    "codice_fiscale": "RSSMRA80A01H501U"
   }
 }
 ```
@@ -1563,6 +1585,7 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" \
 - **Autenticazione**: tutti gli endpoint richiedono `Authorization: Bearer <token>`.
 - **Envelope**: tutte le risposte sono racchiuse in `{"data": ..., "meta": {...}}`.
 - **Errori**: in caso di errore viene restituito `{"error": {"code": "...", "message": "..."}}` con HTTP status appropriato (400, 404, 409, 500).
+- **Il luogo di nascita nell'errore** (dal 2026-12-09): i guard del soggetto (il codice fiscale coerente, `E_CF_INCOERENTE_LUOGO_NASCITA`) nominano la colonna `comune_id`; creazione (§2) e aggiornamento (§4) la riportano in `error.fields` come `comune_nascita_id`, la chiave del corpo e del form (BB `campi_db_sul_corpo`). Gli altri errori del DB arrivano come prima.
 - **UUID**: l'identificativo `soggetto_id` e' di tipo UUID (stringa).
 - **Ownership**: le operazioni su contatti e indirizzi verificano che la risorsa appartenga al soggetto indicato nel path.
 - **Idempotenza**: l'assegnazione ruolo e' idempotente; la creazione soggetto con CF/PIVA duplicata restituisce errore.

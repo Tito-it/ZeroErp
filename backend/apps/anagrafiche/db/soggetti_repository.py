@@ -165,6 +165,10 @@ SOGGETTO_UPDATE_COLS: frozenset[str] = frozenset({
 })
 # Alias frontend → colonna DB accettati da `update_soggetto`.
 SOGGETTO_UPDATE_ALIAS: dict[str, str] = {"comune_nascita_id": "comune_id"}
+# Il contrario, per gli errori: la colonna che il DB nomina, sulla chiave del
+# corpo e del form (`campi_payload` di `translate_db_errors` e
+# `campi_db_sul_corpo`). Il guard del codice fiscale nomina `comune_id`.
+CAMPI_PAYLOAD_SOGGETTO: dict[str, str] = {col: chiave for chiave, col in SOGGETTO_UPDATE_ALIAS.items()}
 # La riga di un contatto nella lista del RUOLO (alias `c` = contatti, `tc` =
 # tipi_contatti): `utility_codice` e' la utility dell'istanza del contatto, dai
 # dati precontrattuali o dal billing account.
@@ -313,17 +317,26 @@ class SoggettiRepository:
                 r["ruoli"] = []
         return results, total_count
 
-    # Scopo: Recupera il codice catastale (Belfiore) di un comune da extra_country.
-    def get_codice_catastale(self, comune_id: int) -> str | None:
+    # Scopo: Il codice fiscale proposto dai dati della persona, dalla sede unica
+    #        dell'algoritmo (`script.fn_codice_fiscale_calcolato`, 8-bis del
+    #        brief-db-accessi-area-clienti §5.15.17): le quattro parti e il
+    #        carattere di controllo. Un dato che manca o non va e' un rifiuto
+    #        `E_CF_CALCOLO_*` col campo (le colonne del soggetto: `comune_id`
+    #        per il luogo); il chiamante lo porta sulle chiavi del corpo.
+    # ⚠️ Rende il codice BASE: l'omocodia la assegna l'Agenzia delle entrate, e
+    #    il duplicato lo dice il referto e, al salvataggio, il vincolo.
+    def codice_fiscale_calcolato(
+        self, *, cognome: str | None, nome: str | None, data_nascita: date | None,
+        sesso: str | None, comune_id: int | None,
+    ) -> str:
         sql = """
-            SELECT extra_country->>'codice_catastale'
-              FROM config.comuni
-             WHERE id = %s
+            SELECT script.fn_codice_fiscale_calcolato(
+                p_cognome := %s, p_nome := %s, p_data_nascita := %s,
+                p_sesso := %s, p_comune_id := %s)
         """
         with connection.cursor() as cursor:
-            cursor.execute(sql, [comune_id])
-            row = cursor.fetchone()
-            return str(row[0]) if row and row[0] else None
+            cursor.execute(sql, [cognome, nome, data_nascita, sesso, comune_id])
+            return str(fetchone_scalar(cursor))
 
     # Scopo: I motivi per cui un codice fiscale non corrisponde ai dati della
     #        persona, dalla sede unica della regola
