@@ -245,6 +245,7 @@ search:
 - [fn_lotto_da_emit_batch](manual/fn_lotto_da_emit_batch.md) — (latest review 12-09-2026)
 - [fn_lotto_natura_dal_segno](manual/fn_lotto_natura_dal_segno.md)
 - [fn_lotto_proietta_stato_step](manual/fn_lotto_proietta_stato_step.md)
+- [fn_note_da_stampare](manual/fn_note_da_stampare.md)
 - [fn_numera_fattura_opz_emessa](manual/fn_numera_fattura_opz_emessa.md) — (latest review 09-02-2026) La funzione **`vendite.fn_numera_fattura_opz_emessa()`** assegna il numero fattura in modo **idempotente** e, opzionalmente, imposta lo stato documento **EMESSA** usando `codice_interno`.
 - [fn_numero_documento_fattura](manual/fn_numero_documento_fattura.md) — **È la sede unica che dice come si scrive il numero di una fattura.**
 - [fn_offerta_eccezione_componenti_init](manual/fn_offerta_eccezione_componenti_init.md)

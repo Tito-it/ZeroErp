@@ -42,6 +42,7 @@
 > * [Messaggi di errore e log](/guide/Messaggi-di-Errore-e-Generazione-Log)
 > * [Termini di pagamento](/guide/termini-di-pagamento) — il piano rate della fattura
 > * [Cruscotti fatturazione](/guide/cruscotti-fatturazione) — le stesse operazioni viste dall'operatore
+> * [Le righe del documento](/guide/righe-del-documento) — descrizione e note di riga dal documento alla fattura
 > * [Numerazione dei documenti e codici](/guide/numerazione-documenti-e-codici) — **il motore dei registri**: la numerazione fiscale non è un meccanismo della fattura, è quello condiviso con ordini, DDT, resi e commesse
 > * [Il risolutore IVA di riga](/guide/iva-risolutore-di-riga) — **la sede unica** che decide il codice IVA di una riga, e dove il plafond di un titolo si consuma davvero
 
@@ -805,7 +806,9 @@ riga le note dell'attività (`vendite.note_attivita_fatturabili`), col loro flag
 stampa e la loro posizione; una nota che la riga ha già, stessa posizione e stesso
 testo, non si ripete. La pipeline non le scrive, e a mano non si scrivono in nessuno
 stato (`E_FATTURA_NOTA_RIGA_SOLO_DALLA_GENERAZIONE`): una nota sulla fattura scritta
-a mano è una nota di testata.
+a mano è una nota di testata. ⚠️ Una nota di testata scritta a mano su una fattura in bozza
+si perde se il lotto si rigenera: la fattura si ricrea, e la nota con lei. Va scritta dopo
+l'ultima rigenerazione ([Le righe del documento](/guide/righe-del-documento), §6).
 
 Le note dell'attività le scrive l'**emissione dalla commessa**: sono le note di riga
 della riga di documento che l'attività è, copiate al momento dell'emissione (il pezzo di

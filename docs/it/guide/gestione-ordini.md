@@ -1,6 +1,6 @@
 # Guida — Gestione Ordini di vendita
 
-> **Ultimo aggiornamento**: 29 novembre 2026
+> **Ultimo aggiornamento**: 9 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, operatori commerciali, sviluppatori
 > backend/frontend, DBA.
@@ -45,6 +45,7 @@
 > * [Fatturazione end-to-end](/guide/fatturazione) — il push a commessa avvia la pipeline di fatturazione
 > * [Numerazione dei documenti e codici](/guide/numerazione-documenti-e-codici) — **il motore che assegna il numero**: è lo stesso di DDT, fatture, resi e commesse
 > * [Il risolutore IVA di riga](/guide/iva-risolutore-di-riga) — **la sede unica** che decide il codice IVA di una riga
+> * [Le righe del documento](/guide/righe-del-documento) — il posto, la descrizione e le note della riga, e che cosa passa al documento successivo
 > * [Documenti e stampe](/guide/documenti-e-stampe) — generazione del PDF di conferma d'ordine
 > * [Gestione Listini e Pricing v5](/guide/gestione-listini) — risoluzione dei prezzi
 
@@ -247,7 +248,9 @@ inserisce a mano. La composizione (quali componenti, in quali proporzioni) è
 ### 3.4 Note `note_ordini`
 
 L'ordine supporta le **note partizionate** (di testata o di singola riga), con lo
-stesso comportamento di preventivi, offerte e contratti.
+stesso comportamento di preventivi, offerte e contratti. Il posto delle righe, la descrizione, le
+note che si stampano e quelle che passano dal preventivo all'ordine e dall'ordine alla bolla sono in
+[Le righe del documento](/guide/righe-del-documento).
 
 > `ordini_indirizzi` alimenta la sezione indirizzi del documento, e
 > `ordini_righe_fulfillment` registra l'**evasione** dell'ordine in uno o più

@@ -16,7 +16,7 @@
 --   2) ⭐ pin di D1: la vista e' la PROIEZIONE della funzione — nomina
 --      fn_resi_da_accreditare e nessuna tabella, nessuna partita
 --   3) ⭐ pin dei tipi: 27 colonne coi CINQUE typmod dei varchar (reso_numero 32,
---      ba_codice 30, descrizione 255, motivo 255, ddt_numero 20) — un SELECT *
+--      ba_codice 30, descrizione 200, motivo 255, ddt_numero 20) — un SELECT *
 --      dalla funzione li perderebbe — e security_invoker=on
 --   4) ⭐ LE SORELLE: partita da 10 fatturata 6, DUE resi a credito sulla stessa
 --      riga (A 4, poi B 3): capienza 3 → A prende 3 e B resta fuori. Chiesta
@@ -88,7 +88,7 @@ SELECT is(
   || '|' || COALESCE((SELECT o.option_value FROM pg_options_to_table(
                         (SELECT c.reloptions FROM pg_class c WHERE c.oid = 'vendite.vw_resi_da_accreditare'::regclass)) o
                        WHERE o.option_name = 'security_invoker'), 'off'),
-  '27|reso_numero=character varying(32),ba_codice=character varying(30),descrizione=character varying(255),motivo=character varying(255),ddt_numero=character varying(20)|on',
+  '27|reso_numero=character varying(32),ba_codice=character varying(30),descrizione=character varying(200),motivo=character varying(255),ddt_numero=character varying(20)|on',
   '3) la vista ha 27 colonne, i cinque varchar tengono il typmod, security_invoker=on');
 
 -- ============================================================

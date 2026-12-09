@@ -17,7 +17,7 @@ Qui resta solo ciò che serve per chiudere.
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | sessione DB, poi Tid | **R-F-2 e R-F-1**: il nucleo INVOKER è scritto e provato (`20261208-51` il nucleo e la porta, `-52` la vista). `/verifica-db` ✅ 2026-12-09 (`-51`, `-52`, i due pgTAP, le pagine: nessun difetto; `-18`, già committato, fuori dal suo perimetro). ✅ 2026-12-09 apply, pgTAP verdi, doc auto-generata, commit. Resta l'`EXPLAIN` come app | §5.15.16, «Il nucleo INVOKER, la costruzione» | — |
-| 2 | team BE/FE, poi sessione DB, poi team BE/FE | R-F-2 a video: ✅ 2026-12-09 il secondo motivo, la chiave, i segni, i totali (Q-RF-3), le tre guide e il manuale API, verificati e committati. Resta il bersaglio del soggetto: prima **R-F-3** (sessione DB, la riga `SOGGETTO` in `config.tipi_entita`, Q-RF-2), poi la destinazione nel FE | §5.15.16, «R-F-2 a video, il BE/FE» | R-F-3 per il bersaglio |
+| 2 | team BE/FE, poi sessione DB, poi team BE/FE | R-F-2 a video: ✅ 2026-12-09 il secondo motivo, la chiave, i segni, i totali (Q-RF-3), le tre guide e il manuale API, verificati e committati. Resta il bersaglio del soggetto: prima **R-F-3** (sessione DB, la riga `SOGGETTO` in `config.tipi_entita`, Q-RF-2), poi la destinazione nel FE | §5.15.16, «R-F-2 a video, il BE/FE» | R-F-3 per il bersaglio; R-F-3 aspetta Q-RF3-1 (la colonna `tabella`) |
 | 3 | sessione DB | **R-A-1** (il template `ISCRIZIONE_CONFERMA`; la variabile `scadenza`, Q-RA1-1 al BE), **R-A-2** (la natura giudicata alla domanda; prima Q-A2-a), **R-A-3** (il codice della password, solo catalogo), **R-A-4** (prima la riproduzione in un pgTAP, coi due casi della seconda analisi critica: la diagnosi «`fn_registra_iscrizione` lascia i vincoli IMMEDIATE» è smentita dalla prova minima) | §5.15.16, «Le richieste al team DB nate da A», «L'analisi critica di ciò che resta» e «La seconda analisi critica» | Q-A2-a per R-A-2 |
 | 4 | team BE/FE | La parte A (le pagine anonime dell'iscrizione): ✅ committata in `3b15ecd74`; resta la prova a mano dalla porta vera (la pagina, l'email, il link, la conferma) | §5.15.16, A e «L'analisi BE/FE di A1-A5» | 3 (R-A-1, per l'email) |
 | 5 | sessione DB, poi team BE/FE | **R-B6-2**: la regola «questa domanda la può decidere chi agisce» (livello, azienda di lavoro, stato; primo motivo) in una check; i verbi le chiedono livello e azienda, lo stato resta sotto il lucchetto della madre (Q-B6-2-a ✅ (a)); il BE ne compone `can_decidere_*` nella coda e nel dettaglio | §5.15.18 | — |
@@ -619,6 +619,19 @@ Scritti e provati sullo scratch; aspettano `/verifica-db`, poi l'apply.
   chiave `config.tipi_entita.soggetto` nei due locales la aggiunge il FE nello stesso giro della destinazione.
   Da verificare dalla sessione DB: chi legge il catalogo (il giornale, `dbops.vw_bersagli_non_dichiarati`, il lookup
   `lookupTipiEntita`) e se un tipo senza risoluzione dell'emittente ci entra senza altro.
+  - **La lettura della sessione DB** (`/arrivi-be`, 2026-12-09, prima dello sviluppo). Completa una decisione, non
+    la revoca: `brief-db-bersaglio-errore` (T-1c, archiviato) scelse «aggiungere un tipo è un seed», uno alla volta,
+    e nominava `SOGGETTO`; `brief-db-spegnimento-del-soggetto` lasciò `E_SOGGETTO_NO_CONTATTI` senza bersaglio
+    perché la riga mancava. `key_selector` `id` è giusto (`anagrafiche.soggetti.id` è l'uuid). Il modo vuoto è
+    «non giornalabile» per `vendite.trgfn_event_log_deriva_scope` e `chk_tipi_entita_modo` lo ammette. Guide:
+    `sorgente-polimorfa` coerente (la chiave di `tipi_entita` è quella con cui si apre a video);
+    `catalogo/_note-partizioni` coerente (la FK delle note accetta il codice, il routing rifiuta un soggetto senza
+    partizione: voluto, e nessuna nota sul soggetto è prevista).
+  - **Q-RF3-1** (a Tid): la richiesta tace la colonna `tabella`. Il COMMENT della tabella la vuole quando il tipo
+    ha una tabella sola (come `ARTICOLO`, `FLUSSO`); **proposta:** `anagrafiche.soggetti`, provata con
+    `chk_tipi_entita_tabella_forma`, `uq_tipi_entita_tabella` e `chk_tipi_entita_tabella_non_sorgente`.
+  - Fuori perimetro, residuo: con la riga, `E_SOGGETTO_NO_CONTATTI` ed `E_FORNITORE_NON_ATTIVO` potrebbero avere un
+    bersaglio; il bersaglio resta opt-in per codice (T-5b), la riga da sola non ne accende nessuno.
 - **Test**: `test_dashboard_competenza_service` 24-novies-ter (il mapping del soggetto) e il 24-novies-bis con il
   campo nuovo; `tests/db/test_riepilogo_esclude_trattenuti` 2, sul DB vero (il cliente reso da verificare accende il
   motivo e resta nei totali; il mutante col filtro sul motivo è rosso). 82 verdi. Il cruscotto non ha uno spec FE:

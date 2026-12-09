@@ -13,9 +13,9 @@
 --   V-C-1 (Tid, 2026-12-09): il pezzo di un kit non e' la riga del kit
 --   (vendite.fn_riga_documento_dell_attivita, 20261208-53 … -56).
 --
--- Elenco test (plan 18):
+-- Elenco test (plan 19):
 --   1) ⭐ PRESIDIO: il building block e' SECURITY INVOKER, VOLATILE, e lo
---      chiamano ESATTAMENTE le sette strade delle note di riga
+--      chiamano ESATTAMENTE le otto strade delle note di riga
 --   2) elenchi di lunghezza diversa: E_DBOPS_CHIAMATA_NON_VALIDA
 --   3) ⭐ preventivo -> ordine: le note di riga sulla riga d'ordine, con
 --      posizione, ordine e flag di stampa
@@ -26,6 +26,9 @@
 --   8) ⭐ ordine -> bolla: le note di riga, e la posizione dal database
 --   9) reso -> bolla di riconsegna: le note di riga
 --  10) offerta -> ordine: le note dell'eccezione sulla riga che ne nasce
+--  10-bis) ⭐ revisione dell'offerta: le note di riga dell'eccezione sull'eccezione
+--      della revisione nuova, e la nota di testata resta della rev N
+--      (20261208-60)
 --  11) ⭐ la riga di commessa prende la descrizione della riga di documento
 --      da cui nasce; senza documento, quella dell'articolo
 --  11-bis) ⭐ il pezzo di un kit (cita la riga del kit, con l'articolo del
@@ -54,7 +57,7 @@ BEGIN;
 -- ⚠️ Vincoli DIFFERITI: senza questa riga il test smetterebbe di verificarli.
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(18);
+SELECT plan(19);
 
 -- Il contesto applicativo: il test gira come l'applicazione (RLS attiva).
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
@@ -100,10 +103,10 @@ SELECT is(
                    AND c.oid <> p.oid)
        FROM pg_catalog.pg_proc p
       WHERE p.oid = 'script.fn_note_righe_copia(regclass, text, bigint[], text, bigint, bigint[], boolean)'::regprocedure),
-    'false|v|vendite.fn_crea_revisione_preventivo,vendite.fn_emit_attivita_fatturabili_da_commessa,'
+    'false|v|vendite.fn_crea_revisione_offerta,vendite.fn_crea_revisione_preventivo,vendite.fn_emit_attivita_fatturabili_da_commessa,'
     'vendite.fn_genera_ddt_da_ordine,vendite.fn_genera_ddt_riconsegna,vendite.fn_genera_ordine_da_offerta,'
     'vendite.fn_push_preventivo_a_ordine,vendite.trgfn_attivita_fatturabili_note_alla_riga_fattura',
-    '1) PRESIDIO: INVOKER, VOLATILE, chiamato dalle sette strade delle note di riga');
+    '1) PRESIDIO: INVOKER, VOLATILE, chiamato dalle otto strade delle note di riga');
 
 SELECT is(
     dbops.fn_pgtap_codice_errore(
@@ -250,6 +253,45 @@ SELECT is(
       WHERE r.ordine_id = (SELECT ordine_id FROM _o3) AND r.sorgente_riga = (SELECT eccezione_id FROM _off)),
     pg_temp.attese(),
     '10) offerta -> ordine: le note dell''eccezione sulla riga che ne nasce');
+
+-- ============================================================
+-- 10-bis) Revisione dell'offerta
+-- ============================================================
+CREATE TEMP TABLE _offr (offerta_id bigint, eccezione_id bigint);
+DO $fx$
+DECLARE
+    v_off  vendite.offerte_commerciali.id%TYPE;
+    v_ecc  vendite.offerte_commerciali_eccezioni.id%TYPE;
+    v_art  catalogo.articoli.id%TYPE;
+    v_qta  vendite.offerte_commerciali_eccezioni.qta_operativa%TYPE;
+BEGIN
+    SELECT o.offerta_id INTO v_off FROM dbops.fn_pgtap_crea_offerta('pgTAP catena revisione offerta') o;
+    v_art := dbops.fn_pgtap_crea_articolo(
+                 ('PGT-CAT-OFR-' || substr(md5(clock_timestamp()::text), 1, 8))::varchar, false);
+    SELECT 1.00 INTO v_qta FROM vendite.fn_articolo_erogazioni(v_art) e
+     WHERE e.e_default AND e.fonte_quantita_attesa = 'FISSA' LIMIT 1;
+    INSERT INTO vendite.offerte_commerciali_eccezioni (offerta_id, articolo_id, tipo_eccezione,
+        prezzo_unitario, attivo, qta_operativa)
+    VALUES (v_off, v_art, 'AGGIUNTA', 40, true, v_qta)
+    RETURNING id INTO v_ecc;
+    PERFORM pg_temp.scrivi_note('OFFERTA_COMMERCIALE', v_off, v_ecc);
+    PERFORM dbops.fn_pgtap_porta_a_stato('vendite.offerte_commerciali', v_off, 'EMESSA');
+    INSERT INTO _offr VALUES (v_off, v_ecc);
+END $fx$;
+
+CREATE TEMP TABLE _offrn AS
+SELECT vendite.fn_crea_revisione_offerta((SELECT offerta_id FROM _offr)) AS offerta_id;
+
+SELECT is(
+    (SELECT pg_temp.note_di('OFFERTA_COMMERCIALE', e.id)
+            || '#' || (SELECT count(*) FROM vendite.note n
+                        WHERE n.target_tipo = 'OFFERTA_COMMERCIALE'
+                          AND n.target_id = (SELECT offerta_id FROM _offrn)
+                          AND n.anchor_tipo = 'DOCUMENTO')::text
+       FROM vendite.offerte_commerciali_eccezioni e
+      WHERE e.offerta_id = (SELECT offerta_id FROM _offrn)),
+    pg_temp.attese() || '#0',
+    '10-bis) revisione dell''offerta: le note di riga sull''eccezione nuova; la nota di testata resta della rev N');
 
 -- ============================================================
 -- 11-16) Commessa, emissione, fattura

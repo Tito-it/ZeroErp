@@ -16,6 +16,12 @@ CREATE OR REPLACE FUNCTION vendite.fn_crea_revisione_offerta(p_offerta_id bigint
  RETURNS bigint
  LANGUAGE plpgsql
 AS $function$
+-- rev 2026-12-09 (brief-db-righe-documento-posizione-descrizione-note,
+--   §12.4, Tid): le note di riga di ogni eccezione copiata passano
+--   sull'eccezione nuova, col loro flag di stampa (script.fn_note_righe_copia).
+--   La revisione e' la stessa offerta: senza, una nota scritta sulla rev N
+--   non arrivava alla N+1, ne' all'ordine generato da quella. Le note di
+--   testata restano della rev N, come nella revisione del preventivo.
 -- rev 2026-12-01 (brief-db-storico-scrivibile-dall-app §5.7.5, passo 9d;
 --   20261129-30): p_user esce dalla firma, e le colonne di audit escono
 --   dalle INSERT: user_insert e user_update li scrive il trigger di audit
@@ -47,6 +53,8 @@ AS $function$
 --     spenti, che sono una scelta), rimappati sull'eccezione nuova;
 --     stato e pratica di approvazione 1:1 come sulle eccezioni
 --     (rev 2026-10-05: prima non si copiavano)
+--   - note di riga delle eccezioni copiate: tutte, col loro flag di
+--     stampa (rev 2026-12-09); le note di testata no
 --   - utility: copia 1:1 (un record per offerta)
 --   - indirizzi: copia 1:1 di tutti gli slot, come la revisione del
 --     preventivo (rev 2026-10-11, D-4 di Tid)
@@ -62,6 +70,10 @@ DECLARE
     v_new_id              vendite.offerte_commerciali.id%TYPE;
     v_ecc                 vendite.offerte_commerciali_eccezioni%ROWTYPE;
     v_new_ecc_id          vendite.offerte_commerciali_eccezioni.id%TYPE;
+    -- Le coppie (eccezione della rev N, eccezione della N+1), per la copia
+    -- delle note di riga dopo il ciclo.
+    v_ecc_rev_n           vendite.offerte_commerciali_eccezioni.id%TYPE[] := '{}';
+    v_ecc_rev_nuova       vendite.offerte_commerciali_eccezioni.id%TYPE[] := '{}';
 BEGIN
     -- Guard: parametro obbligatorio
     IF p_offerta_id IS NULL OR p_offerta_id <= 0 THEN
@@ -256,6 +268,9 @@ BEGIN
         )
         RETURNING id INTO v_new_ecc_id;
 
+        v_ecc_rev_n     := v_ecc_rev_n     || v_ecc.id;
+        v_ecc_rev_nuova := v_ecc_rev_nuova || v_new_ecc_id;
+
         -- Un componente SPENTO in attesa si copia SENZA marca e senza pratica
         -- (D-3 di Tid, 2026-10-08, brief-db-righe-e-componenti-debiti-residui
         -- §3): la pratica e' della rev N, e sulla rev N+1 non si esiterebbe
@@ -310,6 +325,19 @@ BEGIN
         ORDER BY occ.id;
     END LOOP;
 
+    -- Le note di riga delle eccezioni della rev N sulle eccezioni della N+1,
+    -- col loro flag di stampa: il building block delle note di riga. La
+    -- rev N+1 e' nello stato iniziale, e il lucchetto delle note la lascia
+    -- scrivere.
+    PERFORM script.fn_note_righe_copia(
+        p_note                 => 'vendite.note'::regclass,
+        p_tipo_origine         => 'OFFERTA_COMMERCIALE',
+        p_righe_origine        => v_ecc_rev_n,
+        p_tipo_destinazione    => 'OFFERTA_COMMERCIALE',
+        p_testata_destinazione => v_new_id,
+        p_righe_destinazione   => v_ecc_rev_nuova,
+        p_una_volta            => false);
+
     -- Copia utility rev.N -> rev.N+1 (1:1, un solo record per offerta).
     -- La UNIQUE (offerta_id) su offerte_commerciali_utilities garantisce
     -- che la SELECT ritorni al piu' un record.
@@ -360,7 +388,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_crea_revisione_offerta(p_offerta_id bigint)
-IS 'Crea la revisione N+1 di un''offerta nello stato di emissione del vocabolario (altrimenti E_OFFERTA_REVISIONE_STATO_NON_AMMESSO; E_OFFERTA_NON_TROVATA se l''offerta non c''e'') e ne ritorna l''id. Rifiuta se un prezzo e'' in attesa: il primo motivo di script.fn_check_prezzi_in_attesa, lo stesso con cui la capability spegne «Crea revisione». Copia la testata con il listino e la variazione globale; listino_versione_id nasce NULL e la versione si congela all''emissione della revisione (trgfn_offerte_commerciali_guard_transizione). Copia le eccezioni attive e, per ciascuna, tutti i suoi componenti, anche gli opzionali spenti, rimappati sull''eccezione nuova. Le marche di approvazione prezzo si copiano 1:1; il componente spento in attesa si copia senza marca e senza pratica. Copia le utility e gli indirizzi, tutti gli slot con snapshot e origini. uid e codice nascono nuovi; lo stato iniziale lo mette script.trgfn_doc_stato_iniziale, e il trigger della revisione porta il padre a SUPERATA. Chi crea la revisione lo scrive il trigger di audit, dall''operatore della sessione.';
+IS 'Crea la revisione N+1 di un''offerta nello stato di emissione del vocabolario (altrimenti E_OFFERTA_REVISIONE_STATO_NON_AMMESSO; E_OFFERTA_NON_TROVATA se l''offerta non c''e'') e ne ritorna l''id. Rifiuta se un prezzo e'' in attesa: il primo motivo di script.fn_check_prezzi_in_attesa, lo stesso con cui la capability spegne «Crea revisione». Copia la testata con il listino e la variazione globale; listino_versione_id nasce NULL e la versione si congela all''emissione della revisione (trgfn_offerte_commerciali_guard_transizione). Copia le eccezioni attive e, per ciascuna, tutti i suoi componenti, anche gli opzionali spenti, rimappati sull''eccezione nuova, e le note di riga di ogni eccezione copiata, col loro flag di stampa (script.fn_note_righe_copia); le note di testata restano della revisione N. Le marche di approvazione prezzo si copiano 1:1; il componente spento in attesa si copia senza marca e senza pratica. Copia le utility e gli indirizzi, tutti gli slot con snapshot e origini. uid e codice nascono nuovi; lo stato iniziale lo mette script.trgfn_doc_stato_iniziale, e il trigger della revisione porta il padre a SUPERATA. Chi crea la revisione lo scrive il trigger di audit, dall''operatore della sessione.';
 ```
 
 </div>

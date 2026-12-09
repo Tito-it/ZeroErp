@@ -10,8 +10,8 @@
 -- Elenco test (plan 6):
 --  1) lo standard della fattura ha UNA versione che si stampa oggi
 --       (PUBBLICATA, attiva, valida alla data operativa)
---  2) ...dichiara la forma dei dati 6 (il patto di
---       documenti.fn_guard_versione_contesto: il builder porta origini)
+--  2) ...dichiara una forma dei dati che porta origini: la 6 o una
+--       successiva (il patto di documenti.fn_guard_versione_contesto)
 --  3) ...non legge piu' fattura.origine (la chiave che la forma 6 toglie:
 --       con StrictUndefined fermerebbe il render)
 --  4) ...stampa l'elenco: un `for` su fattura.origini, con etichetta e codice
@@ -59,10 +59,14 @@ SELECT is(
     1,
     '1) lo standard della fattura ha una sola versione che si stampa oggi');
 
-SELECT is(
+-- Almeno 6: la forma 6 e' quella che porta fattura.origini, e le forme dopo
+-- la tengono (la 7 aggiunge le note di stampa). La forma esatta di ogni
+-- standard la asserisce test-template-standard-note-di-stampa-v1.
+SELECT cmp_ok(
     (SELECT versione_contesto FROM tmp_oggi),
+    '>=',
     6,
-    '2) la versione che si stampa oggi dichiara la forma dei dati 6');
+    '2) la versione che si stampa oggi dichiara una forma dei dati che porta origini (almeno la 6)');
 
 SELECT is(
     (SELECT strpos(html_template, 'fattura.origine.') FROM tmp_oggi),

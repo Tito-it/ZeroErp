@@ -1,0 +1,420 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I SEI MODELLI STANDARD STAMPANO LE NOTE DEL DOCUMENTO
+#   Brief: brief-db-righe-documento-posizione-descrizione-note, giro 2, lotto D
+#   (§13: Q-RD-2 (a); Q-LD-1 … Q-LD-7 come proposto, Tid 2026-12-09).
+#   Forma dell'evoluzione: brief-db-modelli-documento-standard §4.1 Q-5 (i
+#   changeSet di evoluzione scrivono SOLO sullo standard). Precedenti:
+#   20261028-01 (la fattura, forma 6), 20261029-06 (tre modelli in un ciclo).
+#
+# -- IL CASO --------------------------------------------------------------
+#   Le note con in_stampa = true non finivano sulla carta: nessuno standard
+#   le stampava. Dalla versione nuova le stampano tutti e sei (preventivo,
+#   contratto, offerta, ordine, DDT, fattura), di testata e di riga, nella
+#   forma che sceglie il database (vendite.fn_note_da_stampare):
+#     * note_documento.intestazione  dopo le parti, prima delle righe;
+#     * note_prima / note_dopo        sopra e sotto la loro riga, a tutta
+#                                     larghezza, nella tabella delle righe;
+#     * note_documento.sezione        dopo le righe, prima dei totali;
+#     * note_documento.piede          in fondo.
+#   Una nota e' {testo, html, stile}: html c'e' solo per una nota in Markdown,
+#   gia' ripulita dal backend, e passa senza escape; testo passa con l'escape
+#   del render. Lo stile (codice_interno di config.note_stili) e' una classe
+#   CSS, scritta nel foglio della versione.
+#
+# -- LA FORMA DEI DATI: UNA PIU' PER OGNI TIPO (Q-LD-5) ---------------------
+#   preventivo 3, contratto 3, offerta 3, ordine 4, DDT 3, fattura 7. Una
+#   chiave che si aggiunge e' una forma nuova: cosi' una versione che stampa
+#   le note non gira mai su dati senza note. Il backend porta le sue forme
+#   DOPO questo apply (Q-LD-6, §7 riga 6 del brief).
+#   ⚠️ Fra questo apply e il passo BE gli standard non stampano (409
+#   E_DOCUMENTI_VERSIONE_CONTESTO_DIVERSA, non un PDF sbagliato); dopo il
+#   passo BE non stampano le copie degli emittenti ancora nella forma
+#   vecchia, finche' non passa lo script una tantum del brief (Q-LD-6).
+#
+# -- NELLO STESSO GIRO (Q-LD-7) ---------------------------------------------
+#   * il preventivo stampa riga_nr (leggeva `ordine`, che dal giro 1 non c'e'
+#     piu': stampava il contatore del ciclo);
+#   * il blocco r.get("note") del preventivo, che leggeva una chiave che
+#     nessuno riempie, lascia il posto alle note di riga;
+#   * i testi del software sulla carta dell'azienda: il riquadro «Note demo»
+#     di preventivo, contratto e ordine si toglie; nell'offerta resta la sola
+#     frase sulla validita' dell'offerta; nel DDT e nella fattura si toglie la
+#     frase sul «document context», e restano le diciture di legge. E' la
+#     scelta di Tid del 2026-10-19 sul pie' «Zero ERP…» (20261020-16).
+#
+# -- COME ------------------------------------------------------------------
+#   * Ogni standard si cerca per (standard, tipo di output, sorgente,
+#     codice_interno), la chiave del suo seed.
+#   * La versione nuova si COPIA dalla pubblicata valida oggi, che deve
+#     essere nella forma di prima (forma nuova - 1): altrimenti si ferma.
+#   * La trasformazione dell'HTML e' pg_temp.fn_html_con_note, una per i sei
+#     (e per le copie degli emittenti nello script una tantum, che ne porta
+#     lo stesso testo e si cancella all'archiviazione del brief). Si ancora a
+#     punti che ogni standard ha UNA volta: <body>, il ciclo delle righe
+#     (`{% for r in righe %}`, per l'offerta `eccezioni`), la riga «vuota»
+#     del ciclo (`colspan="N" class="muted"`, da cui legge N, le colonne), il
+#     suo `{% else %}`, la <section> che apre la tabella delle righe e quella
+#     che la chiude, </main>. Un punto che non c'e', o c'e' piu' volte, ferma
+#     il changeSet invece di pubblicare una copia a meta'.
+#   * Le sostituzioni a testo esatto (Q-LD-7) devono comparire UNA volta.
+#   * Il CSS delle note si aggiunge in coda al foglio della versione.
+#   * Pubblicata da script.fn_data_operativa(): fn_pubblica_template_documento_versione
+#     chiude la versione precedente al giorno prima. Le ristampe dei documenti
+#     gia' generati non cambiano: rileggono la versione e il contesto di allora.
+#   * Idempotente per modello: se la pubblicata valida oggi legge gia'
+#     note_documento, quel modello si salta. Una BOZZA gia' presente lo ferma.
+#     Scritto dal proprietario della tabella (il migrate): il guard di sola
+#     lettura dello standard (20261020-07) lo lascia passare.
+#   * Le copie degli emittenti NON si toccano qui (Q-5).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/80_data/changelog/20261208-59-template-standard-note-di-stampa-mctit.yaml
+
+  - changeSet:
+      id: 20261208-59-template-standard-note-di-stampa
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Modelli standard di preventivo, contratto, offerta, ordine, DDT e fattura: versione nuova che
+        stampa le note del documento (testata e righe) dal contesto note_documento / note_prima /
+        note_dopo, forma dei dati +1 per ciascuno; il preventivo stampa riga_nr; via i testi del
+        software dalla carta. Pubblicata dalla data operativa. Brief:
+        brief-db-righe-documento-posizione-descrizione-note, lotto D.
+      preConditions:
+        - onFail: HALT
+        - and:
+            # I sei standard ci sono (20261020-13 … -18): sono loro che si fanno evolvere.
+            - sqlCheck:
+                expectedResult: "6"
+                sql: |
+                  SELECT count(*)
+                    FROM documenti.template_documenti t
+                    JOIN config.sorgenti s ON s.id = t.sorgente_tipo_id
+                    JOIN documenti.tipi_documento_output o ON o.id = t.tipo_documento_output_id
+                   WHERE t.standard
+                     AND (s.codice_interno, o.codice_interno, t.codice_interno) IN (
+                           ('PREVENTIVO',          'PREVENTIVO',          'preventivo'),
+                           ('CONTRATTO',           'CONTRATTO',           'contratto'),
+                           ('OFFERTA_COMMERCIALE', 'OFFERTA_COMMERCIALE', 'offerta_commerciale'),
+                           ('ORDINE_VENDITA',      'ORDINE_VENDITA',      'ordine_vendita'),
+                           ('DDT_VENDITA',         'DDT_VENDITA',         'ddt_vendita'),
+                           ('FATTURA',             'FATTURA_VENDITA',     'fattura_vendita'));
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Quante volte p_ago compare in p_testo.
+              CREATE FUNCTION pg_temp.fn_conta(p_testo text, p_ago text) RETURNS integer
+              LANGUAGE sql IMMUTABLE AS $fn$
+                  SELECT (length(p_testo) - length(replace(p_testo, p_ago, ''))) / length(p_ago);
+              $fn$;
+
+              -- La posizione dell'ULTIMA occorrenza di p_ago in p_testo (0 se manca).
+              CREATE FUNCTION pg_temp.fn_ultima(p_testo text, p_ago text) RETURNS integer
+              LANGUAGE sql IMMUTABLE AS $fn$
+                  SELECT CASE WHEN strpos(reverse(p_testo), reverse(p_ago)) = 0 THEN 0
+                              ELSE length(p_testo) - strpos(reverse(p_testo), reverse(p_ago))
+                                   - length(p_ago) + 2
+                         END;
+              $fn$;
+
+              -- L'HTML di un modello con le note del documento. p_ciclo e' il tag del
+              -- ciclo delle righe. Solleva se un punto d'aggancio manca o si ripete.
+              CREATE FUNCTION pg_temp.fn_html_con_note(p_html text, p_ciclo text) RETURNS text
+              LANGUAGE plpgsql AS $fn$
+              DECLARE
+                  c_macro CONSTANT text := array_to_string(ARRAY[
+                      '',
+                      '  {#- Le note del documento: le sceglie e le ordina il database',
+                      '      (vendite.fn_note_da_stampare), qui si stampano e basta. Una nota e''',
+                      '      {testo, html, stile}: html esiste solo per una nota in Markdown, gia''',
+                      '      ripulita dal backend; testo passa con l''escape del render. #}',
+                      '  {%- macro nota(n) -%}',
+                      '    {%- if n.get("html") -%}',
+                      '      <div class="nota nota-html nota-{{ n.get("stile") }}">{{ n.get("html") | safe }}</div>',
+                      '    {%- else -%}',
+                      '      <div class="nota nota-{{ n.get("stile") }}">{{ n.get("testo") }}</div>',
+                      '    {%- endif -%}',
+                      '  {%- endmacro %}',
+                      '  {%- macro note_testata(elenco, classe) -%}',
+                      '    {%- if elenco %}',
+                      '    <section class="section note-documento {{ classe }}">',
+                      '      {%- for n in elenco %}',
+                      '      {{ nota(n) }}',
+                      '      {%- endfor %}',
+                      '    </section>',
+                      '    {%- endif -%}',
+                      '  {%- endmacro %}',
+                      '  {%- macro note_riga(elenco, colonne) -%}',
+                      '    {%- for n in elenco or [] %}',
+                      '            <tr class="nota-riga">',
+                      '              <td></td>',
+                      '              <td colspan="{{ colonne - 1 }}">{{ nota(n) }}</td>',
+                      '            </tr>',
+                      '    {%- endfor -%}',
+                      '  {%- endmacro %}'], E'\n');
+                  c_else  CONSTANT text := '{% else %}';
+                  c_sez   CONSTANT text := '<section class="section">';
+                  v       text := p_html;
+                  -- posizioni e conteggi di sottostringhe: nessuna colonna di cui siano il riflesso
+                  v_pos   integer;
+                  v_vuota integer;
+                  v_else  integer;
+                  v_col   text;
+              BEGIN
+                  IF pg_temp.fn_conta(v, '<body>') <> 1 OR pg_temp.fn_conta(v, '</main>') <> 1
+                     OR pg_temp.fn_conta(v, p_ciclo) <> 1 THEN
+                      RAISE EXCEPTION '<body>, </main> o «%» non compaiono una volta sola: il template e'' stato ritoccato.', p_ciclo;
+                  END IF;
+
+                  -- Il piede, prima di </main>.
+                  v := replace(v, '</main>',
+                               '  {{ note_testata(note_documento.get("piede"), "note-piede") }}' || E'\n' || '  </main>');
+
+                  -- La riga «vuota» del ciclo: da li' le colonne della tabella.
+                  v_pos   := strpos(v, p_ciclo);
+                  v_col   := substring(substr(v, v_pos) FROM 'colspan="([0-9]+)" class="muted"');
+                  IF v_col IS NULL THEN
+                      RAISE EXCEPTION 'Dopo «%» non c''e'' la riga vuota del ciclo (colspan … class="muted").', p_ciclo;
+                  END IF;
+                  v_vuota := v_pos - 1 + strpos(substr(v, v_pos), 'colspan="' || v_col || '" class="muted"');
+
+                  -- Le note sotto la riga: prima del {% else %} del ciclo.
+                  v_else := pg_temp.fn_ultima(left(v, v_vuota - 1), c_else);
+                  IF v_else <= v_pos THEN
+                      RAISE EXCEPTION 'Il ciclo «%» non ha il suo {%% else %%} prima della riga vuota.', p_ciclo;
+                  END IF;
+                  v := left(v, v_else - 1)
+                       || '{{ note_riga(r.get("note_dopo"), ' || v_col || ') }}' || E'\n' || '          '
+                       || substr(v, v_else);
+
+                  -- La sezione, dopo la </section> che chiude la tabella delle righe.
+                  v_vuota := v_pos - 1 + strpos(substr(v, v_pos), 'colspan="' || v_col || '" class="muted"');
+                  v_else  := v_vuota - 1 + strpos(substr(v, v_vuota), '</section>');
+                  IF v_else < v_vuota THEN
+                      RAISE EXCEPTION 'La tabella delle righe non chiude la sua <section>.';
+                  END IF;
+                  v := left(v, v_else - 1 + length('</section>'))
+                       || E'\n\n' || '    {{ note_testata(note_documento.get("sezione"), "note-sezione") }}'
+                       || substr(v, v_else + length('</section>'));
+
+                  -- Le note sopra la riga: subito dopo il tag del ciclo.
+                  v := left(v, v_pos - 1 + length(p_ciclo))
+                       || E'\n' || '            {{ note_riga(r.get("note_prima"), ' || v_col || ') }}'
+                       || substr(v, v_pos + length(p_ciclo));
+
+                  -- L'intestazione, prima della <section> che apre la tabella delle righe.
+                  v_else := pg_temp.fn_ultima(left(v, v_pos - 1), c_sez);
+                  IF v_else = 0 THEN
+                      RAISE EXCEPTION 'La tabella delle righe non sta in una <section class="section">.';
+                  END IF;
+                  v := left(v, v_else - 1)
+                       || '{{ note_testata(note_documento.get("intestazione"), "note-intestazione") }}' || E'\n\n' || '    '
+                       || substr(v, v_else);
+
+                  -- Le macro, in testa al body.
+                  v := replace(v, '<body>', '<body>' || c_macro);
+                  RETURN v;
+              END;
+              $fn$;
+
+              DO $evolve$
+              DECLARE
+                  -- un valore di meta (jsonb): nessuna colonna di cui sia il riflesso
+                  c_brief     CONSTANT text := 'brief-db-righe-documento-posizione-descrizione-note';
+                  c_marcatore CONSTANT documenti.template_documenti_versioni.html_template%TYPE := 'note_documento';
+                  c_css       CONSTANT documenti.template_documenti_versioni.css_template%TYPE := array_to_string(ARRAY[
+                      '',
+                      '/* Le note del documento: testata e righe. Una classe per stile di config.note_stili. */',
+                      '.nota { white-space: pre-line; margin: 1px 0; }',
+                      '.nota-html { white-space: normal; }',
+                      '.nota-html p { margin: 0 0 2px 0; }',
+                      '.note-documento { margin-top: 6px; }',
+                      'tr.nota-riga td { border-top: none; padding-top: 0; padding-bottom: 2px; }',
+                      '.nota-GRASSETTO { font-weight: 700; }',
+                      '.nota-AVVISO { font-weight: 700; color: #92400e; }',
+                      '.nota-PICCOLO { font-size: 7.5pt; color: #6b7280; }',
+                      ''], E'\n');
+                  -- Q-LD-7, a testo esatto. Il preventivo: il numero e il blocco morto.
+                  c_prev_nr_vecchio CONSTANT text := '<td>{{ r.get("ordine") or loop.index }}</td>';
+                  c_prev_nr_nuovo   CONSTANT text := '<td>{{ r.get("riga_nr") or loop.index }}</td>';
+                  c_prev_note_vecchio CONSTANT text := array_to_string(ARRAY[
+                      '                {% if r.get("note") %}',
+                      '                  <div class="row-note">{{ r.get("note") }}</div>',
+                      '                {% endif %}',
+                      ''], E'\n');
+                  -- I testi del software sulla carta.
+                  c_demo_prev CONSTANT text := array_to_string(ARRAY[
+                      '    <section class="conditions">',
+                      '      <strong>Note demo.</strong>',
+                      '      Template HTML di prova per stampa preventivo. Il contenuto usa solo il',
+                      '      document context PREVENTIVO e non esegue query o chiamate esterne.',
+                      '    </section>',
+                      ''], E'\n');
+                  c_demo_contr CONSTANT text := array_to_string(ARRAY[
+                      '    <section class="conditions">',
+                      '      <strong>Note demo.</strong>',
+                      '      Template HTML di prova per stampa contratto. Il contenuto usa solo il',
+                      '      document context CONTRATTO e non esegue query o chiamate esterne.',
+                      '    </section>',
+                      ''], E'\n');
+                  c_demo_ord CONSTANT text := array_to_string(ARRAY[
+                      '    <section class="conditions">',
+                      '      <strong>Note demo.</strong>',
+                      '      Template HTML di prova per stampa conferma d''ordine. Il contenuto usa solo il',
+                      '      document context ORDINE_VENDITA e non esegue query o chiamate esterne.',
+                      '    </section>',
+                      ''], E'\n');
+                  c_demo_off_vecchio CONSTANT text := array_to_string(ARRAY[
+                      '      <strong>Note demo.</strong>',
+                      '      Template HTML di prova per stampa offerta commerciale. Il contenuto usa',
+                      '      solo il document context `OFFERTA_COMMERCIALE` e non esegue query o',
+                      '      chiamate esterne. La validita'' della presente offerta e'' quella indicata'], E'\n');
+                  c_demo_off_nuovo CONSTANT text :=
+                      '      La validita'' della presente offerta e'' quella indicata';
+                  c_ddt_vecchio CONSTANT text := array_to_string(ARRAY[
+                      '      Il presente documento non costituisce fattura. Template HTML basato sul',
+                      '      document context DDT_VENDITA: nessuna query o chiamata esterna.'], E'\n');
+                  c_ddt_nuovo CONSTANT text := '      Il presente documento non costituisce fattura.';
+                  c_fatt_vecchio CONSTANT text := array_to_string(ARRAY[
+                      '      Documento leggibile prodotto dal document context FATTURA (nessuna query o chiamata',
+                      '      esterna). Il documento fiscale valido è la fattura elettronica trasmessa al Sistema di'], E'\n');
+                  c_fatt_nuovo CONSTANT text :=
+                      '      Il documento fiscale valido è la fattura elettronica trasmessa al Sistema di';
+                  v_oggi      CONSTANT documenti.template_documenti_versioni.valido_dal%TYPE := script.fn_data_operativa();
+                  r           record;
+                  -- un indice nell'elenco delle sostituzioni: nessuna colonna
+                  i           integer;
+                  v_tpl       documenti.template_documenti.id%TYPE;
+                  v_src       documenti.template_documenti_versioni%ROWTYPE;
+                  v_html      documenti.template_documenti_versioni.html_template%TYPE;
+                  v_versione_id documenti.template_documenti_versioni.id%TYPE;
+                  v_esito     record;
+              BEGIN
+                  FOR r IN
+                      SELECT x.sorgente, x.output, x.codice, x.forma, x.ciclo, x.sostituzioni
+                        FROM (VALUES
+                              ('PREVENTIVO', 'PREVENTIVO', 'preventivo', 3, '{% for r in righe %}',
+                               ARRAY[c_prev_nr_vecchio, c_prev_nr_nuovo, c_prev_note_vecchio, '', c_demo_prev, '']),
+                              ('CONTRATTO', 'CONTRATTO', 'contratto', 3, '{% for r in righe %}',
+                               ARRAY[c_demo_contr, '']),
+                              ('OFFERTA_COMMERCIALE', 'OFFERTA_COMMERCIALE', 'offerta_commerciale', 3, '{% for r in eccezioni %}',
+                               ARRAY[c_demo_off_vecchio, c_demo_off_nuovo]),
+                              ('ORDINE_VENDITA', 'ORDINE_VENDITA', 'ordine_vendita', 4, '{% for r in righe %}',
+                               ARRAY[c_demo_ord, '']),
+                              ('DDT_VENDITA', 'DDT_VENDITA', 'ddt_vendita', 3, '{% for r in righe %}',
+                               ARRAY[c_ddt_vecchio, c_ddt_nuovo]),
+                              ('FATTURA', 'FATTURA_VENDITA', 'fattura_vendita', 7, '{% for r in righe %}',
+                               ARRAY[c_fatt_vecchio, c_fatt_nuovo])
+                             ) AS x(sorgente, output, codice, forma, ciclo, sostituzioni)
+                  LOOP
+                      SELECT t.id INTO v_tpl
+                        FROM documenti.template_documenti t
+                        JOIN config.sorgenti s ON s.id = t.sorgente_tipo_id
+                        JOIN documenti.tipi_documento_output o ON o.id = t.tipo_documento_output_id
+                       WHERE t.standard
+                         AND s.codice_interno = r.sorgente
+                         AND o.codice_interno = r.output
+                         AND t.codice_interno = r.codice;
+
+                      -- Sorgente: la versione che la stampa sceglie oggi.
+                      SELECT v.* INTO v_src
+                        FROM documenti.template_documenti_versioni v
+                       WHERE v.template_documento_id = v_tpl
+                         AND v.stato = 'PUBBLICATA'
+                         AND v.attivo IS TRUE
+                         AND v.validita @> v_oggi
+                       ORDER BY v.versione DESC, v.id DESC
+                       LIMIT 1;
+
+                      IF NOT FOUND THEN
+                          RAISE EXCEPTION
+                            'Standard % senza versione PUBBLICATA valida al %: non c''e'' da cosa partire.', r.codice, v_oggi;
+                      END IF;
+
+                      -- Idempotente: la versione di oggi stampa gia' le note.
+                      IF strpos(v_src.html_template, c_marcatore) > 0 THEN
+                          RAISE NOTICE 'standard %: la versione % stampa gia'' le note, niente da fare.',
+                              r.codice, v_src.versione;
+                          CONTINUE;
+                      END IF;
+
+                      IF v_src.versione_contesto <> r.forma - 1 THEN
+                          RAISE EXCEPTION
+                            'Standard %: la versione % legge la forma %, non la % da cui parte questo changeSet.',
+                            r.codice, v_src.versione, v_src.versione_contesto, r.forma - 1;
+                      END IF;
+
+                      -- Lo standard si cambia solo coi changeSet: una bozza lasciata
+                      -- in giro e' un'anomalia da guardare, non da sovrascrivere.
+                      IF EXISTS (SELECT 1 FROM documenti.template_documenti_versioni b
+                                  WHERE b.template_documento_id = v_tpl AND b.stato = 'BOZZA') THEN
+                          RAISE EXCEPTION 'Standard % con una BOZZA gia'' presente: rivederla prima di pubblicare.', r.codice;
+                      END IF;
+
+                      -- Q-LD-7: le sostituzioni a testo esatto, una volta ciascuna.
+                      v_html := v_src.html_template;
+                      FOR i IN 1 .. array_length(r.sostituzioni, 1) BY 2 LOOP
+                          IF pg_temp.fn_conta(v_html, r.sostituzioni[i]) <> 1 THEN
+                              RAISE EXCEPTION
+                                'Standard %: il testo da sostituire n. % compare % volte invece di 1: il template e'' stato ritoccato.',
+                                r.codice, (i + 1) / 2, pg_temp.fn_conta(v_html, r.sostituzioni[i]);
+                          END IF;
+                          v_html := replace(v_html, r.sostituzioni[i], r.sostituzioni[i + 1]);
+                      END LOOP;
+
+                      v_html := pg_temp.fn_html_con_note(v_html, r.ciclo);
+
+                      INSERT INTO documenti.template_documenti_versioni (
+                          template_documento_id, stato, titolo,
+                          formato_template, html_template, css_template,
+                          markdown_template, render_engine_id, page_format,
+                          page_orientation, margin_top_mm, margin_right_mm,
+                          margin_bottom_mm, margin_left_mm, context_schema,
+                          versione_contesto, meta)
+                      VALUES (
+                          v_tpl, 'BOZZA', v_src.titolo,
+                          v_src.formato_template, v_html,
+                          COALESCE(v_src.css_template, '') || c_css,
+                          v_src.markdown_template, v_src.render_engine_id, v_src.page_format,
+                          v_src.page_orientation, v_src.margin_top_mm, v_src.margin_right_mm,
+                          v_src.margin_bottom_mm, v_src.margin_left_mm, v_src.context_schema,
+                          r.forma,
+                          v_src.meta || jsonb_build_object(
+                              'brief',               c_brief,
+                              'origine',             'Q-LD-1 … Q-LD-7',
+                              'origine_versione_id', v_src.id,
+                              'motivo',              'le note del documento in stampa (note_documento, note_prima, note_dopo); forma ' || r.forma))
+                      RETURNING id INTO v_versione_id;
+
+                      SELECT * INTO v_esito
+                        FROM documenti.fn_pubblica_template_documento_versione(v_versione_id, v_oggi, r.forma, NULL);
+
+                      RAISE NOTICE 'standard %: pubblicata la versione id % dal % (forma %), versioni rese obsolete: %',
+                          r.codice, v_versione_id, v_oggi, r.forma, v_esito.versioni_obsolete;
+                  END LOOP;
+              END
+              $evolve$;
+
+              DROP FUNCTION pg_temp.fn_html_con_note(text, text);
+              DROP FUNCTION pg_temp.fn_ultima(text, text);
+              DROP FUNCTION pg_temp.fn_conta(text, text);
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Le versioni non si cancellano (trgfn_template_documenti_versioni_block_delete):
+              -- per tornare indietro si pubblica una versione nuova con un changeSet nuovo.
+              SELECT 1;
