@@ -14,6 +14,8 @@
 > **Vedi anche** — funzioni e trigger DB:
 >
 > * [vendite.fn_push_offerta_a_contratto](/dbzero/vendite/funzioni/fn_push_offerta_a_contratto) — genera il contratto DRAFT dall'offerta ACCETTATA
+> * [vendite.fn_contratto_sovrapposto](/dbzero/vendite/funzioni/fn_contratto_sovrapposto) — il contratto vincolante che il nuovo sovrapporrebbe (successione)
+> * [vendite.fn_chiudi_contratto_per_successione](/dbzero/vendite/funzioni/fn_chiudi_contratto_per_successione) — chiude il contratto esistente il giorno prima del nuovo
 > * [vendite.fn_genera_ordine_da_offerta](/dbzero/vendite/funzioni/fn_genera_ordine_da_offerta) — genera l'ordine DRAFT dall'offerta ACCETTATA
 > * [script.fn_check_righe_documento](/dbzero/script/funzioni/fn_check_righe_documento) — le righe che un'offerta o un contratto non ammette più
 > * [vendite.fn_crea_revisione_offerta](/dbzero/vendite/funzioni/fn_crea_revisione_offerta) — crea una nuova revisione da EMESSA
@@ -482,16 +484,26 @@ contratto o un ordine.
 ## 8. Push a contratto
 
 Quando un'offerta arriva in **ACCETTATA**, l'azione **push a contratto** genera il
-contratto. Il cuore è la funzione `fn_push_offerta_a_contratto(p_offerta_id, p_pratica_id)`,
-che opera in transazione atomica.
+contratto. Il cuore è la funzione
+[`fn_push_offerta_a_contratto`](/dbzero/vendite/funzioni/fn_push_offerta_a_contratto)
+(`p_offerta_id`, `p_pratica_id`, `p_chiudi_contratto_esistente`), che opera in transazione atomica.
 
 ### 8.1 Regole
 
 1. l'offerta deve essere in **ACCETTATA**, altrimenti `E_OFFERTA_PUSH_STATO_NON_AMMESSO`
 2. il push è **idempotente**: se un contratto è già stato generato per quell'offerta
    (vincolo di unicità sulla provenienza dei contratti vivi, `uq_contratti_sorgente_offerta`), solleva
-   `E_OFFERTA_CONTRATTO_GIA_GENERATO`
-3. stato target e sorgente sono **letti dalla configurazione** (contratto in DRAFT,
+   `E_OFFERTA_CONTRATTO_GIA_GENERATO`; se l'offerta ha già generato un ordine vivo, solleva
+   `E_OFFERTA_ORDINE_GIA_GENERATO` (XOR, §7). Un documento annullato conserva la provenienza ma non
+   consuma l'offerta
+3. **successione**: se un contratto vincolante (attivo o cessato, non in bozza) copre lo stesso billing
+   account, istanza, utility e ambito nel periodo dell'offerta
+   ([`fn_contratto_sovrapposto`](/dbzero/vendite/funzioni/fn_contratto_sovrapposto)), il push si ferma con
+   `E_CONTRATTO_OVERLAP_ESISTENTE` e il numero di quel contratto; con `p_chiudi_contratto_esistente` il
+   contratto esistente finisce il giorno prima dell'inizio dell'offerta
+   ([`fn_chiudi_contratto_per_successione`](/dbzero/vendite/funzioni/fn_chiudi_contratto_per_successione))
+   e il push prosegue
+4. stato target e sorgente sono **letti dalla configurazione** (contratto in DRAFT,
    sorgente OFFERTA_COMMERCIALE), senza valori hardcoded
 
 ### 8.2 Cosa viene copiato 1:1

@@ -1,26 +1,23 @@
 # Analisi del modello — L'area clienti: una porta sola, l'iscrizione da sé, il documento scelto all'ordine
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-03
+## ⏭️ Chi riparte — aggiornato al 2026-12-09
 
-**Riparte: la sessione DB**, col via di Tid, nel [brief DB unico](brief-db-accessi-area-clienti.md) (aperto il
-2026-11-25), R-4 come primo giro: le decisioni della revoca (D-R1, D-R2, D-R4, D-R5 di
-[brief-be-accessi-credenziale-e-vesti](../work-done/2026/brief-be-accessi-credenziale-e-vesti.md) §1.3; D-R7, D-R8, D-R9 del brief
-DB) sono prese il 2026-11-25; D-M9 il 2026-11-28, come proposto (§7). Il brief DB è al giro 4, l'indice per
-credenziale e soggetto (D-M7, D-M8).
+**Riparte: il [brief DB unico](brief-db-accessi-area-clienti.md)**, che tiene lo stato vivo del cantiere e il suo
+«Chi riparte»: Tid con l'`EXPLAIN` del cruscotto, poi la sessione DB con le richieste R-A e R-B6-2, il team BE/FE
+con la parte A dell'iscrizione. Questa analisi è il **modello**: le decisioni sono prese (§2, §7) e non si
+riaprono qui. Il lavoro chiuso del brief sta nel suo archivio,
+[brief-db-accessi-area-clienti-storia](../work-done/2026/brief-db-accessi-area-clienti-storia.md).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | ~~Tid~~ | ~~D-M4 … D-M8, D-R1 … D-R5~~ decise il 2026-11-25; ~~D-M9~~ il 2026-11-28 | §7 | — |
-| 2 | sessione DB | Il **brief DB unico** (Tid, 2026-11-25): gli accessi di T9, R-4 come primo giro, poi la veste cliente unica, l'indice per soggetto, l'iscrizione da sé, il ritiro dei rami del canale shop | §5.1, §8 | — |
-| 3 | team BE/FE | Una porta clienti, la scelta «per chi», l'iscrizione, il ritiro della porta shop | §5.2, §5.3 | 2 |
-| 4 | team BE/FE + doc | La guida multi-face riscritta sul modello nuovo | §6 | 2, 3 |
-| 5 | Tid | Il collaudo a video dell'iscrizione e dell'area clienti | — | 3 |
+| 2 | sessione DB | Il **brief DB unico**: ~~R-4, la veste cliente unica per azienda, l'iscrizione da sé~~ (fatti, nell'archivio); restano le richieste R-A, R-B6-2, l'8-bis, il punto 26 e i ritiri dei rami shop | brief DB | — |
+| 3 | team BE/FE | Una porta clienti, la scelta «per chi», l'iscrizione, il ritiro della porta shop: le porte e le policy dell'iscrizione sono fatte; restano la parte A (le pagine anonime), il cliente dal form di login, i ritiri | §5.2, §5.3; brief DB | 2 |
+| 4 | team BE/FE + doc | La guida multi-face riscritta sul modello nuovo (aggiornata a pezzi col lavoro; la riscrittura resta) | §6 | 2, 3 |
+| 5 | Tid | Il collaudo a video dell'iscrizione e dell'area clienti ([copione della porta e dell'invito](collaudo-in-app-accessi-clienti-invito-e-porta.md)) | — | 3 |
 
-**Decisioni aperte di Tid:** D-M6 (§7), che aspetta il cantiere del negozio. Le decisioni di modello
-prese il 2026-11-25 sono al §2 e al §7.
-**Da committare:** questo documento, e le modifiche dello stesso giorno a
-[sviluppo-multi-face-da-completare](sviluppo-multi-face-da-completare.md) §2.3, §3.6 e a
-[brief-be-accessi-credenziale-e-vesti](../work-done/2026/brief-be-accessi-credenziale-e-vesti.md) §1.3.
+**Decisioni aperte di Tid:** D-M6 (§7), che aspetta il cantiere del negozio; quelle del brief DB stanno nel brief.
+**Da committare:** niente di questo documento.
 
 ## 0. Il piano da percorrere
 
@@ -32,11 +29,11 @@ prese il 2026-11-25 sono al §2 e al §7.
   - [x] D-M4, D-M5 (per le aziende), D-M7, D-M8; un brief DB unico con T9 e R-4 — 2026-11-25
   - [x] D-M9, l'accesso dei privati (§7): come proposto — 2026-11-28
 - **Fase 1 — DB** (sessione DB, il brief unico con T9 e R-4)
-  - [ ] Censimento completo degli oggetti che leggono la veste shop o il canale come confine (§5.1 è il punto di partenza, non il confine)
-  - [ ] La veste cliente unica e l'indice «una veste accesa per credenziale e soggetto»
-  - [ ] L'iscrizione da sé come verbo DB, sopra `fn_crea_cliente`
-  - [ ] Il ritiro dei rami `SHOP_CUSTOMER` (perimetro, policy, guard), con la sezione «Garanzie ritirate»
-  - [ ] R-4, la veste revocata, sulla veste cliente
+  - [x] Censimento completo degli oggetti che leggono la veste shop o il canale come confine (§5.1 è il punto di partenza, non il confine) — 2026-11-25, poi per giro (archivio del brief DB)
+  - [x] La veste cliente unica e l'indice «una veste accesa per credenziale e soggetto» — 2026-12-04 (la veste cliente per azienda)
+  - [x] L'iscrizione da sé come verbo DB, sopra `fn_crea_cliente` — 2026-12-07 (lotti L1 … L9)
+  - [ ] Il ritiro dei rami `SHOP_CUSTOMER` (perimetro, policy, guard), con la sezione «Garanzie ritirate» — la veste è ritirata (`E_RUOLO_APPLICATIVO_RITIRATO`); restano i ritiri del brief DB
+  - [x] R-4, la veste revocata, sulla veste cliente — giro 1 del brief DB (archivio, §1-§2)
 - **Fase 2 — BE/FE**
   - [ ] Una porta clienti, il login con la scelta «per chi»
   - [ ] L'iscrizione e la conferma dell'email; il pulsante «Attiva shop» ritirato

@@ -1,6 +1,28 @@
 # Brief Design — GUIDA roll-out multi-dominio (OFFERTA / ORDINE / CONTRATTO)
 
-> **Tipo**: brief di design autorevole (modello + sequenza + decisioni → poi brief DB per dominio) · **Data**: 2026-07-07 (rev. 2026-12-08: il documento padre è ora gestione-pratiche-come-procedere)
+## ⏭️ Chi riparte — aggiornato al 2026-12-09
+
+**Riparte: nessuno, non avviato.** Le quattro decisioni del 2026-07-07 (§6) dicono *come* si fa il roll-out e in
+che ordine (OFFERTA → CONTRATTO → ORDINE), ma non *quando*: il cantiere pratiche è fermo, e alla ripresa Tid
+sceglie fra questa direzione («in profondità») e il secondo consumatore non-vendite («in ampiezza»), al §5.4 del
+padre [gestione-pratiche-come-procedere](gestione-pratiche-come-procedere.md). Il riscontro sul catalogo del
+2026-12-09 è al §2-bis: la mappa del §2 regge per OFFERTA, CONTRATTO e ORDINE, ma alcune premesse sono cambiate.
+
+| # | Chi | Che cosa | Dove | Aspetta |
+| --- | --- | --- | --- | --- |
+| 1 | Tid | La direzione del cantiere pratiche: questo roll-out o il secondo consumatore | padre §5.4 | la ripresa del cantiere |
+| 2 | Tid | I prerequisiti del padre prima del secondo dominio: il collaudo a video della base, gli handler accetta/push generalizzati (regola del 2) | padre §2, §5.3, §6 | 1 |
+| 3 | sessione DB, poi team BE/FE | OFFERTA, Forma S: la pratica-definizione (tipo, edizione pubblicata, step-milestone), il binding e il trigger reconcile; la firma di `fn_push_offerta_a_contratto` col flusso, se G-est.2 vale anche lì (§9, R1); BE/FE come al §7 | §7, §2-bis | 2 |
+| 4 | sessione DB | Il Passo 0 (G-est.1, avanza-su-fase; G-est.2, `flusso_id` sui COLLEGATO), prerequisito di CONTRATTO e ORDINE | §7 | 3 |
+| 5 | Tid, poi sessione DB | CONTRATTO: quale transizione è il milestone (F3); poi ORDINE con il cutover R2 | §5, §9 | 4 |
+
+**Decisioni aperte di Tid:** la direzione (passo 1); il milestone di CONTRATTO (F3). Alla ripresa, da leggere
+contro il fermo dei temi trasversali sui documenti di vendita (PROJECT_CONTEXT; il perché al §1 di
+[brief-modello-documento-vendita](../work-done/2026/brief-modello-documento-vendita.md); scelta C del 2026-10-25): il
+roll-out poggia su un pezzo comune già fatto (il motore e il trigger generico), ma il binding, il trigger, la voce
+FE e l'endpoint si ripetono documento per documento. **Da committare:** niente.
+
+> **Tipo**: brief di design autorevole (modello + sequenza + decisioni → poi brief DB per dominio) · **Data**: 2026-07-07 (rev. 2026-12-08: il documento padre è ora gestione-pratiche-come-procedere; rev. 2026-12-09: «Chi riparte» e il riscontro sul catalogo, §2-bis)
 > ⚠️ **Allineamento al modello della provenienza (2026-11-08).** Dove questo documento descrive la sorgente
 > della pratica come `(sorgente_tipo_id, sorgente_uid)` testuale, con la chiave nativa castata a testo e il
 > `key_selector` passato come letterale al trigger del reconcile, oggi vale il modello unico di
@@ -10,8 +32,9 @@
 > solo codice del tipo: la chiave la risolve il catalogo. Il meccanismo è nella guida
 > [Sorgente polimorfa](../../guide/sorgente-polimorfa.md). Il resto del modello di proiezione resta valido.
 >
-> **Owner**: Tid · **Stato**: 🟢 **DECISO (owner, 2026-07-07)** — le 4 decisioni (§6) sono adottate; pronto per
-> i brief DB per dominio, **si parte da OFFERTA**. Il pilota PREVENTIVI è chiuso ed E2E-verde
+> **Owner**: Tid · **Stato**: 🟢 **DECISO (owner, 2026-07-07)**, **non avviato** — le 4 decisioni (§6) sono
+> adottate; quando il roll-out parte, **si parte da OFFERTA**. Se parte lo decide Tid alla ripresa del cantiere
+> pratiche (testata, passo 1). Il pilota PREVENTIVI è chiuso ed E2E-verde
 > ([brief-design-guida-avanza-esito-proiettato](../work-done/2026/brief-design-guida-avanza-esito-proiettato.md),
 > [brief-db-guida-avanza-esito-proiettato](../work-done/2026/brief-db-guida-avanza-esito-proiettato.md)). Questo brief
 > pianifica l'estensione del meccanismo a OFFERTA, ORDINE, CONTRATTO.
@@ -70,6 +93,46 @@ Legenda: **PREV** preventivi · **OFF** offerte_commerciali · **ORD** ordini ·
 `pratiche.fn_reconcile_sorgente`, `template_flussi_avanzamento_proiezione` (UNIQUE
 `(template_flusso_id, esito_richiesto) NULLS NOT DISTINCT`), `template_flussi.attende_sorgente_tipo_id`
 (FK `config.sorgenti`), `pratiche.reconcile_errori`, `pratiche_sorgenti.flusso_id` (nullable).
+
+## 2-bis. Riscontro sul catalogo (2026-12-09)
+
+La mappa del §2, riletta su dbdev il 2026-12-09. **Regge** nelle tre colonne che contano: OFFERTA, ORDINE e
+CONTRATTO non hanno ancora una pratica-definizione (`pratiche.tipi_prestazione` ha i tipi 26-28 e 9001-9004,
+nessuno di questi domini), né un binding di avanzamento, né il trigger reconcile, che sta **solo** su
+`vendite.preventivi`. Sono cambiate invece alcune premesse, e valgono queste:
+
+- **La pratica-definizione è per edizione.** `template_flussi.definizione_id` punta a
+  `pratiche.workflow_definizioni` (BOZZA / PUBBLICATA / RITIRATA, globale o per emittente): uno step e il suo
+  binding appartengono a un'edizione, non al tipo. Il binding del pilota sta oggi sugli step
+  `APPROVAZIONE_CLIENTE` delle due edizioni pubblicate di PREVENTIVI (9011 nella globale, 9668 in quella di un
+  emittente); le edizioni ritirate di quell'emittente non lo avevano. «Seedato solo sullo step 9011» (§2) non
+  è più vero. Per OFFERTA il passo 1 del §7 è quindi un'edizione pubblicata, e il binding va su ogni edizione
+  che porta il milestone.
+- **Il trigger reconcile prende solo il codice del tipo**:
+  `pratiche.trgfn_documento_reconcile_proiezione('PREVENTIVO')`, `AFTER UPDATE OF stato_doc_preventivo_id … WHEN
+  (… IS DISTINCT FROM …)`. La forma a due argomenti del §3 e del §7 è superata (lo dice anche l'avviso in testata).
+- **La normalizzazione degli stati** (§2, riga D1): `is_abortito` c'è ora su tutti e quattro gli
+  `stati_doc_*` (e su DDT e reso), `is_bozza` non esiste più in nessuna tabella.
+- **`pratiche_sorgenti`** ha la chiave tipizzata (`sorgente_id` / `sorgente_uid`, lotto P). Fatto datato: i link
+  COLLEGATO nascono ancora tutti senza `flusso_id` (G-est.2 non è operativo, §9 R1).
+- **`vendite.fn_push_offerta_a_contratto`**: firma `(p_offerta_id, p_pratica_id, p_chiudi_contratto_esistente
+  boolean DEFAULT false)`; il terzo parametro è la successione su sovrapposizione. Scrive il contratto in
+  `pratiche_sorgenti` come `COLLEGATO` **senza** `flusso_id` e non riceve il flusso: l'allarme 🔴 del §9 R1 resta
+  valido. Il vincolo «un'offerta genera al più un documento vivo fra contratto e ordine» sta in
+  `vendite.fn_offerta_documenti_vivi`.
+- **`vendite.fn_link_commessa_sorgente`** non scrive `pratiche_sorgenti`: lega la commessa alla sua sorgente
+  (`p_commessa_id, p_sorgente_tipo_id, p_sorgente_chiave, p_sorgente_riga, p_meta`). Non è uno scrittore di
+  COLLEGATO, e la «stessa verifica» chiesta al §9 R1 si chiude così.
+- **Lato applicativo**, dal codice del 2026-12-09: `ordini_service._completa_flusso_ordine_pratica` c'è ancora
+  (R2 resta valido); la conversione offerta→ordine è `ordini_service.crea_ordine_da_offerta`; l'endpoint
+  `da-pratica` esiste solo per il preventivo (`ApiPreventivoStatoDaPratica`). Lato FE, le voci di
+  `flussoCompletionRegistry` le iscrive ogni dominio dal suo `src/<dominio>/iscrizioni.js`
+  (`iscriviDialogCompletamento`); per gli step con l'esito calcolato dal dominio c'è il registro gemello
+  `flussoDomainCompletionRegistry`.
+- **Guide** (`scripts/guide_coinvolte.py`, 2026-12-09): [Gestione Pratiche](../../guide/gestione-pratiche.md)
+  §«Avanzamento su esito proiettato (GUIDA)» è **coerente** (descrive il meccanismo, col preventivo come primo
+  caso). [Gestione Offerte commerciali](../../guide/gestione-offerte-commerciali.md) §8 era **indietro** sulla
+  firma del push e sulla successione: aggiornata lo stesso giorno.
 
 ## 3. Cosa resta davvero — due pezzi per dominio (+ 2 di contorno)
 
@@ -131,7 +194,7 @@ proiezione per-flusso (MOSTRA) coerente anche sui passi a valle.
   NEGATIVO); (b) oggi è **COLLEGATO senza `flusso_id`** nella catena PREVENTIVI → **Forma C** con il nodo
   del §4 da sciogliere. Da affrontare **dopo** la decisione sull'àncora; (c) ⚠️ **il milestone ORDINE
   avanza già oggi in modo imperativo** — `ordini_service._completa_flusso_ordine_pratica`
-  ([ordini_service.py:262](../../../../backend/apps/vendite/services/ordini_service.py)) completa
+  ([ordini_service.py](../../../../backend/apps/vendite/services/ordini_service.py)) completa
   `CONFERMA_ORDINE`/`INVIO_COMMESSA` (POSITIVO) all'azione standalone. Quindi per ORDINE la reconcile
   dichiarativa **non riempie un vuoto: converte imperativo→dichiarativo** (il valore aggiunto è coprire i
   versi mancanti — `ANNULLATO`=NEGATIVO — e i cambi-stato standalone non passati dall'azione-pratica). Serve
@@ -295,7 +358,9 @@ sotto riguardano il *framing* e il *coordinamento con altre attività*, non erro
     Il rischio che R1 voleva evitare (seconda modifica di firma → `DROP FUNCTION`) è scongiurato per i
     **preventivi**, ma per **offerta è ancora tutto da pagare**: se G-est.2 dovrà valere anche lì, la
     firma va progettata **ora**, nello stesso brief-DB, non dopo. Stessa verifica da fare su
-    `vendite.fn_link_commessa_sorgente` (altro scrittore di COLLEGATO).
+    `vendite.fn_link_commessa_sorgente` (altro scrittore di COLLEGATO). ⚠️ Riscontro del 2026-12-09 (§2-bis):
+    `fn_push_offerta_a_contratto` ha ora un terzo parametro (`p_chiudi_contratto_esistente`) e ancora nessun
+    `p_flusso_id`; `fn_link_commessa_sorgente` non scrive `pratiche_sorgenti`, quindi la sua verifica è chiusa.
 - **R2 — ORDINE: cutover esplicito imperativo→dichiarativo.** Aggiungere alla checklist Passo N per ORDINE
   un passo «**neutralizza `_completa_flusso_ordine_pratica`**» (mirror del pilota che ha disattivato
   l'handler `accetta_preventivo`). Senza, binding G2 e spinta imperativa scattano entrambi su 9013/9014
