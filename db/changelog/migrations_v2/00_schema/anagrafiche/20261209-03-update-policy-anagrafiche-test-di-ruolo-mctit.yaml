@@ -1,0 +1,159 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# anagrafiche: il test di ruolo delle policy RLS in una sottoquery, calcolato una
+#   volta per istruzione.
+#   Brief: brief-db-policy-test-di-ruolo-una-volta-per-istruzione (Q-TR-1, Q-TR-2).
+#
+# Il perche': scritto nudo, current_setting('app.ruolo_applicativo', true) =
+#   '<VESTE>' sotto una policy e' stimato come un'uguaglianza qualunque (lo 0,5%
+#   delle righe): ogni tabella sotto policy risulta stimata a una manciata di
+#   righe, e i piani con piu' tabelle sotto policy degenerano in cicli annidati.
+#   In una sottoquery scalare non correlata, la forma del perimetro
+#   (linee-guida-sql §10.3), il test e' un valore calcolato una volta per
+#   istruzione e la stima perde quel fattore. La semantica non cambia: la GUC ha
+#   lo stesso valore per tutta l'istruzione, e senza GUC il test vale falso.
+# Le policy (12):
+#   anagrafiche.billing_account.rls_billing_account_ef_whitelist
+#   anagrafiche.billing_account.rls_billing_account_ef_whitelist_ins
+#   anagrafiche.billing_account.rls_billing_account_self_ownership
+#   anagrafiche.categorie_clienti_listini.rls_categorie_clienti_listini_ef_whitelist
+#   anagrafiche.clienti.rls_clienti_ef_whitelist
+#   anagrafiche.clienti.rls_clienti_self_ownership
+#   anagrafiche.identita_digitali.rls_identita_digitali_ef_whitelist
+#   anagrafiche.iscrizioni.rls_iscrizioni_ef_whitelist
+#   anagrafiche.istanze_dati_precontrattuali.rls_istanze_dati_precontrattuali_ef_whitelist
+#   anagrafiche.soggetti_titoli_iva.rls_soggetti_titoli_iva_ef_whitelist
+#   anagrafiche.soggetti_titoli_iva_ambiti.rls_soggetti_titoli_iva_ambiti_ef_whitelist
+#   anagrafiche.soggetti_titoli_iva_movimenti.rls_soggetti_titoli_iva_movimenti_ef_whitelist
+# ALTER POLICY ... USING / WITH CHECK: nome, comando, ruoli e PERMISSIVE
+#   invariati, cambia solo il test di ruolo. Espressioni dal vivo (dbdev,
+#   2026-12-09), lette con search_path = pg_catalog (ogni nome qualificato) e
+#   uguali sullo scratch. Le espressioni di prima tornano col blocco di ritorno.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/anagrafiche/20261209-03-update-policy-anagrafiche-test-di-ruolo-mctit.yaml
+
+  - changeSet:
+      id: 20261209-03-update-policy-anagrafiche-test-di-ruolo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche: il test di ruolo delle 12 policy RLS in una sottoquery, calcolato una volta per istruzione.
+        Brief: brief-db-policy-test-di-ruolo-una-volta-per-istruzione (Q-TR-2).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "12"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_policies
+               WHERE (schemaname, tablename, policyname) IN (('anagrafiche', 'billing_account', 'rls_billing_account_ef_whitelist'), ('anagrafiche', 'billing_account', 'rls_billing_account_ef_whitelist_ins'), ('anagrafiche', 'billing_account', 'rls_billing_account_self_ownership'), ('anagrafiche', 'categorie_clienti_listini', 'rls_categorie_clienti_listini_ef_whitelist'), ('anagrafiche', 'clienti', 'rls_clienti_ef_whitelist'), ('anagrafiche', 'clienti', 'rls_clienti_self_ownership'), ('anagrafiche', 'identita_digitali', 'rls_identita_digitali_ef_whitelist'), ('anagrafiche', 'iscrizioni', 'rls_iscrizioni_ef_whitelist'), ('anagrafiche', 'istanze_dati_precontrattuali', 'rls_istanze_dati_precontrattuali_ef_whitelist'), ('anagrafiche', 'soggetti_titoli_iva', 'rls_soggetti_titoli_iva_ef_whitelist'), ('anagrafiche', 'soggetti_titoli_iva_ambiti', 'rls_soggetti_titoli_iva_ambiti_ef_whitelist'), ('anagrafiche', 'soggetti_titoli_iva_movimenti', 'rls_soggetti_titoli_iva_movimenti_ef_whitelist'))
+                 AND coalesce(qual, '') || ' ' || coalesce(with_check, '') ~ 'current_setting\(''app\.ruolo_applicativo'''
+                 AND coalesce(qual, '') || ' ' || coalesce(with_check, '') !~ 'SELECT \(current_setting\(''app\.ruolo_applicativo'''
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $r$
+              BEGIN
+                  ALTER POLICY rls_billing_account_ef_whitelist ON anagrafiche.billing_account
+                      USING ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_sr_ids(script.fn_utente_di_sessione('anagrafiche.billing_account.rls_billing_account_ef_whitelist'::text)) AS fn_get_emittenti_scope_sr_ids), script.fn_get_ba_emittente_sr_id(id))))
+                      WITH CHECK ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_sr_ids(script.fn_utente_di_sessione('anagrafiche.billing_account.rls_billing_account_ef_whitelist'::text)) AS fn_get_emittenti_scope_sr_ids), script.fn_get_ba_emittente_sr_id(id))));
+                  ALTER POLICY rls_billing_account_ef_whitelist_ins ON anagrafiche.billing_account
+                      WITH CHECK (( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)));
+                  ALTER POLICY rls_billing_account_self_ownership ON anagrafiche.billing_account
+                      USING ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE'::text)) AND script.fn_scope_ba_perimetro(( SELECT script.fn_get_identita_ba_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint) AS fn_get_identita_ba_perimetro), id)));
+                  ALTER POLICY rls_categorie_clienti_listini_ef_whitelist ON anagrafiche.categorie_clienti_listini
+                      USING ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('anagrafiche.categorie_clienti_listini.rls_categorie_clienti_listini_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('listino'::text, listino_id))))
+                      WITH CHECK ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('anagrafiche.categorie_clienti_listini.rls_categorie_clienti_listini_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('listino'::text, listino_id))));
+                  ALTER POLICY rls_clienti_ef_whitelist ON anagrafiche.clienti
+                      USING ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_sr_ids(script.fn_utente_di_sessione('anagrafiche.clienti.rls_clienti_ef_whitelist'::text)) AS fn_get_emittenti_scope_sr_ids), script.fn_get_ba_emittente_sr_id(billing_account_id))))
+                      WITH CHECK ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_sr_ids(script.fn_utente_di_sessione('anagrafiche.clienti.rls_clienti_ef_whitelist'::text)) AS fn_get_emittenti_scope_sr_ids), script.fn_get_ba_emittente_sr_id(billing_account_id))));
+                  ALTER POLICY rls_clienti_self_ownership ON anagrafiche.clienti
+                      USING ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE'::text)) AND script.fn_scope_ba_perimetro(( SELECT script.fn_get_identita_ba_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint) AS fn_get_identita_ba_perimetro), billing_account_id)));
+                  ALTER POLICY rls_identita_digitali_ef_whitelist ON anagrafiche.identita_digitali
+                      USING ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_sr_ids(script.fn_utente_di_sessione('anagrafiche.identita_digitali.rls_identita_digitali_ef_whitelist'::text)) AS fn_get_emittenti_scope_sr_ids), emittente_soggetto_ruolo_id)))
+                      WITH CHECK ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_sr_ids(script.fn_utente_di_sessione('anagrafiche.identita_digitali.rls_identita_digitali_ef_whitelist'::text)) AS fn_get_emittenti_scope_sr_ids), emittente_soggetto_ruolo_id)));
+                  ALTER POLICY rls_iscrizioni_ef_whitelist ON anagrafiche.iscrizioni
+                      USING ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_sr_ids(script.fn_utente_di_sessione('anagrafiche.iscrizioni.rls_iscrizioni_ef_whitelist'::text)) AS fn_get_emittenti_scope_sr_ids), emittente_soggetto_ruolo_id)));
+                  ALTER POLICY rls_istanze_dati_precontrattuali_ef_whitelist ON anagrafiche.istanze_dati_precontrattuali
+                      USING ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_sr_ids(script.fn_utente_di_sessione('anagrafiche.istanze_dati_precontrattuali.rls_istanze_dati_precontrattuali_ef_whitelist'::text)) AS fn_get_emittenti_scope_sr_ids), script.fn_get_ba_emittente_sr_id(script.fn_get_ba_id_da_coppia(istanza_utility_id, utility_id)))))
+                      WITH CHECK ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_sr_ids(script.fn_utente_di_sessione('anagrafiche.istanze_dati_precontrattuali.rls_istanze_dati_precontrattuali_ef_whitelist'::text)) AS fn_get_emittenti_scope_sr_ids), script.fn_get_ba_emittente_sr_id(script.fn_get_ba_id_da_coppia(istanza_utility_id, utility_id)))));
+                  ALTER POLICY rls_soggetti_titoli_iva_ef_whitelist ON anagrafiche.soggetti_titoli_iva
+                      USING ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('anagrafiche.soggetti_titoli_iva.rls_soggetti_titoli_iva_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), emittente_fiscale_id)))
+                      WITH CHECK ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('anagrafiche.soggetti_titoli_iva.rls_soggetti_titoli_iva_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), emittente_fiscale_id)));
+                  ALTER POLICY rls_soggetti_titoli_iva_ambiti_ef_whitelist ON anagrafiche.soggetti_titoli_iva_ambiti
+                      USING ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND (EXISTS ( SELECT 1
+                     FROM anagrafiche.soggetti_titoli_iva t
+                    WHERE ((t.id = soggetti_titoli_iva_ambiti.titolo_iva_id) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('anagrafiche.soggetti_titoli_iva_ambiti.rls_soggetti_titoli_iva_ambiti_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), t.emittente_fiscale_id))))))
+                      WITH CHECK ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND (EXISTS ( SELECT 1
+                     FROM anagrafiche.soggetti_titoli_iva t
+                    WHERE ((t.id = soggetti_titoli_iva_ambiti.titolo_iva_id) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('anagrafiche.soggetti_titoli_iva_ambiti.rls_soggetti_titoli_iva_ambiti_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), t.emittente_fiscale_id))))));
+                  ALTER POLICY rls_soggetti_titoli_iva_movimenti_ef_whitelist ON anagrafiche.soggetti_titoli_iva_movimenti
+                      USING ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND (EXISTS ( SELECT 1
+                     FROM anagrafiche.soggetti_titoli_iva t
+                    WHERE ((t.id = soggetti_titoli_iva_movimenti.titolo_iva_id) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('anagrafiche.soggetti_titoli_iva_movimenti.rls_soggetti_titoli_iva_movimenti_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), t.emittente_fiscale_id))))))
+                      WITH CHECK ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND (EXISTS ( SELECT 1
+                     FROM anagrafiche.soggetti_titoli_iva t
+                    WHERE ((t.id = soggetti_titoli_iva_movimenti.titolo_iva_id) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('anagrafiche.soggetti_titoli_iva_movimenti.rls_soggetti_titoli_iva_movimenti_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), t.emittente_fiscale_id))))));
+              END
+              $r$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $r$
+              BEGIN
+                  ALTER POLICY rls_billing_account_ef_whitelist ON anagrafiche.billing_account
+                      USING (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_sr_ids(script.fn_utente_di_sessione('anagrafiche.billing_account.rls_billing_account_ef_whitelist'::text)) AS fn_get_emittenti_scope_sr_ids), script.fn_get_ba_emittente_sr_id(id))))
+                      WITH CHECK (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_sr_ids(script.fn_utente_di_sessione('anagrafiche.billing_account.rls_billing_account_ef_whitelist'::text)) AS fn_get_emittenti_scope_sr_ids), script.fn_get_ba_emittente_sr_id(id))));
+                  ALTER POLICY rls_billing_account_ef_whitelist_ins ON anagrafiche.billing_account
+                      WITH CHECK ((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text));
+                  ALTER POLICY rls_billing_account_self_ownership ON anagrafiche.billing_account
+                      USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE'::text) AND script.fn_scope_ba_perimetro(( SELECT script.fn_get_identita_ba_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint) AS fn_get_identita_ba_perimetro), id)));
+                  ALTER POLICY rls_categorie_clienti_listini_ef_whitelist ON anagrafiche.categorie_clienti_listini
+                      USING (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('anagrafiche.categorie_clienti_listini.rls_categorie_clienti_listini_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('listino'::text, listino_id))))
+                      WITH CHECK (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('anagrafiche.categorie_clienti_listini.rls_categorie_clienti_listini_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('listino'::text, listino_id))));
+                  ALTER POLICY rls_clienti_ef_whitelist ON anagrafiche.clienti
+                      USING (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_sr_ids(script.fn_utente_di_sessione('anagrafiche.clienti.rls_clienti_ef_whitelist'::text)) AS fn_get_emittenti_scope_sr_ids), script.fn_get_ba_emittente_sr_id(billing_account_id))))
+                      WITH CHECK (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_sr_ids(script.fn_utente_di_sessione('anagrafiche.clienti.rls_clienti_ef_whitelist'::text)) AS fn_get_emittenti_scope_sr_ids), script.fn_get_ba_emittente_sr_id(billing_account_id))));
+                  ALTER POLICY rls_clienti_self_ownership ON anagrafiche.clienti
+                      USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE'::text) AND script.fn_scope_ba_perimetro(( SELECT script.fn_get_identita_ba_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint) AS fn_get_identita_ba_perimetro), billing_account_id)));
+                  ALTER POLICY rls_identita_digitali_ef_whitelist ON anagrafiche.identita_digitali
+                      USING (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_sr_ids(script.fn_utente_di_sessione('anagrafiche.identita_digitali.rls_identita_digitali_ef_whitelist'::text)) AS fn_get_emittenti_scope_sr_ids), emittente_soggetto_ruolo_id)))
+                      WITH CHECK (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_sr_ids(script.fn_utente_di_sessione('anagrafiche.identita_digitali.rls_identita_digitali_ef_whitelist'::text)) AS fn_get_emittenti_scope_sr_ids), emittente_soggetto_ruolo_id)));
+                  ALTER POLICY rls_iscrizioni_ef_whitelist ON anagrafiche.iscrizioni
+                      USING (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_sr_ids(script.fn_utente_di_sessione('anagrafiche.iscrizioni.rls_iscrizioni_ef_whitelist'::text)) AS fn_get_emittenti_scope_sr_ids), emittente_soggetto_ruolo_id)));
+                  ALTER POLICY rls_istanze_dati_precontrattuali_ef_whitelist ON anagrafiche.istanze_dati_precontrattuali
+                      USING (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_sr_ids(script.fn_utente_di_sessione('anagrafiche.istanze_dati_precontrattuali.rls_istanze_dati_precontrattuali_ef_whitelist'::text)) AS fn_get_emittenti_scope_sr_ids), script.fn_get_ba_emittente_sr_id(script.fn_get_ba_id_da_coppia(istanza_utility_id, utility_id)))))
+                      WITH CHECK (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_sr_ids(script.fn_utente_di_sessione('anagrafiche.istanze_dati_precontrattuali.rls_istanze_dati_precontrattuali_ef_whitelist'::text)) AS fn_get_emittenti_scope_sr_ids), script.fn_get_ba_emittente_sr_id(script.fn_get_ba_id_da_coppia(istanza_utility_id, utility_id)))));
+                  ALTER POLICY rls_soggetti_titoli_iva_ef_whitelist ON anagrafiche.soggetti_titoli_iva
+                      USING (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('anagrafiche.soggetti_titoli_iva.rls_soggetti_titoli_iva_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), emittente_fiscale_id)))
+                      WITH CHECK (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('anagrafiche.soggetti_titoli_iva.rls_soggetti_titoli_iva_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), emittente_fiscale_id)));
+                  ALTER POLICY rls_soggetti_titoli_iva_ambiti_ef_whitelist ON anagrafiche.soggetti_titoli_iva_ambiti
+                      USING (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND (EXISTS ( SELECT 1
+                     FROM anagrafiche.soggetti_titoli_iva t
+                    WHERE ((t.id = soggetti_titoli_iva_ambiti.titolo_iva_id) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('anagrafiche.soggetti_titoli_iva_ambiti.rls_soggetti_titoli_iva_ambiti_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), t.emittente_fiscale_id))))))
+                      WITH CHECK (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND (EXISTS ( SELECT 1
+                     FROM anagrafiche.soggetti_titoli_iva t
+                    WHERE ((t.id = soggetti_titoli_iva_ambiti.titolo_iva_id) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('anagrafiche.soggetti_titoli_iva_ambiti.rls_soggetti_titoli_iva_ambiti_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), t.emittente_fiscale_id))))));
+                  ALTER POLICY rls_soggetti_titoli_iva_movimenti_ef_whitelist ON anagrafiche.soggetti_titoli_iva_movimenti
+                      USING (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND (EXISTS ( SELECT 1
+                     FROM anagrafiche.soggetti_titoli_iva t
+                    WHERE ((t.id = soggetti_titoli_iva_movimenti.titolo_iva_id) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('anagrafiche.soggetti_titoli_iva_movimenti.rls_soggetti_titoli_iva_movimenti_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), t.emittente_fiscale_id))))))
+                      WITH CHECK (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND (EXISTS ( SELECT 1
+                     FROM anagrafiche.soggetti_titoli_iva t
+                    WHERE ((t.id = soggetti_titoli_iva_movimenti.titolo_iva_id) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('anagrafiche.soggetti_titoli_iva_movimenti.rls_soggetti_titoli_iva_movimenti_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), t.emittente_fiscale_id))))));
+              END
+              $r$;

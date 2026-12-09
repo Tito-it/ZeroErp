@@ -1,6 +1,6 @@
 **Best Practice e Convenzioni**
 
-> **Ultimo aggiornamento**: 4 dicembre 2026
+> **Ultimo aggiornamento**: 9 dicembre 2026
 >
 > 👀 **Vedi anche:**   
 > Per come applicare queste best practice nelle migrazioni, consulta il documento  
@@ -1873,12 +1873,32 @@ sottoquery scalare **non correlata**: PostgreSQL la valuta una volta
 (`InitPlan`). La forma per lo scope emittente:
 
 ```sql
-USING ((current_setting('app.ruolo_applicativo', true) = 'OPERATORE')
+USING ((SELECT current_setting('app.ruolo_applicativo', true) = 'OPERATORE')
        AND script.fn_scope_ef_perimetro(
                (SELECT script.fn_get_emittenti_scope_pk_ids(
                    script.fn_utente_di_sessione('<schema>.<tabella>.<policy>'))),
                emittente_fiscale_id))
 ```
+
+⛔ **Anche la veste sta in una sottoquery** (rev 2026-12-09, `20261209-01…-12`).
+Il test di ruolo non dipende dalla riga come il perimetro, e si scrive nella stessa
+forma: `(SELECT current_setting('app.ruolo_applicativo', true) = '<VESTE>')`, in
+`USING` e in `WITH CHECK`, in ogni policy. Scritto nudo costa poco per riga, ma il
+difetto è un altro: sotto una policy il planner non lo tratta come una costante e lo
+stima come un'uguaglianza qualunque, lo **0,5%** delle righe. Per il terzo di default
+della funzione di scope, ogni tabella sotto policy risulta stimata a circa lo 0,2%
+delle sue righe, qualunque cosa contenga; su un'unione di più tabelle sotto policy il
+planner sceglie cicli annidati con la tabella interna letta per intero a ogni giro,
+convinto che il giro sia uno. In sottoquery il test è un parametro calcolato una volta,
+stimato come un booleano qualunque (½): la stima resta un sesto delle righe, che non
+inganna il planner. La semantica non cambia: la GUC ha lo stesso valore per tutta
+l'istruzione, e senza GUC il test vale falso (zero righe, il fail-closed del
+[contratto delle GUC](/guide/contratto-guc-app)). Da owner il difetto non si vede:
+fuori dalla policy lo stesso confronto è riconosciuto come costante (§13.1).
+Lo guardano tre test del presidio qui sotto: il testo (ogni lettura della veste
+preceduta da `( SELECT (`), il piano (la veste non sta in un `Filter`) e la stima, su
+una tabella costruita. Le policy dello storico le scrive in questa forma
+`dbops.fn_storico_arma_scope`.
 
 Resta una `fn_scope_*` (questa sezione) e i GUC li passa la policy (§10.4). Per
 riga resta la funzione di scope, pura (~1,5 µs).
@@ -1924,7 +1944,7 @@ Per la veste **`CLIENTE`** il perimetro sono i **conti**: quelli del suo cliente
 l'azienda della veste, se la veste è utilizzabile oggi. Per riga, il conto della riga:
 
 ```sql
-USING ((current_setting('app.ruolo_applicativo', true) = 'CLIENTE')
+USING ((SELECT current_setting('app.ruolo_applicativo', true) = 'CLIENTE')
        AND script.fn_scope_ba_perimetro(
                (SELECT script.fn_get_identita_ba_perimetro(
                    NULLIF(current_setting('app.current_identita_id', true), '')::bigint)),
@@ -1942,7 +1962,7 @@ il soggetto della riga, che le tabelle del fornitore portano in colonna (qui il 
 ricevuto, `acquisti.ddt`):
 
 ```sql
-USING ((current_setting('app.ruolo_applicativo', true) = 'FORNITORE_PORTALE')
+USING ((SELECT current_setting('app.ruolo_applicativo', true) = 'FORNITORE_PORTALE')
        AND script.fn_scope_sr_perimetro(
                (SELECT script.fn_get_identita_sr_perimetro(
                    NULLIF(current_setting('app.current_identita_id', true), '')::bigint,
@@ -2124,7 +2144,7 @@ una funzione, che il planner non ragiona col `NOT NULL`:
 
 ```sql
 WITH CHECK (
-    current_setting('app.ruolo_applicativo', true) = 'OPERATORE'
+    (SELECT current_setting('app.ruolo_applicativo', true) = 'OPERATORE')
     AND (num_nulls(conto_id) = 1          -- tace: rifiuta il NOT NULL
          OR EXISTS (SELECT 1 FROM … WHERE … = conto_id AND <perimetro>))
 )

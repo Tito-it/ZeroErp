@@ -1,6 +1,6 @@
 # Guida — Un database che resta veloce
 
-> **Ultimo aggiornamento**: 9 novembre 2026
+> **Ultimo aggiornamento**: 9 dicembre 2026
 >
 > **Destinatari**: sviluppatori database e backend, e chiunque debba capire perché
 > una schermata o un test è diventato lento
@@ -129,6 +129,7 @@ Ognuno ha la sua regola nelle linee guida; qui c'è il sintomo, per riconoscerlo
 | Veloce da amministratore, lenta come applicazione | una condizione non è «sicura» per il planner e non entra nell'indice sotto la policy | [§8.5-bis](/linee-guida-sql#85-bis-sotto-una-policy-rls-entra-nellindice-solo-una-clausola-leakproof), [§13.3](/linee-guida-sql#133-un-cast-o-una-funzione-nel-join-verso-una-tabella-sotto-policy) |
 | Una funzione costa sempre uguale, anche quando il lavoro è poco | ripianifica a ogni chiamata invece di tenere il piano in memoria | [§13.4](/linee-guida-sql#134-il-piano-generico-plan_cache_mode-sulla-funzione) |
 | Secondi su una funzione che dovrebbe metterci millisecondi, anche a database vuoto | il planner stima un lavoro enorme e compila la query (JIT) prima di eseguirla | [§13.5](/linee-guida-sql#135-il-jit-jit-off-dove-il-piano-tiene-i-rami-di-piu-modi) |
+| Ogni tabella sotto policy è stimata a una manciata di righe, e un'unione di più tabelle sotto policy rilegge per intero la tabella interna a ogni giro | il test della veste è scritto nudo nella policy, e il planner lo stima come un filtro qualunque invece di calcolarlo una volta | [§10.3](/linee-guida-sql#103-logica-di-scope-in-funzioni-scriptfn_scope_) |
 | La policy viene applicata a tutta la tabella invece che alle poche righe cercate | il planner crede che la policy costi quasi niente, o che una funzione restituisca mille righe invece di una | [§10.3](/linee-guida-sql#103-logica-di-scope-in-funzioni-scriptfn_scope_), [§13.6](/linee-guida-sql#136-dichiarare-costo-e-cardinalita-cost-e-rows) |
 | Dopo una modifica innocua, tutto torna lento | una riscrittura della funzione ha perso un'impostazione che non si vede nel suo testo | [§13.7](/linee-guida-sql#137-le-proprieta-invisibili-nel-corpo-si-ripetono-a-ogni-create-or-replace) |
 
