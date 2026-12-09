@@ -73,6 +73,15 @@
 #     Scritto dal proprietario della tabella (il migrate): il guard di sola
 #     lettura dello standard (20261020-07) lo lascia passare.
 #   * Le copie degli emittenti NON si toccano qui (Q-5).
+#   * Una sorgente che comincia OGGI l'ha pubblicata un changeSet precedente
+#     nello stesso migrate (database da zero: 20261020-25 l'ordine,
+#     20261028-01 la fattura, 20261029-06 preventivo, contratto e offerta).
+#     Due versioni dallo stesso giorno sono E_DOCUMENTI_VERSIONE_OVERLAP: la
+#     sorgente, se non ha stampato e nessuna copia ne deriva, si spegne
+#     (attivo = false) e la nuova la sostituisce dallo stesso giorno.
+#     Corretto il 2026-12-09, dopo l'apply su dbdev (dove le sorgenti erano
+#     di giorni prima e il ramo non scatta): validCheckSums porta il checksum
+#     di allora, cosi' dbdev non lo riesegue.
 # ------------------------------------------------------------
 
 databaseChangeLog:
@@ -82,6 +91,11 @@ databaseChangeLog:
       id: 20261208-59-template-standard-note-di-stampa
       author: mctit
       runOnChange: false
+      # Il checksum del corpo applicato su dbdev il 2026-12-09, prima della
+      # correzione della sorgente che comincia oggi (testata): li' il ramo nuovo
+      # non scatta, e il changeSet non si riesegue.
+      validCheckSums:
+        - 9:3093ab4f642506b2695e944ae25c7470
       failOnError: true
       comment: >
         Modelli standard di preventivo, contratto, offerta, ordine, DDT e fattura: versione nuova che
@@ -361,6 +375,30 @@ databaseChangeLog:
                       IF EXISTS (SELECT 1 FROM documenti.template_documenti_versioni b
                                   WHERE b.template_documento_id = v_tpl AND b.stato = 'BOZZA') THEN
                           RAISE EXCEPTION 'Standard % con una BOZZA gia'' presente: rivederla prima di pubblicare.', r.codice;
+                      END IF;
+
+                      -- La sorgente comincia oggi: l'ha pubblicata un changeSet precedente
+                      -- nello stesso migrate (un database costruito da zero, o un
+                      -- aggiornamento che porta piu' evoluzioni insieme). Due versioni
+                      -- dallo stesso giorno non possono stampare tutte e due
+                      -- (E_DOCUMENTI_VERSIONE_OVERLAP): la sorgente, che non ha stampato
+                      -- niente e da cui nessuna copia deriva, si spegne, e la nuova la
+                      -- sostituisce dallo stesso giorno. Se ha gia' stampato, o una copia
+                      -- ne deriva, ci si ferma: spegnerla toglierebbe una versione in uso.
+                      IF v_src.valido_dal >= v_oggi THEN
+                          IF EXISTS (SELECT 1 FROM documenti.documenti_generati g
+                                      WHERE g.template_versione_id = v_src.id)
+                             OR EXISTS (SELECT 1 FROM documenti.template_documenti_versioni d
+                                         WHERE d.derivata_da_versione_id = v_src.id) THEN
+                              RAISE EXCEPTION
+                                'Standard %: la versione % comincia oggi (%) ed e'' gia'' in uso (documenti generati o copie derivate): la nuova non puo'' partire lo stesso giorno. Rilanciare il migrate domani.',
+                                r.codice, v_src.versione, v_src.valido_dal;
+                          END IF;
+                          UPDATE documenti.template_documenti_versioni
+                             SET attivo = false
+                           WHERE id = v_src.id;
+                          RAISE NOTICE 'standard %: la versione % cominciava oggi e non ha stampato: spenta, la sostituisce la nuova.',
+                              r.codice, v_src.versione;
                       END IF;
 
                       -- Q-LD-7: le sostituzioni a testo esatto, una volta ciascuna.
