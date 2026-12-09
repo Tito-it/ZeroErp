@@ -38,6 +38,7 @@ from apps.core.services.auth_constants import NOME_SISTEMA_EMAIL
 from apps.core.services.auth_helpers import valida_nuova_password
 from apps.core.services.email_service import EmailDispatchService
 from apps.core.services.error_manager import ErrorManager
+from apps.core.services.locale_formatters import format_datetime
 from apps.core.services.payload_helpers import PayloadValidator, campi_db_sul_corpo
 from apps.core.services.token_service import TokenService
 
@@ -113,7 +114,7 @@ class IscrizioneService:
         # La prova della nascita giudica coi guard del soggetto, che nominano
         # le colonne (`comune_id`): il campo torna sulla chiave della domanda.
         with campi_db_sul_corpo(CAMPI_PAYLOAD_SOGGETTO), transaction.atomic():
-            self._repo.registra(
+            domanda = self._repo.registra(
                 indirizzo=indirizzo, email=email, tipo_soggetto_dettaglio_id=tipo_id,
                 token_hash=token_hash, provenienza=provenienza,
                 facoltativi=_facoltativi(payload), indirizzi=indirizzi,
@@ -121,7 +122,7 @@ class IscrizioneService:
         # La porta c'e': il verbo l'ha appena trovata dallo stesso indirizzo.
         porta = self._porte.porta_dell_indirizzo(indirizzo)
         if porta is not None:
-            self._spedisci(email, f"{porta['url']}{PERCORSO_LINK}/{token_plain}")
+            self._spedisci(email, f"{porta['url']}{PERCORSO_LINK}/{token_plain}", domanda["scadenza"])
         return {"message": MESSAGGIO_DOMANDA}
 
     # Scopo: La pagina del link: la conferma chiedera' la password? Un token
@@ -215,12 +216,16 @@ class IscrizioneService:
         assert porta is not None
         return porta
 
-    def _spedisci(self, email: str, link: str) -> None:
+    # ⭐ `scadenza` e' una data e ora, non una durata (Q-RA1-1, 2026-12-09):
+    #    la durata del link la decide il verbo, non il BE, e si passa cio' che
+    #    il verbo ha reso. Gli inviti e il reset passano `scadenza_ore`
+    #    perche' la loro durata e' una costante del BE.
+    def _spedisci(self, email: str, link: str, scadenza: Any) -> None:
         try:
             self._email.send_email(
                 codice_template=TEMPLATE_ISCRIZIONE,
                 destinatario=email,
-                variabili={"azienda": NOME_SISTEMA_EMAIL, "link": link},
+                variabili={"azienda": NOME_SISTEMA_EMAIL, "link": link, "scadenza": format_datetime(scadenza)},
                 ambito="SISTEMA",
             )
         except Exception:

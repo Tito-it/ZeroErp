@@ -21,12 +21,14 @@ Indice test eseguiti:
 5)  EmettiTests.test_con_password_vera_token_cross
 6)  EmettiTests.test_invalida_la_veste_prima_del_token_nuovo
 7)  EmettiTests.test_veste_fuori_dalla_porta_esplode
+7c) EmettiTests.test_la_porta_shop_non_emette (Q-RT-1)
 7a) InvitaTests.test_veste_e_token_insieme_poi_la_spedizione (Q-BE-B6-1)
 7b) InvitaTests.test_senza_veste_niente
 8)  SpedisciTests.test_email_partita_segna_l_invito
 8a) SpedisciTests.test_email_non_partita_non_segna_l_invito (F-3)
 8c) SpedisciTests.test_email_con_eccezione_non_solleva_e_non_segna_l_invito
 8b) SpedisciTests.test_il_flusso_sceglie_il_template_della_porta
+8f) SpedisciTests.test_la_porta_shop_non_spedisce (Q-RT-1) — niente mail
 8d) SpedisciTests.test_con_azienda_il_link_parte_dalla_porta_principale
 8e) SpedisciTests.test_azienda_senza_porta_l_invito_non_parte — sale col suo codice, niente mail
 9)  AttivaTests.test_con_password_il_verbo_poi_la_password
@@ -201,8 +203,19 @@ class EmettiTests(TestCase):
         invito, _, tokens, _ = _invito(ha_password=False)
         with self.assertRaises(ValueError):
             invito.emetti(
-                PORTA_SHOP, auth_user_id=42, identita_id=1,
+                PORTA_PORTALE, auth_user_id=42, identita_id=1,
                 ruolo_applicativo="OPERATORE", invitato_da_user_id=1,
+            )
+        tokens.create.assert_not_called()
+
+    # Scopo: Q-RT-1 — la porta shop attiva i link gia' spediti, non ne emette
+    # di nuovi: nessun token, e nessun template da spedire.
+    def test_la_porta_shop_non_emette(self, _tx):
+        invito, _, tokens, _ = _invito(ha_password=False)
+        with self.assertRaises(ValueError):
+            invito.emetti(
+                PORTA_SHOP, auth_user_id=42, identita_id=1,
+                ruolo_applicativo="CLIENTE", invitato_da_user_id=1,
             )
         tokens.create.assert_not_called()
 
@@ -377,8 +390,6 @@ class SpedisciTests(TestCase):
             (PORTA_OPERATORE, True, "INVITO_OPERATORE_CROSS"),
             (PORTA_PORTALE, False, "INVITO_PORTALE"),
             (PORTA_PORTALE, True, "INVITO_PORTALE_CROSS"),
-            (PORTA_SHOP, False, "INVITO_SHOP"),
-            (PORTA_SHOP, True, "INVITO_SHOP_CROSS"),
         )
         for porta, is_cross, atteso in casi:
             with self.subTest(porta=porta.nome, is_cross=is_cross):
@@ -392,6 +403,22 @@ class SpedisciTests(TestCase):
                 kwargs = email.send_email.call_args.kwargs
                 self.assertEqual(kwargs["codice_template"], atteso)
                 self.assertNotIn("is_cross", kwargs["variabili"])
+
+    # Scopo: Q-RT-1 — la porta shop non ha template: spedire da lei e' un
+    # errore del chiamante, e nessuna mail parte.
+    def test_la_porta_shop_non_spedisce(self):
+        from apps.core.services.invito_veste import EmissioneInvito
+
+        for is_cross in (False, True):
+            with self.subTest(is_cross=is_cross):
+                invito, _, _, email = _invito(ha_password=False)
+                with self.assertRaises(ValueError):
+                    invito.spedisci(
+                        PORTA_SHOP, EmissioneInvito(token="abc", is_cross=is_cross),
+                        auth_user_id=42, identita_id=500, destinatario="m@x.it",
+                        invitato_da_user_id=1, variabili={},
+                    )
+                email.send_email.assert_not_called()
 
 
 @patch(f"{_BB}.transaction")

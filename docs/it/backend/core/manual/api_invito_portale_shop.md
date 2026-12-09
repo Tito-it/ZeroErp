@@ -43,7 +43,7 @@ cliente del portale la veste `SHOP_CUSTOMER`, dal 2026-12-04 risponde 501
 | `AuthRepository.get_credenziale_per_email` | La credenziale di un'email con username e vesti (`script.fn_get_credenziale_per_email`, sotto la row level security di chi chiede): il reinvio e il dialog del consenso |
 | `InvitoVeste` · `attiva_veste` · `PORTA_PORTALE` / `PORTA_SHOP` | Building block unico (`apps/core/services/invito_veste.py`): token, reinvio, email, attivazione; la porta porta tipi token, template, link, codici |
 | `TokenService` | Token monouso tipo `INVITO_PORTALE` / `ATTIVAZIONE_PORTALE_CROSS` / `INVITO_SHOP` / `ATTIVAZIONE_SHOP_CROSS`, scadenza 72h |
-| `EmailDispatchService` | Template `INVITO_PORTALE` (clienti/fornitori) e `INVITO_SHOP` (shop customer); nel flusso CROSS `INVITO_PORTALE_CROSS` / `INVITO_SHOP_CROSS` |
+| `EmailDispatchService` | Template `INVITO_PORTALE` (clienti e fornitori); nel flusso CROSS `INVITO_PORTALE_CROSS`. La porta shop non spedisce: non ha template |
 | `apply_new_password` | Set password + reset flag `deve_cambiare_password` in transazione |
 | `AuthRepository.auth_user_ha_password` | Discriminante dei due flussi: l'`auth_user` ha una password utilizzabile? |
 | `TokenService.accetta_invito_veste` | Il verbo `anagrafiche.fn_accetta_invito_veste`: consuma il token e accende la sua veste (entrambi i flussi), dal 2026-12-07; prima `consume` + `AuthRepository.attiva_identita`, ritirata |
@@ -559,11 +559,15 @@ ogni porta dice cio' che distingue un invito dall'altro:
 | --- | --- | --- |
 | `token_invito` | `INVITO_PORTALE` | `INVITO_SHOP` |
 | `token_cross` | `ATTIVAZIONE_PORTALE_CROSS` | `ATTIVAZIONE_SHOP_CROSS` |
-| `template` | `INVITO_PORTALE` | `INVITO_SHOP` |
-| `template_cross` | `INVITO_PORTALE_CROSS` | `INVITO_SHOP_CROSS` |
+| `template` | `INVITO_PORTALE` | nessuno (`None`) |
+| `template_cross` | `INVITO_PORTALE_CROSS` | nessuno (`None`) |
 | `link_path` | `/attivazione-portale` | `/attivazione-shop` |
 | `codice_invito` / `codice_attivazione` | `E_INVITO_PORTALE` / `E_ATTIVAZIONE_PORTALE` | `E_INVITO_PORTALE` / `E_ATTIVAZIONE_SHOP` |
 | `scadenza_ore` | 72 | 72 |
+
+⛔ **Una porta senza template non invita** (`PortaInvito.invita` falso): `emetti` e `spedisci`
+su `PORTA_SHOP` sollevano `ValueError`, errore del chiamante come una veste fuori dalla porta.
+`porta_della_veste` non la sceglie mai, perché per `CLIENTE` trova prima la porta del portale.
 
 ⭐ **La base del link** (2026-12-04, brief-db-accessi-area-clienti §5.14.6 punto 3): il
 link è `{base}{link_path}/{token}`. Per la veste `CLIENTE` la base è l'`url` della **porta
@@ -590,16 +594,14 @@ fornitore, che un'azienda non ha, la base è `FRONTEND_URL`. Fino ad allora era 
 
 ## Dipendenza DB
 
-Il template email `INVITO_SHOP` deve essere seedato in
-`config.email_template`. Proposta SQL idempotente disponibile in
-[backend/scripts/db-proposals/PROPOSTA_seed_email_invito_shop.sql](../../../../../backend/scripts/db-proposals/PROPOSTA_seed_email_invito_shop.sql)
-— da applicare su `dev/db-tid` aggiungendo la riga al file CSV
-`email_template.csv` (changelog `runOnChange` + UPSERT).
+I template `INVITO_PORTALE` e `INVITO_PORTALE_CROSS` stanno in `config.email_template`, e la
+giuntura fra i loro segnaposto e le variabili del BE la prova
+[test_template_invito_db.py](../../../../../backend/apps/core/tests/db/test_template_invito_db.py).
+`INVITO_SHOP` e `INVITO_SHOP_CROSS` non li compone nessuno, perché la porta shop non ha template, ed
+escono dal seed nel giro dei ritiri (brief-db-accessi-area-clienti §5.15.16, G, Q-RT-1).
 
-Senza il seed, l'invito shop **funziona comunque end-to-end** (token
-emesso, identita creata, response 200) ma **l'email non parte** (si
-logga `email_failed` ma il flow non si rompe — `try/except` esplicito
-per garantire il recovery via copia manuale del link).
+Se il template manca o l'email non parte, il token resta valido: `spedisci` rende `inviato: false`,
+lo scrive nel log e non segna l'invito. L'operatore rimanda.
 
 ---
 

@@ -72,12 +72,15 @@ class PortaInvito:
     ruoli: tuple[str, ...]
     token_invito: str
     token_cross: str
-    template: str
+    # ⚠️ `None` = la porta non INVITA piu': attiva solo i token gia' emessi
+    #    (`PORTA_SHOP`, Q-RT-1, 2026-12-09). Emettere o spedire da lei e' un
+    #    errore del chiamante (`invita`).
+    template: str | None
     # Il template del flusso con un clic (credenziale che ha gia' una
     # password): un testo diverso, non un ramo dentro lo stesso testo — il
     # motore dei template sostituisce `{{chiave}}` e basta (brief
     # blocco-login §15, B-16). Il testo resta dato, nel DB.
-    template_cross: str
+    template_cross: str | None
     link_path: str
     codice_invito: str
     codice_attivazione: str
@@ -87,6 +90,20 @@ class PortaInvito:
     @property
     def token_tipi(self) -> tuple[str, str]:
         return (self.token_invito, self.token_cross)
+
+    # Scopo: La porta emette e spedisce inviti, o attiva solo quelli gia'
+    #        emessi (senza template).
+    @property
+    def invita(self) -> bool:
+        return self.template is not None and self.template_cross is not None
+
+    # Scopo: Il template del flusso: nuovo o con un clic. Su una porta che non
+    #        invita esplode, come una veste fuori dalla porta.
+    def template_del_flusso(self, *, is_cross: bool) -> str:
+        codice = self.template_cross if is_cross else self.template
+        if codice is None:
+            raise ValueError(f"La porta {self.nome} non spedisce inviti")
+        return codice
 
 
 PORTA_OPERATORE = PortaInvito(
@@ -117,13 +134,16 @@ PORTA_PORTALE = PortaInvito(
 # ATTIVARE i token shop gia' emessi: il DB ne ha portato il meta a CLIENTE
 # (brief-db-accessi-area-clienti §5.10.5, punto 1). Che cosa diventa lo shop e'
 # la decisione D2 di Tid.
+# ⛔ Senza template dal 2026-12-09 (Q-RT-1): `INVITO_SHOP` e `INVITO_SHOP_CROSS`
+#    non li componeva nessuno, ed escono dal seed. I TIPI di token `INVITO_SHOP`
+#    e `ATTIVAZIONE_SHOP_CROSS` restano: sono quelli dei link gia' spediti.
 PORTA_SHOP = PortaInvito(
     nome="SHOP",
     ruoli=(RUOLO_APPLICATIVO_CLIENTE,),
     token_invito="INVITO_SHOP",  # noqa: S106 — codice del tipo token, non un segreto
     token_cross="ATTIVAZIONE_SHOP_CROSS",  # noqa: S106 — codice del tipo token, non un segreto
-    template="INVITO_SHOP",
-    template_cross="INVITO_SHOP_CROSS",
+    template=None,
+    template_cross=None,
     link_path="/attivazione-shop",
     codice_invito="E_INVITO_PORTALE",
     codice_attivazione="E_ATTIVAZIONE_SHOP",
@@ -271,6 +291,8 @@ class InvitoVeste:
         invitato_da_user_id: int,
         meta: dict[str, Any] | None = None,
     ) -> EmissioneInvito:
+        if not porta.invita:
+            raise ValueError(f"La porta {porta.nome} non emette inviti")
         if ruolo_applicativo not in porta.ruoli:
             raise ValueError(f"Veste {ruolo_applicativo!r} fuori dalla porta {porta.nome}")
         with transaction.atomic():
@@ -345,12 +367,13 @@ class InvitoVeste:
         # ⛔ La base PRIMA della mail e fuori dal `try`: un invito senza link
         #    giusto non parte, e il rifiuto risale col suo codice
         #    (`E_AZIENDA_SENZA_PORTA`), non come «mail non partita».
+        codice_template = porta.template_del_flusso(is_cross=emissione.is_cross)
         link = f"{self._base_del_link(emittente_soggetto_ruolo_id)}{porta.link_path}/{emissione.token}"
         try:
             log_id, spedita = self._email_service.send_email(
                 # Il flusso sceglie il TESTO: «scegli la password» (nuovo) o
                 # «entra con le credenziali che usi gia'» (un clic).
-                codice_template=porta.template_cross if emissione.is_cross else porta.template,
+                codice_template=codice_template,
                 destinatario=destinatario,
                 variabili={
                     **variabili,

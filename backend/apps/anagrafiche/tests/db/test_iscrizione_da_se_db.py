@@ -209,6 +209,8 @@ class IscrizioneDaSeDbTests(unittest.TestCase):
     def test_domanda_link_e_conferma(self) -> None:
         self.assertEqual({"message": MESSAGGIO_DOMANDA}, self._domanda())
         self.assertEqual("iscritto.primo@example.invalid", self.email.spedite[-1]["destinatario"])
+        # Q-RA1-1: la scadenza resa dal verbo arriva al template, formattata.
+        self.assertTrue(self.email.spedite[-1]["variabili"]["scadenza"])
         token = self._token_spedito()
 
         self.assertEqual({"valid": True, "requires_password": True}, self.svc.richiede_password(token))

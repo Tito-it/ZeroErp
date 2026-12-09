@@ -74,7 +74,7 @@ Ciò che la pagina propone, in una lettura sola (Q-BE-A-1 (a)).
 | Chiave | Da dove |
 |---|---|
 | `utilities` | `fn_utility_aperte_iscrizione` sull'azienda della porta. Vuoto = iscrizione chiusa; una sola = nessuna scelta |
-| `nature`, `default_tipo_soggetto_dettaglio_id` | Le nature del ruolo cliente `CL` (`config.tipi_ruoli_nature_ammesse`, Q-BE-A-2 (a)), le stesse righe del lookup `tipi-soggetto-dettaglio`; il default dal parametro `DEFAULT_TIPO_SOGGETTO_DETTAGLIO_CL` con la cascata dell'azienda della porta |
+| `nature`, `default_tipo_soggetto_dettaglio_id` | Le nature del ruolo cliente `CL` (`config.tipi_ruoli_nature_ammesse`, Q-BE-A-2 (a)), le stesse righe del lookup `tipi-soggetto-dettaglio`; il default dal parametro `DEFAULT_TIPO_SOGGETTO_DETTAGLIO_CL` con la cascata dell'azienda della porta. ⚠️ L'elenco lo calcola oggi una query del BE (`get_config_resolver`) che legge la «matrice assente» diversamente dal trigger del DB: con righe tutte spente propone ogni natura, che il DB poi rifiuta. Si ritira quando il BB di R-A-2 rende l'elenco (brief-db-accessi-area-clienti §5.15.16, Q-A2-a, ok Tid 2026-12-09) |
 | `per_natura[<id>].tipi_indirizzo` | I tipi di indirizzo proponibili per la natura, col loro `obbligatorio` (come `lookup/tipi-soggetto-dettaglio/<id>/indirizzi/`) |
 | `per_natura[<id>].forme_giuridiche` | Le forme giuridiche ammesse per la natura (come `lookup/forme-giuridiche/?tipo_soggetto_dettaglio_id=`) |
 | `stati`, `province` | Come `stati/lookup/` e `province/lookup/` |
@@ -130,8 +130,10 @@ POST /api/v1/auth/iscrizione/
 ```
 
 Il token lo genera il BE (`TokenService.nuova_coppia()`), al DB va l'hash. L'email (template
-`ISCRIZIONE_CONFERMA`, variabili `azienda` e `link`) parte best-effort fuori dalla transazione: se non parte, la
+`ISCRIZIONE_CONFERMA`, variabili `azienda`, `link` e `scadenza`) parte best-effort fuori dalla transazione: se non parte, la
 domanda resta e il log dice `iscrizione.email_non_spedita`, senza l'indirizzo.
+`scadenza` è la data e ora del link resa dal verbo (`format_datetime`, ora locale), non una durata: la
+decide il DB (Q-RA1-1, 2026-12-09).
 
 ## 4. Il link
 
