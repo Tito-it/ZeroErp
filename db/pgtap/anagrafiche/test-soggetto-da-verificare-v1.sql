@@ -5,13 +5,15 @@
 -- Il soggetto da verificare: il segno, i freni dei documenti fiscali, la verifica.
 --   anagrafiche.soggetti.da_verificare                          (20261204-40)
 --   anagrafiche.trgfn_soggetti_guard_da_verificare              (-41)
---   anagrafiche.fn_soggetto_da_verificare_del_billing_account   (-42)
+--   anagrafiche.fn_soggetto_da_verificare_del_billing_account   (-42; porta del nucleo: 20261208-51)
+--   anagrafiche.fn_soggetto_da_verificare_del_billing_account_visibile (20261208-51, il nucleo INVOKER)
 --   script.fn_check_fattura_emettibile, il motivo nuovo         (-43)
 --   shop.trgfn_ricevute_guard_soggetto_da_verificare            (-44)
 --   anagrafiche.fn_check_verifica_soggetto                      (-45)
 --   anagrafiche.fn_verifica_soggetto                            (-46)
 --   dbops.fn_pgtap_segna_da_verificare                          (-47)
---   Brief: brief-db-accessi-area-clienti §5.6.5 punto 3 (D-P1, D-P6, D-P10, D-P12), §5.15 (L3).
+--   Brief: brief-db-accessi-area-clienti §5.6.5 punto 3 (D-P1, D-P6, D-P10, D-P12), §5.15 (L3);
+--          §5.15.16, R-F-2 (Q-RF-1: il nucleo INVOKER e la porta DEFINER).
 --
 -- ⭐ Il caso si COSTRUISCE (regola zero): una fattura in bozza col suo mondo
 --   (azienda A, operatore, cliente: dbops.fn_pgtap_crea_fattura) e un'azienda
@@ -28,11 +30,13 @@
 --   BEFORE parlano prima della RLS, quindi il 10-bis e' lo stesso coi due
 --   runner, e il 16-bis prova che il guard del soggetto non frena piu'.
 --
--- Elenco test (plan 21):
+-- Elenco test (plan 23):
 --   La forma
 --    1) la colonna: NOT NULL, default false
 --    2) i due guard montati: sui soggetti e sulle ricevute
---    3) le tre funzioni: il BB e la check STABLE DEFINER, il verbo DEFINER
+--    3) le quattro funzioni: il BB (la porta) e la check STABLE DEFINER, il nucleo
+--       STABLE INVOKER, il verbo DEFINER
+--    3-bis) la porta chiama il nucleo (pg_depend): la regola ha un corpo solo
 --   Il segno si scrive solo dai verbi
 --    4) ⛔ l'app accende il segno: E_SOGGETTO_VERIFICA_SOLO_DAL_VERBO
 --    5) l'app riscrive il segno com'era: passa
@@ -46,6 +50,8 @@
 --   La verifica
 --   11) ⛔ l'operatore senza il livello TUTTO: E_PERMESSO_NEGATO
 --   12) la check per l'operatore di B, senza conti del soggetto: il motivo
+--   12-bis) per l'operatore di B il nucleo tace (il conto e' fuori dal suo
+--       perimetro) e la porta no; da proprietario la RLS non c'e': skip
 --   13) ⛔ l'operatore di B verifica: E_SOGGETTO_VERIFICA_FUORI_AZIENDA
 --   14) l'operatore di A verifica: true, e il segno e' spento
 --   15) di nuovo: false, niente da fare
@@ -67,7 +73,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 -- pgtap-contesto: escluso — il contesto lo apre il builder della fattura, e
 --   il test lo sposta fra gli operatori delle due aziende.
 
-SELECT plan(21);
+SELECT plan(23);
 
 -- ============================================================
 -- Fixture
@@ -121,12 +127,25 @@ SELECT is(
   (SELECT array_agg(p.proname::text || ':' || p.provolatile::text || ':' || p.prosecdef::text ORDER BY p.proname)
      FROM pg_proc p
     WHERE p.oid IN ('anagrafiche.fn_soggetto_da_verificare_del_billing_account(bigint)'::regprocedure,
+                    'anagrafiche.fn_soggetto_da_verificare_del_billing_account_visibile(bigint)'::regprocedure,
                     'anagrafiche.fn_check_verifica_soggetto(uuid)'::regprocedure,
                     'anagrafiche.fn_verifica_soggetto(uuid)'::regprocedure)),
   ARRAY['fn_check_verifica_soggetto:s:true',
         'fn_soggetto_da_verificare_del_billing_account:s:true',
+        'fn_soggetto_da_verificare_del_billing_account_visibile:s:false',
         'fn_verifica_soggetto:v:true'],
-  '3) il BB e la check STABLE e DEFINER, il verbo DEFINER');
+  '3) la porta e la check STABLE e DEFINER, il nucleo STABLE e INVOKER, il verbo DEFINER');
+
+-- La porta non ripete la regola: la sua sola dipendenza fra le funzioni e' il
+--   nucleo (BEGIN ATOMIC: la chiamata sta in pg_depend).
+SELECT is(
+  (SELECT array_agg(d.refobjid ORDER BY d.refobjid)
+     FROM pg_depend d
+    WHERE d.classid = 'pg_proc'::regclass
+      AND d.objid = 'anagrafiche.fn_soggetto_da_verificare_del_billing_account(bigint)'::regprocedure
+      AND d.refclassid = 'pg_proc'::regclass),
+  ARRAY['anagrafiche.fn_soggetto_da_verificare_del_billing_account_visibile(bigint)'::regprocedure::oid],
+  '3-bis) la porta chiama il nucleo, e nient''altro: la regola ha un corpo solo');
 
 -- ============================================================
 -- Il segno si scrive solo dai verbi
@@ -215,6 +234,23 @@ SELECT is(
   (SELECT m -> 0 ->> 'codice' FROM (SELECT anagrafiche.fn_check_verifica_soggetto((SELECT soggetto_id FROM t_s)) AS m) x),
   'E_SOGGETTO_VERIFICA_FUORI_AZIENDA',
   '12) la check per l''operatore di B, che non ha conti del soggetto: il motivo');
+
+-- Il conto della fattura e' dell'azienda A: per l'operatore di B e' fuori dal
+--   perimetro. Il nucleo legge con i suoi diritti e tace; la porta legge come
+--   il proprietario e risponde. E' la differenza che il cruscotto eredita.
+-- ⚠️ Da proprietario (la prova dei changeSet) la RLS non si applica e il conto
+--   si vede: il caso si prova solo come applicazione, e li' non scatta lo skip.
+SELECT CASE
+  WHEN EXISTS (SELECT 1 FROM anagrafiche.billing_account ba
+                WHERE ba.id = (SELECT billing_account_id FROM t_f))
+  THEN skip('12-bis) il conto di A si vede da B: RLS non applicata a questo ruolo (owner o BYPASSRLS)', 1)
+  ELSE is(
+    jsonb_build_array(
+      anagrafiche.fn_soggetto_da_verificare_del_billing_account_visibile((SELECT billing_account_id FROM t_f)),
+      anagrafiche.fn_soggetto_da_verificare_del_billing_account((SELECT billing_account_id FROM t_f))),
+    jsonb_build_array(NULL::uuid, (SELECT soggetto_id FROM t_s)),
+    '12-bis) per l''operatore di B il nucleo tace sul conto di A, la porta no')
+END;
 
 SELECT is(
   dbops.fn_pgtap_codice_errore(format(
