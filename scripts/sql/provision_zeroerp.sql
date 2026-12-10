@@ -809,6 +809,11 @@ WHERE (n.nspname, p.proname) IN (
         ('magazzino', 'fn_scrivi_movimento'), ('magazzino', 'fn_ricalcola_valore_giacenza'),
         -- ⭐ Dal 2026-09-28 (Lotto 3): lo storno. Forward 90_end/20260928-83.
         ('magazzino', 'fn_storna_movimenti_sorgente'),
+        -- ⭐ Dal 2026-12-10 i lucchetti del registro e il consumo dei blocchi: ci si arriva
+        --   solo dalla primitiva, dai posting e dallo storno. La revoca nasce nei changeSet
+        --   20261209-15, -20 e -21; brief brief-db-revisione-magazzino (§13).
+        ('magazzino', 'fn_prendi_lucchetti_registro'), ('magazzino', 'fn_consuma_blocchi'),
+        ('magazzino', 'fn_riapri_blocchi_consumati'),
         -- ⭐ Dal 2026-10-01 i posting della bolla e del reso stanno in vendite
         --   (erano magazzino.fn_posta_ddt / fn_posta_reso dal 28-09): il registro
         --   non legge le tabelle dei documenti. Forward 90_end/20261001-24; brief

@@ -48,8 +48,8 @@
 --   13) il verbo SENZA identita' in sessione -> E_PERMESSO_NEGATO
 --   14) il verbo nel perimetro, con registra_magazzino -> PASSA: la porta e' una porta
 --   Il lock (struttura: la serializzazione non si prova in pgTAP):
---   15) la primitiva contiene pg_advisory_xact_lock a due argomenti col suo namespace
---   16) ...e la chiave e' (magazzino, articolo) — il perimetro del controllo
+--   15) la primitiva prende i lucchetti da magazzino.fn_prendi_lucchetti_registro, prima di leggere il registro
+--   16) ...e non ne prende di suoi (chi li ha presi lo guarda test-registro-lucchetti-e-valore-v1)
 --   Le funzioni riservate (has_function_privilege):
 --   17) primitiva e ricalcolo: l'app NON li esegue (neanche via PUBLIC)
 --   18) i due verbi: l'app li esegue
@@ -192,13 +192,14 @@ SELECT lives_ok(
 -- 15-16 Il lock (struttura)
 -- ============================================================
 SELECT ok(
-    (SELECT pg_get_functiondef(p.oid) LIKE '%pg_advisory_xact_lock(%hashtext(''magazzino.fn_scrivi_movimento'')%'
+    (SELECT strpos(p.prosrc, 'magazzino.fn_prendi_lucchetti_registro(') > 0
+            AND strpos(p.prosrc, 'magazzino.fn_prendi_lucchetti_registro(') < strpos(p.prosrc, 'FROM magazzino.movimenti ')
        FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'magazzino' AND p.proname = 'fn_scrivi_movimento'),
-    '15) pg_advisory_xact_lock a due argomenti, namespace = il nome della funzione');
+    '15) la primitiva prende i lucchetti dalla sede comune, prima di leggere il registro');
 SELECT ok(
-    (SELECT pg_get_functiondef(p.oid) LIKE '%hashtext(p_magazzino_id::text || '':'' || p_articolo_id::text)%'
+    (SELECT strpos(p.prosrc, 'pg_advisory') = 0
        FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'magazzino' AND p.proname = 'fn_scrivi_movimento'),
-    '16) la chiave del lock e'' (magazzino, articolo): il perimetro di tutto cio'' che si legge dentro');
+    '16) ...e non ne prende di suoi: chiave e ordine stanno in magazzino.fn_prendi_lucchetti_registro');
 
 -- ============================================================
 -- 17-18 Le funzioni riservate

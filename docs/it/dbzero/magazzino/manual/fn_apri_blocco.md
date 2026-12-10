@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `magazzino.fn_apri_blocco`
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -15,9 +15,10 @@
 >
 > Approfondimento funzioni:
 >
-> * [magazzino.fn_libera_blocco](/dbzero/magazzino/funzioni/fn_libera_blocco) — l'unico modo di chiuderlo
+> * [magazzino.fn_libera_blocco](/dbzero/magazzino/funzioni/fn_libera_blocco) — lo chiude chi rinuncia alla riserva
+> * [magazzino.fn_consuma_blocchi](/dbzero/magazzino/funzioni/fn_consuma_blocchi) — lo chiude l'uscita verso il suo beneficiario
 > * [script.fn_check_disponibilita_uscita](/dbzero/script/funzioni/fn_check_disponibilita_uscita) — il controllo che il blocco ferma
-> * [script.fn_check_riga_magazzino](/dbzero/script/funzioni/fn_check_riga_magazzino) — la posizione, giudicata come per un movimento
+> * [script.fn_check_riga_magazzino](/dbzero/script/funzioni/fn_check_riga_magazzino) — se l'articolo si tiene a magazzino
 
 ---
 
@@ -43,39 +44,33 @@ lo apre resta scritto in `meta` (`aperto_da`).
 
 ---
 
-### Il magazzino e la posizione
+### Il magazzino e l'articolo, niente di più fine
 
 Il verbo gira con i permessi del proprietario, quindi rimette a mano il perimetro: il magazzino
 deve esistere, essere attivo ed essere nel perimetro di chi agisce
 (`E_MAG_MAGAZZINO_NON_VALIDO` altrimenti).
 
-Lotto, seriale e ubicazione li giudica
-[fn_check_riga_magazzino](/dbzero/script/funzioni/fn_check_riga_magazzino), la stessa regola dei
-movimenti: obbligatori dove l'articolo o il magazzino li pretendono, vietati dove non servono,
-dell'articolo, del magazzino e della sua azienda. Il primo motivo di rifiuto è l'errore.
+Dell'articolo chiede solo che si tenga a magazzino, con la stessa check dei movimenti
+([fn_check_riga_magazzino](/dbzero/script/funzioni/fn_check_riga_magazzino)). Un articolo per lotti o
+per seriali si blocca **senza** dire quale.
+
+⛔ **Lotto, seriale e ubicazione si rifiutano** (`E_MAG_BLOCCO_SOLO_ARTICOLO`). Un blocco riserva una
+quantità dell'articolo nel magazzino, perché è a quella grana che il controllo di uscita lo conta:
+uno scaffale scritto sul blocco prometterebbe una riserva che nessuno fa rispettare. Chi vuole
+ricordarlo lo scrive nella nota.
 
 ---
 
-### Che cosa il blocco non fa
+### Chi ferma e chi no
 
-* **Non guarda la disponibilità**: si può bloccare più merce di quella che c'è. La vista della
-  disponibilità mostra allora un disponibile negativo.
-* **Non si consuma uscendo**: il blocco resta aperto finché qualcuno non lo libera con
-  [fn_libera_blocco](/dbzero/magazzino/funzioni/fn_libera_blocco).
-* **Conta per articolo**: il controllo di disponibilità somma i blocchi per magazzino e articolo,
-  qualunque lotto, seriale o ubicazione portino.
+* **Intestato a un soggetto**: ferma le uscite verso tutti gli altri, e non quelle verso di lui. La
+  bolla per quel soggetto passa e **consuma** il blocco. Conta il soggetto **nel suo ruolo**: un
+  blocco per Rossi fornitore ferma la bolla per Rossi cliente.
+* **Con la sola nota**: non è di nessuno, quindi ferma **tutti**, e nessuna uscita lo consuma. Si
+  chiude solo a mano.
 
----
-
-### ⚠️ Che cosa oggi non copre
-
-* **Il blocco ferma anche il suo beneficiario.** Il controllo di disponibilità non legge il
-  soggetto: ogni blocco manuale conta come blocco di altri, anche per la bolla verso il soggetto per
-  cui è stato aperto. È deciso che il blocco non fermi l'uscita verso il suo soggetto, e che
-  quell'uscita lo consumi.
-* **La grana fine è decorativa.** Il verbo accetta e valida lotto, seriale e ubicazione, ma il
-  blocco ferma solo alla grana dell'articolo: un blocco sul seriale S non impedisce che S esca. È
-  deciso che il blocco valga solo per articolo: il verbo rifiuterà lotto, seriale e ubicazione.
+Un blocco **non guarda la disponibilità**: si può bloccare più merce di quella che c'è, e la vista
+della disponibilità mostra allora un disponibile negativo.
 
 ---
 
@@ -84,8 +79,8 @@ dell'articolo, del magazzino e della sua azienda. Il primo motivo di rifiuto è 
 * `E_PERMESSO_NEGATO` — chi agisce non ha l'azione `blocca_merce`;
 * `E_MAG_CHIAMATA_NON_VALIDA` — manca il magazzino o l'articolo, o la quantità non è positiva;
 * `E_MAG_MAGAZZINO_NON_VALIDO` — il magazzino non esiste, è spento o è fuori perimetro;
-* il primo motivo di [fn_check_riga_magazzino](/dbzero/script/funzioni/fn_check_riga_magazzino)
-  (`E_MAG_LOTTO_OBBLIGATORIO`, `E_MAG_UBICAZIONE_DI_ALTRO_MAGAZZINO`, …);
+* `E_MAG_BLOCCO_SOLO_ARTICOLO` — è stato passato un lotto, un seriale o un'ubicazione;
+* `E_MAG_ARTICOLO_NON_GESTITO` — l'articolo non si tiene a magazzino;
 * `E_CONFIG_MANCANTE` — la causale `SCARICO_VEN` manca o è spenta.
 
 ---
@@ -94,6 +89,8 @@ dell'articolo, del magazzino e della sua azienda. Il primo motivo di rifiuto è 
 
 * `db/pgtap/magazzino/test-blocco-manuale-e-porta-lotto3-v1.sql` — l'attesa aperta con la
   quantità firmata, il permesso, l'app che esegue il verbo;
+* `db/pgtap/magazzino/test-blocco-beneficiario-v1.sql` — il lotto rifiutato, l'articolo per lotti
+  bloccato senza lotto, chi il blocco ferma e chi no;
 * `db/pgtap/magazzino/test-vw-disponibilita-v1.sql` e
   `db/pgtap/magazzino/test-fn-scrivi-movimento-disponibilita-v1.sql` — il blocco nella
   disponibilità e nel controllo di uscita.
@@ -104,6 +101,7 @@ dell'articolo, del magazzino e della sua azienda. Il primo motivo di rifiuto è 
 
 * 2026-09-28 — nasce con `brief-db-magazzino-lotto-3-scarico-da-ddt`: il blocco manuale diventa
   un atto con un verbo, e l'app perde la scrittura diretta sugli attesi.
+* 2026-12-10 — `brief-db-revisione-magazzino`: il blocco vale solo per articolo, ed è del suo beneficiario.
 
 ---
 

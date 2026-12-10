@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `magazzino.vw_giacenza_ubicazione`
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -37,12 +37,11 @@ attraverso, e un operatore vede i magazzini del **proprio emittente**. Meccanism
 
 ---
 
-### ⚠️ Che cosa oggi non copre
+### Uno scaffale non va sotto zero
 
-* **Quantità negative per ubicazione.** Il controllo di uscita guarda il fisico dell'articolo, del
-  lotto o del seriale nel magazzino, mai dell'ubicazione: un'uscita da uno scaffale vuoto passa se
-  la merce c'è altrove nel magazzino, e qui quello scaffale va sotto zero mentre la giacenza del
-  magazzino resta giusta. La correzione prevista: il controllo di uscita riceve l'ubicazione.
+Il controllo di uscita conta la merce nella posizione dichiarata: da uno scaffale vuoto non si esce,
+anche se l'articolo è altrove nel magazzino. Fa eccezione una causale che ammette lo stock negativo,
+che dal controllo non passa.
 
 ---
 
@@ -50,6 +49,8 @@ attraverso, e un operatore vede i magazzini del **proprio emittente**. Meccanism
 
 * `db/pgtap/magazzino/test-valore-giacenza-forma-v1.sql` — due ubicazioni dello stesso
   magazzino restano distinte; la vista è `security_invoker`.
+* `db/pgtap/magazzino/test-registro-lucchetti-e-valore-v1.sql` — l'uscita da uno scaffale vuoto è
+  rifiutata, e la frase dice quale.
 
 ---
 
@@ -57,6 +58,7 @@ attraverso, e un operatore vede i magazzini del **proprio emittente**. Meccanism
 
 * 2026-09-15 — prende la forma di oggi con il Lotto 1 (`brief-db-magazzino-lotto-1-terreno-vuoto`).
   Prima nessuna vista di magazzino era `security_invoker`.
+* 2026-12-10 — `brief-db-revisione-magazzino`: il controllo di uscita guarda l'ubicazione.
 
 ---
 

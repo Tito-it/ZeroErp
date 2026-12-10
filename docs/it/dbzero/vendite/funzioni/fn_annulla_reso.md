@@ -42,7 +42,6 @@ AS $function$
 DECLARE
     v_utente            config.user_override_azioni.auth_user_id%TYPE;
     v_reso              vendite.resi%ROWTYPE;
-    v_muove             boolean;   -- calcolato, nessuna colonna
     v_stato            config.stati_doc_reso.codice_interno%TYPE;
     v_emissione        config.stati_doc_reso.emissione%TYPE;
     v_stato_ann_id     config.stati_doc_reso.id%TYPE;
@@ -164,16 +163,12 @@ BEGIN
             NULL::uuid, p_reso_id::text);
     END IF;
 
-    -- La merce che era rientrata (rev 2026-09-28): letta PRIMA di cambiare
-    -- lo stato, sulla riga del reso com'e'.
-    v_muove := vendite.fn_reso_muove_merce(v_reso);
-
     -- Transizione -> ANNULLATO, dalla scrittura comune: la porta si apre per
     -- QUESTO reso.
     PERFORM script.fn_doc_scrivi_stato('vendite.resi'::regclass, p_reso_id, v_stato_ann_id);
 
-    -- Storno effetti solo se il reso era emesso: gli effetti (ordine, bolla,
-    -- carichi) nascono alla conferma, che e' l'emissione (la colonna
+    -- Ordine e bolla solo se il reso era emesso: quegli effetti
+    -- nascono alla conferma, che e' l'emissione (la colonna
     -- emissione dello stato di partenza).
     IF v_emissione THEN
         FOR v_ord IN
@@ -220,34 +215,33 @@ BEGIN
                 PERFORM script.fn_doc_scrivi_stato('vendite.ddt'::regclass, v_ddt_id, v_stato_cons_id);
             END IF;
         END IF;
-
-        -- Lo storno dei carichi (rev 2026-09-28, M-8): la merce riesce con
-        -- una riga opposta, al costo del carico. Se nel frattempo e' gia'
-        -- uscita di nuovo, la primitiva rifiuta l'uscita dello storno: il
-        -- registro non va sotto zero per un annullo.
-        IF v_muove THEN
-            -- Lo storno per DOCUMENTO: i carichi del reso, tutti (righe NULL).
-            -- ⛔ Il tipo che manca non e' «niente da stornare»: e' una
-            --    configurazione rotta, e un annullo che non storna lascerebbe
-            --    in giacenza merce che non c'e'.
-            SELECT s.id INTO v_sorgente_id
-              FROM config.sorgenti s
-             WHERE s.codice_interno = 'RESO_VENDITA';
-            IF v_sorgente_id IS NULL THEN
-                PERFORM script.fn_log_and_raise_error('vendite', 'vendite.fn_annulla_reso',
-                    'E_CONFIG_MANCANTE',
-                    jsonb_build_object('config', 'config.sorgenti.RESO_VENDITA'),
-                    NULL::uuid, VARIADIC ARRAY['sorgente RESO_VENDITA (config.sorgenti)']);
-            END IF;
-            PERFORM 1 FROM magazzino.fn_storna_movimenti_sorgente(
-                               v_sorgente_id, NULL::bigint[], p_sorgente_id => p_reso_id);
-        END IF;
     END IF;
+
+    -- Lo storno dei carichi: la merce riesce con una riga opposta, al costo e
+    -- al valore del carico. Se nel frattempo e' gia' uscita di nuovo, la
+    -- primitiva rifiuta: il registro non va sotto zero per un annullo.
+    -- Per DOCUMENTO, tutte le righe, e SEMPRE: decide il registro. Un reso mai
+    -- confermato non ha carichi e non si scrive niente. «Muove merce» non si
+    -- chiede: sarebbe una seconda risposta alla stessa domanda.
+    -- ⛔ Il tipo che manca non e' «niente da stornare»: e' una
+    --    configurazione rotta, e un annullo che non storna lascerebbe
+    --    in giacenza merce che non c'e'.
+    SELECT s.id INTO v_sorgente_id
+      FROM config.sorgenti s
+     WHERE s.codice_interno = 'RESO_VENDITA';
+    IF v_sorgente_id IS NULL THEN
+        PERFORM script.fn_log_and_raise_error('vendite', 'vendite.fn_annulla_reso',
+            'E_CONFIG_MANCANTE',
+            jsonb_build_object('config', 'config.sorgenti.RESO_VENDITA'),
+            NULL::uuid, VARIADIC ARRAY['sorgente RESO_VENDITA (config.sorgenti)']);
+    END IF;
+    PERFORM 1 FROM magazzino.fn_storna_movimenti_sorgente(
+                       v_sorgente_id, NULL::bigint[], p_sorgente_id => p_reso_id);
 END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_annulla_reso(p_reso_id bigint)
-IS 'Il verbo dell''annullo di un reso, con storno: verso lo stato di annullo (la colonna is_abortito di config.stati_doc_reso, ANNULLATO nel seed), gemello di vendite.fn_conferma_reso; da uno stato senza il passaggio nella matrice E_RESO_STATO_NON_ANNULLABILE. SECURITY DEFINER con search_path bloccato; testata FOR UPDATE nel perimetro (fuori perimetro E_RESO_NOT_FOUND); il permesso dalla riga del passaggio (script.fn_guard_passaggio): CONFERMATO -> ANNULLATO chiede conferma_reso, DRAFT -> ANNULLATO il solo permesso sul documento. Due rifiuti prima di qualunque scrittura: E_RESO_ANNULLO_CON_RICONSEGNE (la merce e'' gia'' ripartita) ed E_RESO_ANNULLO_CON_ACCREDITO (esiste una riga in vendite.resi_righe_accrediti: senza, le rettifiche negative resterebbero vive e la fatturazione emetterebbe una nota di credito per un reso annullato). Si rifiuta e non si cascata: l''annullo dell''accredito (vendite.fn_annulla_accredito_riga_reso) chiede un motivo, e un accredito non piu'' disfacibile lo dice lui (E_ACCREDITO_ANNULLO_NON_AMMESSO). Vincolo reciproco con script.fn_check_rinuncia_reversibile e vendite.fn_annulla_accredito_riga_reso: l''annullo dell''accredito cancella le righe di ponte, e i tre posti cambiano insieme. Lo storno solo se il reso era emesso (la colonna emissione dello stato di partenza): annullando un reso confermato che aveva fatto rientrare merce, i carichi si stornano per documento (magazzino.fn_storna_movimenti_sorgente sul reso; un tipo RESO_VENDITA assente e'' E_CONFIG_MANCANTE, non uno storno saltato) al costo del carico; se la merce e'' gia'' uscita di nuovo, la primitiva rifiuta. Lo stato del reso e il ritorno della bolla RESO -> CONSEGNATO, se il reso non copre piu'' tutta la merce (le sole righe di merce; contano i resi confermati), dalla scrittura comune script.fn_doc_scrivi_stato. La bolla si cerca per sorgente_id (la bolla ha chiave id). Lo stato dell''ordine lo proietta vendite.fn_ordine_proietta_stato_evasione. RETURNS void.';
+IS 'VERBO dell''annullo di un reso, verso lo stato di annullo del vocabolario; gemello di vendite.fn_conferma_reso. Da uno stato senza il passaggio nella matrice: E_RESO_STATO_NON_ANNULLABILE. SECURITY DEFINER con search_path bloccato; la testata si prende FOR UPDATE nel perimetro di chi agisce (E_RESO_NOT_FOUND). Il permesso e'' quello della riga del passaggio (script.fn_guard_passaggio). Due rifiuti prima di ogni scrittura: E_RESO_ANNULLO_CON_RICONSEGNE (la merce e'' gia'' ripartita) ed E_RESO_ANNULLO_CON_ACCREDITO (esiste una riga in vendite.resi_righe_accrediti: le rettifiche resterebbero vive e la fatturazione emetterebbe una nota di credito per un reso annullato; l''accredito si annulla prima, con il suo motivo). Il secondo rifiuto, script.fn_check_rinuncia_reversibile e vendite.fn_annulla_accredito_riga_reso leggono lo stesso ponte, e cambiano insieme. Se il reso era confermato: riproietta lo stato degli ordini e riporta la bolla da RESO a CONSEGNATO quando i resi confermati non coprono piu'' tutta la merce. Sempre: storna tutti i carichi che il reso ha a registro (magazzino.fn_storna_movimenti_sorgente), senza ricalcolare se il reso muove merce; se la merce e'' gia'' uscita di nuovo, la primitiva rifiuta. Un tipo di sorgente RESO_VENDITA assente e'' E_CONFIG_MANCANTE, non uno storno saltato. RETURNS void.';
 ```
 
 </div>

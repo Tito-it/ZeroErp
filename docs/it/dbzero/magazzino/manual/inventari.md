@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `magazzino.inventari`
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -129,7 +129,7 @@ L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un 
 
 * **Il conteggio non è datato.** Il piano confronta il contato con tutto il registro del
   magazzino nel momento della registrazione, non con il registro fino alla `data`, e la
-  registrazione non blocca il magazzino (il dettaglio in
+  registrazione ferma solo gli articoli contati, non il magazzino (il dettaglio in
   [fn_inventario_piano](/dbzero/magazzino/funzioni/fn_inventario_piano)). È deciso che il piano
   conti il registro fino alla data dell'inventario, lasciando fuori i movimenti successivi, e
   che la registrazione prenda un lucchetto per magazzino.

@@ -175,6 +175,7 @@ search:
 - [fn_crea_revisione_preventivo](funzioni/fn_crea_revisione_preventivo.md) — (latest review 14-09-2026) `vendite.fn_crea_revisione_preventivo(p_preventivo_id)` crea una **nuova revisione** di un preventivo vendita: copia testata, righe attive, componenti BoM e indirizzi. L'attivazione della revisione non e' piu' gestita qui: il flag `is_revision_attiva` e' stato rimosso dalla tabella e sostituito dalla colonna derivata `is_attiva` in `vendite.vw_preventivi`.
 - [fn_create_contratto](funzioni/fn_create_contratto.md) — (latest review 12-10-2026)
 - [fn_create_fatturazione_lotto](funzioni/fn_create_fatturazione_lotto.md) — (latest review 12-11-2026) La funzione **`vendite.fn_create_fatturazione_lotto()`** crea un lotto di fatturazione con parametri coerenti (competenza, utility, tipo documento, BA). Lo stato non lo sceglie: il lotto nasce nello stato iniziale del vocabolario [`config.stati_doc_fiscale`](/dbzero/config/manual/stati_doc_fiscale), che mette il trigger della nascita.
+- [fn_ddt_beneficiario](funzioni/fn_ddt_beneficiario.md) — **Dice per chi esce la merce di una bolla**: il suo destinatario, nel suo ruolo. Di lui sono i blocchi di magazzino che l'uscita può attraversare, e che consuma.
 - [fn_ddt_causale_magazzino](funzioni/fn_ddt_causale_magazzino.md)
 - [fn_ddt_merce_da_movimentare](funzioni/fn_ddt_merce_da_movimentare.md)
 - [fn_ddt_muove_merce](funzioni/fn_ddt_muove_merce.md)

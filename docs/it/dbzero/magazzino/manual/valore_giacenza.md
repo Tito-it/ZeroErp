@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `magazzino.valore_giacenza`
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -29,11 +29,11 @@
 
 È una **copia ricostruibile** del registro, non una fonte: la tiene aggiornata la primitiva
 di scrittura ([fn_scrivi_movimento](/dbzero/magazzino/funzioni/fn_scrivi_movimento)), che a
-ogni movimento aggiunge al valore la quantità per il costo unitario, arrotondata a sei
-decimali; un movimento senza costo aggiunge zero, ma la riga nasce lo stesso. In qualunque
-momento la copia si può rifare **ri-sommando** i costi scritti sui movimenti con
-[fn_ricalcola_valore_giacenza](/dbzero/magazzino/funzioni/fn_ricalcola_valore_giacenza), con
-lo stesso arrotondamento. Non è una ri-esecuzione: i costi unitari stanno sul registro, e sommarli basta. La spia
+ogni movimento aggiunge il `valore` scritto sul movimento; un movimento senza costo aggiunge
+zero, ma la riga nasce lo stesso. In qualunque momento la copia si può rifare **ri-sommando** i
+valori scritti sui movimenti con
+[fn_ricalcola_valore_giacenza](/dbzero/magazzino/funzioni/fn_ricalcola_valore_giacenza). Non è una
+ri-esecuzione: i valori stanno sul registro, e sommarli basta. La spia
 [dbops.vw_magazzino_valore_giacenza_divergente](/dbzero/dbops/views/vw_magazzino_valore_giacenza_divergente)
 dice quando copia e registro divergono, cioè quando qualcuno ha scritto fuori dalla porta.
 
@@ -50,6 +50,18 @@ struttura:
 * l'**entrata gemella** di un trasferimento al costo dell'uscita gemella;
 * un'**uscita** alla media corrente (valore diviso quantità), arrotondata a sei decimali;
 * uno **storno** al costo dell'originale, in entrata come in uscita.
+
+---
+
+### ⭐ Senza merce il valore è zero, e con la merce non è mai negativo
+
+Il movimento che porta la giacenza a zero, o sotto, porta via **tutto** il valore rimasto: il carico
+successivo non eredita residui. Lo storno di un carico si ferma al valore che c'è: se nel frattempo
+altre uscite alla media ne hanno preso una parte, la merce rimasta vale zero, e non meno. In quel caso
+vale zero anche se era costata: per riavere il suo costo si dovrebbero riscrivere le uscite già fatte.
+
+Le regole stanno nella [primitiva](/dbzero/magazzino/funzioni/fn_scrivi_movimento); la spia della
+divergenza segnala anche una coppia senza merce con un valore diverso da zero.
 
 ---
 
@@ -83,29 +95,14 @@ non passa dal guard.
 
 ---
 
-### ⚠️ Che cosa oggi non copre
-
-* **Il valore a quantità zero.** Oggi il valore può restare diverso da zero quando la quantità
-  arriva a zero (l'arrotondamento dell'uscita alla media; lo storno di un'entrata al costo
-  dell'originale) o diventare negativo, e un'uscita successiva scrive allora un costo negativo. La
-  spia della divergenza non vede questi casi: la ri-somma dei costi scritti dà lo stesso numero
-  della copia. È deciso che la primitiva porti a zero il valore quando la
-  quantità arriva a zero, e che la differenza vada nel movimento che ci arriva. Lo storno resta al
-  costo dell'originale; il valore negativo a quantità positiva dopo lo storno di un carico resta
-  possibile, ed è l'effetto del costo medio.
-* **Il ricalcolo non prende il lucchetto della primitiva.** Una scrittura che arriva mentre il
-  ricalcolo riscrive la copia può perdere il proprio incremento: lo strumento di riparazione crea la
-  divergenza che ripara. La correzione prevista: il ricalcolo prende lo stesso lucchetto della
-  primitiva, per magazzino e articolo.
-
----
-
 ### Test
 
 * `db/pgtap/magazzino/test-valore-giacenza-forma-v1.sql` — la forma della tabella e le viste
   su registro e valore, provate sui valori;
 * `db/pgtap/magazzino/test-fn-scrivi-movimento-valore-v1.sql` — la copia aggiornata dalla
   primitiva;
+* `db/pgtap/magazzino/test-registro-lucchetti-e-valore-v1.sql` — lo zero esatto, l'attraversamento
+  dello zero, lo storno entro il valore che c'è;
 * `db/pgtap/magazzino/test-valore-giacenza-divergenza-owner-v1.sql` — la spia della
   divergenza e il ricalcolo.
 
@@ -120,6 +117,7 @@ non passa dal guard.
   padre `magazzino.note`.
 * 2026-09-18 — la primitiva (Lotto 2) tiene aggiornata la copia, e l'app passa a sola
   lettura.
+* 2026-12-10 — `brief-db-revisione-magazzino`: la copia somma il valore dei movimenti, e senza merce torna a zero.
 
 ---
 

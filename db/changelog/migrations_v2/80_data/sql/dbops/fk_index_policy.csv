@@ -66,6 +66,7 @@ magazzino,movimenti,fk_mag_movimenti_ubicazione,CON_INDICE,NULL,CREATE INDEX IF 
 magazzino,movimenti_attesi,fk_mag_movimenti_attesi_articolo,CON_INDICE,NULL,CREATE INDEX IF NOT EXISTS ix_magazzino_movimenti_attesi_articolo_id ON magazzino.movimenti_attesi(articolo_id);
 magazzino,movimenti_attesi,fk_mag_movimenti_attesi_asset,SENZA_INDICE,NULL,CREATE INDEX IF NOT EXISTS ix_movimenti_attesi_asset_id ON magazzino.movimenti_attesi(asset_id);
 magazzino,movimenti_attesi,fk_mag_movimenti_attesi_causale,SENZA_INDICE,NULL,CREATE INDEX IF NOT EXISTS ix_movimenti_attesi_causale_id ON magazzino.movimenti_attesi(causale_id);
+magazzino,movimenti_attesi,fk_mag_movimenti_attesi_consumato_da,CON_INDICE,NULL,CREATE INDEX IF NOT EXISTS ix_movimenti_attesi_consumato_da_movimento_id ON magazzino.movimenti_attesi(consumato_da_movimento_id);
 magazzino,movimenti_attesi,fk_mag_movimenti_attesi_lotto,SENZA_INDICE,NULL,CREATE INDEX IF NOT EXISTS ix_movimenti_attesi_lotto_id ON magazzino.movimenti_attesi(lotto_id);
 magazzino,movimenti_attesi,fk_mag_movimenti_attesi_magazzino,CON_INDICE,NULL,CREATE INDEX IF NOT EXISTS ix_magazzino_movimenti_attesi_magazzino_id ON magazzino.movimenti_attesi(magazzino_id);
 magazzino,movimenti_attesi,fk_mag_movimenti_attesi_soggetto_ruolo,SENZA_INDICE,NULL,CREATE INDEX IF NOT EXISTS ix_movimenti_attesi_soggetto_ruolo_id ON magazzino.movimenti_attesi(soggetto_ruolo_id);

@@ -2,7 +2,7 @@
 # ⚙️ Funzione `fn_check_disponibilita_uscita`
 
 ```sql
-CREATE FUNCTION fn_check_disponibilita_uscita(p_magazzino_id bigint, p_articolo_id uuid, p_qta_uscita numeric, p_sorgente_tipo_id bigint, p_sorgente_riga bigint, p_sorgente_uid uuid, p_lotto_id bigint, p_asset_id bigint, p_ignora_blocchi boolean, p_sorgente_id bigint, p_sorgente_dettaglio bigint)
+CREATE FUNCTION fn_check_disponibilita_uscita(p_magazzino_id bigint, p_articolo_id uuid, p_qta_uscita numeric, p_sorgente_tipo_id bigint, p_sorgente_riga bigint, p_sorgente_uid uuid, p_lotto_id bigint, p_asset_id bigint, p_ignora_blocchi boolean, p_sorgente_id bigint, p_sorgente_dettaglio bigint, p_ubicazione_id bigint, p_beneficiario_soggetto_ruolo_id bigint)
 ```
 
 > 🔓 **Sicurezza**: `SECURITY INVOKER` (default) — gira con i privilegi di chi la chiama; owner `zeroerp_owner`.
@@ -12,7 +12,7 @@ CREATE FUNCTION fn_check_disponibilita_uscita(p_magazzino_id bigint, p_articolo_
 <div data-search-exclude markdown>
 
 ```sql
-CREATE OR REPLACE FUNCTION script.fn_check_disponibilita_uscita(p_magazzino_id bigint, p_articolo_id uuid, p_qta_uscita numeric, p_sorgente_tipo_id bigint DEFAULT NULL::bigint, p_sorgente_riga bigint DEFAULT NULL::bigint, p_sorgente_uid uuid DEFAULT NULL::uuid, p_lotto_id bigint DEFAULT NULL::bigint, p_asset_id bigint DEFAULT NULL::bigint, p_ignora_blocchi boolean DEFAULT false, p_sorgente_id bigint DEFAULT NULL::bigint, p_sorgente_dettaglio bigint DEFAULT NULL::bigint)
+CREATE OR REPLACE FUNCTION script.fn_check_disponibilita_uscita(p_magazzino_id bigint, p_articolo_id uuid, p_qta_uscita numeric, p_sorgente_tipo_id bigint DEFAULT NULL::bigint, p_sorgente_riga bigint DEFAULT NULL::bigint, p_sorgente_uid uuid DEFAULT NULL::uuid, p_lotto_id bigint DEFAULT NULL::bigint, p_asset_id bigint DEFAULT NULL::bigint, p_ignora_blocchi boolean DEFAULT false, p_sorgente_id bigint DEFAULT NULL::bigint, p_sorgente_dettaglio bigint DEFAULT NULL::bigint, p_ubicazione_id bigint DEFAULT NULL::bigint, p_beneficiario_soggetto_ruolo_id bigint DEFAULT NULL::bigint)
  RETURNS jsonb
  LANGUAGE plpgsql
  STABLE
@@ -27,9 +27,10 @@ AS $function$
 -- Ritorna: [] se ammessa; altrimenti array ORDINATO di
 --   {codice, reason, reason_key, dettaglio, valori}.
 -- Regole (D-L2-d):
---   1) FISICO alla grana piu' fine dichiarata: asset -> posizione dell'asset
---      in questo magazzino; lotto -> somma del lotto; altrimenti vw_giacenza;
---      deve valere >= richiesta, o E_MAG_GIACENZA_INSUFFICIENTE;
+--   1) FISICO nella posizione dichiarata: la somma del registro su TUTTE le
+--      dimensioni passate insieme (seriale, lotto, ubicazione); nessuna
+--      dimensione -> vw_giacenza; deve valere >= richiesta, o
+--      E_MAG_GIACENZA_INSUFFICIENTE;
 --   2) BLOCCHI alla grana dell'articolo: giacenza(articolo, magazzino) +
 --      somma FIRMATA degli attesi APERTA in USCITA (qta < 0) ALTRUI
 --      deve valere >= richiesta, o E_MAG_MERCE_BLOCCATA — salvo
@@ -37,8 +38,9 @@ AS $function$
 --   «Propria»: stesso tipo e stesso documento, e ogni livello che l'attesa
 --   valorizza (riga, dettaglio) uguale a quello di chi chiede: confronto per
 --   PREFISSO (un'attesa del documento intero e' propria di ogni sua riga).
---   Un blocco senza sorgente e' sempre altrui; chi chiede senza sorgente li
---   vede tutti come altrui. Un atteso in entrata (in arrivo) non e' un blocco.
+--   Un blocco MANUALE (senza sorgente) e' proprio se il suo beneficiario e'
+--   quello di chi chiede; uno con la sola nota non e' di nessuno e ferma
+--   tutti. Un atteso in entrata (in arrivo) non e' un blocco.
 -- Perimetro: INVOKER sotto RLS — chi non vede il magazzino legge zero.
 -- I numeri nei `valori` passano da trim_scale(): «11», non «11.000000» — la
 -- frase la legge una persona; nel `dettaglio` restano numeric pieni.
@@ -46,6 +48,7 @@ DECLARE
     v_motivi         jsonb := '[]'::jsonb;
     v_articolo       catalogo.articoli.codice%TYPE;
     v_magazzino      magazzino.magazzini.codice%TYPE;
+    v_posizione      text;
     v_grana          text;
     v_fisico         magazzino.movimenti.qta%TYPE;
     v_giacenza       magazzino.movimenti.qta%TYPE;
@@ -85,6 +88,8 @@ BEGIN
     END IF;
     IF (p_lotto_id IS NOT NULL AND p_lotto_id <= 0)
        OR (p_asset_id IS NOT NULL AND p_asset_id <= 0)
+       OR (p_ubicazione_id IS NOT NULL AND p_ubicazione_id <= 0)
+       OR (p_beneficiario_soggetto_ruolo_id IS NOT NULL AND p_beneficiario_soggetto_ruolo_id <= 0)
        OR (p_sorgente_tipo_id IS NOT NULL AND p_sorgente_tipo_id <= 0)
        OR (p_sorgente_id IS NOT NULL AND p_sorgente_id <= 0)
        OR (p_sorgente_riga IS NOT NULL AND p_sorgente_riga <= 0)
@@ -94,13 +99,15 @@ BEGIN
             'E_MAG_CHIAMATA_NON_VALIDA',
             jsonb_build_object('detail', 'un identificativo passato vale zero o meno',
                                'p_lotto_id', p_lotto_id, 'p_asset_id', p_asset_id,
+                               'p_ubicazione_id', p_ubicazione_id,
+                               'p_beneficiario_soggetto_ruolo_id', p_beneficiario_soggetto_ruolo_id,
                                'p_sorgente_tipo_id', p_sorgente_tipo_id,
                                'p_sorgente_id', p_sorgente_id,
                                'p_sorgente_riga', p_sorgente_riga,
                                'p_sorgente_dettaglio', p_sorgente_dettaglio),
             NULL::uuid,
             'script.fn_check_disponibilita_uscita',
-            'p_lotto_id / p_asset_id / p_sorgente_tipo_id / p_sorgente_id / p_sorgente_riga / p_sorgente_dettaglio (se passati, maggiori di zero)');
+            'p_lotto_id / p_asset_id / p_ubicazione_id / p_beneficiario_soggetto_ruolo_id / p_sorgente_tipo_id / p_sorgente_id / p_sorgente_riga / p_sorgente_dettaglio (se passati, maggiori di zero)');
     END IF;
     IF (p_sorgente_tipo_id IS NULL
         AND num_nonnulls(p_sorgente_id, p_sorgente_uid, p_sorgente_riga, p_sorgente_dettaglio) > 0)
@@ -128,22 +135,19 @@ BEGIN
     v_magazzino := COALESCE(v_magazzino, p_magazzino_id::text);
 
     -- ============================================================
-    -- MOTIVO 1 — il FISICO alla grana piu' fine dichiarata.
+    -- MOTIVO 1 — il FISICO nella posizione dichiarata.
     -- ============================================================
-    IF p_asset_id IS NOT NULL THEN
-        v_grana := 'ASSET';
+    IF num_nonnulls(p_asset_id, p_lotto_id, p_ubicazione_id) > 0 THEN
+        v_grana := CASE WHEN p_asset_id IS NOT NULL THEN 'ASSET'
+                        WHEN p_lotto_id IS NOT NULL THEN 'LOTTO'
+                        ELSE 'UBICAZIONE' END;
         SELECT COALESCE(sum(m.qta), 0) INTO v_fisico
           FROM magazzino.movimenti m
          WHERE m.magazzino_id = p_magazzino_id
            AND m.articolo_id  = p_articolo_id
-           AND m.asset_id     = p_asset_id;
-    ELSIF p_lotto_id IS NOT NULL THEN
-        v_grana := 'LOTTO';
-        SELECT COALESCE(sum(m.qta), 0) INTO v_fisico
-          FROM magazzino.movimenti m
-         WHERE m.magazzino_id = p_magazzino_id
-           AND m.articolo_id  = p_articolo_id
-           AND m.lotto_id     = p_lotto_id;
+           AND (p_asset_id      IS NULL OR m.asset_id      = p_asset_id)
+           AND (p_lotto_id      IS NULL OR m.lotto_id      = p_lotto_id)
+           AND (p_ubicazione_id IS NULL OR m.ubicazione_id = p_ubicazione_id);
     ELSE
         v_grana := 'ARTICOLO';
         SELECT COALESCE(g.qta, 0) INTO v_fisico
@@ -154,6 +158,15 @@ BEGIN
     END IF;
 
     IF v_fisico < p_qta_uscita THEN
+        -- La frase dice DOVE manca: «MAG (ubicazione X, lotto Y)». L'articolo
+        -- puo' esserci, altrove nello stesso magazzino.
+        v_posizione := concat_ws(', ',
+            'ubicazione ' || COALESCE((SELECT u.codice FROM magazzino.ubicazioni u WHERE u.id = p_ubicazione_id),
+                                      p_ubicazione_id::text),
+            'lotto '      || COALESCE((SELECT l.codice FROM magazzino.lotti l WHERE l.id = p_lotto_id),
+                                      p_lotto_id::text),
+            'seriale '    || COALESCE((SELECT s.seriale FROM magazzino.assets s WHERE s.id = p_asset_id),
+                                      p_asset_id::text));
         v_motivi := v_motivi || jsonb_build_object(
             'codice',     'E_MAG_GIACENZA_INSUFFICIENTE',
             'reason',     'GIACENZA_INSUFFICIENTE',
@@ -162,10 +175,12 @@ BEGIN
                                              'fisico', v_fisico,
                                              'richiesta', p_qta_uscita,
                                              'lotto_id', p_lotto_id,
-                                             'asset_id', p_asset_id),
+                                             'asset_id', p_asset_id,
+                                             'ubicazione_id', p_ubicazione_id),
             -- «Giacenza insufficiente per l'articolo %s nel magazzino %s:
             --  disponibili %s, richiesti %s.»
-            'valori',     jsonb_build_array(v_articolo, v_magazzino,
+            'valori',     jsonb_build_array(v_articolo,
+                                            v_magazzino || COALESCE(' (' || NULLIF(v_posizione, '') || ')', ''),
                                             trim_scale(v_fisico)::text,
                                             trim_scale(p_qta_uscita)::text));
     END IF;
@@ -181,7 +196,8 @@ BEGIN
         v_giacenza := COALESCE(v_giacenza, 0);
 
         -- Gli attesi APERTA in USCITA (qta < 0), firmati, altrui. Propria =
-        -- stesso tipo e documento, e i livelli dell'attesa per prefisso.
+        -- stesso tipo e documento, e i livelli dell'attesa per prefisso; un
+        -- blocco manuale e' proprio se e' del beneficiario di chi chiede.
         SELECT COALESCE(sum(a.qta), 0), count(*)
           INTO v_bloccata, v_n_blocchi
           FROM magazzino.movimenti_attesi a
@@ -193,8 +209,13 @@ BEGIN
                     AND a.sorgente_tipo_id = p_sorgente_tipo_id
                     AND a.sorgente_id  IS NOT DISTINCT FROM p_sorgente_id
                     AND a.sorgente_uid IS NOT DISTINCT FROM p_sorgente_uid
-                    AND (a.sorgente_riga      IS NULL OR a.sorgente_riga      = p_sorgente_riga)
-                    AND (a.sorgente_dettaglio IS NULL OR a.sorgente_dettaglio = p_sorgente_dettaglio));
+                    AND (a.sorgente_riga      IS NULL OR a.sorgente_riga      IS NOT DISTINCT FROM p_sorgente_riga)
+                    AND (a.sorgente_dettaglio IS NULL OR a.sorgente_dettaglio IS NOT DISTINCT FROM p_sorgente_dettaglio))
+           -- ⚠️ Riga, dettaglio o beneficiario che mancano da una parte lasciano l'attesa
+           -- ALTRUI: un confronto «=» nudo darebbe NULL, e l'attesa sparirebbe dalla somma.
+           AND NOT (    p_beneficiario_soggetto_ruolo_id IS NOT NULL
+                    AND a.sorgente_tipo_id IS NULL
+                    AND a.soggetto_ruolo_id IS NOT DISTINCT FROM p_beneficiario_soggetto_ruolo_id);
 
         v_disponibile := v_giacenza + v_bloccata;   -- in COLONNE: la somma, mai «meno»
 
@@ -221,8 +242,8 @@ BEGIN
 END;
 $function$
 
-COMMENT ON FUNCTION script.fn_check_disponibilita_uscita(p_magazzino_id bigint, p_articolo_id uuid, p_qta_uscita numeric, p_sorgente_tipo_id bigint, p_sorgente_riga bigint, p_sorgente_uid uuid, p_lotto_id bigint, p_asset_id bigint, p_ignora_blocchi boolean, p_sorgente_id bigint, p_sorgente_dettaglio bigint)
-IS 'Il controllo di disponibilita'' che UI e primitiva CONDIVIDONO (M-3, D-L2-d; linee-guida-sql 12.5.2): pura, STABLE, INVOKER — [] se l''uscita di p_qta_uscita (positiva, UoM base) e'' ammessa, altrimenti array ORDINATO di {codice, reason, reason_key, dettaglio, valori}. 1) E_MAG_GIACENZA_INSUFFICIENTE: il fisico alla grana piu'' fine dichiarata (asset -> posizione dell''asset in questo magazzino; lotto -> somma del lotto; altrimenti vw_giacenza) e'' minore della richiesta. 2) E_MAG_MERCE_BLOCCATA: giacenza(articolo, magazzino) + somma FIRMATA degli attesi APERTA in USCITA (qta < 0) ALTRUI e'' minore della richiesta — salvo p_ignora_blocchi, che la primitiva passa da causali.is_rettifica (il fatto vince sulla promessa; il fisico resta). La provenienza di chi chiede ha i livelli del modello: p_sorgente_tipo_id (il documento), una chiave fra p_sorgente_id e p_sorgente_uid, p_sorgente_riga, p_sorgente_dettaglio. Un''attesa e'' PROPRIA (non blocca) se tipo e documento coincidono e ogni livello che l''attesa valorizza coincide: confronto per prefisso, cosi'' un''attesa del documento intero e'' propria di ogni sua riga e un''attesa di una riga non lo e'' di un''altra. Senza sorgente un blocco e'' sempre altrui; un atteso in entrata non e'' un blocco. consente_stock_negativo esonera da tutto: la primitiva non la chiama. Non legge la causale: la UI puo'' chiederla senza averne una. Chiamata da un INVOKER sotto RLS legge il magazzino se lo vede (altrimenti zero); dalla DEFINER legge tutto il magazzino, che e'' di un emittente. Guard di parametro E_MAG_CHIAMATA_NON_VALIDA (TECNICO): identificativi maggiori di zero; senza tipo nessuna chiave e nessun livello, col tipo una sola chiave di documento, il dettaglio solo con la sua riga. Le due reason_key sono chiavi i18n del frontend. Brief: brief-db-magazzino-lotto-2-motore 4.3; brief-db-sorgente-documento-e-riga lotto M (i livelli e il prefisso).';
+COMMENT ON FUNCTION script.fn_check_disponibilita_uscita(p_magazzino_id bigint, p_articolo_id uuid, p_qta_uscita numeric, p_sorgente_tipo_id bigint, p_sorgente_riga bigint, p_sorgente_uid uuid, p_lotto_id bigint, p_asset_id bigint, p_ignora_blocchi boolean, p_sorgente_id bigint, p_sorgente_dettaglio bigint, p_ubicazione_id bigint, p_beneficiario_soggetto_ruolo_id bigint)
+IS 'I motivi che impediscono un''USCITA di p_qta_uscita (positiva, in unita'' di misura base) dell''articolo dal magazzino: il controllo che l''interfaccia e la primitiva del registro CONDIVIDONO. PURA, STABLE, INVOKER. Ritorna [] se l''uscita e'' ammessa, altrimenti un array ORDINATO di {codice, reason, reason_key, dettaglio, valori}. 1) E_MAG_GIACENZA_INSUFFICIENTE: il fisico nella posizione dichiarata e'' minore della richiesta. La posizione e'' fatta di tutte le dimensioni passate INSIEME (seriale, lotto, ubicazione); senza nessuna, e'' la giacenza dell''articolo. La frase nomina la posizione, e dettaglio.grana dice la piu'' fine: ASSET, LOTTO, UBICAZIONE o ARTICOLO. 2) E_MAG_MERCE_BLOCCATA: la giacenza dell''articolo nel magazzino, tolti i blocchi aperti ALTRUI, e'' minore della richiesta; p_ignora_blocchi salta questo motivo e mai il primo. Un blocco manuale (senza documento) e'' PROPRIO quando il suo beneficiario e'' p_beneficiario_soggetto_ruolo_id; con la sola nota non e'' di nessuno e ferma tutti. Un''attesa con documento e'' propria se tipo e documento coincidono e ogni livello che l''attesa valorizza (riga, dettaglio) coincide. Un atteso in entrata non e'' un blocco. Chi ammette la giacenza negativa non la chiama. Da un chiamante sotto RLS legge il magazzino se lo vede, altrimenti zero. Parametri fuori forma: E_MAG_CHIAMATA_NON_VALIDA.';
 ```
 
 </div>

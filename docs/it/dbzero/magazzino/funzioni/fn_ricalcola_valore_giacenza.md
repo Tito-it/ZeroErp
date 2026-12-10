@@ -19,9 +19,10 @@ CREATE OR REPLACE FUNCTION magazzino.fn_ricalcola_valore_giacenza(p_magazzino_id
  SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
 -- Scopo: riscrivere la COPIA del valore (valore_giacenza) dal registro, per
---   un magazzino (obbligatorio) e opzionalmente un articolo: RI-SOMMA
---   round(qta * costo_unitario, 6) — lo stesso arrotondamento della
---   primitiva — mai ri-esecuzione (i costi scritti sono fatti). Le copie
+--   un magazzino (obbligatorio) e opzionalmente un articolo: RI-SOMMA il
+--   valore scritto su ogni movimento, mai ri-esecuzione (i valori scritti
+--   sono fatti). Sotto il lucchetto: un movimento scritto fra la lettura del
+--   registro e la scrittura della copia andrebbe perso. Le copie
 --   del magazzino senza movimenti si cancellano. Ritorna, riga per riga,
 --   il valore prima e dopo (che cosa ha toccato).
 -- DEFINER del PROPRIETARIO: scrive dove l'app non scrive. p_magazzino_id
@@ -34,10 +35,20 @@ BEGIN
             NULL::uuid, 'magazzino.fn_ricalcola_valore_giacenza', 'p_magazzino_id (obbligatorio, maggiore di zero)');
     END IF;
 
+    -- Un articolo: la sua coppia. Il magazzino intero: il magazzino, in
+    -- esclusiva — un lucchetto solo, e ferma anche gli articoli che ancora
+    -- non hanno una riga.
+    IF p_articolo_id IS NULL THEN
+        PERFORM magazzino.fn_prendi_lucchetti_registro(
+            ARRAY[p_magazzino_id], NULL::uuid[], p_magazzino_esclusivo => true);
+    ELSE
+        PERFORM magazzino.fn_prendi_lucchetti_registro(ARRAY[p_magazzino_id], ARRAY[p_articolo_id]);
+    END IF;
+
     RETURN QUERY
     WITH registro AS (
         SELECT m.articolo_id, m.magazzino_id,
-               sum(round(m.qta * COALESCE(m.costo_unitario, 0), 6)) AS valore
+               sum(m.valore) AS valore
           FROM magazzino.movimenti m
          WHERE m.magazzino_id = p_magazzino_id
            AND (p_articolo_id IS NULL OR m.articolo_id = p_articolo_id)
@@ -79,7 +90,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION magazzino.fn_ricalcola_valore_giacenza(p_magazzino_id bigint, p_articolo_id uuid)
-IS 'Riscrive la COPIA del valore (valore_giacenza) dal registro per un magazzino (obbligatorio: e'' di un emittente, 7-sexies) e opzionalmente un articolo: RI-SOMMA round(qta * costo_unitario, 6) — lo stesso arrotondamento del passo 14 della primitiva (C7), cosi'' copia e ri-somma coincidono per costruzione — mai ri-esecuzione: i costi scritti sono fatti (M-4). Le copie del magazzino senza movimenti si cancellano (possono venire solo da fuori porta). Ritorna le coppie toccate con valore prima e dopo (NULL dopo = tolta). DEFINER del PROPRIETARIO, non di un superuser: scrive dove l''app ha solo SELECT (D-L2-b). Brief: brief-db-magazzino-lotto-2-motore, sezione 4.4.';
+IS 'Riscrive la COPIA del valore (valore_giacenza) dal registro, per un magazzino (obbligatorio) e facoltativamente un articolo: RI-SOMMA il valore scritto su ogni movimento, e non ricalcola i costi. Prende il lucchetto della coppia, o con il solo magazzino quello ESCLUSIVO del magazzino: nessuno scrive il registro mentre lo si somma. Le copie senza movimenti si cancellano. Ritorna le coppie toccate con il valore prima e dopo (NULL dopo: la copia e'' stata tolta). SECURITY DEFINER, RISERVATA: e'' il rimedio di dbops.vw_magazzino_valore_giacenza_divergente.';
 ```
 
 </div>

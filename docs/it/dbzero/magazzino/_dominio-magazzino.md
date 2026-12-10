@@ -1,4 +1,4 @@
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 
 ### 🏗️ Lo stato del dominio `magazzino`
 
@@ -20,12 +20,18 @@ Le operazioni che oggi muovono merce:
   era uscita.
 
 Lo **storno** di un'operazione registrata lo scrive `fn_storna_movimenti_sorgente`, che i
-verbi di annullo (della bolla, del reso) chiamano. Il **blocco manuale** di merce per
-qualcuno si apre e si libera con `fn_apri_blocco` e `fn_libera_blocco`. La **disponibilità**
-ha una vista e un controllo. La vista somma la giacenza e i blocchi aperti, per articolo e
-magazzino. Il controllo dell'uscita parte dalla stessa somma, ma guarda anche la merce del lotto
-o del seriale che esce, non conta i blocchi del documento che chiede, e per una rettifica
-non conta i blocchi affatto; una causale che ammette lo stock negativo non passa dal controllo.
+verbi di annullo (della bolla, del reso) chiamano sempre: che cosa c'è da stornare lo dice il
+registro. La **disponibilità** ha una vista e un controllo. La vista somma la giacenza e i
+blocchi aperti, per articolo e magazzino. Il controllo dell'uscita parte dalla stessa somma, ma
+guarda anche la merce nella posizione da cui esce (lotto, seriale, ubicazione), non conta i
+blocchi del documento che chiede né quelli del beneficiario dell'uscita, e per una rettifica o
+uno storno non conta i blocchi affatto; una causale che ammette lo stock negativo non passa dal
+controllo.
+
+Il **blocco manuale** riserva una quantità di un articolo per qualcuno. Si apre con
+`fn_apri_blocco`, e si chiude in due modi: lo libera una persona (`fn_libera_blocco`), o lo
+consuma la bolla verso il suo beneficiario. Se la bolla si annulla, il blocco torna aperto. Un
+blocco con la sola nota non è di nessuno: ferma tutti, e si chiude solo a mano.
 
 ---
 
@@ -36,7 +42,7 @@ operazione (riga di inventario, di rettifica, di trasferimento · prelievo di bo
    └─→ PORTA     magazzino.fn_scrivi_movimento   (l'unica scrittura: controlla, blocca, valorizza)
           └─→ registro  magazzino.movimenti   (sorgente a catalogo · quantità con segno in unità base · identità per tranche)
                  ├─→ giacenza       vw_giacenza, vw_giacenza_ubicazione     (somma del registro)
-                 ├─→ valore         magazzino.valore_giacenza               (copia ricostruibile: fn_ricalcola_valore_giacenza)
+                 ├─→ valore         magazzino.valore_giacenza               (somma del valore dei movimenti, ricostruibile: fn_ricalcola_valore_giacenza)
                  │                    └─→ vw_costo_medio, vw_costo_medio_globale, vw_giacenza_valorizzata
                  └─→ disponibilità  vw_disponibilita, vw_disponibilita_articolo   (giacenza + blocchi aperti)
 attese   magazzino.movimenti_attesi   (blocco manuale: ciò che i documenti non dicono)
@@ -57,12 +63,19 @@ vuoto).
 
 ⭐ **La porta** (`fn_scrivi_movimento`, `SECURITY DEFINER`): controlla i parametri, la
 causale, il verso, il magazzino, la **riga** (lotto, seriale, ubicazione:
-`script.fn_check_riga_magazzino`), lo storno, la **posizione del pezzo serializzato**,
-l'identità; in uscita blocca la coppia magazzino e articolo e rifiuta se manca merce o se la
-tengono **blocchi aperti** (`script.fn_check_disponibilita_uscita`); valorizza (la media
-corrente in uscita, il costo dato o la media in entrata, il costo dell'uscita gemella
+`script.fn_check_riga_magazzino`); prende i **lucchetti** (`fn_prendi_lucchetti_registro`); controlla
+lo storno, la **posizione del pezzo serializzato**, l'identità; in uscita rifiuta se manca merce nella
+posizione o se la tengono **blocchi di altri** (`script.fn_check_disponibilita_uscita`); valorizza (la
+media corrente in uscita, il costo dato o la media in entrata, il costo dell'uscita gemella
 nell'arrivo di un trasferimento, il costo dell'originale nello storno) e scrive registro e
 copia in un colpo.
+
+⭐ **Ogni movimento porta il proprio valore**, che non è sempre quantità per costo: il movimento che
+svuota la giacenza porta via tutto il valore rimasto, così senza merce il valore è zero esatto, e con
+la merce non è mai negativo.
+
+⭐ **Un solo ordine per i lucchetti.** Chi registra un documento li prende tutti insieme prima della
+prima riga: due documenti con gli stessi articoli si aspettano, e non si bloccano a vicenda.
 
 ---
 
@@ -155,24 +168,13 @@ I seriali, i loro eventi e le note non hanno ancora un verbo per ogni gesto (sez
 
 E ciò che le regole di oggi non coprono:
 
-* ⚠️ **Il blocco manuale** ferma ogni uscita, anche quella verso il soggetto per cui è
-  aperto, e l'uscita non lo chiude: resta aperto finché qualcuno non lo libera. Il verbo
-  accetta lotto, seriale e ubicazione, ma il controllo somma i blocchi per articolo. È deciso
-  che il blocco non fermi l'uscita verso il suo soggetto, che l'uscita lo consumi, e che si
-  apra solo per articolo.
-* ⚠️ **L'ubicazione in uscita** non si controlla: la merce si conta per articolo, lotto e
-  seriale. In un magazzino con ubicazioni un'uscita da uno scaffale vuoto passa se la merce
-  c'è altrove, e la giacenza per ubicazione va sotto zero.
+* ⚠️ **Lo spostamento fra scaffali** dello stesso magazzino si ferma sui blocchi come
+  un'uscita, anche se la merce non lascia il magazzino.
 * ⚠️ **L'inventario non taglia alla data**: il piano conta tutto il registro del magazzino
   al momento della registrazione, che scrive i movimenti alla data dell'inventario, e niente
-  ferma il magazzino fra la conferma e la registrazione. Due inventari dello stesso magazzino
-  registrati insieme possono scrivere due volte la stessa correzione. È deciso che il piano
+  ferma il magazzino fra la conferma e la registrazione. È deciso che il piano
   conti il registro fino alla data dell'inventario e che la registrazione prenda un lucchetto
   per magazzino.
-* ⚠️ **Il valore a giacenza zero**: quando la quantità di un articolo in un magazzino arriva a
-  zero, il valore può restare diverso da zero (l'uscita alla media arrotonda, e lo storno va al
-  costo del movimento originale), e il residuo passa nel carico successivo. È deciso che a
-  giacenza zero il valore si azzeri.
 * ⚠️ **Le anagrafiche usate non si spengono**: un magazzino, un'ubicazione, un lotto, un
   asset, una causale che compaiono in un movimento, in un blocco (anche chiuso), in un
   documento o in una nota non si spengono più, nemmeno a saldo zero. È deciso che magazzini,

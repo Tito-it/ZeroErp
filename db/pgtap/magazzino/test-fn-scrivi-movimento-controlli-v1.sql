@@ -243,7 +243,7 @@ SELECT throws_like(
 
 SELECT throws_like(
     $$ SELECT magazzino.fn_scrivi_movimento(mag, art, 'TRASF_IN', 1, src, r3, NULL, NULL, NULL, NULL, NULL, now(), '11111111-1111-1111-1111-111111111111', p_sorgente_id => (SELECT ir.inventario_id FROM magazzino.inventari_righe ir WHERE ir.id = r3)) FROM _fix $$,
-    '%Nessuna uscita con transfer_uid 11111111-1111-1111-1111-111111111111%',
+    '%Il trasferimento 11111111-1111-1111-1111-111111111111 non ha una e una sola uscita%',
     '20) entrata gemella senza la OUT: E_MAG_GEMELLA_NON_TROVATA');
 
 SELECT throws_like(

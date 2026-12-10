@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `magazzino.vw_giacenza_valorizzata`
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -47,18 +47,8 @@ vista lo mostra invece di nasconderlo.
   dice se la copia e il registro dissentono;
 * il costo medio è vuoto quando la quantità è **zero o negativa**, come in
   [vw_costo_medio](/dbzero/magazzino/views/vw_costo_medio): un rapporto fra un valore e una
-  quantità sotto zero non è un costo. Il valore, invece, a quantità zero non è per forza zero: la
-  vista mostra ciò che la copia contiene.
-
----
-
-### ⚠️ Che cosa oggi non copre
-
-* **Il valore a quantità zero.** A giacenza zero il valore può restare diverso da zero (l'uscita di
-  tutta la giacenza alla media arrotondata, lo storno di un'entrata al costo dell'originale), e può
-  diventare negativo. È deciso che la primitiva porti a zero il valore quando la quantità arriva a
-  zero, e che la differenza vada nel movimento che ci arriva. Il valore negativo a quantità positiva
-  dopo lo storno di un carico resta possibile: è l'effetto del costo medio.
+  quantità sotto zero non è un costo. Il valore, a quantità zero o sotto, è zero: il movimento che
+  svuota la giacenza porta via tutto.
 
 ---
 
@@ -86,6 +76,7 @@ attraverso, e un operatore vede i magazzini del **proprio emittente**. Meccanism
   la stessa cifra due volte.
 * 2026-09-18 — con il Lotto 2 (`brief-db-magazzino-lotto-2-motore`) il costo medio è vuoto
   anche a quantità negativa.
+* 2026-12-10 — `brief-db-revisione-magazzino`: senza merce il valore è zero.
 
 ---
 

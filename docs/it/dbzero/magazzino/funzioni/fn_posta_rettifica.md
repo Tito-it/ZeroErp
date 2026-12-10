@@ -69,6 +69,14 @@ BEGIN
             NULL::uuid, p_rettifica_id::text);
     END IF;
 
+    -- I lucchetti di tutte le righe, prima della prima scrittura.
+    PERFORM magazzino.fn_prendi_lucchetti_registro(
+                array_agg(v_magazzino_id ORDER BY r.id),
+                array_agg(r.articolo_id  ORDER BY r.id),
+                array_agg(r.asset_id     ORDER BY r.id))
+       FROM magazzino.rettifiche_righe r
+      WHERE r.rettifica_id = p_rettifica_id;
+
     -- Si puo' registrare? La check condivisa con la capability.
     v_motivi := script.fn_check_documento_interno_registrabile('RETTIFICA', p_rettifica_id);
     PERFORM script.fn_raise_primo_motivo_se_presente(

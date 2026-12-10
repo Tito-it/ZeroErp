@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `magazzino.fn_inventario_piano`
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -66,12 +66,10 @@ sulla testata.
 
 **Il piano conta tutto il registro, non il registro fino alla data dell'inventario.** La
 quantità a registro di ogni posizione è la somma di **tutti** i movimenti del magazzino per
-quell'articolo, di qualunque data, e si calcola di nuovo nel momento in cui si registra;
-la registrazione blocca la sola testata, non il magazzino. Ne seguono tre effetti: un
-inventario datato ieri, registrato dopo movimenti di oggi, posta con la data di ieri una
-differenza calcolata sulla giacenza di oggi; fra la conferma e la registrazione bolle e
-rettifiche cambiano la differenza; due inventari dello stesso magazzino registrati insieme
-possono postare due volte la stessa correzione.
+quell'articolo, di qualunque data, e si calcola di nuovo nel momento in cui si registra,
+sotto i lucchetti degli articoli contati. Ne seguono due effetti: un inventario datato ieri,
+registrato dopo movimenti di oggi, posta con la data di ieri una differenza calcolata sulla
+giacenza di oggi; fra la conferma e la registrazione bolle e rettifiche cambiano la differenza.
 
 È deciso che il piano conti il registro **fino alla data dell'inventario**, lasciando fuori i
 movimenti successivi, e che la registrazione prenda un **lucchetto per magazzino**.
