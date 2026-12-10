@@ -9,7 +9,8 @@
 //        soggetto) o perche' (una nota).
 //
 // ⭐ Un blocco e' una PROMESSA: riserva pezzi a qualcuno e ferma gli scarichi
-//    degli altri finche' non lo si libera con un atto (M-3).
+//    degli altri finche' non lo si libera con un atto, o finche' l'uscita verso
+//    il suo soggetto non lo consuma (2026-12-10).
 // ⭐ Per chi o perche': lo pretende il DB (CHECK `per_chi`), e il rifiuto arriva
 //    col campo `nota` acceso. Qui lo si DICE prima (l'aiuto sotto i campi), non
 //    lo si ricopia come regola sul pulsante.

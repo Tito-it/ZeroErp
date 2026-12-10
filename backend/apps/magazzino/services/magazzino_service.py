@@ -444,7 +444,8 @@ def apri_blocco(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 # Scopo: Libera un blocco: il verbo scrive chi, quando e perche' (la nota).
-#        Blocco inesistente o gia' liberato: il codice del DB.
+#        Blocco inesistente o gia' chiuso (liberato, o consumato dall'uscita
+#        verso il suo beneficiario): il codice del DB.
 def libera_blocco(blocco_id: int, payload: dict[str, Any]) -> dict[str, Any]:
     nota = _PAYLOAD.optional_string(payload, "nota", function_name=f"{_FN}.libera_blocco")
     with _db_errors("libera_blocco"):
