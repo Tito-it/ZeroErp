@@ -290,7 +290,7 @@ valore `NASCOSTO`), `parameter_fk_surrogate.csv` (riga 6: il valore si valida su
    leggerà la chiave `esposizione` (R-BE-2), quelle righe non la troveranno. Non siamo in produzione:
    la proposta è una correzione **a mano** su dbdev (`meta - 'esposto_in_fattura' ||
    {"esposizione": …}`) al momento del merge, non un changeSet né una lettura delle due chiavi nel BE.
-   ✅ **Script pronto (2026-10-02)**: [`allegati/esposizione-kit-meta-attivita-una-tantum.sql`](allegati/esposizione-kit-meta-attivita-una-tantum.sql).
+   ✅ **Script pronto (2026-10-02)**: [`scripts/sql/una-tantum/2026/esposizione-kit-meta-attivita-una-tantum.sql`](../../../../../scripts/sql/una-tantum/2026/esposizione-kit-meta-attivita-una-tantum.sql).
    Si lancia **al merge di R-BE-2**, non prima (il BE di oggi su una riga corretta leggerebbe
    «assente» = false). In sintesi:
    * tocca `commesse_attivita` e `attivita_fatturabili`; **anche le fatturate**, perché l'accredito

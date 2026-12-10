@@ -35,7 +35,7 @@
 --
 -- Uso:
 --   set -a; . db/internal.env; set +a
---   psql -v ON_ERROR_STOP=1 -f docs/it/dev/work-in-progress/sql-una-tantum-codice-maiuscolo.sql
+--   psql -v ON_ERROR_STOP=1 -f scripts/sql/una-tantum/2026/sql-una-tantum-codice-maiuscolo.sql
 -- Alla fine il pgTAP db/pgtap/dbops/test-codice-maiuscolo-v1.sql, test 6, dice
 -- se resta qualcosa.
 -- ------------------------------------------------------------

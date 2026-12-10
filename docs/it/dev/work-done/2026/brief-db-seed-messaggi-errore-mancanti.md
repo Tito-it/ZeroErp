@@ -38,7 +38,8 @@
 > perduto**: resta traccia che è successo qualcosa, non di *cosa*.
 > **Cosa chiediamo:** un seed. La proposta SQL è già scritta, validata in
 > rollback e idempotente:
-> [`backend/scripts/db-proposals/PROPOSTA_seed_messaggi_errore_mancanti.sql`](../../../../../backend/scripts/db-proposals/PROPOSTA_seed_messaggi_errore_mancanti.sql).
+> `backend/scripts/db-proposals/PROPOSTA_seed_messaggi_errore_mancanti.sql`
+> (cancellata il 2026-12-10, resta nella storia di git).
 > **Correlati:** [Messaggi-di-Errore-e-Generazione-Log.md](../../../guide/Messaggi-di-Errore-e-Generazione-Log.md) ·
 > [analisi-diagnostica-produzione-senza-accesso-db.md](analisi-diagnostica-produzione-senza-accesso-db.md) (Fase 0)
 

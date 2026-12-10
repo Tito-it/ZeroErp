@@ -1232,6 +1232,9 @@ class PreventiviRepository(
     #        gia' descrizione/qta/prezzo di riga e i riferimenti ordine
     #        (id+numero); JOIN solo per i display articolo/uom (regola display
     #        fields via JOIN, no lookup client-side).
+    #        L'ordine e' quello del documento (D-SP-2 (a), Tid 2026-12-10): gli
+    #        oneri dopo gli articoli, poi `riga_nr`. La vista non espone la
+    #        sezione: si chiede alla sede unica della regola, dall'articolo.
     def list_righe_smistamento(self, preventivo_id: int) -> list[dict[str, Any]]:
         sql = """
             SELECT
@@ -1257,7 +1260,7 @@ class PreventiviRepository(
               LEFT JOIN catalogo.articoli a      ON a.id  = s.articolo_id
               LEFT JOIN catalogo.unita_misura um ON um.id = s.uom_operativa_id
              WHERE s.preventivo_id = %s
-             ORDER BY s.riga_nr, s.riga_id
+             ORDER BY script.fn_riga_sezione_documento(s.articolo_id), s.riga_nr, s.riga_id
         """
         with connection.cursor() as cursor:
             cursor.execute(sql, [preventivo_id])
