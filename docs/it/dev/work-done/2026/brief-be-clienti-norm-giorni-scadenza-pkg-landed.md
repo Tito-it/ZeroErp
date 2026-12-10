@@ -45,7 +45,7 @@ Entrambi solo IT, coerenti con la convenzione del progetto (fallback EN→IT com
 
 ### 1.4 pgTAP
 
-[`db/pgtap/anagrafiche/test-clienti-normalize-giorni-scadenza-v1.sql`](../../../../db/pgtap/anagrafiche/test-clienti-normalize-giorni-scadenza-v1.sql) — `plan(10)`. Strategia UPDATE su cliente esistente in `BEGIN/ROLLBACK` (no fixture INSERT). Casi:
+`db/pgtap/anagrafiche/test-clienti-normalize-giorni-scadenza-v1.sql` (rimosso il 2026-07-31 insieme al trigger, [piano-db-satelliti-fattura](piano-db-satelliti-fattura.md) §3a.8) — `plan(10)`. Strategia UPDATE su cliente esistente in `BEGIN/ROLLBACK` (no fixture INSERT). Casi:
 
 * `('G',30) ('F',60)` → ammessi
 * `('N',5) ('M',10)` → normalize silenzioso a NULL (verifica con `SELECT`)

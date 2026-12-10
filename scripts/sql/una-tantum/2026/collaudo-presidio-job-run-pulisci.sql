@@ -7,7 +7,7 @@
 -- E_COLLAUDO_CAUSA_CONFIGURAZIONE. Si può lanciare anche più volte.
 --
 --   set -a; . db/internal.env; set +a
---   psql -X -f docs/it/dev/work-done/2026/allegati/collaudo-presidio-job-run-pulisci.sql
+--   psql -X -f scripts/sql/una-tantum/2026/collaudo-presidio-job-run-pulisci.sql
 -- ------------------------------------------------------------
 
 \set ON_ERROR_STOP 1
