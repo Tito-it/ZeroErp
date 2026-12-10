@@ -33,10 +33,10 @@ _SQLSTATE_FK = "23503"  # foreign_key_violation: il riferimento non esiste
 
 
 def require_str(payload: dict, key: str, message: str) -> str:
-    """Estrae, strippa e valida campo stringa obbligatorio."""
-    value = (payload.get(key) or "").strip()
-    ErrorManager.require(bool(value), code=E_ANAG_VALIDAZIONE, message=message)
-    return value
+    """Campo stringa obbligatorio, ripulito: `PayloadValidator.require_string`
+    col codice di anagrafiche. Un valore che non e' testo e' un 400 col campo
+    (fino al 2026-12-10 era un 500)."""
+    return _V.require_string(payload, key, message=message)
 
 
 def optional_str(payload: dict, key: str, message: str | None = None) -> str | None:

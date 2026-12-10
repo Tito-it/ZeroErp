@@ -65,6 +65,7 @@ Indice test eseguiti:
 44) test_create_soggetto_pf_cf_duplicato_accende_il_campo — il vincolo CF/P.IVA della PF → campo `codice_fiscale`
 45) test_valida_cf_piva_motivi_dal_db — i dati della persona al DB, normalizzati; un errore per motivo,
     col codice, il campo e la frase del registro
+46) test_valida_cf_piva_non_testo — CF o P.IVA numerici → E_ANAG_VALIDAZIONE col campo, non un 500
 """
 
 from unittest import TestCase
@@ -331,6 +332,16 @@ class TestSoggettiCreate(TestCase):
             (kwargs["codice_fiscale"], kwargs["sesso"]), ("RSSMRA80A01H501Z", "F"),
         )
         repo.codice_fiscale_calcolato.assert_not_called()
+
+    @patch(SOGG_REPO, autospec=True)
+    def test_valida_cf_piva_non_testo(self, mock_repo):
+        from apps.anagrafiche.services.soggetti_service import SoggettiService
+        for campo in ("codice_fiscale", "partita_iva"):
+            with self.subTest(campo=campo):
+                with self.assertRaises(ServiceError) as ctx:
+                    SoggettiService().valida_cf_piva({campo: 12345678901})
+                self.assertEqual(ctx.exception.code, "E_ANAG_VALIDAZIONE")
+                self.assertEqual(ctx.exception.context.get("field"), campo)
 
     @patch(SOGG_REPO, autospec=True)
     def test_valida_cf_piva_motivi_dal_db(self, mock_repo):

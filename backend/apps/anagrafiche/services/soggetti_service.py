@@ -1184,8 +1184,8 @@ class SoggettiService:
         warnings: list[dict[str, str]] = []
         errors: list[dict[str, Any]] = []
 
-        cf = (payload.get("codice_fiscale") or "").strip().upper()
-        piva = (payload.get("partita_iva") or "").strip().upper()
+        cf = _V.optional_upper(payload, "codice_fiscale") or ""
+        piva = _V.optional_upper(payload, "partita_iva") or ""
 
         # --- Coerenza del CF coi dati della persona ---
         if cf and len(cf) == 16:

@@ -999,7 +999,7 @@ curl -H "Authorization: Bearer <token>" \
 
 | Campo | Tipo | Obbligatorio | Descrizione |
 |---|---|---|---|
-| `scope_mode` | enum | si | `GLOBAL` o `SINGLE`. Altri valori (incluso `MULTI`) -> `E_AMM_SCOPE_NON_AMMESSO` (HTTP 400) |
+| `scope_mode` | enum | si | `GLOBAL` o `SINGLE`. Altri valori (incluso `MULTI`) -> `E_AMM_SCOPE_NON_AMMESSO` (HTTP 400); un valore che non è testo -> `E_AMM_VALIDAZIONE` col campo (dal 2026-12-10, prima 500) |
 | `emittenti_ids` | array[int] | dipende | Vuoto/omesso se GLOBAL. Esattamente 1 elemento int>0 se SINGLE. Lista con 0 o ≥2 elementi su SINGLE -> `E_AMM_SCOPE_NON_AMMESSO` |
 
 **Regole:**

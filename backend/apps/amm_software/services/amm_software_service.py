@@ -582,7 +582,7 @@ class AmmSoftwareService:
     # di Fase 1 per la traduzione.
     def put_emittenti_scope(self, auth_user_id: int, payload: dict) -> dict[str, Any]:
         self.get_operatore(auth_user_id)  # verifica esistenza
-        scope_mode = (payload.get("scope_mode") or "").strip().upper()
+        scope_mode = _V_AMM.optional_upper(payload, "scope_mode") or ""
         emittenti_ids_raw = payload.get("emittenti_ids") or []
 
         ErrorManager.require(

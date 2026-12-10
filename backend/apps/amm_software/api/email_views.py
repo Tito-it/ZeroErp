@@ -28,6 +28,7 @@ from apps.core.api.payload_validators import (
     corpo_oggetto,
     optional_int,
     parse_list_params,
+    password_digitata,
     qp_int_optional,
 )
 from apps.core.api.success_responses import success_response
@@ -37,7 +38,6 @@ from apps.core.services.email_service import (
     EmailDispatchService,
     smtp_non_configurato,
 )
-from apps.core.services.error_manager import ErrorManager
 from apps.core.services.error_messages_fallback import USER_MESSAGE_FALLBACK
 from apps.core.services.testata_guard import o_not_found
 from apps.core.services.html_sanitizer_service import sanitize_email_html
@@ -232,15 +232,12 @@ class EmailAccountListView(AdminAPIView):
             )
             # Il maiuscolo lo mette il DB (CODICE_MAIUSCOLO, trigger):
             # qui non si ricopia. La risposta rilegge la riga.
-            codice = (payload.get("codice") or "").strip()
-            ErrorManager.require(bool(codice), code=E_EMAIL_ADMIN, message="Codice obbligatorio.")
+            codice = _V_EMAIL.require_string(payload, "codice", message="Codice obbligatorio.")
 
-            descrizione = (payload.get("descrizione") or "").strip()
-            ErrorManager.require(bool(descrizione), code=E_EMAIL_ADMIN, message="Descrizione obbligatoria.")
+            descrizione = _V_EMAIL.require_string(payload, "descrizione", message="Descrizione obbligatoria.")
 
-            smtp_host = (payload.get("smtp_host") or "").strip()
-            email_from = (payload.get("email_from") or "").strip()
-            ErrorManager.require(bool(email_from), code=E_EMAIL_ADMIN, message="email_from obbligatorio.")
+            smtp_host = _V_EMAIL.optional_string(payload, "smtp_host") or ""
+            email_from = _V_EMAIL.require_string(payload, "email_from", message="email_from obbligatorio.")
 
             repo = EmailRepository()
             account_id = repo.create_account(
@@ -250,10 +247,10 @@ class EmailAccountListView(AdminAPIView):
                 smtp_port=optional_int(payload, "smtp_port") or 587,
                 smtp_use_tls=optional_bool(payload, "smtp_use_tls", default=True),
                 smtp_use_ssl=optional_bool(payload, "smtp_use_ssl", default=False),
-                smtp_username=(payload.get("smtp_username") or "").strip(),
-                smtp_password=(payload.get("smtp_password") or ""),
+                smtp_username=_V_EMAIL.optional_string(payload, "smtp_username") or "",
+                smtp_password=password_digitata(payload, "smtp_password"),
                 email_from=email_from,
-                email_reply_to=(payload.get("email_reply_to") or "").strip() or None,
+                email_reply_to=_V_EMAIL.optional_string(payload, "email_reply_to"),
                 unita_organizzativa_id=optional_int(payload, "unita_organizzativa_id"),
                 attivo=optional_bool(payload, "attivo", default=True),
             )
@@ -294,7 +291,9 @@ class EmailAccountDetailView(AdminAPIView):
         for field in ("codice", "descrizione", "smtp_host", "smtp_username",
                        "email_from", "email_reply_to"):
             if field in data:
-                update_fields[field] = data[field].strip() if isinstance(data[field], str) else data[field]
+                testo = _V_EMAIL.optional_string(data, field)
+                # Svuotato resta `''` (colonne NOT NULL); `null` resta `null`.
+                update_fields[field] = "" if testo is None and data[field] is not None else testo
         # `email_reply_to` e' l'unica colonna nullable del ciclo: il campo
         # svuotato dal drawer arriva `''` e va scritto `NULL`, come in
         # creazione (il DB lo presidia col CHECK
@@ -311,8 +310,9 @@ class EmailAccountDetailView(AdminAPIView):
                 update_fields[field] = _V_EMAIL.require_bool(data, field)
         if "unita_organizzativa_id" in data:
             update_fields["unita_organizzativa_id"] = optional_int(data, "unita_organizzativa_id")
-        if "smtp_password" in data and data["smtp_password"]:
-            update_fields["smtp_password"] = data["smtp_password"]
+        smtp_password = password_digitata(data, "smtp_password")
+        if smtp_password:
+            update_fields["smtp_password"] = smtp_password
 
         # ⛔ Un PATCH senza campi e' un 400, non un 200 che non scrive (Tid,
         #    2026-10-20, brief-be-verifica-documentazione-api §A2).
@@ -415,22 +415,19 @@ class EmailTemplateListView(AdminAPIView):
             )
             # Il maiuscolo lo mette il DB (CODICE_MAIUSCOLO, trigger):
             # qui non si ricopia. La risposta rilegge la riga.
-            codice = (payload.get("codice") or "").strip()
-            ErrorManager.require(bool(codice), code=E_EMAIL_ADMIN, message="Codice obbligatorio.")
+            codice = _V_EMAIL.require_string(payload, "codice", message="Codice obbligatorio.")
 
-            oggetto = (payload.get("oggetto") or "").strip()
-            ErrorManager.require(bool(oggetto), code=E_EMAIL_ADMIN, message="Oggetto obbligatorio.")
+            oggetto = _V_EMAIL.require_string(payload, "oggetto", message="Oggetto obbligatorio.")
 
-            corpo_html = (payload.get("corpo_html") or "").strip()
-            ErrorManager.require(bool(corpo_html), code=E_EMAIL_ADMIN, message="Corpo HTML obbligatorio.")
+            corpo_html = _V_EMAIL.require_string(payload, "corpo_html", message="Corpo HTML obbligatorio.")
 
             repo = EmailRepository()
             template_id = repo.create_template(
                 codice=codice,
                 oggetto=oggetto,
                 corpo_html=corpo_html,
-                corpo_testo=(payload.get("corpo_testo") or "").strip() or None,
-                lingua=(payload.get("lingua") or "it").strip(),
+                corpo_testo=_V_EMAIL.optional_string(payload, "corpo_testo"),
+                lingua=_V_EMAIL.optional_string(payload, "lingua") or "it",
                 unita_organizzativa_id=optional_int(payload, "unita_organizzativa_id"),
                 tipo_prestazione_id=optional_int(payload, "tipo_prestazione_id"),
                 variabili_disponibili=payload.get("variabili_disponibili"),
@@ -470,8 +467,7 @@ class EmailTemplateDetailView(AdminAPIView):
         update_fields: dict[str, Any] = {}
         for field in ("codice", "oggetto", "corpo_html", "corpo_testo", "lingua"):
             if field in data:
-                val = (data[field] or "").strip() if data[field] else None
-                update_fields[field] = val
+                update_fields[field] = _V_EMAIL.optional_string(data, field)
         if "attivo" in data:  # vedi la PATCH dell'account: null e' un 400
             update_fields["attivo"] = _V_EMAIL.require_bool(data, "attivo")
         if "unita_organizzativa_id" in data:

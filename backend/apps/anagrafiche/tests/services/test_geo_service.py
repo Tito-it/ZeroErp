@@ -29,6 +29,7 @@ Indice test eseguiti:
 19) test_get_indirizzo_not_found — id inesistente → E_ANAG_NOT_FOUND
 20) test_update_indirizzo_not_found — id inesistente → E_ANAG_NOT_FOUND
 21) test_list_codici_postali_invalid — comune_id 0 → errore
+22) test_testo_non_stringa — indirizzo (crea, duplicato) e anagrafiche: 400 col campo, non un 500
 """
 
 from unittest import TestCase
@@ -281,3 +282,23 @@ class TestIndirizziService(TestCase):
         with self.assertRaises(ServiceError) as ctx:
             GeoService().list_codici_postali(0)
         self.assertEqual(ctx.exception.code, "E_ANAG_VALIDAZIONE")
+
+    @patch(GEO_REPO, autospec=True)
+    @patch(IND_REPO, autospec=True)
+    def test_testo_non_stringa(self, mock_ind, mock_geo):
+        """Un numero dove va un testo → E_ANAG_VALIDAZIONE col campo. Fino al
+        2026-12-10 era un 500 (`.strip()` su un intero)."""
+        from apps.anagrafiche.services.geo_service import GeoService
+        svc = GeoService()
+        dettagli = ("estensione_civico", "palazzina", "scala", "piano", "interno")
+        casi = [(svc.check_indirizzo_duplicato, c) for c in dettagli]
+        casi += [(svc.create_indirizzo, c) for c in (*dettagli, "descrizione_via")]
+        casi += [(svc.create_toponomastica, "descrizione")]
+        for metodo, campo in casi:
+            with self.subTest(metodo=metodo.__name__, campo=campo):
+                with self.assertRaises(ServiceError) as ctx:
+                    metodo({"stradario_id": 5, campo: 3})
+                self.assertEqual(ctx.exception.code, "E_ANAG_VALIDAZIONE")
+                self.assertEqual(ctx.exception.context.get("field"), campo)
+        mock_ind.return_value.find_duplicato.assert_not_called()
+        mock_ind.return_value.create_indirizzo_atomico.assert_not_called()

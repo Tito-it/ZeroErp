@@ -39,6 +39,7 @@ Indice test eseguiti:
 12) test_put_override_aree_invalidates_cache — invalida cache dopo save
 13) test_put_override_azioni_invalidates_cache — invalida cache dopo save
 14) test_put_emittenti_scope_invalidates_cache — invalida cache dopo save
+14a) test_put_emittenti_scope_modo_non_testo — scope_mode non testo → 400 col campo, non un 500
 15) test_put_profilo_reparto_invalidates_department — invalida cache reparto
 16) test_cast_param_bool_truthy_false_default — cast 'true'/'false'/'' helper
 17) test_cast_param_decimal_empty_to_none — '' -> None convenzione DB
@@ -673,6 +674,17 @@ class TestOverrideCache(TestCase):
         from apps.amm_software.services.amm_software_service import AmmSoftwareService
         AmmSoftwareService().put_emittenti_scope(1, {"scope_mode": "GLOBAL"})
         mock_invalidate.assert_called_once_with(1)
+
+    @patch(REPO, autospec=True)
+    def test_put_emittenti_scope_modo_non_testo(self, mock_repo_cls):
+        mock_repo = mock_repo_cls.return_value
+        mock_repo.get_categoria_accesso.return_value = "OPERATORE"
+        mock_repo.get_operatore_detail.return_value = {"auth_user_id": 1}
+        from apps.amm_software.services.amm_software_service import AmmSoftwareService
+        with self.assertRaises(ServiceError) as ctx:
+            AmmSoftwareService().put_emittenti_scope(1, {"scope_mode": 1})
+        self.assertEqual(ctx.exception.code, "E_AMM_VALIDAZIONE")
+        self.assertEqual(ctx.exception.context.get("field"), "scope_mode")
 
     @patch(INVALIDATE_DEPT)
     @patch(REPO, autospec=True)
