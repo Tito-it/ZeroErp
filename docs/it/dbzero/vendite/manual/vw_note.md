@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_note`
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -32,6 +32,10 @@ La vista non filtra: ci sono le note che si stampano e quelle interne, e quali s
 `nota_visibile` e `nota_solo_stampa`. Si legge filtrando per `nota_target_tipo`, che è la chiave di partizione: il filtro
 scende sulla madre e legge una sola partizione. Si legge e basta: le note si scrivono sulla madre
 o sulla partizione.
+
+Una nota con `nota_anchor_tipo = 'KIT'` è della testa di un kit in fattura: `nota_target_kit_key` dice
+quale, ed è la `kit_key` della riga `KIT_PADRE` di
+[vendite.vw_fattura_righe_lista](/dbzero/vendite/views/vw_fattura_righe_lista).
 
 **Chi vede che cosa.** La vista è `security_invoker` e `vendite.note` è sotto RLS, con una
 policy per veste (operatore, cliente del portale, cliente dello shop): chi la interroga vede le

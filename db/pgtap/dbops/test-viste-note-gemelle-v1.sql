@@ -10,7 +10,8 @@
 --       vista, o una vista che diverge dalle sorelle, fa rosso qui.
 -- ChangeSet: 20_code/catalogo/20261112-31, vendite/-32, acquisti/-33, magazzino/-34.
 --   Il vecchio lettore comune (script.fn_get_note e i suoi tre involucri), che
---   ricomponeva la stessa proiezione, e' ritirato in script/-35.
+--   ricomponeva la stessa proiezione, e' ritirato in script/-35. La colonna
+--   nota_target_kit_key, che serve solo a vendite, entra in tutte (vendite/20261210-28).
 -- Brief: brief-db-revisione-catalogo §20.
 --
 -- Elenco test (plan 6):

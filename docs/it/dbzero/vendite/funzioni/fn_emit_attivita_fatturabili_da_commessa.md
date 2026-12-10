@@ -153,7 +153,11 @@ BEGIN
                -- La descrizione (dal 2026-12-08) e la riga di documento da cui
                -- l'attivita' nasce, col tipo delle sue note: il codice_interno
                -- della sorgente e' il target_tipo della partizione di note.
-               ca.descrizione, ca.sorgente_tipo_id, ca.sorgente_riga,
+               ca.descrizione, ca.kit_descrizione, ca.sorgente_tipo_id, ca.sorgente_riga,
+               -- Il pezzo di un kit, e l'articolo del kit.
+               strpos(ca.segment_key, '#CMP:') > 0 AS e_pezzo,
+               CASE WHEN pg_input_is_valid(ca.meta ->> 'componente_di', 'uuid')
+                    THEN (ca.meta ->> 'componente_di')::uuid END AS kit_articolo_id,
                s.codice_interno AS sorgente_tipo_note
           FROM vendite.commesse_attivita ca
           -- ⭐ rev 2026-09-09 — LA SEDE UNICA DEL CRITERIO (changeSet -59).
@@ -231,7 +235,7 @@ BEGIN
                 valore_variazione_applicata, promo_id, contratto_id,
                 categoria_cliente_id_snapshot, classe_utenza_id_snapshot,
                 listino_riga_id,
-                descrizione,
+                descrizione, kit_descrizione,
                 emit_batch_id
             )
             VALUES (
@@ -254,7 +258,7 @@ BEGIN
                 v_row.valore_variazione_applicata, v_row.promo_id, v_row.contratto_id,
                 v_row.categoria_cliente_id_snapshot, v_row.classe_utenza_id_snapshot,
                 v_row.listino_riga_id,
-                v_row.descrizione,
+                v_row.descrizione, v_row.kit_descrizione,
                 -- Il giro che consegna questa riga. NULL = nessun giro l'ha
                 -- rivendicata: e' cio' che la vista di presidio elenca.
                 p_emit_batch_id
@@ -321,6 +325,7 @@ BEGIN
                    listino_riga_id = v_row.listino_riga_id,
                    -- La descrizione segue la CA come lo snapshot del prezzo.
                    descrizione = v_row.descrizione,
+                   kit_descrizione = v_row.kit_descrizione,
                    -- ⭐ IL RAMO CHE CHIUDE D1+D2. Questa e' la ri-adozione di
                    --   un residuo: la riga c'era gia', il giro la riprende e
                    --   ci scrive sopra il PROPRIO nome. Da qui in poi non e'
@@ -340,16 +345,17 @@ BEGIN
             DELETE FROM vendite.note n
              WHERE n.target_tipo = 'ATTIVITA'
                AND n.target_id   = v_af_id
-               AND n.anchor_tipo = 'RIGA';
+               AND n.anchor_tipo IN ('RIGA', 'KIT');
         END IF;
 
         -- Le note di riga della riga di documento da cui l'attivita' nasce,
         -- sull'attivita' (D-RD-22): da qui le porta sulla riga di fattura
         -- vendite.trgfn_attivita_fatturabili_note_alla_riga_fattura. Una
-        -- riga senza riga di documento (consumi, oneri, rettifiche) non ne ha;
-        -- il pezzo di un kit nemmeno: cita la riga del kit, ma non e' quella
-        -- riga (vendite.fn_riga_documento_dell_attivita, stesso articolo), e
-        -- le note del kit non scendono sui pezzi.
+        -- riga senza riga di documento (consumi, oneri, rettifiche) non ne ha.
+        -- Il pezzo di un kit cita la riga del kit, ma non e' quella riga
+        -- (vendite.fn_riga_documento_dell_attivita, stesso articolo): le note del
+        -- kit non sono sue. Le porta con l'ancora KIT, e in fattura vanno sulla
+        -- testa del kit, una volta sola per tutti i pezzi.
         IF v_row.sorgente_riga IS NOT NULL AND v_row.sorgente_tipo_note IS NOT NULL
            AND EXISTS (SELECT 1
                          FROM vendite.fn_riga_documento_dell_attivita(
@@ -363,6 +369,21 @@ BEGIN
                 p_testata_destinazione => v_af_id,
                 p_righe_destinazione   => ARRAY[v_af_id]::bigint[],
                 p_una_volta            => false);
+        ELSIF v_row.e_pezzo
+           AND v_row.sorgente_riga IS NOT NULL AND v_row.sorgente_tipo_note IS NOT NULL
+           AND EXISTS (SELECT 1
+                         FROM vendite.fn_riga_documento_dell_attivita(
+                                  v_row.sorgente_tipo_id, v_row.sorgente_riga,
+                                  v_row.kit_articolo_id)) THEN
+            PERFORM script.fn_note_righe_copia(
+                p_note                 => 'vendite.note'::regclass,
+                p_tipo_origine         => v_row.sorgente_tipo_note::text,
+                p_righe_origine        => ARRAY[v_row.sorgente_riga]::bigint[],
+                p_tipo_destinazione    => 'ATTIVITA',
+                p_testata_destinazione => v_af_id,
+                p_righe_destinazione   => ARRAY[v_af_id]::bigint[],
+                p_una_volta            => false,
+                p_ancora_destinazione  => 'KIT');
         END IF;
 
         UPDATE vendite.commesse_attivita ca SET stato_emissione = 'EMESSA' WHERE ca.id = v_row.id;
@@ -373,7 +394,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_emit_attivita_fatturabili_da_commessa(p_commessa_id bigint, p_only_approved boolean, p_dry_run boolean, p_gruppi text[], p_emit_batch_id uuid)
-IS 'Il PULL: emette le righe di una commessa in vendite.attivita_fatturabili, una attivita'' fatturabile per riga di commessa, in modo idempotente: la riga gia'' emessa si ritrova per commessa_attivita_id (FK NOT NULL, unica per uq_attivita_fatturabili_commessa_attivita) e si aggiorna, quella nuova si inserisce; una riga gia'' fatturata solleva E_RIGA_GIA_FATTURATA. La provenienza dell''attivita'' e'' la riga di commessa (commessa_id, commessa_attivita_id): il documento da cui nasce si legge da li''. Propaga snapshot del prezzo, riga di listino, descrizione, tipo_movimento, natura e riga rettificata. Le note di riga della riga di documento che l''attività è (vendite.fn_riga_documento_dell_attivita: la sorgente_riga della riga di commessa, con lo stesso articolo; note con target_tipo uguale al codice_interno della sua sorgente) si copiano sull''attività; il pezzo di un kit, che cita la riga del kit con l''articolo del componente, non le prende, in vendite.note_attivita_fatturabili, col loro flag di stampa (script.fn_note_righe_copia): le note si fermano all''emissione, e una riemissione le riscrive come sono in quel momento. Da lì le porta sulla riga di fattura vendite.trgfn_attivita_fatturabili_note_alla_riga_fattura. Quali righe: la CLASSE di vendite.vw_commesse_attivita_emittibilita vista DAL GIRO con vendite.fn_classe_emittibilita_per_giro, per cui una riga trattenuta soltanto dal lotto corrente (vendite.fn_lotto_da_emit_batch(p_emit_batch_id)) e'' PRONTA e il rilancio riprende i propri documenti; con p_only_approved = false entrano anche NON_APPROVATA e RIFIUTATA. p_gruppi restringe alle chiavi richieste (emissione mirata). p_emit_batch_id e'' il marchio del giro su ogni riga consegnata; senza giro, l''aggiornamento tiene il marchio di prima. p_dry_run conta senza scrivere.';
+IS 'Il PULL: emette le righe di una commessa in vendite.attivita_fatturabili, una attivita'' fatturabile per riga di commessa, in modo idempotente: la riga gia'' emessa si ritrova per commessa_attivita_id (FK NOT NULL, unica per uq_attivita_fatturabili_commessa_attivita) e si aggiorna, quella nuova si inserisce; una riga gia'' fatturata solleva E_RIGA_GIA_FATTURATA. La provenienza dell''attivita'' e'' la riga di commessa (commessa_id, commessa_attivita_id): il documento da cui nasce si legge da li''. Propaga snapshot del prezzo, riga di listino, descrizione, nome del kit (kit_descrizione), tipo_movimento, natura e riga rettificata. Le note di riga della riga di documento che l''attività è (vendite.fn_riga_documento_dell_attivita: la sorgente_riga della riga di commessa, con lo stesso articolo; note con target_tipo uguale al codice_interno della sua sorgente) si copiano sull''attività, in vendite.note_attivita_fatturabili, col loro flag di stampa (script.fn_note_righe_copia). Il pezzo di un kit (segment_key con #CMP:) cita la riga del kit con l''articolo del componente: le note di quella riga le porta con l''ancora KIT, non come sue. Le note si fermano all''emissione, e una riemissione le riscrive come sono in quel momento. Da lì le porta in fattura vendite.trgfn_attivita_fatturabili_note_alla_riga_fattura: sulla riga, e quelle KIT sulla testa del kit. Quali righe: la CLASSE di vendite.vw_commesse_attivita_emittibilita vista DAL GIRO con vendite.fn_classe_emittibilita_per_giro, per cui una riga trattenuta soltanto dal lotto corrente (vendite.fn_lotto_da_emit_batch(p_emit_batch_id)) e'' PRONTA e il rilancio riprende i propri documenti; con p_only_approved = false entrano anche NON_APPROVATA e RIFIUTATA. p_gruppi restringe alle chiavi richieste (emissione mirata). p_emit_batch_id e'' il marchio del giro su ogni riga consegnata; senza giro, l''aggiornamento tiene il marchio di prima. p_dry_run conta senza scrivere.';
 ```
 
 </div>

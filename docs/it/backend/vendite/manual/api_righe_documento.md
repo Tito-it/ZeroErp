@@ -172,8 +172,8 @@ su o giù, con un verbo solo, che chiama
 `vendite.fn_documento_riga_scambia(documento, riga, direzione)`: la riga si
 scambia con la **vicina della sua sezione** (gli articoli, poi gli oneri), e la
 vicina la sceglie il database. Dal 2026-12-09 sera (D-SP-1 (a)); prima il corpo
-portava la posizione e il verbo era `vendite.fn_documento_riga_sposta`, in
-ritiro.
+portava la posizione, con un verbo che il database ha ritirato il 2026-12-10
+(`20261210-31`).
 
 | Documento | Metodo / Path |
 |---|---|

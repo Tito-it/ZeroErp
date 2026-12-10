@@ -58,6 +58,7 @@
 | sorgente_id | bigint | YES |  |
 | sorgente_riga | bigint | YES |  |
 | descrizione | character varying(200) | NO |  |
+| kit_descrizione | character varying(200) | YES |  |
 
 ## 🔒 Vincoli
 | Tipo | Nome | Colonne |

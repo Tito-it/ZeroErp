@@ -1,0 +1,52 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I COMMENT della posizione delle righe nominano il verbo che resta
+#   Brief: brief-db-righe-documento-posizione-descrizione-note (§14.4, riga 5; §15.6, riga 9).
+#
+# -- PERCHE' -----------------------------------------------------
+#   script.trgfn_righe_guard_posizione e script.fn_righe_posizioni_applica dicono
+#   chi cambia riga_nr, e nominano vendite.fn_documento_riga_sposta, che
+#   20261210-31 toglie. Lo sposta vendite.fn_documento_riga_scambia. I corpi non
+#   nominano il verbo e non si toccano.
+# La rollback rimette i COMMENT di prima.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261210-30-comment-posizione-senza-fn-documento-riga-sposta-mctit.yaml
+
+  - changeSet:
+      id: 20261210-30-comment-posizione-senza-fn-documento-riga-sposta
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        I COMMENT di script.trgfn_righe_guard_posizione e script.fn_righe_posizioni_applica nominano
+        vendite.fn_documento_riga_scambia. Brief: brief-db-righe-documento-posizione-descrizione-note.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.trgfn_righe_guard_posizione() IS
+                'Guard BEFORE UPDATE OF riga_nr (fase a05) sulle righe dei documenti di vendita che hanno la posizione: riga_nr, la posizione della riga nel documento, si cambia solo dal database, cioè dallo scambio con la vicina (vendite.fn_documento_riga_scambia) e dalla rinumerazione dopo una cancellazione (script.trgfn_righe_rinumera_dopo_cancellazione), che passano da script.fn_righe_posizioni_applica. La porta: la GUC zeroerp.righe_posizione uguale a ''<oid tabella>:<id testata>'' e chi scrive è il proprietario della tabella. Un UPDATE che riscrive lo stesso numero passa. Argomento: la colonna FK della riga verso la testata. Solleva E_RIGA_POSIZIONE_SOLO_DAL_DATABASE (TECNICO), ed E_TRIGGER_ARGOMENTI_INVALIDI se il montaggio è sbagliato.';
+
+              COMMENT ON FUNCTION script.fn_righe_posizioni_applica(regclass, bigint, bigint[], integer[]) IS
+                'Building block: scrive le posizioni nuove (riga_nr) di righe di un documento, p_righe[i] alla posizione p_posizioni[i], e restituisce quante righe ha scritto. La colonna FK verso la testata la legge dal montaggio di script.trgfn_righe_guard_posizione sulla tabella, la testata dalla sua FK; prende il lucchetto della testata (FOR NO KEY UPDATE). Scrive in due passate (prima in negativo, poi la posizione finale), perché l''indice univoco (testata, riga_nr) non è differibile. Accende la porta del guard della posizione (GUC zeroerp.righe_posizione) e la spegne, anche in errore. SECURITY INVOKER: la porta chiede anche il proprietario della tabella, quindi passa solo chiamato da una SECURITY DEFINER del proprietario (vendite.fn_documento_riga_scambia, script.trgfn_righe_rinumera_dopo_cancellazione); dall''app la ferma il guard. Gli altri guard delle righe restano, il lucchetto fuori bozza compreso. Solleva E_DBOPS_CHIAMATA_NON_VALIDA su elenchi sbagliati, su una tabella senza il guard o su una riga che non è del documento; l''indice univoco ferma una posizione finale già presa.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.trgfn_righe_guard_posizione() IS
+                'Guard BEFORE UPDATE OF riga_nr (fase a05) sulle righe dei documenti di vendita che hanno la posizione: riga_nr, la posizione della riga nel documento, si cambia solo dal database, cioè dallo spostamento (vendite.fn_documento_riga_sposta) e dalla rinumerazione dopo una cancellazione (script.trgfn_righe_rinumera_dopo_cancellazione), che passano da script.fn_righe_posizioni_applica. La porta: la GUC zeroerp.righe_posizione uguale a ''<oid tabella>:<id testata>'' e chi scrive è il proprietario della tabella. Un UPDATE che riscrive lo stesso numero passa. Argomento: la colonna FK della riga verso la testata. Solleva E_RIGA_POSIZIONE_SOLO_DAL_DATABASE (TECNICO), ed E_TRIGGER_ARGOMENTI_INVALIDI se il montaggio è sbagliato.';
+
+              COMMENT ON FUNCTION script.fn_righe_posizioni_applica(regclass, bigint, bigint[], integer[]) IS
+                'Building block: scrive le posizioni nuove (riga_nr) di righe di un documento, p_righe[i] alla posizione p_posizioni[i], e restituisce quante righe ha scritto. La colonna FK verso la testata la legge dal montaggio di script.trgfn_righe_guard_posizione sulla tabella, la testata dalla sua FK; prende il lucchetto della testata (FOR NO KEY UPDATE). Scrive in due passate (prima in negativo, poi la posizione finale), perché l''indice univoco (testata, riga_nr) non è differibile. Accende la porta del guard della posizione (GUC zeroerp.righe_posizione) e la spegne, anche in errore. SECURITY INVOKER: la porta chiede anche il proprietario della tabella, quindi passa solo chiamato da una SECURITY DEFINER del proprietario (vendite.fn_documento_riga_sposta, script.trgfn_righe_rinumera_dopo_cancellazione); dall''app la ferma il guard. Gli altri guard delle righe restano, il lucchetto fuori bozza compreso. Solleva E_DBOPS_CHIAMATA_NON_VALIDA su elenchi sbagliati, su una tabella senza il guard o su una riga che non è del documento; l''indice univoco ferma una posizione finale già presa.';

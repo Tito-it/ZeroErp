@@ -2,9 +2,17 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-10
 
-**Riparte: la sessione DB col ritiro di `fn_documento_riga_sposta` (§14.4
-riga 5) e col giro della testa del kit (§15.4), a partire dai nomi del contratto che il BE aspetta (§15.4 punto 3);
-poi il team BE/FE con la sua metà del kit; poi la sessione DB con la suite intera e l'archiviazione.**
+**Riparte: il team BE/FE con le righe 1-5 del §15.6, e la riga 1 è urgente.** Il giro della testa del kit e del ritiro
+di `fn_documento_riga_sposta` (`20261210-20 … -31`, `-33`) è applicato il 2026-12-10, coi pgTAP verdi, la doc rigenerata e
+il commit. ⛔ L'apply è venuto prima della riga 1: il database scrive già le note di kit sulla fattura, e finché il BE
+non conosce l'ancora `KIT` la stampa di una fattura che ne ha una si ferma. Le colonne nuove ora ci sono, quindi le
+righe 1-3 si possono leggere senza tolleranze e la riga 4 è sbloccata. Alla fine la suite intera e l'archiviazione.
+⚠️ Fino all'apply del 2026-12-10 qui c'era «il team BE/FE con le righe 1-3, poi Tid con l'apply».
+⚠️ Fino al 2026-12-10 notte, prima della verifica, qui c'era «Riparte: Tid con `/verifica-db`».
+⚠️ Fino al 2026-12-10 notte qui c'era «Tid col via e col range dei changeSet»: dati lo stesso giorno
+(da `20261210-20` a `-35`).
+⚠️ Fino al 2026-12-10 sera qui c'era «la sessione DB … a partire dai nomi del contratto che il BE aspetta»: scritti
+al §15.6, con la ricognizione del giro.
 ⚠️ Fino al 2026-12-10 qui c'erano «il team BE/FE con le righe 4 e 7 del §7» e «lo script una tantum delle copie» (lanciato
 da Tid il 2026-12-10), poi il commit delle righe 4 e 7 e la loro prova a video (fatti lo stesso giorno).
 ⚠️ Fino al commit del 2026-12-09 notte qui c'erano anche «il commit delle righe 5, 5-bis e 3 del §7» e «la prova a
@@ -53,13 +61,19 @@ ripartire (§12) e il lotto D (§13).
 | 4-quinquies | sessione DB | ✅ 2026-12-09 D-SP-1 (a): il verbo dello scambio per direzione, la vicina nella sezione, la sezione da una sede, le capability di riga (`20261208-72 … -80`, due pgTAP nuovi); `/verifica-db` fatta | §14 | — |
 | 4-quinquies-bis | Tid | ✅ 2026-12-09 le decisioni del §14.2 confermate, il segnaposto `-81` tolto, apply, pgTAP verdi, doc rigenerata, commit | §14.2, §14.3 | 4-quinquies |
 | 4-sexies | team BE/FE | ✅ 2026-12-09 D-SP-1: l'endpoint riceve la direzione, le frecce leggono le capability, il preventivo per sezione, il BE non chiama più il verbo per posizione; committato | §14.4 | 4-quinquies-bis |
-| 4-septies | sessione DB | Il ritiro di `fn_documento_riga_sposta` e, se non serve più, di `E_RIGA_POSIZIONE_FUORI_DOCUMENTO` | §14.4 riga 5 | 4-sexies |
+| 4-septies | sessione DB | ✅ 2026-12-10 applicato e committato: il ritiro di `fn_documento_riga_sposta` e di `E_RIGA_POSIZIONE_FUORI_DOCUMENTO` (`20261210-30`, `-31` e il CSV dei codici: §15.9) | §15.7 | 4-sexies |
 | 4-octies | Tid, poi team BE/FE | ✅ 2026-12-10 D-SP-2 (a): il pannello di smistamento del preventivo segue l'ordine del documento; fatta dal BE e committata | §14.7 | — |
 | 4-nonies | Tid | ✅ 2026-12-09 D-KT-1 (a) e D-KT-2 (a), come proposto | §15.3 | — |
-| 4-decies | sessione DB, poi team BE/FE | Il giro della testa del kit, secondo le decisioni | §15.4 | 4-nonies |
-| 5-bis | sessione DB | Archiviazione del brief | §0 fase 5 | 4-bis, 4-quater, 4-septies, 4-octies, 4-decies |
+| 4-decies | sessione DB | ✅ 2026-12-10 La ricognizione del giro della testa del kit, coi nomi del contratto | §15.6 | 4-nonies |
+| 4-undecies | Tid | ✅ 2026-12-10 Il via e il range, per il kit e per il ritiro (4-septies) | §15.6 | 4-decies |
+| 4-duodecies | team BE/FE | ⛔ Urgente: stampa e videata della fattura imparano l'ancora `KIT` (doveva precedere l'apply) | §15.6, «Passo BE/FE» | 4-decies |
+| 4-terdecies | sessione DB | ✅ 2026-12-10 Il giro della testa del kit: changeSet, pgTAP, guide; `/verifica-db` fatta | §15.7, §15.8 | 4-undecies |
+| 4-terdecies-bis | Tid | ✅ 2026-12-10 Apply di `20261210-20 … -31` e `-33`, pgTAP verdi, doc auto-generata, commit | §15.7, §15.9 | — |
+| 4-terdecies-ter | Tid, poi sessione DB | ✅ 2026-12-10 D-KT-3 (a): una testa sola quando i pezzi dicono due nomi del kit (`20261210-33`) | §15.8 | — |
+| 4-quaterdecies | team BE/FE | La generazione legge `kit_descrizione` | §15.6, «Passo BE/FE» | 4-terdecies-bis |
+| 5-bis | sessione DB | Archiviazione del brief | §0 fase 5 | 4-bis, 4-quater, 4-septies, 4-octies, 4-quaterdecies |
 
-Decisioni aperte di Tid: **nessuna** (D-SP-2 (a) decisa e fatta il 2026-12-10, §14.7). Lavoro BE/FE da committare: nessuno. La proposta di BB della riga 3 è accolta ed estratta
+Decisioni aperte di Tid: **nessuna**. Lavoro DB da committare: nessuno (`20261210-20 … -31` e `-33` applicati, verdi e committati il 2026-12-10; D-SP-2 (a) decisa e fatta il 2026-12-10, §14.7). Lavoro BE/FE da committare: nessuno. La proposta di BB della riga 3 è accolta ed estratta
 (`useNoteDocumento`, 2026-12-09).
 D-KT-1 (a) e D-KT-2 (a) decise il 2026-12-09 (§15.3). Le righe 4 e 7 del §7 sono
 committate il 2026-12-10, dopo la prova a video di Tid. Fino al 2026-12-09 notte: nessuno (le righe 5, 5-bis e 3 del §7
@@ -109,12 +123,17 @@ piano a spunta di quei giorni è nell'archivio.
 - [x] 2026-12-09 D-SP-1 (a): decisioni del §14.2 confermate da Tid, segnaposto `-81` tolto
 - [x] 2026-12-09 D-SP-1 (a): apply, pgTAP verdi, doc rigenerata, commit (Tid)
 - [x] 2026-12-09 D-SP-1 (a), lato BE/FE (§14.4 righe 1-4, e il BE non chiama più il verbo per posizione); committato
-- [ ] Il ritiro di `fn_documento_riga_sposta` (sessione DB, §14.4 riga 5)
+- [x] 2026-12-10 Il ritiro di `fn_documento_riga_sposta`: scritto, applicato col giro del kit e committato (§15.7, §15.9)
 - [x] 2026-12-10 D-SP-2 (a), Tid: il pannello di smistamento del preventivo per sezione, fatto dal BE (§14.7); committato
 - [x] 2026-12-09 Riga 5: descrizione dall'attività, descrizione e note di riga nella chiave di raggruppamento, l'ordine (§7); committata
 - [x] 2026-12-09 Riga 5-bis: le note del reso (rotte) e le note della riga di bolla sulla riga di reso (§7); committata
 - [x] 2026-12-09 Riga 5-ter: analisi e proposta al team DB (§15); D-KT-1 (a) e D-KT-2 (a) decise da Tid
-- [ ] Il giro della testa del kit (§15.4): sessione DB, poi team BE/FE
+- [x] 2026-12-10 Il giro della testa del kit: ricognizione e nomi del contratto (§15.6)
+- [x] 2026-12-10 Il giro della testa del kit: via e range (Tid), costruzione DB, provata in ROLLBACK (§15.7)
+- [x] 2026-12-10 Il giro della testa del kit: `/verifica-db` (§15.8)
+- [x] 2026-12-10 D-KT-3 (a): `20261210-33` scritto e provato in ROLLBACK (§15.8)
+- [x] 2026-12-10 Il giro della testa del kit: apply, pgTAP verdi, doc rigenerata, commit (Tid; §15.9)
+- [ ] Il giro della testa del kit: righe 1-5 del BE/FE (§15.6); la riga 1 è urgente
 - [x] 2026-12-09 Riga 3 (§7); committata
 - [x] 2026-12-10 Righe 4 e 7: la descrizione modificabile a 200 caratteri, le guide (§7); provate a video da Tid e committate
 - [x] 2026-12-09 Riga 6: le note nei dati della stampa, i sei builder nella forma nuova (§7); committata, resta il riavvio
@@ -1046,6 +1065,7 @@ volte, una per testa: è lo stesso kit.
    `vw_fattura_righe_lista`. La sessione DB li scrive qui quando costruisce il giro; il BE si aggancia prima
    dell'apply. La videata delle righe ha lo stesso bisogno: `NoteDiRigaPaginaMixin` oggi dà alla testa del kit due
    elenchi vuoti.
+   ✅ **2026-12-10, sessione DB: i nomi sono al §15.6.**
 4. **pgTAP**: un kit con descrizione e note sulla riga del documento, fino alla fattura; due pezzi dello stesso kit
    (la nota una volta); due periodi (due teste); un pezzo non prende le note della testa.
 
@@ -1063,3 +1083,189 @@ del kit nel bucket di `_aggrega`, che già separa per `kit_key`), il builder del
 | `fatturazione` §«Come si aggrega» | **coerente**: il kit separa per `kit_key`; la testa non è descritta oltre |
 | `documenti-e-stampe` §5 | **coerente**: con D-KT-2 (a) la forma dei dati non cambia |
 
+### 15.6 La ricognizione del giro e i nomi del contratto (sessione DB, 2026-12-10)
+
+Letta la struttura su dbdev e nella doc auto-generata, in sola lettura. Costruito lo stesso giorno: l'esito è al
+§15.7, e dove la costruzione ha corretto la ricognizione il testo qui sotto è quello corretto.
+
+**I nomi del contratto**
+
+| Dove | Nome | Note |
+| --- | --- | --- |
+| `vendite.note` | ancora `anchor_tipo = 'KIT'`, colonna `target_kit_key` (`text`) | ammessa solo su `note_fatture` e `note_attivita_fatturabili`: le altre partizioni hanno già il loro CHECK, che la rifiuta. Posizioni `BEFORE` e `AFTER`, `target_riga_id` NULL |
+| nota `KIT` della fattura | `target_id` = fattura, `target_kit_key` = `fatture_righe.kit_key` | obbligatoria |
+| nota `KIT` dell'attività | `target_id` = attività, `target_kit_key` NULL | l'attività è già il pezzo di un solo kit: la chiave nasce sulla riga di fattura |
+| `vendite.fn_note_da_stampare` | `target_kit_key`, in coda | NULL sulle note di testata e di riga |
+| `vendite.vw_note` | `nota_target_kit_key`, in coda | ⚠️ mancava nel §15.4: la videata legge le note da qui, non da `fn_note_da_stampare`. La colonna è in tutte e quattro le `vw_note` (acquisti, magazzino e catalogo: sempre NULL), perché la forma è una sola e la presidia `test-viste-note-gemelle-v1` |
+| `vendite.vw_fattura_righe_lista` | `kit_key`, in coda | valorizzata solo sulla testa (`KIT_PADRE`) |
+| `vendite.commesse_attivita`, `vendite.attivita_fatturabili` | `kit_descrizione` (`varchar(200)`) | NULL fuori dal kit, sempre valorizzata su un pezzo |
+
+**Da dove viene `kit_descrizione`.** La scrive la madre del push, per la riga con `#CMP:` nella `segment_key`:
+
+1. la descrizione della riga del kit sul documento (`sorgente_riga`);
+2. una rettifica: `kit_descrizione_padre` della riga di fattura che corregge. È la regola che la descrizione di riga
+   segue già. Il §15.4 non la copriva: il reso scrive la rettifica senza sorgente, quindi dalla `sorgente_riga` non
+   si ricaverebbe niente, e la nota di credito direbbe un nome diverso da quello della fattura;
+3. la descrizione dell'articolo kit (`componente_di` nel `meta`): le righe di contratto non hanno una descrizione, e
+   una provenienza può essere il documento intero.
+
+**La nota di credito di un kit** (domanda del §15.4 punto 2): porta la descrizione, non le note. È ciò che succede
+già alle righe sciolte, perché una rettifica non ha una riga di documento da cui copiarle.
+
+**Quando la testa si ripete.** Oltre ai due periodi (§15.3), la testa si ripete anche quando i pezzi hanno IVA diverse
+o il plafond spezza il kit. La `kit_key` è la stessa, quindi la regola è la stessa: le note escono su ogni testa.
+
+**Chi può scrivere una nota `KIT` in fattura.** Solo la generazione, come le note di riga.
+⚠️ `trgfn_note_fatture_guard_riga_dalla_generazione` confronta la porta con `target_riga_id`, che su una nota `KIT` è
+NULL: non basta aggiungere l'ancora. La porta resta la riga di fattura che si sta legando, e il guard verifica che
+quella riga sia della fattura e abbia la `kit_key` della nota. Così la chiave è verificata senza una FK.
+
+**Gli oggetti del giro**
+
+| # | Che cosa |
+| --- | --- |
+| 1 | `vendite.note`: `target_kit_key`, `chk_note_anchor_tipo`, `chk_fatture_note_anchor`, `chk_ven_note_att_anchor` |
+| 2 | `kit_descrizione` sulle due tabelle, e il riempimento dei pezzi non ancora in fattura |
+| 3 | `script.fn_note_righe_copia`: impara l'ancora di partenza e di arrivo, con default `RIGA`. È la sede unica della copia (accodamento, «una volta sola»): una funzione gemella per il kit sarebbe una seconda copia della regola |
+| 4 | `vendite.fn_upsert_commessa_attivita`: scrive `kit_descrizione` |
+| 5 | `vendite.fn_emit_attivita_fatturabili_da_commessa`: porta `kit_descrizione`; copia le note della riga del kit sui pezzi con ancora `KIT`; la riemissione toglie anche quelle |
+| 6 | `vendite.trgfn_attivita_fatturabili_note_alla_riga_fattura`: le note `KIT` sulla `kit_key`, una volta sola |
+| 7 | `vendite.trgfn_note_fatture_guard_riga_dalla_generazione`: l'ancora `KIT` |
+| 8 | `vendite.fn_note_da_stampare`, `vendite.vw_note`, `vendite.vw_fattura_righe_lista`: le colonne in coda |
+| 9 | Il ritiro (§14.4 riga 5): `DROP` di `vendite.fn_documento_riga_sposta`; i commenti di `script.trgfn_righe_guard_posizione` e `script.fn_righe_posizioni_applica`, che la nominano; `E_RIGA_POSIZIONE_FUORI_DOCUMENTO` e il suo messaggio, che solo quel verbo solleva; `test-righe-posizione-v1` riscritto sul verbo dello scambio |
+
+La pulizia del lotto (`vendite.fn_cleanup_fatture_by_ids`) non cambia: cancella le note per `target_id`, quindi anche
+quelle del kit. Le policy di `note_fatture` filtrano su `in_stampa` e sulla fattura, non sull'ancora: il cliente vede
+le note del kit che si stampano.
+
+Range: sedici numeri chiesti, dati da Tid il 2026-12-10 (da `20261210-20` a `-35`); usati tredici.
+
+**Passo BE/FE (elenco chiuso)**
+
+| # | Quando | Che cosa |
+| --- | --- | --- |
+| 1 | prima dell'apply | `_note_di_stampa.py`: l'ancora `KIT` si aggancia alla testa per `target_kit_key` = `kit_key`. Senza, la stampa di una fattura con una nota di kit si ferma (`_posizione_sconosciuta`) |
+| 2 | prima dell'apply | La lettura di `fn_note_da_stampare` in `vendite_repository.py` elenca le colonne: `target_kit_key` e `kit_key` si possono chiedere solo quando esistono. O la lettura lo tollera, o le righe 1-3 si committano insieme all'apply |
+| 3 | prima dell'apply | `NoteDiRigaPaginaMixin` sulla fattura: `note_prima` e `note_dopo` della testa. `partitioned_note_repository.py` è comune a tutti i domini e può leggere `nota_target_kit_key` per tutti: dall'apply la colonna c'è in ogni `vw_note` |
+| 4 | dopo l'apply, `20261210-33` compreso (§15.8) | `pipeline_repository.py`: `kit_descrizione` nella lettura delle attività; `batch_insert_righe_and_mark` la scrive al posto della sottoquery su `catalogo.articoli`; entra nella chiave di `_aggrega` |
+| 5 | dopo il ritiro | `E_RIGA_POSIZIONE_FUORI_DOCUMENTO` esce da `error_messages_fallback.py`, e `error_policies_generated.py` si rigenera: lì il codice **resta**, segnato RITIRATO (§15.9). Fino ad allora `test_error_policies_divergenza_db` può essere rosso. Nello stesso giro si riallineano i testi di `E_FATTURA_NOTA_RIGA_SOLO_DALLA_GENERAZIONE` (ora dice «di riga e di kit»), `E_RIGA_POSIZIONE_SOLO_DAL_DATABASE` e `E_RESO_RIGA_NON_TROVATA` (ora nominano `fn_documento_riga_scambia`) |
+
+`ANCHOR_TIPI_AMMESSI` resta `DOCUMENTO`, `RIGA`: una nota `KIT` non si scrive dall'API.
+
+### 15.7 Il giro costruito (sessione DB, 2026-12-10)
+
+**Stato: applicato su dbdev e sullo scratch, pgTAP verdi, doc rigenerata, committato il 2026-12-10.**
+
+| # | Passo | Chi | Stato |
+| --- | --- | --- | --- |
+| 1 | I tredici changeSet, i due CSV dei codici d'errore, i pgTAP | sessione DB | [x] 2026-12-10 |
+| 2 | Le guide e le pagine `manual/` | sessione DB | [x] 2026-12-10 |
+| 3 | `/verifica-db`, in una sessione nuova (§15.8) | Tid | [x] 2026-12-10 |
+| 4 | Le righe 1-3 del passo BE/FE (§15.6) | team BE/FE | [ ] |
+| 5 | Apply, pgTAP su dbdev, doc auto-generata, commit (§15.9) | Tid | [x] 2026-12-10 |
+| 6 | Le righe 4 e 5 del passo BE/FE | team BE/FE | [ ] |
+
+| ChangeSet | Che cosa |
+| --- | --- |
+| `20261210-20` | `vendite.note`: l'ancora `KIT`, `target_kit_key`, i CHECK |
+| `20261210-21` | `kit_descrizione` sulle due tabelle delle attività, col riempimento |
+| `20261210-22` | `script.fn_note_righe_copia`: l'ancora di partenza e di arrivo |
+| `20261210-23` | `fn_upsert_commessa_attivita`: scrive `kit_descrizione` |
+| `20261210-24` | L'emissione porta il nome e le note del kit |
+| `20261210-25`, `-26` | Le note sulla testa del kit, una volta sola; il guard della fattura |
+| `20261210-27`, `-28`, `-29` | `fn_note_da_stampare`, le quattro `vw_note`, `vw_fattura_righe_lista`: la chiave del kit in coda |
+| `20261210-30`, `-31`, CSV dei codici | Il ritiro: i commenti, `DROP` di `fn_documento_riga_sposta`, il codice `E_RIGA_POSIZIONE_FUORI_DOCUMENTO` ritirato con `obsoleto_dal`. Il `-32`, che lo cancellava, è tolto (§15.9) |
+
+Il `-33` è la vista con una testa sola (§15.8). I numeri `-34` e `-35` non sono usati; il `-32` non si riusa.
+
+**Prove** (scratch, da owner, in ROLLBACK):
+
+* L'estratto dei tredici changeSet passa per intero. Le rollback, in ordine inverso, riportano il catalogo com'era,
+  salvo due cose: `nota_target_kit_key` resta, vuota, nelle `vw_note` di acquisti, magazzino e catalogo (voluto, lo
+  dice il `-28`), e `chk_ven_note_att_anchor` torna con la stessa regola scritta in un'altra forma. La prova ha
+  trovato le rollback di `-28`, `-29` e `-31` che ridavano permessi più larghi di prima: corrette.
+* Permessi, proprietario, volatilità e `search_path` delle funzioni e delle viste toccate: uguali prima e dopo.
+* `test-righe-catena-kit-v1` (nuovo): 22 verdi. Regressione mirata su 70 file: nessun rosso nuovo. I sei file con un
+  rosso lo hanno anche senza i changeSet.
+* `test-righe-posizione-v1`, riscritto sul verbo dello scambio: 8 verdi e 4 rossi da owner (5, 7, 8, 9), uguali
+  senza i changeSet, perché il proprietario è la porta che il test prova chiusa.
+
+⚠️ Non provato prima dell'apply: i pgTAP come `zeroerp_app` (verdi dopo, Tid); il riempimento di `kit_descrizione` sui dati veri,
+perché lo scratch non ha righe (il caso costruito è al §15.8); i `loadUpdateData` dei CSV.
+
+**Guide verificate** (2026-12-10). Aggiornate nello stesso giro: `righe-del-documento`, `fatturazione`,
+`gestione-commesse`, `gestione-listini`. Segnano come non ancora fatto ciò che aspetta il BE/FE: il nome del kit
+sulla testa e le note del kit a video. Chi fa le righe 1-4 toglie quei tre avvisi, e con la riga 1 aggiunge le note
+del kit alla tabella «Le note del documento» di `documenti-e-stampe`, che oggi descrive ciò che la stampa fa già.
+
+### 15.8 La verifica del giro (`/verifica-db`, 2026-12-10)
+
+**Corretto** nei file non applicati:
+
+* Le intestazioni di nove changeSet citavano D-KT-1 per le note e D-KT-2 per il nome: al contrario del §15.3.
+* Il `COMMENT` di `vendite.fn_riga_documento_dell_attivita` diceva «le note del kit non scendono sui pezzi»: si
+  riscrive in `20261210-24`. Quello del trigger del guard su `vendite.note_fatture` parlava delle sole note di riga: si
+  riscrive in `20261210-26`. Le due rollback rimettono il testo di prima.
+* La pagina `manual/` di `script.trgfn_note_validate_generic` diceva che ogni nota non di riga è della testata.
+
+**Provato in più** (scratch, da owner, in ROLLBACK, casi costruiti):
+
+* il riempimento di `20261210-21` su righe nate col codice di prima: pezzo con la riga del kit, pezzo senza, rettifica,
+  attività già in fattura, riga sciolta; i trigger tornano accesi come prima;
+* la porta del guard aperta dal proprietario: un altro kit, un'altra fattura e una GUC che non è un numero si rifiutano.
+
+**D-KT-3 — I pezzi di un kit con due nomi diversi nella stessa fattura.** Decisa da Tid il 2026-12-10: **(a)**.
+
+`vendite.vw_fattura_righe_esposte` raggruppa la testa anche per `kit_descrizione_padre`, ma riaggancia i componenti
+senza guardarla. Se i pezzi dicono due nomi, con la vista di prima escono **due teste e ogni componente sta sotto tutte e due**; un
+componente `VALORIZZATO` porta così il suo importo due volte, e le note del kit escono due volte. Oggi non succede,
+perché la generazione legge il nome dall'articolo in un colpo solo. Con la riga 4 del §15.6 il nome viene dal pezzo, e
+il modello ammette due nomi: un pezzo si emette, il nome cambia (la riga del documento, o l'articolo del kit per un
+contratto), l'altro pezzo si smista di nuovo e si emette dopo. Lo stato si raggiunge coi soli verbi del database:
+costruito sullo scratch, due pezzi danno 2 teste e 4 componenti.
+
+* **(a)** La testa è una per kit, e il nome è quello del suo primo pezzo (per `riga_nr`): la vista toglie
+  `kit_descrizione_padre` dal raggruppamento. Un changeSet nuovo (`20261210-33`, nel range già dato) col suo pgTAP.
+  Provata sullo scratch: il controesempio dà una testa e due componenti, e i tre pgTAP della vista restano verdi
+  (proposta: `kit_key` è l'istanza del kit, il nome non la divide);
+* (b) due nomi, due teste, ciascuna coi suoi pezzi: il nome entra nell'aggancio dei componenti e nella finestra di
+  `vw_fattura_righe_lista`. Lo stesso kit si legge però come due kit, con la quantità ripetuta.
+
+**Costruito** e applicato il 2026-12-10: `20_code/vendite/20261210-33-update-vw-fattura-righe-esposte-nome-kit-mctit.yaml`.
+
+* Il nome è quello del primo pezzo che ne porta uno: `kit_descrizione_padre` ammette `NULL` su una riga di kit.
+* Sostituisce una scelta scritta nella pagina della vista («due righe padre invece di una fusione silenziosa,
+  degradazione sicura»): non era sicura, perché i componenti si ripetevano.
+* Il `COMMENT` della vista è riscritto al presente.
+* pgTAP: `test-vw-fattura-righe-esposte-tre-modi-v1`, test 19-23. Con la vista di prima sono tutti
+  rossi, totale del documento compreso (433 invece di 408: l'importo del valorizzato si ripete davvero). Col `-33` tutti verdi, come gli altri file che
+  leggono la vista; il caso costruito coi soli verbi dà una testa e due componenti; la rollback rimette corpo e
+  `COMMENT` identici.
+
+È sul database prima della riga 4 del BE, che è ciò che rende il caso possibile.
+
+**Guide verificate** (`scripts/guide_coinvolte.py` sugli oggetti del giro): `righe-del-documento`, `fatturazione`,
+`gestione-commesse`, `gestione-listini` **coerenti** (aggiornate col giro); `documenti-e-stampe` **indietro** sulla
+tabella delle note, e la aggiorna la riga 1 del BE; `catalogo/_note-partizioni` **indietro** (diceva che le
+note di tutti gli schemi hanno la stessa forma: `target_kit_key` sta solo in `vendite.note`), aggiornata;
+`magazzino/_note-partizioni` e `uso-di-obsoleto` **coerenti**, viste per ricerca dei nomi e non lette per intero.
+
+### 15.9 L'apply del 2026-12-10, e il codice ritirato
+
+Su dbdev l'apply ha registrato `20261210-20 … -31` e `-33`, e si è fermato sul `-32`: cancellava
+`E_RIGA_POSIZIONE_FUORI_DOCUMENTO`, che `dbops.error_log` cita (`fk_error_log_messaggio_errore_id`). Sullo scratch, che
+non ha log, il `-32` è passato.
+
+Il metodo era sbagliato: un codice che è stato sollevato non si cancella, si ritira con `config.codici_errore.obsoleto_dal`
+([guida dei messaggi d'errore](/guide/Messaggi-di-Errore-e-Generazione-Log), «Ritirare un codice, non cancellarlo»).
+Corretto così:
+
+* il codice e il suo messaggio tornano nei due CSV, il codice con `obsoleto_dal` 2026-12-10 e la nota del ritiro. Li
+  scrive il caricatore (`20260614-08`, `runOnChange`), su dbdev e sullo scratch;
+* il changeSet `-32` è tolto: non è mai stato committato né applicato su dbdev. Sullo scratch resta la sua riga nel
+  `databasechangelog`, senza file e senza effetto. Il numero `-32` non si riusa.
+
+Rilanciata da Tid lo stesso giorno, la migrazione passa: su dbdev e sullo scratch il codice è in catalogo con
+`obsoleto_dal` 2026-12-10. pgTAP verdi, doc rigenerata.
+
+⚠️ `/verifica-db` non l'ha visto: la prova gira sullo scratch, dove il log è vuoto.

@@ -109,6 +109,15 @@ credito finirebbero sulla stessa testata**.
 
 ---
 
+### Il nome e le note del kit (rev 2026-12-10)
+
+L'attività di un pezzo di kit riceve `kit_descrizione` dalla riga di commessa, e le note della riga del
+kit con `anchor_tipo = 'KIT'`: non sono note del pezzo, e in fattura vanno sulla testa del kit
+([vendite.trgfn_attivita_fatturabili_note_alla_riga_fattura](/dbzero/vendite/funzioni/trgfn_attivita_fatturabili_note_alla_riga_fattura)).
+Una nuova emissione della stessa riga toglie le note di prima, di riga e di kit, e le ricopia.
+
+---
+
 ### Note di migrazione
 
 * 2026-07-27 — arriva `p_gruppi`; la versione a 3 argomenti si ritira nello stesso changeSet, perché
@@ -123,6 +132,7 @@ credito finirebbero sulla stessa testata**.
   scriveva `sorgente_tipo_id = COMMESSA`, un uuid ricavato dalla `segment_key` in `sorgente_uid` e
   l'id della riga in `sorgente_riga`, e ritrovava la riga emessa da quella chiave. Ora la ritrova
   per `commessa_attivita_id` (brief-db-sorgente-documento-e-riga).
+* 2026-12-10 — porta il nome e le note del kit sui suoi pezzi (`20261210-24`).
 
 ---
 
