@@ -2,7 +2,7 @@
 
 > Aperto il 2026-12-09 (Tid: «sì, apri il brief»). Ultima revisione: 2026-12-09 (apply di Tid).
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-09
+## ⏭️ Chi riparte — aggiornato al 2026-12-10
 
 **Riparte: il team BE/FE, con l'`EXPLAIN` del cruscotto come app (passo 6, §3.3).** Il lato DB è chiuso: applicato,
 pgTAP verdi, doc rigenerata (§6-quinquies). Il brief si archivia quando il passo 6 riporta la misura.
