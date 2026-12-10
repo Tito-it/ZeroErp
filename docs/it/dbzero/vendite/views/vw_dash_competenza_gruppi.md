@@ -111,7 +111,8 @@ WITH aggregato AS (
                 CASE
                     WHEN ((g.stadio)::text = 'DA_EMETTERE'::text) THEN anagrafiche.fn_soggetto_da_verificare_del_billing_account_visibile(g.ba_fatturazione_id)
                     ELSE NULL::uuid
-                END AS soggetto_id) sv)
+                END AS soggetto_id
+         OFFSET 0) sv)
      LEFT JOIN LATERAL ( SELECT le.stato_esecuzione,
             le.errore_codice,
             le.errore_messaggio,

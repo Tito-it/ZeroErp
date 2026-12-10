@@ -1,0 +1,289 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vw_dash_competenza_gruppi: il soggetto da verificare si cerca una volta per
+#   gruppo, non tre.
+#   Brief: brief-db-policy-test-di-ruolo-una-volta-per-istruzione §8 (R-L-5).
+#
+# -- PERCHE' -----------------------------------------------------
+#   La LATERAL sv calcola soggetto_id con
+#   anagrafiche.fn_soggetto_da_verificare_del_billing_account_visibile, e tre
+#   colonne la leggono (il motivo, la sua chiave, il bersaglio). Una sottoquery
+#   semplice viene appiattita: l'espressione si ricopia in ogni colonna che la
+#   nomina, e la funzione gira tre volte per gruppo. OFFSET 0 ferma
+#   l'appiattimento (linee-guida-sql §13.2).
+#
+# -- CHE COSA CAMBIA ---------------------------------------------
+#   Solo OFFSET 0 in sv. Una LATERAL senza FROM da' sempre una riga: il
+#   risultato e' lo stesso. Definizione dal vivo (dbdev, uguale sullo scratch,
+#   2026-12-10); COMMENT e GRANT restano col CREATE OR REPLACE,
+#   security_invoker si ripete (§13.7).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261209-36-update-vw-dash-competenza-gruppi-soggetto-una-volta-mctit.yaml
+
+  - changeSet:
+      id: 20261209-36-update-vw-dash-competenza-gruppi-soggetto-una-volta
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.vw_dash_competenza_gruppi: la ricerca del soggetto da verificare una volta per gruppo.
+        Brief: brief-db-policy-test-di-ruolo-una-volta-per-istruzione §8.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: >
+              SELECT count(*)
+                FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+               WHERE c.relkind = 'v' AND n.nspname = 'vendite' AND c.relname = 'vw_dash_competenza_gruppi'
+                 AND pg_catalog.pg_get_viewdef(c.oid) LIKE '%fn_soggetto_da_verificare_del_billing_account_visibile(%'
+                 AND pg_catalog.pg_get_viewdef(c.oid) NOT LIKE '%OFFSET 0%'
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE VIEW vendite.vw_dash_competenza_gruppi
+                WITH (security_invoker = on) AS
+               WITH aggregato AS (
+                       SELECT a.competenza_mese,
+                          a.gruppo_key,
+                          a.sorgente_tipo_id,
+                          a.sorgente_uid,
+                          a.commessa_id,
+                          a.commessa_codice,
+                          a.emittente_soggetto_ruolo_id,
+                          a.cliente_display,
+                          a.stadio,
+                          a.commessa_emittibile,
+                          a.commessa_stato_codice_interno,
+                          a.commessa_stato_descrizione,
+                          a.billing_account_id,
+                          a.ba_fatturazione_id,
+                          count(*) AS n_attivita,
+                          COALESCE(sum(a.valore), (0)::numeric) AS valore,
+                          min(a.data_attivita) AS data_attivita_min,
+                          max(a.data_attivita) AS data_attivita_max,
+                          bool_or(((a.tipo_movimento)::text = 'ONERE'::text)) AS ha_oneri,
+                          array_agg(DISTINCT a.registro_id) AS registri_ids,
+                          min((a.registro_codice)::text) AS registro_codice_unico,
+                          min(a.data_documento_prevista) AS data_prevista_unica,
+                          bool_or(a.emissione_trattenuta) AS trattenuto,
+                          min(a.emissione_trattenuta_da_lotti[1]) AS lotto_blocco_id
+                         FROM vendite.vw_dash_competenza_attivita a
+                        GROUP BY a.competenza_mese, a.gruppo_key, a.sorgente_tipo_id, a.sorgente_uid, a.commessa_id, a.commessa_codice, a.emittente_soggetto_ruolo_id, a.cliente_display, a.stadio, a.commessa_emittibile, a.commessa_stato_codice_interno, a.commessa_stato_descrizione, a.billing_account_id, a.ba_fatturazione_id
+                      )
+               SELECT g.competenza_mese,
+                  g.gruppo_key,
+                  COALESCE(s.codice_interno, 'ONERI_COMMESSA'::character varying) AS tipo_gruppo,
+                  s.apribile AS documento_apribile,
+                  COALESCE(doc.documento_numero, g.commessa_codice, g.gruppo_key) AS riferimento,
+                  g.commessa_id,
+                  g.commessa_codice,
+                  g.emittente_soggetto_ruolo_id,
+                  g.cliente_display,
+                  g.stadio,
+                  g.n_attivita,
+                  g.valore,
+                  g.data_attivita_min,
+                  g.data_attivita_max,
+                  g.ha_oneri,
+                  g.sorgente_tipo_id,
+                  g.sorgente_uid,
+                  g.commessa_emittibile,
+                  g.commessa_stato_codice_interno,
+                  g.commessa_stato_descrizione,
+                  doc.documento_id,
+                  g.ba_fatturazione_id,
+                  ba_fatt.codice AS ba_codice_fatturazione,
+                  sog.ragione_sociale_completa AS cliente_fatturazione_display,
+                  sog.id_fiscale_univoco_cf_piva AS id_fiscale,
+                  s_ef.ragione_sociale_completa AS emittente_ragione_sociale,
+                  g.registri_ids,
+                  (cardinality(g.registri_ids))::smallint AS registri_n,
+                      CASE
+                          WHEN (cardinality(g.registri_ids) = 1) THEN g.registro_codice_unico
+                          ELSE NULL::text
+                      END AS registro_codice,
+                      CASE
+                          WHEN (cardinality(g.registri_ids) = 1) THEN g.data_prevista_unica
+                          ELSE NULL::date
+                      END AS data_documento_prevista,
+                  esito.stato_esecuzione AS ultimo_esito,
+                  esito.errore_codice AS ultimo_errore_codice,
+                  esito.errore_messaggio AS ultimo_errore_messaggio,
+                  esito.errore_quando AS ultimo_errore_quando,
+                  esito.lotto_codice AS ultimo_lotto_codice,
+                      CASE
+                          WHEN g.trattenuto THEN 'TRATTENUTO_DA_LOTTO'::text
+                          WHEN (sv.soggetto_id IS NOT NULL) THEN 'SOGGETTO_DA_VERIFICARE'::text
+                          ELSE NULL::text
+                      END AS emissione_blocco_reason,
+                      CASE
+                          WHEN g.trattenuto THEN 'vendite.emissione.blocco_reason.trattenuto_da_lotto'::text
+                          WHEN (sv.soggetto_id IS NOT NULL) THEN 'vendite.emissione.blocco_reason.soggetto_da_verificare'::text
+                          ELSE NULL::text
+                      END AS emissione_blocco_reason_key,
+                  g.lotto_blocco_id AS emissione_blocco_lotto_id,
+                  fb.lotto_codice AS emissione_blocco_lotto_codice,
+                  esito.lotto_id AS ultimo_lotto_id,
+                  esito.lotto_stato AS ultimo_lotto_stato,
+                  esito.lotto_pre_fiscale AS ultimo_lotto_pre_fiscale,
+                  sv.soggetto_id AS emissione_blocco_soggetto_id
+                 FROM ((((((((((aggregato g
+                   LEFT JOIN config.sorgenti s ON ((s.id = g.sorgente_tipo_id)))
+                   LEFT JOIN LATERAL vendite.fn_get_sorgente_documento_ref(g.sorgente_tipo_id, g.sorgente_uid) doc(documento_id, documento_numero) ON (s.apribile))
+                   LEFT JOIN anagrafiche.billing_account ba_fatt ON ((ba_fatt.id = g.ba_fatturazione_id)))
+                   LEFT JOIN anagrafiche.soggetti_ruoli sr_fatt ON ((sr_fatt.id = ba_fatt.soggetto_ruolo_id)))
+                   LEFT JOIN anagrafiche.soggetti sog ON ((sog.id = sr_fatt.soggetto_id)))
+                   LEFT JOIN anagrafiche.soggetti_ruoli sr_ef ON ((sr_ef.id = g.emittente_soggetto_ruolo_id)))
+                   LEFT JOIN anagrafiche.soggetti s_ef ON ((s_ef.id = sr_ef.soggetto_id)))
+                   CROSS JOIN LATERAL ( SELECT
+                              CASE
+                                  WHEN ((g.stadio)::text = 'DA_EMETTERE'::text) THEN anagrafiche.fn_soggetto_da_verificare_del_billing_account_visibile(g.ba_fatturazione_id)
+                                  ELSE NULL::uuid
+                              END AS soggetto_id
+                       OFFSET 0) sv)
+                   LEFT JOIN LATERAL ( SELECT le.stato_esecuzione,
+                          le.errore_codice,
+                          le.errore_messaggio,
+                          le.errore_quando,
+                          f.lotto_codice,
+                          f.lotto_id,
+                          f.stato_codice_interno AS lotto_stato,
+                          f.pre_fiscale AS lotto_pre_fiscale
+                         FROM (vendite.fatturazione_lotti_esiti le
+                           JOIN vendite.vw_lotti_fase f ON ((f.lotto_id = le.lotto_id)))
+                        WHERE ((le.gruppo_key = g.gruppo_key) AND (f.lotto_competenza_mese = g.competenza_mese))
+                        ORDER BY COALESCE(le.errore_quando, le.data_update) DESC, le.id DESC
+                       LIMIT 1) esito ON (true))
+                   LEFT JOIN vendite.vw_lotti_fase fb ON ((fb.lotto_id = g.lotto_blocco_id)));
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE VIEW vendite.vw_dash_competenza_gruppi
+                WITH (security_invoker = on) AS
+               WITH aggregato AS (
+                       SELECT a.competenza_mese,
+                          a.gruppo_key,
+                          a.sorgente_tipo_id,
+                          a.sorgente_uid,
+                          a.commessa_id,
+                          a.commessa_codice,
+                          a.emittente_soggetto_ruolo_id,
+                          a.cliente_display,
+                          a.stadio,
+                          a.commessa_emittibile,
+                          a.commessa_stato_codice_interno,
+                          a.commessa_stato_descrizione,
+                          a.billing_account_id,
+                          a.ba_fatturazione_id,
+                          count(*) AS n_attivita,
+                          COALESCE(sum(a.valore), (0)::numeric) AS valore,
+                          min(a.data_attivita) AS data_attivita_min,
+                          max(a.data_attivita) AS data_attivita_max,
+                          bool_or(((a.tipo_movimento)::text = 'ONERE'::text)) AS ha_oneri,
+                          array_agg(DISTINCT a.registro_id) AS registri_ids,
+                          min((a.registro_codice)::text) AS registro_codice_unico,
+                          min(a.data_documento_prevista) AS data_prevista_unica,
+                          bool_or(a.emissione_trattenuta) AS trattenuto,
+                          min(a.emissione_trattenuta_da_lotti[1]) AS lotto_blocco_id
+                         FROM vendite.vw_dash_competenza_attivita a
+                        GROUP BY a.competenza_mese, a.gruppo_key, a.sorgente_tipo_id, a.sorgente_uid, a.commessa_id, a.commessa_codice, a.emittente_soggetto_ruolo_id, a.cliente_display, a.stadio, a.commessa_emittibile, a.commessa_stato_codice_interno, a.commessa_stato_descrizione, a.billing_account_id, a.ba_fatturazione_id
+                      )
+               SELECT g.competenza_mese,
+                  g.gruppo_key,
+                  COALESCE(s.codice_interno, 'ONERI_COMMESSA'::character varying) AS tipo_gruppo,
+                  s.apribile AS documento_apribile,
+                  COALESCE(doc.documento_numero, g.commessa_codice, g.gruppo_key) AS riferimento,
+                  g.commessa_id,
+                  g.commessa_codice,
+                  g.emittente_soggetto_ruolo_id,
+                  g.cliente_display,
+                  g.stadio,
+                  g.n_attivita,
+                  g.valore,
+                  g.data_attivita_min,
+                  g.data_attivita_max,
+                  g.ha_oneri,
+                  g.sorgente_tipo_id,
+                  g.sorgente_uid,
+                  g.commessa_emittibile,
+                  g.commessa_stato_codice_interno,
+                  g.commessa_stato_descrizione,
+                  doc.documento_id,
+                  g.ba_fatturazione_id,
+                  ba_fatt.codice AS ba_codice_fatturazione,
+                  sog.ragione_sociale_completa AS cliente_fatturazione_display,
+                  sog.id_fiscale_univoco_cf_piva AS id_fiscale,
+                  s_ef.ragione_sociale_completa AS emittente_ragione_sociale,
+                  g.registri_ids,
+                  (cardinality(g.registri_ids))::smallint AS registri_n,
+                      CASE
+                          WHEN (cardinality(g.registri_ids) = 1) THEN g.registro_codice_unico
+                          ELSE NULL::text
+                      END AS registro_codice,
+                      CASE
+                          WHEN (cardinality(g.registri_ids) = 1) THEN g.data_prevista_unica
+                          ELSE NULL::date
+                      END AS data_documento_prevista,
+                  esito.stato_esecuzione AS ultimo_esito,
+                  esito.errore_codice AS ultimo_errore_codice,
+                  esito.errore_messaggio AS ultimo_errore_messaggio,
+                  esito.errore_quando AS ultimo_errore_quando,
+                  esito.lotto_codice AS ultimo_lotto_codice,
+                      CASE
+                          WHEN g.trattenuto THEN 'TRATTENUTO_DA_LOTTO'::text
+                          WHEN (sv.soggetto_id IS NOT NULL) THEN 'SOGGETTO_DA_VERIFICARE'::text
+                          ELSE NULL::text
+                      END AS emissione_blocco_reason,
+                      CASE
+                          WHEN g.trattenuto THEN 'vendite.emissione.blocco_reason.trattenuto_da_lotto'::text
+                          WHEN (sv.soggetto_id IS NOT NULL) THEN 'vendite.emissione.blocco_reason.soggetto_da_verificare'::text
+                          ELSE NULL::text
+                      END AS emissione_blocco_reason_key,
+                  g.lotto_blocco_id AS emissione_blocco_lotto_id,
+                  fb.lotto_codice AS emissione_blocco_lotto_codice,
+                  esito.lotto_id AS ultimo_lotto_id,
+                  esito.lotto_stato AS ultimo_lotto_stato,
+                  esito.lotto_pre_fiscale AS ultimo_lotto_pre_fiscale,
+                  sv.soggetto_id AS emissione_blocco_soggetto_id
+                 FROM ((((((((((aggregato g
+                   LEFT JOIN config.sorgenti s ON ((s.id = g.sorgente_tipo_id)))
+                   LEFT JOIN LATERAL vendite.fn_get_sorgente_documento_ref(g.sorgente_tipo_id, g.sorgente_uid) doc(documento_id, documento_numero) ON (s.apribile))
+                   LEFT JOIN anagrafiche.billing_account ba_fatt ON ((ba_fatt.id = g.ba_fatturazione_id)))
+                   LEFT JOIN anagrafiche.soggetti_ruoli sr_fatt ON ((sr_fatt.id = ba_fatt.soggetto_ruolo_id)))
+                   LEFT JOIN anagrafiche.soggetti sog ON ((sog.id = sr_fatt.soggetto_id)))
+                   LEFT JOIN anagrafiche.soggetti_ruoli sr_ef ON ((sr_ef.id = g.emittente_soggetto_ruolo_id)))
+                   LEFT JOIN anagrafiche.soggetti s_ef ON ((s_ef.id = sr_ef.soggetto_id)))
+                   CROSS JOIN LATERAL ( SELECT
+                              CASE
+                                  WHEN ((g.stadio)::text = 'DA_EMETTERE'::text) THEN anagrafiche.fn_soggetto_da_verificare_del_billing_account_visibile(g.ba_fatturazione_id)
+                                  ELSE NULL::uuid
+                              END AS soggetto_id) sv)
+                   LEFT JOIN LATERAL ( SELECT le.stato_esecuzione,
+                          le.errore_codice,
+                          le.errore_messaggio,
+                          le.errore_quando,
+                          f.lotto_codice,
+                          f.lotto_id,
+                          f.stato_codice_interno AS lotto_stato,
+                          f.pre_fiscale AS lotto_pre_fiscale
+                         FROM (vendite.fatturazione_lotti_esiti le
+                           JOIN vendite.vw_lotti_fase f ON ((f.lotto_id = le.lotto_id)))
+                        WHERE ((le.gruppo_key = g.gruppo_key) AND (f.lotto_competenza_mese = g.competenza_mese))
+                        ORDER BY COALESCE(le.errore_quando, le.data_update) DESC, le.id DESC
+                       LIMIT 1) esito ON (true))
+                   LEFT JOIN vendite.vw_lotti_fase fb ON ((fb.lotto_id = g.lotto_blocco_id)));

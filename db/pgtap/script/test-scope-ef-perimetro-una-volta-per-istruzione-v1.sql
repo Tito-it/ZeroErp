@@ -67,7 +67,7 @@
 --   dicesse. fn_scope_note_shop_perimetro e' ritirata (20261203-34): esce
 --   dalla regex; il test 6 continua a rifiutarne il nome.
 --
--- Elenco test (plan 8):
+-- Elenco test (plan 9):
 --  1) la derivazione non e' cieca: ci sono policy che chiamano una funzione
 --     di scope col perimetro
 --  2) ⭐ nessuna policy chiama piu' fn_scope_ef_whitelist( — la forma per riga
@@ -92,6 +92,15 @@
 --     ogni policy, USING e WITH CHECK, senza eccezioni
 --  8) ⭐ la stima: su una tabella sotto policy il test di ruolo in sottoquery
 --     non riduce la stima a una manciata di righe, scritto nudo si'
+--  9) ⭐ le VISTE che filtrano da se' il perimetro dell'operatore: nel PIANO
+--     nessuna lo calcola in un filtro o in una condizione di join
+--
+-- ⭐ Rev 2026-12-10 (20261209-35, stesso brief, §8): il test 9. Una vista puo'
+--   avere il perimetro nel corpo, e il difetto e' lo stesso della policy.
+--   ⛔ Guarda il piano e NON il testo: una LATERAL con la chiamata nuda si
+--   stampa «( SELECT script.fn_get_emittenti_scope_sr_ids(…) AS sr_ids)», cioe'
+--   comincia gia' come una sottoquery, ma il pianificatore la appiattisce e la
+--   porta nel Filter della tabella.
 --
 -- ⭐ Rev 2026-12-09 (20261209-01 … -12, brief-db-policy-test-di-ruolo-una-
 --   volta-per-istruzione, Q-TR-3): anche la VESTE si calcola una volta per
@@ -113,7 +122,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 -- Contesto applicativo: il test gira come gira l'applicazione (OPERATORE + RLS).
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(8);
+SELECT plan(9);
 
 -- La funzione di scope col perimetro, in tutte le sue forme (vedi testata).
 CREATE TEMP TABLE _re AS SELECT 'fn_scope_((note_|note_magazzino_)?ef|sr|ba|note_cliente|email_ambito|coda_lavori)_perimetro\('::text AS perimetro;
@@ -316,6 +325,47 @@ SELECT is(
   'ok',
   format('8) su 1000 righe, la veste in sottoquery stima %s righe, nuda %s: la sottoquery non riduce la tabella a una manciata',
          (SELECT righe FROM _stime WHERE forma = 'sotto'), (SELECT righe FROM _stime WHERE forma = 'nuda')));
+
+-- ============================================================
+-- 9) ⭐ Le viste che calcolano il perimetro nel corpo. La derivazione e' dal
+--    catalogo: chi ne scrive una nuova e' coperto senza toccare questo file.
+--    EXPLAIN senza ANALYZE: non esegue niente. fn_utente_di_sessione e' in
+--    elenco perche' e' l'argomento di ogni domanda su chi guarda: nel filtro
+--    per riga c'e' lei, qualunque sia la funzione che la riceve.
+--    ⚠️ Se nessuna vista ha la chiamata il test e' rosso: derivazione cieca.
+-- ============================================================
+CREATE TEMP TABLE _piano_viste (vista regclass, riga text);
+
+DO $viste$
+DECLARE
+    v_vista regclass;
+    v_riga  text;
+BEGIN
+    FOR v_vista IN
+        SELECT c.oid::regclass
+          FROM pg_class c
+         WHERE c.relkind = 'v'
+           AND pg_get_viewdef(c.oid) ~ '(fn_get_emittenti_scope_(sr|pk)_ids|fn_utente_di_sessione)\('
+           AND has_schema_privilege(c.relnamespace, 'USAGE')
+           AND has_table_privilege(c.oid, 'SELECT')
+    LOOP
+        FOR v_riga IN EXECUTE format('EXPLAIN (VERBOSE) SELECT * FROM %s', v_vista) LOOP
+            INSERT INTO _piano_viste VALUES (v_vista, v_riga);
+        END LOOP;
+    END LOOP;
+END
+$viste$;
+
+SELECT is(
+  (SELECT CASE WHEN count(*) = 0 THEN 'nessuna vista calcola il perimetro: la derivazione e'' cieca'
+               ELSE coalesce(string_agg(DISTINCT vista::text, ', ' ORDER BY vista::text)
+                               FILTER (WHERE riga ~ '(Filter|Cond): '
+                                         AND riga ~ '(fn_get_emittenti_scope_(sr|pk)_ids|fn_utente_di_sessione)\('), '')
+          END
+     FROM _piano_viste),
+  '',
+  format('9) %s viste calcolano il perimetro nel corpo, e nessuna lo fa in un filtro per riga',
+         (SELECT count(DISTINCT vista) FROM _piano_viste)));
 
 SELECT finish();
 

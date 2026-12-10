@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_dash_competenza_attivita`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -65,7 +65,8 @@ in fattura: annullate, oppure rifiutate e non emesse.
 o l'elenco degli emittenti visibili. ⚠️ È fail-closed: senza `app.current_user_id` la funzione dà
 l'elenco vuoto e non passa nessuna riga, anche per un superuser, perché il filtro sta nella vista e
 non in una regola RLS che `BYPASSRLS` scavalcherebbe. Chi interroga a mano, o scrive un test, imposta
-la variabile.
+la variabile. ⛔ Il perimetro sta in una sottoquery scalare, e ci resta: scritto nudo si ricalcola per
+ogni commessa ([linee guida §13.2](/linee-guida-sql#132-cio-che-non-dipende-dalla-riga-si-calcola-una-volta)).
 
 ---
 

@@ -44,7 +44,7 @@ i ritiri **restano in questo brief e si fanno qui**, e la chiusura (passo 9) li 
 proposta vale, e decide la guida, non Tid. **Q-RT-1** (§5.15.16, G): `INVITO_SHOP` e `INVITO_SHOP_CROSS` non li compone
 nessuno, `INVITO_PORTALE` e `INVITO_PORTALE_CROSS` sì. **Q-RA1-1** (R-A-1): sì, il BE passa `scadenza` dal
 2026-12-09 (data e ora locali); la riga del CSV la aggiunge.
-**Sviluppo collegato:** [brief-db-policy-test-di-ruolo-una-volta-per-istruzione](brief-db-policy-test-di-ruolo-una-volta-per-istruzione.md)
+**Sviluppo collegato:** [brief-db-policy-test-di-ruolo-una-volta-per-istruzione](../work-done/2026/brief-db-policy-test-di-ruolo-una-volta-per-istruzione.md)
 (aperto il 2026-12-09, costruito e applicato lo stesso giorno): il test di ruolo di tutte le
 policy calcolato una volta per istruzione. È nato dall'`EXPLAIN` del cruscotto di questo brief (§«Il nucleo
 INVOKER, la costruzione», «Prestazioni»): cura la rilettura di `attivita_fatturabili` a ogni gruppo. Non blocca
@@ -153,7 +153,7 @@ Il piano dei giri e dei lotti chiusi, tutto spuntato, è nell'archivio (com'era 
 > [brief-db-be-fe-permessi-sotto-oggetti](brief-db-be-fe-permessi-sotto-oggetti.md) (verificato il 2026-12-03: il
 > permesso dell'operatore sul sotto-oggetto; le vesti dei portali le dichiara «altro tema»; si rilegge se D-VA-1
 > tocca il guard di gestione della veste);
-> [brief-db-policy-test-di-ruolo-una-volta-per-istruzione](brief-db-policy-test-di-ruolo-una-volta-per-istruzione.md)
+> [brief-db-policy-test-di-ruolo-una-volta-per-istruzione](../work-done/2026/brief-db-policy-test-di-ruolo-una-volta-per-istruzione.md)
 > (aperto il 2026-12-09 da qui: la forma del cancello della veste in tutte le policy, comprese quelle della veste
 > `CLIENTE`; nessun oggetto di questo brief cambia di significato).
 > **Guide verificate:** quelle del giro di R-A-2 al §5.15.16, «Il giro DB di R-A-2, la costruzione»; quelle del giro DB del 2026-12-09 al §5.15.16, «Il giro DB del 2026-12-09, la costruzione»; quelle di R-F-2 al §5.15.16 («R-F-2 e R-F-1, la costruzione»; a video: `cruscotti-fatturazione`, `fatturazione`, `soggetti-e-ruoli-anagrafici`, coerenti dopo l'aggiornamento, «R-F-2 a video, il BE/FE»); quelle dell'8-bis al §5.15.17. Nell'archivio: l'iscrizione (§5.6.5), L7 (§5.15.12), L8 (§5.15.14), L9 (§5.15.15), le liste (§5.15.18), i giri chiusi
@@ -729,7 +729,7 @@ Scritti e provati sullo scratch; aspettano `/verifica-db`, poi l'apply.
     dinamico (sorgente polimorfa), una volta per gruppo, ~0,12 ms l'una nell'emulazione. Costo lineare, per riga
     perché ogni gruppo ha la sua sorgente; nessun ciclo che rifà lo stesso lavoro.
   - **Il seguito sta in un brief suo** (Tid, 2026-12-09: «sì, apri il brief»):
-    [brief-db-policy-test-di-ruolo-una-volta-per-istruzione](brief-db-policy-test-di-ruolo-una-volta-per-istruzione.md).
+    [brief-db-policy-test-di-ruolo-una-volta-per-istruzione](../work-done/2026/brief-db-policy-test-di-ruolo-una-volta-per-istruzione.md).
     Non è un lavoro di questo brief, e non ne blocca nessun passo.
 - **Pagine**: `dbzero/vendite/manual/vw_dash_competenza_gruppi.md` («Il nucleo, non la porta» e il prezzo del
   perimetro; il «Vedi anche» col nucleo e la porta); `dbzero/script/manual/fn_check_fattura_emettibile.md` (il
