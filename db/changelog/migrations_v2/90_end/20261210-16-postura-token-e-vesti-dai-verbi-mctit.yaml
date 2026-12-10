@@ -1,0 +1,115 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE VESTI NASCONO DAI VERBI; LE FUNZIONI INTERNE DEL TOKEN SONO RISERVATE
+#   Brief: brief-db-accessi-area-clienti §5.15.16, F, «Il disegno del giro DB».
+#
+# CHE COSA
+#   - anagrafiche.identita_digitali in sola lettura per l'app: esce l'INSERT.
+#     Le due funzioni INVOKER che inseriscono vesti
+#     (anagrafiche.fn_crea_risorsa_umana, script.fn_applica_crea_utente_tecnico)
+#     e la madre anagrafiche.fn_crea_veste sono riservate, e chi le chiama e'
+#     DEFINER. Il backend non ha nessun INSERT (censito il 2026-12-10).
+#   - anagrafiche.fn_accendi_veste: senza EXECUTE per l'app. Accende una veste
+#     senza il token; il link passa da anagrafiche.fn_accetta_invito_veste.
+#   - config.fn_leggi_token, config.fn_spegni_token_pendenti: building block dei
+#     verbi, riservati.
+#
+#   config.token_monouso resta com'e' finche' il backend non passa dai verbi: i
+#   suoi privilegi escono nel giro dopo.
+#
+# LE SEDI (linee-guida-sql §11.8)
+#     1. questo forward, per dbdev;
+#     2. il loop 90_end/ci_apply/20260205-41: v_tabelle_sola_lettura_app e
+#        v_fn_riservate;
+#     3. scripts/sql/provision_zeroerp.sql: «LE VESTI SI CAMBIANO DAI VERBI» e «LA
+#        PORTA SULLE FUNZIONI».
+#   Presidi: anagrafiche/test-vesti-postura-app-v1, config/test-token-verbi-v1.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261210-16-postura-token-e-vesti-dai-verbi-mctit.yaml
+
+  - changeSet:
+      id: 20261210-16-postura-token-e-vesti-dai-verbi
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.identita_digitali in sola lettura per l'app; fn_accendi_veste, fn_leggi_token e
+        fn_spegni_token_pendenti riservate al proprietario. Brief: brief-db-accessi-area-clienti
+        §5.15.16.
+      preConditions:
+        - onFail: HALT
+        - and:
+            - sqlCheck:
+                expectedResult: "1"
+                sql: |
+                  SELECT count(*)
+                    FROM pg_catalog.pg_proc p
+                    JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+                   WHERE n.nspname = 'anagrafiche'
+                     AND p.proname = 'fn_accendi_veste';
+            - sqlCheck:
+                expectedResult: "1"
+                sql: |
+                  SELECT count(*)
+                    FROM pg_catalog.pg_proc p
+                    JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+                   WHERE n.nspname = 'config'
+                     AND p.proname = 'fn_spegni_token_pendenti';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $porta$
+              BEGIN
+                  REVOKE EXECUTE ON FUNCTION anagrafiche.fn_accendi_veste(anagrafiche.identita_digitali.id%TYPE, anagrafiche.identita_digitali.auth_user_id%TYPE, config.ruolo_applicativo[]) FROM PUBLIC;
+                  REVOKE EXECUTE ON FUNCTION config.fn_leggi_token(config.token_monouso.token_hash%TYPE, text[]) FROM PUBLIC;
+                  REVOKE EXECUTE ON FUNCTION config.fn_spegni_token_pendenti(config.token_monouso.auth_user_id%TYPE, config.token_monouso.identita_id%TYPE) FROM PUBLIC;
+
+                  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      RAISE NOTICE 'Ruolo zeroerp_app non presente: skip della postura di vesti e token.';
+                      RETURN;
+                  END IF;
+
+                  REVOKE EXECUTE ON FUNCTION anagrafiche.fn_accendi_veste(anagrafiche.identita_digitali.id%TYPE, anagrafiche.identita_digitali.auth_user_id%TYPE, config.ruolo_applicativo[]) FROM zeroerp_app;
+                  REVOKE EXECUTE ON FUNCTION config.fn_leggi_token(config.token_monouso.token_hash%TYPE, text[]) FROM zeroerp_app;
+                  REVOKE EXECUTE ON FUNCTION config.fn_spegni_token_pendenti(config.token_monouso.auth_user_id%TYPE, config.token_monouso.identita_id%TYPE) FROM zeroerp_app;
+
+                  GRANT  SELECT                 ON TABLE anagrafiche.identita_digitali TO   zeroerp_app;
+                  REVOKE INSERT, UPDATE, DELETE ON TABLE anagrafiche.identita_digitali FROM zeroerp_app;
+
+                  -- I verbi nuovi, per nome: PUBLIC non li ha.
+                  GRANT EXECUTE ON FUNCTION config.fn_invito_pendente_della_veste(config.token_monouso.identita_id%TYPE) TO zeroerp_app;
+                  GRANT EXECUTE ON FUNCTION anagrafiche.fn_emetti_reset_password(config.token_monouso.auth_user_id%TYPE, config.token_monouso.token_hash%TYPE, config.token_monouso.scadenza%TYPE, config.token_monouso.meta%TYPE) TO zeroerp_app;
+                  GRANT EXECUTE ON FUNCTION anagrafiche.fn_reset_del_token(config.token_monouso.token_hash%TYPE) TO zeroerp_app;
+                  GRANT EXECUTE ON FUNCTION anagrafiche.fn_conferma_reset_password(config.token_monouso.token_hash%TYPE, text, config.token_monouso.ip_utilizzo%TYPE) TO zeroerp_app;
+                  GRANT EXECUTE ON FUNCTION anagrafiche.fn_emetti_invito_veste(anagrafiche.identita_digitali.id%TYPE, config.token_monouso.token_hash%TYPE, config.token_monouso.tipo%TYPE, config.token_monouso.scadenza%TYPE, config.token_monouso.meta%TYPE) TO zeroerp_app;
+                  GRANT EXECUTE ON FUNCTION anagrafiche.fn_invito_del_token(config.token_monouso.token_hash%TYPE, text[]) TO zeroerp_app;
+              END
+              $porta$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Riapre all'app. Senza togliere le voci dal loop 20260205-41 e dal provisioning, la
+              -- passata ci_apply successiva richiude.
+              DO $riapri$
+              BEGIN
+                  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      RETURN;
+                  END IF;
+                  GRANT INSERT ON TABLE anagrafiche.identita_digitali TO zeroerp_app;
+                  GRANT EXECUTE ON FUNCTION anagrafiche.fn_accendi_veste(anagrafiche.identita_digitali.id%TYPE, anagrafiche.identita_digitali.auth_user_id%TYPE, config.ruolo_applicativo[]) TO zeroerp_app;
+              END
+              $riapri$;

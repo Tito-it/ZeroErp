@@ -89,9 +89,8 @@ SELECT is(
 
 SELECT is(
     dbops.fn_pgtap_codice_errore(format(
-        $$INSERT INTO anagrafiche.identita_digitali
-              (soggetto_ruolo_id, auth_user_id, ruolo_applicativo, attivo)
-          VALUES (%s, %s, 'DISABILITATO'::config.ruolo_applicativo, false)$$,
+        $$SELECT dbops.fn_pgtap_inserisci_veste(jsonb_build_object(
+            'soggetto_ruolo_id', %s, 'auth_user_id', %s, 'ruolo_applicativo', 'DISABILITATO', 'attivo', false))$$,
         (SELECT soggetto_ruolo_id FROM _op), (SELECT auth_user_id FROM _op))),
     'E_RUOLO_APPLICATIVO_RITIRATO',
     '2) una veste DISABILITATO nuova: E_RUOLO_APPLICATIVO_RITIRATO, prima del CHECK');
@@ -173,14 +172,10 @@ SELECT dbops.fn_pgtap_imposta_veste(idg.id, jsonb_build_object('attivo', true))
  WHERE id = (SELECT identita_id FROM _op);
 
 CREATE TEMP TABLE _b AS
-WITH ins AS (
-    INSERT INTO anagrafiche.identita_digitali
-        (soggetto_ruolo_id, auth_user_id, ruolo_applicativo, attivo)
-    SELECT soggetto_ruolo_id, auth_user_id, 'OPERATORE'::config.ruolo_applicativo, false
-      FROM _op
-    RETURNING id
-)
-SELECT id FROM ins;
+SELECT dbops.fn_pgtap_inserisci_veste(jsonb_build_object(
+           'soggetto_ruolo_id', o.soggetto_ruolo_id, 'auth_user_id', o.auth_user_id,
+           'ruolo_applicativo', 'OPERATORE', 'attivo', false)) AS id
+  FROM _op o;
 
 SELECT is(
     (SELECT (script.fn_veste_di_riferimento(o.auth_user_id, 'OPERATORE'::config.ruolo_applicativo)

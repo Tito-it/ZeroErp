@@ -177,9 +177,8 @@ SELECT CASE
     WHEN (SELECT count(*) FROM _t_sr_cl) = 5 THEN
         is(
             dbops.fn_pgtap_codice_errore(format(
-                $$INSERT INTO anagrafiche.identita_digitali
-                      (soggetto_ruolo_id, auth_user_id, ruolo_applicativo, attivo)
-                  VALUES (%s, %s, 'DISABILITATO'::config.ruolo_applicativo, false)$$,
+                $$SELECT dbops.fn_pgtap_inserisci_veste(jsonb_build_object(
+            'soggetto_ruolo_id', %s, 'auth_user_id', %s, 'ruolo_applicativo', 'DISABILITATO', 'attivo', false))$$,
                 (SELECT sr_id FROM _t_sr_cl WHERE rn = 3),
                 (SELECT auth_user_id FROM _t_au_pool WHERE idx = 3))),
             'E_RUOLO_APPLICATIVO_RITIRATO',

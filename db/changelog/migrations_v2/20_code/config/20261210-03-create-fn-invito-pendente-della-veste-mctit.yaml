@@ -1,0 +1,77 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# config.fn_invito_pendente_della_veste: le due date dell'invito in volo
+#   Brief: brief-db-accessi-area-clienti §5.15.16, F, «Il disegno del giro DB».
+#
+# PERCHE'
+#   script.fn_stato_veste e' INVOKER (le vesti CLIENTE hanno la RLS per azienda)
+#   e legge config.token_monouso coi permessi dell'app. Quando l'app perde il
+#   SELECT sulla tabella, la lista degli accessi (anagrafiche.vw_accessi_altri) e
+#   il dettaglio dell'operatore (script.fn_get_operatore_detail) si fermerebbero.
+#   Rendere DEFINER tutta la funzione spegnerebbe la RLS delle vesti: si estrae
+#   solo la lettura del token.
+#
+# FORMA
+#   BEGIN ATOMIC, da sola nel suo sql (linee-guida-sql §5c): la dipendenza dalla
+#   tabella resta in pg_depend.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/config/20261210-03-create-fn-invito-pendente-della-veste-mctit.yaml
+
+  - changeSet:
+      id: 20261210-03-create-fn-invito-pendente-della-veste
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        config.fn_invito_pendente_della_veste: scadenza ed emissione dell'invito pendente di una
+        veste, DEFINER. Brief: brief-db-accessi-area-clienti §5.15.16.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION config.fn_invito_pendente_della_veste(
+                  p_identita_id config.token_monouso.identita_id%TYPE)
+              RETURNS TABLE(
+                  scade_at  config.token_monouso.scadenza%TYPE,
+                  emesso_at config.token_monouso.data_insert%TYPE)
+              LANGUAGE sql
+              STABLE
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              BEGIN ATOMIC
+                  SELECT max(t.scadenza), max(t.data_insert)
+                    FROM config.token_monouso t
+                   WHERE t.identita_id = p_identita_id
+                     AND NOT t.utilizzato
+                     AND t.scadenza > now();
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              REVOKE EXECUTE ON FUNCTION config.fn_invito_pendente_della_veste(config.token_monouso.identita_id%TYPE) FROM PUBLIC;
+
+              COMMENT ON FUNCTION config.fn_invito_pendente_della_veste(config.token_monouso.identita_id%TYPE) IS
+                  'L''invito pendente di una veste: la scadenza piu'' lontana e l''emissione piu'' recente dei '
+                  'suoi token non usati e non scaduti. Una riga sempre, coi valori NULL se non c''e'' un invito '
+                  'pendente. Rende solo le due date, mai l''hash ne'' altro del token: e'' la lettura del token '
+                  'per script.fn_stato_veste, che gira coi permessi di chi chiede e applica la RLS delle vesti. '
+                  'SECURITY DEFINER, search_path fissato.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS config.fn_invito_pendente_della_veste(config.token_monouso.identita_id%TYPE);

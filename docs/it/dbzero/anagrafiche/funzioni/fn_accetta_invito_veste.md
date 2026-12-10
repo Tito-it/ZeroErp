@@ -18,6 +18,8 @@ CREATE OR REPLACE FUNCTION anagrafiche.fn_accetta_invito_veste(p_token_hash char
  SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
 DECLARE
+    v_veste config.token_monouso.identita_id%TYPE;
+    -- il token consumato: una riga di una funzione, nessuna colonna
     v_token record;
 BEGIN
     -- =========================================================
@@ -34,8 +36,19 @@ BEGIN
     --   - veste revocata: E_VESTE_REVOCATA dal guard della
     --     tabella, e il consumo si annulla;
     --   - nessun guard di permesso: la richiesta e' anonima, il
-    --     permesso e' il token.
+    --     permesso e' il token;
+    --   - prima il lucchetto sulla veste, poi il token: lo
+    --     stesso ordine della revoca e di un invito nuovo.
     -- =========================================================
+    SELECT l.identita_id
+      INTO v_veste
+      FROM config.fn_leggi_token(p_token_hash, p_tipi) l;
+
+    PERFORM 1
+       FROM anagrafiche.identita_digitali idg
+      WHERE idg.id = v_veste
+        FOR UPDATE;
+
     SELECT c.auth_user_id, c.identita_id, c.tipo
       INTO v_token
       FROM config.fn_consuma_token(p_token_hash, p_tipi, p_ip) c;
@@ -58,7 +71,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_accetta_invito_veste(p_token_hash character varying, p_tipi text[], p_vesti config.ruolo_applicativo[], p_ip inet)
-IS 'Verbo del link dell''invito: consuma il token (config.fn_consuma_token, per hash e tipi della porta) e accende la veste per cui e'' stato emesso (anagrafiche.fn_accendi_veste, con le vesti della porta), nella stessa transazione. Credenziale e veste vengono dalle colonne del token, non dal chiamante. Rende credenziale, veste e tipo del token. Il token che non vale (scaduto, usato, inesistente, di un altro tipo), che non porta una veste, o la cui veste non e'' fra quelle della porta: E_TOKEN, la stessa risposta, e il consumo si annulla. Una veste revocata la ferma il guard della tabella (E_VESTE_REVOCATA). SECURITY DEFINER, search_path fissato, senza guard di permesso: la richiesta e'' anonima e il permesso e'' il token. La password dell''invito resta del backend, nella stessa transazione. Riceve l''hash, mai il token in chiaro.';
+IS 'Verbo del link dell''invito: consuma il token (config.fn_consuma_token, per hash e tipi della porta) e accende la veste per cui e'' stato emesso (anagrafiche.fn_accendi_veste, con le vesti della porta), nella stessa transazione. Credenziale e veste vengono dalle colonne del token, non dal chiamante. Rende credenziale, veste e tipo del token. Il token che non vale (scaduto, usato, inesistente, di un altro tipo), che non porta una veste, o la cui veste non e'' fra quelle della porta: E_TOKEN, la stessa risposta, e il consumo si annulla. Una veste revocata la ferma il guard della tabella (E_VESTE_REVOCATA). Prende il lucchetto sulla veste prima di consumare il token, come anagrafiche.fn_revoca_veste e anagrafiche.fn_emetti_invito_veste. SECURITY DEFINER, search_path fissato, senza guard di permesso: la richiesta e'' anonima e il permesso e'' il token. La password dell''invito resta del backend, nella stessa transazione. Riceve l''hash, mai il token in chiaro.';
 ```
 
 </div>

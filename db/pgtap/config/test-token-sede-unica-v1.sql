@@ -8,11 +8,12 @@
 --   dell'app si legge dal catalogo (has_function_privilege).
 -- pgTAP test per Zero ERP
 --
--- Il token in una sede sola: chi lo possiede, il ponte col JSON del backend,
--- il consumo, il link dell'invito, la scadenza.
+-- Il token in una sede sola: chi lo possiede, la veste nella sua colonna, il
+-- consumo, il link dell'invito, la scadenza. I verbi che emettono e leggono i
+-- link li prova config/test-token-verbi-v1.
 --   anagrafiche.identita_digitali                 la chiave con la credenziale (20261206-18)
 --   config.token_monouso                          credenziale o domanda, la veste, cleanup_at (20261206-19)
---   config.trgfn_token_monouso_veste_dal_meta     il ponte, a01 (20261206-20)
+--   il ponte col JSON (a01, CHECK)                ritirato (20261210-14)
 --   trg_token_monouso_m50_cleanup_at_ins          la scadenza alla nascita (20261206-21)
 --   script.fn_stato_veste                         l'invito pendente dalla colonna (20261206-22)
 --   config.fn_consuma_token                       il consumo (20261206-23)
@@ -40,10 +41,11 @@
 --       token di una domanda: chk_token_monouso_veste_con_credenziale
 --    5) il token di una domanda nasce senza credenziale
 --    6) e cade con la domanda
---   Il ponte del JSON
---    7) il token col solo meta.identita_id: la colonna si riempie
---    8) ⛔ JSON e colonna diversi, o un JSON che non porta un numero:
---       chk_token_monouso_veste_come_meta
+--   La veste sta nella colonna
+--    7) il ponte e' ritirato: trigger, funzione e CHECK non ci sono, e nessuna
+--       riga porta la veste nel JSON
+--    8) il token col solo meta.identita_id non e' l'invito di nessuna veste: il
+--       link risponde E_TOKEN
 --   Lo stato della veste
 --    9) fn_stato_veste trova l'invito pendente dalla colonna, senza JSON
 --   Il consumo
@@ -227,23 +229,31 @@ SELECT is(
     '6) e cade con la domanda (ON DELETE CASCADE)');
 
 -- ============================================================
--- 7-8 Il ponte del JSON
+-- 7-8 La veste sta nella colonna
 -- ============================================================
+SELECT is(
+    (SELECT format('%s|%s|%s|%s',
+        EXISTS (SELECT 1 FROM pg_trigger t
+                 WHERE t.tgrelid = 'config.token_monouso'::regclass
+                   AND t.tgname = 'trg_token_monouso_a01_veste_dal_meta_ins_upd'),
+        to_regprocedure('config.trgfn_token_monouso_veste_dal_meta()') IS NOT NULL,
+        EXISTS (SELECT 1 FROM pg_constraint c
+                 WHERE c.conrelid = 'config.token_monouso'::regclass
+                   AND c.conname = 'chk_token_monouso_veste_come_meta'),
+        EXISTS (SELECT 1 FROM config.token_monouso t WHERE t.meta -> 'identita_id' IS NOT NULL))),
+    'f|f|f|f',
+    '7) il ponte col JSON e'' ritirato, e nessuna riga porta la veste nel JSON');
+
 SELECT pg_temp.scrivi(pg_temp.token('meta', 'INVITO_PORTALE', pg_temp.u('c1'), NULL, NULL,
                                     jsonb_build_object('identita_id', pg_temp.v('c1'))));
 SELECT is(
-    (SELECT identita_id FROM config.token_monouso WHERE token_hash = pg_temp.h('meta')),
-    pg_temp.v('c1'),
-    '7) il token col solo meta.identita_id: la colonna si riempie dal JSON');
-
-SELECT is(
-    pg_temp.codice(pg_temp.token('meta-diverso', 'INVITO_PORTALE', pg_temp.u('c1'), pg_temp.v('c1'), NULL,
-                                 jsonb_build_object('identita_id', pg_temp.v('c2'))))
+    (SELECT (t.identita_id IS NULL)::text FROM config.token_monouso t WHERE t.token_hash = pg_temp.h('meta'))
       || '|' ||
-    pg_temp.codice(pg_temp.token('meta-testo', 'INVITO_PORTALE', pg_temp.u('c1'), NULL, NULL,
-                                 jsonb_build_object('identita_id', 'quella'))),
-    'chk_token_monouso_veste_come_meta|chk_token_monouso_veste_come_meta',
-    '8) JSON e colonna diversi, o un JSON che non porta un numero: rifiutati');
+    pg_temp.codice(format(
+        'SELECT * FROM anagrafiche.fn_accetta_invito_veste(%L, ARRAY[''INVITO_PORTALE''], NULL, NULL)',
+        pg_temp.h('meta'))),
+    'true|E_TOKEN',
+    '8) il token con la veste solo nel JSON non e'' l''invito di nessuna veste: E_TOKEN');
 
 -- ============================================================
 -- 9 Lo stato della veste
@@ -299,16 +309,16 @@ SELECT is(
 -- ============================================================
 -- 13-15 Il link dell'invito
 -- ============================================================
--- Il token 'meta' (test 7) e' l'invito di c1, scritto come lo scrive il backend.
+SELECT pg_temp.scrivi(pg_temp.token('invito', 'INVITO_PORTALE', pg_temp.u('c1'), pg_temp.v('c1')));
 CREATE TEMP TABLE _invito AS
-SELECT a.* FROM anagrafiche.fn_accetta_invito_veste(pg_temp.h('meta'), ARRAY['INVITO_PORTALE', 'ATTIVAZIONE_PORTALE_CROSS'],
+SELECT a.* FROM anagrafiche.fn_accetta_invito_veste(pg_temp.h('invito'), ARRAY['INVITO_PORTALE', 'ATTIVAZIONE_PORTALE_CROSS'],
                                                     ARRAY['CLIENTE']::config.ruolo_applicativo[], NULL) a;
 SELECT is(
     (SELECT format('%s|%s|%s|%s',
         (SELECT format('%s:%s:%s', a.auth_user_id = pg_temp.u('c1'), a.identita_id = pg_temp.v('c1'), a.tipo)
            FROM _invito a),
         (SELECT attivo FROM anagrafiche.identita_digitali WHERE id = pg_temp.v('c1')),
-        (SELECT utilizzato FROM config.token_monouso WHERE token_hash = pg_temp.h('meta')),
+        (SELECT utilizzato FROM config.token_monouso WHERE token_hash = pg_temp.h('invito')),
         (SELECT stato FROM script.fn_stato_veste(pg_temp.v('c1'))))),
     't:t:INVITO_PORTALE|t|t|ATTIVO',
     '13) il link accende la veste del token e rende credenziale, veste e tipo');
@@ -316,7 +326,7 @@ SELECT is(
 SELECT is(
     pg_temp.codice(format(
         'SELECT * FROM anagrafiche.fn_accetta_invito_veste(%L, ARRAY[''INVITO_PORTALE''], NULL, NULL)',
-        pg_temp.h('meta'))),
+        pg_temp.h('invito'))),
     'E_TOKEN',
     '14) lo stesso link di nuovo: E_TOKEN');
 

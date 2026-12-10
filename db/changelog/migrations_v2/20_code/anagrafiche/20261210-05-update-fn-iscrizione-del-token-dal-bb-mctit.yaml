@@ -1,0 +1,163 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# anagrafiche.fn_iscrizione_del_token: il token dal building block
+#   Brief: brief-db-accessi-area-clienti §5.15.16, F, «Il disegno del giro DB».
+#
+# CHE COSA CAMBIA
+#   «Il token vale?» era scritta qui; ora la dice config.fn_leggi_token
+#   (20261210-01). Comportamento identico. Corpo = il vivo (2026-12-10).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261210-05-update-fn-iscrizione-del-token-dal-bb-mctit.yaml
+
+  - changeSet:
+      id: 20261210-05-update-fn-iscrizione-del-token-dal-bb
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_iscrizione_del_token: la lettura del token da config.fn_leggi_token;
+        comportamento identico. Brief: brief-db-accessi-area-clienti §5.15.16.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'config'
+                 AND p.proname = 'fn_leggi_token';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_iscrizione_del_token(
+                  p_token_hash config.token_monouso.token_hash%TYPE)
+              RETURNS boolean  -- serve la password: un esito calcolato, nessuna colonna
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_chi text := 'anagrafiche.fn_iscrizione_del_token';  -- un nome: nessuna colonna
+                  v_id  anagrafiche.iscrizioni.id%TYPE;
+                  -- la decisione della conferma: una riga di una funzione, nessuna colonna
+                  v_esito record;  -- la riga di una funzione: nessuna colonna
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Dire alla pagina di conferma se chiedere la password,
+                  --   senza consumare il token p_token_hash.
+                  --
+                  -- Regole:
+                  --   - utente in sessione: E_SCRIPT_CHIAMATA_NON_VALIDA;
+                  --   - token che non vale, o domanda non in attesa: E_TOKEN,
+                  --     la stessa risposta;
+                  --   - la password serve quando la conferma creera' la
+                  --     credenziale: esito NUOVO o AGGANCIA, nessuna
+                  --     credenziale per l'email.
+                  -- =========================================================
+                  IF script.fn_utente_di_sessione(v_chi) IS NOT NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', v_chi, 'E_SCRIPT_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('utente_in_sessione', true),
+                          NULL::uuid,
+                          v_chi, 'verbo anonimo chiamato con un utente in sessione');
+                  END IF;
+
+                  SELECT i.id
+                    INTO v_id
+                    FROM config.fn_leggi_token(p_token_hash, ARRAY['ISCRIZIONE']) t
+                    JOIN anagrafiche.iscrizioni i ON i.id = t.iscrizione_id
+                   WHERE i.stato = 'IN_ATTESA';
+
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', v_chi, 'E_TOKEN',
+                          jsonb_build_object('tipi', ARRAY['ISCRIZIONE']),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  SELECT e.* INTO v_esito
+                    FROM anagrafiche.fn_esito_conferma_iscrizione(v_id) e;
+
+                  RETURN v_esito.esito IN ('NUOVO', 'AGGANCIA') AND v_esito.auth_user_id IS NULL;
+              END;
+              $function$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_iscrizione_del_token(
+                  p_token_hash config.token_monouso.token_hash%TYPE)
+              RETURNS boolean  -- serve la password: un esito calcolato, nessuna colonna
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_chi text := 'anagrafiche.fn_iscrizione_del_token';  -- un nome: nessuna colonna
+                  v_id  anagrafiche.iscrizioni.id%TYPE;
+                  -- la decisione della conferma: una riga di una funzione, nessuna colonna
+                  v_esito record;  -- la riga di una funzione: nessuna colonna
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Dire alla pagina di conferma se chiedere la password,
+                  --   senza consumare il token p_token_hash.
+                  --
+                  -- Regole:
+                  --   - utente in sessione: E_SCRIPT_CHIAMATA_NON_VALIDA;
+                  --   - token che non vale, o domanda non in attesa: E_TOKEN,
+                  --     la stessa risposta;
+                  --   - la password serve quando la conferma creera' la
+                  --     credenziale: esito NUOVO o AGGANCIA, nessuna
+                  --     credenziale per l'email.
+                  -- =========================================================
+                  IF script.fn_utente_di_sessione(v_chi) IS NOT NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', v_chi, 'E_SCRIPT_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('utente_in_sessione', true),
+                          NULL::uuid,
+                          v_chi, 'verbo anonimo chiamato con un utente in sessione');
+                  END IF;
+
+                  SELECT i.id
+                    INTO v_id
+                    FROM config.token_monouso t
+                    JOIN anagrafiche.iscrizioni i ON i.id = t.iscrizione_id
+                   WHERE t.token_hash = p_token_hash
+                     AND t.tipo = 'ISCRIZIONE'
+                     AND NOT t.utilizzato
+                     AND t.scadenza > now()
+                     AND i.stato = 'IN_ATTESA';
+
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', v_chi, 'E_TOKEN',
+                          jsonb_build_object('tipi', ARRAY['ISCRIZIONE']),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  SELECT e.* INTO v_esito
+                    FROM anagrafiche.fn_esito_conferma_iscrizione(v_id) e;
+
+                  RETURN v_esito.esito IN ('NUOVO', 'AGGANCIA') AND v_esito.auth_user_id IS NULL;
+              END;
+              $function$;

@@ -53,7 +53,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION config.fn_consuma_token(p_token_hash character varying, p_tipi text[], p_ip inet)
-IS 'Il consumo del token monouso, in un punto solo: per hash e tipi ammessi, il token non usato e non scaduto si segna usato (utilizzato_at, ip_utilizzo) in un UPDATE ... RETURNING, e la funzione rende chi lo possiede: la credenziale e la veste, o la domanda d''iscrizione. Due consumi insieme: uno vince, l''altro non trova niente. Il token che non vale (scaduto, usato, inesistente, di un altro tipo) rende zero righe, e il verbo che chiama risponde E_TOKEN, senza dire quale dei casi. Tipi mancanti: E_SCRIPT_CHIAMATA_NON_VALIDA. Riceve l''hash, mai il token in chiaro. Senza EXECUTE per l''app: la chiamano i verbi SECURITY DEFINER (anagrafiche.fn_accetta_invito_veste, la conferma della domanda d''iscrizione).';
+IS 'Il consumo del token monouso, in un punto solo: per hash e tipi ammessi, il token non usato e non scaduto si segna usato (utilizzato_at, ip_utilizzo) in un UPDATE ... RETURNING, e la funzione rende chi lo possiede: la credenziale e la veste, o la domanda d''iscrizione. Due consumi insieme: uno vince, l''altro non trova niente. Il token che non vale (scaduto, usato, inesistente, di un altro tipo) rende zero righe, e il verbo che chiama risponde E_TOKEN, senza dire quale dei casi. Tipi mancanti: E_SCRIPT_CHIAMATA_NON_VALIDA. Riceve l''hash, mai il token in chiaro. Senza EXECUTE per l''app: la chiamano i verbi SECURITY DEFINER (anagrafiche.fn_accetta_invito_veste, anagrafiche.fn_conferma_reset_password, anagrafiche.fn_conferma_iscrizione).';
 ```
 
 </div>

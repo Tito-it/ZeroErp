@@ -741,16 +741,15 @@ FROM (VALUES ('config.iscrizioni_provenienze')) AS t(nome)
 WHERE to_regclass(t.nome) IS NOT NULL
 \gexec
 
--- ⭐ LE VESTI SI CAMBIANO DAI VERBI (dal 2026-11-27): brief
---   brief-db-accessi-area-clienti, passo 3c. Su `anagrafiche.identita_digitali`
---   l'applicazione legge e inserisce, ma non aggiorna e non cancella: accensione,
---   revoca, nuovo invito, invito spedito e riattivazione sono verbi DEFINER, e la
---   fixture dei test e' dbops.fn_pgtap_imposta_veste. L'INSERT resta finche' la
---   veste non nasce solo dai verbi (il giro della veste cliente). Stesso elenco di
---   `v_tabelle_app_solo_insert` nel loop 20260205-41 e del forward
---   90_end/20261127-09; `db/pgtap/anagrafiche/test-vesti-postura-app-v1.sql` lo dice
---   se non lo fa.
-SELECT format('REVOKE UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
+-- ⭐ LE VESTI SI CAMBIANO DAI VERBI (dal 2026-11-27; dal 2026-12-10 anche la
+--   nascita): brief brief-db-accessi-area-clienti, passo 3c e §5.15.16, F. Su
+--   `anagrafiche.identita_digitali` l'applicazione legge soltanto: nascita,
+--   accensione, revoca, nuovo invito, invito spedito e riattivazione sono verbi
+--   DEFINER, e la fixture dei test e' dbops.fn_pgtap_imposta_veste. Stesso elenco
+--   di `v_tabelle_sola_lettura_app` nel loop 20260205-41 e del forward
+--   90_end/20261210-16; `db/pgtap/anagrafiche/test-vesti-postura-app-v1.sql` lo
+--   dice se non lo fa.
+SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
 FROM (VALUES ('anagrafiche.identita_digitali')) AS t(nome)
 WHERE to_regclass(t.nome) IS NOT NULL
 \gexec
@@ -869,7 +868,13 @@ WHERE (n.nspname, p.proname) IN (
         --   verbi DEFINER. Forward 90_end/20261206-75; presidio anagrafiche/test-iscrizione-v1.
         ('anagrafiche', 'fn_applica_conferma_iscrizione'),
         ('anagrafiche', 'fn_esito_conferma_iscrizione'),
-        ('anagrafiche', 'fn_crea_soggetto_da_iscrizione'))
+        ('anagrafiche', 'fn_crea_soggetto_da_iscrizione'),
+        -- ⭐ Dal 2026-12-10 l'accensione della veste (non chiede il token: ci si arriva
+        --   dal link, anagrafiche.fn_accetta_invito_veste) e i due building block dei
+        --   verbi del link. Forward 90_end/20261210-16; presidio config/test-token-verbi-v1.
+        ('anagrafiche', 'fn_accendi_veste'),
+        ('config', 'fn_leggi_token'),
+        ('config', 'fn_spegni_token_pendenti'))
   AND p.prokind = 'f'
 \gexec
 
