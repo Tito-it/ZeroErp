@@ -18,6 +18,7 @@ Indice test eseguiti:
 1) BlocchiDbTests.test_apri_leggi_libera
 2) BlocchiDbTests.test_liberare_due_volte_ha_il_codice_del_db
 3) BlocchiDbTests.test_un_blocco_senza_per_chi_e_un_400_col_campo
+4) BlocchiDbTests.test_lotto_seriale_e_ubicazione_sono_chiavi_estranee
 """
 from __future__ import annotations
 
@@ -97,3 +98,16 @@ class BlocchiDbTests(unittest.TestCase):
             magazzino_service.apri_blocco({"magazzino_id": self.mag, "articolo_id": self.art, "qta": "1"})
         self.assertEqual(cm.exception.code, E_VALIDAZIONE)
         self.assertIn("per chi", cm.exception.message)
+
+    # Un blocco riserva una quantita' dell'articolo nel magazzino, niente di
+    # piu' fine: la posizione e' una chiave fuori contratto, nominata.
+    def test_lotto_seriale_e_ubicazione_sono_chiavi_estranee(self) -> None:
+        for chiave in ("lotto_id", "asset_id", "ubicazione_id"):
+            with self.subTest(chiave=chiave), self.assertRaises(ServiceError) as cm:
+                magazzino_service.apri_blocco({
+                    "magazzino_id": self.mag, "articolo_id": self.art, "qta": "1",
+                    "nota": "prova", chiave: 1,
+                })
+            self.assertEqual(cm.exception.code, E_VALIDAZIONE)
+            self.assertIn(chiave, cm.exception.detail)
+        self.assertEqual(self._blocchi(), [])

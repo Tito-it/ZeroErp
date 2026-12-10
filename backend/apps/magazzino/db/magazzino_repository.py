@@ -642,13 +642,11 @@ class MagazzinoRepository:
     def apri_blocco(
         self, *, magazzino_id: int, articolo_id: str, qta: Any,
         soggetto_ruolo_id: int | None, nota: str | None,
-        lotto_id: int | None, asset_id: int | None, ubicazione_id: int | None,
     ) -> int:
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT magazzino.fn_apri_blocco(%s, %s::uuid, %s, %s, %s, %s, %s, %s)",
-                [magazzino_id, articolo_id, qta, soggetto_ruolo_id, nota,
-                 lotto_id, asset_id, ubicazione_id],
+                "SELECT magazzino.fn_apri_blocco(%s, %s::uuid, %s, %s, %s)",
+                [magazzino_id, articolo_id, qta, soggetto_ruolo_id, nota],
             )
             row = cursor.fetchone()
         assert row is not None

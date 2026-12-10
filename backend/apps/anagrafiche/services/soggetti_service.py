@@ -1364,7 +1364,7 @@ class SoggettiService:
         contatti = self._repo.get_soggetto_contatti(soggetto_id)
         if contatti:
             self._repo.update_contatto(contatti[0]["id"], {
-                "nominativo": contatto.get("nominativo", default_nominativo),
+                "nominativo": optional_str(contatto, "nominativo") or default_nominativo,
                 "telefono": optional_str(contatto, "telefono"),
                 "cellulare": optional_str(contatto, "cellulare"),
                 "pec": optional_str(contatto, "pec"),

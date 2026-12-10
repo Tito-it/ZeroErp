@@ -721,6 +721,8 @@ per tutti senza che nessuno l'abbia deciso, che è ciò che M-3 voleva impedire.
   commenti.
 * `magazzino_repository.py:649` passa a `fn_apri_blocco` otto argomenti: lotto, seriale e ubicazione vanno tolti
   dalla chiamata e dal form; fino ad allora, se valorizzati, il verbo risponde `E_MAG_BLOCCO_SOLO_ARTICOLO`.
+  ✅ **Fatto il 2026-12-10**: il BE passa cinque argomenti, il corpo con una delle tre chiavi è un 400, il form non le
+  chiede più. ⇒ Al team DB: i tre parametri si possono togliere dalla firma (§13, riga di `fn_apri_blocco`).
 * Rigenerare `error_policies_generated.py`.
 
 ### 13.9 Che cosa è scritto, come è provato, che cosa resta — 2026-12-10
@@ -964,6 +966,8 @@ ogni riga è una posizione diversa. Dopo le correzioni il lotto è stato riesegu
 * `backend/scripts/tests/smoke-magazzino-inventario-primo-carico.py`: crea due inventari senza data (righe 99 e 127) e
   li registra: dall'apply del 2026-12-10 tutti e due ricevono `E_MAG_INVENTARIO_GIORNO_APERTO`, anche il secondo, che si aspetta
   il rifiuto della riga. Vogliono `data` di ieri.
+  ✅ **Fatto il 2026-12-10**, nello smoke e in `magazzino/tests/db/test_documento_interno_db`, che aveva sette test rossi per
+  la stessa ragione.
 
 **Censite:**
 

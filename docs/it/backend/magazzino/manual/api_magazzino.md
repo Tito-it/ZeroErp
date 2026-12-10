@@ -339,10 +339,10 @@ obbligatoria.
 
 Corpo: `magazzino_id`, `articolo_id` (UUID), `qta` (decimale) obbligatori;
 `soggetto_ruolo_id` e `nota` facoltativi, ma almeno uno dei due serve. Risposta
-`{"blocco_id": n}`. ⛔ `lotto_id`, `asset_id` e `ubicazione_id` il backend li
-passa ancora al verbo, che li **rifiuta** se valorizzati
-(`E_MAG_BLOCCO_SOLO_ARTICOLO`, 400): un blocco riserva una quantità
-dell'articolo nel magazzino, niente di più fine. Payload malformato: 400
+`{"blocco_id": n}`. ⛔ Ogni altra chiave è un 400 `E_MAGAZZINO_VALIDATION`
+che la nomina, `lotto_id`, `asset_id` e `ubicazione_id` comprese (dal
+2026-12-10): un blocco riserva una quantità dell'articolo nel magazzino, niente
+di più fine. Payload malformato: 400
 `E_MAGAZZINO_VALIDATION` col campo; i rifiuti di merito sono i codici del verbo.
 
 ### 18-ter. `POST /api/v1/magazzino/disponibilita/blocchi/{blocco_id}/libera/`
@@ -384,7 +384,7 @@ Export: `…/movimenti/export/`.
 | `E_MAG_INVENTARIO_GIORNO_APERTO` | CONFLITTO_STATO | registrare un inventario di oggi o di un giorno futuro |
 | `E_MAG_REGISTRO_CHIUSO` | CONFLITTO_STATO | registrare un documento con la data di un giorno che un inventario registrato ha già contato, per un suo articolo |
 | `E_MAG_GIACENZA_INSUFFICIENTE` | CONFLITTO_STATO | alla registrazione, una differenza negativa maggiore della merce che c'è |
-| `E_MAG_BLOCCO_SOLO_ARTICOLO` | DATO_ERRATO | aprire un blocco con un lotto, un seriale o un'ubicazione |
+| `E_MAG_BLOCCO_SOLO_ARTICOLO` | DATO_ERRATO | il verbo chiamato con un lotto, un seriale o un'ubicazione: dall'API non si raggiunge (rotta 18-bis) |
 | `E_MAG_INVENTARIO_RIGA_POSIZIONE_DUPLICATA` | DATO_ERRATO | stessa posizione due volte nell'inventario, campo `articolo_id` (R-2) |
 | `E_PERMESSO_NEGATO` | NON_PERMESSO | registrare senza l'azione `registra_magazzino`; aprire o liberare un blocco senza `blocca_merce`; scrivere un documento interno (testata, righe, stato) senza il livello `TUTTO` sull'oggetto della famiglia (il verbo) |
 | i codici della riga | DATO_ERRATO | alla registrazione, il primo motivo di `fn_check_riga_magazzino` (`E_MAG_LOTTO_OBBLIGATORIO`, `E_MAG_UBICAZIONE_OBBLIGATORIA`, `E_MAG_ARTICOLO_NON_GESTITO`, `E_MAG_LOTTO_DI_ALTRO_EMITTENTE`, …): passano **com'è**, con la frase e il campo del catalogo |
