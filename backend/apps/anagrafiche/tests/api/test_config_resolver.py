@@ -12,7 +12,8 @@
 Indice test eseguiti:
  1) test_config_resolver_ris_umana — ruolo con singola natura PF
  2) test_config_resolver_cliente — ruolo con nature multiple PF/PG/ENC
- 3) test_config_resolver_ruolo_senza_matrice — nature libere, lette dall'enum
+ 3) test_config_resolver_nessuna_natura_ammessa — elenco vuoto: nessuna natura e
+    nessun tipo, mai il ripiego «tutte»; le nature dal BB del DB
  4) test_config_resolver_ruolo_non_trovato — codice inesistente → 404
  5) test_config_resolver_chiave_esatta — la chiave arriva al DB com'e', senza maiuscolo
  6) test_config_resolver_default_present — DEFAULT_TIPO_SOGGETTO_DETTAGLIO_<RUOLO> risolve a id
@@ -79,10 +80,9 @@ def _set_description(mock_cur, cols):
     mock_cur.description = desc
 
 
-def _build_side_effect(mock_cur, ruolo_row, nature_rows, dettaglio_rows, dominio_nature=()):
+def _build_side_effect(mock_cur, ruolo_row, nature_rows, dettaglio_rows):
     """Scopo: side_effect cursor che simula le SQL query del repo soggetti
-    (ruolo, nature, dettagli e — solo senza matrice — il dominio delle nature,
-    `dominio_nature`, dall'enum). Il default tipo passa via
+    (ruolo, nature ammesse dal BB del DB, dettagli). Il default tipo passa via
     ParameterRepository, mockato separatamente nei test che lo richiedono.
     """
     call_count = [0]
@@ -101,8 +101,6 @@ def _build_side_effect(mock_cur, ruolo_row, nature_rows, dettaglio_rows, dominio
             _set_description(mock_cur, _DETTAGLIO_COLS)
             mock_cur.fetchone.return_value = dettaglio_rows[0] if dettaglio_rows else None
             mock_cur.fetchall.return_value = dettaglio_rows
-        elif call_count[0] == 4:
-            mock_cur.fetchall.return_value = [(n,) for n in dominio_nature]
 
     return side_effect
 
@@ -205,13 +203,17 @@ class TestConfigResolverCliente(TestCase):
 
 @patch(_GET_PARAM_PATH, return_value=None, autospec=True)
 @patch("apps.anagrafiche.db.soggetti_repository.connection")
-class TestConfigResolverSenzaMatrice(TestCase):
-    """Config resolver per ruolo senza matrice — nature libere."""
+class TestConfigResolverNessunaNaturaAmmessa(TestCase):
+    """Config resolver per un ruolo che oggi non ammette nessuna natura."""
 
-    # Scopo: Ruolo attivo ma senza righe in tipi_ruoli_nature_ammesse → tutte
-    #        le nature, LETTE dal dominio (l'enum), non da un elenco nel codice:
-    #        una natura che il codice non conosce arriva lo stesso.
-    def test_config_resolver_ruolo_senza_matrice(self, mock_conn, _mock_get_param):
+    # Scopo: il BB del DB non rende nessuna natura ammessa (ruolo vincolato
+    #        con le righe tutte spente) → elenco vuoto, nessun tipo
+    #        dettaglio, e nessun ripiego su «tutte le nature». Fino al
+    #        2026-12-09 l'elenco vuoto voleva dire «ruolo libero» e il form
+    #        proponeva ogni natura, che il DB poi rifiutava (Q-A2-a di
+    #        brief-db-accessi-area-clienti). Il ruolo libero lo rende intero il
+    #        BB: lo prova `test_ricerca_full_db` sul DB vero.
+    def test_config_resolver_nessuna_natura_ammessa(self, mock_conn, _mock_get_param):
         from apps.anagrafiche.db.soggetti_repository import SoggettiRepository
 
         mock_cur = _mock_cursor()
@@ -219,16 +221,20 @@ class TestConfigResolverSenzaMatrice(TestCase):
         mock_cur.execute.side_effect = _build_side_effect(
             mock_cur,
             (99, "NUOVO", "Ruolo Nuovo"),
-            [],  # nessuna natura
+            [],  # nessuna natura ammessa
             [],
-            dominio_nature=("PF", "PG", "ENTE", "NUOVA"),
         )
 
         result = SoggettiRepository().get_config_resolver("NUOVO")
 
         self.assertIsNotNone(result)
-        self.assertEqual(result["nature_ammesse"], ["PF", "PG", "ENTE", "NUOVA"])
-        self.assertIn("natura_soggetto_enum", mock_cur.execute.call_args_list[3].args[0])
+        self.assertEqual(result["nature_ammesse"], [])
+        self.assertEqual(result["tipi_soggetto_dettaglio"], [])
+        sql_eseguite = [c.args[0] for c in mock_cur.execute.call_args_list]
+        self.assertEqual(len(sql_eseguite), 3)
+        self.assertIn("anagrafiche.fn_nature_ammesse_per_ruolo", sql_eseguite[1])
+        self.assertNotIn("tipi_ruoli_nature_ammesse", "".join(sql_eseguite))
+        self.assertEqual(mock_cur.execute.call_args_list[2].args[1], [[]])
 
 
 @patch(_GET_PARAM_PATH, return_value=None, autospec=True)

@@ -15,7 +15,16 @@
 //
 // supportsRiga + righeOptions abilitano nota-di-riga: il select riga diventa
 // visibile in creazione; in modifica la riga non si cambia (BE blocca).
-import { watch } from 'vue'
+//
+// ⭐ LE NOTE DI UNA RIGA (2026-12-09, §7 riga 3 di brief-db-righe-documento-
+//    posizione-descrizione-note): con `rigaId` il drawer e' quello di «Note
+//    della riga» — la lista mostra solo le note di quella riga (`rigaFiltro`
+//    dello store, solo per `vendite.note`) e una nota nuova nasce su di lei.
+//    `scegliePosizione` passa al form la scelta della posizione.
+//    ⚠️ Il badge del documento conta TUTTE le sue note: a lista ristretta il
+//    totale della lista e' quello della riga, quindi per `saved` si chiede il
+//    totale del documento (una lettura da una riga, `limit: 1`).
+import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Tag from 'primevue/tag'
 
@@ -47,6 +56,10 @@ const props = defineProps({
   // Opzioni per il select riga: [{ value: <id>, label: <codice o descrizione> }].
   // Il caller costruisce l'array dalle righe gia' caricate nel drawer padre.
   righeOptions: { type: Array, default: () => [] },
+  // Il form sceglie la posizione della nota (vedi la testata).
+  scegliePosizione: { type: Boolean, default: false },
+  // Le note di UNA riga (vedi la testata), o null: tutte le note del documento.
+  rigaId: { type: Number, default: null },
 })
 
 // `saved` porta il TOTALE note del documento dopo l'operazione (create, update
@@ -68,6 +81,17 @@ const {
   padre: () => props.apiClient.basePath,
 })
 
+// La riga del drawer, scritta nello store PRIMA che il padre arrivi alla lista:
+// questo watch e' del drawer, che nasce prima della lista (la sua prima lettura
+// la fa la lista, al padre). ⚠️ Solo le note di vendita lo sanno fare.
+const perRiga = computed(() => props.rigaId != null && 'rigaFiltro' in store)
+watch(() => props.rigaId, (rigaId, prima) => {
+  if (!('rigaFiltro' in store)) return
+  store.rigaFiltro = rigaId
+  // Drawer gia' aperto su un'altra riga: si rilegge (il padre non cambia).
+  if (prima !== undefined && rigaId !== prima && listaRef.value) listaRef.value.reload()
+}, { immediate: true })
+
 // Scopo: dopo una scrittura, il totale per il badge del padre. ⚠️ La lista si
 //        rilegge in differita (`reloadAll` non e' awaitable): il totale si
 //        manda a lettura FINITA, non al gesto — quello di prima sarebbe
@@ -81,11 +105,30 @@ function notificaTotale() {
   totaleDaMandare = true
 }
 watch(padre, () => { totaleDaMandare = false })
-watch(() => store.loading, (inCorso) => {
+watch(() => store.loading, async (inCorso) => {
   if (inCorso || !totaleDaMandare) return
   totaleDaMandare = false
-  emit('saved', store.totalRecords)
+  if (!perRiga.value) {
+    emit('saved', store.totalRecords)
+    return
+  }
+  emit('saved', await totaleDelDocumento())
 })
+
+// Scopo: il totale delle note del DOCUMENTO, a lista ristretta a una riga.
+//        Una lettura che fallisce non manda un numero (il badge resta quello
+//        del dettaglio), ma `saved` parte comunque: il padre rilegge le righe.
+async function totaleDelDocumento() {
+  try {
+    const params = { limit: 1 }
+    if (props.emittenteFiscaleId != null) params.emittente_fiscale_id = props.emittenteFiscaleId
+    const res = await props.apiClient.listNote(params)
+    const totale = res?.data?.data?.count
+    return typeof totale === 'number' ? totale : undefined
+  } catch {
+    return undefined
+  }
+}
 
 // Scopo: elimina la nota con conferma, rilegge la lista, avvisa il padre.
 function onDelete(n) {
@@ -173,6 +216,8 @@ function rigaLabel(n) {
           :api-client="apiClient"
           :supports-riga="supportsRiga"
           :righe-options="righeOptions"
+          :sceglie-posizione="scegliePosizione"
+          :riga-iniziale="rigaId"
           @saved="onSaved"
           @cancel="onCancel"
         />

@@ -46,6 +46,7 @@ import PuntoEstensione from '../../core/components/PuntoEstensione.vue'
 import { PUNTI_ESTENSIONE, precaricaPunto } from '../../core/estensioni'
 import DrawerActionsBar from '../../core/components/DrawerActionsBar.vue'
 import DrawerTabLista from '../../core/components/DrawerTabLista.vue'
+import NoteDiRiga from '../../core/components/NoteDiRiga.vue'
 import ExportDialog from '../../core/components/ExportDialog.vue'
 import InputText from 'primevue/inputtext'
 import RiepilogoIvaTable from '../../core/components/RiepilogoIvaTable.vue'
@@ -638,6 +639,17 @@ const drawerActions = computed(() => [
                  }) }}
             </span>
             <span v-else>—</span>
+          </template>
+          <!-- Le note di riga sopra e sotto la riga (§7 riga 3 di brief-db-righe-
+               documento-posizione-descrizione-note). In sola lettura: sulla
+               fattura generata le note di riga le scrive solo la generazione
+               (D-RD-19), quindi niente «Note della riga». La testa di un kit
+               non ha note sue (§15 del brief). -->
+          <template #riga-prima="{ data }">
+            <NoteDiRiga :note="data.note_prima" />
+          </template>
+          <template #riga-dopo="{ data }">
+            <NoteDiRiga :note="data.note_dopo" />
           </template>
           <template #row-expansion="{ data }">
             <ul v-if="data.componenti?.length" class="app-fattura-componenti">

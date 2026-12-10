@@ -595,7 +595,10 @@ Il manuale è [api_iscrizione](../backend/anagrafiche/manual/api_iscrizione.md);
 leggono dal modulo invece che dalle API autenticate) e `/iscrizione/:token` (il link: la stessa pagina delle
 attivazioni, che dopo la conferma va al login solo se l'iscrizione è completata). La pagina pubblica non
 valida il codice fiscale al volo e non cerca l'indirizzo duplicato: direbbe a un anonimo chi è già cliente.
-Gli errori dei dati arrivano dal DB all'invio della domanda, sul loro campo. I due stub del negozio (`POST /api/v1/shop/register/check-email/`,
+Gli errori dei dati arrivano dal DB all'invio della domanda, sul loro campo. Il modulo propone le sole
+nature che il ruolo cliente ammette oggi; se non ne ammette nessuna, o se l'azienda non tiene aperta nessuna
+utility, la pagina dice che l'azienda non accetta iscrizioni, invece di far scrivere una domanda che il
+database rifiuterebbe. I due stub del negozio (`POST /api/v1/shop/register/check-email/`,
 `POST /api/v1/portale/profile/activate-shop/`) rispondono ancora `501`.
 
 1. **La domanda** (`anagrafiche.fn_registra_iscrizione`, anonima). Chi la compila dà email, natura, dati

@@ -1076,6 +1076,11 @@ export const STATUS_ICONS = Object.freeze({
   // «Modalita' consultazione»). ⚠️ Stesso occhio di `MANAGE_ICONS.INSPECT`, come
   // `TUTTO_OK` con `PUBLISH`: qui e' uno stato, mai un bottone.
   SOLA_LETTURA: 'pi pi-eye',
+  // La nota non si stampa: resta interna, il cliente non la legge (`in_stampa`
+  // falso, D-RD-21 di brief-db-righe-documento-posizione-descrizione-note).
+  // ⚠️ Stesso occhio barrato di `MANAGE_ICONS.NASCONDI_TECNICO`: qui e' uno
+  // stato, mai un bottone.
+  NON_SI_STAMPA: 'pi pi-eye-slash',
   //
   // ─── Pagine di stato ──────────────────────────────────────────────────────
   // Accesso negato (403). ⚠️ Lucchetto come `CLOSE`/`REGISTRA`: la porta e'

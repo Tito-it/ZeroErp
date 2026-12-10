@@ -179,6 +179,22 @@ class GroupAttivitaInput:
     contratto_id: int | None = None
 
 
+# Una nota di riga di un'attivita' fatturabile, per quello che arriva sulla riga
+# di fattura: `vendite.trgfn_attivita_fatturabili_note_alla_riga_fattura` la
+# copia (`script.fn_note_righe_copia`) con posizione, testo, flag di stampa,
+# stile e lingua. Sono i campi che entrano nella chiave di raggruppamento
+# (D-RD-15 di brief-db-righe-documento-posizione-descrizione-note): due
+# attivita' con note diverse non si fondono nella stessa riga.
+@dataclass(frozen=True)
+class NotaDiRigaAttivita:
+    posizione: str
+    testo: str | None
+    testo_md: str | None
+    in_stampa: bool
+    id_stile: int
+    id_lingua: int | None
+
+
 @dataclass(frozen=True)
 class AttivitaDaFatturare:
     id: int
@@ -192,7 +208,12 @@ class AttivitaDaFatturare:
     #    provenienza di un'attività è la sua riga di commessa
     #    (`commessa_attivita_id`), e il consumatore unico
     #    (`fatture_righe_service`) non l'ha mai letta.
-    articolo_descrizione: str | None
+    # La descrizione della RIGA, non dell'articolo (dal 2026-12-09, riga 5 di
+    # brief-db-righe-documento-posizione-descrizione-note §7, D-RD-3):
+    # `attivita_fatturabili.descrizione`, `NOT NULL`, che l'attivita' prende
+    # dalla riga di commessa e questa dalla riga di documento. E' quella che
+    # l'operatore ha scritto sul documento, e arriva sulla riga di fattura.
+    descrizione: str
     # ⭐ Il CODICE dell'articolo, e serve a una cosa sola: ordinare le righe del
     # documento in un modo che una PERSONA sappia leggere. Fino al 2026-08-31 si
     # ordinava per `articolo_id`, che e' un UUID — deterministico per la
@@ -212,6 +233,10 @@ class AttivitaDaFatturare:
     # si fonde con una riga normale nemmeno se prezzo, articolo e IVA
     # coincidessero — sono due fatti diversi dentro lo stesso documento.
     tipo_movimento: str = TIPO_MOVIMENTO_NORMALE
+    # Le note di riga dell'attivita' (`vendite.note_attivita_fatturabili`),
+    # nell'ordine in cui il DB le copia (posizione, `seq`, `id`). Vuoto se non
+    # ne ha.
+    note_di_riga: tuple[NotaDiRigaAttivita, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -375,6 +400,27 @@ _GROUP_ATTIVITA_SELECT = """
                     a.articolo_id, rr.emittente_soggetto_ruolo_id, rr.utility_id
                 ) pi ON true
 """
+
+
+# Scopo: Le note di riga di un'attivita' dall'elenco jsonb della lettura
+#        (`list_attivita_da_fatturare`), nell'ordine in cui arrivano. NULL
+#        (nessuna nota) e' l'elenco vuoto. Il JSON lo garantisce il tipo della
+#        colonna: un elenco malformato e' un bug da far esplodere (`jsonb_out`).
+def _note_di_riga_attivita(valore: Any) -> tuple[NotaDiRigaAttivita, ...]:
+    elenco = jsonb_out(valore)
+    if elenco is None:
+        return ()
+    return tuple(
+        NotaDiRigaAttivita(
+            posizione=str(n["posizione"]),
+            testo=n["testo"],
+            testo_md=n["testo_md"],
+            in_stampa=bool(n["in_stampa"]),
+            id_stile=int(n["id_stile"]),
+            id_lingua=None if n["id_lingua"] is None else int(n["id_lingua"]),
+        )
+        for n in elenco
+    )
 
 
 # Scopo: Costruisce un `GroupAttivitaInput` da una riga di `_GROUP_ATTIVITA_SELECT`.
@@ -1862,13 +1908,35 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
                     a.quantita,
                     a.prezzo_unitario,
                     a.uom_id,
-                    art.descrizione,
+                    a.descrizione,
                     a.meta,
                     a.tipo_movimento,
-                    art.codice
+                    art.codice,
+                    note.elenco
                 FROM vendite.attivita_fatturabili a
                 JOIN catalogo.articoli art
                   ON art.id = a.articolo_id
+                -- Le note di riga dell'attivita', lette dalla PARTIZIONE: la
+                -- sua policy e' quella dell'attivita' (stesso emittente), e
+                -- l'indice `ix_ven_note_att_render` copre il filtro.
+                -- `testata = riga = attivita'` per costruzione (l'emissione le
+                -- scrive cosi'). L'ordine e' quello della copia sulla riga.
+                LEFT JOIN LATERAL (
+                    SELECT jsonb_agg(
+                               jsonb_build_object(
+                                   'posizione', n.posizione,
+                                   'testo',     n.testo,
+                                   'testo_md',  n.testo_md,
+                                   'in_stampa', n.in_stampa,
+                                   'id_stile',  n.id_stile,
+                                   'id_lingua', n.id_lingua)
+                               ORDER BY n.posizione, n.seq, n.id) AS elenco
+                    FROM vendite.note_attivita_fatturabili n
+                    WHERE n.target_tipo    = 'ATTIVITA'
+                      AND n.target_id      = a.id
+                      AND n.anchor_tipo    = 'RIGA'
+                      AND n.target_riga_id = a.id
+                ) note ON true
                 WHERE a.lock_batch_id = (
                         SELECT fl.lock_batch_id
                         FROM vendite.fatturazione_lotti fl
@@ -1895,13 +1963,14 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
                 quantita=row[2],
                 prezzo_unitario=row[3],
                 uom_id=None if row[4] is None else int(row[4]),
-                articolo_descrizione=row[5],
+                descrizione=row[5],
                 # Il driver restituisce `jsonb` come STRINGA: senza coercion
                 # lo snapshot kit a valle farebbe `str.get(...)`. I test
                 # mockati non lo vedono, iniettano gia' dei dict.
                 meta=coerce_jsonb_dict(row[6]),
                 tipo_movimento=row[7] or TIPO_MOVIMENTO_NORMALE,
                 articolo_codice=row[8],
+                note_di_riga=_note_di_riga_attivita(row[9]),
             )
             for row in rows
         ]

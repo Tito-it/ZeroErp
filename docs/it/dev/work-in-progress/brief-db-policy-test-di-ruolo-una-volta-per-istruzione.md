@@ -1,12 +1,12 @@
 # Brief DB — Il test di ruolo delle policy, calcolato una volta per istruzione
 
-> Aperto il 2026-12-09 (Tid: «sì, apri il brief»). Ultima revisione: 2026-12-09 (apply di Tid).
+> Aperto il 2026-12-09 (Tid: «sì, apri il brief»). Ultima revisione: 2026-12-09.
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-09
 
-**Riparte: il team BE/FE, con l'`EXPLAIN` del cruscotto come app (passo 6, §3.3).** Il lato DB è chiuso: applicato,
-pgTAP verdi, doc rigenerata (§6-quinquies). Il brief si archivia quando il passo 6 riporta la misura.
-⚠️ Fino al 2026-12-09 qui c'era «Riparte: Tid, con l'apply, i pgTAP e il commit (passo 5)».
+**Riparte: la sessione DB, con la costruzione (§6). Q-TR-1 … Q-TR-4 decise da Tid il 2026-12-09, tutte come
+proposto (§5).** ⚠️ Fino al 2026-12-09 qui c'era «Riparte: Tid, con le decisioni Q-TR-1 … Q-TR-4 (§5) e il via al
+giro».
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |

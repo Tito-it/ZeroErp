@@ -5,7 +5,11 @@
 // data-driven dalla matrice (conferma/annulla → endpoint DEDICATI: le fn
 // madri DB applicano gli effetti — residuo, proiezione stato ordine, flip
 // DDT), pannello ri-spedizione post-conferma. Clone ridotto di DdtDrawer:
-// niente PDF/note/indirizzi/riepilogo IVA/push/autosave-bozza.
+// niente PDF/indirizzi/riepilogo IVA/push/autosave-bozza.
+// ⭐ Le note dal 2026-12-09 (righe 5-bis e 3 di brief-db-righe-documento-
+//    posizione-descrizione-note): «Gestisci note» col contatore, le note di
+//    riga a video e «Note della riga» dal menu, come gli altri documenti. Il
+//    reso ha la sua partizione (`vendite.note_resi`), letta dall'operatore.
 import { ref, watch, computed, provide } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Tag from 'primevue/tag'
@@ -24,6 +28,7 @@ import { useCorpoDocumento } from '../../../core/composables/useCorpoDocumento'
 import { useTestataDocumento } from '../../../core/composables/useTestataDocumento'
 import { mapAvailableActionsToDrawerActions } from '../../../core/composables/useDrawerActions'
 import { useRigheDocumento } from '../../../core/composables/useRigheDocumento'
+import { useNoteDocumento } from '../../../core/composables/useNoteDocumento'
 import { statoResoSeverity } from '../../../core/utils/severity'
 import { displayDate, toDateString, parseIsoDate } from '../../../core/utils/date'
 import { DRAWER_WIDTH } from '../../../core/constants'
@@ -32,6 +37,7 @@ import AppDrawer from '../../../core/components/AppDrawer.vue'
 import DrawerEntityHeader from '../../../core/components/DrawerEntityHeader.vue'
 import DrawerActionsBar from '../../../core/components/DrawerActionsBar.vue'
 import DocumentoCollegamentiBar from '../../_shared/lineage/DocumentoCollegamentiBar.vue'
+import VenditeNoteDrawer from '../../_shared/note/VenditeNoteDrawer.vue'
 import { CAMPI_FORM_TESTATA_RESO } from '../constants'
 import ResoForm from './ResoForm.vue'
 import ResoRigheTable from './ResoRigheTable.vue'
@@ -249,6 +255,17 @@ function onAction(action) {
   }
 }
 
+// Le note: il pulsante «Gestisci note» col contatore, il sotto-drawer sulle
+// note del documento o di UNA riga, il rinfresco di badge e righe dopo un
+// salvataggio (BB `useNoteDocumento`).
+const {
+  contatore: contatoreNote,
+  visibile: noteDrawerVisible,
+  riga: noteRiga,
+  apri: apriNote,
+  onSalvate: onNoteSalvate,
+} = useNoteDocumento({ dettaglio: () => detail.value, righe: () => righeTableRef.value })
+
 // Azioni del drawer consumate da DrawerActionsBar (data-driven dalla
 // matrice; in readonly puro sono nascoste).
 const drawerActions = computed(() => {
@@ -276,6 +293,10 @@ const drawerActions = computed(() => {
           command: () => { riconsegnaDialogVisible.value = true },
         }]
       : []),
+    contatoreNote.azione({
+      label: t('vendite.resi.gestisci_note'),
+      command: () => apriNote(),
+    }),
   ]
 })
 
@@ -369,6 +390,7 @@ async function onCoperturaRiconsegnaCambiata() {
         :is-modificabile="canEditRighe && !isReadonly"
         :readonly="isReadonlyPuro"
         @changed="loadDetail()"
+        @note-riga="apriNote"
         @form-aperto="onFormAperto" />
 
       <!-- Rientri (3-bis R-1b): dove rientra la merce. Compare solo se il reso
@@ -381,6 +403,16 @@ async function onCoperturaRiconsegnaCambiata() {
 
     </template>
   </AppDrawer>
+
+  <VenditeNoteDrawer
+    v-if="props.resoId"
+    v-model:visible="noteDrawerVisible"
+    :riga="noteRiga"
+    @saved="onNoteSalvate"
+    dominio="resi"
+    :id="props.resoId"
+    :emittente-fiscale-id="detail?.emittente_fiscale_id ?? null"
+  />
 
   <!-- Dialog "DDT ri-spedizione": righe reso con copertura ancora pendente.
        Il DDT nasce DRAFT e si rifinisce dal tab DDT; una ri-spedizione parziale

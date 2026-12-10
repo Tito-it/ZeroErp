@@ -39,6 +39,7 @@ from markupsafe import Markup
 
 from apps.core.services.error_manager import ErrorManager
 from apps.core.services.html_sanitizer_service import markdown_in_html_sicuro
+from apps.vendite.db._note_di_riga_pagina import CHIAVI_RIGA
 from apps.vendite.db.vendite_repository import VenditeRepository
 
 logger = logging.getLogger(__name__)
@@ -52,11 +53,9 @@ CHIAVI_TESTATA: Mapping[str, str] = {
     "SEZIONE": "sezione",
     "FOOTER": "piede",
 }
-# La posizione di una nota di riga e la chiave sulla riga.
-CHIAVI_RIGA: Mapping[str, str] = {
-    "BEFORE": "note_prima",
-    "AFTER": "note_dopo",
-}
+# La posizione di una nota di riga e la chiave sulla riga: lo stesso
+# vocabolario della videata (`righe/lista/`), una sede sola.
+# (`CHIAVI_RIGA`, importato da `apps.vendite.db._note_di_riga_pagina`.)
 
 ANCORA_DOCUMENTO = "DOCUMENTO"
 ANCORA_RIGA = "RIGA"
