@@ -1180,6 +1180,7 @@ function origineSeverity(origine) {
       <L2ErrorBanner
         :error="l2Error"
         :loading="loading"
+        :disabled="!canSave"
         :label="tv('richiedi_approvazione')"
         :label-loading="tv('richiedi_approvazione_in_corso')"
         :tooltip="tv('richiedi_approvazione_tooltip')"

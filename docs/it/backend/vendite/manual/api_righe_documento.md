@@ -150,6 +150,21 @@ mostra sopra e sotto la riga senza chiederle a parte:
 Le note di UNA riga, per scriverle, sono la lista delle note del documento
 ristretta con `?target_riga_id=` ([api_note_documento](../../core/manual/api_note_documento.md)).
 
+## La descrizione di una riga (2026-12-10)
+
+Uguale su preventivo, ordine, DDT e reso (`POST …/righe/` e
+`PATCH …/righe/<riga_id>/`):
+
+- al massimo **200 caratteri**, quanto la colonna (`DESCRIZIONE_RIGA_MAX` in
+  `_riga_descrizione.py`, gemello a video `FIELD_LENGTH.RIGA_DESCRIZIONE_MAX`);
+  gli spazi in testa e in coda si tolgono;
+- in **creazione** si può omettere o lasciare vuota: il database mette quella
+  dell'articolo. Sul reso non si manda: viene dalla riga di bolla;
+- in **modifica** omessa vuol dire «non si tocca»; vuota o `null` è un errore;
+- l'errore è un **400** col codice di validazione del documento e
+  `field: descrizione`. Prima del 2026-12-10 arrivava l'errore generico del
+  database, e sul preventivo una descrizione di soli spazi si salvava.
+
 ## Spostare una riga (2026-12-09)
 
 Sui quattro documenti con una tabella di righe la riga si sposta di un posto,

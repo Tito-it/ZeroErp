@@ -37,6 +37,7 @@ from apps.core.services.documento_modello import (
 from apps.core.services.error_manager import ErrorManager
 from apps.pratiche.types import RUOLO_LINK_COLLEGATO
 from apps.vendite.services._cliente_dal_ba import FK_CLIENTE_DIVERSO_DA_BA
+from apps.vendite.services._riga_descrizione import descrizione_riga_nuova, normalizza_descrizione_riga
 from apps.vendite.services._righe_bozza_guard import richiedi_righe_in_bozza
 from apps.vendite.services._date_consegna_righe import aggiorna_date_consegna_righe
 from apps.vendite.services._annullo_con_legami import (
@@ -748,6 +749,7 @@ def gestisci_riga(
     )
 
     _parse_date_riga(data, function_name=f"{_FN}.gestisci_riga")
+    descrizione = descrizione_riga_nuova(_V, data, function_name=f"{_FN}.gestisci_riga")
     articolo_id = data.get("articolo_id")
     ErrorManager.require(
         articolo_id is not None and str(articolo_id).strip() != "",
@@ -806,7 +808,7 @@ def gestisci_riga(
         created = repo.create_riga(
             ordine_id=ordine_id,
             articolo_id=str(articolo_id),
-            descrizione=data.get("descrizione"),
+            descrizione=descrizione,
             quantita=data.get("quantita"),
             qta_operativa=data.get("qta_operativa"),
             uom_operativa_id=data.get("uom_operativa_id"),
@@ -863,6 +865,7 @@ def aggiorna_riga(
         function_name=f"{_FN}.aggiorna_riga",
     )
     _parse_date_riga(data, function_name=f"{_FN}.aggiorna_riga")
+    normalizza_descrizione_riga(_V, data, function_name=f"{_FN}.aggiorna_riga")
     # Il prezzo cambiato passa dal gate, come in creazione; quello che non
     # cambia no (BB `prezzo_invariato`). Il padre composito ha il prezzo dei
     # figli: niente gate.

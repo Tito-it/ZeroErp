@@ -38,6 +38,7 @@ import Button from 'primevue/button'
 import Tag from 'primevue/tag'
 import { useIvaRisolta } from '../../_shared/righe/useIvaRisolta'
 import { SORGENTE_CODES } from '../../../documenti/constants'
+import { FIELD_LENGTH } from '../../../core/constants'
 import { motivoDaCodiceBlocco } from '../../../core/utils/bloccoMotivo'
 import DdtCorreggiQtaEvasaDialog from './dialogs/DdtCorreggiQtaEvasaDialog.vue'
 
@@ -96,7 +97,7 @@ function onQtaCorretta(esito) {
 // Cuore riga articolo/composito condiviso con Ordini/Preventivi (B11, regola del
 // 2): flag composito + wiring UoM + ComponentiDialog + submitRiga.
 const {
-  isEdit, isCasoA, isPadreComposito,
+  isEdit, isCasoA, isPadreComposito, descrizioneMancante,
   uomOptions, uomLoading, uomLabel, caricaUomConPickBase, resetUomOptions,
   componentiDialogVisible, componentiPayload, showComponentiDialog,
   apriComponentiDialog, onComponentiConfirm,
@@ -178,6 +179,7 @@ function onArticoloSelect(item) {
 const canSave = computed(() => {
   const f = form.value
   if (f.qta_operativa == null || Number(f.qta_operativa) === 0) return false
+  if (descrizioneMancante.value) return false
   if (!isEdit.value) {
     if (!f.articolo_id) return false
     if (!f.uom_operativa_id) return false
@@ -200,7 +202,7 @@ function buildRigaPayload() {
   if (isEdit.value) {
     const base = {
       sconto_percentuale: f.sconto_percentuale,
-      descrizione: f.descrizione || null,
+      descrizione: f.descrizione,
     }
     // ⛔ La riga evasa non manda la quantita': e' ferma (E_DDT_RIGA_EVASA_FERMA)
     //    e cambia solo dal verbo. Mandarla invariata passerebbe, ma direbbe al
@@ -278,8 +280,8 @@ defineExpose({ modificato, chiudiConConferma })
     <small v-if="isEvasa" class="app-field-hint">{{ t('vendite.ddt.riga_evasa_hint') }}</small>
 
     <div class="form-field">
-      <label>{{ t('vendite.ddt.riga_descrizione') }}</label>
-      <InputText v-model="form.descrizione" />
+      <label>{{ t('vendite.ddt.riga_descrizione') }} <span v-if="isEdit">*</span></label>
+      <InputText v-model="form.descrizione" :maxlength="FIELD_LENGTH.RIGA_DESCRIZIONE_MAX" />
     </div>
 
     <div class="form-grid-3col">

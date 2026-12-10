@@ -21,6 +21,9 @@ const props = defineProps({
   error: { type: Object, default: null },
   // Stato submit: pilota `:loading` del bottone e lo swap label.
   loading: { type: Boolean, default: false },
+  // Il form non si puo' salvare: la CTA ripete il salvataggio, quindi si
+  // spegne con la stessa condizione del Salva (`!canSave` del caller).
+  disabled: { type: Boolean, default: false },
   label: { type: String, required: true },
   labelLoading: { type: String, required: true },
   tooltip: { type: String, default: '' },
@@ -43,6 +46,7 @@ const ctaLabel = computed(() => (props.loading ? props.labelLoading : props.labe
           size="small"
           severity="secondary"
           :loading="loading"
+          :disabled="disabled"
           v-tooltip.bottom="tooltip"
           @click="$emit('richiedi')"
         />

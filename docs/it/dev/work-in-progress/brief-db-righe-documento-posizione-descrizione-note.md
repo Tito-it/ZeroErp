@@ -1,11 +1,12 @@
 # Brief DB — Le righe del documento: posizione, descrizione e note che viaggiano fino alla fattura
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-09
+## ⏭️ Chi riparte — aggiornato al 2026-12-10
 
-**Riparte: Tid col riavvio del BE, lo script una tantum delle copie, la decisione D-SP-2 (§14.7); la sessione DB col ritiro di
-`fn_documento_riga_sposta` (§14.4 riga 5) e col giro della testa del kit (§15.4: D-KT-1 (a) e D-KT-2 (a) decise da
-Tid il 2026-12-09); il team BE/FE con le righe 4 e 7 del §7; poi la sessione DB con la suite intera e
-l'archiviazione.**
+**Riparte: Tid con la decisione D-SP-2 (§14.7); la sessione DB col ritiro di `fn_documento_riga_sposta` (§14.4
+riga 5) e col giro della testa del kit (§15.4), a partire dai nomi del contratto che il BE aspetta (§15.4 punto 3);
+poi il team BE/FE con la sua metà del kit; poi la sessione DB con la suite intera e l'archiviazione.**
+⚠️ Fino al 2026-12-10 qui c'erano «il team BE/FE con le righe 4 e 7 del §7» e «lo script una tantum delle copie» (lanciato
+da Tid il 2026-12-10), poi il commit delle righe 4 e 7 e la loro prova a video (fatti lo stesso giorno).
 ⚠️ Fino al commit del 2026-12-09 notte qui c'erano anche «il commit delle righe 5, 5-bis e 3 del §7» e «la prova a
 video della riga 3» (fatta da Tid, poi il commit).
 ⚠️ Fino al 2026-12-09 notte, prima dell'estrazione di `useNoteDocumento`, qui c'era anche «la proposta di BB della riga 3».
@@ -45,9 +46,9 @@ ripartire (§12) e il lotto D (§13).
 | 3 | sessione DB | ✅ 2026-12-09 Lotto D scritto e provato (`20261208-57 … -59`, due pgTAP nuovi, due corretti, lo script delle copie, la doc) | §13.4 | 2 |
 | 3-bis | Tid | ✅ 2026-12-09 `/verifica-db` (tolto `ordine_stampa`, presidio di F1 e F2), apply, pgTAP verdi, doc rigenerata, commit | §0 fase 3 | 3 |
 | 4 | team BE/FE | ✅ 2026-12-09 La riga 6 (le note nei dati della stampa, i sei builder nella forma nuova) | §7 | — |
-| 4-ter | Tid | ✅ 2026-12-09 Commit delle righe 6, 2 e 2-bis su `dev/backend-tid`. Resta il riavvio del BE (`kill -HUP`) | §7 riga 6 | 4 |
-| 4-bis | Tid | Lo script una tantum delle copie degli emittenti, dopo il riavvio del BE con la riga 6 | §13.4 | 4-ter |
-| 4-quater | team BE/FE | Le righe aperte del §7 (4, 7); ✅ 2026-12-09 le righe 2 e 2-bis, committate; ✅ 2026-12-09 le righe 5, 5-bis e 3, provate a video e committate; ✅ 2026-12-09 la 5-ter analizzata, proposta al §15 | §7 | — |
+| 4-ter | Tid | ✅ 2026-12-09 Commit delle righe 6, 2 e 2-bis su `dev/backend-tid`. Riavvio: ✅ il BE di sviluppo gira dal 2026-12-10 11:51, quindi con la riga 6 | §7 riga 6 | 4 |
+| 4-bis | Tid | ✅ 2026-12-10 Lo script una tantum delle copie degli emittenti: i sei tipi degli emittenti 32 e 44 pubblicati nella forma nuova, contratto e offerta compresi; stampe provate da Tid, la nota esce sulla carta | §13.4 | 4-ter |
+| 4-quater | team BE/FE | ✅ 2026-12-10 Le righe 4 e 7, provate a video e committate; ✅ 2026-12-09 le righe 2 e 2-bis, committate; ✅ 2026-12-09 le righe 5, 5-bis e 3, provate a video e committate; ✅ 2026-12-09 la 5-ter analizzata, proposta al §15 | §7 | — |
 | 5 | sessione DB | ✅ 2026-12-09 La guida delle righe del documento (D-RD-9-bis) e le guide che la richiamano (§12.4). Resta la suite intera (Tid), che non aspetta il BE | §12.4, §0 fase 5 | 3 |
 | 4-quinquies | sessione DB | ✅ 2026-12-09 D-SP-1 (a): il verbo dello scambio per direzione, la vicina nella sezione, la sezione da una sede, le capability di riga (`20261208-72 … -80`, due pgTAP nuovi); `/verifica-db` fatta | §14 | — |
 | 4-quinquies-bis | Tid | ✅ 2026-12-09 le decisioni del §14.2 confermate, il segnaposto `-81` tolto, apply, pgTAP verdi, doc rigenerata, commit | §14.2, §14.3 | 4-quinquies |
@@ -60,7 +61,8 @@ ripartire (§12) e il lotto D (§13).
 
 Decisioni aperte di Tid: **D-SP-2** (§14.7, 2026-12-09). La proposta di BB della riga 3 è accolta ed estratta
 (`useNoteDocumento`, 2026-12-09).
-D-KT-1 (a) e D-KT-2 (a) decise il 2026-12-09 (§15.3). Lavoro BE/FE da committare: nessuno (le righe 5, 5-bis e 3 del §7
+D-KT-1 (a) e D-KT-2 (a) decise il 2026-12-09 (§15.3). Lavoro BE/FE da committare: nessuno (le righe 4 e 7 del §7
+committate il 2026-12-10, dopo la prova a video di Tid). Fino al 2026-12-09 notte: nessuno (le righe 5, 5-bis e 3 del §7
 committate su `dev/backend-tid` il 2026-12-09 notte, dopo la prova a video di Tid). Le quattro scelte del giro D-SP-1 (a), §14.2, confermate il
 2026-12-09. Lavoro BE/FE da committare: nessuno (il passo del §14.4, righe 1-4 e la parte BE della 5, committato su
 `dev/backend-tid` il 2026-12-09). Lavoro da committare: nessuno lato DB (D-SP-1 (a), `20261208-72 … -80`, applicato, verde e committato il 2026-12-09;
@@ -113,9 +115,10 @@ piano a spunta di quei giorni è nell'archivio.
 - [x] 2026-12-09 Riga 5-bis: le note del reso (rotte) e le note della riga di bolla sulla riga di reso (§7); committata
 - [x] 2026-12-09 Riga 5-ter: analisi e proposta al team DB (§15); D-KT-1 (a) e D-KT-2 (a) decise da Tid
 - [ ] Il giro della testa del kit (§15.4): sessione DB, poi team BE/FE
-- [ ] Righe 3, 4, 7
+- [x] 2026-12-09 Riga 3 (§7); committata
+- [x] 2026-12-10 Righe 4 e 7: la descrizione modificabile a 200 caratteri, le guide (§7); provate a video da Tid e committate
 - [x] 2026-12-09 Riga 6: le note nei dati della stampa, i sei builder nella forma nuova (§7); committata, resta il riavvio
-- [ ] Lo script una tantum delle copie degli emittenti (Tid), dopo il riavvio del BE con la riga 6 (§13.4)
+- [x] 2026-12-10 Lo script una tantum delle copie degli emittenti (Tid), dopo il riavvio del BE con la riga 6 (§13.4); stampe provate
 
 **Fase 5 — Chiusura**
 - [x] 2026-12-09 Guide aggiornate (§12.4), compresa la D-RD-28 in fatturazione
@@ -310,6 +313,29 @@ all'archivio.
      questo giro), ora `vociSposta` / `vociNote`.
 4. **Descrizione modificabile** nel form di riga, a 200 caratteri, sui documenti del perimetro
    (non contratti ed eccezioni d'offerta, D-RD-13).
+
+   ✅ **Fatta il 2026-12-10** (team BE/FE, provata a video da Tid e committata). Com'era: preventivo, ordine e DDT avevano già il campo,
+   senza tetto; il reso non la modificava, mentre la guida (§4) la dice modificabile finché la riga lo è. Provato sul
+   DB vero prima di correggere: 201 caratteri o un campo svuotato in modifica arrivavano alla colonna e tornavano come
+   errore generico (sul preventivo l'errore grezzo del database); sul preventivo una descrizione di soli spazi si
+   salvava.
+   * **BE**: i quattro service leggono la descrizione coi validatori già a catalogo (`optional_string` in creazione,
+     `require_string` in modifica) e un tetto solo, `DESCRIZIONE_RIGA_MAX` (`_riga_descrizione.py`): 400 del documento
+     con `field: descrizione`. In creazione vuota resta ammessa (la riempie il DB dall'articolo). Il reso accetta
+     `descrizione` nel PATCH, non in creazione (viene dalla bolla);
+   * **FE**: `FIELD_LENGTH.RIGA_DESCRIZIONE_MAX` sui quattro form; in modifica una descrizione vuota spegne Salva; nel
+     form del reso il campo nuovo, e l'articolo mostra il suo nome;
+   * **test**: `tests/db/test_riga_descrizione_db.py` (4, sul DB vero: il tetto confrontato con le colonne, la modifica
+     a 200, i rifiuti, la creazione), `ResoRigaForm.spec.js` (3), il caso 2 di `PreventiviRigaForm.spec.js`, che
+     fissava il `null` «di reset» rifiutato dalla colonna;
+   * **`/verifica` del 2026-12-10**: aggiunti `DdtRigaForm.spec.js` (2, anche sulla riga evasa) e il caso 4 di
+     `OrdiniRigaForm.spec.js`; tolto dai tre form il `|| null` in modifica, ramo che non si raggiunge più.
+   * **estrazione** (2026-12-10, regola del 2, ok Tid): nel BE la lettura della descrizione e il tetto stanno in
+     `vendite/services/_riga_descrizione.py` (non più nel mixin del repository), usato dai quattro service; nel FE
+     `descrizioneMancante` di `useRigaArticoloComposito`, letto dai tre form (il reso non usa quel cuore);
+   * **«Richiedi approvazione»** (Tid, 2026-12-10): il pulsante del rifiuto L2 si spegne con la stessa condizione di
+     Salva, sul preventivo e sulle righe di contratto e offerta (prop `disabled` di `L2ErrorBanner`).
+   La fattura resta fuori: le sue righe le compone la generazione.
 5. **Pipeline di fatturazione**: la descrizione dall'attività (D-RD-3) e nella chiave di
    raggruppamento (D-RD-10); le note di riga dell'attività (`note_attivita_fatturabili`, D-RD-14)
    nella chiave di raggruppamento (D-RD-15). ⭐ **Le note sulla riga di fattura le copia il
@@ -468,6 +494,12 @@ all'archivio.
    sezione e piede; WeasyPrint produce il PDF. ⚠️ Non provato a video (l'anteprima dalla schermata): serve il
    riavvio del BE.
 7. **Guide**: le sezioni applicative indicate al §4.
+
+   ✅ **Fatta il 2026-12-10** (committata). Le guide «indietro» del §4 dell'archivio (preventivi, ordini, DDT,
+   fatturazione, commesse, regola 7 del modello) erano già state allineate coi lotti: riscontrato sul testo. Con la
+   riga 4: `righe-del-documento` §4 e §8 e `gestione-ddt` (il reso) **indietro, aggiornate**; `gestione-preventivi`,
+   `gestione-ordini`, `fatturazione`, `gestione-commesse`, `modello-documento-di-vendita` **coerenti**. Pagine API:
+   `api_righe_documento` §«La descrizione di una riga», coi rimandi da preventivi, ordini, DDT e resi.
 
 
 ## 12. Che cosa serve per ripartire (2026-12-09)
@@ -985,6 +1017,11 @@ volte, una per testa: è lo stesso kit.
    §7). Quindi prima il BE impara l'ancora `KIT` (aggancio per `kit_key` sulla testa; nessun cambio di
    `CONTEXT_VERSION`, la forma resta quella), poi il DB la scrive. In alternativa nello stesso giro, col BE committato
    insieme. La descrizione non ha ordine: il BE legge la colonna quando c'è.
+   ⏳ **2026-12-10, team BE/FE: il BE aspetta i nomi.** Per imparare l'ancora gli servono due nomi che qui sono solo
+   «per esempio»: la colonna con la chiave della testa restituita da `vendite.fn_note_da_stampare` e quella esposta da
+   `vw_fattura_righe_lista`. La sessione DB li scrive qui quando costruisce il giro; il BE si aggancia prima
+   dell'apply. La videata delle righe ha lo stesso bisogno: `NoteDiRigaPaginaMixin` oggi dà alla testa del kit due
+   elenchi vuoti.
 4. **pgTAP**: un kit con descrizione e note sulla riga del documento, fino alla fattura; due pezzi dello stesso kit
    (la nota una volta); due periodi (due teste); un pezzo non prende le note della testa.
 

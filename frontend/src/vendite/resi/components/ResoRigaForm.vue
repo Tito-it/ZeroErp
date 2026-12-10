@@ -3,7 +3,8 @@
 // sceglie la riga del DDT sorgente con residuo rendibile (Select alimentato
 // da /vendite/ddt/<id>/righe-per-reso/): articolo/UoM sono SNAPSHOT copiati
 // dal BE, qui viaggiano solo ddt_riga_id + tipo_reso_id + qta_operativa +
-// motivo. Il guard over-return resta a DB (E_RESO_QTA_SUPERA_CONSEGNATO);
+// motivo. In EDIT si modifica anche la descrizione, che nasce dalla riga di
+// bolla. Il guard over-return resta a DB (E_RESO_QTA_SUPERA_CONSEGNATO);
 // la UI limita l'input al residuo mostrato (best-effort UX).
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -16,6 +17,7 @@ import { useApiHandler } from '../../../core/composables/useApiHandler'
 import { useDrawerFormPreserve } from '../../../core/composables/useDrawerFormPreserve'
 import FormFooter from '../../../core/components/FormFooter.vue'
 import { formatNumber } from '../../../core/utils/format'
+import { FIELD_LENGTH } from '../../../core/constants'
 import { getRigheDdtPerReso } from '../api/resiApi'
 import { useResiStore } from '../stores/resi'
 
@@ -35,6 +37,7 @@ const isEdit = computed(() => props.riga?.id != null)
 
 const form = ref({
   ddt_riga_id: null,
+  descrizione: '',
   tipo_reso_id: null,
   qta_operativa: null,
   motivo: '',
@@ -89,6 +92,7 @@ const { fissa, modificato, chiudiConConferma } = useDrawerFormPreserve(form, { v
 watch(() => props.riga, (r) => {
   form.value = {
     ddt_riga_id: r?.ddt_riga_id ?? null,
+    descrizione: r?.descrizione ?? '',
     tipo_reso_id: r?.tipo_reso_id ?? null,
     qta_operativa: r?.qta_operativa != null ? Number(r.qta_operativa) : null,
     motivo: r?.motivo ?? '',
@@ -101,10 +105,10 @@ watch(() => props.riga, (r) => {
 const canSave = computed(() =>
   form.value.tipo_reso_id != null
   && Number(form.value.qta_operativa) > 0
-  && (isEdit.value || form.value.ddt_riga_id != null))
+  && (isEdit.value ? form.value.descrizione.trim() !== '' : form.value.ddt_riga_id != null))
 
 // Scopo: salva la riga (create/update). In UPDATE la riga DDT/articolo sono
-// immutabili (snapshot): viaggiano solo tipo/qta/motivo.
+// immutabili (snapshot): viaggiano descrizione, tipo, qta e motivo.
 async function handleSave() {
   if (!canSave.value) return
   const payload = {
@@ -114,6 +118,7 @@ async function handleSave() {
   }
   let result
   if (isEdit.value) {
+    payload.descrizione = form.value.descrizione
     result = await execute(
       () => store.aggiornaRiga(props.resoId, props.riga.id, payload),
       { successMessage: t('vendite.resi.riga_salvata') },
@@ -148,10 +153,17 @@ defineExpose({ modificato, chiudiConConferma })
       </small>
     </div>
     <!-- EDIT: articolo snapshot immutabile, solo display. -->
-    <div v-else class="form-field">
-      <label>{{ t('vendite.resi.riga_articolo') }}</label>
-      <InputText :model-value="`${riga.articolo_codice || ''} — ${riga.descrizione}`" disabled />
-    </div>
+    <template v-else>
+      <div class="form-field">
+        <label>{{ t('vendite.resi.riga_articolo') }}</label>
+        <InputText :model-value="`${riga.articolo_codice || ''} — ${riga.articolo_descrizione || ''}`" disabled />
+      </div>
+      <div class="form-field">
+        <label>{{ t('vendite.resi.riga_descrizione') }} *</label>
+        <InputText v-model="form.descrizione" :maxlength="FIELD_LENGTH.RIGA_DESCRIZIONE_MAX"
+          :invalid="campiErrati.includes('descrizione')" />
+      </div>
+    </template>
 
     <div class="form-grid-3col">
       <div class="form-field">

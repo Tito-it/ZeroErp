@@ -33,7 +33,7 @@ import Button from 'primevue/button'
 import Tag from 'primevue/tag'
 import { useIvaRisolta } from '../../_shared/righe/useIvaRisolta'
 import { SORGENTE_CODES } from '../../../documenti/constants'
-import { DATE_FORMAT, MANAGE_ICONS } from '../../../core/constants'
+import { DATE_FORMAT, FIELD_LENGTH, MANAGE_ICONS } from '../../../core/constants'
 import { parseIsoDate, toDateString } from '../../../core/utils/date'
 
 const { t } = useI18n()
@@ -231,7 +231,7 @@ const articoloObj = ref(null)
 // ⭐ Niente campo `ordine` dal 2026-12-08: la posizione e' `riga_nr` e la
 //    assegna il DB in coda (brief-db-righe-documento-posizione-descrizione-note).
 const {
-  isEdit, isCasoA, isPadreComposito,
+  isEdit, isCasoA, isPadreComposito, descrizioneMancante,
   uomOptions, uomLoading, uomLabel, caricaUomConPickBase, resetUomOptions,
   componentiDialogVisible, componentiPayload, showComponentiDialog,
   apriComponentiDialog, onComponentiConfirm,
@@ -426,6 +426,7 @@ watch(() => form.value.uom_operativa_id, (newUom, oldUom) => {
 const canSave = computed(() => {
   const f = form.value
   if (!f.articolo_id) return false
+  if (descrizioneMancante.value) return false
   if (!f.uom_operativa_id) return false
   if (f.qta_operativa == null || Number(f.qta_operativa) === 0) return false
   // Per articoli compositi (CREATE composito o EDIT CASO A) il prezzo
@@ -462,7 +463,7 @@ function buildRigaPayload(extras = {}) {
     const base = {
       qta_operativa: f.qta_operativa,
       sconto_percentuale: f.sconto_percentuale,
-      descrizione: f.descrizione || null,
+      descrizione: f.descrizione,
       data_consegna_richiesta_cliente: dataConsegna,
     }
     // Refactor componenti 2026-05-11: per riga CASO A il prezzo padre e'
@@ -559,8 +560,8 @@ defineExpose({ modificato, chiudiConConferma })
     </div>
 
     <div class="form-field">
-      <label>{{ t('vendite.preventivi.riga_descrizione') }}</label>
-      <InputText v-model="form.descrizione" />
+      <label>{{ t('vendite.preventivi.riga_descrizione') }} <span v-if="isEdit">*</span></label>
+      <InputText v-model="form.descrizione" :maxlength="FIELD_LENGTH.RIGA_DESCRIZIONE_MAX" />
     </div>
 
     <div class="form-grid-3col">
@@ -669,6 +670,7 @@ defineExpose({ modificato, chiudiConConferma })
     <L2ErrorBanner
       :error="l2Error"
       :loading="loading"
+      :disabled="!canSave"
       :label="t('vendite.preventivi.richiedi_approvazione')"
       :label-loading="t('vendite.preventivi.richiedi_approvazione_in_corso')"
       :tooltip="t('vendite.preventivi.richiedi_approvazione_tooltip')"
