@@ -1147,6 +1147,7 @@ parla della matrice delle nature, coerenti.
   `api_soggetti` due righe del config-resolver già indietro prima di questo giro (`min_search_length` è la soglia
   a catalogo della lista `anagrafiche.soggetti`, non un default 3; il default del tipo è `null` anche quando il
   codice non è fra i tipi ammessi).
+  propone le nature dal BB: è vero dopo il passaggio del BE qui sopra, non prima.
 
 #### 5.15.17 Richiesta del BE: il calcolo del codice fiscale (D15, 2026-12-07)
 
