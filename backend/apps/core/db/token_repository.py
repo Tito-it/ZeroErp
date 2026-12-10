@@ -2,14 +2,19 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2025 Tid (Michele Carlo Titini)
 # Doc: Python
-# Scopo: Repository per config.token_monouso — token monouso generico
-#        riutilizzabile per inviti, reset password, conferme.
-#        Il token in chiaro NON viene mai salvato: solo hash SHA-256.
+# Scopo: Repository dei token monouso (inviti di una veste, reset della
+#        password): solo i verbi del DB. Il token in chiaro NON arriva mai
+#        qui: al DB va l'hash SHA-256.
+# ⛔ Nessuna istruzione su `config.token_monouso` (Q-P26-1 (a), Tid 2026-12-10,
+#    brief-db-accessi-area-clienti §5.15.16 F): un token scritto a mano vale
+#    una password o una veste. L'app perde ogni privilegio sulla tabella: una
+#    lettura nuova e' un verbo nuovo, si chiede al team DB.
 # ------------------------------------------------------------
 
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from typing import Any
 
 from django.db import connection
@@ -18,54 +23,78 @@ from apps.core.db._helpers import fetchone_scalar, row_to_dict
 
 
 class TokenRepository:
-    """Accesso DB per config.token_monouso."""
+    """I verbi del DB sui token monouso."""
 
-    # Scopo: Inserisce un token monouso (hash SHA-256). ⛔ NON invalida i
-    #        token precedenti: QUALI invalidare lo decide il chiamante, nella
-    #        sua transazione (`invalidate_all` per tipo e credenziale,
-    #        `invalidate_for_identita` per una veste). Fino al 2026-09-25 qui si
-    #        invalidava per tipo e credenziale, e l'invito della veste fornitore
-    #        portale spegneva quello pendente della veste cliente della stessa
-    #        persona (stessi tipi di token).
-    # ⭐ La veste dell'invito sta nella colonna `identita_id` (dal 2026-12-07,
-    #    brief-db-accessi-area-clienti §5.15.16 punto 13): la FK composita la
-    #    vuole della credenziale. Fino ad allora stava in `meta.identita_id`, e
-    #    la copiava in colonna il ponte del DB (`trg_token_monouso_a01_…`), che
-    #    si ritira dopo questo passaggio. `meta` non la porta piu'.
-    def create(
-        self,
-        *,
-        token_hash: str,
-        tipo: str,
-        auth_user_id: int,
-        scadenza_iso: str,
-        meta: dict[str, Any] | None = None,
-        identita_id: int | None = None,
+    # =================================================================
+    # Il reset della password (anonimo: il permesso e' il token)
+    # =================================================================
+
+    # Scopo: Scrive il token di reset della credenziale e spegne i precedenti
+    #        (`anagrafiche.fn_emetti_reset_password`): vale solo l'ultimo link.
+    #        `False` = credenziale spenta o assente, e niente di scritto
+    #        (Q-P26-2): chi chiama non spedisce e risponde come sempre.
+    def emetti_reset_password(
+        self, *, auth_user_id: int, token_hash: str, scadenza: datetime, meta: dict[str, Any],
+    ) -> bool:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT anagrafiche.fn_emetti_reset_password(%s, %s, %s, %s::jsonb)",
+                [auth_user_id, token_hash, scadenza, json.dumps(meta)],
+            )
+            return bool(fetchone_scalar(cursor))
+
+    # Scopo: La credenziale di un link di reset, senza consumarlo
+    #        (`anagrafiche.fn_reset_del_token`). Un link che non vale, o di una
+    #        credenziale spenta dopo l'emissione, e' `E_TOKEN` dal DB.
+    def reset_del_token(self, token_hash: str) -> int:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT anagrafiche.fn_reset_del_token(%s)", [token_hash])
+            return int(fetchone_scalar(cursor))
+
+    # Scopo: La conferma del reset (`anagrafiche.fn_conferma_reset_password`):
+    #        consuma il token, scrive la password gia' cifrata, spegne il cambio
+    #        obbligatorio e azzera i freni di ogni provenienza (D-2), insieme.
+    #        Il blocco dell'amministratore resta (D-B3). Ritorna la credenziale;
+    #        le sessioni da chiudere sono del chiamante.
+    def conferma_reset_password(self, *, token_hash: str, password_hash: str, ip: str | None) -> int:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT anagrafiche.fn_conferma_reset_password(%s, %s, %s::inet)",
+                [token_hash, password_hash, ip],
+            )
+            return int(fetchone_scalar(cursor))
+
+    # =================================================================
+    # L'invito di una veste
+    # =================================================================
+
+    # Scopo: Scrive il token dell'invito di una veste
+    #        (`anagrafiche.fn_emetti_invito_veste`, sull'amministratore della
+    #        sessione): permesso, azienda e porta, segno della revoca tolto,
+    #        link precedenti di QUELLA veste spenti (non quelli di un'altra
+    #        veste della stessa credenziale). Ritorna l'id del token.
+    # ⛔ Una veste gia' accesa non si invita (Q-P26-3): `E_INVITO_OPERATORE` o
+    #    `E_INVITO_PORTALE` dal DB.
+    def emetti_invito_veste(
+        self, *, identita_id: int, token_hash: str, tipo: str, scadenza: datetime, meta: dict[str, Any],
     ) -> int:
         with connection.cursor() as cursor:
             cursor.execute(
-                """INSERT INTO config.token_monouso
-                       (token_hash, tipo, auth_user_id, scadenza, meta, identita_id)
-                   VALUES (%s, %s, %s, %s::timestamptz, %s::jsonb, %s)
-                   RETURNING id""",
-                [token_hash, tipo, auth_user_id, scadenza_iso, json.dumps(meta or {}), identita_id],
+                "SELECT anagrafiche.fn_emetti_invito_veste(%s::bigint, %s, %s, %s, %s::jsonb)",
+                [identita_id, token_hash, tipo, scadenza, json.dumps(meta)],
             )
-            return fetchone_scalar(cursor)
+            return int(fetchone_scalar(cursor))
 
-    # Scopo: Cerca un token valido (non utilizzato, non scaduto) per hash e tipo.
-    #        Ritorna il record o None.
-    def find_valid(self, token_hash: str, tipo: str) -> dict[str, Any] | None:
-        sql = """
-            SELECT id, token_hash, tipo, auth_user_id, identita_id, scadenza,
-                   utilizzato, meta, data_insert
-              FROM config.token_monouso
-             WHERE token_hash = %s
-               AND tipo = %s
-               AND utilizzato = false
-               AND scadenza > now()
-        """
+    # Scopo: Credenziale, veste e tipo di un link d'invito, se e' di uno dei
+    #        `tipi`, senza consumarlo (`anagrafiche.fn_invito_del_token`).
+    #        None = il link non vale, o non porta una veste.
+    def invito_del_token(self, token_hash: str, tipi: list[str]) -> dict[str, Any] | None:
         with connection.cursor() as cursor:
-            cursor.execute(sql, [token_hash, tipo])
+            cursor.execute(
+                "SELECT auth_user_id, identita_id, tipo"
+                "  FROM anagrafiche.fn_invito_del_token(%s, %s::text[])",
+                [token_hash, tipi],
+            )
             return row_to_dict(cursor)
 
     # Scopo: Il link dell'invito di una veste, col verbo del DB
@@ -77,9 +106,6 @@ class TokenRepository:
     # ⛔ Ogni rifiuto e' del DB e risale com'e': `E_TOKEN` (non vale, senza
     #    veste, veste fuori dalla porta: la stessa risposta), `E_VESTE_REVOCATA`
     #    dal guard della tabella. Il consumo si annulla col rifiuto.
-    # ⭐ Dal 2026-12-07 (brief-db-accessi-area-clienti §5.15.16 punto 12): fino
-    #    ad allora il BE consumava con `consume` e accendeva con
-    #    `AuthRepository.attiva_identita`, ritirata.
     def accetta_invito_veste(
         self, token_hash: str, tipi: list[str], vesti: list[str], ip: str | None,
     ) -> dict[str, Any]:
@@ -94,50 +120,3 @@ class TokenRepository:
         # Il verbo rende una riga o solleva: zero righe e' un difetto del verbo.
         assert riga is not None
         return riga
-
-    # Scopo: Segna un token come utilizzato (consumato). Salva IP e timestamp.
-    def consume(self, token_id: int, ip: str | None = None) -> bool:
-        sql = """
-            UPDATE config.token_monouso
-               SET utilizzato = true,
-                   utilizzato_at = now(),
-                   ip_utilizzo = %s::inet
-             WHERE id = %s AND utilizzato = false
-        """
-        with connection.cursor() as cursor:
-            cursor.execute(sql, [ip, token_id])
-            return cursor.rowcount > 0
-
-    # Scopo: Invalida i token pendenti di UNA veste (senza consumarli): i tipi
-    # della sua porta, la credenziale, e la colonna `identita_id` (fino al
-    # 2026-12-07 la chiave del meta). ⭐ Per veste
-    # e non per tipo: due vesti della stessa porta (cliente e fornitore
-    # portale della stessa persona) condividono i tipi, e il reinvio
-    # dell'una non deve spegnere l'invito pendente dell'altra. I token senza
-    # veste non appartengono a nessuna, e l'attivazione li rifiuta
-    # (`fn_accetta_invito_veste`, `E_TOKEN`): si spengono anch'essi.
-    def invalidate_for_identita(
-        self, tipi: list[str], auth_user_id: int, identita_id: int
-    ) -> int:
-        sql = """
-            UPDATE config.token_monouso
-               SET utilizzato = true, utilizzato_at = now()
-             WHERE tipo = ANY(%s)
-               AND auth_user_id = %s
-               AND utilizzato = false
-               AND (identita_id = %s OR identita_id IS NULL)
-        """
-        with connection.cursor() as cursor:
-            cursor.execute(sql, [tipi, auth_user_id, identita_id])
-            return cursor.rowcount
-
-    # Scopo: Invalida tutti i token di un tipo per un utente (senza consumarli).
-    def invalidate_all(self, tipo: str, auth_user_id: int) -> int:
-        sql = """
-            UPDATE config.token_monouso
-               SET utilizzato = true, utilizzato_at = now()
-             WHERE tipo = %s AND auth_user_id = %s AND utilizzato = false
-        """
-        with connection.cursor() as cursor:
-            cursor.execute(sql, [tipo, auth_user_id])
-            return cursor.rowcount

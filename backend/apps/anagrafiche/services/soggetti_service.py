@@ -1184,8 +1184,8 @@ class SoggettiService:
         warnings: list[dict[str, str]] = []
         errors: list[dict[str, Any]] = []
 
-        cf = (payload.get("codice_fiscale") or "").strip().upper()
-        piva = (payload.get("partita_iva") or "").strip().upper()
+        cf = _V.optional_upper(payload, "codice_fiscale") or ""
+        piva = _V.optional_upper(payload, "partita_iva") or ""
 
         # --- Coerenza del CF coi dati della persona ---
         if cf and len(cf) == 16:
@@ -1364,7 +1364,7 @@ class SoggettiService:
         contatti = self._repo.get_soggetto_contatti(soggetto_id)
         if contatti:
             self._repo.update_contatto(contatti[0]["id"], {
-                "nominativo": contatto.get("nominativo", default_nominativo),
+                "nominativo": optional_str(contatto, "nominativo") or default_nominativo,
                 "telefono": optional_str(contatto, "telefono"),
                 "cellulare": optional_str(contatto, "cellulare"),
                 "pec": optional_str(contatto, "pec"),

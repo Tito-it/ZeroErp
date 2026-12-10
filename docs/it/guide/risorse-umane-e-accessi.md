@@ -666,8 +666,8 @@ l'obbligo di cambiarla e azzera i tentativi falliti. Il blocco messo dall'ammini
 link e la risposta è quella di sempre. Se si spegne dopo, il link risponde «non valido»
 (`E_TOKEN`). Se torna accesa entro la scadenza, il link vale ancora.
 
-⚠️ I verbi ci sono dal 10 dicembre 2026. Il backend scrive ancora da sé i token del reset e
-dell'invito finché non passa da qui; allora l'applicazione perde l'accesso diretto alla tabella dei token.
+Anche i token dell'invito li scrivono e li spengono solo i verbi: il backend non legge e non scrive la
+tabella dei token.
 
 ### Token monouso
 

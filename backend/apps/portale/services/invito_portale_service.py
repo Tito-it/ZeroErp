@@ -277,9 +277,9 @@ class InvitoPortaleService:
         )
 
     # Scopo: core comune della disattivazione — verifica che la veste sia del
-    # soggetto e del tipo, la revoca (anche se gia' spenta), invalida i token
-    # pendenti, chiude le sessioni della veste e la cache dei permessi. Tutto
-    # in una transazione: una chiusura fallita annulla anche la revoca. Lo
+    # soggetto e del tipo, la revoca (anche se gia' spenta; il verbo spegne i
+    # link pendenti), chiude le sessioni della veste e la cache dei permessi.
+    # Tutto in una transazione: una chiusura fallita annulla anche la revoca. Lo
     # stato che ne esce e' sempre `REVOCATA` (`script.fn_stato_veste`).
     # ⛔ Il perimetro: l'id arriva dal client, e si accetta solo se e' una
     #    veste del soggetto della scheda (che la view ha gia' aperto col
@@ -309,17 +309,17 @@ class InvitoPortaleService:
             else None
         )
 
-        # Invalida i token pendenti della veste in ogni caso (anche su una
-        # veste gia' spenta: un invito in volo smette di funzionare).
-        # ⛔ E chiude le sessioni di QUESTA veste, con la cache dei permessi a
-        #    commit avvenuto (A-5, D-5, 2026-10-02; BB
+        # Gli inviti pendenti della veste li spegne il verbo della revoca, in
+        # ogni caso (anche su una veste gia' spenta: un invito in volo smette di
+        # funzionare).
+        # ⛔ Qui si chiudono le sessioni di QUESTA veste, con la cache dei permessi
+        #    a commit avvenuto (A-5, D-5, 2026-10-02; BB
         #    `InvitoVeste.chiudi_veste_spenta`): gli stessi effetti dello
         #    spegnimento di una veste operatore. Fino a quel giorno portale e
         #    shop non chiudevano ne' sessioni ne' cache. Le sessioni delle altre
         #    vesti della credenziale restano: si filtra per `identita_id`.
         #    Anche su una veste gia' spenta: idempotente, e chiude le sessioni
         #    rimaste vive da prima di questa regola.
-        porta = porta_della_veste(ruolo_applicativo)
         with transaction.atomic():
             # ⭐ La revoca SEMPRE, anche sulla veste gia' spenta con l'invito
             #    pendente (R2-a, brief-db-accessi-area-clienti §4.1,
@@ -328,7 +328,7 @@ class InvitoPortaleService:
             was_active = self._auth_repo.revoca_veste(identita_id)
             if auth_user_id is not None:
                 self._invito.chiudi_veste_spenta(
-                    porta, auth_user_id=auth_user_id, identita_id=identita_id,
+                    auth_user_id=auth_user_id, identita_id=identita_id,
                 )
 
         logger.info(

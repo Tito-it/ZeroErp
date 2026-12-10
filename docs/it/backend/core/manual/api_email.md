@@ -597,7 +597,8 @@ e le condizioni di stato hanno un codice proprio; dal 2026-10-10 (R-7) anche il
 template mancante, il percorso d'allegato fuori archivio e la mail piena.
 `E_EMAIL_OP`, `E_OUTBOX` ed `E_EMAIL_ADMIN` restano per i soli **dati errati**
 della richiesta (campo obbligatorio, chiave fuori contratto, tipo o dimensione
-del file), HTTP 400.
+del file), HTTP 400. Vale anche per un campo di testo che non e' testo, col campo
+in `error.fields` (dal 2026-12-10: prima era un 500).
 
 | Codice | HTTP | Quando |
 | --- | --- | --- |

@@ -25,6 +25,7 @@ Indice test eseguiti:
 13) ThrottleIdentTests.test_limite_scattato_scrive_il_log_di_sicurezza
 14) ThrottleIdentTests.test_richiesta_ammessa_non_scrive
 15) ThrottleIdentTests.test_la_conferma_con_link_ha_il_suo_contatore
+15-bis) ThrottleIdentTests.test_l_apertura_del_link_di_reset_ha_un_limite_suo
 16) ThrottleIdentTests.test_un_blocco_una_riga_sola
 17) ThrottleRitmiTests.test_login_e_secondo_passo_leggono_il_ritmo_dalle_impostazioni
 18) ThrottleRitmiTests.test_il_default_resta_cinque_ogni_cinque_minuti
@@ -44,6 +45,7 @@ from apps.core.api.throttling import (
     LoginRateThrottle,
     PasswordResetRateThrottle,
     SearchBurstRateThrottle,
+    VerificaTokenRateThrottle,
 )
 from apps.core.services.request_context import get_client_ip, indirizzo_della_richiesta
 from apps.core.services.service_errors import ServiceError
@@ -131,7 +133,10 @@ class GetClientIpDueProxyTests(SimpleTestCase):
 class ThrottleIdentTests(SimpleTestCase):
     """I throttle prendono l'IP dal BB, non dalla lettura propria di DRF."""
 
-    _THROTTLES = (LoginRateThrottle, PasswordResetRateThrottle, ConfermaTokenRateThrottle, SearchBurstRateThrottle)
+    _THROTTLES = (
+        LoginRateThrottle, PasswordResetRateThrottle, ConfermaTokenRateThrottle,
+        VerificaTokenRateThrottle, SearchBurstRateThrottle,
+    )
 
     # Scopo: L'ident e' l'IP fidato: cambiare i valori scritti dal client non cambia contatore.
     def test_ident_dal_bb(self):
@@ -192,6 +197,21 @@ class ThrottleIdentTests(SimpleTestCase):
         self.assertEqual(PasswordResetConfirmView.throttle_classes, [ConfermaTokenRateThrottle])
         self.assertEqual(AttivazioneVesteView.throttle_classes, [ConfermaTokenRateThrottle])
         self.assertNotEqual(PasswordResetRateThrottle.scope, ConfermaTokenRateThrottle.scope)
+
+    # Scopo: Aprire un link di reset ha un limite (un link non valido scrive nel
+    #        giornale degli errori del DB), e non consuma i tentativi della
+    #        conferma (2026-12-10). Dieci passano, l'undicesima no.
+    def test_l_apertura_del_link_di_reset_ha_un_limite_suo(self):
+        from apps.core.api.password_reset_views import PasswordResetValidateView
+
+        self.assertEqual(PasswordResetValidateView.throttle_classes, [VerificaTokenRateThrottle])
+        self.assertNotEqual(VerificaTokenRateThrottle.scope, ConfermaTokenRateThrottle.scope)
+        throttle = self._con_cache_propria(VerificaTokenRateThrottle())
+        richiesta = _request("203.0.113.7")
+        richiesta.user = None
+        with self.assertLogs("security", level="WARNING"):
+            esiti = [throttle.allow_request(richiesta, view=None) for _ in range(11)]
+        self.assertEqual(esiti, [True] * 10 + [False])
 
     # Scopo: Un blocco, UNA riga: le richieste respinte dopo la prima, nella
     #        stessa attesa, non riscrivono la stessa notizia; un'altra

@@ -44,12 +44,14 @@ Indice test eseguiti:
 from __future__ import annotations
 
 import unittest
+from datetime import timedelta
 from decimal import Decimal
 
 from django.db import DatabaseError, connection, transaction
 
 from apps.core.services.db_error_fields import db_error_code
 from apps.core.services.error_translator import ErrorTranslator
+from apps.core.services.fuso_aziendale import oggi_aziendale
 from apps.core.services.service_errors import ServiceError
 from apps.core.tests.db_e2e import (
     apri_contesto_su,
@@ -99,6 +101,13 @@ _FIXTURE: tuple[str, ...] = (
       FROM _art
     """,
 )
+
+
+# Scopo: la data degli inventari di prova. Un inventario vale alla chiusura del
+#        suo giorno e si registra dal giorno dopo: con la data di oggi (il
+#        default) la registrazione e' `E_MAG_INVENTARIO_GIORNO_APERTO`.
+def _ieri() -> str:
+    return (oggi_aziendale() - timedelta(days=1)).isoformat()
 
 
 class _Mondo:
@@ -154,7 +163,7 @@ class DocumentoInternoDbTests(unittest.TestCase):
     @staticmethod
     def _inventario_confermato(m: _Mondo, descrizione: str = "primo carico") -> dict:
         d = magazzino_service.crea_documento(
-            "inventari", {"magazzino_id": m.mag_a, "descrizione": descrizione},
+            "inventari", {"magazzino_id": m.mag_a, "data": _ieri(), "descrizione": descrizione},
         )
         magazzino_service.crea_riga(
             "inventari", d["id"], {"articolo_id": m.art, "qta_contata": "10", "costo_unitario": 7},
@@ -167,7 +176,7 @@ class DocumentoInternoDbTests(unittest.TestCase):
     def test_il_primo_carico_dall_inventario(self):
         def _prova(cur, m):
             d = magazzino_service.crea_documento(
-                "inventari", {"magazzino_id": m.mag_a, "descrizione": "primo carico"},
+                "inventari", {"magazzino_id": m.mag_a, "data": _ieri(), "descrizione": "primo carico"},
             )
             self.assertEqual(d["stato"], "DRAFT")
             self.assertFalse(d["magazzino_usa_ubicazioni"])
@@ -219,7 +228,7 @@ class DocumentoInternoDbTests(unittest.TestCase):
     #        `registra/` rifiuta TUTTO: lo stato resta `CONFIRM`.
     def test_la_riga_non_postabile_ferma_tutto_il_posting(self):
         def _prova(cur, m):
-            d = magazzino_service.crea_documento("inventari", {"magazzino_id": m.mag_a})
+            d = magazzino_service.crea_documento("inventari", {"magazzino_id": m.mag_a, "data": _ieri()})
             magazzino_service.crea_riga("inventari", d["id"], {"articolo_id": m.art, "qta_contata": 4})
             magazzino_service.crea_riga("inventari", d["id"], {"articolo_id": m.art_ng, "qta_contata": 3})
             magazzino_service.cambia_stato_documento("inventari", d["id"], {"stato": "CONFIRM"})
@@ -244,7 +253,7 @@ class DocumentoInternoDbTests(unittest.TestCase):
     #        (Q-3) e `righe/motivi/` la dichiara: la stessa funzione del piano.
     def test_la_riga_incoerente_passa_e_il_form_la_vede(self):
         def _prova(cur, m):
-            d = magazzino_service.crea_documento("inventari", {"magazzino_id": m.mag_a})
+            d = magazzino_service.crea_documento("inventari", {"magazzino_id": m.mag_a, "data": _ieri()})
             r = magazzino_service.crea_riga("inventari", d["id"], {"articolo_id": m.art_l, "qta_contata": 2})
             self.assertTrue(r["articolo_requires_lotto"])
             motivi = magazzino_service.motivi_riga(
@@ -329,7 +338,7 @@ class DocumentoInternoDbTests(unittest.TestCase):
             ):
                 self.assertEqual(self._rifiuto(fn).code, atteso)
             # E una bozza si elimina, righe comprese.
-            d2 = magazzino_service.crea_documento("inventari", {"magazzino_id": m.mag_a})
+            d2 = magazzino_service.crea_documento("inventari", {"magazzino_id": m.mag_a, "data": _ieri()})
             magazzino_service.crea_riga("inventari", d2["id"], {"articolo_id": m.art, "qta_contata": 1})
             self.assertTrue(magazzino_service.elimina_documento("inventari", d2["id"])["eliminato"])
             self.assertEqual(self._rifiuto(lambda: magazzino_service.get_documento("inventari", d2["id"])).code,
@@ -348,7 +357,7 @@ class DocumentoInternoDbTests(unittest.TestCase):
             self.assertEqual(self._rifiuto(lambda: magazzino_service.get_documento("inventari", d["id"])).code,
                              "E_MAG_DOCUMENTO_NON_TROVATO")
             self.assertEqual(magazzino_service.list_documenti("inventari", auth_user_id=uid2, limit=10)["count"], 0)
-            e = self._rifiuto(lambda: magazzino_service.crea_documento("inventari", {"magazzino_id": m.mag_a}))
+            e = self._rifiuto(lambda: magazzino_service.crea_documento("inventari", {"magazzino_id": m.mag_a, "data": _ieri()}))
             self.assertEqual((e.code, e.context.get("field")), ("E_MAGAZZINO_VALIDATION", "magazzino_id"))
             self.assertEqual(consultazione_service.list_movimenti(auth_user_id=uid2, limit=10, magazzino_id=m.mag_a)["count"], 0)
         self._nel_mondo(_prova)
@@ -390,8 +399,8 @@ class DocumentoInternoDbTests(unittest.TestCase):
     #        con `limit=1` su due documenti il totale dice 2 e la pagina 1.
     def test_il_conteggio_della_lista_non_e_un_eco(self):
         def _prova(cur, m):
-            magazzino_service.crea_documento("inventari", {"magazzino_id": m.mag_a, "descrizione": "uno"})
-            magazzino_service.crea_documento("inventari", {"magazzino_id": m.mag_u, "descrizione": "due"})
+            magazzino_service.crea_documento("inventari", {"magazzino_id": m.mag_a, "data": _ieri(), "descrizione": "uno"})
+            magazzino_service.crea_documento("inventari", {"magazzino_id": m.mag_u, "data": _ieri(), "descrizione": "due"})
             esito = magazzino_service.list_documenti("inventari", auth_user_id=m.uid, limit=1)
             self.assertEqual((esito["count"], len(esito["results"])), (2, 1))
             # Il filtro per magazzino e la ricerca libera restringono davvero.
@@ -413,7 +422,7 @@ class DocumentoInternoDbTests(unittest.TestCase):
     #    `registra/`, e fra le proposte sarebbe un 500 promesso a un pulsante.
     def test_la_capability_segue_la_matrice_del_guard(self):
         def _prova(cur, m):
-            d = magazzino_service.crea_documento("inventari", {"magazzino_id": m.mag_a})
+            d = magazzino_service.crea_documento("inventari", {"magazzino_id": m.mag_a, "data": _ieri()})
             doc_id = d["id"]
 
             # DRAFT: si conferma o si annulla; si scrive tutto.
@@ -471,7 +480,7 @@ class DocumentoInternoDbTests(unittest.TestCase):
             self.assertEqual(e.code, "E_MAG_DOCUMENTO_TRANSIZIONE_NON_AMMESSA")
 
             # CANCEL: terminale, con la sua nota.
-            altro = magazzino_service.crea_documento("inventari", {"magazzino_id": m.mag_a})
+            altro = magazzino_service.crea_documento("inventari", {"magazzino_id": m.mag_a, "data": _ieri()})
             magazzino_service.cambia_stato_documento("inventari", altro["id"], {"stato": "CANCEL"})
             caps = magazzino_service.get_documento("inventari", altro["id"])["capabilities"]
             self.assertEqual(caps["available_actions"], [])
@@ -486,7 +495,7 @@ class DocumentoInternoDbTests(unittest.TestCase):
     def test_registra_spento_col_motivo_nei_tre_casi(self):
         def _prova(cur, m):
             # (1) non confermato — in DRAFT non si registra.
-            d = magazzino_service.crea_documento("inventari", {"magazzino_id": m.mag_a})
+            d = magazzino_service.crea_documento("inventari", {"magazzino_id": m.mag_a, "data": _ieri()})
             caps = magazzino_service.get_documento("inventari", d["id"])["capabilities"]
             self.assertFalse(caps["can_registra"])
             self.assertEqual(caps["can_registra_reason"], "DOCUMENTO_NON_CONFERMATO")
@@ -508,7 +517,7 @@ class DocumentoInternoDbTests(unittest.TestCase):
             self.assertEqual(e.code, "E_MAG_DOCUMENTO_SENZA_RIGHE")
 
             # (3) righe non postabili — l'articolo non e' gestito a magazzino.
-            d2 = magazzino_service.crea_documento("inventari", {"magazzino_id": m.mag_a})
+            d2 = magazzino_service.crea_documento("inventari", {"magazzino_id": m.mag_a, "data": _ieri()})
             magazzino_service.crea_riga("inventari", d2["id"], {"articolo_id": m.art_ng, "qta_contata": 3})
             magazzino_service.cambia_stato_documento("inventari", d2["id"], {"stato": "CONFIRM"})
             caps = magazzino_service.get_documento("inventari", d2["id"])["capabilities"]
@@ -529,7 +538,7 @@ class DocumentoInternoDbTests(unittest.TestCase):
     #    correzioni (C14), e a DB il vincolo non c'e'.
     def test_il_duplicato_di_posizione_ha_il_suo_codice(self):
         def _prova(cur, m):
-            d = magazzino_service.crea_documento("inventari", {"magazzino_id": m.mag_a})
+            d = magazzino_service.crea_documento("inventari", {"magazzino_id": m.mag_a, "data": _ieri()})
             magazzino_service.crea_riga("inventari", d["id"], {"articolo_id": m.art, "qta_contata": 4})
             e = self._rifiuto(lambda: magazzino_service.crea_riga(
                 "inventari", d["id"], {"articolo_id": m.art, "qta_contata": 6},
@@ -604,7 +613,7 @@ class DocumentoInternoDbTests(unittest.TestCase):
                 lambda t: magazzino_service.list_righe("rettifiche", rett["id"], search=t, limit=100)["results"],
             )
             # Il piano si legge anche in bozza: un secondo inventario, non registrato.
-            bozza = magazzino_service.crea_documento("inventari", {"magazzino_id": m.mag_a})
+            bozza = magazzino_service.crea_documento("inventari", {"magazzino_id": m.mag_a, "data": _ieri()})
             magazzino_service.crea_riga("inventari", bozza["id"], {"articolo_id": m.art, "qta_contata": 3})
             verifica_ricerca_colonna_per_colonna(
                 self, cur, "magazzino.inventario_piano", f"{m.art}|||", articolo,
@@ -708,7 +717,7 @@ class DocumentoInternoDbTests(unittest.TestCase):
     #     su ogni gesto — nascita, modifica, stato, righe, eliminazione.
     def test_senza_livello_sull_oggetto_il_verbo_rifiuta(self):
         def _prova(cur, m):
-            d = magazzino_service.crea_documento("inventari", {"magazzino_id": m.mag_a})
+            d = magazzino_service.crea_documento("inventari", {"magazzino_id": m.mag_a, "data": _ieri()})
             r = magazzino_service.crea_riga("inventari", d["id"], {"articolo_id": m.art, "qta_contata": 1})
             # Il livello si abbassa dal builder del DB: le eccezioni utente sono
             # in sola lettura per l'app (giro 10-quater, 2026-11-27).

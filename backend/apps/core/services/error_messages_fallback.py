@@ -872,6 +872,10 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_MAGAZZINO_VALIDATION": "Richiesta di magazzino non valida.",
     "E_MAG_BLOCCO_GIA_CHIUSO": "Il blocco e' gia' stato liberato.",
     "E_MAG_BLOCCO_NON_TROVATO": "Blocco non trovato.",
+    "E_MAG_BLOCCO_SOLO_ARTICOLO": (
+        "Un blocco riserva una quantita' dell'articolo: lotto, seriale e "
+        "ubicazione non si possono indicare."
+    ),
     "E_MAG_CHIAMATA_NON_VALIDA": (
         "Chiamata non valida a una funzione di magazzino: un valore che "
         "nessuna interfaccia produce. Non c'e' niente da correggere a video: "
@@ -944,6 +948,10 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
         "il seriale indicati). Ridurre la quantita', scegliere un altro lotto "
         "o magazzino, oppure registrare prima il carico mancante."
     ),
+    "E_MAG_INVENTARIO_GIORNO_APERTO": (
+        "L'inventario si registra dal giorno dopo la sua data: il conteggio "
+        "vale alla chiusura della giornata."
+    ),
     "E_MAG_INVENTARIO_RIGA_POSIZIONE_DUPLICATA": (
         "L'articolo e' gia' contato in questa posizione dell'inventario: due "
         "letture della stessa posizione non sono due fatti. Modificare la riga "
@@ -1001,6 +1009,10 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
         "Movimento di magazzino con verso incoerente: la quantita' non ha il "
         "segno della causale (entrata positiva, uscita negativa) oppure vale "
         "zero. Non e' un dato da correggere nel form: segnalare al supporto."
+    ),
+    "E_MAG_REGISTRO_CHIUSO": (
+        "L'articolo e' gia' stato contato con un inventario registrato: non si "
+        "registrano piu' movimenti con quella data o una precedente."
     ),
     "E_MAG_SERIALE_NON_AMMESSO": (
         "L'articolo non si movimenta per seriale: il seriale sulla riga non "
@@ -1451,7 +1463,6 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     # Il catalogo nomina il tipo soggetto col `%s`; qui la frase senza.
     "E_SESSO_NON_AMMESSO": "Il sesso non si indica per questo tipo soggetto.",
     "E_SESSO_OBBLIGATORIO": "Il sesso e' obbligatorio per questo tipo soggetto: indicare M, F oppure X se non si puo' stabilire.",
-    "E_SHOP_NON_DISPONIBILE": "Shop non ancora disponibile. In arrivo con PR-C.",
     "E_SHOP_RICEVUTA_BA_CANALE_INVALIDO": "Il billing account collegato alla ricevuta non e' di canale SHOP.",
     # ⭐ Anche qui il rifiuto nomina l'alternativa. Il varco CONFERMATA ->
     # ANNULLATA e' aperto per il solo RIPORTO, perche' e' l'unica destinazione

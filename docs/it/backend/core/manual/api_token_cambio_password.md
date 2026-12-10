@@ -11,9 +11,9 @@ sicuri per i flussi che lo richiedono.
 
 Il `TokenService` e' un BB generico (Anello 0) riutilizzato da:
 
-- Invito operatore (Fase 3): token tipo `INVITO_OPERATORE`
-- Reset password (Fase 2): token tipo `RESET_PASSWORD`
-- Conferme generiche: qualsiasi tipo custom
+- Inviti delle vesti (operatore, cliente, fornitore): `InvitoVeste` e `attiva_veste`
+- Reset password: `password_reset_views`
+- Iscrizione da se': `IscrizioneService`, che usa solo `nuova_coppia` e `hash_di`
 
 Il cambio password obbligatorio lo fa rispettare il **cancello degli obblighi**
 (`apps/core/api/cancello_obblighi.py`, dentro l'autenticazione DRF, non un
@@ -28,14 +28,17 @@ TokenService (apps/core/services/token_service.py)
   |
 TokenRepository (apps/core/db/token_repository.py)
   |
-config.token_monouso (tabella DB)
+i verbi del DB (anagrafiche.fn_…)
+  |
+config.token_monouso (tabella DB: il backend non la legge e non la scrive)
 ```
 
 ### Sicurezza
 
 - Il token in chiaro viene generato (32 bytes = 64 hex) e ritornato una sola volta
 - In DB si salva solo l'hash SHA-256 — il token in chiaro **non e' recuperabile**
-- Alla creazione, tutti i token precedenti dello stesso tipo/utente vengono invalidati
+- All'emissione il verbo spegne i link precedenti: quelli di reset della credenziale, o gli inviti di **quella veste**
+- ⛔ Nessuna istruzione sulla tabella dal backend, test compresi (Q-P26-1 (a), 2026-12-10): tutto passa dai verbi, e l'applicazione perde ogni privilegio
 - Il consumo registra IP e timestamp
 - La riga di un token scade 30 giorni dopo la scadenza del token (`cleanup_at`), e la cancella il purge delle automazioni del DB
 
@@ -45,28 +48,37 @@ Il `TokenService` non ha endpoint REST propri — e' usato internamente dai serv
 di invito e reset password.
 
 ```python
+from django.contrib.auth.hashers import make_password
+
 from apps.core.services.token_service import TokenService
 
 token_service = TokenService()
 
-# Genera token (ritorna in chiaro, unica volta)
-token_plain = token_service.create(
-    tipo="RESET_PASSWORD",
-    auth_user_id=42,
-    scadenza_ore=1,
-    meta={"richiesto_da": "self-service"},
+# --- Reset della password ---
+# Il token in chiaro, unica volta; None se la credenziale e' spenta
+token_plain = token_service.emetti_reset(42, scadenza_ore=1, meta={"richiesto_da": "self-service"})
+
+token_service.reset_vale(token_plain)             # True / False, non consuma
+token_service.credenziale_del_reset(token_plain)  # auth_user_id, o E_TOKEN; non consuma
+
+# Consuma il token e scrive la password gia' cifrata; E_TOKEN se il link non vale
+token_service.conferma_reset(token_plain, password_hash=make_password(nuova), ip="192.168.1.1")
+
+# --- Invito di una veste ---
+# Toglie la revoca, spegne gli inviti pendenti della veste, scrive il nuovo.
+# Rifiuta una veste gia' accesa (E_INVITO_OPERATORE / E_INVITO_PORTALE)
+token_plain = token_service.emetti_invito(identita_id, tipo="INVITO_OPERATORE", scadenza_ore=72, meta={})
+
+token_service.invito_del_token(token_plain, ("INVITO_OPERATORE", "ATTIVAZIONE_OPERATORE_CROSS"))
+# (auth_user_id, identita_id, tipo) oppure None; non consuma
+
+# Consuma il token e accende la sua veste; E_TOKEN / E_VESTE_REVOCATA dal DB
+token_service.accetta_invito_veste(
+    token_plain, ("INVITO_OPERATORE", "ATTIVAZIONE_OPERATORE_CROSS"), ("OPERATORE",), "192.168.1.1",
 )
 
-# Valida senza consumare
-result = token_service.validate(token_plain, "RESET_PASSWORD")
-# result = (42, {"richiesto_da": "self-service"}) oppure None
-
-# Consuma (segna come utilizzato)
-auth_user_id = token_service.consume(token_plain, "RESET_PASSWORD", ip="192.168.1.1")
-# Lancia ServiceError se token invalido/scaduto/gia' usato
-
-# Invalida tutti i token di un tipo per un utente
-count = token_service.invalidate_all("RESET_PASSWORD", 42)
+# --- Per i verbi che ricevono l'hash dal chiamante (iscrizione) ---
+token_plain, token_hash = token_service.nuova_coppia()
 ```
 
 ---
@@ -241,7 +253,9 @@ Con i nuovi token, tutte le API sono di nuovo accessibili.
 
 | Oggetto | Scopo |
 | --- | --- |
-| `config.token_monouso` | Tabella token con hash SHA-256, scadenza, consumo |
+| `config.token_monouso` | Tabella token con hash SHA-256, scadenza, consumo: la toccano solo i verbi |
+| `anagrafiche.fn_emetti_reset_password` · `fn_reset_del_token` · `fn_conferma_reset_password` | Il reset: emissione, lettura, conferma |
+| `anagrafiche.fn_emetti_invito_veste` · `fn_invito_del_token` · `fn_accetta_invito_veste` | L'invito: emissione, lettura, accensione |
 | `config.token_monouso.cleanup_at` | Scadenza della riga (30 giorni dopo la scadenza del token): la cancella il purge delle automazioni |
 | `config.credenziali.deve_cambiare_password` | Flag cambio password della credenziale (fino al 2026-09-25 stava su ogni riga di `identita_digitali`) |
 | `script.fn_get_deve_cambiare_password` / `fn_imposta_deve_cambiare_password` | Unica lettura e scrittura del flag |
@@ -251,8 +265,8 @@ Con i nuovi token, tutte le API sono di nuovo accessibili.
 
 | File | Scopo |
 | --- | --- |
-| `apps/core/db/token_repository.py` | Repository: create, find_valid, consume, invalidate_all |
-| `apps/core/services/token_service.py` | Service: hash, generate, validate, consume |
+| `apps/core/db/token_repository.py` | Repository: le chiamate ai verbi del DB, nessuna query sulla tabella |
+| `apps/core/services/token_service.py` | Service: genera il token, ne calcola l'hash, chiama i verbi |
 | `apps/core/api/change_password_view.py` | Endpoint POST /auth/change-password/ |
 | `apps/core/api/cancello_obblighi.py` | Blocco navigazione se flag attivo (cancello degli obblighi, dopo l'autenticazione DRF) |
 | `apps/core/db/auth_repository.py` | `get/set_deve_cambiare_password(auth_user_id)` — della credenziale, senza veste |

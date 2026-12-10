@@ -221,9 +221,9 @@ export function listBlocchi(articoloId, magazzinoId) {
 }
 
 // APRE un blocco manuale (Lotto 3 R-5, verbo `magazzino.fn_apri_blocco`):
-// { magazzino_id, articolo_id, qta (positiva), soggetto_ruolo_id?, nota?,
-// lotto_id?, asset_id?, ubicazione_id? }. Per chi (soggetto) o perche' (nota):
-// lo pretende il DB. Azione `blocca_merce`.
+// { magazzino_id, articolo_id, qta (positiva), soggetto_ruolo_id?,
+// nota? }. Per chi (soggetto) o perche' (nota): lo pretende il DB. Azione
+// `blocca_merce`.
 export function apriBlocco(payload) {
   return api.post(`${BASE}/disponibilita/blocchi/`, payload)
 }

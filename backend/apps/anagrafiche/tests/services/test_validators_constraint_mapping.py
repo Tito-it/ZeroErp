@@ -35,6 +35,9 @@
     (`RegimeNelCatalogoTest` ritirato il 2026-12-03 col suo BB: il regime
     fuori catalogo lo rifiuta il DB prima della FK, `E_PADRE_INESISTENTE`;
     lo prova `test_regime_fiscale_spento_db` sul DB vero)
+ 7) CampiDiTestoTest (2026-12-10): un valore che non e' testo e' un 400 col campo
+    (`optional_str`, `extract_optional_fields`, `campi_contatto`), non piu' uno scarto;
+    assente, null e vuoto restano None
 """
 
 from __future__ import annotations
@@ -46,8 +49,11 @@ from django.db import IntegrityError
 from apps.anagrafiche.services._validators import (
     create_with_constraint_mapping,
     create_with_dedup,
+    extract_optional_fields,
+    optional_str,
     update_with_dedup,
 )
+from apps.anagrafiche.services.contatti_service import campi_contatto
 from apps.core.services.service_errors import ServiceError
 from apps.core.tests.db_error_fakes import (
     SQLSTATE_CHECK,
@@ -163,3 +169,26 @@ class RifiutoIntegritaTest(TestCase):
             )
         self.assertEqual(ctx.exception.code, "E_ANAG_FK")
 
+
+class CampiDiTestoTest(TestCase):
+    """⛔ Fino al 2026-12-10 un campo facoltativo che non era testo si scartava
+    in silenzio: un telefono mandato come numero andava perso, senza errore."""
+
+    def test_un_non_testo_e_un_400_col_campo(self):
+        letture = {
+            "optional_str": lambda: optional_str({"telefono": 333}, "telefono"),
+            "extract_optional_fields": lambda: extract_optional_fields({"telefono": 333}, strings=("telefono",)),
+            "campi_contatto": lambda: campi_contatto({"nominativo": "X", "telefono": 333}),
+        }
+        for nome, leggi in letture.items():
+            with self.subTest(lettura=nome):
+                with self.assertRaises(ServiceError) as ctx:
+                    leggi()
+                self.assertEqual(ctx.exception.code, "E_ANAG_VALIDAZIONE")
+                self.assertEqual(ctx.exception.context.get("field"), "telefono")
+
+    def test_assente_null_e_vuoto_restano_none(self):
+        for payload in ({}, {"nota": None}, {"nota": "  "}):
+            with self.subTest(payload=payload):
+                self.assertIsNone(optional_str(payload, "nota"))
+        self.assertEqual(optional_str({"nota": " x "}, "nota"), "x")

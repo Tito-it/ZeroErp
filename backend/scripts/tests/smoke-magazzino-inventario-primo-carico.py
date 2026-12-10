@@ -32,16 +32,20 @@
 #  12  lookup di riga: ubicazioni del magazzino, lotti dell'articolo nel magazzino
 # ------------------------------------------------------------
 
+from datetime import timedelta
 from decimal import Decimal
 
 from django.db import connection, transaction
 
+from apps.core.services.fuso_aziendale import oggi_aziendale
 from apps.core.services.service_errors import ServiceError
 from apps.core.tests.db_e2e import apri_contesto_su, apri_operatore_con_aree, apri_operatore_costruito
 from apps.magazzino.services import consultazione_service as cs
 from apps.magazzino.services import magazzino_service as ms
 
 FAIL: list[str] = []
+# Un inventario si registra dal giorno dopo il suo (`E_MAG_INVENTARIO_GIORNO_APERTO`).
+IERI = (oggi_aziendale() - timedelta(days=1)).isoformat()
 
 
 # Scopo: Registra ed emette l'esito di una singola asserzione dello smoke.
@@ -96,7 +100,7 @@ with transaction.atomic():
     print(f"mondo: magazzini {mag_a} (senza ubicazioni), {mag_u} (a ubicazioni); operatore {uid}\n")
 
     # 1
-    d = ms.crea_documento("inventari", {"magazzino_id": mag_a, "descrizione": "primo carico"})
+    d = ms.crea_documento("inventari", {"magazzino_id": mag_a, "data": IERI, "descrizione": "primo carico"})
     check("1) bozza creata, piano vuoto",
           d["stato"] == "DRAFT" and d["piano_riepilogo"]["n_righe"] == 0, f"id={d['id']}")
     # 2
@@ -124,7 +128,7 @@ with transaction.atomic():
           and mov[0]["sorgente_id"] == d["id"]
           and disp and disp[0]["disponibile"] == Decimal("10"))
     # 6
-    d3 = ms.crea_documento("inventari", {"magazzino_id": mag_a})
+    d3 = ms.crea_documento("inventari", {"magazzino_id": mag_a, "data": IERI})
     ms.crea_riga("inventari", d3["id"], {"articolo_id": art_ng, "qta_contata": 3})
     ms.cambia_stato_documento("inventari", d3["id"], {"stato": "CONFIRM"})
     piano = ms.list_piano("inventari", d3["id"], limit=10)["results"]

@@ -4,10 +4,10 @@
 # Doc: Python
 # Scopo: La revoca di una veste sul DB vero, dai punti del backend che la
 #        usano (passo 3b del brief-db-accessi-area-clienti §4.1, R2-a e R2-b):
-#        `AuthRepository.revoca_veste` e `togli_revoca_veste` coi verbi veri,
+#        `AuthRepository.revoca_veste` col verbo vero,
 #        il nuovo invito di `InvitoVeste.emetti` che toglie il segno, la
 #        disattivazione del portale e «Disabilita» dell'operatore che
-#        lasciano il segno, l'accensione rifiutata su una veste revocata.
+#        lasciano il segno, il link di una veste revocata che non vale piu'.
 # Note: in transazione annullata. I casi si COSTRUISCONO (un SUPER_ADMIN di
 #       contesto, una credenziale con una veste CLIENTE, un operatore): i dati di
 #       oggi non decidono niente. I mock dei test di service non vedono il
@@ -17,7 +17,7 @@
 
 1. test_la_revoca_di_una_veste_accesa_la_spegne_col_segno
 2. test_la_revoca_di_una_veste_spenta_mette_il_segno
-3. test_la_veste_revocata_non_si_riaccende
+3. test_la_revoca_spegne_il_link_pendente — un link gia' spedito non riaccende la veste
 4. test_il_nuovo_invito_toglie_il_segno
 5. test_il_nuovo_invito_senza_porta_e_rifiutato
 6. test_la_disattivazione_della_veste_portale_e_una_revoca
@@ -103,19 +103,29 @@ class RevocaVesteDbTests(unittest.TestCase):
         self.assertIs(AuthRepository().revoca_veste(self.veste_cliente), False)
         self.assertEqual(self._veste(self.veste_cliente)[0], "REVOCATA")
 
-    # ⭐ Dal 2026-12-07 il link passa dal verbo `fn_accetta_invito_veste`
-    #    (§5.15.16 punto 12): un token della veste, emesso dopo la revoca senza
-    #    togliere il segno, non la riaccende. Prima si accendeva la veste con
-    #    `AuthRepository.attiva_identita`, ritirata.
-    def test_la_veste_revocata_non_si_riaccende(self):
+    # ⭐ Dal 2026-12-10 il link pendente lo spegne il verbo della revoca
+    #    (Q-P26-1, §5.15.16 F), non piu' il BE: l'accettazione risponde
+    #    `E_TOKEN`, e la veste resta spenta.
+    def test_la_revoca_spegne_il_link_pendente(self):
+        self.cur.execute("SELECT dbops.fn_pgtap_crea_porta(%s)", [self.azienda])
         AuthRepository().revoca_veste(self.veste_cliente)
-        token = TokenService().create(
-            tipo=PORTA_PORTALE.token_invito, auth_user_id=self.cliente, scadenza_ore=1,
+        emissione = InvitoVeste().emetti(
+            PORTA_PORTALE,
+            auth_user_id=self.cliente,
             identita_id=self.veste_cliente,
+            ruolo_applicativo="CLIENTE",
+            invitato_da_user_id=self.admin,
         )
+        tokens = TokenService()
+        self.assertIsNotNone(tokens.invito_del_token(emissione.token, PORTA_PORTALE.token_tipi))
+        AuthRepository().revoca_veste(self.veste_cliente)
+        self.assertIsNone(tokens.invito_del_token(emissione.token, PORTA_PORTALE.token_tipi))
         with self.assertRaises(DatabaseError) as ctx, transaction.atomic():
-            TokenService().accetta_invito_veste(token, PORTA_PORTALE.token_tipi, PORTA_PORTALE.ruoli, None)
-        self.assertEqual(structured_db_error_code(ctx.exception), "E_VESTE_REVOCATA")
+            tokens.accetta_invito_veste(
+                emissione.token, PORTA_PORTALE.token_tipi, PORTA_PORTALE.ruoli, None,
+            )
+        self.assertEqual(structured_db_error_code(ctx.exception), "E_TOKEN")
+        self.assertEqual(self._veste(self.veste_cliente)[:2], ("REVOCATA", False))
 
     # Il nuovo invito toglie il segno nella transazione del token, e la veste
     # resta spenta finche' il link non la accende.

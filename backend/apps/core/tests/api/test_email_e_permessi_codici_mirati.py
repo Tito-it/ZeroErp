@@ -22,6 +22,7 @@ Indice test eseguiti:
 5) test_le_permission_riservate_portano_il_codice_nell_envelope — admin, portale, shop → 403 col codice mirato
 6) test_bozza_senza_azienda_attiva_e_emittente_non_risolto — «Tutti gli emittenti» → 400 E_EMITTENTE_NON_RISOLTO, nessuna bozza
 7) test_bozza_sull_emittente_di_chi_scrive — la bozza prende l'emittente del BB `emittente_per_scrivere`
+8) test_bozza_con_un_campo_non_testo_e_un_400 — 400 E_EMAIL_OP col campo, non un 500 (2026-12-10)
 """
 
 import json
@@ -190,6 +191,23 @@ class EmailOperatoreNonTrovatoTests(SimpleTestCase):
 
         kwargs = mock_service.return_value.prepare_draft.call_args.kwargs
         self.assertEqual(kwargs["emittente_fiscale_id"], 32)
+
+    @patch(_EMITTENTE_DI_CHI_AGISCE, return_value=32)
+    @patch(_SERVICE_VIEW)
+    def test_bozza_con_un_campo_non_testo_e_un_400(self, mock_service, _resolver):
+        base = {"codice_template": "T", "destinatario": "a@b.it", "ambito": "OPERATORE"}
+        for campo in ("codice_template", "destinatario", "ambito", "lingua"):
+            with self.subTest(campo=campo):
+                request = MagicMock()
+                request.method = "POST"
+                request.auth = None
+                request.user = MagicMock(id=5)
+                request.body = json.dumps({**base, campo: 7}).encode("utf-8")
+                response = _view(EmailPrepareView).post(request)
+                errore = json.loads(response.content)["error"]
+                self.assertEqual((response.status_code, errore["code"]), (400, "E_EMAIL_OP"))
+                self.assertEqual(errore["fields"], [campo])
+        mock_service.return_value.prepare_draft.assert_not_called()
 
 
 @contextmanager

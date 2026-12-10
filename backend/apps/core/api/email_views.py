@@ -64,11 +64,15 @@ from apps.core.api.schema_email import TIPI_EMAIL
 from apps.core.services.email_constants import AMBITI_EMAIL, elenco_stati_email_log
 from apps.core.services.error_manager import ErrorManager
 from apps.core.services.error_messages_fallback import USER_MESSAGE_FALLBACK
+from apps.core.services.payload_helpers import PayloadValidator
 from apps.core.services.perimetro_emittente import emittente_per_scrivere
 from apps.core.services.testata_guard import o_not_found
 
 from apps.core.api.constants import DEFAULT_LIMIT, MAX_LIMIT
 from apps.core.services.list_helpers import pagina_con_totale
+
+# Validator stateless del modulo (solo il codice).
+_V_EMAIL = PayloadValidator(validation_code=E_EMAIL_OP)
 
 # Codici dei «non trovato» degli allegati e del file perso sullo storage
 # (brief-db-codici-non-trovato-email-e-permessi §2): `E_EMAIL_OP` resta per i
@@ -134,13 +138,13 @@ class EmailPrepareView(DomainAPIView):
     #    brief-db-processi-automatici-residui-be §1-octies, punto 1.
     def post(self, request: Request) -> JsonResponse:
         def _handler(payload: dict[str, Any]) -> dict[str, Any]:
-            codice_template = (payload.get("codice_template") or "").strip()
-            ErrorManager.require(bool(codice_template), code=E_EMAIL_OP, message="codice_template obbligatorio.")
+            codice_template = _V_EMAIL.require_string(
+                payload, "codice_template", message="codice_template obbligatorio.",
+            )
 
-            destinatario = (payload.get("destinatario") or "").strip()
-            ErrorManager.require(bool(destinatario), code=E_EMAIL_OP, message="destinatario obbligatorio.")
+            destinatario = _V_EMAIL.require_string(payload, "destinatario", message="destinatario obbligatorio.")
 
-            ambito = (payload.get("ambito") or "").strip().upper()
+            ambito = _V_EMAIL.optional_upper(payload, "ambito") or ""
             ErrorManager.require(
                 ambito in AMBITI_OUTBOX,
                 code=E_EMAIL_OP,
@@ -195,7 +199,7 @@ class EmailPrepareView(DomainAPIView):
                 variabili=payload.get("variabili") or {},
                 unita_organizzativa_id=unita_organizzativa_id,
                 tipo_prestazione_id=optional_int(payload, "tipo_prestazione_id"),
-                lingua=(payload.get("lingua") or "it").strip(),
+                lingua=_V_EMAIL.optional_string(payload, "lingua") or "it",
                 ambito=ambito,
                 emittente_fiscale_id=emittente_fiscale_id,
                 pratica_id=optional_int(payload, "pratica_id"),

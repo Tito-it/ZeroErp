@@ -31,6 +31,7 @@ from apps.core.services.invito_veste import (
     richiede_password,
     risolvi_token,
 )
+from apps.core.services.payload_helpers import PayloadValidator
 from apps.core.services.request_context import get_client_ip, richiesta_django
 
 _VALIDATE_RESP = inline_serializer(
@@ -119,9 +120,11 @@ class AttivazioneVesteView(APIView):
             raise RuntimeError("AttivazioneVesteView e' astratta: fissare `porta`")
 
         def _handler(payload: dict[str, Any]) -> dict[str, Any]:
+            # Un token che non e' testo e' un 400 col campo, non un 500.
+            campi = PayloadValidator(validation_code=porta.codice_attivazione)
             esito = attiva_veste(
                 porta,
-                token=(payload.get("token") or "").strip(),
+                token=campi.optional_string(payload, "token") or "",
                 new_password=password_digitata(payload, "new_password"),
                 new_password_confirm=password_digitata(payload, "new_password_confirm"),
                 ip=get_client_ip(richiesta_django(request)),

@@ -39,3 +39,23 @@ export function eAccessoNegato(err) {
   const status = err?.response?.status
   return status === 401 || status === 403
 }
+
+/**
+ * La frase (chiave i18n) di un link ricevuto per email che NON e' stato
+ * giudicato: troppe richieste (429), nessuna risposta, guasto del server.
+ * Vuota = il server ha risposto che il link non vale, e la frase e' della pagina.
+ *
+ * ⭐ Regola del 2 (ok Tid, 2026-12-10): era scritta nelle due pagine dei link,
+ *    il reset della password e l'attivazione di una veste (e l'iscrizione).
+ * ⛔ Un link non giudicato puo' essere buono: la pagina non dice «non valido»
+ *    e non manda a chiederne un altro.
+ *
+ * @param {Error} err - errore Axios
+ * @returns {string}
+ */
+export function chiaveLinkNonVerificato(err) {
+  const status = err?.response?.status
+  if (status === 429) return 'auth.link_too_many_requests'
+  if (!status || status >= 500) return 'auth.link_check_failed'
+  return ''
+}

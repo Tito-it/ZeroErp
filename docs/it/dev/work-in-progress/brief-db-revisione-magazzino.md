@@ -40,6 +40,8 @@ riapre due, Q3 e Q9 (§12). Il giro 0 (la documentazione) è fatto, la doc rigen
 | 4-quaterdecies | ✅ sessione DB | Giro 3: changeSet, CSV, pgTAP, pagine, la concorrenza (2026-12-10) | §14.4 | 4-terdecies |
 | 4-quaterdecies-bis | ✅ sessione DB | `/verifica-db` sul giro 3 (2026-12-10) | §14.4 | 4-quaterdecies |
 | 4-quindecies | ✅ Tid | Giro 3: apply su dbdev e scratch, doc rigenerata, test verdi (2026-12-10) | §14.4 | 4-quaterdecies |
+| 4-sexdecies | **team BE/FE** ⏭️ | Giro 3: ✅ le sei voci i18n (2026-12-10); restano il default della data, lo smoke, i lettori | §14.5 | 4-quaterdecies |
+| 5 | Tid, sessione DB | I giri 4 e 5; per ognuno il via e il range da Tid | §9, §12 | 4-quindecies |
 | 4-sexdecies | **team BE/FE** ⏭️ | Giro 3: le sei voci i18n, il default della data, i lettori | §14.5 | 4-quaterdecies |
 | 4-septdecies | ✅ sessione DB | Analisi critica prima del giro 4 (2026-12-10) | §15 | 4-quindecies |
 | 4-octodecies | ✅ Tid | Q19 … Q24, come raccomandato (2026-12-10) | §15.3 | 4-septdecies |
@@ -115,6 +117,8 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettagli
   * [x] Giro 3: changeSet, CSV, pgTAP, pagine, la concorrenza con due sessioni (2026-12-10, §14.4)
   * [x] Giro 3: `/verifica-db` in una sessione nuova (2026-12-10, §14.4)
   * [x] Giro 3: apply su dbdev e scratch, doc rigenerata, test verdi (Tid, 2026-12-10)
+  * [x] Giro 3: le sei voci i18n (2026-12-10, §14.5)
+ 
   * [ ] Giro 3: le sei voci i18n e le altre modifiche del team BE/FE (§14.5)
   * [x] Giro 4: l'analisi critica (2026-12-10, §15)
   * [x] Giro 4: Q19 … Q24 (Tid, 2026-12-10: come raccomandato)
@@ -729,6 +733,8 @@ per tutti senza che nessuno l'abbia deciso, che è ciò che M-3 voleva impedire.
   commenti.
 * `magazzino_repository.py:649` passa a `fn_apri_blocco` otto argomenti: lotto, seriale e ubicazione vanno tolti
   dalla chiamata e dal form; fino ad allora, se valorizzati, il verbo risponde `E_MAG_BLOCCO_SOLO_ARTICOLO`.
+  ✅ **Fatto il 2026-12-10**: il BE passa cinque argomenti, il corpo con una delle tre chiavi è un 400, il form non le
+  chiede più. ⇒ Al team DB: i tre parametri si possono togliere dalla firma (§13, riga di `fn_apri_blocco`).
 * Rigenerare `error_policies_generated.py`.
 
 ### 13.9 Che cosa è scritto, come è provato, che cosa resta — 2026-12-10
@@ -951,8 +957,8 @@ ogni riga è una posizione diversa. Dopo le correzioni il lotto è stato riesegu
 ### 14.5 Richiesta al team BE/FE
 
 **Prima del merge:** sei voci nuove in `it.json` e `en.json`. Senza, il pulsante è spento con un suggerimento vuoto.
-⚠️ Il cancello `check-i18n-keys` è **rosso dal 2026-12-10**: legge le chiavi dalla doc, che ora è rigenerata, e segnala
-queste sei e nessun'altra.
+✅ **Fatto il 2026-12-10**: le sei voci sono nei due locales, coi testi proposti qui sotto, e il cancello
+`check-i18n-keys` è verde.
 
 | `reason_key` | Testo proposto |
 | --- | --- |
@@ -969,9 +975,13 @@ queste sei e nessun'altra.
   `E_MAG_INVENTARIO_GIORNO_APERTO`, tutti e due `CONFLITTO_STATO`.
 * `frontend/src/magazzino/components/ApriDocumentoInternoDialog.vue`: la data nasce **oggi** per tutte le famiglie. Un
   inventario di oggi si registra da domani: valutate la data di ieri per l'inventario, o dirlo in `data_aiuto`.
+  ✅ **Deciso da Tid e fatto il 2026-12-10**: la data resta oggi, e lo dice l'aiuto sotto il campo, ora diverso per famiglia
+  (`magazzino.inventari.data_aiuto`, `magazzino.rettifiche.data_aiuto`), nella finestra e nel pannello.
 * `backend/scripts/tests/smoke-magazzino-inventario-primo-carico.py`: crea due inventari senza data (righe 99 e 127) e
   li registra: dall'apply del 2026-12-10 tutti e due ricevono `E_MAG_INVENTARIO_GIORNO_APERTO`, anche il secondo, che si aspetta
   il rifiuto della riga. Vogliono `data` di ieri.
+  ✅ **Fatto il 2026-12-10**, nello smoke e in `magazzino/tests/db/test_documento_interno_db`, che aveva sette test rossi per
+  la stessa ragione.
 
 **Censite:**
 

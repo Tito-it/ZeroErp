@@ -113,18 +113,6 @@ class AuthRepository:
             #    esplodere: il login si rifiuta, che e' il verso giusto.
             return jsonb_out(row[0])
 
-    # Scopo: Azzera i tentativi falliti della credenziale su TUTTE le provenienze
-    # (D-2): lo chiama il reset password riuscito. Non tocca il blocco
-    # dell'admin (D-B3) ne' il cambio password obbligatorio. L'accesso
-    # riuscito non passa di qui: lo fa `registra_tentativo_login(successo=True)`
-    # sulla sola coppia da cui si e' entrati.
-    def azzera_tentativi_credenziale(self, auth_user_id: int) -> None:
-        with connection.cursor() as cursor:
-            cursor.execute(
-                "SELECT script.fn_azzera_tentativi_credenziale(%s)",
-                [auth_user_id],
-            )
-
     # Scopo: Legge l'obbligo di cambio password della CREDENZIALE (D-7):
     # la password e' una sola, per tutte le vesti. Riga assente = False,
     # e quel default vive solo nella funzione del DB.
@@ -412,8 +400,10 @@ class AuthRepository:
     # ⛔ Il segno si mette anche su una veste GIA' SPENTA (invito pendente):
     #    e' il caso che la revoca copre. Il permesso, per tipo di veste, lo
     #    decide il DB (`fn_guard_gestione_veste`) sull'utente della sessione.
-    # ⚠️ Non chiude sessioni ne' token: lo fa il chiamante nella stessa
-    #    transazione (`InvitoVeste.chiudi_veste_spenta`).
+    # ⭐ Spegne anche gli inviti pendenti della veste (2026-12-10): un link gia'
+    #    spedito risponde `E_TOKEN`.
+    # ⚠️ Non chiude le sessioni: lo fa il chiamante nella stessa transazione
+    #    (`InvitoVeste.chiudi_veste_spenta`).
     def revoca_veste(self, identita_id: int) -> bool:
         with connection.cursor() as cursor:
             cursor.execute(
@@ -422,24 +412,9 @@ class AuthRepository:
             row = cursor.fetchone()
         return bool(row and row[0])
 
-    # Scopo: Toglie il segno della revoca dalla coppia (credenziale, ruolo
-    # anagrafico, veste) di `identita_id`, col verbo del DB
-    # `anagrafiche.fn_togli_revoca_veste`. La veste resta spenta: la accende
-    # il link dell'invito. Idempotente; ritorna se ha tolto un segno.
-    # ⭐ Lo chiama solo `InvitoVeste.emetti` (R2-b, ok Tid 2026-11-26): il
-    #    nuovo invito dell'amministratore e' l'unico gesto che riapre una veste
-    #    revocata. Le accensioni dal lato del cliente (il pulsante «Attiva
-    #    shop») non lo chiamano, e il DB le rifiuta con `E_VESTE_REVOCATA`.
-    def togli_revoca_veste(self, identita_id: int) -> bool:
-        with connection.cursor() as cursor:
-            cursor.execute(
-                "SELECT anagrafiche.fn_togli_revoca_veste(%s::bigint)", [identita_id]
-            )
-            row = cursor.fetchone()
-        return bool(row and row[0])
-
     # Scopo: Imposta l'obbligo di cambio password della CREDENZIALE (D-7).
-    # Chiamanti: cambio/reset/attivazione (False).
+    # Chiamanti: cambio password e attivazione (False); il reset lo spegne col
+    # suo verbo (`anagrafiche.fn_conferma_reset_password`).
     # Credenziale inesistente → E_CREDENZIALE_NON_TROVATA dal DB.
     def set_deve_cambiare_password(self, auth_user_id: int, valore: bool) -> None:
         with connection.cursor() as cursor:
