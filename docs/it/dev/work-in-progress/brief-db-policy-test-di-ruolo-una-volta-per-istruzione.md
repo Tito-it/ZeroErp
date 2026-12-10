@@ -8,14 +8,16 @@
 pgTAP verdi, doc rigenerata (§6-quinquies). Il brief si archivia quando il passo 6 riporta la misura.
 ⚠️ Fino al 2026-12-09 qui c'era «Riparte: Tid, con l'apply, i pgTAP e il commit (passo 5)».
 
-| # | Chi | Che cosa | Dove | Aspetta |
-| --- | --- | --- | --- | --- |
-| 1 | sessione DB | ✅ 2026-12-09 Analisi: la causa, la cura provata in transazione annullata, i censimenti | §2, §3, §4 | — |
-| 2 | Tid | ✅ 2026-12-09 Q-TR-1 … Q-TR-4, tutte come proposto | §5 | 1 |
-| 3 | sessione DB | ✅ 2026-12-09 La costruzione: i changeSet delle policy, il generatore dello storico, il presidio, le linee guida e le guide | §6, §6-ter | 2 |
-| 4 | sessione nuova | ✅ 2026-12-09 `/verifica-db` del giro | §6-quater | 3 |
-| 5 | Tid | ✅ 2026-12-09 Apply, pgTAP verdi, doc rigenerata; il commit | §6-quinquies | 4 |
-| 6 | team BE/FE | L'`EXPLAIN` del cruscotto come app rifatto, con lo stesso script del 2026-12-09 | §3.3 | 5 |
+
+
+| #   | Chi            | Che cosa                                                                                                                   | Dove         | Aspetta |
+| --- | -------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------ | ------- |
+| 1   | sessione DB    | ✅ 2026-12-09 Analisi: la causa, la cura provata in transazione annullata, i censimenti                                     | §2, §3, §4   | —       |
+| 2   | Tid            | ✅ 2026-12-09 Q-TR-1 … Q-TR-4, tutte come proposto                                                                          | §5           | 1       |
+| 3   | sessione DB    | ✅ 2026-12-09 La costruzione: i changeSet delle policy, il generatore dello storico, il presidio, le linee guida e le guide | §6, §6-ter   | 2       |
+| 4   | sessione nuova | ✅ 2026-12-09 `/verifica-db` del giro                                                                                       | §6-quater    | 3       |
+| 5   | Tid            | ✅ 2026-12-09 Apply, pgTAP verdi, doc rigenerata; il commit                                                                 | §6-quinquies | 4       |
+| 6   | team BE/FE     | L'`EXPLAIN` del cruscotto come app rifatto, con lo stesso script del 2026-12-09                                            | §3.3         | 5       |
 
 **Decisioni aperte di Tid:** nessuna. **Da committare:** il brief, i 12 changeSet, il presidio, le linee guida, due
 guide, quattro pagine manuali e la pagina rigenerata di `dbops.fn_storico_arma_scope` (§6-ter, «I file»).
