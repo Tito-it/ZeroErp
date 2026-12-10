@@ -350,7 +350,10 @@ di più fine. Payload malformato: 400
 Libera il blocco (verbo `magazzino.fn_libera_blocco`: autore, momento, nota).
 Stesso permesso `blocca_merce`, `Idempotency-Key` obbligatoria. Corpo
 `{"nota": "…"}` (facoltativa). Risposta `{"blocco_id": n, "liberato": true}`.
-Un blocco inesistente o già liberato risponde col codice del DB.
+Un blocco inesistente (`E_MAG_BLOCCO_NON_TROVATO`) o non più aperto
+(`E_MAG_BLOCCO_GIA_CHIUSO`) risponde col codice del DB. Un blocco si chiude in due
+modi: lo libera una persona, da qui, o lo consuma l'uscita della merce verso il suo
+beneficiario.
 
 ### 19. `GET /api/v1/magazzino/movimenti/`
 
