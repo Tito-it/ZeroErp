@@ -2,7 +2,7 @@
 
 > Aperto il 2026-12-09 (Tid: «sì, apri il brief»). Ultima revisione: 2026-12-09.
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-09
+## ⏭️ Chi riparte — aggiornato al 2026-12-10
 
 **Riparte: la sessione DB, con la costruzione (§6). Q-TR-1 … Q-TR-4 decise da Tid il 2026-12-09, tutte come
 proposto (§5).** ⚠️ Fino al 2026-12-09 qui c'era «Riparte: Tid, con le decisioni Q-TR-1 … Q-TR-4 (§5) e il via al
