@@ -2751,6 +2751,27 @@ Stessa forma di `pgtap-baseline.sh`: non-verde **noto** → silenzio, **nuovo** 
   sul freno e gli smoke piu' lenti. Un giro che nessuno ha tempo di lanciare non
   protegge niente: i rimedi alla lentezza si scelgono su questi numeri.
 
+#### Misurare una query come la esegue l'app
+
+Una lista o una vista lenta si misura col ruolo `zeroerp_app` e il contesto di un operatore
+vero: da owner la RLS non si applica e il piano è un altro
+([linee-guida-sql](../linee-guida-sql.md) §13.1). Lo fa `scripts/misura_query_come_app.py`:
+
+```bash
+cd backend
+MISURA_OPERATORE=<username>:<auth_user_id>:<identita_id> \
+MISURA_QUERY="select * from vendite.vw_dash_competenza_gruppi where competenza_mese = '2026-11-01'" \
+./manage-env.sh shell < ../scripts/misura_query_come_app.py
+```
+
+* Stampa il piano dell'ultimo giro (`EXPLAIN (ANALYZE, BUFFERS)`) e la mediana dei tempi. La
+  prima esecuzione scalda la cache e non conta; `MISURA_GIRI` dice quante se ne leggono (5).
+* Il contesto lo apre `set_jwt_gucs`, lo stesso di ogni richiesta (§«Propagazione identita'
+  al DB (GUC)»). La transazione è `READ ONLY` e si annulla: una query che scrive fallisce.
+* Si ferma se la veste non è utilizzabile o se il ruolo salta la RLS.
+* Si prova con **più operatori**: il perimetro cambia il piano, non solo il numero di righe.
+* ⚠️ I tempi sono fatti datati: nel documento vanno con la data e il database su cui sono presi.
+
 ---
 
 ## Checklist nuovo endpoint
