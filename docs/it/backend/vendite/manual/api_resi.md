@@ -109,7 +109,10 @@ export via `ListaExportService`, scope emittente RLS + filtro applicativo).
   - Corpo create: `ddt_riga_id` (**obbligatorio**, riga del DDT sorgente del
     reso), `tipo_reso_id` (**obbligatorio**: a credito / per ri-consegna),
     `qta_operativa` (**obbligatoria**; la base la calcola il trigger), `motivo`,
-    `meta`. Corpo PATCH: `tipo_reso_id`, `qta_operativa`, `motivo`, `meta`.
+    `meta`. Corpo PATCH: `descrizione` (dal 2026-12-10), `tipo_reso_id`,
+    `qta_operativa`, `motivo`, `meta`. La descrizione nasce dalla riga di bolla:
+    in creazione non si manda; regole in
+    [api_righe_documento.md](api_righe_documento.md) §«La descrizione di una riga».
     Chiave fuori contratto (anche `quantita`) → 400 `E_RESO_VALIDAZIONE`
     (2026-10-20: prima scartata). DELETE è hard delete.
   - Risposte: PATCH `{reso_id, riga_id, updated}`, DELETE `{reso_id, riga_id, deleted}`.

@@ -1,6 +1,6 @@
 # Guida — Gestione DDT di vendita
 
-> **Ultimo aggiornamento**: 9 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, operatori commerciali/logistici,
 > sviluppatori backend/frontend, DBA.
@@ -606,9 +606,9 @@ Come funziona, dal punto di vista del DDT:
   è rifiutato dal database (`E_RESO_SORGENTE_NON_DDT`);
 * la riga di reso è la fotografia della riga di bolla che torna: articolo, unità di misura,
   descrizione e anche le **note di riga**, col loro «si stampa» (le note di testata della
-  bolla restano sulla bolla). Il reso ha poi le sue note, di testata e di riga, che legge solo
-  l'operatore: dal drawer del reso **Gestisci note**, e sotto ogni riga le sue, con **Note della
-  riga** nel menu ([Le righe del documento](/guide/righe-del-documento), §5);
+  bolla restano sulla bolla). Finché il reso è in bozza la descrizione si può
+  correggere. Il reso ha poi le sue note, di testata e di riga, che legge solo l'operatore: dal
+  drawer del reso **Gestisci note**, e sotto ogni riga le sue, con **Note della riga** nel menu ([Le righe del documento](/guide/righe-del-documento), §5);
 * ogni riga di reso ha un **tipo** (`config.tipi_reso`): **a credito**
   (`RESO_A_CREDITO`) o **per ri-consegna** (`RESO_PER_RICONSEGNA`, flag
   `riapre_residuo`);

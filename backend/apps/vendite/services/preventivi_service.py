@@ -33,6 +33,7 @@ from apps.core.services.documento_modello import (
 )
 from apps.core.services.error_manager import ErrorManager
 from apps.vendite.services._cliente_coppia_documento import rifiuta_colonne_ferme, risolvi_cliente_coppia
+from apps.vendite.services._riga_descrizione import descrizione_riga_nuova, normalizza_descrizione_riga
 from apps.vendite.services._righe_bozza_guard import Verbo, richiedi_righe_in_bozza
 from apps.vendite.services._date_consegna_righe import aggiorna_date_consegna_righe
 from apps.vendite.services._annullo_con_legami import (
@@ -999,6 +1000,7 @@ def gestisci_riga(
     # Validazione vincoli economici (prezzo >= 0, quantita > 0) prima del
     # resolver: anticipa i CHECK DB con messaggio parlante.
     _validate_riga_economic(payload, function_name=f"{_FN}.gestisci_riga")
+    descrizione = descrizione_riga_nuova(_V, payload, function_name=f"{_FN}.gestisci_riga")
     # La FORMA della data di consegna si controlla QUI, con le altre
     # validazioni di payload, e non al momento dell'INSERT: fra i due punti
     # stanno il resolver del prezzo, il gate L2 e la richiesta L3, che crea
@@ -1110,7 +1112,7 @@ def gestisci_riga(
     result = repo.create_riga(
         preventivo_id=preventivo_id,
         articolo_id=articolo_id,
-        descrizione=payload.get("descrizione"),
+        descrizione=descrizione,
         quantita=None,
         qta_operativa=payload.get("qta_operativa"),
         uom_operativa_id=uom_id,
@@ -1279,6 +1281,7 @@ def aggiorna_riga(
     for key in UPDATE_KEYS_RIGA:
         if key in payload:
             update_fields[key] = payload[key]
+    normalizza_descrizione_riga(_V, update_fields, function_name=f"{_FN}.aggiorna_riga")
     # La data di consegna richiesta: presente nel payload -> si scrive (anche
     # `null`, che azzera); assente -> non si tocca.
     if _CHIAVE_DATA_CONSEGNA in payload:

@@ -1,6 +1,6 @@
 # Guida — Le righe del documento di vendita
 
-> **Ultimo aggiornamento**: 9 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > **Destinatari**: chi lavora sulle righe di un documento di vendita — analisti funzionali,
 > sviluppatori database, backend e frontend. Prima di cambiare come una riga prende il suo posto,
@@ -127,7 +127,12 @@ rigenerazione del lotto. La posizione scelta dall'operatore vale sui documenti c
 
 Ogni riga ha una **descrizione** di 200 caratteri al massimo, sempre presente. Se chi scrive la riga
 non la dà, la riga prende quella dell'articolo; poi si può cambiare finché la riga è modificabile,
-anche più lunga di quella dell'articolo: è il motivo per cui si cambia.
+anche più lunga di quella dell'articolo: è il motivo per cui si cambia. In modifica non si può
+lasciare vuota: il ripiego sull'articolo vale solo quando la riga nasce.
+
+Si cambia dal form della riga su preventivo, ordine, DDT e reso. La riga del **reso** la riceve dalla
+riga di bolla, e poi si corregge come sugli altri documenti. Sulla **fattura** non si scrive a mano:
+la porta la generazione (§5).
 
 La descrizione **viaggia con la riga**: il documento successivo la riceve com'è, non la rilegge
 dall'articolo. Così arriva fino all'attività di commessa e all'attività fatturabile, da cui nasce la
@@ -262,7 +267,8 @@ modello di stampa. Come una nota in Markdown e lo stile arrivano sulla carta è 
   ([vendite.fn_documento_riga_sposta](/dbzero/vendite/funzioni/fn_documento_riga_sposta), con
   `E_RIGA_POSIZIONE_FUORI_DOCUMENTO`) è in ritiro dal 2026-12-09: le frecce usano il verbo dello
   scambio, e il backend non lo chiama più.
-* La descrizione si può lasciare vuota alla creazione: la riempie il database.
+* La descrizione si può lasciare vuota alla creazione: la riempie il database. In modifica, vuota o
+  nulla è un errore di validazione sul campo, come una più lunga di 200 caratteri.
 * Le note di riga dei documenti generati non si copiano dal backend: le copia il passaggio che
   genera il documento, e sulla fattura il database.
 * La pagina delle righe (`righe/lista/`) di preventivo, ordine, DDT, reso e fattura porta su ogni

@@ -875,7 +875,7 @@ class ApiResoRigaDetail(DomainAPIView):
         request=_RESO_RIGA_UPDATE_REQUEST,
         responses={200: _RESO_RESPONSE},
     )
-    # Scopo: Aggiorna una riga del reso (solo DRAFT; qta/tipo/motivo/meta).
+    # Scopo: Aggiorna una riga del reso (solo DRAFT; descrizione, qta, tipo, motivo, meta).
     def patch(self, request: Request, reso_id: int, riga_id: int) -> JsonResponse:
         return success_response(
             resi_service.aggiorna_riga(
