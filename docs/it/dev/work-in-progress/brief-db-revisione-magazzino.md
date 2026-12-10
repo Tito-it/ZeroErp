@@ -3,16 +3,14 @@
 ## ⏭️ Chi riparte — aggiornato al 2026-12-10
 
 **Riparte: Tid**, con il via e il range del giro 4: Q19 … Q24 sono decise il 2026-12-10, come raccomandato (§15.3), e
-lo sviluppo **non è iniziato**, per scelta di Tid. **In parallelo il team BE/FE**,
-con la richiesta del §14.5: la doc è rigenerata e il cancello `check-i18n-keys` è **rosso** per le sei voci che
-mancano nei locales.
+lo sviluppo **non è iniziato**, per scelta di Tid. Il **team BE/FE** ha chiuso
+le richieste dei giri 1+2 e 3 il 2026-12-10 (§13.8, §14.5): riparte dopo il giro 4.
 Il **giro 3** (l'inventario) è chiuso lato DB: gli otto changeSet `20261209-37 … -44` e le quattro righe dei CSV sono
 applicati su dbdev e sullo scratch dal 2026-12-10, la verifica è fatta, la doc è rigenerata, i test sono verdi
 (§14.4). Q17 (a) e Q18 (a) sono decise il 2026-12-10.
 Il giro 1+2 è chiuso: i ventidue changeSet
 `20261209-13 … -34` sono applicati su dbdev e sullo scratch dal 2026-12-10, la doc è rigenerata, la concorrenza con
-due sessioni è provata, le pagine `manual/` e la nota di dominio sono aggiornate (§13.9 … §13.11). Il team BE/FE ha
-la richiesta del §13.8. Le decisioni Q10 … Q14 dell'analisi critica (§12) sono prese da Tid il 2026-12-06,
+due sessioni è provata, le pagine `manual/` e la nota di dominio sono aggiornate (§13.9 … §13.11). Le decisioni Q10 … Q14 dell'analisi critica (§12) sono prese da Tid il 2026-12-06,
 come raccomandato; indicazione di Tid: nello sviluppo si sceglie la soluzione migliore, senza riguardo per i
 dati (nessuna produzione).
 Tid ha deciso il 2026-12-06 Q1 … Q9 e l'ordine dei giri del §9; l'analisi critica (2026-12-06) ne
@@ -40,9 +38,7 @@ riapre due, Q3 e Q9 (§12). Il giro 0 (la documentazione) è fatto, la doc rigen
 | 4-quaterdecies | ✅ sessione DB | Giro 3: changeSet, CSV, pgTAP, pagine, la concorrenza (2026-12-10) | §14.4 | 4-terdecies |
 | 4-quaterdecies-bis | ✅ sessione DB | `/verifica-db` sul giro 3 (2026-12-10) | §14.4 | 4-quaterdecies |
 | 4-quindecies | ✅ Tid | Giro 3: apply su dbdev e scratch, doc rigenerata, test verdi (2026-12-10) | §14.4 | 4-quaterdecies |
-| 4-sexdecies | **team BE/FE** ⏭️ | Giro 3: ✅ le sei voci i18n (2026-12-10); restano il default della data, lo smoke, i lettori | §14.5 | 4-quaterdecies |
-| 5 | Tid, sessione DB | I giri 4 e 5; per ognuno il via e il range da Tid | §9, §12 | 4-quindecies |
-| 4-sexdecies | **team BE/FE** ⏭️ | Giro 3: le sei voci i18n, il default della data, i lettori | §14.5 | 4-quaterdecies |
+| 4-sexdecies | ✅ team BE/FE | Le richieste dei giri 1+2 e 3, coi censimenti dei lettori (2026-12-10) | §13.8, §14.5 | 4-quaterdecies |
 | 4-septdecies | ✅ sessione DB | Analisi critica prima del giro 4 (2026-12-10) | §15 | 4-quindecies |
 | 4-octodecies | ✅ Tid | Q19 … Q24, come raccomandato (2026-12-10) | §15.3 | 4-septdecies |
 | 4-novodecies | **Tid** ⏭️ | Il via e il range del giro 4 | §15.4 | 4-octodecies |
@@ -52,7 +48,8 @@ riapre due, Q3 e Q9 (§12). Il giro 0 (la documentazione) è fatto, la doc rigen
 | 8 | team BE/FE | Le ricadute dei giri di codice | §10 | 5 |
 
 **Decisioni aperte di Tid:** nessuna; manca il via al giro 4.
-**Da committare:** questo brief (il §15); il giro 1+2 e il giro 3 sono committati il 2026-12-10.
+**Da committare:** i testi BE/FE del 2026-12-10 sul blocco consumato e su «A sistema a quella data», con questo brief;
+il resto è committato.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-05. **A chi:** Tid e team DB.
 > **Origine:** richiesta di Tid, 2026-12-05: una revisione dello schema `magazzino` sullo stile di
@@ -117,9 +114,7 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettagli
   * [x] Giro 3: changeSet, CSV, pgTAP, pagine, la concorrenza con due sessioni (2026-12-10, §14.4)
   * [x] Giro 3: `/verifica-db` in una sessione nuova (2026-12-10, §14.4)
   * [x] Giro 3: apply su dbdev e scratch, doc rigenerata, test verdi (Tid, 2026-12-10)
-  * [x] Giro 3: le sei voci i18n (2026-12-10, §14.5)
- 
-  * [ ] Giro 3: le sei voci i18n e le altre modifiche del team BE/FE (§14.5)
+  * [x] Giri 1+2 e 3: le voci i18n, i censimenti e le altre modifiche del team BE/FE (2026-12-10, §13.8, §14.5)
   * [x] Giro 4: l'analisi critica (2026-12-10, §15)
   * [x] Giro 4: Q19 … Q24 (Tid, 2026-12-10: come raccomandato)
   * [ ] Giro 4: il via e il range (Tid)
@@ -726,16 +721,20 @@ per tutti senza che nessuno l'abbia deciso, che è ciò che M-3 voleva impedire.
 
 * **Censite i lettori di `magazzino.movimenti.costo_unitario` che contano su «valore = quantità × costo»**: il
   valore è la colonna `valore`.
+  ✅ **Censiti il 2026-12-10**: nessuno. Il registro dei movimenti mostra il solo costo unitario, e nessuno moltiplica.
 * **Censite i lettori dei blocchi che contano su «chiuso = liberato da una persona»**: un blocco può essere chiuso
   da un'uscita (`consumato_da_movimento_id`, `consumo_qta`), e il residuo è un blocco nuovo.
+  ✅ **Censiti il 2026-12-10**: nessuna logica ci conta (l'elenco legge solo i blocchi aperti). Erano superati i testi:
+  l'aiuto della finestra, il ripiego di `E_MAG_BLOCCO_GIA_CHIUSO`, tre commenti, il manuale API §18-ter. Corretti.
 * **Censite i chiamanti di `script.fn_check_disponibilita_uscita`** e chi legge `dettaglio.grana`: valore nuovo
   `UBICAZIONE`, campo nuovo `ubicazione_id`. Una ricerca per nome in `backend/` e `frontend/` (2026-12-10) trova solo
   commenti.
+  ✅ **Riverificato il 2026-12-10**: nessun lettore.
 * `magazzino_repository.py:649` passa a `fn_apri_blocco` otto argomenti: lotto, seriale e ubicazione vanno tolti
   dalla chiamata e dal form; fino ad allora, se valorizzati, il verbo risponde `E_MAG_BLOCCO_SOLO_ARTICOLO`.
   ✅ **Fatto il 2026-12-10**: il BE passa cinque argomenti, il corpo con una delle tre chiavi è un 400, il form non le
   chiede più. ⇒ Al team DB: i tre parametri si possono togliere dalla firma (§13, riga di `fn_apri_blocco`).
-* Rigenerare `error_policies_generated.py`.
+* Rigenerare `error_policies_generated.py`. ✅ **Fatto** (verificato il 2026-12-10: i codici `E_MAG_*` ci sono tutti).
 
 ### 13.9 Che cosa è scritto, come è provato, che cosa resta — 2026-12-10
 
@@ -973,6 +972,7 @@ ogni riga è una posizione diversa. Dopo le correzioni il lotto è stato riesegu
 
 * Rigenerare `error_policies_generated.py`: due codici nuovi, `E_MAG_REGISTRO_CHIUSO` e
   `E_MAG_INVENTARIO_GIORNO_APERTO`, tutti e due `CONFLITTO_STATO`.
+  ✅ **Fatto** (verificato il 2026-12-10).
 * `frontend/src/magazzino/components/ApriDocumentoInternoDialog.vue`: la data nasce **oggi** per tutte le famiglie. Un
   inventario di oggi si registra da domani: valutate la data di ieri per l'inventario, o dirlo in `data_aiuto`.
   ✅ **Deciso da Tid e fatto il 2026-12-10**: la data resta oggi, e lo dice l'aiuto sotto il campo, ora diverso per famiglia
@@ -987,9 +987,13 @@ ogni riga è una posizione diversa. Dopo le correzioni il lotto è stato riesegu
 
 * chi altro crea e registra inventari senza passare la data. `test_ddt_cambia_stato_db.py` usa il builder pgTAP, che ora
   nasce a ieri, e dalla lettura non va toccato;
+  ✅ **Censiti il 2026-12-10**: oltre allo smoke e a `test_documento_interno_db`, già corretti, nessun altro;
 * chi mostra o usa `qta_sistema` come «giacenza di adesso»: è la giacenza **alla chiusura del giorno
   dell'inventario**, nel piano e sulla riga registrata. La colonna «A sistema» si può chiamare «A sistema a quella
   data».
+  ✅ **Fatto il 2026-12-10**: la colonna si chiama così nei due locales, sulle righe e nel piano. ⇒ Al team DB: in
+  `lista_colonna.csv` la descrizione della colonna 800 dice ancora «al momento del posting», e le etichette di 800 e
+  813 dicono «A sistema».
 
 **Non cambia:** nessuna firma, nessun campo tolto o rinominato nelle risposte.
 

@@ -870,7 +870,10 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
         "dei movimenti e registrare prima il movimento mancante."
     ),
     "E_MAGAZZINO_VALIDATION": "Richiesta di magazzino non valida.",
-    "E_MAG_BLOCCO_GIA_CHIUSO": "Il blocco e' gia' stato liberato.",
+    "E_MAG_BLOCCO_GIA_CHIUSO": (
+        "Il blocco non e' piu' aperto: e' gia' stato liberato, oppure "
+        "consumato da un'uscita."
+    ),
     "E_MAG_BLOCCO_NON_TROVATO": "Blocco non trovato.",
     "E_MAG_BLOCCO_SOLO_ARTICOLO": (
         "Un blocco riserva una quantita' dell'articolo: lotto, seriale e "
