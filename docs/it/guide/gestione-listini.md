@@ -1,6 +1,6 @@
 # Guida — Gestione Listini e Pricing
 
-> **Ultimo aggiornamento**: 9 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend/frontend, DBA
 >
@@ -367,8 +367,9 @@ esposizione in fattura, genera 1 riga `commesse_attivita` con `articolo_id = com
 `quantita = quantita_componente × quantita_padre`, `prezzo_unitario =
 quello fissato sul componente preventivo`. La riga cita come provenienza la riga del kit, ma
 non è quella riga (l'articolo è diverso): prende il **nome del suo articolo**, non la
-descrizione della riga del kit, e non ne eredita le note di riga. Il nome del kit la fattura
-lo porta nella riga di testa del kit ([Commesse](/guide/gestione-commesse)).
+descrizione della riga del kit, e non ne eredita le note di riga. Il nome e le note della riga
+del kit vanno sulla testa del kit in fattura: il pezzo li porta fin lì
+([Le righe del documento](/guide/righe-del-documento), §4 e §5).
 
 **Cascade quantita padre**: se l'operatore cambia la `quantita` della
 riga padre, un trigger DB propaga il ricalcolo della `quantita` di

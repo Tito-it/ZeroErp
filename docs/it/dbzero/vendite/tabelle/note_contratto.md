@@ -26,6 +26,7 @@
 | id_stile | bigint | NO |  |
 | id_lingua | bigint | YES |  |
 | tx_id | uuid | YES |  |
+| target_kit_key | text | YES |  |
 
 ## 🔒 Vincoli
 | Tipo | Nome | Colonne |
@@ -33,6 +34,7 @@
 | CHECK | chk_contnote_anchor |  |
 | CHECK | chk_contnote_testo_non_vuoto |  |
 | CHECK | chk_note_anchor_tipo |  |
+| CHECK | chk_note_kit_key |  |
 | CHECK | chk_note_posizione |  |
 | CHECK | chk_note_seq_pos |  |
 | CHECK | chk_note_testo_non_vuoto |  |

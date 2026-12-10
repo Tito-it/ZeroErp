@@ -36,7 +36,8 @@ SELECT n.id AS nota_id,
     l.codice_iso AS lingua_codice_iso,
     l.descrizione AS lingua_descrizione,
     l.descrizione_locale AS lingua_descrizione_locale,
-    ns.codice_interno AS stile_codice_interno
+    ns.codice_interno AS stile_codice_interno,
+    NULL::text AS nota_target_kit_key
    FROM ((magazzino.note n
      LEFT JOIN config.note_stili ns ON ((ns.id = n.id_stile)))
      LEFT JOIN config.lingue l ON ((l.id = n.id_lingua)));

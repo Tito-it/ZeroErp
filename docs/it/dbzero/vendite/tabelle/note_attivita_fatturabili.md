@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Partizione note per vendite.attivita_fatturabili. Solo ancoraggio RIGA (target_riga_id obbligatoria).
+> Partizione note per vendite.attivita_fatturabili. Due ancore: RIGA, le note della riga di documento che l'attività è (target_riga_id obbligatoria); KIT, le note della riga del kit di cui l'attività è un pezzo (target_riga_id vuota), che in fattura vanno sulla testa del kit.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |
@@ -26,11 +26,13 @@
 | id_stile | bigint | NO |  |
 | id_lingua | bigint | YES |  |
 | tx_id | uuid | YES |  |
+| target_kit_key | text | YES |  |
 
 ## 🔒 Vincoli
 | Tipo | Nome | Colonne |
 |------|------|---------|
 | CHECK | chk_note_anchor_tipo |  |
+| CHECK | chk_note_kit_key |  |
 | CHECK | chk_note_posizione |  |
 | CHECK | chk_note_seq_pos |  |
 | CHECK | chk_note_testo_non_vuoto |  |

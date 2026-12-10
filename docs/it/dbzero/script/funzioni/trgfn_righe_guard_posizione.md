@@ -76,7 +76,7 @@ END
 $function$
 
 COMMENT ON FUNCTION script.trgfn_righe_guard_posizione()
-IS 'Guard BEFORE UPDATE OF riga_nr (fase a05) sulle righe dei documenti di vendita che hanno la posizione: riga_nr, la posizione della riga nel documento, si cambia solo dal database, cioè dallo spostamento (vendite.fn_documento_riga_sposta) e dalla rinumerazione dopo una cancellazione (script.trgfn_righe_rinumera_dopo_cancellazione), che passano da script.fn_righe_posizioni_applica. La porta: la GUC zeroerp.righe_posizione uguale a ''<oid tabella>:<id testata>'' e chi scrive è il proprietario della tabella. Un UPDATE che riscrive lo stesso numero passa. Argomento: la colonna FK della riga verso la testata. Solleva E_RIGA_POSIZIONE_SOLO_DAL_DATABASE (TECNICO), ed E_TRIGGER_ARGOMENTI_INVALIDI se il montaggio è sbagliato.';
+IS 'Guard BEFORE UPDATE OF riga_nr (fase a05) sulle righe dei documenti di vendita che hanno la posizione: riga_nr, la posizione della riga nel documento, si cambia solo dal database, cioè dallo scambio con la vicina (vendite.fn_documento_riga_scambia) e dalla rinumerazione dopo una cancellazione (script.trgfn_righe_rinumera_dopo_cancellazione), che passano da script.fn_righe_posizioni_applica. La porta: la GUC zeroerp.righe_posizione uguale a ''<oid tabella>:<id testata>'' e chi scrive è il proprietario della tabella. Un UPDATE che riscrive lo stesso numero passa. Argomento: la colonna FK della riga verso la testata. Solleva E_RIGA_POSIZIONE_SOLO_DAL_DATABASE (TECNICO), ed E_TRIGGER_ARGOMENTI_INVALIDI se il montaggio è sbagliato.';
 ```
 
 </div>

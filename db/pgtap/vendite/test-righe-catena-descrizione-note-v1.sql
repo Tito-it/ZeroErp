@@ -11,7 +11,8 @@
 --   Brief: brief-db-righe-documento-posizione-descrizione-note, giro 2, lotto C
 --   (D-RD-3, D-RD-14, D-RD-22, D-RD-23; §11.2 K-5). ChangeSet 20261208-33 … -47.
 --   V-C-1 (Tid, 2026-12-09): il pezzo di un kit non e' la riga del kit
---   (vendite.fn_riga_documento_dell_attivita, 20261208-53 … -56).
+--   (vendite.fn_riga_documento_dell_attivita, 20261208-53 … -56). Il nome e le
+--   note del kit fino alla testa in fattura: vendite/test-righe-catena-kit-v1.
 --
 -- Elenco test (plan 19):
 --   1) ⭐ PRESIDIO: il building block e' SECURITY INVOKER, VOLATILE, e lo
@@ -102,7 +103,7 @@ SELECT is(
                  WHERE c.prosrc LIKE '%script.fn_note_righe_copia(%'
                    AND c.oid <> p.oid)
        FROM pg_catalog.pg_proc p
-      WHERE p.oid = 'script.fn_note_righe_copia(regclass, text, bigint[], text, bigint, bigint[], boolean)'::regprocedure),
+      WHERE p.oid = 'script.fn_note_righe_copia(regclass, text, bigint[], text, bigint, bigint[], boolean, text, text, text)'::regprocedure),
     'false|v|vendite.fn_crea_revisione_offerta,vendite.fn_crea_revisione_preventivo,vendite.fn_emit_attivita_fatturabili_da_commessa,'
     'vendite.fn_genera_ddt_da_ordine,vendite.fn_genera_ddt_riconsegna,vendite.fn_genera_ordine_da_offerta,'
     'vendite.fn_push_preventivo_a_ordine,vendite.trgfn_attivita_fatturabili_note_alla_riga_fattura',

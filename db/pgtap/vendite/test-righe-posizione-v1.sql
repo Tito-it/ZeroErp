@@ -3,15 +3,17 @@
 -- pgTAP test per Zero ERP
 --
 -- Test: la posizione delle righe si cambia solo dal database — il guard della
---   posizione, lo spostamento, la rinumerazione dopo una cancellazione.
+--   posizione, lo scambio con la vicina, la rinumerazione dopo una cancellazione.
 --   script.trgfn_righe_guard_posizione (a05), script.fn_righe_posizioni_applica
 --   (INVOKER), script.trgfn_righe_rinumera_dopo_cancellazione (AFTER DELETE per
---   istruzione), vendite.fn_documento_riga_sposta (il verbo), e riga_nr fra le
+--   istruzione), vendite.fn_documento_riga_scambia (il verbo), e riga_nr fra le
 --   colonne ammesse da script.trgfn_righe_guard_pending.
 --   Brief: brief-db-righe-documento-posizione-descrizione-note, giro 2
---   (D-RD-7, D-RD-18, D-RD-25, D-RD-26; §11.2 K-1). ChangeSet 20261208-19 … -23.
+--   (D-RD-7, D-RD-18, D-RD-25, D-RD-26; §11.2 K-1). ChangeSet 20261208-19 … -22,
+--   20261208-75 (lo scambio). Il verbo per intero, coi suoi rifiuti e le altre
+--   tabelle, sta in vendite/test-righe-scambio-vicina-v1.
 --
--- Elenco test (plan 24):
+-- Elenco test (plan 12):
 --   1) ⭐ PRESIDIO: il guard e' montato sulle cinque righe con la posizione,
 --      BEFORE UPDATE OF riga_nr FOR EACH ROW, fase a05, con la FK verso la testata
 --   2) ⭐ PRESIDIO: la rinumerazione e' montata sulle stesse cinque, AFTER DELETE
@@ -23,27 +25,14 @@
 --      E_RIGA_POSIZIONE_SOLO_DAL_DATABASE
 --   6) un UPDATE che riscrive lo stesso numero passa
 --   7) ⭐ il building block chiamato dall'app lo ferma il guard
---   8) sposta in su: la 5 va a 2, le righe 2 … 4 scalano di uno
---   9) sposta in giu': la 2 va a 4, le righe 3 e 4 risalgono di uno
---  10) il verbo restituisce la posizione finale
---  11) posizione oltre l'ultima riga: E_RIGA_POSIZIONE_FUORI_DOCUMENTO
---  12) posizione 0: E_RIGA_POSIZIONE_FUORI_DOCUMENTO
---  13) ⭐ D-RD-25: una riga col prezzo in attesa di approvazione si sposta
---      quando un'altra le passa sopra
---  14) ...e la sua descrizione resta chiusa: E_RIGA_PREZZO_PENDENTE
---  15) ⭐ D-RD-18: tolta una riga, le successive scalano di uno
---  16) due righe tolte in un DELETE solo: chi resta scala di quante lo
+--   8) il verbo dello scambio passa dalla porta: due righe si scambiano il
+--      numero, le altre restano
+--   9) ⭐ D-RD-25: una riga col prezzo in attesa di approvazione cambia
+--      posizione quando un'altra le passa sotto
+--  10) ...e la sua descrizione resta chiusa: E_RIGA_PREZZO_PENDENTE
+--  11) ⭐ D-RD-18: tolta una riga, le successive scalano di uno
+--  12) due righe tolte in un DELETE solo: chi resta scala di quante lo
 --      precedevano
---  17) lo spostamento su un ordine in bozza (un'altra tabella dell'elenco)
---  18) ⭐ D-RD-7: su un ordine confermato lo ferma il lucchetto fuori bozza,
---      E_RIGA_DOC_NON_BOZZA
---  19) la fattura non e' nell'elenco (D-RD-12): E_VALIDAZIONE
---  20) un documento sconosciuto: E_VALIDAZIONE
---  21) riga inesistente: E_PREVENTIVO_RIGA_NON_TROVATA
---  22) oggetto preventivo a LETTURA: E_PERMESSO_NEGATO
---  23) ⭐ la riga di un'altra azienda: E_PREVENTIVO_RIGA_NON_TROVATA (il
---      verbo gira fuori dalla row security, il perimetro lo applica lui)
---  24) nessuna posizione e' cambiata dai rifiuti 19 … 23
 --
 -- ⚠️ Non provato qui: i buchi che un documento scritto prima del giro 1 puo'
 --   avere (D-RD-26: restano). Il database non sa piu' crearne uno (coda
@@ -58,9 +47,8 @@
 --   lucchetto della testata li mette in fila). pgTAP ha una sessione.
 --
 -- ⛔ LA FIXTURE SI COSTRUISCE: il preventivo da dbops.fn_pgtap_crea_preventivo,
---   gli ordini da dbops.fn_pgtap_crea_ordine_con_righe, l'articolo da
---   dbops.fn_pgtap_crea_articolo, la seconda azienda da
---   dbops.fn_pgtap_crea_emittente_operatore. Si legge solo il seed delle aliquote.
+--   l'articolo da dbops.fn_pgtap_crea_articolo. Si legge solo il seed delle
+--   aliquote.
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -71,12 +59,11 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 -- ⚠️ Vincoli DIFFERITI: senza questa riga il test smetterebbe di verificarli.
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(24);
+SELECT plan(12);
 
--- Il livello TUTTO su preventivo e ordine lo da' il test: il verbo lo chiede, e
+-- Il livello TUTTO sul preventivo lo da' il test: il verbo lo chiede, e
 -- l'operatore del contesto non lo ha per forza. Prima l'area vendite, che fa da
--- tetto all'override dell'oggetto. Serve anche all'operatore dell'altra azienda
--- del 23, che deve arrivare alla lettura della riga.
+-- tetto all'override dell'oggetto.
 CREATE OR REPLACE FUNCTION pg_temp.dai_tutto(p_utente integer)
 RETURNS void LANGUAGE sql AS $f$
     SELECT dbops.fn_pgtap_scrivi_override(
@@ -87,9 +74,8 @@ RETURNS void LANGUAGE sql AS $f$
      WHERE a.schema_db = 'vendite';
     SELECT dbops.fn_pgtap_scrivi_override(
                'config.user_override_oggetti', p_utente,
-               jsonb_build_object('app_label', 'vendite', 'model_name', o.oggetto),
-               '{"livello": "TUTTO", "motivo": "pgTAP righe posizione"}'::jsonb)
-      FROM (VALUES ('preventivo'), ('ordine')) AS o(oggetto);
+               '{"app_label": "vendite", "model_name": "preventivo"}'::jsonb,
+               '{"livello": "TUTTO", "motivo": "pgTAP righe posizione"}'::jsonb);
 $f$;
 
 SELECT pg_temp.dai_tutto(NULLIF(current_setting('app.current_user_id', true), '')::integer);
@@ -144,12 +130,12 @@ SELECT is(
                        ' ' ORDER BY n.nspname, p.proname)
        FROM pg_catalog.pg_proc p
        JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
-      WHERE p.oid IN ('vendite.fn_documento_riga_sposta'::regproc,
+      WHERE p.oid IN ('vendite.fn_documento_riga_scambia'::regproc,
                       'script.trgfn_righe_rinumera_dopo_cancellazione'::regproc,
                       'script.fn_righe_posizioni_applica'::regproc)),
     'script.fn_righe_posizioni_applica:INVOKER:false '
     'script.trgfn_righe_rinumera_dopo_cancellazione:DEFINER:true '
-    'vendite.fn_documento_riga_sposta:DEFINER:true',
+    'vendite.fn_documento_riga_scambia:DEFINER:true',
     '3) verbo e rinumerazione DEFINER col search_path fissato, il building block INVOKER');
 
 -- ============================================================
@@ -230,168 +216,37 @@ SELECT is(
     '7) il building block chiamato dall''app: lo ferma il guard (non e'' il proprietario)');
 
 -- ============================================================
--- 8-12) Lo spostamento
+-- 8-10) Lo scambio, e la riga in attesa di approvazione (D-RD-25)
 -- ============================================================
-SELECT vendite.fn_documento_riga_sposta('PREVENTIVO', pg_temp.id_di('R5'), 2);
-
-SELECT is(pg_temp.posizioni(), 'R1=1,R5=2,R2=3,R3=4,R4=5',
-    '8) sposta in su: la 5 va a 2, le righe 2 … 4 scalano di uno');
-
-CREATE TEMP TABLE _esito AS
-SELECT vendite.fn_documento_riga_sposta('PREVENTIVO', pg_temp.id_di('R5'), 4) AS posizione;
+SELECT vendite.fn_documento_riga_scambia('PREVENTIVO', pg_temp.id_di('R5'), 'SU');
 
 SELECT is(pg_temp.posizioni(), 'R1=1,R2=2,R3=3,R5=4,R4=5',
-    '9) sposta in giu'': la 2 va a 4, le righe 3 e 4 risalgono di uno');
+    '8) il verbo passa dalla porta: la 5 e la 4 si scambiano il numero, le altre restano');
 
-SELECT is((SELECT posizione FROM _esito), 4,
-    '10) il verbo restituisce la posizione finale');
+-- La R3 ha il prezzo in attesa di approvazione: il suo riga_nr cambia lo stesso.
+SELECT vendite.fn_documento_riga_scambia('PREVENTIVO', pg_temp.id_di('R2'), 'GIU');
 
-SELECT is(
-    dbops.fn_pgtap_codice_errore(format(
-        'SELECT vendite.fn_documento_riga_sposta(%L, %s, 6)', 'PREVENTIVO', pg_temp.id_di('R1'))),
-    'E_RIGA_POSIZIONE_FUORI_DOCUMENTO',
-    '11) posizione oltre l''ultima riga: E_RIGA_POSIZIONE_FUORI_DOCUMENTO');
-
-SELECT is(
-    dbops.fn_pgtap_codice_errore(format(
-        'SELECT vendite.fn_documento_riga_sposta(%L, %s, 0)', 'PREVENTIVO', pg_temp.id_di('R1'))),
-    'E_RIGA_POSIZIONE_FUORI_DOCUMENTO',
-    '12) posizione 0: E_RIGA_POSIZIONE_FUORI_DOCUMENTO');
-
--- ============================================================
--- 13-14) La riga in attesa di approvazione (D-RD-25)
--- ============================================================
-SELECT lives_ok(
-    format('SELECT vendite.fn_documento_riga_sposta(%L, %s, 5)', 'PREVENTIVO', pg_temp.id_di('R1')),
-    '13) D-RD-25: la riga in attesa (R3) scala quando la R1 le passa sopra');
+SELECT is(pg_temp.posizioni(), 'R1=1,R3=2,R2=3,R5=4,R4=5',
+    '9) D-RD-25: la riga in attesa (R3) cambia posizione quando la R2 le passa sotto');
 
 SELECT is(
     dbops.fn_pgtap_codice_errore(format(
         'UPDATE vendite.preventivi_righe SET descrizione = %L WHERE id = %s', 'R3 cambiata', pg_temp.id_di('R3'))),
     'E_RIGA_PREZZO_PENDENTE',
-    '14) ...e la sua descrizione resta chiusa: E_RIGA_PREZZO_PENDENTE');
+    '10) ...e la sua descrizione resta chiusa: E_RIGA_PREZZO_PENDENTE');
 
 -- ============================================================
--- 15-16) La rinumerazione dopo una cancellazione (D-RD-18)
+-- 11-12) La rinumerazione dopo una cancellazione (D-RD-18)
 -- ============================================================
--- Dopo il 13: R2=1, R3=2, R5=3, R4=4, R1=5.
-DELETE FROM vendite.preventivi_righe WHERE id = pg_temp.id_di('R5');
+DELETE FROM vendite.preventivi_righe WHERE id = pg_temp.id_di('R2');
 
-SELECT is(pg_temp.posizioni(), 'R2=1,R3=2,R4=3,R1=4',
-    '15) D-RD-18: tolta la riga 3, le successive scalano di uno');
+SELECT is(pg_temp.posizioni(), 'R1=1,R3=2,R5=3,R4=4',
+    '11) D-RD-18: tolta la riga 3, le successive scalano di uno');
 
-DELETE FROM vendite.preventivi_righe WHERE id IN (pg_temp.id_di('R2'), pg_temp.id_di('R4'));
+DELETE FROM vendite.preventivi_righe WHERE id IN (pg_temp.id_di('R1'), pg_temp.id_di('R5'));
 
-SELECT is(pg_temp.posizioni(), 'R3=1,R1=2',
-    '16) tolte la 1 e la 3 in un DELETE solo: la 2 va a 1, la 4 a 2');
-
--- ============================================================
--- 17-18) Un'altra tabella dell'elenco: gli ordini
--- ============================================================
-CREATE TEMP TABLE _ord AS
-SELECT o.ordine_id, o.ordine_riga_id
-  FROM dbops.fn_pgtap_crea_ordine_con_righe('pgTAP righe posizione bozza', 'DRAFT',
-           p_billing_account_id => (SELECT billing_account_id FROM _prev),
-           p_righe => jsonb_build_array(jsonb_build_object('quantita', 1, 'prezzo', 10),
-                                        jsonb_build_object('quantita', 2, 'prezzo', 10),
-                                        jsonb_build_object('quantita', 3, 'prezzo', 10))) o;
-
-SELECT vendite.fn_documento_riga_sposta(
-    'ORDINE_VENDITA',
-    (SELECT r.id FROM vendite.ordini_righe r
-      WHERE r.ordine_id = (SELECT ordine_id FROM _ord) AND r.riga_nr = 3),
-    1);
-
-SELECT is(
-    (SELECT string_agg(r.qta_operativa::integer || '=' || r.riga_nr, ',' ORDER BY r.riga_nr)
-       FROM vendite.ordini_righe r
-      WHERE r.ordine_id = (SELECT ordine_id FROM _ord)),
-    '3=1,1=2,2=3',
-    '17) lo spostamento su un ordine in bozza: la 3 va a 1');
-
-CREATE TEMP TABLE _ord_conf AS
-SELECT o.ordine_id
-  FROM dbops.fn_pgtap_crea_ordine_con_righe('pgTAP righe posizione confermato', 'CONFERMATO',
-           p_billing_account_id => (SELECT billing_account_id FROM _prev),
-           p_righe => jsonb_build_array(jsonb_build_object('quantita', 1, 'prezzo', 10),
-                                        jsonb_build_object('quantita', 2, 'prezzo', 10))) o
- LIMIT 1;
-
-SELECT is(
-    dbops.fn_pgtap_codice_errore(format(
-        'SELECT vendite.fn_documento_riga_sposta(%L, %s, 1)', 'ORDINE_VENDITA',
-        (SELECT r.id FROM vendite.ordini_righe r
-          WHERE r.ordine_id = (SELECT ordine_id FROM _ord_conf) AND r.riga_nr = 2))),
-    'E_RIGA_DOC_NON_BOZZA',
-    '18) D-RD-7: su un ordine confermato lo ferma il lucchetto fuori bozza');
-
--- ============================================================
--- 19-23) I rifiuti del verbo
--- ============================================================
-SELECT is(
-    dbops.fn_pgtap_codice_errore(format(
-        'SELECT vendite.fn_documento_riga_sposta(%L, %s, 1)', 'FATTURA', pg_temp.id_di('R1'))),
-    'E_VALIDAZIONE',
-    '19) la fattura non e'' nell''elenco (D-RD-12): E_VALIDAZIONE');
-
-SELECT is(
-    dbops.fn_pgtap_codice_errore(format(
-        'SELECT vendite.fn_documento_riga_sposta(%L, %s, 1)', 'CONTRATTO', pg_temp.id_di('R1'))),
-    'E_VALIDAZIONE',
-    '20) un documento fuori elenco (il contratto, D-RD-13): E_VALIDAZIONE');
-
-SELECT is(
-    dbops.fn_pgtap_codice_errore(
-        'SELECT vendite.fn_documento_riga_sposta(''PREVENTIVO'', 999999999, 1)'),
-    'E_PREVENTIVO_RIGA_NON_TROVATA',
-    '21) riga inesistente: E_PREVENTIVO_RIGA_NON_TROVATA');
-
-SELECT dbops.fn_pgtap_scrivi_override(
-           'config.user_override_oggetti',
-           NULLIF(current_setting('app.current_user_id', true), '')::integer,
-           '{"app_label": "vendite", "model_name": "preventivo"}'::jsonb,
-           '{"livello": "LETTURA", "motivo": "pgTAP righe posizione: oggetto in sola lettura"}'::jsonb);
-
-SELECT is(
-    dbops.fn_pgtap_codice_errore(format(
-        'SELECT vendite.fn_documento_riga_sposta(%L, %s, 1)', 'PREVENTIVO', pg_temp.id_di('R1'))),
-    'E_PERMESSO_NEGATO',
-    '22) oggetto preventivo a LETTURA: E_PERMESSO_NEGATO');
-
-SELECT dbops.fn_pgtap_scrivi_override(
-           'config.user_override_oggetti',
-           NULLIF(current_setting('app.current_user_id', true), '')::integer,
-           '{"app_label": "vendite", "model_name": "preventivo"}'::jsonb,
-           '{"livello": "TUTTO", "motivo": "pgTAP righe posizione"}'::jsonb);
-
--- La riga, letta prima di cambiare operatore: l'altro non la vede.
-CREATE TEMP TABLE _id_r1 AS
-SELECT pr.id FROM vendite.preventivi_righe pr
- WHERE pr.preventivo_id = (SELECT preventivo_id FROM _prev) AND pr.riga_nr = 2;
-
--- L'operatore di un'altra azienda.
-CREATE TEMP TABLE _op_b AS
-SELECT * FROM dbops.fn_pgtap_crea_emittente_operatore();
-
-SELECT pg_temp.dai_tutto((SELECT auth_user_id FROM _op_b));
-
-DO $ctxb$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
-    (SELECT auth_user_id FROM _op_b)); END $ctxb$;
-
-SET CONSTRAINTS ALL IMMEDIATE;
-
-SELECT is(
-    dbops.fn_pgtap_codice_errore(format(
-        'SELECT vendite.fn_documento_riga_sposta(%L, %s, 1)', 'PREVENTIVO', (SELECT id FROM _id_r1))),
-    'E_PREVENTIVO_RIGA_NON_TROVATA',
-    '23) la riga di un''altra azienda: E_PREVENTIVO_RIGA_NON_TROVATA');
-
-DO $ctxa$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctxa$;
-
-SET CONSTRAINTS ALL IMMEDIATE;
-
-SELECT is(pg_temp.posizioni(), 'R3=1,R1=2',
-    '24) i rifiuti 19 … 23 non hanno cambiato nessuna posizione');
+SELECT is(pg_temp.posizioni(), 'R3=1,R4=2',
+    '12) tolte la 1 e la 3 in un DELETE solo: la 2 va a 1, la 4 a 2');
 
 SELECT * FROM finish();
 ROLLBACK;

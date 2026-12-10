@@ -1,0 +1,124 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vendite.note: l'ancora KIT e la colonna target_kit_key
+#   Brief: brief-db-righe-documento-posizione-descrizione-note (D-KT-2 (a); §15.6).
+#
+# -- PERCHE' -----------------------------------------------------
+#   Un kit in fattura non ha una riga sua: ha i pezzi, e la testa la compone la
+#   rappresentazione da fatture_righe.kit_key. Le note della riga del kit sul
+#   documento non avevano quindi un posto dove arrivare. Con l'ancora KIT la
+#   nota si lega alla testa, per la sua chiave.
+#
+# -- CHE COSA CAMBIA ---------------------------------------------
+#   1. vendite.note.target_kit_key (text, come fatture_righe.kit_key).
+#   2. chk_note_anchor_tipo, sul padre, ammette KIT; chk_note_kit_key: la
+#      chiave sta solo su una nota KIT.
+#   3. chk_fatture_note_anchor e chk_ven_note_att_anchor hanno il ramo KIT.
+#      Le altre partizioni non cambiano: il loro CHECK elenca DOCUMENTO e RIGA, e
+#      continua a rifiutare KIT.
+#   I vincoli si rifanno col nome che hanno. Su un padre partizionato DROP e ADD
+#   valgono per le partizioni.
+#
+# -- CHI SCRIVE (§11.14) -----------------------------------------
+#   Chi scrive oggi scrive DOCUMENTO o RIGA senza chiave, e passa i vincoli
+#   nuovi. Le note KIT le scrivono script.fn_note_righe_copia (20261210-22) e i
+#   suoi due chiamanti (20261210-24, -25).
+# La rollback toglie le note KIT, i rami e la colonna.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/vendite/20261210-20-alter-note-ancora-kit-mctit.yaml
+
+  - changeSet:
+      id: 20261210-20-alter-note-ancora-kit
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.note: ancora KIT e colonna target_kit_key, ammesse sulle note della fattura e dell'attività
+        fatturabile. Brief: brief-db-righe-documento-posizione-descrizione-note, D-KT-2.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE vendite.note ADD COLUMN target_kit_key text;
+              COMMENT ON COLUMN vendite.note.target_kit_key IS
+                'La testa del kit a cui la nota è ancorata (anchor_tipo KIT): il valore di vendite.fatture_righe.kit_key delle righe dei pezzi. Valorizzata sulle note KIT della fattura; vuota su quelle dell''attività fatturabile, che è il pezzo di un solo kit, e su ogni altra nota. Non è una FK: kit_key non è unica sulle righe, e che la chiave sia della fattura lo verifica vendite.trgfn_note_fatture_guard_riga_dalla_generazione.';
+              COMMENT ON COLUMN vendite.note.anchor_tipo IS
+                'A che cosa è ancorata la nota: DOCUMENTO (la testata), RIGA (target_riga_id), KIT (la testa di un kit in fattura, che non ha una riga sua). KIT è ammesso solo sulle note della fattura e dell''attività fatturabile.';
+              COMMENT ON COLUMN vendite.note.posizione IS
+                'Dove sta la nota nel documento. Note di testata (anchor_tipo DOCUMENTO): HEADER in testa, dopo le parti e prima delle righe; SEZIONE nel corpo, dopo le righe e prima dei totali; FOOTER in fondo. Note di riga (RIGA) e della testa di un kit (KIT): BEFORE sopra, AFTER sotto. Dentro la stessa posizione l''ordine è seq. Sulla carta vanno solo le note con in_stampa = true, nell''ordine di vendite.fn_note_da_stampare.';
+
+              ALTER TABLE vendite.note DROP CONSTRAINT chk_note_anchor_tipo;
+              ALTER TABLE vendite.note ADD CONSTRAINT chk_note_anchor_tipo
+                CHECK (anchor_tipo IN ('DOCUMENTO', 'RIGA', 'KIT'));
+              COMMENT ON CONSTRAINT chk_note_anchor_tipo ON vendite.note IS
+                'Valori ammessi per anchor_tipo. Ogni partizione restringe col suo vincolo: KIT solo su note_fatture e note_attivita_fatturabili.';
+
+              ALTER TABLE vendite.note ADD CONSTRAINT chk_note_kit_key
+                CHECK (target_kit_key IS NULL OR anchor_tipo = 'KIT');
+              COMMENT ON CONSTRAINT chk_note_kit_key ON vendite.note IS
+                'La chiave del kit sta solo su una nota ancorata alla testa di un kit (anchor_tipo KIT).';
+
+              ALTER TABLE vendite.note_fatture DROP CONSTRAINT chk_fatture_note_anchor;
+              ALTER TABLE vendite.note_fatture ADD CONSTRAINT chk_fatture_note_anchor
+                CHECK ((anchor_tipo = 'DOCUMENTO' AND target_riga_id IS NULL AND posizione IN ('HEADER', 'FOOTER', 'SEZIONE'))
+                    OR (anchor_tipo = 'RIGA' AND target_riga_id IS NOT NULL AND posizione IN ('BEFORE', 'AFTER'))
+                    OR (anchor_tipo = 'KIT' AND target_riga_id IS NULL AND target_kit_key IS NOT NULL
+                        AND posizione IN ('BEFORE', 'AFTER')));
+              COMMENT ON CONSTRAINT chk_fatture_note_anchor ON vendite.note_fatture IS
+                'Coerenza fra ancora, bersaglio e posizione: DOCUMENTO senza riga, in HEADER, FOOTER o SEZIONE; RIGA con la riga, BEFORE o AFTER; KIT senza riga e con la chiave del kit, BEFORE o AFTER.';
+
+              ALTER TABLE vendite.note_attivita_fatturabili DROP CONSTRAINT chk_ven_note_att_anchor;
+              ALTER TABLE vendite.note_attivita_fatturabili ADD CONSTRAINT chk_ven_note_att_anchor
+                CHECK ((anchor_tipo = 'RIGA' AND target_riga_id IS NOT NULL AND posizione IN ('BEFORE', 'AFTER'))
+                    OR (anchor_tipo = 'KIT' AND target_riga_id IS NULL AND target_kit_key IS NULL
+                        AND posizione IN ('BEFORE', 'AFTER')));
+              COMMENT ON CONSTRAINT chk_ven_note_att_anchor ON vendite.note_attivita_fatturabili IS
+                'L''attività ha note di RIGA (target_riga_id è l''attività stessa) e note KIT, quelle della riga del kit di cui è un pezzo: senza riga e senza chiave, perché la chiave nasce sulla riga di fattura. BEFORE o AFTER.';
+              COMMENT ON TABLE vendite.note_attivita_fatturabili IS
+                'Partizione note per vendite.attivita_fatturabili. Due ancore: RIGA, le note della riga di documento che l''attività è (target_riga_id obbligatoria); KIT, le note della riga del kit di cui l''attività è un pezzo (target_riga_id vuota), che in fattura vanno sulla testa del kit.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Le note KIT non hanno posto nella forma di prima. La porta del reset apre i
+              -- guard delle note di fattura al proprietario.
+              SET CONSTRAINTS ALL IMMEDIATE;
+              DO $do$
+              BEGIN
+                  PERFORM set_config('zeroerp.maintenance_reset_lotto_draft', 'on', true);
+                  DELETE FROM vendite.note WHERE anchor_tipo = 'KIT';
+                  PERFORM set_config('zeroerp.maintenance_reset_lotto_draft', '', true);
+              END
+              $do$;
+              ALTER TABLE vendite.note_attivita_fatturabili DROP CONSTRAINT chk_ven_note_att_anchor;
+              ALTER TABLE vendite.note_attivita_fatturabili ADD CONSTRAINT chk_ven_note_att_anchor
+                CHECK (anchor_tipo = 'RIGA' AND target_riga_id IS NOT NULL AND posizione IN ('BEFORE', 'AFTER'));
+              COMMENT ON TABLE vendite.note_attivita_fatturabili IS
+                'Partizione note per vendite.attivita_fatturabili. Solo ancoraggio RIGA (target_riga_id obbligatoria).';
+              ALTER TABLE vendite.note_fatture DROP CONSTRAINT chk_fatture_note_anchor;
+              ALTER TABLE vendite.note_fatture ADD CONSTRAINT chk_fatture_note_anchor
+                CHECK ((anchor_tipo = 'DOCUMENTO' AND target_riga_id IS NULL AND posizione IN ('HEADER', 'FOOTER', 'SEZIONE'))
+                    OR (anchor_tipo = 'RIGA' AND target_riga_id IS NOT NULL AND posizione IN ('BEFORE', 'AFTER')));
+              COMMENT ON CONSTRAINT chk_fatture_note_anchor ON vendite.note_fatture IS
+                'Regole di coerenza tra anchor_tipo, riga e posizione per fatture.';
+              ALTER TABLE vendite.note DROP CONSTRAINT chk_note_kit_key;
+              ALTER TABLE vendite.note DROP CONSTRAINT chk_note_anchor_tipo;
+              ALTER TABLE vendite.note ADD CONSTRAINT chk_note_anchor_tipo
+                CHECK (anchor_tipo IN ('DOCUMENTO', 'RIGA'));
+              COMMENT ON CONSTRAINT chk_note_anchor_tipo ON vendite.note IS 'Valori ammessi per anchor_tipo.';
+              ALTER TABLE vendite.note DROP COLUMN target_kit_key;
+              COMMENT ON COLUMN vendite.note.anchor_tipo IS NULL;
+              COMMENT ON COLUMN vendite.note.posizione IS
+                'Dove sta la nota nel documento. Note di testata (anchor_tipo DOCUMENTO): HEADER in testa, dopo le parti e prima delle righe; SEZIONE nel corpo, dopo le righe e prima dei totali; FOOTER in fondo. Note di riga (anchor_tipo RIGA): BEFORE sopra la riga, AFTER sotto. Dentro la stessa posizione l''ordine e'' seq. Sulla carta vanno solo le note con in_stampa = true, nell''ordine di vendite.fn_note_da_stampare.';

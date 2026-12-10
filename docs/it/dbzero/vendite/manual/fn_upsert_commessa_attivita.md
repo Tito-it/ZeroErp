@@ -140,6 +140,16 @@ prezzo corrente, e una riga di listino risulta «propagata» finché una riga di
 
 ---
 
+### Il nome del kit (rev 2026-12-10)
+
+Su un pezzo di kit (una `segment_key` con `#CMP:`) la funzione scrive `kit_descrizione`: il nome che la
+testa del kit avrà in fattura. Lo prende, nell'ordine, dalla descrizione della riga del kit sul
+documento, dal nome che la fattura rettificata dà al kit (per una rettifica), dalla descrizione
+dell'articolo del kit (`componente_di` nel `meta`). Fuori dal kit resta vuoto. La regola per intero è
+nella guida [Le righe del documento](/guide/righe-del-documento), §4.
+
+---
+
 ### ⚠️ Una firma lunga si cambia con `DROP` e `CREATE`
 
 Con quaranta parametri, molti con un default, aggiungerne o toglierne uno con
@@ -179,6 +189,7 @@ tocca; uno tolto o rinominato sì.
   e arriva `p_sorgente_riga` (brief-db-sorgente-documento-e-riga).
 * 2026-11-10 — `p_factor_to_base` vuoto per difetto, e non più 1: il fattore che manca lo
   legge la tabella alla data dell'attività (brief-db-revisione-catalogo, giro 2-bis).
+* 2026-12-10 — scrive `kit_descrizione` sui pezzi di kit (`20261210-23`).
 
 ---
 

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `catalogo.vw_note`
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -49,7 +49,9 @@ la sua `<schema>.vw_note`, con **le stesse colonne nello stesso ordine**; cambia
 bersaglio (qui `uuid`, altrove `bigint`). La proiezione con stile e lingua sta in queste viste, e
 chi legge le note (il backend) legge la vista della sede invece di ricomporla. Le viste sono `security_invoker`: chi le interroga vede ciò che le policy della sede
 gli concedono (qui nessuna, perché il catalogo è comune; in vendite e magazzino le policy di
-perimetro). Una sede nuova delle note nasce con la sua vista: il presidio è
+perimetro). `nota_target_kit_key`, in coda dal 2026-12-10, serve solo
+alle vendite (la testa di un kit in fattura): nelle altre sedi c'è, ed è sempre vuota, perché la
+forma resti una. Una sede nuova delle note nasce con la sua vista: il presidio è
 `db/pgtap/dbops/test-viste-note-gemelle-v1.sql`.
 
 ---

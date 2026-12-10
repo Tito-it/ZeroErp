@@ -201,7 +201,6 @@ search:
 - [fn_documento_listino_operativo](funzioni/fn_documento_listino_operativo.md) — (funzione nata il 2026-10-04, `20261004-42`)
 - [fn_documento_riga_erogazioni](funzioni/fn_documento_riga_erogazioni.md)
 - [fn_documento_riga_scambia](funzioni/fn_documento_riga_scambia.md)
-- [fn_documento_riga_sposta](funzioni/fn_documento_riga_sposta.md)
 - [fn_documento_righe_eccezione](funzioni/fn_documento_righe_eccezione.md) — (funzione nata il 2026-10-04, `20261004-70`)
 - [fn_documento_righe_preview](funzioni/fn_documento_righe_preview.md) — (funzione nata il 2026-10-04, `20261004-71`, dal corpo di `fn_contratto_righe_preview`)
 - [fn_documento_ritira_legami](funzioni/fn_documento_ritira_legami.md)

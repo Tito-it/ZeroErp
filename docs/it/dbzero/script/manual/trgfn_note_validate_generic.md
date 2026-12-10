@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `script.trgfn_note_validate_generic`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -28,8 +28,9 @@ Impedisce che una nota resti agganciata a una riga che appartiene a un altro doc
 
 ### Le regole
 
-* Se `anchor_tipo` non è `'RIGA'`, la nota è ancorata alla testata e la funzione non controlla
-  niente.
+* Se `anchor_tipo` non è `'RIGA'` la funzione non controlla niente: la nota è della testata, oppure,
+  in fattura, della testa di un kit (`'KIT'`), e che la chiave del kit sia di quella fattura lo verifica
+  [vendite.trgfn_note_fatture_guard_riga_dalla_generazione](/dbzero/vendite/funzioni/trgfn_note_fatture_guard_riga_dalla_generazione).
 * Per una nota a riga:
   * `target_riga_id` è obbligatorio;
   * la tabella delle righe passata come primo argomento del trigger deve esistere;

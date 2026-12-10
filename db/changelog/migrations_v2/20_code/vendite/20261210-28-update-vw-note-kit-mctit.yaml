@@ -1,0 +1,206 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vw_note delle quattro sedi: la chiave del kit, in coda
+#   Brief: brief-db-righe-documento-posizione-descrizione-note (D-KT-2 (a); §15.6, riga 8).
+#
+# -- PERCHE' -----------------------------------------------------
+#   La videata legge le note da vendite.vw_note: senza la chiave non sa su quale
+#   testa di kit mostrare una nota KIT.
+#
+# -- CHE COSA CAMBIA ---------------------------------------------
+#   nota_target_kit_key in coda. Le quattro viste delle note sono gemelle (stesse
+#   colonne, stesso ordine: il backend le legge con un elenco solo, e lo presidia
+#   dbops/test-viste-note-gemelle-v1): la colonna entra in tutte, vuota in
+#   acquisti, magazzino e catalogo, che non hanno l'ancora KIT. Corpi dal vivo
+#   (2026-12-10); security_invoker ripetuto; GRANT e COMMENT delle viste restano
+#   con CREATE OR REPLACE. catalogo.vw_articoli_note e
+#   catalogo.vw_articoli_componenti_note elencano le colonne e non cambiano.
+# La rollback rifa' solo vendite.vw_note, che dipende da una colonna della
+#   tabella: una vista non perde colonne con OR REPLACE, e la colonna vuota delle
+#   altre tre non toglie niente a chi le legge.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261210-28-update-vw-note-kit-mctit.yaml
+
+  - changeSet:
+      id: 20261210-28-update-vw-note-kit
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Le viste vw_note di vendite, acquisti, magazzino e catalogo: nota_target_kit_key in coda. Brief:
+        brief-db-righe-documento-posizione-descrizione-note, D-KT-2.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE VIEW vendite.vw_note WITH (security_invoker=true) AS
+              SELECT n.id AS nota_id,
+                  n.target_tipo AS nota_target_tipo,
+                  n.target_id AS nota_target_id,
+                  n.target_riga_id AS nota_target_riga_id,
+                  n.anchor_tipo AS nota_anchor_tipo,
+                  n.posizione AS nota_posizione,
+                  n.seq AS nota_seq,
+                  n.testo AS nota_testo,
+                  n.testo_md AS nota_testo_md,
+                  n.in_stampa AS nota_in_stampa,
+                  n.meta AS nota_meta,
+                  n.data_insert AS nota_data_insert,
+                  n.user_insert AS nota_user_insert,
+                  n.data_update AS nota_data_update,
+                  n.user_update AS nota_user_update,
+                  ns.id AS stile_id,
+                  ns.codice AS stile_codice,
+                  ns.descrizione AS stile_descrizione,
+                  l.id AS lingua_id,
+                  l.codice_iso AS lingua_codice_iso,
+                  l.descrizione AS lingua_descrizione,
+                  l.descrizione_locale AS lingua_descrizione_locale,
+                  ns.codice_interno AS stile_codice_interno,
+                  n.target_kit_key AS nota_target_kit_key
+                 FROM vendite.note n
+                   LEFT JOIN config.note_stili ns ON ns.id = n.id_stile
+                   LEFT JOIN config.lingue l ON l.id = n.id_lingua;
+              COMMENT ON COLUMN vendite.vw_note.nota_target_kit_key IS
+                'La testa del kit di una nota della fattura con nota_anchor_tipo KIT: il valore di kit_key della riga KIT_PADRE in vendite.vw_fattura_righe_lista. Vuota sulle altre note.';
+
+              CREATE OR REPLACE VIEW acquisti.vw_note WITH (security_invoker=true) AS
+              SELECT n.id AS nota_id,
+                  n.target_tipo AS nota_target_tipo,
+                  n.target_id AS nota_target_id,
+                  n.target_riga_id AS nota_target_riga_id,
+                  n.anchor_tipo AS nota_anchor_tipo,
+                  n.posizione AS nota_posizione,
+                  n.seq AS nota_seq,
+                  n.testo AS nota_testo,
+                  n.testo_md AS nota_testo_md,
+                  n.in_stampa AS nota_in_stampa,
+                  n.meta AS nota_meta,
+                  n.data_insert AS nota_data_insert,
+                  n.user_insert AS nota_user_insert,
+                  n.data_update AS nota_data_update,
+                  n.user_update AS nota_user_update,
+                  ns.id AS stile_id,
+                  ns.codice AS stile_codice,
+                  ns.descrizione AS stile_descrizione,
+                  l.id AS lingua_id,
+                  l.codice_iso AS lingua_codice_iso,
+                  l.descrizione AS lingua_descrizione,
+                  l.descrizione_locale AS lingua_descrizione_locale,
+                  ns.codice_interno AS stile_codice_interno,
+                  NULL::text AS nota_target_kit_key
+                 FROM acquisti.note n
+                   LEFT JOIN config.note_stili ns ON ns.id = n.id_stile
+                   LEFT JOIN config.lingue l ON l.id = n.id_lingua;
+              COMMENT ON COLUMN acquisti.vw_note.nota_target_kit_key IS
+                'Sempre vuota: le note ancorate alla testa di un kit le hanno solo le vendite. La colonna c''è perché le viste delle note di ogni sede hanno la stessa forma.';
+
+              CREATE OR REPLACE VIEW magazzino.vw_note WITH (security_invoker=true) AS
+              SELECT n.id AS nota_id,
+                  n.target_tipo AS nota_target_tipo,
+                  n.target_id AS nota_target_id,
+                  n.target_riga_id AS nota_target_riga_id,
+                  n.anchor_tipo AS nota_anchor_tipo,
+                  n.posizione AS nota_posizione,
+                  n.seq AS nota_seq,
+                  n.testo AS nota_testo,
+                  n.testo_md AS nota_testo_md,
+                  n.in_stampa AS nota_in_stampa,
+                  n.meta AS nota_meta,
+                  n.data_insert AS nota_data_insert,
+                  n.user_insert AS nota_user_insert,
+                  n.data_update AS nota_data_update,
+                  n.user_update AS nota_user_update,
+                  ns.id AS stile_id,
+                  ns.codice AS stile_codice,
+                  ns.descrizione AS stile_descrizione,
+                  l.id AS lingua_id,
+                  l.codice_iso AS lingua_codice_iso,
+                  l.descrizione AS lingua_descrizione,
+                  l.descrizione_locale AS lingua_descrizione_locale,
+                  ns.codice_interno AS stile_codice_interno,
+                  NULL::text AS nota_target_kit_key
+                 FROM magazzino.note n
+                   LEFT JOIN config.note_stili ns ON ns.id = n.id_stile
+                   LEFT JOIN config.lingue l ON l.id = n.id_lingua;
+              COMMENT ON COLUMN magazzino.vw_note.nota_target_kit_key IS
+                'Sempre vuota: le note ancorate alla testa di un kit le hanno solo le vendite. La colonna c''è perché le viste delle note di ogni sede hanno la stessa forma.';
+
+              CREATE OR REPLACE VIEW catalogo.vw_note WITH (security_invoker=true) AS
+              SELECT n.id AS nota_id,
+                  n.target_tipo AS nota_target_tipo,
+                  n.target_id AS nota_target_id,
+                  n.target_riga_id AS nota_target_riga_id,
+                  n.anchor_tipo AS nota_anchor_tipo,
+                  n.posizione AS nota_posizione,
+                  n.seq AS nota_seq,
+                  n.testo AS nota_testo,
+                  n.testo_md AS nota_testo_md,
+                  n.in_stampa AS nota_in_stampa,
+                  n.meta AS nota_meta,
+                  n.data_insert AS nota_data_insert,
+                  n.user_insert AS nota_user_insert,
+                  n.data_update AS nota_data_update,
+                  n.user_update AS nota_user_update,
+                  ns.id AS stile_id,
+                  ns.codice AS stile_codice,
+                  ns.descrizione AS stile_descrizione,
+                  l.id AS lingua_id,
+                  l.codice_iso AS lingua_codice_iso,
+                  l.descrizione AS lingua_descrizione,
+                  l.descrizione_locale AS lingua_descrizione_locale,
+                  ns.codice_interno AS stile_codice_interno,
+                  NULL::text AS nota_target_kit_key
+                 FROM catalogo.note n
+                   LEFT JOIN config.note_stili ns ON ns.id = n.id_stile
+                   LEFT JOIN config.lingue l ON l.id = n.id_lingua;
+              COMMENT ON COLUMN catalogo.vw_note.nota_target_kit_key IS
+                'Sempre vuota: le note ancorate alla testa di un kit le hanno solo le vendite. La colonna c''è perché le viste delle note di ogni sede hanno la stessa forma.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP VIEW vendite.vw_note;
+              CREATE OR REPLACE VIEW vendite.vw_note WITH (security_invoker=true) AS
+              SELECT n.id AS nota_id,
+                  n.target_tipo AS nota_target_tipo,
+                  n.target_id AS nota_target_id,
+                  n.target_riga_id AS nota_target_riga_id,
+                  n.anchor_tipo AS nota_anchor_tipo,
+                  n.posizione AS nota_posizione,
+                  n.seq AS nota_seq,
+                  n.testo AS nota_testo,
+                  n.testo_md AS nota_testo_md,
+                  n.in_stampa AS nota_in_stampa,
+                  n.meta AS nota_meta,
+                  n.data_insert AS nota_data_insert,
+                  n.user_insert AS nota_user_insert,
+                  n.data_update AS nota_data_update,
+                  n.user_update AS nota_user_update,
+                  ns.id AS stile_id,
+                  ns.codice AS stile_codice,
+                  ns.descrizione AS stile_descrizione,
+                  l.id AS lingua_id,
+                  l.codice_iso AS lingua_codice_iso,
+                  l.descrizione AS lingua_descrizione,
+                  l.descrizione_locale AS lingua_descrizione_locale,
+                  ns.codice_interno AS stile_codice_interno
+                 FROM vendite.note n
+                   LEFT JOIN config.note_stili ns ON ns.id = n.id_stile
+                   LEFT JOIN config.lingue l ON l.id = n.id_lingua;
+              COMMENT ON VIEW vendite.vw_note IS
+                'La proiezione di una nota di vendite, una riga per nota di ogni partizione di vendite.note, con la decodifica dello stile (config.note_stili: codice, descrizione, codice_interno) e della lingua (config.lingue). Non filtra: ci sono anche le note che non si stampano (nota_in_stampa = false); quali stampare lo sceglie chi legge, la stampa prende quelle con nota_in_stampa = true. Ha le stesse colonne, nello stesso ordine, di catalogo.vw_note, acquisti.vw_note, magazzino.vw_note: una vista per ogni sede delle note, e la proiezione sta solo qui. security_invoker: vendite.note e'' sotto RLS: la vista vede, per chi la interroga, le note che le policy della madre gli concedono. Si legge, non si scrive: le note si scrivono sul padre o sulla partizione.';
+              REVOKE ALL ON vendite.vw_note FROM zeroerp_app;
+              GRANT SELECT ON vendite.vw_note TO zeroerp_app;

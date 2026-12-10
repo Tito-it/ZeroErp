@@ -3,6 +3,8 @@
 > **Versione**: 2026-07-28 (brief-fix-importi-riga-fattura-zero §4.7-bis, D5 ·
 > migration `20260728-16`) · rev 2026-10-01: tre modi di esporre un componente
 > (brief-db-esposizione-componenti-kit-in-fattura · `20261001-46`)
+>
+> **Ultimo aggiornamento**: 10 dicembre 2026
 
 > **Vedi anche**
 >
@@ -94,6 +96,9 @@ nessuno.
   **due** righe padre, come un articolo normale. Prima i due periodi finivano nella
   stessa riga, con quantità 1 e prezzo doppio.
 * **`riga_nr` della riga padre** = quello del **primo** dei suoi componenti.
+* **Nome della riga padre** = quello del primo componente, per `riga_nr`, che ne porta uno
+  (`fatture_righe.kit_descrizione_padre`). Il nome si congela su ogni componente, e può cambiare
+  fra uno e l'altro: la riga padre resta **una**, perché l'istanza del kit la dice `kit_key`.
 * **Importo della riga padre** = **somma** dei componenti **non valorizzati**
   (`NASCOSTO` e `DESCRITTIVO`); `NULL` se non ce ne sono.
 * **Prezzo unitario del padre** = derivato, `importo / quantità`. È il prezzo
@@ -179,9 +184,12 @@ aliquote diverse, una riga padre sola non potrebbe rappresentarle e falserebbe i
 riepilogo IVA: così se ne ottengono due, che è l'esito corretto. Alla data il
 caso non si presenta.
 
-Stessa logica per articolo e descrizione del padre: stanno nel `GROUP BY` e non
-in un aggregato. Se per qualche ragione divergessero si otterrebbero due righe
-padre invece di una fusione silenziosa — degradazione sicura.
+⛔ **Il nome del kit non sta nel raggruppamento** (dal 2026-12-10, `20261210-33`). Il ramo
+dei componenti si aggancia al padre per fattura, kit, IVA, billing account e periodo: con il
+nome nel `GROUP BY`, due nomi davano due righe padre e ogni componente sotto tutte e due, con
+l'importo ripetuto se valorizzato. Una colonna che divide il padre deve stare anche in
+quell'aggancio. L'articolo del padre è nel `GROUP BY` e non nell'aggancio: `kit_key` è la riga
+del documento da cui il kit viene, e una riga ha un articolo solo.
 
 ---
 
