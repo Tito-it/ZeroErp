@@ -135,7 +135,7 @@ const me = async (access) => {
 | **5.1** | Cliente A: invita un **secondo** referente con un'altra email nuova, **non** attivare; copia il link. Poi «Reinvia invito» | Parte un link nuovo; il **vecchio** link dà «non valido o scaduto» | Il vecchio link attiva = il reinvio non chiude il token precedente |
 | **5.2** | Su quel referente, col link nuovo non usato: **disattiva** | Il referente è spento; il link pendente dà «non valido o scaduto» | Il link attiva = la disattivazione non chiude gli inviti pendenti: difetto di **modello** |
 | **5.3** | Operatore che **non** ha l'azienda X nel perimetro, o non ha `TUTTO` sul cliente: «Accessi web» di A | L'invito e la disattivazione sono rifiutati | — |
-| **5.4** | Incognito, console: `fetch('/api/v1/portale/profile/activate-shop/', { method: 'POST', headers: { Authorization: 'Bearer ' + a.access } })` | **501** `E_SHOP_NON_DISPONIBILE`, «registrazione chiusa» | — |
+| **5.4** | Incognito, console: `fetch('/api/v1/portale/profile/activate-shop/', { method: 'POST', headers: { Authorization: 'Bearer ' + a.access } })` | **404**: la rotta è tolta (2026-12-10) | — |
 | **5.5** | Il profilo del cliente (se la pagina si raggiunge) | Nessun pulsante «Attiva accesso shop» | — |
 | **5.6** | Il pannello «Accessi web» del cliente | Nessuna sezione shop, nessun «Invia invito shop» | — |
 
@@ -153,12 +153,10 @@ const me = async (access) => {
   ([collaudo-in-app-accessi-sessioni-per-veste](collaudo-in-app-accessi-sessioni-per-veste.md)) costruisce
   le sue persone con l'**invito allo shop** (§0.2) e prova «Disattiva accesso shop» (§4.2), entrambi ritirati
   il 2026-12-04: va riallineato sulla veste `CLIENTE` e sulla porta prima di eseguirlo.
-- Gli stub `ShopRegisterCheckEmailView` (`/api/v1/shop/register/check-email/`) e `activate-shop` restano
-  montati: si ritirano col giro dell'iscrizione
-  ([brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.15).
 
 ## 7. Registro
 
 | Data | Che cosa |
 | --- | --- |
+| 2026-12-10 | §5.4: `activate-shop` risponde 404, la rotta è tolta; tolto dal §6 il punto sui due stub, ritirati |
 | 2026-12-06 | Scritto dallo smoke di aprile (`smoke-b1-invito-shop-checklist.md`, archiviato), riletto sul codice: la veste `CLIENTE` per azienda e le porte al posto di portale e shop; tolti il cross-veste dal profilo e gli inviti dello shop (ritirati), le regressioni automatiche (non sono un collaudo a video); il login del cliente provato dalla console, perché il form è forzato sull'amministrazione |
