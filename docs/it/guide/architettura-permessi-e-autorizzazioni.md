@@ -1,6 +1,6 @@
 # Guida — Architettura Permessi e Autorizzazioni
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -1017,19 +1017,26 @@ condizione: si apre solo se nessuna veste ha mai avuto un legame SUPER_ADMIN, e 
 chiude da sola alla nascita del primo. Un verbo nuovo senza guard non si appoggia a
 questo: e' l'unico caso in cui chi agisce, per costruzione, non esiste.
 
-⚠️ **Un verbo senza guard, dichiarato: l'accensione di una veste.**
-[`anagrafiche.fn_accendi_veste`](/dbzero/anagrafiche/funzioni/fn_accendi_veste)
-gira come proprietario e non chiama nessun guard, perche' la chiamano richieste senza
-un amministratore: il link dell'invito, che e' anonimo (nessuna GUC d'identita') e
-porta il token, e la persona che accende una propria veste. Una veste revocata la
-ferma il guard della tabella. Il verbo del link c'e':
-[`anagrafiche.fn_accetta_invito_veste`](/dbzero/anagrafiche/funzioni/fn_accetta_invito_veste)
-consuma il token e accende la veste che il token porta, nella stessa transazione, e
-anche lui non ha guard: il permesso e' il token. Il backend passa dal verbo dal
-2026-12-07; fino ad allora consumava il token da se' e chiamava `fn_accendi_veste`,
-che accende la veste spenta che le passa, purche' sia di quella credenziale. ⚠️ Il
-limite resta finche' l'applicazione conserva l'`EXECUTE` su `fn_accendi_veste`, che
-nessun chiamante del backend usa piu': lo ritira il database.
+⚠️ **Verbi senza guard, dichiarati: i link anonimi.** Chi apre un link non ha ancora
+una sessione: il permesso e' il token, o la stessa risposta per tutti.
+
+* [`anagrafiche.fn_accetta_invito_veste`](/dbzero/anagrafiche/funzioni/fn_accetta_invito_veste)
+  consuma il token e accende la veste che il token porta, nella stessa transazione. Una
+  veste revocata la ferma il guard della tabella. L'accensione da sola,
+  [`anagrafiche.fn_accendi_veste`](/dbzero/anagrafiche/funzioni/fn_accendi_veste),
+  non chiede il token: e' riservata al proprietario, e l'applicazione non la esegue.
+* [`anagrafiche.fn_invito_del_token`](/dbzero/anagrafiche/funzioni/fn_invito_del_token) e
+  [`anagrafiche.fn_reset_del_token`](/dbzero/anagrafiche/funzioni/fn_reset_del_token) dicono se
+  un link vale, senza consumarlo.
+* [`anagrafiche.fn_conferma_reset_password`](/dbzero/anagrafiche/funzioni/fn_conferma_reset_password)
+  consuma il token e scrive la password.
+* [`anagrafiche.fn_emetti_reset_password`](/dbzero/anagrafiche/funzioni/fn_emetti_reset_password)
+  registra il link di reset di una credenziale accesa. Non restituisce il link, che va solo
+  all'email della credenziale.
+
+L'emissione di un **invito** invece ha il suo guard:
+[`anagrafiche.fn_emetti_invito_veste`](/dbzero/anagrafiche/funzioni/fn_emetti_invito_veste)
+chiede il permesso sulla veste, come la revoca.
 
 ⚠️ **Funzioni senza guard per i test, dichiarate: le fixture dei pgTAP.**
 [`dbops.fn_pgtap_fixture_crea_operatore`](/dbzero/dbops/funzioni/fn_pgtap_fixture_crea_operatore)
@@ -1040,8 +1047,10 @@ farsi creare. [`dbops.fn_pgtap_crea_veste`](/dbzero/dbops/funzioni/fn_pgtap_crea
 fa nascere una veste dalla funzione che la crea, senza l'invito;
 [`dbops.fn_pgtap_imposta_veste`](/dbzero/dbops/funzioni/fn_pgtap_imposta_veste)
 e [`dbops.fn_pgtap_cancella_veste`](/dbzero/dbops/funzioni/fn_pgtap_cancella_veste)
-mettono una veste nello stato del caso, o la tolgono, dove l'applicazione non aggiorna
-e non cancella le vesti; una veste revocata non la toccano. Girano come proprietario e l'applicazione le esegue. Al posto del guard
+mettono una veste nello stato del caso, o la tolgono;
+[`dbops.fn_pgtap_inserisci_veste`](/dbzero/dbops/funzioni/fn_pgtap_inserisci_veste)
+inserisce la riga nuda che prova i controlli della tabella. Servono perche' l'applicazione
+non scrive le vesti; una veste revocata non la toccano. Girano come proprietario e l'applicazione le esegue. Al posto del guard
 le chiude l'**ambiente**: partono solo dove sono ammessi i dati di sviluppo, come il
 provisioning, e in PRODUZIONE rifiutano (`E_DATI_DI_SVILUPPO_IN_PRODUZIONE`).
 L'ambiente l'applicazione non lo cambia. Il limite e' quello del provisioning: su
@@ -1056,9 +1065,7 @@ l'amministratore ragiona come sempre, per area, azione e oggetto.
 * l'applicazione perde `INSERT`/`UPDATE`/`DELETE` sulle tabelle che il verbo
   protegge. La postura si dichiara nel loop dei grant, non con un `REVOKE`
   sparso: l'elenco delle tabelle in sola lettura per l'app e' la lista
-  `v_tabelle_sola_lettura_app` del loop. Una tabella in cui l'app inserisce ancora,
-  ma non aggiorna e non cancella, sta in `v_tabelle_app_solo_insert` (le vesti, finche'
-  nascono anche da un `INSERT` dell'app);
+  `v_tabelle_sola_lettura_app` del loop;
 * sulle **viste** l'applicazione ha solo `SELECT`, in tutto il database: una
   vista aggiornabile che gira coi permessi del suo proprietario scriverebbe la
   tabella sotto, e aggirerebbe la sola lettura. Una vista non e' una strada per

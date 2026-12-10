@@ -160,7 +160,7 @@ corso. Una veste scaduta non entra e non vede più i suoi dati.
   (`anagrafiche.fn_applica_credenziale_dell_email`), così due nascite insieme sulla stessa email non si urtano.
 * ⭐ **La veste che passa dall'invito nasce spenta** e la accende l'**attivazione**
   (`anagrafiche.fn_accetta_invito_veste`, che consuma il token e accende la veste che il token porta;
-  il backend passa da lì dal 2026-12-07, prima consumava da sé e chiamava `anagrafiche.fn_accendi_veste`):
+  l'accensione da sola, `anagrafiche.fn_accendi_veste`, l'applicazione non la esegue):
   nessuno entra da una porta
   prima di averla accettata. Se la
   credenziale ha già una password, l'attivazione è un clic; altrimenti chiede di sceglierla. Per
@@ -578,7 +578,8 @@ già invitato è il suo reinvio. La scheda li mostra in elenco, ciascuno col suo
 oggi (`script.fn_veste_utilizzabile`).
 
 La disattivazione passa da `…/disattiva-portale/` e spegne la veste di **un** referente, indicata da
-`identita_id`; con la veste si invalidano gli inviti ancora in giro, anche quelli dello shop. Il cambio password obbligato lo
+`identita_id`; con la veste si invalidano gli inviti ancora in giro, anche quelli dello shop: lo fa il verbo
+della revoca, `anagrafiche.fn_revoca_veste`. Il cambio password obbligato lo
 gestisce il cancello degli obblighi (`apps/core/api/cancello_obblighi.py`).
 
 ### 8.2 L'iscrizione da sé del cliente
@@ -659,7 +660,10 @@ stessa porta e dalla stessa veste `CLIENTE`.
 
 Il flusso di reset ([Risorse umane §Reset password dimenticata](/guide/risorse-umane-e-accessi#reset-password-dimenticata))
 è uno per tutte le vesti, perché la credenziale è una sola
-(`/api/v1/auth/password-reset-request/`, `…-validate/<token>/`, `…-confirm/`).
+(`/api/v1/auth/password-reset-request/`, `…-validate/<token>/`, `…-confirm/`). Nel database sono tre verbi:
+`anagrafiche.fn_emetti_reset_password`, `anagrafiche.fn_reset_del_token` e
+`anagrafiche.fn_conferma_reset_password`. Una credenziale spenta non riceve il link, e un link spedito prima
+dello spegnimento risponde `E_TOKEN`.
 
 Il link dell'email riporta dove la persona l'ha chiesto: se la richiesta arriva da una porta accesa
 (host della richiesta più percorso della pagina, `script.fn_porta_dell_indirizzo`), il link parte dall'`url`

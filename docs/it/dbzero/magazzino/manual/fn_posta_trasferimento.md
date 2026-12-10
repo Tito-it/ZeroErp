@@ -58,8 +58,9 @@ e questa funzione ne solleva il **primo motivo**. Per il trasferimento i motivi 
 ordine: lo stato non `CONFIRM`; nessuna riga; nello stesso magazzino, una riga senza le due
 ubicazioni, perché partenza e arrivo coinciderebbero
 (`E_MAG_TRASFERIMENTO_STESSA_POSIZIONE`); una riga che la primitiva rifiuterebbe in uscita dal
-magazzino di partenza; una riga che rifiuterebbe in entrata nel magazzino di arrivo. Gli ultimi
-due sono la verifica di riga della primitiva, con il codice della riga (l'ubicazione che non è
+magazzino di partenza; una riga che rifiuterebbe in entrata nel magazzino di arrivo; un articolo che
+un inventario registrato, in partenza o in arrivo, ha già contato alla data del trasferimento o dopo
+(`E_MAG_REGISTRO_CHIUSO`). Le due domande sulla riga sono la verifica di riga della primitiva, con il codice della riga (l'ubicazione che non è
 di quel magazzino, il lotto o il seriale mancanti o non ammessi, l'articolo non gestito).
 
 La testata si blocca in scrittura **prima** della check: è il lock che serializza due
@@ -109,6 +110,8 @@ insufficiente arriva come rifiuto della primitiva, e la transazione annulla tutt
 * `E_MAG_TRASFERIMENTO_STESSA_POSIZIONE` — nello stesso magazzino, una riga senza le due
   ubicazioni.
 * il primo motivo di una riga non postabile, in uscita o in entrata, con il codice della check.
+* `E_MAG_REGISTRO_CHIUSO` — un inventario registrato in uno dei due magazzini ha già contato un articolo
+  alla data del trasferimento o dopo.
 * `E_SORG_CONF` — il tipo `TRASFERIMENTO` non è a catalogo in `config.sorgenti` o non è attivo
   (dal BB che compone la sorgente).
 * i codici della primitiva, se una riga viene rifiutata alla scrittura (fra questi la giacenza
@@ -133,7 +136,8 @@ scaffali lascia il valore com'era, e con due lotti ogni arrivo prende il valore 
   già come verbo con il permesso in testa.
 * 2026-11-08 — la sorgente dei movimenti diventa il documento con la riga (prima il tipo
   `TRASFERIMENTO_RIGA`, ritirato), composta da `script.fn_sorgente_provenienza`.
-* 2026-12-10 — `brief-db-revisione-magazzino`: i lucchetti di partenza e arrivo, e la gemella per riga.
+* 2026-12-10 — `brief-db-revisione-magazzino`: i lucchetti di partenza e arrivo, e la gemella per riga;
+  il rifiuto su un giorno già contato da un inventario, in partenza o in arrivo.
 
 ---
 

@@ -21,7 +21,7 @@ DECLARE
     v_chi text := 'anagrafiche.fn_iscrizione_del_token';  -- un nome: nessuna colonna
     v_id  anagrafiche.iscrizioni.id%TYPE;
     -- la decisione della conferma: una riga di una funzione, nessuna colonna
-    v_esito record;
+    v_esito record;  -- la riga di una funzione: nessuna colonna
 BEGIN
     -- =========================================================
     -- Scopo:
@@ -46,13 +46,9 @@ BEGIN
 
     SELECT i.id
       INTO v_id
-      FROM config.token_monouso t
+      FROM config.fn_leggi_token(p_token_hash, ARRAY['ISCRIZIONE']) t
       JOIN anagrafiche.iscrizioni i ON i.id = t.iscrizione_id
-     WHERE t.token_hash = p_token_hash
-       AND t.tipo = 'ISCRIZIONE'
-       AND NOT t.utilizzato
-       AND t.scadenza > now()
-       AND i.stato = 'IN_ATTESA';
+     WHERE i.stato = 'IN_ATTESA';
 
     IF NOT FOUND THEN
         PERFORM script.fn_log_and_raise_error(

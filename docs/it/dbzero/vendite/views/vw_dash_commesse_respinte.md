@@ -11,7 +11,7 @@
 CREATE OR REPLACE VIEW vendite.vw_dash_commesse_respinte
 WITH (security_invoker=on) AS
 WITH escope AS (
-         SELECT script.fn_get_emittenti_scope_sr_ids(script.fn_utente_di_sessione('vendite.vw_dash_commesse_respinte'::text)) AS sr_ids
+         SELECT ( SELECT script.fn_get_emittenti_scope_sr_ids(script.fn_utente_di_sessione('vendite.vw_dash_commesse_respinte'::text)) AS fn_get_emittenti_scope_sr_ids) AS sr_ids
         )
  SELECT fl.competenza_mese,
     fl.id AS lotto_id,
@@ -28,7 +28,7 @@ WITH escope AS (
     s_ef.ragione_sociale_completa AS emittente_ragione_sociale
    FROM (((((vendite.fatturazione_lotti_log ll
      JOIN vendite.fatturazione_lotti fl ON ((fl.id = ll.lotto_id)))
-     LEFT JOIN vendite.commesse c ON (((c.id)::text = ((ll.meta -> 'context'::text) ->> 'commessa_id'::text))))
+     LEFT JOIN vendite.commesse c ON ((c.id = (((ll.meta -> 'context'::text) ->> 'commessa_id'::text))::bigint)))
      LEFT JOIN anagrafiche.soggetti_ruoli sr_ef ON ((sr_ef.id = fl.emittente_soggetto_ruolo_id)))
      LEFT JOIN anagrafiche.soggetti s_ef ON ((s_ef.id = sr_ef.soggetto_id)))
      CROSS JOIN escope)

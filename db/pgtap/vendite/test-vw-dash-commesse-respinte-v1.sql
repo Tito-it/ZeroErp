@@ -36,7 +36,9 @@
 -- 3) Fixture: sei commesse respinte su un lotto
 -- 4) 🔴 La vista le elenca TUTTE E SEI (il meta ne porterebbe cinque)
 -- 5) ⚠️ L'aggancio e' per CHIAVE: il numero nella sola frase non basta
--- 6) Fail-closed: senza contesto la vista e' vuota
+-- 6) Ogni respinta porta il codice della SUA commessa
+-- 7) Il join alla commessa usa la chiave: nessun cast su commesse.id nel piano
+-- 8) Fail-closed: senza contesto la vista e' vuota
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -49,7 +51,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 -- Brief: brief-db-pgtap-runner-rls-baseline §8.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(6);
+SELECT plan(8);
 
 -- ============================================================
 -- 1-2) Strutturali
@@ -154,7 +156,39 @@ SELECT is(
   '5) Il numero nella sola frase non entra: laggancio e per chiave');
 
 -- ============================================================
--- 6) Fail-closed
+-- 6-7) Il join alla commessa
+-- ============================================================
+-- Il 6 dice che l'aggancio e' giusto, il 7 che e' per chiave: un cast sulla
+--   colonna (c.id::text) da' le stesse righe, ma tiene fuori la chiave
+--   primaria e rilegge tutte le commesse a ogni respinta (linee-guida §13.3).
+SELECT results_eq(
+  $$ SELECT v.commessa_id, v.commessa_codice::text
+       FROM vendite.vw_dash_commesse_respinte v
+      WHERE v.lotto_id = (SELECT id FROM tmp_lotto_resp)
+      ORDER BY 1 $$,
+  $$ SELECT c.id, c.codice::text
+       FROM vendite.commesse c
+       JOIN tmp_commesse_resp t ON t.id = c.id
+      ORDER BY 1 $$,
+  '6) Ogni respinta porta il codice della sua commessa');
+
+CREATE TEMP TABLE tmp_piano_resp (riga text);
+DO $piano$
+DECLARE
+  v_riga text;
+BEGIN
+  FOR v_riga IN EXECUTE 'EXPLAIN (VERBOSE) SELECT * FROM vendite.vw_dash_commesse_respinte' LOOP
+    INSERT INTO tmp_piano_resp VALUES (v_riga);
+  END LOOP;
+END
+$piano$;
+
+SELECT ok(
+  (SELECT bool_or(riga ~ 'c\.id') AND NOT bool_or(riga ~ '\(c\.id\)::text') FROM tmp_piano_resp),
+  '7) Il join alla commessa confronta la chiave nel suo tipo, senza cast');
+
+-- ============================================================
+-- 8) Fail-closed
 -- ============================================================
 -- ⚠️ Che svuotare la GUC sia fail-closed NON e' scontato e va provato, non
 --   dato per buono: `fn_get_emittenti_scope_sr_ids(NULL)` risponde con un
@@ -167,7 +201,7 @@ SET LOCAL app.current_user_id = '';
 SELECT is(
   (SELECT count(*)::integer FROM vendite.vw_dash_commesse_respinte),
   0,
-  '6) Senza contesto la vista e vuota (fail-closed)');
+  '8) Senza contesto la vista e vuota (fail-closed)');
 
 SELECT * FROM finish();
 ROLLBACK;

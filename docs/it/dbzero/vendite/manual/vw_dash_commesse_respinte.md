@@ -8,7 +8,7 @@
 
 ---
 ### 🎯 Scopo Principale
-(latest review 04-09-2026)
+(latest review 10-12-2026)
 
 Una riga per **commessa respinta** da un giro di fatturazione, con il **suo**
 motivo. Risponde alla domanda che il cruscotto non sapeva ancora fare: non
@@ -87,6 +87,9 @@ ORDER BY respinta_il DESC;
 * ⚠️ **Zero righe non significa «nessuna respinta».** Senza
   `app.current_user_id` lo scope è vuoto e la vista è vuota: è fail-closed, non
   un dato. Interrogandola da `psql` va impostato il contesto.
+* ⛔ **Il join alla commessa converte il testo del log, non la colonna.** Con
+  `commesse.id` portato a testo la chiave primaria non serve, e la vista rilegge
+  tutte le commesse a ogni respinta. Lo presidia il test 7.
 * La vista **non ha dipendenti** ed è ritirabile con un `DROP`. È il motivo per
   cui esiste invece di due colonne su `vw_dash_competenza_gruppi`: là il
   rollback avrebbe dovuto ricreare da una copia congelata

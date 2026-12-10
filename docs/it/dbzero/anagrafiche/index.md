@@ -75,6 +75,7 @@ search:
 - [fn_cliente_del_pdp](funzioni/fn_cliente_del_pdp.md)
 - [fn_clienti_stessa_chiave](funzioni/fn_clienti_stessa_chiave.md) — `anagrafiche.fn_clienti_stessa_chiave` risponde alla domanda «chi occupa già questa fornitura?» per i clienti senza punto di fornitura: dati un soggetto, un servizio e un'azienda, restituisce i clienti delle istanze fittizie che li hanno, col codice del loro billing account, lo stato e il periodo.
 - [fn_conferma_iscrizione](funzioni/fn_conferma_iscrizione.md)
+- [fn_conferma_reset_password](funzioni/fn_conferma_reset_password.md)
 - [fn_consuma_plafond_titolo_iva_righe](funzioni/fn_consuma_plafond_titolo_iva_righe.md) — `anagrafiche.fn_consuma_plafond_titolo_iva_righe` consuma il plafond di un titolo IVA per le righe di una fattura che stanno sotto quel titolo, e dice per ogni riga quanta parte va al titolo e quanta torna all'aliquota ordinaria. Scrive un movimento di fattura per ogni riga con una quota, col segno della riga.
 - [fn_copia_indirizzo_ruolo](funzioni/fn_copia_indirizzo_ruolo.md) — `anagrafiche.fn_copia_indirizzo_ruolo` copia un indirizzo del ruolo in uno o più tipi sulla chiave di destinazione, il ruolo stesso o una sua istanza, tutto o niente, e restituisce gli id delle righe nuove nell'ordine dei tipi. È il verbo di «Copia come…» sulle righe del ruolo, nel drawer aperto su un ruolo o su un suo servizio.
 - [fn_copia_indirizzo_soggetto](funzioni/fn_copia_indirizzo_soggetto.md) — `anagrafiche.fn_copia_indirizzo_soggetto` copia un indirizzo del soggetto in uno o più altri tipi dello stesso soggetto, tutto o niente, e restituisce gli id delle righe nuove nell'ordine dei tipi. È il verbo di «Copia come…» sul drawer aperto su un soggetto.
@@ -106,6 +107,8 @@ search:
 - [fn_credenziale_di_altra_persona](funzioni/fn_credenziale_di_altra_persona.md)
 - [fn_dati_precontrattuali_nominati_da](funzioni/fn_dati_precontrattuali_nominati_da.md)
 - [fn_elimina_dati_societari](funzioni/fn_elimina_dati_societari.md) — `anagrafiche.fn_elimina_dati_societari` è la porta di eliminazione dei dati societari di un soggetto: cancella la sua riga, se la natura non la pretende. Restituisce vero se ha cancellato, falso se non c'era niente da cancellare, e il falso non è un errore.
+- [fn_emetti_invito_veste](funzioni/fn_emetti_invito_veste.md)
+- [fn_emetti_reset_password](funzioni/fn_emetti_reset_password.md)
 - [fn_esito_conferma_iscrizione](funzioni/fn_esito_conferma_iscrizione.md)
 - [fn_filiale_stessi_codici](funzioni/fn_filiale_stessi_codici.md)
 - [fn_forma_giuridica_ammessa](funzioni/fn_forma_giuridica_ammessa.md) — `anagrafiche.fn_forma_giuridica_ammessa` dice se una natura di soggetto ammette una forma giuridica in un giorno dato: vero se la matrice delle forme per natura ha una riga attiva e valida quel giorno per la coppia.
@@ -143,6 +146,7 @@ search:
 - [fn_indirizzo_elemento_da_riga](funzioni/fn_indirizzo_elemento_da_riga.md) — `anagrafiche.fn_indirizzo_elemento_da_riga` ricostruisce, dalle colonne di un indirizzo salvato, l'elemento che le madri degli indirizzi sanno scrivere, senza il tipo. È il primo passo di ogni copia: il verbo ci aggiunge il tipo, e la singolare scrive la riga nuova.
 - [fn_indirizzo_elemento_dettaglio](funzioni/fn_indirizzo_elemento_dettaglio.md) — `anagrafiche.fn_indirizzo_elemento_dettaglio` dice quale dettaglio (l'indirizzo normalizzato) porta un elemento già letto da `anagrafiche.fn_indirizzo_elemento`: nessuno, quello indicato, o quello della via e del civico, trovato o creato. Lo chiamano le due singolari, nel momento in cui scrivono la riga.
 - [fn_invita_veste](funzioni/fn_invita_veste.md)
+- [fn_invito_del_token](funzioni/fn_invito_del_token.md)
 - [fn_iscrizione_cliente_proposto](funzioni/fn_iscrizione_cliente_proposto.md)
 - [fn_iscrizione_del_token](funzioni/fn_iscrizione_del_token.md)
 - [fn_istanza_di_altro_soggetto](funzioni/fn_istanza_di_altro_soggetto.md) — `anagrafiche.fn_istanza_di_altro_soggetto` risponde alla domanda «questa istanza è di un altro soggetto?»: restituisce il soggetto dell'istanza quando non è quello dato, e niente altrimenti.
@@ -158,6 +162,7 @@ search:
 - [fn_provisiona_dati_di_sviluppo](funzioni/fn_provisiona_dati_di_sviluppo.md) — `anagrafiche.fn_provisiona_dati_di_sviluppo` crea, o rimette a posto, gli utenti e i dati di prova di un'installazione di sviluppo, e restituisce una riga per ognuno. In un'installazione che non è di sviluppo non parte.
 - [fn_regime_pa_campo_non_ammesso](funzioni/fn_regime_pa_campo_non_ammesso.md) — `anagrafiche.fn_regime_pa_campo_non_ammesso` dice quale dei due flag del regime (`cliente_pa`, `split_payment`) una natura non ammette, dati la natura e i due valori: restituisce il nome del flag, o niente se la natura li ammette entrambi.
 - [fn_registra_iscrizione](funzioni/fn_registra_iscrizione.md)
+- [fn_reset_del_token](funzioni/fn_reset_del_token.md)
 - [fn_restituisci_plafond_nota_credito](funzioni/fn_restituisci_plafond_nota_credito.md) — `anagrafiche.fn_restituisci_plafond_nota_credito` restituisce ai titoli IVA il plafond che le righe rettificate da una nota di credito avevano consumato. Per ogni riga della nota che rettifica una riga con un consumo, scrive un movimento di nota di credito sullo stesso titolo, entro quanto quella riga e la sua fattura hanno ancora da rendere.
 - [fn_revoca_veste](funzioni/fn_revoca_veste.md)
 - [fn_ricalcola_catena_dell_istanza](funzioni/fn_ricalcola_catena_dell_istanza.md)

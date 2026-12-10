@@ -23,6 +23,7 @@ AS $function$
 --   COMMENT per il vocabolario di `esito`.
 DECLARE
     v_magazzino_id magazzino.inventari.magazzino_id%TYPE;
+    v_fine         magazzino.movimenti.data_mov%TYPE;
 BEGIN
     IF p_inventario_id IS NULL OR p_inventario_id <= 0 THEN
         PERFORM script.fn_log_and_raise_error('magazzino', 'magazzino.fn_inventario_piano',
@@ -32,7 +33,10 @@ BEGIN
     END IF;
 
     -- La testata, sotto RLS: fuori perimetro non c'e' => zero righe.
-    SELECT i.magazzino_id INTO v_magazzino_id
+    -- v_fine: l'istante in cui il giorno dell'inventario e' finito. Il
+    -- conteggio vale alla chiusura: i movimenti da li' in poi non lo riguardano.
+    SELECT i.magazzino_id, script.fn_inizio_giorno_operativo(i.data + 1)
+      INTO v_magazzino_id, v_fine
       FROM magazzino.inventari i
      WHERE i.id = p_inventario_id;
     IF NOT FOUND THEN
@@ -46,23 +50,26 @@ BEGIN
           FROM magazzino.inventari_righe r
          WHERE r.inventario_id = p_inventario_id
     ),
-    -- Le posizioni a registro degli articoli contati, in questo magazzino.
+    -- Le posizioni a registro degli articoli contati, in questo magazzino,
+    -- alla chiusura del giorno dell'inventario.
     registro AS (
         SELECT m.articolo_id, m.ubicazione_id, m.lotto_id, m.asset_id,
                sum(m.qta) AS qta_sistema
           FROM magazzino.movimenti m
          WHERE m.magazzino_id = v_magazzino_id
+           AND m.data_mov < v_fine
            AND m.articolo_id IN (SELECT x.articolo_id FROM righe x)
          GROUP BY m.articolo_id, m.ubicazione_id, m.lotto_id, m.asset_id
     ),
-    -- Gli articoli che in questo magazzino non hanno NESSUN movimento:
-    -- per loro un delta > 0 e' il primo carico in assoluto (INV_INIZIALE).
+    -- Gli articoli che in questo magazzino non hanno NESSUN movimento fino
+    -- a quel giorno: per loro un delta > 0 e' il primo carico (INV_INIZIALE).
     mai_movimentati AS (
         SELECT DISTINCT x.articolo_id
           FROM righe x
          WHERE NOT EXISTS (SELECT 1 FROM magazzino.movimenti m
                             WHERE m.magazzino_id = v_magazzino_id
-                              AND m.articolo_id  = x.articolo_id)
+                              AND m.articolo_id  = x.articolo_id
+                              AND m.data_mov < v_fine)
     ),
     unione AS (
         SELECT r.id                                   AS riga_id,
@@ -117,7 +124,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION magazzino.fn_inventario_piano(p_inventario_id bigint)
-IS 'Il PIANO di un inventario (D-L2-n): una riga per ogni posizione (articolo, ubicazione, lotto, asset — IS NOT DISTINCT FROM) che il registro del magazzino HA (giacenza <> 0) o che il conteggio NOMINA, per gli articoli contati, con qta_contata, qta_sistema (letto alla grana della riga, D-L2-f), delta, la causale che verra'' usata e l''esito: INV_INIZIALE (delta > 0 e nessun movimento dell''articolo in questo magazzino: primo carico), RETT_POS / RETT_NEG (contata con differenza), INVARIATA (delta zero: nessun movimento), NON_CONTATA (a registro, nessuna riga la copre: riga_id e qta_contata NULL, resta com''e'' — informazione, non blocco), NON_POSTABILE (C8: la primitiva la rifiuterebbe — posting_blocco_reason / _reason_key dal primo motivo di script.fn_check_riga_magazzino, la stessa funzione che la primitiva chiama). Una sede sola per UI e posting: fn_posta_inventario scrive qta_sistema DAL PIANO e posta le righe con delta <> 0. INVOKER, STABLE, sotto RLS: testata fuori perimetro = zero righe (il 404 lo da'' il BE sulla testata). Brief: brief-db-magazzino-lotto-2-motore, sezione 3 (D-L2-n), 6-ter C8.';
+IS 'Il PIANO di un inventario: che cosa la registrazione scriverà, posizione per posizione. Una riga per ogni posizione (articolo, ubicazione, lotto, seriale) che il conteggio nomina, o che il registro ha con giacenza diversa da zero, per gli articoli contati. Il registro si legge ALLA CHIUSURA del giorno dell''inventario: i movimenti successivi non entrano. Ogni riga porta qta_contata, qta_sistema (la giacenza a registro a quella data), delta, la causale che verrà usata e l''esito: INV_INIZIALE (delta positivo e nessun movimento dell''articolo in questo magazzino fino a quel giorno), RETT_POS e RETT_NEG (differenza), INVARIATA (delta zero, nessun movimento), NON_CONTATA (a registro, ma nessuna riga la copre: riga_id e qta_contata sono NULL e la posizione resta com''è; è un''informazione, non un blocco), NON_POSTABILE (la primitiva la rifiuterebbe: posting_blocco_reason e posting_blocco_reason_key vengono dal primo motivo di script.fn_check_riga_magazzino). Una sede sola per il video e per magazzino.fn_posta_inventario, che scrive qta_sistema dal piano e registra le righe con differenza. Se l''inventario si possa registrare lo dice script.fn_check_documento_interno_registrabile. INVOKER, STABLE: sotto RLS una testata fuori perimetro dà zero righe.';
 ```
 
 </div>

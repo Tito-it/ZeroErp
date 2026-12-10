@@ -118,24 +118,10 @@ CREATE TEMP TABLE _fo AS
 SELECT dbops.fn_pgtap_crea_soggetto_ruolo(dbops.fn_pgtap_crea_soggetto_pg('Porte url fornitore pgTAP'), 'FO') AS sr;
 SET CONSTRAINTS ALL IMMEDIATE;
 
--- Le credenziali invitate.
-CREATE TEMP TABLE _cred (chi text, auth_user_id int);
-DO $cred$
-DECLARE
-    v_chi text;
-    v_au  int;
-BEGIN
-    FOREACH v_chi IN ARRAY ARRAY['cliente', 'fornitore'] LOOP
-        INSERT INTO django.auth_user (
-            username, password, is_active, is_staff, is_superuser,
-            first_name, last_name, email, date_joined)
-        VALUES ('_pgtap_porte_url_' || v_chi || '_' || substring(md5(clock_timestamp()::text) from 1 for 8),
-                '!', true, false, false, '', '', '', now())
-        RETURNING id INTO v_au;
-        INSERT INTO _cred VALUES (v_chi, v_au);
-    END LOOP;
-END
-$cred$;
+-- Le email invitate, nuove: la credenziale la crea il verbo dell'invito.
+CREATE TEMP TABLE _cred AS
+SELECT chi, 'pgtap.' || chi || '@' || (SELECT host FROM _k) AS email
+  FROM unnest(ARRAY['cliente', 'fornitore']) chi;
 
 -- Lo stato delle porte di A: chi=attivo/principale, nell'ordine del nome.
 -- plpgsql: un corpo SQL si valida alla creazione, prima che _porte esista.
@@ -333,21 +319,23 @@ SELECT is(
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
     (SELECT auth_user_id FROM _mondi WHERE lato = 'C')); END $ctx$;
 SELECT is(
-    pg_temp.codice(format($q$ SELECT anagrafiche.fn_invita_veste(%s, %s, 'CLIENTE', %s) $q$,
-                          (SELECT auth_user_id FROM _cred WHERE chi = 'cliente'),
+    pg_temp.codice(format($q$ SELECT * FROM anagrafiche.fn_invita_veste(%L, %s, 'CLIENTE', %s, NULL, 'Nome', 'Cognome') $q$,
+                          (SELECT email FROM _cred WHERE chi = 'cliente'),
                           (SELECT soggetto_ruolo_id FROM _cliente),
                           (SELECT soggetto_ruolo_id FROM _mondi WHERE lato = 'C')))
     || '|' || (SELECT count(*) FROM anagrafiche.identita_digitali idg
-                WHERE idg.auth_user_id = (SELECT auth_user_id FROM _cred WHERE chi = 'cliente')),
+                WHERE idg.soggetto_ruolo_id = (SELECT soggetto_ruolo_id FROM _cliente)),
     'E_AZIENDA_SENZA_PORTA|0',
     '18. l''invito su un''azienda senza porta principale non parte, e la veste non nasce');
 
 CREATE TEMP TABLE _porta_c AS
 SELECT dbops.fn_pgtap_crea_porta((SELECT soggetto_ruolo_id FROM _mondi WHERE lato = 'C')) AS id;
 CREATE TEMP TABLE _invito AS
-SELECT anagrafiche.fn_invita_veste((SELECT auth_user_id FROM _cred WHERE chi = 'cliente'),
+SELECT i.identita_id AS id
+  FROM anagrafiche.fn_invita_veste((SELECT email FROM _cred WHERE chi = 'cliente'),
                                    (SELECT soggetto_ruolo_id FROM _cliente), 'CLIENTE',
-                                   (SELECT soggetto_ruolo_id FROM _mondi WHERE lato = 'C')) AS id;
+                                   (SELECT soggetto_ruolo_id FROM _mondi WHERE lato = 'C'),
+                                   NULL, 'Nome', 'Cognome') i;
 SELECT is(
     (SELECT format('%s|%s|%s', p.principale, p.url LIKE 'https://pgtap-%.test',
                    current_setting('app.current_user_id') = (SELECT auth_user_id FROM _mondi WHERE lato = 'C')::text)
@@ -371,8 +359,8 @@ SELECT is(
     '20. il nuovo invito su un''azienda che ha spento la principale: E_AZIENDA_SENZA_PORTA');
 
 SELECT is(
-    pg_temp.codice(format($q$ SELECT anagrafiche.fn_invita_veste(%s, %s, 'FORNITORE_PORTALE', NULL) $q$,
-                          (SELECT auth_user_id FROM _cred WHERE chi = 'fornitore'), (SELECT sr FROM _fo))),
+    pg_temp.codice(format($q$ SELECT * FROM anagrafiche.fn_invita_veste(%L, %s, 'FORNITORE_PORTALE', NULL, NULL, 'Nome', 'Cognome') $q$,
+                          (SELECT email FROM _cred WHERE chi = 'fornitore'), (SELECT sr FROM _fo))),
     'ok',
     '21. il fornitore, senza azienda, si invita anche senza porte');
 
@@ -381,8 +369,8 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
     (SELECT auth_user_id FROM _mondi WHERE lato = 'B')); END $ctx$;
 -- Senza livello e fuori perimetro: rifiuta il guard, con l'uno o l'altro codice.
 SELECT ok(
-    pg_temp.codice(format($q$ SELECT anagrafiche.fn_invita_veste(%s, %s, 'CLIENTE', %s) $q$,
-                          (SELECT auth_user_id FROM _cred WHERE chi = 'cliente'),
+    pg_temp.codice(format($q$ SELECT * FROM anagrafiche.fn_invita_veste(%L, %s, 'CLIENTE', %s, NULL, 'Nome', 'Cognome') $q$,
+                          (SELECT email FROM _cred WHERE chi = 'cliente'),
                           (SELECT soggetto_ruolo_id FROM _cliente),
                           (SELECT soggetto_ruolo_id FROM _mondi WHERE lato = 'C')))
         IN ('E_PERMESSO_NEGATO', 'E_SCOPE_EMITTENTE'),

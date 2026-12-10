@@ -1,6 +1,6 @@
 **Best Practice e Convenzioni**
 
-> **Ultimo aggiornamento**: 9 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > 👀 **Vedi anche:**   
 > Per come applicare queste best practice nelle migrazioni, consulta il documento  
@@ -3937,6 +3937,21 @@ metà. Le regole restano in un posto solo. Precedente:
 
 **Altre forme dello stesso difetto, e due cure che non lo sono**:
 
+* ⛔ **La terza forma nasce anche in una vista.** Una `LATERAL`, o una CTE letta
+  una volta sola, che chiama la funzione nuda viene appiattita: la chiamata
+  finisce nel `Filter` della tabella, per ogni riga, e la stima crolla come in
+  §10.3. Una CTE letta due volte invece si calcola una volta. La sottoquery
+  scalare si scrive **dentro** la `LATERAL`:
+  `CROSS JOIN LATERAL (SELECT (SELECT fn_perimetro(…)) AS ids) p`. ⚠️ Nel testo
+  la forma nuda comincia già con `( SELECT`: si riconosce solo dal piano.
+  Presidio: `script/test-scope-ef-perimetro-una-volta-per-istruzione-v1`, test 9.
+* ⛔ **Una `LATERAL` senza `FROM` non calcola «una volta» ciò che espone.**
+  `CROSS JOIN LATERAL (SELECT fn(x.id) AS v) c` viene appiattita, e la funzione
+  si ricopia in **ogni colonna** che nomina `c.v`: tre colonne, tre chiamate per
+  riga, con le stesse risposte. Se la funzione legge tabelle, si ferma
+  l'appiattimento con `OFFSET 0` in fondo alla `LATERAL`. Per un'espressione di
+  sole colonne (un `CASE`) non serve: ricopiarla non costa.
+  Caso: `vendite.vw_dash_competenza_gruppi` (`20261209-36`).
 * **Una funzione usata come filtro nel join fra due CTE** si rivaluta per ogni
   coppia di righe: sulle CTE il planner non ha statistiche. Il predicato
   calcolato dalla funzione diventa una colonna della CTE di base,
@@ -3967,7 +3982,9 @@ tabella si legge tutta. La chiave si converte **prima**, in una CTE
 `MATERIALIZED`, e il join confronta tipi uguali. È anche la ragione per cui la
 provenienza ha colonne tipizzate (§6e): una chiave nel suo tipo non chiede cast.
 Caso: `vendite.fn_documento_lineage_archi` (`20261011-92`), quando la provenienza
-era ancora una chiave in testo.
+era ancora una chiave in testo. ⛔ Vale anche al contrario: `c.id::text = chiave`
+mette il cast sulla **colonna** e la chiave primaria non serve più. Si converte il
+testo, mai la colonna (`vendite.vw_dash_commesse_respinte`, `20261209-35`).
 
 ### 13.4 Il piano generico: `plan_cache_mode` sulla funzione
 

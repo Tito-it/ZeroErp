@@ -39,6 +39,22 @@ inventario è una scrittura tracciata.
 
 ---
 
+### ⭐ La data: il conteggio vale alla chiusura di quel giorno
+
+`data` dice **di quale giorno** è la conta, e il conteggio vale alla fine di quel giorno:
+
+* la differenza si calcola contro il registro fino a lì, e ciò che è successo dopo resta com'è;
+* si registra solo un inventario di un giorno **già finito** (`E_MAG_INVENTARIO_GIORNO_APERTO`): la
+  testata può nascere con la data di oggi, e si registra da domani. Una conta fatta al mattino prima
+  di ogni movimento porta la data del giorno prima;
+* una volta registrato, gli **articoli contati** non accettano più in quel magazzino movimenti con
+  quella data o una precedente (`E_MAG_REGISTRO_CHIUSO`). Gli articoli non contati restano liberi.
+
+La regola della chiusura sta in
+[script.fn_check_registro_chiuso](/dbzero/script/funzioni/fn_check_registro_chiuso).
+
+---
+
 ### Gli stati: bozza, conferma, registrazione
 
 Il documento nasce in `DRAFT`, passa a `CONFIRM` e da lì a `POSTED`; da `DRAFT` o da
@@ -127,12 +143,6 @@ L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un 
 
 ### ⚠️ Che cosa oggi non copre
 
-* **Il conteggio non è datato.** Il piano confronta il contato con tutto il registro del
-  magazzino nel momento della registrazione, non con il registro fino alla `data`, e la
-  registrazione ferma solo gli articoli contati, non il magazzino (il dettaglio in
-  [fn_inventario_piano](/dbzero/magazzino/funzioni/fn_inventario_piano)). È deciso che il piano
-  conti il registro fino alla data dell'inventario, lasciando fuori i movimenti successivi, e
-  che la registrazione prenda un lucchetto per magazzino.
 * **La provenienza si fissa solo nel verbo.** Il verbo di modifica della testata non accetta le
   colonne della sorgente, ma la tabella non ha un blocco di colonna su di esse, come invece ha sul
   magazzino: una scrittura che non passa dal verbo le cambierebbe. È prevista la correzione: il
@@ -152,6 +162,9 @@ L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un 
 * `E_MAG_DOCUMENTO_TRANSIZIONE_NON_AMMESSA`: un cambio di stato fuori dalla matrice.
 * `E_MAG_DOCUMENTO_POSTED_SOLO_DA_OPERAZIONE`: `POSTED` scritto senza passare dall'operazione.
 * `E_MAG_DOCUMENTO_NON_ELIMINABILE`: cancellazione di un documento non in `DRAFT`.
+* `E_MAG_INVENTARIO_GIORNO_APERTO`: si registra un inventario di oggi o di un giorno futuro.
+* `E_MAG_REGISTRO_CHIUSO`: un altro inventario registrato ha già contato un suo articolo a quella data
+  o dopo.
 
 ---
 
@@ -174,6 +187,8 @@ L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un 
   movimenti di allineamento citano il documento `INVENTARIO` e la riga, non più il tipo
   `INVENTARIO_RIGA`, ritirato da `config.sorgenti`.
 * 2026-11-23 — in sola lettura per l'applicazione: la scrivono i verbi (`brief-db-magazzino-tutte-le-scritture-dal-verbo`, Lotto 2).
+* 2026-12-10 — `brief-db-revisione-magazzino`: il conteggio vale alla chiusura della sua `data`, e dopo
+  la registrazione chiude quel giorno per gli articoli contati.
 
 ---
 

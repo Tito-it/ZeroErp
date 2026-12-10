@@ -310,6 +310,17 @@
 #   `v_tabelle_sola_lettura_app`: lo scrive solo fn_registra_iscrizione.
 #   Forward su dev `90_end/20261206-75`; terza sede i blocchi del provisioning;
 #   pgTAP `db/pgtap/anagrafiche/test-iscrizione-v1.sql`.
+#
+# ── ⭐ LE VESTI E I LINK DAI VERBI (dal 2026-12-10) ──────────────────────────
+#   Brief: brief-db-accessi-area-clienti §5.15.16, F
+#   `anagrafiche.identita_digitali` passa in `v_tabelle_sola_lettura_app`: esce
+#   anche l'INSERT, e con lui l'elenco delle tabelle «legge e inserisce», che
+#   aveva solo lei. In `v_fn_riservate` entrano `anagrafiche.fn_accendi_veste`
+#   (accende una veste senza il token) e i due building block dei verbi del link,
+#   `config.fn_leggi_token` e `config.fn_spegni_token_pendenti`. Forward su dev
+#   `90_end/20261210-16`; terza sede i blocchi del provisioning; pgTAP
+#   `db/pgtap/anagrafiche/test-vesti-postura-app-v1.sql` e
+#   `db/pgtap/config/test-token-verbi-v1.sql`.
 # ------------------------------------------------------------
 
 databaseChangeLog:
@@ -348,17 +359,6 @@ databaseChangeLog:
                 v_registri_append_only text[] := ARRAY[
                   'dbops.audit_log',
                   'dbops.error_log'
-                ];
-                -- ⭐ Tabelle che l'applicazione LEGGE e INSERISCE, ma non aggiorna
-                --   e non cancella: le righe le cambiano i verbi DEFINER. Stessa
-                --   postura dei registri, significato diverso: un registro non si
-                --   cambia mai, queste si cambiano solo dai verbi. Dal 2026-11-27 le
-                --   vesti (accensione, revoca, invito, riattivazione; fixture
-                --   dbops.fn_pgtap_imposta_veste). Forward 90_end/20261127-09;
-                --   presidio anagrafiche/test-vesti-postura-app-v1.
-                --   Brief: brief-db-accessi-area-clienti, passo 3c.
-                v_tabelle_app_solo_insert text[] := ARRAY[
-                  'anagrafiche.identita_digitali'
                 ];
                 -- ⭐ Porte RISERVATE a chi possiede la tabella. Voci `schema.funzione`,
                 --   tutti gli overload; la revoca va anche a PUBLIC, che ha `=X`.
@@ -453,7 +453,14 @@ databaseChangeLog:
                   --   Brief: brief-db-accessi-area-clienti §5.15.14, lotto L8 (90_end/20261206-75).
                   'anagrafiche.fn_applica_conferma_iscrizione',
                   'anagrafiche.fn_esito_conferma_iscrizione',
-                  'anagrafiche.fn_crea_soggetto_da_iscrizione'
+                  'anagrafiche.fn_crea_soggetto_da_iscrizione',
+                  -- ⭐ Dal 2026-12-10 l'accensione della veste, che non chiede il token:
+                  --   l'app ci arriva dal link (anagrafiche.fn_accetta_invito_veste); e i
+                  --   due building block dei verbi del link.
+                  --   Brief: brief-db-accessi-area-clienti §5.15.16, F (90_end/20261210-16).
+                  'anagrafiche.fn_accendi_veste',
+                  'config.fn_leggi_token',
+                  'config.fn_spegni_token_pendenti'
                 ];
                 -- ⭐ Schemi in SOLA LETTURA per l'applicazione: le shadow di storico le
                 --   scrive solo il trigger, SECURITY DEFINER del proprietario; la
@@ -623,7 +630,11 @@ databaseChangeLog:
                   -- ⭐ Dal 2026-12-06 IL FRENO DELL'ISCRIZIONE: lo scrive solo
                   --   anagrafiche.fn_registra_iscrizione, DEFINER (brief-db-accessi-area-clienti
                   --   §5.15.14, lotto L8). Forward 90_end/20261206-75.
-                  'config.iscrizioni_provenienze'
+                  'config.iscrizioni_provenienze',
+                  -- ⭐ Dal 2026-12-10 le vesti: nascono, si accendono, si revocano e si
+                  --   cancellano dai verbi DEFINER; fixture dbops.fn_pgtap_imposta_veste.
+                  --   Brief: brief-db-accessi-area-clienti §5.15.16, F (90_end/20261210-16).
+                  'anagrafiche.identita_digitali'
                 ];
                 -- ⭐ Tabelle SENZA DELETE per l'applicazione: un blocco di magazzino si chiude
                 --   (APERTA -> CHIUSA, D-L1-b), non si cancella.
@@ -686,11 +697,9 @@ databaseChangeLog:
                         --   Brief: brief-db-porte-aperte-dalla-sola-guc §5 (D-V), giro 3.
                         EXECUTE format('GRANT SELECT ON TABLE %s TO %I', v_rel.obj_sig, v_app_role);
                         EXECUTE format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', v_rel.obj_sig, v_app_role);
-                      ELSIF v_rel.nome_qualificato = ANY (v_registri_append_only)
-                         OR v_rel.nome_qualificato = ANY (v_tabelle_app_solo_insert) THEN
-                        -- Registro append-only, o tabella che si cambia dai verbi:
-                        -- la REVOKE è la postura, non un rimedio. Senza questo ramo
-                        -- il GRANT sotto la annullerebbe.
+                      ELSIF v_rel.nome_qualificato = ANY (v_registri_append_only) THEN
+                        -- Registro append-only: la REVOKE è la postura, non un
+                        -- rimedio. Senza questo ramo il GRANT sotto la annullerebbe.
                         EXECUTE format('GRANT SELECT, INSERT ON TABLE %s TO %I', v_rel.obj_sig, v_app_role);
                         EXECUTE format('REVOKE UPDATE, DELETE ON TABLE %s FROM %I', v_rel.obj_sig, v_app_role);
                       ELSIF v_schema = ANY (v_schemi_sola_lettura_app) THEN

@@ -1,0 +1,97 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# config.fn_spegni_token_pendenti: i link di prima non valgono piu'
+#   Brief: brief-db-accessi-area-clienti §5.15.16, F, «Il disegno del giro DB».
+#
+# CHE COSA
+#   Un link nuovo spegne quelli di prima, e la revoca di una veste spegne i suoi
+#   inviti. Oggi lo fa il backend (invalidate_all, invalidate_for_identita); qui
+#   la regola sta in un punto solo, per tre chiamanti: l'emissione del reset,
+#   l'emissione dell'invito, la revoca.
+#
+# POSTURA
+#   INVOKER, riservata al proprietario (90_end/20261210-16 e le altre due sedi).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/config/20261210-02-create-fn-spegni-token-pendenti-mctit.yaml
+
+  - changeSet:
+      id: 20261210-02-create-fn-spegni-token-pendenti
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        config.fn_spegni_token_pendenti: i token pendenti di una credenziale per una veste (NULL =
+        senza veste) si segnano usati. Brief: brief-db-accessi-area-clienti §5.15.16.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION config.fn_spegni_token_pendenti(
+                  p_auth_user_id config.token_monouso.auth_user_id%TYPE,
+                  p_identita_id  config.token_monouso.identita_id%TYPE)
+              RETURNS integer  -- quanti: un conteggio, nessuna colonna
+              LANGUAGE plpgsql
+              VOLATILE
+              SECURITY INVOKER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_spenti integer;  -- un conteggio: nessuna colonna
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Spegnere i token pendenti della credenziale
+                  --   p_auth_user_id per la veste p_identita_id (NULL = i
+                  --   token senza veste). Rende quanti ne ha spenti.
+                  --
+                  -- Regole:
+                  --   - credenziale NULL o non positiva:
+                  --     E_SCRIPT_CHIAMATA_NON_VALIDA;
+                  --   - i token di un'altra veste restano.
+                  -- =========================================================
+                  IF p_auth_user_id IS NULL OR p_auth_user_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'config', 'config.fn_spegni_token_pendenti', 'E_SCRIPT_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('auth_user_id', p_auth_user_id, 'identita_id', p_identita_id),
+                          NULL::uuid,
+                          'config.fn_spegni_token_pendenti',
+                          'credenziale mancante');
+                  END IF;
+
+                  UPDATE config.token_monouso t
+                     SET utilizzato    = true,
+                         utilizzato_at = now()
+                   WHERE t.auth_user_id = p_auth_user_id
+                     AND t.identita_id IS NOT DISTINCT FROM p_identita_id
+                     AND NOT t.utilizzato;
+                  GET DIAGNOSTICS v_spenti = ROW_COUNT;
+
+                  RETURN v_spenti;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION config.fn_spegni_token_pendenti(config.token_monouso.auth_user_id%TYPE, config.token_monouso.identita_id%TYPE) IS
+                  'Spegne i token pendenti di una credenziale per una veste: li segna usati (utilizzato, '
+                  'utilizzato_at) senza consumarli, e rende quanti. Con p_identita_id NULL sono quelli senza '
+                  'veste, cioe'' i reset della password; l''invito di una veste non spegne quello di un''altra, '
+                  'nemmeno dello stesso tipo. Credenziale mancante: E_SCRIPT_CHIAMATA_NON_VALIDA. Chi chiama ha '
+                  'gia'' il lucchetto su chi possiede il token (la veste o la credenziale). Senza EXECUTE per '
+                  'l''app: la chiamano i verbi SECURITY DEFINER che emettono un token nuovo o revocano una '
+                  'veste.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS config.fn_spegni_token_pendenti(config.token_monouso.auth_user_id%TYPE, config.token_monouso.identita_id%TYPE);

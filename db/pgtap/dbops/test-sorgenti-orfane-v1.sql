@@ -65,7 +65,8 @@ DECLARE v_mag bigint; v_art uuid; v_inv bigint; v_riga bigint; v_mov bigint; v_a
 BEGIN
     v_mag := dbops.fn_pgtap_crea_magazzino('PGT-L2X-A', false);
     v_art := dbops.fn_pgtap_crea_articolo('PGT-L2X-ART', true, false, false);
-    INSERT INTO magazzino.inventari (magazzino_id) VALUES (v_mag) RETURNING id INTO v_inv;
+    -- Di ieri: un inventario si registra solo a giorno finito.
+    INSERT INTO magazzino.inventari (magazzino_id, data) VALUES (v_mag, script.fn_data_operativa() - 1) RETURNING id INTO v_inv;
     INSERT INTO magazzino.inventari_righe (inventario_id, articolo_id, qta_contata) VALUES (v_inv, v_art, 4) RETURNING id INTO v_riga;
     UPDATE magazzino.inventari SET stato_mag_inventario = 'CONFIRM' WHERE id = v_inv;
     SELECT movimento_id INTO v_mov FROM magazzino.fn_posta_inventario(v_inv);

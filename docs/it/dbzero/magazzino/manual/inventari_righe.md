@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `magazzino.inventari_righe`
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -76,10 +76,20 @@ due differenze contro la stessa giacenza.
   [dbops.vw_magazzino_movimenti_senza_costo](/dbzero/dbops/views/vw_magazzino_movimenti_senza_costo)
   lo mostra.
 * `qta_sistema` la scrive il **posting dal piano**, prima di postare: è la giacenza a registro
-  contro cui la differenza è stata calcolata, letta nel momento della registrazione (non alla
-  data dell'inventario), e resta.
+  contro cui la differenza è stata calcolata, cioè quella alla **chiusura del giorno
+  dell'inventario**, e resta. Non è la giacenza del momento in cui si registra: i movimenti dei giorni
+  dopo non ci sono.
 * Le righe si scrivono con la testata in `DRAFT`; in `CONFIRM` scrive solo il posting; in
   `POSTED` e `CANCEL` sono congelate (`E_MAG_DOCUMENTO_RIGHE_CONGELATE`).
+
+---
+
+### Una riga registrata chiude il giorno del suo articolo
+
+Quando l'inventario è registrato, ogni articolo che ha una riga, anche senza differenza, non
+accetta più in quel magazzino movimenti con la data dell'inventario o una precedente. Vale per
+l'articolo intero, anche quando la riga ne conta un lotto o un'ubicazione
+([script.fn_check_registro_chiuso](/dbzero/script/funzioni/fn_check_registro_chiuso)).
 
 ---
 
@@ -98,12 +108,6 @@ L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un 
 
 ### ⚠️ Che cosa oggi non copre
 
-* **`qta_sistema` non è la giacenza alla data dell'inventario.** Il piano somma tutto il
-  registro del magazzino nel momento della registrazione, senza fermarsi alla data, e la
-  registrazione non blocca il magazzino: movimenti successivi alla data, o un altro inventario
-  dello stesso magazzino registrato insieme, cambiano la differenza postata. È deciso che il
-  piano conti il registro fino alla data dell'inventario, lasciando fuori i movimenti
-  successivi, e che la registrazione prenda un lucchetto per magazzino.
 * **Un'ubicazione di un'altra azienda.** Lotto e pezzo hanno il guard dello stesso emittente,
   l'ubicazione no: una riga in bozza può nominare l'ubicazione di un'altra azienda, che solo la
   registrazione rifiuta. È prevista la correzione: il guard dello stesso emittente anche
@@ -130,6 +134,8 @@ L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un 
 * 2026-11-08 — il movimento non cita più la riga come tipo a sé (`INVENTARIO_RIGA`, ritirato da
   `config.sorgenti`): cita il documento e la riga.
 * 2026-11-23 — in sola lettura per l'applicazione: la scrivono i verbi (`brief-db-magazzino-tutte-le-scritture-dal-verbo`, Lotto 2).
+* 2026-12-10 — `brief-db-revisione-magazzino`: `qta_sistema` è la giacenza alla chiusura del giorno
+  dell'inventario, non quella del momento in cui si registra.
 
 ---
 

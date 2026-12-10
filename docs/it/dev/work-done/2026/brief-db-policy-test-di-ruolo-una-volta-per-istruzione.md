@@ -4,11 +4,8 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-10
 
-**Riparte: la sessione DB, con le tre cose che restano lente nel cruscotto (§7).** Le policy sono finite: costruite,
-applicate e committate il 2026-12-09, misurate come app il 2026-12-10 (§6-sexies). Il brief resta aperto (Tid,
-2026-12-10). ⚠️ Fino al 2026-12-09 qui c'era «Riparte: Tid, con le decisioni Q-TR-1 … Q-TR-4 (§5) e il via al
-giro».
-
+**Nessuno: il brief è chiuso e archiviato il 2026-12-10 (Tid).** Le policy e le quattro viste del cruscotto sono
+applicate, coi pgTAP verdi, la doc rigenerata e la misura come app dopo l'apply (§8). Nessun debito residuo.
 
 
 | #   | Chi            | Che cosa                                                                                                                   | Dove         | Aspetta |
@@ -19,36 +16,37 @@ giro».
 | 4   | sessione nuova | ✅ 2026-12-09 `/verifica-db` del giro                                                                                       | §6-quater    | 3       |
 | 5   | Tid            | ✅ 2026-12-09 Apply, pgTAP verdi, doc rigenerata; il commit                                                                 | §6-quinquies | 4       |
 | 6   | team BE/FE     | ✅ 2026-12-10 L'`EXPLAIN` del cruscotto come app rifatto, con lo stesso script del 2026-12-09                               | §6-sexies    | 5       |
-| 7   | sessione DB    | R-L-1, il filtro sull'emittente della vista; R-L-2 e R-L-3, l'analisi delle due funzioni chiamate per gruppo               | §7           | 6       |
-| 8   | team BE/FE     | La misura come app rifatta dopo l'apply, con `scripts/misura_query_come_app.py`                                            | §7           | 7       |
+| 7   | sessione DB    | ✅ 2026-12-10 R-L-1 costruita, con R-L-4 e R-L-5 trovate verificandola; R-L-2 e R-L-3 chiuse con «va bene così»             | §8           | 6       |
+| 8   | sessione nuova | Saltata (Tid, 2026-12-10): `/verifica-db` del giro delle viste                                                             | §8           | 7       |
+| 9   | Tid            | ✅ 2026-12-10 L'apply di `20261209-35` e `-36`, i pgTAP verdi, la doc rigenerata, il commit                           | §8           | 7       |
+| 10  | sessione DB    | ✅ 2026-12-10 La misura come app dopo l'apply (Tid: si fa da qui, senza aspettare il BE)                                    | §8           | 9       |
 
-**Decisioni aperte di Tid:** nessuna. **Da committare:** niente. Committati il giro DB (2026-12-09) e il
-passo 6 (2026-12-10: `scripts/misura_query_come_app.py`, la sua sezione in `api.md`, questo brief).
+**Decisioni aperte di Tid:** nessuna. **Da committare:** niente.
 
 > **Brief vicini verificati:** in `work-in-progress/` nessun brief tratta la forma delle policy. La misura che ha
 > fatto nascere il lavoro sta in
-> [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) (§«Il nucleo INVOKER, la costruzione»,
+> [brief-db-accessi-area-clienti](../../work-in-progress/brief-db-accessi-area-clienti.md) (§«Il nucleo INVOKER, la costruzione»,
 > «Prestazioni»), che ne resta fuori: la policy non è del suo perimetro. Il precedente della stessa famiglia, chiuso,
-> è [brief-db-plancache-funzioni-con-query-incorporate](../work-done/2026/brief-db-plancache-funzioni-con-query-incorporate.md)
+> è [brief-db-plancache-funzioni-con-query-incorporate](brief-db-plancache-funzioni-con-query-incorporate.md)
 > (D-3b-2, 2026-10-18): il perimetro dell'operatore calcolato una volta per istruzione. Questo brief completa quella
 > decisione sull'altro termine della policy e non ne revoca nessuna.
 >
 > **Guide verificate** (`scripts/guide_coinvolte.py --oggetti` sulle funzioni di scope, il risolutore, il
 > generatore dello storico, `fn_utente_di_sessione`, il 2026-12-09):
 >
-> * [linee-guida-sql](../../linee-guida-sql.md) §10.3 (gli esempi della policy, tre forme) e §10.4 —
+> * [linee-guida-sql](../../../linee-guida-sql.md) §10.3 (gli esempi della policy, tre forme) e §10.4 —
 >   **indietro dopo il giro**: mostrano il test di ruolo nudo. Si aggiornano nel giro;
-> * [contratto-guc-app](../../guide/contratto-guc-app.md), «Area tecnica — esempi» (la policy completa) —
+> * [contratto-guc-app](../../../guide/contratto-guc-app.md), «Area tecnica — esempi» (la policy completa) —
 >   **indietro dopo il giro**, si aggiorna; §5 «Fail-closed» resta **coerente**: senza la GUC la sottoquery vale
 >   falso e la lettura dà zero righe, come oggi;
-> * [Un database che resta veloce](../../guide/database-che-resta-veloce.md) §4 — **indietro**: manca il sintomo
+> * [Un database che resta veloce](../../../guide/database-che-resta-veloce.md) §4 — **indietro**: manca il sintomo
 >   «ogni tabella sotto policy stimata a una manciata di righe». Si aggiunge nel giro;
-> * [architettura-multi-face-auth](../../guide/architettura-multi-face-auth.md),
->   [architettura-permessi-e-autorizzazioni](../../guide/architettura-permessi-e-autorizzazioni.md),
->   [emittenti-fiscali](../../guide/emittenti-fiscali.md),
->   [risorse-umane-e-accessi](../../guide/risorse-umane-e-accessi.md),
->   [soggetti-e-ruoli-anagrafici](../../guide/soggetti-e-ruoli-anagrafici.md),
->   [storicizzazione-tabelle](../../guide/storicizzazione-tabelle.md), la nota
+> * [architettura-multi-face-auth](../../../guide/architettura-multi-face-auth.md),
+>   [architettura-permessi-e-autorizzazioni](../../../guide/architettura-permessi-e-autorizzazioni.md),
+>   [emittenti-fiscali](../../../guide/emittenti-fiscali.md),
+>   [risorse-umane-e-accessi](../../../guide/risorse-umane-e-accessi.md),
+>   [soggetti-e-ruoli-anagrafici](../../../guide/soggetti-e-ruoli-anagrafici.md),
+>   [storicizzazione-tabelle](../../../guide/storicizzazione-tabelle.md), la nota
 >   `dbzero/anagrafiche/_emittente-del-billing-account` — **coerenti**: descrivono il cancello della veste, non
 >   la forma in cui la policy lo scrive;
 > * le pagine manuali `dbzero/script/manual/fn_scope_ef_whitelist*` (quattro) mostrano la policy nella forma di
@@ -113,6 +111,7 @@ il terzo»: il mezzo del parametro mancava (§6-bis, V-1).
 
 ### 3.2 Le prove (fatti datati: dbdev, 2026-12-09, sessione DB)
 
+⚠️ (2026-12-10) Non è vero: dal server DB `zeroerp_app` si raggiunge, con l'accesso dei pgTAP. Il §8 è misurato così.
 La sessione DB non ha le credenziali di `zeroerp_app`. L'app si è emulata da owner con `FORCE ROW LEVEL SECURITY`
 sulle nove tabelle sotto policy che la vista legge, in transazioni annullate. Con il `FORCE` anche i risolutori
 `SECURITY DEFINER` subiscono la policy, quindi i tempi assoluti sono gonfiati: valgono i rapporti e la forma dei
@@ -208,7 +207,7 @@ Trovate rifacendo la misura del §6-sexies. I tempi sono fatti datati (dbdev, 20
 | R-L-2 | `script.fn_sorgente_documento` | circa 140 ms | circa 19 ms | una chiamata per gruppo, lineare |
 | R-L-3 | `vendite.fn_resolve_registro_documento` | circa 60 ms | circa 12 ms | una chiamata per attività, lineare |
 
-- [ ] **R-L-1 — il filtro sull'emittente, calcolato una volta per istruzione.**
+- [x] (2026-12-10, §8) **R-L-1 — il filtro sull'emittente, calcolato una volta per istruzione.**
   * **La causa è la stessa del §2, in una vista invece che in una policy.** Il `CROSS JOIN LATERAL … escope` chiama
     `script.fn_get_emittenti_scope_sr_ids(script.fn_utente_di_sessione(…))` nuda, e il pianificatore la porta dentro
     il `Filter` di `vendite.commesse`: la ricalcola per ogni commessa, benché non dipenda dalla riga, e stima una
@@ -223,23 +222,106 @@ Trovate rifacendo la misura del §6-sexies. I tempi sono fatti datati (dbdev, 20
   * **Da fare lato DB**: la vista (conservando `security_invoker`), il censimento delle altre viste e funzioni con la
     stessa forma (nella doc la stessa funzione la nominano anche `vw_dash_commesse_respinte`,
     `vw_dash_competenza_errori` e `vw_dash_fatturazione_commesse`, non misurate), e la valutazione se il presidio del §6-bis, V-2, debba guardare anche le viste.
-- [ ] **R-L-2 — `script.fn_sorgente_documento`.** Risolve il documento di origine del gruppo: legge il catalogo
+- [x] (2026-12-10, chiusa: «va bene così», §8) **R-L-2 — `script.fn_sorgente_documento`.** Risolve il documento di origine del gruppo: legge il catalogo
   (`config.fn_sorgente_livelli`) e poi il documento con un `EXECUTE` dinamico, circa 0,33 ms a chiamata. Non è un
   difetto di forma (§3.3): ogni gruppo ha la sua sorgente. La domanda per l'analisi: quanto pesa la lettura del
   catalogo, che si ripete uguale per ogni gruppo dello stesso tipo, rispetto alla lettura del documento. Le due parti
   non sono state misurate separatamente. Vincolo: la regola resta in una sede sola (guida `sorgente-polimorfa`).
-- [ ] **R-L-3 — `vendite.fn_resolve_registro_documento`.** Sceglie il sezionale: billing account, emittente, poi la
+- [x] (2026-12-10, chiusa: «va bene così», §8) **R-L-3 — `vendite.fn_resolve_registro_documento`.** Sceglie il sezionale: billing account, emittente, poi la
   gerarchia di `vendite.fn_lookup_registro_id`; circa 0,14 ms a chiamata per tid e 0,22 per terenzi. La domanda per
   l'analisi: la risposta dipende solo da billing account, tipo e natura del documento, quindi è la stessa per tutte
   le attività che li condividono. Si guarda se il pianificatore può riusarla (`Memoize`) e perché oggi non lo fa.
   Vincolo: è la stessa funzione che usa chi scrive la fattura, e non si ricopia nella vista.
 
 **Ordine proposto**: R-L-1 per prima, che è un difetto con la cura pronta; R-L-2 e R-L-3 sono analisi, e possono
-chiudersi con «va bene così». Dopo l'apply il team BE/FE rifà la misura (passo 8).
+chiudersi con «va bene così». Dopo l'apply si rifà la misura (passo 10).
 
 **Guide verificate** (`guide_coinvolte.py`, 2026-12-10): `sorgente-polimorfa`,
 `architettura-permessi-e-autorizzazioni` e `soggetti-e-ruoli-anagrafici` nominano gli oggetti. R-L-1 non cambia il
 perimetro che descrivono. Nessuna guida cita `vw_dash_competenza_attivita` né `fn_resolve_registro_documento`.
+
+## 8. Il giro delle viste (sessione DB, 2026-12-10)
+
+Decisioni di Tid, 2026-12-10 («ok a tutto come proposto, parti da 20261209-35»): R-L-1 su tutte le viste con la stessa
+forma; nel giro anche R-L-4 e R-L-5; R-L-2 e R-L-3 chiuse.
+
+### Che cosa si è costruito
+
+- [x] **R-L-1 — il perimetro in sottoquery scalare** (`20261209-35`) — 2026-12-10. Censite sul catalogo le viste che
+  lo calcolano nel corpo: il difetto è in `vw_dash_competenza_attivita`, `vw_dash_fatturazione_commesse` e
+  `vw_dash_commesse_respinte`. `vw_dash_competenza_errori` **non** si tocca: la sua CTE è letta due volte, quindi si
+  calcola già una volta. `anagrafiche.vw_accessi_altri` è già in sottoquery. Nelle funzioni il perimetro non è in un
+  filtro di vista o di policy: fuori dal difetto.
+- [x] **R-L-4 — `vw_dash_commesse_respinte`, il join alla commessa** (`20261209-35`) — 2026-12-10. Confrontava
+  `c.id::text` col testo del log: la chiave primaria non serviva, e tutte le commesse si rileggevano a ogni respinta
+  (linee-guida §13.3). Ora converte il testo, come fa già `vw_dash_competenza_errori`.
+- [x] **R-L-5 — `vw_dash_competenza_gruppi`, il soggetto da verificare** (`20261209-36`) — 2026-12-10. La `LATERAL sv`
+  veniva appiattita e la funzione ricopiata nelle tre colonne che la leggono: tre chiamate per gruppo. `OFFSET 0` la
+  riporta a una.
+- [x] **I presidi**, sul piano e non sul testo (la forma nuda si stampa già come `( SELECT`) — 2026-12-10:
+  `script/test-scope-ef-perimetro-una-volta-per-istruzione-v1` test 9 (ogni vista, derivata dal catalogo),
+  `vendite/test-vw-dash-commesse-respinte-v1` test 6 e 7, `…-gruppi-soggetto-da-verificare-v1` test 12.
+- [x] Linee guida §13.2 e §13.3, la guida `database-che-resta-veloce` §4, le pagine manuali delle quattro viste (in
+  `vw_dash_fatturazione_commesse` corretta anche la frase «le commesse non sono in RLS», superata) — 2026-12-10
+- `/verifica-db` in una sessione nuova: **saltata** (Tid, 2026-12-10)
+- [x] L'apply, i pgTAP verdi, la doc rigenerata (le quattro pagine in `dbzero/vendite/views/`) (Tid) — 2026-12-10
+- [x] La misura come app dopo l'apply (sessione DB, sotto) — 2026-12-10
+- [x] Il commit — 2026-12-10
+
+### R-L-2 e R-L-3, perché si chiudono
+
+* **R-L-2.** Risposta alla domanda: su circa 0,23 ms a chiamata (preventivi), il catalogo ne pesa 0,04. Il resto è
+  quasi tutto la lettura del documento, che è un'istruzione a sé e quindi ricalcola il perimetro della RLS
+  (linee-guida §13.2). Togliere la rilettura del catalogo non cambierebbe niente; guadagnerebbe solo una forma a
+  insiemi, cioè una seconda sede della regola.
+* **R-L-3.** ⚠️ Vicolo cieco: con `COST 5000` (il prezzo vero: chiama una funzione da 5000) il pianificatore
+  **non** sceglie `Memoize` e i tempi non si muovono. Resterebbe da risolvere il sezionale nella vista sulle sole
+  terne distinte: complica la vista, e la risposta è già in una sede sola.
+
+### Le prove
+
+* Estratto e `preCondition` sullo scratch (3 e 1, come atteso). Il ritorno rimette le quattro definizioni identiche;
+  `COMMENT`, privilegi e `security_invoker` non cambiano.
+* 36 pgTAP con e senza il lotto (tutti quelli che nominano le viste): i tre presidi nuovi passano da rossi a verdi,
+  nessun altro esito cambia. `ui/test-lista-competenza-gruppi-colonna-emittente-v1` ha il test 7 rosso sullo scratch
+  anche prima: lì le viste non hanno righe.
+* Le righe, vecchia contro nuova, `EXCEPT ALL` nei due versi come `zeroerp_app` su dbdev: a zero su tutte e quattro
+  le viste, per tid, terenzi, farina, dev.lettura e senza contesto (zero righe, fail-closed).
+* I tempi (fatti datati: dbdev, 2026-12-10, `zeroerp_app`, mediane di 5 giri, transazione in sola lettura, il corpo dei
+  changeSet eseguito come query):
+
+| Vista | tid | terenzi |
+| --- | --- | --- |
+| `vw_dash_competenza_gruppi` | 533 → 362 ms | 123 → 99 ms |
+| `vw_dash_competenza_attivita` | 555 → 207 ms | 123 → 103 ms |
+| `vw_dash_fatturazione_commesse` | 18 → 11 ms | 20 → 3 ms |
+| `vw_dash_commesse_respinte` | 121 → 11 ms | 121 → 11 ms |
+
+### La misura come app dopo l'apply (sessione DB, dbdev, 2026-12-10)
+
+Fatti datati. Connessione `zeroerp_app` dal server DB, contesto di un operatore vero, transazione in sola lettura,
+mediane di 5 giri dopo quello che scalda la cache; `row_security_active` vero su ogni tabella con la RLS. Stessi
+operatori e mesi del §6-sexies. Le viste applicate confermano le prove fatte sul corpo.
+
+| Vista | tid | terenzi |
+| --- | --- | --- |
+| `vw_dash_competenza_gruppi` | 366 ms (era 539-554) | 94 ms (era 123-125) |
+| `vw_dash_competenza_attivita` | 213 ms | 104 ms |
+| `vw_dash_fatturazione_commesse` | 12 ms | 3 ms |
+| `vw_dash_commesse_respinte` | 11 ms | 11 ms |
+
+Le pagine lette dal cruscotto dei gruppi: tid da 127.662 a 79.132, terenzi da 46.323 a 27.699. In nessun piano il
+perimetro sta in un `Filter`, né il cast su `commesse.id`.
+
+### I file
+
+* `db/changelog/migrations_v2/20_code/vendite/20261209-35-update-viste-dashboard-perimetro-una-volta-mctit.yaml`
+* `db/changelog/migrations_v2/20_code/vendite/20261209-36-update-vw-dash-competenza-gruppi-soggetto-una-volta-mctit.yaml`
+* i tre pgTAP, `linee-guida-sql.md`, la guida, le quattro pagine `dbzero/vendite/manual/vw_dash_*`, questo brief,
+  `PROJECT_CONTEXT.md`
+
+**Garanzie ritirate:** nessuna. **Guide verificate** (`guide_coinvolte.py`, 2026-12-10): `soggetti-e-ruoli-anagrafici`
+e `architettura-permessi-e-autorizzazioni`, coerenti (il perimetro non cambia); `database-che-resta-veloce`, aggiornata.
 
 ## 6-sexies. La misura come app dopo l'apply (team BE/FE, dbdev, 2026-12-10)
 

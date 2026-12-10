@@ -6,9 +6,10 @@
 --       emissione_blocco_soggetto_id).
 -- Brief: brief-db-accessi-area-clienti §5.15.16, R-F-2 (Q-F-1 (b), Q-F-2 (a), Q-RF-1).
 -- ChangeSet: 20261208-18-update-vw-dash-competenza-conto-fatturazione-e-soggetto-da-verificare,
---            20261208-52-update-vw-dash-competenza-gruppi-soggetto-da-verificare-dal-nucleo
+--            20261208-52-update-vw-dash-competenza-gruppi-soggetto-da-verificare-dal-nucleo,
+--            20261209-36-update-vw-dash-competenza-gruppi-soggetto-una-volta
 -- ------------------------------------------------------------
--- Indice test (plan 11):
+-- Indice test (plan 12):
 --  1) la colonna emissione_blocco_soggetto_id esiste
 --  2) gruppo DA_EMETTERE di un cliente verificato: nessun motivo, nessun bersaglio
 --  3) ⭐ il cliente segnato: SOGGETTO_DA_VERIFICARE, la chiave, il soggetto
@@ -24,6 +25,9 @@
 --     conto della riga
 -- 11) ⛔ la vista chiama il nucleo INVOKER della regola, non la porta DEFINER
 --     (pg_depend): una DEFINER sul cammino spegnerebbe la catena della RLS
+-- 12) ⭐ il soggetto si cerca UNA volta per gruppo: nel piano c'e' un nodo che
+--     calcola solo lui. Appiattita, la LATERAL ricopia la funzione nelle tre
+--     colonne che la leggono, con le stesse risposte: solo il piano lo dice
 -- ------------------------------------------------------------
 -- ⚠️ LIMITE DICHIARATO, IL TEST 8. Il cancello della fattura
 --   (script.fn_check_fattura_emettibile) legge il soggetto di
@@ -64,7 +68,7 @@ SELECT * FROM dbops.fn_pgtap_crea_mondo_cliente('pgTAP cruscotto soggetto da ver
 --   riga lo dichiara). La vista base e' fail-closed senza contesto.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT auth_user_id FROM t_mondo)); END $ctx$;
 
-SELECT plan(11);
+SELECT plan(12);
 
 -- ============================================================
 -- Fixture
@@ -355,6 +359,28 @@ SELECT is(
                          'anagrafiche.fn_soggetto_da_verificare_del_billing_account_visibile(bigint)'::regprocedure)),
   ARRAY['anagrafiche.fn_soggetto_da_verificare_del_billing_account_visibile(bigint)'::regprocedure::oid],
   '11) la vista chiama il nucleo INVOKER, non la porta DEFINER');
+
+-- Il nodo si riconosce dal suo Output: una colonna sola, ed e' la funzione. I
+--   nodi sopra la riportano fra le altre, quindi contare le occorrenze nel
+--   testo del piano non distinguerebbe le due forme.
+CREATE TEMP TABLE t_piano (piano jsonb);
+DO $piano$
+DECLARE
+  v_piano json;
+BEGIN
+  EXECUTE 'EXPLAIN (VERBOSE, FORMAT JSON) SELECT * FROM vendite.vw_dash_competenza_gruppi' INTO v_piano;
+  INSERT INTO t_piano VALUES (v_piano::jsonb);
+END
+$piano$;
+
+SELECT is(
+  (SELECT count(*)::int
+     FROM t_piano,
+          jsonb_path_query(piano, 'strict $.**.Output') AS o(output)
+    WHERE jsonb_array_length(o.output) = 1
+      AND o.output ->> 0 LIKE '%fn_soggetto_da_verificare_del_billing_account_visibile(%'),
+  1,
+  '12) il soggetto da verificare si cerca in un nodo solo, una volta per gruppo');
 
 SELECT * FROM finish();
 ROLLBACK;

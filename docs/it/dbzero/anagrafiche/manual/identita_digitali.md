@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.identita_digitali`
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -129,12 +129,12 @@ completo sono nella guida [Risorse umane e accessi](/guide/risorse-umane-e-acces
 o un verbo che lo dichiara. La veste del cliente e del fornitore nasce dall'invito (`anagrafiche.fn_invita_veste`,
 col permesso), che chiama la madre `anagrafiche.fn_crea_veste`, riservata al proprietario;
 `script.fn_crea_utente_tecnico` fa nascere accesa la veste tecnica. Le scritture dello
-stato passano dai verbi: l'accensione (`anagrafiche.fn_accendi_veste`, senza permesso: la chiamano il link anonimo
-dell'invito e la persona stessa), la revoca e il nuovo invito, l'invito spedito
+stato passano dai verbi: l'accensione dal link dell'invito (`anagrafiche.fn_accetta_invito_veste`, dove il permesso è il token), la
+revoca (`anagrafiche.fn_revoca_veste`), il nuovo invito (`anagrafiche.fn_emetti_invito_veste`), l'invito spedito
 (`anagrafiche.fn_segna_invito_inviato`, col permesso del tipo di veste), la riattivazione di un utente tecnico.
-L'applicazione legge e inserisce le vesti, ma non le aggiorna e non le cancella (lista `v_tabelle_app_solo_insert`
-del loop dei grant). I test mettono una veste nello stato del caso con `dbops.fn_pgtap_imposta_veste`, e la tolgono
-con `dbops.fn_pgtap_cancella_veste`: partono solo dove sono ammessi i dati di sviluppo.
+L'applicazione le vesti le legge soltanto (lista `v_tabelle_sola_lettura_app` del loop dei grant). I test mettono
+una veste nello stato del caso con `dbops.fn_pgtap_imposta_veste`, ne inseriscono una nuda con
+`dbops.fn_pgtap_inserisci_veste` e la tolgono con `dbops.fn_pgtap_cancella_veste`: partono solo dove sono ammessi i dati di sviluppo.
 
 ---
 
@@ -278,8 +278,8 @@ c'è ancora, manca.
 * `db/pgtap/anagrafiche/test-veste-accensione-invito-fixture-v1.sql` — la veste che nasce spenta, l'accensione senza
   utente in sessione, l'invito spedito col suo permesso, la fixture dei test, lo stato `REVOCATA` nell'aggregato di
   `anagrafiche.vw_accessi_altri`.
-* `db/pgtap/anagrafiche/test-vesti-postura-app-v1.sql` — la postura dell'applicazione: legge e inserisce, non
-  aggiorna e non cancella.
+* `db/pgtap/anagrafiche/test-vesti-postura-app-v1.sql` — la postura dell'applicazione: legge soltanto.
+* `db/pgtap/config/test-token-verbi-v1.sql` — l'invito e il suo link, dai verbi.
 
 ---
 

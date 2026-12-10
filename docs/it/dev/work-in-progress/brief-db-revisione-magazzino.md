@@ -2,7 +2,12 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-10
 
-**Riparte: Tid**, col via e il range del **giro 3** (l'inventario, Q4, §9). Il giro 1+2 è chiuso: i ventidue changeSet
+**Riparte: il team BE/FE**, con la richiesta del §14.5: la doc è rigenerata e il cancello `check-i18n-keys` è
+**rosso** per le sei voci che mancano nei locales. **Poi Tid**, con il via e il range del giro 4.
+Il **giro 3** (l'inventario) è chiuso lato DB: gli otto changeSet `20261209-37 … -44` e le quattro righe dei CSV sono
+applicati su dbdev e sullo scratch dal 2026-12-10, la verifica è fatta, la doc è rigenerata, i test sono verdi
+(§14.4). Q17 (a) e Q18 (a) sono decise il 2026-12-10.
+Il giro 1+2 è chiuso: i ventidue changeSet
 `20261209-13 … -34` sono applicati su dbdev e sullo scratch dal 2026-12-10, la doc è rigenerata, la concorrenza con
 due sessioni è provata, le pagine `manual/` e la nota di dominio sono aggiornate (§13.9 … §13.11). Il team BE/FE ha
 la richiesta del §13.8. Le decisioni Q10 … Q14 dell'analisi critica (§12) sono prese da Tid il 2026-12-06,
@@ -28,13 +33,19 @@ riapre due, Q3 e Q9 (§12). Il giro 0 (la documentazione) è fatto, la doc rigen
 | 4-novies | ✅ Tid, sessione DB | Q16 (a) decisa; `-34` e i suoi test scritti e provati (2026-12-10) | §13.10 | 4-octies |
 | 4-decies | ✅ Tid | `-34` applicato su scratch e dbdev, doc rigenerata (2026-12-10) | §13.10 | 4-novies |
 | 4-undecies | ✅ sessione DB | La chiusura del giro 1+2: concorrenza, pagine `manual/`, nota di dominio (2026-12-10) | §13.11 | 4-octies |
-| 5 | **Tid** ⏭️, sessione DB | I giri 3, 4 e 5; per ognuno il via e il range da Tid | §9, §12 | 4-decies |
+| 4-duodecies | ✅ sessione DB | Analisi critica prima del giro 3 (2026-12-10) | §14 | 4-undecies |
+| 4-terdecies | ✅ Tid | Q17 (a), Q18 (a) e il via al giro 3 (2026-12-10) | §14.2 | 4-duodecies |
+| 4-quaterdecies | ✅ sessione DB | Giro 3: changeSet, CSV, pgTAP, pagine, la concorrenza (2026-12-10) | §14.4 | 4-terdecies |
+| 4-quaterdecies-bis | ✅ sessione DB | `/verifica-db` sul giro 3 (2026-12-10) | §14.4 | 4-quaterdecies |
+| 4-quindecies | ✅ Tid | Giro 3: apply su dbdev e scratch, doc rigenerata, test verdi (2026-12-10) | §14.4 | 4-quaterdecies |
+| 4-sexdecies | **team BE/FE** ⏭️ | Giro 3: le sei voci i18n, il default della data, i lettori | §14.5 | 4-quaterdecies |
+| 5 | Tid, sessione DB | I giri 4 e 5; per ognuno il via e il range da Tid | §9, §12 | 4-quindecies |
 | 6 | sessione DB | Il giro dei metadati (COMMENT) | §7, §9 | 5 |
 | 7 | sessione DB | La guida del magazzino (decisione di Tid, 2026-12-05) | §5.1 | 5, 6 |
 | 8 | team BE/FE | Le ricadute dei giri di codice | §10 | 5 |
 
 **Decisioni aperte di Tid:** nessuna.
-**Da committare:** niente; il giro 1+2 è committato il 2026-12-10.
+**Da committare:** niente; il giro 1+2 e il giro 3 sono committati il 2026-12-10.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-05. **A chi:** Tid e team DB.
 > **Origine:** richiesta di Tid, 2026-12-05: una revisione dello schema `magazzino` sullo stile di
@@ -94,6 +105,12 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettagli
   * [x] Giro 1+2: `-34` applicato, doc rigenerata (Tid, 2026-12-10)
   * [x] Giro 1+2: la concorrenza con due sessioni, le pagine `manual/` e la nota di dominio (2026-12-10, §13.11)
   * [x] Giro 1+2: `/verifica-db` in una sessione nuova (2026-12-10, §13.10)
+  * [x] Giro 3: l'analisi critica (2026-12-10, §14)
+  * [x] Giro 3: Q17 (a), Q18 (a) e il via (Tid, 2026-12-10)
+  * [x] Giro 3: changeSet, CSV, pgTAP, pagine, la concorrenza con due sessioni (2026-12-10, §14.4)
+  * [x] Giro 3: `/verifica-db` in una sessione nuova (2026-12-10, §14.4)
+  * [x] Giro 3: apply su dbdev e scratch, doc rigenerata, test verdi (Tid, 2026-12-10)
+  * [ ] Giro 3: le sei voci i18n e le altre modifiche del team BE/FE (§14.5)
 * **Fase 5 — Il giro dei metadati** (§7)
 * **Fase 6 — La guida del magazzino** (§5.1)
 * **Fase 7 — Le ricadute BE/FE** (§10)
@@ -569,7 +586,7 @@ Tid, 2026-12-06: Q10 … Q14 come raccomandato; nello sviluppo la soluzione migl
 | Q10 | Il movimento porta il suo **valore** (colonna sul registro); copia e ricalcolo sommano `valore`; a giacenza ≤ 0 il valore è zero, e lo azzera il movimento che ci porta o attraversa lo zero. Sostituisce la strada di Q3 (a), non la sua regola | Giro 1+2 |
 | Q11 | Il pannello delle causali scrive solo descrizione e ordine; `attivo` resta del seed; Q9 decade | Giro 4 (con Q5) |
 | Q12 | Giri 1 e 2 fusi, una sola firma nuova di `script.fn_check_disponibilita_uscita` (ubicazione e beneficiario). Le tre risposte su Q2 (a): **(1)** il beneficiario è il ruolo del soggetto che il blocco porta (`soggetto_ruolo_id`), non il soggetto: lo stesso soggetto in un altro ruolo non consuma il blocco; **(2)** il blocco lo chiude il posting dell'uscita (`vendite.fn_posta_ddt`) attraverso un verbo di `magazzino`, nella stessa transazione; **(3)** un consumo parziale chiude il blocco e ne apre uno nuovo per il residuo, con lo stesso beneficiario (un'attesa non si modifica) | Giro 1+2 |
-| Q13 | L'inventario vale **alla chiusura** del suo giorno: il piano conta i movimenti fino alla fine del giorno, e la registrazione scrive a fine giornata; dopo un inventario registrato al giorno D il magazzino rifiuta movimenti con data ≤ D (la data di chiusura); il valore resta alla media corrente, scritto | Giro 3 |
+| Q13 | L'inventario vale **alla chiusura** del suo giorno: il piano conta i movimenti fino alla fine del giorno, e la registrazione scrive a fine giornata; dopo un inventario registrato al giorno D il magazzino rifiuta movimenti con data ≤ D (la data di chiusura) — ⚠️ **corretta da Q17** (2026-12-10): solo per gli articoli contati; il valore resta alla media corrente, scritto | Giro 3 |
 | Q14 | Un lucchetto per seriale, in entrata e in uscita, prima del 9-bis; **D-L2-e** (Lotto 2, la corsa «benigna» delle entrate) è revocata | Giro 1+2 |
 
 **Le decisioni del 2026-09-02 che il giro 1+2 revoca o completa** (riscontro del 2026-12-06 con
@@ -707,7 +724,8 @@ per tutti senza che nessuno l'abbia deciso, che è ciò che M-3 voleva impedire.
 
 ### 13.9 Che cosa è scritto, come è provato, che cosa resta — 2026-12-10
 
-**Scritto** (applicato su dbdev e sullo scratch il 2026-12-10). I numeri `-35 … -42` del range sono liberi.
+**Scritto** (applicato su dbdev e sullo scratch il 2026-12-10). ⚠️ I numeri `-35 … -42`
+del range non sono più liberi: `-35` e `-36` li usa un'altra sessione (viste del cruscotto, 2026-12-10).
 
 | ChangeSet | Che cosa |
 | --- | --- |
@@ -804,3 +822,154 @@ sezioni «Che cosa oggi non copre» corrette dal giro sono tolte. Restano quelle
 **Per il giro 3.** La registrazione prende già i lucchetti degli articoli contati, prima di leggere il piano: due
 inventari dello stesso magazzino non scrivono più due volte la stessa correzione (letto sul corpo, non provato con
 due sessioni). A Q4 restano il taglio alla data e il lucchetto sul magazzino intero.
+
+## 14. Analisi critica prima del giro 3 — 2026-12-10
+
+Letta sui corpi della doc auto-generata (rigenerata dopo `-34`): `fn_inventario_piano`, `fn_posta_inventario`,
+`fn_scrivi_movimento`, `fn_prendi_lucchetti_registro`, `fn_aggiungi_inventario`,
+`script.fn_check_documento_interno_registrabile`, `fn_check_ddt_merce`, `fn_check_reso_merce`, e chi passa
+`p_data_mov`. Niente è provato con un caso costruito. Guide: `_documenti-interni` e `_dominio-magazzino`
+**indietro per costruzione** (descrivono già il taglio come «deciso», si aggiornano all'apply);
+`storicizzazione-tabelle` e `gestione-ddt` **coerenti**.
+
+### 14.1 Che cosa la lettura trova
+
+| # | Fatto | Conseguenza |
+| --- | --- | --- |
+| G3-a | I posting datano i movimenti all'**inizio** del giorno del documento; l'arrivo della bolla di trasferimento e lo storno a `now()` | Il taglio è `data_mov < fn_inizio_giorno_operativo(data + 1)`; la registrazione scrive all'ultimo istante del giorno |
+| G3-b | Il piano decide `INV_INIZIALE` con «nessun movimento, di qualunque data» | Anche questa domanda si taglia alla data, o un articolo mosso solo dopo D riceve `RETT_POS` sul suo primo carico |
+| G3-c | Col taglio, un delta negativo può superare la giacenza di **oggi** (a registro 10, contati 4, poi ne escono 7: il delta è −6, in casa ce ne sono 3). Oggi non può succedere | Il rifiuto è giusto (manca un'entrata a registro), ma la check non lo sa: «Registra» resterebbe acceso. La check chiede anche la disponibilità delle righe con delta negativo |
+| G3-d | Una riga senza differenza non scrive movimenti | La chiusura si legge dalle **righe degli inventari registrati**, non dai movimenti |
+| G3-e | La data arriva al registro da inventario, rettifica, trasferimento (due magazzini), bolla e reso | La regola sta in **una** funzione `script.fn_check_*`, che chiamano la primitiva (sotto i lucchetti) e le tre check dei pulsanti |
+| G3-f | `inventari.data` non ha un limite: si può registrare un inventario di domani | Con Q13 chiuderebbe il magazzino in anticipo → Q18 |
+
+### 14.2 Le decisioni
+
+**Decise da Tid il 2026-12-10, come raccomandato: Q17 (a), Q18 (a).**
+
+**Q17 — Che cosa chiude un inventario registrato: il magazzino o gli articoli contati?** Q13 dice «il magazzino
+rifiuta movimenti con data ≤ D». Ma un inventario può contare una parte degli articoli (il piano chiama il resto
+`NON_CONTATA`: «informazione, non blocco»), e un movimento retrodatato di un articolo non contato non smentisce nessun
+delta. (a) Si chiude la coppia **(magazzino, articolo contato)**; (b) si chiude il magazzino intero, come scritto.
+**Raccomandazione: (a)**. **Corregge Q13** nel perimetro, e **fa cadere il lucchetto sul magazzino intero di Q4**: i
+lucchetti per (magazzino, articolo), che registrazione e primitiva prendono già, bastano. Con (b) il lucchetto
+esclusivo serve.
+
+**Q18 — Un inventario si registra prima che il suo giorno sia finito?** «Alla chiusura del giorno» è vero solo a giorno
+finito. Registrato a mezzogiorno con la data di oggi, fino a mezzanotte ferma ogni movimento degli articoli contati:
+bolle, resi, annulli, arrivi. (a) Si registra solo un inventario di un giorno **già finito**: la conta fatta al
+mattino prima di aprire porta la data di ieri; annulli e arrivi, datati adesso, non incontrano mai una chiusura;
+(b) si ammette anche oggi, col blocco fino a mezzanotte; in ogni caso mai una data futura. **Raccomandazione: (a)**.
+Il default della testata (oggi) resta: il pulsante è spento col motivo finché il giorno non è finito.
+
+### 14.3 Il contenuto del giro
+
+1. La check della chiusura (nuova) e il suo codice d'errore. La frase dice il rimedio: una rettifica con data
+   successiva. Cambiare solo la data di una bolla già uscita davvero prima della conta scaricherebbe la merce **due
+   volte**, perché il conteggio l'ha già trovata mancante.
+2. `fn_scrivi_movimento`: la check dopo i lucchetti, firma invariata. L'inventario non ferma sé stesso: mentre
+   registra è ancora `CONFIRM`.
+3. `fn_inventario_piano`: il taglio (G3-a, G3-b). `fn_posta_inventario`: la data di fine giorno.
+4. `fn_check_documento_interno_registrabile`: chiusura, giorno finito (Q18), disponibilità (G3-c).
+   `fn_check_ddt_merce` e `fn_check_reso_merce`: la chiusura.
+5. pgTAP: movimento dopo D fuori dal piano; movimento retrodatato di un articolo contato rifiutato, di uno non contato
+   ammesso; riga invariata che chiude lo stesso; secondo inventario a data ≤ D rifiutato; delta negativo oltre la
+   giacenza, pulsante spento; i due estremi del giorno. I test che registrano un inventario con la data di default
+   vanno censiti: con Q18 (a) cambiano data.
+6. Pagine `manual/`, le due note di dominio, la richiesta al BE/FE (codici e `reason_key` nuovi).
+
+### 14.4 Che cosa è scritto, come è provato, che cosa resta — 2026-12-10
+
+**Applicato da Tid il 2026-12-10** su dbdev e sullo scratch; doc rigenerata, test verdi. Le firme esistenti non
+cambiano.
+
+| ChangeSet | Che cosa |
+| --- | --- |
+| `-37` | `script.fn_check_registro_chiuso` (nuova): il giorno già contato, per (magazzino, articolo) |
+| `-38` | `fn_inventario_piano`: il registro fino alla chiusura del giorno, anche per decidere il primo carico |
+| `-39` | `fn_posta_inventario`: i movimenti all'ultimo istante del giorno; i commenti di `inventari_righe.qta_sistema` e `inventari.data` |
+| `-40` | `fn_scrivi_movimento`: il passo 8-ter, dentro i lucchetti |
+| `-41` | `fn_check_documento_interno_registrabile`: giorno non finito, giorno chiuso, merce già uscita |
+| `-42`, `-43` | `fn_check_ddt_merce`, `fn_check_reso_merce`: il giorno chiuso |
+| `-44` | `dbops.fn_pgtap_crea_inventario`: senza data, l'inventario è di ieri |
+
+Con loro: due righe in `codici_errore.csv` e due in `messaggi_errore.csv` (id 1640 e 1641). Test nuovo
+`test-inventario-alla-data-v1` (31); `test-fn-scrivi-movimento-controlli-v1` passa da 26 a 28. Pagine: undici
+aggiornate e una nuova (`fn_check_registro_chiuso`), le due note di dominio, l'analisi del carico e scarico.
+
+**Test esistenti adattati.** Nessuna attesa è allentata: cambiano le fixture, che registravano inventari di oggi o
+contavano due volte lo stesso articolo alla stessa data. Sono `test-fn-posta-inventario-v1`,
+`test-sorgente-registro-v1`, `test-capability-documenti-interni-v1`, `test-presidi-magazzino-grana-v1` e
+`test-sorgenti-orfane-v1`.
+
+**Provato sullo scratch, in `ROLLBACK`:** il lotto intero; i pgTAP che nominano gli oggetti toccati, senza rossi in
+più di prima. ⚠️ Non corso: `test-documenti-numerazione-trasloco-v1`, che lo strumento non sa provare perché non
+comincia con `BEGIN`. Il caricamento dei due CSV, che la prova non copre, è confermato dall'apply: le quattro righe
+ci sono su tutti e due i database.
+
+**Provato su una copia dello scratch** in un cluster PostgreSQL 19 usa-e-getta, poi cancellato. Come
+l'applicazione, con RLS e permessi veri: `test-inventario-alla-data-v1`, `test-fn-posta-inventario-v1` e
+`test-capability-documenti-interni-v1`, tutti verdi. Con due sessioni, la prima aperta 1,5 secondi e la seconda
+partita dopo 0,5:
+
+| Prima sessione | Seconda sessione | Esito |
+| --- | --- | --- |
+| inventario di X al giorno D | rettifica di X a D | aspetta, poi `E_MAG_REGISTRO_CHIUSO` |
+| inventario di X a D | rettifica di W, non contato, a D | non aspetta, passa |
+| rettifica di X (+1) a D | inventario di X a D | aspetta, poi conta anche quel +1 (`qta_sistema` 11) |
+| inventario di X a D | un altro inventario di X a D | aspetta, poi `E_MAG_REGISTRO_CHIUSO` |
+| inventario di X in A a D | trasferimento di X da B ad A, a D | aspetta, poi `E_MAG_REGISTRO_CHIUSO` |
+| trasferimento di X da B ad A, a D | inventario di X in A a D | aspetta, poi conta anche l'arrivo |
+
+È la prova che, con Q17 (a), il lucchetto sul magazzino intero di Q4 non serve.
+
+**Un residuo per il giro 5 — S-C11.** La check dei documenti interni non vede la merce che manca a una **rettifica**
+negativa o a un **trasferimento**, né il seriale in entrata già presente altrove: il pulsante resta acceso e rifiuta la
+primitiva. C'era già prima del giro; per l'inventario è corretto (motivo `MERCE_GIA_USCITA`). È scritto nella pagina
+della check.
+
+**La verifica del giro 3** (`/verifica-db`, sessione nuova, 2026-12-10). Nessun difetto nei corpi. Corretti un
+censimento saltato e una riga stantia:
+
+* il commento di `inventari_righe.qta_sistema` diceva ancora «al momento del confronto»: ora dice la chiusura del
+  giorno, e `inventari.data`, che non ne aveva, dice che cosa chiude (`-39`);
+* la testata di `test-fn-scrivi-movimento-controlli-v1` contava ancora 25 asserzioni.
+
+Provato anche un sospetto, caduto: più righe dello stesso articolo non ingannano il motivo `MERCE_GIA_USCITA`, perché
+ogni riga è una posizione diversa. Dopo le correzioni il lotto è stato rieseguito insieme al giro del token
+(`20261210-01 … -19`), in `ROLLBACK` sullo scratch, coi pgTAP verdi.
+
+### 14.5 Richiesta al team BE/FE
+
+**Prima del merge:** sei voci nuove in `it.json` e `en.json`. Senza, il pulsante è spento con un suggerimento vuoto.
+⚠️ Il cancello `check-i18n-keys` è **rosso dal 2026-12-10**: legge le chiavi dalla doc, che ora è rigenerata, e segnala
+queste sei e nessun'altra.
+
+| `reason_key` | Testo proposto |
+| --- | --- |
+| `magazzino.registro.blocco.registro_chiuso` | Articolo già contato da un inventario a questa data o dopo |
+| `magazzino.documenti_interni.registra_reason.giorno_non_finito` | L'inventario si registra quando il suo giorno è finito |
+| `magazzino.documenti_interni.registra_reason.registro_chiuso` | Un articolo è già stato contato da un inventario a questa data o dopo |
+| `magazzino.documenti_interni.registra_reason.merce_gia_uscita` | Una differenza toglie più merce di quella rimasta: a registro manca un'entrata |
+| `vendite.ddt.azione_reason.registro_chiuso` | Un articolo è già stato contato da un inventario alla data della bolla o dopo |
+| `vendite.reso.azione_reason.registro_chiuso` | Un articolo è già stato contato da un inventario alla data del reso o dopo |
+
+**Da cambiare:**
+
+* Rigenerare `error_policies_generated.py`: due codici nuovi, `E_MAG_REGISTRO_CHIUSO` e
+  `E_MAG_INVENTARIO_GIORNO_APERTO`, tutti e due `CONFLITTO_STATO`.
+* `frontend/src/magazzino/components/ApriDocumentoInternoDialog.vue`: la data nasce **oggi** per tutte le famiglie. Un
+  inventario di oggi si registra da domani: valutate la data di ieri per l'inventario, o dirlo in `data_aiuto`.
+* `backend/scripts/tests/smoke-magazzino-inventario-primo-carico.py`: crea due inventari senza data (righe 99 e 127) e
+  li registra: dall'apply del 2026-12-10 tutti e due ricevono `E_MAG_INVENTARIO_GIORNO_APERTO`, anche il secondo, che si aspetta
+  il rifiuto della riga. Vogliono `data` di ieri.
+
+**Censite:**
+
+* chi altro crea e registra inventari senza passare la data. `test_ddt_cambia_stato_db.py` usa il builder pgTAP, che ora
+  nasce a ieri, e dalla lettura non va toccato;
+* chi mostra o usa `qta_sistema` come «giacenza di adesso»: è la giacenza **alla chiusura del giorno
+  dell'inventario**, nel piano e sulla riga registrata. La colonna «A sistema» si può chiamare «A sistema a quella
+  data».
+
+**Non cambia:** nessuna firma, nessun campo tolto o rinominato nelle risposte.

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_accendi_veste`
 
-> **Ultimo aggiornamento**: 4 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -10,6 +10,7 @@
 >
 > Approfondimento funzioni:
 >
+> * [anagrafiche.fn_accetta_invito_veste](/dbzero/anagrafiche/funzioni/fn_accetta_invito_veste) — il link dell'invito: la strada dell'applicazione
 > * [anagrafiche.fn_invita_veste](/dbzero/anagrafiche/funzioni/fn_invita_veste) — l'invito: crea la veste esterna spenta
 > * [anagrafiche.fn_crea_veste](/dbzero/anagrafiche/funzioni/fn_crea_veste) — la madre della veste esterna, spenta o accesa
 > * [anagrafiche.fn_crea_operatore](/dbzero/anagrafiche/funzioni/fn_crea_operatore) — crea la veste OPERATORE, sempre spenta
@@ -26,8 +27,9 @@
 
 `anagrafiche.fn_accendi_veste` accende una veste di una credenziale: quando la persona accetta l'invito, o quando il provisioning dei dati di sviluppo prepara i suoi utenti. Risponde se la veste c'era.
 
-È la sede unica dell'accensione: la chiamano il backend al consumo del token d'invito e, dentro il database, il
-provisioning dei dati di sviluppo e la fixture pgTAP `dbops.fn_pgtap_crea_operatore_umano`.
+È la sede unica dell'accensione, ed è **riservata al proprietario**: non chiede il token né un permesso, quindi
+l'applicazione non la esegue. La chiamano il verbo del link dell'invito, la conferma di una domanda d'iscrizione, la
+nascita del primo amministratore e il provisioning dei dati di sviluppo.
 
 ---
 
@@ -52,7 +54,7 @@ non lo è, la credenziale resta com'era (vedi la scheda del trigger di sincroniz
 Accendere una veste può fallire per i controlli della tabella: per esempio una seconda veste accesa dello stesso
 tipo sulla stessa credenziale o sullo stesso ruolo la ferma l'indice unico.
 
-Il token dell'invito e il permesso di chi accende sono del backend.
+Il token e il permesso li controlla chi chiama.
 
 ---
 
@@ -68,9 +70,11 @@ Più quelli dei trigger e degli indici della tabella.
 
 ### Test
 
-* Nessun test chiama la funzione direttamente. La esercitano `db/pgtap/anagrafiche/test-fn-provisiona-dati-di-sviluppo-v1.sql`
-  (tutte le vesti dei dati di prova accese, anche alla seconda corsa) e ogni fixture che crea un operatore con
-  `dbops.fn_pgtap_crea_operatore_umano`.
+* `db/pgtap/anagrafiche/test-veste-accensione-invito-fixture-v1.sql` — il link accende senza utente in sessione, e
+  l'applicazione che chiama la funzione riceve il permesso negato.
+* `db/pgtap/config/test-token-verbi-v1.sql` — l'accensione dal link, per un operatore e per un cliente.
+* `db/pgtap/anagrafiche/test-fn-provisiona-dati-di-sviluppo-v1.sql` — tutte le vesti dei dati di prova accese, anche
+  alla seconda corsa.
 * Nessun test prova la risposta falsa (veste di un'altra credenziale, tipo non ammesso, veste inesistente), la
   veste già accesa senza scrittura, né gli argomenti mancanti.
 
@@ -80,6 +84,8 @@ Più quelli dei trigger e degli indici della tabella.
 
 * 2026-10-18 — nasce come sede unica dell'accensione, che prima era scritta nel backend al consumo dell'invito e
   nella fixture pgTAP degli operatori.
+* 2026-12-10 — riservata al proprietario: l'applicazione accende una veste solo dal link dell'invito
+  (`brief-db-accessi-area-clienti`).
 
 ---
 

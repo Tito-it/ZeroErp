@@ -1526,8 +1526,8 @@ sei mesi.
 
 > ⚠️ **2026-12-06, tre precisazioni della [revisione](brief-db-revisione-magazzino.md).** (1) «Ri-sommare»
 > vuol dire sommare la colonna `valore` dei movimenti (Q10, vedi il punto 3). (2) La retrodatazione ha un
-> limite nuovo: dopo un inventario registrato al giorno D il magazzino rifiuta movimenti con data ≤ D, la
-> data di chiusura (Q13, giro 3); il ricalcolo e le vie per riparare la copia restano. (3) Il ricalcolo
+> limite nuovo: dopo un inventario registrato al giorno D gli **articoli contati** rifiutano, in quel
+> magazzino, movimenti con data ≤ D (Q13, corretta da Q17 il 2026-12-10, giro 3); il ricalcolo e le vie per riparare la copia restano. (3) Il ricalcolo
 > prende lo stesso lucchetto (magazzino, articolo) delle scritture (S-B7, G1-a).
 >
 > **La verità è il registro dei movimenti. L'accumulatore è una copia veloce.**
@@ -2323,7 +2323,7 @@ causali.
 | **M-6** | — | — | la vista per il **portale**: ancora nessun lotto |
 | **M-7** | 36 file in `db/pgtap/magazzino/`; la CI da zero e i pgTAP di kit e seriali col runner (2026-11-29) | P1: un pgTAP per il trasferimento fra due aziende | giro 5 |
 | **M-8** | la utility dello specchio, `magazzino.fn_storna_movimenti_sorgente` (annullo di bolla e reso) | storno d'entrata senza blocchi ma col fisico (S-B10); l'annullo della bolla storna sempre, non solo dallo stato di emissione (S-B6) | giro 1+2 |
-| **inventario** | — | il piano conta il registro fino alla **chiusura** del suo giorno; dopo la registrazione al giorno D, nessun movimento con data ≤ D (Q4, Q13) | giro 3 |
+| **inventario** | — | il piano conta il registro fino alla **chiusura** del suo giorno; dopo la registrazione al giorno D, nessun movimento con data ≤ D per gli articoli contati (Q4, Q13, Q17); si registra solo a giorno finito (Q18) | giro 3 |
 | **anagrafiche e causali** | — | magazzino, lotto, ubicazione, asset usati non si spengono: si ritirano con `obsoleto_dal` (Q1); le causali dal pannello solo descrizione e ordine (Q5, Q11) | giro 4 |
 | **trasferimento interno** | lato DB completo | portato a video: l'involucro di capability e la richiesta al BE/FE (Q8 (a)) | giro 5 |
 

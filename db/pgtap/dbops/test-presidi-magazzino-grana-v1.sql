@@ -77,7 +77,8 @@ BEGIN
     SELECT i.id INTO v_iva FROM config.iva i WHERE i.attivo ORDER BY i.id LIMIT 1;
     INSERT INTO _fix VALUES (v_a, v_b, v_s, v_l, v_z, v_la, v_lb, v_iva);
 
-    INSERT INTO magazzino.inventari (magazzino_id) VALUES (v_a) RETURNING id INTO v_inv;
+    -- Di ieri: un inventario si registra solo a giorno finito.
+    INSERT INTO magazzino.inventari (magazzino_id, data) VALUES (v_a, script.fn_data_operativa() - 1) RETURNING id INTO v_inv;
     INSERT INTO magazzino.inventari_righe (inventario_id, articolo_id, qta_contata, costo_unitario) VALUES (v_inv, v_s, 10, 5);
     INSERT INTO magazzino.inventari_righe (inventario_id, articolo_id, lotto_id, qta_contata, costo_unitario) VALUES (v_inv, v_l, v_la, 6, 3);
     INSERT INTO magazzino.inventari_righe (inventario_id, articolo_id, lotto_id, qta_contata, costo_unitario) VALUES (v_inv, v_l, v_lb, 6, 3);

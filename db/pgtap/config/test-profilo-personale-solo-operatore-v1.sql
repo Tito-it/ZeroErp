@@ -84,9 +84,7 @@ BEGIN
             -- La veste del cliente dalla fixture, con l'azienda del suo conto.
             v_id := dbops.fn_pgtap_crea_veste(v_auth, v_r.sr, 'CLIENTE', NULL, false);
         ELSE
-            INSERT INTO anagrafiche.identita_digitali (soggetto_ruolo_id, auth_user_id, ruolo_applicativo, attivo)
-            VALUES (v_r.sr, v_auth, v_r.ruolo::config.ruolo_applicativo, false)
-            RETURNING id INTO v_id;
+            v_id := dbops.fn_pgtap_crea_veste(v_auth, v_r.sr, v_r.ruolo::config.ruolo_applicativo, NULL, false);
         END IF;
         IF v_r.accesa THEN
             PERFORM dbops.fn_pgtap_imposta_veste(v_id, jsonb_build_object('attivo', true));

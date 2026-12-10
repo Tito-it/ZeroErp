@@ -38,8 +38,9 @@
 --    8) ⛔ la sessione vuota e la veste OPERATORE senza utente: nessuna
 --    9) la veste OPERATORE di A la vede anche l'operatore di B
 --   La scrittura diretta
---   10) ⛔ l'operatore di A non scrive una veste CLIENTE su B (WITH CHECK)
---   11) ⭐ l'operatore di B si'
+--   10) ⛔ nessuno scrive la tabella direttamente, nemmeno l'operatore di B una
+--       veste su B: l'app legge soltanto (90_end/20261210-16)
+--   11) la rete resta: la policy ef_whitelist ha il WITH CHECK
 --   «Altri accessi» (vw_accessi_altri)
 --   12) per l'operatore di A: le credenziali con una veste su A, con quella sola
 --   13) per l'operatore di B: le credenziali con una veste su B
@@ -253,13 +254,22 @@ EXCEPTION
     WHEN OTHERS THEN RETURN 'ALTRO ' || SQLSTATE || ' ' || SQLERRM;
 END $$;
 
+CREATE TEMP TABLE _scritture (lato text, esito text);
 SELECT pg_temp.op('A');
-SELECT is(pg_temp.scrivi_veste_su_b(), 'RIFIUTATA',
-    '10. l''operatore di A non scrive una veste CLIENTE su B (WITH CHECK)');
-
+INSERT INTO _scritture SELECT 'A', pg_temp.scrivi_veste_su_b();
 SELECT pg_temp.op('B');
-SELECT is(pg_temp.scrivi_veste_su_b(), 'PASSATA',
-    '11. l''operatore di B la scrive');
+INSERT INTO _scritture SELECT 'B', pg_temp.scrivi_veste_su_b();
+SELECT is(
+    (SELECT string_agg(lato || '=' || esito, ',' ORDER BY lato) FROM _scritture),
+    'A=RIFIUTATA,B=RIFIUTATA',
+    '10. nessun operatore scrive una veste direttamente: passa dai verbi');
+
+SELECT is(
+    (SELECT count(*)::int FROM pg_policy p
+      WHERE p.polrelid = 'anagrafiche.identita_digitali'::regclass
+        AND p.polname LIKE '%ef_whitelist%' AND p.polwithcheck IS NOT NULL),
+    1,
+    '11. la rete resta: la policy ef_whitelist ha il WITH CHECK');
 
 -- ============================================================
 -- 12-13 «Altri accessi»
@@ -276,8 +286,8 @@ SELECT is(pg_temp.altri(), 'u1=-,u2=1,u5=1',
 -- 14-15 La sincronizzazione dell'account (GR-8)
 -- ============================================================
 -- ⛔ Dal verbo, non con un UPDATE: il runner e' l'applicazione, che su
---   identita_digitali non ha UPDATE (le vesti le cambiano i verbi DEFINER,
---   v_tabelle_app_solo_insert). La strada dell'operatore e' la revoca, che
+--   identita_digitali ha il solo SELECT (le vesti le cambiano i verbi DEFINER,
+--   v_tabelle_sola_lettura_app). La strada dell'operatore e' la revoca, che
 --   chiede il livello TUTTO sui clienti (fn_guard_gestione_veste): l'operatore
 --   costruito non ha aree, e il livello lo da' la fixture.
 SELECT dbops.fn_pgtap_concedi_livello_area((SELECT auth_user_id FROM _mondi WHERE lato = 'A'),

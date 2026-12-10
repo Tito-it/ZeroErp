@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `dbops.fn_pgtap_crea_inventario`
 
-> **Ultimo aggiornamento**: 23 novembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -33,6 +33,16 @@ I campi facoltativi del verbo (data, descrizione, provenienza) si passano insiem
 
 ---
 
+### ⚠️ La data, se non la passi, è ieri
+
+Un inventario si registra solo quando il suo giorno è finito, e la fixture nasce pronta per essere
+registrata: senza `data` prende il giorno prima di oggi, mentre il verbo prenderebbe oggi. Un test
+che registra due inventari dello **stesso articolo** passa le due date: a data uguale il secondo è
+rifiutato (`E_MAG_REGISTRO_CHIUSO`). Lo stesso vale per un carico che il test scrive dopo: con una data
+fino a ieri, su un articolo già contato, è rifiutato.
+
+---
+
 ### Test
 
 Non ha un test suo: la presidiano i file che la usano.
@@ -42,6 +52,7 @@ Non ha un test suo: la presidiano i file che la usano.
 ### Note di migrazione
 
 * 2026-11-23 — nasce quando i pgTAP dei documenti interni smettono di scrivere le tabelle a mano, in vista della chiusura delle tabelle all'applicazione (`brief-db-magazzino-tutte-le-scritture-dal-verbo`).
+* 2026-12-10 — senza `data` l'inventario è di ieri (`brief-db-revisione-magazzino`).
 
 ---
 

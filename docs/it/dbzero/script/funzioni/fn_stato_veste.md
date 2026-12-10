@@ -27,15 +27,12 @@ BEGIN ATOMIC
          END AS "case",
      tk.scade_at
     FROM (anagrafiche.identita_digitali idg
-      LEFT JOIN LATERAL ( SELECT max(t.scadenza) AS scade_at,
-             max(t.data_insert) AS emesso_at
-            FROM config.token_monouso t
-           WHERE ((t.identita_id = idg.id) AND (NOT t.utilizzato) AND (t.scadenza > now()))) tk ON (true))
+      CROSS JOIN LATERAL config.fn_invito_pendente_della_veste(idg.id) tk(scade_at, emesso_at))
    WHERE (idg.id = fn_stato_veste.p_identita_id);
 END
 
 COMMENT ON FUNCTION script.fn_stato_veste(p_identita_id bigint)
-IS 'Lo stato di UNA veste, calcolato solo a DB: ATTIVO (accesa), REVOCATA (spenta dall''amministratore, porta il segno revocata_at: non si riaccende finche'' un nuovo invito non toglie il segno, anche se un token e'' in volo), PENDING (spenta, invito pendente e la sua email partita: invito_inviato_at >= emissione del token), NON_SPEDITO (spenta, invito pendente, email di quel token non partita), DISATTIVO (spenta, nessun invito pendente). Invito pendente = token di config.token_monouso della veste (identita_id) non usato e non scaduto; con piu'' token vale il MAX di scadenza ed emissione. token_scade_at = scadenza del token pendente piu'' lontano, anche per una veste REVOCATA. Zero righe per un id assente; NESSUNO (nessuna veste) resta a chi cerca la veste. La leggono anagrafiche.vw_accessi_altri e lo stato accessi della scheda di cliente e fornitore.';
+IS 'Lo stato di UNA veste, calcolato solo a DB: ATTIVO (accesa), REVOCATA (spenta dall''amministratore, porta il segno revocata_at: non si riaccende finche'' un nuovo invito non toglie il segno, anche se un token e'' in volo), PENDING (spenta, invito pendente e la sua email partita: invito_inviato_at >= emissione del token), NON_SPEDITO (spenta, invito pendente, email di quel token non partita), DISATTIVO (spenta, nessun invito pendente). L''invito pendente lo legge config.fn_invito_pendente_della_veste (i token della veste non usati e non scaduti). token_scade_at = scadenza del token pendente piu'' lontano, anche per una veste REVOCATA. Zero righe per un id assente; NESSUNO (nessuna veste) resta a chi cerca la veste. La leggono anagrafiche.vw_accessi_altri, script.fn_get_operatore_detail e lo stato accessi della scheda di cliente e fornitore. SECURITY INVOKER: la veste la vede chi ha l''azienda nel perimetro.';
 ```
 
 </div>

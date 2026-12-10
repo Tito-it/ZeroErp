@@ -1,6 +1,6 @@
 # Guida — Un database che resta veloce
 
-> **Ultimo aggiornamento**: 9 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > **Destinatari**: sviluppatori database e backend, e chiunque debba capire perché
 > una schermata o un test è diventato lento
@@ -126,6 +126,7 @@ Ognuno ha la sua regola nelle linee guida; qui c'è il sintomo, per riconoscerlo
 | Sintomo | Che cosa succede | Regola |
 | --- | --- | --- |
 | Una lista diventa lenta in proporzione alle sue righe | per ogni riga si ricalcola qualcosa che ha sempre la stessa risposta: la storia di un documento, il perimetro dell'utente | [§13.2](/linee-guida-sql#132-cio-che-non-dipende-dalla-riga-si-calcola-una-volta) |
+| Una vista chiama la stessa funzione più volte per riga, anche se nel testo compare una volta sola | il planner «apre» la sottoquery e ricopia il calcolo in ogni colonna che lo usa | [§13.2](/linee-guida-sql#132-cio-che-non-dipende-dalla-riga-si-calcola-una-volta) |
 | Veloce da amministratore, lenta come applicazione | una condizione non è «sicura» per il planner e non entra nell'indice sotto la policy | [§8.5-bis](/linee-guida-sql#85-bis-sotto-una-policy-rls-entra-nellindice-solo-una-clausola-leakproof), [§13.3](/linee-guida-sql#133-un-cast-o-una-funzione-nel-join-verso-una-tabella-sotto-policy) |
 | Una funzione costa sempre uguale, anche quando il lavoro è poco | ripianifica a ogni chiamata invece di tenere il piano in memoria | [§13.4](/linee-guida-sql#134-il-piano-generico-plan_cache_mode-sulla-funzione) |
 | Secondi su una funzione che dovrebbe metterci millisecondi, anche a database vuoto | il planner stima un lavoro enorme e compila la query (JIT) prima di eseguirla | [§13.5](/linee-guida-sql#135-il-jit-jit-off-dove-il-piano-tiene-i-rami-di-piu-modi) |
