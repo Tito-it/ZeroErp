@@ -116,6 +116,11 @@ la spia `dbops.vw_magazzino_dipendenze_inverse`, che deve restare vuota.
   * L'inventario ha un **piano** (`fn_inventario_piano`): per ogni posizione, il contato,
     il registro, la differenza e che cosa la registrazione ne farà. È la stessa sede per il
     video e per la registrazione.
+  * L'inventario vale **alla chiusura del suo giorno**: il piano conta il registro fino a lì,
+    si registra solo a giorno finito, e da quel momento gli articoli contati non accettano più,
+    in quel magazzino, movimenti con quella data o una precedente. La regola sta in
+    `script.fn_check_registro_chiuso`: la chiedono la porta, dentro i lucchetti, e i pulsanti di
+    documenti interni, bolla e reso.
 * **Eventi degli asset** — `eventi_assets`: la vita di un pezzo serializzato (installazione,
   rientro, sostituzione, manutenzione). Oggi non c'è un'operazione che li registri a
   magazzino.
@@ -170,11 +175,6 @@ E ciò che le regole di oggi non coprono:
 
 * ⚠️ **Lo spostamento fra scaffali** dello stesso magazzino si ferma sui blocchi come
   un'uscita, anche se la merce non lascia il magazzino.
-* ⚠️ **L'inventario non taglia alla data**: il piano conta tutto il registro del magazzino
-  al momento della registrazione, che scrive i movimenti alla data dell'inventario, e niente
-  ferma il magazzino fra la conferma e la registrazione. È deciso che il piano
-  conti il registro fino alla data dell'inventario e che la registrazione prenda un lucchetto
-  per magazzino.
 * ⚠️ **Le anagrafiche usate non si spengono**: un magazzino, un'ubicazione, un lotto, un
   asset, una causale che compaiono in un movimento, in un blocco (anche chiuso), in un
   documento o in una nota non si spengono più, nemmeno a saldo zero. È deciso che magazzini,

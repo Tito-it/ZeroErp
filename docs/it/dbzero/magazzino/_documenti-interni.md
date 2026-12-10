@@ -1,4 +1,4 @@
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 
 ### 📋 I documenti interni di magazzino — la famiglia
 
@@ -47,6 +47,19 @@ da lì: un nome di tabella non arriva mai da chi chiama.
   [magazzino.trgfn_documento_interno_guard_stato_strada](/dbzero/magazzino/funzioni/trgfn_documento_interno_guard_stato_strada),
   la matrice
   [magazzino.trgfn_documento_interno_guard_transizione](/dbzero/magazzino/funzioni/trgfn_documento_interno_guard_transizione).
+
+### ⭐ La data del documento, e i giorni già contati
+
+La data è quella con cui la merce si muove sul registro, e si sceglie in bozza.
+
+* **L'inventario vale alla chiusura del suo giorno**: si confronta con il registro fino a lì, e si
+  registra solo quando il giorno è finito (`E_MAG_INVENTARIO_GIORNO_APERTO`).
+* **Un inventario registrato chiude quel giorno per gli articoli contati**, in quel magazzino: una
+  rettifica, un trasferimento (in partenza o in arrivo) o un altro inventario con quella data o una
+  precedente non si registrano più (`E_MAG_REGISTRO_CHIUSO`). Gli articoli non contati restano
+  liberi.
+* La regola vale anche per bolle e resi, ed è scritta una volta sola in
+  [script.fn_check_registro_chiuso](/dbzero/script/funzioni/fn_check_registro_chiuso).
 
 ### Lo storico: come un dato deciso, bozza compresa
 

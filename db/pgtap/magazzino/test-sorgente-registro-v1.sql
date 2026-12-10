@@ -63,7 +63,8 @@ BEGIN
     INSERT INTO magazzino.lotti (articolo_id, codice, data_arrivo) VALUES (v_l, 'PGT-SREG-LA', script.fn_data_operativa() - 10) RETURNING id INTO v_la;
     INSERT INTO magazzino.lotti (articolo_id, codice, data_arrivo) VALUES (v_l, 'PGT-SREG-LB', script.fn_data_operativa() - 5)  RETURNING id INTO v_lb;
     SELECT i.id INTO v_iva FROM config.iva i WHERE i.attivo ORDER BY i.id LIMIT 1;
-    INSERT INTO magazzino.inventari (magazzino_id) VALUES (v_mag) RETURNING id INTO v_inv;
+    -- Di ieri: un inventario si registra solo a giorno finito.
+    INSERT INTO magazzino.inventari (magazzino_id, data) VALUES (v_mag, script.fn_data_operativa() - 1) RETURNING id INTO v_inv;
     INSERT INTO magazzino.inventari_righe (inventario_id, articolo_id, qta_contata, costo_unitario) VALUES (v_inv, v_s, 10, 5);
     INSERT INTO magazzino.inventari_righe (inventario_id, articolo_id, lotto_id, qta_contata, costo_unitario) VALUES (v_inv, v_l, v_la, 6, 3);
     INSERT INTO magazzino.inventari_righe (inventario_id, articolo_id, lotto_id, qta_contata, costo_unitario) VALUES (v_inv, v_l, v_lb, 6, 3);

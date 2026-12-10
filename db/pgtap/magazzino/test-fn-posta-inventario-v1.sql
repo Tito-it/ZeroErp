@@ -7,6 +7,10 @@
 --   decise dal magazzino (D-L2-m) e il ritorno in bozza (C13). Brief:
 --   brief-db-magazzino-lotto-2-motore, sezioni 3, 4.5, 7.
 --
+-- ⚠️ Le date: un inventario si registra a giorno finito, e chiude fino a quel giorno gli
+--   articoli che ha contato. Il primo conteggio e' di due giorni fa, il secondo di ieri (la
+--   data che da' il builder). Il taglio alla data ha il suo file: test-inventario-alla-data-v1.
+--
 -- ⚠️ Fixture COSTRUITA: un magazzino A UBICAZIONI (UX, UY) e uno senza, un
 --   articolo gestito, uno per lotti, uno NON gestito.
 --
@@ -62,7 +66,7 @@ END $fix$;
 -- ============================================================
 CREATE TEMP TABLE _inv1 AS SELECT NULL::bigint AS id;
 DO $i$ DECLARE v_id bigint; BEGIN
-    SELECT dbops.fn_pgtap_crea_inventario(mag, jsonb_build_object('data', script.fn_data_operativa() - 1)) INTO v_id FROM _fix;
+    SELECT dbops.fn_pgtap_crea_inventario(mag, jsonb_build_object('data', script.fn_data_operativa() - 2)) INTO v_id FROM _fix;
     PERFORM dbops.fn_pgtap_crea_riga_inventario(v_id, art, 10, jsonb_build_object('ubicazione_id', ux, 'costo_unitario', 7)) FROM _fix;
     PERFORM dbops.fn_pgtap_cambia_stato_documento_interno('INVENTARIO', v_id, 'CONFIRM');
     UPDATE _inv1 SET id = v_id;
@@ -81,7 +85,7 @@ SELECT is(
 SELECT is((SELECT trim_scale(qta_sistema)::text FROM magazzino.inventari_righe WHERE inventario_id = (SELECT id FROM _inv1)), '0',
     '3) qta_sistema = 0 scritto sulla riga');
 SELECT is(
-    (SELECT (trim_scale(m.costo_unitario), c.codice_interno, script.fn_giorno_operativo(m.data_mov) = script.fn_data_operativa() - 1)::text FROM magazzino.movimenti m JOIN magazzino.causali c ON c.id = m.causale_id WHERE m.id = (SELECT movimento_id FROM _post1)),
+    (SELECT (trim_scale(m.costo_unitario), c.codice_interno, script.fn_giorno_operativo(m.data_mov) = script.fn_data_operativa() - 2)::text FROM magazzino.movimenti m JOIN magazzino.causali c ON c.id = m.causale_id WHERE m.id = (SELECT movimento_id FROM _post1)),
     '(7,INV_INIZIALE,t)',
     '4) il movimento porta il costo della riga, la causale INV_INIZIALE e la data dell''inventario');
 
@@ -188,7 +192,7 @@ SELECT is(
 CREATE TEMP TABLE _inv6 AS SELECT NULL::bigint AS id;
 DO $i$ DECLARE v_id bigint; BEGIN
     -- 3 nel lotto L1 e 17 nel lotto L2 (magazzino senza ubicazioni), postati
-    SELECT dbops.fn_pgtap_crea_inventario(mag_no) INTO v_id FROM _fix;
+    SELECT dbops.fn_pgtap_crea_inventario(mag_no, jsonb_build_object('data', script.fn_data_operativa() - 2)) INTO v_id FROM _fix;
     PERFORM dbops.fn_pgtap_crea_riga_inventario(v_id, art_lotto, 3, jsonb_build_object('lotto_id', l1)) FROM _fix;
     PERFORM dbops.fn_pgtap_crea_riga_inventario(v_id, art_lotto, 17, jsonb_build_object('lotto_id', l2)) FROM _fix;
     PERFORM dbops.fn_pgtap_cambia_stato_documento_interno('INVENTARIO', v_id, 'CONFIRM');

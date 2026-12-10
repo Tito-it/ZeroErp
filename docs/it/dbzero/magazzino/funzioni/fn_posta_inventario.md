@@ -44,6 +44,7 @@ DECLARE
     v_prov_id      magazzino.movimenti.sorgente_id%TYPE;
     v_prov_uid     magazzino.movimenti.sorgente_uid%TYPE;
     v_costo        magazzino.inventari_righe.costo_unitario%TYPE;
+    v_chiusura     magazzino.movimenti.data_mov%TYPE;
     v_motivi       jsonb;
     v_piano        record;
 BEGIN
@@ -87,8 +88,8 @@ BEGIN
       WHERE r.inventario_id = p_inventario_id;
 
     -- 3. Si puo' registrare? Lo dice la check CONDIVISA con la capability:
-    --    stato non CONFIRM, nessuna riga, una riga non postabile — in
-    --    quest'ordine. Il codice lo LEGGO dall'array, quindi l'helper.
+    --    stato, righe, giorno finito, righe postabili, articoli gia' chiusi
+    --    da un altro conteggio, merce che c'e' ancora. Il codice lo LEGGO dall'array, quindi l'helper.
     v_motivi := script.fn_check_documento_interno_registrabile('INVENTARIO', p_inventario_id);
     PERFORM script.fn_raise_primo_motivo_se_presente(
         'magazzino', 'magazzino.fn_posta_inventario', v_motivi, NULL, NULL::uuid,
@@ -103,6 +104,10 @@ BEGIN
 
     -- 4. La GUC transazionale: apre la porta POSTED e le righe in CONFIRM.
     PERFORM set_config('zeroerp.magazzino_posting_inventario', p_inventario_id::text, true);
+
+    -- L'ultimo istante del giorno: il conteggio vale alla chiusura, e la
+    -- correzione sta dopo ogni movimento di quel giorno, prima del successivo.
+    v_chiusura := script.fn_inizio_giorno_operativo(v_data + 1) - interval '1 microsecond';
 
     -- 5. Per riga, in ordine di id, DAL PIANO.
     FOR v_piano IN
@@ -146,7 +151,7 @@ BEGIN
             p_lotto_id         => v_piano.lotto_id,
             p_asset_id         => v_piano.asset_id,
             p_ubicazione_id    => v_piano.ubicazione_id,
-            p_data_mov         => script.fn_inizio_giorno_operativo(v_data));
+            p_data_mov         => v_chiusura);
         riga_id := v_piano.riga_id;
         qta     := v_piano.delta;
         RETURN NEXT;
@@ -164,7 +169,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION magazzino.fn_posta_inventario(p_inventario_id bigint)
-IS 'VERBO (rev 2026-09-24, brief-db-magazzino-verbi-con-permesso): registra un inventario CONFIRM (D-L2-f, D-L2-n). Prima riga: script.fn_guard_azione(utente, ''registra_magazzino''), lo stesso permesso dell''endpoint (E_PERMESSO_NEGATO, anche senza utente). SECURITY DEFINER del proprietario con search_path bloccato: e'' la sola strada verso la primitiva. La RLS qui non vale: la testata si prende FOR UPDATE con il predicato della policy (script.fn_scope_ef_whitelist_via_magazzino) nella WHERE — fuori perimetro E_MAG_DOCUMENTO_NON_TROVATO (404 no-leak) e nessun lock. Poi come prima: legge il piano (fn_inventario_piano), scrive qta_sistema su ogni riga, posta le righe con delta <> 0 attraverso la primitiva (causale del piano; sorgente INVENTARIO + la riga; costo della riga solo su un''entrata; data_mov = data dell''inventario), porta la testata a POSTED con la GUC transazionale zeroerp.magazzino_posting_inventario. Non CONFIRM: E_MAG_DOCUMENTO_TRANSIZIONE_NON_AMMESSA; senza righe: E_MAG_DOCUMENTO_SENZA_RIGHE; una NON_POSTABILE rifiuta tutto. UNA transazione: se una riga fallisce non resta niente. Ritorna (movimento_id, riga_id, qta) per riga postata. La provenienza del movimento e'' il documento (INVENTARIO, la chiave della testata) con la riga, dal BB script.fn_sorgente_provenienza (brief-db-sorgente-documento-e-riga lotto M).';
+IS 'VERBO: registra un inventario confermato. Prima riga: script.fn_guard_azione(utente, ''registra_magazzino''), lo stesso permesso dell''endpoint (E_PERMESSO_NEGATO, anche senza utente). SECURITY DEFINER del proprietario con search_path bloccato: è la sola strada verso la primitiva. La RLS qui non vale: la testata si prende FOR UPDATE con il predicato della policy (script.fn_scope_ef_whitelist_via_magazzino), e fuori perimetro è E_MAG_DOCUMENTO_NON_TROVATO, senza lock. Poi prende i lucchetti di tutti gli articoli contati (magazzino.fn_prendi_lucchetti_registro) e chiede se si può registrare a script.fn_check_documento_interno_registrabile, di cui solleva il primo motivo. Legge il piano (magazzino.fn_inventario_piano), scrive qta_sistema su ogni riga e registra quelle con differenza attraverso la primitiva: causale del piano, provenienza INVENTARIO con la riga, costo della riga solo su un''entrata, data del movimento l''ultimo istante del giorno dell''inventario. Il valore va alla media corrente, non a quella del giorno contato. Alla fine porta la testata a POSTED: da lì gli articoli contati non accettano più movimenti fino a quel giorno (script.fn_check_registro_chiuso). Una transazione sola: se una riga fallisce non resta niente. Ritorna (movimento_id, riga_id, qta) per ogni riga registrata.';
 ```
 
 </div>

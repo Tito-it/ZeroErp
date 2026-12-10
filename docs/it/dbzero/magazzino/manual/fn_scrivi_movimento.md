@@ -21,6 +21,7 @@
 > * [script.fn_check_disponibilita_uscita](/dbzero/script/funzioni/fn_check_disponibilita_uscita) — quanto può uscire (il passo 11)
 > * [script.trgfn_guard_emittente_scope](/dbzero/script/funzioni/trgfn_guard_emittente_scope) — il perimetro, anche qui dentro
 > * [magazzino.fn_prendi_lucchetti_registro](/dbzero/magazzino/funzioni/fn_prendi_lucchetti_registro) — i lucchetti (il passo 8-bis)
+> * [script.fn_check_registro_chiuso](/dbzero/script/funzioni/fn_check_registro_chiuso) — il giorno già contato da un inventario (il passo 8-ter)
 > * [magazzino.fn_ricalcola_valore_giacenza](/dbzero/magazzino/funzioni/fn_ricalcola_valore_giacenza) — la ri-somma della copia del valore
 >
 > Guide:
@@ -79,6 +80,7 @@ chi è non scrive un movimento, nemmeno passando di qui.
 | 4 | il magazzino esiste ed è attivo | `E_MAG_MAGAZZINO_NON_VALIDO` |
 | 5-8 | l'articolo è gestito a magazzino; lotto e seriale come l'articolo pretende; l'ubicazione come il magazzino pretende; il seriale è dell'emittente del magazzino — letti da [fn_check_riga_magazzino](/dbzero/script/funzioni/fn_check_riga_magazzino) | il **primo motivo** della check, col campo da correggere |
 | 8-bis | **i lucchetti**, su ogni scrittura: il magazzino condiviso, la coppia magazzino e articolo, il seriale ([fn_prendi_lucchetti_registro](/dbzero/magazzino/funzioni/fn_prendi_lucchetti_registro)) | — (si aspetta) |
+| 8-ter | il giorno del movimento è **aperto** per quell'articolo in quel magazzino: nessun inventario registrato lo ha contato a quella data o dopo ([fn_check_registro_chiuso](/dbzero/script/funzioni/fn_check_registro_chiuso)) | `E_MAG_REGISTRO_CHIUSO` |
 | 9 | una causale di storno pretende l'originale; se nomina un originale, lo storno ne è lo specchio esatto (stesso articolo, magazzino, posizione, provenienza intera; quantità opposta; causale di storno) e l'originale non è già stornato | `E_MAG_STORNO_INCOERENTE` |
 | 9-bis | la **posizione del seriale**: in entrata non è dentro da nessuna parte, in uscita è qui | `E_MAG_ASSET_POSIZIONE_INCOERENTE` |
 | 10 | lo stesso movimento non è già a registro (sorgente + causale + posizione) | `E_MAG_MOVIMENTO_GIA_REGISTRATO`, con l'id esistente nella frase |
@@ -148,7 +150,7 @@ e ri-somma coincidono per costruzione. La riga della copia nasce anche quando il
 I lucchetti si prendono su **ogni** scrittura, entrate comprese, **dopo** i controlli sui parametri e
 sulla riga (una chiamata sbagliata non si mette in fila con le altre) e **prima** di leggere il
 registro. Ciò che si legge da lì in poi decide la scrittura e deve restare vero finché non è fatta:
-che il movimento non sia già stornato, che il seriale non sia dentro da nessuna parte, la merce, i
+che nessun inventario abbia chiuso quel giorno, che il movimento non sia già stornato, che il seriale non sia dentro da nessuna parte, la merce, i
 blocchi, la media, il valore. Con una giacenza di dieci pezzi e due bolle da dieci emesse insieme, la
 seconda aspetta la prima e trova zero.
 
@@ -156,6 +158,19 @@ Chi registra un documento di molte righe prende i lucchetti di **tutte** le righ
 scrittura; la richiesta della primitiva trova allora il lucchetto già suo, e non aspetta. L'ordine e
 le chiavi stanno in una sede sola,
 [fn_prendi_lucchetti_registro](/dbzero/magazzino/funzioni/fn_prendi_lucchetti_registro).
+
+---
+
+### La data del movimento, e il giorno chiuso
+
+La data la dà chi chiama: le registrazioni dei documenti passano quella del documento, lo storno e
+l'arrivo di una bolla di trasferimento il momento in cui avvengono. Una data nel passato è ammessa
+finché nessun inventario registrato ha contato quell'articolo, in quel magazzino, a quella data o
+dopo.
+
+Il passo sta **dentro** i lucchetti perché una registrazione d'inventario può essere in corso: la
+scrittura l'aspetta, e poi trova il giorno chiuso. L'inventario non ferma sé stesso, perché mentre
+scrive i suoi movimenti è ancora `CONFIRM`.
 
 ---
 
@@ -203,7 +218,8 @@ I codici dei passi, nella tabella sopra. Dal passo 5-8 e dal passo 11 arriva il
   perimetro si ferma anche senza identità) e alle due check condivise.
 * 2026-12-10 — `brief-db-revisione-magazzino`: il movimento porta il proprio valore, la giacenza che si svuota torna a
   zero esatto, i lucchetti si prendono su ogni scrittura, la disponibilità guarda l'ubicazione e il
-  beneficiario, la gemella si cerca per intera provenienza e lo storno ignora i blocchi.
+  beneficiario, la gemella si cerca per intera provenienza e lo storno ignora i blocchi; un giorno già
+  contato da un inventario registrato non accetta più movimenti.
 
 ---
 

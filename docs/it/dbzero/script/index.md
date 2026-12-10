@@ -94,6 +94,7 @@ search:
 - [fn_check_preventivo_emettibile](funzioni/fn_check_preventivo_emettibile.md) — (rev 2026-10-31 — MOTIVO 4, la validità già finita; rev 2026-09-24 — MOTIVO 2, i prezzi non autorizzati; funzione nata il 2026-08-29)
 - [fn_check_prezzi_autorizzati](funzioni/fn_check_prezzi_autorizzati.md) — (nata il 2026-09-24 — `20260924-20`)
 - [fn_check_prezzi_in_attesa](funzioni/fn_check_prezzi_in_attesa.md) — (nata il 2026-09-24 — `20260924-33`)
+- [fn_check_registro_chiuso](funzioni/fn_check_registro_chiuso.md) — **Dice se un articolo, in un magazzino, accetta ancora un movimento di un certo giorno.** Risponde `[]` se sì; altrimenti un motivo solo, che nomina l'inventario che ha chiuso quel giorno.
 - [fn_check_registro_disattivabile](funzioni/fn_check_registro_disattivabile.md)
 - [fn_check_registro_forma_modificabile](funzioni/fn_check_registro_forma_modificabile.md) — *(rev 2026-09-01 — funzione nata il 2026-09-01)*
 - [fn_check_registro_serie_ammessa](funzioni/fn_check_registro_serie_ammessa.md)

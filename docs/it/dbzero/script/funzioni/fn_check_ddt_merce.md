@@ -122,6 +122,28 @@ BEGIN
         END IF;
     END LOOP;
 
+    -- 4-bis. Il giorno della bolla e' ancora aperto per ogni articolo che
+    --    esce? L'uscita porta la data della bolla. L'arrivo di un
+    --    trasferimento no: si scrive alla consegna, con l'istante di allora.
+    SELECT x.articolo_id, script.fn_check_registro_chiuso(p_ddt.magazzino_id, x.articolo_id, p_ddt.data) AS motivi
+      INTO v_voce
+      FROM (SELECT m.articolo_id, min(m.riga_nr) AS riga_nr
+              FROM vendite.fn_ddt_merce_da_movimentare(p_ddt) m
+             GROUP BY m.articolo_id) x
+     WHERE jsonb_array_length(script.fn_check_registro_chiuso(p_ddt.magazzino_id, x.articolo_id, p_ddt.data)) > 0
+     ORDER BY x.riga_nr, x.articolo_id
+     LIMIT 1;
+    IF FOUND THEN
+        v_primo := v_voce.motivi -> 0;
+        RETURN jsonb_build_array(jsonb_build_object(
+            'codice',     v_primo ->> 'codice',
+            'reason',     'REGISTRO_CHIUSO',
+            'reason_key', 'vendite.ddt.azione_reason.registro_chiuso',
+            'dettaglio',  COALESCE(v_primo -> 'dettaglio', '{}'::jsonb)
+                          || jsonb_build_object('ddt_id', p_ddt.id),
+            'valori',     COALESCE(v_primo -> 'valori', '[]'::jsonb)));
+    END IF;
+
     -- 5. La merce c'e'? Salvo le causali che ammettono la giacenza
     --    negativa, la stessa check della primitiva, in due passate:
     --    ogni POSIZIONE (lotto, seriale, ubicazione) sul solo fisico, poi
@@ -190,7 +212,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_check_ddt_merce(p_ddt vendite.ddt)
-IS 'I motivi FISICI che impediscono di emettere una bolla che muove merce. PURA, e si esce al primo, nell''ordine: il magazzino di partenza mancante, o quello di arrivo su una bolla di trasferimento (E_DDT_MAGAZZINO_OBBLIGATORIO); una voce che i prelievi non coprono e che non e'' automatica (E_DDT_PRELIEVI_INCOMPLETI); un prelievo che la primitiva rifiuterebbe (il codice di script.fn_check_riga_magazzino); la merce non disponibile (il codice di script.fn_check_disponibilita_uscita), salvo causale con giacenza negativa ammessa. La disponibilita'' si chiede in due passate: ogni posizione (lotto, seriale, ubicazione) sul solo fisico, poi ogni articolo per il totale della bolla, con i blocchi. I blocchi del destinatario (vendite.fn_ddt_beneficiario) e le attese aperte per la bolla intera non la fermano. Ogni motivo porta {codice, reason, reason_key, dettaglio, valori}: lo solleva vendite.fn_cambia_stato_ddt, e lo accoda script.fn_check_ddt_emittibile per il pulsante «Emetti». Una bolla che non muove merce torna []. L''ubicazione di arrivo non si controlla qui: si compila fino alla consegna.';
+IS 'I motivi FISICI che impediscono di emettere una bolla che muove merce. PURA, e si esce al primo, nell''ordine: il magazzino di partenza mancante, o quello di arrivo su una bolla di trasferimento (E_DDT_MAGAZZINO_OBBLIGATORIO); una voce che i prelievi non coprono e che non e'' automatica (E_DDT_PRELIEVI_INCOMPLETI); un prelievo che la primitiva rifiuterebbe (il codice di script.fn_check_riga_magazzino); il giorno della bolla chiuso, per un suo articolo, da un inventario registrato (E_MAG_REGISTRO_CHIUSO, reason_key vendite.ddt.azione_reason.registro_chiuso); la merce non disponibile (il codice di script.fn_check_disponibilita_uscita), salvo causale con giacenza negativa ammessa. La disponibilita'' si chiede in due passate: ogni posizione (lotto, seriale, ubicazione) sul solo fisico, poi ogni articolo per il totale della bolla, con i blocchi. I blocchi del destinatario (vendite.fn_ddt_beneficiario) e le attese aperte per la bolla intera non la fermano. Ogni motivo porta {codice, reason, reason_key, dettaglio, valori}: lo solleva vendite.fn_cambia_stato_ddt, e lo accoda script.fn_check_ddt_emittibile per il pulsante «Emetti». Una bolla che non muove merce torna []. L''ubicazione di arrivo non si controlla qui: si compila fino alla consegna.';
 ```
 
 </div>

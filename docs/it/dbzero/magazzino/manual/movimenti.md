@@ -21,6 +21,7 @@
 >
 > * [magazzino.fn_scrivi_movimento](/dbzero/magazzino/funzioni/fn_scrivi_movimento) — l'unica porta di scrittura
 > * [magazzino.fn_storna_movimenti_sorgente](/dbzero/magazzino/funzioni/fn_storna_movimenti_sorgente) — lo storno dei movimenti di un documento
+> * [script.fn_check_registro_chiuso](/dbzero/script/funzioni/fn_check_registro_chiuso) — fino a quale giorno un articolo non accetta più movimenti
 > * [magazzino.trgfn_movimenti_guard_verso](/dbzero/magazzino/funzioni/trgfn_movimenti_guard_verso) — il guard del verso
 > * [script.trgfn_guard_sorgente](/dbzero/script/funzioni/trgfn_guard_sorgente) — il guard unico della sorgente
 >
@@ -122,6 +123,19 @@ trasferimento) non si storna: si corregge con un documento nuovo.
 
 ---
 
+### La data, e i giorni chiusi
+
+`data_mov` è il momento **del fatto**, non della scrittura. Un documento porta la sua data: la bolla,
+il reso, la rettifica e il trasferimento scrivono all'inizio del loro giorno, l'inventario
+all'ultimo istante del suo, perché il conteggio vale alla chiusura. Lo storno e l'arrivo di una
+bolla di trasferimento portano il momento in cui avvengono.
+
+Un movimento può avere una data passata, ma non un giorno già **contato**: dopo un inventario
+registrato, gli articoli contati non accettano più, in quel magazzino, movimenti con quella data o
+una precedente (`E_MAG_REGISTRO_CHIUSO`, dalla primitiva).
+
+---
+
 ### Il costo e il valore
 
 `costo_unitario` dice **a quanto** il movimento è stato scritto, per unità; `valore` dice **quanto ha
@@ -199,7 +213,8 @@ senza identità in sessione.
   `config.sorgenti`); la chiave del documento passa in `sorgente_id`, la riga in
   `sorgente_riga`, il dettaglio in `sorgente_dettaglio`. Il guard tipizzato
   lascia il posto al guard unico, e lo storno lavora per documento.
-* 2026-12-10 — `brief-db-revisione-magazzino`: nasce `valore`, il contributo scritto di ogni movimento.
+* 2026-12-10 — `brief-db-revisione-magazzino`: nasce `valore`, il contributo scritto di ogni movimento;
+  un inventario registrato chiude il suo giorno per gli articoli contati.
 
 ---
 

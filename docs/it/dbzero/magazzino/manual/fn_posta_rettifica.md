@@ -56,8 +56,8 @@ la rettifica **non c'è** (`E_MAG_DOCUMENTO_NON_TROVATO`), e non si prende nessu
 ### Le condizioni per registrare non sono scritte qui
 
 Le dice [script.fn_check_documento_interno_registrabile](/dbzero/script/funzioni/fn_check_documento_interno_registrabile)
-— stato `CONFIRM`, almeno una riga, nessuna riga che la primitiva rifiuterebbe — e questa
-funzione ne solleva il **primo motivo**. È la stessa funzione da cui la capability del drawer
+— stato `CONFIRM`, almeno una riga, nessuna riga che la primitiva rifiuterebbe, nessun articolo che
+un inventario registrato ha già contato alla data della rettifica o dopo — e questa funzione ne solleva il **primo motivo**. È la stessa funzione da cui la capability del drawer
 accende o spegne il pulsante «Registra»: il rifiuto e il suggerimento sul pulsante vengono
 dalla stessa sede.
 
@@ -91,6 +91,8 @@ rifiuto del conteggio.
 * `E_MAG_DOCUMENTO_TRANSIZIONE_NON_AMMESSA` — la rettifica non è in `CONFIRM`.
 * `E_MAG_DOCUMENTO_SENZA_RIGHE` — la rettifica non ha righe.
 * il primo motivo di una riga non postabile, con il codice della check.
+* `E_MAG_REGISTRO_CHIUSO` — un inventario registrato ha già contato un articolo della rettifica alla sua
+  data o dopo: la correzione si registra con una data successiva.
 * `E_SORG_CONF` — il tipo `RETTIFICA` non è a catalogo in `config.sorgenti` o non è attivo (dal BB
   che compone la sorgente).
 * i codici della primitiva, se una riga viene rifiutata alla scrittura.
@@ -115,7 +117,8 @@ rifiuto del conteggio.
   documento con la riga (prima il tipo `RETTIFICA_RIGA`, ritirato), composta da
   `script.fn_sorgente_provenienza`; un tipo mancante o spento è `E_SORG_CONF`, non più
   `E_CONFIG_MANCANTE`.
-* 2026-12-10 — `brief-db-revisione-magazzino`: i lucchetti di tutte le righe prima della prima scrittura.
+* 2026-12-10 — `brief-db-revisione-magazzino`: i lucchetti di tutte le righe prima della prima scrittura;
+  il rifiuto su un giorno già contato da un inventario.
 
 ---
 
