@@ -41,7 +41,7 @@ L'iscrizione da sé del cliente è un'altra strada, dalla porta dell'azienda:
 | `PortaleRepository.invita_veste` | Il verbo `anagrafiche.fn_invita_veste` **con l'email** (dal 2026-12-07): trova o crea la credenziale (lo username lo sceglie il DB), la riusa solo col consenso (`riusa_auth_user_id`), crea la veste spenta col permesso sul tipo e sull'azienda (`E_PERMESSO_NEGATO`, `E_SCOPE_EMITTENTE`); rende `identita_id`, `auth_user_id`, `riusata` |
 | `AuthRepository.get_credenziale_per_email` | La credenziale di un'email con username e vesti (`script.fn_get_credenziale_per_email`, sotto la row level security di chi chiede): il reinvio e il dialog del consenso |
 | `InvitoVeste` · `attiva_veste` · `PORTA_PORTALE` / `PORTA_SHOP` | Building block unico (`apps/core/services/invito_veste.py`): token, reinvio, email, attivazione; la porta porta tipi token, template, link, codici |
-| `TokenService` | Token monouso tipo `INVITO_PORTALE` / `ATTIVAZIONE_PORTALE_CROSS` / `INVITO_SHOP` / `ATTIVAZIONE_SHOP_CROSS`, scadenza 72h |
+| `TokenService` | Token monouso tipo `INVITO_PORTALE` / `ATTIVAZIONE_PORTALE_CROSS` / `INVITO_SHOP` / `ATTIVAZIONE_SHOP_CROSS`, scadenza 72h. Dal 2026-12-10 il token lo scrivono, leggono e spengono solo i verbi del DB (`fn_emetti_invito_veste`, `fn_invito_del_token`; alla revoca `fn_revoca_veste`) |
 | `EmailDispatchService` | Template `INVITO_PORTALE` (clienti e fornitori); nel flusso CROSS `INVITO_PORTALE_CROSS`. La porta shop non spedisce: non ha template |
 | `apply_new_password` | Set password + reset flag `deve_cambiare_password` in transazione |
 | `AuthRepository.auth_user_ha_password` | Discriminante dei due flussi: l'`auth_user` ha una password utilizzabile? |
@@ -98,9 +98,10 @@ cercava per (ruolo, tipo), e la veste di un'altra persona sullo stesso cliente
 era un errore («gia' collegata a un altro utente»): era il divieto «un referente
 per cliente» che D-M7 ha ritirato.
 
-Ogni invito, con `reinvio` `true` o `false`, invalida i token pendenti **della
-veste** (i due tipi della porta, con quella veste nella colonna `identita_id`; fino al 2026-12-07 nel meta) nella stessa
-transazione del nuovo: vale un link solo. ⭐ Per veste e non per credenziale:
+Ogni invito, con `reinvio` `true` o `false`, spegne gli inviti pendenti **della
+veste**, di qualunque tipo, nello stesso verbo che scrive il nuovo
+(`anagrafiche.fn_emetti_invito_veste`, dal 2026-12-10): vale un link solo, e una veste
+gia' accesa il verbo la rifiuta (`E_INVITO_PORTALE`). ⭐ Per veste e non per credenziale:
 cliente e fornitore portale della stessa persona condividono i tipi, e
 l'invito dell'uno non spegne quello dell'altro (fino al 2026-09-25 lo spegneva:
 la creazione del token invalidava per tipo e credenziale).
@@ -114,14 +115,14 @@ e' stato appena creato»: il reinvio cadeva nel CROSS ed era rifiutato con
 [analisi difetti](../../../dev/work-done/2026/analisi-be-difetti-emersi-verifica-doc-api-core.md)).
 
 **Semantica transazionale del reinvio (fix analisi-fix-transazioni #17, 2026-07-08).**
-L'invalidazione dei token precedenti e la ri-emissione identita/token avvengono nella
-**stessa** transazione (`transaction.atomic()`): se la ri-emissione fallisce, anche
+Lo spegnimento dei link precedenti e il nuovo token li scrive un verbo solo, nella
+**stessa** transazione della veste: se la ri-emissione fallisce, anche
 l'invalidazione rolla → l'utente **conserva i token vecchi** e non resta mai senza
 alcun token valido (prima l'invalidazione era una scrittura separata committata prima).
 L'invio email resta **fuori** dalla transazione, best-effort. Vale su **ogni
 veste** (allora anche lo shop, che aveva ancora l'invalidazione fuori-atomic).
-⭐ Dal 2026-12-04 l'invalidazione prende i token di **ogni porta che apre la
-veste** (`_token_tipi_delle_vesti`): una veste `CLIENTE` puo' avere ancora un
+⭐ Dal 2026-12-04 si spengono gli inviti di **ogni porta che apre la veste**
+(dal 2026-12-10 lo fa il verbo, che non guarda il tipo): una veste `CLIENTE` puo' avere ancora un
 link shop emesso prima, che restando vivo la riaccenderebbe.
 
 **Response**:
@@ -315,8 +316,8 @@ Simmetrico al precedente ma per fornitori: restituisce solo l'elenco
 
 Revoca della veste di **un referente**, dal verbo del DB `anagrafiche.fn_revoca_veste`
 (dal 2026-11-26): la spegne e ci scrive il segno della revoca, **anche se era
-gia' spenta** con l'invito pendente, e invalida i token pendenti (invito +
-cross) **della veste**. Una veste revocata si riapre solo con un nuovo invito
+gia' spenta** con l'invito pendente, e spegne i link pendenti **della veste**, di
+qualunque tipo (dal 2026-12-10 lo fa il verbo; prima il backend). Una veste revocata si riapre solo con un nuovo invito
 dell'amministratore, che toglie il segno. **Idempotente**: se la veste e' gia'
 revocata, la chiamata succede senza errore (`disattivato=false`).
 
@@ -400,7 +401,7 @@ usa per decidere quale UI mostrare (form password vs conferma one-click).
 `requires_password=true` solo per `INVITO_PORTALE` **e** credenziale ancora senza
 password vera, decisa al momento della verifica (`richiede_password`).
 
-**Response (token invalido/scaduto/usato)** — risposta generica per
+**Response (token invalido/scaduto/usato, o senza veste)** — risposta generica per
 evitare enumeration:
 
 ```json
@@ -459,7 +460,7 @@ Simmetrici ai precedenti del portale, con tipi token `INVITO_SHOP` /
 | `E_FORNITORE_NON_TROVATO` | 404 | `fornitore_id` (PK di `anagrafiche.fornitori`) inesistente, stessi endpoint |
 | `E_INVITO_PORTALE` | 400 | Validazione lato admin (email assente, veste della stessa credenziale gia' accesa, veste non supportata). Un altro auth_user sullo stesso cliente non e' piu' un errore: e' un referente in piu' (D-M7, 2026-11-28) |
 | `E_VESTE_NON_TROVATA` | 404 | Disattivazione: l'`identita_id` del corpo non e' una veste di questo soggetto e di questo tipo |
-| `E_ATTIVAZIONE_PORTALE` | 400 | Token portale assente/invalido/scaduto, password mismatch, token senza veste (colonna `identita_id`) |
+| `E_ATTIVAZIONE_PORTALE` | 400 | Token portale assente, che non è testo, invalido, scaduto o senza veste (colonna `identita_id`); password vuota, diversa dalla conferma o rifiutata dalle regole |
 | `E_TOKEN` | 400 | Il link rifiutato dal verbo `fn_accetta_invito_veste` (consumato in parallelo, veste sparita o di un'altra porta) |
 | `E_VESTE_REVOCATA` | 409 | La veste del token revocata fra invito e attivazione |
 | `E_CREDENZIALE_DA_CONFERMARE` | 409 | Invito di un'email che ha gia' una credenziale, senza il consenso (`riusa_auth_user_id`) o con un altro id (DB) |
@@ -484,7 +485,8 @@ Simmetrici ai precedenti del portale, con tipi token `INVITO_SHOP` /
 I 4 tipi sono **mutuamente esclusivi**: lo stesso `token_hash` non puo'
 esistere su 2 tipi grazie al `UNIQUE (token_hash)` su
 `config.token_monouso`. Il caller della validate non deve sapere il tipo
-in anticipo: `risolvi_token(porta, token)` prova i due tipi della porta.
+in anticipo: `risolvi_token(porta, token)` passa i due tipi della porta al verbo
+`anagrafiche.fn_invito_del_token`, in una chiamata sola (dal 2026-12-10).
 
 ---
 

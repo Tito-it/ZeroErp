@@ -450,9 +450,9 @@ del DB `anagrafiche.fn_revoca_veste` (dal 2026-11-26: `attivo=false` e il segno
 della revoca, che un invito vecchio non scavalca; il tipo resta, R-DB-1), poi la
 sua risorsa umana `attivo=false`+`valido_al=oggi`. La riapre solo un nuovo invito
 («Reinvia invito»), che toglie il segno. Sincronizza `auth_user.is_active`,
-invalida la cache permessi a commit avvenuto, invalida gli **inviti operatore
-pendenti** di quella veste (A-5, 2026-10-02: prima un invito in volo poteva
-ancora riaccenderla) e mette in blacklist le sessioni della **sola veste
+invalida la cache permessi a commit avvenuto, spegne gli **inviti pendenti** di
+quella veste (A-5, 2026-10-02: prima un invito in volo poteva ancora
+riaccenderla; dal 2026-12-10 lo fa il verbo della revoca) e mette in blacklist le sessioni della **sola veste
 operatore** (refresh JWT col claim `identita_id` di quella veste), nella stessa
 transazione: una chiusura fallita annulla anche la disabilitazione. Le sessioni delle altre vesti della credenziale (shop,
 portale) restano aperte (D-5, 2026-10-02 — prima si chiudevano **tutte**).

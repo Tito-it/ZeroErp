@@ -17,7 +17,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { usePasswordValidation } from '../composables/usePasswordValidation'
-import { extractApiError } from '../utils/apiError'
+import { chiaveLinkNonVerificato, extractApiError } from '../utils/apiError'
 import LinkInformazioni from './LinkInformazioni.vue'
 import Password from 'primevue/password'
 import Button from 'primevue/button'
@@ -41,6 +41,9 @@ const errorMessage = ref('')
 const successMessage = ref('')
 const loading = ref(false)
 const tokenValid = ref(null) // null = in verifica, true = ok, false = non valido
+// La frase quando il link NON e' stato giudicato (429, rete, guasto): puo'
+// essere buono, si riprova piu' tardi. Vuota = il server ha detto che non vale.
+const nonVerificato = ref('')
 // In assenza del campo si chiede la password: mostrare un form in piu' e'
 // innocuo, saltarlo no.
 const requiresPassword = ref(true)
@@ -52,18 +55,25 @@ const attivata = computed(() => !!successMessage.value)
 // Scopo: Chiave i18n della sezione della porta.
 const k = (chiave) => `${props.porta.i18n}.${chiave}`
 
-// Scopo: Verifica il token e fissa la forma della pagina.
+// Scopo: Verifica il token e fissa la forma della pagina. ⚠️ Un 429, la
+// rete o un guasto del server non dicono niente del link: dopo una conferma
+// fallita il form resta (il link era buono), all'apertura la pagina dice di
+// riprovare piu' tardi. Gli altri rifiuti sono il giudizio del server: la
+// porta dell'iscrizione risponde 400 a un link che non vale.
 async function verificaToken() {
   if (!token.value) {
     tokenValid.value = false
     return
   }
+  nonVerificato.value = ''
   try {
     const res = await props.porta.valida(token.value)
     const data = res.data?.data || {}
     tokenValid.value = data.valid === true
     requiresPassword.value = data.requires_password !== false
-  } catch {
+  } catch (err) {
+    nonVerificato.value = chiaveLinkNonVerificato(err)
+    if (nonVerificato.value && tokenValid.value) return
     tokenValid.value = false
   }
 }
@@ -124,9 +134,11 @@ async function handleActivation() {
         <p class="login-subtitle">{{ t('common.loading') }}</p>
       </div>
 
-      <!-- Token non valido -->
+      <!-- Token non valido, o non verificato -->
       <div v-else-if="tokenValid === false" class="login-form">
-        <div class="login-error">{{ t(k('activation_token_invalid')) }}</div>
+        <div class="login-error">
+          {{ t(nonVerificato || k('activation_token_invalid')) }}
+        </div>
         <router-link to="/login" class="back-link">
           {{ t('auth.back_to_login') }}
         </router-link>

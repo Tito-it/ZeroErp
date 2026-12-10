@@ -15,6 +15,7 @@ import logging
 from typing import Any
 
 from django.conf import settings
+from django.contrib.auth.hashers import make_password
 from django.contrib.auth.models import User
 from django.db import transaction
 from django.http import JsonResponse
@@ -28,27 +29,28 @@ from rest_framework.views import APIView
 from apps.core.api.endpoint_helpers import handle_post_json
 from apps.core.api.payload_validators import password_digitata
 from apps.core.api.success_responses import success_response
-from apps.core.api.throttling import ConfermaTokenRateThrottle, PasswordResetRateThrottle
+from apps.core.api.throttling import (
+    ConfermaTokenRateThrottle,
+    PasswordResetRateThrottle,
+    VerificaTokenRateThrottle,
+)
 from apps.core.db.auth_repository import AuthRepository
 from apps.core.services.auth_constants import NOME_SISTEMA_EMAIL, PORTA_LOGIN_ADMIN
-from apps.core.services.auth_helpers import (
-    apply_new_password,
-    valida_nuova_password,
-    validate_and_extract_token,
-)
+from apps.core.services.auth_helpers import valida_nuova_password
 from apps.core.services.credenziale_ingresso import credenziale_per_email, credenziale_per_nome_utente
 from apps.core.services.email_service import EmailDispatchService
 from apps.core.services.error_manager import ErrorManager
 from apps.core.services.invito_veste import nome_visualizzato
 from apps.core.services.locale_formatters import format_datetime
+from apps.core.services.payload_helpers import PayloadValidator
 from apps.core.services.porta_della_richiesta import porta_della_richiesta
 from apps.core.services.request_context import get_client_ip, richiesta_django
+from apps.core.services.revoca_token import blocca_token_sessioni
 from apps.core.services.token_service import TokenService
 
 logger = logging.getLogger("security")
 
 E_RESET = "E_RESET_PASSWORD"
-_RESET_TOKEN_TIPO = "RESET_PASSWORD"  # noqa: S105 — codice del tipo token, non un segreto
 _RESET_SCADENZA_ORE = 1
 _TEMPLATE_RESET = "RESET_PASSWORD"
 _TEMPLATE_CONFERMA = "CAMBIO_PASSWORD_CONFERMA"
@@ -150,18 +152,17 @@ class PasswordResetRequestView(APIView):
                     # Nessun link, e quindi nessun token: la risposta resta
                     # la stessa. Per id, mai il valore digitato (B-11).
                     logger.info("security.password_reset_senza_porta user_id=%s", user.id)
+            token_plain = None
             if user and base_link is not None:
-                # Genera token reset: vale solo l'ultimo link chiesto, e i
-                # precedenti si spengono nella stessa transazione del nuovo.
-                with transaction.atomic():
-                    _token_service.invalidate_all(_RESET_TOKEN_TIPO, user.id)
-                    token_plain = _token_service.create(
-                        tipo=_RESET_TOKEN_TIPO,
-                        auth_user_id=user.id,
-                        scadenza_ore=_RESET_SCADENZA_ORE,
-                        meta={"richiesto_da": "self-service"},
-                    )
-
+                # Vale solo l'ultimo link chiesto: i precedenti li spegne il
+                # verbo. None = credenziale spenta nel frattempo (Q-P26-2):
+                # nessuna email, e la risposta di sempre.
+                token_plain = _token_service.emetti_reset(
+                    user.id,
+                    scadenza_ore=_RESET_SCADENZA_ORE,
+                    meta={"richiesto_da": "self-service"},
+                )
+            if user and token_plain is not None:
                 # Risolvi reparto dell'operatore per account email mittente
                 uo_id = _auth_repo.get_unita_organizzativa_id(user.id)
 
@@ -200,13 +201,13 @@ class PasswordResetValidateView(APIView):
 
     permission_classes = [AllowAny]
     authentication_classes = []
+    throttle_classes = [VerificaTokenRateThrottle]
 
     @extend_schema(summary="Verifica token reset password", responses={200: dict})
     # Scopo: Verifica validita' token senza consumarlo. Usato dal frontend
     #        per mostrare il form o un messaggio di errore/scadenza.
     def get(self, request: Request, token: str) -> JsonResponse:
-        result = _token_service.validate(token, _RESET_TOKEN_TIPO)
-        if result:
+        if _token_service.reset_vale(token):
             return success_response({"valid": True})
         return success_response({"valid": False, "message": "Token non valido, scaduto o gia' utilizzato."})
 
@@ -223,16 +224,16 @@ class PasswordResetConfirmView(APIView):
     #        invia email di conferma, ritorna messaggio (senza nuovi token).
     def post(self, request: Request) -> JsonResponse:
         def _handler(payload: dict[str, Any]) -> dict[str, Any]:
-            token = (payload.get("token") or "").strip()
+            # Un token che non e' testo e' un 400 col campo, non un 500.
+            token = PayloadValidator(validation_code=E_RESET).optional_string(payload, "token") or ""
             new_password = password_digitata(payload, "new_password")
             new_password_confirm = password_digitata(payload, "new_password_confirm")
 
             ErrorManager.require(bool(token), code=E_RESET, message="Token obbligatorio.")
 
-            # Valida token SENZA consumarlo
-            auth_user_id, _ = validate_and_extract_token(
-                token, _RESET_TOKEN_TIPO, E_RESET, _token_service,
-            )
+            # Di chi e' il link, SENZA consumarlo. Un link che non vale, o di
+            # una credenziale spenta dopo l'emissione, e' `E_TOKEN` dal DB.
+            auth_user_id = _token_service.credenziale_del_reset(token)
 
             # Trova utente
             user = User.objects.filter(id=auth_user_id).first()
@@ -242,22 +243,20 @@ class PasswordResetConfirmView(APIView):
             # Valida nuova password PRIMA di consumare il token
             valida_nuova_password(new_password, new_password_confirm, user=user, code=E_RESET)
 
-            # Consuma token + applica password + spegne il cambio obbligatorio
-            # + blacklist + azzera i tentativi falliti (atomico).
+            # Un verbo solo: consumo, password, cambio obbligatorio spento,
+            # tentativi azzerati (`fn_conferma_reset_password`). Le sessioni,
+            # tabelle di Django, si chiudono nella stessa transazione: se
+            # falliscono, il link resta valido e la password quella di prima.
             # ⭐ D-2: chi dimostra di possedere l'email ha superato la prova
             # che il freno protegge — i tentativi si azzerano su TUTTE le
             # provenienze. ⛔ Il blocco dell'admin resta (D-B3): il reset
             # dimostra il possesso dell'email, non annulla una decisione.
             ip = get_client_ip(richiesta_django(request))
             with transaction.atomic():
-                _token_service.consume(token, _RESET_TOKEN_TIPO, ip=ip)
-                apply_new_password(
-                    user,
-                    new_password,
-                    blacklist_tokens=True,
-                    auth_repo=_auth_repo,
+                _token_service.conferma_reset(
+                    token, password_hash=make_password(new_password), ip=ip,
                 )
-                _auth_repo.azzera_tentativi_credenziale(user.id)
+                blocca_token_sessioni(auth_user_id)
 
             # Invia email conferma
             uo_id = _auth_repo.get_unita_organizzativa_id(auth_user_id)

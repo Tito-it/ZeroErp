@@ -3,7 +3,7 @@ import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { usePasswordValidation } from '../composables/usePasswordValidation'
-import { extractApiError } from '../utils/apiError'
+import { chiaveLinkNonVerificato, extractApiError } from '../utils/apiError'
 import { validaTokenResetPassword, confermaResetPassword } from '../api/password'
 import LinkInformazioni from '../components/LinkInformazioni.vue'
 import Password from 'primevue/password'
@@ -21,6 +21,9 @@ const errorMessage = ref('')
 const successMessage = ref('')
 const loading = ref(false)
 const tokenValid = ref(null) // null = loading, true = ok, false = invalid
+// La frase quando il link NON e' stato giudicato (429, rete, guasto): puo'
+// essere buono, si riprova piu' tardi. Vuota = il server ha detto che non vale.
+const nonVerificato = ref('')
 
 onMounted(async () => {
   if (!token.value) {
@@ -30,7 +33,8 @@ onMounted(async () => {
   try {
     const res = await validaTokenResetPassword(token.value)
     tokenValid.value = res.data?.data?.valid === true
-  } catch {
+  } catch (err) {
+    nonVerificato.value = chiaveLinkNonVerificato(err)
     tokenValid.value = false
   }
 })
@@ -77,10 +81,12 @@ async function handleConfirm() {
         <p class="login-subtitle">{{ t('common.loading') }}</p>
       </div>
 
-      <!-- Token invalido -->
+      <!-- Token invalido, o non verificato: allora un link nuovo non serve -->
       <div v-else-if="!tokenValid" class="login-form">
-        <div class="login-error">{{ t('auth.reset_token_invalid') }}</div>
-        <router-link to="/password-reset" class="back-link">
+        <div class="login-error">
+          {{ t(nonVerificato || 'auth.reset_token_invalid') }}
+        </div>
+        <router-link v-if="!nonVerificato" to="/password-reset" class="back-link">
           {{ t('auth.reset_request_btn') }}
         </router-link>
         <router-link to="/login" class="back-link">

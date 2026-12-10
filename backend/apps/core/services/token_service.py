@@ -2,10 +2,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2025 Tid (Michele Carlo Titini)
 # Doc: Python
-# Scopo: Servizio token monouso generico — generazione, validazione, consumo.
-#        Riutilizzabile per inviti, reset password, conferme email.
-#        Il token in chiaro viene ritornato una sola volta al momento
-#        della creazione. In DB si salva solo l'hash SHA-256.
+# Scopo: Servizio dei token monouso — genera il token, ne calcola l'hash e
+#        chiama i verbi del DB: reset della password, invito di una veste.
+#        Il token in chiaro esiste una volta sola, all'emissione: al DB arriva
+#        l'hash SHA-256.
 # ------------------------------------------------------------
 
 from __future__ import annotations
@@ -15,83 +15,80 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from django.db import DatabaseError, transaction
+
 from apps.core.db.token_repository import TokenRepository
-from apps.core.services.error_manager import ErrorManager
+from apps.core.services.db_error_fields import db_error_code
 
 E_TOKEN = "E_TOKEN"  # noqa: S105 — codice errore, non un segreto
 
 
 class TokenService:
-    """Gestione token monouso: create, validate, consume, invalidate."""
+    """I token monouso: emissione, lettura senza consumo, uso."""
 
     def __init__(self) -> None:
         self._repo = TokenRepository()
 
-    # Scopo: Genera un token casuale e ne salva l'hash SHA-256 in DB.
-    #        ⚠️ NON invalida i token precedenti: lo fa il chiamante, nella
-    #        stessa transazione (invalidate_all per tipo e credenziale,
-    #        invalidate_for_identita per una veste).
-    #        `identita_id`: la veste dell'invito, in colonna (dal 2026-12-07;
-    #        prima nel meta). Gli altri token non ne hanno.
-    #        Ritorna il token in chiaro (unica volta — non recuperabile).
-    def create(
-        self,
-        *,
-        tipo: str,
-        auth_user_id: int,
-        scadenza_ore: int = 24,
-        meta: dict[str, Any] | None = None,
-        identita_id: int | None = None,
+    # Scopo: Emette il link di reset della credenziale; i precedenti si
+    #        spengono nello stesso verbo. Ritorna il token in chiaro (unica
+    #        volta), o None se la credenziale e' spenta: nessun link da spedire.
+    def emetti_reset(
+        self, auth_user_id: int, *, scadenza_ore: int, meta: dict[str, Any] | None = None,
+    ) -> str | None:
+        token_plain, token_hash = self.nuova_coppia()
+        emesso = self._repo.emetti_reset_password(
+            auth_user_id=auth_user_id, token_hash=token_hash,
+            scadenza=self._scadenza(scadenza_ore), meta=meta or {},
+        )
+        return token_plain if emesso else None
+
+    # Scopo: La credenziale di un link di reset, senza consumarlo. Un link che
+    #        non vale solleva `E_TOKEN` dal DB.
+    def credenziale_del_reset(self, token: str) -> int:
+        return self._repo.reset_del_token(self._hash(token))
+
+    # Scopo: Il link di reset vale ancora? Per la pagina che lo apre.
+    # ⛔ Solo `E_TOKEN` vuol dire «non vale»: un altro errore del DB risale, e
+    #    non diventa un link scaduto. Il savepoint tiene viva la transazione di
+    #    chi chiama dopo il rifiuto.
+    def reset_vale(self, token: str) -> bool:
+        try:
+            with transaction.atomic():
+                self.credenziale_del_reset(token)
+        except DatabaseError as exc:
+            if db_error_code(exc) != E_TOKEN:
+                raise
+            return False
+        return True
+
+    # Scopo: Conferma il reset con la password gia' cifrata: consumo, password,
+    #        cambio obbligatorio e freni in un verbo solo. Ritorna la credenziale.
+    def conferma_reset(self, token: str, *, password_hash: str, ip: str | None) -> int:
+        return self._repo.conferma_reset_password(
+            token_hash=self._hash(token), password_hash=password_hash, ip=ip,
+        )
+
+    # Scopo: Emette il link d'invito di una veste; i precedenti della stessa
+    #        veste si spengono nello stesso verbo. Ritorna il token in chiaro
+    #        (unica volta). `tipo` e' quello della porta (`PortaInvito`).
+    def emetti_invito(
+        self, identita_id: int, *, tipo: str, scadenza_ore: int, meta: dict[str, Any] | None = None,
     ) -> str:
         token_plain, token_hash = self.nuova_coppia()
-
-        scadenza = datetime.now(timezone.utc) + timedelta(hours=scadenza_ore)
-
-        self._repo.create(
-            token_hash=token_hash,
-            tipo=tipo,
-            auth_user_id=auth_user_id,
-            scadenza_iso=scadenza.isoformat(),
-            meta=meta,
-            identita_id=identita_id,
+        self._repo.emetti_invito_veste(
+            identita_id=identita_id, token_hash=token_hash, tipo=tipo,
+            scadenza=self._scadenza(scadenza_ore), meta=meta or {},
         )
-
         return token_plain
 
-    # Scopo: Valida un token senza consumarlo. Ritorna (auth_user_id, meta) o None.
-    def validate(self, token: str, tipo: str) -> tuple[int, dict[str, Any]] | None:
-        token_hash = self._hash(token)
-        row = self._repo.find_valid(token_hash, tipo)
-        if not row:
+    # Scopo: Un link d'invito senza consumarlo: (auth_user_id, identita_id,
+    #        tipo), o None se non vale per nessuno dei `tipi` o non porta una
+    #        veste. Un suggerimento alla pagina: l'accettazione rilegge tutto.
+    def invito_del_token(self, token: str, tipi: tuple[str, ...]) -> tuple[int, int, str] | None:
+        riga = self._repo.invito_del_token(self._hash(token), list(tipi))
+        if riga is None:
             return None
-        return row["auth_user_id"], row.get("meta") or {}
-
-    # Scopo: Valida il token di un invito senza consumarlo. Ritorna
-    #        (auth_user_id, identita_id) o None; `identita_id` e' None per un
-    #        token che non porta una veste (l'attivazione lo rifiuta).
-    def validate_veste(self, token: str, tipo: str) -> tuple[int, int | None] | None:
-        row = self._repo.find_valid(self._hash(token), tipo)
-        if not row:
-            return None
-        identita_id = row.get("identita_id")
-        return row["auth_user_id"], int(identita_id) if identita_id is not None else None
-
-    # Scopo: Consuma un token (segna come utilizzato). Ritorna auth_user_id.
-    #        Lancia ServiceError se il token non e' valido.
-    def consume(self, token: str, tipo: str, ip: str | None = None) -> int:
-        token_hash = self._hash(token)
-        row = self._repo.find_valid(token_hash, tipo)
-        ErrorManager.require(
-            row is not None,
-            code=E_TOKEN,
-            message="Token non valido, scaduto o gia' utilizzato.",
-        )
-        assert row is not None
-
-        consumed = self._repo.consume(row["id"], ip=ip)
-        ErrorManager.require(consumed, code=E_TOKEN, message="Impossibile consumare il token.")
-
-        return row["auth_user_id"]
+        return int(riga["auth_user_id"]), int(riga["identita_id"]), str(riga["tipo"])
 
     # Scopo: Il link dell'invito di una veste: consuma il token e accende la
     #        veste nella stessa transazione (`TokenRepository.accetta_invito_veste`,
@@ -102,22 +99,10 @@ class TokenService:
         riga = self._repo.accetta_invito_veste(self._hash(token), list(tipi), list(vesti), ip)
         return int(riga["auth_user_id"]), int(riga["identita_id"]), str(riga["tipo"])
 
-    # Scopo: Invalida tutti i token di un tipo per un utente.
-    def invalidate_all(self, tipo: str, auth_user_id: int) -> int:
-        return self._repo.invalidate_all(tipo, auth_user_id)
-
-    # Scopo: Invalida i token pendenti di una sola veste (tipi della porta +
-    # la colonna `identita_id`). Vedi TokenRepository.invalidate_for_identita.
-    def invalidate_for_identita(
-        self, tipi: tuple[str, ...], auth_user_id: int, identita_id: int
-    ) -> int:
-        return self._repo.invalidate_for_identita(list(tipi), auth_user_id, identita_id)
-
     # Scopo: Un token nuovo: il testo in chiaro (per il link, una volta sola)
-    #        e il suo hash (per il DB). La generazione ha una sede sola: la usa
-    #        `create`, e il BE la chiama da se' quando il token lo scrive un verbo
-    #        del DB, che riceve solo l'hash (la domanda d'iscrizione,
-    #        `anagrafiche.fn_registra_iscrizione`, D-IC-2).
+    #        e il suo hash (per il verbo del DB). La generazione ha una sede
+    #        sola: la usano le due emissioni qui sopra e la domanda
+    #        d'iscrizione (`anagrafiche.fn_registra_iscrizione`, D-IC-2).
     @classmethod
     def nuova_coppia(cls) -> tuple[str, str]:
         # 32 bytes casuali → 64 caratteri hex
@@ -134,3 +119,8 @@ class TokenService:
     @staticmethod
     def _hash(token: str) -> str:
         return hashlib.sha256(token.encode()).hexdigest()
+
+    # Scopo: L'istante di scadenza fra `ore` ore, col fuso.
+    @staticmethod
+    def _scadenza(ore: int) -> datetime:
+        return datetime.now(timezone.utc) + timedelta(hours=ore)

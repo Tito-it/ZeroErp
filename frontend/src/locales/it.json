@@ -952,6 +952,8 @@
     "account_disabled": "Account disabilitato — contattare l'amministratore",
     "access_denied": "Accesso non autorizzato",
     "too_many_attempts": "Troppi tentativi di accesso. Riprovare tra qualche minuto.",
+    "link_too_many_requests": "Troppe richieste da questa postazione. Riprova fra qualche minuto.",
+    "link_check_failed": "Non è stato possibile verificare il link per un problema tecnico. Ricarica la pagina fra qualche minuto.",
     "account_locked": "Troppi tentativi non riusciti da questa postazione: accesso sospeso per qualche minuto.",
     "credential_locked": "Accesso bloccato dall'amministratore: contattalo per riaverlo.",
     "login_wait": "Troppi tentativi non riusciti: riprova fra qualche secondo.",
@@ -3283,7 +3285,8 @@
         "merce_non_disponibile": "La merce da spedire non è disponibile a magazzino in quantità sufficiente.",
         "solo_oneri": "La bolla ha solo oneri e nessuna merce: non si emette. Aggiungi la merce, oppure togli gli oneri e addebitali in commessa.",
         "onere_non_fatturabile": "Una riga è un onere che non verrebbe mai fatturato: la causale della bolla non è fatturabile, oppure l'ordine si fattura alla conferma e allora l'onere va messo sull'ordine.",
-        "trasporto_non_dovuto": "La bolla addebita il trasporto al cliente, ma è in porto assegnato o con addebito a terzi: il cliente non ce lo deve. Togli la riga del trasporto, o cambia l'addebito del trasporto."
+        "trasporto_non_dovuto": "La bolla addebita il trasporto al cliente, ma è in porto assegnato o con addebito a terzi: il cliente non ce lo deve. Togli la riga del trasporto, o cambia l'addebito del trasporto.",
+        "registro_chiuso": "Un articolo è già stato contato da un inventario alla data della bolla o dopo."
       },
       "correggi_qta_evasa_reason": {
         "ddt_non_in_bozza": "La quantità evasa si corregge solo finché la bolla è in bozza.",
@@ -4657,7 +4660,8 @@
         "magazzino_mancante": "Il reso non indica il magazzino in cui rientra la merce: sceglilo sulla testata, poi conferma.",
         "rientri_incompleti": "Riga {0} del reso: indicati {1} pezzi su {2}. Indica quali lotti o seriali rientrano, e dove.",
         "merce_non_ricollocabile": "Una riga del reso non può rientrare nel magazzino scelto: apri i rientri della riga per vedere cosa manca.",
-        "rientro_oltre_uscito": "Riga {0} del reso: rientrerebbero {1} pezzi di un lotto o seriale da cui ne erano usciti {2}. Controlla anche gli altri resi della bolla."
+        "rientro_oltre_uscito": "Riga {0} del reso: rientrerebbero {1} pezzi di un lotto o seriale da cui ne erano usciti {2}. Controlla anche gli altri resi della bolla.",
+        "registro_chiuso": "Un articolo è già stato contato da un inventario alla data del reso o dopo."
       },
       "stato_info": {
         "confermato": "Il reso è confermato: la merce è rientrata e i movimenti di magazzino sono registrati.",
@@ -5378,6 +5382,11 @@
         "ubicazione_di_altro_magazzino": "L'ubicazione non è del magazzino, oppure non è più attiva."
       }
     },
+    "registro": {
+      "blocco": {
+        "registro_chiuso": "Articolo già contato da un inventario a questa data o dopo."
+      }
+    },
     "inventari": {
       "col_data": "Data",
       "col_stato": "Stato",
@@ -5525,7 +5534,10 @@
         "gia_registrato": "Il documento è già registrato: i movimenti sono sul registro.",
         "annullato": "Il documento è annullato: non si registra più.",
         "senza_righe": "Il documento non ha righe: non c'è niente da registrare.",
-        "righe_non_postabili": "Una o più righe non passerebbero la registrazione: correggile nell'elenco delle righe."
+        "righe_non_postabili": "Una o più righe non passerebbero la registrazione: correggile nell'elenco delle righe.",
+        "giorno_non_finito": "L'inventario si registra quando il suo giorno è finito.",
+        "registro_chiuso": "Un articolo è già stato contato da un inventario a questa data o dopo.",
+        "merce_gia_uscita": "Una differenza toglie più merce di quella rimasta: a registro manca un'entrata."
       },
       "registra": {
         "azione": "Registra",

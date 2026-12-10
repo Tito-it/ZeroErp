@@ -2,8 +2,8 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-10
 
-**Riparte: il team BE/FE**, con la richiesta del §14.5: la doc è rigenerata e il cancello `check-i18n-keys` è
-**rosso** per le sei voci che mancano nei locales. **Poi Tid**, con il via e il range del giro 4.
+**Riparte: il team BE/FE**, con il resto della richiesta del §14.5: le sei voci i18n sono scritte il 2026-12-10 (da
+committare) e il cancello `check-i18n-keys` è verde; restano il default della data, lo smoke e i lettori. **Poi Tid**, con il via e il range del giro 4.
 Il **giro 3** (l'inventario) è chiuso lato DB: gli otto changeSet `20261209-37 … -44` e le quattro righe dei CSV sono
 applicati su dbdev e sullo scratch dal 2026-12-10, la verifica è fatta, la doc è rigenerata, i test sono verdi
 (§14.4). Q17 (a) e Q18 (a) sono decise il 2026-12-10.
@@ -38,7 +38,7 @@ riapre due, Q3 e Q9 (§12). Il giro 0 (la documentazione) è fatto, la doc rigen
 | 4-quaterdecies | ✅ sessione DB | Giro 3: changeSet, CSV, pgTAP, pagine, la concorrenza (2026-12-10) | §14.4 | 4-terdecies |
 | 4-quaterdecies-bis | ✅ sessione DB | `/verifica-db` sul giro 3 (2026-12-10) | §14.4 | 4-quaterdecies |
 | 4-quindecies | ✅ Tid | Giro 3: apply su dbdev e scratch, doc rigenerata, test verdi (2026-12-10) | §14.4 | 4-quaterdecies |
-| 4-sexdecies | **team BE/FE** ⏭️ | Giro 3: le sei voci i18n, il default della data, i lettori | §14.5 | 4-quaterdecies |
+| 4-sexdecies | **team BE/FE** ⏭️ | Giro 3: ✅ le sei voci i18n (2026-12-10); restano il default della data, lo smoke, i lettori | §14.5 | 4-quaterdecies |
 | 5 | Tid, sessione DB | I giri 4 e 5; per ognuno il via e il range da Tid | §9, §12 | 4-quindecies |
 | 6 | sessione DB | Il giro dei metadati (COMMENT) | §7, §9 | 5 |
 | 7 | sessione DB | La guida del magazzino (decisione di Tid, 2026-12-05) | §5.1 | 5, 6 |
@@ -110,7 +110,8 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettagli
   * [x] Giro 3: changeSet, CSV, pgTAP, pagine, la concorrenza con due sessioni (2026-12-10, §14.4)
   * [x] Giro 3: `/verifica-db` in una sessione nuova (2026-12-10, §14.4)
   * [x] Giro 3: apply su dbdev e scratch, doc rigenerata, test verdi (Tid, 2026-12-10)
-  * [ ] Giro 3: le sei voci i18n e le altre modifiche del team BE/FE (§14.5)
+  * [x] Giro 3: le sei voci i18n (2026-12-10, §14.5)
+  * [ ] Giro 3: le altre modifiche del team BE/FE (§14.5)
 * **Fase 5 — Il giro dei metadati** (§7)
 * **Fase 6 — La guida del magazzino** (§5.1)
 * **Fase 7 — Le ricadute BE/FE** (§10)
@@ -942,8 +943,8 @@ ogni riga è una posizione diversa. Dopo le correzioni il lotto è stato riesegu
 ### 14.5 Richiesta al team BE/FE
 
 **Prima del merge:** sei voci nuove in `it.json` e `en.json`. Senza, il pulsante è spento con un suggerimento vuoto.
-⚠️ Il cancello `check-i18n-keys` è **rosso dal 2026-12-10**: legge le chiavi dalla doc, che ora è rigenerata, e segnala
-queste sei e nessun'altra.
+✅ **Fatto il 2026-12-10**: le sei voci sono nei due locales, coi testi proposti qui sotto, e il cancello
+`check-i18n-keys` è verde.
 
 | `reason_key` | Testo proposto |
 | --- | --- |

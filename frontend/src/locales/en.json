@@ -952,6 +952,8 @@
     "account_disabled": "Account disabled — contact the administrator",
     "access_denied": "Access denied",
     "too_many_attempts": "Too many login attempts. Please try again in a few minutes.",
+    "link_too_many_requests": "Too many requests from this location. Please try again in a few minutes.",
+    "link_check_failed": "The link could not be checked because of a technical problem. Reload the page in a few minutes.",
     "account_locked": "Too many failed attempts from this device: access suspended for a few minutes.",
     "credential_locked": "Access blocked by the administrator: contact them to get it back.",
     "login_wait": "Too many failed attempts: try again in a few seconds.",
@@ -3283,7 +3285,8 @@
         "merce_non_disponibile": "The goods to ship are not available in stock in sufficient quantity.",
         "solo_oneri": "The delivery note has only charges and no goods: it cannot be issued. Add the goods, or remove the charges and bill them on the job order.",
         "onere_non_fatturabile": "A line is a charge that would never be invoiced: the delivery note's reason is not invoiceable, or the order is invoiced on confirmation and then the charge belongs on the order.",
-        "trasporto_non_dovuto": "The delivery note bills the transport to the customer, but carriage is forward or charged to a third party: the customer does not owe it to us. Remove the transport line, or change the transport charge."
+        "trasporto_non_dovuto": "The delivery note bills the transport to the customer, but carriage is forward or charged to a third party: the customer does not owe it to us. Remove the transport line, or change the transport charge.",
+        "registro_chiuso": "An item has already been counted by a stock count on the delivery note date or later."
       },
       "correggi_qta_evasa_reason": {
         "ddt_non_in_bozza": "The shipped quantity can only be corrected while the delivery note is a draft.",
@@ -4657,7 +4660,8 @@
         "magazzino_mancante": "The return does not say which warehouse the goods come back to: choose it on the header, then confirm.",
         "rientri_incompleti": "Return line {0}: {1} pieces given out of {2}. Specify which lots or serials come back, and where.",
         "merce_non_ricollocabile": "A return line cannot come back into the chosen warehouse: open the line's inbound entries to see what is missing.",
-        "rientro_oltre_uscito": "Return line {0}: {1} pieces would come back from a lot or serial that shipped only {2}. Check the other returns on the same delivery note too."
+        "rientro_oltre_uscito": "Return line {0}: {1} pieces would come back from a lot or serial that shipped only {2}. Check the other returns on the same delivery note too.",
+        "registro_chiuso": "An item has already been counted by a stock count on the return date or later."
       },
       "stato_info": {
         "confermato": "The return is confirmed: the goods are back and the stock movements are recorded.",
@@ -5378,6 +5382,11 @@
         "ubicazione_di_altro_magazzino": "The location does not belong to the warehouse, or is no longer active."
       }
     },
+    "registro": {
+      "blocco": {
+        "registro_chiuso": "Item already counted by a stock count on this date or later."
+      }
+    },
     "inventari": {
       "col_data": "Date",
       "col_stato": "Status",
@@ -5525,7 +5534,10 @@
         "gia_registrato": "The document is already posted: the movements are on the ledger.",
         "annullato": "The document is cancelled: it cannot be posted.",
         "senza_righe": "The document has no lines: there is nothing to post.",
-        "righe_non_postabili": "One or more lines would not pass posting: fix them in the lines list."
+        "righe_non_postabili": "One or more lines would not pass posting: fix them in the lines list.",
+        "giorno_non_finito": "A stock count can be posted once its day is over.",
+        "registro_chiuso": "An item has already been counted by a stock count on this date or later.",
+        "merce_gia_uscita": "A difference removes more goods than are left: an inbound entry is missing from the ledger."
       },
       "registra": {
         "azione": "Post",

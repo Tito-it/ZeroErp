@@ -189,6 +189,33 @@ class ConfermaTokenRateThrottle(_CustomRateAnonThrottle):
     rate = "10/15m"
 
 
+class VerificaTokenRateThrottle(_CustomRateAnonThrottle):
+    """Limita l'APERTURA di un link di reset per IP: 10 ogni 15 minuti.
+
+    `GET password-reset-validate`: la lettura passa dal verbo del DB
+    (`fn_reset_del_token`), che per un link non valido scrive una riga nel
+    giornale degli errori. Anonima e senza limite, la pagina lasciava riempire
+    il giornale a chiunque (2026-12-10, decisione di Tid). Lo stesso ritmo della
+    conferma, ma contatore proprio: riaprire il link non consuma i tentativi
+    di chi sta scegliendo la password.
+    """
+    scope = "verifica_token"
+    rate = "10/15m"
+
+
+class VerificaLinkIscrizioneRateThrottle(_CustomRateAnonThrottle):
+    """Limita la VERIFICA del link dell'iscrizione per IP: 30 ogni 15 minuti.
+
+    Stessa ragione di `VerificaTokenRateThrottle` (un link non valido scrive
+    nel giornale degli errori del DB), ma piu' largo: la pagina ri-verifica il
+    link dopo ogni conferma fallita, e le conferme ammesse sono dieci
+    (`ConfermaTokenRateThrottle`). Contatore proprio (2026-12-10, decisione di
+    Tid).
+    """
+    scope = "verifica_link_iscrizione"
+    rate = "30/15m"
+
+
 class PortaRateThrottle(_CustomRateAnonThrottle):
     """Limita la domanda «da quale porta entro?» per IP: 60 al minuto.
 

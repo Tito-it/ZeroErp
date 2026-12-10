@@ -49,6 +49,7 @@ from apps.core.api.throttling import (
     ConfermaTokenRateThrottle,
     IscrizioneRateThrottle,
     ModuloIscrizioneRateThrottle,
+    VerificaLinkIscrizioneRateThrottle,
 )
 from apps.core.services.list_helpers import pagina_con_totale
 from apps.core.services.request_context import (
@@ -122,15 +123,16 @@ class IscrizioneTokenView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
 
-    # ⛔ Il throttle delle conferme vale per la sola CONFERMA, come nelle altre
-    #    pagine dei link (reset, attivazione): la verifica del GET non consuma
-    #    nulla. Sul GET contava doppio — la pagina ri-verifica il link dopo ogni
-    #    conferma fallita — e, a contatore finito, il 429 della ri-verifica
-    #    faceva dire alla pagina «link non valido» su un link buono.
+    # ⛔ Due contatori: la conferma ha il suo, e la verifica un altro, piu'
+    #    largo, perche' la pagina ri-verifica il link dopo ogni conferma
+    #    fallita. Con uno solo ogni conferma fallita contava doppio. La
+    #    verifica ha un limite perche' un link non valido scrive nel giornale
+    #    degli errori del DB (2026-12-10). Ogni metodo diverso dal POST sta
+    #    dalla parte della verifica: anche HEAD esegue il GET.
     def get_throttles(self) -> list[Any]:
         if self.request.method == "POST":
             return [ConfermaTokenRateThrottle()]
-        return super().get_throttles()
+        return [VerificaLinkIscrizioneRateThrottle()]
 
     @extend_schema(operation_id="auth_iscrizione_link", summary="Il link della domanda: serve la password?", responses={200: _TOKEN_RESP})
     def get(self, request: Request, token: str) -> JsonResponse:

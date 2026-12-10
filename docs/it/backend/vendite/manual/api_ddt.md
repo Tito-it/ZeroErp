@@ -96,6 +96,11 @@ scartava in silenzio).
   DRAFT→EMESSO + genera PDF accompagnatorio + allegati, atomico (factory
   documenti). Il trigger assegna `numero` e valida componenti BoM + indirizzi
   obbligatori. È **l'unica strada** verso EMESSO (M-2).
+  Se la bolla muove merce il DB chiede anche i motivi fisici
+  (`script.fn_check_ddt_merce`), gli stessi che spengono il pulsante «Emetti»:
+  magazzino mancante, prelievi incompleti, riga non prelevabile, giorno già contato
+  da un inventario registrato (`E_MAG_REGISTRO_CHIUSO`, dal 2026-12-10), merce non
+  disponibile.
 - Cambia stato `POST /api/v1/vendite/ddt/<id>/cambia-stato/` — body
   `{stato_codice}` (matrice `config.transizioni_stati_ddt`). Risposta
   `{ddt_id, stato_precedente, stato, movimenti_scritti}` (`movimenti_scritti`
@@ -259,7 +264,10 @@ solleva con la frase a catalogo),
 `E_STATO_DDT_TRANSIZIONE_NON_VALIDA` (matrice), `E_QTA_SUPERA_RESIDUO`
 (evasione), `E_INDIRIZZO_DOC_OBBLIGATORIO` (emissione senza CON),
 `E_TIPO_INDIRIZZO` (whitelist), `E_INDIRIZZO_SNAPSHOT_NOT_FOUND` (404),
-`E_DDT_NESSUNA_RIGA` (409, push senza righe eleggibili), `E_VENDITE_DUPLICATO`
+`E_DDT_NESSUNA_RIGA` (409, push senza righe eleggibili), `E_DDT_MAGAZZINO_OBBLIGATORIO` e
+`E_DDT_PRELIEVI_INCOMPLETI` (emissione di una bolla che muove merce), `E_MAG_REGISTRO_CHIUSO`
+(409, emissione con la data di un giorno già contato da un inventario registrato),
+`E_MAG_GIACENZA_INSUFFICIENTE` e `E_MAG_MERCE_BLOCCATA` (merce non disponibile), `E_VENDITE_DUPLICATO`
 (409, vincolo unico), `E_PADRE_INESISTENTE` (400 col campo, riferimento che
 non esiste: articolo, cliente, destinatario, IVA, emittente; lo dice il DB prima
 della FK dal 2026-12-03, prima `E_VENDITE_FK`), `E_VENDITE_VALIDATION` (400, ripiego

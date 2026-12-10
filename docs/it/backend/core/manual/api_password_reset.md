@@ -1,6 +1,6 @@
 # API Reset Password Dimenticata
 
-> **Ultimo aggiornamento**: 1 novembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 
 ## Scopo
 
@@ -86,8 +86,11 @@ utente. Vale per ogni credenziale: la prova
 
 #### Logica interna (se utente trovato)
 
-1. Genera token tipo `RESET_PASSWORD` (scadenza 1 ora)
-2. Invalida eventuali token reset precedenti per lo stesso utente
+1. Genera il token (scadenza 1 ora) e lo fa scrivere dal verbo del DB
+   `anagrafiche.fn_emetti_reset_password` (`TokenService.emetti_reset`), che riceve solo l'hash
+2. Lo stesso verbo spegne i link di reset precedenti della credenziale. Una credenziale
+   **spenta** non riceve nessun link: il verbo risponde `false`, nessuna email, e la risposta
+   e' quella di sempre (Q-P26-2, 2026-12-10)
 3. Risolve account email mittente per reparto dell'operatore
 4. Invia email con template `RESET_PASSWORD`:
    - Variabili: `nome`, `azienda`, `link`, `scadenza_ore`
@@ -113,7 +116,13 @@ utente. Vale per ogni credenziale: la prova
 GET /api/v1/auth/password-reset-validate/{token}/
 ```
 
-**Non autenticato**. Nessun rate limiting (solo lettura, non consuma).
+**Non autenticato**. Rate limiting: `VerificaTokenRateThrottle`, 10 richieste / 15 minuti per IP
+(dal 2026-12-10). Non consuma il token. La risposta la da' il verbo
+`anagrafiche.fn_reset_del_token` (`TokenService.reset_vale`): un link che non vale, o di una
+credenziale spenta dopo l'emissione, e' `E_TOKEN` per il DB e `valid: false` qui. ⚠️ Il
+rifiuto lascia una riga nel giornale degli errori del DB: per questo c'e' il limite. Al 429 la
+pagina dice di riprovare fra qualche minuto, e se la risposta non arriva o e' un guasto dice che
+la verifica non e' riuscita: in nessuno dei due casi che il link non vale.
 
 #### Output
 
@@ -154,7 +163,8 @@ POST /api/v1/auth/password-reset-confirm/
 #### Validazioni (ordine critico)
 
 1. `token` non vuoto
-2. Token valido (non scaduto, non gia' usato) — **validato senza consumare**
+2. Token valido (`anagrafiche.fn_reset_del_token`: non scaduto, non gia' usato, credenziale
+   accesa) — **letto senza consumare**; altrimenti `E_TOKEN`
 3. utente del token esistente
 4. `new_password` non vuota
 5. `new_password == new_password_confirm`
@@ -166,21 +176,26 @@ POST /api/v1/auth/password-reset-confirm/
 
 In un'unica transazione:
 
-1. Consumo del token (registra l'IP)
-2. `user.set_password(new_password)` + save
-3. Spegne l'obbligo di cambio password della **credenziale**
-   (`fn_imposta_deve_cambiare_password`: e' uno solo, vale per tutte le vesti)
-4. Blacklist di tutti i refresh token precedenti
-5. **Azzera i tentativi falliti** della credenziale su tutte le provenienze
-   (`AuthRepository.azzera_tentativi_credenziale`): chi possiede l'email ha
-   superato la prova che il freno protegge. ⛔ Il **blocco dell'amministratore
-   resta**: il reset dimostra il possesso dell'email, non annulla una decisione
+1. Il verbo del DB `anagrafiche.fn_conferma_reset_password` (`TokenService.conferma_reset`),
+   che riceve l'hash del token, la password **gia' cifrata** (`make_password`) e l'IP, e fa
+   tutto da se':
+   - consuma il token (registra l'IP) e scrive la password
+   - spegne l'obbligo di cambio password della **credenziale** (e' uno solo, vale per tutte
+     le vesti)
+   - **azzera i tentativi falliti** della credenziale su tutte le provenienze: chi possiede
+     l'email ha superato la prova che il freno protegge. ⛔ Il **blocco dell'amministratore
+     resta**: il reset dimostra il possesso dell'email, non annulla una decisione
+2. Blacklist di tutti i refresh token precedenti (`blocca_token_sessioni`). Se fallisce, si
+   annulla anche il verbo: il link resta valido e la password quella di prima
+
+⚠️ Fino al 2026-12-10 (brief-db-accessi-area-clienti, punto 26) consumo, password, obbligo e
+tentativi erano quattro scritture del backend.
 
 Dopo il commit, fuori transazione:
 
-6. Invio email conferma con template `CAMBIO_PASSWORD_CONFERMA` (un errore di invio
+3. Invio email conferma con template `CAMBIO_PASSWORD_CONFERMA` (un errore di invio
    viene solo loggato, la risposta resta 200)
-7. Log audit: `password_reset_confirmed`
+4. Log audit: `password_reset_confirmed`
 
 `token` viene ripulito dagli spazi iniziali e finali; `new_password` e
 `new_password_confirm` **no**: si salva la password digitata, e il login non la
@@ -203,8 +218,8 @@ ripulisce (S-5, 2026-09-27).
 
 | Codice | HTTP | Causa |
 | --- | --- | --- |
-| `E_RESET_PASSWORD` | 400 | Token vuoto, non valido, scaduto o gia' usato; password vuota, mismatch, troppo semplice |
-| `E_TOKEN` | 400 | Token consumato da un'altra richiesta fra la validazione e il consumo (concorrenza) |
+| `E_RESET_PASSWORD` | 400 | Token vuoto o che non è testo; utente del token inesistente; password vuota, mismatch, troppo semplice |
+| `E_TOKEN` | 400 | Link non valido, scaduto, gia' usato, o di una credenziale spenta (dal DB). ⚠️ Fino al 2026-12-10 era `E_RESET_PASSWORD`, ed `E_TOKEN` usciva solo in concorrenza |
 
 ---
 
@@ -214,7 +229,8 @@ ripulisce (S-5, 2026-09-27).
 - `ConfermaTokenRateThrottle`: 10 richieste / 15 minuti per IP, sulla **conferma**
   (contatore proprio dal 2026-10-02: una password rifiutata dai validators non
   esaurisce i tentativi di chi ha gia' il link).
-- Nessun throttle dedicato sulla validate (GET sola lettura).
+- `VerificaTokenRateThrottle`: 10 richieste / 15 minuti per IP, sull'**apertura del link**
+  (contatore proprio: riaprire il link non consuma i tentativi della conferma).
 
 Base class condivisa `_CustomRateAnonThrottle` con `LoginRateThrottle`
 per parsing rate custom (`"3/15m"`).
@@ -228,7 +244,7 @@ per parsing rate custom (`"3/15m"`).
 - **IP tracking**: il consumo del token registra l'IP di chi lo usa
 - **Validate-before-consume**: la password viene validata PRIMA di consumare il token — se la password e' troppo debole, il token resta valido e l'operatore puo' riprovare
 - **Blacklist JWT**: al reset, tutti i refresh token dell'utente vanno in blacklist; gli access token gia' emessi restano validi fino alla loro scadenza
-- **Rate limiting**: 3/15min per IP sulla request, 10/15min sulla confirm
+- **Rate limiting**: 3/15min per IP sulla request, 10/15min sull'apertura del link, 10/15min sulla confirm
 - **Email conferma**: l'operatore riceve notifica del cambio avvenuto
 
 ## Settings
@@ -241,10 +257,10 @@ per parsing rate custom (`"3/15m"`).
 
 | Componente | Ruolo |
 | --- | --- |
-| `TokenService` | Genera/valida/consuma token monouso |
+| `TokenService` | Genera il token e chiama i verbi: `emetti_reset`, `reset_vale`, `credenziale_del_reset`, `conferma_reset` |
 | `EmailDispatchService` | Invia email reset e conferma |
-| `AuthRepository.set_deve_cambiare_password` | Spegne l'obbligo di cambio password della credenziale |
-| `AuthRepository.azzera_tentativi_credenziale` | Azzera i tentativi falliti (tutte le provenienze) |
+| `anagrafiche.fn_emetti_reset_password` · `fn_reset_del_token` · `fn_conferma_reset_password` | I tre verbi del DB: emissione, lettura senza consumo, conferma |
+| `blocca_token_sessioni` | Chiude le sessioni aperte della credenziale |
 | Template `RESET_PASSWORD` | Corpo email con link |
 | Template `CAMBIO_PASSWORD_CONFERMA` | Notifica cambio avvenuto |
 
@@ -253,4 +269,4 @@ per parsing rate custom (`"3/15m"`).
 | File | Scopo |
 | --- | --- |
 | `apps/core/api/password_reset_views.py` | 3 view (request, validate, confirm) |
-| `apps/core/api/throttling.py` | `PasswordResetRateThrottle`, `ConfermaTokenRateThrottle` + base class condivisa |
+| `apps/core/api/throttling.py` | `PasswordResetRateThrottle`, `ConfermaTokenRateThrottle`, `VerificaTokenRateThrottle` + base class condivisa |

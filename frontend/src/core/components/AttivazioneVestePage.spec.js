@@ -17,6 +17,9 @@
 //  4. conferma rifiutata col link ancora buono: l'errore, il form resta
 //  5. link che non vale: la frase della sezione, nessun form
 //  6. la porta dell'iscrizione: token nel percorso, l'esito dalla risposta
+//  7. 429 all'apertura: «troppe richieste», non «link non valido»
+//  8. 429, rete o guasto alla ri-verifica dopo una conferma rifiutata: l'errore, il form resta
+//  9. rete o guasto all'apertura: «non verificato», non «link non valido»
 // ------------------------------------------------------------
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -35,6 +38,7 @@ const { PORTA_ISCRIZIONE } = await import('../../anagrafiche/api/iscrizione')
 const { default: api } = await import('../api')
 
 const MESSAGGI = {
+  auth: { link_too_many_requests: 'Troppe richieste', link_check_failed: 'Link non verificato' },
   prova: {
     activation_welcome: 'Scegli la password',
     activate_btn: 'Attiva',
@@ -106,7 +110,7 @@ describe('AttivazioneVestePage — il contratto della porta', () => {
 
   it('5. link che non vale: la frase della sezione, nessun form', async () => {
     const w = monta(AttivazioneVestePage, {
-      porta: porta({ valida: vi.fn(() => Promise.reject(new Error('E_TOKEN'))) }),
+      porta: porta({ valida: vi.fn(() => Promise.reject({ response: { status: 400 } })) }),
     }, { messages: MESSAGGI })
     await flushPromises()
     expect(w.text()).toContain('Link non valido')
@@ -120,5 +124,39 @@ describe('AttivazioneVestePage — il contratto della porta', () => {
     expect(PORTA_ISCRIZIONE.esito(res)).toEqual({ messaggio: 'Decide l\'azienda', versoLogin: false })
     expect(PORTA_ISCRIZIONE.esito({ data: { data: { esito: 'CONFERMATA', message: 'ok' } } }))
       .toEqual({ messaggio: 'ok', versoLogin: true })
+  })
+
+  it('7. 429 all\'apertura: troppe richieste, non link non valido', async () => {
+    const w = monta(AttivazioneVestePage, {
+      porta: porta({ valida: vi.fn(() => Promise.reject({ response: { status: 429 } })) }),
+    }, { messages: MESSAGGI })
+    await flushPromises()
+    expect(w.text()).toContain('Troppe richieste')
+    expect(w.text()).not.toContain('Link non valido')
+    expect(w.find('form').exists()).toBe(false)
+  })
+
+  const GUASTI = [['nessuna risposta', new Error('Network Error')], ['500', { response: { status: 500 } }]]
+
+  it.each(GUASTI)('9. %s all\'apertura: non verificato, non link non valido', async (_, guasto) => {
+    const w = monta(AttivazioneVestePage, {
+      porta: porta({ valida: vi.fn(() => Promise.reject(guasto)) }),
+    }, { messages: MESSAGGI })
+    await flushPromises()
+    expect(w.text()).toContain('Link non verificato')
+    expect(w.text()).not.toContain('Link non valido')
+    expect(w.find('form').exists()).toBe(false)
+  })
+
+  it.each([['429', { response: { status: 429 } }], ...GUASTI])('8. %s alla ri-verifica: l\'errore della conferma, il form resta', async (_, guasto) => {
+    const errore = { response: { data: { error: { code: 'E_X', message: 'Password debole' } } } }
+    const w = await montaConPassword(porta({
+      valida: vi.fn()
+        .mockImplementationOnce(() => ok({ valid: true, requires_password: true }))
+        .mockImplementationOnce(() => Promise.reject(guasto)),
+      conferma: vi.fn(() => Promise.reject(errore)),
+    }))
+    expect(w.text()).toContain('Password debole')
+    expect(w.findAll('input[type="password"]')).toHaveLength(2)
   })
 })

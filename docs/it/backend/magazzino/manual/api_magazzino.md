@@ -110,7 +110,8 @@ audit.
 ### 2. `POST /api/v1/magazzino/{famiglia}/`
 
 Crea la **bozza**. Payload: `magazzino_id` (obbligatorio), `data` (assente =
-oggi, DEFAULT del DB; `null` è un 400), `descrizione` (solo inventario, al più
+oggi, DEFAULT del DB; `null` è un 400; un inventario di oggi si registra da
+domani, rotta 7), `descrizione` (solo inventario, al più
 255 caratteri). ⛔ La provenienza (`sorgente_*`) il DB la ammette alla nascita,
 ma non è un dato dell'operatore: dall'API è un 400; la passa al repository chi
 fa nascere un documento da un altro. Un magazzino inesistente, spento
@@ -150,7 +151,8 @@ un 400. ⛔ Non lo stato (rotta 6), non il magazzino. ⭐ **Solo in `DRAFT`**:
 fuori, il verbo risponde `E_MAG_DOCUMENTO_TESTATA_CONGELATA` (409). ⚠️ La Q-2
 («testata libera in ogni stato», 2026-09-18) è superata dal P-5b del brief dei
 verbi: il vincolo è del DB, il backend traduce. `data` decide la data dei
-movimenti **alla registrazione**. Risposta: il dettaglio.
+movimenti **alla registrazione**; sull'inventario dice di quale giorno è la
+conta, che vale alla **chiusura** di quel giorno (dal 2026-12-10). Risposta: il dettaglio.
 
 ### 5. `DELETE /api/v1/magazzino/{famiglia}/{id}/`
 
@@ -182,11 +184,20 @@ profilo, solo i super admin registrano (fail-closed).
 
 I rifiuti vengono dalla check, nell'ordine: documento non in `CONFIRM`
 (`E_MAG_DOCUMENTO_TRANSIZIONE_NON_AMMESSA`), senza righe
-(`E_MAG_DOCUMENTO_SENZA_RIGHE`), una riga non postabile (**il codice della
-riga**, cioè il primo motivo di `fn_check_riga_magazzino`: per esempio
-`E_MAG_LOTTO_OBBLIGATORIO`, `E_MAG_UBICAZIONE_OBBLIGATORIA`,
-`E_MAG_ARTICOLO_NON_GESTITO`). Rifiuta **tutto** il documento: nessun movimento
+(`E_MAG_DOCUMENTO_SENZA_RIGHE`), il giorno non ancora finito (solo inventario:
+la data è oggi o nel futuro, `E_MAG_INVENTARIO_GIORNO_APERTO`), una riga non
+postabile (**il codice della riga**, cioè il primo motivo di
+`fn_check_riga_magazzino`: per esempio `E_MAG_LOTTO_OBBLIGATORIO`,
+`E_MAG_UBICAZIONE_OBBLIGATORIA`, `E_MAG_ARTICOLO_NON_GESTITO`), il giorno chiuso
+(un inventario registrato ha già contato un articolo del documento a quella data
+o dopo, `E_MAG_REGISTRO_CHIUSO`), la merce già uscita (solo inventario: una
+differenza toglie più di quanto la posizione ha adesso,
+`E_MAG_GIACENZA_INSUFFICIENTE`). Rifiuta **tutto** il documento: nessun movimento
 scritto, il documento resta in `CONFIRM`.
+
+⚠️ Dopo la registrazione di un inventario gli **articoli contati** non accettano
+più, in quel magazzino, movimenti con la sua data o una precedente: vale anche
+per rettifiche, bolle e resi. Gli articoli non contati restano liberi.
 
 Risposta: `movimenti[]` (`movimento_id`, `riga_id`, `qta` **firmata**, il verso
 della causale), `n_movimenti`, `documento` (il dettaglio, ora `POSTED`).
@@ -208,6 +219,10 @@ NON_POSTABILE`), e la coppia **`posting_blocco_reason` ·
 `posting_blocco_reason_key`**, valorizzata sulle `NON_POSTABILE` (api.md
 §Capability di riga).
 
+⭐ `qta_sistema` è la giacenza a registro **alla chiusura del giorno
+dell'inventario**, non quella di adesso (dal 2026-12-10): i movimenti dei giorni
+dopo non cambiano né lei né `delta`.
+
 ⭐ `NON_CONTATA` è merce **a registro** in una posizione che il conteggio non
 ha nominato (D-L2-n): la registrazione la lascia com'è.
 
@@ -223,7 +238,7 @@ Riga (`RigaDocumentoInternoRow`): `id`, la FK col nome **fisico** della
 famiglia (`inventario_id` / `rettifica_id`), articolo (`articolo_id`, codice,
 descrizione, `articolo_requires_lotto`, `articolo_requires_serial`), la
 quantità col nome fisico (`qta_contata` / `qta_delta`), `qta_sistema` (solo
-inventario, la scrive la registrazione), `motivo` (solo rettifica),
+inventario, la scrive la registrazione: la giacenza alla chiusura del suo giorno), `motivo` (solo rettifica),
 `costo_unitario`, ubicazione, lotto, seriale (id + codice), `meta`, audit.
 
 Export: `…/righe/export/`.
@@ -323,8 +338,11 @@ Il blocco manuale (Lotto 3): una promessa di merce, scritta dal verbo
 obbligatoria.
 
 Corpo: `magazzino_id`, `articolo_id` (UUID), `qta` (decimale) obbligatori;
-`soggetto_ruolo_id`, `nota`, `lotto_id`, `asset_id`, `ubicazione_id`
-facoltativi. Risposta `{"blocco_id": n}`. Payload malformato: 400
+`soggetto_ruolo_id` e `nota` facoltativi, ma almeno uno dei due serve. Risposta
+`{"blocco_id": n}`. ⛔ `lotto_id`, `asset_id` e `ubicazione_id` il backend li
+passa ancora al verbo, che li **rifiuta** se valorizzati
+(`E_MAG_BLOCCO_SOLO_ARTICOLO`, 400): un blocco riserva una quantità
+dell'articolo nel magazzino, niente di più fine. Payload malformato: 400
 `E_MAGAZZINO_VALIDATION` col campo; i rifiuti di merito sono i codici del verbo.
 
 ### 18-ter. `POST /api/v1/magazzino/disponibilita/blocchi/{blocco_id}/libera/`
@@ -363,6 +381,10 @@ Export: `…/movimenti/export/`.
 | `E_MAG_DOCUMENTO_NON_ELIMINABILE` | CONFLITTO_STATO | eliminare fuori da `DRAFT` |
 | `E_MAG_DOCUMENTO_MAGAZZINO_IMMUTABILE` | CONFLITTO_STATO | cambiare il magazzino dopo la nascita (R-4; il BE non lo manda mai) |
 | `E_MAG_DOCUMENTO_SENZA_RIGHE` | NON_ESEGUIBILE | registrare un documento vuoto |
+| `E_MAG_INVENTARIO_GIORNO_APERTO` | CONFLITTO_STATO | registrare un inventario di oggi o di un giorno futuro |
+| `E_MAG_REGISTRO_CHIUSO` | CONFLITTO_STATO | registrare un documento con la data di un giorno che un inventario registrato ha già contato, per un suo articolo |
+| `E_MAG_GIACENZA_INSUFFICIENTE` | CONFLITTO_STATO | alla registrazione, una differenza negativa maggiore della merce che c'è |
+| `E_MAG_BLOCCO_SOLO_ARTICOLO` | DATO_ERRATO | aprire un blocco con un lotto, un seriale o un'ubicazione |
 | `E_MAG_INVENTARIO_RIGA_POSIZIONE_DUPLICATA` | DATO_ERRATO | stessa posizione due volte nell'inventario, campo `articolo_id` (R-2) |
 | `E_PERMESSO_NEGATO` | NON_PERMESSO | registrare senza l'azione `registra_magazzino`; aprire o liberare un blocco senza `blocca_merce`; scrivere un documento interno (testata, righe, stato) senza il livello `TUTTO` sull'oggetto della famiglia (il verbo) |
 | i codici della riga | DATO_ERRATO | alla registrazione, il primo motivo di `fn_check_riga_magazzino` (`E_MAG_LOTTO_OBBLIGATORIO`, `E_MAG_UBICAZIONE_OBBLIGATORIA`, `E_MAG_ARTICOLO_NON_GESTITO`, `E_MAG_LOTTO_DI_ALTRO_EMITTENTE`, …): passano **com'è**, con la frase e il campo del catalogo |

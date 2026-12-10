@@ -593,10 +593,6 @@ UI_ACTION_OVERRIDE: dict[str, str] = {
     "E_RISORSA_UMANA_SOGGETTO_MISMATCH": "highlight_form_fields",  # classe DATO_ERRATO
     "E_RUOLO_ALTRO_SOGGETTO": "highlight_form_fields",  # classe DATO_ERRATO
     "E_SESSIONE_NOT_FOUND": "show_error_banner",  # classe NON_TROVATO
-    # ⏸️ Nessuno lo emette dal 2026-12-10 (i due stub dello shop sono
-    # ritirati). La voce esce quando il DB toglie il codice dal catalogo:
-    # brief-db-accessi-area-clienti §5.15.16, G.
-    "E_SHOP_NON_DISPONIBILE": "show_info_banner",  # classe NON_DISPONIBILE
     "E_SOGGETTO_NOT_FOUND": "show_error_banner",  # classe NON_TROVATO
     # Guard sorgente polimorfa: la riga referenziata non esiste nella
     # tabella target.
