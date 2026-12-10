@@ -963,6 +963,8 @@ ogni riga è una posizione diversa. Dopo le correzioni il lotto è stato riesegu
   `E_MAG_INVENTARIO_GIORNO_APERTO`, tutti e due `CONFLITTO_STATO`.
 * `frontend/src/magazzino/components/ApriDocumentoInternoDialog.vue`: la data nasce **oggi** per tutte le famiglie. Un
   inventario di oggi si registra da domani: valutate la data di ieri per l'inventario, o dirlo in `data_aiuto`.
+  ✅ **Deciso da Tid e fatto il 2026-12-10**: la data resta oggi, e lo dice l'aiuto sotto il campo, ora diverso per famiglia
+  (`magazzino.inventari.data_aiuto`, `magazzino.rettifiche.data_aiuto`), nella finestra e nel pannello.
 * `backend/scripts/tests/smoke-magazzino-inventario-primo-carico.py`: crea due inventari senza data (righe 99 e 127) e
   li registra: dall'apply del 2026-12-10 tutti e due ricevono `E_MAG_INVENTARIO_GIORNO_APERTO`, anche il secondo, che si aspetta
   il rifiuto della riga. Vogliono `data` di ieri.

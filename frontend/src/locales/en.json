@@ -5385,6 +5385,7 @@
       }
     },
     "inventari": {
+      "data_aiuto": "The count holds as of the end of this day, and can be posted from the next day. If you count in the morning, before any movement, enter yesterday's date.",
       "col_data": "Date",
       "col_stato": "Status",
       "col_magazzino_codice": "Warehouse",
@@ -5443,6 +5444,7 @@
       }
     },
     "rettifiche": {
+      "data_aiuto": "The date of the correction: it sets the movement date at posting.",
       "col_data": "Date",
       "col_stato": "Status",
       "col_magazzino_codice": "Warehouse",
@@ -5509,7 +5511,6 @@
       "campo_magazzino_placeholder": "Choose the warehouse",
       "magazzino_aiuto": "The warehouse is chosen now and cannot be changed: it sets the scope and whether lines require a location.",
       "campo_data": "Date",
-      "data_aiuto": "The date of the count or of the correction: it sets the movement date at posting.",
       "campo_descrizione": "Description",
       "apri_conferma": "Open",
       "del_data": "of {data}",

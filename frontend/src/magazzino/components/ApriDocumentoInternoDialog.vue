@@ -23,6 +23,8 @@
 //
 // ⚠️ La data nasce OGGI perche' e' il caso normale — si conta oggi — e resta
 //    modificabile: decide `data_mov` al posting.
+//    ⚠️ Un inventario di oggi si registra da domani (vale alla chiusura del suo
+//    giorno): lo dice l'aiuto sotto il campo, che e' della famiglia (2026-12-10).
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import DatePicker from 'primevue/datepicker'
@@ -139,7 +141,7 @@ const fotografia = useFotografiaDialog(() => ({ ...form.value }), { visibile: ()
           :invalid="campiErrati.includes('data')"
         />
         <small class="app-text-muted">
-          {{ t('magazzino.documenti_interni.data_aiuto') }}
+          {{ t(`${f.i18n}.data_aiuto`) }}
         </small>
       </div>
 
