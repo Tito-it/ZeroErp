@@ -56,7 +56,7 @@
 > dieci più un «In breve», e l'ultimo riguarda i cantieri ancora aperti.
 >
 > ⚠️ Fuori da questa voce: il giro 4 della revisione di `magazzino` (il ritiro di magazzini e
-> ubicazioni, `20261210-34 … -54`), scritto e provato sullo scratch ma non applicato né committato, e
+> ubicazioni, `20261210-34 … -54`), applicato in sviluppo e committato dopo la mezzanotte (`468269bb2`, 11 dicembre), e
 > la metà BE/FE dello stesso cantiere, committata dopo la mezzanotte (`75c324804`, 11 dicembre).
 
 **Anello 0 (`storico`) — Lo storico è chiuso: chi lo scrive, quando, e di quali tabelle.** Tre brief,
@@ -163,7 +163,9 @@ gli SQL una tantum stanno in `scripts/sql/una-tantum/` e sotto `docs/` non ce n'
 non è testo in un campo di testo è un `400`, non una conversione; le pratiche hanno un documento vivo
 solo, [gestione-pratiche-come-procedere](work-in-progress/gestione-pratiche-come-procedere.md). Il
 registro dei pgTAP rossi della CI scende da 17 a **14**, quello dello scratch da 14 a **12**, e le
-regressioni fuori registro sono rientrate (corse intere verdi il 9 e il 10-12).
+regressioni fuori registro sono rientrate (corse intere verdi il 9 e il 10-12). Riletti gli indicatori
+di qualità: [database](qualita-db-indicatori.md) (salgono debito e trigger) e
+[backend e frontend](qualita-be-fe-indicatori.md) (voti fermi).
 
 **Cantieri aperti.** *Righe del documento*: ⛔ finché stampa e videata non conoscono l'ancora `KIT`, la
 stampa di una fattura con le note di un kit si ferma. *Magazzino*: il ritiro di magazzini e ubicazioni

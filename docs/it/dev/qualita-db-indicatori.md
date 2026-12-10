@@ -1,7 +1,7 @@
 # Qualità del database — indicatori e lezioni
 
 > **Ultimo aggiornamento**: 10 dicembre 2026 — rilettura completa: gli indicatori di §2 e la
-> scorecard di §3 coi numeri del 10-12 (salgono Debito e Trigger a 8, scende Documentazione a 8).
+> scorecard di §3 coi numeri del 10-12 (salgono Debito e Trigger a 8).
 > Il repo è letto al commit `7ac236777`. La precedente: 29-11.
 >
 > **Destinatari**: chi sviluppa sullo strato database (schema, funzioni, trigger, policy,
@@ -166,7 +166,7 @@ I messaggi per lingua li legge il gemello BE/FE: un numero, una sede.
 
 | Indicatore | Verso | Chi lo presidia | 10-12 |
 | --- | --- | --- | --- |
-| pagine `manual/` / pagine auto-generate | colore: si legge con lo spessore del dominio | — | 2.075 / 2.498 (2.051 / 2.294): +204 pagine auto-generate, +24 scritte. Senza la pagina a mano sono 72 tabelle di `storico` (15), che ripetono la madre, e 330 funzioni (212), 84 delle quali di trigger |
+| pagine `manual/` / pagine auto-generate | colore: si legge con lo spessore del dominio | — | 2.075 / 2.498 (2.051 / 2.294): +204 pagine auto-generate, +24 scritte. ⚠️ La differenza **non** è doc mancante: le 72 tabelle di `storico` senza pagina ripetono la madre, e delle 330 funzioni senza una pagina **propria** 257 sono nominate nella pagina di un altro oggetto, in una nota di dominio o in una guida. Mai nominate: 73 su 1.700 (60 su 1.562), 19 delle quali sono i `fn_scope_ef_*`. Conteggio fatto a mano, non dallo script; «nominata» non prova che la spiegazione basti |
 
 ### Catalogo (`--catalogo`, dbdev)
 
@@ -200,17 +200,17 @@ dettaglio di ogni voto sta nella lettura zero, §5.
 
 | Area | Peso | Voto | Era | Che cosa lo tiene dov'è |
 | --- | --- | --- | --- | --- |
-| Catena di verifica (CI) | 🔴 alto | **8** | 8 | Ferma, con due fatti opposti. La condizione scritta il 29-11 per tornare a 8,5 si è avverata: regressione chiusa, registro allineato alla corsa (14 su 14, `48533048877`), e le due regressioni dell'08-12 chiuse in due giorni. Ma dal pomeriggio del 10-12 sei corse di fila su `Tito-dev` sono rosse prima della suite, e si è continuato a fondere: l'ultima è ferma al cancello B-7 (`E_MAG_CHIAMATA_NON_VALIDA`, `E_MAG_STORNO_INCOERENTE`). Torna a 8,5 quando quel cancello è verde e la suite gira sul commit di testa |
+| Catena di verifica (CI) | 🔴 alto | **8** | 8 | Ferma, con due fatti opposti. La condizione scritta il 29-11 per tornare a 8,5 si è avverata: regressione chiusa, registro allineato alla corsa (14 su 14, `48533048877`), e le due regressioni dell'08-12 chiuse il giorno dopo. Ma dal pomeriggio del 10-12 sei corse di fila su `Tito-dev` sono rosse prima della suite, e si è continuato a fondere: l'ultima è ferma al cancello B-7 (`E_MAG_CHIAMATA_NON_VALIDA`, `E_MAG_STORNO_INCOERENTE`). Torna a 8,5 quando quel cancello è verde e la suite gira sul commit di testa |
 | Perimetro dei dati (RLS) | 🔴 alto | **8,5** | 8,5 | D18 è chiusa (01-12): la catena delle istanze si ricalcola intera. Il test di ruolo delle policy si calcola una volta per istruzione, con un presidio (10-12). La tiene `acquisti`, senza RLS su nessuna delle 8 tabelle (D8): era uno dei due motivi del 29-11, ed è quello che resta |
 | Copertura test | 🔴 alto | **6,5** | 6,5 | Meglio di poco: rossi noti della CI a 14, scratch a 12, e i file nuovi `owner` scendono dalla metà al 30%. Non sale perché la quota sull'intera suite non cala (21%), i motivi dei 261 non sono riletti, i 3 `ERRORE_FIXTURE` restano e `acquisti` ha sempre un file solo, sulla forma (D7, D8) |
 | Postura di sicurezza degli oggetti | 🟠 medio | **9** | 9 | La regressione del 29-11 è letta e chiusa: due prove spostate in un file che gira come proprietario, non un privilegio mancante a un ruolo. DEFINER a zero difetti di `search_path`; i token monouso si scrivono dai verbi. Resta da togliere all'app la scrittura diretta su `config.token_monouso` (giro 2 dell'area clienti) |
 | Simmetria del dominio | 🟠 medio | **non votata** | — | L'ordine di costruzione non si vota. Si presidia la regola: *ogni decisione su `vendite` vale per `acquisti`* (D8) |
 | Osservabilità dei presidi | 🟠 medio | **7,5** | 7,5 | Il catalogo dei presidi è a 61 voci. Nessun fatto nuovo su ciò che la tiene: il rumore dei processi ritirati nella vista dei job |
 | Gestione del debito | 🟠 medio | **8** | 7,5 | Sale: D18, ferma da otto settimane, è chiusa; le 151 funzioni che passavano al log il `tx_id` della riga sono a zero, col cancello; registro della CI 17 → 14, scratch 14 → 12. Non di più: le FK da decidere salgono a 513 senza un verso, `throws_ok` è fermo a 93, i runner `owner` non sono riletti, e un indice ridondante è tornato |
-| Pattern trigger e automazioni | 🟡 basso | **8** | 7,5 | Sale: l'ordine dei guard è una regola scritta e presidiata (lucchetti, immutabilità, padre, valore), non più l'ordine alfabetico dei nomi, e il padre inesistente ha un'automazione sola. La fase è al 76%. Restano i residui a registro (prefisso accorciato su otto tabelle) e il per-figlia (927, D9) |
+| Pattern trigger e automazioni | 🟡 basso | **8** | 7,5 | Sale: l'ordine dei guard è una regola scritta, fase per fase (lucchetti, immutabilità, padre, valore), e il padre inesistente ha un'automazione sola. La fase è al 76%. Restano i residui a registro (prefisso accorciato su otto tabelle) e il per-figlia (927, D9) |
 | Error handling / codici errore | 🟡 basso | **9** | 9 | Codici senza policy a zero, 995 nominabili tutti dichiarati. Due codici di `magazzino` hanno allargato il loro significato e il cancello B-7 li ha fermati: il presidio morde, la decisione manca. Sei `W_` senza messaggio (D11-bis) |
 | Disciplina Liquibase | 🟡 basso | **9** | 9 | 589 changeSet in undici giorni, nessuno nuovo senza `logicalFilePath` (36 file, fermi, e ancora senza presidio) |
-| Documentazione | 🟡 basso | **8** | 8,5 | Scende: la copertura non è più piena. Le funzioni senza una pagina scritta passano da 212 a 330 in undici giorni. Tre guide nuove (righe del documento, distinta dei kit, unità di misura) coprono le regole; manca quella di `magazzino` |
+| Documentazione | 🟡 basso | **8,5** | 8,5 | Ferma: la copertura regge il passo dello sviluppo. Su 1.700 funzioni, 73 (4,3%) non sono nominate in nessuna pagina scritta a mano, nota di dominio o guida; erano 60 su 1.562 (3,8%). Tre guide nuove (righe del documento, distinta dei kit, unità di misura) coprono le regole; manca quella di `magazzino` |
 | Naming | 🟡 basso | **8** | 8 | Fase dei trigger al 76%. I vincoli (94-99%) non sono riletti |
 
 ---
