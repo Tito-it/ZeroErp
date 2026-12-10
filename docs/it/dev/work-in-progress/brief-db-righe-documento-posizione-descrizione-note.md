@@ -2,7 +2,7 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-10
 
-**Riparte: Tid con la decisione D-SP-2 (§14.7); la sessione DB col ritiro di `fn_documento_riga_sposta` (§14.4
+**Riparte: la sessione DB col ritiro di `fn_documento_riga_sposta` (§14.4
 riga 5) e col giro della testa del kit (§15.4), a partire dai nomi del contratto che il BE aspetta (§15.4 punto 3);
 poi il team BE/FE con la sua metà del kit; poi la sessione DB con la suite intera e l'archiviazione.**
 ⚠️ Fino al 2026-12-10 qui c'erano «il team BE/FE con le righe 4 e 7 del §7» e «lo script una tantum delle copie» (lanciato
@@ -54,15 +54,15 @@ ripartire (§12) e il lotto D (§13).
 | 4-quinquies-bis | Tid | ✅ 2026-12-09 le decisioni del §14.2 confermate, il segnaposto `-81` tolto, apply, pgTAP verdi, doc rigenerata, commit | §14.2, §14.3 | 4-quinquies |
 | 4-sexies | team BE/FE | ✅ 2026-12-09 D-SP-1: l'endpoint riceve la direzione, le frecce leggono le capability, il preventivo per sezione, il BE non chiama più il verbo per posizione; committato | §14.4 | 4-quinquies-bis |
 | 4-septies | sessione DB | Il ritiro di `fn_documento_riga_sposta` e, se non serve più, di `E_RIGA_POSIZIONE_FUORI_DOCUMENTO` | §14.4 riga 5 | 4-sexies |
-| 4-octies | Tid | D-SP-2: le due liste di smistamento del preventivo seguono l'ordine per sezione? | §14.7 | — |
+| 4-octies | Tid, poi team BE/FE | ✅ 2026-12-10 D-SP-2 (a): il pannello di smistamento del preventivo segue l'ordine del documento; fatta dal BE e committata | §14.7 | — |
 | 4-nonies | Tid | ✅ 2026-12-09 D-KT-1 (a) e D-KT-2 (a), come proposto | §15.3 | — |
 | 4-decies | sessione DB, poi team BE/FE | Il giro della testa del kit, secondo le decisioni | §15.4 | 4-nonies |
 | 5-bis | sessione DB | Archiviazione del brief | §0 fase 5 | 4-bis, 4-quater, 4-septies, 4-octies, 4-decies |
 
-Decisioni aperte di Tid: **D-SP-2** (§14.7, 2026-12-09). La proposta di BB della riga 3 è accolta ed estratta
+Decisioni aperte di Tid: **nessuna** (D-SP-2 (a) decisa e fatta il 2026-12-10, §14.7). Lavoro BE/FE da committare: nessuno. La proposta di BB della riga 3 è accolta ed estratta
 (`useNoteDocumento`, 2026-12-09).
-D-KT-1 (a) e D-KT-2 (a) decise il 2026-12-09 (§15.3). Lavoro BE/FE da committare: nessuno (le righe 4 e 7 del §7
-committate il 2026-12-10, dopo la prova a video di Tid). Fino al 2026-12-09 notte: nessuno (le righe 5, 5-bis e 3 del §7
+D-KT-1 (a) e D-KT-2 (a) decise il 2026-12-09 (§15.3). Le righe 4 e 7 del §7 sono
+committate il 2026-12-10, dopo la prova a video di Tid. Fino al 2026-12-09 notte: nessuno (le righe 5, 5-bis e 3 del §7
 committate su `dev/backend-tid` il 2026-12-09 notte, dopo la prova a video di Tid). Le quattro scelte del giro D-SP-1 (a), §14.2, confermate il
 2026-12-09. Lavoro BE/FE da committare: nessuno (il passo del §14.4, righe 1-4 e la parte BE della 5, committato su
 `dev/backend-tid` il 2026-12-09). Lavoro da committare: nessuno lato DB (D-SP-1 (a), `20261208-72 … -80`, applicato, verde e committato il 2026-12-09;
@@ -110,7 +110,7 @@ piano a spunta di quei giorni è nell'archivio.
 - [x] 2026-12-09 D-SP-1 (a): apply, pgTAP verdi, doc rigenerata, commit (Tid)
 - [x] 2026-12-09 D-SP-1 (a), lato BE/FE (§14.4 righe 1-4, e il BE non chiama più il verbo per posizione); committato
 - [ ] Il ritiro di `fn_documento_riga_sposta` (sessione DB, §14.4 riga 5)
-- [ ] D-SP-2: lo smistamento del preventivo per sezione? (Tid, §14.7)
+- [x] 2026-12-10 D-SP-2 (a), Tid: il pannello di smistamento del preventivo per sezione, fatto dal BE (§14.7); committato
 - [x] 2026-12-09 Riga 5: descrizione dall'attività, descrizione e note di riga nella chiave di raggruppamento, l'ordine (§7); committata
 - [x] 2026-12-09 Riga 5-bis: le note del reso (rotte) e le note della riga di bolla sulla riga di reso (§7); committata
 - [x] 2026-12-09 Riga 5-ter: analisi e proposta al team DB (§15); D-KT-1 (a) e D-KT-2 (a) decise da Tid
@@ -723,7 +723,7 @@ stamperebbe in silenzio senza note, e il patto della forma serve proprio a ferma
    il changeSet si ferma), più la funzione della Q-LD-1 e il suo pgTAP;
 2. il BE porta le chiavi nuove e la sua forma per i sei tipi, in un passaggio solo. Fra il passo 1 e il passo 2 gli
    standard non stampano: rispondono 409 `E_DOCUMENTI_VERSIONE_CONTESTO_DIVERSA`, non stampano un PDF sbagliato;
-3. Tid lancia uno script una tantum (`work-in-progress/sql-una-tantum-copie-note-di-stampa.sql`, scritto dalla
+3. Tid lancia uno script una tantum (`scripts/sql/una-tantum/2026/sql-una-tantum-copie-note-di-stampa.sql`, scritto dalla
    sessione DB) che fa la stessa sostituzione sulle copie degli emittenti. Una copia che ha ritoccato i blocchi non
    si tocca: resta `CONTESTO_SUPERATO` nello scarto, e la ripubblica chi amministra i modelli (guida
    `documenti-e-stampe` §4.3).
@@ -767,7 +767,7 @@ stamperebbe in silenzio senza note, e il patto della forma serve proprio a ferma
 | `vendite.fn_note_da_stampare(p_target_tipo, p_target_id)`: `INVOKER`, `VOLATILE`; le note con `in_stampa`, in ordine stabile, senza numero d'ordine (dentro una posizione è l'ordine della carta, fra posizioni e righe lo colloca il modello), col testo (`testo`, altrimenti `testo_md` e `in_markdown`) e lo stile; il guard `E_VENDITE_CHIAMATA_NON_VALIDA` su id nullo o non positivo e su un tipo che non è una partizione di `vendite.note` | `20_code/vendite/20261208-58-create-fn-note-da-stampare-mctit.yaml` | `db/pgtap/vendite/test-note-da-stampare-v1.sql`: 10/10 con l'estratto |
 | I sei standard in una versione nuova, forma +1 (preventivo 3, contratto 3, offerta 3, ordine 4, DDT 3, fattura 7), con tre macro (`nota`, `note_testata`, `note_riga`) e i quattro punti d'aggancio: intestazione prima delle righe, note di riga sopra e sotto la riga, sezione dopo le righe, piede prima della chiusura; CSS degli stili. F1, F2, F3 | `80_data/changelog/20261208-59-template-standard-note-di-stampa-mctit.yaml` | `db/pgtap/documenti/test-template-standard-note-di-stampa-v1.sql`: 6/6 con l'estratto, rosso senza (il 6, F1 e F2, aggiunto da `/verifica-db` il 2026-12-09); render Jinja di prova dei sei HTML |
 | I due test che asserivano la forma esatta di uno standard ora asseriscono «almeno» la forma che presidiano: la fattura «almeno 6» (origini), l'ordine «almeno 3» (etichetta). La forma esatta sta nel test nuovo | `db/pgtap/documenti/test-template-standard-fattura-forma-6-v1.sql`, `db/pgtap/config/test-grammatica-etichetta-sorgenti-v1.sql` | verdi prima e dopo l'estratto |
-| Lo script una tantum delle copie degli emittenti: stesse sostituzioni, solo dove il testo compare una volta; salta (e lo scrive nel riepilogo) una copia con una bozza aperta o senza i punti d'aggancio; mantiene `derivata_da_versione_id` | `docs/it/dev/work-in-progress/sql-una-tantum-copie-note-di-stampa.sql` | dbdev in transazione annullata, due giri: pubblicate le copie di DDT, fattura, ordine e preventivo; saltate per bozza aperta quelle di contratto e offerta; al secondo giro restano solo le saltate |
+| Lo script una tantum delle copie degli emittenti: stesse sostituzioni, solo dove il testo compare una volta; salta (e lo scrive nel riepilogo) una copia con una bozza aperta o senza i punti d'aggancio; mantiene `derivata_da_versione_id` | `scripts/sql/una-tantum/2026/sql-una-tantum-copie-note-di-stampa.sql` | dbdev in transazione annullata, due giri: pubblicate le copie di DDT, fattura, ordine e preventivo; saltate per bozza aperta quelle di contratto e offerta; al secondo giro restano solo le saltate |
 | La pagina `manual/fn_note_da_stampare` (nuova); `manual/note` («Dove va la nota sulla carta»); la guida `documenti-e-stampe` §5 (le note del documento) | doc | — |
 
 **F3 esteso** (dichiarato, 2026-12-09): oltre al riquadro «Note demo» dei quattro standard, si tolgono le due frasi
@@ -925,7 +925,7 @@ VIEW` del preventivo in `-76` (diceva «l'ordine lo chiede chi legge»).
 (le quattro funzioni nuove e le cinque viste); committato. Da qui riparte il team BE/FE col §14.4: fino alla sua riga 2
 `test_error_policies_divergenza_db` è rosso, ed è atteso.
 
-### 14.7 D-SP-2 — lo smistamento del preventivo segue la sezione? (aperta, Tid, 2026-12-09)
+### 14.7 D-SP-2 — lo smistamento del preventivo segue la sezione? (✅ decisa: (a), Tid, 2026-12-10)
 
 Il preventivo si mostra e si stampa per `sezione_documento, riga_nr` (§14.2). Due liste dello stesso preventivo
 restano per `riga_nr`: le righe smistabili a ordine (`vendite.vw_preventivi_righe_smistabili_ordine`, il dialog di
@@ -933,6 +933,30 @@ smistamento riga per riga) e il pannello di smistamento (`vendite.vw_preventivi_
 due viste espone `sezione_documento`. Se devono seguire l'ordine del documento, è una richiesta al team DB (la
 colonna, dalla sede unica `script.fn_riga_sezione_documento`) e poi una riga d'ordine nel repository; se no, la
 guida lo dice. Il BE non lo ha deciso da sé.
+
+⚠️ **Corretto il 2026-12-10 (team BE/FE, sul codice e sulla struttura del DB): la domanda riguarda una lista sola, e
+non serve il team DB.**
+
+* **Le righe smistabili a ordine: niente da decidere.** La vista tiene solo le righe di natura merce, e un
+  articolo-onere non è mai merce (`catalogo.trgfn_articoli_guard_onere_natura`): le righe sono tutte della sezione 1,
+  e `sezione_documento, riga_nr` coincide con `riga_nr`. La sua rotta (`…/righe-smistabili-ordine/`) inoltre non ha
+  un chiamante nel frontend: il dialog legge `…/smistamento/`.
+* **Il pannello di smistamento è l'unico caso vero**: elenca tutte le righe attive, oneri compresi. Un onere
+  inserito fra due articoli sta in fondo nel preventivo e in mezzo nel pannello.
+* **Si fa dal BE**: la vista espone già `articolo_id`, quindi `list_righe_smistamento` può ordinare per
+  `script.fn_riga_sezione_documento(s.articolo_id), s.riga_nr, s.riga_id`, dalla sede unica della regola. L'app ha
+  l'`EXECUTE` sulla funzione e l'`EXPLAIN` dell'ordinamento passa (come `zeroerp_app`, 2026-12-10).
+
+Strade: **(a)** il pannello segue l'ordine del documento, passo solo BE (proposta: la guida `righe-del-documento` §3 dà
+un ordine solo per il documento, e l'operatore confronta le due liste); (b) resta per `riga_nr`, e la guida
+`gestione-preventivi` §8 lo dice.
+
+✅ **Tid, 2026-12-10: (a). Fatta dal team BE/FE lo stesso giorno, e committata.** `PreventiviRepository.list_righe_smistamento`
+ordina per sezione, poi `riga_nr`. Prova sul DB vero con articolo, onere, articolo
+(`test_riga_posizione_db`, `test_preventivo_lo_smistamento_segue_l_ordine_del_documento`): il pannello dà lo stesso
+ordine della lista delle righe, ed è rossa con l'ordinamento di prima. Guide: `gestione-preventivi` §8 era
+**indietro** (non diceva l'ordine del pannello), aggiornata con `api_preventivi` §14; `righe-del-documento` §3
+**coerente**; `gestione-ordini` **coerente** (il push non cambia).
 
 ## 15. La testa del kit in fattura: descrizione e note della riga del kit (riga 5-ter, 2026-12-09)
 

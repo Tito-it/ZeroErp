@@ -8,12 +8,12 @@
 --
 -- Come si lancia (da chi possiede gli schemi, su dbdev):
 --   set -a; . db/internal.env; set +a
---   psql -X -f docs/it/dev/work-done/2026/allegati/collaudo-presidio-job-run-prepara.sql
+--   psql -X -f scripts/sql/una-tantum/2026/collaudo-presidio-job-run-prepara.sql
 -- Poi il digest a mano, che non invia e non registra:
 --   source backend/.venv/bin/activate
 --   python backend/manage.py digest_presidi --cadenza giornaliera --secco
 -- A collaudo finito:
---   psql -X -f docs/it/dev/work-done/2026/allegati/collaudo-presidio-job-run-pulisci.sql
+--   psql -X -f scripts/sql/una-tantum/2026/collaudo-presidio-job-run-pulisci.sql
 --
 -- Le corse attese nel digest, sotto `maintenance.vw_job_run_da_guardare`:
 --   COLLAUDO-CAUSA-APPESA          → AMBIENTE       → chi gestisce il server

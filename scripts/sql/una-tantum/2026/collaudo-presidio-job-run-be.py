@@ -15,13 +15,13 @@
 #                               decide il processo (PROGRAMMA) → SVILUPPO
 #
 # Come si lancia (dalla radice, su dbdev):
-#   1. psql -X -f docs/it/dev/work-done/2026/allegati/collaudo-presidio-job-run-prepara.sql
+#   1. psql -X -f scripts/sql/una-tantum/2026/collaudo-presidio-job-run-prepara.sql
 #      (crea il processo e il codice di collaudo; serve anche qui)
-#   2. backend/manage-env.sh shell < docs/it/dev/work-done/2026/allegati/collaudo-presidio-job-run-be.py
+#   2. backend/manage-env.sh shell < scripts/sql/una-tantum/2026/collaudo-presidio-job-run-be.py
 #   3. backend/manage-env.sh digest_presidi --cadenza giornaliera --secco
 #      gruppi attesi: sistemista (APPESA, DISCO, BE-AMBIENTE), sviluppo
 #      (PROGRAMMA, BE-D9), amministratore (CONFIGURAZIONE, BE-CODICE)
-#   4. psql -X -f docs/it/dev/work-done/2026/allegati/collaudo-presidio-job-run-pulisci.sql
+#   4. psql -X -f scripts/sql/una-tantum/2026/collaudo-presidio-job-run-pulisci.sql
 #      (toglie anche queste: jobname LIKE 'COLLAUDO-CAUSA-%'). ⚠️ Lo stesso giorno.
 #
 # ⚠️ Le corse restano nel giornale anche se il controllo non torna: la pulizia

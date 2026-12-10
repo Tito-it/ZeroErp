@@ -15,6 +15,8 @@
 #          · al bordo: E_RIGA_SPOSTAMENTO_AL_BORDO;
 #          · ordine con un onere in mezzo: l'articolo salta l'onere (la vicina
 #            e' della sua sezione), l'onere resta dov'e';
+#          · preventivo con un onere in mezzo: il pannello di smistamento segue
+#            l'ordine del documento, gli oneri in fondo (D-SP-2 (a));
 #          · ordine confermato: E_RIGA_DOC_NON_BOZZA;
 #          · DDT e reso in bozza: la sorgente giusta (il verbo la riconosce).
 #        La vicina, i buchi e le righe spente li prova il pgTAP
@@ -29,8 +31,9 @@ Indice test eseguiti:
 2) RigaPosizioneDbTests.test_preventivo_riga_di_un_altro_documento_404
 3) RigaPosizioneDbTests.test_preventivo_al_bordo
 4) RigaPosizioneDbTests.test_ordine_l_articolo_salta_l_onere
-5) RigaPosizioneDbTests.test_ordine_confermato_non_in_bozza
-6) RigaPosizioneDbTests.test_ddt_e_reso_in_bozza_la_sorgente_giusta
+5) RigaPosizioneDbTests.test_preventivo_lo_smistamento_segue_l_ordine_del_documento
+6) RigaPosizioneDbTests.test_ordine_confermato_non_in_bozza
+7) RigaPosizioneDbTests.test_ddt_e_reso_in_bozza_la_sorgente_giusta
 """
 from __future__ import annotations
 
@@ -43,7 +46,9 @@ from django.db import connection, transaction
 
 from apps.core.services.service_errors import ServiceError
 from apps.core.tests.db_e2e import apri_super_admin_costruito, richiedi_db_provvisto
+from apps.vendite.db.preventivi_repository import PreventiviRepository
 from apps.vendite.services import ddt_service, ordini_service, preventivi_service, resi_service
+from apps.vendite.tests.db._articolo_onere import crea_articolo_onere
 
 _SONDA = "vendite.fn_documento_riga_scambia(character varying,bigint,text)"
 _SU = {"direzione": "SU"}
@@ -84,24 +89,11 @@ class RigaPosizioneDbTests(unittest.TestCase):
         ordine_id = int(cur.fetchone()[0])
         return ordine_id, self._righe(cur, "ordini_righe", "ordine_id", ordine_id)
 
-    # Un articolo-onere (la sezione 2 del documento) e una merce, costruiti:
+    # Una merce e un articolo-onere (la sezione 2 del documento), costruiti:
     # la sezione la dice l'articolo (`script.fn_riga_sezione_documento`).
     def _merce_e_onere(self, cur: Any, etichetta: str) -> tuple[str, str]:
-        cur.execute(
-            "INSERT INTO config.causali_onere (codice_interno, codice, descrizione) "
-            "VALUES (%s, %s, %s) RETURNING id",
-            [f"BE_RPS_{etichetta}", f"BE_RPS_{etichetta}", f"Fixture BE: {etichetta}"],
-        )
-        causale_id = int(cur.fetchone()[0])
-        cur.execute(
-            "SELECT dbops.fn_pgtap_crea_articolo(%s, false), "
-            "dbops.fn_pgtap_crea_articolo(%s, false, "
-            "p_natura_vendita_id => (SELECT nv.id FROM config.nature_vendita nv "
-            "WHERE nv.codice_interno = 'SERVIZIO_UNA_TANTUM'), p_causale_onere_id => %s)",
-            [f"BE-RPS-M-{etichetta}", f"BE-RPS-O-{etichetta}", causale_id],
-        )
-        merce, onere = cur.fetchone()
-        return str(merce), str(onere)
+        cur.execute("SELECT dbops.fn_pgtap_crea_articolo(%s, false)", [f"BE-RPS-M-{etichetta}"])
+        return str(cur.fetchone()[0]), crea_articolo_onere(cur, etichetta=f"RPS-{etichetta}")
 
     # Le righe del documento nell'ordine della posizione.
     def _righe(self, cur: Any, tabella: str, fk: str, documento_id: int) -> list[int]:
@@ -187,6 +179,34 @@ class RigaPosizioneDbTests(unittest.TestCase):
                             ordine_id, o2, verso)),
                         "E_RIGA_SPOSTAMENTO_AL_BORDO",
                     )
+        self._in_transazione_annullata(corpo)
+
+    # Articolo, onere, articolo: il pannello di smistamento elenca le righe come
+    # il documento, con l'onere in fondo e il suo numero di riga invariato.
+    def test_preventivo_lo_smistamento_segue_l_ordine_del_documento(self) -> None:
+        def corpo(cur: Any) -> None:
+            merce, onere = self._merce_e_onere(cur, "SMI")
+            preventivo_id: int | None = None
+            for articolo in (merce, onere, merce):
+                cur.execute(
+                    "SELECT preventivo_id FROM dbops.fn_pgtap_crea_preventivo_con_righe("
+                    "'BE smistamento onere', 'DRAFT', p_preventivo_id => %s, "
+                    "p_articolo_id => %s)",
+                    [preventivo_id, articolo],
+                )
+                preventivo_id = int(cur.fetchone()[0])
+            assert preventivo_id is not None
+            a1, o2, a3 = self._righe(cur, "preventivi_righe", "preventivo_id", preventivo_id)
+            apri_super_admin_costruito(cur, etichetta="BE smistamento onere")
+            repo = PreventiviRepository()
+            pannello = repo.list_righe_smistamento(preventivo_id)
+            self.assertEqual(
+                [(r["riga_id"], r["riga_nr"]) for r in pannello], [(a1, 1), (a3, 3), (o2, 2)],
+            )
+            self.assertEqual(
+                [r["riga_id"] for r in pannello],
+                [r["id"] for r in repo.list_righe(preventivo_id)],
+            )
         self._in_transazione_annullata(corpo)
 
     def test_ordine_confermato_non_in_bozza(self) -> None:

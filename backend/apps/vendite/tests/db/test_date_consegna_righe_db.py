@@ -59,6 +59,7 @@ from apps.core.tests.db_e2e import richiedi_db_provvisto
 from apps.vendite.db.ordini_repository import OrdiniRepository
 from apps.vendite.db.preventivi_repository import PreventiviRepository
 from apps.vendite.services.ordini_service import _db_errors
+from apps.vendite.tests.db._articolo_onere import crea_articolo_onere
 
 _CONFERMATA = "data_consegna_confermata"
 _RICHIESTA = "data_consegna_richiesta_cliente"
@@ -153,23 +154,11 @@ class DateConsegnaRigheDbTests(unittest.TestCase):
                     'test BE: la data ferma sulle righe del test', true)
         """, [_CONFERMATA, f"$1::bigint IN ({', '.join(str(int(r)) for r in righe)})"])
 
-    # La riga 2 diventa un ONERE (natura di servizio con causale onere), con
+    # La riga diventa un ONERE (articolo di servizio con causale onere), con
     # l'ordine ancora in DRAFT: la natura la deriva il trigger dall'articolo.
-    def _rendi_onere(self, cur: Any, riga_id: int) -> None:
-        cur.execute("""
-            INSERT INTO config.causali_onere (codice_interno, codice, descrizione)
-            VALUES ('BE_DC_ONERE', 'BE_DC_ONERE', 'test BE: onere sull''ordine')
-            RETURNING id
-        """)
-        causale_id = cur.fetchone()[0]
-        cur.execute("""
-            SELECT dbops.fn_pgtap_crea_articolo('BE-DC-ONERE', false,
-                p_natura_vendita_id => (SELECT id FROM config.nature_vendita
-                                         WHERE codice_interno = 'SERVIZIO_UNA_TANTUM'),
-                p_causale_onere_id  => %s)
-        """, [causale_id])
+    def _rendi_onere(self, cur: Any, riga_id: int, onere: str) -> None:
         cur.execute("UPDATE vendite.ordini_righe SET articolo_id = %s WHERE id = %s",
-                    [cur.fetchone()[0], riga_id])
+                    [onere, riga_id])
 
     # Il rifiuto del DB, tradotto come lo traduce il service (il codice al client).
     def _codice_rifiuto(self, scrittura: Any) -> str:
@@ -422,8 +411,9 @@ class DateConsegnaRigheDbTests(unittest.TestCase):
                     repo = OrdiniRepository()
                     nuova = date(2026, 12, 1)
 
+                    onere = crea_articolo_onere(cur, etichetta="DC")
                     bozza, m1, o1 = self._ordine(cur, mondo, "DRAFT")
-                    self._rendi_onere(cur, o1)
+                    self._rendi_onere(cur, o1, onere)
                     for colonna in (_RICHIESTA, _CONFERMATA):
                         esito = repo.scrivi_data_consegna(bozza, colonna, nuova)
                         self.assertEqual(esito, {"aggiornate": 1, "saltate_per_motivo": {}})
@@ -432,9 +422,7 @@ class DateConsegnaRigheDbTests(unittest.TestCase):
 
                     ordine_id, m2, o2 = self._ordine(cur, mondo, "DRAFT")
                     # Lo stesso articolo-onere, sull'ordine che poi si conferma.
-                    cur.execute("SELECT id FROM catalogo.articoli WHERE codice = 'BE-DC-ONERE'")
-                    cur.execute("UPDATE vendite.ordini_righe SET articolo_id = %s WHERE id = %s",
-                                [cur.fetchone()[0], o2])
+                    self._rendi_onere(cur, o2, onere)
                     cur.execute("SELECT dbops.fn_pgtap_porta_a_stato('vendite.ordini', %s, 'CONFERMATO')",
                                 [ordine_id])
                     anteprima = repo.scrivi_data_consegna(ordine_id, _CONFERMATA, nuova, anteprima=True)
@@ -453,7 +441,7 @@ class DateConsegnaRigheDbTests(unittest.TestCase):
                 with connection.cursor() as cur:
                     mondo = self._mondo(cur)
                     ordine_id, _, o1 = self._ordine(cur, mondo, "DRAFT")
-                    self._rendi_onere(cur, o1)
+                    self._rendi_onere(cur, o1, crea_articolo_onere(cur, etichetta="DC"))
                     codice = self._codice_rifiuto(lambda: OrdiniRepository().scrivi_data_consegna(
                         ordine_id, _CONFERMATA, date(2026, 12, 1), riga_id=o1,
                     ))

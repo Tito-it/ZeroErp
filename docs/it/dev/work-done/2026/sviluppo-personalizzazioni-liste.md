@@ -608,7 +608,7 @@ Se `preset_base_id === null` il preset di riferimento non esiste più (è stato 
 
 **Sintomo**: il backend Django solleva `ProgrammingError: permesso negato per lo schema ui` quando tenta di leggere `ui.lista_definizione`. Il ruolo runtime `zeroerp_app` non ha `USAGE` sullo schema `ui` né privilegi sulle tabelle. Verificato 2026-05-07 lanciando una query test via Django ORM.
 
-**Causa**: la whitelist hardcoded in [`scripts/sql/provision_db_roles.sql`](../../../../scripts/sql/provision_db_roles.sql) elenca solo `public, script, dbops, config, anagrafiche, catalogo, vendite, acquisti, magazzino, pagamenti, contabilita, storico`. Mancano `ui`, `documenti`, `pratiche` (questi ultimi due forse compensati in altro modo).
+**Causa**: la whitelist hardcoded in `scripts/sql/provision_db_roles.sql` (ritirato il 2026-10-15, oggi è la fase `post` di [`provision_zeroerp.sql`](../../../../../scripts/sql/provision_zeroerp.sql)) elenca solo `public, script, dbops, config, anagrafiche, catalogo, vendite, acquisti, magazzino, pagamenti, contabilita, storico`. Mancano `ui`, `documenti`, `pratiche` (questi ultimi due forse compensati in altro modo).
 
 **Brief DB-5**:
 
