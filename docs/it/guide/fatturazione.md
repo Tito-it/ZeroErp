@@ -1,6 +1,6 @@
 # Guida — Fatturazione (processo end-to-end)
 
-> **Ultimo aggiornamento**: 9 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend e database
 >
@@ -812,7 +812,8 @@ l'ultima rigenerazione ([Le righe del documento](/guide/righe-del-documento), §
 
 Le note dell'attività le scrive l'**emissione dalla commessa**: sono le note di riga
 della riga di documento che l'attività è, copiate al momento dell'emissione (il pezzo di
-un kit non le prende: le note della riga del kit restano sul documento). La
+un kit non le prende come sue: porta quelle della riga del kit con l'ancora `KIT`, e vanno sulla
+testa del kit, vedi *Come si espone un kit*). La
 **descrizione** fa la stessa strada un passo prima: la riga di commessa la prende dalla
 riga di documento quando nasce, e l'attività dalla riga di commessa
 ([Commesse](/guide/gestione-commesse), §2 e §6).
@@ -933,6 +934,15 @@ Postazione ufficio ............ 100 €   ← il valore della lampada
   cliente ha comprato il kit, e la fattura continua a dirlo.
 * **Il totale del documento non cambia mai al variare dell'esposizione**: ogni
   componente è contato una volta sola, o nel prezzo del kit o sulla sua riga.
+* **Il nome e le note del kit** sono quelli della riga del kit sul documento. La riga del
+  kit in fattura è composta dalla rappresentazione, non è una riga di `fatture_righe`:
+  il nome arriva coi pezzi (`attivita_fatturabili.kit_descrizione`, da congelare in
+  `kit_descrizione_padre`; ⚠️ al 2026-12-10 la generazione scrive ancora la descrizione
+  dell'articolo; se i pezzi ne portano due diversi la riga del kit resta una, col nome del
+  primo), e le note si agganciano alla `kit_key` dei pezzi (`anchor_tipo = KIT`,
+  `target_kit_key`). Il database le scrive una volta sola quando il primo pezzo si lega
+  alla sua riga; se il kit si espone su due periodi o due aliquote, escono su ogni riga
+  del kit ([Le righe del documento](/guide/righe-del-documento), §4, §5 e §6).
 
 ℹ️ Fino al 2026-10-01 i modi erano due (il flag «esposto in fattura»: spento =
 nascosto, acceso = descrittivo); il modo valorizzato è nato quel giorno. Il

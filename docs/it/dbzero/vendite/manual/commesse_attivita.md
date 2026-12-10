@@ -231,6 +231,13 @@ arriva come parametro. La usano `fn_af_merce_per_riga` e
 `fn_get_stato_push_segment`. ⚠️ Nei trigger `BEFORE` vale ancora `NULL`, come
 ogni colonna generata: lo snapshot storico la porta a `null`.
 
+### Il nome del kit: `kit_descrizione` (rev 2026-12-10)
+
+Solo sui pezzi di un kit (`#CMP:` nella `segment_key`). `descrizione` è il nome del pezzo,
+`kit_descrizione` quello del kit: lo scrive
+[vendite.fn_upsert_commessa_attivita](/dbzero/vendite/funzioni/fn_upsert_commessa_attivita), e
+l'emissione lo porta sull'attività fatturabile, da cui diventa il nome della testa del kit in fattura.
+
 ---
 
 ### Note di migrazione
@@ -255,6 +262,7 @@ ogni colonna generata: lo snapshot storico la porta a `null`.
 * 2026-11-10 — `factor_to_base` perde il `DEFAULT 1`: senza fattore lo legge il trigger alla
   data dell'attività, e senza mappatura la riga è rifiutata (brief-db-revisione-catalogo,
   giro 2-bis).
+* 2026-12-10 — arriva `kit_descrizione` (`20261210-21`).
 
 ---
 

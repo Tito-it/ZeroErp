@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_fattura_righe_lista`
 
-> **Ultimo aggiornamento**: 9 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -38,7 +38,7 @@
 | Colonna | Cosa |
 | --- | --- |
 | righe | **solo il primo livello**: righe normali, parti di una riga spezzata dal plafond, padri dei kit |
-| `riga_key` | `R:<id>` per le righe vere; `K:<fattura>:<md5>` per il padre di un kit, costruita sulla stessa tupla con cui la vista madre lo compone (fattura, kit, IVA, cliente di destinazione, articolo e descrizione del padre e, dal 2026-10-02, il periodo: lo stesso kit su due periodi sono due padri) |
+| `riga_key` | `R:<id>` per le righe vere; `K:<fattura>:<md5>` per il padre di un kit, costruita su ciò che distingue un padre nella vista madre (fattura, kit, IVA, cliente di destinazione, articolo e, dal 2026-10-02, il periodo) e sul suo nome, che è uno solo per padre (lo stesso kit su due periodi sono due padri) |
 | `componenti`, `componenti_numero` | i componenti **esposti** del kit (DESCRITTIVO e VALORIZZATO; i NASCOSTO no), dentro la riga padre, per la riga di espansione. Dal 2026-10-01 ogni componente porta anche `esposizione`, `prezzo_unitario`, `sconto_percentuale` e `importo_riga`, valorizzati solo sul VALORIZZATO |
 | `importo_riga` | l'imponibile come lo espone la fattura: sul padre, la somma dei componenti **non** valorizzati; NULL se il kit è tutto valorizzato (kit senza resto). ⚠️ Dal 2026-10-01 la somma della colonna **non** dà il totale del documento: l'importo dei valorizzati sta dentro `componenti`. Il totale si legge dalla testata |
 | `riga_rettificata_*` | il legame riga-riga della nota di credito; `riga_rettificata_documento` è il numero **parlante** della fattura rettificata, non il contatore |
@@ -89,3 +89,11 @@ Dal `20261103-50`, in coda:
 L'**ordine del documento** è `sezione_documento, ordinamento, riga_nr, riga_key`: gli oneri in fondo,
 a video e in stampa, con la stessa regola di ordine e bolla (`vw_ordini_righe_dettaglio`,
 `vw_ddt_righe_dettaglio`).
+
+### La chiave del kit (rev 2026-12-10)
+
+Dal `20261210-29`, in coda: `kit_key`, valorizzata solo sulla testa di un kit (`KIT_PADRE`). È la chiave
+a cui si agganciano le note del kit (`nota_target_kit_key` di
+[vendite.vw_note](/dbzero/vendite/views/vw_note)). Non identifica la riga della lista, che resta
+`riga_key`: lo stesso kit su due periodi o due aliquote sono due teste con la stessa `kit_key`, e le
+note vanno su ognuna.

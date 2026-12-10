@@ -5,7 +5,9 @@
 -- Test: le note che un documento di vendita stampa, in ordine stabile.
 --   vendite.fn_note_da_stampare (SECURITY INVOKER), letta dal builder della
 --   stampa. Brief: brief-db-righe-documento-posizione-descrizione-note, giro 2,
---   lotto D (Q-LD-1 … Q-LD-4). ChangeSet 20261208-58.
+--   lotto D (Q-LD-1 … Q-LD-4). ChangeSet 20261208-58, 20261210-27 (la colonna
+--   target_kit_key; le note della testa di un kit le prova
+--   vendite/test-righe-catena-kit-v1).
 --
 -- Elenco test (plan 10):
 --   1) ⭐ PRESIDIO: INVOKER e VOLATILE (il guard scrive il log)
@@ -99,7 +101,8 @@ SELECT 'PREVENTIVO', (SELECT preventivo_id FROM _prev), v.riga, v.anchor, v.pos,
 -- n: l'ordine in cui la funzione restituisce le righe (WITH ORDINALITY).
 CREATE TEMP TABLE _stampa AS
 SELECT * FROM vendite.fn_note_da_stampare('PREVENTIVO', (SELECT preventivo_id FROM _prev))
-       WITH ORDINALITY AS f(nota_id, target_riga_id, anchor_tipo, posizione, seq, testo, in_markdown, stile, n);
+       WITH ORDINALITY AS f(nota_id, target_riga_id, anchor_tipo, posizione, seq, testo, in_markdown, stile,
+                               target_kit_key, n);
 
 -- ============================================================
 -- 3-7) Che cosa esce, e in che ordine
@@ -121,7 +124,7 @@ SELECT is(
                        unnest(p.proargnames, p.proargmodes) WITH ORDINALITY AS a(attname, modo, attnum)
                  WHERE p.oid = 'vendite.fn_note_da_stampare(character varying, bigint)'::regprocedure
                    AND a.modo = 't')),
-    '7|nota_id,target_riga_id,anchor_tipo,posizione,seq,testo,in_markdown,stile',
+    '7|nota_id,target_riga_id,anchor_tipo,posizione,seq,testo,in_markdown,stile,target_kit_key',
     '5) sette note, e il risultato non porta un numero d''ordine');
 
 SELECT is(

@@ -6,7 +6,8 @@
 --   i TRE MODI di esporre un componente di kit in fattura (NASCOSTO,
 --   DESCRITTIVO, VALORIZZATO).
 --   Brief: brief-db-esposizione-componenti-kit-in-fattura (E-1, E-2, E-3).
---   changeSet: 20261001-41 -> -47, -56, -57.
+--   changeSet: 20261001-41 -> -47, -56, -57; 20261210-33 (test 19-23, D-KT-3 di
+--   brief-db-righe-documento-posizione-descrizione-note).
 --
 -- ⭐ I CASI SI COSTRUISCONO (dbops.fn_pgtap_crea_fattura): nessun confronto con
 --   la popolazione, quindi il file vale anche su un DB ricostruito da zero.
@@ -35,12 +36,14 @@
 --     stesso documento letto con tutti i componenti NASCOSTO, poi DESCRITTIVO,
 --     poi VALORIZZATO da' sempre 365;
 --   · la lista porta prezzo e importo dei valorizzati dentro `componenti`;
+--   · ⭐ i pezzi di un kit con due nomi stanno sotto una testa sola, ognuno una
+--     volta, e il totale non si ripete;
 --   · il vocabolario e le FK.
 -- ⚠️ Il caso KD presidia la LETTURA di E-2 scritta nel brief, sezione 9: con
 --   valorizzati e descrittivi il padre porta il valore dei descrittivi (70),
 --   perche' altrimenti quel valore sparirebbe dal documento.
 --
--- Indice test (1..18):
+-- Indice test (1..23):
 --    1) il vocabolario ha i tre modi, per nome
 --    2) la distinta nasce NASCOSTO per default
 --    3) KM: il padre porta 10 + 20 = 30 (nascosto + descrittivo)
@@ -60,6 +63,11 @@
 --   17) lista: il padre di KV ha importo_riga NULL, e i componenti portano
 --       esposizione e importo
 --   18) un modo fuori catalogo e' respinto prima della FK (E_PADRE_INESISTENTE)
+--   19) ⭐ due pezzi, due nomi: una testa, col nome del primo e il suo importo
+--   20) ⭐ ...e ogni pezzo sotto una volta sola
+--   21) ⭐ ...e il totale della vista resta quello delle righe
+--   22) lista: una riga per quel kit, con due componenti
+--   23) il primo pezzo senza nome: il nome e' del primo che ne porta uno
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -69,7 +77,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 -- Contesto applicativo: il test gira come l'applicazione (RLS attiva).
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(18);
+SELECT plan(23);
 
 -- ============================================================
 -- FIXTURE
@@ -278,6 +286,60 @@ SELECT is(
        WHERE fattura_id = (SELECT fattura_id FROM tmp_e3m) AND riga_nr = 1$$),
     'E_PADRE_INESISTENTE',
     '18) un modo fuori catalogo e'' respinto dalla FK (E_PADRE_INESISTENTE, prima della FK)');
+
+-- ============================================================
+-- 19..23 — un kit, due nomi
+-- ============================================================
+-- Il nome si congela su ogni pezzo: se cambia fra un pezzo e l'altro, i pezzi
+-- dello stesso kit ne portano due. K2 ha un descrittivo e un valorizzato. KZ: il
+-- componente 1 in due righe, la prima senza nome; il componente 2 fra le due.
+SELECT pg_temp.fx_riga_e3m(10, 15, 'K2', 'DESCRITTIVO', 1);
+SELECT pg_temp.fx_riga_e3m(11, 25, 'K2', 'VALORIZZATO', 2);
+SELECT pg_temp.fx_riga_e3m(12, 1,  'KZ', 'DESCRITTIVO', 1);
+SELECT pg_temp.fx_riga_e3m(13, 1,  'KZ', 'DESCRITTIVO', 2);
+SELECT pg_temp.fx_riga_e3m(14, 1,  'KZ', 'DESCRITTIVO', 1);
+-- In K2 il primo nome e' l'ultimo in ordine alfabetico, in KZ il primo: ne' un
+-- min() ne' un max() darebbero tutti e due quelli attesi.
+UPDATE vendite.fatture_righe r SET kit_descrizione_padre = v.nome
+  FROM (VALUES (10, 'Nome vecchio'), (11, 'Nome nuovo'),
+               (12, NULL), (13, 'Secondo pezzo'), (14, 'Terzo pezzo')) AS v(nr, nome)
+ WHERE r.fattura_id = (SELECT fattura_id FROM tmp_e3m) AND r.riga_nr = v.nr;
+
+SELECT is(
+    (SELECT string_agg(v.descrizione || '|' || COALESCE(v.imponibile::numeric(10,2)::text, '-'), ', ' ORDER BY v.descrizione)
+       FROM vendite.vw_fattura_righe_esposte v
+      WHERE v.fattura_id = (SELECT fattura_id FROM tmp_e3m) AND v.tipo_riga = 'KIT_PADRE' AND v.kit_key = 'K2'),
+    'Nome vecchio|15.00',
+    '19) due pezzi, due nomi: una testa sola, col nome del primo pezzo');
+
+SELECT is(
+    (SELECT string_agg(v.riga_nr || '>' || v.kit_riga_nr || '>' || COALESCE(v.imponibile::numeric(10,2)::text, '-'),
+                       ', ' ORDER BY v.riga_nr)
+       FROM vendite.vw_fattura_righe_esposte v
+      WHERE v.fattura_id = (SELECT fattura_id FROM tmp_e3m) AND v.tipo_riga = 'KIT_COMPONENTE' AND v.kit_key = 'K2'),
+    '10>10>-, 11>10>25.00',
+    '20) ogni pezzo sotto la testa una volta sola, il valorizzato col suo importo');
+
+SELECT is(
+    (SELECT sum(v.imponibile) FROM vendite.vw_fattura_righe_esposte v
+      WHERE v.fattura_id = (SELECT fattura_id FROM tmp_e3m)),
+    (SELECT sum(r.imponibile_riga) FROM vendite.fatture_righe r
+      WHERE r.fattura_id = (SELECT fattura_id FROM tmp_e3m)),
+    '21) il totale della vista resta quello delle righe');
+
+SELECT is(
+    (SELECT string_agg(l.descrizione || '|' || l.componenti_numero, ', ' ORDER BY l.descrizione)
+       FROM vendite.vw_fattura_righe_lista l
+      WHERE l.fattura_id = (SELECT fattura_id FROM tmp_e3m) AND l.riga_nr BETWEEN 10 AND 11),
+    'Nome vecchio|2',
+    '22) lista: una riga per il kit, con due componenti');
+
+SELECT is(
+    (SELECT string_agg(v.descrizione, ', ' ORDER BY v.descrizione)
+       FROM vendite.vw_fattura_righe_esposte v
+      WHERE v.fattura_id = (SELECT fattura_id FROM tmp_e3m) AND v.tipo_riga = 'KIT_PADRE' AND v.kit_key = 'KZ'),
+    'Secondo pezzo',
+    '23) il primo pezzo non ha un nome: la testa prende quello del primo che ne porta uno');
 
 SELECT * FROM finish();
 ROLLBACK;
