@@ -48,6 +48,13 @@ Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
 11) IscrizioneDaSeDbTests.test_luogo_che_non_torna_sul_campo_della_domanda — V-1 (/verifica del
    2026-12-09): la prova della nascita rifiuta il luogo col campo che il guard nomina (`comune_id`), e il
    rifiuto accende la chiave della domanda, `comune_nascita_id`; nessuna email parte
+12) IscrizioneDaSeDbTests.test_natura_spenta_per_il_cliente — R-A-2: la matrice del cliente
+   costruita con la macro-tipologia del privato spenta e le altre accese. Il modulo non propone piu'
+   il privato (le nature dal BB del DB), e la domanda col privato e' `E_RUOLO_NATURA_NON_AMMESSA`
+   sul campo della domanda `tipo_soggetto_dettaglio_id`; nessuna email parte
+13) IscrizioneDaSeDbTests.test_nessuna_natura_ammessa — R-A-2: le righe del cliente tutte spente.
+   Il ruolo resta vincolato: il modulo rende zero nature (la pagina dice «iscrizione chiusa»,
+   decisione di Tid 2026-12-09), mai il ripiego «tutte»
 """
 from __future__ import annotations
 
@@ -451,3 +458,41 @@ class IscrizioneDaSeDbTests(unittest.TestCase):
         self.assertEqual("E_CF_INCOERENTE_LUOGO_NASCITA", api.code, api.message)
         self.assertEqual(("comune_nascita_id",), tuple(api.fields or ()))
         self.assertEqual([], self.email.spedite)
+
+    # Scopo: la matrice delle nature del cliente (`CL`), costruita nella
+    #        transazione: una riga per ogni macro-tipologia, accesa salvo
+    #        `spenta` (o tutte spente). Non si appoggia alle righe del seed.
+    @staticmethod
+    def _matrice_del_cliente(cur: Any, *, spenta: str | None = None, tutte_spente: bool = False) -> None:
+        cur.execute(
+            "INSERT INTO config.tipi_ruoli_nature_ammesse (tipo_ruolo_id, tipo_soggetto_id, attivo)"
+            " SELECT tr.id, ts.id, NOT (%s OR ts.id IS NOT DISTINCT FROM %s)"
+            "   FROM config.tipi_ruoli tr CROSS JOIN config.tipi_soggetto ts"
+            "  WHERE tr.codice_interno = 'CL'"
+            " ON CONFLICT (tipo_ruolo_id, tipo_soggetto_id)"
+            " DO UPDATE SET attivo = EXCLUDED.attivo, valido_dal = NULL, valido_al = NULL",
+            [tutte_spente, spenta],
+        )
+
+    def test_natura_spenta_per_il_cliente(self) -> None:
+        with connection.cursor() as cur:
+            cur.execute("SELECT tipo_soggetto_id FROM config.tipi_soggetto_dettaglio WHERE id = %s", [self.natura])
+            macro = cur.fetchone()[0]
+            self._matrice_del_cliente(cur, spenta=macro)
+        modulo = self.svc.modulo(indirizzo=self.indirizzo)
+        self.assertNotIn(self.natura, [n["id"] for n in modulo["nature"]])
+        self.assertTrue(modulo["nature"])
+        with self.assertRaises(Exception) as ctx, transaction.atomic():
+            self._domanda()
+        api = ErrorTranslator.to_api_error(ctx.exception)
+        self.assertEqual("E_RUOLO_NATURA_NON_AMMESSA", api.code, api.message)
+        self.assertEqual(("tipo_soggetto_dettaglio_id",), tuple(api.fields or ()))
+        self.assertEqual([], self.email.spedite)
+
+    def test_nessuna_natura_ammessa(self) -> None:
+        with connection.cursor() as cur:
+            self._matrice_del_cliente(cur, tutte_spente=True)
+        modulo = self.svc.modulo(indirizzo=self.indirizzo)
+        self.assertEqual([], modulo["nature"])
+        self.assertEqual({}, modulo["per_natura"])
+        self.assertTrue(modulo["utilities"])

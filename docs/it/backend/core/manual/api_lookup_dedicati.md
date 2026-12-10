@@ -74,10 +74,13 @@ non ha una colonna `attivo`, quindi non c'è un'attività da filtrare.
 |---|---|---|---|
 | `natura_soggetto` | string | No | La natura, enum (`natura_soggetto` del §1, es. `ENTE`) |
 
-Senza parametro: tutti i tipi ruolo. Con la natura: i tipi ruolo che la
-matrice `config.tipi_ruoli_nature_ammesse` ammette per quella natura (riga
-attiva e valida oggi), **più** i tipi ruolo che nella matrice non hanno
-nessuna riga — un ruolo senza restrizioni vale per ogni natura.
+Senza parametro: tutti i tipi ruolo. Con la natura: i tipi ruolo che oggi
+ammettono almeno una macro-tipologia di quella natura, secondo il BB del DB
+`anagrafiche.fn_nature_ammesse_per_ruolo` (la sede unica della matrice
+`config.tipi_ruoli_nature_ammesse`, la stessa lettura del guard): un ruolo
+senza nessuna riga vale per ogni natura; un ruolo con righe, anche spente o
+scadute, è vincolato e vale solo per quelle attive e valide oggi. ⚠️ Fino al
+2026-12-09 la regola era ricopiata qui sulla matrice (R-A-2).
 
 Righe: `id`, `codice_interno`, `descrizione` (fino al 2026-11-04 la chiave si chiamava `codice`);
 ordine per descrizione.
@@ -223,7 +226,7 @@ Risposta:
 | Oggetto | Rotta |
 |---|---|
 | `config.tipi_soggetto_dettaglio`, `config.tipi_soggetto` | 1 |
-| `config.tipi_ruoli`, `config.tipi_ruoli_nature_ammesse` | 2 |
+| `config.tipi_ruoli`, `config.tipi_soggetto`, `anagrafiche.fn_nature_ammesse_per_ruolo` (legge `config.tipi_ruoli_nature_ammesse`) | 2 |
 | `config.forme_giuridiche`, `config.forme_giuridiche_tipi_soggetto_dettaglio` | 3 |
 | `config.utilities`, `config.utilities_tipi_ruolo`, `config.tipi_ruoli`, `anagrafiche.emittenti_fiscali`, `anagrafiche.emittenti_fiscali_utilities` | 4 |
 | `config.conti_contabili` | 5 |

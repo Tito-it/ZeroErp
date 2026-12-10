@@ -55,7 +55,12 @@ class RuoliConfigResolverView(DomainAPIView):
                             "tipo_ruolo_descrizione": serializers.CharField(),
                             "nature_ammesse": serializers.ListField(
                                 child=serializers.CharField(),
-                                help_text="Nature soggetto ammesse: PF, PG, ENTE.",
+                                help_text=(
+                                    "Nature soggetto (PF, PG, ENTE) che il ruolo ammette "
+                                    "oggi, dal BB del DB anagrafiche.fn_nature_ammesse_per_ruolo. "
+                                    "Un ruolo libero le ha tutte; un elenco VUOTO vuol dire "
+                                    "nessuna natura ammessa, mai «nessun filtro»."
+                                ),
                             ),
                             "tipi_soggetto_dettaglio": serializers.ListField(
                                 child=serializers.DictField(),

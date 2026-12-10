@@ -74,7 +74,7 @@ Ciò che la pagina propone, in una lettura sola (Q-BE-A-1 (a)).
 | Chiave | Da dove |
 |---|---|
 | `utilities` | `fn_utility_aperte_iscrizione` sull'azienda della porta. Vuoto = iscrizione chiusa; una sola = nessuna scelta |
-| `nature`, `default_tipo_soggetto_dettaglio_id` | Le nature del ruolo cliente `CL` (`config.tipi_ruoli_nature_ammesse`, Q-BE-A-2 (a)), le stesse righe del lookup `tipi-soggetto-dettaglio`; il default dal parametro `DEFAULT_TIPO_SOGGETTO_DETTAGLIO_CL` con la cascata dell'azienda della porta. ⚠️ L'elenco lo calcola oggi una query del BE (`get_config_resolver`) che legge la «matrice assente» diversamente dal trigger del DB: con righe tutte spente propone ogni natura, che il DB poi rifiuta. Si ritira quando il BB di R-A-2 rende l'elenco (brief-db-accessi-area-clienti §5.15.16, Q-A2-a, ok Tid 2026-12-09) |
+| `nature`, `default_tipo_soggetto_dettaglio_id` | Le nature che il ruolo cliente `CL` ammette oggi, dal BB del DB `anagrafiche.fn_nature_ammesse_per_ruolo` (la stessa regola che le giudica alla domanda e quando il ruolo nasce; R-A-2, 2026-12-09), nella forma delle righe del lookup `tipi-soggetto-dettaglio`; il default dal parametro `DEFAULT_TIPO_SOGGETTO_DETTAGLIO_CL` con la cascata dell'azienda della porta. Vuoto = il ruolo è vincolato e oggi non ammette nessuna natura: la pagina dice «iscrizione chiusa», come per le utility (decisione di Tid, 2026-12-09). ⚠️ Fino al 2026-12-09 l'elenco lo calcolava una query del BE sulla matrice, che con le righe tutte spente proponeva ogni natura |
 | `per_natura[<id>].tipi_indirizzo` | I tipi di indirizzo proponibili per la natura, col loro `obbligatorio` (come `lookup/tipi-soggetto-dettaglio/<id>/indirizzi/`) |
 | `per_natura[<id>].forme_giuridiche` | Le forme giuridiche ammesse per la natura (come `lookup/forme-giuridiche/?tipo_soggetto_dettaglio_id=`) |
 | `stati`, `province` | Come `stati/lookup/` e `province/lookup/` |
@@ -179,6 +179,7 @@ verbo, con le regole di Django: una password rifiutata è un 400 e il link resta
 | `E_ANAG_VALIDAZIONE` | 400 | Corpo non valido, chiave estranea, email o natura mancanti |
 | `E_VALIDATION_INPUT` | 400 | Parametro di query non valido (`comune_id`, `limit`) |
 | `E_ISCRIZIONE_CHIUSA`, `E_ISCRIZIONE_UTILITY_NON_APERTA` | dal DB | L'azienda non tiene aperta nessuna utility, o non quella scelta |
+| `E_RUOLO_NATURA_NON_AMMESSA` | 400 (`DATO_ERRATO`) | La natura dichiarata non è fra quelle che il ruolo cliente ammette oggi, col campo `tipo_soggetto_dettaglio_id` (`error.fields`). La giudica il verbo anche se il soggetto c'è già: il rifiuto dipende solo da ciò che si è scritto (R-A-2) |
 | `E_ISCRIZIONE_PASSWORD_NON_VALIDA` | 400 | La password non va (vuota, diversa dalla conferma, rifiutata dalle regole), col campo `new_password` (`error.fields`, la chiave del corpo). La giudica il backend prima del verbo: il link resta buono (R-A-3, 2026-12-09) |
 | `E_ISCRIZIONE_PASSWORD_MANCANTE` | dal DB | Il cancello del verbo: la conferma creerebbe la credenziale e la password non è arrivata. Il DB nomina `password`, l'envelope `new_password` |
 | `E_TOKEN` | dal DB | Il link non vale |
