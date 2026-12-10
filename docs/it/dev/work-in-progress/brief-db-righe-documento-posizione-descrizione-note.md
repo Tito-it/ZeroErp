@@ -1,8 +1,8 @@
 # Brief DB — Le righe del documento: posizione, descrizione e note che viaggiano fino alla fattura
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-09
+## ⏭️ Chi riparte — aggiornato al 2026-12-10
 
-**Riparte: Tid col riavvio del BE, lo script una tantum delle copie e la decisione D-SP-2 (§14.7) (il passo BE/FE
+**Riparte: Tid col riavvio del BE e la decisione D-SP-2 (§14.7) (lo script una tantum delle copie è fatto il 2026-12-10; il passo BE/FE
 del §14.4 è fatto e committato il 2026-12-09); la sessione DB col ritiro di `fn_documento_riga_sposta` (§14.4
 riga 5); il team BE/FE con le altre righe aperte del §7; poi la sessione DB con la suite intera e l'archiviazione.**
 ⚠️ Fino al commit del 2026-12-09 notte qui c'era «il commit del passo BE/FE del §14.4 (fatto, da committare)», prima «il team BE/FE con il §14.4»; fino al 2026-12-09 sera «Tid con apply, pgTAP e doc di `20261208-72 … -80`», prima «la sessione DB con D-SP-1 (a)», prima «le righe 6, 2 e 2-bis … da committare»; prima ancora «Riparte: il team BE/FE con la riga 6
@@ -35,7 +35,7 @@ ripartire (§12) e il lotto D (§13).
 | 3-bis | Tid | ✅ 2026-12-09 `/verifica-db` (tolto `ordine_stampa`, presidio di F1 e F2), apply, pgTAP verdi, doc rigenerata, commit | §0 fase 3 | 3 |
 | 4 | team BE/FE | ✅ 2026-12-09 La riga 6 (le note nei dati della stampa, i sei builder nella forma nuova) | §7 | — |
 | 4-ter | Tid | ✅ 2026-12-09 Commit delle righe 6, 2 e 2-bis su `dev/backend-tid`. Resta il riavvio del BE (`kill -HUP`) | §7 riga 6 | 4 |
-| 4-bis | Tid | Lo script una tantum delle copie degli emittenti, dopo il riavvio del BE con la riga 6 | §13.4 | 4-ter |
+| 4-bis | Tid | ✅ 2026-12-10 Lo script una tantum delle copie degli emittenti, su dbdev: le 12 copie pubblicate nella forma nuova, in due lanci (10, poi contratto e offerta dell'emittente 44 `EMITEST`, eliminate le loro bozze 3107 e 3109). Resta la stampa di prova dopo il riavvio del BE | §13.4 | 4-ter |
 | 4-quater | team BE/FE | Le righe aperte del §7 (3, 4, 5, 5-bis, 5-ter, 7); ✅ 2026-12-09 le righe 2 e 2-bis, committate | §7 | — |
 | 5 | sessione DB | ✅ 2026-12-09 La guida delle righe del documento (D-RD-9-bis) e le guide che la richiamano (§12.4). Resta la suite intera (Tid), che non aspetta il BE | §12.4, §0 fase 5 | 3 |
 | 4-quinquies | sessione DB | ✅ 2026-12-09 D-SP-1 (a): il verbo dello scambio per direzione, la vicina nella sezione, la sezione da una sede, le capability di riga (`20261208-72 … -80`, due pgTAP nuovi); `/verifica-db` fatta | §14 | — |
@@ -95,7 +95,7 @@ piano a spunta di quei giorni è nell'archivio.
 - [ ] D-SP-2: lo smistamento del preventivo per sezione? (Tid, §14.7)
 - [ ] Righe 3, 4, 5, 5-bis, 5-ter, 7
 - [x] 2026-12-09 Riga 6: le note nei dati della stampa, i sei builder nella forma nuova (§7); committata, resta il riavvio
-- [ ] Lo script una tantum delle copie degli emittenti (Tid), dopo il riavvio del BE con la riga 6 (§13.4)
+- [x] 2026-12-10 Lo script una tantum delle copie degli emittenti (§13.4): 12 copie su 12
 
 **Fase 5 — Chiusura**
 - [x] 2026-12-09 Guide aggiornate (§12.4), compresa la D-RD-28 in fatturazione
