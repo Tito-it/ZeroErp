@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> I movimenti che DEVONO ancora accadere e che nessun documento sa: il blocco manuale di merce per qualcuno e la merce prelevata non ancora uscita. Cio' che un documento dice (impegnato da ordine, in arrivo da ordine fornitore) NON sta qui: si legge dalle righe del documento. Stessa forma del ledger: qta firmata (sign = causali.segno), sorgente a catalogo — facoltativa, perche' il blocco manuale non ha documento — e allora per chi e' lo dice il soggetto o la nota. Lo stato risponde a una domanda sola, «conta ancora?»: APERTA o CHIUSA con data_chiusura; non ha attivo. Si chiamava reservations fino al 2026-09-15 (analisi carico e scarico, sezione 7-bis: «picked e' di sola uscita»). Perimetro: l'emittente del magazzino (magazzino_id NOT NULL, RLS via_magazzino). Brief: brief-db-magazzino-lotto-1-terreno-vuoto, sezione 4.5.
+> I movimenti che DEVONO ancora accadere e che nessun documento sa: il blocco manuale di merce per qualcuno e la merce prelevata non ancora uscita. Cio' che un documento dice (impegnato da ordine, in arrivo da ordine fornitore) NON sta qui: si legge dalle righe del documento. Stessa forma del registro: quantita' firmata (il segno e' quello della causale) e sorgente a catalogo, qui facoltativa: il blocco manuale non ha documento, e allora per chi e' lo dice il soggetto o la nota. Un blocco manuale riserva una quantita' dell'ARTICOLO e non porta lotto, seriale ne' ubicazione. Lo stato risponde a una domanda sola, «conta ancora?»: APERTA, o CHIUSA con data_chiusura; non ha attivo. Un blocco manuale si chiude in due modi: lo libera una persona (magazzino.fn_libera_blocco) o lo consuma l'uscita verso il suo beneficiario (consumato_da_movimento_id). Perimetro: l'emittente del magazzino.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |
@@ -32,21 +32,27 @@
 | asset_id | bigint | YES |  |
 | sorgente_id | bigint | YES |  |
 | sorgente_dettaglio | bigint | YES |  |
+| consumato_da_movimento_id | bigint | YES |  |
+| consumo_qta | numeric(18,6) | YES |  |
 
 ## 🔒 Vincoli
 | Tipo | Nome | Colonne |
 |------|------|---------|
 | CHECK | chk_mag_movimenti_attesi_asset_qta_unitaria |  |
 | CHECK | chk_mag_movimenti_attesi_chiusura |  |
+| CHECK | chk_mag_movimenti_attesi_consumo |  |
 | CHECK | chk_mag_movimenti_attesi_data_solo_senza_documento |  |
+| CHECK | chk_mag_movimenti_attesi_manuale_solo_articolo |  |
 | CHECK | chk_mag_movimenti_attesi_per_chi |  |
 | CHECK | chk_mag_movimenti_attesi_qta_non_zero |  |
 | CHECK | chk_mag_movimenti_attesi_sorgente_chiave |  |
 | CHECK | chk_mag_movimenti_attesi_stato |  |
+| CHECK | chk_movimenti_attesi_consumo_qta_finito |  |
 | CHECK | chk_movimenti_attesi_qta_finito |  |
 | FOREIGN KEY | fk_mag_movimenti_attesi_articolo | articolo_id |
 | FOREIGN KEY | fk_mag_movimenti_attesi_asset | asset_id |
 | FOREIGN KEY | fk_mag_movimenti_attesi_causale | causale_id |
+| FOREIGN KEY | fk_mag_movimenti_attesi_consumato_da | consumato_da_movimento_id |
 | FOREIGN KEY | fk_mag_movimenti_attesi_lotto | lotto_id |
 | FOREIGN KEY | fk_mag_movimenti_attesi_magazzino | magazzino_id |
 | FOREIGN KEY | fk_mag_movimenti_attesi_soggetto_ruolo | soggetto_ruolo_id |
@@ -61,6 +67,7 @@
 | ix_magazzino_movimenti_attesi_articolo_id | `CREATE INDEX ix_magazzino_movimenti_attesi_articolo_id ON magazzino.movimenti_attesi USING btree (articolo_id)` |
 | ix_magazzino_movimenti_attesi_magazzino_id | `CREATE INDEX ix_magazzino_movimenti_attesi_magazzino_id ON magazzino.movimenti_attesi USING btree (magazzino_id)` |
 | ix_magazzino_movimenti_attesi_ubicazione_id | `CREATE INDEX ix_magazzino_movimenti_attesi_ubicazione_id ON magazzino.movimenti_attesi USING btree (ubicazione_id)` |
+| ix_movimenti_attesi_consumato_da_movimento_id | `CREATE INDEX ix_movimenti_attesi_consumato_da_movimento_id ON magazzino.movimenti_attesi USING btree (consumato_da_movimento_id)` |
 | pk_mag_movimenti_attesi | `CREATE UNIQUE INDEX pk_mag_movimenti_attesi ON magazzino.movimenti_attesi USING btree (id)` |
 
 ## 🚨 Trigger

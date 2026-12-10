@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `magazzino.vw_costo_medio`
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -64,13 +64,12 @@ regola della media è una sola, non due.
 
 ---
 
-### ⚠️ Che cosa oggi non copre
+### La media non è mai negativa, ma può essere zero
 
-* **Una media negativa.** Il valore della copia può diventare negativo mentre la quantità è
-  positiva, dopo lo storno di un carico al costo dell'originale: la media è allora negativa, e
-  un'uscita la scrive come costo. Questo resta possibile anche dopo la correzione decisa: è
-  l'effetto del costo medio con lo storno al costo dell'originale. È deciso invece che a quantità
-  zero il valore torni a zero, così la media del carico successivo non eredita un residuo.
+A giacenza zero la primitiva porta a zero anche il valore: la media del carico successivo parte
+pulita. Lo storno di un carico porta via al massimo il valore che c'è, quindi la merce che resta vale
+zero o più. Vale **zero** quando le uscite fra il carico e il suo storno ne avevano già preso il
+valore: la media è allora zero, e le uscite successive escono a zero.
 
 ---
 
@@ -88,6 +87,8 @@ attraverso, e un operatore vede i magazzini del **proprio emittente**. Meccanism
   diviso la quantità del registro; la vista è `security_invoker`.
 * `db/pgtap/magazzino/test-fn-scrivi-movimento-valore-v1.sql` — un'uscita prende la media
   corrente, un'entrata senza costo la eredita.
+* `db/pgtap/magazzino/test-registro-lucchetti-e-valore-v1.sql` — dopo lo storno di un carico un'uscita
+  non ha mai un costo negativo.
 
 ---
 
@@ -100,6 +101,7 @@ attraverso, e un operatore vede i magazzini del **proprio emittente**. Meccanism
   e diventa `security_invoker`.
 * 2026-09-18 — con il Lotto 2 (`brief-db-magazzino-lotto-2-motore`) il costo è vuoto anche a
   quantità negativa, non solo a zero.
+* 2026-12-10 — `brief-db-revisione-magazzino`: il valore a giacenza zero è zero, e la media non va sotto zero.
 
 ---
 

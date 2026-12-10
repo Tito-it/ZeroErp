@@ -51,7 +51,7 @@ search:
 - [fn_check_credenziale_eliminabile](manual/fn_check_credenziale_eliminabile.md) — (scritta il 06-10-2026)
 - [fn_check_ddt_emittibile](manual/fn_check_ddt_emittibile.md) — (creata 2026-07-19 — brief-db-guard-righe-avanzamento-stato §1a-bis Rev 2)
 - [fn_check_ddt_rendibile](manual/fn_check_ddt_rendibile.md) — **Da questa bolla nasce un reso? E se no, perché?**
-- [fn_check_disponibilita_uscita](manual/fn_check_disponibilita_uscita.md) — **Quanto può uscire.** Dati magazzino, articolo, una quantità positiva e — se ci sono — lotto, seriale e la provenienza di chi chiede, risponde un elenco **ordinato** di motivi per cui l'uscita non è ammessa: vuoto se è ammessa.
+- [fn_check_disponibilita_uscita](manual/fn_check_disponibilita_uscita.md) — **Quanto può uscire.** Dati magazzino, articolo, una quantità positiva e — se ci sono — lotto, seriale, ubicazione, la provenienza di chi chiede e il beneficiario dell'uscita, risponde un elenco **ordinato** di motivi per cui l'uscita non è ammessa: vuoto se è ammessa.
 - [fn_check_documento_escludibile_da_giro](manual/fn_check_documento_escludibile_da_giro.md) — (latest review 2026-09-08)
 - [fn_check_documento_interno_registrabile](manual/fn_check_documento_interno_registrabile.md) — Elenca i motivi, **ordinati**, che impediscono di **registrare** un documento interno di magazzino: un inventario, una rettifica o un trasferimento. Risponde `[]` quando si può.
 - [fn_check_esclusione_articolo_documento](manual/fn_check_esclusione_articolo_documento.md) — (funzione nata il 2026-10-04, `20261004-43`)

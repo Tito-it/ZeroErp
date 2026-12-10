@@ -53,12 +53,25 @@ BEGIN
             NULL::uuid, p_magazzino_id::text);
     END IF;
 
-    -- La posizione, come la giudicherebbe la primitiva.
-    v_motivi := script.fn_check_riga_magazzino(p_magazzino_id, p_articolo_id,
-                                               p_lotto_id, p_asset_id, p_ubicazione_id);
-    PERFORM script.fn_raise_primo_motivo_se_presente(
-        'magazzino', 'magazzino.fn_apri_blocco', v_motivi, NULL, NULL::uuid,
-        jsonb_build_object('magazzino_id', p_magazzino_id, 'articolo_id', p_articolo_id));
+    -- Un blocco riserva una quantita' dell'articolo, non un pezzo preciso.
+    IF num_nonnulls(p_lotto_id, p_asset_id, p_ubicazione_id) > 0 THEN
+        PERFORM script.fn_log_and_raise_error('magazzino', 'magazzino.fn_apri_blocco',
+            'E_MAG_BLOCCO_SOLO_ARTICOLO',
+            jsonb_build_object('magazzino_id', p_magazzino_id, 'articolo_id', p_articolo_id,
+                               'lotto_id', p_lotto_id, 'asset_id', p_asset_id,
+                               'ubicazione_id', p_ubicazione_id),
+            NULL::uuid, VARIADIC ARRAY[]::text[]);
+    END IF;
+
+    -- L'articolo si tiene a magazzino? Gli altri motivi della check (lotto o
+    -- seriale obbligatorio, ubicazione) parlano della posizione, che un
+    -- blocco non ha.
+    v_motivi := script.fn_check_riga_magazzino(p_magazzino_id, p_articolo_id);
+    IF v_motivi -> 0 ->> 'codice' = 'E_MAG_ARTICOLO_NON_GESTITO' THEN
+        PERFORM script.fn_raise_primo_motivo_se_presente(
+            'magazzino', 'magazzino.fn_apri_blocco', v_motivi, NULL, NULL::uuid,
+            jsonb_build_object('magazzino_id', p_magazzino_id, 'articolo_id', p_articolo_id));
+    END IF;
 
     SELECT c.id INTO v_causale
       FROM magazzino.causali c
@@ -72,9 +85,9 @@ BEGIN
 
     INSERT INTO magazzino.movimenti_attesi
            (articolo_id, magazzino_id, qta, causale_id, stato,
-            soggetto_ruolo_id, nota, lotto_id, asset_id, ubicazione_id, meta)
+            soggetto_ruolo_id, nota, meta)
     VALUES (p_articolo_id, p_magazzino_id, -p_qta, v_causale, 'APERTA',
-            p_soggetto_ruolo_id, NULLIF(btrim(p_nota), ''), p_lotto_id, p_asset_id, p_ubicazione_id,
+            p_soggetto_ruolo_id, NULLIF(btrim(p_nota), ''),
             jsonb_build_object('aperto_da', v_utente))
     RETURNING id INTO v_id;
 
@@ -83,7 +96,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION magazzino.fn_apri_blocco(p_magazzino_id bigint, p_articolo_id uuid, p_qta numeric, p_soggetto_ruolo_id bigint, p_nota text, p_lotto_id bigint, p_asset_id bigint, p_ubicazione_id bigint)
-IS 'VERBO: apre un blocco manuale (D-L3-j) — un atteso in uscita (SCARICO_VEN, qta = -p_qta: la quantita'' si passa POSITIVA), APERTA, senza sorgente, per chi (p_soggetto_ruolo_id) o perche'' (p_nota): lo pretende il CHECK per_chi. Prima riga script.fn_guard_azione(utente, ''blocca_merce''). SECURITY DEFINER: il magazzino deve essere attivo e nel perimetro di chi agisce (E_MAG_MAGAZZINO_NON_VALIDO), la posizione la giudica script.fn_check_riga_magazzino come per la primitiva. In meta aperto_da. Il blocco ferma gli scarichi degli altri (M-3) finche'' non lo libera magazzino.fn_libera_blocco. Brief: brief-db-magazzino-lotto-3-scarico-da-ddt.';
+IS 'VERBO: apre un blocco manuale, che riserva p_qta pezzi di un articolo in un magazzino per un beneficiario (p_soggetto_ruolo_id) o per un motivo (p_nota); almeno uno dei due. La quantita'' si passa POSITIVA. Prima riga: il permesso blocca_merce. SECURITY DEFINER: il magazzino dev''essere attivo e nel perimetro di chi agisce (E_MAG_MAGAZZINO_NON_VALIDO), l''articolo gestito a magazzino (E_MAG_ARTICOLO_NON_GESTITO). Il blocco e'' sul solo ARTICOLO: p_lotto_id, p_asset_id e p_ubicazione_id valorizzati sono E_MAG_BLOCCO_SOLO_ARTICOLO. Ferma gli scarichi degli altri; l''uscita verso il beneficiario lo consuma (magazzino.fn_consuma_blocchi), e chi non serve piu'' si libera con magazzino.fn_libera_blocco. Un blocco con la sola nota ferma tutti e si chiude solo liberandolo. Ritorna l''id del blocco.';
 ```
 
 </div>

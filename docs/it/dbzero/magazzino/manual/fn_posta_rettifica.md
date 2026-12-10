@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `magazzino.fn_posta_rettifica`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -62,7 +62,9 @@ accende o spegne il pulsante «Registra»: il rifiuto e il suggerimento sul puls
 dalla stessa sede.
 
 Il blocco in scrittura della testata resta **primo**: è il lock che serializza due
-registrazioni dello stesso documento, e la check, che si limita a leggere, non può prenderlo.
+registrazioni dello stesso documento, e la check, che si limita a leggere, non può prenderlo. Dopo
+di lui, e prima della prima scrittura, si prendono insieme i lucchetti di tutte le righe
+([fn_prendi_lucchetti_registro](/dbzero/magazzino/funzioni/fn_prendi_lucchetti_registro)).
 
 ⚠️ Per la rettifica questo vuol dire che una riga non postabile (articolo non gestito,
 ubicazione mancante dove il magazzino le usa) viene rifiutata **prima** di toccare il registro,
@@ -113,6 +115,7 @@ rifiuto del conteggio.
   documento con la riga (prima il tipo `RETTIFICA_RIGA`, ritirato), composta da
   `script.fn_sorgente_provenienza`; un tipo mancante o spento è `E_SORG_CONF`, non più
   `E_CONFIG_MANCANTE`.
+* 2026-12-10 — `brief-db-revisione-magazzino`: i lucchetti di tutte le righe prima della prima scrittura.
 
 ---
 

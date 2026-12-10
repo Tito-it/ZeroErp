@@ -1,0 +1,129 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL VALORE DEL MOVIMENTO, SCRITTO: magazzino.movimenti.valore
+#   Brief: brief-db-revisione-magazzino §13.
+#
+#   ── PERCHE' ──────────────────────────────────────────────────────────
+#   Il contributo di un movimento al valore della giacenza si ricalcolava come
+#   quantita' per costo unitario. Il costo e' arrotondato a sei decimali, quindi
+#   uscire con tutta la merce lasciava un residuo: 10 in 3 pezzi, uscita di 3 a
+#   3,333333, e la giacenza zero valeva 0,000001. La colonna porta il valore che il
+#   movimento ha davvero spostato: l'uscita che svuota porta via tutto.
+#   costo_unitario resta il costo a cui il movimento e' stato scritto.
+#
+#   ── LE RIGHE CHE CI SONO ─────────────────────────────────────────────
+#   Prendono round(qta * costo, 6), lo stesso numero di prima. Dove la giacenza
+#   finale e' zero o meno e la somma non e' zero, il residuo va sull'ultimo
+#   movimento della coppia e la copia del valore va a zero: la stessa regola che la
+#   primitiva applica d'ora in poi. I trigger delle due tabelle si spengono e si
+#   riaccendono col modo che avevano: cambia il modello, non il movimento.
+#   Da zero (CI) le tabelle sono vuote e non si tocca niente.
+#   Rollback: forward-only.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/magazzino/20261209-13-alter-magazzino-movimenti-valore-mctit.yaml
+
+  - changeSet:
+      id: 20261209-13-alter-magazzino-movimenti-valore
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Aggiunge magazzino.movimenti.valore, il contributo firmato del movimento al valore della
+        giacenza, col CHECK sui valori finiti. Le righe esistenti prendono quantita' per costo; dove la
+        giacenza finale e' zero o meno il residuo va sull'ultimo movimento.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              SET CONSTRAINTS ALL IMMEDIATE;
+
+              ALTER TABLE magazzino.movimenti
+                  ADD COLUMN valore numeric(18,6);
+
+              DO $do$
+              DECLARE
+                  -- Tipi espliciti: %TYPE[] non e' sintassi valida (pg_class.relname, pg_trigger.tgname, .tgenabled).
+                  v_tabelle text[];
+                  v_nomi    text[];
+                  v_modi    "char"[];
+                  i         integer;
+              BEGIN
+                  IF NOT EXISTS (SELECT 1 FROM magazzino.movimenti) THEN
+                      RETURN;          -- da zero: niente da riempire
+                  END IF;
+
+                  -- L'elenco si legge UNA volta, prima di spegnere: uno spento di proposito
+                  -- resta spento, uno ALWAYS torna ALWAYS.
+                  SELECT array_agg(c.relname::text ORDER BY c.relname, t.tgname),
+                         array_agg(t.tgname::text  ORDER BY c.relname, t.tgname),
+                         array_agg(t.tgenabled     ORDER BY c.relname, t.tgname)
+                    INTO v_tabelle, v_nomi, v_modi
+                    FROM pg_catalog.pg_trigger t
+                    JOIN pg_catalog.pg_class c ON c.oid = t.tgrelid
+                   WHERE t.tgrelid IN ('magazzino.movimenti'::regclass, 'magazzino.valore_giacenza'::regclass)
+                     AND NOT t.tgisinternal
+                     AND t.tgenabled <> 'D';
+
+                  FOR i IN 1 .. COALESCE(cardinality(v_nomi), 0) LOOP
+                      EXECUTE format('ALTER TABLE magazzino.%I DISABLE TRIGGER %I', v_tabelle[i], v_nomi[i]);
+                  END LOOP;
+
+                  UPDATE magazzino.movimenti m
+                     SET valore = round(m.qta * COALESCE(m.costo_unitario, 0), 6);
+
+                  -- Una coppia senza merce non ha valore: il residuo va sull'ultimo movimento.
+                  WITH senza_merce AS (
+                      SELECT m.magazzino_id, m.articolo_id, sum(m.valore) AS residuo, max(m.id) AS ultimo_id
+                        FROM magazzino.movimenti m
+                       GROUP BY m.magazzino_id, m.articolo_id
+                      HAVING sum(m.qta) <= 0 AND sum(m.valore) <> 0
+                  ), corretti AS (
+                      UPDATE magazzino.movimenti m
+                         SET valore = m.valore - s.residuo
+                        FROM senza_merce s
+                       WHERE m.id = s.ultimo_id
+                      RETURNING m.magazzino_id, m.articolo_id
+                  )
+                  UPDATE magazzino.valore_giacenza vg
+                     SET valore = 0
+                    FROM corretti c
+                   WHERE vg.magazzino_id = c.magazzino_id
+                     AND vg.articolo_id  = c.articolo_id;
+
+                  FOR i IN 1 .. COALESCE(cardinality(v_nomi), 0) LOOP
+                      EXECUTE format('ALTER TABLE magazzino.%I ENABLE %s TRIGGER %I',
+                                     v_tabelle[i],
+                                     CASE v_modi[i] WHEN 'A' THEN 'ALWAYS'
+                                                    WHEN 'R' THEN 'REPLICA'
+                                                    ELSE '' END,
+                                     v_nomi[i]);
+                  END LOOP;
+              END;
+              $do$;
+
+              ALTER TABLE magazzino.movimenti
+                  ALTER COLUMN valore SET NOT NULL,
+                  ADD CONSTRAINT chk_movimenti_valore_finito
+                      CHECK (valore > '-Infinity'::numeric AND valore < 'Infinity'::numeric);
+
+              COMMENT ON COLUMN magazzino.movimenti.valore IS
+                  'Il contributo FIRMATO del movimento al valore della giacenza dell''articolo nel magazzino: valore_giacenza e'' la somma di questa colonna. Lo scrive la primitiva. Di norma e'' quantita'' per costo unitario; l''uscita che lascia la giacenza a zero o sotto porta via tutto il valore rimasto, l''entrata che risale da una giacenza negativa vale le sole unita'' rimaste in casa, lo storno e l''arrivo di un trasferimento copiano il valore del movimento da cui nascono. Non si ricalcola da costo_unitario.';
+
+              COMMENT ON COLUMN magazzino.movimenti.costo_unitario IS
+                  'Il costo unitario a cui il movimento e'' stato scritto. In ENTRATA da documento e'' un dato (il prezzo d''acquisto, il costo di produzione, il valore dell''inventario); in USCITA e'' la media ponderata dell''articolo nel magazzino in quel momento; nell''arrivo di un trasferimento e'' quello dell''uscita gemella; in uno storno quello dell''originale. NULL: merce senza costo. Il contributo al valore della giacenza sta in valore, non in quantita'' per costo.';
+
+              COMMENT ON TABLE magazzino.valore_giacenza IS
+                  'Il VALORE della giacenza di un articolo in un magazzino: una riga per (articolo, magazzino). E'' una copia ricostruibile dal registro: la somma di magazzino.movimenti.valore. La tiene aggiornata la primitiva magazzino.fn_scrivi_movimento, e la ricostruisce magazzino.fn_ricalcola_valore_giacenza. La QUANTITA'' non sta qui: vive solo nel registro (vw_giacenza); il costo medio e'' valore / quantita'', in vw_costo_medio. Una coppia senza merce vale zero. Nessuna nota: una copia non ha un autore. Perimetro: l''emittente del magazzino.';
+
+              COMMENT ON COLUMN magazzino.valore_giacenza.valore IS
+                  'Il valore totale corrente della giacenza, in valuta base: la somma di magazzino.movimenti.valore per questo articolo in questo magazzino. Costo medio = valore / vw_giacenza.qta.';

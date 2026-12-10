@@ -46,6 +46,20 @@ BEGIN
             'p_sorgente_id / p_sorgente_uid (esattamente una: il documento da stornare)');
     END IF;
 
+    -- I lucchetti di tutti i movimenti del documento, prima del primo storno.
+    -- L'elenco da stornare si rilegge DOPO averli presi: chi stornava lo
+    -- stesso documento ha finito, e i suoi non ci sono piu'.
+    PERFORM magazzino.fn_prendi_lucchetti_registro(
+                array_agg(m.magazzino_id ORDER BY m.id),
+                array_agg(m.articolo_id  ORDER BY m.id),
+                array_agg(m.asset_id     ORDER BY m.id))
+       FROM magazzino.movimenti m
+      WHERE m.sorgente_tipo_id = p_sorgente_tipo_id
+         AND m.sorgente_id  IS NOT DISTINCT FROM p_sorgente_id
+         AND m.sorgente_uid IS NOT DISTINCT FROM p_sorgente_uid
+         AND (p_sorgente_righe IS NULL OR m.sorgente_riga = ANY (p_sorgente_righe))
+         AND m.storno_di_movimento_id IS NULL;
+
     FOR v_orig IN
         SELECT m.*
           FROM magazzino.movimenti m
@@ -73,6 +87,8 @@ BEGIN
             p_ubicazione_id          => v_orig.ubicazione_id,
             p_data_mov               => now(),
             p_storno_di_movimento_id => v_orig.id);
+        -- I blocchi che questa uscita aveva consumato tornano aperti.
+        PERFORM magazzino.fn_riapri_blocchi_consumati(v_orig.id);
         storno_di_movimento_id := v_orig.id;
         qta                    := -v_orig.qta;
         RETURN NEXT;
@@ -82,7 +98,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION magazzino.fn_storna_movimenti_sorgente(p_sorgente_tipo_id bigint, p_sorgente_righe bigint[], p_sorgente_id bigint, p_sorgente_uid uuid)
-IS 'La utility di storno (M-8), per DOCUMENTO: per ogni movimento del documento (p_sorgente_tipo_id + la sua chiave, p_sorgente_id o p_sorgente_uid, una sola e obbligatoria) che non e'' uno storno e non e'' gia'' stornato, dal piu'' recente, scrive lo SPECCHIO attraverso il ramo storno di magazzino.fn_scrivi_movimento: stessa provenienza intera (tipo, documento, riga, dettaglio), articolo, magazzino e posizione (lotto, seriale, ubicazione), quantita'' opposta, causale STORNO_POS (se l''originale era un''uscita) o STORNO_NEG, costo dell''originale (lo mette la primitiva). p_sorgente_righe restringe alle righe del documento indicate (sorgente_riga); NULL = tutto il documento, vuoto = niente. Lo specchio lo compone il programma leggendo l''originale: non puo'' divergere. Lo storno doppio lo rifiuta la primitiva (uq_mag_movimenti_storno_di). Ritorna (movimento_id, storno_di_movimento_id, qta) per storno. Generica: non nomina le tabelle dei documenti. SECURITY DEFINER, RISERVATA: la chiamano i verbi (vendite.fn_cambia_stato_ddt all''annullo di una bolla emessa, vendite.fn_annulla_reso all''annullo di un reso confermato). Brief: brief-db-magazzino-lotto-3-scarico-da-ddt (P-8); brief-db-sorgente-documento-e-riga lotto M (per documento).';
+IS 'Storna i movimenti di un DOCUMENTO: per ogni movimento del documento (p_sorgente_tipo_id e la sua chiave, p_sorgente_id o p_sorgente_uid, una sola e obbligatoria) che non e'' uno storno e non e'' gia'' stornato, dal piu'' recente, scrive lo SPECCHIO con magazzino.fn_scrivi_movimento: stessa provenienza, stesso articolo, magazzino e posizione, quantita'' opposta, causale STORNO_POS (se l''originale era un''uscita) o STORNO_NEG, costo e valore dell''originale. Se l''originale e'' un''uscita che aveva consumato dei blocchi, li riapre (magazzino.fn_riapri_blocchi_consumati). Prima del primo storno prende i lucchetti di tutte le righe. Un documento senza movimenti non scrive niente, e non e'' un errore. p_sorgente_righe restringe alle righe del documento indicate; NULL: tutto il documento, vuoto: niente. Ritorna (movimento_id, storno_di_movimento_id, qta) per storno. Non nomina le tabelle dei documenti. SECURITY DEFINER, RISERVATA: la chiamano i verbi che annullano un documento.';
 ```
 
 </div>

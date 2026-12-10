@@ -57,6 +57,17 @@ BEGIN
             NULL::uuid, p_trasferimento_id::text);
     END IF;
 
+    -- I lucchetti di tutte le righe, in partenza E in arrivo, prima della prima
+    -- scrittura: due trasferimenti incrociati fra gli stessi magazzini si
+    -- aspettano, non si bloccano a vicenda.
+    PERFORM magazzino.fn_prendi_lucchetti_registro(
+                array_agg(z.magazzino_id ORDER BY r.id, z.magazzino_id),
+                array_agg(r.articolo_id  ORDER BY r.id, z.magazzino_id),
+                array_agg(r.asset_id     ORDER BY r.id, z.magazzino_id))
+       FROM magazzino.trasferimenti_righe r
+      CROSS JOIN (VALUES (v_t.magazzino_id_from), (v_t.magazzino_id_to)) AS z(magazzino_id)
+      WHERE r.trasferimento_id = p_trasferimento_id;
+
     -- Si puo' registrare? La check condivisa con la capability.
     v_motivi := script.fn_check_documento_interno_registrabile('TRASFERIMENTO', p_trasferimento_id);
     PERFORM script.fn_raise_primo_motivo_se_presente(

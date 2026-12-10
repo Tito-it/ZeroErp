@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_disponibilita_uscita`
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -28,16 +28,17 @@
 ### 🎯 Scopo Principale
 
 **Quanto può uscire.** Dati magazzino, articolo, una quantità positiva e — se ci sono — lotto,
-seriale e la provenienza di chi chiede, risponde un elenco **ordinato** di motivi per cui l'uscita
+seriale, ubicazione, la provenienza di chi chiede e il beneficiario dell'uscita, risponde un elenco **ordinato** di motivi per cui l'uscita
 non è ammessa: vuoto se è ammessa.
 
 Non scrive e non solleva, salvo la guardia sui parametri: è una funzione *pura*, come tutte le
 `fn_check_*`.
 
 ⭐ **La chiamano in due, e il numero è uno.** La primitiva
-[fn_scrivi_movimento](/dbzero/magazzino/funzioni/fn_scrivi_movimento) la chiama dentro il lock per
-rifiutare col primo motivo; l'interfaccia la chiama come operatore per spegnere un pulsante e dire
-perché. Non possono divergere, perché la regola è scritta in un posto solo.
+[fn_scrivi_movimento](/dbzero/magazzino/funzioni/fn_scrivi_movimento) la chiama dentro i lucchetti per
+rifiutare col primo motivo; la check della bolla
+([fn_check_ddt_merce](/dbzero/script/funzioni/fn_check_ddt_merce)) la chiama per spegnere «Emetti» e
+dire perché. Non possono divergere, perché la regola è scritta in un posto solo.
 
 ---
 
@@ -45,11 +46,12 @@ perché. Non possono divergere, perché la regola è scritta in un posto solo.
 
 | # | Codice | `reason` | Quando |
 | --- | --- | --- | --- |
-| 1 | `E_MAG_GIACENZA_INSUFFICIENTE` | `GIACENZA_INSUFFICIENTE` | il **fisico** alla grana più fine dichiarata è minore della richiesta: se c'è un seriale, la sua posizione in questo magazzino; se c'è un lotto, la somma di quel lotto; altrimenti la giacenza dell'articolo. Un'uscita di 5 pezzi dal lotto L non passa perché l'articolo ne ha 20 se il lotto L ne ha 3. L'ubicazione non entra: la funzione non la riceve |
+| 1 | `E_MAG_GIACENZA_INSUFFICIENTE` | `GIACENZA_INSUFFICIENTE` | il **fisico** nella posizione dichiarata è minore della richiesta. La posizione è fatta di tutte le dimensioni passate **insieme** (seriale, lotto, ubicazione); senza nessuna è la giacenza dell'articolo. Un'uscita di 5 pezzi dal lotto L non passa perché l'articolo ne ha 20 se il lotto L ne ha 3, né perché il lotto L ne ha 20 su un altro scaffale |
 | 2 | `E_MAG_MERCE_BLOCCATA` | `MERCE_BLOCCATA_PER_ALTRI` | i **blocchi** stanno alla grana dell'articolo: giacenza dell'articolo + somma (firmata, quindi negativa) dei blocchi aperti in uscita **altrui** è minore della richiesta |
 
 Nella frase per l'operatore entrano i codici di articolo e magazzino e i numeri senza zeri inutili
-(«disponibili 11, richiesti 12»); le chiavi i18n del tooltip sono
+(«disponibili 11, richiesti 12»), e se manca in una posizione la frase dice quale; `dettaglio.grana`
+nomina la dimensione più fine (`ASSET`, `LOTTO`, `UBICAZIONE`, `ARTICOLO`). Le chiavi i18n del tooltip sono
 `magazzino.disponibilita.blocco.giacenza_insufficiente` e `…merce_bloccata`.
 
 ⚠️ **Un blocco è un'uscita attesa.** Un atteso in *entrata* (merce in arrivo) non entra nel conto:
@@ -57,29 +59,32 @@ farebbe uscire merce promessa da un arrivo non ancora avvenuto.
 
 ---
 
-### «Altrui» si decide sulla provenienza, non sul soggetto
+### «Altrui» si decide sulla provenienza o sul beneficiario
 
-Un'attesa è **propria** di chi chiede, e non lo blocca, quando ha lo stesso tipo e lo stesso
+Un'attesa **con documento** è **propria** di chi chiede, e non lo blocca, quando ha lo stesso tipo e lo stesso
 documento e ogni livello che l'attesa valorizza (riga, dettaglio) coincide con quello di chi
 chiede: il confronto è per **prefisso**, così un'attesa del documento intero è propria di ogni sua
 riga, e un'attesa di una riga non lo è di un'altra.
 
-Ne seguono due fatti:
+Se l'attesa nomina una riga e chi chiede non la dice, l'attesa resta altrui.
 
-* un **blocco manuale** non ha provenienza, quindi è **sempre altrui**, per qualunque uscita;
-* chi chiede **senza provenienza** vede tutti i blocchi come altrui.
+Un **blocco manuale** non ha provenienza, e decide il suo soggetto: è proprio quando è intestato al
+**beneficiario** dell'uscita, lo stesso soggetto nello stesso ruolo. Un blocco con la sola nota non è
+di nessuno, e conta per tutti. Chi chiede **senza** provenienza né beneficiario vede tutti i blocchi
+come altrui.
 
-Il soggetto del blocco non entra nel confronto, e lotto, seriale e ubicazione del blocco nemmeno: i
-blocchi si sommano per magazzino e articolo.
+I blocchi si sommano per magazzino e articolo: chi chiede per più posizioni dello stesso articolo li
+chiede una volta, sul totale. È ciò che fa la check della bolla, che guarda prima ogni posizione sul
+solo fisico e poi ogni articolo intero con i blocchi.
 
 ---
 
 ### Chi è esonerato lo dice il chiamante
 
 La funzione **non legge la causale** — così l'interfaccia può chiederle la disponibilità senza
-averne una in mano. È la primitiva a passarle `p_ignora_blocchi` uguale a `causali.is_rettifica`:
-una rettifica registra un **fatto** sulla merce, un blocco è una **promessa**, e il fatto vince (il
-fisico resta). Con `consente_stock_negativo` la primitiva non la chiama affatto.
+averne una in mano. È la primitiva a passarle `p_ignora_blocchi` per una rettifica
+(`causali.is_rettifica`) e per uno **storno**: registrano un **fatto** sulla merce, un blocco è una
+**promessa**, e il fatto vince (il fisico resta). Con `consente_stock_negativo` la primitiva non la chiama affatto.
 
 ---
 
@@ -88,24 +93,6 @@ fisico resta). Con `consente_stock_negativo` la primitiva non la chiama affatto.
 È `SECURITY INVOKER`: chiamata dall'operatore legge il magazzino *se lo vede* (altrimenti zero — e
 un magazzino che non vede è un magazzino su cui non scriverà); chiamata dalla primitiva legge tutto
 il magazzino, che è di un emittente solo.
-
----
-
-### ⚠️ Che cosa oggi non copre
-
-* **L'ubicazione.** Il fisico si misura sull'articolo, sul lotto o sul seriale, mai
-  sull'ubicazione: in un magazzino con le ubicazioni un'uscita da uno scaffale vuoto passa se la
-  merce c'è altrove, e la giacenza per ubicazione va sotto zero. La correzione prevista: la
-  funzione riceve l'ubicazione e la primitiva gliela passa.
-* **Il beneficiario del blocco.** Il soggetto del blocco non entra nel confronto: il blocco «per
-  Rossi» ferma anche la bolla per Rossi. È deciso che il blocco non fermi l'uscita verso il suo
-  soggetto, e che quell'uscita lo consumi.
-* **La grana del blocco.** I blocchi si sommano per articolo anche quando nominano un lotto, un
-  seriale o un'ubicazione: un blocco sul seriale S non impedisce che S esca. È deciso che il blocco
-  valga solo per articolo: il verbo di apertura rifiuterà lotto, seriale e ubicazione.
-* **Lo storno di un'entrata.** La primitiva passa l'esonero dai blocchi solo per le rettifiche: lo
-  storno di un'entrata conta i blocchi di altri, e un blocco può impedire di annullare un fatto. La
-  correzione prevista: nel ramo dello storno la primitiva chiede di ignorare i blocchi.
 
 ---
 
@@ -123,6 +110,10 @@ il magazzino, che è di un emittente solo.
 
 * `db/pgtap/magazzino/test-fn-scrivi-movimento-disponibilita-v1.sql` — i due motivi dalla primitiva,
   compreso il test che la chiama da sola e confronta i suoi valori con la frase della madre;
+* `db/pgtap/magazzino/test-blocco-beneficiario-v1.sql` — il blocco del beneficiario, di un altro, dello
+  stesso soggetto in un altro ruolo, con la sola nota; due lotti contro un blocco;
+* `db/pgtap/magazzino/test-registro-lucchetti-e-valore-v1.sql` — lo scaffale vuoto, lotto e scaffale
+  insieme, l'attesa di una riga chiesta con e senza la riga;
 * `db/pgtap/magazzino/test-sorgente-registro-v1.sql` — le attese proprie e altrui per documento,
   riga e dettaglio.
 
@@ -134,6 +125,8 @@ il magazzino, che è di un emittente solo.
 * 2026-11-08 — la provenienza di chi chiede prende i livelli del modello (tipo, documento, riga,
   dettaglio) e il confronto per prefisso (`brief-db-sorgente-documento-e-riga`).
 * 2026-12-06 — la pagina passa alla cornice delle pagine `manual/`.
+* 2026-12-10 — `brief-db-revisione-magazzino`: entrano l'ubicazione e il beneficiario; il fisico si conta su
+  tutte le dimensioni insieme.
 
 ---
 

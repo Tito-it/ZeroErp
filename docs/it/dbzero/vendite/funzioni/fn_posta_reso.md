@@ -61,6 +61,19 @@ BEGIN
             NULL::uuid, VARIADIC ARRAY['sorgente DDT_VENDITA (config.sorgenti)']);
     END IF;
 
+    -- I lucchetti di tutte le righe, prima della prima scrittura.
+    PERFORM magazzino.fn_prendi_lucchetti_registro(
+                array_agg(v_reso.magazzino_id ORDER BY x.id),
+                array_agg(COALESCE(drc.componente_id, dr.articolo_id) ORDER BY x.id),
+                array_agg(p.asset_id ORDER BY x.id))
+       FROM vendite.resi_righe_rientri x
+       JOIN vendite.resi_righe rr          ON rr.id = x.resi_riga_id
+       JOIN vendite.ddt_righe_prelievi p   ON p.id = x.ddt_riga_prelievo_id
+       JOIN vendite.ddt_righe dr           ON dr.id = p.ddt_riga_id
+       LEFT JOIN vendite.ddt_righe_componenti drc ON drc.id = p.ddt_riga_componente_id
+      WHERE rr.reso_id = p_reso_id
+        AND rr.attivo;
+
     FOR v_rientro IN
         SELECT x.id, rr.id AS resi_riga_id, x.qta AS x_qta, x.ubicazione_id,
                p.id AS prelievo_id, dr.id AS ddt_riga_id, dr.ddt_id,

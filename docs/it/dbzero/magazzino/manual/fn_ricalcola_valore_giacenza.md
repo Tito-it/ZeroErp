@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `magazzino.fn_ricalcola_valore_giacenza`
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -16,6 +16,7 @@
 > Approfondimento funzioni:
 >
 > * [magazzino.fn_scrivi_movimento](/dbzero/magazzino/funzioni/fn_scrivi_movimento) — la primitiva, che scrive la copia movimento per movimento
+> * [magazzino.fn_prendi_lucchetti_registro](/dbzero/magazzino/funzioni/fn_prendi_lucchetti_registro) — i lucchetti che prende
 
 ---
 
@@ -28,10 +29,9 @@ per un solo articolo. Ritorna, coppia per coppia, il valore prima e dopo.
 
 ### Una ri-somma, mai una ri-esecuzione
 
-I costi scritti sui movimenti sono fatti: la funzione non li ricalcola, li somma. Per ogni
-movimento il contributo è quantità per costo arrotondato a sei decimali — lo stesso
-arrotondamento della primitiva — e un costo mancante vale zero. Così copia e ri-somma
-coincidono per costruzione.
+Il `valore` scritto su ogni movimento è un fatto: la funzione non lo ricalcola dal costo, lo somma.
+La primitiva aggiunge alla copia gli stessi numeri, quindi copia e ri-somma coincidono per
+costruzione.
 
 Le copie del magazzino senza movimenti si cancellano: la primitiva scrive sempre il movimento
 prima della copia, quindi una copia senza registro può venire solo da fuori porta. Nel valore
@@ -68,12 +68,13 @@ capire chi ha scritto è l'altra metà del lavoro.
 
 ---
 
-### ⚠️ Che cosa oggi non copre
+### Nessuno scrive mentre si somma
 
-* **Nessun lucchetto.** Il ricalcolo non prende il lucchetto che la primitiva prende in uscita, né
-  altri: una scrittura che arriva mentre riscrive la copia può perdere il proprio incremento, e lo
-  strumento di riparazione crea la divergenza che ripara. La correzione prevista: lo stesso
-  lucchetto della primitiva, per magazzino e articolo.
+Prima di leggere il registro il ricalcolo prende gli stessi lucchetti della primitiva
+([fn_prendi_lucchetti_registro](/dbzero/magazzino/funzioni/fn_prendi_lucchetti_registro)): con un
+articolo, quello della sua coppia; con il magazzino intero, quello del magazzino **in esclusiva**,
+che ferma anche gli articoli che non hanno ancora una riga. Un movimento in corso si aspetta, e uno
+che arriva dopo aspetta il ricalcolo: nessun incremento va perso.
 
 ---
 
@@ -85,14 +86,17 @@ capire chi ha scritto è l'altra metà del lavoro.
 
 ### Test
 
-`db/pgtap/magazzino/test-fn-scrivi-movimento-valore-v1.sql` (test 8-9) e
-`db/pgtap/magazzino/test-valore-giacenza-divergenza-owner-v1.sql`.
+`db/pgtap/magazzino/test-fn-scrivi-movimento-valore-v1.sql` (test 8-9),
+`db/pgtap/magazzino/test-valore-giacenza-divergenza-owner-v1.sql` e
+`db/pgtap/magazzino/test-registro-lucchetti-e-valore-v1.sql` (il lucchetto del magazzino in
+esclusiva).
 
 ---
 
 ### Note di migrazione
 
 * 2026-09-18 — nasce con `brief-db-magazzino-lotto-2-motore` (§4.4, M-4).
+* 2026-12-10 — `brief-db-revisione-magazzino`: somma il valore scritto sui movimenti, sotto lucchetto.
 
 ---
 

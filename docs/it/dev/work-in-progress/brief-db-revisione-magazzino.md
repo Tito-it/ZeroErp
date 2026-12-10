@@ -1,14 +1,16 @@
 # Brief DB — Revisione dello schema `magazzino`: la documentazione, le segnalazioni di codice, i metadati
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-06
+## ⏭️ Chi riparte — aggiornato al 2026-12-10
 
-**Riparte: sessione DB**, col giro 1+2 (il registro e il blocco, §9, §12.4), **solo al via di Tid** e col
-range dei changeSet da Tid. Le decisioni Q10 … Q14 dell'analisi critica (§12) sono prese da Tid il 2026-12-06,
+**Riparte: Tid**, col via e il range del **giro 3** (l'inventario, Q4, §9). Il giro 1+2 è chiuso: i ventidue changeSet
+`20261209-13 … -34` sono applicati su dbdev e sullo scratch dal 2026-12-10, la doc è rigenerata, la concorrenza con
+due sessioni è provata, le pagine `manual/` e la nota di dominio sono aggiornate (§13.9 … §13.11). Il team BE/FE ha
+la richiesta del §13.8. Le decisioni Q10 … Q14 dell'analisi critica (§12) sono prese da Tid il 2026-12-06,
 come raccomandato; indicazione di Tid: nello sviluppo si sceglie la soluzione migliore, senza riguardo per i
 dati (nessuna produzione).
 Tid ha deciso il 2026-12-06 Q1 … Q9 e l'ordine dei giri del §9; l'analisi critica (2026-12-06) ne
 riapre due, Q3 e Q9 (§12). Il giro 0 (la documentazione) è fatto, la doc rigenerata da Tid e committato il
-2026-12-06 (§9.1). Nessun changeSet è stato scritto.
+2026-12-06 (§9.1).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -18,15 +20,21 @@ riapre due, Q3 e Q9 (§12). Il giro 0 (la documentazione) è fatto, la doc rigen
 | 4 | ✅ Tid | Rigenerazione della doc auto-generata dopo il giro 0 (2026-12-06) | — | 3 |
 | 4-bis | ✅ sessione DB | Analisi critica prima del giro 1 (2026-12-06) | §12 | 4 |
 | 4-ter | ✅ Tid | Le decisioni Q10 … Q14 (2026-12-06, come raccomandato) | §12 | 4-bis |
-| 5 | **sessione DB** ⏭️ | I giri di codice, nell'ordine deciso (1 e 2 fusi, Q12); per ognuno il via e il range da Tid | §9, §12 | 4-ter, via di Tid |
+| 4-quater | ✅ sessione DB | Il disegno del giro 1+2 (2026-12-10) | §13 | 4-ter |
+| 4-quinquies | ✅ Tid | Q15 (a) e il range `20261209-13 … -42` (2026-12-10) | §13.7 | 4-quater |
+| 4-sexies | ✅ sessione DB | Giro 1+2: changeSet, CSV, postura, pgTAP scritti e provati (2026-12-10) | §13.9 | 4-quinquies |
+| 4-septies | ✅ sessione DB | `/verifica-db` sul giro 1+2 (2026-12-10) | §13.10 | 4-sexies |
+| 4-octies | ✅ Tid | Giro 1+2 applicato su dbdev e scratch, doc rigenerata, test verdi (2026-12-10) | §13.9 | 4-septies |
+| 4-novies | ✅ Tid, sessione DB | Q16 (a) decisa; `-34` e i suoi test scritti e provati (2026-12-10) | §13.10 | 4-octies |
+| 4-decies | ✅ Tid | `-34` applicato su scratch e dbdev, doc rigenerata (2026-12-10) | §13.10 | 4-novies |
+| 4-undecies | ✅ sessione DB | La chiusura del giro 1+2: concorrenza, pagine `manual/`, nota di dominio (2026-12-10) | §13.11 | 4-octies |
+| 5 | **Tid** ⏭️, sessione DB | I giri 3, 4 e 5; per ognuno il via e il range da Tid | §9, §12 | 4-decies |
 | 6 | sessione DB | Il giro dei metadati (COMMENT) | §7, §9 | 5 |
 | 7 | sessione DB | La guida del magazzino (decisione di Tid, 2026-12-05) | §5.1 | 5, 6 |
 | 8 | team BE/FE | Le ricadute dei giri di codice | §10 | 5 |
 
-**Decisioni aperte di Tid:** nessuna. Il giro 1+2 aspetta il via e il range.
-**Da committare:** questo brief (l'analisi critica e le decisioni Q10 … Q14, §12; il riscontro con le
-decisioni del 2026-09-02, §12.4) e
-[analisi-db-magazzino-carico-e-scarico](analisi-db-magazzino-carico-e-scarico.md), riallineata il 2026-12-06.
+**Decisioni aperte di Tid:** nessuna.
+**Da committare:** niente; il giro 1+2 è committato il 2026-12-10.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-05. **A chi:** Tid e team DB.
 > **Origine:** richiesta di Tid, 2026-12-05: una revisione dello schema `magazzino` sullo stile di
@@ -76,6 +84,16 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettagli
   * [x] Q10, Q11 (Tid, 2026-12-06: come raccomandato)
   * [x] Q12 … Q14 (Tid, 2026-12-06: come raccomandato; su Q12 anche le tre risposte sul blocco, §12.4)
 * **Fase 4 — I giri di codice** (§6, §9): uno per tema, nell'ordine deciso
+  * [x] Giro 1+2: il disegno (§13) (2026-12-10)
+  * [x] Giro 1+2: Q15 (a) e il range (Tid, 2026-12-10)
+  * [x] Giro 1+2: changeSet, CSV, pgTAP, postura nelle tre sedi (2026-12-10)
+  * [x] Giro 1+2: apply su dbdev (Tid, 2026-12-10)
+  * [x] Giro 1+2: apply sullo scratch, doc rigenerata, test verdi (Tid, 2026-12-10)
+  * [x] Giro 1+2: `-28` riallineato su dbdev (Tid, 2026-12-10)
+  * [x] Giro 1+2: Q16 (a), `-34` scritto e provato sullo scratch (2026-12-10)
+  * [x] Giro 1+2: `-34` applicato, doc rigenerata (Tid, 2026-12-10)
+  * [x] Giro 1+2: la concorrenza con due sessioni, le pagine `manual/` e la nota di dominio (2026-12-10, §13.11)
+  * [x] Giro 1+2: `/verifica-db` in una sessione nuova (2026-12-10, §13.10)
 * **Fase 5 — Il giro dei metadati** (§7)
 * **Fase 6 — La guida del magazzino** (§5.1)
 * **Fase 7 — Le ricadute BE/FE** (§10)
@@ -524,6 +542,8 @@ fatto che oggi le due entrate non capitano, non sul modello (un seriale in due m
 
 ### 12.3 Il disegno del giro 1 — punti che non chiedono una decisione
 
+⚠️ G1-a, G1-c e G1-d sono corretti dal §13.1 (2026-12-10).
+
 | # | Che cosa |
 | --- | --- |
 | G1-a | **Il lucchetto su ogni scrittura.** S-B7 (il ricalcolo) e Q10 (l'entrata che porta a zero da negativo legge la quantità) chiedono tutti e due che anche le **entrate** prendano il lucchetto (magazzino, articolo). Oggi lo prendono solo le uscite, e due trasferimenti incrociati non si incastrano; con il lucchetto in entrata, A→B e B→A dello stesso articolo vanno in **deadlock**. I posting (`fn_posta_*`, `vendite.fn_posta_ddt`, lo storno) prendono prima tutti i lucchetti delle coppie che toccano, **in ordine** (magazzino, articolo), con un building block di `magazzino`; i lucchetti advisory di transazione sono rientranti, e quello della porta diventa un no-op. pgTAP: due trasferimenti incrociati non si bloccano (o, se non si prova la concorrenza in pgTAP, l'ordine si asserisce sul corpo). ⚠️ *2026-12-06*: è la **revoca parziale** di M-2 («solo in uscita», 2026-09-02); vedi §12.4, «Le decisioni del 2026-09-02» |
@@ -569,3 +589,218 @@ Prima dei changeSet del giro 1+2 si scrive qui il disegno: firma della check e d
 ricalcolo, il building block dei lucchetti in ordine (G1-a), il verbo che consuma il blocco, i codici errore,
 i pgTAP per caso costruito, la richiesta al BE/FE (percorso intero: i chiamanti della check, i lettori di
 `costo_unitario`, la bolla verso il beneficiario del blocco).
+
+## 13. Il disegno del giro 1+2 — 2026-12-10
+
+Scritto sui corpi letti dal catalogo di dbdev il 2026-12-10 (nessun changeSet sul registro dopo il §12). Guide:
+`gestione-ddt` **coerente**; `_dominio-magazzino` **coerente** (si aggiorna all'apply, §11).
+
+### 13.1 Che cosa il disegno corregge del §12
+
+| # | Il §12 diceva | Che cosa si fa, e perché |
+| --- | --- | --- |
+| D-1 | G1-d: `REVOKE` da `PUBLIC` sulla check | **Non si fa.** La check è INVOKER, e `linee-guida-sql` §11.8 (Tid, 2026-11-29) dice che le INVOKER restano di `PUBLIC`: si chiudono le DEFINER. Cade anche dalla riga del giro 5 in §9.1 |
+| D-2 | G1-a: i lucchetti in ordine di (magazzino, articolo) | L'ordine è quello della **chiave del lucchetto** (l'hash), senza doppioni: due coppie diverse possono avere la stessa chiave, e l'ordine sulle coppie non è più l'ordine dei lucchetti. Nell'ordine entrano anche i **seriali** di Q14: due documenti con gli stessi due seriali in ordine opposto si bloccherebbero a vicenda |
+| D-3 | G1-c: si storna all'annullo «di una bolla che muove merce» | Si storna **sempre** all'annullo, senza `fn_ddt_muove_merce`: quella risposta si calcola sulla configurazione di oggi (causale di trasporto, articolo gestito), che può essere cambiata dopo l'emissione. Decide il registro. `vendite.fn_annulla_reso` prende la stessa forma, ma lì non cura un caso: «il reso muove merce» si legge dai prelievi della bolla, congelati, e non dalla configurazione |
+| D-4 | §12.4: «l'esclusione per sorgente cade» | Cade per i **blocchi manuali**, dove non si applicava. Per un'attesa **con** documento, che la tabella ammette, resta: senza, il documento inciamperebbe nella propria attesa |
+| D-5 | Q10: il movimento che attraversa lo zero azzera il valore | Vale in discesa. In **salita** (da −3, entrata di 5) sono in casa 2 unità, non 5: il valore è quello delle 2, altrimenti la media risulta gonfiata |
+
+**Un difetto nuovo, S-B12.** `script.fn_check_ddt_merce` (passo 5) chiede la disponibilità una volta per (articolo,
+lotto, seriale), ma i blocchi si contano per articolo. Giacenza 10, blocco altrui 3, bolla con due lotti da 5: ogni
+gruppo passa (7 ≥ 5), il pulsante è acceso, e l'emissione si ferma sul secondo lotto. Con l'ubicazione nella grana
+il caso si allarga. Provato col caso costruito (2026-12-10). **Correzione**: due passate, il totale per
+articolo con i blocchi, e ogni posizione sul solo fisico (`p_ignora_blocchi`). Le posizioni si guardano per prime:
+la frase nomina il lotto o lo scaffale che manca.
+
+**S-B13, per il giro 5.** Spostare merce fra due scaffali dello stesso magazzino è un'uscita e un'entrata, e
+l'uscita si ferma sui blocchi: ma la merce non lascia il magazzino, e un blocco è sull'articolo nel magazzino.
+Letto sul corpo, non corretto qui: il perimetro è quello dei documenti interni.
+
+### 13.2 La struttura
+
+* **`magazzino.movimenti.valore`** `numeric(18,6) NOT NULL`, col CHECK «finito»: il contributo firmato del movimento
+  al valore della coppia. `costo_unitario` resta il costo a cui il movimento è stato scritto. Le righe esistenti
+  prendono `round(qta * costo_unitario, 6)`; dove la giacenza finale è ≤ 0 il residuo va sull'ultimo movimento.
+* **`magazzino.movimenti_attesi`**: `consumato_da_movimento_id` (FK al movimento che ha consumato il blocco) e
+  `consumo_qta`, valorizzate insieme e solo su una riga `CHIUSA`. Un CHECK dice che un blocco manuale non porta
+  lotto, seriale né ubicazione (Q2 (c)).
+
+### 13.3 Le funzioni
+
+| Funzione | Che cosa cambia |
+| --- | --- |
+| `magazzino.fn_prendi_lucchetti_registro` (nuova, riservata) | Riceve magazzini, articoli, seriali. Prende nell'ordine: il magazzino **condiviso**, le coppie, i seriali. Il ricalcolo di un magazzino intero lo prende **esclusivo**: un lucchetto solo invece di uno per articolo, ed è lo stesso che serve all'inventario (Q4, giro 3) |
+| `script.fn_check_disponibilita_uscita` | In coda `p_ubicazione_id` e `p_beneficiario_soggetto_ruolo_id`. Il fisico si conta su tutte le dimensioni passate insieme (seriale, lotto, ubicazione); la frase nomina la posizione. Un blocco manuale del beneficiario non è altrui; uno con la sola nota ferma tutti |
+| `magazzino.fn_scrivi_movimento` | In coda il beneficiario. Lucchetti su ogni scrittura, prima dello storno e del seriale (G1-a, Q14); causale di storno senza originale rifiutata (G1-f); lo storno ignora i blocchi, non il fisico (G1-e); gemella per intera provenienza, una sola (G1-b); scrive `valore` (§13.4) |
+| `magazzino.fn_ricalcola_valore_giacenza` | Somma `valore`, sotto il lucchetto |
+| `magazzino.fn_apri_blocco` | Rifiuta lotto, seriale e ubicazione (`E_MAG_BLOCCO_SOLO_ARTICOLO`, nuovo). Dell'articolo chiede solo che sia gestito a magazzino. La firma resta: i tre parametri si tolgono quando il BE non li passa più (§5f) |
+| `magazzino.fn_consuma_blocchi` (nuova, riservata) | Dal movimento d'uscita e dal beneficiario: chiude i suoi blocchi dal più vecchio, e apre il residuo con stesso beneficiario e stessa nota |
+| `vendite.fn_ddt_beneficiario` (nuova) | Il destinatario della bolla; `NULL` per la bolla di trasferimento, che sposta la merce e non la consegna. La leggono la check della bolla e il posting |
+| `vendite.fn_posta_ddt` | Lucchetti, beneficiario, e il consumo dopo ogni uscita |
+| `fn_posta_reso`, `fn_posta_inventario`, `fn_posta_rettifica`, `fn_posta_trasferimento`, `fn_storna_movimenti_sorgente` | I lucchetti di tutte le righe prima della prima scrittura |
+| `vendite.fn_cambia_stato_ddt`, `vendite.fn_annulla_reso` | Lo storno sempre, all'annullo (D-3) |
+| `script.fn_check_ddt_merce` | Le due passate (S-B12), l'ubicazione, il beneficiario |
+| `dbops.vw_magazzino_valore_giacenza_divergente` | Somma `valore`; segnala anche una coppia a giacenza ≤ 0 con valore diverso da zero |
+
+Le funzioni riservate nuove vanno nelle **tre sedi** della postura (§11.8). `fn_scrivi_movimento` rinasce con
+`DROP` + `CREATE`, quindi perde la revoca: la rimette lo stesso changeSet, e un forward in `90_end` non serve.
+
+### 13.4 La regola del valore
+
+Sotto il lucchetto, con giacenza prima `Q0`, dopo `Q1`, valore prima `V0`. Il **valore pieno** `F` è l'opposto del
+valore dell'originale per lo storno, l'opposto di quello dell'uscita per l'arrivo gemello, altrimenti
+`round(qta * costo, 6)` (costo assente: zero).
+
+| Caso | `valore` del movimento |
+| --- | --- |
+| `Q1 ≤ 0` | `−V0`: la coppia va a zero |
+| `Q0 < 0` e `Q1 > 0` | `round(costo * Q1, 6)`: solo le unità rimaste in casa. Dal costo e non da `F`: uno storno copia un valore già ridotto, e si ridurrebbe due volte |
+| storno di un carico, `Q1 > 0` | `−min(valore dell'originale, V0)`: al massimo il valore che c'è (Q16) |
+| altrimenti | `F` |
+
+Storno e gemella copiano il **valore**, non lo ricalcolano dal costo: spostare tutta la merce fra due scaffali, o
+annullare una bolla, non deve cambiare il valore di un arrotondamento. Il costo dell'originale resta (M-8).
+
+⚠️ **Il limite.** Con una causale che ammette la giacenza negativa e un carico fra il movimento e il suo storno, la
+media dopo lo storno può non tornare quella di prima: il valore copiato è quello di allora. Accettato: un'altra
+regola dovrebbe riscrivere i movimenti in mezzo.
+
+### 13.5 Garanzie ritirate
+
+| Garanzia | Chi ci contava | Esito |
+| --- | --- | --- |
+| Il valore di un movimento è `qta × costo_unitario` | DB: ricalcolo, vista della divergenza | adeguati qui. BE/FE: da censire |
+| Un blocco chiuso l'ha liberato una persona (`meta.liberato_da`) | DB: nessun lettore. | BE/FE: da censire (la lista dei blocchi) |
+| Un blocco aperto ferma ogni scarico | DB: check, `vw_disponibilita` | la check è adeguata; la vista resta il totale, senza beneficiario, e lo dice |
+
+### 13.6 Le prove (pgTAP, casi costruiti)
+
+Ubicazione vuota con merce altrove; valore 10 in 3 pezzi e uscita di 3 (zero esatto); discesa e salita attraverso
+lo zero; spostamento totale fra due scaffali a valore invariato; storno che rende il valore esatto; gemella con due
+lotti dello stesso articolo; storno senza originale; storno d'entrata con blocco altrui (passa) e con merce già
+uscita (rifiutato); blocco per Rossi contro bolla per Rossi (passa e consuma), per Bianchi (rifiutata), per Rossi in
+un altro ruolo (rifiutata), con la sola nota (rifiutata); consumo parziale e su due blocchi; bolla di trasferimento
+che non consuma; due lotti con blocco altrui (S-B12); annullo dopo il cambio della causale di trasporto (D-3); blocco
+con lotto rifiutato. L'ordine dei lucchetti si asserisce su `pg_locks` e sul corpo: un pgTAP ha una sessione sola, e
+la concorrenza vera si prova a mano con due sessioni sullo scratch.
+
+### 13.7 Q15 — decisa da Tid, 2026-12-10: (a), il blocco si riapre
+
+**Q15 — L'annullo di una bolla che ha consumato un blocco: il blocco torna?** Il blocco dice «questi pezzi sono per
+Rossi»; la bolla per Rossi lo consuma, poi si annulla e la merce rientra. (a) Il blocco **si riapre** per la
+quantità consumata, con stesso beneficiario e stessa nota; (b) resta chiuso, e chi vuole lo riapre a mano.
+**Raccomandazione: (a)**: la consegna non è avvenuta, e senza riapertura la merce promessa a Rossi diventa libera
+per tutti senza che nessuno l'abbia deciso, che è ciò che M-3 voleva impedire.
+
+### 13.8 Richiesta al team BE/FE
+
+* **Censite i lettori di `magazzino.movimenti.costo_unitario` che contano su «valore = quantità × costo»**: il
+  valore è la colonna `valore`.
+* **Censite i lettori dei blocchi che contano su «chiuso = liberato da una persona»**: un blocco può essere chiuso
+  da un'uscita (`consumato_da_movimento_id`, `consumo_qta`), e il residuo è un blocco nuovo.
+* **Censite i chiamanti di `script.fn_check_disponibilita_uscita`** e chi legge `dettaglio.grana`: valore nuovo
+  `UBICAZIONE`, campo nuovo `ubicazione_id`. Una ricerca per nome in `backend/` e `frontend/` (2026-12-10) trova solo
+  commenti.
+* `magazzino_repository.py:649` passa a `fn_apri_blocco` otto argomenti: lotto, seriale e ubicazione vanno tolti
+  dalla chiamata e dal form; fino ad allora, se valorizzati, il verbo risponde `E_MAG_BLOCCO_SOLO_ARTICOLO`.
+* Rigenerare `error_policies_generated.py`.
+
+### 13.9 Che cosa è scritto, come è provato, che cosa resta — 2026-12-10
+
+**Scritto** (applicato su dbdev e sullo scratch il 2026-12-10). I numeri `-35 … -42` del range sono liberi.
+
+| ChangeSet | Che cosa |
+| --- | --- |
+| `-13`, `-14` | `movimenti.valore` col riempimento; `movimenti_attesi`: il consumo, e il blocco manuale solo sull'articolo |
+| `-15`, `-20`, `-21`, `-24` | Le funzioni nuove: i lucchetti, il consumo, la riapertura, il beneficiario della bolla |
+| `-16`, `-17` | La check e la primitiva: firma nuova (`DROP` + `CREATE`) |
+| `-18`, `-19` | Il ricalcolo e la spia sommano `valore` |
+| `-22`, `-23`, `-25` … `-32` | Storno, blocco, posting, annulli, check della bolla: firma invariata |
+| `-33` | `fn_libera_blocco`: solo i testi, che dicevano «non si consuma da sé» |
+| `-34` | La primitiva: lo storno di un carico entro il valore che c'è (Q16) |
+
+Con loro: `codici_errore.csv` e `messaggi_errore.csv` (`E_MAG_BLOCCO_SOLO_ARTICOLO` nuovo; riscritti
+`E_MAG_GEMELLA_NON_TROVATA` e `E_MAG_BLOCCO_GIA_CHIUSO`), `fk_index_policy.csv`, `presidi.csv`, il loop dei grant e
+il provisioning. Test nuovi: `test-blocco-beneficiario-v1` (21) e `test-registro-lucchetti-e-valore-v1` (35).
+
+**Attese cambiate nei test esistenti, per regola ritirata:**
+
+* `test-ddt-scarico-v1`, 12: chiamava «altrui» un blocco intestato allo stesso cliente della bolla. Ora il blocco ha
+  la sola nota.
+* `test-porta-ledger-v1`, 15 e 16: cercavano la chiave del lucchetto nel corpo della primitiva. Ora sta nella
+  funzione dei lucchetti.
+* `test-fn-scrivi-movimento-controlli-v1`, 20: la frase nuova della gemella.
+* `test-movimenti-vincoli-v2`, `test-rls-magazzino-perimetro-v1`: gli `INSERT` diretti danno `valore`.
+
+**Provato sullo scratch, in `ROLLBACK`:** il lotto intero; 73 file pgTAP coi changeSet e coi messaggi nuovi (tutto
+`magazzino`, e ciò che fuori nomina gli oggetti toccati), nessun rosso in più di prima; il riempimento di `valore` su righe costruite, col
+residuo sull'ultimo movimento e i trigger com'erano.
+
+**Dopo l'apply** (2026-12-10): i test sono verdi, corsi da Tid; i messaggi d'errore nuovi sono caricati.
+
+**La concorrenza vera**, che qui mancava, è provata: §13.11.
+
+### 13.10 La verifica del giro 1+2 — 2026-12-10
+
+**Corretto:**
+
+| Dove | Difetto | Prova |
+| --- | --- | --- |
+| `-16` | Un'attesa aperta per una riga spariva dalla somma quando chi chiede non dice la riga (confronto con `NULL`): merce riservata risultava libera | test 30 e 31; il 30 è rosso col corpo di prima |
+| `-32` | La check della bolla non diceva di quale documento fosse: un'attesa della bolla stessa spegneva «Emetti», mentre la primitiva l'avrebbe lasciata uscire | test 28 e 29, rossi col corpo di prima |
+| `-13`, `-14`, `-33`, `presidi.csv` | Testi smentiti dal giro: il valore come «quantità per costo», il blocco che «non si consuma da sé», i soli due verbi che raggiungono la primitiva | lettura |
+
+**`-28`, chiuso** (2026-12-10): dbdev aveva letto i testi di `fn_annulla_reso` prima della correzione; Tid l'ha
+riallineato, e i due database hanno lo stesso checksum.
+
+**Q16 — decisa da Tid, 2026-12-10: (a).**
+
+* **Lo storno di un carico poteva portare via più valore di quello che c'era.** Ci si arriva annullando un reso:
+  rientrano 10 pezzi a 10, in casa ce ne sono 10 a 1, ne escono 5 alla media (5,5), si annulla il reso. Restano 5
+  pezzi che valgono −17,5 (provato sullo scratch con due carichi qualunque), e le uscite dopo avrebbero un costo
+  negativo. (a) Lo storno porta via **al massimo il valore che c'è**: i 5 pezzi restano a valore zero; (b) resta
+  com'è, e il valore negativo si riassorbe quando la giacenza si svuota; (c) l'annullo si rifiuta.
+  **Raccomandazione: (a)**: è la regola che già vale quando la giacenza arriva a zero, e il costo dell'originale
+  resta scritto sul movimento (M-8).
+* **Fatto in `-34`**: il passo 12-bis della primitiva, firma invariata. Test 32-35: il 32 e il 34 sono rossi senza il
+  changeSet; il 33 dice che il costo resta quello dell'originale, il 35 che senza uscite in mezzo lo storno è intero.
+* **Il limite**: la merce rimasta vale zero, non il suo costo d'acquisto. Per riaverlo si dovrebbero ricalcolare le
+  uscite già scritte.
+
+**Aperto:**
+
+* **L'attesa di una sola riga**: la check della bolla somma per articolo e la conta altrui, la primitiva la
+  riconosce propria. Il pulsante resta spento per prudenza. Nessun verbo apre oggi attese con documento: si
+  chiude col verbo che le aprirà.
+
+### 13.11 La chiusura: la concorrenza e le pagine — 2026-12-10
+
+**La concorrenza, con due sessioni.** Su una copia dello scratch in un cluster PostgreSQL 19 usa-e-getta, poi
+cancellato: lì le due sessioni possono fare `COMMIT`. La prima scrive e tiene aperta la transazione 1,5 secondi, la
+seconda parte dopo 0,4. Corpi di `-13 … -33`; `-34` non c'era, e non tocca i lucchetti.
+
+| Caso | La seconda sessione |
+| --- | --- |
+| Due bolle sugli stessi 10 pezzi | aspetta, poi `E_MAG_GIACENZA_INSUFFICIENTE` (disponibili 0); giacenza finale 0 |
+| Due entrate su articoli diversi dello stesso magazzino | non aspetta |
+| Due storni dello stesso documento | aspetta, poi non storna niente; giacenza finale 10 |
+| Ricalcolo del magazzino contro un'entrata, nei due ordini | aspetta; nessuna divergenza |
+| Lo stesso seriale in entrata in due magazzini | aspetta, poi è rifiutato |
+| Una bolla consuma un blocco mentre qualcuno lo libera | aspetta, poi `E_MAG_BLOCCO_GIA_CHIUSO` |
+| Un blocco liberato mentre parte la bolla del suo beneficiario | aspetta, poi esce dal libero, senza consumarlo |
+
+**L'ordine dei lucchetti** è provato sulla funzione, sullo scratch e in `ROLLBACK`: 80 coppie e 20 seriali chiesti
+in ordine opposto da due sessioni, 300 giri, nessun deadlock. La controprova, una coppia alla volta, va in deadlock
+10 volte su 10.
+
+⚠️ 40 coppie di bolle a righe opposte sono passate senza deadlock, ma **non provano l'ordine**: passano anche
+togliendo a `fn_posta_ddt` la presa dei lucchetti. Il perché non è stato cercato.
+
+**Le pagine** (§11): 21 aggiornate, più la nota `_dominio-magazzino`, e quattro nuove per le funzioni nate nel giro
+(`fn_prendi_lucchetti_registro`, `fn_consuma_blocchi`, `fn_riapri_blocchi_consumati`, `fn_ddt_beneficiario`). Le
+sezioni «Che cosa oggi non copre» corrette dal giro sono tolte. Restano quelle dei giri 3, 4 e 5; S-B13 è scritto in
+`fn_posta_trasferimento`.
+
+**Per il giro 3.** La registrazione prende già i lucchetti degli articoli contati, prima di leggere il piano: due
+inventari dello stesso magazzino non scrivono più due volte la stessa correzione (letto sul corpo, non provato con
+due sessioni). A Q4 restano il taglio alla data e il lucchetto sul magazzino intero.

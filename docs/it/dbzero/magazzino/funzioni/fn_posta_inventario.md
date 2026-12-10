@@ -76,6 +76,16 @@ BEGIN
             NULL::uuid, p_inventario_id::text);
     END IF;
 
+    -- 2-bis. I lucchetti di tutte le righe, prima di LEGGERE il piano: il delta
+    --        e' contato meno a sistema, e il «a sistema» deve restare fermo
+    --        fino alla scrittura.
+    PERFORM magazzino.fn_prendi_lucchetti_registro(
+                array_agg(v_magazzino_id ORDER BY r.id),
+                array_agg(r.articolo_id  ORDER BY r.id),
+                array_agg(r.asset_id     ORDER BY r.id))
+       FROM magazzino.inventari_righe r
+      WHERE r.inventario_id = p_inventario_id;
+
     -- 3. Si puo' registrare? Lo dice la check CONDIVISA con la capability:
     --    stato non CONFIRM, nessuna riga, una riga non postabile — in
     --    quest'ordine. Il codice lo LEGGO dall'array, quindi l'helper.

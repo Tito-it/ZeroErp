@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `magazzino.movimenti`
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -34,7 +34,7 @@
 
 **Il registro dei movimenti**: una riga per ogni entrata o uscita di un articolo da un
 magazzino. È l'unica scrittura che conta — la giacenza è la somma di queste righe, il valore
-è la ri-somma dei loro costi — e non esiste un posto dove «correggere la giacenza» senza
+è la somma dei loro valori — e non esiste un posto dove «correggere la giacenza» senza
 passare da qui.
 
 Quattro regole governano la tabella, e chi la legge deve saperle prima di scrivere.
@@ -112,17 +112,20 @@ La tabella non ha `attivo`. Un movimento sbagliato si annulla con un movimento c
 lo nomina in `storno_di_movimento_id` e porta una causale di verso opposto (`STORNO_POS` per
 annullare un'uscita, `STORNO_NEG` per un'entrata). Il legame è unico: un movimento si storna
 una volta sola. Lo storno è lo specchio esatto dell'originale — stesso articolo, magazzino,
-sorgente e posizione, quantità opposta, costo dell'originale — e lo scrive
+sorgente e posizione, quantità opposta, costo e valore dell'originale — e lo scrive
 [fn_storna_movimenti_sorgente](/dbzero/magazzino/funzioni/fn_storna_movimenti_sorgente), che
 storna i movimenti di un documento passando dalla primitiva. Oggi lo chiamano l'annullo di una
-bolla emessa e l'annullo di un reso confermato, e tutti e due stornano il documento intero.
+bolla e l'annullo di un reso, e tutti e due stornano tutto ciò che il documento ha a registro.
 
 Lo storno vale per bolle e resi. Un documento interno registrato (inventario, rettifica,
 trasferimento) non si storna: si corregge con un documento nuovo.
 
 ---
 
-### Il costo
+### Il costo e il valore
+
+`costo_unitario` dice **a quanto** il movimento è stato scritto, per unità; `valore` dice **quanto ha
+spostato**, con il segno, del valore della giacenza.
 
 `costo_unitario` ha più significati, e vanno tenuti distinti: in **entrata** da documento è
 un dato in ingresso (il prezzo della riga d'acquisto, il costo di produzione), oppure, se il
@@ -130,8 +133,16 @@ documento non lo dice, la media corrente; in **uscita** è un dato calcolato —
 corrente dell'articolo in quel magazzino; nella riga IN di un trasferimento è **ereditato** dalla
 riga OUT gemella. Il carico da **reso** porta il costo dell'uscita della bolla da cui la merce
 torna (la media, se quell'uscita non ha costo): un andata e ritorno non sposta la media. Uno
-**storno** porta il costo dell'originale. [magazzino.valore_giacenza](/dbzero/magazzino/tabelle/valore_giacenza) è la
-somma di questi valori, e si ricostruisce da qui.
+**storno** porta il costo dell'originale.
+
+⚠️ **Il valore non è sempre quantità per costo.** L'uscita che svuota la giacenza porta via tutto il
+valore rimasto, anche i decimali che l'arrotondamento della media lascerebbe indietro; l'entrata che
+risale da sotto zero vale le sole unità che restano in casa; lo storno di un carico porta via al
+massimo il valore che c'è. Chi vuole sapere quanto vale un movimento legge `valore`, e non moltiplica.
+I casi stanno nella pagina della [primitiva](/dbzero/magazzino/funzioni/fn_scrivi_movimento).
+
+[magazzino.valore_giacenza](/dbzero/magazzino/tabelle/valore_giacenza) è la somma della colonna
+`valore`, e si ricostruisce da qui.
 
 ---
 
@@ -144,8 +155,8 @@ meccanismo è quello comune a tutto il progetto: vedi
 
 ⭐ **La porta è una sola.** L'applicazione ha **solo lettura** sul registro: scrive soltanto
 [fn_scrivi_movimento](/dbzero/magazzino/funzioni/fn_scrivi_movimento), che gira con i
-permessi del proprietario ed è l'unica strada — con i quattordici controlli nell'ordine del
-contratto, il lock in uscita, il costo deciso dalla struttura, la copia del valore aggiornata.
+permessi del proprietario ed è l'unica strada — con i controlli nell'ordine del contratto, i
+lucchetti su ogni scrittura, il costo e il valore decisi da lei, la copia del valore aggiornata.
 Il perimetro che quella funzione scavalca lo rimette il guard di scope montato qui
 (`trg_movimenti_a10_guard_emittente_scope_ins_upd`, modo `magazzino`), che si ferma anche
 senza identità in sessione.
@@ -188,6 +199,7 @@ senza identità in sessione.
   `config.sorgenti`); la chiave del documento passa in `sorgente_id`, la riga in
   `sorgente_riga`, il dettaglio in `sorgente_dettaglio`. Il guard tipizzato
   lascia il posto al guard unico, e lo storno lavora per documento.
+* 2026-12-10 — `brief-db-revisione-magazzino`: nasce `valore`, il contributo scritto di ogni movimento.
 
 ---
 

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `magazzino.causali`
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -74,7 +74,7 @@ Nessuna causale del seed consente lo stock negativo: il pgTAP costruisce il caso
 legge nessuno, né il database né l'applicazione.
 
 ⛔ **Una regola per causale, non un asse in più.** La valorizzazione è **una** (media
-ponderata, ri-somma dei costi scritti) e non dipende dalla causale; lotto e seriale li
+ponderata, ri-somma dei valori scritti) e non dipende dalla causale; lotto e seriale li
 pretende l'**articolo**; la destinazione non è una colonna del movimento. Se un giorno servirà
 «questa causale accetta solo questa sorgente», la forma è un `sorgente_tipo_id` sulla causale,
 letto dalla primitiva.

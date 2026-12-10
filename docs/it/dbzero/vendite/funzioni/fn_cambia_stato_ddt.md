@@ -91,8 +91,8 @@ BEGIN
     v_emesso_id   := script.fn_stato_emissione_id('vendite.ddt'::regclass);
     v_emissione   := v_stato_a_id = v_emesso_id;
     -- rev 2026-10-25 (20261025-78): lo stato d'annullo dal vocabolario.
-    v_annullo     := v_ddt.stato_doc_ddt_id = v_emesso_id
-                     AND v_stato_a_id = script.fn_stato_abortito_id('vendite.ddt'::regclass);
+    -- Ogni annullo: che cosa c'e' da stornare lo dice il registro, piu' sotto.
+    v_annullo     := v_stato_a_id = script.fn_stato_abortito_id('vendite.ddt'::regclass);
     v_consegna_tr := p_stato = 'CONSEGNATO' AND v_causale = 'TRASF_OUT' AND v_muove;
 
     -- Il permesso dell'operazione di magazzino dentro il passaggio: la
@@ -129,8 +129,13 @@ BEGIN
         RETURN QUERY
             SELECT pd.movimento_id, pd.prelievo_id, pd.qta
               FROM vendite.fn_posta_ddt(p_ddt_id, 'ARRIVO') pd;
-    ELSIF v_annullo AND v_muove THEN
+    ELSIF v_annullo THEN
         -- Lo storno per DOCUMENTO: i movimenti della bolla, tutti (righe NULL).
+        -- Decide il REGISTRO: una bolla mai emessa, o che non ha mosso merce,
+        -- non ha movimenti e non si scrive niente. «Muove merce» qui non si
+        -- chiede: risponde sulla configurazione di OGGI (la causale di
+        -- trasporto, l'articolo gestito), che dall'emissione puo' essere
+        -- cambiata, e un annullo che non storna lascia la giacenza falsa.
         -- ⛔ Il tipo che manca non e' «niente da stornare»: e' una configurazione
         --    rotta, e un annullo che non storna lascerebbe la giacenza falsa.
         SELECT s.id INTO v_sorgente_id
@@ -153,7 +158,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_cambia_stato_ddt(p_ddt_id bigint, p_stato character varying)
-IS 'VERBO di ogni cambio di stato manuale di una bolla (modello «una scrittura = un verbo»; modello del documento, brief-modello-documento-vendita §7). Permesso: dalla riga del passaggio (config.transizioni_stati_ddt.azione_processo_codename: emetti_ddt su DRAFT -> EMESSO e EMESSO -> ANNULLATO) con script.fn_guard_passaggio, prima di ogni scrittura; un passaggio di processo (CONSEGNATO <-> RESO, dei verbi del reso) chiesto qui: E_DOC_PASSAGGIO_DI_PROCESSO; gli altri passaggi al permesso sul documento, che controlla il backend. In piu'' registra_magazzino alla consegna di una bolla di trasferimento che muove merce: il permesso dell''operazione di magazzino dentro il passaggio (T-4 di Tid). SECURITY DEFINER con search_path bloccato: la testata si prende FOR UPDATE con il predicato della policy nella WHERE (fuori perimetro E_DDT_NOT_FOUND, no-leak). Lo stato chiesto per codice_interno (script.fn_doc_stato_id: uno stato che il vocabolario non ha o ha spento -> E_STATO_WORKFLOW_NON_TROVATO, come i gemelli), lo stato di emissione dal vocabolario (script.fn_stato_emissione_id). Lo stato lo scrive script.fn_doc_scrivi_stato attraverso la porta (script.trgfn_doc_stato_solo_dal_verbo), con la matrice e tutti i guard di sempre. Su una bolla che muove merce: all''emissione solleva il primo motivo di script.fn_check_ddt_merce, crea i prelievi automatici e scrive le uscite (vendite.fn_posta_ddt USCITA); alla consegna di un trasferimento scrive le entrate (ARRIVO); all''annullo di una bolla emessa storna i movimenti della bolla, per documento (magazzino.fn_storna_movimenti_sorgente; un tipo DDT_VENDITA assente e'' E_CONFIG_MANCANTE, non uno storno saltato). rev 2026-11-09 (brief-db-sorgente-documento-e-riga lotto M): lo storno per documento. UNA transazione. Ritorna (movimento_id, prelievo_id, qta). Brief: brief-db-magazzino-lotto-3-scarico-da-ddt; il posting in vendite dal 2026-10-01 (brief-db-magazzino-registro-anello-interno); rev 2026-10-25 (20261025-16) il verbo comune; rev 2026-10-25 (20261025-44) i lettori comuni di codice -> id e dello stato di emissione; rev 2026-10-25 (20261025-78, §9, Z-3) l''annullo dell''emessa riconosciuto dallo stato d''annullo del vocabolario (script.fn_stato_abortito_id), non dal letterale ''ANNULLATO''; rev 2026-10-26 (20261026-02, §9.9) lo stato sconosciuto risponde E_STATO_WORKFLOW_NON_TROVATO (era E_VENDITE_CHIAMATA_NON_VALIDA), e lo stato che la bolla ha gia'' lo rifiuta la prima riga (E_DOC_GIA_NELLO_STATO, 20261026-01).';
+IS 'VERBO di ogni cambio di stato manuale di una bolla. Il permesso e'' quello della riga del passaggio (config.transizioni_stati_ddt), controllato con script.fn_guard_passaggio prima di ogni scrittura; un passaggio di processo (CONSEGNATO e RESO, dei verbi del reso) chiesto qui e'' E_DOC_PASSAGGIO_DI_PROCESSO, e la consegna di una bolla di trasferimento che muove merce vuole in piu'' registra_magazzino. SECURITY DEFINER con search_path bloccato: la testata si prende FOR UPDATE nel perimetro di chi agisce (E_DDT_NOT_FOUND). Uno stato che il vocabolario non ha, o ha spento, e'' E_STATO_WORKFLOW_NON_TROVATO; quello che la bolla ha gia'' lo rifiuta E_DOC_GIA_NELLO_STATO. Lo stato lo scrive script.fn_doc_scrivi_stato, con la matrice e tutti i guard. All''EMISSIONE di una bolla che muove merce: solleva il primo motivo di script.fn_check_ddt_merce, crea i prelievi automatici e scrive le uscite (vendite.fn_posta_ddt, USCITA). Alla CONSEGNA di un trasferimento: scrive gli arrivi (ARRIVO). All''ANNULLO: storna tutti i movimenti che la bolla ha a registro (magazzino.fn_storna_movimenti_sorgente), da qualunque stato e senza chiedere se oggi la bolla muove merce; nessun movimento, niente da stornare. Un tipo di sorgente DDT_VENDITA assente e'' E_CONFIG_MANCANTE, non uno storno saltato. Una transazione. Ritorna (movimento_id, prelievo_id, qta) per ogni movimento scritto.';
 ```
 
 </div>

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_annulla_reso`
 
-> **Ultimo aggiornamento**: 14 novembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -16,7 +16,7 @@
 
 (rev 2026-07-13)
 
-**Funzione madre atomica** (`SECURITY INVOKER`) che annulla un reso e **storna** gli effetti,
+**Verbo** (`SECURITY DEFINER`: la testata si prende nel perimetro di chi agisce) che annulla un reso e **storna** gli effetti,
 simmetrica a `fn_conferma_reso`. Stati ammessi: quelli da cui la matrice
 `config.transizioni_stati_reso` ha il passaggio verso lo stato di annullo (con il seed `DRAFT` e
 `CONFERMATO`); dagli altri `E_RESO_STATO_NON_ANNULLABILE`. Il rifiuto legge la stessa riga della
@@ -41,6 +41,11 @@ il guard (`E_DOC_GIA_NELLO_STATO`).
    l'emissione, e gli effetti nascono lì) — storno: l'addendo reso decade (l'helper filtra i CONFERMATI) →
    **ri-proiezione stato ordine** (`PARZIALMENTE_EVASO`/`EVASO`); e **ri-flip DDT** `RESO →
    CONSEGNATO` se non è più reso totale (transizione seedata nella matrice DDT).
+4. **Sempre**, da qualunque stato — il magazzino: storna i carichi che il reso ha a registro
+   ([magazzino.fn_storna_movimenti_sorgente](/dbzero/magazzino/funzioni/fn_storna_movimenti_sorgente)).
+   Che cosa c'è da stornare lo decide il registro: un reso mai confermato non ha movimenti. Se la merce
+   nel frattempo è uscita di nuovo, l'annullo è rifiutato (`E_MAG_GIACENZA_INSUFFICIENTE`); un blocco
+   di altri invece non lo ferma.
 
 Un annullo in bozza non ha effetti (nulla era stato applicato). `RESO` e `CONSEGNATO` della bolla
 sono destinazioni del processo, e si nominano col codice.
