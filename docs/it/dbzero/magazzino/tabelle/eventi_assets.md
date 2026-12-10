@@ -37,6 +37,8 @@
 | FOREIGN KEY | fk_mag_eventi_assets_magazzino_from | magazzino_id_from |
 | FOREIGN KEY | fk_mag_eventi_assets_magazzino_to | magazzino_id_to |
 | FOREIGN KEY | fk_mag_eventi_assets_sorgente_tipo | sorgente_tipo_id |
+| FOREIGN KEY | fk_mag_eventi_assets_stato_a | stato_a_id |
+| FOREIGN KEY | fk_mag_eventi_assets_stato_da | stato_da_id |
 | FOREIGN KEY | fk_mag_eventi_assets_tipo_evento | tipo_evento_id |
 | PRIMARY KEY | pk_mag_eventi_assets | id |
 
@@ -56,21 +58,34 @@
 ## 🚨 Trigger
 | Nome | Timing | Evento | Azione |
 |------|--------|--------|--------|
-| trg_eventi_assets_a09_padri_esistenti_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
 | trg_eventi_assets_a09_padri_esistenti_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
+| trg_eventi_assets_a09_padri_esistenti_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
 | trg_eventi_assets_a10_assets_require_attivo_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('magazzino', 'assets', 'attivo', 'asset_id', 'id')` |
 | trg_eventi_assets_a10_assets_require_attivo_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('magazzino', 'assets', 'attivo', 'asset_id', 'id')` |
-| trg_eventi_assets_a10_guard_sorgente_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_guard_sorgente('DOCUMENTO', 'BLOCCA')` |
+| trg_eventi_assets_a10_guard_emittente_scope_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_guard_emittente_scope('asset', 'asset_id')` |
+| trg_eventi_assets_a10_guard_emittente_scope_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_guard_emittente_scope('asset', 'asset_id')` |
+| trg_eventi_assets_a10_guard_rif_mag_from_emittente_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_guard_riferimento_stesso_emittente('asset', 'asset_id', 'magazzino', 'magazzino_id_from')` |
+| trg_eventi_assets_a10_guard_rif_mag_from_emittente_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_guard_riferimento_stesso_emittente('asset', 'asset_id', 'magazzino', 'magazzino_id_from')` |
+| trg_eventi_assets_a10_guard_rif_mag_to_emittente_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_guard_riferimento_stesso_emittente('asset', 'asset_id', 'magazzino', 'magazzino_id_to')` |
+| trg_eventi_assets_a10_guard_rif_mag_to_emittente_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_guard_riferimento_stesso_emittente('asset', 'asset_id', 'magazzino', 'magazzino_id_to')` |
 | trg_eventi_assets_a10_guard_sorgente_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_guard_sorgente('DOCUMENTO', 'BLOCCA')` |
+| trg_eventi_assets_a10_guard_sorgente_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_guard_sorgente('DOCUMENTO', 'BLOCCA')` |
 | trg_eventi_assets_a10_magazzini_require_attivo_ins_upd_396f3d | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('magazzino', 'magazzini', 'attivo', 'magazzino_id_to', 'id')` |
 | trg_eventi_assets_a10_magazzini_require_attivo_ins_upd_396f3d | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('magazzino', 'magazzini', 'attivo', 'magazzino_id_to', 'id')` |
-| trg_eventi_assets_a10_magazzini_require_attivo_ins_upd_f97a7b | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('magazzino', 'magazzini', 'attivo', 'magazzino_id_from', 'id')` |
 | trg_eventi_assets_a10_magazzini_require_attivo_ins_upd_f97a7b | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('magazzino', 'magazzini', 'attivo', 'magazzino_id_from', 'id')` |
-| trg_eventi_assets_a10_note_evento_asset_block_deact_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('magazzino', 'note_evento_asset', 'target_id', 'id', 'attivo')` |
+| trg_eventi_assets_a10_magazzini_require_attivo_ins_upd_f97a7b | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('magazzino', 'magazzini', 'attivo', 'magazzino_id_from', 'id')` |
+| trg_eventi_assets_a10_magazzino_from_non_ritirato_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent('magazzino', 'magazzini', 'obsoleto_dal', 'magazzino_id_from', 'id')` |
+| trg_eventi_assets_a10_magazzino_from_non_ritirato_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent('magazzino', 'magazzini', 'obsoleto_dal', 'magazzino_id_from', 'id')` |
+| trg_eventi_assets_a10_magazzino_to_non_ritirato_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent('magazzino', 'magazzini', 'obsoleto_dal', 'magazzino_id_to', 'id')` |
+| trg_eventi_assets_a10_magazzino_to_non_ritirato_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent('magazzino', 'magazzini', 'obsoleto_dal', 'magazzino_id_to', 'id')` |
 | trg_eventi_assets_a10_sorgenti_require_attivo_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('config', 'sorgenti', 'attivo', 'sorgente_tipo_id', 'id')` |
 | trg_eventi_assets_a10_sorgenti_require_attivo_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('config', 'sorgenti', 'attivo', 'sorgente_tipo_id', 'id')` |
-| trg_eventi_assets_a10_tipi_evento_assets_require_attivo_5f1efd | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('config', 'tipi_evento_assets', 'attivo', 'tipo_evento_id', 'id')` |
+| trg_eventi_assets_a10_stati_assets_require_attivo_ins_up_3a0df7 | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('config', 'stati_assets', 'attivo', 'stato_a_id', 'id')` |
+| trg_eventi_assets_a10_stati_assets_require_attivo_ins_up_3a0df7 | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('config', 'stati_assets', 'attivo', 'stato_a_id', 'id')` |
+| trg_eventi_assets_a10_stati_assets_require_attivo_ins_up_753494 | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('config', 'stati_assets', 'attivo', 'stato_da_id', 'id')` |
+| trg_eventi_assets_a10_stati_assets_require_attivo_ins_up_753494 | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('config', 'stati_assets', 'attivo', 'stato_da_id', 'id')` |
 | trg_eventi_assets_a10_tipi_evento_assets_require_attivo_5f1efd | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('config', 'tipi_evento_assets', 'attivo', 'tipo_evento_id', 'id')` |
+| trg_eventi_assets_a10_tipi_evento_assets_require_attivo_5f1efd | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('config', 'tipi_evento_assets', 'attivo', 'tipo_evento_id', 'id')` |
 | trg_eventi_assets_audit_data_user_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
 | trg_eventi_assets_audit_data_user_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
 | trg_eventi_assets_gen_tx_id_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |

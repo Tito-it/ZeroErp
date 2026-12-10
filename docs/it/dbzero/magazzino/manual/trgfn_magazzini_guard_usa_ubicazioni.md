@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `magazzino.trgfn_magazzini_guard_usa_ubicazioni`
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -31,7 +31,12 @@ nuovo con l'impostazione giusta e un trasferimento.
 ### Che cosa conta
 
 * Contano i **movimenti**, non il saldo: anche a saldo zero le righe hanno la grana vecchia.
-* Non contano gli attesi: una promessa non è merce a registro.
+* Conta la **merce in viaggio** verso questo magazzino: una bolla di trasferimento partita e non
+  ancora arrivata. I suoi prelievi sono congelati con la grana di oggi, e dopo il cambio l'arrivo non
+  si registrerebbe più.
+* Non contano le **bozze**: una riga in bozza si corregge, e fermare il cambio obbligherebbe a
+  buttare l'inventario iniziale di chi si accorge tardi che gli servono le ubicazioni.
+* Non contano gli attesi: un blocco è sull'articolo, non su una posizione.
 * Riscrivere lo stesso valore non è un cambio.
 
 Il guard non filtra per perimetro: chi scrive è il verbo di modifica del magazzino, che gira
@@ -41,37 +46,33 @@ nel suo perimetro. È montato prima dell'aggiornamento di `usa_ubicazioni`.
 
 ---
 
-### ⚠️ Che cosa oggi non copre
+### Il cambio mentre qualcuno registra
 
-* **Le righe in bozza e le attese.** Il guard guarda solo il registro. Le righe di inventario,
-  rettifica e trasferimento non ancora registrate, scritte con la grana vecchia, restano dopo
-  il cambio e alla registrazione non passano più i controlli della riga; le attese aperte
-  restano con la grana vecchia. La correzione
-  prevista è che il guard guardi anche le righe dei documenti non registrati e le attese
-  aperte.
-* **Il cambio concorrente.** Il controllo della riga in registrazione legge `usa_ubicazioni`
-  senza bloccare il magazzino: una registrazione che corre insieme al cambio può scrivere con
-  la grana vecchia. La correzione prevista è che il controllo blocchi il magazzino in lettura
-  finché la registrazione non finisce.
+Un movimento, e l'emissione di una bolla di trasferimento, tengono ferma la riga del magazzino finché
+la loro transazione non finisce. Il cambio aspetta, e poi li vede.
 
 ---
 
 ### Codici errore
 
 * `E_MAG_MAGAZZINO_CON_GIACENZA` — cambio di `usa_ubicazioni` su un magazzino con movimenti a
-  registro; il campo è `usa_ubicazioni`, la frase nomina il codice del magazzino.
+  registro; il campo è `usa_ubicazioni`, la frase nomina il codice del magazzino;
+* `E_MAG_MAGAZZINO_CON_ARRIVO_IN_VIAGGIO` — una bolla partita deve ancora arrivare qui; la frase la
+  nomina.
 
 ---
 
 ### Test
 
-`db/pgtap/magazzino/test-fn-scrivi-movimento-controlli-v1.sql` (test 16-17).
+* `db/pgtap/magazzino/test-fn-scrivi-movimento-controlli-v1.sql` — i casi 16 e 17;
+* `db/pgtap/magazzino/test-ritiro-magazzini-ubicazioni-v1.sql` — la merce in viaggio.
 
 ---
 
 ### Note di migrazione
 
 * 2026-09-18 — nasce con `brief-db-magazzino-lotto-2-motore` (§3 D-L2-m).
+* 2026-12-10 — `brief-db-revisione-magazzino`: conta anche la merce in viaggio.
 
 ---
 

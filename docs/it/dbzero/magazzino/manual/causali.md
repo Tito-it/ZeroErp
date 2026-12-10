@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `magazzino.causali`
 
-> **Ultimo aggiornamento**: 10 dicembre 2026
+> **Ultimo aggiornamento**: 11 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -70,9 +70,6 @@ ignorare i blocchi (una rettifica registra un fatto, un blocco è una promessa: 
 il fisico resta), `consente_stock_negativo` per esonerare dal controllo di disponibilità.
 Nessuna causale del seed consente lo stock negativo: il pgTAP costruisce il caso.
 
-`is_installazione_asset` vorrebbe legare la causale al ciclo di vita dell'asset, ma non la
-legge nessuno, né il database né l'applicazione.
-
 ⛔ **Una regola per causale, non un asse in più.** La valorizzazione è **una** (media
 ponderata, ri-somma dei valori scritti) e non dipende dalla causale; lotto e seriale li
 pretende l'**articolo**; la destinazione non è una colonna del movimento. Se un giorno servirà
@@ -89,9 +86,15 @@ ed è immutabile, anche da vuoto: una causale nata senza codice interno non lo p
 causale con movimenti o attese, a qualunque stato, o nominata da una causale di trasporto
 attiva ([config.causali_trasporto](/dbzero/config/tabelle/causali_trasporto)) non si spegne.
 
-L'applicazione la legge e la scrive dal **pannello di configurazione**, che crea righe nuove e
-modifica ogni colonna che non sia di sistema: anche `segno`, `is_rettifica`,
-`consente_stock_negativo` e `codice_interno`.
+Dal **pannello di configurazione** si cambiano solo la **descrizione** e l'**ordine**. Il resto
+è del programma: il codice, il verso e le regole, che la primitiva legge, le note strutturate
+(`meta`), che un aggiornamento riscrive, e anche `attivo`, perché una causale spenta ferma il documento che la usa. Righe nuove dal
+pannello non ne nascono: una causale che nessuna funzione cerca non la userebbe nessuno, e quelle
+nuove arrivano con il programma ([config.tabelle_gestibili](/dbzero/config/tabelle/tabelle_gestibili),
+`ammette_righe_nuove`).
+
+Un aggiornamento del programma riscrive le colonne del programma, e **lascia** la descrizione e
+l'ordine cambiati qui ([dbops.automazione_seed_primo_impianto](/dbzero/dbops/tabelle/automazione_seed_primo_impianto)).
 
 Le colonne di audit hanno la forma di `linee-guida-sql` §7: `user_insert` è `NOT NULL DEFAULT
 CURRENT_USER`, e chi inserisce senza dichiararla (il seed, il pannello di configurazione) scrive il
@@ -101,17 +104,8 @@ ruolo che inserisce. Il CSV del seed non porta `user_insert` né `user_update`.
 
 ### ⚠️ Che cosa oggi non copre
 
-* **Il pannello scrive ciò che il codice interpreta.** Cambiare `segno` su una causale usata
-  lascia il registro in contrasto col verso, che il guard giudica solo sui movimenti nuovi;
-  accendere `consente_stock_negativo` su una causale di scarico spegne il controllo di
-  disponibilità per tutti; una causale nata dal pannello non ha il codice interno che la
-  primitiva cerca. È deciso che le causali restino nel pannello con solo descrizione, ordine e
-  stato attivo scrivibili, e che non si creino dal pannello: le causali nuove nascono dal
-  seed.
-* **Una causale usata non si spegne più.** Il blocco conta ogni movimento e ogni attesa, anche
-  chiusi.
-* **`is_installazione_asset` non ha lettori.** È deciso che la colonna esca; rientrerà con le
-  operazioni sugli asset, se le servirà.
+**Una causale usata non si spegne più.** Il blocco conta ogni movimento e ogni attesa, anche
+chiusi. Le causali sono del programma: a ritirarne una è un aggiornamento, non una persona.
 
 ---
 
@@ -119,7 +113,9 @@ ruolo che inserisce. Il CSV del seed non porta `user_insert` né `user_update`.
 
 * `E_CODICE_NON_MODIFICABILE` — si prova a cambiare `codice_interno`;
 * `E_ATTIVO_BLOCK_CHILDREN_EXIST`, `E_ATTIVO_BLOCK_CHILDREN_ACTIVE` — si prova a spegnere una
-  causale usata (il secondo per le causali di trasporto attive).
+  causale usata (il secondo per le causali di trasporto attive);
+* `E_PANNELLO_RIGHE_NUOVE_NON_AMMESSE`, `E_PANNELLO_CAMPO_NON_AMMESSO` — dal pannello, una riga
+  nuova o una colonna del programma.
 
 ---
 
@@ -128,7 +124,8 @@ ruolo che inserisce. Il CSV del seed non porta `user_insert` né `user_update`.
 * `db/pgtap/magazzino/test-causali-e-sorgenti-seed-v1.sql` — le causali del seed e il
   catalogo delle sorgenti.
 * `db/pgtap/magazzino/test-causali-audit-insert-v1.sql` — la forma di `user_insert` e un seed
-  senza colonne di audit vuote.
+  senza colonne di audit vuote;
+* `db/pgtap/config/test-fn-pannello-scrivi-v1.sql` — che cosa il pannello scrive e che cosa no.
 
 ---
 
@@ -146,6 +143,8 @@ ruolo che inserisce. Il CSV del seed non porta `user_insert` né `user_update`.
   nessuna funzione leggeva).
 * 2026-09-18 — la primitiva di scrittura (Lotto 2) comincia a leggere `segno`,
   `is_rettifica` e `consente_stock_negativo`.
+* 2026-12-10 — `brief-db-revisione-magazzino`: esce `is_installazione_asset`, che non leggeva nessuno; il pannello scrive solo
+  le colonne dell'installazione, e un aggiornamento non le riscrive.
 
 ---
 

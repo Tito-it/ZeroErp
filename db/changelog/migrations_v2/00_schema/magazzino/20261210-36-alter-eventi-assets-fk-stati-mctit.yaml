@@ -1,0 +1,53 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LO STATO DI UN EVENTO ESISTE: le due chiavi esterne di magazzino.eventi_assets
+#   Brief: brief-db-revisione-magazzino §15.
+#
+#   ── PERCHE' ──────────────────────────────────────────────────────────
+#   stato_da_id e stato_a_id dicono da quale stato a quale e' passato il seriale, ma niente
+#   obbligava quegli stati a esistere. Le due colonne avevano gia' il loro indice. Il trigger
+#   «il padre dev'essere acceso» lo genera l'automazione dalla chiave.
+#   Rollback: forward-only.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/magazzino/20261210-36-alter-eventi-assets-fk-stati-mctit.yaml
+
+  - changeSet:
+      id: 20261210-36-alter-eventi-assets-fk-stati
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        magazzino.eventi_assets: stato_da_id e stato_a_id puntano a config.stati_assets.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: >
+              SELECT count(*) FROM magazzino.eventi_assets e
+               WHERE (e.stato_da_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM config.stati_assets s WHERE s.id = e.stato_da_id))
+                  OR (e.stato_a_id  IS NOT NULL AND NOT EXISTS (SELECT 1 FROM config.stati_assets s WHERE s.id = e.stato_a_id));
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE magazzino.eventi_assets
+                ADD CONSTRAINT fk_mag_eventi_assets_stato_da
+                FOREIGN KEY (stato_da_id) REFERENCES config.stati_assets (id) ON UPDATE CASCADE;
+              ALTER TABLE magazzino.eventi_assets
+                ADD CONSTRAINT fk_mag_eventi_assets_stato_a
+                FOREIGN KEY (stato_a_id) REFERENCES config.stati_assets (id) ON UPDATE CASCADE;
+
+              COMMENT ON CONSTRAINT fk_mag_eventi_assets_stato_da ON magazzino.eventi_assets IS
+                'Lo stato da cui il seriale parte e'' uno stato del catalogo.';
+              COMMENT ON CONSTRAINT fk_mag_eventi_assets_stato_a ON magazzino.eventi_assets IS
+                'Lo stato in cui il seriale arriva e'' uno stato del catalogo.';

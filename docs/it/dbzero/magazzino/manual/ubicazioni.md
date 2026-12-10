@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `magazzino.ubicazioni`
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -45,7 +45,7 @@ ubicazioni del magazzino: rispecchia la regola, non la sostituisce.
 **`magazzino_id` non si cambia** dopo la creazione (lock delle colonne): un'ubicazione è una
 posizione *dentro* un magazzino, e le figlie e i movimenti registrati la nominano insieme a
 lui. Per spostarla se ne crea una nel magazzino giusto, e quella vecchia si disattiva se
-nessuna riga la nomina.
+nessuna riga la nomina, altrimenti si ritira.
 
 ---
 
@@ -65,6 +65,19 @@ altre conta ogni riga, a qualunque stato.
 
 ---
 
+### Uno scaffale tolto si ritira
+
+Un'ubicazione che ha ospitato merce non si spegne più: si **ritira**, con `obsoleto_dal`. Le regole
+sono quelle del [magazzino](/dbzero/magazzino/tabelle/magazzini), viste su quella sola posizione:
+saldo zero, nessun documento aperto che la nomini, data non futura. In più:
+
+* non deve contenere ubicazioni ancora in uso: prima i ripiani, poi lo scaffale;
+* torna in uso, togliendo la data, solo se quella che la contiene è in uso.
+
+Ritirare il **magazzino** non chiede di ritirare prima le sue ubicazioni.
+
+---
+
 ### Chi può vedere e scrivere
 
 Un'ubicazione appartiene all'emittente del suo magazzino (`rls_ubicazioni_ef_whitelist`, via
@@ -74,17 +87,7 @@ magazzino). Meccanismo comune: [Linee guida SQL — sezione 10 RLS](/linee-guida
 
 ### Chi scrive
 
-L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un **verbo**, che controlla il livello dell'operatore e il perimetro prima di scrivere. Nasce con [fn_aggiungi_ubicazione](/dbzero/magazzino/funzioni/fn_aggiungi_ubicazione) e si modifica con [fn_modifica_ubicazione](/dbzero/magazzino/funzioni/fn_modifica_ubicazione). Non si elimina: si disattiva con la modifica, finché nessuna riga la nomina.
-
----
-
-### ⚠️ Che cosa oggi non copre
-
-**Un'ubicazione usata non si spegne più.** Il blocco allo spegnimento conta ogni riga che la
-nomina, anche a saldo zero e con i documenti chiusi: uno scaffale che ha ospitato merce una
-volta resta attivo per sempre. È deciso che un'ubicazione con una storia non si spenga ma si
-ritiri con la data di ritiro (`obsoleto_dal`), come gli articoli, e che il ritiro chieda saldo
-zero e nessun documento aperto.
+L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un **verbo**, che controlla il livello dell'operatore e il perimetro prima di scrivere. Nasce con [fn_aggiungi_ubicazione](/dbzero/magazzino/funzioni/fn_aggiungi_ubicazione) e si modifica con [fn_modifica_ubicazione](/dbzero/magazzino/funzioni/fn_modifica_ubicazione). Non si elimina: si disattiva con la modifica finché nessuna riga la nomina, e da usata si ritira con la data `obsoleto_dal`.
 
 ---
 
@@ -94,15 +97,19 @@ zero e nessun documento aperto.
   `parent_id`);
 * `E_MAG_UBICAZIONE_PADRE_CICLICO` — il padre scelto chiuderebbe un ciclo (campo `parent_id`);
 * `E_MAG_UBICAZIONE_MAGAZZINO_IMMUTABILE` — si prova a cambiare `magazzino_id`;
-* `E_ATTIVO_BLOCK_CHILDREN_EXIST`, `E_ATTIVO_BLOCK_CHILDREN_ACTIVE` — si prova a spegnere
-  un'ubicazione che altre righe nominano (il secondo per le figlie attive).
+* `E_ATTIVO_BLOCK_SI_RITIRA` — si prova a spegnere un'ubicazione che altre righe nominano: la
+  strada è la data di ritiro;
+* `E_MAG_RITIRO_*` — il ritiro ha un motivo contro (la tabella è in
+  [fn_check_magazzino_ritirabile](/dbzero/script/funzioni/fn_check_magazzino_ritirabile));
+* `E_MAG_UBICAZIONE_PADRE_RITIRATO` — si toglie la data a un'ubicazione contenuta in una ritirata.
 
 ---
 
 ### Test
 
 * `db/pgtap/magazzino/test-ubicazioni-guard-parent-v1.sql` — il padre nello stesso
-  magazzino, i cicli di ogni lunghezza, `magazzino_id` immutabile.
+  magazzino, i cicli di ogni lunghezza, `magazzino_id` immutabile;
+* `db/pgtap/magazzino/test-ritiro-magazzini-ubicazioni-v1.sql` — il ritiro, motivo per motivo.
 
 ---
 
@@ -113,6 +120,7 @@ zero e nessun documento aperto.
 * 2026-09-21 — `brief-db-magazzino-anagrafiche-guard-ubicazioni-e-codici` (R-1): il guard sul padre e il
   lock di `magazzino_id`.
 * 2026-11-22 — in sola lettura per l'applicazione: la scrivono i verbi (`brief-db-magazzino-tutte-le-scritture-dal-verbo`, Lotto 1).
+* 2026-12-10 — `brief-db-revisione-magazzino`: entra `obsoleto_dal` e il ritiro.
 
 ---
 

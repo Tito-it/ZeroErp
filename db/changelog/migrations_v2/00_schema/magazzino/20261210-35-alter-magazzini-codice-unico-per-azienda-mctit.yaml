@@ -1,0 +1,48 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# DUE AZIENDE POSSONO AVERE TUTTE E DUE IL MAGAZZINO «CENTRALE»
+#   Brief: brief-db-revisione-magazzino §15.
+#
+#   ── PERCHE' ──────────────────────────────────────────────────────────
+#   uq_magazzini_codice era unico su tutto il database: un'azienda non poteva usare un codice
+#   gia' preso da un'altra, e il rifiuto le rivelava che altrove quel codice esiste (Q23).
+#   Il codice e' unico nell'azienda, come quello del lotto. Il nome del vincolo resta: lo
+#   legge il traduttore degli errori del backend.
+#
+#   ⚠️ GARANZIA RITIRATA: il codice, da solo, non trova piu' UN magazzino. Chi lo cerca per
+#   codice passa anche l'azienda (anagrafiche.fn_provisiona_dati_di_sviluppo, 20261210-53).
+#   Rollback: forward-only.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/magazzino/20261210-35-alter-magazzini-codice-unico-per-azienda-mctit.yaml
+
+  - changeSet:
+      id: 20261210-35-alter-magazzini-codice-unico-per-azienda
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        magazzino.magazzini: il codice e' unico per azienda (emittente_fiscale_id, codice), non piu'
+        su tutto il database.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE magazzino.magazzini
+                DROP CONSTRAINT uq_magazzini_codice;
+              ALTER TABLE magazzino.magazzini
+                ADD CONSTRAINT uq_magazzini_codice UNIQUE (emittente_fiscale_id, codice);
+
+              COMMENT ON CONSTRAINT uq_magazzini_codice ON magazzino.magazzini IS
+                'Il codice e'' unico dentro l''azienda: due aziende possono usare lo stesso.';
+              COMMENT ON COLUMN magazzino.magazzini.codice IS
+                'Il codice del magazzino, unico dentro la sua azienda (uq_magazzini_codice) e fermo dalla nascita. Da solo non identifica un magazzino: chi vede piu'' aziende ne puo'' trovare due uguali.';

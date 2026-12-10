@@ -25,15 +25,17 @@ AS $function$
 -- Ritorna: [] se scrivibile; altrimenti array ORDINATO di
 --   {codice, reason, reason_key, dettaglio{campo, ...}, valori}.
 -- Regole (D-L2-m, M-5, M-6):
+--   0) il magazzino non e' ritirato (e si ferma li': niente altro conta);
 --   5) articolo attivo e gestito_a_magazzino;
 --   6) requires_lotto => lotto obbligatorio, altrimenti vietato; se c'e',
 --      dell'articolo, attivo, e dello stesso emittente del magazzino;
 --   7) requires_serial => asset obbligatorio, altrimenti vietato; se c'e',
 --      dell'articolo, attivo, e dello stesso emittente del magazzino;
 --   8) magazzini.usa_ubicazioni => ubicazione obbligatoria, altrimenti
---      vietata; se c'e', del magazzino e attiva.
+--      vietata; se c'e', del magazzino, attiva e non ritirata.
 -- Perimetro: INVOKER sotto RLS. Un magazzino che non si vede non decide
---   niente sull'ubicazione: a fermarlo e' il passo 4 della primitiva.
+--   niente, ne' sul ritiro ne' sull'ubicazione: a fermarlo e' il passo 4
+--   della primitiva.
 DECLARE
     v_motivi         jsonb := '[]'::jsonb;
     v_art_codice     catalogo.articoli.codice%TYPE;
@@ -44,6 +46,7 @@ DECLARE
     v_mag_codice     magazzino.magazzini.codice%TYPE;
     v_mag_ef_id      magazzino.magazzini.emittente_fiscale_id%TYPE;
     v_usa_ubicazioni magazzino.magazzini.usa_ubicazioni%TYPE;
+    v_mag_dal        magazzino.magazzini.obsoleto_dal%TYPE;
     v_lotto_codice   magazzino.lotti.codice%TYPE;
     v_lotto_ok       boolean;
     v_lotto_ef_id    magazzino.lotti.emittente_fiscale_id%TYPE;
@@ -52,6 +55,7 @@ DECLARE
     v_asset_ef_id    magazzino.assets.emittente_fiscale_id%TYPE;
     v_ubi_codice     magazzino.ubicazioni.codice%TYPE;
     v_ubi_ok         boolean;
+    v_ubi_dal        magazzino.ubicazioni.obsoleto_dal%TYPE;
     v_art_label      text;
     v_mag_label      text;
 BEGIN
@@ -79,11 +83,26 @@ BEGIN
      WHERE a.id = p_articolo_id;
     v_art_label := COALESCE(v_art_codice, p_articolo_id::text);
 
-    SELECT m.codice, m.emittente_fiscale_id, m.usa_ubicazioni
-      INTO v_mag_codice, v_mag_ef_id, v_usa_ubicazioni
+    SELECT m.codice, m.emittente_fiscale_id, m.usa_ubicazioni, m.obsoleto_dal
+      INTO v_mag_codice, v_mag_ef_id, v_usa_ubicazioni, v_mag_dal
       FROM magazzino.magazzini m
      WHERE m.id = p_magazzino_id;
     v_mag_label := COALESCE(v_mag_codice, p_magazzino_id::text);
+
+    -- ============================================================
+    -- 0) Il magazzino: ritirato vuol dire vuoto, e vuoto resta.
+    -- ============================================================
+    IF script.fn_e_obsoleto(v_mag_dal) THEN
+        RETURN v_motivi || jsonb_build_object(
+            'codice',     'E_MAG_MAGAZZINO_RITIRATO',
+            'reason',     'MAGAZZINO_RITIRATO',
+            'reason_key', 'magazzino.riga.blocco.magazzino_ritirato',
+            'dettaglio',  jsonb_build_object('campo', 'magazzino_id',
+                                             'magazzino_id', p_magazzino_id,
+                                             'obsoleto_dal', v_mag_dal),
+            -- «Il magazzino %s e' ritirato dal %s: non entra ne' esce merce.»
+            'valori',     jsonb_build_array(v_mag_label, to_char(v_mag_dal, 'DD/MM/YYYY')));
+    END IF;
 
     -- ============================================================
     -- 5) L'articolo: attivo e gestito a magazzino.
@@ -212,8 +231,8 @@ BEGIN
                 -- «Il magazzino %s usa le ubicazioni: indica in quale ubicazione.»
                 'valori',     jsonb_build_array(v_mag_label));
         ELSIF p_ubicazione_id IS NOT NULL THEN
-            SELECT u.codice, (u.attivo AND u.magazzino_id = p_magazzino_id)
-              INTO v_ubi_codice, v_ubi_ok
+            SELECT u.codice, (u.attivo AND u.magazzino_id = p_magazzino_id), u.obsoleto_dal
+              INTO v_ubi_codice, v_ubi_ok, v_ubi_dal
               FROM magazzino.ubicazioni u
              WHERE u.id = p_ubicazione_id;
             IF NOT v_usa_ubicazioni THEN
@@ -234,6 +253,17 @@ BEGIN
                                                      'ubicazione_id', p_ubicazione_id),
                     -- «L'ubicazione %s non e' del magazzino %s, oppure non e' piu' attiva.»
                     'valori',     jsonb_build_array(COALESCE(v_ubi_codice, p_ubicazione_id::text), v_mag_label));
+            ELSIF script.fn_e_obsoleto(v_ubi_dal) THEN
+                v_motivi := v_motivi || jsonb_build_object(
+                    'codice',     'E_MAG_UBICAZIONE_RITIRATA',
+                    'reason',     'UBICAZIONE_RITIRATA',
+                    'reason_key', 'magazzino.riga.blocco.ubicazione_ritirata',
+                    'dettaglio',  jsonb_build_object('campo', 'ubicazione_id', 'magazzino_id', p_magazzino_id,
+                                                     'ubicazione_id', p_ubicazione_id,
+                                                     'obsoleto_dal', v_ubi_dal),
+                    -- «L'ubicazione %s del magazzino %s e' ritirata dal %s: non entra ne' esce merce.»
+                    'valori',     jsonb_build_array(COALESCE(v_ubi_codice, p_ubicazione_id::text), v_mag_label,
+                                                    to_char(v_ubi_dal, 'DD/MM/YYYY')));
             END IF;
         END IF;
     END IF;
@@ -243,7 +273,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_check_riga_magazzino(p_magazzino_id bigint, p_articolo_id uuid, p_lotto_id bigint, p_asset_id bigint, p_ubicazione_id bigint)
-IS 'La riga e'' scrivibile a registro? I passi 5-8 della primitiva in una sede sola (C8, linee-guida-sql 12.5.2): pura, STABLE, INVOKER — [] se si'', altrimenti array ORDINATO di {codice, reason, reason_key, dettaglio (con campo), valori}: 5) articolo attivo e gestito_a_magazzino (E_MAG_ARTICOLO_NON_GESTITO, e si ferma li''); 6) lotto deciso dall''articolo — requires_lotto => obbligatorio, altrimenti vietato; se c''e'', dell''articolo, attivo e dello stesso emittente del magazzino (E_MAG_LOTTO_*); 7) seriale deciso dall''articolo — requires_serial => obbligatorio, altrimenti vietato; se c''e'', dell''articolo, attivo e dello stesso emittente del magazzino (E_MAG_SERIALE_*, E_MAG_ASSET_*); 8) ubicazione decisa dal MAGAZZINO — usa_ubicazioni => obbligatoria, altrimenti vietata; se c''e'', del magazzino e attiva (E_MAG_UBICAZIONE_*). Sotto RLS un lotto o un seriale di un''altra azienda non si vede e risponde come di un altro articolo; letti da una DEFINER, rispondono E_MAG_LOTTO_DI_ALTRO_EMITTENTE ed E_MAG_ASSET_DI_ALTRO_EMITTENTE. La regola sta anche sulla tabella dei figli (script.trgfn_guard_riferimento_stesso_emittente): qui c''e'' il motivo per chi giudica la riga prima di scriverla. Letta da magazzino.fn_scrivi_movimento (solleva il primo motivo) e da magazzino.fn_inventario_piano (esito NON_POSTABILE): il piano mostra cio'' che il posting rifiutera''. Non guarda il magazzino in se'' (passo 4 della primitiva) ne'' la disponibilita'' (fn_check_disponibilita_uscita). Le reason_key magazzino.riga.blocco.* sono chiavi i18n del frontend, compresa magazzino.riga.blocco.lotto_di_altro_emittente.';
+IS 'La riga e'' scrivibile a registro? Pura, STABLE, INVOKER: [] se si'', altrimenti array ORDINATO di {codice, reason, reason_key, dettaglio (con campo), valori}. 0) il magazzino non e'' ritirato (E_MAG_MAGAZZINO_RITIRATO, e si ferma li''); 5) articolo attivo e gestito_a_magazzino (E_MAG_ARTICOLO_NON_GESTITO, e si ferma li''); 6) lotto deciso dall''articolo: requires_lotto => obbligatorio, altrimenti vietato; se c''e'', dell''articolo, attivo e della stessa azienda del magazzino (E_MAG_LOTTO_*); 7) seriale deciso dall''articolo: requires_serial => obbligatorio, altrimenti vietato; se c''e'', dell''articolo, attivo e della stessa azienda del magazzino (E_MAG_SERIALE_*, E_MAG_ASSET_*); 8) ubicazione decisa dal MAGAZZINO: usa_ubicazioni => obbligatoria, altrimenti vietata; se c''e'', del magazzino, attiva (E_MAG_UBICAZIONE_*) e non ritirata (E_MAG_UBICAZIONE_RITIRATA). I numeri sono quelli dei passi di magazzino.fn_scrivi_movimento, che solleva il primo motivo. La leggono anche il piano dell''inventario (esito NON_POSTABILE) e le check di documento interno, bolla, reso e blocco: il pulsante si spegne per cio'' che il registro rifiuterebbe. Sotto RLS un lotto o un seriale di un''altra azienda non si vede e risponde come di un altro articolo; letti da una DEFINER, rispondono E_MAG_LOTTO_DI_ALTRO_EMITTENTE ed E_MAG_ASSET_DI_ALTRO_EMITTENTE. Non guarda se il magazzino esiste ed e'' attivo (passo 4 della primitiva) ne'' la disponibilita'' (script.fn_check_disponibilita_uscita). Le reason_key magazzino.riga.blocco.* sono chiavi i18n del frontend.';
 ```
 
 </div>

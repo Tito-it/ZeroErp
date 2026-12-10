@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.resi`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -94,7 +94,10 @@ cui era partita la bolla d'origine; in bozza lo si cambia. Chi riceve merce da c
 può metterla in un magazzino a parte («resi da verificare»): **dove la metti dice in che stato è**.
 Dev'essere un magazzino della stessa azienda del reso, e dopo la conferma non cambia più
 (`E_RESO_MAGAZZINO_INCOERENTE`, `E_RESO_MAGAZZINO_IMMUTABILE`). È obbligatorio alla conferma solo
-se il reso fa rientrare merce.
+se il reso fa rientrare merce. Se il magazzino della bolla nel frattempo è stato
+[ritirato](/dbzero/magazzino/tabelle/magazzini), il reso nasce senza, e chi lo fa sceglie dove
+mettere la merce; e un reso confermato lì non si annulla più, finché il magazzino resta ritirato
+(`E_MAG_MAGAZZINO_RITIRATO`).
 
 **Che cosa rientra** — i rientri, sotto le righe
 ([vendite.resi_righe_rientri](/dbzero/vendite/tabelle/resi_righe_rientri)). Il reso non sceglie di
@@ -133,6 +136,7 @@ Se un reso confermato restasse senza carico, lo segnala il presidio
   guard del cliente rifiuta un altro tipo, e i lettori cercano la bolla per `sorgente_id`.
 * 2026-11-08 — i carichi di magazzino dichiarano il reso con riga e rientro come dettaglio, al posto
   del tipo dedicato ai rientri.
+* 2026-12-10 — il magazzino ritirato non si propone (brief-db-revisione-magazzino).
 
 ---
 

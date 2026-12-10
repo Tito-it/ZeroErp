@@ -63,11 +63,11 @@ BEGIN
             NULL::uuid, VARIADIC ARRAY[]::text[]);
     END IF;
 
-    -- L'articolo si tiene a magazzino? Gli altri motivi della check (lotto o
-    -- seriale obbligatorio, ubicazione) parlano della posizione, che un
-    -- blocco non ha.
+    -- Il magazzino e' in uso, e l'articolo si tiene a magazzino? Gli altri
+    -- motivi della check (lotto o seriale obbligatorio, ubicazione) parlano
+    -- della posizione, che un blocco non ha.
     v_motivi := script.fn_check_riga_magazzino(p_magazzino_id, p_articolo_id);
-    IF v_motivi -> 0 ->> 'codice' = 'E_MAG_ARTICOLO_NON_GESTITO' THEN
+    IF v_motivi -> 0 ->> 'codice' IN ('E_MAG_MAGAZZINO_RITIRATO', 'E_MAG_ARTICOLO_NON_GESTITO') THEN
         PERFORM script.fn_raise_primo_motivo_se_presente(
             'magazzino', 'magazzino.fn_apri_blocco', v_motivi, NULL, NULL::uuid,
             jsonb_build_object('magazzino_id', p_magazzino_id, 'articolo_id', p_articolo_id));
@@ -96,7 +96,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION magazzino.fn_apri_blocco(p_magazzino_id bigint, p_articolo_id uuid, p_qta numeric, p_soggetto_ruolo_id bigint, p_nota text, p_lotto_id bigint, p_asset_id bigint, p_ubicazione_id bigint)
-IS 'VERBO: apre un blocco manuale, che riserva p_qta pezzi di un articolo in un magazzino per un beneficiario (p_soggetto_ruolo_id) o per un motivo (p_nota); almeno uno dei due. La quantita'' si passa POSITIVA. Prima riga: il permesso blocca_merce. SECURITY DEFINER: il magazzino dev''essere attivo e nel perimetro di chi agisce (E_MAG_MAGAZZINO_NON_VALIDO), l''articolo gestito a magazzino (E_MAG_ARTICOLO_NON_GESTITO). Il blocco e'' sul solo ARTICOLO: p_lotto_id, p_asset_id e p_ubicazione_id valorizzati sono E_MAG_BLOCCO_SOLO_ARTICOLO. Ferma gli scarichi degli altri; l''uscita verso il beneficiario lo consuma (magazzino.fn_consuma_blocchi), e chi non serve piu'' si libera con magazzino.fn_libera_blocco. Un blocco con la sola nota ferma tutti e si chiude solo liberandolo. Ritorna l''id del blocco.';
+IS 'VERBO: apre un blocco manuale, che riserva p_qta pezzi di un articolo in un magazzino per un beneficiario (p_soggetto_ruolo_id) o per un motivo (p_nota); almeno uno dei due. La quantita'' si passa POSITIVA. Prima riga: il permesso blocca_merce. SECURITY DEFINER: il magazzino dev''essere attivo e nel perimetro di chi agisce (E_MAG_MAGAZZINO_NON_VALIDO) e non ritirato (E_MAG_MAGAZZINO_RITIRATO), l''articolo gestito a magazzino (E_MAG_ARTICOLO_NON_GESTITO). Il blocco e'' sul solo ARTICOLO: p_lotto_id, p_asset_id e p_ubicazione_id valorizzati sono E_MAG_BLOCCO_SOLO_ARTICOLO. Ferma gli scarichi degli altri; l''uscita verso il beneficiario lo consuma (magazzino.fn_consuma_blocchi), e chi non serve piu'' si libera con magazzino.fn_libera_blocco. Un blocco con la sola nota ferma tutti e si chiude solo liberandolo. Ritorna l''id del blocco.';
 ```
 
 </div>

@@ -1,4 +1,4 @@
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 
 ### 🚪 I verbi di scrittura di magazzino — il modello comune
 
@@ -30,12 +30,10 @@ nello stesso ordine:
   di nascita. Quello del magazzino lo usano anche il provisioning dei dati di sviluppo e alcuni
   test, che non hanno un operatore con un livello. Non controlla il permesso.
 * La **tabella** fa rispettare vincoli, perimetro in scrittura, padri attivi e stati, per
-  chiunque scriva. Che una colonna non cambi dopo la nascita lo dice la tabella solo per il
-  codice del magazzino, il magazzino di un'ubicazione e quello di inventari e rettifiche.
-  L'emittente del magazzino, l'articolo e l'emittente di lotti e asset, partenza e arrivo del
-  trasferimento e la provenienza dei documenti interni restano fermi solo perché nessun verbo
-  li accetta in modifica. Il codice del magazzino è invece nella lista della modifica, e la
-  tabella lo rifiuta sempre.
+  chiunque scriva. Che una colonna non cambi dopo la nascita lo dice la tabella per il codice e
+  l'emittente del magazzino, il magazzino di un'ubicazione, l'articolo e l'emittente di lotti e
+  asset, il magazzino di inventari e rettifiche. Partenza e arrivo del trasferimento e la
+  provenienza dei documenti interni restano fermi solo perché nessun verbo li accetta in modifica.
 
 ### Modificare è mandare un delta
 
@@ -49,8 +47,8 @@ le colonne modificabili, per ridisegnare il form.
   la modifica. Si elimina solo un documento interno in bozza.
   ⚠️ La disattivazione passa solo finché nessuno li nomina: un magazzino, un'ubicazione, un
   lotto che compaiono in un movimento, in un blocco (anche chiuso) o in un documento non si
-  spengono più, nemmeno a saldo zero. È deciso che un'anagrafica usata non si spenga ma si
-  ritiri con `obsoleto_dal`.
+  spengono più, nemmeno a saldo zero. Un magazzino e un'ubicazione usati si **ritirano**, con la
+  data `obsoleto_dal`; un lotto finisce col suo saldo.
 * **Non girano come l'operatore**: girano come il proprietario delle tabelle, con un percorso
   di ricerca bloccato. Per questo il perimetro lo controllano loro, con lo stesso predicato
   della policy: dentro un verbo la sicurezza per riga non filtra.

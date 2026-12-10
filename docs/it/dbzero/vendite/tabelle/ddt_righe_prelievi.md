@@ -63,12 +63,16 @@
 | trg_ddt_righe_prelievi_a10_guard_kit_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION vendite.trgfn_ddt_righe_prelievi_guard()` |
 | trg_ddt_righe_prelievi_a10_guard_rif_asset_emittente_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_guard_riferimento_stesso_emittente('ddt_riga', 'ddt_riga_id', 'asset', 'asset_id')` |
 | trg_ddt_righe_prelievi_a10_guard_rif_asset_emittente_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_guard_riferimento_stesso_emittente('ddt_riga', 'ddt_riga_id', 'asset', 'asset_id')` |
-| trg_ddt_righe_prelievi_a10_guard_rif_lotto_emittente_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_guard_riferimento_stesso_emittente('ddt_riga', 'ddt_riga_id', 'lotto_magazzino', 'lotto_id')` |
 | trg_ddt_righe_prelievi_a10_guard_rif_lotto_emittente_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_guard_riferimento_stesso_emittente('ddt_riga', 'ddt_riga_id', 'lotto_magazzino', 'lotto_id')` |
+| trg_ddt_righe_prelievi_a10_guard_rif_lotto_emittente_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_guard_riferimento_stesso_emittente('ddt_riga', 'ddt_riga_id', 'lotto_magazzino', 'lotto_id')` |
 | trg_ddt_righe_prelievi_a10_lotti_require_attivo_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('magazzino', 'lotti', 'attivo', 'lotto_id', 'id')` |
 | trg_ddt_righe_prelievi_a10_lotti_require_attivo_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('magazzino', 'lotti', 'attivo', 'lotto_id', 'id')` |
-| trg_ddt_righe_prelievi_a10_ubicazioni_require_attivo_ins_708662 | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('magazzino', 'ubicazioni', 'attivo', 'ubicazione_id', 'id')` |
+| trg_ddt_righe_prelievi_a10_ubic_arrivo_non_ritirata_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent('magazzino', 'ubicazioni', 'obsoleto_dal', 'ubicazione_arrivo_id', 'id')` |
+| trg_ddt_righe_prelievi_a10_ubic_arrivo_non_ritirata_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent('magazzino', 'ubicazioni', 'obsoleto_dal', 'ubicazione_arrivo_id', 'id')` |
+| trg_ddt_righe_prelievi_a10_ubicazione_non_ritirata_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent('magazzino', 'ubicazioni', 'obsoleto_dal', 'ubicazione_id', 'id')` |
+| trg_ddt_righe_prelievi_a10_ubicazione_non_ritirata_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent('magazzino', 'ubicazioni', 'obsoleto_dal', 'ubicazione_id', 'id')` |
 | trg_ddt_righe_prelievi_a10_ubicazioni_require_attivo_ins_708662 | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('magazzino', 'ubicazioni', 'attivo', 'ubicazione_id', 'id')` |
+| trg_ddt_righe_prelievi_a10_ubicazioni_require_attivo_ins_708662 | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('magazzino', 'ubicazioni', 'attivo', 'ubicazione_id', 'id')` |
 | trg_ddt_righe_prelievi_a10_ubicazioni_require_attivo_ins_b9ef73 | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('magazzino', 'ubicazioni', 'attivo', 'ubicazione_arrivo_id', 'id')` |
 | trg_ddt_righe_prelievi_a10_ubicazioni_require_attivo_ins_b9ef73 | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('magazzino', 'ubicazioni', 'attivo', 'ubicazione_arrivo_id', 'id')` |
 | trg_ddt_righe_prelievi_audit_data_user_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |

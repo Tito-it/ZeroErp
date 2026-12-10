@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `config.tabelle_gestibili`
 
-> **Ultimo aggiornamento**: 13 novembre 2026
+> **Ultimo aggiornamento**: 11 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -20,6 +20,11 @@ una schermata dedicata. Ogni riga dice due cose:
 | --- | --- |
 | `lookup` | la tabella fornisce i valori delle tendine? |
 | `pannello` | la tabella si modifica dal pannello «Gestione tabelle»? |
+| `ammette_righe_nuove` | dal pannello si aggiungono righe, o solo si modificano quelle che ci sono? |
+
+`ammette_righe_nuove` è spento dove le righe le usa il programma cercandole per codice: oggi le
+causali di magazzino. Una riga aggiunta a mano non la userebbe nessuno. Lì il pannello propone solo le
+colonne dell'installazione.
 
 Fino al 25-09-2026 questo elenco stava nel backend, in una costante. Adesso è un
 dato del database, e il verbo del pannello lo legge per sapere cosa può scrivere.

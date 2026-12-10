@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `config.fn_pannello_colonne_scrivibili()`
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 11 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -35,6 +35,20 @@ Le colonne che il database compila da solo, per ogni riga:
 * le colonne di audit (chi e quando ha inserito o modificato);
 * `tx_id`, `uid`;
 * le colonne calcolate e quelle numerate in automatico senza eccezioni.
+
+---
+
+### Dove le righe le porta il programma
+
+In alcune tabelle, come le causali di magazzino, le righe arrivano con il programma e dal pannello non
+ne nascono (`ammette_righe_nuove` spento in
+[config.tabelle_gestibili](/dbzero/config/tabelle/tabelle_gestibili)). Lì restano fuori anche le
+**colonne che un aggiornamento riscrive**: quelle del programma e le note strutturate (`meta`). Se il
+form le offrisse, ciò che si scrive si perderebbe al primo aggiornamento, senza un avviso. Restano le
+colonne dell'installazione: per le causali, la descrizione e l'ordine.
+
+Dove le righe nuove si possono aggiungere, le colonne restano tutte: una riga nuova le vuole, e sulle
+righe del programma le ferma la tabella.
 
 ---
 

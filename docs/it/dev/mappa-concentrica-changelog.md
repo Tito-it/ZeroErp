@@ -1,6 +1,6 @@
 # Mappa Concentrica — Changelog
 
-> **Ultimo aggiornamento**: 29 novembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 
 > Cronologia datata degli aggiornamenti della [Mappa Concentrica](../mappa-concentrica.md).
 > La mappa mostra solo lo **stato corrente** per anello; questo documento conserva la storia,
@@ -41,6 +41,142 @@
 > ⛔ **Si compatta in questo file, non in un archivio a parte.** I riferimenti ai
 > documenti vivono anche nei `COMMENT` SQL e in changeSet già mergiati, che non
 > si toccano: l'URL di questo changelog deve restare uno.
+
+---
+
+## 10 dicembre 2026
+
+> Copre il periodo **30 novembre – 10 dicembre**: dal merge `76a33dccc` (29 novembre, 19:45, dove si
+> fermava la voce del 29) al merge `7ac236777` (10 dicembre, 19:25). Undici giorni, **589 changeSet**
+> aggiunti (200 in `anagrafiche`, 116 in `script`, 85 in `vendite`, 59 in `dbops`, 26 in `config`, 23
+> in `90_end`, 21 in `magazzino`, 15 in `80_data`, 14 in `catalogo`, 9 in `pratiche`, 7 in
+> `pagamenti`, 6 in `documenti`, 2 in `shop`, in `maintenance` e in `85_pgagent`, 1 in `storico` e in
+> `acquisti`), **PR dalla #308 alla #423**; **trentuno documenti entrati in `work-done`**: sedici
+> brief chiusi, quattro archivi «-storia» e undici documenti più vecchi. Si scrive per **temi**: sono
+> dieci più un «In breve», e l'ultimo riguarda i cantieri ancora aperti.
+>
+> ⚠️ Fuori da questa voce: il giro 4 della revisione di `magazzino` (il ritiro di magazzini e
+> ubicazioni, `20261210-34 … -54`), scritto e provato sullo scratch ma non applicato né committato, e
+> la metà BE/FE dello stesso cantiere, committata dopo la mezzanotte (`75c324804`, 11 dicembre).
+
+**Anello 0 (`storico`) — Lo storico è chiuso: chi lo scrive, quando, e di quali tabelle.** Tre brief,
+tutti archiviati. *Chi*: lo scrive il trigger come proprietario, l'app lo legge soltanto; la classe di
+una tabella ha un marcatore solo, il registro `config.storico_set_storicizza`, la colonna
+`storicizza` esce dalle madri e `p_user` dalle firme (1-12). *Quando*: nessuna versione nuova se la
+riga non cambia (`script.fn_colonne_tecniche` dice quali colonne non contano), e cinquantacinque
+tabelle del pannello di configurazione entrano nello storico continuo (1-12). *I documenti*: una bozza
+non fa storia, le versioni partono dall'emissione (2-12). Residuo: ordini e bolle d'acquisto tornano
+in quella classe col cantiere `acquisti`. Vedi
+[brief-db-storico-scrivibile-dall-app.md](work-done/2026/brief-db-storico-scrivibile-dall-app.md),
+[brief-db-storico-continuo-versioni-e-tabelle.md](work-done/2026/brief-db-storico-continuo-versioni-e-tabelle.md),
+[brief-db-storico-documenti-dall-emissione.md](work-done/2026/brief-db-storico-documenti-dall-emissione.md).
+
+**Anello 0 — Il primo errore che si legge è quello giusto.** L'ordine dei guard diventa una regola: i
+lucchetti in fase `a03`, l'immutabilità in `a05`, i controlli di valore da `a10`. Chi modifica un
+documento emesso legge «non si può più cambiare», non un rilievo sul valore che stava scrivendo; i
+lucchetti hanno il loro registro (8-12). Un riferimento a una riga che non esiste si ferma prima della
+chiave esterna, col nome del campo (`E_PADRE_INESISTENTE`, automazione `PADRI_ESISTENTI`, fase
+`a09`), e il BE ritira le sue traduzioni del `23503` (4-12). Nel confronto «la riga è cambiata?» non
+entrano più le colonne generate (`script.fn_colonne_fuori_confronto`), differenze dell'audit comprese
+(4-12). Nessuna funzione passa più al log il `tx_id` della riga: erano 151, e il cancello ora vale per
+tutte (4-12). Residui dell'ordine dei guard nel registro. Vedi
+[brief-db-immutabilita-parla-per-prima.md](work-done/2026/brief-db-immutabilita-parla-per-prima.md)
+([storia](work-done/2026/brief-db-immutabilita-parla-per-prima-storia.md)),
+[brief-db-padre-inesistente-prima-della-fk.md](work-done/2026/brief-db-padre-inesistente-prima-della-fk.md),
+[brief-db-guard-confronto-riga-colonne-generate.md](work-done/2026/brief-db-guard-confronto-riga-colonne-generate.md),
+[brief-db-tx-id-dei-guard.md](work-done/2026/brief-db-tx-id-dei-guard.md).
+
+**Anello 0 — La RLS chiede chi sei una volta per istruzione.** Il test di ruolo delle policy sta in una
+sottoquery scalare: 209 policy su 186 tabelle, con un presidio che rifiuta la forma nuda. Lo stesso
+difetto stava in tre viste del cruscotto di competenza, che ricalcolavano il perimetro a ogni riga, e
+in una quarta che interrogava tre volte il soggetto da verificare: corrette e misurate come le vede
+l'app, con lo strumento nuovo `scripts/misura_query_come_app.py`. Archiviato il 10-12. Vedi
+[brief-db-policy-test-di-ruolo-una-volta-per-istruzione.md](work-done/2026/brief-db-policy-test-di-ruolo-una-volta-per-istruzione.md).
+
+**Anello 1 (`anagrafiche`) — La revisione è chiusa.** Aperta il 22-11, chiude con gli ultimi temi:
+vettori e prestatori di servizi di pagamento (T13), il cliente e il suo punto di fornitura (T3), la
+forma degli oggetti (T11), i metadati e una formula unica per `indirizzo_normalizzato`. Archiviata il
+4-12. Vedi [brief-db-revisione-anagrafiche.md](work-done/2026/brief-db-revisione-anagrafiche.md)
+([storia](work-done/2026/brief-db-revisione-anagrafiche-storia.md)).
+
+**Anello 1 (`anagrafiche`) — Il soggetto che si spegne, la garanzia, la catena delle forniture.** Il
+contatto obbligatorio si giudica quando il soggetto nasce e quando un contatto se ne va, così un
+soggetto si può spegnere senza restare bloccato dai propri contatti; dall'interfaccia lo spegnimento
+non si offre, per decisione (2-12). Il tipo di garanzia del cliente è un catalogo
+(`config.tipi_garanzia`) col valore proposto in un parametro (1-12). La catena delle istanze su un
+punto di fornitura si ricalcola intera da tutte le righe, non più dalla sola riga toccata (1-12). Vedi
+[brief-db-spegnimento-del-soggetto.md](work-done/2026/brief-db-spegnimento-del-soggetto.md),
+[brief-db-tipi-di-garanzia-del-cliente.md](work-done/2026/brief-db-tipi-di-garanzia-del-cliente.md),
+[brief-db-catena-istanze-pdp.md](work-done/2026/brief-db-catena-istanze-pdp.md).
+
+**Anello 3 (`vendite`) — La nota di credito restituisce il plafond.** Una nota di credito su una
+fattura in esenzione rende l'importo allo **stesso** titolo che l'aveva coperta, anche se nel frattempo
+è scaduto, entro due tetti: quanto aveva consumato la riga rettificata e quanto aveva
+consumato, al netto, la fattura. Il consumo del lotto è un passo a sé della fatturazione (`consuma_plafond_lotto`). Archiviato
+il 2-12 con due residui nel registro; il collaudo a video ha il suo
+[copione](work-in-progress/collaudo-in-app-titoli-iva-restituzione-plafond.md), da eseguire. Vedi
+[brief-db-titoli-iva-restituzione-plafond.md](work-done/2026/brief-db-titoli-iva-restituzione-plafond.md).
+
+**Anello 3 (`vendite`) — Le righe del documento: posto, descrizione, note, kit.** La posizione di una
+riga la decide il DB: le frecce la scambiano con la vicina della stessa sezione, gli oneri stanno dopo
+gli articoli, e lo smistamento del preventivo rispetta l'ordine del documento. La descrizione arriva a
+200 caratteri e si corregge riga per riga, reso compreso. Le note di riga segnate «in stampa»
+viaggiano lungo la catena fino alla fattura e alla carta, e sei modelli di stampa standard hanno la
+forma nuova. Un kit in fattura porta la sua testa, il suo nome e le sue note. ⚠️ Il cantiere **non è
+chiuso**: la stampa e la videata della fattura devono imparare l'ancora `KIT` (vedi l'ultimo tema). La
+parte fatta è in archivio. Vedi
+[archivio](work-done/2026/brief-db-righe-documento-posizione-descrizione-note-storia.md),
+[brief vivo](work-in-progress/brief-db-righe-documento-posizione-descrizione-note.md).
+
+**Anello 2 (`magazzino`) — La revisione: il valore sta sul movimento, l'inventario vale a fine
+giorno.** Aperta il 5-12, applicati i giri 1, 2 e 3 (10-12). Il valore di un movimento si scrive sul
+movimento e non si ricalcola; uno storno non porta via più valore di quanto ce n'è; la disponibilità si
+legge per scaffale; il blocco di merce è per articolo, lo consuma il suo beneficiario e l'annullo lo
+riapre. L'inventario fotografa la **chiusura** del suo giorno: si registra a giorno finito, e il giorno
+contato non si riapre per gli articoli contati. Vedi
+[brief-db-revisione-magazzino.md](work-in-progress/brief-db-revisione-magazzino.md).
+
+**Permessi e accessi — L'area clienti: una veste, la porta dell'azienda, l'iscrizione da sé.** Il
+cliente ha una veste sola per azienda (`CLIENTE`; `SHOP_CUSTOMER` è ritirata) ed entra dalla **porta**
+di un'azienda: un indirizzo pubblico, una porta principale, e fra due vince la più precisa. Privati e
+partite IVA si iscrivono da sé: domanda, collegamento per email, conferma, coda dell'operatore quando
+serve, freno ai tentativi. Il codice fiscale lo calcola e lo confronta il DB; l'identificativo fiscale
+si corregge solo in una finestra; chi nasce dall'iscrizione resta **da verificare** e finché lo è non
+riceve documenti fiscali. I token monouso si scrivono solo dai verbi. Ritirati l'attivazione dello
+shop, il controllo pubblico dell'email e il modello di invito dello shop. ⚠️ Il cantiere **non è
+chiuso** (vedi l'ultimo tema). Vedi
+[archivio](work-done/2026/brief-db-accessi-area-clienti-storia.md),
+[brief vivo](work-in-progress/brief-db-accessi-area-clienti.md).
+
+**Interfaccia — La stessa pagina in più schede.** Trentasette pagine si aprono anche due volte: ogni
+scheda ha i suoi filtri e il suo stato, un pannello laterale resta alla scheda che l'ha aperto, e una
+finestra chiede se tornare su una scheda già aperta o aprirne un'altra. Archiviato l'8-12, collaudo
+superato. Chiusa a video anche la partenza delle liste dal preset scelto dal DB (7-12). Vedi
+[brief-fe-content-tab-piu-schede-stessa-pagina.md](work-done/2026/brief-fe-content-tab-piu-schede-stessa-pagina.md),
+[brief-be-collaudo-partenza-liste-dal-preset.md](work-done/2026/brief-be-collaudo-partenza-liste-dal-preset.md).
+
+**In breve.** Chiuso il [brief degli endpoint senza porta](work-done/2026/brief-be-endpoint-senza-porta.md)
+(1-12): tre rotte ritirate, la coda delle email passa all'analisi della mail del documento. Tre guide
+nuove: [le righe del documento](../guide/righe-del-documento.md), [la distinta dei
+kit](../guide/distinta-dei-kit.md), [le unità di misura](../guide/unita-di-misura.md). Senza un brief:
+gli SQL una tantum stanno in `scripts/sql/una-tantum/` e sotto `docs/` non ce n'è più; un valore che
+non è testo in un campo di testo è un `400`, non una conversione; le pratiche hanno un documento vivo
+solo, [gestione-pratiche-come-procedere](work-in-progress/gestione-pratiche-come-procedere.md). Il
+registro dei pgTAP rossi della CI scende da 17 a **14**, quello dello scratch da 14 a **12**, e le
+regressioni fuori registro sono rientrate (corse intere verdi il 9 e il 10-12).
+
+**Cantieri aperti.** *Righe del documento*: ⛔ finché stampa e videata non conoscono l'ancora `KIT`, la
+stampa di una fattura con le note di un kit si ferma. *Magazzino*: il ritiro di magazzini e ubicazioni
+(giro 4), i documenti interni (giro 5), i metadati e la guida. *Area clienti*: il secondo giro sui
+token monouso, il modulo d'ingresso del cliente, la prova dalla porta vera, che cosa diventa il
+negozio. Decisi e non iniziati: il [permesso sul
+sotto-oggetto](work-in-progress/brief-db-be-fe-permessi-sotto-oggetti.md) (4-12) e la [mail del
+documento stampato](work-in-progress/analisi-email-documenti-stampati.md) (1-12). Aperti e non
+iniziati: i [temi del cliente](work-in-progress/clienti-temi-aperti.md) e il
+[reseller](work-in-progress/brief-db-reseller.md). ⛔ **La CI**: l'ultima corsa del periodo (PR #423)
+si ferma al cancello «nessun codice allarga il proprio significato»: due codici della revisione di
+`magazzino` (`E_MAG_CHIAMATA_NON_VALIDA`, `E_MAG_STORNO_INCOERENTE`) hanno preso una classe in più, e
+su quella corsa i test Django e pgTAP non sono girati.
 
 ---
 

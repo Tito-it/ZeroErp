@@ -63,6 +63,16 @@ BEGIN
         script.fn_utente_di_sessione('config.fn_pannello_scrivi'),
         v_voce.app_label, v_voce.model_name, 'TUTTO');
 
+    -- 1-bis. La tabella ammette righe nuove? Dove le righe le porta il
+    --   software, una riga nata qui non la userebbe nessuna funzione.
+    IF p_id IS NULL AND NOT v_voce.ammette_righe_nuove THEN
+        PERFORM script.fn_log_and_raise_error(
+            'config', 'config.fn_pannello_scrivi', 'E_PANNELLO_RIGHE_NUOVE_NON_AMMESSE',
+            jsonb_build_object('tabella', p_tabella),
+            NULL::uuid,
+            VARIADIC ARRAY[]::text[]);
+    END IF;
+
     -- 2. Il payload: un oggetto non vuoto, solo colonne scrivibili.
     IF p_dati IS NULL OR jsonb_typeof(p_dati) <> 'object' OR p_dati = '{}'::jsonb THEN
         PERFORM script.fn_log_and_raise_error(
@@ -141,7 +151,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION config.fn_pannello_scrivi(p_tabella text, p_id bigint, p_dati jsonb)
-IS 'VERBO del pannello di configurazione (modello «una scrittura = un verbo», D-3 di brief-db-permesso-nel-verbo-di-scrittura). Scrive una riga di una tabella di config.tabelle_gestibili con pannello = true: p_id NULL = INSERT, altrimenti UPDATE per id. Passo 0: tabella in lista, esistente e SENZA RLS (il verbo non sa rimettere un perimetro, D-P2) -> altrimenti E_PANNELLO_TABELLA_NON_AMMESSA. Passo 1: script.fn_guard_livello(utente, app_label, model_name, TUTTO) sull''oggetto della riga di lista, non sull''area del pannello (E_PERMESSO_NEGATO). Passo 2: p_dati oggetto jsonb non vuoto (E_PANNELLO_DATI_VUOTI) con sole colonne scrivibili, che da'' config.fn_pannello_colonne_scrivibili (sede unica della regola, letta anche dal metadata del backend); una chiave estranea si RIFIUTA (E_PANNELLO_CAMPO_NON_AMMESSO con campo, D-P3). Passo 3: valori convertiti da jsonb_populate_record sul tipo di riga, scritte solo le colonne del payload; UPDATE su id assente -> E_PANNELLO_RIGA_NON_TROVATA. Ritorna la riga con id e le colonne scrivibili, cioe'' i campi del form. I trigger della tabella scattano come sempre. Nessun DELETE. SECURITY DEFINER del proprietario con search_path bloccato; il nome della tabella si compone dalla lista con format(%I.%I). Brief: brief-db-pannello-config-verbo-generico §3.3 e §6. Rev 2026-10-17: la scrittura del passo 3 la fa il BB script.fn_scrivi_riga_da_jsonb e la chiave estranea del passo 2 la trova script.fn_prima_chiave_estranea (regola del 2, brief-db-processi-accensione-per-ambiente 2b-1); comportamento, codici e firma invariati. Rev 2026-11-13: passo 2-bis, una stringa vuota o di soli spazi destinata a una colonna di testo nullable diventa null prima della scrittura (l''assenza ha una forma sola; le colonne NOT NULL la ricevono com''e''). Brief: brief-db-token-null-dei-seed D5.';
+IS 'VERBO del pannello di configurazione: ogni scrittura del pannello passa da qui. Scrive una riga di una tabella di config.tabelle_gestibili con pannello = true: p_id NULL = INSERT, altrimenti UPDATE per id. Passo 0: tabella in lista, esistente e SENZA RLS (il verbo non sa rimettere un perimetro) -> altrimenti E_PANNELLO_TABELLA_NON_AMMESSA. Passo 1: script.fn_guard_livello(utente, app_label, model_name, TUTTO) sull''oggetto della riga di lista, non sull''area del pannello (E_PERMESSO_NEGATO). Passo 1-bis: una riga nuova su una tabella con ammette_righe_nuove = false e'' E_PANNELLO_RIGHE_NUOVE_NON_AMMESSE. Passo 2: p_dati oggetto jsonb non vuoto (E_PANNELLO_DATI_VUOTI) con sole colonne scrivibili, che da'' config.fn_pannello_colonne_scrivibili (sede unica della regola, letta anche dal metadata del backend); una chiave estranea, trovata da script.fn_prima_chiave_estranea, si RIFIUTA (E_PANNELLO_CAMPO_NON_AMMESSO con campo). Passo 2-bis: una stringa vuota o di soli spazi destinata a una colonna di testo nullable diventa null prima della scrittura (l''assenza ha una forma sola); le colonne NOT NULL la ricevono com''e''. Passo 3: valori convertiti da jsonb_populate_record sul tipo di riga e scritti da script.fn_scrivi_riga_da_jsonb, solo le colonne del payload; UPDATE su id assente -> E_PANNELLO_RIGA_NON_TROVATA. Ritorna la riga con id e le colonne scrivibili, cioe'' i campi del form. I trigger della tabella scattano come sempre. Nessun DELETE. SECURITY DEFINER del proprietario con search_path bloccato; il nome della tabella si compone dalla lista con format(%I.%I).';
 ```
 
 </div>

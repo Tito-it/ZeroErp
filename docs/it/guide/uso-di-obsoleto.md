@@ -1,6 +1,6 @@
 # Guida — Mandare in pensione una voce di catalogo (`obsoleto_dal`)
 
-> **Ultimo aggiornamento**: 1 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori database e backend
 >
@@ -12,6 +12,7 @@
 > * [dbops.trgfn_child_requires_non_obsolete_via_ponte](/dbzero/dbops/funzioni/trgfn_child_requires_non_obsolete_via_ponte) — il guard a due passi: il padre sta dietro un ponte
 > * [script.fn_e_obsoleto](/dbzero/script/funzioni/fn_e_obsoleto) — il predicato unico: «ritirato alla data operativa»
 > * [script.fn_check_articolo_riga_su_contesto](/dbzero/script/funzioni/fn_check_articolo_riga_su_contesto) — la check delle righe di documento, con il motivo `E_ARTICOLO_OBSOLETO`
+> * [script.fn_check_magazzino_ritirabile](/dbzero/script/funzioni/fn_check_magazzino_ritirabile) — il ritiro di un magazzino o di un'ubicazione: si può?
 > * [catalogo.fn_articoli_ammessi](/dbzero/catalogo/funzioni/fn_articoli_ammessi) — il picker degli articoli di riga, che legge la stessa check
 >
 > **Vedi anche** — tabelle:
@@ -21,6 +22,7 @@
 > * [catalogo.articoli](/dbzero/catalogo/tabelle/articoli) — il secondo caso: l'articolo ritirato
 > * [anagrafiche.conti_bancari](/dbzero/anagrafiche/tabelle/conti_bancari) — il terzo caso: il conto che la banca ha chiuso
 > * [anagrafiche.emittenti_fiscali](/dbzero/anagrafiche/tabelle/emittenti_fiscali) — il quarto caso: l'azienda che ha lavorato e smette
+> * [magazzino.magazzini](/dbzero/magazzino/tabelle/magazzini) · [magazzino.ubicazioni](/dbzero/magazzino/tabelle/ubicazioni) — il quinto caso: il posto che si svuota e chiude
 >
 > **Vedi anche** — guide correlate:
 >
@@ -115,7 +117,8 @@ Per chi gestisce i dati, l'azione è una sola: **valorizzare la data `obsoleto_d
 
 * Vuoi ritirarla **da subito**? Metti la data di **oggi**.
 * Vuoi un **ritiro programmato** (es. "da inizio anno prossimo")? Metti la **data futura**: fino
-  a quel giorno resta selezionabile.
+  a quel giorno resta selezionabile. ⛔ Non per un magazzino o un'ubicazione: si ritirano solo da
+  vuoti, e il vuoto di oggi non vale per domani (*Il caso del posto vuoto*, sotto).
 
 Non serve (e non si deve) cancellare la voce né toccare `attivo`. Per **rimetterla in uso**,
 basta svuotare di nuovo `obsoleto_dal`.
@@ -240,6 +243,28 @@ nascita: dopo, conta solo il cambio di articolo.
 
 ---
 
+## Il caso del posto vuoto: magazzini e ubicazioni
+
+Un deposito che chiude e uno scaffale tolto si ritirano con `obsoleto_dal`, ma qui la voce in pensione
+**contiene** qualcosa, e tre regole cambiano:
+
+| La regola di tutti | Per un magazzino o un'ubicazione | Perché |
+| --- | --- | --- |
+| si scrive la data e basta | si ritira solo un posto **vuoto**: saldo zero in ogni posizione, nessun blocco, nessun documento che possa ancora muovere merce lì | la merce rimasta dentro non uscirebbe più |
+| la data può essere **futura** | la data va dal giorno dell'ultimo movimento a **oggi** | il saldo zero si controlla quando si scrive la data: con una data futura, quel giorno il posto potrebbe essere di nuovo pieno |
+| lo storico continua ad avanzare | non si registra **nessun** movimento, nemmeno per annullare un documento vecchio | «ritirato» vuol dire «vuoto» sempre, non solo il giorno del ritiro |
+
+Chi deve correggere qualcosa di vecchio toglie la data, corregge, e ritira di nuovo a vuoto. I motivi
+li elenca [`script.fn_check_magazzino_ritirabile`](/dbzero/script/funzioni/fn_check_magazzino_ritirabile).
+
+Anche la bolla **derivata** da un ordine si ferma, a differenza dell'articolo ritirato: da un posto
+vuoto non può uscire niente. Il magazzino predefinito non si ritira: prima se ne nomina un altro.
+
+**Lotto** e **seriale** non si ritirano: il lotto finisce col suo saldo, il seriale col suo stato. Una
+data sarebbe una seconda sede dello stesso fatto.
+
+---
+
 ## Quando smettere di cablare a mano
 
 Oggi si aggancia **un trigger per relazione**: semplice e leggibile finché i casi sono pochi.
@@ -252,18 +277,19 @@ trigger, sullo stile del framework che già genera i controlli su `attivo`. Per 
 
 ## Dove è applicato
 
-**La colonna** è su quindici tabelle, in sei schemi:
+**La colonna** è su diciotto tabelle, in sette schemi:
 
 | Schema      | Cataloghi con `obsoleto_dal`                                                           |
 | ----------- | -------------------------------------------------------------------------------------- |
 | `pratiche`  | `tipi_prestazione`, `template_flussi`                                                  |
 | `catalogo`  | `articoli`                                                                             |
-| `config`    | `classi_errore`, `codici_errore`, `eventi_dominio`, `registri_giornale`, `tipi_entita`, `tipi_garanzia` |
+| `config`    | `classi_errore`, `codici_errore`, `eventi_dominio`, `registri_giornale`, `tipi_entita`, `tipi_garanzia`, `stradario` (la via soppressa) |
 | `dbops`     | `processi`, `presidi`                                                                  |
 | `pagamenti` | `vendite_contabili_stati`, `vendite_contabili_righe_stati`                             |
 | `anagrafiche` | `conti_bancari`, `emittenti_fiscali`: non cataloghi ma entità, il conto che la banca ha chiuso e l'azienda che smette |
+| `magazzino` | `magazzini`, `ubicazioni`: entità, il posto che si svuota e chiude |
 
-**Il guard generico** è agganciato su diciassette relazioni:
+**Il guard generico** è agganciato su trentotto relazioni:
 
 | Figlio (istanza)            | FK                    | Padre (catalogo)            | Esenzione                              |
 | --------------------------- | --------------------- | --------------------------- | -------------------------------------- |
@@ -278,6 +304,16 @@ trigger, sullo stile del framework che già genera i controlli su `attivo`. Per 
 | `vendite.listini` | `emittente_soggetto_ruolo_id` | `anagrafiche.emittenti_fiscali` (`soggetto_ruolo_id`) | — |
 | `vendite.ddt` | `emittente_fiscale_id` | `anagrafiche.emittenti_fiscali` | `sorgente_tipo_id`: la bolla derivata da un documento |
 | `magazzino.magazzini` | `emittente_fiscale_id` | `anagrafiche.emittenti_fiscali` | — |
+| `magazzino.ubicazioni`, `inventari`, `rettifiche`, `movimenti_attesi` | `magazzino_id` | `magazzino.magazzini` | — |
+| `magazzino.trasferimenti`, `eventi_assets` | `magazzino_id_from`, `magazzino_id_to` | `magazzino.magazzini` | — |
+| `vendite.ddt` | `magazzino_id`, `magazzino_arrivo_id` | `magazzino.magazzini` | — |
+| `vendite.resi` | `magazzino_id` | `magazzino.magazzini` | — |
+| `magazzino.ubicazioni` | `parent_id` | `magazzino.ubicazioni` | — |
+| `magazzino.movimenti_attesi`, `inventari_righe`, `rettifiche_righe` | `ubicazione_id` | `magazzino.ubicazioni` | — |
+| `magazzino.trasferimenti_righe` | `ubicazione_id_da`, `ubicazione_id_a` | `magazzino.ubicazioni` | — |
+| `vendite.ddt_righe_prelievi` | `ubicazione_id`, `ubicazione_arrivo_id` | `magazzino.ubicazioni` | — |
+| `vendite.resi_righe_rientri` | `ubicazione_id` | `magazzino.ubicazioni` | — |
+| `anagrafiche.indirizzi_dettaglio` | `stradario_id` | `config.stradario` | — |
 | `anagrafiche.clienti` | `garanzia_tipo` | `config.tipi_garanzia` (`codice_interno`) | — |
 
 **Il guard a due passi** serve le righe che nominano il padre attraverso un **ponte**:

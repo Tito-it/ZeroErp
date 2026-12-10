@@ -1,0 +1,59 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# UN EVENTO DI UN SERIALE RESTA NELLA SUA AZIENDA: magazzino.eventi_assets
+#   Brief: brief-db-revisione-magazzino §15.
+#
+#   ── PERCHE' ──────────────────────────────────────────────────────────
+#   L'evento nomina un seriale e fino a due magazzini, e niente obbligava i tre a essere della
+#   stessa azienda; ne' chi scrive a esserne operatore, quando la scrittura passa da una
+#   funzione del proprietario. I due guard sono quelli gia' montati sulle altre tabelle di
+#   magazzino: il perimetro di chi scrive e il riferimento della stessa azienda.
+#   Rollback: forward-only.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/magazzino/20261210-50-create-trigger-eventi-assets-guard-emittente-mctit.yaml
+
+  - changeSet:
+      id: 20261210-50-create-trigger-eventi-assets-guard-emittente
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        magazzino.eventi_assets: chi scrive opera per l'azienda del seriale, e i due magazzini sono
+        della stessa azienda del seriale.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE TRIGGER trg_eventi_assets_a10_guard_emittente_scope_ins_upd
+                  BEFORE INSERT OR UPDATE
+                  ON magazzino.eventi_assets
+                  FOR EACH ROW
+                  EXECUTE FUNCTION script.trgfn_guard_emittente_scope('asset', 'asset_id');
+              COMMENT ON TRIGGER trg_eventi_assets_a10_guard_emittente_scope_ins_upd ON magazzino.eventi_assets IS
+                'Chi scrive l''evento opera per l''azienda del seriale.';
+
+              CREATE TRIGGER trg_eventi_assets_a10_guard_rif_mag_from_emittente_ins_upd
+                  BEFORE INSERT OR UPDATE
+                  ON magazzino.eventi_assets
+                  FOR EACH ROW
+                  EXECUTE FUNCTION script.trgfn_guard_riferimento_stesso_emittente('asset', 'asset_id', 'magazzino', 'magazzino_id_from');
+              COMMENT ON TRIGGER trg_eventi_assets_a10_guard_rif_mag_from_emittente_ins_upd ON magazzino.eventi_assets IS
+                'Il magazzino di partenza e'' dell''azienda del seriale (E_RIFERIMENTO_DI_ALTRO_EMITTENTE).';
+
+              CREATE TRIGGER trg_eventi_assets_a10_guard_rif_mag_to_emittente_ins_upd
+                  BEFORE INSERT OR UPDATE
+                  ON magazzino.eventi_assets
+                  FOR EACH ROW
+                  EXECUTE FUNCTION script.trgfn_guard_riferimento_stesso_emittente('asset', 'asset_id', 'magazzino', 'magazzino_id_to');
+              COMMENT ON TRIGGER trg_eventi_assets_a10_guard_rif_mag_to_emittente_ins_upd ON magazzino.eventi_assets IS
+                'Il magazzino di arrivo e'' dell''azienda del seriale (E_RIFERIMENTO_DI_ALTRO_EMITTENTE).';

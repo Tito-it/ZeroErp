@@ -30,6 +30,11 @@
 
 # ⭐ REV 2026-11-30 — via storicizza (brief-db-storico-scrivibile-dall-app, giro 2, blocco 2b):
 #   la colonna esce dalle madri (90_end/20261129-14), dal CSV e da `columns:`.
+#
+# ⭐ REV 2026-12-10 — via is_installazione_asset (brief-db-revisione-magazzino, Q7): la
+#   colonna esce dalla tabella (00_schema/20261210-37), dal CSV e da `columns:`. Dallo stesso
+#   giorno la tabella e' nel primo impianto per colonna (Q22): su una riga che l'installazione
+#   ha cambiato, descrizione e ordine del CSV non si riscrivono.
 
 databaseChangeLog:
   - changeSet:
@@ -74,6 +79,5 @@ databaseChangeLog:
                   name: data_update
                   type: STRING
                   defaultValue: "NOW()"
-              - column: { name: is_installazione_asset, type: BOOLEAN }
               - column: { name: is_rettifica, type: BOOLEAN }
               - column: { name: consente_stock_negativo, type: BOOLEAN }

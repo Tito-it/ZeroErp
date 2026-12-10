@@ -68,6 +68,7 @@ search:
 - [fn_check_lotto_annullabile](manual/fn_check_lotto_annullabile.md) — Elenca i **motivi che impediscono l'annullamento** di un lotto di fatturazione. Funzione **pura** (`fn_check_*`): non solleva errori di dominio e non scrive. Ritorna `[]` quando l'annullamento è lecito.
 - [fn_check_lotto_fatture_pre_fiscali](manual/fn_check_lotto_fatture_pre_fiscali.md) — (latest review 12-11-2026) Dice se le fatture di un lotto sono ancora **demolibili**, cioè se nessuna ha superato lo stato pre-fiscale. Funzione **pura** (`fn_check_*`): non solleva errori di dominio e non scrive. Ritorna `[]` quando tutte le fatture del lotto sono pre-fiscali.
 - [fn_check_lotto_riportabile_a_draft](manual/fn_check_lotto_riportabile_a_draft.md) — Elenca i **motivi che impediscono il ritorno in bozza** di un lotto di fatturazione. Funzione **pura** (`fn_check_*`): non solleva errori di dominio e non scrive. Ritorna `[]` quando il ritorno è lecito.
+- [fn_check_magazzino_ritirabile](manual/fn_check_magazzino_ritirabile.md) — **Dice se un magazzino, o una sua ubicazione, si può ritirare da una certa data.** Risponde `[]` se sì, altrimenti **tutti** i motivi per cui no. Non scrive e non solleva: a sollevare il primo motivo sono i controlli delle due tabelle, quando si scrive la data.
 - [fn_check_operatore_invitabile](manual/fn_check_operatore_invitabile.md)
 - [fn_check_ordine_annullabile](manual/fn_check_ordine_annullabile.md) — Elenca i motivi che impediscono di **annullare** un ordine: merce già uscita con una bolla figlia viva, oppure righe di commessa già `EMESSA`. Un elenco vuoto vuol dire che l'annullamento è lecito.
 - [fn_check_ordine_confermabile](manual/fn_check_ordine_confermabile.md) — (rev 2026-11-03 — il motivo dei soli oneri · funzione nata il 2026-08-29)
@@ -214,6 +215,7 @@ search:
 - [fn_login_attesa_secondi](manual/fn_login_attesa_secondi.md) — (scritta il 25-09-2026)
 - [fn_login_freno_passo](manual/fn_login_freno_passo.md) — (scritta il 25-09-2026)
 - [fn_login_parametri](manual/fn_login_parametri.md) — (scritta il 25-09-2026)
+- [fn_magazzino_documenti_aperti](manual/fn_magazzino_documenti_aperti.md) — **Elenca i documenti che possono ancora far entrare o uscire merce da un magazzino.** Con un'ubicazione, solo quelli che la nominano.
 - [fn_mese_di](manual/fn_mese_di.md) — Il primo giorno del mese di un giorno: il **mese di competenza** di una data, calcolato sul calendario.
 - [fn_mesi_del_tratto](manual/fn_mesi_del_tratto.md) — I mesi di calendario che un tratto di giorni tocca, dal mese del primo giorno a quello dell'ultimo, compresi: una riga per mese, in ordine, con il primo giorno (`mese`) e l'ultimo (`fine_mese`).
 - [fn_mesi_dopo](manual/fn_mesi_dopo.md) — Un giorno spostato di un certo numero di mesi di calendario, in avanti o indietro (un numero negativo va indietro).
