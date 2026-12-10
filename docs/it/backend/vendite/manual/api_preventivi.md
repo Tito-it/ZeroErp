@@ -654,6 +654,8 @@ natura-aware il 2026-06-12: `vw_preventivi_smistamento` + `_righe`, le vecchie
   predicato `IN_COMMESSA` conta solo attività `stato_emissione='EMESSA'`
   (allineato a capability e list-fn — fix della divergenza preesistente).
   `righe_residue` alimenta il progress X/Y verso EVASO del pannello.
+- Ordine di `righe`: quello del documento, gli oneri dopo gli articoli
+  (`script.fn_riga_sezione_documento`), poi `riga_nr`.
 - Errori: `E_PREV_NOT_FOUND` (404)
 
 ---
