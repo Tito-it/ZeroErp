@@ -51,11 +51,19 @@ class LookupTipiRuoliPerNaturaView(DomainAPIView):
 
     @extend_schema(
         parameters=[
-            OpenApiParameter(name="natura_soggetto", type=str, required=False),
+            OpenApiParameter(
+                name="natura_soggetto", type=str, required=False,
+                description=(
+                    "La natura (enum PF, PG, ENTE). Assente: tutti i tipi ruolo. Presente: i tipi "
+                    "ruolo che oggi ammettono almeno una macro-tipologia di quella natura, dal BB "
+                    "del DB anagrafiche.fn_nature_ammesse_per_ruolo (la regola del guard)."
+                ),
+            ),
         ],
         responses={200: risposta_lookup("TipiRuoliPerNaturaResponse")},
     )
-    # Scopo: Restituisce tipi ruolo ammessi per la natura, filtrati dalla matrice.
+    # Scopo: Restituisce i tipi ruolo ammessi per la natura, dal BB del DB
+    #        `anagrafiche.fn_nature_ammesse_per_ruolo` (R-A-2, 2026-12-09).
     def get(self, request: Request) -> JsonResponse:
         natura = request.query_params.get("natura_soggetto") or None
         repo = LookupRepository()

@@ -30,9 +30,8 @@ attivazione sono il building block `apps/core/services/invito_veste.py`, lo stes
 dell'operatore ([api_invito_operatore.md](api_invito_operatore.md)); fra le vesti
 cambia solo la **porta** (`PORTA_PORTALE`, `PORTA_SHOP`).
 
-L'endpoint **autenticato cross-veste** (`activate-shop`), che aggiungeva a un
-cliente del portale la veste `SHOP_CUSTOMER`, dal 2026-12-04 risponde 501
-«registrazione chiusa» (sotto).
+L'iscrizione da sé del cliente è un'altra strada, dalla porta dell'azienda:
+[api_iscrizione](../../anagrafiche/manual/api_iscrizione.md).
 
 ## Contesto
 
@@ -450,67 +449,6 @@ password preesistente dell'utente operatore o altra veste resta valida).
 Simmetrici ai precedenti del portale, con tipi token `INVITO_SHOP` /
 `ATTIVAZIONE_SHOP_CROSS`. Codice errore distinto: `E_ATTIVAZIONE_SHOP`.
 
-⚠️ Esiste anche `POST /api/v1/shop/register/check-email/`, ma **oggi e' uno stub
-che risponde 501** con codice `E_SHOP_NON_DISPONIBILE`: e' il buco lasciato apposta per la registrazione autonoma
-(PR-C), che dovra' distinguere tre casi da una sola email — nuova (onboarding
-guest), gia' `auth_user` (cross-shop), gia' `SHOP_CUSTOMER` (login). Il body non
-viene nemmeno letto, perche' nessuna logica dipende ancora dall'input: chiamarlo
-non fa danni e non fa niente.
-
----
-
-## Endpoint cross-veste autenticato
-
-### POST `/api/v1/portale/profile/activate-shop/` — ⏸️ spento
-
-⏸️ Dal 2026-12-04 risponde **501 `E_SHOP_NON_DISPONIBILE`** («registrazione
-chiusa»: brief-db-accessi-area-clienti §5.10.5 punto 7, D-VC-7 b): creava una
-veste `SHOP_CUSTOMER`, tipo ritirato. Il ritiro del codice e' del passo dopo
-l'iscrizione; che cosa diventa lo shop e' la decisione D2. Il testo sotto resta
-come storia.
-
-Permetteva a un utente loggato `CLIENTE_PORTALE` di **aggiungersi la veste
-`SHOP_CUSTOMER`** sullo stesso `auth_user`, **immediatamente attiva**
-(no email, no token: il consenso e' implicito nel click).
-
-Auth: `PortaleAPIView` (`PortaleBasePermission`). Nessun body richiesto.
-
-**Pre-condizioni** verificate dalla view (in ordine):
-
-1. `ruolo_applicativo` corrente == `CLIENTE_PORTALE` — se
-   `FORNITORE_PORTALE` o altro: 400 `E_ATTIVAZIONE_SHOP_CROSS`
-2. GUC `app.soggetto_ruolo_id` popolata (settata da
-   `JwtAuditAuthentication`) — se vuota: 400
-3. La veste `SHOP_CUSTOMER` si cerca per (credenziale della sessione,
-   `soggetto_ruolo`, tipo): quella di un altro referente dello stesso cliente
-   non e' di chi chiede, e non si trova (dal 2026-11-28, D-M7; prima era un
-   400 «Veste shop gia' collegata a un altro utente»)
-
-**Response (idempotente)**:
-
-```json
-{
-  "data": {
-    "already_active": true,
-    "identita_id": 555,
-    "message": "Accesso shop gia' attivo. ..."
-  }
-}
-```
-
-```json
-{
-  "data": {
-    "activated": true,
-    "identita_id": 700,
-    "message": "Accesso shop attivato. Effettua il login dal canale shop ..."
-  }
-}
-```
-
-Lo shop si raggiunge poi via `POST /api/v1/shop/token/` con le stesse
-credenziali del portale (stesso `auth_user`).
-
 ---
 
 ## Codici errore
@@ -527,7 +465,7 @@ credenziali del portale (stesso `auth_user`).
 | `E_CREDENZIALE_DA_CONFERMARE` | 409 | Invito di un'email che ha gia' una credenziale, senza il consenso (`riusa_auth_user_id`) o con un altro id (DB) |
 | `E_CREDENZIALE_ALTRA_PERSONA` | 400 | La credenziale dell'email e' di un'altra persona fisica (DB) |
 | `E_ATTIVAZIONE_SHOP` | 400 | Stesso perimetro di `E_ATTIVAZIONE_PORTALE` per i 2 endpoint shop |
-| ~~`E_ATTIVAZIONE_SHOP_CROSS`~~ | — | Ritirato il 2026-12-04 con il gesto cross-veste (ora 501 `E_SHOP_NON_DISPONIBILE`) |
+| ~~`E_ATTIVAZIONE_SHOP_CROSS`~~ | — | Ritirato il 2026-12-04 con il gesto cross-veste (`activate-shop`, rotta tolta il 2026-12-10) |
 | `E_EMITTENTE_NON_RISOLTO` | 400 | Invito di un cliente senza un'azienda di lavoro risolta |
 | `E_VESTE_AZIENDA_SENZA_CONTO` | 409 | Il cliente non ha un conto con l'azienda di lavoro dell'operatore (DB, a fine transazione) |
 | `E_SCOPE_EMITTENTE` | 403 | Revoca, nuovo invito o invito segnato di una veste di un'altra azienda (DB) |
@@ -587,7 +525,7 @@ fornitore, che un'azienda non ha, la base è `FRONTEND_URL`. Fino ad allora era 
 
 - **Service unit**: [test_invito_portale_service.py](../../../../../backend/apps/portale/tests/services/test_invito_portale_service.py)
 - **Building block**: [test_invito_veste.py](../../../../../backend/apps/core/tests/services/test_invito_veste.py) — emissione, reinvio, email, attivazione, verifica
-- **API portale**: [test_attivazione_portale_view.py](../../../../../backend/apps/portale/tests/api/test_attivazione_portale_view.py) — cablaggio sulla porta e `ProfileActivateShop`
+- **API portale**: [test_attivazione_portale_view.py](../../../../../backend/apps/portale/tests/api/test_attivazione_portale_view.py) — cablaggio sulla porta
 - **API shop**: [test_attivazione_shop_view.py](../../../../../backend/apps/shop/tests/api/test_attivazione_shop_view.py) — cablaggio sulla porta
 
 ---
@@ -597,8 +535,8 @@ fornitore, che un'azienda non ha, la base è `FRONTEND_URL`. Fino ad allora era 
 I template `INVITO_PORTALE` e `INVITO_PORTALE_CROSS` stanno in `config.email_template`, e la
 giuntura fra i loro segnaposto e le variabili del BE la prova
 [test_template_invito_db.py](../../../../../backend/apps/core/tests/db/test_template_invito_db.py).
-`INVITO_SHOP` e `INVITO_SHOP_CROSS` non li compone nessuno, perché la porta shop non ha template, ed
-escono dal seed nel giro dei ritiri (brief-db-accessi-area-clienti §5.15.16, G, Q-RT-1).
+`INVITO_SHOP` e `INVITO_SHOP_CROSS` non li compone nessuno, perché la porta shop non ha template: nel
+seed sono spenti (`attivo = false`) dal 2026-12-09 (brief-db-accessi-area-clienti §5.15.16, G, Q-RT-1).
 
 Se il template manca o l'email non parte, il token resta valido: `spedisci` rende `inviato: false`,
 lo scrive nel log e non segna l'invito. L'operatore rimanda.

@@ -1,6 +1,6 @@
 # Guida — Le righe del documento di vendita
 
-> **Ultimo aggiornamento**: 9 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > **Destinatari**: chi lavora sulle righe di un documento di vendita — analisti funzionali,
 > sviluppatori database, backend e frontend. Prima di cambiare come una riga prende il suo posto,
@@ -64,7 +64,7 @@ rimandano.
 | --- | --- |
 | Il posto della riga | Lo decide il database: una riga nuova va in fondo; si sposta solo con le frecce, che la scambiano con la vicina della sua sezione, e solo quando le righe si possono modificare; tolta una riga, le successive scalano |
 | La sezione della riga | Gli oneri stanno dopo gli articoli, su preventivo, ordine, bolla e fattura: una riga non esce dalla sua sezione |
-| La fattura | Le sue righe le compone la generazione, in ordine di codice articolo, e non si spostano a mano |
+| La fattura | Le sue righe le compone la generazione, in ordine di codice articolo e poi di descrizione, e non si spostano a mano. Due attività si fondono in una riga solo se hanno la stessa descrizione e le stesse note di riga |
 | La descrizione | Fino a 200 caratteri, sempre presente: se chi scrive la riga non la dà, è quella dell'articolo |
 | Le note | Di testata (del documento) o di riga; ognuna dice dove sta e se **si stampa**. A video si vedono tutte |
 | Il viaggio | Descrizione e note di riga passano con la riga al documento successivo, fino alla fattura. Le note di testata restano sul loro documento |
@@ -118,15 +118,21 @@ Ogni altro tentativo di cambiare il numero, per esempio un aggiornamento diretto
 passaggi per ogni riga spostata: il numero passa da un valore provvisorio prima di quello finale.
 
 **La fattura** non ha lo spostamento. Le sue righe le compone la generazione, che raccoglie più
-documenti e le mette in ordine di codice articolo: ordinarle per documento d'origine spezzerebbe lo
-stesso articolo in punti diversi. Uno spostamento a mano, poi, si perderebbe alla prima
+documenti e le mette in ordine di codice articolo, poi di descrizione, e a parità di tutto il resto
+nell'ordine in cui le attività sono nate: ordinarle per documento d'origine spezzerebbe lo stesso
+articolo in punti diversi. Uno spostamento a mano, poi, si perderebbe alla prima
 rigenerazione del lotto. La posizione scelta dall'operatore vale sui documenti che compone lui.
 
 ## 4. La descrizione
 
 Ogni riga ha una **descrizione** di 200 caratteri al massimo, sempre presente. Se chi scrive la riga
 non la dà, la riga prende quella dell'articolo; poi si può cambiare finché la riga è modificabile,
-anche più lunga di quella dell'articolo: è il motivo per cui si cambia.
+anche più lunga di quella dell'articolo: è il motivo per cui si cambia. In modifica non si può
+lasciare vuota: il ripiego sull'articolo vale solo quando la riga nasce.
+
+Si cambia dal form della riga su preventivo, ordine, DDT e reso. La riga del **reso** la riceve dalla
+riga di bolla, e poi si corregge come sugli altri documenti. Sulla **fattura** non si scrive a mano:
+la porta la generazione (§5).
 
 La descrizione **viaggia con la riga**: il documento successivo la riceve com'è, non la rilegge
 dall'articolo. Così arriva fino all'attività di commessa e all'attività fatturabile, da cui nasce la
@@ -165,6 +171,22 @@ catalogo. Il resto di questa guida (posizione, descrizione, viaggio delle note) 
   (`E_NOTA_DOC_NON_BOZZA`; sulla fattura congelata `E_FATTURA_NOTA_CONGELATA`): è contenuto di un
   documento già emesso. Una nota interna resta libera, ma non può diventare da stampare.
 
+### A video
+
+* Nella tabella delle righe (preventivo, ordine, DDT, reso, fattura) le note di riga stanno **con la
+  loro riga**, a tutta larghezza: quelle «prima» sopra, quelle «dopo» sotto, nell'ordine in cui
+  escono sulla carta. Si vedono **tutte**; una nota che non si stampa porta l'occhio barrato
+  («Non si stampa: nota interna»).
+* Dal menu della riga, **Note della riga** apre le note di quella riga sola: lì si aggiungono, si
+  correggono e si tolgono. La voce c'è anche a documento emesso, perché le note interne restano
+  libere; quali si possono toccare lo dice il sistema (sopra). Sulla fattura la voce non c'è: le note
+  di riga le scrive la generazione (§6).
+* Il pulsante **Gestisci note** del documento apre tutte le note, di testata e di riga.
+* Scrivendo una nota si sceglie **dove sta**: di riga, sopra o sotto la riga; di testata, in
+  intestazione, in sezione o a piè di pagina (§7).
+* Il **reso** ha le sue note come gli altri documenti: la riga del reso porta quelle della riga di
+  bolla da cui nasce, e se ne aggiungono altre.
+
 ### Il viaggio delle note di riga
 
 Le note di **riga** passano con la riga, col loro posto e il loro flag: la scelta di stamparle l'ha
@@ -176,13 +198,16 @@ offerta ────revisione───▶ offerta (revisione successiva: le ecce
 preventivo ─────────────▶ ordine
 offerta (eccezioni) ────▶ ordine generato dall'offerta
 ordine ─────────────────▶ DDT
+DDT ────────────────────▶ reso (riga per riga, quando la riga di reso nasce)
 reso ───────────────────▶ DDT di riconsegna
 
 riga di documento ──▶ attività di commessa ──▶ attività fatturabile ──▶ riga di fattura
                       (descrizione)            (descrizione, note)       (note)
 ```
 
-* Fra documenti, la copia la fa il passaggio stesso, per tutte le righe insieme.
+* Fra documenti, la copia la fa il passaggio stesso, per tutte le righe insieme. Il reso fa
+  eccezione: le sue righe nascono una alla volta dalle righe della bolla, e ognuna prende le note
+  della sua riga di bolla quando nasce.
 * Verso la fattura le note non passano dall'attività di commessa: le prende l'**emissione**
   dell'attività fatturabile, dalla riga di documento da cui l'attività viene. La descrizione invece
   si ferma già sull'attività di commessa.
@@ -195,9 +220,17 @@ riga di documento ──▶ attività di commessa ──▶ attività fatturabil
 
 ## 6. Le note sulla fattura
 
+* Una riga di fattura raccoglie le attività con la stessa chiave (articolo, prezzo, periodo e le
+  altre della [fatturazione](/guide/fatturazione)), e dentro la chiave ci sono anche la
+  **descrizione** e le **note di riga**: due attività con una descrizione diversa, o con note
+  diverse (testo, posto, «si stampa», stile o lingua), diventano due righe. Così una riga dice una
+  descrizione sola e porta le note di tutte le sue attività, che sono le stesse. Una nota ripetuta
+  sulla stessa attività conta una volta, come sulla riga.
 * Le **note di riga** di una fattura generata le scrive solo la generazione, come sopra: a mano non
   si scrivono in nessuno stato (`E_FATTURA_NOTA_RIGA_SOLO_DALLA_GENERAZIONE`). Una nota scritta a mano
   su una fattura è una nota di testata.
+* A video le note di riga della fattura si vedono sopra e sotto la loro riga, in sola lettura. La
+  riga di un kit non ha ancora note sue.
 * Le **note di testata** si scrivono a mano finché la fattura è in bozza. ⚠️ Una fattura in bozza
   generata da un lotto **si ricrea** quando il lotto si rigenera, e le note di testata scritte a mano
   si perdono con lei: vanno scritte dopo l'ultima rigenerazione, o riscritte.
@@ -234,9 +267,14 @@ modello di stampa. Come una nota in Markdown e lo stile arrivano sulla carta è 
   ([vendite.fn_documento_riga_sposta](/dbzero/vendite/funzioni/fn_documento_riga_sposta), con
   `E_RIGA_POSIZIONE_FUORI_DOCUMENTO`) è in ritiro dal 2026-12-09: le frecce usano il verbo dello
   scambio, e il backend non lo chiama più.
-* La descrizione si può lasciare vuota alla creazione: la riempie il database.
+* La descrizione si può lasciare vuota alla creazione: la riempie il database. In modifica, vuota o
+  nulla è un errore di validazione sul campo, come una più lunga di 200 caratteri.
 * Le note di riga dei documenti generati non si copiano dal backend: le copia il passaggio che
   genera il documento, e sulla fattura il database.
+* La pagina delle righe (`righe/lista/`) di preventivo, ordine, DDT, reso e fattura porta su ogni
+  riga `note_prima` e `note_dopo` (posizioni `BEFORE` e `AFTER`), con tutte le note, anche quelle
+  interne, e il loro `in_stampa`: il frontend le mostra senza chiederle a parte. La lista delle note
+  di un documento si restringe a una riga con `?target_riga_id=`.
 * Le note per la stampa si leggono da [vendite.fn_note_da_stampare](/dbzero/vendite/funzioni/fn_note_da_stampare),
   non filtrando da sé le note del documento.
 

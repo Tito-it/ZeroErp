@@ -185,7 +185,11 @@ export const FIELD_LENGTH = {
   // `varchar(300)`; il BE rifiuta un testo piu' lungo (`PORTA_URL_MAX_LEN`).
   // ⚠️ Fino al 2026-12-04 era `PORTA_INDIRIZZO_MAX: 255`, la misura della
   //    chiave del confronto, che dall'url deriva togliendo schema e `www.`.
-  PORTA_URL_MAX: 300
+  PORTA_URL_MAX: 300,
+  // La descrizione di una riga di documento (preventivo, ordine, DDT, reso):
+  // `varchar(200)` a DB, D-RD-2 di brief-db-righe-documento-posizione-
+  // descrizione-note. Il gemello nel backend e' `DESCRIZIONE_RIGA_MAX`.
+  RIGA_DESCRIZIONE_MAX: 200,
 }
 
 // Enum ruolo applicativo (allineato a config.ruolo_applicativo nel DB).
@@ -1076,6 +1080,11 @@ export const STATUS_ICONS = Object.freeze({
   // «Modalita' consultazione»). ⚠️ Stesso occhio di `MANAGE_ICONS.INSPECT`, come
   // `TUTTO_OK` con `PUBLISH`: qui e' uno stato, mai un bottone.
   SOLA_LETTURA: 'pi pi-eye',
+  // La nota non si stampa: resta interna, il cliente non la legge (`in_stampa`
+  // falso, D-RD-21 di brief-db-righe-documento-posizione-descrizione-note).
+  // ⚠️ Stesso occhio barrato di `MANAGE_ICONS.NASCONDI_TECNICO`: qui e' uno
+  // stato, mai un bottone.
+  NON_SI_STAMPA: 'pi pi-eye-slash',
   //
   // ─── Pagine di stato ──────────────────────────────────────────────────────
   // Accesso negato (403). ⚠️ Lucchetto come `CLOSE`/`REGISTRA`: la porta e'

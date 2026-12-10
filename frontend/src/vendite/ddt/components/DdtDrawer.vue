@@ -13,7 +13,7 @@ import { ref, watch, computed, nextTick, provide } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useDdtStore } from '../stores/ddt'
 import { useApiHandler } from '../../../core/composables/useApiHandler'
-import { useContatoreNote } from '../../../core/composables/useContatoreNote'
+import { useNoteDocumento } from '../../../core/composables/useNoteDocumento'
 import { useNotify } from '../../../core/composables/useNotify'
 import { useInjectReadonly, READONLY_KEY } from '../../../core/composables/useReadonlyMode'
 import { useConfirmAction } from '../../../core/composables/useConfirmAction'
@@ -127,10 +127,16 @@ const riepilogoIva = ref([])
 const showRiepilogoIva = computed(
   () => Array.isArray(riepilogoIva.value) && riepilogoIva.value.length > 0,
 )
-const noteDrawerVisible = ref(false)
-// Il pulsante «Gestisci note» standard, col numero delle note del documento
-// (BB `useContatoreNote`: dal dettaglio, poi dal sotto-drawer dopo un salvataggio).
-const contatoreNote = useContatoreNote(() => detail.value)
+// Le note: il pulsante «Gestisci note» col contatore, il sotto-drawer sulle
+// note del documento o di UNA riga, il rinfresco di badge e righe dopo un
+// salvataggio (BB `useNoteDocumento`).
+const {
+  contatore: contatoreNote,
+  visibile: noteDrawerVisible,
+  riga: noteRiga,
+  apri: apriNote,
+  onSalvate: onNoteSalvate,
+} = useNoteDocumento({ dettaglio: () => detail.value, righe: () => righeTableRef.value })
 const resoDialogVisible = ref(false)
 // Scopo: si e' chiuso un documento aperto dalla barra collegamenti (passaggi
 //        lineage): li' l'operatore puo' aver agito — annullare il DDT di un
@@ -746,7 +752,7 @@ const drawerActions = computed(() => {
     }, { t, te }),
     contatoreNote.azione({
       label: t('vendite.ddt.gestisci_note'),
-      command: () => { noteDrawerVisible.value = true },
+      command: () => apriNote(),
     }),
   ]
 })
@@ -875,6 +881,7 @@ const drawerActions = computed(() => {
         :is-modificabile="canEditRighe && !isReadonly"
         :causale-fatturabile="causaleFatturabile"
         @changed="onRigheChanged"
+        @note-riga="apriNote"
         @form-aperto="onFormAperto" />
 
       <!-- Prelievi (Lotto 3 R-2b): da dove esce la merce. Compare solo se la
@@ -903,7 +910,8 @@ const drawerActions = computed(() => {
   <VenditeNoteDrawer
     v-if="effectiveDdtId"
     v-model:visible="noteDrawerVisible"
-    @saved="contatoreNote.aggiorna"
+    :riga="noteRiga"
+    @saved="onNoteSalvate"
     dominio="ddt"
     :id="effectiveDdtId"
     :emittente-fiscale-id="detail?.emittente_fiscale_id ?? null"

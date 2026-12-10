@@ -49,6 +49,7 @@ from apps.core.services.documento_modello import (
 )
 from apps.core.services.error_manager import ErrorManager
 from apps.vendite.services._cliente_dal_ba import FK_CLIENTE_DIVERSO_DA_BA
+from apps.vendite.services._riga_descrizione import descrizione_riga_nuova, normalizza_descrizione_riga
 from apps.vendite.services._righe_bozza_guard import richiedi_righe_in_bozza
 from apps.vendite.services._annullo_con_legami import (
     legami_del_documento,
@@ -625,6 +626,8 @@ def gestisci_riga(
     )
     assert articolo_id is not None
 
+    descrizione = descrizione_riga_nuova(_V, data, function_name=f"{_FN}.gestisci_riga")
+
     is_composito = repo.is_articolo_composito(str(articolo_id))
     prezzo_unitario = data.get("prezzo_unitario")
     esito_codice: str | None = None
@@ -691,7 +694,7 @@ def gestisci_riga(
         created = repo.create_riga(
             ddt_id=ddt_id,
             articolo_id=str(articolo_id),
-            descrizione=data.get("descrizione"),
+            descrizione=descrizione,
             quantita=data.get("quantita"),
             qta_operativa=data.get("qta_operativa"),
             uom_operativa_id=data.get("uom_operativa_id"),
@@ -761,6 +764,7 @@ def aggiorna_riga(
         message="Nessun campo aggiornabile nel payload riga.",
         function_name=f"{_FN}.aggiorna_riga",
     )
+    normalizza_descrizione_riga(_V, data, function_name=f"{_FN}.aggiorna_riga")
     # Il prezzo cambiato passa dal gate, come in creazione; quello che non
     # cambia no (BB `prezzo_invariato`). Il padre composito ha il prezzo dei
     # figli: niente gate. ⚠️ Un prezzo tolto (`null`) resta tolto: sul DDT il

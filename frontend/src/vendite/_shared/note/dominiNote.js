@@ -23,4 +23,7 @@ export const DOMINI_NOTE_VENDITE = Object.freeze({
   ordini: { titolo: 'vendite.ordini.note_titolo', codeField: 'articolo_codice', descField: 'descrizione' },
   ddt: { titolo: 'vendite.ddt.note_titolo', codeField: 'articolo_codice', descField: 'descrizione' },
   fatture: { titolo: 'vendite.fatture.note_titolo', codeField: 'articolo_codice', descField: 'descrizione' },
+  // Il reso (2026-12-09, riga 5-bis e 3 di brief-db-righe-documento-
+  // posizione-descrizione-note): partizione `vendite.note_resi`.
+  resi: { titolo: 'vendite.resi.note_titolo', codeField: 'articolo_codice', descField: 'descrizione' },
 })

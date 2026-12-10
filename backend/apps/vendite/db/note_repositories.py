@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Tid (Michele Carlo Titini)
 # Doc: Python
-# Scopo: Istanze del BB `PartitionedNoteRepository` per i 6 domini note del
+# Scopo: Istanze del BB `PartitionedNoteRepository` per i 7 domini note del
 #        ciclo attivo vendite (una per partizione di `vendite.note`).
 #        Vivono nel layer `db/` e non nella view perche' i parametri di
 #        partizione sono un fatto di ACCESSO AI DATI, non di routing: oltre
@@ -100,4 +100,18 @@ NOTE_REPO_FATTURA = PartitionedNoteRepository(
     parent_pk="id",
     child_table="vendite.fatture_righe",
     child_parent_fk="fattura_id",
+)
+
+# Partizione 'RESO_VENDITA' (`vendite.note_resi`, dal 2026-12-08, D-RD-8 di
+# brief-db-righe-documento-posizione-descrizione-note). Il child_table
+# `vendite.resi_righe` collega le note di RIGA via FK `reso_id`. Le legge solo
+# l'operatore: il cliente non ha una policy su questa partizione. Le note di
+# riga copiate dalla bolla le scrive `ResiRepository.create_riga`.
+NOTE_REPO_RESO = PartitionedNoteRepository(
+    partition_table="vendite.note_resi",
+    target_tipo="RESO_VENDITA",
+    parent_table="vendite.resi",
+    parent_pk="id",
+    child_table="vendite.resi_righe",
+    child_parent_fk="reso_id",
 )

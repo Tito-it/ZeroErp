@@ -49,7 +49,10 @@ export via `ListaExportService`, scope emittente RLS + filtro applicativo).
   prima scartata in silenzio).
 - Detail `GET /<id>/` — testata + capabilities data-driven
   (`fn_available_actions_reso`) nella chiave `capabilities`, non fuse nella
-  testata (api.md §«Il blob sta SOTTO `capabilities`», 2026-09-23).
+  testata (api.md §«Il blob sta SOTTO `capabilities`», 2026-09-23); poi
+  `righe_count` e, dal 2026-12-09, `contatori` (`{"note": n}`, BB
+  `contatori_documento` sulla partizione `vendite.note_resi`): il numero sul
+  pulsante «Gestisci note» del drawer, come sugli altri documenti.
 - Update `PATCH /<id>/` — `data`/`meta`/`magazzino_id` (altre chiavi → 400
   `E_RESO_VALIDAZIONE`; `{}` → 400), risposta `{reso_id, updated}`; quali colonne si cambiano fuori bozza lo dice il lock di testata del DB (`trgfn_doc_testata_lock_fuori_bozza`, dal 2026-10-10, [brief-db-testata-dopo-emissione](/dev/work-done/2026/brief-db-testata-dopo-emissione)); il 409 del lock (`E_DOC_*`) passa com'e': a reso confermato restano aperte le note, ferme a reso annullato. Delete `DELETE /<id>/` — hard
   delete solo DRAFT + 0 righe (abbandono bozza): la regola «si cancella solo la bozza vuota» la giudica **solo il DB** (`vendite.trgfn_doc_guard_delete_solo_bozza`, dal 2026-11-08: il service non la ripete, brief-db-sorgente-documento-e-riga §8.21 BE-Z.2-a): fuori bozza 409 `E_DELETE_DOC_NON_BOZZA`, bozza con contenuto 409 `E_DELETE_DOC_CON_RIGHE`, documento citato come origine da un altro 409 `E_SORG_ORIGINE_REFERENZIATA`; il service legge solo l'esito del `DELETE`;
@@ -99,11 +102,17 @@ export via `ListaExportService`, scope emittente RLS + filtro applicativo).
   solo DRAFT (`E_RIGA_DOC_NON_BOZZA`). Articolo/UoM/factor sono **snapshot** dalla
   riga DDT sorgente. `riga_nr` lo assegna il DB, in coda al reso (dal
   2026-12-08); il reso creato con le righe le inserisce nell'ordine del payload,
-  che è l'ordine in cui la coda le numera.
+  che è l'ordine in cui la coda le numera. ⭐ Dal 2026-12-09 la riga nasce con le
+  **note di riga** della sua riga di bolla, col flag di stampa, la posizione e
+  l'ordine (`script.fn_note_righe_copia`, nella stessa transazione
+  dell'`INSERT`); le note di testata della bolla restano sulla bolla.
   - Corpo create: `ddt_riga_id` (**obbligatorio**, riga del DDT sorgente del
     reso), `tipo_reso_id` (**obbligatorio**: a credito / per ri-consegna),
     `qta_operativa` (**obbligatoria**; la base la calcola il trigger), `motivo`,
-    `meta`. Corpo PATCH: `tipo_reso_id`, `qta_operativa`, `motivo`, `meta`.
+    `meta`. Corpo PATCH: `descrizione` (dal 2026-12-10), `tipo_reso_id`,
+    `qta_operativa`, `motivo`, `meta`. La descrizione nasce dalla riga di bolla:
+    in creazione non si manda; regole in
+    [api_righe_documento.md](api_righe_documento.md) §«La descrizione di una riga».
     Chiave fuori contratto (anche `quantita`) → 400 `E_RESO_VALIDAZIONE`
     (2026-10-20: prima scartata). DELETE è hard delete.
   - Risposte: PATCH `{reso_id, riga_id, updated}`, DELETE `{reso_id, riga_id, deleted}`.
@@ -115,6 +124,12 @@ export via `ListaExportService`, scope emittente RLS + filtro applicativo).
   **stessa** quota padre. È il dato su cui il drawer offre l'**annullo**
   dell'accredito: dopo il verbo la riga esce dalla coda, quindi il reso è
   l'unica sede da cui si può ancora disfare.
+- Note `GET/POST /<id>/note/` + `GET/PATCH/DELETE /<id>/note/<note_id>/` (dal
+  2026-12-09) — building block, contratto comune in
+  [api_note_documento](../../core/manual/api_note_documento.md) (partizione
+  `vendite.note_resi`, `target_tipo='RESO_VENDITA'`), permesso
+  `("vendite", "reso")` come il resto del reso; `?target_riga_id=` le
+  restringe a una riga.
 - `GET /api/v1/vendite/ddt/<ddt_id>/righe-per-reso/` — righe DDT con
   `qta_gia_resa`/`qta_resa_residua` (alimenta il pannello "crea reso").
 

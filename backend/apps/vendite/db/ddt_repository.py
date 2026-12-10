@@ -34,6 +34,8 @@ from apps.core.db._helpers import (
 )
 from apps.core.db.emittente_scope_helpers import add_emittente_scope_condition
 from apps.core.db.sql_write_helpers import execute_dynamic_insert, execute_dynamic_update
+from apps.vendite.db._note_di_riga_pagina import NoteDiRigaPaginaMixin
+from apps.vendite.db.note_repositories import NOTE_REPO_DDT
 from apps.vendite.db._componenti_repo_mixin import ComponentiRepositoryMixin
 from apps.vendite.db._indirizzi_repo_mixin import IndirizziDocumentoRepositoryMixin
 from apps.vendite.db._lineage_sintesi import unisci_sintesi_lineage
@@ -93,6 +95,7 @@ TESTATA_DDT = "vendite.ddt"
 
 
 class DdtRepository(
+    NoteDiRigaPaginaMixin,
     RigheDocumentoRepositoryMixin,
     ComponentiRepositoryMixin,
     RiepilogoIvaRepositoryMixin,
@@ -114,6 +117,8 @@ class DdtRepository(
     # Righe (BB `RigheDocumentoRepositoryMixin`): vista, chiave, ordine del
     # documento, whitelist e ricerca della lista `vendite.ddt_righe`.
     _righe_vista = "vendite.vw_ddt_righe_dettaglio"
+    # Le note di riga sulla pagina (BB `NoteDiRigaPaginaMixin`, §7 riga 3).
+    _righe_note = NOTE_REPO_DDT
     _righe_tabella = "vendite.ddt_righe"
     _righe_fk_documento = "ddt_id"
     _righe_sorgente = SORGENTE_DDT_VENDITA

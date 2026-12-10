@@ -1383,12 +1383,19 @@ Usato per adattare ricerca soggetti e form di creazione al ruolo target
 }
 ```
 
+`nature_ammesse` e `tipi_soggetto_dettaglio` sono le macro-tipologie che il ruolo ammette oggi, dal BB del
+DB `anagrafiche.fn_nature_ammesse_per_ruolo` (la stessa regola del guard che giudica il ruolo quando nasce;
+R-A-2 di brief-db-accessi-area-clienti, 2026-12-09). Un ruolo senza righe nella matrice
+`config.tipi_ruoli_nature_ammesse` le ammette tutte; un ruolo con righe, anche spente o scadute, è vincolato.
+**Un elenco vuoto vuol dire «nessuna natura ammessa»**, non «nessun filtro». ⚠️ Fino al 2026-12-09 il BE
+leggeva la matrice da sé, e con le righe tutte spente rendeva ogni natura (dall'enum).
+
 ### Campi aggiunti nel refactor 27-04-2026
 
 | Campo | Tipo | Descrizione |
 | --- | --- | --- |
-| `default_tipo_soggetto_dettaglio_id` | int / null | ID del tipo dettaglio di default per questo ruolo, risolto via `config.parameters` (chiave `DEFAULT_TIPO_SOGGETTO_DETTAGLIO_<RUOLO>`). Override per emittente supportato dalla catena `script.fn_get_parameter_full`. `null` se non configurato — il frontend fa fallback al primo elemento di `tipi_soggetto_dettaglio`. |
-| `min_search_length` | int | Lunghezza minima della search bar resolver (default `3`). Backend-driven per evitare cablato frontend. |
+| `default_tipo_soggetto_dettaglio_id` | int / null | ID del tipo dettaglio di default per questo ruolo, risolto via `config.parameters` (chiave `DEFAULT_TIPO_SOGGETTO_DETTAGLIO_<RUOLO>`). Si risolve con la cascata di chi agisce (utente, gruppi, emittente: `script.fn_get_parameter_full`). Il parametro è facoltativo: `null` se non è dichiarato, o se il codice non è fra i `tipi_soggetto_dettaglio` ammessi oggi — il frontend ripiega sul primo elemento. |
+| `min_search_length` | int | Lunghezza minima della ricerca del resolver: la soglia a catalogo della lista `anagrafiche.soggetti` (`ui.lista_definizione.ricerca_min_caratteri`, BB `soglia_ricerca`), perché il resolver cerca con quella lista. Non è una costante. |
 
 ### Errori
 

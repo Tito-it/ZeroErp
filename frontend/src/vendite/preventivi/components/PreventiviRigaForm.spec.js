@@ -13,13 +13,16 @@
 //
 // Indice test:
 //   1) in modifica la descrizione cambiata arriva nel payload
-//   2) in modifica una descrizione svuotata arriva come null (reset esplicito)
+//   2) in modifica una descrizione vuota spegne Salva: la riga la porta sempre
+//      (fino al 2026-12-10 partiva un null, che la colonna NOT NULL rifiuta)
 //   3) «Usa prezzo listino»: il prezzo viaggia con la sua provenienza (K-6)
 //   4) un prezzo cambiato dall'operatore non dichiara il listino
 //   4b) cambiato e riscritto a mano col numero del listino: non lo dichiara
 //   4c) in modifica, un prezzo che coincide col listino senza che il listino
 //       l'abbia scritto non dichiara niente
 //   5) il 409 della provenienza superata ricarica il prezzo dal listino
+//   6) «Richiedi approvazione» si spegne quando si spegne Salva: ripete lo
+//      stesso salvataggio
 // ------------------------------------------------------------
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -33,7 +36,7 @@ vi.mock('../stores/preventivi', () => ({
   usePreventiviStore: () => ({ aggiornaRiga, addRiga }),
 }))
 vi.mock('../../composables/useLimitiPricing', () => ({
-  useLimitiPricing: () => ({ limiti: ref({}), load: async () => {}, L2_ERROR_CODES: [] }),
+  useLimitiPricing: () => ({ limiti: ref({}), load: async () => {}, L2_ERROR_CODES: ['E_PRICING_SCONTO_ECCESSIVO'] }),
 }))
 const suggerisciPrezzoRiga = vi.fn()
 vi.mock('../api/preventiviApi', () => ({
@@ -99,9 +102,13 @@ describe('PreventiviRigaForm — il payload di modifica', () => {
     expect(payload.descrizione).toBe('Caldaia a condensazione')
   })
 
-  it('in modifica una descrizione svuotata arriva come null (reset esplicito)', async () => {
-    const payload = await salvaConDescrizione('')
-    expect(payload).toHaveProperty('descrizione', null)
+  it('in modifica una descrizione vuota spegne Salva', async () => {
+    const w = monta(PreventiviRigaForm, { preventivoId: 3, riga: RIGA }, { global: { stubs: STUBS } })
+    await flushPromises()
+    const salva = () => w.findAllComponents({ name: 'Button' }).find((b) => b.props('label') === 'common.save')
+    expect(salva().element.disabled).toBe(false)
+    await w.findAllComponents({ name: 'InputText' })[0].setValue('  ')
+    expect(salva().element.disabled).toBe(true)
   })
 })
 
@@ -190,5 +197,22 @@ describe('PreventiviRigaForm — la provenienza del prezzo (K-6, D-5)', () => {
     })
     await salva(w)
     expect(suggerisciPrezzoRiga).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('PreventiviRigaForm — «Richiedi approvazione» segue Salva', () => {
+  it('con la descrizione svuotata dopo il rifiuto L2 si spegne', async () => {
+    aggiornaRiga.mockReset().mockRejectedValue({
+      response: { data: { error: { code: 'E_PRICING_SCONTO_ECCESSIVO', message: 'sconto eccessivo' } } },
+    })
+    const w = monta(PreventiviRigaForm, { preventivoId: 3, riga: RIGA },
+      { global: { stubs: { ...STUBS, L2ErrorBanner: false } } })
+    await flushPromises()
+    await salva(w)
+    const richiedi = () => w.findAllComponents({ name: 'Button' })
+      .find((b) => b.props('label') === 'vendite.preventivi.richiedi_approvazione')
+    expect(richiedi().element.disabled).toBe(false)
+    await w.findAllComponents({ name: 'InputText' })[0].setValue('')
+    expect(richiedi().element.disabled).toBe(true)
   })
 })

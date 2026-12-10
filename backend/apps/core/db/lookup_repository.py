@@ -58,10 +58,16 @@ class LookupRepository:
             return rows_to_list(cursor)
 
     # Scopo: Restituisce i tipi ruolo ammessi per una data natura soggetto.
-    # Se natura_soggetto e' fornita, filtra via matrice tipi_ruoli_nature_ammesse.
+    # Se natura_soggetto e' fornita, tiene i ruoli che ammettono oggi almeno
+    # una macro-tipologia di quella natura, dal BB del DB
+    # `anagrafiche.fn_nature_ammesse_per_ruolo` (la sede unica della matrice
+    # `config.tipi_ruoli_nature_ammesse`, R-A-2 di brief-db-accessi-area-clienti,
+    # 2026-12-09): la stessa regola del guard, ruolo libero compreso.
     # ⚠️ `natura_soggetto` e' l'enum (PF/PG/ENTE), come in ogni altra risposta
-    #    (BB `SQL_TIPI_SOGGETTO_DETTAGLIO`): la matrice e' per `tipo_soggetto_id`,
-    #    e si passa dalla macro-tipologia. Fino al 2026-10-11 confrontava il codice.
+    #    (BB `SQL_TIPI_SOGGETTO_DETTAGLIO`): il BB rende la macro-tipologia,
+    #    e si passa da `config.tipi_soggetto`. Fino al 2026-10-11 confrontava il codice.
+    # ⛔ Fino al 2026-12-09 la regola era ricopiata qui sulla matrice: una
+    #    seconda sede, che prima o poi avrebbe risposto diverso dal guard.
     # Se non fornita, restituisce tutti i ruoli attivi.
     def list_tipi_ruoli_per_natura(
         self, natura_soggetto: str | None = None
@@ -69,16 +75,12 @@ class LookupRepository:
         sql = """
             SELECT tr.id, tr.codice_interno, tr.descrizione
               FROM config.tipi_ruoli tr
-             WHERE (%s::varchar IS NULL OR NOT EXISTS (
-                       SELECT 1 FROM config.tipi_ruoli_nature_ammesse m
-                        WHERE m.tipo_ruolo_id = tr.id
-                   ) OR EXISTS (
-                       SELECT 1 FROM config.tipi_ruoli_nature_ammesse m
-                         JOIN config.tipi_soggetto ts ON ts.id = m.tipo_soggetto_id
-                        WHERE m.tipo_ruolo_id = tr.id
+             WHERE (%s::varchar IS NULL OR EXISTS (
+                       SELECT 1
+                         FROM anagrafiche.fn_nature_ammesse_per_ruolo(tr.id, script.fn_data_operativa()) n
+                         JOIN config.tipi_soggetto ts ON ts.id = n.tipo_soggetto_id
+                        WHERE n.ammessa
                           AND ts.natura_soggetto::text = %s
-                          AND m.attivo = true
-                          AND (m.validita IS NULL OR m.validita @> (SELECT script.fn_data_operativa()))
                    ))
              ORDER BY tr.descrizione
         """

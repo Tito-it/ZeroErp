@@ -1,12 +1,13 @@
 # Brief DB — Il test di ruolo delle policy, calcolato una volta per istruzione
 
-> Aperto il 2026-12-09 (Tid: «sì, apri il brief»). Ultima revisione: 2026-12-09 (apply di Tid).
+> Aperto il 2026-12-09 (Tid: «sì, apri il brief»). Ultima revisione: 2026-12-10.
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-10
 
-**Riparte: il team BE/FE, con l'`EXPLAIN` del cruscotto come app (passo 6, §3.3).** Il lato DB è chiuso: applicato,
-pgTAP verdi, doc rigenerata (§6-quinquies). Il brief si archivia quando il passo 6 riporta la misura.
-⚠️ Fino al 2026-12-09 qui c'era «Riparte: Tid, con l'apply, i pgTAP e il commit (passo 5)».
+**Riparte: la sessione DB, con le tre cose che restano lente nel cruscotto (§7).** Le policy sono finite: costruite,
+applicate e committate il 2026-12-09, misurate come app il 2026-12-10 (§6-sexies). Il brief resta aperto (Tid,
+2026-12-10). ⚠️ Fino al 2026-12-09 qui c'era «Riparte: Tid, con le decisioni Q-TR-1 … Q-TR-4 (§5) e il via al
+giro».
 
 
 
@@ -17,10 +18,12 @@ pgTAP verdi, doc rigenerata (§6-quinquies). Il brief si archivia quando il pass
 | 3   | sessione DB    | ✅ 2026-12-09 La costruzione: i changeSet delle policy, il generatore dello storico, il presidio, le linee guida e le guide | §6, §6-ter   | 2       |
 | 4   | sessione nuova | ✅ 2026-12-09 `/verifica-db` del giro                                                                                       | §6-quater    | 3       |
 | 5   | Tid            | ✅ 2026-12-09 Apply, pgTAP verdi, doc rigenerata; il commit                                                                 | §6-quinquies | 4       |
-| 6   | team BE/FE     | L'`EXPLAIN` del cruscotto come app rifatto, con lo stesso script del 2026-12-09                                            | §3.3         | 5       |
+| 6   | team BE/FE     | ✅ 2026-12-10 L'`EXPLAIN` del cruscotto come app rifatto, con lo stesso script del 2026-12-09                               | §6-sexies    | 5       |
+| 7   | sessione DB    | R-L-1, il filtro sull'emittente della vista; R-L-2 e R-L-3, l'analisi delle due funzioni chiamate per gruppo               | §7           | 6       |
+| 8   | team BE/FE     | La misura come app rifatta dopo l'apply, con `scripts/misura_query_come_app.py`                                            | §7           | 7       |
 
-**Decisioni aperte di Tid:** nessuna. **Da committare:** il brief, i 12 changeSet, il presidio, le linee guida, due
-guide, quattro pagine manuali e la pagina rigenerata di `dbops.fn_storico_arma_scope` (§6-ter, «I file»).
+**Decisioni aperte di Tid:** nessuna. **Da committare:** niente. Committati il giro DB (2026-12-09) e il
+passo 6 (2026-12-10: `scripts/misura_query_come_app.py`, la sua sezione in `api.md`, questo brief).
 
 > **Brief vicini verificati:** in `work-in-progress/` nessun brief tratta la forma delle policy. La misura che ha
 > fatto nascere il lavoro sta in
@@ -193,6 +196,71 @@ costo lineare, senza un lavoro ripetuto.
   `database-che-resta-veloce` §4; le pagine manuali `fn_scope_ef_whitelist*`, con l'esempio riscritto sull'uso vero
   (una domanda su un emittente, non una policy) — 2026-12-09. La §10.4 non mostra il test: non cambia
 - [x] `/verifica-db` in una sessione nuova (§6-quater) — 2026-12-09
+
+## 7. Che cosa resta lento nel cruscotto (richieste al team DB, aperte il 2026-12-10)
+
+Trovate rifacendo la misura del §6-sexies. I tempi sono fatti datati (dbdev, 2026-12-10, come `zeroerp_app`, tid con
+426 gruppi e terenzi con 49) e dicono dove guardare, non che cosa costruire.
+
+| # | Che cosa | tid | terenzi | Natura |
+| --- | --- | --- | --- | --- |
+| R-L-1 | `vendite.vw_dash_competenza_attivita`: il filtro sull'emittente, e `vendite.fatture` riletta a ogni giro | circa 85 ms | circa 15 ms | difetto di forma, cura provata |
+| R-L-2 | `script.fn_sorgente_documento` | circa 140 ms | circa 19 ms | una chiamata per gruppo, lineare |
+| R-L-3 | `vendite.fn_resolve_registro_documento` | circa 60 ms | circa 12 ms | una chiamata per attività, lineare |
+
+- [ ] **R-L-1 — il filtro sull'emittente, calcolato una volta per istruzione.**
+  * **La causa è la stessa del §2, in una vista invece che in una policy.** Il `CROSS JOIN LATERAL … escope` chiama
+    `script.fn_get_emittenti_scope_sr_ids(script.fn_utente_di_sessione(…))` nuda, e il pianificatore la porta dentro
+    il `Filter` di `vendite.commesse`: la ricalcola per ogni commessa, benché non dipenda dalla riga, e stima una
+    commessa sola. Da lì sceglie di leggere `vendite.fatture` per intero a ogni giro (426 volte per tid).
+  * **La cura provata** (il corpo delle due viste eseguito come query, transazione in sola lettura; mediane di 5
+    giri): la chiamata in una sottoquery scalare, `(SELECT script.fn_get_emittenti_scope_sr_ids(…)) AS sr_ids`. Tid
+    da 556 a 472 ms, terenzi da 122 a 106 ms; le commesse stimate passano da 1 a 98 e `fatture` si legge una volta
+    sola. Le righe del cruscotto sono identiche per tutti e due. La semantica non cambia: l'utente è lo stesso per
+    tutta l'istruzione.
+  * **Il filtro non si toglie.** Senza, i tempi sono gli stessi della sottoquery (467 e 108 ms), quindi la velocità
+    non è un motivo. La pagina manuale della vista lo dichiara voluto: è fail-closed anche per chi salta la RLS.
+  * **Da fare lato DB**: la vista (conservando `security_invoker`), il censimento delle altre viste e funzioni con la
+    stessa forma (nella doc la stessa funzione la nominano anche `vw_dash_commesse_respinte`,
+    `vw_dash_competenza_errori` e `vw_dash_fatturazione_commesse`, non misurate), e la valutazione se il presidio del §6-bis, V-2, debba guardare anche le viste.
+- [ ] **R-L-2 — `script.fn_sorgente_documento`.** Risolve il documento di origine del gruppo: legge il catalogo
+  (`config.fn_sorgente_livelli`) e poi il documento con un `EXECUTE` dinamico, circa 0,33 ms a chiamata. Non è un
+  difetto di forma (§3.3): ogni gruppo ha la sua sorgente. La domanda per l'analisi: quanto pesa la lettura del
+  catalogo, che si ripete uguale per ogni gruppo dello stesso tipo, rispetto alla lettura del documento. Le due parti
+  non sono state misurate separatamente. Vincolo: la regola resta in una sede sola (guida `sorgente-polimorfa`).
+- [ ] **R-L-3 — `vendite.fn_resolve_registro_documento`.** Sceglie il sezionale: billing account, emittente, poi la
+  gerarchia di `vendite.fn_lookup_registro_id`; circa 0,14 ms a chiamata per tid e 0,22 per terenzi. La domanda per
+  l'analisi: la risposta dipende solo da billing account, tipo e natura del documento, quindi è la stessa per tutte
+  le attività che li condividono. Si guarda se il pianificatore può riusarla (`Memoize`) e perché oggi non lo fa.
+  Vincolo: è la stessa funzione che usa chi scrive la fattura, e non si ricopia nella vista.
+
+**Ordine proposto**: R-L-1 per prima, che è un difetto con la cura pronta; R-L-2 e R-L-3 sono analisi, e possono
+chiudersi con «va bene così». Dopo l'apply il team BE/FE rifà la misura (passo 8).
+
+**Guide verificate** (`guide_coinvolte.py`, 2026-12-10): `sorgente-polimorfa`,
+`architettura-permessi-e-autorizzazioni` e `soggetti-e-ruoli-anagrafici` nominano gli oggetti. R-L-1 non cambia il
+perimetro che descrivono. Nessuna guida cita `vw_dash_competenza_attivita` né `fn_resolve_registro_documento`.
+
+## 6-sexies. La misura come app dopo l'apply (team BE/FE, dbdev, 2026-12-10)
+
+Fatti datati. Connessione `zeroerp_app`, contesto di un operatore vero, transazione annullata, stesso script e stessi
+mesi del 2026-12-09. Le policy con la veste sono 209, tutte in sottoquery.
+
+| Operatore | Gruppi | 2026-12-09 | 2026-12-10 | Pagine lette (buffer), prima e dopo |
+| --- | --- | --- | --- | --- |
+| tid | 426 | 712 e 724 ms | 539-554 ms | 231.109 → 127.662 |
+| terenzi | 49 | 122 ms | 123-125 ms | 45.593 → 46.323 |
+
+* **La rilettura di `attivita_fatturabili` è sparita**: si legge per indice
+  (`uq_attivita_fatturabili_commessa_attivita`), a chiave, una volta per riga, in meno di un millisecondo in tutto.
+* **Le stime, come app**: `vendite.commesse` 100 (era 1), `commesse_attivita` 279 (era 3), `attivita_fatturabili` 11
+  (era 1): il sesto del §3.1.
+* **Per terenzi non cambia niente**: sui suoi 49 gruppi la rilettura non pesava.
+* **Che cosa resta lento**: tre cose, al §7.
+* **Lo script** sta in `scripts/misura_query_come_app.py`: operatore e query da variabili d'ambiente, il contesto da
+  `set_jwt_gucs` del backend, transazione in sola lettura (`transazione_sola_lettura`); rifiuta un ruolo che salta
+  la RLS, owner compreso (`row_security_active`, dalla `/verifica` del 2026-12-10: prima guardava solo superuser e
+  `BYPASSRLS`).
 
 ## 6-quinquies. L'apply (Tid, dbdev, 2026-12-09)
 

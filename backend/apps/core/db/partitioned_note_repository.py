@@ -12,7 +12,9 @@
 
 from __future__ import annotations
 
+import builtins
 import re
+from collections.abc import Sequence
 from typing import Any
 
 from django.db import connection
@@ -25,6 +27,7 @@ from apps.core.db._helpers import (
     fetchone_scalar,
     limiti_pagina,
     row_to_dict,
+    rows_to_list,
     sql_order_clause,
     sql_order_direction_lista,
     sql_tiebreak_direction,
@@ -374,6 +377,32 @@ class PartitionedNoteRepository:
             select_sql, params, lista_codice=self.lista_codice,
             search=search, order_by=order_by, order_dir=order_dir, limit=limit, offset=offset,
         )
+
+    # Scopo: le note di RIGA di un insieme di righe del documento, tutte, per
+    #        chi le mostra accanto alle righe (la pagina `righe/lista/`, §7
+    #        riga 3 di brief-db-righe-documento-posizione-descrizione-note).
+    #        Ordine: riga, posizione, `seq`, `id` — dentro una posizione e'
+    #        l'ordine del preset della lista delle note.
+    # ⭐ Una query per pagina, non una per riga: le righe arrivano dalla
+    #    pagina gia' letta, dopo il suo cancello di testata.
+    # ⚠️ Solo l'aggancio `RIGA`: le note di documento non stanno su una riga.
+    #    Nessuna nota letta se l'elenco e' vuoto (nessuna chiamata al DB).
+    # ⚠️ `builtins.list`: nel corpo della classe `list` e' il metodo qui sopra.
+    def list_note_di_righe(
+        self, target_id: int | str, righe_ids: Sequence[int],
+    ) -> builtins.list[dict[str, Any]]:
+        if not righe_ids:
+            return []
+        sql = (
+            f"SELECT {_SELECT_COLUMNS} "  # noqa: S608 — vista dal costruttore (schema verificato da _validate_sql_identifier), valori come parametri
+            f"FROM {self._vista} v "
+            "WHERE v.nota_target_tipo = %s AND v.nota_target_id = %s "
+            "AND v.nota_anchor_tipo = 'RIGA' AND v.nota_target_riga_id = ANY(%s) "
+            "ORDER BY v.nota_target_riga_id, v.nota_posizione, v.nota_seq, v.nota_id"
+        )
+        with connection.cursor() as cursor:
+            cursor.execute(sql, [self._target_tipo, target_id, list(righe_ids)])
+            return rows_to_list(cursor)
 
     # Scopo: Restituisce singola nota filtrata per pk composita (target_tipo, id)
     #        + target_id (anti-tampering). Ritorna None se non esiste.

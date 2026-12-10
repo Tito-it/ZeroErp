@@ -248,7 +248,8 @@ inserisce a mano. La composizione (quali componenti, in quali proporzioni) è
 ### 3.4 Note `note_ordini`
 
 L'ordine supporta le **note partizionate** (di testata o di singola riga), con lo
-stesso comportamento di preventivi, offerte e contratti. Il posto delle righe, la descrizione, le
+stesso comportamento di preventivi, offerte e contratti. Le note di riga si vedono sopra e sotto la
+loro riga, e si scrivono da **Note della riga** nel menu. Il posto delle righe, la descrizione, le
 note che si stampano e quelle che passano dal preventivo all'ordine e dall'ordine alla bolla sono in
 [Le righe del documento](/guide/righe-del-documento).
 

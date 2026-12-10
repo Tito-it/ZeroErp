@@ -17,6 +17,8 @@
 //   2) in creazione, scelto un articolo-onere le date spariscono
 //   3) in creazione, passando da una merce con le date scritte a un onere, le
 //      date si svuotano (nascoste ma piene partirebbero al salvataggio)
+//   4) in modifica la descrizione cambiata arriva nel payload, e vuota spegne
+//      Salva (§7 riga 4 di brief-db-righe-documento-posizione-descrizione-note)
 // ------------------------------------------------------------
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -110,5 +112,21 @@ describe('OrdiniRigaForm — l\'onere non porta date di consegna', () => {
     // Ritornando a una merce i campi ricompaiono: devono essere vuoti.
     await scegli(w, MERCE)
     expect(date(w).map((d) => d.props('modelValue'))).toEqual([null, null])
+  })
+})
+
+describe('OrdiniRigaForm — la descrizione in modifica', () => {
+  it('4) cambiata arriva nel payload, vuota spegne Salva', async () => {
+    aggiornaRiga.mockReset().mockResolvedValue({ updated: true })
+    const w = await apri(RIGA)
+    const descrizione = w.findAllComponents({ name: 'InputText' })[0]
+    const salva = () => w.findAllComponents({ name: 'Button' }).find((b) => b.props('label') === 'common.save')
+    await descrizione.setValue('  ')
+    expect(salva().element.disabled).toBe(true)
+    await descrizione.setValue('Caldaia a condensazione')
+    expect(salva().element.disabled).toBe(false)
+    await salva().trigger('click')
+    await flushPromises()
+    expect(aggiornaRiga.mock.calls[0][2].descrizione).toBe('Caldaia a condensazione')
   })
 })

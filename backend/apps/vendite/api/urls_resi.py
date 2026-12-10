@@ -10,6 +10,7 @@ from django.urls import path
 
 from apps.vendite.api.lineage_views import ApiResoPassaggi
 from apps.vendite.api._riga_posizione_views import ApiResoRigaPosizione
+from apps.vendite.api.note_views import ApiResoNoteDetail, ApiResoNoteList
 from apps.vendite.api.views_resi import (
     ApiResiAccrediti,
     ApiResiDaAccreditare,
@@ -81,6 +82,13 @@ urlpatterns = [
     path("<int:reso_id>/riapri-riconsegna/",
          ApiResoRiapriRiconsegna.as_view(),
          name="vendite-resi-riapri-riconsegna"),
+
+    # Note partizionate (vendite.note_resi, D-RD-8) — testata o riga.
+    # GET ?target_riga_id=<rid> per le note della singola riga.
+    path("<int:reso_id>/note/", ApiResoNoteList.as_view(),
+         name="vendite-resi-note-list"),
+    path("<int:reso_id>/note/<int:note_id>/", ApiResoNoteDetail.as_view(),
+         name="vendite-resi-note-detail"),
 
     # Righe
     path("<int:reso_id>/righe/", ApiResoRighe.as_view(),

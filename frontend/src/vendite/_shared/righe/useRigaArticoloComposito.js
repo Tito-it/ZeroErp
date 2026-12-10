@@ -19,7 +19,7 @@
 //   articoloObj  ref dell'articolo selezionato (letto per is_composito / isPadreComposito)
 //   form         ref del form di dominio (passato a useComponentiDialog + autopick UoM)
 //
-// Ritorna: { isEdit, isCasoA, isPadreComposito, uomOptions, uomLoading,
+// Ritorna: { isEdit, isCasoA, isPadreComposito, descrizioneMancante, uomOptions, uomLoading,
 //   loadUomPerArticolo, pickBaseUomId, resetUomOptions, uomLabel,
 //   caricaUomConPickBase, componentiDialogVisible, componentiPayload,
 //   showComponentiDialog, apriComponentiDialog, onComponentiConfirm, submitRiga,
@@ -70,6 +70,13 @@ export function useRigaArticoloComposito({ store, parentId, riga, articoloObj, f
   // resolver del singolo articolo da non chiamare.
   const isPadreComposito = computed(
     () => isCasoA.value || articoloObj.value?.is_composito === true,
+  )
+
+  // In modifica la descrizione c'e' sempre: il default dall'articolo e' solo
+  // della nascita della riga (2026-12-10, regola del 2, ok Tid). Il `canSave`
+  // di dominio la legge; il gemello nel backend e' `_riga_descrizione.py`.
+  const descrizioneMancante = computed(
+    () => isEdit.value && !form.value.descrizione?.trim(),
   )
 
   // UoM operative dell'articolo (BB centralizzato Fase 4.F1): solo quelle
@@ -135,6 +142,7 @@ export function useRigaArticoloComposito({ store, parentId, riga, articoloObj, f
     isEdit,
     isCasoA,
     isPadreComposito,
+    descrizioneMancante,
     uomOptions,
     uomLoading,
     loadUomPerArticolo,

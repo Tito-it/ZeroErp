@@ -40,9 +40,11 @@ from apps.core.db._helpers import richiedi_codice_a_vocabolario
 from apps.core.api.constants import MAX_LIMIT
 from apps.core.services.error_manager import ErrorManager
 from apps.vendite.services._cliente_dal_ba import FK_CLIENTE_DIVERSO_DA_BA
+from apps.vendite.services._riga_descrizione import normalizza_descrizione_riga
 from apps.vendite.services._righe_bozza_guard import Verbo, richiedi_righe_in_bozza
 from apps.core.services.fan_out import FanOutRunLogger, run_fan_out
 from apps.core.services.list_helpers import validate_enum_param
+from apps.core.services.partitioned_note_service import contatori_documento
 from apps.core.services.payload_helpers import (
     SIGNED_INT_RE,
     PayloadValidator,
@@ -55,6 +57,7 @@ from apps.core.services.testata_guard import (
 )
 from apps.core.services.value_normalizer import empty_to_none
 from apps.vendite.db.ddt_repository import DdtRepository
+from apps.vendite.db.note_repositories import NOTE_REPO_RESO
 from apps.vendite.db.resi_repository import ResiRepository
 from apps.vendite.services import _riga_posizione
 
@@ -174,8 +177,10 @@ UPDATE_KEYS_RESO: frozenset[str] = frozenset({"data", "meta", "magazzino_id"})
 CREATE_KEYS_RIGA: frozenset[str] = frozenset({
     "ddt_riga_id", "tipo_reso_id", "qta_operativa", "motivo", "meta",
 })
+# ⭐ La descrizione nasce dalla riga di bolla (non e' fra le chiavi della
+#    creazione) e in bozza si modifica, come sugli altri documenti.
 UPDATE_KEYS_RIGA: frozenset[str] = frozenset({
-    "tipo_reso_id", "qta_operativa", "motivo", "meta",
+    "descrizione", "tipo_reso_id", "qta_operativa", "motivo", "meta",
 })
 
 
@@ -259,6 +264,10 @@ def get_reso(reso_id: int) -> dict[str, Any]:
         **testata,
         "capabilities": capabilities,
         "righe_count": repo.count_righe(reso_id),
+        # Le note del reso (partizione `vendite.note_resi`, riga 5-bis e 3 di
+        # brief-db-righe-documento-posizione-descrizione-note): il badge del
+        # pulsante «Note», come sugli altri documenti.
+        "contatori": contatori_documento(NOTE_REPO_RESO, reso_id),
     }
 
 
@@ -943,8 +952,8 @@ def gestisci_riga(reso_id: int, payload: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-# Scopo: Aggiorna una riga reso esistente (solo DRAFT; qta/tipo/motivo/meta —
-#        lo snapshot articolo/UoM e' immutabile: cambiare articolo = altra
+# Scopo: Aggiorna una riga reso esistente (solo DRAFT; descrizione, qta, tipo,
+#        motivo, meta — lo snapshot articolo/UoM e' immutabile: cambiare articolo = altra
 #        riga DDT = nuova riga reso).
 def aggiorna_riga(
     reso_id: int, riga_id: int, payload: dict[str, Any],
@@ -959,6 +968,7 @@ def aggiorna_riga(
         message="Nessun campo aggiornabile nel payload riga.",
         function_name=f"{_FN}.aggiorna_riga",
     )
+    normalizza_descrizione_riga(_PAYLOAD, data, function_name=f"{_FN}.aggiorna_riga")
     with _db_errors("aggiorna_riga"):
         repo.update_riga(riga_id, **data)
     return {"reso_id": reso_id, "riga_id": riga_id, "updated": True}

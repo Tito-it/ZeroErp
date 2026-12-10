@@ -443,11 +443,11 @@ class OperatoreAltreVestiDbTests(TestCase):
                         inviti = TokenService()
                         invito_operatore = inviti.create(
                             tipo=PORTA_OPERATORE.token_invito, auth_user_id=uid,
-                            meta={"identita_id": operatore},
+                            identita_id=operatore,
                         )
                         invito_cliente = inviti.create(
                             tipo=PORTA_PORTALE.token_invito, auth_user_id=uid,
-                            meta={"identita_id": cliente},
+                            identita_id=cliente,
                         )
 
                         spegni(AmmSoftwareService(), uid)
