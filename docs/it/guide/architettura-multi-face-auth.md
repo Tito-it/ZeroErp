@@ -1,6 +1,6 @@
 # Guida — Architettura Multi-Face Auth
 
-> **Ultimo aggiornamento**: 9 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, frontend e analisti funzionali
 >
@@ -461,8 +461,8 @@ nato.
 | `/api/v1/shop/` | negozio online | `ShopAPIView` | `ShopBasePermission` |
 
 Il confine sta nel routing e nella base della view, non nel codice di ogni endpoint. Oggi i namespace
-`portale/` e `shop/` ospitano l'attivazione dell'invito e gli stub del §8.2: le API di dominio per portale
-e shop non ci sono ancora (§12).
+`portale/` e `shop/` ospitano l'attivazione dell'invito, che è anonima e non usa queste basi: le API di
+dominio per portale e shop, che le useranno, non ci sono ancora (§12).
 
 ### 7.2 I service sono condivisi
 
@@ -598,8 +598,7 @@ valida il codice fiscale al volo e non cerca l'indirizzo duplicato: direbbe a un
 Gli errori dei dati arrivano dal DB all'invio della domanda, sul loro campo. Il modulo propone le sole
 nature che il ruolo cliente ammette oggi; se non ne ammette nessuna, o se l'azienda non tiene aperta nessuna
 utility, la pagina dice che l'azienda non accetta iscrizioni, invece di far scrivere una domanda che il
-database rifiuterebbe. I due stub del negozio (`POST /api/v1/shop/register/check-email/`,
-`POST /api/v1/portale/profile/activate-shop/`) rispondono ancora `501`.
+database rifiuterebbe.
 
 1. **La domanda** (`anagrafiche.fn_registra_iscrizione`, anonima). Chi la compila dà email, natura, dati
    fiscali, indirizzi e, per una società, il referente. L'azienda la dice la porta accesa da cui arriva la
