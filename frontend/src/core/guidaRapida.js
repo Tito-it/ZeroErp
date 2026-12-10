@@ -170,6 +170,7 @@ export const GUIDA_ICONE = Object.freeze([
       { id: 'escluso', icona: STATUS_ICONS.ESCLUSO },
       { id: 'superato', icona: STATUS_ICONS.SUPERATO },
       { id: 'piu_di_uno', icona: STATUS_ICONS.MULTIPLI },
+      { id: 'non_si_stampa', icona: STATUS_ICONS.NON_SI_STAMPA },
     ],
   },
 ])

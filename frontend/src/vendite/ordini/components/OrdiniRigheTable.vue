@@ -50,7 +50,10 @@ const props = defineProps({
   // La data dell'ordine: minimo del calendario delle date di consegna.
   dataDocumento: { type: String, default: null },
 })
-const emit = defineEmits(['changed', 'form-aperto'])
+// `note-riga`: «Note della riga» dal menu (§7 riga 3 di brief-db-righe-
+// documento-posizione-descrizione-note): il drawer del documento apre le note
+// di quella riga. Le note a video le rende il BB.
+const emit = defineEmits(['changed', 'form-aperto', 'note-riga'])
 
 // ⭐ D-13 (2026-10-03, analisi-fe-chrome-drawer): la fotografia della riga
 //    aperta, inoltrata al drawer per le sue uscite. La tiene il form di riga,
@@ -111,6 +114,7 @@ function azioniRiga(riga) {
     :export-fn="exportRigheLista"
     :delete-action="(id, rigaId) => store.eliminaRiga(id, rigaId)"
     :sposta-action="(id, rigaId, direzione) => store.spostaRiga(id, rigaId, direzione)"
+    :note-riga-action="(riga) => emit('note-riga', riga)"
     :azioni-sposta="AZIONE_RIGA_SPOSTA.ORDINE"
     :is-modificabile="isModificabile"
     :extra-row-actions="azioniRiga"

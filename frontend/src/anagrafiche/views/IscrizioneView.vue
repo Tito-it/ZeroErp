@@ -30,9 +30,12 @@ const errore = ref('')
 const inviata = ref('')
 fornisciFonteLetture(fonteIscrizione(() => modulo.value))
 
-// Nessuna utility aperta: l'azienda non accetta iscrizioni (il DB direbbe
-// `E_ISCRIZIONE_CHIUSA` alla domanda; qui lo si dice prima di farla scrivere).
-const chiusa = computed(() => modulo.value && !(modulo.value.utilities || []).length)
+// L'iscrizione è chiusa se l'azienda non tiene aperta nessuna utility (il DB
+// direbbe `E_ISCRIZIONE_CHIUSA` alla domanda), oppure se il ruolo cliente oggi
+// non ammette nessuna natura (il DB direbbe `E_RUOLO_NATURA_NON_AMMESSA` a ogni
+// scelta: decisione di Tid, 2026-12-09). Qui lo si dice prima di far scrivere.
+const chiusa = computed(() => modulo.value
+  && (!(modulo.value.utilities || []).length || !(modulo.value.nature || []).length))
 
 onMounted(async () => {
   try {

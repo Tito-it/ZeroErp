@@ -105,6 +105,28 @@ e` corretto che cambi, perche` il documento riflette i codici di adesso. Va dett
 o il prossimo lettore torna all'UUID credendo di riparare qualcosa.
 ℹ️ Le righe senza articolo (rettifiche, oneri) restano in testa: chiave vuota.
 
+### Descrizione e note di riga: nella chiave e nell'ordine (2026-12-09)
+
+Riga 5 di brief-db-righe-documento-posizione-descrizione-note §7:
+
+* la riga di fattura prende la **descrizione dell'attivita`**
+  (`attivita_fatturabili.descrizione`, `NOT NULL`: quella della riga di
+  documento), non piu` quella dell'articolo (D-RD-3);
+* il bucket di `_aggrega` contiene anche la descrizione e le **note di riga**
+  dell'attivita` (`vendite.note_attivita_fatturabili`: posizione, testo, testo
+  Markdown, `in_stampa`, stile, lingua), lette da `list_attivita_da_fatturare`
+  in un `LEFT JOIN LATERAL` sulla partizione. Descrizioni o note diverse, righe
+  diverse (D-RD-10, D-RD-15). Le note nella chiave sono quelle che arrivano
+  sulla riga: una nota ripetuta (stessa posizione, stesso testo) conta una
+  volta, come nella copia del DB (`p_una_volta`);
+* ⛔ le note sulla riga **non le scrive la pipeline**: le copia
+  `vendite.trgfn_attivita_fatturabili_note_alla_riga_fattura` quando
+  l'attivita` si lega alla riga (K-4). Il BE le legge solo per il bucket;
+* l'ordinamento: codice articolo, poi **descrizione** (D-RD-21 punto 3), poi
+  le chiavi di prima, e per ultimo la prima attivita` del gruppo (l'ordine di
+  arrivo): due gruppi che differiscono solo per le note non hanno altro che li
+  distingua.
+
 ## Dipendenze DB
 - Tabelle `vendite.attivita_fatturabili`, `vendite.fatture_righe`, `vendite.fatture`.
 - Funzione DB `vendite.fn_get_or_create_fattura_header(...)` per header.
@@ -112,6 +134,8 @@ o il prossimo lettore torna all'UUID credendo di riparare qualcosa.
   `anagrafiche.fn_get_emittente_fiscale_pk` (il contesto della testata).
 - ⚠️ `catalogo.articoli.codice` entra nella proiezione delle attivita` da
   fatturare per l'ordinamento leggibile.
+- `vendite.note_attivita_fatturabili`: le note di riga dell'attivita`, per il
+  bucket (lette, mai scritte dal BE).
 - Vincoli di integrita`/consistenza restano in DB.
 
 ## Matrice responsabilita` (Python vs DB)

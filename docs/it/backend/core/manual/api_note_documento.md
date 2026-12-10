@@ -1,14 +1,14 @@
-# API — note di documento (building block, sei domini)
+# API — note di documento (building block, sette domini)
 
 ## Scopo
 
 Il CRUD delle **note partizionate** appese a un documento: preventivo, offerta,
-contratto, ordine, DDT, fattura. **Un solo contratto**, sei montaggi — qui e'
+contratto, ordine, DDT, fattura, reso. **Un solo contratto**, sette montaggi — qui e'
 descritto una volta, e le pagine di dominio dicono solo cosa cambia da loro.
 
 ⚠️ **Non sono le note di catalogo o di pratica.** `/api/v1/catalogo/…/note/` e
 `/api/v1/pratiche/{id}/note/` esistono, ma sono altri endpoint con altre regole:
-questa pagina copre **solo** i sei domini montati su
+questa pagina copre **solo** i sette domini montati su
 `apps/core/api/partitioned_note_views.make_note_views`.
 
 ## Contesto
@@ -41,6 +41,7 @@ Sostituire `<dominio>` e `{id}` con la riga giusta:
 | ordine | `/api/v1/vendite/ordini/{ordine_id}/note/` | `ORDINE_VENDITA` | `vendite.note_ordini` | righe ordine |
 | DDT | `/api/v1/vendite/ddt/{ddt_id}/note/` | `DDT_VENDITA` | `vendite.note_ddt` | righe DDT |
 | fattura | `/api/v1/vendite/fatture/{fattura_id}/note/` | `FATTURA` | `vendite.note_fatture` | `vendite.fatture_righe` |
+| reso | `/api/v1/vendite/resi/{reso_id}/note/` | `RESO_VENDITA` | `vendite.note_resi` | righe reso (dal 2026-12-09) |
 
 Ogni dominio espone **due** rotte:
 
@@ -157,4 +158,4 @@ contratti non legge le note dei contratti.
 | factory delle due view | `apps/core/api/partitioned_note_views.py` |
 | service (validazione, default, mappa errori) | `apps/core/services/partitioned_note_service.py` |
 | repository per dominio | `apps/vendite/db/note_repositories.py` |
-| montaggio delle 12 rotte | `apps/vendite/api/note_views.py` + `urls_*.py` |
+| montaggio delle 14 rotte | `apps/vendite/api/note_views.py` + `urls_*.py` |

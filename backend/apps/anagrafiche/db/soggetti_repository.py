@@ -1391,17 +1391,27 @@ class SoggettiRepository:
               FROM config.tipi_ruoli tr
              WHERE tr.codice_interno = %s
         """
-        # 2. Nature ammesse per il ruolo (dalla matrice config)
+        # 2. Le macro-tipologie che il ruolo ammette oggi, dal BB del DB
+        #    `anagrafiche.fn_nature_ammesse_per_ruolo`, la sede unica della
+        #    matrice `config.tipi_ruoli_nature_ammesse` (R-A-2 di
+        #    brief-db-accessi-area-clienti, Q-A2-a, 2026-12-09): la stessa
+        #    lettura del guard e della domanda d'iscrizione. Un ruolo libero
+        #    le ammette tutte; un ruolo vincolato (almeno una riga, anche
+        #    spenta o scaduta) con le righe tutte spente non ne ammette
+        #    nessuna, e l'elenco e' vuoto.
+        # ⛔ Fino al 2026-12-09 qui c'era una query sulla matrice che leggeva
+        #    «nessuna riga ATTIVA» come «ruolo libero»: con le righe tutte
+        #    spente il form proponeva ogni natura, e il DB la rifiutava.
+        # ⭐ L'ordine e' quello dell'enum `natura_soggetto` (il dominio), poi
+        #    il codice della macro-tipologia.
         sql_nature = """
             SELECT ts.id AS tipo_soggetto_id,
                    ts.descrizione AS tipo_soggetto_descrizione,
                    ts.natura_soggetto
-              FROM config.tipi_ruoli_nature_ammesse trna
-              JOIN config.tipi_soggetto ts ON ts.id = trna.tipo_soggetto_id
-             WHERE trna.tipo_ruolo_id = %s
-               AND trna.attivo = true
-               AND (trna.valido_dal IS NULL OR trna.valido_dal <= (SELECT script.fn_data_operativa()))
-               AND (trna.valido_al IS NULL OR trna.valido_al >= (SELECT script.fn_data_operativa()))
+              FROM anagrafiche.fn_nature_ammesse_per_ruolo(%s, script.fn_data_operativa()) n
+              JOIN config.tipi_soggetto ts ON ts.id = n.tipo_soggetto_id
+             WHERE n.ammessa
+             ORDER BY ts.natura_soggetto, ts.id
         """
         # 3. Tipi soggetto dettaglio filtrati per nature ammesse
         # ⛔ `varchar[]`, non `bigint[]`: `config.tipi_soggetto.id` e' un codice
@@ -1412,7 +1422,7 @@ class SoggettiRepository:
         #    (`test_ricerca_full_db`, brief-db-be-fe-ricerca-soglia-per-lista §6 b).
         sql_dettaglio = f"""
             {SQL_TIPI_SOGGETTO_DETTAGLIO}
-             WHERE (%s::varchar[] IS NULL OR ts.id = ANY(%s::varchar[]))
+             WHERE ts.id = ANY(%s::varchar[])
              ORDER BY tsd.codice_interno
         """
         with connection.cursor() as cursor:
@@ -1424,24 +1434,17 @@ class SoggettiRepository:
             cursor.execute(sql_nature, [ruolo["id"]])
             nature = rows_to_list(cursor)
 
-            # Se nessuna natura configurata, il ruolo accetta tutte le nature (NULL = nessun filtro)
-            nature_ids = [n["tipo_soggetto_id"] for n in nature] if nature else None
+            # ⛔ Un elenco vuoto vuol dire «nessuna natura ammessa», non
+            #    «nessun filtro»: il ruolo libero il BB lo rende gia' intero.
+            nature_ids = [n["tipo_soggetto_id"] for n in nature]
 
-            cursor.execute(sql_dettaglio, [nature_ids, nature_ids])
+            cursor.execute(sql_dettaglio, [nature_ids])
             dettagli = rows_to_list(cursor)
 
-            # «Tutte le nature» si leggono dal dominio, l'enum di
-            # `tipi_soggetto.natura_soggetto`, nell'ordine in cui e' dichiarato.
-            # ⛔ Mai un elenco scritto qui: fino al 2026-09-26 era
-            #    `["PF", "PG", "ENTE"]`, una seconda sede dell'enum che una
-            #    natura nuova avrebbe lasciato indietro senza errore.
-            if nature:
-                nature_ammesse = [n["natura_soggetto"] for n in nature]
-            else:
-                cursor.execute(
-                    "SELECT unnest(enum_range(NULL::config.natura_soggetto_enum))::text"
-                )
-                nature_ammesse = [r[0] for r in cursor.fetchall()]
+            # Le nature (l'enum) delle macro-tipologie ammesse, una volta
+            # ciascuna. «Tutte» non si legge piu' dall'enum: le rende il BB,
+            # e una natura senza macro-tipologia non ha un soggetto possibile.
+            nature_ammesse = list(dict.fromkeys(n["natura_soggetto"] for n in nature))
 
         # 4. Default tipo_soggetto_dettaglio per ruolo (codice_interno via
         # config.parameters, override gratuito per emittente). Usiamo

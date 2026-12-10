@@ -26,6 +26,10 @@
 //   3) ⭐ senza `azioniSposta` le frecce restano spente (fail-closed)
 //   4) righe non modificabili, o senza `spostaAction`: le voci non ci sono
 //   5) uno spostamento rifiutato rilegge comunque e non emette `changed`
+//   6) ⭐ note di riga (§7 riga 3): sopra e sotto la riga, l'icona sulla nota
+//      interna; «Note della riga» chiama l'azione con la riga, anche a
+//      documento non modificabile
+//   7) senza `noteRigaAction`: niente voce e niente note a video
 // ------------------------------------------------------------
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -59,7 +63,11 @@ const DrawerTabListaFinto = defineComponent({
   setup(props, { slots }) {
     return () => h('div', [
       slots['filtri-sempre']?.(),
-      ...props.rows.map((r) => h('div', { class: `riga riga-${r.id}` }, slots.actions?.({ data: r }))),
+      ...props.rows.map((r) => h('div', { class: `riga riga-${r.id}` }, [
+        h('div', { class: 'prima' }, slots['riga-prima']?.({ data: r })),
+        slots.actions?.({ data: r }),
+        h('div', { class: 'dopo' }, slots['riga-dopo']?.({ data: r })),
+      ])),
     ])
   },
 })
@@ -84,8 +92,8 @@ const RIGHE = [
 ]
 
 let n = 0
-function creaStore() {
-  const fetchPage = vi.fn(async () => ({ data: { data: { results: RIGHE, count: RIGHE.length } } }))
+function creaStore(righe = RIGHE) {
+  const fetchPage = vi.fn(async () => ({ data: { data: { results: righe, count: righe.length } } }))
   const store = createListaStore(`righe-master-detail-spec-${++n}`, {
     fetchPage,
     parentField: 'documentoId',
@@ -197,5 +205,52 @@ describe('RigheMasterDetailTable — spostare una riga', () => {
     expect(w.emitted('changed')).toBeUndefined()
     // La voce torna accesa: il gesto e' finito.
     expect(voce(w, 12, 'sposta_giu').attributes('disabled')).toBeUndefined()
+  })
+})
+
+// Come le porta la pagina `righe/lista/` (BB BE `NoteDiRigaPaginaMixin`).
+const RIGHE_CON_NOTE = [
+  {
+    id: 21,
+    riga_nr: 1,
+    note_prima: [{ id: 1, testo: 'SOPRA', testo_md: 'SOPRA', in_stampa: true }],
+    note_dopo: [
+      { id: 2, testo: 'SOTTO', testo_md: 'SOTTO', in_stampa: true },
+      { id: 3, testo: 'INTERNA', testo_md: 'INTERNA', in_stampa: false },
+    ],
+  },
+  { id: 22, riga_nr: 2, note_prima: [], note_dopo: [] },
+]
+
+describe('RigheMasterDetailTable — note di riga', () => {
+  beforeEach(() => { setActivePinia(createPinia()) })
+
+  it('6) sopra e sotto la riga; «Note della riga» anche a documento fermo', async () => {
+    const { store } = creaStore(RIGHE_CON_NOTE)
+    const noteRiga = vi.fn()
+    const w = apri(store, { noteRigaAction: noteRiga, isModificabile: false })
+    await flushPromises()
+
+    expect(w.find('.riga-21 .prima').text()).toBe('SOPRA')
+    expect(w.find('.riga-21 .dopo').text()).toContain('SOTTO')
+    expect(w.find('.riga-21 .dopo').text()).toContain('INTERNA')
+    // L'icona «non si stampa» solo sulla nota interna.
+    expect(w.findAll('.riga-21 .dopo .app-note-di-riga__icona')).toHaveLength(1)
+    // Una riga senza note non rende niente.
+    expect(w.find('.riga-22 .prima').text()).toBe('')
+    expect(w.find('.riga-22 .app-note-di-riga').exists()).toBe(false)
+
+    await voce(w, 21, 'note_riga').trigger('click')
+    expect(noteRiga).toHaveBeenCalledWith(RIGHE_CON_NOTE[0])
+    // A documento fermo «elimina» non c'e', la voce delle note si'.
+    expect(voce(w, 21, 'elimina').exists()).toBe(false)
+  })
+
+  it('7) senza `noteRigaAction`: niente voce e niente note a video', async () => {
+    const { store } = creaStore(RIGHE_CON_NOTE)
+    const w = apri(store)
+    await flushPromises()
+    expect(voce(w, 21, 'note_riga').exists()).toBe(false)
+    expect(w.find('.app-note-di-riga').exists()).toBe(false)
   })
 })

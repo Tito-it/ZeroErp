@@ -1,6 +1,6 @@
 # Guida — Contratto GUC `app.*`
 
-> **Ultimo aggiornamento**: 4 dicembre 2026
+> **Ultimo aggiornamento**: 9 dicembre 2026
 >
 > **Destinatari**: backend Django (authentication class, middleware), autori di funzioni DB e policy RLS
 >
@@ -424,8 +424,8 @@ JWT_GUC_RESET_SQL = "SELECT " + ", ".join(
 )
 ```
 
-**Una policy RLS completa** — il gate sulla veste e la chiamata allo scope; il perimetro
-dell'operatore in una sottoquery non correlata, valutata una volta per istruzione, e per riga solo
+**Una policy RLS completa** — il gate sulla veste e la chiamata allo scope; la veste e il perimetro
+dell'operatore in sottoquery non correlate, valutate una volta per istruzione, e per riga solo
 il confronto con l'emittente della riga. La policy del cliente ha la stessa forma, coi conti: il
 perimetro è `fn_get_identita_ba_perimetro(app.current_identita_id)`, e per riga
 `fn_scope_ba_perimetro` confronta il conto della riga:
@@ -435,7 +435,7 @@ CREATE POLICY rls_preventivi_ef_whitelist ON vendite.preventivi
     AS PERMISSIVE
     FOR SELECT
     USING (
-        current_setting('app.ruolo_applicativo', true) = 'OPERATORE'
+        (SELECT current_setting('app.ruolo_applicativo', true) = 'OPERATORE')
         AND script.fn_scope_ef_perimetro(
             (SELECT script.fn_get_emittenti_scope_pk_ids(
                 script.fn_utente_di_sessione('vendite.preventivi.rls_preventivi_ef_whitelist'))),

@@ -8,12 +8,20 @@
 //        `NoteDrawer` il 2026-10-31, quando la lista delle note e' passata al
 //        BB (brief-db-liste-datatable-grezze-secondo-giro riga 3): il form e'
 //        quello di prima, spostato.
-// Default applicativi minimi: anchor_tipo e posizione li governa il BE (li
-// deriva da target_riga_id: DOCUMENTO/HEADER vs RIGA/AFTER). La lingua di
-// partenza e' il parametro NOTE_DEFAULT_LINGUA (pre-compilata in creazione).
+// Default applicativi minimi: anchor_tipo lo governa il BE (lo deriva da
+// target_riga_id: DOCUMENTO vs RIGA). La lingua di partenza e' il parametro
+// NOTE_DEFAULT_LINGUA (pre-compilata in creazione).
+// ⭐ LA POSIZIONE (2026-12-09, §7 riga 3 di brief-db-righe-documento-posizione-
+//    descrizione-note): con `scegliePosizione` l'operatore sceglie dove sta la
+//    nota — di riga sopra o sotto la riga, di testata in intestazione, in
+//    sezione o a pie' di pagina — e la si manda; senza, decide il BE (HEADER /
+//    AFTER). Le opzioni seguono la riga scelta: cambiando riga la posizione
+//    torna al default di quell'aggancio.
+// ⭐ `rigaIniziale`: in creazione la nota nasce gia' sulla riga (il drawer
+//    aperto da «Note della riga»).
 // ⭐ Espone la sua fotografia (`modificato`, `chiudiConConferma`): il BB la
 //    registra (D-13) e chiede prima di cambiare nota o chiudere il drawer.
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Select from 'primevue/select'
 import Textarea from 'primevue/textarea'
@@ -33,6 +41,11 @@ const props = defineProps({
   // Il select «Riga» (note di riga): visibile se ci sono opzioni.
   supportsRiga: { type: Boolean, default: false },
   righeOptions: { type: Array, default: () => [] },
+  // Il select «Posizione» (vedi la testata). Lo accende chi ha le posizioni
+  // del documento (le note di vendita).
+  scegliePosizione: { type: Boolean, default: false },
+  // La riga su cui nasce una nota NUOVA (`target_riga_id`), o null.
+  rigaIniziale: { type: Number, default: null },
 })
 const emit = defineEmits(['saved', 'cancel'])
 
@@ -40,7 +53,18 @@ const { t } = useI18n()
 const { execute, loading: saveLoading, campiErrati } = useApiHandler()
 
 const inModifica = computed(() => props.riga != null)
-const canSelectRiga = computed(() => props.supportsRiga && props.righeOptions.length > 0)
+
+// Le posizioni di una nota, per aggancio: il vocabolario del CHECK di
+// `vendite.note.posizione` (COMMENT di 20261208-57). Il primo e' il default.
+const POSIZIONI_DOCUMENTO = ['HEADER', 'SEZIONE', 'FOOTER']
+const POSIZIONI_RIGA = ['AFTER', 'BEFORE']
+const posizioniDi = (rigaId) => (rigaId != null ? POSIZIONI_RIGA : POSIZIONI_DOCUMENTO)
+// Con `rigaIniziale` il form e' quello di «Note della riga»: la riga e' gia'
+// decisa, e il select non c'e' (togliendo la riga la nota finirebbe sul
+// documento, che non e' cio' che si e' aperto).
+const canSelectRiga = computed(
+  () => props.supportsRiga && props.rigaIniziale == null && props.righeOptions.length > 0,
+)
 
 function formDa(n) {
   return n
@@ -49,15 +73,26 @@ function formDa(n) {
         id_stile: n.id_stile ?? null,
         id_lingua: n.id_lingua ?? null,
         target_riga_id: n.target_riga_id ?? null,
+        posizione: n.posizione ?? posizioniDi(n.target_riga_id ?? null)[0],
         in_stampa: n.in_stampa !== false,
       }
     : {
-        testo_md: '', id_stile: null, id_lingua: null, target_riga_id: null,
+        testo_md: '', id_stile: null, id_lingua: null,
+        target_riga_id: props.rigaIniziale,
+        posizione: posizioniDi(props.rigaIniziale)[0],
         in_stampa: true,
       }
 }
 
 const form = ref(formDa(props.riga))
+
+const opzioniPosizione = computed(() => posizioniDi(form.value.target_riga_id).map((p) => ({
+  value: p, label: t(`note.posizione.${p}`),
+})))
+// Cambiando riga (solo in creazione) la posizione resta coerente coll'aggancio.
+watch(() => form.value.target_riga_id, (rigaId) => {
+  if (!posizioniDi(rigaId).includes(form.value.posizione)) form.value.posizione = posizioniDi(rigaId)[0]
+})
 // Il form vive solo aperto: la fotografia si fissa alla nascita.
 const { fissa, modificato, chiudiConConferma } = useDrawerFormPreserve(form, { visibile: () => true })
 
@@ -111,6 +146,7 @@ async function onSave() {
     id_stile: form.value.id_stile,
     in_stampa: form.value.in_stampa,
   }
+  if (props.scegliePosizione) payload.posizione = form.value.posizione
   // id_lingua opzionale: NULL in create = fallback BE `NOTE_DEFAULT_LINGUA`.
   if (form.value.id_lingua != null) payload.id_lingua = form.value.id_lingua
   // target_riga_id solo in create (il BE lo rifiuta in PATCH).
@@ -147,6 +183,15 @@ defineExpose({ modificato, chiudiConConferma })
           :disabled="inModifica"
           show-clear
           :invalid="campiErrati.includes('target_riga_id')"
+        />
+      </div>
+      <div class="form-field" v-if="scegliePosizione">
+        <label>{{ t('note.field_posizione') }}</label>
+        <Select
+          v-model="form.posizione"
+          :options="opzioniPosizione"
+          option-label="label" option-value="value"
+          :invalid="campiErrati.includes('posizione')"
         />
       </div>
       <div class="form-field">

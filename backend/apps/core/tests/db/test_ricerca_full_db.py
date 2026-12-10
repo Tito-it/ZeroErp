@@ -66,8 +66,12 @@
    del resolver risponde 5. Con una soglia sua, piu' bassa, il resolver
    proporrebbe soggetti non filtrati. Sul DB vero la configurazione del resolver
    non era mai passata: il filtro per nature castava a `bigint[]` un codice.
-   Lo stesso ruolo senza matrice: `nature_ammesse` e' il dominio dell'enum
-   `config.natura_soggetto_enum`, non un elenco scritto nel codice.
+   Le nature dal BB del DB `anagrafiche.fn_nature_ammesse_per_ruolo` (R-A-2,
+   2026-12-09), per il resolver e per il lookup dei ruoli per natura. Lo stesso
+   ruolo con le righe della matrice tutte spente e' VINCOLATO e non ammette
+   nessuna natura: elenco vuoto, nessun tipo, e il lookup non lo propone (fino
+   al 2026-12-09 il BE lo leggeva come libero, Q-A2-a). Senza nessuna riga e'
+   libero: tutte le nature delle macro-tipologie, nell'ordine dell'enum.
 
 9. test_ricerca_soggetti_cerca_dove_il_catalogo_dice
    La ricerca universale (lista 113) sulla funzione: i campi arrivano dal BB
@@ -868,6 +872,7 @@ class RicercaFullDbTests(unittest.TestCase):
 
     def test_il_resolver_soggetti_usa_la_soglia_della_lista(self):
         from apps.anagrafiche.db.soggetti_repository import SoggettiRepository
+        from apps.core.db.lookup_repository import LookupRepository
 
         try:
             with transaction.atomic(), connection.cursor() as cur:
@@ -884,9 +889,10 @@ class RicercaFullDbTests(unittest.TestCase):
                 #    ruolo filtra i tipi di dettaglio, e col vecchio `bigint[]`
                 #    questa chiamata falliva prima di arrivare qui.
                 self.assertTrue(config["tipi_soggetto_dettaglio"])
-                # Lo stesso ruolo SENZA matrice (spenta nel test, caso
-                # costruito): «tutte le nature» e' il dominio dell'enum, letto
-                # come app — non un elenco nel codice che invecchia.
+                # Le righe del cliente tutte SPENTE (caso costruito): il ruolo
+                # resta vincolato e non ammette nessuna natura. Elenco vuoto,
+                # nessun tipo da proporre, e il lookup non lo offre per
+                # nessuna natura — mai il ripiego «tutte».
                 cur.execute(
                     "UPDATE config.tipi_ruoli_nature_ammesse trna SET attivo = false "
                     "  FROM config.tipi_ruoli tr "
@@ -894,10 +900,35 @@ class RicercaFullDbTests(unittest.TestCase):
                     "   AND tr.codice_interno = 'CL'"
                 )
                 self.assertGreater(cur.rowcount, 0)
-                cur.execute("SELECT enum_range(NULL::config.natura_soggetto_enum)::text[]")
-                dominio = list(cur.fetchone()[0])
                 config = SoggettiRepository().get_config_resolver("CL")
-                self.assertEqual(config["nature_ammesse"], dominio)
+                self.assertEqual(config["nature_ammesse"], [])
+                self.assertEqual(config["tipi_soggetto_dettaglio"], [])
+                cur.execute("SELECT unnest(enum_range(NULL::config.natura_soggetto_enum))::text")
+                dominio = [r[0] for r in cur.fetchall()]
+                for natura in dominio:
+                    ruoli = LookupRepository().list_tipi_ruoli_per_natura(natura)
+                    self.assertNotIn("CL", [r["codice_interno"] for r in ruoli], natura)
+                # Le righe del cliente TOLTE: il ruolo e' libero e ammette ogni
+                # macro-tipologia, cioe' le nature di `config.tipi_soggetto`
+                # nell'ordine dell'enum — lette dal DB, non scritte qui.
+                cur.execute(
+                    "DELETE FROM config.tipi_ruoli_nature_ammesse trna "
+                    " USING config.tipi_ruoli tr "
+                    " WHERE tr.id = trna.tipo_ruolo_id "
+                    "   AND tr.codice_interno = 'CL'"
+                )
+                self.assertGreater(cur.rowcount, 0)
+                cur.execute(
+                    "SELECT array_agg(DISTINCT natura_soggetto ORDER BY natura_soggetto)::text[] "
+                    "  FROM config.tipi_soggetto"
+                )
+                tutte = list(cur.fetchone()[0])
+                config = SoggettiRepository().get_config_resolver("CL")
+                self.assertEqual(config["nature_ammesse"], tutte)
+                self.assertTrue(config["tipi_soggetto_dettaglio"])
+                for natura in tutte:
+                    ruoli = LookupRepository().list_tipi_ruoli_per_natura(natura)
+                    self.assertIn("CL", [r["codice_interno"] for r in ruoli], natura)
                 raise Annulla
         except Annulla:
             pass

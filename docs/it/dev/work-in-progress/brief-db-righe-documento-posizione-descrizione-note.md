@@ -2,9 +2,20 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-09
 
-**Riparte: Tid col riavvio del BE, lo script una tantum delle copie e la decisione D-SP-2 (§14.7) (il passo BE/FE
-del §14.4 è fatto e committato il 2026-12-09); la sessione DB col ritiro di `fn_documento_riga_sposta` (§14.4
-riga 5); il team BE/FE con le altre righe aperte del §7; poi la sessione DB con la suite intera e l'archiviazione.**
+**Riparte: Tid col riavvio del BE, lo script una tantum delle copie, la decisione D-SP-2 (§14.7); la sessione DB col ritiro di
+`fn_documento_riga_sposta` (§14.4 riga 5) e col giro della testa del kit (§15.4: D-KT-1 (a) e D-KT-2 (a) decise da
+Tid il 2026-12-09); il team BE/FE con le righe 4 e 7 del §7; poi la sessione DB con la suite intera e
+l'archiviazione.**
+⚠️ Fino al commit del 2026-12-09 notte qui c'erano anche «il commit delle righe 5, 5-bis e 3 del §7» e «la prova a
+video della riga 3» (fatta da Tid, poi il commit).
+⚠️ Fino al 2026-12-09 notte, prima dell'estrazione di `useNoteDocumento`, qui c'era anche «la proposta di BB della riga 3».
+⚠️ Fino al 2026-12-09 notte, prima della riga 3, qui c'erano «il commit delle righe 5 e 5-bis» e «il team BE/FE con
+le righe 3, 4 e 7».
+⚠️ Fino al 2026-12-09 notte qui c'erano anche le decisioni D-KT-1 e D-KT-2 fra quelle di Tid.
+⚠️ Fino al 2026-12-09 notte qui c'era la 5-ter fra le righe aperte del team BE/FE: l'analisi è fatta, la proposta è
+al §15.
+⚠️ Fino al 2026-12-09 sera, dopo la riga 5, qui c'era «il commit della riga 5» e la 5-bis fra le righe aperte.
+⚠️ Fino al 2026-12-09 sera qui c'era «il team BE/FE con le altre righe aperte del §7», con la riga 5 fra quelle.
 ⚠️ Fino al commit del 2026-12-09 notte qui c'era «il commit del passo BE/FE del §14.4 (fatto, da committare)», prima «il team BE/FE con il §14.4»; fino al 2026-12-09 sera «Tid con apply, pgTAP e doc di `20261208-72 … -80`», prima «la sessione DB con D-SP-1 (a)», prima «le righe 6, 2 e 2-bis … da committare»; prima ancora «Riparte: il team BE/FE con la riga 6
 del §7». Tutto il lato DB è
 applicato, verde e committato il 2026-12-09: il lotto D, la guida delle righe del documento con le guide che la
@@ -36,16 +47,21 @@ ripartire (§12) e il lotto D (§13).
 | 4 | team BE/FE | ✅ 2026-12-09 La riga 6 (le note nei dati della stampa, i sei builder nella forma nuova) | §7 | — |
 | 4-ter | Tid | ✅ 2026-12-09 Commit delle righe 6, 2 e 2-bis su `dev/backend-tid`. Resta il riavvio del BE (`kill -HUP`) | §7 riga 6 | 4 |
 | 4-bis | Tid | Lo script una tantum delle copie degli emittenti, dopo il riavvio del BE con la riga 6 | §13.4 | 4-ter |
-| 4-quater | team BE/FE | Le righe aperte del §7 (3, 4, 5, 5-bis, 5-ter, 7); ✅ 2026-12-09 le righe 2 e 2-bis, committate | §7 | — |
+| 4-quater | team BE/FE | Le righe aperte del §7 (4, 7); ✅ 2026-12-09 le righe 2 e 2-bis, committate; ✅ 2026-12-09 le righe 5, 5-bis e 3, provate a video e committate; ✅ 2026-12-09 la 5-ter analizzata, proposta al §15 | §7 | — |
 | 5 | sessione DB | ✅ 2026-12-09 La guida delle righe del documento (D-RD-9-bis) e le guide che la richiamano (§12.4). Resta la suite intera (Tid), che non aspetta il BE | §12.4, §0 fase 5 | 3 |
 | 4-quinquies | sessione DB | ✅ 2026-12-09 D-SP-1 (a): il verbo dello scambio per direzione, la vicina nella sezione, la sezione da una sede, le capability di riga (`20261208-72 … -80`, due pgTAP nuovi); `/verifica-db` fatta | §14 | — |
 | 4-quinquies-bis | Tid | ✅ 2026-12-09 le decisioni del §14.2 confermate, il segnaposto `-81` tolto, apply, pgTAP verdi, doc rigenerata, commit | §14.2, §14.3 | 4-quinquies |
 | 4-sexies | team BE/FE | ✅ 2026-12-09 D-SP-1: l'endpoint riceve la direzione, le frecce leggono le capability, il preventivo per sezione, il BE non chiama più il verbo per posizione; committato | §14.4 | 4-quinquies-bis |
 | 4-septies | sessione DB | Il ritiro di `fn_documento_riga_sposta` e, se non serve più, di `E_RIGA_POSIZIONE_FUORI_DOCUMENTO` | §14.4 riga 5 | 4-sexies |
 | 4-octies | Tid | D-SP-2: le due liste di smistamento del preventivo seguono l'ordine per sezione? | §14.7 | — |
-| 5-bis | sessione DB | Archiviazione del brief | §0 fase 5 | 4-bis, 4-quater, 4-septies, 4-octies |
+| 4-nonies | Tid | ✅ 2026-12-09 D-KT-1 (a) e D-KT-2 (a), come proposto | §15.3 | — |
+| 4-decies | sessione DB, poi team BE/FE | Il giro della testa del kit, secondo le decisioni | §15.4 | 4-nonies |
+| 5-bis | sessione DB | Archiviazione del brief | §0 fase 5 | 4-bis, 4-quater, 4-septies, 4-octies, 4-decies |
 
-Decisioni aperte di Tid: **D-SP-2** (§14.7, 2026-12-09). Le quattro scelte del giro D-SP-1 (a), §14.2, confermate il
+Decisioni aperte di Tid: **D-SP-2** (§14.7, 2026-12-09). La proposta di BB della riga 3 è accolta ed estratta
+(`useNoteDocumento`, 2026-12-09).
+D-KT-1 (a) e D-KT-2 (a) decise il 2026-12-09 (§15.3). Lavoro BE/FE da committare: nessuno (le righe 5, 5-bis e 3 del §7
+committate su `dev/backend-tid` il 2026-12-09 notte, dopo la prova a video di Tid). Le quattro scelte del giro D-SP-1 (a), §14.2, confermate il
 2026-12-09. Lavoro BE/FE da committare: nessuno (il passo del §14.4, righe 1-4 e la parte BE della 5, committato su
 `dev/backend-tid` il 2026-12-09). Lavoro da committare: nessuno lato DB (D-SP-1 (a), `20261208-72 … -80`, applicato, verde e committato il 2026-12-09;
 il segnaposto `-81` tolto, §14.3). **D-SP-1** decisa il
@@ -93,7 +109,11 @@ piano a spunta di quei giorni è nell'archivio.
 - [x] 2026-12-09 D-SP-1 (a), lato BE/FE (§14.4 righe 1-4, e il BE non chiama più il verbo per posizione); committato
 - [ ] Il ritiro di `fn_documento_riga_sposta` (sessione DB, §14.4 riga 5)
 - [ ] D-SP-2: lo smistamento del preventivo per sezione? (Tid, §14.7)
-- [ ] Righe 3, 4, 5, 5-bis, 5-ter, 7
+- [x] 2026-12-09 Riga 5: descrizione dall'attività, descrizione e note di riga nella chiave di raggruppamento, l'ordine (§7); committata
+- [x] 2026-12-09 Riga 5-bis: le note del reso (rotte) e le note della riga di bolla sulla riga di reso (§7); committata
+- [x] 2026-12-09 Riga 5-ter: analisi e proposta al team DB (§15); D-KT-1 (a) e D-KT-2 (a) decise da Tid
+- [ ] Il giro della testa del kit (§15.4): sessione DB, poi team BE/FE
+- [ ] Righe 3, 4, 7
 - [x] 2026-12-09 Riga 6: le note nei dati della stampa, i sei builder nella forma nuova (§7); committata, resta il riavvio
 - [ ] Lo script una tantum delle copie degli emittenti (Tid), dopo il riavvio del BE con la riga 6 (§13.4)
 
@@ -226,6 +246,68 @@ all'archivio.
    vede sempre a video, con un'icona quando non si stampa. Le note sono esposte su tutti i documenti del perimetro (V-3). Fuori bozza si
    modificano solo le note che non si stampano (D-RD-16); sulle righe della fattura generata le
    note di riga non si scrivono a mano (D-RD-19).
+
+   ✅ **Fatta il 2026-12-09** (notte, committata), su preventivo, ordine, DDT, reso e fattura:
+   * **BE**: la pagina `righe/lista/` porta su ogni riga `note_prima` (`BEFORE`) e `note_dopo` (`AFTER`), con tutte
+     le note e il loro `in_stampa`, in una lettura per pagina. BB nuovo `NoteDiRigaPaginaMixin`
+     (`vendite/db/_note_di_riga_pagina.py`, sui cinque repository; sulla fattura la chiave è `fatture_righe_id`, e la
+     testa del kit ha due elenchi vuoti fino al §15) sopra il metodo nuovo
+     `PartitionedNoteRepository.list_note_di_righe`. Il vocabolario delle posizioni di riga (`CHIAVI_RIGA`) ha una sede
+     sola: la stampa lo importa. Una posizione sconosciuta non ferma la lista: la nota va sotto la riga e nel log come
+     errore (un codice nuovo vorrebbe il catalogo a DB, e la videata non deve perdere una nota). Il dettaglio del reso
+     porta i `contatori` delle note, come gli altri documenti.
+   * **FE**: `ListaConfigurabile` ha gli slot `riga-prima` / `riga-dopo` (una riga a tutta larghezza sopra e sotto
+     ogni riga: il `rowGroupMode="subheader"` di PrimeVue con un gruppo per riga, acceso solo con gli slot; la riga
+     vuota la nasconde il CSS); il componente nuovo `NoteDiRiga` rende le note, con l'icona nuova
+     `STATUS_ICONS.NON_SI_STAMPA` (occhio barrato, anche nella guida rapida) sulla nota interna.
+     `RigheMasterDetailTable` con `noteRigaAction` mostra le note e porta «Note della riga» nel menu, anche a documento
+     fermo (le note interne restano libere: decide il DB). Il drawer delle note si apre sulla riga (`VenditeNoteDrawer`
+     `:riga`; `NoteDrawer` `rigaId`: lista ristretta con `?target_riga_id=`, la nota nuova nasce sulla riga, `saved`
+     porta il totale del documento per il badge). `NotaForm` fa scegliere la **posizione** (sopra/sotto la riga;
+     intestazione, sezione, piede), che prima decideva il BE (HEADER/AFTER): senza, una nota «prima della riga» non si
+     poteva scrivere a video. Il **reso** ha ora le note a video: «Gestisci note» col contatore, il dominio `resi` in
+     `DOMINI_NOTE_VENDITE`. La fattura mostra le note di riga in sola lettura (D-RD-19: nessuna voce di menu).
+     ⚠️ Prima di oggi i quattro drawer non passavano le righe al drawer delle note: una nota di riga a video non si
+     poteva proprio creare.
+   * **Test**: BE `test_note_di_riga_pagina.py` (5) e, sul DB vero, `test_note_di_riga_pagina_db.py`; il test del
+     dettaglio reso coi contatori; mypy senza rilievi nuovi, ruff pulito. FE `RigheMasterDetailTable.spec.js` 6-7,
+     `ListaConfigurabile.spec.js` 16 (col `DataTable` vero), spec nuovi `NotaForm`, `NoteDrawer`, `noteLista`,
+     `VenditeNoteDrawer.spec.js` 7; i test collegati ai file cambiati verdi (270 file, 1712 test), ESLint pulito. I test
+     hanno trovato un refuso (`scegli-posizione` per `sceglie-posizione`) che spegneva la scelta della posizione.
+     ✅ **Provata a video da Tid** il 2026-12-09 notte, dopo il riavvio del BE. ⚠️ Fino ad allora qui c'era «non
+     provata a video nel browser».
+   * **Doc**: guida delle righe del documento (§5 «A video», §6, §8), guida DDT (§3.5 e il reso), guida ordini
+     (§3.4), manuali
+     `api_righe_documento` (§«Le note di riga sulla pagina») e `api_resi` (i contatori), i due cataloghi dei building
+     block con gli indici rigenerati. **Manuali API riletti col codice** prima del commit: corretti l'esempio di
+     `api_righe_documento` (lo stile era un «NORMALE / Normale» che non esiste: ora `DEFAULT` / «Stile predefinito
+     note documenti», dal seed di `config.note_stili`) e la riga sull'export (passa dalla stessa pagina, quindi legge
+     le note, ma il file scrive solo le colonne del catalogo); in `api_resi` «le legge solo l'operatore» è diventato
+     il permesso vero, `("vendite", "reso")`, col filtro `?target_riga_id=`. `api_note_documento` (sette domini,
+     quattordici rotte, il filtro per riga, `posizione` fra i campi) è coerente col codice.
+   * **Guide** (`scripts/guide_coinvolte.py` sui file toccati e su `vendite.note`, `vendite.vw_note`):
+     31 guide. `righe-del-documento` **indietro**, aggiornata nello stesso giro; `gestione-ddt` **indietro**,
+     aggiornata (§3.5 e il reso); `gestione-ordini` coerente (rimanda alla guida delle righe), con la stessa frase del
+     DDT nel §3.4 per simmetria; `gestione-preventivi` coerente (rimanda alla guida delle righe); `fatturazione`
+     coerente (il viaggio delle note resta suo, la resa a video sta nella guida delle righe); `configurazione-liste`
+     coerente (le righe accessorie sono un dettaglio del BB, nel catalogo FE); le note di dominio
+     `catalogo/_note-partizioni` e `magazzino/_note-partizioni` coerenti (le partizioni non cambiano). Le altre
+     venticinque escono per nomi incidentali (`catalogo.articoli`, `anagrafiche.clienti`, …) e non toccano le note.
+   * **Regola del 2 — ✅ estratto in `useNoteDocumento`** (2026-12-09, ok Tid): i quattro drawer (preventivo,
+     ordine, DDT, reso) scrivevano uguali le stesse righe — il contatore, lo stato `noteRiga`, `apriNote(riga)`, e dopo
+     `saved` il badge più la rilettura delle righe. Ora le prende il BB nuovo
+     (`frontend/src/core/composables/useNoteDocumento.js`, spec di 5 test), sopra `useContatoreNote`, che resta il BB
+     del solo badge (lo usano anche contratto, offerta, fattura e articolo, che righe con note a video non ne hanno).
+     ⚠️ Fino all'estrazione qui c'era la proposta, con le righe scritte in linea nei quattro drawer.
+   * **`/verifica` del 2026-12-09** (committata con il resto): 🔴 `ListaConfigurabile` raggruppava con
+     `groupRowsBy` = il **nome** della `dataKey`, e in `subheader` PrimeVue toglie dalla testata e dal corpo la colonna
+     il cui `field` è `groupRowsBy`: una colonna di catalogo sulla chiave (`id`) spariva senza errore dalle liste con
+     le note di riga. Ora il gruppo è una funzione che rende la chiave della riga; presidio `ListaConfigurabile.spec.js`
+     17 (rosso col codice di prima), catalogo FE e indice allineati. Rigenerata `docs/it/uso/interfaccia.md` (la guida
+     rapida ha l'icona `non_si_stampa`: `guard:doc-interfaccia` era rosso). In `fatture_righe_service.py`
+     `_note_sulla_riga` era nata in mezzo al commento «Scopo» di `_richiedi_dati_attivita`: rimesso al suo posto.
+     `RigheMasterDetailTable`: la funzione `azioniSposta` aveva il nome della prop (`vue/no-dupe-keys`, da prima di
+     questo giro), ora `vociSposta` / `vociNote`.
 4. **Descrizione modificabile** nel form di riga, a 200 caratteri, sui documenti del perimetro
    (non contratti ed eccezioni d'offerta, D-RD-13).
 5. **Pipeline di fatturazione**: la descrizione dall'attività (D-RD-3) e nella chiave di
@@ -247,14 +329,75 @@ all'archivio.
    resta nella riga di testa (`kit_descrizione_padre`), come oggi. ⚠️ Fino al 2026-12-07 qui c'era «la copia
    delle note di riga dalla provenienza (D-RD-4, D-RD-11)»: superata dalla D-RD-14. ⚠️ Fino alla V-4 qui c'era «segue la sorgente»: ritirato
    (§3.6).
+
+   ✅ **Fatta il 2026-12-09** (team BE/FE, committata):
+   * `VenditePipelineRepository.list_attivita_da_fatturare` legge `a.descrizione` (non più `art.descrizione`) e,
+     in un `LEFT JOIN LATERAL` sulla partizione `vendite.note_attivita_fatturabili` (la sua policy è quella
+     dell'attività, l'indice `ix_ven_note_att_render` copre il filtro), le note di riga dell'attività
+     nell'ordine della copia (posizione, `seq`, `id`). Il campo `AttivitaDaFatturare.articolo_descrizione`
+     diventa `descrizione`; nuovo `note_di_riga` (`NotaDiRigaAttivita`: posizione, testo, testo Markdown,
+     `in_stampa`, stile, lingua);
+   * `FattureRigheService._aggrega`: descrizione e note entrano nel bucket, accanto al kit e fuori dalla
+     `group_key` (sono dati dell'attività, non dell'input del raggruppamento); la riga prende la descrizione
+     dell'attività. ⭐ Le note nella chiave sono **quelle che arrivano sulla riga**: una nota ripetuta (stessa
+     posizione, stesso testo) conta una volta e resta la prima, la regola di `p_una_volta` della copia del DB.
+     Così due attività che porterebbero sulla riga le stesse note si fondono, e due che ne porterebbero di
+     diverse no; una nota uguale nel testo ma con un altro posto, flag di stampa, stile o lingua è un'altra nota;
+   * l'ordine (`_chiave_ordinamento`): codice articolo, poi **descrizione**, poi le chiavi di prima (periodo,
+     prezzo, uom, kit, rettifica, contratto), e per ultimo la prima attività del gruppo. ⚠️ Lettura della
+     D-RD-21 punto 3 («codice, descrizione, ordine di arrivo»): l'arrivo è l'ultimo spareggio, **dopo** le chiavi
+     del 2026-08-31, che restano; serve ai gruppi che differiscono solo per le note. ✅ Tid, 2026-12-09: va bene
+     così;
+   * la pipeline non scrive note (K-4): nessuna copia BE da ritirare (grep del 2026-12-09, nessuna scrittura di
+     `note_fatture` in `backend/`).
+
+   Prove (2026-12-09): `test_fatture_righe_service` +6 (descrizione dall'attività; descrizioni diverse due righe
+   in ordine; note uguali una riga; note diverse due righe in ordine d'arrivo, stabile al variare della lettura;
+   posto, flag, stile, lingua diversi non si fondono; la nota ripetuta conta una volta), 66 verdi; sul DB vero
+   `test_attivita_da_fatturare_db` (nuovo, 2: descrizione e note lette dalla partizione nell'ordine della copia;
+   l'attività senza note); con `test_fatture_righe_scrittura_db`, `test_pipeline_repository`,
+   `test_pipeline_step_executor` e `test_paginazione_fonte_unica` 175 verdi. Mypy a cricchetto senza rilievi,
+   ruff pulito. `EXPLAIN` della laterale su dbdev: con la partizione quasi vuota il piano è un seq scan; il filtro
+   è coperto dall'indice.
+   Guide: `fatturazione` §«Come si aggrega» **guida indietro** (la chiave non nominava descrizione e note,
+   l'ordine non era scritto), allineata; `righe-del-documento` §2, §3, §6 completata (il §12.4 lo chiedeva alla
+   chiusura di questa riga); doc backend `fn_generate_fatture_righe` aggiornata. `gestione-commesse` **coerente**
+   (la descrizione si ferma sulla riga di commessa, non cambia).
 5-ter. **Le note di riga del kit in fattura** (V-C-1-c (a), Tid, 2026-12-09): le note scritte sulla
    riga del kit nel documento non scendono sui pezzi, e oggi non arrivano in fattura. La riga di
    testa del kit la compone la pipeline (`kit_descrizione_padre`, `kit_key`): proporre al team DB
    la forma con cui le prende (la riga di testa non è una riga di `fatture_righe` a cui ancorare una
    nota). Elenco chiuso del lato BE: il servizio che compone la testa del kit
    (`fatture_righe_service`, `BoMComponentExpander`); nessuna scrittura di note dal BE (riga 5).
+
+   ✅ **Analizzata il 2026-12-09** (team BE/FE): la proposta al team DB e le due decisioni di Tid sono al §15. Nessuna
+   modifica di codice in questo passo: la forma la decide il DB. L'analisi ha trovato anche un difetto sulla
+   **descrizione** della testa del kit, gemello delle note (§15.2, D-KT-1).
 5-bis. **Reso**: la copia delle note di riga del DDT sulla riga del reso, come già fa con la
    descrizione (V-1). **Note**: le rotte per preventivi, contratti e fatture (V-3).
+
+   ✅ **Fatta il 2026-12-09** (team BE/FE, committata; Tid: «procedi con la 5-bis»):
+   * ⚠️ **La V-3 era indietro**: le rotte delle note di preventivi, contratti e fatture c'erano già
+     (`preventivi_urls.py`, `urls_contratti.py`, `urls_fatture.py`). Mancava solo il **reso**: `NOTE_REPO_RESO`
+     (partizione `vendite.note_resi`, `RESO_VENDITA`, righe `vendite.resi_righe`), `ApiResoNoteList/Detail` da
+     `make_note_views` col permesso `("vendite", "reso")`, le rotte `…/resi/<id>/note/[<note_id>/]`. La mappa
+     degli errori del service aveva già `chk_resi_note_anchor` (riga 9);
+   * **la copia** sta in `ResiRepository.create_riga`, l'unica strada che scrive `resi_righe` (anche il reso
+     creato con le righe ci passa): dopo l'`INSERT`, nella stessa transazione, `script.fn_note_righe_copia`
+     (bolla → reso, `p_una_volta = false` come le cinque generazioni). La regola resta del DB: il BE fa solo la
+     chiamata, coi tipi presi dalle istanze dei repository (`NOTE_REPO_DDT.target_tipo`,
+     `NOTE_REPO_RESO.target_tipo`). Verificato su dbdev: l'app ha `EXECUTE` sul BB e `INSERT` sulla partizione;
+     il reso è in bozza, quindi il lucchetto `a05` delle note non scatta. Le note di testata della bolla non
+     viaggiano;
+   * a video le note del reso sono la riga 3 (FE), come per gli altri documenti.
+
+   Prove (2026-12-09): sul DB vero `test_resi_note_di_riga_db` (nuovo: due note interne sulla riga di una bolla
+   consegnata e una di testata; il reso creato con la riga ha le due di riga, nell'ordine e col flag, non quella
+   di testata; il repository delle rotte le rilegge). Presidi delle rotte e test di note e resi: 426 verdi. Mypy a
+   cricchetto e ruff puliti. Doc: `api_resi.md`, `api_note_documento.md` (sette domini), catalogo BB backend
+   (indice rigenerato). Guide: `righe-del-documento` §5 **guida indietro** (lo schema del viaggio non aveva bolla
+   → reso), allineata; `gestione-ddt` §«reso» **guida indietro** (non diceva che la riga di reso porta le note),
+   allineata.
 6. **Stampe**: portare le note di riga nei dati della stampa (per riga, con `posizione`, `seq` e
    `in_stampa`). I template standard che le stampano li pubblica la sessione DB nel giro 2
    (Q-RD-2); il template del reso è fuori da questo brief. ⚠️ Fino al 2026-12-07 la riga affidava
@@ -393,12 +536,13 @@ sulla doc auto-generata (le funzioni, le colonne, le policy delle note, i codici
 `script.fn_note_righe_copia`). Due punti dell'elenco del §12.1 scritti più stretti di come erano qui:
 
 * l'ordine delle righe in fattura: la guida dice «per codice articolo» (D-RD-12); «poi la descrizione, poi
-  l'arrivo» è della pipeline del BE, ancora nella riga 5 del §7;
+  l'arrivo» è della pipeline del BE, ancora nella riga 5 del §7 (✅ fatta il 2026-12-09 sera: la guida lo dice
+  ora, §2 e §3);
 * il cliente legge le note da stampare di **ordini e fatture** (`script.fn_scope_note_cliente_perimetro`), non di
   tutti i documenti.
 
-La guida non dice che la descrizione e le note entrano nella chiave di raggruppamento della fattura: è la riga 5 del
-§7, non ancora fatta. Si aggiunge quando il BE la chiude.
+⚠️ Fino al 2026-12-09 sera qui c'era: «La guida non dice che la descrizione e le note entrano nella chiave di
+raggruppamento della fattura: è la riga 5 del §7, non ancora fatta». ✅ Fatta con la riga 5 (§6 della guida).
 
 | Guida | Esito |
 | --- | --- |
@@ -757,3 +901,104 @@ smistamento riga per riga) e il pannello di smistamento (`vendite.vw_preventivi_
 due viste espone `sezione_documento`. Se devono seguire l'ordine del documento, è una richiesta al team DB (la
 colonna, dalla sede unica `script.fn_riga_sezione_documento`) e poi una riga d'ordine nel repository; se no, la
 guida lo dice. Il BE non lo ha deciso da sé.
+
+## 15. La testa del kit in fattura: descrizione e note della riga del kit (riga 5-ter, 2026-12-09)
+
+Scritto dal team BE/FE. Lato DB è una **richiesta**: la forma la decide la sessione DB, le scelte di modello Tid.
+
+### 15.1 Come è fatto oggi (letto sul codice e sul catalogo di dbdev, 2026-12-09)
+
+* Sul documento il kit è **una riga** (per esempio «Kit ufficio»), con la sua descrizione e le sue note di riga.
+* Il push lo **espande**: una riga di commessa per pezzo (`commesse_source_handlers`, `BoMComponentExpander`), con
+  l'articolo del pezzo, la `sorgente_riga` = la riga del kit, e nel `meta` `segment_key`
+  (`<DOC>:<uid>:R:<riga>#CMP:<pezzo>`), `componente_di` (l'articolo del kit), quantità e unità del kit. Con V-C-1
+  (`20261208-53 … -56`) il pezzo prende il nome del suo articolo e **nessuna** nota della riga del kit.
+* In fattura i pezzi sono righe di `fatture_righe` con `kit_key` (il prefisso del `segment_key`, cioè **l'istanza del
+  kit**: documento e riga), `kit_articolo_padre_id`, `kit_qta`, `kit_uom_id`, `kit_descrizione_padre`. La **testa**
+  del kit non è una riga: la compone `vendite.vw_fattura_righe_esposte` (`KIT_PADRE`, senza `id`; due periodi dello
+  stesso kit sono due teste con la stessa `kit_key`).
+* `kit_descrizione_padre` la scrive il BE (`VenditePipelineRepository.batch_insert_righe_and_mark`) con una
+  sottoquery su `catalogo.articoli`: è la descrizione **dell'articolo kit**, non quella della riga del kit sul
+  documento.
+* Le note di riga della fattura si ancorano a una riga vera (`chk_fatture_note_anchor`: `RIGA` con
+  `target_riga_id`, FK su `fatture_righe`), e le scrive solo la generazione (`E_FATTURA_NOTA_RIGA_SOLO_DALLA_GENERAZIONE`).
+  `vendite.fn_note_da_stampare('FATTURA', …)` restituisce note di testata e di riga; il builder della fattura dà alla
+  testa del kit due elenchi vuoti (riga 6 del §7), e lo standard della fattura (lotto D) stampa già `note_prima` e
+  `note_dopo` su **ogni** riga di primo livello, la testa del kit compresa.
+
+### 15.2 Che cosa non va
+
+* **Le note della riga del kit** non arrivano in fattura: è la V-C-1-c (a), decisa da Tid il 2026-12-09 come
+  «per ora», con la riga di testa che «le prenderà in un giro suo».
+* ⚠️ **Trovato in questa analisi: la descrizione della riga del kit non arriva in fattura.** Se l'operatore scrive
+  sull'ordine «Kit ufficio — allestimento sala riunioni», la testa del kit in fattura stampa il nome dell'articolo
+  («Kit ufficio»). Contraddice la decisione del §1 («la descrizione modificata arriva fino alla fattura») e la guida
+  `righe-del-documento` §4 («viaggia con la riga … fino alla fattura»); `gestione-commesse` §«`fn_upsert_commessa_attivita`» e `gestione-listini`
+  dicono «il nome del kit la fattura lo porta a parte», senza dire che è il nome dell'articolo. La D-RD-21 punto 4 ha
+  portato `kit_descrizione_padre` a 200 caratteri come le descrizioni di riga, ma nessuno ci scrive quella della riga.
+  È un difetto del modello, non un tema nuovo: stesso punto della catena (la testa del kit) e stessa causa (i pezzi
+  non portano niente della riga del kit), quindi sta qui con le note.
+
+### 15.3 Le decisioni (Tid)
+
+**D-KT-1 — Da dove prende la descrizione la testa del kit in fattura.**
+* **(a)** dalla riga del kit sul documento, copiata lungo la catena come la descrizione delle altre righe (D-RD-3):
+  una colonna `kit_descrizione` su `commesse_attivita` e `attivita_fatturabili`, scritta per i pezzi dalla madre del
+  push (`vendite.fn_upsert_commessa_attivita`, la descrizione della `sorgente_riga` quando l'articolo è diverso: è la
+  stessa regola di V-C-1-b letta al contrario) e propagata dall'emissione; il BE scrive `kit_descrizione_padre` da lì
+  al posto della sottoquery sull'articolo. Si ferma al push, come la descrizione (proposta);
+* (b) la legge il BE alla generazione, con una funzione del DB «la riga del kit di questa attività»: niente colonne,
+  ma la descrizione non si ferma al push e il BE rilegge il documento d'origine;
+* (c) resta il nome dell'articolo, e le guide lo dicono.
+
+**D-KT-2 — Dove vanno in fattura le note della riga del kit.**
+* **(a)** una **nuova ancora `KIT`** per le note della fattura: la nota è della testa (`fattura` + `kit_key`), con
+  `BEFORE` / `AFTER` come le note di riga. Lungo la catena la stessa ancora sull'attività: l'emissione copia le note
+  della riga del kit sulle attività dei pezzi con ancora `KIT` (non `RIGA`, quindi non finiscono sui pezzi); il
+  trigger che lega l'attività alla riga di fattura le porta sulla fattura con la `kit_key` della riga, una volta sola
+  (`p_una_volta`). Sulla carta la testa le stampa sopra e sotto il kit, senza cambiare la forma dei dati né lo
+  standard (proposta);
+* (b) sulle righe dei pezzi, con la convenzione «una nota su una riga di kit è della testa» e la stampa che le
+  raccoglie: niente ancora nuova, ma la nota sta su una riga che non è la sua (è la V-C-1-c (b)/(c), scartata);
+* (c) lette alla stampa dal documento d'origine, attraverso la `kit_key`: niente copia, ma contraddice la D-RD-22
+  (le note si copiano e si fermano all'emissione) e fa dipendere la fattura da un documento che può cambiare.
+
+Con (a) una testa ripetuta (lo stesso kit su due periodi, due teste con la stessa `kit_key`) stampa le note due
+volte, una per testa: è lo stesso kit.
+
+✅ **Tid, 2026-12-09: D-KT-1 (a) e D-KT-2 (a), come proposto.**
+
+### 15.4 Richiesta al team DB (scritta per (a) e (a), le decisioni di Tid)
+
+1. **La descrizione (D-KT-1 (a))**: `kit_descrizione varchar(200)` su `commesse_attivita` e `attivita_fatturabili`;
+   scritta dalla madre del push per i pezzi di un kit (NULL fuori dal kit), propagata dall'emissione; il backfill delle
+   righe non ancora in fattura, come V-C-1. Il contratto al BE: il campo nella lettura delle attività da fatturare.
+2. **Le note (D-KT-2 (a))**: l'ancora `KIT` nella grammatica di `vendite.note` (`chk_note_anchor_tipo`) e nei vincoli
+   delle partizioni `note_attivita_fatturabili` e `note_fatture`, con la chiave della testa (per esempio
+   `target_kit_key`, uguale a `fatture_righe.kit_key`, e sulla fattura verificata contro le sue righe); la copia
+   all'emissione (`vendite.fn_emit_attivita_fatturabili_da_commessa`) e al legame con la riga
+   (`vendite.trgfn_attivita_fatturabili_note_alla_riga_fattura`); il guard «solo dalla generazione» esteso all'ancora;
+   `vendite.fn_note_da_stampare('FATTURA', …)` che le restituisce con la `kit_key`; `vw_fattura_righe_lista` che espone
+   `kit_key` sulla testa, perché il builder ci agganci le note. Da dire nel giro: che cosa fa la nota di credito di un
+   kit con le note della testa.
+3. **Chi cambia per primo**: il builder della fattura oggi **ferma la stampa** su un'ancora che non conosce (riga 6 del
+   §7). Quindi prima il BE impara l'ancora `KIT` (aggancio per `kit_key` sulla testa; nessun cambio di
+   `CONTEXT_VERSION`, la forma resta quella), poi il DB la scrive. In alternativa nello stesso giro, col BE committato
+   insieme. La descrizione non ha ordine: il BE legge la colonna quando c'è.
+4. **pgTAP**: un kit con descrizione e note sulla riga del documento, fino alla fattura; due pezzi dello stesso kit
+   (la nota una volta); due periodi (due teste); un pezzo non prende le note della testa.
+
+Lato BE, dopo il giro: `batch_insert_righe_and_mark` (la descrizione dalla colonna, non dall'articolo; la descrizione
+del kit nel bucket di `_aggrega`, che già separa per `kit_key`), il builder della fattura (le note della testa per
+`kit_key`), i test. Guide da riallineare: `righe-del-documento` §4-§6, `fatturazione` (la testa del kit),
+`gestione-commesse` §«`fn_upsert_commessa_attivita`», `gestione-listini` §5.2.1.
+
+### 15.5 Guide verificate
+
+| Guida | Esito |
+| --- | --- |
+| `righe-del-documento` §4, §5 | **contraddetta dal codice di oggi** sulla descrizione della testa del kit (§15.2): è il difetto, non un cambio di modello. Sulle note dice già che restano sul documento (V-C-1-c (a)): coerente |
+| `gestione-commesse` §«`fn_upsert_commessa_attivita`», `gestione-listini` §5.2.1 | **coerenti** sulle note; ambigue sulla descrizione («il nome del kit»), da precisare col giro |
+| `fatturazione` §«Come si aggrega» | **coerente**: il kit separa per `kit_key`; la testa non è descritta oltre |
+| `documenti-e-stampe` §5 | **coerente**: con D-KT-2 (a) la forma dei dati non cambia |
+

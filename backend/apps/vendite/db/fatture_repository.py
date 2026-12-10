@@ -37,6 +37,8 @@ from apps.core.db._helpers import (
 )
 from apps.core.db.emittente_scope_helpers import add_emittente_scope_condition
 from apps.core.db.righe_lista_mixin import RigheListaCompletaMixin
+from apps.vendite.db._note_di_riga_pagina import NoteDiRigaPaginaMixin
+from apps.vendite.db.note_repositories import NOTE_REPO_FATTURA
 
 # Scopo: whitelist ORDER BY della lista fatture. Le chiavi sono i
 #        `campo_sorgente` del catalogo `vendite.fatture` — quelli che il FE
@@ -100,7 +102,7 @@ _ORDER_COLS_RIGHE_FATTURA: dict[str, str] = colonne_identita(
 _RICERCA_RIGHE_FATTURA = RicercaFull("vendite.fattura_righe", ("descrizione", "articolo_codice"))
 
 
-class FattureRepository(RigheListaCompletaMixin):
+class FattureRepository(NoteDiRigaPaginaMixin, RigheListaCompletaMixin):
     """Letture della lista fatture dalla vista canonica, e delle righe di una
     fattura (BB `RigheListaCompletaMixin`: pagina e lettura completa, che usa
     il contesto di stampa)."""
@@ -115,6 +117,10 @@ class FattureRepository(RigheListaCompletaMixin):
     #    plafond, `riga_nr` le mette in fila. La regola e' del DB: qui si legge
     #    la colonna, non si ricostruisce chi e' un onere.
     _righe_vista = "vendite.vw_fattura_righe_lista"
+    # Le note di riga sulla pagina (BB `NoteDiRigaPaginaMixin`, §7 riga 3).
+    _righe_note = NOTE_REPO_FATTURA
+    # La chiave della riga in tabella: la testa di un kit non ce l'ha.
+    _righe_note_chiave = "fatture_righe_id"
     _righe_fk_documento = "fattura_id"
     _righe_ordine_documento = "sezione_documento"
     _righe_ordine_documento_extra = ("ordinamento", "riga_nr")

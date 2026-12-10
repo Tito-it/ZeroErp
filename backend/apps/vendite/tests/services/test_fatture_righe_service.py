@@ -63,6 +63,7 @@ Indice test eseguiti:
 
 import json
 from contextlib import nullcontext
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from unittest.mock import patch
@@ -70,7 +71,11 @@ from unittest.mock import patch
 from django.test import SimpleTestCase
 
 from apps.core.services.service_errors import ServiceError
-from apps.vendite.db.pipeline_repository import AttivitaDaFatturare, GroupAttivitaInput
+from apps.vendite.db.pipeline_repository import (
+    AttivitaDaFatturare,
+    GroupAttivitaInput,
+    NotaDiRigaAttivita,
+)
 from apps.vendite.services import _kit_meta as kit_meta
 from apps.vendite.services.fatture_righe_service import FattureRigheService
 
@@ -234,7 +239,7 @@ def _attivita_base(attivita_id, quantita="2.0", articolo_id=ART_A, meta=None,
         quantita=Decimal(quantita),
         prezzo_unitario=Decimal("10.50"),
         uom_id=3,
-        articolo_descrizione="Articolo test",
+        descrizione="Articolo test",
         meta=meta,
     )
 
@@ -1182,4 +1187,117 @@ class FattureRigheServicePeriodoTests(SimpleTestCase):
         self.assertEqual(len(kw["righe_fattura_ids"]), 3)
         self.assertEqual(set(kw["righe_competenze_dal"]), {date(2026, 3, 20)})
         self.assertEqual(set(kw["righe_competenze_al"]), {date(2026, 3, 20)})
+
+
+# Scopo: Una nota di riga di un'attività, coi campi che la copia porta sulla
+#        riga di fattura.
+def _nota(testo, posizione="AFTER", in_stampa=True, id_stile=1, id_lingua=None,
+          testo_md=None):
+    return NotaDiRigaAttivita(
+        posizione=posizione, testo=testo, testo_md=testo_md,
+        in_stampa=in_stampa, id_stile=id_stile, id_lingua=id_lingua,
+    )
+
+
+# Scopo: La riga 5 di brief-db-righe-documento-posizione-descrizione-note §7:
+#        la riga di fattura prende la descrizione dall'attività (D-RD-3), e
+#        descrizione e note di riga entrano nella chiave di raggruppamento
+#        (D-RD-10, D-RD-15); a parità di codice l'ordine è per descrizione,
+#        poi per arrivo (D-RD-21 punto 3).
+class FattureRigheServiceDescrizioneNoteTests(SimpleTestCase):
+    # Scopo: La riga porta la descrizione dell'ATTIVITÀ, non dell'articolo.
+    def test_descrizione_dall_attivita(self):
+        att = replace(_attivita_base(11), descrizione="Scritta sul preventivo")
+        repo = _RepoMock(attivita=[att], prezzi={11: Decimal("10.50")})
+        _genera(repo)
+        self.assertEqual(repo.last_kwargs["righe_descrizioni"],
+                         ["Scritta sul preventivo"])
+
+    # Scopo: Stesso articolo e prezzo, descrizioni diverse: due righe, in
+    #        ordine di descrizione, ognuna con la sua (D-RD-10, D-RD-21 p.3).
+    def test_descrizioni_diverse_due_righe_in_ordine(self):
+        repo = _RepoMock(
+            attivita=[
+                replace(_attivita_base(11), descrizione="Zeta"),
+                replace(_attivita_base(12), descrizione="Alfa"),
+            ],
+            prezzi={11: Decimal("10.50"), 12: Decimal("10.50")},
+        )
+        _genera(repo)
+        kw = repo.last_kwargs
+        self.assertEqual(kw["righe_descrizioni"], ["Alfa", "Zeta"])
+        self.assertEqual(kw["att_ids"], [12, 11])
+        self.assertEqual(kw["att_righe_ord"], [1, 2])
+
+    # Scopo: Stessa descrizione e stesse note: una riga sola, come prima.
+    def test_stesse_note_una_riga(self):
+        note = (_nota("Consegna al piano"),)
+        repo = _RepoMock(
+            attivita=[
+                replace(_attivita_base(11), note_di_riga=note),
+                replace(_attivita_base(12), note_di_riga=note),
+            ],
+            prezzi={11: Decimal("10.50"), 12: Decimal("10.50")},
+        )
+        _genera(repo)
+        kw = repo.last_kwargs
+        self.assertEqual(len(kw["righe_fattura_ids"]), 1)
+        self.assertEqual(kw["righe_qtas"], [Decimal("4.0")])
+
+    # Scopo: Note diverse: due righe (D-RD-15), in ordine di arrivo, anche se
+    #        le attività arrivano al contrario.
+    def test_note_diverse_due_righe_in_ordine_di_arrivo(self):
+        def _genera_in(ordine):
+            att = {
+                11: replace(_attivita_base(11), note_di_riga=(_nota("Zeta"),)),
+                12: replace(_attivita_base(12), note_di_riga=(_nota("Alfa"),)),
+                13: _attivita_base(13),
+            }
+            repo = _RepoMock(attivita=[att[i] for i in ordine],
+                             prezzi={i: Decimal("10.50") for i in att})
+            _genera(repo)
+            return repo.last_kwargs
+
+        kw = _genera_in([13, 12, 11])
+        self.assertEqual(len(kw["righe_fattura_ids"]), 3)
+        self.assertEqual(kw["att_ids"], [11, 12, 13])
+        self.assertEqual(kw["att_righe_ord"], [1, 2, 3])
+        self.assertEqual(_genera_in([11, 12, 13])["att_ids"], [11, 12, 13])
+
+    # Scopo: Una nota con un'altra posizione, un altro flag di stampa o un
+    #        altro stile è un'altra nota: la riga non si fonde.
+    def test_nota_uguale_nel_testo_ma_non_nel_resto(self):
+        varianti = [
+            _nota("Testo", posizione="BEFORE"),
+            _nota("Testo", in_stampa=False),
+            _nota("Testo", id_stile=2),
+            _nota("Testo", id_lingua=5),
+        ]
+        for variante in varianti:
+            with self.subTest(variante=variante):
+                repo = _RepoMock(
+                    attivita=[
+                        replace(_attivita_base(11), note_di_riga=(_nota("Testo"),)),
+                        replace(_attivita_base(12), note_di_riga=(variante,)),
+                    ],
+                    prezzi={11: Decimal("10.50"), 12: Decimal("10.50")},
+                )
+                _genera(repo)
+                self.assertEqual(len(repo.last_kwargs["righe_fattura_ids"]), 2)
+
+    # Scopo: La chiave è ciò che arriva sulla riga: il DB scrive una nota
+    #        ripetuta (stessa posizione, stesso testo) una volta sola, e tiene la
+    #        prima. Un'attività con la nota due volte si fonde con una che la
+    #        porta una volta.
+    def test_nota_ripetuta_conta_una_volta(self):
+        repo = _RepoMock(
+            attivita=[
+                replace(_attivita_base(11), note_di_riga=(_nota("X"),)),
+                replace(_attivita_base(12),
+                        note_di_riga=(_nota("X"), _nota("X", in_stampa=False))),
+            ],
+            prezzi={11: Decimal("10.50"), 12: Decimal("10.50")},
+        )
+        _genera(repo)
+        self.assertEqual(len(repo.last_kwargs["righe_fattura_ids"]), 1)
 

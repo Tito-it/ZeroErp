@@ -168,8 +168,9 @@ class ResiServiceGuardsTests(SimpleTestCase):
     #        `capabilities`, e nessuna sua chiave sale nella testata (api.md
     #        §«Il blob sta SOTTO `capabilities`», 2026-09-23). Fino a quel
     #        giorno nessun test del reso guardava la forma del dettaglio.
+    @patch("apps.vendite.services.resi_service.contatori_documento", return_value={"note": 3})
     @patch(_REPO, autospec=True)
-    def test_get_reso_capabilities_annidate(self, repo_cls) -> None:
+    def test_get_reso_capabilities_annidate(self, repo_cls, contatori) -> None:
         repo = repo_cls.return_value
         repo.get_reso.return_value = {"id": 7, "stato_codice_interno": "DRAFT"}
         repo.get_capabilities.return_value = {
@@ -185,6 +186,10 @@ class ResiServiceGuardsTests(SimpleTestCase):
         for chiave in repo.get_capabilities.return_value:
             self.assertNotIn(chiave, out)
         self.assertEqual(out["righe_count"], 2)
+        # Il badge del pulsante «Note» (riga 3 del brief delle righe), dal BB
+        # dei contatori sulla partizione del reso.
+        self.assertEqual(out["contatori"], {"note": 3})
+        self.assertEqual(contatori.call_args.args[1], 7)
 
     @patch(_REPO, autospec=True)
     def test_aggiorna_reso_fuori_bozza_decide_il_db(self, repo_cls) -> None:

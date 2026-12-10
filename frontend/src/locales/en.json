@@ -296,7 +296,8 @@
         "bloccato": "Stop: not available, or an authorisation is needed.",
         "escluso": "Circle with a dash: closed or excluded, it no longer counts.",
         "superato": "Double up arrow: there is a newer version.",
-        "piu_di_uno": "More than one."
+        "piu_di_uno": "More than one.",
+        "non_si_stampa": "The note is not printed: it stays internal."
       }
     },
     "riuso_credenziale": {
@@ -4445,6 +4446,8 @@
       }
     },
     "resi": {
+      "gestisci_note": "Manage notes",
+      "note_titolo": "Return notes",
       "reso": "Return",
       "search_placeholder": "Search number, recipient, delivery note...",
       "filtro_stato": "Status",
@@ -5734,7 +5737,18 @@
     "placeholder_riga_doc": "Leave empty for document-level note",
     "placeholder_stile": "Select a style",
     "placeholder_testo": "Note text (markdown supported)",
-    "col_seq": "Sequence"
+    "col_seq": "Sequence",
+    "non_si_stampa": "Not printed: internal note",
+    "della_riga": "Line notes",
+    "della_riga_titolo": "{titolo} — line {riga}",
+    "field_posizione": "Position",
+    "posizione": {
+      "HEADER": "In the header, before the lines",
+      "SEZIONE": "In the section, after the lines",
+      "FOOTER": "At the foot of the page",
+      "BEFORE": "Above the line",
+      "AFTER": "Below the line"
+    }
   },
   "geo": {
     "tab_province": "Provinces",

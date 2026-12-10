@@ -80,7 +80,11 @@ function onSearchInput() {
       // Marca soggetti con natura bloccata o ruolo duplicato (decorazione UX)
       suggestions.value = results.map(s => {
         const ruoli = s.ruoli || []
-        const naturaOk = !nature.length || nature.includes(s.natura_soggetto)
+        // ⛔ Un elenco vuoto vuol dire «nessuna natura ammessa» (il ruolo è
+        //    vincolato e oggi non ne ammette nessuna), non «tutte»: il ruolo
+        //    libero il backend lo rende già con ogni natura, dal BB del DB
+        //    (R-A-2 di brief-db-accessi-area-clienti, 2026-12-09).
+        const naturaOk = nature.includes(s.natura_soggetto)
         const ruoloTrovato = ruoli.find(r => r.codice === ruoloCodice)
         return { ...s, _naturaBloccata: !naturaOk, _ruoloDuplicato: !!ruoloTrovato, _ruoloDescrizione: ruoloTrovato?.descrizione }
       })

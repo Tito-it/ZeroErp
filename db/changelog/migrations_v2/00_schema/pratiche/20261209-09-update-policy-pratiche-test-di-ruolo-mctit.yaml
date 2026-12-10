@@ -1,0 +1,137 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# pratiche: il test di ruolo delle policy RLS in una sottoquery, calcolato una
+#   volta per istruzione.
+#   Brief: brief-db-policy-test-di-ruolo-una-volta-per-istruzione (Q-TR-1, Q-TR-2).
+#
+# Il perche': scritto nudo, current_setting('app.ruolo_applicativo', true) =
+#   '<VESTE>' sotto una policy e' stimato come un'uguaglianza qualunque (lo 0,5%
+#   delle righe): ogni tabella sotto policy risulta stimata a una manciata di
+#   righe, e i piani con piu' tabelle sotto policy degenerano in cicli annidati.
+#   In una sottoquery scalare non correlata, la forma del perimetro
+#   (linee-guida-sql §10.3), il test e' un valore calcolato una volta per
+#   istruzione e la stima perde quel fattore. La semantica non cambia: la GUC ha
+#   lo stesso valore per tutta l'istruzione, e senza GUC il test vale falso.
+# Le policy (10):
+#   pratiche.allegati_flussi.rls_allegati_flussi_ef_whitelist
+#   pratiche.allegati_pratiche.rls_allegati_pratiche_ef_whitelist
+#   pratiche.calcoli_tempo.rls_calcoli_tempo_ef_whitelist
+#   pratiche.flussi.rls_flussi_ef_whitelist
+#   pratiche.giornale.rls_giornale_ef_whitelist
+#   pratiche.note_flussi.rls_note_flussi_ef_whitelist
+#   pratiche.note_pratiche.rls_note_pratiche_ef_whitelist
+#   pratiche.pratiche.rls_pratiche_ef_whitelist
+#   pratiche.pratiche_sorgenti.rls_pratiche_sorgenti_ef_whitelist
+#   pratiche.sospensioni.rls_sospensioni_ef_whitelist
+# ALTER POLICY ... USING / WITH CHECK: nome, comando, ruoli e PERMISSIVE
+#   invariati, cambia solo il test di ruolo. Espressioni dal vivo (dbdev,
+#   2026-12-09), lette con search_path = pg_catalog (ogni nome qualificato) e
+#   uguali sullo scratch. Le espressioni di prima tornano col blocco di ritorno.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/pratiche/20261209-09-update-policy-pratiche-test-di-ruolo-mctit.yaml
+
+  - changeSet:
+      id: 20261209-09-update-policy-pratiche-test-di-ruolo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        pratiche: il test di ruolo delle 10 policy RLS in una sottoquery, calcolato una volta per istruzione.
+        Brief: brief-db-policy-test-di-ruolo-una-volta-per-istruzione (Q-TR-2).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "10"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_policies
+               WHERE (schemaname, tablename, policyname) IN (('pratiche', 'allegati_flussi', 'rls_allegati_flussi_ef_whitelist'), ('pratiche', 'allegati_pratiche', 'rls_allegati_pratiche_ef_whitelist'), ('pratiche', 'calcoli_tempo', 'rls_calcoli_tempo_ef_whitelist'), ('pratiche', 'flussi', 'rls_flussi_ef_whitelist'), ('pratiche', 'giornale', 'rls_giornale_ef_whitelist'), ('pratiche', 'note_flussi', 'rls_note_flussi_ef_whitelist'), ('pratiche', 'note_pratiche', 'rls_note_pratiche_ef_whitelist'), ('pratiche', 'pratiche', 'rls_pratiche_ef_whitelist'), ('pratiche', 'pratiche_sorgenti', 'rls_pratiche_sorgenti_ef_whitelist'), ('pratiche', 'sospensioni', 'rls_sospensioni_ef_whitelist'))
+                 AND coalesce(qual, '') || ' ' || coalesce(with_check, '') ~ 'current_setting\(''app\.ruolo_applicativo'''
+                 AND coalesce(qual, '') || ' ' || coalesce(with_check, '') !~ 'SELECT \(current_setting\(''app\.ruolo_applicativo'''
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $r$
+              BEGIN
+                  ALTER POLICY rls_allegati_flussi_ef_whitelist ON pratiche.allegati_flussi
+                      USING ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pratiche.allegati_flussi.rls_allegati_flussi_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('flusso'::text, flusso_id))))
+                      WITH CHECK ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pratiche.allegati_flussi.rls_allegati_flussi_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('flusso'::text, flusso_id))));
+                  ALTER POLICY rls_allegati_pratiche_ef_whitelist ON pratiche.allegati_pratiche
+                      USING ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pratiche.allegati_pratiche.rls_allegati_pratiche_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('pratica'::text, pratica_id))))
+                      WITH CHECK ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pratiche.allegati_pratiche.rls_allegati_pratiche_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('pratica'::text, pratica_id))));
+                  ALTER POLICY rls_calcoli_tempo_ef_whitelist ON pratiche.calcoli_tempo
+                      USING ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pratiche.calcoli_tempo.rls_calcoli_tempo_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('pratica'::text, pratica_id))))
+                      WITH CHECK ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pratiche.calcoli_tempo.rls_calcoli_tempo_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('pratica'::text, pratica_id))));
+                  ALTER POLICY rls_flussi_ef_whitelist ON pratiche.flussi
+                      USING ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pratiche.flussi.rls_flussi_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('pratica'::text, pratica_id))))
+                      WITH CHECK ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pratiche.flussi.rls_flussi_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('pratica'::text, pratica_id))));
+                  ALTER POLICY rls_giornale_ef_whitelist ON pratiche.giornale
+                      USING ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pratiche.giornale.rls_giornale_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('pratica'::text, pratica_id))))
+                      WITH CHECK ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pratiche.giornale.rls_giornale_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('pratica'::text, pratica_id))));
+                  ALTER POLICY rls_note_flussi_ef_whitelist ON pratiche.note_flussi
+                      USING ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pratiche.note_flussi.rls_note_flussi_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('flusso'::text, flusso_id))))
+                      WITH CHECK ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pratiche.note_flussi.rls_note_flussi_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('flusso'::text, flusso_id))));
+                  ALTER POLICY rls_note_pratiche_ef_whitelist ON pratiche.note_pratiche
+                      USING ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pratiche.note_pratiche.rls_note_pratiche_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('pratica'::text, pratica_id))))
+                      WITH CHECK ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pratiche.note_pratiche.rls_note_pratiche_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('pratica'::text, pratica_id))));
+                  ALTER POLICY rls_pratiche_ef_whitelist ON pratiche.pratiche
+                      USING ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pratiche.pratiche.rls_pratiche_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), emittente_fiscale_id)))
+                      WITH CHECK ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pratiche.pratiche.rls_pratiche_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), emittente_fiscale_id)));
+                  ALTER POLICY rls_pratiche_sorgenti_ef_whitelist ON pratiche.pratiche_sorgenti
+                      USING ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pratiche.pratiche_sorgenti.rls_pratiche_sorgenti_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('pratica'::text, pratica_id))))
+                      WITH CHECK ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pratiche.pratiche_sorgenti.rls_pratiche_sorgenti_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('pratica'::text, pratica_id))));
+                  ALTER POLICY rls_sospensioni_ef_whitelist ON pratiche.sospensioni
+                      USING ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pratiche.sospensioni.rls_sospensioni_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('pratica'::text, pratica_id))))
+                      WITH CHECK ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pratiche.sospensioni.rls_sospensioni_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('pratica'::text, pratica_id))));
+              END
+              $r$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $r$
+              BEGIN
+                  ALTER POLICY rls_allegati_flussi_ef_whitelist ON pratiche.allegati_flussi
+                      USING (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pratiche.allegati_flussi.rls_allegati_flussi_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('flusso'::text, flusso_id))))
+                      WITH CHECK (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pratiche.allegati_flussi.rls_allegati_flussi_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('flusso'::text, flusso_id))));
+                  ALTER POLICY rls_allegati_pratiche_ef_whitelist ON pratiche.allegati_pratiche
+                      USING (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pratiche.allegati_pratiche.rls_allegati_pratiche_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('pratica'::text, pratica_id))))
+                      WITH CHECK (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pratiche.allegati_pratiche.rls_allegati_pratiche_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('pratica'::text, pratica_id))));
+                  ALTER POLICY rls_calcoli_tempo_ef_whitelist ON pratiche.calcoli_tempo
+                      USING (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pratiche.calcoli_tempo.rls_calcoli_tempo_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('pratica'::text, pratica_id))))
+                      WITH CHECK (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pratiche.calcoli_tempo.rls_calcoli_tempo_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('pratica'::text, pratica_id))));
+                  ALTER POLICY rls_flussi_ef_whitelist ON pratiche.flussi
+                      USING (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pratiche.flussi.rls_flussi_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('pratica'::text, pratica_id))))
+                      WITH CHECK (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pratiche.flussi.rls_flussi_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('pratica'::text, pratica_id))));
+                  ALTER POLICY rls_giornale_ef_whitelist ON pratiche.giornale
+                      USING (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pratiche.giornale.rls_giornale_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('pratica'::text, pratica_id))))
+                      WITH CHECK (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pratiche.giornale.rls_giornale_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('pratica'::text, pratica_id))));
+                  ALTER POLICY rls_note_flussi_ef_whitelist ON pratiche.note_flussi
+                      USING (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pratiche.note_flussi.rls_note_flussi_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('flusso'::text, flusso_id))))
+                      WITH CHECK (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pratiche.note_flussi.rls_note_flussi_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('flusso'::text, flusso_id))));
+                  ALTER POLICY rls_note_pratiche_ef_whitelist ON pratiche.note_pratiche
+                      USING (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pratiche.note_pratiche.rls_note_pratiche_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('pratica'::text, pratica_id))))
+                      WITH CHECK (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pratiche.note_pratiche.rls_note_pratiche_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('pratica'::text, pratica_id))));
+                  ALTER POLICY rls_pratiche_ef_whitelist ON pratiche.pratiche
+                      USING (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pratiche.pratiche.rls_pratiche_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), emittente_fiscale_id)))
+                      WITH CHECK (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pratiche.pratiche.rls_pratiche_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), emittente_fiscale_id)));
+                  ALTER POLICY rls_pratiche_sorgenti_ef_whitelist ON pratiche.pratiche_sorgenti
+                      USING (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pratiche.pratiche_sorgenti.rls_pratiche_sorgenti_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('pratica'::text, pratica_id))))
+                      WITH CHECK (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pratiche.pratiche_sorgenti.rls_pratiche_sorgenti_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('pratica'::text, pratica_id))));
+                  ALTER POLICY rls_sospensioni_ef_whitelist ON pratiche.sospensioni
+                      USING (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pratiche.sospensioni.rls_sospensioni_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('pratica'::text, pratica_id))))
+                      WITH CHECK (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pratiche.sospensioni.rls_sospensioni_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('pratica'::text, pratica_id))));
+              END
+              $r$;

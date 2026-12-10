@@ -1,6 +1,6 @@
 ## Documentazione Concettuale – Funzione `script.fn_scope_ef_whitelist_via_efba`
 
-> **Ultimo aggiornamento**: 23 novembre 2026
+> **Ultimo aggiornamento**: 9 dicembre 2026
 >
 > **Vedi anche**
 >
@@ -68,17 +68,21 @@ Allinea la RLS al filtro già attivo lato ricerca (`fn_search_soggetti_universal
 
 ### Esempio d'uso
 
+**Sul conto di una domanda sola**, da un verbo, un guard o il backend; chi legge
+l'utente di sessione si nomina come funzione (linee guida SQL §10.4):
+
 ```sql
-CREATE POLICY rls_billing_account_ef_whitelist ON anagrafiche.billing_account
-    AS PERMISSIVE FOR SELECT
-    USING (
-        current_setting('app.ruolo_applicativo', true) = 'OPERATORE'
-        AND script.fn_scope_ef_whitelist_via_efba(
-            (SELECT script.fn_utente_di_sessione('anagrafiche.billing_account.rls_billing_account_ef_whitelist')),
-            id
-        )
-    );
+SELECT script.fn_scope_ef_whitelist_via_efba(
+           script.fn_utente_di_sessione('<schema>.<funzione>'),
+           p_billing_account_id);
 ```
+
+⛔ **Non da una policy.** In una policy la funzione girerebbe a ogni riga, e con lei
+il perimetro dell'utente. Le policy chiamano `script.fn_scope_ef_perimetro`, con la
+veste e il perimetro in sottoquery calcolate una volta per istruzione
+([linee guida SQL §10.3](/linee-guida-sql#103-logica-di-scope-in-funzioni-scriptfn_scope_)),
+e il presidio `script/test-scope-ef-perimetro-una-volta-per-istruzione-v1` non ammette
+questa funzione in nessuna policy.
 
 ---
 

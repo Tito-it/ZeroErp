@@ -1,0 +1,117 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# pagamenti: il test di ruolo delle policy RLS in una sottoquery, calcolato una
+#   volta per istruzione.
+#   Brief: brief-db-policy-test-di-ruolo-una-volta-per-istruzione (Q-TR-1, Q-TR-2).
+#
+# Il perche': scritto nudo, current_setting('app.ruolo_applicativo', true) =
+#   '<VESTE>' sotto una policy e' stimato come un'uguaglianza qualunque (lo 0,5%
+#   delle righe): ogni tabella sotto policy risulta stimata a una manciata di
+#   righe, e i piani con piu' tabelle sotto policy degenerano in cicli annidati.
+#   In una sottoquery scalare non correlata, la forma del perimetro
+#   (linee-guida-sql §10.3), il test e' un valore calcolato una volta per
+#   istruzione e la stima perde quel fattore. La semantica non cambia: la GUC ha
+#   lo stesso valore per tutta l'istruzione, e senza GUC il test vale falso.
+# Le policy (6):
+#   pagamenti.enti_incasso.rls_enti_incasso_perimetro_incasso
+#   pagamenti.sistemazioni.rls_sistemazioni_ef_whitelist
+#   pagamenti.vendite_contabili.rls_vendite_contabili_perimetro_incasso
+#   pagamenti.vendite_contabili_lotti.rls_vendite_contabili_lotti_perimetro_incasso
+#   pagamenti.vendite_contabili_righe.rls_vendite_contabili_righe_perimetro_incasso
+#   pagamenti.vendite_movimenti.rls_vendite_movimenti_ef_whitelist
+# ALTER POLICY ... USING / WITH CHECK: nome, comando, ruoli e PERMISSIVE
+#   invariati, cambia solo il test di ruolo. Espressioni dal vivo (dbdev,
+#   2026-12-09), lette con search_path = pg_catalog (ogni nome qualificato) e
+#   uguali sullo scratch. Le espressioni di prima tornano col blocco di ritorno.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/pagamenti/20261209-08-update-policy-pagamenti-test-di-ruolo-mctit.yaml
+
+  - changeSet:
+      id: 20261209-08-update-policy-pagamenti-test-di-ruolo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        pagamenti: il test di ruolo delle 6 policy RLS in una sottoquery, calcolato una volta per istruzione.
+        Brief: brief-db-policy-test-di-ruolo-una-volta-per-istruzione (Q-TR-2).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "6"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_policies
+               WHERE (schemaname, tablename, policyname) IN (('pagamenti', 'enti_incasso', 'rls_enti_incasso_perimetro_incasso'), ('pagamenti', 'sistemazioni', 'rls_sistemazioni_ef_whitelist'), ('pagamenti', 'vendite_contabili', 'rls_vendite_contabili_perimetro_incasso'), ('pagamenti', 'vendite_contabili_lotti', 'rls_vendite_contabili_lotti_perimetro_incasso'), ('pagamenti', 'vendite_contabili_righe', 'rls_vendite_contabili_righe_perimetro_incasso'), ('pagamenti', 'vendite_movimenti', 'rls_vendite_movimenti_ef_whitelist'))
+                 AND coalesce(qual, '') || ' ' || coalesce(with_check, '') ~ 'current_setting\(''app\.ruolo_applicativo'''
+                 AND coalesce(qual, '') || ' ' || coalesce(with_check, '') !~ 'SELECT \(current_setting\(''app\.ruolo_applicativo'''
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $r$
+              BEGIN
+                  ALTER POLICY rls_enti_incasso_perimetro_incasso ON pagamenti.enti_incasso
+                      USING ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND ((num_nulls(soggetto_ruolo_conto_bancario_id) = 1) OR (EXISTS ( SELECT 1
+                     FROM anagrafiche.soggetti_ruoli_conti_bancari src
+                    WHERE ((src.id = enti_incasso.soggetto_ruolo_conto_bancario_id) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pagamenti.enti_incasso.rls_enti_incasso_perimetro_incasso'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('soggetto_ruolo'::text, src.soggetto_ruolo_id))))))))
+                      WITH CHECK ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND ((num_nulls(soggetto_ruolo_conto_bancario_id) = 1) OR (EXISTS ( SELECT 1
+                     FROM anagrafiche.soggetti_ruoli_conti_bancari src
+                    WHERE ((src.id = enti_incasso.soggetto_ruolo_conto_bancario_id) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pagamenti.enti_incasso.rls_enti_incasso_perimetro_incasso'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('soggetto_ruolo'::text, src.soggetto_ruolo_id))))))));
+                  ALTER POLICY rls_sistemazioni_ef_whitelist ON pagamenti.sistemazioni
+                      USING ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pagamenti.sistemazioni.rls_sistemazioni_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('soggetto_ruolo'::text, emittente_soggetto_ruolo_id))))
+                      WITH CHECK ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pagamenti.sistemazioni.rls_sistemazioni_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('soggetto_ruolo'::text, emittente_soggetto_ruolo_id))));
+                  ALTER POLICY rls_vendite_contabili_perimetro_incasso ON pagamenti.vendite_contabili
+                      USING ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pagamenti.vendite_contabili.rls_vendite_contabili_perimetro_incasso'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('soggetto_ruolo'::text, emittente_soggetto_ruolo_id))))
+                      WITH CHECK ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pagamenti.vendite_contabili.rls_vendite_contabili_perimetro_incasso'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('soggetto_ruolo'::text, emittente_soggetto_ruolo_id))));
+                  ALTER POLICY rls_vendite_contabili_lotti_perimetro_incasso ON pagamenti.vendite_contabili_lotti
+                      USING ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pagamenti.vendite_contabili_lotti.rls_vendite_contabili_lotti_perimetro_incasso'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('contabile'::text, contabile_id))))
+                      WITH CHECK ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pagamenti.vendite_contabili_lotti.rls_vendite_contabili_lotti_perimetro_incasso'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('contabile'::text, contabile_id))));
+                  ALTER POLICY rls_vendite_contabili_righe_perimetro_incasso ON pagamenti.vendite_contabili_righe
+                      USING ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND (script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pagamenti.vendite_contabili_righe.rls_vendite_contabili_righe_perimetro_incasso'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('contabile'::text, contabile_id)) OR ((fattura_id IS NOT NULL) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pagamenti.vendite_contabili_righe.rls_vendite_contabili_righe_perimetro_incasso'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('fattura'::text, fattura_id))))))
+                      WITH CHECK ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND (script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pagamenti.vendite_contabili_righe.rls_vendite_contabili_righe_perimetro_incasso'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('contabile'::text, contabile_id)) OR ((fattura_id IS NOT NULL) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pagamenti.vendite_contabili_righe.rls_vendite_contabili_righe_perimetro_incasso'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('fattura'::text, fattura_id))))));
+                  ALTER POLICY rls_vendite_movimenti_ef_whitelist ON pagamenti.vendite_movimenti
+                      USING ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pagamenti.vendite_movimenti.rls_vendite_movimenti_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('fattura'::text, fattura_id))))
+                      WITH CHECK ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pagamenti.vendite_movimenti.rls_vendite_movimenti_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('fattura'::text, fattura_id))));
+              END
+              $r$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $r$
+              BEGIN
+                  ALTER POLICY rls_enti_incasso_perimetro_incasso ON pagamenti.enti_incasso
+                      USING (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND ((num_nulls(soggetto_ruolo_conto_bancario_id) = 1) OR (EXISTS ( SELECT 1
+                     FROM anagrafiche.soggetti_ruoli_conti_bancari src
+                    WHERE ((src.id = enti_incasso.soggetto_ruolo_conto_bancario_id) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pagamenti.enti_incasso.rls_enti_incasso_perimetro_incasso'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('soggetto_ruolo'::text, src.soggetto_ruolo_id))))))))
+                      WITH CHECK (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND ((num_nulls(soggetto_ruolo_conto_bancario_id) = 1) OR (EXISTS ( SELECT 1
+                     FROM anagrafiche.soggetti_ruoli_conti_bancari src
+                    WHERE ((src.id = enti_incasso.soggetto_ruolo_conto_bancario_id) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pagamenti.enti_incasso.rls_enti_incasso_perimetro_incasso'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('soggetto_ruolo'::text, src.soggetto_ruolo_id))))))));
+                  ALTER POLICY rls_sistemazioni_ef_whitelist ON pagamenti.sistemazioni
+                      USING (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pagamenti.sistemazioni.rls_sistemazioni_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('soggetto_ruolo'::text, emittente_soggetto_ruolo_id))))
+                      WITH CHECK (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pagamenti.sistemazioni.rls_sistemazioni_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('soggetto_ruolo'::text, emittente_soggetto_ruolo_id))));
+                  ALTER POLICY rls_vendite_contabili_perimetro_incasso ON pagamenti.vendite_contabili
+                      USING (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pagamenti.vendite_contabili.rls_vendite_contabili_perimetro_incasso'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('soggetto_ruolo'::text, emittente_soggetto_ruolo_id))))
+                      WITH CHECK (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pagamenti.vendite_contabili.rls_vendite_contabili_perimetro_incasso'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('soggetto_ruolo'::text, emittente_soggetto_ruolo_id))));
+                  ALTER POLICY rls_vendite_contabili_lotti_perimetro_incasso ON pagamenti.vendite_contabili_lotti
+                      USING (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pagamenti.vendite_contabili_lotti.rls_vendite_contabili_lotti_perimetro_incasso'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('contabile'::text, contabile_id))))
+                      WITH CHECK (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pagamenti.vendite_contabili_lotti.rls_vendite_contabili_lotti_perimetro_incasso'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('contabile'::text, contabile_id))));
+                  ALTER POLICY rls_vendite_contabili_righe_perimetro_incasso ON pagamenti.vendite_contabili_righe
+                      USING (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND (script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pagamenti.vendite_contabili_righe.rls_vendite_contabili_righe_perimetro_incasso'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('contabile'::text, contabile_id)) OR ((fattura_id IS NOT NULL) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pagamenti.vendite_contabili_righe.rls_vendite_contabili_righe_perimetro_incasso'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('fattura'::text, fattura_id))))))
+                      WITH CHECK (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND (script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pagamenti.vendite_contabili_righe.rls_vendite_contabili_righe_perimetro_incasso'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('contabile'::text, contabile_id)) OR ((fattura_id IS NOT NULL) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pagamenti.vendite_contabili_righe.rls_vendite_contabili_righe_perimetro_incasso'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('fattura'::text, fattura_id))))));
+                  ALTER POLICY rls_vendite_movimenti_ef_whitelist ON pagamenti.vendite_movimenti
+                      USING (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pagamenti.vendite_movimenti.rls_vendite_movimenti_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('fattura'::text, fattura_id))))
+                      WITH CHECK (((current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pagamenti.vendite_movimenti.rls_vendite_movimenti_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('fattura'::text, fattura_id))));
+              END
+              $r$;

@@ -21,6 +21,13 @@
 //    che sceglie il campo, a vista nel template. Un BB che lo indovinasse dal
 //    dominio sarebbe un secondo posto dove la forma del documento e' scritta.
 //
+// ⭐ LE NOTE DI UNA RIGA (2026-12-09, §7 riga 3 di brief-db-righe-documento-
+//    posizione-descrizione-note): con `riga` (la riga della tabella, aperta da
+//    «Note della riga») il drawer mostra le note di quella riga, la nota nuova
+//    nasce su di lei e il titolo la nomina coi campi del dominio. Senza, e'
+//    il drawer di tutte le note del documento. Il form sceglie sempre la
+//    posizione (sopra/sotto la riga; intestazione, sezione, piede).
+//
 // ⚠️ L'EMITTENTE E' OBBLIGATORIO. La lista `vendite.note` ha il padre
 //    composto (percorso + emittente): senza emittente la lista resta in
 //    attesa del padre (`attesaPadre`) per sempre, senza errore e senza
@@ -47,12 +54,27 @@ const props = defineProps({
   // <descrizione> }` coi nomi del dominio (`DOMINI_NOTE_VENDITE`). Chi non
   // le passa ha le sole note di documento selezionabili.
   righe: { type: Array, default: () => [] },
+  // La riga di «Note della riga» (`{ id, <codice>, <descrizione> }`), o null.
+  riga: { type: Object, default: null },
 })
 // `saved` ripropaga il TOTALE note emesso dal BB `NoteDrawer` (vedi lì): serve
 // ai padri che mostrano un badge counter (`useContatoreNote.aggiorna`).
 const emit = defineEmits(['update:visible', 'saved'])
 
 const dominio = computed(() => DOMINI_NOTE_VENDITE[props.dominio])
+
+// L'etichetta di una riga coi campi del dominio: «{codice} — {descrizione}»,
+// ripiego sull'id. La stessa per il select e per il titolo.
+function etichettaRiga(r) {
+  const { codeField, descField } = dominio.value
+  const code = r[codeField]
+  const desc = r[descField]
+  return code ? `${code}${desc ? ' — ' + desc : ''}` : `#${r.id}`
+}
+
+const titolo = computed(() => (props.riga?.id != null
+  ? t('note.della_riga_titolo', { titolo: t(dominio.value.titolo), riga: etichettaRiga(props.riga) })
+  : t(dominio.value.titolo)))
 
 const apiClient = computed(() => {
   if (!props.id) return null
@@ -84,17 +106,9 @@ if (import.meta.env.DEV) {
 // righe sintetiche (es. KIT_PADRE di `vw_fattura_righe_esposte`, id NULL) che
 // non esistono in tabella e non possono reggere la FK `target_riga_id` — senza
 // guard il select mostrerebbe un'opzione «#null» che fallisce al salvataggio.
-const righeOptions = computed(() => {
-  const { codeField, descField } = dominio.value
-  return (props.righe || []).filter((r) => r.id != null).map((r) => {
-    const code = r[codeField]
-    const desc = r[descField]
-    return {
-      value: r.id,
-      label: code ? `${code}${desc ? ' — ' + desc : ''}` : `#${r.id}`,
-    }
-  })
-})
+const righeOptions = computed(() => (props.righe || [])
+  .filter((r) => r.id != null)
+  .map((r) => ({ value: r.id, label: etichettaRiga(r) })))
 </script>
 
 <template>
@@ -105,9 +119,11 @@ const righeOptions = computed(() => {
     :api-client="apiClient"
     codice="vendite.note"
     :emittente-fiscale-id="emittenteFiscaleId"
-    :title="t(dominio.titolo)"
+    :title="titolo"
     supports-riga
     :righe-options="righeOptions"
+    sceglie-posizione
+    :riga-id="riga?.id ?? null"
     @saved="(total) => emit('saved', total)"
   />
 </template>

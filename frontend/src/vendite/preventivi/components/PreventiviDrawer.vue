@@ -6,7 +6,7 @@ import { ref, watch, computed, nextTick, provide } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { usePreventiviStore } from '../stores/preventivi'
 import { useApiHandler } from '../../../core/composables/useApiHandler'
-import { useContatoreNote } from '../../../core/composables/useContatoreNote'
+import { useNoteDocumento } from '../../../core/composables/useNoteDocumento'
 import { useInjectReadonly, READONLY_KEY } from '../../../core/composables/useReadonlyMode'
 import { useConfirmAction } from '../../../core/composables/useConfirmAction'
 import { useForzaturaConfermata } from '../../../core/composables/useForzaturaConfermata'
@@ -209,10 +209,16 @@ const showRiepilogoIva = computed(
 // target_riga_id). Le righe non sono esposte qui come state (vivono in
 // PreventiviRigheTable): per ora la nota-di-riga si crea conoscendo l'id;
 // quando arrivera' il drawer note dalla singola riga il dropdown sara' popolato.
-const noteDrawerVisible = ref(false)
-// Il pulsante «Gestisci note» standard, col numero delle note del documento
-// (BB `useContatoreNote`: dal dettaglio, poi dal sotto-drawer dopo un salvataggio).
-const contatoreNote = useContatoreNote(() => detail.value)
+// Le note: il pulsante «Gestisci note» col contatore, il sotto-drawer sulle
+// note del documento o di UNA riga, il rinfresco di badge e righe dopo un
+// salvataggio (BB `useNoteDocumento`).
+const {
+  contatore: contatoreNote,
+  visibile: noteDrawerVisible,
+  riga: noteRiga,
+  apri: apriNote,
+  onSalvate: onNoteSalvate,
+} = useNoteDocumento({ dettaglio: () => detail.value, righe: () => righeTableRef.value })
 // Auto-save bozza: in CREATE, appena utility + istanza sono valorizzati, il
 // drawer crea il preventivo in BOZZA e si comporta da "edit-evolved" (mostra
 // righe + integrazione, salvataggi successivi diventano UPDATE). createdId
@@ -1002,7 +1008,7 @@ const drawerActions = computed(() => {
   list.push(...dateConsegnaAzione.value)
   list.push(contatoreNote.azione({
     label: t('vendite.preventivi.gestisci_note'),
-    command: () => { noteDrawerVisible.value = true },
+    command: () => apriNote(),
   }))
   return list
 })
@@ -1185,6 +1191,7 @@ const drawerActions = computed(() => {
               :is-modificabile="canEditRighe && !isReadonly"
               :data-documento="detail?.data ?? null"
               @changed="loadDetail()"
+              @note-riga="apriNote"
               @form-aperto="onFormAperto" />
 
             <!-- Riepilogo IVA aggregato (regola fiscale DPR 633/72 art. 21).
@@ -1229,7 +1236,8 @@ const drawerActions = computed(() => {
   <VenditeNoteDrawer
     v-if="effectivePreventivoId"
     v-model:visible="noteDrawerVisible"
-    @saved="contatoreNote.aggiorna"
+    :riga="noteRiga"
+    @saved="onNoteSalvate"
     dominio="preventivi"
     :id="effectivePreventivoId"
     :emittente-fiscale-id="detail?.emittente_fiscale_id ?? null"

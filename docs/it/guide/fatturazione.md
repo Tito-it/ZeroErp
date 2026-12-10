@@ -827,7 +827,17 @@ del lotto per la chiave che costruisce `_build_group_key`:
 > articolo · billing account destinatario · unità di misura · **prezzo unitario**
 > · IVA · competenza dal/al · **istanza di kit**
 
-e produce **una riga per gruppo**, con `qta` = somma **esatta** delle quantità.
+a cui si aggiungono la **descrizione** e le **note di riga** dell'attività: due attività con
+descrizioni o note diverse non si fondono, perché la riga dice una descrizione sola e porta le note
+che il database copia dalle sue attività
+([Le righe del documento](/guide/righe-del-documento), §6). E produce **una riga per gruppo**, con
+`qta` = somma **esatta** delle quantità. La riga prende la descrizione dell'attività, cioè quella
+della riga di documento, non quella dell'articolo.
+
+Le righe escono in ordine di **codice articolo**, poi di descrizione, poi per periodo, prezzo,
+unità di misura, kit, riga rettificata e contratto; a parità di tutto, nell'ordine in cui le
+attività sono nate. L'ordine non dipende da come le attività arrivano alla generazione: due
+rigenerazioni dello stesso lotto danno lo stesso `riga_nr`.
 
 Il fatto che il **prezzo stia nella chiave** non è un dettaglio: rende
 `Σ(qᵢ × p) = p × Σqᵢ` un'identità, quindi la riga aggregata rappresenta

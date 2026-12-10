@@ -43,6 +43,7 @@ from apps.vendite.services._cliente_dal_ba import FK_CLIENTE_DIVERSO_DA_BA
 from apps.vendite.services._righe_bozza_guard import Verbo, richiedi_righe_in_bozza
 from apps.core.services.fan_out import FanOutRunLogger, run_fan_out
 from apps.core.services.list_helpers import validate_enum_param
+from apps.core.services.partitioned_note_service import contatori_documento
 from apps.core.services.payload_helpers import (
     SIGNED_INT_RE,
     PayloadValidator,
@@ -55,6 +56,7 @@ from apps.core.services.testata_guard import (
 )
 from apps.core.services.value_normalizer import empty_to_none
 from apps.vendite.db.ddt_repository import DdtRepository
+from apps.vendite.db.note_repositories import NOTE_REPO_RESO
 from apps.vendite.db.resi_repository import ResiRepository
 from apps.vendite.services import _riga_posizione
 
@@ -259,6 +261,10 @@ def get_reso(reso_id: int) -> dict[str, Any]:
         **testata,
         "capabilities": capabilities,
         "righe_count": repo.count_righe(reso_id),
+        # Le note del reso (partizione `vendite.note_resi`, riga 5-bis e 3 di
+        # brief-db-righe-documento-posizione-descrizione-note): il badge del
+        # pulsante «Note», come sugli altri documenti.
+        "contatori": contatori_documento(NOTE_REPO_RESO, reso_id),
     }
 
 

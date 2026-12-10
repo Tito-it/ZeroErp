@@ -46,6 +46,12 @@
 //      -> niente
 //  15) ⭐ sulla colonna di partenza (`removableSort: false` dal caller) il giro
 //      e' solo crescente <-> decrescente: il passo «niente» non c'e'
+//  16) righe accessorie (`riga-prima` / `riga-dopo`): una riga a tutta
+//      larghezza sopra e sotto ogni riga dati, vuota dove lo slot non rende
+//      niente; senza gli slot la tabella non cambia
+//  17) ⭐ con le righe accessorie la colonna che ha lo stesso campo della
+//      `dataKey` resta a video (il raggruppamento di PrimeVue nasconde la
+//      colonna il cui `field` e' `groupRowsBy`)
 // ------------------------------------------------------------
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -327,5 +333,52 @@ describe('ListaConfigurabile', () => {
     expect(versi).toEqual([
       [1, 'ascending'], [-1, 'descending'], [1, 'ascending'], [-1, 'descending'],
     ])
+  })
+
+  it('16) righe accessorie sopra e sotto ogni riga; senza slot niente', async () => {
+    const w = montaLista({ rows: RIGHE, total: 2 }, )
+    await w.vm.$nextTick()
+    expect(w.find('.p-datatable-row-group-header').exists()).toBe(false)
+    expect(w.find('.p-datatable-row-group-footer').exists()).toBe(false)
+
+    const conRighe = monta(ListaConfigurabile, { codice: 'prova.lista', rows: RIGHE, total: 2 }, {
+      slots: {
+        'riga-prima': `<template #riga-prima="{ data }"><b v-if="data.id === 1">SOPRA-{{ data.codice }}</b></template>`,
+        'riga-dopo': `<template #riga-dopo="{ data }"><i>SOTTO-{{ data.codice }}</i></template>`,
+      },
+    })
+    await conRighe.vm.$nextTick()
+    const testi = conRighe.findAll('tbody tr').map((tr) => [
+      tr.classes().includes('p-datatable-row-group-header') ? 'prima'
+        : tr.classes().includes('p-datatable-row-group-footer') ? 'dopo' : 'riga',
+      tr.text().trim(),
+    ])
+    expect(testi.map(([tipo]) => tipo)).toEqual(['prima', 'riga', 'dopo', 'prima', 'riga', 'dopo'])
+    expect(testi[0][1]).toBe('SOPRA-A-1')
+    expect(testi[2][1]).toBe('SOTTO-A-1')
+    // Sopra la seconda lo slot non rende niente: la cella e' vuota (la nasconde il CSS).
+    const vuota = conRighe.findAll('tbody tr')[3].find('td')
+    expect(vuota.element.textContent).toBe('')
+    expect(vuota.element.children).toHaveLength(0)
+    // A tutta larghezza: la cella prende tutte le colonne.
+    expect(Number(conRighe.find('.p-datatable-row-group-footer td').attributes('colspan'))).toBeGreaterThan(1)
+  })
+
+  it('17) la colonna sul campo della `dataKey` resta a video con le righe accessorie', async () => {
+    // 🔴 `groupRowsBy` scritto come nome di campo: PrimeVue, in `subheader`,
+    //    toglie dalla testata e dal corpo la colonna con quel `field`. Le
+    //    colonne le dice il catalogo, e una sulla chiave e' ammessa.
+    const w = monta(ListaConfigurabile, {
+      codice: 'prova.lista', rows: RIGHE, total: 2, dataKey: 'codice',
+    }, {
+      slots: {
+        'riga-dopo': `<template #riga-dopo="{ data }"><i>SOTTO-{{ data.codice }}</i></template>`,
+      },
+    })
+    await w.vm.$nextTick()
+    expect(w.find('thead').text()).toContain('Codice')
+    const riga = w.findAll('tbody tr').find((tr) => tr.text().includes('Prima'))
+    expect(riga.text()).toContain('A-1')
+    expect(w.find('.p-datatable-row-group-footer').text()).toBe('SOTTO-A-1')
   })
 })

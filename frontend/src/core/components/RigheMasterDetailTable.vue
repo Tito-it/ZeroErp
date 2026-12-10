@@ -27,6 +27,16 @@
 // `extraRowActions(riga) => actions[]`, che vivono anche a documento non
 // modificabile (l'annullo di un accredito su un reso confermato).
 //
+// Note di riga (§7 riga 3 di brief-db-righe-documento-posizione-descrizione-
+// note, 2026-12-09): con `noteRigaAction(riga)` la tabella mostra le note di
+// ogni riga SOPRA (`note_prima`) e SOTTO (`note_dopo`) la riga, a tutta
+// larghezza (slot `riga-prima` / `riga-dopo` di `ListaConfigurabile`, resa
+// `NoteDiRiga`), e il menu di riga porta «Note della riga», che chiama
+// l'azione. Le note le porta la pagina `righe/lista/` (BB BE
+// `NoteDiRigaPaginaMixin`). ⭐ La voce c'e' anche a documento non piu'
+// modificabile: fuori bozza le note INTERNE si scrivono ancora, e quali si
+// possono toccare lo dice il DB (D-RD-16), non la tabella.
+//
 // Slot:
 //   #form="{ riga, onSaved, onComponentiChanged, onCancel, registra }" → il form di riga
 //     (`registra` va su `:ref` del form: D-13, la sua fotografia)
@@ -66,6 +76,7 @@ import { unisciFotografie } from '../composables/useDrawerFormPreserve'
 import { MANAGE_ICONS } from '../constants'
 import DrawerTabLista from './DrawerTabLista.vue'
 import ExportDialog from './ExportDialog.vue'
+import NoteDiRiga from './NoteDiRiga.vue'
 import RowActionsMenu from './RowActionsMenu.vue'
 
 const { t } = useI18n()
@@ -75,7 +86,7 @@ const { confirmAction } = useConfirmAction()
 // Gli slot che il BB tiene per se': gli altri si inoltrano alla lista.
 // ⚠️ Anche quelli che il BB riempie sulla lista (`actions`, `filtri-sempre`):
 //    inoltrati, due template sullo stesso slot si scavalcherebbero in silenzio.
-const SLOT_PROPRI = ['form', 'actions', 'filtri-sempre']
+const SLOT_PROPRI = ['form', 'actions', 'filtri-sempre', 'riga-prima', 'riga-dopo']
 
 const props = defineProps({
   // La lista a catalogo (`vendite.ordine_righe`).
@@ -115,6 +126,9 @@ const props = defineProps({
   // ancora disfare. Per questo la colonna azioni non dipende dal solo
   // `isModificabile`.
   extraRowActions: { type: Function, default: () => [] },
+  // (riga) => void: «Note della riga» nel menu, e le note della riga a video
+  // sopra e sotto la riga (vedi la testata). Senza, niente note a video.
+  noteRigaAction: { type: Function, default: null },
 })
 
 // Eventi:
@@ -247,7 +261,7 @@ async function spostaRiga(riga, direzione) {
   }
 }
 
-function azioniSposta(riga) {
+function vociSposta(riga) {
   if (!conFrecce) return []
   return [
     {
@@ -271,9 +285,24 @@ function azioniSposta(riga) {
   ]
 }
 
+// La voce delle note di riga: c'e' sempre, anche a documento fermo (vedi la
+// testata). Chi la apre decide il resto (il drawer delle note della riga).
+function vociNote(riga) {
+  if (!props.noteRigaAction) return []
+  return [
+    {
+      key: 'note_riga',
+      label: t('note.della_riga'),
+      icon: MANAGE_ICONS.NOTE,
+      command: () => props.noteRigaAction(riga),
+    },
+  ]
+}
+
 function buildRowActions(riga) {
   return [
-    ...azioniSposta(riga),
+    ...vociSposta(riga),
+    ...vociNote(riga),
     // Le azioni di dominio PRIMA della distruttiva: «elimina» resta l'ultima
     // voce del menu, dove l'operatore si aspetta di trovarla.
     ...props.extraRowActions(riga),
@@ -295,6 +324,7 @@ function buildRowActions(riga) {
 // non si vedrebbe MAI, e il chiamante non avrebbe modo di accorgersene.
 const haColonnaAzioni = computed(
   () => props.isModificabile
+    || Boolean(props.noteRigaAction)
     || (props.store.items || []).some((r) => props.extraRowActions(r).length > 0),
 )
 
@@ -361,6 +391,14 @@ defineExpose({
 
       <template v-for="nome in slotInoltrati($slots)" #[nome]="scope" :key="nome">
         <slot :name="nome" v-bind="scope ?? {}" />
+      </template>
+
+      <!-- Le note di riga, sopra e sotto la riga (vedi la testata). -->
+      <template v-if="noteRigaAction" #riga-prima="{ data }">
+        <NoteDiRiga :note="data.note_prima" />
+      </template>
+      <template v-if="noteRigaAction" #riga-dopo="{ data }">
+        <NoteDiRiga :note="data.note_dopo" />
       </template>
 
       <!-- ⭐ `app-escape` sulle azioni. Le azioni di DOMINIO (`extraRowActions`)

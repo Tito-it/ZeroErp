@@ -227,7 +227,8 @@ modificata. Vedi §10.
 ### 3.5 Note
 
 Il DDT supporta le **note partizionate** (di testata o di riga), con lo stesso
-comportamento di preventivi, ordini, offerte e contratti. Il posto delle righe, la descrizione, le
+comportamento di preventivi, ordini, offerte e contratti. Le note di riga si vedono sopra e sotto la
+loro riga, e si scrivono da **Note della riga** nel menu. Il posto delle righe, la descrizione, le
 note che si stampano e quelle che passano dall'ordine (o dal reso) alla bolla sono in
 [Le righe del documento](/guide/righe-del-documento).
 
@@ -603,6 +604,11 @@ Come funziona, dal punto di vista del DDT:
 * il reso nasce **solo** da una bolla di vendita: la sua provenienza è sempre il
   DDT da cui torna la merce, e un reso che dichiarasse un altro documento d'origine
   è rifiutato dal database (`E_RESO_SORGENTE_NON_DDT`);
+* la riga di reso è la fotografia della riga di bolla che torna: articolo, unità di misura,
+  descrizione e anche le **note di riga**, col loro «si stampa» (le note di testata della
+  bolla restano sulla bolla). Il reso ha poi le sue note, di testata e di riga, che legge solo
+  l'operatore: dal drawer del reso **Gestisci note**, e sotto ogni riga le sue, con **Note della
+  riga** nel menu ([Le righe del documento](/guide/righe-del-documento), §5);
 * ogni riga di reso ha un **tipo** (`config.tipi_reso`): **a credito**
   (`RESO_A_CREDITO`) o **per ri-consegna** (`RESO_PER_RICONSEGNA`, flag
   `riapre_residuo`);
