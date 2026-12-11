@@ -1,6 +1,6 @@
 # Collaudo in-app · Magazzino: la merce entra, esce e rientra
 
-> **Ultimo aggiornamento**: 29 novembre 2026
+> **Ultimo aggiornamento**: 11 dicembre 2026
 
 > **Cos'è.** Il copione della validazione a video del magazzino: si tiene aperto accanto
 > all'applicazione e si spunta, dall'alto in basso. Non è il piano: il *perché* sta
@@ -15,7 +15,9 @@
 >   [brief-db-magazzino-lotto-3-scarico-da-ddt.md](../work-done/2026/brief-db-magazzino-lotto-3-scarico-da-ddt.md)
 >   (D-L3-a … D-L3-k) e
 >   [brief-db-magazzino-lotto-3-bis-carico-da-reso.md](../work-done/2026/brief-db-magazzino-lotto-3-bis-carico-da-reso.md)
->   (D-3b-a … D-3b-h).
+>   (D-3b-a … D-3b-h);
+> - per la **Parte III** (il ritiro di magazzini e ubicazioni, le causali nel pannello) in
+>   [brief-db-revisione-magazzino.md](brief-db-revisione-magazzino.md) (§15.3, §15.5-§15.7).
 >
 > Qui c'è solo **cosa fare, cosa deve succedere, e cosa fare se non succede**.
 >
@@ -29,11 +31,13 @@
 > spento che sembra una regola. E il magazzino **non è mai stato aperto a video**: nessuna merce
 > è ancora entrata, uscita o rientrata da lì.
 >
-> **Un copione solo, in due parti.** La Parte I carica la merce che la Parte II muove: si
-> eseguono in quest'ordine, sullo stesso dato. Se la Parte I non carica, **fermati lì**.
+> **Un copione solo, in tre parti.** La Parte I carica la merce che la Parte II muove: si
+> eseguono in quest'ordine, sullo stesso dato. Se la Parte I non carica, **fermati lì**. La
+> Parte III ha un magazzino suo e si può eseguire da sola.
 >
 > **Stato**: ✏️ unificato il 2026-11-29 dai due copioni del 2026-09-25 (inventario e rettifica)
 > e del 2026-10-14 (bolla e reso), riallineato ai dati di `dbdev`; **da eseguire**.
+> Parti I e II riallineate il 2026-12-11 ai giri 1-4 della revisione (date, giorno chiuso, blocchi).
 > **Ambiente**: sviluppo (`dbdev`). **Utente**: un operatore con Vendite (DDT, resi) e
 > Magazzino in scrittura, e le azioni di processo `registra_magazzino`, `emetti_ddt`,
 > `conferma_reso`, `blocca_merce`. ⚠️ **Non il super admin**, per tutto il copione e soprattutto
@@ -101,6 +105,26 @@ SELECT magazzino.fn_crea_asset(
 ⚠️ Il §0 si fa **una volta**: i casi successivi consumano la giacenza. Dove un caso dice
 «entro la giacenza», guarda prima la Disponibilità.
 
+### Le date: un inventario chiude il suo giorno
+
+Un inventario vale alla **fine** del giorno che porta: si registra solo dal giorno **dopo**. Una volta
+registrato chiude quel giorno e i precedenti, per gli articoli contati in quel magazzino (l'articolo
+intero, su tutti gli scaffali). Gli altri articoli e gli altri magazzini restano liberi. La data
+proposta è oggi, quindi va **cambiata**. Con **G** = il giorno in cui cominci (scrivilo qui: ______):
+
+| Documento | Data |
+| --- | --- |
+| §1, primo carico senza scaffali | **G−4** |
+| §2.1, 5 pezzi in `UX` | **G−4** |
+| §2.2, 12 pezzi in `UY` | **G−3** |
+| §4, rettifica −5 | **G−2** |
+| §3, righe che non passano (non si registrano) | **G−1** |
+| §6, la giacenza per la Parte II | **G−1** |
+| Bolle e resi della Parte II | **oggi** |
+
+⚠️ Se ripeti un conteggio già registrato, la data deve essere **successiva** all'ultima contata, e
+sempre prima di oggi.
+
 ---
 
 ## Parte I · La merce entra: inventario e rettifica
@@ -109,7 +133,7 @@ SELECT magazzino.fn_crea_asset(
 
 | | Cosa fare | Cosa deve succedere | Se non succede |
 | --- | --- | --- | --- |
-| **1.1** | Inventari → «Nuovo»: magazzino **senza ubicazioni**, data oggi, una descrizione → «Apri» | Il dialog si chiude e si apre il **drawer** del documento, in bozza. Il magazzino non è più modificabile | Se il drawer non si apre da solo, il dialog non passa l'id: il documento c'è in lista |
+| **1.1** | Inventari → «Nuovo»: magazzino **senza ubicazioni**, data **G−4**, una descrizione → «Apri» | Sotto la data l'aiuto *«Vale il conteggio alla fine di questo giorno, e si registra dal giorno dopo…»*. Il dialog si chiude e si apre il **drawer** del documento, in bozza. Il magazzino non è più modificabile | Se il drawer non si apre da solo, il dialog non passa l'id: il documento c'è in lista |
 | **1.2** | Guarda la barra del drawer in bozza | **«Conferma»** e **«Annulla»** accesi; **«Registra» c'è ma è spento**, e il tooltip dice *«Il documento non è ancora confermato…»* | Barra vuota = il drawer non legge `detail.capabilities`. «Registra» **assente** invece che spento = è tornato un `v-if` sullo stato |
 | **1.3** | «Nuova riga»: l'articolo **semplice**, quantità contata 10, costo 7 → Salva | La riga è in lista; **nessun** campo ubicazione, lotto o seriale nel form | Se compare l'ubicazione, il form non legge `usa_ubicazioni` del magazzino |
 | **1.4** | «Conferma» → accetta la conferma | Stato **Confermato**; il **piano si apre da solo** con una riga **Carico iniziale**, contata 10 | Piano che non si apre = Q-5 non è agganciato al cambio stato riuscito |
@@ -118,6 +142,7 @@ SELECT magazzino.fn_crea_asset(
 | **1.7** | Guarda il drawer dopo la registrazione | Il drawer **resta aperto**, stato **Registrato**, tutto in sola lettura; la nota di stato *«Registrato: i movimenti sono sul registro…»* compare **una volta sola**; «Registra» spento con *«…già registrato…»* | Due note uguali = la copia sulla testata è tornata |
 | **1.8** | Lista inventari → kebab della riga | «**Movimenti**» c'è, «Elimina» no. «Movimenti» apre il registro col chip *«Movimenti dell'inventario #N»* e **un** movimento | Registro vuoto col chip = il filtro `inventario_id` non arriva, o il floor data lo taglia |
 | **1.9** | Disponibilità → scheda per magazzino | L'articolo sul magazzino a **10** | — |
+| **1.10** | Un altro inventario sullo stesso magazzino con data **oggi**: riga col semplice, contata 10 → «Conferma» | «Registra» **spento**, con *«L'inventario si registra quando il suo giorno è finito.»* Poi «Annulla» il documento | Acceso = si registrerebbe un conteggio a giornata ancora aperta: fermati e segnala |
 
 ---
 
@@ -127,9 +152,9 @@ Sul magazzino **a ubicazioni**, con merce già in `UX`.
 
 | | Cosa fare | Cosa deve succedere | Se non succede |
 | --- | --- | --- | --- |
-| **2.1** | Se `UX` è vuota: un primo inventario che conta 5 in `UX` → Conferma → Registra (come il §1) | Disponibilità a 5 sul magazzino con scaffali | — |
-| **2.2** | Nuovo inventario sul magazzino con scaffali: riga stesso articolo, **12 in `UY`** | Nel form c'è il campo **Ubicazione**: lo decide il magazzino (`usa_ubicazioni`), non l'articolo | Campo assente = il form non legge `usa_ubicazioni` dal dettaglio |
-| **2.3** | «Conferma» | Il piano si apre con **due** righe: `UY` **Carico** 12, e `UX` **Non contata**, in giallo | Se `UX` non c'è, il piano non vede la merce a registro: fermati, è il difetto che D-L2-n doveva togliere |
+| **2.1** | Se `UX` è vuota: un primo inventario, data **G−4**, che conta 5 in `UX` → Conferma → Registra (come il §1) | Disponibilità a 5 sul magazzino con scaffali | — |
+| **2.2** | Nuovo inventario sul magazzino con scaffali, data **G−3**: riga stesso articolo, **12 in `UY`** | Nel form c'è il campo **Ubicazione**: lo decide il magazzino (`usa_ubicazioni`), non l'articolo | Campo assente = il form non legge `usa_ubicazioni` dal dettaglio |
+| **2.3** | «Conferma» | Il piano si apre con **due** righe: `UY` **Carico** 12, e `UX` **Non contata**, in giallo. La colonna «**A sistema a quella data**» dice 5 per `UX`: è la giacenza alla fine di G−3, non quella di adesso | Se `UX` non c'è, il piano non vede la merce a registro: fermati, è il difetto che D-L2-n doveva togliere |
 | **2.4** | Leggi l'aiuto del piano e la conferma di «Registra» | Le non contate **restano come sono**: la conferma dice *«… 1 non contate, che restano come sono.»* | — |
 | **2.5** | «Registra» → Disponibilità | Il totale è **17** (5 in UX + 12 in UY), non 12 | 12 = la non contata è stata azzerata |
 
@@ -137,10 +162,14 @@ Sul magazzino **a ubicazioni**, con merce già in `UX`.
 
 ## 3. Le righe che non passano
 
+Gli inventari di questa sezione sono sul magazzino **senza scaffali**, con data **G−1**: con data
+oggi «Registra» sarebbe spento per il giorno, e non per la riga che si vuole provare. Alla fine
+tienine uno in Confermato e uno in bozza per il §5; gli altri si annullano.
+
 | | Cosa fare | Cosa deve succedere | Se non succede |
 | --- | --- | --- | --- |
 | **3.1** | Nuovo inventario → riga: cerca l'articolo **non gestito** | ⭐ **Non lo trovi**: il picker propone solo gli articoli gestiti a magazzino (R-5) | Se compare, il filtro `gestitiAMagazzino: 'solo'` non arriva al lookup |
-| **3.2** | (Solo se vuoi vedere l'anteprima gialla) spegni «Gestito a magazzino» su un articolo **dopo** averlo messo in una riga in bozza, poi riapri la riga | Nel form un avviso giallo *«…non sarà registrabile»*; il Salva **resta acceso** (Q-3). Confermando, il piano la mostra **Non registrabile** in rosso col motivo nel tooltip, e **«Registra» è spento** con *«Una o più righe non passerebbero…»* | Salva bloccato = una regola più stretta del modello, scritta nel FE |
+| **3.2** | (Solo se vuoi vedere l'anteprima gialla) spegni «Gestito a magazzino» su un articolo **dopo** averlo messo in una riga in bozza, poi riapri la riga. Usa uno degli altri due articoli gestiti, e alla fine **riaccendi** il flag | Nel form un avviso giallo *«…non sarà registrabile»*; il Salva **resta acceso** (Q-3). Confermando, il piano la mostra **Non registrabile** in rosso col motivo nel tooltip, e **«Registra» è spento** con *«Una o più righe non passerebbero…»* | Salva bloccato = una regola più stretta del modello, scritta nel FE |
 | **3.3** | Riga sull'articolo **con lotto**, senza scegliere il lotto → Salva | Il campo **Lotto** compare solo per questo articolo. Il salvataggio passa in bozza con l'avviso giallo; il piano la dà **Non registrabile** | Se il campo lotto non compare, il form non legge `requires_lotto` dalla riga dell'articolo scelto |
 | **3.4** | Due righe con **stesso articolo e stessa posizione** nello stesso inventario | Rifiuto con un messaggio sul duplicato e il campo **Articolo acceso** in rosso (R-2) | Un errore generico senza campo = il `23505` non è tradotto |
 | **3.5** | 🔴 Forza la mano: con una riga non registrabile in Confermato, chiama `POST …/registra/` via API | Rifiuto, e il documento **resta in Confermato**, zero movimenti | Se registra qualcosa, il guard a DB non morde: fermati e segnala |
@@ -151,10 +180,11 @@ Sul magazzino **a ubicazioni**, con merce già in `UX`.
 
 | | Cosa fare | Cosa deve succedere | Se non succede |
 | --- | --- | --- | --- |
-| **4.1** | Rettifiche → «Nuovo» sul magazzino **senza ubicazioni** (quello del §1) | Il dialog **non** chiede la descrizione; si apre il drawer | — |
+| **4.1** | Rettifiche → «Nuovo» sul magazzino **senza ubicazioni** (quello del §1), data **G−2** | Il dialog **non** chiede la descrizione; si apre il drawer | — |
 | **4.2** | Riga: stesso articolo del §1, correzione **−5**, un motivo, costo **vuoto** | Il campo è «Correzione» (non «Quantità contata»), c'è il **motivo**; con 0 il form rifiuta | — |
 | **4.3** | Il drawer della rettifica | ⛔ **Nessun** pulsante «Piano»: il piano è solo dell'inventario | — |
 | **4.4** | Conferma → Registra | 1 movimento; Disponibilità a **5**; il movimento sul registro ha il costo **alla media** (7 €) | — |
+| **4.5** | Un'altra rettifica sullo stesso magazzino, data **G−4** (il giorno contato al §1): semplice, +1 → «Conferma» | «Registra» **spento**, con *«Un articolo è già stato contato da un inventario a questa data o dopo.»* Poi «Annulla» la rettifica | Acceso = il giorno chiuso dall'inventario si riscrive: fermati e segnala |
 
 ---
 
@@ -179,13 +209,15 @@ giacenza che c'è già**.
 
 | | Cosa fare | Cosa deve succedere | Se non succede |
 | --- | --- | --- | --- |
-| **6.1** | Inventario sul magazzino **senza scaffali**: semplice contato **10**; a lotti 5 su `L1` e 5 su `L2`; i due seriali (`SN-COLL-001`, `SN-COLL-002`) → «Conferma» | Il piano mostra il semplice con una differenza di **+5** (non un carico di 10) e i carichi di lotti e seriali | Semplice a +10 = il piano non legge la giacenza a registro |
+| **6.1** | Inventario sul magazzino **senza scaffali**, data **G−1**: semplice contato **10**; a lotti 5 su `L1` e 5 su `L2`; i due seriali (`SN-COLL-001`, `SN-COLL-002`) → «Conferma» | Il piano mostra il semplice «A sistema a quella data» **5**, con una differenza di **+5** (non un carico di 10) e i carichi di lotti e seriali | Semplice a +10 = il piano non legge la giacenza a registro |
 | **6.2** | «Registra» → Disponibilità | Semplice **10**, a lotti **10** (5 + 5), a seriali **2** | Se il carico non riesce, **fermati qui**: la Parte II non ha merce da muovere |
 | **6.3** | Guarda il magazzino con scaffali | Il semplice resta a **17** (5 `UX`, 12 `UY`): basta per il §8 e il §9.7 | — |
 
 ---
 
 ## Parte II · La merce esce con la bolla e rientra col reso
+
+Bolle e resi portano la data di **oggi**: il giorno G−1 l'ha chiuso l'inventario del §6.
 
 ## 7. La bolla semplice esce
 
@@ -200,6 +232,7 @@ giacenza che c'è già**.
 | **7.7** | La bolla del §7.3, emessa | «Magazzino di partenza» **spento** | Modificabile = il campo manca da `CAMPI_FORM_TESTATA_*` |
 | **7.8** | (Facoltativo) bolla con causale **Conto visione** e l'articolo semplice → «Emetti» | Si emette, **nessun** movimento: la merce presso terzi non muove (D-L3-g, buco dichiarato) | Uno scarico = la mappatura delle causali non è quella del seed |
 | **7.9** | Porta la bolla del §7.3 a **Consegnata** | Nessun movimento in più (la vendita scarica all'emissione) | Serve al §11 |
+| **7.10** | Nuova bolla in bozza dal predefinito, 1 pezzo del semplice, data **G−1** → guarda «Emetti» | Spento con *«Un articolo è già stato contato da un inventario alla data della bolla o dopo.»* Elimina la bozza, o riportala a oggi | Acceso = l'uscita entrerebbe in un giorno già contato: fermati e segnala |
 
 ---
 
@@ -230,6 +263,7 @@ giacenza che c'è già**.
 | **9.7** | Bolla dal magazzino **con scaffali**, articolo **semplice** | La voce **non** è più automatica: chiede lo **Scaffale** | «Automatico» = la situazione non legge `usa_ubicazioni` del magazzino |
 | **9.8** | Bolla con il **kit** | Una voce **per componente** gestito (tag «componente del kit»), nessuna per il padre | Voce del padre = la regola del kit (D-L3-f) non arriva |
 | **9.9** | Bolla senza magazzino di partenza, con una riga gestita | La sezione dice *«Scegli prima il magazzino di partenza: lotti, seriali e scaffali dipendono da lui.»* | — |
+| **9.10** | Sulla bolla del §9.7: un prelievo dal solo `UX`, per un pezzo **più** di quelli che `UX` ha, ma meno del totale del magazzino | «Emetti» **spento**, con *«La merce da spedire non è disponibile a magazzino in quantità sufficiente.»*: la merce si guarda **scaffale per scaffale** | Acceso = si preleva da uno scaffale che non ha la merce: fermati e segnala |
 
 ---
 
@@ -264,13 +298,21 @@ portata a Consegnata).
 
 ## 12. I blocchi
 
+Un blocco riserva l'**articolo** nel magazzino, non un lotto o uno scaffale. Ferma le bolle degli
+**altri**: quella verso il suo soggetto passa, e uscendo lo **consuma**. Un blocco con la sola nota
+non ha un soggetto: ferma tutti, finché non si libera. Servono **due** clienti, `A` e `B`, e almeno 3
+pezzi del semplice nel magazzino.
+
 | | Cosa fare | Cosa deve succedere | Se non succede |
 | --- | --- | --- | --- |
 | **12.1** | Disponibilità → per magazzino → kebab della riga del semplice | «**Blocca merce**» c'è (con `blocca_merce` sul profilo) | — |
-| **12.2** | «Blocca merce»: 2 pezzi, «Per chi» un cliente → «Blocca» | Toast *«Merce bloccata»*; la colonna «Blocchi» sale, «Bloccata» +2, il disponibile −2 | — |
+| **12.2** | «Blocca merce»: 2 pezzi, «Per chi» il cliente `A` → «Blocca» | Toast *«Merce bloccata»*; la colonna «Blocchi» sale, «Bloccata» +2, il disponibile −2 | — |
 | **12.3** | Di nuovo, senza soggetto né nota | Il messaggio chiede **per chi**, col campo «**Nota**» acceso in rosso | Testo crudo del vincolo = il CHECK `per_chi` non è tradotto |
-| **12.4** | Una bolla che vorrebbe scaricare anche i pezzi bloccati | «Emetti» spento col motivo della disponibilità | Emessa = il disponibile non tiene conto dei blocchi |
+| **12.4** | Una bolla verso il cliente **`B`** per **tutta** la giacenza del semplice, pezzi bloccati compresi | «Emetti» spento col motivo della disponibilità. Elimina la bozza | Emessa = il disponibile non tiene conto dei blocchi |
 | **12.5** | Popover dei blocchi («Promesse aperte in uscita») | «**Libera**» c'è **solo** sui blocchi manuali. «Libera» → *«Liberare 2 pezzi bloccati?»* → toast *«Blocco liberato»*; il disponibile torna su | — |
+| **12.6** | Blocca di nuovo 2 pezzi per `A`. Bolla verso **`A`** per tutta la giacenza → guarda «Emetti», **senza** premerlo | **Acceso**: i pezzi bloccati sono i suoi | Spento = la bolla non riconosce il suo beneficiario |
+| **12.7** | Riduci la bolla a **1** pezzo → «Emetti» → riapri il popover dei blocchi | Resta un blocco da **1** per `A`: l'uscita ne ha consumato uno. Giacenza −1, disponibile **invariato** | Blocco ancora a 2 = l'uscita non lo consuma, e il disponibile scende due volte |
+| **12.8** | Libera il blocco rimasto. Bloccane 1 con la sola **nota**, poi rifai la bolla verso `A` per tutta la giacenza | «Emetti» **spento**: senza soggetto il blocco ferma anche `A`. Elimina la bozza e libera il blocco | — |
 
 ---
 
@@ -300,6 +342,109 @@ Non è magazzino, ma è il giro C2 dello stesso piano.
 
 ---
 
+## Parte III · Il magazzino si ritira
+
+Il giro 4 della [revisione del magazzino](brief-db-revisione-magazzino.md) (§15.5-§15.7, applicato il
+2026-12-11). Un magazzino o un'ubicazione **usati** non si spengono: si **ritirano** con una data, e
+solo da **vuoti**. Le causali si modificano dal pannello, ma non ne nascono di nuove.
+
+Si può eseguire **da sola**: usa un magazzino suo, e le servono solo l'articolo **semplice** del §0 e
+un magazzino di partenza, senza scaffali, che ne abbia almeno 1 pezzo a giacenza (il predefinito; se
+è vuoto, caricalo con una rettifica di +5, costo 7 €). I passi vanno **in ordine**: ognuno lascia il
+dato che serve al successivo. Servono le stesse azioni di processo delle Parti I e II.
+
+⚠️ Dopo ogni rifiuto il drawer resta aperto con il valore rifiutato nel campo: **rimettilo com'era**
+prima del passo dopo, altrimenti il salvataggio lo rimanda.
+
+## R1. Il magazzino nuovo: codice e azienda
+
+| | Cosa fare | Cosa deve succedere | Se non succede |
+| --- | --- | --- | --- |
+| **R1.1** | Magazzini → «Nuovo magazzino»: codice `rit-coll` in minuscolo, una descrizione, un indirizzo da «Scegli», «Usa le ubicazioni» e «Predefinito» **spenti** → Salva | *«Magazzino creato.»*; in lista il codice è `RIT-COLL`. Nel form di creazione **non** ci sono né «Attivo» né «Ritirato dal» | — |
+| **R1.2** | Riapri `RIT-COLL` | «Codice» **spento**, con *«Il codice non si cambia dopo la creazione.»*; in fondo, accanto ad «Attivo», il campo «**Ritirato dal**», vuoto | Codice modificabile = il salvataggio risponde 400: il backend non accetta più quel campo |
+| **R1.3** | Crea un altro magazzino con lo stesso codice, nella **stessa** azienda | *«Esiste gia' un magazzino con questo codice in questa azienda.»*, col campo **Codice** in rosso | — |
+| **R1.4** | Con l'operatore di **un'altra azienda** (§0) crea `RIT-COLL` | Si crea: il codice è unico **per azienda** (Q23) | Rifiutato = `uq_magazzini_codice` è ancora su tutto il database |
+| **R1.5** | Con lo stesso operatore: kebab del magazzino appena creato → «Disattiva» | *«Magazzino disattivato.»*: mai usato, quindi si **spegne**. Sparisce dalla lista e torna con «Mostra non attivi» | — |
+
+---
+
+## R2. La merce in viaggio ferma il ritiro e il cambio delle ubicazioni
+
+Si torna all'operatore dell'azienda del copione.
+
+| | Cosa fare | Cosa deve succedere | Se non succede |
+| --- | --- | --- | --- |
+| **R2.1** | Bolla di **trasferimento** (come al §8.4) dal magazzino senza scaffali a `RIT-COLL`, 1 pezzo del semplice → «Emetti» | Emessa; l'uscita c'è, l'entrata no | — |
+| **R2.2** | `RIT-COLL` → accendi «Usa le ubicazioni» → Salva | *«Al magazzino RIT-COLL deve ancora arrivare la bolla N del …: adesso l'uso delle ubicazioni non si cambia.»* Rispegni l'interruttore | Salvato = la bolla in viaggio arriverebbe senza scaffale in un magazzino che lo pretende: fermati e segnala |
+| **R2.3** | «Ritirato dal» = oggi → Salva | *«Non si può ritirare il magazzino RIT-COLL: ci sono documenti ancora aperti (1), a partire da: la bolla N del ….»*, col campo «Ritirato dal» in rosso. Svuota la data | Ritirato = il ritiro non vede le bolle in arrivo: fermati e segnala |
+| **R2.4** | **Annulla** la bolla del R2.1, poi rifai il R2.2 | *«Magazzino salvato.»*: nessun movimento ha mai toccato `RIT-COLL`, e niente è più in viaggio | — |
+
+---
+
+## R3. Le ubicazioni: dalla più interna alla più esterna
+
+| | Cosa fare | Cosa deve succedere | Se non succede |
+| --- | --- | --- | --- |
+| **R3.1** | `RIT-COLL` → «Gestisci ubicazioni» → crea `S1`, poi `S1-A` con padre `S1`, poi `S2` | Tre ubicazioni. Chiuso il drawer, la sezione dice «Ubicazioni (3)» | — |
+| **R3.2** | Rettifica su `RIT-COLL`, data oggi: semplice, **+3** in `S1-A`, costo 7 → Conferma → Registra | Disponibilità: 3 in `RIT-COLL` | — |
+| **R3.3** | «Gestisci ubicazioni» → kebab di `S1-A` → «Disattiva» | La conferma avvisa che vale solo per un'ubicazione **mai usata**. Confermando: *«Non si puo' disattivare: e' ancora usato. Per non sceglierlo piu' si ritira con una data di ritiro.»* | — |
+| **R3.4** | Apri `S1-A`, «Ritirata dal» = oggi → Salva | *«Non si può ritirare l'ubicazione S1-A del magazzino RIT-COLL: non è vuoto. Articoli con giacenza: 1, a partire da (codice).»* | — |
+| **R3.5** | Lo stesso su `S1`, che non ha merce sua | *«… contiene ubicazioni ancora in uso (1), a partire da S1-A.»* | Ritirata = resterebbe merce dentro uno scaffale che non esiste più |
+| **R3.6** | Disponibilità → riga del semplice in `RIT-COLL` → «Blocca merce», 1 pezzo, con la sola **nota** | *«Merce bloccata»*. Serve al R4.3 | — |
+| **R3.7** | Rettifica di **−3** da `S1-A` → Registra | Passa anche col blocco aperto: la rettifica corregge un fatto, e un fatto vince sulla promessa. Giacenza **0**, disponibile **−1** | Rifiutata per il blocco = la rettifica non li ignora più |
+| **R3.8** | `S1-A` → «Ritirata dal» = oggi → Salva; poi lo stesso su `S1` | *«Ubicazione salvata.»* tutte e due le volte, col tag «**Ritirata**» accanto ad «Attiva». Il blocco non le ferma: riserva l'articolo nel magazzino, non sullo scaffale. La sezione del magazzino dice «Ubicazioni (1)»: conta quelle in uso | Conteggio fermo a 3 = il numero conta ancora solo le attive |
+| **R3.9** | Riapri `S1-A` | «Ubicazione padre» mostra *«S1 — non attiva»* | Campo vuoto = la voce corrente non arriva alla tendina |
+| **R3.10** | Svuota «Ritirata dal» su `S1-A`, con `S1` ancora ritirata → Salva | *«L'ubicazione S1-A sta dentro S1, che è ritirata: non può tornare in uso da sola.»* | — |
+| **R3.11** | «Nuova ubicazione» → tendina «Ubicazione padre» | Solo `S2`. Chiudi senza salvare | — |
+| **R3.12** | Nuova rettifica su `RIT-COLL`, data oggi → «Nuova riga» col semplice → tendina **Ubicazione** | Solo `S2`. Chiudi la riga senza salvarla, e **lascia la rettifica in bozza**: serve al R4.2 | `S1` o `S1-A` in tendina = il lookup filtra solo su `attivo`, e il DB rifiuterebbe la scelta |
+
+---
+
+## R4. Il ritiro del magazzino
+
+| | Cosa fare | Cosa deve succedere | Se non succede |
+| --- | --- | --- | --- |
+| **R4.1** | Apri il calendario di «Ritirato dal» su `RIT-COLL` | I giorni **dopo oggi** non si scelgono: il ritiro non si programma (Q21) | — |
+| **R4.2** | Data = **ieri** → Salva | *«Non si può ritirare il magazzino RIT-COLL dal …: l'ultimo movimento è del ….»* (oggi) | — |
+| **R4.3** | Data = **oggi** → Salva | *«… ci sono blocchi di merce aperti (1), a partire dall'articolo ….»*: i motivi escono **uno alla volta**, e il blocco viene prima della rettifica in bozza. Libera il blocco dalla Disponibilità | — |
+| **R4.4** | Di nuovo oggi → Salva | *«… ci sono documenti ancora aperti (1), a partire da: la rettifica del ….»* Annulla la rettifica del R3.12 | — |
+| **R4.5** | Apri il magazzino **predefinito**, «Ritirato dal» = oggi → Salva | *«Il magazzino … è quello predefinito dell'azienda: il predefinito non si spegne e non si ritira.»* ⚠️ **Svuota la data** e chiudi | Ritirato = le bolle nuove nascono senza magazzino: togli subito la data e segnala |
+| **R4.6** | `RIT-COLL`, data = oggi → Salva | *«Magazzino salvato.»* In lista resta visibile **senza** «Mostra non attivi», col tag «**Ritirato**» accanto ad «Attivo» | Sparito dalla lista = la lista tratta il ritirato come spento |
+| **R4.7** | Tendine «per il nuovo»: «Nuovo» inventario e rettifica; partenza e arrivo di una bolla; magazzino di rientro di un reso in bozza | `RIT-COLL` **non** è proposto da nessuna | Proposto = manca `includi-obsoleti=false` in quella tendina. Se compare solo finché non ricarichi la pagina, la cache del lookup non si svuota |
+| **R4.8** | Filtro «Magazzino» di Movimenti, Disponibilità, Inventari, Rettifiche | `RIT-COLL` **c'è**: la storia si cerca. In Movimenti, i due delle rettifiche R3.2 e R3.7 | — |
+| **R4.9** | Svuota «Ritirato dal» → Salva → riapri la tendina di una rettifica nuova | È di nuovo in uso, senza tag, ed è di nuovo proposto | — |
+
+**R4.10, facoltativo: l'annullo di un reso dopo il ritiro.** Serve una bolla consegnata col semplice
+(quella del §7.9), e `RIT-COLL` in uso.
+
+1. Un reso di 1 pezzo con rientro in `RIT-COLL`, scaffale `S2` → «Conferma». Non accreditarlo e non
+   ri-spedirlo.
+2. Rettifica di −1 da `S2` → Registra. Poi ritira `RIT-COLL` da oggi: **passa**, perché un reso
+   confermato non è un documento aperto.
+3. «Annulla» sul reso. Oggi il pulsante è **acceso** e il rifiuto arriva al clic: *«Il magazzino
+   RIT-COLL è ritirato dal …: non entra né esce merce.»* Il reso resta **Confermato**.
+
+⚠️ Il punto 3 cambia col giro 5 (Q25 (c), decisa e non sviluppata): il pulsante sarà spento, col
+motivo della merce che non è più in magazzino.
+
+Alla fine lascia `RIT-COLL` ritirato: usato, non si può più spegnere.
+
+---
+
+## R5. Le causali nel pannello
+
+Configurazione → Tabelle → MAGAZZINO → **Causali**. ⚠️ Serve un utente che scrive la configurazione,
+col livello «tutto» sulle causali di magazzino.
+
+| | Cosa fare | Cosa deve succedere | Se non succede |
+| --- | --- | --- | --- |
+| **R5.1** | Guarda la barra; poi, per confronto, apri CONFIG → «Causali Trasporto» | Su Causali **non** c'è «Nuovo»; su Causali Trasporto sì | «Nuovo» presente = `ammette_righe_nuove` non arriva al pannello (il DB rifiuterebbe comunque la riga) |
+| **R5.2** | Guarda le colonne dell'elenco delle causali | Codice, Codice Interno, Descrizione e Stato | Solo Descrizione = il backend gira ancora col codice vecchio (va ricaricato), o il metadata non porta le colonne d'identità |
+| **R5.3** | Apri una causale | Si scrivono solo **Descrizione** e **Ordine**. Codice, Codice Interno e Stato si vedono, **spenti**: dicono quale causale è aperta. Segno e regole non ci sono: sono del programma | Codice o Stato modificabili = il form non legge `scrivibile` dal metadata (il DB rifiuterebbe comunque) |
+| **R5.4** | Cambia la descrizione → Salva; poi rimettila com'era | *«Record salvato»* tutte e due le volte | — |
+
+---
+
 ## 15. 🔴 I punti già noti, da confermare a video
 
 | | Cosa | Dove sta scritto |
@@ -312,6 +457,7 @@ Non è magazzino, ma è il giro C2 dello stesso piano.
 | **Testata** | Fuori da bozza la testata (data, descrizione) **a DB** resta modificabile: è una scelta (Q-2). A video il form è in sola lettura | [piano del Lotto 2](../work-done/2026/piano-be-fe-magazzino-lotto-2-motore.md) §10, Q-2 |
 | **Prontezza** | Il presidio `NESSUNO_MARCATO` non ha UI: suona nel digest settimanale finché nessun articolo è gestito a magazzino | [piano del Lotto 2](../work-done/2026/piano-be-fe-magazzino-lotto-2-motore.md) §6 |
 | **Barra** | Nessun presidio automatico FE della barra: questo collaudo **è** il presidio | [brief 2-bis](../work-done/2026/brief-db-magazzino-lotto-2-bis-be-fe.md), §A BE/FE |
+| **Pannello delle causali** | ✅ Corretto il 2026-12-11, da confermare a video al R5.2 e al R5.3. L'elenco mostrava la sola Descrizione, perché il metadata portava solo le colonne scrivibili: ora porta anche codice, codice interno e stato, segnati come non scrivibili | `config_metadata_repository.py`, `GenericConfigDrawer.vue` |
 
 ---
 
@@ -326,3 +472,5 @@ Le righe fino al 2026-11-25 usano la numerazione del loro file d'origine (vedi l
 | **2026-10-14** | *(bolla-e-reso)* Assorbito il collaudo del brief-db-reso-motivi-conferma-con-valori (archiviato): §5.3 e §5.7 ora attendono i numeri nel tooltip, §9 aggiornato |
 | **2026-11-25** | *(bolla-e-reso)* 🔄 Riallineato prima dell'esecuzione, senza averlo ancora eseguito. Cosa è cambiato: **§0** dati riletti su `dbdev` (un solo magazzino nell'azienda 44, nessun kit utilizzabile, il lotto dell'azienda, le anagrafiche dai verbi, i seriali dal BB `fn_crea_asset` invece dell'`INSERT`); **§2.6** e **§8.5** la consegna del trasferimento chiede `registra_magazzino`; **§5.9** la ri-consegna nasce dal reso confermato «per ri-consegna», col nome a video, e il **§5.10** nuovo (reso ri-spedito non annullabile); **§8.1** il permesso anche sulle bolle senza merce, **§8.6** nuovo (porta 11); **§9** «Bolle senza merce» superato; **testata** il super admin è il binding, non `is_superuser` |
 | **2026-11-29** | 🔀 **Unificati i due copioni** (su richiesta di Tid): `collaudo-in-app-magazzino-inventario-e-rettifica` e `collaudo-in-app-magazzino-bolla-e-reso` diventano questo file. Il primo caricava la merce che il secondo muove, e le due preparazioni costruivano gli stessi dati. **§0** unico, coi dati di `dbdev` riletti (azienda 44 come al 25-11); la Parte I perde il magazzino `TEST` di un'altra azienda (il magazzino a scaffali è quello nuovo dell'azienda 44) e prende il lotto dell'azienda da «Gestisci lotti» e l'avviso sul super admin, che non aveva. **§6** nuovo: l'inventario che carica la giacenza della Parte II. Numerazione: inventario §1…§5 → §1…§5, §6.1 → §14.7, §6.2 assorbito nel §14.4, §7 → §15; bolla §1…§8 → §7…§14, §9 → §15 |
+| **2026-12-11** | ➕ **Parte III** (su richiesta di Tid): il ritiro di magazzini e ubicazioni e le causali nel pannello, dal giro 4 di `brief-db-revisione-magazzino`. Sezioni **R1 … R5**, con una sigla propria per non rinumerare §15 e §16, citati da altri documenti. Passi e messaggi vengono dal codice e dai messaggi di seed: **niente visto a video**. Due voci nuove al §15: il pannello delle causali, e le Parti I e II da riallineare ai giri 1-3 |
+| **2026-12-11** | 🔄 **Parti I e II riallineate** ai giri 1-4 della revisione (su richiesta di Tid). **§0** lo schema delle date; **§1-§4, §6** un giorno per ogni documento; passi nuovi **1.10** (il giorno non è finito), **4.5** e **7.10** (il giorno è chiuso), **9.10** (la merce scaffale per scaffale), **12.6-12.8** (il beneficiario passa e consuma, la sola nota ferma tutti); **§12.4** con un altro cliente. **R5.2-R5.3** dopo la correzione del pannello. Numeri dei passi esistenti invariati. **Niente visto a video** |

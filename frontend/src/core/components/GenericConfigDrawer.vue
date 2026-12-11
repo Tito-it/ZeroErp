@@ -66,22 +66,26 @@ const {
 // `E_PANNELLO_CAMPO_NON_AMMESSO` — fino al 2026-09-25 le scartava in silenzio).
 watch(() => props.rel, () => { columns.value = [] })
 
-// Colonne editabili (esclude id), ciascuna col suo widget, la sua etichetta e
-// se e' OBBLIGATORIA per l'operatore: NOT NULL senza default del DB (un
+// I campi del form (esclude id), ciascuno col suo widget, la sua etichetta e
+// se e' OBBLIGATORIO per l'operatore: NOT NULL senza default del DB (un
 // `attivo NOT NULL DEFAULT true` non lo e'; un boolean mai, ha sempre un valore).
-const editableColumns = computed(() =>
+// ⭐ `scrivibile: false` (lo dice il BE) = la colonna dice QUALE riga e', ma il
+// verbo non la scrive: in modifica si vede spenta, e non viaggia mai nel
+// payload. In creazione non c'e' niente da mostrare.
+const campi = computed(() =>
   columns.value
-    .filter(c => !c.is_pk)
+    .filter(c => !c.is_pk && (c.scrivibile || props.mode === 'edit'))
     .map(c => {
       const widget = widgetPerColonna(c)
       return {
         ...c,
         widget,
         etichetta: labelOrCode(t, te, chiaveEtichettaCampo(c), c.name),
-        obbligatoria: !c.nullable && !c.has_default && widget !== WIDGET.BOOLEAN,
+        obbligatoria: c.scrivibile && !c.nullable && !c.has_default && widget !== WIDGET.BOOLEAN,
       }
     }),
 )
+const campiScrivibili = computed(() => campi.value.filter(c => c.scrivibile))
 
 // Scopo: il valore come lo vuole il form — le date come `Date` (il DatePicker
 //        non legge una stringa ISO), il json come testo, il resto com'e'.
@@ -130,7 +134,7 @@ watch(() => props.visible, async (val) => {
   // / obbligatorio = false) invece di forzare true. Fallback al neutro per tipo
   // se il default non e' un literal riconoscibile lato backend.
   const newForm = {}
-  for (const col of editableColumns.value) {
+  for (const col of campi.value) {
     if (col.default !== null && col.default !== undefined) {
       newForm[col.name] = versoForm(col, col.default)
     } else if (col.widget === WIDGET.BOOLEAN) newForm[col.name] = true
@@ -145,7 +149,7 @@ watch(() => props.visible, async (val) => {
       emit('update:visible', false)
       return
     }
-    for (const col of editableColumns.value) {
+    for (const col of campi.value) {
       if (data[col.name] !== undefined) newForm[col.name] = versoForm(col, data[col.name])
     }
   }
@@ -160,7 +164,7 @@ const payload = computed(() => {
   const dati = {}
   const isCreate = props.mode === 'create'
 
-  for (const col of editableColumns.value) {
+  for (const col of campiScrivibili.value) {
     const val = versoPayload(col, form.value[col.name])
 
     if (isCreate) {
@@ -228,7 +232,7 @@ async function handleSave() {
     @save="handleSave"
   >
     <div class="form-grid">
-      <template v-for="col in editableColumns" :key="col.name">
+      <template v-for="col in campi" :key="col.name">
         <div class="form-field">
           <label>{{ col.etichetta }}{{ col.obbligatoria ? ' *' : '' }}</label>
 
@@ -239,6 +243,7 @@ async function handleSave() {
             v-model="form[col.name]"
             :rel="col.references"
             :value-field="col.references_column"
+            :disabled="!col.scrivibile"
             :invalid="campiErrati.includes(col.name)"
             show-clear
           />
@@ -246,8 +251,8 @@ async function handleSave() {
           <!-- FK verso una tabella che il lookup non serve: valore a mano,
                dichiarato — numero o testo secondo la colonna -->
           <template v-else-if="col.widget === WIDGET.FK_ID">
-            <InputNumber v-if="col.type === 'number'" v-model="form[col.name]" :use-grouping="false" :invalid="campiErrati.includes(col.name)" />
-            <InputText v-else v-model="form[col.name]" :invalid="campiErrati.includes(col.name)" />
+            <InputNumber v-if="col.type === 'number'" v-model="form[col.name]" :use-grouping="false" :disabled="!col.scrivibile" :invalid="campiErrati.includes(col.name)" />
+            <InputText v-else v-model="form[col.name]" :disabled="!col.scrivibile" :invalid="campiErrati.includes(col.name)" />
             <small class="app-text-muted">{{ t('config_panel.hint_fk_id', { tabella: col.references, colonna: col.references_column }) }}</small>
           </template>
 
@@ -255,17 +260,18 @@ async function handleSave() {
             v-else-if="col.widget === WIDGET.DATE"
             v-model="form[col.name]"
             :date-format="DATE_FORMAT"
+            :disabled="!col.scrivibile"
             :invalid="campiErrati.includes(col.name)"
             show-icon
           />
 
-          <InputNumber v-else-if="col.widget === WIDGET.NUMBER" v-model="form[col.name]" :use-grouping="false" :invalid="campiErrati.includes(col.name)" />
+          <InputNumber v-else-if="col.widget === WIDGET.NUMBER" v-model="form[col.name]" :use-grouping="false" :disabled="!col.scrivibile" :invalid="campiErrati.includes(col.name)" />
 
-          <ToggleSwitch v-else-if="col.widget === WIDGET.BOOLEAN" v-model="form[col.name]" :invalid="campiErrati.includes(col.name)" />
+          <ToggleSwitch v-else-if="col.widget === WIDGET.BOOLEAN" v-model="form[col.name]" :disabled="!col.scrivibile" :invalid="campiErrati.includes(col.name)" />
 
-          <Textarea v-else-if="col.widget === WIDGET.JSON" v-model="form[col.name]" rows="4" auto-resize :invalid="campiErrati.includes(col.name)" />
+          <Textarea v-else-if="col.widget === WIDGET.JSON" v-model="form[col.name]" rows="4" auto-resize :disabled="!col.scrivibile" :invalid="campiErrati.includes(col.name)" />
 
-          <InputText v-else v-model="form[col.name]" :invalid="campiErrati.includes(col.name)" />
+          <InputText v-else v-model="form[col.name]" :disabled="!col.scrivibile" :invalid="campiErrati.includes(col.name)" />
         </div>
       </template>
     </div>

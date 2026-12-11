@@ -72,13 +72,17 @@ li conosce. Ogni colonna porta anche `has_default` (c'era gia') (il DB la riempi
 anche quando `default` e' `null` perche' non e' un literal — `now()`,
 `nextval`): il FE marca obbligatoria una colonna solo se NOT NULL **senza**
 default.
-⭐ **Quali colonne lo dice il DB**: `id` piu' quelle di
+⭐ **Quali colonne si scrivono lo dice il DB**: `scrivibile` e' `true` su quelle di
 [`config.fn_pannello_colonne_scrivibili`](/dbzero/config/manual/fn_pannello_colonne_scrivibili),
 la stessa funzione con cui il verbo decide quali campi accettare (sede unica
 dal 2026-09-27). Restano fuori le colonne che il DB scrive per ogni riga
 (audit, `tx_id`, `uid`), le generate e le identity `ALWAYS`.
 Fino ad allora il metadata aveva una sua copia di quell'elenco: se le due
 divergevano, il form offriva un campo che il salvataggio rifiuta.
+Con `scrivibile: false` escono `id` e, se la tabella le ha e il verbo non le
+scrive, `codice`, `codice_interno` e `attivo`: dicono **quale** riga si guarda.
+E' il caso di `magazzino.causali`, dove si scrivono solo descrizione e ordine.
+Il FE le mostra nell'elenco e, spente, nel form di modifica (dal 2026-12-11).
 
 ### 3. `GET /api/v1/core/config/tables/{rel}/`
 
@@ -105,9 +109,9 @@ ricerca. Un client che cicla su piu' tabelle prende 429 se non respira.
 ### 4. `POST /api/v1/core/config/tables/{rel}/`
 
 Crea un record col verbo e risponde con la riga scritta: `id` e i campi del
-form, cioe' le colonne del metadata (dal 2026-09-27; prima «tutto tranne le
+form, cioe' le colonne scrivibili del metadata (dal 2026-09-27; prima «tutto tranne le
 colonne di audit»). Body JSON con le sole colonne **scrivibili** della tabella — quelle del
-metadata tranne `id`. ⛔ Dal 2026-09-25 una chiave che non e' una colonna
+metadata con `scrivibile: true`. ⛔ Dal 2026-09-25 una chiave che non e' una colonna
 scrivibile si **rifiuta** (`E_PANNELLO_CAMPO_NON_AMMESSO`, col campo nel
 contesto) invece di essere scartata in silenzio, e un body vuoto e'
 `E_PANNELLO_DATI_VUOTI`. I valori li converte PostgreSQL sul tipo di ogni
@@ -116,8 +120,8 @@ restano l'autorita', e l'API si limita a tradurne il rifiuto.
 
 ### 5. `GET` e `PATCH` `/api/v1/core/config/tables/{rel}/{id}/`
 
-Dettaglio e aggiornamento parziale di un record. Il `GET` restituisce il
-record; il `PATCH` (col verbo, stesse regole del `POST` sui campi: solo quelli
+Dettaglio e aggiornamento parziale di un record. Il `GET` restituisce tutte le
+colonne del metadata, comprese quelle con `scrivibile: false`; il `PATCH` (col verbo, stesse regole del `POST` sui campi: solo quelli
 mandati si scrivono) risponde `{"updated": true}`, **non** il record
 aggiornato: chi deve mostrare i valori scritti li rilegge col `GET`.
 

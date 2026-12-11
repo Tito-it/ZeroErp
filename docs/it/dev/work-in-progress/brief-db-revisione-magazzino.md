@@ -2,10 +2,10 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-11
 
-**Riparte: il team BE/FE**, con la richiesta del §15.6. Prima di tutto le otto voci in `it.json` e `en.json`: senza, il
-cancello `check-i18n-keys` è **rosso**, e lo è già dalla rigenerazione della doc del 2026-12-11.
-**In parallelo Tid**, con il via e il range per due lavori DB: il giro della **Q25** (§15.5), decisa il 2026-12-11 e **non
-sviluppata**, e il giro 5.
+**Riparte: Tid**, con due cose indipendenti: il via e il range al **giro 5** (§9), che comprende la Q25 (c) (§15.5), e la
+prova a video del ritiro e del pannello (§15.7), col copione della
+[Parte III del collaudo](collaudo-in-app-magazzino.md). Poi la sessione DB, col giro 5 e con la colonna `obsoleto_dal` delle
+liste 80 e 81 (§15.7). Il team BE/FE ha chiuso la richiesta del giro 4 (§15.7) e aspetta il giro 5.
 Il **giro 4** (le anagrafiche) è chiuso lato DB: i ventuno changeSet `20261210-34 … -54` e i CSV sono applicati su dbdev e
 sullo scratch dal 2026-12-11, la verifica è fatta, la doc è rigenerata, i test sono verdi (§15.5).
 Il team BE/FE ha chiuso la richiesta del giro 3 (§14.5); resta facoltativa l'etichetta «A sistema».
@@ -58,8 +58,8 @@ riapre due, Q3 e Q9 (§12). Il giro 0 (la documentazione) è fatto, la doc rigen
 | 7 | sessione DB | La guida del magazzino (decisione di Tid, 2026-12-05) | §5.1 | 5, 6 |
 | 8 | team BE/FE | Le ricadute dei giri di codice | §10 | 5 |
 
-**Decisioni aperte di Tid:** nessuna; mancano il via al giro della Q25 e quello al giro 5.
-**Da committare:** la decisione Q25 in questo brief e in `.codex/PROJECT_CONTEXT.md`. Il giro 4 è committato il 2026-12-11.
+**Decisioni aperte di Tid:** nessuna; manca il via al giro 5, che comprende la Q25 (c).
+**Da committare:** il riallineamento di questa testata e della Q25, e la correzione del pannello delle causali (§15.7), verificata con `/verifica` (2026-12-11). Il giro 4 è committato, DB e BE/FE.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-05. **A chi:** Tid e team DB.
 > **Origine:** richiesta di Tid, 2026-12-05: una revisione dello schema `magazzino` sullo stile di
@@ -130,10 +130,11 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettagli
   * [x] Giro 4: il via e il range `20261210-34 … -54` (Tid, 2026-12-10)
   * [x] Giro 4: changeSet, CSV, pgTAP, pagine, guide, la concorrenza con due sessioni (2026-12-10, §15.5)
   * [x] Giro 4: `/verifica-db` in una sessione nuova (2026-12-11, §15.5)
-  * [x] Giro 4: Q25 (a), il pulsante «Annulla» di un reso su un magazzino ritirato (Tid, 2026-12-11)
-  * [ ] Giro della Q25: il via e il range (Tid), poi changeSet, pgTAP e pagine
+  * [x] Giro 4: Q25 (c), la check unica dell'annullo del reso, dentro il giro 5 (Tid, 2026-12-11)
   * [x] Giro 4: apply su dbdev e scratch, doc rigenerata, test verdi (Tid, 2026-12-11)
   * [x] Giro 4: le modifiche del team BE/FE (2026-12-11, §15.7)
+  * [ ] Giro 4: la prova a video (Tid), poi la colonna `obsoleto_dal` nelle liste 80 e 81 (sessione DB)
+  * [ ] Giro 5, con la Q25 (c): il via e il range (Tid), poi changeSet, pgTAP e pagine
 * **Fase 5 — Il giro dei metadati** (§7)
 * **Fase 6 — La guida del magazzino** (§5.1)
 * **Fase 7 — Le ricadute BE/FE** (§10)
@@ -1249,7 +1250,9 @@ non è un motivo a sé: lo copre la merce non più in magazzino, che va detta pe
 Il permesso e lo stato restano dove sono. Ricadute: una o più `reason_key` nuove per il FE, e il passo 11.10 di
 `collaudo-in-app-magazzino`, che oggi si aspetta il rifiuto al clic.
 
-**Decisa da Tid il 2026-12-11: (a), come raccomandato.** Non è sviluppata: aspetta il via e il range.
+⚠️ **Superata dalla (c).** Il ramo DB aveva registrato «Q25 (a), in un giro suo» (commit `bab8f425c`, 10:21); la (c) è
+successiva (`326aa92e9`, 11:20) e il merge ha tenuto tutte e due le righe. Vale la (c), non sviluppata: aspetta il via al
+giro 5. Gli appunti qui sotto restano utili: portano alla stessa check.
 
 Da sapere prima di cominciare (lettura dei changeSet del 2026-12-11, niente è scritto né provato):
 
@@ -1347,6 +1350,13 @@ Se la colonna nasce ordinabile, nello stesso giro il BE aggiunge `obsoleto_dal` 
 `UBICAZIONI_SORT_COLUMNS`: prima non può, `test_liste_configurabili_seed` rifiuta una chiave senza colonna, e dopo
 rifiuta la colonna senza chiave. Fino ad allora il ritirato si riconosce dal tag accanto ad «Attivo». La colonna
 dell'azienda c'era già ed è visibile di partenza.
+
+**Trovato scrivendo il copione a video, e corretto** (2026-12-11): nel pannello l'elenco delle causali mostrava la sola
+Descrizione. `ConfigTablePanel` decide le colonne Codice, Codice Interno e Stato dal metadata, che portava le sole colonne
+scrivibili. Ora `ConfigMetadataRepository.get_table_columns` porta anche le colonne d'identità, ognuna con `scrivibile`, e
+`GenericConfigDrawer` le mostra spente e non le manda. Verdi i vitest dei due componenti e i test del pannello sul DB vero.
+Resta la conferma a video: R5.2 e R5.3 del [copione](collaudo-in-app-magazzino.md), le cui Parti I e II sono ora
+riallineate ai giri 1-4.
 
 **Prove:** i test di `apps.magazzino` (anche sul DB vero) e quelli di `core` toccati, i vitest di `src/magazzino`, i
 cancelli `guard:*`, `check_i18n_keys`, `genera_error_policies --check` e la baseline mypy sono verdi. Non fatte: la

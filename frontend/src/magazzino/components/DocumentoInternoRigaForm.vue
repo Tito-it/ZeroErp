@@ -362,7 +362,7 @@ defineExpose({ modificato, chiudiConConferma })
           {{ t('magazzino.documenti_interni.riga.lookup_non_letto') }}
         </small>
         <!-- Nessun lotto attivo per l'articolo: si dice, e si dice dove si
-             crea (il pannello config, tabella `magazzino.lotti`). -->
+             crea («Gestisci lotti» nel drawer dell'articolo). -->
         <small v-else-if="lotti.caricati.value && !lotti.dati.value.length" class="app-text-muted">
           {{ t('magazzino.documenti_interni.riga.nessun_lotto') }}
         </small>
