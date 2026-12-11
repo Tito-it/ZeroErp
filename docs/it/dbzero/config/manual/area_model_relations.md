@@ -43,14 +43,28 @@ da qualunque scheda lo si apra.
 
 Un figlio può avere più padri, e un padre più figli.
 
-Finché ha relazioni, un oggetto **non esce dal catalogo, non diventa riservato e non cambia area**: si
+---
+
+### Che cosa c'è
+
+I tre sotto-oggetti di Anagrafiche, `indirizzo`, `contatto` e `conto_bancario`, ognuno sotto `soggetto`,
+`cliente`, `fornitore` e `vettore`. Il padre è l'oggetto a cui il figlio **appartiene** (il soggetto o un
+suo ruolo), non ogni scheda da cui lo si apre. Il PSP è un ruolo, ma sta nell'area Pagamenti e quindi non è
+fra i padri. Un ruolo nuovo che entra a catalogo in Anagrafiche porta con sé le sue tre righe.
+
+---
+
+### Finché ha relazioni
+
+Un oggetto con relazioni **non esce dal catalogo, non diventa riservato e non cambia area**: si
 ferma sulla FK. Prima si tolgono le relazioni, poi si ripensa il raggruppamento.
 
 ---
 
 ### Dove si cambia
 
-Solo dal seed: per l'applicazione la tabella è in sola lettura. La chiave è quella naturale, padre e
+Solo dal seed, `db/changelog/migrations_v2/80_data/sql/config/area_model_relations.csv`: per
+l'applicazione la tabella è in sola lettura. La chiave è quella naturale, padre e
 figlio; l'`id` è tecnico e nel seed non compare. Il mirror non cancella: una relazione tolta dal CSV esce
 con un `DELETE` a parte. Vale anche per un oggetto che passa da figlio a padre: la riga vecchia va tolta
 prima, altrimenti il guard ferma il caricamento.

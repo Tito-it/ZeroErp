@@ -33,6 +33,7 @@
 > * [script.fn_stato_proposto_id](/dbzero/script/funzioni/fn_stato_proposto_id) — lo stato proposto quando chi scrive non lo dice (R8)
 > * [maintenance.proc_bump_indirizzi_dettaglio](/dbzero/maintenance/funzioni/proc_bump_indirizzi_dettaglio) — rinormalizza i civici di una via, senza spostarli
 > * [dbops.fn_admin_merge_stradario](/dbzero/dbops/funzioni/fn_admin_merge_stradario) — fonde due vie e sposta i civici sulla via che resta (R4)
+> * [anagrafiche.fn_approva_iscrizione](/dbzero/anagrafiche/funzioni/fn_approva_iscrizione) — approva una domanda d'iscrizione: il solo verbo che chiede da sé il livello sull'indirizzo
 >
 > **Vedi anche** — guide correlate:
 >
@@ -247,7 +248,9 @@ sull'oggetto **indirizzo** (`anagrafiche.indirizzo`, uno solo per gli indirizzi 
 ruolo): con `LETTURA` l'elenco si vede e le scritture sono spente, con `BLOCCATO` il drawer dice
 che l'accesso è bloccato. Il livello è quello dell'indirizzo, non della scheda da cui lo si apre
 ([Permessi §4.3](/guide/architettura-permessi-e-autorizzazioni)). Lo applicano il backend e i
-pulsanti: gli indirizzi non hanno un verbo che lo controlli nel database.
+pulsanti: i verbi che scrivono gli indirizzi non lo controllano. Lo chiede da sé, nel database, solo
+l'approvazione di una domanda d'iscrizione ([anagrafiche.fn_approva_iscrizione](/dbzero/anagrafiche/funzioni/fn_approva_iscrizione)),
+che fa nascere gli indirizzi col cliente.
 
 Dove il drawer serve a **scegliere** un indirizzo (il magazzino, gli indirizzi di un documento),
 «Usa» resta acceso anche in `LETTURA`: la scelta scrive sul documento, non sull'indirizzo. Con

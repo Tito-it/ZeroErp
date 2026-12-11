@@ -16,7 +16,7 @@
 --   (config.area_model_relations).
 -- Riferimento: brief-db-be-fe-permessi-sotto-oggetti §5.3 e §5.5 (D-SO-1 b, D-SO-2 B,
 --   D-SO-10 a, D-SO-11); changeSet 00_schema/config/20261211-01 e -02,
---   20_code/config/20261211-03.
+--   20_code/config/20261211-03, 80_data/changelog/20261211-08.
 --
 -- Semantica attesa (il contratto, non l'implementazione):
 --   - padre e figlio sono a catalogo, non riservati e della stessa area, all'INSERT, in
@@ -27,9 +27,10 @@
 --     al livello della sua area.
 --
 -- ⚠️ Nessun caso «due emittenti»: il catalogo e' globale, senza RLS.
--- Tutti gli oggetti sono COSTRUITI (app_label 'pgtap_rel'): il test non conta le righe del seed.
+-- Gli oggetti dei casi 1-21 sono COSTRUITI (app_label 'pgtap_rel'). Il caso 22 e' il contratto del
+--   seed: nomina le relazioni che il software vuole, e non ne conta altre.
 --
--- Elenco test (plan 21):
+-- Elenco test (plan 22):
 --   a catalogo, non riservati, stessa area
 --    1) una relazione fra due oggetti della stessa area: passa
 --    2) lo stesso figlio sotto un secondo padre: passa
@@ -56,6 +57,8 @@
 --   20) un oggetto con relazioni cambia area: 23503
 --   il padre raggruppa, non limita
 --   21) il padre BLOCCATO e il figlio senza override: il figlio resta al livello dell'area
+--   il seed
+--   22) indirizzo, contatto e conto bancario sotto soggetto, cliente, fornitore e vettore
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -69,7 +72,7 @@ END $ctx$;
 -- ⚠️ Vincoli DIFFERITI: senza questa riga il test smetterebbe di verificarli.
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(21);
+SELECT plan(22);
 
 -- Due aree attive, e gli oggetti di fixture: sei in area_1, uno in area_2, uno riservato.
 CREATE TEMP TABLE _a ON COMMIT DROP AS
@@ -231,6 +234,22 @@ SELECT is(
      FROM _e e),
   'BLOCCATO|TUTTO',
   '21) ⭐ i padri BLOCCATI e il figlio senza override: il figlio resta al livello dell''area');
+
+-- ============================================================
+-- 22 Il seed
+-- ============================================================
+SELECT is(
+  (SELECT string_agg(x.figlio || ': ' || x.padri, ' | ' ORDER BY x.figlio)
+     FROM (SELECT r.figlio_model_name AS figlio,
+                  string_agg(r.padre_app_label || '.' || r.padre_model_name, ',' ORDER BY r.padre_model_name) AS padri
+             FROM config.area_model_relations r
+            WHERE r.figlio_app_label = 'anagrafiche'
+              AND r.figlio_model_name IN ('indirizzo', 'contatto', 'conto_bancario')
+            GROUP BY r.figlio_model_name) x),
+  'contatto: anagrafiche.cliente,anagrafiche.fornitore,anagrafiche.soggetto,anagrafiche.vettore | '
+  'conto_bancario: anagrafiche.cliente,anagrafiche.fornitore,anagrafiche.soggetto,anagrafiche.vettore | '
+  'indirizzo: anagrafiche.cliente,anagrafiche.fornitore,anagrafiche.soggetto,anagrafiche.vettore',
+  '22) i tre sotto-oggetti di Anagrafiche, ognuno sotto il soggetto e i suoi ruoli');
 
 SELECT * FROM finish();
 ROLLBACK;

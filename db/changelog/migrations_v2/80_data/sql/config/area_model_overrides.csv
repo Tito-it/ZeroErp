@@ -1,8 +1,10 @@
 app_label,model_name,area_id,riservato
 anagrafiche,cliente,1,f
+anagrafiche,contatto,1,f
 anagrafiche,conto_bancario,1,f
 anagrafiche,fornitore,1,f
 anagrafiche,identita_digitali,1,t
+anagrafiche,indirizzo,1,f
 anagrafiche,soggetto,1,f
 anagrafiche,vettore,1,f
 catalogo,articolo,4,f

@@ -1,6 +1,6 @@
 # Guida — Architettura Multi-Face Auth
 
-> **Ultimo aggiornamento**: 10 dicembre 2026
+> **Ultimo aggiornamento**: 11 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, frontend e analisti funzionali
 >
@@ -632,7 +632,7 @@ database rifiuterebbe.
    * **la veste su quel soggetto e quell'azienda è revocata**: la domanda si chiude (`RIFIUTATA`,
      `VESTE_REVOCATA`). La revoca tiene, come per l'invito.
 4. **L'operatore** dell'azienda, col livello `TUTTO` sul cliente (e, per approvare, anche sul contatto e
-   sull'indirizzo, che nascono col cliente: lo chiede il backend), approva
+   sull'indirizzo, che nascono col cliente: lo chiede il verbo stesso), approva
    (`anagrafiche.fn_approva_iscrizione`) o rifiuta col motivo (`anagrafiche.fn_rifiuta_iscrizione`) solo
    una domanda in `RICHIESTA` della sua azienda (`E_ISCRIZIONE_ALTRA_AZIENDA`, `E_ISCRIZIONE_NON_IN_RICHIESTA`).
    Il motivo che scrive resta

@@ -1,0 +1,13 @@
+padre_app_label,padre_model_name,figlio_app_label,figlio_model_name,area_id
+anagrafiche,cliente,anagrafiche,contatto,1
+anagrafiche,fornitore,anagrafiche,contatto,1
+anagrafiche,soggetto,anagrafiche,contatto,1
+anagrafiche,vettore,anagrafiche,contatto,1
+anagrafiche,cliente,anagrafiche,conto_bancario,1
+anagrafiche,fornitore,anagrafiche,conto_bancario,1
+anagrafiche,soggetto,anagrafiche,conto_bancario,1
+anagrafiche,vettore,anagrafiche,conto_bancario,1
+anagrafiche,cliente,anagrafiche,indirizzo,1
+anagrafiche,fornitore,anagrafiche,indirizzo,1
+anagrafiche,soggetto,anagrafiche,indirizzo,1
+anagrafiche,vettore,anagrafiche,indirizzo,1
