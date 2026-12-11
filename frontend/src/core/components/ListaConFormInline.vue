@@ -60,6 +60,11 @@ const props = defineProps({
   emittenteFiscaleId: { type: Number, default: null },
   // Le voci si scrivono: governa «Nuovo» e il clic che apre la modifica.
   isModificabile: { type: Boolean, default: true },
+  // (riga) => boolean: QUESTA voce si scrive? Su una lista che si modifica puo'
+  // esserci una voce ferma (la nota che scrive il programma): il clic non la
+  // apre. ⚠️ Il perche' lo mostra il chiamante, in una cella, e le sue
+  // `rowActions` la trattano allo stesso modo.
+  rigaModificabile: { type: Function, default: () => true },
   newTooltipKey: { type: String, required: true },
   newLabelKey: { type: String, required: true },
   editLabelKey: { type: String, required: true },
@@ -84,6 +89,13 @@ const {
   puoModificare: () => props.isModificabile,
   confermaCambio: (procedi) => fotografia.chiudiConConferma(procedi),
 })
+// Le voci che il clic apre: nessuna in sola lettura, altrimenti quelle non
+// ferme. Una voce ferma non deve nemmeno sembrare cliccabile.
+const righeCliccabili = computed(() => (props.isModificabile ? props.rigaModificabile : false))
+// Scopo: il clic su una voce: apre il form, se quella voce si scrive.
+function onRowClick(riga) {
+  if (props.rigaModificabile(riga)) apriRiga(riga)
+}
 watch(formAperto, (aperto) => emit('form-aperto', aperto))
 // ⚠️ Smontata a form aperto il watch non scatta piu': il drawer resterebbe
 //    col suo footer nascosto alla riapertura.
@@ -167,10 +179,10 @@ defineExpose({
       :dirty="dirty"
       :perimetro-bloccato="perimetroBloccato"
       :riga-attiva="rigaInModifica?.[dataKey] ?? null"
-      :righe-cliccabili="isModificabile"
+      :righe-cliccabili="righeCliccabili"
       @page="onPage"
       @sort="onSort"
-      @row-click="apriRiga"
+      @row-click="onRowClick"
       @config-loaded="onConfigLoaded"
     >
       <template #filtri-sempre>

@@ -2,8 +2,8 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-11
 
-**Riparte: Tid**, con la prova a video e il commit della richiesta del §15.6 (fatta dal team BE/FE il 2026-12-11, §15.7),
-la risposta a **Q25** (§15.5) e il via, col range, al giro 5.
+**Riparte: Tid**, con la prova a video della richiesta del §15.6 (fatta dal team BE/FE il 2026-12-11, §15.7)
+e il via, col range, al giro 5. **Q25 (c)** è decisa il 2026-12-11 (§15.5) ed entra nel giro 5.
 **Poi la sessione DB**, con la richiesta del §15.7: la colonna del ritiro nelle liste 80 e 81, che dal FE non si può
 aggiungere.
 Il **giro 4** (le anagrafiche) è chiuso lato DB: i ventuno changeSet `20261210-34 … -54` e i CSV sono applicati su dbdev e
@@ -50,15 +50,16 @@ riapre due, Q3 e Q9 (§12). Il giro 0 (la documentazione) è fatto, la doc rigen
 | 4-vicies-semel | ✅ sessione DB | `/verifica-db` sul giro 4 (2026-12-11) | §15.5 | 4-vicies |
 | 4-vicies-bis | ✅ Tid | Giro 4: apply su dbdev e scratch, doc rigenerata, test verdi (2026-12-11) | §15.5 | 4-vicies-semel |
 | 4-vicies-ter | ✅ team BE/FE | Giro 4: la richiesta (2026-12-11) | §15.6, §15.7 | 4-vicies-bis |
-| 4-vicies-quater | **Tid** ⏭️ | La prova a video del ritiro e del pannello, e il commit | §15.7 | 4-vicies-ter |
+| 4-vicies-quater | **Tid** ⏭️ | La prova a video del ritiro e del pannello (il commit è fatto, `bc43887d6`) | §15.7 | 4-vicies-ter |
 | 4-vicies-quinquies | sessione DB ⏭️ | Le liste 80 e 81: la colonna `obsoleto_dal` | §15.7 | 4-vicies-quater |
-| 5 | **Tid** ⏭️, poi sessione DB | Q25; il giro 5: il via e il range da Tid | §15.5, §9 | 4-vicies-bis |
+| 4-vicies-sexies | ✅ Tid | Q25 (c) (2026-12-11) | §15.5 | 4-vicies-bis |
+| 5 | **Tid** ⏭️, poi sessione DB | Il giro 5, con `script.fn_check_reso_annullabile` (Q25): il via e il range da Tid | §9, §15.5 | 4-vicies-bis |
 | 6 | sessione DB | Il giro dei metadati (COMMENT) | §7, §9 | 5 |
 | 7 | sessione DB | La guida del magazzino (decisione di Tid, 2026-12-05) | §5.1 | 5, 6 |
 | 8 | team BE/FE | Le ricadute dei giri di codice | §10 | 5 |
 
-**Decisioni aperte di Tid:** Q25 (§15.5); manca il via al giro 5.
-**Da committare:** la metà BE/FE del giro 4 (§15.7). Il lato DB è committato il 2026-12-11.
+**Decisioni aperte di Tid:** nessuna; manca il via al giro 5.
+**Da committare:** niente. Il giro 4 è committato, DB e BE/FE, il 2026-12-11.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-05. **A chi:** Tid e team DB.
 > **Origine:** richiesta di Tid, 2026-12-05: una revisione dello schema `magazzino` sullo stile di
@@ -129,9 +130,9 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettagli
   * [x] Giro 4: il via e il range `20261210-34 … -54` (Tid, 2026-12-10)
   * [x] Giro 4: changeSet, CSV, pgTAP, pagine, guide, la concorrenza con due sessioni (2026-12-10, §15.5)
   * [x] Giro 4: `/verifica-db` in una sessione nuova (2026-12-11, §15.5)
-  * [ ] Giro 4: Q25, il pulsante «Annulla» di un reso su un magazzino ritirato (Tid)
+  * [x] Giro 4: Q25 (c), il pulsante «Annulla» di un reso che il DB rifiuta di annullare; si fa nel giro 5 (Tid, 2026-12-11)
   * [x] Giro 4: apply su dbdev e scratch, doc rigenerata, test verdi (Tid, 2026-12-11)
-  * [ ] Giro 4: le modifiche del team BE/FE (§15.6)
+  * [x] Giro 4: le modifiche del team BE/FE (2026-12-11, §15.7)
 * **Fase 5 — Il giro dei metadati** (§7)
 * **Fase 6 — La guida del magazzino** (§5.1)
 * **Fase 7 — Le ricadute BE/FE** (§10)
@@ -330,7 +331,7 @@ caso costruito prima di scriverne la correzione. Quelle che sono domande di mode
 | S-A7 | `uq_mag_assets_seriale` è unico su tutto il database; il lotto è unico per (emittente, articolo, codice) | L'argomento che la pagina dà per il lotto (ognuno numera per sé) vale per le matricole; e il rifiuto rivela che una matricola esiste in un'altra azienda | → **Q6** |
 | S-A8 ⚠️ corretta in §15.2 | `trgfn_magazzini_guard_usa_ubicazioni` guarda solo `movimenti`; la check della riga legge `usa_ubicazioni` senza lucchetto | Righe di documenti in bozza e attese con ubicazione sopravvivono al cambio e diventano non registrabili; una scrittura concorrente può registrare con la grana vecchia (ragionata sui corpi, non provata) | **Codice**: il guard guarda anche righe in bozza e attese aperte; la check prende `FOR SHARE` sul magazzino |
 | S-A9 | Un magazzino spento può restare `predefinito` | Il default della bolla lo ignora in silenzio, e l'indice unico impedisce di nominarne un altro | **Codice**: `CHECK (NOT predefinito OR attivo)` |
-| S-A10 | `note_*_riga`: nessun controllo che la riga appartenga alla testata | Una nota di riga può stare sotto la testata di un altro documento | **Codice**, quando nasce il verbo delle note (oggi nessuno scrive). Il building block lo costruisce [brief-db-righe-documento-posizione-descrizione-note](brief-db-righe-documento-posizione-descrizione-note.md) nel suo giro 2 (D-RD-20, Tid 2026-12-07); il magazzino lo aggancia |
+| S-A10 | `note_*_riga`: nessun controllo che la riga appartenga alla testata | Una nota di riga può stare sotto la testata di un altro documento | **Codice**, quando nasce il verbo delle note (oggi nessuno scrive). Il building block lo costruisce [brief-db-righe-documento-posizione-descrizione-note](../work-done/2026/brief-db-righe-documento-posizione-descrizione-note.md) nel suo giro 2 (D-RD-20, Tid 2026-12-07); il magazzino lo aggancia |
 | S-A11 | `causali.is_installazione_asset` non ha lettori, né nel DB né nel BE | Il suo COMMENT: «il consumatore nasce col Lotto 2; se allora non lo trova, esce» | → **Q7** |
 | S-A12 | Il messaggio di `E_EMITTENTE_NON_RISOLTO` dice «oppure indicalo nella richiesta»; i verbi di nascita non hanno il parametro | Il messaggio promette una strada che non c'è | **Doc**: il messaggio, per i verbi di magazzino; oppure il parametro (decide Tid, insieme a §10) |
 
@@ -433,7 +434,7 @@ S-C2, S-C3, S-C7, S-C8, S-C9, P1. Solo documentazione: S-B11, S-C5, S-C6, S-C10,
 | 1+2 | **Il registro e il blocco** (fusi da Q12, 2026-12-06): S-B3, S-B5, S-B6, S-B7, S-B9, S-B10, Q2, Q3/Q10, Q14, G1-a … G1-f | Difetti della porta, da cui passa ogni operazione; la firma della check cambia una volta sola |
 | 3 | **L'inventario**: Q4 | Indipendente; la regola più grave dei documenti interni |
 | 4 | **Le anagrafiche**: Q1, Q5, Q6, Q7, S-A3, S-A4, S-A5, S-A6, S-A8, S-A9 | Q1 è il tema più largo; S-A5 dopo il giro 2 dell'immutabilità |
-| 5 | **I documenti interni**: S-C2, S-C3, S-C7, S-C8, S-C9, P1, Q8 (a) | Lucchetti e simmetria delle famiglie |
+| 5 | **I documenti interni**: S-C2, S-C3, S-C7, S-C8, S-C9, P1, Q8 (a), Q25 (c) | Lucchetti e simmetria delle famiglie |
 | 6 | **I metadati** (§7) | Si riscrivono una volta sola, dopo i giri di codice |
 | 7 | **La guida del magazzino** (§5.1) | Descrive il modello corretto |
 
@@ -1221,11 +1222,34 @@ unici rossi sono i casi 6 e 9 di `test-lotto-dell-azienda-v1`, che chiedono la R
 l'apply (Tid, 2026-12-11). Contate sul catalogo: 18 tabelle con `obsoleto_dal` in 7 schemi, 38 guard generici, le 16
 causali tutte iscritte nel registro del primo impianto.
 
+**Decisa da Tid il 2026-12-11: Q25 (c)**, la check unica dell'annullo del reso, dentro il giro 5.
+
 **Q25 — Il pulsante «Annulla» di un reso confermato, quando il suo magazzino è ritirato?** Oggi resta acceso
 (`script.fn_available_actions_reso` guarda solo gli accrediti) e il rifiuto arriva dalla primitiva,
 `E_MAG_MAGAZZINO_RITIRATO`. `linee-guida-sql` §12 chiede che pulsante e guard leggano la stessa check. (a) Il pulsante si
 spegne col suo motivo: un changeSet e una `reason_key` nuovi. (b) Resta così, e il messaggio dice il rimedio.
-**Raccomandazione: (a)**, in un giro suo: non ferma l'apply.
+~~Raccomandazione: (a), in un giro suo: non ferma l'apply.~~
+
+⚠️ **Riletta il 2026-12-11, prima della risposta di Tid: la domanda è più larga, e la (a) direbbe il rimedio sbagliato.**
+
+* **Il ritiro non è il motivo vero.** Un magazzino ritirato ha saldo zero in ogni posizione, e lo storno del reso è
+  un'uscita che non può andare sotto zero (`STORNO_NEG`, `consente_stock_negativo` falso). Tolta la data, come dice il
+  messaggio, l'annullo è rifiutato lo stesso, con `E_MAG_GIACENZA_INSUFFICIENTE`: la merce di quel reso è già uscita.
+* **Succede uguale su un magazzino in uso**, quando la merce rientrata è ripartita: pulsante acceso, rifiuto al clic.
+* **Altri due rifiuti non arrivano al pulsante**: il reso già ri-spedito (`E_RESO_ANNULLO_CON_RICONSEGNE`) e
+  l'inventario registrato in giornata (`E_MAG_REGISTRO_CHIUSO`). Oggi il pulsante legge solo gli accrediti, con una
+  copia dell'`EXISTS` del verbo.
+* Al reso manca la check che hanno preventivo, offerta, ordine, commessa e lotto: `script.fn_check_<documento>_annullabile`.
+
+**(c)** Nasce `script.fn_check_reso_annullabile`, letta dal verbo `vendite.fn_annulla_reso` e dal pulsante: ri-spedito,
+accreditato, merce non più in magazzino, registro chiuso. La merce si guarda sui **movimenti** del reso, sommati per
+posizione, e non sul magazzino di testata: un reso senza carichi si annulla anche se il magazzino è ritirato. Il ritiro
+non è un motivo a sé: lo copre la merce non più in magazzino, che va detta per prima. La primitiva resta l'ultima difesa.
+Il permesso e lo stato restano dove sono. Ricadute: una o più `reason_key` nuove per il FE, e il passo 11.10 di
+`collaudo-in-app-magazzino`, che oggi si aspetta il rifiuto al clic.
+
+**Raccomandazione: (c)**, dentro il giro 5 (i documenti interni, lucchetti e simmetria delle famiglie). Non revoca nessuna
+decisione: lo storno resta rifiutato come da Q20 (a). Letto dalla doc auto-generata, non ancora provato.
 
 ### 15.6 Richiesta al team BE/FE — ✅ fatta il 2026-12-11 (§15.7)
 

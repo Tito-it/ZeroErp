@@ -369,7 +369,7 @@ e quelle della testa di un kit (`anchor_tipo = KIT`, `target_kit_key` = la
 generazione**, copiandole dalle attività fatturate. ⛔ A mano non si creano, non
 si cambiano e non si tolgono, in nessuno stato
 (`E_FATTURA_NOTA_RIGA_SOLO_DALLA_GENERAZIONE`, classe `TECNICO`, 500): il frontend sulla fattura non
-offre la scelta della riga.
+offre la scelta della riga e mostra queste note in sola lettura.
 
 Le note di **testata** si scrivono a mano. A fattura congelata una nota da
 stampare (`in_stampa = true`) non si aggiunge, non si cambia e non si toglie

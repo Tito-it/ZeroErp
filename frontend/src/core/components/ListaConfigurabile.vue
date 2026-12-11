@@ -206,8 +206,9 @@ const props = defineProps({
   rigaAttiva: { type: [String, Number], default: null },
   // Le righe si aprono col click? `false` (documento non modificabile, sola
   // lettura): niente hover ne' cursore a mano, che prometterebbero un click
-  // che non fa niente.
-  righeCliccabili: { type: Boolean, default: true },
+  // che non fa niente. Una funzione `(riga) => boolean` lo dice riga per riga:
+  // in una lista che si modifica puo' esserci una voce ferma (2026-12-11).
+  righeCliccabili: { type: [Boolean, Function], default: true },
   // Override prop paginator: tipicamente `paginatorProps` di useSearchTable.
   // Mergiato con i default del pattern (top + jump + 1/N + rowsOptions).
   // Le prop esplicite del caller hanno precedenza sui default.
@@ -685,6 +686,12 @@ async function ricordaRigaCliccata(chiave) {
 // La riga evidenziata: quella dichiarata dal caller, o quella aperta dal click.
 const rigaEvidenziata = computed(() => props.rigaAttiva ?? rigaApertaDalClic.value)
 
+// Scopo: il click apre QUESTA riga? (la prop e' per tutte, o riga per riga).
+function rigaCliccabile(data) {
+  const { righeCliccabili } = props
+  return typeof righeCliccabili === 'function' ? righeCliccabili(data) : righeCliccabili
+}
+
 // Scopo: le classi della riga: quella attiva (form o drawer aperti su di
 //        lei), e le righe che il click non apre. Le regole di stile stanno in
 //        main.css (§ «Riga attiva e righe non cliccabili»).
@@ -693,7 +700,7 @@ function classeRiga(data) {
   if (rigaEvidenziata.value != null && data?.[props.dataKey] === rigaEvidenziata.value) {
     classi.push('app-riga-attiva')
   }
-  if (!props.righeCliccabili) classi.push('app-riga-non-cliccabile')
+  if (!rigaCliccabile(data)) classi.push('app-riga-non-cliccabile')
   return classi
 }
 
@@ -710,7 +717,7 @@ function onRowClick(event) {
   }
   // Prima dell'emit: il caller apre il drawer DENTRO l'emit, e la pila va
   // letta com'era prima.
-  if (props.righeCliccabili) ricordaRigaCliccata(event.data?.[props.dataKey] ?? null)
+  if (rigaCliccabile(event.data)) ricordaRigaCliccata(event.data?.[props.dataKey] ?? null)
   emit('row-click', event.data)
 }
 

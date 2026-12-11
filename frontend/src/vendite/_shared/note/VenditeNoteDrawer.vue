@@ -63,6 +63,13 @@ const emit = defineEmits(['update:visible', 'saved'])
 
 const dominio = computed(() => DOMINI_NOTE_VENDITE[props.dominio])
 
+// Sulla fattura le note di riga e di kit le scrive la generazione: si leggono e
+// basta, il database rifiuterebbe modifica ed eliminazione in ogni stato.
+const noteDiRigaScrivibili = computed(() => dominio.value.noteDiRigaScrivibili !== false)
+const motivoSolaLettura = (n) => (noteDiRigaScrivibili.value || n.anchor_tipo === 'DOCUMENTO'
+  ? null
+  : t('note.sola_lettura_generazione'))
+
 // L'etichetta di una riga coi campi del dominio: «{codice} — {descrizione}»,
 // ripiego sull'id. La stessa per il select e per il titolo.
 function etichettaRiga(r) {
@@ -120,7 +127,8 @@ const righeOptions = computed(() => (props.righe || [])
     codice="vendite.note"
     :emittente-fiscale-id="emittenteFiscaleId"
     :title="titolo"
-    :supports-riga="dominio.rigaSceglibile !== false"
+    :supports-riga="noteDiRigaScrivibili"
+    :motivo-sola-lettura="motivoSolaLettura"
     :righe-options="righeOptions"
     sceglie-posizione
     :riga-id="riga?.id ?? null"

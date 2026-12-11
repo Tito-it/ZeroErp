@@ -249,6 +249,10 @@ def crea_lotto_di_prova(cur: Any, t: dict[str, Any], *, codice: str, lock_batch_
 #       brief-db-sorgente-documento-e-riga, BE-C.1-b): `sorgente_*` di
 #       `vendite.attivita_fatturabili` non esistono piu'. La provenienza di
 #       un'attivita' e' la sua riga di commessa (`commessa_attivita_id`).
+#       ⭐ Il nome del kit (`kit_descrizione`) si COPIA dalla riga di commessa,
+#       come fa l'emissione vera: li' lo scrive `fn_upsert_commessa_attivita`.
+#       Un pezzo di kit senza nome ferma la generazione delle righe; fuori dal
+#       kit resta NULL.
 def crea_attivita_lockata(
     cur: Any,
     t: dict[str, Any],
@@ -269,19 +273,20 @@ def crea_attivita_lockata(
             quantita, uom_id, qta_operativa, uom_operativa_id, factor_to_base,
             prezzo_unitario, valuta_id, tipo_doc_fiscale_id,
             competenza_mese, competenza_dal, competenza_al,
-            commessa_id, commessa_attivita_id,
+            commessa_id, commessa_attivita_id, kit_descrizione,
             lock_batch_id, emit_batch_id, lock_in_fatturazione, approvato,
             stato_esecuzione, prezzo_bloccato, meta
         ) VALUES (
             %s, %s, %s, %s, %s, %s, %s, %s, 1, %s, %s, %s,
             %s, %s, %s, %s, %s,
+            (SELECT ca.kit_descrizione FROM vendite.commesse_attivita ca WHERE ca.id = %s),
             %s, %s, TRUE, TRUE, 'PENDING', TRUE, %s::jsonb
         ) RETURNING id
         """,
         [articolo_id or t["articolo_id"], t["istanza_utility_id"], t["billing_account_id"],
          t["data"], quantita, t["uom_id"], quantita, t["uom_id"], prezzo,
          t["valuta_id"], t["tipo_doc_fiscale_id"], t["competenza_mese"],
-         t["data"], t["data"], commessa_id, ca_id,
+         t["data"], t["data"], commessa_id, ca_id, ca_id,
          lock_batch_id, emit_batch_id, meta],
     )
     return int(cur.fetchone()[0])

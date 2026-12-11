@@ -21,6 +21,7 @@
 //   7) «Note della riga» (§7 riga 3): la riga arriva al BB, il titolo la
 //      nomina; la posizione si sceglie sempre; il reso ha il suo percorso
 //   8) la fattura non offre la riga (D-RD-19), ma ne tiene l'etichetta
+//   9) sulla fattura le note di riga e di kit si leggono soltanto, col motivo
 // ------------------------------------------------------------
 
 import { describe, it, expect, vi, afterEach } from 'vitest'
@@ -36,6 +37,7 @@ const NoteDrawerFinto = defineComponent({
   props: {
     visible: Boolean, apiClient: Object, codice: String, emittenteFiscaleId: Number, title: String,
     supportsRiga: Boolean, righeOptions: Array, scegliePosizione: Boolean, rigaId: Number,
+    motivoSolaLettura: Function,
   },
   emits: ['update:visible', 'saved'],
   setup: () => () => h('div', { class: 'note-drawer-finto' }),
@@ -43,7 +45,7 @@ const NoteDrawerFinto = defineComponent({
 
 const MESSAGGI = {
   vendite: { offerte: { note_titolo: 'Note offerta' }, resi: { note_titolo: 'Note reso' } },
-  note: { della_riga_titolo: '{titolo} — riga {riga}' },
+  note: { della_riga_titolo: '{titolo} — riga {riga}', sola_lettura_generazione: 'La scrive la generazione' },
 }
 
 function montaDrawer(props) {
@@ -132,5 +134,15 @@ describe('VenditeNoteDrawer', () => {
     expect(bb('ordini').props('supportsRiga')).toBe(true)
     expect(bb('fatture').props('supportsRiga')).toBe(false)
     expect(bb('fatture').props('righeOptions')).toEqual([{ value: 1, label: 'A1 — Primo' }])
+  })
+
+  it('9) sulla fattura le note di riga e di kit si leggono soltanto, col motivo', () => {
+    const motivi = (dominio) => {
+      const motivo = montaDrawer({ dominio, id: 5, emittenteFiscaleId: 3 })
+        .findComponent(NoteDrawerFinto).props('motivoSolaLettura')
+      return ['DOCUMENTO', 'RIGA', 'KIT'].map((anchor_tipo) => motivo({ anchor_tipo }))
+    }
+    expect(motivi('fatture')).toEqual([null, 'La scrive la generazione', 'La scrive la generazione'])
+    expect(motivi('ordini')).toEqual([null, null, null])
   })
 })

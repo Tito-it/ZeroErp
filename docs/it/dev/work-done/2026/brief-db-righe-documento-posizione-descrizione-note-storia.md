@@ -4,7 +4,7 @@
 > descrizione e note che viaggiano fino alla fattura», aperto il 2026-12-07. Il documento vivo, con chi riparte, il
 > piano di ciò che resta (il lotto D del giro 2, il passo BE/FE, la chiusura), il problema (§1), le righe ancora
 > aperte del passo BE/FE (§7) e il riassunto di ciò che serve per ripartire (§12, §13), è
-> [brief-db-righe-documento-posizione-descrizione-note.md](../../work-in-progress/brief-db-righe-documento-posizione-descrizione-note.md).
+> [brief-db-righe-documento-posizione-descrizione-note.md](brief-db-righe-documento-posizione-descrizione-note.md) (chiuso e archiviato il 2026-12-11).
 > Qui, con la **numerazione originale**, perché le testate dei changeSet, i pgTAP, il codice BE e gli altri
 > documenti citano i paragrafi: che cosa esisteva (§2), il censimento e le verifiche V-1 … V-4 (§3), le guide
 > verificate (§4), le decisioni D-RD-1 … D-RD-12 (§5), il giro 1 (§6), le righe **chiuse** del passo BE/FE (§7:
@@ -273,20 +273,20 @@ Nessun lettore usa `riga_nr` come **chiave** di un legame fra documenti: i legam
 
 | Guida o nota di dominio | Esito |
 | --- | --- |
-| [gestione-preventivi](../../../../guide/gestione-preventivi.md) | **guida indietro**: dice cosa viaggia con la riga verso l'ordine (la data, §«La data di consegna richiesta»), non dice niente di posizione, descrizione e note. Si aggiorna nel giro |
-| [gestione-ordini](../../../../guide/gestione-ordini.md) §3.2, §3.4 | **guida indietro**: nomina `descrizione` e le note partizionate, ma non la posizione né che cosa passa al DDT |
-| [gestione-ddt](../../../../guide/gestione-ddt.md) §3.5 | **guida indietro**: stessa cosa |
-| [fatturazione](../../../../guide/fatturazione.md) | **guida indietro**: da dove nasce la descrizione della riga di fattura non è scritto. Non c'è una decisione da revocare: l'anagrafica è un default implicito della pipeline |
-| [gestione-contratti](../../../../guide/gestione-contratti.md) | **guida indietro** se D-RD-6 aggiunge descrizione e posizione al contratto; altrimenti coerente. ⚠️ Corretto dal §8 (A1): con la D-RD-6 com'è scritta, **lo sviluppo la contraddice** (§2.2: la riga è un modificatore del listino). ✅ Con la D-RD-13 (a), 2026-12-07: **coerente**, il contratto non cambia |
-| [gestione-listini](../../../../guide/gestione-listini.md) | **coerente**: cita `contratti_righe` per i prezzi, che il brief non tocca. ⚠️ Corretto dal §8 (A1): il brief tocca `contratti_righe` (posizione e descrizione); l'esito dipende dalla D-RD-13. ✅ Con la D-RD-13 (a), 2026-12-07: **coerente** |
-| [statistiche-del-planner](../../../../guide/statistiche-del-planner.md) | **coerente**: legge le quantità del DDT |
-| [acquisti/_dominio-acquisti](../../../../dbzero/acquisti/_dominio-acquisti.md) | **fuori perimetro** dal 2026-12-07: si aggiorna col cantiere degli acquisti (§9-quater dell'analisi) |
-| [gestione-commesse](../../../../guide/gestione-commesse.md) §2 | ✅ aggiunta il 2026-12-07 (§10, C9). **guida indietro**: descrive `fn_upsert_commessa_attivita` e ciò che l'attività porta con sé; non nomina la descrizione, che con la D-RD-3 e la D-RD-23 la funzione legge dalla riga sorgente. Si aggiorna nel giro 2 |
-| [uso-di-obsoleto](../../../../guide/uso-di-obsoleto.md) | ✅ aggiunta il 2026-12-07. **coerente**: cita `commesse_attivita` per l'articolo delle righe `ONERE`, che il brief non tocca |
+| [gestione-preventivi](../../../guide/gestione-preventivi.md) | **guida indietro**: dice cosa viaggia con la riga verso l'ordine (la data, §«La data di consegna richiesta»), non dice niente di posizione, descrizione e note. Si aggiorna nel giro |
+| [gestione-ordini](../../../guide/gestione-ordini.md) §3.2, §3.4 | **guida indietro**: nomina `descrizione` e le note partizionate, ma non la posizione né che cosa passa al DDT |
+| [gestione-ddt](../../../guide/gestione-ddt.md) §3.5 | **guida indietro**: stessa cosa |
+| [fatturazione](../../../guide/fatturazione.md) | **guida indietro**: da dove nasce la descrizione della riga di fattura non è scritto. Non c'è una decisione da revocare: l'anagrafica è un default implicito della pipeline |
+| [gestione-contratti](../../../guide/gestione-contratti.md) | **guida indietro** se D-RD-6 aggiunge descrizione e posizione al contratto; altrimenti coerente. ⚠️ Corretto dal §8 (A1): con la D-RD-6 com'è scritta, **lo sviluppo la contraddice** (§2.2: la riga è un modificatore del listino). ✅ Con la D-RD-13 (a), 2026-12-07: **coerente**, il contratto non cambia |
+| [gestione-listini](../../../guide/gestione-listini.md) | **coerente**: cita `contratti_righe` per i prezzi, che il brief non tocca. ⚠️ Corretto dal §8 (A1): il brief tocca `contratti_righe` (posizione e descrizione); l'esito dipende dalla D-RD-13. ✅ Con la D-RD-13 (a), 2026-12-07: **coerente** |
+| [statistiche-del-planner](../../../guide/statistiche-del-planner.md) | **coerente**: legge le quantità del DDT |
+| [acquisti/_dominio-acquisti](../../../dbzero/acquisti/_dominio-acquisti.md) | **fuori perimetro** dal 2026-12-07: si aggiorna col cantiere degli acquisti (§9-quater dell'analisi) |
+| [gestione-commesse](../../../guide/gestione-commesse.md) §2 | ✅ aggiunta il 2026-12-07 (§10, C9). **guida indietro**: descrive `fn_upsert_commessa_attivita` e ciò che l'attività porta con sé; non nomina la descrizione, che con la D-RD-3 e la D-RD-23 la funzione legge dalla riga sorgente. Si aggiorna nel giro 2 |
+| [uso-di-obsoleto](../../../guide/uso-di-obsoleto.md) | ✅ aggiunta il 2026-12-07. **coerente**: cita `commesse_attivita` per l'articolo delle righe `ONERE`, che il brief non tocca |
 | `catalogo/_note-partizioni`, `magazzino/_note-partizioni`, `magazzino/_dominio-magazzino` | ✅ aggiunte il 2026-12-07. **coerenti**: descrivono le partizioni e non nominano i due flag. Esito dato sulla ricerca dei nomi (`visibile`, `solo_stampa`, stampa), non su una lettura intera |
-| [architettura-multi-face-auth](../../../../guide/architettura-multi-face-auth.md) §«vesti», [automazione-db](../../../../guide/automazione-db.md) §FK delle partizioni, [cruscotti-fatturazione](../../../../guide/cruscotti-fatturazione.md) | ✅ aggiunte dalla verifica del giro 1, 2026-12-08. **coerenti**: la prima elenca `rls_note_cliente` fra le policy della veste e non dice che cosa filtra; la seconda: il legame dell'attivo di `note_resi` lo dà la regola delle partizioni (lo monta `ci_apply`); la terza legge le viste del cruscotto, ricreate con gli stessi corpi |
-| Passo BE/FE delle righe 5-bis e 5-ter (verifica del 2026-12-09) | **coerenti** [fatturazione](../../../../guide/fatturazione.md), [gestione-preventivi](../../../../guide/gestione-preventivi.md), [modello-documento-di-vendita](../../../../guide/modello-documento-di-vendita.md) e le due `_note-partizioni`: nessuna dice chi assegna `riga_nr`, come la pipeline lega l'attività alla riga, né i flag delle note dell'API. Era **indietro** la pagina tecnica `backend/catalogo/manual/api_catalogo.md` (body delle note d'articolo con `visibile`/`solo_stampa`), corretta nello stesso giro |
-| [modello-documento-di-vendita](../../../../guide/modello-documento-di-vendita.md), regola 7 | ✅ aggiunta il 2026-12-07. **guida indietro**: «fuori dalla bozza il documento è fermo» non dice delle note; con la D-RD-16 la nota che si stampa è contenuto del documento e si ferma, la nota interna no. Si aggiorna nel giro 2 |
+| [architettura-multi-face-auth](../../../guide/architettura-multi-face-auth.md) §«vesti», [automazione-db](../../../guide/automazione-db.md) §FK delle partizioni, [cruscotti-fatturazione](../../../guide/cruscotti-fatturazione.md) | ✅ aggiunte dalla verifica del giro 1, 2026-12-08. **coerenti**: la prima elenca `rls_note_cliente` fra le policy della veste e non dice che cosa filtra; la seconda: il legame dell'attivo di `note_resi` lo dà la regola delle partizioni (lo monta `ci_apply`); la terza legge le viste del cruscotto, ricreate con gli stessi corpi |
+| Passo BE/FE delle righe 5-bis e 5-ter (verifica del 2026-12-09) | **coerenti** [fatturazione](../../../guide/fatturazione.md), [gestione-preventivi](../../../guide/gestione-preventivi.md), [modello-documento-di-vendita](../../../guide/modello-documento-di-vendita.md) e le due `_note-partizioni`: nessuna dice chi assegna `riga_nr`, come la pipeline lega l'attività alla riga, né i flag delle note dell'API. Era **indietro** la pagina tecnica `backend/catalogo/manual/api_catalogo.md` (body delle note d'articolo con `visibile`/`solo_stampa`), corretta nello stesso giro |
+| [modello-documento-di-vendita](../../../guide/modello-documento-di-vendita.md), regola 7 | ✅ aggiunta il 2026-12-07. **guida indietro**: «fuori dalla bozza il documento è fermo» non dice delle note; con la D-RD-16 la nota che si stampa è contenuto del documento e si ferma, la nota interna no. Si aggiorna nel giro 2 |
 
 **Orfani**: `vendite.note_ddt`, `note_fatture`, `note_preventivo` e `resi_righe` non li cita
 nessuna guida. Le note hanno solo la pagina `dbzero/vendite/manual/note.md`, che è tecnica.
@@ -484,7 +484,7 @@ scritte accanto, nessuna è presa.
 ### 8.1 Errori di modello
 
 **A1 — La D-RD-6 parte da una premessa che la guida dei contratti smentisce.**
-[gestione-contratti](../../../../guide/gestione-contratti.md) §2.2: una riga di `contratti_righe`
+[gestione-contratti](../../../guide/gestione-contratti.md) §2.2: una riga di `contratti_righe`
 «non è un "articolo da ordinare" come in un preventivo, ma un **modificatore** che sovrascrive o
 integra il listino» (OVERRIDE, ESCLUSIONE, ADESIONE, AGGIUNTA). Vale lo stesso per
 `offerte_commerciali_eccezioni`. Quindi «posizione e descrizione come gli altri documenti» non
@@ -777,7 +777,7 @@ Restano da adeguare le 4 viste dei preventivi, `script.fn_check_preventivo_emett
 preventivi di `script.fn_check_prezzi_autorizzati` e i 13 pgTAP sui preventivi. Escono:
 `script.fn_check_offerta_kit_con_componenti`, `vendite.fn_crea_revisione_offerta`,
 `vendite.fn_push_offerta_a_contratto`, il ramo delle eccezioni di `fn_check_prezzi_autorizzati`
-(che resta col difetto del numero di riga ripetuto: debito fuori da questo brief) e il pgTAP
+(⚠️ qui c'era «che resta col difetto del numero di riga ripetuto»: smentito il 2026-12-11, vedi sotto) e il pgTAP
 del contratto. `fn_documento_righe_eccezione` e `fn_documento_righe_preview` espongono
 l'`ordine` delle eccezioni: non cambiano. Il censimento sotto resta com'era.
 
@@ -796,7 +796,10 @@ Solo sulle tre tabelle del perimetro (`*_righe_componenti` restano fuori, §3.1)
   * **usano `ordine` come numero di riga nei messaggi**: `script.fn_check_prezzi_autorizzati`
     (`r.ordine::integer AS k_riga`, e `e.ordine` sulle eccezioni). Con righe allo stesso `ordine`
     (il `DEFAULT` è 0, e la colonna ammette NULL) il messaggio dice lo stesso numero per righe diverse: è un difetto del modello di
-    oggi, e `riga_nr` lo chiude;
+    oggi, e `riga_nr` lo chiude.
+    ⚠️ **Smentito il 2026-12-11, letto sul catalogo**: `k_riga` sta solo nell'`ORDER BY`, seguito dall'`id`. Nella
+    frase va il conteggio dei prezzi, nel dettaglio l'`id` della riga: nessun numero di riga esce, quindi nessuno si
+    ripete. Nessun debito;
   * copiano: `vendite.fn_crea_revisione_preventivo` (scrive `ordine` sulla revisione),
     `vendite.fn_crea_revisione_offerta` e `vendite.fn_push_offerta_a_contratto` (eccezione →
     eccezione, eccezione → riga di contratto). Esito con la D-RD-13;
@@ -996,13 +999,13 @@ lavoro DB; al BE resta portare le note nel contesto della stampa. Va diviso nel 
 
 **C9 — «Guide verificate» è rimasta al perimetro di partenza.** `scripts/guide_coinvolte.py`,
 rilanciato oggi sugli oggetti che il brief tocca dopo la D-RD-3 e la D-RD-21, restituisce guide e
-note di dominio che il §4 non ha: [gestione-commesse](../../../../guide/gestione-commesse.md)
+note di dominio che il §4 non ha: [gestione-commesse](../../../guide/gestione-commesse.md)
 (l'attività prende la descrizione e `fn_upsert_commessa_attivita` cambia),
-[uso-di-obsoleto](../../../../guide/uso-di-obsoleto.md), le note di dominio
+[uso-di-obsoleto](../../../guide/uso-di-obsoleto.md), le note di dominio
 `catalogo/_note-partizioni`, `magazzino/_note-partizioni` e `magazzino/_dominio-magazzino` (il
 flag unico su tutte le famiglie). Nessuna ha un esito: è un censimento da fare prima del via.
 Fuori dall'elenco dello script c'è la regola 7 di
-[modello-documento-di-vendita](../../../../guide/modello-documento-di-vendita.md), «fuori dalla
+[modello-documento-di-vendita](../../../guide/modello-documento-di-vendita.md), «fuori dalla
 bozza il documento è fermo»: la D-RD-16 lascia scrivere le note interne su un documento emesso, e
 la guida deve dire che la nota interna non è contenuto del documento. Orfani di oggi:
 `acquisti.note`, `vendite.resi_righe`.

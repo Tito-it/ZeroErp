@@ -14,10 +14,11 @@
 //       ⚠️ Le righe dell'offerta sono le sue eccezioni
 //       (`vendite.offerte_commerciali_eccezioni`): `articolo_codice`/
 //       `articolo_descrizione`.
-//       ⛔ `rigaSceglibile: false` = una nota nuova non puo' nascere su una
-//       riga: sulla fattura le note di riga le scrive solo la generazione
-//       (D-RD-19, `E_FATTURA_NOTA_RIGA_SOLO_DALLA_GENERAZIONE`). Le righe si
-//       passano lo stesso: servono all'etichetta di quelle gia' scritte.
+//       ⛔ `noteDiRigaScrivibili: false` = le note di riga (e della testa di un
+//       kit) le scrive solo il programma: sulla fattura la generazione
+//       (D-RD-19, `E_FATTURA_NOTA_RIGA_SOLO_DALLA_GENERAZIONE`). Una nota nuova
+//       non sceglie la riga, e quelle gia' scritte si leggono e basta. Le
+//       righe si passano lo stesso: servono alla loro etichetta.
 // ------------------------------------------------------------
 
 export const DOMINI_NOTE_VENDITE = Object.freeze({
@@ -28,7 +29,7 @@ export const DOMINI_NOTE_VENDITE = Object.freeze({
   ddt: { titolo: 'vendite.ddt.note_titolo', codeField: 'articolo_codice', descField: 'descrizione' },
   fatture: {
     titolo: 'vendite.fatture.note_titolo', codeField: 'articolo_codice', descField: 'descrizione',
-    rigaSceglibile: false,
+    noteDiRigaScrivibili: false,
   },
   // Il reso (2026-12-09, riga 5-bis e 3 di brief-db-righe-documento-
   // posizione-descrizione-note): partizione `vendite.note_resi`.

@@ -5769,6 +5769,7 @@
     "placeholder_testo": "Note text (markdown supported)",
     "col_seq": "Sequence",
     "non_si_stampa": "Not printed: internal note",
+    "sola_lettura_generazione": "Read only: this note comes from the source document and is written when the invoice is generated.",
     "della_riga": "Line notes",
     "della_riga_titolo": "{titolo} — line {riga}",
     "field_posizione": "Position",

@@ -5769,6 +5769,7 @@
     "placeholder_testo": "Inserisci il testo della nota (markdown supportato)",
     "col_seq": "Sequenza",
     "non_si_stampa": "Non si stampa: nota interna",
+    "sola_lettura_generazione": "Sola lettura: questa nota arriva dal documento di partenza, la scrive la generazione della fattura.",
     "della_riga": "Note della riga",
     "della_riga_titolo": "{titolo} — riga {riga}",
     "field_posizione": "Posizione",

@@ -2,9 +2,9 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-11
 
-**Riparte: Tid col riavvio del BE, la prova a video e il commit delle righe 1-5 del §15.6**, fatte il 2026-12-11
-(§15.10). ⛔ Finché il BE che gira non è riavviato col codice nuovo, la stampa di una fattura con una nota di kit si
-ferma. Poi la suite intera e l'archiviazione.
+**Nessuno: il brief è chiuso e archiviato il 2026-12-11 (Tid).** Il giro della testa del kit è provato a video da Tid,
+e le suite sono lanciate (§15.11). Nessun debito residuo; ciò che è fuori perimetro è al §12.1.
+⚠️ Fino al 2026-12-11, prima della prova a video, qui c'era «Tid col riavvio del BE, la prova a video e il commit».
 ⚠️ Fino al 2026-12-11 qui c'era «il team BE/FE con le righe 1-5 del §15.6, e la riga 1 è urgente» (l'apply del
 2026-12-10 era venuto prima della riga 1).
 ⚠️ Fino all'apply del 2026-12-10 qui c'era «il team BE/FE con le righe 1-3, poi Tid con l'apply».
@@ -43,7 +43,7 @@ commit `63d4e5d83`, PR #400).
 
 Il 2026-12-09 la storia del brief (censimento, guide, decisioni e le due analisi critiche, garanzie ritirate, giro 1,
 lotti A, B, C, V-C-1, le righe chiuse del §7) è passata nell'archivio
-[brief-db-righe-documento-posizione-descrizione-note-storia](../work-done/2026/brief-db-righe-documento-posizione-descrizione-note-storia.md),
+[brief-db-righe-documento-posizione-descrizione-note-storia](brief-db-righe-documento-posizione-descrizione-note-storia.md),
 con la numerazione originale. Qui restano il problema (§1), le righe aperte del passo BE/FE (§7), ciò che serve per
 ripartire (§12) e il lotto D (§13).
 
@@ -66,15 +66,15 @@ ripartire (§12) e il lotto D (§13).
 | 4-nonies | Tid | ✅ 2026-12-09 D-KT-1 (a) e D-KT-2 (a), come proposto | §15.3 | — |
 | 4-decies | sessione DB | ✅ 2026-12-10 La ricognizione del giro della testa del kit, coi nomi del contratto | §15.6 | 4-nonies |
 | 4-undecies | Tid | ✅ 2026-12-10 Il via e il range, per il kit e per il ritiro (4-septies) | §15.6 | 4-decies |
-| 4-duodecies | team BE/FE | ✅ 2026-12-11 Stampa e videata della fattura imparano l'ancora `KIT`; da committare | §15.10 | 4-decies |
+| 4-duodecies | team BE/FE | ✅ 2026-12-11 Stampa e videata della fattura imparano l'ancora `KIT`; committato (`bc43887d6`) | §15.10 | 4-decies |
 | 4-terdecies | sessione DB | ✅ 2026-12-10 Il giro della testa del kit: changeSet, pgTAP, guide; `/verifica-db` fatta | §15.7, §15.8 | 4-undecies |
 | 4-terdecies-bis | Tid | ✅ 2026-12-10 Apply di `20261210-20 … -31` e `-33`, pgTAP verdi, doc auto-generata, commit | §15.7, §15.9 | — |
 | 4-terdecies-ter | Tid, poi sessione DB | ✅ 2026-12-10 D-KT-3 (a): una testa sola quando i pezzi dicono due nomi del kit (`20261210-33`) | §15.8 | — |
-| 4-quaterdecies | team BE/FE | ✅ 2026-12-11 La generazione legge `kit_descrizione`; i codici d'errore; da committare | §15.10 | 4-terdecies-bis |
-| 4-quindecies | Tid | Riavvio del BE, prova a video e commit | §15.10 | 4-duodecies, 4-quaterdecies |
-| 5-bis | sessione DB | Suite intera e archiviazione del brief | §0 fase 5 | 4-quindecies |
+| 4-quaterdecies | team BE/FE | ✅ 2026-12-11 La generazione legge `kit_descrizione`; i codici d'errore; committato (`bc43887d6`) | §15.10 | 4-terdecies-bis |
+| 4-quindecies | Tid | ✅ 2026-12-11 Riavvio del BE, commit delle righe 1-5 (`bc43887d6`), prova a video | §15.10 | 4-duodecies, 4-quaterdecies |
+| 5-bis | sessione BE/FE | ✅ 2026-12-11 Suite intera e archiviazione del brief | §15.11 | 4-quindecies |
 
-Decisioni aperte di Tid: **nessuna**. Lavoro DB da committare: nessuno (`20261210-20 … -31` e `-33` applicati, verdi e committati il 2026-12-10; D-SP-2 (a) decisa e fatta il 2026-12-10, §14.7). Lavoro BE/FE da committare: le righe 1-5 del §15.6 (§15.10). La proposta di BB della riga 3 è accolta ed estratta
+Decisioni aperte di Tid: **nessuna**. Lavoro DB da committare: nessuno (`20261210-20 … -31` e `-33` applicati, verdi e committati il 2026-12-10; D-SP-2 (a) decisa e fatta il 2026-12-10, §14.7). Lavoro BE/FE da committare: nessuno (le correzioni delle due verifiche del §15.10 sono nel commit dell'archiviazione, 2026-12-11). La proposta di BB della riga 3 è accolta ed estratta
 (`useNoteDocumento`, 2026-12-09).
 D-KT-1 (a) e D-KT-2 (a) decise il 2026-12-09 (§15.3). Le righe 4 e 7 del §7 sono
 committate il 2026-12-10, dopo la prova a video di Tid. Fino al 2026-12-09 notte: nessuno (le righe 5, 5-bis e 3 del §7
@@ -90,12 +90,12 @@ archivio `-storia`).
 
 **Brief vicini verificati** (2026-12-07, riletti il 2026-12-09):
 
-* [brief-db-immutabilita-parla-per-prima](../work-done/2026/brief-db-immutabilita-parla-per-prima.md) (chiuso e
+* [brief-db-immutabilita-parla-per-prima](brief-db-immutabilita-parla-per-prima.md) (chiuso e
   archiviato il 2026-12-08): vicino, non sovrapposto; i lucchetti `a05` delle righe, sotto cui passano lo
   spostamento e il lucchetto delle note.
-* [brief-db-revisione-magazzino](brief-db-revisione-magazzino.md) S-A10: aggancia il validatore delle note di riga
+* [brief-db-revisione-magazzino](../../work-in-progress/brief-db-revisione-magazzino.md) S-A10: aggancia il validatore delle note di riga
   (`script.trgfn_note_validate_generic`, D-RD-20) così com'è.
-* [analisi-simmetria-acquisti-vendite](analisi-simmetria-acquisti-vendite.md) §9-quater: le regole di questo brief
+* [analisi-simmetria-acquisti-vendite](../../work-in-progress/analisi-simmetria-acquisti-vendite.md) §9-quater: le regole di questo brief
   per gli acquisti (Tid, 2026-12-07: «lo faremo dopo»). Questo brief tocca le vendite, e il flag `in_stampa` su
   tutte le famiglie di note (già fatto, giro 1).
 
@@ -135,7 +135,7 @@ piano a spunta di quei giorni è nell'archivio.
 - [x] 2026-12-10 D-KT-3 (a): `20261210-33` scritto e provato in ROLLBACK (§15.8)
 - [x] 2026-12-10 Il giro della testa del kit: apply, pgTAP verdi, doc rigenerata, commit (Tid; §15.9)
 - [x] 2026-12-11 Il giro della testa del kit: righe 1-5 del BE/FE (§15.10)
-- [ ] Il giro della testa del kit, BE/FE: riavvio, prova a video e commit (Tid)
+- [x] 2026-12-11 Il giro della testa del kit, BE/FE: riavvio, commit (`bc43887d6`) e prova a video (Tid)
 - [x] 2026-12-09 Riga 3 (§7); committata
 - [x] 2026-12-10 Righe 4 e 7: la descrizione modificabile a 200 caratteri, le guide (§7); provate a video da Tid e committate
 - [x] 2026-12-09 Riga 6: le note nei dati della stampa, i sei builder nella forma nuova (§7); committata, resta il riavvio
@@ -147,7 +147,7 @@ piano a spunta di quei giorni è nell'archivio.
 - [x] 2026-12-09 La guida delle righe del documento (D-RD-9-bis), richiamata dalle guide del §12.4
 - [x] 2026-12-09 Le note di riga nella revisione dell'offerta: (a), Tid; scritto `20261208-60` col pgTAP (§12.4)
 - [x] 2026-12-09 `20261208-60`: apply, pgTAP verdi, doc rigenerata, commit (senza `/verifica-db` in una sessione nuova: scelta di Tid)
-- [ ] Suite intera, archiviazione
+- [x] 2026-12-11 Suite intera, archiviazione (§15.11)
 
 ---
 
@@ -543,9 +543,12 @@ nell'archivio, al paragrafo indicato; il contratto di ogni oggetto sta nella doc
 | Stampa | I sei template standard (preventivo, contratto, offerta, ordine, DDT, fattura) in una versione nuova che stampa le note con `in_stampa = true`, di riga e di testata, nella forma dei dati +1; quali note lo dice `vendite.fn_note_da_stampare`, dove vanno il template; il BE porta le note nei dati della stampa. Il template del reso è fuori | Q-RD-2 (§10.6), Q-LD-1 … Q-LD-7 (§13.2) |
 | Altro | Una riga col prezzo in attesa di approvazione si sposta (`riga_nr` ammesso dal guard `pending`); lo spostamento scrive due righe di storico per riga; il validatore «la nota di riga è della sua testata» lo aggancia anche il magazzino | D-RD-17, -20, -25 (§8.4, §10.5) |
 
-Fuori perimetro, dichiarato: la nota di riga nella **fattura elettronica** (campo dell'XML: decisione del tracciato);
-come si stampa un'offerta, elenco scelto o listino filtrato (D-RD-13); il numero di riga ripetuto nei messaggi di
-`script.fn_check_prezzi_autorizzati` sulle eccezioni d'offerta (§9.2 dell'archivio, debito fuori da questo brief).
+Fuori perimetro, dichiarato: la nota di riga nella **fattura elettronica** (campo dell'XML: parte dello sviluppo
+del tracciato FatturaPA);
+come si stampa un'offerta, elenco scelto o listino filtrato (D-RD-13).
+⚠️ Fino al 2026-12-11 qui c'era anche «il numero di riga ripetuto nei messaggi di `script.fn_check_prezzi_autorizzati`
+sulle eccezioni d'offerta»: riletto sul catalogo, il difetto non c'è. La funzione usa `ordine` solo per ordinare, con
+l'`id` a pari merito; nella frase va il conteggio dei prezzi, nel dettaglio l'`id` della riga.
 
 ### 12.2 Che cosa c'è nel database
 
@@ -584,7 +587,7 @@ corretti `documenti/test-template-standard-fattura-forma-6-v1` e `config/test-gr
 
 **D-RD-9-bis, decisa da Tid il 2026-12-09: (a), una guida sola, fuori dall'indice del sito** (`mkdocs.yml`: ci si
 arriva dai link delle guide e dalla ricerca; il precedente è `guide/pgtap-come-si-scrive-un-test`). ✅ 2026-12-09
-scritta: [`guide/righe-del-documento`](../../guide/righe-del-documento.md), verificata sul catalogo di dbdev e
+scritta: [`guide/righe-del-documento`](../../../guide/righe-del-documento.md), verificata sul catalogo di dbdev e
 sulla doc auto-generata (le funzioni, le colonne, le policy delle note, i codici d'errore, i chiamanti di
 `script.fn_note_righe_copia`). Due punti dell'elenco del §12.1 scritti più stretti di come erano qui:
 
@@ -1274,7 +1277,8 @@ Rilanciata da Tid lo stesso giorno, la migrazione passa: su dbdev e sullo scratc
 
 ### 15.10 Il passo BE/FE (2026-12-11)
 
-**Stato: fatto, da provare a video.** Il BE che gira va riavviato.
+**Stato: fatto, committato (`bc43887d6`) e provato a video da Tid il 2026-12-11.** Le correzioni delle due verifiche, in fondo
+al paragrafo, sono committate con l'archiviazione.
 
 | # (§15.6) | Che cosa |
 | --- | --- |
@@ -1305,10 +1309,36 @@ l'albero conteneva una modifica a metà di un'altra sessione (`magazzino`, `obso
 * Il form di una nota di kit (`NotaForm.vue`) offriva le posizioni di testata, e la «Posizione» appariva vuota. Ora
   offre quelle di riga.
 * Il drawer delle note della fattura offriva la scelta della riga, che il database rifiuta in ogni stato (D-RD-19). Ora
-  non la offre (`rigaSceglibile` in `dominiNote.js`); l'etichetta delle note di riga già scritte resta.
+  non la offre (`noteDiRigaScrivibili` in `dominiNote.js`). Le note di riga e di kit già scritte si leggono soltanto, col
+  motivo accanto all'ambito (ok Tid): aprirle o eliminarle finiva in un errore 500.
+
+**Seconda verifica (2026-12-11).** La riga di una nota ferma mostrava ancora hover e cursore a mano, per un clic che non
+fa niente: `righe-cliccabili` (`ListaConfigurabile`, `DrawerTabLista`) ora accetta anche una funzione per riga, e
+`ListaConFormInline` le passa `rigaModificabile`.
 
 Sei test di `test_fattura_document_context_builder` erano rossi: le righe finte non avevano `kit_key`, che il builder
 legge senza tolleranza. Aggiornate. Ora `apps.vendite` è verde per intero, test sul database compresi.
 
 Manuali rimasti indietro, aggiornati: `api_righe_documento`, `api_fattura_dettaglio` (diceva ancora che una nota resta
 scrivibile su una fattura congelata), `api_note_documento`, `template_fattura_contratto`.
+
+### 15.11 La chiusura (2026-12-11)
+
+Prova a video di Tid superata. Le suite, lanciate una volta prima di archiviare:
+
+| Suite | Esito |
+| --- | --- |
+| Django intera | 7016 test verdi, 391 saltati perché chiedono il database |
+| `apps.vendite` col database vero | 2823 verdi, nessuno saltato |
+| vitest intera | 1760 verdi |
+| pgTAP del cantiere | 13 file verdi: la catena, il kit, la posizione, lo scambio, le note, la stampa, le viste della fattura |
+
+⚠️ **Gli smoke non erano nel giro**: quello notturno del 2026-12-11 ha trovato rosso
+`smoke-fatturazione-aggregazione-righe`. La fixture comune (`crea_attivita_lockata`) scriveva l'attività di un pezzo di
+kit senza `kit_descrizione`, e la generazione si fermava, come deve. Ora la copia dalla riga di commessa, come
+l'emissione; gli otto smoke di fatturazione e resi sono verdi.
+
+⚠️ **La corsa intera dei pgTAP non è valida da questa sessione**: manca la password dell'utente applicativo
+(`~/.pgpass`), e chi chiede il proprietario gira come app. I 13 file sono lanciati con l'utente del file d'ambiente,
+che qui è `zeroerp_app`. Resta fuori `test-righe-scambio-buchi-v1`, che vuole il proprietario. Il lato DB non è cambiato
+dopo l'apply del 2026-12-10, coi pgTAP verdi (§15.9).
