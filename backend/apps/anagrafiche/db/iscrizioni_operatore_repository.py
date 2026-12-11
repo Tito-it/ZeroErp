@@ -12,7 +12,9 @@
 #       perimetro. Qui non si filtra niente in piu'.
 #       ⛔ Chi puo' decidere (livello `TUTTO` sul cliente, la domanda
 #       dell'azienda di chi agisce, solo una `RICHIESTA`) lo dicono i verbi
-#       `fn_approva_iscrizione` e `fn_rifiuta_iscrizione`.
+#       `fn_approva_iscrizione` e `fn_rifiuta_iscrizione`. L'approvazione
+#       chiede `TUTTO` anche su `indirizzo` e `contatto`, perche' li fa
+#       nascere col cliente; il rifiuto no, non scrive niente di loro.
 #       ⭐ Perche' «Approva» e «Rifiuta» sono spenti lo dice la vista
 #       `anagrafiche.vw_iscrizioni_azioni` (R-B6-2, §5.15.18): il primo motivo
 #       di `fn_check_decisione_iscrizione`, la stessa check che i due verbi

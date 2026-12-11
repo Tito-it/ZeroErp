@@ -100,8 +100,8 @@ della policy di quel codice.
 | Azione processo negata                                     | `E_PERMISSION_DENIED`         |
 | Azione sconosciuta (fail-closed)                           | `E_PERMISSION_DENIED`         |
 | Area non definita (fail-closed)                            | `E_PERMISSION_DENIED`         |
-| Livello insufficiente, con profilo                         | `E_PERMISSION_DENIED`         |
-| Livello insufficiente, OPERATORE senza profilo per l'area  | `E_REPARTO_SENZA_PROFILO`     |
+| Livello insufficiente, area configurata                    | `E_PERMISSION_DENIED`         |
+| Livello insufficiente, OPERATORE con l'area non configurata | `E_REPARTO_SENZA_PROFILO`     |
 | Permission «riservate» (admin, portale, shop)              | `E_ACCESSO_RISERVATO_ADMIN` / `_PORTALE` / `_SHOP` |
 
 `ZeroERPPermission` mette `self.code = "E_REPARTO_SENZA_PROFILO"` solo su quel
@@ -110,7 +110,9 @@ veniva letto e ogni diniego usciva `E_PERMISSION_DENIED` («Permesso negato.»).
 
 La distinzione "senza profilo" vale solo per il ruolo applicativo OPERATORE (utenti portale e
 shop hanno profili legati al ruolo applicativo, non al reparto) e usa
-`PermissionResolver.has_profilo_applicabile_per_area()`.
+`PermissionResolver.area_configurata()`: l'area è configurata se il suo livello viene da un'eccezione
+personale valida o dal profilo. In quel caso il diniego, anche su un oggetto bloccato, è
+`E_PERMISSION_DENIED`: il profilo che manca non ne è la causa.
 
 ## Fail-closed per azioni sconosciute
 

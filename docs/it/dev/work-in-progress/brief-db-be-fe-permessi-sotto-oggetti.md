@@ -2,8 +2,8 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-11
 
-**Riparte: il team BE/FE, col passo 6-ter**: toglie due righe dal suo presidio, corregge tre commenti e prova il giro a
-video (§5.9). Il passo 6 è chiuso il 2026-12-11: applicato su dbdev e scratch, verificato, pgTAP verdi e committato. Il passo 5 (BE e
+**Riparte: Tid, con la prova a video** (passo 6-quater, il copione è nel §5.10). Il passo 6-ter è chiuso il 2026-12-11: il
+presidio e i tre commenti sono corretti, e la catena è provata sul DB vero coi livelli assegnati. Il passo 6 è chiuso il 2026-12-11: applicato su dbdev e scratch, verificato, pgTAP verdi e committato. Il passo 5 (BE e
 FE) è costruito il 2026-12-11 e provato coi test, non ancora a video (§5.8). Il passo 4 è chiuso lo stesso giorno (§5.7). Analisi fatta il 2026-12-04 (§5), D-SO-10 … D-SO-15 decise lo
 stesso giorno (§5.5). D-SO-4, D-SO-5, D-SO-6, D-SO-8 e D-SO-9 sono decise il 2026-12-04 (§3-bis); D-SO-7 è caduta con D-SO-5 (a). D-SO-1 … D-SO-3 decise il 2026-12-04 (§3); l'analisi critica dello stesso giorno ha
 corretto il §1 e aperto le domande del §3-bis. Nasce dalla riscrittura di
@@ -20,11 +20,12 @@ corretto il §1 e aperto le domande del §3-bis. Nasce dalla riscrittura di
 | 5 | team BE/FE | Le rotte con `model_permission`, la lookup degli oggetti con il padre, il drawer figlio con scope proprio, il padre/figlio nella matrice. **Prima**: riaprire il censimento delle rotte di nascita del §5.1 (b), fermo al 2026-12-04 (l'iscrizione da sé dei clienti è venuta dopo: da guardare per prima `POST iscrizioni/<id>/approva/`) ✅ 2026-12-11 | §5.8 | 4 |
 | 6 | sessione DB | `indirizzo` e `contatto` entrano a catalogo (CSV), per ultimi, insieme al seed delle relazioni (anche `conto_bancario`, D-SO-6). Con loro: il guard dei figli in `fn_approva_iscrizione` ✅ 2026-12-11, costruito e applicato (`20261211-08`, `-09`) | §5.9 | 5 |
 | 6-bis | Tid | `/verifica-db` in una sessione nuova ✅ 2026-12-11; l'apply su dbdev e scratch ✅ 2026-12-11; il runner dei tre pgTAP toccati, la doc rigenerata e il commit ✅ 2026-12-11 | §5.9 | 6 |
-| 6-ter | team BE/FE | Togliere `indirizzo` e `contatto` da `_IN_ATTESA_DI_CATALOGO`; tre commenti indietro; la prova a video | §5.9 | 6-bis |
-| 7 | sessione DB | Verifica del ritorno BE/FE; archiviazione | — | 6-ter |
+| 6-ter | team BE/FE | Togliere `indirizzo` e `contatto` da `_IN_ATTESA_DI_CATALOGO`; tre commenti indietro; la prova della catena sul DB vero ✅ 2026-12-11 | §5.10 | 6-bis |
+| 6-quater | Tid | La prova a video, col copione; il commit del 6-ter | §5.10 | 6-ter |
+| 7 | sessione DB | Verifica del ritorno BE/FE; archiviazione | — | 6-quater |
 
 **Decisioni aperte di Tid:** nessuna.
-**Da committare:** niente. I passi 4, 5 e 6 sono committati il 2026-12-11 (§5.7, §5.8, §5.9).
+**Da committare:** il passo 6-ter (§5.10). I passi 4, 5 e 6 sono committati il 2026-12-11 (§5.7, §5.8, §5.9).
 
 > **Chi scrive:** sessione backend (`dev/backend-tid`), 2026-12-02. **A chi:** Tid; poi team DB e team BE/FE.
 >
@@ -653,3 +654,53 @@ non serve: nessuna tabella, trigger o privilegio nuovo.
 
 Guide del §5.4: la riga «Indirizzi e contatti a catalogo» è uscita dalle evoluzioni (§12 della guida dei permessi), perché è
 fatta.
+
+### 5.10 Il passo 6-ter, e la prova a video (2026-12-11)
+
+**Fatto** (le richieste 1 e 2 del §5.9):
+
+* `_IN_ATTESA_DI_CATALOGO` è vuoto: nessun oggetto in attesa. Il presidio `test_catalogo_oggetti_rotte` è verde (9 test);
+* corretti i commenti di `iscrizioni_operatore_repository.py`, `test_catalogo_oggetti_rotte.py` e `constants.js`.
+
+**La catena, provata sul DB vero** (dbdev, da `zeroerp_app`, in transazione annullata, con azienda, operatore e cliente
+costruiti). L'operatore ha `TUTTO` su Anagrafiche e sul cliente; i livelli su `indirizzo` e `contatto` li scrive il verbo
+del SUPER_ADMIN; le rotte sono chiamate nel processo, senza middleware né browser.
+
+| Livello del figlio | Scheda del soggetto | Lettura del figlio (soggetto e ruolo) | Scrittura del figlio | Nascita di cliente e soggetto, «Approva» | `fn_guard_livello` in `TUTTO` |
+| --- | --- | --- | --- | --- | --- |
+| `TUTTO` su tutti e due | li porta | 200 | permessa | permessa | passa |
+| `LETTURA` su tutti e due | li porta | 200 | 403 | 403 `E_PERMESSO_NEGATO` | rifiuta |
+| `BLOCCATO` su uno solo | omette quello, porta l'altro | 403 su quello, 200 sull'altro | 403 su quello, permessa sull'altro | 403 `E_PERMESSO_NEGATO` | rifiuta quello |
+| `BLOCCATO` su tutti e due | omette tutti e due | 403 | 403 | 403 `E_PERMESSO_NEGATO` | rifiuta |
+
+La `PATCH` del soggetto che porta indirizzi è un 403 quando `indirizzo` non è `TUTTO`. ⚠️ «Permessa» vuol dire che la
+chiamata supera il permesso: la scrittura non è stata eseguita. Non provati qui: la scelta «Usa» di vendite e magazzino
+e l'`email_suggerita`, che hanno i loro test.
+
+**Il copione a video (Tid).** Serve un operatore di prova che non sia SUPER_ADMIN (per lui vale sempre `TUTTO`), con
+`TUTTO` su Anagrafiche, Vendite e Magazzino. I livelli si cambiano nella scheda dei permessi dell'operatore; dopo ogni
+cambio si ricarica la pagina con l'operatore di prova.
+
+1. **La matrice**, area Anagrafiche. `indirizzo`, `contatto` e `conto_bancario` hanno una riga sola ciascuno, dopo i padri,
+   con «di: …» e i quattro padri (cliente, fornitore, soggetto, vettore). Il livello si salva e resta alla riapertura.
+2. **`indirizzo` in `LETTURA`**, cliente in `TUTTO`:
+   * gli indirizzi del cliente si aprono, senza aggiungere, modificare né eliminare;
+   * in un documento di vendita l'indirizzo si sceglie ancora («Usa»), e in un magazzino anche;
+   * in un cliente e in un soggetto nuovi il «Salva» è spento, col motivo «Serve il permesso di scrittura anche su: …»;
+   * in una domanda d'iscrizione «Approva» è spento con lo stesso motivo (lista e dettaglio), «Rifiuta» no.
+3. **`indirizzo` in `BLOCCATO`**, cliente in `TUTTO`:
+   * nella scheda del soggetto, nelle voci di menu e nei badge gli indirizzi sono spenti, col motivo «…: accesso bloccato per
+     il tuo utente.»; i contatti restano aperti, coi loro conteggi;
+   * nel magazzino la scelta dell'indirizzo è spenta, col motivo.
+4. **`contatto` in `BLOCCATO`**, `indirizzo` in `TUTTO`: lo stesso, a parti invertite.
+5. **`conto_bancario` in `BLOCCATO`**: il drawer dei conti non mostra dati (il difetto corretto al passo 5).
+6. **Il ritorno**: tolti i livelli, tutto torna scrivibile.
+
+**Corretto nello stesso giro** (Tid, 2026-12-11), emerso dalla prova della catena. Con un reparto senza profilo sull'area, ogni
+403 per livello insufficiente usciva `E_REPARTO_SENZA_PROFILO`, anche quando il livello veniva da un'eccezione personale
+(sull'oggetto, con l'area concessa, oppure sull'area stessa). Ora quel codice esce solo se l'area non l'ha configurata nessuno, né
+col profilo né con un'eccezione valida; negli altri casi è il diniego generico. `PermissionResolver.area_configurata` prende il
+posto di `has_profilo_applicabile_per_area`; i quattro casi sono in `core/tests/db/test_area_configurata_db.py`. Aggiornati i
+manuali `permissions_resolver`, `zeroerp_permission`, `error-handling-api` e `fn_get_profili_accesso_applicabili`. Guide
+(`guide_coinvolte.py`): `architettura-permessi-e-autorizzazioni`, `risorse-umane-e-accessi` e `architettura-multi-face-auth` coerenti,
+nessuna descrive il messaggio del diniego.

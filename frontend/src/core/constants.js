@@ -1131,8 +1131,9 @@ export const READONLY_DOMAINS = {
 export const READONLY_MODELS = {
   ARTICOLO: 'articolo',
   CLIENTE: 'cliente',
-  // Figlio di soggetto, cliente, fornitore, vettore e psp (come `indirizzo` e
-  // `conto_bancario`): ha il suo livello, e senza override vale l'area.
+  // Figlio di soggetto, cliente, fornitore e vettore (come `indirizzo` e
+  // `conto_bancario`): ha il suo livello, e senza override vale l'area. Il psp
+  // non e' fra i padri: sta in un'altra area (Pagamenti).
   CONTATTO: 'contatto',
   CONTO_BANCARIO: 'conto_bancario',
   CONTRATTO: 'contratto',
