@@ -1,23 +1,25 @@
 # Migliorie generali da test valutazione
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-10
+## ⏭️ Chi riparte — aggiornato al 2026-12-11
 
-**Riparte: Tid** con la decisione sul cancello B-7 (riga 1): finché è rosso la suite pgTAP in CI non gira. Poi il
+**Riparte: Tid** con l'apply di `20261210-55` e dei due CSV (riga 1): il cancello B-7 è deciso e corretto, e torna verde
+quando questo lavoro è su `Tito-dev`. Fino ad allora la suite pgTAP in CI non gira. Poi il **team BE** (riga 1-bis) e il
 **team DB** sui rossi noti. **Tid** ha anche le decisioni che tengono ferme D7 e D31. L'ultima corsa intera,
 `48533048877` (10-12, `b16b53f75`, merge della PR #417), dà 14 rossi su 1.238, tutti noti: le 2 regressioni dell'08-12
 sono chiuse. La scorecard di §5 è del 10-12.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
-| 1 | Tid, poi team DB | Il cancello B-7: `E_MAG_CHIAMATA_NON_VALIDA` e `E_MAG_STORNO_INCOERENTE` hanno preso una classe in più coi giri 1 e 2 di `magazzino`. O codici nuovi, o la baseline con la ragione | corsa `48616103168` (10-12) | — |
+| 1 | Tid, poi team DB | Il cancello B-7, deciso da Tid l'11-12. `E_MAG_CHIAMATA_NON_VALIDA` resta solo guard di parametro: il movimento che non è un'uscita, in `magazzino.fn_consuma_blocchi`, prende `E_MAG_USCITA_NON_VALIDA` (`TECNICO`). `E_MAG_STORNO_INCOERENTE` prende la classe `PARAMETRO` in baseline: la causale di storno senza originale è G1-f della revisione di `magazzino`, stesso significato. Tolti i 4 rientrati. Scritto e provato sullo scratch. Restano l'apply, la doc rigenerata e la conferma della CI | `20261210-55`, `db/baseline-codici-errore-famiglie.tsv` | — |
+| 1-bis | team BE | Rigenerare `error_policies_generated.py` (`./manage-env.sh genera_error_policies`): entra `E_MAG_USCITA_NON_VALIDA`, e con lui i codici del giro 4 di `magazzino`, che mancano ancora. Aggiungere la frase di `E_MAG_USCITA_NON_VALIDA` in `error_messages_fallback.py` | `backend/apps/core/services/` | l'apply della riga 1 |
 | 2 | team DB | L'indice ridondante `ix_vendite_preventivi_righe_preventivo_id`: lo copre `uq_preventivi_righe_riga_nr`, nato con `20261208-08` | `dbops.vw_indici_ridondanti_prefisso` | — |
 | 3 | team DB | D7: i rossi noti della CI (14: 11 `ASSERZIONE`, 3 `ERRORE_FIXTURE`), uno per uno | §3 D7 | — |
 | 4 | Tid | D7: i test legati a dati di macchina; il ramo «ultimo SUPER_ADMIN» | §3 D7 | — |
 | 5 | Tid | D31: le sorgenti di orario e consumo (le domande le prepara il team DB) | §3 D31 | le sorgenti |
 
-Decisioni aperte di Tid: righe 1, 4 e 5. Lavoro da committare: questa rilettura e i due documenti degli indicatori.
+Decisioni aperte di Tid: righe 4 e 5. Lavoro da committare: la riga 1.
 
-> **Ultima revisione: 2026-12-10** (testata, §3 D7, checklist e scorecard di §5; il corpo di D8, D9, D11 e D31 è del 2026-11-14). Valutazione dello strato DB, aperta
+> **Ultima revisione: 2026-12-11** (testata e righe B-7; il 10-12 testata, §3 D7, checklist e scorecard di §5; il corpo di D8, D9, D11 e D31 è del 2026-11-14). Valutazione dello strato DB, aperta
 > il 2026-09-08. Qui sta
 > **solo ciò che è vivo**: chi riparte, i difetti aperti (§3), cosa non è un difetto (§4), la
 > scorecard (§5) e la checklist delle voci aperte (§6). La valutazione di febbraio (§1), ciò che è
@@ -338,7 +340,7 @@ al 2026-09-08, salvo dove è scritta un'altra data:
 | `dbops.codici_errore_senza_policy` | ✅ **0** dal 2026-08-07 — ⛔ *non* il conteggio di `vw_codici_errore_da_dichiarare` (824 al 14-11, 702 al 23-10), che è la misura: vedi sotto |
 | `db/pgtap/baseline-rossi-ci.tsv` | **22** file (5 `ERRORE_FIXTURE`, 17 `ASSERZIONE`), toccato l'11-11 (−`test-indirizzi-fallback`); alla corsa `43577800656` (14-11) **un rientrato da togliere e una regressione** fuori registro, rossa dall'11-11 (D7) — 23 certificati il 01-11 dalla `41326840441`, era 358; nato il 09-09 con 407 |
 | `db/pgtap/baseline-rossi-scratch.tsv` | **20** file (4 `ERRORE_FIXTURE`, 16 `ASSERZIONE`) al 13-11 — 22 al 01-11, 24 su 916 al 27-10, 147 su 887 al 20-10 |
-| `db/baseline-codici-errore-famiglie.tsv` (B-7) | **220** codici, riallineata il 07-11 (219 al 01-11, 212 al 13-10); la CI del 14-11 ne dà 2 rientrati da togliere |
+| `db/baseline-codici-errore-famiglie.tsv` (B-7) | **209** codici all'11-12: fuori 4 rientrati, dentro `E_MAG_USCITA_NON_VALIDA` (212 al 10-12, 220 al 07-11, 219 al 01-11, 212 al 13-10) |
 | `SOGLIA_THROWS_SENZA_DISCRIMINANTE` | **109** al 14-11 (110 al 27-10, 115 al 13-10, 117 al 26-09, 129 all'08-09) |
 | `dbops.vw_fk_da_decidere` | **498** al 14-11. ⚠️ Non confrontabile col 57 di prima: il 2026-11-10 (`20261110-49`, `-50`, `brief-db-revisione-dbops` N6-N7) la vista vecchia, `vw_fk_con_indice_missing_policy`, è ritirata perché contava anche FK già coperte; la nuova conta le FK scoperte senza decisione, o decise e non applicate. È il primo numero vero, non una crescita |
 | `db/pgtap/baseline-rossi.tsv` | **3** file (2 `ERRORE_FIXTURE`, 1 `ASSERZIONE`), fermo dal 01-11 — 4 al 27-10, 6 al 23-10, 7 al 13-10, 12 al 24-09, erano 19 |
@@ -437,7 +439,7 @@ regola). I numeri sono quelli della testata.
 | **Osservabilità dei presidi** | 🟠 medio | 7,5 | **7,5/10** | Il catalogo dei presidi è a 61 voci. Nessun fatto nuovo su ciò che la tiene: il rumore dei processi ritirati nella vista dei job |
 | **Gestione del debito** | 🟠 medio | 7,5 | **8/10** | Sale: D18, ferma da otto settimane, è chiusa; le 151 funzioni che passavano al log il `tx_id` della riga sono a zero, col cancello; registro della CI 17 → 14, scratch 14 → 12. Non di più: le FK da decidere salgono a 513 senza un verso, `throws_ok` è fermo a 93, i runner `owner` non sono riletti, e un indice ridondante è tornato |
 | **Pattern trigger e automazioni** | 🟡 basso | 7,5 | **8/10** | Sale: l'ordine dei guard è una regola scritta, fase per fase (lucchetti, immutabilità, padre, valore), e il padre inesistente ha un'automazione sola. La fase è al 76%. Restano i residui a registro (prefisso accorciato su otto tabelle) e il per-figlia (927, D9) |
-| **Error handling / codici errore** | 🟡 basso | 9 | **9/10** | Codici senza policy a zero, 995 nominabili tutti dichiarati. Due codici di `magazzino` hanno allargato il loro significato e il cancello B-7 li ha fermati: il presidio morde, la decisione manca. Sei `W_` senza messaggio (D11-bis) |
+| **Error handling / codici errore** | 🟡 basso | 9 | **9/10** | Codici senza policy a zero, 995 nominabili tutti dichiarati. Due codici di `magazzino` hanno allargato il loro significato e il cancello B-7 li ha fermati: il presidio morde; deciso l'11-12 (testata, riga 1). Sei `W_` senza messaggio (D11-bis) |
 | **Disciplina Liquibase** | 🟡 basso | 9 | **9/10** | 589 changeSet in undici giorni, nessuno nuovo senza `logicalFilePath` (36 file, fermi, e ancora senza presidio) |
 | **Documentazione** | 🟡 basso | 8,5 | **8,5/10** | Ferma: la copertura regge il passo dello sviluppo. Su 1.700 funzioni, 73 (4,3%) non sono nominate in nessuna pagina scritta a mano, nota di dominio o guida; erano 60 su 1.562 (3,8%). Tre guide nuove (righe del documento, distinta dei kit, unità di misura) coprono le regole; manca quella di `magazzino` |
 | **Naming** | 🟡 basso | 8 | **8/10** | Fase dei trigger al 76%. I vincoli (94-99%) non sono riletti |
@@ -484,7 +486,7 @@ policy inerti di `acquisti` (D4 → D8, a registro con la ragione) e i
 * [ ] **D7, la CI di `Tito-dev`** — la regressione del 29-11 (`dbops/test-storico-scope-policy-v1`)
       è chiusa dalla correzione del 01-12 (`11de105b3`, nell'archivio §7 D7). Anche le 2 dell'08-12
       (`rls/test-rls-viste-security-invoker`, `vendite/test-fn-resi-da-accreditare-chiusura-v1`) sono chiuse (09-12).
-      ⏳ Aperto: il cancello B-7, che ferma la corsa prima della suite (testata, riga 1); i 3 rientrati sono tolti
+      ⏳ Il cancello B-7, che ferma la corsa prima della suite, è corretto l'11-12 e aspetta la CI (testata, riga 1); i 3 rientrati sono tolti
       dal registro il 09-12 (17 → 14).
 
 ### 🟠 La sostanza

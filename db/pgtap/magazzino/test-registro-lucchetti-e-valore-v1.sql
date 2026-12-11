@@ -14,7 +14,7 @@
 -- ⚠️ La concorrenza vera vuole due sessioni e un pgTAP ne ha una: qui si guarda QUALI lucchetti
 --   restano presi (pg_locks), non chi aspetta chi.
 --
--- Elenco test (plan 35):
+-- Elenco test (plan 36):
 --    Il valore:
 --    1) 3 pezzi per 10: l'uscita di tutti porta via 10, non 9,999999
 --    2) ...e la coppia vale zero
@@ -41,7 +41,7 @@
 --   19) magazzini e articoli in numero diverso -> rifiuto
 --   20) nessuna riga: nessun errore
 --    Il consumo:
---   21) non si consuma su uno storno
+--   21) non si consuma su uno storno -> E_MAG_USCITA_NON_VALIDA
 --   22) senza beneficiario: zero
 --    La spia:
 --   23) il mondo costruito dalla primitiva non ha divergenze
@@ -60,12 +60,14 @@
 --   33) ...ma il suo costo unitario resta quello dell'originale
 --   34) ...e l'uscita dopo non ha un valore ne' un costo negativo
 --   35) CONTROLLO: se il valore c'e', lo storno lo copia intero
+--    Il consumo, il movimento che non c'e':
+--   36) un identificativo valido senza movimento -> E_MAG_USCITA_NON_VALIDA
 -- ------------------------------------------------------------
 BEGIN;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(35);
+SELECT plan(36);
 
 CREATE TEMP TABLE _az AS SELECT * FROM dbops.fn_pgtap_crea_emittente_operatore();
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT auth_user_id FROM _az)); END $ctx$;
@@ -286,8 +288,8 @@ SELECT lives_ok(
 -- 21-22) il consumo
 SELECT throws_like(
     $$ SELECT magazzino.fn_consuma_blocchi(storno, cliente_soggetto_ruolo_id) FROM _z, _m $$,
-    '%un''uscita del registro, non uno storno%',
-    '21) i blocchi li consuma un''uscita, non uno storno');
+    '%non può consumare i blocchi: serve un''uscita del registro, non uno storno%',
+    '21) i blocchi li consuma un''uscita, non uno storno: E_MAG_USCITA_NON_VALIDA');
 SELECT is((SELECT magazzino.fn_consuma_blocchi(uscita, NULL) FROM _z), 0::numeric, '22) nessun beneficiario: niente da consumare');
 
 -- 23-24) la spia
@@ -399,6 +401,12 @@ SELECT is(
     '(0,0)', '34) l''uscita dopo esce a zero, mai a un costo negativo');
 SELECT is((SELECT (pg_temp.valore(st_int), pg_temp.copia(a, intero))::text FROM _fix, _v), '(-100,10)',
     '35) senza uscite in mezzo lo storno porta via tutto il suo valore');
+
+-- 36) il movimento che non c'e'
+SELECT throws_like(
+    $$ SELECT magazzino.fn_consuma_blocchi(9223372036854775807, cliente_soggetto_ruolo_id) FROM _m $$,
+    'Il movimento 9223372036854775807 non può consumare i blocchi%',
+    '36) un identificativo valido senza movimento: E_MAG_USCITA_NON_VALIDA');
 
 SELECT * FROM finish();
 ROLLBACK;

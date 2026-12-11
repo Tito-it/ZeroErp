@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `magazzino.fn_consuma_blocchi`
 
-> **Ultimo aggiornamento**: 10 dicembre 2026
+> **Ultimo aggiornamento**: 11 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -57,8 +57,9 @@ Accetta solo un'**uscita** che non sia uno storno. È riservata: l'applicazione 
 
 ### Codici errore
 
-* `E_MAG_CHIAMATA_NON_VALIDA` — il movimento manca, non esiste, è un'entrata o è uno storno; il
-  beneficiario non è un identificativo valido.
+* `E_MAG_CHIAMATA_NON_VALIDA` — tecnico: il movimento manca, oppure il movimento o il beneficiario non
+  è un identificativo maggiore di zero;
+* `E_MAG_USCITA_NON_VALIDA` — tecnico: il movimento indicato non esiste, è un'entrata o è uno storno.
 
 ---
 
@@ -66,14 +67,15 @@ Accetta solo un'**uscita** che non sia uno storno. È riservata: l'applicazione 
 
 * `db/pgtap/magazzino/test-blocco-beneficiario-v1.sql` — il consumo parziale col residuo, due blocchi
   dal più vecchio, l'altro ruolo, la bolla di trasferimento;
-* `db/pgtap/magazzino/test-registro-lucchetti-e-valore-v1.sql` — lo storno rifiutato, il beneficiario
-  assente.
+* `db/pgtap/magazzino/test-registro-lucchetti-e-valore-v1.sql` — lo storno e il movimento inesistente
+  rifiutati, il beneficiario assente.
 
 ---
 
 ### Note di migrazione
 
 * 2026-12-10 — nasce con `brief-db-revisione-magazzino`.
+* 2026-12-11 — il movimento che non è un'uscita ha il suo codice, `E_MAG_USCITA_NON_VALIDA`.
 
 ---
 
