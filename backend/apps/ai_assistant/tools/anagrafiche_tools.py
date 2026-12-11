@@ -113,12 +113,17 @@ class DettaglioSoggettoTool(AITool):
             endpoint=EndpointGemello(SoggettiDetailView, "GET"),
         )
 
-    # Scopo: Recupera il dettaglio completo di un soggetto.
+    # Scopo: Recupera il dettaglio completo di un soggetto. I figli BLOCCATI per
+    #        chi chiede escono vuoti, come dalla rotta gemella (D-SO-12).
     def execute(self, params: dict[str, Any], request: Any) -> dict[str, Any]:
+        from apps.anagrafiche.oggetti_permesso import FIGLI_DEL_SOGGETTO
         from apps.anagrafiche.services.soggetti_service import SoggettiService
+        from apps.core.api.permissions import cache_permessi_richiesta, oggetti_bloccati
 
+        with cache_permessi_richiesta(request) as cache:
+            bloccati = oggetti_bloccati(request.user, FIGLI_DEL_SOGGETTO, cache=cache)
         svc = SoggettiService()
-        soggetto = svc.get_soggetto(params["soggetto_id"])
+        soggetto = svc.get_soggetto(params["soggetto_id"], figli_bloccati=bloccati)
 
         return {
             "id": soggetto.get("id"),

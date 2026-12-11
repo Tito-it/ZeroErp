@@ -323,6 +323,27 @@ mostrare il figlio accanto ai suoi padri nella matrice dei permessi.
 * La possiede il CSV, come il catalogo. Oggi e' vuota: si riempie quando i primi
   sotto-oggetti entrano a catalogo (§12).
 
+**Le porte di un sotto-oggetto: anche la nascita del padre.** Indirizzi
+(`anagrafiche.indirizzo`, del soggetto e del ruolo), contatti
+(`anagrafiche.contatto`) e conti bancari (`anagrafiche.conto_bancario`) hanno il
+loro livello, che vale **da qualunque scheda** li si apra:
+
+* le rotte e il drawer del figlio chiedono il livello del figlio, non quello del
+  soggetto, del cliente o del fornitore;
+* ⭐ **una rotta che fa nascere il padre chiede `TUTTO` anche sui figli che
+  scrive** (`<metodo>_figli_scritti`, §6.2): un soggetto nasce col suo contatto, un
+  ruolo con la copia degli indirizzi obbligatori. Vale sempre, anche se la richiesta
+  non porta figli. Il cambio di natura di un soggetto lo chiede solo quando porta
+  indirizzi: senza, il soggetto si modifica anche con gli indirizzi in lettura;
+* la scheda del padre **non restituisce** i figli che per chi legge sono `BLOCCATO`:
+  li dà vuoti, e lo schermo dice che l'accesso e' bloccato, non che non ce ne sono;
+* scegliere un indirizzo da un altro dominio (il magazzino, un documento di
+  vendita) e' una lettura: basta `LETTURA`, con `BLOCCATO` la scelta e' spenta.
+
+⚠️ Il livello dei sotto-oggetti lo applicano le rotte e i pulsanti, non il database:
+le scritture di `anagrafiche` non passano da un verbo con guard (§7.4). Un processo
+o un collegamento diretto al database non lo incontra.
+
 **Esempio di uso:** l'amministratore vuole che un operatore del reparto
 Vendite, che ha `TUTTO` sull'area, veda le offerte in sola lettura. Sceglie
 l'oggetto «offerta commerciale» fra quelli personalizzabili e gli assegna
@@ -415,7 +436,8 @@ riceve un override individuale sul model specifico `anagrafiche.clienti`
 a livello `LETTURA`, con motivo descrittivo (es. "Operatore junior:
 puo' vedere i clienti ma non modificarli"). L'override vale solo per
 quel model: tutti gli altri model dell'area restano con il livello del
-profilo del reparto.
+profilo del reparto. Chi ha `TUTTO` sul cliente e `BLOCCATO` sul conto bancario
+lavora sulla scheda del cliente e non ne vede i conti (§4.3).
 
 ### 4.8 Tabella `config.user_override_azioni`
 
@@ -731,6 +753,15 @@ dall'override; questo copre i rari casi in cui la convenzione
 automatica non e' corretta. La regola sta in una funzione sola,
 `script.fn_area_di_oggetto`: la chiama il resolver del backend e la
 chiamano i verbi del DB.
+
+**I figli che una nascita scrive.** Una view che fa nascere un padre coi suoi
+figli li dichiara per metodo: `post_figli_scritti = (("anagrafiche", "indirizzo"),
+("anagrafiche", "contatto"))`. Dopo il permesso del padre, la permission class chiede
+la scrittura su ognuno; chi non ce l'ha riceve 403 `E_PERMESSO_NEGATO`, lo stesso
+codice del guard dei verbi. La dichiarazione la leggono anche i tool dell'assistente
+e il presidio `backend/apps/core/tests/test_catalogo_oggetti_rotte.py`, che tiene
+l'elenco delle nascite. Il controllo che dipende dal corpo della richiesta usa
+`richiedi_livello_oggetto`, nella view.
 
 **Oggetto ricavato dalla richiesta.** Una view che serve piu' oggetti con la
 stessa rotta — il pannello di configurazione, dove l'oggetto dipende dalla
@@ -1658,13 +1689,10 @@ coerente con la filosofia di Zero ERP.
   `CLIENTE`, sui conti della sua azienda) stanno sulle stesse tabelle e si aprono
   solo a una sessione con quella veste; le vesti e i loro legami sono sotto il
   perimetro dell'azienda (§6.3).
-- **Permessi sotto-oggetti:** oggi indirizzi e contatti non sono a catalogo e
-  valgono come la loro area. L'evoluzione prevista li porta a catalogo come
-  oggetti con un permesso proprio (es. "TUTTO su cliente, BLOCCATO sugli
-  indirizzi"), che vale da qualunque scheda li si apra e resta sotto il tetto
-  della sua area. Il padre non limita il figlio: serve a mostrarlo raggruppato
-  sotto di lui nella matrice del pannello per area, non su una schermata ad
-  albero (scartata il 2026-09-05). Un figlio puo' avere piu' padri.
+- **Indirizzi e contatti a catalogo:** tutte le loro porte chiedono gia' il loro
+  livello (§4.3), ma i due oggetti non sono ancora nel catalogo: finche' non ci
+  entrano, insieme alle relazioni coi padri, il livello che le porte ricevono e'
+  quello dell'area. Il conto bancario a catalogo c'e' gia'.
 - **Ambito per unita' organizzativa sui dati:** limitare la visibilita' delle righe
   per reparto.
 - **Workflow permissions:** stati avanzati (es. transizione BOZZA → EMESSA) come
@@ -1672,8 +1700,8 @@ coerente con la filosofia di Zero ERP.
 - **Audit trail permessi:** log storico delle modifiche ai profili e agli override.
 - **Dashboard permessi operatore:** la vista riepilogativa "cosa puo' fare questo
   utente" e' coperta dall'endpoint dei permessi effettivi (§13) e dal pannello
-  per area dell'operatore; il padre/figlio nella matrice arrivera' con i
-  sotto-oggetti.
+  per area dell'operatore, dove un figlio ha una riga sola, dopo i suoi padri,
+  con i padri nominati («di: …»).
 
 ---
 
@@ -1698,6 +1726,11 @@ Serve quando un operatore risulta `BLOCCATO` su un model specifico e bisogna
 distinguere la causa: override oggetto, profilo dell'area, tetto dell'area o
 configurazione assente. Per il tetto, il pannello permessi dell'operatore mostra
 la voce come «limitata dall'area».
+
+Se un operatore ha `TUTTO` sul cliente, sul fornitore o sul soggetto e la
+**creazione** gli viene rifiutata (`E_PERMESSO_NEGATO`, col «Salva» spento e il motivo
+a schermo), la causa e' un figlio: `indirizzo` o `contatto` non sono in `TUTTO`
+(§4.3). Lo stesso per «Approva» su una domanda d'iscrizione, che crea un cliente.
 
 ### 13.2 L'audit degli override
 

@@ -29,6 +29,7 @@ from apps.anagrafiche.services.soggetti_service import SoggettiService
 class RuoloContattiView(DomainAPIView):
     """GET lista contatti del ruolo, POST crea contatto per il ruolo."""
     area_funzionale = "anagrafiche"
+    model_permission = ("anagrafiche", "contatto")
 
     @extend_schema(
         parameters=[
@@ -79,6 +80,7 @@ class RuoloContattiView(DomainAPIView):
 class RuoloContattiDetailView(DomainAPIView):
     """PATCH aggiorna, DELETE elimina contatto del ruolo."""
     area_funzionale = "anagrafiche"
+    model_permission = ("anagrafiche", "contatto")
 
     @extend_schema(
         request=inline_serializer(name="RuoloContattoUpdateReq", fields={
@@ -112,6 +114,7 @@ class RuoloContattiDetailView(DomainAPIView):
 class RuoloContattoPredefinitoView(DomainAPIView):
     """POST rende il contatto del ruolo il predefinito del suo contesto."""
     area_funzionale = "anagrafiche"
+    model_permission = ("anagrafiche", "contatto")
 
     @extend_schema(
         request=None,

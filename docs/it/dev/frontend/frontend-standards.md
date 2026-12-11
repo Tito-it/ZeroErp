@@ -4061,20 +4061,26 @@ Un drawer puo' comportarsi in due modi rispetto ai permessi livello oggetto:
 
 | Tipo | Dichiara scope proprio | Quando usare | Esempio |
 | --- | --- | --- | --- |
-| **Autonomo** | `useReadonlyMode(READONLY_DOMAINS.X, READONLY_MODELS.Y)` al setup | Il model e' catalogato in `config.area_model_overrides` (l'admin puo' bloccarlo singolarmente) | `ContiBancariDrawer` → `(READONLY_DOMAINS.ANAGRAFICHE, READONLY_MODELS.CONTO_BANCARIO)` |
+| **Autonomo** | `useReadonlyMode(READONLY_DOMAINS.X, READONLY_MODELS.Y)` al setup | Il model e' catalogato in `config.area_model_overrides` (l'admin puo' bloccarlo singolarmente) | `ContiBancariDrawer` → `(READONLY_DOMAINS.ANAGRAFICHE, READONLY_MODELS.CONTO_BANCARIO)`; `IndirizziSoggettoDrawer` (`INDIRIZZO`), `ContattiSoggettoDrawer` (`CONTATTO`) |
 | **Figlio puro** | solo `useInjectReadonly()` | Il model non e' nel catalogo, si eredita il readonly del parent | `IndirizzoDrawer`, `ContoBancarioForm` |
+
+Le porte vengono prima del catalogo: un drawer dichiara il suo scope **prima** che la riga del model entri in
+`config.area_model_overrides` (e' cosi' per `INDIRIZZO` e `CONTATTO`). Finche' non c'e', risponde il livello dell'area.
 
 **Drawer autonomo — template**:
 
 ```js
 // anagrafiche/components/ContiBancariDrawer.vue
-import { useReadonlyMode, useInjectBlocked } from '@/core/composables/useReadonlyMode'
+import { useReadonlyMode } from '@/core/composables/useReadonlyMode'
 import { READONLY_DOMAINS, READONLY_MODELS } from '@/core/constants'
 
 // Dichiara scope proprio (l'OR interno rispetta anche eredita' dal parent)
-const { isReadonly } = useReadonlyMode(READONLY_DOMAINS.ANAGRAFICHE, READONLY_MODELS.CONTO_BANCARIO)
-const isBlocked = useInjectBlocked()
+const { isReadonly, isBlocked } = useReadonlyMode(READONLY_DOMAINS.ANAGRAFICHE, READONLY_MODELS.CONTO_BANCARIO)
 ```
+
+⛔ `isBlocked` si prende da `useReadonlyMode`, **non** da `useInjectBlocked()`: un `inject` nello stesso componente
+legge il provider del **padre**, mai il proprio `provide`, e il pannello seguirebbe il blocco della scheda che apre
+il drawer. ⛔ Con `isBlocked` la lista non si chiede nemmeno: sarebbe un 403.
 
 ```vue
 <Drawer ...>
@@ -4110,6 +4116,10 @@ function buildRowActions(data) {
   ]
 }
 ```
+
+Per i figli del soggetto (contatto, indirizzo, conto bancario) questa lettura e' gia' in `useFigliSoggetto`
+(`bloccato`, `motivoBlocco`), che da' anche la **frase** per il tooltip e il motivo per cui una nascita e' spenta
+(`motivoNascita`: chi crea un soggetto o un ruolo scrive anche contatto e indirizzo).
 
 **Cosa succede se sbagli e metti `useReadonlyMode` su un drawer figlio puro?**
 Nulla di rotto: `fn_resolve_livello_oggetto` fa fallback al livello area se il model non e' catalogato. Ma e' codice inutile che suggerisce una granularita' che non esiste — lascialo solo sui drawer veramente autonomi.
@@ -4288,7 +4298,7 @@ import { READONLY_DOMAINS, READONLY_MODELS, TAB_ENTITIES } from '@/core/constant
 | Enum | Scopo | Esempi |
 | --- | --- | --- |
 | `READONLY_DOMAINS` | Area (schema DB) passata come **primo arg** a `useReadonlyMode` | `AMM_SOFTWARE`, `ANAGRAFICHE`, `CATALOGO`, `CONFIG`, `DOCUMENTI`, `MAGAZZINO`, `PAGAMENTI`, `PRATICHE`, `STRUMENTI`, `VENDITE` (elenco completo al 2026-09-26; `PAGAMENTI` e' entrato quel giorno, prima le view di pagamenti passavano la stringa) |
-| `READONLY_MODELS` | Model specifico (permessi v2) come **secondo arg** opzionale a `useReadonlyMode` | `CONTRATTO`, `CLIENTE`, `FORNITORE`, `ARTICOLO`, `UNITA_MISURA`, `CONTO_BANCARIO`, `SOGGETTO`, `PROMO_ARTICOLO` |
+| `READONLY_MODELS` | Model specifico (permessi v2) come **secondo arg** opzionale a `useReadonlyMode` | `CONTRATTO`, `CLIENTE`, `FORNITORE`, `ARTICOLO`, `UNITA_MISURA`, `CONTO_BANCARIO`, `CONTATTO`, `INDIRIZZO`, `SOGGETTO`, `PROMO_ARTICOLO` |
 | `TAB_ENTITIES` | Chiave cross-tab per `emitDataChanged` + `useTabFreshness` / `onDataChanged` | `CONTRATTO`, `PRATICA`, `ARTICOLO`, `FORNITORE`, `PREVENTIVO`, `PROMO_ARTICOLI`, ... |
 
 ### Regola operativa

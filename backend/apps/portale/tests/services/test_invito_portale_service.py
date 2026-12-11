@@ -30,6 +30,7 @@ Indice test eseguiti:
 17b) GetStatoAccessiTests.test_email_suggerita_dall_identita_esistente — il primo referente vince sui contatti
 17d) GetStatoAccessiTests.test_email_suggerita_dai_contatti_del_ruolo — senza identita', i contatti del ruolo
 17e) GetStatoAccessiTests.test_email_suggerita_nessuna — niente identita' ne' contatto: None
+17f) GetStatoAccessiTests.test_email_suggerita_coi_contatti_bloccati — D-SO-12: i contatti non si leggono
 18) DisattivaVesteTests.test_disattiva_cliente_portale_attivo_revoca_e_chiude — anche sessioni della veste e cache
 19) DisattivaVesteTests.test_disattiva_veste_di_un_altro_soggetto_404 — E_VESTE_NON_TROVATA
 20) DisattivaVesteTests.test_disattiva_fornitore_portale
@@ -812,7 +813,7 @@ class GetStatoAccessiTests(TestCase):
             {"stato": "PENDING", "identita_id": 502, "auth_user_id": 11, "utilizzabile": False},
         ]
         from apps.portale.services.invito_portale_service import InvitoPortaleService
-        result = InvitoPortaleService().get_stato_accessi_cliente(1)
+        result = InvitoPortaleService().get_stato_accessi_cliente(1, legge_contatti=True)
         self.assertEqual([v["identita_id"] for v in result["portale"]], [500, 502])
         self.assertNotIn("shop", result)
         repo.list_referenti.assert_called_once_with(100, "CLIENTE")
@@ -831,7 +832,7 @@ class GetStatoAccessiTests(TestCase):
             "invito_inviato_at": "2026-04-21", "token_scade_at": "2026-04-24",
         }]
         from apps.portale.services.invito_portale_service import InvitoPortaleService
-        result = InvitoPortaleService().get_stato_accessi_fornitore(77)
+        result = InvitoPortaleService().get_stato_accessi_fornitore(77, legge_contatti=True)
         self.assertEqual(result["portale"][0]["stato"], "PENDING")
         self.assertNotIn("shop", result)  # fornitori no shop
 
@@ -840,7 +841,7 @@ class GetStatoAccessiTests(TestCase):
         MockRepo.return_value.get_cliente_info.return_value = None
         from apps.portale.services.invito_portale_service import InvitoPortaleService
         with self.assertRaises(ServiceError) as ctx:
-            InvitoPortaleService().get_stato_accessi_cliente(999)
+            InvitoPortaleService().get_stato_accessi_cliente(999, legge_contatti=True)
         self.assertEqual(ctx.exception.code, "E_CLIENTE_NON_TROVATO")
 
     # ── email_suggerita (2026-11-21) ─────────────────────────────────
@@ -871,7 +872,7 @@ class GetStatoAccessiTests(TestCase):
             {**self._REFERENTE, "identita_id": 503, "email": "secondo@fornitore.test"},
         ]
         from apps.portale.services.invito_portale_service import InvitoPortaleService
-        result = InvitoPortaleService().get_stato_accessi_fornitore(77)
+        result = InvitoPortaleService().get_stato_accessi_fornitore(77, legge_contatti=True)
         self.assertEqual(result["email_suggerita"], "gia@fornitore.test")
         repo.get_email_contatto_suggerita.assert_not_called()
 
@@ -886,9 +887,9 @@ class GetStatoAccessiTests(TestCase):
         repo.get_email_contatto_suggerita.return_value = "principale@x.test"
         from apps.portale.services.invito_portale_service import InvitoPortaleService
         svc = InvitoPortaleService()
-        self.assertEqual(svc.get_stato_accessi_fornitore(77)["email_suggerita"], "principale@x.test")
+        self.assertEqual(svc.get_stato_accessi_fornitore(77, legge_contatti=True)["email_suggerita"], "principale@x.test")
         repo.get_email_contatto_suggerita.assert_called_with("u-77", 101)
-        self.assertEqual(svc.get_stato_accessi_cliente(1)["email_suggerita"], "principale@x.test")
+        self.assertEqual(svc.get_stato_accessi_cliente(1, legge_contatti=True)["email_suggerita"], "principale@x.test")
         repo.get_email_contatto_suggerita.assert_called_with("u-1", 100)
 
     @patch(_REPO, autospec=True)
@@ -899,7 +900,29 @@ class GetStatoAccessiTests(TestCase):
         repo.get_email_contatto_suggerita.return_value = None
         from apps.portale.services.invito_portale_service import InvitoPortaleService
         self.assertIsNone(
-            InvitoPortaleService().get_stato_accessi_fornitore(77)["email_suggerita"])
+            InvitoPortaleService().get_stato_accessi_fornitore(77, legge_contatti=True)["email_suggerita"])
+
+    @patch(_REPO, autospec=True)
+    def test_email_suggerita_coi_contatti_bloccati(self, MockRepo):
+        """Contatti BLOCCATI per chi legge (D-SO-12): il ripiego sui contatti
+        si salta; l'email di un referente gia' invitato resta."""
+        repo = MockRepo.return_value
+        repo.get_fornitore_info.return_value = self._FORNITORE_INFO
+        repo.get_cliente_info.return_value = self._CLIENTE_INFO
+        from apps.portale.services.invito_portale_service import InvitoPortaleService
+        svc = InvitoPortaleService()
+        for referenti, attesa in (
+            ([], None),
+            ([{**self._REFERENTE, "email": "gia@x.test"}], "gia@x.test"),
+        ):
+            repo.list_referenti.return_value = referenti
+            for stato in (
+                svc.get_stato_accessi_cliente(1, legge_contatti=False),
+                svc.get_stato_accessi_fornitore(77, legge_contatti=False),
+            ):
+                with self.subTest(attesa=attesa):
+                    self.assertEqual(stato["email_suggerita"], attesa)
+        repo.get_email_contatto_suggerita.assert_not_called()
 
 
 class DisattivaVesteTests(TestCase):

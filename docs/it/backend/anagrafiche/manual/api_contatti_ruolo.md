@@ -13,8 +13,8 @@ determinato dai campi nullable: `soggetto_id` (sempre presente),
 `soggetto_ruolo_id` (se livello ruolo), `istanza_utility_id` (se specifico istanza).
 
 L'autenticazione avviene tramite token JWT. Le risposte seguono l'envelope
-standard `{"data": ..., "meta": {...}}`. Permesso: area `anagrafiche`
-(`DomainAPIView`).
+standard `{"data": ..., "meta": {...}}`. Permesso: area `anagrafiche`,
+oggetto `("anagrafiche", "contatto")` (`model_permission`), lo stesso dei contatti del soggetto.
 
 ## Base URL
 

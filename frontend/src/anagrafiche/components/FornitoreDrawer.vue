@@ -180,7 +180,8 @@ async function onSave() {
   }
 }
 
-const canSave = computed(() => isEdit.value || !!soggettoSelezionato.value)
+const canSave = computed(() =>
+  isEdit.value || (!!soggettoSelezionato.value && !nascita.motivoPermesso.value))
 
 </script>
 

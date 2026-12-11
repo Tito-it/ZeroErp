@@ -120,7 +120,7 @@ class CambioNaturaSoggettoDbTests(unittest.TestCase):
     #    la terna di «Elimina i dati societari», accesa per la ditta.
     def test_dettaglio_porta_le_nature_proponibili(self):
         di = self._ditta()
-        det = self._service().get_soggetto(di)
+        det = self._service().get_soggetto(di, figli_bloccati=frozenset())
         self.assertNotIn("tipi_modificabili_ids", det)
         nature = {n["tipo_soggetto_dettaglio_id"]: n for n in det["nature_proponibili"]}
         self.assertEqual(set(nature), set(self.tipo.values()))
@@ -207,7 +207,7 @@ class CambioNaturaSoggettoDbTests(unittest.TestCase):
     def test_elimina_dati_societari_rifiutato_se_la_natura_li_richiede(self):
         sc = self._societa()
         svc = self._service()
-        det = svc.get_soggetto(sc)
+        det = svc.get_soggetto(sc, figli_bloccati=frozenset())
         self.assertIs(det["can_elimina_dati_societari"], False)
         self.assertEqual(det["can_elimina_dati_societari_reason"], "E_DATI_SOCIETARI_NON_ELIMINABILI")
         self.assertEqual(

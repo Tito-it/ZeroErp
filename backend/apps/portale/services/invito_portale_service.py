@@ -191,19 +191,24 @@ class InvitoPortaleService:
     #    lo stato `NESSUNO` scritto qui.
     # ⭐ Un elenco solo dal 2026-12-04 (§5.10.5): l'elenco `shop` (vesti
     #    SHOP_CUSTOMER) non c'e' piu', le vesti di prima sono CLIENTE.
-    def get_stato_accessi_cliente(self, cliente_id: int) -> dict[str, Any]:
+    # `legge_contatti`: chi legge vede i contatti? (`contatto` non BLOCCATO).
+    def get_stato_accessi_cliente(
+        self, cliente_id: int, *, legge_contatti: bool,
+    ) -> dict[str, Any]:
         info = self._cliente_info(cliente_id)
         portale = self._repo.list_referenti(
             int(info["soggetto_ruolo_id"]), RUOLO_APPLICATIVO_CLIENTE,
         )
         return {
             "portale": portale,
-            "email_suggerita": self._email_suggerita(info, portale),
+            "email_suggerita": self._email_suggerita(info, portale, legge_contatti=legge_contatti),
         }
 
     # Scopo: I referenti di un fornitore (solo FORNITORE_PORTALE: i fornitori
     # non accedono allo shop B2C). Stessa forma del cliente.
-    def get_stato_accessi_fornitore(self, fornitore_id: int) -> dict[str, Any]:
+    def get_stato_accessi_fornitore(
+        self, fornitore_id: int, *, legge_contatti: bool,
+    ) -> dict[str, Any]:
         info = self._fornitore_info(fornitore_id)
         portale = self._repo.list_referenti(
             int(info["soggetto_ruolo_id"]),
@@ -211,7 +216,7 @@ class InvitoPortaleService:
         )
         return {
             "portale": portale,
-            "email_suggerita": self._email_suggerita(info, portale),
+            "email_suggerita": self._email_suggerita(info, portale, legge_contatti=legge_contatti),
         }
 
     # Scopo: L'email da proporre nell'invito, una regola per cliente e
@@ -223,14 +228,18 @@ class InvitoPortaleService:
     #        (`soggetto_email`) e sul fornitore era la PEC ritirata.
     # ⚠️ E' una proposta, non una scelta: per invitare un referente in piu'
     #    l'operatore scrive l'email della persona nuova.
+    # ⛔ Con i contatti BLOCCATI per chi legge il passo (2) si salta: l'email
+    #    di un contatto non esce dalla scheda del cliente (D-SO-12/13).
     def _email_suggerita(
-        self, info: dict[str, Any], *referenti: list[dict[str, Any]],
+        self, info: dict[str, Any], *referenti: list[dict[str, Any]], legge_contatti: bool,
     ) -> str | None:
         for elenco in referenti:
             for voce in elenco:
                 email = (voce.get("email") or "").strip()
                 if email:
                     return email
+        if not legge_contatti:
+            return None
         return self._repo.get_email_contatto_suggerita(
             str(info["soggetto_id"]), int(info["soggetto_ruolo_id"]),
         )

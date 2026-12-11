@@ -9,12 +9,14 @@
 # metodo senza una richiesta HTTP (la usano i tool dell'assistente AI).
 # PassaggioDocumento: l'azione di un cambio di stato, letta dalla riga della
 # matrice invece che dichiarata a mano (`<metodo>_passaggio`).
+# oggetto_concede / richiedi_livello_oggetto / oggetti_bloccati: il livello su
+# un oggetto che non e' quello della rotta (un figlio del padre).
 # ------------------------------------------------------------
 
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -31,7 +33,7 @@ from apps.core.services.auth_constants import (
     RUOLO_APPLICATIVO_OPERATORE,
 )
 from apps.core.services.permissions_cache import load_user_cache, save_user_cache
-from apps.core.services.permissions_resolver import LIVELLO_MAP, PermissionResolver
+from apps.core.services.permissions_resolver import LIVELLO_MAP, Oggetto, PermissionResolver
 from apps.core.services.service_errors import ServiceError
 
 logger = logging.getLogger(__name__)
@@ -57,6 +59,7 @@ class MotivoDiniego(StrEnum):
     LIVELLO_INSUFFICIENTE = "livello_insufficiente"
     OGGETTO_SENZA_RICHIESTA = "oggetto_senza_richiesta"
     PASSAGGIO_SENZA_RICHIESTA = "passaggio_senza_richiesta"
+    FIGLIO_NON_SCRIVIBILE = "figlio_non_scrivibile"
 
 
 # Scopo: L'esito di una decisione di permesso, con cio' che serve a chi la
@@ -73,6 +76,7 @@ class EsitoPermesso:
     livello: str | None = None
     richiesto: str | None = None
     ruolo_app: str | None = None
+    oggetto: Oggetto | None = None
 
 
 _CONSENTITO = EsitoPermesso(consentito=True)
@@ -353,6 +357,65 @@ def richiedi_se_stesso_o_amministratore(
     )
 
 
+# Scopo: BB — il livello dell'utente su UN oggetto concede questo tipo di
+#        accesso (`view`/`add`/`change`/`delete`)? Serve a chi deve sapere di un
+#        oggetto che NON e' quello della rotta: i figli che una nascita scrive,
+#        quelli che la rotta del padre restituisce (D-SO-4, D-SO-12 di
+#        brief-db-be-fe-permessi-sotto-oggetti).
+# ⚠️ L'area la ricava il DB dall'oggetto (`script.fn_resolve_livello_oggetto`
+#    non legge piu' il parametro dell'area): qui si passa l'app_label solo
+#    perche' la firma lo chiede. SUPER_ADMIN = TUTTO lo decide il DB.
+def oggetto_concede(
+    user: Any, oggetto: Oggetto, accesso: str, *, cache: dict[str, Any],
+) -> bool:
+    app_label, model_name = oggetto
+    livello = PermissionResolver.get_livello_oggetto(
+        user, app_label, model_name, app_label, cache=cache,
+    )
+    return accesso in LIVELLO_MAP.get(livello, frozenset())
+
+
+# Scopo: BB — come `oggetto_concede`, ma chi non ce l'ha e' un 403
+#        `E_PERMESSO_NEGATO`, lo stesso codice del guard dei verbi
+#        (`script.fn_guard_livello`). Per il controllo CONDIZIONATO, che
+#        dipende dal corpo; quello che vale sempre si dichiara sulla view con
+#        `<metodo>_figli_scritti`, dove il presidio e i tool dell'AI lo leggono.
+def richiedi_livello_oggetto(
+    user: Any, oggetto: Oggetto, accesso: str, *, cache: dict[str, Any],
+) -> None:
+    if oggetto_concede(user, oggetto, accesso, cache=cache):
+        return
+    # Si chiede anche la sola lettura (D-SO-16): motivo e dettaglio dicono
+    # quale dei due accessi manca.
+    in_lettura = accesso == "view"
+    motivo = (
+        MotivoDiniego.LIVELLO_INSUFFICIENTE if in_lettura
+        else MotivoDiniego.FIGLIO_NON_SCRIVIBILE
+    )
+    logger.warning(
+        "security.permission_denied user_id=%s reason=%s oggetto=%s required=%s",
+        user.id, motivo, ".".join(oggetto), accesso,
+    )
+    raise ServiceError(
+        code="E_PERMESSO_NEGATO",
+        message=_MSG_PERMESSO_NEGATO,
+        detail=(
+            f"Serve l'accesso in {'lettura' if in_lettura else 'scrittura'} "
+            f"su {'.'.join(oggetto)}."
+        ),
+    )
+
+
+# Scopo: BB — quali di questi oggetti l'utente non puo' nemmeno leggere: cio'
+#        che la rotta di un padre omette dalla risposta (D-SO-12).
+def oggetti_bloccati(
+    user: Any, oggetti: Iterable[Oggetto], *, cache: dict[str, Any],
+) -> frozenset[Oggetto]:
+    return frozenset(
+        o for o in oggetti if not oggetto_concede(user, o, "view", cache=cache)
+    )
+
+
 class ZeroERPPermission(BasePermission):
     """Permission class centrale di Zero ERP.
 
@@ -375,6 +438,10 @@ class ZeroERPPermission(BasePermission):
       quando l'oggetto dipende dalla richiesta (una tabella nel path): il
       livello si chiede su quell'oggetto e sulla sua area; ``None`` ricade
       sull'area della classe. Valutata sulla classe, senza richiesta, nega
+    - ``<action>_figli_scritti = ((app_label, model_name), ...)`` quando la
+      chiamata fa nascere un padre insieme ai suoi figli: oltre al permesso
+      del padre serve la scrittura su OGNI figlio, sempre, anche se il corpo
+      non ne porta (D-SO-4 e D-SO-14, brief-db-be-fe-permessi-sotto-oggetti)
     """
 
     # Codice del 403, scritto a ogni diniego (DRF lo legge con getattr):
@@ -468,6 +535,52 @@ class ZeroERPPermission(BasePermission):
         # SUPER_ADMIN bypass — single source of truth per il privilegio admin.
         if PermissionResolver.is_super_admin(user, cache=cache):
             return _CONSENTITO
+        esito = cls._valuta_porta(
+            user, view, method=method, action=action, accesso=accesso, cache=cache,
+        )
+        if not esito.consentito:
+            return esito
+        return cls._valuta_figli_scritti(
+            user, view, method=method, action=action, cache=cache,
+        )
+
+    # Scopo: I figli che la chiamata scrive insieme al padre
+    #        (`<chiave>_figli_scritti`): serve la scrittura su ciascuno.
+    # ⭐ Dopo la porta del padre: chi non ha il padre riceve il diniego del
+    #    padre, non quello di un figlio.
+    @classmethod
+    def _valuta_figli_scritti(
+        cls, user: Any, view: Any, *, method: str, action: str | None, cache: dict[str, Any],
+    ) -> EsitoPermesso:
+        chiave = action if action else method.lower()
+        figli = getattr(view, f"{chiave}_figli_scritti", None) if chiave else None
+        # ⚠️ Si riconosce dal TIPO, come `PassaggioDocumento`: una view finta
+        #    (un Mock) ha qualunque attributo, e non deve aprire il ramo.
+        if not isinstance(figli, tuple):
+            return _CONSENTITO
+        for figlio in figli:
+            if not oggetto_concede(user, figlio, "add", cache=cache):
+                return EsitoPermesso(
+                    consentito=False,
+                    motivo=MotivoDiniego.FIGLIO_NON_SCRIVIBILE,
+                    richiesto="add",
+                    oggetto=figlio,
+                )
+        return _CONSENTITO
+
+    # Scopo: La porta della rotta: l'azione di processo, il passaggio, o il
+    #        livello su oggetto e area. Il bypass SUPER_ADMIN e' gia' deciso.
+    @classmethod
+    def _valuta_porta(
+        cls,
+        user: Any,
+        view: Any,
+        *,
+        method: str,
+        action: str | None,
+        accesso: str | None,
+        cache: dict[str, Any],
+    ) -> EsitoPermesso:
         # Il ruolo serve solo al messaggio del diniego d'area (`_esito_livello`):
         # si legge dopo il bypass, perche' a chi passa non serve.
         ruolo_app = PermissionResolver.get_ruolo_applicativo(user, cache=cache)
@@ -634,6 +747,15 @@ class ZeroERPPermission(BasePermission):
                 "security.permission_denied user_id=%s reason=area_non_definita "
                 "view=%s path=%s",
                 user.id, type(view).__name__, request.path,
+            )
+        elif motivo is MotivoDiniego.FIGLIO_NON_SCRIVIBILE and esito.oggetto:
+            # Lo stesso codice del guard dei verbi e del controllo
+            # condizionato (`richiedi_livello_oggetto`).
+            self.code = "E_PERMESSO_NEGATO"
+            logger.warning(
+                "security.permission_denied user_id=%s reason=figlio_non_scrivibile "
+                "oggetto=%s required=%s path=%s",
+                user.id, ".".join(esito.oggetto), esito.richiesto, request.path,
             )
         elif motivo is MotivoDiniego.LIVELLO_INSUFFICIENTE and esito.area:
             logger.warning(

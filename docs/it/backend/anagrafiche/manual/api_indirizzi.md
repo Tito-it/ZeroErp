@@ -15,6 +15,8 @@ Gli indirizzi dettaglio rappresentano un indirizzo fisico completo (via, civico,
 ```
 
 Tutte le richieste richiedono autenticazione JWT (header `Authorization: Bearer <token>`).
+Permesso: la sola area `anagrafiche`. L'oggetto `("anagrafiche", "indirizzo")` non vale qui: governa gli
+indirizzi di un soggetto o di un ruolo ([api_soggetti](api_soggetti.md) §7, [api_indirizzi_ruolo](api_indirizzi_ruolo.md)).
 
 ---
 

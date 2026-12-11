@@ -834,11 +834,20 @@ class AmmSoftwareRepository:
     # ⛔ Fino al 2026-09-28 l'elenco era la costante Python
     #    `_MODEL_OVERRIDE_RISERVATI`, preventiva e senza riscontro a DB: due
     #    elenchi dei riservati, ritirata la copia (regola del 2).
+    # ⭐ `padri`: le chiavi `app_label.model_name` dei padri dell'oggetto
+    #    (`config.area_model_relations`), vuoto per chi non e' un figlio. Servono
+    #    alla matrice per nominarli accanto alla riga (D-SO-15 di
+    #    brief-db-be-fe-permessi-sotto-oggetti): NON cambiano nessun livello.
     def list_model_overrides(self) -> list[dict[str, Any]]:
         sql = """
             SELECT amo.id, amo.app_label, amo.model_name, amo.riservato,
                    af.id AS area_id,
-                   af.schema_db AS area_schema, af.descrizione AS area_descrizione
+                   af.schema_db AS area_schema, af.descrizione AS area_descrizione,
+                   ARRAY(SELECT r.padre_app_label || '.' || r.padre_model_name
+                           FROM config.area_model_relations r
+                          WHERE r.figlio_app_label = amo.app_label
+                            AND r.figlio_model_name = amo.model_name
+                          ORDER BY 1) AS padri
               FROM config.area_model_overrides amo
               JOIN config.aree_funzionali af ON af.id = amo.area_id
              ORDER BY af.descrizione, amo.app_label, amo.model_name

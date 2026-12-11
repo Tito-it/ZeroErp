@@ -31,6 +31,7 @@ import { formatCurrency } from '../../core/utils/format'
 import { labelOrCode } from '../../core/utils/i18nLabel'
 import { statoIscrizioneSeverity } from '../../core/utils/severity'
 import { getIscrizione } from '../api/anagrafiche'
+import { useFigliSoggetto } from '../composables/useFigliSoggetto'
 import * as vocabolari from '../utils/vocabolariAnagrafici'
 
 const props = defineProps({
@@ -66,15 +67,19 @@ defineExpose({ ricarica })
 
 const approvazione = useAzioneRiga(AZIONE_RIGA_ISCRIZIONE.APPROVA)
 const rifiuto = useAzioneRiga(AZIONE_RIGA_ISCRIZIONE.RIFIUTA)
+// Approvare fa nascere il soggetto col suo contatto e i suoi indirizzi: serve
+// la scrittura anche su quelli, e il backend la pretende.
+const { motivoNascita } = useFigliSoggetto()
 
 const azioni = computed(() => {
   const d = domanda.value
   if (!d || !props.puoDecidere) return []
+  const motivoApprova = approvazione.motivo(d) ?? motivoNascita.value
   return [
     {
       key: 'approva', kind: 'state', severity: 'success',
       label: t('anagrafiche.iscrizioni.approva'), icon: MANAGE_ICONS.APPROVE,
-      disabled: approvazione.bloccata(d), tooltip: approvazione.motivo(d),
+      disabled: !!motivoApprova, tooltip: motivoApprova,
       command: () => emit('approva', d),
     },
     {

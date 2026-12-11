@@ -12,11 +12,15 @@
 //  1. data scelta: il PATCH porta la sola `obsoleto_dal`, come `YYYY-MM-DD`
 //  2. data cancellata: `obsoleto_dal: null`
 //  3. data non toccata: nessun PATCH
+//  4. «Scegli» l'indirizzo segue la LETTURA dell'oggetto indirizzo: spento,
+//     col motivo, solo se e' BLOCCATO (D-SO-13)
 // ------------------------------------------------------------
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { flushPromises } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import Button from 'primevue/button'
 
 const fetchDetail = vi.fn()
 const update = vi.fn()
@@ -25,6 +29,7 @@ vi.mock('../stores/magazzini', () => ({
 }))
 
 const { monta } = await import('../../../test/montaggio')
+const { utenteConPermessi } = await import('../../../test/permessi')
 const { default: MagazzinoDrawer } = await import('./MagazzinoDrawer.vue')
 
 const AppDrawerFinto = defineComponent({
@@ -82,5 +87,18 @@ describe('MagazzinoDrawer — il ritiro', () => {
   it('3. data non toccata: nessun PATCH', async () => {
     await salvaCon(await apri({ obsoleto_dal: '2026-12-01', ritirato: true }))
     expect(update).not.toHaveBeenCalled()
+  })
+})
+
+describe('MagazzinoDrawer — la scelta dell\'indirizzo', () => {
+  it.each([['BLOCCATO', true], ['LETTURA', false]])('4. indirizzo in %s: «Scegli» spento = %s', async (livello, spento) => {
+    setActivePinia(createPinia())
+    utenteConPermessi({
+      aree: { anagrafiche: 'TUTTO', magazzino: 'TUTTO' }, oggetti: { 'anagrafiche.indirizzo': livello },
+    })
+    const w = await apri({ emittente_soggetto_id: 'u-1' })
+    const scegli = w.findAllComponents(Button).find((b) => b.props('label') === 'magazzino.magazzini.scegli_indirizzo')
+    expect(scegli.element.disabled).toBe(spento)
+    expect(w.text().includes('anagrafiche.permessi_figli.bloccato')).toBe(spento)
   })
 })

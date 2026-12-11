@@ -23,6 +23,7 @@ from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serial
 from rest_framework import serializers
 from rest_framework.request import Request
 
+from apps.anagrafiche.oggetti_permesso import FIGLI_DELLA_NASCITA
 from apps.anagrafiche.services.specializzazioni_service import (
     Specializzazione,
     SpecializzazioniService,
@@ -99,6 +100,8 @@ class SpecializzazioneListaView(_SpecializzazioneBase):
     """GET lista paginata, POST nascita su un soggetto esistente."""
 
     is_search_endpoint = True
+    # La nascita scrive anche i figli: serve la scrittura su ognuno (D-SO-4).
+    post_figli_scritti = FIGLI_DELLA_NASCITA
 
     @extend_schema(
         parameters=[

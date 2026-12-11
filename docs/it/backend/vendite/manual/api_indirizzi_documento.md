@@ -53,6 +53,9 @@ Via `handle_post_json`. Due flussi mutuamente esclusivi:
   sulle sei `*_indirizzi`: `E_INDIRIZZO_DOC_NON_DEL_CLIENTE` sul campo
   `tipo_indirizzo_id`. Il backend non ha piu' un controllo suo (dal
   2026-10-12, brief-db-indirizzi-documento-seguono-il-cliente R-BE-2).
+  Oltre al livello del documento serve `LETTURA` su `anagrafiche.indirizzo`
+  (dal 2026-12-11, D-SO-16): con `BLOCCATO` la risposta e' un 403
+  `E_PERMESSO_NEGATO`. L'una-tantum non lo chiede.
 - **UNA-TANTUM** (indirizzo occasionale, D-4): body `{tipo_indirizzo_id, snapshot}`.
   Chiavi ammesse: `intestazione, via, cap, citta, prov, stato, display, email,
   telefono, note` (soli valori scalari, il resto scartato); richiesto almeno
@@ -75,7 +78,8 @@ Via `handle_post_json`. Due flussi mutuamente esclusivi:
   `E_INDIRIZZO_SNAPSHOT_NOT_FOUND` (404, origine inesistente);
   `E_INDIRIZZO_DOC_NON_DEL_CLIENTE` (400, indirizzo d'anagrafica di un altro
   cliente o di un'altra fornitura, campo `tipo_indirizzo_id`);
-  `E_<DOM>_VALIDAZIONE` (payload).
+  `E_<DOM>_VALIDAZIONE` (payload); `E_PERMESSO_NEGATO` (403, picker senza
+  `LETTURA` su `anagrafiche.indirizzo`).
 
 ### Rimozione slot `DELETE .../<id>/indirizzi/<indirizzo_id>/`
 

@@ -1158,6 +1158,9 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_OFFERTA_REVISIONE_STATO_NON_AMMESSO": "Revisione non ammessa nello stato corrente dell'offerta.",
     "E_OFFERTA_RIENTRO_CON_REVISIONE_VIVA": "L'offerta non può uscire dal superamento: esiste ancora una revisione viva su questo documento. Va prima annullata quella.",
     "E_OFFERTA_TRANSIZIONE_NON_AMMESSA": "Transizione di stato non ammessa per l'offerta.",
+    # Lo solleva solo il seed di `config.area_model_relations`, mai una persona.
+    # Senza il `%s` del catalogo (l'oggetto).
+    "E_OGGETTO_PADRE_E_FIGLIO": "Un oggetto dei permessi non puo' essere insieme padre e figlio: le relazioni fra gli oggetti hanno due livelli soli.",
     "E_ONERE_ARTICOLO_MANCANTE": "Articolo-onere non valido: inesistente, non attivo o senza causale associata.",
     "E_ONERE_CAUSALE_NON_VALIDA": "Causale onere non valida o non attiva.",
     "E_ONERE_IMPORTO_NON_VALIDO": "Importo onere non valido: deve essere maggiore di zero.",

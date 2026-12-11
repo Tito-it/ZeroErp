@@ -107,6 +107,9 @@ Perché il controllo è alla conferma:
 * cancellare un soggetto o un ruolo coi suoi indirizzi passa: chi non c'è più non si giudica;
 * chi scrive può comunque chiedere di anticipare i vincoli differiti, e avere il rifiuto subito.
 
+Poiché il titolare nasce coi suoi indirizzi, dall'applicazione lo crea solo chi può anche scrivere gli indirizzi
+(`TUTTO` sull'oggetto `indirizzo`): lo controllano il backend e i pulsanti, non il database.
+
 #### Che cosa manca, prima di salvare
 
 Le funzioni dei mancanti prendono la natura come **parametro**, non la leggono dal soggetto: chi prepara un

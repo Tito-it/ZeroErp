@@ -265,7 +265,9 @@ apre la porta. Lo stato e `utilizzabile` rispondono a due domande (D-G3-1,
 
 `email_suggerita`: l'email con cui il pannello precompila l'invito — il primo
 referente che ne ha una, poi il
-contatto PRINCIPALE del ruolo, poi il predefinito; o `null`.
+contatto PRINCIPALE del ruolo, poi il predefinito; o `null`. Se chi legge ha
+`("anagrafiche", "contatto")` `BLOCCATO`, i contatti non si guardano: resta
+l'email del referente, o `null`.
 
 `stato` ∈ `{PENDING, NON_SPEDITO, ATTIVO, REVOCATA, DISATTIVO}`, di
 `script.fn_stato_veste`:

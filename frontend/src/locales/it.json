@@ -1828,6 +1828,7 @@
     "permessi_cerca": "Cerca area, oggetto o azione…",
     "permessi_solo_override": "Solo con override",
     "permessi_livello_area": "Livello dell'area",
+    "permessi_figlio_di": "di: {padri}",
     "permessi_oggetti_area": "Oggetti",
     "permessi_azioni_area": "Azioni di processo",
     "permessi_area_override": "Override impostati in quest'area (livello, oggetti e azioni)",
@@ -6780,6 +6781,10 @@
       "col_indirizzo": "Chiave",
       "col_principale": "Principale",
       "col_attivo": "Attiva"
+    },
+    "permessi_figli": {
+      "bloccato": "{figlio}: accesso bloccato per il tuo utente.",
+      "scrittura_mancante": "Serve il permesso di scrittura anche su: {figli}."
     },
     "iscrizioni": {
       "col_nominativo": "Nominativo",

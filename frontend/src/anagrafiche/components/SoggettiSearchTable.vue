@@ -78,8 +78,9 @@ function buildExportParams(format) {
 // `<ListaConfigurabile>` emette `data` direttamente (non l'evento Primevue).
 function onRowClick(data) { emit('row-click', data) }
 
-// Azioni di riga del soggetto (sub-drawer anagrafici). Conto bancario
-// disabilitato se l'oggetto e' BLOCCATO per l'operatore (evita 403).
+// Azioni di riga del soggetto (sub-drawer anagrafici). Contatti, indirizzi e
+// conto bancario sono disabilitati se il loro oggetto e' BLOCCATO per
+// l'operatore (evita 403).
 function buildRowActions(data) {
   return [
     ...azioniSottoDrawer(data),

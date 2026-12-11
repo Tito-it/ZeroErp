@@ -10,7 +10,8 @@
 import { ref, computed, watch, provide, inject } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { READONLY_KEY } from '../../core/composables/useReadonlyMode'
-import { MANAGE_ICONS } from '../../core/constants'
+import { MANAGE_ICONS, READONLY_MODELS } from '../../core/constants'
+import { useFigliSoggetto } from '../composables/useFigliSoggetto'
 import {
   listRuoloContatti, listRuoloIndirizzi, listRuoloContiBancari,
   listSoggettoContatti, listSoggettoIndirizzi, listSoggettoContiBancari
@@ -23,6 +24,7 @@ import { PUNTI_ESTENSIONE, precaricaPunto } from '../../core/estensioni'
 import Button from 'primevue/button'
 
 const { t } = useI18n()
+const { bloccato, motivoBlocco } = useFigliSoggetto()
 
 // Readonly per i sub-drawer aperti dai badge: OR fra parent (split o
 // LETTURA area/oggetto, propagato da useReadonlyMode) e preview di
@@ -58,44 +60,58 @@ const counts = ref({ indirizzi: 0, contatti: 0, conti: 0 })
 const loading = ref(false)
 const activeDrawer = ref(null) // 'contatti' | 'indirizzi' | 'conti' | null
 
+// I tre figli: la lettura del ruolo e del soggetto, e le due chiavi della
+// cascata del ruolo da sommare.
+const FIGLI = {
+  contatti: {
+    modello: READONLY_MODELS.CONTATTO, ruolo: listRuoloContatti, soggetto: listSoggettoContatti,
+    chiavi: ['contatti_ruolo', 'contatti_soggetto'],
+  },
+  indirizzi: {
+    modello: READONLY_MODELS.INDIRIZZO, ruolo: listRuoloIndirizzi, soggetto: listSoggettoIndirizzi,
+    chiavi: ['indirizzi_ruolo', 'indirizzi_soggetto'],
+  },
+  conti: {
+    modello: READONLY_MODELS.CONTO_BANCARIO, ruolo: listRuoloContiBancari, soggetto: listSoggettoContiBancari,
+    chiavi: ['conti_ruolo', 'conti_ereditati'],
+  },
+}
+
+// Scopo: il numero di un figlio. BLOCCATO per chi legge: non si chiede (403).
+// ⚠️ Ognuno per conto suo: con una `Promise.all` sola, un figlio rifiutato
+//    azzerava anche il numero degli altri due.
+async function contaFiglio({ modello, ruolo, soggetto, chiavi }) {
+  if (bloccato(modello)) return 0
+  try {
+    if (!isRuolo.value) {
+      const dati = (await soggetto(props.soggettoId)).data?.data
+      return dati?.results?.length || dati?.length || 0
+    }
+    const params = props.istanzaUtilityId ? { istanza_utility_id: props.istanzaUtilityId } : {}
+    const dati = (await ruolo(props.soggettoRuoloId, params)).data?.data || {}
+    return chiavi.reduce((n, k) => n + (dati[k]?.length || 0), 0)
+  } catch {
+    return 0
+  }
+}
+
 // Scopo: carica conteggi da API ruolo o soggetto in base al context.
 async function fetchCounts() {
   if (!ownerId.value) return
   loading.value = true
   try {
-    if (isRuolo.value) {
-      const params = props.istanzaUtilityId ? { istanza_utility_id: props.istanzaUtilityId } : {}
-      const [cont, ind, conti] = await Promise.all([
-        listRuoloContatti(props.soggettoRuoloId, params),
-        listRuoloIndirizzi(props.soggettoRuoloId, params),
-        listRuoloContiBancari(props.soggettoRuoloId, params),
-      ])
-      const contData = cont.data?.data || {}
-      const indData = ind.data?.data || {}
-      const contiData = conti.data?.data || {}
-      counts.value = {
-        contatti: (contData.contatti_ruolo?.length || 0) + (contData.contatti_soggetto?.length || 0),
-        indirizzi: (indData.indirizzi_ruolo?.length || 0) + (indData.indirizzi_soggetto?.length || 0),
-        conti: (contiData.conti_ruolo?.length || 0) + (contiData.conti_ereditati?.length || 0),
-      }
-    } else {
-      const [cont, ind, conti] = await Promise.all([
-        listSoggettoContatti(props.soggettoId),
-        listSoggettoIndirizzi(props.soggettoId),
-        listSoggettoContiBancari(props.soggettoId),
-      ])
-      counts.value = {
-        contatti: cont.data?.data?.results?.length || cont.data?.data?.length || 0,
-        indirizzi: ind.data?.data?.results?.length || ind.data?.data?.length || 0,
-        conti: conti.data?.data?.results?.length || conti.data?.data?.length || 0,
-      }
-    }
-  } catch {
-    counts.value = { indirizzi: 0, contatti: 0, conti: 0 }
+    const [contatti, indirizzi, conti] = await Promise.all(
+      [FIGLI.contatti, FIGLI.indirizzi, FIGLI.conti].map(contaFiglio),
+    )
+    counts.value = { contatti, indirizzi, conti }
   } finally {
     loading.value = false
   }
 }
+
+// Scopo: l'etichetta del badge: col numero, che a un figlio BLOCCATO non si dice.
+const etichettaBadge = (chiave, testo) =>
+  (bloccato(FIGLI[chiave].modello) ? testo : `${counts.value[chiave]} ${testo}`)
 
 watch([() => props.soggettoRuoloId, () => props.soggettoId], () => {
   if (ownerId.value) fetchCounts()
@@ -110,27 +126,36 @@ watch(activeDrawer, (newVal, oldVal) => {
 
 <template>
   <div v-if="ownerId" class="preview-badges">
-    <Button
-      outlined :icon="MANAGE_ICONS.INDIRIZZI"
-      :label="`${counts.indirizzi} ${t('anagrafiche.clienti.gestisci_indirizzi')}`"
-      :loading="loading"
-      class="app-badge-anteprima"
-      @click="activeDrawer = 'indirizzi'"
-    />
-    <Button
-      outlined :icon="MANAGE_ICONS.CONTI_BANCARI"
-      :label="`${counts.conti} ${t('anagrafiche.clienti.gestisci_conti')}`"
-      :loading="loading"
-      class="app-badge-anteprima"
-      @click="activeDrawer = 'conti'"
-    />
-    <Button
-      outlined :icon="MANAGE_ICONS.CONTATTI"
-      :label="`${counts.contatti} ${t('anagrafiche.clienti.gestisci_contatti')}`"
-      :loading="loading"
-      class="app-badge-anteprima"
-      @click="activeDrawer = 'contatti'"
-    />
+    <span v-tooltip.top="motivoBlocco(FIGLI.indirizzi.modello)">
+      <Button
+        outlined :icon="MANAGE_ICONS.INDIRIZZI"
+        :label="etichettaBadge('indirizzi', t('anagrafiche.clienti.gestisci_indirizzi'))"
+        :loading="loading"
+        :disabled="bloccato(FIGLI.indirizzi.modello)"
+        class="app-badge-anteprima"
+        @click="activeDrawer = 'indirizzi'"
+      />
+    </span>
+    <span v-tooltip.top="motivoBlocco(FIGLI.conti.modello)">
+      <Button
+        outlined :icon="MANAGE_ICONS.CONTI_BANCARI"
+        :label="etichettaBadge('conti', t('anagrafiche.clienti.gestisci_conti'))"
+        :loading="loading"
+        :disabled="bloccato(FIGLI.conti.modello)"
+        class="app-badge-anteprima"
+        @click="activeDrawer = 'conti'"
+      />
+    </span>
+    <span v-tooltip.top="motivoBlocco(FIGLI.contatti.modello)">
+      <Button
+        outlined :icon="MANAGE_ICONS.CONTATTI"
+        :label="etichettaBadge('contatti', t('anagrafiche.clienti.gestisci_contatti'))"
+        :loading="loading"
+        :disabled="bloccato(FIGLI.contatti.modello)"
+        class="app-badge-anteprima"
+        @click="activeDrawer = 'contatti'"
+      />
+    </span>
     <!-- I badge che altri domini contribuiscono all'anteprima (oggi: gli
          accessi web di portale, §1.6). Ricevono tutte le prop del soggetto
          e decidono da se' se mostrarsi (core/estensioni.js). -->

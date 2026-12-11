@@ -24,6 +24,7 @@ from apps.core.db._helpers import (
     add_ricerca_full_condition,
     fetch_paged_with_total,
     limiti_pagina,
+    lista_paginata,
     row_to_dict,
     sql_lateral_primo_motivo,
     sql_order_clause,
@@ -48,15 +49,16 @@ TIPI_SISTEMA: tuple[str, ...] = ("PROCESSO", "API_CLIENT")
 
 # Whitelist ORDER BY di «Altri accessi»: chiave = `campo_sorgente` del catalogo
 # (lista 104), valore = colonna della vista. Le colonne che il seed dichiara
-# ordinabili, tutte e sole.
+# ordinabili, tutte e sole. ⚠️ Senza alias: `lista_paginata` ordina SOPRA la
+# SELECT della lista, dove l'alias `v` non c'e' piu'.
 ACCESSI_ALTRI_ORDER_COLUMNS: dict[str, str] = {
-    "nome_visualizzato": "v.nome_visualizzato",
-    "username": "v.username",
-    "stato_accesso": "v.stato_accesso",
-    "nessun_accesso": "v.nessun_accesso",
-    "secondo_fattore_stato": "v.secondo_fattore_stato",
-    "bloccata": "v.bloccata",
-    "ultimo_accesso": "v.ultimo_accesso",
+    "nome_visualizzato": "nome_visualizzato",
+    "username": "username",
+    "stato_accesso": "stato_accesso",
+    "nessun_accesso": "nessun_accesso",
+    "secondo_fattore_stato": "secondo_fattore_stato",
+    "bloccata": "bloccata",
+    "ultimo_accesso": "ultimo_accesso",
 }
 
 # Whitelist ORDER BY di «Di sistema» (lista 105), stessa forma.
@@ -75,16 +77,14 @@ ACCESSI_SISTEMA_ORDER_COLUMNS: dict[str, str] = {
 _LATERAL_BLOCCO = sql_lateral_primo_motivo("script.fn_check_credenziale_bloccabile(au.id)", "blocco")
 
 # Il primo motivo per cui la credenziale non si elimina (`[]` = si elimina),
-# per il dettaglio (`au`) e per le righe di «Altri accessi» (`v`): la stessa
+# per il dettaglio (`au`) e per la pagina di «Altri accessi» (`p`): la stessa
 # check che il verbo `fn_elimina_credenziale` solleva (brief-db-elimina-
-# credenziale-senza-veste §7.3). ⚠️ Sulla lista gira per riga filtrata (sotto
-# la `COUNT(*) OVER ()`): con una veste la check esce subito, e la ricerca
-# della storia (una lettura per FK) tocca le sole credenziali senza vesti.
+# credenziale-senza-veste §7.3). Sulla lista la innesta `_sql_con_elimina`.
 _LATERAL_ELIMINA_DETTAGLIO = sql_lateral_primo_motivo(
     "script.fn_check_credenziale_eliminabile(au.id)", "elimina",
 )
-_LATERAL_ELIMINA_RIGA = sql_lateral_primo_motivo(
-    "script.fn_check_credenziale_eliminabile(v.auth_user_id)", "elimina",
+_LATERAL_ELIMINA_PAGINA = sql_lateral_primo_motivo(
+    "script.fn_check_credenziale_eliminabile(p.auth_user_id)", "elimina",
 )
 
 # La terna dell'eliminazione, stessa famiglia del blocco (`can_block`,
@@ -95,6 +95,21 @@ _COLONNE_ELIMINA = """
        elimina.reason AS delete_reason,
        elimina.reason_key AS delete_reason_key,
        elimina.dettaglio AS delete_dettaglio"""
+
+
+# Scopo: Aggiunge la capability dell'eliminazione alla PAGINA di «Altri
+#        accessi» (`dopo_pagina` di `lista_paginata`): la check gira per riga
+#        mostrata e non per riga filtrata sotto la `COUNT(*) OVER ()`
+#        (R-P26-2 di brief-db-accessi-area-clienti).
+# ⚠️ `ordine` si ripete: quello di una sottoquery non sopravvive alla join.
+def _sql_con_elimina(sql: str, ordine: str) -> str:
+    return f"""
+        SELECT p.*,{_COLONNE_ELIMINA}
+          FROM ({sql}) p
+          {_LATERAL_ELIMINA_PAGINA}
+        {ordine}
+    """  # noqa: S608 — sql da costanti e frammenti letterali, ordine da whitelist, valori come parametri
+
 
 # Cosa si PUO' cercare; cosa si cerca lo dice il catalogo (`ricercabile_full`).
 # Colonne semplici della vista: la tupla, con l'alias `v`.
@@ -141,9 +156,9 @@ class AccessiRepository:
         params: list[Any] = []
         if ruolo_applicativo is not None:
             # Una veste di quel tipo fra le vesti della credenziale, accesa o no.
-            conditions.append(
-                "v.vesti @> jsonb_build_array(jsonb_build_object('ruolo_applicativo', %s::text))"
-            )
+            # ⛔ Non `v.vesti @> …`: filtrare su `vesti` la fa calcolare per ogni
+            #    credenziale. `vesti_elenco` porta gli stessi ruoli e costa poco.
+            conditions.append("%s = ANY (string_to_array(v.vesti_elenco, ', '))")
             params.append(ruolo_applicativo)
         if stato_accesso is not None:
             conditions.append("v.stato_accesso = %s")
@@ -165,22 +180,24 @@ class AccessiRepository:
         ordinamento = sql_order_clause(
             order_by, order_dir,
             colonne=ACCESSI_ALTRI_ORDER_COLUMNS,
-            default="v.nome_visualizzato",
-            tiebreak="v.auth_user_id",
+            default="nome_visualizzato",
+            tiebreak="auth_user_id",
         )
         safe_limit, safe_offset = limiti_pagina(limit, offset)
-        sql = f"""
-            SELECT v.*,{_COLONNE_ELIMINA},
-                   COUNT(*) OVER () AS total_count
-              FROM anagrafiche.vw_accessi_altri v
-              {_LATERAL_ELIMINA_RIGA}
-             WHERE {" AND ".join(conditions)}
-             ORDER BY {ordinamento}
-             LIMIT %s OFFSET %s
-        """  # noqa: S608 — WHERE da frammenti letterali + colonne _RICERCA_ACCESSI_ALTRI, ORDER BY da whitelist, LATERAL e colonne da costanti di modulo, valori come parametri
         # `vesti` e il dettaglio del motivo arrivano decodificati dal lettore
-        # comune (`fetch_paged_with_total`).
-        return fetch_paged_with_total(sql, [*params, safe_limit, safe_offset], offset=safe_offset)
+        # comune (`fetch_paged_with_total`, sotto `lista_paginata`).
+        return lista_paginata(
+            select_sql=f"""
+                SELECT v.*
+                  FROM anagrafiche.vw_accessi_altri v
+                 WHERE {" AND ".join(conditions)}
+            """,  # noqa: S608 — WHERE da frammenti letterali + colonne _RICERCA_ACCESSI_ALTRI, valori come parametri
+            params=params,
+            order_clause=ordinamento,
+            limit=safe_limit,
+            offset=safe_offset,
+            dopo_pagina=_sql_con_elimina,
+        )
 
     # Scopo: Le credenziali di categoria SISTEMA (`anagrafiche.vw_accessi_sistema`):
     #        utenti tecnici dei processi automatici e API_CLIENT. Filtri: tipo,

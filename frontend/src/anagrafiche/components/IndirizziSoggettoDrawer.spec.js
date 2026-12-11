@@ -33,11 +33,17 @@
 //   9) soggetto: il verbo del soggetto, e il motivo di riga dal registro
 //  10) ruolo, il picker NON risponde: «Copia come…» resta accesa (una lettura
 //      fallita non e' «nessun tipo ammesso»), e il clic rilegge il picker
+//  11) scelta (D-SO-13), indirizzo in LETTURA: «Usa» e le azioni del chiamante
+//      restano, le scritture no
+//  12) scelta, chiamante in sola lettura: niente «Usa» ne' azioni extra
+//  13) indirizzo BLOCCATO: nessuna richiesta, il pannello al posto dell'elenco;
+//      restano i due pezzi del chiamante
 // ------------------------------------------------------------
 
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import Button from 'primevue/button'
 
 const api = vi.hoisted(() => ({
@@ -74,6 +80,9 @@ vi.mock('../../core/composables/useAzioneRiga', () => ({
 }))
 
 const { monta } = await import('../../../test/montaggio')
+const { utenteConPermessi } = await import('../../../test/permessi')
+const { READONLY_KEY } = await import('../../core/composables/useReadonlyMode')
+const { default: AccessoBloccatoPanel } = await import('../../core/components/AccessoBloccatoPanel.vue')
 const { default: IndirizziSoggettoDrawer } = await import('./IndirizziSoggettoDrawer.vue')
 
 const AppDrawerFinto = defineComponent({
@@ -105,8 +114,9 @@ const TIPO_SPENTO = {
 }
 const TIPO_AMMESSO = { codice_interno: 'FATT', descrizione: 'Fatturazione', obbligatorio: false, ammesso: true }
 
-async function apri(props) {
+async function apri(props, opts = {}) {
   const w = monta(IndirizziSoggettoDrawer, { visible: false, ...props }, {
+    ...opts,
     global: {
       stubs: {
         AppDrawer: AppDrawerFinto, IndirizzoSoggettoForm: FormFinto,
@@ -125,6 +135,8 @@ const haAggiungi = (w) => w.findAllComponents(Button)
 describe('IndirizziSoggettoDrawer — «Aggiungi» dal picker dei tipi', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    setActivePinia(createPinia())
+    utenteConPermessi({ aree: { anagrafiche: 'TUTTO' } })
     registro.bloccata.mockReturnValue(false)
     registro.motivo.mockReturnValue(undefined)
     api.listRuoloIndirizzi.mockResolvedValue(risposta({ indirizzi_ruolo: [], indirizzi_soggetto: [] }))
@@ -300,5 +312,46 @@ describe('IndirizziSoggettoDrawer — «Aggiungi» dal picker dei tipi', () => {
     const dialog = await copia(w, RIGA_RUOLO)
     expect(dialog.props('visible')).toBe(true)
     expect(dialog.props('tipi')).toEqual([TIPO_AMMESSO])
+  })
+
+  const SCELTA = { context: 'ruolo', soggettoId: 50, selectable: true }
+  const SLOT = { slots: { 'pre-list': '<i class="del-documento" />', 'extra-actions': '<i class="libero" />' } }
+  const usa = (w) => w.findAllComponents(Button)
+    .filter(b => b.props('label') === 'anagrafiche.indirizzo_soggetto.usa')
+
+  function conUnaRiga() {
+    api.listRuoloIndirizzi.mockResolvedValue(risposta({ indirizzi_ruolo: [RIGA_RUOLO], indirizzi_soggetto: [] }))
+    api.listRuoloTipiIndirizzo.mockResolvedValue(risposta({ results: [TIPO_AMMESSO] }))
+  }
+
+  it('11) indirizzo in LETTURA: si sceglie e non si modifica', async () => {
+    utenteConPermessi({ aree: { anagrafiche: 'TUTTO' }, oggetti: { 'anagrafiche.indirizzo': 'LETTURA' } })
+    conUnaRiga()
+    const w = await apri(SCELTA, SLOT)
+    expect(haAggiungi(w)).toBe(false)
+    expect(w.findComponent(KebabFinto).exists()).toBe(false)
+    expect(w.find('.libero').exists()).toBe(true)
+    await usa(w)[0].trigger('click')
+    expect(w.emitted('select')[0][0].id).toBe(41)
+  })
+
+  it('12) chiamante in sola lettura: niente «Usa» ne\' azioni extra', async () => {
+    conUnaRiga()
+    const w = await apri(SCELTA, { ...SLOT, provide: { [READONLY_KEY]: ref(true) } })
+    expect(usa(w)).toHaveLength(0)
+    expect(w.find('.libero').exists()).toBe(false)
+    expect(haAggiungi(w)).toBe(false)
+  })
+
+  it('13) indirizzo BLOCCATO: nessuna richiesta, il pannello, i pezzi del chiamante', async () => {
+    utenteConPermessi({ aree: { anagrafiche: 'TUTTO' }, oggetti: { 'anagrafiche.indirizzo': 'BLOCCATO' } })
+    conUnaRiga()
+    const w = await apri(SCELTA, SLOT)
+    expect(api.listRuoloIndirizzi).not.toHaveBeenCalled()
+    expect(api.listRuoloTipiIndirizzo).not.toHaveBeenCalled()
+    expect(w.findComponent(AccessoBloccatoPanel).exists()).toBe(true)
+    expect(usa(w)).toHaveLength(0)
+    expect(w.find('.del-documento').exists()).toBe(true)
+    expect(w.find('.libero').exists()).toBe(true)
   })
 })

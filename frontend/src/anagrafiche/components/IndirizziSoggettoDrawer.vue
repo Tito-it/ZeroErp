@@ -6,7 +6,7 @@
 
 import { ref, watch, computed, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useInjectReadonly } from '../../core/composables/useReadonlyMode'
+import { useInjectReadonly, useReadonlyMode } from '../../core/composables/useReadonlyMode'
 import { useApiHandler } from '../../core/composables/useApiHandler'
 import { useFormInline } from '../../core/composables/useFormInline'
 import { useDrawerFormPreserve } from '../../core/composables/useDrawerFormPreserve'
@@ -20,7 +20,7 @@ import {
   copiaSoggettoIndirizzo, copiaRuoloIndirizzo, copiaSoggettoIndirizzoSuRuolo,
 } from '../api/anagrafiche'
 import { useAzioneRiga } from '../../core/composables/useAzioneRiga'
-import { DRAWER_WIDTH, MANAGE_ICONS, STATUS_ICONS } from '../../core/constants'
+import { DRAWER_WIDTH, MANAGE_ICONS, READONLY_DOMAINS, READONLY_MODELS, STATUS_ICONS } from '../../core/constants'
 import { NAV_ICONS } from '../../core/navigation'
 import { sortByFonte } from '../../core/utils/string'
 import IndirizzoSoggettoForm from './IndirizzoSoggettoForm.vue'
@@ -28,12 +28,24 @@ import CopiaIndirizzoDialog from './CopiaIndirizzoDialog.vue'
 import RowActionsMenu from '../../core/components/RowActionsMenu.vue'
 import AppDrawer from '../../core/components/AppDrawer.vue'
 import FormFooter from '../../core/components/FormFooter.vue'
+import AccessoBloccatoPanel from '../../core/components/AccessoBloccatoPanel.vue'
 import Button from 'primevue/button'
 import Tag from 'primevue/tag'
 import Message from 'primevue/message'
 
 const { t } = useI18n()
-const isReadonly = useInjectReadonly()
+// Drawer autonomo: l'indirizzo e' un oggetto col suo livello
+// (`anagrafiche.indirizzo`), qualunque sia la scheda che lo apre.
+// ⭐ DUE letture distinte (D-SO-13, brief-db-be-fe-permessi-sotto-oggetti):
+//    · `isReadonly` governa le SCRITTURE in anagrafica (aggiungi, cambia,
+//      copia, elimina): il livello dell'indirizzo, in OR col chiamante;
+//    · `chiamanteReadonly` governa la SCELTA («Usa», azioni extra): scrive sul
+//      documento del chiamante, quindi vale il suo stato. Con l'indirizzo in
+//      LETTURA si sceglie e non si modifica; BLOCCATO, non si sceglie.
+// ⚠️ `useInjectReadonly` legge il provider del padre anche se qui sotto se ne
+//    dichiara uno: un `inject` non vede mai il proprio `provide`.
+const chiamanteReadonly = useInjectReadonly()
+const { isReadonly, isBlocked } = useReadonlyMode(READONLY_DOMAINS.ANAGRAFICHE, READONLY_MODELS.INDIRIZZO)
 const { execute, loading, campiErrati } = useApiHandler()
 const indirizzo = useIndirizzoSoggettoForm()
 const legameIndirizzo = collegaIndirizzoSoggettoForm(indirizzo)
@@ -181,7 +193,8 @@ watch(() => props.visible, async (val) => {
   if (!val) return
   chiudiForm()
   indirizzo.reset()
-  await ricarica()
+  // Con l'indirizzo BLOCCATO lista e tipi non si chiedono: sarebbero due 403.
+  if (!isBlocked.value) await ricarica()
 })
 
 // Blocca save se indirizzo da stradario non trovato (centralizzato in useIndirizzoBase).
@@ -472,25 +485,38 @@ const annullaForm = () => chiudiInlineConConferma(onCancelForm)
 
 <template>
   <!-- Il chrome e' di AppDrawer dal 2026-10-03
-       (work-done/analisi-fe-chrome-drawer.md). -->
+       (work-done/analisi-fe-chrome-drawer.md).
+       `proteggi-corpo` spento: in sola lettura le scritture sono nascoste, e
+       «Usa» e le azioni del chiamante devono restare cliccabili. -->
   <AppDrawer
     :visible="visible"
     :title="t('indirizzi.indirizzo') + ' - ' + t(`anagrafiche.indirizzo_soggetto.context_${context}`)"
     :icon="NAV_ICONS.INDIRIZZO"
     :action="t('common.edit')"
     :width="DRAWER_WIDTH.STANDARD"
+    :proteggi-corpo="false"
     :modificato="modificatoInline"
     :conferma-uscita="chiudiInlineConConferma"
     :footer="formMode ? 'nessuno' : 'chiudi'"
     @update:visible="(v) => emit('update:visible', v)"
   >
+    <!-- Indirizzi BLOCCATI: niente elenco. Restano i due pezzi del chiamante,
+         che sono del suo documento e non dell'anagrafica. -->
+    <template v-if="isBlocked">
+      <slot name="pre-list" />
+      <AccessoBloccatoPanel />
+      <div v-if="!chiamanteReadonly" class="mt-05">
+        <slot name="extra-actions" />
+      </div>
+    </template>
+
     <!-- Loading -->
-    <div v-if="listLoading" class="app-loading">
+    <div v-else-if="listLoading" class="app-loading">
       <i :class="STATUS_ICONS.CARICAMENTO" />
     </div>
 
     <!-- Lista indirizzi esistenti (sempre visibile) -->
-    <template v-if="!listLoading">
+    <template v-else>
       <!-- Contenuto del caller sopra la lista (es. indirizzi gia' impostati
            sul documento in modalita' selezione). -->
       <slot name="pre-list" />
@@ -531,7 +557,7 @@ const annullaForm = () => chiudiInlineConConferma(onCancelForm)
         <!-- Colonna ESTERNA "Usa" (modalita' selezione documento): fuori
              dalla card per non ereditare l'opacita' dei box soggetto. -->
         <Button
-          v-if="selectable && !formMode && !isReadonly"
+          v-if="selectable && !formMode && !chiamanteReadonly"
           :icon="MANAGE_ICONS.SELEZIONA"
           :label="t('anagrafiche.indirizzo_soggetto.usa')"
           outlined
@@ -550,9 +576,11 @@ const annullaForm = () => chiudiInlineConConferma(onCancelForm)
       </div>
 
       <!-- Pulsante aggiungi: se il picker del DB ammette almeno un tipo, sul soggetto e sul
-           ruolo (dal 2026-11-15 il ruolo legge il suo picker), mai in readonly -->
-      <div v-if="!formMode && !isReadonly && matriceDisponibile.length > 0" class="mt-05">
+           ruolo (dal 2026-11-15 il ruolo legge il suo picker), mai in readonly.
+           Le azioni extra del chiamante seguono solo il suo stato. -->
+      <div v-if="!formMode && !chiamanteReadonly" class="mt-05">
         <Button
+          v-if="!isReadonly && matriceDisponibile.length > 0"
           :label="t('anagrafiche.indirizzo_soggetto.aggiungi_indirizzo')"
           :icon="MANAGE_ICONS.ADD"
           text

@@ -1,6 +1,6 @@
 # Guida — Gestione dei Contatti
 
-> **Ultimo aggiornamento**: 7 dicembre 2026
+> **Ultimo aggiornamento**: 11 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, integratori e analisti funzionali
 >
@@ -132,6 +132,11 @@ rifiutata col suo nome (`E_CAMPO_NON_AMMESSO`). `default_context` non è fra le 
 chiamata, quelli del cliente e del fornitore per il contatto del ruolo, la creazione degli utenti tecnici e
 l'applicazione. Se creare un contatto facoltativo lo decide l'applicazione; come si scrive lo decide il database.
 
+Dall'applicazione serve `TUTTO` sull'oggetto **contatto** (`anagrafiche.contatto`), da qualunque scheda: il livello del
+soggetto, del cliente o del fornitore non basta e non limita
+([Permessi §4.3](/guide/architettura-permessi-e-autorizzazioni)). Con `LETTURA` i contatti si vedono soltanto, con
+`BLOCCATO` nemmeno quello. Lo applicano il backend e i pulsanti, non il verbo.
+
 ### Il tipo proposto
 
 Quando chi crea un soggetto non dice il tipo del suo primo contatto, il database scrive il tipo **proposto**:
@@ -192,7 +197,7 @@ La regola si controlla in due punti, tutti e due al COMMIT:
 * **alla nascita del soggetto**
   ([anagrafiche.trgfn_soggetti_guard_soggetto_contatti](/dbzero/anagrafiche/funzioni/trgfn_soggetti_guard_soggetto_contatti)):
   il soggetto si scrive per primo e il contatto dopo, nella stessa transazione. I verbi di nascita rispettano
-  quest'ordine da soli;
+  quest'ordine da soli. Poiché il contatto nasce sempre, creare un soggetto chiede `TUTTO` anche sul contatto;
 * **quando un contatto se ne va**
   ([anagrafiche.trgfn_contatti_guard_soggetto_senza_contatti](/dbzero/anagrafiche/funzioni/trgfn_contatti_guard_soggetto_senza_contatti)):
   cancellato, o passato a un altro soggetto. L'ultimo contatto si sostituisce nella stessa transazione; la

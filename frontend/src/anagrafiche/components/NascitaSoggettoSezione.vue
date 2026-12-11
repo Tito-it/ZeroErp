@@ -13,6 +13,7 @@
 //       e' di `useNascitaRuolo` (prop `nascita`).
 import { useI18n } from 'vue-i18n'
 import Button from 'primevue/button'
+import Message from 'primevue/message'
 import { MANAGE_ICONS } from '../../core/constants'
 import SoggettoMessageBanner from '../../core/components/SoggettoMessageBanner.vue'
 
@@ -31,6 +32,11 @@ const { t } = useI18n()
 <template>
   <h4>{{ props.titolo }}</h4>
   <template v-if="!props.soggettoDelRuolo">
+    <!-- La nascita scrive anche contatti e indirizzi: senza il permesso su
+         tutti e due il Salva e' spento, e qui c'e' il perche'. -->
+    <Message v-if="props.nascita.motivoPermesso.value" severity="warn" :closable="false">
+      {{ props.nascita.motivoPermesso.value }}
+    </Message>
     <div v-if="props.nascita.soggetto.value">
       <SoggettoMessageBanner
         :ragione-sociale="props.nascita.soggetto.value.ragione_sociale"

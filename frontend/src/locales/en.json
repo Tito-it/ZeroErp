@@ -1828,6 +1828,7 @@
     "permessi_cerca": "Search area, object or action…",
     "permessi_solo_override": "Only with overrides",
     "permessi_livello_area": "Area level",
+    "permessi_figlio_di": "of: {padri}",
     "permessi_oggetti_area": "Objects",
     "permessi_azioni_area": "Process actions",
     "permessi_area_override": "Overrides set in this area (level, objects and actions)",
@@ -6780,6 +6781,10 @@
       "col_indirizzo": "Key",
       "col_principale": "Main",
       "col_attivo": "On"
+    },
+    "permessi_figli": {
+      "bloccato": "{figlio}: access blocked for your user.",
+      "scrittura_mancante": "You also need write permission on: {figli}."
     },
     "iscrizioni": {
       "col_nominativo": "Name",

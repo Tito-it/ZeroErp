@@ -104,10 +104,13 @@ una scelta che non aveva effetto.
 📌 Storia completa: [Fase 1 del cantiere IVA](../../../dev/work-done/2026/brief-be-fe-iva-risolutore-e-regime-cliente.md)
 (slice `S1`, `S2`, `S3`).
 
+**Permesso**: oltre al livello `TUTTO` su `cliente`, serve `TUTTO` su `contatto` e su `indirizzo` (`post_figli_scritti`), anche se il corpo non ne porta: la nascita li scrive comunque. Senza, `403 E_PERMESSO_NEGATO`.
+
 **Errori**
 
 | Codice | HTTP | Quando |
 | --- | --- | --- |
+| `E_PERMESSO_NEGATO` | 403 | Manca la scrittura su `contatto` o `indirizzo` |
 | `E_ANAG_VALIDAZIONE` | 400 | Chiave fuori contratto; `soggetto_id`/`utility_id`/`ba_categoria_cliente_id` mancanti; `servizio_da_fatturare` non booleano; `modalita_pagamento_id`/`termine_pagamento_id` non interi o oltre il tipo, `garanzia_importo` non numerico, `garanzia_tipo` non stringa o più lungo di 40 caratteri (col campo; fino al 2026-12-01 erano `E_DATABASE`, e in nascita un `garanzia_tipo` non stringa si scartava). `garanzia_tipo` si legge com'è: il valore ammesso lo giudica il DB (righe sotto); utility con PDP in creazione manuale |
 | `E_PADRE_INESISTENTE` | 400 | `termine_pagamento_id`, `modalita_pagamento_id`, `stato_cliente_id` o `garanzia_tipo` non esistono nei loro cataloghi (col campo; dal 2026-12-01, prima `E_DATABASE`; per `garanzia_tipo` dal 2026-12-03, prima `E_CLIENTE_GARANZIA_TIPO_INESISTENTE`, ritirato) |
 | `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` | 409 | Il tipo di garanzia è ritirato (`obsoleto_dal`): resta sui clienti che lo hanno, non si sceglie. Vale anche per il tipo **proposto**, se l'installazione lo ritira senza cambiare il parametro |

@@ -17,6 +17,9 @@ from apps.core.db import emittente_scope_helpers
 
 T = TypeVar("T")
 
+# Un oggetto del catalogo dei permessi: (app_label, model_name).
+Oggetto = tuple[str, str]
+
 # Mapping livello -> set di azioni CRUD consentite.
 LIVELLO_MAP: dict[str, frozenset[str]] = {
     "TUTTO": frozenset({"view", "add", "change", "delete"}),
