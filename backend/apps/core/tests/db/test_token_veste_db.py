@@ -316,7 +316,7 @@ class ResetPasswordDbTests(_TransazioneAnnullata):
     #        transazione del test (in esercizio ogni richiesta ha la sua): il
     #        savepoint la riporta a prima della chiamata.
     def _conferma(self, token: str, password: str):
-        sid = transaction.savepoint()
+        sid = transaction.savepoint_create()
         r = APIClient().post(
             "/api/v1/auth/password-reset-confirm/",
             {"token": token, "new_password": password, "new_password_confirm": password},

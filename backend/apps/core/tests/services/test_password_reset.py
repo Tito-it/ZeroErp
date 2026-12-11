@@ -31,7 +31,7 @@ Indice test eseguiti:
 
 import json
 from unittest import TestCase
-from unittest.mock import MagicMock, patch
+from unittest.mock import ANY, MagicMock, patch
 
 from django.contrib.auth.hashers import check_password
 from django.db import DatabaseError
@@ -105,10 +105,10 @@ class RequestTests(TestCase):
             "url": "https://www.clienti.azienda.test/rossi", "emittente_soggetto_ruolo_id": 77,
         }
         with override_settings(FRONTEND_URL="https://erp.example"), patch(
-            _NOME_AZIENDA, return_value="Rossi Energia Srl",
+            _NOME_AZIENDA, autospec=True, return_value="Rossi Energia Srl",
         ) as nome_azienda:
             self._post({"identificativo": "mario@test.com"})
-        nome_azienda.assert_called_once_with(77)
+        nome_azienda.assert_called_once_with(ANY, 77)
         self.assertEqual(
             self.email.send_email.call_args.kwargs["variabili"]["azienda"], "Rossi Energia Srl",
         )
@@ -340,7 +340,7 @@ class ConfirmViewTests(TestCase):
     # Scopo: Q-A-EMAIL-1. La conferma chiesta dalla porta di un'azienda la nomina.
     def test_l_email_di_conferma_nomina_l_azienda_della_porta(self):
         self.porta.return_value = {"url": "https://x.test/rossi", "emittente_soggetto_ruolo_id": 77}
-        with patch(_NOME_AZIENDA, return_value="Rossi Energia Srl"):
+        with patch(_NOME_AZIENDA, autospec=True, return_value="Rossi Energia Srl"):
             risposta = self._conferma()
         self.assertEqual(risposta.status_code, 200, risposta.content)
         self.assertEqual(self.email.send_email.call_args.kwargs["variabili"]["azienda"], "Rossi Energia Srl")
