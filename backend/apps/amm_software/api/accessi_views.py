@@ -78,7 +78,7 @@ class AccessiAltriListView(AdminAPIView):
         summary="Altri accessi: le persone senza veste operatore",
         description=(
             "Una riga per credenziale di categoria ALTRO (`script.fn_categoria_accesso`): "
-            "clienti e fornitori del portale, clienti dello shop, e le credenziali senza "
+            "clienti e fornitori, e le credenziali senza "
             "alcuna veste (`nessun_accesso`). `vesti` porta una voce per veste, anche spenta, "
             "con lo stato di `script.fn_stato_veste`, `utilizzabile` (se oggi apre la porta, "
             "`script.fn_veste_utilizzabile`: una veste `ATTIVO` fuori dalle sue date non entra) "
