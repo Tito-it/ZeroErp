@@ -9,7 +9,7 @@
 --   anagrafiche.fn_guard_gestione_veste(utente, tipo, azienda)  (20261203-43)
 --   anagrafiche.fn_revoca_veste, fn_segna_invito_inviato         (-44, -46)
 --   anagrafiche.fn_togli_revoca_veste: per credenziale, ruolo,
---     tipo e azienda                                               (-45)
+--     tipo e azienda; l'app ci arriva dal nuovo invito             (-45)
 --   Brief: brief-db-accessi-area-clienti §5.10.2 (D-VC-5), §5.13 (lotti D e G);
 --   §5.14 (le due aziende hanno la loro porta principale, D-PO-3).
 --
@@ -70,6 +70,23 @@ BEGIN
     PERFORM script.fn_pgtap_set_contesto_operatore(p_utente);
     RETURN pg_temp.codice(format('SELECT anagrafiche.%I(%s)', p_verbo,
                                  (SELECT v.id FROM _vesti v WHERE v.chi = p_chi)));
+END $$;
+
+-- Il nuovo invito della veste p_chi, come istruzione: e' la porta da cui l'app
+-- toglie la revoca (fn_togli_revoca_veste e' riservata, 90_end/20261210-60).
+CREATE OR REPLACE FUNCTION pg_temp.invita(p_chi text) RETURNS text
+LANGUAGE plpgsql AS $$
+BEGIN
+    RETURN pg_temp.codice(format(
+        'SELECT anagrafiche.fn_emetti_invito_veste(%s, %L, ''INVITO_PORTALE'', now() + interval ''1 day'')',
+        (SELECT v.id FROM _vesti v WHERE v.chi = p_chi),
+        'pgtap-guard-' || p_chi || md5(clock_timestamp()::text || random()::text)));
+END $$;
+CREATE OR REPLACE FUNCTION pg_temp.invita(p_utente integer, p_chi text) RETURNS text
+LANGUAGE plpgsql AS $$
+BEGIN
+    PERFORM script.fn_pgtap_set_contesto_operatore(p_utente);
+    RETURN pg_temp.invita(p_chi);
 END $$;
 
 -- La revoca delle due vesti del cliente: A e B, t = revocata.
@@ -181,7 +198,7 @@ SELECT is(pg_temp.verbo((SELECT auth_user_id FROM _mondi WHERE lato = 'B'), 'fn_
     'ok',
     '4. l''operatore di B segna l''invito della veste su B');
 
-SELECT is(pg_temp.verbo((SELECT auth_user_id FROM _mondi WHERE lato = 'B'), 'fn_togli_revoca_veste', 'A'),
+SELECT is(pg_temp.invita((SELECT auth_user_id FROM _mondi WHERE lato = 'B'), 'A'),
     'E_SCOPE_EMITTENTE',
     '5. l''operatore di B non toglie la revoca della veste su A');
 
@@ -193,7 +210,7 @@ SELECT is(pg_temp.verbo((SELECT auth_user_id FROM _mondi WHERE lato = 'B'), 'fn_
     'ok|A=true,B=true',
     '6. l''operatore di B revoca la veste su B: revocate tutte e due');
 
-SELECT is(pg_temp.verbo((SELECT auth_user_id FROM _mondi WHERE lato = 'A'), 'fn_togli_revoca_veste', 'A')
+SELECT is(pg_temp.invita((SELECT auth_user_id FROM _mondi WHERE lato = 'A'), 'A')
           || '|' || pg_temp.revocate(),
     'ok|A=false,B=true',
     '7. l''operatore di A toglie la revoca su A: quella su B resta (la quaterna)');
@@ -208,7 +225,7 @@ SELECT is(pg_temp.codice(format('SELECT anagrafiche.fn_revoca_veste(%s)', (SELEC
     '8. il SUPER_ADMIN che lavora su B non tocca la veste su A');
 
 SELECT set_config('app.current_emittente_id', '', true);
-SELECT is(pg_temp.codice(format('SELECT anagrafiche.fn_togli_revoca_veste(%s)', (SELECT id FROM _vesti WHERE chi = 'B')))
+SELECT is(pg_temp.invita('B')
           || '|' || pg_temp.revocate(),
     'ok|A=false,B=false',
     '9. il SUPER_ADMIN senza azienda di lavoro toglie la revoca su B');

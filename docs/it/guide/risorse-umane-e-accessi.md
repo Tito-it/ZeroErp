@@ -1,6 +1,6 @@
 # Guida — Risorse Umane e Accessi al Software
 
-> **Ultimo aggiornamento**: 10 dicembre 2026
+> **Ultimo aggiornamento**: 11 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, integratori e analisti funzionali
 >
@@ -354,7 +354,7 @@ Una persona entra nell'organico attraverso le **funzioni di creazione** del DB, 
 | Accensione di una veste | [anagrafiche.fn_accendi_veste](/dbzero/anagrafiche/funzioni/fn_accendi_veste) | Accende la veste di una credenziale: la chiamano il verbo del link dell'invito, dopo aver consumato il token, e la conferma di una domanda d'iscrizione che trova la veste spenta. Non chiede permessi. Una veste revocata la ferma il guard della tabella. Il backend ci arriva dal verbo del link, [anagrafiche.fn_accetta_invito_veste](/dbzero/anagrafiche/funzioni/fn_accetta_invito_veste), che consuma il token e la accende nella stessa transazione; l'applicazione non la esegue |
 | Invito spedito | [anagrafiche.fn_segna_invito_inviato](/dbzero/anagrafiche/funzioni/fn_segna_invito_inviato) | Segna sulla veste che la mail dell'invito è partita, col permesso del tipo di veste, come la revoca |
 | Revoca di una veste | [anagrafiche.fn_revoca_veste](/dbzero/anagrafiche/funzioni/fn_revoca_veste) | L'amministratore spegne la veste e ci scrive quando e chi ([La revoca](#la-revoca)) |
-| Nuovo invito su una veste revocata | [anagrafiche.fn_togli_revoca_veste](/dbzero/anagrafiche/funzioni/fn_togli_revoca_veste) | Toglie il segno della revoca: la veste resta spenta e la accende il link. Come l'invito, per una veste `CLIENTE` vuole la porta principale dell'azienda (`E_AZIENDA_SENZA_PORTA`) |
+| Nuovo invito su una veste revocata | [anagrafiche.fn_togli_revoca_veste](/dbzero/anagrafiche/funzioni/fn_togli_revoca_veste) | Toglie il segno della revoca: la veste resta spenta e la accende il link. Come l'invito, per una veste `CLIENTE` vuole la porta principale dell'azienda (`E_AZIENDA_SENZA_PORTA`). L'applicazione non la esegue: ci arriva dall'emissione dell'invito |
 | Il cliente che si iscrive da sé | [anagrafiche.fn_registra_iscrizione](/dbzero/anagrafiche/funzioni/fn_registra_iscrizione), [anagrafiche.fn_conferma_iscrizione](/dbzero/anagrafiche/funzioni/fn_conferma_iscrizione), [anagrafiche.fn_approva_iscrizione](/dbzero/anagrafiche/funzioni/fn_approva_iscrizione), [anagrafiche.fn_rifiuta_iscrizione](/dbzero/anagrafiche/funzioni/fn_rifiuta_iscrizione) | La domanda anonima dalla porta di un'azienda, la conferma col link, e l'operatore per le domande che passano da lui. Alla conferma la veste `CLIENTE` nasce accesa; all'approvazione di un'email senza credenziale nasce spenta, e parte l'invito. Il flusso: [Architettura Multi-Face Auth §8.2](/guide/architettura-multi-face-auth) |
 
 La creazione dell'operatore segue due strade sul soggetto: una persona nuova (nasce persona fisica privata, con codice fiscale e sesso obbligatori) o un soggetto persona fisica che esiste gia. Sulla credenziale vale «una persona, un accesso»: se l'email ha gia una credenziale si **riusa**, ma solo con il consenso esplicito di chi crea (`E_CREDENZIALE_DA_CONFERMARE` finche non lo dichiara), e mai se la credenziale e di un'altra persona fisica (`E_CREDENZIALE_ALTRA_PERSONA`: decide il codice fiscale quando ce l'hanno tutte e due le persone, e il privato e la sua ditta individuale sono la stessa persona; senza codice decide il soggetto) o porta gia una veste operatore (`E_CREDENZIALE_GIA_OPERATORE`, il rimedio e il reinvito). Una persona che e gia risorsa umana riceve `E_RISORSA_UMANA_GIA_PRESENTE` ([R5](#r5--unicita-per-persona)).
@@ -666,8 +666,8 @@ l'obbligo di cambiarla e azzera i tentativi falliti. Il blocco messo dall'ammini
 link e la risposta è quella di sempre. Se si spegne dopo, il link risponde «non valido»
 (`E_TOKEN`). Se torna accesa entro la scadenza, il link vale ancora.
 
-Anche i token dell'invito li scrivono e li spengono solo i verbi: il backend non legge e non scrive la
-tabella dei token.
+Anche i token dell'invito li scrivono e li spengono solo i verbi: sulla tabella dei token
+l'applicazione non ha nessun privilegio, nemmeno la lettura.
 
 ### Token monouso
 

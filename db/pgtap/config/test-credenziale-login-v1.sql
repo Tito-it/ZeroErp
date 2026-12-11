@@ -40,7 +40,8 @@
 --   Azzeramento (D-2)
 --   12) un accesso riuscito da P2 azzera la credenziale e la SOLA coppia P2:
 --       ⭐ il freno su P1 (la macchina di chi attacca) resta
---   13) fn_azzera_tentativi_credenziale senza provenienza (il reset): tutto via
+--   13) il reset della password (fn_azzera_tentativi_credenziale senza provenienza,
+--       che l'app raggiunge dal verbo): tutto via
 --   Chiamate non valide
 --   14) registrazione con provenienza NULL -> E_AUTH_CHIAMATA_NON_VALIDA
 --   15) check con provenienza NULL -> E_AUTH_CHIAMATA_NON_VALIDA
@@ -206,14 +207,17 @@ SELECT is(
     '0|203.0.113.1:true',
     '12) accesso riuscito da P2: fallimenti a zero, ma il freno su P1 resta — un login del titolare non regala tentativi a chi attacca');
 
-SELECT script.fn_azzera_tentativi_credenziale((SELECT auth_user_id FROM _op));  -- senza provenienza: il reset
+-- Dal verbo del reset: l'azzeramento da solo non e' dell'app (90_end/20261210-60).
+CREATE TEMP TABLE _link AS SELECT 'pgtap-login-' || md5(clock_timestamp()::text || random()::text) AS h;
+SELECT anagrafiche.fn_emetti_reset_password((SELECT auth_user_id FROM _op), (SELECT h FROM _link), now() + interval '1 hour');
+SELECT anagrafiche.fn_conferma_reset_password((SELECT h FROM _link), '!', NULL);
 
 SELECT is(
     (SELECT format('%s|%s', c.fallimenti_consecutivi,
                    (SELECT count(*) FROM config.credenziali_provenienze p WHERE p.credenziale_id = c.id))
        FROM config.credenziali c WHERE c.auth_user_id = (SELECT auth_user_id FROM _op)),
     '0|0',
-    '13) fn_azzera_tentativi_credenziale senza provenienza (il reset, D-2): fallimenti e tutte le provenienze via');
+    '13) il reset della password (D-2): fallimenti e tutte le provenienze via');
 
 -- ============================================================
 -- 14-16 Chiamate non valide

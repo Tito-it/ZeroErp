@@ -1,0 +1,66 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# TRE FUNZIONI CHE RENDONO UNA RIGA LO DICHIARANO: ROWS 1
+#   config.fn_invito_pendente_della_veste, script.fn_get_totp_device,
+#   script.fn_totp_obbligatorio. Richiesta R-P26-1 di brief-db-accessi-area-clienti
+#   (§5.15.16, F).
+#
+#   Sono RETURNS TABLE senza ROWS: il pianificatore ne stima 1000 righe. Rendono
+#   una riga su ogni ramo, per costruzione. In anagrafiche.vw_accessi_altri stanno
+#   in LATERAL e le stime si moltiplicano.
+#
+# ⛔ ROWS non sta nel corpo: un CREATE OR REPLACE che non la ripete la riporta a
+#   1000 in silenzio (linee-guida-sql §13.7). Presidio:
+#   script/test-rows-una-riga-token-e-totp-v1.
+#   Firma, corpo e risultati non cambiano.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261210-57-alter-fn-una-riga-rows-1-token-e-totp-mctit.yaml
+
+  - changeSet:
+      id: 20261210-57-alter-fn-una-riga-rows-1-token-e-totp
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        ROWS 1 su config.fn_invito_pendente_della_veste, script.fn_get_totp_device e
+        script.fn_totp_obbligatorio, che rendono una riga per costruzione. Brief:
+        brief-db-accessi-area-clienti §5.15.16 (R-P26-1).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "3"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE p.proretset
+                 AND (n.nspname, p.proname) IN (('config', 'fn_invito_pendente_della_veste'),
+                                                ('script', 'fn_get_totp_device'),
+                                                ('script', 'fn_totp_obbligatorio'));
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER FUNCTION config.fn_invito_pendente_della_veste(config.token_monouso.identita_id%TYPE) ROWS 1;
+              -- Esplicito: django.auth_user.id, niente %TYPE su colonne django.*.
+              ALTER FUNCTION script.fn_get_totp_device(integer) ROWS 1;
+              ALTER FUNCTION script.fn_totp_obbligatorio(integer) ROWS 1;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER FUNCTION config.fn_invito_pendente_della_veste(config.token_monouso.identita_id%TYPE) ROWS 1000;
+              ALTER FUNCTION script.fn_get_totp_device(integer) ROWS 1000;
+              ALTER FUNCTION script.fn_totp_obbligatorio(integer) ROWS 1000;

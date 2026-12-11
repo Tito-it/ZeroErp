@@ -321,6 +321,15 @@
 #   `90_end/20261210-16`; terza sede i blocchi del provisioning; pgTAP
 #   `db/pgtap/anagrafiche/test-vesti-postura-app-v1.sql` e
 #   `db/pgtap/config/test-token-verbi-v1.sql`.
+#
+# ── ⭐ IL TOKEN E' DEI VERBI (dal 2026-12-11) ────────────────────────────────
+#   Brief: brief-db-accessi-area-clienti §5.15.16, F (giro 2)
+#   Nasce `v_tabelle_nessun_accesso_app`: l'app non ha nessun privilegio, nemmeno
+#   la lettura. La prima voce e' `config.token_monouso`. In `v_fn_riservate`
+#   entrano `anagrafiche.fn_togli_revoca_veste` e
+#   `script.fn_azzera_tentativi_credenziale`, che l'app raggiunge solo dai verbi.
+#   Forward su dev `90_end/20261210-60`; terza sede i blocchi del provisioning;
+#   pgTAP `db/pgtap/config/test-token-postura-app-v1.sql`.
 # ------------------------------------------------------------
 
 databaseChangeLog:
@@ -460,7 +469,19 @@ databaseChangeLog:
                   --   Brief: brief-db-accessi-area-clienti §5.15.16, F (90_end/20261210-16).
                   'anagrafiche.fn_accendi_veste',
                   'config.fn_leggi_token',
-                  'config.fn_spegni_token_pendenti'
+                  'config.fn_spegni_token_pendenti',
+                  -- ⭐ Dal 2026-12-11 il segno della revoca e il freno del login: ci si arriva
+                  --   dall'invito, dal login e dalla conferma del reset.
+                  --   Brief: brief-db-accessi-area-clienti §5.15.16, F (90_end/20261210-60).
+                  'anagrafiche.fn_togli_revoca_veste',
+                  'script.fn_azzera_tentativi_credenziale'
+                ];
+                -- ⭐ Tabelle CHIUSE all'applicazione: nessun privilegio, nemmeno la lettura.
+                --   Ci arrivano solo i verbi DEFINER. Dal 2026-12-11 il token monouso: scritto
+                --   a mano vale una password o una veste. Voci `schema.tabella`.
+                --   Brief: brief-db-accessi-area-clienti §5.15.16, F (90_end/20261210-60).
+                v_tabelle_nessun_accesso_app text[] := ARRAY[
+                  'config.token_monouso'
                 ];
                 -- ⭐ Schemi in SOLA LETTURA per l'applicazione: le shadow di storico le
                 --   scrive solo il trigger, SECURITY DEFINER del proprietario; la
@@ -697,6 +718,9 @@ databaseChangeLog:
                         --   Brief: brief-db-porte-aperte-dalla-sola-guc §5 (D-V), giro 3.
                         EXECUTE format('GRANT SELECT ON TABLE %s TO %I', v_rel.obj_sig, v_app_role);
                         EXECUTE format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', v_rel.obj_sig, v_app_role);
+                      ELSIF v_rel.nome_qualificato = ANY (v_tabelle_nessun_accesso_app) THEN
+                        -- Chiusa: ci arrivano solo i verbi DEFINER.
+                        EXECUTE format('REVOKE ALL ON TABLE %s FROM %I', v_rel.obj_sig, v_app_role);
                       ELSIF v_rel.nome_qualificato = ANY (v_registri_append_only) THEN
                         -- Registro append-only: la REVOKE è la postura, non un
                         -- rimedio. Senza questo ramo il GRANT sotto la annullerebbe.

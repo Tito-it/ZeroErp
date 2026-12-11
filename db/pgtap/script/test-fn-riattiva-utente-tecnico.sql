@@ -11,7 +11,7 @@
 -- Test: la sostituzione di un utente tecnico e' percorribile (DB-6, DB-8)
 -- Brief: brief-db-processi-automatici-residui-be.md, DB-6 e DB-8
 --
--- Elenco test (plan 10):
+-- Elenco test (plan 11):
 --  1) i codici nuovi sono a catalogo, con la classe giusta
 --  2) ⭐ processo inesistente: dice «non trovato», non «non eleggibile» (DB-8)
 --  3) ⛔ IL CASO DEL BE: legame spento + rifare l'utente -> si ferma PARLANDO
@@ -22,6 +22,9 @@
 --     7-bis) e il rifiuto non tocca l'utente
 --  8) un utente tecnico REVOCATO (fn_revoca_veste) porta il segno, con chi
 --  9) ✅ la riattivazione toglie il segno col suo verbo e riaccende la veste
+-- 10) quel verbo, anagrafiche.fn_togli_revoca_veste, rende true se ha tolto il
+--     segno e false se non c'era: lo prova il proprietario, l'app non lo esegue
+--     (90_end/20261210-60)
 --
 -- ⭐ Il contesto e' un SUPER_ADMIN costruito dal test (rev 2026-11-25,
 --   brief-db-accessi-area-clienti giro 1): la riattivazione e' il gesto
@@ -68,7 +71,7 @@ CREATE TEMP TABLE _sa AS SELECT * FROM dbops.fn_pgtap_crea_operatore_umano('pgTA
 CREATE TEMP TABLE _op AS SELECT * FROM dbops.fn_pgtap_crea_operatore_umano('pgTAP-OP-riattiva', false);
 SELECT script.fn_pgtap_set_contesto_operatore((SELECT auth_user_id FROM _sa));
 
-SELECT plan(10);
+SELECT plan(11);
 
 -- ============================================================
 -- 1. I codici, e la loro classe
@@ -285,6 +288,16 @@ SELECT is(
       WHERE idg.id = t.identita_id),
     't|t|t',
     '9. la riattivazione toglie il segno e riaccende la veste dello stesso utente'
+);
+
+-- Due istruzioni: la seconda chiamata deve trovare la riga gia' ripulita.
+SELECT anagrafiche.fn_revoca_veste((SELECT identita_id FROM _tec));
+CREATE TEMP TABLE _tolto AS
+SELECT anagrafiche.fn_togli_revoca_veste((SELECT identita_id FROM _tec)) AS prima;
+SELECT is(
+    (SELECT prima FROM _tolto) || '|' || anagrafiche.fn_togli_revoca_veste((SELECT identita_id FROM _tec)),
+    'true|false',
+    '10. fn_togli_revoca_veste rende true se ha tolto il segno, false se non c''era'
 );
 
 SELECT * FROM finish();
