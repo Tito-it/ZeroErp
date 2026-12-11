@@ -65,7 +65,7 @@ class FigliScrittiTests(SimpleTestCase):
         resolver.is_super_admin.return_value = super_admin
         resolver.get_ruolo_applicativo.return_value = "OPERATORE"
         resolver.get_area_schema_db.return_value = "anagrafiche"
-        resolver.has_profilo_applicabile_per_area.return_value = True
+        resolver.area_configurata.return_value = True
         resolver.get_livello_oggetto.side_effect = (
             lambda user, app_label, model_name, area, cache=None: livelli[(app_label, model_name)]
         )

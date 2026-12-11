@@ -94,10 +94,7 @@ def _readonly_models_fe() -> set[str]:
 #    dicono gia' la stessa cosa.
 # ⭐ Il registro e' la strada di ogni oggetto nuovo (BE e FE prima, catalogo
 #    poi), e il test 6 la sorveglia: vuoto vuol dire nessuno in attesa.
-_IN_ATTESA_DI_CATALOGO: dict[tuple[str, str], str] = {
-    ("anagrafiche", "indirizzo"): "brief-db-be-fe-permessi-sotto-oggetti, passo 6",
-    ("anagrafiche", "contatto"): "brief-db-be-fe-permessi-sotto-oggetti, passo 6",
-}
+_IN_ATTESA_DI_CATALOGO: dict[tuple[str, str], str] = {}
 
 
 # Scopo: un oggetto del catalogo e il perimetro delle sue rotte (pattern sul
@@ -127,7 +124,8 @@ _PERIMETRI: tuple[Perimetro, ...] = (
         # (brief-db-accessi-area-clienti punto 7, 2026-12-08).
         r"^api/v1/anagrafiche/soggetti/<str:soggetto_id>/verifica/",
         # Le domande d'iscrizione: approvarle crea il cliente, i due verbi
-        # chiedono `TUTTO` sul cliente (R-B6-1, 2026-12-08).
+        # chiedono `TUTTO` sul cliente (R-B6-1, 2026-12-08). L'approvazione lo
+        # chiede anche su `indirizzo` e `contatto`, che scrive (`_NASCITE`).
         r"^api/v1/anagrafiche/iscrizioni/",
     )),
     Perimetro(("anagrafiche", "fornitore"), (r"^api/v1/anagrafiche/fornitori/",)),

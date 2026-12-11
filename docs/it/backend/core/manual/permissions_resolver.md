@@ -61,7 +61,7 @@ LIVELLO_MAP = {
 | `get_emittenti_pk_ids(user, *, cache=None)` | `script.fn_get_emittenti_scope_pk_ids` | `list[int] \| None` di **PK `emittenti_fiscali.id`** — per le query che filtrano su `emittente_fiscale_id` | `emittenti_pk_ids` |
 | `get_emittente_for_user(user, *, cache=None)` | `script.fn_resolve_emittente_for_user` | `int \| None` — l'**unico** emittente 1-a-1 dell'operatore (PK); `None` per admin globale o istanza «0 emittenti» | `emittente_for_user` |
 | `get_unita_organizzativa_id(user, cache=None)` | `script.fn_get_uo_id_for_user` | `int \| None` — l'UO della risorsa umana dell'identità OPERATORE | `uo_id` |
-| `has_profilo_applicabile_per_area(user, area_schema_db, *, cache=None)` | `script.fn_get_profili_accesso_applicabili` ⋈ `profili_accesso_aree` | `bool` — distingue «BLOCCATO intenzionale» da «nessun profilo configurato» nei messaggi di diniego | `has_profilo:{schema_db}` |
+| `area_configurata(user, area_schema_db, *, cache=None)` | `config.user_override_aree` (valide oggi), `script.fn_get_permessi_ereditati_aree` | `bool` — il livello dell'area l'ha scelto qualcuno, con un'eccezione o col profilo? Serve al messaggio del diniego: `False` = «nessun profilo configurato» | `area_configurata:{schema_db}` |
 | `get_area_schema_db(app_label, model_name)` | `config.area_model_overrides` | lo `schema_db` dell'area di un model (default `app_label`) | — |
 
 ### Scope emittente: SR contro PK, e sono due nomi soltanto

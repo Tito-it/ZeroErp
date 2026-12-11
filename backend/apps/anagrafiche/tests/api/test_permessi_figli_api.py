@@ -54,7 +54,7 @@ class PermessiFigliApiTests(JwtMockedApiTest):
             ("is_super_admin", {"return_value": False}),
             ("get_ruolo_applicativo", {"return_value": "OPERATORE"}),
             ("get_area_schema_db", {"return_value": "anagrafiche"}),
-            ("has_profilo_applicabile_per_area", {"return_value": True}),
+            ("area_configurata", {"return_value": True}),
             ("get_emittenti_sr_ids", {"return_value": [1]}),
             ("get_livello_area", {"return_value": "TUTTO"}),
             ("get_livello_oggetto", {"side_effect": self._livello}),

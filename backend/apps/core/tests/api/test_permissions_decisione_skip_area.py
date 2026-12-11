@@ -72,7 +72,7 @@ def _resolver(mock_resolver: MagicMock, livello: str) -> None:
     mock_resolver.get_ruolo_applicativo.return_value = RUOLO_APPLICATIVO_OPERATORE
     mock_resolver.is_super_admin.return_value = False
     mock_resolver.get_livello_area.return_value = livello
-    mock_resolver.has_profilo_applicabile_per_area.return_value = True
+    mock_resolver.area_configurata.return_value = True
 
 
 class DecisioneSkipAreaTests(SimpleTestCase):

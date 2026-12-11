@@ -82,7 +82,7 @@ classe (`PermissionDenied` → `E_PERMISSION_DENIED`, …). Il primo è la strad
 con cui una permission dice **perché** nega: DRF trasforma il suo attributo
 `code` in `detail.code`. Così `ZeroERPPermission` manda
 `E_REPARTO_SENZA_PROFILO` (403) per l'operatore il cui reparto non ha un
-profilo applicabile all'area (dal 2026-10-08).
+profilo applicabile all'area, e che sull'area non ha nemmeno un'eccezione personale.
 
 Allo stesso modo le tre porte «riservate» dicono a chi lo sono (dal
 2026-10-09): `IsAdminZeroERP` → `E_ACCESSO_RISERVATO_ADMIN`,

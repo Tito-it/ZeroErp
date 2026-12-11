@@ -150,8 +150,7 @@ questa funzione: leggono l'ereditato da
 `'OPERATORE'` (D-1 di `brief-db-pgtap-permessi-ereditati`). Fino al 25-09
 passavano `NULL`, e un operatore che era anche cliente shop o portale
 riceveva nei permessi da operatore il profilo di quell'altra veste.
-Chiamano ancora con `NULL`: `PermissionResolver.has_profilo_applicabile_per_area`
-del backend (da rileggere, §5 del brief).
+Anche il backend legge l'ereditato d'area (`PermissionResolver.area_configurata`).
 
 ---
 

@@ -771,7 +771,10 @@ class ZeroERPPermission(BasePermission):
             )
 
     # Scopo: Imposta il messaggio di errore specifico per il diniego.
-    # Distingue tra reparto senza profilo e permesso negato generico.
+    # Distingue tra reparto senza profilo e permesso negato generico. Il primo
+    # vale solo se l'area non l'ha configurata nessuno, ne' col profilo ne' con
+    # un'eccezione personale: se il livello e' una scelta, il profilo che manca
+    # non e' la causa del diniego.
     # Il messaggio "reparto senza profilo" si applica solo agli OPERATORI
     # interni (utenti portale/shop hanno profili bindati sul ruolo
     # applicativo, non sul reparto).
@@ -782,7 +785,7 @@ class ZeroERPPermission(BasePermission):
         area_schema_db: str,
         cache: dict[str, Any],
     ) -> None:
-        if ruolo_app == RUOLO_APPLICATIVO_OPERATORE and not PermissionResolver.has_profilo_applicabile_per_area(
+        if ruolo_app == RUOLO_APPLICATIVO_OPERATORE and not PermissionResolver.area_configurata(
             user, area_schema_db, cache=cache
         ):
             # ⭐ Il codice viaggia con `self.code` (DRF lo mette in
