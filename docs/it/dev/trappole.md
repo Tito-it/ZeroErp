@@ -1,6 +1,6 @@
 # Trappole: cosa non fare
 
-> **Ultimo aggiornamento**: 27 novembre 2026
+> **Ultimo aggiornamento**: 11 dicembre 2026
 >
 > Questa pagina raccoglie gli errori che fanno male — le "mine" già pestate almeno una volta.
 > Ogni voce dice **cosa non fare**, **perché** e **cosa fare invece**. Leggerla all'inizio
@@ -96,8 +96,8 @@ calare.
 ### Non far nascere una tabella fuori dal perimetro dei dati
 
 Una tabella nuova con una FK verso una tabella protetta dalla RLS è dentro il perimetro, anche
-se nessuno la elenca: o porta la sua policy, o va dichiarata con la ragione in
-`dbops.rls_perimetro_debito`. Il presidio (`vw_rls_perimetro_scoperto`) la vede da solo e fa
+se nessuno la elenca: o porta la sua policy, o non la raggiunge nessuno oltre al proprietario
+(ci arrivano solo i verbi), o va dichiarata con la ragione in `dbops.rls_perimetro_debito`. Il presidio (`vw_rls_perimetro_scoperto`) la vede da solo e fa
 rosso il pgTAP. Lo storico invece non si scrive a mano: la policy della shadow la genera il
 framework. Sede: [Linee Guida SQL](/linee-guida-sql) §10 (checklist §10.9).
 

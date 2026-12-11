@@ -27,7 +27,8 @@
 --    3) come app, UPDATE di config.credenziali -> 42501
 --    4) come app, DELETE di config.credenziali_provenienze -> 42501
 --    5) le funzioni che scrivono sono DEFINER, i lettori e i guard INVOKER
---    6) l'app esegue tutte le funzioni della credenziale
+--    6) l'app esegue le funzioni della credenziale, tranne l'azzeramento dei
+--       tentativi, che e' dei verbi (90_end/20261210-60)
 --    7) il proprietario delle DEFINER e' il proprietario delle tabelle
 --    8) le quattro colonne della credenziale non esistono piu' su identita_digitali
 --    9) i due trigger della credenziale ci sono (anti-lockout, retention)
@@ -96,9 +97,9 @@ SELECT is(
     '5) scrivono le DEFINER, leggono e sorvegliano le INVOKER (una firma per nome: niente overload rimasti)');
 
 SELECT is(
-    (SELECT bool_and(has_function_privilege('zeroerp_app', oid, 'EXECUTE')) FROM _fn),
-    true,
-    '6) l''app esegue tutte le funzioni della credenziale');
+    (SELECT string_agg(proname, ',' ORDER BY proname) FROM _fn WHERE NOT has_function_privilege('zeroerp_app', oid, 'EXECUTE')),
+    'fn_azzera_tentativi_credenziale',
+    '6) l''app esegue le funzioni della credenziale, tranne l''azzeramento dei tentativi: e'' dei verbi');
 
 SELECT is(
     (SELECT bool_and(proprietario = (SELECT pg_get_userbyid(relowner) FROM pg_class

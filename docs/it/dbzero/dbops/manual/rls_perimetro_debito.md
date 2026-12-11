@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `dbops.rls_perimetro_debito`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 11 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -47,6 +47,10 @@ nuova che nasce aperta viene segnalata il giorno stesso.
 
 Ogni riga ha una data (`data_registrazione`), e una riga ferma da mesi è un'informazione, non un
 dettaglio.
+
+Il debito di una figlia si paga in due modi: si arma la row level security con le sue policy, oppure si
+toglie ogni privilegio a chi non è il proprietario, e ci arrivano solo i verbi. La vista riconosce tutti e
+due. Una `POLICY_INERTE` si paga solo accendendo la RLS o togliendo la policy.
 
 ⛔ Quando un lavoro è finito, **la riga va tolta**. Una riga rimasta dopo la riparazione
 continuerebbe a far tacere il controllo su quella tabella, anche il giorno in cui tornasse aperta
@@ -97,7 +101,7 @@ Le righe dichiarate sono di due specie:
 
 * `db/pgtap/rls/test-rls-perimetro-scoperto.sql` — nessuna riga del presidio fuori da
   `DEBITO_DICHIARATO`; ogni criterio del vincolo è un ramo vivo; una figlia nuova di una tabella
-  protetta esce non dichiarata, e armata esce dal perimetro.
+  protetta esce non dichiarata, e armata esce dal perimetro; così anche una figlia chiusa a tutti.
 * `db/pgtap/rls/test-rls-magazzino-perimetro-v1.sql`, test 2 — per il magazzino il presidio è vuoto
   e il registro non ha più righe.
 
@@ -113,6 +117,8 @@ Le righe dichiarate sono di due specie:
 * 2026-11-08 — perde `tx_id`, `data_update`, `user_update` e i due trigger montati a mano che li
   scrivevano: la tabella la scrive solo la migrazione, dal CSV, e le colonne direbbero sempre «il
   migratore» (regola dello scrittore, `automazione-db.md` §1.1; `brief-db-revisione-dbops`, giro 7-bis).
+* 2026-12-11 — esce la riga di `config.token_monouso` (`20261210-59`): l'applicazione non ha più nessun
+  privilegio sulla tabella. Il seed dichiara cinque righe.
 
 ---
 

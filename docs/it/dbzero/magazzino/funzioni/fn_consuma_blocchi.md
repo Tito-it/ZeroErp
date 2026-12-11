@@ -47,12 +47,12 @@ BEGIN
     SELECT m.* INTO v_mov FROM magazzino.movimenti m WHERE m.id = p_movimento_id;
     IF NOT FOUND OR v_mov.qta > 0 OR v_mov.storno_di_movimento_id IS NOT NULL THEN
         PERFORM script.fn_log_and_raise_error('magazzino', 'magazzino.fn_consuma_blocchi',
-            'E_MAG_CHIAMATA_NON_VALIDA',
+            'E_MAG_USCITA_NON_VALIDA',
             jsonb_build_object('detail', 'consuma i blocchi solo un''uscita scritta che non e'' uno storno',
                                'p_movimento_id', p_movimento_id, 'qta', v_mov.qta,
                                'storno_di_movimento_id', v_mov.storno_di_movimento_id),
-            NULL::uuid, 'magazzino.fn_consuma_blocchi',
-            'p_movimento_id (un''uscita del registro, non uno storno)');
+            NULL::uuid, p_movimento_id::text,
+            'serve un''uscita del registro, non uno storno');
     END IF;
 
     v_resta := -v_mov.qta;
@@ -95,7 +95,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION magazzino.fn_consuma_blocchi(p_movimento_id bigint, p_soggetto_ruolo_id bigint)
-IS 'Consuma i blocchi manuali aperti del beneficiario di un''uscita appena scritta: stesso articolo, stesso magazzino, stesso soggetto nel suo ruolo, dal piu'' vecchio, fino alla quantita'' uscita. Ogni blocco toccato si CHIUDE con il movimento che l''ha consumato (consumato_da_movimento_id) e quanto ne ha preso (consumo_qta); se ne resta, il residuo e'' un blocco NUOVO con lo stesso beneficiario, la stessa nota e la stessa data, e in meta residuo_del_blocco. Un blocco con la sola nota non e'' di nessuno e non si consuma. Senza beneficiario non fa niente. Ritorna la quantita'' consumata. Vuole un''uscita che non sia uno storno (E_MAG_CHIAMATA_NON_VALIDA). SECURITY DEFINER, RISERVATA: la chiama chi scrive le uscite di un documento, dopo la primitiva e nella stessa transazione. Il contrario e'' magazzino.fn_riapri_blocchi_consumati.';
+IS 'Consuma i blocchi manuali aperti del beneficiario di un''uscita appena scritta: stesso articolo, stesso magazzino, stesso soggetto nel suo ruolo, dal piu'' vecchio, fino alla quantita'' uscita. Ogni blocco toccato si CHIUDE con il movimento che l''ha consumato (consumato_da_movimento_id) e quanto ne ha preso (consumo_qta); se ne resta, il residuo e'' un blocco NUOVO con lo stesso beneficiario, la stessa nota e la stessa data, e in meta residuo_del_blocco. Un blocco con la sola nota non e'' di nessuno e non si consuma. Senza beneficiario non fa niente. Ritorna la quantita'' consumata. Vuole identificativi maggiori di zero (E_MAG_CHIAMATA_NON_VALIDA) e un''uscita scritta nel registro che non sia uno storno (E_MAG_USCITA_NON_VALIDA). SECURITY DEFINER, RISERVATA: la chiama chi scrive le uscite di un documento, dopo la primitiva e nella stessa transazione. Il contrario e'' magazzino.fn_riapri_blocchi_consumati.';
 ```
 
 </div>

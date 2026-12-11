@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Le tabelle che dovrebbero filtrare e non filtrano, per due criteri indipendenti letti dal catalogo di PostgreSQL: FIGLIA_DI_TABELLA_PROTETTA (ha una FK verso una tabella con la row level security accesa) e POLICY_INERTE (porta una policy e la row level security spenta). L'invariante NON e' «la vista e' vuota»: e' «nessuna riga fuori da DEBITO_DICHIARATO» (in dbops.presidi colonna_stato = stato, stato_atteso = DEBITO_DICHIARATO): un debito dichiarato in dbops.rls_perimetro_debito e' una riga attesa, un NON_DICHIARATO e' un allarme, un DEBITO_ESTINTO e' una riga di registro da togliere. FORCE ROW LEVEL SECURITY non entra nel criterio: nessuna tabella lo usa, e l'applicazione non e' proprietaria. Presidio: db/pgtap/rls/test-rls-perimetro-scoperto.sql.
+> Le tabelle che dovrebbero filtrare e non filtrano, per due criteri indipendenti letti dal catalogo di PostgreSQL: FIGLIA_DI_TABELLA_PROTETTA (ha una FK verso una tabella con la row level security accesa, e un ruolo diverso dal proprietario ha un privilegio su di lei o su una sua colonna: senza, non c'e' nessuno a cui filtrare, e al primo privilegio concesso la tabella rientra) e POLICY_INERTE (porta una policy e la row level security spenta). L'invariante NON e' «la vista e' vuota»: e' «nessuna riga fuori da DEBITO_DICHIARATO» (in dbops.presidi colonna_stato = stato, stato_atteso = DEBITO_DICHIARATO): un debito dichiarato in dbops.rls_perimetro_debito e' una riga attesa, un NON_DICHIARATO e' un allarme, un DEBITO_ESTINTO e' una riga di registro da togliere. FORCE ROW LEVEL SECURITY non entra nel criterio: nessuna tabella lo usa, e l'applicazione non e' proprietaria. Presidio: db/pgtap/rls/test-rls-perimetro-scoperto.sql.
 
 > 🔐 **Sicurezza**: definer (default delle viste) — le tabelle sotto si leggono con i privilegi dell'owner `zeroerp_owner`, e la RLS che vale e' la sua, non quella di chi interroga.
 
@@ -18,7 +18,13 @@ WITH stato_rel AS (
             c.relrowsecurity AS rls_attiva,
             (EXISTS ( SELECT 1
                    FROM pg_policy pol
-                  WHERE (pol.polrelid = c.oid))) AS ha_policy
+                  WHERE (pol.polrelid = c.oid))) AS ha_policy,
+            ((EXISTS ( SELECT 1
+                   FROM aclexplode(c.relacl) g(grantor, grantee, privilege_type, is_grantable)
+                  WHERE (g.grantee <> c.relowner))) OR (EXISTS ( SELECT 1
+                   FROM (pg_attribute a
+                     CROSS JOIN LATERAL aclexplode(a.attacl) g(grantor, grantee, privilege_type, is_grantable))
+                  WHERE ((a.attrelid = c.oid) AND (NOT a.attisdropped) AND (g.grantee <> c.relowner))))) AS aperta_a_terzi
            FROM (pg_class c
              JOIN pg_namespace n ON ((n.oid = c.relnamespace)))
           WHERE ((c.relkind = ANY (ARRAY['r'::"char", 'p'::"char"])) AND (n.nspname <> ALL (ARRAY['pg_catalog'::name, 'information_schema'::name])))
@@ -42,7 +48,7 @@ WITH stato_rel AS (
                 END AS manca
            FROM (figlie f
              JOIN stato_rel s ON ((s.oid = f.oid)))
-          WHERE (NOT (s.rls_attiva AND s.ha_policy))
+          WHERE ((NOT (s.rls_attiva AND s.ha_policy)) AND s.aperta_a_terzi)
         UNION ALL
          SELECT 'POLICY_INERTE'::text AS text,
             s.schema_tabella,

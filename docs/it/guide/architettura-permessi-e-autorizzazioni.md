@@ -1,6 +1,6 @@
 # Guida — Architettura Permessi e Autorizzazioni
 
-> **Ultimo aggiornamento**: 10 dicembre 2026
+> **Ultimo aggiornamento**: 11 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -1066,6 +1066,9 @@ l'amministratore ragiona come sempre, per area, azione e oggetto.
   protegge. La postura si dichiara nel loop dei grant, non con un `REVOKE`
   sparso: l'elenco delle tabelle in sola lettura per l'app e' la lista
   `v_tabelle_sola_lettura_app` del loop;
+* dove anche **leggere** e' una strada (i token monouso, `config.token_monouso`),
+  l'applicazione non ha nessun privilegio: la lista e' `v_tabelle_nessun_accesso_app`.
+  Quello che le serve sapere glielo dice un verbo;
 * sulle **viste** l'applicazione ha solo `SELECT`, in tutto il database: una
   vista aggiornabile che gira coi permessi del suo proprietario scriverebbe la
   tabella sotto, e aggirerebbe la sola lettura. Una vista non e' una strada per

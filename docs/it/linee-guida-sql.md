@@ -1,6 +1,6 @@
 **Best Practice e Convenzioni**
 
-> **Ultimo aggiornamento**: 10 dicembre 2026
+> **Ultimo aggiornamento**: 11 dicembre 2026
 >
 > 👀 **Vedi anche:**   
 > Per come applicare queste best practice nelle migrazioni, consulta il documento  
@@ -2971,7 +2971,9 @@ stesso build**, dalla passata `ci_apply` che segue quella che l'ha applicato.
 blocco ci sono gli elenchi: `v_registri_append_only` (tabelle a cui l'app riceve
 solo `SELECT, INSERT`, e a cui `UPDATE, DELETE` vengono **revocati** a ogni
 passata), `v_tabelle_sola_lettura_app` (solo `SELECT`: scrive una porta del
-proprietario — una DEFINER, un seed, il migratore), `v_schemi_sola_lettura_app`
+proprietario — una DEFINER, un seed, il migratore), `v_tabelle_nessun_accesso_app`
+(nessun privilegio, nemmeno `SELECT`: la raggiungono solo i verbi DEFINER, e una
+vista INVOKER che la legge si romperebbe), `v_schemi_sola_lettura_app`
 (lo stesso, per uno schema intero e per i suoi privilegi di default: oggi `storico`,
 che scrive solo il trigger dello storico come proprietario), `v_tabelle_senza_delete`
 (tutto tranne `DELETE`), e `v_fn_riservate` (funzioni a
@@ -4070,7 +4072,9 @@ comportamento se ne accorge, se ne accorge solo il tempo. Per questo:
 * ognuna ha il suo **presidio pgTAP**, che la pretende per nome:
   `script/test-plan-cache-mode-piano-generico-v1` (`plan_cache_mode` e `jit`),
   `script/test-policy-funzioni-cost-v1` (`COST` delle funzioni di policy),
-  `dbops/test-vw-funzioni-check-codici-sotto-jit-v1` (la stima sotto il JIT).
+  `dbops/test-vw-funzioni-check-codici-sotto-jit-v1` (la stima sotto il JIT),
+  `vendite/test-srf-una-riga-rows-v1` e `script/test-rows-una-riga-token-e-totp-v1`
+  (`ROWS 1` delle funzioni che rendono una riga).
   Una funzione che riceve la clausola si aggiunge al suo presidio nello stesso
   giro.
 
