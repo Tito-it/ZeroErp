@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `magazzino.assets`
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -31,7 +31,7 @@ un'apparecchiatura, una stampante — che il magazzino sposta **uno alla volta**
 (`movimenti.asset_id`, con quantità 1). Un asset è un bene che esce dal magazzino ma non
 smette di essere nostro: installato presso un cliente, in comodato, in riparazione.
 
-Ogni asset dice: che cosa è (`articolo_id`), la sua **matricola** (`seriale`, unica), di chi
+Ogni asset dice: che cosa è (`articolo_id`), la sua **matricola** (`seriale`), di chi
 è la **proprietà** (`ownership_id`: nostro, in conto deposito, del cliente — è la dimensione
 per la merce di terzi), in che **stato** è (`stato_id`), e — facoltativo — presso quale
 billing account si trova.
@@ -81,10 +81,15 @@ dell'asset: un billing account che risolve un altro emittente è rifiutato
 
 ### Le reti
 
-* `uq_mag_assets_seriale` — la matricola è unica su tutto il database, non per azienda;
-* un asset nominato da eventi attivi, note, movimenti, attese, righe di inventario, rettifica
-  o trasferimento, o prelievi non si spegne (per le note e le altre righe conta ogni riga, a
-  qualunque stato), e non si assegna a un articolo, uno stato, una proprietà o un emittente
+* `uq_mag_assets_emittente_articolo_seriale` — la matricola è unica per **azienda e articolo**, come
+  il codice del lotto: due articoli, o due aziende, possono averne una uguale. Da sola non individua
+  un pezzo;
+* la matricola si salva in maiuscolo e senza spazi ai lati (`magazzino.trgfn_assets_seriale_normalizzato`):
+  `sn1` e `SN1` sono lo stesso pezzo. Non può essere vuota (`chk_mag_assets_seriale_non_vuoto`);
+* articolo e azienda non cambiano dopo la nascita (lucchetto di colonna);
+* un asset nominato da eventi attivi, movimenti, attese, righe di inventario, rettifica
+  o trasferimento, o prelievi non si spegne (per le righe conta ogni riga, a
+  qualunque stato; una nota non lo impedisce), e non si assegna a un articolo, uno stato, una proprietà o un emittente
   spenti (guard generati dal framework);
 * `tx_id`, audit e storicizzazione, con il perimetro dell'emittente congelato nella storia.
 
@@ -96,19 +101,10 @@ L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un 
 
 ---
 
-### ⚠️ Che cosa oggi non copre
+### La fine di un pezzo è uno stato
 
-* **Un asset usato non si spegnerebbe più.** Il blocco allo spegnimento conta ogni riga che lo
-  nomina, anche a documenti chiusi, e conta anche le **note**: un movimento basta a tenere
-  l'asset attivo per sempre, una nota finché esiste. È deciso che un asset con una storia non si spenga ma si ritiri con la
-  data di ritiro (`obsoleto_dal`), come gli articoli, che il ritiro chieda saldo zero e nessun
-  documento aperto, e che le note non blocchino.
-* **La matricola è unica su tutto il database.** Due aziende non possono avere la stessa
-  matricola, e il rifiuto rivela a una che la matricola esiste presso un'altra. È deciso che la
-  matricola sia unica per azienda e articolo, come il codice del lotto.
-* **Articolo e azienda non hanno il lucchetto.** Che `articolo_id` ed `emittente_fiscale_id`
-  non cambino lo dice solo l'assenza di un verbo di modifica; la tabella non li ferma. La
-  correzione prevista è il lucchetto sulle due colonne.
+Un asset non ha una data di ritiro: la sua fine la dice lo **stato** (`DISMISSED`) e l'evento che la
+racconta. Un pezzo con una storia resta attivo.
 
 ---
 
@@ -117,7 +113,17 @@ L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un 
 * `E_EMITTENTE_NON_RISOLTO` — l'asset nasce e chi scrive non ha un emittente di lavoro;
 * `E_DOC_EMITTENTE_BA_INCOERENTE` — il cliente legato non è dell'azienda dell'asset;
 * `E_ATTIVO_BLOCK_CHILDREN_EXIST`, `E_ATTIVO_BLOCK_CHILDREN_ACTIVE` — si prova a spegnere un
-  asset che altre righe nominano (il secondo per gli eventi attivi).
+  asset che altre righe nominano (il secondo per gli eventi attivi);
+* `E_MAG_ASSET_ARTICOLO_IMMUTABILE`, `E_MAG_ASSET_EMITTENTE_IMMUTABILE` — si prova a cambiare
+  l'articolo o l'azienda;
+* `E_CODICE_TROPPO_LUNGO_IN_MAIUSCOLO` — la matricola in maiuscolo non sta nella colonna.
+
+---
+
+### Test
+
+* `db/pgtap/magazzino/test-identita-magazzino-lotto-seriale-v1.sql` — la matricola, i lucchetti,
+  i magazzini dell'evento.
 
 ---
 
@@ -132,6 +138,9 @@ L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un 
 * 2026-10-01 — esce il collegamento al contratto di vendita sotto cui il bene si trova: non
   lo leggeva e non lo scriveva nessuno.
 * 2026-11-22 — in sola lettura per l'applicazione: la scrivono i verbi (`brief-db-magazzino-tutte-le-scritture-dal-verbo`, Lotto 1).
+* 2026-12-10 — `brief-db-revisione-magazzino`: la matricola è unica per azienda e articolo (prima su tutto il database) e si
+  salva normalizzata; articolo e azienda prendono il lucchetto; una nota non impedisce più lo
+  spegnimento.
 
 ---
 

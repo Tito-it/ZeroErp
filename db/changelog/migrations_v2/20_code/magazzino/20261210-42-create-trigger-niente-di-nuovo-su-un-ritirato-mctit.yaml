@@ -1,0 +1,177 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# NIENTE DI NUOVO SU UN MAGAZZINO O UNO SCAFFALE RITIRATO: le tabelle di magazzino
+#   Brief: brief-db-revisione-magazzino §15.
+#
+#   ── PERCHE' ──────────────────────────────────────────────────────────
+#   Il ritiro chiede che non ci sia niente in sospeso. Senza questi guard, un documento nuovo
+#   riaprirebbe la porta il giorno dopo. E' il guard generico di obsoleto_dal, una riga per
+#   relazione, sulle tabelle in cui si sceglie un magazzino o un'ubicazione.
+#
+#   Non sul registro (magazzino.movimenti): li' scrive solo la primitiva, che rifiuta da se',
+#   anche gli storni, con una frase piu' precisa.
+#   Rollback: forward-only.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/magazzino/20261210-42-create-trigger-niente-di-nuovo-su-un-ritirato-mctit.yaml
+
+  - changeSet:
+      id: 20261210-42-create-trigger-niente-di-nuovo-su-un-ritirato
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Guard generico dell'obsoleto sulle tabelle di magazzino che nominano un magazzino o
+        un'ubicazione: niente di nuovo su un ritirato.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- magazzino.ubicazioni.magazzino_id -> magazzino.magazzini(id)
+              CREATE TRIGGER trg_ubicazioni_a10_magazzino_non_ritirato_ins_upd
+                  AFTER INSERT OR UPDATE OF magazzino_id
+                  ON magazzino.ubicazioni
+                  FOR EACH ROW
+                  EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent(
+                      'magazzino', 'magazzini', 'obsoleto_dal', 'magazzino_id', 'id');
+              COMMENT ON TRIGGER trg_ubicazioni_a10_magazzino_non_ritirato_ins_upd ON magazzino.ubicazioni IS
+                'Guard OBSOLETO: un''ubicazione nuova non nomina un magazzino ritirato (magazzino_id), E_CATALOGO_OBSOLETO_NUOVA_ISTANZA. Conta quando la riga nasce o cambia magazzino_id. Senza esenzione per la riga derivata da un altro documento: da un posto vuoto non esce niente, e li'' non entra niente.';
+
+              -- magazzino.ubicazioni.parent_id -> magazzino.ubicazioni(id)
+              CREATE TRIGGER trg_ubicazioni_a10_parent_non_ritirato_ins_upd
+                  AFTER INSERT OR UPDATE OF parent_id
+                  ON magazzino.ubicazioni
+                  FOR EACH ROW
+                  EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent(
+                      'magazzino', 'ubicazioni', 'obsoleto_dal', 'parent_id', 'id');
+              COMMENT ON TRIGGER trg_ubicazioni_a10_parent_non_ritirato_ins_upd ON magazzino.ubicazioni IS
+                'Guard OBSOLETO: un''ubicazione non nomina un''ubicazione ritirata (parent_id), E_CATALOGO_OBSOLETO_NUOVA_ISTANZA. Conta quando la riga nasce o cambia parent_id. Senza esenzione per la riga derivata da un altro documento: da un posto vuoto non esce niente, e li'' non entra niente.';
+
+              -- magazzino.inventari.magazzino_id -> magazzino.magazzini(id)
+              CREATE TRIGGER trg_inventari_a10_magazzino_non_ritirato_ins_upd
+                  AFTER INSERT OR UPDATE OF magazzino_id
+                  ON magazzino.inventari
+                  FOR EACH ROW
+                  EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent(
+                      'magazzino', 'magazzini', 'obsoleto_dal', 'magazzino_id', 'id');
+              COMMENT ON TRIGGER trg_inventari_a10_magazzino_non_ritirato_ins_upd ON magazzino.inventari IS
+                'Guard OBSOLETO: un inventario non nomina un magazzino ritirato (magazzino_id), E_CATALOGO_OBSOLETO_NUOVA_ISTANZA. Conta quando la riga nasce o cambia magazzino_id. Senza esenzione per la riga derivata da un altro documento: da un posto vuoto non esce niente, e li'' non entra niente.';
+
+              -- magazzino.rettifiche.magazzino_id -> magazzino.magazzini(id)
+              CREATE TRIGGER trg_rettifiche_a10_magazzino_non_ritirato_ins_upd
+                  AFTER INSERT OR UPDATE OF magazzino_id
+                  ON magazzino.rettifiche
+                  FOR EACH ROW
+                  EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent(
+                      'magazzino', 'magazzini', 'obsoleto_dal', 'magazzino_id', 'id');
+              COMMENT ON TRIGGER trg_rettifiche_a10_magazzino_non_ritirato_ins_upd ON magazzino.rettifiche IS
+                'Guard OBSOLETO: una rettifica non nomina un magazzino ritirato (magazzino_id), E_CATALOGO_OBSOLETO_NUOVA_ISTANZA. Conta quando la riga nasce o cambia magazzino_id. Senza esenzione per la riga derivata da un altro documento: da un posto vuoto non esce niente, e li'' non entra niente.';
+
+              -- magazzino.trasferimenti.magazzino_id_from -> magazzino.magazzini(id)
+              CREATE TRIGGER trg_trasferimenti_a10_magazzino_from_non_ritirato_ins_upd
+                  AFTER INSERT OR UPDATE OF magazzino_id_from
+                  ON magazzino.trasferimenti
+                  FOR EACH ROW
+                  EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent(
+                      'magazzino', 'magazzini', 'obsoleto_dal', 'magazzino_id_from', 'id');
+              COMMENT ON TRIGGER trg_trasferimenti_a10_magazzino_from_non_ritirato_ins_upd ON magazzino.trasferimenti IS
+                'Guard OBSOLETO: un trasferimento non nomina un magazzino ritirato (magazzino_id_from), E_CATALOGO_OBSOLETO_NUOVA_ISTANZA. Conta quando la riga nasce o cambia magazzino_id_from. Senza esenzione per la riga derivata da un altro documento: da un posto vuoto non esce niente, e li'' non entra niente.';
+
+              -- magazzino.trasferimenti.magazzino_id_to -> magazzino.magazzini(id)
+              CREATE TRIGGER trg_trasferimenti_a10_magazzino_to_non_ritirato_ins_upd
+                  AFTER INSERT OR UPDATE OF magazzino_id_to
+                  ON magazzino.trasferimenti
+                  FOR EACH ROW
+                  EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent(
+                      'magazzino', 'magazzini', 'obsoleto_dal', 'magazzino_id_to', 'id');
+              COMMENT ON TRIGGER trg_trasferimenti_a10_magazzino_to_non_ritirato_ins_upd ON magazzino.trasferimenti IS
+                'Guard OBSOLETO: un trasferimento non nomina un magazzino ritirato (magazzino_id_to), E_CATALOGO_OBSOLETO_NUOVA_ISTANZA. Conta quando la riga nasce o cambia magazzino_id_to. Senza esenzione per la riga derivata da un altro documento: da un posto vuoto non esce niente, e li'' non entra niente.';
+
+              -- magazzino.movimenti_attesi.magazzino_id -> magazzino.magazzini(id)
+              CREATE TRIGGER trg_movimenti_attesi_a10_magazzino_non_ritirato_ins_upd
+                  AFTER INSERT OR UPDATE OF magazzino_id
+                  ON magazzino.movimenti_attesi
+                  FOR EACH ROW
+                  EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent(
+                      'magazzino', 'magazzini', 'obsoleto_dal', 'magazzino_id', 'id');
+              COMMENT ON TRIGGER trg_movimenti_attesi_a10_magazzino_non_ritirato_ins_upd ON magazzino.movimenti_attesi IS
+                'Guard OBSOLETO: un blocco non nomina un magazzino ritirato (magazzino_id), E_CATALOGO_OBSOLETO_NUOVA_ISTANZA. Conta quando la riga nasce o cambia magazzino_id. Senza esenzione per la riga derivata da un altro documento: da un posto vuoto non esce niente, e li'' non entra niente.';
+
+              -- magazzino.movimenti_attesi.ubicazione_id -> magazzino.ubicazioni(id)
+              CREATE TRIGGER trg_movimenti_attesi_a10_ubicazione_non_ritirata_ins_upd
+                  AFTER INSERT OR UPDATE OF ubicazione_id
+                  ON magazzino.movimenti_attesi
+                  FOR EACH ROW
+                  EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent(
+                      'magazzino', 'ubicazioni', 'obsoleto_dal', 'ubicazione_id', 'id');
+              COMMENT ON TRIGGER trg_movimenti_attesi_a10_ubicazione_non_ritirata_ins_upd ON magazzino.movimenti_attesi IS
+                'Guard OBSOLETO: un movimento atteso non nomina un''ubicazione ritirata (ubicazione_id), E_CATALOGO_OBSOLETO_NUOVA_ISTANZA. Conta quando la riga nasce o cambia ubicazione_id. Senza esenzione per la riga derivata da un altro documento: da un posto vuoto non esce niente, e li'' non entra niente.';
+
+              -- magazzino.eventi_assets.magazzino_id_from -> magazzino.magazzini(id)
+              CREATE TRIGGER trg_eventi_assets_a10_magazzino_from_non_ritirato_ins_upd
+                  AFTER INSERT OR UPDATE OF magazzino_id_from
+                  ON magazzino.eventi_assets
+                  FOR EACH ROW
+                  EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent(
+                      'magazzino', 'magazzini', 'obsoleto_dal', 'magazzino_id_from', 'id');
+              COMMENT ON TRIGGER trg_eventi_assets_a10_magazzino_from_non_ritirato_ins_upd ON magazzino.eventi_assets IS
+                'Guard OBSOLETO: un evento di un seriale non nomina un magazzino ritirato (magazzino_id_from), E_CATALOGO_OBSOLETO_NUOVA_ISTANZA. Conta quando la riga nasce o cambia magazzino_id_from. Senza esenzione per la riga derivata da un altro documento: da un posto vuoto non esce niente, e li'' non entra niente.';
+
+              -- magazzino.eventi_assets.magazzino_id_to -> magazzino.magazzini(id)
+              CREATE TRIGGER trg_eventi_assets_a10_magazzino_to_non_ritirato_ins_upd
+                  AFTER INSERT OR UPDATE OF magazzino_id_to
+                  ON magazzino.eventi_assets
+                  FOR EACH ROW
+                  EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent(
+                      'magazzino', 'magazzini', 'obsoleto_dal', 'magazzino_id_to', 'id');
+              COMMENT ON TRIGGER trg_eventi_assets_a10_magazzino_to_non_ritirato_ins_upd ON magazzino.eventi_assets IS
+                'Guard OBSOLETO: un evento di un seriale non nomina un magazzino ritirato (magazzino_id_to), E_CATALOGO_OBSOLETO_NUOVA_ISTANZA. Conta quando la riga nasce o cambia magazzino_id_to. Senza esenzione per la riga derivata da un altro documento: da un posto vuoto non esce niente, e li'' non entra niente.';
+
+              -- magazzino.inventari_righe.ubicazione_id -> magazzino.ubicazioni(id)
+              CREATE TRIGGER trg_inventari_righe_a10_ubicazione_non_ritirata_ins_upd
+                  AFTER INSERT OR UPDATE OF ubicazione_id
+                  ON magazzino.inventari_righe
+                  FOR EACH ROW
+                  EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent(
+                      'magazzino', 'ubicazioni', 'obsoleto_dal', 'ubicazione_id', 'id');
+              COMMENT ON TRIGGER trg_inventari_righe_a10_ubicazione_non_ritirata_ins_upd ON magazzino.inventari_righe IS
+                'Guard OBSOLETO: una riga di inventario non nomina un''ubicazione ritirata (ubicazione_id), E_CATALOGO_OBSOLETO_NUOVA_ISTANZA. Conta quando la riga nasce o cambia ubicazione_id. Senza esenzione per la riga derivata da un altro documento: da un posto vuoto non esce niente, e li'' non entra niente.';
+
+              -- magazzino.rettifiche_righe.ubicazione_id -> magazzino.ubicazioni(id)
+              CREATE TRIGGER trg_rettifiche_righe_a10_ubicazione_non_ritirata_ins_upd
+                  AFTER INSERT OR UPDATE OF ubicazione_id
+                  ON magazzino.rettifiche_righe
+                  FOR EACH ROW
+                  EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent(
+                      'magazzino', 'ubicazioni', 'obsoleto_dal', 'ubicazione_id', 'id');
+              COMMENT ON TRIGGER trg_rettifiche_righe_a10_ubicazione_non_ritirata_ins_upd ON magazzino.rettifiche_righe IS
+                'Guard OBSOLETO: una riga di rettifica non nomina un''ubicazione ritirata (ubicazione_id), E_CATALOGO_OBSOLETO_NUOVA_ISTANZA. Conta quando la riga nasce o cambia ubicazione_id. Senza esenzione per la riga derivata da un altro documento: da un posto vuoto non esce niente, e li'' non entra niente.';
+
+              -- magazzino.trasferimenti_righe.ubicazione_id_da -> magazzino.ubicazioni(id)
+              CREATE TRIGGER trg_trasferimenti_righe_a10_ubicazione_da_non_ritirata_ins_upd
+                  AFTER INSERT OR UPDATE OF ubicazione_id_da
+                  ON magazzino.trasferimenti_righe
+                  FOR EACH ROW
+                  EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent(
+                      'magazzino', 'ubicazioni', 'obsoleto_dal', 'ubicazione_id_da', 'id');
+              COMMENT ON TRIGGER trg_trasferimenti_righe_a10_ubicazione_da_non_ritirata_ins_upd ON magazzino.trasferimenti_righe IS
+                'Guard OBSOLETO: una riga di trasferimento non nomina un''ubicazione ritirata (ubicazione_id_da), E_CATALOGO_OBSOLETO_NUOVA_ISTANZA. Conta quando la riga nasce o cambia ubicazione_id_da. Senza esenzione per la riga derivata da un altro documento: da un posto vuoto non esce niente, e li'' non entra niente.';
+
+              -- magazzino.trasferimenti_righe.ubicazione_id_a -> magazzino.ubicazioni(id)
+              CREATE TRIGGER trg_trasferimenti_righe_a10_ubicazione_a_non_ritirata_ins_upd
+                  AFTER INSERT OR UPDATE OF ubicazione_id_a
+                  ON magazzino.trasferimenti_righe
+                  FOR EACH ROW
+                  EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent(
+                      'magazzino', 'ubicazioni', 'obsoleto_dal', 'ubicazione_id_a', 'id');
+              COMMENT ON TRIGGER trg_trasferimenti_righe_a10_ubicazione_a_non_ritirata_ins_upd ON magazzino.trasferimenti_righe IS
+                'Guard OBSOLETO: una riga di trasferimento non nomina un''ubicazione ritirata (ubicazione_id_a), E_CATALOGO_OBSOLETO_NUOVA_ISTANZA. Conta quando la riga nasce o cambia ubicazione_id_a. Senza esenzione per la riga derivata da un altro documento: da un posto vuoto non esce niente, e li'' non entra niente.';

@@ -42,7 +42,8 @@
 --   14) modifica della riga (verbo) verso il lotto di B, con la quantita': E_RIFERIMENTO_DI_ALTRO_EMITTENTE
 --   15) modifica della riga (verbo) che non tocca il riferimento: passa
 --   la forma
---   16) i dodici montaggi: lotto_id e asset_id dei sei figli, coi modi giusti
+--   16) i quattordici montaggi: lotto_id e asset_id dei sei figli, coi modi giusti, e
+--       i due magazzini dell'evento col suo seriale
 --   17) fra gli a10 di movimenti il perimetro parla prima del riferimento
 -- ------------------------------------------------------------
 
@@ -224,7 +225,11 @@ SELECT is(
 -- ============================================================
 SELECT is(
     pg_temp.montaggi('script.trgfn_guard_riferimento_stesso_emittente()'::regprocedure),
+    -- ⭐ rev 2026-12-10 (brief-db-revisione-magazzino, giro 4): i due montaggi di
+    --   eventi_assets, il seriale contro il magazzino di partenza e quello di arrivo.
     ARRAY[
+        'magazzino.eventi_assets:asset:asset_id:magazzino:magazzino_id_from',
+        'magazzino.eventi_assets:asset:asset_id:magazzino:magazzino_id_to',
         'magazzino.inventari_righe:inventario:inventario_id:asset:asset_id',
         'magazzino.inventari_righe:inventario:inventario_id:lotto_magazzino:lotto_id',
         'magazzino.movimenti:magazzino:magazzino_id:asset:asset_id',
@@ -237,7 +242,7 @@ SELECT is(
         'magazzino.trasferimenti_righe:trasferimento:trasferimento_id:lotto_magazzino:lotto_id',
         'vendite.ddt_righe_prelievi:ddt_riga:ddt_riga_id:asset:asset_id',
         'vendite.ddt_righe_prelievi:ddt_riga:ddt_riga_id:lotto_magazzino:lotto_id'],
-    '16. il guard del riferimento: lotto_id e asset_id dei sei figli, coi modi della riga');
+    '16. il guard del riferimento: lotto_id e asset_id dei sei figli, e i magazzini dell''evento');
 
 SELECT ok(
     (SELECT max(t.tgname::text COLLATE "C") FILTER (WHERE t.tgfoid = 'script.trgfn_guard_emittente_scope()'::regprocedure)

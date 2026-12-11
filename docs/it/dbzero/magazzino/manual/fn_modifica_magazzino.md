@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `magazzino.fn_modifica_magazzino`
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -30,17 +30,10 @@ Il gesto «modifica il magazzino» dell'operatore: controlla il permesso, trova 
 
 Il magazzino si individua col suo id.
 
-Si spegne con la modifica dello stato attivo: non c'è un verbo che elimina. Lo spegnimento,
-l'uso delle ubicazioni e il codice li giudicano poi i controlli della tabella.
-
----
-
-### ⚠️ Che cosa oggi non copre
-
-**Il codice è fra le colonne ammesse, ma non si cambia.** La lista «modifica» contiene
-`codice`, e il verbo lo accetta; il lucchetto della tabella rifiuta poi ogni codice diverso
-con `E_CODICE_NON_MODIFICABILE`. La correzione prevista toglie `codice` dalla lista di
-modifica, così il verbo lo rifiuta come campo non ammesso e il form non lo propone.
+Si spegne con lo stato attivo, se nessuno lo ha mai usato; altrimenti si ritira con la data
+`obsoleto_dal`, e per rimetterlo in uso si manda la data vuota. Non c'è un verbo che elimina. Lo
+spegnimento, il ritiro e l'uso delle ubicazioni li giudicano poi i controlli della tabella. Il codice
+non è fra i campi: è fermo dalla nascita.
 
 ---
 
@@ -49,6 +42,8 @@ modifica, così il verbo lo rifiuta come campo non ammesso e il form non lo prop
 * `E_PERMESSO_NEGATO` — l'operatore non ha il livello «tutto» sull'oggetto.
 * `E_MAG_MAGAZZINO_NON_TROVATO` — la riga non c'è o è fuori dal perimetro, senza dire quale dei due.
 * `E_CAMPO_NON_AMMESSO` — un campo fuori dalla lista «modifica»; il codice lo nomina.
+* `E_MAG_RITIRO_*`, `E_MAG_PREDEFINITO_NON_IN_USO` — il ritiro ha un motivo contro
+  ([fn_check_magazzino_ritirabile](/dbzero/script/funzioni/fn_check_magazzino_ritirabile)).
 * `E_SCRIPT_CHIAMATA_NON_VALIDA` — il delta non è un oggetto.
 
 ---
@@ -62,6 +57,7 @@ modifica, così il verbo lo rifiuta come campo non ammesso e il form non lo prop
 ### Note di migrazione
 
 * 2026-11-22 — nasce quando le anagrafiche di magazzino passano dai verbi: prima le scriveva il backend, direttamente sulle tabelle (`brief-db-magazzino-tutte-le-scritture-dal-verbo`).
+* 2026-12-10 — `brief-db-revisione-magazzino`: si ritira con `obsoleto_dal`; `codice` non è più un campo della modifica.
 
 ---
 

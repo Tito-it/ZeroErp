@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `magazzino.eventi_assets`
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -69,21 +69,10 @@ nessuna funzione del database inserisce o modifica una riga: la tabella aspetta 
 sugli asset (installazione, rientro, sostituzione) che la riempiranno insieme al registro.
 
 L'asset, i magazzini di partenza e di arrivo, il tipo di evento e il tipo di sorgente devono
-essere attivi; un evento con note non si spegne.
-
----
-
-### ⚠️ Che cosa oggi non copre
-
-* **Gli stati non hanno la chiave esterna.** `stato_da_id` e `stato_a_id` non sono legati a
-  [config.stati_assets](/dbzero/config/tabelle/stati_assets): accettano qualunque numero. La
-  correzione prevista sono le due chiavi esterne.
-* **I magazzini dell'evento non sono vincolati all'azienda.** Nessun controllo chiede che
-  `magazzino_id_from` e `magazzino_id_to` siano dell'azienda dell'asset, né che chi scrive
-  abbia l'azienda nel perimetro: un evento potrebbe nominare il magazzino di un'altra azienda.
-  La correzione prevista sono il controllo dello stesso emittente sui due magazzini e quello
-  di perimetro sulla tabella.
-* **Una nota blocca lo spegnimento dell'evento.** È deciso che le note non blocchino.
+essere attivi, e i magazzini non ritirati. I due magazzini sono dell'**azienda dell'asset**, e chi
+scrive deve averla nel perimetro. Gli stati, da e a, sono stati del catalogo
+([config.stati_assets](/dbzero/config/tabelle/stati_assets)). Una nota non impedisce di spegnere
+l'evento.
 
 ---
 
@@ -91,7 +80,9 @@ essere attivi; un evento con note non si spegne.
 
 * `E_SORG_ORIGINE_REFERENZIATA` — si cancella un evento che un'altra riga cita come
   provenienza;
-* `E_ATTIVO_BLOCK_CHILDREN_EXIST` — si spegne un evento che ha note.
+* `E_RIFERIMENTO_DI_ALTRO_EMITTENTE` — un magazzino dell'evento è di un'altra azienda;
+* `E_PADRE_INESISTENTE` — uno stato che non c'è;
+* `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` — un magazzino ritirato.
 
 ---
 
@@ -103,6 +94,8 @@ essere attivi; un evento con note non si spegne.
 * 2026-11-08 — la sorgente passa al modello comune (`brief-db-sorgente-documento-e-riga`): la
   chiave del documento in `sorgente_id` o `sorgente_uid`, la riga in `sorgente_riga`, il CHECK di
   forma e il guard unico al posto del guard tipizzato; esce l'indice unico sulla sorgente.
+* 2026-12-10 — `brief-db-revisione-magazzino`: le chiavi esterne sui due stati, il perimetro e la stessa azienda sui due
+  magazzini.
 
 ---
 

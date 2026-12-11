@@ -20,7 +20,6 @@
 | user_update | text | NO | CURRENT_USER |
 | data_insert | timestamp with time zone | NO | now() |
 | data_update | timestamp with time zone | YES |  |
-| is_installazione_asset | boolean | NO | false |
 | is_rettifica | boolean | NO | false |
 | consente_stock_negativo | boolean | NO | false |
 | codice_interno | character varying(32) | YES |  |
@@ -45,6 +44,9 @@
 ## 🚨 Trigger
 | Nome | Timing | Evento | Azione |
 |------|--------|--------|--------|
+| trg_causali_a00_seed_primo_impianto_ins_upd_dlt | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_seed_primo_impianto('COLONNA', 'codice,segno,attivo,is_rettifica,consente_stock_negativo,codice_interno', 'descrizione,ordine')` |
+| trg_causali_a00_seed_primo_impianto_ins_upd_dlt | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_seed_primo_impianto('COLONNA', 'codice,segno,attivo,is_rettifica,consente_stock_negativo,codice_interno', 'descrizione,ordine')` |
+| trg_causali_a00_seed_primo_impianto_ins_upd_dlt | BEFORE | DELETE | `EXECUTE FUNCTION script.trgfn_seed_primo_impianto('COLONNA', 'codice,segno,attivo,is_rettifica,consente_stock_negativo,codice_interno', 'descrizione,ordine')` |
 | trg_causali_a01_codice_maiuscolo_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_codice_maiuscolo('forma')` |
 | trg_causali_a01_codice_maiuscolo_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_codice_maiuscolo('forma')` |
 | trg_causali_a03_lock_columns_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_lock_columns('codice_interno', 'E_CODICE_NON_MODIFICABILE')` |

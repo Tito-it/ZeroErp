@@ -1200,6 +1200,11 @@ diversi con un solo form. Scrive con un verbo generico,
   `config.fn_pannello_colonne_scrivibili`: la usa il verbo per accettare i
   campi e il backend per costruire il form. Un campo che non si scrive e'
   rifiutato col suo nome, non scartato;
+* **dove le righe le porta il programma, dal pannello non ne nascono**
+  (`ammette_righe_nuove` spento nella lista): il pannello cambia solo le
+  colonne dell'installazione. Per le causali di magazzino la descrizione e
+  l'ordine; il verso e le regole, che il codice interpreta, restano al
+  programma;
 * **niente tabelle con perimetro**: il verbo, da proprietario, non vede la
   RLS, e ricopiare in un verbo generico le policy di ogni tabella ne farebbe
   una seconda sede. Le tabelle con RLS stanno nelle tendine e si scrivono dai

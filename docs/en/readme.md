@@ -1,6 +1,6 @@
 # ZeroERP
 
-> **Last updated**: 29 November 2026
+> **Last updated**: 10 December 2026
 
 **Open-source ERP for Italian companies, designed with a DB-first and concentric development approach.**
 
@@ -142,24 +142,33 @@ A snapshot to get oriented; the [Concentric Map](../it/mappa-concentrica.md) is 
 
 - **Foundations**: DB-native job queue, errors as a catalogued contract, pgTAP tests in CI that run
   **as the application** (RLS enforced on every run); every write goes through a database verb with
-  its permission, and the application only reads the history (`storico`) schema
+  its permission, and the application only reads the history (`storico`) schema; a new version is
+  stored only when the row really changes, and a document starts having a history when it is issued
 - **Access and master data**: authentication (JWT, multiple roles per credential, second factor,
-  choosing who you sign in as after the second factor), three-level permissions with operator RLS per
+  choosing who you sign in as after the second factor; customers come in through their company's own
+  entry point and can sign up by themselves), three-level permissions with operator RLS per
   fiscal issuer, master data (a private person can be a supplier; each company declares the utilities
-  it manages; a company that stops trading and a closed bank account are retired with a date), catalog
+  it manages; a company that stops trading and a closed bank account are retired with a date; a self-registered customer
+  stays *to be verified*, and receives no tax documents until an operator confirms them), catalog
   with versioned bills of materials and unit conversions
 - **Sales cycle**: quotes, offers, contracts (including recurring fees), orders, delivery notes,
   returns, invoices and credit notes — DB + backend + frontend, one model for every sales document
   (every state change through a DB verb, issued from a single point, state meanings from the
-  vocabulary)
-- **Billing**: batch pipeline with lanes, lots and an operational cockpit
+  vocabulary); document lines can be reordered, their description edited, and their printable notes
+  travel down to the invoice (printing the notes of a kit on the invoice is still to be completed)
+- **Billing**: batch pipeline with lanes, lots and an operational cockpit; a credit note gives the VAT-exemption
+  ceiling back to the declaration of intent the invoice had used
 - **Workflow engine**: operational and validated by its first real consumer
 - **Document engine**: versioned templates, per-issuer assets, PDF, faithful reprint
 - **Warehouse**: delivery notes unload and returns reload stock, through a stock ledger that does not
-  know its consumers
-- **Open areas**: payments collection, SDI e-invoicing, purchasing, the customer area (portal and shop
-  become a single entry point; private customers and VAT-registered businesses sign up by themselves,
-  with email confirmation); accounting is out
+  know its consumers; the value is stored on each movement, and a stock count is valid at the close of
+  the day counted
+- **Interface**: configurable lists and home dashboard; the same page can be open in several tabs, each
+  with its own filters
+- **Open areas**: payments collection, SDI e-invoicing, purchasing, the warehouse review
+  (retiring warehouses and locations, internal documents), the customer area (the single entry point
+  and self sign-up are built; a trial through the real entry point and what customers see once inside
+  are still missing); accounting is out
   of scope (if ever needed, it will be a link to an external accounting system)
 
 ---

@@ -478,6 +478,9 @@ emittente). Reti di sicurezza a DB:
   (`E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`): è una vendita nuova. La bolla di un ordine in corso
   e quella di riconsegna nascono, perché derivano da un documento (`sorgente_tipo_id`), e il
   reso della merce resta possibile.
+* un **magazzino ritirato** non si nomina in nessuna bolla, nemmeno in quella derivata da un
+  ordine: è vuoto, e non può uscirne niente. Non si propone come predefinito, e la bolla nasce
+  senza magazzino ([Mandare in pensione una voce](/guide/uso-di-obsoleto)).
 
 L'**etichetta** dell'emittente mostrata è sempre la **ragione sociale del
 soggetto** emittente, mai il codice tecnico del record.

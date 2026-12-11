@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `magazzino.magazzini`
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -30,8 +30,9 @@ obbligatorio: serve un indirizzo prima del magazzino.
 
 Il codice si salva in maiuscolo e senza spazi ai bordi, come ogni codice dell'operatore
 (automazione CODICE_MAIUSCOLO, [script.trgfn_codice_maiuscolo](/dbzero/script/funzioni/trgfn_codice_maiuscolo)):
-`mag1`, `MAG1 ` e ` Mag1` sono lo stesso codice. È unico e, una volta scritto, non si
-cambia.
+`mag1`, `MAG1 ` e ` Mag1` sono lo stesso codice. È unico **dentro l'azienda** (`uq_magazzini_codice`): due aziende possono
+avere ciascuna il suo `CENTRALE`, e chi lavora in modalità «tutti» li distingue dall'azienda. Una
+volta scritto, non si cambia.
 
 ---
 
@@ -44,7 +45,8 @@ trasferimenti, ubicazioni e le loro note leggono l'emittente dal magazzino. Le p
 risalgono con [fn_resolve_emittente_fiscale_id](/dbzero/script/funzioni/fn_resolve_emittente_fiscale_id)
 in modo `magazzino`; i verbi e i guard che chiedono il perimetro di un operatore usano
 `fn_scope_ef_whitelist_via_magazzino`. Un magazzino senza emittente non apparterrebbe a
-nessuno e nessuno lo vedrebbe.
+nessuno e nessuno lo vedrebbe. Una volta scritto non cambia (lucchetto di colonna): movimenti,
+documenti e giacenze leggono l'azienda da qui, e cambiarla li sposterebbe tutti.
 
 Un operatore vede e scrive i magazzini del **proprio emittente** (policy
 `rls_magazzini_ef_whitelist`); chi scrive deve avere l'emittente che dichiara nel proprio
@@ -105,6 +107,27 @@ magazzini dello stesso emittente, senza trasporto); quello con trasporto è il D
 
 ---
 
+### Un magazzino che chiude si ritira
+
+Un magazzino che ha avuto merce non si spegne: lo nominano movimenti e documenti, per sempre. Quando
+chiude si **ritira**, scrivendo `obsoleto_dal` con [fn_modifica_magazzino](/dbzero/magazzino/funzioni/fn_modifica_magazzino).
+Ritirato vuol dire **vuoto**, e vuoto resta:
+
+* si ritira solo se ogni posizione è a zero, non ci sono blocchi aperti e nessun documento può
+  **ancora** muovere merce lì. Contano le bozze, la bolla emessa e non spedita (annullandola la merce
+  torna) e la bolla di trasferimento non ancora arrivata
+  ([fn_check_magazzino_ritirabile](/dbzero/script/funzioni/fn_check_magazzino_ritirabile));
+* la data va dal giorno dell'ultimo movimento a oggi: **non si programma**. Il saldo zero di oggi non
+  vale per domani;
+* su un magazzino ritirato non nasce niente di nuovo (documenti, blocchi, ubicazioni), non si
+  propone a bolle e resi, e non si registra nessun movimento, **storni compresi**.
+
+Per correggere qualcosa di vecchio si toglie la data, si corregge, e si ritira di nuovo a vuoto. Un
+reso confermato non tiene aperto il magazzino, anche se si può ancora annullare: se lo si annulla
+dopo il ritiro, il movimento è rifiutato.
+
+---
+
 ### Il magazzino predefinito
 
 `predefinito` segna **il** magazzino di un'azienda da cui parte la merce quando non si dice
@@ -113,6 +136,9 @@ Lo legge la bolla: una bolla nata senza magazzino prende il predefinito della su
 ([trgfn_ddt_default_magazzino](/dbzero/vendite/funzioni/trgfn_ddt_default_magazzino)), e in
 bozza lo si cambia. Nessun predefinito: la bolla resta senza, e se sposta merce il magazzino
 lo chiede l'emissione.
+
+Il predefinito è sempre **in uso**: attivo e non ritirato (`chk_magazzini_predefinito_in_uso`). Per
+spegnerlo o ritirarlo si toglie prima il segno, di norma mettendolo su un altro.
 
 ⚠️ Il **reso** non usa il predefinito: la merce resa rientra, di norma, nel magazzino da cui
 era partita la bolla d'origine
@@ -131,29 +157,7 @@ come uno che non esiste, così il rifiuto non rivela niente fuori dal perimetro.
 
 ### Chi scrive
 
-L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un **verbo**, che controlla il livello dell'operatore e il perimetro prima di scrivere. Nasce con [fn_aggiungi_magazzino](/dbzero/magazzino/funzioni/fn_aggiungi_magazzino) e si modifica con [fn_modifica_magazzino](/dbzero/magazzino/funzioni/fn_modifica_magazzino). Non si elimina: si disattiva con la modifica, finché nessuna riga lo nomina.
-
----
-
-### ⚠️ Che cosa oggi non copre
-
-* **Un magazzino usato non si spegne più.** Il blocco allo spegnimento conta ogni riga che lo
-  nomina, anche a saldo zero e con i documenti chiusi: un magazzino che ha avuto un solo
-  movimento o una sola bolla resta attivo per sempre. È deciso che un magazzino con una storia
-  non si spenga ma si ritiri con la data di ritiro (`obsoleto_dal`), come gli articoli, e che il
-  ritiro chieda saldo zero e nessun documento aperto.
-* **Il predefinito può restare su un magazzino spento.** Nessun vincolo lega `predefinito` ad
-  `attivo`: la bolla ignora un predefinito spento e nasce senza magazzino, e l'indice unico
-  impedisce di nominarne un altro finché quello spento non perde il segno. La correzione
-  prevista è un vincolo che ammette il predefinito solo su un magazzino attivo.
-* **Il codice è nella lista di modifica.**
-  [fn_magazzini_colonne_ammesse](/dbzero/magazzino/funzioni/fn_magazzini_colonne_ammesse)
-  propone `codice` fra le colonne modificabili, ma il lucchetto rifiuta ogni codice diverso: il
-  form offre un campo che fallisce sempre. La correzione prevista toglie `codice` dalla lista di
-  modifica.
-* **L'azienda non ha il lucchetto.** Che `emittente_fiscale_id` non cambi lo dice solo la lista
-  dei verbi, che non lo contiene; la tabella non lo ferma. La correzione prevista è il
-  lucchetto sulla colonna.
+L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un **verbo**, che controlla il livello dell'operatore e il perimetro prima di scrivere. Nasce con [fn_aggiungi_magazzino](/dbzero/magazzino/funzioni/fn_aggiungi_magazzino) e si modifica con [fn_modifica_magazzino](/dbzero/magazzino/funzioni/fn_modifica_magazzino). Non si elimina: si disattiva con la modifica finché nessuna riga lo nomina, e da usato si ritira con la data `obsoleto_dal`.
 
 ---
 
@@ -162,11 +166,15 @@ L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un 
 * `E_EMITTENTE_NON_RISOLTO` — il magazzino nasce senza emittente e chi scrive non ne ha uno
   di lavoro;
 * `E_CODICE_NON_MODIFICABILE` — si prova a cambiare il codice;
-* `E_ATTIVO_BLOCK_CHILDREN_EXIST`, `E_ATTIVO_BLOCK_CHILDREN_ACTIVE` — si prova a spegnere un
-  magazzino che altre righe nominano (il secondo quando la riga che lo nomina ha uno stato
-  attivo: ubicazioni ed eventi);
-* `E_MAG_MAGAZZINO_CON_GIACENZA` — si prova a cambiare `usa_ubicazioni` con movimenti a
-  registro.
+* `E_ATTIVO_BLOCK_SI_RITIRA` — si prova a spegnere un magazzino che altre righe nominano: la strada
+  è la data di ritiro;
+* `E_MAG_MAGAZZINO_CON_GIACENZA`, `E_MAG_MAGAZZINO_CON_ARRIVO_IN_VIAGGIO` — si prova a cambiare
+  `usa_ubicazioni` con movimenti a registro, o con merce partita verso questo magazzino;
+* `E_MAG_MAGAZZINO_EMITTENTE_IMMUTABILE` — si prova a cambiare l'azienda;
+* `E_MAG_PREDEFINITO_NON_IN_USO` — si spegne o si ritira il predefinito, o si nomina predefinito un
+  magazzino spento o ritirato;
+* `E_MAG_RITIRO_*` — il ritiro ha un motivo contro (la tabella è in
+  [fn_check_magazzino_ritirabile](/dbzero/script/funzioni/fn_check_magazzino_ritirabile)).
 
 ---
 
@@ -183,6 +191,8 @@ L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un 
 * 2026-09-28 — entra `predefinito` (Lotto 3); il reso prende il magazzino della bolla
   d'origine (Lotto 3-bis).
 * 2026-11-22 — in sola lettura per l'applicazione: la scrivono i verbi (`brief-db-magazzino-tutte-le-scritture-dal-verbo`, Lotto 1).
+* 2026-12-10 — `brief-db-revisione-magazzino`: entra `obsoleto_dal` e il ritiro; il codice è unico per azienda, l'azienda ha il
+  lucchetto, il predefinito è sempre in uso.
 
 ---
 

@@ -140,12 +140,27 @@ lotto, dalla testata; i verbi, che scrivono per lui, controllano lo stesso perim
 fra i magazzini della stessa azienda. Nessuna operazione attraversa due emittenti: un
 trasferimento fra magazzini di emittenti diversi si rifiuta, e una riga di magazzino (un
 movimento, una riga di documento, un prelievo di bolla) non può nominare il lotto o il seriale
-di un'altra azienda. Gli eventi degli asset non hanno questo controllo sui loro due magazzini:
-la tabella accetta un evento che nomina il magazzino di un'altra azienda (oggi nessuna
-operazione li scrive). Restano fuori, per costruzione, i vocabolari uguali per tutti (`causali`,
+di un'altra azienda. Vale anche per i due magazzini di un evento di un asset. Restano fuori, per costruzione, i vocabolari uguali per tutti (`causali`,
 `config.tipi_ubicazione`, `config.assets_ownership`).
 Il meccanismo è quello comune del progetto:
 [Linee guida SQL — sezione 10](/linee-guida-sql#10-row-level-security-rls).
+
+---
+
+### Come finisce un'anagrafica usata
+
+Un'anagrafica che compare in un movimento, in un blocco (anche chiuso) o in un documento non si
+spegne: lo storico la nomina. Ognuna ha la sua fine:
+
+| Anagrafica | Come finisce |
+| --- | --- |
+| **magazzino**, **ubicazione** | si **ritira** con `obsoleto_dal`, da vuoto: saldo zero in ogni posizione, nessun blocco e nessun documento che possa ancora muovere merce lì. Da ritirato non entra né esce niente, storni compresi |
+| **lotto** | finisce col suo **saldo**; può ancora rientrare con un reso |
+| **asset** | finisce col suo **stato** (`DISMISSED`) e con l'evento che lo racconta |
+
+Ciò che dice **di chi** e **di che cosa** è un'anagrafica è fermo dalla nascita: l'azienda del
+magazzino, l'articolo e l'azienda di lotto e asset. I codici (del magazzino, del lotto, la matricola)
+sono unici dentro l'azienda, mai sul database intero.
 
 ---
 
@@ -175,8 +190,5 @@ E ciò che le regole di oggi non coprono:
 
 * ⚠️ **Lo spostamento fra scaffali** dello stesso magazzino si ferma sui blocchi come
   un'uscita, anche se la merce non lascia il magazzino.
-* ⚠️ **Le anagrafiche usate non si spengono**: un magazzino, un'ubicazione, un lotto, un
-  asset, una causale che compaiono in un movimento, in un blocco (anche chiuso), in un
-  documento o in una nota non si spengono più, nemmeno a saldo zero. È deciso che magazzini,
-  ubicazioni, lotti e asset usati non si spengano ma si ritirino con `obsoleto_dal`, e che una
-  nota non impedisca più né lo spegnimento né il ritiro.
+* ⚠️ **Una causale usata non si spegne.** Le causali sono del programma, e a ritirarne una è un
+  aggiornamento.

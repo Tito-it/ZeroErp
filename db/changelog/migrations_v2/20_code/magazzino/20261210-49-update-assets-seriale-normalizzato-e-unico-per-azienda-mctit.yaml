@@ -1,0 +1,140 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA MATRICOLA: MAIUSCOLA, NON VUOTA, UNICA PER AZIENDA E ARTICOLO
+#   Brief: brief-db-revisione-magazzino §15.
+#
+#   ── PERCHE' ──────────────────────────────────────────────────────────
+#   uq_mag_assets_seriale era unico su tutto il database: due produttori che numerano da 1 si
+#   scontravano, e il rifiuto rivelava la matricola di un'altra azienda (Q6). Ora la
+#   matricola e' unica per azienda e articolo, come il codice del lotto.
+#
+#   Nella stessa colonna, sn1 e SN1 erano due seriali (Q24). Il trigger la salva nella forma
+#   di ogni codice dell'operatore, script.fn_codice_normalizzato.
+#
+#   ── PERCHE' UN TRIGGER SUO ─────────────────────────────────────────────
+#   script.trgfn_codice_maiuscolo serve la colonna che si chiama codice, e l'automazione lo
+#   toglie da ogni tabella che non ce l'ha. La forma resta una sola: la dice
+#   script.fn_codice_normalizzato.
+#   Il codice che in maiuscolo si allunga (ß diventa SS) e non ci sta piu' si rifiuta con lo
+#   stesso errore dei codici, non con quello grezzo del tipo.
+#
+#   ── LE RIGHE CHE CI SONO ───────────────────────────────────────────────
+#   Si portano alla forma nuova PRIMA del vincolo. I trigger di riga restano accesi: la
+#   normalizzazione e' una modifica come le altre, e la storia la registra.
+#
+#   ⚠️ GARANZIA RITIRATA: la matricola, da sola, non trova piu' UN seriale.
+#   Sta in 20_code, e non in 00_schema: usa una funzione.
+#   Rollback: forward-only.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/magazzino/20261210-49-update-assets-seriale-normalizzato-e-unico-per-azienda-mctit.yaml
+
+  - changeSet:
+      id: 20261210-49-update-assets-seriale-normalizzato-e-unico-per-azienda
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        magazzino.assets.seriale: in maiuscolo e senza spazi ai lati, non vuota, unica per azienda e
+        articolo.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: >
+              SELECT count(*) FROM (
+                SELECT 1 FROM magazzino.assets a
+                 GROUP BY a.emittente_fiscale_id, a.articolo_id, script.fn_codice_normalizzato(a.seriale)
+                HAVING count(*) > 1 OR min(btrim(a.seriale)) = '') d;
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              SET CONSTRAINTS ALL IMMEDIATE;
+
+              CREATE OR REPLACE FUNCTION magazzino.trgfn_assets_seriale_normalizzato()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  -- text: il valore normalizzato deve poter superare la colonna
+                  v_seriale text;
+                  v_max     pg_catalog.pg_attribute.atttypmod%TYPE;
+              BEGIN
+                  -- Scopo: la matricola si salva nella forma di
+                  --   script.fn_codice_normalizzato, come ogni codice dell'operatore.
+                  --   Un UPDATE che non la cambia non la tocca.
+                  IF NEW.seriale IS NULL
+                     OR (TG_OP = 'UPDATE' AND NEW.seriale IS NOT DISTINCT FROM OLD.seriale) THEN
+                      RETURN NEW;
+                  END IF;
+
+                  v_seriale := script.fn_codice_normalizzato(NEW.seriale);
+
+                  -- La mappatura completa puo' allungare (ß -> SS): solo allora si guarda
+                  -- quanto tiene la colonna. varchar(n): atttypmod = n + 4.
+                  IF char_length(v_seriale) > char_length(NEW.seriale) THEN
+                      SELECT CASE WHEN a.atttypmod > 4 THEN a.atttypmod - 4 END
+                        INTO v_max
+                        FROM pg_catalog.pg_attribute a
+                       WHERE a.attrelid = TG_RELID
+                         AND a.attname  = 'seriale'
+                         AND NOT a.attisdropped;
+                      IF char_length(v_seriale) > v_max THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'magazzino', 'magazzino.trgfn_assets_seriale_normalizzato',
+                              'E_CODICE_TROPPO_LUNGO_IN_MAIUSCOLO',
+                              jsonb_build_object('campo', 'seriale',
+                                                 'tabella', TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                                                 'codice', NEW.seriale,
+                                                 'codice_normalizzato', v_seriale,
+                                                 'lunghezza_massima', v_max),
+                              NULL::uuid,
+                              NEW.seriale::text, v_seriale, v_max::text);
+                      END IF;
+                  END IF;
+
+                  NEW.seriale := v_seriale;
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION magazzino.trgfn_assets_seriale_normalizzato() IS
+                'La matricola si salva nella forma di script.fn_codice_normalizzato: senza spazi ai lati e in maiuscolo, quindi sn1 e SN1 sono lo stesso seriale. Una matricola che in maiuscolo non sta nella colonna e'' E_CODICE_TROPPO_LUNGO_IN_MAIUSCOLO. Montata BEFORE INSERT OR UPDATE OF seriale. E'' la gemella di script.trgfn_codice_maiuscolo, che serve le sole colonne codice.';
+
+              CREATE TRIGGER trg_assets_a01_seriale_normalizzato_ins_upd
+                  BEFORE INSERT OR UPDATE OF seriale
+                  ON magazzino.assets
+                  FOR EACH ROW
+                  EXECUTE FUNCTION magazzino.trgfn_assets_seriale_normalizzato();
+              COMMENT ON TRIGGER trg_assets_a01_seriale_normalizzato_ins_upd ON magazzino.assets IS
+                'La matricola in maiuscolo e senza spazi ai lati, prima di ogni guard.';
+
+              UPDATE magazzino.assets a
+                 SET seriale = script.fn_codice_normalizzato(a.seriale)
+               WHERE a.seriale IS DISTINCT FROM script.fn_codice_normalizzato(a.seriale);
+
+              ALTER TABLE magazzino.assets
+                DROP CONSTRAINT uq_mag_assets_seriale;
+              ALTER TABLE magazzino.assets
+                ADD CONSTRAINT uq_mag_assets_emittente_articolo_seriale
+                UNIQUE (emittente_fiscale_id, articolo_id, seriale);
+              ALTER TABLE magazzino.assets
+                ADD CONSTRAINT chk_mag_assets_seriale_non_vuoto
+                CHECK (btrim(seriale) <> '');
+
+              COMMENT ON CONSTRAINT uq_mag_assets_emittente_articolo_seriale ON magazzino.assets IS
+                'La matricola e'' unica per azienda e articolo: due articoli, o due aziende, possono avere la stessa.';
+              COMMENT ON CONSTRAINT chk_mag_assets_seriale_non_vuoto ON magazzino.assets IS
+                'Un seriale ha una matricola.';
+              COMMENT ON COLUMN magazzino.assets.seriale IS
+                'La matricola del pezzo, in maiuscolo e senza spazi ai lati (magazzino.trgfn_assets_seriale_normalizzato), unica per azienda e articolo (uq_mag_assets_emittente_articolo_seriale). Da sola non identifica un pezzo.';

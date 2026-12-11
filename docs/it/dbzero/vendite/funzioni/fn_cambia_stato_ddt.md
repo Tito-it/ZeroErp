@@ -104,6 +104,11 @@ BEGIN
     -- All'emissione di una bolla che muove merce: la conferma che parla,
     -- poi i prelievi automatici, finche' la bolla e' in bozza.
     IF v_emissione AND v_muove THEN
+        -- Il magazzino d'arrivo si tiene fermo: da qui i prelievi si congelano
+        -- con la sua grana (con o senza ubicazioni), e chi la cambia deve
+        -- vedere questa bolla, o passare prima.
+        PERFORM 1 FROM magazzino.magazzini m WHERE m.id = v_ddt.magazzino_arrivo_id FOR SHARE;
+
         PERFORM script.fn_raise_primo_motivo_se_presente(
             'vendite', 'vendite.fn_cambia_stato_ddt',
             script.fn_check_ddt_merce(v_ddt), NULL, NULL::uuid,

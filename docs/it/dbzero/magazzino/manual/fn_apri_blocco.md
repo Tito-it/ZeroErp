@@ -48,7 +48,8 @@ lo apre resta scritto in `meta` (`aperto_da`).
 
 Il verbo gira con i permessi del proprietario, quindi rimette a mano il perimetro: il magazzino
 deve esistere, essere attivo ed essere nel perimetro di chi agisce
-(`E_MAG_MAGAZZINO_NON_VALIDO` altrimenti).
+(`E_MAG_MAGAZZINO_NON_VALIDO` altrimenti), e non essere ritirato (`E_MAG_MAGAZZINO_RITIRATO`): da un
+posto vuoto non c'è niente da riservare.
 
 Dell'articolo chiede solo che si tenga a magazzino, con la stessa check dei movimenti
 ([fn_check_riga_magazzino](/dbzero/script/funzioni/fn_check_riga_magazzino)). Un articolo per lotti o
@@ -79,6 +80,7 @@ della disponibilità mostra allora un disponibile negativo.
 * `E_PERMESSO_NEGATO` — chi agisce non ha l'azione `blocca_merce`;
 * `E_MAG_CHIAMATA_NON_VALIDA` — manca il magazzino o l'articolo, o la quantità non è positiva;
 * `E_MAG_MAGAZZINO_NON_VALIDO` — il magazzino non esiste, è spento o è fuori perimetro;
+* `E_MAG_MAGAZZINO_RITIRATO` — il magazzino è ritirato;
 * `E_MAG_BLOCCO_SOLO_ARTICOLO` — è stato passato un lotto, un seriale o un'ubicazione;
 * `E_MAG_ARTICOLO_NON_GESTITO` — l'articolo non si tiene a magazzino;
 * `E_CONFIG_MANCANTE` — la causale `SCARICO_VEN` manca o è spenta.
@@ -102,6 +104,7 @@ della disponibilità mostra allora un disponibile negativo.
 * 2026-09-28 — nasce con `brief-db-magazzino-lotto-3-scarico-da-ddt`: il blocco manuale diventa
   un atto con un verbo, e l'app perde la scrittura diretta sugli attesi.
 * 2026-12-10 — `brief-db-revisione-magazzino`: il blocco vale solo per articolo, ed è del suo beneficiario.
+* 2026-12-10 — `brief-db-revisione-magazzino`: un magazzino ritirato non si blocca.
 
 ---
 

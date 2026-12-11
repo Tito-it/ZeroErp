@@ -77,8 +77,8 @@ chi è non scrive un movimento, nemmeno passando di qui.
 | 1 | i parametri hanno una forma possibile (identificativi maggiori di zero, quantità diversa da zero, costo non negativo, una chiave di sorgente sola) | `E_MAG_CHIAMATA_NON_VALIDA` — tecnico: chi chiama è rotto |
 | 2 | la causale esiste ed è attiva, cercata per `codice_interno` | `E_CONFIG_MANCANTE` |
 | 3 | il segno della quantità è quello della causale | `E_MAG_MOVIMENTO_VERSO_INCOERENTE` (la frase la dà qui la funzione; il trigger sul registro resta la rete) |
-| 4 | il magazzino esiste ed è attivo | `E_MAG_MAGAZZINO_NON_VALIDO` |
-| 5-8 | l'articolo è gestito a magazzino; lotto e seriale come l'articolo pretende; l'ubicazione come il magazzino pretende; il seriale è dell'emittente del magazzino — letti da [fn_check_riga_magazzino](/dbzero/script/funzioni/fn_check_riga_magazzino) | il **primo motivo** della check, col campo da correggere |
+| 4 | il magazzino esiste ed è attivo; da qui la sua riga, e quella dell'ubicazione, sono **ferme** fino alla fine della transazione | `E_MAG_MAGAZZINO_NON_VALIDO` |
+| 5-8 | magazzino e ubicazione non sono **ritirati**; l'articolo è gestito a magazzino; lotto e seriale come l'articolo pretende; l'ubicazione come il magazzino pretende; il seriale è dell'emittente del magazzino — letti da [fn_check_riga_magazzino](/dbzero/script/funzioni/fn_check_riga_magazzino) | il **primo motivo** della check, col campo da correggere |
 | 8-bis | **i lucchetti**, su ogni scrittura: il magazzino condiviso, la coppia magazzino e articolo, il seriale ([fn_prendi_lucchetti_registro](/dbzero/magazzino/funzioni/fn_prendi_lucchetti_registro)) | — (si aspetta) |
 | 8-ter | il giorno del movimento è **aperto** per quell'articolo in quel magazzino: nessun inventario registrato lo ha contato a quella data o dopo ([fn_check_registro_chiuso](/dbzero/script/funzioni/fn_check_registro_chiuso)) | `E_MAG_REGISTRO_CHIUSO` |
 | 9 | una causale di storno pretende l'originale; se nomina un originale, lo storno ne è lo specchio esatto (stesso articolo, magazzino, posizione, provenienza intera; quantità opposta; causale di storno) e l'originale non è già stornato | `E_MAG_STORNO_INCOERENTE` |
@@ -161,6 +161,17 @@ le chiavi stanno in una sede sola,
 
 ---
 
+### Il magazzino fermo mentre si scrive
+
+Al passo 4 la porta prende in lettura (`FOR SHARE`) la riga del magazzino e quella dell'ubicazione.
+Due movimenti non si aspettano fra loro; aspetta invece chi sta **cambiando** il magazzino: il
+ritiro, e il cambio di `usa_ubicazioni`. Chi arriva secondo trova il fatto del primo: il movimento
+trova il magazzino ritirato, o il ritiro trova la merce appena entrata.
+
+⛔ Un magazzino o un'ubicazione ritirati non ricevono **nessun** movimento, nemmeno uno storno.
+
+---
+
 ### La data del movimento, e il giorno chiuso
 
 La data la dà chi chiama: le registrazioni dei documenti passano quella del documento, lo storno e
@@ -220,6 +231,8 @@ I codici dei passi, nella tabella sopra. Dal passo 5-8 e dal passo 11 arriva il
   zero esatto, i lucchetti si prendono su ogni scrittura, la disponibilità guarda l'ubicazione e il
   beneficiario, la gemella si cerca per intera provenienza e lo storno ignora i blocchi; un giorno già
   contato da un inventario registrato non accetta più movimenti.
+* 2026-12-10 — `brief-db-revisione-magazzino`: magazzino e ubicazione ritirati non ricevono movimenti, e la loro riga resta
+  ferma mentre si scrive.
 
 ---
 

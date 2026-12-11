@@ -4,7 +4,7 @@
 
 # Zero ERP
 
-> **Ultimo aggiornamento**: 29 novembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 
 Benvenuto nella documentazione di **Zero ERP** — un ERP open-source (AGPL v3, con doppia licenza commerciale) per
 aziende italiane, costruito **DB-first**: le regole di dominio vivono nel
@@ -81,8 +81,9 @@ Il livello concettuale, diviso in due:
 - **Come funziona ZeroErp** — il percorso del lavoro reale:
   - *anagrafiche*: soggetti e ruoli, generazione di un cliente, indirizzi,
     contatti, conti bancari, istanze utility e il loro catasto, emittenti fiscali
-    (le aziende che emettono, e le utility che ciascuna gestisce)
-  - *ciclo attivo*: il modello del documento di vendita, listini, preventivi,
+    (le aziende che emettono, le utility che ciascuna gestisce e le porte da cui
+    entrano i suoi clienti), unità di misura, distinta dei kit
+  - *ciclo attivo*: il modello del documento di vendita, le righe del documento, listini, preventivi,
     offerte commerciali, contratti, ordini, DDT, fatturazione, cruscotti, commesse
   - *incassi*: modello contabile dei pagamenti
   - *trasversali*: pratiche e loro configurazione, documenti e stampe, mail,
