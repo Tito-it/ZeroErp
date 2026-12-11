@@ -40,7 +40,7 @@
 | --- | --- | --- |
 | **Utenti** | Il **super admin** (binding al profilo `SUPER_ADMIN`) solo per il §1. Per il resto un **operatore** con `TUTTO` sul cliente e l'azienda di prova nel suo perimetro, che lavora su quell'azienda | ⚠️ Il super admin passa senza permessi: i casi del §5 sarebbero verdi per costruzione. Dal 2026-11-24 il flag `is_superuser` di Django non concede più niente |
 | **Browser** | Due: uno per l'operatore, uno in **incognito** per il cliente | Il cookie di refresh è uno per browser: un login del cliente sostituirebbe quello dell'operatore |
-| **Mail** | In sviluppo la mail non parte: è stampata, e il *Giornale email* la segna `SIMULATA`. Il **link** si copia da lì | Ogni invito del copione si apre da lì |
+| **Mail** | In sviluppo la mail non parte: è stampata, e il *Giornale email* la segna `SIMULATA`. Il **link** si copia da lì. ⚠️ Vale solo con `DEBUG` acceso: il 2026-12-11 `backend-dev` ha `DEBUG` spento e un account SMTP vero, e la mail **parte** (`SENT`). Usare indirizzi `@example.invalid` | Ogni invito del copione si apre da lì |
 | **Persone** | Un cliente **A** con un'email mai vista in anagrafica; un cliente **B** di cui la persona di prova è già referente o operatore (un'email con una credenziale e una password) | §2 e §3 |
 | **Aziende** | L'azienda di prova **X**, e una seconda azienda **Y** del perimetro dell'operatore | §4.3 |
 | **Porte** | Il §1 le costruisce. L'indirizzo è quello con cui apri il frontend in sviluppo (host e porta TCP) più un percorso, per esempio `…/ProvaX` | Senza porta principale l'invito di un cliente non parte (§1.5) |
@@ -87,8 +87,8 @@
 
 ## 4. L'ingresso dalla porta
 
-⚠️ **A video il cliente oggi non entra** (§6): la pagina di login è ancora forzata sul canale
-dell'amministrazione. Il §4.1 lo prova; i passi dopo chiamano l'API dalla **console del browser in
+⚠️ **A video il cliente oggi non entra** (§6): il form chiama la porta giusta, ma il profilo rifiuta chi non è
+operatore (R-PROFILO-1). Il §4.1 lo prova; i passi dopo chiamano l'API dalla **console del browser in
 incognito**, aperto sulla pagina della porta (`…/ProvaX/login`), così la chiamata passa dallo stesso proxy
 dell'app.
 
@@ -115,7 +115,10 @@ const me = async (access) => {
 
 | | Cosa fare | Cosa deve succedere | Se non succede |
 | --- | --- | --- | --- |
-| **4.1** | Incognito, `…/ProvaX/login`: entra con email e password del cliente A dal **form** | ⛔ Oggi rifiutato con «L'utente non ha accesso a questo canale»: il form chiama la porta dell'amministrazione | Se entra, il form è stato agganciato alla porta: aggiorna il §6 |
+| **4.1** | Incognito, `…/ProvaX/login`: entra con email e password del cliente A dal **form** | Il primo campo è **Email** e non c'è il link «Accesso operatori». Si entra, sotto `/ProvaX/portale` | Campo «Username», o «L'utente non ha accesso a questo canale» = il form chiama la porta dell'amministrazione: `GET /core/porta/` non dice `porta: true` |
+| **4.1-bis** | Dalla stessa pagina: «Password dimenticata?» | Chiede l'**email** | «Nome utente o email» = la pagina non sa di essere di una porta |
+| **4.1-ter** | Pagina dell'operatore, senza porta: `/login` | Chiede **Username**, e l'operatore entra come sempre | — |
+| **4.1-quater** | Solo se X ha una porta **senza percorso**: apri `/login` su quell'host | Chiede l'**Email**; «Accesso operatori» passa a **Username**, e da lì l'operatore entra | Nessun link = l'operatore resta fuori da quell'host |
 | **4.2** | Console: `const a = await entra('<email di A>', '<password>')` | **200** con `access` nel corpo (il refresh esce nel cookie) | `E_PORTA_NON_TROVATA` = la porta di 1.3 non combacia con host e percorso |
 | **4.3** | `await me(a.access)` | `ruolo: "CLIENTE"`, `super: false`, nessuna area dell'operatore | `super: true` o le aree dell'operatore = il resolver non legge la veste della sessione |
 | **4.4** | `await entra('<email di A>', '<password>', '/ProvaY/login')` | **403** `E_VESTE_NON_ATTIVA`: la veste di A vale presso X, non presso Y | 200 = la porta non filtra le vesti per azienda |
@@ -143,12 +146,10 @@ const me = async (access) => {
 
 ## 6. 🔴 I punti già noti, da confermare a video
 
-- **Il cliente non entra dal form di login.** `LoginView.vue` forza il canale `ADMIN` («UI attuale: solo
-  operatori interni») e non monta il selettore: dalla pagina della porta il form chiama
-  `/api/v1/admin/token/`. Lo store sa già chiamare la porta del portale (`auth.login(…, 'PORTALE')`, con la
-  scelta «per chi» e il secondo fattore). La guida (§12) dice «il cliente … entra dalla porta di
-  quell'azienda»: vero per l'API, non a video. È lavoro **FE**: il form deve scegliere la porta del portale
-  quando la pagina sta sotto la base di una porta.
+- **Il cliente non entra ancora (2026-12-11).** Il form chiama la porta giusta e prende il token, poi
+  `/api/v1/core/me/` risponde 400: il profilo nel DB vuole la veste di operatore (R-PROFILO-1 in
+  [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.15.16, A). I passi 4.1 e 4.3 falliscono
+  finché non è fatto.
 - **Il collaudo delle sessioni per veste**
   ([collaudo-in-app-accessi-sessioni-per-veste](collaudo-in-app-accessi-sessioni-per-veste.md)) costruisce
   le sue persone con l'**invito allo shop** (§0.2) e prova «Disattiva accesso shop» (§4.2), entrambi ritirati
@@ -158,5 +159,7 @@ const me = async (access) => {
 
 | Data | Che cosa |
 | --- | --- |
+| 2026-12-11 | Il form di login segue la porta: §4.1 riscritto, aggiunti §4.1-bis … quater; nel §6 il profilo che rifiuta il cliente (R-PROFILO-1) |
+| 2026-12-11 | «Prima di cominciare»: con `DEBUG` spento la mail parte davvero |
 | 2026-12-10 | §5.4: `activate-shop` risponde 404, la rotta è tolta; tolto dal §6 il punto sui due stub, ritirati |
 | 2026-12-06 | Scritto dallo smoke di aprile (`smoke-b1-invito-shop-checklist.md`, archiviato), riletto sul codice: la veste `CLIENTE` per azienda e le porte al posto di portale e shop; tolti il cross-veste dal profilo e gli inviti dello shop (ritirati), le regressioni automatiche (non sono un collaudo a video); il login del cliente provato dalla console, perché il form è forzato sull'amministrazione |

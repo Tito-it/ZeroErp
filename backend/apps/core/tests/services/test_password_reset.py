@@ -25,6 +25,8 @@ Indice test eseguiti:
 10) HelperTests.test_get_user_uo_id
 11) ConfirmViewTests.test_reset_riuscito_verbo_e_sessioni_nella_transazione
 12) ConfirmViewTests.test_l_email_di_conferma_scrive_l_ora_dell_azienda — B-6 un-solo-fuso-aziendale
+13) ConfirmViewTests.test_l_email_di_conferma_nomina_l_azienda_della_porta (Q-A-EMAIL-1)
+14) ConfirmViewTests.test_porta_illeggibile_non_consuma_il_link — il rifiuto prima del verbo, niente email
 """
 
 import json
@@ -38,6 +40,7 @@ from rest_framework.test import APIRequestFactory
 
 from apps.core.api.password_reset_views import PasswordResetRequestView
 from apps.core.api.throttling import PasswordResetRateThrottle
+from apps.core.services.service_errors import ServiceError
 
 _TOKEN_SVC = "apps.core.api.password_reset_views._token_service"
 _EMAIL_SVC = "apps.core.api.password_reset_views._email_service"
@@ -53,6 +56,7 @@ _NOME_VIS = "apps.core.api.password_reset_views.nome_visualizzato"
 # qui si finge. Senza porta (None) il link parte da `FRONTEND_URL` solo per
 # chi ha una veste OPERATORE (`list_vesti_della_porta`, finta anche lei).
 _PORTA = "apps.core.api.password_reset_views.porta_della_richiesta"
+_NOME_AZIENDA = "apps.core.db.porte_repository.PorteRepository.nome_azienda"
 _VESTI = "apps.core.api.password_reset_views._auth_repo.list_vesti_della_porta"
 
 
@@ -97,9 +101,17 @@ class RequestTests(TestCase):
     @patch(_PER_EMAIL)
     def test_dalla_porta_il_link_parte_dalla_porta(self, mock_per_email):
         mock_per_email.return_value = MagicMock(id=42, is_active=True, email="mario@test.com")
-        self.porta.return_value = {"url": "https://www.clienti.azienda.test/rossi"}
-        with override_settings(FRONTEND_URL="https://erp.example"):
+        self.porta.return_value = {
+            "url": "https://www.clienti.azienda.test/rossi", "emittente_soggetto_ruolo_id": 77,
+        }
+        with override_settings(FRONTEND_URL="https://erp.example"), patch(
+            _NOME_AZIENDA, return_value="Rossi Energia Srl",
+        ) as nome_azienda:
             self._post({"identificativo": "mario@test.com"})
+        nome_azienda.assert_called_once_with(77)
+        self.assertEqual(
+            self.email.send_email.call_args.kwargs["variabili"]["azienda"], "Rossi Energia Srl",
+        )
         self.assertEqual(
             self.email.send_email.call_args.kwargs["variabili"]["link"],
             "https://www.clienti.azienda.test/rossi/reset-password/token123",
@@ -118,6 +130,7 @@ class RequestTests(TestCase):
             self.email.send_email.call_args.kwargs["variabili"]["link"],
             "https://erp.example/reset-password/token123",
         )
+        self.assertEqual(self.email.send_email.call_args.kwargs["variabili"]["azienda"], "ZeroErp")
 
     # Scopo: ⛔ Nessuna porta, nessun link (§5.14.6 punto 4): chi non ha una
     # veste OPERATORE e chiede il reset fuori dalle porte non riceve niente —
@@ -230,6 +243,7 @@ class ConfirmViewTests(TestCase):
             id=42, email="m@x.it", first_name="M", username="m",
         )
         self.email = self.enterContext(patch(_EMAIL_SVC))
+        self.porta = self.enterContext(patch(_PORTA, return_value=None))
         repo = self.enterContext(patch(_AUTH_REPO))
         repo.get_unita_organizzativa_id.return_value = None
         self.enterContext(patch(_GET_IP, return_value="192.168.1.1"))
@@ -322,6 +336,25 @@ class ConfirmViewTests(TestCase):
         self.assertEqual(risposta.status_code, 200, risposta.content)
         variabili = self.email.send_email.call_args.kwargs["variabili"]
         self.assertEqual(variabili["data_cambio"], "15-09-2026 01:30")
+
+    # Scopo: Q-A-EMAIL-1. La conferma chiesta dalla porta di un'azienda la nomina.
+    def test_l_email_di_conferma_nomina_l_azienda_della_porta(self):
+        self.porta.return_value = {"url": "https://x.test/rossi", "emittente_soggetto_ruolo_id": 77}
+        with patch(_NOME_AZIENDA, return_value="Rossi Energia Srl"):
+            risposta = self._conferma()
+        self.assertEqual(risposta.status_code, 200, risposta.content)
+        self.assertEqual(self.email.send_email.call_args.kwargs["variabili"]["azienda"], "Rossi Energia Srl")
+
+    # Scopo: ⛔ Un percorso di pagina sbagliato ferma la conferma PRIMA di
+    # consumare il link: non fa sparire l'avviso del cambio password.
+    def test_porta_illeggibile_non_consuma_il_link(self):
+        self.porta.side_effect = ServiceError(
+            code="E_AUTH_CHIAMATA_NON_VALIDA", message="percorso della pagina non valido",
+        )
+        risposta = self._conferma()
+        self.assertEqual(risposta.status_code, 500, risposta.content)
+        self.token.conferma_reset.assert_not_called()
+        self.email.send_email.assert_not_called()
 
 
 class HelperTests(TestCase):

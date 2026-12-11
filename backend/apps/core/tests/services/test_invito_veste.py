@@ -30,6 +30,8 @@ Indice test eseguiti:
 8b) SpedisciTests.test_il_flusso_sceglie_il_template_della_porta
 8f) SpedisciTests.test_la_porta_shop_non_spedisce (Q-RT-1) — niente mail
 8d) SpedisciTests.test_con_azienda_il_link_parte_dalla_porta_principale
+8g) SpedisciTests.test_nome_azienda_nelle_email_ripieghi (Q-A-EMAIL-1)
+8h) SpedisciTests.test_nome_azienda_non_letto_e_una_mail_non_partita
 8e) SpedisciTests.test_azienda_senza_porta_l_invito_non_parte — sale col suo codice, niente mail
 9)  AttivaTests.test_con_password_il_verbo_poi_la_password
 10) AttivaTests.test_rifiuto_del_verbo_niente_password — e la riga di sicurezza
@@ -67,6 +69,7 @@ from apps.core.services.invito_veste import (
     VesteDaInvitare,
     attiva_veste,
     maschera_email,
+    nome_azienda_nelle_email,
     nome_visualizzato,
     porta_della_veste,
 )
@@ -135,6 +138,7 @@ def _invito(ha_password: bool) -> tuple[InvitoVeste, MagicMock, MagicMock, Magic
     # `invito._porte_repo` per chi la deve guardare.
     porte = MagicMock()
     porte.url_porta_principale.return_value = "https://www.clienti.azienda.test/rossi"
+    porte.nome_azienda.return_value = "Rossi Energia Srl"
     invito = InvitoVeste(auth_repo=repo, token_service=tokens, email_service=email, porte_repo=porte)
     return invito, repo, tokens, email
 
@@ -289,6 +293,36 @@ class SpedisciTests(TestCase):
             email.send_email.call_args.kwargs["variabili"]["link"],
             "https://www.clienti.azienda.test/rossi/attivazione-portale/abc",
         )
+        # Q-A-EMAIL-1: l'email nomina l'azienda, non il prodotto.
+        invito._porte_repo.nome_azienda.assert_called_once_with(77)
+        self.assertEqual(email.send_email.call_args.kwargs["variabili"]["azienda"], "Rossi Energia Srl")
+
+    # Scopo: Senza azienda (l'operatore, il fornitore) firma il prodotto, senza
+    # cercare nessun nome; e cosi' l'azienda che non ha un nominativo.
+    def test_nome_azienda_nelle_email_ripieghi(self):
+        porte = MagicMock()
+        self.assertEqual(nome_azienda_nelle_email(None, porte), "ZeroErp")
+        porte.nome_azienda.assert_not_called()
+        porte.nome_azienda.return_value = None
+        self.assertEqual(nome_azienda_nelle_email(77, porte), "ZeroErp")
+
+    # Scopo: Il nome dell'azienda che non si legge non solleva: il token e' gia'
+    # emesso e vale, quindi e' una mail non partita (`False`), e la veste non si segna.
+    @patch(f"{_BB}.nome_visualizzato", return_value="Admin")
+    def test_nome_azienda_non_letto_e_una_mail_non_partita(self, _nome):
+        from apps.core.services.invito_veste import EmissioneInvito
+
+        invito, repo, _, email = _invito(ha_password=False)
+        invito._porte_repo.nome_azienda.side_effect = RuntimeError("DB")
+        with self.assertLogs("security", level="ERROR"):
+            partita = invito.spedisci(
+                PORTA_PORTALE, EmissioneInvito(token="abc", is_cross=True),
+                auth_user_id=42, identita_id=500, destinatario="m@x.it",
+                invitato_da_user_id=1, variabili={}, emittente_soggetto_ruolo_id=77,
+            )
+        self.assertFalse(partita)
+        email.send_email.assert_not_called()
+        repo.segna_invito_inviato.assert_not_called()
 
     # Scopo: ⭐ Senza porta principale l'invito NON parte, e il rifiuto sale
     # col suo codice: non e' una «mail non partita» (che torna `False`).

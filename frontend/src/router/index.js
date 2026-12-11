@@ -769,16 +769,16 @@ async function guardiaNavigazione(to, from) {
     return { name: 'login', query }
   }
 
-  // Carica profilo se mancante — se fallisce, token non valido → login
+  // Carica profilo se mancante — se fallisce, login col motivo: senza, la
+  // sessione viva nel cookie riporterebbe subito qui (`PROFILO_NON_LETTO`)
   if (!auth.user) {
     try {
       await auth.fetchProfile()
     } catch {
       auth.clearTokens()
-      return {
-        name: 'login',
-        query: to.fullPath !== '/' ? { redirect: to.fullPath } : {}
-      }
+      const query = { reason: MOTIVO_USCITA.PROFILO_NON_LETTO }
+      if (to.fullPath !== '/') query.redirect = to.fullPath
+      return { name: 'login', query }
     }
   }
 
@@ -910,7 +910,7 @@ const navigazioneDrawer = creaNavigazioneDrawer(() => useTabsStore())
 //        2026-12-04). Su `portale.it/Rossi/login` la base e' `/Rossi/` e il
 //        router trova la rotta `/login`; la pagina dell'operatore, che non
 //        entra da una porta, ha la base `/`. La base la chiede `main.js` al
-//        backend prima di montare l'app (`leggiBaseDellaPorta`): le porte sono
+//        backend prima di montare l'app (`leggiPortaDellaPagina`): le porte sono
 //        dati, il super admin le apre a programma acceso, quindi il prefisso
 //        non si fissa alla build ne' in Nginx.
 // ⚠️ Fino al 2026-12-04 il router era un'istanza del modulo, sempre su

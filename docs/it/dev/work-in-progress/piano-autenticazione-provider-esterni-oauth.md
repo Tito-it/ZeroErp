@@ -133,10 +133,9 @@ stessi punti di emissione (sfida, scelta, JWT). Il §E e il §B.3.5 vanno letti 
   (§B.5.2) ci va dentro, come un tipo nuovo.
 * Il **reset della password** oggi non tocca il dispositivo del secondo fattore
   (`password_reset_views.py`: azzera i freni, non il blocco né il TOTP): è la proposta di Q-10.
-* Il **frontend**: la base del router viene dalla porta (`GET /api/v1/core/porta/`). ⚠️ Il cliente oggi
-  non entra dal form di login (forzato sul canale amministrazione, §6 di
-  `collaudo-in-app-accessi-clienti-invito-e-porta`): il bottone del provider sulla porta d'azienda
-  presuppone che quel lavoro FE sia fatto.
+* Il **frontend**: la base del router viene dalla porta (`GET /api/v1/core/porta/`). Dal
+  2026-12-11 anche il canale del form di login viene dalla porta (`canaleDellaPagina` in
+  `core/portaDellaPagina.js`): è la stessa lettura che serve al bottone del provider.
 
 ## B.1 Obiettivo e scope
 
@@ -320,8 +319,8 @@ nostra risoluzione di credenziale e veste, e supporta OIDC discovery.
 
 ## B.4 Frontend
 
-> ⚠️ (2026-12-08) Sulla porta d'azienda il bottone del provider presuppone che il cliente entri dal
-> form di login, oggi forzato sul canale amministrazione (§B.0.4). La rotta dei provider segue Q-11.
+> (2026-12-11) Sulla porta d'azienda il form di login usa il canale del portale (§B.0.4), e il bottone del
+> provider usa lo stesso. ⚠️ Il cliente entra davvero solo con R-PROFILO-1 di `brief-db-accessi-area-clienti`. La rotta dei provider segue Q-11.
 
 * [ ] **B.4.1** — `LoginView.vue`: la sezione «Oppure accedi con» mostra i
   provider configurati **per quella porta** (`/api/v1/{porta}/oauth/providers/`).

@@ -215,6 +215,20 @@ def nome_visualizzato(auth_user_id: int, auth_repo: AuthRepository | None = None
     return nome or nomi["username"] or "Amministratore"
 
 
+# Scopo: La variabile `azienda` delle email di accesso: il nome dell'azienda
+# della porta da cui l'email nasce (l'iscrizione, l'invito del cliente, il reset
+# chiesto da una porta), o quello del prodotto quando un'azienda non c'e'
+# (l'operatore e il fornitore, che non ne hanno una sulla veste).
+# ⚠️ Fino al 2026-12-11 era sempre il prodotto: chi si iscriveva dalla porta di
+#    un'azienda leggeva «area clienti di ZeroErp» (Q-A-EMAIL-1, Tid).
+def nome_azienda_nelle_email(
+    emittente_soggetto_ruolo_id: int | None, porte_repo: PorteRepository | None = None,
+) -> str:
+    if emittente_soggetto_ruolo_id is None:
+        return NOME_SISTEMA_EMAIL
+    return (porte_repo or PorteRepository()).nome_azienda(emittente_soggetto_ruolo_id) or NOME_SISTEMA_EMAIL
+
+
 class InvitoVeste:
     """Emissione, reinvio e spedizione dell'invito di una veste (una porta)."""
 
@@ -352,7 +366,9 @@ class InvitoVeste:
                 destinatario=destinatario,
                 variabili={
                     **variabili,
-                    "azienda": NOME_SISTEMA_EMAIL,
+                    # Dentro il `try`: un nome non letto e' una mail non
+                    # partita, non un errore dopo che il token e' emesso.
+                    "azienda": nome_azienda_nelle_email(emittente_soggetto_ruolo_id, self._porte_repo),
                     "link": link,
                     "scadenza_ore": str(porta.scadenza_ore),
                     "invitato_da": nome_visualizzato(invitato_da_user_id, self._auth_repo),

@@ -12,7 +12,7 @@ riaprono qui. Il lavoro chiuso del brief sta nel suo archivio,
 | --- | --- | --- | --- | --- |
 | 1 | ~~Tid~~ | ~~D-M4 … D-M8, D-R1 … D-R5~~ decise il 2026-11-25; ~~D-M9~~ il 2026-11-28 | §7 | — |
 | 2 | sessione DB | Il **brief DB unico**: ~~R-4, la veste cliente unica per azienda, l'iscrizione da sé~~ (fatti, nell'archivio); restano le richieste R-A, R-B6-2, l'8-bis, il punto 26 e i ritiri dei rami shop | brief DB | — |
-| 3 | team BE/FE | Una porta clienti, la scelta «per chi», l'iscrizione, il ritiro della porta shop: le porte e le policy dell'iscrizione sono fatte; restano la parte A (le pagine anonime), il cliente dal form di login, i ritiri | §5.2, §5.3; brief DB | 2 |
+| 3 | team BE/FE | Una porta clienti, la scelta «per chi», l'iscrizione, il ritiro della porta shop: le porte e le policy dell'iscrizione sono fatte; il form di login segue la porta (2026-12-11); restano il profilo del cliente (R-PROFILO-1), la parte A (le pagine anonime), i ritiri | §5.2, §5.3; brief DB | 2 |
 | 4 | team BE/FE + doc | La guida multi-face riscritta sul modello nuovo (aggiornata a pezzi col lavoro; la riscrittura resta) | §6 | 2, 3 |
 | 5 | Tid | Il collaudo a video dell'iscrizione e dell'area clienti ([copione della porta e dell'invito](collaudo-in-app-accessi-clienti-invito-e-porta.md)) | — | 3 |
 

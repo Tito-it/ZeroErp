@@ -1,6 +1,6 @@
 # Guida – Gestione Mail
 
-> **Ultimo aggiornamento**: 9 dicembre 2026
+> **Ultimo aggiornamento**: 11 dicembre 2026
 >
 > Destinatari: amministratori di sistema, sviluppatori backend, analisti funzionali
 >
@@ -223,6 +223,12 @@ Il seed iniziale crea questi template in italiano:
 | `NOTIFICA_GENERICA` | Template generico per notifiche | `oggetto_custom`, `corpo_custom` |
 
 Le variabili le decide il codice che compone la mail: un template ne usa solo quelle che quel codice passa.
+Nel corpo HTML il valore di una variabile è sempre **testo**: un tag scritto in un nome o in `corpo_custom` si
+legge com'è e non formatta la mail. La formattazione si mette nel template.
+
+`azienda` è il nome dell'azienda da cui l'email nasce: nella conferma dell'iscrizione, nell'invito del
+cliente e nel reset chiesto dalla porta di un'azienda è la sua ragione sociale. L'operatore e il fornitore
+del portale non hanno un'azienda sull'accesso, e lì c'è il nome del prodotto.
 
 ### Variabili template
 

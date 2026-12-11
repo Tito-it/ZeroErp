@@ -928,12 +928,6 @@
     "login": "Accedi",
     "logout": "Esci",
     "super_admin_badge": "Super Admin",
-    "canale": {
-      "label": "Canale di accesso",
-      "admin": "Operatore",
-      "portale": "Portale clienti/fornitori",
-      "shop": "Shop"
-    },
     "veste_non_attiva": "L'utente non ha accesso a questo canale.",
     "ruolo_applicativo": {
       "OPERATORE": "Operatore",
@@ -946,6 +940,7 @@
     },
     "login_error": "Credenziali non valide",
     "session_expired": "Sessione scaduta — accedi di nuovo",
+    "profilo_non_letto": "Non è stato possibile caricare il tuo profilo. Riprova tra poco; se succede ancora, avvisa l'amministratore.",
     "logout_other_tab": "Ti sei scollegato da un'altra scheda",
     "sessione_chiusa_freno": "Sessione chiusa: troppe password sbagliate da questa postazione. Si potrà accedere di nuovo fra qualche minuto.",
     "account_disabled": "Account disabilitato — contattare l'amministratore",
@@ -967,6 +962,8 @@
     "password_too_short": "La password deve avere almeno 8 caratteri.",
     "password_hint": "Minimo 8 caratteri, una maiuscola, una minuscola, un numero e un carattere speciale.",
     "forgot_password": "Password dimenticata?",
+    "accesso_operatori": "Accesso operatori",
+    "accesso_clienti": "Accesso clienti e fornitori",
     "reset_password": "Reimposta password",
     "reset_email_label": "Inserisci la tua email",
     "reset_email_sent": "Se l'email e' registrata, riceverai un link per reimpostare la password.",
@@ -5578,7 +5575,7 @@
         "campo_ubicazione_placeholder": "Scegli l'ubicazione",
         "campo_lotto": "Lotto",
         "campo_lotto_placeholder": "Scegli il lotto",
-        "nessun_lotto": "Nessun lotto attivo per questo articolo: si crea da Configurazione → Tabelle → Lotti.",
+        "nessun_lotto": "Nessun lotto attivo per questo articolo: si crea dalla scheda dell'articolo, con «Gestisci lotti».",
         "campo_seriale": "Seriale",
         "campo_seriale_placeholder": "Scegli il seriale",
         "nessun_seriale": "Nessun seriale attivo per questo articolo in questo magazzino.",

@@ -220,12 +220,11 @@ export const RUOLO_APPLICATIVO = {
 // che cosa diventa e' una decisione aperta di Tid (D2).
 //
 // Ogni canale espone:
-//   - `key`       identificativo interno (usato come valore v-model del radio)
+//   - `key`       identificativo interno
 //   - `tokenPath` path dell'endpoint token REST (`/admin/token/`, ...)
-//   - `i18n`      chiave i18n per la label radio
 //
-// Il default del LoginView e' ADMIN per retrocompat (operatore interno).
-// Consumer tipici: `ChannelSelector` + `useAuthStore.login(..., canale)`.
+// Nel form di login il canale non lo sceglie la persona da un elenco: lo dice
+// la porta della pagina (`canaleDellaPagina` in `core/portaDellaPagina.js`).
 export const CANALE_LOGIN = {
   ADMIN: {
     key: 'ADMIN',
@@ -240,8 +239,7 @@ export const CANALE_LOGIN = {
     sceltaVestePath: '/admin/token/veste/',
     // La chiave d'ingresso della porta, cioè il campo del corpo del login
     // (L-4, D-9): il nome utente per l'operatore, l'email per portale e shop.
-    campoIngresso: 'username',
-    i18n: 'auth.canale.admin'
+    campoIngresso: 'username'
   },
   PORTALE: {
     key: 'PORTALE',
@@ -249,8 +247,7 @@ export const CANALE_LOGIN = {
     refreshPath: '/portale/token/refresh/',
     secondoFattorePath: '/portale/token/secondo-fattore/',
     sceltaVestePath: '/portale/token/veste/',
-    campoIngresso: 'email',
-    i18n: 'auth.canale.portale'
+    campoIngresso: 'email'
   },
   SHOP: {
     key: 'SHOP',
@@ -258,8 +255,7 @@ export const CANALE_LOGIN = {
     refreshPath: '/shop/token/refresh/',
     secondoFattorePath: '/shop/token/secondo-fattore/',
     sceltaVestePath: '/shop/token/veste/',
-    campoIngresso: 'email',
-    i18n: 'auth.canale.shop'
+    campoIngresso: 'email'
   }
 }
 
@@ -324,14 +320,6 @@ export const MOTIVO_OBBLIGO_SECONDO_FATTORE = {
   CREDENZIALE: 'CREDENZIALE',
   PROFILO: 'PROFILO'
 }
-
-// Lista ordinata dei canali (ordine di visualizzazione nel radio).
-// Il default del LoginView corrisponde al primo elemento.
-export const CANALE_LOGIN_LIST = [
-  CANALE_LOGIN.ADMIN,
-  CANALE_LOGIN.PORTALE,
-  CANALE_LOGIN.SHOP
-]
 
 // Scopo: Risolve un canale dalla sua key (es. 'ADMIN'). Ritorna il canale
 // ADMIN come fallback se la key e' sconosciuta — scelta conservativa:

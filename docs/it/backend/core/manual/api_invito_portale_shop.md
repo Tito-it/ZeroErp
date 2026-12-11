@@ -542,7 +542,10 @@ giuntura fra i loro segnaposto e le variabili del BE la prova
 `INVITO_SHOP` e `INVITO_SHOP_CROSS` non li compone nessuno, perché la porta shop non ha template: nel
 seed sono spenti (`attivo = false`) dal 2026-12-09 (brief-db-accessi-area-clienti §5.15.16, G, Q-RT-1).
 
-Se il template manca o l'email non parte, il token resta valido: `spedisci` rende `inviato: false`,
+La variabile `azienda` è la ragione sociale dell'azienda della veste `CLIENTE`; per il fornitore, che
+un'azienda non ha, è il nome del prodotto (`nome_azienda_nelle_email`, 2026-12-11).
+
+Se il template manca, il nome dell'azienda non si legge o l'email non parte, il token resta valido: `spedisci` rende `inviato: false`,
 lo scrive nel log e non segna l'invito. L'operatore rimanda.
 
 ---

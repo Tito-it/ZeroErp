@@ -35,12 +35,12 @@ from apps.core.api.throttling import (
     VerificaTokenRateThrottle,
 )
 from apps.core.db.auth_repository import AuthRepository
-from apps.core.services.auth_constants import NOME_SISTEMA_EMAIL, PORTA_LOGIN_ADMIN
+from apps.core.services.auth_constants import PORTA_LOGIN_ADMIN
 from apps.core.services.auth_helpers import valida_nuova_password
 from apps.core.services.credenziale_ingresso import credenziale_per_email, credenziale_per_nome_utente
 from apps.core.services.email_service import EmailDispatchService
 from apps.core.services.error_manager import ErrorManager
-from apps.core.services.invito_veste import nome_visualizzato
+from apps.core.services.invito_veste import nome_azienda_nelle_email, nome_visualizzato
 from apps.core.services.locale_formatters import format_datetime
 from apps.core.services.payload_helpers import PayloadValidator
 from apps.core.services.porta_della_richiesta import porta_della_richiesta
@@ -118,6 +118,12 @@ def _base_del_link(porta: dict[str, Any] | None, auth_user_id: int) -> str | Non
     return None
 
 
+# Scopo: L'azienda che firma le due email del reset: quella della porta da cui
+# la persona agisce, o il prodotto fuori dalle porte (l'operatore).
+def _azienda_della_porta(porta: dict[str, Any] | None) -> str:
+    return nome_azienda_nelle_email(porta["emittente_soggetto_ruolo_id"] if porta else None)
+
+
 class PasswordResetRequestView(APIView):
     """POST: richiesta reset password — invia email con link.
     Sempre 200, anche se email non esiste (sicurezza: non rivelare email registrate)."""
@@ -133,7 +139,7 @@ class PasswordResetRequestView(APIView):
     def post(self, request: Request) -> JsonResponse:
         def _handler(payload: dict[str, Any]) -> dict[str, Any]:
             # ⛔ La porta PRIMA di cercare la credenziale, per tutti: un
-            #    percorso di pagina sbagliato e' un 400 che non deve dipendere
+            #    percorso di pagina sbagliato e' un rifiuto che non deve dipendere
             #    dall'esistenza di chi chiede (la risposta non rivela chi c'e').
             porta = porta_della_richiesta(request)
             # Un valore che non e' testo (numero, lista) vale come assente: la
@@ -175,7 +181,7 @@ class PasswordResetRequestView(APIView):
                         destinatario=user.email,
                         variabili={
                             "nome": nome_visualizzato(user.id, _auth_repo),
-                            "azienda": NOME_SISTEMA_EMAIL,
+                            "azienda": _azienda_della_porta(porta),
                             "link": link,
                             "scadenza_ore": str(_RESET_SCADENZA_ORE),
                         },
@@ -230,6 +236,10 @@ class PasswordResetConfirmView(APIView):
             new_password_confirm = password_digitata(payload, "new_password_confirm")
 
             ErrorManager.require(bool(token), code=E_RESET, message="Token obbligatorio.")
+            # ⛔ La porta PRIMA di consumare il link: un percorso di pagina
+            #    sbagliato si rifiuta qui. Letta dentro il `try` dell'email,
+            #    farebbe sparire l'avviso del cambio password a comando.
+            porta = porta_della_richiesta(request)
 
             # Di chi e' il link, SENZA consumarlo. Un link che non vale, o di
             # una credenziale spenta dopo l'emissione, e' `E_TOKEN` dal DB.
@@ -266,7 +276,7 @@ class PasswordResetConfirmView(APIView):
                     destinatario=user.email,
                     variabili={
                         "nome": nome_visualizzato(user.id, _auth_repo),
-                        "azienda": NOME_SISTEMA_EMAIL,
+                        "azienda": _azienda_della_porta(porta),
                         # Ora dell'AZIENDA, formato del BB: fino al 2026-10-09
                         # l'email scriveva l'ora UTC (B-6).
                         "data_cambio": format_datetime(timezone.now()),

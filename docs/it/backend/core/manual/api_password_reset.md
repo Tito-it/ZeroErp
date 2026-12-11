@@ -1,6 +1,6 @@
 # API Reset Password Dimenticata
 
-> **Ultimo aggiornamento**: 10 dicembre 2026
+> **Ultimo aggiornamento**: 11 dicembre 2026
 
 ## Scopo
 
@@ -93,7 +93,9 @@ utente. Vale per ogni credenziale: la prova
    e' quella di sempre (Q-P26-2, 2026-12-10)
 3. Risolve account email mittente per reparto dell'operatore
 4. Invia email con template `RESET_PASSWORD`:
-   - Variabili: `nome`, `azienda`, `link`, `scadenza_ore`
+   - Variabili: `nome`, `azienda`, `link`, `scadenza_ore`. `azienda` è la ragione sociale dell'azienda
+     della porta da cui arriva la richiesta, o il nome del prodotto fuori dalle porte (2026-12-11);
+     vale anche per l'email di conferma del cambio password
    - Link: `{base}/reset-password/{token}`. ⭐ Dal 2026-12-04 (brief-db-accessi-area-clienti
      §5.14.6 punto 4) la base è l'`url` della **porta** da cui arriva la richiesta
      (`porta_della_richiesta`: host della richiesta più `X-Pagina-Percorso`, confrontati dal DB
@@ -105,8 +107,8 @@ utente. Vale per ogni credenziale: la prova
      risposta è la stessa. ⚠️ Fino alla verifica del 2026-12-04 fuori dalle porte il link da
      `FRONTEND_URL` lo riceveva chiunque.
      ⛔ Mai l'host della richiesta: lo sceglie il client (avvelenamento dell'header `Host`).
-     La porta si legge prima di cercare la credenziale: un percorso sbagliato è un 400 che non
-     dipende da chi esiste.
+     La porta si legge prima di cercare la credenziale: un percorso sbagliato è un rifiuto
+     (`E_AUTH_CHIAMATA_NON_VALIDA`) che non dipende da chi esiste.
 
 ---
 
@@ -163,14 +165,16 @@ POST /api/v1/auth/password-reset-confirm/
 #### Validazioni (ordine critico)
 
 1. `token` non vuoto
-2. Token valido (`anagrafiche.fn_reset_del_token`: non scaduto, non gia' usato, credenziale
+2. La porta della richiesta (`porta_della_richiesta`, per il nome dell'azienda nell'email): un percorso di
+   pagina sbagliato è `E_AUTH_CHIAMATA_NON_VALIDA`, e il link resta buono (dal 2026-12-11)
+3. Token valido (`anagrafiche.fn_reset_del_token`: non scaduto, non gia' usato, credenziale
    accesa) — **letto senza consumare**; altrimenti `E_TOKEN`
-3. utente del token esistente
-4. `new_password` non vuota
-5. `new_password == new_password_confirm`
-6. `new_password` passa i 5 validators di `AUTH_PASSWORD_VALIDATORS` (i 4 di Django
+4. utente del token esistente
+5. `new_password` non vuota
+6. `new_password == new_password_confirm`
+7. `new_password` passa i 5 validators di `AUTH_PASSWORD_VALIDATORS` (i 4 di Django
    + `ComplexityValidator`)
-7. **Solo dopo la validazione password**: il token viene consumato
+8. **Solo dopo la validazione password**: il token viene consumato
 
 #### Azioni
 
@@ -219,6 +223,7 @@ ripulisce (S-5, 2026-09-27).
 | Codice | HTTP | Causa |
 | --- | --- | --- |
 | `E_RESET_PASSWORD` | 400 | Token vuoto o che non è testo; utente del token inesistente; password vuota, mismatch, troppo semplice |
+| `E_AUTH_CHIAMATA_NON_VALIDA` | 500 (`TECNICO`) | Il percorso della pagina (`X-Pagina-Percorso`) non comincia con `/`. Sulla conferma si giudica prima di consumare il link (2026-12-11) |
 | `E_TOKEN` | 400 | Link non valido, scaduto, gia' usato, o di una credenziale spenta (dal DB). ⚠️ Fino al 2026-12-10 era `E_RESET_PASSWORD`, ed `E_TOKEN` usciva solo in concorrenza |
 
 ---
