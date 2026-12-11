@@ -1,6 +1,6 @@
 # Guida — Gestione degli Indirizzi
 
-> **Ultimo aggiornamento**: 7 dicembre 2026
+> **Ultimo aggiornamento**: 11 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, integratori e analisti funzionali
 >
@@ -242,7 +242,18 @@ prima di provare a fare pulizia in anagrafica.
 
 Il drawer `IndirizziSoggettoDrawer` viene riusato in context **soggetto** e **ruolo**.
 Le azioni disponibili su ogni indirizzo dipendono dal contesto di apertura e dal livello
-(`fonte`) dell'indirizzo nella cascata.
+(`fonte`) dell'indirizzo nella cascata. Le tabelle qui sotto valgono per chi ha `TUTTO`
+sull'oggetto **indirizzo** (`anagrafiche.indirizzo`, uno solo per gli indirizzi del soggetto e del
+ruolo): con `LETTURA` l'elenco si vede e le scritture sono spente, con `BLOCCATO` il drawer dice
+che l'accesso è bloccato. Il livello è quello dell'indirizzo, non della scheda da cui lo si apre
+([Permessi §4.3](/guide/architettura-permessi-e-autorizzazioni)). Lo applicano il backend e i
+pulsanti: gli indirizzi non hanno un verbo che lo controlli nel database.
+
+Dove il drawer serve a **scegliere** un indirizzo (il magazzino, gli indirizzi di un documento),
+«Usa» resta acceso anche in `LETTURA`: la scelta scrive sul documento, non sull'indirizzo. Con
+`BLOCCATO` è spento, e lo rifiuta anche il backend (`E_PERMESSO_NEGATO`). Un magazzino nasce col suo
+indirizzo: chi ha gli indirizzi bloccati non lo crea, ma modifica il resto di uno che c'è.
+L'indirizzo scritto a mano sul documento e quello di default, che mette il database, non lo chiedono.
 
 ### Context soggetto
 
@@ -404,6 +415,9 @@ e il controllo. Ciò che il form propone come obbligatorio è ciò che il salvat
   che lo sposta);
 * quando cambia la natura del soggetto: si giudicano il soggetto e tutti i suoi ruoli, perché la natura nuova
   può chiedere un tipo che quella di prima non chiedeva.
+
+**Chi può.** Creare un soggetto o un ruolo scrive anche i suoi indirizzi, quindi chiede `TUTTO`
+sull'indirizzo oltre che sul padre, sempre. Il cambio di natura lo chiede quando porta indirizzi.
 
 Sostituire un indirizzo obbligatorio (cancellarlo e scriverne un altro) passa, se le due operazioni stanno nella
 stessa transazione; cancellare un ruolo o un soggetto insieme ai suoi indirizzi passa. Cancellare l'unica

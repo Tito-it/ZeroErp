@@ -5,9 +5,10 @@
 // Riusabile per operatori, clienti, fornitori, qualsiasi ruolo.
 import { ref, watch, computed, onUnmounted, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { DRAWER_WIDTH, MANAGE_ICONS, RICERCA, STATUS_ICONS } from '../../core/constants'
+import { DRAWER_WIDTH, MANAGE_ICONS, READONLY_MODELS, RICERCA, STATUS_ICONS } from '../../core/constants'
 import { termineCorto } from '../../core/utils/listParams'
 import { listSoggetti, getConfigResolver, listSoggettoContatti } from '../api/anagrafiche'
+import { useFigliSoggetto } from '../composables/useFigliSoggetto'
 import SoggettoDrawer from './SoggettoDrawer.vue'
 import AppDrawer from '../../core/components/AppDrawer.vue'
 import InputText from 'primevue/inputtext'
@@ -17,6 +18,7 @@ import Button from 'primevue/button'
 
 
 const { t } = useI18n()
+const { bloccato } = useFigliSoggetto()
 
 const props = defineProps({
   visible: Boolean,
@@ -148,14 +150,17 @@ function onPick(s) {
 async function confermaSelezionato() {
   if (!selectedSoggetto.value) return
   const s = selectedSoggetto.value
-  // Cerca email dai contatti del soggetto (best-effort, non blocca)
+  // Cerca email dai contatti del soggetto (best-effort, non blocca). Coi
+  // contatti BLOCCATI non si chiedono: l'email resta da scrivere.
   let email = null
-  try {
-    const res = await listSoggettoContatti(s.id)
-    const contatti = res.data?.data?.results || []
-    const conEmail = contatti.find(c => c.email)
-    if (conEmail) email = conEmail.email
-  } catch { /* ignora — email resta null */ }
+  if (!bloccato(READONLY_MODELS.CONTATTO)) {
+    try {
+      const res = await listSoggettoContatti(s.id)
+      const contatti = res.data?.data?.results || []
+      const conEmail = contatti.find(c => c.email)
+      if (conEmail) email = conEmail.email
+    } catch { /* ignora — email resta null */ }
+  }
   emit('soggetto-selezionato', {
     id: s.id,
     ragione_sociale: s.ragione_sociale_completa,

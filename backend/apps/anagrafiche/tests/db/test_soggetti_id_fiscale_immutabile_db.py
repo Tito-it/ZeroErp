@@ -163,7 +163,7 @@ class FinestraCorrezioneDbTests(unittest.TestCase):
         self.svc = SoggettiService()
 
     def test_finestra_aperta_operatore_tutto(self) -> None:
-        dettaglio = self.svc.get_soggetto(self.soggetto)
+        dettaglio = self.svc.get_soggetto(self.soggetto, figli_bloccati=frozenset())
         self.assertIsNotNone(dettaglio["stato_id"])
         self.assertTrue(dettaglio["stato_descrizione"])
         self.assertTrue(dettaglio["can_correggere_id_fiscale"])
@@ -175,7 +175,7 @@ class FinestraCorrezioneDbTests(unittest.TestCase):
         # La correzione della partita IVA passa: la finestra e' aperta.
         nuova_piva = piva_libera()
         self.svc.update_soggetto(self.soggetto, {"partita_iva": nuova_piva})
-        self.assertEqual(nuova_piva, self.svc.get_soggetto(self.soggetto)["partita_iva"])
+        self.assertEqual(nuova_piva, self.svc.get_soggetto(self.soggetto, figli_bloccati=frozenset())["partita_iva"])
         # Lo stato passa il lucchetto e arriva alla regola del VALORE: la forma
         # giuridica italiana del builder non e' coerente con un altro paese.
         # ⭐ E' la prova che a fermarlo non e' la finestra
@@ -188,7 +188,7 @@ class FinestraCorrezioneDbTests(unittest.TestCase):
             self.assertNotEqual("E_SOGGETTO_ID_FISCALE_IMMUTABILE", api.code, api.message)
 
     def test_finestra_chiusa_altra_azienda(self) -> None:
-        dettaglio = self.svc.get_soggetto(self.azienda_altrui)
+        dettaglio = self.svc.get_soggetto(self.azienda_altrui, figli_bloccati=frozenset())
         self.assertFalse(dettaglio["can_correggere_id_fiscale"])
         self.assertEqual(
             "E_SOGGETTO_ID_FISCALE_ALTRA_AZIENDA", dettaglio["can_correggere_id_fiscale_reason"])

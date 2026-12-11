@@ -12,7 +12,7 @@
 #        Per cambiare la classe di un codice si cambia il CATALOGO
 #        (`db/changelog/migrations_v2/80_data/sql/config/codici_errore.csv`) e si
 #        rigenera. Il commento sopra ogni voce e' la sua `note` a catalogo.
-# Note: ⚠️ Le voci sono 1394, di cui 141 RITIRATE. Un codice
+# Note: ⚠️ Le voci sono 1395, di cui 141 RITIRATE. Un codice
 #        ritirato resta qui e continua a risolvere, ed e' voluto: il diario
 #        (`dbops.error_log`) contiene le sue righe e devono restare leggibili.
 #        `obsoleto_dal` non e' `attivo = false`.
@@ -1489,6 +1489,8 @@ CLASSE_PER_CODICE: dict[str, str] = {
     # Un'offerta non esce da uno stato di superamento finche' esiste ancora una revisione figlia non annullata. Nasce col rientro del padre (2026-08-28): la transizione SUPERATA->EMESSA diventa ammessa per permettere l'automatismo «annullo la revisione, il padre torna vivo», e senza questo guard la stessa riga aprirebbe una porta manuale per resuscitare un'offerta che una revisione viva sta gia' rimpiazzando - due revisioni vive sullo stesso lineage, che e' l'invariante che il dominio non ammette. CONFLITTO_STATO e non DATO_ERRATO: non c'e' nessun campo da correggere, e' la situazione che non lo consente - ne discende che nel contesto NON va la chiave `campo`. Il rimedio esiste ed e' dell'operatore (annullare o concludere la revisione viva), percio' non e' TECNICO. Nel VARIADIC vanno i due CODICI documento, non gli id: e' la frase che legge una persona. Piano: brief-db-revisione-attiva-due-domande, §11.
     "E_OFFERTA_RIENTRO_CON_REVISIONE_VIVA": "CONFLITTO_STATO",
     "E_OFFERTA_TRANSIZIONE_NON_AMMESSA": "CONFLITTO_STATO",
+    # config.trgfn_area_model_relations_guard_un_livello: un oggetto del catalogo dei permessi comparirebbe come padre in una relazione e come figlio in un'altra. TECNICO: la tabella la scrive solo il seed, mai una persona.
+    "E_OGGETTO_PADRE_E_FIGLIO": "TECNICO",
     "E_ONERE_ARTICOLO_MANCANTE": "DATO_ERRATO",
     # Ritirato il 2026-09-21 (decisione 7 di Tid, brief-be-presidio-ui-action-e-canale-campi §5). Vivo a catalogo con un override highlight_form_fields, ma nessuna funzione plpgsql lo nomina piu' (dbops.vw_punti_canale_campo: zero righe): la porta oneri (vendite.fn_aggiungi_onere_commessa) non solleva questo codice per la causale. Il solo Python era il marker di traduzione in commesse_service._ONERE_DB_ERROR_MARKERS, tolto dal BE il 21-09 insieme al test che lo attendeva. Il messaggio a catalogo resta (test-porta-oneri-v1 t.19 lo conta). Non si cancella per la FK di dbops.error_log.
     # ⚠️ RITIRATO il 2026-09-21

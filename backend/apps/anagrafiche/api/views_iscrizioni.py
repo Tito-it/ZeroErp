@@ -15,6 +15,7 @@ from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serial
 from rest_framework import serializers
 from rest_framework.request import Request
 
+from apps.anagrafiche.oggetti_permesso import FIGLI_DELLA_NASCITA
 from apps.anagrafiche.services.iscrizioni_operatore_service import IscrizioniOperatoreService
 from apps.core.api.base_views import DomainAPIView
 from apps.core.api.endpoint_helpers import handle_post_json, utente_autenticato_id
@@ -74,6 +75,10 @@ class IscrizioneApprovaView(DomainAPIView):
     """POST: approva la domanda; se la veste nasce spenta, l'invito."""
     area_funzionale = "anagrafiche"
     model_permission = ("anagrafiche", "cliente")
+    # Approvare fa nascere il soggetto (contatto e indirizzi della domanda) e il
+    # ruolo cliente con la copia dell'indirizzo: serve la scrittura su ogni
+    # figlio (D-SO-4), anche quando la domanda aggancia un soggetto che c'e'.
+    post_figli_scritti = FIGLI_DELLA_NASCITA
 
     @extend_schema(
         request=None,

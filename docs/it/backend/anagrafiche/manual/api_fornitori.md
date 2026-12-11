@@ -12,7 +12,8 @@ Tutti gli endpoint risiedono sotto `/api/v1/anagrafiche/fornitori/`.
 L'autenticazione avviene tramite token JWT (`Authorization: Bearer <token>`).
 Le risposte seguono l'envelope standard `{"data": ...}`.
 La view usa `DomainAPIView` con `area_funzionale = "anagrafiche"` e permesso
-`model_permission = ("anagrafiche", "fornitore")` (tutti gli endpoint, export compreso).
+`model_permission = ("anagrafiche", "fornitore")` (tutti gli endpoint, export compreso). La creazione
+chiede anche `TUTTO` su `contatto` e su `indirizzo` (`post_figli_scritti`), o è `403 E_PERMESSO_NEGATO`.
 
 ## Base URL
 

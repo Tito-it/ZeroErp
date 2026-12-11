@@ -29,7 +29,7 @@ vi.mock('../composables/useNascitaRuolo', () => ({
   useNascitaRuolo: () => ({
     soggetto: ref(null), inAttesa: ref(false),
     fotografia: () => ({}), reset: () => {}, avvia: () => {},
-    contattoValido: () => true, payload: () => ({}),
+    contattoValido: () => true, payload: () => ({}), motivoPermesso: ref(undefined),
   }),
 }))
 vi.mock('../../core/composables/useCodiceField', () => ({

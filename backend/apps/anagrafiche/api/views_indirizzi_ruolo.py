@@ -19,17 +19,12 @@ from apps.core.api.base_views import DomainAPIView
 from apps.core.api.endpoint_helpers import handle_post_json
 from apps.core.api.success_responses import success_response
 from apps.core.api.payload_validators import corpo_oggetto
-from apps.core.services.error_manager import ErrorManager
 from apps.anagrafiche.api.schema_indirizzo import campi_indirizzo_madre
 from apps.anagrafiche.db._helpers import (
     COLONNE_INDIRIZZO_RESOLVED,
     resolve_soggetto_id,
 )
-from apps.anagrafiche.db.soggetti_repository import SoggettiRepository
 from apps.anagrafiche.services.soggetti_service import SoggettiService
-from apps.anagrafiche.error_codes import E_ANAG_NOT_FOUND
-
-_repo = SoggettiRepository()
 
 _RESOLVE_UTILITY = """(SELECT u.codice FROM config.utilities u
             WHERE u.id = COALESCE(
@@ -47,6 +42,7 @@ _RESOLVE_UTILITY = """(SELECT u.codice FROM config.utilities u
 class RuoloIndirizziView(DomainAPIView):
     """GET lista indirizzi del ruolo con cascata, POST crea indirizzo per il ruolo."""
     area_funzionale = "anagrafiche"
+    model_permission = ("anagrafiche", "indirizzo")
 
     @extend_schema(
         parameters=[
@@ -168,6 +164,7 @@ class RuoloIndirizziView(DomainAPIView):
 class RuoloIndirizziTipiView(DomainAPIView):
     """GET i tipi di indirizzo proponibili per il ruolo, o una sua istanza (picker)."""
     area_funzionale = "anagrafiche"
+    model_permission = ("anagrafiche", "indirizzo")
 
     @extend_schema(
         parameters=[
@@ -210,6 +207,7 @@ def _campi_copia_su_ruolo() -> dict[str, serializers.Field]:
 class RuoloIndirizziCopiaView(DomainAPIView):
     """POST copia un indirizzo del ruolo in altri tipi («Copia come…»)."""
     area_funzionale = "anagrafiche"
+    model_permission = ("anagrafiche", "indirizzo")
 
     @extend_schema(
         request=inline_serializer(name="IndirizzoRuoloCopiaReq", fields=_campi_copia_su_ruolo()),
@@ -231,6 +229,7 @@ class RuoloIndirizziCopiaView(DomainAPIView):
 class RuoloIndirizziSoggettoCopiaView(DomainAPIView):
     """POST copia un indirizzo del soggetto del ruolo sul ruolo («Copia come…»)."""
     area_funzionale = "anagrafiche"
+    model_permission = ("anagrafiche", "indirizzo")
 
     @extend_schema(
         request=inline_serializer(name="IndirizzoSoggettoSuRuoloCopiaReq", fields=_campi_copia_su_ruolo()),
@@ -254,6 +253,7 @@ class RuoloIndirizziSoggettoCopiaView(DomainAPIView):
 class RuoloIndirizziDetailView(DomainAPIView):
     """PUT sostituisce, PATCH aggiorna, DELETE elimina indirizzo del ruolo."""
     area_funzionale = "anagrafiche"
+    model_permission = ("anagrafiche", "indirizzo")
 
     @extend_schema(
         request=inline_serializer(name="RuoloIndirizzoReplaceReq", fields=campi_indirizzo_madre(
@@ -302,9 +302,6 @@ class RuoloIndirizziDetailView(DomainAPIView):
     )
     # Scopo: Elimina indirizzo con ownership check sul ruolo.
     def delete(self, request: Request, soggetto_ruolo_id: int, indirizzo_id: int) -> JsonResponse:
-        deleted = _repo.delete_indirizzo_ruolo(indirizzo_id, soggetto_ruolo_id)
-        ErrorManager.require(
-            deleted, code=E_ANAG_NOT_FOUND,
-            message="Indirizzo non trovato o non appartiene al ruolo.",
+        return success_response(
+            SoggettiService().delete_indirizzo_ruolo(soggetto_ruolo_id, indirizzo_id)
         )
-        return success_response({"deleted": True})

@@ -14,6 +14,7 @@
 //  4. seleziona chiude il resolver; reset svuota soggetto, form ed errori
 //  5. avvia: form vuoti, ricerca aperta, drawer in attesa, abbandono a chi
 //     monta (il meccanismo e' di `useSceltaSoggetto`, provato nel suo spec)
+//  6. motivoPermesso: senza la scrittura sui recapiti la nascita dice perche'
 // ------------------------------------------------------------
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { ref, reactive } from 'vue'
@@ -45,6 +46,12 @@ vi.mock('./useIndirizzoSoggettoForm', () => ({
 vi.mock('./collegaIndirizzoSoggettoForm', () => ({ collegaIndirizzoSoggettoForm: () => ({}) }))
 vi.mock('./raccogliFormInline', () => ({ raccogliFormInline: () => ({ 'contatto.email': '' }) }))
 
+const livello = vi.hoisted(() => ({ value: 'TUTTO' }))
+vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (k) => k }) }))
+vi.mock('../../stores/auth', () => ({
+  useAuthStore: () => ({ isObjectBlocked: () => false, getLivelloOggetto: () => livello.value }),
+}))
+
 const { useNascitaRuolo } = await import('./useNascitaRuolo')
 
 describe('useNascitaRuolo', () => {
@@ -69,6 +76,13 @@ describe('useNascitaRuolo', () => {
       contatto: { nominativo: 'Ufficio', email: '' },
       indirizzi: [{ tipo: 'SL' }],
     })
+  })
+
+  it('motivoPermesso: senza la scrittura sui recapiti la nascita dice perche\'', () => {
+    expect(nascita.motivoPermesso.value).toBeUndefined()
+    livello.value = 'LETTURA'
+    expect(useNascitaRuolo('VT').motivoPermesso.value).toBe('anagrafiche.permessi_figli.scrittura_mancante')
+    livello.value = 'TUTTO'
   })
 
   it('contattoValido: vuoto passa, PARTIAL ferma e scrive gli errori', () => {

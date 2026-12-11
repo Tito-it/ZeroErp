@@ -74,13 +74,13 @@ class SoggettoVerificaDbTests(unittest.TestCase):
             return bool(cur.fetchone()[0])
 
     def test_cliente_della_propria_azienda(self) -> None:
-        dettaglio = self.svc.get_soggetto(self.cliente)
+        dettaglio = self.svc.get_soggetto(self.cliente, figli_bloccati=frozenset())
         self.assertTrue(dettaglio["da_verificare"])
         self.assertTrue(dettaglio["can_verifica_soggetto"])
         self.assertIsNone(dettaglio["can_verifica_soggetto_reason"])
 
         self.assertEqual({"verificato": True}, self.svc.verifica_soggetto(self.cliente))
-        self.assertFalse(self.svc.get_soggetto(self.cliente)["da_verificare"])
+        self.assertFalse(self.svc.get_soggetto(self.cliente, figli_bloccati=frozenset())["da_verificare"])
         # La lista (e la scelta del soggetto, che la legge) lo porta spento.
         righe, _ = self.svc.list_soggetti(search=dettaglio["ragione_sociale_completa"])
         riga = next(r for r in righe if str(r["id"]) == self.cliente)
@@ -89,7 +89,7 @@ class SoggettoVerificaDbTests(unittest.TestCase):
         self.assertEqual({"verificato": False}, self.svc.verifica_soggetto(self.cliente))
 
     def test_soggetto_senza_conto_dell_azienda(self) -> None:
-        dettaglio = self.svc.get_soggetto(self.senza_conto)
+        dettaglio = self.svc.get_soggetto(self.senza_conto, figli_bloccati=frozenset())
         self.assertTrue(dettaglio["da_verificare"])
         self.assertFalse(dettaglio["can_verifica_soggetto"])
         self.assertEqual("E_SOGGETTO_VERIFICA_FUORI_AZIENDA", dettaglio["can_verifica_soggetto_reason"])
@@ -120,7 +120,7 @@ class SoggettoVerificaDbTests(unittest.TestCase):
             cur.execute("SELECT soggetto_id::text FROM dbops.fn_pgtap_crea_cliente('BEVERIFCL')")
             soggetto = cur.fetchone()[0]
             cur.execute("SELECT dbops.fn_pgtap_segna_da_verificare(%s::uuid)", [soggetto])
-        nome = self.svc.get_soggetto(soggetto)["ragione_sociale_completa"]
+        nome = self.svc.get_soggetto(soggetto, figli_bloccati=frozenset())["ragione_sociale_completa"]
         for filtro, atteso in ((True, True), (False, False)):
             righe, _ = self.svc.list_soggetti(
                 search=nome, da_verificare=filtro, order_by="da_verificare", order_dir="desc",

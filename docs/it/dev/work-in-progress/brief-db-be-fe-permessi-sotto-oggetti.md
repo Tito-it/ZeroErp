@@ -2,8 +2,9 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-11
 
-**Riparte: il team BE/FE, col passo 5** (§5.6). Il passo 4 è chiuso il 2026-12-11: verificato, applicato su dbdev,
-pgTAP verdi col runner, doc rigenerata, committato (§5.7). Analisi fatta il 2026-12-04 (§5), D-SO-10 … D-SO-15 decise lo
+**Riparte: la sessione DB, col passo 6**: `indirizzo` e `contatto` a catalogo col seed delle relazioni, e il livello
+dei figli nel verbo che approva un'iscrizione (§5.8, «Al team DB»). Il passo 5 (BE e FE) è costruito il 2026-12-11 e
+provato coi test, non ancora a video (§5.8). Il passo 4 è chiuso lo stesso giorno (§5.7). Analisi fatta il 2026-12-04 (§5), D-SO-10 … D-SO-15 decise lo
 stesso giorno (§5.5). D-SO-4, D-SO-5, D-SO-6, D-SO-8 e D-SO-9 sono decise il 2026-12-04 (§3-bis); D-SO-7 è caduta con D-SO-5 (a). D-SO-1 … D-SO-3 decise il 2026-12-04 (§3); l'analisi critica dello stesso giorno ha
 corretto il §1 e aperto le domande del §3-bis. Nasce dalla riscrittura di
 [permessi-e-autorizzazioni-v3](../work-done/2026/permessi-e-autorizzazioni-v3.md), dormiente dal
@@ -16,12 +17,12 @@ corretto il §1 e aperto le domande del §3-bis. Nasce dalla riscrittura di
 | 3 | Tid | D-SO-10 … D-SO-15 ✅ 2026-12-04; il via al giro e il range ✅ 2026-12-11 (da `20261211-01`) | §5.5 | 2 |
 | 4 | sessione DB | La tabella delle relazioni padre/figlio, vuota, con le FK verso il catalogo e i pgTAP con fixture costruite (D-SO-9 (a)); `%TYPE` in firme, `RETURNS TABLE` e variabili ✅ 2026-12-11 (`20261211-01 … -04`) | §5.7 | 3 |
 | 4-bis | Tid | Il runner di `config/test-area-model-relations-v1` e `config/test-porta-override-permessi-v1` su dbdev, la doc rigenerata un'altra volta (le pagine della tabella e del guard sono nate prima delle loro pagine `manual/`, e non le includono), e il commit ✅ 2026-12-11 | §5.7 | 4 |
-| 5 | team BE/FE | Le rotte con `model_permission`, la lookup degli oggetti con il padre, il drawer figlio con scope proprio, il padre/figlio nella matrice. **Prima**: riaprire il censimento delle rotte di nascita del §5.1 (b), fermo al 2026-12-04 (l'iscrizione da sé dei clienti è venuta dopo: da guardare per prima `POST iscrizioni/<id>/approva/`) | §5.6 | 4 |
-| 6 | sessione DB | `indirizzo` e `contatto` entrano a catalogo (CSV), per ultimi, insieme al seed delle relazioni (anche `conto_bancario`, D-SO-6) | §4 | 5 |
+| 5 | team BE/FE | Le rotte con `model_permission`, la lookup degli oggetti con il padre, il drawer figlio con scope proprio, il padre/figlio nella matrice. **Prima**: riaprire il censimento delle rotte di nascita del §5.1 (b), fermo al 2026-12-04 (l'iscrizione da sé dei clienti è venuta dopo: da guardare per prima `POST iscrizioni/<id>/approva/`) ✅ 2026-12-11 | §5.8 | 4 |
+| 6 | sessione DB | `indirizzo` e `contatto` entrano a catalogo (CSV), per ultimi, insieme al seed delle relazioni (anche `conto_bancario`, D-SO-6). Con loro: il guard dei figli in `fn_approva_iscrizione` | §4, §5.8 | 5 |
 | 7 | sessione DB | Verifica del ritorno BE/FE; archiviazione | — | 6 |
 
 **Decisioni aperte di Tid:** nessuna.
-**Da committare:** niente. Il passo 4 è committato il 2026-12-11 (§5.7).
+**Da committare:** niente. I passi 4 e 5 sono committati il 2026-12-11 (§5.7, §5.8).
 
 > **Chi scrive:** sessione backend (`dev/backend-tid`), 2026-12-02. **A chi:** Tid; poi team DB e team BE/FE.
 >
@@ -523,3 +524,77 @@ fanno le rotte e i pulsanti, e si scrivono quando il passo 5 esiste: oggi direbb
 
 **Verificato** (`/verifica-db`, sessione nuova, 2026-12-11): nessun difetto nei quattro changeSet. Aggiunti la tabella allo
 schema del §9 della guida dei permessi e, fra i lavori del BE, i ripieghi del codice nuovo (§5.6).
+
+### 5.8 Il passo 5, costruito (2026-12-11)
+
+**Al team DB (passo 6):**
+
+1. Le righe `indirizzo` e `contatto` nel CSV del catalogo e il seed delle relazioni, come al §5.6. ⚠️ Nello stesso giro
+   vanno tolte le due voci da `_IN_ATTESA_DI_CATALOGO` in `backend/apps/core/tests/test_catalogo_oggetti_rotte.py`: il
+   presidio diventa rosso quando il CSV le ha. È un file del BE: si concorda chi lo tocca.
+2. **`anagrafiche.fn_approva_iscrizione` chiede solo il livello sul cliente** (`fn_guard_livello(…, 'cliente', 'TUTTO')`),
+   ma crea soggetto, contatto e indirizzi. Per D-SO-4 deve chiedere `TUTTO` anche su `indirizzo` e `contatto`. La rotta e
+   il pulsante lo chiedono già, quindi oggi la differenza si vede solo chiamando il verbo fuori dall'applicazione.
+
+**Il censimento delle nascite, riaperto.** Alle sette rotte del §5.1 (b) se ne aggiunge una, `POST iscrizioni/<id>/approva/`.
+Le rotte pubbliche `api/v1/auth/iscrizione/…` fanno nascere un soggetto senza un operatore: non c'è un livello da
+chiedere. Il presidio tiene il registro delle nascite (`_NASCITE`) e pretende la dichiarazione su ciascuna.
+
+| Lato | Che cosa |
+| --- | --- |
+| BE, le porte | `model_permission` `indirizzo` / `contatto` sulle rotte dei figli, del soggetto e del ruolo |
+| BE, le nascite | `<metodo>_figli_scritti` su `ZeroERPPermission` (D-SO-14): 403 `E_PERMESSO_NEGATO`. Assegnare un ruolo chiede il solo indirizzo, perché non scrive contatti. `PATCH soggetti/<id>/` lo chiede quando porta indirizzi |
+| BE, i BB | `oggetto_concede`, `richiedi_livello_oggetto`, `oggetti_bloccati` in `core/api/permissions.py`; gli oggetti in `anagrafiche/oggetti_permesso.py` |
+| BE, le omissioni | scheda del soggetto (rotta e tool AI), `indirizzi_mancanti` del cambio di natura, `email_suggerita` di `stato-accessi` |
+| BE, il resto | `padri` nella lookup degli oggetti; il `DELETE` dell'indirizzo del ruolo passa dal service; policy degli errori rigenerate |
+| FE, i drawer | indirizzi e contatti con lo scope proprio; la scelta «Usa» separata dalle scritture; con `BLOCCATO` la lista non si chiede |
+| FE, chi li apre | BB `useFigliSoggetto`: voci, badge e pulsanti spenti **col motivo**; «Salva» delle nascite e «Approva» spenti col motivo; «Scegli» del magazzino |
+| FE, la matrice | il figlio ha una riga sola, dopo i padri, con «di: …» (D-SO-15) |
+
+**Due cose oltre la lettera delle decisioni:**
+
+* la scheda del soggetto omette anche i **conti bancari** bloccati: D-SO-12 nomina contatti e indirizzi, ma il conto ha lo
+  stesso livello proprio e usciva dalla stessa rotta;
+* `SoggettoPreviewBadges` azzerava tutti i conteggi se una sola delle tre letture falliva: ora ognuna va per conto suo.
+
+**Difetto corretto:** `ContiBancariDrawer` leggeva il blocco del padre invece del proprio (§5.2). Lo stesso errore era nel
+template di `frontend-standards`, da cui era stato copiato.
+
+**Che cosa vede l'operatore finché manca il passo 6:** senza le righe a catalogo `indirizzo` e `contatto` valgono come
+l'area Anagrafiche. Chi non ha un livello suo sul soggetto, e crea solo ruoli di Anagrafiche, non vede differenze. Due
+casi cambiano da subito, e discendono dalle decisioni (corretto dalla `/verifica` del 2026-12-11: qui c'era scritto
+«niente di diverso»):
+
+* **un livello proprio su `soggetto`** non vale più per i suoi contatti e indirizzi, che prima chiedevano `soggetto` e
+  ora seguono l'area (D-SO-1 (b), il padre non limita). Con l'area in `TUTTO` e il soggetto in `LETTURA`, i recapiti
+  del soggetto ora si scrivono; con il soggetto `BLOCCATO`, le loro rotte ora rispondono;
+* **creare un PSP** chiede anche `TUTTO` su `indirizzo` e `contatto`, cioè sull'area Anagrafiche (D-SO-4 (a)): chi ha
+  `TUTTO` solo su Pagamenti non lo crea più.
+
+Il conto bancario è già a catalogo, e le sue regole valgono da subito.
+
+✅ **D-SO-16 — La scelta «Usa» si controlla anche nel backend** (Tid, 2026-12-11: **(a)**). Emersa dalla `/verifica`:
+D-SO-13 (a) spegneva il selettore solo a video, e il `POST …/indirizzi/` dei cinque documenti di vendita chiedeva il
+solo livello del documento. Ora, con `origine_indirizzo_id` nel corpo, la factory comune
+(`indirizzi_documento_views.py`) chiede `LETTURA` su `indirizzo`, altrimenti 403 `E_PERMESSO_NEGATO`. L'una-tantum non
+lo chiede: i dati li porta chi chiama. Scartata la (b), il solo pulsante con il limite scritto nella guida.
+
+**Estesa al magazzino** (Tid, 2026-12-11): `POST` e `PATCH` di `magazzini/` chiedono la stessa `LETTURA` quando il corpo
+porta `indirizzo_dettaglio_id` (`views_anagrafiche.py`). Il corpo porta il civico, che è stradario, ma il gesto è la
+stessa scelta. ⚠️ Per crearne uno l'indirizzo è obbligatorio: finché `indirizzo` non è a catalogo vale l'area
+Anagrafiche, quindi chi ha il solo Magazzino, con Anagrafiche `BLOCCATO`, non crea magazzini. A video era già così.
+
+**Limite noto.** Il livello lo applicano le rotte e i pulsanti (§5.6). Con l'indirizzo `BLOCCATO` lo schermo non può
+dire quali indirizzi mancano a un cambio di natura: lo rifiuta il DB al salvataggio.
+
+**Guide e note** (§5.4): tutte le righe «guida indietro» sono aggiornate, più `architettura-multi-face-auth` §8.2 (chi
+approva un'iscrizione), `api.md` e i manuali delle API toccate. `_identificativo-fiscale`, uscita dall'ultimo giro di
+`guide_coinvolte.py`, è coerente: parla dei campi fiscali del soggetto, che restano sotto il livello del soggetto.
+
+**Provato:**
+
+* backend: 1442 test di `anagrafiche` (API e service), `core` (API e presidio), `portale` (service) e assistente AI, verdi;
+  sul DB vero, `anagrafiche.tests.db`, `portale.tests.db` e gli override per oggetto, verdi; mypy senza rilievi;
+* frontend: 482 test di `anagrafiche`, `amministrazione`, `magazzino` e `vendite/_shared`, verdi; lint e guard puliti;
+* ⚠️ **non provato a video**, e non provabile per intero prima del passo 6: un livello su `indirizzo` o `contatto` oggi non
+  si può assegnare. Va nel passo 7.

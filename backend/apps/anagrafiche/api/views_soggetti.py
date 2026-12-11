@@ -24,7 +24,18 @@ from apps.core.api.payload_validators import (
 )
 from apps.core.api.success_responses import success_response
 from apps.anagrafiche.api.schema_indirizzo import campi_indirizzo_madre
+from apps.anagrafiche.oggetti_permesso import (
+    FIGLI_DEL_SOGGETTO,
+    FIGLI_DELLA_NASCITA,
+    OGGETTO_INDIRIZZO,
+)
 from apps.anagrafiche.services.soggetti_service import SoggettiService
+from apps.core.api.permissions import (
+    cache_permessi_richiesta,
+    oggetti_bloccati,
+    oggetto_concede,
+    richiedi_livello_oggetto,
+)
 from apps.core.services.permissions_resolver import PermissionResolver
 from apps.ui.api.export_helpers import build_export_response, parse_export_format
 from apps.ui.services.lista_export_service import EXPORT_MAX_ROWS
@@ -45,6 +56,8 @@ class SoggettiView(DomainAPIView):
     """GET lista, POST crea soggetto completo."""
     area_funzionale = "anagrafiche"
     model_permission = ("anagrafiche", "soggetto")
+    # La nascita scrive anche i figli: serve la scrittura su ognuno (D-SO-4).
+    post_figli_scritti = FIGLI_DELLA_NASCITA
     is_search_endpoint = True
     lista_codice = "anagrafiche.soggetti"
 
@@ -117,10 +130,15 @@ class SoggettiDetailView(DomainAPIView):
     )
     # Scopo: Dettaglio soggetto con contatti, indirizzi, ruoli.
     #        Scope emittente: filtra ruoli CL per emittente operatore.
+    #        I figli BLOCCATI per chi legge escono vuoti (D-SO-12): il blocco
+    #        vale da qualunque porta, anche dalla scheda del padre.
     def get(self, request: Request, soggetto_id: str) -> JsonResponse:
-        cache: dict = {}
-        emittente_ids = PermissionResolver.get_emittenti_sr_ids(request.user, cache=cache)
-        return success_response(SoggettiService().get_soggetto(soggetto_id, emittente_ids))
+        with cache_permessi_richiesta(request) as cache:
+            emittente_ids = PermissionResolver.get_emittenti_sr_ids(request.user, cache=cache)
+            bloccati = oggetti_bloccati(request.user, FIGLI_DEL_SOGGETTO, cache=cache)
+        return success_response(SoggettiService().get_soggetto(
+            soggetto_id, emittente_ids, figli_bloccati=bloccati,
+        ))
 
     @extend_schema(
         request=inline_serializer(name="SoggettoUpdateReq", fields={
@@ -151,9 +169,17 @@ class SoggettiDetailView(DomainAPIView):
         }),
         responses={200: inline_serializer(name="SoggettoUpdateResp", fields={"data": serializers.DictField()})},
     )
-    # Scopo: Aggiorna campi soggetto.
+    # Scopo: Aggiorna campi soggetto. Gli indirizzi li scrive solo col cambio
+    #        di natura: la scrittura sull'indirizzo si chiede quando il corpo
+    #        ne porta, e non si dichiara sulla view come nelle nascite, o chi
+    #        ha gli indirizzi in lettura non cambierebbe piu' nemmeno un nome
+    #        (D-SO-14, l'eccezione).
     def patch(self, request: Request, soggetto_id: str) -> JsonResponse:
-        result = SoggettiService().update_soggetto(soggetto_id, corpo_oggetto(request))
+        payload = corpo_oggetto(request)
+        if payload.get("indirizzi") or payload.get("indirizzi_ruoli"):
+            with cache_permessi_richiesta(request) as cache:
+                richiedi_livello_oggetto(request.user, OGGETTO_INDIRIZZO, "add", cache=cache)
+        result = SoggettiService().update_soggetto(soggetto_id, payload)
         return success_response(result)
 
 
@@ -202,11 +228,20 @@ class SoggettoCambioNaturaMotiviView(DomainAPIView):
     )
     # Scopo: Tutti i motivi, in ordine (`[]` = il cambio passa): la stessa
     #        check che il guard solleva al PATCH, dove arriva solo il primo.
+    #        Con l'indirizzo BLOCCATO `indirizzi_mancanti` esce vuoto (D-SO-12):
+    #        il cambio che ne chiede non lo puo' fare chi non li scrive, e lo
+    #        rifiuta il guard degli obbligatori al salvataggio.
     def post(self, request: Request, soggetto_id: str) -> JsonResponse:
-        return handle_post_json(
-            request,
-            handler=lambda p: SoggettiService().motivi_cambio_natura(soggetto_id, p),
-        )
+        with cache_permessi_richiesta(request) as cache:
+            legge_indirizzi = oggetto_concede(
+                request.user, OGGETTO_INDIRIZZO, "view", cache=cache,
+            )
+
+        def _motivi(payload: dict) -> dict:
+            esito = SoggettiService().motivi_cambio_natura(soggetto_id, payload)
+            return esito if legge_indirizzi else {**esito, "indirizzi_mancanti": []}
+
+        return handle_post_json(request, handler=_motivi)
 
 
 class SoggettoDatiSocietariView(DomainAPIView):
@@ -257,7 +292,7 @@ class SoggettoVerificaView(DomainAPIView):
 class SoggettiContattiView(DomainAPIView):
     """GET lista contatti, POST crea contatto."""
     area_funzionale = "anagrafiche"
-    model_permission = ("anagrafiche", "soggetto")
+    model_permission = ("anagrafiche", "contatto")
 
     @extend_schema(
         responses={200: inline_serializer(name="SoggettoContattiResp", fields={"data": serializers.DictField()})},
@@ -289,7 +324,7 @@ class SoggettiContattiView(DomainAPIView):
 class SoggettiContattiDetailView(DomainAPIView):
     """PATCH aggiorna contatto."""
     area_funzionale = "anagrafiche"
-    model_permission = ("anagrafiche", "soggetto")
+    model_permission = ("anagrafiche", "contatto")
 
     @extend_schema(
         request=inline_serializer(name="ContattoUpdateReq", fields={
@@ -320,7 +355,7 @@ class SoggettiContattiDetailView(DomainAPIView):
 class SoggettiContattoPredefinitoView(DomainAPIView):
     """POST rende il contatto il predefinito del suo contesto."""
     area_funzionale = "anagrafiche"
-    model_permission = ("anagrafiche", "soggetto")
+    model_permission = ("anagrafiche", "contatto")
 
     @extend_schema(
         request=None,
@@ -342,7 +377,7 @@ class SoggettiContattoPredefinitoView(DomainAPIView):
 class SoggettiIndirizziView(DomainAPIView):
     """GET lista indirizzi, POST crea indirizzo soggetto."""
     area_funzionale = "anagrafiche"
-    model_permission = ("anagrafiche", "soggetto")
+    model_permission = ("anagrafiche", "indirizzo")
 
     @extend_schema(
         responses={200: inline_serializer(name="SoggettoIndirizziResp", fields={"data": serializers.DictField()})},
@@ -366,7 +401,7 @@ class SoggettiIndirizziView(DomainAPIView):
 class SoggettiIndirizziTipiView(DomainAPIView):
     """GET i tipi di indirizzo proponibili per il soggetto (picker)."""
     area_funzionale = "anagrafiche"
-    model_permission = ("anagrafiche", "soggetto")
+    model_permission = ("anagrafiche", "indirizzo")
 
     @extend_schema(
         responses={200: inline_serializer(name="SoggettoIndirizziTipiResp", fields={"data": serializers.DictField()})},
@@ -382,7 +417,7 @@ class SoggettiIndirizziTipiView(DomainAPIView):
 class SoggettiIndirizziCopiaView(DomainAPIView):
     """POST copia un indirizzo del soggetto in altri tipi («Copia come…»)."""
     area_funzionale = "anagrafiche"
-    model_permission = ("anagrafiche", "soggetto")
+    model_permission = ("anagrafiche", "indirizzo")
 
     @extend_schema(
         request=inline_serializer(name="IndirizzoSoggettoCopiaReq", fields={
@@ -404,7 +439,7 @@ class SoggettiIndirizziCopiaView(DomainAPIView):
 class SoggettiIndirizziDetailView(DomainAPIView):
     """PUT sostituisce indirizzo (replace), DELETE elimina."""
     area_funzionale = "anagrafiche"
-    model_permission = ("anagrafiche", "soggetto")
+    model_permission = ("anagrafiche", "indirizzo")
 
     @extend_schema(
         request=inline_serializer(name="ReplaceIndirizzoReq", fields=campi_indirizzo_madre()),
@@ -587,6 +622,9 @@ class SoggettiRuoliView(DomainAPIView):
     """GET lista ruoli, POST assegna ruolo."""
     area_funzionale = "anagrafiche"
     model_permission = ("anagrafiche", "soggetto")
+    # Il ruolo nasce coi suoi indirizzi (copia degli obbligatori), senza
+    # contatti: serve la scrittura sull'indirizzo (D-SO-4).
+    post_figli_scritti = (OGGETTO_INDIRIZZO,)
 
     @extend_schema(
         responses={200: inline_serializer(name="SoggettoRuoliResp", fields={"data": serializers.DictField()})},

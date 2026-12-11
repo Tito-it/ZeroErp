@@ -568,6 +568,7 @@ inesistente o fuori perimetro → 404 `E_PREV_NOT_FOUND`. Usato dal pannello
   `vendite.trgfn_doc_indirizzi_guard_cliente` (`E_INDIRIZZO_DOC_NON_DEL_CLIENTE`, 400);
   lo stato il lock dei satelliti a DB (`E_DOC_DATI_COLLEGATI_NON_BOZZA`, 409: in
   pratica solo BOZZA). Il service non ha guard di stato né di proprietà suoi.
+  Il picker chiede anche `LETTURA` su `anagrafiche.indirizzo` (403 `E_PERMESSO_NEGATO`); l'una-tantum no.
 - `DELETE /api/v1/vendite/preventivi/{id}/indirizzi/{indirizzo_id}/` — rimozione slot (stesso lock DB).
 - Dettagli completi (shape, errori, whitelist ambito PREVENTIVI):
   [api_indirizzi_documento.md](api_indirizzi_documento.md)

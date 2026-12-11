@@ -39,6 +39,7 @@ import AppDrawer from '../../core/components/AppDrawer.vue'
 import AttivoRitiroCampi from '../../core/components/AttivoRitiroCampi.vue'
 import EmittenteFiscaleField from '../../core/components/EmittenteFiscaleField.vue'
 import IndirizziSoggettoDrawer from '../../anagrafiche/components/IndirizziSoggettoDrawer.vue'
+import { useFigliSoggetto } from '../../anagrafiche/composables/useFigliSoggetto'
 import { useApiHandler } from '../../core/composables/useApiHandler'
 import { useDrawerClose } from '../../core/composables/useDrawerClose'
 import { useDrawerDetailLoad } from '../../core/composables/useDrawerDetailLoad'
@@ -46,7 +47,7 @@ import { useDrawerFormPreserve } from '../../core/composables/useDrawerFormPrese
 import { useEmittenteFiscaleField } from '../../core/composables/useEmittenteFiscaleField'
 import { useNotify } from '../../core/composables/useNotify'
 import { useInjectReadonly } from '../../core/composables/useReadonlyMode'
-import { DRAWER_WIDTH, MANAGE_ICONS } from '../../core/constants'
+import { DRAWER_WIDTH, MANAGE_ICONS, READONLY_MODELS } from '../../core/constants'
 import { NAV_ICONS } from '../../core/navigation'
 import { deltaAttivoRitiro } from '../../core/utils/attivoRitiro'
 import { parseIsoDate } from '../../core/utils/date'
@@ -64,6 +65,8 @@ const { t } = useI18n()
 const store = useMagazziniStore()
 const { execute, loading, campiErrati } = useApiHandler()
 const isReadonly = useInjectReadonly()
+// La scelta dell'indirizzo segue la LETTURA sugli indirizzi: BLOCCATI, e' spenta.
+const { bloccato, motivoBlocco } = useFigliSoggetto()
 const notify = useNotify()
 const { defaultEmittenteId, soggettoIdSessione, isAdminMode, loadOptions } = useEmittenteFiscaleField()
 const close = useDrawerClose(emit, 'cancelled')
@@ -286,10 +289,12 @@ function onUbicazioniChiuse() {
             :label="t('magazzino.magazzini.scegli_indirizzo')"
             :icon="MANAGE_ICONS.INDIRIZZI"
             text size="small" class="app-action-btn app-escape"
-            :disabled="!soggettoIndirizzi"
+            :disabled="!soggettoIndirizzi || bloccato(READONLY_MODELS.INDIRIZZO)"
             @click="indirizziDrawerVisible = true" />
         </div>
-        <small class="app-text-muted">{{ t('magazzino.magazzini.hint_indirizzo') }}</small>
+        <small class="app-text-muted">{{
+          (!isReadonly && motivoBlocco(READONLY_MODELS.INDIRIZZO)) || t('magazzino.magazzini.hint_indirizzo')
+        }}</small>
       </div>
 
       <div class="form-field">

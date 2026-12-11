@@ -631,7 +631,8 @@ database rifiuterebbe.
      contatto non prova il potere di rappresentarla). Non nasce niente, e la password non si usa;
    * **la veste su quel soggetto e quell'azienda è revocata**: la domanda si chiude (`RIFIUTATA`,
      `VESTE_REVOCATA`). La revoca tiene, come per l'invito.
-4. **L'operatore** dell'azienda, col livello `TUTTO` sul cliente, approva
+4. **L'operatore** dell'azienda, col livello `TUTTO` sul cliente (e, per approvare, anche sul contatto e
+   sull'indirizzo, che nascono col cliente: lo chiede il backend), approva
    (`anagrafiche.fn_approva_iscrizione`) o rifiuta col motivo (`anagrafiche.fn_rifiuta_iscrizione`) solo
    una domanda in `RICHIESTA` della sua azienda (`E_ISCRIZIONE_ALTRA_AZIENDA`, `E_ISCRIZIONE_NON_IN_RICHIESTA`).
    Il motivo che scrive resta

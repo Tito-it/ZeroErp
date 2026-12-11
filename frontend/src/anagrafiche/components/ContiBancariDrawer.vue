@@ -10,7 +10,7 @@
 
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useReadonlyMode, useInjectBlocked } from '../../core/composables/useReadonlyMode'
+import { useReadonlyMode } from '../../core/composables/useReadonlyMode'
 import { useContoBancarioForm } from '../composables/useContoBancarioForm'
 import { useConfirmAction } from '../../core/composables/useConfirmAction'
 import { useSoggettoRuoloCollection } from '../composables/useSoggettoRuoloCollection'
@@ -37,8 +37,9 @@ const { t } = useI18n()
 // `anagrafiche.conto_bancario` indipendentemente dal parent.
 // L'OR interno di useReadonlyMode garantisce comunque rispetto dello stato
 // readonly ereditato (se parent e' readonly, anche il drawer lo resta).
-const { isReadonly } = useReadonlyMode(READONLY_DOMAINS.ANAGRAFICHE, READONLY_MODELS.CONTO_BANCARIO)
-const isBlocked = useInjectBlocked()
+// ⚠️ `isBlocked` viene da qui e non da `useInjectBlocked()`: un `inject` legge
+//    il provider del PADRE, mai il proprio, e direbbe il blocco della pagina.
+const { isReadonly, isBlocked } = useReadonlyMode(READONLY_DOMAINS.ANAGRAFICHE, READONLY_MODELS.CONTO_BANCARIO)
 const conto = useContoBancarioForm()
 const { confirmDelete } = useConfirmAction()
 
@@ -75,7 +76,8 @@ const {
   annullaForm,
   chiudiConConferma,
 } = useSoggettoRuoloCollection({
-  visible: () => props.visible,
+  // Con il conto BLOCCATO la lista non si chiede: sarebbe un 403.
+  visible: () => props.visible && !isBlocked.value,
   context: () => props.context,
   ownerId: () => props.ownerId,
   istanzaUtilityId: () => props.istanzaUtilityId,

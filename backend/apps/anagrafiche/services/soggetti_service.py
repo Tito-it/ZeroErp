@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Collection
 from typing import Any
 
 from apps.core.services.error_manager import ErrorManager
@@ -33,6 +34,11 @@ from apps.anagrafiche.error_codes import (
     E_ANAG_NOT_FOUND,
     E_ANAG_VALIDAZIONE,
 )
+from apps.anagrafiche.oggetti_permesso import (
+    OGGETTO_CONTATTO,
+    OGGETTO_CONTO_BANCARIO,
+    OGGETTO_INDIRIZZO,
+)
 from apps.anagrafiche.services._validators import (
     create_with_constraint_mapping,
     create_with_dedup,
@@ -47,6 +53,7 @@ from apps.anagrafiche.services.contatti_service import (
     crea_contatto_validato,
     richiedi_contatto_valido,
 )
+from apps.core.services.permissions_resolver import Oggetto
 from apps.core.services.payload_helpers import (
     PayloadValidator,
     campi_db_sul_corpo,
@@ -247,15 +254,29 @@ class SoggettiService:
     #        che NON possono essere modificati per questo soggetto, calcolata
     #        dallo stato corrente. Il frontend usa questa lista invece di
     #        ricostruire la regola "CF/PIVA bloccati se valorizzati".
+    #        figli_bloccati (D-SO-12, brief-db-be-fe-permessi-sotto-oggetti): i
+    #        sotto-oggetti BLOCCATI per chi legge, che escono con la chiave
+    #        vuota. ⛔ Senza default: chi serve la scheda (la view, il tool
+    #        dell'AI) deve dire per chi la legge, o i figli escono a tutti.
     def get_soggetto(
         self, soggetto_id: str, emittente_ids: list[int] | None = None,
+        *, figli_bloccati: Collection[Oggetto],
     ) -> dict[str, Any]:
         soggetto = require_found(self._repo.get_soggetto(soggetto_id), "Soggetto non trovato.")
-        soggetto["contatti"] = self._repo.get_soggetto_contatti(soggetto_id)
-        soggetto["indirizzi"] = self._repo.get_soggetto_indirizzi(soggetto_id)
+        soggetto["contatti"] = (
+            [] if OGGETTO_CONTATTO in figli_bloccati
+            else self._repo.get_soggetto_contatti(soggetto_id)
+        )
+        soggetto["indirizzi"] = (
+            [] if OGGETTO_INDIRIZZO in figli_bloccati
+            else self._repo.get_soggetto_indirizzi(soggetto_id)
+        )
         soggetto["ruoli"] = self._repo.get_soggetto_ruoli(soggetto_id, emittente_ids)
         soggetto["dati_societari"] = self._repo.get_dati_societari(soggetto_id)
-        soggetto["conti_bancari"] = self._conti.list_conti_soggetto(soggetto_id)
+        soggetto["conti_bancari"] = (
+            [] if OGGETTO_CONTO_BANCARIO in figli_bloccati
+            else self._conti.list_conti_soggetto(soggetto_id)
+        )
         # Titoli IVA (I7/D10): composti qui come le altre sotto-entita', e non
         # chiesti a parte dal drawer. ⭐ Il riepilogo nella sezione del soggetto
         # arriva cosi' senza un round-trip in piu', esattamente come i conti.
@@ -1469,12 +1490,19 @@ class SoggettiService:
         from django.db import transaction
 
         with transaction.atomic():
-            deleted = self._repo.delete_indirizzo_ruolo(indirizzo_id, soggetto_ruolo_id)
-            ErrorManager.require(
-                deleted, code=E_ANAG_NOT_FOUND,
-                message="Indirizzo non trovato o non appartiene al ruolo.",
-            )
+            self.delete_indirizzo_ruolo(soggetto_ruolo_id, indirizzo_id)
             return self.create_indirizzo_ruolo(soggetto_ruolo_id, payload)
+
+    # Scopo: Elimina un indirizzo del ruolo, gemello di
+    #        `delete_indirizzo_soggetto`. Un indirizzo che non e' del ruolo e'
+    #        un 404; l'unico obbligatorio lo rifiuta il guard del DB al commit.
+    def delete_indirizzo_ruolo(self, soggetto_ruolo_id: int, indirizzo_id: int) -> dict[str, Any]:
+        deleted = self._repo.delete_indirizzo_ruolo(indirizzo_id, soggetto_ruolo_id)
+        ErrorManager.require(
+            deleted, code=E_ANAG_NOT_FOUND,
+            message="Indirizzo non trovato o non appartiene al ruolo.",
+        )
+        return {"deleted": True}
 
     # Scopo: Guard leggero — verifica che il soggetto esista (SELECT 1).
     def _require_soggetto_exists(self, soggetto_id: str) -> None:

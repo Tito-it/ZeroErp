@@ -131,7 +131,9 @@ Crea. Payload: `codice`, `descrizione`, `indirizzo_dettaglio_id` (obbligatori);
 non viaggia**: lo mette `trgfn_default_emittente_fiscale('SOLLEVA')` dalla GUC
 della sessione — l'admin globale su «tutti gli emittenti» riceve
 `E_EMITTENTE_NON_RISOLTO` (400 col campo). ⛔ `attivo` non si sceglie alla
-nascita. `Idempotency-Key` obbligatoria. Risposta: il dettaglio.
+nascita. `Idempotency-Key` obbligatoria. Risposta: il dettaglio. Oltre al
+livello su `magazzino` serve `LETTURA` su `anagrafiche.indirizzo` (dal
+2026-12-11, D-SO-16): con `BLOCCATO` la risposta e' un 403 `E_PERMESSO_NEGATO`.
 
 #### 4. `GET /api/v1/magazzino/magazzini/{id}/`
 
@@ -144,7 +146,9 @@ Per **delta**: solo le chiavi presenti viaggiano (`descrizione`,
 `indirizzo_dettaglio_id`, `usa_ubicazioni`, `predefinito`, `attivo`,
 `obsoleto_dal`, `meta`), e i guard del DB scattano solo su cio' che si tocca.
 ⛔ `codice` non e' fra le chiavi: **400**, anche riscritto uguale (fino al
-2026-12-10 era ammesso e lo fermava `E_CODICE_NON_MODIFICABILE`). Risposta: il dettaglio aggiornato.
+2026-12-10 era ammesso e lo fermava `E_CODICE_NON_MODIFICABILE`). Con
+`indirizzo_dettaglio_id` nel corpo serve `LETTURA` su `anagrafiche.indirizzo`,
+come nella creazione; senza, no. Risposta: il dettaglio aggiornato.
 
 ### Ubicazioni (figlie del magazzino)
 

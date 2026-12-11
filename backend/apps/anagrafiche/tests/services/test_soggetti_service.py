@@ -110,7 +110,7 @@ class TestSoggettiListDetail(TestCase):
         repo.get_soggetto_ruoli.return_value = []
         repo.get_dati_societari.return_value = None
         from apps.anagrafiche.services.soggetti_service import SoggettiService
-        result = SoggettiService().get_soggetto(FAKE_UUID)
+        result = SoggettiService().get_soggetto(FAKE_UUID, figli_bloccati=frozenset())
         self.assertEqual(result["cognome"], "Rossi")
         self.assertEqual(len(result["contatti"]), 1)
         # Fase 6 B4: campo non_editable_fields presente, vuoto senza lock dal DB.
@@ -132,7 +132,7 @@ class TestSoggettiListDetail(TestCase):
         repo.get_soggetto_ruoli.return_value = []
         repo.get_dati_societari.return_value = None
         from apps.anagrafiche.services.soggetti_service import SoggettiService
-        result = SoggettiService().get_soggetto(FAKE_UUID)
+        result = SoggettiService().get_soggetto(FAKE_UUID, figli_bloccati=frozenset())
         self.assertEqual(result["non_editable_fields"], ["codice", "codice_fiscale", "partita_iva"])
         mock_lock.list_non_editable_for_record.assert_called_once_with(
             "anagrafiche", "soggetti", FAKE_UUID,
@@ -154,8 +154,37 @@ class TestSoggettiListDetail(TestCase):
         repo.get_soggetto_ruoli.return_value = []
         repo.get_dati_societari.return_value = None
         from apps.anagrafiche.services.soggetti_service import SoggettiService
-        result = SoggettiService().get_soggetto(FAKE_UUID)
+        result = SoggettiService().get_soggetto(FAKE_UUID, figli_bloccati=frozenset())
         self.assertEqual(result["non_editable_fields"], ["codice"])
+
+    @patch(_LOCK_REPO, autospec=True)
+    @patch(SOGG_REPO, autospec=True)
+    def test_get_soggetto_omette_i_figli_bloccati(self, mock_repo, mock_lock):
+        """D-SO-12: un figlio BLOCCATO esce vuoto, e non si legge nemmeno."""
+        repo = mock_repo.return_value
+        mock_lock.list_non_editable_for_record.return_value = ()
+        repo.get_soggetto_ruoli.return_value = []
+        repo.get_dati_societari.return_value = None
+        letture = {
+            ("anagrafiche", "contatto"): ("contatti", repo.get_soggetto_contatti),
+            ("anagrafiche", "indirizzo"): ("indirizzi", repo.get_soggetto_indirizzi),
+        }
+        from apps.anagrafiche.services.soggetti_service import SoggettiService
+        for bloccato in letture:
+            with self.subTest(bloccato=bloccato):
+                repo.get_soggetto.return_value = {"id": FAKE_UUID}
+                for _chiave, lettura in letture.values():
+                    lettura.reset_mock()
+                    lettura.return_value = [{"id": 1}]
+                result = SoggettiService().get_soggetto(
+                    FAKE_UUID, figli_bloccati=frozenset({bloccato}),
+                )
+                for oggetto, (chiave, lettura) in letture.items():
+                    if oggetto == bloccato:
+                        self.assertEqual(result[chiave], [])
+                        lettura.assert_not_called()
+                    else:
+                        self.assertEqual(result[chiave], [{"id": 1}])
 
     @patch(SOGG_REPO, autospec=True)
     def test_get_soggetto_not_found(self, mock_repo):
@@ -163,7 +192,7 @@ class TestSoggettiListDetail(TestCase):
         mock_repo.return_value.get_soggetto.return_value = None
         from apps.anagrafiche.services.soggetti_service import SoggettiService
         with self.assertRaises(ServiceError) as ctx:
-            SoggettiService().get_soggetto(FAKE_UUID)
+            SoggettiService().get_soggetto(FAKE_UUID, figli_bloccati=frozenset())
         self.assertEqual(ctx.exception.code, "E_ANAG_NOT_FOUND")
 
 

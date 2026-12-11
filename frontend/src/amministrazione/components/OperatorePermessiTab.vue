@@ -606,15 +606,28 @@ const avvisoOggetto = (voce) => {
 //    sua riga resta scritta e viene RISALVATA a ogni salvataggio — invisibile e
 //    viva. Mostrandolo (con il controllo disabilitato e il motivo a tooltip)
 //    resta almeno rimovibile.
+// ⭐ I FIGLI DOPO I PADRI (D-SO-15 (b), brief-db-be-fe-permessi-sotto-oggetti):
+//    un oggetto con `padri` (indirizzo, contatto) sta in fondo, una riga sola,
+//    coi padri nominati sotto il nome. ⛔ E' solo ordine ed etichetta: il padre
+//    raggruppa e NON limita, il livello del figlio resta il suo override col
+//    tetto dell'area (D-SO-1 (b)).
 const vociOggetti = computed(() => {
   const conOverride = new Set(Object.keys(overrideOggetti.value))
-  return modelOverrides.items.value
+  const voci = modelOverrides.items.value
     .filter(m => m.can_override === true || conOverride.has(chiaveOggetto(m)))
     .map(m => ({
       ...m,
       label: chiaveOggetto(m)
     }))
+  const figlio = (v) => (v.padri?.length ? 1 : 0)
+  return voci.sort((a, b) => figlio(a) - figlio(b))
 })
+
+// Scopo: i padri di un oggetto come li legge l'amministratore. Il nome senza
+//        l'area: padre e figlio stanno nella stessa (vincolo del DB).
+const etichettaPadri = (voce) => (voce.padri?.length
+  ? t('amministrazione.permessi_figlio_di', { padri: voce.padri.map(p => p.split('.').pop()).join(', ') })
+  : null)
 
 // Scopo: Mappa indicizzata `(app_label, model_name) -> {can_override, reason}`
 //        per evitare scansioni lineari nelle template cells. Ricomputata
@@ -851,7 +864,10 @@ defineExpose({ modificato, chiudiConConferma, salva, puoSalvare, salvando })
               :avviso="avvisoOggetto"
               @reset="resetOggetto"
             >
-              <template #voce="{ voce }">{{ voce.label }}</template>
+              <template #voce="{ voce }">
+                {{ voce.label }}
+                <small v-if="etichettaPadri(voce)" class="app-permessi-fonte">{{ etichettaPadri(voce) }}</small>
+              </template>
               <template #ereditato="{ voce }">
                 {{ getLivelloLabel(t, livelloEreditatoOggetto(voce)) }}
                 <small class="app-permessi-fonte">{{ fonteOggetto(voce) }}</small>

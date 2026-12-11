@@ -49,6 +49,7 @@ import { buildOptionsConTutti } from '../../core/utils/options'
 import { statoIscrizioneSeverity } from '../../core/utils/severity'
 import { approvaIscrizione, rifiutaIscrizione } from '../api/anagrafiche'
 import { useIscrizioniStore } from '../stores/iscrizioni'
+import { useFigliSoggetto } from '../composables/useFigliSoggetto'
 import IscrizioneDrawer from '../components/IscrizioneDrawer.vue'
 
 const { t, te } = useI18n()
@@ -61,6 +62,9 @@ const { notificaEsitoInvito } = useEsitoInvito()
 const { emitDataChanged } = useTabEvents()
 const approvazione = useAzioneRiga(AZIONE_RIGA_ISCRIZIONE.APPROVA)
 const rifiuto = useAzioneRiga(AZIONE_RIGA_ISCRIZIONE.RIFIUTA)
+// Approvare fa nascere il soggetto col suo contatto e i suoi indirizzi: serve
+// la scrittura anche su quelli, e il backend la pretende.
+const { motivoNascita } = useFigliSoggetto()
 
 const {
   searchText, applyFilters, onPage, onSort, paginatorProps, tablePage, reload,
@@ -150,6 +154,7 @@ async function confermaRifiuta(motivo) {
 }
 
 function buildRowActions(riga) {
+  const motivoApprova = approvazione.motivo(riga) ?? motivoNascita.value
   return [
     {
       key: 'apri', label: t('anagrafiche.iscrizioni.apri'), icon: MANAGE_ICONS.INSPECT,
@@ -158,7 +163,7 @@ function buildRowActions(riga) {
     {
       key: 'approva', label: t('anagrafiche.iscrizioni.approva'), icon: MANAGE_ICONS.APPROVE,
       severity: 'primary', visible: !isReadonly.value,
-      disabled: approvazione.bloccata(riga), tooltip: approvazione.motivo(riga),
+      disabled: !!motivoApprova, tooltip: motivoApprova,
       command: () => chiediApprova(riga),
     },
     {

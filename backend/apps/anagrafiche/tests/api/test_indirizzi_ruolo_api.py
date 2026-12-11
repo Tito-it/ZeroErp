@@ -35,9 +35,8 @@ from apps.core.tests._helpers.jwt_mock import ClientApi
 from apps.core.tests._helpers.jwt_mock import JwtMockedApiTest
 
 _AUTH = "rest_framework_simplejwt.authentication.JWTAuthentication.authenticate"
-_REPO = "apps.anagrafiche.api.views_indirizzi_ruolo._repo"
-# La PATCH passa dal service dal 2026-09-26 (validazione delle chiavi): il
-# repository da mockare e' quello che il service istanzia.
+# Tutte le scritture passano dal service: il repository da mockare e' quello che
+# il service istanzia.
 _SVC_REPO = "apps.anagrafiche.services.soggetti_service.SoggettiRepository"
 
 
@@ -178,20 +177,21 @@ class TestIndirizziRuoloCrudApi(JwtMockedApiTest):
         mock_repo_cls.return_value.update_indirizzo_ruolo.assert_not_called()
 
     @patch(_AUTH, return_value=(Mock(), None))
-    @patch(_REPO)
-    def test_delete_indirizzo_ruolo_ok(self, mock_repo, _auth):
+    @patch(_SVC_REPO, autospec=True)
+    def test_delete_indirizzo_ruolo_ok(self, mock_repo_cls, _auth):
         """DELETE /anagrafiche/ruoli/{id}/indirizzi/{indirizzo_id}/ — elimina."""
-        mock_repo.delete_indirizzo_ruolo.return_value = True
+        mock_repo_cls.return_value.delete_indirizzo_ruolo.return_value = True
         resp = self.client.delete("/api/v1/anagrafiche/ruoli/10/indirizzi/50/")
         self.assertEqual(resp.status_code, 200)
         body = resp.json()
         self.assertTrue(body["data"]["deleted"])
+        mock_repo_cls.return_value.delete_indirizzo_ruolo.assert_called_once_with(50, 10)
 
     @patch(_AUTH, return_value=(Mock(), None))
-    @patch(_REPO)
-    def test_delete_indirizzo_ruolo_not_found(self, mock_repo, _auth):
+    @patch(_SVC_REPO, autospec=True)
+    def test_delete_indirizzo_ruolo_not_found(self, mock_repo_cls, _auth):
         """DELETE indirizzo inesistente → errore."""
-        mock_repo.delete_indirizzo_ruolo.return_value = False
+        mock_repo_cls.return_value.delete_indirizzo_ruolo.return_value = False
         resp = self.client.delete("/api/v1/anagrafiche/ruoli/10/indirizzi/999/")
         self.assertIn(resp.status_code, (400, 404, 422))
 

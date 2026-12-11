@@ -30,6 +30,7 @@
 //      il Salva scrive senza dialog
 //  12) chiudere il dialog non scrive niente, e `salva` risponde `false`
 //  13) un rifiuto del backend lascia il dialog aperto, col campo in errore
+//  14) i figli dopo i padri, una riga sola, coi padri nominati (D-SO-15 b)
 // ------------------------------------------------------------
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -318,5 +319,22 @@ describe('OperatorePermessiTab — il pannello per area', () => {
     expect(dialog.props('visible')).toBe(true)
     expect(dialog.props('invalid')).toBe(true)
     expect(w.vm.modificato).toBe(true)
+  })
+
+  it('14) un figlio sta dopo i padri, una volta sola, coi padri nominati', async () => {
+    const oggetto = (model_name, padri = []) => ({
+      app_label: 'vendite', model_name, area_id: 1, area_descrizione: 'Vendite', can_override: true, padri,
+    })
+    // Dal DB in ordine alfabetico: il figlio arriva prima dei padri.
+    api.getModelOverridesLookup.mockResolvedValue(comeAxios({ results: [
+      oggetto('allegato', ['vendite.fattura', 'vendite.ordine']), oggetto('fattura'), oggetto('ordine'),
+    ] }))
+    const w = monta(OperatorePermessiTab, { authUserId: ID, visible: true }, {
+      messages: { amministrazione: { permessi_figlio_di: 'di: {padri}' } },
+    })
+    await flushPromises()
+    const testo = testoDettaglio(w)
+    expect(testo.match(/vendite\.\w+/g)).toEqual(['vendite.fattura', 'vendite.ordine', 'vendite.allegato'])
+    expect(testo.match(/di: [\w, ]+?ordine/g)).toEqual(['di: fattura, ordine'])
   })
 })

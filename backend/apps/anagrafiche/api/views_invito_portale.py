@@ -25,11 +25,13 @@ from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serial
 from rest_framework import serializers
 from rest_framework.request import Request
 
+from apps.anagrafiche.oggetti_permesso import OGGETTO_CONTATTO
 from apps.core.api.base_views import DomainAPIView
 from apps.core.api.endpoint_helpers import handle_post_json, utente_autenticato_id
 from apps.core.api.payload_validators import optional_bool, optional_int, qp_str
 from apps.core.services.service_errors import E_VALIDATION_INPUT
 from apps.core.services.payload_helpers import PayloadValidator
+from apps.core.api.permissions import cache_permessi_richiesta, oggetto_concede
 from apps.core.api.success_responses import success_response
 from apps.portale.services.invito_portale_service import InvitoPortaleService
 
@@ -239,6 +241,15 @@ class FornitoriCredenzialeInvitoView(DomainAPIView):
 # ── Stato + disattivazione veste (§6.2.4 + §6.2.6) ──────────────────
 
 
+# Scopo: chi legge vede i contatti? Con `contatto` BLOCCATO l'email proposta
+#        dall'anagrafica si omette (D-SO-12/13,
+#        brief-db-be-fe-permessi-sotto-oggetti): la rotta e' del cliente o del
+#        fornitore, l'email e' del contatto.
+def _legge_contatti(request: Request) -> bool:
+    with cache_permessi_richiesta(request) as cache:
+        return oggetto_concede(request.user, OGGETTO_CONTATTO, "view", cache=cache)
+
+
 class ClientiStatoAccessiView(DomainAPIView):
     """GET admin: i referenti del cliente (vesti CLIENTE)."""
 
@@ -256,7 +267,8 @@ class ClientiStatoAccessiView(DomainAPIView):
             "dell'emittente). Le vesti di un'altra azienda l'operatore non le "
             "vede (row level security). Elenco vuoto: nessuno invitato. `email_suggerita`: l'email da proporre "
             "nell'invito (il primo referente, poi il contatto PRINCIPALE del "
-            "ruolo, poi quello di default), o null."
+            "ruolo, poi quello di default), o null; con i contatti bloccati "
+            "per chi legge, solo quella del primo referente."
         ),
         responses={200: inline_serializer(
             name="ClienteStatoAccessiResp",
@@ -264,7 +276,9 @@ class ClientiStatoAccessiView(DomainAPIView):
         )},
     )
     def get(self, request: Request, cliente_id: int) -> JsonResponse:
-        stato = InvitoPortaleService().get_stato_accessi_cliente(cliente_id)
+        stato = InvitoPortaleService().get_stato_accessi_cliente(
+            cliente_id, legge_contatti=_legge_contatti(request),
+        )
         return success_response(stato)
 
 
@@ -280,7 +294,8 @@ class FornitoriStatoAccessiView(DomainAPIView):
             "`portale`: i referenti, una voce per veste (stessa forma del "
             "cliente). `email_suggerita`: l'email da proporre nell'invito (il "
             "primo referente, poi il contatto PRINCIPALE del ruolo, poi quello "
-            "di default), o null."
+            "di default), o null; con i contatti bloccati per chi legge, solo "
+            "quella del primo referente."
         ),
         responses={200: inline_serializer(
             name="FornitoreStatoAccessiResp",
@@ -288,7 +303,9 @@ class FornitoriStatoAccessiView(DomainAPIView):
         )},
     )
     def get(self, request: Request, fornitore_id: int) -> JsonResponse:
-        stato = InvitoPortaleService().get_stato_accessi_fornitore(fornitore_id)
+        stato = InvitoPortaleService().get_stato_accessi_fornitore(
+            fornitore_id, legge_contatti=_legge_contatti(request),
+        )
         return success_response(stato)
 
 

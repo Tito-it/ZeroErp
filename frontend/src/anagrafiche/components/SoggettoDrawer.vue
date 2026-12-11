@@ -23,9 +23,10 @@ import { lookupProvince, getMotiviCambioNatura, deleteSoggettoDatiSocietari } fr
 import { useConfirmAction } from '../../core/composables/useConfirmAction'
 import { useDebouncedAction } from '../../core/composables/useDebouncedAction'
 import { useVerificaSoggetto } from '../composables/useVerificaSoggetto'
+import { useFigliSoggetto } from '../composables/useFigliSoggetto'
 import { motivoBloccoRiga, bloccoAttivo } from '../../core/utils/bloccoMotivo'
 import { campiDaMotivi, fraseMotivo } from '../composables/cambioNatura'
-import { DRAWER_WIDTH, MANAGE_ICONS } from '../../core/constants'
+import { DRAWER_WIDTH, MANAGE_ICONS, READONLY_MODELS } from '../../core/constants'
 import { NAV_ICONS } from '../../core/navigation'
 import { toDateString, parseIsoDate } from '../../core/utils/date'
 import SoggettoForm from './SoggettoForm.vue'
@@ -47,6 +48,9 @@ import Message from 'primevue/message'
 const { t, te } = useI18n()
 const { confirmAction } = useConfirmAction()
 const isReadonly = useInjectReadonly()
+// I figli del soggetto hanno ciascuno il suo livello: BLOCCATO, la scheda non li
+// porta e il loro drawer non si apre; non scrivibili, la nascita non si salva.
+const { bloccato, motivoBlocco, motivoScrittura, motivoNascita } = useFigliSoggetto()
 const store = useSoggettiStore()
 const { execute, loading, campiErrati } = useApiHandler()
 
@@ -580,8 +584,18 @@ async function eliminaDatiSocietari() {
   caricaMotiviOra()
 }
 
+// Scopo: il motivo per cui chi e' collegato non puo' salvare, dai permessi sui
+//        figli che questo salvataggio scrive (D-SO-4): in creazione contatto e
+//        indirizzo, sempre; in modifica gli indirizzi che la natura nuova chiede.
+const motivoPermesso = computed(() => {
+  if (isReadonly.value) return undefined
+  if (!isEdit.value) return motivoNascita.value
+  return gruppiMancanti.value.length ? motivoScrittura([READONLY_MODELS.INDIRIZZO]) : undefined
+})
+
 // Scopo: Validazione aggregata di tutti i building block.
 const canSave = computed(() => {
+  if (motivoPermesso.value) return false
   if (isEdit.value) return true
   const sogValid = soggetto.validate().length === 0
   const conValid = contatto.validate().length === 0
@@ -760,6 +774,10 @@ async function handleSave() {
       </div>
     </Message>
 
+    <Message v-if="motivoPermesso" severity="warn" :closable="false">
+      {{ motivoPermesso }}
+    </Message>
+
     <!-- Sezione: Dati soggetto -->
     <SoggettoForm
       :form="soggetto.form"
@@ -837,7 +855,7 @@ async function handleSave() {
           </div>
         </div>
         <div v-else style="color: var(--app-text-muted); font-size: 0.85rem;">
-          {{ t('anagrafiche.contatto.nessun_contatto') }}
+          {{ motivoBlocco(READONLY_MODELS.CONTATTO) ?? t('anagrafiche.contatto.nessun_contatto') }}
         </div>
         <Button
           :label="t('anagrafiche.contatto.gestisci_contatti')"
@@ -845,6 +863,7 @@ async function handleSave() {
           text
           size="small"
           class="app-action-btn app-escape mt-025"
+          :disabled="bloccato(READONLY_MODELS.CONTATTO)"
           @click="contattiDrawerVisible = true"
         />
       </div>
@@ -946,7 +965,7 @@ async function handleSave() {
           </div>
         </div>
         <div v-else style="color: var(--app-text-muted); font-size: 0.85rem;">
-          {{ t('anagrafiche.indirizzo_soggetto.nessun_indirizzo') }}
+          {{ motivoBlocco(READONLY_MODELS.INDIRIZZO) ?? t('anagrafiche.indirizzo_soggetto.nessun_indirizzo') }}
         </div>
         <Button
           :label="t('anagrafiche.indirizzo_soggetto.gestisci_indirizzi')"
@@ -954,6 +973,7 @@ async function handleSave() {
           text
           size="small"
           class="app-action-btn app-escape mt-025"
+          :disabled="bloccato(READONLY_MODELS.INDIRIZZO)"
           @click="indirizziDrawerVisible = true"
         />
       </div>
@@ -973,7 +993,7 @@ async function handleSave() {
           </div>
         </div>
         <div v-else style="color: var(--app-text-muted); font-size: 0.85rem;">
-          {{ t('anagrafiche.conti_bancari.nessun_conto') }}
+          {{ motivoBlocco(READONLY_MODELS.CONTO_BANCARIO) ?? t('anagrafiche.conti_bancari.nessun_conto') }}
         </div>
         <Button
           :label="t('anagrafiche.conti_bancari.gestisci_conti')"
@@ -981,6 +1001,7 @@ async function handleSave() {
           text
           size="small"
           class="app-action-btn app-escape mt-025"
+          :disabled="bloccato(READONLY_MODELS.CONTO_BANCARIO)"
           @click="contiBancariDrawerVisible = true"
         />
       </div>

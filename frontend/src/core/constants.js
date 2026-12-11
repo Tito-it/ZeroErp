@@ -1143,12 +1143,18 @@ export const READONLY_DOMAINS = {
 export const READONLY_MODELS = {
   ARTICOLO: 'articolo',
   CLIENTE: 'cliente',
+  // Figlio di soggetto, cliente, fornitore, vettore e psp (come `indirizzo` e
+  // `conto_bancario`): ha il suo livello, e senza override vale l'area.
+  CONTATTO: 'contatto',
   CONTO_BANCARIO: 'conto_bancario',
   CONTRATTO: 'contratto',
   DDT: 'ddt',
   FATTURA: 'fattura',
   RESO: 'reso',
   FORNITORE: 'fornitore',
+  // I recapiti del soggetto e gli indirizzi dei suoi ruoli: un oggetto solo.
+  // Lo stradario (via, civico) resta dell'area.
+  INDIRIZZO: 'indirizzo',
   LISTINO: 'listino',
   OFFERTA_COMMERCIALE: 'offerta_commerciale',
   ORDINE: 'ordine',
