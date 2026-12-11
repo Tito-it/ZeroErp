@@ -62,8 +62,11 @@ class ConfigCrudRepository:
 
     # Scopo: Le tabelle del pannello, dalla lista a DB (`pannello`).
     @staticmethod
-    def list_available_tables() -> list[dict[str, str]]:
+    def list_available_tables() -> list[dict[str, Any]]:
         return [
-            {"schema": v["schema"], "table": v["table"], "rel": v["rel"]}
+            {
+                "schema": v["schema"], "table": v["table"], "rel": v["rel"],
+                "ammette_righe_nuove": v["ammette_righe_nuove"],
+            }
             for v in TabelleGestibiliRepository().voci_pannello()
         ]

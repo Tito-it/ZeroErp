@@ -235,10 +235,12 @@ _LOOKUP_SPECIALIZZATE: dict[str, dict] = {
     # LookupSelect), invece di far scegliere un magazzino che il DB rifiuterebbe
     # al salvataggio con E_DDT_/E_RESO_MAGAZZINO_INCOERENTE (piano-be-fe-
     # magazzino-lotto-3, A2, decisione di Tid del 2026-10-12).
+    # has_obsoleto: un magazzino si ritira (`obsoleto_dal`). Le tendine «per il
+    # nuovo» chiedono `includi_obsoleti=false`; i filtri delle liste no.
     "magazzino.magazzini": {
         "extra_col": "emittente_fiscale_id",
         "has_codice_interno": False,
-        "has_obsoleto": False,
+        "has_obsoleto": True,
     },
     # causale_magazzino: il codice_interno della causale di magazzino che la
     # causale di trasporto muove (D-L3-g), NULL se non muove merce. Il FE ne

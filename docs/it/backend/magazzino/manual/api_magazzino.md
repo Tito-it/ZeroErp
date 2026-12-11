@@ -114,8 +114,8 @@ oggi, DEFAULT del DB; `null` è un 400; un inventario di oggi si registra da
 domani, rotta 7), `descrizione` (solo inventario, al più
 255 caratteri). ⛔ La provenienza (`sorgente_*`) il DB la ammette alla nascita,
 ma non è un dato dell'operatore: dall'API è un 400; la passa al repository chi
-fa nascere un documento da un altro. Un magazzino inesistente, spento
-o fuori perimetro è 400 col campo `magazzino_id`: è la traduzione di un dato di
+fa nascere un documento da un altro. Un magazzino inesistente, spento,
+ritirato (dal 2026-12-11) o fuori perimetro è 400 col campo `magazzino_id`: è la traduzione di un dato di
 form, prima che il DB risponda con una FK senza contesto. ⚠️ **Il magazzino si
 sceglie qui e basta**: decide il perimetro e se le righe chiedono l'ubicazione,
 e a DB è lucchettato (`E_MAG_DOCUMENTO_MAGAZZINO_IMMUTABILE`, R-4). Risposta: il
@@ -290,7 +290,7 @@ filtro per padre non è nel suo contratto.
 
 | # | Rotta | Che cosa |
 | --- | --- | --- |
-| 13 | `GET /api/v1/magazzino/magazzini/{id}/ubicazioni/lookup/` | le ubicazioni **attive** del magazzino |
+| 13 | `GET /api/v1/magazzino/magazzini/{id}/ubicazioni/lookup/` | le ubicazioni **in uso** del magazzino: attive e non ritirate (dal 2026-12-11) |
 | 14 | `GET /api/v1/magazzino/lotti/lookup/?articolo_id=&magazzino_id=&search=` | i lotti **attivi** dell'articolo, dell'emittente del magazzino (`articolo_id` e `magazzino_id` obbligatori; dal 2026-11-22 il lotto è dell'azienda, come il seriale) |
 | 15 | `GET /api/v1/magazzino/assets/lookup/?articolo_id=&magazzino_id=` | i seriali **attivi** dell'articolo, dell'emittente del magazzino (entrambi obbligatori) |
 

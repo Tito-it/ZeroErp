@@ -1,6 +1,6 @@
 # API — Le anagrafiche di magazzino: magazzini, ubicazioni, lotti
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 11 dicembre 2026
 
 ## Scopo
 
@@ -16,8 +16,9 @@ consultazione dello stesso dominio sono in [api_magazzino.md](api_magazzino.md).
 
 Lista **offset-based** (`limit`/`offset`, `{count, results}`, la lingua di
 `<ListaConfigurabile>`), export CSV/XLSX sorella della lista, creazione,
-dettaglio e `PATCH` **per delta**. Nessuna azione di dominio: disattivare e' un
-`PATCH {"attivo": false}` e il DB decide (`block_deact`).
+dettaglio e `PATCH` **per delta**. Nessuna azione di dominio: ritirare e' un
+`PATCH {"obsoleto_dal": "<data>"}`, disattivare un `PATCH {"attivo": false}`, e
+il DB decide.
 
 ## Contesto
 
@@ -60,15 +61,37 @@ due aziende possono avere ciascuna il proprio lotto con lo stesso codice dello
 stesso articolo; prima era dell'articolo, comune a tutte.
 
 Le regole del modello vivono nel database e qui **non si riscrivono**: il
-codice del magazzino e' lockato (`E_CODICE_NON_MODIFICABILE`), `usa_ubicazioni`
-si cambia solo a registro vuoto (`E_MAG_MAGAZZINO_CON_GIACENZA`), la
-disattivazione con figli attivi e' rifiutata (`E_ATTIVO_BLOCK_CHILDREN_EXIST`),
-il padre dell'ubicazione e' dello stesso magazzino e senza cicli
+codice del magazzino non si cambia (non e' fra le chiavi della modifica), `usa_ubicazioni`
+si cambia solo a registro vuoto (`E_MAG_MAGAZZINO_CON_GIACENZA`) e senza
+trasferimenti in arrivo (`E_MAG_MAGAZZINO_CON_ARRIVO_IN_VIAGGIO`), un posto gia'
+usato non si spegne, si ritira (`E_ATTIVO_BLOCK_SI_RITIRA`, sotto), il padre
+dell'ubicazione e' dello stesso magazzino e senza cicli
 (`E_MAG_UBICAZIONE_PADRE_DI_ALTRO_MAGAZZINO`, `E_MAG_UBICAZIONE_PADRE_CICLICO`),
 il magazzino dell'ubicazione e' immutabile (`E_MAG_UBICAZIONE_MAGAZZINO_IMMUTABILE`),
 la scadenza del lotto non precede l'arrivo (`chk_mag_lotti_scadenza_dopo_arrivo`),
 l'articolo del lotto e' attivo (`E_ATTIVO_PADRE_NON_ATTIVO`, 409 col campo). Il service esegue e traduce
 (`translate_db_errors`: i vincoli con nome col **campo**, i codici del DB intatti).
+
+### Il ritiro di magazzini e ubicazioni
+
+Dal 2026-12-11 la riga porta `obsoleto_dal` (la data, o `null`) e `ritirato`
+(booleano: lo calcola il DB con `script.fn_e_obsoleto`, alla data operativa; il
+FE non confronta date). Le regole, nella guida
+[L'uso di `obsoleto_dal`](../../../guide/uso-di-obsoleto.md), sono del DB:
+
+| Caso | Risposta |
+|---|---|
+| data nel futuro | 400 `E_MAG_RITIRO_DATA_FUTURA` |
+| data prima dell'ultimo movimento | 400 `E_MAG_RITIRO_PRIMA_DI_UN_MOVIMENTO` |
+| merce, blocchi, documenti aperti, ubicazioni in uso | 409 `E_MAG_RITIRO_CON_GIACENZA`, `_CON_BLOCCHI`, `_CON_DOCUMENTI_APERTI`, `_CON_UBICAZIONI_IN_USO` |
+| magazzino predefinito (ritiro o spegnimento) | 409 `E_MAG_PREDEFINITO_NON_IN_USO` |
+| si toglie la data a un'ubicazione dentro una ritirata | 409 `E_MAG_UBICAZIONE_PADRE_RITIRATO` |
+| si spegne un posto gia' usato | 409 `E_ATTIVO_BLOCK_SI_RITIRA`, campo `obsoleto_dal` |
+
+`null` rimette in uso. Un ritirato resta nella lista e nei filtri (il filtro
+`attivo` non lo toglie: `attivo` resta vero), ed esce dalle scelte **per il
+nuovo**: il lookup `magazzino.magazzini` con `includi_obsoleti=false`, il lookup
+delle ubicazioni di riga, la testata di un documento interno nuovo.
 
 Codice: `apps/magazzino/api/views_anagrafiche.py`,
 `services/anagrafiche_magazzino_service.py`,
@@ -90,7 +113,8 @@ Riga: `id`, `uid`, `codice`, `descrizione`, `emittente_fiscale_id`,
 `emittente_codice`, `emittente_ragione_sociale`, `emittente_soggetto_id` (il
 soggetto dell'azienda: il FE sceglie l'indirizzo fra i suoi), `indirizzo_dettaglio_id`,
 `indirizzo_normalizzato`, `usa_ubicazioni`, `predefinito`, `attivo`,
-`ubicazioni_count` (le attive), `meta`, audit. ⚠️ I display field arrivano con
+`obsoleto_dal`, `ritirato`, `ubicazioni_count` (quelle in uso: attive e non
+ritirate), `meta`, audit. ⚠️ I display field arrivano con
 **LEFT JOIN**: se la RLS nasconde la decodifica la colonna e' `null`, la riga
 resta.
 
@@ -116,10 +140,11 @@ Il dettaglio (stessa riga della lista). 404 `E_MAG_MAGAZZINO_NON_TROVATO`
 
 #### 5. `PATCH /api/v1/magazzino/magazzini/{id}/`
 
-Per **delta**: solo le chiavi presenti viaggiano (`codice`, `descrizione`,
-`indirizzo_dettaglio_id`, `usa_ubicazioni`, `predefinito`, `attivo`, `meta`).
-Cosi' il lock su `codice` scatta solo se il codice cambia davvero e il guard su
-`usa_ubicazioni` solo se lo si tocca. Risposta: il dettaglio aggiornato.
+Per **delta**: solo le chiavi presenti viaggiano (`descrizione`,
+`indirizzo_dettaglio_id`, `usa_ubicazioni`, `predefinito`, `attivo`,
+`obsoleto_dal`, `meta`), e i guard del DB scattano solo su cio' che si tocca.
+⛔ `codice` non e' fra le chiavi: **400**, anche riscritto uguale (fino al
+2026-12-10 era ammesso e lo fermava `E_CODICE_NON_MODIFICABILE`). Risposta: il dettaglio aggiornato.
 
 ### Ubicazioni (figlie del magazzino)
 
@@ -135,7 +160,7 @@ Lista `magazzino.ubicazioni` (catalogo 81). Filtri: `search`, `attivo`,
 `UBICAZIONI_SORT_COLUMNS`; senza: `codice`. Riga: `id`, `magazzino_id`,
 `codice`, `descrizione`, `tipo_id`, `tipo_codice`, `tipo_descrizione`,
 `parent_id`, `parent_codice`, `area`, `corsia`, `scaffale`, `piano`,
-`posizione`, `attivo`, `meta`, audit.
+`posizione`, `attivo`, `obsoleto_dal`, `ritirato`, `meta`, audit.
 
 #### 7. `GET /api/v1/magazzino/magazzini/{id}/ubicazioni/export/?formato=`
 
@@ -155,11 +180,10 @@ Il dettaglio (`ubicazione_id` è l'id intero dell'ubicazione); 404 sulla coppia.
 #### 10. `PATCH /api/v1/magazzino/magazzini/{id}/ubicazioni/{ubicazione_id}/`
 
 Per delta (`codice`, `descrizione`, `tipo_id`, `parent_id` — `null` la rende
-radice —, la posizione, `attivo`, `meta`). ⛔ `magazzino_id` non e' fra le
+radice —, la posizione, `attivo`, `obsoleto_dal`, `meta`). ⛔ `magazzino_id` non e' fra le
 chiavi: un'ubicazione nasce nel suo magazzino (lock a DB).
 
-Il lookup `GET .../ubicazioni/lookup/` (le attive, per il form di riga) resta
-com'era: sta con gli altri due lookup di riga in [api_magazzino.md](api_magazzino.md).
+Il lookup `GET .../ubicazioni/lookup/` (quelle in uso, per il form di riga) sta con gli altri due lookup di riga in [api_magazzino.md](api_magazzino.md).
 
 ### Lotti (dell'articolo e dell'azienda)
 
@@ -204,11 +228,11 @@ Per delta (`codice`, `data_arrivo`, `data_scadenza` — `null` la toglie —,
 | codice | quando |
 |---|---|
 | `E_MAGAZZINO_VALIDATION` (fino al 2026-09-23 il generico `E_VALIDATION_INPUT`, R-6) | payload o query rifiutati dal BE (campo nel contesto); FK/CHECK del DB tradotti col campo |
-| `E_ANAG_DUPLICATO` | `uq_magazzini_codice`, `uq_mag_ubicazioni_mag_codice`, `uq_mag_lotti_emittente_articolo_codice` (il codice del lotto e' unico nell'azienda; fino al 2026-11-22 `uq_mag_lotti_articolo_codice`) — campo `codice` |
+| `E_ANAG_DUPLICATO` | `uq_magazzini_codice` (il codice e' unico nell'azienda: due aziende possono avere lo stesso), `uq_mag_ubicazioni_mag_codice`, `uq_mag_lotti_emittente_articolo_codice` (il codice del lotto e' unico nell'azienda; fino al 2026-11-22 `uq_mag_lotti_articolo_codice`) — campo `codice` |
 | `E_MAG_MAGAZZINO_NON_TROVATO` · `E_MAG_UBICAZIONE_NON_TROVATA` · `E_MAG_LOTTO_NON_TROVATO` | i tre 404 (R-2 del brief DB): dalla lettura del service o dal verbo di modifica, con la stessa risposta |
 | `E_PERMESSO_NEGATO` | 403 dal verbo, se il livello sull'oggetto e' sotto `TUTTO` (l'endpoint lo nega prima con lo stesso criterio) |
 | `E_CAMPO_NON_AMMESSO` | la chiave che il verbo non ammette, col nome; il BE la rifiuta prima (`E_MAGAZZINO_VALIDATION`), quindi arriva solo da un chiamante che salta il service |
-| i codici del DB | `E_CODICE_NON_MODIFICABILE`, `E_MAG_MAGAZZINO_CON_GIACENZA`, `E_ATTIVO_BLOCK_CHILDREN_EXIST`, `E_MAG_UBICAZIONE_PADRE_*`, `E_MAG_UBICAZIONE_MAGAZZINO_IMMUTABILE`, `E_EMITTENTE_NON_RISOLTO`, `E_ATTIVO_PADRE_NON_ATTIVO`: passano **com'e'**, con la frase e il campo del catalogo |
+| i codici del DB | `E_MAG_RITIRO_*`, `E_MAG_PREDEFINITO_NON_IN_USO`, `E_MAG_MAGAZZINO_CON_GIACENZA`, `E_MAG_MAGAZZINO_CON_ARRIVO_IN_VIAGGIO`, `E_ATTIVO_BLOCK_SI_RITIRA`, `E_MAG_UBICAZIONE_PADRE_*`, `E_MAG_UBICAZIONE_MAGAZZINO_IMMUTABILE`, `E_EMITTENTE_NON_RISOLTO`, `E_ATTIVO_PADRE_NON_ATTIVO`: passano **com'e'**, con la frase e il campo del catalogo |
 
 ## Presidi
 
@@ -217,5 +241,5 @@ mock del repository), `tests/api/test_anagrafiche_magazzino_api.py` (rotte,
 parametri, coppie lista/export), `tests/db/test_anagrafiche_magazzino_db.py`
 (DB provvisto: lista e dettaglio sul database vero, 404 no-leak, `articolo_id`
 obbligatorio, le chiavi lette dal backend uguali a quelle ammesse dal DB, il
-rifiuto del verbo senza livello, il lotto dell'azienda). Trasversali: `test_liste_configurabili_seed` (whitelist ↔ seed),
+rifiuto del verbo senza livello, il lotto dell'azienda, il ritiro). Trasversali: `test_liste_configurabili_seed` (whitelist ↔ seed),
 `test_perimetro_emittente_copertura`, `test_export_lista_codice_pari`.

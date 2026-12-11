@@ -151,6 +151,12 @@ _CHECK_CONSTRAINTS: dict[str, tuple] = {
         "Il testo della nota non puo' essere vuoto.",
         "testo",
     ),
+    # L'ancora `KIT` (dal 2026-12-10) e la chiave del kit vanno insieme. Dall'API
+    # non ci si arriva: la scrive solo la generazione della fattura.
+    "chk_note_kit_key": (
+        "E_NOTA_CHECK_VIOLATION",
+        "Coerenza fra l'ancora della nota e la chiave del kit non rispettata.",
+    ),
 }
 
 

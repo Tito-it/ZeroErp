@@ -152,6 +152,16 @@ function rowActions(n) {
   ]
 }
 
+// A che cosa e' ancorata la nota. `KIT` e' la testa di un kit in fattura: non e'
+// una riga, e la sua nota la scrive solo la generazione (D-KT-2 di brief-db-
+// righe-documento-posizione-descrizione-note §15).
+const AMBITI = {
+  RIGA: { etichetta: 'note.tag_riga', severity: 'info' },
+  KIT: { etichetta: 'note.tag_kit', severity: 'info' },
+}
+const AMBITO_DOCUMENTO = { etichetta: 'note.tag_documento', severity: 'secondary' }
+const ambito = (n) => AMBITI[n.anchor_tipo] ?? AMBITO_DOCUMENTO
+
 // Decorazione lista: etichetta riga dal mapping righeOptions, fallback id.
 function rigaLabel(n) {
   if (n.target_riga_id == null) return null
@@ -194,8 +204,8 @@ function rigaLabel(n) {
     >
       <template #cell-anchor_tipo="{ data }">
         <Tag
-          :value="data.anchor_tipo === 'RIGA' ? t('note.tag_riga') : t('note.tag_documento')"
-          :severity="data.anchor_tipo === 'RIGA' ? 'info' : 'secondary'"
+          :value="t(ambito(data).etichetta)"
+          :severity="ambito(data).severity"
         />
       </template>
       <template #cell-riga="{ data }">

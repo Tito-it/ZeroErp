@@ -213,7 +213,8 @@ def _riga_o_404(
 
 
 # Scopo: Il magazzino scelto in un form, o il 400 col campo: se non esiste,
-#        non e' attivo o non e' nel perimetro, l'operatore ha scelto male.
+#        non e' in uso (spento o ritirato) o non e' nel perimetro,
+#        l'operatore ha scelto male.
 # ⚠️ Non e' una regola del DB riscritta: e' la TRADUZIONE di un dato di form
 #    prima che il DB risponda con la FK (400 senza contesto) o col require
 #    del padre attivo (`E_ATTIVO_PADRE_NON_ATTIVO`, 409, con nella frase i
@@ -223,7 +224,7 @@ def _magazzino_o_400(repository: MagazzinoRepository, magazzino_id: int) -> dict
     ErrorManager.require(
         magazzino is not None,
         code=E_VALIDAZIONE,
-        message="Magazzino inesistente, non attivo o fuori dal tuo perimetro.",
+        message="Magazzino inesistente, non attivo, ritirato o fuori dal tuo perimetro.",
         context={"field": "magazzino_id", "magazzino_id": magazzino_id},
         function_name=_FN,
     )

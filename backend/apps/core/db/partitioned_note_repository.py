@@ -88,7 +88,10 @@ _NOTE_UPDATE_COLUMNS: frozenset[str] = frozenset({
 })
 
 # Whitelist valori CHECK delle note (vendite).
-# Allineate a chk_note_anchor_tipo / chk_note_posizione.
+# Allineate a chk_note_anchor_tipo / chk_note_posizione. ⚠️ Qui c'e' cio' che
+# l'API SCRIVE: il CHECK ammette anche `KIT` (la testa di un kit in fattura),
+# che scrive solo il database (emissione e generazione, D-KT-2 di
+# brief-db-righe-documento-posizione-descrizione-note §15).
 # ⛔ Il `target_tipo` NON ha una whitelist qui: e' un codice di
 #    `config.tipi_entita` (FK del padre) e il confine di una partizione. Fino al
 #    2026-10-25 c'era `TARGET_TIPI_AMMESSI`, copia del CHECK `chk_note_target_tipo`
@@ -116,6 +119,7 @@ _SELECT_COLUMNS = """
     v.nota_target_tipo    AS target_tipo,
     v.nota_target_id      AS target_id,
     v.nota_target_riga_id AS target_riga_id,
+    v.nota_target_kit_key AS target_kit_key,
     v.nota_anchor_tipo    AS anchor_tipo,
     v.nota_posizione      AS posizione,
     v.nota_seq            AS seq,
@@ -385,23 +389,29 @@ class PartitionedNoteRepository:
     #        l'ordine del preset della lista delle note.
     # ⭐ Una query per pagina, non una per riga: le righe arrivano dalla
     #    pagina gia' letta, dopo il suo cancello di testata.
-    # ⚠️ Solo l'aggancio `RIGA`: le note di documento non stanno su una riga.
-    #    Nessuna nota letta se l'elenco e' vuoto (nessuna chiamata al DB).
+    # ⭐ `kit_keys`: le teste dei kit della pagina (la fattura), che non hanno
+    #    una riga in tabella; le loro note hanno l'ancora `KIT` e la chiave in
+    #    `target_kit_key` (D-KT-2, §15 del brief). Nella stessa lettura.
+    # ⚠️ Le note di documento non stanno su una riga, e qui non escono.
+    #    Nessuna nota letta se i due elenchi sono vuoti (nessuna chiamata al DB).
     # ⚠️ `builtins.list`: nel corpo della classe `list` e' il metodo qui sopra.
     def list_note_di_righe(
         self, target_id: int | str, righe_ids: Sequence[int],
+        *, kit_keys: Sequence[str] = (),
     ) -> builtins.list[dict[str, Any]]:
-        if not righe_ids:
+        if not righe_ids and not kit_keys:
             return []
         sql = (
             f"SELECT {_SELECT_COLUMNS} "  # noqa: S608 — vista dal costruttore (schema verificato da _validate_sql_identifier), valori come parametri
             f"FROM {self._vista} v "
             "WHERE v.nota_target_tipo = %s AND v.nota_target_id = %s "
-            "AND v.nota_anchor_tipo = 'RIGA' AND v.nota_target_riga_id = ANY(%s) "
-            "ORDER BY v.nota_target_riga_id, v.nota_posizione, v.nota_seq, v.nota_id"
+            "AND ((v.nota_anchor_tipo = 'RIGA' AND v.nota_target_riga_id = ANY(%s::bigint[])) "
+            "OR (v.nota_anchor_tipo = 'KIT' AND v.nota_target_kit_key = ANY(%s::text[]))) "
+            "ORDER BY v.nota_target_riga_id, v.nota_target_kit_key, "
+            "v.nota_posizione, v.nota_seq, v.nota_id"
         )
         with connection.cursor() as cursor:
-            cursor.execute(sql, [self._target_tipo, target_id, list(righe_ids)])
+            cursor.execute(sql, [self._target_tipo, target_id, list(righe_ids), list(kit_keys)])
             return rows_to_list(cursor)
 
     # Scopo: Restituisce singola nota filtrata per pk composita (target_tipo, id)

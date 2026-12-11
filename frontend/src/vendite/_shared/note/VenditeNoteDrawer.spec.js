@@ -20,6 +20,7 @@
 //   6) ⭐ aperto senza emittente: in DEV lo dice in console; con l'emittente no
 //   7) «Note della riga» (§7 riga 3): la riga arriva al BB, il titolo la
 //      nomina; la posizione si sceglie sempre; il reso ha il suo percorso
+//   8) la fattura non offre la riga (D-RD-19), ma ne tiene l'etichetta
 // ------------------------------------------------------------
 
 import { describe, it, expect, vi, afterEach } from 'vitest'
@@ -123,5 +124,13 @@ describe('VenditeNoteDrawer', () => {
     await w.setProps({ riga: null })
     expect(nd.props('rigaId')).toBe(null)
     expect(nd.props('title')).toBe('Note reso')
+  })
+
+  it('8) la fattura non offre la riga (D-RD-19), ma ne tiene l\'etichetta', () => {
+    const righe = [{ id: 1, articolo_codice: 'A1', descrizione: 'Primo' }]
+    const bb = (dominio) => montaDrawer({ dominio, id: 5, emittenteFiscaleId: 3, righe }).findComponent(NoteDrawerFinto)
+    expect(bb('ordini').props('supportsRiga')).toBe(true)
+    expect(bb('fatture').props('supportsRiga')).toBe(false)
+    expect(bb('fatture').props('righeOptions')).toEqual([{ value: 1, label: 'A1 — Primo' }])
   })
 })

@@ -1,6 +1,6 @@
 # Guida — Fatturazione (processo end-to-end)
 
-> **Ultimo aggiornamento**: 10 dicembre 2026
+> **Ultimo aggiornamento**: 11 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend e database
 >
@@ -831,7 +831,8 @@ del lotto per la chiave che costruisce `_build_group_key`:
 a cui si aggiungono la **descrizione** e le **note di riga** dell'attività: due attività con
 descrizioni o note diverse non si fondono, perché la riga dice una descrizione sola e porta le note
 che il database copia dalle sue attività
-([Le righe del documento](/guide/righe-del-documento), §6). E produce **una riga per gruppo**, con
+([Le righe del documento](/guide/righe-del-documento), §6). Sul pezzo di un kit conta anche il
+**nome del kit** che l'attività porta: due nomi diversi non si fondono. E produce **una riga per gruppo**, con
 `qta` = somma **esatta** delle quantità. La riga prende la descrizione dell'attività, cioè quella
 della riga di documento, non quella dell'articolo.
 
@@ -936,9 +937,9 @@ Postazione ufficio ............ 100 €   ← il valore della lampada
   componente è contato una volta sola, o nel prezzo del kit o sulla sua riga.
 * **Il nome e le note del kit** sono quelli della riga del kit sul documento. La riga del
   kit in fattura è composta dalla rappresentazione, non è una riga di `fatture_righe`:
-  il nome arriva coi pezzi (`attivita_fatturabili.kit_descrizione`, da congelare in
-  `kit_descrizione_padre`; ⚠️ al 2026-12-10 la generazione scrive ancora la descrizione
-  dell'articolo; se i pezzi ne portano due diversi la riga del kit resta una, col nome del
+  il nome arriva coi pezzi (`attivita_fatturabili.kit_descrizione`, che la generazione
+  congela in `kit_descrizione_padre`; un pezzo senza nome del kit ferma la generazione, e
+  non ripiega sull'articolo; se i pezzi ne portano due diversi la riga del kit resta una, col nome del
   primo), e le note si agganciano alla `kit_key` dei pezzi (`anchor_tipo = KIT`,
   `target_kit_key`). Il database le scrive una volta sola quando il primo pezzo si lega
   alla sua riga; se il kit si espone su due periodi o due aliquote, escono su ogni riga

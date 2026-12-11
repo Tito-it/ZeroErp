@@ -16,7 +16,8 @@
 //    ubicazioni delle righe, `qta_sistema` del piano) e il PATCH della testata
 //    non lo accetta — a DB lo difende R-4. Il picker e' il lookup generico
 //    (`magazzino.magazzini`): la RLS filtra i magazzini per emittente, come
-//    per ogni lettura del dominio. ⚠️ Il flag `usa_ubicazioni` NON viaggia
+//    per ogni lettura del dominio. I ritirati non si propongono
+//    (`includi-obsoleti=false`). ⚠️ Il flag `usa_ubicazioni` NON viaggia
 //    qui: lo legge il drawer dal dettaglio del documento
 //    (`magazzino_usa_ubicazioni`), che e' l'unica sede da cui il form di riga
 //    lo prende — una colonna in piu' sul lookup sarebbe emessa e mai letta.
@@ -121,6 +122,7 @@ const fotografia = useFotografiaDialog(() => ({ ...form.value }), { visibile: ()
         <LookupSelect
           v-model="form.magazzino_id"
           rel="magazzino.magazzini"
+          :includi-obsoleti="false"
           :placeholder="t('magazzino.documenti_interni.campo_magazzino_placeholder')"
           :invalid="campiErrati.includes('magazzino_id')"
           show-code

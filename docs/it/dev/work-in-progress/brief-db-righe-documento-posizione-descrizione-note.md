@@ -1,12 +1,12 @@
 # Brief DB — Le righe del documento: posizione, descrizione e note che viaggiano fino alla fattura
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-10
+## ⏭️ Chi riparte — aggiornato al 2026-12-11
 
-**Riparte: il team BE/FE con le righe 1-5 del §15.6, e la riga 1 è urgente.** Il giro della testa del kit e del ritiro
-di `fn_documento_riga_sposta` (`20261210-20 … -31`, `-33`) è applicato il 2026-12-10, coi pgTAP verdi, la doc rigenerata e
-il commit. ⛔ L'apply è venuto prima della riga 1: il database scrive già le note di kit sulla fattura, e finché il BE
-non conosce l'ancora `KIT` la stampa di una fattura che ne ha una si ferma. Le colonne nuove ora ci sono, quindi le
-righe 1-3 si possono leggere senza tolleranze e la riga 4 è sbloccata. Alla fine la suite intera e l'archiviazione.
+**Riparte: Tid col riavvio del BE, la prova a video e il commit delle righe 1-5 del §15.6**, fatte il 2026-12-11
+(§15.10). ⛔ Finché il BE che gira non è riavviato col codice nuovo, la stampa di una fattura con una nota di kit si
+ferma. Poi la suite intera e l'archiviazione.
+⚠️ Fino al 2026-12-11 qui c'era «il team BE/FE con le righe 1-5 del §15.6, e la riga 1 è urgente» (l'apply del
+2026-12-10 era venuto prima della riga 1).
 ⚠️ Fino all'apply del 2026-12-10 qui c'era «il team BE/FE con le righe 1-3, poi Tid con l'apply».
 ⚠️ Fino al 2026-12-10 notte, prima della verifica, qui c'era «Riparte: Tid con `/verifica-db`».
 ⚠️ Fino al 2026-12-10 notte qui c'era «Tid col via e col range dei changeSet»: dati lo stesso giorno
@@ -66,14 +66,15 @@ ripartire (§12) e il lotto D (§13).
 | 4-nonies | Tid | ✅ 2026-12-09 D-KT-1 (a) e D-KT-2 (a), come proposto | §15.3 | — |
 | 4-decies | sessione DB | ✅ 2026-12-10 La ricognizione del giro della testa del kit, coi nomi del contratto | §15.6 | 4-nonies |
 | 4-undecies | Tid | ✅ 2026-12-10 Il via e il range, per il kit e per il ritiro (4-septies) | §15.6 | 4-decies |
-| 4-duodecies | team BE/FE | ⛔ Urgente: stampa e videata della fattura imparano l'ancora `KIT` (doveva precedere l'apply) | §15.6, «Passo BE/FE» | 4-decies |
+| 4-duodecies | team BE/FE | ✅ 2026-12-11 Stampa e videata della fattura imparano l'ancora `KIT`; da committare | §15.10 | 4-decies |
 | 4-terdecies | sessione DB | ✅ 2026-12-10 Il giro della testa del kit: changeSet, pgTAP, guide; `/verifica-db` fatta | §15.7, §15.8 | 4-undecies |
 | 4-terdecies-bis | Tid | ✅ 2026-12-10 Apply di `20261210-20 … -31` e `-33`, pgTAP verdi, doc auto-generata, commit | §15.7, §15.9 | — |
 | 4-terdecies-ter | Tid, poi sessione DB | ✅ 2026-12-10 D-KT-3 (a): una testa sola quando i pezzi dicono due nomi del kit (`20261210-33`) | §15.8 | — |
-| 4-quaterdecies | team BE/FE | La generazione legge `kit_descrizione` | §15.6, «Passo BE/FE» | 4-terdecies-bis |
-| 5-bis | sessione DB | Archiviazione del brief | §0 fase 5 | 4-bis, 4-quater, 4-septies, 4-octies, 4-quaterdecies |
+| 4-quaterdecies | team BE/FE | ✅ 2026-12-11 La generazione legge `kit_descrizione`; i codici d'errore; da committare | §15.10 | 4-terdecies-bis |
+| 4-quindecies | Tid | Riavvio del BE, prova a video e commit | §15.10 | 4-duodecies, 4-quaterdecies |
+| 5-bis | sessione DB | Suite intera e archiviazione del brief | §0 fase 5 | 4-quindecies |
 
-Decisioni aperte di Tid: **nessuna**. Lavoro DB da committare: nessuno (`20261210-20 … -31` e `-33` applicati, verdi e committati il 2026-12-10; D-SP-2 (a) decisa e fatta il 2026-12-10, §14.7). Lavoro BE/FE da committare: nessuno. La proposta di BB della riga 3 è accolta ed estratta
+Decisioni aperte di Tid: **nessuna**. Lavoro DB da committare: nessuno (`20261210-20 … -31` e `-33` applicati, verdi e committati il 2026-12-10; D-SP-2 (a) decisa e fatta il 2026-12-10, §14.7). Lavoro BE/FE da committare: le righe 1-5 del §15.6 (§15.10). La proposta di BB della riga 3 è accolta ed estratta
 (`useNoteDocumento`, 2026-12-09).
 D-KT-1 (a) e D-KT-2 (a) decise il 2026-12-09 (§15.3). Le righe 4 e 7 del §7 sono
 committate il 2026-12-10, dopo la prova a video di Tid. Fino al 2026-12-09 notte: nessuno (le righe 5, 5-bis e 3 del §7
@@ -133,7 +134,8 @@ piano a spunta di quei giorni è nell'archivio.
 - [x] 2026-12-10 Il giro della testa del kit: `/verifica-db` (§15.8)
 - [x] 2026-12-10 D-KT-3 (a): `20261210-33` scritto e provato in ROLLBACK (§15.8)
 - [x] 2026-12-10 Il giro della testa del kit: apply, pgTAP verdi, doc rigenerata, commit (Tid; §15.9)
-- [ ] Il giro della testa del kit: righe 1-5 del BE/FE (§15.6); la riga 1 è urgente
+- [x] 2026-12-11 Il giro della testa del kit: righe 1-5 del BE/FE (§15.10)
+- [ ] Il giro della testa del kit, BE/FE: riavvio, prova a video e commit (Tid)
 - [x] 2026-12-09 Riga 3 (§7); committata
 - [x] 2026-12-10 Righe 4 e 7: la descrizione modificabile a 200 caratteri, le guide (§7); provate a video da Tid e committate
 - [x] 2026-12-09 Riga 6: le note nei dati della stampa, i sei builder nella forma nuova (§7); committata, resta il riavvio
@@ -1161,9 +1163,9 @@ Range: sedici numeri chiesti, dati da Tid il 2026-12-10 (da `20261210-20` a `-35
 | 1 | I tredici changeSet, i due CSV dei codici d'errore, i pgTAP | sessione DB | [x] 2026-12-10 |
 | 2 | Le guide e le pagine `manual/` | sessione DB | [x] 2026-12-10 |
 | 3 | `/verifica-db`, in una sessione nuova (§15.8) | Tid | [x] 2026-12-10 |
-| 4 | Le righe 1-3 del passo BE/FE (§15.6) | team BE/FE | [ ] |
+| 4 | Le righe 1-3 del passo BE/FE (§15.6) | team BE/FE | [x] 2026-12-11 (§15.10) |
 | 5 | Apply, pgTAP su dbdev, doc auto-generata, commit (§15.9) | Tid | [x] 2026-12-10 |
-| 6 | Le righe 4 e 5 del passo BE/FE | team BE/FE | [ ] |
+| 6 | Le righe 4 e 5 del passo BE/FE | team BE/FE | [x] 2026-12-11 (§15.10) |
 
 | ChangeSet | Che cosa |
 | --- | --- |
@@ -1269,3 +1271,44 @@ Rilanciata da Tid lo stesso giorno, la migrazione passa: su dbdev e sullo scratc
 `obsoleto_dal` 2026-12-10. pgTAP verdi, doc rigenerata.
 
 ⚠️ `/verifica-db` non l'ha visto: la prova gira sullo scratch, dove il log è vuoto.
+
+### 15.10 Il passo BE/FE (2026-12-11)
+
+**Stato: fatto, da provare a video.** Il BE che gira va riavviato.
+
+| # (§15.6) | Che cosa |
+| --- | --- |
+| 1 | `_note_di_stampa.py`: l'ancora `KIT` in `NoteDiStampa.per_kit`; `sulle_righe` prende `chiave_kit` (`kit_key`, la dichiara il solo builder della fattura). Una testa ripetuta porta le note su ognuna; una nota di kit senza la sua testa va nel log, come una nota di riga orfana. `context_version` resta 7 |
+| 2 | `VenditeRepository.list_note_da_stampare` legge `target_kit_key`, senza tolleranza: la colonna c'è |
+| 3 | `PartitionedNoteRepository.list_note_di_righe(…, kit_keys=)`, una lettura sola per pagina; `NoteDiRigaPaginaMixin` con `_righe_note_chiave_kit` (`kit_key` sulla fattura). `target_kit_key` esce anche nelle note dell'API, per tutti i domini (NULL fuori dalla fattura) |
+| 4 | `kit_descrizione` in `list_attivita_da_fatturare`, nello snapshot del kit, nella chiave di `_aggrega` e in `batch_insert_righe_and_mark`, al posto della sottoquery su `catalogo.articoli`. Un pezzo senza nome del kit ferma la generazione (`E_GROUP_ATTIVITA_INVALID_DATA`), come senza la sua UoM: la scala dei ripieghi è del database |
+| 5 | `E_RIGA_POSIZIONE_FUORI_DOCUMENTO` tolto da `error_messages_fallback.py`; il testo di `E_FATTURA_NOTA_RIGA_SOLO_DALLA_GENERAZIONE` dice «di riga e di kit». `error_policies_generated.py` l'ha rigenerato lo stesso giorno un'altra sessione (magazzino), e la rigenerazione contiene anche i codici di questo giro: va committato una volta sola |
+
+**Trovato in più, fuori dall'elenco**: `NoteDrawer.vue` mostrava ogni nota non di riga come «Documento», quindi anche
+quella di un kit. Ora l'ambito è «Kit» (`note.tag_kit`).
+
+**Prove**: 110 test BE del blocco verdi, coi test sul database in transazione annullata; nuovo
+`test_testa_kit_in_fattura_db.py`, che va dalla lettura delle attività alla testa del kit a video e in stampa, con due
+pezzi su due periodi; 56 test dei presidi sui codici d'errore (uno saltato); 17 test FE; mypy e ruff puliti. Il modello
+standard della fattura stampa `note_prima` e `note_dopo` su ogni riga di primo livello, testa del kit compresa (letto
+sulle tre versioni pubblicate in forma 7). ⚠️ I test BE sono stati lanciati senza i controlli di sistema di Django:
+l'albero conteneva una modifica a metà di un'altra sessione (`magazzino`, `obsoleto_dal`) che fermava l'URLconf.
+
+**Guide verificate**: `righe-del-documento` §4, §6, §8, `fatturazione` (come si aggrega, come si espone un kit) e
+`documenti-e-stampe` §5 **aggiornate**, coi tre avvisi «al 2026-12-10» tolti; `gestione-listini` e `gestione-commesse`
+**coerenti**.
+
+**La verifica (`/verifica`, 2026-12-11).** Tre difetti, corretti col loro test:
+
+* `chk_note_kit_key`, il vincolo nuovo della madre, non era nella mappa di `PartitionedNoteService`: sarebbe uscito col
+  messaggio generico. Lo diceva `test_note_vincoli_mappati_db`, fuori dall'elenco dei test lanciati nel giro.
+* Il form di una nota di kit (`NotaForm.vue`) offriva le posizioni di testata, e la «Posizione» appariva vuota. Ora
+  offre quelle di riga.
+* Il drawer delle note della fattura offriva la scelta della riga, che il database rifiuta in ogni stato (D-RD-19). Ora
+  non la offre (`rigaSceglibile` in `dominiNote.js`); l'etichetta delle note di riga già scritte resta.
+
+Sei test di `test_fattura_document_context_builder` erano rossi: le righe finte non avevano `kit_key`, che il builder
+legge senza tolleranza. Aggiornate. Ora `apps.vendite` è verde per intero, test sul database compresi.
+
+Manuali rimasti indietro, aggiornati: `api_righe_documento`, `api_fattura_dettaglio` (diceva ancora che una nota resta
+scrivibile su una fattura congelata), `api_note_documento`, `template_fattura_contratto`.

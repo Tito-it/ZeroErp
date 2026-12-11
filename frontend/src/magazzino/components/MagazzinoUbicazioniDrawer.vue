@@ -13,13 +13,15 @@
 //
 // ⚠️ Se il magazzino NON usa le ubicazioni il drawer si apre lo stesso, con
 //    l'avviso: il dato lo governa il flag, non l'assenza di righe.
-// ⚠️ La disattivazione la rifiuta il DB se l'ubicazione ha figlie o movimenti
-//    (`E_ATTIVO_BLOCK_CHILDREN_EXIST`): le azioni di riga sono il BB
-//    `useAzioniAttivo`, la frase arriva dal backend.
+// ⚠️ La disattivazione la rifiuta il DB se l'ubicazione e' gia' usata
+//    (`E_ATTIVO_BLOCK_SI_RITIRA`): quella si ritira, dal suo
+//    drawer. Le azioni di riga sono il BB `useAzioniAttivo`, la frase arriva
+//    dal backend.
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
+import Tag from 'primevue/tag'
 
 import AttivoTag from '../../core/components/AttivoTag.vue'
 import DrawerTabLista from '../../core/components/DrawerTabLista.vue'
@@ -140,6 +142,7 @@ const { azioniAttivo } = useAzioniAttivo(store, { prefisso: 'magazzino.ubicazion
       </template>
       <template #cell-attivo="{ data }">
         <AttivoTag :active="data.attivo" />
+        <Tag v-if="data.ritirato" class="ml-05" :value="t('magazzino.ubicazioni.tag_ritirata')" severity="warn" />
       </template>
       <template #actions="{ data }">
         <RowActionsMenu :row="data" :actions="azioniAttivo(data)" />

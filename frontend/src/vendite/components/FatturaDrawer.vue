@@ -122,7 +122,7 @@ const tabAttiva = ref('documento')
 
 const fattura = computed(() => dettaglio.value?.fattura ?? null)
 // ⭐ Le righe COMPLETE del documento (dal dettaglio, vista `vw_fattura_righe_
-//    lista`): le legge il drawer delle note per il selettore di riga. La
+//    lista`): le legge il drawer delle note per l'etichetta della riga. La
 //    lista a video e' un'altra lettura della STESSA vista, paginata (sotto).
 // ⭐ Una nota di riga si aggancia a una riga che ESISTE in tabella: la vista
 //    porta il primo livello, con la chiave vera in `fatture_righe_id`, e i
@@ -644,7 +644,7 @@ const drawerActions = computed(() => [
                documento-posizione-descrizione-note). In sola lettura: sulla
                fattura generata le note di riga le scrive solo la generazione
                (D-RD-19), quindi niente «Note della riga». La testa di un kit
-               non ha note sue (§15 del brief). -->
+               porta le note della riga del kit (D-KT-2, §15 del brief). -->
           <template #riga-prima="{ data }">
             <NoteDiRiga :note="data.note_prima" />
           </template>

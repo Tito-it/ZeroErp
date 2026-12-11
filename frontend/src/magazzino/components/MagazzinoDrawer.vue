@@ -4,11 +4,12 @@
 -->
 <script setup>
 // Scopo: Drawer crea/modifica MAGAZZINO (piano anagrafiche-fuori-dal-pannello-
-//        config §4.2): codice (lockato in edit: lo dice il trigger a DB),
+//        config §4.2): codice (fermo in edit: il PATCH non lo accetta),
 //        descrizione, emittente in sola lettura (dalla sessione in create,
 //        dal record in edit), INDIRIZZO scelto fra gli indirizzi del soggetto
 //        emittente (Q-2 a: `IndirizziSoggettoDrawer selectable`),
-//        `usa_ubicazioni`, `predefinito`, `attivo` (solo edit). In edit la
+//        `usa_ubicazioni`, `predefinito`, `attivo` e il ritiro
+//        `obsoleto_dal` (solo edit). In edit la
 //        sezione «Ubicazioni (N)» + «Gestisci ubicazioni» (stampo
 //        `ArticoloDrawer` §UoM).
 //
@@ -16,9 +17,9 @@
 //    della sessione (`trgfn_default_emittente_fiscale('SOLLEVA')`). L'admin
 //    globale su «tutti» riceve `E_EMITTENTE_NON_RISOLTO` col campo: qui il
 //    pulsante si spegne prima (`defaultEmittenteId == null`).
-// ⚠️ Il PATCH manda SOLO il delta: il lock su `codice` scatta solo se il codice
-//    viaggia, il guard su `usa_ubicazioni` (a registro vuoto,
-//    `E_MAG_MAGAZZINO_CON_GIACENZA`) solo se lo si tocca.
+// ⚠️ Il PATCH manda SOLO il delta: il guard su `usa_ubicazioni` (a registro
+//    vuoto, `E_MAG_MAGAZZINO_CON_GIACENZA`) e quelli del ritiro
+//    (`E_MAG_RITIRO_*`) scattano solo se li si tocca.
 // ⚠️ Un indirizzo LIBERO del soggetto non e' un `indirizzi_dettaglio`: si
 //    vede nel drawer ma non si sceglie, col motivo a toast (Q-2).
 // ⚠️ Un dettaglio che non risponde (404 no-leak: magazzino di un altro
@@ -35,6 +36,7 @@ import InputText from 'primevue/inputtext'
 import ToggleSwitch from 'primevue/toggleswitch'
 
 import AppDrawer from '../../core/components/AppDrawer.vue'
+import AttivoRitiroCampi from '../../core/components/AttivoRitiroCampi.vue'
 import EmittenteFiscaleField from '../../core/components/EmittenteFiscaleField.vue'
 import IndirizziSoggettoDrawer from '../../anagrafiche/components/IndirizziSoggettoDrawer.vue'
 import { useApiHandler } from '../../core/composables/useApiHandler'
@@ -46,6 +48,8 @@ import { useNotify } from '../../core/composables/useNotify'
 import { useInjectReadonly } from '../../core/composables/useReadonlyMode'
 import { DRAWER_WIDTH, MANAGE_ICONS } from '../../core/constants'
 import { NAV_ICONS } from '../../core/navigation'
+import { deltaAttivoRitiro } from '../../core/utils/attivoRitiro'
+import { parseIsoDate } from '../../core/utils/date'
 import { useMagazziniStore } from '../stores/magazzini'
 import MagazzinoUbicazioniDrawer from './MagazzinoUbicazioniDrawer.vue'
 
@@ -79,6 +83,7 @@ function formVuoto() {
     usa_ubicazioni: false,
     predefinito: false,
     attivo: true,
+    obsoleto_dal: null,
   }
 }
 const form = ref(formVuoto())
@@ -119,6 +124,7 @@ async function loadDetail() {
     usa_ubicazioni: data.usa_ubicazioni ?? false,
     predefinito: data.predefinito ?? false,
     attivo: data.attivo ?? true,
+    obsoleto_dal: parseIsoDate(data.obsoleto_dal),
   }
   applica()
 }
@@ -172,10 +178,10 @@ function deltaEdit() {
   const o = fotografia.value ?? formVuoto()
   if (f.descrizione.trim() !== o.descrizione) payload.descrizione = f.descrizione.trim()
   if (f.indirizzo_dettaglio_id !== o.indirizzo_dettaglio_id) payload.indirizzo_dettaglio_id = f.indirizzo_dettaglio_id
-  for (const flag of ['usa_ubicazioni', 'predefinito', 'attivo']) {
+  for (const flag of ['usa_ubicazioni', 'predefinito']) {
     if (f[flag] !== o[flag]) payload[flag] = f[flag]
   }
-  return payload
+  return Object.assign(payload, deltaAttivoRitiro(f, o))
 }
 
 async function handleSave() {
@@ -297,11 +303,20 @@ function onUbicazioniChiuse() {
         <ToggleSwitch v-model="form.predefinito" :disabled="isReadonly" :invalid="campiErrati.includes('predefinito')" />
       </div>
 
-      <div v-if="isEdit" class="form-field">
-        <label>{{ t('magazzino.magazzini.field_attivo') }}</label>
-        <ToggleSwitch v-model="form.attivo" :disabled="isReadonly" :invalid="campiErrati.includes('attivo')" />
-        <small class="app-text-muted">{{ t('magazzino.magazzini.hint_attivo') }}</small>
-      </div>
+      <AttivoRitiroCampi
+        v-if="isEdit"
+        v-model:attivo="form.attivo"
+        v-model:obsoleto-dal="form.obsoleto_dal"
+        non-futuro
+        :ritirato="detail?.ritirato"
+        :disabled="isReadonly"
+        :campi-errati="campiErrati"
+        :etichetta-attivo="t('magazzino.magazzini.field_attivo')"
+        :hint-attivo="t('magazzino.magazzini.hint_attivo')"
+        :etichetta-ritiro="t('magazzino.magazzini.field_obsoleto_dal')"
+        :hint-ritiro="t('magazzino.magazzini.hint_obsoleto_dal')"
+        :etichetta-ritirato="t('magazzino.magazzini.tag_ritirato')"
+      />
     </div>
 
     <!-- Sezione: le ubicazioni (edit): il conteggio lo dice il BE, la

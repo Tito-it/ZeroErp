@@ -681,7 +681,6 @@
       "is_compensazione": "Offset",
       "is_final": "Final state",
       "is_fondo_fattura": "Invoice fund",
-      "is_installazione_asset": "Asset installation",
       "is_postabile": "Postable",
       "is_registrabile": "Recordable",
       "is_rettifica": "Adjustment",
@@ -5376,7 +5375,19 @@
         "seriale_di_altro_emittente": "The serial does not belong to the warehouse's issuer.",
         "ubicazione_obbligatoria": "The warehouse uses locations: specify the location.",
         "ubicazione_non_ammessa": "The warehouse does not use locations: the location must not be specified.",
-        "ubicazione_di_altro_magazzino": "The location does not belong to the warehouse, or is no longer active."
+        "ubicazione_di_altro_magazzino": "The location does not belong to the warehouse, or is no longer active.",
+        "magazzino_ritirato": "The warehouse is retired",
+        "ubicazione_ritirata": "The location is retired"
+      }
+    },
+    "ritiro": {
+      "blocco": {
+        "data_futura": "The retirement date cannot be in the future",
+        "prima_di_un_movimento": "There is still a movement after that date",
+        "con_giacenza": "There is still stock",
+        "con_blocchi": "There are open stock reservations",
+        "con_documenti_aperti": "There are documents that can still move stock",
+        "con_ubicazioni_in_uso": "It contains locations still in use"
       }
     },
     "registro": {
@@ -5590,6 +5601,7 @@
       "col_ubicazioni_count": "No. of locations",
       "col_predefinito": "Default",
       "col_attivo": "Active",
+      "col_obsoleto_dal": "Retired from",
       "col_data_insert": "Created on",
       "col_user_insert": "Created by",
       "col_id": "Id",
@@ -5597,7 +5609,7 @@
       "nuovo": "New warehouse",
       "search_placeholder": "Search by code or description…",
       "conferma_disattiva_title": "Deactivate warehouse",
-      "conferma_disattiva": "Deactivate warehouse {codice}? With active locations, documents or movements the database refuses.",
+      "conferma_disattiva": "Deactivate warehouse {codice}? Only for a warehouse that was never used: a used one is retired with a date, from its form.",
       "conferma_riattiva_title": "Reactivate warehouse",
       "conferma_riattiva": "Reactivate warehouse {codice}?",
       "esito_disattiva": "Warehouse deactivated.",
@@ -5619,7 +5631,10 @@
       "usa_indirizzo": "Use this address for the warehouse",
       "indirizzo_libero_non_ammesso": "A free-text address cannot be used for a warehouse: a structured address is required.",
       "hint_usa_ubicazioni": "Every movement names a location. Decide before the first movement: with stock inside it cannot change.",
-      "hint_attivo": "Inactive, the warehouse is no longer offered; the database refuses deactivation with active children."
+      "hint_attivo": "Only a warehouse that was never used can be deactivated, for example one created by mistake. A used one is retired.",
+      "field_obsoleto_dal": "Retired from",
+      "hint_obsoleto_dal": "Only an empty warehouse can be retired, with a date from its last movement to today. From then on no stock moves in or out and it is no longer offered; existing documents do not change. Empty = in use.",
+      "tag_ritirato": "Retired"
     },
     "ubicazioni": {
       "col_codice": "Code",
@@ -5633,6 +5648,7 @@
       "col_piano": "Level",
       "col_posizione": "Position",
       "col_attivo": "Active",
+      "col_obsoleto_dal": "Retired from",
       "col_data_insert": "Created on",
       "col_id": "Id",
       "titolo": "Locations ({n})",
@@ -5642,7 +5658,7 @@
       "nuova": "New location",
       "magazzino_non_le_usa": "This warehouse does not use locations: the rows below do not enter movements while the flag is off.",
       "conferma_disattiva_title": "Deactivate location",
-      "conferma_disattiva": "Deactivate location {codice}? With active children or movements the database refuses.",
+      "conferma_disattiva": "Deactivate location {codice}? Only for a location that was never used: a used one is retired with a date, from its form.",
       "conferma_riattiva_title": "Reactivate location",
       "conferma_riattiva": "Reactivate location {codice}?",
       "esito_disattiva": "Location deactivated.",
@@ -5661,7 +5677,10 @@
       "field_attivo": "Active",
       "sezione_posizione": "Physical position",
       "hint_parent": "A location of the same warehouse (area → aisle → shelf…). Empty = root.",
-      "hint_attivo": "Inactive, the location is no longer offered in movements."
+      "hint_attivo": "Only a location that was never used can be deactivated, for example one created by mistake. A used one is retired.",
+      "field_obsoleto_dal": "Retired from",
+      "hint_obsoleto_dal": "Only an empty location can be retired, with a date from its last movement to today, after the ones it contains. From then on it is no longer offered for movements. Empty = in use.",
+      "tag_ritirata": "Retired"
     },
     "lotti": {
       "col_codice": "Batch",
@@ -5740,6 +5759,7 @@
     "placeholder_lingua": "Select language (system default)",
     "tag_documento": "Document",
     "tag_riga": "Line",
+    "tag_kit": "Kit",
     "field_riga": "Line",
     "field_stile": "Style",
     "field_testo": "Text",

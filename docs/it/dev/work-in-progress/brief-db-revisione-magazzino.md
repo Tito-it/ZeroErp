@@ -2,9 +2,10 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-11
 
-**Riparte: il team BE/FE**, con la richiesta del §15.6. Prima di tutto le otto voci in `it.json` e `en.json`: senza, il
-cancello `check-i18n-keys` è **rosso**, e lo è già dalla rigenerazione della doc del 2026-12-11.
-**In parallelo Tid**, con la risposta a **Q25** (§15.5) e il via, col range, al giro 5.
+**Riparte: Tid**, con la prova a video e il commit della richiesta del §15.6 (fatta dal team BE/FE il 2026-12-11, §15.7),
+la risposta a **Q25** (§15.5) e il via, col range, al giro 5.
+**Poi la sessione DB**, con la richiesta del §15.7: la colonna del ritiro nelle liste 80 e 81, che dal FE non si può
+aggiungere.
 Il **giro 4** (le anagrafiche) è chiuso lato DB: i ventuno changeSet `20261210-34 … -54` e i CSV sono applicati su dbdev e
 sullo scratch dal 2026-12-11, la verifica è fatta, la doc è rigenerata, i test sono verdi (§15.5).
 Il team BE/FE ha chiuso la richiesta del giro 3 (§14.5); resta facoltativa l'etichetta «A sistema».
@@ -48,14 +49,16 @@ riapre due, Q3 e Q9 (§12). Il giro 0 (la documentazione) è fatto, la doc rigen
 | 4-vicies | ✅ sessione DB | Giro 4: changeSet, CSV, pgTAP, pagine, guide, la concorrenza (2026-12-10) | §15.5 | 4-novodecies |
 | 4-vicies-semel | ✅ sessione DB | `/verifica-db` sul giro 4 (2026-12-11) | §15.5 | 4-vicies |
 | 4-vicies-bis | ✅ Tid | Giro 4: apply su dbdev e scratch, doc rigenerata, test verdi (2026-12-11) | §15.5 | 4-vicies-semel |
-| 4-vicies-ter | **team BE/FE** ⏭️ | Giro 4: la richiesta, a partire dalle otto voci i18n | §15.6 | 4-vicies-bis |
+| 4-vicies-ter | ✅ team BE/FE | Giro 4: la richiesta (2026-12-11) | §15.6, §15.7 | 4-vicies-bis |
+| 4-vicies-quater | **Tid** ⏭️ | La prova a video del ritiro e del pannello, e il commit | §15.7 | 4-vicies-ter |
+| 4-vicies-quinquies | sessione DB ⏭️ | Le liste 80 e 81: la colonna `obsoleto_dal` | §15.7 | 4-vicies-quater |
 | 5 | **Tid** ⏭️, poi sessione DB | Q25; il giro 5: il via e il range da Tid | §15.5, §9 | 4-vicies-bis |
 | 6 | sessione DB | Il giro dei metadati (COMMENT) | §7, §9 | 5 |
 | 7 | sessione DB | La guida del magazzino (decisione di Tid, 2026-12-05) | §5.1 | 5, 6 |
 | 8 | team BE/FE | Le ricadute dei giri di codice | §10 | 5 |
 
 **Decisioni aperte di Tid:** Q25 (§15.5); manca il via al giro 5.
-**Da committare:** niente: il giro 4 è committato il 2026-12-11.
+**Da committare:** la metà BE/FE del giro 4 (§15.7). Il lato DB è committato il 2026-12-11.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-05. **A chi:** Tid e team DB.
 > **Origine:** richiesta di Tid, 2026-12-05: una revisione dello schema `magazzino` sullo stile di
@@ -1224,7 +1227,7 @@ causali tutte iscritte nel registro del primo impianto.
 spegne col suo motivo: un changeSet e una `reason_key` nuovi. (b) Resta così, e il messaggio dice il rimedio.
 **Raccomandazione: (a)**, in un giro suo: non ferma l'apply.
 
-### 15.6 Richiesta al team BE/FE
+### 15.6 Richiesta al team BE/FE — ✅ fatta il 2026-12-11 (§15.7)
 
 Si può cominciare: l'apply e la rigenerazione della doc sono del 2026-12-11. L'elenco viene da una ricerca in sola lettura nel codice del 2026-12-10.
 
@@ -1268,3 +1271,51 @@ trovati, ma file importati e integrazioni non si vedono da lì.
 
 **Non cambia:** nessuna firma, nessun campo tolto dalle risposte di magazzino. Lotti e seriali non hanno il ritiro (Q19):
 `lookup_lotti` e `lookup_assets` restano come sono.
+
+### 15.7 Che cosa ha fatto il team BE/FE, e che cosa chiede — 2026-12-11
+
+Tutte le righe del §15.6 sono fatte. Il giro non era solo un'aggiunta: con il giro 4 applicato, **ogni modifica** di un
+magazzino o di un'ubicazione rispondeva 500, perché il backend leggeva ancora `codice` e non `obsoleto_dal` (provato sul
+DB vero: 7 test rossi su 11 in `test_anagrafiche_magazzino_db`, ora verdi).
+
+**Scelte del giro:**
+
+* Le righe di magazzini e ubicazioni portano `obsoleto_dal` e `ritirato`, calcolato da `script.fn_e_obsoleto`: il FE non
+  confronta date. `ubicazioni_count` conta quelle in uso, cioè attive e non ritirate.
+* `get_magazzino` ha un solo chiamante, la creazione di un documento interno: esclude il ritirato, e la frase lo dice.
+* `codice` non è più fra le chiavi della modifica: il backend risponde 400 prima del verbo.
+* Il calendario del ritiro si ferma a oggi; la regola resta del DB.
+* La tendina del padre, nell'ubicazione, tiene la voce corrente: un'ubicazione ritirata sta di solito in una ritirata, e
+  il campo sarebbe apparso vuoto.
+
+**Trovati in più, non nell'elenco del §15.6:**
+
+* Il lookup specializzato `magazzino.magazzini` era dichiarato senza ritiro (`dbops_repository.py`, `has_obsoleto`):
+  `includi-obsoleti=false` non avrebbe filtrato niente, senza un errore. Corretto.
+* Due test creavano causali di magazzino dal pannello, che il giro 4 vieta: `test_pannello_verbo_db` crea ora su
+  `config.aspetti_beni` e prova il rifiuto sulle causali; `test_attivo_fk_senza_suffisso_db` usa la coppia
+  `config.iva.id_iva_split`.
+
+**Censimento:** nessun punto del backend cerca un magazzino per solo codice o un seriale per sola matricola.
+
+**Richiesta alla sessione DB, le liste a catalogo:**
+
+| Dove | Che cosa |
+| --- | --- |
+| `ui.lista_colonna`, lista 80 (`magazzino.magazzini`) e 81 (`magazzino.ubicazioni`), e i loro preset | La colonna `obsoleto_dal`, sul modello della riga 1169 degli emittenti (`date`, `date_short`, `vuoto_ordinato_come_massimo` vero). Chiavi i18n già presenti: `magazzino.magazzini.col_obsoleto_dal`, `magazzino.ubicazioni.col_obsoleto_dal` |
+| Riga 901, `ubicazioni_count` | L'etichetta estesa dice «Le ubicazioni attive del magazzino»: ora sono quelle in uso |
+
+Se la colonna nasce ordinabile, nello stesso giro il BE aggiunge `obsoleto_dal` a `MAGAZZINI_SORT_COLUMNS` e
+`UBICAZIONI_SORT_COLUMNS`: prima non può, `test_liste_configurabili_seed` rifiuta una chiave senza colonna, e dopo
+rifiuta la colonna senza chiave. Fino ad allora il ritirato si riconosce dal tag accanto ad «Attivo». La colonna
+dell'azienda c'era già ed è visibile di partenza.
+
+**Prove:** i test di `apps.magazzino` (anche sul DB vero) e quelli di `core` toccati, i vitest di `src/magazzino`, i
+cancelli `guard:*`, `check_i18n_keys`, `genera_error_policies --check` e la baseline mypy sono verdi. Non fatte: la
+prova a video e la suite intera.
+
+**Guide verificate** (`/verifica`, 2026-12-11): `uso-di-obsoleto` (*Il caso del posto vuoto*), `_dominio-magazzino` e
+`_verbi-di-scrittura` **coerenti**; `api_config_tables`, `api_magazzino` e `api_anagrafiche_magazzino` aggiornati nel
+giro. La verifica non ha trovato difetti di comportamento in questa parte; ha aggiunto gli spec del ritiro nel drawer
+del magazzino e di «Nuovo» nel pannello di configurazione. I campi «Attivo» e «Ritirato dal», scritti uguali nei drawer di
+magazzino, ubicazione ed emittente, sono il building block `AttivoRitiroCampi` (regola del 2, ok Tid).

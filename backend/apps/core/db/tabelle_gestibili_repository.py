@@ -30,10 +30,14 @@ class VoceTabellaGestibile(TypedDict):
     model_name: str
     lookup: bool
     pannello: bool
+    # Falso: le righe arrivano col programma e dal pannello si modificano e basta
+    # (`E_PANNELLO_RIGHE_NUOVE_NON_AMMESSE`). Il pannello non offre «Nuovo».
+    ammette_righe_nuove: bool
 
 
 _COLONNE = (
-    "codice_interno, schema_tabella, nome_tabella, app_label, model_name, lookup, pannello"
+    "codice_interno, schema_tabella, nome_tabella, app_label, model_name, lookup, pannello, "
+    "ammette_righe_nuove"
 )
 
 
@@ -41,6 +45,7 @@ def _voce(row: tuple) -> VoceTabellaGestibile:
     return VoceTabellaGestibile(
         rel=row[0], schema=row[1], table=row[2], app_label=row[3],
         model_name=row[4], lookup=bool(row[5]), pannello=bool(row[6]),
+        ammette_righe_nuove=bool(row[7]),
     )
 
 

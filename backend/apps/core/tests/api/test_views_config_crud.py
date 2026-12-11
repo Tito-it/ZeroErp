@@ -44,7 +44,8 @@ _VOCE = "apps.core.api.views_config_crud.TabelleGestibiliRepository.voce"
 def _voce(rel: str, app_label: str, model_name: str, *, pannello: bool = True) -> dict:
     schema, table = rel.split(".", 1)
     return {"rel": rel, "schema": schema, "table": table, "app_label": app_label,
-            "model_name": model_name, "lookup": True, "pannello": pannello}
+            "model_name": model_name, "lookup": True, "pannello": pannello,
+            "ammette_righe_nuove": True}
 
 
 # Scopo: il resolver come lo vede la catena: operatore, non super admin,

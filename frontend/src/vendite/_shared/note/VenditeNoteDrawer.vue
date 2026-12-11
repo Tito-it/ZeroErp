@@ -120,7 +120,7 @@ const righeOptions = computed(() => (props.righe || [])
     codice="vendite.note"
     :emittente-fiscale-id="emittenteFiscaleId"
     :title="titolo"
-    supports-riga
+    :supports-riga="dominio.rigaSceglibile !== false"
     :righe-options="righeOptions"
     sceglie-posizione
     :riga-id="riga?.id ?? null"

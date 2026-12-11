@@ -10,7 +10,7 @@ import { useEmittentiFiscaliStore } from '../stores/emittentiFiscali'
 import { useApiHandler } from '../../core/composables/useApiHandler'
 import { useDrawerFormPreserve } from '../../core/composables/useDrawerFormPreserve'
 import { useInjectReadonly } from '../../core/composables/useReadonlyMode'
-import { DRAWER_WIDTH, TIPO_RUOLO, MANAGE_ICONS, FIELD_LENGTH, DATE_FORMAT } from '../../core/constants'
+import { DRAWER_WIDTH, TIPO_RUOLO, MANAGE_ICONS, FIELD_LENGTH } from '../../core/constants'
 import { getEmittenteFormDefaults } from '../api/amministrazione'
 import { paramBool, paramNumber, paramString } from '../../core/utils/parameterCast'
 import { blockNonAlphanumeric } from '../../core/utils/string'
@@ -21,15 +21,14 @@ import SceltaSoggettoResolver from '../../anagrafiche/components/SceltaSoggettoR
 import { useSceltaSoggetto } from '../../anagrafiche/composables/useSceltaSoggetto'
 import SoggettoMessageBanner from '../../core/components/SoggettoMessageBanner.vue'
 import AppDrawer from '../../core/components/AppDrawer.vue'
+import AttivoRitiroCampi from '../../core/components/AttivoRitiroCampi.vue'
 import LookupSelect from '../../core/components/LookupSelect.vue'
 import EmittenteRoundingModeSelect from './EmittenteRoundingModeSelect.vue'
 import InputText from 'primevue/inputtext'
 import InputNumber from 'primevue/inputnumber'
 import ToggleSwitch from 'primevue/toggleswitch'
-import DatePicker from 'primevue/datepicker'
 import Message from 'primevue/message'
 import Button from 'primevue/button'
-import Tag from 'primevue/tag'
 
 
 
@@ -479,31 +478,20 @@ async function save() {
             </small>
           </div>
 
-          <!-- Attivo e ritiro: ultimi elementi del form (richiesta UX), uno
-               accanto all'altro. ⭐ Un'azienda in uso non si spegne, si ritira
-               (giro T12): il DB rifiuta lo spegnimento con 409
-               `E_ATTIVO_BLOCK_SI_RITIRA` e `fields: ['obsoleto_dal']`, e il
-               campo qui sotto si accende in rosso (`campiErrati`), proprio
-               accanto all'interruttore appena toccato: non serve portarci lo
-               sguardo come fa l'articolo, che ha il pulsante altrove. -->
-          <div class="form-grid-2col">
-            <div class="form-field">
-              <label>{{ t('amministrazione.emittenti_fiscali.field_attivo') }}</label>
-              <ToggleSwitch v-model="form.attivo"
-                :invalid="campiErrati.includes('attivo')"
-              />
-            </div>
-            <div v-if="isEdit" class="form-field">
-              <label>
-                {{ t('amministrazione.emittenti_fiscali.field_obsoleto_dal') }}
-                <!-- Ritirata alla data operativa: lo dice il DB (`ritirato`). -->
-                <Tag v-if="detail?.ritirato" class="ml-05"
-                  :value="t('amministrazione.emittenti_fiscali.tag_ritirata')" severity="warn" />
-              </label>
-              <DatePicker v-model="form.obsoleto_dal" :dateFormat="DATE_FORMAT" showIcon showButtonBar
-                :invalid="campiErrati.includes('obsoleto_dal')" />
-            </div>
-          </div>
+          <!-- Attivo e ritiro: ultimi elementi del form (richiesta UX). Il
+               ritiro di un'azienda si puo' programmare: il calendario non si
+               ferma a oggi. La spiegazione, lunga, sta sotto a tutta
+               larghezza. -->
+          <AttivoRitiroCampi
+            v-model:attivo="form.attivo"
+            v-model:obsoleto-dal="form.obsoleto_dal"
+            :con-ritiro="isEdit"
+            :ritirato="detail?.ritirato"
+            :campi-errati="campiErrati"
+            :etichetta-attivo="t('amministrazione.emittenti_fiscali.field_attivo')"
+            :etichetta-ritiro="t('amministrazione.emittenti_fiscali.field_obsoleto_dal')"
+            :etichetta-ritirato="t('amministrazione.emittenti_fiscali.tag_ritirata')"
+          />
           <small v-if="isEdit" class="app-text-muted">
             {{ t('amministrazione.emittenti_fiscali.hint_obsoleto_dal') }}
           </small>

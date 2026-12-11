@@ -4635,9 +4635,10 @@ class VenditeRepository:
             cursor.execute(sql, [int(fattura_id)])
             return rows_to_list(cursor)
 
-    # Scopo: Le NOTE DA STAMPARE di un documento di vendita, di testata e di
-    #        riga: `{target_riga_id, anchor_tipo, posizione, testo, in_markdown,
-    #        stile}`. QUALI note (`in_stampa = true`) lo decide il database
+    # Scopo: Le NOTE DA STAMPARE di un documento di vendita, di testata, di
+    #        riga e della testa di un kit: `{target_riga_id, target_kit_key,
+    #        anchor_tipo, posizione, testo, in_markdown, stile}`. QUALI note
+    #        (`in_stampa = true`) lo decide il database
     #        (`vendite.fn_note_da_stampare`, lotto D di
     #        brief-db-righe-documento-posizione-descrizione-note), e la stessa
     #        colonna la guardano il lucchetto fuori bozza e la policy del
@@ -4649,7 +4650,7 @@ class VenditeRepository:
     #    documento fuori perimetro e' un documento senza note.
     def list_note_da_stampare(self, target_tipo: str, documento_id: int) -> list[dict[str, Any]]:
         sql = """
-            SELECT n.target_riga_id, n.anchor_tipo, n.posizione,
+            SELECT n.target_riga_id, n.target_kit_key, n.anchor_tipo, n.posizione,
                    n.testo, n.in_markdown, n.stile
               FROM vendite.fn_note_da_stampare(%s, %s) WITH ORDINALITY AS n
              ORDER BY n.ordinality

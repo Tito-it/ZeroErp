@@ -47,9 +47,9 @@ _UUID = "0190a1b2-0000-7000-8000-000000000001"
 # `tests/db/test_anagrafiche_magazzino_db.py` col catalogo vero.
 _AMMESSE: dict[tuple[str, str], frozenset[str]] = {
     ("magazzini", "crea"): frozenset({"codice", "descrizione", "indirizzo_dettaglio_id", "predefinito", "meta", "usa_ubicazioni"}),
-    ("magazzini", "modifica"): frozenset({"codice", "descrizione", "indirizzo_dettaglio_id", "attivo", "predefinito", "meta", "usa_ubicazioni"}),
+    ("magazzini", "modifica"): frozenset({"descrizione", "indirizzo_dettaglio_id", "attivo", "predefinito", "meta", "usa_ubicazioni", "obsoleto_dal"}),
     ("ubicazioni", "crea"): frozenset({"codice", "descrizione", "tipo_id", "parent_id", "area", "corsia", "scaffale", "piano", "posizione", "meta"}),
-    ("ubicazioni", "modifica"): frozenset({"codice", "descrizione", "tipo_id", "parent_id", "area", "corsia", "scaffale", "piano", "posizione", "attivo", "meta"}),
+    ("ubicazioni", "modifica"): frozenset({"codice", "descrizione", "tipo_id", "parent_id", "area", "corsia", "scaffale", "piano", "posizione", "attivo", "meta", "obsoleto_dal"}),
     ("lotti", "crea"): frozenset({"codice", "data_arrivo", "data_scadenza", "meta"}),
     ("lotti", "modifica"): frozenset({"codice", "data_arrivo", "data_scadenza", "attivo", "meta"}),
 }
@@ -105,6 +105,14 @@ class MagazziniServiceTests(SimpleTestCase):
             # Un boolean a `null` in un PATCH non e' un valore.
             e = _rifiuto(lambda: svc.aggiorna_magazzino(3, {"attivo": None}))
             self.assertEqual((e.code, e.context.get("field")), (svc.E_VALIDAZIONE, "attivo"))
+            # Il ritiro: la data viaggia come data, `null` rimette in uso, e un
+            # testo che non e' una data e' un 400 sul campo.
+            svc.aggiorna_magazzino(3, {"obsoleto_dal": "2026-12-01"})
+            repo.return_value.update_magazzino.assert_called_with(3, {"obsoleto_dal": date(2026, 12, 1)})
+            svc.aggiorna_magazzino(3, {"obsoleto_dal": None})
+            repo.return_value.update_magazzino.assert_called_with(3, {"obsoleto_dal": None})
+            e = _rifiuto(lambda: svc.aggiorna_magazzino(3, {"obsoleto_dal": "ieri"}))
+            self.assertEqual((e.code, e.context.get("field")), (svc.E_VALIDAZIONE, "obsoleto_dal"))
             # Payload vuoto: 400, nessuna scrittura (Tid, 2026-10-20, §A2).
             repo.return_value.update_magazzino.reset_mock()
             self.assertEqual(_rifiuto(lambda: svc.aggiorna_magazzino(3, {})).code, svc.E_VALIDAZIONE)
@@ -219,7 +227,8 @@ class ContrattoServiceTests(SimpleTestCase):
     #     catalogo vero e' in `tests/db/test_anagrafiche_magazzino_db.py` (11).
     def test_ogni_testo_si_ferma_alla_lunghezza_della_sua_colonna(self):
         casi = (
-            ("magazzino", "codice", 32, lambda p: svc.aggiorna_magazzino(3, p)),
+            # Il codice del magazzino si scrive solo alla nascita.
+            ("magazzino", "codice", 32, lambda p: svc.crea_magazzino({"descrizione": "d", "indirizzo_dettaglio_id": 4, **p})),
             ("magazzino", "descrizione", 120, lambda p: svc.aggiorna_magazzino(3, p)),
             ("ubicazione", "codice", 64, lambda p: svc.aggiorna_ubicazione(3, 9, p)),
             ("ubicazione", "descrizione", 120, lambda p: svc.aggiorna_ubicazione(3, 9, p)),

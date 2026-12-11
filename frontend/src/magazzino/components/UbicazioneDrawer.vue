@@ -9,7 +9,8 @@
 //        magazzino, dal lookup filtrato sul padre — il DB lo rispecchia con
 //        `E_MAG_UBICAZIONE_PADRE_DI_ALTRO_MAGAZZINO` e rifiuta i cicli con
 //        `E_MAG_UBICAZIONE_PADRE_CICLICO`), descrizione, la posizione fisica
-//        (area/corsia/scaffale/piano/posizione), `attivo` (solo edit).
+//        (area/corsia/scaffale/piano/posizione), `attivo` e il ritiro
+//        `obsoleto_dal` (solo edit).
 //
 // ⚠️ Il picker del padre FILTRA per magazzino e toglie l'ubicazione stessa: e'
 //    la comodita' dell'operatore, non la regola — quella e' del trigger a DB,
@@ -28,9 +29,9 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import InputText from 'primevue/inputtext'
-import ToggleSwitch from 'primevue/toggleswitch'
 
 import AppDrawer from '../../core/components/AppDrawer.vue'
+import AttivoRitiroCampi from '../../core/components/AttivoRitiroCampi.vue'
 import LookupSelect from '../../core/components/LookupSelect.vue'
 import { useApiHandler } from '../../core/composables/useApiHandler'
 import { useDrawerClose } from '../../core/composables/useDrawerClose'
@@ -38,6 +39,9 @@ import { useDrawerDetailLoad } from '../../core/composables/useDrawerDetailLoad'
 import { useDrawerFormPreserve } from '../../core/composables/useDrawerFormPreserve'
 import { useInjectReadonly } from '../../core/composables/useReadonlyMode'
 import { DRAWER_WIDTH, MANAGE_ICONS } from '../../core/constants'
+import { deltaAttivoRitiro } from '../../core/utils/attivoRitiro'
+import { parseIsoDate } from '../../core/utils/date'
+import { voceDalDettaglio } from '../../core/utils/voceDalDettaglio'
 import { lookupUbicazioni } from '../api/magazzino'
 import { useUbicazioniStore } from '../stores/ubicazioni'
 import { chiaveLookupUbicazioni } from '../vocabolari'
@@ -58,6 +62,7 @@ const close = useDrawerClose(emit)
 const { loadDetailOrClose } = useDrawerDetailLoad(close)
 
 const isEdit = computed(() => props.ubicazioneId != null)
+const detail = ref(null)
 
 const CAMPI_POSIZIONE = ['area', 'corsia', 'scaffale', 'piano', 'posizione']
 
@@ -69,6 +74,7 @@ function formVuoto() {
     parent_id: null,
     area: '', corsia: '', scaffale: '', piano: '', posizione: '',
     attivo: true,
+    obsoleto_dal: null,
   }
 }
 const form = ref(formVuoto())
@@ -96,9 +102,17 @@ const fetchPadri = computed(() => {
   return () => lookupUbicazioni(magazzinoId)
 })
 
+// Il padre che l'ubicazione HA: la tendina propone i soli in uso, e un'ubicazione
+// ritirata sta di solito in una ritirata. Senza, il campo apparirebbe vuoto.
+const vocePadre = computed(() => voceDalDettaglio(detail.value, {
+  valore: 'parent_id', campi: { etichetta: 'parent_codice' },
+}))
+
 async function loadDetail() {
+  detail.value = null
   const data = await loadDetailOrClose(() => store.fetchDetail(props.ubicazioneId))
   if (data == null) return
+  detail.value = data
   form.value = {
     codice: data.codice || '',
     descrizione: data.descrizione || '',
@@ -110,6 +124,7 @@ async function loadDetail() {
     piano: data.piano || '',
     posizione: data.posizione || '',
     attivo: data.attivo ?? true,
+    obsoleto_dal: parseIsoDate(data.obsoleto_dal),
   }
   fissa()
 }
@@ -122,6 +137,7 @@ watch(
     if (isEdit.value) {
       loadDetail()
     } else {
+      detail.value = null
       form.value = formVuoto()
       fissa()
     }
@@ -144,7 +160,7 @@ function deltaEdit() {
   if (f.codice.trim() !== o.codice) payload.codice = f.codice.trim()
   if (f.tipo_id !== o.tipo_id) payload.tipo_id = f.tipo_id
   if (f.parent_id !== o.parent_id) payload.parent_id = f.parent_id
-  if (f.attivo !== o.attivo) payload.attivo = f.attivo
+  Object.assign(payload, deltaAttivoRitiro(f, o))
   for (const k of ['descrizione', ...CAMPI_POSIZIONE]) {
     if (testoONull(f[k]) !== testoONull(o[k])) payload[k] = testoONull(f[k])
   }
@@ -229,6 +245,7 @@ async function handleSave() {
           :lookup-key="chiaveLookupUbicazioni(magazzinoId)"
           :transform="opzioniPadre"
           :exclude-value="ubicazioneId"
+          :voce-corrente="vocePadre"
           label-field="etichetta"
           show-clear
           :disabled="isReadonly"
@@ -248,11 +265,20 @@ async function handleSave() {
         <InputText v-model="form[k]" maxlength="32" :disabled="isReadonly" :invalid="campiErrati.includes(k)" />
       </div>
 
-      <div v-if="isEdit" class="form-field">
-        <label>{{ t('magazzino.ubicazioni.field_attivo') }}</label>
-        <ToggleSwitch v-model="form.attivo" :disabled="isReadonly" :invalid="campiErrati.includes('attivo')" />
-        <small class="app-text-muted">{{ t('magazzino.ubicazioni.hint_attivo') }}</small>
-      </div>
+      <AttivoRitiroCampi
+        v-if="isEdit"
+        v-model:attivo="form.attivo"
+        v-model:obsoleto-dal="form.obsoleto_dal"
+        non-futuro
+        :ritirato="detail?.ritirato"
+        :disabled="isReadonly"
+        :campi-errati="campiErrati"
+        :etichetta-attivo="t('magazzino.ubicazioni.field_attivo')"
+        :hint-attivo="t('magazzino.ubicazioni.hint_attivo')"
+        :etichetta-ritiro="t('magazzino.ubicazioni.field_obsoleto_dal')"
+        :hint-ritiro="t('magazzino.ubicazioni.hint_obsoleto_dal')"
+        :etichetta-ritirato="t('magazzino.ubicazioni.tag_ritirata')"
+      />
     </div>
   </AppDrawer>
 </template>

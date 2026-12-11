@@ -15,6 +15,7 @@
 // Indice test:
 //  1) con la riga: filtro allo store, riga al form, `saved` col totale del documento
 //  2) senza riga: `saved` col totale della lista, nessuna lettura in piu'
+//  3) l'ambito della nota: documento, riga, e la testa di un kit in fattura
 // ------------------------------------------------------------
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
@@ -38,9 +39,13 @@ const ListaFinta = defineComponent({
   name: 'ListaConFormInline',
   props: { store: Object, parentId: [String, Number] },
   emits: ['changed', 'form-aperto'],
-  setup: (props, { slots }) => () => h('div', slots.form?.({
-    riga: null, onSaved: () => {}, onCancel: () => {}, registra: () => {},
-  })),
+  setup: (props, { slots }) => () => h('div', [
+    slots.form?.({ riga: null, onSaved: () => {}, onCancel: () => {}, registra: () => {} }),
+    // La cella «Ambito» di tre note, una per ancora.
+    ...['DOCUMENTO', 'RIGA', 'KIT'].map((anchor_tipo) => h(
+      'span', { class: 'ambito' }, slots['cell-anchor_tipo']?.({ data: { anchor_tipo } }),
+    )),
+  ]),
 })
 const NotaFormFinto = defineComponent({
   name: 'NotaForm',
@@ -99,5 +104,11 @@ describe('NoteDrawer — le note di una riga', () => {
     await scrittura(w)
     expect(api.listNote).not.toHaveBeenCalled()
     expect(w.emitted('saved')).toEqual([[2]])
+  })
+
+  it('3) l\'ambito della nota: documento, riga, e la testa di un kit in fattura', async () => {
+    const w = montaDrawer({ apiClient: apiClient() })
+    await flushPromises()
+    expect(w.findAll('.ambito').map((s) => s.text())).toEqual(['note.tag_documento', 'note.tag_riga', 'note.tag_kit'])
   })
 })
