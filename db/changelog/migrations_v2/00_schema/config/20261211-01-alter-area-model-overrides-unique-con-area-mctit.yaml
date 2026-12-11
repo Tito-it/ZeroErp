@@ -1,0 +1,58 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL CATALOGO DEGLI OGGETTI SI LASCIA PUNTARE INSIEME ALLA SUA AREA
+#   Brief: brief-db-be-fe-permessi-sotto-oggetti §5.3 (D-SO-10 (a), Tid 2026-12-04)
+#
+#   Le relazioni padre/figlio fra oggetti (20261211-02) valgono solo dentro la stessa area:
+#   la matrice dei permessi e' un pannello per area. La regola la tengono due FK composite che
+#   portano la stessa colonna area_id, e una FK vuole una UNIQUE sulle colonne che punta.
+#   E' implicata dalla UNIQUE (app_label, model_name): serve solo come bersaglio, come
+#   uq_area_model_overrides_app_model_riservato per gli override (20260928-01).
+#
+#   Conseguenza voluta: un oggetto con relazioni scritte non cambia area (NO ACTION). Prima si
+#   tolgono le relazioni, e il raggruppamento si ripensa.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/config/20261211-01-alter-area-model-overrides-unique-con-area-mctit.yaml
+
+  - changeSet:
+      id: 20261211-01-alter-area-model-overrides-unique-con-area
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        config.area_model_overrides: UNIQUE (app_label, model_name, riservato, area_id), bersaglio
+        delle due FK composite di config.area_model_relations.
+      preConditions:
+        - onFail: HALT
+        - columnExists:
+            schemaName: config
+            tableName: area_model_overrides
+            columnName: riservato
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE config.area_model_overrides
+                ADD CONSTRAINT uq_area_model_overrides_app_model_riservato_area
+                UNIQUE (app_label, model_name, riservato, area_id);
+
+              COMMENT ON CONSTRAINT uq_area_model_overrides_app_model_riservato_area ON config.area_model_overrides IS
+                'Bersaglio delle due FK composite di config.area_model_relations: il padre e il figlio di una relazione sono oggetti a catalogo, non riservati e della stessa area. L''unicita'' dell''oggetto la da'' gia'' uq_area_model_overrides_app_model.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE config.area_model_overrides
+                DROP CONSTRAINT IF EXISTS uq_area_model_overrides_app_model_riservato_area;

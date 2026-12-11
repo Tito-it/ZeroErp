@@ -1,9 +1,10 @@
 # Brief DB · BE · FE — Il permesso sul sotto-oggetto
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-04
+## ⏭️ Chi riparte — aggiornato al 2026-12-11
 
-**Riparte: Tid, con il via al giro e il range** (analisi fatta il 2026-12-04, §5; D-SO-10 … D-SO-15 decise lo
-stesso giorno, §5.5). D-SO-4, D-SO-5, D-SO-6, D-SO-8 e D-SO-9 sono decise il 2026-12-04 (§3-bis); D-SO-7 è caduta con D-SO-5 (a). D-SO-1 … D-SO-3 decise il 2026-12-04 (§3); l'analisi critica dello stesso giorno ha
+**Riparte: il team BE/FE, col passo 5** (§5.6). Il passo 4 è chiuso il 2026-12-11: verificato, applicato su dbdev,
+pgTAP verdi col runner, doc rigenerata, committato (§5.7). Analisi fatta il 2026-12-04 (§5), D-SO-10 … D-SO-15 decise lo
+stesso giorno (§5.5). D-SO-4, D-SO-5, D-SO-6, D-SO-8 e D-SO-9 sono decise il 2026-12-04 (§3-bis); D-SO-7 è caduta con D-SO-5 (a). D-SO-1 … D-SO-3 decise il 2026-12-04 (§3); l'analisi critica dello stesso giorno ha
 corretto il §1 e aperto le domande del §3-bis. Nasce dalla riscrittura di
 [permessi-e-autorizzazioni-v3](../work-done/2026/permessi-e-autorizzazioni-v3.md), dormiente dal
 2026-04-22 e archiviato il 2026-12-02: di quel documento resta vivo solo ciò che sta qui.
@@ -12,14 +13,15 @@ corretto il §1 e aperto le domande del §3-bis. Nasce dalla riscrittura di
 | --- | --- | --- | --- | --- |
 | 1 | Tid | Il via all'analisi ✅ 2026-12-04 | — | — |
 | 2 | sessione DB + backend | L'analisi: le porte dei sotto-oggetti (rotte del §1, drawer, la nascita del padre), i padri di ciascuno nel modello, le guide e le note ancora senza esito (testata, «Guide verificate») ✅ 2026-12-04 | §5 | 1 |
-| 3 | Tid | D-SO-10 … D-SO-15 ✅ 2026-12-04; il via al giro e il range | §5.5 | 2 |
-| 4 | sessione DB | La tabella delle relazioni padre/figlio, vuota, con le FK verso il catalogo e i pgTAP con fixture costruite (D-SO-9 (a)); `%TYPE` in firme, `RETURNS TABLE` e variabili | §4 | 3 |
-| 5 | team BE/FE | Le rotte con `model_permission`, la lookup degli oggetti con il padre, il drawer figlio con scope proprio, il padre/figlio nella matrice | §4 | 4 |
+| 3 | Tid | D-SO-10 … D-SO-15 ✅ 2026-12-04; il via al giro e il range ✅ 2026-12-11 (da `20261211-01`) | §5.5 | 2 |
+| 4 | sessione DB | La tabella delle relazioni padre/figlio, vuota, con le FK verso il catalogo e i pgTAP con fixture costruite (D-SO-9 (a)); `%TYPE` in firme, `RETURNS TABLE` e variabili ✅ 2026-12-11 (`20261211-01 … -04`) | §5.7 | 3 |
+| 4-bis | Tid | Il runner di `config/test-area-model-relations-v1` e `config/test-porta-override-permessi-v1` su dbdev, la doc rigenerata un'altra volta (le pagine della tabella e del guard sono nate prima delle loro pagine `manual/`, e non le includono), e il commit ✅ 2026-12-11 | §5.7 | 4 |
+| 5 | team BE/FE | Le rotte con `model_permission`, la lookup degli oggetti con il padre, il drawer figlio con scope proprio, il padre/figlio nella matrice. **Prima**: riaprire il censimento delle rotte di nascita del §5.1 (b), fermo al 2026-12-04 (l'iscrizione da sé dei clienti è venuta dopo: da guardare per prima `POST iscrizioni/<id>/approva/`) | §5.6 | 4 |
 | 6 | sessione DB | `indirizzo` e `contatto` entrano a catalogo (CSV), per ultimi, insieme al seed delle relazioni (anche `conto_bancario`, D-SO-6) | §4 | 5 |
 | 7 | sessione DB | Verifica del ritorno BE/FE; archiviazione | — | 6 |
 
-**Decisioni aperte di Tid:** nessuna (resta il via al giro, passo 3).
-**Da committare:** l'analisi critica e l'analisi del 2026-12-04 (questo brief, la riga di PROJECT_CONTEXT).
+**Decisioni aperte di Tid:** nessuna.
+**Da committare:** niente. Il passo 4 è committato il 2026-12-11 (§5.7).
 
 > **Chi scrive:** sessione backend (`dev/backend-tid`), 2026-12-02. **A chi:** Tid; poi team DB e team BE/FE.
 >
@@ -343,6 +345,8 @@ in silenzio. Servono:
 
 ### 5.3 Il DB: la tabella delle relazioni
 
+> ⚠️ È la proposta del 2026-12-04. La forma costruita, con le due differenze, è nel §5.7.
+
 Il precedente è `config.user_override_oggetti` (`20260928-02`): una FK composita
 `(app_label, model_name, riservato)` verso `uq_area_model_overrides_app_model_riservato`, con `riservato`
 **generata a `false`** nella figlia. È dichiarativa, senza trigger. La proposta per `config.area_model_relations`:
@@ -471,7 +475,9 @@ Nessun documento è contraddetto: la §12 descriveva già questo sviluppo (decis
 * la lookup con i `padri`;
 * il presidio: due perimetri, il lookahead del `soggetto`, `_IN_ATTESA_DI_CATALOGO`, la lettura dell'attributo di
   D-SO-14 in `_difetto`;
-* debito: il `DELETE` di `RuoloIndirizziDetailView` passa dal service.
+* debito: il `DELETE` di `RuoloIndirizziDetailView` passa dal service;
+* i ripieghi degli errori: `./manage-env.sh genera_error_policies`, perché il passo 4 ha aggiunto
+  `E_OGGETTO_PADRE_E_FIGLIO` (TECNICO) al catalogo. Nessuna chiave i18n: lo vede solo chi carica il seed.
 
 **FE** (passo 5):
 * i due drawer su `useReadonlyMode`, con la scelta separata dalle scritture (D-SO-13);
@@ -485,3 +491,35 @@ Nessun documento è contraddetto: la §12 descriveva già questo sviluppo (decis
 
 **Limite noto**, da dire nelle guide: le scritture dei figli non passano da un verbo con guard (`anagrafiche` non è
 sul verbo, residuo nel registro). Il livello lo applicano solo le rotte e i pulsanti.
+
+### 5.7 Il passo 4, costruito (2026-12-11)
+
+| File | Che cosa |
+| --- | --- |
+| `00_schema/config/20261211-01` | `UNIQUE (app_label, model_name, riservato, area_id)` sul catalogo, bersaglio delle FK |
+| `00_schema/config/20261211-02` | `config.area_model_relations`, vuota: due FK composite, `CHECK`, `UNIQUE` sulla coppia |
+| `20_code/config/20261211-03` | il guard dei due livelli (D-SO-11), `E_OGGETTO_PADRE_E_FIGLIO` (TECNICO) |
+| `90_end/20261211-04` | sola lettura per l'app, con le altre due sedi: il loop `20260205-41` e `provision_zeroerp.sql` |
+| CSV | `codici_errore`, `messaggi_errore` (id 1660), `fk_index_policy` (le due FK `SENZA_INDICE`) |
+| pgTAP | `config/test-area-model-relations-v1` (21 casi, fixture costruite); `config/test-porta-override-permessi-v1`, caso 3 su sei tabelle |
+| Doc | pagine `manual/` della tabella e del guard, `area_model_overrides`, guida dei permessi §4.3 |
+
+**Due differenze dalla proposta del §5.3:**
+
+* `riservato` e `area_id` sono **una colonna sola ciascuna**, comune alle due FK, e non una per il padre e una per il
+  figlio. Le regole non cambiano: «stessa area» diventa la forma della riga, e non serve un confronto fra due colonne.
+  ⚠️ Per il seed del passo 6: il CSV porta **cinque** colonne, le quattro della chiave e `area_id`.
+* La tabella ha un `id` tecnico, come il catalogo. Nel CSV non c'è.
+
+**Provato** sullo scratch, in transazione annullata: 21 casi su 21; quattro mutanti (senza guard, senza l'esclusione
+della riga stessa, senza un lato, FK senza area) fanno cadere i casi che li riguardano; 22 presidi trasversali senza
+rossi nuovi, con le automazioni simulate. Su dbdev i CSV li ha caricati il mirror vero e il trigger di audit c'è.
+
+**La sola lettura col ruolo dell'app**: sullo scratch non si prova, perché da proprietario i casi 4, 5, 6 e 8 di
+`test-porta-override-permessi-v1` sono rossi per costruzione. ✅ Verde col runner su dbdev il 2026-12-11 (Tid).
+
+**Guide** (§5.4): aggiornata la sola §4.3 dei permessi, con le relazioni. Le altre righe del §5.4 descrivono ciò che
+fanno le rotte e i pulsanti, e si scrivono quando il passo 5 esiste: oggi direbbero il falso.
+
+**Verificato** (`/verifica-db`, sessione nuova, 2026-12-11): nessun difetto nei quattro changeSet. Aggiunti la tabella allo
+schema del §9 della guida dei permessi e, fra i lavori del BE, i ripieghi del codice nuovo (§5.6).

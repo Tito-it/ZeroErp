@@ -1,0 +1,128 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_categoria_accesso: la regola la legge da script.fn_categorie_accesso (-05)
+#   Brief: brief-db-accessi-area-clienti §5.15.16, F, «R-P26-2, l'analisi».
+#
+#   Firma, risposte, INVOKER e privilegi invariati. Una credenziale senza vesti
+#   non ha riga nell'insieme: il COALESCE la porta ad ALTRO, come prima il ramo
+#   ELSE su zero righe.
+#   Il COMMENT di script.fn_veste_di_sistema nomina i suoi lettori: il primo
+#   diventa script.fn_categorie_accesso. La funzione non cambia.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261211-06-update-fn-categoria-accesso-dal-bb-mctit.yaml
+
+  - changeSet:
+      id: 20261211-06-update-fn-categoria-accesso-dal-bb
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_categoria_accesso legge la categoria da script.fn_categorie_accesso: una regola,
+        una sede. Brief: brief-db-accessi-area-clienti §5.15.16.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_categoria_accesso(
+                  p_auth_user_id anagrafiche.identita_digitali.auth_user_id%TYPE)
+              RETURNS text   -- codice calcolato: SISTEMA / OPERATORE / ALTRO
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              BEGIN ATOMIC
+                  -- Nessuna riga = nessuna veste visibile: ALTRO.
+                  SELECT COALESCE((SELECT k.categoria
+                                     FROM script.fn_categorie_accesso() k
+                                    WHERE k.auth_user_id = p_auth_user_id),
+                                  'ALTRO');
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_categoria_accesso(integer) IS
+                  'La categoria di una CREDENZIALE, cioe'' il tab dell''area Accessi in cui sta: SISTEMA (almeno una veste di '
+                  'sistema), OPERATORE (altrimenti, almeno una veste OPERATORE), ALTRO (tutte le altre, comprese le '
+                  'credenziali senza alcuna veste). La regola sta in script.fn_categorie_accesso, che la da'' per tutte le '
+                  'credenziali: questa risponde per una, e una credenziale che li'' manca e'' ALTRO. Chi filtra una lista '
+                  'legge quella, non questa a ogni riga. Contano tutte le vesti, anche spente: una persona disattivata '
+                  'resta nel suo tab. Un valore solo per credenziale rende la partizione dei tre tab vera per costruzione. '
+                  'SISTEMA prima di OPERATORE non sceglie fra due casi del modello: persona e macchina sulla stessa '
+                  'credenziale le rifiuta il guard trgfn_identita_digitali_guard_natura_credenziale; per una riga nata prima '
+                  'del guard vince la sola lettura del tab Di sistema, e la segnala dbops.vw_credenziali_da_sanare. INVOKER: '
+                  'le vesti sono sotto la row level security dello scope emittente, ma quelle che decidono la categoria (di '
+                  'sistema e OPERATORE) le vede chiunque; le vesti CLIENTE portano solo ad ALTRO, che e'' la risposta di '
+                  'partenza.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_veste_di_sistema(config.ruolo_applicativo, boolean) IS
+                  'Una veste e'' di una MACCHINA? true se e'' API_CLIENT (un sistema terzo) o porta il flag tecnica '
+                  '(l''utente tecnico di un processo automatico, script.fn_crea_utente_tecnico); la persona e'' il '
+                  'complemento. Pura sui valori, IMMUTABLE: la leggono script.fn_categorie_accesso, il guard '
+                  'anagrafiche.trgfn_identita_digitali_guard_natura_credenziale e il presidio '
+                  'dbops.vw_credenziali_da_sanare, sede unica del predicato.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_categoria_accesso(
+                  p_auth_user_id anagrafiche.identita_digitali.auth_user_id%TYPE)
+              RETURNS text   -- codice calcolato: SISTEMA / OPERATORE / ALTRO
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              BEGIN ATOMIC
+                  SELECT CASE
+                             WHEN bool_or(script.fn_veste_di_sistema(idg.ruolo_applicativo, idg.tecnica))
+                                 THEN 'SISTEMA'
+                             WHEN bool_or(idg.ruolo_applicativo = 'OPERATORE'::config.ruolo_applicativo)
+                                 THEN 'OPERATORE'
+                             ELSE 'ALTRO'
+                         END
+                    FROM anagrafiche.identita_digitali idg
+                   WHERE idg.auth_user_id = p_auth_user_id;
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_categoria_accesso(integer) IS
+                  'La categoria di una CREDENZIALE, cioe'' il tab dell''area Accessi in cui sta: SISTEMA (almeno una '
+                  'veste di sistema, script.fn_veste_di_sistema), OPERATORE (altrimenti, almeno una veste OPERATORE), '
+                  'ALTRO (tutte le altre, comprese le credenziali senza alcuna veste). Contano tutte le vesti, anche '
+                  'spente: una persona disattivata resta nel suo tab. Un valore solo per credenziale rende la '
+                  'partizione dei tre tab vera per costruzione: la leggono le viste anagrafiche.vw_accessi_altri e '
+                  'vw_accessi_sistema e il backend. SISTEMA prima di OPERATORE non sceglie fra due casi del modello: '
+                  'persona e macchina sulla stessa credenziale le rifiuta il guard '
+                  'trgfn_identita_digitali_guard_natura_credenziale; per una riga nata prima del guard vince la sola '
+                  'lettura del tab Di sistema, e la segnala dbops.vw_credenziali_da_sanare. INVOKER: le vesti sono '
+                  'sotto la row level security dello scope emittente, ma quelle che decidono la categoria (di sistema e '
+                  'OPERATORE) le vede chiunque; le vesti CLIENTE portano solo ad ALTRO, che e'' la risposta di partenza.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_veste_di_sistema(config.ruolo_applicativo, boolean) IS
+                  'Una veste e'' di una MACCHINA? true se e'' API_CLIENT (un sistema terzo) o porta il flag tecnica '
+                  '(l''utente tecnico di un processo automatico, script.fn_crea_utente_tecnico); la persona e'' il '
+                  'complemento. Pura sui valori, IMMUTABLE: la leggono script.fn_categoria_accesso, il guard '
+                  'anagrafiche.trgfn_identita_digitali_guard_natura_credenziale e il presidio '
+                  'dbops.vw_credenziali_da_sanare, sede unica del predicato.';

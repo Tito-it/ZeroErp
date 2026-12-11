@@ -25,6 +25,7 @@
 | PRIMARY KEY | pk_area_model_overrides | id |
 | UNIQUE | uq_area_model_overrides_app_model | app_label, model_name |
 | UNIQUE | uq_area_model_overrides_app_model_riservato | app_label, model_name, riservato |
+| UNIQUE | uq_area_model_overrides_app_model_riservato_area | app_label, model_name, riservato, area_id |
 
 ## 📑 Indici
 | Nome | Definizione |
@@ -33,6 +34,7 @@
 | pk_area_model_overrides | `CREATE UNIQUE INDEX pk_area_model_overrides ON config.area_model_overrides USING btree (id)` |
 | uq_area_model_overrides_app_model | `CREATE UNIQUE INDEX uq_area_model_overrides_app_model ON config.area_model_overrides USING btree (app_label, model_name)` |
 | uq_area_model_overrides_app_model_riservato | `CREATE UNIQUE INDEX uq_area_model_overrides_app_model_riservato ON config.area_model_overrides USING btree (app_label, model_name, riservato)` |
+| uq_area_model_overrides_app_model_riservato_area | `CREATE UNIQUE INDEX uq_area_model_overrides_app_model_riservato_area ON config.area_model_overrides USING btree (app_label, model_name, riservato, area_id)` |
 
 ## 🚨 Trigger
 | Nome | Timing | Evento | Azione |

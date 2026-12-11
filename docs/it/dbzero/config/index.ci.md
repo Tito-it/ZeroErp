@@ -8,6 +8,7 @@ search:
 ## 📚 Tabelle (manuale)
 - [ambiti](manual/ambiti.md) — (rev 2026-08-21)
 - [area_model_overrides](manual/area_model_overrides.md)
+- [area_model_relations](manual/area_model_relations.md) — Dice quali oggetti del catalogo dei permessi sono **pezzi di altri**: gli indirizzi di un cliente, i contatti di un soggetto. Serve a chi assegna i permessi, che nella matrice trova il figlio accanto ai suoi padri.
 - [aree_funzionali](manual/aree_funzionali.md) — * Definire il **perimetro funzionale** su cui si applicano i livelli di accesso (TUTTO / LETTURA / BLOCCATO). * Fornire il **mapping area → schema DB** per la risoluzione automatica dei permessi in Django. * Gestire l'**ordine di visualizzazione** nell'interfaccia di configurazione profili reparto.
 - [aspetti_beni](manual/aspetti_beni.md) — (rev 2026-08-21)
 - [assets_ownership](manual/assets_ownership.md) — * Definire un **catalogo univoco e governato** delle modalità di proprietà degli asset. * Assicurare coerenza tra domini diversi (magazzino, installazioni, contratti, fatturazione, manutenzione). * Abilitare logiche avanzate, tra cui:
@@ -158,6 +159,7 @@ search:
 - [fn_resolve_email_account](manual/fn_resolve_email_account.md) — Risolve l'account SMTP da utilizzare per l'invio di una email, dato il reparto (unita' organizzativa) del contesto. Implementa una catena di fallback a 2 livelli per garantire che ci sia sempre un account disponibile.
 - [fn_resolve_email_template](manual/fn_resolve_email_template.md) — Risolve il template email da utilizzare per un dato codice, reparto, tipo prestazione e lingua. Implementa una catena di fallback a 5 livelli che permette di specializzare i testi per reparto e tipo pratica mantenendo sempre un default di sistema.
 - [fn_scrivi_profilo_accesso](manual/fn_scrivi_profilo_accesso.md)
+- [trgfn_area_model_relations_guard_un_livello](manual/trgfn_area_model_relations_guard_un_livello.md) — Guard `BEFORE INSERT OR UPDATE` (fase `a10`) di `config.area_model_relations`. Le relazioni fra oggetti hanno due livelli soli: la matrice dei permessi mostra un figlio accanto ai suoi padri, non un albero. Un oggetto che è figlio in una riga non può essere padre in un'altra, e viceversa.
 - [trgfn_comuni_protect_update](manual/trgfn_comuni_protect_update.md) — (latest review 29-12-25) Impedire la modifica dei campi chiave di `config.comuni` quando il comune e' gia' utilizzato nello stradario.
 - [trgfn_credenziali_guard_ultimo_super_admin](manual/trgfn_credenziali_guard_ultimo_super_admin.md) — (scritta il 25-09-2026)
 - [trgfn_iva_guard_conti_iva](manual/trgfn_iva_guard_conti_iva.md) — * **Validazione contestuale**: eseguire controlli sui campi contabili prima di inserire o aggiornare un record in `config.iva`. * **Coerenza dei dati**: evitare associazioni errate tra codici IVA e conti di tipo sbagliato.

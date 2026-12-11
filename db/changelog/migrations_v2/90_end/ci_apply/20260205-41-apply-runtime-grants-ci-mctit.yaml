@@ -632,6 +632,10 @@ databaseChangeLog:
                   'config.user_override_oggetti',
                   'config.azioni_processo',
                   'config.area_model_overrides',
+                  -- ⭐ Dal 2026-12-11 le RELAZIONI PADRE/FIGLIO fra gli oggetti dei permessi:
+                  --   le scrive solo il seed (brief-db-be-fe-permessi-sotto-oggetti).
+                  --   Forward 90_end/20261211-04.
+                  'config.area_model_relations',
                   -- ⭐ Dal 2026-11-30 IL REGISTRO DELLO STORICO: e' l'unico marcatore della
                   --   classe di storicizzazione, e senza riga una madre non lascia versioni.
                   --   Lo scrive solo il seed; l'app che toglie una riga spegnerebbe lo
