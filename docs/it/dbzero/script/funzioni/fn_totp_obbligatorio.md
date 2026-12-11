@@ -15,7 +15,7 @@ CREATE FUNCTION fn_totp_obbligatorio(p_auth_user_id integer)
 CREATE OR REPLACE FUNCTION script.fn_totp_obbligatorio(p_auth_user_id integer)
  RETURNS TABLE(obbligatorio boolean, motivo text)
  LANGUAGE plpgsql
- STABLE SECURITY DEFINER
+ STABLE SECURITY DEFINER ROWS 1
  SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
 -- Scopo: dire se la credenziale deve usare il secondo fattore, e

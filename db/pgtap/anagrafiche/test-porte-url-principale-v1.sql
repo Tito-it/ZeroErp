@@ -15,7 +15,8 @@
 --   anagrafiche.fn_crea_porta_emittente,
 --   anagrafiche.fn_modifica_porta_emittente  url e principale (-29, -30)
 --   anagrafiche.fn_invita_veste,
---   anagrafiche.fn_togli_revoca_veste     la porta principale per l'invito (-31, -32)
+--   anagrafiche.fn_togli_revoca_veste     la porta principale per l'invito (-31, -32);
+--                                         l'app ci arriva da fn_emetti_invito_veste
 --   dbops.fn_pgtap_crea_porta             la fixture (20261204-33)
 --   Brief: brief-db-accessi-area-clienti §5.14 (D-PO-1 … D-PO-4; V-PO-2 del §5.14.5).
 --   Il confronto, i verbi di base e le vesti della porta li prova
@@ -354,7 +355,8 @@ SELECT anagrafiche.fn_modifica_porta_emittente(
            false);
 SELECT dbops.fn_pgtap_rimetti_contesto((SELECT ctx FROM _prima));
 SELECT is(
-    pg_temp.codice(format('SELECT anagrafiche.fn_togli_revoca_veste(%s)', (SELECT id FROM _invito))),
+    pg_temp.codice(format('SELECT anagrafiche.fn_emetti_invito_veste(%s, %L, ''INVITO_PORTALE'', now() + interval ''1 day'')',
+                          (SELECT id FROM _invito), 'pgtap-porta-' || md5(clock_timestamp()::text))),
     'E_AZIENDA_SENZA_PORTA',
     '20. il nuovo invito su un''azienda che ha spento la principale: E_AZIENDA_SENZA_PORTA');
 

@@ -1,0 +1,53 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I COMMENT di cio' che il 90_end/20261210-60 chiude all'app: la tabella dei
+#   token, il verbo che toglie la revoca e l'azzeramento dei tentativi.
+#   Brief: brief-db-accessi-area-clienti §5.15.16, F, giro 2 del punto 26.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261210-58-comment-token-chiuso-all-app-mctit.yaml
+
+  - changeSet:
+      id: 20261210-58-comment-token-chiuso-all-app
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        COMMENT di config.token_monouso, anagrafiche.fn_togli_revoca_veste e
+        script.fn_azzera_tentativi_credenziale: chiusi all'app, e chi li raggiunge. Brief:
+        brief-db-accessi-area-clienti §5.15.16.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON TABLE config.token_monouso IS
+                  'Il token monouso, in una sede sola: l''invito di una veste, il reset della password, la conferma di una domanda d''iscrizione. Si conserva solo l''hash (token_hash): il token in chiaro lo genera il backend e non passa per il database. Un token e'' di una credenziale (auth_user_id) o di una domanda d''iscrizione (iscrizione_id), mai di tutte e due (chk_token_monouso_di_chi), e cade con chi lo possiede. Lo scrivono i verbi: anagrafiche.fn_emetti_invito_veste, anagrafiche.fn_emetti_reset_password, anagrafiche.fn_registra_iscrizione. Si legge senza consumarlo con config.fn_leggi_token e si consuma con config.fn_consuma_token (non usato, non scaduto, una volta sola), che chiamano i verbi del link: anagrafiche.fn_accetta_invito_veste, anagrafiche.fn_conferma_reset_password, anagrafiche.fn_conferma_iscrizione. Scade con cleanup_at, col framework CLEANUP. L''app non ha nessun privilegio sulla tabella, nemmeno la lettura: ci arriva solo dai verbi e da config.fn_invito_pendente_della_veste, SECURITY DEFINER.';
+
+              COMMENT ON FUNCTION anagrafiche.fn_togli_revoca_veste(anagrafiche.identita_digitali.id%TYPE) IS
+                  'Verbo: il nuovo invito dell''amministratore toglie il segno della revoca (revocata_at, revocata_da_user_id) da tutte le vesti della quaterna (credenziale, ruolo anagrafico, tipo, azienda) di p_identita_id, la stessa con cui anagrafiche.trgfn_identita_digitali_guard_revoca legge il segno: la revoca su un''azienda non si toglie da un''altra. La veste resta spenta: la accende il link dell''invito (anagrafiche.fn_accetta_invito_veste). Senza EXECUTE per l''app: la chiamano il verbo che emette il link, anagrafiche.fn_emetti_invito_veste, e la riattivazione di un utente tecnico, script.fn_riattiva_utente_tecnico. Ritorna se ha tolto un segno; idempotente. Permesso: anagrafiche.fn_guard_gestione_veste sul tipo e sull''azienda della veste, dall''utente della sessione e anche quando non c''e'' niente da togliere (E_PERMESSO_NEGATO, E_SCOPE_EMITTENTE). La veste con l''azienda vuole la porta principale dell''azienda, da cui parte il link (script.fn_url_porta_principale): senza, E_AZIENDA_SENZA_PORTA. Veste assente: E_VESTE_NON_TROVATA; id NULL o non positivo: E_SCRIPT_CHIAMATA_NON_VALIDA. SECURITY DEFINER, search_path fissato: il segno lo tocca solo il proprietario della tabella.';
+
+              COMMENT ON FUNCTION script.fn_azzera_tentativi_credenziale(integer, inet) IS
+                  'Azzera i tentativi falliti di una credenziale. Sempre i fallimenti consecutivi (attesa crescente); le righe di provenienza (freno): con p_provenienza la sola coppia da cui si e'' entrati (accesso riuscito: il freno sulla macchina di chi attacca resta), con NULL tutte (reset della password riuscito: la password e'' cambiata e i tentativi sulla vecchia non contano piu''). Non tocca il blocco dell''amministratore, che toglie solo script.fn_sblocca_credenziale, ne'' deve_cambiare_password. Senza riga non c''e'' niente da azzerare. Nessun guard di permesso: login e reset girano prima che esista un utente. Per questo e'' senza EXECUTE per l''app: la chiamano script.fn_registra_tentativo_login e anagrafiche.fn_conferma_reset_password. SECURITY DEFINER del proprietario, search_path fissato.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON TABLE config.token_monouso IS
+                  'Il token monouso, in una sede sola: l''invito di una veste, il reset della password, la conferma di una domanda d''iscrizione. Si conserva solo l''hash (token_hash): il token in chiaro lo genera il backend e non passa per il database. Un token e'' di una credenziale (auth_user_id) o di una domanda d''iscrizione (iscrizione_id), mai di tutte e due (chk_token_monouso_di_chi), e cade con chi lo possiede. Lo scrivono i verbi: anagrafiche.fn_emetti_invito_veste, anagrafiche.fn_emetti_reset_password, anagrafiche.fn_registra_iscrizione. Si legge senza consumarlo con config.fn_leggi_token e si consuma con config.fn_consuma_token (non usato, non scaduto, una volta sola), che chiamano i verbi del link: anagrafiche.fn_accetta_invito_veste, anagrafiche.fn_conferma_reset_password, anagrafiche.fn_conferma_iscrizione. Scade con cleanup_at, col framework CLEANUP.';
+
+              COMMENT ON FUNCTION anagrafiche.fn_togli_revoca_veste(anagrafiche.identita_digitali.id%TYPE) IS
+                  'Verbo: il nuovo invito dell''amministratore toglie il segno della revoca (revocata_at, revocata_da_user_id) da tutte le vesti della quaterna (credenziale, ruolo anagrafico, tipo, azienda) di p_identita_id, la stessa con cui anagrafiche.trgfn_identita_digitali_guard_revoca legge il segno: la revoca su un''azienda non si toglie da un''altra. La veste resta spenta: la accende il link dell''invito (anagrafiche.fn_accetta_invito_veste). La chiama il verbo che emette il link, anagrafiche.fn_emetti_invito_veste. Ritorna se ha tolto un segno; idempotente. Permesso: anagrafiche.fn_guard_gestione_veste sul tipo e sull''azienda della veste, dall''utente della sessione e anche quando non c''e'' niente da togliere (E_PERMESSO_NEGATO, E_SCOPE_EMITTENTE). La veste con l''azienda vuole la porta principale dell''azienda, da cui parte il link (script.fn_url_porta_principale): senza, E_AZIENDA_SENZA_PORTA. Veste assente: E_VESTE_NON_TROVATA; id NULL o non positivo: E_SCRIPT_CHIAMATA_NON_VALIDA. SECURITY DEFINER, search_path fissato: il segno lo tocca solo il proprietario della tabella.';
+
+              COMMENT ON FUNCTION script.fn_azzera_tentativi_credenziale(integer, inet) IS
+                  'Azzera i tentativi falliti di una credenziale. Sempre i fallimenti consecutivi (attesa crescente); le righe di provenienza (freno): con p_provenienza la sola coppia da cui si e'' entrati (accesso riuscito, ramo successo di fn_registra_tentativo_login — il freno sulla macchina di chi attacca resta), con NULL tutte (reset password riuscito, D-2: la password e'' cambiata e i tentativi sulla vecchia non contano piu''). Non tocca il blocco dell''admin (D-B3: lo toglie solo fn_sblocca_credenziale) ne'' deve_cambiare_password. Senza riga non c''e'' niente da azzerare. SECURITY DEFINER del PROPRIETARIO, non di un superuser, search_path bloccato; nessun guard di permesso, dichiarato (login e reset girano prima che esista un utente). Brief: brief-db-blocco-login-per-credenziale §3.2.';

@@ -17,10 +17,11 @@
 -- pgTAP test ANTI-REGRESSIONE — il PERIMETRO della row level security.
 --
 -- ChangeSet di riferimento: 20260909-75 (registro), 20260909-76 (vista),
---                           20260909-77 (seed del debito)
+--                           20260909-77 (seed del debito), 20261210-56 (una
+--                           tabella senza privilegi di terzi non e' scoperta)
 -- Brief: brief-db-perimetro-emittente-righe-documento §8 e §10
 --
--- Indice test (plan 8):
+-- Indice test (plan 10):
 --   1) ⭐ il criterio vede ancora le DODICI tabelle che il brief aveva misurato
 --      — o sono state armate davvero
 --   2) ⛔ IL PRESIDIO: nessuna riga fuori da DEBITO_DICHIARATO
@@ -33,6 +34,10 @@
 --      nessun padre protetto (COSTRUITO)
 --   8) ⛔ una riga di registro che non ha piu' il suo difetto esce
 --      DEBITO_ESTINTO (COSTRUITO)
+--   9) una figlia su cui nessuno oltre al proprietario ha privilegi non e'
+--      scoperta: non c'e' nessuno a cui filtrare (COSTRUITO)
+--  10) ⛔ e rientra al primo privilegio concesso, anche su una colonna sola e
+--      anche a un ruolo che non e' l'app (COSTRUITO)
 --
 -- ────────────────────────────────────────────────────────────────
 -- ⛔ IL PROBLEMA, E PERCHE' NON SI VEDE.
@@ -84,7 +89,7 @@ BEGIN;
 --   file sarebbe verde per sottrazione.
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(8);
+SELECT plan(10);
 
 -- ============================================================
 -- 1. ⭐ IL CRITERIO NON SI E' RISTRETTO
@@ -163,6 +168,16 @@ CREATE TABLE dbops.pgtap_rls_figlia (
     contratto_id bigint NOT NULL REFERENCES vendite.contratti (id)
 );
 
+-- Aperta all'app per costruzione, e non per come sono i privilegi di default.
+GRANT SELECT ON dbops.pgtap_rls_figlia TO zeroerp_app;
+
+-- La stessa figlia, chiusa a tutti: la raggiunge solo il proprietario.
+CREATE TABLE dbops.pgtap_rls_figlia_chiusa (
+    id           bigint PRIMARY KEY,
+    contratto_id bigint NOT NULL REFERENCES vendite.contratti (id)
+);
+REVOKE ALL ON dbops.pgtap_rls_figlia_chiusa FROM PUBLIC, zeroerp_app;
+
 -- Stessa parentela, ma armata davvero: deve USCIRE dal perimetro.
 CREATE TABLE dbops.pgtap_rls_figlia_armata (
     id           bigint PRIMARY KEY,
@@ -238,7 +253,7 @@ SELECT is(
 );
 
 -- ============================================================
--- 4..8. I cinque casi costruiti, uno per proprieta' e una tabella per caso
+-- 4..10. I casi costruiti, uno per proprieta' e una tabella per caso
 -- ============================================================
 SELECT is(
     (SELECT v.stato FROM dbops.vw_rls_perimetro_scoperto v
@@ -276,11 +291,26 @@ SELECT is(
     '8. una riga di registro che non ha piu'' il suo difetto esce DEBITO_ESTINTO: il registro non puo'' marcire nel verso permissivo'
 );
 
+SELECT is_empty(
+    $$SELECT nome_tabella FROM dbops.vw_rls_perimetro_scoperto
+       WHERE schema_tabella = 'dbops' AND nome_tabella = 'pgtap_rls_figlia_chiusa'$$,
+    '9. una figlia che solo il proprietario raggiunge non e'' scoperta: non c''e'' nessuno a cui filtrare'
+);
+
+GRANT SELECT (id) ON dbops.pgtap_rls_figlia_chiusa TO zeroerp_log;
+SELECT is(
+    (SELECT v.stato FROM dbops.vw_rls_perimetro_scoperto v
+      WHERE v.schema_tabella = 'dbops' AND v.nome_tabella = 'pgtap_rls_figlia_chiusa'),
+    'NON_DICHIARATO',
+    '10. e rientra al primo privilegio concesso: basta una colonna, a un ruolo qualunque'
+);
+
 DELETE FROM dbops.rls_perimetro_debito WHERE id = 999001;
 DROP TABLE dbops.pgtap_rls_debito_pagato;
 DROP TABLE dbops.pgtap_rls_policy_inerte;
 DROP TABLE dbops.pgtap_rls_innocua;
 DROP TABLE dbops.pgtap_rls_figlia_armata;
+DROP TABLE dbops.pgtap_rls_figlia_chiusa;
 DROP TABLE dbops.pgtap_rls_figlia;
 
 SELECT * FROM finish();

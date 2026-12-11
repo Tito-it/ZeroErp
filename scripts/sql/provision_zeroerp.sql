@@ -754,6 +754,17 @@ FROM (VALUES ('anagrafiche.identita_digitali')) AS t(nome)
 WHERE to_regclass(t.nome) IS NOT NULL
 \gexec
 
+-- ⭐ IL TOKEN E' DEI VERBI (dal 2026-12-11): brief brief-db-accessi-area-clienti
+--   §5.15.16, F. Su `config.token_monouso` l'applicazione non ha NESSUN privilegio,
+--   nemmeno la lettura: un token scritto a mano vale una password o una veste, e ci
+--   arrivano solo i verbi DEFINER. Stesso elenco di `v_tabelle_nessun_accesso_app`
+--   nel loop 20260205-41 e del forward 90_end/20261210-60;
+--   `db/pgtap/config/test-token-postura-app-v1.sql` lo dice se non lo fa.
+SELECT format('REVOKE ALL ON TABLE %s FROM %I', t.nome, :'app_role')
+FROM (VALUES ('config.token_monouso')) AS t(nome)
+WHERE to_regclass(t.nome) IS NOT NULL
+\gexec
+
 -- ⭐ LA PORTA DEL PANNELLO DI CONFIGURAZIONE (dal 2026-09-25): brief
 --   brief-db-pannello-config-verbo-generico, sezione 3.5. `magazzino.causali` la
 --   scrive solo il verbo config.fn_pannello_scrivi; `config.tabelle_gestibili` e'
@@ -874,7 +885,13 @@ WHERE (n.nspname, p.proname) IN (
         --   verbi del link. Forward 90_end/20261210-16; presidio config/test-token-verbi-v1.
         ('anagrafiche', 'fn_accendi_veste'),
         ('config', 'fn_leggi_token'),
-        ('config', 'fn_spegni_token_pendenti'))
+        ('config', 'fn_spegni_token_pendenti'),
+        -- ⭐ Dal 2026-12-11 il segno della revoca (ci si arriva dall'invito,
+        --   anagrafiche.fn_emetti_invito_veste) e il freno del login (dal login e dalla
+        --   conferma del reset). Forward 90_end/20261210-60; presidio
+        --   config/test-token-postura-app-v1.
+        ('anagrafiche', 'fn_togli_revoca_veste'),
+        ('script', 'fn_azzera_tentativi_credenziale'))
   AND p.prokind = 'f'
 \gexec
 

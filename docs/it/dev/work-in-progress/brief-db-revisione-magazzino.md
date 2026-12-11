@@ -2,10 +2,10 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-11
 
-**Riparte: Tid**, con la prova a video della richiesta del §15.6 (fatta dal team BE/FE il 2026-12-11, §15.7)
-e il via, col range, al giro 5. **Q25 (c)** è decisa il 2026-12-11 (§15.5) ed entra nel giro 5.
-**Poi la sessione DB**, con la richiesta del §15.7: la colonna del ritiro nelle liste 80 e 81, che dal FE non si può
-aggiungere.
+**Riparte: il team BE/FE**, con la richiesta del §15.6. Prima di tutto le otto voci in `it.json` e `en.json`: senza, il
+cancello `check-i18n-keys` è **rosso**, e lo è già dalla rigenerazione della doc del 2026-12-11.
+**In parallelo Tid**, con il via e il range per due lavori DB: il giro della **Q25** (§15.5), decisa il 2026-12-11 e **non
+sviluppata**, e il giro 5.
 Il **giro 4** (le anagrafiche) è chiuso lato DB: i ventuno changeSet `20261210-34 … -54` e i CSV sono applicati su dbdev e
 sullo scratch dal 2026-12-11, la verifica è fatta, la doc è rigenerata, i test sono verdi (§15.5).
 Il team BE/FE ha chiuso la richiesta del giro 3 (§14.5); resta facoltativa l'etichetta «A sistema».
@@ -58,8 +58,8 @@ riapre due, Q3 e Q9 (§12). Il giro 0 (la documentazione) è fatto, la doc rigen
 | 7 | sessione DB | La guida del magazzino (decisione di Tid, 2026-12-05) | §5.1 | 5, 6 |
 | 8 | team BE/FE | Le ricadute dei giri di codice | §10 | 5 |
 
-**Decisioni aperte di Tid:** nessuna; manca il via al giro 5.
-**Da committare:** niente. Il giro 4 è committato, DB e BE/FE, il 2026-12-11.
+**Decisioni aperte di Tid:** nessuna; mancano il via al giro della Q25 e quello al giro 5.
+**Da committare:** la decisione Q25 in questo brief e in `.codex/PROJECT_CONTEXT.md`. Il giro 4 è committato il 2026-12-11.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-05. **A chi:** Tid e team DB.
 > **Origine:** richiesta di Tid, 2026-12-05: una revisione dello schema `magazzino` sullo stile di
@@ -130,7 +130,8 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettagli
   * [x] Giro 4: il via e il range `20261210-34 … -54` (Tid, 2026-12-10)
   * [x] Giro 4: changeSet, CSV, pgTAP, pagine, guide, la concorrenza con due sessioni (2026-12-10, §15.5)
   * [x] Giro 4: `/verifica-db` in una sessione nuova (2026-12-11, §15.5)
-  * [x] Giro 4: Q25 (c), il pulsante «Annulla» di un reso che il DB rifiuta di annullare; si fa nel giro 5 (Tid, 2026-12-11)
+  * [x] Giro 4: Q25 (a), il pulsante «Annulla» di un reso su un magazzino ritirato (Tid, 2026-12-11)
+  * [ ] Giro della Q25: il via e il range (Tid), poi changeSet, pgTAP e pagine
   * [x] Giro 4: apply su dbdev e scratch, doc rigenerata, test verdi (Tid, 2026-12-11)
   * [x] Giro 4: le modifiche del team BE/FE (2026-12-11, §15.7)
 * **Fase 5 — Il giro dei metadati** (§7)
@@ -1248,10 +1249,23 @@ non è un motivo a sé: lo copre la merce non più in magazzino, che va detta pe
 Il permesso e lo stato restano dove sono. Ricadute: una o più `reason_key` nuove per il FE, e il passo 11.10 di
 `collaudo-in-app-magazzino`, che oggi si aspetta il rifiuto al clic.
 
-**Raccomandazione: (c)**, dentro il giro 5 (i documenti interni, lucchetti e simmetria delle famiglie). Non revoca nessuna
-decisione: lo storno resta rifiutato come da Q20 (a). Letto dalla doc auto-generata, non ancora provato.
+**Decisa da Tid il 2026-12-11: (a), come raccomandato.** Non è sviluppata: aspetta il via e il range.
 
-### 15.6 Richiesta al team BE/FE — ✅ fatta il 2026-12-11 (§15.7)
+Da sapere prima di cominciare (lettura dei changeSet del 2026-12-11, niente è scritto né provato):
+
+* `script.fn_check_reso_merce` dà già i motivi di magazzino, ma il pulsante li usa solo per «Conferma». Non si riusa
+  com'è per «Annulla»: i suoi motivi riguardano il rientro della merce, non lo storno. Serve una check dell'annullo, letta
+  sia dal pulsante sia da `vendite.fn_annulla_reso`.
+* Vale anche per l'**ubicazione** ritirata: la primitiva rifiuta lo storno in tutti e due i casi.
+* Si guardano i movimenti che il reso ha a registro, non la testata: un reso senza carichi non ha niente da stornare, e
+  si annulla anche se il magazzino è ritirato.
+* Le chiavi `magazzino.riga.blocco.magazzino_ritirato` e `magazzino.riga.blocco.ubicazione_ritirata` esistono già
+  (§15.6): si valuta se bastano, prima di aggiungerne una.
+* **Da censire nello stesso giro:** il verbo rifiuta anche il reso con merce già riconsegnata
+  (`E_RESO_ANNULLO_CON_RICONSEGNE`), e il pulsante non lo dice. È lo stesso difetto. Da guardare anche l'annullo della
+  bolla, che storna con la stessa funzione.
+
+### 15.6 Richiesta al team BE/FE
 
 Si può cominciare: l'apply e la rigenerazione della doc sono del 2026-12-11. L'elenco viene da una ricerca in sola lettura nel codice del 2026-12-10.
 

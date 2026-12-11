@@ -14,7 +14,7 @@ CREATE FUNCTION fn_invito_pendente_della_veste(p_identita_id bigint)
 CREATE OR REPLACE FUNCTION config.fn_invito_pendente_della_veste(p_identita_id bigint)
  RETURNS TABLE(scade_at timestamp with time zone, emesso_at timestamp with time zone)
  LANGUAGE sql
- STABLE SECURITY DEFINER
+ STABLE SECURITY DEFINER ROWS 1
  SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 BEGIN ATOMIC
  SELECT max(t.scadenza) AS max,

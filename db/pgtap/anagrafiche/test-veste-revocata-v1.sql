@@ -8,7 +8,8 @@
 --            -54 (fn_revoca_veste), -55 (fn_togli_revoca_veste),
 --            -57 (fn_stato_veste); 90_end/20261127-09 e 90_end/20261210-16 (l'app
 --            non scrive le vesti: 4, 5, 13, 16); 20261210-07 (la revoca spegne gli
---            inviti: 12, 18)
+--            inviti: 12, 18); 90_end/20261210-60 (l'app toglie il segno solo col
+--            nuovo invito: 19-24)
 -- Brief: brief-db-accessi-area-clienti, giro 1; §5.14 (la porta principale
 --   dell'azienda per il nuovo invito, D-PO-3); §5.15.16, F
 --
@@ -52,9 +53,10 @@
 --       lo stato e' REVOCATA e nessun invito resta in volo
 --   Il nuovo invito
 --   19) un operatore senza permessi non toglie il segno, nemmeno dove non c'e'
---   20) il super admin toglie il segno: true, dalla coppia intera
+--   20) il nuovo invito del super admin toglie il segno, dalla coppia intera
 --   21) dopo, il link di un invito nuovo accende
---   22) togliere di nuovo: false
+--   22) l'app non toglie il segno da sola: fn_togli_revoca_veste la chiama il verbo
+--       (che cosa rende lo prova script/test-fn-riattiva-utente-tecnico, 10)
 --   Gli argomenti
 --   23) veste assente -> E_VESTE_NON_TROVATA, dai due verbi
 --   24) id NULL -> E_SCRIPT_CHIAMATA_NON_VALIDA
@@ -160,6 +162,15 @@ END $$;
 
 CREATE OR REPLACE FUNCTION pg_temp.id(p_nome text) RETURNS bigint
 LANGUAGE sql AS $$ SELECT identita_id FROM _c WHERE nome = p_nome $$;
+
+-- L'istruzione che emette un invito nuovo, per pg_temp.codice: e' la porta da cui
+-- l'app toglie il segno.
+CREATE OR REPLACE FUNCTION pg_temp.invita(p_veste anagrafiche.identita_digitali.id%TYPE, p_nome text,
+                                          p_tipo text DEFAULT 'INVITO_PORTALE') RETURNS text
+LANGUAGE sql AS $$
+    SELECT format('SELECT anagrafiche.fn_emetti_invito_veste(%s, %L, %L, now() + interval ''1 day'')',
+                  COALESCE(p_veste::text, 'NULL'), (SELECT k FROM _k) || p_nome, p_tipo);
+$$;
 
 -- ============================================================
 -- 1-3 La forma
@@ -344,9 +355,8 @@ SELECT is(
 SELECT pg_temp.agisci((SELECT auth_user_id FROM _op));
 SELECT is(
     format('%s|%s',
-           pg_temp.codice(format('SELECT anagrafiche.fn_togli_revoca_veste(%s)', pg_temp.id('c1'))),
-           pg_temp.codice(format('SELECT anagrafiche.fn_togli_revoca_veste(%s)',
-                                 (SELECT identita_id FROM _bersaglio)))),
+           pg_temp.codice(pg_temp.invita(pg_temp.id('c1'), 'c1-negato')),
+           pg_temp.codice(pg_temp.invita((SELECT identita_id FROM _bersaglio), 'op-negato', 'INVITO_OPERATORE'))),
     'E_PERMESSO_NEGATO|E_PERMESSO_NEGATO',
     '19) senza permesso il segno non si toglie, nemmeno su una veste che non lo porta');
 
@@ -354,20 +364,23 @@ SELECT is(
 -- revoca come una veste spenta qualunque.
 SELECT pg_temp.agisci((SELECT auth_user_id FROM _sa));
 SELECT anagrafiche.fn_revoca_veste((SELECT id FROM _nuova));
-CREATE TEMP TABLE _t1 AS SELECT anagrafiche.fn_togli_revoca_veste(pg_temp.id('c1')) AS tolto;
+-- Il segno c'era su tutte e due le righe: senza, lo zero qui sotto non direbbe niente.
+CREATE TEMP TABLE _t1 AS
+SELECT count(*) AS col_segno FROM anagrafiche.identita_digitali
+ WHERE auth_user_id = (SELECT auth_user_id FROM _c WHERE nome = 'c1') AND revocata_at IS NOT NULL;
+SELECT anagrafiche.fn_emetti_invito_veste(pg_temp.id('c1'), (SELECT k FROM _k) || 'c1-nuovo', 'INVITO_PORTALE',
+                                          now() + interval '1 day');
 SELECT is(
-    (SELECT format('%s|%s', t.tolto,
+    (SELECT format('%s -> %s', t.col_segno,
                    (SELECT count(*) FROM anagrafiche.identita_digitali
                      WHERE auth_user_id = (SELECT auth_user_id FROM _c WHERE nome = 'c1')
                        AND revocata_at IS NOT NULL))
        FROM _t1 t),
-    't|0',
-    '20) il super admin toglie il segno, da tutte le righe della coppia');
+    '2 -> 0',
+    '20) il nuovo invito del super admin toglie il segno, da tutte le righe della coppia');
 
 -- ⚠️ L'accensione e la lettura in due istruzioni: nella stessa, la lettura
 --   vedrebbe la snapshot di prima.
-SELECT anagrafiche.fn_emetti_invito_veste(pg_temp.id('c1'), (SELECT k FROM _k) || 'c1-nuovo', 'INVITO_PORTALE',
-                                          now() + interval '1 day');
 CREATE TEMP TABLE _a1 AS
 SELECT a.identita_id = pg_temp.id('c1') AS sua
   FROM anagrafiche.fn_accetta_invito_veste((SELECT k FROM _k) || 'c1-nuovo', ARRAY['INVITO_PORTALE'], NULL, NULL) a;
@@ -379,9 +392,9 @@ SELECT is(
     '21) dopo il nuovo invito il link accende');
 
 SELECT is(
-    anagrafiche.fn_togli_revoca_veste(pg_temp.id('c1')),
+    has_function_privilege('zeroerp_app', 'anagrafiche.fn_togli_revoca_veste(bigint)', 'EXECUTE'),
     false,
-    '22) togliere di nuovo: non c''e'' piu'' niente da togliere');
+    '22) il segno da solo l''app non lo toglie: passa dal nuovo invito');
 
 -- ============================================================
 -- 23-24 Gli argomenti
@@ -389,14 +402,14 @@ SELECT is(
 SELECT is(
     format('%s|%s',
            pg_temp.codice('SELECT anagrafiche.fn_revoca_veste(999999999999)'),
-           pg_temp.codice('SELECT anagrafiche.fn_togli_revoca_veste(999999999999)')),
+           pg_temp.codice(pg_temp.invita(999999999999, 'assente'))),
     'E_VESTE_NON_TROVATA|E_VESTE_NON_TROVATA',
     '23) una veste assente: E_VESTE_NON_TROVATA, dai due verbi');
 
 SELECT is(
     format('%s|%s',
            pg_temp.codice('SELECT anagrafiche.fn_revoca_veste(NULL)'),
-           pg_temp.codice('SELECT anagrafiche.fn_togli_revoca_veste(NULL)')),
+           pg_temp.codice(pg_temp.invita(NULL, 'nullo'))),
     'E_SCRIPT_CHIAMATA_NON_VALIDA|E_SCRIPT_CHIAMATA_NON_VALIDA',
     '24) id NULL: E_SCRIPT_CHIAMATA_NON_VALIDA');
 

@@ -1,6 +1,6 @@
 ## Documentazione Concettuale -- Tabella `config.token_monouso`
 
-> **Ultimo aggiornamento**: 10 dicembre 2026
+> **Ultimo aggiornamento**: 11 dicembre 2026
 >
 > Vedi anche
 >
@@ -46,6 +46,12 @@ chiesto il reset.
 ### Chi scrive e chi legge
 
 Un link si emette, si legge e si usa **solo dai verbi**. Il backend genera il token e passa l'hash.
+
+⛔ L'applicazione non ha **nessun privilegio** sulla tabella, nemmeno la lettura: un token scritto a mano vale
+una password o una veste. I verbi girano come proprietario. Per questo la tabella non ha la row level
+security, pur avendo due chiavi esterne verso tabelle protette: non c'è un lettore a cui filtrare. Chi le
+desse un privilegio la farebbe ricomparire in
+[dbops.vw_rls_perimetro_scoperto](/dbzero/dbops/views/vw_rls_perimetro_scoperto).
 
 | Flusso | Emettere | Chiedere se vale, senza consumarlo | Usare il link |
 | --- | --- | --- | --- |

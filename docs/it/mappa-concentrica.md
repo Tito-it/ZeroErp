@@ -229,7 +229,7 @@ e le sette partizioni di `vendite.note`.
 
 |                     |                                                                                                                                                        |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Come si misura ora  | `dbops.vw_rls_perimetro_scoperto` — criterio **transitivo**: *ogni tabella con una FK verso una tabella in RLS*                                        |
+| Come si misura ora  | `dbops.vw_rls_perimetro_scoperto` — criterio **transitivo**: *ogni tabella con una FK verso una tabella in RLS*, se la raggiunge un ruolo diverso dal proprietario |
 | Dove vive il debito | `dbops.rls_perimetro_debito`, una riga per tabella **con la sua ragione tecnica**                                                                      |
 | L'invariante        | ⛔ **non** «la vista è vuota»: è «nessuna riga fuori da `DEBITO_DICHIARATO`». Un cancello rosso dal primo giorno viene disattivato                      |
 | Stato               | **6 righe** di debito dichiarato. Le tabelle nuove entrano nel criterio **da sole** |

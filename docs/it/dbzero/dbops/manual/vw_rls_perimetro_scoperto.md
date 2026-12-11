@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `dbops.vw_rls_perimetro_scoperto`
 
-> **Ultimo aggiornamento**: 4 novembre 2026
+> **Ultimo aggiornamento**: 11 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -38,12 +38,18 @@ indipendenti:
 
 | `criterio` | Quando una tabella vi entra |
 | --- | --- |
-| `FIGLIA_DI_TABELLA_PROTETTA` | ha una FK verso una tabella con la row level security accesa, e lei non ha sia la RLS accesa sia almeno una policy |
+| `FIGLIA_DI_TABELLA_PROTETTA` | ha una FK verso una tabella con la row level security accesa, lei non ha sia la RLS accesa sia almeno una policy, e un ruolo diverso dal proprietario ha un privilegio su di lei |
 | `POLICY_INERTE` | porta almeno una policy e ha la row level security spenta: la regola è scritta e non si applica |
+
+⭐ **Una tabella che nessuno raggiunge non è scoperta.** La row level security filtra chi non possiede la
+tabella: se l'unico ad arrivarci è il proprietario, non c'è nessuno a cui filtrare. Conta un privilegio
+sulla tabella o su una sua colonna, di qualunque ruolo, `PUBLIC` compreso: la vista legge i privilegi e non
+nomina nessuno. Se un giorno un privilegio torna, la tabella ricompare `NON_DICHIARATO`. Vale solo per la
+figlia: una policy scritta e spenta resta un difetto anche dove non arriva nessuno.
 
 Ne discendono due cose:
 
-* una tabella **nuova**, appesa a un documento protetto, compare qui da sola;
+* una tabella **nuova**, appesa a un documento protetto e aperta all'applicazione, compare qui da sola;
 * il controllo **si estende**: chiusa una tabella, le sue figlie entrano nel perimetro al giro
   successivo.
 
@@ -90,7 +96,8 @@ la risposta non dipende da chi interroga.
   criterio ammesso dal registro è un ramo vivo della vista; su casi costruiti, una figlia nuova di una
   tabella protetta esce `NON_DICHIARATO` e armata esce dal perimetro, una figlia di una tabella non
   protetta non entra, una policy con la RLS spenta esce `POLICY_INERTE`, una riga di registro senza più
-  difetto esce `DEBITO_ESTINTO`.
+  difetto esce `DEBITO_ESTINTO`, una figlia che solo il proprietario raggiunge non entra e rientra col
+  privilegio di un ruolo qualunque, anche su una colonna sola.
 * `db/pgtap/dbops/test-catalogo-presidi-v1.sql` — ogni vista di presidio, questa compresa, è a
   catalogo, e lo stato della colonna dichiarata esiste davvero sulla vista.
 * `db/pgtap/rls/test-rls-magazzino-perimetro-v1.sql` e
@@ -104,6 +111,9 @@ la risposta non dipende da chi interroga.
 * 2026-09-09 — nasce con il registro del debito (`brief-db-perimetro-emittente-righe-documento`, §8 e
   §10). Lo stesso giorno le partizioni delle note dei documenti avevano ciascuna la sua policy, ed erano
   leggibili per intero dalla tabella padre.
+* 2026-12-11 — una figlia entra nel perimetro solo se un ruolo diverso dal proprietario la raggiunge
+  (`20261210-56`, `brief-db-accessi-area-clienti`): `config.token_monouso` è chiusa all'applicazione e non
+  ha bisogno di una policy.
 
 ---
 
