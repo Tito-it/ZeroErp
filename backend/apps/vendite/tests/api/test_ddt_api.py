@@ -262,7 +262,10 @@ class TestDdtApi(JwtMockedApiTest):
         self.assertEqual(data["tipi_ammessi"][0]["tipo_indirizzo_codice_interno"], "CON")
         mock_list.assert_called_once_with(7)
 
+    # Il SUPER_ADMIN ha TUTTO sull'indirizzo, che la scelta dall'anagrafica chiede:
+    # lo decide il DB (chi non lo ha: `test_indirizzi_documento_permessi_api`).
     @patch(_AUTH, return_value=(Mock(), None))
+    @patch("apps.core.api.permissions.PermissionResolver.get_livello_oggetto", new=lambda *_a, **_k: "TUTTO")
     @patch(f"{_SVC}.upsert_indirizzo")
     def test_indirizzi_upsert_ok(self, mock_ups, _auth) -> None:
         mock_ups.return_value = {"id": 3, "ddt_id": 7, "tipo_indirizzo_id": 10}

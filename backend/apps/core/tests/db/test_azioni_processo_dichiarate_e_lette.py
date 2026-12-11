@@ -109,7 +109,7 @@ _SEDE_PER_DOPO: dict[str, str] = {
 #   `<chiave>_passaggio` dalla view — i valori sono quelli che P-2 raccoglie
 #   dalle view, e quelli delle matrici, che P-3 legge dal DB.
 _INOLTRI: dict[tuple[str, str], str | None] = {
-    ("apps.core.api.permissions", "valuta"): None,
+    ("apps.core.api.permissions", "_valuta_porta"): None,
     ("apps.ui.api.views_admin", "_require_any_action"): "codenames",
 }
 
