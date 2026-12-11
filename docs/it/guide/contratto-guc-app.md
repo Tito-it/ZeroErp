@@ -1,14 +1,15 @@
 # Guida — Contratto GUC `app.*`
 
-> **Ultimo aggiornamento**: 9 dicembre 2026
+> **Ultimo aggiornamento**: 11 dicembre 2026
 >
 > **Destinatari**: backend Django (authentication class, middleware), autori di funzioni DB e policy RLS
 >
 > **Vedi anche** — funzioni e trigger DB:
 >
-> * [script.fn_current_identita_context](/dbzero/script/funzioni/fn_current_identita_context) — la tripla letta dal DB in un colpo solo, o `NULL` se incompleta
+> * [script.fn_current_identita_context](/dbzero/script/funzioni/fn_current_identita_context) — la tripla letta dal DB in un colpo solo, campo per campo
 > * [script.fn_utente_di_sessione](/dbzero/script/funzioni/fn_utente_di_sessione) — `app.current_user_id` letto come id dell'utente, da funzioni e viste
 > * [script.fn_veste_della_sessione](/dbzero/script/funzioni/fn_veste_della_sessione) — la veste della sessione letta **prima** delle GUC: una riga se è della credenziale ed è utilizzabile oggi
+> * [script.fn_get_user_profile](/dbzero/script/funzioni/fn_get_user_profile) — il profilo dell'utente, nella veste della sessione
 > * [script.fn_denominazione_della_credenziale](/dbzero/script/funzioni/fn_denominazione_della_credenziale) — il nome di chi sta dietro una credenziale, anche dalle richieste anonime
 > * [script.fn_get_identita_ba_perimetro](/dbzero/script/funzioni/fn_get_identita_ba_perimetro) · [script.fn_scope_ba_perimetro](/dbzero/script/funzioni/fn_scope_ba_perimetro) — il perimetro del cliente: i conti della sua veste, con l'azienda della veste
 > * [script.fn_scope_ba_ownership](/dbzero/script/funzioni/fn_scope_ba_ownership) · [script.fn_scope_ef_whitelist](/dbzero/script/funzioni/fn_scope_ef_whitelist) · [script.fn_check_user_emittente_scope](/dbzero/script/funzioni/fn_check_user_emittente_scope) — gli scope che le policy interrogano
@@ -141,7 +142,7 @@ Nessun service, nessuna view, nessun altro middleware deve settare i GUC d'ident
 **Request anonime.** Su una richiesta senza JWT valido le GUC d'identità **non vengono
 scritte** dagli step 2-5, e quelle eventualmente rimaste dalla richiesta precedente sono già
 state azzerate al passo 1. Quindi il DB legge valori vuoti: la tripla è `NULL`,
-`fn_current_identita_context()` non restituisce niente e le policy RLS fail-closed. Il valore
+`fn_current_identita_context()` restituisce tre `NULL` e le policy RLS fail-closed. Il valore
 che rende vera questa frase non è il `COMMIT` — è il reset. Ciò che una richiesta anonima deve
 sapere di una credenziale lo chiede a una funzione del DB, non alla tabella delle vesti: il
 nome per le email (il reset della password) a `script.fn_denominazione_della_credenziale`.
@@ -200,10 +201,16 @@ credenziale) girano coi diritti del proprietario, e non dipendono da chi guarda
 ### 4.2 Helper `fn_current_identita_context`
 
 [`script.fn_current_identita_context()`](/dbzero/script/funzioni/fn_current_identita_context)
-serve a chi ha bisogno di **tutta la tripla** e non di una colonna sola: la restituisce come
-record tipato, oppure `(NULL, NULL, NULL)` se **anche uno solo** dei tre valori manca o non è
-castabile. Chi la consuma non deve quindi ricontrollare i singoli campi: se `identita_id` è
-`NULL`, la tripla non è utilizzabile.
+serve a chi ha bisogno di **più di un valore** della tripla: la restituisce come record tipato,
+**campo per campo**. Un valore che manca è `NULL` e gli altri restano: che la tripla sia intera
+lo garantisce chi scrive le GUC (§2), non questa lettura, quindi chi la usa controlla i campi che
+gli servono. Un valore che non si converte nel suo tipo è un errore.
+
+Così fa il profilo dell'utente,
+[`script.fn_get_user_profile`](/dbzero/script/funzioni/fn_get_user_profile): il profilo è della
+veste in `app.current_identita_id`, e una sessione di portale senza quel valore è rifiutata,
+non ripiega sulla veste di operatore. È rifiutata anche una sessione dove la veste e
+`app.ruolo_applicativo` non concordano: i permessi del profilo leggono il secondo.
 
 ### 4.3 Trigger audit
 
@@ -252,8 +259,8 @@ corretto.**
   falliscono il gate → nessuna riga visibile
 * Le policy che leggono solo `current_identita_id` potrebbero passare: **questo
   e' un bug potenziale** se la policy e' mal scritta
-* `fn_current_identita_context()` restituisce NULL-tuple se anche una sola
-  componente e' mancante
+* `fn_current_identita_context()` restituisce `NULL` nella sola componente
+  mancante: chi la usa la controlla
 
 **Responsabilita' BE:** l'authentication class **non deve mai** settare
 parzialmente la tripla. Se la lettura di `identita_digitali` fallisce per
@@ -291,8 +298,8 @@ difesa su **entrambi i lati**, e in nessuno dei due si improvvisa.
   solo una parte dell'insieme ([esempio](#area-tecnica-esempi)).
 * **Lato DB** — chi ha bisogno della tripla non ricompone tre `current_setting` a mano: chiama
   [`script.fn_current_identita_context()`](/dbzero/script/funzioni/fn_current_identita_context),
-  che restituisce i tre valori **oppure `(NULL, NULL, NULL)`**. Il `NULL` è la risposta
-  fail-closed, e va letto come «questa sessione non ha un'identità utilizzabile».
+  che restituisce i tre valori, ciascuno `NULL` se la sua GUC è vuota. Un `current_identita_id`
+  `NULL` è la risposta fail-closed, e va letto come «questa sessione non ha un'identità utilizzabile».
 
 ⛔ **Nessuna cattura generica.** Un errore mentre si legge l'identità non deve diventare
 «procedo senza GUC»: o l'identità c'è e si scrive, o la richiesta si ferma.

@@ -18,6 +18,7 @@
 >
 > * [script.fn_veste_utilizzabile](/dbzero/script/funzioni/fn_veste_utilizzabile) — quando una veste conta «oggi»
 > * [script.fn_vesti_della_porta](/dbzero/script/funzioni/fn_vesti_della_porta) — le vesti che una porta apre a una credenziale
+> * [script.fn_get_user_profile](/dbzero/script/funzioni/fn_get_user_profile) — il profilo di chi è entrato, nella veste della sessione
 > * [anagrafiche.fn_invita_veste](/dbzero/anagrafiche/funzioni/fn_invita_veste) · [anagrafiche.fn_crea_veste](/dbzero/anagrafiche/funzioni/fn_crea_veste) — l'invito e la nascita di una veste esterna
 > * [script.fn_get_identita_ba_perimetro](/dbzero/script/funzioni/fn_get_identita_ba_perimetro) · [script.fn_scope_ba_perimetro](/dbzero/script/funzioni/fn_scope_ba_perimetro) — il perimetro del cliente: i suoi conti con l'azienda della veste
 > * [script.fn_get_identita_sr_perimetro](/dbzero/script/funzioni/fn_get_identita_sr_perimetro) · [script.fn_scope_sr_perimetro](/dbzero/script/funzioni/fn_scope_sr_perimetro) — il perimetro del fornitore
@@ -406,7 +407,7 @@ li legge, cosa succede quando mancano) è nel [Contratto GUC `app.*`](/guide/con
 
 Le tre dell'identità (`current_identita_id`, `ruolo_applicativo`, `soggetto_ruolo_id`) vanno **tutte o
 nessuna**: le policy sono fail-closed quando ne manca una. `script.fn_current_identita_context()`
-restituisce la tripla, o una tripla di `NULL` se non è coerente.
+legge la tripla campo per campo: un valore che manca è `NULL`.
 
 ### 6.3 Defense-in-depth, non sostituzione
 
@@ -522,6 +523,10 @@ il logout è comune (`/api/v1/auth/logout/`).
 * **Una veste per sessione.** La sessione porta la veste scelta, e la visibilità la decide il suo soggetto.
   «Entra per un altro soggetto» (`/api/v1/core/me/veste/`, nella scheda dell'utente) apre una sessione
   **nuova** e chiude quella di prima: un cambio di soggetto non riusa mai la sessione.
+* **Il profilo è della veste della sessione** (`script.fn_get_user_profile`). Chi entra dal portale legge il
+  nome del soggetto per cui è entrato, anche se è pure un operatore dell'azienda; la risorsa umana e
+  l'azienda di lavoro sono dell'operatore, e per le altre vesti mancano. Una veste di operatore spenta non
+  chiude l'ingresso da cliente.
 
 * **Il JWT** porta, oltre ai claim standard, `identita_id`: la riga di `identita_digitali` della sessione.
   È il dato autoritativo: non si ricava a runtime da `(auth_user, ruolo_applicativo)`, si legge dal token.
