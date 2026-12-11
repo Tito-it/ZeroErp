@@ -7,10 +7,10 @@ colorama==0.4.6
 deepmerge==4.0.1
 distlib==0.4.5
 EditorConfig==0.17.1
-filelock==4.4.2
+filelock==4.5.0
 hjson==3.1.0
 identify==2.6.20
-idna==3.21
+idna==3.22
 Jinja2==3.1.6
 jsbeautifier==2.0.3
 Markdown==3.11.4
@@ -39,7 +39,7 @@ tomli==2.5.0
 typing_extensions==4.16.0
 tzdata==2026.6
 urllib3==2.8.0
-virtualenv==21.17.1
+virtualenv==21.17.3
 wcmatch==13.0
 zensical==0.1.6
 zensical-ui==0.0.45
