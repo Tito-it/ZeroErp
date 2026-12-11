@@ -34,6 +34,7 @@ search:
 - [fn_canale_log_stringa](funzioni/fn_canale_log_stringa.md) — Dice se il **canale di log fuori transazione** (la connessione `dblink` dei registri) è acceso, e con quale stringa di connessione: restituisce la stringa se il canale è acceso, `NULL` se è spento o non configurato. È la regola unica per chi deve scrivere sul canale.
 - [fn_capability_promo_articolo](funzioni/fn_capability_promo_articolo.md) — Dice al dettaglio di una promo articolo **che cosa il form può proporre**: lo stato temporale della promo, se si modifica e perché no, quali colonne sono ferme e da quale data si possono scrivere inizio e fine. Il backend la passa al form intatta.
 - [fn_categoria_accesso](funzioni/fn_categoria_accesso.md)
+- [fn_categorie_accesso](funzioni/fn_categorie_accesso.md) — Dice la categoria di **tutte** le credenziali in una lettura: `SISTEMA`, `OPERATORE` o `ALTRO`, cioè in quale delle tre liste dell'area Accessi cade ognuna. È la sede unica della regola: `script.fn_categoria_accesso`, che risponde per una credenziale, la legge di qui.
 - [fn_change_user_emittenti_scope](funzioni/fn_change_user_emittenti_scope.md) — È il **verbo** con cui il SUPER_ADMIN porta un operatore su un'azienda, o la toglie a un SUPER_ADMIN. Dietro c'è il riquadro «Scope emittenti fiscali» del drawer Operatore.
 - [fn_check_accredito_annullabile](funzioni/fn_check_accredito_annullabile.md) — (latest review 25-08-2026)
 - [fn_check_almeno_un_super_admin_attivo](funzioni/fn_check_almeno_un_super_admin_attivo.md) — (latest review 19-04-2026)

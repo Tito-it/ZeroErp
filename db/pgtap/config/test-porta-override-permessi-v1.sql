@@ -17,6 +17,8 @@
 -- rev 2026-11-27 (brief-db-motivo-override-obbligatorio §6.3): il motivo di un
 --   override e' obbligatorio (20261126-80): le due voci della prima chiamata del
 --   caso 12 lo scrivono. La regola la collauda config/test-override-motivo-obbligatorio-v1.
+-- rev 2026-12-11 (brief-db-be-fe-permessi-sotto-oggetti): config.area_model_relations, le
+--   relazioni fra gli oggetti, entra nel caso 3 (90_end/20261211-04).
 --
 -- Semantica attesa (il contratto, non l'implementazione):
 --   - gli override utente (aree, azioni, oggetti) e i due cataloghi
@@ -43,7 +45,7 @@
 --    1) i tre verbi: SECURITY DEFINER, search_path fissato
 --    2) l'app esegue i tre verbi, e non la primitiva (PUBLIC nemmeno)
 --   la sola lettura
---    3) sulle cinque tabelle l'app ha SELECT e nessuna scrittura
+--    3) sulle sei tabelle l'app ha SELECT e nessuna scrittura
 --    4) un INSERT diretto di un override d'area a TUTTO per se stesso: 42501
 --    5) un UPDATE diretto del livello minimo di un'azione: 42501
 --    6) un DELETE diretto dal catalogo degli oggetti: 42501
@@ -122,13 +124,13 @@ SELECT is(
   (SELECT COALESCE(array_agg(t ORDER BY t), ARRAY[]::text[])
      FROM unnest(ARRAY['config.user_override_aree', 'config.user_override_azioni',
                        'config.user_override_oggetti', 'config.azioni_processo',
-                       'config.area_model_overrides']) AS t
+                       'config.area_model_overrides', 'config.area_model_relations']) AS t
     WHERE NOT has_table_privilege('zeroerp_app', t, 'SELECT')
        OR has_table_privilege('zeroerp_app', t, 'INSERT')
        OR has_table_privilege('zeroerp_app', t, 'UPDATE')
        OR has_table_privilege('zeroerp_app', t, 'DELETE')),
   ARRAY[]::text[],
-  '3) sulle cinque tabelle l''app ha SELECT e nessuna scrittura');
+  '3) sulle sei tabelle l''app ha SELECT e nessuna scrittura');
 
 SELECT is(
   dbops.fn_pgtap_codice_errore(format(

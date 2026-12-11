@@ -687,14 +687,15 @@ WHERE to_regclass(t.nome) IS NOT NULL
 -- ⭐ GLI OVERRIDE E I CATALOGHI DEI PERMESSI (dal 2026-11-27): brief
 --   brief-db-porte-aperte-dalla-sola-guc, giro 10-quater. Gli override utente li
 --   scrivono i verbi DEFINER col guard del SUPER_ADMIN, il provisioning di
---   sviluppo e i builder dei pgTAP dai verbi; i due cataloghi solo il seed.
---   Stesso elenco di `v_tabelle_sola_lettura_app` nel loop 20260205-41 e del
---   forward 90_end/20261126-62; `db/pgtap/config/test-porta-override-permessi-v1.sql`
+--   sviluppo e i builder dei pgTAP dai verbi; i due cataloghi solo il seed, e dal
+--   2026-12-11 anche le relazioni fra gli oggetti (config.area_model_relations).
+--   Stesso elenco di `v_tabelle_sola_lettura_app` nel loop 20260205-41 e dei
+--   forward 90_end/20261126-62 e 90_end/20261211-04; `db/pgtap/config/test-porta-override-permessi-v1.sql`
 --   lo dice se non lo fa.
 SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
 FROM (VALUES ('config.user_override_aree'), ('config.user_override_azioni'),
              ('config.user_override_oggetti'), ('config.azioni_processo'),
-             ('config.area_model_overrides')) AS t(nome)
+             ('config.area_model_overrides'), ('config.area_model_relations')) AS t(nome)
 WHERE to_regclass(t.nome) IS NOT NULL
 \gexec
 

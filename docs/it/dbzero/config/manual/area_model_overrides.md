@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `config.area_model_overrides`
 
-> **Ultimo aggiornamento**: 27 novembre 2026
+> **Ultimo aggiornamento**: 11 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -11,7 +11,8 @@ Architettura di riferimento:
 Tabelle correlate:
 >
 [config.aree_funzionali](/dbzero/config/tabelle/aree_funzionali) ·
-[config.user_override_oggetti](/dbzero/config/tabelle/user_override_oggetti)
+[config.user_override_oggetti](/dbzero/config/tabelle/user_override_oggetti) ·
+[config.area_model_relations](/dbzero/config/tabelle/area_model_relations)
 
 ---
 
@@ -43,6 +44,8 @@ Conseguenze da sapere prima di toccare il catalogo:
 
 * un oggetto che **diventa riservato**, o che **esce** dal catalogo, mentre ha
   override si ferma sulla FK. Gli override si tolgono prima;
+* un oggetto con **relazioni** padre/figlio (`config.area_model_relations`) si ferma allo
+  stesso modo, e in più **non cambia area**: padre e figlio stanno nella stessa;
 * un oggetto **entra** a catalogo solo quando tutte le porte lo chiedono
   (rotte del backend, `READONLY_MODELS` del frontend, verbo del pannello di
   configurazione). La ragione è nella guida, §4.3.

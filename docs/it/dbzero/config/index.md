@@ -8,6 +8,7 @@ search:
 ## 📚 Tabelle
 - [ambiti](tabelle/ambiti.md) — (rev 2026-08-21)
 - [area_model_overrides](tabelle/area_model_overrides.md)
+- [area_model_relations](tabelle/area_model_relations.md) — Dice quali oggetti del catalogo dei permessi sono **pezzi di altri**: gli indirizzi di un cliente, i contatti di un soggetto. Serve a chi assegna i permessi, che nella matrice trova il figlio accanto ai suoi padri.
 - [aree_funzionali](tabelle/aree_funzionali.md) — * Definire il **perimetro funzionale** su cui si applicano i livelli di accesso (TUTTO / LETTURA / BLOCCATO). * Fornire il **mapping area → schema DB** per la risoluzione automatica dei permessi in Django. * Gestire l'**ordine di visualizzazione** nell'interfaccia di configurazione profili reparto.
 - [aspetti_beni](tabelle/aspetti_beni.md) — (rev 2026-08-21)
 - [assets_ownership](tabelle/assets_ownership.md) — * Definire un **catalogo univoco e governato** delle modalità di proprietà degli asset. * Assicurare coerenza tra domini diversi (magazzino, installazioni, contratti, fatturazione, manutenzione). * Abilitare logiche avanzate, tra cui:
@@ -177,6 +178,7 @@ search:
 - [fn_sorgente_livelli](funzioni/fn_sorgente_livelli.md)
 - [fn_sorgente_tabella](funzioni/fn_sorgente_tabella.md)
 - [fn_spegni_token_pendenti](funzioni/fn_spegni_token_pendenti.md)
+- [trgfn_area_model_relations_guard_un_livello](funzioni/trgfn_area_model_relations_guard_un_livello.md) — Guard `BEFORE INSERT OR UPDATE` (fase `a10`) di `config.area_model_relations`. Le relazioni fra oggetti hanno due livelli soli: la matrice dei permessi mostra un figlio accanto ai suoi padri, non un albero. Un oggetto che è figlio in una riga non può essere padre in un'altra, e viceversa.
 - [trgfn_comuni_protect_update](funzioni/trgfn_comuni_protect_update.md) — (latest review 29-12-25) Impedire la modifica dei campi chiave di `config.comuni` quando il comune e' gia' utilizzato nello stradario.
 - [trgfn_credenziali_guard_ultimo_super_admin](funzioni/trgfn_credenziali_guard_ultimo_super_admin.md) — (scritta il 25-09-2026)
 - [trgfn_email_allegato_guard_solo_bozza](funzioni/trgfn_email_allegato_guard_solo_bozza.md)

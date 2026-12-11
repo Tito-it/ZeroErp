@@ -1,0 +1,110 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# UN FIGLIO NON E' MAI PADRE: config.area_model_relations ha due livelli soli
+#   Brief: brief-db-be-fe-permessi-sotto-oggetti §5.5 (D-SO-11, Tid 2026-12-04)
+#
+#   -- PERCHE' UN TRIGGER --------------------------------------------------------
+#   La regola confronta righe diverse della stessa tabella: ne' una CHECK ne' una FK la sanno
+#   dire. Il padre che compare come figlio, e il figlio che compare come padre, si rifiutano.
+#
+#   -- LA FORMA ------------------------------------------------------------------
+#   - BEFORE INSERT OR UPDATE, fase a10 (validita' del valore nuovo). Senza `OF`: il corpo
+#     giudica le quattro colonne insieme, e la tabella cambia solo dal seed.
+#   - In un UPDATE la tabella contiene ancora la riga di ieri: si esclude per id, altrimenti
+#     girare una relazione nel verso opposto si fermerebbe su se stessa.
+#   - La relazione di un oggetto con se stesso la ferma la CHECK, non il guard.
+#   - SECURITY INVOKER: la tabella non ha row level security.
+#
+#   -- IL LIMITE, DICHIARATO -----------------------------------------------------
+#   Due sessioni insieme non si vedono. Scrive solo il migratore, sotto il lucchetto di
+#   Liquibase, e l'app non ha privilegi di scrittura (90_end/20261211-04): nessun lucchetto qui.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/config/20261211-03-create-trgfn-area-model-relations-guard-un-livello-mctit.yaml
+
+  - changeSet:
+      id: 20261211-03-create-trgfn-area-model-relations-guard-un-livello
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Guard config.trgfn_area_model_relations_guard_un_livello e il suo trigger: un oggetto non e'
+        insieme padre e figlio (E_OGGETTO_PADRE_E_FIGLIO).
+      preConditions:
+        - onFail: HALT
+        - tableExists:
+            schemaName: config
+            tableName: area_model_relations
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION config.trgfn_area_model_relations_guard_un_livello()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $function$
+              -- Scopo: tenere a due i livelli delle relazioni fra oggetti: chi e' figlio non e' padre.
+              -- Solleva: E_OGGETTO_PADRE_E_FIGLIO, col nome dell'oggetto che farebbe le due parti.
+              DECLARE
+                  v_app_label  config.area_model_relations.padre_app_label%TYPE;
+                  v_model_name config.area_model_relations.padre_model_name%TYPE;
+                  v_campo      text;  -- il nome di una colonna: nessuna colonna di cui sia il riflesso
+              BEGIN
+                  IF EXISTS (SELECT 1
+                               FROM config.area_model_relations r
+                              WHERE r.id <> NEW.id
+                                AND r.figlio_app_label  = NEW.padre_app_label
+                                AND r.figlio_model_name = NEW.padre_model_name) THEN
+                      v_app_label  := NEW.padre_app_label;
+                      v_model_name := NEW.padre_model_name;
+                      v_campo      := 'padre_model_name';
+                  ELSIF EXISTS (SELECT 1
+                                  FROM config.area_model_relations r
+                                 WHERE r.id <> NEW.id
+                                   AND r.padre_app_label  = NEW.figlio_app_label
+                                   AND r.padre_model_name = NEW.figlio_model_name) THEN
+                      v_app_label  := NEW.figlio_app_label;
+                      v_model_name := NEW.figlio_model_name;
+                      v_campo      := 'figlio_model_name';
+                  END IF;
+
+                  IF v_campo IS NOT NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'config', 'config.trgfn_area_model_relations_guard_un_livello',
+                          'E_OGGETTO_PADRE_E_FIGLIO',
+                          jsonb_build_object('campo', v_campo,
+                                             'padre',  format('%s.%s', NEW.padre_app_label, NEW.padre_model_name),
+                                             'figlio', format('%s.%s', NEW.figlio_app_label, NEW.figlio_model_name)),
+                          NULL::uuid,
+                          format('%s.%s', v_app_label, v_model_name));
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION config.trgfn_area_model_relations_guard_un_livello() IS
+                'Guard BEFORE INSERT OR UPDATE di config.area_model_relations: le relazioni fra oggetti hanno due livelli soli, quindi un oggetto che e'' figlio in una riga non e'' padre in un''altra, e viceversa. Solleva E_OGGETTO_PADRE_E_FIGLIO col nome dell''oggetto. In modifica la riga non si confronta con se stessa. La relazione di un oggetto con se stesso la ferma la CHECK della tabella.';
+
+              DROP TRIGGER IF EXISTS trg_area_model_relations_a10_guard_un_livello_ins_upd ON config.area_model_relations;
+              CREATE TRIGGER trg_area_model_relations_a10_guard_un_livello_ins_upd
+                  BEFORE INSERT OR UPDATE ON config.area_model_relations
+                  FOR EACH ROW
+                  EXECUTE FUNCTION config.trgfn_area_model_relations_guard_un_livello();
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_area_model_relations_a10_guard_un_livello_ins_upd ON config.area_model_relations;
+              DROP FUNCTION IF EXISTS config.trgfn_area_model_relations_guard_un_livello();

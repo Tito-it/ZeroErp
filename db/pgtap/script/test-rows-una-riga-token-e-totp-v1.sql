@@ -8,8 +8,9 @@
 -- Brief: brief-db-accessi-area-clienti §5.15.16 (R-P26-1)
 --
 -- ⛔ ROWS non sta nel corpo: un CREATE OR REPLACE che non la ripete la riporta a
---   1000, con risultati identici (linee-guida-sql §13.7). In
---   anagrafiche.vw_accessi_altri stanno in LATERAL, e le stime si moltiplicano.
+--   1000, con risultati identici (linee-guida-sql §13.7). Dove una lista le
+--   chiama in LATERAL (fn_get_totp_device in anagrafiche.vw_accessi_altri) le
+--   stime si moltiplicano.
 --
 -- Elenco test (plan 2):
 --    1) le tre funzioni dichiarano ROWS 1

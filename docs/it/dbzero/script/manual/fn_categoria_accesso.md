@@ -1,7 +1,10 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_categoria_accesso()`
 
+> **Ultimo aggiornamento**: 11 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
+> [script.fn_categorie_accesso](/dbzero/script/funzioni/fn_categorie_accesso) ·
 > [script.fn_veste_di_sistema](/dbzero/script/funzioni/fn_veste_di_sistema) ·
 > [anagrafiche.vw_accessi_altri](/dbzero/anagrafiche/views/vw_accessi_altri) ·
 > [anagrafiche.vw_accessi_sistema](/dbzero/anagrafiche/views/vw_accessi_sistema)
@@ -36,9 +39,14 @@ lettura; e la riga la segnala [dbops.vw_credenziali_da_sanare](/dbzero/dbops/vie
 
 ### Forma
 
-`BEGIN ATOMIC`, `STABLE`: legge solo `anagrafiche.identita_digitali`. Un id senza vesti (o
-assente) è `ALTRO`, come in una lista: nessun guard sul parametro.
+`BEGIN ATOMIC`, `STABLE`. La regola sta in
+[fn_categorie_accesso](/dbzero/script/funzioni/fn_categorie_accesso), che la dà per tutte le
+credenziali: questa risponde per una. Un id senza vesti (o assente) lì non ha una riga, e qui è
+`ALTRO`: nessun guard sul parametro.
+
+⛔ Una lista che filtra per categoria legge quella, non questa a ogni riga.
 
 ### Test
 
-`db/pgtap/anagrafiche/test-area-accessi-v1.sql` (casi 2, 3, 7, 15).
+`db/pgtap/anagrafiche/test-area-accessi-v1.sql` (casi 2, 3, 7, 15);
+`db/pgtap/anagrafiche/test-accessi-altri-costo-sulla-pagina-v1.sql` (casi 2 e 3).

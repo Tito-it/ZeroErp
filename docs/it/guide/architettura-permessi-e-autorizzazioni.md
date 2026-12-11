@@ -11,6 +11,7 @@
 > * [config.profili_accesso_aree](/dbzero/config/tabelle/profili_accesso_aree) / [config.profili_accesso_azioni](/dbzero/config/tabelle/profili_accesso_azioni) — cosa concede un profilo
 > * [config.profili_accesso_bindings](/dbzero/config/tabelle/profili_accesso_bindings) — a chi e' legato un profilo
 > * [config.aree_funzionali](/dbzero/config/tabelle/aree_funzionali) / [config.azioni_processo](/dbzero/config/tabelle/azioni_processo) — il catalogo delle aree e delle azioni
+> * [config.area_model_overrides](/dbzero/config/tabelle/area_model_overrides) / [config.area_model_relations](/dbzero/config/tabelle/area_model_relations) — il catalogo degli oggetti e le relazioni padre/figlio fra loro
 > * [config.user_override_aree](/dbzero/config/tabelle/user_override_aree) / [config.user_override_oggetti](/dbzero/config/tabelle/user_override_oggetti) / [config.user_override_azioni](/dbzero/config/tabelle/user_override_azioni) — le eccezioni individuali
 > * [config.user_emittenti_fiscali](/dbzero/config/tabelle/user_emittenti_fiscali) — il perimetro di emittenti dell'operatore
 > * [config.scope_policy](/dbzero/config/tabelle/scope_policy) / [config.identita_scope_bindings](/dbzero/config/tabelle/identita_scope_bindings) — le policy di scope e i loro legami
@@ -309,6 +310,18 @@ scheda cliente, e il suo permesso e' sempre quello del cliente.
 (§4.1) e le azioni (§4.2). Spostare un oggetto in un'area dove un operatore ha
 `TUTTO`, o togliere il riservato a una tabella del kernel, cambierebbe i
 permessi di tutti: il catalogo e' in sola lettura per l'app (§7.4).
+
+**Le relazioni fra oggetti.** Un oggetto puo' essere un pezzo di altri, come gli
+indirizzi lo sono di un cliente e di un fornitore. Il legame sta in
+[area_model_relations](/dbzero/config/tabelle/area_model_relations), e serve a
+mostrare il figlio accanto ai suoi padri nella matrice dei permessi.
+
+* ⭐ **Il padre raggruppa, non limita**: il livello del figlio resta il suo
+  override sotto il tetto della sua area (§3), qualunque sia il livello del padre.
+* Un figlio puo' avere piu' padri, tutti della **stessa area**. I livelli sono due:
+  un figlio non e' mai padre.
+* La possiede il CSV, come il catalogo. Oggi e' vuota: si riempie quando i primi
+  sotto-oggetti entrano a catalogo (§12).
 
 **Esempio di uso:** l'amministratore vuole che un operatore del reparto
 Vendite, che ha `TUTTO` sull'area, veda le offerte in sola lettura. Sceglie
@@ -1545,6 +1558,15 @@ erDiagram
         boolean riservato
     }
 
+    area_model_relations {
+        int id PK
+        varchar padre_app_label FK
+        varchar padre_model_name FK
+        varchar figlio_app_label FK
+        varchar figlio_model_name FK
+        int area_id FK
+    }
+
     user_override_oggetti {
         bigint id PK
         int auth_user_id FK
@@ -1556,6 +1578,7 @@ erDiagram
     emittenti_fiscali ||--o{ user_emittenti_fiscali : "limita a"
     aree_funzionali ||--o{ area_model_overrides : "assegna l'area"
     area_model_overrides ||--o{ user_override_oggetti : "solo se non riservato"
+    area_model_overrides ||--o{ area_model_relations : "padre o figlio, nella stessa area"
 ```
 
 > **Nota:** `user_emittenti_fiscali` e' l'assegnazione **1-a-1** fra operatore ed

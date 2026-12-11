@@ -3939,6 +3939,14 @@ metà. Le regole restano in un posto solo. Precedente:
 
 **Altre forme dello stesso difetto, e due cure che non lo sono**:
 
+* ⛔ **Una colonna che si mostra soltanto non sta in una `LATERAL`.** Ciò che nasce
+  in un `JOIN LATERAL`, o nello stesso aggregato di una colonna su cui si filtra,
+  si calcola per ogni riga della lista, anche se la pagina ne mostra 50. Scritto
+  come sottoquery scalare nella lista delle colonne, PostgreSQL lo rimanda a dopo
+  `ORDER BY … LIMIT`, e torna a calcolarlo per tutte solo se la query filtra o
+  ordina su di lui. Il presidio conta i **giri** del piano (`Actual Loops`) con una
+  pagina più corta della lista, non i tempi. Caso: `anagrafiche.vw_accessi_altri`
+  (`20261211-07`), `anagrafiche/test-accessi-altri-costo-sulla-pagina-v1`.
 * ⛔ **La terza forma nasce anche in una vista.** Una `LATERAL`, o una CTE letta
   una volta sola, che chiama la funzione nuda viene appiattita: la chiamata
   finisce nel `Filter` della tabella, per ogni riga, e la stima crolla come in
