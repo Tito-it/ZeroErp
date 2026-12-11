@@ -213,8 +213,9 @@ non sono la stessa cosa e non vanno letti insieme ai due sopra.
   e 3-bis), e i residui di `work-in-progress/piano-be-fe-magazzino-lotto-3.md` §5 (la vista della merce in viaggio,
   in pausa).
 - **`acquisti`**: il documento unico del cantiere è `work-in-progress/analisi-simmetria-acquisti-vendite.md`
-  (dal 2026-12-02: la mappa di tutti i documenti, ordini, ricezione, RFQ; riparte col riscontro sulla vendita di
-  oggi). Le due date di `acquisti.ordini_righe` sono a DB **senza consumatore** (nessun
+  (la mappa di tutti i documenti, ordini, ricezione, RFQ). Si parte dalle tabelle:
+  `work-in-progress/brief-db-acquisti-allineamento-tabelle.md` (2026-12-11, aspetta Q1 … Q7 di Tid); le funzioni in un
+  secondo brief. Le due date di `acquisti.ordini_righe` sono a DB **senza consumatore** (nessun
   repository di righe, nessuna chiave i18n). Alla ripartenza: quali articoli ammettono le righe
   d'acquisto è rinviato a `work-done/2026/brief-db-articoli-ammessi-per-documento.md` §8.4 (D-5). Il documento passivo
   del **fornitore privato** (ricevuta o nota compenso, ritenuta d'acconto, F24, CU; l'indirizzo fiscale chiesto dal
