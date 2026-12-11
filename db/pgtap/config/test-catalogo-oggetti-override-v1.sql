@@ -21,7 +21,7 @@
 --   percorso di scrittura, e che tiene anche quando e' il CATALOGO a cambiare
 --   sotto un override.
 --
--- Elenco test (plan 12):
+-- Elenco test (plan 13):
 --   La forma
 --    1) user_override_oggetti.riservato e' generata (STORED)
 --    2) la FK e' (app_label, model_name, riservato) -> area_model_overrides
@@ -38,6 +38,7 @@
 --   11) i dieci oggetti del kernel dei permessi a catalogo, riservati (D-4)
 --   12) ordine, ddt, contratto, reso a catalogo, personalizzabili (caso B,
 --       rev 2026-09-28: BE e FE li applicano su tutte le rotte, brief §3.5)
+--   13) indirizzo e contatto a catalogo, personalizzabili, in Anagrafiche
 --
 -- ⚠️ Gira come runner owner dal giro 10-quater (2026-11-27): override e catalogo
 --   sono in sola lettura per l'app, e qui si fabbricano oggetti di catalogo e si
@@ -48,7 +49,7 @@ BEGIN;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(12);
+SELECT plan(13);
 
 CREATE TEMP TABLE _mondo AS SELECT * FROM dbops.fn_pgtap_crea_emittente_operatore();
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT auth_user_id FROM _mondo)); END $ctx$;
@@ -131,7 +132,7 @@ SELECT throws_ok(
     '8) ⛔ l''oggetto esce dal catalogo mentre ha un override: fermo sulla FK');
 
 -- ============================================================
--- 9-12 Il seed
+-- 9-13 Il seed
 -- ============================================================
 SELECT is(
     (SELECT count(*)::int FROM config.area_model_overrides
@@ -171,6 +172,14 @@ SELECT is(
       WHERE app_label = 'vendite' AND model_name IN ('ordine', 'ddt', 'contratto', 'reso')),
     'contratto=false,ddt=false,ordine=false,reso=false',
     '12) ordine, ddt, contratto, reso a catalogo, personalizzabili (caso B)');
+
+SELECT is(
+    (SELECT string_agg(format('%s=%s:%s', amo.model_name, af.schema_db, amo.riservato::text), ',' ORDER BY amo.model_name)
+       FROM config.area_model_overrides amo
+       JOIN config.aree_funzionali af ON af.id = amo.area_id
+      WHERE amo.app_label = 'anagrafiche' AND amo.model_name IN ('indirizzo', 'contatto')),
+    'contatto=anagrafiche:false,indirizzo=anagrafiche:false',
+    '13) indirizzo e contatto a catalogo, personalizzabili, in Anagrafiche');
 
 SELECT * FROM finish();
 ROLLBACK;

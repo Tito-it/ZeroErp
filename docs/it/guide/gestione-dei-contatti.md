@@ -17,6 +17,7 @@
 > **Vedi anche** — funzioni e trigger DB:
 >
 > * [anagrafiche.fn_crea_contatto](/dbzero/anagrafiche/funzioni/fn_crea_contatto) — il verbo che fa nascere un contatto
+> * [anagrafiche.fn_approva_iscrizione](/dbzero/anagrafiche/funzioni/fn_approva_iscrizione) — approva una domanda d'iscrizione: il solo verbo che chiede da sé il livello sul contatto
 > * [anagrafiche.trgfn_contatti_set_default_contatto](/dbzero/anagrafiche/funzioni/trgfn_contatti_set_default_contatto) — il predefinito di ogni riga di contesto
 > * [anagrafiche.trgfn_contatti_guard_predefinito](/dbzero/anagrafiche/funzioni/trgfn_contatti_guard_predefinito) — il segno non si toglie: passa a un altro contatto
 > * [anagrafiche.trgfn_contatti_guard_contesto_soggetto](/dbzero/anagrafiche/funzioni/trgfn_contatti_guard_contesto_soggetto) — ruolo e istanza sono del soggetto del contatto
@@ -135,7 +136,9 @@ l'applicazione. Se creare un contatto facoltativo lo decide l'applicazione; come
 Dall'applicazione serve `TUTTO` sull'oggetto **contatto** (`anagrafiche.contatto`), da qualunque scheda: il livello del
 soggetto, del cliente o del fornitore non basta e non limita
 ([Permessi §4.3](/guide/architettura-permessi-e-autorizzazioni)). Con `LETTURA` i contatti si vedono soltanto, con
-`BLOCCATO` nemmeno quello. Lo applicano il backend e i pulsanti, non il verbo.
+`BLOCCATO` nemmeno quello. Lo applicano il backend e i pulsanti, non il verbo del contatto. Lo chiede da sé, nel
+database, solo l'approvazione di una domanda d'iscrizione
+([anagrafiche.fn_approva_iscrizione](/dbzero/anagrafiche/funzioni/fn_approva_iscrizione)), che fa nascere il contatto col cliente.
 
 ### Il tipo proposto
 

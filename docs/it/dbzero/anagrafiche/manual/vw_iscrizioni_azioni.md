@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `anagrafiche.vw_iscrizioni_azioni`
 
-> **Ultimo aggiornamento**: 9 dicembre 2026
+> **Ultimo aggiornamento**: 11 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -45,8 +45,8 @@ La vista porta solo la chiave della riga (`iscrizione_id`): le colonne della dom
 `anagrafiche.vw_iscrizioni_lista`, dove la domanda è `id`.
 
 ⭐ Il motivo non si calcola qui: la vista chiama la stessa check che i due verbi sollevano. Il pulsante spento e l'errore
-del verbo dicono la stessa frase. Il livello `TUTTO` sul cliente non sta nella check: è un permesso, e il pulsante lo
-nasconde dalla mappa dei permessi.
+del verbo dicono la stessa frase. Il livello `TUTTO` sul cliente, e per «Approva» anche su indirizzo e contatto, non sta
+nella check: è un permesso, lo chiedono i verbi, e il pulsante lo legge dalla mappa dei permessi.
 
 ---
 

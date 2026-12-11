@@ -18,7 +18,7 @@
 --   anagrafiche.fn_iscrizione_del_token           20261206-70
 --   anagrafiche.fn_applica_conferma_iscrizione    20261206-71 (interna)
 --   anagrafiche.fn_conferma_iscrizione            20261206-72
---   anagrafiche.fn_approva_iscrizione             20261206-73
+--   anagrafiche.fn_approva_iscrizione             20261206-73; il livello dei figli 20261211-09
 --   anagrafiche.fn_rifiuta_iscrizione             20261206-74; il testo in motivo_rifiuto 20261208-02
 --   anagrafiche.fn_esito_conferma_iscrizione      20261206-68 (interna)
 --   anagrafiche.fn_crea_soggetto_da_iscrizione    20261206-67 (interna)
@@ -41,7 +41,7 @@
 --   chiamano ogni verbo fra DEFERRED e IMMEDIATE, come un COMMIT: i guard
 --   differiti dei soggetti parlano a creazione finita.
 --
--- Elenco test (plan 52):
+-- Elenco test (plan 55):
 --   La postura
 --    1) i cinque verbi sono SECURITY DEFINER, l'app li esegue, PUBLIC no
 --    2) le tre interne: l'app non le esegue
@@ -125,13 +125,17 @@
 --   51) ⛔ tutte le righe del cliente spente (il controesempio del BE, Q-A2-a): il ruolo
 --       resta vincolato, la domanda e' rifiutata
 --   52) nessuna riga per il cliente: le nature sono libere, la domanda passa
+--   Il livello dei figli che nascono col cliente
+--   53) ⛔ TUTTO sull'area, indirizzo in LETTURA: non approva, E_PERMESSO_NEGATO
+--   54) ⛔ TUTTO sull'area, contatto in LETTURA: non approva, E_PERMESSO_NEGATO
+--   55) con tutti e due BLOCCATI il rifiuto passa: non fa nascere niente
 -- ------------------------------------------------------------
 
 BEGIN;
 
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(52);
+SELECT plan(55);
 
 -- Esegue un'istruzione fra DEFERRED e IMMEDIATE e ne restituisce il nome del
 -- vincolo (il codice d'errore del dominio), lo SQLSTATE per un altro errore,
@@ -954,6 +958,48 @@ SELECT is(
     || (SELECT count(*) FROM anagrafiche.iscrizioni WHERE email = pg_temp.email('natura')),
     'ok|1',
     '52. nessuna riga per il cliente: le nature sono libere, la domanda passa');
+
+-- ============================================================
+-- Il livello dei figli che nascono col cliente
+-- ============================================================
+-- La domanda del caso 45, ancora in RICHIESTA, e l'operatore A con TUTTO sull'area. Un'eccezione
+--   per volta, cosi' ogni caso prova il suo figlio: l'altro resta al livello dell'area.
+CREATE OR REPLACE FUNCTION pg_temp.solo_eccezioni(
+    p_figli text[],  -- nomi di oggetto, un elenco: nessuna colonna
+    p_livello config.user_override_oggetti.livello%TYPE)
+RETURNS void LANGUAGE sql AS $$
+    DELETE FROM config.user_override_oggetti o
+     WHERE o.auth_user_id = (SELECT operatore FROM _porte WHERE lato = 'A') AND o.app_label = 'anagrafiche';
+    INSERT INTO config.user_override_oggetti (auth_user_id, app_label, model_name, livello, motivo)
+    SELECT (SELECT operatore FROM _porte WHERE lato = 'A'), 'anagrafiche', f.nome, p_livello, 'Fixture pgTAP'
+      FROM unnest(p_figli) f(nome);
+$$;
+DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT operatore FROM _porte WHERE lato = 'A')); END $ctx$;
+
+SELECT pg_temp.solo_eccezioni(ARRAY['indirizzo'], 'LETTURA');
+CREATE TEMP TABLE _t53 AS
+SELECT pg_temp.codice(format('SELECT * FROM anagrafiche.fn_approva_iscrizione(%s)', (SELECT richiesta FROM _dec))) AS esito;
+SELECT is(
+    (SELECT esito FROM _t53) || '|' || (SELECT stato FROM anagrafiche.iscrizioni WHERE id = (SELECT richiesta FROM _dec)),
+    'E_PERMESSO_NEGATO|RICHIESTA',
+    '53. chi non scrive gli indirizzi non approva: la domanda resta');
+
+SELECT pg_temp.solo_eccezioni(ARRAY['contatto'], 'LETTURA');
+CREATE TEMP TABLE _t54 AS
+SELECT pg_temp.codice(format('SELECT * FROM anagrafiche.fn_approva_iscrizione(%s)', (SELECT richiesta FROM _dec))) AS esito;
+SELECT is(
+    (SELECT esito FROM _t54) || '|' || (SELECT stato FROM anagrafiche.iscrizioni WHERE id = (SELECT richiesta FROM _dec)),
+    'E_PERMESSO_NEGATO|RICHIESTA',
+    '54. chi non scrive i contatti non approva: la domanda resta');
+
+SELECT pg_temp.solo_eccezioni(ARRAY['indirizzo', 'contatto'], 'BLOCCATO');
+CREATE TEMP TABLE _t55 AS
+SELECT pg_temp.codice(format('SELECT anagrafiche.fn_rifiuta_iscrizione(%s, ''Non e'''' il titolare'')',
+                             (SELECT richiesta FROM _dec))) AS esito;
+SELECT is(
+    (SELECT esito FROM _t55) || '|' || (SELECT stato FROM anagrafiche.iscrizioni WHERE id = (SELECT richiesta FROM _dec)),
+    'ok|RIFIUTATA',
+    '55. il rifiuto chiede il solo cliente: passa anche con i figli bloccati');
 
 SELECT * FROM finish();
 ROLLBACK;

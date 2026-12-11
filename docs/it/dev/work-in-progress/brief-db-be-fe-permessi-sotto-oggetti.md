@@ -2,9 +2,9 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-11
 
-**Riparte: la sessione DB, col passo 6**: `indirizzo` e `contatto` a catalogo col seed delle relazioni, e il livello
-dei figli nel verbo che approva un'iscrizione (§5.8, «Al team DB»). Il passo 5 (BE e FE) è costruito il 2026-12-11 e
-provato coi test, non ancora a video (§5.8). Il passo 4 è chiuso lo stesso giorno (§5.7). Analisi fatta il 2026-12-04 (§5), D-SO-10 … D-SO-15 decise lo
+**Riparte: il team BE/FE, col passo 6-ter**: toglie due righe dal suo presidio, corregge tre commenti e prova il giro a
+video (§5.9). Il passo 6 è chiuso il 2026-12-11: applicato su dbdev e scratch, verificato, pgTAP verdi e committato. Il passo 5 (BE e
+FE) è costruito il 2026-12-11 e provato coi test, non ancora a video (§5.8). Il passo 4 è chiuso lo stesso giorno (§5.7). Analisi fatta il 2026-12-04 (§5), D-SO-10 … D-SO-15 decise lo
 stesso giorno (§5.5). D-SO-4, D-SO-5, D-SO-6, D-SO-8 e D-SO-9 sono decise il 2026-12-04 (§3-bis); D-SO-7 è caduta con D-SO-5 (a). D-SO-1 … D-SO-3 decise il 2026-12-04 (§3); l'analisi critica dello stesso giorno ha
 corretto il §1 e aperto le domande del §3-bis. Nasce dalla riscrittura di
 [permessi-e-autorizzazioni-v3](../work-done/2026/permessi-e-autorizzazioni-v3.md), dormiente dal
@@ -18,11 +18,13 @@ corretto il §1 e aperto le domande del §3-bis. Nasce dalla riscrittura di
 | 4 | sessione DB | La tabella delle relazioni padre/figlio, vuota, con le FK verso il catalogo e i pgTAP con fixture costruite (D-SO-9 (a)); `%TYPE` in firme, `RETURNS TABLE` e variabili ✅ 2026-12-11 (`20261211-01 … -04`) | §5.7 | 3 |
 | 4-bis | Tid | Il runner di `config/test-area-model-relations-v1` e `config/test-porta-override-permessi-v1` su dbdev, la doc rigenerata un'altra volta (le pagine della tabella e del guard sono nate prima delle loro pagine `manual/`, e non le includono), e il commit ✅ 2026-12-11 | §5.7 | 4 |
 | 5 | team BE/FE | Le rotte con `model_permission`, la lookup degli oggetti con il padre, il drawer figlio con scope proprio, il padre/figlio nella matrice. **Prima**: riaprire il censimento delle rotte di nascita del §5.1 (b), fermo al 2026-12-04 (l'iscrizione da sé dei clienti è venuta dopo: da guardare per prima `POST iscrizioni/<id>/approva/`) ✅ 2026-12-11 | §5.8 | 4 |
-| 6 | sessione DB | `indirizzo` e `contatto` entrano a catalogo (CSV), per ultimi, insieme al seed delle relazioni (anche `conto_bancario`, D-SO-6). Con loro: il guard dei figli in `fn_approva_iscrizione` | §4, §5.8 | 5 |
-| 7 | sessione DB | Verifica del ritorno BE/FE; archiviazione | — | 6 |
+| 6 | sessione DB | `indirizzo` e `contatto` entrano a catalogo (CSV), per ultimi, insieme al seed delle relazioni (anche `conto_bancario`, D-SO-6). Con loro: il guard dei figli in `fn_approva_iscrizione` ✅ 2026-12-11, costruito e applicato (`20261211-08`, `-09`) | §5.9 | 5 |
+| 6-bis | Tid | `/verifica-db` in una sessione nuova ✅ 2026-12-11; l'apply su dbdev e scratch ✅ 2026-12-11; il runner dei tre pgTAP toccati, la doc rigenerata e il commit ✅ 2026-12-11 | §5.9 | 6 |
+| 6-ter | team BE/FE | Togliere `indirizzo` e `contatto` da `_IN_ATTESA_DI_CATALOGO`; tre commenti indietro; la prova a video | §5.9 | 6-bis |
+| 7 | sessione DB | Verifica del ritorno BE/FE; archiviazione | — | 6-ter |
 
 **Decisioni aperte di Tid:** nessuna.
-**Da committare:** niente. I passi 4 e 5 sono committati il 2026-12-11 (§5.7, §5.8).
+**Da committare:** niente. I passi 4, 5 e 6 sono committati il 2026-12-11 (§5.7, §5.8, §5.9).
 
 > **Chi scrive:** sessione backend (`dev/backend-tid`), 2026-12-02. **A chi:** Tid; poi team DB e team BE/FE.
 >
@@ -598,3 +600,56 @@ approva un'iscrizione), `api.md` e i manuali delle API toccate. `_identificativo
 * frontend: 482 test di `anagrafiche`, `amministrazione`, `magazzino` e `vendite/_shared`, verdi; lint e guard puliti;
 * ⚠️ **non provato a video**, e non provabile per intero prima del passo 6: un livello su `indirizzo` o `contatto` oggi non
   si può assegnare. Va nel passo 7.
+
+### 5.9 Il passo 6, costruito (2026-12-11)
+
+| File | Che cosa |
+| --- | --- |
+| `80_data/sql/config/area_model_overrides.csv` | `anagrafiche.contatto` e `anagrafiche.indirizzo`, area Anagrafiche, non riservati. Le carica il mirror che c'è (`20260928-03`) |
+| `80_data/sql/config/area_model_relations.csv` | nuovo: 12 relazioni, i tre figli sotto `soggetto`, `cliente`, `fornitore` e `vettore` |
+| `80_data/changelog/20261211-08` | il mirror delle relazioni, a chiave naturale. Gira dopo quello del catalogo |
+| `20_code/anagrafiche/20261211-09` | `fn_approva_iscrizione` chiede `TUTTO` anche su `indirizzo` e `contatto` |
+| pgTAP | `anagrafiche/test-iscrizione-v1` (casi 53 … 55), `config/test-catalogo-oggetti-override-v1` (13), `config/test-area-model-relations-v1` (22) |
+| Doc | guida dei permessi §4.3 e §12, `architettura-multi-face-auth` §8.2, le pagine `manual/` delle relazioni e di `vw_iscrizioni_azioni` |
+
+**Il livello nel verbo vale sempre**, anche quando la domanda aggancia un soggetto che c'è già: è la regola di D-SO-14, e
+la rotta fa lo stesso. Il **rifiuto** resta al solo cliente, perché non fa nascere niente. La conferma col token non ha un
+operatore, quindi nessun livello.
+
+**Gli altri verbi con guard** (censiti il 2026-12-11, `fn_guard_livello` nei corpi): nessun altro fa nascere indirizzi o
+contatti. `fn_verifica_soggetto` scrive solo il segno `da_verificare`.
+
+**Provato** sullo scratch, in transazione annullata, coi due mirror simulati dal CSV: 15 pgTAP senza rossi. Senza il guard
+su `indirizzo` cade il caso 53, senza quello su `contatto` il 54; i casi che li seguono cadono di conseguenza, perché la
+domanda risulta già approvata. Il render offline del caricatore vero dà 31 righe di catalogo e 12 relazioni.
+
+**Applicato** il 2026-12-11 alle 17:28 su dbdev e scratch: il caricatore vero ha portato `indirizzo` e `contatto` a catalogo
+e le 12 relazioni, e il corpo vivo di `fn_approva_iscrizione` è quello del changeSet, su tutti e due.
+
+**Verificato** (`/verifica-db`, sessione nuova, 2026-12-11): nessun difetto nei due changeSet né nei CSV. Corretti tre
+testi che il verbo aveva superato: `gestione-degli-indirizzi` e `gestione-dei-contatti` (il livello nel database lo chiede
+ora l'approvazione) e `api_iscrizioni_operatore` («lo controlla il backend, non il verbo»). I tre pgTAP sono verdi col
+runner su dbdev (Tid, 2026-12-11).
+
+**Guide verificate** per il passo 6 (`scripts/guide_coinvolte.py`, 2026-12-11; contano quelle che parlano del catalogo degli
+oggetti o dell'approvazione): `architettura-permessi-e-autorizzazioni`, `architettura-multi-face-auth`,
+`gestione-degli-indirizzi`, `gestione-dei-contatti` erano indietro, aggiornate; `risorse-umane-e-accessi`,
+`soggetti-e-ruoli-anagrafici`, `_copia-indirizzo` coerenti. Le altre dell'elenco escono per oggetti che il passo non tocca.
+
+**A Tid (6-bis):** ✅ fatto il 2026-12-11: il runner, la pagina di `fn_approva_iscrizione` rigenerata, il commit. Il `ci_apply`
+non serve: nessuna tabella, trigger o privilegio nuovo.
+
+**Al team BE/FE (6-ter):**
+
+1. In `backend/apps/core/tests/test_catalogo_oggetti_rotte.py` togliere `("anagrafiche", "indirizzo")` e
+   `("anagrafiche", "contatto")` da `_IN_ATTESA_DI_CATALOGO`. ⚠️ Il CSV cambia per primo: da quel momento
+   `test_il_registro_in_attesa_non_ha_righe_gia_a_catalogo` è rosso, finché le due righe non escono. È un rosso atteso.
+2. Tre commenti indietro, nello stesso giro: `backend/apps/anagrafiche/db/iscrizioni_operatore_repository.py` (testata, «Chi
+   può decidere») e `test_catalogo_oggetti_rotte.py` (perimetro `cliente`, la riga delle iscrizioni) dicono che i verbi
+   chiedono il solo cliente: `fn_approva_iscrizione` chiede anche `indirizzo` e `contatto`. In
+   `frontend/src/core/constants.js` il commento di `CONTATTO` mette il PSP fra i padri: nelle relazioni non c'è (D-SO-10).
+3. La prova a video, ora che il livello si può assegnare: `indirizzo` e `contatto` nella matrice, dopo i padri e con
+   «di: …»; `BLOCCATO` e `LETTURA` sul figlio con `TUTTO` sul cliente (schede, nascite, «Approva», la scelta «Usa»).
+
+Guide del §5.4: la riga «Indirizzi e contatti a catalogo» è uscita dalle evoluzioni (§12 della guida dei permessi), perché è
+fatta.

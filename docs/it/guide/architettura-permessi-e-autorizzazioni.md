@@ -320,8 +320,11 @@ mostrare il figlio accanto ai suoi padri nella matrice dei permessi.
   override sotto il tetto della sua area (§3), qualunque sia il livello del padre.
 * Un figlio puo' avere piu' padri, tutti della **stessa area**. I livelli sono due:
   un figlio non e' mai padre.
-* La possiede il CSV, come il catalogo. Oggi e' vuota: si riempie quando i primi
-  sotto-oggetti entrano a catalogo (§12).
+* Indirizzi, contatti e conti bancari stanno sotto il soggetto, il cliente, il
+  fornitore e il vettore. Il PSP e' un ruolo come gli altri, ma sta nell'area
+  Pagamenti, quindi non e' un loro padre. Un ruolo nuovo che entra a catalogo in
+  Anagrafiche porta con se' le sue relazioni.
+* La possiede il CSV, come il catalogo.
 
 **Le porte di un sotto-oggetto: anche la nascita del padre.** Indirizzi
 (`anagrafiche.indirizzo`, del soggetto e del ruolo), contatti
@@ -342,7 +345,9 @@ loro livello, che vale **da qualunque scheda** li si apra:
 
 ⚠️ Il livello dei sotto-oggetti lo applicano le rotte e i pulsanti, non il database:
 le scritture di `anagrafiche` non passano da un verbo con guard (§7.4). Un processo
-o un collegamento diretto al database non lo incontra.
+o un collegamento diretto al database non lo incontra. Fa eccezione l'approvazione di
+una domanda d'iscrizione: `anagrafiche.fn_approva_iscrizione` chiede da se' `TUTTO`
+sul cliente, sull'indirizzo e sul contatto.
 
 **Esempio di uso:** l'amministratore vuole che un operatore del reparto
 Vendite, che ha `TUTTO` sull'area, veda le offerte in sola lettura. Sceglie
@@ -1689,10 +1694,6 @@ coerente con la filosofia di Zero ERP.
   `CLIENTE`, sui conti della sua azienda) stanno sulle stesse tabelle e si aprono
   solo a una sessione con quella veste; le vesti e i loro legami sono sotto il
   perimetro dell'azienda (§6.3).
-- **Indirizzi e contatti a catalogo:** tutte le loro porte chiedono gia' il loro
-  livello (§4.3), ma i due oggetti non sono ancora nel catalogo: finche' non ci
-  entrano, insieme alle relazioni coi padri, il livello che le porte ricevono e'
-  quello dell'area. Il conto bancario a catalogo c'e' gia'.
 - **Ambito per unita' organizzativa sui dati:** limitare la visibilita' delle righe
   per reparto.
 - **Workflow permissions:** stati avanzati (es. transizione BOZZA → EMESSA) come
