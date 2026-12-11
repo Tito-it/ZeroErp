@@ -865,8 +865,8 @@ popolati insieme o **nessuno**. Il middleware fail-closed con 401 se la
 lettura da `identita_digitali` tramite `identita_id` del JWT fallisce.
 Le policy RLS assumono tripla coerente o fail-closed. L'helper
 `script.fn_current_identita_context()` esegue lettura fail-soft con
-`NULLIF(current_setting(..., true), '')::tipo` e restituisce NULL-tuple
-se la tripla non e' coerente.
+`NULLIF(current_setting(..., true), '')::tipo`, campo per campo: un valore
+che manca e' `NULL`, e chi la usa controlla quelli che gli servono.
 
 **Come funziona, in pratica:**
 

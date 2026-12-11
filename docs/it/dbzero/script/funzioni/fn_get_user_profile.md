@@ -24,7 +24,8 @@ DECLARE
     -- Blocco identita
     v_identita_id             anagrafiche.identita_digitali.id%TYPE;
     v_ruolo_applicativo       anagrafiche.identita_digitali.ruolo_applicativo%TYPE;
-    v_ruolo_applicativo_out   text;  -- output top-level GUC-aware (§20260421-05): viene da una GUC (testo) o dal ruolo, non da una colonna sola
+    v_contesto                record;   -- la tripla d'identita' della sessione (fn_current_identita_context)
+    v_e_operatore             boolean;  -- la veste del profilo e' di un operatore: nessuna colonna dietro
     v_is_super_admin          boolean;  -- esito di fn_is_super_admin: nessuna colonna dietro
     -- Blocco risorse_umane
     v_risorsa_umana_id        anagrafiche.risorse_umane.id%TYPE;
@@ -64,21 +65,21 @@ DECLARE
     v_uo_descrizione            config.unita_organizzative.descrizione%TYPE;
 BEGIN
     -- =========================================================
-    -- Scopo (post Fase 7 step 3, 29-04-2026):
-    --   Profilo utente completo (JSONB) post-rimozione chiave
-    --   'ruolo_sistema'. Source of truth invariato: identita
-    --   OPERATORE + risorse_umane via soggetto_ruolo. Top-level
-    --   ruolo_applicativo GUC-aware (20260421-05); top-level
-    --   is_super_admin context-aware (20260421-03).
-    --
-    -- ⭐ Rev 2026-10-02 (brief-db-be-fe-area-accessi R-DB-1):
-    --   la veste OPERATORE e' quella di riferimento della credenziale
-    --   (script.fn_veste_di_riferimento: l'accesa, o la spenta piu'
-    --   recente), non una qualunque. Fino a R-DB-1 lo spegnimento
-    --   scriveva DISABILITATO e le vesti spente uscivano dal JOIN da
-    --   sole; ora restano OPERATORE, e un JOIN nudo poteva prendere la
-    --   spenta accanto all'accesa e rifiutare il login. «Disabilitato»
-    --   si legge solo da attivo.
+    -- Scopo: il profilo (JSONB) della credenziale, nella veste della
+    --   sessione.
+    -- Quale veste, nell'ordine:
+    --   1. quella della sessione (app.current_identita_id), se la
+    --      sessione e' di questa credenziale: una credenziale porta piu'
+    --      vesti, e il profilo e' di quella con cui si e' entrati;
+    --   2. senza identita' di sessione (psql, processi, test), o per la
+    --      credenziale di un altro, da una sessione di operatore: la
+    --      veste OPERATORE di riferimento (script.fn_veste_di_riferimento:
+    --      l'accesa, o la spenta piu' recente);
+    --   3. ⛔ ogni altro caso (una sessione di portale, o una che porta
+    --      una veste senza dirne il tipo): nessuna. Ripiegare
+    --      sull'operatore mostrerebbe i dati di un'altra veste.
+    -- La risorsa umana e l'emittente configurato sono dell'operatore: per
+    --   le altre vesti i due blocchi sono NULL.
     -- =========================================================
 
     IF p_auth_user_id IS NULL OR p_auth_user_id <= 0 THEN
@@ -91,8 +92,23 @@ BEGIN
         );
     END IF;
 
-    -- 1. Query accorpata: auth_user + identita_digitali
-    --    (OPERATORE) + risorse_umane + qualifica + UO.
+    -- 1. La veste del profilo, poi la query accorpata: auth_user +
+    --    identita_digitali + risorse_umane + qualifica + UO.
+    SELECT c.current_identita_id, c.ruolo_applicativo
+      INTO v_contesto
+      FROM script.fn_current_identita_context() c;
+
+    v_identita_id := CASE
+        WHEN v_contesto.current_identita_id IS NOT NULL
+             AND script.fn_utente_di_sessione('script.fn_get_user_profile') = p_auth_user_id
+            THEN v_contesto.current_identita_id
+        WHEN v_contesto.ruolo_applicativo = 'OPERATORE'::config.ruolo_applicativo
+             OR (v_contesto.ruolo_applicativo IS NULL
+                 AND v_contesto.current_identita_id IS NULL)
+            THEN script.fn_veste_di_riferimento(
+                     p_auth_user_id, 'OPERATORE'::config.ruolo_applicativo)
+    END;
+
     SELECT jsonb_build_object(
                'auth_user_id', au.id,
                'username',     au.username,
@@ -103,7 +119,7 @@ BEGIN
            id.id,
            id.ruolo_applicativo,
            ru.id,
-           ru.soggetto_ruolo_id,
+           id.soggetto_ruolo_id,
            ru.qualifica_id,
            ru.unita_organizzativa_id,
            ru.valido_dal,
@@ -133,10 +149,11 @@ BEGIN
            v_uo_descrizione
       FROM django.auth_user au
       LEFT JOIN anagrafiche.identita_digitali id
-        ON id.id = script.fn_veste_di_riferimento(
-                       au.id, 'OPERATORE'::config.ruolo_applicativo)
+        ON id.id = v_identita_id
+       AND id.auth_user_id = au.id
       LEFT JOIN anagrafiche.risorse_umane ru
         ON ru.soggetto_ruolo_id = id.soggetto_ruolo_id
+       AND id.ruolo_applicativo = 'OPERATORE'::config.ruolo_applicativo
       LEFT JOIN config.qualifiche q
         ON q.id = ru.qualifica_id
       LEFT JOIN config.unita_organizzative uo
@@ -159,11 +176,32 @@ BEGIN
             'E_ADMIN_VALIDAZIONE',
             jsonb_build_object('p_auth_user_id', p_auth_user_id),
             NULL::uuid,
-            'Nessuna identita OPERATORE per auth_user_id=' || p_auth_user_id || '.'
+            'Nessuna veste per il profilo di auth_user_id=' || p_auth_user_id || '.'
         );
     END IF;
 
-    IF v_soggetto_ruolo_id IS NULL THEN
+    -- ⛔ La veste della sessione e il suo tipo (app.ruolo_applicativo)
+    --   devono concordare: super admin e le tre mappe dei permessi
+    --   leggono il tipo, non la veste. Con una veste CLIENTE e il tipo
+    --   assente, o OPERATORE, renderebbero i poteri dell'operatore.
+    IF v_identita_id = v_contesto.current_identita_id
+       AND v_contesto.ruolo_applicativo IS DISTINCT FROM v_ruolo_applicativo THEN
+        PERFORM script.fn_log_and_raise_error(
+            'database', 'script.fn_get_user_profile',
+            'E_ADMIN_VALIDAZIONE',
+            jsonb_build_object(
+                'identita_id', v_identita_id,
+                'ruolo_veste', v_ruolo_applicativo,
+                'ruolo_sessione', v_contesto.ruolo_applicativo
+            ),
+            NULL::uuid,
+            'La sessione non dichiara il tipo della sua veste, identita id=' || v_identita_id || '.'
+        );
+    END IF;
+
+    v_e_operatore := v_ruolo_applicativo = 'OPERATORE'::config.ruolo_applicativo;
+
+    IF v_e_operatore AND v_risorsa_umana_id IS NULL THEN
         PERFORM script.fn_log_and_raise_error(
             'database', 'script.fn_get_user_profile',
             'E_ADMIN_VALIDAZIONE',
@@ -173,19 +211,14 @@ BEGIN
         );
     END IF;
 
-    -- Guard: veste OPERATORE non utilizzabile oggi.
-    -- ⭐ Rev 2026-10-07 (brief-db-veste-utilizzabile, D-4): un controllo
-    --   solo, sul building block script.fn_veste_utilizzabile (veste accesa
-    --   e nelle sue date, soggetto attivo, rapporto attivo e nelle sue
-    --   date). Prima qui c'erano sei guard ricopiati, con un codice per la
-    --   veste spenta e due per le date (non ancora valida, scaduta): la
-    --   data non cambia cosa fa chi non entra (chiede all'amministratore,
-    --   che le date le vede nel dettaglio), e i due codici delle date sono
-    --   ritirati. Spenta o fuori date e' lo stesso esito.
+    -- Guard: la veste non e' utilizzabile oggi (script.fn_veste_utilizzabile:
+    --   accesa e nelle sue date, soggetto attivo e, per l'operatore,
+    --   rapporto attivo e nelle sue date). Spenta o fuori date e' lo stesso
+    --   esito: chi non entra chiede all'amministratore.
     -- ⚠️ Dopo il controllo della risorsa umana mancante: un operatore senza
     --   rapporto e' un difetto di dati (E_ADMIN_VALIDAZIONE), non un accesso
     --   chiuso, e il building block lo darebbe solo come «non utilizzabile».
-    -- ⭐ Il segnaposto e' lo username: e' la cosa che chi prova ad accedere
+    -- Il segnaposto e' lo username: e' la cosa che chi prova ad accedere
     --   riconosce.
     IF NOT script.fn_veste_utilizzabile(v_identita_id) THEN
         PERFORM script.fn_log_and_raise_error(
@@ -204,35 +237,30 @@ BEGIN
     -- is_super_admin top-level (GUC-aware via fn_is_super_admin).
     v_is_super_admin := script.fn_is_super_admin(p_auth_user_id);
 
-    -- Top-level ruolo_applicativo: GUC-first (veste del JWT
-    -- corrente), fallback al ruolo dell'identita OPERATORE.
-    v_ruolo_applicativo_out := COALESCE(
-        NULLIF(current_setting('app.ruolo_applicativo', true), ''),
-        v_ruolo_applicativo::text
-    );
-
-    v_risorse_umane := jsonb_build_object(
-        'risorsa_umana_id',                v_risorsa_umana_id,
-        'soggetto_ruolo_id',               v_soggetto_ruolo_id,
-        'qualifica_id',                    v_qualifica_id,
-        'qualifica_codice',                v_qualifica_codice,
-        'qualifica_codice_interno',        v_qualifica_codice_interno,
-        'qualifica_descrizione',           v_qualifica_descrizione,
-        'unita_organizzativa_id',          v_uo_id,
-        'unita_organizzativa_codice',      v_uo_codice,
-        'unita_organizzativa_codice_interno', v_uo_codice_interno,
-        'unita_organizzativa_descrizione', v_uo_descrizione,
-        'valido_dal',                      v_valido_dal,
-        'valido_al',                       v_valido_al,
-        'attivo',                          v_ru_attivo
-    );
+    IF v_e_operatore THEN
+        v_risorse_umane := jsonb_build_object(
+            'risorsa_umana_id',                v_risorsa_umana_id,
+            'soggetto_ruolo_id',               v_soggetto_ruolo_id,
+            'qualifica_id',                    v_qualifica_id,
+            'qualifica_codice',                v_qualifica_codice,
+            'qualifica_codice_interno',        v_qualifica_codice_interno,
+            'qualifica_descrizione',           v_qualifica_descrizione,
+            'unita_organizzativa_id',          v_uo_id,
+            'unita_organizzativa_codice',      v_uo_codice,
+            'unita_organizzativa_codice_interno', v_uo_codice_interno,
+            'unita_organizzativa_descrizione', v_uo_descrizione,
+            'valido_dal',                      v_valido_dal,
+            'valido_al',                       v_valido_al,
+            'attivo',                          v_ru_attivo
+        );
+    END IF;
 
     -- 2. Blocco soggetto via fn_get_soggetto_dati_by_ruolo
     SELECT row_to_json(t.*)::jsonb
       INTO v_soggetto
       FROM script.fn_get_soggetto_dati_by_ruolo(v_soggetto_ruolo_id) t;
 
-    -- 3. L'emittente CONFIGURATO dell'utente: la sua riga di
+    -- 3. L'emittente CONFIGURATO dell'operatore: la sua riga di
     --    config.user_emittenti_fiscali, al piu' una
     --    (uq_user_emittenti_fiscali_auth_user). Senza riga: NULL.
     --    ⚠️ Fase 1 cantiere emittente (2026-08-02):
@@ -276,7 +304,8 @@ BEGIN
       LEFT JOIN anagrafiche.soggetti s_ef
         ON s_ef.id = sr_ef.soggetto_id
      WHERE uef.auth_user_id = p_auth_user_id
-       AND ef.attivo = true;
+       AND ef.attivo = true
+       AND v_e_operatore;
 
     IF v_ef_id IS NOT NULL THEN
         DECLARE
@@ -298,11 +327,11 @@ BEGIN
         END;
     END IF;
 
-    -- 4. Risultato finale (post-rimozione chiave 'ruolo_sistema').
+    -- 4. Risultato finale.
     v_result := jsonb_build_object(
         'utente',                   v_utente,
         'is_super_admin',           v_is_super_admin,
-        'ruolo_applicativo',        v_ruolo_applicativo_out,
+        'ruolo_applicativo',        v_ruolo_applicativo,
         'risorse_umane',            v_risorse_umane,
         'soggetto',                 v_soggetto,
         'emittente',                v_emittente,
@@ -319,7 +348,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_get_user_profile(p_auth_user_id integer)
-IS 'Profilo utente completo (JSONB) della credenziale. Richiede l''identita'' OPERATORE e la risorsa umana, altrimenti E_ADMIN_VALIDAZIONE, che viene prima. La veste OPERATORE e'' quella di riferimento della credenziale (script.fn_veste_di_riferimento: l''accesa, o la spenta piu'' recente), e deve essere utilizzabile oggi (script.fn_veste_utilizzabile: veste accesa e nelle sue date, soggetto attivo, rapporto attivo e nelle sue date), altrimenti E_UTENTE_DISABILITATO, col segnaposto lo username. Le chiavi top-level: ruolo_applicativo segue la GUC app.ruolo_applicativo della sessione se c''e'', altrimenti il ruolo dell''identita''; is_super_admin e'' script.fn_is_super_admin, che legge il contesto della sessione. deve_cambiare_password e'' della credenziale (script.fn_get_deve_cambiare_password). Il blocco emittente e'' l''emittente configurato dell''utente, la sua riga di config.user_emittenti_fiscali (al piu'' una), con emittente_descrizione = la ragione_sociale_completa del soggetto emittente; senza riga e'' NULL, anche per il super admin. Non segue l''emittente attivo della sessione: l''emittente di chi agisce e'' script.fn_resolve_emittente_for_user.';
+IS 'Il profilo (JSONB) della credenziale, nella veste della sessione. La veste e'' quella di app.current_identita_id quando la sessione e'' della credenziale chiesta; senza identita'' di sessione, o per la credenziale di un altro, la veste OPERATORE di riferimento (script.fn_veste_di_riferimento: l''accesa, o la spenta piu'' recente). Da una sessione di portale, o che porta una veste senza il suo tipo, il ripiego sull''operatore non c''e''. La veste della sessione e app.ruolo_applicativo devono concordare. Nessuna veste, i due che non concordano, o un operatore senza risorsa umana: E_ADMIN_VALIDAZIONE. La veste deve essere utilizzabile oggi (script.fn_veste_utilizzabile), altrimenti E_UTENTE_DISABILITATO, col segnaposto lo username. ruolo_applicativo e'' il tipo della veste e soggetto il soggetto del suo ruolo anagrafico. risorse_umane ed emittente sono dell''operatore, NULL per le altre vesti. Il blocco emittente e'' l''emittente configurato dell''operatore, la sua riga di config.user_emittenti_fiscali (al piu'' una), con emittente_descrizione = la ragione_sociale_completa del soggetto emittente; senza riga e'' NULL, anche per il super admin. Non segue l''emittente attivo della sessione: l''emittente di chi agisce e'' script.fn_resolve_emittente_for_user. is_super_admin, permessi_area, azioni_abilitate e permessi_oggetto leggono il contesto della sessione: fuori dalla veste OPERATORE sono false e BLOCCATO. deve_cambiare_password e'' della credenziale (script.fn_get_deve_cambiare_password).';
 ```
 
 </div>
