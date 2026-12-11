@@ -122,11 +122,10 @@ riga la decide il DB: le frecce la scambiano con la vicina della stessa sezione,
 gli articoli, e lo smistamento del preventivo rispetta l'ordine del documento. La descrizione arriva a
 200 caratteri e si corregge riga per riga, reso compreso. Le note di riga segnate «in stampa»
 viaggiano lungo la catena fino alla fattura e alla carta, e sei modelli di stampa standard hanno la
-forma nuova. Un kit in fattura porta la sua testa, il suo nome e le sue note. ⚠️ Il cantiere **non è
-chiuso**: la stampa e la videata della fattura devono imparare l'ancora `KIT` (vedi l'ultimo tema). La
-parte fatta è in archivio. Vedi
-[archivio](work-done/2026/brief-db-righe-documento-posizione-descrizione-note-storia.md),
-[brief vivo](work-in-progress/brief-db-righe-documento-posizione-descrizione-note.md).
+forma nuova. Un kit in fattura porta la sua testa, il suo nome e le sue note, a video e in
+stampa. Archiviato l'11-12, prova a video superata. Vedi
+[brief-db-righe-documento-posizione-descrizione-note.md](work-done/2026/brief-db-righe-documento-posizione-descrizione-note.md)
+([storia](work-done/2026/brief-db-righe-documento-posizione-descrizione-note-storia.md)).
 
 **Anello 2 (`magazzino`) — La revisione: il valore sta sul movimento, l'inventario vale a fine
 giorno.** Aperta il 5-12, applicati i giri 1, 2 e 3 (10-12). Il valore di un movimento si scrive sul
@@ -167,8 +166,7 @@ regressioni fuori registro sono rientrate (corse intere verdi il 9 e il 10-12). 
 di qualità: [database](qualita-db-indicatori.md) (salgono debito e trigger) e
 [backend e frontend](qualita-be-fe-indicatori.md) (voti fermi).
 
-**Cantieri aperti.** *Righe del documento*: ⛔ finché stampa e videata non conoscono l'ancora `KIT`, la
-stampa di una fattura con le note di un kit si ferma. *Magazzino*: il ritiro di magazzini e ubicazioni
+**Cantieri aperti.** *Magazzino*: il ritiro di magazzini e ubicazioni
 (giro 4), i documenti interni (giro 5), i metadati e la guida. *Area clienti*: il secondo giro sui
 token monouso, il modulo d'ingresso del cliente, la prova dalla porta vera, che cosa diventa il
 negozio. Decisi e non iniziati: il [permesso sul

@@ -411,15 +411,18 @@ class MagazzinoRepository:
     #  Magazzini (l'ancora del perimetro)
     # ══════════════════════════════════════════════════════════════
 
-    # Scopo: Il magazzino, se esiste, e' attivo ed e' nel perimetro di chi
-    #        legge (RLS). `None` altrimenti — e i tre casi restano
-    #        indistinguibili al chiamante, di proposito.
+    # Scopo: Il magazzino su cui NASCE un documento: esiste, e' IN USO (attivo
+    #        e non ritirato) ed e' nel perimetro di chi legge (RLS). `None`
+    #        altrimenti, e i casi restano indistinguibili di proposito.
+    #        ⛔ Non e' la lettura di un documento che esiste gia': quello
+    #        porta il suo magazzino anche se poi e' stato ritirato.
     def get_magazzino(self, magazzino_id: int) -> dict[str, Any] | None:
         sql = """
             SELECT m.id, m.codice, m.descrizione, m.usa_ubicazioni,
                    m.emittente_fiscale_id, m.attivo
               FROM magazzino.magazzini m
              WHERE m.id = %s AND m.attivo IS TRUE
+               AND NOT script.fn_e_obsoleto(m.obsoleto_dal)
         """
         with connection.cursor() as cursor:
             cursor.execute(sql, [int(magazzino_id)])
@@ -767,7 +770,8 @@ class MagazzinoRepository:
     #  I lookup di riga (ubicazioni del magazzino, lotti e seriali dell'articolo)
     # ══════════════════════════════════════════════════════════════
 
-    # Scopo: Le ubicazioni ATTIVE di un magazzino (filtrate dalla RLS).
+    # Scopo: Le ubicazioni IN USO di un magazzino (attive e non ritirate),
+    #        filtrate dalla RLS: sono le scelte per una riga nuova.
     def lookup_ubicazioni(self, magazzino_id: int) -> list[dict[str, Any]]:
         sql = """
             SELECT u.id, u.codice, u.descrizione, u.tipo_id,
@@ -775,6 +779,7 @@ class MagazzinoRepository:
               FROM magazzino.ubicazioni u
               JOIN config.tipi_ubicazione tu ON tu.id = u.tipo_id
              WHERE u.magazzino_id = %s AND u.attivo IS TRUE
+               AND NOT script.fn_e_obsoleto(u.obsoleto_dal)
              ORDER BY u.codice, u.id
         """
         with connection.cursor() as cursor:

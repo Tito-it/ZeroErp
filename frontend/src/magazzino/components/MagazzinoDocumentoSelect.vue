@@ -16,10 +16,12 @@
 //    qui si evita solo di proporre una scelta che verrebbe rifiutata.
 // ⭐ `record` + `campo` = il magazzino che il documento HA, letto dal dettaglio
 //    (`<campo>_id`, `<campo>_codice`, `<campo>_descrizione`: la forma che i
-//    dettagli di bolla e reso portano): se intanto e' stato disattivato la
-//    tendina lo mostra lo stesso, marcato «non attivo», invece di un campo
-//    vuoto con un valore dentro. Il componente compone la voce da se': i form
+//    dettagli di bolla e reso portano): se intanto e' stato disattivato o
+//    ritirato la tendina lo mostra lo stesso, marcato «non attivo», invece di
+//    un campo vuoto con un valore dentro. Il componente compone la voce da se': i form
 //    non la ricostruiscono ognuno a modo suo.
+// ⛔ I ritirati non si propongono (`includi-obsoleti=false`): da li' non entra
+//    ne' esce merce. I filtri delle liste, invece, li tengono: la storia si cerca.
 // ⚠️ Quale campo serve, quando, e se e' obbligatorio lo dicono il documento e
 //    la capability (il motivo «magazzino mancante» all'emissione): questo
 //    componente non lo decide.
@@ -60,6 +62,7 @@ const voceCorrente = computed(() => voceDalDettaglio(props.record, {
     :filter-value="emittenteId"
     :exclude-value="excludeValue"
     :voce-corrente="voceCorrente"
+    :includi-obsoleti="false"
     :disabled="disabled"
     :invalid="invalid"
     :placeholder="placeholder"

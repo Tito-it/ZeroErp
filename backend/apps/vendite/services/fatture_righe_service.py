@@ -47,6 +47,11 @@ class _KitSnapshot:
     # La UoM della riga PADRE del documento (`fatture_righe.kit_uom_id`): e'
     # del kit, non dell'attivita', quindi entra nel bucket come il padre.
     uom_padre_id: int | None = None
+    # Il nome del kit (`fatture_righe.kit_descrizione_padre`): la descrizione
+    # della riga del kit sul documento, che l'attivita' porta in
+    # `kit_descrizione` (D-KT-1 di brief-db-righe-documento-posizione-
+    # descrizione-note §15). Non viene dal `meta`, a differenza del resto.
+    descrizione: str | None = None
 
 
 # Accumulatore di un gruppo di attività destinate a UNA riga di fattura.
@@ -377,6 +382,16 @@ class FattureRigheService:
             context={"attivita_id": attivita.id, "segment_key": segment},
             function_name=_FN_GENERA,
         )
+        # ⛔ Nessun ripiego sul nome dell'articolo: la scala «riga del
+        #    documento, fattura rettificata, articolo» e' del DB
+        #    (`vendite.fn_upsert_commessa_attivita`), e un pezzo senza nome del
+        #    kit e' una catena rotta a monte.
+        _richiedi_dati_attivita(
+            attivita.kit_descrizione is not None,
+            detail=f"attivita {attivita.id}: componente di kit senza kit_descrizione",
+            context={"attivita_id": attivita.id, "segment_key": segment},
+            function_name=_FN_GENERA,
+        )
         return _KitSnapshot(
             key=kit_key,
             articolo_padre_id=padre,
@@ -384,6 +399,7 @@ class FattureRigheService:
                 meta.get(kit_meta.META_KEY_ESPOSIZIONE)
             ),
             uom_padre_id=uom_padre,
+            descrizione=attivita.kit_descrizione,
         )
 
     # Scopo: La quantita' PADRE che un'attivita' componente di kit rappresenta,
@@ -574,6 +590,7 @@ class FattureRigheService:
             righe_kit_keys: list[str | None] = []
             righe_kit_esposizioni: list[str | None] = []
             righe_kit_padri: list[str | None] = []
+            righe_kit_descrizioni: list[str | None] = []
             righe_kit_qtas: list[Decimal | None] = []
             righe_kit_uom_ids: list[int | None] = []
             righe_competenze_dal: list[date] = []
@@ -604,6 +621,7 @@ class FattureRigheService:
                 righe_kit_keys.append(gruppo.kit.key)
                 righe_kit_esposizioni.append(gruppo.kit.esposizione)
                 righe_kit_padri.append(gruppo.kit.articolo_padre_id)
+                righe_kit_descrizioni.append(gruppo.kit.descrizione)
                 righe_kit_qtas.append(gruppo.kit_qta_totale)
                 righe_kit_uom_ids.append(gruppo.kit.uom_padre_id)
                 assert gruppo.competenza_dal is not None
@@ -651,6 +669,7 @@ class FattureRigheService:
                 righe_kit_keys=righe_kit_keys,
                 righe_kit_esposizioni=righe_kit_esposizioni,
                 righe_kit_articolo_padre_ids=righe_kit_padri,
+                righe_kit_descrizioni=righe_kit_descrizioni,
                 righe_kit_qtas=righe_kit_qtas,
                 righe_kit_uom_ids=righe_kit_uom_ids,
                 righe_competenze_dal=righe_competenze_dal,
@@ -707,6 +726,10 @@ class FattureRigheService:
                     "kit_padre": kit.articolo_padre_id,
                     "kit_esposizione": kit.esposizione,
                     "kit_uom_padre": kit.uom_padre_id,
+                    # Il nome del kit: due attivita' dello stesso pezzo emesse
+                    # con due nomi sono due righe (D-KT-1), e la testa resta
+                    # una, col nome del primo pezzo (D-KT-3, la vista del DB).
+                    "kit_descrizione": kit.descrizione,
                     "descrizione": attivita.descrizione,
                     "note_di_riga": _note_sulla_riga(attivita.note_di_riga),
                 },

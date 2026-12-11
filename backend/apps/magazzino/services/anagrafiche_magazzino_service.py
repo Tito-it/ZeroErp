@@ -7,10 +7,13 @@
 #        Orchestrazione sottile: validazione del trasporto, 404 no-leak,
 #        traduzione degli errori del database, risposta paginata.
 # Note: 🔴 Le regole vivono nel database e qui NON si riscrivono: il codice
-#       del magazzino e' lockato (`E_CODICE_NON_MODIFICABILE`), `usa_ubicazioni`
-#       si cambia solo a registro vuoto (`E_MAG_MAGAZZINO_CON_GIACENZA`), la
-#       disattivazione con figli attivi e' rifiutata
-#       (`E_ATTIVO_BLOCK_CHILDREN_EXIST`), il padre dell'ubicazione e' dello
+#       del magazzino non e' fra le chiavi della modifica
+#       (`E_CAMPO_NON_AMMESSO`), `usa_ubicazioni` si cambia solo a registro
+#       vuoto (`E_MAG_MAGAZZINO_CON_GIACENZA`) e senza arrivi in viaggio
+#       (`E_MAG_MAGAZZINO_CON_ARRIVO_IN_VIAGGIO`), lo spegnimento di un posto
+#       gia' usato e' rifiutato (`E_ATTIVO_BLOCK_SI_RITIRA`): quello si RITIRA
+#       con `obsoleto_dal`, da vuoto e mai nel futuro (`E_MAG_RITIRO_*`), e
+#       `null` lo rimette in uso. Il padre dell'ubicazione e' dello
 #       stesso magazzino e senza cicli (`E_MAG_UBICAZIONE_PADRE_*`), il
 #       magazzino dell'ubicazione e' immutabile (lock,
 #       `E_MAG_UBICAZIONE_MAGAZZINO_IMMUTABILE`), la scadenza del lotto e' >=
@@ -93,7 +96,7 @@ _MAX_POSIZIONE = 32             # ubicazioni.area … posizione varchar(32)
 # (UNIQUE col campo, FK col campo, CHECK col campo); i guard e i lock del DB
 # sollevano codici registrati e passano INTATTI da `translate_db_errors`.
 _UNIQUE_CONSTRAINTS: dict[str, tuple] = {
-    "uq_magazzini_codice": (E_DUPLICATO, "Esiste gia' un magazzino con questo codice.", "codice"),
+    "uq_magazzini_codice": (E_DUPLICATO, "Esiste gia' un magazzino con questo codice in questa azienda.", "codice"),
     "uq_mag_ubicazioni_mag_codice": (
         E_DUPLICATO, "Esiste gia' un'ubicazione con questo codice nel magazzino.", "codice",
     ),
@@ -213,11 +216,13 @@ _NASCITA_MAGAZZINO: Lettura = {
         "meta": _PAYLOAD.optional_meta,
     },
 }
+# ⛔ `codice` non c'e': un magazzino non cambia codice. `obsoleto_dal` e' il
+# ritiro (`null` rimette in uso).
 _MODIFICA_MAGAZZINO: Lettura = {
-    "testi": {"codice": (False, _MAX_CODICE_MAGAZZINO), "descrizione": (False, _MAX_DESCRIZIONE)},
+    "testi": {"descrizione": (False, _MAX_DESCRIZIONE)},
     "interi": {"indirizzo_dettaglio_id": False},
     "flag": frozenset({"usa_ubicazioni", "predefinito", "attivo"}),
-    "altri": {"meta": _PAYLOAD.optional_meta},
+    "altri": {"obsoleto_dal": _PAYLOAD.optional_date, "meta": _PAYLOAD.optional_meta},
 }
 # I contratti di scrittura, con un nome: li legge lo schema OpenAPI
 # (`magazzino/api/views_anagrafiche.py`). Sono le chiavi che il backend sa
@@ -271,8 +276,8 @@ def crea_magazzino(payload: dict[str, Any]) -> MagazzinoRow:
 
 
 # Scopo: Aggiorna il magazzino per DELTA: solo le chiavi presenti viaggiano,
-#        cosi' il lock su `codice` scatta solo se il codice cambia davvero e
-#        il guard su `usa_ubicazioni` solo se lo si tocca. Chiave fuori
+#        cosi' i guard del DB (`usa_ubicazioni`, ritiro, spegnimento) scattano
+#        solo su cio' che si tocca. Chiave fuori
 #        contratto e PATCH senza campi sono un 400 (Tid, 2026-10-20).
 def aggiorna_magazzino(magazzino_id: int, payload: dict[str, Any]) -> MagazzinoRow:
     repository = AnagraficheMagazzinoRepository()
@@ -306,7 +311,7 @@ _MODIFICA_UBICAZIONE: Lettura = {
     "testi": _TESTI_UBICAZIONE,
     "interi": {"tipo_id": False, "parent_id": True},
     "flag": frozenset({"attivo"}),
-    "altri": {"meta": _PAYLOAD.optional_meta},
+    "altri": {"obsoleto_dal": _PAYLOAD.optional_date, "meta": _PAYLOAD.optional_meta},
 }
 CREATE_KEYS_UBICAZIONE: frozenset[str] = chiavi_lettura(_NASCITA_UBICAZIONE)
 UPDATE_KEYS_UBICAZIONE: frozenset[str] = chiavi_lettura(_MODIFICA_UBICAZIONE)

@@ -1,6 +1,6 @@
 # Guida — Le righe del documento di vendita
 
-> **Ultimo aggiornamento**: 10 dicembre 2026
+> **Ultimo aggiornamento**: 11 dicembre 2026
 >
 > **Destinatari**: chi lavora sulle righe di un documento di vendita — analisti funzionali,
 > sviluppatori database, backend e frontend. Prima di cambiare come una riga prende il suo posto,
@@ -152,9 +152,6 @@ e su quella fatturabile), perché in fattura la testa del kit non ha una riga da
 Se il nome cambia fra un pezzo e l'altro (il primo è già emesso, la riga del kit si corregge, il
 secondo si emette dopo), in fattura la testa resta una, col nome del primo pezzo che ne porta uno.
 
-⚠️ Al 2026-12-10 la generazione della fattura scrive ancora sulla testa la descrizione dell'articolo
-del kit: passare a `kit_descrizione` è un passo del backend (§8).
-
 ## 5. Le note
 
 ### Che cos'è una nota
@@ -254,8 +251,8 @@ riga di un kit ─────▶ attività dei pezzi ────▶ attività 
   (`target_kit_key`, la `kit_key` dei pezzi). Se lo stesso kit compare due volte nella fattura, per
   esempio su due periodi o con due aliquote, le note escono su ogni testa. Anche queste le scrive solo
   la generazione.
-* A video le note di riga della fattura si vedono sopra e sotto la loro riga, in sola lettura.
-  ⚠️ Quelle della testa di un kit, al 2026-12-10, aspettano il frontend (§8).
+* A video le note di riga della fattura si vedono sopra e sotto la loro riga, e quelle di un kit
+  sopra e sotto la sua testa, in sola lettura.
 * Le **note di testata** si scrivono a mano finché la fattura è in bozza. ⚠️ Una fattura in bozza
   generata da un lotto **si ricrea** quando il lotto si rigenera, e le note di testata scritte a mano
   si perdono con lei: vanno scritte dopo l'ultima rigenerazione, o riscritte.
@@ -297,7 +294,8 @@ modello di stampa. Come una nota in Markdown e lo stile arrivano sulla carta è 
   genera il documento, e sulla fattura il database.
 * La pagina delle righe (`righe/lista/`) di preventivo, ordine, DDT, reso e fattura porta su ogni
   riga `note_prima` e `note_dopo` (posizioni `BEFORE` e `AFTER`), con tutte le note, anche quelle
-  interne, e il loro `in_stampa`: il frontend le mostra senza chiederle a parte. La lista delle note
+  interne, e il loro `in_stampa`: il frontend le mostra senza chiederle a parte. Sulla testa di un
+  kit, in fattura, sono le note del kit. La lista delle note
   di un documento si restringe a una riga con `?target_riga_id=`.
 * Le note per la stampa si leggono da [vendite.fn_note_da_stampare](/dbzero/vendite/funzioni/fn_note_da_stampare),
   non filtrando da sé le note del documento.

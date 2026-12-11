@@ -139,8 +139,10 @@ mostra sopra e sotto la riga senza chiederle a parte:
 - ci sono **tutte**, anche quelle interne (`in_stampa = false`): a video la nota
   si vede sempre; quali vanno sulla carta lo dice
   `vendite.fn_note_da_stampare`;
-- sulla fattura la chiave della riga è `fatture_righe_id`: la testa sintetica
-  di un kit non ne ha, e porta due elenchi vuoti;
+- sulla fattura la chiave della riga è `fatture_righe_id`. La testa di un kit
+  non ne ha: porta le note con ancora `KIT`, agganciate per `kit_key` (dal
+  2026-12-11; prima due elenchi vuoti). Se la testa si ripete con la stessa
+  chiave (due periodi, due aliquote), le note stanno su ognuna;
 - una lettura sola per pagina, dal BB `NoteDiRigaPaginaMixin`
   (`apps/vendite/db/_note_di_riga_pagina.py`);
 - l'export non le porta: non sono colonne della lista (passa dalla stessa

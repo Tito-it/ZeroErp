@@ -34,4 +34,5 @@ TIPI_MAGAZZINO: Tipi = {
     "articolo_id": (uuid, False),
     "data_arrivo": (data, False),
     "data_scadenza": (data, True),
+    "obsoleto_dal": (data, True),
 }

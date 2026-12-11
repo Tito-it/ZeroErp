@@ -44,7 +44,8 @@ _VOCE = "apps.core.services.config_crud_service.TabelleGestibiliRepository.voce"
 def _voce(rel: str, *, pannello: bool = True) -> dict:
     schema, table = rel.split(".", 1)
     return {"rel": rel, "schema": schema, "table": table, "app_label": schema,
-            "model_name": table, "lookup": True, "pannello": pannello}
+            "model_name": table, "lookup": True, "pannello": pannello,
+            "ammette_righe_nuove": True}
 
 _VINCOLI = [
     {"name": "uq_x_codice", "type": "unique", "columns": ["codice"]},

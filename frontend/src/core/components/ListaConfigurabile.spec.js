@@ -36,7 +36,8 @@
 //   7) le colonne rese vengono dalla CONFIG, non dal caller
 //   8) una colonna `visibile:false` non si rende
 //   9) la riga aperta nel form (`riga-attiva`) e' evidenziata, le altre no
-//  10) `righe-cliccabili:false`: ogni riga lo dichiara (niente hover)
+//  10) `righe-cliccabili:false`: ogni riga lo dichiara (niente hover); con una
+//      funzione lo dichiara la sola riga ferma
 //  11) ⭐ la riga che apre un drawer resta evidenziata finche' il drawer e' aperto
 //  12) un click che non apre un drawer si dimentica: un drawer aperto dopo non
 //      evidenzia quella riga
@@ -223,6 +224,10 @@ describe('ListaConfigurabile', () => {
     const cliccabili = montaLista({ rows: RIGHE, total: 2, paginata: false })
     await cliccabili.vm.$nextTick()
     cliccabili.findAll('tbody tr').forEach((r) => expect(r.classes()).not.toContain('app-riga-non-cliccabile'))
+    const perRiga = montaLista({ rows: RIGHE, total: 2, paginata: false, righeCliccabili: (r) => r.id !== 1 })
+    await perRiga.vm.$nextTick()
+    expect(perRiga.findAll('tbody tr').map((r) => r.classes().includes('app-riga-non-cliccabile')))
+      .toEqual([true, false])
   })
 
   // Tid, 2026-10-04: aprendo un drawer da una lista, la riga scelta resta

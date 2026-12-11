@@ -1,6 +1,6 @@
 # API — CRUD generico sulle tabelle di configurazione
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 11 dicembre 2026
 
 ## Scopo
 
@@ -43,8 +43,11 @@ ordinamento validato contro whitelist.
 
 ### 1. `GET /api/v1/core/config/tables/`
 
-Le tabelle manutenibili. Risposta: `results` con `{schema, table, rel}` per ogni
-riga della lista con `pannello = true`, ordinate per `rel`. ⭐ Dal 2026-09-28 e'
+Le tabelle manutenibili. Risposta: `results` con
+`{schema, table, rel, ammette_righe_nuove}` per ogni riga della lista con
+`pannello = true`, ordinate per `rel`. `ammette_righe_nuove = false` (oggi
+`magazzino.causali`): le righe arrivano col programma, il pannello non offre
+«Nuovo» e una `POST` e' 400 `E_PANNELLO_RIGHE_NUOVE_NON_AMMESSE`. ⭐ Dal 2026-09-28 e'
 l'**unica** lista del pannello: il FE la legge per la colonna di sinistra, e il
 suo registro `config-tables.js` e' ritirato. Una tabella nuova nel pannello =
 una riga nel CSV del DB piu' l'etichetta `config_panel.tabelle.<schema>.<tabella>`
@@ -125,6 +128,7 @@ aggiornato: chi deve mostrare i valori scritti li rilegge col `GET`.
 | `E_CORE_VALIDATION` | `rel` fuori dalla lista del pannello; oppure il DB rifiuta il record per un **CHECK**, una **FK** o un **NOT NULL** — con `fields` che nomina la colonna (dal vincolo, se e' a una colonna; su un NOT NULL dal `column_name` di PostgreSQL) |
 | `E_PERMESSO_NEGATO` (403) | il livello sull'**oggetto** della tabella non basta (dal backend prima, dal verbo come ultima difesa) |
 | `E_PANNELLO_CAMPO_NON_AMMESSO` | una chiave del body non e' una colonna scrivibile (`campo` nel contesto) |
+| `E_PANNELLO_RIGHE_NUOVE_NON_AMMESSE` (400) | `POST` su una tabella con `ammette_righe_nuove = false`: le sue righe arrivano col programma (dal 2026-12-11) |
 | `E_PANNELLO_DATI_VUOTI` | body vuoto in `POST`/`PATCH` |
 | `E_PANNELLO_RIGA_NON_TROVATA` | record inesistente, in `GET` di dettaglio come in `PATCH` (fino al 2026-09-25 era `E_ANAG_NOT_FOUND`) |
 | `E_PANNELLO_TABELLA_NON_AMMESSA` | il verbo rifiuta la tabella (fuori lista o con RLS): con il controllo del backend davanti non dovrebbe mai arrivare, e se arriva e' un difetto |

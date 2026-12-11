@@ -26,6 +26,9 @@ Indice test eseguiti:
 16h) FattureRigheServiceKitTests.test_rettifica_kit_con_qta_padre_ereditata_solleva
 16i) FattureRigheServiceKitTests.test_rettifica_kit_porta_la_quantita_accreditata
 16j) FattureRigheServiceKitTests.test_uom_padre_diverse_non_si_fondono
+16k) FattureRigheServiceKitTests.test_nome_del_kit_dall_attivita
+16l) FattureRigheServiceKitTests.test_nomi_del_kit_diversi_non_si_fondono
+16m) FattureRigheServiceKitTests.test_pezzo_senza_nome_del_kit_solleva
 17) FattureRigheServiceRobustezzaTests.test_prezzo_mancante_solleva_con_attivita_identificata
 18) FattureRigheServiceRobustezzaTests.test_ordinamento_per_prezzo_e_numerico
 19) FattureRigheServiceRettificaTests.test_rettifiche_di_righe_diverse_non_si_fondono
@@ -254,6 +257,7 @@ def _attivita_kit(
     esposizione="DESCRITTIVO",
     qta_padre="2",
     uom_padre=5,
+    kit_descrizione="Kit test",
 ):
     meta = {
         kit_meta.META_KEY_SEGMENT_KEY: kit_meta.segment_key_componente(
@@ -272,8 +276,9 @@ def _attivita_kit(
         meta[kit_meta.META_KEY_QTA_PADRE] = qta_padre
     if uom_padre is not None:
         meta[kit_meta.META_KEY_UOM_PADRE] = uom_padre
-    return _attivita_base(
-        attivita_id, quantita=quantita, articolo_id=articolo_id, meta=meta
+    return replace(
+        _attivita_base(attivita_id, quantita=quantita, articolo_id=articolo_id, meta=meta),
+        kit_descrizione=kit_descrizione,
     )
 
 
@@ -535,6 +540,39 @@ class FattureRigheServiceKitTests(SimpleTestCase):
         self.assertEqual(kw["righe_kit_articolo_padre_ids"], [None])
         self.assertEqual(kw["righe_kit_qtas"], [None])
         self.assertEqual(kw["righe_kit_uom_ids"], [None])
+        self.assertEqual(kw["righe_kit_descrizioni"], [None])
+
+    # Scopo: D-KT-1 — il nome del kit sulla riga e' quello che l'attivita'
+    #        porta (la descrizione della riga del kit), non quello dell'articolo.
+    def test_nome_del_kit_dall_attivita(self):
+        repo = _RepoMock(attivita=[
+            _attivita_kit(11, kit_riga=608, kit_descrizione="Kit ufficio — sala riunioni"),
+        ])
+        _genera(repo)
+        self.assertEqual(repo.last_kwargs["righe_kit_descrizioni"],
+                         ["Kit ufficio — sala riunioni"])
+
+    # Scopo: lo stesso pezzo emesso due volte, col nome del kit cambiato nel
+    #        mezzo: due righe, ognuna col suo (la testa resta una, la compone
+    #        la vista). Col nome uguale, una riga sola.
+    def test_nomi_del_kit_diversi_non_si_fondono(self):
+        def _genera_con(*nomi):
+            repo = _RepoMock(attivita=[
+                _attivita_kit(11 + i, kit_riga=608, kit_descrizione=n)
+                for i, n in enumerate(nomi)
+            ])
+            _genera(repo)
+            return repo.last_kwargs["righe_kit_descrizioni"]
+
+        self.assertEqual(_genera_con("Zeta", "Alfa"), ["Zeta", "Alfa"])
+        self.assertEqual(_genera_con("Zeta", "Zeta"), ["Zeta"])
+
+    # Scopo: nessun ripiego sul nome dell'articolo: la scala e' del DB.
+    def test_pezzo_senza_nome_del_kit_solleva(self):
+        repo = _RepoMock(attivita=[_attivita_kit(11, kit_riga=608, kit_descrizione=None)])
+        with self.assertRaises(ServiceError) as exc:
+            _genera(repo)
+        self.assertEqual(exc.exception.code, "E_GROUP_ATTIVITA_INVALID_DATA")
 
     # Scopo: R13 — componenti dello stesso kit con IVA diverse producono DUE
     # righe padre distinte nella vista, ognuna con la propria media: le loro

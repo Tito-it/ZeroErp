@@ -3,6 +3,7 @@
 > Questo file è pensato per essere letto all'inizio di ogni sessione Claude Code,
 > su qualsiasi server (DB o backend). Integra AGENTS.md con lo stato corrente del progetto.
 >
+> Ultima revisione: 2026-12-11 (il brief delle righe del documento è archiviato; magazzino: il giro 4 è committato, Q25 decisa).
 > Ultima revisione: 2026-12-11 (gli accessi e l'area clienti: il giro 2 del token monouso è applicato, pgTAP verdi e committato).
 
 ## Identità del Progetto

@@ -18,6 +18,7 @@
 //  2) le posizioni seguono l'aggancio: di testata tre, di riga due; si manda la scelta
 //  3) in modifica: la posizione della nota, e la riga non si manda
 //  4) senza `scegliePosizione` niente select e niente posizione nel payload
+//  5) la nota della testa di un kit (ancora `KIT`, senza riga): posizioni di riga
 // ------------------------------------------------------------
 import { describe, it, expect, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
@@ -112,5 +113,15 @@ describe('NotaForm — posizione e riga', () => {
     expect(wrapper.findAllComponents(Select)).toHaveLength(0)
     await compilaESalva(wrapper)
     expect(apiClient.createNota.mock.calls[0][0]).not.toHaveProperty('posizione')
+  })
+
+  it('5) la nota della testa di un kit: posizioni di riga, e la sua e\' scelta', async () => {
+    const nota = {
+      id: 9, testo_md: 'del kit', id_stile: 4, id_lingua: null, anchor_tipo: 'KIT',
+      target_riga_id: null, target_kit_key: 'k1', posizione: 'BEFORE', in_stampa: true,
+    }
+    const { wrapper } = await montaForm({ riga: nota, scegliePosizione: true })
+    expect(valoriPosizione(wrapper)).toEqual(['AFTER', 'BEFORE'])
+    expect(selectPosizione(wrapper).props('modelValue')).toBe('BEFORE')
   })
 })

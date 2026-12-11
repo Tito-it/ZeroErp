@@ -681,7 +681,6 @@
       "is_compensazione": "Compensazione",
       "is_final": "Stato finale",
       "is_fondo_fattura": "Fondo fattura",
-      "is_installazione_asset": "Installazione asset",
       "is_postabile": "Postabile",
       "is_registrabile": "Registrabile",
       "is_rettifica": "Rettifica",
@@ -5376,7 +5375,19 @@
         "seriale_di_altro_emittente": "Il seriale non appartiene all'emittente del magazzino.",
         "ubicazione_obbligatoria": "Il magazzino usa le ubicazioni: indica in quale ubicazione.",
         "ubicazione_non_ammessa": "Il magazzino non usa le ubicazioni: l'ubicazione non va indicata.",
-        "ubicazione_di_altro_magazzino": "L'ubicazione non è del magazzino, oppure non è più attiva."
+        "ubicazione_di_altro_magazzino": "L'ubicazione non è del magazzino, oppure non è più attiva.",
+        "magazzino_ritirato": "Il magazzino è ritirato",
+        "ubicazione_ritirata": "L'ubicazione è ritirata"
+      }
+    },
+    "ritiro": {
+      "blocco": {
+        "data_futura": "La data di ritiro non può essere nel futuro",
+        "prima_di_un_movimento": "Dopo quella data risulta ancora un movimento",
+        "con_giacenza": "C'è ancora merce",
+        "con_blocchi": "Ci sono blocchi di merce aperti",
+        "con_documenti_aperti": "Ci sono documenti che possono ancora muovere merce",
+        "con_ubicazioni_in_uso": "Contiene ubicazioni ancora in uso"
       }
     },
     "registro": {
@@ -5590,6 +5601,7 @@
       "col_ubicazioni_count": "N. ubicazioni",
       "col_predefinito": "Predefinito",
       "col_attivo": "Attivo",
+      "col_obsoleto_dal": "Ritirato dal",
       "col_data_insert": "Creato il",
       "col_user_insert": "Creato da",
       "col_id": "Id",
@@ -5597,7 +5609,7 @@
       "nuovo": "Nuovo magazzino",
       "search_placeholder": "Cerca per codice o descrizione…",
       "conferma_disattiva_title": "Disattiva magazzino",
-      "conferma_disattiva": "Disattivare il magazzino {codice}? Con ubicazioni, documenti o movimenti attivi il database lo rifiuta.",
+      "conferma_disattiva": "Disattivare il magazzino {codice}? Vale solo per un magazzino mai usato: uno già usato si ritira con una data, dalla sua scheda.",
       "conferma_riattiva_title": "Riattiva magazzino",
       "conferma_riattiva": "Riattivare il magazzino {codice}?",
       "esito_disattiva": "Magazzino disattivato.",
@@ -5619,7 +5631,10 @@
       "usa_indirizzo": "Usa questo indirizzo per il magazzino",
       "indirizzo_libero_non_ammesso": "Un indirizzo libero non si puo’ usare per un magazzino: serve un indirizzo strutturato.",
       "hint_usa_ubicazioni": "Ogni movimento nomina un’ubicazione. Si decide prima del primo movimento: con merce dentro non si cambia.",
-      "hint_attivo": "Spento, il magazzino non si propone piu’; il database rifiuta lo spegnimento con figli attivi."
+      "hint_attivo": "Si spegne solo un magazzino mai usato, per esempio creato per errore. Uno già usato si ritira.",
+      "field_obsoleto_dal": "Ritirato dal",
+      "hint_obsoleto_dal": "Si ritira solo un magazzino vuoto, con una data che va dall’ultimo movimento a oggi. Da allora non entra né esce merce e non si propone più; i documenti già fatti non cambiano. Vuoto = in uso.",
+      "tag_ritirato": "Ritirato"
     },
     "ubicazioni": {
       "col_codice": "Codice",
@@ -5633,6 +5648,7 @@
       "col_piano": "Piano",
       "col_posizione": "Posizione",
       "col_attivo": "Attiva",
+      "col_obsoleto_dal": "Ritirata dal",
       "col_data_insert": "Creata il",
       "col_id": "Id",
       "titolo": "Ubicazioni ({n})",
@@ -5642,7 +5658,7 @@
       "nuova": "Nuova ubicazione",
       "magazzino_non_le_usa": "Questo magazzino non usa le ubicazioni: le righe qui sotto non entrano nei movimenti finche’ il flag resta spento.",
       "conferma_disattiva_title": "Disattiva ubicazione",
-      "conferma_disattiva": "Disattivare l’ubicazione {codice}? Con figlie o movimenti attivi il database la rifiuta.",
+      "conferma_disattiva": "Disattivare l’ubicazione {codice}? Vale solo per un’ubicazione mai usata: una già usata si ritira con una data, dalla sua scheda.",
       "conferma_riattiva_title": "Riattiva ubicazione",
       "conferma_riattiva": "Riattivare l’ubicazione {codice}?",
       "esito_disattiva": "Ubicazione disattivata.",
@@ -5661,7 +5677,10 @@
       "field_attivo": "Attiva",
       "sezione_posizione": "Posizione fisica",
       "hint_parent": "Un’ubicazione dello stesso magazzino (area → corsia → scaffale…). Vuoto = radice.",
-      "hint_attivo": "Spenta, l’ubicazione non si propone piu’ nei movimenti."
+      "hint_attivo": "Si spegne solo un’ubicazione mai usata, per esempio creata per errore. Una già usata si ritira.",
+      "field_obsoleto_dal": "Ritirata dal",
+      "hint_obsoleto_dal": "Si ritira solo un’ubicazione vuota, con una data che va dall’ultimo movimento a oggi, dopo quelle che contiene. Da allora non si propone più per i movimenti. Vuoto = in uso.",
+      "tag_ritirata": "Ritirata"
     },
     "lotti": {
       "col_codice": "Lotto",
@@ -5740,6 +5759,7 @@
     "placeholder_lingua": "Seleziona lingua (default da sistema)",
     "tag_documento": "Documento",
     "tag_riga": "Riga",
+    "tag_kit": "Kit",
     "field_riga": "Riga",
     "field_stile": "Stile",
     "field_testo": "Testo",
@@ -5749,6 +5769,7 @@
     "placeholder_testo": "Inserisci il testo della nota (markdown supportato)",
     "col_seq": "Sequenza",
     "non_si_stampa": "Non si stampa: nota interna",
+    "sola_lettura_generazione": "Sola lettura: questa nota arriva dal documento di partenza, la scrive la generazione della fattura.",
     "della_riga": "Note della riga",
     "della_riga_titolo": "{titolo} — riga {riga}",
     "field_posizione": "Posizione",

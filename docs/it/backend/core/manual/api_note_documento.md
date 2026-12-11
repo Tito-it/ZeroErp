@@ -106,6 +106,12 @@ stretta):
 * **DELETE** — **hard delete**, risposta `{"deleted": true}`; 404 se non c'e'
   gia' piu'.
 
+**In risposta** ogni nota porta anche `target_kit_key` (dal 2026-12-11): la
+chiave del kit di una nota con `anchor_tipo = KIT`, cioè della testa di un kit
+in fattura, che non è una riga in tabella; `null` su tutte le altre. ⛔ In
+ingresso non si accetta, e `anchor_tipo` ammette solo `DOCUMENTO` e `RIGA`: le
+note di kit le scrive solo la generazione della fattura.
+
 ## 5. Stile e lingua di default — chiave naturale, non id
 
 Se `id_stile` / `id_lingua` non arrivano, il service li risolve dai parametri di

@@ -32,7 +32,7 @@ import { useApiHandler } from '../composables/useApiHandler'
 import { useConfirmAction } from '../composables/useConfirmAction'
 import { useDrawerListaConForm } from '../composables/useDrawerListaConForm'
 import { useInjectReadonly } from '../composables/useReadonlyMode'
-import { DRAWER_WIDTH, MANAGE_ICONS } from '../constants'
+import { DRAWER_WIDTH, MANAGE_ICONS, STATUS_ICONS } from '../constants'
 import { NOTE_CON_EMITTENTE, useNoteListaStore } from '../stores/noteLista'
 import AppDrawer from './AppDrawer.vue'
 import ListaConFormInline from './ListaConFormInline.vue'
@@ -60,6 +60,10 @@ const props = defineProps({
   scegliePosizione: { type: Boolean, default: false },
   // Le note di UNA riga (vedi la testata), o null: tutte le note del documento.
   rigaId: { type: Number, default: null },
+  // (nota) => testo | null: perche' QUESTA nota si legge e basta (gia'
+  // tradotto). Con un motivo la nota non si apre e non si elimina, e il motivo
+  // sta nell'icona accanto all'ambito. Le altre restano modificabili.
+  motivoSolaLettura: { type: Function, default: () => null },
 })
 
 // `saved` porta il TOTALE note del documento dopo l'operazione (create, update
@@ -139,6 +143,8 @@ function onDelete(n) {
   })
 }
 
+const modificabile = (n) => !props.motivoSolaLettura(n)
+
 function rowActions(n) {
   return [
     {
@@ -146,11 +152,21 @@ function rowActions(n) {
       label: t('common.delete'),
       icon: MANAGE_ICONS.DELETE,
       severity: 'danger',
-      visible: !isReadonly.value && !formAperto.value,
+      visible: !isReadonly.value && !formAperto.value && modificabile(n),
       command: () => onDelete(n),
     },
   ]
 }
+
+// A che cosa e' ancorata la nota. `KIT` e' la testa di un kit in fattura: non e'
+// una riga, e la sua nota la scrive solo la generazione (D-KT-2 di brief-db-
+// righe-documento-posizione-descrizione-note §15).
+const AMBITI = {
+  RIGA: { etichetta: 'note.tag_riga', severity: 'info' },
+  KIT: { etichetta: 'note.tag_kit', severity: 'info' },
+}
+const AMBITO_DOCUMENTO = { etichetta: 'note.tag_documento', severity: 'secondary' }
+const ambito = (n) => AMBITI[n.anchor_tipo] ?? AMBITO_DOCUMENTO
 
 // Decorazione lista: etichetta riga dal mapping righeOptions, fallback id.
 function rigaLabel(n) {
@@ -189,13 +205,21 @@ function rigaLabel(n) {
       new-label-key="note.nuova"
       edit-label-key="note.modifica"
       :row-actions="rowActions"
+      :riga-modificabile="modificabile"
       @changed="notificaTotale"
       @form-aperto="onFormAperto"
     >
       <template #cell-anchor_tipo="{ data }">
         <Tag
-          :value="data.anchor_tipo === 'RIGA' ? t('note.tag_riga') : t('note.tag_documento')"
-          :severity="data.anchor_tipo === 'RIGA' ? 'info' : 'secondary'"
+          :value="t(ambito(data).etichetta)"
+          :severity="ambito(data).severity"
+        />
+        <i
+          v-if="!modificabile(data)"
+          v-tooltip.top="motivoSolaLettura(data)"
+          :class="STATUS_ICONS.SOLA_LETTURA"
+          class="app-text-muted ml-05"
+          :aria-label="motivoSolaLettura(data)"
         />
       </template>
       <template #cell-riga="{ data }">

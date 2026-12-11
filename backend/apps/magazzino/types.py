@@ -256,7 +256,11 @@ class MagazzinoRow(TypedDict):
     usa_ubicazioni: bool
     predefinito: bool
     attivo: bool
-    # Le ubicazioni ATTIVE del magazzino (badge «Ubicazioni (N)» del drawer).
+    # Il ritiro: `ritirato` lo calcola il DB (`script.fn_e_obsoleto`), il FE
+    # non confronta date.
+    obsoleto_dal: date | None
+    ritirato: bool
+    # Le ubicazioni IN USO (attive e non ritirate): il badge «Ubicazioni (N)».
     ubicazioni_count: int
     meta: dict[str, Any]
     data_insert: datetime
@@ -281,6 +285,9 @@ class UbicazioneRow(TypedDict):
     piano: str | None
     posizione: str | None
     attivo: bool
+    # Il ritiro, come per il magazzino.
+    obsoleto_dal: date | None
+    ritirato: bool
     meta: dict[str, Any]
     data_insert: datetime
     user_insert: str

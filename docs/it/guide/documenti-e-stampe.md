@@ -1,6 +1,6 @@
 # Guida — Documenti e Stampe
 
-> **Ultimo aggiornamento**: 9 dicembre 2026
+> **Ultimo aggiornamento**: 11 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend/frontend, operatori configuratori.
 >
@@ -257,7 +257,7 @@ campo si legge come il modello rende il vuoto: il confronto vero può essere fra
 non fra pieno e vuoto.
 
 **Le note del documento.** I documenti di vendita stampano le note che l'operatore ha segnato «da
-stampare», di testata e di riga. Chi scrive la nota sceglie dove va:
+stampare», di testata e di riga; la fattura anche quelle della riga di un kit. Chi scrive la nota sceglie dove va:
 
 | Nota | Sulla carta |
 | --- | --- |
@@ -266,6 +266,7 @@ stampare», di testata e di riga. Chi scrive la nota sceglie dove va:
 | di testata, a piè di pagina | in fondo al documento |
 | di riga, prima | sopra la riga |
 | di riga, dopo | sotto la riga |
+| di un kit in fattura, prima e dopo | sopra e sotto la testa del kit; su ognuna, se la testa si ripete |
 
 Quali note e in che ordine lo dice il database
 ([vendite.fn_note_da_stampare](/dbzero/vendite/funzioni/fn_note_da_stampare)); il backend le mette

@@ -113,6 +113,10 @@ config `_LOOKUP_SPECIALIZZATE` in `dbops_repository.py` — regola del 2,
 | `pratiche.tipi_prestazione`    | `categoria`               | Raggruppamento tile della home pratiche      |
 | `config.registri_giornale`     | `etichetta_key`           | Tendina e colonna «Registro» del giornale trasversale: l'indirizzo i18n **dichiarato dal DB**, reso con `labelOrCode` (2026-09-19). ⚠️ **Senza `attivo`** (`has_attivo: False`): `attivo` arriva `NULL` e `attivo_only` non filtra — un consumatore che filtrasse `attivo === true` non vedrebbe niente |
 | `config.esposizioni_componente` | `etichetta_key`           | I tre modi di esporre in fattura un componente di kit (NASCOSTO / DESCRITTIVO / VALORIZZATO): la tendina della distinta e il modo per esteso nei componenti di riga, resi dal composable FE `useEsposizioniComponente` (2026-10-02). Chiave del valore: `codice_interno`. ⚠️ **Senza `attivo` né `obsoleto_dal`**: i tre valori sono la semantica di `vw_fattura_righe_esposte`, non una configurazione |
+| `magazzino.magazzini` | `emittente_fiscale_id` | La tendina del magazzino di un documento, filtrata sull'emittente del documento (`filterField`). ⭐ Un magazzino si ritira: `includi_obsoleti=false` lo toglie dalle scelte per il nuovo (dal 2026-12-11; prima il parametro non filtrava) |
+| `config.causali_trasporto` | `causale_magazzino` | Il `codice_interno` della causale di magazzino che la causale muove, `null` se non muove merce: dice se la bolla vuole il magazzino di arrivo |
+| `config.periodicita` | `mesi` | La durata del periodo: la tendina si ordina sul ritmo e non sull'alfabeto. ⚠️ Senza `attivo` né `obsoleto_dal` |
+| `documenti.formati_template`, `formati_pagina`, `orientamenti_pagina`, `tipi_documento_output`, `render_engine_documento`, `tipi_asset_documento`, `tipi_file_documento` | `etichetta_key` | I vocabolari dei modelli di documento, resi con `useLookupEtichettato`. Gli ultimi due portano anche `formati` (`[{mime_type, estensione, etichetta_key}]`). ⚠️ Senza `attivo` né `obsoleto_dal` |
 
 Il nome API della colonna extra può differire dalla colonna fisica
 (`extra_expr`): es. `selezionabile_operatore` è derivato da `is_verdetto`

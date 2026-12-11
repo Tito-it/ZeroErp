@@ -1292,7 +1292,7 @@ fornitore come contesto.
 ## 9-quater. Le righe del documento: posizione, descrizione, note di riga
 
 > Aggiunta il 2026-12-07 da
-> [brief-db-righe-documento-posizione-descrizione-note](brief-db-righe-documento-posizione-descrizione-note.md)
+> [brief-db-righe-documento-posizione-descrizione-note](../work-done/2026/brief-db-righe-documento-posizione-descrizione-note.md)
 > (Tid: «per acquisti metti tutto nel documento acquisti, lo faremo dopo»). Il brief costruisce le
 > regole sulle vendite. Qui c'è ciò che ne discende per gli acquisti, che si fa con i lotti del §10.
 

@@ -99,9 +99,16 @@ const hasCodiceInterno = computed(() => tableColumns.value.includes('codice_inte
 const selectedLabel = computed(() =>
   selectedRel.value ? labelOrCode(t, te, chiaveEtichettaTabella(selectedRel.value), selectedRel.value) : '',
 )
+// Le tabelle le cui righe arrivano col programma (`ammette_righe_nuove` falso) si
+// modificano e basta: niente «Nuovo». La regola e' del DB
+// (`E_PANNELLO_RIGHE_NUOVE_NON_AMMESSE`).
+const ammetteRigheNuove = computed(() =>
+  tabelle.value.find((tbl) => tbl.rel === selectedRel.value)?.ammette_righe_nuove !== false,
+)
 const pageActions = computed(() => [
   {
     key: 'new',
+    visible: ammetteRigheNuove.value,
     kind: 'primary',
     label: t('common.new'),
     tooltip: `${t('common.new')} ${selectedLabel.value}`,
