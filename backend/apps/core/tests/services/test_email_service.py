@@ -11,6 +11,8 @@ Indice test eseguiti:
 1) RenderTemplateTests.test_render_with_variables
 2) RenderTemplateTests.test_render_missing_variable_kept
 3) RenderTemplateTests.test_render_no_variables
+3b) RenderTemplateTests.test_render_html_rende_testo_i_valori
+3c) RenderTemplateTests.test_resolve_and_render_fa_l_escape_del_solo_corpo_html
 4) SendEmailTests.test_send_email_console_mode
 5) SendEmailTests.test_send_email_template_not_found_raises
 6) SendEmailTests.test_send_email_account_not_found_raises
@@ -59,7 +61,7 @@ Indice test eseguiti:
 import socket
 import threading
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from apps.core.services.email_service import (
     CANALE_CONSOLE,
@@ -101,6 +103,31 @@ class RenderTemplateTests(TestCase):
     def test_render_no_variables(self):
         result = self.service.render_template("Testo semplice", {})
         self.assertEqual(result, "Testo semplice")
+
+    # Scopo: Nel corpo HTML un valore e' testo; una variabile assente resta com'e'.
+    def test_render_html_rende_testo_i_valori(self):
+        result = self.service.render_html(
+            '<p>{{azienda}} {{n}} {{vuota}}</p><a href="{{link}}">x</a>',
+            {"azienda": "Rossi & <b>Figli</b>", "n": 3, "vuota": None, "link": 'https://a.it/?a=1&b="'},
+        )
+        self.assertEqual(
+            result,
+            "<p>Rossi &amp; &lt;b&gt;Figli&lt;/b&gt; 3 {{vuota}}</p>"
+            '<a href="https://a.it/?a=1&amp;b=&quot;">x</a>',
+        )
+
+    # Scopo: L'escape vale per il corpo HTML, non per l'oggetto e il testo.
+    def test_resolve_and_render_fa_l_escape_del_solo_corpo_html(self):
+        self.service._repo = MagicMock()
+        self.service._repo.resolve_template.return_value = {
+            "oggetto": "{{azienda}}", "corpo_html": "<p>{{azienda}}</p>", "corpo_testo": "{{azienda}}",
+        }
+        with patch.object(self.service, "account_di_invio", return_value={"id": 1}):
+            _, _, oggetto, corpo_html, corpo_testo = self.service.resolve_and_render(
+                codice_template="X", variabili={"azienda": "Rossi & Figli"},
+            )
+        self.assertEqual((oggetto, corpo_testo), ("Rossi & Figli", "Rossi & Figli"))
+        self.assertEqual(corpo_html, "<p>Rossi &amp; Figli</p>")
 
 
 class SendEmailTests(TestCase):

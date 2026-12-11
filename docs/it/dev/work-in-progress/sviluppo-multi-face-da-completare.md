@@ -284,14 +284,15 @@ il 2026-09-11**.
       per il **dominio** non è registrata da nessuna parte. Sblocca il resto.
 - [x] Store auth: `ruoloApplicativo`, `isSuperAdmin`, router guard per
       namespace (PR-B3).
-- [ ] **Il cliente entra dal form di login** (rilevato il 2026-12-06): `LoginView.vue`
-      forza il canale `ADMIN` e non monta il selettore, quindi dalla pagina di una porta
-      il form chiama `/api/v1/admin/token/` e il cliente riceve «nessun accesso a questo
-      canale». Lo store sa già chiamare la porta del portale (scelta «per chi» e secondo
-      fattore compresi): il form deve usarla quando la pagina sta sotto la base di una
-      porta. Il collaudo
+- [ ] **Il cliente entra dal form di login** (✅ 2026-12-11 il form: il canale lo dice la porta
+      della pagina, `canaleDellaPagina`. 🔴 Il token arriva, ma `/core/me/` rifiuta chi non è
+      operatore: R-PROFILO-1 in
+      [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.15.16, A). Rilevato il 2026-12-06: `LoginView.vue`
+      forzava il canale `ADMIN` e non montava il selettore, quindi dalla pagina di una porta
+      il form chiamava `/api/v1/admin/token/` e il cliente riceveva «nessun accesso a questo
+      canale». Il collaudo
       [collaudo-in-app-accessi-clienti-invito-e-porta](collaudo-in-app-accessi-clienti-invito-e-porta.md)
-      §4 lo prova dalla console finché non c'è.
+      §4.1 lo prova dal form.
 - [x] Admin: pannello accessi web su Cliente/Fornitore
       (`PortaleAccessoPanel.vue`, `WebAccessiDrawer.vue`,
       `portaleAdminApi.js`: invito, stato, reinvia, disattiva veste).

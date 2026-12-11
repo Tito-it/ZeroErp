@@ -1,8 +1,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useAuthStore } from '../../stores/auth'
-import { resolveCanaleLogin } from '../constants'
+import { paginaAncheOperatore } from '../portaDellaPagina'
 import { extractApiError } from '../utils/apiError'
 import { richiediResetPassword } from '../api/password'
 import LinkInformazioni from '../components/LinkInformazioni.vue'
@@ -10,7 +9,6 @@ import InputText from 'primevue/inputtext'
 import Button from 'primevue/button'
 
 const { t } = useI18n()
-const auth = useAuthStore()
 
 // Nome utente o email (L-4, D-9): chi entra dal portale o dallo shop
 // conosce la sua email, non un nome utente. Lo distingue il backend.
@@ -23,13 +21,13 @@ const chiestoConEmail = ref(false)
 const errorMessage = ref('')
 const loading = ref(false)
 
-// L'etichetta segue la chiave d'ingresso dell'ultimo canale di login
-// (`campoIngresso`, L-4): sulla porta dell'email si chiede l'email; sulla
-// porta admin il nome utente o l'email, che il backend accetta entrambi.
+// L'etichetta segue la porta della pagina (2026-12-11): dove entrano solo
+// clienti e fornitori si chiede l'email; dove entra anche l'operatore, il nome
+// utente o l'email, che il backend accetta entrambi.
+// ⛔ Non l'ultimo canale di login del browser: chi arriva sulla porta della sua
+// azienda senza essere mai entrato leggerebbe «nome utente», che non ha.
 const etichettaIdentificativo = computed(() =>
-  resolveCanaleLogin(auth.loginChannel).campoIngresso === 'email'
-    ? t('auth.reset_email_label')
-    : t('auth.reset_identificativo_label')
+  paginaAncheOperatore() ? t('auth.reset_identificativo_label') : t('auth.reset_email_label')
 )
 const messaggioInviato = computed(() =>
   chiestoConEmail.value ? t('auth.reset_email_sent') : t('auth.reset_username_sent')

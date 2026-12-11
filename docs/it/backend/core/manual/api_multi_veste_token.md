@@ -54,7 +54,7 @@ passo, scelta e cambio di veste.
 §5.10.5): le vesti le legge `script.fn_vesti_della_porta(auth_user_id, indirizzo)`, con
 l'indirizzo della porta (`indirizzo_della_richiesta`: l'host della richiesta più il percorso della
 **pagina**, header `X-Pagina-Percorso`, dal 2026-12-04; senza header il solo host; un percorso che non
-comincia con `/` è 400 `E_AUTH_CHIAMATA_NON_VALIDA`); la veste
+comincia con `/` è 500 `E_AUTH_CHIAMATA_NON_VALIDA`); la veste
 `CLIENTE` entra solo dalla porta della sua azienda. Le porte le gestisce il SUPER_ADMIN
 (`/anagrafiche/emittenti-fiscali/<id>/porte/`).
 
@@ -442,7 +442,7 @@ Ad **ogni** richiesta con Bearer, `JwtAuditAuthentication.authenticate()`:
 | `E_CREDENZIALE_BLOCCATA`  | 403  | show_error_banner | Credenziale bloccata dall'amministratore: tutte le porte, non scade, il reset non la toglie | 2026-09-25 |
 | `E_UTENTE_BLOCCATO`       | 403  | show_error_banner | Freno sulla **provenienza**: troppe password sbagliate di fila da questo IP (frase chiusa, i minuti restano nel contesto del DB) | Pre-esistente, per credenziale + provenienza dal 2026-09-25 |
 | `E_LOGIN_ATTESA`          | 403  | show_error_banner | Attesa crescente sulla credenziale oltre il tetto di fallimenti da qualunque provenienza; i secondi nel `message` (⚠️ non in `detail`, che porta la causa del catalogo) | 2026-09-25 |
-| `E_AUTH_CHIAMATA_NON_VALIDA` | 500 | show_error_banner | Provenienza (IP fidato) non ricavabile: il login si rifiuta prima di cercare lo username | 2026-09-25 |
+| `E_AUTH_CHIAMATA_NON_VALIDA` | 500 | show_error_banner | Provenienza (IP fidato) non ricavabile: il login si rifiuta prima di cercare lo username. Anche un `X-Pagina-Percorso` che non comincia con `/` | 2026-09-25 |
 
 La classe di ogni codice sta in `apps/core/services/error_policies_generated.py`
 (`CLASSE_PER_CODICE`), i tre `redirect_login` in

@@ -657,6 +657,9 @@ I template supportano variabili con sintassi `{{nome_variabile}}`.
 Variabili non trovate nel dizionario restano invariate nel testo
 (es. `{{link}}` rimane se `link` non e' tra le variabili).
 
+Nel `corpo_html` i valori entrano come **testo** (`render_html`, escape HTML, dal 2026-12-11): il markup
+sta nel template, mai in una variabile. Oggetto e corpo testo li ricevono com'e'. L'anteprima fa lo stesso.
+
 ## Ambito e Visibilita'
 
 Ogni email (outbox e log) ha un campo `ambito`:
@@ -707,7 +710,7 @@ Per ogni email in coda, usa l'`email_account_id` originale (non risolve da zero)
 - Path traversal guard su download allegati (`normpath` + `startswith`)
 - Whitelist colonne aggiornabili nei metodi UPDATE del repository (previene SQL injection da kwargs)
 - MIME type whitelist per upload allegati
-- Template rendering sicuro: solo sostituzione `{{chiave}}`, nessuna esecuzione codice
+- Template rendering sicuro: solo sostituzione `{{chiave}}`, nessuna esecuzione codice; nel corpo HTML i valori passano dall'escape
 - Outbox: stato riflette esito reale (SENT su successo, SIMULATA in console mode, DRAFT su fallimento SMTP)
 - SMTP catch specifico: `(SMTPException, OSError, ValueError)` — errori di programmazione non mascherati
 - Connessione SMTP chiusa in `finally` (no connection leak)

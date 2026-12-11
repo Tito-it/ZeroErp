@@ -20,6 +20,10 @@ from django.db import connection
 from apps.core.db.dbops_repository import LOOKUP_COLONNE_VALORE
 from apps.core.db.tabelle_gestibili_repository import TabelleGestibiliRepository
 
+# Le colonne che dicono all'operatore QUALE riga e' e se e' in uso: il pannello
+# le mostra anche dove il verbo non le scrive.
+_COLONNE_IDENTITA = ("codice", "codice_interno", "attivo")
+
 # Mapping tipo SQL → tipo frontend per il renderer dinamico.
 _TYPE_MAP = {
     "integer": "number",
@@ -118,8 +122,10 @@ def _parse_column_default(raw_default: str | None, fe_type: str) -> Any:
 class ConfigMetadataRepository:
     """Legge metadata colonne da information_schema per il CRUD generico config."""
 
-    # Scopo: Restituisce le colonne del form di una tabella del pannello: `id`
-    # piu' quelle che il verbo scrive (`config.fn_pannello_colonne_scrivibili`).
+    # Scopo: Restituisce le colonne del form di una tabella del pannello: `id`,
+    # quelle che il verbo scrive (`config.fn_pannello_colonne_scrivibili`) e
+    # quelle che dicono QUALE riga e' (`_COLONNE_IDENTITA`), anche quando non si
+    # scrivono: `scrivibile` distingue le une dalle altre.
     # Cacheable — si legge una volta.
     def get_table_columns(self, schema: str, table: str) -> list[dict[str, Any]]:
         cache_key = f"{schema}.{table}"
@@ -129,23 +135,30 @@ class ConfigMetadataRepository:
         # ⭐ QUALI colonne le dice il DB: `config.fn_pannello_colonne_scrivibili`
         # e' la stessa funzione con cui il verbo `config.fn_pannello_scrivi`
         # decide quali campi accettare (sede unica dal 2026-09-27,
-        # brief-db-pannello-config-verbo-generico §6.1). Qui si aggiunge solo
+        # brief-db-pannello-config-verbo-generico §6.1). Qui si aggiungono
         # `id`, la chiave che il form non scrive ma la lista e il dettaglio
-        # leggono. Fino ad allora il metadata aveva la sua copia della regola
+        # leggono, e le colonne d'identita' (sotto). Fino ad allora il metadata aveva la sua copia della regola
         # (colonne di audit, `uid`, generate, identity ALWAYS): se le due
         # copie divergevano, il form offriva un campo che il salvataggio respinge.
-        # ⚠️ Una tabella fuori dal pannello da' NULL: resta il solo `id`, e a
+        # ⚠️ Una tabella fuori dal pannello da' NULL: nessuna colonna, e a
         # rifiutare e' `_parse_rel` del service, prima di arrivare qui.
+        # ⚠️ Scrivibile e visibile sono due domande: dove le righe arrivano col
+        # programma (`magazzino.causali`) codice e stato non si scrivono, ma senza
+        # di loro l'elenco e il form non dicono quale riga si sta guardando.
         sql = """
-            SELECT column_name, data_type, is_nullable, column_default
-              FROM information_schema.columns
-             WHERE table_schema = %s AND table_name = %s
-               AND (column_name = 'id'
-                    OR column_name = ANY (config.fn_pannello_colonne_scrivibili(%s)))
-             ORDER BY ordinal_position
+            SELECT c.column_name, c.data_type, c.is_nullable, c.column_default,
+                   c.column_name = ANY (s.colonne) AS scrivibile
+              FROM information_schema.columns c
+             CROSS JOIN (SELECT config.fn_pannello_colonne_scrivibili(%s) AS colonne) s
+             WHERE c.table_schema = %s AND c.table_name = %s
+               AND s.colonne IS NOT NULL
+               AND (c.column_name = 'id'
+                    OR c.column_name = ANY (s.colonne)
+                    OR c.column_name = ANY (%s))
+             ORDER BY c.ordinal_position
         """
         with connection.cursor() as cursor:
-            cursor.execute(sql, [schema, table, f"{schema}.{table}"])
+            cursor.execute(sql, [f"{schema}.{table}", schema, table, list(_COLONNE_IDENTITA)])
             rows = cursor.fetchall()
             cursor.execute(_SQL_FK, [schema, table])
             fk_per_colonna = {r[0]: (r[1], r[2]) for r in cursor.fetchall()}
@@ -179,6 +192,8 @@ class ConfigMetadataRepository:
                 # creazione; None se non e' un literal riconoscibile.
                 "default": _parse_column_default(row[3], fe_type),
                 "is_pk": col_name == "id",
+                # Il verbo la accetta nel payload. Falso: si mostra e basta.
+                "scrivibile": bool(row[4]),
                 "references": references,
                 "references_column": references_column,
                 "references_lookup": (

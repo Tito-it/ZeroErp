@@ -28,8 +28,8 @@ from apps.core.services.request_context import indirizzo_della_richiesta
 
 # Scopo: La porta accesa della richiesta (`porta_id`,
 #        `emittente_soggetto_ruolo_id`, `indirizzo`, `url`, `percorso`), o
-#        None. Un percorso di pagina che non comincia con «/» e' 400
-#        `E_AUTH_CHIAMATA_NON_VALIDA` (lo solleva `indirizzo_della_richiesta`).
+#        None. Un percorso di pagina che non comincia con «/» e' 500
+#        `E_AUTH_CHIAMATA_NON_VALIDA` (`TECNICO`; lo solleva `indirizzo_della_richiesta`).
 def porta_della_richiesta(
     request: Any, *, repository: PorteRepository | None = None,
 ) -> dict[str, Any] | None:

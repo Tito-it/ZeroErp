@@ -498,6 +498,13 @@ ripartono da quella base: il cliente resta sulla sua porta. Se la domanda fallis
 sbagliata non apre niente: la porta la ricontrolla il database al login (aggiornato il 2026-12-04,
 P-PERCORSO-2 di brief-db-accessi-area-clienti).
 
+**Il form di login segue la porta.** La stessa risposta dice se la pagina è di una porta (`porta`): la base da
+sola non basta, perché una porta solo host ha la base `/` come la pagina dell'operatore. Dalla porta di
+un'azienda il form chiede l'**email** e chiama `/api/v1/portale/token/`; dalla pagina senza porta chiede il
+**nome utente** e chiama `/api/v1/admin/token/`. Su una porta solo host la stessa pagina serve anche
+l'operatore: parte dall'accesso dei clienti, e il link «Accesso operatori» passa all'altro. Su una porta con un
+percorso il link non c'è: l'operatore entra dalla sua pagina (aggiornato il 2026-12-11).
+
 | Endpoint | Veste cercata | Se manca |
 | --- | --- | --- |
 | `/api/v1/admin/token/` | `OPERATORE` | `403`, `E_VESTE_NON_ATTIVA` |

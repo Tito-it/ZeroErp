@@ -468,11 +468,12 @@ class TestEmailTemplatePreviewSanitize(TestCase):
             "corpo_html": '<p>Hi {{nome}}</p><script>alert(1)</script><a href="javascript:bad()">x</a>',
             "corpo_testo": None,
         }
-        # render_template e' deterministico: sostituisce {{nome}} con il valore.
+        # Il rendering e' deterministico: sostituisce {{nome}} con il valore.
         svc = mock_dispatch_cls.return_value
         svc.render_template.side_effect = lambda text, vars_: text.replace(
             "{{nome}}", vars_.get("nome", "")
         )
+        svc.render_html.side_effect = svc.render_template.side_effect
 
         view = EmailTemplatePreviewView()
         view.check_permissions = MagicMock()
@@ -497,6 +498,7 @@ class TestEmailTemplatePreviewSanitize(TestCase):
             "id": 1, "oggetto": "Re: 1 < 2", "corpo_html": "<p>x</p>", "corpo_testo": None,
         }
         mock_dispatch_cls.return_value.render_template.side_effect = lambda t, v: t
+        mock_dispatch_cls.return_value.render_html.side_effect = lambda t, v: t
 
         view = EmailTemplatePreviewView()
         view.check_permissions = MagicMock()

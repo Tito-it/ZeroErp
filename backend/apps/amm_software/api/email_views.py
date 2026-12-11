@@ -507,7 +507,7 @@ class EmailTemplatePreviewView(AdminAPIView):
             template = _template_o_404(repo, template_id)
 
             service = EmailDispatchService()
-            rendered_html = service.render_template(template["corpo_html"], variabili)
+            rendered_html = service.render_html(template["corpo_html"], variabili)
             return {
                 "oggetto": service.render_template(template["oggetto"], variabili),
                 "corpo_html": sanitize_email_html(rendered_html),

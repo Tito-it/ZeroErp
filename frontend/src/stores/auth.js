@@ -121,9 +121,9 @@ export const useAuthStore = defineStore('auth', () => {
   //        degli store user-scoped. Non tocca gli altri store — di quelli
   //        si occupa il plugin iterando.
   //
-  //        Il canale di login NON viene pulito: dopo il logout il
-  //        LoginView riusa la stessa selezione (ADMIN/PORTALE/SHOP) e
-  //        `setLoginChannel` lo sovrascrivera' al prossimo login.
+  //        Il canale di login NON viene pulito: `setLoginChannel` lo
+  //        sovrascrive al prossimo login. Il LoginView non lo legge, il
+  //        canale glielo dice la porta della pagina (`canaleDellaPagina`).
   //        Il cookie del refresh non si tocca da qui (HttpOnly): lo cancella
   //        il backend col logout.
   function clearAuthTokensOnly() {

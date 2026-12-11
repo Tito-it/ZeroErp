@@ -128,11 +128,40 @@ class ConfigPanelRegistroDbTests(TestCase):
                 assert riga is not None
                 attese = riga[0] or []
                 colonne = meta.get_table_columns(schema, tabella)
-                offerte = [c["name"] for c in colonne if not c["is_pk"]]
+                offerte = [c["name"] for c in colonne if c["scrivibile"]]
                 chiavi = [c["name"] for c in colonne if c["is_pk"]]
                 if offerte != attese or chiavi != ["id"]:
                     diverse[rel] = (chiavi + offerte, ["id", *attese])
         self.assertEqual(diverse, {}, "metadata (offerte) diverso dalle colonne scrivibili del verbo (attese)")
+
+    # 1b. ⭐ Codice, codice interno e stato si vedono anche dove il verbo non li
+    #     scrive: senza, l'elenco e il form non dicono quale riga si guarda. Le
+    #     causali di magazzino sono il caso (righe del programma, Q22).
+    def test_l_identita_della_riga_si_vede_anche_se_non_si_scrive(self) -> None:
+        identita = {"codice", "codice_interno", "attivo"}
+        meta = ConfigMetadataRepository()
+        mancanti: dict[str, set[str]] = {}
+        with connection.cursor() as cur:
+            for rel in self.rels:
+                schema, tabella = rel.split(".", 1)
+                cur.execute(
+                    "SELECT column_name FROM information_schema.columns"
+                    " WHERE table_schema = %s AND table_name = %s",
+                    [schema, tabella],
+                )
+                presenti = {r[0] for r in cur.fetchall()} & identita
+                colonne = meta.get_table_columns(schema, tabella)
+                if presenti - {c["name"] for c in colonne}:
+                    mancanti[rel] = presenti - {c["name"] for c in colonne}
+                di_sola_lettura = {c["name"] for c in colonne if not c["scrivibile"] and not c["is_pk"]}
+                self.assertLessEqual(di_sola_lettura, identita, rel)
+        self.assertEqual(mancanti, {}, "colonne d'identita' che il metadata non porta")
+        causali = {c["name"]: c["scrivibile"] for c in meta.get_table_columns("magazzino", "causali")}
+        self.assertEqual(
+            causali,
+            {"id": False, "codice": False, "codice_interno": False, "attivo": False,
+             "descrizione": True, "ordine": True},
+        )
 
     # 2. Ogni rel in un savepoint: si vogliono TUTTE le rotte in un giro, non
     #    la prima (il 21-09 erano tre — lotti, stati, titoli_cortesia — e una
