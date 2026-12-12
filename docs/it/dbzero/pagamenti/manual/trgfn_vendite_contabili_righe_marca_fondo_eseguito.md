@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pagamenti.trgfn_vendite_contabili_righe_marca_fondo_eseguito`
 
-> **Ultimo aggiornamento**: 3 novembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -15,7 +15,9 @@
 >
 > Approfondimento funzioni:
 >
-> * [vendite.fn_sync_contabili_fondo_fattura](/dbzero/vendite/funzioni/fn_sync_contabili_fondo_fattura) — il giro che non vede più l'atto eseguito
+> * [pagamenti.fn_posta_contabile](/dbzero/pagamenti/funzioni/fn_posta_contabile) — la registrazione, che porta le righe a `POSTATA`
+> * [pagamenti.fn_posta_riga_tardiva](/dbzero/pagamenti/funzioni/fn_posta_riga_tardiva) — la registrazione tardiva di una riga
+> * [vendite.fn_sync_contabili_fondo_fattura](/dbzero/vendite/funzioni/fn_sync_contabili_fondo_fattura) — il giro che scrive le righe del fondo e non vede più l'atto eseguito
 > * [vendite.fn_applica_fondi_fattura](/dbzero/vendite/funzioni/fn_applica_fondi_fattura) — non lo applica una seconda volta
 > * [vendite.trgfn_fondi_source_guard_transizione](/dbzero/vendite/funzioni/trgfn_fondi_source_guard_transizione) — la matrice dell'atto, che l'aggiornamento attraversa
 > * [vendite.fn_saldo_sorgente_fondo](/dbzero/vendite/funzioni/fn_saldo_sorgente_fondo) — regge sull'invariante che questo trigger mantiene
@@ -35,10 +37,9 @@ essere una cosa da lavorare e diventa una cosa fatta.*
 ### ⭐ Perché un trigger e non una riga dentro la madre del posting
 
 Perché **scatta sul fatto**, non su chi se lo ricorda. La madre del posting non è l'unica strada
-per cui una riga contabile può finire registrata: c'è la registrazione tardiva, c'è la
-correzione a mano, arriveranno l'import da flusso bancario e il ri-posting. Una riga di codice
-dentro *una* di quelle strade protegge quella strada; un trigger sulla tabella protegge **il
-dato**.
+per cui una riga contabile può finire registrata: c'è la registrazione tardiva, e ogni altra
+strada che scrive lo stato della riga passa dalla stessa tabella. Una riga di codice dentro
+*una* di quelle strade protegge quella strada; un trigger sulla tabella protegge **il dato**.
 
 È un effetto che segue, non un guard che rifiuta: per questo è un trigger `AFTER` in fase
 `z90`, dopo i guard, che devono poter rifiutare la riga prima che l'atto venga marcato.
@@ -82,9 +83,8 @@ Il giorno in cui gli stati registrati diventassero due, la bandiera diventa la m
 ### ⚠️ Scrive da `pagamenti` verso `vendite`
 
 1. ⚠️ `vendite.fatture_fondi_fattura_source` ha la **row security**, e il trigger non è
-   `SECURITY DEFINER`: l'aggiornamento vede solo gli atti che chi registra vede. Un atto fuori
-   dal perimetro di chi scrive resterebbe `ASSEGNATO` senza errore, perché un aggiornamento che
-   non trova righe non solleva.
+   `SECURITY DEFINER`, come la registrazione che lo fa scattare: l'aggiornamento vede solo gli
+   atti che chi registra vede (vedi «Che cosa oggi non copre»).
 2. Il blocco colonne su quella tabella ferma importo, fattura sorgente, tipo di fondo e
    origine: **lo stato non è fra quelle**.
 3. Scrivendo lo stato fa scattare
@@ -92,6 +92,22 @@ Il giorno in cui gli stati registrati diventassero due, la bandiera diventa la m
    la matrice dell'atto, che ammette `ASSEGNATO → ESEGUITO`. È la ragione dell'**ordine
    obbligato** con cui è stato applicato: prima il vocabolario degli stati, poi la matrice, poi
    questo trigger.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Un atto fuori dal perimetro di chi registra resta `ASSEGNATO`.** L'aggiornamento non trova
+  l'atto e non solleva: la riga è `POSTATA` e l'atto no, e si rompe in silenzio l'invariante su
+  cui regge `vendite.fn_saldo_sorgente_fondo`. Succede quando la distinta del fondo appartiene
+  a un'azienda diversa da quella della fattura, per esempio quando prende l'emittente di chi
+  agisce perché la fattura non sta in nessun lotto.
+* **`POSTATA` non vuol dire movimento.** Il trigger marca l'atto quando la riga entra in
+  `POSTATA`, comunque ci entri: anche un aggiornamento diretto dello stato, o un inserimento che
+  nasce `POSTATA`, che il database non lega a un movimento.
+* **`fondo_source_id` lo scrive chiunque scrive la riga.** Nessuna regola lo limita alle righe
+  del giro dei fondi: una riga manuale che nomina un atto lo porta a `ESEGUITO` quando si
+  registra.
 
 ---
 

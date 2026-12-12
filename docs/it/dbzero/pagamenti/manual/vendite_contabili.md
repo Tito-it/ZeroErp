@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pagamenti.vendite_contabili`
 
-> **Ultimo aggiornamento**: 3 novembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -19,7 +19,10 @@
 > Approfondimento funzioni:
 >
 > * [pagamenti.fn_get_or_create_vendite_contabile](/dbzero/pagamenti/funzioni/fn_get_or_create_vendite_contabile) — la madre che trova o crea la distinta
-> * [pagamenti.fn_posta_contabile](/dbzero/pagamenti/funzioni/fn_posta_contabile) — la registrazione della distinta
+> * [pagamenti.fn_posta_contabile](/dbzero/pagamenti/funzioni/fn_posta_contabile) — la registrazione della distinta, l'unica funzione che aggiorna la testata
+> * [pagamenti.fn_crea_distinta_correzione](/dbzero/pagamenti/funzioni/fn_crea_distinta_correzione) — la distinta di correzione, creata con un inserimento diretto
+> * [pagamenti.fn_conferma_sistemazione](/dbzero/pagamenti/funzioni/fn_conferma_sistemazione) — la distinta di un rimborso o di una compensazione, creata con un inserimento diretto
+> * [vendite.fn_sync_contabili_fondo_fattura](/dbzero/vendite/funzioni/fn_sync_contabili_fondo_fattura) — la distinta dei fondi fattura, attraverso la madre
 > * [pagamenti.fn_get_emittente_distinta](/dbzero/pagamenti/funzioni/fn_get_emittente_distinta) — la sede unica che dice di chi è la distinta
 > * [pagamenti.trgfn_vendite_contabili_emittente](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_emittente) — applica la sede unica a ogni scrittura
 > * [pagamenti.trgfn_vendite_contabili_gen_codice](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_gen_codice) — il numeratore sul registro
@@ -143,13 +146,12 @@ anno nel numero. `registro_id` e `anno` dicono su quale sezionale e in quale ann
 | identità | la **stringa nuda**, univoca: con un registro per emittente è la sigla a distinguere due `…-2026-0000001` |
 | momento | alla creazione: il codice è la maniglia con cui si lavora la distinta da subito; i buchi da una bozza annullata sono accettati, come per l'ordine |
 | anno | da `data_contabile`: una distinta datata 31/12 e inserita il 2/1 è dell'anno vecchio. La data non si presidia: la distinta di ieri inserita oggi è un caso normale |
-| codice fornito | rispettato, per le fixture dei test. ⛔ Non è una porta per le madri: nessuna funzione viva passa `codice` |
+| codice fornito | rispettato: il numeratore non lo sovrascrive. Serve alle fixture dei test; nessuna funzione del database passa `codice` |
 | pregresso | le distinte numerate prima (`VC_…`, `SIS_…`) restano così, con `registro_id` e `anno` vuoti: forma diversa, non collidono |
 
 ⚠️ **Una distinta numerata blocca la disattivazione del suo registro.** Il guard lo monta da
 sola l'automazione sulla FK verso il registro; non avendo la distinta una colonna `attivo`,
-blocca sull'**esistenza**: una distinta annullata pesa come una registrata, e una distinta
-non si cancella. [script.fn_check_registro_disattivabile](/dbzero/script/funzioni/fn_check_registro_disattivabile)
+blocca sull'**esistenza**: una distinta annullata pesa come una registrata. [script.fn_check_registro_disattivabile](/dbzero/script/funzioni/fn_check_registro_disattivabile)
 lo anticipa col motivo `HA_DISTINTE`, così il cestino del registro si spegne prima del
 click. Il perché sta nella scheda del
 [registro](/dbzero/vendite/tabelle/registri_fatturazione).
@@ -246,6 +248,30 @@ anche per lui.
 | [trgfn_vendite_contabili_guard_chiusura](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_chiusura) | di chiudere una distinta che ha ancora righe pronte |
 | [trgfn_vendite_contabili_guard_ente_centro](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_ente_centro) | le incoerenze fra centro e canale |
 | [script.trgfn_guard_emittente_scope](/dbzero/script/funzioni/trgfn_guard_emittente_scope) | di scrivere una distinta di un emittente fuori dal proprio perimetro |
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **La testata non ha lucchetti di colonna.** L'applicazione aggiorna la tabella
+  direttamente, e in **ogni stato**, `CHIUSA` compresa, si riscrivono codice, registro, anno,
+  `data_contabile`, centro, emittente, origine, `importo_dichiarato`, `data_conferma`,
+  `user_conferma` e `contabile_corretta_id`. Una distinta registrata si modifica; un'origine
+  `GENERATA` portata a `MANUALE` si riapre e si annulla; una `data_conferma` scritta a mano
+  la fa sembrare registrata alla registrazione tardiva. Cambiare emittente o data non
+  rinumera: il codice `DIS-<sigla>` e l'anno restano quelli del registro di prima.
+* **Una distinta si cancella.** L'applicazione ha il `DELETE` sulla tabella e nessun guard lo
+  ferma: le chiavi esterne fermano solo una distinta che ha righe, movimenti, legami a un lotto
+  o un atto. Una bozza vuota sparisce dal registro e lascia un buco nella numerazione.
+* **Il codice fornito lo rispetta per chiunque.** Chi inserisce la tabella direttamente,
+  applicazione compresa, può scrivere un codice qualsiasi, anche un `DIS-…` che il registro non
+  ha ancora emesso: quando il registro ci arriva, l'inserimento fallisce sull'unicità del
+  codice.
+* **La chiave di riuso cattura la distinta di correzione.** La correzione nasce `BOZZA`,
+  `MANUALE`, dell'operatore che la crea, con le date di oggi e il canale dell'originale: è la
+  chiave con cui [fn_get_or_create_vendite_contabile](/dbzero/pagamenti/funzioni/fn_get_or_create_vendite_contabile)
+  ritrova la distinta di lavoro, e la madre non esclude le correzioni. Il primo incasso digitato
+  a mano quel giorno, su quel canale, finisce dentro la correzione.
 
 ---
 

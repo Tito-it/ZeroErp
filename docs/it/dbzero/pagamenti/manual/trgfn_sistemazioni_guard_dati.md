@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pagamenti.trgfn_sistemazioni_guard_dati`
 
-> **Ultimo aggiornamento**: 3 novembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -69,12 +69,21 @@ alla conferma.
 ### L'ordine: «puoi toccarlo?» → «è ancora aperto?» → «il contenuto sta in piedi?»
 
 Il guard è agganciato in fase `a20`: i trigger `BEFORE ROW` scattano in ordine alfabetico di
-nome, e devono parlare prima i due guard di scope (`a10`) e quello di transizione (`a15`).
+nome, e devono parlare prima l'atto terminale (`a05`), i due guard di scope e quello di
+transizione (`a10`).
 
 * Si guarda anche in `UPDATE`: l'atto vive, e un guard che parlasse solo all'`INSERT`
   lascerebbe correggere la destinazione senza rileggerne i documenti.
 * I `CHECK` della tabella sui documenti e sul motivo sono la **rete**, non il presidio: un
   `23514` non dice quale regola è caduta, il guard sì, e nomina il campo.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Il documento di destinazione non si misura.** Il guard controlla che sia dello stesso
+  cliente e della stessa azienda, non il suo verso né il suo residuo: una compensazione verso un
+  documento già saldato, o verso una nota di credito, passa.
 
 ---
 

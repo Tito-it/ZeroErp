@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pagamenti.trgfn_vendite_contabili_righe_guard_rata`
 
-> **Ultimo aggiornamento**: 3 novembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -17,6 +17,7 @@
 >
 > * [script.fn_check_scadenza_di_fattura](/dbzero/script/funzioni/fn_check_scadenza_di_fattura) — la domanda di coerenza, fuori dalla row security
 > * [pagamenti.fn_get_saldo_rata](/dbzero/pagamenti/funzioni/fn_get_saldo_rata) — quanto resta sulla rata, con i diritti di chi scrive
+> * [pagamenti.fn_get_saldi_rate](/dbzero/pagamenti/funzioni/fn_get_saldi_rate) — il nucleo che calcola il residuo e ciò che è in lavorazione
 > * [pagamenti.trgfn_vendite_contabili_righe_guard_stato_dati](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_stato_dati) — chi parla quando la rata non ha fattura
 >
 > Guide:
@@ -77,8 +78,8 @@ Vietarlo sposterebbe il problema **fuori** dal sistema invece di registrarlo.
 ### Quando si guarda, e quando no
 
 * la **coerenza** ogni volta che ci sono **rata e fattura**;
-* la **capienza** solo quando la riga **occupa spazio davvero**: attiva, in uno stato
-  `is_postabile`, e non forzata.
+* la **capienza** solo quando c'è una rata con la sua fattura e la riga **occupa spazio
+  davvero**: attiva, in uno stato `is_postabile`, e non forzata.
 
 Su un aggiornamento che non tocca rata, fattura, importo, stato, `attivo` o `forzata` il guard
 non guarda niente.
@@ -87,9 +88,9 @@ non guarda niente.
 portare a `SCARTATA` una riga sospesa (cioè **toglierla di mezzo**) verrebbe rifiutato perché nel
 frattempo un'altra riga ha occupato lo spazio. Si rifiuterebbe **un gesto che libera**.
 
-ℹ️ E il posting non lo incontra: quando la riga passa a «registrata» il suo movimento è già
-scritto ed è **escluso dal conto** (si chiede lo spazio *prima di sé*), quindi il conto torna
-identico a quando era abbinata.
+ℹ️ E il posting non lo incontra: la riga passa a `POSTATA`, che non è uno stato `is_postabile`,
+e il guard esce prima della capienza. Lo spazio si chiede *prima di sé*: la riga è esclusa da ciò
+che è in lavorazione, il suo movimento, una volta scritto, no.
 
 ---
 
@@ -142,6 +143,26 @@ Il guard **accetta** la registrazione fuori capienza, purché dichiarata. Senza
 [vw_rate_fuori_capienza](/dbzero/pagamenti/views/vw_rate_fuori_capienza) quella dichiarazione
 sarebbe *«un modo per nascondere, non per registrare»*: è la ragione per cui la vista è nata
 insieme al guard che permette la forzatura.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Una riga forzata non si ricontrolla più.** Su una riga con `forzata` vera la capienza non
+  si guarda, anche quando l'aggiornamento cambia rata, fattura o importo: la conferma data per
+  una rata copre in silenzio anche un'altra. Che `motivo_forzatura` stia solo con `forzata` non
+  lo pretende il database.
+* **Senza rata non c'è capienza.** Una riga sulla sola fattura esce prima di ogni domanda: un
+  pagamento su un documento già saldato entra senza segnalazione, e compare fra le rate fuori
+  capienza solo dopo la registrazione, imputato dal nucleo dei saldi.
+* **Ciò che è in lavorazione si legge con i diritti di chi scrive.** Il nucleo legge la distinta
+  delle righe sotto la row security: una riga sulla stessa fattura ma su una distinta di
+  un'altra azienda non entra in ciò che è in lavorazione, e la capienza concede uno spazio che
+  non c'è.
+* **Nessun lucchetto.** Fra la lettura dello spazio e la scrittura nessuno trattiene la rata:
+  due abbinamenti concorrenti sulla stessa rata passano entrambi, senza forzatura.
+* **Lo stato del documento non si guarda.** La rata di una fattura ancora in bozza si abbina
+  come quella di una fattura emessa; è un buco dichiarato, in attesa dell'esito SDI.
 
 ---
 

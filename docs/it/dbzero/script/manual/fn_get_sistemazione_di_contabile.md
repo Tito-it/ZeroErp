@@ -1,8 +1,27 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_get_sistemazione_di_contabile`
 
-### 🎯 Scopo Principale
+> **Ultimo aggiornamento**: 12 dicembre 2026
+>
+> 👀 **Vedi anche**
+>
+> Approfondimento tabelle:
+>
+> * [pagamenti.sistemazioni](/dbzero/pagamenti/tabelle/sistemazioni) — il registro che legge, fuori dalla row security
+> * [pagamenti.vendite_contabili](/dbzero/pagamenti/tabelle/vendite_contabili) — la distinta di cui si chiede l'atto
+> * [pagamenti.vendite_contabili_lotti](/dbzero/pagamenti/tabelle/vendite_contabili_lotti) — il legame distinta-lotto, dove la risposta serve
+>
+> Approfondimento funzioni:
+>
+> * [pagamenti.trgfn_vendite_contabili_lotti_guard_sistemazione](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_lotti_guard_sistemazione) — il guard che la chiama, l'unico lettore
+> * [pagamenti.fn_conferma_sistemazione](/dbzero/pagamenti/funzioni/fn_conferma_sistemazione) — chi scrive il legame atto-distinta
+>
+> Guide:
+>
+> * [Gestione dei pagamenti](/guide/gestione-dei-pagamenti) — le sistemazioni, per chi non è tecnico
 
-(rev 2026-08-22)
+---
+
+### 🎯 Scopo Principale
 
 Dice se una **distinta contabile è nata da un atto di sistemazione**, e quale: un
 id, letto **fuori dalla row security**.

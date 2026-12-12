@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `pagamenti.fn_get_or_create_vendite_contabile`
 
-> **Ultimo aggiornamento**: 12 novembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -15,7 +15,9 @@
 >
 > * [pagamenti.fn_get_emittente_distinta](/dbzero/pagamenti/funzioni/fn_get_emittente_distinta) — la sede unica che dice di chi è la distinta
 > * [pagamenti.trgfn_vendite_contabili_gen_codice](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_gen_codice) — chi assegna il codice alla distinta nuova
-> * [vendite.fn_sync_contabili_fondo_fattura](/dbzero/vendite/funzioni/fn_sync_contabili_fondo_fattura) — il giro dei fondi, uno dei chiamanti
+> * [vendite.fn_sync_contabili_fondo_fattura](/dbzero/vendite/funzioni/fn_sync_contabili_fondo_fattura) — il giro dei fondi: il chiamante nel database, che chiede una distinta `VALIDATA`
+> * [pagamenti.fn_crea_distinta_correzione](/dbzero/pagamenti/funzioni/fn_crea_distinta_correzione) — la correzione, che non passa di qui
+> * [pagamenti.fn_conferma_sistemazione](/dbzero/pagamenti/funzioni/fn_conferma_sistemazione) — la sistemazione, che non passa di qui
 > * [script.trgfn_audit_data_user_generic](/dbzero/script/funzioni/trgfn_audit_data_user_generic) — l'audit da cui prende «chi sta lavorando»
 
 ---
@@ -87,8 +89,11 @@ fixture dei test, e un test presidia che nessuna madre lo usi.
 
 Se il chiamante non dice l'origine, la distinta è `GENERATA`: chi chiama **senza dirlo** è
 uno script. ⚠️ Un chiamante che inserisca una distinta manuale dimenticando l'origine la
-vedrebbe risultare «prodotta dal sistema»: è il prezzo del default, accettato perché questa
-funzione è l'unica strada che il progetto ammette.
+vedrebbe risultare «prodotta dal sistema»: è il prezzo del default.
+
+Non è l'unica strada per far nascere una distinta: la correzione e la sistemazione inseriscono
+la propria testata direttamente, perché non devono condividerla, e l'applicazione ha
+l'inserimento diretto sulla tabella.
 
 Vale anche per chi scrive la tabella direttamente, come una fixture di test: la colonna `origine`
 ha lo stesso default. Una riga che non la nomina è una distinta `GENERATA`, e ogni regola
@@ -117,6 +122,24 @@ funzione condivide: due rimborsi nello stesso giorno riuserebbero la stessa test
 
 ---
 
+### ⚠️ Che cosa oggi non copre
+
+* **La chiave di riuso non esclude le correzioni.** Una distinta di correzione è `BOZZA`,
+  `MANUALE`, dell'operatore che l'ha creata, con le date di oggi e il canale dell'originale.
+  Con la stessa chiave la funzione la ritrova, e fra più candidate prende la più recente: il
+  primo incasso digitato a mano quel giorno, su quel canale, finisce dentro la correzione.
+* **Emittente e lotto insieme non si confrontano.** Se l'emittente è dato, il lotto non viene
+  letto: la distinta di un emittente si lega al lotto di un altro, anche a un lotto che chi
+  chiama non vede.
+* **Lo stato di nascita è libero.** Qualunque stato attivo del catalogo è accettato, compresi
+  `CHIUSA` e `ANNULLATA`, e `IMPORTATA`, da cui la matrice non ha uscite. La matrice e il
+  guard di validazione non guardano la nascita. Anche l'origine è libera nel vocabolario.
+* **`AUTOMATICA` è accettata ma non può nascere.** La funzione non scrive `importo_dichiarato`,
+  che su una distinta automatica il vincolo pretende: se la distinta non esiste già,
+  l'inserimento fallisce sul vincolo.
+
+---
+
 ### Codici errore
 
 * `E_CONTABILE_DATI_OBBLIGATORI` — manca il centro di riscossione (o non è positivo), o
@@ -136,6 +159,9 @@ funzione condivide: due rimborsi nello stesso giorno riuserebbero la stessa test
   distinte manuali, non una.
 * `db/pgtap/pagamenti/test-distinta-numerazione-registro-v1.sql` — l'emittente per livelli, e
   il presidio che le madri non passano `codice`.
+* `db/pgtap/pagamenti/test-fn-get-or-create-vendite-contabile.sql` — la creazione e il riuso
+  con e senza lotto, un solo legame per coppia lotto–distinta, il rifiuto di un centro non
+  valido con la frase che nomina il dato.
 
 ---
 

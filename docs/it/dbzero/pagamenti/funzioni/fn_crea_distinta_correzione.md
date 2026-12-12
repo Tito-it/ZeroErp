@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/pagamenti/manual/fn_crea_distinta_correzione.md" %}
 # ⚙️ Funzione `fn_crea_distinta_correzione`
 
 ```sql

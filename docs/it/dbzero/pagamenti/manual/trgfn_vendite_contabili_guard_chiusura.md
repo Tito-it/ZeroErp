@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pagamenti.trgfn_vendite_contabili_guard_chiusura`
 
-> **Ultimo aggiornamento**: 3 novembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -64,7 +64,8 @@ scritto qui perché chi ci tornerà sappia che è una scelta, non una svista.
 ### ⭐ La chiusura diventa una conseguenza
 
 Con questo guard chiudere smette di essere una scelta di chi registra: si può tentare
-sempre, e il database lo lascia passare solo quando è vero.
+sempre, e il database lo lascia passare solo quando non restano righe pronte. Il guard conta
+le righe: non chiede se la distinta è stata registrata.
 [fn_posta_contabile](/dbzero/pagamenti/funzioni/fn_posta_contabile) chiude la distinta
 subito dopo averla registrata, perché a quel punto righe pronte non ne restano.
 
@@ -77,6 +78,19 @@ indifferente: i `BEFORE ROW` scattano in ordine alfabetico, e così questo guard
 la matrice (`…_guard_transizione_upd`) e dopo il guard di validazione. Un passaggio che la
 matrice non ammette, come `BOZZA → CHIUSA`, riceve «passaggio non ammesso» anche se la distinta
 ha righe pronte: prima si dice se il passaggio esiste, poi quali condizioni gli mancano.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Una distinta si chiude senza essere registrata.** Il passaggio `VALIDATA → CHIUSA` è in
+  matrice e si fa anche con un aggiornamento diretto. Una distinta senza righe pronte, per
+  esempio con sole `SOSPESA`, passa il guard e diventa `CHIUSA` senza `data_conferma`: la
+  registrazione tardiva la rifiuta come «chiusa senza essere mai stata registrata», la
+  correzione non vi trova niente, e le sue `SOSPESA` restano senza strada.
+* **Il guard legge il nome dello stato.** Scatta sul letterale `CHIUSA`, mentre la
+  registrazione e la validazione leggono le bandiere del catalogo (`is_registrabile`,
+  `righe_lavorabili`): uno stato finale nuovo di «fatto» non lo incontrerebbe.
 
 ---
 

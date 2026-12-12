@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/pagamenti/manual/trgfn_vendite_contabili_emittente.md" %}
 # ⚙️ Funzione `trgfn_vendite_contabili_emittente`
 
 ```sql

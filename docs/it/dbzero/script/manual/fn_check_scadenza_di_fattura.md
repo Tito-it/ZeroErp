@@ -1,8 +1,26 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_scadenza_di_fattura`
 
-### 🎯 Scopo Principale
+> **Ultimo aggiornamento**: 12 dicembre 2026
+>
+> 👀 **Vedi anche**
+>
+> Approfondimento tabelle:
+>
+> * [vendite.fatture_scadenze](/dbzero/vendite/tabelle/fatture_scadenze) — le rate, con la row security attiva
+> * [pagamenti.vendite_contabili_righe](/dbzero/pagamenti/tabelle/vendite_contabili_righe) — la riga che nomina rata e fattura
+>
+> Approfondimento funzioni:
+>
+> * [pagamenti.trgfn_vendite_contabili_righe_guard_rata](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_rata) — l'unico chiamante, nel ramo della coerenza
+> * [dbops.fn_sync_functions_owner](/dbzero/dbops/funzioni/fn_sync_functions_owner) — riallinea il proprietario che la rende davvero definer
+>
+> Guide:
+>
+> * [Gestione dei pagamenti](/guide/gestione-dei-pagamenti) — le due domande sulla rata: coerenza e capienza
 
-(rev 2026-08-22)
+---
+
+### 🎯 Scopo Principale
 
 Risponde a **una** domanda di fatto — *«questa rata appartiene a questa
 fattura?»* — **fuori dalla row security**.
@@ -26,6 +44,8 @@ casi. Per questo la domanda di fatto si fa fuori dalla row security.
 referenziale PostgreSQL li esegue **già** fuori dalla row security. La FK sa che
 la rata **esiste**; questa funzione sa **di chi è**.
 
+---
+
 ### ⚠️ Non allarga nessun perimetro
 
 Risponde un **booleano** su una coppia che il chiamante ha **già nominato**:
@@ -45,18 +65,37 @@ disferebbe la ragione per cui la funzione è fatta così.
   vero né falso, e chi chiama non la fa mai con un nullo.
 * È `STABLE`: legge e basta, e dentro lo stesso statement la risposta non cambia.
 
+---
+
 ### ⚠️ `SECURITY DEFINER`: tre cose da sapere
 
 1. `SET search_path TO 'pg_catalog', 'pg_temp'` è obbligatorio, ed è la forma
-   delle altre `SECURITY DEFINER` del progetto (verificato: **zero** senza
-   search_path). Da cui gli identificatori qualificati per intero nel corpo;
+   di ogni `SECURITY DEFINER` del progetto. Da cui gli identificatori qualificati per intero nel corpo;
 2. l'**owner** lo riallinea `dbops.fn_sync_functions_owner` in `90_end`
    (`runAlways`): è quello che la rende davvero definer;
 3. è l'unica cosa che la distingue da una lettura qualunque — e va tenuta
    piccola apposta: **una domanda, un booleano**.
 
+---
+
 ### Chi la usa
 
 `pagamenti.trgfn_vendite_contabili_righe_guard_rata`, nel ramo della coerenza.
+
+---
+
+### Test
+
+* `db/pgtap/pagamenti/test-abbinamento-rata.sql` — la rata di un'altra fattura rifiutata dal
+  guard, la rata senza fattura su cui la domanda non si pone.
+
+---
+
+### Note di migrazione
+
+* 2026-08-22 — nasce con l'abbinamento alla rata, per far rispondere il guard della coerenza
+  fuori dalla row security.
+
+---
 
 {% include-markdown "signature-core.md" %}

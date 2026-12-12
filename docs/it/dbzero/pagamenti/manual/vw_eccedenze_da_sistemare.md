@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `pagamenti.vw_eccedenze_da_sistemare`
 
-> **Ultimo aggiornamento**: 3 novembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -53,7 +53,8 @@ trappola che questa forma evita per costruzione, la stessa della regola di capie
 La compensazione ha senso solo guardando il cliente, ma l'azione si fa **su un documento**. La
 vista fa entrambe le cose: **una riga per documento**, e le colonne del cliente
 (`eccedenza_cliente`, `documenti_cliente`) calcolate sull'insieme dei documenti dello stesso
-cliente presso lo stesso emittente. Ordinata per cliente si legge come un elenco per cliente, e
+cliente presso lo stesso emittente. `eccedenza_cliente` è la somma delle eccedenze **in valore
+assoluto**, qualunque sia il verso di ciascun documento. Ordinata per cliente si legge come un elenco per cliente, e
 ogni riga resta azionabile. ⚠️ Una vista già aggregata avrebbe perso proprio ciò che serve per
 agire.
 
@@ -100,9 +101,23 @@ guardato.
   della stessa cosa divergono al primo aggiustamento. La vista ne usa solo il saldo.
 * Si parte dai documenti con un totale diverso da zero e con **almeno un movimento attivo**:
   senza denaro registrato il residuo coincide col totale e non può aver cambiato segno.
+* Il saldo si chiede alla funzione **un documento alla volta**: per ogni candidato una
+  chiamata plpgsql, con le sue letture dei movimenti e delle righe. Il costo cresce col numero
+  dei documenti che hanno almeno un movimento.
 * ⚠️ La vista dipende dalla forma del risultato della funzione del saldo: cambiarne le colonne
   vuol dire togliere e ricreare la vista nello stesso passo, così il database non resta mai
   senza l'una o senza l'altra.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **`eccedenza_cliente` mescola i due versi.** Somma i valori assoluti: un cliente in credito
+  di 50 su una fattura e in debito di 30 su una nota di credito risulta con 80, mentre la sua
+  posizione netta è 20 a suo favore.
+* **Un documento a totale zero non entra mai.** Un documento coperto per intero da acconti può
+  ricevere denaro con una riga senza rata, che nessun guard ferma; la vista lo esclude, e
+  quell'eccedenza non compare in nessun elenco.
 
 ---
 
@@ -129,6 +144,8 @@ silenzio**.
 * 2026-08-25 — ricreata senza cambiare nessuna colonna: `fn_get_saldo_fattura` è passata da due
   numeri a quattro, e per sostituire la funzione bisognava prima togliere la vista che la usa.
   Le due cose hanno viaggiato nello stesso passo.
+* 2026-09-18 — ricreata di nuovo, identica, perché `fn_get_saldo_fattura` ha cambiato firma
+  con l'esclusione di una riga.
 
 ---
 

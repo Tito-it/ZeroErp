@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pagamenti.trgfn_vendite_contabili_righe_guard_stato_dati`
 
-> **Ultimo aggiornamento**: 3 novembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -19,9 +19,11 @@
 
 ### 🎯 Scopo Principale
 
-Pretende che una riga contabile in uno stato che **richiede l'abbinamento** dica a
-quale **fattura** e a quale **cliente** appartiene: sono i due dati da cui nasce il movimento
-contabile. Senza, si registrerebbe un incasso che non si sa a chi attribuire.
+Pretende che una riga contabile in uno stato che **richiede l'abbinamento** porti la
+**fattura** e il **cliente**: sono i due dati da cui nasce il movimento contabile. Senza, si
+registrerebbe un incasso che non si sa a chi attribuire.
+
+Ne controlla la **presenza**, non la coerenza fra loro.
 
 ⭐ È la metà **«bagaglio»** della regola di cui le transizioni sono la metà **«percorso»**: la
 matrice dice *quando* si può passare, questo guard dice *a quali condizioni sui dati*.
@@ -60,6 +62,14 @@ già abbinata senza fattura sarebbe sbagliata dal primo istante.
 Il messaggio dice **che cosa manca** in italiano («la fattura», «il cliente», «la fattura e il
 cliente»), e il contesto porta il **campo** da evidenziare (la fattura, se manca; altrimenti il
 cliente).
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Il cliente può non essere quello della fattura.** Il guard chiede che fattura e cliente ci
+  siano, e nessun altro guard li confronta: una riga con la fattura di un cliente e il
+  `billing_account_id` di un altro passa, e il movimento copia il cliente della riga.
 
 ---
 

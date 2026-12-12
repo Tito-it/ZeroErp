@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `pagamenti.fn_posta_riga_tardiva`
 
-> **Ultimo aggiornamento**: 25 novembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -13,6 +13,7 @@
 > Approfondimento funzioni:
 >
 > * [pagamenti.fn_posta_contabile](/dbzero/pagamenti/funzioni/fn_posta_contabile) — la gemella, che registra una distinta intera
+> * [pagamenti.fn_crea_distinta_correzione](/dbzero/pagamenti/funzioni/fn_crea_distinta_correzione) — la correzione, che copia le righe registrate fino a quel momento
 > * [pagamenti.trgfn_vendite_contabili_righe_guard_distinta_finale](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_distinta_finale) — la quarta mossa, e la sua porta
 > * [pagamenti.trgfn_vendite_contabili_righe_guard_rata](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_rata) — coerenza e capienza della rata, col doppio tempo
 > * [pagamenti.trgfn_vendite_contabili_righe_guard_stato_dati](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_stato_dati) — i dati che l'abbinamento pretende
@@ -111,8 +112,10 @@ registrazione della distinta, così ognuna vede ciò che la precedente ha scritt
 
 La data effettiva del movimento è la data di pagamento della riga, o, se manca, la data
 contabile della distinta; la data contabile è quella della distinta; **data di registrazione
-e data di contabilizzazione sono il giorno operativo**: la distinta porta la data della
-*prima* registrazione, il movimento la sua. Il `meta` porta l'origine `POSTING_TARDIVO`, che
+e data di contabilizzazione sono il giorno operativo**: il giorno della registrazione della
+distinta resta in `data_conferma`, quello del movimento tardivo nelle sue date. Il movimento
+della registrazione intera, invece, porta la data di registrazione della distinta, cioè quella
+fissata quando è nata. Il `meta` porta l'origine `POSTING_TARDIVO`, che
 nel giornale lo distingue dal `POSTING` della distinta. Fattura, cliente, distinta e rata non
 si scrivono sul movimento: li deriva dalla riga il mirror, che a quel punto li ha.
 
@@ -130,6 +133,15 @@ registrare è un **rifiuto**, non un esito: chi preme ha identificato quel denar
 fatto niente»* detto con una risposta positiva sarebbe una bugia.
 
 La forzatura senza motivo è **ammessa**, come sull'abbinamento normale.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Una distinta già corretta accetta ancora la tardiva.** La funzione blocca la sola riga e
+  non chiede se la distinta ha già una correzione. La correzione ha copiato le righe registrate
+  fino a quel momento, e una distinta se ne può avere una sola: il movimento tardivo, scritto
+  dopo o in corsa con la correzione, non lo corregge più nessuna correzione guidata.
 
 ---
 

@@ -1,6 +1,6 @@
 # Guida — Gestione dei Conti Bancari
 
-> **Ultimo aggiornamento**: 2 dicembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -247,8 +247,9 @@ quando serve «il» conto; la vista serve a vedere il ventaglio e a capire perch
 
 I mandati vivono in `pagamenti` e nominano il **legame del ruolo** del conto addebitato, con il perimetro (un billing
 account o un'istanza). L'IBAN del mandato è sempre quello del conto del legame: lo scrive il database a ogni
-scrittura, e un valore mandato da fuori si sovrascrive. Poiché l'IBAN del conto e il conto del legame non cambiano,
-resta quello con cui il mandato è nato. L'intestatario del mandato resta il dato scritto da chi lo crea. Un mandato
+scrittura, e un valore mandato da fuori si sovrascrive. L'IBAN del conto e il conto del legame non cambiano; il
+mandato invece si può spostare su un altro legame, e allora il suo IBAN diventa quello del conto nuovo. Lo storico del
+mandato conserva i valori precedenti. L'intestatario del mandato resta il dato scritto da chi lo crea. Un mandato
 attivo ha la sua data di attivazione, e c'è al più un mandato attivo per perimetro e schema. Vedi
 [pagamenti.sepa_mandati](/dbzero/pagamenti/tabelle/sepa_mandati).
 
