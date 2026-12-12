@@ -61,7 +61,8 @@ si storna: si corregge con un documento nuovo.
 I due cataloghi che guidano la scrittura: la **causale** (verso, rettifica, stock negativo)
 e l'**articolo** (`gestito_a_magazzino`, `requires_lotto`, `requires_serial`), più il
 **magazzino** (`usa_ubicazioni`: la grana del suo registro, che si cambia solo a registro
-vuoto).
+vuoto, senza una bolla in viaggio verso di lui e, per spegnerla, senza un trasferimento aperto
+fra i suoi scaffali).
 
 ⭐ **La porta** (`fn_scrivi_movimento`, `SECURITY DEFINER`): controlla i parametri, la
 causale, il verso, il magazzino, la **riga** (lotto, seriale, ubicazione:
@@ -100,7 +101,8 @@ la spia `dbops.vw_magazzino_dipendenze_inverse`, che deve restare vuota.
 * **Documenti interni** — `inventari`, `rettifiche`, `trasferimenti`, ciascuno con le
   proprie righe: sono le **operazioni** del magazzino, e ogni riga è la sorgente dei suoi
   movimenti. Le tre famiglie hanno lo stesso ciclo: dalla bozza (`DRAFT`) alla conferma
-  (`CONFIRM`), da cui si registra (`POSTED`), si annulla (`CANCEL`) o si riapre in bozza.
+  (`CONFIRM`), da cui si registra (`POSTED`) o si riapre in bozza; si annulla (`CANCEL`) solo
+  dalla bozza.
   * La matrice degli stati sta in una sede sola, `fn_documento_interno_transizioni`: la
     leggono il guard che la fa rispettare e la capability che disegna i pulsanti
     (`script.fn_available_actions_documento_interno`).

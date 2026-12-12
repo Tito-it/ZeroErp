@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `magazzino.trgfn_documento_interno_guard_transizione`
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -67,8 +67,8 @@ copia (linee-guida-sql §12.2 punto 1). Il cestino e la porta `POSTED` non sono 
 matrice: le dice la metà a05.
 
 In sintesi la matrice dice: una bozza (`DRAFT`) si conferma o si annulla; un documento
-confermato (`CONFIRM`) si registra (solo dall'operazione), si annulla o torna in bozza;
-`POSTED` e `CANCEL` sono terminali. Riscrivere lo stesso stato non è una transizione.
+confermato (`CONFIRM`) si registra (solo dall'operazione) o torna in bozza, e per annullarlo
+si riapre prima; `POSTED` e `CANCEL` sono terminali. Riscrivere lo stesso stato non è una transizione.
 
 Il ritorno in bozza esiste perché il piano dell'inventario si legge in `CONFIRM` e le righe si
 correggono in `DRAFT`: senza, l'unica uscita da una riga sbagliata sarebbe annullare e rifare.

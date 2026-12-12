@@ -24,13 +24,13 @@
 --    1) fn_documento_interno_transizioni: DRAFT, CONFIRM, POSTED, CANCEL
 --    2) uno stato che non esiste (e NULL) -> {}, non un errore
 --    3) ⭐ la matrice COINCIDE col guard, sulle nove transizioni fra i quattro
---       stati che non vanno a POSTED: le quattro ammesse passano, le cinque
+--       stati che non vanno a POSTED: le tre ammesse passano, le sei
 --       vietate sollevano E_MAG_DOCUMENTO_TRANSIZIONE_NON_AMMESSA
 --   3b) verso POSTED, come app, parla la porta (a05) prima della matrice (a10),
 --       da tutti e tre gli stati; la matrice lo ammette solo da CONFIRM
 --   Le azioni:
 --    4) DRAFT: conferma (CONFIRM) + annulla (CANCEL), in quest'ordine, e POSTED NON c'e'
---    5) CONFIRM: riapri (DRAFT) + annulla (CANCEL); can_change_state vero
+--    5) CONFIRM: solo riapri (DRAFT), si annulla solo una bozza; can_change_state vero
 --    6) POSTED: nessuna azione, can_change_state falso, stato_info_key posted
 --    7) CANCEL: nessuna azione, stato_info_key cancel
 --    8) le label_key stanno tutte sotto magazzino.documenti_interni.
@@ -41,6 +41,10 @@
 --   12) CONFIRM con riga non postabile -> RIGHE_NON_POSTABILI, e il CODICE e' quello della riga
 --   13) POSTED -> reason DOCUMENTO_GIA_REGISTRATO (non «non confermato»: sarebbe falso)
 --   14) documento inesistente -> NULL (il 404 lo da' il BE), e la rettifica si comporta uguale
+--
+-- Rev 2026-12-12 (brief-db-revisione-magazzino §16.10, Q27 (a)): si annulla solo una bozza,
+--   CONFIRM -> {POSTED, DRAFT}. Cambiano le attese dell'1, del 3 (da quattro a tre transizioni
+--   ammesse) e del 5 (in CONFIRM solo «riapri»); il 3 resta il confronto con il guard.
 -- ------------------------------------------------------------
 BEGIN;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
@@ -75,7 +79,7 @@ SELECT is(
              magazzino.fn_documento_interno_transizioni('CONFIRM'),
              magazzino.fn_documento_interno_transizioni('POSTED'),
              magazzino.fn_documento_interno_transizioni('CANCEL'))::text),
-    '("{CONFIRM,CANCEL}","{POSTED,CANCEL,DRAFT}",{},{})',
+    '("{CONFIRM,CANCEL}","{POSTED,DRAFT}",{},{})',
     '1) la matrice: DRAFT e CONFIRM hanno un seguito, POSTED e CANCEL no');
 
 SELECT is(
@@ -146,8 +150,8 @@ SELECT is(
                                 AND codice IS DISTINCT FROM 'E_MAG_DOCUMENTO_TRANSIZIONE_NON_AMMESSA'),
              count(*))::text
        FROM _matrice WHERE stato_a <> 'POSTED'),
-    '(0,4,0,9)',
-    '3) la funzione e il guard dicono la STESSA cosa sulle nove transizioni che non vanno a POSTED (quattro ammesse, le altre fuori matrice)');
+    '(0,3,0,9)',
+    '3) la funzione e il guard dicono la STESSA cosa sulle nove transizioni che non vanno a POSTED (tre ammesse, le altre fuori matrice)');
 
 SELECT is(
     (SELECT string_agg(stato_da || '>' || coalesce(codice, 'passata') || ':' || ammessa_funzione::text,
@@ -218,8 +222,8 @@ SELECT is(
              jsonb_array_length(c -> 'available_actions'),
              c ->> 'can_change_state', c ->> 'can_edit_righe')::text
        FROM script.fn_available_actions_inventario((SELECT inv FROM _doc WHERE etichetta = 'confirm_buono')) AS c),
-    '(riapri,annulla,2,true,false)',
-    '5) confermato: riapri e annulla — e POSTED NON e'' un pulsante (lo apre solo l''operazione)');
+    '(riapri,,1,true,false)',
+    '5) confermato: solo riapri, si annulla solo una bozza — e POSTED NON e'' un pulsante (lo apre solo l''operazione)');
 
 SELECT is(
     (SELECT (jsonb_array_length(c -> 'available_actions'),

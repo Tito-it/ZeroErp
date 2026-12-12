@@ -137,12 +137,12 @@ sempre prima di oggi.
 | **1.2** | Guarda la barra del drawer in bozza | **«Conferma»** e **«Annulla»** accesi; **«Registra» c'è ma è spento**, e il tooltip dice *«Il documento non è ancora confermato…»* | Barra vuota = il drawer non legge `detail.capabilities`. «Registra» **assente** invece che spento = è tornato un `v-if` sullo stato |
 | **1.3** | «Nuova riga»: l'articolo **semplice**, quantità contata 10, costo 7 → Salva | La riga è in lista; **nessun** campo ubicazione, lotto o seriale nel form | Se compare l'ubicazione, il form non legge `usa_ubicazioni` del magazzino |
 | **1.4** | «Conferma» → accetta la conferma | Stato **Confermato**; il **piano si apre da solo** con una riga **Carico iniziale**, contata 10 | Piano che non si apre = Q-5 non è agganciato al cambio stato riuscito |
-| **1.5** | Chiudi il piano. Guarda righe e barra | Righe **in sola lettura** (*«Le righe si scrivono solo in bozza…»*); «Registra» **acceso**; «Riapri» e «Annulla» presenti; «Piano» col badge | — |
+| **1.5** | Chiudi il piano. Guarda righe e barra | Righe **in sola lettura** (*«Le righe si scrivono solo in bozza…»*); «Registra» **acceso**; «Riapri» presente, «Annulla» **assente** (si annulla solo una bozza); «Piano» col badge | «Annulla» presente = la matrice ammette ancora l'annullo da confermato: fermati e segnala |
 | **1.6** | «Registra» | La conferma dice che è **irreversibile** e porta il riepilogo (*«1 con differenza · 0 non contate…»*). Conferma → toast *«Registrato: 1 movimenti sul registro.»* | — |
 | **1.7** | Guarda il drawer dopo la registrazione | Il drawer **resta aperto**, stato **Registrato**, tutto in sola lettura; la nota di stato *«Registrato: i movimenti sono sul registro…»* compare **una volta sola**; «Registra» spento con *«…già registrato…»* | Due note uguali = la copia sulla testata è tornata |
 | **1.8** | Lista inventari → kebab della riga | «**Movimenti**» c'è, «Elimina» no. «Movimenti» apre il registro col chip *«Movimenti dell'inventario #N»* e **un** movimento | Registro vuoto col chip = il filtro `inventario_id` non arriva, o il floor data lo taglia |
 | **1.9** | Disponibilità → scheda per magazzino | L'articolo sul magazzino a **10** | — |
-| **1.10** | Un altro inventario sullo stesso magazzino con data **oggi**: riga col semplice, contata 10 → «Conferma» | «Registra» **spento**, con *«L'inventario si registra quando il suo giorno è finito.»* Poi «Annulla» il documento | Acceso = si registrerebbe un conteggio a giornata ancora aperta: fermati e segnala |
+| **1.10** | Un altro inventario sullo stesso magazzino con data **oggi**: riga col semplice, contata 10 → «Conferma» | «Registra» **spento**, con *«L'inventario si registra quando il suo giorno è finito.»* Poi «Riapri» e «Annulla» il documento | Acceso = si registrerebbe un conteggio a giornata ancora aperta: fermati e segnala |
 
 ---
 
@@ -184,7 +184,7 @@ tienine uno in Confermato e uno in bozza per il §5; gli altri si annullano.
 | **4.2** | Riga: stesso articolo del §1, correzione **−5**, un motivo, costo **vuoto** | Il campo è «Correzione» (non «Quantità contata»), c'è il **motivo**; con 0 il form rifiuta | — |
 | **4.3** | Il drawer della rettifica | ⛔ **Nessun** pulsante «Piano»: il piano è solo dell'inventario | — |
 | **4.4** | Conferma → Registra | 1 movimento; Disponibilità a **5**; il movimento sul registro ha il costo **alla media** (7 €) | — |
-| **4.5** | Un'altra rettifica sullo stesso magazzino, data **G−4** (il giorno contato al §1): semplice, +1 → «Conferma» | «Registra» **spento**, con *«Un articolo è già stato contato da un inventario a questa data o dopo.»* Poi «Annulla» la rettifica | Acceso = il giorno chiuso dall'inventario si riscrive: fermati e segnala |
+| **4.5** | Un'altra rettifica sullo stesso magazzino, data **G−4** (il giorno contato al §1): semplice, +1 → «Conferma» | «Registra» **spento**, con *«Un articolo è già stato contato da un inventario a questa data o dopo.»* Poi «Riapri» e «Annulla» la rettifica | Acceso = il giorno chiuso dall'inventario si riscrive: fermati e segnala |
 
 ---
 
@@ -378,6 +378,10 @@ Si torna all'operatore dell'azienda del copione.
 | **R2.2** | `RIT-COLL` → accendi «Usa le ubicazioni» → Salva | *«Al magazzino RIT-COLL deve ancora arrivare la bolla N del …: adesso l'uso delle ubicazioni non si cambia.»* Rispegni l'interruttore | Salvato = la bolla in viaggio arriverebbe senza scaffale in un magazzino che lo pretende: fermati e segnala |
 | **R2.3** | «Ritirato dal» = oggi → Salva | *«Non si può ritirare il magazzino RIT-COLL: ci sono documenti ancora aperti (1), a partire da: la bolla N del ….»*, col campo «Ritirato dal» in rosso. Svuota la data | Ritirato = il ritiro non vede le bolle in arrivo: fermati e segnala |
 | **R2.4** | **Annulla** la bolla del R2.1, poi rifai il R2.2 | *«Magazzino salvato.»*: nessun movimento ha mai toccato `RIT-COLL`, e niente è più in viaggio | — |
+| **R2.5** | Trasferimenti → «Nuovo»: partenza e arrivo **`RIT-COLL`**, che ora usa le ubicazioni → «Apri» | Si apre il drawer, in bozza: è lo spostamento fra due scaffali | — |
+| **R2.6** | `RIT-COLL` → spegni «Usa le ubicazioni» → Salva | *«Nel magazzino RIT-COLL è ancora aperto il trasferimento del … fra i suoi scaffali: adesso le ubicazioni non si spengono.»* | Salvato = il trasferimento resterebbe aperto e non si registrerebbe mai: fermati e segnala |
+| **R2.7** | **Annulla** il trasferimento del R2.5, poi rifai il R2.6 | *«Magazzino salvato.»* | — |
+| **R2.8** | Trasferimenti → «Nuovo»: partenza e arrivo `RIT-COLL`, che ora **non** usa le ubicazioni → «Apri» | Rifiutato all'apertura: *«Il magazzino RIT-COLL non usa le ubicazioni: un trasferimento da lì a lì non sposterebbe niente.»*, col campo dell'**arrivo** in rosso. Nessun documento nasce. Poi riaccendi «Usa le ubicazioni» su `RIT-COLL` → Salva: serve dal R3 | Nasce = lo si scoprirebbe solo al clic su «Registra», dopo aver scritto le righe: fermati e segnala |
 
 ---
 
@@ -475,3 +479,4 @@ Le righe fino al 2026-11-25 usano la numerazione del loro file d'origine (vedi l
 | **2026-12-11** | ➕ **Parte III** (su richiesta di Tid): il ritiro di magazzini e ubicazioni e le causali nel pannello, dal giro 4 di `brief-db-revisione-magazzino`. Sezioni **R1 … R5**, con una sigla propria per non rinumerare §15 e §16, citati da altri documenti. Passi e messaggi vengono dal codice e dai messaggi di seed: **niente visto a video**. Due voci nuove al §15: il pannello delle causali, e le Parti I e II da riallineare ai giri 1-3 |
 | **2026-12-11** | 🔄 **Parti I e II riallineate** ai giri 1-4 della revisione (su richiesta di Tid). **§0** lo schema delle date; **§1-§4, §6** un giorno per ogni documento; passi nuovi **1.10** (il giorno non è finito), **4.5** e **7.10** (il giorno è chiuso), **9.10** (la merce scaffale per scaffale), **12.6-12.8** (il beneficiario passa e consuma, la sola nota ferma tutti); **§12.4** con un altro cliente. **R5.2-R5.3** dopo la correzione del pannello. Numeri dei passi esistenti invariati. **Niente visto a video** |
 | **2026-12-12** | 🔄 **R4.10** dal giro 5 di `brief-db-revisione-magazzino`: «Annulla» sul reso con la merce ripartita è spento col motivo, non più rifiutato al clic. **Niente visto a video** |
+| **2026-12-12** | 🔄 Dal §16.13 di `brief-db-revisione-magazzino`: **1.5** «Annulla» assente da confermato, **1.10** e **4.5** si riapre prima di annullare (Q27); **R2.5 … R2.8** nuovi, il trasferimento da un magazzino a sé stesso (§16.9). **Niente visto a video** |

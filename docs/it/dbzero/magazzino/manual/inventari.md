@@ -57,8 +57,8 @@ La regola della chiusura sta in
 
 ### Gli stati: bozza, conferma, registrazione
 
-Il documento nasce in `DRAFT`, passa a `CONFIRM` e da lì a `POSTED`; da `DRAFT` o da
-`CONFIRM` si può annullare (`CANCEL`). `POSTED` e `CANCEL` sono definitivi: un inventario
+Il documento nasce in `DRAFT`, passa a `CONFIRM` e da lì a `POSTED`; si annulla (`CANCEL`)
+solo dalla bozza: un inventario confermato si riporta prima in `DRAFT`. `POSTED` e `CANCEL` sono definitivi: un inventario
 registrato non si storna, e un conteggio sbagliato si corregge con un documento nuovo. Da `CONFIRM` si
 può anche **tornare in bozza**: il piano si legge in `CONFIRM`, e se mostra un errore le righe
 si correggono in `DRAFT`.

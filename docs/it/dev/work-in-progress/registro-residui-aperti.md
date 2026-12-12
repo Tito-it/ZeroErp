@@ -9,6 +9,8 @@
 > Quando un residuo si chiude, la voce si **toglie** da tutti e due i posti (non si marca ✅). I percorsi
 > `work-done/…` e `work-in-progress/…` sono relativi a `docs/it/dev/`.
 >
+> Ultima revisione: 2026-12-12 (riverificate le voci sul codice e su dbdev: nessuna chiusa per il codice; l'indice `"uq:codice"`: il DB rinominato, resta il BE; tolta su decisione di Tid la voce di `simplejwt`, già all'ultima release, e quella di `DocumentoDrawerHost` che tace sul drawer che non si carica, comportamento voluto; delle colonne
+> «predefinito» resta al FE uno slot in meno); il 2026-12-09 (chiusa «La coerenza tra codice fiscale e sesso»: il guard nel DB col lotto L1 dell'iscrizione, la copia del BE ritirata in `6b973d2bc`); il 2026-12-08 (pratiche: anello3 archiviata, il suo percorso corretto; l'immutabilità parla per prima: il brief chiuso e archiviato, i quattro debiti del §12 qui); il 2026-12-06 (l'analisi dei contratti: il documento v1 archiviato senza essere avviato, l'idea entra qui); il 2026-12-04 (le colonne «predefinito»: la parte DB fatta, resta il FE; anagrafiche: la revisione chiusa e archiviata, i residui qui; il `tx_id` dei guard:
 > Ultima revisione: 2026-12-12 (chiusa «Colori PrimeVue ancora scritti nei componenti»: a zero i `var(--p-*)` fuori da `theme.css`, li presidia `npm run guard:token-tema`); il 2026-12-09 (chiusa «La coerenza tra codice fiscale e sesso»: il guard nel DB col lotto L1 dell'iscrizione, la copia del BE ritirata in `6b973d2bc`); il 2026-12-08 (pratiche: anello3 archiviata, il suo percorso corretto; l'immutabilità parla per prima: il brief chiuso e archiviato, i quattro debiti del §12 qui); il 2026-12-06 (l'analisi dei contratti: il documento v1 archiviato senza essere avviato, l'idea entra qui); il 2026-12-04 (le colonne «predefinito»: la parte DB fatta, resta il FE; anagrafiche: la revisione chiusa e archiviata, i residui qui; il `tx_id` dei guard:
 > la bonifica chiusa e archiviata in `work-done/2026/brief-db-tx-id-dei-guard.md`, la voce esce); il 2026-12-03 (il `tx_id` dei guard: 137 funzioni, riletto il conteggio); il 2026-12-02: i titoli IVA: il brief della restituzione del plafond chiuso, D-T10-3-bis e
 > D-T10-12 restano qui; il 2026-12-01: lo storico, il brief chiuso, i residui restano qui; l'unità catastale
@@ -46,10 +48,7 @@
     al 2026-10-26 nessun profilo li aveva, e senza nessuno emette, attiva o cessa quei documenti. Di Tid;
   - **due rami del preventivo senza strada dall'interfaccia** (§18.4): la riaccettazione di un preventivo già
     accettato (aggiorna la sola modalità di fatturazione) e «Genera pratica» (`genera_pratica`). Ritirarli o dar
-    loro un accesso. Di Tid;
-  - **`DocumentoDrawerHost` tace sul drawer che non si carica** (`catch { return }`): il click su una tappa dei
-    «Passaggi» non fa niente, senza avviso né console (visto a video il 2026-10-31). Proposto un avviso. FE, con
-    l'ok di Tid.
+    loro un accesso. Di Tid.
 - **Residui di `work-done/2026/collaudo-in-app-capability-annidata-e-prezzi-autorizzati.md`** (ereditati il
   2026-10-24 dal collaudo passato, §3; la riga di `test-preventivi-approvazione-prezzo.sql` è uscita da
   `baseline-rossi-ci.tsv` il 2026-11-01, `223269431`):
@@ -70,8 +69,12 @@
   - **le pagine delle tre ombre di `storico`** (`storico/manual/indirizzi.md`, `indirizzi_dettaglio.md`,
     `stradario.md`): nel formato vecchio, e dicono cose non vere sullo storico (per esempio «il trigger logga
     l'eccezione senza bloccare»: la solleva). Con la revisione dello schema `storico` (storia §18.4). Doc;
-  - **l'indice `"uq:codice"`** di `anagrafiche.emittenti_fiscali` (la sigla dell'emittente), coi due punti nel nome:
-    da rinominare in un giro di forma (§36.6). DB;
+  - **l'indice `"uq:codice"`** di `anagrafiche.emittenti_fiscali` (la sigla dell'emittente), coi due punti nel nome
+    (§36.6). Il DB è scritto il 2026-12-12, da applicare: `00_schema/anagrafiche/20261211-27` lo rinomina in
+    `uq_emittenti_fiscali_codice` e riscrive il COMMENT di `fn_crea_emittente_fiscale`, `20_code/dbops/20261211-28`
+    riallinea il commento della fixture, e il pgTAP `test-fn-crea-emittente-fiscale-v1` aspetta il nome nuovo. Resta
+    il BE: la chiave `"uq:codice"` della traduzione per nome in `emittenti_fiscali_service.py`. La voce esce quando
+    il BE l'ha cambiata;
   - **la descrizione di `sync_auth_user_expired_daily` nel seed `80_data/sql/dbops/processi.csv`**: dice «disattiva
     gli utenti Django la cui identita e scaduta», mentre il job riallinea nei due versi; la riga ritirata
     `sync_auth_user_active` porta il nome di un brief (§36.6). DB;
@@ -182,8 +185,9 @@
   principale è la voce scelta fra le altre, una per azienda; decisione di Tid, 2026-12-04). Applicate (Tid) il
   2026-12-04, dal mirror `runOnChange` del CSV.
 
-  Resta al FE: togliere i tre slot `#cell-is_default` / `#cell-predefinito` di `EmittenteFiscaleBillingAccountTab`,
-  `TemplateDocumentiSearchTable` e `MagazziniSearchTable`, che rendono già il BB. La lista 116 non ha slot. Il
+  Resta al FE: togliere i due slot `#cell-is_default` di `EmittenteFiscaleBillingAccountTab` e
+  `TemplateDocumentiSearchTable`, che rendono già il BB (il terzo, `#cell-predefinito` di `MagazziniSearchTable`, è
+  uscito il 2026-12-11 con `bc43887d6`). La lista 116 non ha slot. Il
   tooltip della puntina dice «Predefinito» anche sulla colonna «Principale»: accettato. L'export non cambia: il
   booleano resta «Sì»/«No».
 - **`HTML_MARKDOWN_BLOCKS` si sceglie ma non fa niente** (BE `documenti`, ereditato il 2026-10-04
@@ -243,6 +247,13 @@
   leggere. ⏳ Al team DB: `script.fn_check_contabile_transizione` + il guard che
   la chiama (P-9 … P-12). Poi il BE espone `transizioni_blocco` e il drawer spegne
   le voci col motivo.
+- 🟡 **Colori PrimeVue ancora scritti nei componenti** (FE, registrato il
+  2026-09-26 alla chiusura di `work-done/2026/analisi-fe-regole-standard-violate-dal-codice.md`
+  R-3): circa 60 `var(--p-*)` — `primary-700/500/50`, `yellow-*`, `blue-*`,
+  `surface-200/400`, `border-radius-sm`… — che non hanno ancora un token
+  `--app-*` perché il loro **significato** non è nominato. Si decide caso per
+  caso cosa dicono (il nome è il significato, non la tinta), poi un guard che
+  tenga lo zero. Regola: frontend-standards § «Stili CSS».
 - 🟡 **`djangorestframework-simplejwt` senza un manutentore certo** (BE, sicurezza;
   registrato il 2026-10-03): siamo alla 5.5.1 (21-07-2025), ultima release;
   PyPI dichiara il supporto solo fino a Django 5.2 (noi siamo su 6.1). Il

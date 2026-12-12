@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_crea_emittente_fiscale`
 
-> **Ultimo aggiornamento**: 23 novembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -52,7 +52,7 @@ chi indica il regime lo dichiara, e la funzione lo conferma (data e autore). Sen
 * **La partita IVA del soggetto**: la controlla il backend prima di chiamare, e nessun guard sulla tabella la
   pretende.
 * **Il permesso**: nel dominio anagrafiche lo decide il backend.
-* **I duplicati e il regime fuori catalogo**: escono dai vincoli della tabella col loro nome (`uq:codice` per la
+* **I duplicati e il regime fuori catalogo**: escono dai vincoli della tabella col loro nome (`uq_emittenti_fiscali_codice` per la
   sigla già usata, `uq_emittenti_fiscali_ruolo` per un secondo emittente sullo stesso soggetto, la FK sul
   catalogo dei regimi). La forma della sigla la giudica il suo guard.
 
