@@ -1,23 +1,28 @@
 # Analisi del modello — L'area clienti: una porta sola, l'iscrizione da sé, il documento scelto all'ordine
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-09
+## ⏭️ Chi riparte — aggiornato al 2026-12-12
 
-**Riparte: il [brief DB unico](brief-db-accessi-area-clienti.md)**, che tiene lo stato vivo del cantiere e il suo
-«Chi riparte»: Tid con l'`EXPLAIN` del cruscotto, poi la sessione DB con le richieste R-A e R-B6-2, il team BE/FE
-con la parte A dell'iscrizione. Questa analisi è il **modello**: le decisioni sono prese (§2, §7) e non si
+**Riparte: il [brief DB unico](brief-db-accessi-area-clienti.md), con la chiusura**: i giri del modello sono tutti
+fatti e committati, e aspetta il controllo di Tid sulle pagine dell'iscrizione e la suite pgTAP intera. Questa analisi
+**resta aperta dopo la chiusura del brief** (Tid, 2026-12-12) per due cose: D-M6, che aspetta il cantiere del negozio,
+e la riscrittura della guida multi-face (riga 4). È il **modello**: le decisioni sono prese (§2, §7) e non si
 riaprono qui. Il lavoro chiuso del brief sta nel suo archivio,
-[brief-db-accessi-area-clienti-storia](../work-done/2026/brief-db-accessi-area-clienti-storia.md).
+[brief-db-accessi-area-clienti-storia](../work-done/2026/brief-db-accessi-area-clienti-storia.md); i residui, nella
+bozza [brief-db-accessi-area-clienti-residui](brief-db-accessi-area-clienti-residui.md).
+
+⚠️ Fino al 2026-12-12 qui c'era «Riparte: il brief DB unico …: Tid con l'`EXPLAIN` del cruscotto, poi la sessione DB
+con le richieste R-A e R-B6-2, il team BE/FE con la parte A dell'iscrizione»: fatti.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | ~~Tid~~ | ~~D-M4 … D-M8, D-R1 … D-R5~~ decise il 2026-11-25; ~~D-M9~~ il 2026-11-28 | §7 | — |
-| 2 | sessione DB | Il **brief DB unico**: ~~R-4, la veste cliente unica per azienda, l'iscrizione da sé~~ (fatti, nell'archivio); restano le richieste R-A, R-B6-2, l'8-bis, il punto 26 e i ritiri dei rami shop | brief DB | — |
-| 3 | team BE/FE | Una porta clienti, la scelta «per chi», l'iscrizione, il ritiro della porta shop: le porte e le policy dell'iscrizione sono fatte; il form di login segue la porta (2026-12-11); restano il profilo del cliente (R-PROFILO-1), la parte A (le pagine anonime), i ritiri | §5.2, §5.3; brief DB | 2 |
+| 2 | sessione DB | Il **brief DB unico**: ~~R-4, la veste cliente unica per azienda, l'iscrizione da sé, le richieste R-A, R-B6-2, l'8-bis, il punto 26 e i ritiri dei rami shop~~ (fatti; ✅ 2026-12-12 tutti committati). Resta la chiusura | brief DB | il controllo di Tid sulle pagine, la suite pgTAP |
+| 3 | team BE/FE | Una porta clienti, la scelta «per chi», l'iscrizione, il ritiro della porta shop: le porte e le policy dell'iscrizione sono fatte; il form di login segue la porta (2026-12-11); ~~il profilo del cliente (R-PROFILO-1), la parte A (le pagine anonime), i ritiri~~ (✅ 2026-12-12, committati) | §5.2, §5.3; brief DB | — |
 | 4 | team BE/FE + doc | La guida multi-face riscritta sul modello nuovo (aggiornata a pezzi col lavoro; la riscrittura resta) | §6 | 2, 3 |
 | 5 | Tid | Il collaudo a video dell'iscrizione e dell'area clienti ([copione della porta e dell'invito](collaudo-in-app-accessi-clienti-invito-e-porta.md)) | — | 3 |
 
 **Decisioni aperte di Tid:** D-M6 (§7), che aspetta il cantiere del negozio; quelle del brief DB stanno nel brief.
-**Da committare:** niente di questo documento.
+**Da committare:** questa testata, aggiornata il 2026-12-12.
 
 ## 0. Il piano da percorrere
 
