@@ -1,11 +1,12 @@
 # Brief DB — Revisione dello schema `magazzino`: la documentazione, le segnalazioni di codice, i metadati
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-11
+## ⏭️ Chi riparte — aggiornato al 2026-12-12
 
-**Riparte: Tid**, con due cose indipendenti: il via e il range al **giro 5** (§9), che comprende la Q25 (c) (§15.5), e la
-prova a video del ritiro e del pannello (§15.7), col copione della
-[Parte III del collaudo](collaudo-in-app-magazzino.md). Poi la sessione DB, col giro 5 e con la colonna `obsoleto_dal` delle
-liste 80 e 81 (§15.7). Il team BE/FE ha chiuso la richiesta del giro 4 (§15.7) e aspetta il giro 5.
+**Riparte: il team BE/FE con la richiesta del giro 5** (§16.6), che porta anche le undici chiavi i18n senza cui il
+pre-commit rifiuta `lista_colonna.csv` (§16.7). Il giro 5 è chiuso lato DB: i dieci changeSet `20261211-11 … -20` e i
+CSV sono applicati su dbdev il 2026-12-12, la verifica è fatta, la doc è rigenerata, i pgTAP sono verdi sul runner
+(§16.5, §16.7). In parallelo, a Tid, la prova a video del ritiro e del pannello (§15.7), col copione della
+[Parte III del collaudo](collaudo-in-app-magazzino.md).
 Il **giro 4** (le anagrafiche) è chiuso lato DB: i ventuno changeSet `20261210-34 … -54` e i CSV sono applicati su dbdev e
 sullo scratch dal 2026-12-11, la verifica è fatta, la doc è rigenerata, i test sono verdi (§15.5).
 Il team BE/FE ha chiuso la richiesta del giro 3 (§14.5); resta facoltativa l'etichetta «A sistema».
@@ -51,15 +52,20 @@ riapre due, Q3 e Q9 (§12). Il giro 0 (la documentazione) è fatto, la doc rigen
 | 4-vicies-bis | ✅ Tid | Giro 4: apply su dbdev e scratch, doc rigenerata, test verdi (2026-12-11) | §15.5 | 4-vicies-semel |
 | 4-vicies-ter | ✅ team BE/FE | Giro 4: la richiesta (2026-12-11) | §15.6, §15.7 | 4-vicies-bis |
 | 4-vicies-quater | **Tid** ⏭️ | La prova a video del ritiro e del pannello (il commit è fatto, `bc43887d6`) | §15.7 | 4-vicies-ter |
-| 4-vicies-quinquies | sessione DB ⏭️ | Le liste 80 e 81: la colonna `obsoleto_dal` | §15.7 | 4-vicies-quater |
+| 4-vicies-quinquies | ✅ sessione DB | Le liste 80 e 81: la colonna `obsoleto_dal`, nel giro 5 (2026-12-12) | §16.5 | 4-vicies-quater |
 | 4-vicies-sexies | ✅ Tid | Q25 (c) (2026-12-11) | §15.5 | 4-vicies-bis |
-| 5 | **Tid** ⏭️, poi sessione DB | Il giro 5, con `script.fn_check_reso_annullabile` (Q25): il via e il range da Tid | §9, §15.5 | 4-vicies-bis |
+| 4-vicies-septies | ✅ sessione DB | Analisi critica prima del giro 5 (2026-12-11) | §16 | 4-vicies-sexies |
+| 4-vicies-octies | ✅ Tid | Q26 (b), il via e il range `20261211-11 … -26` (2026-12-12) | §16.3 | 4-vicies-septies |
+| 5 | ✅ sessione DB | Il giro 5: changeSet, CSV, pgTAP, pagine, guide, la concorrenza (2026-12-12) | §16.5 | 4-vicies-octies |
+| 5-bis | ✅ sessione DB | `/verifica-db` sul giro 5 (2026-12-12) | §16.7 | 5 |
+| 5-ter | ✅ Tid | Giro 5: apply su dbdev, doc rigenerata, pgTAP verdi (2026-12-12) | §16.7 | 5-bis |
+| 5-quater | team BE/FE ⏭️ | Giro 5: la richiesta, con le chiavi i18n delle liste 118 e 119 | §16.6 | 5-ter |
 | 6 | sessione DB | Il giro dei metadati (COMMENT) | §7, §9 | 5 |
 | 7 | sessione DB | La guida del magazzino (decisione di Tid, 2026-12-05) | §5.1 | 5, 6 |
 | 8 | team BE/FE | Le ricadute dei giri di codice | §10 | 5 |
 
-**Decisioni aperte di Tid:** nessuna; manca il via al giro 5, che comprende la Q25 (c).
-**Da committare:** il riallineamento di questa testata e della Q25, e la correzione del pannello delle causali (§15.7), verificata con `/verifica` (2026-12-11). Il giro 4 è committato, DB e BE/FE.
+**Decisioni aperte di Tid:** nessuna.
+**Da committare:** il giro 5 (changeSet, CSV, pgTAP, pagine, guide), l'analisi e la verifica (§16); il riallineamento di questa testata e della Q25, e la correzione del pannello delle causali (§15.7), verificata con `/verifica` (2026-12-11). Il giro 4 è committato, DB e BE/FE.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-05. **A chi:** Tid e team DB.
 > **Origine:** richiesta di Tid, 2026-12-05: una revisione dello schema `magazzino` sullo stile di
@@ -133,8 +139,13 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettagli
   * [x] Giro 4: Q25 (c), la check unica dell'annullo del reso, dentro il giro 5 (Tid, 2026-12-11)
   * [x] Giro 4: apply su dbdev e scratch, doc rigenerata, test verdi (Tid, 2026-12-11)
   * [x] Giro 4: le modifiche del team BE/FE (2026-12-11, §15.7)
-  * [ ] Giro 4: la prova a video (Tid), poi la colonna `obsoleto_dal` nelle liste 80 e 81 (sessione DB)
-  * [ ] Giro 5, con la Q25 (c): il via e il range (Tid), poi changeSet, pgTAP e pagine
+  * [ ] Giro 4: la prova a video (Tid)
+  * [x] Giro 4: la colonna `obsoleto_dal` nelle liste 80 e 81, nel giro 5 (2026-12-12, §16.5)
+  * [x] Giro 5: l'analisi critica (2026-12-11, §16)
+  * [x] Giro 5: Q26 (b), il via e il range `20261211-11 … -26` (Tid, 2026-12-12)
+  * [x] Giro 5: changeSet, CSV, pgTAP, pagine, guide, la concorrenza con due sessioni (2026-12-12, §16.5)
+  * [ ] Giro 5: `/verifica-db` (sessione nuova), poi l'apply e la suite (Tid)
+  * [ ] Giro 5: la richiesta al team BE/FE (§16.6)
 * **Fase 5 — Il giro dei metadati** (§7)
 * **Fase 6 — La guida del magazzino** (§5.1)
 * **Fase 7 — Le ricadute BE/FE** (§10)
@@ -348,7 +359,7 @@ caso costruito prima di scriverne la correzione. Quelle che sono domande di mode
 | S-C5 | Le note dei documenti interni non hanno scrittore; nessun controllo sullo stato | — | **Doc**; il verbo delle note è «che cosa manca ancora» |
 | S-C6 | Un documento registrato è terminale, senza storno | Scelta coerente (si corregge con un documento nuovo), non scritta | **Doc** |
 | S-C7 | La porta delle righe in conferma si apre per tutte e tre le famiglie; solo l'inventario scrive righe registrando (`qta_sistema`) | Porta più larga del necessario | **Codice** (lieve): la porta delle righe solo per l'inventario |
-| S-C8 ✔︎ | `fn_documento_interno_blocca` (INVOKER, building block interno) ha `EXECUTE` per `zeroerp_app` | Guida permessi §7.4: l'app esegue i verbi. Oggi non fa danni | **Codice**: `REVOKE` all'app (dal loop dei grant, linee-guida-sql §11.8) |
+| S-C8 ✔︎ ⚠️ cade, §16.2 | `fn_documento_interno_blocca` (INVOKER, building block interno) ha `EXECUTE` per `zeroerp_app` | Guida permessi §7.4: l'app esegue i verbi. Oggi non fa danni | **Codice**: `REVOKE` all'app (dal loop dei grant, linee-guida-sql §11.8) |
 | S-C9 | `fk_mag_inventari_sorgenti_tipo` è `ON UPDATE RESTRICT`, le gemelle di rettifiche e trasferimenti `CASCADE` | Asimmetria senza ragione di dominio | **Codice** (lieve): una forma sola |
 | S-C10 | `fn_cambia_stato_documento_interno` con lo stato uguale scrive comunque (audit) | Pagina e COMMENT dicono «non scrive niente» | **Doc**, oppure il no-op vero nel codice |
 
@@ -436,7 +447,7 @@ S-C2, S-C3, S-C7, S-C8, S-C9, P1. Solo documentazione: S-B11, S-C5, S-C6, S-C10,
 | 1+2 | **Il registro e il blocco** (fusi da Q12, 2026-12-06): S-B3, S-B5, S-B6, S-B7, S-B9, S-B10, Q2, Q3/Q10, Q14, G1-a … G1-f | Difetti della porta, da cui passa ogni operazione; la firma della check cambia una volta sola |
 | 3 | **L'inventario**: Q4 | Indipendente; la regola più grave dei documenti interni |
 | 4 | **Le anagrafiche**: Q1, Q5, Q6, Q7, S-A3, S-A4, S-A5, S-A6, S-A8, S-A9 | Q1 è il tema più largo; S-A5 dopo il giro 2 dell'immutabilità |
-| 5 | **I documenti interni**: S-C2, S-C3, S-C7, S-C8, S-C9, P1, Q8 (a), Q25 (c) | Lucchetti e simmetria delle famiglie |
+| 5 | **I documenti interni**: S-C2, S-C3, S-C7, S-C9, S-C11, S-B13, P1, Q8 (a), Q25 (c); S-C8 cade (§16) | Lucchetti e simmetria delle famiglie |
 | 6 | **I metadati** (§7) | Si riscrivono una volta sola, dopo i giri di codice |
 | 7 | **La guida del magazzino** (§5.1) | Descrive il modello corretto |
 
@@ -473,7 +484,7 @@ Tid ha deciso: si toglie quando il giro che lo corregge è applicato (§11).
 | 1 | S-B7: il lucchetto della primitiva c'è solo in uscita; il ricalcolo va chiuso anche contro le entrate (un lucchetto per (magazzino, articolo) preso dal ricalcolo e da **ogni** scrittura del valore) |
 | 2 | Q2 (c): oggi `fn_apri_blocco` giudica la posizione con `fn_check_riga_magazzino`, che **pretende** lotto o ubicazione dove l'articolo o il magazzino li vogliono. Rifiutare lotto, seriale e ubicazione vuol dire togliere anche quel controllo dal verbo |
 | 4 | Q9 (le causali usate) |
-| 5 | S-C8 si allarga: `zeroerp_app` ha `EXECUTE` anche su `fn_documento_interno_famiglia` e sui quattro `fn_crea_*` (INVOKER, oggi innocui: l'app non scrive le tabelle); `script.fn_check_disponibilita_uscita` è eseguibile da `PUBLIC`. Un solo giro dei grant |
+| 5 | ⚠️ *Cade, §16.2.* S-C8 si allarga: `zeroerp_app` ha `EXECUTE` anche su `fn_documento_interno_famiglia` e sui quattro `fn_crea_*` (INVOKER, oggi innocui: l'app non scrive le tabelle); `script.fn_check_disponibilita_uscita` è eseguibile da `PUBLIC`. Un solo giro dei grant |
 | 4 | Guida dei permessi §7.5: con Q5 (b) la frase «fuori dal pannello i vocabolari di sistema che il codice interpreta per codice» non descrive più le causali; quando il giro è applicato, la §7.5 prevede la forma «nel pannello con le sole colonne di presentazione, senza nascita» |
 
 `magazzini` e `lotti` hanno due trigger del codice in maiuscolo (`a01_…` e `a15_…`): è la scelta «in due
@@ -1243,6 +1254,8 @@ spegne col suo motivo: un changeSet e una `reason_key` nuovi. (b) Resta così, e
   copia dell'`EXISTS` del verbo.
 * Al reso manca la check che hanno preventivo, offerta, ordine, commessa e lotto: `script.fn_check_<documento>_annullabile`.
 
+⚠️ *Corretto il 2026-12-11 (§16.2)*: il motivo «registro chiuso» non può capitare, e non entra nella check.
+
 **(c)** Nasce `script.fn_check_reso_annullabile`, letta dal verbo `vendite.fn_annulla_reso` e dal pulsante: ri-spedito,
 accreditato, merce non più in magazzino, registro chiuso. La merce si guarda sui **movimenti** del reso, sommati per
 posizione, e non sul magazzino di testata: un reso senza carichi si annulla anche se il magazzino è ritirato. Il ritiro
@@ -1367,3 +1380,230 @@ prova a video e la suite intera.
 giro. La verifica non ha trovato difetti di comportamento in questa parte; ha aggiunto gli spec del ritiro nel drawer
 del magazzino e di «Nuovo» nel pannello di configurazione. I campi «Attivo» e «Ritirato dal», scritti uguali nei drawer di
 magazzino, ubicazione ed emittente, sono il building block `AttivoRitiroCampi` (regola del 2, ok Tid).
+
+## 16. Analisi critica prima del giro 5 — 2026-12-11
+
+Letta sui corpi, sui trigger e sui vincoli del catalogo dello scratch, allineato al giro 4. Le righe con «provato» hanno un
+caso costruito sullo scratch, in `ROLLBACK`; le altre sono lette.
+
+**Guide** (`scripts/guide_coinvolte.py`, 18 oggetti; delle tre guide sono viste le righe che citano il magazzino, non le
+guide intere):
+
+| Guida o nota | Esito |
+| --- | --- |
+| `_documenti-interni`, `_verbi-di-scrittura`, `_dominio-magazzino` | **indietro per costruzione**: dichiarano già ciò che manca (provenienza, partenza e arrivo fermi solo per il verbo; il trasferimento senza strada dall'applicazione; lo spostamento fra scaffali). Si aggiornano nel giro |
+| `architettura-permessi-e-autorizzazioni` §7.4 | **coerente**: con S-C7 la porta delle righe resta la stessa, per una famiglia sola |
+| `uso-di-obsoleto`, `storicizzazione-tabelle` | **coerenti** |
+| `gestione-ddt` (il reso), `modello-documento-di-vendita` §11 | **indietro**: non dicevano quando un reso confermato non si annulla. Aggiunte dalla verifica (§16.7) |
+| `automazione-db` (i lucchetti di colonna), `Messaggi-di-Errore-e-Generazione-Log` (il primo motivo) | **coerenti** (verifica, §16.7) |
+
+`fn_annulla_reso` e le capability non sono citate da nessuna guida: quelle dei documenti interni spettano alla guida del
+magazzino (§5.1), il reso al modello del documento di vendita.
+
+### 16.1 Che cosa la lettura trova
+
+| # | Fatto | Conseguenza |
+| --- | --- | --- |
+| G5-a | Due residui assegnati al giro 5 non erano nell'elenco del §9: **S-C11** (§14.4) e **S-B13** (§13.1) | Rientrano |
+| G5-b | S-C11, provato: giacenza 10, una rettifica di −20 e un trasferimento di 50 hanno «Registra» acceso, e la registrazione risponde `E_MAG_GIACENZA_INSUFFICIENTE` | La check chiede anche la merce. **Non basta la somma per posizione**: la primitiva scrive riga per riga, quindi +5 e poi −5 passa, −5 e poi +5 no. La check segue l'ordine delle righe |
+| G5-c | S-B13, provato: tutta la merce bloccata, 4 pezzi da uno scaffale all'altro dello stesso magazzino danno `E_MAG_MERCE_BLOCCATA`, col pulsante acceso | Il blocco sta sull'articolo nel magazzino, e da lì la merce non esce: lo spostamento non guarda i blocchi. La primitiva non sa dove va la merce, quindi glielo dice il posting, con un parametro nuovo (cambia la firma) |
+| G5-d | S-C3, provato: una riga in bozza accetta lo scaffale di un altro magazzino, e anche quello di un'altra azienda | → **Q26** |
+| G5-e | S-C2, provato: partenza e arrivo di un trasferimento si scambiano con un `UPDATE` in tabella | Lucchetti di colonna, come deciso |
+| G5-f | Q8 (a) non è solo l'involucro: il backend chiede a ogni famiglia anche le due liste a catalogo, e in `ui` ci sono quelle di inventario e rettifica, non quelle del trasferimento | Il giro semina `magazzino.trasferimenti` e `magazzino.trasferimento_righe`: definizione, colonne, preset |
+
+### 16.2 Che cosa corregge
+
+* **S-C8 cade, tutta.** `fn_documento_interno_blocca`, `fn_documento_interno_famiglia` e i quattro `fn_crea_*` sono
+  INVOKER, e `linee-guida-sql` §11.8 (Tid, 2026-11-29) lascia le INVOKER a `PUBLIC`: girano coi permessi di chi chiama, e
+  l'app su quelle tabelle ha solo `SELECT`. È lo stesso motivo per cui era già caduta la revoca sulla check (§13.1, D-1).
+  Per `fn_documento_interno_famiglia` la revoca avrebbe anche **rotto** la capability, che la legge da INVOKER.
+* **Q25 (c), il motivo «registro chiuso» esce.** Lo storno è datato adesso, e un inventario si registra solo a giorno
+  finito (Q18): un annullo non incontra mai una chiusura. Restano ri-spedito, accreditato, merce non più in magazzino.
+  La merce si somma per posizione, e qui la somma basta: lo storno di un reso è fatto di sole uscite.
+* **Q25, l'annullo della bolla non ha lo stesso difetto** (letto, non provato): una bolla emessa ferma il ritiro del suo
+  magazzino, e il suo storno è un'entrata, che non chiede disponibilità.
+* **S-C9, il verso.** `RESTRICT` sulle due che hanno `CASCADE`, non il contrario: con S-C2 la provenienza è ferma, e una FK
+  che promette di riscriverla contraddice il lucchetto. `magazzino_id`, fermo allo stesso modo, è già `RESTRICT`.
+
+### 16.3 La decisione
+
+**Q26 — Lo scaffale di una riga si giudica quando si scrive, o alla registrazione?** Oggi solo alla registrazione, ed è una
+scelta scritta (S-C3). (a) Alla scrittura si rifiuta solo lo scaffale di **un'altra azienda**, come già per lotto e seriale;
+quello di un altro magazzino aspetta la registrazione. (b) Alla scrittura lo scaffale deve essere **del magazzino della
+testata**: partenza e arrivo, ognuno col suo, nel trasferimento. Copre anche l'altra azienda.
+**Decisa da Tid il 2026-12-12: (b)**, come raccomandato. Il magazzino della testata e quello dello scaffale non cambiano mai (il primo con S-C2): una riga
+sbagliata alla nascita non può diventare giusta, e aspettare sposta solo l'errore. Ciò che può ancora cambiare, cioè se il
+magazzino usa gli scaffali e se l'articolo vuole lotto o seriale, resta alla registrazione. **Cambia in parte** la scelta di
+S-C3. Il codice c'è già (`E_MAG_UBICAZIONE_DI_ALTRO_MAGAZZINO`); uno scaffale fuori dal perimetro si nomina col solo id.
+
+### 16.4 Il contenuto del giro
+
+1. **Identità ferme** (S-C2), con le righe in `automation_lock_columns`. Partenza e arrivo del
+   trasferimento col codice che c'è (`E_MAG_DOCUMENTO_MAGAZZINO_IMMUTABILE`, la frase si allarga al trasferimento); le
+   quattro colonne della provenienza sulle tre famiglie, con un codice nuovo. Le due FK a `RESTRICT` (S-C9).
+2. **Le righe**: il guard dello scaffale sulle tre tabelle (Q26); la porta a documento confermato resta al solo inventario
+   (S-C7), che è l'unico a scrivere righe registrando.
+3. **La primitiva** e `fn_posta_trasferimento` (S-B13). Firma nuova: `DROP` + `CREATE`, con la revoca nello stesso changeSet.
+4. **La check dei documenti interni** (S-C11, S-B13): la merce di rettifica e trasferimento nell'ordine delle righe, coi
+   blocchi dove la primitiva li guarda, e il seriale in entrata già presente altrove.
+5. **Il trasferimento verso l'applicazione** (Q8): `script.fn_available_actions_trasferimento` e le due liste.
+6. **Il reso** (Q25): `script.fn_check_reso_annullabile`, letta da `vendite.fn_annulla_reso` e dalla capability. I due
+   `EXISTS` del verbo e quello della capability si ritirano nello stesso giro.
+7. **Le liste, nello stesso CSV**: `obsoleto_dal` su 80 e 81 e l'etichetta di 901 (§15.7); la descrizione delle colonne 800 e
+   813, «A sistema» alla chiusura del giorno (§14.5). ⚠️ La colonna ordinabile vuole la chiave nel backend nello stesso
+   rilascio: si coordina il merge.
+8. **pgTAP** coi casi costruiti: i cinque del §16.1; rettifica +5/−5 nei due ordini; P1, il trasferimento fra due aziende;
+   l'annullo di un reso con la merce ripartita, anche a magazzino ritirato, e quello di un reso senza carichi. Pagine, note
+   di dominio, richiesta al BE/FE.
+
+**Garanzie ritirate:** nessuna. Il giro aggiunge vincoli; S-B13 toglie un rifiuto, e nessun lettore contava su quello.
+
+**Ricadute BE/FE** (scritte al §16.6): la famiglia del trasferimento (voce in `famiglie.py`, drawer, liste, i18n);
+`reason_key` nuove per la merce che manca a un documento interno e per i due motivi dell'annullo del reso (ri-spedito,
+merce ripartita); i codici rigenerati; i passi di `collaudo-in-app-magazzino` che si aspettano il rifiuto al clic.
+
+**Range:** `20261211-11 … -26`, dato da Tid col via il 2026-12-12. Stima: sedici changeSet.
+
+### 16.5 Che cosa è scritto, come è provato, che cosa resta — 2026-12-12
+
+**Scritto**: dieci changeSet, `20261211-11 … -20` (`-21 … -26` restano liberi), non applicati.
+
+| ChangeSet | Che cosa |
+| --- | --- |
+| `-11` | Le FK della provenienza di rettifiche e trasferimenti a `ON UPDATE RESTRICT` (S-C9) |
+| `-12` | Il guard delle righe: l'impostazione di registrazione diventa facoltativa, e rettifiche e trasferimenti si rimontano senza (S-C7) |
+| `-13` | `magazzino.trgfn_documento_interno_righe_guard_ubicazione`, `SECURITY DEFINER`, sulle tre tabelle di righe (Q26 (b)) |
+| `-14` | `magazzino.fn_scrivi_movimento`: il parametro `p_magazzino_arrivo_id` (ultimo, `DROP` + `CREATE` con la revoca); lo spostamento nello stesso magazzino non guarda i blocchi (S-B13) |
+| `-15` | `magazzino.fn_posta_trasferimento` passa l'arrivo alla primitiva |
+| `-16` | `script.fn_check_documento_interno_registrabile`: la merce di rettifica e trasferimento, movimento per movimento (S-C11) |
+| `-17` | `script.fn_available_actions_trasferimento` (Q8 (a)) |
+| `-18` | `script.fn_check_reso_annullabile` (Q25 (c)) |
+| `-19` | `vendite.fn_annulla_reso` solleva il primo motivo della check: i suoi due `EXISTS` si ritirano |
+| `-20` | `script.fn_available_actions_reso` spegne «Annulla» dalla check: il suo `EXISTS` si ritira |
+
+**CSV**: due codici nuovi (`E_MAG_DOCUMENTO_PROVENIENZA_IMMUTABILE`, `E_RESO_ANNULLO_MERCE_USCITA`, messaggi 1661 e 1662),
+la frase di `E_MAG_DOCUMENTO_MAGAZZINO_IMMUTABILE` allargata al trasferimento (messaggio 1114); quattordici lucchetti di
+colonna (partenza e arrivo del trasferimento; le quattro colonne della provenienza sulle tre famiglie); nelle liste, la
+118 `magazzino.trasferimenti` e la 119 `magazzino.trasferimento_righe` con colonne 1211 … 1228 e preset 118 e 119, la
+colonna `obsoleto_dal` sulle 80 e 81 (1229, 1230, ordinabili, sul modello della 1169), l'etichetta estesa della 901,
+etichetta e descrizione delle 800 e 813 («A sistema a quella data», alla chiusura del giorno dell'inventario).
+
+**pgTAP**: tre file nuovi (⚠️ i conti di questo paragrafo sono quelli della scrittura: dopo la verifica il primo file ha
+25 test come app e cinque sono nel file owner, §16.7). `magazzino/test-documenti-interni-merce-e-identita-v1` (30 test): la merce detta prima del
+clic, l'ordine delle righe nei due versi, il seriale, i blocchi fra scaffali e fra magazzini, lo scaffale del magazzino
+del documento, le identità ferme, le FK, la porta delle righe. `vendite/test-check-reso-annullabile-v1` (16 test): la
+merce ripartita vista dalla check, dal pulsante e dal verbo; la merce che torna; il magazzino ritirato, col reso coi
+carichi e con quello senza. Adeguato `script/test-rubinetto-primo-motivo-v1`: da 71 a 72 funzioni sull'helper.
+
+**Provato** con `prova_changeset.py`, sullo scratch, in `ROLLBACK`, coi mirror e il giro dei lucchetti simulati:
+
+* i due file nuovi verdi (30/30, 16/16); senza il lotto si fermano, perché gli oggetti non ci sono;
+* verdi e invariati, prima e dopo: `test-fn-posta-trasferimento`, `test-documenti-interni-guard`,
+  `test-verbi-documenti-interni`, `test-capability-documenti-interni`, `test-fn-scrivi-movimento-controlli`,
+  `test-reso-carico`, `test-reso-carico-kit-seriali`, `test-identita-magazzino-lotto-seriale`, `test-resi-motore`,
+  `test-annulla-reso-gate-accredito`, `test-immutabilita-parla-per-prima` (e giro 4a), `test-definer-senza-public`,
+  `test-rubinetto-primo-motivo` (dopo l'adeguamento); i quattordici pgTAP di `ui` sulle liste, con le righe dei CSV
+  simulate. I rossi che restano (`test-porta-ledger` 4, `test-ui-catalogo-liste` 8 e altri tre in `ui`) sono gli
+  stessi senza il lotto: casi che chiedono il runner app, e due liste `tst.*` lasciate sullo scratch;
+* le ACL: la primitiva nuova resta del solo proprietario, i verbi tengono il `GRANT` all'app, le INVOKER nuove sono di
+  `PUBLIC` come le gemelle;
+* `plpgsql_check` sulle nove funzioni toccate: nessun errore. Gli avvisi «STABLE che chiama una VOLATILE» sono i due
+  guard di chiamata, come nelle gemelle già vive.
+
+**La concorrenza, due sessioni.** Su una copia dello scratch in un cluster PostgreSQL 19 usa-e-getta, col lotto
+applicato, poi cancellato. La prima sessione tiene la transazione aperta 1,5 secondi, la seconda parte dopo 0,4.
+
+| Prima sessione | Seconda sessione | Esito della seconda |
+| --- | --- | --- |
+| rettifica di −10, tutta la merce di U1 | trasferimento di 4 da U1 a un altro magazzino | aspetta, poi `E_MAG_GIACENZA_INSUFFICIENTE` (disponibili 0); U1 finisce a 0 |
+| blocco su tutti i 10 | spostamento di 4 da U1 a U2, stesso magazzino | non aspetta, passa; il blocco resta aperto |
+| blocco su tutti i 10 | trasferimento di 4 verso un altro magazzino | non aspetta, passa |
+| rettifica di −7 sugli 8 | annullo del reso che ne ha portati 2 | aspetta, poi `E_MAG_GIACENZA_INSUFFICIENTE` (disponibili 1); il reso resta confermato |
+| annullo del reso (−2 sugli 8) | rettifica di −7 | aspetta, poi `E_MAG_GIACENZA_INSUFFICIENTE` (disponibili 6) |
+
+Nelle gare la check legge prima che l'altra transazione chiuda, e la rete è la primitiva, dentro i lucchetti: per
+questo il codice è il suo, non quello della check. La terza riga non è un difetto: un blocco **non guarda la
+disponibilità** e non prende i lucchetti, quindi l'esito è quello dell'ordine «trasferimento, poi blocco», che è
+ammesso (un blocco può superare la giacenza: pagina di `fn_apri_blocco`).
+
+**Pagine**: le tre note di dominio (`_documenti-interni`, `_verbi-di-scrittura`, `_dominio-magazzino`, che erano
+indietro per costruzione), tredici pagine `manual/` aggiornate e tre nuove (il guard dello scaffale, l'involucro del
+trasferimento, la check del reso); il passo R4.10 del collaudo. Le guide `uso-di-obsoleto` e
+`storicizzazione-tabelle` restano **coerenti**.
+
+**Scostamenti dal §16.4, e perché:**
+
+* **P1** (il trasferimento fra due aziende) risponde «magazzino non trovato» e non
+  `E_MAG_TRASFERIMENTO_EMITTENTI_DIVERSI`: il verbo mette tutti e due i magazzini nel perimetro di chi scrive, prima del
+  guard. È voluto (un arrivo fuori perimetro vale come una partenza fuori perimetro); il guard resta per chi scrive da
+  proprietario. Il test 30 fissa la risposta del verbo.
+* **Lo scaffale nella frase**: col codice se è della stessa azienda del magazzino, col solo id se è di un'altra. Il
+  guard legge da proprietario, quindi «fuori perimetro» del §16.3 vuol dire «di un'altra azienda».
+
+**Che cosa resta:**
+
+* ⚠️ **Un seriale in un magazzino che l'operatore non vede.** La check dei documenti interni è INVOKER sotto la
+  sicurezza di riga, come la disponibilità: un seriale dentro un magazzino di un'altra azienda non si vede, e
+  «Registra» resta acceso. La registrazione lo vede e rifiuta col codice della primitiva.
+* **La suite pgTAP intera** e l'apply: a Tid. `/verifica-db` in una sessione nuova.
+
+### 16.6 Richiesta al team BE/FE — giro 5
+
+Il lato DB del giro è scritto e non applicato. Chi cambia per primo: il **DB**, poi il BE/FE; tranne la riga 2, che va
+nello **stesso rilascio**.
+
+| # | Dove | Che cosa |
+| --- | --- | --- |
+| 1 | `backend/apps/magazzino/db/famiglie.py` e ciò che legge la famiglia; FE: il drawer, le liste, i locales | **La famiglia del trasferimento**, come inventario e rettifica. Capability `script.fn_available_actions_trasferimento(id)`; verbi `magazzino.fn_aggiungi_trasferimento`, `fn_aggiungi_riga_trasferimento`, i comuni (`fn_modifica_documento_interno`, `fn_cambia_stato_documento_interno`, `fn_elimina_documento_interno`, `fn_modifica_riga_documento_interno`, `fn_togli_riga_documento_interno`) e `fn_posta_trasferimento`. Le liste 118 `magazzino.trasferimenti` (campi `data`, `stato`, `magazzino_from_codice`, `magazzino_to_codice`, `righe_count`, `data_insert`, `user_insert`, `id`) e 119 `magazzino.trasferimento_righe` (`articolo_codice`, `articolo_descrizione`, `qta`, `ubicazione_da_codice`, `ubicazione_a_codice`, `lotto_codice`, `asset_seriale`, `id`): la proiezione le porta, la whitelist d'ordinamento le ordina tutte, e le due liste entrano nel registro di `test_liste_configurabili_seed` quando il FE le monta. Chiavi i18n nuove: `magazzino.trasferimenti.col_{data, stato, magazzino_from_codice, magazzino_to_codice, righe_count, data_insert, user_insert, id}` e `magazzino.righe.col_{qta, ubicazione_da_codice, ubicazione_a_codice}` |
+| 2 | `backend/apps/magazzino/db/anagrafiche_magazzino_repository.py` | `obsoleto_dal` in `MAGAZZINI_SORT_COLUMNS` e `UBICAZIONI_SORT_COLUMNS`: le colonne 1229 e 1230 nascono ordinabili, e senza la chiave `test_liste_configurabili_seed` è rosso. Le chiavi i18n ci sono già |
+| 3 | I locales del FE | Le `reason_key` nuove: `magazzino.documenti_interni.registra_reason.{merce_non_disponibile, seriale_fuori_posto}` e `vendite.reso.annulla_reason.{rispedito, merce_uscita}` (`con_accrediti` c'è). «Registra» di rettifica e trasferimento si spegne ora quando la merce manca, coi `valori` della primitiva in `can_registra_reason_valori`; «Annulla» del reso porta l'array intero in `reasons`, coi `valori` in quello della merce |
+| 4 | I codici generati | Rigenerare: `E_MAG_DOCUMENTO_PROVENIENZA_IMMUTABILE`, `E_RESO_ANNULLO_MERCE_USCITA` |
+| 5 | Il form delle righe | `E_MAG_UBICAZIONE_DI_ALTRO_MAGAZZINO` arriva ora alla scrittura della riga, dai verbi di riga, con `campo` nel contesto (`ubicazione_id`, `ubicazione_id_da`, `ubicazione_id_a`): il form accende quel campo |
+| 6 | Il collaudo | R4.10 di `collaudo-in-app-magazzino`: «Annulla» spento col motivo, non più rifiutato al clic |
+| 7 | `docs/it/backend/vendite/manual/api_resi.md` | L'annullo del reso (§Annullo e §Codici errore) cita solo il reso già ri-spedito: si rifiuta anche con un accredito (`E_RESO_ANNULLO_CON_ACCREDITO`) e con la merce già ripartita (`E_RESO_ANNULLO_MERCE_USCITA`), e il pulsante è spento col motivo, coi `reasons` |
+| 8 | I locales del FE | ⚠️ Le undici chiavi della riga 1 servono anche al DB: senza, `check-i18n-keys` rifiuta il commit di `lista_colonna.csv` (§16.7). Il commit del CSV aspetta le chiavi, o va nello stesso giro |
+
+### 16.7 La verifica del giro 5 — 2026-12-12
+
+`/verifica-db` in una sessione nuova, sui dieci changeSet, i CSV, i pgTAP e le pagine. I corpi di `-12 … -20` sono
+confrontati col catalogo dello scratch: portano solo le modifiche dichiarate. S-B13 regge sul modello: la disponibilità
+conta i blocchi alla grana articolo-magazzino, non per scaffale. Il guard dello scaffale rispetta nome, fase e lunghezza,
+legge da `SECURITY DEFINER`, e il suo `UPDATE OF` non ha altri scrittori. Le colonne lucchettate non le riscrive nessuno
+dopo la nascita (i verbi di registrazione aggiornano solo lo stato; il lato «in uscita» della provenienza blocca o
+cancella). Id dei CSV liberi, nessun numero doppio.
+
+**Corretto prima dell'apply** (Tid ha applicato dopo, i checksum sono quelli dei file):
+
+* `-18`: il vincolo reciproco degli accrediti (C-3, tre posti che si cambiano insieme) stava nel commento della guardia
+  del verbo, ritirata: ora è nel motivo 2 della check, dove vive il predicato;
+* `-15`: il `COMMENT` di `fn_posta_trasferimento` riscritto al presente, con la merce nella check e i blocchi nello
+  stesso magazzino;
+* `codici_errore.csv`: `E_MAG_UBICAZIONE_DI_ALTRO_MAGAZZINO` nomina il guard nuovo; `E_RESO_ANNULLO_CON_ACCREDITO` dice
+  che il predicato sta nella check; `E_RESO_ANNULLO_CON_RICONSEGNE` aveva la descrizione vuota;
+* le pagine di `fn_check_accredito_annullabile`, `fn_check_rinuncia_reversibile`, `fn_annulla_accredito_riga_reso`
+  rimandano alla check; le guide `gestione-ddt` e `modello-documento-di-vendita` dicono quando un reso confermato non
+  si annulla.
+
+**Corretto dopo l'apply, sui rossi del runner** (la prova di `prova_changeset.py` gira da owner e non li vedeva):
+
+* `test-documenti-interni-merce-e-identita-v1`: sei casi scrivevano a mano dove l'app non scrive (`permesso negato`).
+  La riga che cambia scaffale passa ora dal verbo `fn_modifica_riga_documento_interno`; la primitiva chiamata a mano,
+  l'`UPDATE` di partenza, arrivo e provenienza e la riga in CONFIRM da proprietario sono in un file nuovo,
+  `magazzino/test-documenti-interni-identita-owner-v1` (5 test, `pgtap-runner: owner`, forma 3). Il primo file ha 25
+  test, e il caso dei lucchetti dal catalogo copre ora anche partenza, arrivo e la provenienza della rettifica;
+* `test-check-reso-annullabile-v1`: il magazzino si ritira dal verbo `fn_modifica_magazzino`, col livello `TUTTO`
+  sull'area, non con l'`UPDATE` in tabella.
+
+Esito sul runner di dbdev: 25/25, 5/5, 16/16; dopo l'apply Tid riporta i test verdi (2026-12-12). Il controllo chiesto
+dalla verifica era sugli undici pgTAP che scrivono a mano righe di documenti interni (`presidi-magazzino-grana`,
+`sorgente-registro`, `fn-scrivi-movimento-seriali`, `-disponibilita`, `-valore`, `sorgenti-orfane`,
+`registro-lucchetti-e-valore`, `valore-giacenza-divergenza-owner`, `movimenti-attesi-forma`, `movimenti-vincoli`,
+`rls-magazzino-perimetro`).
+
+**Resta:**
+
+* il pre-commit `check-i18n-keys` rifiuta `lista_colonna.csv`: undici intestazioni delle liste 118 e 119 senza chiave nei
+  locales (§16.6, righe 1 e 8);
+* due corpi già applicati, `script.fn_check_rinuncia_reversibile` e `vendite.fn_annulla_accredito_riga_reso`, nei
+  commenti chiamano ancora «guardia di `fn_annulla_reso`» il terzo posto del vincolo: è vero per il codice che il verbo
+  solleva, e si corregge la prossima volta che quelle funzioni si toccano.

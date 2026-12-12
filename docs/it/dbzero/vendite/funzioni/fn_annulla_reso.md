@@ -98,70 +98,14 @@ BEGIN
             NULL::uuid, p_reso_id::text, v_stato);
     END IF;
 
-    -- Reso gia' ri-spedito -> storno complesso fuori scope.
-    IF EXISTS (
-        SELECT 1
-          FROM vendite.resi_righe_riconsegne rrr
-          JOIN vendite.resi_righe rr ON rr.id = rrr.resi_riga_id
-         WHERE rr.reso_id = p_reso_id) THEN
-        PERFORM script.fn_log_and_raise_error(
-            'vendite','fn_annulla_reso','E_RESO_ANNULLO_CON_RICONSEGNE',
-            jsonb_build_object('reso_id', p_reso_id),
-            NULL::uuid, p_reso_id::text);
-    END IF;
-
-    -- ⛔ Reso gia' ACCREDITATO -> l'annullo si RIFIUTA.
-    --    Gemella di E_RESO_ANNULLO_CON_RICONSEGNE: stessa classe di
-    --    problema, un effetto gia' in viaggio. Qui l'effetto e' una
-    --    rettifica a quantita' NEGATIVA in vendite.commesse_attivita,
-    --    che il giro di fatturazione raccoglie da se': annullare il
-    --    reso senza disfarla emetterebbe una nota di credito per un
-    --    reso che non esiste piu'. E il lister non ripara a valle -
-    --    vendite.fn_list_emittibili_lane e
-    --    vendite.fn_emit_attivita_fatturabili_da_commessa non nominano
-    --    mai il reso: per loro quella rettifica e' materia normale.
-    --
-    -- ⚠️ IL PREDICATO E' L'ESISTENZA DEL PONTE, NON LO STATO DELLE
-    --    RETTIFICHE. Se l'accredito e' ormai troppo tardi per essere
-    --    disfatto lo dice la sua madre con il proprio messaggio
-    --    (E_ACCREDITO_ANNULLO_NON_AMMESSO): ricalcolare qui «tutte
-    --    NON_EMESSA» sarebbe una seconda copia della stessa regola,
-    --    destinata a divergere al primo ritocco.
-    --
-    -- ⛔ SI RIFIUTA, NON SI CASCATA. vendite.fn_annulla_accredito_riga_reso
-    --    pretende un motivo obbligatorio (E_ACCREDITO_MOTIVO_OBBLIGATORIO)
-    --    e la traccia del perche' vive solo in commesse_attivita_log:
-    --    una cascata automatica dovrebbe inventarselo. E se anche una
-    --    sola rettifica ha lasciato NON_EMESSA, quella madre rifiuta:
-    --    li' l'annullo del reso non deve avvenire affatto, non avvenire
-    --    a meta'.
-    --
-    -- ⭐⚠️ VINCOLO RECIPROCO, ora su TRE posti (C-3): questa guardia,
-    --    script.fn_check_rinuncia_reversibile e la madre dell'annullo
-    --    accredito. Si auto-ripara perche' l'annullo dell'accredito
-    --    CANCELLA le righe di ponte - ed e' anche il motivo per cui
-    --    E_ACCREDITO_NON_TROVATO copre insieme «mai accreditato» e
-    --    «gia' annullato». Se un giorno diventasse un soft-delete,
-    --    questo ramo continuerebbe a vedere la riga e vieterebbe PER
-    --    SEMPRE l'annullo di un reso ormai annullabile, IN SILENZIO:
-    --    i tre posti si cambiano INSIEME.
-    --
-    -- ⚠️ Sta DOPO le ri-consegne di proposito: un reso che ha entrambe
-    --    rispondeva gia' con E_RESO_ANNULLO_CON_RICONSEGNE, e cambiargli
-    --    messaggio adesso non direbbe nulla di piu' a chi lo legge.
-    --    Nessuna delle due tabelle lette ha la RLS (ce l'ha solo
-    --    vendite.resi, gia' attraversata sopra): qui uno zero e' un
-    --    dato, non un fail-closed.
-    IF EXISTS (
-        SELECT 1
-          FROM vendite.resi_righe rr
-          JOIN vendite.resi_righe_accrediti a ON a.resi_riga_id = rr.id
-         WHERE rr.reso_id = p_reso_id) THEN
-        PERFORM script.fn_log_and_raise_error(
-            'vendite','fn_annulla_reso','E_RESO_ANNULLO_CON_ACCREDITO',
-            jsonb_build_object('reso_id', p_reso_id),
-            NULL::uuid, p_reso_id::text);
-    END IF;
+    -- Si puo' annullare? La check condivisa col pulsante, prima di ogni
+    -- scrittura: ri-spedito, accreditato, merce gia' ripartita. Si solleva il
+    -- primo motivo. Da proprietario (DEFINER) la check vede tutto il registro.
+    PERFORM script.fn_raise_primo_motivo_se_presente(
+        'vendite', 'vendite.fn_annulla_reso',
+        script.fn_check_reso_annullabile(p_reso_id),
+        NULL, NULL::uuid,
+        jsonb_build_object('reso_id', p_reso_id));
 
     -- Transizione -> ANNULLATO, dalla scrittura comune: la porta si apre per
     -- QUESTO reso.
@@ -218,8 +162,8 @@ BEGIN
     END IF;
 
     -- Lo storno dei carichi: la merce riesce con una riga opposta, al costo e
-    -- al valore del carico. Se nel frattempo e' gia' uscita di nuovo, la
-    -- primitiva rifiuta: il registro non va sotto zero per un annullo.
+    -- al valore del carico. Se nel frattempo e' gia' uscita di nuovo, l'ha
+    -- fermato la check qui sopra; la primitiva resta l'ultima difesa.
     -- Per DOCUMENTO, tutte le righe, e SEMPRE: decide il registro. Un reso mai
     -- confermato non ha carichi e non si scrive niente. «Muove merce» non si
     -- chiede: sarebbe una seconda risposta alla stessa domanda.
@@ -241,7 +185,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_annulla_reso(p_reso_id bigint)
-IS 'VERBO dell''annullo di un reso, verso lo stato di annullo del vocabolario; gemello di vendite.fn_conferma_reso. Da uno stato senza il passaggio nella matrice: E_RESO_STATO_NON_ANNULLABILE. SECURITY DEFINER con search_path bloccato; la testata si prende FOR UPDATE nel perimetro di chi agisce (E_RESO_NOT_FOUND). Il permesso e'' quello della riga del passaggio (script.fn_guard_passaggio). Due rifiuti prima di ogni scrittura: E_RESO_ANNULLO_CON_RICONSEGNE (la merce e'' gia'' ripartita) ed E_RESO_ANNULLO_CON_ACCREDITO (esiste una riga in vendite.resi_righe_accrediti: le rettifiche resterebbero vive e la fatturazione emetterebbe una nota di credito per un reso annullato; l''accredito si annulla prima, con il suo motivo). Il secondo rifiuto, script.fn_check_rinuncia_reversibile e vendite.fn_annulla_accredito_riga_reso leggono lo stesso ponte, e cambiano insieme. Se il reso era confermato: riproietta lo stato degli ordini e riporta la bolla da RESO a CONSEGNATO quando i resi confermati non coprono piu'' tutta la merce. Sempre: storna tutti i carichi che il reso ha a registro (magazzino.fn_storna_movimenti_sorgente), senza ricalcolare se il reso muove merce; se la merce e'' gia'' uscita di nuovo, la primitiva rifiuta. Un tipo di sorgente RESO_VENDITA assente e'' E_CONFIG_MANCANTE, non uno storno saltato. RETURNS void.';
+IS 'VERBO dell''annullo di un reso, verso lo stato di annullo del vocabolario; gemello di vendite.fn_conferma_reso. Da uno stato senza il passaggio nella matrice: E_RESO_STATO_NON_ANNULLABILE. SECURITY DEFINER con search_path bloccato; la testata si prende FOR UPDATE nel perimetro di chi agisce (E_RESO_NOT_FOUND). Il permesso e'' quello della riga del passaggio (script.fn_guard_passaggio). Prima di ogni scrittura solleva il primo motivo di script.fn_check_reso_annullabile, la stessa check del pulsante: E_RESO_ANNULLO_CON_RICONSEGNE (il reso e'' gia'' stato ri-spedito), E_RESO_ANNULLO_CON_ACCREDITO (esiste una riga in vendite.resi_righe_accrediti: le rettifiche resterebbero vive e la fatturazione emetterebbe una nota di credito per un reso annullato; l''accredito si annulla prima, con il suo motivo), E_RESO_ANNULLO_MERCE_USCITA (la merce caricata dal reso e'' gia'' ripartita). Il rifiuto per l''accredito, script.fn_check_rinuncia_reversibile e vendite.fn_annulla_accredito_riga_reso leggono lo stesso ponte, e cambiano insieme. Se il reso era confermato: riproietta lo stato degli ordini e riporta la bolla da RESO a CONSEGNATO quando i resi confermati non coprono piu'' tutta la merce. Sempre: storna tutti i carichi che il reso ha a registro (magazzino.fn_storna_movimenti_sorgente), senza ricalcolare se il reso muove merce; la primitiva resta l''ultima difesa. Un tipo di sorgente RESO_VENDITA assente e'' E_CONFIG_MANCANTE, non uno storno saltato. RETURNS void.';
 ```
 
 </div>

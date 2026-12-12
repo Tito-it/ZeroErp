@@ -50,6 +50,7 @@
 | Nome | Timing | Evento | Azione |
 |------|--------|--------|--------|
 | trg_magazzino_trasferimenti_a10_sorgente_in_uscita_dlt | AFTER | DELETE | `EXECUTE FUNCTION script.trgfn_sorgente_in_uscita()` |
+| trg_trasferimenti_a03_lock_columns_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_lock_columns('magazzino_id_from', 'E_MAG_DOCUMENTO_MAGAZZINO_IMMUTABILE', 'magazzino_id_to', 'E_MAG_DOCUMENTO_MAGAZZINO_IMMUTABILE', 'sorgente_id', 'E_MAG_DOCUMENTO_PROVENIENZA_IMMUTABILE', 'sorgente_riga', 'E_MAG_DOCUMENTO_PROVENIENZA_IMMUTABILE', 'sorgente_tipo_id', 'E_MAG_DOCUMENTO_PROVENIENZA_IMMUTABILE', 'sorgente_uid', 'E_MAG_DOCUMENTO_PROVENIENZA_IMMUTABILE')` |
 | trg_trasferimenti_a05_guard_stato_strada_upd_dlt | BEFORE | DELETE | `EXECUTE FUNCTION magazzino.trgfn_documento_interno_guard_stato_strada('stato_trasferimento', 'zeroerp.magazzino_posting_trasferimento')` |
 | trg_trasferimenti_a05_guard_stato_strada_upd_dlt | BEFORE | UPDATE | `EXECUTE FUNCTION magazzino.trgfn_documento_interno_guard_stato_strada('stato_trasferimento', 'zeroerp.magazzino_posting_trasferimento')` |
 | trg_trasferimenti_a09_padri_esistenti_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |

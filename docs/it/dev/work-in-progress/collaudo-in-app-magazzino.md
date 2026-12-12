@@ -1,6 +1,6 @@
 # Collaudo in-app · Magazzino: la merce entra, esce e rientra
 
-> **Ultimo aggiornamento**: 11 dicembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 
 > **Cos'è.** Il copione della validazione a video del magazzino: si tiene aperto accanto
 > all'applicazione e si spunta, dall'alto in basso. Non è il piano: il *perché* sta
@@ -421,11 +421,11 @@ Si torna all'operatore dell'azienda del copione.
    ri-spedirlo.
 2. Rettifica di −1 da `S2` → Registra. Poi ritira `RIT-COLL` da oggi: **passa**, perché un reso
    confermato non è un documento aperto.
-3. «Annulla» sul reso. Oggi il pulsante è **acceso** e il rifiuto arriva al clic: *«Il magazzino
-   RIT-COLL è ritirato dal …: non entra né esce merce.»* Il reso resta **Confermato**.
-
-⚠️ Il punto 3 cambia col giro 5 (Q25 (c), decisa e non sviluppata): il pulsante sarà spento, col
-motivo della merce che non è più in magazzino.
+3. «Annulla» sul reso: il pulsante è **spento**, e il tooltip dice che la merce del reso è già
+   ripartita, coi numeri (0 pezzi presenti, 1 da togliere). Il reso resta **Confermato**.
+   Acceso = la capability non legge `script.fn_check_reso_annullabile` (giro 5 non applicato?), o il
+   FE non ha la chiave `vendite.reso.annulla_reason.merce_uscita`: il clic rifiuta con
+   `E_RESO_ANNULLO_MERCE_USCITA`.
 
 Alla fine lascia `RIT-COLL` ritirato: usato, non si può più spegnere.
 
@@ -474,3 +474,4 @@ Le righe fino al 2026-11-25 usano la numerazione del loro file d'origine (vedi l
 | **2026-11-29** | 🔀 **Unificati i due copioni** (su richiesta di Tid): `collaudo-in-app-magazzino-inventario-e-rettifica` e `collaudo-in-app-magazzino-bolla-e-reso` diventano questo file. Il primo caricava la merce che il secondo muove, e le due preparazioni costruivano gli stessi dati. **§0** unico, coi dati di `dbdev` riletti (azienda 44 come al 25-11); la Parte I perde il magazzino `TEST` di un'altra azienda (il magazzino a scaffali è quello nuovo dell'azienda 44) e prende il lotto dell'azienda da «Gestisci lotti» e l'avviso sul super admin, che non aveva. **§6** nuovo: l'inventario che carica la giacenza della Parte II. Numerazione: inventario §1…§5 → §1…§5, §6.1 → §14.7, §6.2 assorbito nel §14.4, §7 → §15; bolla §1…§8 → §7…§14, §9 → §15 |
 | **2026-12-11** | ➕ **Parte III** (su richiesta di Tid): il ritiro di magazzini e ubicazioni e le causali nel pannello, dal giro 4 di `brief-db-revisione-magazzino`. Sezioni **R1 … R5**, con una sigla propria per non rinumerare §15 e §16, citati da altri documenti. Passi e messaggi vengono dal codice e dai messaggi di seed: **niente visto a video**. Due voci nuove al §15: il pannello delle causali, e le Parti I e II da riallineare ai giri 1-3 |
 | **2026-12-11** | 🔄 **Parti I e II riallineate** ai giri 1-4 della revisione (su richiesta di Tid). **§0** lo schema delle date; **§1-§4, §6** un giorno per ogni documento; passi nuovi **1.10** (il giorno non è finito), **4.5** e **7.10** (il giorno è chiuso), **9.10** (la merce scaffale per scaffale), **12.6-12.8** (il beneficiario passa e consuma, la sola nota ferma tutti); **§12.4** con un altro cliente. **R5.2-R5.3** dopo la correzione del pannello. Numeri dei passi esistenti invariati. **Niente visto a video** |
+| **2026-12-12** | 🔄 **R4.10** dal giro 5 di `brief-db-revisione-magazzino`: «Annulla» sul reso con la merce ripartita è spento col motivo, non più rifiutato al clic. **Niente visto a video** |

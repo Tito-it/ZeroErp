@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `magazzino.inventari`
 
-> **Ultimo aggiornamento**: 10 dicembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -141,17 +141,13 @@ L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un 
 
 ---
 
-### ⚠️ Che cosa oggi non copre
+### La provenienza si sceglie alla nascita
 
-* **La provenienza si fissa solo nel verbo.** Il verbo di modifica della testata non accetta le
-  colonne della sorgente, ma la tabella non ha un blocco di colonna su di esse, come invece ha sul
-  magazzino: una scrittura che non passa dal verbo le cambierebbe. È prevista la correzione: il
-  blocco di colonna anche sulla provenienza.
-* **Il tipo della sorgente non segue i rinumeri.** La chiave esterna verso
-  [config.sorgenti](/dbzero/config/tabelle/sorgenti) rifiuta il cambio dell'id del tipo
-  (`ON UPDATE RESTRICT`), mentre quelle di rettifiche e trasferimenti lo seguono (`CASCADE`):
-  un'asimmetria senza ragione di dominio. È prevista la correzione: una forma sola per le tre
-  famiglie.
+Le colonne della provenienza (`sorgente_tipo_id`, `sorgente_id`, `sorgente_uid`,
+`sorgente_riga`) non si cambiano dopo la creazione (`E_MAG_DOCUMENTO_PROVENIENZA_IMMUTABILE`, un
+blocco di colonna generato dall'automazione), e la chiave esterna del tipo verso
+[config.sorgenti](/dbzero/config/tabelle/sorgenti) rifiuta il cambio dell'id del tipo
+(`ON UPDATE RESTRICT`): la stessa forma nelle tre famiglie.
 
 ---
 
@@ -165,6 +161,7 @@ L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un 
 * `E_MAG_INVENTARIO_GIORNO_APERTO`: si registra un inventario di oggi o di un giorno futuro.
 * `E_MAG_REGISTRO_CHIUSO`: un altro inventario registrato ha già contato un suo articolo a quella data
   o dopo.
+* `E_MAG_DOCUMENTO_PROVENIENZA_IMMUTABILE`: si prova a cambiare una colonna della provenienza.
 
 ---
 
@@ -189,6 +186,7 @@ L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un 
 * 2026-11-23 — in sola lettura per l'applicazione: la scrivono i verbi (`brief-db-magazzino-tutte-le-scritture-dal-verbo`, Lotto 2).
 * 2026-12-10 — `brief-db-revisione-magazzino`: il conteggio vale alla chiusura della sua `data`, e dopo
   la registrazione chiude quel giorno per gli articoli contati.
+* 2026-12-12 — `brief-db-revisione-magazzino`: il blocco di colonna sulla provenienza.
 
 ---
 

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `magazzino.inventari_righe`
 
-> **Ultimo aggiornamento**: 10 dicembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -106,12 +106,13 @@ L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un 
 
 ---
 
-### ⚠️ Che cosa oggi non copre
+### Lo scaffale è del magazzino del documento
 
-* **Un'ubicazione di un'altra azienda.** Lotto e pezzo hanno il guard dello stesso emittente,
-  l'ubicazione no: una riga in bozza può nominare l'ubicazione di un'altra azienda, che solo la
-  registrazione rifiuta. È prevista la correzione: il guard dello stesso emittente anche
-  sull'ubicazione.
+L'ubicazione di una riga è del magazzino della testata: lo dice la tabella quando la riga si
+scrive o cambia scaffale, con
+[magazzino.trgfn_documento_interno_righe_guard_ubicazione](/dbzero/magazzino/funzioni/trgfn_documento_interno_righe_guard_ubicazione)
+(`E_MAG_UBICAZIONE_DI_ALTRO_MAGAZZINO`). La frase nomina lo scaffale col suo codice se è della
+stessa azienda, altrimenti col solo id.
 
 ---
 
@@ -121,6 +122,7 @@ L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un 
   traduce il backend dalla violazione dell'unicità.
 * `E_MAG_DOCUMENTO_RIGHE_CONGELATE`: una riga scritta, cambiata o cancellata con la testata fuori
   da `DRAFT`, salvo l'operazione di posting in `CONFIRM`.
+* `E_MAG_UBICAZIONE_DI_ALTRO_MAGAZZINO`: l'ubicazione della riga non è del magazzino della testata.
 
 ---
 
@@ -136,6 +138,7 @@ L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un 
 * 2026-11-23 — in sola lettura per l'applicazione: la scrivono i verbi (`brief-db-magazzino-tutte-le-scritture-dal-verbo`, Lotto 2).
 * 2026-12-10 — `brief-db-revisione-magazzino`: `qta_sistema` è la giacenza alla chiusura del giorno
   dell'inventario, non quella del momento in cui si registra.
+* 2026-12-12 — `brief-db-revisione-magazzino`: l'ubicazione si giudica alla scrittura della riga.
 
 ---
 

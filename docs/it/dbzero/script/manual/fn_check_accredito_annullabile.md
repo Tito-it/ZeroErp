@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_accredito_annullabile`
 ### 🎯 Scopo Principale
-(latest review 25-08-2026)
+(latest review 12-12-2026)
 
 Elenca i **motivi che impediscono di annullare l'accredito di una riga di reso**.
 Funzione **pura** (`fn_check_*`): non solleva errori di dominio e non scrive.
@@ -124,7 +124,9 @@ cose — è il **vincolo C-3**, su tre posti che si cambiano insieme:
 
 1. questa funzione (motivo 1);
 2. `script.fn_check_rinuncia_reversibile`;
-3. la guardia `E_RESO_ANNULLO_CON_ACCREDITO` di `vendite.fn_annulla_reso`.
+3. il motivo `E_RESO_ANNULLO_CON_ACCREDITO` di
+   [script.fn_check_reso_annullabile](/dbzero/script/funzioni/fn_check_reso_annullabile), da cui
+   `vendite.fn_annulla_reso` rifiuta e il pulsante «Annulla» del reso si spegne.
 
 Gli ultimi due tornano permissivi **solo perché la riga sparisce davvero**.
 

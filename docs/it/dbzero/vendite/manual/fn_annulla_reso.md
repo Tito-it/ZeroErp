@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_annulla_reso`
 
-> **Ultimo aggiornamento**: 10 dicembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -25,16 +25,21 @@ il guard (`E_DOC_GIA_NELLO_STATO`).
 
 ### Logica
 
-1. **Due guard anti-storno complesso**, gemelli fra loro e tutti e due prima di qualunque
-   scrittura. In entrambi i casi c'è **un effetto già partito**, che l'annullo del documento non
-   saprebbe riportare indietro:
+1. **I motivi della check**, prima di qualunque scrittura: il verbo solleva il primo di
+   [script.fn_check_reso_annullabile](/dbzero/script/funzioni/fn_check_reso_annullabile), la
+   stessa che spegne il pulsante «Annulla». In tutti e tre i casi c'è **un effetto già
+   partito**, che l'annullo del documento non saprebbe riportare indietro:
    - un reso già **ri-spedito** (righe nel ponte `resi_righe_riconsegne`) **non** è annullabile —
      lo storno di una ri-spedizione emessa è fuori perimetro (`E_RESO_ANNULLO_CON_RICONSEGNE`);
    - *(rev 2026-08-19)* un reso già **accreditato** (almeno una riga in `resi_righe_accrediti`)
      **non** è annullabile (`E_RESO_ANNULLO_CON_ACCREDITO`). L'accredito ha già creato una
      rettifica a quantità negativa che il giro di fatturazione raccoglie da solo: annullare il
      reso senza disfarla farebbe uscire **una nota di credito per un reso che non esiste più**.
-     Il messaggio dice la strada: annullare prima l'accredito sulla riga, poi il reso.
+     Il messaggio dice la strada: annullare prima l'accredito sulla riga, poi il reso;
+   - *(rev 2026-12-12)* la **merce** che il reso ha caricato è già ripartita: lo storno dei suoi
+     carichi, sommati per posizione, toglierebbe più di quanto la posizione ha adesso
+     (`E_RESO_ANNULLO_MERCE_USCITA`, coi numeri della disponibilità). Vale anche a magazzino
+     ritirato, che è vuoto: il motivo resta la merce.
 2. Transizione verso lo stato di **annullo** del vocabolario (la colonna `is_abortito` di
    [config.stati_doc_reso](/dbzero/config/tabelle/stati_doc_reso), `ANNULLATO` nel seed).
 3. **Solo se il reso era emesso** (la colonna `emissione` dello stato di partenza: la conferma è
@@ -43,9 +48,9 @@ il guard (`E_DOC_GIA_NELLO_STATO`).
    CONSEGNATO` se non è più reso totale (transizione seedata nella matrice DDT).
 4. **Sempre**, da qualunque stato — il magazzino: storna i carichi che il reso ha a registro
    ([magazzino.fn_storna_movimenti_sorgente](/dbzero/magazzino/funzioni/fn_storna_movimenti_sorgente)).
-   Che cosa c'è da stornare lo decide il registro: un reso mai confermato non ha movimenti. Se la merce
-   nel frattempo è uscita di nuovo, l'annullo è rifiutato (`E_MAG_GIACENZA_INSUFFICIENTE`); un blocco
-   di altri invece non lo ferma.
+   Che cosa c'è da stornare lo decide il registro: un reso mai confermato non ha movimenti, e un
+   reso senza carichi si annulla anche a magazzino ritirato. Che la merce ci sia ancora lo ha già
+   detto la check (passo 1); un blocco di altri non ferma lo storno.
 
 Un annullo in bozza non ha effetti (nulla era stato applicato). `RESO` e `CONSEGNATO` della bolla
 sono destinazioni del processo, e si nominano col codice.
@@ -75,7 +80,8 @@ cambiano insieme.
 `CONFERMATO` — la riga esce dalla coda e `fn_accredita_riga_reso` risponde
 `E_ACCREDITO_NON_IN_CODA`.
 
-Verifica: `db/pgtap/vendite/test-annulla-reso-gate-accredito-v1.sql` (8 asserzioni).
+Verifica: `db/pgtap/vendite/test-annulla-reso-gate-accredito-v1.sql` (8 asserzioni) e, per la
+merce ripartita e il magazzino ritirato, `db/pgtap/vendite/test-check-reso-annullabile-v1.sql`.
 
 ---
 
