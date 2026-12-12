@@ -102,7 +102,9 @@ BEGIN
             p_asset_id         => v_riga.asset_id,
             p_ubicazione_id    => v_riga.ubicazione_id_da,
             p_data_mov         => script.fn_inizio_giorno_operativo(v_t.data),
-            p_transfer_uid     => v_t.uid);
+            p_transfer_uid     => v_t.uid,
+            -- Nello stesso magazzino i blocchi non fermano lo spostamento.
+            p_magazzino_arrivo_id => v_t.magazzino_id_to);
         riga_id := v_riga.id;
         qta     := -v_riga.qta;
         RETURN NEXT;
@@ -137,7 +139,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION magazzino.fn_posta_trasferimento(p_trasferimento_id bigint)
-IS 'VERBO del trasferimento interno (D-L2-g). Prima riga: script.fn_guard_azione(utente, ''registra_magazzino''). SECURITY DEFINER con search_path bloccato: la testata si prende FOR UPDATE col predicato della policy sul magazzino di partenza (fuori perimetro E_MAG_DOCUMENTO_NON_TROVATO). La check e'' quella della capability (script.fn_check_documento_interno_registrabile, TRASFERIMENTO): stato CONFIRM, righe, stessa posizione, partenza e arrivo postabili. Per riga, nello stesso momento: TRASF_OUT (-qta) da magazzino_id_from/ubicazione_id_da e TRASF_IN (+qta) in magazzino_id_to/ubicazione_id_a, transfer_uid = uid del trasferimento (l''entrata al costo dell''uscita), sorgente TRASFERIMENTO + la riga. Poi POSTED con la GUC transazionale zeroerp.magazzino_posting_trasferimento. UNA transazione. Ritorna (movimento_id, riga_id, qta), due per riga. Brief: brief-db-magazzino-lotto-3-scarico-da-ddt (P-10). La provenienza del movimento e'' il documento (TRASFERIMENTO, la chiave della testata) con la riga, dal BB script.fn_sorgente_provenienza (brief-db-sorgente-documento-e-riga lotto M).';
+IS 'VERBO del trasferimento interno. Prima riga: script.fn_guard_azione(utente, ''registra_magazzino''). SECURITY DEFINER con search_path bloccato: la testata si prende FOR UPDATE col predicato della policy sul magazzino di partenza (fuori perimetro E_MAG_DOCUMENTO_NON_TROVATO). La check e'' quella della capability (script.fn_check_documento_interno_registrabile, TRASFERIMENTO): stato CONFIRM, righe, stessa posizione, partenza e arrivo postabili, registro chiuso, e la merce movimento per movimento, nell''ordine in cui si scrive. Per riga, nello stesso momento: TRASF_OUT (-qta) da magazzino_id_from/ubicazione_id_da e TRASF_IN (+qta) in magazzino_id_to/ubicazione_id_a, transfer_uid = uid del trasferimento (l''entrata al costo dell''uscita), sorgente TRASFERIMENTO + la riga. L''uscita dice alla primitiva il magazzino d''arrivo (p_magazzino_arrivo_id): nello stesso magazzino la merce passa da uno scaffale all''altro e i blocchi, che riservano merce del magazzino, non la fermano; fra due magazzini i blocchi restano. Poi POSTED con la GUC transazionale zeroerp.magazzino_posting_trasferimento. UNA transazione. Ritorna (movimento_id, riga_id, qta), due per riga. La provenienza del movimento e'' il documento (TRASFERIMENTO, la chiave della testata) con la riga, dal building block script.fn_sorgente_provenienza.';
 ```
 
 </div>

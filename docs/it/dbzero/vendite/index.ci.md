@@ -101,7 +101,7 @@ search:
 - [fn_af_merce_per_riga](manual/fn_af_merce_per_riga.md) — È il **contatore delle attività fatturabili per riga di documento** — la stessa domanda di `vw_af_merce_per_riga` (*«di questa riga, quanti pezzi sono entrati nella corsia di fatturazione?»*) — che risponde **solo per le righe che le si chiedono**. La vista ne è la proiezione senza filtro: `fn_af_merce_per_riga(NULL)`. Un corpo solo.
 - [fn_aggiungi_onere_commessa](manual/fn_aggiungi_onere_commessa.md) — Madre DB della **porta oneri**. Crea una riga `commesse_attivita` di **puro valore** (`quantita = 1`, `tipo_movimento = 'ONERE'`), già `APPROVATA`, partendo da un **articolo-onere**.
 - [fn_annotazioni_fattura](manual/fn_annotazioni_fattura.md)
-- [fn_annulla_accredito_riga_reso](manual/fn_annulla_accredito_riga_reso.md) — (rev 2026-08-21 — funzione del 2026-08-18)
+- [fn_annulla_accredito_riga_reso](manual/fn_annulla_accredito_riga_reso.md) — (rev 2026-12-12 — funzione del 2026-08-18)
 - [fn_annulla_commessa](manual/fn_annulla_commessa.md) — (2026-10-12, brief-db-annullo-a-valle-riapre-a-monte, D-1, D-2, D-3, D-7)
 - [fn_annulla_commessa_attivita](manual/fn_annulla_commessa_attivita.md) — Madre DB dell'**annullamento di una riga manuale di commessa**.
 - [fn_annulla_lotto_da_draft](manual/fn_annulla_lotto_da_draft.md) — La funzione **`vendite.fn_annulla_lotto_da_draft()`** effettua il **rollback tecnico** di un lotto in stato **DRAFT**, eliminando i documenti generati dal draft, ripristinando le righe di `attivita_fatturabili` e **chiudendo** il lotto portandolo ad **ANNULLATA**.

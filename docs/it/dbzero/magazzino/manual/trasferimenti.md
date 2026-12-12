@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `magazzino.trasferimenti`
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -124,23 +124,39 @@ L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un 
 
 ---
 
+### Partenza, arrivo e provenienza si scelgono alla nascita
+
+Il verbo di modifica della testata accetta soltanto la `data`, e la tabella rifiuta il cambio di
+`magazzino_id_from` e `magazzino_id_to` (`E_MAG_DOCUMENTO_MAGAZZINO_IMMUTABILE`) e delle colonne
+della provenienza (`E_MAG_DOCUMENTO_PROVENIENZA_IMMUTABILE`), in ogni stato: sono l'identità del
+documento, come il magazzino di inventari e rettifiche. I blocchi di colonna li genera
+l'automazione dalle righe in
+[dbops.automation_lock_columns](/dbzero/dbops/tabelle/automation_lock_columns). La chiave esterna
+del tipo della provenienza verso [config.sorgenti](/dbzero/config/tabelle/sorgenti) rifiuta il
+cambio dell'id del tipo (`ON UPDATE RESTRICT`).
+
+---
+
+### Verso l'applicazione
+
+La capability del trasferimento è
+[script.fn_available_actions_trasferimento](/dbzero/script/funzioni/fn_available_actions_trasferimento),
+un involucro come quelli di inventario e rettifica, e il catalogo delle liste ha
+`magazzino.trasferimenti` e `magazzino.trasferimento_righe`.
+
 ### ⚠️ Che cosa oggi non copre
 
-* **Partenza, arrivo e provenienza si fissano solo nel verbo.** Il verbo di modifica della
-  testata accetta soltanto la `data`, ma la tabella non ha un blocco di colonna su
-  `magazzino_id_from`, `magazzino_id_to` né sulle colonne della sorgente, a differenza del
-  magazzino di inventari e rettifiche: una scrittura che non passa dal verbo li cambierebbe. È
-  prevista la correzione: i blocchi di colonna su partenza, arrivo e provenienza.
-* **Nessuna strada dall'applicazione.** Fra le capability dei documenti interni esistono gli
-  involucri dell'inventario e della rettifica, non quello del trasferimento
-  (`fn_available_actions_trasferimento`), e il backend conosce solo le prime due famiglie: oggi
-  il trasferimento interno non si crea né si registra dall'applicazione.
+* **L'applicazione non conosce ancora la famiglia.** Il database ha i verbi, la capability e le
+  liste; il backend conosce l'inventario e la rettifica, e oggi il trasferimento interno non si
+  crea né si registra dall'applicazione.
 
 ---
 
 ### Codici errore
 
 * `E_MAG_TRASFERIMENTO_EMITTENTI_DIVERSI`: origine e destinazione di emittenti diversi.
+* `E_MAG_DOCUMENTO_MAGAZZINO_IMMUTABILE`: si prova a cambiare la partenza o l'arrivo.
+* `E_MAG_DOCUMENTO_PROVENIENZA_IMMUTABILE`: si prova a cambiare una colonna della provenienza.
 * `E_MAG_TRASFERIMENTO_STESSA_POSIZIONE`: alla registrazione, una riga nello stesso magazzino
   senza le due ubicazioni.
 * `E_MAG_DOCUMENTO_TRANSIZIONE_NON_AMMESSA`: un cambio di stato fuori dalla matrice.
@@ -167,6 +183,9 @@ L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un 
   movimenti citano il documento `TRASFERIMENTO` e la riga, non più il tipo `TRASFERIMENTO_RIGA`,
   ritirato da `config.sorgenti`.
 * 2026-11-23 — in sola lettura per l'applicazione: la scrivono i verbi (`brief-db-magazzino-tutte-le-scritture-dal-verbo`, Lotto 2).
+* 2026-12-12 — `brief-db-revisione-magazzino`: i blocchi di colonna su partenza, arrivo e
+  provenienza; la chiave esterna del tipo a `ON UPDATE RESTRICT` (era `CASCADE`); la capability e
+  le due liste.
 
 ---
 

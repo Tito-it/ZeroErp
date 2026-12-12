@@ -103,7 +103,7 @@ search:
 - [fn_af_merce_per_riga](funzioni/fn_af_merce_per_riga.md) — È il **contatore delle attività fatturabili per riga di documento** — la stessa domanda di `vw_af_merce_per_riga` (*«di questa riga, quanti pezzi sono entrati nella corsia di fatturazione?»*) — che risponde **solo per le righe che le si chiedono**. La vista ne è la proiezione senza filtro: `fn_af_merce_per_riga(NULL)`. Un corpo solo.
 - [fn_aggiungi_onere_commessa](funzioni/fn_aggiungi_onere_commessa.md) — Madre DB della **porta oneri**. Crea una riga `commesse_attivita` di **puro valore** (`quantita = 1`, `tipo_movimento = 'ONERE'`), già `APPROVATA`, partendo da un **articolo-onere**.
 - [fn_annotazioni_fattura](funzioni/fn_annotazioni_fattura.md)
-- [fn_annulla_accredito_riga_reso](funzioni/fn_annulla_accredito_riga_reso.md) — (rev 2026-08-21 — funzione del 2026-08-18)
+- [fn_annulla_accredito_riga_reso](funzioni/fn_annulla_accredito_riga_reso.md) — (rev 2026-12-12 — funzione del 2026-08-18)
 - [fn_annulla_commessa](funzioni/fn_annulla_commessa.md) — (2026-10-12, brief-db-annullo-a-valle-riapre-a-monte, D-1, D-2, D-3, D-7)
 - [fn_annulla_commessa_attivita](funzioni/fn_annulla_commessa_attivita.md) — Madre DB dell'**annullamento di una riga manuale di commessa**.
 - [fn_annulla_contratto](funzioni/fn_annulla_contratto.md)

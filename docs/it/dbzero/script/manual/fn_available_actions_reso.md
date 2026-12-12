@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_available_actions_reso`
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -29,7 +29,7 @@ La funzione non nomina i codici degli stati: ogni significato viene da una colon
 
 | Chiave o motivo | Da dove viene |
 | --- | --- |
-| il motivo degli accrediti | l'azione verso lo stato di **annullo** (`is_abortito` della destinazione) |
+| i motivi dell'annullo | l'azione verso lo stato di **annullo** (`is_abortito` della destinazione) |
 | i motivi della merce | l'azione verso lo stato di **emissione** (`emissione` della destinazione): la conferma |
 | `can_edit_righe` | il lock delle righe, [`script.fn_doc_riga_modificabile`](/dbzero/script/funzioni/fn_doc_riga_modificabile)`('vendite.resi_righe', stato)`: la stessa risposta del trigger |
 | `can_riconsegna` | lo stato corrente è quello di **emissione** |
@@ -48,10 +48,12 @@ ri-spedizione da questa chiave, non dal codice CONFERMATO.
 Test: `db/pgtap/vendite/test-reso-stati-dal-vocabolario-v1.sql`, con le marche `iniziale` ed
 `emissione` spostate.
 
-### ⭐ La transizione ad ANNULLATO si spegne col motivo (20-08-2026)
+### ⭐ La transizione ad ANNULLATO si spegne col motivo (20-08-2026, 12-12-2026)
 
-Se il reso ha un **accredito registrato** (una riga di ponte in
-`vendite.resi_righe_accrediti`), l'azione `annulla` esce con:
+Se un reso si può annullare lo dice
+[script.fn_check_reso_annullabile](/dbzero/script/funzioni/fn_check_reso_annullabile), la stessa
+check da cui il verbo `vendite.fn_annulla_reso` solleva il primo motivo. Con un motivo, l'azione
+`annulla` esce spenta col primo e porta l'array intero in `reasons`; per un accredito:
 
 ```text
 enabled     = false
@@ -59,31 +61,35 @@ reason      = RESO_CON_ACCREDITI
 reason_key  = vendite.reso.annulla_reason.con_accrediti
 ```
 
+Gli altri due motivi sono il reso già ri-spedito (`RESO_RISPEDITO`,
+`vendite.reso.annulla_reason.rispedito`) e la merce già ripartita (`RESO_MERCE_USCITA`,
+`vendite.reso.annulla_reason.merce_uscita`).
+
 **Perché disabilitata e non nascosta, e non lasciata accesa.** È la regola di
 [linee-guida-sql §12](/linee-guida-sql) — *permesso ⇒ nascondi, **stato** ⇒
 disabilita col motivo*: avere un accredito è uno **stato che cambia**, si disfa
 l'accredito e l'annullo torna possibile. Nasconderla non direbbe perché;
 lasciarla accesa manderebbe l'operatore a prendersi un 409 in faccia.
 
-⚠️ **Il predicato è lo STESSO `EXISTS`** del guard in `vendite.fn_annulla_reso`
-(`E_RESO_ANNULLO_CON_ACCREDITO`, 933). Se i due divergono, il bottone è grigio
-su un annullo che sarebbe passato — o, peggio, acceso su uno che verrà
-rifiutato. Il pgTAP `test-annulla-reso-gate-accredito-v1` verifica **entrambi
-nello stesso file** (test 2/4 il guard, 9/10/11 la capability) proprio per
-questo.
+⭐ **Il pulsante e il verbo leggono la stessa check.** Fino al 2026-12-12 la capability aveva
+una copia dell'`EXISTS` del verbo, e il verbo rifiutava anche il reso ri-spedito e lo storno di
+una merce già ripartita, col pulsante acceso. I pgTAP `test-annulla-reso-gate-accredito-v1` e
+`test-check-reso-annullabile-v1` verificano il pulsante e il verbo nello stesso file.
 
 ⭐ **Niente flag di testata `ha_accrediti`**, che era la richiesta iniziale del
 BE: la terna `enabled`/`reason`/`reason_key` esiste **per azione** ed è già letta
 dal frontend, mentre un flag di documento spegnerebbe anche le transizioni che
 non c'entrano.
 
-⚠️ **`vendite.resi_righe_accrediti` non ha RLS** (verificato il 20-08-2026), e la
-funzione è `SECURITY INVOKER`: contava saperlo. Se un domani la RLS ci
-arrivasse, chi non vede il ponte leggerebbe «nessun accredito» e si troverebbe
-il bottone acceso — lì servirebbe una `SECURITY DEFINER`, non un `COALESCE`.
+⚠️ **La check gira con i permessi di chi chiama**, come la capability. Le righe del reso, i
+ponti di ri-spedizioni e accrediti e i movimenti hanno la sicurezza di riga dell'azienda, la
+stessa del reso: chi legge il reso legge anche ciò che la check guarda. Se un domani una di queste
+tabelle avesse un perimetro più stretto del reso, chi non la vede leggerebbe «nessun motivo» e si
+troverebbe il bottone acceso: lì servirebbe una lettura da proprietario, non un `COALESCE`.
 
-**Precedenza fra motivi**: lo **specifico** batte il generico — accrediti, poi
-`requires_righe`, poi la merce (la «Conferma»). Oggi non si incontrano (le
+**Precedenza fra motivi**: lo **specifico** batte il generico — i motivi dell'annullo, poi
+`requires_righe`, poi la merce (la «Conferma»). Fra i motivi dell'annullo l'ordine lo dichiara la
+check: ri-spedito, accreditato, merce. Oggi non si incontrano (le
 transizioni `annulla` non dichiarano `requires_righe`, un reso con accrediti ha
 per forza righe, e la check della merce con zero righe non parla), ma un ordine
 non scritto è un ordine che il prossimo cambia senza accorgersene. Per questo la

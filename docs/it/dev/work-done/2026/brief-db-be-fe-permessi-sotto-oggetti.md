@@ -2,12 +2,13 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-12
 
-**Riparte: Tid, con la prova a video** (passo 6-quater, il copione è nel §5.10, più il punto 7 del §5.11). Il 2026-12-12 la prova ha trovato che lo schermo non vedeva un livello cambiato a sessione aperta: D-SO-17 è decisa e costruita (§5.11). Il passo 6-ter è chiuso il 2026-12-11: il
+**Chiuso il 2026-12-12: non riparte nessuno.** La prova a video di Tid è fatta, coi correttivi di D-SO-17 (§5.11), e la
+verifica del ritorno BE/FE non ha trovato difetti (§5.12). Nessun debito nuovo. Il 2026-12-12 la prova ha trovato che lo schermo non vedeva un livello cambiato a sessione aperta: D-SO-17 è decisa e costruita (§5.11). Il passo 6-ter è chiuso il 2026-12-11: il
 presidio e i tre commenti sono corretti, e la catena è provata sul DB vero coi livelli assegnati. Il passo 6 è chiuso il 2026-12-11: applicato su dbdev e scratch, verificato, pgTAP verdi e committato. Il passo 5 (BE e
 FE) è costruito il 2026-12-11 e provato coi test, non ancora a video (§5.8). Il passo 4 è chiuso lo stesso giorno (§5.7). Analisi fatta il 2026-12-04 (§5), D-SO-10 … D-SO-15 decise lo
 stesso giorno (§5.5). D-SO-4, D-SO-5, D-SO-6, D-SO-8 e D-SO-9 sono decise il 2026-12-04 (§3-bis); D-SO-7 è caduta con D-SO-5 (a). D-SO-1 … D-SO-3 decise il 2026-12-04 (§3); l'analisi critica dello stesso giorno ha
 corretto il §1 e aperto le domande del §3-bis. Nasce dalla riscrittura di
-[permessi-e-autorizzazioni-v3](../work-done/2026/permessi-e-autorizzazioni-v3.md), dormiente dal
+[permessi-e-autorizzazioni-v3](permessi-e-autorizzazioni-v3.md), dormiente dal
 2026-04-22 e archiviato il 2026-12-02: di quel documento resta vivo solo ciò che sta qui.
 
 | # | Chi | Che cosa | Dove | Aspetta |
@@ -21,19 +22,19 @@ corretto il §1 e aperto le domande del §3-bis. Nasce dalla riscrittura di
 | 6 | sessione DB | `indirizzo` e `contatto` entrano a catalogo (CSV), per ultimi, insieme al seed delle relazioni (anche `conto_bancario`, D-SO-6). Con loro: il guard dei figli in `fn_approva_iscrizione` ✅ 2026-12-11, costruito e applicato (`20261211-08`, `-09`) | §5.9 | 5 |
 | 6-bis | Tid | `/verifica-db` in una sessione nuova ✅ 2026-12-11; l'apply su dbdev e scratch ✅ 2026-12-11; il runner dei tre pgTAP toccati, la doc rigenerata e il commit ✅ 2026-12-11 | §5.9 | 6 |
 | 6-ter | team BE/FE | Togliere `indirizzo` e `contatto` da `_IN_ATTESA_DI_CATALOGO`; tre commenti indietro; la prova della catena sul DB vero ✅ 2026-12-11 | §5.10 | 6-bis |
-| 6-quater | Tid | La prova a video, col copione; il commit del 6-ter | §5.10 | 6-ter |
+| 6-quater | Tid | La prova a video, col copione ✅ 2026-12-12, coi correttivi di D-SO-17 e il punto 7 del §5.11; il commit del 6-ter ✅ 2026-12-11 | §5.10, §5.11 | 6-ter |
 | 6-quinquies | team BE/FE | D-SO-17: i permessi riletti a sessione aperta, il «Nuovo» delle nascite spento col motivo ✅ 2026-12-12, committato (`9b82f040e`) | §5.11 | 6-quater |
-| 7 | sessione DB | Verifica del ritorno BE/FE; archiviazione | — | 6-quater |
+| 7 | sessione DB | Verifica del ritorno BE/FE ✅ 2026-12-12; archiviazione ✅ 2026-12-12 | §5.12 | 6-quinquies |
 
 **Decisioni aperte di Tid:** nessuna (D-SO-17 decisa il 2026-12-12, §5.11).
-**Da committare:** niente. Il 6-ter è in `a928bef23` (2026-12-11), il 6-quinquies in `9b82f040e` (2026-12-12); i passi 4, 5 e 6 sono committati il 2026-12-11 (§5.7, §5.8, §5.9).
+**Da committare:** la chiusura (§5.12: questo brief archiviato e i rimandi). Il 6-ter è in `a928bef23` (2026-12-11), il 6-quinquies in `9b82f040e` (2026-12-12); i passi 4, 5 e 6 sono committati il 2026-12-11 (§5.7, §5.8, §5.9).
 
 > **Chi scrive:** sessione backend (`dev/backend-tid`), 2026-12-02. **A chi:** Tid; poi team DB e team BE/FE.
 >
 > **Brief vicini verificati** (2026-12-02, ricerca su `area_model_overrides`, `sotto-oggett`,
 > `model_permission`, `fn_guard_livello`, `user_override_oggetti` in `work-in-progress/`):
 >
-> * [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md): usa `fn_guard_livello` su `cliente` per
+> * [brief-db-accessi-area-clienti](../../work-in-progress/brief-db-accessi-area-clienti.md): usa `fn_guard_livello` su `cliente` per
 >   le vesti del portale e dello shop. Altro tema (chi è l'utente), nessun sotto-oggetto.
 > * Nessun altro.
 >
@@ -51,10 +52,10 @@ corretto il §1 e aperto le domande del §3-bis. Nasce dalla riscrittura di
 > ⚠️ **Le due verifiche sopra precedono D-SO-3** (il perimetro dei tre sotto-oggetti, 2026-12-04).
 > Rilanciate il 2026-12-04 (analisi critica) con le tre tabelle:
 >
-> * **Brief vicini**: [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) ora tocca
+> * **Brief vicini**: [brief-db-accessi-area-clienti](../../work-in-progress/brief-db-accessi-area-clienti.md) ora tocca
 >   `anagrafiche.contatti`: per GR-I-4 un'email fra i contatti di un privato verificato apre da sé un
 >   conto con un'altra azienda, cioè chi scrive un contatto concede di fatto un accesso. Il permesso
->   sul contatto ha quindi un peso di sicurezza. [analisi-email-documenti-stampati](analisi-email-documenti-stampati.md)
+>   sul contatto ha quindi un peso di sicurezza. [analisi-email-documenti-stampati](../../work-in-progress/analisi-email-documenti-stampati.md)
 >   legge i contatti per i destinatari: solo lettura, nessun conflitto.
 > * **Guide e note senza esito**, da dare al passo 2: `gestione-degli-indirizzi`,
 >   `gestione-dei-contatti`, `soggetti-e-ruoli-anagrafici`, `automazione-db`; `_indirizzi-obbligatori`,
@@ -118,7 +119,7 @@ Fatto al 2026-12-04 (struttura, dalla doc auto-generata e dal codice):
 ## 2. Ciò che è già deciso e non si riapre
 
 * **Il tetto d'area** (chiuso il 2026-10-04,
-  [brief-db-permessi-tetto-area](../work-done/2026/brief-db-permessi-tetto-area.md)): un permesso
+  [brief-db-permessi-tetto-area](brief-db-permessi-tetto-area.md)): un permesso
   specifico può solo restringere quello della sua area.
 * **La forma della schermata** (Tid, 2026-09-05): niente albero né componente nuovo. Se la gerarchia
   si vede, si innesta su `MatriceOverride` dentro il pannello per area (`ElencoDettaglio`).
@@ -759,3 +760,31 @@ dicono che il livello lo applicano backend e pulsanti, non quando lo schermo lo 
 3. riportato `indirizzo` in `TUTTO` e tornati alla pagina: il «Nuovo» si riaccende;
 4. con la pagina già su «Nuovo cliente» e il livello tolto da un'altra finestra: il «Salva» prende il 403 una volta,
    e subito dopo è spento col motivo, coi dati ancora nel drawer.
+
+### 5.12 Il passo 7: la verifica del ritorno BE/FE e la chiusura (sessione DB, 2026-12-12)
+
+**La prova a video** (Tid, 2026-12-12): fatta col copione del §5.10 e col punto 7 del §5.11, dopo i correttivi di
+D-SO-17. Esito riferito da Tid: passata.
+
+**Il 6-ter** (`a928bef23`), letto contro le richieste del §5.9: nessun difetto. `_IN_ATTESA_DI_CATALOGO` è vuoto, i tre
+commenti dicono ciò che fanno i verbi e le relazioni. `PermissionResolver.area_configurata` legge le stesse due fonti dei
+passi 3 e 4 di `script.fn_resolve_livello_area` (l'eccezione d'area valida alla data operativa, poi l'ereditato di
+`fn_get_permessi_ereditati_aree`), e decide solo il messaggio del diniego, mai il livello.
+
+**D-SO-17** (`9b82f040e`): solo frontend, nessuna richiesta al DB. Il backend restava la porta; lo schermo ora rilegge il
+profilo al 403 di un livello, all'apertura di una nascita e al ritorno in primo piano. Un punto guardato: la rilettura
+aspetta la sua stessa chiamata se `/core/me/` rispondesse con un 403 di livello. Non può, per costruzione: la rotta è
+`skip_area_check` e `ogni_veste`, senza `model_permission`. Se un giorno `/me/` prendesse un livello, la rilettura si
+fermerebbe su sé stessa.
+
+**Il residuo, e perché non apre un brief:**
+
+* il `DELETE` dell'indirizzo del ruolo che saltava il service (§5.1) è chiuso al passo 5;
+* il limite noto, le scritture dei figli che non passano da un verbo con guard (§5.6), è il residuo «`anagrafiche` sul
+  verbo» del registro dei residui aperti (revisione di `anagrafiche`), e le guide lo dicono già;
+* nessuna decisione aperta.
+
+**La suite intera** alla chiusura: i pgTAP li lancia Tid prima del commit; Django e vitest li fa girare la CI del commit.
+
+**Archiviato** il 2026-12-12 in `work-done/2026/`, coi rimandi corretti (`PROJECT_CONTEXT`, `mappa-concentrica`, il suo
+changelog, `permessi-e-autorizzazioni-v3`).

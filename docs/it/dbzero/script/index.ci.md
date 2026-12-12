@@ -25,6 +25,7 @@ search:
 - [fn_available_actions_preventivo](manual/fn_available_actions_preventivo.md)
 - [fn_available_actions_reso](manual/fn_available_actions_reso.md) — (rev 2026-07-13)
 - [fn_available_actions_rettifica](manual/fn_available_actions_rettifica.md) — (scritta il 22-09-2026)
+- [fn_available_actions_trasferimento](manual/fn_available_actions_trasferimento.md) — La capability di un trasferimento interno di magazzino per il dettaglio API: quali azioni proporre, quali spegnere e perché, che cosa si può ancora modificare.
 - [fn_azzera_tentativi_credenziale](manual/fn_azzera_tentativi_credenziale.md) — (scritta il 25-09-2026)
 - [fn_bersaglio_di_riga](manual/fn_bersaglio_di_riga.md) — Dato un errore che riguarda una riga di una tabella, dice **quale cosa** è quella riga, nella forma che il frontend sa leggere: un **bersaglio**, cioè il tipo (un codice di `config.tipi_entita`) e l'id. Il frontend lo mostra col nome tradotto del tipo e, dove può, con un pulsante che apre la riga. Così la frase dell'errore non deve nominare la tabella, che all'operatore non dice niente.
 - [fn_blocca_credenziale](manual/fn_blocca_credenziale.md) — (scritta il 25-09-2026)
@@ -33,7 +34,7 @@ search:
 - [fn_categoria_accesso](manual/fn_categoria_accesso.md)
 - [fn_categorie_accesso](manual/fn_categorie_accesso.md) — Dice la categoria di **tutte** le credenziali in una lettura: `SISTEMA`, `OPERATORE` o `ALTRO`, cioè in quale delle tre liste dell'area Accessi cade ognuna. È la sede unica della regola: `script.fn_categoria_accesso`, che risponde per una credenziale, la legge di qui.
 - [fn_change_user_emittenti_scope](manual/fn_change_user_emittenti_scope.md) — È il **verbo** con cui il SUPER_ADMIN porta un operatore su un'azienda, o la toglie a un SUPER_ADMIN. Dietro c'è il riquadro «Scope emittenti fiscali» del drawer Operatore.
-- [fn_check_accredito_annullabile](manual/fn_check_accredito_annullabile.md) — (latest review 25-08-2026)
+- [fn_check_accredito_annullabile](manual/fn_check_accredito_annullabile.md) — (latest review 12-12-2026)
 - [fn_check_almeno_un_super_admin_attivo](manual/fn_check_almeno_un_super_admin_attivo.md) — (latest review 19-04-2026)
 - [fn_check_annullo_movimento_titolo_iva](manual/fn_check_annullo_movimento_titolo_iva.md) — (rev 2026-08-31 — funzione nata il 2026-08-31)
 - [fn_check_articolo_riga](manual/fn_check_articolo_riga.md) — Dice **perché un articolo non può stare in una riga** di un documento. `[]` vuol dire ammesso; altrimenti un array **ordinato** di motivi `{codice, reason, reason_key, dettaglio, valori}`.
@@ -83,10 +84,11 @@ search:
 - [fn_check_prezzi_in_attesa](manual/fn_check_prezzi_in_attesa.md) — (nata il 2026-09-24 — `20260924-33`)
 - [fn_check_registro_chiuso](manual/fn_check_registro_chiuso.md) — **Dice se un articolo, in un magazzino, accetta ancora un movimento di un certo giorno.** Risponde `[]` se sì; altrimenti un motivo solo, che nomina l'inventario che ha chiuso quel giorno.
 - [fn_check_registro_forma_modificabile](manual/fn_check_registro_forma_modificabile.md) — *(rev 2026-09-01 — funzione nata il 2026-09-01)*
+- [fn_check_reso_annullabile](manual/fn_check_reso_annullabile.md) — Elenca i motivi, **ordinati**, che impediscono di **annullare** un reso. Risponde `[]` quando si può. Il verbo e il pulsante la leggono tutti e due: il pulsante «Annulla» si spegne col primo motivo, il verbo lo solleva. Prima di questa funzione il pulsante guardava solo gli accrediti, e il reso ri-spedito o con la merce già ripartita veniva rifiutato al clic, col pulsante acceso.
 - [fn_check_riga_contabile_eliminabile](manual/fn_check_riga_contabile_eliminabile.md) — (scritta il 14-09-2026, rev 30-09-2026)
 - [fn_check_riga_contabile_eliminabile_su_distinta](manual/fn_check_riga_contabile_eliminabile_su_distinta.md) — (scritta il 21-10-2026)
 - [fn_check_riga_magazzino](manual/fn_check_riga_magazzino.md) — (rev 2026-11-22 — il lotto dell'azienda; nasce il 2026-09-18 col Lotto 2 del magazzino)
-- [fn_check_rinuncia_reversibile](manual/fn_check_rinuncia_reversibile.md) — (creata 2026-07-26 — brief-db-chiusura-riconsegna-reso-definitivo §5.1)
+- [fn_check_rinuncia_reversibile](manual/fn_check_rinuncia_reversibile.md) — (creata 2026-07-26 — brief-db-chiusura-riconsegna-reso-definitivo §5.1; rev 2026-12-12)
 - [fn_check_scadenza_di_fattura](manual/fn_check_scadenza_di_fattura.md) — (rev 2026-08-22)
 - [fn_check_sorgente_chiudibile](manual/fn_check_sorgente_chiudibile.md) — Elenca i **motivi che impediscono di chiudere** (annullare) un documento che ha spinto righe in commessa. Funzione **pura**: non scrive e non solleva errori di dominio; ritorna un elenco vuoto quando il documento si può chiudere.
 - [fn_check_totp_recovery_hash](manual/fn_check_totp_recovery_hash.md) — (scritta il 29-09-2026)

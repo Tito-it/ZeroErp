@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `magazzino.trasferimenti_righe`
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -50,15 +50,18 @@ della riga, alla scrittura (`trgfn_guard_riferimento_stesso_emittente`).
 
 ---
 
-### Le ubicazioni si giudicano alla registrazione
+### Ogni ubicazione è del suo magazzino
 
-Che l'ubicazione di partenza sia del magazzino di partenza, e quella di arrivo del magazzino di
-arrivo, la riga non lo controlla: lo controlla la registrazione, con la stessa verifica di riga
-che usa la primitiva del registro, prima per la partenza e poi per l'arrivo
-(`E_MAG_UBICAZIONE_DI_ALTRO_MAGAZZINO`, `E_MAG_UBICAZIONE_OBBLIGATORIA`,
-`E_MAG_UBICAZIONE_NON_AMMESSA`). Lo stesso vale per lotto e seriale pretesi o vietati
-dall'articolo. Una riga in bozza può quindi nominare una posizione che non regge: la
-registrazione la rifiuta, con il motivo della riga.
+L'ubicazione di partenza è del magazzino di partenza, quella di arrivo del magazzino di arrivo:
+lo dice la tabella quando la riga si scrive o cambia scaffale, con
+[magazzino.trgfn_documento_interno_righe_guard_ubicazione](/dbzero/magazzino/funzioni/trgfn_documento_interno_righe_guard_ubicazione)
+(`E_MAG_UBICAZIONE_DI_ALTRO_MAGAZZINO`). La frase nomina lo scaffale col suo codice se è della
+stessa azienda, altrimenti col solo id.
+
+Il resto della posizione si giudica alla registrazione, con la stessa verifica di riga che usa la
+primitiva del registro, prima per la partenza e poi per l'arrivo: l'ubicazione che il magazzino
+pretende o vieta (`E_MAG_UBICAZIONE_OBBLIGATORIA`, `E_MAG_UBICAZIONE_NON_AMMESSA`), il lotto e il
+seriale pretesi o vietati dall'articolo. Il pulsante «Registra» lo dice prima del clic.
 
 ---
 
@@ -73,9 +76,9 @@ rifiutare una riga che ne manca, perché partenza e arrivo coinciderebbero
 
 ### Le righe seguono la testata
 
-Le righe si scrivono con la testata in `DRAFT`; in `CONFIRM` le può scrivere solo l'operazione
-di posting, che però sulle righe del trasferimento non scrive niente; in `POSTED` e `CANCEL` sono
-congelate (`E_MAG_DOCUMENTO_RIGHE_CONGELATE`).
+Le righe si scrivono solo con la testata in `DRAFT`: in `CONFIRM`, `POSTED` e `CANCEL` sono
+congelate (`E_MAG_DOCUMENTO_RIGHE_CONGELATE`), anche durante la registrazione, che sulle righe del
+trasferimento non scrive niente.
 
 ---
 
@@ -93,23 +96,12 @@ L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un 
 
 ---
 
-### ⚠️ Che cosa oggi non copre
-
-* **Un'ubicazione di un'altra azienda.** Lotto e pezzo hanno il guard dello stesso emittente,
-  le due ubicazioni no: una riga in bozza può nominare l'ubicazione di un'altra azienda, che
-  solo la registrazione rifiuta. È prevista la correzione: il guard dello stesso emittente anche
-  sulle ubicazioni di partenza e di arrivo.
-* **La porta delle righe in `CONFIRM` è più larga del necessario.** La variabile della
-  registrazione apre la scrittura delle righe in `CONFIRM` per tutte e tre le famiglie, ma solo
-  l'inventario scrive righe registrando. È prevista la correzione: la porta delle righe aperta
-  solo per l'inventario.
-
----
-
 ### Codici errore
 
 * `E_MAG_DOCUMENTO_RIGHE_CONGELATE`: una riga scritta, cambiata o cancellata con la testata fuori
-  da `DRAFT`, salvo l'operazione di posting in `CONFIRM`.
+  da `DRAFT`.
+* `E_MAG_UBICAZIONE_DI_ALTRO_MAGAZZINO`: l'ubicazione di partenza non è del magazzino di
+  partenza, o quella di arrivo del magazzino di arrivo.
 * `E_MAG_TRASFERIMENTO_STESSA_POSIZIONE`: alla registrazione, una riga nello stesso magazzino
   senza le due ubicazioni.
 
@@ -125,6 +117,8 @@ L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un 
 * 2026-11-08 — i movimenti non citano più la riga come tipo a sé (`TRASFERIMENTO_RIGA`, ritirato
   da `config.sorgenti`): citano il documento e la riga.
 * 2026-11-23 — in sola lettura per l'applicazione: la scrivono i verbi (`brief-db-magazzino-tutte-le-scritture-dal-verbo`, Lotto 2).
+* 2026-12-12 — `brief-db-revisione-magazzino`: le ubicazioni si giudicano alla scrittura della riga,
+  e in `CONFIRM` le righe non si scrivono più nemmeno dalla registrazione.
 
 ---
 

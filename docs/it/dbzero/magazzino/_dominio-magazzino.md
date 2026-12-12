@@ -1,4 +1,4 @@
-> **Ultimo aggiornamento**: 10 dicembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 
 ### 🏗️ Lo stato del dominio `magazzino`
 
@@ -24,9 +24,11 @@ verbi di annullo (della bolla, del reso) chiamano sempre: che cosa c'è da storn
 registro. La **disponibilità** ha una vista e un controllo. La vista somma la giacenza e i
 blocchi aperti, per articolo e magazzino. Il controllo dell'uscita parte dalla stessa somma, ma
 guarda anche la merce nella posizione da cui esce (lotto, seriale, ubicazione), non conta i
-blocchi del documento che chiede né quelli del beneficiario dell'uscita, e per una rettifica o
-uno storno non conta i blocchi affatto; una causale che ammette lo stock negativo non passa dal
-controllo.
+blocchi del documento che chiede né quelli del beneficiario dell'uscita, e per una rettifica, uno
+storno o uno spostamento fra scaffali dello stesso magazzino non conta i blocchi affatto; una causale
+che ammette lo stock negativo non passa dal controllo. Un reso non si annulla se la merce che ha
+caricato è già ripartita: lo dice `script.fn_check_reso_annullabile`, che il verbo e il pulsante
+leggono.
 
 Il **blocco manuale** riserva una quantità di un articolo per qualcuno. Si apre con
 `fn_apri_blocco`, e si chiude in due modi: lo libera una persona (`fn_libera_blocco`), o lo
@@ -104,13 +106,15 @@ la spia `dbops.vw_magazzino_dipendenze_inverse`, che deve restare vuota.
     (`script.fn_available_actions_documento_interno`).
   * `POSTED` lo scrive solo il verbo dell'operazione; se il documento si può registrare lo
     dice `script.fn_check_documento_interno_registrabile`, la stessa check che il verbo
-    solleva e che dà il motivo al pulsante «Registra».
+    solleva e che dà il motivo al pulsante «Registra». Per rettifica e trasferimento guarda
+    anche la merce, nell'ordine dei movimenti che la registrazione scriverebbe.
   * Le righe si scrivono solo in bozza e si congelano con la testata; si cancella solo una
-    bozza.
-  * Il **magazzino** di un inventario o di una rettifica non si cambia in nessuno stato: è
-    l'identità del documento, non un suo attributo, e lo rifiuta la tabella. Partenza e arrivo
-    del trasferimento non sono fra le colonne che il verbo di modifica accetta, ma la tabella
-    non le blocca. La `data` si modifica solo in bozza, come il resto della testata.
+    bozza. Lo scaffale di una riga è del magazzino del documento, e lo dice la tabella delle
+    righe alla scrittura.
+  * Il **magazzino** del documento (partenza e arrivo, per il trasferimento) e la sua
+    **provenienza** non si cambiano in nessuno stato: sono l'identità del documento, non suoi
+    attributi, e lo rifiuta la tabella. La `data` si modifica solo in bozza, come il resto
+    della testata.
   * Un documento **registrato** non si lascia e non si storna: un errore si corregge con un
     documento nuovo (una rettifica, un altro inventario, il trasferimento inverso).
   * L'inventario ha un **piano** (`fn_inventario_piano`): per ogni posizione, il contato,
@@ -183,12 +187,10 @@ I seriali, i loro eventi e le note non hanno ancora un verbo per ogni gesto (sez
 * un verbo per le **note**: le partizioni ci sono, ma oggi nessuno le scrive (l'applicazione
   le legge soltanto);
 * una strada dall'applicazione per il **trasferimento interno**: a database ha i suoi verbi,
-  dalla nascita alla registrazione, ma l'applicazione conosce solo l'inventario e la
-  rettifica.
+  dalla nascita alla registrazione, la capability e le liste, ma l'applicazione conosce solo
+  l'inventario e la rettifica.
 
 E ciò che le regole di oggi non coprono:
 
-* ⚠️ **Lo spostamento fra scaffali** dello stesso magazzino si ferma sui blocchi come
-  un'uscita, anche se la merce non lascia il magazzino.
 * ⚠️ **Una causale usata non si spegne.** Le causali sono del programma, e a ritirarne una è un
   aggiornamento.

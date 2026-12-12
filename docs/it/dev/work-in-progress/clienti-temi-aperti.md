@@ -54,7 +54,7 @@ mostra, non le ripete: i rifiuti arrivano dal DB.
 quando ci saranno, non hanno un permesso proprio.
 
 **Con chi si progetta.** Insieme al
-[permesso sul sotto-oggetto](brief-db-be-fe-permessi-sotto-oggetti.md), non per conto suo.
+[permesso sul sotto-oggetto](../work-done/2026/brief-db-be-fe-permessi-sotto-oggetti.md), non per conto suo.
 
 ## 4. Domande aperte, da verificare quando si parte
 

@@ -53,10 +53,12 @@ AS $function$
 --   documento spegnerebbe anche le transizioni che non c'entrano.
 --   Modello: fn_available_actions_ddt, che disabilita la sola
 --   transizione EMESSO con un motivo suo.
---   ⚠️ Il predicato e' lo STESSO EXISTS della guardia di
---   vendite.fn_annulla_reso (E_RESO_ANNULLO_CON_ACCREDITO, 933): se i
---   due divergono, il bottone e' grigio quando l'annullo passerebbe — o
---   peggio il contrario.
+--   ⭐ rev 2026-12-12 (brief-db-revisione-magazzino §16, Q25 (c)): i
+--   motivi dell'annullo li da' script.fn_check_reso_annullabile, la STESSA
+--   check da cui vendite.fn_annulla_reso rifiuta (ri-spedito, accreditato,
+--   merce gia' ripartita); `reasons` porta l'array intero, come la
+--   conferma. Era una copia dell'EXISTS degli accrediti, e il resto
+--   arrivava al clic.
 --   ⚠️ La PROPRIETA' nel meta si chiama `nessuna_azione_key` mentre il
 --   campo del blob si chiama `stato_info_key`. L'asimmetria e' voluta:
 --   scripts/check_i18n_keys.py trova le chiavi seminate per QUEL nome
@@ -97,7 +99,8 @@ DECLARE
     v_actions    jsonb;
     v_can_change boolean := false;
     v_ha_righe   boolean := false;
-    v_ha_accrediti boolean := false;
+    v_motivi_annullo jsonb := '[]'::jsonb;
+    v_motivo_annullo jsonb;
     v_reso         vendite.resi%ROWTYPE;
     v_motivi_merce jsonb := '[]'::jsonb;
     v_motivo_merce jsonb;
@@ -138,25 +141,14 @@ BEGIN
            AND rr.attivo IS TRUE
     );
 
-    -- ⭐ Precondizione "nessun accredito registrato" per la
-    -- transizione ad ANNULLATO. STESSO PREDICATO della guardia in
-    -- vendite.fn_annulla_reso: l'ESISTENZA di una riga di ponte, non
-    -- lo stato delle rettifiche — se l'accredito e' ormai troppo
-    -- tardi per essere disfatto lo dice la sua madre con
-    -- E_ACCREDITO_ANNULLO_NON_AMMESSO, e ricalcolarlo qui sarebbe
-    -- una seconda copia della stessa regola.
-    -- ⚠️ vendite.resi_righe_accrediti NON ha RLS (verificato
-    -- 2026-08-20): questa lettura vede tutto il ponte anche da
-    -- SECURITY INVOKER. Se un domani la RLS ci arrivasse, chi non
-    -- vedesse il ponte leggerebbe «nessun accredito» e si
-    -- troverebbe il bottone acceso e il 409 in faccia: allora
-    -- servirebbe una SECURITY DEFINER, non un COALESCE.
-    v_ha_accrediti := EXISTS (
-        SELECT 1
-          FROM vendite.resi_righe_accrediti rra
-          JOIN vendite.resi_righe rr ON rr.id = rra.resi_riga_id
-         WHERE rr.reso_id = p_reso_id
-    );
+    -- I motivi dell'annullo: la STESSA check da cui vendite.fn_annulla_reso
+    -- rifiuta. Li legge la sola azione verso lo stato di annullo
+    -- (`m.annullo`); l'array intero va in `reasons`, il primo motivo si
+    -- deriva da lui. ⚠️ Gira sotto la RLS dell'operatore: un movimento del
+    -- reso in un magazzino che non vede non si vede, e il bottone resta
+    -- acceso; il verbo, da proprietario, lo vede e rifiuta.
+    v_motivi_annullo := script.fn_check_reso_annullabile(p_reso_id);
+    v_motivo_annullo := v_motivi_annullo -> 0;
 
     SELECT COALESCE(
         jsonb_agg(
@@ -173,22 +165,23 @@ BEGIN
                 -- I tre motivi e la loro PRECEDENZA stanno nelle
                 -- LATERAL `p`/`m` qui sotto: i quattro campi li
                 -- leggono e basta, cosi' non possono dissentire.
-                'enabled',          NOT (m.con_accrediti OR m.senza_righe OR m.merce),
+                'enabled',          NOT (m.annullo OR m.senza_righe OR m.merce),
                 'reason',           CASE
-                                      WHEN m.con_accrediti THEN 'RESO_CON_ACCREDITI'
+                                      WHEN m.annullo       THEN v_motivo_annullo ->> 'reason'
                                       WHEN m.senza_righe   THEN 'DOCUMENTO_SENZA_RIGHE'
                                       WHEN m.merce         THEN v_motivo_merce ->> 'reason'
                                     END,
                 'reason_key',       CASE
-                                      WHEN m.con_accrediti THEN 'vendite.reso.annulla_reason.con_accrediti'
+                                      WHEN m.annullo       THEN v_motivo_annullo ->> 'reason_key'
                                       WHEN m.senza_righe   THEN 'common.azione_reason.senza_righe'
                                       WHEN m.merce         THEN v_motivo_merce ->> 'reason_key'
                                     END,
-                -- Elenco completo dei motivi della merce, coi loro
-                -- `valori` (rev 2026-10-14): la forma della EMESSO
-                -- della bolla. La chiave c'e' sempre, null quando a
-                -- spegnere l'azione non e' la merce.
-                'reasons',          CASE WHEN m.merce THEN v_motivi_merce END
+                -- Elenco completo dei motivi, coi loro `valori`
+                -- (rev 2026-10-14): la forma della EMESSO della bolla.
+                -- La chiave c'e' sempre, null quando a spegnere
+                -- l'azione non e' la merce o l'annullo.
+                'reasons',          CASE WHEN m.annullo THEN v_motivi_annullo
+                                         WHEN m.merce   THEN v_motivi_merce END
             )
             ORDER BY sa.ordine
         ),
@@ -201,11 +194,12 @@ BEGIN
     JOIN config.stati_doc_reso sa ON sa.id = t.stato_a_id
     -- ⚠️ PRECEDENZA DICHIARATA fra i motivi, scritta UNA volta:
     -- lo SPECIFICO batte il generico.
-    --   1. annullo (is_abortito) + accrediti -> RESO_CON_ACCREDITI
+    --   1. annullo (is_abortito) + un motivo di fn_check_reso_annullabile
+    --                                        -> il suo motivo (e `reasons`)
     --   2. requires_righe + vuoto            -> DOCUMENTO_SENZA_RIGHE
     --   3. emissione + merce                 -> il motivo fisico (e `reasons`)
     -- Oggi l'1 e il 2 non si incontrano (le `annulla` non dichiarano
-    -- requires_righe, e un reso con accrediti ha righe), e nemmeno il
+    -- requires_righe, e un reso con un motivo d'annullo ha righe), e nemmeno il
     -- 2 e il 3 (fn_check_reso_merce con zero righe non ha voci). Ma
     -- e' un incastro fra funzioni, non una regola: `m.merce` esclude
     -- i due che lo precedono, o il giorno che la check guardasse il
@@ -214,14 +208,14 @@ BEGIN
     -- ⚠️ Il significato della destinazione si legge dalle colonne del suo
     -- vocabolario (is_abortito, emissione), non dal codice (rev 2026-11-14).
     CROSS JOIN LATERAL (
-        SELECT (sa.is_abortito AND v_ha_accrediti) AS con_accrediti,
+        SELECT (sa.is_abortito AND v_motivo_annullo IS NOT NULL) AS annullo,
                (COALESCE((t.meta->>'requires_righe')::boolean, false)
                 AND NOT v_ha_righe)                                AS senza_righe
     ) p
     CROSS JOIN LATERAL (
-        SELECT p.con_accrediti, p.senza_righe,
+        SELECT p.annullo, p.senza_righe,
                (sa.emissione AND v_motivo_merce IS NOT NULL
-                AND NOT p.con_accrediti AND NOT p.senza_righe)     AS merce
+                AND NOT p.annullo AND NOT p.senza_righe)           AS merce
     ) m
     WHERE t.meta ? 'action_key'
       AND t.meta ? 'label_key';
@@ -253,7 +247,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_available_actions_reso(p_reso_id bigint)
-IS 'La capability del reso per il dettaglio API. available_actions: i passaggi manuali permessi da script.fn_doc_azioni_permesse (matrice viva, manuale; un passaggio con un''azione di processo si nasconde a chi non l''ha: permesso => nascondi, stato => disabilita col motivo), con target_state, target_state_descrizione, label_key, requires_confirm, outlined; icona e colore li sceglie il frontend dal verbo (key). Ogni azione porta enabled, reason, reason_key e reasons, con una precedenza dichiarata: 1. verso lo stato di annullo (la colonna is_abortito di config.stati_doc_reso), un reso con un accredito registrato (una riga in vendite.resi_righe_accrediti, lo stesso EXISTS della guardia di vendite.fn_annulla_reso) e'' RESO_CON_ACCREDITI, vendite.reso.annulla_reason.con_accrediti; 2. un passaggio con meta.requires_righe su un reso senza righe attive e'' DOCUMENTO_SENZA_RIGHE, common.azione_reason.senza_righe (lo stesso predicato di E_RESO_SENZA_RIGHE); 3. verso lo stato di emissione (la colonna emissione), il primo motivo fisico di script.fn_check_reso_merce, la stessa check da cui vendite.fn_conferma_reso rifiuta, con reasons l''array intero coi valori delle frasi (vendite.reso.azione_reason.*); reasons e'' null quando a spegnere l''azione non e'' la merce. can_change_state conta anche le azioni spente. can_edit_testata dal montaggio del lock di testata, non_editable_fields dal lucchetto di colonna del documento (il lucchetto vivo della tabella e le regole condizionali che valgono per il documento, dbops.fn_lucchetto_colonne) e dal montaggio (script.fn_doc_testata_in_stato); emittente_fiscale_id e billing_account_id fermi in ogni stato, passati a mano perche'' non li ferma il lucchetto ma due guard di valore: vendite.trgfn_resi_guard_cliente_ddt (il cliente e'' quello della bolla d''origine) e script.trgfn_doc_guard_emittente_ba (l''emittente e'' quello del cliente); can_edit_righe dal lock di vendite.resi_righe (script.fn_doc_riga_modificabile), lo stesso che il trigger fa rispettare. can_riconsegna: lo stato corrente e'' quello di emissione, la porta di vendite.fn_genera_ddt_riconsegna, vendite.fn_chiudi_riconsegna_reso e vendite.fn_riapri_riconsegna_reso (E_RESO_NON_CONFERMATO). stato_info_key dal meta dello stato corrente (proprieta'' nessuna_azione_key: i due nomi diversi sono voluti, check_i18n_keys.py trova le chiavi seminate per quel nome), sempre presente, null quando non si applica. stato_codice. ⚠️ vendite.resi_righe_accrediti non ha RLS: con la RLS, chi non vedesse il ponte leggerebbe «nessun accredito», e servirebbe una SECURITY DEFINER. Gemella ridotta di script.fn_available_actions_ddt (niente push, niente stampa).';
+IS 'La capability del reso per il dettaglio API. available_actions: i passaggi manuali permessi da script.fn_doc_azioni_permesse (matrice viva, manuale; un passaggio con un''azione di processo si nasconde a chi non l''ha: permesso => nascondi, stato => disabilita col motivo), con target_state, target_state_descrizione, label_key, requires_confirm, outlined; icona e colore li sceglie il frontend dal verbo (key). Ogni azione porta enabled, reason, reason_key e reasons, con una precedenza dichiarata: 1. verso lo stato di annullo (la colonna is_abortito di config.stati_doc_reso), il primo motivo di script.fn_check_reso_annullabile, la stessa check da cui vendite.fn_annulla_reso rifiuta (ri-spedito, accreditato, merce gia'' ripartita: vendite.reso.annulla_reason.*), con reasons l''array intero; 2. un passaggio con meta.requires_righe su un reso senza righe attive e'' DOCUMENTO_SENZA_RIGHE, common.azione_reason.senza_righe (lo stesso predicato di E_RESO_SENZA_RIGHE); 3. verso lo stato di emissione (la colonna emissione), il primo motivo fisico di script.fn_check_reso_merce, la stessa check da cui vendite.fn_conferma_reso rifiuta, con reasons l''array intero coi valori delle frasi (vendite.reso.azione_reason.*); reasons e'' null quando a spegnere l''azione non e'' la merce o l''annullo. can_change_state conta anche le azioni spente. can_edit_testata dal montaggio del lock di testata, non_editable_fields dal lucchetto di colonna del documento (il lucchetto vivo della tabella e le regole condizionali che valgono per il documento, dbops.fn_lucchetto_colonne) e dal montaggio (script.fn_doc_testata_in_stato); emittente_fiscale_id e billing_account_id fermi in ogni stato, passati a mano perche'' non li ferma il lucchetto ma due guard di valore: vendite.trgfn_resi_guard_cliente_ddt (il cliente e'' quello della bolla d''origine) e script.trgfn_doc_guard_emittente_ba (l''emittente e'' quello del cliente); can_edit_righe dal lock di vendite.resi_righe (script.fn_doc_riga_modificabile), lo stesso che il trigger fa rispettare. can_riconsegna: lo stato corrente e'' quello di emissione, la porta di vendite.fn_genera_ddt_riconsegna, vendite.fn_chiudi_riconsegna_reso e vendite.fn_riapri_riconsegna_reso (E_RESO_NON_CONFERMATO). stato_info_key dal meta dello stato corrente (proprieta'' nessuna_azione_key: i due nomi diversi sono voluti, check_i18n_keys.py trova le chiavi seminate per quel nome), sempre presente, null quando non si applica. stato_codice. ⚠️ I motivi si leggono sotto la RLS dell''operatore: un movimento del reso in un magazzino che non vede non conta, e l''annullo lo rifiuta il verbo. Gemella ridotta di script.fn_available_actions_ddt (niente push, niente stampa).';
 ```
 
 </div>

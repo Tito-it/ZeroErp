@@ -5,7 +5,7 @@
 > Stato: **ARCHIVIATO il 2026-12-02** — dormiente dal 2026-04-22, mai avviato.
 >
 > 📦 **Archiviato il 2026-12-02, riscritto come brief corto:**
-> [brief-db-be-fe-permessi-sotto-oggetti](../../work-in-progress/brief-db-be-fe-permessi-sotto-oggetti.md).
+> [brief-db-be-fe-permessi-sotto-oggetti](brief-db-be-fe-permessi-sotto-oggetti.md).
 > Quello che restava vivo è passato lì: il bisogno (il permesso sul sotto-oggetto), la scelta
 > fra le opzioni A e B, i candidati `indirizzo` e `contatto`, il pattern delle porte (che ora
 > comprende anche il verbo DB, guida §7.4). Il resto è storia e si legge come tale:

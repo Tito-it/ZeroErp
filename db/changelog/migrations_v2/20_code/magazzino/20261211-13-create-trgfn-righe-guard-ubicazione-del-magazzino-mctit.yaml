@@ -1,0 +1,172 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LO SCAFFALE DI UNA RIGA E' DEL MAGAZZINO DEL DOCUMENTO: magazzino.trgfn_documento_interno_righe_guard_ubicazione
+#   Brief: brief-db-revisione-magazzino §16 (Q26, decisa da Tid il 2026-12-12: (b)).
+#
+#   ── PERCHE' ──────────────────────────────────────────────────────────
+#   Una riga in bozza accettava lo scaffale di un altro magazzino, anche di un'altra azienda, e
+#   l'errore arrivava solo alla registrazione. Il magazzino della testata e quello dello
+#   scaffale non cambiano mai (lucchetti di colonna): una riga sbagliata alla nascita non puo'
+#   diventare giusta, e aspettare sposta solo l'errore. Si giudica quando si scrive.
+#   Cio' che puo' ancora cambiare (se il magazzino usa gli scaffali, se l'articolo vuole lotto
+#   o seriale) resta alla registrazione, con script.fn_check_riga_magazzino.
+#
+#   ── COSA FA ────────────────────────────────────────────────────────────
+#   Su inventari_righe, rettifiche_righe e trasferimenti_righe: lo scaffale scritto deve
+#   essere del magazzino della testata; nel trasferimento la partenza del magazzino di
+#   partenza e l'arrivo di quello d'arrivo. Altrimenti E_MAG_UBICAZIONE_DI_ALTRO_MAGAZZINO, il
+#   codice che la primitiva solleva alla registrazione: la frase e' la stessa.
+#   La frase nomina lo scaffale col codice solo se e' della stessa azienda del documento;
+#   altrimenti con l'id: il codice di un'altra azienda non si mostra.
+#
+#   ── LETTURA ────────────────────────────────────────────────────────────
+#   La testata e lo scaffale sono righe correlate: SECURITY DEFINER, search_path bloccato
+#   (linee-guida-trigger, «un guard non legge una riga correlata sotto la RLS di chi scrive»).
+#   Una funzione trigger non si chiama fuori da un trigger: non apre una porta. I nomi di
+#   tabella e colonna arrivano dal montaggio (TG_ARGV), mai da un input.
+#   Testata assente: la giudica il guard dei padri (a09), che parla prima; qui si passa.
+#
+#   ── IL MONTAGGIO ───────────────────────────────────────────────────────
+#   a10, BEFORE INSERT OR UPDATE OF la chiave della testata e le colonne dello scaffale:
+#   nessun altro BEFORE scrive quelle colonne. Le righe le scrivono solo i verbi.
+#   Rollback: forward-only.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/magazzino/20261211-13-create-trgfn-righe-guard-ubicazione-del-magazzino-mctit.yaml
+
+  - changeSet:
+      id: 20261211-13-create-trgfn-righe-guard-ubicazione-del-magazzino
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Guard delle righe dei documenti interni: lo scaffale scritto e' del magazzino della testata
+        (nel trasferimento partenza e arrivo, ognuno col suo). Montato su inventari_righe,
+        rettifiche_righe e trasferimenti_righe.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION magazzino.trgfn_documento_interno_righe_guard_ubicazione()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  -- text/bigint e non %TYPE: parametrica su tre famiglie, i nomi dal montaggio.
+                  v_testata      text := TG_ARGV[0];   -- es. 'trasferimenti'
+                  v_col_fk       text := TG_ARGV[1];   -- es. 'trasferimento_id'
+                  v_col_mag      text;                 -- es. 'magazzino_id_from'
+                  v_col_ubi      text;                 -- es. 'ubicazione_id_da'
+                  v_doc_id       bigint;
+                  v_fk_cambiata  boolean;
+                  v_ubi_id       magazzino.ubicazioni.id%TYPE;
+                  v_ubi_mag_id   magazzino.ubicazioni.magazzino_id%TYPE;
+                  v_ubi_codice   magazzino.ubicazioni.codice%TYPE;
+                  v_mag_id       magazzino.magazzini.id%TYPE;
+                  v_mag_codice   magazzino.magazzini.codice%TYPE;
+                  v_mag_ef       magazzino.magazzini.emittente_fiscale_id%TYPE;
+                  v_ubi_ef       magazzino.magazzini.emittente_fiscale_id%TYPE;
+                  i              integer;
+              BEGIN
+                  -- Scopo: lo scaffale di una riga e' del magazzino della sua testata.
+                  --   TG_ARGV = testata, colonna FK, poi coppie (colonna del magazzino
+                  --   sulla testata, colonna dello scaffale sulla riga): una coppia per
+                  --   inventario e rettifica, due per il trasferimento.
+                  v_doc_id := (to_jsonb(NEW) ->> v_col_fk)::bigint;
+                  IF v_doc_id IS NULL THEN
+                      RETURN NEW;
+                  END IF;
+                  v_fk_cambiata := TG_OP = 'INSERT'
+                                   OR (to_jsonb(OLD) ->> v_col_fk) IS DISTINCT FROM (to_jsonb(NEW) ->> v_col_fk);
+
+                  i := 2;
+                  WHILE i + 1 < TG_NARGS LOOP
+                      v_col_mag := TG_ARGV[i];
+                      v_col_ubi := TG_ARGV[i + 1];
+                      i := i + 2;
+
+                      v_ubi_id := (to_jsonb(NEW) ->> v_col_ubi)::bigint;
+                      CONTINUE WHEN v_ubi_id IS NULL;
+                      -- Uno scaffale che non cambia, sulla stessa testata, e' gia' stato giudicato.
+                      CONTINUE WHEN NOT v_fk_cambiata
+                                AND (to_jsonb(OLD) ->> v_col_ubi) IS NOT DISTINCT FROM (to_jsonb(NEW) ->> v_col_ubi);
+
+                      EXECUTE format('SELECT t.%I FROM magazzino.%I t WHERE t.id = $1', v_col_mag, v_testata)
+                         INTO v_mag_id USING v_doc_id;
+                      CONTINUE WHEN v_mag_id IS NULL;          -- testata assente: la giudica il guard dei padri
+
+                      SELECT u.magazzino_id, u.codice INTO v_ubi_mag_id, v_ubi_codice
+                        FROM magazzino.ubicazioni u
+                       WHERE u.id = v_ubi_id;
+                      CONTINUE WHEN NOT FOUND;                 -- scaffale assente: lo giudica la chiave esterna
+                      CONTINUE WHEN v_ubi_mag_id = v_mag_id;
+
+                      SELECT m.codice, m.emittente_fiscale_id INTO v_mag_codice, v_mag_ef
+                        FROM magazzino.magazzini m WHERE m.id = v_mag_id;
+                      SELECT m.emittente_fiscale_id INTO v_ubi_ef
+                        FROM magazzino.magazzini m WHERE m.id = v_ubi_mag_id;
+
+                      PERFORM script.fn_log_and_raise_error(
+                          'magazzino', 'magazzino.trgfn_documento_interno_righe_guard_ubicazione',
+                          'E_MAG_UBICAZIONE_DI_ALTRO_MAGAZZINO',
+                          jsonb_build_object('campo', v_col_ubi,
+                                             'tabella', TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                                             'documento_id', v_doc_id,
+                                             'ubicazione_id', v_ubi_id,
+                                             'magazzino_id', v_mag_id),
+                          NULL::uuid,
+                          -- Il codice di un'altra azienda non si mostra: l'id al suo posto.
+                          CASE WHEN v_ubi_ef = v_mag_ef THEN v_ubi_codice::text ELSE v_ubi_id::text END,
+                          v_mag_codice::text);
+                  END LOOP;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION magazzino.trgfn_documento_interno_righe_guard_ubicazione() IS
+                  'Guard delle righe dei documenti interni di magazzino: lo scaffale scritto e'' del magazzino della testata, altrimenti E_MAG_UBICAZIONE_DI_ALTRO_MAGAZZINO, lo stesso codice della primitiva alla registrazione. TG_ARGV = tabella testata, colonna FK, poi coppie (colonna del magazzino sulla testata, colonna dello scaffale sulla riga): una per inventari_righe e rettifiche_righe, due per trasferimenti_righe (partenza col magazzino di partenza, arrivo con quello d''arrivo). Si giudica alla scrittura perche'' il magazzino della testata e quello dello scaffale non cambiano mai; resta alla registrazione cio'' che puo'' cambiare (scaffali in uso, lotto, seriale). La frase nomina lo scaffale col codice se e'' della stessa azienda del documento, altrimenti con l''id. SECURITY DEFINER: legge testata e scaffale senza la RLS di chi scrive. Uno scaffale NULL, o che non cambia sulla stessa testata, passa; testata o scaffale assenti li giudicano il guard dei padri e la chiave esterna.';
+
+              -- Una SECURITY DEFINER non e' di PUBLIC (linee-guida-sql §11.8); una funzione trigger
+              -- scatta comunque: il privilegio si controlla al CREATE TRIGGER, non a ogni riga.
+              REVOKE EXECUTE ON FUNCTION magazzino.trgfn_documento_interno_righe_guard_ubicazione() FROM PUBLIC, zeroerp_app;
+
+              CREATE TRIGGER trg_inventari_righe_a10_guard_ubicazione_magazzino_ins_upd
+                  BEFORE INSERT OR UPDATE OF inventario_id, ubicazione_id
+                  ON magazzino.inventari_righe
+                  FOR EACH ROW
+                  EXECUTE FUNCTION magazzino.trgfn_documento_interno_righe_guard_ubicazione(
+                      'inventari', 'inventario_id', 'magazzino_id', 'ubicazione_id');
+              COMMENT ON TRIGGER trg_inventari_righe_a10_guard_ubicazione_magazzino_ins_upd ON magazzino.inventari_righe IS
+                  'Lo scaffale di una riga d''inventario e'' del magazzino dell''inventario.';
+
+              CREATE TRIGGER trg_rettifiche_righe_a10_guard_ubicazione_magazzino_ins_upd
+                  BEFORE INSERT OR UPDATE OF rettifica_id, ubicazione_id
+                  ON magazzino.rettifiche_righe
+                  FOR EACH ROW
+                  EXECUTE FUNCTION magazzino.trgfn_documento_interno_righe_guard_ubicazione(
+                      'rettifiche', 'rettifica_id', 'magazzino_id', 'ubicazione_id');
+              COMMENT ON TRIGGER trg_rettifiche_righe_a10_guard_ubicazione_magazzino_ins_upd ON magazzino.rettifiche_righe IS
+                  'Lo scaffale di una riga di rettifica e'' del magazzino della rettifica.';
+
+              CREATE TRIGGER trg_trasferimenti_righe_a10_guard_ubicazione_magazzino_ins_upd
+                  BEFORE INSERT OR UPDATE OF trasferimento_id, ubicazione_id_da, ubicazione_id_a
+                  ON magazzino.trasferimenti_righe
+                  FOR EACH ROW
+                  EXECUTE FUNCTION magazzino.trgfn_documento_interno_righe_guard_ubicazione(
+                      'trasferimenti', 'trasferimento_id',
+                      'magazzino_id_from', 'ubicazione_id_da',
+                      'magazzino_id_to',   'ubicazione_id_a');
+              COMMENT ON TRIGGER trg_trasferimenti_righe_a10_guard_ubicazione_magazzino_ins_upd ON magazzino.trasferimenti_righe IS
+                  'La partenza di una riga di trasferimento e'' del magazzino di partenza, l''arrivo di quello d''arrivo.';

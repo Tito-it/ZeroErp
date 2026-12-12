@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `magazzino.trgfn_documento_interno_righe_guard_testata`
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -22,8 +22,9 @@
 
 **Le righe dei documenti interni di magazzino seguono lo stato della testata.** Una funzione
 per le tre famiglie (inventari, rettifiche, trasferimenti): ogni tabella di righe le passa il
-nome della testata, della colonna che la collega, della colonna di stato e dell'impostazione di
-registrazione. È montata prima di ogni inserimento, aggiornamento e cancellazione di riga.
+nome della testata, della colonna che la collega e della colonna di stato. Il quarto argomento,
+l'impostazione di registrazione, lo passa il **solo inventario**, l'unico che registrando scrive
+sulle sue righe. È montata prima di ogni inserimento, aggiornamento e cancellazione di riga.
 
 ---
 
@@ -32,7 +33,7 @@ registrazione. È montata prima di ogni inserimento, aggiornamento e cancellazio
 | Testata in… | Le righe… |
 | --- | --- |
 | `DRAFT` | si scrivono |
-| `CONFIRM` | le scrive **solo l'operazione**: la stessa impostazione di registrazione della porta `POSTED` (è lei a fissare `qta_sistema` sull'inventario) **e** chi esegue dev'essere il proprietario, cioè un verbo ([script.fn_is_proprietario_tabella](/dbzero/script/funzioni/fn_is_proprietario_tabella)): l'impostazione l'applicazione può accenderla da sola |
+| `CONFIRM` | nell'**inventario** le scrive **solo l'operazione**: la stessa impostazione di registrazione della porta `POSTED` (è lei a fissare `qta_sistema`) **e** chi esegue dev'essere il proprietario, cioè un verbo ([script.fn_is_proprietario_tabella](/dbzero/script/funzioni/fn_is_proprietario_tabella)): l'impostazione l'applicazione può accenderla da sola. Nella rettifica e nel trasferimento sono congelate: il montaggio non passa l'impostazione |
 | `POSTED`, `CANCEL` | sono congelate |
 
 Un aggiornamento che sposta una riga su un'altra testata controlla entrambe.
@@ -58,6 +59,8 @@ bozza.
 ### Test
 
 `db/pgtap/magazzino/test-documenti-interni-guard-v1.sql` (test 8-13).
+`db/pgtap/magazzino/test-documenti-interni-merce-e-identita-v1.sql` (test 28-29): la rettifica
+confermata non apre la porta nemmeno con l'impostazione accesa e da proprietario, e i tre montaggi.
 
 ---
 
@@ -66,6 +69,8 @@ bozza.
 * 2026-09-18 — nasce con `brief-db-magazzino-lotto-2-motore` (§3 D-L2-h).
 * 2026-09-25 — `brief-db-magazzino-verbi-con-permesso` (D-V1): in `CONFIRM` chiede anche che a
   scrivere sia il proprietario. Prima bastava l'impostazione di registrazione.
+* 2026-12-12 — `brief-db-revisione-magazzino`: l'impostazione di registrazione diventa facoltativa,
+  e rettifiche e trasferimenti si rimontano senza: le loro righe in `CONFIRM` sono congelate.
 
 ---
 

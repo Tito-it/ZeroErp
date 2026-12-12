@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `magazzino.rettifiche`
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -56,18 +56,24 @@ documento citato qui non si può cancellare finché la citazione resta.
 
 **`magazzino_id` non si cambia** dopo la creazione, in nessuno stato (blocco delle colonne,
 `E_MAG_DOCUMENTO_MAGAZZINO_IMMUTABILE`): il magazzino di una correzione è **identità**, non un
-attributo. Le righe nominano le ubicazioni *di quel* magazzino e il posting scrive il delta
-sulla giacenza *di quel* magazzino; spostando la testata le righe resterebbero a puntare a
-posizioni che nel magazzino nuovo non esistono, e il database se ne accorgerebbe solo al
-posting, con un errore che racconta un'altra storia (`E_MAG_UBICAZIONE_DI_ALTRO_MAGAZZINO`).
+attributo. Le righe nominano le ubicazioni *di quel* magazzino, e lo dice la tabella delle righe
+quando la riga si scrive (`E_MAG_UBICAZIONE_DI_ALTRO_MAGAZZINO`); il posting scrive il delta sulla
+giacenza *di quel* magazzino. Spostando la testata le righe resterebbero a puntare a posizioni che
+nel magazzino nuovo non esistono.
 Se il magazzino è sbagliato la rettifica si annulla e se ne apre una dove la merce sta
 davvero.
 
 ⚠️ La **`data`** si cambia solo **in bozza**: il verbo di modifica della testata rifiuta un
 delta non vuoto fuori da `DRAFT` (`E_MAG_DOCUMENTO_TESTATA_CONGELATA`). La tabella, da sé, non
-la congela: il blocco di colonna riguarda solo il magazzino. Il trigger del blocco non è scritto a mano: lo
-**genera l'automazione** dalla riga in
+la congela: i blocchi di colonna riguardano il magazzino e la provenienza. I trigger dei blocchi non
+sono scritti a mano: li **genera l'automazione** dalle righe in
 [dbops.automation_lock_columns](/dbzero/dbops/tabelle/automation_lock_columns).
+
+**Anche la provenienza** (`sorgente_tipo_id`, `sorgente_id`, `sorgente_uid`, `sorgente_riga`) si
+sceglie alla nascita e non si cambia (`E_MAG_DOCUMENTO_PROVENIENZA_IMMUTABILE`): il documento resta
+legato a quello da cui è nato. Per lo stesso motivo la chiave esterna del tipo verso
+[config.sorgenti](/dbzero/config/tabelle/sorgenti) rifiuta il cambio dell'id del tipo
+(`ON UPDATE RESTRICT`), come quelle di inventari e trasferimenti.
 
 ---
 
@@ -102,18 +108,10 @@ L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un 
 
 ---
 
-### ⚠️ Che cosa oggi non copre
-
-* **La provenienza si fissa solo nel verbo.** Il verbo di modifica della testata non accetta le
-  colonne della sorgente, ma la tabella non ha un blocco di colonna su di esse, come invece ha sul
-  magazzino: una scrittura che non passa dal verbo le cambierebbe. È prevista la correzione: il
-  blocco di colonna anche sulla provenienza.
-
----
-
 ### Codici errore
 
 * `E_MAG_DOCUMENTO_MAGAZZINO_IMMUTABILE`: si prova a cambiare il magazzino della testata.
+* `E_MAG_DOCUMENTO_PROVENIENZA_IMMUTABILE`: si prova a cambiare una colonna della provenienza.
 * `E_MAG_DOCUMENTO_TESTATA_CONGELATA`: il verbo di modifica riceve un delta con il documento fuori da `DRAFT`.
 * `E_MAG_DOCUMENTO_TRANSIZIONE_NON_AMMESSA`: un cambio di stato fuori dalla matrice.
 * `E_MAG_DOCUMENTO_POSTED_SOLO_DA_OPERAZIONE`: `POSTED` scritto senza passare dall'operazione.
@@ -139,6 +137,8 @@ L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un 
   movimenti citano il documento `RETTIFICA` e la riga, non più il tipo `RETTIFICA_RIGA`, ritirato
   da `config.sorgenti`.
 * 2026-11-23 — in sola lettura per l'applicazione: la scrivono i verbi (`brief-db-magazzino-tutte-le-scritture-dal-verbo`, Lotto 2).
+* 2026-12-12 — `brief-db-revisione-magazzino`: il blocco di colonna sulla provenienza, e la chiave
+  esterna del tipo a `ON UPDATE RESTRICT` (era `CASCADE`).
 
 ---
 

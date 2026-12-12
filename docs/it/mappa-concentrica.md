@@ -668,7 +668,6 @@ Gli anelli esterni possono dipendere direttamente da anelli non adiacenti — ve
   che promuove le sue astrazioni da *proposte* a *contratti* (manifesto §7)
 - **ORARIO e CONSUMO del contratto in commessa** (G-4 del brief del canone): le ore lavorate aspettano il timesheet, i consumi le letture. Il canone è fatto; la voce D31 del registro resta aperta per loro
 - **Rettifiche prezzi (DB-L4)**: motore delta + canali manuale/automatico
-- **Il permesso sul sotto-oggetto** (indirizzo, contatto, conto bancario: ognuno ha il suo livello, il padre li raggruppa e non li limita): le rotte e lo schermo lo chiedono, `indirizzo` e `contatto` devono entrare nel catalogo (DB). [Brief](dev/work-in-progress/brief-db-be-fe-permessi-sotto-oggetti.md)
 - **La mail del documento stampato**: decisa, riparte dal primo giro a DB. [Analisi](dev/work-in-progress/analisi-email-documenti-stampati.md)
 - **Provider di autenticazione esterni** (OAuth, il [piano](dev/work-in-progress/piano-autenticazione-provider-esterni-oauth.md)): il secondo fattore è fatto, i provider no
 - **Upload file allegati pratiche** (storage filesystem/object storage)
