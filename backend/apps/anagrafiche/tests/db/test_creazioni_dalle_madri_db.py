@@ -145,8 +145,12 @@ class EmittenteDbTests(_MondoCostruito):
         stesso_codice = self._rifiuto(lambda: self._servizio().crea_emittente(
             {"soggetto_id": self._soggetto_pg("Emittente e2e B"), "codice": codice},
         ))
+        # Il messaggio ESATTO, non «contiene codice»: la chiave della mappa e'
+        # il nome del vincolo, e un nome che il DB non emette piu' (il vecchio
+        # `"uq:codice"`, rinominato `uq_emittenti_fiscali_codice` dal changeSet
+        # 00_schema/anagrafiche/20261211-27) qui si vede solo cosi'.
         self.assertEqual("E_ANAG_DUPLICATO", stesso_codice.code)
-        self.assertIn("codice", stesso_codice.message)
+        self.assertEqual("Esiste gia' un emittente fiscale con questo codice.", stesso_codice.message)
 
         soggetto_id = self._soggetto_pg("Emittente e2e C")
         self._servizio().crea_emittente({"soggetto_id": soggetto_id, "codice": self._codice()})
@@ -154,7 +158,7 @@ class EmittenteDbTests(_MondoCostruito):
             {"soggetto_id": soggetto_id, "codice": self._codice()},
         ))
         self.assertEqual("E_ANAG_DUPLICATO", stesso_soggetto.code)
-        self.assertIn("soggetto", stesso_soggetto.message)
+        self.assertEqual("Esiste gia' un emittente fiscale per questo soggetto.", stesso_soggetto.message)
 
 
 # Scopo: Gli indirizzi che la madre plurale scrive da un elenco di UN solo

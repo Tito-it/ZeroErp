@@ -185,7 +185,7 @@ class EmittentiFiscaliService:
             lambda: self._repo.crea_emittente_fiscale(soggetto_id, codice, emittente_data),
             {
                 "uq_emittenti_fiscali_ruolo": "Esiste gia' un emittente fiscale per questo soggetto.",
-                "uq:codice": "Esiste gia' un emittente fiscale con questo codice.",
+                "uq_emittenti_fiscali_codice": "Esiste gia' un emittente fiscale con questo codice.",
             },
         )
 
