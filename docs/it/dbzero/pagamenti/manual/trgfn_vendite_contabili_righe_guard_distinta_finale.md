@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pagamenti.trgfn_vendite_contabili_righe_guard_distinta_finale`
 
-> **Ultimo aggiornamento**: 25 novembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -106,7 +106,8 @@ vedrebbero.
 ### ⚠️ Che cosa non si rifiuta
 
 Dove le righe si lavorano ancora (sotto una `CHIUSA`), le altre scritture su una riga già lì
-passano: sospenderla, scartarla, riprenderla, correggerne il motivo. È **dire che cosa ne è
+passano: sospenderla, scartarla, riprenderla, correggerne il motivo, e anche spostarla verso una
+distinta non finale, perché le quattro mosse guardano solo la distinta d'arrivo. È **dire che cosa ne è
 stato** di quel denaro, che è l'unica cosa che resta da fare.
 
 ⚠️ **Non blocca il posting**, per due ragioni indipendenti: lo stato «registrata» **non è** uno
@@ -158,6 +159,14 @@ ritoccava sotto un'annullata.
 
 ⚠️ Il **numero** della distinta, che serve solo al messaggio, resta letto sotto la row security:
 chi non vede la distinta ne legge l'id, non il codice.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Una riga registrata esce da una `CHIUSA`.** Lo spostamento verso una distinta non finale
+  passa anche per una riga `POSTATA`, e su di lei passano le correzioni di fattura, rata,
+  cliente e importo: il suo movimento resta com'era, e riga e movimento raccontano due storie.
 
 ---
 

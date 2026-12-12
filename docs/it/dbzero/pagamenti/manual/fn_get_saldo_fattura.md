@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `pagamenti.fn_get_saldo_fattura`
 
-> **Ultimo aggiornamento**: 3 novembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -18,6 +18,8 @@
 >
 > * [pagamenti.fn_get_saldo_fattura_contabili](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura_contabili) — la sede del dichiarato, a cui delega `in_lavorazione`
 > * [pagamenti.fn_get_saldo_rata](/dbzero/pagamenti/funzioni/fn_get_saldo_rata) — la sorella della rata, con la stessa forma
+> * [pagamenti.fn_get_saldi_rate](/dbzero/pagamenti/funzioni/fn_get_saldi_rate) — il nucleo delle rate, che scrive in parallelo gli stessi predicati
+> * [pagamenti.fn_conferma_sistemazione](/dbzero/pagamenti/funzioni/fn_conferma_sistemazione) — ne legge il saldo per misurare l'eccedenza alla conferma
 > * [vendite.fn_saldo_sorgente_fondo](/dbzero/vendite/funzioni/fn_saldo_sorgente_fondo) — chi ne usa il residuo per il fondo fattura
 >
 > Guide:
@@ -41,7 +43,16 @@ numeri: quanto manca da registrare, quanto è già dichiarato e non registrato, 
 
 ⭐ È la **stessa forma e lo stesso ordine** di
 [`fn_get_saldo_rata`](/dbzero/pagamenti/funzioni/fn_get_saldo_rata): documento e rata
-rispondono con lo stesso vocabolario, ed è la base su cui nascerà il saldo **cliente**.
+rispondono con lo stesso vocabolario.
+
+⚠️ La forma è la stessa, la formula no: il saldo delle rate lo calcola il nucleo
+[`fn_get_saldi_rate`](/dbzero/pagamenti/funzioni/fn_get_saldi_rate), e questa funzione ne
+ripete i predicati per conto suo (movimenti attivi, centri di cassa, riga esclusa). Le due
+risposte coincidono finché i predicati restano uguali nelle due sedi. `has_movimenti` già
+differisce: qui basta un movimento attivo qualunque, sulla rata conta la quota imputata.
+
+Lo leggono la vista delle eccedenze, la conferma di una sistemazione (per misurare
+l'eccedenza) e `vendite.fn_saldo_sorgente_fondo`.
 
 ---
 
@@ -106,10 +117,18 @@ Conta solo i movimenti attivi.
 
 ---
 
-### ⚠️ Non è dichiarata `STABLE`
+### Volatilità
 
-Il ramo d'errore scrive nel registro degli errori, e promettere stabilità su una funzione che in
-un ramo scrive autorizzerebbe il planner a scelte che quel ramo non regge.
+È `VOLATILE` e `LANGUAGE plpgsql`: chi la chiama riga per riga, come la
+vista delle eccedenze, la esegue una volta per documento.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Una sessione `CLIENTE` riceve un saldo falso.** La fattura ha una policy per il cliente,
+  movimenti e righe contabili solo per l'operatore: il cliente vede la sua fattura senza
+  nessun movimento, e il saldo risulta uguale al totale.
 
 ---
 

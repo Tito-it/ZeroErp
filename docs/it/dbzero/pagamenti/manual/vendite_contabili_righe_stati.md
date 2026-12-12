@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pagamenti.vendite_contabili_righe_stati`
 
-> **Ultimo aggiornamento**: 3 novembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -10,12 +10,21 @@
 > * [pagamenti.transizioni_stati_contabile_riga](/dbzero/pagamenti/tabelle/transizioni_stati_contabile_riga) — come si passa da uno stato all'altro
 > * [pagamenti.vendite_contabili_stati](/dbzero/pagamenti/tabelle/vendite_contabili_stati) — il catalogo gemello della distinta
 > * [pagamenti.vendite_movimenti](/dbzero/pagamenti/tabelle/vendite_movimenti) — il movimento che nasce quando la riga è registrata
+> * [config.tabelle_gestibili](/dbzero/config/tabelle/tabelle_gestibili) — la lista del pannello di configurazione, dove il catalogo sta
 >
 > Approfondimento funzioni:
 >
 > * [pagamenti.trgfn_vendite_contabili_righe_guard_stato_dati](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_stato_dati) — legge `richiede_abbinamento`
 > * [pagamenti.trgfn_vendite_contabili_righe_guard_rata](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_rata) — legge `is_postabile` per la capienza
+> * [pagamenti.fn_posta_contabile](/dbzero/pagamenti/funzioni/fn_posta_contabile) — registra le righe `is_postabile`
+> * [pagamenti.trgfn_vendite_contabili_guard_chiusura](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_chiusura) — non chiude una distinta con righe `is_postabile`
+> * [pagamenti.trgfn_vendite_contabili_righe_guard_distinta_finale](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_distinta_finale) — rifiuta una riga che diventa `is_postabile` sotto una distinta finale
+> * [pagamenti.fn_get_saldi_rate](/dbzero/pagamenti/funzioni/fn_get_saldi_rate) — conta le righe `is_postabile` di distinte non finali come denaro in arrivo
+> * [pagamenti.fn_get_saldo_fattura_contabili](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura_contabili) — la stessa somma, per fattura
+> * [vendite.fn_saldo_sorgente_fondo](/dbzero/vendite/funzioni/fn_saldo_sorgente_fondo) — la stessa somma, per la fattura sorgente di un fondo
 > * [script.fn_check_contabile_validabile](/dbzero/script/funzioni/fn_check_contabile_validabile) — legge `lavorata` alla validazione
+> * [pagamenti.trgfn_vendite_contabili_guard_validazione](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_validazione) — chiama la check di validazione entrando in `VALIDATA`
+> * [config.fn_pannello_scrivi](/dbzero/config/funzioni/fn_pannello_scrivi) — il verbo del pannello, che scrive anche questo catalogo
 >
 > Guide:
 >
@@ -89,16 +98,57 @@ fail-closed.
 
 ### ⛔ Gli id di questo catalogo non sono un contratto
 
-Il CSV di seed **non porta la colonna `id`**, e il suo loader usa il `codice` come chiave. Chi
-scrive una funzione risolve questi stati **sempre per `codice_interno`**, mai incidendo un id; a
-differenza del catalogo gemello della distinta, dove gli id sono nel CSV e sono un contratto.
+Il CSV di seed **non porta la colonna `id`**, e il suo caricamento, ripetuto a ogni modifica del
+file, usa il `codice` come chiave. Le funzioni e il seme della matrice risolvono questi stati per
+`codice_interno`, mai incidendo un id; a differenza del catalogo gemello della distinta, dove gli
+id sono nel CSV e sono un contratto. `codice_interno` è obbligatorio e non si modifica dopo la
+creazione, ma non è unico: lo è solo `codice`. Il codice si scrive in maiuscolo.
+
+---
+
+### Chi scrive il catalogo
+
+Oltre al seme, il catalogo è nel **pannello di configurazione**, con la nascita di righe nuove
+ammessa: il verbo del pannello crea stati e ne modifica codice, descrizione, bandiere, ordine,
+`attivo`, `meta` e `obsoleto_dal`. E l'applicazione ha `INSERT`, `UPDATE` e `DELETE` diretti
+sulla tabella. Una modifica sulle colonne del CSV dura fino al prossimo caricamento del seme.
+
+Uno stato non si spegne finché lo nomina una riga o una transizione accesa della matrice: il
+rifiuto chiede di ritirarlo con `obsoleto_dal`.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Le bandiere si cambiano dal pannello e dall'applicazione.** Nessuna colonna è riservata al
+  seme, e ogni bandiera la legge il codice: `lavorata` accesa su `DA_ABBINARE` lascia validare una
+  distinta con righe che nessuno ha guardato; `is_postabile` o `richiede_abbinamento` spostati
+  cambiano che cosa si registra e che cosa si pretende da una riga.
+* **Due stati possono avere lo stesso `codice_interno`.** Un `codice` cambiato dal pannello, al
+  caricamento successivo del CSV fa nascere una seconda riga col codice del seme e lo stesso
+  codice interno: il seme della matrice semina le transizioni per tutte e due, e chi risolve per
+  codice interno ne prende una a caso.
+* **Lo stato ritirato si usa ancora per una riga nuova.** Nessun controllo impedisce di far
+  nascere una riga in `STORNATA`.
+
+---
+
+### Codici errore
+
+* `E_CODICE_NON_MODIFICABILE`: un `UPDATE` cambia `codice_interno`.
+* `E_CODICE_TROPPO_LUNGO_IN_MAIUSCOLO`: il codice portato in maiuscolo supera la lunghezza della colonna.
+* `E_ATTIVO_BLOCK_SI_RITIRA`: si spegne uno stato nominato da una riga o da una transizione accesa.
 
 ---
 
 ### Test
 
+* `db/pgtap/pagamenti/test-stati-contabili-vocabolario.sql` — `STORNATA` ritirata e accesa,
+  `SCARTATA` non finale, `richiede_abbinamento` solo su `ABBINATA` e `POSTATA` e non derivabile
+  da `is_final`, `lavorata` falsa solo su `IMPORTATA` e `DA_ABBINARE`, `codice_interno`
+  obbligatorio.
 * `db/pgtap/pagamenti/test-transizioni-stati-contabili.sql` — il grafo seminato, `STORNATA`
-  fuori da ogni transizione, `POSTATA` terminale.
+  fuori da ogni transizione, `POSTATA` senza uscite nella matrice.
 * `db/pgtap/pagamenti/test-righe-contabili-guard-dati.sql` — `richiede_abbinamento` su
   `ABBINATA`, e la rata che non serve.
 * `db/pgtap/config/test-costanti-catalogo-citate-dal-codice-v1.sql` — i codici di stato citati

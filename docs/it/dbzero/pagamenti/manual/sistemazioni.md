@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pagamenti.sistemazioni`
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -57,6 +57,7 @@ sistemazioni                →  che cosa è STATO FATTO
 
 ```text
 BOZZA ──► CONFERMATA    (l'atto diventa un FATTO: genera il documento)
+  │           └────► ANNULLATA   (solo RIPORTO: il fondo cade con l'atto)
   └────► ANNULLATA      (la decisione si scarta, e resta scritta)
 ```
 
@@ -77,7 +78,8 @@ perché chi la cerca nei dati non la trova.
 
 ### Il significato delle colonne che non si capisce dal nome
 
-* `importo` — quanto si sistema, diverso da zero. ⚠️ **Non** necessariamente tutta
+* `importo` — quanto si sistema, diverso da zero. Il segno non conta: la conferma e la vista
+  ne leggono il valore assoluto, e il verso lo dà il saldo del documento. ⚠️ **Non** necessariamente tutta
   l'eccedenza: si può rimborsare una parte e riportare il resto, ed è il motivo per cui su una
   fattura possono esistere più sistemazioni.
 * `fattura_origine_id` — il documento **che ha l'eccedenza**.
@@ -92,8 +94,9 @@ perché chi la cerca nei dati non la trova.
   guard dei dati rifiuta un valore diverso.
 * `contabile_id` / `fondo_source_id` — **l'esito**, e sono **due** colonne. Ciascuna è unica:
   una distinta, o un fondo, per atto.
-* `data_esecuzione` / `user_esecuzione` — quando e da chi l'atto è diventato un fatto; vuote
-  fuori da `CONFERMATA`.
+* `data_esecuzione` / `user_esecuzione` — quando e da chi l'atto è diventato un fatto. Fuori da
+  `CONFERMATA` la prima è vuota per `CHECK`; la seconda non ha un vincolo, la svuota
+  l'annullamento.
 * `motivo` — ⚠️ obbligatorio su `ANNULLATA` e su `RIPORTO`. Il secondo caso non è una scelta di
   stile: il riporto genera un fondo `MANUALE`, e i fondi manuali pretendono la loro ragione.
   Chiederlo alla registrazione evita di rifiutare alla conferma una cosa che si poteva
@@ -148,6 +151,20 @@ modello di quella di `vendite.fatture`. ⭐ È il pezzo più semplice del perime
 l'emittente è **sulla riga** e non va cercato, perché l'atto nasce da una **decisione** e chi
 decide sa già per chi. La scrittura sulle due fatture la presidia in più il guard di scope
 emittente, montato su entrambe le colonne.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Un atto si cancella.** L'applicazione ha `DELETE` sulla tabella, la policy vale per ogni
+  comando e nessun trigger guarda la cancellazione: anche un atto `CONFERMATA` sparisce dal
+  registro, e la distinta o il fondo che aveva generato restano senza l'atto.
+* **La conferma si scrive anche senza il verbo.** Un aggiornamento diretto porta una `BOZZA` a
+  `CONFERMATA` puntando una distinta o un fondo esistenti: i guard e i `CHECK` lo accettano, e
+  non passano né la verifica dell'eccedenza né la generazione del documento.
+* **Il varco del riporto si apre anche senza il verbo.** Un aggiornamento diretto che porta un
+  riporto confermato ad `ANNULLATA` e azzera il puntatore al fondo passa il guard, e il fondo
+  resta vivo.
 
 ---
 

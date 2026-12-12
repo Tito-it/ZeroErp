@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pagamenti.trgfn_vendite_contabili_righe_guard_contenuto`
 
-> **Ultimo aggiornamento**: 25 novembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -112,8 +112,9 @@ sui corpi, non c'è conflitto:
 
 * `attivo` verso falso: il guard della rata non guarda la capienza di una riga non attiva, il
   guard della distinta finale non lo tratta come una riattivazione, e il blocco sulla
-  disattivazione con movimenti arriverebbe dopo; ma la riga con movimento è `POSTATA` sotto una
-  `CHIUSA`, e qui parla il motivo «distinta finale» col messaggio giusto;
+  disattivazione con movimenti arriverebbe dopo; la riga con movimento sta di norma sotto una
+  `CHIUSA`, e qui parla il motivo «distinta finale» col messaggio giusto. Una riga registrata
+  spostata sotto una bozza manuale (vedi sotto) la ferma invece il blocco sulla disattivazione;
 * `INSERT` o riattivazione sotto una **finale**: la porta 2 tace (esclude le distinte finali) e
   lascia il messaggio al guard della distinta finale, che è la sua sede;
 * il posting cambia solo lo stato: il trigger non scatta.
@@ -129,12 +130,14 @@ che legge fuori dalla row security. Letta sotto RLS, per quell'operatore l'origi
 condizione «manuale e non in bozza» risultava falsa e l'importo si cambiava sotto una distinta
 validata. Il numero della distinta, che serve solo al messaggio, resta letto sotto RLS.
 
-La porta 1 non ne ha bisogno: la check dell'eliminazione, se non vede la riga o la sua distinta,
-rifiuta (`E_RIGA_CONTABILE_NON_TROVATA`).
+La porta 1 legge invece sotto la row security, attraverso la check dell'eliminazione: se chi
+scrive non vede la riga o la sua distinta, la check rifiuta con `E_RIGA_CONTABILE_NON_TROVATA`.
+Il rifiuto è sempre giusto; per chi vede la riga solo dalla fattura il codice non lo è (vedi
+sotto).
 
 ---
 
-### ⚠️ Sotto una distinta chiusa l'importo resta modificabile
+### ⚠️ Che cosa oggi non copre
 
 Sotto una distinta **annullata** nessuna scrittura passa: ogni aggiornamento lo rifiuta il guard
 della distinta finale, e su disattivazione e `DELETE` parla qui la check, col motivo
@@ -142,9 +145,15 @@ della distinta finale, e su disattivazione e `DELETE` parla qui la check, col mo
 
 Sotto una **chiusa**, invece, la porta 2 tace e il guard della distinta finale lascia di
 proposito le altre scritture su una riga già lì, perché le righe si lavorano ancora (la
-registrazione tardiva, «Riprendi»). Ne segue che l'**importo** di una riga sotto una `CHIUSA`,
-anche `POSTATA` col suo movimento, resta modificabile da SQL. È un buco del modello visto e non
-chiuso: chiuderlo è una decisione.
+registrazione tardiva, «Riprendi»). Ne seguono due buchi:
+
+* **Una riga sotto una `CHIUSA`, anche `POSTATA` col suo movimento, resta modificabile.** Si
+  cambiano l'importo e le date, la fattura, la rata e il cliente; e la riga si **sposta** verso
+  una distinta non finale, perché qui si guarda la distinta di partenza solo se è manuale e non
+  finale. Il movimento non si riallinea.
+* **Chi vede la riga solo dalla fattura riceve «riga non trovata».** Su disattivazione e
+  `DELETE` la check legge la distinta sotto la row security e, non vedendola, risponde
+  `E_RIGA_CONTABILE_NON_TROVATA` per una riga che quell'operatore vede.
 
 ---
 

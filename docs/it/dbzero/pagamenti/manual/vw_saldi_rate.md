@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `pagamenti.vw_saldi_rate`
 
-> **Ultimo aggiornamento**: 3 novembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -28,8 +28,9 @@
 La porta dello scadenzario: il saldo di tutte le rate visibili in un solo passaggio, ottenuto chiamando il nucleo `fn_get_saldi_rate` con l'elenco di tutte le rate che chi interroga può vedere.
 
 Per ogni rata dà il saldo, la parte in lavorazione, l'incassato e se ha movimenti. Uno
-scadenzario la affianca a `vendite.vw_fatture_scadenze_lista` sulla rata, e «solo aperte» è un
-filtro sul saldo diverso da zero.
+scadenzario la affianca a `vendite.vw_fatture_scadenze_lista` sulla rata. «Solo aperte» è un
+filtro sul saldo diverso da zero **e dello stesso segno dell'importo**: un saldo di segno
+opposto è una rata sovra-incassata, non una rata da pagare.
 
 ---
 
@@ -54,6 +55,14 @@ esplicito perché il nucleo non accetta un «tutte» implicito.
 Va ri-specificata a ogni `CREATE OR REPLACE`, altrimenti PostgreSQL la azzera: il nucleo legge
 tabelle con le policy, e la vista non deve leggerle coi diritti del proprietario. Sotto
 l'invoker anche l'elenco delle rate passato al nucleo è filtrato dalla RLS.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Una sessione `CLIENTE` riceve saldi falsi.** Le rate hanno una policy per il cliente,
+  movimenti e righe contabili solo per l'operatore: il cliente vede tutte le sue rate, ma
+  nessun movimento, e ogni rata risulta da pagare per intero.
 
 ---
 

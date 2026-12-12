@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pagamenti.trgfn_enti_incasso_guard_conto_incasso`
 
-> **Ultimo aggiornamento**: 3 novembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -12,6 +12,8 @@
 > Approfondimento funzioni:
 >
 > * [script.fn_check_scadenza_di_fattura](/dbzero/script/funzioni/fn_check_scadenza_di_fattura) — il modello da seguire se il conto entra sotto row security
+> * [script.trgfn_padri_esistenti](/dbzero/script/funzioni/trgfn_padri_esistenti) — rifiuta prima di lui un conto che non esiste
+> * [pagamenti.fn_get_emittente_distinta](/dbzero/pagamenti/funzioni/fn_get_emittente_distinta) — risale dal conto all'emittente delle distinte del canale
 
 ---
 
@@ -56,8 +58,9 @@ legame.
 * Su `UPDATE` esce subito se il conto **non è cambiato**: altrimenti rinominare un canale
   verrebbe rifiutato per una configurazione decisa mesi prima, e l'errore accuserebbe il gesto
   sbagliato.
-* Se il conto puntato non esiste **tace**: non è affare suo, la chiave esterna lo rifiuta da sé
-  e con il suo messaggio.
+* Se il conto puntato non esiste **tace**: non è affare suo. Una chiave che non punta a nessun
+  legame la rifiuta prima di lui il controllo dei padri esistenti, montato sulla stessa tabella
+  (`E_PADRE_INESISTENTE`, col campo).
 
 ---
 
@@ -71,6 +74,16 @@ la row security **spenta**.
 ⚠️ Il giorno in cui quella tabella entra sotto row security, questa funzione va portata su una
 `SECURITY DEFINER`, come è già stato fatto per le scadenze con
 [fn_check_scadenza_di_fattura](/dbzero/script/funzioni/fn_check_scadenza_di_fattura).
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Il legame d'incasso di un soggetto che non è un emittente.** Il guard guarda l'uso e non di chi
+  è il legame, e un legame `INCASSO` può stare anche sul ruolo di un cliente. Un canale appoggiato
+  lì non porta a nessuna azienda: la policy degli enti lo rifiuta a un operatore con un errore di
+  permesso, lo lascia passare a chi ha il perimetro «tutti», e ogni distinta di quel canale
+  fallisce poi con `E_CONFIG_MANCANTE`.
 
 ---
 

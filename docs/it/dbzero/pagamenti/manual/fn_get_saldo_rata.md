@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `pagamenti.fn_get_saldo_rata`
 
-> **Ultimo aggiornamento**: 3 novembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -65,7 +65,9 @@ Chi misura gli incassi sommando tutti i movimenti sta misurando un'altra cosa, e
 
 ### ⚠️ `saldo` e `in_lavorazione` restano due colonne
 
-È la stessa distinzione che a livello di **fattura** vive in due funzioni diverse.
+È la stessa distinzione che porta la sorella del documento,
+[`fn_get_saldo_fattura`](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura), con le stesse due
+colonne.
 Il **registrato** e il **dichiarato** non si sommano in un numero solo, o non si capisce più che cosa
 si sta guardando: uno è un fatto, l'altro un'intenzione.
 
@@ -76,8 +78,9 @@ Le righe in lavorazione escludono le distinte finali: una riga sotto una distint
 lavorazione, è ferma. Non può nemmeno più diventare pronta, ma il filtro resta perché
 dice **perché** quelle righe non contano.
 
-Il saldo **può essere negativo**: una rata sovra-incassata ha `saldo < 0`, ed è
-un'informazione, non un errore.
+Il saldo ha il segno dell'importo finché la rata è dentro la sua capienza: positivo su una
+fattura, negativo sulla rata di una nota di credito. Una rata **sovra-incassata** ha un saldo
+di segno **opposto** all'importo, ed è un'informazione, non un errore.
 
 ---
 
@@ -104,11 +107,17 @@ deve decidere.
 
 ---
 
-### ⚠️ Non è dichiarata `STABLE`
+### Volatilità
 
-Il ramo d'errore **scrive** nel registro degli errori. Promettere stabilità su una funzione che in
-un ramo scrive autorizza il planner a scelte che quel ramo non regge. È la stessa ragione di
-`vendite.fn_saldo_sorgente_fondo`. Il nucleo, che non solleva mai, è `STABLE`.
+È `VOLATILE` e `LANGUAGE plpgsql`. Il nucleo che chiama è `STABLE`.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Una sessione `CLIENTE` riceve un saldo falso.** Le rate hanno una policy per il cliente,
+  movimenti e righe contabili solo per l'operatore: il cliente vede la sua rata senza nessun
+  movimento, e il saldo risulta uguale all'importo.
 
 ---
 

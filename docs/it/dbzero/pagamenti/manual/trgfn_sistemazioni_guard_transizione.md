@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pagamenti.trgfn_sistemazioni_guard_transizione`
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -78,7 +78,7 @@ Le regole sono tre, e ciascuna ha il suo codice, perché dicono cose diverse a c
 
 | Che cosa si sta facendo | Codice | Chi lo dice |
 | --- | --- | --- |
-| far nascere l'atto in uno stato diverso da `BOZZA`, o portare una `BOZZA` in uno stato che il percorso non prevede | `E_SISTEMAZIONE_TRANSIZIONE_NON_AMMESSA` | questa funzione (a10) |
+| far nascere l'atto in uno stato diverso da `BOZZA` | `E_SISTEMAZIONE_TRANSIZIONE_NON_AMMESSA` | questa funzione (a10) |
 | annullare un `RIMBORSO` o una `COMPENSAZIONE` già confermati | `E_SISTEMAZIONE_ANNULLO_NON_AMMESSO` | atto terminale (a05) |
 | toccare **qualunque altra cosa** di un atto già terminale, compreso riportarlo in `BOZZA` | `E_SISTEMAZIONE_IMMUTABILE` | atto terminale (a05) |
 
@@ -86,9 +86,10 @@ Le regole sono tre, e ciascuna ha il suo codice, perché dicono cose diverse a c
 
 ### Codici errore
 
-* `E_SISTEMAZIONE_TRANSIZIONE_NON_AMMESSA` — l'atto nasce in uno stato diverso da `BOZZA`, o una
-  `BOZZA` chiede un passaggio di stato che il percorso non prevede. È l'unico codice di questa
-  funzione.
+* `E_SISTEMAZIONE_TRANSIZIONE_NON_AMMESSA` — l'atto nasce in uno stato diverso da `BOZZA`. È
+  l'unico codice di questa funzione. Il corpo lo solleva anche su un aggiornamento da `BOZZA`
+  verso uno stato fuori dal percorso, ma quel ramo non scatta mai: il `CHECK` sullo stato
+  ammette solo `BOZZA`, `CONFERMATA` e `ANNULLATA`, e da `BOZZA` sono gli arrivi previsti.
 
 Della metà a05 (`pagamenti.trgfn_sistemazioni_guard_atto_terminale`), che parla prima:
 

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `pagamenti.fn_conferma_sistemazione`
 
-> **Ultimo aggiornamento**: 3 novembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -46,26 +46,33 @@ ne resta nessuna. Sta nel database e non nel backend perché è tutto SQL: nessu
 attorno a più chiamate, **l'atomicità è dentro**.
 
 L'atto si blocca in scrittura per primo: due conferme in parallelo creerebbero due documenti
-per la stessa decisione. Un atto inesistente e uno fuori perimetro danno lo stesso rifiuto, di
-proposito: distinguerli direbbe a chi è fuori perimetro che l'atto esiste.
+per la stessa decisione. Il lucchetto è sull'atto, non sulla fattura di partenza.
+
+Gira con i privilegi di chi la chiama (`SECURITY INVOKER`) ed è eseguibile da tutti i ruoli:
+il perimetro lo dà la row security sull'atto, e nessun controllo di livello d'area la precede.
+Un atto inesistente e uno fuori perimetro danno lo stesso rifiuto, di proposito: distinguerli
+direbbe a chi è fuori perimetro che l'atto esiste.
 
 ---
 
 ### 🔴 Il controllo dell'eccedenza sta qui, non alla registrazione
 
 Fra il momento in cui una persona **decide** e quello in cui **conferma** può arrivare un altro
-incasso, o un'altra sistemazione può aver consumato lo stesso credito.
+incasso: verificare alla registrazione avrebbe dato una garanzia **che scade**, e si controlla
+al gesto **irreversibile**, non a quello reversibile.
 
-⚠️ Verificare alla registrazione avrebbe dato una garanzia **che scade**: si controlla al
-gesto **irreversibile**, non a quello reversibile. L'eccedenza è la stessa della vista: il saldo del
-documento ha cambiato segno rispetto al totale, e l'importo dell'atto, in valore assoluto, non
-può superarla.
+L'eccedenza è la stessa della vista: il saldo **registrato** del documento
+([`fn_get_saldo_fattura`](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura)) ha cambiato segno
+rispetto al totale, e l'importo dell'atto, in valore assoluto, non può superarla. Il dichiarato
+non entra nel conto: una distinta generata da un'altra conferma, finché non è registrata, e un
+fondo di riporto non ancora eseguito non abbassano l'eccedenza.
 
 ---
 
 ### ⭐ Il segno si ricava dal saldo, e non si scrive due volte
 
-La riga sul documento di partenza vale l'importo dell'atto col **segno del saldo**:
+Sul rimborso e sulla compensazione la riga sul documento di partenza vale l'importo dell'atto
+col **segno del saldo**:
 
 | Il documento | Residuo | Riga generata |
 | --- | --- | --- |
@@ -110,6 +117,8 @@ della distinta è quello del canale; per la compensazione è il centro dedicato.
 
 ### Il riporto: un fondo già assegnato
 
+* Il fondo vale l'importo dell'atto **in valore assoluto**: non prende il segno dal saldo come
+  le righe delle altre due strade.
 * Il fondo usa il tipo `F_F_ADD_ACC`, l'unico generico a catalogo, e nasce **`ASSEGNATO`**: il
   riporto nomina già la fattura di destinazione, e un fondo `DISPONIBILE` sarebbe un credito
   che aspetta una decisione **già presa**. Il motivo del fondo è quello dell'atto.
@@ -117,6 +126,24 @@ della distinta è quello del canale; per la compensazione è il centro dedicato.
   facoltativi e sul fondo sono obbligatori (servizio, tipo documento, valuta): il controllo è
   qui, con un messaggio che dice **quale dato** manca. Un `23502` direbbe solo il nome della
   colonna.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **La stessa eccedenza si conferma due volte.** Il controllo legge solo il saldo registrato:
+  due atti che chiedono ciascuno tutta l'eccedenza si confermano entrambi, finché il documento
+  del primo non è registrato o il suo fondo non è eseguito. Anche due conferme in parallelo su
+  atti diversi della stessa fattura passano, perché il lucchetto è sul singolo atto.
+* **Il segno del fondo di riporto non segue il verso del credito.** Il fondo nasce positivo
+  anche quando l'eccedenza è un credito del cliente, e nella convenzione dei fondi il credito
+  riportato è negativo. L'effetto sulla fattura di destinazione e sul cliente non è ancora
+  provato da un caso costruito.
+* **La compensazione non guarda la destinazione.** La riga sul secondo documento non porta una
+  rata, quindi il guard di capienza tace, e la conferma non controlla né il verso né il residuo
+  della destinazione: si può compensare su un documento già saldato o su una nota di credito.
+* **Un documento a totale zero non ha eccedenza.** Il verso si legge dal segno del totale: su un
+  totale zero l'eccedenza vale sempre zero, e ogni atto su quel documento è rifiutato.
 
 ---
 

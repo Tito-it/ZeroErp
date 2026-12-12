@@ -51,7 +51,7 @@ search:
 - [fn_check_commessa_annullabile](funzioni/fn_check_commessa_annullabile.md) — (rev 2026-08-21 — funzione rev 2026-07-24)
 - [fn_check_commessa_chiudibile](funzioni/fn_check_commessa_chiudibile.md) — (rev 2026-08-21 — funzione rev 2026-07-24)
 - [fn_check_commessa_pronta_fatturazione](funzioni/fn_check_commessa_pronta_fatturazione.md) — (rev 2026-08-21)
-- [fn_check_contabile_validabile](funzioni/fn_check_contabile_validabile.md) — (scritta il 18-09-2026)
+- [fn_check_contabile_validabile](funzioni/fn_check_contabile_validabile.md) — Elenca i motivi, ordinati, che impediscono di portare una distinta contabile a `VALIDATA`, il gesto «ho finito di inserire, è pronta da registrare». Risponde un elenco vuoto quando si può.
 - [fn_check_contratto_sovrapposto](funzioni/fn_check_contratto_sovrapposto.md) — (latest review 20-10-2026)
 - [fn_check_credenziale_bloccabile](funzioni/fn_check_credenziale_bloccabile.md) — (scritta il 03-10-2026)
 - [fn_check_credenziale_eliminabile](funzioni/fn_check_credenziale_eliminabile.md) — (scritta il 06-10-2026)
@@ -103,15 +103,15 @@ search:
 - [fn_check_registro_serie_ammessa](funzioni/fn_check_registro_serie_ammessa.md)
 - [fn_check_reso_annullabile](funzioni/fn_check_reso_annullabile.md) — Elenca i motivi, **ordinati**, che impediscono di **annullare** un reso. Risponde `[]` quando si può. Il verbo e il pulsante la leggono tutti e due: il pulsante «Annulla» si spegne col primo motivo, il verbo lo solleva. Prima di questa funzione il pulsante guardava solo gli accrediti, e il reso ri-spedito o con la merce già ripartita veniva rifiutato al clic, col pulsante acceso.
 - [fn_check_reso_merce](funzioni/fn_check_reso_merce.md)
-- [fn_check_riga_contabile_eliminabile](funzioni/fn_check_riga_contabile_eliminabile.md) — (scritta il 14-09-2026, rev 30-09-2026)
-- [fn_check_riga_contabile_eliminabile_su_distinta](funzioni/fn_check_riga_contabile_eliminabile_su_distinta.md) — (scritta il 21-10-2026)
+- [fn_check_riga_contabile_eliminabile](funzioni/fn_check_riga_contabile_eliminabile.md) — Elenca, in ordine, i motivi che impediscono di **eliminare** una riga contabile, cioè portarla ad `attivo = false` oppure cancellarla. Risponde `[]` quando si può: la riga sta in una distinta **`MANUALE` in `BOZZA`**.
+- [fn_check_riga_contabile_eliminabile_su_distinta](funzioni/fn_check_riga_contabile_eliminabile_su_distinta.md) — Dice se una riga contabile si può **eliminare**, guardando la sua **distinta**. Risponde `[]` quando si può (distinta `MANUALE` in `BOZZA`), altrimenti l'elenco ordinato dei motivi.
 - [fn_check_riga_documento_su_contesto](funzioni/fn_check_riga_documento_su_contesto.md)
 - [fn_check_riga_erogazione](funzioni/fn_check_riga_erogazione.md)
 - [fn_check_riga_magazzino](funzioni/fn_check_riga_magazzino.md) — (rev 2026-11-22 — il lotto dell'azienda; nasce il 2026-09-18 col Lotto 2 del magazzino)
 - [fn_check_righe_documento](funzioni/fn_check_righe_documento.md)
 - [fn_check_righe_offerta_in_ordine](funzioni/fn_check_righe_offerta_in_ordine.md)
 - [fn_check_rinuncia_reversibile](funzioni/fn_check_rinuncia_reversibile.md) — (creata 2026-07-26 — brief-db-chiusura-riconsegna-reso-definitivo §5.1; rev 2026-12-12)
-- [fn_check_scadenza_di_fattura](funzioni/fn_check_scadenza_di_fattura.md) — (rev 2026-08-22)
+- [fn_check_scadenza_di_fattura](funzioni/fn_check_scadenza_di_fattura.md) — Risponde a **una** domanda di fatto — *«questa rata appartiene a questa fattura?»* — **fuori dalla row security**.
 - [fn_check_sorgente_chiudibile](funzioni/fn_check_sorgente_chiudibile.md) — Elenca i **motivi che impediscono di chiudere** (annullare) un documento che ha spinto righe in commessa. Funzione **pura**: non scrive e non solleva errori di dominio; ritorna un elenco vuoto quando il documento si può chiudere.
 - [fn_check_totp_recovery_hash](funzioni/fn_check_totp_recovery_hash.md) — (scritta il 29-09-2026)
 - [fn_check_ultimo_super_admin_attivo](funzioni/fn_check_ultimo_super_admin_attivo.md)
@@ -214,7 +214,7 @@ search:
 - [fn_get_record_id_as_of](funzioni/fn_get_record_id_as_of.md) — * **Recupero rapido dell’ID in uno snapshot**: ottenere solo l’identificativo del record (`id`) valido alla data/ora specificata, senza dover deserializzare tutto il JSON. * **Ottimizzazione delle query**: operazione leggera nel caso serva solo l’ID, utile per controlli o join condizionali su storico.
 - [fn_get_search_detail](funzioni/fn_get_search_detail.md) — * **Dettaglio per tipo ruolo**: la funzione usa un `CASE` sul `codice_interno` del tipo ruolo (immutabile, protetto da `trgfn_lock_columns`) per costruire sezioni specifiche. Gestisce CL (cliente), FO (fornitore) con logica diretta, e delega tutti gli altri ruoli a `fn_get_entita_ruolo_detail`.
 - [fn_get_setup_status](funzioni/fn_get_setup_status.md)
-- [fn_get_sistemazione_di_contabile](funzioni/fn_get_sistemazione_di_contabile.md) — (rev 2026-08-22)
+- [fn_get_sistemazione_di_contabile](funzioni/fn_get_sistemazione_di_contabile.md) — Dice se una **distinta contabile è nata da un atto di sistemazione**, e quale: un id, letto **fuori dalla row security**.
 - [fn_get_snapshot_as_of](funzioni/fn_get_snapshot_as_of.md) — (latest review 02-02-26) * **Recupero storico/flessibile**: ottenere lo stato di un record in un preciso istante, combinando storicizzazione e serializzazione diretta. * **Robustezza**: ogni errore di query viene tracciato con contesto completo, e l'esecuzione viene interrotta per evitare inconsistenze.
 - [fn_get_soggetto_dati_by_ruolo](funzioni/fn_get_soggetto_dati_by_ruolo.md) — * **Aggregazione trasversale**: combina in un unico record le informazioni che altrimenti richiederebbero join multipli su 8 tabelle (soggetti_ruoli, soggetti, tipi_ruoli, tipi_soggetto_dettaglio, tipi_soggetto, titoli_cortesia, dati_societari, forme_giuridiche, province).
 - [fn_get_sorgente_emittente_sr_id](funzioni/fn_get_sorgente_emittente_sr_id.md) — Dato un documento indicato con le colonne della provenienza (il tipo e la chiave del documento, `sorgente_id` oppure `sorgente_uid`), risponde alla domanda **«chi lo emette?»**, nella convenzione del soggetto-ruolo dell'emittente.
@@ -321,7 +321,7 @@ search:
 - [fn_scope_ef_whitelist_via_attivita_fatturabile](funzioni/fn_scope_ef_whitelist_via_attivita_fatturabile.md)
 - [fn_scope_ef_whitelist_via_commessa](funzioni/fn_scope_ef_whitelist_via_commessa.md) — (rev 2026-07-20)
 - [fn_scope_ef_whitelist_via_commessa_attivita](funzioni/fn_scope_ef_whitelist_via_commessa_attivita.md)
-- [fn_scope_ef_whitelist_via_contabile](funzioni/fn_scope_ef_whitelist_via_contabile.md) — (rev 2026-08-22, corretta il 2026-09-15)
+- [fn_scope_ef_whitelist_via_contabile](funzioni/fn_scope_ef_whitelist_via_contabile.md) — Dice se un operatore ha in perimetro una distinta contabile: risolve l'emittente della distinta e lo chiede alla domanda canonica sul perimetro dell'utente. Oggi non la chiama nessuna policy, vista o funzione.
 - [fn_scope_ef_whitelist_via_contratto](funzioni/fn_scope_ef_whitelist_via_contratto.md)
 - [fn_scope_ef_whitelist_via_contratto_riga](funzioni/fn_scope_ef_whitelist_via_contratto_riga.md)
 - [fn_scope_ef_whitelist_via_ddt](funzioni/fn_scope_ef_whitelist_via_ddt.md)

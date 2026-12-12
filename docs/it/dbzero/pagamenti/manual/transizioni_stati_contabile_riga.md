@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pagamenti.transizioni_stati_contabile_riga`
 
-> **Ultimo aggiornamento**: 3 novembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -108,16 +108,46 @@ rata no, perché è un saldo per **trasferimento**, non denaro arrivato su una s
   `STORNATA`).
 * Ogni riferimento a `STORNATA`, che è ritirata.
 
-La matrice vale solo sui cambi di stato: l'`INSERT` non è vincolato, e il giro dei fondi crea le
-sue righe direttamente in `ABBINATA`.
+La matrice vale solo sui cambi di stato, e nessun altro controllo dice in quale stato una riga
+può nascere: il giro dei fondi crea le sue righe direttamente in `ABBINATA`.
+
+---
+
+### Chi scrive la matrice
+
+La sede è lo stesso changeSet di dati della matrice della distinta, che risolve gli stati per
+`codice_interno` e si ri-afferma quando il seme cambia. La tabella non è nel pannello di
+configurazione, ma l'applicazione ha `INSERT`, `UPDATE` e `DELETE` diretti su di lei. Una
+transizione accesa vuole i suoi due stati accesi, controllo fatto al `COMMIT`.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **La matrice la scrive anche l'applicazione.** Nessun verbo e nessun permesso stanno fra
+  l'applicazione e le righe della matrice: una riga che esce da `POSTATA` scritta da una sessione
+  dell'applicazione riapre il difetto del denaro contato due volte, e il guard la accetta perché
+  la legge qui.
+* **Una riga può nascere in qualunque stato.** Un `INSERT` in `POSTATA` dà una riga registrata
+  senza il suo movimento; un `INSERT` in `STORNATA` usa lo stato ritirato.
+
+---
+
+### Codici errore
+
+* `E_RIGA_CONTABILE_TRANSIZIONE_NON_AMMESSA`: dal guard che legge la matrice, un cambio di stato
+  che non c'è o è spento.
+* `E_ATTIVO_PADRE_NON_ATTIVO`: al `COMMIT`, una transizione accesa nomina uno stato spento.
+* `E_PADRE_INESISTENTE`: uno dei due stati scritti non esiste.
 
 ---
 
 ### Test
 
-`db/pgtap/pagamenti/test-transizioni-stati-contabili.sql` — il grafo seminato della riga, le
-uscite da `IMPORTATA` assenti, `STORNATA` fuori da ogni transizione, `POSTATA` terminale,
-l'`INSERT` non vincolato, `ABBINATA → DA_ABBINARE` seminata ma spenta.
+* `db/pgtap/pagamenti/test-transizioni-stati-contabili.sql` — il grafo seminato della riga, le
+  uscite da `IMPORTATA` assenti, `STORNATA` fuori da ogni transizione, `POSTATA` senza uscite,
+  `ABBINATA → DA_ABBINARE` seminata ma spenta. Il test guarda il
+  contenuto della matrice: nessun test prova il rifiuto del guard su un cambio di stato di riga.
 
 ---
 

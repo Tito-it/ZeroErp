@@ -1,28 +1,34 @@
-## 📘 Documentazione Concettuale – Funzione `script.fn_check_riga_contabile_eliminabile_su_distinta()`
+## 📘 Documentazione Concettuale – Funzione `script.fn_check_riga_contabile_eliminabile_su_distinta`
 
+> **Ultimo aggiornamento**: 12 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-> **Chi la chiama:**
+> Approfondimento tabelle:
 >
-> • [script.fn_check_riga_contabile_eliminabile](/dbzero/script/funzioni/fn_check_riga_contabile_eliminabile) — la firma per id: legge riga e testata, poi delega qui
-> • il backend, in `LATERAL` sulle liste delle righe contabili, con l'alias della testata
+> * [pagamenti.vendite_contabili](/dbzero/pagamenti/tabelle/vendite_contabili) — la distinta che riceve e giudica
+> * [pagamenti.vendite_contabili_stati](/dbzero/pagamenti/tabelle/vendite_contabili_stati) — le bandiere `is_final` e `righe_lavorabili`
 >
-> **Approfondimento tabelle:**
+> Approfondimento funzioni:
 >
-> • [pagamenti.vendite_contabili](/dbzero/pagamenti/tabelle/vendite_contabili)
-> • [pagamenti.vendite_contabili_stati](/dbzero/pagamenti/tabelle/vendite_contabili_stati)
+> * [script.fn_check_riga_contabile_eliminabile](/dbzero/script/funzioni/fn_check_riga_contabile_eliminabile) — la firma per id: legge riga e testata, poi delega qui; la chiamano il guard del contenuto e il dettaglio
+> * [script.fn_check_articolo_riga_su_contesto](/dbzero/script/funzioni/fn_check_articolo_riga_su_contesto) — il precedente della stessa forma
 >
-> **La regola:** [linee-guida-sql §13.2](/linee-guida-sql) · **Il precedente:** [script.fn_check_articolo_riga_su_contesto](/dbzero/script/funzioni/fn_check_articolo_riga_su_contesto)
+> Guide:
+>
+> * [Linee guida SQL](/linee-guida-sql) — il perimetro una volta per istruzione (§13.2)
 
 ---
 
 ### 🎯 Scopo Principale
-(scritta il 21-10-2026)
 
 Dice se una riga contabile si può **eliminare**, guardando la sua **distinta**.
 Risponde `[]` quando si può (distinta `MANUALE` in `BOZZA`), altrimenti
-l'elenco ordinato dei motivi. Le regole e i codici sono quelli di
-[`fn_check_riga_contabile_eliminabile`](/dbzero/script/manual/fn_check_riga_contabile_eliminabile):
+l'elenco ordinato dei motivi.
+
+La chiamano la firma per id e il backend, in `LATERAL` sulle liste delle righe contabili, con
+l'alias della testata. Le regole e i codici sono quelli di
+[`fn_check_riga_contabile_eliminabile`](/dbzero/script/funzioni/fn_check_riga_contabile_eliminabile):
 qui c'è la stessa risposta, data su una distinta **già letta**.
 
 ---
@@ -66,7 +72,7 @@ guard resta l'autorità, perché chiama la firma per id.
 ### Codici errore
 
 I motivi e i loro codici sono quelli della firma per id
-([tabella](/dbzero/script/manual/fn_check_riga_contabile_eliminabile)). In più:
+([tabella](/dbzero/script/funzioni/fn_check_riga_contabile_eliminabile)). In più:
 
 | Codice | Classe | Quando |
 | --- | --- | --- |
@@ -74,8 +80,18 @@ I motivi e i loro codici sono quelli della firma per id
 
 ---
 
-Presidio: `db/pgtap/pagamenti/test-righe-contabili-eliminazione-v1.sql` (31-35):
-stessa risposta per le due strade, nessuna rilettura, i codici ereditati dal
-guard. ChangeSet: `20261021-62`.
+### Test
+
+* `db/pgtap/pagamenti/test-righe-contabili-eliminazione-v1.sql` (31-35) — stessa risposta per
+  le due strade, nessuna rilettura, i codici ereditati dal guard.
+
+---
+
+### Note di migrazione
+
+* 2026-10-21 — nasce separando dalla firma per id il giudizio sulla distinta, su una nota del
+  backend sulla coda delle righe.
+
+---
 
 {% include-markdown "signature-core.md" %}

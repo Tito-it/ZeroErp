@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pagamenti.vendite_contabili_stati`
 
-> **Ultimo aggiornamento**: 3 novembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -9,12 +9,16 @@
 > * [pagamenti.vendite_contabili](/dbzero/pagamenti/tabelle/vendite_contabili) — la testata che porta lo stato
 > * [pagamenti.transizioni_stati_contabile](/dbzero/pagamenti/tabelle/transizioni_stati_contabile) — i passaggi ammessi fra questi stati
 > * [pagamenti.vendite_contabili_righe_stati](/dbzero/pagamenti/tabelle/vendite_contabili_righe_stati) — il catalogo gemello, per le righe
+> * [config.tabelle_gestibili](/dbzero/config/tabelle/tabelle_gestibili) — la lista del pannello di configurazione, dove il catalogo sta
 >
 > Approfondimento funzioni:
 >
 > * [pagamenti.fn_posta_contabile](/dbzero/pagamenti/funzioni/fn_posta_contabile) — legge `is_registrabile`
 > * [pagamenti.trgfn_vendite_contabili_guard_validazione](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_validazione) — legge `righe_lavorabili` per l'annullo
 > * [pagamenti.trgfn_vendite_contabili_righe_guard_distinta_finale](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_distinta_finale) — congela le righe sotto `righe_lavorabili = false`
+> * [script.fn_check_riga_contabile_eliminabile_su_distinta](/dbzero/script/funzioni/fn_check_riga_contabile_eliminabile_su_distinta) — legge `righe_lavorabili` per l'eliminazione di una riga
+> * [pagamenti.trgfn_vendite_contabili_guard_transizione](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_transizione) — i passaggi fra questi stati, dalla matrice
+> * [config.fn_pannello_scrivi](/dbzero/config/funzioni/fn_pannello_scrivi) — il verbo del pannello, che scrive anche questo catalogo
 >
 > Guide:
 >
@@ -80,15 +84,42 @@ cataloghi di stato, descritto in
 
 ---
 
-### ⛔ I valori si cambiano nel CSV, mai con un `UPDATE`
+### Da dove vengono i valori, e chi li scrive
 
-Le bandiere e il `meta` sono seme del catalogo: la loro sede è il CSV
-`80_data/sql/pagamenti/vendite_contabili_stati.csv`. Un `UPDATE` a mano non sta nel seme:
-un database costruito da zero non lo avrebbe, e il prossimo caricamento del CSV lo
-riscriverebbe.
+Il seme del catalogo, id compresi, sta nel CSV `80_data/sql/pagamenti/vendite_contabili_stati.csv`.
+Il caricamento si ripete a ogni modifica del file e riscrive, sulle righe del seme, tutte le
+colonne che il CSV porta: bandiere e `meta` comprese.
 
 L'id di `BOZZA` (1) è un contratto: è il default della colonna `stato_id` della testata,
-perché un default di colonna non può cercare uno stato per codice.
+perché un default di colonna non può cercare uno stato per codice. `codice_interno` è unico e
+non si modifica dopo la creazione; il codice si scrive in maiuscolo.
+
+Il seme non è l'unico scrittore. Il catalogo è nel **pannello di configurazione**, con la nascita
+di righe nuove ammessa: il verbo del pannello crea stati e ne modifica codice, descrizione,
+bandiere, ordine, `attivo`, `meta` e `obsoleto_dal`. E l'applicazione ha `INSERT`, `UPDATE` e
+`DELETE` diretti sulla tabella. Una modifica sulle colonne del CSV dura fino al prossimo
+caricamento del seme.
+
+Uno stato non si spegne finché lo nomina una distinta o una transizione accesa della matrice:
+il rifiuto chiede di ritirarlo con `obsoleto_dal`.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Le bandiere si cambiano dal pannello e dall'applicazione.** Nessuna colonna è riservata al
+  seme, e ogni bandiera la legge il codice: `is_registrabile` acceso su `BOZZA` fa registrare una
+  distinta che non è passata dalla validazione, con righe che nessuno ha guardato (la quadratura
+  la rifà la registrazione); `righe_lavorabili` spento su `CHIUSA` congela le righe
+  che aspettano la registrazione tardiva; uno stato nuovo nato dal pannello non ha transizioni.
+
+---
+
+### Codici errore
+
+* `E_CODICE_NON_MODIFICABILE`: un `UPDATE` cambia `codice_interno`.
+* `E_CODICE_TROPPO_LUNGO_IN_MAIUSCOLO`: il codice portato in maiuscolo supera la lunghezza della colonna.
+* `E_ATTIVO_BLOCK_SI_RITIRA`: si spegne uno stato nominato da una distinta o da una transizione accesa.
 
 ---
 
@@ -96,6 +127,9 @@ perché un default di colonna non può cercare uno stato per codice.
 
 * `db/pgtap/pagamenti/test-vendite-contabili-stato-obbligatorio.sql` — l'id 1 è `BOZZA`,
   contratto del default della testata.
+* `db/pgtap/pagamenti/test-stati-contabili-vocabolario.sql` — `is_registrabile` vero solo su
+  `VALIDATA`, `righe_lavorabili` falso solo su `ANNULLATA` e non derivabile da `is_final`,
+  `codice_interno` obbligatorio.
 * `db/pgtap/pagamenti/test-righe-distinta-annullata-congelate-v1.sql` — `righe_lavorabili`:
   la bandiera c'è, fail-closed, e sotto un'annullata le righe si leggono soltanto.
 * `db/pgtap/pagamenti/test-fn-posta-contabile.sql` — una distinta non registrabile non si

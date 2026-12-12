@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/pagamenti/manual/fn_get_emittente_distinta.md" %}
 # ⚙️ Funzione `fn_get_emittente_distinta`
 
 ```sql
