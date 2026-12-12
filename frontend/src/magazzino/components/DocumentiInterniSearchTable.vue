@@ -112,7 +112,8 @@ function onElimina(riga) {
 }
 
 // Scopo: apre il registro gia' filtrato sui movimenti di QUESTO documento
-//        (deep-link `?inventario_id=` / `?rettifica_id=`).
+//        (deep-link `?<filtroMovimenti>=`: `inventario_id`, `rettifica_id`,
+//        `trasferimento_id`).
 function apriMovimenti(riga) {
   router.push({ name: 'magazzino-movimenti', query: { [f.filtroMovimenti]: riga.id } })
 }

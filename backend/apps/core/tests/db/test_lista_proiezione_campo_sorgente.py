@@ -1106,6 +1106,15 @@ _ESERCIZI: dict[str, Esercizio] = {
             **_ordine(ob, od, None),
         ),
     ),
+    "magazzino.trasferimenti": Esercizio(
+        dove="magazzino/db/magazzino_repository.py::list_documenti",
+        chiama=lambda ob, od: _r(
+            "apps.magazzino.db.magazzino_repository", "MagazzinoRepository"
+        ).list_documenti(
+            _famiglia("trasferimenti"), auth_user_id=_UTENTE_FINTO, limit=1, offset=0,
+            **_ordine(ob, od, None),
+        ),
+    ),
     "magazzino.inventario_righe": Esercizio(
         dove="magazzino/db/magazzino_repository.py::list_righe",
         chiama=lambda ob, od: _r(
@@ -1120,6 +1129,14 @@ _ESERCIZI: dict[str, Esercizio] = {
             "apps.magazzino.db.magazzino_repository", "MagazzinoRepository"
         ).list_righe(
             _famiglia("rettifiche"), _ID_FINTO, limit=1, offset=0, **_ordine(ob, od, None),
+        ),
+    ),
+    "magazzino.trasferimento_righe": Esercizio(
+        dove="magazzino/db/magazzino_repository.py::list_righe",
+        chiama=lambda ob, od: _r(
+            "apps.magazzino.db.magazzino_repository", "MagazzinoRepository"
+        ).list_righe(
+            _famiglia("trasferimenti"), _ID_FINTO, limit=1, offset=0, **_ordine(ob, od, None),
         ),
     ),
     "magazzino.inventario_piano": Esercizio(

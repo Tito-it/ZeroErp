@@ -117,8 +117,9 @@ def list_blocchi(*, articolo_id: str, magazzino_id: int) -> dict[str, Any]:
 
 
 # Scopo: Il registro dei movimenti — lista `magazzino.movimenti`.
-# ⭐ `inventario_id` / `rettifica_id`: i movimenti di QUEL documento (il
-#    deep-link dal documento `POSTED`). Uno solo dei due.
+# ⭐ `inventario_id` / `rettifica_id` / `trasferimento_id` (`<singolare>_id`
+#    della famiglia): i movimenti di QUEL documento (il deep-link dal
+#    documento `POSTED`). Uno solo.
 def list_movimenti(
     *,
     auth_user_id: int | None,
@@ -130,6 +131,7 @@ def list_movimenti(
     sorgente_codice_interno: str | None = None,
     inventario_id: int | None = None,
     rettifica_id: int | None = None,
+    trasferimento_id: int | None = None,
     search: str | None = None,
     order_by: str | None = None,
     order_dir: str | None = None,
@@ -143,18 +145,21 @@ def list_movimenti(
     articolo_id = articolo_uuid(
         articolo_id, obbligatorio=False, function_name=f"{_FN}.list_movimenti",
     )
+    # Il documento per famiglia, dal nome del parametro: una famiglia nuova
+    # senza il suo parametro e' un `KeyError` qui, non un filtro che tace.
+    per_singolare = {
+        "inventario": inventario_id, "rettifica": rettifica_id, "trasferimento": trasferimento_id,
+    }
+    indicati = [(f, doc_id) for f in FAMIGLIE.values()
+                if (doc_id := per_singolare[f.singolare]) is not None]
     ErrorManager.require(
-        inventario_id is None or rettifica_id is None,
+        len(indicati) <= 1,
         code=E_VALIDAZIONE,
-        message="Indicare un solo documento sorgente (inventario o rettifica).",
-        context={"parametro": "inventario_id"},
+        message="Indicare un solo documento sorgente (inventario, rettifica o trasferimento).",
+        context={"parametro": f"{indicati[-1][0].singolare}_id" if indicati else "inventario_id"},
         function_name=f"{_FN}.list_movimenti",
     )
-    documento_sorgente = None
-    if inventario_id is not None:
-        documento_sorgente = (FAMIGLIE["inventari"], inventario_id)
-    elif rettifica_id is not None:
-        documento_sorgente = (FAMIGLIE["rettifiche"], rettifica_id)
+    documento_sorgente = indicati[0] if indicati else None
 
     results, total = MagazzinoRepository().list_movimenti(
         auth_user_id=auth_user_id,

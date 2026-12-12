@@ -9,7 +9,7 @@
 //        (disponibilita', movimenti).
 // Note: Piano: docs/it/dev/work-done/piano-be-fe-magazzino-lotto-2-motore.md
 //       ⭐ Le rotte del documento interno prendono la FAMIGLIA come primo
-//       argomento (`'inventari'` | `'rettifiche'`, da `FAMIGLIA` di
+//       argomento (`'inventari'` | `'rettifiche'` | `'trasferimenti'`, da `FAMIGLIA` di
 //       `vocabolari.js`): il backend le monta da una sola factory sotto
 //       `<famiglia>/`, e due elenchi di funzioni scritti a mano divergerebbero
 //       al primo verbo nuovo — Q-1 del piano, decisa da Tid il 2026-09-18.
@@ -236,8 +236,9 @@ export function liberaBlocco(bloccoId, nota = null) {
 // IL REGISTRO dei movimenti — lista `magazzino.movimenti`, sola lettura per
 // costruzione. Filtri: `magazzino_id`, `articolo_id`, `causale_id`, `data_da`/
 // `data_a` (su `data_mov`), `sorgente_tipo` (`config.sorgenti.codice_interno`),
-// e i due deep-link dal documento POSTED: `inventario_id` / `rettifica_id`
-// (i movimenti nati dalle righe di QUEL documento), `search` (colonne dal
+// e i deep-link dal documento POSTED, uno per famiglia (`filtroMovimenti`:
+// `inventario_id`, `rettifica_id`, `trasferimento_id` — i movimenti nati dalle
+// righe di QUEL documento), `search` (colonne dal
 // catalogo; sotto 3 caratteri non filtra — la casella compare solo se il
 // catalogo accende almeno una colonna, `ricerca_full`). Senza ordinamento:
 // `data_mov DESC, id DESC`.

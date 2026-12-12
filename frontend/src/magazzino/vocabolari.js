@@ -4,7 +4,7 @@
 // Doc: JavaScript
 // Scopo: I vocabolari CHIUSI del dominio magazzino che il frontend deve
 //        conoscere, e la configurazione delle DUE FAMIGLIE del documento
-//        interno (inventario e rettifica), in un punto solo.
+//        interno (inventario, rettifica, trasferimento), in un punto solo.
 // Note: ⛔ QUI STANNO SOLO I VOCABOLARI CHE **NON** HANNO UN CATALOGO. Sono
 //       `CHECK` del database o vocabolari di una funzione: non esiste una
 //       tabella da interrogare, quindi il frontend una copia la tiene per
@@ -25,8 +25,8 @@
 
 import { TAB_ENTITIES } from '../core/constants'
 
-// Gli stati del documento interno — `CHECK chk_mag_inventari_stato` /
-// `chk_mag_rettifiche_stato` (una famiglia, la stessa matrice:
+// Gli stati del documento interno — `CHECK chk_mag_<famiglia>_stato`, uno per
+// famiglia (la stessa matrice:
 // `DRAFT → CONFIRM | CANCEL; CONFIRM → POSTED | CANCEL | DRAFT`).
 // ⚠️ La MATRICE non sta qui: vive nel guard di transizione del database, e
 //    quando servira' a video (le azioni di stato del drawer) arrivera' dalla
@@ -71,7 +71,7 @@ export const SORGENTE_MOVIMENTO = Object.freeze({
 })
 export const SORGENTI_MOVIMENTO = Object.freeze(Object.values(SORGENTE_MOVIMENTO))
 
-// ⭐ LE DUE FAMIGLIE DEL DOCUMENTO INTERNO (Q-1, decisa da Tid il 2026-09-18:
+// ⭐ LE FAMIGLIE DEL DOCUMENTO INTERNO (Q-1, decisa da Tid il 2026-09-18:
 //    UNA implementazione, due configurazioni — il DB le ha gia' fatte una
 //    famiglia, e il backend le monta da `FamigliaDocumentoInterno`). Le
 //    differenze fra inventario e rettifica sono TUTTE qui: lista, vista, i18n,
@@ -81,11 +81,38 @@ export const SORGENTI_MOVIMENTO = Object.freeze(Object.values(SORGENTE_MOVIMENTO
 //    differenza scappata dalla sede.
 // ⚠️ `campoQta` e' il nome FISICO della colonna (`qta_contata` / `qta_delta`),
 //    come nel `types.py` del backend: e' cio' che la lista a catalogo chiede
-//    alla riga e cio' che il payload porta — due chiavi, non una `qta`.
+//    alla riga e cio' che il payload porta — tre chiavi, non una `qta` (il
+//    trasferimento la chiama proprio `qta`).
+// ⭐ I LATI (giro 5 della revisione, 2026-12-12): il trasferimento ha DUE
+//    magazzini in testata (partenza e arrivo) e DUE ubicazioni per riga (da e
+//    a). Non sono un `if` nei componenti: ogni famiglia DICHIARA i suoi lati,
+//    come `Lato` in `famiglie.py` del backend, e i componenti li percorrono.
+//    `colonna` e' il nome sul filo (payload, `campiErrati`); `prefisso` quello
+//    dei campi letti dal dettaglio (`<prefisso>_codice`, `_descrizione`,
+//    `_usa_ubicazioni`). ⚠️ Il PRIMO lato e' la PARTENZA: e' il magazzino del
+//    perimetro, quello dove si cercano lotti e seriali e su cui si chiede
+//    l'anteprima dei motivi. Ogni lato di ubicazione dice di quale lato di
+//    magazzino e' (`magazzino`): le ubicazioni si leggono da li', e si
+//    chiedono solo se QUEL magazzino `usa_ubicazioni`.
 export const FAMIGLIA = Object.freeze({
   INVENTARI: 'inventari',
   RETTIFICHE: 'rettifiche',
+  TRASFERIMENTI: 'trasferimenti',
 })
+
+function lato(colonna, prefisso, etichetta, magazzino = null) {
+  return Object.freeze({ colonna, prefisso, etichetta, magazzino })
+}
+// Il lato unico di inventario e rettifica. `etichetta` e' la foglia i18n
+// (`magazzino.documenti_interni.<foglia>` per i magazzini,
+// `magazzino.documenti_interni.riga.<foglia>` per le ubicazioni).
+const MAGAZZINO_UNICO = lato('magazzino_id', 'magazzino', 'campo_magazzino')
+const MAGAZZINI_UNICO = Object.freeze([MAGAZZINO_UNICO])
+const UBICAZIONI_UNICA = Object.freeze([
+  lato('ubicazione_id', 'ubicazione', 'campo_ubicazione', MAGAZZINO_UNICO),
+])
+const MAGAZZINO_PARTENZA = lato('magazzino_id_from', 'magazzino_from', 'campo_magazzino_from')
+const MAGAZZINO_ARRIVO = lato('magazzino_id_to', 'magazzino_to', 'campo_magazzino_to')
 
 export const FAMIGLIE = Object.freeze({
   [FAMIGLIA.INVENTARI]: Object.freeze({
@@ -112,6 +139,14 @@ export const FAMIGLIE = Object.freeze({
     // La chiave cross-tab della famiglia (producer: i verbi dello store;
     // consumer: `useTabFreshness` della lista). Dall'enum, mai un literal.
     tabEntity: TAB_ENTITIES.INVENTARIO,
+    // La chiave di `NAV_ICONS` (`core/navigation.js`): la stessa icona della
+    // voce di menu, nel titolo del drawer.
+    icona: 'INVENTARI',
+    magazzini: MAGAZZINI_UNICO,
+    ubicazioni: UBICAZIONI_UNICA,
+    // Il costo unitario di riga (vuoto = alla media corrente del registro):
+    // il trasferimento non ce l'ha, la merce si sposta al suo costo.
+    haCosto: true,
     // Il parametro del registro dei movimenti per il deep-link dal POSTED.
     filtroMovimenti: 'inventario_id',
     // La sorgente dei movimenti che il posting scrive: il tipo del documento.
@@ -133,10 +168,50 @@ export const FAMIGLIE = Object.freeze({
     conDescrizione: false,
     haPiano: false,
     tabEntity: TAB_ENTITIES.RETTIFICA,
+    icona: 'RETTIFICHE',
+    magazzini: MAGAZZINI_UNICO,
+    ubicazioni: UBICAZIONI_UNICA,
+    haCosto: true,
     filtroMovimenti: 'rettifica_id',
     sorgente: SORGENTE_MOVIMENTO.RETTIFICA,
   }),
+  // Il trasferimento interno (giro 5 della revisione): la merce si sposta fra
+  // due ubicazioni dello stesso magazzino, o fra due magazzini dello stesso
+  // emittente, senza documento di trasporto.
+  [FAMIGLIA.TRASFERIMENTI]: Object.freeze({
+    codice: FAMIGLIA.TRASFERIMENTI,
+    singolare: 'trasferimento',
+    rotta: 'magazzino-trasferimenti',
+    listaCodice: 'magazzino.trasferimenti',
+    listaRigheCodice: 'magazzino.trasferimento_righe',
+    i18n: 'magazzino.trasferimenti',
+    campoQta: 'qta',
+    // `chk_mag_trasferimenti_qta_pos`: si sposta una quantita' positiva.
+    // `qtaMin` 0 con lo zero escluso: il segno lo dice la direzione dei lati.
+    qtaZeroAmmessa: false,
+    qtaMin: 0,
+    conMotivo: false,
+    conDescrizione: false,
+    haPiano: false,
+    tabEntity: TAB_ENTITIES.TRASFERIMENTO,
+    filtroMovimenti: 'trasferimento_id',
+    sorgente: SORGENTE_MOVIMENTO.TRASFERIMENTO,
+    icona: 'TRASFERIMENTI',
+    magazzini: Object.freeze([MAGAZZINO_PARTENZA, MAGAZZINO_ARRIVO]),
+    ubicazioni: Object.freeze([
+      lato('ubicazione_id_da', 'ubicazione_da', 'campo_ubicazione_da', MAGAZZINO_PARTENZA),
+      lato('ubicazione_id_a', 'ubicazione_a', 'campo_ubicazione_a', MAGAZZINO_ARRIVO),
+    ]),
+    haCosto: false,
+  }),
 })
+
+// Scopo: i lati di ubicazione che la riga CHIEDE: quelli il cui magazzino
+//        `usa_ubicazioni`, letto dal dettaglio del documento (D-L2-m: il flag
+//        letto, mai ricalcolato).
+export function latiUbicazioneAttivi(f, documento) {
+  return f.ubicazioni.filter((l) => documento?.[`${l.magazzino.prefisso}_usa_ubicazioni`] === true)
+}
 
 // Le schede della vista «Disponibilita'»: per magazzino (la vista
 // `vw_disponibilita`) e per articolo (la somma sui magazzini visibili).
@@ -167,7 +242,7 @@ export function chiaveLookupUbicazioni(magazzinoId) {
 
 // L'azione di processo che autorizza il VERBO IRREVERSIBILE (R-3 del brief
 // 2-bis, a catalogo dal 2026-09-23): una sola per la famiglia, perche' il
-// verbo e' lo stesso su inventari e rettifiche.
+// verbo e' lo stesso sulle tre famiglie.
 // ⚠️ Qui serve solo a NASCONDERE il pulsante a chi non ce l'ha: il cancello
 //    vero e' il backend (`post_permission` su `.../registra/`), e resta
 //    fail-closed finche' un profilo non porta l'azione.

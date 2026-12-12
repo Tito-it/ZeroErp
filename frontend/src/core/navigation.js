@@ -116,6 +116,10 @@ export const NAV_ICONS = Object.freeze({
   MAGAZZINI: 'pi pi-warehouse',
   INVENTARI: 'pi pi-list-check',
   RETTIFICHE: 'pi pi-sort-alt',
+  // Il trasferimento interno: la merce che si SPOSTA (le frecce nelle quattro
+  // direzioni: fra scaffali o fra depositi). ⛔ Non `pi-arrow-right-arrow-left`,
+  // che e' `SCAMBIA` (i due pannelli affiancati).
+  TRASFERIMENTI: 'pi pi-arrows-alt',
   DISPONIBILITA: 'pi pi-gauge',
   MOVIMENTI: 'pi pi-book',
   // Osservabilita' (2026-09-19): il registro degli errori tecnici (Amm.
@@ -414,6 +418,9 @@ export const DOMAIN_MENUS = {
     { key: 'magazzini', icon: NAV_ICONS.MAGAZZINI, to: '/magazzino/magazzini' },
     { key: 'inventari', icon: NAV_ICONS.INVENTARI, to: '/magazzino/inventari' },
     { key: 'rettifiche', icon: NAV_ICONS.RETTIFICHE, to: '/magazzino/rettifiche' },
+    // Lo spostamento fra ubicazioni o fra magazzini: dopo le correzioni,
+    // prima di cio' che ne risulta.
+    { key: 'trasferimenti', icon: NAV_ICONS.TRASFERIMENTI, to: '/magazzino/trasferimenti' },
     { key: 'disponibilita', icon: NAV_ICONS.DISPONIBILITA, to: '/magazzino/disponibilita' },
     { key: 'movimenti', icon: NAV_ICONS.MOVIMENTI, to: '/magazzino/movimenti' },
   ],
