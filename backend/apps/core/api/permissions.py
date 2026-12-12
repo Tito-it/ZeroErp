@@ -60,6 +60,7 @@ class MotivoDiniego(StrEnum):
     OGGETTO_SENZA_RICHIESTA = "oggetto_senza_richiesta"
     PASSAGGIO_SENZA_RICHIESTA = "passaggio_senza_richiesta"
     FIGLIO_NON_SCRIVIBILE = "figlio_non_scrivibile"
+    VESTE_NON_AMMESSA = "veste_non_ammessa"
 
 
 # Scopo: L'esito di una decisione di permesso, con cio' che serve a chi la
@@ -581,8 +582,9 @@ class ZeroERPPermission(BasePermission):
         accesso: str | None,
         cache: dict[str, Any],
     ) -> EsitoPermesso:
-        # Il ruolo serve solo al messaggio del diniego d'area (`_esito_livello`):
-        # si legge dopo il bypass, perche' a chi passa non serve.
+        # Il ruolo serve al messaggio del diniego d'area (`_esito_livello`) e
+        # allo skip, che vale per la sola veste OPERATORE. Si legge dopo il
+        # bypass, perche' a chi passa non serve.
         ruolo_app = PermissionResolver.get_ruolo_applicativo(user, cache=cache)
 
         # Azione custom con permesso esplicito
@@ -654,8 +656,22 @@ class ZeroERPPermission(BasePermission):
             # Fail-closed: nessun model collegato e nessun area_funzionale.
             # Le view che intenzionalmente non richiedono area devono
             # dichiarare skip_area_check = True.
+            # ⛔ Lo skip apre la rotta alla sola veste OPERATORE (Q-PROFILO-1,
+            #    Tid 2026-12-12): da quando un cliente entra con un token suo,
+            #    «chiunque sia autenticato» non e' piu' «un operatore», e i
+            #    lookup e i parametri gli davano i dati dell'azienda. Le rotte
+            #    su se' stessi (profilo, password, sessioni, secondo fattore,
+            #    uscita, veste) lo dichiarano con `ogni_veste = True`, e il
+            #    registro `test_skip_area_check_registro` le elenca: una rotta
+            #    nuova nasce chiusa al cliente.
+            #    `is True`: un attributo che non e' il booleano (un mock, un refuso
+            #    con una stringa) non apre niente.
             if getattr(view, "skip_area_check", False):
-                return _CONSENTITO
+                if ruolo_app == RUOLO_APPLICATIVO_OPERATORE or getattr(view, "ogni_veste", False) is True:
+                    return _CONSENTITO
+                return EsitoPermesso(
+                    consentito=False, motivo=MotivoDiniego.VESTE_NON_AMMESSA, ruolo_app=ruolo_app,
+                )
             return EsitoPermesso(consentito=False, motivo=MotivoDiniego.AREA_NON_DEFINITA)
 
         # Risolvi livello (oggetto o area).
@@ -747,6 +763,12 @@ class ZeroERPPermission(BasePermission):
                 "security.permission_denied user_id=%s reason=area_non_definita "
                 "view=%s path=%s",
                 user.id, type(view).__name__, request.path,
+            )
+        elif motivo is MotivoDiniego.VESTE_NON_AMMESSA:
+            logger.warning(
+                "security.permission_denied user_id=%s reason=veste_non_ammessa "
+                "ruolo=%s view=%s path=%s",
+                user.id, esito.ruolo_app, type(view).__name__, request.path,
             )
         elif motivo is MotivoDiniego.FIGLIO_NON_SCRIVIBILE and esito.oggetto:
             # Lo stesso codice del guard dei verbi e del controllo

@@ -49,7 +49,10 @@ vi.mock('./raccogliFormInline', () => ({ raccogliFormInline: () => ({ 'contatto.
 const livello = vi.hoisted(() => ({ value: 'TUTTO' }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (k) => k }) }))
 vi.mock('../../stores/auth', () => ({
-  useAuthStore: () => ({ isObjectBlocked: () => false, getLivelloOggetto: () => livello.value }),
+  useAuthStore: () => ({
+    isObjectBlocked: () => false, getLivelloOggetto: () => livello.value,
+    aggiornaPermessi: () => Promise.resolve(),
+  }),
 }))
 
 const { useNascitaRuolo } = await import('./useNascitaRuolo')

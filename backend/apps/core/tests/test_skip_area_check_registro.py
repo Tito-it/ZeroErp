@@ -20,6 +20,11 @@
 #           il perimetro e' l'identita' stessa (cambio password, le proprie
 #           preferenze) — e allora va DETTO, qui, con la ragione.
 #
+#        3. Lo skip apre la rotta alla sola veste OPERATORE (Q-PROFILO-1, Tid
+#           2026-12-12). Una rotta che vale anche per il cliente lo dichiara con
+#           `ogni_veste = True`, e si elenca qui con la ragione: deve agire su
+#           se' stessi, perche' per un cliente ogni dato dell'azienda e' altrui.
+#
 #        I registri sono a cricchetto: rosso se crescono, rosso anche se calano
 #        senza che la riga venga tolta — un registro che non cala smette di
 #        essere un elenco di eccezioni e diventa il posto in cui si mettono le
@@ -44,6 +49,7 @@ Indice test (0..N):
  1. test_lo_skip_non_convive_con_un_area_dichiarata
  2. test_chi_scrive_con_lo_skip_dichiara_un_permesso
  3. test_chi_e_in_attesa_e_ancora_coperto_dall_area
+ 4. test_chi_vale_per_ogni_veste_e_nel_registro
 """
 
 from dataclasses import dataclass, field
@@ -124,12 +130,35 @@ _SU_SE_STESSI: dict[str, str] = {
 #    view a chiunque sia autenticato.
 _IN_ATTESA_DI_DECISIONE: dict[str, str] = {}
 
+# ✅ Registro 4 — view che valgono per OGNI veste (`ogni_veste = True`), non
+#    per il solo operatore: le rotte di chi agisce su se' stesso, che un
+#    cliente entrato dal portale deve poter chiamare (Q-PROFILO-1, Tid
+#    2026-12-12). ⚠️ Ogni riga deve reggere alla domanda «che cosa legge o
+#    scrive di non suo un cliente?»: la risposta e' «niente». Un lookup, un
+#    parametro, una lista dell'azienda non ci stanno: per il cliente sono dati
+#    altrui, e non li ferma nient'altro.
+_OGNI_VESTE: dict[str, str] = {
+    "apps.core.api.me_view.UserProfileView": "il PROPRIO profilo, nella veste della sessione",
+    "apps.core.api.change_password_view.ChangePasswordView": "cambia la PROPRIA password",
+    "apps.core.api.logout_view.LogoutView": "chiude la PROPRIA sessione",
+    "apps.core.api.scelta_veste_views.VesteDiSessioneView": "le PROPRIE vesti della porta (B5)",
+    "apps.core.api.secondo_fattore_views.SecondoFattoreStatoView": "lo stato del PROPRIO secondo fattore",
+    "apps.core.api.secondo_fattore_views.SecondoFattoreRegistraView": "configura il PROPRIO secondo fattore",
+    "apps.core.api.secondo_fattore_views.SecondoFattoreConfermaView": "conferma il PROPRIO secondo fattore",
+    "apps.core.api.secondo_fattore_views.SecondoFattoreCodiciRecuperoView": "rigenera i PROPRI codici di recupero",
+    "apps.core.api.secondo_fattore_views.SecondoFattoreDisattivaView": "disattiva il PROPRIO secondo fattore",
+    "apps.core.api.sessioni_view.SessioniAttiveListView": "le PROPRIE altre sessioni",
+    "apps.core.api.sessioni_view.SessioneRevocaView": "revoca una PROPRIA sessione",
+    "apps.core.api.sessioni_view.SessioniRevocaTutteView": "revoca le PROPRIE altre sessioni",
+}
+
 
 @dataclass(frozen=True)
 class _Vista:
     chiave: str
     skip: bool
     area_dichiarata: bool
+    ogni_veste: bool = False
     # Metodi di scrittura che la classe SERVE (definiti o ereditati) e per cui
     # la catena non troverebbe un `<metodo>_permission`.
     scritture_scoperte: frozenset[str] = field(default_factory=frozenset)
@@ -182,6 +211,7 @@ def _scansione() -> dict[str, _Vista]:
                 chiave=_chiave(cls),
                 skip=bool(getattr(cls, "skip_area_check", False)),
                 area_dichiarata=area_dichiarata,
+                ogni_veste=getattr(cls, "ogni_veste", False) is True,
                 scritture_scoperte=scoperte,
             )
             viste[vista.chiave] = vista
@@ -285,4 +315,32 @@ class SkipAreaCheckRegistroTests(SimpleTestCase):
             "cioe' le chiama chiunque sia autenticato. Mettere il permesso di "
             "processo PRIMA di togliere `area_funzionale`."
             + _elenco(scoperte),
+        )
+
+    def test_chi_vale_per_ogni_veste_e_nel_registro(self) -> None:
+        """`ogni_veste` apre la rotta al cliente: si dichiara qui, con la ragione.
+
+        ⚠️ Senza lo skip `ogni_veste` e' MUTO (la catena lo legge solo nel ramo
+        dello skip): una view che lo dichiara con un'area dice due cose opposte.
+        """
+        viste = _scansione().values()
+        mute = {v.chiave for v in viste if v.ogni_veste and (not v.skip or v.area_dichiarata)}
+        self.assertEqual(
+            mute, set(),
+            "view con `ogni_veste = True` senza lo skip attivo: l'attributo non fa "
+            "niente. Toglierlo, o togliere l'area." + _elenco(mute),
+        )
+        trovate = {v.chiave for v in viste if v.ogni_veste}
+        nuove = trovate - set(_OGNI_VESTE)
+        self.assertEqual(
+            nuove, set(),
+            "view aperte a OGNI veste (`ogni_veste = True`) che il registro non "
+            "elenca: un cliente le chiama. Lecito solo se agiscono sul chiamante: "
+            "la riga va in `_OGNI_VESTE` con la ragione." + _elenco(nuove),
+        )
+        pagate = set(_OGNI_VESTE) - trovate
+        self.assertEqual(
+            pagate, set(),
+            "righe di `_OGNI_VESTE` che non descrivono piu' una view aperta a ogni "
+            "veste: togliere la riga." + _elenco(pagate),
         )

@@ -259,7 +259,7 @@ proprio, `SceltaVesteRateThrottle` (5 ogni 5 minuti per IP, scope `login_scelta_
 | `GET /api/v1/core/me/veste/` | `VesteDiSessioneView` |
 | `POST /api/v1/core/me/veste/` | `VesteDiSessioneView` |
 
-Autenticati col Bearer, su qualunque porta. La porta è quella della veste del token.
+Autenticati col Bearer, su qualunque porta. La porta è quella della veste del token. Vale per **ogni veste**, anche per il cliente entrato dalla porta (`ogni_veste = True`, Q-PROFILO-1, 2026-12-12): agisce sul chiamante. Le altre rotte senza area sono della sola veste `OPERATORE` ([zeroerp_permission](zeroerp_permission.md)).
 
 - `GET` → `{"data": {"identita_id": 41, "altre": [{"identita_id", "ruolo_applicativo",
   "denominazione"}]}}`: le altre vesti utilizzabili della credenziale sulla porta,

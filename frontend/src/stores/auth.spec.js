@@ -31,6 +31,12 @@ Indice test eseguiti:
     della porta (la base del router, P-PERCORSO-2)
 13) cambiaEmittenteAttivo / cambiaVeste senza access nella risposta → errore, nessun boot
     (`adottaSessioneRiscritta`, una sede per i due cambi)
+14) nome e iniziali sono del soggetto della veste: la società cliente la ragione sociale,
+    la persona nome e cognome, la ditta individuale la ditta da cliente e la persona da
+    operatore; senza soggetto la credenziale, poi il nome utente (R-PROFILO-1)
+15) aggiornaPermessi (D-SO-17): adotta il profilo nuovo; senza profilo non legge;
+    con più chiamate insieme una lettura sola; una lettura fallita lascia il profilo di prima
+16) la pagina torna in primo piano → rilegge, ma non due volte di seguito a pochi secondi
 */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -261,5 +267,72 @@ describe('login «per chi» (B5 di brief-db-accessi-area-clienti §5.5.8)', () =
       vi.unstubAllGlobals()
     }
     expect(assign).not.toHaveBeenCalled()
+  })
+})
+
+describe('chi è entrato, a video (R-PROFILO-1 di brief-db-accessi-area-clienti)', () => {
+  const SOCIETA = { nome: null, cognome: null, ragione_sociale: 'Beta Spa' }
+  const PERSONA = { nome: 'Anna', cognome: 'Neri', ragione_sociale: null }
+  const DITTA = { nome: 'Anna', cognome: 'Neri', ragione_sociale: 'Officina Neri' }
+  const CREDENZIALE = { first_name: 'Ugo', last_name: 'Bianchi', username: 'ugo@example.invalid' }
+
+  it.each([
+    ['società cliente', 'CLIENTE', SOCIETA, CREDENZIALE, 'Beta Spa', 'BE'],
+    ['persona cliente', 'CLIENTE', PERSONA, CREDENZIALE, 'Anna Neri', 'AN'],
+    ['ditta individuale cliente', 'CLIENTE', DITTA, CREDENZIALE, 'Officina Neri', 'OF'],
+    ['la stessa, da operatore', 'OPERATORE', DITTA, CREDENZIALE, 'Anna Neri', 'AN'],
+    ['soggetto senza nome', 'CLIENTE', {}, CREDENZIALE, 'Ugo Bianchi', 'UB'],
+    ['solo il nome utente', 'CLIENTE', null, { username: 'ugo@example.invalid' }, 'ugo@example.invalid', 'UG'],
+  ])('14) %s', (_caso, ruolo, soggetto, utente, nome, iniziali) => {
+    const auth = useAuthStore()
+    auth.user = { ruolo_applicativo: ruolo, soggetto, utente }
+    expect(auth.displayName).toBe(nome)
+    expect(auth.iniziali).toBe(iniziali)
+  })
+
+  it('14-bis) nessun profilo → nome vuoto e «?»', () => {
+    const auth = useAuthStore()
+    expect(auth.displayName).toBe('')
+    expect(auth.iniziali).toBe('?')
+  })
+})
+
+describe('i permessi riletti a sessione aperta (D-SO-17, brief-db-be-fe-permessi-sotto-oggetti §5.11)', () => {
+  const PRIMA = { permessi_oggetto: { 'anagrafiche.indirizzo': 'TUTTO' } }
+  const DOPO = { permessi_oggetto: { 'anagrafiche.indirizzo': 'LETTURA' } }
+
+  it('15) adotta il profilo nuovo, una lettura per volta; senza profilo non legge', async () => {
+    const auth = useAuthStore()
+    await auth.aggiornaPermessi()
+    expect(apiGet).not.toHaveBeenCalled()
+
+    auth.user = PRIMA
+    apiGet.mockResolvedValue({ data: { data: DOPO } })
+    await Promise.all([auth.aggiornaPermessi(), auth.aggiornaPermessi()])
+    expect(apiGet).toHaveBeenCalledTimes(1)
+    expect(apiGet).toHaveBeenCalledWith('/core/me/')
+    expect(auth.getLivelloOggetto('anagrafiche', 'indirizzo')).toBe('LETTURA')
+  })
+
+  it('15-bis) una lettura fallita lascia il profilo di prima', async () => {
+    const auth = useAuthStore()
+    auth.user = PRIMA
+    apiGet.mockRejectedValue(new Error('rete'))
+    await auth.aggiornaPermessi()
+    expect(auth.user).toEqual(PRIMA)
+  })
+
+  // ⚠️ Gli store dei test precedenti ascoltano ancora la finestra (uno per
+  //    Pinia): si conta la DIFFERENZA fra i due eventi, non il totale.
+  it('16) la pagina torna in primo piano → rilegge, non due volte a pochi secondi', async () => {
+    const auth = useAuthStore()
+    auth.user = PRIMA
+    apiGet.mockResolvedValue({ data: { data: DOPO } })
+    window.dispatchEvent(new Event('focus'))
+    await vi.waitFor(() => expect(auth.getLivelloOggetto('anagrafiche', 'indirizzo')).toBe('LETTURA'))
+    const letture = apiGet.mock.calls.length
+    document.dispatchEvent(new Event('visibilitychange'))
+    await Promise.resolve()
+    expect(apiGet.mock.calls.length).toBe(letture)
   })
 })

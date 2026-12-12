@@ -8,6 +8,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useClientiStore } from '../stores/clienti'
 import { useListaConfigurabilePage } from '../../core/composables/useListaConfigurabilePage'
+import { useFigliSoggetto } from '../composables/useFigliSoggetto'
 import { useTabFreshness } from '../../core/composables/useTabFreshness'
 import { exportClienti } from '../api/anagrafiche'
 import { MANAGE_ICONS, TIPO_RUOLO, TAB_ENTITIES } from '../../core/constants'
@@ -49,6 +50,7 @@ const router = useRouter()
 const store = useClientiStore()
 const isBlocked = useInjectBlocked()
 
+const { motivoNascita } = useFigliSoggetto()
 const {
   searchText, onPage, onSort, applyFilters, paginatorProps, tablePage,
   listaRef, dirty,
@@ -58,6 +60,9 @@ const {
   exportFn: exportClienti,
   getExportParams: (fmt) => buildExportParams(fmt),
   newTooltipKey: 'anagrafiche.clienti.nuovo_cliente',
+  // La nascita scrive anche indirizzi e contatti: senza permesso su di loro
+  // «Nuovo» e' spento col motivo (D-SO-17).
+  newMotivo: motivoNascita,
   onNew: () => emit('new'),
 })
 

@@ -29,6 +29,7 @@ l'ultimo evento per ogni `sid`.
 ### Input
 
 - **Autenticazione**: JWT Bearer token (header `Authorization: Bearer <access_token>`)
+- **Vesti**: Vale per **ogni veste**, anche per il cliente entrato dalla porta (`ogni_veste = True`, Q-PROFILO-1, 2026-12-12): agisce sul chiamante. Le altre rotte senza area sono della sola veste `OPERATORE` ([zeroerp_permission](zeroerp_permission.md)).
 - **Parametri di query** (contratto di lista standard, lista a catalogo
   `core.sessioni_attive`):
 
@@ -100,6 +101,7 @@ Ogni elemento di `results`:
 ### Input
 
 - **Autenticazione**: JWT Bearer token (header `Authorization: Bearer <access_token>`)
+- **Vesti**: Vale per **ogni veste**, anche per il cliente entrato dalla porta (`ogni_veste = True`, Q-PROFILO-1, 2026-12-12): agisce sul chiamante. Le altre rotte senza area sono della sola veste `OPERATORE` ([zeroerp_permission](zeroerp_permission.md)).
 - **URL param**: `jti` (string) — `sid` della sessione da revocare
 - **Body**: nessuno
 

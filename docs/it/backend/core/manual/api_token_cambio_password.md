@@ -87,7 +87,7 @@ token_plain, token_hash = token_service.nuova_coppia()
 
 ### POST /api/v1/auth/change-password/
 
-Autenticazione: JWT (operatore autenticato).
+Autenticazione: JWT. Vale per **ogni veste**, anche per il cliente entrato dalla porta (`ogni_veste = True`, Q-PROFILO-1, 2026-12-12): agisce sul chiamante. Le altre rotte senza area sono della sola veste `OPERATORE` ([zeroerp_permission](zeroerp_permission.md)).
 
 ```http
 POST /api/v1/auth/change-password/

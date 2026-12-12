@@ -11,6 +11,7 @@
 //  2. la nascita chiede la scrittura su contatto E indirizzo, e nomina i mancanti
 //  3. il conto bancario non c'entra con la nascita
 //  4. senza override vale l'area
+//  5. `aggiornaPermessi` rilegge i livelli dallo store (D-SO-17)
 // ------------------------------------------------------------
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
@@ -56,5 +57,17 @@ describe('useFigliSoggetto', () => {
     const f = conOggetti({}, 'LETTURA')
     expect(f.bloccato('indirizzo')).toBe(false)
     expect(f.motivoNascita.value).toBeTruthy()
+  })
+})
+
+describe('useFigliSoggetto — la rilettura dei livelli', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+
+  it('aggiornaPermessi chiede allo store di rileggere il profilo', async () => {
+    const { useAuthStore } = await import('../../stores/auth')
+    const f = conOggetti({})
+    const spia = vi.spyOn(useAuthStore(), 'aggiornaPermessi').mockResolvedValue(undefined)
+    await f.aggiornaPermessi()
+    expect(spia).toHaveBeenCalledTimes(1)
   })
 })

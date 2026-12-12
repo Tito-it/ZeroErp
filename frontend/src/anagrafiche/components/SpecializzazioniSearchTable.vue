@@ -32,6 +32,7 @@ import RowActionsMenu from '../../core/components/RowActionsMenu.vue'
 import SearchHint from '../../core/components/SearchHint.vue'
 import { useAzioniAttivo } from '../../core/composables/useAzioniAttivo'
 import { useListaConfigurabilePage } from '../../core/composables/useListaConfigurabilePage'
+import { useFigliSoggetto } from '../composables/useFigliSoggetto'
 import { useInjectBlocked, useInjectReadonly } from '../../core/composables/useReadonlyMode'
 import { useStoreFilterBindings } from '../../core/composables/useStoreFilterBindings'
 import { useTabFreshness } from '../../core/composables/useTabFreshness'
@@ -58,6 +59,7 @@ const isBlocked = useInjectBlocked()
 const isReadonly = useInjectReadonly()
 const k = (chiave) => `${props.prefisso}.${chiave}`
 
+const { motivoNascita } = useFigliSoggetto()
 const {
   searchText, onPage, onSort, applyFilters, paginatorProps, tablePage,
   listaRef, dirty,
@@ -68,6 +70,9 @@ const {
   // La lista che si sta guardando, dalla sede unica dello store.
   getExportParams: (formato) => ({ formato, ...props.store.paramsFiltro() }),
   newTooltipKey: k('nuovo'),
+  // La nascita scrive anche indirizzi e contatti: senza permesso su di loro
+  // «Nuovo» e' spento col motivo (D-SO-17).
+  newMotivo: motivoNascita,
   onNew: () => emit('new'),
 })
 

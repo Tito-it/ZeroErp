@@ -65,6 +65,7 @@ vi.mock('../../stores/auth', () => ({
   useAuthStore: () => ({
     emittenteScritturaId: 1, emittenteScritturaNome: 'Azienda Uno',
     isObjectBlocked: () => false, getLivelloOggetto: () => livello.value,
+    aggiornaPermessi: () => Promise.resolve(),
   }),
 }))
 vi.mock('../../core/composables/useNotify', () => ({

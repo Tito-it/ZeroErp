@@ -87,9 +87,8 @@
 
 ## 4. L'ingresso dalla porta
 
-⚠️ **A video il cliente oggi non entra** (§6): il form chiama la porta giusta, ma il profilo rifiuta chi non è
-operatore (R-PROFILO-1). Il §4.1 lo prova; i passi dopo chiamano l'API dalla **console del browser in
-incognito**, aperto sulla pagina della porta (`…/ProvaX/login`), così la chiamata passa dallo stesso proxy
+Dal 2026-12-11 il cliente entra a video (R-PROFILO-1): il §4.1 lo prova dal form. I passi da 4.2 in poi chiamano
+l'API dalla **console del browser in incognito**, aperto sulla pagina della porta (`…/ProvaX/login`), così la chiamata passa dallo stesso proxy
 dell'app.
 
 ```js
@@ -115,12 +114,13 @@ const me = async (access) => {
 
 | | Cosa fare | Cosa deve succedere | Se non succede |
 | --- | --- | --- | --- |
-| **4.1** | Incognito, `…/ProvaX/login`: entra con email e password del cliente A dal **form** | Il primo campo è **Email** e non c'è il link «Accesso operatori». Si entra, sotto `/ProvaX/portale` | Campo «Username», o «L'utente non ha accesso a questo canale» = il form chiama la porta dell'amministrazione: `GET /core/porta/` non dice `porta: true` |
+| **4.1** | Incognito, `…/ProvaX/login`: entra con email e password del cliente A dal **form** | Il primo campo è **Email** e non c'è il link «Accesso operatori». Si entra, sotto `/ProvaX/portale`: in testata le iniziali del cliente, e nella scheda che si apre da lì il suo nome e «Cliente». Non c'è la lente della ricerca, e Ctrl+K non apre niente. Menu e linguetta dicono «Portale» e «Home» | Nome di un'altra persona, o dell'operatore = il profilo non è quello della veste. Campo «Username», o «L'utente non ha accesso a questo canale» = il form chiama la porta dell'amministrazione: `GET /core/porta/` non dice `porta: true` |
 | **4.1-bis** | Dalla stessa pagina: «Password dimenticata?» | Chiede l'**email** | «Nome utente o email» = la pagina non sa di essere di una porta |
 | **4.1-ter** | Pagina dell'operatore, senza porta: `/login` | Chiede **Username**, e l'operatore entra come sempre | — |
 | **4.1-quater** | Solo se X ha una porta **senza percorso**: apri `/login` su quell'host | Chiede l'**Email**; «Accesso operatori» passa a **Username**, e da lì l'operatore entra | Nessun link = l'operatore resta fuori da quell'host |
 | **4.2** | Console: `const a = await entra('<email di A>', '<password>')` | **200** con `access` nel corpo (il refresh esce nel cookie) | `E_PORTA_NON_TROVATA` = la porta di 1.3 non combacia con host e percorso |
 | **4.3** | `await me(a.access)` | `ruolo: "CLIENTE"`, `super: false`, nessuna area dell'operatore | `super: true` o le aree dell'operatore = il resolver non legge la veste della sessione |
+| **4.3-bis** | `fetch('/api/v1/anagrafiche/risorse-umane/lookup/', { headers: { Authorization: `Bearer ${a.access}` } }).then(r => r.status)`, poi lo stesso con `/api/v1/core/parameters/settings/` | **403** tutte e due: le rotte senza area sono della sola veste `OPERATORE` (Q-PROFILO-1) | 200 = il cliente legge i dipendenti e i parametri dell'azienda |
 | **4.4** | `await entra('<email di A>', '<password>', '/ProvaY/login')` | **403** `E_VESTE_NON_ATTIVA`: la veste di A vale presso X, non presso Y | 200 = la porta non filtra le vesti per azienda |
 | **4.5** | `await entra('<email di A>', '<password>', '/NonEsiste/login')` | `E_PORTA_NON_TROVATA` | — |
 | **4.6** | `await entra('<email di A>', '<password>', 'ProvaX/login')` (senza la `/`) | `E_AUTH_CHIAMATA_NON_VALIDA` | — |
@@ -146,10 +146,12 @@ const me = async (access) => {
 
 ## 6. 🔴 I punti già noti, da confermare a video
 
-- **Il cliente non entra ancora (2026-12-11).** Il form chiama la porta giusta e prende il token, poi
-  `/api/v1/core/me/` risponde 400: il profilo nel DB vuole la veste di operatore (R-PROFILO-1 in
-  [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.15.16, A). I passi 4.1 e 4.3 falliscono
-  finché non è fatto.
+- ✅ **Il cliente entra (2026-12-11).** Fino a quel giorno `/api/v1/core/me/` rispondeva 400, perché il profilo
+  voleva la veste di operatore (R-PROFILO-1 in
+  [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.15.16, A).
+- **Ricaricare la pagina molte volte di fila riporta al login.** Nginx frena i rinnovi del token ravvicinati e
+  risponde 429: fra un ricaricamento e l'altro si aspetta qualche secondo.
+- ✅ **Il cliente non legge più elenchi che non sono suoi** (Q-PROFILO-1, 2026-12-12): lo prova il §4.3-bis.
 - **Il collaudo delle sessioni per veste**
   ([collaudo-in-app-accessi-sessioni-per-veste](collaudo-in-app-accessi-sessioni-per-veste.md)) costruisce
   le sue persone con l'**invito allo shop** (§0.2) e prova «Disattiva accesso shop» (§4.2), entrambi ritirati
@@ -159,6 +161,8 @@ const me = async (access) => {
 
 | Data | Che cosa |
 | --- | --- |
+| 2026-12-12 | §4.3-bis: il cliente non apre le rotte senza area (Q-PROFILO-1); §6 riallineato |
+| 2026-12-11 | Il cliente entra dal form (R-PROFILO-1): §4.1 con ciò che si vede in testata, tolto l'avviso, §6 riallineato |
 | 2026-12-11 | Il form di login segue la porta: §4.1 riscritto, aggiunti §4.1-bis … quater; nel §6 il profilo che rifiuta il cliente (R-PROFILO-1) |
 | 2026-12-11 | «Prima di cominciare»: con `DEBUG` spento la mail parte davvero |
 | 2026-12-10 | §5.4: `activate-shop` risponde 404, la rotta è tolta; tolto dal §6 il punto sui due stub, ritirati |

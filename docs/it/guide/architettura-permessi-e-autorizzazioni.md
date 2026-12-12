@@ -218,6 +218,14 @@ per gli oggetti. Le leggono i resolver puntuali usati dal backend
 `/me/` consegna al frontend e il pannello permessi. Il frontend non ricalcola
 la catena: legge i livelli gia' risolti.
 
+Un livello cambiato mentre l'operatore lavora lo applica **subito** il backend,
+alla chiamata dopo. Lo schermo lo sa quando rilegge `/me/`, e lo rilegge in tre
+momenti: al primo rifiuto per un livello, all'apertura di una creazione che
+scrive anche altri oggetti (un cliente con i suoi indirizzi e contatti) e quando
+la pagina torna in primo piano. Fino al 2026-12-12 lo rileggeva solo al login e
+al ricaricamento: un pulsante restava acceso su un permesso gia' tolto, e
+l'operatore se ne accorgeva al salvataggio.
+
 > Il default e' sempre il piu' restrittivo: se non c'e' configurazione,
 > l'accesso e' negato.
 
@@ -692,6 +700,11 @@ occupano solo di:
    (es. `PortaleBasePermission` rifiuta un JWT con `ruolo_applicativo =
    OPERATORE`)
 2. tradurre l'azione DRF in una richiesta di verifica area/azione
+
+⛔ In `ZeroERPPermission` la rotta senza area (`skip_area_check`) è aperta alla sola veste `OPERATORE`.
+Le altre vesti passano solo dove la view dichiara `ogni_veste = True`: le rotte su sé stessi, elencate in
+`test_skip_area_check_registro` (Q-PROFILO-1, Tid 2026-12-12). Prima lo skip apriva a chiunque fosse
+autenticato, e da quando un cliente ha un token suo voleva dire anche al cliente.
 
 **Come funziona (comune a tutte e tre):**
 

@@ -53,11 +53,14 @@ export function useNascitaRuolo(tipoRuolo, { onAbbandono = null } = {}) {
   // ⚠️ Prima di `seguiSoggettoDelRuolo`: il `watch` valuta il getter subito (TDZ).
   const scelta = useSceltaSoggetto(tipoRuolo, { onAbbandono })
   const soggetto = scelta.soggetto
-  const { motivoNascita } = useFigliSoggetto()
+  const { motivoNascita, aggiornaPermessi } = useFigliSoggetto()
   indirizzo.seguiSoggettoDelRuolo(tipoRuolo, () => soggetto.value?.id)
 
   // Scopo: l'apertura del drawer in creazione: form vuoti e la ricerca aperta.
+  //        I permessi si rileggono subito: mentre l'operatore cerca il
+  //        soggetto, `motivoPermesso` si allinea al livello di adesso (D-SO-17).
   function avvia() {
+    aggiornaPermessi()
     reset()
     scelta.avvia()
   }

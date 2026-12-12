@@ -1,8 +1,8 @@
 # Brief DB · BE · FE — Il permesso sul sotto-oggetto
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-11
+## ⏭️ Chi riparte — aggiornato al 2026-12-12
 
-**Riparte: Tid, con la prova a video** (passo 6-quater, il copione è nel §5.10). Il passo 6-ter è chiuso il 2026-12-11: il
+**Riparte: Tid, con la prova a video** (passo 6-quater, il copione è nel §5.10, più il punto 7 del §5.11). Il 2026-12-12 la prova ha trovato che lo schermo non vedeva un livello cambiato a sessione aperta: D-SO-17 è decisa e costruita (§5.11). Il passo 6-ter è chiuso il 2026-12-11: il
 presidio e i tre commenti sono corretti, e la catena è provata sul DB vero coi livelli assegnati. Il passo 6 è chiuso il 2026-12-11: applicato su dbdev e scratch, verificato, pgTAP verdi e committato. Il passo 5 (BE e
 FE) è costruito il 2026-12-11 e provato coi test, non ancora a video (§5.8). Il passo 4 è chiuso lo stesso giorno (§5.7). Analisi fatta il 2026-12-04 (§5), D-SO-10 … D-SO-15 decise lo
 stesso giorno (§5.5). D-SO-4, D-SO-5, D-SO-6, D-SO-8 e D-SO-9 sono decise il 2026-12-04 (§3-bis); D-SO-7 è caduta con D-SO-5 (a). D-SO-1 … D-SO-3 decise il 2026-12-04 (§3); l'analisi critica dello stesso giorno ha
@@ -22,10 +22,11 @@ corretto il §1 e aperto le domande del §3-bis. Nasce dalla riscrittura di
 | 6-bis | Tid | `/verifica-db` in una sessione nuova ✅ 2026-12-11; l'apply su dbdev e scratch ✅ 2026-12-11; il runner dei tre pgTAP toccati, la doc rigenerata e il commit ✅ 2026-12-11 | §5.9 | 6 |
 | 6-ter | team BE/FE | Togliere `indirizzo` e `contatto` da `_IN_ATTESA_DI_CATALOGO`; tre commenti indietro; la prova della catena sul DB vero ✅ 2026-12-11 | §5.10 | 6-bis |
 | 6-quater | Tid | La prova a video, col copione; il commit del 6-ter | §5.10 | 6-ter |
+| 6-quinquies | team BE/FE | D-SO-17: i permessi riletti a sessione aperta, il «Nuovo» delle nascite spento col motivo ✅ 2026-12-12, committato (`9b82f040e`) | §5.11 | 6-quater |
 | 7 | sessione DB | Verifica del ritorno BE/FE; archiviazione | — | 6-quater |
 
-**Decisioni aperte di Tid:** nessuna.
-**Da committare:** il passo 6-ter (§5.10). I passi 4, 5 e 6 sono committati il 2026-12-11 (§5.7, §5.8, §5.9).
+**Decisioni aperte di Tid:** nessuna (D-SO-17 decisa il 2026-12-12, §5.11).
+**Da committare:** niente. Il 6-ter è in `a928bef23` (2026-12-11), il 6-quinquies in `9b82f040e` (2026-12-12); i passi 4, 5 e 6 sono committati il 2026-12-11 (§5.7, §5.8, §5.9).
 
 > **Chi scrive:** sessione backend (`dev/backend-tid`), 2026-12-02. **A chi:** Tid; poi team DB e team BE/FE.
 >
@@ -704,3 +705,57 @@ posto di `has_profilo_applicabile_per_area`; i quattro casi sono in `core/tests/
 manuali `permissions_resolver`, `zeroerp_permission`, `error-handling-api` e `fn_get_profili_accesso_applicabili`. Guide
 (`guide_coinvolte.py`): `architettura-permessi-e-autorizzazioni`, `risorse-umane-e-accessi` e `architettura-multi-face-auth` coerenti,
 nessuna descrive il messaggio del diniego.
+
+### 5.11 La prova a video, primo rilievo: il livello cambiato a sessione aperta (2026-12-12)
+
+**Il fatto** (Tid, operatore `pochi`, copione punto 2). In «Nuovo cliente» il «Salva» era acceso con `indirizzo` in `LETTURA`;
+il `POST anagrafiche/clienti/` è tornato 403 `E_PERMESSO_NEGATO` (`figlio_non_scrivibile`), a dati già tutti caricati.
+
+**La causa non è il drawer.** Il DB risponde giusto (`fn_get_user_object_permissions_map`: `anagrafiche.indirizzo = LETTURA`), e
+`ClienteDrawer` spegne il «Salva» con `nascita.motivoPermesso`. Ma il frontend legge i livelli **una volta**, dal profilo di `/me/`,
+e il livello è stato cambiato **dopo** l'ultima lettura, senza ricaricare la pagina (UTC, da `dbops.request_log` e dalla riga
+dell'eccezione): ultimo `GET /me/` 09:52:50, eccezione su `indirizzo` scritta 09:59:30, `POST` rifiutato 10:05:12. Fino al 403 lo
+schermo ha visto il livello dell'area, `TUTTO`.
+
+**È un difetto del modello, non della prova**: un livello cambiato a sessione aperta lo vede il backend subito, lo schermo solo
+al ricaricamento. Vale per ogni pulsante che si spegne su un livello, non solo per le nascite. Lo stesso problema, per gli
+obblighi della credenziale, è già risolto: al 403 dell'obbligo `api.js` rilegge il profilo (`portaAllObbligo`).
+
+✅ **D-SO-17 — Lo schermo e il livello cambiato a sessione aperta** (Tid, 2026-12-12: **(a) + (b) + (c)**).
+
+* (a) **al 403 di un livello il frontend rilegge il profilo**, prima di consegnare l'errore al gesto: il drawer resta aperto
+  coi dati, e il «Salva» si spegne col motivo;
+* (b) **lo rilegge all'apertura di una nascita** e quando la pagina torna in primo piano;
+* (c) **chi non può far nascere non comincia**: il «Nuovo» delle liste e il «Crea nuovo» della ricerca del soggetto sono
+  spenti, col motivo;
+* (d) scartata: lasciar nascere il cliente senza scrivere gli indirizzi a chi non li scrive. Revocava D-SO-4 (a) del
+  2026-12-04, e la nascita del ruolo copia comunque gli indirizzi obbligatori.
+
+**Costruito** (2026-12-12, solo FE: il backend applicava già il livello):
+
+| Dove | Che cosa |
+| --- | --- |
+| `stores/auth.js` | `aggiornaPermessi()`: rilegge `/core/me/` (solo il profilo: lingua, tema e preferiti restano del login), una alla volta; fallita, lascia il profilo di prima. Ascolta `visibilitychange` e `focus`, non più di una rilettura ogni 10 secondi. `fetchProfile` e lei leggono da una sede sola, `leggiProfilo` |
+| `core/api.js` | al 403 `E_PERMESSO_NEGATO` o `E_REPARTO_SENZA_PROFILO` rilegge i permessi, poi consegna l'errore. Gli altri 403 no |
+| `useListaConfigurabilePage` | l'opzione `newMotivo`: il «Nuovo» resta, spento, col motivo nel tooltip |
+| liste di clienti, fornitori, soggetti, specializzazioni (vettori, PSP) | `newMotivo: motivoNascita` |
+| `SoggettoResolver` | «Crea nuovo» spento col motivo; all'apertura rilegge i permessi |
+| `useFigliSoggetto` | `aggiornaPermessi()`, chiamata da `useNascitaRuolo.avvia`, `SoggettoDrawer` in creazione e `SoggettoResolver` |
+| `test/permessi.js` | coi livelli fissati dal test la rilettura non legge niente: con `core/api` finto avrebbe adottato la risposta finta |
+
+**Provato:** 269 test vitest dei moduli toccati e dei loro consumatori, verdi; nuovi i casi 15-16 di `stores/auth.spec.js`,
+il 5 di `core/api.spec.js`, il 7 di `useListaConfigurabilePage.spec.js` e il 5 di `useFigliSoggetto.spec.js`. Lint e guard
+puliti. ⚠️ Non provato a video.
+
+**Guide** (`guide_coinvolte.py`, 2026-12-12): `architettura-permessi-e-autorizzazioni` §3 e `soggetti-e-ruoli-anagrafici`
+(la nascita) erano indietro, aggiornate; catalogo BB FE aggiornato (`useAuthStore`, `api`, `useListaConfigurabilePage`,
+`useFigliSoggetto`, `SoggettoResolver`), l'indice non cambia. `gestione-degli-indirizzi` e `gestione-dei-contatti` coerenti:
+dicono che il livello lo applicano backend e pulsanti, non quando lo schermo lo rilegge.
+
+**Il copione, punto 7** (Tid). Con l'operatore di prova collegato e la sua pagina aperta sulla lista clienti:
+
+1. da un'altra finestra, `indirizzo` in `LETTURA`;
+2. tornati alla pagina dell'operatore, senza ricaricare: il «Nuovo» dei clienti è spento, col motivo nel tooltip;
+3. riportato `indirizzo` in `TUTTO` e tornati alla pagina: il «Nuovo» si riaccende;
+4. con la pagina già su «Nuovo cliente» e il livello tolto da un'altra finestra: il «Salva» prende il 403 una volta,
+   e subito dopo è spento col motivo, coi dati ancora nel drawer.

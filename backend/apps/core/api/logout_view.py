@@ -34,6 +34,8 @@ class LogoutView(DomainAPIView):
     """Logout utente: revoca della sessione del refresh + evento LOGOUT."""
 
     skip_area_check = True
+    # Su se' stessi: vale per ogni veste, anche il cliente (Q-PROFILO-1).
+    ogni_veste = True
     # Si deve poter uscire anche con un obbligo pendente (cancello_obblighi).
     obblighi_ammessi = TUTTI_GLI_OBBLIGHI
 

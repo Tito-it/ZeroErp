@@ -35,7 +35,12 @@
 // utility custom prima di "Nuovo". `onReload` (opzionale) sostituisce il
 // comando del pulsante "Ricarica" per le pagine che devono ricaricare anche
 // altro insieme alla lista (il caller richiama `reload` dentro il proprio
-// handler).
+// handler). `newMotivo` (opzionale: un ref, un computed o un getter) e' la
+// frase per cui «Nuovo» non si puo' usare: il pulsante resta, spento, e il
+// tooltip la dice. Serve a chi crea qualcosa che scrive anche ALTRI oggetti, e
+// non puo' scriverli (la nascita di un cliente scrive indirizzi e contatti,
+// D-SO-17 di brief-db-be-fe-permessi-sotto-oggetti): senza, l'operatore
+// compilava tutto e lo scopriva al «Salva».
 
 import { computed, ref, unref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -60,6 +65,7 @@ export function useListaConfigurabilePage(
     getExportParams = () => ({}),
     newTooltipKey,
     newLabelKey = null,
+    newMotivo = null,
     onNew,
     searchTableOptions = {},
     extraActions = null,
@@ -68,6 +74,8 @@ export function useListaConfigurabilePage(
 ) {
   const { t } = useI18n()
   const search = useSearchTable(store, searchTableOptions)
+  // La frase che spegne «Nuovo», o niente (`newMotivo` sopra).
+  const motivoNuovo = () => (typeof newMotivo === 'function' ? newMotivo() : unref(newMotivo)) || undefined
 
   // Cancello di perimetro emittente (P-2b): la conclusione la fa il BACKEND e
   // arriva nella config (`richiede_scelta_emittente`); <ListaConfigurabile>
@@ -241,7 +249,9 @@ export function useListaConfigurabilePage(
         //    l'intera `pageActions` — che e' quello che
         //    `CanaliIncassoSearchTable` ha fatto, perdendo le utility del BB.
         label: newLabelKey ? t(newLabelKey) : t('common.new'),
-        tooltip: newTooltipKey ? t(newTooltipKey) : t('common.new'),
+        ...(motivoNuovo()
+          ? { tooltip: motivoNuovo(), disabled: true }
+          : { tooltip: newTooltipKey ? t(newTooltipKey) : t('common.new') }),
         icon: MANAGE_ICONS.ADD,
         hideWhenReadonly: true,
         command: onNew,

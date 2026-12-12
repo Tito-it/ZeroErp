@@ -20,6 +20,7 @@
 //   const { bloccato, motivoBlocco, motivoNascita } = useFigliSoggetto()
 //   :disabled="bloccato(READONLY_MODELS.CONTATTO)"
 //   :save-disabled="!canSave || (!isEdit && !!motivoNascita)"
+//   all'apertura di una nascita: aggiornaPermessi()
 // ------------------------------------------------------------
 
 import { computed } from 'vue'
@@ -41,7 +42,10 @@ const FIGLI_DELLA_NASCITA = [READONLY_MODELS.CONTATTO, READONLY_MODELS.INDIRIZZO
 //   - `motivoBlocco(figlio)`: la frase, `undefined` se lo legge;
 //   - `motivoScrittura(figli)`: la frase se almeno uno di `figli` non e'
 //     scrivibile (li nomina), `undefined` se lo sono tutti;
-//   - `motivoNascita`: lo stesso, per i figli che una nascita scrive.
+//   - `motivoNascita`: lo stesso, per i figli che una nascita scrive;
+//   - `aggiornaPermessi()`: rilegge i livelli dal backend. Lo chiama chi apre
+//     una nascita, perche' `motivoNascita` non parta da un livello vecchio
+//     (D-SO-17: un livello cambiato a sessione aperta).
 export function useFigliSoggetto() {
   const { t } = useI18n()
   const auth = useAuthStore()
@@ -63,5 +67,8 @@ export function useFigliSoggetto() {
 
   const motivoNascita = computed(() => motivoScrittura(FIGLI_DELLA_NASCITA))
 
-  return { bloccato, motivoBlocco, motivoScrittura, motivoNascita }
+  return {
+    bloccato, motivoBlocco, motivoScrittura, motivoNascita,
+    aggiornaPermessi: () => auth.aggiornaPermessi(),
+  }
 }

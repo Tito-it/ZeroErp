@@ -50,7 +50,7 @@ const { confirmAction } = useConfirmAction()
 const isReadonly = useInjectReadonly()
 // I figli del soggetto hanno ciascuno il suo livello: BLOCCATO, la scheda non li
 // porta e il loro drawer non si apre; non scrivibili, la nascita non si salva.
-const { bloccato, motivoBlocco, motivoScrittura, motivoNascita } = useFigliSoggetto()
+const { bloccato, motivoBlocco, motivoScrittura, motivoNascita, aggiornaPermessi } = useFigliSoggetto()
 const store = useSoggettiStore()
 const { execute, loading, campiErrati } = useApiHandler()
 
@@ -465,6 +465,9 @@ async function onContiBancariSaved() {
 // Quando si chiude, invalida versioni async per scartare risposte in volo.
 watch(() => props.visible, async (val) => {
   if (!val) { fgFv.invalidate(); motiviFv.invalidate(); annullaMotivi(); return }
+  // In creazione il «Salva» dipende dai livelli sui figli: si rileggono, perche'
+  // non partano da quelli del login (D-SO-17).
+  if (!isEdit.value) aggiornaPermessi()
 
   if (isEdit.value && props.itemId) {
     try {

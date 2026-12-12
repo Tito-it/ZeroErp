@@ -28,15 +28,17 @@ Nello stesso file stanno altre tre permission class, descritte in fondo
 
 ```text
 1. Utente non autenticato?                  → nega (DRF: 401 E_NOT_AUTHENTICATED)
-2. is_superuser?                            → OK
-3. PermissionResolver.is_super_admin()?     → OK (binding SUPER_ADMIN)
+2. PermissionResolver.is_super_admin()?     → OK (binding SUPER_ADMIN, solo veste OPERATORE)
+   (⛔ «is_superuser Django → OK» ritirato il 2026-11-24, D-J di brief-db-porte-aperte-dalla-sola-guc)
 4. ViewSet con <action>_permission?         → check_azione() via PermissionResolver
 5. APIView (nessuna action) con <method>_permission? → check_azione()
 6. CRUD standard:
    a. Determina required (view/add/change/delete)
    b. Azione sconosciuta (required = None)? → nega (fail-closed)
    c. Risolvi area funzionale
-   d. Nessuna area? → OK solo se la view dichiara skip_area_check = True, altrimenti nega
+   d. Nessuna area? → OK solo se la view dichiara skip_area_check = True, altrimenti nega.
+      Lo skip vale per la sola veste OPERATORE: le altre vesti passano solo se la
+      view dichiara anche ogni_veste = True, altrimenti nega (veste_non_ammessa)
    e. Risolvi livello (oggetto se c'e' un model, altrimenti area)
    f. Verifica required ∈ LIVELLO_MAP[livello]
 ```
@@ -76,7 +78,8 @@ Ogni diniego dopo l'autenticazione diventa un `PermissionDenied` DRF → **403**
 | `area_funzionale`          | string | Area forzata quando la view non ha queryset         |
 | `<action>_permission`      | string | Codename azione processo per azione ViewSet         |
 | `<method>_permission`      | string | Codename azione processo per metodo HTTP (APIView)  |
-| `skip_area_check`          | bool   | `True` = ammessa anche senza area funzionale (endpoint utility); senza, una view senza area e' negata |
+| `skip_area_check`          | bool   | `True` = ammessa anche senza area funzionale (endpoint utility), **per la sola veste `OPERATORE`**; senza, una view senza area e' negata |
+| `ogni_veste`               | bool   | Solo con `skip_area_check`: `True` apre la view anche alle altre vesti (cliente, fornitore). Per le rotte su se' stessi: profilo, password, sessioni, secondo fattore, uscita, veste. Confronto con `is True`; registro 4 di `test_skip_area_check_registro` (Q-PROFILO-1, 2026-12-12) |
 | `model_permission`         | tuple  | `(app_label, model_name)` per il livello per-oggetto quando la view non ha `queryset` (DomainAPIView con SQL raw) |
 
 Esempio:
@@ -127,6 +130,11 @@ l'attributo `<action>_permission`, l'accesso e' negato con log di sicurezza.
 3. Se nessuna area trovata → **accesso negato** (fail-closed, reason `area_non_definita`),
    salvo che la view dichiari `skip_area_check = True`: solo allora l'endpoint utility senza
    area e' ammesso
+4. ⛔ Lo skip apre alla **sola veste `OPERATORE`** (Q-PROFILO-1, Tid 2026-12-12). Un cliente
+   entrato dalla porta ha un token valido anche sulle rotte di dominio: fino a quel giorno lo
+   skip gliele apriva, e dai lookup leggeva dipendenti, parametri, piano dei conti. Le altre
+   vesti passano solo dove la view dichiara anche `ogni_veste = True`; altrimenti 403, reason
+   `veste_non_ammessa`. Senza veste in sessione (ruolo applicativo `None`) si nega
 
 Il livello si risolve poi per oggetto (`get_livello_oggetto`) se c'e' un model — dal
 `queryset` o, in mancanza, dall'attributo `model_permission` — altrimenti per area
@@ -148,7 +156,7 @@ non vuota, viene salvata su Redis per le request successive.
 Ogni negazione genera un log `logger.warning("security.permission_denied ...")` con:
 
 - `user_id` — ID utente
-- `reason` — tipo di negazione (`azione_negata`, `livello_insufficiente`, `azione_sconosciuta`, `area_non_definita`)
+- `reason` — tipo di negazione (`azione_negata`, `livello_insufficiente`, `azione_sconosciuta`, `area_non_definita`, `veste_non_ammessa` con `ruolo` e `view`, `figlio_non_scrivibile`)
 
 > ⛔ **Il passo «ruolo applicativo = DISABILITATO → nega» e' ritirato** (2026-10-02,
 > brief-db-be-fe-area-accessi R-DB-1): una veste spenta tiene il suo tipo e ha
@@ -176,7 +184,7 @@ Redis nel `finally`. Un utente non autenticato e' negato da `IsAdminZeroERP` e
 |---|---|---|---|
 | `IsAdminZeroERP` | `AdminAPIView` | superuser Django o `PermissionResolver.is_super_admin()` (binding SUPER_ADMIN, senza passare da profili area/override) | log `security.admin_denied`, messaggio "Accesso riservato agli amministratori." |
 | `PortaleBasePermission` | `PortaleAPIView` (`/api/portale/*`) | ruolo applicativo in `RUOLI_PORTALE` (cliente e fornitore portale); nessun controllo di area o livello, lo scope dati e' di RLS + `script.fn_scope_*` | log `security.portale_denied`, messaggio "Accesso riservato agli utenti portale." |
-| `ShopBasePermission` | `ShopAPIView` (`/api/shop/*`) | utente anonimo **ammesso** (catalogo pubblico); se autenticato, ruolo applicativo in `RUOLI_SHOP` (`SHOP_CUSTOMER`). Le view che richiedono login verificano `request.user.is_authenticated` da sole | log `security.shop_denied`, messaggio "Accesso riservato ai clienti shop." |
+| `ShopBasePermission` | `ShopAPIView` (`/api/shop/*`) | utente anonimo **ammesso** (catalogo pubblico); se autenticato, ruolo applicativo in `RUOLI_SHOP` (vuoto dal 2026-12-04: `SHOP_CUSTOMER` ritirata). Le view che richiedono login verificano `request.user.is_authenticated` da sole | log `security.shop_denied`, messaggio "Accesso riservato ai clienti shop." |
 
 ## Dipendenze
 
@@ -185,4 +193,7 @@ Redis nel `finally`. Un utente non autenticato e' negato da `IsAdminZeroERP` e
 
 ## Test
 
-`apps/core/tests/api/test_permissions.py` — test unitari con mock del resolver.
+`apps/core/tests/api/test_permissions.py` — test unitari con mock del resolver (11-bis: lo skip e la veste).
+`apps/core/tests/api/test_permissions_decisione_skip_area.py` — le view vere: lo skip e la veste cliente.
+`apps/core/tests/test_skip_area_check_registro.py` — i registri: skip muto, scritture su se' stessi, `ogni_veste`.
+`apps/core/tests/db/test_me_veste_cliente_db.py` — col Bearer vero di un cliente: 403 sui lookup, 200 sulle rotte su se' stessi.
