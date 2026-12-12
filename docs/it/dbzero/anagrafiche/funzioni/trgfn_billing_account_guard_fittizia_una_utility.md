@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/trgfn_billing_account_guard_fittizia_una_utility.md" %}
 # ⚙️ Funzione `trgfn_billing_account_guard_fittizia_una_utility`
 
 ```sql

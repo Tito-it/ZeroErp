@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/fn_guard_gestione_veste.md" %}
 # ⚙️ Funzione `fn_guard_gestione_veste`
 
 ```sql

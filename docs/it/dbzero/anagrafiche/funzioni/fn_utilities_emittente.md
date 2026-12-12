@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/fn_utilities_emittente.md" %}
 # ⚙️ Funzione `fn_utilities_emittente`
 
 ```sql

@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/fn_reset_del_token.md" %}
 # ⚙️ Funzione `fn_reset_del_token`
 
 ```sql

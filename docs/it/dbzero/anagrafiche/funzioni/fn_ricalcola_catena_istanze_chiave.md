@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/fn_ricalcola_catena_istanze_chiave.md" %}
 # ⚙️ Funzione `fn_ricalcola_catena_istanze_chiave`
 
 ```sql

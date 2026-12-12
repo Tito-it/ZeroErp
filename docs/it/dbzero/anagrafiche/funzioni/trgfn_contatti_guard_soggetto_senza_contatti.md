@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/trgfn_contatti_guard_soggetto_senza_contatti.md" %}
 # ⚙️ Funzione `trgfn_contatti_guard_soggetto_senza_contatti`
 
 ```sql

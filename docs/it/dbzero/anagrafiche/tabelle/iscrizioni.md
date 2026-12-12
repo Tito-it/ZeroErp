@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/iscrizioni.md" %}
 # 📚 Tabella `iscrizioni`
 
 > 📝 **Descrizione**

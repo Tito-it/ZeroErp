@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/fn_soggetto_da_verificare_del_billing_account_visibile.md" %}
 # ⚙️ Funzione `fn_soggetto_da_verificare_del_billing_account_visibile`
 
 ```sql

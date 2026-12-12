@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.istanze_utilities`
 
-> **Ultimo aggiornamento**: 3 dicembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -24,6 +24,7 @@
 > * [anagrafiche.fn_guard_istanza_ba_emittente](/dbzero/anagrafiche/funzioni/fn_guard_istanza_ba_emittente) — un'istanza, un'azienda emittente
 > * [anagrafiche.fn_ricalcola_catena_dell_istanza](/dbzero/anagrafiche/funzioni/fn_ricalcola_catena_dell_istanza) — chi scrive la catena `parent_istanza_id`
 > * [anagrafiche.fn_guard_istanza_pdp_con_cliente](/dbzero/anagrafiche/funzioni/fn_guard_istanza_pdp_con_cliente) — un'istanza con un cliente non cambia PDP
+> * [anagrafiche.fn_guard_pdp_in_servizio](/dbzero/anagrafiche/funzioni/fn_guard_pdp_in_servizio) — su un PDP staccato o dismesso non nasce una fornitura
 > * [anagrafiche.fn_guard_istanza_fittizia_una_utility](/dbzero/anagrafiche/funzioni/fn_guard_istanza_fittizia_una_utility) — un'istanza fittizia ha una sola utility
 > * [anagrafiche.trgfn_clienti_sync_pdp](/dbzero/anagrafiche/funzioni/trgfn_clienti_sync_pdp) — il cliente copia il PDP dell'istanza
 > * [anagrafiche.trgfn_istanze_utilities_guard_clienti_chiave](/dbzero/anagrafiche/funzioni/trgfn_istanze_utilities_guard_clienti_chiave) — l'istanza che entra o esce dalle fittizie
@@ -95,22 +96,30 @@ esterna composta `fk_iu_pdp_id_addr` lo lega alla coppia (PDP, indirizzo): il PD
 quello del luogo dell'istanza. Con un PDP per utility e indirizzo (`uq_pdp_addr_utility`), un luogo ha al più
 un PDP per ogni utility.
 
-Il collegamento non giudica la utility né lo stato del PDP: che il PDP sia della utility del cliente lo
-controlla la scrittura del cliente, che copia il PDP dell'istanza sulla sua riga. Lo stato del PDP lo
-ricalcola la scrittura del cliente, dall'occupazione per periodo.
+Il collegamento non giudica la utility: che il PDP sia della utility del cliente lo controlla la scrittura
+del cliente, che copia il PDP dell'istanza sulla sua riga. Giudica invece lo stato del PDP: un'istanza non
+nasce su un PDP staccato o dismesso e non ci passa (`E_PDP_FUORI_SERVIZIO`). Lo stato del PDP dice solo se il
+punto è in esercizio, staccato o dismesso, e lo decide la rete: non segue i clienti, la cui occupazione la
+dice il loro periodo.
+
+Un'istanza che ha almeno un cliente non cambia PDP e non lo perde (`E_ISTANZA_PDP_CON_CLIENTE`); il primo PDP
+di un'istanza nata senza passa, e si copia subito sui suoi clienti. Le tre regole fra istanza, PDP e servizio
+sono raccontate nella scheda di [anagrafiche.fn_guard_pdp_in_servizio](/dbzero/anagrafiche/funzioni/fn_guard_pdp_in_servizio).
 
 ---
 
 ### La catena delle istanze
 
-`parent_istanza_id` lega un'istanza a quella che l'ha preceduta. Non la sceglie chi scrive l'istanza: la
-riscrive il trigger dei clienti a ogni nascita del cliente e a ogni cambio del suo PDP o della sua data di
-attivazione.
+`parent_istanza_id` lega un'istanza a quella che l'ha preceduta, sullo stesso PDP o, per le istanze
+fittizie, sulla stessa chiave soggetto, utility e azienda. Non la sceglie chi scrive l'istanza: la calcola il
+database dai clienti che sono o sono stati una fornitura, in fila per prima attivazione e, a parità, per id
+dell'istanza. Un'istanza vera senza PDP, o senza clienti, resta senza precedente, e un'istanza non può essere
+la precedente di sé stessa (`chk_istanze_utilities_parent_non_se_stessa`).
 
-* **Con un PDP**, la precedente è l'istanza del cliente più recente sullo stesso PDP, attivato non dopo.
-* **Su un'istanza fittizia**, è l'ultima istanza con la stessa chiave soggetto, utility e azienda.
-* **Su un'istanza vera senza PDP**, la catena non si tocca.
-* Un cliente annullato o senza data di attivazione toglie la sua istanza dalla catena.
+Il ricalcolo scatta dai clienti (nascita, data di attivazione, stato, PDP, cancellazione), dall'istanza
+(cambio di PDP, ingresso o uscita dalle fittizie) e dal collegamento del billing account all'azienda. Il
+racconto intero, coi perimetri, i trigger e i lucchetti, sta nella scheda di
+[anagrafiche.fn_ricalcola_catena_dell_istanza](/dbzero/anagrafiche/funzioni/fn_ricalcola_catena_dell_istanza).
 
 ---
 
@@ -142,11 +151,6 @@ lo passa, si salva nella forma normalizzata (maiuscolo) ed è unico (`uq_istanze
 
 ### ⚠️ Che cosa oggi non copre
 
-* **Niente vieta che un'istanza sia la precedente di sé stessa.** La chiave esterna di `parent_istanza_id`
-  non esclude la riga stessa, e una scrittura diretta della colonna passa; il trigger dei clienti la
-  riscrive solo alla prossima scrittura di un cliente dell'istanza.
-* **Il PDP dell'istanza non è bloccato, e il cliente non lo vede cambiare.** Un cambio di `pdp_id` dopo la
-  nascita del cliente arriva sulla riga del cliente, e sullo stato dei PDP, solo alla sua prossima scrittura.
 * **La cancellazione dell'istanza non tocca la sua unità catastale**, che resta senza nessuno che la nomini.
 * **Nessuno storico.** La tabella non ha il trigger di storico: una modifica dell'istanza (indirizzo, PDP,
   catena) non lascia la versione di prima.
@@ -161,6 +165,8 @@ lo passa, si salva nella forma normalizzata (maiuscolo) ed è unico (`uq_istanze
 * `E_ISTANZA_SENZA_BA` — al COMMIT, un'istanza appena nata senza billing account.
 * `E_ISTANZA_SOGGETTO_IMMUTABILE` — cambio del soggetto.
 * `E_CODICE_NON_MODIFICABILE` — cambio del codice.
+* `E_PDP_FUORI_SERVIZIO` — l'istanza nasce su un PDP staccato o dismesso, o ci passa.
+* `E_ISTANZA_PDP_CON_CLIENTE` — un'istanza con almeno un cliente cambia o perde il PDP.
 
 ---
 
@@ -170,6 +176,10 @@ lo passa, si salva nella forma normalizzata (maiuscolo) ed è unico (`uq_istanze
   (né l'ultimo, né insieme all'istanza: `E_BA_NON_SI_CANCELLA`), un'istanza un'azienda, la coppia bloccata.
 * `db/pgtap/anagrafiche/test-create-istanza-from-pdp.sql` — l'istanza legata al PDP del suo indirizzo.
 * `db/pgtap/anagrafiche/test-istanza-cliente-chain.sql` — la catena delle istanze sullo stesso PDP.
+* `db/pgtap/anagrafiche/test-catena-istanze-v1.sql` — la catena sul PDP e sulla chiave delle fittizie,
+  l'istanza con cliente che non cambia PDP, il primo PDP che si copia sul cliente.
+* `db/pgtap/anagrafiche/test-pdp-in-servizio-e-occupazione-v1.sql` — l'istanza che non nasce su un PDP
+  dismesso.
 * `db/pgtap/anagrafiche/test-simula-subentro.sql` — il subentro: nuova istanza sullo stesso PDP, la catena e
   il catasto clonato.
 * `db/pgtap/anagrafiche/test-catasto-unita-della-sua-istanza-v1.sql` — un'unità per istanza, il clone quando

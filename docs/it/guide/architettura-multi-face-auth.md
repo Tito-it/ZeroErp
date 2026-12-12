@@ -1,6 +1,6 @@
 # Guida — Architettura Multi-Face Auth
 
-> **Ultimo aggiornamento**: 11 dicembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, frontend e analisti funzionali
 >
@@ -493,8 +493,7 @@ porta, e le vesti `FORNITORE_PORTALE`, che non hanno un'azienda e ogni porta apr
 l'indirizzo com'è, e la stessa funzione controlla la veste scelta: il backend non filtra le vesti da sé.
 L'indirizzo è l'**host della richiesta** più il **percorso della pagina** da cui la persona entra, che il
 frontend manda nell'header `X-Pagina-Percorso`; senza header, il solo host. Così la porta `portale.it/rossi`
-si riconosce dalla pagina `portale.it/rossi/login`, e non dal percorso della chiamata API (aggiornato il
-2026-12-04, P-PERCORSO di brief-db-accessi-area-clienti). Il percorso lo dichiara il client, e va bene: la
+si riconosce dalla pagina `portale.it/rossi/login`, e non dal percorso della chiamata API. Il percorso lo dichiara il client, e va bene: la
 porta non apre niente, sceglie fra le vesti che la credenziale ha già. L'host no: un percorso che non
 comincia con `/` è una chiamata non valida (`E_AUTH_CHIAMATA_NON_VALIDA`). Un indirizzo che non è una porta, o una porta spenta, risponde `E_PORTA_NON_TROVATA`.
 Le porte le crea e le modifica il SUPER_ADMIN ([Emittenti fiscali](/guide/emittenti-fiscali)).
@@ -505,8 +504,7 @@ porte si aprono e si spengono a programma acceso), quindi non sta nella build n�
 frontend chiede `GET /api/v1/core/porta/` (anonima) e crea il router con la base che riceve, `/Rossi/`, o `/`
 senza porta o per una porta solo host, che è anche la pagina dell'operatore. Il cambio di veste e di emittente
 ripartono da quella base: il cliente resta sulla sua porta. Se la domanda fallisce, la base è `/`. Una base
-sbagliata non apre niente: la porta la ricontrolla il database al login (aggiornato il 2026-12-04,
-P-PERCORSO-2 di brief-db-accessi-area-clienti).
+sbagliata non apre niente: la porta la ricontrolla il database al login.
 
 **Il form di login segue la porta.** La stessa risposta dice se la pagina è di una porta (`porta`): la base da
 sola non basta, perché una porta solo host ha la base `/` come la pagina dell'operatore. Dalla porta di
@@ -643,7 +641,10 @@ database rifiuterebbe.
    non vale risponde `E_TOKEN`; se la conferma si ferma, anche il consumo si annulla e il link resta buono.
    * **il soggetto non c'è**: nasce dai dati e dagli indirizzi della domanda, **da verificare**
      ([Soggetti e ruoli](/guide/soggetti-e-ruoli-anagrafici#il-soggetto-da-verificare)), cliente
-     dell'azienda della porta, con la credenziale e la veste `CLIENTE` accesa;
+     dell'azienda della porta, con la credenziale e la veste `CLIENTE` accesa. Fa eccezione la domanda
+     di una persona fisica la cui email ha già una credenziale con una veste su un'altra persona fisica
+     (un codice fiscale diverso da quello della domanda): passa all'operatore (`RICHIESTA`,
+     `ALTRA_PERSONA`) e non nasce niente;
    * **il soggetto c'è**: si aggancia da solo soltanto un privato già verificato che ha l'email della
      domanda fra i suoi contatti. Riceve la veste sull'azienda, e ne diventa cliente se non lo era;
    * **altrimenti la domanda passa all'operatore** (`RICHIESTA`), col motivo: l'email è di un'altra

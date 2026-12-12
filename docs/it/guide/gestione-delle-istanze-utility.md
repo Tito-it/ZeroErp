@@ -1,6 +1,6 @@
 # Guida — Gestione delle Istanze Utility
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -21,6 +21,9 @@
 > * [anagrafiche.fn_check_pdp_occupato](/dbzero/anagrafiche/funzioni/fn_check_pdp_occupato) — il PDP è occupato in un giorno (dal periodo dei clienti)
 > * [anagrafiche.fn_cliente_del_pdp](/dbzero/anagrafiche/funzioni/fn_cliente_del_pdp) — il cliente del PDP in un giorno
 > * [anagrafiche.fn_guard_pdp_in_servizio](/dbzero/anagrafiche/funzioni/fn_guard_pdp_in_servizio) — su un PDP staccato o dismesso non nasce una fornitura
+> * [anagrafiche.trgfn_istanze_utilities_guard_pdp_in_servizio](/dbzero/anagrafiche/funzioni/trgfn_istanze_utilities_guard_pdp_in_servizio) — l'istanza non nasce e non passa su un PDP staccato o dismesso
+> * [anagrafiche.trgfn_istanze_utilities_guard_pdp_con_cliente](/dbzero/anagrafiche/funzioni/trgfn_istanze_utilities_guard_pdp_con_cliente) — un'istanza con un cliente riceve il primo PDP ma non lo cambia
+> * [anagrafiche.trgfn_istanze_utilities_ricalcola_catena](/dbzero/anagrafiche/funzioni/trgfn_istanze_utilities_ricalcola_catena) — il PDP dell'istanza arriva ai suoi clienti, e la catena si ricalcola
 > * [script.fn_check_utility_istanza_coerenza](/dbzero/script/funzioni/fn_check_utility_istanza_coerenza) — il check riusabile sulla coppia istanza/utility
 > * [anagrafiche.fn_guard_istanza_ha_ba](/dbzero/anagrafiche/manual/fn_guard_istanza_ha_ba) — un'istanza non resta mai senza billing account
 > * [anagrafiche.fn_guard_istanza_ba_emittente](/dbzero/anagrafiche/manual/fn_guard_istanza_ba_emittente) — i billing account di un'istanza sono di una sola azienda
@@ -32,6 +35,7 @@
 > * [anagrafiche.fn_ricalcola_catena_istanze_chiave](/dbzero/anagrafiche/funzioni/fn_ricalcola_catena_istanze_chiave) — la catena delle istanze fittizie, ricalcolata intera per chiave
 > * [anagrafiche.trgfn_efba_ricalcola_catena_istanze](/dbzero/anagrafiche/funzioni/trgfn_efba_ricalcola_catena_istanze) — il billing account che cambia azienda sposta la catena
 > * [anagrafiche.fn_guard_istanza_fittizia_una_utility](/dbzero/anagrafiche/funzioni/fn_guard_istanza_fittizia_una_utility) — un'istanza fittizia ha un solo servizio
+> * [anagrafiche.trgfn_istanze_utilities_guard_fittizia_una_utility](/dbzero/anagrafiche/funzioni/trgfn_istanze_utilities_guard_fittizia_una_utility) — la stessa regola, quando un'istanza diventa fittizia
 > * [anagrafiche.trgfn_clienti_guard_stato_date](/dbzero/anagrafiche/manual/trgfn_clienti_guard_stato_date) — gli stati del cliente e le loro date
 > * [anagrafiche.trgfn_clienti_guard_data_chiusura_ferma](/dbzero/anagrafiche/funzioni/trgfn_clienti_guard_data_chiusura_ferma) — da chiuso la data di chiusura non cambia
 >
@@ -236,15 +240,17 @@ Quando un'istanza viene collegata a un PDP:
 
 * L'istanza non può essere fittizia (`chk_iu_pdp_not_fittizia`) e deve avere un indirizzo (`chk_iu_pdp_requires_address`)
 * Gli indirizzi devono coincidere: la FK `fk_iu_pdp_id_addr` lega la coppia (PDP, indirizzo) dell'istanza a quella del PDP
+* Il PDP è in esercizio: un'istanza non nasce e non passa su un PDP staccato o dismesso (`E_PDP_FUORI_SERVIZIO`, [trgfn_istanze_utilities_guard_pdp_in_servizio](/dbzero/anagrafiche/funzioni/trgfn_istanze_utilities_guard_pdp_in_servizio))
+* Un'istanza che ha un cliente, anche di un'altra azienda, riceve il primo PDP ma non lo cambia (`E_ISTANZA_PDP_CON_CLIENTE`, [trgfn_istanze_utilities_guard_pdp_con_cliente](/dbzero/anagrafiche/funzioni/trgfn_istanze_utilities_guard_pdp_con_cliente)): la fornitura su un altro punto è un'istanza nuova
 
-Al collegamento **non** si controllano la utility e lo stato del PDP:
+Al collegamento **non** si controllano la utility e l'occupazione del PDP:
 
 * l'istanza non ha una utility sua. La utility del PDP si confronta con quella del billing
   account quando nasce o si riscrive il cliente (`E_PDP_UTILITY_MISMATCH`, in
   [trgfn_clienti_sync_utility_from_ba](/dbzero/anagrafiche/funzioni/trgfn_clienti_sync_utility_from_ba));
-* lo stato del PDP non decide il collegamento. Ciò che impedisce due clienti sullo stesso PDP è
-  l'esclusione per periodo `ex_clienti_no_overlap_stesso_pdp`, e il cliente richiede, alla
-  conferma, un PDP con `attivo` acceso
+* ciò che impedisce due clienti sullo stesso PDP è l'esclusione per periodo
+  `ex_clienti_no_overlap_stesso_pdp`, e il cliente richiede, alla conferma, un PDP con `attivo`
+  acceso
 
 ### Il PDP occupato, e il PDP fuori servizio
 
@@ -286,13 +292,13 @@ rapporto passato) passa: non occupa da oggi in poi.
 
 * Unico per `(indirizzo_dettaglio_id, utility_id)`
 * Stato tecnico indipendente dalle istanze
-* Il PDP dell'istanza non è bloccato: il blocco delle colonne dell'istanza copre `codice` e `soggetto_id`
-* ⚠️ Il cliente copia `pdp_id` dall'istanza quando viene scritto ([trgfn_clienti_sync_pdp](/dbzero/anagrafiche/funzioni/trgfn_clienti_sync_pdp)): un cambio di PDP sull'istanza arriva al cliente alla sua prossima scrittura
+* Il PDP dell'istanza cambia finché l'istanza non ha clienti; con un cliente l'istanza riceve solo il primo PDP (`E_ISTANZA_PDP_CON_CLIENTE`)
+* Il cliente copia `pdp_id` dall'istanza quando viene scritto ([trgfn_clienti_sync_pdp](/dbzero/anagrafiche/funzioni/trgfn_clienti_sync_pdp)); il primo PDP che l'istanza riceve arriva subito ai suoi clienti, e la catena dei subentri si ricalcola ([trgfn_istanze_utilities_ricalcola_catena](/dbzero/anagrafiche/funzioni/trgfn_istanze_utilities_ricalcola_catena))
 
 ### Sul cliente
 
 * Non può essere creato senza istanza
-* L'attivazione del cliente modifica lo stato del PDP
+* L'attivazione del cliente non modifica lo stato del PDP: lo richiede in esercizio (`E_PDP_FUORI_SERVIZIO`)
 * Il vincolo UNIQUE su `billing_account_id` garantisce un solo cliente per billing account, sia per istanze reali che fittizie; un'istanza con più utility ha un cliente per ciascuna
 * Il vincolo di esclusione `ex_clienti_no_overlap_stesso_pdp` (su `pdp_id, periodo`) aggiunge una seconda protezione: impedisce periodi sovrapposti sullo stesso PDP **tra istanze diverse**
 * Per le istanze fittizie (senza PDP) la stessa protezione la dà la regola «un cliente per soggetto, servizio e azienda» (sotto, [Un cliente manuale per soggetto, servizio e azienda](#un-cliente-manuale-per-soggetto-servizio-e-azienda)): il UNIQUE sul billing account non basta, perché ogni creazione manuale fa un'istanza e un billing account nuovi
@@ -310,7 +316,7 @@ rapporto passato) passa: non occupa da oggi in poi.
 
 ### 2. Associazione a un PDP
 
-Condizioni minime: istanza reale, con l'indirizzo del PDP. La utility del PDP e l'occupazione del PDP si controllano alla nascita del cliente, non qui (vedi [Regole di collegamento](#regole-di-collegamento)).
+Condizioni minime: istanza reale, con l'indirizzo del PDP, e PDP in esercizio; un'istanza che ha già un cliente riceve il primo PDP ma non lo cambia. La utility del PDP e l'occupazione del PDP si controllano alla nascita del cliente, non qui (vedi [Regole di collegamento](#regole-di-collegamento)).
 
 ### 3. Creazione del cliente
 
@@ -318,11 +324,11 @@ L'istanza deve essere completa (indirizzo + BA, che esiste dalla nascita dell'is
 
 ### 4. Attivazione del cliente
 
-Il PDP passa ad ATTIVO. L'istanza è pienamente in servizio.
+Il cliente si attiva solo su un PDP in esercizio (`E_PDP_FUORI_SERVIZIO`). Lo stato del PDP non cambia: che da quel giorno il PDP sia occupato lo dice il periodo del cliente (vedi [Il PDP occupato, e il PDP fuori servizio](#il-pdp-occupato-e-il-pdp-fuori-servizio)).
 
 ### 5. Chiusura del cliente
 
-Può avvenire per **subentro** (un nuovo intestatario subentra) o per **disdetta** (il servizio si chiude senza sostituto). In entrambi i casi il PDP torna DISPONIBILE e l'istanza resta nel database come record storico.
+Può avvenire per **subentro** (un nuovo intestatario subentra) o per **disdetta** (il servizio si chiude senza sostituto). In entrambi i casi lo stato del PDP non cambia: dal giorno dopo la chiusura il PDP non è più occupato da quel cliente, e l'istanza resta nel database come record storico.
 
 Un cliente chiuso **non si riapre**: se la fornitura riparte, nasce una **catena nuova** (istanza,
 billing account e cliente nuovi), collegata alla precedente. Il billing account vecchio resta per

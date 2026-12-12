@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/fn_conferma_iscrizione.md" %}
 # ⚙️ Funzione `fn_conferma_iscrizione`
 
 ```sql

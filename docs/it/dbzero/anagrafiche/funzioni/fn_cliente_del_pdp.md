@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/fn_cliente_del_pdp.md" %}
 # ⚙️ Funzione `fn_cliente_del_pdp`
 
 ```sql

@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/trgfn_bank_branches_normalize.md" %}
 # ⚙️ Funzione `trgfn_bank_branches_normalize`
 
 ```sql

@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/vw_iscrizioni_lista.md" %}
 # 🔍 View `vw_iscrizioni_lista`
 
 > 📝 **Descrizione**

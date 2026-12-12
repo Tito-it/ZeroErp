@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_sync_auth_user_expired`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -24,23 +24,23 @@
 ### 🎯 Scopo Principale
 
 `anagrafiche.fn_sync_auth_user_expired` riallinea, nei due versi, `django.auth_user.is_active` di ogni credenziale
-che ha delle vesti e il cui flag non dice più se una di esse è utilizzabile oggi. Restituisce quante credenziali ha
-riallineato, spente o accese.
+il cui flag non dice più se una sua veste è utilizzabile oggi. Restituisce quante credenziali ha riallineato, spente
+o accese.
 
 ---
 
 ### Copre ciò che nessuna scrittura annuncia
 
 I trigger di sincronizzazione reagiscono alle scritture. Il tempo non scrive: una veste che scade, un rapporto che
-finisce, una veste che comincia oggi cambiano la risposta della regola senza che nessuno tocchi una riga. Ci sono
-poi le scritture che nessun trigger guarda (una veste che cambia credenziale, un rapporto che nasce dopo la veste).
-Questa funzione ripara tutte e due le cose, perché non guarda che cosa è cambiato: confronta il flag con la regola.
+finisce, una veste che comincia oggi cambiano la risposta della regola senza che nessuno tocchi una riga. Questa
+funzione le ripara, e ripara anche un flag rimasto indietro per qualunque altra ragione, perché non guarda che cosa
+è cambiato: confronta il flag con la regola.
 
 ---
 
 ### Una domanda sola, nei due versi
 
-I candidati sono le credenziali che hanno **almeno una veste** e il cui `is_active` è diverso dalla risposta
+I candidati sono le credenziali il cui `is_active` è diverso dalla risposta
 «esiste una veste utilizzabile oggi?», chiesta a `script.fn_veste_utilizzabile`, la stessa regola che poi decide.
 Così il passaggio spegne la credenziale accesa che non ha più vesti utilizzabili e accende quella spenta che ne ha
 una diventata valida.
@@ -50,10 +50,10 @@ credenziali che questa ha davvero cambiato. Una seconda chiamata subito dopo res
 
 ---
 
-### ⛔ Una credenziale senza vesti resta fuori
+### Una credenziale senza vesti si spegne
 
-Una credenziale senza nessuna veste non è un candidato, accesa o spenta che sia: la funzione non la tocca. Chi la
-vede è il presidio `dbops.vw_credenziali_da_sanare`, col motivo `NESSUNA_VESTE`.
+Una credenziale senza nessuna veste non ha una veste utilizzabile: se è accesa è un candidato, e la funzione la
+spegne. Il presidio `dbops.vw_credenziali_da_sanare` la segnala col motivo `NESSUNA_VESTE`.
 
 ---
 
@@ -74,14 +74,6 @@ zero.
 
 ---
 
-### ⚠️ Che cosa oggi non copre
-
-* **La credenziale rimasta senza vesti.** Una veste passata a un'altra credenziale, o cancellata, lascia la
-  credenziale di prima com'era; se era la sua ultima veste, questa funzione non la riallinea, per la regola qui
-  sopra.
-
----
-
 ### Codici errore
 
 La funzione non ne solleva di suoi.
@@ -95,7 +87,9 @@ La funzione non ne solleva di suoi.
 * `db/pgtap/script/test-fn-veste-utilizzabile-v1.sql` (caso 24) — spegne la credenziale accesa il cui operatore ha il
   rapporto scaduto.
 
-Nessun test prova che una credenziale senza vesti resti fuori, né che una seconda chiamata restituisca zero.
+* `db/pgtap/anagrafiche/test-vesti-sync-e-guard-v1.sql` (caso 3) — spegne una credenziale accesa senza nessuna veste.
+
+Nessun test prova che una seconda chiamata restituisca zero.
 
 ---
 
@@ -107,6 +101,7 @@ Nessun test prova che una credenziale senza vesti resti fuori, né che una secon
   veste a inizio futuro restava spenta anche il giorno in cui la veste diventava valida. Il nome resta perché lo
   chiamano il job, il comando e il backend.
 * 2026-10-09 — la sveglia del job passa da una volta al giorno a una volta all'ora.
+* 2026-11-25 — i candidati comprendono le credenziali senza vesti: una credenziale accesa senza vesti si spegne.
 
 ---
 

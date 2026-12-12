@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/fn_guard_pdp_in_servizio.md" %}
 # ⚙️ Funzione `fn_guard_pdp_in_servizio`
 
 ```sql
