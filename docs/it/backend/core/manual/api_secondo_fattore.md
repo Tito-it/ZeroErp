@@ -29,7 +29,7 @@ Logica: `apps/core/services/secondo_fattore_service.py`. View:
 ## Endpoint — la propria credenziale
 
 Autenticazione Bearer; `skip_area_check` (il perimetro è la credenziale del
-chiamante, registro `_SU_SE_STESSI` di `test_skip_area_check_registro`).
+chiamante, registro `_SU_SE_STESSI` di `test_skip_area_check_registro`). Vale per **ogni veste**, anche per il cliente entrato dalla porta (`ogni_veste = True`, Q-PROFILO-1, 2026-12-12): agisce sul chiamante. Le altre rotte senza area sono della sola veste `OPERATORE` ([zeroerp_permission](zeroerp_permission.md)).
 
 | Metodo e path | Corpo | Risposta `data` |
 | --- | --- | --- |

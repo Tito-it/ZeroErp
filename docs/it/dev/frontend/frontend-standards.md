@@ -256,7 +256,7 @@ logica di navigazione.
   automatici»). ⛔ Stanno **qui e non accanto alle iniziali**: parlano del
   sistema, non «notifiche per te» (decisione #8 di Tid). Catalogo BB:
   `useQueueCountsPolling`, `usePresidiPolling`
-- Pulsante ricerca universale (Ctrl+K) e assistente AI (se abilitato)
+- Pulsante ricerca universale (Ctrl+K), **solo per l'operatore** (`ui.ricercaDisponibile`, la sede della regola, rispettata anche da `ui.openSearchDrawer`; R-PROFILO-1, 2026-12-12), e assistente AI (se abilitato)
 - Kebab utente (preferiti, lingua, tema, **guida rapida**, informazioni; su
   mobile promuove anche le voci inline) e logout
 
@@ -1498,7 +1498,7 @@ il tasto con `conTastoDiAzione`.
 | `F2` · `F4` · `F5` · `F6` · `F8` · `F9` | La lista a video, al livello davanti (pagina, o drawer in cima) | Pulisci filtri · Scarica lista · Ricarica · Nuovo · Espandi/Comprimi tutte · Personalizza colonne — l'azione con quella chiave nella `PageActionsBar` (F2: in `FiltriLista`) | `useScorciatoie` |
 | `Ctrl+S` (⌘S) | Il form a video al livello davanti (dialog in cima, o drawer in cima) | Salva — rispetta disabled/loading/readonly | `FormFooter` → `useScorciatoie` |
 | `Esc` | Il drawer in cima | Chiude quel drawer, con la sua conferma (`useDrawerInCima`) | `AppDrawer` |
-| `Ctrl+K` | Globale (fuori dai campi di input) | Apre ricerca universale | `AppLayout` (`SHORTCUTS.SEARCH`) |
+| `Ctrl+K` | Globale (fuori dai campi di input), solo per l'operatore (`ui.ricercaDisponibile`) | Apre ricerca universale | `AppLayout` (`SHORTCUTS.SEARCH`) |
 | `Alt+PagGiù` / `Alt+PagSu` (⌥fn↓ / ⌥fn↑) | Globale, **anche nei campi**, anche col drawer aperto (D16, 2026-12-07); non con un dialog davanti (uno sotto un drawer non conta) | Scheda successiva / precedente | `AppLayout` (`SHORTCUTS.NEXT_TAB`/`PREV_TAB`) |
 | `Alt+Maiusc+PagGiù` / `Alt+Maiusc+PagSu` (⌥⇧fn↓ / ⌥⇧fn↑) | Globale, **anche nei campi** e anche coperti. Agisce sul livello davanti: il dialog in cima, altrimenti il drawer in cima, altrimenti la pagina (il pannello principale; con lo split, quello di sinistra). Un livello senza sezioni non fa niente, mai quello sotto | Sezione (`Tabs`) successiva / precedente — la ereditano tutte le `Tabs`, nessuno scrive niente | `AppLayout` (`SHORTCUTS.NEXT_SECTION`/`PREV_SECTION`) → `livelloInPrimoPiano` + `cambiaSezione` |
 | `Alt+W` (⌥W) · `Alt+Shift+W` (⌥⇧W) | Globale (fuori dai campi), anche col drawer aperto; non con un dialog davanti (uno sotto un drawer non conta) | Chiude la scheda (conferma se dirty) · chiude lo split | `AppLayout` (`SHORTCUTS.CLOSE_TAB`/`SPLIT_CLOSE`) |

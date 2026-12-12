@@ -137,6 +137,7 @@ watch(() => ui.isDesktop, (desktop) => {
 useKeyboardShortcuts([
   {
     ...SHORTCUTS.SEARCH,
+    // Solo per l'operatore: lo decide `ui.ricercaDisponibile`.
     action: () => ui.openSearchDrawer()
   },
   {

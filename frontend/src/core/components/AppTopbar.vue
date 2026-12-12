@@ -88,21 +88,6 @@ const areaDominio = computed(() => {
 // La data di OGGI dell'azienda, non del PC (T-1): la sede e' `date.js`.
 const formattedDate = computed(() => displayOggiEsteso(intlLocale(locale.value)))
 
-// Iniziali utente (max 2 caratteri) per il badge non-admin
-const userInitials = computed(() => {
-  if (!auth.user) return '?'
-  const soggetto = auth.user.soggetto
-  if (soggetto?.nome && soggetto?.cognome) {
-    return (soggetto.nome[0] + soggetto.cognome[0]).toUpperCase()
-  }
-  const utente = auth.user.utente
-  if (utente?.first_name && utente?.last_name) {
-    return (utente.first_name[0] + utente.last_name[0]).toUpperCase()
-  }
-  if (utente?.username) return utente.username.substring(0, 2).toUpperCase()
-  return '?'
-})
-
 async function handleLogout() {
   await auth.logout()
   router.push('/login')
@@ -205,12 +190,14 @@ const favoritesSubmenu = computed(() => {
 const userKebabItems = computed(() => {
   const items = []
   if (ui.isMobile) {
-    items.push({
-      label: t('context.tooltip_search'),
-      icon: MANAGE_ICONS.RICERCA,
-      class: TOPBAR_MENU_CLASS,
-      command: () => ui.openSearchDrawer(),
-    })
+    if (ui.ricercaDisponibile) {
+      items.push({
+        label: t('context.tooltip_search'),
+        icon: MANAGE_ICONS.RICERCA,
+        class: TOPBAR_MENU_CLASS,
+        command: () => ui.openSearchDrawer(),
+      })
+    }
     if (codeDisponibile.value) {
       items.push({
         label: t('strumenti.code.badge_tooltip'),
@@ -324,7 +311,7 @@ onMounted(async () => {
              pulsante: cliccandole si apre la scheda, anche su mobile, dove il
              chip sparisce e al suo posto resta la corona rossa. -->
         <span class="user-initials-badge">
-          {{ userInitials }}
+          {{ auth.iniziali }}
         </span>
         <i
           v-if="auth.isSuperAdmin"
@@ -418,8 +405,10 @@ onMounted(async () => {
           />
         </button>
 
-        <!-- Pulsante ricerca universale -->
+        <!-- Pulsante ricerca universale: solo per l'operatore
+             (`ui.ricercaDisponibile`, la sede della regola). -->
         <button
+          v-if="ui.ricercaDisponibile"
           class="topbar-icon-btn"
           v-tooltip.bottom="t('context.tooltip_search')"
           @click="ui.openSearchDrawer()"

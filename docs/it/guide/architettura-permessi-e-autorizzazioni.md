@@ -693,6 +693,11 @@ occupano solo di:
    OPERATORE`)
 2. tradurre l'azione DRF in una richiesta di verifica area/azione
 
+⛔ In `ZeroERPPermission` la rotta senza area (`skip_area_check`) è aperta alla sola veste `OPERATORE`.
+Le altre vesti passano solo dove la view dichiara `ogni_veste = True`: le rotte su sé stessi, elencate in
+`test_skip_area_check_registro` (Q-PROFILO-1, Tid 2026-12-12). Prima lo skip apriva a chiunque fosse
+autenticato, e da quando un cliente ha un token suo voleva dire anche al cliente.
+
 **Come funziona (comune a tutte e tre):**
 
 * **Mapping azione DRF → verbo.** `list` e `retrieve` richiedono `view`,

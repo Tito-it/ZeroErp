@@ -417,6 +417,8 @@
     "pagamenti": "Pagamenti",
     "amm-software": "Amm. Software",
     "strumenti": "Strumenti",
+    "portale": "Portale",
+    "shop": "Shop",
     "collapse": "Comprimi",
     "expand": "Espandi",
     "back_home": "Home",
@@ -433,6 +435,14 @@
     "preferiti_tooltip_dominio_voce": "{dominio} · {voce}"
   },
   "nav_menu": {
+    "portale": {
+      "home": "Home",
+      "profile": "Il mio profilo"
+    },
+    "shop": {
+      "home": "Home",
+      "attivazione": "Attivazione"
+    },
     "strumenti": {
       "code-lavoro": "Code di lavoro",
       "giornale": "Giornale eventi",

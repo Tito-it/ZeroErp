@@ -73,6 +73,8 @@ class _SecondoFattoreProprioView(DomainAPIView):
     """Base: la credenziale su se stessa, aperta anche con l'obbligo pendente."""
 
     skip_area_check = True
+    # Su se' stessi: vale per ogni veste, anche il cliente (Q-PROFILO-1).
+    ogni_veste = True
     obblighi_ammessi = frozenset({OBBLIGO_SECONDO_FATTORE})
 
 

@@ -31,6 +31,20 @@ import { secondoPassoLogin } from '../core/api/secondoFattore'
 import { cambiaVesteDiSessione, sceltaVesteLogin } from '../core/api/veste'
 import { impostaFusoAziendale } from '../core/utils/date'
 
+// Scopo: nome e iniziali da un testo unico (ragione sociale, nome utente): le
+//        prime due lettere. Vuoto → null (si passa alla fonte dopo).
+function daTesto(testo) {
+  return testo ? { testo, iniziali: testo.substring(0, 2).toUpperCase() } : null
+}
+
+// Scopo: nome e iniziali di una persona: una lettera per parte. Con una parte
+//        sola valgono le sue prime due.
+function daPersona(nome, cognome) {
+  const testo = [nome, cognome].filter(Boolean).join(' ')
+  if (!nome || !cognome) return daTesto(testo)
+  return { testo, iniziali: (nome[0] + cognome[0]).toUpperCase() }
+}
+
 export const useAuthStore = defineStore('auth', () => {
   // ⛔ I token non stanno più in localStorage (brief sicurezza §2, dal
   //    2026-09-28): il refresh è in un cookie HttpOnly che il JavaScript non
@@ -64,19 +78,25 @@ export const useAuthStore = defineStore('auth', () => {
   //        scheda).
   const isAuthenticated = computed(() => accessValido())
 
-  // Nome visualizzato: priorità soggetto.nome > utente.first_name > username
-  const displayName = computed(() => {
-    if (!user.value) return ''
-    const soggetto = user.value.soggetto
-    if (soggetto?.nome) {
-      return [soggetto.nome, soggetto.cognome].filter(Boolean).join(' ')
-    }
-    const utente = user.value.utente
-    if (utente?.first_name || utente?.last_name) {
-      return [utente.first_name, utente.last_name].filter(Boolean).join(' ')
-    }
-    return utente?.username || ''
+  // Scopo: chi è entrato, a video: il nome (`displayName`) e le iniziali del
+  //        badge (`iniziali`). ⭐ Una precedenza sola per i due: prima il
+  //        soggetto della veste, poi la credenziale, in ultimo il nome utente.
+  // ⭐ Il soggetto non è sempre una persona: chi entra dal portale può essere
+  //    una società, o una ditta individuale. Fuori dalla veste OPERATORE vale
+  //    prima la ragione sociale, come la scelta della veste («Entra per»); per
+  //    l'operatore prima la persona (R-PROFILO-1, brief-db-accessi-area-clienti).
+  const nominativo = computed(() => {
+    const { soggetto, utente } = user.value ?? {}
+    const persona = daPersona(soggetto?.nome, soggetto?.cognome)
+    const ditta = daTesto(soggetto?.ragione_sociale)
+    return [
+      ...(isOperatoreInterno.value ? [persona, ditta] : [ditta, persona]),
+      daPersona(utente?.first_name, utente?.last_name),
+      daTesto(utente?.username)
+    ].find(Boolean) ?? { testo: '', iniziali: '?' }
   })
+  const displayName = computed(() => nominativo.value.testo)
+  const iniziali = computed(() => nominativo.value.iniziali)
 
   // Scopo: riparte dal boot con un ricaricamento completo. ⭐ Unica sede
   //        dell'eccezione dichiarata in frontend-standards («Regole di
@@ -624,6 +644,7 @@ export const useAuthStore = defineStore('auth', () => {
     mustConfigureSecondFactor,
     passwordChangeRequired,
     displayName,
+    iniziali,
     visibleDomains,
     permessiArea,
     getLivelloArea,

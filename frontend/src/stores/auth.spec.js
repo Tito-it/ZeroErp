@@ -31,6 +31,9 @@ Indice test eseguiti:
     della porta (la base del router, P-PERCORSO-2)
 13) cambiaEmittenteAttivo / cambiaVeste senza access nella risposta → errore, nessun boot
     (`adottaSessioneRiscritta`, una sede per i due cambi)
+14) nome e iniziali sono del soggetto della veste: la società cliente la ragione sociale,
+    la persona nome e cognome, la ditta individuale la ditta da cliente e la persona da
+    operatore; senza soggetto la credenziale, poi il nome utente (R-PROFILO-1)
 */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -261,5 +264,32 @@ describe('login «per chi» (B5 di brief-db-accessi-area-clienti §5.5.8)', () =
       vi.unstubAllGlobals()
     }
     expect(assign).not.toHaveBeenCalled()
+  })
+})
+
+describe('chi è entrato, a video (R-PROFILO-1 di brief-db-accessi-area-clienti)', () => {
+  const SOCIETA = { nome: null, cognome: null, ragione_sociale: 'Beta Spa' }
+  const PERSONA = { nome: 'Anna', cognome: 'Neri', ragione_sociale: null }
+  const DITTA = { nome: 'Anna', cognome: 'Neri', ragione_sociale: 'Officina Neri' }
+  const CREDENZIALE = { first_name: 'Ugo', last_name: 'Bianchi', username: 'ugo@example.invalid' }
+
+  it.each([
+    ['società cliente', 'CLIENTE', SOCIETA, CREDENZIALE, 'Beta Spa', 'BE'],
+    ['persona cliente', 'CLIENTE', PERSONA, CREDENZIALE, 'Anna Neri', 'AN'],
+    ['ditta individuale cliente', 'CLIENTE', DITTA, CREDENZIALE, 'Officina Neri', 'OF'],
+    ['la stessa, da operatore', 'OPERATORE', DITTA, CREDENZIALE, 'Anna Neri', 'AN'],
+    ['soggetto senza nome', 'CLIENTE', {}, CREDENZIALE, 'Ugo Bianchi', 'UB'],
+    ['solo il nome utente', 'CLIENTE', null, { username: 'ugo@example.invalid' }, 'ugo@example.invalid', 'UG'],
+  ])('14) %s', (_caso, ruolo, soggetto, utente, nome, iniziali) => {
+    const auth = useAuthStore()
+    auth.user = { ruolo_applicativo: ruolo, soggetto, utente }
+    expect(auth.displayName).toBe(nome)
+    expect(auth.iniziali).toBe(iniziali)
+  })
+
+  it('14-bis) nessun profilo → nome vuoto e «?»', () => {
+    const auth = useAuthStore()
+    expect(auth.displayName).toBe('')
+    expect(auth.iniziali).toBe('?')
   })
 })

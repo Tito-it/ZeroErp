@@ -465,6 +465,15 @@ Il confine sta nel routing e nella base della view, non nel codice di ogni endpo
 `portale/` e `shop/` ospitano l'attivazione dell'invito, che è anonima e non usa queste basi: le API di
 dominio per portale e shop, che le useranno, non ci sono ancora (§12).
 
+⛔ **Il routing non ferma il token.** Un cliente entrato dalla porta ha un Bearer valido anche per
+`/api/v1/<dominio>/`, e sono le permission a chiudergliele. Sulle rotte con un'area lo fa il livello, che per
+una veste non `OPERATORE` è `BLOCCATO` ovunque (§7.3, il profilo). Sulle rotte senza area
+(`skip_area_check`) lo fa la veste: lo skip vale per la sola veste `OPERATORE`, e le rotte su sé stessi
+(profilo, password, sessioni, secondo fattore, uscita, cambio di veste) dichiarano `ogni_veste = True`.
+Decisione di Tid del 2026-12-12 (Q-PROFILO-1): fino a quel giorno un cliente leggeva dai lookup i
+dipendenti, i parametri, il piano dei conti. Il registro delle rotte aperte a ogni veste è
+`test_skip_area_check_registro`, e una rotta nuova nasce chiusa al cliente.
+
 ### 7.2 I service sono condivisi
 
 I service di dominio restano gli stessi per tutte le porte. Una view del portale chiamerà lo stesso
