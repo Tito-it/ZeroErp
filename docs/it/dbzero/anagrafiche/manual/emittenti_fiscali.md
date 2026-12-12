@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.emittenti_fiscali`
 
-> **Ultimo aggiornamento**: 29 novembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -64,7 +64,7 @@ manutenzione con la GUC `zeroerp.maintenance_ruoli_delete`. Si spegne se è vuot
 
 ### ⭐ La sigla sta dentro i codici dei documenti
 
-`codice` è la sigla dell'azienda: unica (`uq:codice`), da 2 a 10 caratteri fra maiuscole e cifre, e immutabile.
+`codice` è la sigla dell'azienda: unica (`uq_emittenti_fiscali_codice`), da 2 a 10 caratteri fra maiuscole e cifre, e immutabile.
 
 * **Perché ha una forma.** La sigla entra nei codici che il motore dei registri compone: la commessa è
   `CMM-<sigla>-<anno>-<progressivo>` (`vendite.fn_get_or_create_commessa`), la distinta d'incasso

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `magazzino.fn_documento_interno_transizioni`
 
-> **Ultimo aggiornamento**: 1 novembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -14,6 +14,7 @@
 >
 > * [magazzino.trgfn_documento_interno_guard_transizione](/dbzero/magazzino/funzioni/trgfn_documento_interno_guard_transizione) — il guard che la fa **rispettare**
 > * [script.fn_available_actions_documento_interno](/dbzero/script/funzioni/fn_available_actions_documento_interno) — la capability che ne **disegna i pulsanti**
+> * [script.fn_magazzino_documenti_aperti](/dbzero/script/funzioni/fn_magazzino_documenti_aperti) — un documento è **aperto** finché la matrice gli lascia un seguito
 >
 > Guide:
 >
@@ -30,9 +31,13 @@ interno, che hanno la stessa matrice.
 | Da | Si può andare a | Perché |
 | --- | --- | --- |
 | `DRAFT` | `CONFIRM`, `CANCEL` | una bozza si conferma o si butta |
-| `CONFIRM` | `POSTED`, `CANCEL`, `DRAFT` | si registra, si annulla, o si **riapre** per correggerla |
+| `CONFIRM` | `POSTED`, `DRAFT` | si registra, o si **riapre** per correggerla o per annullarla |
 | `POSTED` | — | i movimenti sono a registro: si corregge con una rettifica, non tornando indietro |
 | `CANCEL` | — | chiuso |
+
+**Si annulla solo una bozza.** Un documento confermato è pronto per la registrazione: annullarlo è un
+gesto da bozza, e da confermato si fa in due passi, «riapri» e poi «annulla». Nessun documento resta
+senza uscita: un confermato si registra o torna in bozza.
 
 Uno stato che non esiste risponde con un elenco vuoto, come uno terminale:
 **non è un errore**, e non deve esserlo. Il cancello sui valori ammessi è il
@@ -102,7 +107,7 @@ restare dentro il presidio dei riferimenti morti, che compila solo il plpgsql.
 
 ### Test
 
-`db/pgtap/magazzino/test-capability-documenti-interni-v1.sql`, test 3: costruisce
+`db/pgtap/magazzino/test-capability-documenti-interni-v1.sql`, test 1 (la matrice) e test 3: costruisce
 **tutte e dodici** le transizioni fra i quattro stati e confronta, una per una,
 ciò che questa funzione ammette con ciò che il guard lascia davvero passare. Un
 elenco scritto a mano nel test sarebbe stato una terza copia.
@@ -115,6 +120,8 @@ elenco scritto a mano nel test sarebbe stato una terza copia.
   decisione D-L2-h di `brief-db-magazzino-lotto-2-motore`: la matrice esce dal
   corpo del guard, dove stava scritta come scelta multipla, e diventa la sede
   comune di guard e capability.
+* 2026-12-12 — `brief-db-revisione-magazzino` (Q27): si annulla solo una bozza, `CONFIRM` perde
+  `CANCEL`.
 
 ---
 

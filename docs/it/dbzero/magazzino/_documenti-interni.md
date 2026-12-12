@@ -30,11 +30,17 @@ da lì: un nome di tabella non arriva mai da chi chiama.
   inventario e rettifica; nel trasferimento la partenza è del magazzino di partenza e l'arrivo
   di quello di arrivo. Lo dice la tabella delle righe quando la riga si scrive
   (`E_MAG_UBICAZIONE_DI_ALTRO_MAGAZZINO`), non la registrazione.
+* **Un trasferimento da un magazzino a sé stesso** sposta merce fra due scaffali, e nasce solo
+  se il magazzino usa le ubicazioni (`E_MAG_TRASFERIMENTO_STESSO_MAGAZZINO_SENZA_UBICAZIONI`, alla
+  nascita): senza, la riga non potrebbe indicarne e il documento non si registrerebbe mai. Per la
+  stessa ragione le ubicazioni di quel magazzino non si spengono mentre un trasferimento così è
+  aperto (`E_MAG_MAGAZZINO_CON_SPOSTAMENTO_FRA_SCAFFALI`).
 
 ### ⭐ Lo stato lo decidono i controlli della tabella
 
 * La **matrice** degli stati: dalla bozza si va a confermato o annullato, da confermato si
-  torna in bozza o si annulla; annullato e registrato non si lasciano.
+  registra o si torna in bozza; annullato e registrato non si lasciano. **Si annulla solo una
+  bozza**: un confermato si riapre, poi si annulla.
 * **Un documento registrato non si storna**: i suoi movimenti restano. Un errore si corregge
   con un documento nuovo: una rettifica, un altro inventario, il trasferimento inverso.
 * **Registrato** lo scrive solo l'operazione di registrazione: chiesto al verbo dello stato è

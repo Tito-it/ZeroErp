@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `magazzino.magazzini`
 
-> **Ultimo aggiornamento**: 10 dicembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -98,7 +98,8 @@ stesso stampo di `requires_lotto`/`requires_serial` sull'articolo: o sempre o ma
 un conteggio per ubicazione, su merce a registro senza posizione, avrebbe **raddoppiato** la
 giacenza. Si decide alla nascita e si cambia solo a registro vuoto
 ([trgfn_magazzini_guard_usa_ubicazioni](/dbzero/magazzino/funzioni/trgfn_magazzini_guard_usa_ubicazioni)):
-con merce dentro, la strada è un magazzino nuovo e un trasferimento. Un'area di ricezione, in
+con merce dentro, la strada è un magazzino nuovo e un trasferimento. Non si spegne nemmeno mentre
+è aperto un trasferimento fra due suoi scaffali, che senza ubicazioni non si registrerebbe più. Un'area di ricezione, in
 un magazzino a ubicazioni, **è** un'ubicazione.
 
 `magazzino.trasferimenti` è il trasferimento **interno** (stesso magazzino fra ubicazioni, o
@@ -170,6 +171,8 @@ L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un 
   è la data di ritiro;
 * `E_MAG_MAGAZZINO_CON_GIACENZA`, `E_MAG_MAGAZZINO_CON_ARRIVO_IN_VIAGGIO` — si prova a cambiare
   `usa_ubicazioni` con movimenti a registro, o con merce partita verso questo magazzino;
+* `E_MAG_MAGAZZINO_CON_SPOSTAMENTO_FRA_SCAFFALI` — si spengono le ubicazioni con un trasferimento
+  aperto fra due scaffali del magazzino;
 * `E_MAG_MAGAZZINO_EMITTENTE_IMMUTABILE` — si prova a cambiare l'azienda;
 * `E_MAG_PREDEFINITO_NON_IN_USO` — si spegne o si ritira il predefinito, o si nomina predefinito un
   magazzino spento o ritirato;
@@ -193,6 +196,7 @@ L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un 
 * 2026-11-22 — in sola lettura per l'applicazione: la scrivono i verbi (`brief-db-magazzino-tutte-le-scritture-dal-verbo`, Lotto 1).
 * 2026-12-10 — `brief-db-revisione-magazzino`: entra `obsoleto_dal` e il ritiro; il codice è unico per azienda, l'azienda ha il
   lucchetto, il predefinito è sempre in uso.
+* 2026-12-12 — `brief-db-revisione-magazzino`: le ubicazioni non si spengono sotto un trasferimento aperto fra due scaffali.
 
 ---
 

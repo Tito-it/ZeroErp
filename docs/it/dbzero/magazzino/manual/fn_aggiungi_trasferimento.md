@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `magazzino.fn_aggiungi_trasferimento`
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -46,6 +46,7 @@ Che partenza, arrivo e provenienza non cambino dopo la nascita lo dice soltanto 
 * `E_MAG_MAGAZZINO_NON_TROVATO` — un magazzino non esiste o è di un'altra azienda, senza dire quale dei due.
 * `E_CAMPO_NON_AMMESSO` — un campo fuori lista; il codice lo nomina.
 * `E_MAG_TRASFERIMENTO_EMITTENTI_DIVERSI` — partenza e arrivo sono di due aziende diverse (dal guard della tabella).
+* `E_MAG_TRASFERIMENTO_STESSO_MAGAZZINO_SENZA_UBICAZIONI` — partenza e arrivo sono lo stesso magazzino, e il magazzino non usa le ubicazioni (dal guard della tabella; campo `magazzino_id_to`).
 
 ---
 
