@@ -289,7 +289,6 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - 🟡 **IVA per cassa: i residui del cantiere** [DB]
 - 🟡 **Le variabili di una versione di template non si validano alla pubblicazione** [DB + BE]
 - ⏳ **«Annulla» e «Porta a Bozza» sulle distinte non manuali: spenti col motivo** [DB poi BE/FE]
-- 🟡 **Colori PrimeVue ancora scritti nei componenti** [FE]
 - 🟡 **`djangorestframework-simplejwt` senza un manutentore certo** [BE]
 - 🟡 **Tetto d'area dei permessi — due decisioni residue di Tid**
 - **Il `codice` delle sei famiglie di documento di seed si perde al migrate** [DB]

@@ -9,7 +9,7 @@
 > Quando un residuo si chiude, la voce si **toglie** da tutti e due i posti (non si marca ✅). I percorsi
 > `work-done/…` e `work-in-progress/…` sono relativi a `docs/it/dev/`.
 >
-> Ultima revisione: 2026-12-09 (chiusa «La coerenza tra codice fiscale e sesso»: il guard nel DB col lotto L1 dell'iscrizione, la copia del BE ritirata in `6b973d2bc`); il 2026-12-08 (pratiche: anello3 archiviata, il suo percorso corretto; l'immutabilità parla per prima: il brief chiuso e archiviato, i quattro debiti del §12 qui); il 2026-12-06 (l'analisi dei contratti: il documento v1 archiviato senza essere avviato, l'idea entra qui); il 2026-12-04 (le colonne «predefinito»: la parte DB fatta, resta il FE; anagrafiche: la revisione chiusa e archiviata, i residui qui; il `tx_id` dei guard:
+> Ultima revisione: 2026-12-12 (chiusa «Colori PrimeVue ancora scritti nei componenti»: a zero i `var(--p-*)` fuori da `theme.css`, li presidia `npm run guard:token-tema`); il 2026-12-09 (chiusa «La coerenza tra codice fiscale e sesso»: il guard nel DB col lotto L1 dell'iscrizione, la copia del BE ritirata in `6b973d2bc`); il 2026-12-08 (pratiche: anello3 archiviata, il suo percorso corretto; l'immutabilità parla per prima: il brief chiuso e archiviato, i quattro debiti del §12 qui); il 2026-12-06 (l'analisi dei contratti: il documento v1 archiviato senza essere avviato, l'idea entra qui); il 2026-12-04 (le colonne «predefinito»: la parte DB fatta, resta il FE; anagrafiche: la revisione chiusa e archiviata, i residui qui; il `tx_id` dei guard:
 > la bonifica chiusa e archiviata in `work-done/2026/brief-db-tx-id-dei-guard.md`, la voce esce); il 2026-12-03 (il `tx_id` dei guard: 137 funzioni, riletto il conteggio); il 2026-12-02: i titoli IVA: il brief della restituzione del plafond chiuso, D-T10-3-bis e
 > D-T10-12 restano qui; il 2026-12-01: lo storico, il brief chiuso, i residui restano qui; l'unità catastale
 > lasciata da un'istanza cancellata, da D-SP-4).
@@ -243,13 +243,6 @@
   leggere. ⏳ Al team DB: `script.fn_check_contabile_transizione` + il guard che
   la chiama (P-9 … P-12). Poi il BE espone `transizioni_blocco` e il drawer spegne
   le voci col motivo.
-- 🟡 **Colori PrimeVue ancora scritti nei componenti** (FE, registrato il
-  2026-09-26 alla chiusura di `work-done/2026/analisi-fe-regole-standard-violate-dal-codice.md`
-  R-3): circa 60 `var(--p-*)` — `primary-700/500/50`, `yellow-*`, `blue-*`,
-  `surface-200/400`, `border-radius-sm`… — che non hanno ancora un token
-  `--app-*` perché il loro **significato** non è nominato. Si decide caso per
-  caso cosa dicono (il nome è il significato, non la tinta), poi un guard che
-  tenga lo zero. Regola: frontend-standards § «Stili CSS».
 - 🟡 **`djangorestframework-simplejwt` senza un manutentore certo** (BE, sicurezza;
   registrato il 2026-10-03): siamo alla 5.5.1 (21-07-2025), ultima release;
   PyPI dichiara il supporto solo fino a Django 5.2 (noi siamo su 6.1). Il

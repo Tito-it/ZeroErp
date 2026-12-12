@@ -303,7 +303,7 @@ function onFavoriteDragEnd() {
 }
 
 .favorites-panel__title i {
-  color: var(--p-yellow-400);
+  color: var(--app-preferito-color);
 }
 
 .favorites-grid {

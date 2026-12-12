@@ -311,7 +311,7 @@ function selectTable(rel) {
   min-width: 260px;
   display: flex;
   flex-direction: column;
-  border-right: 1px solid var(--p-surface-200);
+  border-right: 1px solid var(--app-border-color);
   padding-right: 1rem;
 }
 
@@ -342,7 +342,7 @@ function selectTable(rel) {
 .config-panel-item {
   padding: 0.4rem 0.75rem;
   cursor: pointer;
-  border-radius: var(--p-border-radius-sm);
+  border-radius: var(--app-border-radius-sm);
   font-size: 0.85rem;
   color: var(--app-text-color);
   transition: background 0.15s, color 0.15s;
@@ -351,15 +351,15 @@ function selectTable(rel) {
 
 .config-panel-item:hover {
   background: var(--app-hover-bg);
-  color: var(--p-text-hover-color);
-  border-left-color: var(--p-primary-300);
+  color: var(--app-text-color);
+  border-left-color: color-mix(in srgb, var(--app-accent-color) 40%, transparent);
 }
 
 .config-panel-item-active {
-  background: var(--p-primary-50);
-  color: var(--p-primary-700);
+  background: var(--app-highlight-bg);
+  color: var(--app-accent-color);
   font-weight: 600;
-  border-left-color: var(--p-primary-500);
+  border-left-color: var(--app-accent-color);
 }
 
 .config-panel-content {

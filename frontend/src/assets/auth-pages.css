@@ -199,9 +199,9 @@
 .login-card .p-inputtext:focus-visible,
 .login-card .p-password-input:focus,
 .login-card .p-password-input:focus-visible {
-  border-color: var(--p-primary-color);
+  border-color: var(--app-accent-color);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55),
-              0 0 0 2px color-mix(in srgb, var(--p-primary-color) 45%, transparent);
+              0 0 0 2px color-mix(in srgb, var(--app-accent-color) 45%, transparent);
   outline: none;
 }
 
@@ -281,7 +281,7 @@
 /* Icona info requisiti password — accanto alla label, tooltip al hover */
 .password-info-icon {
   font-size: 0.75rem;
-  color: var(--p-primary-color);
+  color: var(--app-icon-color);
   cursor: help;
   margin-left: 0.25rem;
   vertical-align: middle;
@@ -298,8 +298,8 @@
    tinta primary come accento. Coerenza col form, emerge dal logo grazie
    al blur locale sul logo dietro. */
 .login-card .auth-submit-btn {
-  background: color-mix(in srgb, var(--p-primary-color) 75%, transparent);
-  border: 1px solid var(--p-primary-color);
+  background: color-mix(in srgb, var(--app-accent-color) 75%, transparent);
+  border: 1px solid var(--app-accent-color);
   color: #fff;
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -328,10 +328,10 @@
 }
 
 .login-card .auth-submit-btn:hover {
-  background: color-mix(in srgb, var(--p-primary-color) 88%, transparent);
-  border-color: var(--p-primary-color);
+  background: color-mix(in srgb, var(--app-accent-color) 88%, transparent);
+  border-color: var(--app-accent-color);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65),
-              0 0 16px color-mix(in srgb, var(--p-primary-color) 45%, transparent);
+              0 0 16px color-mix(in srgb, var(--app-accent-color) 45%, transparent);
 }
 
 .login-card .auth-submit-btn:active {
