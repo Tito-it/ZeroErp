@@ -92,7 +92,8 @@ repos:
       #    pagina e' una pagina che mente. Si rigenera con
       #    `node frontend/scripts/gen-doc-interfaccia.mjs`.
       # ⚠️ Vuole `frontend/node_modules` (moduli dell'app e SVG di primeicons):
-      #    `ci-validate` lo salta (`SKIP`), in CI lo fa `npm run guards` di
+      #    `ci-validate` e `ci` (push su main) lo saltano (`SKIP`), in CI lo
+      #    fa `npm run guards` di
       #    `ci-frontend`.
       - id: check-doc-interfaccia
         name: Controlla pagina Usare ZeroErp - UI

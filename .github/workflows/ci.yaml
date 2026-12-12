@@ -161,7 +161,15 @@ jobs:
           key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
     
           
+      # ⚠️ `check-doc-interfaccia` si salta anche QUI, come in `ci-validate`:
+      #    importa i moduli dell'app (che importano `vue`) e legge gli SVG di
+      #    `primeicons`, quindi vuole `frontend/node_modules`, che questo job
+      #    non installa (fallito al merge su main del 2026-12-12: «Cannot find
+      #    package 'vue'»). Lo stesso controllo e' `guard:doc-interfaccia` di
+      #    `npm run guards` in `ci-frontend.yaml`, che gira sulla PR verso main.
       - name: Run pre-commit hooks
+        env:
+          SKIP: check-doc-interfaccia
         run: |
           
           pre-commit run --all-files
