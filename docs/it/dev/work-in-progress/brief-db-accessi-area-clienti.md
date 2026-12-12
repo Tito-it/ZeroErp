@@ -193,7 +193,7 @@ Il piano dei giri e dei lotti chiusi, tutto spuntato, è nell'archivio (com'era 
 > [sviluppo-multi-face-da-completare](sviluppo-multi-face-da-completare.md) §3.6 (la registrazione da sé: il giro
 > dell'iscrizione la costruisce qui); [sviluppo-portale-shop](../work-done/2026/sviluppo-portale-shop.md) §1.4 e §3.2 (superati
 > dall'analisi, si marcano al giro dell'iscrizione);
-> [brief-db-be-fe-permessi-sotto-oggetti](brief-db-be-fe-permessi-sotto-oggetti.md) (verificato il 2026-12-03: il
+> [brief-db-be-fe-permessi-sotto-oggetti](../work-done/2026/brief-db-be-fe-permessi-sotto-oggetti.md) (verificato il 2026-12-03: il
 > permesso dell'operatore sul sotto-oggetto; le vesti dei portali le dichiara «altro tema»; si rilegge se D-VA-1
 > tocca il guard di gestione della veste);
 > [brief-db-policy-test-di-ruolo-una-volta-per-istruzione](../work-done/2026/brief-db-policy-test-di-ruolo-una-volta-per-istruzione.md)
