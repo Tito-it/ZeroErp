@@ -7015,6 +7015,9 @@
     }
   },
   "core": {
+    "documento_drawer": {
+      "caricamento_fallito": "The document could not be opened. Reload the page and try again."
+    },
     "emittente_attivo": {
       "serve_per_creare": "You are working across all issuers: pick one from the top bar to create records.",
       "tutti": "All issuers",

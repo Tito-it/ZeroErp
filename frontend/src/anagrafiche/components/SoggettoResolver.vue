@@ -385,7 +385,7 @@ async function onSoggettoCreatoDaDrawer(data) {
 }
 
 .resolver-create-link {
-  border-top: 1px solid var(--p-surface-200);
+  border-top: 1px solid var(--app-border-color);
   padding-top: 1rem;
 }
 </style>

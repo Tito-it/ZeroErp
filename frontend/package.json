@@ -25,6 +25,7 @@
     "guard:lista-stato": "node scripts/check-lista-stato-esposto.mjs",
     "guard:api-componenti": "node scripts/check-api-componenti.mjs",
     "guard:media-soglie": "node scripts/check-media-soglie.mjs",
+    "guard:token-tema": "node scripts/check-token-tema.mjs",
     "guard:confini-domini": "node scripts/check-confini-domini.mjs",
     "guard:campo-codice": "node scripts/check-campo-codice.mjs",
     "guard:doc-interfaccia": "node scripts/gen-doc-interfaccia.mjs --check",

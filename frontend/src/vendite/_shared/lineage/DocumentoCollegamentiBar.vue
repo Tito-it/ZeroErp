@@ -238,7 +238,7 @@ function apriDocumento(row) {
     <button
       v-if="pratica"
       type="button"
-      class="app-collegamento-chip"
+      class="app-tag-link"
       v-tooltip.bottom="t('vendite.lineage.collegamenti_apri_pratica')"
       @click="praticaDrawerVisible = true"
     >
@@ -252,7 +252,7 @@ function apriDocumento(row) {
       v-for="chip in chips"
       :key="chip.key"
       type="button"
-      class="app-collegamento-chip"
+      class="app-tag-link"
       :data-spento="chip.spento || undefined"
       v-tooltip.bottom="chipTooltip(chip)"
       @click="apriPassaggi"
@@ -293,24 +293,5 @@ function apriDocumento(row) {
   margin-top: 0.5rem;
 }
 
-/* Chip = controllo vero (button), non un Tag con @click: hit-area, focus da
-   tastiera e ruolo semantico corretti. Il reset toglie il chrome del button
-   e lascia parlare il Tag. */
-.app-collegamento-chip {
-  background: none;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
-  line-height: 0;
-  border-radius: var(--p-border-radius-sm, 4px);
-}
-
-.app-collegamento-chip:focus-visible {
-  outline: 2px solid var(--app-icon-color);
-  outline-offset: 2px;
-}
-
-.app-collegamento-chip:hover :deep(.p-tag) {
-  filter: brightness(0.95);
-}
+/* I chip sono `app-tag-link` (main.css): un button vero attorno al Tag. */
 </style>
