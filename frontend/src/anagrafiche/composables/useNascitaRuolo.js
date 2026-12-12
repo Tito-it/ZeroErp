@@ -24,6 +24,7 @@ import { useIndirizzoSoggettoForm } from './useIndirizzoSoggettoForm'
 import { collegaIndirizzoSoggettoForm } from './collegaIndirizzoSoggettoForm'
 import { raccogliFormInline } from './raccogliFormInline'
 import { useSceltaSoggetto } from './useSceltaSoggetto'
+import { useFigliSoggetto } from './useFigliSoggetto'
 
 // Scopo: lo stato e i gesti della nascita di un ruolo di tipo `tipoRuolo`
 //        (`TIPO_RUOLO.*`). Ritorna i form inline e, dalla scelta del soggetto
@@ -34,6 +35,9 @@ import { useSceltaSoggetto } from './useSceltaSoggetto'
 //        `contattoValido()` (valida e scrive `contattoErrors`), `payload()`
 //        (soggetto, contatto se compilato, indirizzi se compilati) e
 //        `fotografia()` (le chiavi della nascita per `useDrawerFormPreserve`).
+//        `motivoPermesso`: la frase se chi e' collegato non scrive contatti o
+//        indirizzi — la nascita li scrive, e il backend la rifiuta sempre
+//        (D-SO-4): la mostra `NascitaSoggettoSezione`, e chi lo monta spegne il Salva.
 //        `onAbbandono`: chi lo monta chiude il suo drawer quando la ricerca
 //        aperta da `avvia()` si chiude senza un soggetto.
 // ⭐ D-BE-T13-5 (a), Tid 2026-11-30: in creazione il drawer mostrava il solo
@@ -49,10 +53,14 @@ export function useNascitaRuolo(tipoRuolo, { onAbbandono = null } = {}) {
   // ⚠️ Prima di `seguiSoggettoDelRuolo`: il `watch` valuta il getter subito (TDZ).
   const scelta = useSceltaSoggetto(tipoRuolo, { onAbbandono })
   const soggetto = scelta.soggetto
+  const { motivoNascita, aggiornaPermessi } = useFigliSoggetto()
   indirizzo.seguiSoggettoDelRuolo(tipoRuolo, () => soggetto.value?.id)
 
   // Scopo: l'apertura del drawer in creazione: form vuoti e la ricerca aperta.
+  //        I permessi si rileggono subito: mentre l'operatore cerca il
+  //        soggetto, `motivoPermesso` si allinea al livello di adesso (D-SO-17).
   function avvia() {
+    aggiornaPermessi()
     reset()
     scelta.avvia()
   }
@@ -101,6 +109,7 @@ export function useNascitaRuolo(tipoRuolo, { onAbbandono = null } = {}) {
     mostraResolver: scelta.mostraResolver,
     reset,
     contattoValido,
+    motivoPermesso: motivoNascita,
     payload,
     fotografia,
   }

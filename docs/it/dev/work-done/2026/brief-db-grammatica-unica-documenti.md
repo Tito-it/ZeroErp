@@ -1368,8 +1368,8 @@ quando il BE avrà la risoluzione a due livelli, e gli emittenti 32 e 44 passano
 tantum a mano su dbdev, che il team DB prepara (non un changeSet: sono dati dell'applicazione).
 **Proposta: (a) o (c)**, perché (b) dipende da un giro BE di un altro brief.
 ✅ **Decisa da Tid il 2026-10-20: (c).** Lo script è
-[sql-una-tantum-l2b2-copie-ordine-forma-3.sql](sql-una-tantum-l2b2-copie-ordine-forma-3.sql) (accanto a questo
-brief; si cancella all'archiviazione). Cerca per criterio, non per id: i modelli d'ordine degli emittenti la cui
+[sql-una-tantum-l2b2-copie-ordine-forma-3.sql](../../../../../scripts/sql/una-tantum/2026/sql-una-tantum-l2b2-copie-ordine-forma-3.sql) (spostato il
+2026-12-10 fra gli una tantum già lanciati). Cerca per criterio, non per id: i modelli d'ordine degli emittenti la cui
 versione stampata oggi è in forma 2 e legge `origine.tipo`. Li copia, sostituisce le due occorrenze, li porta
 alla forma 3 e li pubblica dalla data operativa. Si ferma, annullando tutto, se un modello ha già una bozza attiva
 o se le occorrenze non sono due; rilanciato non fa niente. **Si lancia subito dopo il riavvio del backend in
@@ -1516,7 +1516,7 @@ tantum. ⚠️ Debito del modello, fuori dal giro: lo standard della fattura non
 | `-97`, `-98` | le due viste dello smistamento del preventivo |
 
 **Lo SQL una tantum** (dopo l'apply, solo dbdev, L2e-1):
-[sql-una-tantum-2e-chiavi-e-registri.sql](sql-una-tantum-2e-chiavi-e-registri.sql). Chiavi di
+[sql-una-tantum-2e-chiavi-e-registri.sql](../../../../../scripts/sql/una-tantum/2026/sql-una-tantum-2e-chiavi-e-registri.sql). Chiavi di
 `commesse_attivita` col prefisso lungo (`MAN` resta), le loro copie nel `meta` delle attività fatturabili, i
 codici dei registri provvisionati. Spegne i trigger utente delle due tabelle **solo** dentro la transazione
 (i guard di riga senza lista di colonne e lo storico; `ALTER TYPE` è impedito dalla colonna generata

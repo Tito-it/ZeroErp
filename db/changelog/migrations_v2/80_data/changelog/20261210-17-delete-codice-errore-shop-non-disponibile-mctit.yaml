@@ -1,0 +1,49 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# Ritiro di E_SHOP_NON_DISPONIBILE
+#   Brief: brief-db-accessi-area-clienti §5.15.16, F, «Il disegno del giro DB».
+#
+# CHE COSA
+#   Il codice diceva «lo shop arriva dopo»: lo emettevano due stub del backend,
+#   cancellati il 2026-12-10. Nessuna funzione del database lo nomina. Esce dai
+#   due CSV; loadUpdateData non cancella, quindi le righe le toglie questo DELETE
+#   (linee-guida-sql §11.2).
+#
+# L'ORDINE
+#   Dopo 20260614-08, che carica i due CSV: includeAll ordina per nome. Prima il
+#   messaggio, poi il codice (FK).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/80_data/changelog/20261210-17-delete-codice-errore-shop-non-disponibile-mctit.yaml
+
+  - changeSet:
+      id: 20261210-17-delete-codice-errore-shop-non-disponibile
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Ritiro di E_SHOP_NON_DISPONIBILE dal catalogo degli errori: nessuno lo emette piu'. Brief:
+        brief-db-accessi-area-clienti §5.15.16.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DELETE FROM config.messaggi_errore WHERE codice = 'E_SHOP_NON_DISPONIBILE';
+              DELETE FROM config.codici_errore   WHERE codice = 'E_SHOP_NON_DISPONIBILE';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Le righe tornano dai CSV: rimetterle li' e rilanciare il caricamento.
+              SELECT 1;

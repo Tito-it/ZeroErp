@@ -3,9 +3,9 @@
   Copyright (C) 2026 Tid (Michele Carlo Titini)
 -->
 <script setup>
-// Scopo: la finestra con cui si LIBERA un blocco manuale (Lotto 3 R-5, M-3:
-//        «si libera esplicitamente, non si consuma da se'»; piano-be-fe-
-//        magazzino-lotto-3 C1). Una nota facoltativa: chi e quando li scrive
+// Scopo: la finestra con cui si LIBERA un blocco manuale (Lotto 3 R-5;
+//        piano-be-fe-magazzino-lotto-3 C1). L'altro modo di chiuderlo e'
+//        l'uscita verso il suo beneficiario, che lo consuma. Una nota facoltativa: chi e quando li scrive
 //        il verbo (`magazzino.fn_libera_blocco`), il perche' lo dice chi libera.
 // ⚠️ Solo i blocchi MANUALI (senza sorgente): gli attesi di un documento si
 //    chiudono col loro documento. Il chiamante offre il gesto solo su quelli.

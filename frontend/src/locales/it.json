@@ -417,6 +417,8 @@
     "pagamenti": "Pagamenti",
     "amm-software": "Amm. Software",
     "strumenti": "Strumenti",
+    "portale": "Portale",
+    "shop": "Shop",
     "collapse": "Comprimi",
     "expand": "Espandi",
     "back_home": "Home",
@@ -433,6 +435,14 @@
     "preferiti_tooltip_dominio_voce": "{dominio} · {voce}"
   },
   "nav_menu": {
+    "portale": {
+      "home": "Home",
+      "profile": "Il mio profilo"
+    },
+    "shop": {
+      "home": "Home",
+      "attivazione": "Attivazione"
+    },
     "strumenti": {
       "code-lavoro": "Code di lavoro",
       "giornale": "Giornale eventi",
@@ -681,7 +691,6 @@
       "is_compensazione": "Compensazione",
       "is_final": "Stato finale",
       "is_fondo_fattura": "Fondo fattura",
-      "is_installazione_asset": "Installazione asset",
       "is_postabile": "Postabile",
       "is_registrabile": "Registrabile",
       "is_rettifica": "Rettifica",
@@ -929,12 +938,6 @@
     "login": "Accedi",
     "logout": "Esci",
     "super_admin_badge": "Super Admin",
-    "canale": {
-      "label": "Canale di accesso",
-      "admin": "Operatore",
-      "portale": "Portale clienti/fornitori",
-      "shop": "Shop"
-    },
     "veste_non_attiva": "L'utente non ha accesso a questo canale.",
     "ruolo_applicativo": {
       "OPERATORE": "Operatore",
@@ -947,11 +950,14 @@
     },
     "login_error": "Credenziali non valide",
     "session_expired": "Sessione scaduta — accedi di nuovo",
+    "profilo_non_letto": "Non è stato possibile caricare il tuo profilo. Riprova tra poco; se succede ancora, avvisa l'amministratore.",
     "logout_other_tab": "Ti sei scollegato da un'altra scheda",
     "sessione_chiusa_freno": "Sessione chiusa: troppe password sbagliate da questa postazione. Si potrà accedere di nuovo fra qualche minuto.",
     "account_disabled": "Account disabilitato — contattare l'amministratore",
     "access_denied": "Accesso non autorizzato",
     "too_many_attempts": "Troppi tentativi di accesso. Riprovare tra qualche minuto.",
+    "link_too_many_requests": "Troppe richieste da questa postazione. Riprova fra qualche minuto.",
+    "link_check_failed": "Non è stato possibile verificare il link per un problema tecnico. Ricarica la pagina fra qualche minuto.",
     "account_locked": "Troppi tentativi non riusciti da questa postazione: accesso sospeso per qualche minuto.",
     "credential_locked": "Accesso bloccato dall'amministratore: contattalo per riaverlo.",
     "login_wait": "Troppi tentativi non riusciti: riprova fra qualche secondo.",
@@ -966,6 +972,8 @@
     "password_too_short": "La password deve avere almeno 8 caratteri.",
     "password_hint": "Minimo 8 caratteri, una maiuscola, una minuscola, un numero e un carattere speciale.",
     "forgot_password": "Password dimenticata?",
+    "accesso_operatori": "Accesso operatori",
+    "accesso_clienti": "Accesso clienti e fornitori",
     "reset_password": "Reimposta password",
     "reset_email_label": "Inserisci la tua email",
     "reset_email_sent": "Se l'email e' registrata, riceverai un link per reimpostare la password.",
@@ -1827,6 +1835,7 @@
     "permessi_cerca": "Cerca area, oggetto o azione…",
     "permessi_solo_override": "Solo con override",
     "permessi_livello_area": "Livello dell'area",
+    "permessi_figlio_di": "di: {padri}",
     "permessi_oggetti_area": "Oggetti",
     "permessi_azioni_area": "Azioni di processo",
     "permessi_area_override": "Override impostati in quest'area (livello, oggetti e azioni)",
@@ -3283,7 +3292,8 @@
         "merce_non_disponibile": "La merce da spedire non è disponibile a magazzino in quantità sufficiente.",
         "solo_oneri": "La bolla ha solo oneri e nessuna merce: non si emette. Aggiungi la merce, oppure togli gli oneri e addebitali in commessa.",
         "onere_non_fatturabile": "Una riga è un onere che non verrebbe mai fatturato: la causale della bolla non è fatturabile, oppure l'ordine si fattura alla conferma e allora l'onere va messo sull'ordine.",
-        "trasporto_non_dovuto": "La bolla addebita il trasporto al cliente, ma è in porto assegnato o con addebito a terzi: il cliente non ce lo deve. Togli la riga del trasporto, o cambia l'addebito del trasporto."
+        "trasporto_non_dovuto": "La bolla addebita il trasporto al cliente, ma è in porto assegnato o con addebito a terzi: il cliente non ce lo deve. Togli la riga del trasporto, o cambia l'addebito del trasporto.",
+        "registro_chiuso": "Un articolo è già stato contato da un inventario alla data della bolla o dopo."
       },
       "correggi_qta_evasa_reason": {
         "ddt_non_in_bozza": "La quantità evasa si corregge solo finché la bolla è in bozza.",
@@ -4657,7 +4667,8 @@
         "magazzino_mancante": "Il reso non indica il magazzino in cui rientra la merce: sceglilo sulla testata, poi conferma.",
         "rientri_incompleti": "Riga {0} del reso: indicati {1} pezzi su {2}. Indica quali lotti o seriali rientrano, e dove.",
         "merce_non_ricollocabile": "Una riga del reso non può rientrare nel magazzino scelto: apri i rientri della riga per vedere cosa manca.",
-        "rientro_oltre_uscito": "Riga {0} del reso: rientrerebbero {1} pezzi di un lotto o seriale da cui ne erano usciti {2}. Controlla anche gli altri resi della bolla."
+        "rientro_oltre_uscito": "Riga {0} del reso: rientrerebbero {1} pezzi di un lotto o seriale da cui ne erano usciti {2}. Controlla anche gli altri resi della bolla.",
+        "registro_chiuso": "Un articolo è già stato contato da un inventario alla data del reso o dopo."
       },
       "stato_info": {
         "confermato": "Il reso è confermato: la merce è rientrata e i movimenti di magazzino sono registrati.",
@@ -5321,10 +5332,7 @@
       "campo_qta": "Pezzi da bloccare",
       "campo_soggetto": "Per chi",
       "campo_nota": "Nota",
-      "per_chi_aiuto": "Un blocco dice per chi è: indica il soggetto o scrivi una nota. Ferma gli scarichi degli altri finché non lo liberi.",
-      "campo_lotto": "Lotto",
-      "campo_seriale": "Seriale",
-      "campo_ubicazione": "Scaffale",
+      "per_chi_aiuto": "Un blocco dice per chi è: indica il soggetto o scrivi una nota. Ferma gli scarichi degli altri finché non lo liberi, o finché la merce non esce verso il soggetto indicato.",
       "libera": "Libera",
       "titolo_libera": "Libera il blocco",
       "libera_conferma": "Libera",
@@ -5375,10 +5383,28 @@
         "seriale_di_altro_emittente": "Il seriale non appartiene all'emittente del magazzino.",
         "ubicazione_obbligatoria": "Il magazzino usa le ubicazioni: indica in quale ubicazione.",
         "ubicazione_non_ammessa": "Il magazzino non usa le ubicazioni: l'ubicazione non va indicata.",
-        "ubicazione_di_altro_magazzino": "L'ubicazione non è del magazzino, oppure non è più attiva."
+        "ubicazione_di_altro_magazzino": "L'ubicazione non è del magazzino, oppure non è più attiva.",
+        "magazzino_ritirato": "Il magazzino è ritirato",
+        "ubicazione_ritirata": "L'ubicazione è ritirata"
+      }
+    },
+    "ritiro": {
+      "blocco": {
+        "data_futura": "La data di ritiro non può essere nel futuro",
+        "prima_di_un_movimento": "Dopo quella data risulta ancora un movimento",
+        "con_giacenza": "C'è ancora merce",
+        "con_blocchi": "Ci sono blocchi di merce aperti",
+        "con_documenti_aperti": "Ci sono documenti che possono ancora muovere merce",
+        "con_ubicazioni_in_uso": "Contiene ubicazioni ancora in uso"
+      }
+    },
+    "registro": {
+      "blocco": {
+        "registro_chiuso": "Articolo già contato da un inventario a questa data o dopo."
       }
     },
     "inventari": {
+      "data_aiuto": "Vale il conteggio alla fine di questo giorno, e si registra dal giorno dopo. Se conti al mattino, prima di ogni movimento, metti la data di ieri.",
       "col_data": "Data",
       "col_stato": "Stato",
       "col_magazzino_codice": "Magazzino",
@@ -5400,7 +5426,7 @@
       "col_articolo_codice": "Articolo",
       "col_articolo_descrizione": "Descrizione",
       "col_qta_contata": "Contata",
-      "col_qta_sistema": "A sistema",
+      "col_qta_sistema": "A sistema a quella data",
       "col_costo_unitario": "Costo unitario",
       "col_ubicazione_codice": "Ubicazione",
       "col_lotto_codice": "Lotto",
@@ -5416,7 +5442,7 @@
       "col_lotto_codice": "Lotto",
       "col_asset_seriale": "Seriale",
       "col_qta_contata": "Contata",
-      "col_qta_sistema": "A sistema",
+      "col_qta_sistema": "A sistema a quella data",
       "col_delta": "Differenza",
       "col_esito": "Esito",
       "col_causale_codice_interno": "Causale",
@@ -5437,6 +5463,7 @@
       }
     },
     "rettifiche": {
+      "data_aiuto": "La data della correzione: decide la data dei movimenti alla registrazione.",
       "col_data": "Data",
       "col_stato": "Stato",
       "col_magazzino_codice": "Magazzino",
@@ -5503,7 +5530,6 @@
       "campo_magazzino_placeholder": "Scegli il magazzino",
       "magazzino_aiuto": "Il magazzino si sceglie ora e non si cambia più: decide il perimetro e se le righe chiedono l'ubicazione.",
       "campo_data": "Data",
-      "data_aiuto": "La data del conteggio o della correzione: decide la data dei movimenti alla registrazione.",
       "campo_descrizione": "Descrizione",
       "apri_conferma": "Apri",
       "del_data": "del {data}",
@@ -5525,7 +5551,10 @@
         "gia_registrato": "Il documento è già registrato: i movimenti sono sul registro.",
         "annullato": "Il documento è annullato: non si registra più.",
         "senza_righe": "Il documento non ha righe: non c'è niente da registrare.",
-        "righe_non_postabili": "Una o più righe non passerebbero la registrazione: correggile nell'elenco delle righe."
+        "righe_non_postabili": "Una o più righe non passerebbero la registrazione: correggile nell'elenco delle righe.",
+        "giorno_non_finito": "L'inventario si registra quando il suo giorno è finito.",
+        "registro_chiuso": "Un articolo è già stato contato da un inventario a questa data o dopo.",
+        "merce_gia_uscita": "Una differenza toglie più merce di quella rimasta: a registro manca un'entrata."
       },
       "registra": {
         "azione": "Registra",
@@ -5556,7 +5585,7 @@
         "campo_ubicazione_placeholder": "Scegli l'ubicazione",
         "campo_lotto": "Lotto",
         "campo_lotto_placeholder": "Scegli il lotto",
-        "nessun_lotto": "Nessun lotto attivo per questo articolo: si crea da Configurazione → Tabelle → Lotti.",
+        "nessun_lotto": "Nessun lotto attivo per questo articolo: si crea dalla scheda dell'articolo, con «Gestisci lotti».",
         "campo_seriale": "Seriale",
         "campo_seriale_placeholder": "Scegli il seriale",
         "nessun_seriale": "Nessun seriale attivo per questo articolo in questo magazzino.",
@@ -5580,6 +5609,7 @@
       "col_ubicazioni_count": "N. ubicazioni",
       "col_predefinito": "Predefinito",
       "col_attivo": "Attivo",
+      "col_obsoleto_dal": "Ritirato dal",
       "col_data_insert": "Creato il",
       "col_user_insert": "Creato da",
       "col_id": "Id",
@@ -5587,7 +5617,7 @@
       "nuovo": "Nuovo magazzino",
       "search_placeholder": "Cerca per codice o descrizione…",
       "conferma_disattiva_title": "Disattiva magazzino",
-      "conferma_disattiva": "Disattivare il magazzino {codice}? Con ubicazioni, documenti o movimenti attivi il database lo rifiuta.",
+      "conferma_disattiva": "Disattivare il magazzino {codice}? Vale solo per un magazzino mai usato: uno già usato si ritira con una data, dalla sua scheda.",
       "conferma_riattiva_title": "Riattiva magazzino",
       "conferma_riattiva": "Riattivare il magazzino {codice}?",
       "esito_disattiva": "Magazzino disattivato.",
@@ -5609,7 +5639,10 @@
       "usa_indirizzo": "Usa questo indirizzo per il magazzino",
       "indirizzo_libero_non_ammesso": "Un indirizzo libero non si puo’ usare per un magazzino: serve un indirizzo strutturato.",
       "hint_usa_ubicazioni": "Ogni movimento nomina un’ubicazione. Si decide prima del primo movimento: con merce dentro non si cambia.",
-      "hint_attivo": "Spento, il magazzino non si propone piu’; il database rifiuta lo spegnimento con figli attivi."
+      "hint_attivo": "Si spegne solo un magazzino mai usato, per esempio creato per errore. Uno già usato si ritira.",
+      "field_obsoleto_dal": "Ritirato dal",
+      "hint_obsoleto_dal": "Si ritira solo un magazzino vuoto, con una data che va dall’ultimo movimento a oggi. Da allora non entra né esce merce e non si propone più; i documenti già fatti non cambiano. Vuoto = in uso.",
+      "tag_ritirato": "Ritirato"
     },
     "ubicazioni": {
       "col_codice": "Codice",
@@ -5623,6 +5656,7 @@
       "col_piano": "Piano",
       "col_posizione": "Posizione",
       "col_attivo": "Attiva",
+      "col_obsoleto_dal": "Ritirata dal",
       "col_data_insert": "Creata il",
       "col_id": "Id",
       "titolo": "Ubicazioni ({n})",
@@ -5632,7 +5666,7 @@
       "nuova": "Nuova ubicazione",
       "magazzino_non_le_usa": "Questo magazzino non usa le ubicazioni: le righe qui sotto non entrano nei movimenti finche’ il flag resta spento.",
       "conferma_disattiva_title": "Disattiva ubicazione",
-      "conferma_disattiva": "Disattivare l’ubicazione {codice}? Con figlie o movimenti attivi il database la rifiuta.",
+      "conferma_disattiva": "Disattivare l’ubicazione {codice}? Vale solo per un’ubicazione mai usata: una già usata si ritira con una data, dalla sua scheda.",
       "conferma_riattiva_title": "Riattiva ubicazione",
       "conferma_riattiva": "Riattivare l’ubicazione {codice}?",
       "esito_disattiva": "Ubicazione disattivata.",
@@ -5651,7 +5685,10 @@
       "field_attivo": "Attiva",
       "sezione_posizione": "Posizione fisica",
       "hint_parent": "Un’ubicazione dello stesso magazzino (area → corsia → scaffale…). Vuoto = radice.",
-      "hint_attivo": "Spenta, l’ubicazione non si propone piu’ nei movimenti."
+      "hint_attivo": "Si spegne solo un’ubicazione mai usata, per esempio creata per errore. Una già usata si ritira.",
+      "field_obsoleto_dal": "Ritirata dal",
+      "hint_obsoleto_dal": "Si ritira solo un’ubicazione vuota, con una data che va dall’ultimo movimento a oggi, dopo quelle che contiene. Da allora non si propone più per i movimenti. Vuoto = in uso.",
+      "tag_ritirata": "Ritirata"
     },
     "lotti": {
       "col_codice": "Lotto",
@@ -5730,6 +5767,7 @@
     "placeholder_lingua": "Seleziona lingua (default da sistema)",
     "tag_documento": "Documento",
     "tag_riga": "Riga",
+    "tag_kit": "Kit",
     "field_riga": "Riga",
     "field_stile": "Stile",
     "field_testo": "Testo",
@@ -5739,6 +5777,7 @@
     "placeholder_testo": "Inserisci il testo della nota (markdown supportato)",
     "col_seq": "Sequenza",
     "non_si_stampa": "Non si stampa: nota interna",
+    "sola_lettura_generazione": "Sola lettura: questa nota arriva dal documento di partenza, la scrive la generazione della fattura.",
     "della_riga": "Note della riga",
     "della_riga_titolo": "{titolo} — riga {riga}",
     "field_posizione": "Posizione",
@@ -6749,6 +6788,10 @@
       "col_indirizzo": "Chiave",
       "col_principale": "Principale",
       "col_attivo": "Attiva"
+    },
+    "permessi_figli": {
+      "bloccato": "{figlio}: accesso bloccato per il tuo utente.",
+      "scrittura_mancante": "Serve il permesso di scrittura anche su: {figli}."
     },
     "iscrizioni": {
       "col_nominativo": "Nominativo",

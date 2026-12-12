@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `magazzino.vw_disponibilita`
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -65,11 +65,12 @@ registro.
 stessa formula per il suo secondo motivo (la merce bloccata), ma il controllo è più largo della
 vista:
 
-* la vista conta **tutti** i blocchi aperti; il controllo esclude quelli della stessa provenienza
-  di chi chiede;
-* il controllo guarda anche il **fisico** alla grana più fine dell'uscita: il lotto o il seriale,
-  se l'uscita li nomina, e non solo l'articolo;
-* il controllo **esonera** le rettifiche dai blocchi (il fatto vince sulla promessa), e la
+* la vista conta **tutti** i blocchi aperti, di chiunque siano; il controllo esclude quelli della
+  stessa provenienza di chi chiede e quelli del **beneficiario** dell'uscita. La bolla per Rossi può
+  quindi far uscire più del disponibile che si legge qui, fino a ciò che è riservato a Rossi;
+* il controllo guarda anche il **fisico** nella posizione dell'uscita: il lotto, il seriale e
+  l'ubicazione, se l'uscita li nomina, e non solo l'articolo;
+* il controllo **esonera** le rettifiche e gli storni dai blocchi (il fatto vince sulla promessa), e la
   primitiva non lo chiama affatto per una causale che ammette lo stock negativo.
 
 Il numero della vista è quindi la disponibilità per articolo e magazzino vista da fuori, non la
@@ -77,12 +78,10 @@ risposta che una data uscita riceverà.
 
 ---
 
-### ⚠️ Che cosa oggi non copre
+### Un blocco smette di contare quando si chiude
 
-* **I blocchi contano anche per il loro beneficiario, e non si consumano.** Un blocco manuale
-  aperto per un soggetto toglie disponibilità anche alla bolla verso quel soggetto, e dopo l'uscita
-  resta aperto e continua a contare qui. È deciso che il blocco non fermi l'uscita verso il suo
-  soggetto e che quell'uscita lo consumi.
+Un blocco esce da questo numero quando qualcuno lo libera o quando l'uscita verso il suo beneficiario
+lo consuma. Se l'uscita ne prende solo una parte, il residuo è un blocco nuovo e continua a contare.
 
 ---
 
@@ -105,6 +104,7 @@ Meccanismo comune: [Linee guida SQL — sezione 10 RLS](/linee-guida-sql#10-row-
 ### Note di migrazione
 
 * 2026-09-18 — nasce con il Lotto 2 (`brief-db-magazzino-lotto-2-motore`).
+* 2026-12-10 — `brief-db-revisione-magazzino`: un'uscita consuma i blocchi del suo beneficiario. La vista non cambia.
 
 ---
 

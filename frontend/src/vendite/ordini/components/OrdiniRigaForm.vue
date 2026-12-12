@@ -31,7 +31,7 @@ import Button from 'primevue/button'
 import Tag from 'primevue/tag'
 import { useIvaRisolta } from '../../_shared/righe/useIvaRisolta'
 import { SORGENTE_CODES } from '../../../documenti/constants'
-import { DATE_FORMAT } from '../../../core/constants'
+import { DATE_FORMAT, FIELD_LENGTH } from '../../../core/constants'
 import { parseIsoDate, toDateString } from '../../../core/utils/date'
 
 const { t } = useI18n()
@@ -82,7 +82,7 @@ const articoloObj = ref(null)
 // del 2): flag composito + wiring UoM + ComponentiDialog + submitRiga. Resolver
 // listino e gate L2 (preventivi) restano fuori: l'ordine non li ha.
 const {
-  isEdit, isCasoA, isPadreComposito,
+  isEdit, isCasoA, isPadreComposito, descrizioneMancante,
   uomOptions, uomLoading, uomLabel, caricaUomConPickBase, resetUomOptions,
   componentiDialogVisible, componentiPayload, showComponentiDialog,
   apriComponentiDialog, onComponentiConfirm,
@@ -169,6 +169,7 @@ function onArticoloSelect(item) {
 const canSave = computed(() => {
   const f = form.value
   if (!f.articolo_id) return false
+  if (descrizioneMancante.value) return false
   if (!f.uom_operativa_id) return false
   if (f.qta_operativa == null || Number(f.qta_operativa) === 0) return false
   // ⛔ `I6`: l'IVA NON e' piu' un requisito per salvare, e toglierlo e'
@@ -201,7 +202,7 @@ function buildRigaPayload() {
     const base = {
       qta_operativa: f.qta_operativa,
       sconto_percentuale: f.sconto_percentuale,
-      descrizione: f.descrizione || null,
+      descrizione: f.descrizione,
       ...dateConsegnaPayload(f),
     }
     // Per riga CASO A il prezzo padre e' SUM(componenti) via trigger DB:
@@ -264,8 +265,8 @@ defineExpose({ modificato, chiudiConConferma })
     </div>
 
     <div class="form-field">
-      <label>{{ t('vendite.ordini.riga_descrizione') }}</label>
-      <InputText v-model="form.descrizione" />
+      <label>{{ t('vendite.ordini.riga_descrizione') }} <span v-if="isEdit">*</span></label>
+      <InputText v-model="form.descrizione" :maxlength="FIELD_LENGTH.RIGA_DESCRIZIONE_MAX" />
     </div>
 
     <div class="form-grid-3col">

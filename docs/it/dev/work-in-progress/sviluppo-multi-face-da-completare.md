@@ -86,8 +86,7 @@ non proprietaria → zero righe). ⇒ **Manca il consumatore, non l'accensione.*
 
 Le **API di dominio del portale/shop non esistono** (verificato su
 `backend/apps/portale/api/urls.py` e `backend/apps/shop/api/urls.py`): il
-portale espone attivazione + `profile/activate-shop/` (stub 501), lo shop
-attivazione + `register/check-email/` (stub). Nessuna rotta legge fatture,
+portale e lo shop espongono la sola attivazione (i due stub sono ritirati dal 2026-12-10). Nessuna rotta legge fatture,
 ordini, catalogo. La RLS le aspetta armata; il rischio di lockout di cui parlava
 la versione precedente **non esiste**, perché la faccia OPERATORE ha la sua
 branch `FOR ALL` su ogni tabella accesa.
@@ -236,9 +235,9 @@ il 2026-09-11**.
       con l'anagrafica che nasce alla conferma:
       [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.6 e
       §5.15 (si costruisce a lotti; L1 … L3 applicati a DB, il BE/FE si consolida
-      al lotto L9). Lo stub `ShopRegisterCheckEmailView` (`shop/api/urls.py`) è
-      ancora montato: si ritira con quel giro.
-- [ ] ~~`profile/activate-shop/` dal portale: stub **501** «finché PR-C».~~
+      al lotto L9). Lo stub `ShopRegisterCheckEmailView` è
+      ritirato il 2026-12-10.
+- [x] ~~`profile/activate-shop/` dal portale: stub **501** «finché PR-C».~~ ✅ Ritirato il 2026-12-10.
       ⚠️ Superata, verificato sul codice il 2026-11-25: `ProfileActivateShopView` è costruita (B1 §13.7) e accende
       la veste shop subito, sullo stesso ruolo cliente della veste portale. Che cosa ne resta lo dice il §3.6.
 - [ ] La registrazione da sé vale anche per il **portale** dei clienti con partita IVA, non solo per lo shop (Tid,
@@ -285,14 +284,15 @@ il 2026-09-11**.
       per il **dominio** non è registrata da nessuna parte. Sblocca il resto.
 - [x] Store auth: `ruoloApplicativo`, `isSuperAdmin`, router guard per
       namespace (PR-B3).
-- [ ] **Il cliente entra dal form di login** (rilevato il 2026-12-06): `LoginView.vue`
-      forza il canale `ADMIN` e non monta il selettore, quindi dalla pagina di una porta
-      il form chiama `/api/v1/admin/token/` e il cliente riceve «nessun accesso a questo
-      canale». Lo store sa già chiamare la porta del portale (scelta «per chi» e secondo
-      fattore compresi): il form deve usarla quando la pagina sta sotto la base di una
-      porta. Il collaudo
+- [x] **Il cliente entra dal form di login** — 2026-12-11: il canale lo dice la porta
+      della pagina, `canaleDellaPagina`, e `/core/me/` rende il profilo della veste della
+      sessione (R-PROFILO-1 in
+      [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.15.16, A). Rilevato il 2026-12-06: `LoginView.vue`
+      forzava il canale `ADMIN` e non montava il selettore, quindi dalla pagina di una porta
+      il form chiamava `/api/v1/admin/token/` e il cliente riceveva «nessun accesso a questo
+      canale». Il collaudo
       [collaudo-in-app-accessi-clienti-invito-e-porta](collaudo-in-app-accessi-clienti-invito-e-porta.md)
-      §4 lo prova dalla console finché non c'è.
+      §4.1 lo prova dal form.
 - [x] Admin: pannello accessi web su Cliente/Fornitore
       (`PortaleAccessoPanel.vue`, `WebAccessiDrawer.vue`,
       `portaleAdminApi.js`: invito, stato, reinvia, disattiva veste).
@@ -406,8 +406,8 @@ Da decidere ancora (Tid):
 > ⚠️ **D-R6 e D-R3 sono chiuse** (2026-12-06, riletto): le ha assorbite il §3.3 dell'analisi
 > dell'area clienti, come dice il riquadro in testa a questo paragrafo. Il pulsante «Attiva shop»
 > si ritira e la veste va sul soggetto che la persona dichiara all'iscrizione. Il pulsante non c'è
-> più nel FE; `ProfileActivateShopView` (`portale/api/urls.py`, `profile/activate-shop/`) è ancora
-> montata nel BE e si ritira col giro dell'iscrizione. Il testo qui sotto resta come storia.
+> più nel FE; `ProfileActivateShopView` (`portale/api/urls.py`, `profile/activate-shop/`) è
+> ritirata dal BE il 2026-12-10. Il testo qui sotto resta come storia.
 
 - **D-R6**: la veste shop di una persona sta sempre sul suo ruolo cliente **privato**, mai su quello
   dell'azienda? Oggi `ProfileActivateShopView` la mette sul ruolo della veste portale: se il cliente del
@@ -430,9 +430,8 @@ Vincoli già scritti che la costruzione deve rispettare:
   [brief-be-accessi-credenziale-e-vesti](../work-done/2026/brief-be-accessi-credenziale-e-vesti.md));
 - il freno contro l'abuso (le iscrizioni automatiche) e la pulizia delle iscrizioni mai confermate.
 
-⚠️ La [guida multi-face](../../guide/architettura-multi-face-auth.md) §8.2 e §12 è **indietro**: descrive
-`activate-shop` come stub `501` e la registrazione come solo shop. Si riscrive col giro che costruisce la
-registrazione.
+✅ La [guida multi-face](../../guide/architettura-multi-face-auth.md) §8.2 e §12 è allineata (2026-12-10): descrive
+l'iscrizione da sé e non nomina più i due stub. ⚠️ Fino ad allora qui c'era che era indietro.
 
 ---
 

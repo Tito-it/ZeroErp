@@ -19,11 +19,14 @@ Indice test eseguiti:
 2) più 403 insieme → una sola rilettura e una sola navigazione
 3) 403 sulla pagina che chiude l'obbligo → nessuna navigazione
 4) 403 d'altro tipo → nessuna rilettura
+5) 403 di un livello negato (E_PERMESSO_NEGATO, E_REPARTO_SENZA_PROFILO) → permessi riletti
+   PRIMA di consegnare l'errore, senza navigare (D-SO-17); un 403 di veste no
 */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const fetchProfile = vi.fn()
+const aggiornaPermessi = vi.fn()
 const push = vi.fn()
 const rottaCorrente = { value: { name: 'clienti', fullPath: '/clienti?q=1' } }
 
@@ -31,7 +34,7 @@ vi.mock('./routerApp', () => ({
   routerApp: () => ({ currentRoute: rottaCorrente, push })
 }))
 vi.mock('../stores/auth', () => ({
-  useAuthStore: () => ({ fetchProfile })
+  useAuthStore: () => ({ fetchProfile, aggiornaPermessi })
 }))
 
 const { default: api } = await import('./api')
@@ -46,6 +49,7 @@ function errore403(code) {
 describe('core/api — 403 del cancello degli obblighi', () => {
   beforeEach(() => {
     fetchProfile.mockReset().mockResolvedValue(undefined)
+    aggiornaPermessi.mockReset().mockResolvedValue(undefined)
     push.mockReset().mockResolvedValue(undefined)
     rottaCorrente.value = { name: 'clienti', fullPath: '/clienti?q=1' }
   })
@@ -77,5 +81,36 @@ describe('core/api — 403 del cancello degli obblighi', () => {
     await expect(suErrore(errore403('E_PERMESSO_NEGATO'))).rejects.toBeTruthy()
     expect(fetchProfile).not.toHaveBeenCalled()
     expect(push).not.toHaveBeenCalled()
+  })
+})
+
+describe('core/api — 403 di un livello negato (D-SO-17)', () => {
+  beforeEach(() => {
+    aggiornaPermessi.mockReset()
+    fetchProfile.mockReset()
+    push.mockReset()
+  })
+
+  it.each(['E_PERMESSO_NEGATO', 'E_REPARTO_SENZA_PROFILO'])(
+    '%s: i permessi si rileggono prima che il gesto riceva l\'errore', async (code) => {
+      let riletti = false
+      aggiornaPermessi.mockImplementation(async () => { riletti = true })
+      const err = errore403(code)
+      await expect(suErrore(err)).rejects.toBe(err)
+      expect(riletti).toBe(true)
+      expect(fetchProfile).not.toHaveBeenCalled()
+      expect(push).not.toHaveBeenCalled()
+    },
+  )
+
+  it('una rilettura fallita consegna lo stesso l\'errore del gesto', async () => {
+    aggiornaPermessi.mockRejectedValue(new Error('rete'))
+    const err = errore403('E_PERMESSO_NEGATO')
+    await expect(suErrore(err)).rejects.toBe(err)
+  })
+
+  it('un 403 di veste non rilegge i permessi', async () => {
+    await expect(suErrore(errore403('E_ACCESSO_RISERVATO_PORTALE'))).rejects.toBeTruthy()
+    expect(aggiornaPermessi).not.toHaveBeenCalled()
   })
 })

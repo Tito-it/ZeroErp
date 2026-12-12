@@ -142,6 +142,14 @@ api.interceptors.response.use(
       return Promise.reject(error)
     }
 
+    // Un livello negato: lo schermo puo' avere i permessi di prima (D-SO-17).
+    // Si rileggono PRIMA di consegnare l'errore: quando il drawer lo mostra,
+    // il pulsante che l'ha provocato e' gia' spento col suo motivo.
+    if (error.response?.status === 403 && CODICI_PERMESSO_NEGATO.has(extractApiErrorCode(error))) {
+      await rileggiPermessi()
+      return Promise.reject(error)
+    }
+
     // Evita loop infinito sulle chiamate di refresh/login
     if (!nonAutorizzato || originalRequest?._retry || rottaDiToken) {
       return Promise.reject(error)
@@ -175,6 +183,26 @@ const CODICI_OBBLIGO_PENDENTE = new Set(['E_CAMBIO_PASSWORD_RICHIESTO', 'E_TOTP_
 const ROTTE_DEGLI_OBBLIGHI = new Set(['change-password', 'sicurezza'])
 
 let portaAllObbligoInCorso = null
+
+// I 403 di un LIVELLO negato dalla catena dei permessi (`ZeroERPPermission`,
+// `richiedi_livello_oggetto`). Gli altri 403 (veste, obbligo, area riservata)
+// non dipendono da un livello che l'amministratore cambia a sessione aperta.
+const CODICI_PERMESSO_NEGATO = new Set(['E_PERMESSO_NEGATO', 'E_REPARTO_SENZA_PROFILO'])
+
+// Scopo: un livello cambiato A SESSIONE APERTA (D-SO-17,
+//        brief-db-be-fe-permessi-sotto-oggetti §5.11): il backend lo applica
+//        subito, lo schermo lo sa solo rileggendo il profilo
+//        (`auth.aggiornaPermessi`, una rilettura per volta). Una rilettura
+//        fallita non cambia niente: resta l'errore del gesto.
+// ⚠️ Import dinamico, come `portaAllObbligo`: stesso ciclo api → auth → api.
+async function rileggiPermessi() {
+  try {
+    const { useAuthStore } = await import('../stores/auth')
+    await useAuthStore().aggiornaPermessi()
+  } catch {
+    // il gesto ha gia' il suo errore da mostrare
+  }
+}
 
 // Scopo: un obbligo nato A SESSIONE APERTA — l'amministratore accende
 //        l'obbligo o spegne il device, un reparto passa a «richiede il secondo

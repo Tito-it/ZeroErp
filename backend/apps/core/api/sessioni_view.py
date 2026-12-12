@@ -44,6 +44,8 @@ class SessioniAttiveListView(DomainAPIView):
     lista_codice = "core.sessioni_attive"
 
     skip_area_check = True
+    # Su se' stessi: vale per ogni veste, anche il cliente (Q-PROFILO-1).
+    ogni_veste = True
     is_search_endpoint = True
 
     @extend_schema(
@@ -113,6 +115,8 @@ class SessioneRevocaView(DomainAPIView):
     """Revoca una sessione specifica (non la corrente) — blacklist + evento REVOCA."""
 
     skip_area_check = True
+    # Su se' stessi: vale per ogni veste, anche il cliente (Q-PROFILO-1).
+    ogni_veste = True
 
     @extend_schema(request=None, summary="Revoca sessione specifica", responses={204: None})
     # Scopo: Revoca una sessione per sid — blacklista tutti i token JWT associati.
@@ -149,6 +153,8 @@ class SessioniRevocaTutteView(DomainAPIView):
     """Revoca tutte le sessioni remote dell'utente corrente."""
 
     skip_area_check = True
+    # Su se' stessi: vale per ogni veste, anche il cliente (Q-PROFILO-1).
+    ogni_veste = True
 
     @extend_schema(
         request=None,

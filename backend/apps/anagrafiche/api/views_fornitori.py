@@ -23,6 +23,7 @@ from apps.core.api.payload_validators import (
     qp_int_optional,
 )
 from apps.core.api.success_responses import success_response
+from apps.anagrafiche.oggetti_permesso import FIGLI_DELLA_NASCITA
 from apps.anagrafiche.services.fornitori_service import FornitoriService
 from apps.ui.api.export_helpers import build_export_response, parse_export_format
 from apps.ui.services.lista_export_service import EXPORT_MAX_ROWS
@@ -44,6 +45,8 @@ class FornitoriView(DomainAPIView):
     """GET lista paginata, POST crea fornitore."""
     area_funzionale = "anagrafiche"
     model_permission = ("anagrafiche", "fornitore")
+    # La nascita scrive anche i figli: serve la scrittura su ognuno (D-SO-4).
+    post_figli_scritti = FIGLI_DELLA_NASCITA
     is_search_endpoint = True
     lista_codice = "anagrafiche.fornitori"
 

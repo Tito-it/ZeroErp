@@ -67,12 +67,18 @@ export function deleteListaPreferenza(codice) {
 // torna FALSE finche' il contenuto del preset non cambia di nuovo. 404 se
 // l'utente non ha ancora una preferenza salvata (caso patologico).
 //
+// ⛔ Senza corpo vuol dire NESSUN argomento, non `null`: con il
+//    `Content-Type: application/json` dell'istanza axios serializza `null`
+//    nella stringa `"null"`, e il BE (`oggetto_json`) la rifiuta con 400
+//    `E_VALIDATION_INPUT` «Il corpo della richiesta deve essere un oggetto
+//    JSON» (2026-12-12, «Ignora» rotto su liste e dashboard). Lo prova
+//    `ui-api.spec.js` sul corpo serializzato davvero.
+//
 // Idempotency-Key obbligatoria (handle_post_json strong mode lato BE):
 // l'`Idempotency-Key` la mette l'interceptor di `core/api.js` (§A5, 2026-10-20).
 export function ignorePresetUpdate(codice) {
   return api.post(
     `${BASE}/liste/${encodeURIComponent(codice)}/preferenza/ignore-preset-update/`,
-    null,
   )
 }
 
@@ -117,6 +123,5 @@ export function deleteDashboardPreferenza(codice) {
 export function ignoreDashboardPresetUpdate(codice) {
   return api.post(
     `${BASE}/dashboard/${encodeURIComponent(codice)}/preferenza/ignore-preset-update/`,
-    null,
   )
 }

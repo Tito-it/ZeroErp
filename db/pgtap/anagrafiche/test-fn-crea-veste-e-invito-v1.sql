@@ -4,7 +4,8 @@
 --
 -- La nascita della veste esterna, in due pezzi:
 --   anagrafiche.fn_crea_veste    la madre, senza permesso e riservata (20261203-48, -52)
---   anagrafiche.fn_invita_veste  il verbo dell'invito, col guard per azienda (20261203-49)
+--   anagrafiche.fn_invita_veste  il verbo dell'invito, col guard per azienda: la
+--                                firma con l'email, la sola (20261210-13)
 --   Brief: brief-db-accessi-area-clienti §5.12 E-3, §5.11.1 A1, §5.13 (lotto D);
 --   §5.14 (l'azienda dell'invito ha la sua porta principale, D-PO-3).
 --   Prende il posto di anagrafiche/test-fn-crea-veste-portale-v1, ritirato con
@@ -23,8 +24,8 @@
 -- Elenco test (plan 15):
 --   La forma
 --    1) la madre e' INVOKER, e non e' eseguibile dall'app ne' da PUBLIC
---    2) il verbo dell'invito e' SECURITY DEFINER col search_path fissato, ed e'
---       eseguibile dall'app
+--    2) il verbo dell'invito ha una firma sola, e' SECURITY DEFINER col
+--       search_path fissato, ed e' eseguibile dall'app
 --    3) anagrafiche.fn_crea_veste_portale non c'e' piu'
 --   La madre
 --    4) una veste CLIENTE spenta sul ruolo cliente, con l'azienda del suo conto
@@ -72,6 +73,12 @@ EXCEPTION WHEN OTHERS THEN
     GET STACKED DIAGNOSTICS v_codice = CONSTRAINT_NAME;
     RETURN COALESCE(NULLIF(v_codice, ''), SQLSTATE);
 END $$;
+
+-- Un'email nuova a ogni chiamata: la credenziale la crea il verbo.
+CREATE OR REPLACE FUNCTION pg_temp.email() RETURNS text
+LANGUAGE sql VOLATILE AS $$
+    SELECT 'veste.invitata.' || replace(gen_random_uuid()::text, '-', '') || '@example.com'
+$$;
 
 -- ============================================================
 -- Fixture
@@ -128,12 +135,13 @@ SELECT is(
     '1. la madre e'' INVOKER, e non la eseguono ne'' l''app ne'' PUBLIC');
 
 SELECT is(
-    (SELECT format('%s|%s|%s', p.prosecdef, p.proconfig IS NOT NULL,
-                   has_function_privilege('zeroerp_app', p.oid, 'EXECUTE'))
+    (SELECT string_agg(format('%s|%s|%s', p.prosecdef, p.proconfig IS NOT NULL,
+                              has_function_privilege('zeroerp_app', p.oid, 'EXECUTE')), ' ')
        FROM pg_proc p
-      WHERE p.oid = 'anagrafiche.fn_invita_veste(integer, bigint, config.ruolo_applicativo, bigint)'::regprocedure),
+       JOIN pg_namespace n ON n.oid = p.pronamespace
+      WHERE n.nspname = 'anagrafiche' AND p.proname = 'fn_invita_veste'),
     't|t|t',
-    '2. il verbo dell''invito e'' SECURITY DEFINER col search_path fissato, ed e'' dell''app');
+    '2. il verbo dell''invito ha una firma sola, e'' SECURITY DEFINER col search_path fissato, ed e'' dell''app');
 
 SELECT hasnt_function('anagrafiche', 'fn_crea_veste_portale',
     '3. anagrafiche.fn_crea_veste_portale non c''e'' piu'': la madre e il verbo dell''invito');
@@ -183,8 +191,9 @@ SELECT is(
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT ana FROM t_u)); END $ctx$;
 
 CREATE TEMP TABLE t_invito AS
-SELECT anagrafiche.fn_invita_veste((SELECT au2 FROM t_u), (SELECT sr_cl FROM t_m), 'CLIENTE',
-                                   (SELECT sr_id FROM t_az)) AS id;
+SELECT i.identita_id AS id
+  FROM anagrafiche.fn_invita_veste(pg_temp.email(), (SELECT sr_cl FROM t_m), 'CLIENTE',
+                                   (SELECT sr_id FROM t_az), NULL, 'Nome', 'Cognome') i;
 SELECT is(
     (SELECT format('%s|%s|%s', i.ruolo_applicativo, i.attivo, i.emittente_soggetto_ruolo_id = a.sr_id)
        FROM t_invito v JOIN anagrafiche.identita_digitali i ON i.id = v.id, t_az a),
@@ -192,29 +201,29 @@ SELECT is(
     '10. col livello TUTTO e l''azienda nel perimetro l''invito crea la veste: spenta, CLIENTE, sull''azienda data');
 
 SELECT is(
-    pg_temp.codice(format('SELECT anagrafiche.fn_invita_veste(%s, %s, ''CLIENTE'', %s)',
-                          (SELECT au1 FROM t_u), (SELECT sr_cl FROM t_m), (SELECT altra_sr_id FROM t_az))),
+    pg_temp.codice(format('SELECT * FROM anagrafiche.fn_invita_veste(%L, %s, ''CLIENTE'', %s, NULL, ''Nome'', ''Cognome'')',
+                          pg_temp.email(), (SELECT sr_cl FROM t_m), (SELECT altra_sr_id FROM t_az))),
     'E_SCOPE_EMITTENTE',
     '11. un''azienda fuori dal perimetro di chi invita: E_SCOPE_EMITTENTE');
 
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT op FROM t_u)); END $ctx$;
 SELECT is(
-    pg_temp.codice(format('SELECT anagrafiche.fn_invita_veste(%s, %s, ''CLIENTE'', %s)',
-                          (SELECT au1 FROM t_u), (SELECT sr_cl FROM t_m), (SELECT sr_id FROM t_az))),
+    pg_temp.codice(format('SELECT * FROM anagrafiche.fn_invita_veste(%L, %s, ''CLIENTE'', %s, NULL, ''Nome'', ''Cognome'')',
+                          pg_temp.email(), (SELECT sr_cl FROM t_m), (SELECT sr_id FROM t_az))),
     'E_PERMESSO_NEGATO',
     '12. un operatore senza il livello sul cliente: E_PERMESSO_NEGATO');
 
 SELECT set_config('app.current_user_id', '', true);
 SELECT is(
-    pg_temp.codice(format('SELECT anagrafiche.fn_invita_veste(%s, %s, ''CLIENTE'', %s)',
-                          (SELECT au1 FROM t_u), (SELECT sr_cl FROM t_m), (SELECT sr_id FROM t_az))),
+    pg_temp.codice(format('SELECT * FROM anagrafiche.fn_invita_veste(%L, %s, ''CLIENTE'', %s, NULL, ''Nome'', ''Cognome'')',
+                          pg_temp.email(), (SELECT sr_cl FROM t_m), (SELECT sr_id FROM t_az))),
     'E_PERMESSO_NEGATO',
     '13. senza utente in sessione non si invita (fail-closed)');
 
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT ana FROM t_u)); END $ctx$;
 SELECT is(
-    pg_temp.codice(format('SELECT anagrafiche.fn_invita_veste(%s, %s, ''CLIENTE'', %s)',
-                          (SELECT au1 FROM t_u), (SELECT sr_senza FROM t_m), (SELECT sr_id FROM t_az))),
+    pg_temp.codice(format('SELECT * FROM anagrafiche.fn_invita_veste(%L, %s, ''CLIENTE'', %s, NULL, ''Nome'', ''Cognome'')',
+                          pg_temp.email(), (SELECT sr_senza FROM t_m), (SELECT sr_id FROM t_az))),
     'E_VESTE_AZIENDA_SENZA_CONTO',
     '14. un ruolo cliente senza conto con l''azienda: E_VESTE_AZIENDA_SENZA_CONTO');
 

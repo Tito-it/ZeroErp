@@ -39,6 +39,7 @@ Indice test eseguiti:
 12) test_put_override_aree_invalidates_cache — invalida cache dopo save
 13) test_put_override_azioni_invalidates_cache — invalida cache dopo save
 14) test_put_emittenti_scope_invalidates_cache — invalida cache dopo save
+14a) test_put_emittenti_scope_modo_non_testo — scope_mode non testo → 400 col campo, non un 500
 15) test_put_profilo_reparto_invalidates_department — invalida cache reparto
 16) test_cast_param_bool_truthy_false_default — cast 'true'/'false'/'' helper
 17) test_cast_param_decimal_empty_to_none — '' -> None convenzione DB
@@ -65,7 +66,6 @@ from unittest.mock import patch
 
 from django.db import DatabaseError
 
-from apps.core.services.invito_veste import PORTA_OPERATORE
 from apps.core.services.service_errors import ServiceError
 
 REPO = "apps.amm_software.services.amm_software_service.AmmSoftwareRepository"
@@ -277,8 +277,8 @@ class TestGetOperatore(TestCase):
 class TestUpdateOperatore(TestCase):
     """Test AmmSoftwareService.update_operatore()."""
 
-    # ⛔ Spegnere l'operatore invalida gli inviti pendenti (A-5): senza questo
-    #    mock l'UPDATE andrebbe su `config.token_monouso` del DB di sviluppo.
+    # ⛔ Spegnere l'operatore chiude le sue sessioni (D-5): senza questo mock
+    #    la blacklist andrebbe sul DB di sviluppo.
     def setUp(self):
         patcher = patch(INVITO)
         self.mock_invito = patcher.start()
@@ -441,7 +441,7 @@ class TestUpdateOperatore(TestCase):
         # A-5: l'interruttore spento chiude le sessioni come «Disabilita»,
         # e solo quelle della veste operatore (D-5).
         self.mock_invito.return_value.chiudi_veste_spenta.assert_called_once_with(
-            PORTA_OPERATORE, auth_user_id=1, identita_id=7,
+            auth_user_id=1, identita_id=7,
         )
 
     # Scopo: L'id della veste si legge PRIMA di spegnerla: dopo, la veste di
@@ -527,8 +527,8 @@ class TestUpdateOperatore(TestCase):
 class TestDisabilitaOperatore(TestCase):
     """Test AmmSoftwareService.disabilita_operatore()."""
 
-    # ⛔ Spegnere l'operatore invalida gli inviti pendenti (A-5): senza questo
-    #    mock l'UPDATE andrebbe su `config.token_monouso` del DB di sviluppo.
+    # ⛔ Spegnere l'operatore chiude le sue sessioni (D-5): senza questo mock
+    #    la blacklist andrebbe sul DB di sviluppo.
     def setUp(self):
         patcher = patch(INVITO)
         self.mock_invito = patcher.start()
@@ -546,9 +546,9 @@ class TestDisabilitaOperatore(TestCase):
         from apps.amm_software.services.amm_software_service import AmmSoftwareService
         AmmSoftwareService().disabilita_operatore(1)
         mock_repo.disabilita_operatore.assert_called_once_with(1)
-        # D-5, A-5: inviti, sessioni e cache della SOLA veste operatore, dal BB.
+        # D-5, A-5: sessioni e cache della SOLA veste operatore, dal BB.
         self.mock_invito.return_value.chiudi_veste_spenta.assert_called_once_with(
-            PORTA_OPERATORE, auth_user_id=1, identita_id=7,
+            auth_user_id=1, identita_id=7,
         )
 
     # Scopo: la revoca delle sessioni FALLISCE → l'errore propaga e la cache
@@ -674,6 +674,17 @@ class TestOverrideCache(TestCase):
         from apps.amm_software.services.amm_software_service import AmmSoftwareService
         AmmSoftwareService().put_emittenti_scope(1, {"scope_mode": "GLOBAL"})
         mock_invalidate.assert_called_once_with(1)
+
+    @patch(REPO, autospec=True)
+    def test_put_emittenti_scope_modo_non_testo(self, mock_repo_cls):
+        mock_repo = mock_repo_cls.return_value
+        mock_repo.get_categoria_accesso.return_value = "OPERATORE"
+        mock_repo.get_operatore_detail.return_value = {"auth_user_id": 1}
+        from apps.amm_software.services.amm_software_service import AmmSoftwareService
+        with self.assertRaises(ServiceError) as ctx:
+            AmmSoftwareService().put_emittenti_scope(1, {"scope_mode": 1})
+        self.assertEqual(ctx.exception.code, "E_AMM_VALIDAZIONE")
+        self.assertEqual(ctx.exception.context.get("field"), "scope_mode")
 
     @patch(INVALIDATE_DEPT)
     @patch(REPO, autospec=True)

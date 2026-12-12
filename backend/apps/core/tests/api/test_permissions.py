@@ -18,6 +18,7 @@ Indice test eseguiti:
  9) test_post_permission_on_apiview
 10) test_no_area_without_skip_denied (fail-closed)
 11) test_no_area_with_skip_allowed (skip_area_check=True)
+11-bis) test_skip_vale_per_la_sola_veste_operatore (Q-PROFILO-1)
 12) test_no_area_denied_logs_warning
 13) test_bloccato_senza_profilo_message
 14) test_bloccato_con_profilo_message
@@ -33,6 +34,10 @@ from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
 from apps.core.api.permissions import ZeroERPPermission
+from apps.core.services.auth_constants import (
+    RUOLO_APPLICATIVO_CLIENTE,
+    RUOLO_APPLICATIVO_OPERATORE,
+)
 
 
 def _mock_request(method: str = "GET", user_id: int = 1, authenticated: bool = True, is_superuser: bool = False) -> MagicMock:
@@ -98,7 +103,7 @@ class ZeroERPPermissionTests(TestCase):
         mock_resolver.is_super_admin.return_value = False
         mock_resolver.get_ruolo_applicativo.return_value = "OPERATORE"
         mock_resolver.get_livello_area.return_value = "BLOCCATO"
-        mock_resolver.has_profilo_applicabile_per_area.return_value = True
+        mock_resolver.area_configurata.return_value = True
         request = _mock_request(is_superuser=True)
         view = _mock_view(area="vendite")
         self.assertFalse(self.perm.has_permission(request, view))
@@ -190,15 +195,40 @@ class ZeroERPPermissionTests(TestCase):
         del view.skip_area_check
         self.assertFalse(self.perm.has_permission(request, view))
 
-    # Scopo: View senza area_funzionale ma con skip_area_check=True e' ammessa.
+    # Scopo: View senza area_funzionale ma con skip_area_check=True e' ammessa
+    #        all'operatore.
     @patch("apps.core.api.permissions.PermissionResolver")
     def test_no_area_with_skip_allowed(self, mock_resolver):
         mock_resolver.is_super_admin.return_value = False
+        mock_resolver.get_ruolo_applicativo.return_value = RUOLO_APPLICATIVO_OPERATORE
 
         request = _mock_request(method="GET")
         view = _mock_view()
         view.area_funzionale = None
         view.skip_area_check = True
+        self.assertTrue(self.perm.has_permission(request, view))
+
+    # Scopo: lo skip non apre la rotta alle altre vesti, salvo `ogni_veste`
+    #        (Q-PROFILO-1, 2026-12-12). Il cliente, e chi non ha veste in
+    #        sessione, restano fuori; un `ogni_veste` che non e' `True` non apre.
+    @patch("apps.core.api.permissions.logger")
+    @patch("apps.core.api.permissions.PermissionResolver")
+    def test_skip_vale_per_la_sola_veste_operatore(self, mock_resolver, mock_logger):
+        mock_resolver.is_super_admin.return_value = False
+        request = _mock_request(method="GET")
+        request.path = "/api/v1/test/"
+        view = _mock_view()
+        view.area_funzionale = None
+        view.skip_area_check = True
+        for ruolo in (RUOLO_APPLICATIVO_CLIENTE, None):
+            with self.subTest(ruolo=ruolo):
+                mock_resolver.get_ruolo_applicativo.return_value = ruolo
+                self.assertFalse(self.perm.has_permission(request, view))
+        self.assertIn("veste_non_ammessa", mock_logger.warning.call_args[0][0])
+        mock_resolver.get_ruolo_applicativo.return_value = RUOLO_APPLICATIVO_CLIENTE
+        view.ogni_veste = "si"
+        self.assertFalse(self.perm.has_permission(request, view))
+        view.ogni_veste = True
         self.assertTrue(self.perm.has_permission(request, view))
 
     # Scopo: Fail-closed senza skip logga warning di sicurezza.
@@ -226,7 +256,7 @@ class ZeroERPPermissionTests(TestCase):
         mock_resolver.get_ruolo_applicativo.return_value = "OPERATORE"
         mock_resolver.get_livello_area.return_value = "BLOCCATO"
         mock_resolver.get_area_schema_db.return_value = "vendite"
-        mock_resolver.has_profilo_applicabile_per_area.return_value = False
+        mock_resolver.area_configurata.return_value = False
 
         request = _mock_request(method="GET")
         view = _mock_view(area="vendite")
@@ -239,7 +269,7 @@ class ZeroERPPermissionTests(TestCase):
         mock_resolver.is_super_admin.return_value = False
         mock_resolver.get_livello_area.return_value = "BLOCCATO"
         mock_resolver.get_area_schema_db.return_value = "vendite"
-        mock_resolver.has_profilo_applicabile_per_area.return_value = True
+        mock_resolver.area_configurata.return_value = True
 
         request = _mock_request(method="GET")
         view = _mock_view(area="vendite")

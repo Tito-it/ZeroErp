@@ -256,7 +256,7 @@ logica di navigazione.
   automatici»). ⛔ Stanno **qui e non accanto alle iniziali**: parlano del
   sistema, non «notifiche per te» (decisione #8 di Tid). Catalogo BB:
   `useQueueCountsPolling`, `usePresidiPolling`
-- Pulsante ricerca universale (Ctrl+K) e assistente AI (se abilitato)
+- Pulsante ricerca universale (Ctrl+K), **solo per l'operatore** (`ui.ricercaDisponibile`, la sede della regola, rispettata anche da `ui.openSearchDrawer`; R-PROFILO-1, 2026-12-12), e assistente AI (se abilitato)
 - Kebab utente (preferiti, lingua, tema, **guida rapida**, informazioni; su
   mobile promuove anche le voci inline) e logout
 
@@ -1498,7 +1498,7 @@ il tasto con `conTastoDiAzione`.
 | `F2` · `F4` · `F5` · `F6` · `F8` · `F9` | La lista a video, al livello davanti (pagina, o drawer in cima) | Pulisci filtri · Scarica lista · Ricarica · Nuovo · Espandi/Comprimi tutte · Personalizza colonne — l'azione con quella chiave nella `PageActionsBar` (F2: in `FiltriLista`) | `useScorciatoie` |
 | `Ctrl+S` (⌘S) | Il form a video al livello davanti (dialog in cima, o drawer in cima) | Salva — rispetta disabled/loading/readonly | `FormFooter` → `useScorciatoie` |
 | `Esc` | Il drawer in cima | Chiude quel drawer, con la sua conferma (`useDrawerInCima`) | `AppDrawer` |
-| `Ctrl+K` | Globale (fuori dai campi di input) | Apre ricerca universale | `AppLayout` (`SHORTCUTS.SEARCH`) |
+| `Ctrl+K` | Globale (fuori dai campi di input), solo per l'operatore (`ui.ricercaDisponibile`) | Apre ricerca universale | `AppLayout` (`SHORTCUTS.SEARCH`) |
 | `Alt+PagGiù` / `Alt+PagSu` (⌥fn↓ / ⌥fn↑) | Globale, **anche nei campi**, anche col drawer aperto (D16, 2026-12-07); non con un dialog davanti (uno sotto un drawer non conta) | Scheda successiva / precedente | `AppLayout` (`SHORTCUTS.NEXT_TAB`/`PREV_TAB`) |
 | `Alt+Maiusc+PagGiù` / `Alt+Maiusc+PagSu` (⌥⇧fn↓ / ⌥⇧fn↑) | Globale, **anche nei campi** e anche coperti. Agisce sul livello davanti: il dialog in cima, altrimenti il drawer in cima, altrimenti la pagina (il pannello principale; con lo split, quello di sinistra). Un livello senza sezioni non fa niente, mai quello sotto | Sezione (`Tabs`) successiva / precedente — la ereditano tutte le `Tabs`, nessuno scrive niente | `AppLayout` (`SHORTCUTS.NEXT_SECTION`/`PREV_SECTION`) → `livelloInPrimoPiano` + `cambiaSezione` |
 | `Alt+W` (⌥W) · `Alt+Shift+W` (⌥⇧W) | Globale (fuori dai campi), anche col drawer aperto; non con un dialog davanti (uno sotto un drawer non conta) | Chiude la scheda (conferma se dirty) · chiude lo split | `AppLayout` (`SHORTCUTS.CLOSE_TAB`/`SPLIT_CLOSE`) |
@@ -1765,7 +1765,7 @@ form dettaglio sotto — tutto nello stesso drawer, zero drawer annidati.
 10. **Elimina**: icona cestino sulla riga (`@click.stop` per non triggerare selezione). Se stavo editando quella riga, chiude il form
 11. **`formMode`**: 3 stati, `null` (nessun form), `'create'`, `'edit'`. Governa visibilita' e comportamento. ⛔ **Non si scrive a mano**: la macchina del form e' il BB `useFormInline` (2026-09-28, regola del 2 — era in dieci sedi, unificate con l'ok di Tid), che da' anche «Nuova riga» spenta a form aperto (`azioneNuovaRiga`), il click che apre solo se le righe si scrivono (`apriRiga`) e la **chiusura del form al cambio di documento**
 12. **Pulsante Chiudi del drawer (obbligatorio)**: in fondo al drawer, in modalita' lista, deve essere presente un `<FormFooter close-only>` con la sola voce "Chiudi". Quando si entra in form mode (Nuovo/Modifica riga), **il footer scompare** (`v-if="!formMode"`): il form ha gia' Annulla/Salva, e il footer del drawer duplicherebbe l'azione e spingerebbe il form sotto il fold. Vale per qualunque drawer di sub-entita' con lista (BoM, righe contratto, indirizzi, contatti, conti, ecc.). La X in alto resta come escape rapido (semantica diversa: dismiss vs completion). Vedi sezione "Componente `FormFooter`"
-13. **La riga aperta si evidenzia** (2026-10-04, Tid). In un **drawer** aperto dal click lo fa la lista da sola (`ListaConfigurabile`, pila `useDrawerInCima`): niente da dichiarare. Nel **form inline**, il contenitore passa alla lista `riga-attiva` (la chiave della riga in modifica, o quella da cui nasce la creazione) e `righe-cliccabili` (`false` quando il click non apre niente). Col form sotto la lista, senza l'evidenza non si vede quale riga si sta modificando
+13. **La riga aperta si evidenzia** (2026-10-04, Tid). In un **drawer** aperto dal click lo fa la lista da sola (`ListaConfigurabile`, pila `useDrawerInCima`): niente da dichiarare. Nel **form inline**, il contenitore passa alla lista `riga-attiva` (la chiave della riga in modifica, o quella da cui nasce la creazione) e `righe-cliccabili` (`false` quando il click non apre niente; una funzione `(riga) => boolean` quando è ferma solo qualche riga). Col form sotto la lista, senza l'evidenza non si vede quale riga si sta modificando
 
 ### Riferimento implementativo
 
@@ -3630,7 +3630,7 @@ c'è mai: la sessione si ritrova rinnovando dal cookie.
 | Protezione loop       | `core/api.js`                          | Chiamate a `/token/` escluse dal rinnovo                                              |
 | Redirect              | `LoginView`                            | Rotta originale salvata in `?redirect=`                                               |
 | Obblighi              | `router/index.js`                      | Cambio password, poi secondo fattore: dal profilo (`obblighi_pendenti`), nell'ordine del cancello del backend |
-| Motivo del ritorno    | `core/sessione.js` `MOTIVO_USCITA`     | `?reason=`: sessione scaduta o logout da un'altra scheda, ognuno con la sua frase     |
+| Motivo del ritorno    | `core/sessione.js` `MOTIVO_USCITA`     | `?reason=`: sessione scaduta, logout da un'altra scheda, freno della password, profilo non letto, ognuno con la sua frase |
 | Logout                | `stores/auth.js`                       | Backend cancella il cookie; `clearTokens()` pulisce; le altre schede escono           |
 
 ⭐ **Più schede.** Ogni rinnovo ruota il refresh e mette in blacklist il
@@ -4061,20 +4061,26 @@ Un drawer puo' comportarsi in due modi rispetto ai permessi livello oggetto:
 
 | Tipo | Dichiara scope proprio | Quando usare | Esempio |
 | --- | --- | --- | --- |
-| **Autonomo** | `useReadonlyMode(READONLY_DOMAINS.X, READONLY_MODELS.Y)` al setup | Il model e' catalogato in `config.area_model_overrides` (l'admin puo' bloccarlo singolarmente) | `ContiBancariDrawer` → `(READONLY_DOMAINS.ANAGRAFICHE, READONLY_MODELS.CONTO_BANCARIO)` |
+| **Autonomo** | `useReadonlyMode(READONLY_DOMAINS.X, READONLY_MODELS.Y)` al setup | Il model e' catalogato in `config.area_model_overrides` (l'admin puo' bloccarlo singolarmente) | `ContiBancariDrawer` → `(READONLY_DOMAINS.ANAGRAFICHE, READONLY_MODELS.CONTO_BANCARIO)`; `IndirizziSoggettoDrawer` (`INDIRIZZO`), `ContattiSoggettoDrawer` (`CONTATTO`) |
 | **Figlio puro** | solo `useInjectReadonly()` | Il model non e' nel catalogo, si eredita il readonly del parent | `IndirizzoDrawer`, `ContoBancarioForm` |
+
+Le porte vengono prima del catalogo: un drawer dichiara il suo scope **prima** che la riga del model entri in
+`config.area_model_overrides` (e' cosi' per `INDIRIZZO` e `CONTATTO`). Finche' non c'e', risponde il livello dell'area.
 
 **Drawer autonomo — template**:
 
 ```js
 // anagrafiche/components/ContiBancariDrawer.vue
-import { useReadonlyMode, useInjectBlocked } from '@/core/composables/useReadonlyMode'
+import { useReadonlyMode } from '@/core/composables/useReadonlyMode'
 import { READONLY_DOMAINS, READONLY_MODELS } from '@/core/constants'
 
 // Dichiara scope proprio (l'OR interno rispetta anche eredita' dal parent)
-const { isReadonly } = useReadonlyMode(READONLY_DOMAINS.ANAGRAFICHE, READONLY_MODELS.CONTO_BANCARIO)
-const isBlocked = useInjectBlocked()
+const { isReadonly, isBlocked } = useReadonlyMode(READONLY_DOMAINS.ANAGRAFICHE, READONLY_MODELS.CONTO_BANCARIO)
 ```
+
+⛔ `isBlocked` si prende da `useReadonlyMode`, **non** da `useInjectBlocked()`: un `inject` nello stesso componente
+legge il provider del **padre**, mai il proprio `provide`, e il pannello seguirebbe il blocco della scheda che apre
+il drawer. ⛔ Con `isBlocked` la lista non si chiede nemmeno: sarebbe un 403.
 
 ```vue
 <Drawer ...>
@@ -4110,6 +4116,10 @@ function buildRowActions(data) {
   ]
 }
 ```
+
+Per i figli del soggetto (contatto, indirizzo, conto bancario) questa lettura e' gia' in `useFigliSoggetto`
+(`bloccato`, `motivoBlocco`), che da' anche la **frase** per il tooltip e il motivo per cui una nascita e' spenta
+(`motivoNascita`: chi crea un soggetto o un ruolo scrive anche contatto e indirizzo).
 
 **Cosa succede se sbagli e metti `useReadonlyMode` su un drawer figlio puro?**
 Nulla di rotto: `fn_resolve_livello_oggetto` fa fallback al livello area se il model non e' catalogato. Ma e' codice inutile che suggerisce una granularita' che non esiste — lascialo solo sui drawer veramente autonomi.
@@ -4288,7 +4298,7 @@ import { READONLY_DOMAINS, READONLY_MODELS, TAB_ENTITIES } from '@/core/constant
 | Enum | Scopo | Esempi |
 | --- | --- | --- |
 | `READONLY_DOMAINS` | Area (schema DB) passata come **primo arg** a `useReadonlyMode` | `AMM_SOFTWARE`, `ANAGRAFICHE`, `CATALOGO`, `CONFIG`, `DOCUMENTI`, `MAGAZZINO`, `PAGAMENTI`, `PRATICHE`, `STRUMENTI`, `VENDITE` (elenco completo al 2026-09-26; `PAGAMENTI` e' entrato quel giorno, prima le view di pagamenti passavano la stringa) |
-| `READONLY_MODELS` | Model specifico (permessi v2) come **secondo arg** opzionale a `useReadonlyMode` | `CONTRATTO`, `CLIENTE`, `FORNITORE`, `ARTICOLO`, `UNITA_MISURA`, `CONTO_BANCARIO`, `SOGGETTO`, `PROMO_ARTICOLO` |
+| `READONLY_MODELS` | Model specifico (permessi v2) come **secondo arg** opzionale a `useReadonlyMode` | `CONTRATTO`, `CLIENTE`, `FORNITORE`, `ARTICOLO`, `UNITA_MISURA`, `CONTO_BANCARIO`, `CONTATTO`, `INDIRIZZO`, `SOGGETTO`, `PROMO_ARTICOLO` |
 | `TAB_ENTITIES` | Chiave cross-tab per `emitDataChanged` + `useTabFreshness` / `onDataChanged` | `CONTRATTO`, `PRATICA`, `ARTICOLO`, `FORNITORE`, `PREVENTIVO`, `PROMO_ARTICOLI`, ... |
 
 ### Regola operativa

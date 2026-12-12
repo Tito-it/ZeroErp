@@ -13,7 +13,7 @@ Indice test eseguiti:
 2b) InvitoPortaleTests.test_invia_invito_fornitore_not_found — 404 E_FORNITORE_NON_TROVATO (E-4)
 3)  InvitoPortaleTests.test_invia_invito_fornitore_happy_path
 4)  InvitoPortaleTests.test_email_vuota_solleva
-5)  InvitoPortaleTests.test_reinvia_invalida_precedente
+5)  InvitoPortaleTests.test_reinvia_emette_sulla_veste
 5b) InvitoPortaleTests.test_reinvio_a_chi_non_ha_mai_attivato_resta_invito (M-3)
 6)  InvitoPortaleTests.test_invia_invito_riusa_auth_user_esistente_flow_cross
 7)  InvitoPortaleTests.test_cross_non_riattiva_identita_disattivata
@@ -23,14 +23,15 @@ Indice test eseguiti:
 11) InvitoPortaleTests.test_build_display_name_pg_e_pf
 12) InvitoClienteAziendaTests.test_email_non_partita_risponde_inviato_false (F-3)
 13) InvitoClienteAziendaTests.test_veste_cliente_sull_azienda_dell_operatore
-14) InvitoClienteAziendaTests.test_reinvio_invalida_anche_i_link_shop
+14) InvitoClienteAziendaTests.test_reinvio_con_password_emette_sulla_stessa_veste
 15) GetStatoAccessiTests.test_cliente_un_elenco_di_vesti_cliente
 16) GetStatoAccessiTests.test_fornitore_solo_portale
 17) GetStatoAccessiTests.test_cliente_not_found_solleva
 17b) GetStatoAccessiTests.test_email_suggerita_dall_identita_esistente — il primo referente vince sui contatti
 17d) GetStatoAccessiTests.test_email_suggerita_dai_contatti_del_ruolo — senza identita', i contatti del ruolo
 17e) GetStatoAccessiTests.test_email_suggerita_nessuna — niente identita' ne' contatto: None
-18) DisattivaVesteTests.test_disattiva_cliente_portale_attivo_invalida_token — anche sessioni della veste e cache
+17f) GetStatoAccessiTests.test_email_suggerita_coi_contatti_bloccati — D-SO-12: i contatti non si leggono
+18) DisattivaVesteTests.test_disattiva_cliente_portale_attivo_revoca_e_chiude — anche sessioni della veste e cache
 19) DisattivaVesteTests.test_disattiva_veste_di_un_altro_soggetto_404 — E_VESTE_NON_TROVATA
 20) DisattivaVesteTests.test_disattiva_fornitore_portale
 21) DisattivaVesteTests.test_disattiva_cliente_identita_gia_disattiva_idempotente
@@ -123,7 +124,7 @@ class InvitoPortaleTests(TestCase):
         auth.segna_invito_inviato.return_value = "2026-11-27T10:00:00+00:00"
 
         token = MockToken.return_value
-        token.create.return_value = "tk_abc"
+        token.emetti_invito.return_value = "tk_abc"
 
         MockEmail.return_value.send_email.return_value = (1, True)
 
@@ -156,9 +157,9 @@ class InvitoPortaleTests(TestCase):
         self.assertEqual(create_kwargs["cognome"], "S.p.A.")
         # Il cambio password obbligatorio e\' della credenziale (D-7), non della veste.
         self.assertNotIn("deve_cambiare_password", create_kwargs)
-        token_kwargs = token.create.call_args.kwargs
+        token_kwargs = token.emetti_invito.call_args.kwargs
         self.assertEqual(token_kwargs["tipo"], "INVITO_PORTALE")
-        self.assertEqual(token_kwargs["identita_id"], 500)
+        self.assertEqual(token.emetti_invito.call_args.args, (500,))
         MockEmail.return_value.send_email.assert_called_once()
         auth.set_deve_cambiare_password.assert_not_called()
         auth.segna_invito_inviato.assert_called_once_with(500)
@@ -218,7 +219,7 @@ class InvitoPortaleTests(TestCase):
 
         MockAuth.return_value.set_deve_cambiare_password.return_value = True
         MockAuth.return_value.segna_invito_inviato.return_value = "2026-11-27T10:00:00+00:00"
-        MockToken.return_value.create.return_value = "tk_xyz"
+        MockToken.return_value.emetti_invito.return_value = "tk_xyz"
         MockEmail.return_value.send_email.return_value = (1, True)
 
 
@@ -267,13 +268,13 @@ class InvitoPortaleTests(TestCase):
             )
         self.assertEqual(ctx.exception.code, "E_INVITO_PORTALE")
 
-    # Scopo: Reinvio invalida token precedente prima di generare quello nuovo.
+    # Scopo: Il reinvio emette di nuovo sulla stessa veste.
     @patch(_SETTINGS)
     @patch(_EMAIL_SVC)
     @patch(_TOKEN_SVC)
     @patch(_AUTH_REPO, autospec=True)
     @patch(_REPO, autospec=True)
-    def test_reinvia_invalida_precedente(
+    def test_reinvia_emette_sulla_veste(
         self, MockRepo, MockAuth, MockToken, MockEmail, mock_settings
     ):
         mock_settings.FRONTEND_URL = "https://localhost"
@@ -297,7 +298,7 @@ class InvitoPortaleTests(TestCase):
         MockAuth.return_value.get_credenziale_per_email.return_value = _credenziale(200)
         MockAuth.return_value.set_deve_cambiare_password.return_value = True
         MockAuth.return_value.segna_invito_inviato.return_value = "2026-11-27T10:00:00+00:00"
-        MockToken.return_value.create.return_value = "new_tk"
+        MockToken.return_value.emetti_invito.return_value = "new_tk"
         MockEmail.return_value.send_email.return_value = (1, True)
 
         from apps.portale.services.invito_portale_service import InvitoPortaleService
@@ -309,15 +310,11 @@ class InvitoPortaleTests(TestCase):
             invitato_da_user_id=1,
             operatore=_OPERATORE,
         )
-        # Il reinvio invalida i token della VESTE (identita 500), entrambi i
-        # tipi della porta: l'invito precedente puo' essere nato in uno dei
-        # due flussi. Per veste e non per credenziale: cliente e fornitore
-        # portale condividono i tipi.
-        MockToken.return_value.invalidate_for_identita.assert_called_once_with(
-            ("INVITO_PORTALE", "ATTIVAZIONE_PORTALE_CROSS", "INVITO_SHOP", "ATTIVAZIONE_SHOP_CROSS"),
-            200, 500,
-        )
-        MockToken.return_value.invalidate_all.assert_not_called()
+        # Il reinvio emette sulla VESTE (identita 500): i link precedenti li
+        # spegne il verbo, per veste e non per credenziale (sul DB vero:
+        # `core/tests/db/test_token_veste_db`).
+        MockToken.return_value.emetti_invito.assert_called_once()
+        self.assertEqual(MockToken.return_value.emetti_invito.call_args.args, (500,))
 
     # Scopo: M-3 — reinvio a chi NON ha mai attivato: l'auth_user esiste
     # (l'ha creato il primo invito) ma ha ancora il segnaposto, e l'identita'
@@ -351,7 +348,7 @@ class InvitoPortaleTests(TestCase):
             "invito_inviato_at": None,
         }
         MockAuth.return_value.segna_invito_inviato.return_value = "2026-11-27T10:00:00+00:00"
-        MockToken.return_value.create.return_value = "tk_re"
+        MockToken.return_value.emetti_invito.return_value = "tk_re"
         MockEmail.return_value.send_email.return_value = (1, True)
 
         from apps.portale.services.invito_portale_service import InvitoPortaleService
@@ -367,7 +364,7 @@ class InvitoPortaleTests(TestCase):
         self.assertFalse(result["is_cross"])
         self.assertFalse(result["nuovo_utente"])
         self.assertEqual(
-            MockToken.return_value.create.call_args.kwargs["tipo"], "INVITO_PORTALE"
+            MockToken.return_value.emetti_invito.call_args.kwargs["tipo"], "INVITO_PORTALE"
         )
         MockAuth.return_value.auth_user_ha_password.assert_called_once_with(200)
         # L'identita' resta disattivata: la attiva il consumo del token. Il
@@ -412,7 +409,7 @@ class InvitoPortaleTests(TestCase):
         repo.invita_veste.return_value = _invitata(501, 999, riusata=True)
 
         MockAuth.return_value.segna_invito_inviato.return_value = "2026-11-27T10:00:00+00:00"
-        MockToken.return_value.create.return_value = "tk_cross"
+        MockToken.return_value.emetti_invito.return_value = "tk_cross"
         MockEmail.return_value.send_email.return_value = (1, True)
 
         from apps.portale.services.invito_portale_service import InvitoPortaleService
@@ -440,9 +437,9 @@ class InvitoPortaleTests(TestCase):
         self.assertNotIn("deve_cambiare_password", create_kwargs)
 
         # Token tipo CROSS (non INVITO_PORTALE)
-        token_kwargs = MockToken.return_value.create.call_args.kwargs
+        token_kwargs = MockToken.return_value.emetti_invito.call_args.kwargs
         self.assertEqual(token_kwargs["tipo"], "ATTIVAZIONE_PORTALE_CROSS")
-        self.assertEqual(token_kwargs["identita_id"], 501)
+        self.assertEqual(MockToken.return_value.emetti_invito.call_args.args, (501,))
 
         # Nessun reset flag (flow cross salta completamente quella riga)
         MockAuth.return_value.set_deve_cambiare_password.assert_not_called()
@@ -483,7 +480,7 @@ class InvitoPortaleTests(TestCase):
             "invito_inviato_at": None,
         }
         MockAuth.return_value.segna_invito_inviato.return_value = "2026-11-27T10:00:00+00:00"
-        MockToken.return_value.create.return_value = "tk_cross_reinv"
+        MockToken.return_value.emetti_invito.return_value = "tk_cross_reinv"
         MockEmail.return_value.send_email.return_value = (1, True)
 
         from apps.portale.services.invito_portale_service import InvitoPortaleService
@@ -544,7 +541,7 @@ class InvitoPortaleTests(TestCase):
         self.assertEqual(ctx.exception.code, "E_INVITO_PORTALE")
         # Nessun token emesso, nessuna identita creata.
         repo.invita_veste.assert_not_called()
-        MockToken.return_value.create.assert_not_called()
+        MockToken.return_value.emetti_invito.assert_not_called()
 
     # Scopo: Un secondo referente sullo stesso cliente (D-M7, giro 4 del
     # brief-db-accessi-area-clienti, 2026-11-28): la veste si cerca per
@@ -576,7 +573,7 @@ class InvitoPortaleTests(TestCase):
         repo.find_veste_credenziale.return_value = None
         repo.invita_veste.return_value = _invitata(501, 999, riusata=True)
         MockAuth.return_value.segna_invito_inviato.return_value = "2026-11-28T10:00:00+00:00"
-        MockToken.return_value.create.return_value = "tok"
+        MockToken.return_value.emetti_invito.return_value = "tok"
         MockEmail.return_value.send_email.return_value = (1, True)
 
         from apps.portale.services.invito_portale_service import InvitoPortaleService
@@ -635,7 +632,7 @@ class InvitoPortaleTests(TestCase):
                 operatore=_OPERATORE,
             )
         self.assertIsNone(repo.invita_veste.call_args.kwargs["riusa_auth_user_id"])
-        MockToken.return_value.create.assert_not_called()
+        MockToken.return_value.emetti_invito.assert_not_called()
         MockEmail.return_value.send_email.assert_not_called()
 
     # Scopo: Display name preferisce ragione_sociale; fallback PF cognome+nome.
@@ -695,7 +692,7 @@ class InvitoClienteAziendaTests(TestCase):
         MockAuth.return_value.auth_user_ha_password.return_value = False
         repo.find_veste_credenziale.return_value = None
         repo.invita_veste.return_value = _invitata(600, 300, riusata=False)
-        MockToken.return_value.create.return_value = "tk_new"
+        MockToken.return_value.emetti_invito.return_value = "tk_new"
         MockEmail.return_value.send_email.return_value = (1, False)
 
         from apps.portale.services.invito_portale_service import InvitoPortaleService
@@ -733,7 +730,7 @@ class InvitoClienteAziendaTests(TestCase):
         MockAuth.return_value.auth_user_ha_password.return_value = True
         repo.find_veste_credenziale.return_value = None
         repo.invita_veste.return_value = _invitata(700, 999, riusata=True)
-        MockToken.return_value.create.return_value = "tk_cross"
+        MockToken.return_value.emetti_invito.return_value = "tk_cross"
         MockEmail.return_value.send_email.return_value = (1, True)
 
         from apps.portale.services.invito_portale_service import InvitoPortaleService
@@ -750,7 +747,7 @@ class InvitoClienteAziendaTests(TestCase):
             riusa_auth_user_id=999, nome="ACME", cognome=None,
         )
         self.assertEqual(
-            MockToken.return_value.create.call_args.kwargs["tipo"], "ATTIVAZIONE_PORTALE_CROSS",
+            MockToken.return_value.emetti_invito.call_args.kwargs["tipo"], "ATTIVAZIONE_PORTALE_CROSS",
         )
         # Il link parte dalla porta principale dell'azienda, non da FRONTEND_URL.
         self.porte.url_porta_principale.assert_called_once_with(_AZIENDA_SR)
@@ -759,15 +756,15 @@ class InvitoClienteAziendaTests(TestCase):
             f"{_URL_PORTA}/attivazione-portale/tk_cross",
         )
 
-    # Scopo: il reinvio spegne i link della veste di OGNI porta che la apre:
-    #        un link shop emesso prima del 2026-12-04 (meta portato a CLIENTE
-    #        dal DB) riaccenderebbe la veste.
+    # Scopo: il reinvio a chi ha gia' una password emette sulla stessa veste:
+    #        i suoi link di prima, di ogni porta (anche shop), li spegne il
+    #        verbo del DB.
     @patch(_SETTINGS)
     @patch(_EMAIL_SVC)
     @patch(_TOKEN_SVC)
     @patch(_AUTH_REPO, autospec=True)
     @patch(_REPO, autospec=True)
-    def test_reinvio_invalida_anche_i_link_shop(
+    def test_reinvio_con_password_emette_sulla_stessa_veste(
         self, MockRepo, MockAuth, MockToken, MockEmail, mock_settings
     ):
         mock_settings.FRONTEND_URL = "https://localhost"
@@ -783,7 +780,7 @@ class InvitoClienteAziendaTests(TestCase):
         }
         MockAuth.return_value.get_credenziale_per_email.return_value = _credenziale(999)
         MockAuth.return_value.auth_user_ha_password.return_value = True
-        MockToken.return_value.create.return_value = "tk_re"
+        MockToken.return_value.emetti_invito.return_value = "tk_re"
         MockEmail.return_value.send_email.return_value = (1, True)
 
         from apps.portale.services.invito_portale_service import InvitoPortaleService
@@ -792,12 +789,7 @@ class InvitoClienteAziendaTests(TestCase):
             operatore=_OPERATORE,
         )
 
-        args = MockToken.return_value.invalidate_for_identita.call_args.args
-        self.assertEqual(
-            args[0],
-            ("INVITO_PORTALE", "ATTIVAZIONE_PORTALE_CROSS", "INVITO_SHOP", "ATTIVAZIONE_SHOP_CROSS"),
-        )
-        self.assertEqual(args[1:], (999, 700))
+        self.assertEqual(MockToken.return_value.emetti_invito.call_args.args, (700,))
 
 
 # ── Stato + disattivazione veste (§6.2.4 + §6.2.6) ────────────────
@@ -821,7 +813,7 @@ class GetStatoAccessiTests(TestCase):
             {"stato": "PENDING", "identita_id": 502, "auth_user_id": 11, "utilizzabile": False},
         ]
         from apps.portale.services.invito_portale_service import InvitoPortaleService
-        result = InvitoPortaleService().get_stato_accessi_cliente(1)
+        result = InvitoPortaleService().get_stato_accessi_cliente(1, legge_contatti=True)
         self.assertEqual([v["identita_id"] for v in result["portale"]], [500, 502])
         self.assertNotIn("shop", result)
         repo.list_referenti.assert_called_once_with(100, "CLIENTE")
@@ -840,7 +832,7 @@ class GetStatoAccessiTests(TestCase):
             "invito_inviato_at": "2026-04-21", "token_scade_at": "2026-04-24",
         }]
         from apps.portale.services.invito_portale_service import InvitoPortaleService
-        result = InvitoPortaleService().get_stato_accessi_fornitore(77)
+        result = InvitoPortaleService().get_stato_accessi_fornitore(77, legge_contatti=True)
         self.assertEqual(result["portale"][0]["stato"], "PENDING")
         self.assertNotIn("shop", result)  # fornitori no shop
 
@@ -849,7 +841,7 @@ class GetStatoAccessiTests(TestCase):
         MockRepo.return_value.get_cliente_info.return_value = None
         from apps.portale.services.invito_portale_service import InvitoPortaleService
         with self.assertRaises(ServiceError) as ctx:
-            InvitoPortaleService().get_stato_accessi_cliente(999)
+            InvitoPortaleService().get_stato_accessi_cliente(999, legge_contatti=True)
         self.assertEqual(ctx.exception.code, "E_CLIENTE_NON_TROVATO")
 
     # ── email_suggerita (2026-11-21) ─────────────────────────────────
@@ -880,7 +872,7 @@ class GetStatoAccessiTests(TestCase):
             {**self._REFERENTE, "identita_id": 503, "email": "secondo@fornitore.test"},
         ]
         from apps.portale.services.invito_portale_service import InvitoPortaleService
-        result = InvitoPortaleService().get_stato_accessi_fornitore(77)
+        result = InvitoPortaleService().get_stato_accessi_fornitore(77, legge_contatti=True)
         self.assertEqual(result["email_suggerita"], "gia@fornitore.test")
         repo.get_email_contatto_suggerita.assert_not_called()
 
@@ -895,9 +887,9 @@ class GetStatoAccessiTests(TestCase):
         repo.get_email_contatto_suggerita.return_value = "principale@x.test"
         from apps.portale.services.invito_portale_service import InvitoPortaleService
         svc = InvitoPortaleService()
-        self.assertEqual(svc.get_stato_accessi_fornitore(77)["email_suggerita"], "principale@x.test")
+        self.assertEqual(svc.get_stato_accessi_fornitore(77, legge_contatti=True)["email_suggerita"], "principale@x.test")
         repo.get_email_contatto_suggerita.assert_called_with("u-77", 101)
-        self.assertEqual(svc.get_stato_accessi_cliente(1)["email_suggerita"], "principale@x.test")
+        self.assertEqual(svc.get_stato_accessi_cliente(1, legge_contatti=True)["email_suggerita"], "principale@x.test")
         repo.get_email_contatto_suggerita.assert_called_with("u-1", 100)
 
     @patch(_REPO, autospec=True)
@@ -908,7 +900,29 @@ class GetStatoAccessiTests(TestCase):
         repo.get_email_contatto_suggerita.return_value = None
         from apps.portale.services.invito_portale_service import InvitoPortaleService
         self.assertIsNone(
-            InvitoPortaleService().get_stato_accessi_fornitore(77)["email_suggerita"])
+            InvitoPortaleService().get_stato_accessi_fornitore(77, legge_contatti=True)["email_suggerita"])
+
+    @patch(_REPO, autospec=True)
+    def test_email_suggerita_coi_contatti_bloccati(self, MockRepo):
+        """Contatti BLOCCATI per chi legge (D-SO-12): il ripiego sui contatti
+        si salta; l'email di un referente gia' invitato resta."""
+        repo = MockRepo.return_value
+        repo.get_fornitore_info.return_value = self._FORNITORE_INFO
+        repo.get_cliente_info.return_value = self._CLIENTE_INFO
+        from apps.portale.services.invito_portale_service import InvitoPortaleService
+        svc = InvitoPortaleService()
+        for referenti, attesa in (
+            ([], None),
+            ([{**self._REFERENTE, "email": "gia@x.test"}], "gia@x.test"),
+        ):
+            repo.list_referenti.return_value = referenti
+            for stato in (
+                svc.get_stato_accessi_cliente(1, legge_contatti=False),
+                svc.get_stato_accessi_fornitore(77, legge_contatti=False),
+            ):
+                with self.subTest(attesa=attesa):
+                    self.assertEqual(stato["email_suggerita"], attesa)
+        repo.get_email_contatto_suggerita.assert_not_called()
 
 
 class DisattivaVesteTests(TestCase):
@@ -925,7 +939,7 @@ class DisattivaVesteTests(TestCase):
     @patch(_TOKEN_SVC)
     @patch(_AUTH_REPO, autospec=True)
     @patch(_REPO, autospec=True)
-    def test_disattiva_cliente_portale_attivo_invalida_token(
+    def test_disattiva_cliente_portale_attivo_revoca_e_chiude(
         self, MockRepo, MockAuth, MockToken
     ):
         repo = MockRepo.return_value
@@ -955,11 +969,6 @@ class DisattivaVesteTests(TestCase):
         self.assertEqual(result["identita_id"], 500)
         # R2-a: la revoca dal verbo del DB, che lascia il segno.
         MockAuth.return_value.revoca_veste.assert_called_once_with(500)
-        # I token della veste (entrambi i tipi della porta) invalidati.
-        MockToken.return_value.invalidate_for_identita.assert_called_once_with(
-            ("INVITO_PORTALE", "ATTIVAZIONE_PORTALE_CROSS", "INVITO_SHOP", "ATTIVAZIONE_SHOP_CROSS"),
-            10, 500,
-        )
         # D-5: le sessioni della SOLA veste spenta; A-5: la cache.
         self.mock_blocca.assert_called_once_with(10, identita_id=500)
         self.mock_invalidate.assert_called_once_with(10)
@@ -1030,8 +1039,7 @@ class DisattivaVesteTests(TestCase):
             "codice_fiscale": None,
         }
         # Identita gia' spenta (attivo=false): la revoca si chiede lo stesso
-        # (il segno ferma l'invito in volo, R2-a) e i token residui si
-        # invalidano.
+        # (il segno ferma l'invito in volo, R2-a; il verbo ne spegne i link).
         repo.list_referenti.return_value = [{
             "identita_id": 500, "auth_user_id": 10, "attivo": False,
             "invito_inviato_at": None,
@@ -1048,11 +1056,5 @@ class DisattivaVesteTests(TestCase):
         self.assertFalse(result["disattivato"])
         self.assertEqual(result["stato"], "REVOCATA")
         MockAuth.return_value.revoca_veste.assert_called_once_with(500)
-        # Best-effort cleanup: i token portale residui vengono comunque
-        # invalidati (idempotente lato BE, no-op se non ce n'erano).
-        MockToken.return_value.invalidate_for_identita.assert_called_once_with(
-            ("INVITO_PORTALE", "ATTIVAZIONE_PORTALE_CROSS", "INVITO_SHOP", "ATTIVAZIONE_SHOP_CROSS"),
-            10, 500,
-        )
         # Anche su una veste gia' spenta: chiude le sessioni rimaste vive.
         self.mock_blocca.assert_called_once_with(10, identita_id=500)

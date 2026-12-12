@@ -6,7 +6,7 @@ Esporre via HTTP un health check per verificare se l'assistente AI e' attivo, se
 
 ## Contesto
 
-GET restituisce lo stato di configurazione AI e l'esito, in anticipo, del controllo d'ingresso di `/query/` per l'utente. Il conteggio tool usa il registro in-memory (popolato all'avvio dell'app). L'endpoint usa autenticazione JWT semplice senza check `area_funzionale`: tutti gli utenti autenticati possono verificare la disponibilita' AI.
+GET restituisce lo stato di configurazione AI e l'esito, in anticipo, del controllo d'ingresso di `/query/` per l'utente. Il conteggio tool usa il registro in-memory (popolato all'avvio dell'app). L'endpoint usa autenticazione JWT semplice senza check `area_funzionale`: tutti gli utenti autenticati possono verificare la disponibilita' AI. ⚠️ Anche un cliente entrato dalla porta: `IsAuthenticated` non passa da `ZeroERPPermission`, quindi la regola che chiude al cliente le rotte senza area (Q-PROFILO-1, 2026-12-12) qui non vale. Riceve `utilizzabile: false`, e con lui `enabled`, `provider` e `tools_available`: nessun dato dell'azienda, lasciato così di proposito.
 
 ## Input
 

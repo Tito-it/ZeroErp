@@ -33,10 +33,13 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from django.http import HttpResponse, JsonResponse
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.request import Request
 
+from apps.anagrafiche.oggetti_permesso import OGGETTO_INDIRIZZO
 from apps.core.api.base_views import DomainAPIView
 from apps.core.api.endpoint_helpers import get_scope_user_id, handle_post_json
 from apps.core.api.payload_validators import (
@@ -46,6 +49,7 @@ from apps.core.api.payload_validators import (
     qp_int_optional,
     qp_str,
 )
+from apps.core.api.permissions import cache_permessi_richiesta, richiedi_livello_oggetto
 from apps.core.api.success_responses import success_response
 from apps.magazzino.api._comuni import (
     AREA,
@@ -60,6 +64,7 @@ from apps.magazzino.db.anagrafiche_magazzino_repository import (
     UBICAZIONI_SORT_COLUMNS,
 )
 from apps.magazzino.services import anagrafiche_magazzino_service as svc
+from apps.magazzino.types import MagazzinoRow
 from apps.core.api.schema_da_contratto import schema_da_contratto
 from apps.magazzino.api._schema_magazzino import TIPI_MAGAZZINO
 from apps.ui.api.export_helpers import build_export_response, parse_export_format
@@ -127,6 +132,19 @@ def _ordinamento(qp) -> dict:
 #  Magazzini
 # ══════════════════════════════════════════════════════════════════
 
+# Scopo: chi sceglie l'indirizzo del magazzino lo prende dall'anagrafica, e la
+#        risposta glielo mostra: serve LETTURA su `indirizzo`, come il pulsante
+#        «Scegli» (D-SO-16, brief-db-be-fe-permessi-sotto-oggetti). Un PATCH che
+#        non lo tocca non lo chiede.
+# ⚠️ Il corpo porta l'id del CIVICO (`indirizzi_dettaglio`), che da solo e'
+#    stradario e segue l'area Anagrafiche: qui conta il gesto, non la tabella.
+def _richiedi_scelta_indirizzo(request: Request, payload: dict[str, Any]) -> None:
+    if payload.get("indirizzo_dettaglio_id") is None:
+        return
+    with cache_permessi_richiesta(request) as cache:
+        richiedi_livello_oggetto(request.user, OGGETTO_INDIRIZZO, "view", cache=cache)
+
+
 class ApiMagazziniList(DomainAPIView):
     """GET lista / POST crea — /api/v1/magazzino/magazzini/."""
 
@@ -152,7 +170,11 @@ class ApiMagazziniList(DomainAPIView):
     @extend_schema(request=_MAGAZZINO_CREATE_REQUEST, operation_id="magazzino_magazzini_create", responses={200: RISPOSTA_GENERICA})
     # Scopo: Crea un magazzino (l'emittente lo mette il DB dalla GUC).
     def post(self, request: Request) -> JsonResponse:
-        return handle_post_json(request, handler=svc.crea_magazzino, require_idempotency_key=True)
+        def _crea(payload: dict[str, Any]) -> MagazzinoRow:
+            _richiedi_scelta_indirizzo(request, payload)
+            return svc.crea_magazzino(payload)
+
+        return handle_post_json(request, handler=_crea, require_idempotency_key=True)
 
 
 class ApiMagazziniExport(DomainAPIView):
@@ -195,7 +217,9 @@ class ApiMagazzinoDetail(DomainAPIView):
     @extend_schema(request=_MAGAZZINO_UPDATE_REQUEST, operation_id="magazzino_magazzini_update", responses={200: RISPOSTA_GENERICA})
     # Scopo: Aggiorna per delta (compreso `attivo`: disattiva/riattiva).
     def patch(self, request: Request, magazzino_id: int) -> JsonResponse:
-        return success_response(svc.aggiorna_magazzino(magazzino_id, corpo_oggetto(request)))
+        payload = corpo_oggetto(request)
+        _richiedi_scelta_indirizzo(request, payload)
+        return success_response(svc.aggiorna_magazzino(magazzino_id, payload))
 
 
 # ══════════════════════════════════════════════════════════════════

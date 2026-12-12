@@ -1,6 +1,6 @@
 # API Domande d'iscrizione (operatore)
 
-> **Ultimo aggiornamento**: 9 dicembre 2026
+> **Ultimo aggiornamento**: 11 dicembre 2026
 
 ## Scopo
 
@@ -13,7 +13,8 @@ sta nel brief `brief-db-accessi-area-clienti` (R-B6-1, §5.15.18), il modello ne
 ## Contesto
 
 Tutti sotto `/api/v1/anagrafiche/iscrizioni/`, autenticati, area `anagrafiche`, oggetto **`cliente`**: approvare crea
-il cliente, e i due verbi chiedono il livello `TUTTO` sul cliente.
+il cliente, e i due verbi chiedono il livello `TUTTO` sul cliente. «Approva» chiede anche `TUTTO` su `contatto` e su
+`indirizzo`, perché il cliente nasce coi suoi: lo controllano la rotta (`post_figli_scritti`) e il verbo.
 
 - **Il perimetro è del DB.** La lista e il dettaglio leggono `anagrafiche.vw_iscrizioni_lista` (`security_invoker`):
   la RLS della tabella dà all'operatore le sole domande delle aziende del suo perimetro. Il BE non filtra altro.
@@ -116,6 +117,6 @@ Il verbo giudica prima l'azienda e lo stato, poi il testo: una domanda già chiu
 | `E_ISCRIZIONE_ALTRA_AZIENDA` | 403 | La domanda non è dell'azienda di chi agisce |
 | `E_ISCRIZIONE_NON_IN_RICHIESTA` | 409 | La domanda non è più in `RICHIESTA` (già decisa, o aspetta ancora la conferma della persona) |
 | `E_ISCRIZIONE_MOTIVO_OBBLIGATORIO` | 400 | Rifiuto senza testo, o di soli spazi: campo `motivo` |
-| `E_PERMESSO_NEGATO` | 403 | Manca il livello `TUTTO` sul cliente (`script.fn_guard_livello`, prima riga dei due verbi) |
+| `E_PERMESSO_NEGATO` | 403 | Manca il livello `TUTTO` sul cliente (`script.fn_guard_livello`, in testa ai due verbi), o, per «Approva», su `contatto` o `indirizzo` (la rotta, e lo stesso guard nel verbo) |
 
 Lo stato HTTP dei codici del DB viene dalla loro classe in `config.codici_errore` (api.md §Tassonomia errori).

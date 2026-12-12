@@ -191,19 +191,24 @@ class InvitoPortaleService:
     #    lo stato `NESSUNO` scritto qui.
     # ⭐ Un elenco solo dal 2026-12-04 (§5.10.5): l'elenco `shop` (vesti
     #    SHOP_CUSTOMER) non c'e' piu', le vesti di prima sono CLIENTE.
-    def get_stato_accessi_cliente(self, cliente_id: int) -> dict[str, Any]:
+    # `legge_contatti`: chi legge vede i contatti? (`contatto` non BLOCCATO).
+    def get_stato_accessi_cliente(
+        self, cliente_id: int, *, legge_contatti: bool,
+    ) -> dict[str, Any]:
         info = self._cliente_info(cliente_id)
         portale = self._repo.list_referenti(
             int(info["soggetto_ruolo_id"]), RUOLO_APPLICATIVO_CLIENTE,
         )
         return {
             "portale": portale,
-            "email_suggerita": self._email_suggerita(info, portale),
+            "email_suggerita": self._email_suggerita(info, portale, legge_contatti=legge_contatti),
         }
 
     # Scopo: I referenti di un fornitore (solo FORNITORE_PORTALE: i fornitori
     # non accedono allo shop B2C). Stessa forma del cliente.
-    def get_stato_accessi_fornitore(self, fornitore_id: int) -> dict[str, Any]:
+    def get_stato_accessi_fornitore(
+        self, fornitore_id: int, *, legge_contatti: bool,
+    ) -> dict[str, Any]:
         info = self._fornitore_info(fornitore_id)
         portale = self._repo.list_referenti(
             int(info["soggetto_ruolo_id"]),
@@ -211,7 +216,7 @@ class InvitoPortaleService:
         )
         return {
             "portale": portale,
-            "email_suggerita": self._email_suggerita(info, portale),
+            "email_suggerita": self._email_suggerita(info, portale, legge_contatti=legge_contatti),
         }
 
     # Scopo: L'email da proporre nell'invito, una regola per cliente e
@@ -223,14 +228,18 @@ class InvitoPortaleService:
     #        (`soggetto_email`) e sul fornitore era la PEC ritirata.
     # ⚠️ E' una proposta, non una scelta: per invitare un referente in piu'
     #    l'operatore scrive l'email della persona nuova.
+    # ⛔ Con i contatti BLOCCATI per chi legge il passo (2) si salta: l'email
+    #    di un contatto non esce dalla scheda del cliente (D-SO-12/13).
     def _email_suggerita(
-        self, info: dict[str, Any], *referenti: list[dict[str, Any]],
+        self, info: dict[str, Any], *referenti: list[dict[str, Any]], legge_contatti: bool,
     ) -> str | None:
         for elenco in referenti:
             for voce in elenco:
                 email = (voce.get("email") or "").strip()
                 if email:
                     return email
+        if not legge_contatti:
+            return None
         return self._repo.get_email_contatto_suggerita(
             str(info["soggetto_id"]), int(info["soggetto_ruolo_id"]),
         )
@@ -277,9 +286,9 @@ class InvitoPortaleService:
         )
 
     # Scopo: core comune della disattivazione — verifica che la veste sia del
-    # soggetto e del tipo, la revoca (anche se gia' spenta), invalida i token
-    # pendenti, chiude le sessioni della veste e la cache dei permessi. Tutto
-    # in una transazione: una chiusura fallita annulla anche la revoca. Lo
+    # soggetto e del tipo, la revoca (anche se gia' spenta; il verbo spegne i
+    # link pendenti), chiude le sessioni della veste e la cache dei permessi.
+    # Tutto in una transazione: una chiusura fallita annulla anche la revoca. Lo
     # stato che ne esce e' sempre `REVOCATA` (`script.fn_stato_veste`).
     # ⛔ Il perimetro: l'id arriva dal client, e si accetta solo se e' una
     #    veste del soggetto della scheda (che la view ha gia' aperto col
@@ -309,17 +318,17 @@ class InvitoPortaleService:
             else None
         )
 
-        # Invalida i token pendenti della veste in ogni caso (anche su una
-        # veste gia' spenta: un invito in volo smette di funzionare).
-        # ⛔ E chiude le sessioni di QUESTA veste, con la cache dei permessi a
-        #    commit avvenuto (A-5, D-5, 2026-10-02; BB
+        # Gli inviti pendenti della veste li spegne il verbo della revoca, in
+        # ogni caso (anche su una veste gia' spenta: un invito in volo smette di
+        # funzionare).
+        # ⛔ Qui si chiudono le sessioni di QUESTA veste, con la cache dei permessi
+        #    a commit avvenuto (A-5, D-5, 2026-10-02; BB
         #    `InvitoVeste.chiudi_veste_spenta`): gli stessi effetti dello
         #    spegnimento di una veste operatore. Fino a quel giorno portale e
         #    shop non chiudevano ne' sessioni ne' cache. Le sessioni delle altre
         #    vesti della credenziale restano: si filtra per `identita_id`.
         #    Anche su una veste gia' spenta: idempotente, e chiude le sessioni
         #    rimaste vive da prima di questa regola.
-        porta = porta_della_veste(ruolo_applicativo)
         with transaction.atomic():
             # ⭐ La revoca SEMPRE, anche sulla veste gia' spenta con l'invito
             #    pendente (R2-a, brief-db-accessi-area-clienti §4.1,
@@ -328,7 +337,7 @@ class InvitoPortaleService:
             was_active = self._auth_repo.revoca_veste(identita_id)
             if auth_user_id is not None:
                 self._invito.chiudi_veste_spenta(
-                    porta, auth_user_id=auth_user_id, identita_id=identita_id,
+                    auth_user_id=auth_user_id, identita_id=identita_id,
                 )
 
         logger.info(

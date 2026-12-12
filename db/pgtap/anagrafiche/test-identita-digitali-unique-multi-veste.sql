@@ -24,8 +24,9 @@
 --
 -- Gira come l'applicazione (runner di default). Le vesti nascono spente: la
 -- veste CLIENTE dalla fixture dbops.fn_pgtap_crea_veste (con l'azienda del
--- conto del cliente, o quella data), le altre dall'INSERT dell'app; le accende
--- dbops.fn_pgtap_imposta_veste, l'unica strada dell'app dopo il 20261127-09.
+-- conto del cliente, o quella data), le altre da dbops.fn_pgtap_inserisci_veste
+-- (l'app non inserisce vesti, 90_end/20261210-16); le accende
+-- dbops.fn_pgtap_imposta_veste.
 --
 -- Elenco test (plan 9):
 --    1) forma: i tre indici unici e le loro colonne
@@ -100,9 +101,9 @@ BEGIN
         -- Senza azienda, quella del conto del cliente.
         v_id := dbops.fn_pgtap_crea_veste(p_auth, p_sr, 'CLIENTE', p_azienda, false);
     ELSE
-        INSERT INTO anagrafiche.identita_digitali (soggetto_ruolo_id, auth_user_id, ruolo_applicativo, attivo)
-        VALUES (p_sr, p_auth, p_ruolo::config.ruolo_applicativo, false)
-        RETURNING id INTO v_id;
+        v_id := dbops.fn_pgtap_inserisci_veste(jsonb_build_object(
+                    'soggetto_ruolo_id', p_sr, 'auth_user_id', p_auth,
+                    'ruolo_applicativo', p_ruolo, 'attivo', false));
     END IF;
     IF p_accesa THEN
         PERFORM dbops.fn_pgtap_imposta_veste(v_id, jsonb_build_object('attivo', true));

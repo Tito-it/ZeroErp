@@ -1,0 +1,59 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA SPIA DEL VALORE: dbops.vw_magazzino_valore_giacenza_divergente
+#   Brief: brief-db-revisione-magazzino §13.
+#
+#   Somma magazzino.movimenti.valore invece di quantita' per costo, e guarda una cosa
+#   in piu': una coppia a giacenza zero o sotto che vale ancora qualcosa. La primitiva
+#   la porta a zero, quindi una riga cosi' viene da una scrittura fuori porta.
+#   La colonna giacenza e' in coda: CREATE OR REPLACE, permessi invariati.
+#   Rollback: forward-only.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/dbops/20261209-19-update-vw-magazzino-valore-giacenza-divergente-mctit.yaml
+
+  - changeSet:
+      id: 20261209-19-update-vw-magazzino-valore-giacenza-divergente
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        dbops.vw_magazzino_valore_giacenza_divergente: confronta la copia con la somma di
+        magazzino.movimenti.valore e segnala anche un valore senza merce.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE VIEW dbops.vw_magazzino_valore_giacenza_divergente
+                  WITH (security_invoker = true) AS
+              WITH registro AS (
+                  SELECT m.articolo_id,
+                         m.magazzino_id,
+                         sum(m.valore) AS valore_registro,
+                         sum(m.qta)    AS giacenza
+                    FROM magazzino.movimenti m
+                   GROUP BY m.articolo_id, m.magazzino_id
+              )
+              SELECT COALESCE(r.articolo_id,  vg.articolo_id)  AS articolo_id,
+                     COALESCE(r.magazzino_id, vg.magazzino_id) AS magazzino_id,
+                     vg.valore                                 AS valore_copia,
+                     r.valore_registro,
+                     r.giacenza
+                FROM registro r
+                FULL JOIN magazzino.valore_giacenza vg
+                       ON vg.articolo_id  = r.articolo_id
+                      AND vg.magazzino_id = r.magazzino_id
+               WHERE vg.valore IS DISTINCT FROM r.valore_registro
+                  OR (r.giacenza <= 0 AND vg.valore <> 0);
+
+              COMMENT ON VIEW dbops.vw_magazzino_valore_giacenza_divergente IS
+                  'DEVE RESTARE VUOTA. Le coppie (articolo, magazzino) in cui la copia del valore (valore_giacenza) e la somma di magazzino.movimenti.valore differiscono, e quelle senza merce (giacenza zero o meno) che valgono ancora qualcosa. Una giacenza con movimenti e senza riga di valore e una riga di valore senza movimenti sono divergenze. La primitiva scrive il valore del movimento e la copia insieme: una riga qui dice che qualcuno ha scritto fuori dalla porta del registro. Per la copia il rimedio e'' magazzino.fn_ricalcola_valore_giacenza; un valore senza merce che torna anche dopo il ricalcolo sta nei movimenti. security_invoker: da un percorso senza contesto applicativo darebbe zero per cecita'', e il presidio la legge con dbops.fn_conta_presidio.';

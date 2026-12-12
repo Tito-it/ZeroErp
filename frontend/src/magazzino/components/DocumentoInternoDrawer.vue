@@ -501,7 +501,7 @@ watch(
               :invalid="campiErrati.includes('data')"
             />
             <small class="app-text-muted">
-              {{ t('magazzino.documenti_interni.data_aiuto') }}
+              {{ t(`${f.i18n}.data_aiuto`) }}
             </small>
           </div>
           <div v-if="f.conDescrizione" class="form-field">

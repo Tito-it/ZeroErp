@@ -29,6 +29,8 @@
 11. test_elimina_la_credenziale_senza_vesti
 12. test_la_credenziale_con_vesti_non_si_elimina
 13. test_la_credenziale_con_storia_non_si_elimina
+14. test_il_filtro_sulla_veste_trova_le_vesti_della_riga
+15. test_la_pagina_paga_le_sole_righe_mostrate
 
 ⭐ 10, 11 e 13 provano DUE MONDI, come il pgTAP `test-elimina-credenziale-v1`:
 dove le FK del ponte django esistono (dbdev) il verbo elimina; dove non ci sono
@@ -40,6 +42,7 @@ from __future__ import annotations
 
 import re
 import unittest
+from unittest.mock import patch
 
 from django.db import DatabaseError, connection, transaction
 
@@ -50,8 +53,9 @@ from apps.amm_software.db.accessi_repository import (
     AccessiRepository,
 )
 from apps.amm_software.db.amm_software_repository import AmmSoftwareRepository
-from apps.amm_software.services.accessi_service import AccessiService
+from apps.amm_software.services.accessi_service import _RUOLI_FILTRABILI, AccessiService
 from apps.amm_software.services.amm_software_service import AmmSoftwareService
+from apps.core.db import _helpers as _helpers_mod
 from apps.core.services.db_error_fields import structured_db_error_code
 from apps.core.services.service_errors import ServiceError
 from apps.core.tests.db_e2e import (
@@ -170,6 +174,88 @@ class AccessiDbTests(unittest.TestCase):
         self.assertIn(self.cliente, ids(bloccata=False))
         self.assertIn(self.cliente, ids(search="accessi_solo_cliente"))
         self.assertNotIn(self.nuda, ids(search="accessi_solo_cliente"))
+
+    # Scopo: Il filtro legge `vesti_elenco` e la riga mostra `vesti`: per ogni
+    #        ruolo filtrabile le credenziali trovate sono quelle che fra le loro
+    #        `vesti` hanno quel ruolo. Il caso che li distingue e' costruito: una
+    #        credenziale con DUE ruoli, di cui uno spento, che deve uscire da
+    #        tutti e due i filtri (un confronto col testo intero la perderebbe).
+    def test_il_filtro_sulla_veste_trova_le_vesti_della_riga(self):
+        self.cur.execute(
+            "SELECT dbops.fn_pgtap_crea_soggetto_ruolo(dbops.fn_pgtap_crea_soggetto_pg('accessi due vesti'), 'FO')"
+        )
+        ruolo_fornitore = self.cur.fetchone()[0]
+        self.cur.execute(
+            "SELECT dbops.fn_pgtap_crea_veste(%s, %s, 'FORNITORE_PORTALE', NULL, false)",
+            [self.cliente, ruolo_fornitore],
+        )
+        self.assertEqual(
+            self._righe_altri("accessi_solo_cliente")[self.cliente]["vesti_elenco"], "CLIENTE, FORNITORE_PORTALE",
+        )
+        for ruolo in _RUOLI_FILTRABILI:
+            with self.subTest(ruolo=ruolo):
+                self.cur.execute(
+                    "SELECT v.auth_user_id FROM anagrafiche.vw_accessi_altri v WHERE v.vesti @> "
+                    "jsonb_build_array(jsonb_build_object('ruolo_applicativo', %s::text))",
+                    [ruolo],
+                )
+                attese = {r[0] for r in self.cur.fetchall()}
+                # Una pagina sola non basta: si legge fino in fondo.
+                trovate: set[int] = set()
+                while True:
+                    righe, totale = AccessiRepository().list_accessi_altri(
+                        ruolo_applicativo=ruolo, limit=200, offset=len(trovate),
+                    )
+                    trovate |= {r["auth_user_id"] for r in righe}
+                    if not righe or len(trovate) >= totale:
+                        break
+                self.assertEqual(trovate, attese)
+                self.assertNotIn(self.nuda, trovate)
+                if ruolo in ("CLIENTE", "FORNITORE_PORTALE"):
+                    self.assertIn(self.cliente, trovate)
+
+    # Scopo: ⭐ La check dell'eliminazione e le vesti si calcolano per le righe
+    #        MOSTRATE, non per quelle che la `COUNT(*) OVER ()` conta: senza
+    #        filtri e col filtro sulla veste (che su `v.vesti` le farebbe
+    #        comporre tutte). Si leggono i giri del piano e non i tempi.
+    def test_la_pagina_paga_le_sole_righe_mostrate(self):
+        for n in range(3):
+            self.cur.execute(
+                "SELECT dbops.fn_pgtap_crea_veste(%s, %s, 'CLIENTE', %s, true)",
+                [self._credenziale(f"accessi_pagina_{n}"), self.ruolo_cliente, self.azienda],
+            )
+
+        def _nodi(nodo):
+            yield nodo
+            for figlio in nodo.get("Plans", []):
+                yield from _nodi(figlio)
+
+        def _piano(**filtri):
+            catturata: dict = {}
+
+            def _cattura(data_sql, params, **_kw):
+                catturata["sql"], catturata["params"] = data_sql, params
+                return [], 0
+
+            with patch.object(_helpers_mod, "fetch_paged_with_total", _cattura):
+                AccessiRepository().list_accessi_altri(limit=2, offset=0, **filtri)
+            self.cur.execute(
+                "EXPLAIN (ANALYZE, VERBOSE, TIMING OFF, BUFFERS OFF, FORMAT JSON) " + catturata["sql"],
+                catturata["params"],
+            )
+            return list(_nodi(self.cur.fetchone()[0][0]["Plan"]))
+
+        for filtri in ({}, {"ruolo_applicativo": "CLIENTE"}):
+            nodi = _piano(**filtri)
+            finestra = next(n for n in nodi if n["Node Type"] == "WindowAgg")
+            self.assertGreaterEqual(finestra["Actual Rows"], 4, "la lista non ha piu' righe della pagina")
+            for funzione in ("fn_check_credenziale_eliminabile(", "fn_veste_utilizzabile("):
+                with self.subTest(filtri=filtri, funzione=funzione):
+                    giri = {
+                        n["Actual Loops"] for n in nodi
+                        if funzione in str({k: v for k, v in n.items() if k != "Plans"})
+                    }
+                    self.assertEqual(giri, {2})
 
     def test_accessi_sistema_ogni_filtro_e_ogni_ordinamento(self):
         repo = AccessiRepository()

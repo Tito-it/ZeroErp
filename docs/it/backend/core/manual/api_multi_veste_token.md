@@ -54,7 +54,7 @@ passo, scelta e cambio di veste.
 §5.10.5): le vesti le legge `script.fn_vesti_della_porta(auth_user_id, indirizzo)`, con
 l'indirizzo della porta (`indirizzo_della_richiesta`: l'host della richiesta più il percorso della
 **pagina**, header `X-Pagina-Percorso`, dal 2026-12-04; senza header il solo host; un percorso che non
-comincia con `/` è 400 `E_AUTH_CHIAMATA_NON_VALIDA`); la veste
+comincia con `/` è 500 `E_AUTH_CHIAMATA_NON_VALIDA`); la veste
 `CLIENTE` entra solo dalla porta della sua azienda. Le porte le gestisce il SUPER_ADMIN
 (`/anagrafiche/emittenti-fiscali/<id>/porte/`).
 
@@ -259,7 +259,7 @@ proprio, `SceltaVesteRateThrottle` (5 ogni 5 minuti per IP, scope `login_scelta_
 | `GET /api/v1/core/me/veste/` | `VesteDiSessioneView` |
 | `POST /api/v1/core/me/veste/` | `VesteDiSessioneView` |
 
-Autenticati col Bearer, su qualunque porta. La porta è quella della veste del token.
+Autenticati col Bearer, su qualunque porta. La porta è quella della veste del token. Vale per **ogni veste**, anche per il cliente entrato dalla porta (`ogni_veste = True`, Q-PROFILO-1, 2026-12-12): agisce sul chiamante. Le altre rotte senza area sono della sola veste `OPERATORE` ([zeroerp_permission](zeroerp_permission.md)).
 
 - `GET` → `{"data": {"identita_id": 41, "altre": [{"identita_id", "ruolo_applicativo",
   "denominazione"}]}}`: le altre vesti utilizzabili della credenziale sulla porta,
@@ -442,7 +442,7 @@ Ad **ogni** richiesta con Bearer, `JwtAuditAuthentication.authenticate()`:
 | `E_CREDENZIALE_BLOCCATA`  | 403  | show_error_banner | Credenziale bloccata dall'amministratore: tutte le porte, non scade, il reset non la toglie | 2026-09-25 |
 | `E_UTENTE_BLOCCATO`       | 403  | show_error_banner | Freno sulla **provenienza**: troppe password sbagliate di fila da questo IP (frase chiusa, i minuti restano nel contesto del DB) | Pre-esistente, per credenziale + provenienza dal 2026-09-25 |
 | `E_LOGIN_ATTESA`          | 403  | show_error_banner | Attesa crescente sulla credenziale oltre il tetto di fallimenti da qualunque provenienza; i secondi nel `message` (⚠️ non in `detail`, che porta la causa del catalogo) | 2026-09-25 |
-| `E_AUTH_CHIAMATA_NON_VALIDA` | 500 | show_error_banner | Provenienza (IP fidato) non ricavabile: il login si rifiuta prima di cercare lo username | 2026-09-25 |
+| `E_AUTH_CHIAMATA_NON_VALIDA` | 500 | show_error_banner | Provenienza (IP fidato) non ricavabile: il login si rifiuta prima di cercare lo username. Anche un `X-Pagina-Percorso` che non comincia con `/` | 2026-09-25 |
 
 La classe di ogni codice sta in `apps/core/services/error_policies_generated.py`
 (`CLASSE_PER_CODICE`), i tre `redirect_login` in

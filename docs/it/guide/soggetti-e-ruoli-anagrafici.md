@@ -1,6 +1,6 @@
 # Guida — Soggetti e Ruoli Anagrafici
 
-> **Ultimo aggiornamento**: 9 dicembre 2026
+> **Ultimo aggiornamento**: 11 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -146,6 +146,12 @@ chiamante non lo dice) e, se la natura li pretende o se ne riceve almeno un camp
 i dati societari (con [anagrafiche.fn_scrivi_dati_societari_alla_nascita](/dbzero/anagrafiche/funzioni/fn_scrivi_dati_societari_alla_nascita)).
 Per una società o un ente il nome del contatto è quello del referente, se chi crea lo indica;
 altrimenti è la ragione sociale.
+
+Chi crea un soggetto scrive anche il suo contatto e i suoi indirizzi: gli serve `TUTTO` sul soggetto,
+sul contatto e sull'indirizzo ([Permessi §4.3](/guide/architettura-permessi-e-autorizzazioni)).
+A video la regola vale prima di cominciare: senza la scrittura su contatto o indirizzo il «Nuovo»
+delle liste (soggetti, clienti, fornitori, vettori, PSP) e il «Crea nuovo» della ricerca del soggetto
+sono spenti, e dicono quale manca. Il «Salva» della nascita è spento allo stesso modo.
 
 Anche il soggetto che nasce da un'iscrizione da sé passa da questi due verbi: la domanda non ha una
 strada sua.
@@ -494,6 +500,7 @@ lei (il fornitore nasce «in verifica»). I passi li fa un solo building block,
 * La specializzazione nasce **accesa**: si spegne dopo.
 * Gli indirizzi obbligatori sono quelli del catalogo del ruolo, sulla natura del soggetto: si copiano dal primo
   indirizzo passato, e la completezza si controlla alla conferma.
+* Serve `TUTTO` sulla specializzazione, sul contatto e sull'indirizzo, come per il soggetto e per il cliente.
 * La natura che il ruolo non ammette, la seconda riga sullo stesso ruolo e il codice già usato si rifiutano con i
   vincoli che ci sono già.
 
@@ -653,6 +660,10 @@ contabilità fornitori non è quella degli ordini cliente.
   anche per una singola istanza), con un uso, un predefinito e un periodo. Quando si cerca il
   conto di un ruolo, il legame del ruolo vince su quello del soggetto. Un conto d'incasso si
   lega a un soggetto solo, e a un ruolo solo. Vedi [Gestione Conti Bancari](/guide/gestione-conti-bancari).
+
+Contatto, indirizzo e conto bancario sono tre oggetti con un **livello di accesso proprio**, lo stesso da
+qualunque scheda: il soggetto e i ruoli li raggruppano, non li limitano. La scheda di un soggetto non mostra
+quelli che per chi legge sono bloccati. Vedi [Permessi §4.3](/guide/architettura-permessi-e-autorizzazioni).
 
 ---
 

@@ -128,7 +128,7 @@ operatore disattivato resta in elenco col tipo `OPERATORE` e `veste_attiva = fal
         "attivo": true,
         "valido_dal": "2026-01-15",
         "valido_al": null,
-        "altre_vesti": ["SHOP_CUSTOMER"],
+        "altre_vesti": ["CLIENTE"],
         "emittenti_descrizione": "Azienda SRL",
         "override_count": 3,
         "di_prova": false
@@ -207,7 +207,7 @@ Il campo legacy `ruolo_sistema` e' **rifiutato** con `E_AMM_VALIDAZIONE`.
   e' **400 `E_CREDENZIALE_ALTRA_PERSONA`** (campo `email`): non si conferma, si
   corregge l'email.
 - **Niente `ruolo_applicativo`**: per il drawer admin-software e' implicitamente
-  `OPERATORE`. Le vesti `CLIENTE_PORTALE`, `FORNITORE_PORTALE`, `SHOP_CUSTOMER`
+  `OPERATORE`. Le vesti `CLIENTE` e `FORNITORE_PORTALE`
   nascono da flussi di invito dedicati (vedi `api_invito_portale_shop.md`).
 
 **Risposta:** dettaglio utente creato (stesso formato di GET dettaglio §1.3),
@@ -254,7 +254,7 @@ lista vuota se la credenziale non ha vesti. Due credenziali con la stessa email
 
 ```json
 {"data": {"credenziale": {"auth_user_id": 42, "username": "mario.rossi",
-  "vesti": [{"ruolo_applicativo": "CLIENTE_PORTALE", "attivo": true, "soggetto": "Rossi Srl"}]}}}
+  "vesti": [{"ruolo_applicativo": "CLIENTE", "attivo": true, "soggetto": "Rossi Srl"}]}}}
 ```
 
 ---
@@ -450,12 +450,12 @@ del DB `anagrafiche.fn_revoca_veste` (dal 2026-11-26: `attivo=false` e il segno
 della revoca, che un invito vecchio non scavalca; il tipo resta, R-DB-1), poi la
 sua risorsa umana `attivo=false`+`valido_al=oggi`. La riapre solo un nuovo invito
 («Reinvia invito»), che toglie il segno. Sincronizza `auth_user.is_active`,
-invalida la cache permessi a commit avvenuto, invalida gli **inviti operatore
-pendenti** di quella veste (A-5, 2026-10-02: prima un invito in volo poteva
-ancora riaccenderla) e mette in blacklist le sessioni della **sola veste
+invalida la cache permessi a commit avvenuto, spegne gli **inviti pendenti** di
+quella veste (A-5, 2026-10-02: prima un invito in volo poteva ancora
+riaccenderla; dal 2026-12-10 lo fa il verbo della revoca) e mette in blacklist le sessioni della **sola veste
 operatore** (refresh JWT col claim `identita_id` di quella veste), nella stessa
-transazione: una chiusura fallita annulla anche la disabilitazione. Le sessioni delle altre vesti della credenziale (shop,
-portale) restano aperte (D-5, 2026-10-02 — prima si chiudevano **tutte**).
+transazione: una chiusura fallita annulla anche la disabilitazione. Le sessioni delle altre vesti della credenziale (cliente,
+fornitore) restano aperte (D-5, 2026-10-02 — prima si chiudevano **tutte**).
 
 **Parametri path:** `id` (int) -- auth_user_id dell'utente.
 
@@ -483,7 +483,7 @@ l'envelope errore (HTTP 409).
   fallita annulla anche la disabilitazione.
 
 > ✅ Chiuso M-5 (2026-10-02): si spegne la sola veste operatore e si chiudono
-> le sole sue sessioni; le vesti portale e shop della stessa credenziale
+> le sole sue sessioni; le vesti cliente e fornitore della stessa credenziale
 > restano come sono, connesse.
 
 **Risposta:** dettaglio utente aggiornato (con `attivo=false`,
@@ -541,34 +541,37 @@ del rapporto. Il binding SUPER_ADMIN, come prima, non si ripristina da sé.
 
 ### 1-bis.1 GET /api/v1/amm-software/accessi/altri/ -- Altri accessi
 
-Le credenziali di categoria `ALTRO`: clienti e fornitori del portale, clienti
-dello shop, e le credenziali **senza alcuna veste** (`nessun_accesso = true`).
+Le credenziali di categoria `ALTRO`: clienti e fornitori, e le credenziali **senza alcuna veste** (`nessun_accesso = true`).
 Legge `anagrafiche.vw_accessi_altri` (`v.*`: la vista e' il contratto), lista a
 catalogo `anagrafiche.accessi_altri` (104). Envelope di lista `{count, results}` (`pagina_con_totale`, [api.md §Paginazione](../../../dev/api.md)).
 
 | Parametro | Tipo | Descrizione |
 |---|---|---|
 | `search` | string | Ricerca libera sulle colonne accese dal catalogo (nome, username, email, vesti, soggetti) |
-| `ruolo_applicativo` | string | Una veste di quel tipo fra le vesti della credenziale (`CLIENTE_PORTALE`, `FORNITORE_PORTALE`, `SHOP_CUSTOMER`, …). `DISABILITATO` → 400 |
+| `ruolo_applicativo` | string | Una veste di quel tipo fra le vesti della credenziale (`CLIENTE`, `FORNITORE_PORTALE`, …), accesa o spenta. Estraneo → 400, compresi i tipi ritirati `CLIENTE_PORTALE`, `SHOP_CUSTOMER` e `DISABILITATO` |
 | `stato_accesso` | string | Il migliore fra le vesti, in quest'ordine: `ATTIVO`, `PENDING`, `NON_SPEDITO`, `DISATTIVO`, `REVOCATA`, `NESSUNO`. `REVOCATA` vuol dire che **tutte** le vesti della credenziale sono revocate: basta una spenta senza segno perche' risulti `DISATTIVO` (D-3c-2, brief-db-accessi-area-clienti, 2026-11-27). Estraneo → 400 |
 | `nessun_accesso` | bool | Nessuna veste |
 | `secondo_fattore_stato` | string | `ASSENTE`, `DA_CONFERMARE`, `ATTIVO` |
 | `secondo_fattore_obbligatorio` | bool | |
 | `bloccata` | bool | Blocco dell'amministratore |
-| `limit` / `offset` / `order_by` / `order_dir` | | Ordinabili: `nome_visualizzato` (default), `username`, `stato_accesso`, `nessun_accesso`, `secondo_fattore_stato`, `bloccata`, `ultimo_accesso` (senza verso: dal piu' recente) |
+| `limit` / `offset` / `order_by` / `order_dir` | | Ordinabili: `nome_visualizzato` (default), `username`, `stato_accesso`, `nessun_accesso`, `secondo_fattore_stato`, `bloccata`, `ultimo_accesso`. Senza verso: crescente, date comprese |
 
 Riga: `auth_user_id`, `username`, `email`, `nome`, `cognome`,
 `nome_visualizzato`, **`vesti`** (lista, una voce per veste anche spenta:
 `identita_id`, `ruolo_applicativo`, `stato` di `script.fn_stato_veste`,
 **`utilizzabile`** di `script.fn_veste_utilizzabile`, `attivo`, validita', `invito_inviato_at`, `token_scade_at`, `soggetto_id`,
-`soggetto_ruolo_id`, `soggetto`, **`cliente_ids` (array)**, `fornitore_id`),
+`soggetto_ruolo_id`, `emittente_soggetto_ruolo_id` e `azienda` (il codice; tutti e due `null` per il
+fornitore), `soggetto`, **`cliente_ids` (array)**, `fornitore_id`),
 `vesti_elenco`, `soggetti_elenco`, `nessun_accesso`, `stato_accesso`,
 `is_active`, `secondo_fattore_stato`, `secondo_fattore_obbligatorio`,
 `bloccata`, `bloccata_dal`, `motivo_blocco`, `ultimo_accesso`, e la capability
 dell'eliminazione **`can_delete`**, `delete_reason`, `delete_reason_key`,
-`delete_dettaglio` (§1-bis.3: il kebab della riga la legge). ⚠️ La check gira
-per riga filtrata; con una veste esce subito, quindi la ricerca della storia
-tocca le sole credenziali senza vesti.
+`delete_dettaglio` (§1-bis.3: il kebab della riga la legge). La check gira
+per le sole righe della pagina (dal 2026-12-11).
+
+⚠️ **Costo**: filtrare per `secondo_fattore_obbligatorio` fa calcolare l'obbligo
+per ogni credenziale, non per la pagina. Gli altri filtri non hanno questo costo:
+`ruolo_applicativo` legge `vesti_elenco`, non `vesti`.
 
 ⚠️ **Lo stato e `utilizzabile` rispondono a due domande** (D-G3-1,
 brief-db-accessi-area-clienti, 2026-11-27): lo stato e' il ciclo di vita
@@ -999,7 +1002,7 @@ curl -H "Authorization: Bearer <token>" \
 
 | Campo | Tipo | Obbligatorio | Descrizione |
 |---|---|---|---|
-| `scope_mode` | enum | si | `GLOBAL` o `SINGLE`. Altri valori (incluso `MULTI`) -> `E_AMM_SCOPE_NON_AMMESSO` (HTTP 400) |
+| `scope_mode` | enum | si | `GLOBAL` o `SINGLE`. Altri valori (incluso `MULTI`) -> `E_AMM_SCOPE_NON_AMMESSO` (HTTP 400); un valore che non è testo -> `E_AMM_VALIDAZIONE` col campo (dal 2026-12-10, prima 500) |
 | `emittenti_ids` | array[int] | dipende | Vuoto/omesso se GLOBAL. Esattamente 1 elemento int>0 se SINGLE. Lista con 0 o ≥2 elementi su SINGLE -> `E_AMM_SCOPE_NON_AMMESSO` |
 
 **Regole:**
@@ -1620,10 +1623,15 @@ era una costante Python (`_MODEL_OVERRIDE_RISERVATI`), ritirata.
   "model_name": "conto_bancario",
   "area_schema": "anagrafiche",
   "area_descrizione": "Anagrafiche",
+  "padri": [],
   "can_override": true,
   "reason": null
 }
 ```
+
+`padri` (dal 2026-12-11) sono i padri dell'oggetto in `config.area_model_relations`, come chiavi
+`app_label.model_name` in ordine alfabetico; vuoto per chi non è un figlio. Servono a mostrare il figlio
+accanto ai padri nella matrice («di: …»): non cambiano nessun livello.
 
 Esempio riga riservata (kernel permessi):
 
@@ -1634,6 +1642,7 @@ Esempio riga riservata (kernel permessi):
   "model_name": "auth_user",
   "area_schema": "anagrafiche",
   "area_descrizione": "Anagrafiche",
+  "padri": [],
   "can_override": false,
   "reason": "amm.model_override_reason_riservato"
 }

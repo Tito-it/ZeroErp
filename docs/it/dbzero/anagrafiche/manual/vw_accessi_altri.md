@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `anagrafiche.vw_accessi_altri`
 
-> **Ultimo aggiornamento**: 27 novembre 2026
+> **Ultimo aggiornamento**: 11 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -17,7 +17,7 @@
 >
 > Approfondimento funzioni:
 >
-> * [script.fn_categoria_accesso](/dbzero/script/funzioni/fn_categoria_accesso) — la categoria che decide il tab
+> * [script.fn_categorie_accesso](/dbzero/script/funzioni/fn_categorie_accesso) — le categorie che decidono il tab
 > * [script.fn_stato_veste](/dbzero/script/funzioni/fn_stato_veste) — lo stato di ogni veste
 > * [script.fn_credenziale_ha_vesti](/dbzero/script/funzioni/fn_credenziale_ha_vesti) — se la credenziale ha almeno una veste
 > * [script.fn_credenziali](/dbzero/script/funzioni/fn_credenziali) — tutte le credenziali, da cui la vista parte
@@ -39,7 +39,8 @@ credenziali senza nessuna veste.
 
 ### La categoria decide il tab
 
-La vista non ha un criterio suo: tiene le credenziali che `script.fn_categoria_accesso` mette in `ALTRO`. Ogni
+La vista non ha un criterio suo: toglie le credenziali che `script.fn_categorie_accesso` mette in `SISTEMA` o in
+`OPERATORE`, e tiene le altre. Ogni
 credenziale ha una sola categoria (`SISTEMA` prima, poi `OPERATORE`, altrimenti `ALTRO`), quindi i tre tab dell'area
 Accessi si dividono le credenziali senza sovrapporsi e senza lasciarne fuori nessuna. Una credenziale senza vesti
 cade in `ALTRO`: è qui che si vede, e qui la legge il presidio delle credenziali da sanare.
@@ -75,6 +76,21 @@ vede vuoti. Un elenco vuoto non vuol dire «nessun cliente».
 
 ---
 
+### Quanto costa leggerla
+
+`vesti` e `secondo_fattore_obbligatorio` sono le due colonne più care, e servono soprattutto a essere mostrate. Nella
+vista sono sottoquery nella lista delle colonne: una lista a pagine le calcola per le sole righe della pagina. Se però
+la lista **filtra o ordina** su una di loro, PostgreSQL deve calcolarla per tutte le credenziali.
+
+Per filtrare sul tipo di veste c'è `vesti_elenco`, che costa poco:
+`'CLIENTE' = ANY (string_to_array(vesti_elenco, ', '))` dà le stesse righe di una ricerca dentro `vesti`.
+
+⚠️ Le vesti sono lette in due punti della vista, uno per `vesti` e uno per i riassunti (`vesti_elenco`,
+`soggetti_elenco`, `stato_accesso`). Chi cambia quali vesti contano li cambia insieme: un test confronta i due su ogni
+riga.
+
+---
+
 ### ⚠️ Che cosa oggi non copre
 
 * **Il riassunto non guarda le date.** `stato_accesso` riassume gli stati delle vesti, che non guardano le date: una
@@ -95,6 +111,12 @@ vede vuoti. Un elenco vuoto non vuol dire «nessun cliente».
 * `db/pgtap/anagrafiche/test-accessi-altri-veste-utilizzabile-v1.sql` — `utilizzabile` accanto allo stato: accesa e
   nelle date, scaduta, non ancora valida, spenta; il riassunto della veste scaduta resta `ATTIVO`.
 
+* `db/pgtap/anagrafiche/test-accessi-altri-costo-sulla-pagina-v1.sql` — le vesti di una credenziale con due aziende e
+  un fornitore, i `cliente_ids` di ogni azienda, l'obbligo del secondo fattore; `vesti` e i riassunti d'accordo su ogni
+  riga; le due colonne care calcolate per le sole righe della pagina.
+* `db/pgtap/rls/test-rls-vesti-scope-emittente-v1.sql` — l'operatore di un'azienda vede solo le credenziali con una
+  veste sulla sua.
+
 Nessun test prova gli elenchi dei clienti letti da un operatore col suo perimetro.
 
 ---
@@ -104,6 +126,8 @@ Nessun test prova gli elenchi dei clienti letti da un operatore col suo perimetr
 * 2026-10-02 — nasce con l'area Accessi, insieme al tab «Di sistema».
 * 2026-10-06 — «nessuna veste» si legge da `script.fn_credenziale_ha_vesti`, la stessa regola che rifiuta
   l'eliminazione di una credenziale che ha vesti.
+* 2026-12-11 — `vesti` e l'obbligo del secondo fattore si calcolano per le righe mostrate; la categoria si legge per
+  insieme.
 
 ---
 

@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Il VALORE della giacenza di un articolo in un magazzino: copia ricostruibile dal registro, tenuta aggiornata dalla primitiva di scrittura (Lotto 2). Il ricalcolo e' una RI-SOMMA dei costo_unitario scritti su magazzino.movimenti (entrate al costo di documento, uscite alla media corrente), non una ri-esecuzione. La QUANTITA' non sta qui: vive solo nel registro (vw_giacenza); costo medio = valore / qta, in vw_costo_medio. Si chiamava costo_medio e portava qta fino al 2026-09-15 (M-4). Una riga per (articolo, magazzino). Nessuna nota: una copia non ha un autore (D-L1-e). Perimetro: l'emittente del magazzino. Brief: brief-db-magazzino-lotto-1-terreno-vuoto, sezione 4.6.
+> Il VALORE della giacenza di un articolo in un magazzino: una riga per (articolo, magazzino). E' una copia ricostruibile dal registro: la somma di magazzino.movimenti.valore. La tiene aggiornata la primitiva magazzino.fn_scrivi_movimento, e la ricostruisce magazzino.fn_ricalcola_valore_giacenza. La QUANTITA' non sta qui: vive solo nel registro (vw_giacenza); il costo medio e' valore / quantita', in vw_costo_medio. Una coppia senza merce vale zero. Nessuna nota: una copia non ha un autore. Perimetro: l'emittente del magazzino.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |

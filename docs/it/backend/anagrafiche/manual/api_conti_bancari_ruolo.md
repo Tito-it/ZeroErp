@@ -18,7 +18,8 @@ a un conto del registro tramite `conto_bancario_id`. La creazione usa
 get_or_create per evitare duplicati IBAN.
 
 L'autenticazione avviene tramite token JWT. Le risposte seguono l'envelope
-standard `{"data": ...}`.
+standard `{"data": ...}`. Permesso: area `anagrafiche`, oggetto
+`("anagrafiche", "conto_bancario")` (`model_permission`), lo stesso dei conti del soggetto.
 
 ## Base URL
 

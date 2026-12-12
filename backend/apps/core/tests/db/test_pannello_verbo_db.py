@@ -11,8 +11,10 @@
 #    dei rifiuti che attraversano `translate_db_errors`) i mock non lo vedono.
 #    E la porta chiusa su `magazzino.causali` si prova solo come app.
 #
-# ⚠️ CASI COSTRUITI in una transazione SEMPRE annullata: la causale il test se
-#    la fabbrica. Il contesto e' quello di un operatore COSTRUITO col livello
+# ⚠️ CASI COSTRUITI in una transazione SEMPRE annullata. ⭐ Le righe nuove si
+#    provano su `config.aspetti_beni`: sulle causali di magazzino il DB non le
+#    ammette (`ammette_righe_nuove = false`, 2026-12-10), e li' si modifica una
+#    riga del seed. Il contesto e' quello di un operatore COSTRUITO col livello
 #    sulle aree delle tabelle (`apri_operatore_con_aree`, D-AH 2026-11-27):
 #    fino ad allora il primo operatore del DB, SUPER_ADMIN su dbdev.
 # ------------------------------------------------------------
@@ -21,9 +23,11 @@
 
 1. test_l_app_non_scrive_le_causali_da_sola
      la porta: l'app ha solo SELECT su `magazzino.causali` (P-4).
-2. test_crea_e_modifica_una_causale_col_verbo
-     il verbo scrive dove l'app non puo', ritorna `id` e i campi del form, e
-     la riga si rilegge.
+2. test_crea_e_modifica_una_riga_col_verbo
+     il verbo scrive, ritorna `id` e i campi del form, e la riga si rilegge.
+2-bis. test_sulle_causali_si_modifica_e_non_si_aggiunge
+     il verbo scrive dove l'app non puo'; una riga nuova e'
+     `E_PANNELLO_RIGHE_NUOVE_NON_AMMESSE`, e la lista delle tabelle lo dice.
 3. test_un_campo_che_non_si_scrive_e_rifiutato_col_suo_nome
      D-P3: `E_PANNELLO_CAMPO_NON_AMMESSO`, non piu' scartato in silenzio.
 4. test_la_riga_che_non_c_e
@@ -56,6 +60,15 @@ from apps.core.tests.db_e2e import (
 )
 
 _REL = "magazzino.causali"
+# Una tabella del pannello che ammette righe nuove.
+_REL_NUOVE = "config.aspetti_beni"
+
+
+# Scopo: una causale del seed, da modificare.
+def _id_causale() -> int:
+    with connection.cursor() as cur:
+        cur.execute("SELECT min(id) FROM magazzino.causali")
+        return int(cur.fetchone()[0])
 
 
 class PannelloVerboDbTests(TestCase):
@@ -81,10 +94,8 @@ class PannelloVerboDbTests(TestCase):
         return None
 
     def _nuova(self) -> dict:
-        codice = f"T{uuid.uuid4().hex[:8].upper()}"
-        return self.svc.create_record(
-            _REL, {"codice": codice, "descrizione": "Causale del test", "segno": 1},
-        )
+        codice = f"T{uuid.uuid4().hex[:6].upper()}"
+        return self.svc.create_record(_REL_NUOVE, {"codice": codice, "descrizione": "Riga del test"})
 
     # 1.
     def test_l_app_non_scrive_le_causali_da_sola(self) -> None:
@@ -103,35 +114,47 @@ class PannelloVerboDbTests(TestCase):
         self.assertFalse(update)
 
     # 2.
-    def test_crea_e_modifica_una_causale_col_verbo(self) -> None:
+    def test_crea_e_modifica_una_riga_col_verbo(self) -> None:
         riga = self._nuova()
         self.assertIsInstance(riga["id"], int)
-        self.assertEqual(riga["segno"], 1)
         self.assertNotIn("data_insert", riga)
         # La riga scritta porta `id` e i campi del form, non altro: e' la
         # stessa funzione che il metadata legge (§6.1).
         with connection.cursor() as cur:
-            cur.execute("SELECT config.fn_pannello_colonne_scrivibili(%s)", [_REL])
+            cur.execute("SELECT config.fn_pannello_colonne_scrivibili(%s)", [_REL_NUOVE])
             scrivibili = cur.fetchone()[0]
         self.assertEqual(set(riga), {"id", *scrivibili})
 
-        esito = self.svc.update_record(_REL, riga["id"], {"descrizione": "Riscritta"})
+        esito = self.svc.update_record(_REL_NUOVE, riga["id"], {"descrizione": "Riscritta"})
         self.assertEqual(esito, {"updated": True})
-        self.assertEqual(self.svc.get_record(_REL, riga["id"])["descrizione"], "Riscritta")
+        self.assertEqual(self.svc.get_record(_REL_NUOVE, riga["id"])["descrizione"], "Riscritta")
+
+    # 2-bis.
+    def test_sulle_causali_si_modifica_e_non_si_aggiunge(self) -> None:
+        causale = _id_causale()
+        self.svc.update_record(_REL, causale, {"descrizione": "Riscritta"})
+        self.assertEqual(self.svc.get_record(_REL, causale)["descrizione"], "Riscritta")
+        self.assertEqual(
+            self._codice(lambda: self.svc.create_record(_REL, {"descrizione": "Nuova"})),
+            "E_PANNELLO_RIGHE_NUOVE_NON_AMMESSE",
+        )
+        ammette = {t["rel"]: t["ammette_righe_nuove"] for t in self.svc.list_tables()}
+        self.assertIs(ammette[_REL], False)
+        self.assertIs(ammette[_REL_NUOVE], True)
 
     # 3.
     def test_un_campo_che_non_si_scrive_e_rifiutato_col_suo_nome(self) -> None:
-        riga = self._nuova()
-        for campo in ("non_esiste", "data_insert", "id"):
+        causale = _id_causale()
+        for campo in ("non_esiste", "data_insert", "id", "segno"):
             with self.subTest(campo=campo):
                 self.assertEqual(
                     self._codice(
-                        lambda campo=campo: self.svc.update_record(_REL, riga["id"], {campo: "x"})
+                        lambda campo=campo: self.svc.update_record(_REL, causale, {campo: "x"})
                     ),
                     "E_PANNELLO_CAMPO_NON_AMMESSO",
                 )
         self.assertEqual(
-            self._codice(lambda: self.svc.update_record(_REL, riga["id"], {})),
+            self._codice(lambda: self.svc.update_record(_REL, causale, {})),
             "E_PANNELLO_DATI_VUOTI",
         )
 
@@ -213,11 +236,9 @@ class PannelloDuePuntiDiApplicazioneDbTests(TestCase):
         view.kwargs = {"rel": _REL}
         return ZeroERPPermission.valuta(_Utente(self.uid), view, method=metodo, cache={})
 
-    def _crea(self) -> dict:
-        codice = f"T{uuid.uuid4().hex[:8].upper()}"
-        return self.svc.create_record(
-            _REL, {"codice": codice, "descrizione": "Causale del test", "segno": 1},
-        )
+    # Scopo: La scrittura del verbo: la modifica di una causale del seed.
+    def _scrive(self) -> dict:
+        return self.svc.update_record(_REL, _id_causale(), {"descrizione": "Causale del test"})
 
     # 6.
     def test_lettura_sulle_causali_legge_e_non_scrive(self) -> None:
@@ -229,11 +250,11 @@ class PannelloDuePuntiDiApplicazioneDbTests(TestCase):
         self.assertEqual(esito.area, "magazzino")
         # Il verbo, raggiunto senza passare dalla catena, rifiuta lo stesso.
         with self.assertRaises(ServiceError) as ctx, transaction.atomic():
-            self._crea()
+            self._scrive()
         self.assertEqual(ctx.exception.code, "E_PERMESSO_NEGATO")
 
     # 7.
     def test_tutto_sulle_causali_scrive(self) -> None:
         self._livello_sull_area_magazzino("TUTTO")
         self.assertTrue(self._catena("POST").consentito)
-        self.assertIsInstance(self._crea()["id"], int)
+        self.assertEqual(self._scrive(), {"updated": True})

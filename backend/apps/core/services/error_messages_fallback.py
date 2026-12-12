@@ -605,7 +605,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_FATTURA_NON_NUMERABILE_INCOERENTE": "Fattura non numerabile: totali, riepiloghi IVA o piano rate incoerenti. Il dettaglio dei motivi e' nei log della fattura.",
     "E_FATTURA_NON_TROVATA": "Fattura non trovata.",
     "E_FATTURA_NOTA_CONGELATA": "Lo stato della fattura non consente piu' di aggiungere, modificare o togliere le note da stampare.",
-    "E_FATTURA_NOTA_RIGA_SOLO_DALLA_GENERAZIONE": "Le note di riga della fattura le scrive solo la generazione: non si scrivono a mano.",
+    "E_FATTURA_NOTA_RIGA_SOLO_DALLA_GENERAZIONE": "Le note di riga e di kit della fattura le scrive solo la generazione: non si scrivono a mano.",
     "E_FATTURA_NUMERATA_NON_CANCELLABILE": "La fattura ha gia' un numero fiscale: non si puo' cancellare. Ricaricare la pagina; se e' sbagliata, si corregge con una nota di credito.",
     "E_FATTURA_NUMERO_NON_MODIFICABILE": "La fattura ha gia' un numero fiscale: registro, anno, serie e numero non si possono piu' cambiare.",
     "E_FATTURA_REGISTRO_EMITTENTE_INCOERENTE": "La fattura e' su un registro di numerazione che appartiene a un altro emittente: ogni registro e' di un emittente solo, e due partite IVA non possono pescare dalla stessa serie.",
@@ -853,6 +853,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
         "movimento si puo' registrare. Attivare «gestito a magazzino» nella "
         "sua scheda, oppure togliere la riga dal documento."
     ),
+    "E_MAG_ASSET_ARTICOLO_IMMUTABILE": "L'articolo di un seriale non si cambia: il seriale nasce per il suo articolo. Creare il seriale sull'articolo giusto.",
     "E_MAG_ASSET_DI_ALTRO_ARTICOLO": (
         "Il seriale indicato non e' dell'articolo della riga, oppure non e' "
         "piu' attivo: scegliere un seriale attivo dell'articolo, o correggere "
@@ -863,6 +864,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
         "scegliere un seriale dell'emittente del magazzino, oppure un "
         "magazzino dello stesso emittente del seriale."
     ),
+    "E_MAG_ASSET_EMITTENTE_IMMUTABILE": "L'azienda di un seriale non si cambia: il seriale nasce dentro la sua azienda. Creare il seriale nell'azienda giusta.",
     "E_MAG_ASSET_POSIZIONE_INCOERENTE": (
         "Il seriale non puo' fare questo movimento: a registro risulta gia' "
         "dentro un magazzino (non puo' entrare di nuovo) oppure non risulta "
@@ -870,8 +872,15 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
         "dei movimenti e registrare prima il movimento mancante."
     ),
     "E_MAGAZZINO_VALIDATION": "Richiesta di magazzino non valida.",
-    "E_MAG_BLOCCO_GIA_CHIUSO": "Il blocco e' gia' stato liberato.",
+    "E_MAG_BLOCCO_GIA_CHIUSO": (
+        "Il blocco non e' piu' aperto: e' gia' stato liberato, oppure "
+        "consumato da un'uscita."
+    ),
     "E_MAG_BLOCCO_NON_TROVATO": "Blocco non trovato.",
+    "E_MAG_BLOCCO_SOLO_ARTICOLO": (
+        "Un blocco riserva una quantita' dell'articolo: lotto, seriale e "
+        "ubicazione non si possono indicare."
+    ),
     "E_MAG_CHIAMATA_NON_VALIDA": (
         "Chiamata non valida a una funzione di magazzino: un valore che "
         "nessuna interfaccia produce. Non c'e' niente da correggere a video: "
@@ -944,12 +953,17 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
         "il seriale indicati). Ridurre la quantita', scegliere un altro lotto "
         "o magazzino, oppure registrare prima il carico mancante."
     ),
+    "E_MAG_INVENTARIO_GIORNO_APERTO": (
+        "L'inventario si registra dal giorno dopo la sua data: il conteggio "
+        "vale alla chiusura della giornata."
+    ),
     "E_MAG_INVENTARIO_RIGA_POSIZIONE_DUPLICATA": (
         "L'articolo e' gia' contato in questa posizione dell'inventario: due "
         "letture della stessa posizione non sono due fatti. Modificare la riga "
         "che c'e' gia'; se la merce e' davvero diversa, e' la posizione a "
         "essere diversa (ubicazione, lotto o seriale)."
     ),
+    "E_MAG_LOTTO_ARTICOLO_IMMUTABILE": "L'articolo di un lotto non si cambia: il lotto nasce per il suo articolo. Creare il lotto sull'articolo giusto.",
     "E_MAG_LOTTO_DI_ALTRO_ARTICOLO": (
         "Il lotto indicato non e' dell'articolo della riga, oppure non e' "
         "piu' attivo: scegliere un lotto attivo dell'articolo, o correggere "
@@ -960,6 +974,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
         "scegliere un lotto dell'emittente del magazzino, oppure un "
         "magazzino dello stesso emittente del lotto."
     ),
+    "E_MAG_LOTTO_EMITTENTE_IMMUTABILE": "L'azienda di un lotto non si cambia: il lotto nasce dentro la sua azienda. Creare il lotto nell'azienda giusta.",
     "E_MAG_LOTTO_NON_AMMESSO": (
         "L'articolo non si movimenta per lotti: il lotto sulla riga non va "
         "indicato. Toglierlo, oppure attivare «per lotti» nella scheda "
@@ -972,12 +987,14 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
         "L'articolo si movimenta per lotti: indicare il lotto sulla riga "
         "(crearlo prima, se e' nuovo)."
     ),
+    "E_MAG_MAGAZZINO_CON_ARRIVO_IN_VIAGGIO": "A questo magazzino deve ancora arrivare una bolla gia' partita: adesso l'uso delle ubicazioni non si cambia.",
     "E_MAG_MAGAZZINO_CON_GIACENZA": (
         "Il magazzino ha gia' movimenti a registro: l'uso delle ubicazioni "
         "si decide prima del primo carico e non si cambia piu'. Se serve un "
         "magazzino organizzato diversamente, crearne uno nuovo e trasferirci "
         "la merce."
     ),
+    "E_MAG_MAGAZZINO_EMITTENTE_IMMUTABILE": "L'azienda di un magazzino non si cambia: il magazzino nasce dentro la sua azienda. Creare un magazzino nell'azienda giusta.",
     "E_MAG_MAGAZZINO_NON_TROVATO": (
         "Magazzino non trovato: non esiste, oppure non e' accessibile con i "
         "permessi di chi sta operando. Verificare l'identificativo del "
@@ -988,6 +1005,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
         "testata del documento, quindi un valore che non risolve e' un "
         "difetto del programma. Segnalare al supporto citando il request_id."
     ),
+    "E_MAG_MAGAZZINO_RITIRATO": "Il magazzino e' ritirato: non entra ne' esce merce. Usare un altro magazzino, oppure togliere la data di ritiro.",
     "E_MAG_MERCE_BLOCCATA": (
         "La merce c'e', ma una parte e' gia' promessa ad altri: la quantita' "
         "libera non copre l'uscita richiesta. Ridurre la quantita' alla parte "
@@ -1002,6 +1020,17 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
         "segno della causale (entrata positiva, uscita negativa) oppure vale "
         "zero. Non e' un dato da correggere nel form: segnalare al supporto."
     ),
+    "E_MAG_PREDEFINITO_NON_IN_USO": "Il magazzino predefinito non si spegne e non si ritira: prima il segno di predefinito va messo su un altro magazzino in uso.",
+    "E_MAG_REGISTRO_CHIUSO": (
+        "L'articolo e' gia' stato contato con un inventario registrato: non si "
+        "registrano piu' movimenti con quella data o una precedente."
+    ),
+    "E_MAG_RITIRO_CON_BLOCCHI": "Non si puo' ritirare: ci sono blocchi di merce aperti. Liberarli, e poi ritirare.",
+    "E_MAG_RITIRO_CON_DOCUMENTI_APERTI": "Non si puo' ritirare: ci sono documenti che possono ancora muovere merce qui. Chiuderli o annullarli, e poi ritirare.",
+    "E_MAG_RITIRO_CON_GIACENZA": "Non si puo' ritirare: non e' vuoto. Spostare la merce o correggere le quantita', e poi ritirare.",
+    "E_MAG_RITIRO_CON_UBICAZIONI_IN_USO": "Non si puo' ritirare: contiene ubicazioni ancora in uso. Ritirarle prima, oppure spostarle altrove.",
+    "E_MAG_RITIRO_DATA_FUTURA": "La data di ritiro non puo' essere nel futuro.",
+    "E_MAG_RITIRO_PRIMA_DI_UN_MOVIMENTO": "La data di ritiro e' prima dell'ultimo movimento: metterne una uguale o successiva, e non oltre oggi.",
     "E_MAG_SERIALE_NON_AMMESSO": (
         "L'articolo non si movimenta per seriale: il seriale sulla riga non "
         "va indicato. Toglierlo, oppure attivare «per seriale» nella scheda "
@@ -1058,6 +1087,9 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
         "visibile con i permessi di chi sta operando: scegliere un padre "
         "dello stesso magazzino, o lasciarlo vuoto."
     ),
+    "E_MAG_UBICAZIONE_PADRE_RITIRATO": "L'ubicazione sta dentro una ritirata: non puo' tornare in uso da sola. Rimettere prima in uso quella che la contiene.",
+    "E_MAG_UBICAZIONE_RITIRATA": "L'ubicazione e' ritirata: non entra ne' esce merce. Sceglierne un'altra, oppure togliere la data di ritiro.",
+    "E_MAG_USCITA_NON_VALIDA": "Il movimento indicato non puo' consumare i blocchi di merce. Segnalare al supporto citando il request_id.",
     # ⭐ `E_MESSAGGIO_NON_DEFINITO` — RINOMINATO dal team DB il 2026-08-07 (era
     # `MESSAGGIO_NON_DEFINITO`, senza prefisso). E' l'ULTIMA riga del registro dei
     # codici fuori convenzione `dbops.messaggi_errore_codici_legacy`, che con
@@ -1126,6 +1158,9 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_OFFERTA_REVISIONE_STATO_NON_AMMESSO": "Revisione non ammessa nello stato corrente dell'offerta.",
     "E_OFFERTA_RIENTRO_CON_REVISIONE_VIVA": "L'offerta non può uscire dal superamento: esiste ancora una revisione viva su questo documento. Va prima annullata quella.",
     "E_OFFERTA_TRANSIZIONE_NON_AMMESSA": "Transizione di stato non ammessa per l'offerta.",
+    # Lo solleva solo il seed di `config.area_model_relations`, mai una persona.
+    # Senza il `%s` del catalogo (l'oggetto).
+    "E_OGGETTO_PADRE_E_FIGLIO": "Un oggetto dei permessi non puo' essere insieme padre e figlio: le relazioni fra gli oggetti hanno due livelli soli.",
     "E_ONERE_ARTICOLO_MANCANTE": "Articolo-onere non valido: inesistente, non attivo o senza causale associata.",
     "E_ONERE_CAUSALE_NON_VALIDA": "Causale onere non valida o non attiva.",
     "E_ONERE_IMPORTO_NON_VALIDO": "Importo onere non valido: deve essere maggiore di zero.",
@@ -1163,6 +1198,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_PANNELLO_CAMPO_NON_AMMESSO": "Un campo non si puo' salvare da qui.",
     "E_PANNELLO_DATI_VUOTI": "Non c'e' nessun campo da salvare.",
     "E_PANNELLO_RIGA_NON_TROVATA": "La riga non esiste piu'.",
+    "E_PANNELLO_RIGHE_NUOVE_NON_AMMESSE": "In questa tabella non si aggiungono righe: arrivano con il programma.",
     "E_PANNELLO_TABELLA_NON_AMMESSA": "Tabella non gestita dal pannello di configurazione.",
     "E_PARAMETER_DEFAULT_VALUE_INVALID": "Valore di default parametro non valido: deve esistere nella tabella di catalogo associata.",
     "E_PARAMETER_NOT_FOUND": "Parametro di sistema non trovato.",
@@ -1406,7 +1442,6 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_RIGA_NATURA_NON_AMMESSA": "In un ordine o in una bolla vanno solo merci e articoli-onere: questo articolo non e' ne' una merce ne' un onere.",
     "E_RIGA_NATURA_VENDITA_IMMUTABILE": "La natura di vendita della riga non e' modificabile: la riga la riceve dall'articolo, o dal documento da cui nasce.",
     "E_RIGA_ONERE_DATA_CONSEGNA": "Un onere non porta date di consegna: lasciarle vuote sulla sua riga.",
-    "E_RIGA_POSIZIONE_FUORI_DOCUMENTO": "La posizione chiesta per la riga e' fuori dal documento.",
     "E_RIGA_POSIZIONE_SOLO_DAL_DATABASE": "La posizione di una riga non si scrive direttamente: si sposta la riga.",
     "E_RIGA_PREZZO_PENDENTE": "La riga e' in attesa di approvazione: solo lo stato di approvazione e i campi audit sono modificabili.",
     "E_RIGA_QUANTITA_CON_FONTE_A_VALLE": "Con questa fonte la quantita' non si indica sulla riga: arriva a valle, periodo per periodo. Svuotare la quantita', o scegliere la fonte fissa.",
@@ -1451,7 +1486,6 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     # Il catalogo nomina il tipo soggetto col `%s`; qui la frase senza.
     "E_SESSO_NON_AMMESSO": "Il sesso non si indica per questo tipo soggetto.",
     "E_SESSO_OBBLIGATORIO": "Il sesso e' obbligatorio per questo tipo soggetto: indicare M, F oppure X se non si puo' stabilire.",
-    "E_SHOP_NON_DISPONIBILE": "Shop non ancora disponibile. In arrivo con PR-C.",
     "E_SHOP_RICEVUTA_BA_CANALE_INVALIDO": "Il billing account collegato alla ricevuta non e' di canale SHOP.",
     # ⭐ Anche qui il rifiuto nomina l'alternativa. Il varco CONFERMATA ->
     # ANNULLATA e' aperto per il solo RIPORTO, perche' e' l'unica destinazione

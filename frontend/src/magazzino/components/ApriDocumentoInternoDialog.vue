@@ -16,13 +16,16 @@
 //    ubicazioni delle righe, `qta_sistema` del piano) e il PATCH della testata
 //    non lo accetta — a DB lo difende R-4. Il picker e' il lookup generico
 //    (`magazzino.magazzini`): la RLS filtra i magazzini per emittente, come
-//    per ogni lettura del dominio. ⚠️ Il flag `usa_ubicazioni` NON viaggia
+//    per ogni lettura del dominio. I ritirati non si propongono
+//    (`includi-obsoleti=false`). ⚠️ Il flag `usa_ubicazioni` NON viaggia
 //    qui: lo legge il drawer dal dettaglio del documento
 //    (`magazzino_usa_ubicazioni`), che e' l'unica sede da cui il form di riga
 //    lo prende — una colonna in piu' sul lookup sarebbe emessa e mai letta.
 //
 // ⚠️ La data nasce OGGI perche' e' il caso normale — si conta oggi — e resta
 //    modificabile: decide `data_mov` al posting.
+//    ⚠️ Un inventario di oggi si registra da domani (vale alla chiusura del suo
+//    giorno): lo dice l'aiuto sotto il campo, che e' della famiglia (2026-12-10).
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import DatePicker from 'primevue/datepicker'
@@ -119,6 +122,7 @@ const fotografia = useFotografiaDialog(() => ({ ...form.value }), { visibile: ()
         <LookupSelect
           v-model="form.magazzino_id"
           rel="magazzino.magazzini"
+          :includi-obsoleti="false"
           :placeholder="t('magazzino.documenti_interni.campo_magazzino_placeholder')"
           :invalid="campiErrati.includes('magazzino_id')"
           show-code
@@ -139,7 +143,7 @@ const fotografia = useFotografiaDialog(() => ({ ...form.value }), { visibile: ()
           :invalid="campiErrati.includes('data')"
         />
         <small class="app-text-muted">
-          {{ t('magazzino.documenti_interni.data_aiuto') }}
+          {{ t(`${f.i18n}.data_aiuto`) }}
         </small>
       </div>
 

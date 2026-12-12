@@ -1,6 +1,6 @@
 # Qualità di backend e frontend — indicatori e lezioni
 
-> **Ultima rilettura**: 29 novembre 2026 (la precedente: 15 novembre 2026)
+> **Ultima rilettura**: 10 dicembre 2026, al commit `7ac236777` (la precedente: 29 novembre 2026)
 >
 > **Destinatari**: chi sviluppa su backend o frontend, e chi ogni tanto si chiede *«stiamo
 > lavorando bene?»* e vuole una risposta che non sia un'impressione.
@@ -79,36 +79,36 @@ Lo script legge **solo** il repo (niente DB, niente rete, un paio di secondi). `
 guard e la suite hanno già un cancello in CI: qui si legge ciò che quei cancelli lasciano nei
 registri, non si rilanciano.
 
-La colonna «29-11» è la lettura di quel giorno (la precedente, del 15-11, è fra parentesi dove il valore si è mosso). Si **sovrascrive** a ogni rilettura: la storia
+La colonna «10-12» è la lettura di quel giorno (la precedente, del 29-11, è fra parentesi dove il valore si è mosso). Si **sovrascrive** a ogni rilettura: la storia
 sta in git.
 
 ### Frontend
 
-| Indicatore | Verso | Chi lo presidia | 29-11 |
+| Indicatore | Verso | Chi lo presidia | 10-12 |
 | --- | --- | --- | --- |
-| file `.spec.js` / col DOM | ↑ | `vitest` in `ci-frontend` | 223 / 100 (184 / 75) |
-| guard in CI (`guard:*`) | ↑ quando nasce una regola | `npm run guards` | 16 (15) |
+| file `.spec.js` / col DOM | ↑ | `vitest` in `ci-frontend` | 274 / 137 (223 / 100) |
+| guard in CI (`guard:*`) | ↑ quando nasce una regola | `npm run guards` | 16 |
 | `DataTable` grezze / senza motivazione | ↓ | `check-datatable-baseline.mjs`, a cricchetto | 17 / 0 |
 | agganci al DOM di PrimeVue (`.p-*`, `data-pc-*`) fuori dalle sedi / file | ↓ | `check-classi-interne-baseline.mjs`, a cricchetto (dal 2026-11-14) | 13 / 9 |
 | filtri di lista scritti a mano | = 0 | `check-filtri-lista.mjs` | 0 |
-| file con `<ListaConfigurabile>` / `<DrawerTabLista>` | colore: dice quanto è usato il BB | — | 78 / 27 (77 / 27) |
+| file con `<ListaConfigurabile>` / `<DrawerTabLista>` | colore: dice quanto è usato il BB | — | 80 / 27 (78 / 27) |
 | `axios` fuori da `core/api.js` · `v-html` · `console.log` | = 0 | `check-api-componenti.mjs`, lint | 0 · 0 · 0 |
-| chiavi i18n / in una sola lingua | = 0 la seconda | `check_i18n_keys.py`, pre-commit e CI | 6.135 / 0 (5.971 / 0); ⚠️ il 29-11 il gancio ha fermato un merge su `Tito-dev` per un'intestazione di colonna senza traduzione (`46293361112`) |
-| `.vue` / con `useI18n` | colore | — | 472 / 388 (465 / 382) |
+| chiavi i18n / in una sola lingua | = 0 la seconda | `check_i18n_keys.py`, pre-commit e CI | 6.310 / 0 (6.135 / 0) |
+| `.vue` / con `useI18n` | colore | — | 491 / 401 (472 / 388) |
 
 ### Backend
 
-| Indicatore | Verso | Chi lo presidia | 29-11 |
+| Indicatore | Verso | Chi lo presidia | 10-12 |
 | --- | --- | --- | --- |
 | rilievi `mypy` nel registro | = 0 | `check_mypy_baseline.py` in `ci-validate` | 0 |
-| codici errore a catalogo / ritirati / vivi | colore; lo zero che conta è quello del test | `test_ogni_codice_vivo_ha_un_messaggio_di_ripiego` | 1.311 / 136 / 1.175 (1.236 / 131 / 1.105) |
-| messaggi d'errore `it` / `en` | ↑ la seconda | — (il catalogo a monte è monolingue) | 1.305 / 4 (1.230 / 4) |
-| view su `DomainAPIView` / `AdminAPIView` / `APIView` nudo | `APIView` nudo = solo pre-autenticazione | revisione | 513 / 89 / 9 (508 / 90 / 8) |
-| sottoclassi di `PortaleAPIView` / `ShopAPIView` | cresce col cantiere portali | — | 1 / 0 |
-| righe `skip_area_check = True` | si **legge**, non si conta | `test_skip_area_check_registro.py` | 76 (75) |
-| `def` con `# Scopo:` sopra / `def` | ↑ fino all'uguale | — ⚠️ nessun presidio | 4.120 / 4.749 (4.051 / 4.675) |
-| file di test / con mock / sul DB vero | ↑ il terzo | `ZEROERP_TEST_DB_E2E=1` in CI | 792 / 440 / 228 (731 / 413 / 195) |
-| smoke non-verdi noti / smoke | ↓ il primo | `smoke-baseline.sh`, ogni notte (`smoke_notturno`) | 1 / 53 (0 / 52): `smoke-test-ui-partenza-liste.sh`, `PARZIALE`, a registro dal 25-11 |
+| codici errore a catalogo / ritirati / vivi | colore; lo zero che conta è quello del test | `test_ogni_codice_vivo_ha_un_messaggio_di_ripiego` | 1.376 / 140 / 1.236 (1.311 / 136 / 1.175) |
+| messaggi d'errore `it` / `en` | ↑ la seconda | — (il catalogo a monte è monolingue) | 1.370 / 4 (1.305 / 4) |
+| view su `DomainAPIView` / `AdminAPIView` / `APIView` nudo | `APIView` nudo = solo pre-autenticazione | revisione | 518 / 91 / 12 (513 / 89 / 9) |
+| sottoclassi di `PortaleAPIView` / `ShopAPIView` | cresce col cantiere portali | — | 0 / 0 (1 / 0) |
+| righe `skip_area_check = True` | si **legge**, non si conta | `test_skip_area_check_registro.py` | 74 (76) |
+| `def` con `# Scopo:` sopra / `def` | ↑ fino all'uguale | — ⚠️ nessun presidio | 4.202 / 4.853 (4.120 / 4.749) |
+| file di test / con mock / sul DB vero | ↑ il terzo | `ZEROERP_TEST_DB_E2E=1` in CI | 817 / 447 / 245 (792 / 440 / 228) |
+| smoke non-verdi noti / smoke | ↓ il primo | `smoke-baseline.sh`, ogni notte (`smoke_notturno`) | 1 / 53: sempre `smoke-test-ui-partenza-liste.sh`, `PARZIALE` |
 
 ⚠️ **`# Scopo:`, il 2026-10-23.** La lettura zero scriveva «99%» (3.809 su 3.815, il 09-09):
 contava i commenti nel file, compresi quelli sulle classi. Contando per `def`, come chiede
@@ -130,6 +130,15 @@ motivo è scritto accanto (come `/core/me/`). Lo smoke non verde è il primo dal
 registro col suo stato, e il registro torna a 0 solo quando lo smoke delle liste dal preset passa
 tutto.
 
+⚠️ **Il 2026-12-10.** Dei 104 `def` in più, 22 sono senza `# Scopo:` (86,6%: scende di poco, ma 22 in
+undici giorni sono più dei 5 della rilettura prima). Gli `APIView` nudi salgono da 9 a 12: quattro nuovi,
+le tre basi dell'iscrizione da sé del cliente
+([views_iscrizione.py](../../../backend/apps/anagrafiche/api/views_iscrizione.py)) e la porta della pagina
+([porta_views.py](../../../backend/apps/core/api/porta_views.py)), e uno ritirato (il controllo pubblico
+dell'email dello shop). Sono tutti pre-autenticazione, ognuno col suo throttle: dentro la regola. I due
+`skip_area_check` in meno e l'ultima sottoclasse di `PortaleAPIView` se ne vanno con le rotte ritirate.
+I codici ritirati sono 141 nel seed e 140 qui: uno porta la data del 10-12 e questo script non lo conta.
+
 ### Fuori dallo script: la copertura della doc API
 
 Lo script legge solo file; questa misura chiede l'URLconf, quindi Django avviato (non il DB):
@@ -139,9 +148,9 @@ cd backend && ./manage-env.sh copertura_doc_api              # per area
 cd backend && ./manage-env.sh copertura_doc_api --dettaglio  # le rotte scoperte, una per una
 ```
 
-| Indicatore | Verso | Chi lo presidia | 29-11 |
+| Indicatore | Verso | Chi lo presidia | 10-12 |
 | --- | --- | --- | --- |
-| rotte documentate / rotte · scoperte · fantasmi | = 0 le ultime due | cancello a zero dal 2026-11-15: `test_copertura_doc_api_cancello.py` nella suite Django (la misura la prova `test_copertura_doc_api.py`) | ⚠️ il conteggio non è letto il 29-11 (la rilettura è stata fatta sul server DB, che non ha l'ambiente del backend); scoperte e fantasmi a 0 per il cancello, verde nella corsa `46296892553` del 29-11. Il 15-11: 731 / 731 · 0 · 0 |
+| rotte documentate / rotte · scoperte · fantasmi | = 0 le ultime due | cancello a zero dal 2026-11-15: `test_copertura_doc_api_cancello.py` nella suite Django (la misura la prova `test_copertura_doc_api.py`) | ⚠️ il conteggio non è letto nemmeno il 10-12 (il server DB non ha l'ambiente del backend): l'ultimo è del 15-11, 731 / 731. Scoperte e fantasmi a 0 per il cancello, verde nella corsa `48533048877` del 10-12 mattina |
 
 ⚠️ **Il 2026-11-15.** La prima lettura del giorno dava **727 su 731**: quattro rotte di
 `anagrafiche` nate coi due giri BE/FE dello stesso giorno (copia indirizzo sul soggetto e sul
@@ -168,26 +177,26 @@ costruito.
 
 ---
 
-## 3. La scorecard pesata — rilettura del 2026-11-29
+## 3. La scorecard pesata — rilettura del 2026-12-10
 
 Il **peso** è la conseguenza di un difetto nell'area. Un voto che si muove dice il suo perché;
-uno fermo dice che cosa lo tiene fermo. «Era» è il voto della rilettura precedente (2026-11-15).
+uno fermo dice che cosa lo tiene fermo. «Era» è il voto della rilettura precedente (2026-11-29).
 
 | Area | Peso | Voto | Era | Che cosa lo tiene dov'è |
 | --- | --- | --- | --- | --- |
-| Catena di verifica — frontend | 🔴 alto | **8** | 8 | I test di componente salgono a 223 (100 col DOM, +25 in due settimane), i guard a 16, `CI-Frontend` verde il 29-11. Il 29-11 il gancio `check-doc-interfaccia` è caduto in `CI-Validate` perché nel job non c'era `vue` (`46284803593`): un rosso d'ambiente, non di contenuto, e le corse dopo sono verdi. Manca la prova del percorso a video (end-to-end) e una misura di copertura |
+| Catena di verifica — frontend | 🔴 alto | **8** | 8 | I test di componente salgono a 274 (137 col DOM, +37 in undici giorni); `CI-Frontend` verde nelle corse del 10-12, dopo un rosso del lint la sera del 9. Non sale perché mancano le stesse due cose: la prova del percorso a video (end-to-end) e una misura di copertura |
 | Analisi statica — backend | 🔴 alto | **8,5** | 8,5 | `ruff` e `mypy` a registro zero con cancello. `E`/`B` di `ruff` spenti per scelta scritta, `mypy` non `strict` |
-| Catena di verifica — backend | 🔴 alto | **8,5** | 8,5 | La suite Django è di nuovo verde in CI (`46296892553`, 29-11; il 20-11 era rossa per un test), i test sul DB vero da 195 a 228. Lo tengono la suite in maggioranza mockata (440 file con mock su 792) e gli smoke che non sono un cancello prima del merge; dal 25-11 uno smoke è `PARZIALE` |
-| Contratto API pubblicato | 🟠 medio | **9,5** | 9,5 | Schema OpenAPI a zero rilievi con cricchetto; la copertura della doc API ha il cancello a zero, verde il 29-11. Il conteggio delle rotte non è riletto (§2, «Fuori dallo script») |
-| Contratto d'errore — lato backend | 🟠 medio | **9** | 9 | Zero codici vivi senza ripiego (1.175 vivi). La `soluzione` del catalogo non arriva per gli errori sollevati in Python: scelta di disegno BE ancora aperta ([brief](work-done/2026/brief-be-verifica-documentazione-api.md) §D4) |
+| Catena di verifica — backend | 🔴 alto | **8,5** | 8,5 | Suite Django verde il 10-12 mattina (`48533048877`), test sul DB vero da 228 a 245. ⚠️ Dalle 15:30 le corse su `Tito-dev` si fermano prima della suite, per cause in gran parte fuori dal backend: sui commit di testa non è girata. La tengono la maggioranza mockata (447 file su 817) e gli smoke che non sono un cancello prima del merge |
+| Contratto API pubblicato | 🟠 medio | **9,5** | 9,5 | Schema OpenAPI col cricchetto, doc API col cancello a zero, verde il 10-12 mattina. Il conteggio delle rotte è fermo al 15-11 (§2, «Fuori dallo script») |
+| Contratto d'errore — lato backend | 🟠 medio | **9** | 9 | Il padre inesistente lo dice il DB col nome del campo, e il BE ha ritirato le sue traduzioni del `23503`. Zero codici vivi senza ripiego (1.236 vivi). La `soluzione` del catalogo non arriva per gli errori sollevati in Python: scelta di disegno BE ancora aperta ([brief](work-done/2026/brief-be-verifica-documentazione-api.md) §D4) |
 | Contratto d'errore — arrivo a video | 🟠 medio | **8** | 8 | `fields`, `targets`, `hint` a video. `notify.error` a mano resta fuori |
-| Perimetro e permessi (applicativo) | 🟠 medio | **8,5** | 8,5 | Catena unica, fail-closed. Le due eccezioni nate dal 15-11 sono lette e dentro la regola: un `APIView` nudo pre-autenticazione (la scelta della veste dopo il secondo fattore) e uno `skip_area_check` sull'identità di sessione, col motivo scritto (§2). Il controllo nel corpo resta invisibile al presidio |
-| Correttezza dei contratti di lista | 🟠 medio | **8** | 8 | `troncato` presidiato sul DB vero. Nessun cancello sui `count: len()` senza `LIMIT`; il collaudo della partenza delle liste dal preset ha lo smoke `PARZIALE` |
+| Perimetro e permessi (applicativo) | 🟠 medio | **8,5** | 8,5 | Catena unica, fail-closed. La superficie anonima cresce con l'iscrizione da sé del cliente: quattro basi nuove, lette una per una, pre-autenticazione e col throttle (§2). Due `skip_area_check` in meno. Non sale: la prova dalla porta vera è da fare, e il controllo nel corpo resta invisibile al presidio |
+| Correttezza dei contratti di lista | 🟠 medio | **8** | 8 | Il collaudo a video della partenza dal preset è chiuso (07-12), il suo smoke resta `PARZIALE`. Nessun cancello sui `count: len()` senza `LIMIT` |
 | Simmetria del dominio | 🟠 medio | **non votata** | — | BE/FE di `acquisti`/`magazzino` indietro sul DB è l'ordine di costruzione scelto, non un difetto. Si presidia la regola: *ogni decisione su `vendite` vale per `acquisti`* |
-| Building block — frontend | 🟡 basso | **9** | 9 | Un solo punto HTTP, 16 guard, `DataTable` senza motivazione a zero; gli agganci al DOM di PrimeVue fermi a 13 in 9 file, legati al [piano PrimeVue 5](work-in-progress/piano-migrazione-primevue-5.md) |
-| Multilingua | 🟡 basso | **9** | 9 | Parità delle chiavi presidiata, e il presidio morde: il 29-11 ha fermato un merge su un'intestazione di colonna senza traduzione. Il catalogo dei messaggi a monte è monolingue (4 messaggi `en` su 1.305) |
-| Gestione del debito | 🟡 basso | **8,5** | 9 | Scende: dei due registri arrivati in fondo il 15-11, quello degli smoke non-verdi è tornato a 1 (`smoke-test-ui-partenza-liste.sh`, 25-11); è a registro col suo stato, come deve, ma il fondo non c'è più. `# Scopo:` resta senza presidio e non sale (86,8%) |
-| Documentazione di contesto | 🟡 basso | **9** | 9 | Doc API tenuta completa dal cancello. Il conteggio di questa rilettura non è stato preso: lo dice §2, non lo si dà per buono |
+| Building block — frontend | 🟡 basso | **9** | 9 | Lo stato per scheda ha una sede sola (`storeDellaScheda`) su 37 pagine. 16 guard, `DataTable` senza motivazione a zero; gli agganci al DOM di PrimeVue fermi a 13 in 9 file, legati al [piano PrimeVue 5](work-in-progress/piano-migrazione-primevue-5.md) |
+| Multilingua | 🟡 basso | **9** | 9 | Parità delle chiavi presidiata (6.310, nessuna spaiata). Il catalogo dei messaggi a monte è monolingue (4 messaggi `en` su 1.370) |
+| Gestione del debito | 🟡 basso | **8,5** | 8,5 | Ferma: lo smoke non verde è lo stesso dal 25-11, e `# Scopo:`, senza presidio, perde terreno (22 `def` nuovi senza, 86,6%). Gli altri registri non si muovono |
+| Documentazione di contesto | 🟡 basso | **9** | 9 | Doc API tenuta completa dal cancello; il conteggio delle rotte manca da due riletture, e lo dice §2 |
 
 ---
 

@@ -1,0 +1,62 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# SEED DELLE RELAZIONI FRA GLI OGGETTI DEI PERMESSI — mirror loadUpdateData di un CSV
+#   Brief: brief-db-be-fe-permessi-sotto-oggetti §5.3, §5.9 (D-SO-6, D-SO-8, D-SO-10 a)
+#
+#   Tre figli (contatto, conto_bancario, indirizzo), ognuno sotto soggetto, cliente, fornitore e
+#   vettore: il soggetto e gli oggetti di ruolo a catalogo della stessa area. Il PSP e' un ruolo
+#   ma sta in Pagamenti, quindi non e' padre. Un tipo di ruolo che entra a catalogo in
+#   Anagrafiche porta con se' le sue tre righe.
+#
+# ⚠️ Gira dopo il mirror del catalogo (20260928-03), che nello stesso migrate porta `contatto` e
+#   `indirizzo`: senza, le FK rifiutano le righe.
+# ⚠️ La chiave e' quella naturale, le quattro colonne; l'id e' tecnico e nel file non c'e'.
+# ⚠️ loadUpdateData non cancella: una relazione tolta dal CSV esce con un DELETE a parte. Se un
+#   oggetto passa da figlio a padre, il DELETE deve girare prima di questo mirror.
+# ⚠️ Seed di CATALOGO: nessuna FK verso anagrafiche.*, nessun `context`.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/80_data/changelog/20261211-08-seed-area-model-relations-mctit.yaml
+
+  - changeSet:
+      id: 20261211-08-seed-area-model-relations
+      author: mctit
+      runOnChange: true
+      validCheckSums:
+        - ANY
+      failOnError: true
+      comment: >
+        Seed config.area_model_relations dal CSV (mirror loadUpdateData, chiave naturale): i
+        sotto-oggetti di Anagrafiche e i loro padri.
+      preConditions:
+        - onFail: HALT
+        - tableExists:
+            schemaName: config
+            tableName: area_model_relations
+      changes:
+        - loadUpdateData:
+            relativeToChangelogFile: true
+            file: ../sql/config/area_model_relations.csv
+            tableName: area_model_relations
+            schemaName: config
+            separator: ","
+            encoding: UTF-8
+            primaryKey: "padre_app_label,padre_model_name,figlio_app_label,figlio_model_name"
+            columns:
+              - column: { name: padre_app_label,   type: STRING }
+              - column: { name: padre_model_name,  type: STRING }
+              - column: { name: figlio_app_label,  type: STRING }
+              - column: { name: figlio_model_name, type: STRING }
+              - column: { name: area_id,           type: NUMERIC }
+      rollback:
+        - sql:
+            splitStatements: false
+            sql: |
+              SELECT 1;

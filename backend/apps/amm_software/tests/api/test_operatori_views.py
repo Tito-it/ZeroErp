@@ -38,7 +38,6 @@ from apps.amm_software.api.views import (
     OperatoriDisabilitaView,
     OperatoriListView,
 )
-from apps.core.services.invito_veste import PORTA_OPERATORE
 from apps.core.tests._helpers.operatore_di_prova import operatore_di_prova
 
 
@@ -226,8 +225,8 @@ class TestOperatoriDetailView(TestCase):
 
 class TestOperatoriPatchView(TestCase):
 
-    # ⛔ Spegnere l'operatore invalida gli inviti pendenti (A-5): senza questo
-    #    mock l'UPDATE andrebbe su `config.token_monouso` del DB di sviluppo.
+    # ⛔ Spegnere l'operatore chiude le sue sessioni (D-5): senza questo mock
+    #    la blacklist andrebbe sul DB di sviluppo.
     def setUp(self):
         patcher = patch("apps.amm_software.services.amm_software_service.InvitoVeste")
         self.mock_invito = patcher.start()
@@ -321,14 +320,14 @@ class TestOperatoriPatchView(TestCase):
 
         repo_instance.disabilita_operatore.assert_called_once_with(1)
         self.mock_invito.return_value.chiudi_veste_spenta.assert_called_once_with(
-            PORTA_OPERATORE, auth_user_id=1, identita_id=7,
+            auth_user_id=1, identita_id=7,
         )
 
 
 class TestOperatoriDisabilitaView(TestCase):
 
-    # ⛔ Spegnere l'operatore invalida gli inviti pendenti (A-5): senza questo
-    #    mock l'UPDATE andrebbe su `config.token_monouso` del DB di sviluppo.
+    # ⛔ Spegnere l'operatore chiude le sue sessioni (D-5): senza questo mock
+    #    la blacklist andrebbe sul DB di sviluppo.
     def setUp(self):
         patcher = patch("apps.amm_software.services.amm_software_service.InvitoVeste")
         self.mock_invito = patcher.start()
@@ -353,7 +352,7 @@ class TestOperatoriDisabilitaView(TestCase):
     @patch("apps.amm_software.services.amm_software_service.AmmSoftwareRepository", autospec=True)
     def test_disabilita_invalidates_cache(self, MockRepo: MagicMock) -> None:
         """Scopo: POST disabilita chiude la veste operatore spenta col BB
-        (`InvitoVeste.chiudi_veste_spenta`: inviti, sessioni e cache, provati
+        (`InvitoVeste.chiudi_veste_spenta`: sessioni e cache, provati
         in `core/tests/services/test_invito_veste.py`)."""
         repo_instance = MockRepo.return_value
         repo_instance.get_categoria_accesso.return_value = "OPERATORE"
@@ -365,7 +364,7 @@ class TestOperatoriDisabilitaView(TestCase):
         view.post(_admin_request(method="POST"), auth_user_id=1)
 
         self.mock_invito.return_value.chiudi_veste_spenta.assert_called_once_with(
-            PORTA_OPERATORE, auth_user_id=1, identita_id=7,
+            auth_user_id=1, identita_id=7,
         )
 
     @patch("apps.amm_software.services.amm_software_service.AmmSoftwareRepository", autospec=True)

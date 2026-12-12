@@ -1,6 +1,6 @@
 ## Documentazione Concettuale – Funzione `script.fn_current_identita_context`
 
-> **Ultimo aggiornamento**: 24 ottobre 2026
+> **Ultimo aggiornamento**: 11 dicembre 2026
 >
 > **Vedi anche**
 >
@@ -45,11 +45,13 @@ di sapere "chi sta operando in questa sessione" al di là del semplice
 | Colonna | Tipo | Sorgente GUC | Descrizione |
 |---------|------|--------------|-------------|
 | `current_identita_id` | `bigint` | `app.current_identita_id` | `anagrafiche.identita_digitali.id` della veste attiva per la richiesta corrente. |
-| `ruolo_applicativo` | `config.ruolo_applicativo` | `app.ruolo_applicativo` | Ruolo applicativo dell'identità (`OPERATORE`, `CLIENTE_PORTALE`, …). |
+| `ruolo_applicativo` | `config.ruolo_applicativo` | `app.ruolo_applicativo` | Ruolo applicativo dell'identità (`OPERATORE`, `CLIENTE`, …). |
 | `soggetto_ruolo_id` | `bigint` | `app.soggetto_ruolo_id` | `anagrafiche.soggetti_ruoli.id` del soggetto proprietario dell'identità. Usato dalle policy di ownership. |
 
 Fail-soft: se uno o più GUC non sono settati (o sono stringhe vuote), la
-colonna corrispondente ritorna `NULL`. Nessun errore sollevato.
+colonna corrispondente ritorna `NULL`, e le altre restano col loro valore: la funzione
+legge, non giudica se la tripla è completa. Chi la usa controlla il campo che gli serve.
+Nessun errore sollevato.
 
 ---
 

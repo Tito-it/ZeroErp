@@ -262,6 +262,8 @@ class TestDdtApi(JwtMockedApiTest):
         self.assertEqual(data["tipi_ammessi"][0]["tipo_indirizzo_codice_interno"], "CON")
         mock_list.assert_called_once_with(7)
 
+    # La scelta dall'anagrafica chiede LETTURA sull'indirizzo: il SUPER_ADMIN ce
+    # l'ha (chi non ce l'ha: `test_indirizzi_documento_permessi_api`).
     @patch(_AUTH, return_value=(Mock(), None))
     @patch(f"{_SVC}.upsert_indirizzo")
     def test_indirizzi_upsert_ok(self, mock_ups, _auth) -> None:

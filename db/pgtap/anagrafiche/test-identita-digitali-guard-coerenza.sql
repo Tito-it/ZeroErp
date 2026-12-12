@@ -22,6 +22,10 @@
 --    9. FORNITORE_PORTALE su SR FO -> lives_ok
 --   10. API_CLIENT su SR CL -> lives_ok (early-exit, nessun vincolo)
 --
+-- L'app non inserisce vesti (90_end/20261210-16): le righe del caso, anche
+-- quelle che nessun verbo crea, passano da dbops.fn_pgtap_inserisci_veste, e le
+-- giudica il guard della tabella.
+--
 -- Nota: tutti gli INSERT usano attivo=false per evitare conflitti con
 -- l'indice parziale UNIQUE uq_identita_digitali_soggetto_ruolo_attivo
 -- (WHERE attivo = true). Il guard di coerenza e' BEFORE INSERT, quindi
@@ -67,6 +71,10 @@ SELECT id AS comune_id FROM config.comuni ORDER BY id LIMIT 1;
 CREATE TEMP TABLE _t_sr_cl AS
 SELECT c.soggetto_ruolo_id AS sr_id, c.soggetto_id
   FROM dbops.fn_pgtap_crea_cliente_ba('coerenza') c;
+-- Il fornitore nasce dal builder, come il cliente.
+CREATE TEMP TABLE _t_sr_fo AS
+SELECT dbops.fn_pgtap_crea_soggetto_ruolo(
+           dbops.fn_pgtap_crea_soggetto_pg('pgTAP coerenza fornitore'), 'FO') AS sr_id;
 -- ⚠️ Il builder rimette i vincoli IMMEDIATE: questo file lavora coi differiti
 --   (vedi la nota in testa), e li riporta li'.
 SET CONSTRAINTS ALL DEFERRED;
@@ -76,13 +84,6 @@ CREATE TEMP TABLE _t_azienda AS
 SELECT DISTINCT script.fn_get_ba_emittente_sr_id_installazione(ba.id) AS emittente_sr_id
   FROM anagrafiche.billing_account ba
  WHERE ba.soggetto_ruolo_id = (SELECT sr_id FROM _t_sr_cl);
-
-CREATE TEMP TABLE _t_sr_fo AS
-SELECT sr.id AS sr_id, sr.soggetto_id
-  FROM anagrafiche.fornitori f
-  JOIN anagrafiche.soggetti_ruoli sr ON sr.id = f.soggetto_ruolo_id
- ORDER BY f.id
- LIMIT 1;
 
 SELECT ok(
     (SELECT count(*) FROM _t_comune) = 1
@@ -167,9 +168,8 @@ $$;
 -- =========================================================
 SELECT lives_ok(
     format($sql$
-        INSERT INTO anagrafiche.identita_digitali
-            (soggetto_ruolo_id, auth_user_id, ruolo_applicativo, attivo)
-        VALUES (%s, %s, 'OPERATORE', false)
+        SELECT dbops.fn_pgtap_inserisci_veste(jsonb_build_object(
+            'soggetto_ruolo_id', %s, 'auth_user_id', %s, 'ruolo_applicativo', 'OPERATORE', 'attivo', false))
     $sql$,
     (SELECT sr_id FROM _t_sr_ru),
     (SELECT auth_user_id FROM _t_au_pool WHERE idx = 1)),
@@ -181,9 +181,8 @@ SELECT lives_ok(
 -- =========================================================
 SELECT throws_ok(
     format($sql$
-        INSERT INTO anagrafiche.identita_digitali
-            (soggetto_ruolo_id, auth_user_id, ruolo_applicativo, attivo)
-        VALUES (%s, %s, 'OPERATORE', false)
+        SELECT dbops.fn_pgtap_inserisci_veste(jsonb_build_object(
+            'soggetto_ruolo_id', %s, 'auth_user_id', %s, 'ruolo_applicativo', 'OPERATORE', 'attivo', false))
     $sql$,
     (SELECT sr_id FROM _t_sr_cl),
     (SELECT auth_user_id FROM _t_au_pool WHERE idx = 2)),
@@ -220,9 +219,8 @@ SELECT throws_ok(
 -- parla prima del CHECK chk_identita_digitali_ruolo_non_ritirato.
 SELECT is(
     dbops.fn_pgtap_codice_errore(format($sql$
-        INSERT INTO anagrafiche.identita_digitali
-            (soggetto_ruolo_id, auth_user_id, ruolo_applicativo, attivo)
-        VALUES (%s, %s, 'SHOP_CUSTOMER', false)
+        SELECT dbops.fn_pgtap_inserisci_veste(jsonb_build_object(
+            'soggetto_ruolo_id', %s, 'auth_user_id', %s, 'ruolo_applicativo', 'SHOP_CUSTOMER', 'attivo', false))
     $sql$,
     (SELECT sr_id FROM _t_sr_cl),
     (SELECT auth_user_id FROM _t_au_pool WHERE idx = 5))),
@@ -235,9 +233,8 @@ SELECT is(
 -- =========================================================
 SELECT lives_ok(
     format($sql$
-        INSERT INTO anagrafiche.identita_digitali
-            (soggetto_ruolo_id, auth_user_id, ruolo_applicativo, attivo)
-        VALUES (%s, %s, 'FORNITORE_PORTALE', false)
+        SELECT dbops.fn_pgtap_inserisci_veste(jsonb_build_object(
+            'soggetto_ruolo_id', %s, 'auth_user_id', %s, 'ruolo_applicativo', 'FORNITORE_PORTALE', 'attivo', false))
     $sql$,
     (SELECT sr_id FROM _t_sr_fo),
     (SELECT auth_user_id FROM _t_au_pool WHERE idx = 6)),
@@ -249,9 +246,8 @@ SELECT lives_ok(
 -- =========================================================
 SELECT lives_ok(
     format($sql$
-        INSERT INTO anagrafiche.identita_digitali
-            (soggetto_ruolo_id, auth_user_id, ruolo_applicativo, attivo)
-        VALUES (%s, %s, 'API_CLIENT', false)
+        SELECT dbops.fn_pgtap_inserisci_veste(jsonb_build_object(
+            'soggetto_ruolo_id', %s, 'auth_user_id', %s, 'ruolo_applicativo', 'API_CLIENT', 'attivo', false))
     $sql$,
     (SELECT sr_id FROM _t_sr_cl),
     (SELECT auth_user_id FROM _t_au_pool WHERE idx = 7)),

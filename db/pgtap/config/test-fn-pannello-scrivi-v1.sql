@@ -3,6 +3,8 @@
 -- pgTAP test per Zero ERP
 -- rev 2026-11-27 (brief-db-porte-aperte-dalla-sola-guc §15, giro 10-quater): gli override utente sono in sola lettura per l'app; i livelli d'area li da' dbops.fn_pgtap_concedi_livello_area, e l'override d'oggetto fuori catalogo del caso 11 passa dal verbo (dbops.fn_pgtap_scrivi_override), che lo rifiuta con la stessa FK. Attese invariate.
 --
+-- rev 2026-12-10 (brief-db-revisione-magazzino, giro 4, Q22): casi 16-18, le causali. Le righe le porta il programma: dal pannello non ne nascono, e si cambiano solo le colonne dell'installazione.
+--
 -- Test: il verbo del pannello di configurazione — config.fn_pannello_scrivi
 --   (20260925-33). Brief: brief-db-pannello-config-verbo-generico, sezione 3.3.
 --
@@ -10,7 +12,7 @@
 --   sull'area del pannello. Chi ha TUTTO su Configurazione scrive le tabelle di
 --   config, ma non le causali di magazzino (test 10).
 --
--- Elenco test (plan 14):
+-- Elenco test (plan 18):
 --   Il passo 0: la tabella
 --    1) fuori dalla lista -> E_PANNELLO_TABELLA_NON_AMMESSA
 --    2) in lista ma fuori dal pannello (magazzino.magazzini, RLS: D-P2) -> idem
@@ -37,6 +39,10 @@
 --   La forma
 --   14) SECURITY DEFINER del proprietario, search_path bloccato
 --   15) l'app la esegue, PUBLIC no
+--   Dove le righe le porta il programma (magazzino.causali)
+--   16) INSERT -> E_PANNELLO_RIGHE_NUOVE_NON_AMMESSE
+--   17) UPDATE di una colonna del programma (segno) -> E_PANNELLO_CAMPO_NON_AMMESSO
+--   18) UPDATE di una colonna dell'installazione (ordine): passa
 --
 -- ⚠️ Gira come l'APPLICAZIONE (runner di default). Operatore COSTRUITO
 --   (fn_pgtap_crea_emittente_operatore): tecnico, non super admin; i livelli li
@@ -46,7 +52,7 @@ BEGIN;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(15);
+SELECT plan(18);
 
 CREATE TEMP TABLE _mondo AS SELECT * FROM dbops.fn_pgtap_crea_emittente_operatore();
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT auth_user_id FROM _mondo)); END $ctx$;
@@ -178,6 +184,25 @@ SELECT is(
       WHERE n.nspname = 'config' AND p.proname = 'fn_pannello_scrivi'),
     'true|false',
     '15) l''app la esegue, PUBLIC no');
+
+-- ============================================================
+-- 16-18 Dove le righe le porta il programma
+-- ============================================================
+SELECT is(pg_temp.codice_di($q$ SELECT config.fn_pannello_scrivi('magazzino.causali', NULL,
+                                   '{"descrizione":"pgTAP","ordine":900}') $q$),
+    'E_PANNELLO_RIGHE_NUOVE_NON_AMMESSE',
+    '16) una causale non nasce dal pannello');
+
+SELECT is(pg_temp.codice_di($q$ SELECT config.fn_pannello_scrivi('magazzino.causali',
+                                   (SELECT id FROM magazzino.causali WHERE codice_interno = 'CARICO_ACQ'), '{"segno":-1}') $q$),
+    'E_PANNELLO_CAMPO_NON_AMMESSO',
+    '17) il segno di una causale e'' del programma');
+
+SELECT is(
+    (SELECT config.fn_pannello_scrivi('magazzino.causali', c.id, '{"ordine":901}') ->> 'ordine'
+       FROM magazzino.causali c WHERE c.codice_interno = 'CARICO_ACQ'),
+    '901',
+    '18) l''ordine e'' dell''installazione: si cambia');
 
 SELECT * FROM finish();
 ROLLBACK;

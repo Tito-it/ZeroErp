@@ -1,6 +1,6 @@
 # ZeroERP
 
-> **Ultimo aggiornamento**: 29 novembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 
 **ERP open-source per aziende italiane, progettato con approccio DB-first e sviluppo concentrico.**
 
@@ -13,7 +13,7 @@ L'obiettivo e` ridurre la complessita` superflua mantenendo rigore su dati, rego
 
 > **Sviluppo attivo — DB, backend e frontend operativi su core, anagrafiche, catalogo, ciclo attivo completo (preventivi, offerte, contratti, ordini, DDT, resi, fatture, commesse), pratiche, documenti e presentazione configurabile. Non ancora rilasciato per produzione.**
 >
-> *Ultima revisione: **29 novembre 2026**.*
+> *Ultima revisione: **10 dicembre 2026**.*
 >
 > La fotografia dettagliata, lo stato per componente e la roadmap sono mantenuti in
 > un'unica fonte: la [Mappa Concentrica](mappa-concentrica.md) (stato per anello +
@@ -156,31 +156,34 @@ datata è nel suo [changelog](dev/mappa-concentrica-changelog.md).
 - **Errori come contratto**: il significato di un errore è **a catalogo**, diviso in classi; status HTTP e reazione della UI si **derivano**, e l'errore porta un **bersaglio** che la UI trasforma in un gesto
 - **Test DB**: pgTAP in CI, eseguiti **come l'applicazione** — quindi con le policy RLS attive a ogni corsa; i test rossi sono un debito dichiarato, con il suo registro
 - **Una scrittura, un verbo**: le tabelle che danno l'accesso, i documenti interni di magazzino, gli override dei permessi e lo storico non si scrivono più dall'applicazione per strade laterali — ogni scrittura passa da una funzione del database col suo permesso, e lo storico l'app lo legge soltanto
+- **Storico**: una versione nasce solo quando la riga cambia davvero, e un documento comincia ad avere una storia quando viene emesso, non mentre è in bozza
 
 **Accessi e dati di base**
 
-- **Autenticazione**: completa (JWT, multi-veste, email, token monouso, reset/invito/cambio password, secondo fattore); dopo il secondo fattore si sceglie **per chi** si entra, e la veste si cambia in sessione
+- **Autenticazione**: completa (JWT, multi-veste, email, reset/invito/cambio password, secondo fattore, token monouso); dopo il secondo fattore si sceglie **per chi** si entra, e la veste si cambia in sessione. Il cliente entra dalla **porta** della sua azienda e può iscriversi da sé, confermando l'email
 - **Permessi**: tre livelli — area funzionale, oggetto, azione di processo — con **RLS operatori attiva** a scope emittente fiscale
-- **Anagrafiche**: soggetti e ruoli, indirizzi, contatti, conti bancari, risorse umane, emittenti fiscali, billing account, **titoli IVA del soggetto** con registro movimenti append-only; il privato può essere fornitore senza una sede legale inventata, ogni azienda dichiara le utility che gestisce, e l'azienda che smette o il conto chiuso **si ritirano** con una data, come gli articoli
+- **Anagrafiche**: soggetti e ruoli, indirizzi, contatti, conti bancari, risorse umane, emittenti fiscali, billing account, **titoli IVA del soggetto** con registro movimenti append-only; il privato può essere fornitore senza una sede legale inventata, ogni azienda dichiara le utility che gestisce, e l'azienda che smette o il conto chiuso **si ritirano** con una data, come gli articoli. Il codice fiscale è calcolato e controllato dal database, e chi si iscrive da sé resta **da verificare** finché un operatore non lo conferma: fino ad allora non riceve documenti fiscali
 - **Catalogo**: articoli, unità di misura e conversioni, distinte base, note — la distinta e il fattore di conversione hanno la loro **storia**, e un articolo si **ritira** con una data invece di sparire
-- **Presentazione configurabile**: liste personalizzabili per profilo/emittente/utente e **dashboard home** a card KPI
+- **Presentazione configurabile**: liste personalizzabili per profilo/emittente/utente e **dashboard home** a card KPI; la stessa pagina si apre in **più schede**, ognuna con i suoi filtri
 
 **Processi**
 
 - **Ciclo attivo completo**: preventivi, offerte commerciali, contratti, ordini, DDT, **resi**, fatture e **note di credito** — DB + backend + frontend, con la numerazione governata dal registro e l'IVA di riga decisa da un risolutore
 - **Un modello per tutti i documenti di vendita**: ogni cambio di stato passa da un verbo del database, si emette da un solo punto, un documento nasce nel suo stato iniziale, il significato di uno stato si legge dal vocabolario — le regole stanno in [una guida](guide/modello-documento-di-vendita.md), e tutti i documenti, fattura e listino compresi, la seguono
+- **Righe dei documenti**: si riordinano con le frecce, la descrizione si corregge riga per riga, e le note segnate «in stampa» arrivano fino alla fattura. Resta da completare la stampa delle note di un kit in fattura — la regola sta in [una guida](guide/righe-del-documento.md)
 - **Contratti a canone**: una riga di contratto si addebita una tantum o a periodi (mensile, trimestrale…), con il recupero degli arretrati e lo storno quando la fine si sposta
-- **Fatturazione**: pipeline batch a corsie, lotti, **cockpit da cui si agisce** (fattura adesso, rendi definitive, stampa massiva), tre lenti di lettura
+- **Fatturazione**: pipeline batch a corsie, lotti, **cockpit da cui si agisce** (fattura adesso, rendi definitive, stampa massiva), tre lenti di lettura; una nota di credito restituisce il plafond alla dichiarazione d'intento che la fattura aveva usato
 - **Commesse**: multi-sorgente, quantità immutabili dopo la fatturazione, oneri manuali con la propria IVA; gli oneri (trasporto, spese) viaggiano anche come righe di ordine e bolla
 - **Motore pratiche**: operativo e **validato dal primo consumatore reale** (pratica PREVENTIVI); il secondo è ciò che ne promuoverà le astrazioni a contratti
 - **Motore documentale**: template versionati, asset per emittente, PDF, con tre percorsi di stampa distinti
 - **Genealogia dei documenti**: da dove viene e dove è andato ogni documento del ciclo, con **una** grammatica della provenienza per tutte le righe che «nascono da»
-- **Magazzino**: la bolla scarica e il reso ricarica la merce, con il registro di magazzino come servizio che non conosce i suoi consumatori
+- **Magazzino**: la bolla scarica e il reso ricarica la merce, con il registro di magazzino come servizio che non conosce i suoi consumatori; il valore della merce è scritto su ogni movimento, e un inventario vale alla chiusura del giorno contato
 
 **Aree aperte**
 
 - **Incassi e contabili di pagamento** — riscossioni, saldo delle rate, sistemazioni
-- **Area clienti** — portale e shop diventano una porta sola; privati e partite IVA si iscrivono da sé, con la conferma dell'email
+- **Area clienti** — portale e shop sono diventati una porta sola e l'iscrizione da sé è costruita; restano la prova dalla porta vera e ciò che il cliente vede una volta entrato
+- **Magazzino** — la revisione è in corso: il ritiro di magazzini e ubicazioni e i documenti interni
 - **Fatturazione elettronica SDI** — invio e ricezione dell'esito
 - **Acquisti** — il ciclo passivo, simmetrico al ciclo attivo
 - **Integrazione AI v2** — contesto dinamico e nuovi strumenti, sopra la v1 operativa
@@ -252,7 +255,8 @@ sono le sue trappole. Le guide, raggruppate per area:
   codice](guide/numerazione-documenti-e-codici.md) ·
   [il risolutore IVA di riga](guide/iva-risolutore-di-riga.md) ·
   [il modello del documento di vendita: nascita, stati, permesso, emissione,
-  annullo](guide/modello-documento-di-vendita.md) — ⭐ **meccanismi
+  annullo](guide/modello-documento-di-vendita.md) ·
+  [le righe del documento: posto, descrizione, note](guide/righe-del-documento.md) — ⭐ **meccanismi
   unici** condivisi da tutta la famiglia vendite (e domani dagli acquisti): le
   guide dei singoli documenti ci **rimandano** invece di rispiegarli, così non
   nascono tre versioni della stessa regola
@@ -272,7 +276,8 @@ sono le sue trappole. Le guide, raggruppate per area:
   [emittenti fiscali](guide/emittenti-fiscali.md) · [indirizzi](guide/gestione-degli-indirizzi.md) · [contatti](guide/gestione-dei-contatti.md) ·
   [conti bancari](guide/gestione-conti-bancari.md) ·
   [istanze utility](guide/gestione-delle-istanze-utility.md) ·
-  [catasto delle istanze](guide/catasto-delle-istanze.md)
+  [catasto delle istanze](guide/catasto-delle-istanze.md) ·
+  [unità di misura](guide/unita-di-misura.md) · [distinta dei kit](guide/distinta-dei-kit.md)
 - **Incassi e pagamenti** — [modello contabile dei pagamenti](guide/gestione-dei-pagamenti.md)
   (centri di riscossione, contabili, movimenti, compensazioni, fondi fattura)
 - **Processi e orchestrazione** — [pratiche](guide/gestione-pratiche.md) e la sua

@@ -8,6 +8,7 @@ search:
 ## 📚 Tabelle
 - [ambiti](tabelle/ambiti.md) — (rev 2026-08-21)
 - [area_model_overrides](tabelle/area_model_overrides.md)
+- [area_model_relations](tabelle/area_model_relations.md) — Dice quali oggetti del catalogo dei permessi sono **pezzi di altri**: gli indirizzi di un cliente, i contatti di un soggetto. Serve a chi assegna i permessi, che nella matrice trova il figlio accanto ai suoi padri.
 - [aree_funzionali](tabelle/aree_funzionali.md) — * Definire il **perimetro funzionale** su cui si applicano i livelli di accesso (TUTTO / LETTURA / BLOCCATO). * Fornire il **mapping area → schema DB** per la risoluzione automatica dei permessi in Django. * Gestire l'**ordine di visualizzazione** nell'interfaccia di configurazione profili reparto.
 - [aspetti_beni](tabelle/aspetti_beni.md) — (rev 2026-08-21)
 - [assets_ownership](tabelle/assets_ownership.md) — * Definire un **catalogo univoco e governato** delle modalità di proprietà degli asset. * Assicurare coerenza tra domini diversi (magazzino, installazioni, contratti, fatturazione, manutenzione). * Abilitare logiche avanzate, tra cui:
@@ -161,8 +162,10 @@ search:
 - [fn_imposta_override_aree](funzioni/fn_imposta_override_aree.md) — **Impostare le eccezioni di un utente sulle aree funzionali.** L'elenco dato **sostituisce** tutte le eccezioni di quel tipo dell'utente; un elenco vuoto le toglie. Ritorna quante ne scrive. È la strada della schermata di amministrazione dei permessi.
 - [fn_imposta_override_azioni](funzioni/fn_imposta_override_azioni.md) — **Impostare le eccezioni di un utente sulle azioni di processo.** L'elenco dato **sostituisce** tutte le eccezioni di quel tipo dell'utente; un elenco vuoto le toglie. Ritorna quante ne scrive. È la strada della schermata di amministrazione dei permessi.
 - [fn_imposta_override_oggetti](funzioni/fn_imposta_override_oggetti.md) — **Impostare le eccezioni di un utente sui singoli oggetti (per esempio: nessun accesso ai contratti).** L'elenco dato **sostituisce** tutte le eccezioni di quel tipo dell'utente; un elenco vuoto le toglie. Ritorna quante ne scrive. È la strada della schermata di amministrazione dei permessi.
+- [fn_invito_pendente_della_veste](funzioni/fn_invito_pendente_della_veste.md)
 - [fn_lega_profilo_identita](funzioni/fn_lega_profilo_identita.md)
 - [fn_lega_profilo_reparto](funzioni/fn_lega_profilo_reparto.md) — (19-10-2026 — R-BE-7 del backend, decisioni D-16b e D-16c di Tid, `brief-db-processi-accensione-per-ambiente` §6.16)
+- [fn_leggi_token](funzioni/fn_leggi_token.md)
 - [fn_pannello_colonne_scrivibili](funzioni/fn_pannello_colonne_scrivibili.md) — (scritta il 27-09-2026)
 - [fn_pannello_scrivi](funzioni/fn_pannello_scrivi.md) — (scritta il 25-09-2026)
 - [fn_profilo_super_admin_id](funzioni/fn_profilo_super_admin_id.md) — (18-10-2026 — R-BE-11 del backend, regola del 2, ok di Tid; `brief-db-processi-accensione-per-ambiente` §6.15)
@@ -174,6 +177,8 @@ search:
 - [fn_slega_profilo_reparto](funzioni/fn_slega_profilo_reparto.md)
 - [fn_sorgente_livelli](funzioni/fn_sorgente_livelli.md)
 - [fn_sorgente_tabella](funzioni/fn_sorgente_tabella.md)
+- [fn_spegni_token_pendenti](funzioni/fn_spegni_token_pendenti.md)
+- [trgfn_area_model_relations_guard_un_livello](funzioni/trgfn_area_model_relations_guard_un_livello.md) — Guard `BEFORE INSERT OR UPDATE` (fase `a10`) di `config.area_model_relations`. Le relazioni fra oggetti hanno due livelli soli: la matrice dei permessi mostra un figlio accanto ai suoi padri, non un albero. Un oggetto che è figlio in una riga non può essere padre in un'altra, e viceversa.
 - [trgfn_comuni_protect_update](funzioni/trgfn_comuni_protect_update.md) — (latest review 29-12-25) Impedire la modifica dei campi chiave di `config.comuni` quando il comune e' gia' utilizzato nello stradario.
 - [trgfn_credenziali_guard_ultimo_super_admin](funzioni/trgfn_credenziali_guard_ultimo_super_admin.md) — (scritta il 25-09-2026)
 - [trgfn_email_allegato_guard_solo_bozza](funzioni/trgfn_email_allegato_guard_solo_bozza.md)
@@ -198,7 +203,6 @@ search:
 - [trgfn_stradario_generale_protect_update](funzioni/trgfn_stradario_generale_protect_update.md) — * **Blocco modifiche non consentite**: evitare update di descrizione, descrizione_breve o toponomastica_id in `config.stradario_generale` se il record è già in uso in `config.stradario`. * **Identificazione precisa**: indicare tramite JSON il nome della colonna modificata e l’ID del record per diagnosticare efficacemente l’errore. * **Centralizzazione logica**: mantenere il controllo integrità nel database, riducendo complessità lato applicazione.
 - [trgfn_tipi_ruoli_guard_entita_ref](funzioni/trgfn_tipi_ruoli_guard_entita_ref.md) — (latest review 10-10-2026) La trigger function `config.trgfn_tipi_ruoli_guard_entita_ref()` valida la configurazione dei riferimenti dinamici salvati in `config.tipi_ruoli`: `entita_tabella` e `entita_colonna_codice` (dove la ricerca cerca il codice dell'entità) ed `entita_esistenza` (quale tabella fa esistere il soggetto-ruolo per chi guarda, dal 2026-10-10).
 - [trgfn_tipi_titolo_iva_tipi_soggetto_dettaglio_guard_ritiro](funzioni/trgfn_tipi_titolo_iva_tipi_soggetto_dettaglio_guard_ritiro.md)
-- [trgfn_token_monouso_veste_dal_meta](funzioni/trgfn_token_monouso_veste_dal_meta.md)
 - [trgfn_toponomastica_bump_normalize](funzioni/trgfn_toponomastica_bump_normalize.md) — (latest review 30-12-25) Forzare la **rinormalizzazione** dei record di `config.stradario_generale` collegati a un toponimo aggiornato, senza modificare l'ID dei record.
 - [trgfn_toponomastica_normalize](funzioni/trgfn_toponomastica_normalize.md) — (latest review 02-01-26)
 - [trgfn_toponomastica_protect_update](funzioni/trgfn_toponomastica_protect_update.md) — (latest review 02-01-26) * **Protezione semantica**: garantire coerenza tra topografia e stradario evitando rinominazioni dirette di toponomastiche già in uso. * **Manutenzione controllata**: consentire correzioni solo tramite GUC di manutenzione e procedura dedicata. * **Centralizzazione**: concentrare la logica di blocco in una sola funzione trigger per ridurre complessità applicativa.

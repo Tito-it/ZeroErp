@@ -185,7 +185,11 @@ export const FIELD_LENGTH = {
   // `varchar(300)`; il BE rifiuta un testo piu' lungo (`PORTA_URL_MAX_LEN`).
   // ⚠️ Fino al 2026-12-04 era `PORTA_INDIRIZZO_MAX: 255`, la misura della
   //    chiave del confronto, che dall'url deriva togliendo schema e `www.`.
-  PORTA_URL_MAX: 300
+  PORTA_URL_MAX: 300,
+  // La descrizione di una riga di documento (preventivo, ordine, DDT, reso):
+  // `varchar(200)` a DB, D-RD-2 di brief-db-righe-documento-posizione-
+  // descrizione-note. Il gemello nel backend e' `DESCRIZIONE_RIGA_MAX`.
+  RIGA_DESCRIZIONE_MAX: 200,
 }
 
 // Enum ruolo applicativo (allineato a config.ruolo_applicativo nel DB).
@@ -216,12 +220,11 @@ export const RUOLO_APPLICATIVO = {
 // che cosa diventa e' una decisione aperta di Tid (D2).
 //
 // Ogni canale espone:
-//   - `key`       identificativo interno (usato come valore v-model del radio)
+//   - `key`       identificativo interno
 //   - `tokenPath` path dell'endpoint token REST (`/admin/token/`, ...)
-//   - `i18n`      chiave i18n per la label radio
 //
-// Il default del LoginView e' ADMIN per retrocompat (operatore interno).
-// Consumer tipici: `ChannelSelector` + `useAuthStore.login(..., canale)`.
+// Nel form di login il canale non lo sceglie la persona da un elenco: lo dice
+// la porta della pagina (`canaleDellaPagina` in `core/portaDellaPagina.js`).
 export const CANALE_LOGIN = {
   ADMIN: {
     key: 'ADMIN',
@@ -236,8 +239,7 @@ export const CANALE_LOGIN = {
     sceltaVestePath: '/admin/token/veste/',
     // La chiave d'ingresso della porta, cioè il campo del corpo del login
     // (L-4, D-9): il nome utente per l'operatore, l'email per portale e shop.
-    campoIngresso: 'username',
-    i18n: 'auth.canale.admin'
+    campoIngresso: 'username'
   },
   PORTALE: {
     key: 'PORTALE',
@@ -245,8 +247,7 @@ export const CANALE_LOGIN = {
     refreshPath: '/portale/token/refresh/',
     secondoFattorePath: '/portale/token/secondo-fattore/',
     sceltaVestePath: '/portale/token/veste/',
-    campoIngresso: 'email',
-    i18n: 'auth.canale.portale'
+    campoIngresso: 'email'
   },
   SHOP: {
     key: 'SHOP',
@@ -254,8 +255,7 @@ export const CANALE_LOGIN = {
     refreshPath: '/shop/token/refresh/',
     secondoFattorePath: '/shop/token/secondo-fattore/',
     sceltaVestePath: '/shop/token/veste/',
-    campoIngresso: 'email',
-    i18n: 'auth.canale.shop'
+    campoIngresso: 'email'
   }
 }
 
@@ -320,14 +320,6 @@ export const MOTIVO_OBBLIGO_SECONDO_FATTORE = {
   CREDENZIALE: 'CREDENZIALE',
   PROFILO: 'PROFILO'
 }
-
-// Lista ordinata dei canali (ordine di visualizzazione nel radio).
-// Il default del LoginView corrisponde al primo elemento.
-export const CANALE_LOGIN_LIST = [
-  CANALE_LOGIN.ADMIN,
-  CANALE_LOGIN.PORTALE,
-  CANALE_LOGIN.SHOP
-]
 
 // Scopo: Risolve un canale dalla sua key (es. 'ADMIN'). Ritorna il canale
 // ADMIN come fallback se la key e' sconosciuta — scelta conservativa:
@@ -1139,12 +1131,19 @@ export const READONLY_DOMAINS = {
 export const READONLY_MODELS = {
   ARTICOLO: 'articolo',
   CLIENTE: 'cliente',
+  // Figlio di soggetto, cliente, fornitore e vettore (come `indirizzo` e
+  // `conto_bancario`): ha il suo livello, e senza override vale l'area. Il psp
+  // non e' fra i padri: sta in un'altra area (Pagamenti).
+  CONTATTO: 'contatto',
   CONTO_BANCARIO: 'conto_bancario',
   CONTRATTO: 'contratto',
   DDT: 'ddt',
   FATTURA: 'fattura',
   RESO: 'reso',
   FORNITORE: 'fornitore',
+  // I recapiti del soggetto e gli indirizzi dei suoi ruoli: un oggetto solo.
+  // Lo stradario (via, civico) resta dell'area.
+  INDIRIZZO: 'indirizzo',
   LISTINO: 'listino',
   OFFERTA_COMMERCIALE: 'offerta_commerciale',
   ORDINE: 'ordine',

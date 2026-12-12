@@ -386,6 +386,7 @@ const canSave = computed(() => {
   // F3-FE-04: categoria cliente obbligatoria in creazione (no default implicito).
   if (!isEdit.value && !form.value.ba_categoria_cliente_id) return false
   if (!isEdit.value && auth.emittenteScritturaId == null) return false
+  if (!isEdit.value && nascita.motivoPermesso.value) return false
   return true
 })
 

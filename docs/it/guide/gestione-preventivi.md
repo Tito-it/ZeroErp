@@ -1,6 +1,6 @@
 # Guida — Gestione Preventivi vendita
 
-> **Ultimo aggiornamento**: 9 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend/frontend, DBA.
 >
@@ -698,7 +698,8 @@ Quando un preventivo arriva in stato **ACCETTATO**, le sue righe vengono **smist
 per natura** (vedi §2.2): la **merce** va a un **ordine di vendita**, i **servizi
 una tantum** vanno a **commessa**. Non c'è quindi un unico "push commessa" per tutte
 le righe, ma **due azioni distinte**, entrambe disponibili dal *Pannello
-Smistamento* e governate dalle capability sullo stato e sul residuo righe:
+Smistamento* e governate dalle capability sullo stato e sul residuo righe. Il pannello
+elenca le righe nello stesso ordine del preventivo, gli oneri dopo gli articoli (§2.2):
 
 - **Genera ordine** (`can_genera_ordine`): smista le righe **merce** (natura con
   destinazione `ORDINE`) verso un nuovo **ordine** in DRAFT, tramite

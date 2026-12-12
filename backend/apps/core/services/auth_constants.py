@@ -188,9 +188,9 @@ JWT_CLAIM_EMITTENTE_ATTIVO_ID = "emittente_attivo_id"
 
 # ── Email di sistema delle credenziali ─────────────────────
 
-# Scopo: Il nome con cui le email di sistema (invito, reset password) firmano
-# il sistema, variabile `azienda` dei loro template. Una sede sola: era
-# scritto a mano in quattro punti. ⚠️ E' il nome del PRODOTTO, non quello
-# dell'azienda che lo usa: se i template dovranno dire il nome del cliente
-# installato, va letto da un dato (emittente, parametro), non scritto qui.
+# Scopo: Il nome del PRODOTTO, con cui firmano le email di sistema che non
+# nascono da un'azienda (l'operatore, il fornitore del portale). ⛔ Non si passa
+# a mano alla variabile `azienda` dei template: la sede e'
+# `invito_veste.nome_azienda_nelle_email`, che mette il nome dell'azienda della
+# porta quando c'e' (Q-A-EMAIL-1, Tid 2026-12-11) e ripiega qui.
 NOME_SISTEMA_EMAIL = "ZeroErp"

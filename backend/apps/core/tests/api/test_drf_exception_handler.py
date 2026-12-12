@@ -155,10 +155,10 @@ class DrfExceptionHandlerTests(TestCase):
         from apps.core.services.auth_constants import RUOLO_APPLICATIVO_OPERATORE
 
         perm = ZeroERPPermission()
-        mock_resolver.has_profilo_applicabile_per_area.return_value = False
+        mock_resolver.area_configurata.return_value = False
         perm._set_deny_message(object(), RUOLO_APPLICATIVO_OPERATORE, "vendite", {})
         self.assertEqual(perm.code, "E_REPARTO_SENZA_PROFILO")
 
-        mock_resolver.has_profilo_applicabile_per_area.return_value = True
+        mock_resolver.area_configurata.return_value = True
         perm._set_deny_message(object(), RUOLO_APPLICATIVO_OPERATORE, "vendite", {})
         self.assertIsNone(perm.code)

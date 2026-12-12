@@ -147,8 +147,11 @@ _MAGAZZINI_SELECT = """
            m.indirizzo_dettaglio_id,
            idet.indirizzo_normalizzato,
            m.usa_ubicazioni, m.predefinito, m.attivo,
+           m.obsoleto_dal, script.fn_e_obsoleto(m.obsoleto_dal) AS ritirato,
+           -- Le ubicazioni IN USO: attive e non ritirate.
            (SELECT COUNT(*) FROM magazzino.ubicazioni u
-             WHERE u.magazzino_id = m.id AND u.attivo IS TRUE) AS ubicazioni_count,
+             WHERE u.magazzino_id = m.id AND u.attivo IS TRUE
+               AND NOT script.fn_e_obsoleto(u.obsoleto_dal)) AS ubicazioni_count,
            m.meta, m.data_insert, m.user_insert, m.data_update, m.user_update
       FROM magazzino.magazzini m
       LEFT JOIN anagrafiche.emittenti_fiscali ef ON ef.id = m.emittente_fiscale_id
@@ -165,7 +168,8 @@ _UBICAZIONI_SELECT = """
            u.parent_id,
            p.codice       AS parent_codice,
            u.area, u.corsia, u.scaffale, u.piano, u.posizione,
-           u.attivo, u.meta,
+           u.attivo, u.obsoleto_dal, script.fn_e_obsoleto(u.obsoleto_dal) AS ritirato,
+           u.meta,
            u.data_insert, u.user_insert, u.data_update, u.user_update
       FROM magazzino.ubicazioni u
       LEFT JOIN config.tipi_ubicazione tu ON tu.id = u.tipo_id
@@ -231,8 +235,8 @@ class AnagraficheMagazzinoRepository:
         return [cast(MagazzinoRow, r) for r in rows], total
 
     # Scopo: Il magazzino, se esiste ed e' nel perimetro; `None` altrimenti.
-    #        ⚠️ Anche SPENTO: il dettaglio di un'anagrafica disattivata si legge
-    #        (e si riattiva). Chi vuole «attivo» e' `MagazzinoRepository.get_magazzino`.
+    #        ⚠️ Anche SPENTO o RITIRATO: il dettaglio si legge comunque (e si
+    #        rimette in uso). Chi vuole «in uso» e' `MagazzinoRepository.get_magazzino`.
     def get_magazzino(self, magazzino_id: int) -> MagazzinoRow | None:
         with connection.cursor() as cursor:
             cursor.execute(f"{_MAGAZZINI_SELECT} WHERE m.id = %s", [int(magazzino_id)])
@@ -262,9 +266,10 @@ class AnagraficheMagazzinoRepository:
 
     # Scopo: Aggiorna il magazzino per delta col verbo
     #        `magazzino.fn_modifica_magazzino` (una chiave a `None` svuota, una
-    #        assente resta). Il lock su `codice` e i guard (`usa_ubicazioni` a
-    #        registro vuoto, disattivazione con figli) sono del DB. Ritorna la
-    #        riga che il verbo restituisce (id e colonne modificabili).
+    #        assente resta). I guard (`usa_ubicazioni` a registro vuoto, il
+    #        ritiro solo da vuoto, lo spegnimento solo se mai usato) sono del
+    #        DB. Ritorna la riga che il verbo restituisce (id e colonne
+    #        modificabili).
     def update_magazzino(self, magazzino_id: int, campi: dict[str, Any]) -> dict[str, Any]:
         return cast(dict[str, Any], _verbo(
             "SELECT magazzino.fn_modifica_magazzino(%s, %s::jsonb)", [int(magazzino_id), _jsonb(campi)],

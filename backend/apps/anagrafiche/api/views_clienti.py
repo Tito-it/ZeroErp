@@ -25,6 +25,7 @@ from apps.core.api.payload_validators import (
 )
 from apps.core.api.success_responses import success_response
 from apps.core.services.permissions_resolver import PermissionResolver
+from apps.anagrafiche.oggetti_permesso import FIGLI_DELLA_NASCITA
 from apps.anagrafiche.services.clienti_service import ClientiService
 from apps.ui.api.export_helpers import build_export_response, parse_export_format
 from apps.ui.services.lista_export_service import EXPORT_MAX_ROWS
@@ -39,6 +40,8 @@ class ClientiView(DomainAPIView):
     """GET lista paginata, POST crea cliente."""
     area_funzionale = "anagrafiche"
     model_permission = ("anagrafiche", "cliente")
+    # La nascita scrive anche i figli: serve la scrittura su ognuno (D-SO-4).
+    post_figli_scritti = FIGLI_DELLA_NASCITA
     is_search_endpoint = True
     lista_codice = "anagrafiche.clienti"
 

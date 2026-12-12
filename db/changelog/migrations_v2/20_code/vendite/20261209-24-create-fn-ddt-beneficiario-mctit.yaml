@@ -1,0 +1,54 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# PER CHI ESCE LA MERCE DI UNA BOLLA: vendite.fn_ddt_beneficiario
+#   Brief: brief-db-revisione-magazzino §13.
+#
+#   Lo chiedono in due, la check della bolla e il posting, e devono dire la stessa cosa:
+#   se la check ignora il blocco di Rossi e il posting no, il pulsante e' acceso e
+#   l'emissione si ferma. La bolla di trasferimento sposta la merce nella stessa azienda
+#   e non la consegna a nessuno: non ha un beneficiario, e non consuma blocchi.
+#   Rollback: forward-only.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261209-24-create-fn-ddt-beneficiario-mctit.yaml
+
+  - changeSet:
+      id: 20261209-24-create-fn-ddt-beneficiario
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.fn_ddt_beneficiario: il destinatario della bolla come beneficiario dei blocchi, NULL per
+        una bolla di trasferimento.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_ddt_beneficiario(p_ddt vendite.ddt)
+              RETURNS vendite.ddt.destinatario_soggetto_ruolo_id%TYPE
+              LANGUAGE plpgsql
+              STABLE
+              AS $function$
+              -- Scopo: per chi esce la merce di questa bolla, cioe' di chi sono i blocchi
+              --   che l'uscita puo' attraversare e consumare.
+              -- Ritorna: il soggetto-ruolo del destinatario; NULL se la bolla trasferisce
+              --   la merce fra magazzini invece di consegnarla.
+              BEGIN
+                  IF vendite.fn_ddt_causale_magazzino(p_ddt) = 'TRASF_OUT' THEN
+                      RETURN NULL;
+                  END IF;
+                  RETURN p_ddt.destinatario_soggetto_ruolo_id;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION vendite.fn_ddt_beneficiario(vendite.ddt) IS
+                  'Per chi esce la merce di una bolla: il suo destinatario, nel suo ruolo. NULL per una bolla di trasferimento, che sposta la merce fra due magazzini e non la consegna. E'' il beneficiario con cui la check della merce (script.fn_check_ddt_merce) e il posting (vendite.fn_posta_ddt) leggono i blocchi: quelli del destinatario non fermano la bolla, e l''uscita li consuma. Prende la RIGA della bolla, non l''id.';

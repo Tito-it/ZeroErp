@@ -13,6 +13,7 @@
 //   3) la stessa riga riletta a form pulito si ripopola tutta
 //   4) padre composito modificato: si allinea il solo prezzo (somma dei componenti)
 //   5) un'altra riga si popola sempre
+//   6) `descrizioneMancante`: vuota o di soli spazi, solo in modifica
 // ------------------------------------------------------------
 
 import { describe, it, expect, vi } from 'vitest'
@@ -119,5 +120,21 @@ describe('useRigaArticoloComposito.seguiRiga', () => {
     await giro()
     expect(form.value.descrizione).toBe('Pompa')
     expect(api.modificato.value).toBe(false)
+  })
+})
+
+describe('useRigaArticoloComposito.descrizioneMancante', () => {
+  it('6) vuota o di soli spazi manca in modifica, in creazione no', async () => {
+    const { api, form } = montaForm(RIGA)
+    await giro()
+    expect(api.descrizioneMancante.value).toBe(false)
+    for (const vuota of ['', '  ', null]) {
+      form.value.descrizione = vuota
+      expect(api.descrizioneMancante.value).toBe(true)
+    }
+    const nuova = montaForm(null)
+    await giro()
+    expect(nuova.form.value.descrizione).toBe('')
+    expect(nuova.api.descrizioneMancante.value).toBe(false)
   })
 })

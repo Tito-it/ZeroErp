@@ -21,7 +21,7 @@ from apps.core.db.auth_repository import AuthRepository
 from apps.core.services.auth_constants import CATEGORIA_ACCESSO_OPERATORE
 from apps.core.services.error_manager import ErrorManager
 from apps.core.services.error_policies import ErrorPolicyRegistry
-from apps.core.services.invito_veste import PORTA_OPERATORE, InvitoVeste
+from apps.core.services.invito_veste import InvitoVeste
 from apps.core.services.non_editable_fields_helper import compute_non_editable_fields
 from apps.core.services.parameter_service import ParameterService
 from apps.core.services.payload_helpers import MISSING, PayloadValidator, translate_db_errors, vincolo_violato
@@ -452,10 +452,11 @@ class AmmSoftwareService:
         return self._repo.get_operatore_detail(auth_user_id) or {}
 
     # Scopo: Spegne la veste operatore con `spegni` e ne chiude cio' che resta
-    #        aperto (inviti, sessioni, cache: `InvitoVeste.chiudi_veste_spenta`),
-    #        in UNA transazione: la strada unica di «Disabilita» e
+    #        aperto (sessioni e cache: `InvitoVeste.chiudi_veste_spenta`), in
+    #        UNA transazione: la strada unica di «Disabilita» e
     #        dell'interruttore (regola del 2, 2026-10-02).
-    # ⛔ Gli inviti pendenti si invalidano come per portale e shop (A-5,
+    # ⛔ Gli inviti pendenti li spegne il verbo della revoca
+    #    (`anagrafiche.fn_revoca_veste`), come per portale e shop (A-5,
     #    2026-10-02): fino a quel giorno un operatore disabilitato con un
     #    invito in volo poteva ancora attivarlo, e l'attivazione riaccendeva la
     #    veste che l'amministratore aveva appena spento.
@@ -475,7 +476,7 @@ class AmmSoftwareService:
             _run_or_raise_super_admin_guard(spegni)
             if veste_id is not None:
                 InvitoVeste().chiudi_veste_spenta(
-                    PORTA_OPERATORE, auth_user_id=auth_user_id, identita_id=veste_id,
+                    auth_user_id=auth_user_id, identita_id=veste_id,
                 )
             else:
                 transaction.on_commit(lambda: invalidate_user(auth_user_id))
@@ -581,7 +582,7 @@ class AmmSoftwareService:
     # di Fase 1 per la traduzione.
     def put_emittenti_scope(self, auth_user_id: int, payload: dict) -> dict[str, Any]:
         self.get_operatore(auth_user_id)  # verifica esistenza
-        scope_mode = (payload.get("scope_mode") or "").strip().upper()
+        scope_mode = _V_AMM.optional_upper(payload, "scope_mode") or ""
         emittenti_ids_raw = payload.get("emittenti_ids") or []
 
         ErrorManager.require(

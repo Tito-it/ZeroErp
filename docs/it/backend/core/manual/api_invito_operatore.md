@@ -117,8 +117,9 @@ logga (logger `security`, il motivo e' nel giornale email) e `invito_inviato_at`
 aggiorna. In console mode (`DEBUG`) la mail e' stampata e vale come partita. Fino al
 2026-09-28 la risposta era `inviato: true` anche a email fallita (F-3 dell'
 [analisi difetti](../../../dev/work-done/2026/analisi-be-difetti-emersi-verifica-doc-api-core.md)).
-Dal 2026-09-25 anche `invita`, come `reinvia-invito`, invalida i token pendenti della
-veste nella transazione del nuovo — vale un link solo.
+Dal 2026-09-25 anche `invita`, come `reinvia-invito`, spegne i link pendenti della
+veste — vale un link solo. Dal 2026-12-10 lo fa il verbo che scrive il nuovo,
+`anagrafiche.fn_emetti_invito_veste`.
 
 #### Errori
 
@@ -194,13 +195,12 @@ payload si **ignora**.
 ### Validazioni (ordine critico)
 
 1. `token` non vuoto
-2. Token valido di uno dei due tipi della porta — **validato senza consumare**
+2. Token valido di uno dei due tipi della porta, e che porta una veste — **letto senza consumare**
+   (`anagrafiche.fn_invito_del_token`): un token senza veste non vale, già all'apertura del link
 3. utente del token esistente
-4. la veste del token, nella colonna `identita_id` (obbligatoria: un token senza non attiva niente; fino al
-   2026-12-07 la chiave `identita_id` del meta)
-5. (solo con password) `new_password` non vuota, `new_password == new_password_confirm`,
+4. (solo con password) `new_password` non vuota, `new_password == new_password_confirm`,
    poi i validators di `AUTH_PASSWORD_VALIDATORS`
-6. **Solo dopo**: il token viene consumato
+5. **Solo dopo**: il token viene consumato
 
 > Se la password e' troppo debole (es. "12345678"), il token resta valido
 > e l'operatore puo' riprovare con una password piu' forte.
@@ -242,7 +242,7 @@ con le tue credenziali esistenti.».
 
 | Codice | HTTP | Causa |
 | --- | --- | --- |
-| `E_ATTIVAZIONE` | 400 | Token assente, non valido, scaduto o gia' usato; utente inesistente; token senza veste; veste non più disponibile; password vuota, mismatch, troppo semplice |
+| `E_ATTIVAZIONE` | 400 | Token assente, che non è testo, non valido, scaduto o gia' usato; utente inesistente; token senza veste; veste non più disponibile; password vuota, mismatch, troppo semplice |
 | `E_TOKEN` | 400 | Il token era valido alla verifica ma il verbo lo rifiuta (consumato in parallelo, veste sparita o di un'altra porta), dal DB |
 | `E_VESTE_REVOCATA` | 409 | La veste del token è stata revocata fra l'invito e l'attivazione (guard della tabella) |
 
@@ -268,6 +268,8 @@ con le tue credenziali esistenti.».
 | `script.fn_check_operatore_invitabile(auth_user_id)` | Invitabilità (veste spenta, finestra, email) |
 | `anagrafiche.fn_crea_operatore` | Creazione: credenziale riusata o nuova, veste spenta |
 | `config.token_monouso` | Token invito con scadenza 72h; la veste nella colonna `identita_id` |
+| `anagrafiche.fn_emetti_invito_veste` | Emette il link: toglie la revoca, spegne i link pendenti della veste, scrive il nuovo; rifiuta una veste già accesa (`E_INVITO_OPERATORE`) |
+| `anagrafiche.fn_invito_del_token` | Legge il link senza consumarlo |
 | `anagrafiche.fn_accetta_invito_veste` | Il link dell'invito: consuma il token e accende la sua veste |
 | `anagrafiche.identita_digitali.invito_inviato_at` | Timestamp ultimo invito |
 | `anagrafiche.identita_digitali.attivo` | La veste: spenta fino all'attivazione |

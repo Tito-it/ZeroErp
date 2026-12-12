@@ -1,22 +1,24 @@
 # Analisi — la simmetria fra `acquisti` e `vendite`, su tutto lo schema
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-07
+## ⏭️ Chi riparte — aggiornato al 2026-12-11
 
-**Riparte: una sessione DB, con il riscontro dell'analisi sulla vendita di oggi** (passo 1). Dal 2026-12-02 questo
+**Riparte: Tid**, con le decisioni Q1 … Q7 del brief delle tabelle, [brief-db-acquisti-allineamento-tabelle](brief-db-acquisti-allineamento-tabelle.md) (§7). Il riscontro
+sulla vendita di oggi è fatto per la struttura (passo 1): dove questa analisi e il §2 del brief non concordano, vale il
+brief. Le funzioni vengono dopo, in un secondo brief. Dal 2026-12-02 questo
 è il documento unico degli acquisti: ha assorbito l'RFQ (§9-ter, da `sviluppo-preventivi-acquisti`, archiviato) e
 ha in testa la mappa di tutti i documenti (§0-bis). Le sezioni restano numerate come prima, perché molti brief le
 citano.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
-| 1 | sessione DB | Il riscontro con la vendita di oggi, capitolo per capitolo, come fu il §4.1-ter: ciò che è cambiato in `vendite` dal 2026-09-14 (provenienza, grammatica unica, stati dal vocabolario, storico, «in uscita») e se le decisioni D-1 … D-18 reggono; guide con esito | §0-bis, §4 … §9-ter | — |
-| 2 | Tid | D-18; le decisioni dell'RFQ (D-RFQ-1 … D-RFQ-3); quelle che il riscontro fa emergere | §5, §9-ter | 1 |
-| 3 | sessione DB | Dall'analisi ai brief, uno per lotto del §10 | §10 | 2 |
+| 1 | ✅ sessione DB | Il riscontro con la vendita di oggi, per le **tabelle** (2026-12-11): che cosa è superato, le differenze una per una, l'esito delle guide | [brief-db-acquisti-allineamento-tabelle](brief-db-acquisti-allineamento-tabelle.md) §2, §3 | — |
+| 2 | Tid | Q1 … Q7 del brief delle tabelle (Q1 è D-18 a); poi D-18 b, c, d e la forma degli stati (D-3) col brief delle funzioni; D-RFQ-1 … D-RFQ-3 con l'RFQ | brief §7, §8; §5, §9-ter | 1 |
+| 3 | sessione DB | Le tabelle (lotto 1a e RLS), poi il brief delle funzioni (lotti 1b e 2), poi la ricezione (lotto 3) | §10 | 2 |
 | 5 | sessione DB | Le righe del documento (posizione, descrizione, note di riga): le regole decise sulle vendite il 2026-12-07 si applicano agli acquisti; entrano nei lotti del §10 | §9-quater | 3 |
 | 4 | sessione DB | Il commento di `db/pgtap/dbops/test-sorgenti-struttura-v1.sql` (righe 17 e 84) cita ancora il nome vecchio di questo file: si allinea al primo changeSet che lo tocca | — | — |
 
-**Decisioni aperte di Tid:** D-18 (§5), D-RFQ-1 … D-RFQ-3 (§9-ter).
-**Da committare:** la fusione del 2026-12-02 (questo file rinominato, l'RFQ archiviato, i rimandi).
+**Decisioni aperte di Tid:** Q1 … Q7 del brief delle tabelle, D-18 (§5), D-3 da riconfermare (§7), D-RFQ-1 … D-RFQ-3 (§9-ter).
+**Da committare:** il brief delle tabelle e gli aggiornamenti del 2026-12-11.
 
 > Stato: **ANALISI**. Nessuna migration, nessun backend, nessun frontend.
 >
@@ -197,6 +199,9 @@ pezzi che devono atterrare **nello stesso changeSet**, o il dominio nasce morto:
 
 #### ⛔ Il difetto che vendite ha già pagato, e che qui si eviterebbe per un soffio
 
+> ⚠️ **2026-12-11** — superato in parte: le policy del fornitore restano `FOR SELECT`. La vendita di oggi usa una `FOR ALL` per
+> l'operatore e una `FOR SELECT` per la controparte (brief delle tabelle, §4.7).
+
 Le due policy di `20260419-65/-66` sono **`FOR SELECT`**. In PostgreSQL una tabella con RLS
 attiva e sole policy `FOR SELECT` è **deny-all in scrittura**: nessuno inserisce e nessuno
 aggiorna più, operatori compresi.
@@ -245,6 +250,9 @@ costruisce già nella forma nuova**.
 `vendite.commesse`, e l'acquisto una commessa non ce l'ha.
 
 ### 4.2 Gli stati
+
+> ⚠️ **2026-12-11** — dal 2026-11-14 (S-8) l'ordine ha solo `DRAFT`, `CONFERMATO`, `PARZIALMENTE_EVASO`, `EVASO`, `ANNULLATO`:
+> per l'ordine il vocabolario non «parla vendite» più. Per il DDT sì. D-3 si ripone a Tid col brief delle funzioni.
 
 **③ `config.stati_doc_ordini` è condivisa e parla vendite.**
 Ci puntano le FK di `vendite.ordini` **e** di `acquisti.ordini`. Ma il vocabolario è del ciclo
@@ -1002,6 +1010,9 @@ insegue altrove.
 
 ### Il seed che serve
 
+> ⚠️ **2026-12-11** — l'ambito è il codice della sorgente, con una FK a `config.sorgenti`: si chiama `ORDINE_ACQUISTO`, e il
+> `CHECK` non c'è più (brief delle tabelle, §4.2).
+
 Sul modello di `ACQUISTI_DDT` (già a catalogo con `CON` + `FORNITURA`), serve l'ambito
 **`ACQUISTI_ORDINI`** in `config.tipi_indirizzi_allowed`, con i tipi da decidere — presumibilmente
 `CON` (consegna, ancora *nostra*) e `SEDELEG`/`SEDEOP` per il fornitore. ⚠️ Il valore va
@@ -1292,7 +1303,7 @@ fornitore come contesto.
 ## 9-quater. Le righe del documento: posizione, descrizione, note di riga
 
 > Aggiunta il 2026-12-07 da
-> [brief-db-righe-documento-posizione-descrizione-note](brief-db-righe-documento-posizione-descrizione-note.md)
+> [brief-db-righe-documento-posizione-descrizione-note](../work-done/2026/brief-db-righe-documento-posizione-descrizione-note.md)
 > (Tid: «per acquisti metti tutto nel documento acquisti, lo faremo dopo»). Il brief costruisce le
 > regole sulle vendite. Qui c'è ciò che ne discende per gli acquisti, che si fa con i lotti del §10.
 
@@ -1375,3 +1386,4 @@ volte.
 | 2026-11-27 | **§4.10 e D-18: il fornitore dell'ordine passa qui** da brief-db-revisione-anagrafiche (T8c, S56c, R-BE3; Tid: «prematuro, non siamo allineati con le tabelle»). Fatti letti sul catalogo: nessun controllo del ruolo né del blocco sull'ordine; le due funzioni del fornitore senza chiamanti, sull'id del fornitore e non sul ruolo |
 | 2026-12-02 | 📦 **Documento unico degli acquisti** (Tid). Rinominato da `analisi-simmetria-ordini-acquisto.md`; nuovo blocco «Chi riparte»; nuovo **§0-bis** (la mappa di tutti i documenti di vendita e dei loro gemelli d'acquisto); nuovo **§9-ter**, l'RFQ assorbito da `sviluppo-preventivi-acquisti` (archiviato in `work-done/2026/`) con le parti del disegno d'aprile che non reggono più e **D-RFQ-1 … D-RFQ-3**. Numerazione delle sezioni invariata. Il riscontro con la vendita di oggi resta il passo 1, non è fatto in questo giro |
 | 2026-12-07 | **§9-quater: le righe del documento passano qui** da brief-db-righe-documento-posizione-descrizione-note (Tid: «per acquisti metti tutto nel documento acquisti, lo faremo dopo»). Posizione, descrizione a 200, note di riga che viaggiano, flag unico di stampa: decise sulle vendite, si applicano col lotto 1a e coi verbi dei lotti 2-3 |
+| 2026-12-11 | **Il riscontro sulla struttura di oggi** (passo 1; Tid: «prima le tabelle, poi le funzioni») è nel [brief-db-acquisti-allineamento-tabelle](brief-db-acquisti-allineamento-tabelle.md), che porta il lotto 1a e la RLS. Note di superamento al §4.1-bis (policy del fornitore), §4.2 (stati dell'ordine), §7-bis (ambito) |

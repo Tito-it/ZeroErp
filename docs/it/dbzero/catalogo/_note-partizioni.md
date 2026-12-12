@@ -1,4 +1,4 @@
-> **Ultimo aggiornamento**: 12 novembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 
 ### 🗒️ Le partizioni di note in `catalogo`
 
@@ -63,7 +63,8 @@ trigger generato dall'automazione `TX_ID`). Come lì, **una nota ha un testo**: 
 **L'àncora è sempre il documento.** Una nota di catalogo annota un'anagrafica, e su
 un'anagrafica non c'è una riga: `anchor_tipo` vale `DOCUMENTO` e `target_riga_id` resta vuota
 (`chk_note_catalogo_ancora_documento`). Le colonne ci sono perché le note di tutti gli schemi
-hanno la stessa forma. La posizione invece è libera: `BEFORE` e `AFTER` dicono dove va la nota
+hanno la stessa forma, con un'eccezione: `target_kit_key`, la chiave del kit in fattura, sta solo
+in `vendite.note`. La posizione invece è libera: `BEFORE` e `AFTER` dicono dove va la nota
 rispetto alla riga del documento in cui l'articolo compare.
 
 ---

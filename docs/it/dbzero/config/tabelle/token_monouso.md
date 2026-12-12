@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Il token monouso, in una sede sola: l'invito di una veste, il reset della password, la conferma di una domanda d'iscrizione. Si conserva solo l'hash (token_hash): il token in chiaro lo genera il backend e non passa per il database. Un token e' di una credenziale (auth_user_id) o di una domanda d'iscrizione (iscrizione_id), mai di tutte e due (chk_token_monouso_di_chi), e cade con chi lo possiede. Si consuma con config.fn_consuma_token (non usato, non scaduto, una volta sola), che chiamano i verbi: anagrafiche.fn_accetta_invito_veste e la conferma della domanda. Scade con cleanup_at, col framework CLEANUP.
+> Il token monouso, in una sede sola: l'invito di una veste, il reset della password, la conferma di una domanda d'iscrizione. Si conserva solo l'hash (token_hash): il token in chiaro lo genera il backend e non passa per il database. Un token e' di una credenziale (auth_user_id) o di una domanda d'iscrizione (iscrizione_id), mai di tutte e due (chk_token_monouso_di_chi), e cade con chi lo possiede. Lo scrivono i verbi: anagrafiche.fn_emetti_invito_veste, anagrafiche.fn_emetti_reset_password, anagrafiche.fn_registra_iscrizione. Si legge senza consumarlo con config.fn_leggi_token e si consuma con config.fn_consuma_token (non usato, non scaduto, una volta sola), che chiamano i verbi del link: anagrafiche.fn_accetta_invito_veste, anagrafiche.fn_conferma_reset_password, anagrafiche.fn_conferma_iscrizione. Scade con cleanup_at, col framework CLEANUP. L'app non ha nessun privilegio sulla tabella, nemmeno la lettura: ci arriva solo dai verbi e da config.fn_invito_pendente_della_veste, SECURITY DEFINER.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |
@@ -27,7 +27,6 @@
 | Tipo | Nome | Colonne |
 |------|------|---------|
 | CHECK | chk_token_monouso_di_chi |  |
-| CHECK | chk_token_monouso_veste_come_meta |  |
 | CHECK | chk_token_monouso_veste_con_credenziale |  |
 | FOREIGN KEY | fk_config_token_monouso_auth_user | auth_user_id |
 | FOREIGN KEY | fk_token_monouso_iscrizione | iscrizione_id |
@@ -48,8 +47,6 @@
 ## 🚨 Trigger
 | Nome | Timing | Evento | Azione |
 |------|--------|--------|--------|
-| trg_token_monouso_a01_veste_dal_meta_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION config.trgfn_token_monouso_veste_dal_meta()` |
-| trg_token_monouso_a01_veste_dal_meta_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION config.trgfn_token_monouso_veste_dal_meta()` |
 | trg_token_monouso_a09_padri_esistenti_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
 | trg_token_monouso_a09_padri_esistenti_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
 | trg_token_monouso_m50_cleanup_at_ins | BEFORE | INSERT | `EXECUTE FUNCTION dbops.trgfn_cleanup_at_alla_nascita()` |

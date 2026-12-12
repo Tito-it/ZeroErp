@@ -213,7 +213,8 @@ def _riga_o_404(
 
 
 # Scopo: Il magazzino scelto in un form, o il 400 col campo: se non esiste,
-#        non e' attivo o non e' nel perimetro, l'operatore ha scelto male.
+#        non e' in uso (spento o ritirato) o non e' nel perimetro,
+#        l'operatore ha scelto male.
 # ⚠️ Non e' una regola del DB riscritta: e' la TRADUZIONE di un dato di form
 #    prima che il DB risponda con la FK (400 senza contesto) o col require
 #    del padre attivo (`E_ATTIVO_PADRE_NON_ATTIVO`, 409, con nella frase i
@@ -223,7 +224,7 @@ def _magazzino_o_400(repository: MagazzinoRepository, magazzino_id: int) -> dict
     ErrorManager.require(
         magazzino is not None,
         code=E_VALIDAZIONE,
-        message="Magazzino inesistente, non attivo o fuori dal tuo perimetro.",
+        message="Magazzino inesistente, non attivo, ritirato o fuori dal tuo perimetro.",
         context={"field": "magazzino_id", "magazzino_id": magazzino_id},
         function_name=_FN,
     )
@@ -415,12 +416,22 @@ def registra_documento(codice_famiglia: str, doc_id: int) -> dict[str, Any]:
     }
 
 
+# Le chiavi del corpo con cui si apre un blocco.
+_CHIAVI_BLOCCO: frozenset[str] = frozenset({
+    "magazzino_id", "articolo_id", "qta", "soggetto_ruolo_id", "nota",
+})
+
+
 # Scopo: Apre un BLOCCO manuale (Lotto 3 D-L3-j, R-5): pezzi di (articolo,
 #        magazzino) riservati a qualcuno — una promessa che ferma gli scarichi
-#        degli altri (M-3). Permesso (`blocca_merce`), perimetro, posizione
-#        coerente con l'articolo e il magazzino: li giudica il verbo DB.
+#        degli altri (M-3). Permesso (`blocca_merce`), perimetro e articolo
+#        gestito: li giudica il verbo DB.
+# ⛔ Niente lotto, seriale o ubicazione (2026-12-10): un blocco riserva una
+#    quantita' dell'articolo nel magazzino. Sono chiavi estranee, 400 che le
+#    nomina.
 def apri_blocco(payload: dict[str, Any]) -> dict[str, Any]:
     fn = f"{_FN}.apri_blocco"
+    _PAYLOAD.validate_allowed_keys(payload, allowed=_CHIAVI_BLOCCO)
     repository = MagazzinoRepository()
     with _db_errors("apri_blocco"):
         blocco_id = repository.apri_blocco(
@@ -429,15 +440,13 @@ def apri_blocco(payload: dict[str, Any]) -> dict[str, Any]:
             qta=_PAYLOAD.require_decimal(payload, "qta", function_name=fn),
             soggetto_ruolo_id=_PAYLOAD.optional_positive_int(payload, "soggetto_ruolo_id", function_name=fn),
             nota=_PAYLOAD.optional_string(payload, "nota", function_name=fn),
-            lotto_id=_PAYLOAD.optional_positive_int(payload, "lotto_id", function_name=fn),
-            asset_id=_PAYLOAD.optional_positive_int(payload, "asset_id", function_name=fn),
-            ubicazione_id=_PAYLOAD.optional_positive_int(payload, "ubicazione_id", function_name=fn),
         )
     return {"blocco_id": blocco_id}
 
 
 # Scopo: Libera un blocco: il verbo scrive chi, quando e perche' (la nota).
-#        Blocco inesistente o gia' liberato: il codice del DB.
+#        Blocco inesistente o gia' chiuso (liberato, o consumato dall'uscita
+#        verso il suo beneficiario): il codice del DB.
 def libera_blocco(blocco_id: int, payload: dict[str, Any]) -> dict[str, Any]:
     nota = _PAYLOAD.optional_string(payload, "nota", function_name=f"{_FN}.libera_blocco")
     with _db_errors("libera_blocco"):

@@ -187,12 +187,12 @@ SELECT is(
   (SELECT string_agg(c.column_name::text, ',' ORDER BY c.ordinal_position)
      FROM information_schema.columns c
     WHERE c.table_schema = 'vendite' AND c.table_name = 'vw_fattura_righe_lista'
-      AND c.ordinal_position > (SELECT max(c2.ordinal_position) - 4
+      AND c.ordinal_position > (SELECT max(c2.ordinal_position) - 5
                                   FROM information_schema.columns c2
                                  WHERE c2.table_schema = 'vendite'
                                    AND c2.table_name = 'vw_fattura_righe_lista')),
-  'tipo_movimento,e_onere,causale_onere_id,sezione_documento',
-  '10) vw_fattura_righe_lista: le quattro colonne nuove in coda');
+  'tipo_movimento,e_onere,causale_onere_id,sezione_documento,kit_key',
+  '10) vw_fattura_righe_lista: le colonne dell''onere, della sezione e del kit in coda');
 
 SELECT * FROM finish();
 ROLLBACK;

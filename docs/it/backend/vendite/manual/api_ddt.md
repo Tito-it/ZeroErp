@@ -96,6 +96,11 @@ scartava in silenzio).
   DRAFT→EMESSO + genera PDF accompagnatorio + allegati, atomico (factory
   documenti). Il trigger assegna `numero` e valida componenti BoM + indirizzi
   obbligatori. È **l'unica strada** verso EMESSO (M-2).
+  Se la bolla muove merce il DB chiede anche i motivi fisici
+  (`script.fn_check_ddt_merce`), gli stessi che spengono il pulsante «Emetti»:
+  magazzino mancante, prelievi incompleti, riga non prelevabile, giorno già contato
+  da un inventario registrato (`E_MAG_REGISTRO_CHIUSO`, dal 2026-12-10), merce non
+  disponibile.
 - Cambia stato `POST /api/v1/vendite/ddt/<id>/cambia-stato/` — body
   `{stato_codice}` (matrice `config.transizioni_stati_ddt`). Risposta
   `{ddt_id, stato_precedente, stato, movimenti_scritti}` (`movimenti_scritti`
@@ -121,7 +126,9 @@ scartava in silenzio).
 - Le righe portano anche `sale_blocco_reason(_key)` e `scende_blocco_reason(_key)`, i motivi delle frecce «sposta su/giù» spente (NULL = ammessa); lo spostamento (`POST …/righe/<riga_id>/posizione/`, corpo `{"direzione": "SU"|"GIU"}`) è in [api_righe_documento.md](api_righe_documento.md) §«Spostare una riga».
 - Righe `GET/POST /<id>/righe/`, `PATCH/DELETE /<id>/righe/<riga_id>/` — solo
   DRAFT; `prezzo_unitario`/`iva_id` nullable (DDT anche solo di trasporto).
-  `riga_nr` lo assegna il DB, in coda alla bolla (dal 2026-12-08).
+  `riga_nr` lo assegna il DB, in coda alla bolla (dal 2026-12-08). La
+  `descrizione` ha le sue regole:
+  [api_righe_documento.md](api_righe_documento.md) §«La descrizione di una riga».
   ⛔ Una chiave fuori whitelist è un `400 E_DDT_VALIDAZIONE` con le chiavi ignote
   (`unknown_keys`), sulla testata come sulle righe (dal 2026-10-19; prima si
   scartava in silenzio). In creazione della riga è ammessa anche
@@ -257,7 +264,10 @@ solleva con la frase a catalogo),
 `E_STATO_DDT_TRANSIZIONE_NON_VALIDA` (matrice), `E_QTA_SUPERA_RESIDUO`
 (evasione), `E_INDIRIZZO_DOC_OBBLIGATORIO` (emissione senza CON),
 `E_TIPO_INDIRIZZO` (whitelist), `E_INDIRIZZO_SNAPSHOT_NOT_FOUND` (404),
-`E_DDT_NESSUNA_RIGA` (409, push senza righe eleggibili), `E_VENDITE_DUPLICATO`
+`E_DDT_NESSUNA_RIGA` (409, push senza righe eleggibili), `E_DDT_MAGAZZINO_OBBLIGATORIO` e
+`E_DDT_PRELIEVI_INCOMPLETI` (emissione di una bolla che muove merce), `E_MAG_REGISTRO_CHIUSO`
+(409, emissione con la data di un giorno già contato da un inventario registrato),
+`E_MAG_GIACENZA_INSUFFICIENTE` e `E_MAG_MERCE_BLOCCATA` (merce non disponibile), `E_VENDITE_DUPLICATO`
 (409, vincolo unico), `E_PADRE_INESISTENTE` (400 col campo, riferimento che
 non esiste: articolo, cliente, destinatario, IVA, emittente; lo dice il DB prima
 della FK dal 2026-12-03, prima `E_VENDITE_FK`), `E_VENDITE_VALIDATION` (400, ripiego

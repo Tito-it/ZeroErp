@@ -310,11 +310,11 @@ class GeoService:
         existing = self._ind.find_duplicato(
             stradario_id=stradario_id,
             civico=_V.optional_int(payload, "civico"),
-            estensione_civico=(payload.get("estensione_civico") or "").strip() or None,
-            palazzina=(payload.get("palazzina") or "").strip() or None,
-            scala=(payload.get("scala") or "").strip() or None,
-            piano=(payload.get("piano") or "").strip() or None,
-            interno=(payload.get("interno") or "").strip() or None,
+            estensione_civico=_V.optional_string(payload, "estensione_civico"),
+            palazzina=_V.optional_string(payload, "palazzina"),
+            scala=_V.optional_string(payload, "scala"),
+            piano=_V.optional_string(payload, "piano"),
+            interno=_V.optional_string(payload, "interno"),
             stradario_generale_id=stradario_generale_id,
             comune_id=comune_id,
             codice_postale_id=_V.optional_int(payload, "codice_postale_id"),
@@ -372,15 +372,15 @@ class GeoService:
         return self._ind.create_indirizzo_atomico(
             stradario_id=_V.optional_int(payload, "stradario_id"),
             toponomastica_id=_V.optional_int(payload, "toponomastica_id"),
-            descrizione_via=(payload.get("descrizione_via") or "").strip() or None,
+            descrizione_via=_V.optional_string(payload, "descrizione_via"),
             comune_id=_V.optional_int(payload, "comune_id"),
             codice_postale_id=_V.optional_int(payload, "codice_postale_id"),
             civico=_V.optional_int(payload, "civico"),
-            estensione_civico=(payload.get("estensione_civico") or "").strip() or None,
-            palazzina=(payload.get("palazzina") or "").strip() or None,
-            scala=(payload.get("scala") or "").strip() or None,
-            piano=(payload.get("piano") or "").strip() or None,
-            interno=(payload.get("interno") or "").strip() or None,
+            estensione_civico=_V.optional_string(payload, "estensione_civico"),
+            palazzina=_V.optional_string(payload, "palazzina"),
+            scala=_V.optional_string(payload, "scala"),
+            piano=_V.optional_string(payload, "piano"),
+            interno=_V.optional_string(payload, "interno"),
         )
 
     # Scopo: Aggiorna dettagli civico indirizzo.

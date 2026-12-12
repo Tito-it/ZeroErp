@@ -30,7 +30,9 @@ BEGIN
     --   backend deve mandare l'invito.
     --
     -- Regole:
-    --   - livello TUTTO sul cliente (E_PERMESSO_NEGATO);
+    --   - livello TUTTO sul cliente, sull'indirizzo e sul
+    --     contatto, che nascono con lui, anche quando il
+    --     soggetto c'e' gia' (E_PERMESSO_NEGATO);
     --   - domanda che non c'e': E_ISCRIZIONE_NON_TROVATA;
     --   - chi puo' decidere la domanda lo dice
     --     anagrafiche.fn_check_decisione_iscrizione (l'azienda,
@@ -44,6 +46,9 @@ BEGIN
     -- =========================================================
     v_utente := script.fn_utente_di_sessione(v_chi);
     PERFORM script.fn_guard_livello(v_utente, 'anagrafiche', 'cliente', 'TUTTO');
+    -- I figli che nascono col cliente: il loro livello, sempre.
+    PERFORM script.fn_guard_livello(v_utente, 'anagrafiche', 'indirizzo', 'TUTTO');
+    PERFORM script.fn_guard_livello(v_utente, 'anagrafiche', 'contatto', 'TUTTO');
 
     PERFORM 1
        FROM anagrafiche.iscrizioni i
@@ -76,7 +81,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_approva_iscrizione(p_iscrizione_id bigint)
-IS 'Verbo dell''operatore: approva una domanda d''iscrizione in RICHIESTA. Vuole il livello TUTTO sul cliente; una domanda che non c''e'' e'' E_ISCRIZIONE_NON_TROVATA. Chi puo'' decidere la domanda lo dice anagrafiche.fn_check_decisione_iscrizione, di cui solleva il primo motivo: la domanda dev''essere dell''azienda di chi agisce (E_ISCRIZIONE_ALTRA_AZIENDA) e in richiesta (E_ISCRIZIONE_NON_IN_RICHIESTA, che la madre giudica di nuovo sotto il lucchetto della riga). Crea o aggancia come la conferma, con la stessa madre (anagrafiche.fn_applica_conferma_iscrizione): il soggetto da verificare se non c''e'', il cliente sotto l''azienda, la credenziale, la veste CLIENTE. Con una credenziale nuova la veste nasce spenta e serve_invito chiede al backend l''invito che esiste. Non verifica il soggetto. Una veste revocata tiene: la domanda chiude RIFIUTATA. SECURITY DEFINER, search_path fissato.';
+IS 'Verbo dell''operatore: approva una domanda d''iscrizione in RICHIESTA. Vuole il livello TUTTO sul cliente e, perche'' nascono con lui, sull''indirizzo e sul contatto, anche quando il soggetto c''e'' gia'' (E_PERMESSO_NEGATO); una domanda che non c''e'' e'' E_ISCRIZIONE_NON_TROVATA. Chi puo'' decidere la domanda lo dice anagrafiche.fn_check_decisione_iscrizione, di cui solleva il primo motivo: la domanda dev''essere dell''azienda di chi agisce (E_ISCRIZIONE_ALTRA_AZIENDA) e in richiesta (E_ISCRIZIONE_NON_IN_RICHIESTA, che la madre giudica di nuovo sotto il lucchetto della riga). Crea o aggancia come la conferma, con la stessa madre (anagrafiche.fn_applica_conferma_iscrizione): il soggetto da verificare se non c''e'', il cliente sotto l''azienda, la credenziale, la veste CLIENTE. Con una credenziale nuova la veste nasce spenta e serve_invito chiede al backend l''invito che esiste. Non verifica il soggetto. Una veste revocata tiene: la domanda chiude RIFIUTATA. SECURITY DEFINER, search_path fissato.';
 ```
 
 </div>

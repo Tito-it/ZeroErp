@@ -42,7 +42,7 @@ Un tipo nuovo di nota è una riga di `tipi_entita.csv` più la sua partizione.
 
 * **Partizionamento**: `PARTITION BY LIST (target_tipo)`.
 * **PK composita**: `(target_tipo, id)` → necessaria per le partizioni (l’`id` non è univoco globalmente).
-* **Ancora**: `anchor_tipo ∈ {DOCUMENTO, RIGA}`.
+* **Ancora** (ultima revisione: 2026-12-10): `anchor_tipo ∈ {DOCUMENTO, RIGA, KIT}`. `KIT` è la testa di un kit in fattura, che non ha una riga sua: la ammettono solo `note_fatture`, con la chiave del kit in `target_kit_key` (la `kit_key` di [vendite.fatture_righe](/dbzero/vendite/tabelle/fatture_righe)), e `note_attivita_fatturabili`, senza chiave. `target_kit_key` è vuota su ogni altra nota (`chk_note_kit_key`).
 * **Posizione**: `posizione ∈ {HEADER, FOOTER, SEZIONE, BEFORE, AFTER}` (le ammissibilità effettive sono raffinate nelle partizioni).
 * **Ordinamento**: `seq ≥ 0` (default 10) per controllare l’ordine di resa all’interno della stessa area di ancoraggio/posizione.
 * **Contenuti**: `testo` (plain) e/o `testo_md` (Markdown); `stile` per resa (es. NORMALE, AVVISO…).
@@ -59,9 +59,9 @@ Indici globali utili:
 
 ### Dove va la nota sulla carta
 
-> Ultima revisione: 2026-12-09
+> Ultima revisione: 2026-12-10
 
-Le note con `in_stampa = true` si stampano tutte, di testata e di riga. Le legge
+Le note con `in_stampa = true` si stampano tutte, di testata, di riga e di kit. Le legge
 [vendite.fn_note_da_stampare](/dbzero/vendite/funzioni/fn_note_da_stampare),
 e per ogni posizione nell'ordine in cui vanno; il builder le passa al modello.
 
@@ -72,6 +72,7 @@ e per ogni posizione nell'ordine in cui vanno; il builder le passa al modello.
 | `DOCUMENTO` | `FOOTER` | in fondo al documento |
 | `RIGA` | `BEFORE` | sopra la riga |
 | `RIGA` | `AFTER` | sotto la riga |
+| `KIT` | `BEFORE`, `AFTER` | sopra e sotto la testa del kit; su ognuna, se la testa si ripete |
 
 Dentro la stessa posizione l'ordine è `seq`. Esce `testo` se c'è, altrimenti
 `testo_md`, trasformato in HTML. Lo stile diventa la classe CSS della nota. La
@@ -98,7 +99,8 @@ Ogni partizione applica **FK** coerenti con il dominio e un **CHECK combinato** 
 3. **`vendite.note_fatture`** – `FOR VALUES IN ('FATTURA')`
 
    * FK: `target_id → vendite.fatture(id)`, `target_riga_id → vendite.fatture_righe(id)`.
-   * CHECK analogo a `CONTRATTO`.
+   * CHECK analogo a `CONTRATTO`, più `anchor_tipo='KIT'` → `target_riga_id IS NULL`, `target_kit_key IS NOT NULL` e `posizione ∈ {BEFORE, AFTER}`.
+   * Le note di riga e di kit le scrive solo la generazione ([vendite.trgfn_note_fatture_guard_riga_dalla_generazione](/dbzero/vendite/funzioni/trgfn_note_fatture_guard_riga_dalla_generazione)): `target_kit_key` non ha una FK, perché `kit_key` non è unica sulle righe, e che sia di quella fattura lo verifica il guard.
    * Indice dedicato `ix_fatture_note_render`.
 
 4. **`vendite.note_ordini`** – `FOR VALUES IN ('ORDINE_VENDITA')`
@@ -119,6 +121,11 @@ Ogni partizione applica **FK** coerenti con il dominio e un **CHECK combinato** 
    * CHECK analogo a `CONTRATTO`.
    * Indice dedicato `ix_resi_note_render`.
    * Le legge e le scrive solo l'operatore, nel perimetro dell'emittente del reso: il cliente non legge le note del reso.
+
+7. **`vendite.note_attivita_fatturabili`** – `FOR VALUES IN ('ATTIVITA')`
+
+   * La tappa fra il documento e la fattura: le scrive l'emissione, la riga di fattura le riceve quando l'attività ci si lega.
+   * CHECK: `anchor_tipo='RIGA'` con `target_riga_id`, oppure `anchor_tipo='KIT'` senza riga e senza chiave: sono le note della riga del kit di cui l'attività è un pezzo.
 
 > **Perché partizionare?**
 >

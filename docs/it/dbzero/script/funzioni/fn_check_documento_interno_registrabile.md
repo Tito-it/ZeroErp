@@ -30,7 +30,10 @@ AS $function$
 --        che la madre rifiutera' (linee-guida-sql §12.1, §12.5.2).
 -- Ritorna: [] se si puo' registrare, altrimenti array ORDINATO di
 --        {codice, reason, reason_key, dettaglio, valori}.
--- Precedenza DICHIARATA (§12.2 punto 3): stato > righe > postabilita'.
+-- Precedenza DICHIARATA (§12.2 punto 3): stato > righe > giorno finito
+--        (solo inventario) > postabilita' > registro chiuso > disponibilita'
+--        (solo inventario). Dalla postabilita' in poi e' l'ordine dei passi
+--        della primitiva.
 --        Si esce al primo motivo: gli altri parlerebbero di un documento
 --        che comunque non si registra, e il lavoro (il piano) non e'
 --        gratis.
@@ -44,6 +47,9 @@ DECLARE
     v_motivi       jsonb := '[]'::jsonb;
     v_magazzino_id magazzino.inventari.magazzino_id%TYPE;
     v_stato        text;
+    v_data         magazzino.inventari.data%TYPE;
+    v_stock_neg    magazzino.causali.consente_stock_negativo%TYPE;
+    v_delta        magazzino.inventari_righe.qta_contata%TYPE;
     v_n_righe      bigint;
     v_riga_id      magazzino.inventari_righe.id%TYPE;
     v_articolo_id  magazzino.inventari_righe.articolo_id%TYPE;
@@ -82,9 +88,10 @@ BEGIN
     -- (convenzione no-leak).
     -- Il magazzino di riferimento e' quello del perimetro (per il
     -- trasferimento la PARTENZA). Nomi dal registro, quotati: mai da un input.
-    EXECUTE format('SELECT t.%I, t.%I FROM magazzino.%I t WHERE t.id = $1',
+    -- La data e' una colonna di tutte e tre le famiglie, con lo stesso nome.
+    EXECUTE format('SELECT t.%I, t.%I, t.data FROM magazzino.%I t WHERE t.id = $1',
                    v_fam.colonna_magazzino, v_fam.colonna_stato, v_fam.tabella)
-       INTO v_magazzino_id, v_stato
+       INTO v_magazzino_id, v_stato, v_data
       USING p_documento_id;
 
     -- ⛔ Non si risponde [] su un documento che non si legge: sarebbe «si
@@ -149,6 +156,24 @@ BEGIN
                                              'documento_id', p_documento_id),
             -- «Il documento %s non ha righe: niente da registrare.»
             'valori',     jsonb_build_array(p_documento_id::text));
+        RETURN v_motivi;
+    END IF;
+
+    -- ============================================================
+    -- MOTIVO 2-bis — un inventario si registra a giorno FINITO: il
+    --   conteggio vale alla chiusura, e un giorno ancora aperto ha altri
+    --   movimenti da ricevere. Copre anche una data futura.
+    -- ============================================================
+    IF p_famiglia = 'INVENTARIO' AND v_data >= script.fn_data_operativa() THEN
+        v_motivi := v_motivi || jsonb_build_object(
+            'codice',     'E_MAG_INVENTARIO_GIORNO_APERTO',
+            'reason',     'GIORNO_NON_FINITO',
+            'reason_key', 'magazzino.documenti_interni.registra_reason.giorno_non_finito',
+            'dettaglio',  jsonb_build_object('famiglia', p_famiglia,
+                                             'documento_id', p_documento_id,
+                                             'data', v_data),
+            -- «L'inventario del %s si registra dal giorno dopo: ...»
+            'valori',     jsonb_build_array(to_char(v_data, 'DD/MM/YYYY')));
         RETURN v_motivi;
     END IF;
 
@@ -261,6 +286,85 @@ BEGIN
                                                     'riga_reason', v_primo ->> 'reason',
                                                     'riga_reason_key', v_primo ->> 'reason_key'),
                 'valori',     COALESCE(v_primo -> 'valori', '[]'::jsonb));
+            RETURN v_motivi;
+        END IF;
+    END IF;
+
+    -- ============================================================
+    -- MOTIVO 4 — il giorno del documento e' gia' chiuso per un articolo:
+    --   un inventario registrato lo ha contato a quella data o dopo. Il
+    --   trasferimento scrive in due magazzini, e si chiede a tutti e due.
+    -- ============================================================
+    v_primo := NULL;
+    EXECUTE format(
+        'SELECT r.id, script.fn_check_registro_chiuso(m.magazzino_id, r.articolo_id, $3) -> 0
+           FROM magazzino.%I r
+          CROSS JOIN unnest($2) WITH ORDINALITY AS m(magazzino_id, ordine)
+          WHERE r.%I = $1
+            AND jsonb_array_length(script.fn_check_registro_chiuso(m.magazzino_id, r.articolo_id, $3)) > 0
+          ORDER BY r.id, m.ordine
+          LIMIT 1',
+        v_fam.tabella_righe, v_fam.colonna_fk)
+       INTO v_riga_id, v_primo
+      USING p_documento_id,
+            CASE WHEN v_magazzino_to IS NULL OR v_magazzino_to = v_magazzino_id
+                 THEN ARRAY[v_magazzino_id]
+                 ELSE ARRAY[v_magazzino_id, v_magazzino_to] END,
+            v_data;
+    IF v_primo IS NOT NULL THEN
+        v_motivi := v_motivi || jsonb_build_object(
+            'codice',     v_primo ->> 'codice',
+            'reason',     'REGISTRO_CHIUSO',
+            'reason_key', 'magazzino.documenti_interni.registra_reason.registro_chiuso',
+            'dettaglio',  COALESCE(v_primo -> 'dettaglio', '{}'::jsonb)
+                          || jsonb_build_object('famiglia', p_famiglia,
+                                                'documento_id', p_documento_id,
+                                                'riga_id', v_riga_id),
+            'valori',     COALESCE(v_primo -> 'valori', '[]'::jsonb));
+        RETURN v_motivi;
+    END IF;
+
+    -- ============================================================
+    -- MOTIVO 5 — la differenza negativa di un inventario toglie merce che
+    --   dopo quel giorno e' gia' uscita. Il contato e' di allora, la
+    --   giacenza che la primitiva controlla e' di adesso: a registro manca
+    --   un'entrata, e finche' non c'e' la correzione non si puo' scrivere.
+    --   La STESSA domanda della primitiva: il fisico, senza i blocchi.
+    -- ============================================================
+    IF p_famiglia = 'INVENTARIO' THEN
+        SELECT c.consente_stock_negativo INTO v_stock_neg
+          FROM magazzino.causali c
+         WHERE c.codice_interno = 'RETT_NEG';
+        IF NOT COALESCE(v_stock_neg, false) THEN
+            FOR v_riga_id, v_articolo_id, v_lotto_id, v_asset_id, v_ubicazione, v_delta IN
+                SELECT pi.riga_id, pi.articolo_id, pi.lotto_id, pi.asset_id, pi.ubicazione_id, pi.delta
+                  FROM magazzino.fn_inventario_piano(p_documento_id) pi
+                 WHERE pi.esito = 'RETT_NEG'
+                 ORDER BY pi.riga_id
+            LOOP
+                v_primo := script.fn_check_disponibilita_uscita(
+                               p_magazzino_id   => v_magazzino_id,
+                               p_articolo_id    => v_articolo_id,
+                               p_qta_uscita     => -v_delta,
+                               p_lotto_id       => v_lotto_id,
+                               p_asset_id       => v_asset_id,
+                               p_ubicazione_id  => v_ubicazione,
+                               p_ignora_blocchi => true) -> 0;
+                IF v_primo IS NOT NULL THEN
+                    v_motivi := v_motivi || jsonb_build_object(
+                        'codice',     v_primo ->> 'codice',
+                        'reason',     'MERCE_GIA_USCITA',
+                        'reason_key', 'magazzino.documenti_interni.registra_reason.merce_gia_uscita',
+                        'dettaglio',  COALESCE(v_primo -> 'dettaglio', '{}'::jsonb)
+                                      || jsonb_build_object('famiglia', p_famiglia,
+                                                            'documento_id', p_documento_id,
+                                                            'riga_id', v_riga_id,
+                                                            'riga_reason', v_primo ->> 'reason',
+                                                            'riga_reason_key', v_primo ->> 'reason_key'),
+                        'valori',     COALESCE(v_primo -> 'valori', '[]'::jsonb));
+                    RETURN v_motivi;
+                END IF;
+            END LOOP;
         END IF;
     END IF;
 
@@ -269,7 +373,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_check_documento_interno_registrabile(p_famiglia text, p_documento_id bigint)
-IS 'I motivi che impediscono di REGISTRARE un documento interno di magazzino (p_famiglia = INVENTARIO | RETTIFICA | TRASFERIMENTO). Funzione PURA: torna [] se si puo'' registrare, altrimenti un array ORDINATO di {codice, reason, reason_key, dettaglio, valori}. I motivi sono i TRE rifiuti delle madri del posting, in quest''ordine (precedenza dichiarata, si esce al primo): stato diverso da CONFIRM (E_MAG_DOCUMENTO_TRANSIZIONE_NON_AMMESSA, con reason DOCUMENTO_NON_CONFERMATO | DOCUMENTO_GIA_REGISTRATO | DOCUMENTO_ANNULLATO secondo lo stato: un codice, tre tooltip), nessuna riga (E_MAG_DOCUMENTO_SENZA_RIGHE), una riga che la primitiva rifiuterebbe — li'' il `codice` e i `valori` sono quelli del PRIMO motivo di script.fn_check_riga_magazzino (la stessa funzione che magazzino.fn_scrivi_movimento chiama), mentre `reason` e `reason_key` sono del documento (RIGHE_NON_POSTABILI). La tabella della testata, quella delle righe, la colonna di stato e il magazzino di riferimento li legge dal registro delle famiglie, magazzino.fn_documento_interno_famiglia (una famiglia che il registro non conosce: E_MAG_CHIAMATA_NON_VALIDA). Per il trasferimento il magazzino di riferimento e'' quello di partenza, e al terzo motivo le domande per riga sono tre: nello stesso magazzino servono due ubicazioni (E_MAG_TRASFERIMENTO_STESSA_POSIZIONE), poi la partenza (magazzino di origine, ubicazione_id_da) e l''arrivo (magazzino di destinazione, ubicazione_id_a) con script.fn_check_riga_magazzino. ⭐ La chiamano le tre madri del posting (magazzino.fn_posta_inventario, fn_posta_rettifica, fn_posta_trasferimento) e la capability script.fn_available_actions_documento_interno: una sede sola, perche'' un pulsante non puo'' promettere cio'' che la madre rifiutera'' (linee-guida-sql §12.1, §12.5.2). INVOKER e STABLE: sotto RLS un documento fuori perimetro NON C''E'' e si solleva E_MAG_DOCUMENTO_NON_TROVATO, mai [] (sarebbe un fail-open).';
+IS 'I motivi che impediscono di REGISTRARE un documento interno di magazzino (p_famiglia = INVENTARIO | RETTIFICA | TRASFERIMENTO). Funzione PURA: torna [] se si può registrare, altrimenti un array con il primo motivo {codice, reason, reason_key, dettaglio, valori}. Nell''ordine: (1) stato diverso da CONFIRM (E_MAG_DOCUMENTO_TRANSIZIONE_NON_AMMESSA, reason DOCUMENTO_NON_CONFERMATO | DOCUMENTO_GIA_REGISTRATO | DOCUMENTO_ANNULLATO); (2) nessuna riga (E_MAG_DOCUMENTO_SENZA_RIGHE); (3) un inventario il cui giorno non è finito, anche futuro (E_MAG_INVENTARIO_GIORNO_APERTO, reason GIORNO_NON_FINITO); (4) una riga che la primitiva rifiuterebbe: codice e valori del primo motivo di script.fn_check_riga_magazzino, reason RIGHE_NON_POSTABILI; per il trasferimento le domande sono tre, le due ubicazioni nello stesso magazzino (E_MAG_TRASFERIMENTO_STESSA_POSIZIONE), la partenza e l''arrivo; (5) il giorno del documento chiuso per un suo articolo da un inventario registrato, in ogni magazzino che il documento tocca (E_MAG_REGISTRO_CHIUSO da script.fn_check_registro_chiuso, reason REGISTRO_CHIUSO); (6) solo per l''inventario, una differenza negativa maggiore della merce che la posizione ha adesso (il codice di script.fn_check_disponibilita_uscita, senza i blocchi, reason MERCE_GIA_USCITA). Chiavi i18n: magazzino.documenti_interni.registra_reason.{non_confermato, gia_registrato, annullato, senza_righe, giorno_non_finito, righe_non_postabili, registro_chiuso, merce_gia_uscita}. Tabelle e colonne le legge dal registro delle famiglie, magazzino.fn_documento_interno_famiglia (famiglia sconosciuta: E_MAG_CHIAMATA_NON_VALIDA). La chiamano i tre verbi di registrazione (magazzino.fn_posta_inventario, fn_posta_rettifica, fn_posta_trasferimento) e la capability script.fn_available_actions_documento_interno: il pulsante non promette ciò che il verbo rifiuta. INVOKER e STABLE: un documento fuori perimetro solleva E_MAG_DOCUMENTO_NON_TROVATO, mai [].';
 ```
 
 </div>

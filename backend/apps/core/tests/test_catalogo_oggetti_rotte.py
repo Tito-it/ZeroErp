@@ -32,10 +32,14 @@
 #       ⏳ `_IN_ATTESA_DI_CATALOGO`: oggetti che BE e FE applicano gia' su tutte
 #       le rotte e la cui riga di catalogo e' chiesta al team DB. Il test 5
 #       pretende che la riga esca dal registro il giorno in cui entra nel CSV.
+#       ⭐ `_NASCITE`: le rotte che col padre scrivono anche i figli
+#       (`<metodo>_figli_scritti`). L'attributo e' facoltativo per la catena,
+#       quindi un nome sbagliato non darebbe errore: il registro lo confronta
+#       con le rotte servite nei due versi.
 # ------------------------------------------------------------
 
 """
-Indice test (0..6):
+Indice test (0..8):
  0. test_ogni_oggetto_ha_rotte_nel_perimetro
  1. test_ogni_rotta_del_perimetro_chiede_il_suo_oggetto
  2. test_il_registro_fuori_perimetro_non_ha_righe_morte
@@ -43,6 +47,8 @@ Indice test (0..6):
  4. test_ogni_oggetto_a_catalogo_ha_un_perimetro
  5. test_il_fe_chiede_gli_stessi_oggetti_del_catalogo
  6. test_il_registro_in_attesa_non_ha_righe_gia_a_catalogo
+ 7. test_le_rotte_di_nascita_dichiarano_i_figli_che_scrivono
+ 8. test_i_figli_scritti_sono_oggetti_noti_su_metodi_serviti
 """
 
 import csv
@@ -86,9 +92,8 @@ def _readonly_models_fe() -> set[str]:
 #    applicano gia', in attesa della riga di catalogo chiesta al team DB. Senza
 #    la riga vale l'area, come prima: il giorno in cui entra, le quattro porte
 #    dicono gia' la stessa cosa.
-# ⭐ VUOTO dal 2026-09-28: `ordine`, `ddt`, `contratto`, `reso` sono entrati
-#    nel CSV (§3.6 del brief). Il registro resta perche' e' la strada del
-#    prossimo oggetto (BE e FE prima, catalogo poi), e il test 6 la sorveglia.
+# ⭐ Il registro e' la strada di ogni oggetto nuovo (BE e FE prima, catalogo
+#    poi), e il test 6 la sorveglia: vuoto vuol dire nessuno in attesa.
 _IN_ATTESA_DI_CATALOGO: dict[tuple[str, str], str] = {}
 
 
@@ -104,9 +109,11 @@ class Perimetro:
 # un pezzo del cliente (D-5): la sua rotta chiede `cliente`.
 _PERIMETRI: tuple[Perimetro, ...] = (
     Perimetro(("anagrafiche", "soggetto"), (
-        # I conti bancari sotto il soggetto sono l'oggetto `conto_bancario`; la
-        # verifica del soggetto e' del `cliente` (sotto).
-        r"^api/v1/anagrafiche/soggetti/(?!<str:soggetto_id>/(conti-bancari|verifica)/)",
+        # Conti bancari, contatti e indirizzi sotto il soggetto sono oggetti
+        # figli, ognuno col suo perimetro; la verifica del soggetto e' del
+        # `cliente` (sotto).
+        r"^api/v1/anagrafiche/soggetti/"
+        r"(?!<str:soggetto_id>/(conti-bancari|contatti|indirizzi|indirizzi-soggetto|verifica)/)",
         r"^api/v1/anagrafiche/titoli-iva/",
     )),
     Perimetro(("anagrafiche", "cliente"), (
@@ -117,7 +124,8 @@ _PERIMETRI: tuple[Perimetro, ...] = (
         # (brief-db-accessi-area-clienti punto 7, 2026-12-08).
         r"^api/v1/anagrafiche/soggetti/<str:soggetto_id>/verifica/",
         # Le domande d'iscrizione: approvarle crea il cliente, i due verbi
-        # chiedono `TUTTO` sul cliente (R-B6-1, 2026-12-08).
+        # chiedono `TUTTO` sul cliente (R-B6-1, 2026-12-08). L'approvazione lo
+        # chiede anche su `indirizzo` e `contatto`, che scrive (`_NASCITE`).
         r"^api/v1/anagrafiche/iscrizioni/",
     )),
     Perimetro(("anagrafiche", "fornitore"), (r"^api/v1/anagrafiche/fornitori/",)),
@@ -127,6 +135,16 @@ _PERIMETRI: tuple[Perimetro, ...] = (
     Perimetro(("anagrafiche", "conto_bancario"), (
         r"^api/v1/anagrafiche/(soggetti/<str:soggetto_id>|ruoli/<int:soggetto_ruolo_id>)/conti-bancari/",
         r"^api/v1/anagrafiche/conti-bancari/",
+    )),
+    # D-SO-5: un oggetto solo sopra i recapiti del soggetto e gli indirizzi dei
+    # ruoli. Lo stradario (`anagrafiche/indirizzi/`: vie e civici) non e'
+    # l'indirizzo di nessuno e resta dell'area.
+    Perimetro(("anagrafiche", "indirizzo"), (
+        r"^api/v1/anagrafiche/(soggetti/<str:soggetto_id>|ruoli/<int:soggetto_ruolo_id>)"
+        r"/(indirizzi|indirizzi-soggetto)/",
+    )),
+    Perimetro(("anagrafiche", "contatto"), (
+        r"^api/v1/anagrafiche/(soggetti/<str:soggetto_id>|ruoli/<int:soggetto_ruolo_id>)/contatti/",
     )),
     Perimetro(("catalogo", "articolo"), (r"^api/v1/catalogo/articoli/",)),
     Perimetro(("catalogo", "unita_misura"), (r"^api/v1/catalogo/(unita-misura|conversioni-uom)/",)),
@@ -161,6 +179,26 @@ _FUORI_PERIMETRO: dict[str, str] = {
     "ValidaCFPIVAView": "calcolo senza dati: controlla un codice fiscale o una partita IVA, non legge ne' scrive un soggetto",
     "GeneraCFView": "calcolo senza dati: compone un codice fiscale dai dati del form, non legge ne' scrive un soggetto",
 }
+
+# ⭐ Le rotte di nascita e i figli che scrivono col padre (D-SO-4): chiedono
+#    `TUTTO` anche su quelli. Una rotta nuova che fa nascere un soggetto o un
+#    ruolo entra qui e dichiara l'attributo sulla view.
+# ⚠️ `PATCH soggetti/<id>/` non c'e': scrive gli indirizzi solo quando il corpo
+#    li porta (cambio di natura), e li' il controllo e' nella view.
+_RECAPITI = frozenset({("anagrafiche", "indirizzo"), ("anagrafiche", "contatto")})
+_NASCITE: dict[tuple[str, str], frozenset[tuple[str, str]]] = {
+    ("api/v1/anagrafiche/soggetti/", "post"): _RECAPITI,
+    ("api/v1/anagrafiche/soggetti/<str:soggetto_id>/ruoli/", "post"):
+        frozenset({("anagrafiche", "indirizzo")}),
+    ("api/v1/anagrafiche/clienti/", "post"): _RECAPITI,
+    ("api/v1/anagrafiche/fornitori/", "post"): _RECAPITI,
+    ("api/v1/anagrafiche/vettori/", "post"): _RECAPITI,
+    ("api/v1/pagamenti/psp/", "post"): _RECAPITI,
+    # Approvare la domanda fa nascere soggetto, contatto e indirizzi.
+    ("api/v1/anagrafiche/iscrizioni/<int:iscrizione_id>/approva/", "post"): _RECAPITI,
+}
+
+_SUFFISSO_FIGLI = "_figli_scritti"
 
 
 # Scopo: la rotta e' in regola rispetto all'oggetto? None se si', altrimenti
@@ -250,3 +288,29 @@ class CatalogoOggettiRotteTests(SimpleTestCase):
     #        quel giorno l'oggetto e' a catalogo, e il registro direbbe il falso.
     def test_il_registro_in_attesa_non_ha_righe_gia_a_catalogo(self):
         self.assertEqual(sorted(set(_IN_ATTESA_DI_CATALOGO) & _catalogo_personalizzabile()), [])
+
+    # Scopo: D-SO-4: le rotte di nascita chiedono `TUTTO` anche sui figli. Nei
+    #        due versi: una nascita senza dichiarazione scriverebbe figli che
+    #        l'operatore non puo' scrivere, una dichiarazione fuori registro e'
+    #        una porta che nessuno ha deciso.
+    def test_le_rotte_di_nascita_dichiarano_i_figli_che_scrivono(self):
+        dichiarate = {
+            (rotta.percorso, nome.removesuffix(_SUFFISSO_FIGLI)): frozenset(getattr(rotta.view, nome))
+            for rotta in _rotte()
+            for nome in dir(rotta.view)
+            if nome.endswith(_SUFFISSO_FIGLI)
+        }
+        self.assertEqual(dichiarate, _NASCITE)
+
+    # Scopo: la catena riconosce la dichiarazione solo se e' una tupla di
+    #        oggetti sul metodo servito: ogni altra forma verrebbe ignorata in
+    #        silenzio.
+    def test_i_figli_scritti_sono_oggetti_noti_su_metodi_serviti(self):
+        noti = _catalogo_personalizzabile() | set(_IN_ATTESA_DI_CATALOGO)
+        for rotta in _rotte():
+            for nome in (n for n in dir(rotta.view) if n.endswith(_SUFFISSO_FIGLI)):
+                with self.subTest(view=rotta.view.__name__, attributo=nome):
+                    figli = getattr(rotta.view, nome)
+                    self.assertIsInstance(figli, tuple)
+                    self.assertEqual(sorted(set(figli) - noti), [])
+                    self.assertTrue(hasattr(rotta.view, nome.removesuffix(_SUFFISSO_FIGLI)))

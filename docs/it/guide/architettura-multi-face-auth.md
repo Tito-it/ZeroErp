@@ -1,6 +1,6 @@
 # Guida — Architettura Multi-Face Auth
 
-> **Ultimo aggiornamento**: 9 dicembre 2026
+> **Ultimo aggiornamento**: 11 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, frontend e analisti funzionali
 >
@@ -18,6 +18,7 @@
 >
 > * [script.fn_veste_utilizzabile](/dbzero/script/funzioni/fn_veste_utilizzabile) — quando una veste conta «oggi»
 > * [script.fn_vesti_della_porta](/dbzero/script/funzioni/fn_vesti_della_porta) — le vesti che una porta apre a una credenziale
+> * [script.fn_get_user_profile](/dbzero/script/funzioni/fn_get_user_profile) — il profilo di chi è entrato, nella veste della sessione
 > * [anagrafiche.fn_invita_veste](/dbzero/anagrafiche/funzioni/fn_invita_veste) · [anagrafiche.fn_crea_veste](/dbzero/anagrafiche/funzioni/fn_crea_veste) — l'invito e la nascita di una veste esterna
 > * [script.fn_get_identita_ba_perimetro](/dbzero/script/funzioni/fn_get_identita_ba_perimetro) · [script.fn_scope_ba_perimetro](/dbzero/script/funzioni/fn_scope_ba_perimetro) — il perimetro del cliente: i suoi conti con l'azienda della veste
 > * [script.fn_get_identita_sr_perimetro](/dbzero/script/funzioni/fn_get_identita_sr_perimetro) · [script.fn_scope_sr_perimetro](/dbzero/script/funzioni/fn_scope_sr_perimetro) — il perimetro del fornitore
@@ -160,7 +161,7 @@ corso. Una veste scaduta non entra e non vede più i suoi dati.
   (`anagrafiche.fn_applica_credenziale_dell_email`), così due nascite insieme sulla stessa email non si urtano.
 * ⭐ **La veste che passa dall'invito nasce spenta** e la accende l'**attivazione**
   (`anagrafiche.fn_accetta_invito_veste`, che consuma il token e accende la veste che il token porta;
-  il backend passa da lì dal 2026-12-07, prima consumava da sé e chiamava `anagrafiche.fn_accendi_veste`):
+  l'accensione da sola, `anagrafiche.fn_accendi_veste`, l'applicazione non la esegue):
   nessuno entra da una porta
   prima di averla accettata. Se la
   credenziale ha già una password, l'attivazione è un clic; altrimenti chiede di sceglierla. Per
@@ -406,7 +407,7 @@ li legge, cosa succede quando mancano) è nel [Contratto GUC `app.*`](/guide/con
 
 Le tre dell'identità (`current_identita_id`, `ruolo_applicativo`, `soggetto_ruolo_id`) vanno **tutte o
 nessuna**: le policy sono fail-closed quando ne manca una. `script.fn_current_identita_context()`
-restituisce la tripla, o una tripla di `NULL` se non è coerente.
+legge la tripla campo per campo: un valore che manca è `NULL`.
 
 ### 6.3 Defense-in-depth, non sostituzione
 
@@ -461,8 +462,17 @@ nato.
 | `/api/v1/shop/` | negozio online | `ShopAPIView` | `ShopBasePermission` |
 
 Il confine sta nel routing e nella base della view, non nel codice di ogni endpoint. Oggi i namespace
-`portale/` e `shop/` ospitano l'attivazione dell'invito e gli stub del §8.2: le API di dominio per portale
-e shop non ci sono ancora (§12).
+`portale/` e `shop/` ospitano l'attivazione dell'invito, che è anonima e non usa queste basi: le API di
+dominio per portale e shop, che le useranno, non ci sono ancora (§12).
+
+⛔ **Il routing non ferma il token.** Un cliente entrato dalla porta ha un Bearer valido anche per
+`/api/v1/<dominio>/`, e sono le permission a chiudergliele. Sulle rotte con un'area lo fa il livello, che per
+una veste non `OPERATORE` è `BLOCCATO` ovunque (§7.3, il profilo). Sulle rotte senza area
+(`skip_area_check`) lo fa la veste: lo skip vale per la sola veste `OPERATORE`, e le rotte su sé stessi
+(profilo, password, sessioni, secondo fattore, uscita, cambio di veste) dichiarano `ogni_veste = True`.
+Decisione di Tid del 2026-12-12 (Q-PROFILO-1): fino a quel giorno un cliente leggeva dai lookup i
+dipendenti, i parametri, il piano dei conti. Il registro delle rotte aperte a ogni veste è
+`test_skip_area_check_registro`, e una rotta nuova nasce chiusa al cliente.
 
 ### 7.2 I service sono condivisi
 
@@ -498,6 +508,13 @@ ripartono da quella base: il cliente resta sulla sua porta. Se la domanda fallis
 sbagliata non apre niente: la porta la ricontrolla il database al login (aggiornato il 2026-12-04,
 P-PERCORSO-2 di brief-db-accessi-area-clienti).
 
+**Il form di login segue la porta.** La stessa risposta dice se la pagina è di una porta (`porta`): la base da
+sola non basta, perché una porta solo host ha la base `/` come la pagina dell'operatore. Dalla porta di
+un'azienda il form chiede l'**email** e chiama `/api/v1/portale/token/`; dalla pagina senza porta chiede il
+**nome utente** e chiama `/api/v1/admin/token/`. Su una porta solo host la stessa pagina serve anche
+l'operatore: parte dall'accesso dei clienti, e il link «Accesso operatori» passa all'altro. Su una porta con un
+percorso il link non c'è: l'operatore entra dalla sua pagina (aggiornato il 2026-12-11).
+
 | Endpoint | Veste cercata | Se manca |
 | --- | --- | --- |
 | `/api/v1/admin/token/` | `OPERATORE` | `403`, `E_VESTE_NON_ATTIVA` |
@@ -515,6 +532,10 @@ il logout è comune (`/api/v1/auth/logout/`).
 * **Una veste per sessione.** La sessione porta la veste scelta, e la visibilità la decide il suo soggetto.
   «Entra per un altro soggetto» (`/api/v1/core/me/veste/`, nella scheda dell'utente) apre una sessione
   **nuova** e chiude quella di prima: un cambio di soggetto non riusa mai la sessione.
+* **Il profilo è della veste della sessione** (`script.fn_get_user_profile`). Chi entra dal portale legge il
+  nome del soggetto per cui è entrato, anche se è pure un operatore dell'azienda; la risorsa umana e
+  l'azienda di lavoro sono dell'operatore, e per le altre vesti mancano. Una veste di operatore spenta non
+  chiude l'ingresso da cliente.
 
 * **Il JWT** porta, oltre ai claim standard, `identita_id`: la riga di `identita_digitali` della sessione.
   È il dato autoritativo: non si ricava a runtime da `(auth_user, ruolo_applicativo)`, si legge dal token.
@@ -578,7 +599,8 @@ già invitato è il suo reinvio. La scheda li mostra in elenco, ciascuno col suo
 oggi (`script.fn_veste_utilizzabile`).
 
 La disattivazione passa da `…/disattiva-portale/` e spegne la veste di **un** referente, indicata da
-`identita_id`; con la veste si invalidano gli inviti ancora in giro, anche quelli dello shop. Il cambio password obbligato lo
+`identita_id`; con la veste si invalidano gli inviti ancora in giro, anche quelli dello shop: lo fa il verbo
+della revoca, `anagrafiche.fn_revoca_veste`. Il cambio password obbligato lo
 gestisce il cancello degli obblighi (`apps/core/api/cancello_obblighi.py`).
 
 ### 8.2 L'iscrizione da sé del cliente
@@ -598,8 +620,7 @@ valida il codice fiscale al volo e non cerca l'indirizzo duplicato: direbbe a un
 Gli errori dei dati arrivano dal DB all'invio della domanda, sul loro campo. Il modulo propone le sole
 nature che il ruolo cliente ammette oggi; se non ne ammette nessuna, o se l'azienda non tiene aperta nessuna
 utility, la pagina dice che l'azienda non accetta iscrizioni, invece di far scrivere una domanda che il
-database rifiuterebbe. I due stub del negozio (`POST /api/v1/shop/register/check-email/`,
-`POST /api/v1/portale/profile/activate-shop/`) rispondono ancora `501`.
+database rifiuterebbe.
 
 1. **La domanda** (`anagrafiche.fn_registra_iscrizione`, anonima). Chi la compila dà email, natura, dati
    fiscali, indirizzi e, per una società, il referente. L'azienda la dice la porta accesa da cui arriva la
@@ -631,7 +652,8 @@ database rifiuterebbe. I due stub del negozio (`POST /api/v1/shop/register/check
      contatto non prova il potere di rappresentarla). Non nasce niente, e la password non si usa;
    * **la veste su quel soggetto e quell'azienda è revocata**: la domanda si chiude (`RIFIUTATA`,
      `VESTE_REVOCATA`). La revoca tiene, come per l'invito.
-4. **L'operatore** dell'azienda, col livello `TUTTO` sul cliente, approva
+4. **L'operatore** dell'azienda, col livello `TUTTO` sul cliente (e, per approvare, anche sul contatto e
+   sull'indirizzo, che nascono col cliente: lo chiede il verbo stesso), approva
    (`anagrafiche.fn_approva_iscrizione`) o rifiuta col motivo (`anagrafiche.fn_rifiuta_iscrizione`) solo
    una domanda in `RICHIESTA` della sua azienda (`E_ISCRIZIONE_ALTRA_AZIENDA`, `E_ISCRIZIONE_NON_IN_RICHIESTA`).
    Il motivo che scrive resta
@@ -660,7 +682,10 @@ stessa porta e dalla stessa veste `CLIENTE`.
 
 Il flusso di reset ([Risorse umane §Reset password dimenticata](/guide/risorse-umane-e-accessi#reset-password-dimenticata))
 è uno per tutte le vesti, perché la credenziale è una sola
-(`/api/v1/auth/password-reset-request/`, `…-validate/<token>/`, `…-confirm/`).
+(`/api/v1/auth/password-reset-request/`, `…-validate/<token>/`, `…-confirm/`). Nel database sono tre verbi:
+`anagrafiche.fn_emetti_reset_password`, `anagrafiche.fn_reset_del_token` e
+`anagrafiche.fn_conferma_reset_password`. Una credenziale spenta non riceve il link, e un link spedito prima
+dello spegnimento risponde `E_TOKEN`.
 
 Il link dell'email riporta dove la persona l'ha chiesto: se la richiesta arriva da una porta accesa
 (host della richiesta più percorso della pagina, `script.fn_porta_dell_indirizzo`), il link parte dall'`url`

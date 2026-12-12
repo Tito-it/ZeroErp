@@ -6,7 +6,7 @@
 #        (brief-db-attivo-fk-senza-suffisso-id §6, giro DB del 2026-11-22),
 #        dal service vero al DB vero: i due codici arrivano al chiamante col
 #        loro nome, e il require col CAMPO, che qui e' una colonna senza `_id`
-#        (`causale_magazzino`). E' cio' che il FE lega all'input
+#        (`id_iva_split`). E' cio' che il FE lega all'input
 #        (`campiErrati.includes(col.name)` nel drawer del pannello).
 #
 # ⭐ PERCHE' SUL DB VERO. Il `campo` viaggia nel canale `COLUMN`
@@ -21,19 +21,22 @@
 #    commit e' quello dell'istruzione, dentro il `try` del service: IMMEDIATE
 #    riproduce quel punto.
 #
-# ⚠️ CASI COSTRUITI in una transazione SEMPRE annullata: le causali il test se
-#    le fabbrica, col verbo del pannello (l'app da sola non scrive
-#    `magazzino.causali`).
+# ⚠️ CASI COSTRUITI in una transazione SEMPRE annullata: le voci IVA il test se
+#    le fabbrica, col verbo del pannello. ⭐ Fino al 2026-12-10 la coppia era
+#    causale di trasporto → causale di magazzino: le causali di magazzino non si
+#    aggiungono e non si spengono piu' dal pannello (brief-db-revisione-
+#    magazzino, giro 4), e la voce IVA split verso la sua ordinaria e' una FK
+#    senza `_id` con la stessa regola.
 # ------------------------------------------------------------
 
 """Indice test (opt-in `ZEROERP_TEST_DB_E2E=1`).
 
 1. test_la_figlia_su_un_padre_spento_e_rifiutata_col_campo
-     pannello: una causale di trasporto su una causale di magazzino spenta e'
-     `E_ATTIVO_PADRE_NON_ATTIVO`, col campo `causale_magazzino`.
+     pannello: una voce IVA con la contropartita split spenta e'
+     `E_ATTIVO_PADRE_NON_ATTIVO`, col campo `id_iva_split`.
 2. test_il_padre_in_uso_non_si_spegne
-     pannello: la causale di magazzino usata da una causale di trasporto accesa
-     e' `E_ATTIVO_BLOCK_CHILDREN_ACTIVE`; spenta la figlia, il padre si spegne.
+     pannello: la voce IVA nominata da un'altra accesa e'
+     `E_ATTIVO_BLOCK_CHILDREN_ACTIVE`; spenta la figlia, il padre si spegne.
 3. test_il_rifiuto_attraversa_il_traduttore_di_pratiche
      l'editor dei workflow traduce con `_mapped_db_errors`, che riconosce solo
      i codici del suo dominio e rilancia gli altri: il rifiuto vero arriva
@@ -51,8 +54,7 @@ from apps.core.services.error_translator import ErrorTranslator
 from apps.core.services.service_errors import ServiceError
 from apps.core.tests.db_e2e import apri_operatore_con_aree, apri_transazione_annullata, richiedi_db_provvisto
 
-_PADRE = "magazzino.causali"
-_FIGLIA = "config.causali_trasporto"
+_REL = "config.iva"
 
 
 class AttivoFkSenzaSuffissoDbTests(TestCase):
@@ -67,10 +69,10 @@ class AttivoFkSenzaSuffissoDbTests(TestCase):
 
         apri_transazione_annullata(self)
         with connection.cursor() as cur:
-            # ⭐ Un operatore COSTRUITO col livello sulle due aree delle tabelle
+            # ⭐ Un operatore COSTRUITO col livello sull'area della tabella
             #    (D-AH, 2026-11-27): fino ad allora il primo operatore del DB, che
             #    su dbdev e' SUPER_ADMIN, e il verde dipendeva da lui.
-            apri_operatore_con_aree(cur, aree=("config", "magazzino"))
+            apri_operatore_con_aree(cur, aree=("config",))
             cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
         self.svc = ConfigCrudService()
 
@@ -83,16 +85,13 @@ class AttivoFkSenzaSuffissoDbTests(TestCase):
             return exc
         self.fail("l'operazione doveva essere rifiutata")
 
-    # Scopo: Una causale di magazzino nuova, col suo `codice_interno` (la
-    #        colonna che la FK della causale di trasporto referenzia).
-    def _causale_magazzino(self) -> dict:
-        # ⚠️ `codice_interno` e' facoltativo e non ha default: senza, la
-        #    causale non e' referenziabile, e il pannello lo lascia scrivere.
-        codice = f"T{uuid.uuid4().hex[:8].upper()}"
-        return self.svc.create_record(
-            _PADRE,
-            {"codice": codice, "codice_interno": codice, "descrizione": "Causale del test", "segno": 1},
-        )
+    # Scopo: Una voce IVA nuova, col riferimento alla sua split se dato.
+    def _voce_iva(self, split_id: int | None = None) -> dict:
+        codice = f"T{uuid.uuid4().hex[:6].upper()}"
+        return self.svc.create_record(_REL, {
+            "codice": codice, "codice_interno": codice, "descrizione": "Voce IVA del test",
+            "descrizione_breve": "Test", "aliquota_iva": "10", "id_iva_split": split_id,
+        })
 
     # Scopo: Il messaggio italiano del codice in `config.messaggi_errore`.
     #        ⚠️ Frase chiusa: dei tre codici ATTIVO nessuno ha segnaposti, il
@@ -108,41 +107,34 @@ class AttivoFkSenzaSuffissoDbTests(TestCase):
         assert riga is not None, codice
         return str(riga[0])
 
-    def _causale_trasporto(self, causale_magazzino: str) -> dict:
-        codice = f"T{uuid.uuid4().hex[:6].upper()}"
-        return self.svc.create_record(
-            _FIGLIA,
-            {"codice": codice, "descrizione": "Trasporto del test", "causale_magazzino": causale_magazzino},
-        )
-
     # 1.
     def test_la_figlia_su_un_padre_spento_e_rifiutata_col_campo(self) -> None:
-        padre = self._causale_magazzino()
-        self.svc.update_record(_PADRE, padre["id"], {"attivo": False})
+        padre = self._voce_iva()
+        self.svc.update_record(_REL, padre["id"], {"attivo": False})
 
-        exc = self._rifiuto(lambda: self._causale_trasporto(padre["codice_interno"]))
+        exc = self._rifiuto(lambda: self._voce_iva(padre["id"]))
 
         self.assertEqual(exc.code, "E_ATTIVO_PADRE_NON_ATTIVO")
         self.assertEqual(exc.message, self._messaggio_a_catalogo("E_ATTIVO_PADRE_NON_ATTIVO"))
         api = ErrorTranslator.to_api_error(exc)
-        self.assertEqual(api.fields, ("causale_magazzino",))
+        self.assertEqual(api.fields, ("id_iva_split",))
         self.assertEqual(ErrorTranslator.get_http_status(api), 409)
 
     # 2.
     def test_il_padre_in_uso_non_si_spegne(self) -> None:
-        padre = self._causale_magazzino()
-        figlia = self._causale_trasporto(padre["codice_interno"])
+        padre = self._voce_iva()
+        figlia = self._voce_iva(padre["id"])
 
-        exc = self._rifiuto(lambda: self.svc.update_record(_PADRE, padre["id"], {"attivo": False}))
+        exc = self._rifiuto(lambda: self.svc.update_record(_REL, padre["id"], {"attivo": False}))
         self.assertEqual(exc.code, "E_ATTIVO_BLOCK_CHILDREN_ACTIVE")
         # Il testo e' quello del CATALOGO (letto dal DB, non ricopiato qui),
         # non il ripiego del service («Il record viola un vincolo…»).
         self.assertEqual(exc.message, self._messaggio_a_catalogo("E_ATTIVO_BLOCK_CHILDREN_ACTIVE"))
 
         # Figli prima, padre poi (api.md §Disattivazione record).
-        self.svc.update_record(_FIGLIA, figlia["id"], {"attivo": False})
+        self.svc.update_record(_REL, figlia["id"], {"attivo": False})
         self.assertEqual(
-            self.svc.update_record(_PADRE, padre["id"], {"attivo": False}),
+            self.svc.update_record(_REL, padre["id"], {"attivo": False}),
             {"updated": True},
         )
 
@@ -150,9 +142,10 @@ class AttivoFkSenzaSuffissoDbTests(TestCase):
     def test_il_rifiuto_attraversa_il_traduttore_di_pratiche(self) -> None:
         from apps.pratiche.services.definizioni_service import _mapped_db_errors
 
-        padre = self._causale_magazzino()
-        self.svc.update_record(_PADRE, padre["id"], {"attivo": False})
+        padre = self._voce_iva()
+        self.svc.update_record(_REL, padre["id"], {"attivo": False})
 
+        codice = f"T{uuid.uuid4().hex[:6].upper()}"
         catturata: Exception | None = None
         try:
             with transaction.atomic(), _mapped_db_errors("test.attivo_fk_senza_suffisso"):
@@ -160,8 +153,9 @@ class AttivoFkSenzaSuffissoDbTests(TestCase):
                     # La scrittura nuda, come quella di `execute_dynamic_insert`
                     # nel repository delle definizioni: l'errore e' del DB.
                     cur.execute(
-                        f"INSERT INTO {_FIGLIA} (codice, descrizione, causale_magazzino) VALUES (%s, %s, %s)",  # tabella costante, valori come parametri
-                        [f"T{uuid.uuid4().hex[:6].upper()}", "Trasporto del test", padre["codice_interno"]],
+                        f"INSERT INTO {_REL} (codice, codice_interno, descrizione, descrizione_breve, aliquota_iva, id_iva_split)"  # tabella costante, valori come parametri
+                        " VALUES (%s, %s, %s, %s, 10, %s)",
+                        [codice, codice, "Voce IVA del test", "Test", padre["id"]],
                     )
         except (ServiceError, DatabaseError) as exc:
             catturata = exc
@@ -170,5 +164,5 @@ class AttivoFkSenzaSuffissoDbTests(TestCase):
 
         api = ErrorTranslator.to_api_error(catturata)
         self.assertEqual(api.code, "E_ATTIVO_PADRE_NON_ATTIVO")
-        self.assertEqual(api.fields, ("causale_magazzino",))
+        self.assertEqual(api.fields, ("id_iva_split",))
         self.assertEqual(ErrorTranslator.get_http_status(api), 409)

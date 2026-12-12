@@ -108,7 +108,10 @@ BEGIN
             ELSIF v_da = 'CANCEL' THEN
                 PERFORM dbops.fn_pgtap_cambia_stato_documento_interno('INVENTARIO', v_id, 'CANCEL');
             ELSIF v_da = 'POSTED' THEN
-                PERFORM dbops.fn_pgtap_crea_riga_inventario(v_id, art, 1, jsonb_build_object('ubicazione_id', ubi, 'costo_unitario', 1)) FROM _fix;
+                -- Un articolo per giro: registrato, l'inventario chiude a quella data
+                -- gli articoli contati, e il giro dopo non potrebbe ricontarlo.
+                PERFORM dbops.fn_pgtap_crea_riga_inventario(v_id, dbops.fn_pgtap_crea_articolo('PGT-CDI-' || v_a, true, false, false),
+                                                            1, jsonb_build_object('ubicazione_id', ubi, 'costo_unitario', 1)) FROM _fix;
                 PERFORM dbops.fn_pgtap_cambia_stato_documento_interno('INVENTARIO', v_id, 'CONFIRM');
                 PERFORM * FROM magazzino.fn_posta_inventario(v_id);
             END IF;
@@ -185,7 +188,9 @@ BEGIN
 
     -- POSTED: si arriva registrando
     SELECT dbops.fn_pgtap_crea_inventario(mag) INTO v_id FROM _fix;
-    PERFORM dbops.fn_pgtap_crea_riga_inventario(v_id, art, 3, jsonb_build_object('ubicazione_id', ubi, 'costo_unitario', 2)) FROM _fix;
+    -- (un articolo suo: quello di 'confirm_buono' deve restare registrabile)
+    PERFORM dbops.fn_pgtap_crea_riga_inventario(v_id, dbops.fn_pgtap_crea_articolo('PGT-CDI-REG', true, false, false),
+                                                3, jsonb_build_object('ubicazione_id', ubi, 'costo_unitario', 2)) FROM _fix;
     PERFORM dbops.fn_pgtap_cambia_stato_documento_interno('INVENTARIO', v_id, 'CONFIRM');
     PERFORM * FROM magazzino.fn_posta_inventario(v_id);
     INSERT INTO _doc VALUES ('posted', v_id);

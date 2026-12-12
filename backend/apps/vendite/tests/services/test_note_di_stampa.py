@@ -21,14 +21,17 @@ Indice test eseguiti:
  4) test_testo_semplice_senza_html — `html` None, il testo resta com'e'
     (l'escape lo fa il render)
  5) test_posizione_sconosciuta_ferma_la_stampa — E_DOCUMENTI_RENDER_FAILED
- 6) test_riga_senza_id_ha_elenchi_vuoti — la testa di un kit
+ 6) test_riga_senza_id_ha_elenchi_vuoti — una testa di kit senza note
+ 6b) test_note_del_kit_su_ogni_testa — ancora KIT, per `kit_key`; e nel log se
+    la testa non c'e'
+ 6c) test_chiave_kit_si_legge_stretta
  7) test_elenchi_nuovi_per_ogni_riga — due righe non condividono un elenco
  8) test_nota_su_riga_fuori_contesto_nel_log — avviso, e niente avviso con
     `avvisa_orfane=False`
  9) test_sulle_righe_non_tocca_le_righe_in_ingresso
 10) test_preventivo_aggancia_per_id — builder: chiamata col tipo PREVENTIVO,
     `note_documento` nel contesto, note sulla riga giusta
-11) test_fattura_aggancia_per_fatture_righe_id — e la testa del kit senza note
+11) test_fattura_aggancia_per_fatture_righe_id — e la testa del kit per `kit_key`
 12) test_contratto_anteprima_aggancia_per_override_riga_id
 """
 
@@ -49,12 +52,14 @@ def _nota(
     anchor: str = "RIGA",
     posizione: str = "AFTER",
     riga: int | None = 10,
+    kit: str | None = None,
     testo: str = "t",
     md: bool = False,
     stile: str = "NORMALE",
 ) -> dict[str, Any]:
     return {
         "target_riga_id": riga if anchor == "RIGA" else None,
+        "target_kit_key": kit,
         "anchor_tipo": anchor,
         "posizione": posizione,
         "testo": testo,
@@ -121,6 +126,8 @@ class NoteDiStampaFormaTests(SimpleTestCase):
             _nota(anchor="DOCUMENTO", posizione="MARGINE"),
             _nota(anchor="RIGA", posizione="HEADER"),
             _nota(anchor="ALTRO", posizione="AFTER"),
+            _nota(anchor="KIT", posizione="HEADER", kit="K"),
+            _nota(anchor="KIT", posizione="AFTER", kit=None),
         ):
             with self.subTest(nota=nota), self.assertRaises(ServiceError) as cm:
                 leggi_note_di_stampa("FATTURA", 3, repo=_repo([nota]))
@@ -130,6 +137,30 @@ class NoteDiStampaFormaTests(SimpleTestCase):
         note = leggi_note_di_stampa("FATTURA", 3, repo=_repo([_nota()]))
         self.assertEqual(note.della_riga(None), {"note_prima": [], "note_dopo": []})
         self.assertEqual(note.della_riga(99), {"note_prima": [], "note_dopo": []})
+
+    def test_note_del_kit_su_ogni_testa(self) -> None:
+        note = leggi_note_di_stampa("FATTURA", 3, repo=_repo([
+            _nota(anchor="KIT", posizione="BEFORE", kit="K1", testo="del kit"),
+        ]))
+        righe = [
+            {"id": 10, "kit_key": None},
+            {"id": None, "kit_key": "K1"},
+            {"id": None, "kit_key": "K1"},
+            {"id": None, "kit_key": "K2"},
+        ]
+        with self.assertNoLogs("apps.vendite.services._note_di_stampa", level="WARNING"):
+            nuove = note.sulle_righe(righe, chiave_kit="kit_key")
+        self.assertEqual([[n["testo"] for n in r["note_prima"]] for r in nuove],
+                         [[], ["del kit"], ["del kit"], []])
+        self.assertIsNot(nuove[1]["note_prima"], nuove[2]["note_prima"])
+        with self.assertLogs("apps.vendite.services._note_di_stampa", level="WARNING") as log:
+            note.sulle_righe(righe[:1], chiave_kit="kit_key")
+        self.assertIn("K1", log.output[0])
+
+    def test_chiave_kit_si_legge_stretta(self) -> None:
+        note = leggi_note_di_stampa("FATTURA", 3, repo=_repo([]))
+        with self.assertRaises(KeyError):
+            note.sulle_righe([{"id": None}], chiave_kit="kit_key")
 
     def test_elenchi_nuovi_per_ogni_riga(self) -> None:
         note = leggi_note_di_stampa("FATTURA", 3, repo=_repo([_nota()]))
@@ -191,7 +222,10 @@ class NoteDiStampaNeiBuilderTests(SimpleTestCase):
         )
 
         repo = MagicMock()
-        repo.list_note_da_stampare.return_value = [_nota(riga=500, testo="nota della riga")]
+        repo.list_note_da_stampare.return_value = [
+            _nota(riga=500, testo="nota della riga"),
+            _nota(anchor="KIT", kit="ORD:1:R:2", testo="nota del kit"),
+        ]
         repo.list_fattura_riepilogo_iva.return_value = []
         repo.list_fattura_scadenze.return_value = []
         repo.list_fattura_annotazioni.return_value = []
@@ -200,9 +234,10 @@ class NoteDiStampaNeiBuilderTests(SimpleTestCase):
         periodo = {"competenza_dal": None, "competenza_al": None, "ha_periodo": False}
         righe_repo.list_righe.return_value = [
             # La riga NORMALE: `id` della vista non e' la riga di fattura.
-            {"riga_key": "R-1", "id": 1, "fatture_righe_id": 500, **periodo},
+            {"riga_key": "R-1", "id": 1, "fatture_righe_id": 500, "kit_key": None, **periodo},
             # La testa di un kit: nessuna riga di `fatture_righe`.
-            {"riga_key": "K-1", "id": 500, "fatture_righe_id": None, "componenti": [], **periodo},
+            {"riga_key": "K-1", "id": 500, "fatture_righe_id": None, "kit_key": "ORD:1:R:2",
+             "componenti": [], **periodo},
         ]
         builder = FatturaDocumentContextBuilder(repo=repo, righe_repo=righe_repo)
         builder._shape_fattura = MagicMock(return_value={})  # type: ignore[method-assign]
@@ -211,7 +246,7 @@ class NoteDiStampaNeiBuilderTests(SimpleTestCase):
         ctx = builder.build_context(3, auth_user_id=1)
         repo.list_note_da_stampare.assert_called_once_with("FATTURA", 3)
         self.assertEqual([n["testo"] for n in ctx["righe"][0]["note_dopo"]], ["nota della riga"])
-        self.assertEqual(ctx["righe"][1]["note_dopo"], [])
+        self.assertEqual([n["testo"] for n in ctx["righe"][1]["note_dopo"]], ["nota del kit"])
         self.assertEqual(ctx["_meta"]["context_version"], 7)
 
     def test_contratto_anteprima_aggancia_per_override_riga_id(self) -> None:

@@ -11,9 +11,9 @@
 #            credenziale («ha una password vera?»): senza → la persona la
 #            sceglie all'attivazione (token INVITO); con → attiva con un clic
 #            (token CROSS). ⛔ Nessuna password esistente viene mai toccata;
-#          - EMISSIONE (primo invito o reinvio, e' la stessa cosa): invalida
-#            i token pendenti della veste NELLA STESSA transazione del token
-#            nuovo — un link vivo per veste;
+#          - EMISSIONE (primo invito o reinvio, e' la stessa cosa): il verbo
+#            del DB spegne i token pendenti della veste e scrive il nuovo —
+#            un link vivo per veste;
 #          - ATTIVAZIONE: consuma il token e ACCENDE la veste nella stessa
 #            transazione; la password si sceglie solo nel flusso INVITO.
 #        ⭐ Quello che cambia fra le vesti e' solo la PORTA (`PortaInvito`):
@@ -24,6 +24,8 @@
 #        ⭐ Anche lo SPEGNIMENTO ha la sua strada qui (`chiudi_veste_spenta`,
 #        2026-10-03): cio' che resta aperto di una veste spenta si chiude
 #        allo stesso modo per ogni porta.
+#        ⭐ Dal 2026-12-10 il token lo scrive e lo spegne solo il DB
+#        (Q-P26-1, brief-db-accessi-area-clienti §5.15.16 F).
 # ------------------------------------------------------------
 
 from __future__ import annotations
@@ -163,15 +165,6 @@ def porta_della_veste(ruolo_applicativo: str) -> PortaInvito:
     raise ValueError(f"Veste {ruolo_applicativo!r} senza porta d'invito")
 
 
-# Scopo: I tipi di token di ogni porta che condivide una veste con `porta`.
-def _token_tipi_delle_vesti(porta: PortaInvito) -> tuple[str, ...]:
-    tipi: list[str] = []
-    for altra in _PORTE:
-        if set(altra.ruoli) & set(porta.ruoli):
-            tipi.extend(t for t in altra.token_tipi if t not in tipi)
-    return tuple(tipi)
-
-
 # Scopo: L'esito dell'emissione: il token in chiaro (unica volta in cui
 # esiste) e il flusso scelto sulla credenziale.
 @dataclass(frozen=True)
@@ -222,6 +215,20 @@ def nome_visualizzato(auth_user_id: int, auth_repo: AuthRepository | None = None
     return nome or nomi["username"] or "Amministratore"
 
 
+# Scopo: La variabile `azienda` delle email di accesso: il nome dell'azienda
+# della porta da cui l'email nasce (l'iscrizione, l'invito del cliente, il reset
+# chiesto da una porta), o quello del prodotto quando un'azienda non c'e'
+# (l'operatore e il fornitore, che non ne hanno una sulla veste).
+# ⚠️ Fino al 2026-12-11 era sempre il prodotto: chi si iscriveva dalla porta di
+#    un'azienda leggeva «area clienti di ZeroErp» (Q-A-EMAIL-1, Tid).
+def nome_azienda_nelle_email(
+    emittente_soggetto_ruolo_id: int | None, porte_repo: PorteRepository | None = None,
+) -> str:
+    if emittente_soggetto_ruolo_id is None:
+        return NOME_SISTEMA_EMAIL
+    return (porte_repo or PorteRepository()).nome_azienda(emittente_soggetto_ruolo_id) or NOME_SISTEMA_EMAIL
+
+
 class InvitoVeste:
     """Emissione, reinvio e spedizione dell'invito di una veste (una porta)."""
 
@@ -238,21 +245,13 @@ class InvitoVeste:
         self._email_service = email_service or EmailDispatchService()
         self._porte_repo = porte_repo or PorteRepository()
 
-    # Scopo: Invalida i token pendenti di UNA veste (reinvio, disattivazione):
-    # quelli di ogni porta che apre la veste, non solo della porta che invita.
-    # Una veste CLIENTE puo' avere un link shop emesso prima del 2026-12-04:
-    # restando vivo, la riaccenderebbe. Il filtro per `identita_id` tiene fuori
-    # le altre vesti della credenziale.
-    def invalida(self, porta: PortaInvito, *, auth_user_id: int, identita_id: int) -> int:
-        return self._token_service.invalidate_for_identita(
-            _token_tipi_delle_vesti(porta), auth_user_id, identita_id
-        )
-
-    # Scopo: Chiude cio' che resta aperto di una veste SPENTA: gli inviti
-    #        pendenti (un link in volo la riaccenderebbe), le sue sessioni
+    # Scopo: Chiude cio' che resta aperto di una veste SPENTA: le sue sessioni
     #        (`blocca_token_sessioni` per `identita_id`: quelle delle altre
     #        vesti della credenziale restano) e, a commit avvenuto, la cache
     #        dei permessi della credenziale.
+    # ⭐ Gli inviti pendenti NON sono piu' qui (2026-12-10): li spegne il verbo
+    #    che revoca la veste (`anagrafiche.fn_revoca_veste`), da ogni porta, e
+    #    un link in volo risponde `E_TOKEN`.
     # ⭐ Regola del 2 (ok Tid, 2026-10-03): la scrivevano due servizi,
     #    `AmmSoftwareService._spegni_veste_operatore` e
     #    `InvitoPortaleService._disattiva_veste_common` (A-5, D-5). Una
@@ -260,26 +259,26 @@ class InvitoVeste:
     # ⛔ Va chiamata DENTRO la transazione che spegne la veste: una chiusura
     #    fallita deve annullare anche lo spegnimento, e `on_commit` senza
     #    transazione aperta scatterebbe subito, prima che la veste sia spenta
-    #    per gli altri. Non spegne la veste: lo fa il chiamante.
-    def chiudi_veste_spenta(
-        self, porta: PortaInvito, *, auth_user_id: int, identita_id: int,
-    ) -> None:
-        self.invalida(porta, auth_user_id=auth_user_id, identita_id=identita_id)
+    #    per gli altri. Non spegne la veste: lo fa il chiamante, con
+    #    `AuthRepository.revoca_veste`.
+    def chiudi_veste_spenta(self, *, auth_user_id: int, identita_id: int) -> None:
         blocca_token_sessioni(auth_user_id, identita_id=identita_id)
         transaction.on_commit(lambda: invalidate_user(auth_user_id))
 
     # Scopo: Emette il token d'invito di una veste SPENTA. Il flusso si decide
-    # sulla credenziale; i token pendenti della veste si invalidano SEMPRE,
-    # nella STESSA transazione del token nuovo (o tutti e due, o nessuno: la
-    # persona non resta mai senza un link valido, e non ne ha mai due). ⭐ Non
-    # c'e' un «primo invito» da distinguere dal reinvio: una veste spenta con
-    # un token pendente E' un reinvio, comunque lo si chiami. Si spengono solo
-    # i token di QUESTA veste: quelli di un'altra veste della stessa porta
-    # (cliente e fornitore portale) restano validi.
+    # sulla credenziale; il resto e' del verbo del DB
+    # (`TokenService.emetti_invito` → `anagrafiche.fn_emetti_invito_veste`), in
+    # un'istruzione: il permesso, il segno della revoca tolto (il nuovo invito
+    # dell'amministratore e' il gesto che riapre una veste), i link pendenti
+    # spenti, il token nuovo. La persona non resta mai senza un link valido, e
+    # non ne ha mai due. ⭐ Non c'e' un «primo invito» da distinguere dal
+    # reinvio: una veste spenta con un token pendente E' un reinvio, comunque
+    # lo si chiami. Si spengono solo i link di QUESTA veste, di ogni porta
+    # (anche quelli shop emessi prima del 2026-12-04): quelli di un'altra veste
+    # della credenziale restano validi.
     # ⛔ Non tocca password ne' accende la veste: la accende solo
-    #    l'attivazione. Della veste toglie soltanto il segno della revoca
-    #    (`AuthRepository.togli_revoca_veste`): il nuovo invito
-    #    dell'amministratore e' il gesto che la riapre.
+    #    l'attivazione. Una veste gia' accesa il DB la rifiuta (Q-P26-3), col
+    #    codice della porta.
     # `meta` aggiunge chiavi al meta del token (es. l'entita' del portale).
     def emetti(
         self,
@@ -295,27 +294,17 @@ class InvitoVeste:
             raise ValueError(f"La porta {porta.nome} non emette inviti")
         if ruolo_applicativo not in porta.ruoli:
             raise ValueError(f"Veste {ruolo_applicativo!r} fuori dalla porta {porta.nome}")
-        with transaction.atomic():
-            # ⭐ Il nuovo invito toglie il segno della revoca (R2-b, brief-db-
-            #    accessi-area-clienti §4.1, 2026-11-26): nella transazione del
-            #    token, per ogni porta. Senza, il link si fermerebbe
-            #    all'attivazione con `E_VESTE_REVOCATA`.
-            self._auth_repo.togli_revoca_veste(identita_id)
-            self.invalida(porta, auth_user_id=auth_user_id, identita_id=identita_id)
-            is_cross = self._auth_repo.auth_user_ha_password(auth_user_id)
-            token = self._token_service.create(
-                tipo=porta.token_cross if is_cross else porta.token_invito,
-                auth_user_id=auth_user_id,
-                scadenza_ore=porta.scadenza_ore,
-                # ⭐ La veste in colonna, non nel meta (dal 2026-12-07,
-                #    brief-db-accessi-area-clienti §5.15.16 punto 13).
-                identita_id=identita_id,
-                meta={
-                    **(meta or {}),
-                    "invitato_da_user_id": invitato_da_user_id,
-                    "ruolo_applicativo": ruolo_applicativo,
-                },
-            )
+        is_cross = self._auth_repo.auth_user_ha_password(auth_user_id)
+        token = self._token_service.emetti_invito(
+            identita_id,
+            tipo=porta.token_cross if is_cross else porta.token_invito,
+            scadenza_ore=porta.scadenza_ore,
+            meta={
+                **(meta or {}),
+                "invitato_da_user_id": invitato_da_user_id,
+                "ruolo_applicativo": ruolo_applicativo,
+            },
+        )
         return EmissioneInvito(token=token, is_cross=is_cross)
 
     # Scopo: Spedisce l'email d'invito e segna l'invito sulla veste. FUORI
@@ -377,7 +366,9 @@ class InvitoVeste:
                 destinatario=destinatario,
                 variabili={
                     **variabili,
-                    "azienda": NOME_SISTEMA_EMAIL,
+                    # Dentro il `try`: un nome non letto e' una mail non
+                    # partita, non un errore dopo che il token e' emesso.
+                    "azienda": nome_azienda_nelle_email(emittente_soggetto_ruolo_id, self._porte_repo),
                     "link": link,
                     "scadenza_ore": str(porta.scadenza_ore),
                     "invitato_da": nome_visualizzato(invitato_da_user_id, self._auth_repo),
@@ -501,24 +492,17 @@ class InvitoVeste:
         )
 
 
-# Scopo: Un token della porta risolto senza consumarlo: credenziale, veste
-# (la colonna `identita_id`, None se il token non ne porta) e tipo (cioe' il
-# flusso). None se non vale per nessuno dei due tipi. I due tipi sono
-# esclusivi: lo stesso hash esiste una volta sola.
-# ⚠️ Fino al 2026-12-07 rendeva il meta, e la veste se ne estraeva
-#    (`extract_identita_id_from_token_meta`, ritirata).
+# Scopo: Un token della porta risolto senza consumarlo: credenziale, veste e
+# tipo (cioe' il flusso). None se non vale per nessuno dei due tipi, o se non
+# porta una veste: un token senza veste non appartiene a nessuna, e la pagina
+# dice subito «link non valido» (fino al 2026-12-10 la lettura lo accettava e
+# lo rifiutava la conferma).
 def risolvi_token(
     porta: PortaInvito,
     token: str,
     token_service: TokenService | None = None,
-) -> tuple[int, int | None, str] | None:
-    svc = token_service or TokenService()
-    for tipo in porta.token_tipi:
-        risolto = svc.validate_veste(token, tipo)
-        if risolto is not None:
-            auth_user_id, identita_id = risolto
-            return auth_user_id, identita_id, tipo
-    return None
+) -> tuple[int, int, str] | None:
+    return (token_service or TokenService()).invito_del_token(token, porta.token_tipi)
 
 
 # Scopo: Dice se l'attivazione chiede la password. La decide la CREDENZIALE
@@ -553,7 +537,7 @@ class EsitoAttivazione:
 # ⭐ C'era fino al 2026-12-07 sul rowcount 0 di `attiva_identita`; tornata il
 #    2026-12-08 sul rifiuto del verbo `fn_accetta_invito_veste`.
 def _log_attivazione_fallita(
-    porta: PortaInvito, user_id: int, identita_id: int | None, token_type: str, motivo: str,
+    porta: PortaInvito, user_id: int, identita_id: int, token_type: str, motivo: str,
 ) -> None:
     logger.warning(
         "security.attivazione_veste_fallita porta=%s user_id=%s identita_id=%s "
@@ -575,8 +559,6 @@ def _log_attivazione_fallita(
 #    prima. Il rifiuto della corsa (token consumato fra lettura e verbo, veste
 #    sparita o di un'altra porta) e' del verbo: `E_TOKEN`; una veste revocata
 #    `E_VESTE_REVOCATA`. Tutti annullano consumo e password insieme.
-# ⛔ La veste del token e' obbligatoria: un token senza non appartiene a
-# nessuna veste, e accendere «qualcosa» della credenziale non e' un'opzione.
 def attiva_veste(
     porta: PortaInvito,
     *,
@@ -606,15 +588,6 @@ def attiva_veste(
     user = User.objects.filter(id=auth_user_id).first()
     ErrorManager.require(user is not None, code=codice, message="Utente non trovato.")
     assert user is not None
-
-    ErrorManager.require(
-        identita_id is not None,
-        code=codice,
-        message=(
-            "Token privo di riferimento identita. "
-            "Richiedere un nuovo invito dall'amministratore."
-        ),
-    )
 
     is_cross = not richiede_password(porta, token_type, auth_user_id, repo)
     if not is_cross:

@@ -59,8 +59,14 @@ vi.mock('../stores/clienti', () => ({
     fetchDetail: (...a) => fetchDetail(...a), update: vi.fn(), create: (...a) => create(...a),
   }),
 }))
+// Il livello sui figli che la nascita scrive (contatto, indirizzo).
+const livello = vi.hoisted(() => ({ value: 'TUTTO' }))
 vi.mock('../../stores/auth', () => ({
-  useAuthStore: () => ({ emittenteScritturaId: 1, emittenteScritturaNome: 'Azienda Uno' }),
+  useAuthStore: () => ({
+    emittenteScritturaId: 1, emittenteScritturaNome: 'Azienda Uno',
+    isObjectBlocked: () => false, getLivelloOggetto: () => livello.value,
+    aggiornaPermessi: () => Promise.resolve(),
+  }),
 }))
 vi.mock('../../core/composables/useNotify', () => ({
   useNotify: () => ({
@@ -120,7 +126,7 @@ const { default: ClienteDrawer } = await import('./ClienteDrawer.vue')
 // Il guscio: il corpo com'e', e un Salva che fa cio' che fa quello vero.
 const AppDrawerFinto = defineComponent({
   name: 'AppDrawerFinto',
-  props: { visible: { type: Boolean, default: false } },
+  props: { visible: { type: Boolean, default: false }, saveDisabled: { type: Boolean, default: false } },
   emits: ['save', 'update:visible'],
   setup(_, { slots, emit }) {
     return () => h('div', [
@@ -185,6 +191,7 @@ async function salva(w) {
 
 describe('ClienteDrawer — creazione dal soggetto (D-BE-T13-5)', () => {
   beforeEach(() => {
+    livello.value = 'TUTTO'
     create.mockReset().mockResolvedValue({ id: 50 })
     warn.mockReset()
     lookupUtility.mockReset().mockResolvedValue({ data: { data: [{ id: 9, descrizione: 'Gas' }] } })
@@ -221,6 +228,16 @@ describe('ClienteDrawer — creazione dal soggetto (D-BE-T13-5)', () => {
     expect(guscio.props('visible')).toBe(true)
     expect(ricerca.props('visible')).toBe(false)
     expect(w.emitted('update:visible')).toBeUndefined()
+  })
+
+  it('senza la scrittura sui recapiti il Salva e\' spento', async () => {
+    const w = await apriInCreazione()
+    await scegliSoggettoECategoria(w)
+    expect(w.findComponent(AppDrawerFinto).props('saveDisabled')).toBe(false)
+    livello.value = 'LETTURA'
+    const senza = await apriInCreazione()
+    await scegliSoggettoECategoria(senza)
+    expect(senza.findComponent(AppDrawerFinto).props('saveDisabled')).toBe(true)
   })
 
   it('ricerca annullata senza scelta: il drawer si chiude', async () => {

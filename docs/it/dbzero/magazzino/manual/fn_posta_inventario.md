@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `magazzino.fn_posta_inventario`
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -26,7 +26,7 @@
 ### 🎯 Scopo Principale
 
 **Registra un inventario confermato.** Legge il [piano](/dbzero/magazzino/funzioni/fn_inventario_piano),
-scrive su ogni riga la quantità che il registro diceva nel momento della registrazione
+scrive su ogni riga la quantità che il registro diceva alla chiusura del giorno dell'inventario
 (`qta_sistema`: la giacenza contro cui la differenza è stata calcolata, e resta), posta con la
 primitiva ogni riga con differenza, porta la testata a `POSTED`. Ritorna, riga per riga, il
 movimento scritto.
@@ -50,8 +50,9 @@ che l'applicazione non chiama più direttamente.
 ### Le condizioni per registrare non sono scritte qui
 
 Le dice [script.fn_check_documento_interno_registrabile](/dbzero/script/funzioni/fn_check_documento_interno_registrabile)
-— stato `CONFIRM`, almeno una riga, nessuna riga che la primitiva rifiuterebbe — e questa
-funzione ne solleva il **primo motivo**. È la stessa funzione da cui la capability del drawer
+— stato `CONFIRM`, almeno una riga, il giorno dell'inventario già finito, nessuna riga che la
+primitiva rifiuterebbe, nessun articolo già contato a quella data o dopo, e la merce per ogni
+differenza negativa — e questa funzione ne solleva il **primo motivo**. È la stessa funzione da cui la capability del drawer
 accende o spegne il pulsante «Registra»: il rifiuto e il suggerimento sul pulsante non possono
 divergere, perché vengono dalla stessa sede.
 
@@ -62,13 +63,31 @@ divergere, perché vengono dalla stessa sede.
 * la **differenza** fra quantità contata e quantità a registro, alla grana della riga
   (articolo, ubicazione, lotto, seriale); differenza zero = nessun movimento;
 * la **causale** la decide il registro: `INV_INIZIALE` se quell'articolo non ha nessun
-  movimento nel magazzino (è il primo carico in assoluto), altrimenti `RETT_POS` / `RETT_NEG`;
+  movimento nel magazzino fino a quel giorno (è il primo carico), altrimenti `RETT_POS` / `RETT_NEG`;
 * la **sorgente** è l'inventario (tipo `INVENTARIO`) con la riga in `sorgente_riga`, il **costo** è quello della riga solo su
-  un'entrata (un'uscita va alla media), la **data** del movimento è l'inizio del giorno
-  operativo della data dell'inventario;
+  un'entrata (un'uscita va alla media), la **data** del movimento è l'**ultimo istante** del
+  giorno dell'inventario: il conteggio vale alla chiusura, dopo ogni altro movimento di quel giorno;
 * le posizioni `NON_CONTATA` del piano restano com'erano — informazione, non blocco;
 * una riga `NON_POSTABILE` fa rifiutare tutto, col primo motivo della stessa check che il piano
   aveva mostrato.
+
+---
+
+### ⭐ Dopo la registrazione, il giorno è chiuso per gli articoli contati
+
+Da qui in poi, in quel magazzino, gli articoli contati non accettano più movimenti con la data
+dell'inventario o una precedente: cambierebbero la giacenza da cui la differenza è partita. Vale
+anche per l'articolo contato senza differenze, che non ha scritto movimenti. Gli articoli che
+l'inventario non nomina restano liberi. La regola sta in
+[script.fn_check_registro_chiuso](/dbzero/script/funzioni/fn_check_registro_chiuso).
+
+Per questo si registra solo un inventario di un giorno **già finito**. Una conta fatta al mattino,
+prima di ogni movimento, porta la data del giorno prima.
+
+⚠️ La correzione si calcola sulla giacenza di allora, ma toglie merce di adesso. Se il registro
+diceva 10, se ne contano 4 e nei giorni dopo ne sono usciti 7, la correzione di −6 non trova la
+merce: in casa a registro ce ne sono 3. Non si registra niente, perché a registro manca un'entrata,
+e la prima cosa da fare è trovarla.
 
 ---
 
@@ -82,29 +101,15 @@ la pretende per ammettere lo stato, e le righe in `CONFIRM` la accettano per las
 
 La testata si blocca in scrittura **prima** di ogni domanda: è il lock che serializza due
 registrazioni dello stesso documento (la check, che si limita a leggere, non può prenderlo).
-Il secondo trova `POSTED`. Il lock prende la sola testata: il magazzino resta libero, per gli
-altri documenti e per gli altri inventari.
+Il secondo trova `POSTED`. Subito dopo, e prima di leggere il piano, la registrazione prende i
+lucchetti degli articoli **delle sue righe** ([fn_prendi_lucchetti_registro](/dbzero/magazzino/funzioni/fn_prendi_lucchetti_registro)):
+la quantità a registro di quegli articoli resta ferma dal conto della differenza fino alla scrittura.
+Gli articoli che l'inventario non nomina restano liberi.
 
 Poiché la funzione gira da proprietario, la sicurezza di riga qui non vale: il perimetro
 dell'operatore lo rimette lo stesso predicato della policy, applicato alla lettura della
 testata. Fuori perimetro il documento **non c'è** (`E_MAG_DOCUMENTO_NON_TROVATO`, lo stesso
 «non trovato» di un id inesistente), e non si prende nessun lock.
-
----
-
-### ⚠️ Che cosa oggi non copre
-
-**Il piano conta tutto il registro, non il registro fino alla data dell'inventario.** La
-quantità a registro di ogni posizione è la somma di **tutti** i movimenti del magazzino per
-quell'articolo, di qualunque data, e si calcola di nuovo nel momento in cui si registra;
-la registrazione blocca la sola testata, non il magazzino. Ne seguono tre effetti: un
-inventario datato ieri, registrato dopo movimenti di oggi, posta con la data di ieri una
-differenza calcolata sulla giacenza di oggi; fra la conferma e la registrazione bolle e
-rettifiche cambiano la differenza; due inventari dello stesso magazzino registrati insieme
-possono postare due volte la stessa correzione.
-
-È deciso che il piano conti il registro **fino alla data dell'inventario**, lasciando fuori i
-movimenti successivi, e che la registrazione prenda un **lucchetto per magazzino**.
 
 ---
 
@@ -115,6 +120,10 @@ movimenti successivi, e che la registrazione prenda un **lucchetto per magazzino
 * `E_MAG_DOCUMENTO_NON_TROVATO` — inventario inesistente o fuori perimetro.
 * `E_MAG_DOCUMENTO_TRANSIZIONE_NON_AMMESSA` — l'inventario non è in `CONFIRM`.
 * `E_MAG_DOCUMENTO_SENZA_RIGHE` — l'inventario non ha righe.
+* `E_MAG_INVENTARIO_GIORNO_APERTO` — il giorno dell'inventario è oggi o nel futuro.
+* `E_MAG_REGISTRO_CHIUSO` — un altro inventario registrato ha già contato un suo articolo a quella
+  data o dopo.
+* `E_MAG_GIACENZA_INSUFFICIENTE` — una differenza negativa è maggiore della merce di adesso.
 * il primo motivo di una riga non postabile, con il codice della check.
 * `E_SORG_CONF` — il tipo `INVENTARIO` non è a catalogo in `config.sorgenti` o non è attivo (dal BB
   che compone la sorgente).
@@ -124,7 +133,9 @@ movimenti successivi, e che la registrazione prenda un **lucchetto per magazzino
 
 ### Test
 
-`db/pgtap/magazzino/test-fn-posta-inventario-v1.sql`.
+`db/pgtap/magazzino/test-fn-posta-inventario-v1.sql`;
+`db/pgtap/magazzino/test-inventario-alla-data-v1.sql` (il giorno dell'inventario: il taglio, la
+chiusura, il giorno non finito, la merce già uscita).
 
 ---
 
@@ -140,6 +151,9 @@ movimenti successivi, e che la registrazione prenda un **lucchetto per magazzino
   documento con la riga (prima il tipo `INVENTARIO_RIGA`, ritirato), composta da
   `script.fn_sorgente_provenienza`; un tipo mancante o spento è `E_SORG_CONF`, non più
   `E_CONFIG_MANCANTE`.
+* 2026-12-10 — `brief-db-revisione-magazzino`: i lucchetti delle righe, prima di leggere il piano;
+  i movimenti passano dall'inizio all'ultimo istante del giorno dell'inventario, che si registra solo a
+  giorno finito e lo chiude per gli articoli contati.
 
 ---
 

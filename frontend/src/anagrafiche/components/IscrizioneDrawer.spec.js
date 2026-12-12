@@ -20,6 +20,8 @@
 //      sezione societaria sparisce se non ha valori
 //   4) i codici dichiarati (sesso, socio unico, liquidazione, canale FE) con la
 //      loro parola (BB `vocabolariAnagrafici`), il capitale come importo
+//   5) senza la scrittura su contatti o indirizzi «Approva» e' spenta col
+//      motivo, «Rifiuta» resta accesa: rifiutare non fa nascere niente
 // ------------------------------------------------------------
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -42,6 +44,7 @@ vi.mock('../../core/apiCore', async (originale) => ({
 }))
 
 const { monta } = await import('../../../test/montaggio')
+const { utenteConPermessi } = await import('../../../test/permessi')
 const { default: IscrizioneDrawer } = await import('./IscrizioneDrawer.vue')
 
 const DrawerFinto = defineComponent({
@@ -85,6 +88,7 @@ const barra = w => w.findComponent({ name: 'DrawerActionsBar' })
 describe('IscrizioneDrawer — il dettaglio della domanda', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
+    utenteConPermessi({ aree: { anagrafiche: 'TUTTO' } })
     getIscrizione.mockReset()
   })
 
@@ -121,6 +125,13 @@ describe('IscrizioneDrawer — il dettaglio della domanda', () => {
     expect(testo).toContain('Non è il titolare')
     expect(testo).not.toContain('anagrafiche.iscrizioni.sezione_dati_societari')
     expect(testo).toContain('anagrafiche.iscrizioni.nessun_indirizzo')
+  })
+
+  it('5) senza la scrittura sui recapiti «Approva» e\' spenta, «Rifiuta» no', async () => {
+    utenteConPermessi({ aree: { anagrafiche: 'TUTTO' }, oggetti: { 'anagrafiche.indirizzo': 'LETTURA' } })
+    const [approva, rifiuta] = barra(await montaDrawer(DOMANDA)).props('actions')
+    expect(approva).toMatchObject({ disabled: true, tooltip: 'anagrafiche.permessi_figli.scrittura_mancante' })
+    expect(rifiuta.disabled).toBe(false)
   })
 
   it('4) i codici dichiarati si leggono con la loro parola', async () => {

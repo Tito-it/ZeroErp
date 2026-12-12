@@ -27,6 +27,7 @@
 #      cambiato fra lettura e scrittura) lo ferma la FK, ed esce come
 #      `E_AMM_VALIDAZIONE`, non come 500
 #   4. ⛔ lo stesso per un oggetto riservato: la FK rifiuta anche quello
+#   5. il lookup porta i `padri` dell'oggetto, e solo a chi e' figlio
 #
 # ⚠️ Dal 2026-11-27 ogni voce porta un motivo (brief-db-motivo-override-
 #    obbligatorio): senza, il verbo la rifiuta PRIMA della FK, e i casi 3 e 4
@@ -135,3 +136,34 @@ class OverrideOggettiCatalogoDbTests(TestCase):
                 {"app_label": "config", "model_name": "user_override_oggetti", "livello": "TUTTO", "motivo": "e2e"},
             ])
         self.assertEqual(codice, E_AMM_VALIDAZIONE)
+
+    # 5. Le relazioni le costruisce il test, perche' quelle del seed cambiano.
+    # ⚠️ `config.area_model_relations` per l'applicazione e' in sola lettura: le
+    #    righe stanno in una tabella temporanea, e la query VERA del repository
+    #    viene deviata li'. Il permesso di lettura sulla tabella vera lo prova
+    #    il test 1, che lancia la stessa query senza deviazione.
+    def test_il_lookup_porta_i_padri(self) -> None:
+        vera, di_prova = "config.area_model_relations", "pg_temp.relazioni_di_prova"
+        with connection.cursor() as cur:
+            cur.execute(f"CREATE TEMP TABLE relazioni_di_prova ON COMMIT DROP AS SELECT * FROM {vera} LIMIT 0")
+            cur.executemany(
+                f"""
+                INSERT INTO {di_prova}
+                       (padre_app_label, padre_model_name, figlio_app_label, figlio_model_name)
+                VALUES ('anagrafiche', %s, 'anagrafiche', 'conto_bancario')
+                """,
+                [("soggetto",), ("cliente",)],
+            )
+
+        def _devia(execute, sql, params, many, context):
+            self.assertIn(vera, sql)
+            return execute(sql.replace(vera, di_prova), params, many, context)
+
+        with connection.execute_wrapper(_devia):
+            righe = AmmSoftwareRepository().list_model_overrides()
+        padri = {(r["app_label"], r["model_name"]): r["padri"] for r in righe}
+        self.assertEqual(
+            padri.pop(("anagrafiche", "conto_bancario")),
+            ["anagrafiche.cliente", "anagrafiche.soggetto"],
+        )
+        self.assertEqual({tuple(p) for p in padri.values()}, {()})

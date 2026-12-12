@@ -74,7 +74,7 @@ class ConfigCrudService:
         self._meta = ConfigMetadataRepository()
 
     # Scopo: Lista tabelle disponibili.
-    def list_tables(self) -> list[dict[str, str]]:
+    def list_tables(self) -> list[dict[str, Any]]:
         return ConfigCrudRepository.list_available_tables()
 
     # Scopo: Metadata colonne di una tabella.

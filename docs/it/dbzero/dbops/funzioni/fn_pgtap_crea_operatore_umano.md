@@ -89,15 +89,11 @@ BEGIN
     -- operatore finito.
     SET CONSTRAINTS ALL IMMEDIATE;
 
-    -- ⭐ Rev 20260925-45 — L'INVITO ACCETTATO. La madre crea la veste
-    --   OPERATORE SPENTA (regola unica dell'invito, R-2); in esercizio
-    --   la accende il backend al consumo del token. Il builder
-    --   promette un operatore pronto a lavorare: fa lui quel passo,
-    --   con la stessa scrittura, in un posto solo per tutte le fixture.
-    -- Rev 20261018-64: l'accensione la fa il BB anagrafiche.fn_accendi_veste
-    --   (regola del 2). La madre ha appena creato la veste: una sola.
-    PERFORM anagrafiche.fn_accendi_veste(idg.id, v_user_id,
-                                         ARRAY['OPERATORE']::config.ruolo_applicativo[])
+    -- ⭐ L'INVITO ACCETTATO. La madre crea la veste OPERATORE SPENTA; in
+    --   esercizio la accende il link dell'invito. Il builder promette un
+    --   operatore pronto a lavorare: la mette accesa con la fixture delle
+    --   vesti. La madre ha appena creato la veste: una sola.
+    PERFORM dbops.fn_pgtap_imposta_veste(idg.id, '{"attivo": true}'::jsonb)
        FROM anagrafiche.identita_digitali idg
       WHERE idg.auth_user_id = v_user_id
         AND idg.ruolo_applicativo = 'OPERATORE'::config.ruolo_applicativo
@@ -130,7 +126,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION dbops.fn_pgtap_crea_operatore_umano(p_etichetta text, p_super_admin boolean)
-IS 'Fixture pgTAP: un OPERATORE UMANO (persona fisica, risorsa umana, utente, identità OPERATORE attiva), volendo SUPER_ADMIN (secondo parametro), costruito con dbops.fn_pgtap_fixture_crea_operatore: le regole della creazione sono quelle del verbo anagrafiche.fn_crea_operatore, senza il suo permesso, e solo dove sono ammessi i dati di sviluppo. Aggiunge ciò che una fixture non sceglie bene da sé: la finestra differita (il guard degli indirizzi del soggetto è DEFERRABLE e gli indirizzi arrivano all''ultimo passo), un codice fiscale libero e lo username derivato, il sesso esplicito, un indirizzo di dettaglio. La creazione lascia la veste OPERATORE spenta, come per un invito; il builder fa il passo che in esercizio fa l''attivazione dell''invito e la accende con anagrafiche.fn_accendi_veste. Diverso da dbops.fn_pgtap_crea_emittente_operatore, che costruisce un utente TECNICO legato alla sua azienda: questo nasce SENZA azienda, come in produzione. Per legarlo a un emittente: dbops.fn_pgtap_sposta_scope_operatore. ⚠️ Non apre il contesto; esce con i vincoli IMMEDIATE. ⛔ Ciò che scrive si legge in un''istruzione SEPARATA: un JOIN o una funzione STABLE (script.fn_is_super_admin) nella stessa istruzione della chiamata vede la snapshot di prima.';
+IS 'Fixture pgTAP: un OPERATORE UMANO (persona fisica, risorsa umana, utente, identità OPERATORE attiva), volendo SUPER_ADMIN (secondo parametro), costruito con dbops.fn_pgtap_fixture_crea_operatore: le regole della creazione sono quelle del verbo anagrafiche.fn_crea_operatore, senza il suo permesso, e solo dove sono ammessi i dati di sviluppo. Aggiunge ciò che una fixture non sceglie bene da sé: la finestra differita (il guard degli indirizzi del soggetto è DEFERRABLE e gli indirizzi arrivano all''ultimo passo), un codice fiscale libero e lo username derivato, il sesso esplicito, un indirizzo di dettaglio. La creazione lascia la veste OPERATORE spenta, come per un invito; il builder fa il passo che in esercizio fa l''attivazione dell''invito e la accende con dbops.fn_pgtap_imposta_veste. Diverso da dbops.fn_pgtap_crea_emittente_operatore, che costruisce un utente TECNICO legato alla sua azienda: questo nasce SENZA azienda, come in produzione. Per legarlo a un emittente: dbops.fn_pgtap_sposta_scope_operatore. ⚠️ Non apre il contesto; esce con i vincoli IMMEDIATE. ⛔ Ciò che scrive si legge in un''istruzione SEPARATA: un JOIN o una funzione STABLE (script.fn_is_super_admin) nella stessa istruzione della chiamata vede la snapshot di prima.';
 ```
 
 </div>

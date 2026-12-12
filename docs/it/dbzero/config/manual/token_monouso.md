@@ -1,6 +1,6 @@
 ## Documentazione Concettuale -- Tabella `config.token_monouso`
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 11 dicembre 2026
 >
 > Vedi anche
 >
@@ -38,9 +38,31 @@ composita la vuole della credenziale del token.
 
 Un token cade con chi lo possiede: con la credenziale, con la veste, con la domanda.
 
-⚠️ **Il ponte col backend.** Il backend scrive ancora la veste dell'invito in `meta.identita_id`. Un
-trigger la copia nella colonna, e un vincolo tiene uguali i due valori. Il ponte si ritira quando il
-backend scrive la colonna.
+La veste sta solo nella colonna. `meta` porta i dati che non sono chiavi: chi ha invitato, chi ha
+chiesto il reset.
+
+---
+
+### Chi scrive e chi legge
+
+Un link si emette, si legge e si usa **solo dai verbi**. Il backend genera il token e passa l'hash.
+
+⛔ L'applicazione non ha **nessun privilegio** sulla tabella, nemmeno la lettura: un token scritto a mano vale
+una password o una veste. I verbi girano come proprietario. Per questo la tabella non ha la row level
+security, pur avendo due chiavi esterne verso tabelle protette: non c'è un lettore a cui filtrare. Chi le
+desse un privilegio la farebbe ricomparire in
+[dbops.vw_rls_perimetro_scoperto](/dbzero/dbops/views/vw_rls_perimetro_scoperto).
+
+| Flusso | Emettere | Chiedere se vale, senza consumarlo | Usare il link |
+| --- | --- | --- | --- |
+| Invito di una veste | [fn_emetti_invito_veste](/dbzero/anagrafiche/funzioni/fn_emetti_invito_veste) | [fn_invito_del_token](/dbzero/anagrafiche/funzioni/fn_invito_del_token) | [fn_accetta_invito_veste](/dbzero/anagrafiche/funzioni/fn_accetta_invito_veste) |
+| Reset della password | [fn_emetti_reset_password](/dbzero/anagrafiche/funzioni/fn_emetti_reset_password) | [fn_reset_del_token](/dbzero/anagrafiche/funzioni/fn_reset_del_token) | [fn_conferma_reset_password](/dbzero/anagrafiche/funzioni/fn_conferma_reset_password) |
+| Domanda d'iscrizione | [fn_registra_iscrizione](/dbzero/anagrafiche/funzioni/fn_registra_iscrizione) | [fn_iscrizione_del_token](/dbzero/anagrafiche/funzioni/fn_iscrizione_del_token) | [fn_conferma_iscrizione](/dbzero/anagrafiche/funzioni/fn_conferma_iscrizione) |
+
+Tre verbi leggono il token nello stesso modo, con
+[config.fn_leggi_token](/dbzero/config/funzioni/fn_leggi_token): non usato, non scaduto, di uno dei tipi
+ammessi. Lo stato dell'accesso legge invece solo le due date dell'invito pendente, con
+[config.fn_invito_pendente_della_veste](/dbzero/config/funzioni/fn_invito_pendente_della_veste).
 
 ---
 
@@ -54,8 +76,14 @@ risposta, `E_TOKEN`, senza dire quale dei casi.
 
 L'app non la esegue: la chiamano i verbi, che fanno anche ciò che il token promette.
 [anagrafiche.fn_accetta_invito_veste](/dbzero/anagrafiche/funzioni/fn_accetta_invito_veste) consuma il
-token dell'invito e accende la sua veste. La conferma della domanda d'iscrizione arriverà allo stesso
-modo.
+token dell'invito e accende la sua veste;
+[anagrafiche.fn_conferma_reset_password](/dbzero/anagrafiche/funzioni/fn_conferma_reset_password) consuma
+quello del reset e scrive la password; la conferma della domanda d'iscrizione crea l'accesso. Se il gesto
+viene rifiutato, si annulla anche il consumo.
+
+⭐ **L'ordine dei lucchetti.** Prima chi possiede il token (la veste o la credenziale), poi il token. È lo
+stesso per chi usa il link, per chi revoca e per chi emette un link nuovo: così due gesti insieme si
+mettono in fila invece di bloccarsi a vicenda.
 
 ---
 
@@ -89,6 +117,13 @@ Il tipo è testo libero: lo sceglie chi scrive il token, e chi lo consuma dice q
 
 ### Invalidazione
 
-Un invito nuovo invalida i token pendenti della stessa veste, un reset quelli dello stesso tipo e
-della stessa credenziale: li segna usati senza consumarli. Oggi lo fa il backend, nella transazione
-in cui scrive il token nuovo.
+Un link nuovo spegne quelli di prima: li segna usati senza consumarli
+([config.fn_spegni_token_pendenti](/dbzero/config/funzioni/fn_spegni_token_pendenti)).
+
+* Un invito nuovo spegne gli inviti pendenti **di quella veste**. Quelli di un'altra veste della stessa
+  persona restano.
+* Un reset nuovo spegne i reset pendenti della credenziale, non i suoi inviti.
+* La revoca di una veste spegne i suoi inviti.
+
+Un link di reset vale finché la credenziale è accesa. Una credenziale spenta non ne riceve, e se si spegne
+dopo l'invio il link risponde `E_TOKEN`.

@@ -73,6 +73,11 @@ difetto 1.
 **Ordinamento**: per `ordinamento`, **non** per `riga_nr`. È la colonna che
 tiene ogni componente subito sotto il proprio padre.
 
+**Note sulla riga** (`context_version` 7): ogni riga porta `note_prima` e
+`note_dopo`, due elenchi anche vuoti di `{testo, html, stile}`. Sulla riga
+`KIT_PADRE` sono le note della riga del kit, agganciate per `kit_key` (dal
+2026-12-11). Contratto in `apps/vendite/services/_note_di_stampa.py`.
+
 ### `fattura`, `cliente`, `riepilogo_iva`, `scadenze`
 
 Prodotti da `_shape_fattura` / `_shape_cliente` e dai repository di riepilogo e

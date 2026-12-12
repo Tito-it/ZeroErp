@@ -82,7 +82,7 @@ Tipico filtro di eleggibilità per il motore:
   `commessa_id` (testata della commessa) e `commessa_attivita_id` (riga di commessa), entrambe
   obbligatorie: sono la provenienza dell'attività (vedi «La provenienza è la riga di commessa»).
 * **Dati attività**:
-  `data_attivita`, `quantita`, `meta` (estensioni specifiche: matricole, rilevazioni, tariffa applicata, ecc.).
+  `data_attivita`, `quantita`, `kit_descrizione` (rev 2026-12-10: il nome del kit di cui l'attività è un pezzo, vuoto fuori dal kit; è il nome della testa del kit in fattura), `meta` (estensioni specifiche: matricole, rilevazioni, tariffa applicata, ecc.).
 * **Competenza & gating**:
   `competenza_mese`, `competenza_dal`, `competenza_al`, `posticipa_al`, `sospesa`.
 * **Stato di processo**:
@@ -252,6 +252,7 @@ sezione "Registro della riga".
 * 2026-11-10 — `factor_to_base` perde il `DEFAULT 1`; il fattore lo copia l'emissione dalla
   commessa, e se manca lo legge il trigger alla data dell'attività (brief-db-revisione-catalogo,
   giro 2-bis).
+* 2026-12-10 — arriva `kit_descrizione` (`20261210-21`).
 
 ---
 

@@ -16,10 +16,12 @@ Indice test eseguiti:
 1) BaseDellaPortaTests.test_percorso_con_e_senza_barra
 2) BaseDellaPortaTests.test_nessuna_porta_o_solo_host_e_la_radice
 3) PortaDellaRichiestaTests.test_chiede_al_db_host_e_percorso_della_pagina
-4) PortaDellaRichiestaTests.test_percorso_senza_barra_e_400_senza_chiedere_al_db
+4) PortaDellaRichiestaTests.test_percorso_senza_barra_rifiutato_senza_chiedere_al_db
 5) PortaDellaPaginaViewTests.test_anonima_risponde_la_base
 6) PortaDellaPaginaViewTests.test_senza_porta_la_radice
-7) PortaDellaPaginaViewTests.test_throttle_proprio
+7) PortaDellaPaginaViewTests.test_porta_solo_host_e_una_porta
+8) PortaDellaPaginaViewTests.test_percorso_senza_barra_e_500
+9) PortaDellaPaginaViewTests.test_throttle_proprio
 """
 
 from __future__ import annotations
@@ -32,6 +34,7 @@ from rest_framework.test import APIRequestFactory
 
 from apps.core.api.porta_views import PortaDellaPaginaView, base_della_porta
 from apps.core.api.throttling import PortaRateThrottle
+from apps.core.middleware.api_exception_middleware import ApiExceptionMiddleware
 from apps.core.services.porta_della_richiesta import porta_della_richiesta
 from apps.core.services.service_errors import ServiceError
 
@@ -67,8 +70,8 @@ class PortaDellaRichiestaTests(SimpleTestCase):
         self.assertEqual(porta_della_richiesta(richiesta, repository=repo), {"percorso": "/rossi"})
         repo.porta_dell_indirizzo.assert_called_once_with("portale.test/rossi/login")
 
-    # ⛔ Un percorso senza «/» cambierebbe l'host concatenato: 400 prima del DB.
-    def test_percorso_senza_barra_e_400_senza_chiedere_al_db(self):
+    # ⛔ Un percorso senza «/» cambierebbe l'host concatenato: rifiuto prima del DB.
+    def test_percorso_senza_barra_rifiutato_senza_chiedere_al_db(self):
         repo = MagicMock()
         richiesta = RequestFactory().get(
             "/api/v1/core/porta/", HTTP_HOST="portale.test", HTTP_X_PAGINA_PERCORSO=".altro.it/",
@@ -95,12 +98,31 @@ class PortaDellaPaginaViewTests(SimpleTestCase):
     def test_anonima_risponde_la_base(self, _porta):
         risposta = self._get()
         self.assertEqual(risposta.status_code, 200)
-        self.assertEqual(json.loads(risposta.content)["data"], {"base": "/Rossi/"})
+        self.assertEqual(json.loads(risposta.content)["data"], {"base": "/Rossi/", "porta": True})
 
     @patch(_PORTA, return_value=None)
     def test_senza_porta_la_radice(self, _porta):
         risposta = self._get()
-        self.assertEqual(json.loads(risposta.content)["data"], {"base": "/"})
+        self.assertEqual(json.loads(risposta.content)["data"], {"base": "/", "porta": False})
+
+    # La base e' `/` come senza porta: che sia una porta lo dice solo `porta`.
+    @patch(_PORTA, return_value={"percorso": None})
+    def test_porta_solo_host_e_una_porta(self, _porta):
+        risposta = self._get()
+        self.assertEqual(json.loads(risposta.content)["data"], {"base": "/", "porta": True})
+
+    # Lo status dichiarato in OpenAPI: il codice e' di classe `TECNICO`.
+    @override_settings(ALLOWED_HOSTS=["portale.test"])
+    def test_percorso_senza_barra_e_500(self):
+        richiesta = APIRequestFactory().get(
+            "/api/v1/core/porta/", HTTP_HOST="portale.test", HTTP_X_PAGINA_PERCORSO=".altro.it/",
+        )
+        with self.assertRaises(ServiceError) as ctx:
+            PortaDellaPaginaView.as_view()(richiesta)
+        # In esercizio il rifiuto lo traduce il middleware.
+        risposta = ApiExceptionMiddleware(lambda _r: None).process_exception(richiesta, ctx.exception)
+        self.assertEqual(risposta.status_code, 500)
+        self.assertEqual(json.loads(risposta.content)["error"]["code"], "E_AUTH_CHIAMATA_NON_VALIDA")
 
     # Un contatore suo: non consuma i tentativi del login.
     def test_throttle_proprio(self):

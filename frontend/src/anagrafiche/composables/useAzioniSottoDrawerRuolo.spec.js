@@ -4,19 +4,19 @@
 // Doc: JavaScript
 // Scopo: Le voci di kebab dei sotto-drawer (`useAzioniSottoDrawerRuolo`): le
 //        quattro (tre senza «Soggetto»), l'evento col nome del tipo di
-//        `SottoDrawerRuolo`, il conto spento quando l'oggetto e' BLOCCATO.
+//        `SottoDrawerRuolo`, la voce di un figlio spenta quando e' BLOCCATO.
 //
 // Indice test:
 //  1. le quattro voci, in ordine, ognuna emette il suo tipo con la riga
 //  2. `conSoggetto: false` (la lista dei soggetti): tre voci
-//  3. conto bancario BLOCCATO: la voce c'e' ed e' spenta
+//  3. ogni figlio BLOCCATO spegne la SUA voce, col motivo, e solo quella
 // ------------------------------------------------------------
 import { describe, expect, it, vi } from 'vitest'
 
-const bloccato = { value: false }
+const bloccato = { value: null }
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (k) => k }) }))
 vi.mock('../../stores/auth', () => ({
-  useAuthStore: () => ({ isObjectBlocked: (area, oggetto) => bloccato.value && area === 'anagrafiche' && oggetto === 'conto_bancario' }),
+  useAuthStore: () => ({ isObjectBlocked: (area, oggetto) => area === 'anagrafiche' && oggetto === bloccato.value }),
 }))
 
 const { useAzioniSottoDrawerRuolo } = await import('./useAzioniSottoDrawerRuolo')
@@ -38,11 +38,14 @@ describe('useAzioniSottoDrawerRuolo', () => {
     expect(voci.map((v) => v.key)).toEqual(['contatti', 'indirizzi', 'conti-bancari'])
   })
 
-  it('conto bancario BLOCCATO: la voce c\'e\' ed e\' spenta', () => {
-    bloccato.value = true
+  it.each([
+    ['contatto', 'contatti'], ['indirizzo', 'indirizzi'], ['conto_bancario', 'conti-bancari'],
+  ])('%s BLOCCATO: la sua voce e\' spenta col motivo, le altre no', (oggetto, chiave) => {
+    bloccato.value = oggetto
     const voci = useAzioniSottoDrawerRuolo(vi.fn()).azioniSottoDrawer(RIGA)
-    expect(voci.find((v) => v.key === 'conti-bancari').disabled).toBe(true)
-    expect(voci.filter((v) => v.disabled).length).toBe(1)
-    bloccato.value = false
+    bloccato.value = null
+    expect(voci.filter((v) => v.disabled).map((v) => v.key)).toEqual([chiave])
+    expect(voci.filter((v) => v.tooltip).map((v) => v.key)).toEqual([chiave])
+    expect(voci.find((v) => v.key === chiave).tooltip).toBe('anagrafiche.permessi_figli.bloccato')
   })
 })

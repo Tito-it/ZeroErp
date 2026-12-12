@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import html
 import logging
 import re
 import smtplib
@@ -201,6 +202,17 @@ class EmailDispatchService:
 
         return re.sub(r"\{\{(\s*\w+\s*)\}\}", _replace, testo)
 
+    # Scopo: Renderizza un CORPO HTML: come `render_template`, coi valori resi
+    #        testo (escape HTML). I valori sono dati (la ragione sociale di chi si
+    #        iscrive, il nome dell'azienda): «Rossi & Figli» si legge com'e', e un
+    #        tag scritto in un nome non diventa markup della mail (Tid, 2026-12-11).
+    # ⛔ Per ogni variabile, senza eccezioni: il markup sta nel template. Oggetto e
+    #    corpo testo restano su `render_template`: li' l'escape si leggerebbe.
+    def render_html(self, testo: str, variabili: dict[str, Any]) -> str:
+        return self.render_template(
+            testo, {k: None if v is None else html.escape(str(v)) for k, v in variabili.items()},
+        )
+
     # Scopo: Con quale canale esce DAVVERO questa email: SMTP, console (stampata
     #        a video) oppure nessuno, perche' l'account non e' configurato.
     #
@@ -281,7 +293,7 @@ class EmailDispatchService:
 
         # 3. Renderizza oggetto e corpo
         oggetto = self.render_template(template["oggetto"], variabili)
-        corpo_html = self.render_template(template["corpo_html"], variabili)
+        corpo_html = self.render_html(template["corpo_html"], variabili)
         corpo_testo = None
         if template.get("corpo_testo"):
             corpo_testo = self.render_template(template["corpo_testo"], variabili)

@@ -417,6 +417,8 @@
     "pagamenti": "Payments",
     "amm-software": "Admin Software",
     "strumenti": "Tools",
+    "portale": "Portal",
+    "shop": "Shop",
     "collapse": "Collapse",
     "expand": "Expand",
     "back_home": "Home",
@@ -433,6 +435,14 @@
     "preferiti_tooltip_dominio_voce": "{dominio} · {voce}"
   },
   "nav_menu": {
+    "portale": {
+      "home": "Home",
+      "profile": "My profile"
+    },
+    "shop": {
+      "home": "Home",
+      "attivazione": "Activation"
+    },
     "strumenti": {
       "code-lavoro": "Work queues",
       "giornale": "Event journal",
@@ -681,7 +691,6 @@
       "is_compensazione": "Offset",
       "is_final": "Final state",
       "is_fondo_fattura": "Invoice fund",
-      "is_installazione_asset": "Asset installation",
       "is_postabile": "Postable",
       "is_registrabile": "Recordable",
       "is_rettifica": "Adjustment",
@@ -929,12 +938,6 @@
     "login": "Login",
     "logout": "Logout",
     "super_admin_badge": "Super Admin",
-    "canale": {
-      "label": "Access channel",
-      "admin": "Operator",
-      "portale": "Customer/Supplier portal",
-      "shop": "Shop"
-    },
     "veste_non_attiva": "This user has no access to this channel.",
     "ruolo_applicativo": {
       "OPERATORE": "Operator",
@@ -947,11 +950,14 @@
     },
     "login_error": "Invalid credentials",
     "session_expired": "Session expired — please sign in again",
+    "profilo_non_letto": "Your profile could not be loaded. Try again shortly; if it keeps happening, contact the administrator.",
     "logout_other_tab": "You signed out in another tab",
     "sessione_chiusa_freno": "Session closed: too many wrong passwords from this device. You can sign in again in a few minutes.",
     "account_disabled": "Account disabled — contact the administrator",
     "access_denied": "Access denied",
     "too_many_attempts": "Too many login attempts. Please try again in a few minutes.",
+    "link_too_many_requests": "Too many requests from this location. Please try again in a few minutes.",
+    "link_check_failed": "The link could not be checked because of a technical problem. Reload the page in a few minutes.",
     "account_locked": "Too many failed attempts from this device: access suspended for a few minutes.",
     "credential_locked": "Access blocked by the administrator: contact them to get it back.",
     "login_wait": "Too many failed attempts: try again in a few seconds.",
@@ -966,6 +972,8 @@
     "password_too_short": "Password must be at least 8 characters.",
     "password_hint": "Minimum 8 characters, one uppercase, one lowercase, one digit and one special character.",
     "forgot_password": "Forgot password?",
+    "accesso_operatori": "Operator sign-in",
+    "accesso_clienti": "Customer and supplier sign-in",
     "reset_password": "Reset password",
     "reset_email_label": "Enter your email",
     "reset_email_sent": "If the email is registered, you will receive a reset link.",
@@ -1827,6 +1835,7 @@
     "permessi_cerca": "Search area, object or action…",
     "permessi_solo_override": "Only with overrides",
     "permessi_livello_area": "Area level",
+    "permessi_figlio_di": "of: {padri}",
     "permessi_oggetti_area": "Objects",
     "permessi_azioni_area": "Process actions",
     "permessi_area_override": "Overrides set in this area (level, objects and actions)",
@@ -2149,7 +2158,7 @@
     "riattiva_dialog_messaggio": "Article {codice} will be reactivated. Child entities (operative UoMs, BoM rows) keep their current state: reactivate them separately if needed. Confirm?",
     "correggi_struttura": "Correct structure",
     "correggi_struttura_dialog_titolo": "Correct the article structure",
-    "correggi_struttura_dialog_messaggio": "Article {codice} is already in use: its structure (sales nature, price list type, composite, component only, stock, lots and serials) normally does not change, and a new article is the way to sell or manage it differently. Use the correction only for a data entry error: documents already written do not change. Continue?",
+    "correggi_struttura_dialog_messaggio": "Article {codice} is already in use: its structure (sales nature, price list type, composite, component only, stock, batches and serials) normally does not change, and a new article is the way to sell or manage it differently. Use the correction only for a data entry error: documents already written do not change. Continue?",
     "correggi_struttura_attiva": "Structure correction: the structural fields are reopened. On save they go through the administrator correction.",
     "uom_creata": "Unit of measure created",
     "uom_salvata": "Unit of measure saved",
@@ -2214,8 +2223,8 @@
     "field_composito": "Composite",
     "field_solo_componente": "Component only",
     "field_requires_serial": "Requires serial",
-    "field_requires_lotto": "Requires lot",
-    "hint_requires_lotto": "The item is tracked by batches: every movement names a lot",
+    "field_requires_lotto": "Requires batch",
+    "hint_requires_lotto": "The item is tracked by batches: every movement names a batch",
     "hint_onere_struttura": "This is a charge, not goods: no stock, kit, batches or serial numbers",
     "field_causale_onere": "Charge reason",
     "select_causale_onere": "None: these are goods",
@@ -3144,8 +3153,8 @@
       "field_magazzino_arrivo": "Arrival warehouse",
       "prelievi": {
         "titolo": "Picking",
-        "intro": "Where the goods leave from, line by line: lot, serial number, shelf. Lines with nothing to choose are picked automatically on issue.",
-        "senza_magazzino": "Choose the departure warehouse first: lots, serial numbers and shelves depend on it.",
+        "intro": "Where the goods leave from, line by line: batch, serial number, shelf. Lines with nothing to choose are picked automatically on issue.",
+        "senza_magazzino": "Choose the departure warehouse first: batches, serial numbers and shelves depend on it.",
         "voce_riga": "Line {nr}",
         "componente": "kit component",
         "prelevata": "{prelevata} of {qta} {uom}",
@@ -3154,7 +3163,7 @@
         "da_completare": "To complete",
         "oltre": "Over the line",
         "campo_qta": "Quantity",
-        "campo_lotto": "Lot",
+        "campo_lotto": "Batch",
         "campo_seriale": "Serial number",
         "campo_ubicazione": "Shelf",
         "campo_ubicazione_arrivo": "Arrival shelf",
@@ -3279,11 +3288,12 @@
         "magazzino_mancante": "The delivery note has no departure warehouse: without it the goods cannot be unloaded.",
         "magazzino_arrivo_mancante": "The transfer delivery note has no arrival warehouse.",
         "prelievi_incompleti": "One or more lines have picks that do not cover their quantity: complete the picks before issuing.",
-        "merce_non_prelevabile": "A pick is not accepted by the warehouse (lot, serial or location not valid for the item): open it from the line picks.",
+        "merce_non_prelevabile": "A pick is not accepted by the warehouse (batch, serial or location not valid for the item): open it from the line picks.",
         "merce_non_disponibile": "The goods to ship are not available in stock in sufficient quantity.",
         "solo_oneri": "The delivery note has only charges and no goods: it cannot be issued. Add the goods, or remove the charges and bill them on the job order.",
         "onere_non_fatturabile": "A line is a charge that would never be invoiced: the delivery note's reason is not invoiceable, or the order is invoiced on confirmation and then the charge belongs on the order.",
-        "trasporto_non_dovuto": "The delivery note bills the transport to the customer, but carriage is forward or charged to a third party: the customer does not owe it to us. Remove the transport line, or change the transport charge."
+        "trasporto_non_dovuto": "The delivery note bills the transport to the customer, but carriage is forward or charged to a third party: the customer does not owe it to us. Remove the transport line, or change the transport charge.",
+        "registro_chiuso": "An item has already been counted by a stock count on the delivery note date or later."
       },
       "correggi_qta_evasa_reason": {
         "ddt_non_in_bozza": "The shipped quantity can only be corrected while the delivery note is a draft.",
@@ -3714,7 +3724,7 @@
       "page_title": "Invoicing batches",
       "page_description": "The runs register: open a batch to diagnose or unblock it.",
       "filtro_competenza": "Accrual",
-      "mese_lotti": "{n} lots generated",
+      "mese_lotti": "{n} batches generated",
       "filtro_stato": "Batch state",
       "filtro_annullati": "Show cancelled",
       "filtro_annullati_hint": "Cancelled batches are empty shells: invoices deleted, activities put back to be issued. They stay out of the list, counts and calendar until you ask for them.",
@@ -3791,9 +3801,9 @@
       "tab_fatture": "Invoices",
       "tab_task": "Tasks",
       "tab_recuperi": "Month catch-ups",
-      "tab_lotti_mese": "Lots of the month",
-      "nessun_recupero_lista": "No lot of an earlier competence period issued documents in this month",
-      "recuperi_lista_nota": "Lots of an earlier competence period that issued documents in the filtered month — jobs invoiced late. By competence they do not appear in the list alongside, but their documents carry this month's date.",
+      "tab_lotti_mese": "Batches of the month",
+      "nessun_recupero_lista": "No batch of an earlier competence period issued documents in this month",
+      "recuperi_lista_nota": "Batches of an earlier competence period that issued documents in the filtered month — jobs invoiced late. By competence they do not appear in the list alongside, but their documents carry this month's date.",
       "tab_segnalazioni": "Alerts",
       "nessuna_fattura": "No invoice in the batch",
       "nessun_task": "No task-run",
@@ -4475,7 +4485,7 @@
       "field_magazzino_richiesto_conferma": "Required to confirm a return that brings goods back: the warehouse the goods return to",
       "rientri": {
         "titolo": "Restocking",
-        "intro": "Where the returned goods go back: for each line, from which picking of the delivery note (lot, serial number) and onto which shelf. Lines with nothing to choose are restocked automatically on confirmation.",
+        "intro": "Where the returned goods go back: for each line, from which picking of the delivery note (batch, serial number) and onto which shelf. Lines with nothing to choose are restocked automatically on confirmation.",
         "senza_magazzino": "Choose the return warehouse first: the shelves depend on it.",
         "voce_riga": "Line {nr}",
         "componente": "kit component",
@@ -4484,11 +4494,11 @@
         "completo": "Complete",
         "da_completare": "To complete",
         "oltre": "Over the line",
-        "lotto": "Lot",
+        "lotto": "Batch",
         "seriale": "Serial number",
         "da_ubicazione": "from shelf",
         "in_ubicazione": "on shelf",
-        "senza_posizione": "No lot or shelf",
+        "senza_posizione": "No batch or shelf",
         "uscito": "{qta} {uom} shipped",
         "campo_origine": "From which delivery note picking",
         "campo_qta": "Quantity",
@@ -4655,9 +4665,10 @@
       },
       "azione_reason": {
         "magazzino_mancante": "The return does not say which warehouse the goods come back to: choose it on the header, then confirm.",
-        "rientri_incompleti": "Return line {0}: {1} pieces given out of {2}. Specify which lots or serials come back, and where.",
+        "rientri_incompleti": "Return line {0}: {1} pieces given out of {2}. Specify which batches or serials come back, and where.",
         "merce_non_ricollocabile": "A return line cannot come back into the chosen warehouse: open the line's inbound entries to see what is missing.",
-        "rientro_oltre_uscito": "Return line {0}: {1} pieces would come back from a lot or serial that shipped only {2}. Check the other returns on the same delivery note too."
+        "rientro_oltre_uscito": "Return line {0}: {1} pieces would come back from a batch or serial that shipped only {2}. Check the other returns on the same delivery note too.",
+        "registro_chiuso": "An item has already been counted by a stock count on the return date or later."
       },
       "stato_info": {
         "confermato": "The return is confirmed: the goods are back and the stock movements are recorded.",
@@ -5321,10 +5332,7 @@
       "campo_qta": "Pieces to hold",
       "campo_soggetto": "For whom",
       "campo_nota": "Note",
-      "per_chi_aiuto": "A hold says who it is for: choose the party or write a note. It stops other issues until you release it.",
-      "campo_lotto": "Lot",
-      "campo_seriale": "Serial number",
-      "campo_ubicazione": "Shelf",
+      "per_chi_aiuto": "A hold says who it is for: choose the party or write a note. It stops other issues until you release it, or until the goods go out to that party.",
       "libera": "Release",
       "titolo_libera": "Release the hold",
       "libera_conferma": "Release",
@@ -5334,7 +5342,7 @@
     },
     "disponibilita": {
       "blocco": {
-        "giacenza_insufficiente": "Insufficient stock: the outgoing quantity exceeds what the ledger shows on hand for the item, or for the given lot or serial.",
+        "giacenza_insufficiente": "Insufficient stock: the outgoing quantity exceeds what the ledger shows on hand for the item, or for the given batch or serial.",
         "merce_bloccata": "The goods are there, but part of them is already committed to others: the free quantity does not cover the requested issue."
       },
       "col_articolo_codice": "Item",
@@ -5345,7 +5353,7 @@
       "col_bloccata": "Committed",
       "col_disponibile": "Available",
       "col_n_blocchi": "Blocks",
-      "col_articolo_requires_lotto": "By lot",
+      "col_articolo_requires_lotto": "By batch",
       "col_articolo_requires_serial": "By serial",
       "col_n_magazzini": "Warehouses",
       "tab_magazzini": "By warehouse",
@@ -5365,20 +5373,38 @@
     "riga": {
       "blocco": {
         "articolo_non_gestito": "The item is not stock-managed: no movement can be recorded.",
-        "lotto_obbligatorio": "The item is tracked by lot: specify the lot.",
-        "lotto_non_ammesso": "The item is not tracked by lot: the lot must not be specified.",
-        "lotto_di_altro_articolo": "The lot does not belong to the item, or is no longer active.",
-        "lotto_di_altro_emittente": "The lot does not belong to the warehouse's issuer.",
+        "lotto_obbligatorio": "The item is tracked by batch: specify the batch.",
+        "lotto_non_ammesso": "The item is not tracked by batch: the batch must not be specified.",
+        "lotto_di_altro_articolo": "The batch does not belong to the item, or is no longer active.",
+        "lotto_di_altro_emittente": "The batch does not belong to the warehouse's issuer.",
         "seriale_obbligatorio": "The item is tracked by serial: specify the serial.",
         "seriale_non_ammesso": "The item is not tracked by serial: the serial must not be specified.",
         "seriale_di_altro_articolo": "The serial does not belong to the item, or is no longer active.",
         "seriale_di_altro_emittente": "The serial does not belong to the warehouse's issuer.",
         "ubicazione_obbligatoria": "The warehouse uses locations: specify the location.",
         "ubicazione_non_ammessa": "The warehouse does not use locations: the location must not be specified.",
-        "ubicazione_di_altro_magazzino": "The location does not belong to the warehouse, or is no longer active."
+        "ubicazione_di_altro_magazzino": "The location does not belong to the warehouse, or is no longer active.",
+        "magazzino_ritirato": "The warehouse is retired",
+        "ubicazione_ritirata": "The location is retired"
+      }
+    },
+    "ritiro": {
+      "blocco": {
+        "data_futura": "The retirement date cannot be in the future",
+        "prima_di_un_movimento": "There is still a movement after that date",
+        "con_giacenza": "There is still stock",
+        "con_blocchi": "There are open stock reservations",
+        "con_documenti_aperti": "There are documents that can still move stock",
+        "con_ubicazioni_in_uso": "It contains locations still in use"
+      }
+    },
+    "registro": {
+      "blocco": {
+        "registro_chiuso": "Item already counted by a stock count on this date or later."
       }
     },
     "inventari": {
+      "data_aiuto": "The count holds as of the end of this day, and can be posted from the next day. If you count in the morning, before any movement, enter yesterday's date.",
       "col_data": "Date",
       "col_stato": "Status",
       "col_magazzino_codice": "Warehouse",
@@ -5400,10 +5426,10 @@
       "col_articolo_codice": "Item",
       "col_articolo_descrizione": "Description",
       "col_qta_contata": "Counted",
-      "col_qta_sistema": "On system",
+      "col_qta_sistema": "On system at that date",
       "col_costo_unitario": "Unit cost",
       "col_ubicazione_codice": "Location",
-      "col_lotto_codice": "Lot",
+      "col_lotto_codice": "Batch",
       "col_asset_seriale": "Serial",
       "col_id": "Id",
       "col_qta_delta": "Delta",
@@ -5413,10 +5439,10 @@
       "col_articolo_codice": "Item",
       "col_articolo_descrizione": "Description",
       "col_ubicazione_codice": "Location",
-      "col_lotto_codice": "Lot",
+      "col_lotto_codice": "Batch",
       "col_asset_seriale": "Serial",
       "col_qta_contata": "Counted",
-      "col_qta_sistema": "On system",
+      "col_qta_sistema": "On system at that date",
       "col_delta": "Difference",
       "col_esito": "Outcome",
       "col_causale_codice_interno": "Reason code",
@@ -5437,6 +5463,7 @@
       }
     },
     "rettifiche": {
+      "data_aiuto": "The date of the correction: it sets the movement date at posting.",
       "col_data": "Date",
       "col_stato": "Status",
       "col_magazzino_codice": "Warehouse",
@@ -5463,7 +5490,7 @@
       "col_qta": "Quantity",
       "col_costo_unitario": "Unit cost",
       "col_ubicazione_codice": "Location",
-      "col_lotto_codice": "Lot",
+      "col_lotto_codice": "Batch",
       "col_asset_seriale": "Serial",
       "col_sorgente_codice_interno": "Source",
       "col_sorgente_riga": "Source line",
@@ -5503,7 +5530,6 @@
       "campo_magazzino_placeholder": "Choose the warehouse",
       "magazzino_aiuto": "The warehouse is chosen now and cannot be changed: it sets the scope and whether lines require a location.",
       "campo_data": "Date",
-      "data_aiuto": "The date of the count or of the correction: it sets the movement date at posting.",
       "campo_descrizione": "Description",
       "apri_conferma": "Open",
       "del_data": "of {data}",
@@ -5525,7 +5551,10 @@
         "gia_registrato": "The document is already posted: the movements are on the ledger.",
         "annullato": "The document is cancelled: it cannot be posted.",
         "senza_righe": "The document has no lines: there is nothing to post.",
-        "righe_non_postabili": "One or more lines would not pass posting: fix them in the lines list."
+        "righe_non_postabili": "One or more lines would not pass posting: fix them in the lines list.",
+        "giorno_non_finito": "A stock count can be posted once its day is over.",
+        "registro_chiuso": "An item has already been counted by a stock count on this date or later.",
+        "merce_gia_uscita": "A difference removes more goods than are left: an inbound entry is missing from the ledger."
       },
       "registra": {
         "azione": "Post",
@@ -5554,9 +5583,9 @@
         "aiuto_costo": "Empty = at the current ledger average.",
         "campo_ubicazione": "Location",
         "campo_ubicazione_placeholder": "Choose the location",
-        "campo_lotto": "Lot",
-        "campo_lotto_placeholder": "Choose the lot",
-        "nessun_lotto": "No active lot for this item: create one from Configuration → Tables → Lots.",
+        "campo_lotto": "Batch",
+        "campo_lotto_placeholder": "Choose the batch",
+        "nessun_lotto": "No active batch for this item: create one from the item's page, with “Manage batches”.",
         "campo_seriale": "Serial",
         "campo_seriale_placeholder": "Choose the serial",
         "nessun_seriale": "No active serial for this item in this warehouse.",
@@ -5580,6 +5609,7 @@
       "col_ubicazioni_count": "No. of locations",
       "col_predefinito": "Default",
       "col_attivo": "Active",
+      "col_obsoleto_dal": "Retired from",
       "col_data_insert": "Created on",
       "col_user_insert": "Created by",
       "col_id": "Id",
@@ -5587,7 +5617,7 @@
       "nuovo": "New warehouse",
       "search_placeholder": "Search by code or description…",
       "conferma_disattiva_title": "Deactivate warehouse",
-      "conferma_disattiva": "Deactivate warehouse {codice}? With active locations, documents or movements the database refuses.",
+      "conferma_disattiva": "Deactivate warehouse {codice}? Only for a warehouse that was never used: a used one is retired with a date, from its form.",
       "conferma_riattiva_title": "Reactivate warehouse",
       "conferma_riattiva": "Reactivate warehouse {codice}?",
       "esito_disattiva": "Warehouse deactivated.",
@@ -5609,7 +5639,10 @@
       "usa_indirizzo": "Use this address for the warehouse",
       "indirizzo_libero_non_ammesso": "A free-text address cannot be used for a warehouse: a structured address is required.",
       "hint_usa_ubicazioni": "Every movement names a location. Decide before the first movement: with stock inside it cannot change.",
-      "hint_attivo": "Inactive, the warehouse is no longer offered; the database refuses deactivation with active children."
+      "hint_attivo": "Only a warehouse that was never used can be deactivated, for example one created by mistake. A used one is retired.",
+      "field_obsoleto_dal": "Retired from",
+      "hint_obsoleto_dal": "Only an empty warehouse can be retired, with a date from its last movement to today. From then on no stock moves in or out and it is no longer offered; existing documents do not change. Empty = in use.",
+      "tag_ritirato": "Retired"
     },
     "ubicazioni": {
       "col_codice": "Code",
@@ -5623,6 +5656,7 @@
       "col_piano": "Level",
       "col_posizione": "Position",
       "col_attivo": "Active",
+      "col_obsoleto_dal": "Retired from",
       "col_data_insert": "Created on",
       "col_id": "Id",
       "titolo": "Locations ({n})",
@@ -5632,7 +5666,7 @@
       "nuova": "New location",
       "magazzino_non_le_usa": "This warehouse does not use locations: the rows below do not enter movements while the flag is off.",
       "conferma_disattiva_title": "Deactivate location",
-      "conferma_disattiva": "Deactivate location {codice}? With active children or movements the database refuses.",
+      "conferma_disattiva": "Deactivate location {codice}? Only for a location that was never used: a used one is retired with a date, from its form.",
       "conferma_riattiva_title": "Reactivate location",
       "conferma_riattiva": "Reactivate location {codice}?",
       "esito_disattiva": "Location deactivated.",
@@ -5651,7 +5685,10 @@
       "field_attivo": "Active",
       "sezione_posizione": "Physical position",
       "hint_parent": "A location of the same warehouse (area → aisle → shelf…). Empty = root.",
-      "hint_attivo": "Inactive, the location is no longer offered in movements."
+      "hint_attivo": "Only a location that was never used can be deactivated, for example one created by mistake. A used one is retired.",
+      "field_obsoleto_dal": "Retired from",
+      "hint_obsoleto_dal": "Only an empty location can be retired, with a date from its last movement to today, after the ones it contains. From then on it is no longer offered for movements. Empty = in use.",
+      "tag_ritirata": "Retired"
     },
     "lotti": {
       "col_codice": "Batch",
@@ -5730,6 +5767,7 @@
     "placeholder_lingua": "Select language (system default)",
     "tag_documento": "Document",
     "tag_riga": "Line",
+    "tag_kit": "Kit",
     "field_riga": "Line",
     "field_stile": "Style",
     "field_testo": "Text",
@@ -5739,6 +5777,7 @@
     "placeholder_testo": "Note text (markdown supported)",
     "col_seq": "Sequence",
     "non_si_stampa": "Not printed: internal note",
+    "sola_lettura_generazione": "Read only: this note comes from the source document and is written when the invoice is generated.",
     "della_riga": "Line notes",
     "della_riga_titolo": "{titolo} — line {riga}",
     "field_posizione": "Position",
@@ -6749,6 +6788,10 @@
       "col_indirizzo": "Key",
       "col_principale": "Main",
       "col_attivo": "On"
+    },
+    "permessi_figli": {
+      "bloccato": "{figlio}: access blocked for your user.",
+      "scrittura_mancante": "You also need write permission on: {figli}."
     },
     "iscrizioni": {
       "col_nominativo": "Name",

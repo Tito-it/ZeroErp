@@ -16,7 +16,7 @@ Union e aggregata:
 
 ---
 ### 🎯 Scopo Principale
-(latest review 03-07-2026)
+(latest review 10-12-2026)
 Resolver dell'area **COMMESSE** per la Dashboard Fatturazione
 (brief-design-dashboard-fatturazione §5, Fase 1): una riga per **commessa ×
 `competenza_mese`** delle attività (la competenza "vera" del funnel, la stessa che
@@ -59,8 +59,9 @@ ORDER BY valore_fermo DESC;
 * Il drill-down mostra il secondo livello (fatturata =
   `attivita_fatturabili.fattura_riga_id IS NOT NULL`) solo come informazione: il
   transito dell'area è l'**emissione** in `attivita_fatturabili`.
-* Le commesse **non sono in RLS**: la vista espone `emittente_soggetto_ruolo_id`
-  per l'eventuale filtro applicativo lato BE (`emittente_fiscale_id` è NULL).
+* Il perimetro passa due volte: la RLS delle commesse e il filtro della vista, che
+  vale anche per chi salta la RLS. La vista espone `emittente_soggetto_ruolo_id`
+  (`emittente_fiscale_id` è NULL).
 * Una riga sorgente parcheggiata in commessa `NON_EMESSA` risulta ferma **anche**
   nell'area sorgente (predicato canonico EMESSA): coerente, il valore non è avanzato.
 * ⚠️ **Fail-closed dello scope**: a differenza dell'RLS, il filtro-in-vista **non

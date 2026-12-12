@@ -83,7 +83,7 @@ defineProps({
   // le righe: inoltrate a <ListaConfigurabile>, che le evidenzia e spegne
   // l'hover (vedi le due prop la').
   rigaAttiva: { type: [String, Number], default: null },
-  righeCliccabili: { type: Boolean, default: true },
+  righeCliccabili: { type: [Boolean, Function], default: true },
 
   // --- testata (dallo scaffolding) ---
   pageActions: { type: Array, default: () => [] },

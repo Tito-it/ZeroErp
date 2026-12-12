@@ -25,7 +25,7 @@ Path relativi a `/api/v1/core/`. «—» = nessuna doc dedicata in questa cartel
 
 | Path | View | Doc |
 | --- | --- | --- |
-| `porta/` | `PortaDellaPaginaView` | — anonima: la base della pagina dalla porta della richiesta (`{"base": "/Rossi/"}`, oppure `/`), P-PERCORSO-2 di brief-db-accessi-area-clienti; contratto nel docstring della view e in [architettura-multi-face-auth §7.3](/guide/architettura-multi-face-auth) |
+| `porta/` | `PortaDellaPaginaView` | — anonima: la porta della richiesta, `{"base": "/Rossi/", "porta": true}`. `base` è il percorso della porta, oppure `/` senza porta o per una porta solo host; `porta` (dal 2026-12-11) dice se la pagina è di una porta accesa, e il form di login ne ricava il canale. Un `X-Pagina-Percorso` che non comincia con `/` è 500 `E_AUTH_CHIAMATA_NON_VALIDA`. P-PERCORSO-2 di brief-db-accessi-area-clienti; contratto nel docstring della view e in [architettura-multi-face-auth §7.3](/guide/architettura-multi-face-auth) |
 | `me/` | `UserProfileView` | [api_user_profile.md](api_user_profile.md) |
 | `me/emittente-attivo/` | `EmittenteAttivoView` | [api_user_profile.md](api_user_profile.md) |
 | `me/sessioni/` | `SessioniAttiveListView` | [api_sessioni_attive.md](api_sessioni_attive.md) |

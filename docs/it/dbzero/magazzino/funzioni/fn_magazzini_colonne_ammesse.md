@@ -25,8 +25,9 @@ BEGIN
             RETURN ARRAY['codice', 'descrizione', 'indirizzo_dettaglio_id',
                          'predefinito', 'meta', 'usa_ubicazioni'];
         WHEN 'modifica' THEN
-            RETURN ARRAY['codice', 'descrizione', 'indirizzo_dettaglio_id',
-                         'attivo', 'predefinito', 'meta', 'usa_ubicazioni'];
+            RETURN ARRAY['descrizione', 'indirizzo_dettaglio_id',
+                         'attivo', 'predefinito', 'meta', 'usa_ubicazioni',
+                         'obsoleto_dal'];
         ELSE
             PERFORM script.fn_log_and_raise_error(
                 'magazzino', 'magazzino.fn_magazzini_colonne_ammesse',
@@ -40,7 +41,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION magazzino.fn_magazzini_colonne_ammesse(p_gesto text)
-IS 'Le colonne di magazzino.magazzini che una persona compila nel gesto p_gesto (crea o modifica), nell''ordine della tabella. crea: codice, descrizione, indirizzo_dettaglio_id, predefinito, meta, usa_ubicazioni; modifica: le stesse piu'' attivo. L''emittente non e'' una colonna del form. Sede unica della lista: la leggono magazzino.fn_crea_magazzino, il verbo di modifica del magazzino e il backend. Un gesto diverso: E_SCRIPT_CHIAMATA_NON_VALIDA.';
+IS 'Le colonne di magazzino.magazzini che una persona compila nel gesto p_gesto (crea o modifica), nell''ordine della tabella. crea: codice, descrizione, indirizzo_dettaglio_id, predefinito, meta, usa_ubicazioni; modifica: descrizione, indirizzo_dettaglio_id, attivo, predefinito, meta, usa_ubicazioni, obsoleto_dal. Il codice e'' fermo dalla nascita, e un magazzino non nasce ritirato. L''emittente non e'' una colonna del form. Sede unica della lista: la leggono magazzino.fn_crea_magazzino, il verbo di modifica del magazzino e il backend. Un gesto diverso: E_SCRIPT_CHIAMATA_NON_VALIDA.';
 ```
 
 </div>

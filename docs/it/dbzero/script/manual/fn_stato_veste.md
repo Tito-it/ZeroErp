@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_stato_veste()`
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -25,14 +25,16 @@ il backend. La regola è quella del backend, portata com'era:
 Restituisce anche `token_scade_at`, la scadenza del token pendente più lontano (`NULL` se
 non ce n'è): la scheda la usa per «scade tra N ore».
 
-| `REVOCATA` | spenta dall'amministratore (`revocata_at`): non si riaccende col link, anche se un token è in volo |
+| `REVOCATA` | spenta dall'amministratore (`revocata_at`): non si riaccende col link; la revoca spegne gli inviti pendenti |
 
 * **Invito pendente** = un token di `config.token_monouso` non usato e non scaduto della
   veste, cioè con la sua colonna `identita_id`. Il token della **veste**, non della
   credenziale: cliente e fornitore portale della stessa persona condividono i tipi di token.
-  Fino al 6 dicembre 2026 la veste si leggeva in `meta.identita_id`; ora la colonna la lega
-  con una FK composita alla credenziale del token, e il ponte copia ancora il JSON che scrive
-  il backend.
+  Le due date le dà
+  [config.fn_invito_pendente_della_veste](/dbzero/config/funzioni/fn_invito_pendente_della_veste),
+  che gira come proprietario e non rende altro del token: l'applicazione non ha bisogno di
+  leggere la tabella dei token. `fn_stato_veste` invece gira coi permessi di chi chiede, e
+  applica la RLS delle vesti.
 * ⚠️ Il backend filtrava anche il **tipo** del token; qui no, perché la veste la porta solo il
   token di un invito. È il punto da guardare se un giorno un token che non è un invito la
   porterà.

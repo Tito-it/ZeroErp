@@ -3,12 +3,14 @@
 -- pgTAP test per Zero ERP
 -- rev 2026-11-27 (brief-db-porte-aperte-dalla-sola-guc §15, giro 10-quater): gli override utente sono in sola lettura per l'app; il livello d'area lo da' dbops.fn_pgtap_concedi_livello_area. Attese invariate.
 --
+-- rev 2026-12-10 (brief-db-revisione-magazzino, giro 4, Q22): casi 8-9, le colonne del programma escono dove non nascono righe nuove.
+--
 -- Test: le colonne che il pannello scrive, in una sede —
 --   config.fn_pannello_colonne_scrivibili (20260927-21), e il verbo che la usa
 --   (config.fn_pannello_scrivi, 20260927-22).
 --   Brief: brief-db-pannello-config-verbo-generico, sezione 6.
 --
--- Elenco test (plan 7):
+-- Elenco test (plan 9):
 --   La regola
 --    1) config.tipi_nota: codice e descrizione ci sono, nessuna colonna di sistema
 --       (id, audit, tx_id, uid; storicizza e' uscita dalle madri il 2026-11-30)
@@ -18,6 +20,9 @@
 --   Fuori dal pannello: NULL, non un errore (a sollevare e' il verbo)
 --    4) magazzino.magazzini (RLS), config.profili_accesso (casa propria), una
 --       tabella che non esiste, NULL
+--   Dove le righe le porta il programma
+--    8) magazzino.causali: solo le colonne dell'installazione; meta no, il seed la riscrive
+--    9) ...e la tabella che ammette righe nuove le propone tutte, anche col primo impianto (config.tipi_garanzia)
 --   Il verbo
 --    5) ⭐ la riga che il verbo ritorna ha esattamente id + le colonne scrivibili
 --       (i campi del form)
@@ -37,7 +42,7 @@ BEGIN;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(7);
+SELECT plan(9);
 
 CREATE TEMP TABLE _di_sistema (nome text);
 INSERT INTO _di_sistema VALUES ('id'), ('data_insert'), ('user_insert'), ('data_update'),
@@ -131,6 +136,14 @@ SELECT is(
       WHERE n.nspname = 'config' AND p.proname = 'fn_pannello_colonne_scrivibili'),
     's|false|true|false',
     '7) STABLE, INVOKER, l''app la esegue, PUBLIC no');
+
+-- ============================================================
+-- 8-9 Dove le righe le porta il programma
+-- ============================================================
+SELECT is(config.fn_pannello_colonne_scrivibili('magazzino.causali'), ARRAY['descrizione', 'ordine'],
+    '8) magazzino.causali: si scrivono solo le colonne dell''installazione, non meta che il seed riscrive');
+SELECT ok('codice_interno' = ANY (config.fn_pannello_colonne_scrivibili('config.tipi_garanzia')),
+    '9) config.tipi_garanzia ammette righe nuove: si propongono tutte, anche il codice_interno');
 
 SELECT * FROM finish();
 ROLLBACK;

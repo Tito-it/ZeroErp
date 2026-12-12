@@ -37,7 +37,7 @@
 Indice test eseguiti:
 1) RepositoryCredenzialeDbTests.test_freno_sulla_provenienza_e_non_sulle_altre
 2) RepositoryCredenzialeDbTests.test_successo_toglie_il_freno_della_sola_coppia
-3) RepositoryCredenzialeDbTests.test_azzeramento_del_reset_toglie_tutti_i_freni
+3) (dal 2026-12-10 in `test_token_veste_db`: i freni li azzera il verbo della conferma del reset)
 4) RepositoryCredenzialeDbTests.test_deve_cambiare_password_della_credenziale
 5) RepositoryCredenzialeDbTests.test_provenienza_mancante_e_un_errore_del_chiamante
 5b) RepositoryCredenzialeDbTests.test_nome_inesistente_frenato_sulla_sua_impronta
@@ -209,21 +209,6 @@ class RepositoryCredenzialeDbTests(_TransazioneAnnullata):
                 lambda: self.repo.check_blocco_login(uid, nome_digest=_IMPRONTA, provenienza="198.51.100.1")
             ),
             "E_UTENTE_BLOCCATO",
-        )
-
-    # Scopo: Il reset (D-2) azzera su tutte le provenienze.
-    def test_azzeramento_del_reset_toglie_tutti_i_freni(self):
-        uid = _nuova_credenziale().id
-        n = _parametri()["max_tentativi"]
-        for _ in range(n):
-            self.repo.registra_tentativo_login(uid, nome_digest=_IMPRONTA, provenienza="198.51.100.1", successo=False)
-
-        self.repo.azzera_tentativi_credenziale(uid)
-
-        self.assertIsNone(
-            self._codice_errore(
-                lambda: self.repo.check_blocco_login(uid, nome_digest=_IMPRONTA, provenienza="198.51.100.1")
-            )
         )
 
     # Scopo: Il flag e' della credenziale: assente = False, poi si accende e si spegne.

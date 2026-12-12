@@ -125,6 +125,27 @@ BEGIN
         END IF;
     END LOOP;
 
+    -- 3-bis. Il giorno del reso e' ancora aperto per ogni articolo che
+    --    rientra? L'entrata porta la data del reso.
+    SELECT x.articolo_id, script.fn_check_registro_chiuso(p_reso.magazzino_id, x.articolo_id, p_reso.data) AS motivi
+      INTO v_voce
+      FROM (SELECT m.articolo_id, min(m.riga_nr) AS riga_nr
+              FROM vendite.fn_reso_merce_da_rientrare(p_reso) m
+             GROUP BY m.articolo_id) x
+     WHERE jsonb_array_length(script.fn_check_registro_chiuso(p_reso.magazzino_id, x.articolo_id, p_reso.data)) > 0
+     ORDER BY x.riga_nr, x.articolo_id
+     LIMIT 1;
+    IF FOUND THEN
+        v_primo := v_voce.motivi -> 0;
+        RETURN jsonb_build_array(jsonb_build_object(
+            'codice',     v_primo ->> 'codice',
+            'reason',     'REGISTRO_CHIUSO',
+            'reason_key', 'vendite.reso.azione_reason.registro_chiuso',
+            'dettaglio',  COALESCE(v_primo -> 'dettaglio', '{}'::jsonb)
+                          || jsonb_build_object('reso_id', p_reso.id),
+            'valori',     COALESCE(v_primo -> 'valori', '[]'::jsonb)));
+    END IF;
+
     -- 4. Il tetto per prelievo: fra tutti i resi non annullati della bolla
     --    (non nello stato di annullo: la colonna is_abortito del vocabolario)
     --    (questo compreso, con i suoi automatici), non rientra piu' di
@@ -184,7 +205,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_check_reso_merce(p_reso vendite.resi)
-IS 'I motivi FISICI che impediscono di confermare un reso che fa rientrare merce. Funzione pura. In ordine, si esce al primo: magazzino di rientro mancante (E_RESO_MAGAZZINO_OBBLIGATORIO); una voce non coperta dai rientri: la riga uscita intera rientra per la quantita'' resa, un componente non oltre la sua proporzione, e una riga senza rientri con una voce non automatica chiede la scelta (E_RESO_RIENTRI_INCOMPLETI); un rientro che la primitiva rifiuterebbe nel magazzino di rientro (il codice di script.fn_check_riga_magazzino, con lotto e seriale del prelievo d''origine); un prelievo da cui, sommando i resi non annullati (non nello stato di annullo: la colonna is_abortito di config.stati_doc_reso), rientrerebbe piu'' di quanto era uscito (E_RESO_RIENTRO_OLTRE_USCITO). I rientri automatici contano come gia'' scritti: la capability parla prima che la conferma li crei. Ogni motivo porta i valori della frase; i valori vuoti si scrivono jsonb_build_array(), la forma che script/test-catalogo-messaggi-errore-completo conta. La solleva vendite.fn_conferma_reso col primo motivo; la legge script.fn_available_actions_reso (l''azione verso lo stato di emissione). Un reso che non muove merce torna []. Chiavi i18n: vendite.reso.azione_reason.{magazzino_mancante, rientri_incompleti, merce_non_ricollocabile, rientro_oltre_uscito}. ⚠️ Il tetto e'' esatto solo sotto il lock della bolla d''origine che prende la conferma: due conferme concorrenti si serializzano li''.';
+IS 'I motivi FISICI che impediscono di confermare un reso che fa rientrare merce. Funzione PURA, si esce al primo, nell''ordine: magazzino di rientro mancante (E_RESO_MAGAZZINO_OBBLIGATORIO); una voce non coperta dai rientri: la riga uscita intera rientra per la quantità resa, un componente non oltre la sua proporzione, e una riga senza rientri con una voce non automatica chiede la scelta (E_RESO_RIENTRI_INCOMPLETI); un rientro che la primitiva rifiuterebbe nel magazzino di rientro (il codice di script.fn_check_riga_magazzino, con lotto e seriale del prelievo d''origine); il giorno del reso chiuso, per un suo articolo, da un inventario registrato (E_MAG_REGISTRO_CHIUSO da script.fn_check_registro_chiuso); un prelievo da cui, sommando i resi non annullati (la colonna is_abortito di config.stati_doc_reso), rientrerebbe più di quanto era uscito (E_RESO_RIENTRO_OLTRE_USCITO). I rientri automatici contano come già scritti: la capability parla prima che la conferma li crei. Ogni motivo porta {codice, reason, reason_key, dettaglio, valori}: lo solleva vendite.fn_conferma_reso, e lo legge script.fn_available_actions_reso. Un reso che non muove merce torna []. Chiavi i18n: vendite.reso.azione_reason.{magazzino_mancante, rientri_incompleti, merce_non_ricollocabile, registro_chiuso, rientro_oltre_uscito}. Il tetto per prelievo è esatto solo sotto il lock della bolla d''origine, che prende la conferma.';
 ```
 
 </div>

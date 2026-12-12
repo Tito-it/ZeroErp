@@ -704,7 +704,7 @@ class ResiRepository(NoteDiRigaPaginaMixin, RigheDocumentoRepositoryMixin):
     #    qui — e dimenticarlo e' un errore che si vede, non un campo perso.
     TESTATA_UPDATE_COLUMNS: frozenset[str] = frozenset({"data", "meta", "magazzino_id"})
     RIGA_UPDATE_COLUMNS: frozenset[str] = frozenset({
-        "tipo_reso_id", "qta_operativa", "motivo", "meta",
+        "descrizione", "tipo_reso_id", "qta_operativa", "motivo", "meta",
     })
 
     # Scopo: Aggiorna campi modificabili della testata reso (data, meta,
@@ -792,7 +792,7 @@ class ResiRepository(NoteDiRigaPaginaMixin, RigheDocumentoRepositoryMixin):
             )
             return result
 
-    # Scopo: Aggiorna una riga reso esistente (qta/tipo/motivo/meta). Meta ::jsonb.
+    # Scopo: Aggiorna una riga reso esistente (descrizione, qta, tipo, motivo, meta). Meta ::jsonb.
     def update_riga(self, riga_id: int, **kwargs: Any) -> bool:
         return execute_dynamic_update(
             "vendite.resi_righe", riga_id, kwargs, allowed=self.RIGA_UPDATE_COLUMNS,

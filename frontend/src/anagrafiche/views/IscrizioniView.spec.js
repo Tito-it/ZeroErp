@@ -83,6 +83,7 @@ vi.mock('../../core/composables/useNotify', () => ({
 }))
 
 const { monta } = await import('../../../test/montaggio')
+const { utenteConPermessi } = await import('../../../test/permessi')
 const { nellaScheda } = await import('../../core/stores/storeDellaScheda')
 const { useIscrizioniStore } = await import('../stores/iscrizioni')
 const { default: IscrizioniView } = await import('./IscrizioniView.vue')
@@ -167,6 +168,7 @@ const azione = (w, id, key) => azioni(w, id).find(a => a.key === key)
 describe('IscrizioniView — la coda delle domande', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
+    utenteConPermessi({ aree: { anagrafiche: 'TUTTO' } })
     readonly.value = false
     for (const f of [approvaIscrizione, rifiutaIscrizione, reload, notificaEsitoInvito, warn, success]) f.mockReset()
   })
@@ -197,6 +199,14 @@ describe('IscrizioniView — la coda delle domande', () => {
     expect(azione(w, 3, 'approva')).toMatchObject({
       disabled: true, tooltip: 'La domanda è di un\'altra azienda' })
     expect(azione(w, 3, 'rifiuta').disabled).toBe(true)
+
+    // Approvare scrive anche i recapiti: senza quel permesso e' spenta, e
+    // rifiutare no.
+    utenteConPermessi({ aree: { anagrafiche: 'TUTTO' }, oggetti: { 'anagrafiche.contatto': 'LETTURA' } })
+    await flushPromises()
+    expect(azione(w, 1, 'approva')).toMatchObject({
+      disabled: true, tooltip: 'anagrafiche.permessi_figli.scrittura_mancante' })
+    expect(azione(w, 1, 'rifiuta').disabled).toBe(false)
 
     readonly.value = true
     await flushPromises()

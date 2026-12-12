@@ -24,7 +24,7 @@
 """
 Indice test eseguiti:
 1) AnagraficheMagazzinoDbTests.test_magazzino_crea_legge_aggiorna_per_delta
-2) AnagraficheMagazzinoDbTests.test_il_codice_del_magazzino_e_lockato_e_il_duplicato_dice_il_campo
+2) AnagraficheMagazzinoDbTests.test_il_codice_del_magazzino_non_si_modifica_e_il_duplicato_dice_il_campo
 3) AnagraficheMagazzinoDbTests.test_ubicazioni_del_magazzino_padre_e_guard
 4) AnagraficheMagazzinoDbTests.test_lotti_dell_articolo_e_la_scadenza
 5) AnagraficheMagazzinoDbTests.test_un_altro_emittente_non_vede_il_magazzino_ne_le_ubicazioni
@@ -34,6 +34,8 @@ Indice test eseguiti:
 9) AnagraficheMagazzinoDbTests.test_senza_livello_sull_oggetto_il_verbo_rifiuta
 10) AnagraficheMagazzinoDbTests.test_il_lotto_e_dell_azienda
 11) AnagraficheMagazzinoDbTests.test_le_lunghezze_dei_testi_sono_quelle_delle_colonne
+12) AnagraficheMagazzinoDbTests.test_il_magazzino_ritirato_esce_dal_nuovo_e_torna_in_uso
+13) AnagraficheMagazzinoDbTests.test_l_ubicazione_ritirata_esce_dalle_scelte_e_dal_conteggio
 """
 from __future__ import annotations
 
@@ -42,6 +44,7 @@ from datetime import timedelta
 
 from django.db import DatabaseError, connection, transaction
 
+from apps.core.db.dbops_repository import DbopsRepository
 from apps.core.services.db_error_fields import structured_db_error_code
 from apps.core.services.fuso_aziendale import oggi_aziendale
 from apps.core.services.service_errors import ServiceError
@@ -59,6 +62,7 @@ from apps.magazzino.db.anagrafiche_magazzino_repository import (
     UBICAZIONI_SORT_COLUMNS,
     AnagraficheMagazzinoRepository,
 )
+from apps.magazzino.db.magazzino_repository import MagazzinoRepository
 from apps.magazzino.services import anagrafiche_magazzino_service as svc
 
 
@@ -148,19 +152,15 @@ class AnagraficheMagazzinoDbTests(unittest.TestCase):
             self.assertTrue(svc.aggiorna_magazzino(creato["id"], {"attivo": True})["attivo"])
         self._nel_mondo(_prova)
 
-    # 2. Il lock del codice e' del DB e arriva col SUO codice; il duplicato
-    #    arriva come E_ANAG_DUPLICATO col campo `codice`.
-    def test_il_codice_del_magazzino_e_lockato_e_il_duplicato_dice_il_campo(self):
+    # 2. Il codice non e' fra le chiavi della modifica (il DB non lo ammette):
+    #    400, anche riscritto uguale. Il duplicato arriva come E_ANAG_DUPLICATO
+    #    col campo `codice`.
+    def test_il_codice_del_magazzino_non_si_modifica_e_il_duplicato_dice_il_campo(self):
         def _prova(cur, m):
-            e = self._rifiuto(lambda: svc.aggiorna_magazzino(m.mag_a, {"codice": "ALTRO"}))
-            # ⚠️ `E_CODICE_NON_MODIFICABILE` dal 2026-09-23: il vecchio
-            #    `CODICE_NON_MODIFICABILE` e' obsoleto dal 2026-08-05 e il
-            #    changeSet `90_end/20260923-02` ha rigenerato i lock coi codici
-            #    vivi (brief-db-codici-ritirati-negli-argomenti-dei-trigger).
-            self.assertEqual(e.code, "E_CODICE_NON_MODIFICABILE")
-            # Lo stesso codice riscritto NON e' un cambio: il delta non lo manda,
-            # e se lo manda il lock non scatta (OLD = NEW).
-            self.assertEqual(svc.aggiorna_magazzino(m.mag_a, {"codice": "BE-ANA-A"})["codice"], "BE-ANA-A")
+            for codice in ("ALTRO", "BE-ANA-A"):
+                e = self._rifiuto(lambda c=codice: svc.aggiorna_magazzino(m.mag_a, {"codice": c}))
+                self.assertEqual(e.code, "E_MAGAZZINO_VALIDATION")
+            self.assertEqual(svc.get_magazzino(m.mag_a)["codice"], "BE-ANA-A")
             e = self._rifiuto(lambda: svc.crea_magazzino({
                 "codice": "BE-ANA-A", "descrizione": "doppione", "indirizzo_dettaglio_id": m.indirizzo_id,
             }))
@@ -392,3 +392,49 @@ class AnagraficheMagazzinoDbTests(unittest.TestCase):
                         with self.subTest(tabella=tabella, colonna=colonna):
                             self.assertIsNotNone(riga, "colonna assente")
                             self.assertEqual(max_len, riga[0])
+
+    # 12. Il ritiro del magazzino: una data futura la rifiuta il DB col campo;
+    #     da ritirato si legge e resta in lista, ma non e' piu' una scelta per
+    #     il nuovo (la tendina senza ritirati, la testata di un documento);
+    #     `null` lo rimette in uso.
+    def test_il_magazzino_ritirato_esce_dal_nuovo_e_torna_in_uso(self):
+        def _scelte(**kw):
+            righe, _ = DbopsRepository().list_lookup_codici(rel="magazzino.magazzini", search="BE-ANA", **kw)
+            return {r["id"] for r in righe}
+
+        def _prova(cur, m):
+            oggi = oggi_aziendale()
+            e = self._rifiuto(lambda: svc.aggiorna_magazzino(m.mag_a, {"obsoleto_dal": (oggi + timedelta(days=1)).isoformat()}))
+            self.assertEqual((e.code, e.fields), ("E_MAG_RITIRO_DATA_FUTURA", ("obsoleto_dal",)))
+            prima = svc.get_magazzino(m.mag_a)
+            self.assertEqual((prima["obsoleto_dal"], prima["ritirato"]), (None, False))
+
+            ritirato = svc.aggiorna_magazzino(m.mag_a, {"obsoleto_dal": oggi.isoformat()})
+            self.assertEqual((ritirato["obsoleto_dal"], ritirato["ritirato"], ritirato["attivo"]), (oggi, True, True))
+            in_lista = {r["id"]: r["ritirato"] for r in svc.list_magazzini(auth_user_id=m.uid, search="BE-ANA", attivo=True, limit=10)["results"]}
+            self.assertEqual(in_lista, {m.mag_a: True, m.mag_u: False})
+            self.assertEqual(_scelte(includi_obsoleti=False), {m.mag_u})
+            self.assertEqual(_scelte(), {m.mag_a, m.mag_u})
+            self.assertIsNone(MagazzinoRepository().get_magazzino(m.mag_a))
+
+            self.assertFalse(svc.aggiorna_magazzino(m.mag_a, {"obsoleto_dal": None})["ritirato"])
+            self.assertEqual(_scelte(includi_obsoleti=False), {m.mag_a, m.mag_u})
+            self.assertIsNotNone(MagazzinoRepository().get_magazzino(m.mag_a))
+        self._nel_mondo(_prova)
+
+    # 13. Il ritiro dell'ubicazione: quella che ne contiene una in uso non si
+    #     ritira; la ritirata esce dalle scelte di riga e dal conteggio, e
+    #     resta in lista.
+    def test_l_ubicazione_ritirata_esce_dalle_scelte_e_dal_conteggio(self):
+        def _prova(cur, m):
+            oggi = oggi_aziendale()
+            area = svc.crea_ubicazione(m.mag_u, {"codice": "A", "tipo_id": m.tipo_ubi})
+            corsia = svc.crea_ubicazione(m.mag_u, {"codice": "A-01", "tipo_id": m.tipo_ubi, "parent_id": area["id"]})
+            e = self._rifiuto(lambda: svc.aggiorna_ubicazione(m.mag_u, area["id"], {"obsoleto_dal": oggi.isoformat()}))
+            self.assertEqual(e.code, "E_MAG_RITIRO_CON_UBICAZIONI_IN_USO")
+            ritirata = svc.aggiorna_ubicazione(m.mag_u, corsia["id"], {"obsoleto_dal": oggi.isoformat()})
+            self.assertEqual((ritirata["obsoleto_dal"], ritirata["ritirato"]), (oggi, True))
+            self.assertEqual([u["id"] for u in MagazzinoRepository().lookup_ubicazioni(m.mag_u)], [area["id"]])
+            self.assertEqual(svc.get_magazzino(m.mag_u)["ubicazioni_count"], 1)
+            self.assertEqual(svc.list_ubicazioni(m.mag_u, limit=10)["count"], 2)
+        self._nel_mondo(_prova)

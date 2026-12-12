@@ -62,6 +62,10 @@ export via `ListaExportService`, scope emittente RLS + filtro applicativo).
 
 - Conferma `POST /<id>/conferma/` — DRAFT→CONFERMATO: numero dal trigger,
   riapertura residuo ordine, proiezione stato ordine, flip DDT→RESO se reso totale.
+  Se il reso muove merce il DB chiede i motivi fisici (`script.fn_check_reso_merce`),
+  gli stessi che spengono il pulsante: magazzino di rientro mancante, rientri
+  incompleti, merce non ricollocabile, giorno già contato da un inventario registrato
+  (`E_MAG_REGISTRO_CHIUSO`, dal 2026-12-10), rientro oltre l'uscito.
 - Annullo `POST /<id>/annulla/` — storna gli effetti post-conferma; bloccato se
   già ri-spedito (`E_RESO_ANNULLO_CON_RICONSEGNE`).
 - Permesso di conferma e annullo: l'azione la dice la **riga del passaggio**
@@ -109,7 +113,10 @@ export via `ListaExportService`, scope emittente RLS + filtro applicativo).
   - Corpo create: `ddt_riga_id` (**obbligatorio**, riga del DDT sorgente del
     reso), `tipo_reso_id` (**obbligatorio**: a credito / per ri-consegna),
     `qta_operativa` (**obbligatoria**; la base la calcola il trigger), `motivo`,
-    `meta`. Corpo PATCH: `tipo_reso_id`, `qta_operativa`, `motivo`, `meta`.
+    `meta`. Corpo PATCH: `descrizione` (dal 2026-12-10), `tipo_reso_id`,
+    `qta_operativa`, `motivo`, `meta`. La descrizione nasce dalla riga di bolla:
+    in creazione non si manda; regole in
+    [api_righe_documento.md](api_righe_documento.md) §«La descrizione di una riga».
     Chiave fuori contratto (anche `quantita`) → 400 `E_RESO_VALIDAZIONE`
     (2026-10-20: prima scartata). DELETE è hard delete.
   - Risposte: PATCH `{reso_id, riga_id, updated}`, DELETE `{reso_id, riga_id, deleted}`.
@@ -133,8 +140,8 @@ export via `ListaExportService`, scope emittente RLS + filtro applicativo).
 ### Rientri — dove rientra la merce
 
 Sola lettura dello stato e scrittura dei rientri in bozza: bozza, prelievo della
-riga di bolla giusta e, alla conferma, quadratura, tetto per prelievo e
-ubicazione (`script.fn_check_reso_merce`) li giudica il DB; il backend non
+riga di bolla giusta e, alla conferma, quadratura, ubicazione, giorno ancora aperto
+e tetto per prelievo (`script.fn_check_reso_merce`) li giudica il DB; il backend non
 ricopia regole.
 
 - `GET /<id>/rientri/` — testata (`reso_id`, `muove_merce`, `magazzino_id`,
@@ -263,7 +270,10 @@ credito» promette un documento che poi non si trova.
 ## Codici errore principali
 
 `E_RESO_NOT_FOUND` (404), `E_RESO_DDT_NON_CONSEGNATO` (create su DDT non
-consegnato), `E_RESO_QTA_SUPERA_CONSEGNATO` (over-return), `E_RESO_ANNULLO_CON_RICONSEGNE`,
+consegnato), `E_RESO_QTA_SUPERA_CONSEGNATO` (over-return), `E_RESO_MAGAZZINO_OBBLIGATORIO`,
+`E_RESO_RIENTRI_INCOMPLETI` e `E_RESO_RIENTRO_OLTRE_USCITO` (conferma di un reso che muove merce),
+`E_MAG_REGISTRO_CHIUSO` (409, conferma con la data di un giorno già contato da un inventario registrato),
+`E_RESO_ANNULLO_CON_RICONSEGNE`,
 `E_RESO_VALIDAZIONE` (400: payload del verbo, chiavi fuori contratto su testata,
 righe e rientri, filtro di stato fuori vocabolario, filtri coda, etichetta fuori
 whitelist), `E_DELETE_DOC_NON_BOZZA` / `E_DELETE_DOC_CON_RIGHE` (409: delete di un reso non

@@ -524,7 +524,8 @@ Alimenta il dialog di smistamento riga-per-riga (§6c): ritorna **solo** le righ
 
 - Metodo: `PATCH`
 - Path: `/api/v1/vendite/preventivi/{id}/righe/{rid}/`
-- Body JSON: campi modificabili (`qta_operativa`, `prezzo_unitario`, `sconto_percentuale`, `descrizione`, `uom_operativa_id`, `factor_to_base`, `meta`, `data_consegna_richiesta_cliente`, `richiesta_approvazione`). `ordine` non c'è più dal 2026-12-08 (400 come ogni chiave ignota): la posizione si cambierà col verbo dedicato. `descrizione` a `null` è un 400 col campo `descrizione` (la colonna è `NOT NULL`). `quantita` (base) è derivata dal trigger e **non aggiornabile dal client**: la sorgente è `qta_operativa`. `iva_id` non c'è: come ogni chiave ignota è un 400 `E_PREV_VALIDAZIONE` (2026-10-20: prima scartata)
+- Body JSON: campi modificabili (`qta_operativa`, `prezzo_unitario`, `sconto_percentuale`, `descrizione`, `uom_operativa_id`, `factor_to_base`, `meta`, `data_consegna_richiesta_cliente`, `richiesta_approvazione`). `ordine` non c'è più dal 2026-12-08 (400 come ogni chiave ignota): la posizione si cambia con la rotta dedicata ([api_righe_documento.md](api_righe_documento.md) §«Spostare una riga»). `quantita` (base) è derivata dal trigger e **non aggiornabile dal client**: la sorgente è `qta_operativa`. `iva_id` non c'è: come ogni chiave ignota è un 400 `E_PREV_VALIDAZIONE` (2026-10-20: prima scartata)
+- `descrizione`: in modifica vuota o `null` è un 400 sul campo; [api_righe_documento.md](api_righe_documento.md) §«La descrizione di una riga»
 - Regole: ammesso solo in stato BOZZA, ricalcolo totali dopo update. La riga deve essere del preventivo dell'URL, altrimenti 404 `E_PREV_RIGA_NOT_FOUND` (2026-10-20: prima si modificava una riga di un altro preventivo)
 - Output `200`: `{ "data": { "status": "ok", "riga_id": 10 } }`
 - **L1+L2+L3 su PATCH**: se il payload tocca `prezzo_unitario`, scattano gli stessi check dell'insert (autorizzazione + audit meta + L2 limite + L3 workflow opzionale via flag `richiesta_approvazione=true`). L'articolo/UoM della riga esistente sono usati come contesto resolver
@@ -567,6 +568,7 @@ inesistente o fuori perimetro → 404 `E_PREV_NOT_FOUND`. Usato dal pannello
   `vendite.trgfn_doc_indirizzi_guard_cliente` (`E_INDIRIZZO_DOC_NON_DEL_CLIENTE`, 400);
   lo stato il lock dei satelliti a DB (`E_DOC_DATI_COLLEGATI_NON_BOZZA`, 409: in
   pratica solo BOZZA). Il service non ha guard di stato né di proprietà suoi.
+  Il picker chiede anche `LETTURA` su `anagrafiche.indirizzo` (403 `E_PERMESSO_NEGATO`); l'una-tantum no.
 - `DELETE /api/v1/vendite/preventivi/{id}/indirizzi/{indirizzo_id}/` — rimozione slot (stesso lock DB).
 - Dettagli completi (shape, errori, whitelist ambito PREVENTIVI):
   [api_indirizzi_documento.md](api_indirizzi_documento.md)
@@ -653,6 +655,8 @@ natura-aware il 2026-06-12: `vw_preventivi_smistamento` + `_righe`, le vecchie
   predicato `IN_COMMESSA` conta solo attività `stato_emissione='EMESSA'`
   (allineato a capability e list-fn — fix della divergenza preesistente).
   `righe_residue` alimenta il progress X/Y verso EVASO del pannello.
+- Ordine di `righe`: quello del documento, gli oneri dopo gli articoli
+  (`script.fn_riga_sezione_documento`), poi `riga_nr`.
 - Errori: `E_PREV_NOT_FOUND` (404)
 
 ---

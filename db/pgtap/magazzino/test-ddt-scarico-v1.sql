@@ -28,7 +28,7 @@
 --    9) la NON_GESTITO non ha movimenti
 --   10) prelievi congelati fuori bozza -> E_RIGA_DOC_NON_BOZZA
 --   11) bolla oltre la giacenza -> rifiuto (E_MAG_GIACENZA_INSUFFICIENTE), niente emesso
---   12) un blocco altrui ferma l'emissione (E_MAG_MERCE_BLOCCATA)
+--   12) un blocco che non e' del destinatario ferma l'emissione (E_MAG_MERCE_BLOCCATA)
 --   13) liberato il blocco, la stessa bolla si emette
 --   14) annullo della bolla emessa: tre storni, al costo dell'originale
 --   15) giacenze dopo l'annullo: SEMPLICE 7, A_LOTTI 12
@@ -181,14 +181,15 @@ SELECT throws_like(
     '%disponibili 6, richiesti 100.%',
     '11) oltre la giacenza: il verbo rifiuta prima di emettere');
 
--- 12-13) la bolla n.3: SEMPLICE 3, sotto un blocco di 5 per un altro cliente
+-- 12-13) la bolla n.3: SEMPLICE 3, sotto un blocco di 5 senza beneficiario (la sola nota:
+--   non e' di nessuno, e ferma tutti). I blocchi intestati a un cliente: test-blocco-beneficiario-v1.
 CREATE TEMP TABLE _d3 (ddt bigint, blocco bigint);
 DO $d$
 DECLARE v_ddt bigint; v_iva integer; v_blocco bigint;
 BEGIN
     SELECT i.id INTO v_iva FROM config.iva i WHERE i.attivo ORDER BY i.id LIMIT 1;
     v_blocco := magazzino.fn_apri_blocco((SELECT mag FROM _fix), (SELECT art_s FROM _fix), 5,
-                                         (SELECT cliente_soggetto_ruolo_id FROM _m), 'riservata a un altro ordine');
+                                         NULL, 'riservata a un altro ordine');
     v_ddt := dbops.fn_pgtap_crea_ddt((SELECT billing_account_id FROM _m), (SELECT cliente_soggetto_ruolo_id FROM _m),
                                      'VENDITA', (SELECT mag FROM _fix));
     INSERT INTO vendite.ddt_righe (ddt_id, riga_nr, articolo_id, descrizione, qta_operativa, quantita, prezzo_unitario, iva_id)

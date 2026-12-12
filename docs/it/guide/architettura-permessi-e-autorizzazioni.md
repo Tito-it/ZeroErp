@@ -1,6 +1,6 @@
 # Guida — Architettura Permessi e Autorizzazioni
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 11 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -11,6 +11,7 @@
 > * [config.profili_accesso_aree](/dbzero/config/tabelle/profili_accesso_aree) / [config.profili_accesso_azioni](/dbzero/config/tabelle/profili_accesso_azioni) — cosa concede un profilo
 > * [config.profili_accesso_bindings](/dbzero/config/tabelle/profili_accesso_bindings) — a chi e' legato un profilo
 > * [config.aree_funzionali](/dbzero/config/tabelle/aree_funzionali) / [config.azioni_processo](/dbzero/config/tabelle/azioni_processo) — il catalogo delle aree e delle azioni
+> * [config.area_model_overrides](/dbzero/config/tabelle/area_model_overrides) / [config.area_model_relations](/dbzero/config/tabelle/area_model_relations) — il catalogo degli oggetti e le relazioni padre/figlio fra loro
 > * [config.user_override_aree](/dbzero/config/tabelle/user_override_aree) / [config.user_override_oggetti](/dbzero/config/tabelle/user_override_oggetti) / [config.user_override_azioni](/dbzero/config/tabelle/user_override_azioni) — le eccezioni individuali
 > * [config.user_emittenti_fiscali](/dbzero/config/tabelle/user_emittenti_fiscali) — il perimetro di emittenti dell'operatore
 > * [config.scope_policy](/dbzero/config/tabelle/scope_policy) / [config.identita_scope_bindings](/dbzero/config/tabelle/identita_scope_bindings) — le policy di scope e i loro legami
@@ -217,6 +218,14 @@ per gli oggetti. Le leggono i resolver puntuali usati dal backend
 `/me/` consegna al frontend e il pannello permessi. Il frontend non ricalcola
 la catena: legge i livelli gia' risolti.
 
+Un livello cambiato mentre l'operatore lavora lo applica **subito** il backend,
+alla chiamata dopo. Lo schermo lo sa quando rilegge `/me/`, e lo rilegge in tre
+momenti: al primo rifiuto per un livello, all'apertura di una creazione che
+scrive anche altri oggetti (un cliente con i suoi indirizzi e contatti) e quando
+la pagina torna in primo piano. Fino al 2026-12-12 lo rileggeva solo al login e
+al ricaricamento: un pulsante restava acceso su un permesso gia' tolto, e
+l'operatore se ne accorgeva al salvataggio.
+
 > Il default e' sempre il piu' restrittivo: se non c'e' configurazione,
 > l'accesso e' negato.
 
@@ -310,6 +319,44 @@ scheda cliente, e il suo permesso e' sempre quello del cliente.
 `TUTTO`, o togliere il riservato a una tabella del kernel, cambierebbe i
 permessi di tutti: il catalogo e' in sola lettura per l'app (§7.4).
 
+**Le relazioni fra oggetti.** Un oggetto puo' essere un pezzo di altri, come gli
+indirizzi lo sono di un cliente e di un fornitore. Il legame sta in
+[area_model_relations](/dbzero/config/tabelle/area_model_relations), e serve a
+mostrare il figlio accanto ai suoi padri nella matrice dei permessi.
+
+* ⭐ **Il padre raggruppa, non limita**: il livello del figlio resta il suo
+  override sotto il tetto della sua area (§3), qualunque sia il livello del padre.
+* Un figlio puo' avere piu' padri, tutti della **stessa area**. I livelli sono due:
+  un figlio non e' mai padre.
+* Indirizzi, contatti e conti bancari stanno sotto il soggetto, il cliente, il
+  fornitore e il vettore. Il PSP e' un ruolo come gli altri, ma sta nell'area
+  Pagamenti, quindi non e' un loro padre. Un ruolo nuovo che entra a catalogo in
+  Anagrafiche porta con se' le sue relazioni.
+* La possiede il CSV, come il catalogo.
+
+**Le porte di un sotto-oggetto: anche la nascita del padre.** Indirizzi
+(`anagrafiche.indirizzo`, del soggetto e del ruolo), contatti
+(`anagrafiche.contatto`) e conti bancari (`anagrafiche.conto_bancario`) hanno il
+loro livello, che vale **da qualunque scheda** li si apra:
+
+* le rotte e il drawer del figlio chiedono il livello del figlio, non quello del
+  soggetto, del cliente o del fornitore;
+* ⭐ **una rotta che fa nascere il padre chiede `TUTTO` anche sui figli che
+  scrive** (`<metodo>_figli_scritti`, §6.2): un soggetto nasce col suo contatto, un
+  ruolo con la copia degli indirizzi obbligatori. Vale sempre, anche se la richiesta
+  non porta figli. Il cambio di natura di un soggetto lo chiede solo quando porta
+  indirizzi: senza, il soggetto si modifica anche con gli indirizzi in lettura;
+* la scheda del padre **non restituisce** i figli che per chi legge sono `BLOCCATO`:
+  li dà vuoti, e lo schermo dice che l'accesso e' bloccato, non che non ce ne sono;
+* scegliere un indirizzo da un altro dominio (il magazzino, un documento di
+  vendita) e' una lettura: basta `LETTURA`, con `BLOCCATO` la scelta e' spenta.
+
+⚠️ Il livello dei sotto-oggetti lo applicano le rotte e i pulsanti, non il database:
+le scritture di `anagrafiche` non passano da un verbo con guard (§7.4). Un processo
+o un collegamento diretto al database non lo incontra. Fa eccezione l'approvazione di
+una domanda d'iscrizione: `anagrafiche.fn_approva_iscrizione` chiede da se' `TUTTO`
+sul cliente, sull'indirizzo e sul contatto.
+
 **Esempio di uso:** l'amministratore vuole che un operatore del reparto
 Vendite, che ha `TUTTO` sull'area, veda le offerte in sola lettura. Sceglie
 l'oggetto «offerta commerciale» fra quelli personalizzabili e gli assegna
@@ -402,7 +449,8 @@ riceve un override individuale sul model specifico `anagrafiche.clienti`
 a livello `LETTURA`, con motivo descrittivo (es. "Operatore junior:
 puo' vedere i clienti ma non modificarli"). L'override vale solo per
 quel model: tutti gli altri model dell'area restano con il livello del
-profilo del reparto.
+profilo del reparto. Chi ha `TUTTO` sul cliente e `BLOCCATO` sul conto bancario
+lavora sulla scheda del cliente e non ne vede i conti (§4.3).
 
 ### 4.8 Tabella `config.user_override_azioni`
 
@@ -653,6 +701,11 @@ occupano solo di:
    OPERATORE`)
 2. tradurre l'azione DRF in una richiesta di verifica area/azione
 
+⛔ In `ZeroERPPermission` la rotta senza area (`skip_area_check`) è aperta alla sola veste `OPERATORE`.
+Le altre vesti passano solo dove la view dichiara `ogni_veste = True`: le rotte su sé stessi, elencate in
+`test_skip_area_check_registro` (Q-PROFILO-1, Tid 2026-12-12). Prima lo skip apriva a chiunque fosse
+autenticato, e da quando un cliente ha un token suo voleva dire anche al cliente.
+
 **Come funziona (comune a tutte e tre):**
 
 * **Mapping azione DRF → verbo.** `list` e `retrieve` richiedono `view`,
@@ -718,6 +771,15 @@ dall'override; questo copre i rari casi in cui la convenzione
 automatica non e' corretta. La regola sta in una funzione sola,
 `script.fn_area_di_oggetto`: la chiama il resolver del backend e la
 chiamano i verbi del DB.
+
+**I figli che una nascita scrive.** Una view che fa nascere un padre coi suoi
+figli li dichiara per metodo: `post_figli_scritti = (("anagrafiche", "indirizzo"),
+("anagrafiche", "contatto"))`. Dopo il permesso del padre, la permission class chiede
+la scrittura su ognuno; chi non ce l'ha riceve 403 `E_PERMESSO_NEGATO`, lo stesso
+codice del guard dei verbi. La dichiarazione la leggono anche i tool dell'assistente
+e il presidio `backend/apps/core/tests/test_catalogo_oggetti_rotte.py`, che tiene
+l'elenco delle nascite. Il controllo che dipende dal corpo della richiesta usa
+`richiedi_livello_oggetto`, nella view.
 
 **Oggetto ricavato dalla richiesta.** Una view che serve piu' oggetti con la
 stessa rotta — il pannello di configurazione, dove l'oggetto dipende dalla
@@ -816,8 +878,8 @@ popolati insieme o **nessuno**. Il middleware fail-closed con 401 se la
 lettura da `identita_digitali` tramite `identita_id` del JWT fallisce.
 Le policy RLS assumono tripla coerente o fail-closed. L'helper
 `script.fn_current_identita_context()` esegue lettura fail-soft con
-`NULLIF(current_setting(..., true), '')::tipo` e restituisce NULL-tuple
-se la tripla non e' coerente.
+`NULLIF(current_setting(..., true), '')::tipo`, campo per campo: un valore
+che manca e' `NULL`, e chi la usa controlla quelli che gli servono.
 
 **Come funziona, in pratica:**
 
@@ -1017,19 +1079,26 @@ condizione: si apre solo se nessuna veste ha mai avuto un legame SUPER_ADMIN, e 
 chiude da sola alla nascita del primo. Un verbo nuovo senza guard non si appoggia a
 questo: e' l'unico caso in cui chi agisce, per costruzione, non esiste.
 
-⚠️ **Un verbo senza guard, dichiarato: l'accensione di una veste.**
-[`anagrafiche.fn_accendi_veste`](/dbzero/anagrafiche/funzioni/fn_accendi_veste)
-gira come proprietario e non chiama nessun guard, perche' la chiamano richieste senza
-un amministratore: il link dell'invito, che e' anonimo (nessuna GUC d'identita') e
-porta il token, e la persona che accende una propria veste. Una veste revocata la
-ferma il guard della tabella. Il verbo del link c'e':
-[`anagrafiche.fn_accetta_invito_veste`](/dbzero/anagrafiche/funzioni/fn_accetta_invito_veste)
-consuma il token e accende la veste che il token porta, nella stessa transazione, e
-anche lui non ha guard: il permesso e' il token. Il backend passa dal verbo dal
-2026-12-07; fino ad allora consumava il token da se' e chiamava `fn_accendi_veste`,
-che accende la veste spenta che le passa, purche' sia di quella credenziale. ⚠️ Il
-limite resta finche' l'applicazione conserva l'`EXECUTE` su `fn_accendi_veste`, che
-nessun chiamante del backend usa piu': lo ritira il database.
+⚠️ **Verbi senza guard, dichiarati: i link anonimi.** Chi apre un link non ha ancora
+una sessione: il permesso e' il token, o la stessa risposta per tutti.
+
+* [`anagrafiche.fn_accetta_invito_veste`](/dbzero/anagrafiche/funzioni/fn_accetta_invito_veste)
+  consuma il token e accende la veste che il token porta, nella stessa transazione. Una
+  veste revocata la ferma il guard della tabella. L'accensione da sola,
+  [`anagrafiche.fn_accendi_veste`](/dbzero/anagrafiche/funzioni/fn_accendi_veste),
+  non chiede il token: e' riservata al proprietario, e l'applicazione non la esegue.
+* [`anagrafiche.fn_invito_del_token`](/dbzero/anagrafiche/funzioni/fn_invito_del_token) e
+  [`anagrafiche.fn_reset_del_token`](/dbzero/anagrafiche/funzioni/fn_reset_del_token) dicono se
+  un link vale, senza consumarlo.
+* [`anagrafiche.fn_conferma_reset_password`](/dbzero/anagrafiche/funzioni/fn_conferma_reset_password)
+  consuma il token e scrive la password.
+* [`anagrafiche.fn_emetti_reset_password`](/dbzero/anagrafiche/funzioni/fn_emetti_reset_password)
+  registra il link di reset di una credenziale accesa. Non restituisce il link, che va solo
+  all'email della credenziale.
+
+L'emissione di un **invito** invece ha il suo guard:
+[`anagrafiche.fn_emetti_invito_veste`](/dbzero/anagrafiche/funzioni/fn_emetti_invito_veste)
+chiede il permesso sulla veste, come la revoca.
 
 ⚠️ **Funzioni senza guard per i test, dichiarate: le fixture dei pgTAP.**
 [`dbops.fn_pgtap_fixture_crea_operatore`](/dbzero/dbops/funzioni/fn_pgtap_fixture_crea_operatore)
@@ -1040,8 +1109,10 @@ farsi creare. [`dbops.fn_pgtap_crea_veste`](/dbzero/dbops/funzioni/fn_pgtap_crea
 fa nascere una veste dalla funzione che la crea, senza l'invito;
 [`dbops.fn_pgtap_imposta_veste`](/dbzero/dbops/funzioni/fn_pgtap_imposta_veste)
 e [`dbops.fn_pgtap_cancella_veste`](/dbzero/dbops/funzioni/fn_pgtap_cancella_veste)
-mettono una veste nello stato del caso, o la tolgono, dove l'applicazione non aggiorna
-e non cancella le vesti; una veste revocata non la toccano. Girano come proprietario e l'applicazione le esegue. Al posto del guard
+mettono una veste nello stato del caso, o la tolgono;
+[`dbops.fn_pgtap_inserisci_veste`](/dbzero/dbops/funzioni/fn_pgtap_inserisci_veste)
+inserisce la riga nuda che prova i controlli della tabella. Servono perche' l'applicazione
+non scrive le vesti; una veste revocata non la toccano. Girano come proprietario e l'applicazione le esegue. Al posto del guard
 le chiude l'**ambiente**: partono solo dove sono ammessi i dati di sviluppo, come il
 provisioning, e in PRODUZIONE rifiutano (`E_DATI_DI_SVILUPPO_IN_PRODUZIONE`).
 L'ambiente l'applicazione non lo cambia. Il limite e' quello del provisioning: su
@@ -1056,9 +1127,10 @@ l'amministratore ragiona come sempre, per area, azione e oggetto.
 * l'applicazione perde `INSERT`/`UPDATE`/`DELETE` sulle tabelle che il verbo
   protegge. La postura si dichiara nel loop dei grant, non con un `REVOKE`
   sparso: l'elenco delle tabelle in sola lettura per l'app e' la lista
-  `v_tabelle_sola_lettura_app` del loop. Una tabella in cui l'app inserisce ancora,
-  ma non aggiorna e non cancella, sta in `v_tabelle_app_solo_insert` (le vesti, finche'
-  nascono anche da un `INSERT` dell'app);
+  `v_tabelle_sola_lettura_app` del loop;
+* dove anche **leggere** e' una strada (i token monouso, `config.token_monouso`),
+  l'applicazione non ha nessun privilegio: la lista e' `v_tabelle_nessun_accesso_app`.
+  Quello che le serve sapere glielo dice un verbo;
 * sulle **viste** l'applicazione ha solo `SELECT`, in tutto il database: una
   vista aggiornabile che gira coi permessi del suo proprietario scriverebbe la
   tabella sotto, e aggirerebbe la sola lettura. Una vista non e' una strada per
@@ -1193,6 +1265,11 @@ diversi con un solo form. Scrive con un verbo generico,
   `config.fn_pannello_colonne_scrivibili`: la usa il verbo per accettare i
   campi e il backend per costruire il form. Un campo che non si scrive e'
   rifiutato col suo nome, non scartato;
+* **dove le righe le porta il programma, dal pannello non ne nascono**
+  (`ammette_righe_nuove` spento nella lista): il pannello cambia solo le
+  colonne dell'installazione. Per le causali di magazzino la descrizione e
+  l'ordine; il verso e le regole, che il codice interpreta, restano al
+  programma;
 * **niente tabelle con perimetro**: il verbo, da proprietario, non vede la
   RLS, e ricopiare in un verbo generico le policy di ogni tabella ne farebbe
   una seconda sede. Le tabelle con RLS stanno nelle tendine e si scrivono dai
@@ -1530,6 +1607,15 @@ erDiagram
         boolean riservato
     }
 
+    area_model_relations {
+        int id PK
+        varchar padre_app_label FK
+        varchar padre_model_name FK
+        varchar figlio_app_label FK
+        varchar figlio_model_name FK
+        int area_id FK
+    }
+
     user_override_oggetti {
         bigint id PK
         int auth_user_id FK
@@ -1541,6 +1627,7 @@ erDiagram
     emittenti_fiscali ||--o{ user_emittenti_fiscali : "limita a"
     aree_funzionali ||--o{ area_model_overrides : "assegna l'area"
     area_model_overrides ||--o{ user_override_oggetti : "solo se non riservato"
+    area_model_overrides ||--o{ area_model_relations : "padre o figlio, nella stessa area"
 ```
 
 > **Nota:** `user_emittenti_fiscali` e' l'assegnazione **1-a-1** fra operatore ed
@@ -1620,13 +1707,6 @@ coerente con la filosofia di Zero ERP.
   `CLIENTE`, sui conti della sua azienda) stanno sulle stesse tabelle e si aprono
   solo a una sessione con quella veste; le vesti e i loro legami sono sotto il
   perimetro dell'azienda (§6.3).
-- **Permessi sotto-oggetti:** oggi indirizzi e contatti non sono a catalogo e
-  valgono come la loro area. L'evoluzione prevista li porta a catalogo come
-  oggetti con un permesso proprio (es. "TUTTO su cliente, BLOCCATO sugli
-  indirizzi"), che vale da qualunque scheda li si apra e resta sotto il tetto
-  della sua area. Il padre non limita il figlio: serve a mostrarlo raggruppato
-  sotto di lui nella matrice del pannello per area, non su una schermata ad
-  albero (scartata il 2026-09-05). Un figlio puo' avere piu' padri.
 - **Ambito per unita' organizzativa sui dati:** limitare la visibilita' delle righe
   per reparto.
 - **Workflow permissions:** stati avanzati (es. transizione BOZZA → EMESSA) come
@@ -1634,8 +1714,8 @@ coerente con la filosofia di Zero ERP.
 - **Audit trail permessi:** log storico delle modifiche ai profili e agli override.
 - **Dashboard permessi operatore:** la vista riepilogativa "cosa puo' fare questo
   utente" e' coperta dall'endpoint dei permessi effettivi (§13) e dal pannello
-  per area dell'operatore; il padre/figlio nella matrice arrivera' con i
-  sotto-oggetti.
+  per area dell'operatore, dove un figlio ha una riga sola, dopo i suoi padri,
+  con i padri nominati («di: …»).
 
 ---
 
@@ -1660,6 +1740,11 @@ Serve quando un operatore risulta `BLOCCATO` su un model specifico e bisogna
 distinguere la causa: override oggetto, profilo dell'area, tetto dell'area o
 configurazione assente. Per il tetto, il pannello permessi dell'operatore mostra
 la voce come «limitata dall'area».
+
+Se un operatore ha `TUTTO` sul cliente, sul fornitore o sul soggetto e la
+**creazione** gli viene rifiutata (`E_PERMESSO_NEGATO`, col «Salva» spento e il motivo
+a schermo), la causa e' un figlio: `indirizzo` o `contatto` non sono in `TUTTO`
+(§4.3). Lo stesso per «Approva» su una domanda d'iscrizione, che crea un cliente.
 
 ### 13.2 L'audit degli override
 

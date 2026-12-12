@@ -1,0 +1,100 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL TOKEN E' DEI VERBI: L'APP NON HA PIU' NESSUN PRIVILEGIO SULLA TABELLA
+#   Brief: brief-db-accessi-area-clienti §5.15.16, F, giro 2 del punto 26
+#   (Q-P26-1 (a), Tid 2026-12-10).
+#
+# CHE COSA
+#   - config.token_monouso: REVOKE ALL all'app, lettura compresa. Un token scritto
+#     a mano vale una password o una veste. Il backend non ha piu' istruzioni sulla
+#     tabella (passaggio del 2026-12-10); le funzioni che la leggono sono SECURITY
+#     DEFINER, o chiamate solo da quelle. REVOKE ALL toglie anche i privilegi di
+#     colonna.
+#   - anagrafiche.fn_togli_revoca_veste: senza EXECUTE per l'app. La chiama
+#     anagrafiche.fn_emetti_invito_veste, che scrive anche il link.
+#   - script.fn_azzera_tentativi_credenziale: senza EXECUTE per l'app. Non ha un
+#     guard, e aperta toglie il freno a qualunque credenziale. La chiamano il login
+#     e la conferma del reset.
+#   La sequenza dell'id resta com'e': senza l'INSERT non serve a niente.
+#
+# LE SEDI (linee-guida-sql §11.8)
+#     1. questo forward, per dbdev;
+#     2. il loop 90_end/ci_apply/20260205-41: v_tabelle_nessun_accesso_app (nuova)
+#        e v_fn_riservate;
+#     3. scripts/sql/provision_zeroerp.sql: «IL TOKEN E' DEI VERBI» e «LA PORTA
+#        SULLE FUNZIONI».
+#   Presidio: config/test-token-postura-app-v1.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261210-60-postura-token-chiuso-all-app-mctit.yaml
+
+  - changeSet:
+      id: 20261210-60-postura-token-chiuso-all-app
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        L'app perde ogni privilegio su config.token_monouso; anagrafiche.fn_togli_revoca_veste e
+        script.fn_azzera_tentativi_credenziale sono riservate al proprietario. Brief:
+        brief-db-accessi-area-clienti §5.15.16.
+      preConditions:
+        - onFail: HALT
+        - and:
+            - tableExists:
+                schemaName: config
+                tableName: token_monouso
+            - sqlCheck:
+                expectedResult: "1"
+                sql: |
+                  SELECT count(*)
+                    FROM pg_catalog.pg_proc p
+                    JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+                   WHERE n.nspname = 'anagrafiche'
+                     AND p.proname = 'fn_emetti_invito_veste';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $porta$
+              BEGIN
+                  REVOKE EXECUTE ON FUNCTION anagrafiche.fn_togli_revoca_veste(anagrafiche.identita_digitali.id%TYPE) FROM PUBLIC;
+                  REVOKE EXECUTE ON FUNCTION script.fn_azzera_tentativi_credenziale(integer, inet) FROM PUBLIC;
+                  REVOKE ALL ON TABLE config.token_monouso FROM PUBLIC;
+
+                  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      RAISE NOTICE 'Ruolo zeroerp_app non presente: skip della postura del token.';
+                      RETURN;
+                  END IF;
+
+                  REVOKE EXECUTE ON FUNCTION anagrafiche.fn_togli_revoca_veste(anagrafiche.identita_digitali.id%TYPE) FROM zeroerp_app;
+                  REVOKE EXECUTE ON FUNCTION script.fn_azzera_tentativi_credenziale(integer, inet) FROM zeroerp_app;
+                  REVOKE ALL ON TABLE config.token_monouso FROM zeroerp_app;
+              END
+              $porta$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Riapre all'app. Senza togliere le voci dal loop 20260205-41 e dal provisioning, la
+              -- passata ci_apply successiva richiude.
+              DO $riapri$
+              BEGIN
+                  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      RETURN;
+                  END IF;
+                  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE config.token_monouso TO zeroerp_app;
+                  GRANT EXECUTE ON FUNCTION anagrafiche.fn_togli_revoca_veste(anagrafiche.identita_digitali.id%TYPE) TO zeroerp_app;
+                  GRANT EXECUTE ON FUNCTION script.fn_azzera_tentativi_credenziale(integer, inet) TO zeroerp_app;
+              END
+              $riapri$;

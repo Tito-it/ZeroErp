@@ -687,14 +687,15 @@ WHERE to_regclass(t.nome) IS NOT NULL
 -- ⭐ GLI OVERRIDE E I CATALOGHI DEI PERMESSI (dal 2026-11-27): brief
 --   brief-db-porte-aperte-dalla-sola-guc, giro 10-quater. Gli override utente li
 --   scrivono i verbi DEFINER col guard del SUPER_ADMIN, il provisioning di
---   sviluppo e i builder dei pgTAP dai verbi; i due cataloghi solo il seed.
---   Stesso elenco di `v_tabelle_sola_lettura_app` nel loop 20260205-41 e del
---   forward 90_end/20261126-62; `db/pgtap/config/test-porta-override-permessi-v1.sql`
+--   sviluppo e i builder dei pgTAP dai verbi; i due cataloghi solo il seed, e dal
+--   2026-12-11 anche le relazioni fra gli oggetti (config.area_model_relations).
+--   Stesso elenco di `v_tabelle_sola_lettura_app` nel loop 20260205-41 e dei
+--   forward 90_end/20261126-62 e 90_end/20261211-04; `db/pgtap/config/test-porta-override-permessi-v1.sql`
 --   lo dice se non lo fa.
 SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
 FROM (VALUES ('config.user_override_aree'), ('config.user_override_azioni'),
              ('config.user_override_oggetti'), ('config.azioni_processo'),
-             ('config.area_model_overrides')) AS t(nome)
+             ('config.area_model_overrides'), ('config.area_model_relations')) AS t(nome)
 WHERE to_regclass(t.nome) IS NOT NULL
 \gexec
 
@@ -741,17 +742,27 @@ FROM (VALUES ('config.iscrizioni_provenienze')) AS t(nome)
 WHERE to_regclass(t.nome) IS NOT NULL
 \gexec
 
--- ⭐ LE VESTI SI CAMBIANO DAI VERBI (dal 2026-11-27): brief
---   brief-db-accessi-area-clienti, passo 3c. Su `anagrafiche.identita_digitali`
---   l'applicazione legge e inserisce, ma non aggiorna e non cancella: accensione,
---   revoca, nuovo invito, invito spedito e riattivazione sono verbi DEFINER, e la
---   fixture dei test e' dbops.fn_pgtap_imposta_veste. L'INSERT resta finche' la
---   veste non nasce solo dai verbi (il giro della veste cliente). Stesso elenco di
---   `v_tabelle_app_solo_insert` nel loop 20260205-41 e del forward
---   90_end/20261127-09; `db/pgtap/anagrafiche/test-vesti-postura-app-v1.sql` lo dice
---   se non lo fa.
-SELECT format('REVOKE UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
+-- ⭐ LE VESTI SI CAMBIANO DAI VERBI (dal 2026-11-27; dal 2026-12-10 anche la
+--   nascita): brief brief-db-accessi-area-clienti, passo 3c e §5.15.16, F. Su
+--   `anagrafiche.identita_digitali` l'applicazione legge soltanto: nascita,
+--   accensione, revoca, nuovo invito, invito spedito e riattivazione sono verbi
+--   DEFINER, e la fixture dei test e' dbops.fn_pgtap_imposta_veste. Stesso elenco
+--   di `v_tabelle_sola_lettura_app` nel loop 20260205-41 e del forward
+--   90_end/20261210-16; `db/pgtap/anagrafiche/test-vesti-postura-app-v1.sql` lo
+--   dice se non lo fa.
+SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
 FROM (VALUES ('anagrafiche.identita_digitali')) AS t(nome)
+WHERE to_regclass(t.nome) IS NOT NULL
+\gexec
+
+-- ⭐ IL TOKEN E' DEI VERBI (dal 2026-12-11): brief brief-db-accessi-area-clienti
+--   §5.15.16, F. Su `config.token_monouso` l'applicazione non ha NESSUN privilegio,
+--   nemmeno la lettura: un token scritto a mano vale una password o una veste, e ci
+--   arrivano solo i verbi DEFINER. Stesso elenco di `v_tabelle_nessun_accesso_app`
+--   nel loop 20260205-41 e del forward 90_end/20261210-60;
+--   `db/pgtap/config/test-token-postura-app-v1.sql` lo dice se non lo fa.
+SELECT format('REVOKE ALL ON TABLE %s FROM %I', t.nome, :'app_role')
+FROM (VALUES ('config.token_monouso')) AS t(nome)
 WHERE to_regclass(t.nome) IS NOT NULL
 \gexec
 
@@ -809,6 +820,11 @@ WHERE (n.nspname, p.proname) IN (
         ('magazzino', 'fn_scrivi_movimento'), ('magazzino', 'fn_ricalcola_valore_giacenza'),
         -- ⭐ Dal 2026-09-28 (Lotto 3): lo storno. Forward 90_end/20260928-83.
         ('magazzino', 'fn_storna_movimenti_sorgente'),
+        -- ⭐ Dal 2026-12-10 i lucchetti del registro e il consumo dei blocchi: ci si arriva
+        --   solo dalla primitiva, dai posting e dallo storno. La revoca nasce nei changeSet
+        --   20261209-15, -20 e -21; brief brief-db-revisione-magazzino (§13).
+        ('magazzino', 'fn_prendi_lucchetti_registro'), ('magazzino', 'fn_consuma_blocchi'),
+        ('magazzino', 'fn_riapri_blocchi_consumati'),
         -- ⭐ Dal 2026-10-01 i posting della bolla e del reso stanno in vendite
         --   (erano magazzino.fn_posta_ddt / fn_posta_reso dal 28-09): il registro
         --   non legge le tabelle dei documenti. Forward 90_end/20261001-24; brief
@@ -864,7 +880,19 @@ WHERE (n.nspname, p.proname) IN (
         --   verbi DEFINER. Forward 90_end/20261206-75; presidio anagrafiche/test-iscrizione-v1.
         ('anagrafiche', 'fn_applica_conferma_iscrizione'),
         ('anagrafiche', 'fn_esito_conferma_iscrizione'),
-        ('anagrafiche', 'fn_crea_soggetto_da_iscrizione'))
+        ('anagrafiche', 'fn_crea_soggetto_da_iscrizione'),
+        -- ⭐ Dal 2026-12-10 l'accensione della veste (non chiede il token: ci si arriva
+        --   dal link, anagrafiche.fn_accetta_invito_veste) e i due building block dei
+        --   verbi del link. Forward 90_end/20261210-16; presidio config/test-token-verbi-v1.
+        ('anagrafiche', 'fn_accendi_veste'),
+        ('config', 'fn_leggi_token'),
+        ('config', 'fn_spegni_token_pendenti'),
+        -- ⭐ Dal 2026-12-11 il segno della revoca (ci si arriva dall'invito,
+        --   anagrafiche.fn_emetti_invito_veste) e il freno del login (dal login e dalla
+        --   conferma del reset). Forward 90_end/20261210-60; presidio
+        --   config/test-token-postura-app-v1.
+        ('anagrafiche', 'fn_togli_revoca_veste'),
+        ('script', 'fn_azzera_tentativi_credenziale'))
   AND p.prokind = 'f'
 \gexec
 

@@ -1,0 +1,69 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# UN DEPOSITO E UNO SCAFFALE SI RITIRANO: obsoleto_dal su magazzini e ubicazioni
+#   Brief: brief-db-revisione-magazzino §15.
+#
+#   ── PERCHE' ──────────────────────────────────────────────────────────
+#   Un magazzino che ha lavorato non si spegne: attivo vuol dire «esiste», e chi lo nomina
+#   (movimenti, documenti) lo tiene acceso. Mancava l'altro asse, «si usa ancora»: la ricetta
+#   di obsoleto_dal, come per l'azienda e il conto bancario.
+#
+#   ⚠️ Qui ritirato vuol dire anche VUOTO (Q20): il ritiro chiede saldo zero e niente in
+#   sospeso, e da ritirato non entra ne' esce piu' niente, storni compresi. Per questo la
+#   data non si programma (Q21): le regole stanno nel guard e in
+#   script.fn_check_magazzino_ritirabile.
+#
+#   Il CHECK: il magazzino che una bolla prende da sola dev'essere in uso. La frase per chi
+#   opera la da' il guard; qui c'e' la rete.
+#   Rollback: forward-only.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/magazzino/20261210-34-alter-magazzini-ubicazioni-add-obsoleto-dal-mctit.yaml
+
+  - changeSet:
+      id: 20261210-34-alter-magazzini-ubicazioni-add-obsoleto-dal
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        magazzino.magazzini e magazzino.ubicazioni: la colonna obsoleto_dal (data di ritiro). Il
+        magazzino predefinito e' attivo e non ritirato (chk_magazzini_predefinito_in_uso).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: >
+              SELECT count(*) FROM magazzino.magazzini WHERE predefinito AND NOT attivo;
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE magazzino.magazzini
+                ADD COLUMN obsoleto_dal date NULL;
+
+              ALTER TABLE magazzino.ubicazioni
+                ADD COLUMN obsoleto_dal date NULL;
+
+              ALTER TABLE magazzino.magazzini
+                ADD CONSTRAINT chk_magazzini_predefinito_in_uso
+                CHECK (NOT predefinito OR (attivo AND obsoleto_dal IS NULL));
+
+              COMMENT ON COLUMN magazzino.magazzini.obsoleto_dal IS
+                'Data dalla quale il magazzino e'' ritirato: NULL = in uso. Il predicato e'' script.fn_e_obsoleto. Un magazzino si ritira solo vuoto (saldo zero in ogni posizione, nessun blocco aperto, nessun documento che possa ancora muovere merce li'': script.fn_check_magazzino_ritirabile), con una data che va dal giorno dell''ultimo movimento a oggi: il ritiro non si programma, perche'' il saldo zero di oggi non vale per domani. Da ritirato non entra ne'' esce niente, storni compresi (E_MAG_MAGAZZINO_RITIRATO), e nessun documento nuovo lo nomina (E_CATALOGO_OBSOLETO_NUOVA_ISTANZA). Per correggere si toglie la data: il magazzino torna in uso. NON tocca attivo, che resta per il magazzino mai usato, creato per errore.';
+              COMMENT ON COLUMN magazzino.ubicazioni.obsoleto_dal IS
+                'Data dalla quale l''ubicazione e'' ritirata: NULL = in uso. Il predicato e'' script.fn_e_obsoleto. Un''ubicazione si ritira solo vuota, con le stesse regole del magazzino (script.fn_check_magazzino_ritirabile), e solo se non contiene altre ubicazioni in uso. Da ritirata non entra ne'' esce niente, storni compresi (E_MAG_UBICAZIONE_RITIRATA), e nessuna riga nuova la nomina (E_CATALOGO_OBSOLETO_NUOVA_ISTANZA). Togliere la data la riporta in uso, se quella che la contiene e'' in uso. NON tocca attivo, che resta per l''ubicazione mai usata, creata per errore.';
+              COMMENT ON COLUMN magazzino.magazzini.attivo IS
+                'Il magazzino esiste. Un magazzino nominato da movimenti o documenti non si spegne: si ritira con obsoleto_dal (E_ATTIVO_BLOCK_SI_RITIRA). Per sapere se si puo'' scegliere servono tutti e due: attivo, e non ritirato.';
+              COMMENT ON COLUMN magazzino.magazzini.predefinito IS
+                'Il magazzino che una bolla prende quando nasce senza. Al massimo uno per azienda (uq_mag_magazzini_predefinito_emittente), attivo e non ritirato (chk_magazzini_predefinito_in_uso; la frase la da'' E_MAG_PREDEFINITO_NON_IN_USO).';
+              COMMENT ON CONSTRAINT chk_magazzini_predefinito_in_uso ON magazzino.magazzini IS
+                'Il magazzino predefinito e'' attivo e non ritirato: una bolla che nasce senza magazzino lo prende da sola.';

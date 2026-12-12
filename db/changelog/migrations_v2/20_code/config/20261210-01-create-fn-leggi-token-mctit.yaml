@@ -1,0 +1,96 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# config.fn_leggi_token: la lettura del token, senza consumarlo
+#   Brief: brief-db-accessi-area-clienti §5.15.16, F, «Il disegno del giro DB».
+#
+# CHE COSA
+#   «Il token vale, e di chi e'?» la chiedono le pagine dei link (il reset,
+#   l'invito, l'iscrizione) e i verbi che consumano, che prima prendono il
+#   lucchetto su chi lo possiede. Era scritta dentro
+#   anagrafiche.fn_iscrizione_del_token, che passa da qui col 20261210-05.
+#
+# POSTURA
+#   INVOKER, riservata al proprietario (90_end/20261210-16 e le altre due sedi).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/config/20261210-01-create-fn-leggi-token-mctit.yaml
+
+  - changeSet:
+      id: 20261210-01-create-fn-leggi-token
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        config.fn_leggi_token: il token non usato e non scaduto, per hash e tipi, senza consumarlo.
+        Brief: brief-db-accessi-area-clienti §5.15.16.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION config.fn_leggi_token(
+                  p_token_hash config.token_monouso.token_hash%TYPE,
+                  p_tipi       text[])  -- un elenco di tipi: nessuna colonna
+              RETURNS TABLE(
+                  tipo          config.token_monouso.tipo%TYPE,
+                  auth_user_id  config.token_monouso.auth_user_id%TYPE,
+                  iscrizione_id config.token_monouso.iscrizione_id%TYPE,
+                  identita_id   config.token_monouso.identita_id%TYPE)
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY INVOKER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Dire se il token p_token_hash vale, per uno dei tipi
+                  --   p_tipi, e di chi e', senza consumarlo.
+                  --
+                  -- Regole:
+                  --   - tipi NULL o vuoti: E_SCRIPT_CHIAMATA_NON_VALIDA;
+                  --   - token che non vale: zero righe.
+                  -- =========================================================
+                  IF COALESCE(cardinality(p_tipi), 0) = 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'config', 'config.fn_leggi_token', 'E_SCRIPT_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('tipi', p_tipi),
+                          NULL::uuid,
+                          'config.fn_leggi_token',
+                          'tipi di token mancanti');
+                  END IF;
+
+                  RETURN QUERY
+                  SELECT t.tipo, t.auth_user_id, t.iscrizione_id, t.identita_id
+                    FROM config.token_monouso t
+                   WHERE t.token_hash = p_token_hash
+                     AND t.tipo = ANY (p_tipi)
+                     AND NOT t.utilizzato
+                     AND t.scadenza > now();
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION config.fn_leggi_token(config.token_monouso.token_hash%TYPE, text[]) IS
+                  'La lettura del token monouso senza consumarlo, in un punto solo: per hash e tipi ammessi, il '
+                  'token non usato e non scaduto, e di chi e'' (la credenziale e la veste, o la domanda '
+                  'd''iscrizione). E'' la stessa condizione di config.fn_consuma_token. Il token che non vale '
+                  '(scaduto, usato, inesistente, di un altro tipo) rende zero righe. Tipi mancanti: '
+                  'E_SCRIPT_CHIAMATA_NON_VALIDA. Chi poi consuma la usa per prendere il lucchetto su chi '
+                  'possiede il token prima del token stesso. Riceve l''hash, mai il token in chiaro. Senza '
+                  'EXECUTE per l''app: la chiamano i verbi SECURITY DEFINER del link (reset della password, '
+                  'invito di una veste, domanda d''iscrizione).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS config.fn_leggi_token(config.token_monouso.token_hash%TYPE, text[]);

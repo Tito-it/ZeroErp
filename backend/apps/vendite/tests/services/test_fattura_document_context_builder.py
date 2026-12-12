@@ -186,13 +186,13 @@ class BuildContextFatturaTests(SimpleTestCase):
     def test_build_context_righe_propagate(self) -> None:
         builder, _, righe_repo = _builder([
             {
-                "riga_key": "R:1", "articolo_descrizione": "Art A",
+                "riga_key": "R:1", "kit_key": None, "articolo_descrizione": "Art A",
                 "quantita": "2", "prezzo_unitario": "10.00",
                 "sconto_percentuale": "0.00", "importo_riga": "20.00",
                 "componenti": None,
             },
             {
-                "riga_key": "R:2", "articolo_descrizione": "Art B",
+                "riga_key": "R:2", "kit_key": None, "articolo_descrizione": "Art B",
                 "quantita": "1", "prezzo_unitario": "5.00",
                 "sconto_percentuale": "0.00", "importo_riga": "5.00",
                 "componenti": None,
@@ -214,7 +214,7 @@ class BuildContextFatturaTests(SimpleTestCase):
     def test_build_context_righe_chiavi_di_contratto(self) -> None:
         builder, _, _ = _builder([
             {
-                "riga_key": "R:1", "riga_nr": 1, "descrizione": "Riga",
+                "riga_key": "R:1", "kit_key": None, "riga_nr": 1, "descrizione": "Riga",
                 "uom_codice": "PZ", "iva_codice": "22",
                 "quantita": "2", "prezzo_unitario": "10.00",
                 "sconto_percentuale": "0.00", "importo_riga": "20.00",
@@ -239,7 +239,7 @@ class BuildContextFatturaTests(SimpleTestCase):
     def test_build_context_kit_porta_i_componenti_dentro(self) -> None:
         builder, _, _ = _builder([
             {
-                "riga_key": "K:42:abc", "tipo_riga": "KIT_PADRE", "riga_nr": 3,
+                "riga_key": "K:42:abc", "kit_key": "abc", "tipo_riga": "KIT_PADRE", "riga_nr": 3,
                 "descrizione": "Kit", "quantita": "1.000000",
                 "importo_riga": "150.000000", "componenti_numero": 2,
                 "componenti": [
@@ -267,7 +267,7 @@ class BuildContextFatturaTests(SimpleTestCase):
     def test_build_context_componente_valorizzato_porta_i_suoi_numeri(self) -> None:
         builder, _, _ = _builder([
             {
-                "riga_key": "K:42:def", "tipo_riga": "KIT_PADRE", "riga_nr": 1,
+                "riga_key": "K:42:def", "kit_key": "def", "tipo_riga": "KIT_PADRE", "riga_nr": 1,
                 "descrizione": "Kit senza resto", "quantita": "1.000000",
                 "prezzo_unitario": None, "importo_riga": None,
                 "componenti_numero": 2,
@@ -302,14 +302,14 @@ class BuildContextFatturaTests(SimpleTestCase):
         from datetime import date
         builder, _, _ = _builder([
             {
-                "riga_key": "K:42:gen", "tipo_riga": "KIT_PADRE", "riga_nr": 1,
+                "riga_key": "K:42:gen", "kit_key": "gen", "tipo_riga": "KIT_PADRE", "riga_nr": 1,
                 "descrizione": "Kit", "quantita": "1.000000",
                 "importo_riga": "250.00", "componenti": None,
                 "competenza_dal": date(2026, 1, 1), "competenza_al": date(2026, 1, 31),
                 "ha_periodo": True,
             },
             {
-                "riga_key": "R:7", "riga_nr": 2, "descrizione": "Riga",
+                "riga_key": "R:7", "kit_key": None, "riga_nr": 2, "descrizione": "Riga",
                 "quantita": "1", "importo_riga": "10.00", "componenti": None,
                 "competenza_dal": date(2026, 2, 3), "competenza_al": date(2026, 2, 3),
                 "ha_periodo": False,
@@ -332,7 +332,7 @@ class BuildContextFatturaTests(SimpleTestCase):
     def test_build_context_kit_senza_quantita_resta_senza(self) -> None:
         builder, _, _ = _builder([
             {
-                "riga_key": "K:42:nc", "tipo_riga": "KIT_PADRE", "riga_nr": 1,
+                "riga_key": "K:42:nc", "kit_key": "nc", "tipo_riga": "KIT_PADRE", "riga_nr": 1,
                 "descrizione": "Kit reso in parte", "quantita": None,
                 "prezzo_unitario": None, "importo_riga": "-230.00",
                 "componenti": None, "ha_periodo": False,

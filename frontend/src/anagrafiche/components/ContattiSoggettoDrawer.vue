@@ -4,7 +4,7 @@
 // Lista contatti esistenti (click per modifica) + aggiungi nuovo.
 
 import { useI18n } from 'vue-i18n'
-import { useInjectReadonly } from '../../core/composables/useReadonlyMode'
+import { useReadonlyMode } from '../../core/composables/useReadonlyMode'
 import { useContattoForm } from '../composables/useContattoForm'
 import { useSoggettoRuoloCollection } from '../composables/useSoggettoRuoloCollection'
 import {
@@ -13,16 +13,20 @@ import {
   listRuoloContatti, createRuoloContatto,
   updateRuoloContatto, deleteRuoloContatto, rendiPredefinitoRuoloContatto
 } from '../api/anagrafiche'
-import { DRAWER_WIDTH, MANAGE_ICONS, RECAPITO_ICONS, STATUS_ICONS } from '../../core/constants'
+import { DRAWER_WIDTH, MANAGE_ICONS, READONLY_DOMAINS, READONLY_MODELS, RECAPITO_ICONS, STATUS_ICONS } from '../../core/constants'
 import ContattoForm from './ContattoForm.vue'
 import AppDrawer from '../../core/components/AppDrawer.vue'
 import PredefinitoSegno from '../../core/components/PredefinitoSegno.vue'
 import FormFooter from '../../core/components/FormFooter.vue'
+import AccessoBloccatoPanel from '../../core/components/AccessoBloccatoPanel.vue'
 import Button from 'primevue/button'
 import Tag from 'primevue/tag'
 
 const { t } = useI18n()
-const isReadonly = useInjectReadonly()
+// Drawer autonomo: il contatto e' un oggetto col suo livello
+// (`anagrafiche.contatto`), qualunque sia la scheda che lo apre. L'OR di
+// useReadonlyMode tiene comunque la sola lettura ereditata dal padre.
+const { isReadonly, isBlocked } = useReadonlyMode(READONLY_DOMAINS.ANAGRAFICHE, READONLY_MODELS.CONTATTO)
 const contatto = useContattoForm()
 
 // Context 'soggetto' (default) o 'ruolo': determina quale set di API usare.
@@ -57,7 +61,8 @@ const {
   annullaForm,
   chiudiConConferma,
 } = useSoggettoRuoloCollection({
-  visible: () => props.visible,
+  // Con il contatto BLOCCATO la lista non si chiede: sarebbe un 403.
+  visible: () => props.visible && !isBlocked.value,
   context: () => props.context,
   ownerId: () => props.soggettoId,
   istanzaUtilityId: () => props.istanzaUtilityId,
@@ -117,13 +122,15 @@ function onRendiPredefinito(c) {
     :footer="formMode ? 'nessuno' : 'chiudi'"
     @update:visible="(v) => emit('update:visible', v)"
   >
+    <AccessoBloccatoPanel v-if="isBlocked" />
+
     <!-- Loading -->
-    <div v-if="listLoading" class="app-loading">
+    <div v-else-if="listLoading" class="app-loading">
       <i :class="STATUS_ICONS.CARICAMENTO" />
     </div>
 
     <!-- Lista contatti esistenti -->
-    <template v-if="!listLoading">
+    <template v-if="!isBlocked && !listLoading">
       <div v-if="contattiList.length === 0 && !formMode" class="app-empty-state">
         <i :class="MANAGE_ICONS.CONTATTI" />
         <p>{{ t('anagrafiche.contatto.nessun_contatto') }}</p>

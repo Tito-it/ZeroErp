@@ -2,7 +2,8 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import App from './App.vue'
 import { creaRouter } from './router'
-import { leggiBaseDellaPorta } from './core/api/porta'
+import { leggiPortaDellaPagina } from './core/api/porta'
+import { registraPortaDellaPagina } from './core/portaDellaPagina'
 import { registraRouter } from './core/routerApp'
 import i18n, { loadLocaleMessages, DEFAULT_LOCALE } from './core/i18n'
 import { autoResetPlugin } from './core/pinia-plugins/auto-reset'
@@ -57,17 +58,19 @@ installaEscapeSoloInCima()
 // ⭐ Il router nasce sulla BASE della porta da cui si entra (P-PERCORSO-2 di
 //    brief-db-accessi-area-clienti, 2026-12-04): `/Rossi/` su
 //    `portale.it/Rossi/login`, `/` per la pagina dell'operatore. La domanda
-//    al backend va insieme alle traduzioni, prima del primo disegno.
+//    al backend va insieme alle traduzioni, prima del primo disegno. La stessa
+//    risposta dice al form di login per chi e' la pagina (`portaDellaPagina`).
 async function bootstrap() {
   const active = i18n.global.locale.value
-  const [base] = await Promise.all([
-    leggiBaseDellaPorta(),
+  const [porta] = await Promise.all([
+    leggiPortaDellaPagina(),
     loadLocaleMessages(active),
   ])
   if (active !== DEFAULT_LOCALE) {
     await loadLocaleMessages(DEFAULT_LOCALE)
   }
-  const router = creaRouter(base)
+  registraPortaDellaPagina(porta)
+  const router = creaRouter(porta.base)
   registraRouter(router)
   app.use(router)
   app.mount('#app')

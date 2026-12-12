@@ -13,7 +13,9 @@ La tabella sta in `anagrafiche`, la gestione in Pagamenti, accanto ai canali (D-
 Tutti gli endpoint stanno sotto `/api/v1/pagamenti/psp/`, con JWT e l'envelope standard
 `{"data": ...}`. Le view sono le basi del building block delle specializzazioni
 (`apps/anagrafiche/api/views_specializzazioni.py`), con `area_funzionale = "pagamenti"` e
-`model_permission = ("pagamenti", "psp")` su tutti gli endpoint, export compreso. La logica è di
+`model_permission = ("pagamenti", "psp")` su tutti gli endpoint, export compreso. La creazione chiede
+anche `TUTTO` su `contatto` e su `indirizzo`, dell'area `anagrafiche` (`post_figli_scritti`), o è
+`403 E_PERMESSO_NEGATO`. La logica è di
 `SpecializzazioniService(SPEC_PSP)`; le regole del dominio le applica il DB.
 
 ## Base URL

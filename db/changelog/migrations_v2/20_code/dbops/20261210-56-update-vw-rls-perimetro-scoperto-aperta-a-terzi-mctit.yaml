@@ -1,0 +1,258 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# UNA TABELLA CHE NESSUNO RAGGIUNGE NON E' SCOPERTA
+#   Brief: brief-db-accessi-area-clienti §5.15.16, F, giro 2 del punto 26.
+#
+# PERCHE'
+#   config.token_monouso ha due FK verso tabelle con la row level security, e per
+#   questo sta nel registro del debito (id 93). Il debito si paga in due modi: si
+#   arma la RLS, oppure l'app perde ogni privilegio. Tid ha scelto il secondo
+#   (Q-P26-1 (a), 2026-12-10), ma la vista conosceva solo il primo: col REVOKE e
+#   senza la riga 93 la tabella sarebbe uscita NON_DICHIARATO.
+#
+# LA REGOLA
+#   La row level security filtra chi non possiede la tabella. Una figlia di una
+#   tabella protetta entra nel perimetro se un altro ruolo ha un privilegio su di
+#   lei, o su una sua colonna. Vale per qualunque ruolo, non solo per l'app: la
+#   vista legge le ACL e non nomina nessuno.
+#   ⭐ E' anche il presidio del REVOKE: se un grant torna, la tabella ricompare
+#   NON_DICHIARATO.
+#   POLICY_INERTE non cambia: una policy scritta e spenta e' un difetto anche
+#   dove nessuno arriva.
+#
+# I PRIVILEGI
+#   CREATE OR REPLACE conserva ACL e commenti di colonna. La vista resta senza
+#   security_invoker, com'era: legge il catalogo e il registro da proprietario.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/dbops/20261210-56-update-vw-rls-perimetro-scoperto-aperta-a-terzi-mctit.yaml
+
+  - changeSet:
+      id: 20261210-56-update-vw-rls-perimetro-scoperto-aperta-a-terzi
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        dbops.vw_rls_perimetro_scoperto: una figlia di una tabella protetta entra nel perimetro solo se
+        un ruolo diverso dal proprietario ha un privilegio su di lei. Brief:
+        brief-db-accessi-area-clienti §5.15.16.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE VIEW dbops.vw_rls_perimetro_scoperto AS
+              WITH stato_rel AS (
+                      -- Lo stato di difesa di ogni tabella, una volta sola.
+                      SELECT c.oid,
+                             n.nspname::text AS schema_tabella,
+                             c.relname::text AS nome_tabella,
+                             c.relrowsecurity AS rls_attiva,
+                             EXISTS (SELECT 1 FROM pg_policy pol
+                                      WHERE pol.polrelid = c.oid) AS ha_policy,
+                             -- Qualcuno che non e' il proprietario ci arriva? La row
+                             --   level security si applica a lui solo: senza privilegi
+                             --   di terzi non c'e' nessuno a cui filtrare. Un relacl
+                             --   NULL e' il default, il solo proprietario.
+                             (   EXISTS (SELECT 1 FROM aclexplode(c.relacl) g
+                                          WHERE g.grantee <> c.relowner)
+                              OR EXISTS (SELECT 1
+                                           FROM pg_attribute a
+                                           CROSS JOIN LATERAL aclexplode(a.attacl) g
+                                          WHERE a.attrelid = c.oid
+                                            AND NOT a.attisdropped
+                                            AND g.grantee <> c.relowner)) AS aperta_a_terzi
+                        FROM pg_class c
+                        JOIN pg_namespace n ON n.oid = c.relnamespace
+                       WHERE c.relkind = ANY (ARRAY['r'::"char", 'p'::"char"])
+                         AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+                   ), figlie AS (
+                      -- ⭐ Il perimetro del primo criterio: il contratto, non un
+                      --   elenco. Una partizione conta come tabella a se': le
+                      --   policy del padre partizionato NON risalgono ne'
+                      --   scendono, ed e' il difetto che il passo 8 del brief
+                      --   ha chiuso su vendite.note.
+                      SELECT k.conrelid AS oid,
+                             string_agg(DISTINCT pn.nspname || '.' || p.relname,
+                                        ', ') AS padri_in_rls
+                        FROM pg_constraint k
+                        JOIN pg_class p      ON p.oid = k.confrelid
+                                            AND p.relrowsecurity
+                        JOIN pg_namespace pn ON pn.oid = p.relnamespace
+                       WHERE k.contype = 'f'
+                       GROUP BY k.conrelid
+                   ), perimetro AS (
+                      SELECT 'FIGLIA_DI_TABELLA_PROTETTA'::text AS criterio,
+                             s.schema_tabella,
+                             s.nome_tabella,
+                             f.padri_in_rls,
+                             CASE
+                                 WHEN NOT s.ha_policy AND NOT s.rls_attiva
+                                     THEN 'la policy e l''accensione: la tabella non filtra in nessun modo'::text
+                                 WHEN s.ha_policy AND NOT s.rls_attiva
+                                     THEN 'l''accensione: la policy c''e'' ma la row level security e'' spenta, quindi non filtra niente'::text
+                                 ELSE 'la policy: la row level security e'' accesa e nessuna policy la accompagna (deny-all)'::text
+                             END AS manca
+                        FROM figlie f
+                        JOIN stato_rel s ON s.oid = f.oid
+                       WHERE NOT (s.rls_attiva AND s.ha_policy)
+                         AND s.aperta_a_terzi
+                      UNION ALL
+                      -- ⛔ Secondo criterio, e non e' un doppione del primo:
+                      --   una policy inerte va vista anche dove la tabella non
+                      --   e' figlia di niente di protetto — due delle tre di
+                      --   oggi sono esattamente cosi'.
+                      SELECT 'POLICY_INERTE'::text,
+                             s.schema_tabella,
+                             s.nome_tabella,
+                             NULL::text,
+                             'l''accensione: la policy e'' scritta e la row level security e'' spenta, quindi non viene applicata'::text
+                        FROM stato_rel s
+                       WHERE s.ha_policy
+                         AND NOT s.rls_attiva
+                   )
+              SELECT p.criterio,
+                     p.schema_tabella,
+                     p.nome_tabella,
+                     p.padri_in_rls,
+                     p.manca,
+                     CASE WHEN d.id IS NULL THEN 'NON_DICHIARATO'::text
+                          ELSE 'DEBITO_DICHIARATO'::text END AS stato,
+                     d.ragione,
+                     d.data_registrazione
+                FROM perimetro p
+                LEFT JOIN dbops.rls_perimetro_debito d
+                       ON d.criterio       = p.criterio
+                      AND d.schema_tabella = p.schema_tabella
+                      AND d.nome_tabella   = p.nome_tabella
+              UNION ALL
+              -- ⭐ Il terzo verso: una riga di registro che non ha piu' il suo
+              --   difetto. Va TOLTA dal CSV — un debito pagato che resta scritto
+              --   e' un cancello spento su quella tabella, per sempre.
+              SELECT d.criterio,
+                     d.schema_tabella,
+                     d.nome_tabella,
+                     NULL::text,
+                     'niente: la tabella non e'' piu'' scoperta per questo criterio, o non esiste piu''. La riga va tolta dal CSV del registro'::text,
+                     'DEBITO_ESTINTO'::text,
+                     d.ragione,
+                     d.data_registrazione
+                FROM dbops.rls_perimetro_debito d
+               WHERE NOT EXISTS (
+                       SELECT 1 FROM perimetro p
+                        WHERE p.criterio       = d.criterio
+                          AND p.schema_tabella = d.schema_tabella
+                          AND p.nome_tabella   = d.nome_tabella);
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON VIEW dbops.vw_rls_perimetro_scoperto IS
+                  'Le tabelle che dovrebbero filtrare e non filtrano, per due criteri indipendenti letti dal catalogo di PostgreSQL: FIGLIA_DI_TABELLA_PROTETTA (ha una FK verso una tabella con la row level security accesa, e un ruolo diverso dal proprietario ha un privilegio su di lei o su una sua colonna: senza, non c''e'' nessuno a cui filtrare, e al primo privilegio concesso la tabella rientra) e POLICY_INERTE (porta una policy e la row level security spenta). L''invariante NON e'' «la vista e'' vuota»: e'' «nessuna riga fuori da DEBITO_DICHIARATO» (in dbops.presidi colonna_stato = stato, stato_atteso = DEBITO_DICHIARATO): un debito dichiarato in dbops.rls_perimetro_debito e'' una riga attesa, un NON_DICHIARATO e'' un allarme, un DEBITO_ESTINTO e'' una riga di registro da togliere. FORCE ROW LEVEL SECURITY non entra nel criterio: nessuna tabella lo usa, e l''applicazione non e'' proprietaria. Presidio: db/pgtap/rls/test-rls-perimetro-scoperto.sql.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE VIEW dbops.vw_rls_perimetro_scoperto AS
+              WITH stato_rel AS (
+                      -- Lo stato di difesa di ogni tabella, una volta sola.
+                      SELECT c.oid,
+                             n.nspname::text AS schema_tabella,
+                             c.relname::text AS nome_tabella,
+                             c.relrowsecurity AS rls_attiva,
+                             EXISTS (SELECT 1 FROM pg_policy pol
+                                      WHERE pol.polrelid = c.oid) AS ha_policy
+                        FROM pg_class c
+                        JOIN pg_namespace n ON n.oid = c.relnamespace
+                       WHERE c.relkind = ANY (ARRAY['r'::"char", 'p'::"char"])
+                         AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+                   ), figlie AS (
+                      -- ⭐ Il perimetro del primo criterio: il contratto, non un
+                      --   elenco. Una partizione conta come tabella a se': le
+                      --   policy del padre partizionato NON risalgono ne'
+                      --   scendono, ed e' il difetto che il passo 8 del brief
+                      --   ha chiuso su vendite.note.
+                      SELECT k.conrelid AS oid,
+                             string_agg(DISTINCT pn.nspname || '.' || p.relname,
+                                        ', ') AS padri_in_rls
+                        FROM pg_constraint k
+                        JOIN pg_class p      ON p.oid = k.confrelid
+                                            AND p.relrowsecurity
+                        JOIN pg_namespace pn ON pn.oid = p.relnamespace
+                       WHERE k.contype = 'f'
+                       GROUP BY k.conrelid
+                   ), perimetro AS (
+                      SELECT 'FIGLIA_DI_TABELLA_PROTETTA'::text AS criterio,
+                             s.schema_tabella,
+                             s.nome_tabella,
+                             f.padri_in_rls,
+                             CASE
+                                 WHEN NOT s.ha_policy AND NOT s.rls_attiva
+                                     THEN 'la policy e l''accensione: la tabella non filtra in nessun modo'::text
+                                 WHEN s.ha_policy AND NOT s.rls_attiva
+                                     THEN 'l''accensione: la policy c''e'' ma la row level security e'' spenta, quindi non filtra niente'::text
+                                 ELSE 'la policy: la row level security e'' accesa e nessuna policy la accompagna (deny-all)'::text
+                             END AS manca
+                        FROM figlie f
+                        JOIN stato_rel s ON s.oid = f.oid
+                       WHERE NOT (s.rls_attiva AND s.ha_policy)
+                      UNION ALL
+                      -- ⛔ Secondo criterio, e non e' un doppione del primo:
+                      --   una policy inerte va vista anche dove la tabella non
+                      --   e' figlia di niente di protetto — due delle tre di
+                      --   oggi sono esattamente cosi'.
+                      SELECT 'POLICY_INERTE'::text,
+                             s.schema_tabella,
+                             s.nome_tabella,
+                             NULL::text,
+                             'l''accensione: la policy e'' scritta e la row level security e'' spenta, quindi non viene applicata'::text
+                        FROM stato_rel s
+                       WHERE s.ha_policy
+                         AND NOT s.rls_attiva
+                   )
+              SELECT p.criterio,
+                     p.schema_tabella,
+                     p.nome_tabella,
+                     p.padri_in_rls,
+                     p.manca,
+                     CASE WHEN d.id IS NULL THEN 'NON_DICHIARATO'::text
+                          ELSE 'DEBITO_DICHIARATO'::text END AS stato,
+                     d.ragione,
+                     d.data_registrazione
+                FROM perimetro p
+                LEFT JOIN dbops.rls_perimetro_debito d
+                       ON d.criterio       = p.criterio
+                      AND d.schema_tabella = p.schema_tabella
+                      AND d.nome_tabella   = p.nome_tabella
+              UNION ALL
+              -- ⭐ Il terzo verso: una riga di registro che non ha piu' il suo
+              --   difetto. Va TOLTA dal CSV — un debito pagato che resta scritto
+              --   e' un cancello spento su quella tabella, per sempre.
+              SELECT d.criterio,
+                     d.schema_tabella,
+                     d.nome_tabella,
+                     NULL::text,
+                     'niente: la tabella non e'' piu'' scoperta per questo criterio, o non esiste piu''. La riga va tolta dal CSV del registro'::text,
+                     'DEBITO_ESTINTO'::text,
+                     d.ragione,
+                     d.data_registrazione
+                FROM dbops.rls_perimetro_debito d
+               WHERE NOT EXISTS (
+                       SELECT 1 FROM perimetro p
+                        WHERE p.criterio       = d.criterio
+                          AND p.schema_tabella = d.schema_tabella
+                          AND p.nome_tabella   = d.nome_tabella);
+
+              COMMENT ON VIEW dbops.vw_rls_perimetro_scoperto IS
+                  'Le tabelle che dovrebbero filtrare e non filtrano, per due criteri indipendenti letti dal catalogo di PostgreSQL: FIGLIA_DI_TABELLA_PROTETTA (ha una FK verso una tabella con la row level security accesa) e POLICY_INERTE (porta una policy e la row level security spenta). L''invariante NON e'' «la vista e'' vuota»: e'' «nessuna riga fuori da DEBITO_DICHIARATO» (in dbops.presidi colonna_stato = stato, stato_atteso = DEBITO_DICHIARATO): un debito dichiarato in dbops.rls_perimetro_debito e'' una riga attesa, un NON_DICHIARATO e'' un allarme, un DEBITO_ESTINTO e'' una riga di registro da togliere. FORCE ROW LEVEL SECURITY non entra nel criterio: nessuna tabella lo usa, e l''applicazione non e'' proprietaria. Presidio: db/pgtap/rls/test-rls-perimetro-scoperto.sql.';

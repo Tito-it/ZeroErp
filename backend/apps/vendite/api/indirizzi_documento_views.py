@@ -25,8 +25,10 @@ from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.request import Request
 
+from apps.anagrafiche.oggetti_permesso import OGGETTO_INDIRIZZO
 from apps.core.api.base_views import DomainAPIView
 from apps.core.api.endpoint_helpers import handle_post_json
+from apps.core.api.permissions import cache_permessi_richiesta, richiedi_livello_oggetto
 from apps.core.api.success_responses import success_response
 
 
@@ -90,10 +92,18 @@ def build_indirizzi_documento_views(
         #        snapshot una-tantum). Uno-per-tipo: sostituisce lo slot.
         #        handle_post_json = parsing/validazione body + envelope
         #        errori uniforme (helper obbligatorio per i POST, api.md).
+        # ⛔ Con `origine_indirizzo_id` la risposta porta un indirizzo
+        #    dell'anagrafica: la scelta chiede LETTURA su `indirizzo`, come il
+        #    pulsante «Usa» (D-SO-16, brief-db-be-fe-permessi-sotto-oggetti).
+        #    L'una-tantum no: i dati li porta chi chiama.
         def post(self, request: Request, **kwargs: int) -> JsonResponse:
             documento_id = kwargs[url_kwarg]
 
             def _handler(payload: dict[str, Any]) -> dict[str, Any]:
+                if payload.get("origine_indirizzo_id") is not None:
+                    with cache_permessi_richiesta(request) as cache:
+                        richiedi_livello_oggetto(
+                            request.user, OGGETTO_INDIRIZZO, "view", cache=cache)
                 return upsert_call(documento_id, payload)
 
             return handle_post_json(request, handler=_handler)
@@ -117,7 +127,8 @@ def build_indirizzi_documento_views(
         f"GET/POST /api/v1/vendite/.../indirizzi/ — pannello indirizzi "
         f"{schema_prefix}: slot per tipo ammesso (config.tipi_indirizzi_allowed), "
         f"snapshot congelato + origine soft. POST: picker (origine_indirizzo_id, "
-        f"snapshot server-side via fn_snapshot_indirizzo) o una-tantum (snapshot). "
+        f"snapshot server-side via fn_snapshot_indirizzo; chiede LETTURA su "
+        f"anagrafiche.indirizzo) o una-tantum (snapshot). "
         f"Area vendite."
     )
     _IndirizziView.__name__ = f"Api{schema_prefix}Indirizzi"

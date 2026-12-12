@@ -683,7 +683,7 @@ ORDINE_VENDITA 5. Sono i 387 del §3.2, canali di documenti cancellati (V-5). Ne
 orfani. Da zero non ce ne sono.
 
 **La correzione dei dati** (S-6, D-12: SQL a mano, non migration):
-[`sql-una-tantum-sorgenti-orfane-canali.sql`](sql-una-tantum-sorgenti-orfane-canali.sql). In una transazione cancella
+[`sql-una-tantum-sorgenti-orfane-canali.sql`](../../../../../scripts/sql/una-tantum/2026/sql-una-tantum-sorgenti-orfane-canali.sql). In una transazione cancella
 le **sole** righe che il presidio indica (per id, dalla vista), poi verifica che il presidio sia vuoto e altrimenti
 annulla tutto. Si può: nessuna FK punta al registro, nessuno lo legge (§6.4), sul `DELETE` gira solo lo storico
 (la cancellazione resta tracciata). Provato su dbdev con `ROLLBACK` al posto del `COMMIT`: 387 cancellati, presidio
@@ -2737,7 +2737,7 @@ Sul modello, non sui dati: ognuno è una proposta per Tid (Z-a, Z-b, Z-c sotto).
   fermerebbero dbdev, che ha ancora `RIGA`. ⛔ Il mirror su dbdev e scratch **non può** scrivere il valore nuovo:
   `categoria` è sotto lucchetto (`trg_sorgenti_a10_lock_columns_upd`), e un mirror di `80_data` gira prima di ogni
   changeSet datato oggi. Il dato si corregge a mano prima del migrate (D-12):
-  [`sql-una-tantum-sorgenti-categoria-evento.sql`](sql-una-tantum-sorgenti-categoria-evento.sql), in una transazione,
+  [`sql-una-tantum-sorgenti-categoria-evento.sql`](../../../../../scripts/sql/una-tantum/2026/sql-una-tantum-sorgenti-categoria-evento.sql), in una transazione,
   con la porta del lucchetto aperta solo lì. Da zero non serve: la riga nasce con un INSERT, già `EVENTO`.
 * **Il codice ritirato** (R-P.1-2): `E_PRATICA_SORGENTE_TIPO_INVALIDO` prende `obsoleto_dal = 2026-11-08` in
   `codici_errore.csv`, con la nota del perché. Non si cancella: è la regola della guida dei messaggi d'errore («ritirare
@@ -4976,7 +4976,7 @@ Le occorrenze vicine **di altre tabelle**, da non confondere: `fn_fattura_origin
    ONERE, che non hanno sorgente.
    🔶 Lo stesso vale con `commessa_attivita_id`, che ogni riga ha (NOT NULL).
 8. **2026-10-20** `brief-db-grammatica-unica-documenti` 2e: cambio di formato delle chiavi (`PREV:`→`PREVENTIVO:`
-   …) con lo SQL una tantum `work-in-progress/sql-una-tantum-2e-chiavi-e-registri.sql`. Il passo 1 riscrive
+   …) con lo SQL una tantum `scripts/sql/una-tantum/2026/sql-una-tantum-2e-chiavi-e-registri.sql`. Il passo 1 riscrive
    `commesse_attivita.segment_key` (350); il passo 2 riscrive `attivita_fatturabili.meta->>'segment_key'` (62),
    con la frase «nessuno le usa per ritrovare una riga». **Nessun passo ricalcola `attivita_fatturabili.sorgente_uid`.**
    Su dbdev è stato eseguito con COMMIT da Tid (§13 del brief).

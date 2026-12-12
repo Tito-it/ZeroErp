@@ -1,0 +1,72 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE RELAZIONI FRA OGGETTI, IN SOLA LETTURA PER L'APP: config.area_model_relations
+#   Brief: brief-db-be-fe-permessi-sotto-oggetti §5.3
+#
+#   E' un catalogo come config.area_model_overrides: lo possiede il CSV. I privilegi di default
+#   danno all'app il DML su ogni tabella nuova, quindi si toglie qui.
+#
+#   Le TRE sedi di linee-guida-sql §11.8:
+#     1. questo forward, per dbdev;
+#     2. il loop 90_end/ci_apply/20260205-41, voce in v_tabelle_sola_lettura_app;
+#     3. scripts/sql/provision_zeroerp.sql, blocco «GLI OVERRIDE E I CATALOGHI DEI PERMESSI».
+#   Presidio: config/test-porta-override-permessi-v1 (gira come app).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261211-04-revoke-app-scrittura-area-model-relations-mctit.yaml
+
+  - changeSet:
+      id: 20261211-04-revoke-app-scrittura-area-model-relations
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        config.area_model_relations: a zeroerp_app SELECT soltanto, la scrive il seed. Postura resa
+        stabile dal loop 20260205-41 e dal provisioning.
+      preConditions:
+        - onFail: HALT
+        - tableExists:
+            schemaName: config
+            tableName: area_model_relations
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $porta$
+              BEGIN
+                  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      RAISE NOTICE 'Ruolo zeroerp_app non presente: skip porta di config.area_model_relations.';
+                      RETURN;
+                  END IF;
+
+                  GRANT SELECT ON TABLE config.area_model_relations TO zeroerp_app;
+                  REVOKE INSERT, UPDATE, DELETE ON TABLE config.area_model_relations FROM zeroerp_app;
+              END
+              $porta$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- ⚠️ Senza togliere la voce dal loop 20260205-41 e dal provisioning la passata ci_apply
+              -- successiva richiude la porta.
+              DO $riapri$
+              BEGIN
+                  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      RAISE NOTICE 'Ruolo zeroerp_app non presente: skip porta di config.area_model_relations.';
+                      RETURN;
+                  END IF;
+
+                  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE config.area_model_relations TO zeroerp_app;
+              END
+              $riapri$;

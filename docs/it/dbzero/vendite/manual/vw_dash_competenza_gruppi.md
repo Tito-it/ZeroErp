@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_dash_competenza_gruppi`
 
-> **Ultimo aggiornamento**: 9 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -187,6 +187,10 @@ chi vede una riga vede anche il suo billing account di fatturazione. L'azienda d
 la vista filtra, è quella del suo billing account (`vendite.trgfn_commesse_guard_emittente_ba`), e
 padre e figlio stanno nella stessa azienda (`anagrafiche.fn_guard_albero_ba_emittente`). Sulle righe
 del cruscotto il nucleo dice quello che direbbe il cancello.
+
+⛔ **`OFFSET 0` nella `LATERAL` del soggetto non si toglie.** Tre colonne leggono quel soggetto (il
+motivo, la sua chiave, il bersaglio): senza, PostgreSQL ricopia la chiamata in ognuna e il nucleo gira
+tre volte per gruppo, con le stesse risposte. Lo vede solo il piano, e lo presidia il test 12.
 
 **Con tutti e due vince `TRATTENUTO_DA_LOTTO`**: finché il lotto trattiene il documento la prima
 cosa da fare è liberarlo, e dopo il motivo del soggetto compare da sé. Il bersaglio del soggetto si

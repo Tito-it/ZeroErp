@@ -21,6 +21,10 @@
 #          cui e' la configurazione — la apre chi apre un drawer, da qualunque
 #          dominio, senza livello su `anagrafiche`.
 #
+#        - lo skip vale per la sola veste OPERATORE (Q-PROFILO-1, Tid
+#          2026-12-12): il cliente non apre i lookup ne' i parametri, e apre il
+#          proprio profilo, che dichiara `ogni_veste`.
+#
 #        `test_skip_area_check_registro.py` guarda gli ATTRIBUTI (nessuna view
 #        li dichiara entrambi); qui si guarda il COMPORTAMENTO, perche' un
 #        attributo tolto e' una promessa e la catena e' chi la mantiene.
@@ -36,6 +40,7 @@ Indice test (0..N):
  3. test_spedire_una_mail_vuole_scrittura_su_config
  4. test_la_configurazione_del_resolver_soggetti_si_apre_senza_anagrafiche
  5. test_il_log_email_si_legge_senza_nessun_livello_su_config
+ 6. test_il_cliente_apre_il_suo_profilo_e_nessun_lookup
 """
 
 from unittest.mock import ANY, MagicMock, patch
@@ -49,7 +54,13 @@ from apps.core.api.email_views import (
     EmailOutboxSendView,
 )
 from apps.core.api.permissions import ZeroERPPermission
-from apps.core.services.auth_constants import RUOLO_APPLICATIVO_OPERATORE
+from apps.anagrafiche.api.views_risorse_umane import RisorseUmaneLookupView
+from apps.core.api.me_view import UserProfileView
+from apps.core.api.views_parameters import ParameterSettingsView
+from apps.core.services.auth_constants import (
+    RUOLO_APPLICATIVO_CLIENTE,
+    RUOLO_APPLICATIVO_OPERATORE,
+)
 from apps.core.tests.api.test_permissions import _mock_request
 from apps.pagamenti.api.views import (
     ApiFatturaRateSaldo,
@@ -72,7 +83,7 @@ def _resolver(mock_resolver: MagicMock, livello: str) -> None:
     mock_resolver.get_ruolo_applicativo.return_value = RUOLO_APPLICATIVO_OPERATORE
     mock_resolver.is_super_admin.return_value = False
     mock_resolver.get_livello_area.return_value = livello
-    mock_resolver.has_profilo_applicabile_per_area.return_value = True
+    mock_resolver.area_configurata.return_value = True
 
 
 class DecisioneSkipAreaTests(SimpleTestCase):
@@ -138,3 +149,17 @@ class DecisioneSkipAreaTests(SimpleTestCase):
         self.assertTrue(self.perm.has_permission(_mock_request(method="GET"), EmailLogOperatoreListView()))
         mock_resolver.get_livello_area.assert_not_called()
         self.assertFalse(self.perm.has_permission(_mock_request(method="GET"), EmailOutboxListView()))
+
+    @patch("apps.core.api.permissions.PermissionResolver")
+    def test_il_cliente_apre_il_suo_profilo_e_nessun_lookup(self, mock_resolver):
+        """Le view vere, con una veste CLIENTE in sessione (Q-PROFILO-1).
+
+        ⚠️ I dipendenti e i parametri sono i dati che un cliente leggeva il
+        2026-12-11, prima della decisione.
+        """
+        _resolver(mock_resolver, "BLOCCATO")
+        mock_resolver.get_ruolo_applicativo.return_value = RUOLO_APPLICATIVO_CLIENTE
+        for view_cls in (RisorseUmaneLookupView, ParameterSettingsView, RuoliConfigResolverView, *_VIEW_PAGAMENTI):
+            with self.subTest(view=view_cls.__name__):
+                self.assertFalse(self.perm.has_permission(_mock_request(method="GET"), view_cls()))
+        self.assertTrue(self.perm.has_permission(_mock_request(method="GET"), UserProfileView()))

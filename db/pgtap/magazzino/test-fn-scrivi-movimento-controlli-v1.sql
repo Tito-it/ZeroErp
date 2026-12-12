@@ -25,9 +25,11 @@
 -- ⚠️ Fino al 2026-09-24 girava come l'applicazione; da P-4 gira come owner
 --   (marcatore in testa). Il guard di scope legge comunque le GUC dell'operatore;
 --   le letture del test NON sono piu' filtrate dalla RLS — provato il 24-09 che
---   le 25 asserzioni non ne dipendono (fixture costruita, id propri).
+--   le asserzioni di allora non ne dipendono (fixture costruita, id propri).
 --
--- Elenco test (plan 26 — il 5 e il 16 sono in due asserzioni):
+-- rev 2026-12-10 (brief-db-revisione-magazzino, giro 4): casi 26-28, il posto ritirato e il saldo contato per posizione.
+--
+-- Elenco test (plan 31 — il 5 e il 16 sono in due asserzioni):
 --    1) parametro: qta = 0 -> E_MAG_CHIAMATA_NON_VALIDA (la frase nomina la funzione)
 --    2) causale sconosciuta -> E_CONFIG_MANCANTE con il codice nella frase
 --    3) verso incoerente -> la frase della MADRE (E_MAG_MOVIMENTO_VERSO_INCOERENTE)
@@ -47,12 +49,17 @@
 --   21) storno incoerente (quantita' non opposta) -> E_MAG_STORNO_INCOERENTE
 --   22) il caso buono ritorna un id
 --   23) ...e la riga e' come attesa (qta firmata, costo, sorgente, causale)
+--   24) dopo un inventario registrato a ieri, un movimento di ieri -> E_MAG_REGISTRO_CHIUSO
+--   25) ...e uno di oggi passa
+--   26) magazzino ritirato -> E_MAG_MAGAZZINO_RITIRATO
+--   27) ubicazione ritirata -> E_MAG_UBICAZIONE_RITIRATA
+--   28) un lotto a +2 e uno a -2: il totale e' zero, il magazzino non si ritira
 -- ------------------------------------------------------------
 BEGIN;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(26);
+SELECT plan(31);
 
 -- ============================================================
 -- Fixture
@@ -243,7 +250,7 @@ SELECT throws_like(
 
 SELECT throws_like(
     $$ SELECT magazzino.fn_scrivi_movimento(mag, art, 'TRASF_IN', 1, src, r3, NULL, NULL, NULL, NULL, NULL, now(), '11111111-1111-1111-1111-111111111111', p_sorgente_id => (SELECT ir.inventario_id FROM magazzino.inventari_righe ir WHERE ir.id = r3)) FROM _fix $$,
-    '%Nessuna uscita con transfer_uid 11111111-1111-1111-1111-111111111111%',
+    '%Il trasferimento 11111111-1111-1111-1111-111111111111 non ha una e una sola uscita%',
     '20) entrata gemella senza la OUT: E_MAG_GEMELLA_NON_TROVATA');
 
 SELECT throws_like(
@@ -264,6 +271,67 @@ SELECT is(
     (SELECT (3::numeric(18,6), 12.5::numeric(18,6), (SELECT id FROM magazzino.causali WHERE codice_interno = 'RETT_POS'),
              src, r6, NULL::bigint)::text FROM _fix),
     '23) ...e la riga e'' come attesa: qta firmata, costo, causale, sorgente, lotto');
+
+-- ============================================================
+-- 24-25 Il giorno chiuso da un inventario (8-ter). I verbi lo chiedono prima alla
+--   loro check: qui la primitiva si chiama diretta, ed e' lei a rifiutare.
+-- ============================================================
+DO $inv$ DECLARE v_inv bigint; BEGIN
+    PERFORM dbops.fn_pgtap_concedi_azione((SELECT auth_user_id FROM _mondo), 'registra_magazzino');
+    v_inv := dbops.fn_pgtap_crea_inventario((SELECT mag FROM _fix),
+                                            jsonb_build_object('data', script.fn_data_operativa() - 1));
+    PERFORM dbops.fn_pgtap_crea_riga_inventario(v_inv, (SELECT art FROM _fix), 2);
+    PERFORM dbops.fn_pgtap_cambia_stato_documento_interno('INVENTARIO', v_inv, 'CONFIRM');
+    PERFORM magazzino.fn_posta_inventario(v_inv);
+END $inv$;
+SELECT is(
+    dbops.fn_pgtap_codice_errore($q$ SELECT magazzino.fn_scrivi_movimento(mag, art, 'RETT_POS', 1, src, r4,
+        p_data_mov => script.fn_inizio_giorno_operativo(script.fn_data_operativa()) - interval '1 microsecond',
+        p_sorgente_id => (SELECT ir.inventario_id FROM magazzino.inventari_righe ir WHERE ir.id = r4)) FROM _fix $q$),
+    'E_MAG_REGISTRO_CHIUSO',
+    '24) l''ultimo istante di ieri, contato da un inventario registrato: E_MAG_REGISTRO_CHIUSO');
+SELECT ok(
+    (SELECT magazzino.fn_scrivi_movimento(mag, art, 'RETT_POS', 1, src, r4,
+        p_data_mov => script.fn_inizio_giorno_operativo(script.fn_data_operativa()),
+        p_sorgente_id => (SELECT ir.inventario_id FROM magazzino.inventari_righe ir WHERE ir.id = r4)) FROM _fix) > 0,
+    '25) ...e il primo istante di oggi passa');
+
+-- ============================================================
+-- 26-28 Il posto ritirato, e il saldo per posizione
+-- ============================================================
+CREATE TEMP TABLE _rit AS
+SELECT dbops.fn_pgtap_crea_magazzino('PGT-L2C-RIT', false) AS mag_rit,
+       dbops.fn_pgtap_crea_magazzino('PGT-L2C-POS', false) AS mag_pos,
+       dbops.fn_pgtap_crea_lotto_di_magazzino(art_lotto, 'PGT-L2C-L3', script.fn_data_operativa()) AS lotto_2
+  FROM _fix;
+UPDATE magazzino.magazzini  SET obsoleto_dal = script.fn_data_operativa() WHERE id = (SELECT mag_rit FROM _rit);
+-- mag_ubi torna a ubicazioni: il caso 17 le ha spente.
+UPDATE magazzino.magazzini  SET usa_ubicazioni = true WHERE id = (SELECT mag_ubi FROM _fix);
+UPDATE magazzino.ubicazioni SET obsoleto_dal = script.fn_data_operativa() WHERE id = (SELECT ubi FROM _fix);
+SELECT is(
+    dbops.fn_pgtap_codice_errore($q$ SELECT magazzino.fn_scrivi_movimento(mag_rit, art, 'RETT_POS', 1, src, r1,
+        p_sorgente_id => (SELECT ir.inventario_id FROM magazzino.inventari_righe ir WHERE ir.id = r1)) FROM _fix, _rit $q$),
+    'E_MAG_MAGAZZINO_RITIRATO',
+    '26) un magazzino ritirato non riceve merce');
+SELECT is(
+    dbops.fn_pgtap_codice_errore($q$ SELECT magazzino.fn_scrivi_movimento(mag_ubi, art, 'RETT_POS', 1, src, r1, p_ubicazione_id => ubi,
+        p_sorgente_id => (SELECT ir.inventario_id FROM magazzino.inventari_righe ir WHERE ir.id = r1)) FROM _fix $q$),
+    'E_MAG_UBICAZIONE_RITIRATA',
+    '27) un''ubicazione ritirata non riceve merce');
+
+-- Lo stock negativo lo concede la causale: nessuna di quelle del programma lo fa, si accende qui.
+UPDATE magazzino.causali SET consente_stock_negativo = true WHERE codice_interno = 'RETT_NEG';
+DO $pos$ BEGIN
+    PERFORM magazzino.fn_scrivi_movimento(mag_pos, art_lotto, 'RETT_POS', 2, src, r2, NULL, 5, p_lotto_id => lotto,
+                p_sorgente_id => (SELECT ir.inventario_id FROM magazzino.inventari_righe ir WHERE ir.id = r2)) FROM _fix, _rit;
+    PERFORM magazzino.fn_scrivi_movimento(mag_pos, art_lotto, 'RETT_NEG', -2, src, r3, p_lotto_id => lotto_2,
+                p_sorgente_id => (SELECT ir.inventario_id FROM magazzino.inventari_righe ir WHERE ir.id = r3)) FROM _fix, _rit;
+END $pos$;
+SELECT is(
+    (SELECT format('%s|%s', (SELECT trim_scale(sum(m.qta)) FROM magazzino.movimenti m WHERE m.magazzino_id = mag_pos),
+                   script.fn_check_magazzino_ritirabile(mag_pos, NULL, script.fn_data_operativa()) -> 0 ->> 'reason') FROM _rit),
+    '0|RITIRO_CON_GIACENZA',
+    '28) un lotto a +2 e uno a -2: il totale e'' zero, il magazzino non e'' vuoto');
 
 SELECT * FROM finish();
 ROLLBACK;

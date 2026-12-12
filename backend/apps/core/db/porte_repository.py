@@ -23,7 +23,7 @@ from apps.core.db._helpers import fetchone_scalar, row_to_dict
 
 
 class PorteRepository:
-    """Le due letture delle porte che servono all'accesso e ai link."""
+    """Le letture delle porte che servono all'accesso, ai link e alle loro email."""
 
     # Scopo: La porta accesa che combacia con un indirizzo (host, o host piu'
     #        percorso, com'e' arrivato), o None. Rende `porta_id`,
@@ -55,3 +55,21 @@ class PorteRepository:
                 [emittente_soggetto_ruolo_id],
             )
             return str(fetchone_scalar(cursor))
+
+    # Scopo: Il nome dell'azienda di una porta, per le email che partono da li'
+    #        (`nome_azienda_nelle_email`): la ragione sociale completa del suo
+    #        soggetto, o None se il soggetto non ha un nominativo. Tabelle
+    #        senza RLS: vale anche dalle richieste anonime (l'iscrizione).
+    def nome_azienda(self, emittente_soggetto_ruolo_id: int) -> str | None:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT s.ragione_sociale_completa
+                  FROM anagrafiche.soggetti_ruoli sr
+                  JOIN anagrafiche.soggetti s ON s.id = sr.soggetto_id
+                 WHERE sr.id = %s
+                """,
+                [emittente_soggetto_ruolo_id],
+            )
+            nome = fetchone_scalar(cursor)
+            return str(nome) if nome else None

@@ -67,7 +67,7 @@ Censiti dal nome del codice durante la consegna DB, fuori dal perimetro DB:
 | `error_policies_generated.py` | rigenerato col DB allineato a git: `E_VENDITE_RIGA_GIA_PROPAGATA` in `CODICI_RITIRATI`, con la nota «RITIRATO» del catalogo. Presidio `test_error_policies_divergenza_db` verde sul DB vero (`ZEROERP_TEST_DB_E2E=1`) |
 | `error_messages_fallback.py` | invariato: il messaggio resta per il diario |
 | `api_listini.md` | rettifica controllata N6 riscritta: la regola «propagata» ha una sede sola, il guard DB; errori `409 E_RIGA_LISTINO_PROPAGATA` e `409 E_RIGA_LISTINO_VERSIONE_CHIUSA` (dal guard, portati al chiamante da `raise_from_database_error`); tolto il «guard triplo livello», che descriveva il controllo Python ritirato |
-| `PROPOSTA_seed_messaggi_errore_mancanti.sql` | **lasciato com'è**: è una proposta storica non applicata, la fotografia dei codici che mancavano quel giorno. Riscriverla falserebbe la storia senza cambiare niente a runtime |
+| `PROPOSTA_seed_messaggi_errore_mancanti.sql` | **lasciato com'è**: è una proposta storica non applicata, la fotografia dei codici che mancavano quel giorno. Riscriverla falserebbe la storia senza cambiare niente a runtime. Cancellata il 2026-12-10 (Tid) col riordino degli SQL |
 
 Verifiche, 2026-10-09: `test_error_policies_divergenza_db`, `test_error_codes_declared_guardrail`,
 `test_error_policies_classi` e `test_listini_service` verdi (83 + 2 test).

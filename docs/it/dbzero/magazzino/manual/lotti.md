@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `magazzino.lotti`
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -71,24 +71,23 @@ L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un 
 
 ---
 
-### ⚠️ Che cosa oggi non copre
+### Che cosa non cambia, e come finisce
 
-* **Un lotto usato non si spegne più.** Il blocco allo spegnimento conta ogni riga che lo
-  nomina, anche a saldo zero e con i documenti chiusi: un lotto esaurito resta attivo per
-  sempre. È deciso che un lotto con una storia non si spenga ma si ritiri con la data di ritiro
-  (`obsoleto_dal`), come gli articoli, e che il ritiro chieda saldo zero e nessun documento
-  aperto.
-* **Articolo e azienda non hanno il lucchetto.** Che `articolo_id` ed `emittente_fiscale_id`
-  non cambino lo dice solo la lista dei verbi, che non li contiene; la tabella non li ferma. Un
-  lotto che cambiasse articolo renderebbe incoerenti i movimenti già scritti, che il controllo
-  giudica solo quando nascono. La correzione prevista è il lucchetto sulle due colonne.
+L'**articolo** e l'**azienda** di un lotto sono fermi dalla nascita (lucchetto di colonna): i
+movimenti nominano insieme articolo e lotto, e cambiarlo li renderebbe incoerenti. Un lotto nato
+sull'articolo sbagliato, se nessuno lo ha usato, si disattiva e si rifà.
+
+Un lotto non ha una data di ritiro: **finisce col suo saldo**, e il registro lo sa già. Esaurito, può
+ancora rientrare con un reso.
 
 ---
 
 ### Codici errore
 
 * `E_EMITTENTE_NON_RISOLTO` — il lotto nasce e chi scrive non ha un emittente di lavoro;
-* `E_ATTIVO_BLOCK_CHILDREN_EXIST` — si prova a spegnere un lotto che altre righe nominano.
+* `E_ATTIVO_BLOCK_CHILDREN_EXIST` — si prova a spegnere un lotto che altre righe nominano;
+* `E_MAG_LOTTO_ARTICOLO_IMMUTABILE`, `E_MAG_LOTTO_EMITTENTE_IMMUTABILE` — si prova a cambiare
+  l'articolo o l'azienda.
 
 ---
 
@@ -100,6 +99,7 @@ L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un 
 * 2026-11-22 — il lotto prende l'emittente (`brief-db-magazzino-lotto-dell-azienda`): prima
   era condiviso fra tutte le aziende, e una poteva cambiare la scadenza del lotto di un'altra.
 * 2026-11-22 — in sola lettura per l'applicazione: la scrivono i verbi (`brief-db-magazzino-tutte-le-scritture-dal-verbo`, Lotto 1).
+* 2026-12-10 — `brief-db-revisione-magazzino`: articolo e azienda prendono il lucchetto.
 
 ---
 

@@ -7,7 +7,7 @@
 //        §5.5.8, D-BE4-1): con più vesti sulla porta la vista chiede per chi
 //        entrare, un pulsante per soggetto, dopo la password o dopo il
 //        codice; la scelta apre la sessione, una sfida scaduta riporta alla
-//        password.
+//        password. E il canale dalla porta della pagina (2026-12-11).
 // Note: si monta la vista vera; sono finte le azioni dello store e il router.
 //
 // Indice test:
@@ -15,9 +15,14 @@
 //   2) il clic su un soggetto → scegliVeste con la sfida e la veste, poi dentro
 //   3) una sfida scaduta alla scelta → torna alla password, col messaggio
 //   4) il codice con più vesti → l'elenco dopo il codice
+//   5) senza porta → nome utente, canale ADMIN, nessun link di cambio
+//   6) porta con un percorso → email, canale PORTALE, nessun link di cambio,
+//      anche se l'ultimo login del browser era ADMIN
+//   7) porta solo host → PORTALE, e il link passa all'accesso operatori
+//      svuotando i campi
 // ------------------------------------------------------------
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 
@@ -29,6 +34,7 @@ vi.mock('vue-router', () => ({
 
 const { monta } = await import('../../../test/montaggio')
 const { useAuthStore } = await import('../../stores/auth')
+const { registraPortaDellaPagina } = await import('../portaDellaPagina')
 const { default: LoginView } = await import('./LoginView.vue')
 
 const VESTI = [
@@ -111,5 +117,51 @@ describe('login «per chi» (B5)', () => {
     await soggetti(w)[0].trigger('click')
     await flushPromises()
     expect(auth.scegliVeste).toHaveBeenCalledWith('scelta-2', 7)
+  })
+})
+
+describe('il canale dalla porta della pagina', () => {
+  let auth
+  const etichetta = (w) => w.find('input#identificativo').attributes('placeholder')
+  const linkCambio = (w) => w.find('#cambia-canale')
+
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    push.mockReset()
+    auth = useAuthStore()
+    auth.login = vi.fn().mockResolvedValue({ secondoPasso: false })
+  })
+  afterEach(() => registraPortaDellaPagina(null))
+
+  it('5) senza porta → nome utente, canale ADMIN, nessun link', async () => {
+    const w = montaVista()
+    expect(etichetta(w)).toBe('auth.username')
+    expect(linkCambio(w).exists()).toBe(false)
+    await entraConLaPassword(w)
+    expect(auth.login).toHaveBeenCalledWith('tid', 'pw', 'ADMIN')
+  })
+
+  it('6) porta con un percorso → email, canale PORTALE, nessun link', async () => {
+    auth.setLoginChannel('ADMIN')
+    registraPortaDellaPagina({ base: '/Rossi/', porta: true })
+    const w = montaVista()
+    expect(etichetta(w)).toBe('common.email')
+    expect(linkCambio(w).exists()).toBe(false)
+    await entraConLaPassword(w)
+    expect(auth.login).toHaveBeenCalledWith('tid', 'pw', 'PORTALE')
+    expect(push).toHaveBeenCalledWith('/')
+  })
+
+  it("7) porta solo host → PORTALE, e il link passa all'accesso operatori", async () => {
+    registraPortaDellaPagina({ base: '/', porta: true })
+    const w = montaVista()
+    expect(etichetta(w)).toBe('common.email')
+    await w.find('input#identificativo').setValue('ada@example.it')
+    await linkCambio(w).trigger('click')
+    expect(etichetta(w)).toBe('auth.username')
+    expect(w.find('input#identificativo').element.value).toBe('')
+    expect(linkCambio(w).text()).toBe('auth.accesso_clienti')
+    await entraConLaPassword(w)
+    expect(auth.login).toHaveBeenCalledWith('tid', 'pw', 'ADMIN')
   })
 })

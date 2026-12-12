@@ -58,6 +58,8 @@ class ChangePasswordView(DomainAPIView):
     """Cambio password: valida vecchia, applica nuova, resetta flag, rigenera token."""
 
     skip_area_check = True
+    # Su se' stessi: vale per ogni veste, anche il cliente (Q-PROFILO-1).
+    ogni_veste = True
     # E' la strada che soddisfa l'obbligo di cambio password (cancello_obblighi).
     obblighi_ammessi = frozenset({OBBLIGO_CAMBIO_PASSWORD})
 

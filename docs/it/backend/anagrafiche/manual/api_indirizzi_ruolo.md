@@ -17,6 +17,8 @@ consente indirizzi specifici per istanza di servizio
 L'autenticazione avviene tramite token JWT. Le risposte seguono l'envelope
 standard `{"data": ...}`. I vincoli di unicita` e la validazione
 `tipo_indirizzo_id` sono gestiti dal DB (trigger guard + partial unique index).
+Permesso: area `anagrafiche`, oggetto `("anagrafiche", "indirizzo")` (`model_permission`),
+lo stesso degli indirizzi del soggetto.
 
 ## Base URL
 

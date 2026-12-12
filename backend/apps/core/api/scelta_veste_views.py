@@ -196,6 +196,8 @@ class VesteDiSessioneView(DomainAPIView):
     # Non e' un'area funzionale: e' l'identita' con cui si lavora, e serve a
     # chiunque abbia una sessione, su qualunque porta (come `/core/me/`).
     skip_area_check = True
+    # Su se' stessi: vale per ogni veste, anche il cliente (Q-PROFILO-1).
+    ogni_veste = True
 
     @extend_schema(
         summary="Le altre vesti con cui si puo' entrare dalla porta della sessione",

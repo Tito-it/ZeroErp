@@ -34,10 +34,10 @@ from apps.anagrafiche.db.soggetti_repository import CAMPI_PAYLOAD_SOGGETTO, Sogg
 from apps.anagrafiche.services.geo_service import GeoService
 from apps.core.db.lookup_repository import LookupRepository
 from apps.core.db.porte_repository import PorteRepository
-from apps.core.services.auth_constants import NOME_SISTEMA_EMAIL
 from apps.core.services.auth_helpers import valida_nuova_password
 from apps.core.services.email_service import EmailDispatchService
 from apps.core.services.error_manager import ErrorManager
+from apps.core.services.invito_veste import nome_azienda_nelle_email
 from apps.core.services.locale_formatters import format_datetime
 from apps.core.services.payload_helpers import PayloadValidator, campi_db_sul_corpo
 from apps.core.services.token_service import TokenService
@@ -122,7 +122,10 @@ class IscrizioneService:
         # La porta c'e': il verbo l'ha appena trovata dallo stesso indirizzo.
         porta = self._porte.porta_dell_indirizzo(indirizzo)
         if porta is not None:
-            self._spedisci(email, f"{porta['url']}{PERCORSO_LINK}/{token_plain}", domanda["scadenza"])
+            self._spedisci(
+                email, f"{porta['url']}{PERCORSO_LINK}/{token_plain}", domanda["scadenza"],
+                azienda_sr_id=int(porta["emittente_soggetto_ruolo_id"]),
+            )
         return {"message": MESSAGGIO_DOMANDA}
 
     # Scopo: La pagina del link: la conferma chiedera' la password? Un token
@@ -220,12 +223,16 @@ class IscrizioneService:
     #    la durata del link la decide il verbo, non il BE, e si passa cio' che
     #    il verbo ha reso. Gli inviti e il reset passano `scadenza_ore`
     #    perche' la loro durata e' una costante del BE.
-    def _spedisci(self, email: str, link: str, scadenza: Any) -> None:
+    def _spedisci(self, email: str, link: str, scadenza: Any, *, azienda_sr_id: int) -> None:
         try:
             self._email.send_email(
                 codice_template=TEMPLATE_ISCRIZIONE,
                 destinatario=email,
-                variabili={"azienda": NOME_SISTEMA_EMAIL, "link": link, "scadenza": format_datetime(scadenza)},
+                variabili={
+                    "azienda": nome_azienda_nelle_email(azienda_sr_id, self._porte),
+                    "link": link,
+                    "scadenza": format_datetime(scadenza),
+                },
                 ambito="SISTEMA",
             )
         except Exception:

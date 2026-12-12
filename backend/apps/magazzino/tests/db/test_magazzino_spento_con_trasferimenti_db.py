@@ -10,9 +10,9 @@
 #        `make_db_errors_translator`: il codice arriva col suo nome e col
 #        testo del catalogo.
 #
-# ⭐ `E_ATTIVO_BLOCK_CHILDREN_EXIST` e non `_ACTIVE`: `magazzino.trasferimenti`
-#    non ha `attivo`, quindi conta OGNI riga. Il rimedio non e' «spegni il
-#    trasferimento», che non si puo': un magazzino che ne ha uno resta acceso.
+# ⭐ `E_ATTIVO_BLOCK_SI_RITIRA` dal 2026-12-10 (brief-db-revisione-magazzino,
+#    giro 4): il magazzino ha `obsoleto_dal`, e uno gia' usato non si spegne, si
+#    ritira. Il rifiuto nomina il campo della data (`fields`).
 #
 # ⚠️ CASI COSTRUITI in una transazione SEMPRE annullata, coi builder
 #    `dbops.fn_pgtap_*` (gli stessi di `test_anagrafiche_magazzino_db.py`). Il
@@ -22,9 +22,9 @@
 """
 Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
 1) MagazzinoSpentoConTrasferimentiDbTests.test_il_magazzino_con_un_trasferimento_non_si_spegne
-   Il magazzino di partenza e quello d'arrivo: `E_ATTIVO_BLOCK_CHILDREN_EXIST`,
-   409, col messaggio del catalogo. Un terzo magazzino, senza trasferimenti,
-   si spegne.
+   Il magazzino di partenza e quello d'arrivo: `E_ATTIVO_BLOCK_SI_RITIRA`,
+   409 sul campo `obsoleto_dal`, col messaggio del catalogo. Un
+   terzo magazzino, senza trasferimenti, si spegne.
 """
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ from apps.core.services.service_errors import ServiceError
 from apps.core.tests.db_e2e import Annulla, apri_operatore_con_aree, richiedi_db_provvisto
 from apps.magazzino.services import anagrafiche_magazzino_service as svc
 
-_CODICE = "E_ATTIVO_BLOCK_CHILDREN_EXIST"
+_CODICE = "E_ATTIVO_BLOCK_SI_RITIRA"
 
 
 class MagazzinoSpentoConTrasferimentiDbTests(unittest.TestCase):
@@ -89,6 +89,7 @@ class MagazzinoSpentoConTrasferimentiDbTests(unittest.TestCase):
                         )
                         self.assertEqual(exc.code, _CODICE)
                         self.assertEqual(exc.message, messaggio)
+                        self.assertEqual(exc.fields, ("obsoleto_dal",))
                         self.assertEqual(ErrorTranslator.get_http_status(ErrorTranslator.to_api_error(exc)), 409)
 
                 # Il controesempio: senza trasferimenti il magazzino si spegne.

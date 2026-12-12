@@ -10,7 +10,8 @@
 //       drawer lotti) — cambiavano solo le chiavi i18n dell'entita'.
 //
 //       ⭐ Il rifiuto e' del DATABASE (`E_ATTIVO_BLOCK_CHILDREN_EXIST` con
-//       figli attivi, 409 con la frase): qui si chiede conferma e si lascia
+//       figli attivi, `E_ATTIVO_BLOCK_SI_RITIRA` per cio' che si ritira,
+//       409 con la frase): qui si chiede conferma e si lascia
 //       parlare il backend. Riattivare non ha guard, ma resta un gesto
 //       esplicito con conferma.
 //       ⛔ In sola lettura le azioni si NASCONDONO (permesso ⇒ nascondi,

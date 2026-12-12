@@ -1,0 +1,115 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# config.token_monouso: si ritira il ponte del JSON
+#   Brief: brief-db-accessi-area-clienti §5.15.16, F, «Il disegno del giro DB».
+#
+# CHE COSA
+#   Il backend scrive la veste nella colonna identita_id dal 2026-12-07 (censito
+#   il 2026-12-10). Escono, insieme: il trigger a01, la sua funzione, il CHECK
+#   chk_token_monouso_veste_come_meta e la chiave identita_id dalle righe.
+#
+# L'ORDINE
+#   Le righe perdono la chiave col CHECK ancora in piedi: finora il CHECK ha
+#   garantito che la colonna porti la stessa veste, quindi nessuna si perde. Poi
+#   la DDL. SET CONSTRAINTS ALL IMMEDIATE in testa: DML e ALTER sulla stessa
+#   tabella (linee-guida-sql §11.12).
+#
+# CHI LO NOMINA
+#   Nessun changeSet di una fase successiva. pgTAP: config/test-token-sede-unica-v1.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/config/20261210-14-alter-token-monouso-ritira-ponte-meta-mctit.yaml
+
+  - changeSet:
+      id: 20261210-14-alter-token-monouso-ritira-ponte-meta
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        config.token_monouso: ritirati il trigger a01 del ponte, la sua funzione, il CHECK e la
+        chiave meta.identita_id. Brief: brief-db-accessi-area-clienti §5.15.16.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_constraint
+               WHERE conrelid = 'config.token_monouso'::regclass
+                 AND conname = 'chk_token_monouso_veste_come_meta';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              SET CONSTRAINTS ALL IMMEDIATE;
+
+              DROP TRIGGER IF EXISTS trg_token_monouso_a01_veste_dal_meta_ins_upd ON config.token_monouso;
+              DROP FUNCTION IF EXISTS config.trgfn_token_monouso_veste_dal_meta();
+
+              UPDATE config.token_monouso t
+                 SET meta = t.meta - 'identita_id'
+               WHERE t.meta -> 'identita_id' IS NOT NULL;
+
+              ALTER TABLE config.token_monouso
+                  DROP CONSTRAINT chk_token_monouso_veste_come_meta;
+
+              COMMENT ON TABLE config.token_monouso IS
+                  'Il token monouso, in una sede sola: l''invito di una veste, il reset della password, la '
+                  'conferma di una domanda d''iscrizione. Si conserva solo l''hash (token_hash): il token in '
+                  'chiaro lo genera il backend e non passa per il database. Un token e'' di una credenziale '
+                  '(auth_user_id) o di una domanda d''iscrizione (iscrizione_id), mai di tutte e due '
+                  '(chk_token_monouso_di_chi), e cade con chi lo possiede. Lo scrivono i verbi: '
+                  'anagrafiche.fn_emetti_invito_veste, anagrafiche.fn_emetti_reset_password, '
+                  'anagrafiche.fn_registra_iscrizione. Si legge senza consumarlo con config.fn_leggi_token e si '
+                  'consuma con config.fn_consuma_token (non usato, non scaduto, una volta sola), che chiamano i '
+                  'verbi del link: anagrafiche.fn_accetta_invito_veste, anagrafiche.fn_conferma_reset_password, '
+                  'anagrafiche.fn_conferma_iscrizione. Scade con cleanup_at, col framework CLEANUP.';
+              COMMENT ON COLUMN config.token_monouso.identita_id IS
+                  'La veste dell''invito: la FK composita con auth_user_id la vuole della credenziale del '
+                  'token. Il token cade con la veste. NULL sul reset della password e sul token di una domanda '
+                  'd''iscrizione.';
+              COMMENT ON COLUMN config.token_monouso.meta IS
+                  'I dati del flusso che non sono chiavi: chi ha invitato, chi ha chiesto il reset. La veste '
+                  'non sta qui ma in identita_id.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- La chiave non torna nelle righe: la veste sta nella colonna.
+              ALTER TABLE config.token_monouso
+                  ADD CONSTRAINT chk_token_monouso_veste_come_meta
+                      CHECK (meta -> 'identita_id' IS NULL
+                             OR identita_id::text IS NOT DISTINCT FROM (meta ->> 'identita_id'));
+
+              CREATE OR REPLACE FUNCTION config.trgfn_token_monouso_veste_dal_meta()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                  -- La veste dell'invito dal JSON, se la colonna e' vuota e la chiave
+                  -- porta un numero. Non solleva: il resto lo giudicano il CHECK del
+                  -- ponte e la FK composita.
+                  IF NEW.identita_id IS NULL
+                     AND NEW.meta ->> 'identita_id' ~ '^[0-9]{1,18}$' THEN
+                      NEW.identita_id := (NEW.meta ->> 'identita_id')::bigint;
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              CREATE TRIGGER trg_token_monouso_a01_veste_dal_meta_ins_upd
+                  BEFORE INSERT OR UPDATE ON config.token_monouso
+                  FOR EACH ROW
+                  EXECUTE FUNCTION config.trgfn_token_monouso_veste_dal_meta();

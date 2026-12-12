@@ -311,7 +311,7 @@ Digest `--secco` con un rosso per causa: una corsa lasciata aperta, un rosso con
 SQLSTATE `53100`, un rosso applicativo, un rosso con un codice che dichiara
 `CONFIGURAZIONE`. Ognuno deve finire nel gruppo del suo destinatario e col suo testo.
 
-**Script (2026-10-17)**, in `work-done/2026/allegati/`:
+**Script (2026-10-17)**, in `scripts/sql/una-tantum/2026/`:
 1. `collaudo-presidio-job-run-prepara.sql`: mette le quattro corse
    (`COLLAUDO-CAUSA-*`), un processo `COLLAUDO-CAUSA` di canale CODA (non tocca il
    pannello dei processi) e un codice `E_COLLAUDO_CAUSA_CONFIGURAZIONE`. Controlla
@@ -336,7 +336,7 @@ un errore del database dentro un command (va al sistemista) e un `P0001` col suo
 codice `E_`. Dopo D9, un'azienda non accodata che chiude rossa la corsa.
 
 ✅ **Fase BE, su dbdev (Tid, 2026-10-18).** Script `collaudo-presidio-job-run-be.py`
-(in `work-done/2026/allegati/`, lanciato con `backend/manage-env.sh shell <` dopo il `prepara`):
+(in `scripts/sql/una-tantum/2026/`, lanciato con `backend/manage-env.sh shell <` dopo il `prepara`):
 tre corse fatte passare dal vero `registered_job`, non scritte a mano. Esito, letto dalla vista e
 dal digest `--secco`:
 

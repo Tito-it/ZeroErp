@@ -75,7 +75,7 @@ Set-Cookie: zeroerp_refresh=""; expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0
 
 | File | Ruolo |
 |---|---|
-| `apps/core/api/logout_view.py` | `LogoutView(DomainAPIView)`, `skip_area_check = True` — POST con JWT + revoca della sessione + audit + cancellazione del cookie |
+| `apps/core/api/logout_view.py` | `LogoutView(DomainAPIView)`, `skip_area_check = True` e `ogni_veste = True` (anche il cliente) — POST con JWT + revoca della sessione + audit + cancellazione del cookie |
 | `apps/core/api/refresh_cookie.py` | BB del cookie di refresh: `leggi_refresh_cookie`, `cancella_refresh_cookie` |
 | `apps/core/services/revoca_token.py` | `chiudi_sessione()` — blacklist dei token della sessione (`blocca_token_sessioni`) e riga LOGOUT |
 | `apps/core/services/session_audit_service.py` | `record_logout()` — delega INSERT al repository |

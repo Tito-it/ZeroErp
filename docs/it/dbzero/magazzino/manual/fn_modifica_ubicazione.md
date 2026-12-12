@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `magazzino.fn_modifica_ubicazione`
 
-> **Ultimo aggiornamento**: 23 novembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -30,7 +30,7 @@ Il gesto «modifica l'ubicazione» dell'operatore: controlla il permesso, trova 
 
 L'ubicazione si individua dentro il suo magazzino: un'ubicazione di un altro magazzino è «non trovata», come una che non esiste o un magazzino di un'altra azienda.
 
-Si spegne con la modifica dello stato attivo: non c'è un verbo che elimina.
+Si spegne con la modifica dello stato attivo finché nessuna riga la nomina; usata, si ritira con la data `obsoleto_dal`, dallo stesso verbo. Non c'è un verbo che elimina. Quando il ritiro è possibile lo dice [script.fn_check_magazzino_ritirabile](/dbzero/script/funzioni/fn_check_magazzino_ritirabile).
 
 ---
 
@@ -39,6 +39,8 @@ Si spegne con la modifica dello stato attivo: non c'è un verbo che elimina.
 * `E_PERMESSO_NEGATO` — l'operatore non ha il livello «tutto» sull'oggetto.
 * `E_MAG_UBICAZIONE_NON_TROVATA` — la riga non c'è o è fuori dal perimetro, senza dire quale dei due.
 * `E_CAMPO_NON_AMMESSO` — un campo fuori dalla lista «modifica»; il codice lo nomina.
+* `E_ATTIVO_BLOCK_SI_RITIRA` — si prova a spegnere un'ubicazione che altre righe nominano.
+* `E_MAG_RITIRO_*` — il ritiro ha un motivo contro.
 * `E_SCRIPT_CHIAMATA_NON_VALIDA` — il delta non è un oggetto.
 
 ---

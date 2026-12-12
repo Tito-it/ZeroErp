@@ -6,15 +6,17 @@
 --       tabella, i due verbi col loro permesso, lo stato REVOCATA
 -- ChangeSet: 20261125-51 (colonne e CHECK), -52 (guard), -53 (permesso),
 --            -54 (fn_revoca_veste), -55 (fn_togli_revoca_veste),
---            -57 (fn_stato_veste); 90_end/20261127-09 (l'app non aggiorna e non
---            cancella le vesti: 4, 13, 16)
+--            -57 (fn_stato_veste); 90_end/20261127-09 e 90_end/20261210-16 (l'app
+--            non scrive le vesti: 4, 5, 13, 16); 20261210-07 (la revoca spegne gli
+--            inviti: 12, 18); 90_end/20261210-60 (l'app toglie il segno solo col
+--            nuovo invito: 19-24)
 -- Brief: brief-db-accessi-area-clienti, giro 1; §5.14 (la porta principale
---   dell'azienda per il nuovo invito, D-PO-3)
+--   dell'azienda per il nuovo invito, D-PO-3); §5.15.16, F
 --
 -- Gira come l'applicazione (runner di default): ogni caso passa dalle porte
 -- che l'app ha davvero. Le vesti cliente nascono dalla fixture
--- dbops.fn_pgtap_crea_veste (con l'azienda del conto del cliente); i casi
--- 5, 14 e 15 provano l'INSERT diretto dell'app, con l'azienda. Gli operatori
+-- dbops.fn_pgtap_crea_veste (con l'azienda del conto del cliente), come le
+-- righe nuove dei casi 14 e 15. L'invito passa dai suoi verbi. Gli operatori
 -- nascono dal percorso di produzione; quello col livello TUTTO lavora
 -- sull'azienda del cliente (il permesso guarda anche l'azienda della veste).
 --
@@ -30,7 +32,7 @@
 --    4) l'app che scrive revocata_at da se' -> permesso negato (42501): dal
 --       90_end/20261127-09 l'app non aggiorna le vesti; il guard resta la rete
 --       per il proprietario
---    5) l'app che inserisce una veste col segno -> idem
+--    5) l'app che inserisce una veste col segno -> idem: non inserisce vesti
 --   Il permesso
 --    6) un operatore senza permessi non revoca una veste cliente
 --    7) senza utente nella sessione non si revoca (fail-closed)
@@ -40,7 +42,7 @@
 --   10) il super admin revoca una veste accesa: ritorna true, spenta, segno
 --       con chi
 --   11) fn_stato_veste dice REVOCATA
---   12) la riaccensione col verbo dell'invito e' rifiutata (E_VESTE_REVOCATA)
+--   12) il link spedito prima della revoca non vale piu' (E_TOKEN)
 --   13) e anche con un UPDATE diretto: permesso negato (42501); il guard sulla
 --       stessa accensione lo prova anagrafiche/test-veste-accensione-invito-fixture-v1 (19)
 --   14) una riga nuova accesa sulla stessa coppia e' rifiutata
@@ -48,12 +50,13 @@
 --   16) la veste revocata non si cancella dall'app: permesso negato (42501)
 --   17) revocare di nuovo: ritorna false e tiene il segno di prima
 --   18) una veste con l'invito pendente, mai accesa, si revoca: ritorna false,
---       e lo stato e' REVOCATA anche col token in volo
+--       lo stato e' REVOCATA e nessun invito resta in volo
 --   Il nuovo invito
 --   19) un operatore senza permessi non toglie il segno, nemmeno dove non c'e'
---   20) il super admin toglie il segno: true, dalla coppia intera
---   21) dopo, il link dell'invito accende
---   22) togliere di nuovo: false
+--   20) il nuovo invito del super admin toglie il segno, dalla coppia intera
+--   21) dopo, il link di un invito nuovo accende
+--   22) l'app non toglie il segno da sola: fn_togli_revoca_veste la chiama il verbo
+--       (che cosa rende lo prova script/test-fn-riattiva-utente-tecnico, 10)
 --   Gli argomenti
 --   23) veste assente -> E_VESTE_NON_TROVATA, dai due verbi
 --   24) id NULL -> E_SCRIPT_CHIAMATA_NON_VALIDA
@@ -122,15 +125,9 @@ BEGIN
     UPDATE _c SET identita_id = v_id WHERE nome = p_nome;
 END $$;
 
-SELECT pg_temp.veste('c1', 'CLIENTE', true);
+SELECT pg_temp.veste('c1', 'CLIENTE', false);
 SELECT pg_temp.veste('c2', 'CLIENTE', false);
 SELECT pg_temp.veste('c3', 'CLIENTE', true);
-
--- L'invito pendente di c2: identita_id nel meta, come lo scrive l'emissione.
-INSERT INTO config.token_monouso (token_hash, tipo, auth_user_id, scadenza, utilizzato, meta)
-VALUES (md5(random()::text || clock_timestamp()::text), 'INVITO_PORTALE',
-        (SELECT auth_user_id FROM _c WHERE nome = 'c2'), now() + interval '1 day', false,
-        jsonb_build_object('identita_id', (SELECT identita_id FROM _c WHERE nome = 'c2')));
 
 -- Chi agisce: il contesto operatore su un utente dato.
 CREATE OR REPLACE FUNCTION pg_temp.agisci(p_auth_user_id integer) RETURNS void
@@ -138,6 +135,17 @@ LANGUAGE plpgsql AS $$
 BEGIN
     PERFORM script.fn_pgtap_set_contesto_operatore(p_auth_user_id);
 END $$;
+
+-- Gli inviti, dal verbo e come super admin: c2 resta pendente; c1 ne ha uno
+-- spedito prima di accendersi. Gli hash portano una chiave casuale.
+CREATE TEMP TABLE _k AS
+SELECT 'pgtap-rev-' || substring(md5(clock_timestamp()::text || random()::text) from 1 for 12) || '-' AS k;
+SELECT pg_temp.agisci((SELECT auth_user_id FROM _sa));
+SELECT anagrafiche.fn_emetti_invito_veste(c.identita_id, (SELECT k FROM _k) || c.nome, 'INVITO_PORTALE',
+                                          now() + interval '1 day')
+  FROM _c c WHERE c.nome IN ('c1', 'c2');
+SELECT dbops.fn_pgtap_imposta_veste((SELECT identita_id FROM _c WHERE nome = 'c1'), '{"attivo": true}'::jsonb);
+DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
 -- Esegue un'istruzione e ne restituisce il codice di dominio (campo
 -- CONSTRAINT di un P0001), lo SQLSTATE per un altro errore, 'ok' se passa.
@@ -154,6 +162,15 @@ END $$;
 
 CREATE OR REPLACE FUNCTION pg_temp.id(p_nome text) RETURNS bigint
 LANGUAGE sql AS $$ SELECT identita_id FROM _c WHERE nome = p_nome $$;
+
+-- L'istruzione che emette un invito nuovo, per pg_temp.codice: e' la porta da cui
+-- l'app toglie il segno.
+CREATE OR REPLACE FUNCTION pg_temp.invita(p_veste anagrafiche.identita_digitali.id%TYPE, p_nome text,
+                                          p_tipo text DEFAULT 'INVITO_PORTALE') RETURNS text
+LANGUAGE sql AS $$
+    SELECT format('SELECT anagrafiche.fn_emetti_invito_veste(%s, %L, %L, now() + interval ''1 day'')',
+                  COALESCE(p_veste::text, 'NULL'), (SELECT k FROM _k) || p_nome, p_tipo);
+$$;
 
 -- ============================================================
 -- 1-3 La forma
@@ -230,8 +247,8 @@ SELECT is(
           VALUES (%s, %s, 'CLIENTE', %s, false, now(), %s)$$,
         (SELECT sr_id FROM _cli), (SELECT auth_user_id FROM _c WHERE nome = 'c3'),
         (SELECT sr_id FROM _azienda), (SELECT auth_user_id FROM _sa))),
-    'E_VESTE_REVOCA_SOLO_DAL_VERBO',
-    '5) l''app che inserisce una veste col segno e'' rifiutata');
+    '42501',
+    '5) l''app che inserisce una veste col segno e'' rifiutata: non inserisce vesti (permesso negato)');
 
 -- ============================================================
 -- 6-9 Il permesso
@@ -279,10 +296,11 @@ SELECT is(
     '11) fn_stato_veste dice REVOCATA');
 
 SELECT is(
-    pg_temp.codice(format('SELECT anagrafiche.fn_accendi_veste(%s, %s)',
-                          pg_temp.id('c1'), (SELECT auth_user_id FROM _c WHERE nome = 'c1'))),
-    'E_VESTE_REVOCATA',
-    '12) il link di un invito non riaccende una veste revocata');
+    pg_temp.codice(format(
+        'SELECT * FROM anagrafiche.fn_accetta_invito_veste(%L, ARRAY[''INVITO_PORTALE''], NULL, NULL)',
+        (SELECT k FROM _k) || 'c1')),
+    'E_TOKEN',
+    '12) il link spedito prima della revoca non vale piu''');
 
 SELECT is(
     pg_temp.codice(format('UPDATE anagrafiche.identita_digitali SET attivo = true WHERE id = %s',
@@ -291,25 +309,18 @@ SELECT is(
     '13) nemmeno un UPDATE diretto: l''app non aggiorna le vesti (permesso negato)');
 
 SELECT is(
-    pg_temp.codice(format(
-        $$INSERT INTO anagrafiche.identita_digitali
-              (soggetto_ruolo_id, auth_user_id, ruolo_applicativo, emittente_soggetto_ruolo_id, attivo)
-          VALUES (%s, %s, 'CLIENTE', %s, true)$$,
-        (SELECT sr_id FROM _cli), (SELECT auth_user_id FROM _c WHERE nome = 'c1'),
+    pg_temp.codice(format('SELECT dbops.fn_pgtap_crea_veste(%s, %s, ''CLIENTE'', %s, true)',
+        (SELECT auth_user_id FROM _c WHERE nome = 'c1'), (SELECT sr_id FROM _cli),
         (SELECT sr_id FROM _azienda))),
     'E_VESTE_REVOCATA',
     '14) una riga nuova accesa sulla stessa coppia e'' rifiutata');
 
-INSERT INTO anagrafiche.identita_digitali
-    (soggetto_ruolo_id, auth_user_id, ruolo_applicativo, emittente_soggetto_ruolo_id, attivo)
-VALUES ((SELECT sr_id FROM _cli), (SELECT auth_user_id FROM _c WHERE nome = 'c1'), 'CLIENTE',
-        (SELECT sr_id FROM _azienda), false);
 CREATE TEMP TABLE _nuova AS
-SELECT max(id) AS id FROM anagrafiche.identita_digitali
- WHERE auth_user_id = (SELECT auth_user_id FROM _c WHERE nome = 'c1');
+SELECT dbops.fn_pgtap_crea_veste((SELECT auth_user_id FROM _c WHERE nome = 'c1'), (SELECT sr_id FROM _cli),
+                                 'CLIENTE', (SELECT sr_id FROM _azienda), false) AS id;
 SELECT is(
-    pg_temp.codice(format('SELECT anagrafiche.fn_accendi_veste(%s, %s)',
-                          (SELECT id FROM _nuova), (SELECT auth_user_id FROM _c WHERE nome = 'c1'))),
+    pg_temp.codice(format('SELECT dbops.fn_pgtap_imposta_veste(%s, %L::jsonb)',
+                          (SELECT id FROM _nuova), '{"attivo": true}')),
     'E_VESTE_REVOCATA',
     '15) una riga nuova spenta sulla coppia nasce, ma non si accende');
 
@@ -335,8 +346,8 @@ CREATE TEMP TABLE _r3 AS SELECT anagrafiche.fn_revoca_veste(pg_temp.id('c2')) AS
 SELECT is(
     (SELECT format('%s|%s|%s', r.era_accesa, s.stato, s.token_scade_at IS NOT NULL)
        FROM _r3 r, script.fn_stato_veste(pg_temp.id('c2')) s),
-    'f|REVOCATA|t',
-    '18) la veste con l''invito pendente si revoca, e resta REVOCATA col token in volo');
+    'f|REVOCATA|f',
+    '18) la veste con l''invito pendente si revoca: REVOCATA, e nessun invito resta in volo');
 
 -- ============================================================
 -- 19-22 Il nuovo invito
@@ -344,9 +355,8 @@ SELECT is(
 SELECT pg_temp.agisci((SELECT auth_user_id FROM _op));
 SELECT is(
     format('%s|%s',
-           pg_temp.codice(format('SELECT anagrafiche.fn_togli_revoca_veste(%s)', pg_temp.id('c1'))),
-           pg_temp.codice(format('SELECT anagrafiche.fn_togli_revoca_veste(%s)',
-                                 (SELECT identita_id FROM _bersaglio)))),
+           pg_temp.codice(pg_temp.invita(pg_temp.id('c1'), 'c1-negato')),
+           pg_temp.codice(pg_temp.invita((SELECT identita_id FROM _bersaglio), 'op-negato', 'INVITO_OPERATORE'))),
     'E_PERMESSO_NEGATO|E_PERMESSO_NEGATO',
     '19) senza permesso il segno non si toglie, nemmeno su una veste che non lo porta');
 
@@ -354,31 +364,37 @@ SELECT is(
 -- revoca come una veste spenta qualunque.
 SELECT pg_temp.agisci((SELECT auth_user_id FROM _sa));
 SELECT anagrafiche.fn_revoca_veste((SELECT id FROM _nuova));
-CREATE TEMP TABLE _t1 AS SELECT anagrafiche.fn_togli_revoca_veste(pg_temp.id('c1')) AS tolto;
+-- Il segno c'era su tutte e due le righe: senza, lo zero qui sotto non direbbe niente.
+CREATE TEMP TABLE _t1 AS
+SELECT count(*) AS col_segno FROM anagrafiche.identita_digitali
+ WHERE auth_user_id = (SELECT auth_user_id FROM _c WHERE nome = 'c1') AND revocata_at IS NOT NULL;
+SELECT anagrafiche.fn_emetti_invito_veste(pg_temp.id('c1'), (SELECT k FROM _k) || 'c1-nuovo', 'INVITO_PORTALE',
+                                          now() + interval '1 day');
 SELECT is(
-    (SELECT format('%s|%s', t.tolto,
+    (SELECT format('%s -> %s', t.col_segno,
                    (SELECT count(*) FROM anagrafiche.identita_digitali
                      WHERE auth_user_id = (SELECT auth_user_id FROM _c WHERE nome = 'c1')
                        AND revocata_at IS NOT NULL))
        FROM _t1 t),
-    't|0',
-    '20) il super admin toglie il segno, da tutte le righe della coppia');
+    '2 -> 0',
+    '20) il nuovo invito del super admin toglie il segno, da tutte le righe della coppia');
 
 -- ⚠️ L'accensione e la lettura in due istruzioni: nella stessa, la lettura
 --   vedrebbe la snapshot di prima.
 CREATE TEMP TABLE _a1 AS
-SELECT anagrafiche.fn_accendi_veste(pg_temp.id('c1'), (SELECT auth_user_id FROM _c WHERE nome = 'c1')) AS accesa;
+SELECT a.identita_id = pg_temp.id('c1') AS sua
+  FROM anagrafiche.fn_accetta_invito_veste((SELECT k FROM _k) || 'c1-nuovo', ARRAY['INVITO_PORTALE'], NULL, NULL) a;
 SELECT is(
-    (SELECT format('%s|%s', a.accesa,
+    (SELECT format('%s|%s', a.sua,
                    (SELECT attivo FROM anagrafiche.identita_digitali WHERE id = pg_temp.id('c1')))
        FROM _a1 a),
     't|t',
     '21) dopo il nuovo invito il link accende');
 
 SELECT is(
-    anagrafiche.fn_togli_revoca_veste(pg_temp.id('c1')),
+    has_function_privilege('zeroerp_app', 'anagrafiche.fn_togli_revoca_veste(bigint)', 'EXECUTE'),
     false,
-    '22) togliere di nuovo: non c''e'' piu'' niente da togliere');
+    '22) il segno da solo l''app non lo toglie: passa dal nuovo invito');
 
 -- ============================================================
 -- 23-24 Gli argomenti
@@ -386,14 +402,14 @@ SELECT is(
 SELECT is(
     format('%s|%s',
            pg_temp.codice('SELECT anagrafiche.fn_revoca_veste(999999999999)'),
-           pg_temp.codice('SELECT anagrafiche.fn_togli_revoca_veste(999999999999)')),
+           pg_temp.codice(pg_temp.invita(999999999999, 'assente'))),
     'E_VESTE_NON_TROVATA|E_VESTE_NON_TROVATA',
     '23) una veste assente: E_VESTE_NON_TROVATA, dai due verbi');
 
 SELECT is(
     format('%s|%s',
            pg_temp.codice('SELECT anagrafiche.fn_revoca_veste(NULL)'),
-           pg_temp.codice('SELECT anagrafiche.fn_togli_revoca_veste(NULL)')),
+           pg_temp.codice(pg_temp.invita(NULL, 'nullo'))),
     'E_SCRIPT_CHIAMATA_NON_VALIDA|E_SCRIPT_CHIAMATA_NON_VALIDA',
     '24) id NULL: E_SCRIPT_CHIAMATA_NON_VALIDA');
 

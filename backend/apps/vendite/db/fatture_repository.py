@@ -121,6 +121,8 @@ class FattureRepository(NoteDiRigaPaginaMixin, RigheListaCompletaMixin):
     _righe_note = NOTE_REPO_FATTURA
     # La chiave della riga in tabella: la testa di un kit non ce l'ha.
     _righe_note_chiave = "fatture_righe_id"
+    # ... e ha invece la chiave del kit, a cui sono ancorate le sue note.
+    _righe_note_chiave_kit = "kit_key"
     _righe_fk_documento = "fattura_id"
     _righe_ordine_documento = "sezione_documento"
     _righe_ordine_documento_extra = ("ordinamento", "riga_nr")

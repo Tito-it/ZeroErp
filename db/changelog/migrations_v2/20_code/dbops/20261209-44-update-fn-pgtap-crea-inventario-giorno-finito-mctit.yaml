@@ -1,0 +1,62 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA FIXTURE DI UN INVENTARIO NASCE REGISTRABILE: dbops.fn_pgtap_crea_inventario
+#   Brief: brief-db-revisione-magazzino §14 (Q18).
+#
+#   Un inventario si registra solo a giorno finito. Il builder lo dava con la data di oggi
+#   (il default della tabella): ogni fixture che lo usa per caricare merce sarebbe stata
+#   rifiutata. Ora la data, se non la si passa, e' ieri. Firma invariata.
+#   Rollback: forward-only.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/dbops/20261209-44-update-fn-pgtap-crea-inventario-giorno-finito-mctit.yaml
+
+  - changeSet:
+      id: 20261209-44-update-fn-pgtap-crea-inventario-giorno-finito
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        dbops.fn_pgtap_crea_inventario: la data predefinita e' ieri, cosi' la fixture si puo'
+        registrare.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION dbops.fn_pgtap_crea_inventario(
+                  p_magazzino_id magazzino.inventari.magazzino_id%TYPE,
+                  p_campi        jsonb DEFAULT '{}'::jsonb)  -- i facoltativi del verbo: nessuna colonna
+               RETURNS magazzino.inventari.id%TYPE
+               LANGUAGE plpgsql
+              AS $function$
+              -- Scopo: dare a una fixture pgTAP un inventario in DRAFT nel
+              --   magazzino p_magazzino_id, dal verbo magazzino.fn_aggiungi_inventario.
+              --   p_campi: i facoltativi del verbo (data, descrizione, sorgente_*).
+              --   La data, se non la si passa, e' IERI: un inventario si registra a giorno
+              --   finito, e la fixture nasce registrabile.
+              --   Da chiamare DOPO fn_pgtap_set_contesto_operatore.
+              -- Uso: v_inv := dbops.fn_pgtap_crea_inventario(v_mag);
+              DECLARE
+                  v_ov jsonb;  -- il ricordo di fn_pgtap_apri_area_per_nascita
+                  v_id magazzino.inventari.id%TYPE;
+              BEGIN
+                  v_ov := dbops.fn_pgtap_apri_area_per_nascita('magazzino', 'inventari');
+                  v_id := magazzino.fn_aggiungi_inventario(
+                      p_magazzino_id,
+                      jsonb_build_object('data', script.fn_data_operativa() - 1) || COALESCE(p_campi, '{}'::jsonb));
+                  PERFORM dbops.fn_pgtap_richiudi_area(v_ov);
+                  RETURN v_id;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION dbops.fn_pgtap_crea_inventario(magazzino.inventari.magazzino_id%TYPE, jsonb) IS
+                  'Fixture pgTAP: un inventario in DRAFT nel magazzino dato, dal verbo magazzino.fn_aggiungi_inventario, con l''area aperta per il tempo della chiamata (dbops.fn_pgtap_apri_area_per_nascita). p_campi porta i facoltativi del verbo (data, descrizione, sorgente_*); la data, se manca, è ieri, perché un inventario si registra solo a giorno finito. Da chiamare dopo fn_pgtap_set_contesto_operatore.';

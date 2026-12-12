@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `magazzino.fn_ubicazioni_colonne_ammesse`
 
-> **Ultimo aggiornamento**: 23 novembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -24,7 +24,7 @@ Le colonne che una persona compila per un'ubicazione, nel gesto di crearlo o di 
 
 ### Che cosa c'è nella lista
 
-Alla nascita: codice, descrizione, tipo, ubicazione padre, le coordinate (area, corsia, scaffale, piano, posizione) e le note strutturate. In modifica le stesse, più lo stato attivo. Il magazzino non è in lista: è l'identità della nascita e poi non cambia.
+Alla nascita: codice, descrizione, tipo, ubicazione padre, le coordinate (area, corsia, scaffale, piano, posizione) e le note strutturate. In modifica le stesse, più lo stato attivo e la data di ritiro (`obsoleto_dal`). Il magazzino non è in lista: è l'identità della nascita e poi non cambia.
 
 ---
 
@@ -49,6 +49,7 @@ La nascita, il verbo di modifica e il form del backend leggono la stessa lista: 
 ### Note di migrazione
 
 * 2026-11-22 — nasce dalle liste che stavano in tre posti: nella funzione di nascita e nelle costanti del backend (`brief-db-magazzino-tutte-le-scritture-dal-verbo`).
+* 2026-12-10 — `brief-db-revisione-magazzino`: in modifica entra `obsoleto_dal`.
 
 ---
 

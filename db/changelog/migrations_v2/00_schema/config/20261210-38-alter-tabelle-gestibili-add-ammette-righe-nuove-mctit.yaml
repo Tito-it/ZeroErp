@@ -1,0 +1,40 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# UNA TABELLA DEL PANNELLO PUO' NON AMMETTERE RIGHE NUOVE
+#   Brief: brief-db-revisione-magazzino §15.
+#
+#   ── PERCHE' ──────────────────────────────────────────────────────────
+#   Le causali di magazzino si gestiscono dal pannello, ma le righe le porta il software: una
+#   causale nata dal pannello non la userebbe nessuna funzione. Il pannello deve dirlo prima,
+#   senza il bottone «Nuovo», e il verbo deve rifiutare (Q22).
+#   Il valore di ogni tabella sta nel CSV di config.tabelle_gestibili.
+#   Rollback: forward-only.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/config/20261210-38-alter-tabelle-gestibili-add-ammette-righe-nuove-mctit.yaml
+
+  - changeSet:
+      id: 20261210-38-alter-tabelle-gestibili-add-ammette-righe-nuove
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        config.tabelle_gestibili: la colonna ammette_righe_nuove dice se dal pannello nascono righe.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE config.tabelle_gestibili
+                ADD COLUMN ammette_righe_nuove boolean NOT NULL DEFAULT true;
+
+              COMMENT ON COLUMN config.tabelle_gestibili.ammette_righe_nuove IS
+                'Dal pannello di configurazione possono nascere righe. FALSE: le righe le porta il software; config.fn_pannello_scrivi rifiuta l''inserimento (E_PANNELLO_RIGHE_NUOVE_NON_AMMESSE) e config.fn_pannello_colonne_scrivibili propone solo le colonne dell''installazione. Conta solo per le tabelle del pannello (pannello = true).';

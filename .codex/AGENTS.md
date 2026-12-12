@@ -361,3 +361,10 @@ e muore in CI. Il perché e i casi reali sono in
   niente SQL nel corpo, un solo posto per il contratto di un oggetto (la doc
   auto-generata). Checklist, header e area tecnica:
   [standard-guide.md](../docs/it/dev/standard-guide.md).
+- ⛔ **Nessun file `.sql` sotto `docs/` né nella radice del repo** (Tid, 2026-12-10). Le
+  migrazioni stanno in `db/changelog/`, i pgTAP in `db/pgtap/` (e `backend/pgtap/`), gli
+  strumenti stabili (provisioning, guardrail, check) in `scripts/sql/`. Uno script **una
+  tantum**, con gli eventuali file che lo accompagnano, nasce in `scripts/sql/una-tantum/`; dopo
+  il lancio passa in `scripts/sql/una-tantum/<anno>/` nello stesso giro in cui il brief registra
+  l'esito, coi riferimenti aggiornati. Così la cartella senza anno contiene solo ciò che resta
+  da lanciare.

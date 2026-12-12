@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `magazzino.fn_posta_trasferimento`
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -58,12 +58,15 @@ e questa funzione ne solleva il **primo motivo**. Per il trasferimento i motivi 
 ordine: lo stato non `CONFIRM`; nessuna riga; nello stesso magazzino, una riga senza le due
 ubicazioni, perché partenza e arrivo coinciderebbero
 (`E_MAG_TRASFERIMENTO_STESSA_POSIZIONE`); una riga che la primitiva rifiuterebbe in uscita dal
-magazzino di partenza; una riga che rifiuterebbe in entrata nel magazzino di arrivo. Gli ultimi
-due sono la verifica di riga della primitiva, con il codice della riga (l'ubicazione che non è
+magazzino di partenza; una riga che rifiuterebbe in entrata nel magazzino di arrivo; un articolo che
+un inventario registrato, in partenza o in arrivo, ha già contato alla data del trasferimento o dopo
+(`E_MAG_REGISTRO_CHIUSO`). Le due domande sulla riga sono la verifica di riga della primitiva, con il codice della riga (l'ubicazione che non è
 di quel magazzino, il lotto o il seriale mancanti o non ammessi, l'articolo non gestito).
 
 La testata si blocca in scrittura **prima** della check: è il lock che serializza due
-registrazioni dello stesso documento.
+registrazioni dello stesso documento. Subito dopo si prendono insieme i lucchetti di tutte le righe, in
+partenza **e** in arrivo ([fn_prendi_lucchetti_registro](/dbzero/magazzino/funzioni/fn_prendi_lucchetti_registro)):
+due trasferimenti incrociati fra gli stessi magazzini si aspettano, e non si bloccano a vicenda.
 
 ---
 
@@ -76,9 +79,9 @@ registrazioni dello stesso documento.
   **data**, l'inizio del giorno operativo della data del trasferimento: non c'è merce in
   viaggio;
 * tutti e due con il **`transfer_uid`** del trasferimento: è ciò che lega l'entrata alla sua
-  uscita. L'uscita va alla media corrente della partenza; l'entrata non riceve un costo, lo
-  prende la primitiva dall'uscita con lo stesso `transfer_uid` e lo stesso articolo. Spostare
-  merce non ne cambia il valore, lo sposta.
+  uscita. L'uscita va alla media corrente della partenza; l'entrata non riceve un costo: costo e
+  valore li prende la primitiva dall'uscita della **stessa riga**, con lo stesso lotto e lo stesso
+  seriale. Spostare merce non ne cambia il valore, lo sposta.
 
 Che la merce ci sia lo controlla la primitiva sull'uscita, non questa funzione: una giacenza
 insufficiente arriva come rifiuto della primitiva, e la transazione annulla tutto.
@@ -91,10 +94,9 @@ insufficiente arriva come rifiuto della primitiva, e la transazione annulla tutt
   involucri dell'inventario e della rettifica, non quello del trasferimento
   (`fn_available_actions_trasferimento`), e il backend conosce solo le prime due famiglie: oggi
   il pulsante «Registra» di un trasferimento non esiste, e il verbo si chiama solo dal database.
-* **Più righe dello stesso articolo.** La primitiva cerca il costo dell'entrata nella **prima**
-  uscita dello stesso articolo con lo stesso `transfer_uid`, non nell'uscita della stessa riga:
-  con più righe dello stesso articolo (lotti diversi) ogni entrata prende il costo della prima
-  uscita. Il difetto e la sua correzione stanno nella primitiva.
+* **Lo spostamento fra scaffali si ferma sui blocchi.** Fra due ubicazioni dello stesso magazzino la
+  merce non esce, ma l'uscita della coppia passa dal controllo dei blocchi come ogni altra: un blocco
+  sull'articolo, che sta sul magazzino intero, può impedire di spostarlo da uno scaffale all'altro.
 
 ---
 
@@ -108,6 +110,8 @@ insufficiente arriva come rifiuto della primitiva, e la transazione annulla tutt
 * `E_MAG_TRASFERIMENTO_STESSA_POSIZIONE` — nello stesso magazzino, una riga senza le due
   ubicazioni.
 * il primo motivo di una riga non postabile, in uscita o in entrata, con il codice della check.
+* `E_MAG_REGISTRO_CHIUSO` — un inventario registrato in uno dei due magazzini ha già contato un articolo
+  alla data del trasferimento o dopo.
 * `E_SORG_CONF` — il tipo `TRASFERIMENTO` non è a catalogo in `config.sorgenti` o non è attivo
   (dal BB che compone la sorgente).
 * i codici della primitiva, se una riga viene rifiutata alla scrittura (fra questi la giacenza
@@ -121,7 +125,8 @@ insufficiente arriva come rifiuto della primitiva, e la transazione annulla tutt
 dello stesso magazzino e fra due magazzini, la coppia di movimenti con il `transfer_uid` e
 l'entrata al costo dell'uscita, le giacenze dopo, le due ubicazioni uguali o mancanti nello
 stesso magazzino, `POSTED` chiesto al verbo dello stato, le righe congelate dopo la
-registrazione.
+registrazione. `db/pgtap/magazzino/test-registro-lucchetti-e-valore-v1.sql`: spostare tutto fra due
+scaffali lascia il valore com'era, e con due lotti ogni arrivo prende il valore della sua uscita.
 
 ---
 
@@ -131,6 +136,8 @@ registrazione.
   già come verbo con il permesso in testa.
 * 2026-11-08 — la sorgente dei movimenti diventa il documento con la riga (prima il tipo
   `TRASFERIMENTO_RIGA`, ritirato), composta da `script.fn_sorgente_provenienza`.
+* 2026-12-10 — `brief-db-revisione-magazzino`: i lucchetti di partenza e arrivo, e la gemella per riga;
+  il rifiuto su un giorno già contato da un inventario, in partenza o in arrivo.
 
 ---
 

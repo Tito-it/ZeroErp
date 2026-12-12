@@ -49,6 +49,7 @@ vi.mock('../composables/useNascitaRuolo', async () => {
     useNascitaRuolo: () => {
       Object.assign(nascitaFinta, {
         reset: vi.fn(), fotografia: () => ({}), soggetto: ref(null), inAttesa: ref(false),
+        motivoPermesso: ref(undefined),
         avvia: vi.fn(() => { nascitaFinta.inAttesa.value = true }),
       })
       return nascitaFinta

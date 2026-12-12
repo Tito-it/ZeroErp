@@ -12,7 +12,10 @@ Tutti gli endpoint risiedono sotto `/api/v1/anagrafiche/soggetti/`.
 L'autenticazione avviene tramite token JWT (`Authorization: Bearer <token>`).
 Le risposte seguono l'envelope standard `{"data": ..., "meta": {...}}`.
 Permesso: `model_permission = ("anagrafiche", "soggetto")` sugli endpoint
-`soggetti/...` (lista, dettaglio, export, contatti, indirizzi, ruoli); i lookup
+`soggetti/...` (lista, dettaglio, export, ruoli), `("anagrafiche", "contatto")` su
+`soggetti/<id>/contatti/...` (§5, §6) e `("anagrafiche", "indirizzo")` su
+`soggetti/<id>/indirizzi/...` (§7, §8): il livello del soggetto non limita quello dei
+suoi figli ([guida permessi §4.3](../../../guide/architettura-permessi-e-autorizzazioni.md)); i lookup
 `soggetti-ruoli/...` e `istanze-utility/...` hanno `skip_area_check` con scope emittente.
 La logica di business e i default (stato IT, socio unico, liquidazione) sono gestiti
 dal DB tramite funzioni e trigger; il backend orchestra e valida.
@@ -95,6 +98,8 @@ tabella `config.parameters`.
 
 Se `auto_clone` e' `true` (default), il primo indirizzo fornito viene clonato per tutti
 i tipi indirizzo obbligatori non compilati, secondo la matrice indirizzi del tipo soggetto.
+
+**Permesso**: oltre al livello `TUTTO` su `soggetto`, serve `TUTTO` su `contatto` e su `indirizzo` (`post_figli_scritti`), anche se il corpo non ne porta: la nascita li scrive comunque. Senza, `403 E_PERMESSO_NEGATO`.
 
 | | |
 |---|---|
@@ -245,7 +250,8 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" \
 
 Restituisce il soggetto completo con contatti, indirizzi, ruoli, dati societari,
 conti bancari e titoli IVA (tutti, senza paginazione). I ruoli CL sono filtrati per
-scope emittente dell'operatore.
+scope emittente dell'operatore. `contatti`, `indirizzi` e `conti_bancari` escono **vuoti**
+(`[]`) se chi legge ha quell'oggetto `BLOCCATO`: un elenco vuoto non vuol dire che non ce ne sono.
 
 | | |
 |---|---|
@@ -363,6 +369,9 @@ curl -s -H "Authorization: Bearer $TOKEN" \
 ## 4. Aggiornamento soggetto
 
 Aggiorna uno o piu' campi del soggetto. Invia solo i campi da modificare.
+
+**Permesso**: `TUTTO` su `soggetto`. Se il corpo porta `indirizzi` o `indirizzi_ruoli` (il cambio di
+natura) serve anche `TUTTO` su `indirizzo`, o è `403 E_PERMESSO_NEGATO`.
 
 | | |
 |---|---|
@@ -960,6 +969,9 @@ curl -s -H "Authorization: Bearer $TOKEN" \
 Assegna un ruolo al soggetto. L'operazione e' idempotente: se il ruolo e' gia'
 assegnato, non viene duplicato.
 
+**Permesso**: `TUTTO` su `soggetto` e su `indirizzo` (il ruolo nasce con la copia degli indirizzi
+obbligatori), o è `403 E_PERMESSO_NEGATO`.
+
 | | |
 |---|---|
 | **Metodo** | `POST` |
@@ -1444,6 +1456,9 @@ salvato del soggetto, perché è quello che il guard vedrebbe se il salvataggio 
 
 `motivi: []` = il cambio passa (anche quando la natura non cambia). Ogni motivo ha la forma
 comune delle check: `codice`, `reason`, `reason_key`, `dettaglio`, `valori`.
+
+`indirizzi_mancanti` esce vuoto se chi legge ha `indirizzo` `BLOCCATO`: un cambio che ne chiede
+non lo può fare, e glielo rifiuta il PATCH.
 
 ```json
 {

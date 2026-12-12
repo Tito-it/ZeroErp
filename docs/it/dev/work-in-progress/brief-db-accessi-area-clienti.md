@@ -1,8 +1,10 @@
 # Brief DB — Gli accessi e l'area clienti: la porta dell'azienda, l'iscrizione da sé, la veste cliente unica
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-10
+## ⏭️ Chi riparte — aggiornato al 2026-12-12
 
-**Riparte: il team BE/FE, con la prova a mano dalla porta vera (riga 4). Il passaggio BE/FE di R-A-2 è verificato il 2026-12-09 e committato il 2026-12-10 (§5.15.16, «Il passaggio BE/FE di R-A-2»).** ⚠️ Fino al 2026-12-10 qui c'era «Riparte: Tid, `/verifica` e il commit del passaggio BE/FE di R-A-2 …»: fatti. ⚠️ Fino al 2026-12-09 qui c'era «Riparte: il team BE/FE. Il resolver … e il lookup delle nature … leggono l'elenco da `anagrafiche.fn_nature_ammesse_per_ruolo` e ritirano le loro due query; il rifiuto della domanda col campo `tipo_soggetto_dettaglio_id` arriva al modulo; i manuali …»: fatto il 2026-12-09, da verificare e committare. ⚠️ Fino al 2026-12-09 qui c'era «Riparte: Tid, l'apply del giro di R-A-2 (`20261208-82` … `-84`, il CSV dei template), i pgTAP, la doc rigenerata e il commit …»: fatto il 2026-12-09. ⚠️ Fino al 2026-12-09 qui c'era anche «… e Tid l'`EXPLAIN` del cruscotto come app»: fatto dal team BE/FE il 2026-12-09 (§«Il nucleo INVOKER, la costruzione», «Prestazioni»). ⚠️ Fino al 2026-12-09 qui c'era «Riparte: `/verifica-db` in una sessione nuova del giro di R-A-2 …, poi Tid (apply, pgTAP, doc rigenerata, commit)»: la verifica è fatta il 2026-12-09. ⚠️ Fino al 2026-12-09 qui c'era «Riparte: la sessione DB, con un giro solo: R-A-2 …, la variabile `scadenza` … e le righe `INVITO_SHOP`/`INVITO_SHOP_CROSS` ad `attivo = false` …»: il giro è scritto e provato sullo scratch il 2026-12-09. ⚠️ Fino al 2026-12-09 qui c'era «Riparte: la sessione DB con R-A-2 …, `scadenza` …, `INVITO_SHOP` …; il team BE/FE con la prova a mano dalla porta vera (riga 4); Tid, l'`EXPLAIN` del cruscotto come app, e il commit della risposta BE»: la risposta BE è committata il 2026-12-09. ⚠️ Fino al 2026-12-09 qui c'era «Riparte: il team BE/FE con la prova a mano dalla porta vera (riga 4); Tid, l'`EXPLAIN` del cruscotto come app; la sessione DB con R-A-2, dopo Q-A2-a». ⚠️ Fino al 2026-12-09 qui c'era «Riparte: Tid, il commit del BE/FE del giro DB del 2026-12-09 …»: il BE/FE è verificato e committato il 2026-12-09. ⚠️ Fino al 2026-12-09 qui c'era «Riparte: Tid, le decisioni V-1 e V-2 della `/verifica` …» (decise da Tid il 2026-12-09: V-1 (b), V-2 come proposto; fatte). ⚠️ Fino al 2026-12-09 qui c'era «Riparte: Tid, `/verifica` e il commit del BE/FE del giro DB del 2026-12-09 …». ⚠️ Fino al 2026-12-09 qui c'era «Riparte: il team BE/FE, prima le tre chiavi i18n che il DB emette (richiesta 5 …); poi il team BE/FE con le richieste 1-4 dello stesso paragrafo e il bersaglio del soggetto; Tid, l'`EXPLAIN` del cruscotto come app; la sessione DB con R-A-2, dopo Q-A2-a». ⚠️ Fino al 2026-12-09 qui c'era «Riparte: il team BE/FE, le tre chiavi i18n …; poi Tid (apply, pgTAP, commit) del giro DB del 2026-12-09 … e l'`EXPLAIN` del cruscotto come app».  R-A-1, R-A-3, R-B6-2 e 8-bis sono scritti e provati sullo scratch il 2026-12-09; R-A-4 è riprodotto in un pgTAP e corretto lo stesso giorno (Q-RA4-1 ✅ (a), `20261208-71`). ⚠️ Fino al 2026-12-09 qui c'era anche «Riparte: Tid, la decisione Q-RA4-1 (R-A-4)», e «R-A-4 è riprodotto in un pgTAP che resta rosso finché Tid non decide la correzione». ⚠️ Fino al 2026-12-09 qui c'era «Riparte: `/verifica-db` di R-F-3 in una sessione nuova, poi Tid (apply, pgTAP, commit) e l'`EXPLAIN` del cruscotto come app; poi la sessione DB con R-A-3, R-A-1, R-B6-2. Il team BE/FE riparte dopo l'apply di R-F-3, col bersaglio del soggetto». R-F-3 è scritto e provato sullo scratch il 2026-12-09 (§5.15.16, «R-F-3, la costruzione»). ⚠️ Fino al 2026-12-09 qui c'era «Riparte: la sessione DB con R-F-3 (la riga `SOGGETTO` di `config.tipi_entita`), poi R-A-1, R-A-3, R-B6-2; Tid, l'`EXPLAIN` del cruscotto come app. Il team BE/FE riparte dopo l'apply di R-F-3, col bersaglio del soggetto». Il BE/FE di R-F-2 è fatto, verificato (`/verifica`) e committato il 2026-12-09, tranne il bersaglio del soggetto (§5.15.16, «R-F-2 a video, il BE/FE»). ⚠️ Fino al 2026-12-09 qui c'era «Riparte: la sessione DB con R-F-3, R-A-1, R-A-3, R-B6-2; Tid, l'`EXPLAIN` del cruscotto come app e il commit del BE/FE di R-F-2», e prima «Riparte: Tid, l'`EXPLAIN` del cruscotto come app; il team BE/FE con la riga 2». Il nucleo INVOKER (`20261208-51`, `-52`) è verificato, applicato su dbdev il 2026-12-09, pgTAP verdi, doc rigenerata, committato lo stesso giorno (§5.15.16, «Il nucleo INVOKER, la costruzione»). ⚠️
+**Riparte: Tid, con l'occhio sulle pagine dell'iscrizione; poi la sessione DB con la chiusura (riga 9).** Il BE/FE di R-PROFILO-1 e Q-PROFILO-1 è verificato e committato il 2026-12-12 (§5.15.16, A, «Il BE/FE di R-PROFILO-1» e «Q-PROFILO-1, la costruzione»): il cliente entra dal browser e legge il suo nome, e le rotte senza area sono della sola veste `OPERATORE`. Il lato DB (`20261211-10`) è chiuso il 2026-12-11: verificato, applicato su dbdev, pgTAP verdi, doc rigenerata, committato. Il nome dell'azienda nelle email e il form di login dalla porta sono verificati e committati il 2026-12-11 (§5.15.16, A, «Da provare a mano»). Intanto Tid, con l'occhio sulle pagine dell'iscrizione; poi la sessione DB con la chiusura (riga 9).** La prova a mano dalla porta vera (riga 4) è fatta sulle API il 2026-12-11. I due cambi nella query della lista «Altri accessi» sono verificati e committati il 2026-12-11 (§5.15.16, F, «R-P26-2, il passaggio BE»). R-P26-2 lato DB (il costo per riga di `anagrafiche.vw_accessi_altri`: `20261211-05` … `-07` e una riga di `fk_index_policy.csv`) è chiuso il 2026-12-11: verificato, applicato su dbdev, pgTAP verdi, doc rigenerata, committato. Alla sessione DB resta la misura della lista come `zeroerp_app`, che non blocca nessuno. Il giro 2 del punto 26 (`20261210-56` … `-60`, R-P26-1 compresa) è chiuso il 2026-12-11: verificato, applicato su dbdev con `ci_apply`, pgTAP verdi, doc rigenerata, committato (§5.15.16, F, «Il giro 2, la costruzione»).
+
+⚠️ Il 2026-12-12, fino al commit, qui c'era «Riparte: `/verifica` in una sessione nuova, poi il commit, del BE/FE di R-PROFILO-1 e di Q-PROFILO-1 …»: fatti. ⚠️ Il 2026-12-12, fino alla decisione, qui c'era «Riparte: Tid, con la decisione Q-PROFILO-1 …»: decisa (a) e costruita. ⚠️ Il 2026-12-11, fino al BE/FE, qui c'era «Riparte: il team BE/FE, con le quattro voci di R-PROFILO-1 …»: fatte. ⚠️ Il 2026-12-11, fino all'apply, qui c'era «Riparte: Tid, con l'apply di R-PROFILO-1 …»: fatto. ⚠️ Il 2026-12-11, fino alla verifica, qui c'era «Riparte: `/verifica-db` in una sessione nuova su R-PROFILO-1 …»: fatta. ⚠️ Il 2026-12-11, fino alla costruzione, qui c'era «Riparte: la sessione DB, con R-PROFILO-1 …»: scritto. ⚠️ Il 2026-12-11, fino alla prova, qui c'era «Riparte: il team BE/FE, con la prova a mano dalla porta vera (riga 4), che vuole prima una porta accesa»: fatta. ⚠️ Il 2026-12-11, fino al passaggio del BE, qui c'era «Riparte: il team BE/FE, con i due cambi nella query della lista «Altri accessi» …»: fatti. ⚠️ Il 2026-12-11, fino all'apply, qui c'era «Riparte: Tid, con R-P26-2 …: apply, pgTAP, doc rigenerata, commit»: fatti. ⚠️ Il 2026-12-11, fino alla verifica, qui c'era «Riparte: `/verifica-db` in una sessione nuova su R-P26-2»: fatta. ⚠️ Il 2026-12-11, fino alla costruzione, qui c'era «Riparte: Tid, con Q-P26-4 (il via a R-P26-2 …)»: dato. ⚠️ Il 2026-12-11, fino all'apply, qui c'era «Riparte: Tid, con l'apply del giro 2 del punto 26 …, `ci_apply`, i pgTAP su dbdev, la doc rigenerata e il commit»: fatti. ⚠️ Il 2026-12-11, fino alla verifica, qui c'era «Riparte: `/verifica-db` in una sessione nuova, sul giro 2 del punto 26»: fatta. ⚠️ Fino al 2026-12-11 qui c'era: **Riparte: la sessione DB, col giro 2 del punto 26 e con le due richieste nate dal passaggio BE (R-P26-1, R-P26-2, la seconda dopo il parere di Tid). Il passaggio BE è verificato e committato il 2026-12-10 (§5.15.16, F, «Il passaggio BE del giro 1»): nessuna istruzione del backend tocca più la tabella. Il team BE/FE ha ancora la prova a mano dalla porta vera (riga 4), che vuole prima una porta accesa.** ⚠️ Il 2026-12-10, fino al passaggio del BE, qui c'era «Riparte: il team BE/FE, coi verbi nuovi del giro 1 del punto 26 e le altre richieste (riga 7) …; dopo di lui la sessione DB col giro 2»: fatto, non committato. ⚠️ Il 2026-12-10, fino all'apply, qui c'era «Riparte: Tid, con l'apply del giro 1 …, i pgTAP su dbdev, la doc rigenerata e il commit»: fatti. ⚠️ Il 2026-12-10, fino alla verifica, qui c'era «Riparte: `/verifica-db` in una sessione nuova del giro 1 …»: fatta. ⚠️ Il 2026-12-10, fino alla costruzione, qui c'era «Riparte: la sessione DB, col giro 1 del punto 26 e dei ritiri». ⚠️ Il 2026-12-10, fino al disegno del giro, qui c'era «Riparte: la sessione DB, con i verbi del punto 26 … e i suoi ritiri …». ⚠️ Il 2026-12-10, fino alle decisioni di Tid, qui c'era «Riparte: Tid, con due decisioni: Q-P26-1 e Q-RT-2». ⚠️ Fino al 2026-12-10 qui c'era «Riparte: il team BE/FE, con la prova a mano dalla porta vera (riga 4)». **Il passaggio BE/FE di R-A-2 è verificato il 2026-12-09 e committato il 2026-12-10 (§5.15.16, «Il passaggio BE/FE di R-A-2»).** ⚠️ Fino al 2026-12-10 qui c'era «Riparte: Tid, `/verifica` e il commit del passaggio BE/FE di R-A-2 …»: fatti. ⚠️ Fino al 2026-12-09 qui c'era «Riparte: il team BE/FE. Il resolver … e il lookup delle nature … leggono l'elenco da `anagrafiche.fn_nature_ammesse_per_ruolo` e ritirano le loro due query; il rifiuto della domanda col campo `tipo_soggetto_dettaglio_id` arriva al modulo; i manuali …»: fatto il 2026-12-09, da verificare e committare. ⚠️ Fino al 2026-12-09 qui c'era «Riparte: Tid, l'apply del giro di R-A-2 (`20261208-82` … `-84`, il CSV dei template), i pgTAP, la doc rigenerata e il commit …»: fatto il 2026-12-09. ⚠️ Fino al 2026-12-09 qui c'era anche «… e Tid l'`EXPLAIN` del cruscotto come app»: fatto dal team BE/FE il 2026-12-09 (§«Il nucleo INVOKER, la costruzione», «Prestazioni»). ⚠️ Fino al 2026-12-09 qui c'era «Riparte: `/verifica-db` in una sessione nuova del giro di R-A-2 …, poi Tid (apply, pgTAP, doc rigenerata, commit)»: la verifica è fatta il 2026-12-09. ⚠️ Fino al 2026-12-09 qui c'era «Riparte: la sessione DB, con un giro solo: R-A-2 …, la variabile `scadenza` … e le righe `INVITO_SHOP`/`INVITO_SHOP_CROSS` ad `attivo = false` …»: il giro è scritto e provato sullo scratch il 2026-12-09. ⚠️ Fino al 2026-12-09 qui c'era «Riparte: la sessione DB con R-A-2 …, `scadenza` …, `INVITO_SHOP` …; il team BE/FE con la prova a mano dalla porta vera (riga 4); Tid, l'`EXPLAIN` del cruscotto come app, e il commit della risposta BE»: la risposta BE è committata il 2026-12-09. ⚠️ Fino al 2026-12-09 qui c'era «Riparte: il team BE/FE con la prova a mano dalla porta vera (riga 4); Tid, l'`EXPLAIN` del cruscotto come app; la sessione DB con R-A-2, dopo Q-A2-a». ⚠️ Fino al 2026-12-09 qui c'era «Riparte: Tid, il commit del BE/FE del giro DB del 2026-12-09 …»: il BE/FE è verificato e committato il 2026-12-09. ⚠️ Fino al 2026-12-09 qui c'era «Riparte: Tid, le decisioni V-1 e V-2 della `/verifica` …» (decise da Tid il 2026-12-09: V-1 (b), V-2 come proposto; fatte). ⚠️ Fino al 2026-12-09 qui c'era «Riparte: Tid, `/verifica` e il commit del BE/FE del giro DB del 2026-12-09 …». ⚠️ Fino al 2026-12-09 qui c'era «Riparte: il team BE/FE, prima le tre chiavi i18n che il DB emette (richiesta 5 …); poi il team BE/FE con le richieste 1-4 dello stesso paragrafo e il bersaglio del soggetto; Tid, l'`EXPLAIN` del cruscotto come app; la sessione DB con R-A-2, dopo Q-A2-a». ⚠️ Fino al 2026-12-09 qui c'era «Riparte: il team BE/FE, le tre chiavi i18n …; poi Tid (apply, pgTAP, commit) del giro DB del 2026-12-09 … e l'`EXPLAIN` del cruscotto come app».  R-A-1, R-A-3, R-B6-2 e 8-bis sono scritti e provati sullo scratch il 2026-12-09; R-A-4 è riprodotto in un pgTAP e corretto lo stesso giorno (Q-RA4-1 ✅ (a), `20261208-71`). ⚠️ Fino al 2026-12-09 qui c'era anche «Riparte: Tid, la decisione Q-RA4-1 (R-A-4)», e «R-A-4 è riprodotto in un pgTAP che resta rosso finché Tid non decide la correzione». ⚠️ Fino al 2026-12-09 qui c'era «Riparte: `/verifica-db` di R-F-3 in una sessione nuova, poi Tid (apply, pgTAP, commit) e l'`EXPLAIN` del cruscotto come app; poi la sessione DB con R-A-3, R-A-1, R-B6-2. Il team BE/FE riparte dopo l'apply di R-F-3, col bersaglio del soggetto». R-F-3 è scritto e provato sullo scratch il 2026-12-09 (§5.15.16, «R-F-3, la costruzione»). ⚠️ Fino al 2026-12-09 qui c'era «Riparte: la sessione DB con R-F-3 (la riga `SOGGETTO` di `config.tipi_entita`), poi R-A-1, R-A-3, R-B6-2; Tid, l'`EXPLAIN` del cruscotto come app. Il team BE/FE riparte dopo l'apply di R-F-3, col bersaglio del soggetto». Il BE/FE di R-F-2 è fatto, verificato (`/verifica`) e committato il 2026-12-09, tranne il bersaglio del soggetto (§5.15.16, «R-F-2 a video, il BE/FE»). ⚠️ Fino al 2026-12-09 qui c'era «Riparte: la sessione DB con R-F-3, R-A-1, R-A-3, R-B6-2; Tid, l'`EXPLAIN` del cruscotto come app e il commit del BE/FE di R-F-2», e prima «Riparte: Tid, l'`EXPLAIN` del cruscotto come app; il team BE/FE con la riga 2». Il nucleo INVOKER (`20261208-51`, `-52`) è verificato, applicato su dbdev il 2026-12-09, pgTAP verdi, doc rigenerata, committato lo stesso giorno (§5.15.16, «Il nucleo INVOKER, la costruzione»). ⚠️
 Fino al 2026-12-09 qui c'era «Riparte: Tid, il commit del nucleo INVOKER; l'`EXPLAIN` del cruscotto come app», «Riparte: Tid, l'apply del nucleo INVOKER», e prima «Riparte: `/verifica-db` in una
 sessione nuova del nucleo INVOKER». Poi la sessione DB prende R-A-1, R-A-3 e R-B6-2 (Q-B6-2-a ✅ (a)); R-A-2 aspetta Q-A2-a dal BE/FE.
 Q-CH-1 ✅: tutto resta in questo brief, 8-bis, punto 26 e ritiri compresi. R-A-4 prima si riproduce in
@@ -19,14 +21,17 @@ Qui resta solo ciò che serve per chiudere.
 | 1 | sessione DB, poi Tid | **R-F-2 e R-F-1**: il nucleo INVOKER è scritto e provato (`20261208-51` il nucleo e la porta, `-52` la vista). `/verifica-db` ✅ 2026-12-09 (`-51`, `-52`, i due pgTAP, le pagine: nessun difetto; `-18`, già committato, fuori dal suo perimetro). ✅ 2026-12-09 apply, pgTAP verdi, doc auto-generata, commit. ✅ 2026-12-09 l'`EXPLAIN` come app (team BE/FE): il nucleo non pesa | §5.15.16, «Il nucleo INVOKER, la costruzione» | — |
 | 2 | team BE/FE, poi sessione DB, poi team BE/FE | R-F-2 a video: ✅ 2026-12-09 il secondo motivo, la chiave, i segni, i totali (Q-RF-3), le tre guide e il manuale API, verificati e committati. Resta il bersaglio del soggetto: prima **R-F-3** (sessione DB, la riga `SOGGETTO` in `config.tipi_entita`, Q-RF-2), poi la destinazione nel FE | §5.15.16, «R-F-2 a video, il BE/FE» | R-F-3 per il bersaglio: scritto e provato 2026-12-09 (Q-RF3-1 ✅ `anagrafiche.soggetti`), ✅ applicato e committato 2026-12-09; ✅ 2026-12-09 le chiavi i18n e la destinazione `SOGGETTO` nel FE, col gesto accanto al segno del soggetto (committato il 2026-12-09) |
 | 3 | sessione DB, poi team BE/FE | ✅ 2026-12-09 scritti e provati: **R-A-1** (il template `ISCRIZIONE_CONFERMA`, `azienda` e `link`; `scadenza` aspetta Q-RA1-1), **R-A-3** (`E_ISCRIZIONE_PASSWORD_NON_VALIDA`), **R-A-4** riprodotto (caso 43: domanda e conferma nella stessa transazione; caso 44: il verbo faceva scattare i controlli differiti di chi chiama) e corretto (Q-RA4-1 ✅ (a), `20261208-71`); ✅ 2026-12-09 applicati, pgTAP verdi, doc rigenerata, committati. ✅ 2026-12-09 scritti e provati sullo scratch **R-A-2** (il BB `anagrafiche.fn_nature_ammesse_per_ruolo`, `20261208-82`; il guard che lo legge, `-83`; la domanda che giudica la natura dichiarata, `-84`) e `scadenza` nella riga 10 del CSV (Q-RA1-1). ✅ 2026-12-09 verificati, applicati, pgTAP verdi, doc rigenerata, committati. ✅ 2026-12-09 il passaggio BE/FE: il resolver e il lookup delle nature leggono l'elenco dal BB e le due query sono ritirate; il rifiuto della domanda accende il campo della natura; zero nature = iscrizione chiusa (Q-RA2-BE-1, Tid). ✅ 2026-12-09 `/verifica`, 2026-12-10 commit | §5.15.16, «Il giro DB del 2026-12-09, la costruzione»; «Il giro DB di R-A-2, la costruzione»; «La verifica del giro di R-A-2»; «Il passaggio BE/FE di R-A-2» | — |
-| 4 | team BE/FE | La parte A (le pagine anonime dell'iscrizione): ✅ committata in `3b15ecd74`; resta la prova a mano dalla porta vera (la pagina, l'email, il link, la conferma); il codice della password (R-A-3) ✅ 2026-12-09, committato | §5.15.16, A e «L'analisi BE/FE di A1-A5» | — (R-A-1 applicato il 2026-12-09) |
+| 4 | sessione DB, poi team BE/FE | ⏳ **R-PROFILO-1** (2026-12-11): il profilo rifiutava chi non è operatore, e il cliente non entrava. ✅ 2026-12-11 lato DB verificato, applicato, pgTAP verdi e committato (`20261211-10`); ✅ 2026-12-11 il BE/FE con le sue quattro voci; ✅ 2026-12-12 Q-PROFILO-1 decisa (a) e costruita; ✅ 2026-12-12 tutti e due verificati e committati. La parte A (le pagine anonime dell'iscrizione): ✅ committata in `3b15ecd74`; ✅ 2026-12-11 la prova dalla porta vera sulle API (l'email, il link, la conferma), resta l'occhio di Tid sulle pagine; il codice della password (R-A-3) ✅ 2026-12-09, committato | §5.15.16, A e «L'analisi BE/FE di A1-A5» | la porta di prova (spenta, id 1627 su `DEVA`) da riaccendere per guardare le pagine. R-A-1 applicato il 2026-12-09 |
 | 5 | sessione DB, poi team BE/FE | **R-B6-2**: ✅ 2026-12-09 scritta e provata la check `fn_check_decisione_iscrizione` (azienda di lavoro e stato; il livello resta al verbo, come per la verifica del soggetto), chiamata dai due verbi dopo il lucchetto, e la vista `vw_iscrizioni_azioni` registrata in `config.azioni_riga`; ✅ 2026-12-09 applicata e committata; ✅ 2026-12-09 il BE ne legge i motivi nella coda e nel dettaglio, il FE li mostra col registro (`useAzioneRiga`), committato il 2026-12-09 | §5.15.18, «R-B6-2, la costruzione»; §5.15.16, «Il BE/FE del giro DB del 2026-12-09» | — |
 | 6 | sessione DB, poi team BE/FE | **8-bis**: ✅ 2026-12-09 scritti e provati il carattere di controllo (`script.fn_codice_fiscale_controllo`), il calcolo intero (`script.fn_codice_fiscale_calcolato`) e i pgTAP; ✅ 2026-12-09 applicati e committati; ✅ 2026-12-09 il BE calcola dal DB (`genera_cf`), committato il 2026-12-09; ✅ 2026-12-09 cancellato `cf_validator_it.py` (ok di Tid) | §5.15.17, «8-bis, la costruzione»; §5.15.16, «Il BE/FE del giro DB del 2026-12-09» | — |
-| 7 | Tid, poi sessione DB e team BE/FE | **Il punto 26**: il verbo del reset della password e la chiusura del DML dell'app su `config.token_monouso`; nello stesso giro la RLS del token e il `DELETE` della riga 93 del registro del debito | §5.15.16, punto 26 | la decisione di Tid sul verbo |
-| 8 | team BE/FE, poi sessione DB | **I ritiri**: la firma vecchia di `fn_invita_veste`, il ponte del JSON del token, l'`EXECUTE` dell'app su `fn_accendi_veste`; poi `activate-shop`, lo stub `shop/register/check-email/` e la chiusura dell'`INSERT` dell'app sulle vesti; i template email delle porte ritirate: ✅ 2026-12-09 `INVITO_SHOP` e `INVITO_SHOP_CROSS` ad `attivo = f` nel CSV, scritto e provato con la simulazione del mirror, nel giro di R-A-2 | §5.15.16, G; «Il giro DB di R-A-2, la costruzione»; archivio §5.3.6, §5.15.15 | il passaggio del BE e il via di Tid (Q-RT-1 ✅ 2026-12-09: `INVITO_PORTALE*` restano; §5.15.16, G) |
+| 7 | Tid, poi sessione DB e team BE/FE | **Il punto 26**: il verbo del reset della password e la chiusura del DML dell'app su `config.token_monouso`; nello stesso giro la RLS del token e il `DELETE` della riga 93 del registro del debito | §5.15.16, punto 26 | — (Q-P26-1 ✅ (a), Tid 2026-12-10: tutti i gesti sul token passano dai verbi, l'app perde ogni privilegio; §5.15.16, F, «L'analisi BE del punto 26»). Poi il BE passa, poi il DB toglie i grant. ✅ 2026-12-10 il giro 1 è verificato e applicato, pgTAP verdi. ✅ 2026-12-10 il BE è passato, committato: §5.15.16, F, «Il passaggio BE del giro 1». ✅ 2026-12-11 il giro 2 scritto e provato in locale («Il giro 2, la costruzione»), verificato, applicato, pgTAP verdi e committato. Resta R-P26-2: ✅ 2026-12-11 analisi, via di Tid (Q-P26-4) costruzione e verifica; ✅ 2026-12-11 applicata, pgTAP verdi e committata. ✅ 2026-12-11 i due cambi del BE, verificati e committati |
+| 8 | team BE/FE, poi sessione DB | **I ritiri**: la firma vecchia di `fn_invita_veste`, il ponte del JSON del token, l'`EXECUTE` dell'app su `fn_accendi_veste`; poi `activate-shop`, lo stub `shop/register/check-email/` e la chiusura dell'`INSERT` dell'app sulle vesti; i template email delle porte ritirate: ✅ 2026-12-09 `INVITO_SHOP` e `INVITO_SHOP_CROSS` ad `attivo = f` nel CSV, scritto e provato con la simulazione del mirror, nel giro di R-A-2 | §5.15.16, G; «Il giro DB di R-A-2, la costruzione»; archivio §5.3.6, §5.15.15 | ✅ 2026-12-10 il passaggio del BE, censito (§5.15.16, G, «Il BE è passato»); ✅ il via di Tid (Q-RT-2) e il ritiro lato BE; ✅ 2026-12-10 il lato DB, verificato e applicato nel giro 1 del punto 26; ✅ 2026-12-10 i ripieghi degli errori rigenerati dal BE, committati (Q-RT-1 ✅ 2026-12-09: `INVITO_PORTALE*` restano; §5.15.16, G) |
 | 9 | sessione DB | La chiusura: la suite pgTAP intera una volta, i debiti residui in un brief nuovo, l'archiviazione in `work-done/` | — | 1 … 8 |
 
-**Decisioni aperte di Tid:** il verbo del reset della password (punto 26); se coprire i
+**Decise da Tid il 2026-12-10:** Q-P26-1 (a), Q-P26-2 e Q-P26-3 come proposto, il via al giro 1 (§5.15.16, F); Q-RT-2, il via ai ritiri (§5.15.16, G).
+**Decise da Tid il 2026-12-11:** Q-A-EMAIL-1, il nome dell'azienda nelle email di accesso (§5.15.16, A); Q-P26-4, il via a R-P26-2 nella forma dell'analisi (§5.15.16, F).
+**Decisa da Tid il 2026-12-12:** Q-PROFILO-1 (a), le rotte senza area della sola veste `OPERATORE` (§5.15.16, A).
+**Decisioni aperte di Tid:** se coprire i
 clienti della veste per azienda in «Altri accessi» (un progressivo in più, `dbops.fn_pgtap_crea_cliente` col quarto
 parametro: archivio §5.13, «Il G6», in fondo). D-M6 aspetta il cantiere del negozio
 ([analisi-modello-area-clienti](analisi-modello-area-clienti.md) §7): non blocca la chiusura, resta un residuo.
@@ -43,12 +48,12 @@ i ritiri **restano in questo brief e si fanno qui**, e la chiusura (passo 9) li 
 proposta vale, e decide la guida, non Tid. **Q-RT-1** (§5.15.16, G): `INVITO_SHOP` e `INVITO_SHOP_CROSS` non li compone
 nessuno, `INVITO_PORTALE` e `INVITO_PORTALE_CROSS` sì. **Q-RA1-1** (R-A-1): sì, il BE passa `scadenza` dal
 2026-12-09 (data e ora locali); la riga del CSV la aggiunge.
-**Sviluppo collegato:** [brief-db-policy-test-di-ruolo-una-volta-per-istruzione](brief-db-policy-test-di-ruolo-una-volta-per-istruzione.md)
-(aperto il 2026-12-09, decisioni prese, riparte la sessione DB con la costruzione): il test di ruolo di tutte le
+**Sviluppo collegato:** [brief-db-policy-test-di-ruolo-una-volta-per-istruzione](../work-done/2026/brief-db-policy-test-di-ruolo-una-volta-per-istruzione.md)
+(aperto il 2026-12-09, costruito e applicato lo stesso giorno): il test di ruolo di tutte le
 policy calcolato una volta per istruzione. È nato dall'`EXPLAIN` del cruscotto di questo brief (§«Il nucleo
 INVOKER, la costruzione», «Prestazioni»): cura la rilettura di `attivita_fatturabili` a ogni gruppo. Non blocca
-nessun passo di questo brief; dopo il suo apply il team BE/FE rifà l'`EXPLAIN` del cruscotto come app.
-**Da committare:** niente. Committato il 2026-12-10, dopo `/verifica`, il passaggio BE/FE di R-A-2 (§5.15.16, «Il passaggio BE/FE di R-A-2»). Committato il 2026-12-09, dopo `/verifica-db`, l'apply, i pgTAP verdi e la doc rigenerata, il giro DB di R-A-2: `20261208-82`, `-83`, `-84`; `80_data/sql/config/email_template.csv` (righe 6, 9 e 10); il pgTAP nuovo `anagrafiche/test-nature-ammesse-per-ruolo-v1` e i casi 50-52 di `anagrafiche/test-iscrizione-v1`; le pagine manuali `anagrafiche/manual/fn_nature_ammesse_per_ruolo` (nuova) e `trgfn_soggetti_ruoli_guard_natura_ammessa`; le guide `soggetti-e-ruoli-anagrafici` e `architettura-multi-face-auth`; questo brief. Committati il 2026-12-09 la risposta BE alle tre domande (`iscrizione_service` passa `scadenza`, il suo test DB, il manuale `api_iscrizione`, la guida `gestione-mail`) e il ritiro BE dei template shop (Q-RT-1: `invito_veste.py`, `shop/api/views_attivazione.py`, `test_invito_veste`, `test_template_invito_db` col test 3 rafforzato dalla `/verifica`, il manuale `api_invito_portale_shop`, il catalogo BB, le guide `gestione-mail` e `architettura-multi-face-auth`), con questo brief. Committato il 2026-12-09 il BE/FE del giro DB del 2026-12-09 (§5.15.16, «Il BE/FE del giro DB del 2026-12-09»: i locales, la policy e i ripieghi, `auth_helpers`, l'iscrizione, il repository delle domande, `genera_cf` e il suo repository, i test BE e DB, le due view Vue e i loro spec, `core/constants.js`, `core/bersagli.js` e lo spec, il cruscotto di competenza, il `SoggettoForm` e il suo spec, il BB `campi_db_sul_corpo` coi suoi test e le tre scritture che lo montano (da `/verifica`, V-1 e V-2), i tre manuali API, le guide `cruscotti-fatturazione` e `soggetti-e-ruoli-anagrafici`, i cataloghi BB e l'indice, `frontend-standards`, la cancellazione di `cf_validator_it.py`, questo brief). Del DB, niente del giro DB del 2026-12-09, committato il 2026-12-09 dopo la verifica, l'apply, i pgTAP verdi e la doc rigenerata (le tre chiavi i18n del FE, richiesta 5, sono nel commit del BE/FE: il push non aspetta più). Il giro: R-F-3 (la riga `SOGGETTO` del CSV, la testata del caricatore `20260822-55` che non la dice più speculativa, il caso 22 di `dbops/test-bersaglio-guard-attivo-v1`); R-A-1 (la riga 10 di `email_template.csv`); R-A-3 (il codice e il messaggio 1631); R-B6-2 (`20261208-61` … `-65`, le righe 13 e 14 di `azioni_riga.csv`, le note dei due codici, la pagina manuale di `vw_iscrizioni_azioni`); 8-bis (`20261208-66` … `-70`, i sei codici `E_CF_CALCOLO_*` e i messaggi 1632-1637, `script/test-codice-fiscale-calcolato-v1`, il caso 2 di `anagrafiche/test-soggetti-cf-coerente-v1`); R-A-4 (`20261208-71`, la regola nelle `linee-guida-trigger` §«Trigger differiti»); i casi 41-49 di `anagrafiche/test-iscrizione-v1`; le pagine manuali di `dbops.fn_pgtap_cf_libero`, `script.fn_valida_codice_fiscale`, `script.fn_get_ba_nuovo_emittente_sr_id` (dalla verifica); la riga di `script.fn_codice_fiscale_calcolato` nel registro di `dbops/test-character-n-v1`; le guide `architettura-multi-face-auth`, `soggetti-e-ruoli-anagrafici`, `gestione-mail`; questo brief. Il BE/FE di R-F-2 è committato il 2026-12-09 (repository, tipi, la vista Vue, i locales, i due test, le tre guide, il manuale API, questo brief); il nucleo INVOKER in `69cfaaac9`; la doc auto-generata del giro DB del 2026-12-09 nello stesso commit. ⚠️ (analisi critica, 2026-12-08 sera) R-F-2 e R-F-1 **non aspettano più**
+nessun passo di questo brief; l'`EXPLAIN` del cruscotto come app è rifatto il 2026-12-10 (§6-sexies di quel brief).
+**Da committare:** niente di questo brief. Committati il 2026-12-12, dopo `/verifica`, il BE/FE di R-PROFILO-1 e Q-PROFILO-1 (§5.15.16, A, «Il BE/FE di R-PROFILO-1» e «Q-PROFILO-1, la costruzione», «I file» di ognuno; dalla verifica anche `stores/ui.js`, `ui.spec.js`, `frontend-standards`). Committato il 2026-12-11, dopo `/verifica-db`, l'apply, i pgTAP verdi e la doc rigenerata, R-PROFILO-1 (§5.15.16, A, «R-PROFILO-1, la costruzione», «I file»). Committati il 2026-12-11, dopo `/verifica`, il nome dell'azienda nelle email (Q-A-EMAIL-1: service, repository, view, test, manuali, guida `gestione-mail`, catalogo BB e indice, il copione di collaudo, questo brief) e il form di login dalla porta (`porta_views`, `core/portaDellaPagina.js`, `core/api/porta.js`, `main.js`, le viste di login e di reset coi loro spec, il ritiro di `ChannelSelector`, il guard del router col profilo non letto, l'escape nelle email, la guida `architettura-multi-face-auth`, il catalogo BB FE). Committati il 2026-12-11, dopo `/verifica`, i due cambi BE di R-P26-2 (§5.15.16, F, «R-P26-2, il passaggio BE», «I file»). Committato il 2026-12-11, dopo `/verifica-db`, l'apply, i pgTAP verdi e la doc rigenerata, R-P26-2 (§5.15.16, F, «R-P26-2, la costruzione», «I file»). Committato il 2026-12-11, dopo `/verifica-db`, l'apply, i pgTAP verdi e la doc rigenerata, il giro 2 del punto 26 (§5.15.16, F, «Il giro 2, la costruzione», «I file»). Committato il 2026-12-10, dopo `/verifica`, il passaggio BE del punto 26 (§5.15.16, F, «Il passaggio BE del giro 1», «I file»). Committato il 2026-12-10, dopo `/verifica-db`, l'apply, i pgTAP verdi e la doc rigenerata, il giro 1 del punto 26 (§5.15.16, F, «Il giro 1, la costruzione», «I file»). Committato il 2026-12-10, dopo `/verifica`, il passaggio e i ritiri lato BE (§5.15.16, G): `test_operatore_altre_vesti_db`, i due stub cancellati con rotte e test (`portale/api`, `shop/api`), la proposta SQL cancellata, la guida `architettura-multi-face-auth`, il manuale `api_invito_portale_shop`, il catalogo BB e l'indice, `sviluppo-multi-face-da-completare`, il collaudo `accessi-clienti-invito-e-porta`, questo brief; dalla `/verifica` del 2026-12-10 anche i commenti di `shop/__init__`, `error_ui_overrides` e `portale/api/views`, e `PROJECT_CONTEXT`. Committato il 2026-12-10, dopo `/verifica`, il passaggio BE/FE di R-A-2 (§5.15.16, «Il passaggio BE/FE di R-A-2»). Committato il 2026-12-09, dopo `/verifica-db`, l'apply, i pgTAP verdi e la doc rigenerata, il giro DB di R-A-2: `20261208-82`, `-83`, `-84`; `80_data/sql/config/email_template.csv` (righe 6, 9 e 10); il pgTAP nuovo `anagrafiche/test-nature-ammesse-per-ruolo-v1` e i casi 50-52 di `anagrafiche/test-iscrizione-v1`; le pagine manuali `anagrafiche/manual/fn_nature_ammesse_per_ruolo` (nuova) e `trgfn_soggetti_ruoli_guard_natura_ammessa`; le guide `soggetti-e-ruoli-anagrafici` e `architettura-multi-face-auth`; questo brief. Committati il 2026-12-09 la risposta BE alle tre domande (`iscrizione_service` passa `scadenza`, il suo test DB, il manuale `api_iscrizione`, la guida `gestione-mail`) e il ritiro BE dei template shop (Q-RT-1: `invito_veste.py`, `shop/api/views_attivazione.py`, `test_invito_veste`, `test_template_invito_db` col test 3 rafforzato dalla `/verifica`, il manuale `api_invito_portale_shop`, il catalogo BB, le guide `gestione-mail` e `architettura-multi-face-auth`), con questo brief. Committato il 2026-12-09 il BE/FE del giro DB del 2026-12-09 (§5.15.16, «Il BE/FE del giro DB del 2026-12-09»: i locales, la policy e i ripieghi, `auth_helpers`, l'iscrizione, il repository delle domande, `genera_cf` e il suo repository, i test BE e DB, le due view Vue e i loro spec, `core/constants.js`, `core/bersagli.js` e lo spec, il cruscotto di competenza, il `SoggettoForm` e il suo spec, il BB `campi_db_sul_corpo` coi suoi test e le tre scritture che lo montano (da `/verifica`, V-1 e V-2), i tre manuali API, le guide `cruscotti-fatturazione` e `soggetti-e-ruoli-anagrafici`, i cataloghi BB e l'indice, `frontend-standards`, la cancellazione di `cf_validator_it.py`, questo brief). Del DB, niente del giro DB del 2026-12-09, committato il 2026-12-09 dopo la verifica, l'apply, i pgTAP verdi e la doc rigenerata (le tre chiavi i18n del FE, richiesta 5, sono nel commit del BE/FE: il push non aspetta più). Il giro: R-F-3 (la riga `SOGGETTO` del CSV, la testata del caricatore `20260822-55` che non la dice più speculativa, il caso 22 di `dbops/test-bersaglio-guard-attivo-v1`); R-A-1 (la riga 10 di `email_template.csv`); R-A-3 (il codice e il messaggio 1631); R-B6-2 (`20261208-61` … `-65`, le righe 13 e 14 di `azioni_riga.csv`, le note dei due codici, la pagina manuale di `vw_iscrizioni_azioni`); 8-bis (`20261208-66` … `-70`, i sei codici `E_CF_CALCOLO_*` e i messaggi 1632-1637, `script/test-codice-fiscale-calcolato-v1`, il caso 2 di `anagrafiche/test-soggetti-cf-coerente-v1`); R-A-4 (`20261208-71`, la regola nelle `linee-guida-trigger` §«Trigger differiti»); i casi 41-49 di `anagrafiche/test-iscrizione-v1`; le pagine manuali di `dbops.fn_pgtap_cf_libero`, `script.fn_valida_codice_fiscale`, `script.fn_get_ba_nuovo_emittente_sr_id` (dalla verifica); la riga di `script.fn_codice_fiscale_calcolato` nel registro di `dbops/test-character-n-v1`; le guide `architettura-multi-face-auth`, `soggetti-e-ruoli-anagrafici`, `gestione-mail`; questo brief. Il BE/FE di R-F-2 è committato il 2026-12-09 (repository, tipi, la vista Vue, i locales, i due test, le tre guide, il manuale API, questo brief); il nucleo INVOKER in `69cfaaac9`; la doc auto-generata del giro DB del 2026-12-09 nello stesso commit. ⚠️ (analisi critica, 2026-12-08 sera) R-F-2 e R-F-1 **non aspettano più**
 l'apply né il commit: `20261208-18` è applicato su dbdev (`databasechangelog`, 2026-12-08), ed è committato con il
 pgTAP, le pagine manuali, la doc auto-generata, questo brief e l'archivio in `09d427daf`, mergiato in `Tito-dev`
 (PR #397). Quindi `-18` non si rinumera più, e il rosso di `rls/test-rls-viste-security-invoker` 2 è sul vivo: la
@@ -109,7 +114,20 @@ Il piano dei giri e dei lotti chiusi, tutto spuntato, è nell'archivio (com'era 
     verbo fa scattare i controlli differiti di chi chiama (sessione DB) — 2026-12-09
   - [x] R-A-4: Q-RA4-1 (a) (Tid), la correzione `20261208-71`, scritta e provata (sessione DB) — 2026-12-09
   - [x] Il commit della parte A (team BE/FE) — `3b15ecd74`
-  - [ ] La prova a mano dalla porta vera (team BE/FE)
+  - [x] La prova a mano dalla porta vera, sulle API (team BE/FE) — 2026-12-11
+  - [x] Q-A-EMAIL-1 (Tid), il nome dell'azienda nelle email: costruito — 2026-12-11
+  - [x] Q-A-EMAIL-1 e il form di login dalla porta: `/verifica` — 2026-12-11
+  - [x] Q-A-EMAIL-1 e il form di login dalla porta: commit — 2026-12-11
+  - [x] R-PROFILO-1, la costruzione e le prove (sessione DB): `20261211-10`, il pgTAP, la pagina manuale, le tre
+    guide — 2026-12-11
+  - [x] R-PROFILO-1: `/verifica-db` in una sessione nuova, col confronto fra la veste e il suo tipo — 2026-12-11
+  - [x] R-PROFILO-1: apply, pgTAP su dbdev, doc rigenerata e commit — 2026-12-11
+  - [x] R-PROFILO-1, il BE/FE: le quattro voci di «R-PROFILO-1, la costruzione», e il cliente che entra dal browser
+    — 2026-12-11
+  - [x] Q-PROFILO-1 (Tid): (a) — 2026-12-12
+  - [x] Q-PROFILO-1, la costruzione (team BE/FE) — 2026-12-12
+  - [x] R-PROFILO-1 e Q-PROFILO-1, il BE/FE: `/verifica` in una sessione nuova e commit — 2026-12-12
+  - [ ] L'occhio sulle pagine dell'iscrizione (Tid)
 - **R-B6-2**: quali domande della coda sono decidibili (§5.15.18)
   - [x] La check, chiamata anche dai due verbi, la vista e il registro, scritti e provati (sessione DB) — 2026-12-09
   - [x] Il BE/FE legge la vista e spegne i gesti — 2026-12-09, committato
@@ -117,13 +135,44 @@ Il piano dei giri e dei lotti chiusi, tutto spuntato, è nell'archivio (com'era 
   - [x] Il DB, coi pgTAP, scritto e provato sullo scratch (sessione DB) — 2026-12-09
   - [x] Il BE chiama `fn_codice_fiscale_calcolato` e ritira `genera_cf_it` (il modulo `cf_validator_it.py` cancellato, ok di Tid) — 2026-12-09, committato
 - **Il punto 26**: il verbo del reset della password (§5.15.16)
-  - [ ] La decisione di Tid
-  - [ ] Il verbo e la chiusura del DML; si arma la RLS di `config.token_monouso` e si toglie la riga 93
+  - [x] L'analisi BE: chi scrive il token oltre al reset — 2026-12-10
+  - [x] Q-P26-1 (Tid): (a) — 2026-12-10
+  - [x] Il disegno del giro DB, con il censimento dei lettori del token — 2026-12-10
+  - [x] Q-P26-2 e Q-P26-3, come proposto, e il via al giro 1 (Tid) — 2026-12-10
+  - [x] Giro 1: i verbi, la lettura dell'invito pendente per `fn_stato_veste`, i ritiri di G, scritti e provati in
+    locale (sessione DB): `20261210-01` … `-19` — 2026-12-10
+  - [x] `/verifica-db` del giro 1 (sessione nuova): il test dell'ordine dei lucchetti, che mancava — 2026-12-10
+  - [x] Apply, pgTAP verdi, doc rigenerata del giro 1 (Tid) — 2026-12-10
+  - [x] Commit del giro 1 — 2026-12-10
+  - [x] L'`EXPLAIN` di `anagrafiche.vw_accessi_altri` come app (team BE/FE, richiesta 5) — 2026-12-10
+  - [x] Il BE chiama i verbi e ritira le scritture di `TokenRepository` (team BE/FE) — 2026-12-10
+  - [x] `/verifica` del passaggio BE (sessione nuova) — 2026-12-10
+  - [x] Commit del passaggio BE — 2026-12-10
+  - [x] Giro 2, scritto e provato in locale (sessione DB): l'app perde ogni privilegio su `config.token_monouso`,
+    esce la riga 93, due funzioni riservate ai verbi: `20261210-56`, `-58`, `-59`, `-60` — 2026-12-11
+  - [x] R-P26-1, nel giro 2: `20261210-57` — 2026-12-11
+  - [x] `/verifica-db` del giro 2 (sessione nuova) — 2026-12-11
+  - [x] Apply, `ci_apply`, pgTAP su dbdev, doc rigenerata del giro 2 (Tid) — 2026-12-11
+  - [x] Commit del giro 2 — 2026-12-11
+  - [x] R-P26-2, l'analisi e le misure sullo scratch (sessione DB) — 2026-12-11
+  - [x] Q-P26-4 (Tid): il via a R-P26-2 — 2026-12-11
+  - [x] R-P26-2, la costruzione e le prove sullo scratch (sessione DB) — 2026-12-11
+  - [x] R-P26-2: `/verifica-db` in una sessione nuova — 2026-12-11
+  - [x] R-P26-2: apply, pgTAP, doc rigenerata e commit — 2026-12-11
+  - [ ] R-P26-2: la misura della lista come `zeroerp_app` su dbdev (sessione DB)
+  - [x] R-P26-2, il BE: la capability dell'eliminazione sulla sola pagina, e il filtro sulla veste da `vesti_elenco`
+    (team BE/FE) — 2026-12-11
+  - [x] R-P26-2, il BE: `/verifica` — 2026-12-11
+  - [x] R-P26-2, il BE: commit — 2026-12-11
 - **I ritiri dopo il passaggio del BE** (§5.15.16, G; archivio §5.3.6)
   - [x] I template `INVITO_SHOP` e `INVITO_SHOP_CROSS` ad `attivo = f` (Q-RT-1), nel giro di R-A-2 — 2026-12-09
-  - [ ] Il passaggio del BE e il via di Tid
-  - [ ] La firma vecchia di `fn_invita_veste`, il ponte del JSON del token, l'`EXECUTE` su `fn_accendi_veste`;
-    `activate-shop`, `check-email`, l'`INSERT` dell'app sulle vesti
+  - [x] Il passaggio del BE sui tre oggetti, censito coi test — 2026-12-10
+  - [x] Q-RT-2, il via di Tid — 2026-12-10
+  - [x] `activate-shop`, `check-email` e la proposta SQL dell'invito shop, cancellati (team BE/FE) — 2026-12-10
+  - [x] La firma vecchia di `fn_invita_veste`, il ponte del JSON del token, l'`EXECUTE` su `fn_accendi_veste`,
+    l'`INSERT` dell'app sulle vesti, `E_SHOP_NON_DISPONIBILE` dal CSV, scritti e provati in locale nel giro 1
+    del punto 26 (sessione DB) — 2026-12-10
+  - [x] I ripieghi degli errori rigenerati senza `E_SHOP_NON_DISPONIBILE` (team BE/FE) — 2026-12-10
 - **La seconda analisi critica** (2026-12-08 sera; §5.15.16, «La seconda analisi critica»)
   - [x] `-18` trovato applicato e mergiato; testata e piano allineati; Q-B6-2-a, Q-A2-a, Q-RT-1, Q-RA1-1 scritte con
     le proposte — 2026-12-08
@@ -147,10 +196,10 @@ Il piano dei giri e dei lotti chiusi, tutto spuntato, è nell'archivio (com'era 
 > [brief-db-be-fe-permessi-sotto-oggetti](brief-db-be-fe-permessi-sotto-oggetti.md) (verificato il 2026-12-03: il
 > permesso dell'operatore sul sotto-oggetto; le vesti dei portali le dichiara «altro tema»; si rilegge se D-VA-1
 > tocca il guard di gestione della veste);
-> [brief-db-policy-test-di-ruolo-una-volta-per-istruzione](brief-db-policy-test-di-ruolo-una-volta-per-istruzione.md)
+> [brief-db-policy-test-di-ruolo-una-volta-per-istruzione](../work-done/2026/brief-db-policy-test-di-ruolo-una-volta-per-istruzione.md)
 > (aperto il 2026-12-09 da qui: la forma del cancello della veste in tutte le policy, comprese quelle della veste
 > `CLIENTE`; nessun oggetto di questo brief cambia di significato).
-> **Guide verificate:** quelle del giro di R-A-2 al §5.15.16, «Il giro DB di R-A-2, la costruzione»; quelle del giro DB del 2026-12-09 al §5.15.16, «Il giro DB del 2026-12-09, la costruzione»; quelle di R-F-2 al §5.15.16 («R-F-2 e R-F-1, la costruzione»; a video: `cruscotti-fatturazione`, `fatturazione`, `soggetti-e-ruoli-anagrafici`, coerenti dopo l'aggiornamento, «R-F-2 a video, il BE/FE»); quelle dell'8-bis al §5.15.17. Nell'archivio: l'iscrizione (§5.6.5), L7 (§5.15.12), L8 (§5.15.14), L9 (§5.15.15), le liste (§5.15.18), i giri chiusi
+> **Guide verificate:** quelle di R-PROFILO-1 al §5.15.16, A, «R-PROFILO-1, la costruzione»; quelle del giro di R-A-2 al §5.15.16, «Il giro DB di R-A-2, la costruzione»; quelle del giro DB del 2026-12-09 al §5.15.16, «Il giro DB del 2026-12-09, la costruzione»; quelle di R-F-2 al §5.15.16 («R-F-2 e R-F-1, la costruzione»; a video: `cruscotti-fatturazione`, `fatturazione`, `soggetti-e-ruoli-anagrafici`, coerenti dopo l'aggiornamento, «R-F-2 a video, il BE/FE»); quelle dell'8-bis al §5.15.17. Nell'archivio: l'iscrizione (§5.6.5), L7 (§5.15.12), L8 (§5.15.14), L9 (§5.15.15), le liste (§5.15.18), i giri chiusi
 > (§3.3), D-VA-1 (§5.9), il giro «la veste cliente per azienda» (§5.10.4, §5.12, §5.13), il giro delle porte (§5.14.3,
 > §5.14.5) e i lotti L1 … L6 (§5.15.2-§5.15.11), ciascuno con le guide trovate dalla sua `/verifica-db`.
 
@@ -280,6 +329,207 @@ scrive chi si iscrive. Per la stessa ragione si spegne il controllo dell'indiriz
   sessione dello stesso tree: si scrivono quando l'altra ha committato.
 - ⏳ **Da provare a mano dalla porta vera:** la pagina da un host che è una porta accesa, l'email (dopo
   R-A-1), il link, la conferma.
+  - ✅ **Fatta il 2026-12-11** sulle API vere, dall'ingresso Nginx di sviluppo (via di Tid), con la porta
+    `https://backend-dev.tail4644ef.ts.net/ProvaX` e l'utility `BASE` aperte su `DEVA` da `dev.smoke`. Esiti: base
+    `/ProvaX/`; il modulo con un'utility e cinque nature; CF sbagliato → `E_CF_NON_VALIDO` sul campo; domanda → la
+    frase di sempre e l'email col link della porta; password debole → `E_ISCRIZIONE_PASSWORD_NON_VALIDA`, e il link
+    resta buono; conferma → `CONFERMATA`, soggetto `SGT-0462693` da verificare; riuso del link → `E_TOKEN`; ingresso
+    da `/api/v1/portale/token/` → veste `CLIENTE`. Alla fine porta spenta (id 1627) e utility richiusa; il cliente
+    di prova resta. ⏳ Resta l'occhio di Tid sulle pagine (si riaccende la porta e si riapre l'utility da
+    *Emittenti fiscali*).
+  - ✅ **Q-A-EMAIL-1** (Tid, 2026-12-11): la variabile `azienda` è la ragione sociale dell'azienda della porta
+    nell'iscrizione, nell'invito del cliente e nelle due email del reset; resta il nome del prodotto per l'operatore e
+    il fornitore. BB `nome_azienda_nelle_email` (`invito_veste`), `PorteRepository.nome_azienda`. La conferma del
+    reset legge la porta prima di consumare il link. Guide: `gestione-mail` aggiornata; `architettura-multi-face-auth`,
+    `risorse-umane-e-accessi`, `architettura-permessi-e-autorizzazioni`, `emittenti-fiscali` coerenti. 143 test verdi
+    sui moduli toccati. Verificato (`/verifica`) e committato il 2026-12-11: un nome non letto ora è una mail non
+    partita, non un errore dopo l'emissione del token; il percorso di pagina sbagliato è dichiarato 500, com'è.
+    ✅ Deciso da Tid lo stesso giorno: nel corpo HTML ogni variabile passa dall'escape (`render_html`), `corpo_custom`
+    di `NOTIFICA_GENERICA` compresa; oggetto e corpo testo restano com'erano.
+  - ⏳ **Il form di login segue la porta** (Tid, 2026-12-11; alla prova dell'iscrizione il form chiamava la porta
+    dell'amministrazione, `E_VESTE_NON_ATTIVA`). `GET /core/porta/` dice anche se la pagina è di una porta (`porta`), e
+    il form ne ricava il canale (`canaleDellaPagina`): email e portale da una porta, nome utente e amministrazione
+    senza. Su una porta solo host, che è anche la pagina dell'operatore, il link «Accesso operatori» passa all'altro
+    accesso. L'etichetta del reset segue la stessa regola. Guide: `architettura-multi-face-auth` §7.3 aggiornata;
+    `emittenti-fiscali`, `risorse-umane-e-accessi` coerenti. Test verdi sui moduli toccati. Verificato (`/verifica`) e committato il 2026-12-11.
+  - 🔴 **Provato dalla porta vera il 2026-12-11, nel browser** (cliente `SGT-0462693`, porta 1627 riaccesa e poi
+    rispenta): il reset della password dalla pagina della porta funziona fino in fondo (etichetta «email», link sotto
+    `/ProvaX/`, password nuova); il login dal form chiama `/api/v1/portale/token/` e prende il token (200). Poi
+    `GET /api/v1/core/me/` risponde **400** `E_ADMIN_VALIDAZIONE` («Nessuna identita OPERATORE per auth_user_id=…») e
+    il cliente resta sul login con «Accesso non autorizzato». La prova del mattino sulle API si era fermata al token.
+  - 🔴 **R-PROFILO-1, richiesta alla sessione DB (2026-12-11): il profilo è della veste della sessione.**
+    `script.fn_get_user_profile(p_auth_user_id)` parte dalla veste `OPERATORE` della credenziale
+    (`fn_veste_di_riferimento(…, 'OPERATORE')`) e pretende la risorsa umana. Due effetti:
+    1. chi ha **solo** vesti `CLIENTE` o `FORNITORE_PORTALE` è rifiutato, e non entra;
+    2. chi è operatore **e** cliente, entrato dal portale, riceve `ruolo_applicativo = CLIENTE` ma `soggetto`,
+       `risorse_umane` ed `emittente` dell'operatore: il nome a video non è quello del soggetto per cui è entrato. Se
+       poi la sua veste di operatore è spenta, non entra nemmeno come cliente (`E_UTENTE_DISABILITATO`). Letto nel
+       codice, non provato.
+    - **Che cosa serve al BE/FE:** il profilo della veste della sessione, quella del token (`identita_id`), con le
+      stesse chiavi di oggi. Per una veste del portale: `soggetto` dal suo `soggetto_ruolo_id`, `risorse_umane` ed
+      `emittente` a `NULL`; il resto invariato. Per l'operatore non cambia niente. Una veste non utilizzabile resta
+      `E_UTENTE_DISABILITATO`.
+    - **La forma la sceglie il DB** (la veste come parametro, o letta dal contesto della sessione). ⚠️ Se cambia la
+      firma, il chiamante è uno, `CoreRepository.get_user_profile` (`backend/apps/core/db/core_repository.py`), e il
+      dato ce l'ha già `UserProfileView` nel claim del token: passa prima il DB con la firma vecchia ancora viva, poi
+      il BE.
+    - **Provato in sola lettura col contesto della veste CLIENTE:** `fn_is_super_admin` (falso),
+      `fn_get_user_permissions_map`, `fn_get_user_actions_map`, `fn_get_user_object_permissions_map`,
+      `fn_get_deve_cambiare_password` e `fn_get_soggetto_dati_by_ruolo` rispondono. Si ferma solo la funzione che li
+      compone. ⚠️ La prova è col ruolo del backend di sviluppo: va rifatta come `zeroerp_app`, sotto RLS.
+    - **pgTAP:** `test-fn-get-user-profile-guc-aware.sql`, caso 4, oggi **pretende** il rifiuto di un cliente puro: va
+      rovesciato, e il caso 1 va esteso al `soggetto`.
+    - **Documenti:** il commento della funzione, `docs/it/backend/core/manual/api_user_profile.md` (lo aggiorna il BE).
+  - ✅ **R-PROFILO-1, la costruzione** (sessione DB, 2026-12-11; applicata e committata lo stesso giorno).
+    - **La forma.** La veste si legge dal contesto della sessione, non da un parametro: `app.current_identita_id` il
+      backend l'ha già validata con `script.fn_veste_della_sessione` quando la scrive, e dal contesto leggono già i
+      permessi dello stesso profilo. Un parametro sarebbe una seconda fonte che può dissentire. **La firma non
+      cambia**: `CoreRepository.get_user_profile` resta com'è, e non c'è un ordine fra DB e BE.
+    - **La regola.** Sessione della credenziale chiesta: la sua veste. Nessuna identità di sessione, o sessione di un
+      altro operatore: la veste `OPERATORE` di riferimento, come prima. Sessione di portale senza la sua identità, o
+      che chiede un'altra credenziale: rifiutata (`E_ADMIN_VALIDAZIONE`), senza ripiegare sull'operatore. Veste in
+      sessione e `app.ruolo_applicativo` che non concordano: rifiutata (dalla verifica, qui sotto).
+    - **Il payload.** Le stesse dieci chiavi. `ruolo_applicativo` e `soggetto` vengono dalla stessa riga (il primo
+      veniva dalla GUC); `risorse_umane` ed `emittente` sono `null` fuori dalla veste `OPERATORE`.
+    - **I due effetti della richiesta** sono chiusi tutti e due: chi è solo cliente o fornitore entra; chi è anche
+      operatore riceve dal portale il soggetto del cliente, ed entra anche con la veste di operatore spenta.
+    - **Garanzie ritirate.** «`risorse_umane` non è mai `null`» e «il profilo c'è solo per chi ha una veste di
+      operatore». Lettori lato DB: nessuno, la funzione non ha chiamanti nel database. Lato BE/FE: voce 1 qui sotto.
+    - **Le prove** (2026-12-11). pgTAP `script/test-fn-get-user-profile-guc-aware` riscritto, 16 casi (20 dopo la verifica): verdi con
+      l'estratto sullo scratch, anche con la RLS forzata sulle vesti; senza l'estratto il file è rosso. I cinque
+      pgTAP vicini (`test-fn-get-soggetto-dati-and-user-profile`, `test-veste-operatore-spenta-v1`,
+      `test-fn-veste-utilizzabile-v1`, `test-credenziale-login-v1`, `test-emittente-denominazione-da-soggetto-v1`)
+      verdi prima e dopo. Su dbdev, come `zeroerp_app` e in transazione annullata: il profilo di ogni operatore
+      persona è identico a quello di prima, e ogni veste di portale utilizzabile legge il suo. Dalla sessione
+      cliente rispondono anche le altre letture di `/core/me/` (la veste del token, gli obblighi, l'emittente di
+      permesso): il DB non ha altro da fare su quella rotta.
+    - **Guide verificate** (`guide_coinvolte.py`): `architettura-multi-face-auth`, guida indietro (il profilo della
+      veste non c'era), aggiornata al §7.3; `contratto-guc-app`, guida indietro: diceva in quattro punti che
+      `fn_current_identita_context` rende tre `NULL` se ne manca uno, mentre corpo e pgTAP dicono campo per campo;
+      corretta, e con lei la stessa frase in `architettura-multi-face-auth` §6.2 e in
+      `architettura-permessi-e-autorizzazioni`. `risorse-umane-e-accessi`, `processi-pgagent-funzionali`, le note
+      `_sincronizzazione-accesso` e `_ultimo-super-admin`: coerenti.
+    - **I file.** `20_code/script/20261211-10-update-fn-get-user-profile-veste-della-sessione`; il pgTAP; le pagine
+      manuali `script/manual/fn_get_user_profile` e `fn_current_identita_context`; le tre guide; questo brief;
+      `PROJECT_CONTEXT`; la scheda auto-generata di `fn_get_user_profile`.
+    - ✅ **La verifica di R-PROFILO-1** (`/verifica-db`, 2026-12-11). Un difetto nel corpo, corretto nello stesso
+      changeSet, prima dell'apply:
+      - **La veste della sessione senza il suo tipo.** `fn_is_super_admin` e le tre mappe dei permessi leggono
+        `app.ruolo_applicativo`, non la veste. Con una veste `CLIENTE` in `app.current_identita_id` e il tipo assente, o
+        `OPERATORE`, il profilo diceva `CLIENTE` con `is_super_admin` vero, aree `TUTTO` e tutte le azioni; senza
+        nemmeno l'utente ripiegava sull'operatore. Ora la sessione è rifiutata (`E_ADMIN_VALIDAZIONE`). Il middleware
+        scrive le GUC insieme, quindi le richieste del backend non cambiano.
+      - **Il caso 4 del pgTAP era verde a vuoto:** l'operatore della fixture non aveva nessun potere da perdere. Ora è
+        `SUPER_ADMIN`, e un gemello prova che dalla sessione di operatore i poteri ci sono. Casi da 16 a 20.
+      - **Le prove:** 20 su 20 da owner con l'estratto, con la RLS forzata sulle vesti, e come `zeroerp_app` su
+        scratch e dbdev (corpo in `pg_temp`, transazione annullata); senza il confronto i casi 9-11 sono rossi. I pgTAP
+        vicini e `test-fn-current-identita-context` verdi prima e dopo.
+      - **Guide:** `contratto-guc-app` §4.2 e la pagina manuale aggiornate col confronto. Non erano nell'elenco
+        `emittenti-fiscali` e `soggetti-e-ruoli-anagrafici`: coerenti.
+    - **Richiesta al team BE/FE** (✅ 2026-12-11, tutte e quattro: «Il BE/FE di R-PROFILO-1», qui sotto):
+      1. Censite i lettori del profilo che contano su `risorse_umane` valorizzato, o sul fatto che chi ha un profilo
+         sia un operatore.
+      2. `UserProfileView` (`backend/apps/core/api/me_view.py`): nello schema `risorse_umane` ammette `null`, come
+         `emittente`; l'aiuto di `ruolo_applicativo` dice ancora «GUC-first».
+      3. `docs/it/backend/core/manual/api_user_profile.md`, e il copione
+         `collaudo-in-app-accessi-clienti-invito-e-porta` (§4.1 e §6, dove il profilo rifiuta il cliente); la stessa
+         frase in `sviluppo-multi-face-da-completare`, voce «Il cliente entra dal form di login».
+      4. La prova nel browser: il cliente `SGT-0462693` entra dalla porta e legge il suo nome in testata.
+  - ✅ **Il BE/FE di R-PROFILO-1** (2026-12-11; verificato e committato il 2026-12-12).
+    - **1. Il censimento.** Nessuno, nel FE e nel BE, legge `risorse_umane` dal profilo. Contavano su «chi ha un
+      profilo è un operatore»:
+      - il **nome** e le **iniziali** in testata (`stores/auth.js`, `AppTopbar`): leggevano solo nome e cognome, e un
+        cliente società non li ha. Ora vengono da un posto solo, `nominativo`: per l'operatore la persona prima della
+        ragione sociale, per le altre vesti il contrario;
+      - la **ricerca universale** (lente, voce del menu, Ctrl+K): è uno strumento dell'operatore, e per un cliente si
+        apriva e falliva. Ora c'è solo per la veste `OPERATORE`. La regola sta in una sede, `ui.ricercaDisponibile`
+        (`stores/ui.js`): la leggono la lente e la voce del menu, e `openSearchDrawer` la rispetta, così il Ctrl+K e
+        ogni ingresso futuro (dalla `/verifica` del 2026-12-12: era scritta in tre punti, senza test).
+    - **2. Lo schema** di `UserProfileView`: `risorse_umane` ammette `null`, gli aiuti parlano della veste della
+      sessione. Nessuna logica cambiata.
+    - **3. I documenti:** il manuale `api_user_profile`, il copione di collaudo, `sviluppo-multi-face-da-completare`.
+      Nel manuale corretto anche l'emittente: diceva ancora il ripiego sul gestore globale, ritirato il 2026-11-25.
+    - **4. Nel browser**, dalla porta vera: reset della password, login dal form, `/ProvaX/portale`, iniziali e scheda
+      col nome del cliente, pagina del profilo, ricaricamento, indirizzo di una pagina dell'operatore (riporta al
+      portale), uscita. La porta 1627 è di nuovo spenta. La password del cliente di prova è cambiata: per rientrare
+      serve un reset.
+    - **Trovato dalla prova e corretto:** menu, linguetta e briciole del portale mostravano la chiave grezza
+      (`nav.portale`). Mancavano le voci di `portale` e `shop` nei due locales. Presidio su tutte le rotte:
+      `router/etichetteRotte.spec.js`. Le etichette nuove non sono state riviste a video: il freno dei reset ha fermato
+      il secondo giro.
+    - **Le prove:** `test_me_veste_cliente_db` (nuovo: chi è solo cliente; la stessa credenziale operatore e cliente,
+      due sessioni e due profili), `test_me_view`, `auth.spec.js` (casi 14 e 14-bis), gli spec del router, `ui.spec.js` (la
+      ricerca per veste: rosso se `openSearchDrawer` non rispetta la regola). Lente e voce nascoste sono provate a video.
+    - **Guide verificate:** `architettura-multi-face-auth` (§7.3) e `contratto-guc-app` (§4.2), coerenti: dicono già il
+      profilo della veste. `risorse-umane-e-accessi`, `emittenti-fiscali`, `architettura-permessi-e-autorizzazioni`,
+      `soggetti-e-ruoli-anagrafici`: lette solo dove nominano il profilo, coerenti. `api.md`, tabella delle classi
+      base: nomina ancora `CLIENTE_PORTALE` e `SHOP_CUSTOMER`, ritirati; non corretta, va con Q-PROFILO-1.
+    - **I file:** `core/api/me_view.py`, `core/tests/db/test_me_veste_cliente_db.py`; `stores/auth.js` e il suo spec,
+      `AppTopbar.vue`, `AppLayout.vue`, `stores/ui.js` e il suo spec (nuovo), i due locales,
+      `router/etichetteRotte.spec.js`; i tre documenti; dalla `/verifica`, il catalogo BB backend
+      (`super_admin_di_prova`) e `frontend-standards` (lente e Ctrl+K solo per l'operatore); questo brief;
+      `PROJECT_CONTEXT`.
+    - ✅ **Q-PROFILO-1 (Tid): che cosa può leggere un cliente dalle rotte senza area?** Decisa (a) il 2026-12-12,
+      costruita lo stesso giorno: «Q-PROFILO-1, la costruzione», qui sotto. Le rotte con
+      `skip_area_check = True` (`ZeroERPPermission`) sono aperte a **ogni** veste autenticata. Quando solo l'operatore
+      aveva un token era la stessa cosa; col cliente che entra non più. Il registro
+      `test_skip_area_check_registro` guarda solo le scritture. Provato il 2026-12-11 con una veste `CLIENTE`, come
+      `zeroerp_app`, in transazione annullata. Il cliente riceve 200 con dati da:
+      - `anagrafiche/risorse-umane/lookup/`: i dipendenti, con qualifica e reparto;
+      - `core/parameters/settings/`: i parametri coi loro valori;
+      - `core/search/<id>/detail/`: la scheda di fornitori, banche e PSP, se ne conosce l'identificativo;
+      - `core/lookup/conti-contabili/`, `catalogo/articoli/lookup/`, `core/lookup/codici/`.
+
+      Vuoti per lui, li ferma il DB: la ricerca universale, i lookup di soggetti-ruoli, billing account e istanze
+      utility, il registro delle email. Non è un elenco completo: sono le rotte provate.
+      - **(a), raccomandata:** lo skip vale per la sola veste `OPERATORE`; le rotte su sé stessi (profilo, password,
+        sessioni, secondo fattore, uscita, cambio di veste) dichiarano in modo esplicito di valere per ogni veste, e un
+        registro le elenca. Una rotta nuova nasce chiusa al cliente.
+      - **(b):** si chiudono una a una le rotte trovate. Meno lavoro, ma una rotta nuova nasce aperta.
+
+      È un cambio della catena dei permessi, quindi decide Tid.
+  - ✅ **Q-PROFILO-1, la costruzione** (2026-12-12, team BE/FE; verificata e committata lo stesso giorno).
+    - **La regola.** In `ZeroERPPermission._valuta_porta` lo skip d'area consente alla sola veste `OPERATORE`, o
+      alla view che dichiara `ogni_veste = True`. Il confronto è con `is True`: un attributo che non è il booleano non
+      apre niente, e un `MagicMock` (i test) nemmeno. Le altre vesti escono con 403 e `MotivoDiniego.VESTE_NON_AMMESSA`,
+      col suo log di sicurezza. Senza veste in sessione (ruolo `None`) si nega.
+    - **Le rotte per ogni veste** (12, registro 4 `_OGNI_VESTE` di `test_skip_area_check_registro`): il profilo, la
+      password, l'uscita, le vesti della sessione, le cinque del secondo fattore, le tre delle sessioni. Sono le
+      rotte che il FE chiama in una sessione cliente. Il registro è a cricchetto, e `ogni_veste` senza lo skip attivo
+      è rosso (sarebbe muto). Restano chiuse al cliente, fra le altre, l'emittente attivo (il FE lo chiama solo per
+      chi può scegliere), le preferenze di lista e di dashboard, gli override personali dei parametri: il portale
+      oggi non ha pagine che le usino, e la prima che servirà si aprirà con la sua riga nel registro.
+    - **Fuori dalla catena:** `ai/status/` usa `IsAuthenticated`, non `ZeroERPPermission`. Al cliente dice
+      `utilizzabile: false`, e anche se l'assistente è acceso, il fornitore e quanti strumenti ha. Non è un dato
+      dell'azienda; lasciata com'è, si segnala.
+    - **Le prove.** `test_permissions` (11 con la veste dichiarata, 11-bis nuovo: cliente e veste assente negati,
+      `ogni_veste` non booleano negato, `True` ammesso); `test_permissions_decisione_skip_area` (6 nuovo, le view
+      vere col resolver finto); `test_me_veste_cliente_db` (3 nuovo, col Bearer vero di un cliente: 403 su
+      dipendenti, parametri, piano dei conti e articoli; 200 su profilo, sessioni, secondo fattore). Il 3 è rosso con
+      la catena di prima e verde con la nuova. Verdi anche i test di `core`, `ui`, `pagamenti`, `catalogo`,
+      `anagrafiche`, compresi quelli sul DB vero (3942, uno saltato), e i 98 moduli di test che toccano la catena;
+      mypy pulito. Su backend-dev, dopo il ricaricamento di gunicorn, l'operatore apre le stesse rotte. L'utente
+      della prova è super admin, quindi passa dal bypass e il ramo nuovo lì non si vede.
+    - **Guide verificate** (`guide_coinvolte.py` su `permissions.py`): `architettura-permessi-e-autorizzazioni` §6.2 e
+      `architettura-multi-face-auth` §7.1, guida indietro (non dicevano che il token del cliente arriva alle rotte di
+      dominio), aggiornate. Le altre dell'elenco nominano `vendite.ddt` o le funzioni dei livelli, che la modifica non
+      tocca: coerenti. `api.md` (l'attributo `skip_area_check`, e i nomi `CLIENTE_PORTALE` e `SHOP_CUSTOMER` delle
+      classi base, già ritirati) e il catalogo BB (`ZeroERPPermission`) aggiornati; indice BB invariato.
+    - **I file:** `core/api/permissions.py`; `ogni_veste` in `me_view`, `change_password_view`, `logout_view`,
+      `scelta_veste_views`, `secondo_fattore_views`, `sessioni_view`; i test `test_skip_area_check_registro`,
+      `api/test_permissions`, `api/test_permissions_decisione_skip_area`, `db/test_me_veste_cliente_db`; `api.md`, il
+      catalogo BB, le due guide, il copione di collaudo (§4.3-bis), questo brief, `PROJECT_CONTEXT`. Dopo la `/verifica` (2026-12-12): i manuali API `zeroerp_permission` (la
+      regola, l'attributo, il log; tolto anche il passo `is_superuser`, ritirato il 2026-11-24), `api_user_profile`,
+      `api_logout`, `api_secondo_fattore`, `api_multi_veste_token`, `api_sessioni_attive`, `api_token_cambio_password`
+      (le rotte per ogni veste), `api_ai_status` (fuori dalla catena). ⚠️ Il catalogo BB
+      porta anche una modifica di un'altra sessione (la riga di `super_admin_di_prova`).
+  - ✅ **Difetto FE trovato nella stessa prova, corretto il 2026-12-11** (ok Tid): con la sessione viva e `/core/me/` che fallisce, il
+    guard va al login senza un motivo, il login ritrova la sessione dal cookie e rimanda alla home, e il giro
+    ricomincia finché il freno risponde 429. Vale anche per l'operatore. È in `guardiaNavigazione`
+    (`frontend/src/router/index.js`, il `catch` di `fetchProfile`): mancava un
+    `MOTIVO_USCITA`. Ora è `PROFILO_NON_LETTO`, con la sua frase al login; presidio `router/guardiaNavigazione.spec.js`.
+  - **Da sapere.** Su `backend-dev` `DEBUG` è spento e l'account SMTP è vero: le email partono. La password corta
+    dice una frase in inglese: Django 6.1 ha cambiato il testo e il suo catalogo italiano non lo contiene ancora.
 
 **`/verifica` del 2026-12-08 su B7-B9 e A** (sessione nuova, non committata). Corretti:
 - il tetto di pagina scritto a mano nei CAP del modulo (`views_iscrizione`, `MAX_LIMIT`): era rosso
@@ -455,6 +705,533 @@ scratch, e corregge il piano (§0) e la testata.
     `config.token_monouso`, o toglie all'app ogni privilegio sulla tabella, e nello stesso giro toglie la riga 93
     da `80_data/sql/dbops/rls_perimetro_debito.csv` con un `DELETE` forward-only. Se la riga resta, il presidio
     `rls/test-rls-perimetro-scoperto` (2) la vede come `DEBITO_ESTINTO` e diventa rosso.
+
+    **L'analisi BE del punto 26** (2026-12-10). ⚠️ Il verbo del reset da solo **non** permette di chiudere il DML:
+    il backend scrive `config.token_monouso` in altri momenti, tutti in `TokenRepository`.
+
+    | Gesto del BE | Istruzione | Chi lo chiama |
+    | --- | --- | --- |
+    | l'emissione | `INSERT` (`create`) | la richiesta di reset; l'invito di ogni veste (`InvitoVeste.emetti`: operatore, cliente, fornitore) |
+    | lo spegnimento dei link precedenti | `UPDATE` (`invalidate_all`, `invalidate_for_identita`) | la richiesta di reset; l'invito; la chiusura di una veste spenta (`InvitoVeste.chiudi_veste_spenta`) |
+    | il consumo | `UPDATE` (`consume`) | la sola conferma del reset |
+    | la lettura | `SELECT` (`find_valid`) | la pagina del reset e quella dell'attivazione |
+
+    Invito e iscrizione consumano già dai verbi. La conferma del reset fa quattro cose in una transazione: il consumo,
+    la password, lo spegnimento del cambio obbligatorio, l'azzeramento dei freni. Poi chiude le sessioni.
+
+    **Q-P26-1** (a Tid): quanto si chiude? ✅ **Decisa (a)** da Tid il 2026-12-10.
+    - **(a) tutto, e l'app perde ogni privilegio sulla tabella** (proposta). Verbi: la **conferma del reset** (hash
+      del token, password già cifrata, ip: consuma, scrive la password, spegne l'obbligo, azzera i freni, con la forma
+      di `fn_conferma_iscrizione`); l'**emissione del reset** e quella dell'**invito di una veste** (ognuna spegne i
+      link precedenti e scrive il nuovo); lo spegnimento degli inviti dentro la chiusura della veste; la lettura «il
+      link vale?», come `fn_iscrizione_del_token`. Le sessioni restano del BE (tabelle di Django). Paga il debito RLS
+      senza scrivere una policy;
+    - **(b) il solo verbo della conferma del reset.** Il consumo ha una sede sola, ma l'app tiene `INSERT` e `UPDATE`:
+      la RLS resta da armare con una policy, che filtrerebbe una strada che si vuole chiudere (la nota della riga 93).
+
+    Il motivo della (a) sta nel modello: «una scrittura = un verbo», e un token scritto a mano vale una password o una
+    veste. Guide da aggiornare al giro: `risorse-umane-e-accessi` (§Reset password dimenticata),
+    `architettura-multi-face-auth`. **Chi va per primo:** il DB crea i verbi, il BE passa, poi il DB toglie i grant.
+
+    **Richiesta al team DB, ciò che il BE chiede ai verbi** (2026-12-10; nomi e firme li decide la sessione DB). Il
+    token in chiaro lo genera sempre il BE: al DB arriva l'hash.
+
+    | Verbo | Riceve | Fa, in una transazione | Contesto |
+    | --- | --- | --- | --- |
+    | emissione del reset | credenziale, hash, scadenza | spegne i `RESET_PASSWORD` pendenti della credenziale, scrive il nuovo | anonimo |
+    | lettura del reset | hash | dice se il link vale, e di quale credenziale: il BE valida la password contro i suoi dati **prima** di consumare | anonimo |
+    | conferma del reset | hash, password cifrata, ip | consuma, scrive la password, spegne il cambio obbligatorio, azzera i freni; il blocco dell'amministratore **resta** (D-B3). Rende la credenziale: sessioni ed email restano al BE. Link che non vale: `E_TOKEN`, e la password rifiutata dal BE non brucia il link | anonimo |
+    | emissione dell'invito | veste, hash, tipo, scadenza, meta | toglie la revoca, spegne i link pendenti di **quella** veste, scrive il nuovo | amministratore (`fn_guard_gestione_veste`) |
+    | lettura dell'invito | hash, tipi della porta | credenziale, veste e tipo, oppure niente | anonimo |
+
+    - **Lo spegnimento degli inviti non vuole un verbo suo**: le due strade che spengono una veste (il portale e
+      l'operatore) passano da `anagrafiche.fn_revoca_veste`, e subito dopo il BE spegne i link. Lo può fare il verbo.
+    - **L'invito di una veste non spegne quello di un'altra** della stessa credenziale, nemmeno se il tipo è lo stesso
+      (cliente e fornitore). I link shop già emessi per una veste `CLIENTE` invece cadono con lei.
+    - L'attivazione dell'invito scrive la password dal BE, accanto a `fn_accetta_invito_veste`: non tocca il token, e
+      resta com'è.
+    - **Dopo l'apply, il BE**: `TokenRepository` e `TokenService` (solo i verbi), `password_reset_views`,
+      `invito_veste`; i test che leggono o scrivono la tabella (`test_token_veste_db`,
+      `test_operatore_altre_vesti_db`) vanno riscritti **prima** che l'app perda i privilegi.
+
+    **Il disegno del giro DB** (sessione DB, 2026-12-10; letto dal catalogo dello scratch, niente di scritto). Guide
+    lette: `risorse-umane-e-accessi`, `architettura-multi-face-auth`, `architettura-permessi-e-autorizzazioni`. Tutte e
+    tre sono coerenti col disegno e si aggiornano nel giro 1 (elenco sotto).
+
+    *Tre cose che la richiesta non diceva:*
+    1. ⛔ **Anche lo stato della veste legge il token con i privilegi dell'app.** `script.fn_stato_veste` è INVOKER e
+       legge `config.token_monouso`; la chiamano `anagrafiche.vw_accessi_altri` e `script.fn_get_operatore_detail`. Se
+       l'app perde il `SELECT`, la lista degli accessi e il dettaglio dell'operatore si rompono. Il corpo è
+       `BEGIN ATOMIC`, quindi una ricerca in `prosrc` non la trova: la trova `pg_depend`. Farla tutta DEFINER le
+       toglierebbe la RLS delle vesti. Si estrae invece la sola lettura del token,
+       `config.fn_invito_pendente_della_veste` (DEFINER, rende scadenza ed emissione, mai l'hash), e `fn_stato_veste`
+       resta INVOKER sulle vesti. L'`EXPLAIN` di `vw_accessi_altri` come app si rifà: la lettura non si incorpora più.
+    2. ⚠️ **Due gesti insieme possono bloccarsi a vicenda.** Il link dell'invito prende prima il token e poi la veste; la
+       revoca e un invito nuovo prendono prima la veste e poi il token. Regola per tutti i verbi: **prima chi possiede
+       il token (la veste, o la credenziale per il reset), poi il token**. Vale anche per
+       `anagrafiche.fn_accetta_invito_veste`, che si corregge in questo giro.
+    3. **L'`INSERT` dell'app sulle vesti si può chiudere**: le funzioni INVOKER che inseriscono vesti
+       (`anagrafiche.fn_crea_risorsa_umana`, `script.fn_applica_crea_utente_tecnico`) non sono eseguibili dall'app, e
+       chi le chiama è DEFINER. Costa nove pgTAP che oggi inseriscono vesti come app.
+
+    *Giro 1, non rompe il BE di oggi.*
+
+    | Oggetto | Che cosa fa |
+    | --- | --- |
+    | `anagrafiche.fn_emetti_reset_password` (credenziale, hash, scadenza) | anonimo; spegne i `RESET_PASSWORD` pendenti della credenziale, scrive il nuovo |
+    | `anagrafiche.fn_reset_del_token` (hash) | anonimo, `STABLE`; rende la credenziale, o `E_TOKEN` |
+    | `anagrafiche.fn_conferma_reset_password` (hash, password cifrata, ip) | anonimo; consuma con `config.fn_consuma_token`, scrive la password, poi `script.fn_imposta_deve_cambiare_password` e `script.fn_azzera_tentativi_credenziale` (tutte le provenienze). Rende la credenziale; il blocco dell'amministratore resta |
+    | `anagrafiche.fn_emetti_invito_veste` (veste, hash, tipo, scadenza, meta) | amministratore; permesso e porta da `anagrafiche.fn_togli_revoca_veste`, spegne i link di quella veste, scrive il nuovo. Rifiuta i tipi `RESET_PASSWORD` e `ISCRIZIONE`, che hanno i loro verbi |
+    | `anagrafiche.fn_invito_del_token` (hash, tipi) | anonimo, `STABLE`; credenziale, veste e tipo, o zero righe |
+    | `anagrafiche.fn_revoca_veste` | in più spegne gli inviti pendenti della veste (il BE oggi lo rifà subito dopo: nessun danno) |
+    | `anagrafiche.fn_accetta_invito_veste` | l'ordine dei lucchetti (punto 2) |
+    | `config.fn_invito_pendente_della_veste`, `script.fn_stato_veste` | la lettura estratta (punto 1) |
+    | i ritiri di G | la firma vecchia di `fn_invita_veste`; il ponte del JSON (trigger, funzione, `CHECK`, la chiave nelle righe); l'`EXECUTE` su `fn_accendi_veste`; l'`INSERT` sulle vesti; `E_SHOP_NON_DISPONIBILE` |
+
+    Le posture stanno nelle tre sedi (forward, loop `20260205-41`, provisioning). pgTAP: uno nuovo per il reset e
+    l'invito; da adeguare `config/test-token-sede-unica-v1` (7, 8, 13: il ponte), `test-vesti-postura-app-v1` (1), chi
+    usa la firma vecchia (`test-porte-url-principale-v1`, `test-fn-crea-veste-e-invito-v1`), chi chiama
+    `fn_accendi_veste` come app (`test-veste-revocata-v1`, `test-veste-accensione-invito-fixture-v1`) e i nove
+    dell'`INSERT`. Guide: `risorse-umane-e-accessi` (§Reset, §Token monouso), `architettura-multi-face-auth` (§8.3),
+    `architettura-permessi-e-autorizzazioni` (il limite su `fn_accendi_veste` cade); la pagina `manual/token_monouso`.
+
+    *Giro 2, dopo il passaggio del BE:* `REVOKE ALL` all'app su `config.token_monouso` nelle tre sedi. Il loop oggi ha
+    solo la lista «sola lettura», che lascia il `SELECT`: serve una lista «nessun accesso». Poi il `DELETE` della riga
+    93, e l'`EXECUTE` dell'app su `fn_togli_revoca_veste` se il BE non la chiama più da sola.
+
+    *Garanzia ritirata* (giro 2): «l'app legge e scrive `config.token_monouso`». Lettori DB: `fn_stato_veste` (adeguata
+    al giro 1); gli altri (`fn_registra_iscrizione`, `fn_iscrizione_del_token`, `fn_conferma_iscrizione`,
+    `fn_consuma_token`) girano come proprietario e non ne dipendono. **Al team BE/FE:** censite i lettori di
+    `config.token_monouso` che contano su quel privilegio, test compresi.
+
+    ✅ **Q-P26-2** (Tid, 2026-12-10: come proposto): il reset di una credenziale **spenta** (`auth_user.is_active` falso). La guida dice «se
+    l'utente è attivo» solo per la richiesta. **Proposta:** la regola la tengono i verbi, in tutti e tre i momenti: per
+    una credenziale spenta nessun token si emette (zero righe, e il BE risponde il messaggio di sempre), e un link
+    emesso prima dello spegnimento risponde `E_TOKEN`.
+    ✅ **Q-P26-3** (Tid, 2026-12-10: come proposto): l'invito a una veste **già accesa**. **Proposta:** il verbo lo rifiuta. Per l'operatore chiede
+    a `script.fn_check_operatore_invitabile`, la regola che già spegne il pulsante (`E_INVITO_OPERATORE`); per cliente e
+    fornitore rifiuta la veste accesa (`E_INVITO_PORTALE`).
+
+    ⚠️ **Sovrapposizione:** `codici_errore.csv` e `messaggi_errore.csv` hanno righe non committate del cantiere
+    magazzino (`E_MAG_REGISTRO_CHIUSO`, `E_MAG_INVENTARIO_GIORNO_APERTO`), che occupa anche `20261209-37` … `-44`. Il
+    ritiro di `E_SHOP_NON_DISPONIBILE` tocca gli stessi due CSV: si fa dopo il suo commit, oppure per ultimo. ✅ 2026-12-10: i due CSV sono committati
+    interi nel suo `26ce32026`.
+
+    **Il giro 1, la costruzione** (sessione DB, 2026-12-10; via di Tid; numeri da lui: `20261210-01` … `-19`).
+    ✅ Verificato, applicato, pgTAP verdi, doc rigenerata e commit il 2026-12-10.
+
+    *Rispetto al disegno, quattro cose in più:*
+    - **Due building block del token**: `config.fn_leggi_token` (il token vale? di chi è?) e
+      `config.fn_spegni_token_pendenti` (spegne gli inviti di una veste, o i reset di una credenziale). Li usano i
+      verbi nuovi, la revoca e `anagrafiche.fn_iscrizione_del_token`, che aveva la sua copia della prima regola. Sono
+      riservati al proprietario.
+    - **`dbops.fn_pgtap_inserisci_veste`**: la fixture che inserisce una veste nuda. Nasce perché l'app non inserisce
+      più vesti, e i test dei guard della tabella hanno bisogno di una riga che nessun verbo crea.
+    - **La lista `v_tabelle_app_solo_insert` del loop è ritirata**: aveva le vesti e basta, che ora stanno fra le
+      tabelle in sola lettura.
+    - **`p_meta` è facoltativo** nei due verbi di emissione.
+
+    | ChangeSet | Che cosa |
+    | --- | --- |
+    | `-01`, `-02`, `-03` (`20_code/config`) | `fn_leggi_token`, `fn_spegni_token_pendenti`, `fn_invito_pendente_della_veste` |
+    | `-04` (`20_code/script`) | `fn_stato_veste` legge l'invito dal building block, e resta INVOKER sulle vesti |
+    | `-05`, `-06`, `-07` (`20_code/anagrafiche`) | `fn_iscrizione_del_token` dal building block; `fn_accetta_invito_veste`, l'ordine dei lucchetti; `fn_revoca_veste` spegne gli inviti |
+    | `-08` … `-12` | i cinque verbi nuovi |
+    | `-13` | `DROP` della firma di `fn_invita_veste` con la credenziale |
+    | `-14` (`00_schema/config`) | il ponte del JSON: trigger, funzione, `CHECK`, la chiave `identita_id` nelle righe |
+    | `-15` | i `COMMENT` che descrivevano lo stato di prima |
+    | `-16` (`90_end`) | le posture: l'app legge soltanto le vesti, non esegue `fn_accendi_veste` né i due building block |
+    | `-17` (`80_data`) | il `DELETE` di `E_SHOP_NON_DISPONIBILE` |
+    | `-18`, `-19` (`20_code/dbops`) | `fn_pgtap_crea_operatore_umano` accende con `fn_pgtap_imposta_veste`; `fn_pgtap_inserisci_veste` |
+
+    **Le firme, per il team BE** (il token in chiaro lo genera il BE; al DB arriva l'hash):
+
+    | Verbo | Rende |
+    | --- | --- |
+    | `anagrafiche.fn_emetti_reset_password(p_auth_user_id, p_token_hash, p_scadenza, p_meta)` | `true` se il link esiste; `false` se la credenziale è spenta: nessuna email, e la risposta di sempre |
+    | `anagrafiche.fn_reset_del_token(p_token_hash)` | l'`auth_user_id`; `E_TOKEN` se il link non vale. Non consuma |
+    | `anagrafiche.fn_conferma_reset_password(p_token_hash, p_password_hash, p_ip)` | l'`auth_user_id`; `E_TOKEN` se il link non vale |
+    | `anagrafiche.fn_emetti_invito_veste(p_identita_id, p_token_hash, p_tipo, p_scadenza, p_meta)` | l'id del token; `E_INVITO_OPERATORE` o `E_INVITO_PORTALE` se la veste non si invita. Toglie da sé la revoca |
+    | `anagrafiche.fn_invito_del_token(p_token_hash, p_tipi)` | `auth_user_id`, `identita_id`, `tipo`; zero righe se il link non vale. Non consuma |
+
+    **Richieste al team BE/FE** (l'apply c'è dal 2026-12-10: si può partire):
+    1. Il reset (`password_reset_views`, `TokenService`) e l'invito (`invito_veste`) passano dai cinque verbi.
+       `TokenRepository` perde `create`, `find_valid`, `consume`, `invalidate_for_identita` e `invalidate_all`; resta
+       `accetta_invito_veste`. Dopo `fn_revoca_veste` il BE non spegne più i link: lo fa il verbo.
+    2. La chiamata a `fn_togli_revoca_veste` prima dell'emissione (`auth_repository`) cade: è dentro
+       `fn_emetti_invito_veste`. Se non resta nessun altro chiamante, ditelo: nel giro 2 l'app ne perde l'`EXECUTE`.
+    3. I test che leggono o scrivono la tabella si riscrivono **prima** del giro 2: `core/tests/db/test_token_veste_db`
+       di sicuro. Censite gli altri lettori di `config.token_monouso`.
+    4. `E_SHOP_NON_DISPONIBILE` esce dal catalogo: si rigenerano `error_messages_fallback.py` e
+       `error_policies_generated.py`, e si toglie la voce da `error_ui_overrides.py`. Lo nomina anche la riga 175 di
+       `backend/scripts/db-proposals/PROPOSTA_seed_messaggi_errore_mancanti.sql`.
+    5. **L'`EXPLAIN` di `anagrafiche.vw_accessi_altri` come app** (Tid, 2026-12-10: lo fa il BE), su dbdev, con
+       `scripts/misura_query_come_app.py`, per un super admin e per un operatore normale. La query è quella di
+       `AccessiRepository.list_accessi_altri`:
+       `select v.*, count(*) over () from anagrafiche.vw_accessi_altri v order by v.nome_visualizzato, v.auth_user_id limit 50`.
+       La parte nuova è `config.fn_invito_pendente_della_veste`, una chiamata per veste: prima la lettura del token si
+       incorporava nella vista. Non c'è una misura di prima del giro: si giudica il tempo in assoluto. ⚠️ Nel piano la
+       funzione è stimata 1000 righe e ne rende al massimo una (manca `ROWS 1`); la stessa stima hanno
+       `script.fn_get_totp_device` e `script.fn_totp_obbligatorio`, che c'erano già. Scrivete qui i tempi e il piano: se
+       la stima pesa, la corregge la sessione DB.
+
+    ✅ Già a posto, letto nel codice il 2026-12-10: il BE scrive la veste nella colonna e non in `meta.identita_id`, non
+    inserisce vesti, non chiama `fn_accendi_veste` né la firma ritirata di `fn_invita_veste`.
+
+    **Garanzie ritirate:**
+    - «l'app inserisce le vesti» e «l'app esegue `fn_accendi_veste`»: ci contavano quattordici pgTAP, adeguati;
+    - «la veste di un invito si legge in `meta.identita_id`»: nessun lettore dopo il giro;
+    - «una veste revocata ha ancora il link pendente finché non lo spegne il BE»: ora lo spegne il verbo;
+    - «una veste accesa si può reinvitare»: no (Q-P26-3).
+
+    **Le prove, coi loro limiti:**
+    - `scripts/prova_changeset.py` sui 19 changeSet, sullo scratch: eseguiti per intero, catalogo tornato identico.
+    - Su un PostgreSQL locale usa-e-getta, clone dello scratch, come `zeroerp_app`: il pgTAP nuovo
+      `config/test-token-verbi-v1` 25/25 e i quattordici adeguati verdi.
+    - Due sessioni insieme, sullo stesso clone: revoca e poi link in attesa, il link risponde `E_TOKEN`; link e poi
+      revoca in attesa, passano entrambi; due inviti insieme, resta un solo link vivo. Nessun deadlock.
+    - Il loop `20260205-41` e il provisioning, dopo aver riaperto i privilegi apposta: li richiudono entrambi.
+    - La suite pgTAP intera (1241 file), prima e dopo il giro, sullo stesso clone: **nessun rosso nuovo del giro**.
+      Tredici file sono rossi allo stesso modo prima e dopo (la macchina senza `pgagent`, i dati che lo scratch non ha,
+      e un caso da guardare: `anagrafiche/test-sync-auth-user-is-active-multi-role` 3 aspetta `true` e riceve `t`).
+      `anagrafiche/test-soggetti-id-fiscale-immutabile-v1` è caduto per un deadlock fra file corsi in parallelo, prima
+      e dopo: da solo è verde. `magazzino/test-fn-scrivi-movimento-controlli-v1` è rosso solo dopo: la versione modificata
+      dal cantiere magazzino vuole i suoi changeSet, che nel clone non ci sono; quella di HEAD è verde. ⚠️ Senza i
+      dati di dbdev alcuni casi si saltano: la prova che conta resta quella su dbdev.
+    - ✅ L'apply vero con Liquibase e i pgTAP, verdi (Tid, 2026-12-10): erano il limite delle prove in locale.
+    - ✅ L'`EXPLAIN` di `anagrafiche.vw_accessi_altri` come app (team BE/FE, 2026-12-10): «Il passaggio BE del giro 1».
+      ⚠️ Fino ad allora qui c'era «non ancora fatto».
+
+    **La verifica** (`/verifica-db`, sessione nuova, 2026-12-10). Nessun difetto nei corpi. Aggiunto il caso 26 a
+    `config/test-token-verbi-v1` (ora 26): ogni verbo prende prima la veste o la credenziale, poi il token. L'ordine era
+    provato solo a mano con due sessioni; il caso presidia la forma dei corpi, non la concorrenza, ed è rosso senza il
+    `-06`. Corretta la guida `risorse-umane-e-accessi`, che nell'elenco in testa diceva ancora «(o una credenziale)».
+    Il lotto è rieseguito sullo scratch in `ROLLBACK`, da owner, coi due file `config/test-token-*` verdi. Da owner
+    `test-veste-accensione-invito-fixture-v1` e `test-veste-revocata-v1` hanno rossi attesi: provano un permesso negato,
+    e il proprietario non lo riceve. Il loro verde si legge col runner, come app.
+
+    **Le guide.** Aggiornate: `risorse-umane-e-accessi`, `architettura-multi-face-auth`,
+    `architettura-permessi-e-autorizzazioni`, `pgtap-come-si-scrive-un-test`; le pagine manuali `token_monouso`,
+    `identita_digitali`, `fn_accendi_veste`, `fn_stato_veste`, `fn_pgtap_crea_operatore_umano`. Coerenti, lette nei
+    punti che toccano il giro: `contratto-guc-app`, `storicizzazione-tabelle`, `soggetti-e-ruoli-anagrafici`,
+    `processi-pgagent-funzionali`, le note `_sincronizzazione-accesso` e `_ultimo-super-admin`. Le altre che
+    `guide_coinvolte.py` restituisce vengono dagli oggetti nominati nei file larghi (il loop, il provisioning, i CSV):
+    non descrivono né il token né le vesti. Nessuna contraddetta.
+
+    **I file:** i 19 changeSet; il loop `20260205-41` e `scripts/sql/provision_zeroerp.sql`; `codici_errore.csv` e
+    `messaggi_errore.csv` (il codice ritirato, le note di `E_TOKEN`, `E_INVITO_OPERATORE`, `E_INVITO_PORTALE` e dei tre
+    codici che citavano quello ritirato), già committati interi col giro 3 del magazzino (`26ce32026`); il pgTAP nuovo e i quattordici adeguati;
+    `baseline-rossi-scratch.tsv` (esce `test-identita-digitali-guard-coerenza`, ora verde anche senza dati); le guide e le
+    pagine qui sopra; la doc auto-generata; questo brief.
+
+    **Il passaggio BE del giro 1** (team BE/FE, 2026-12-10; committato lo stesso giorno). Le cinque richieste, una per una:
+
+    1. ✅ Il reset e l'invito passano dai cinque verbi. `TokenRepository` ha solo chiamate ai verbi (i cinque e
+       `accetta_invito_veste`). Dopo `fn_revoca_veste` il BE chiude soltanto le sessioni della veste.
+    2. ✅ **Nessun chiamante BE resta di `anagrafiche.fn_togli_revoca_veste`**: il giro 2 può togliere l'`EXECUTE`
+       all'app. Lo stesso vale per `script.fn_azzera_tentativi_credenziale`, che il BE chiamava solo dal reset.
+    3. ✅ **Nessuna istruzione su `config.token_monouso` in tutto `backend/`**, test compresi. I test che la toccavano
+       (`test_token_veste_db`, `test_revoca_veste_db`, `test_operatore_altre_vesti_db`) giudicano dal comportamento dei
+       verbi. Nessun altro lettore, nemmeno fra comandi e script.
+    4. ✅ `E_SHOP_NON_DISPONIBILE` è fuori dai tre file. La rigenerazione porta dentro anche tre codici del magazzino,
+       già nel CSV committato: `E_MAG_BLOCCO_SOLO_ARTICOLO`, `E_MAG_INVENTARIO_GIORNO_APERTO`,
+       `E_MAG_REGISTRO_CHIUSO`, coi loro ripieghi. Il file `PROPOSTA_seed_messaggi_errore_mancanti.sql` non esiste più.
+    5. ✅ L'`EXPLAIN`, qui sotto.
+
+    *Cambia una risposta dell'API.* Alla conferma del reset un link che non vale risponde `E_TOKEN`, il codice del DB,
+    e non più `E_RESET_PASSWORD` (400 in tutti e due i casi). Il frontend non legge nessuno dei due codici.
+
+    **L'`EXPLAIN` di `vw_accessi_altri` come app** (dbdev, 2026-12-10, `zeroerp_app`, mediana su 5 giri):
+
+    | Operatore | Righe rese | Query del brief | Query vera di `list_accessi_altri` (3 giri) |
+    | --- | --- | --- | --- |
+    | `tid` (super admin) | 3 | 9 ms | 8 ms |
+    | `dev.lettura` (operatore) | 3 | 8 ms | 9 ms |
+    | `terenzi` (operatore) | 1 | 11 ms | 10 ms |
+
+    ⚠️ Durante la misura girava la suite dei test sulla stessa macchina: i tempi sono, semmai, per eccesso. Su dbdev la
+    vista ha tre righe, quindi **il tempo non assolve il piano**. Letto nel piano:
+    - `config.fn_invito_pendente_della_veste` costa 0,02 ms a veste: la parte nuova del giro non pesa.
+    - Le stime da 1000 righe si moltiplicano: 5 × 1000 (`fn_get_totp_device`) × 1000 (`fn_totp_obbligatorio`) =
+      5.000.000 di righe stimate contro 3, costo 600.000. Su dbdev `jit` è `off`; con `jit` acceso quel costo supera
+      `jit_above_cost` (100.000), e ogni apertura della lista pagherebbe la compilazione.
+    - `script.fn_totp_obbligatorio` costa da 0,4 a 2 ms **a riga**, e `count(*) over ()` lo calcola per tutte le righe
+      della vista, non per le 50 della pagina. `fn_categoria_accesso` si valuta su **ogni** credenziale
+      dell'installazione (115, di cui 112 scartate). I due costi crescono col numero delle credenziali, e
+      l'iscrizione da sé è fatta per farle crescere.
+
+    **Richieste alla sessione DB:**
+    - **R-P26-1**: `ROWS 1` su `config.fn_invito_pendente_della_veste`, `script.fn_get_totp_device` e
+      `script.fn_totp_obbligatorio`, che rendono al massimo una riga. Può stare nel giro 2.
+    - **R-P26-2**: il costo per riga della vista. **Proposta:** il secondo fattore obbligatorio si calcola per insieme
+      e non credenziale per credenziale, oppure esce dalla vista e il BE lo chiede per la sola pagina (ma
+      il secondo fattore oggi è un filtro e un ordinamento della lista: in quel caso non lo sarebbe più). Si prova con molte credenziali
+      sintetiche sullo scratch. Non blocca il giro 2.
+      ⚠️ Superata dall'analisi del 2026-12-11, qui sotto: la colonna resta nella vista, col suo filtro.
+
+    **R-P26-2, l'analisi** (sessione DB, 2026-12-11; Q-P26-4 ✅ Tid lo stesso giorno; la costruzione è sotto).
+
+    *La regola.* Ciò che si mostra soltanto si calcola per le righe mostrate. Nella vista il secondo fattore obbligatorio
+    è un `CROSS JOIN LATERAL`, e `vesti` nasce nello stesso aggregato che dà lo stato: tutti e due si calcolano per
+    ogni credenziale, anche se la pagina ne mostra 50. Scritti come sottoquery scalari nella lista delle colonne,
+    PostgreSQL li rimanda a dopo `ORDER BY … LIMIT`. Se la lista filtra su quella colonna il calcolo torna per riga:
+    filtri e ordinamenti restano tutti, e costano solo a chi li usa.
+
+    *Dove sta il costo.* Non soprattutto nel secondo fattore. Ogni funzione INVOKER chiamata per riga ricalcola il perimetro
+    della RLS (linee-guida-sql §13.2), e `script.fn_veste_utilizzabile`, dentro `vesti`, è la più cara. Sotto c'è un
+    secondo difetto: `anagrafiche.identita_digitali` **non ha un indice completo che cominci con `auth_user_id`** (due
+    sono parziali, `uq_identita_digitali_id_credenziale` comincia con `id`). Cercare le vesti di una credenziale
+    scorre quindi un indice intero, e il costo della lista cresce col quadrato delle credenziali. Nel registro
+    `dbops.fk_index_policy` la FK `fk_identita_digitali_auth_user` è `DA_DECIDERE`.
+
+    *La proposta, in quattro pezzi:*
+    1. l'indice su `identita_digitali(auth_user_id)`, deciso nel registro delle FK (DB);
+    2. `vesti` e `secondo_fattore_obbligatorio` come sottoquery scalari nella vista (DB);
+    3. la categoria della credenziale letta per insieme. La regola resta una sola: un building block che rende le
+       categorie di tutte le credenziali, letto anche da `script.fn_categoria_accesso` (DB);
+    4. `fn_check_credenziale_eliminabile` innestata dopo `LIMIT`, la forma `_sql_con_elimina` di pagamenti, in
+       `AccessiRepository.list_accessi_altri` (richiesta al team BE/FE, dopo l'apply).
+
+    *Le misure* (scratch, 2026-12-11, transazione annullata, credenziali sintetiche con una veste `CLIENTE`, RLS forzata
+    sull'owner per `identita_digitali`, `clienti` e `billing_account`, `SUPER_ADMIN`, pagina da 50, un giro solo):
+
+    | Query della lista | 2.000 | 2.000 con l'indice | 6.000 | 6.000 con l'indice |
+    | --- | --- | --- | --- | --- |
+    | oggi | 6,2 s | 4,0 s | 21,3 s | 12,0 s |
+    | solo il secondo fattore scalare | 4,7 s | 2,9 s | 17,2 s | 8,6 s |
+    | anche `vesti` scalare | 2,5 s | 0,9 s | — | 2,4 s |
+    | anche la categoria per insieme | 1,5 s | 0,4 s | — | 1,1 s |
+    | anche l'eliminazione sulla pagina | 0,7 s | 0,16 s | — | 0,26 s |
+    | filtro sull'obbligo, oggi → forma nuova | 5,2 → 2,0 s | 3,6 → 1,1 s | — | 10,7 → 2,9 s |
+    | filtro sulla veste, oggi → forma nuova | 5,7 → 4,0 s | 3,6 → 2,2 s | — | 10,7 → 6,3 s |
+
+    ⚠️ I limiti: «—» è una corsa fermata per tempo. Sullo scratch lavorava anche un'altra sessione: i tempi
+    oscillano (una corsa precedente dava 4,7 s, non 6,2, per «oggi» a 2.000), contano i rapporti. Le righe della vista di oggi e della forma nuova sono identiche nei due
+    versi, ma su una popolazione quasi uniforme (vesti `CLIENTE` accese, sette spente, cinque credenziali nude):
+    l'equivalenza la prova un pgTAP coi casi costruiti (più vesti, fornitore, token, obbligo vero, operatore di
+    un'altra azienda). La misura come `zeroerp_app` si fa dopo l'apply.
+
+    *Ciò che resta lento.* Il filtro sulla veste legge il JSON intero (`v.vesti @> …`), quindi lo calcola per tutte.
+    ✅ Si cura senza una colonna nuova: `vesti_elenco` porta già i ruoli («R-P26-2, la costruzione», richiesta 2).
+    ⚠️ Fino alla costruzione qui si proponeva una colonna in più.
+
+    *Guida:* `risorse-umane-e-accessi`, coerente: righe, colonne e visibilità non cambiano.
+
+    **R-P26-2, la costruzione** (sessione DB, 2026-12-11; via di Tid, «parti dal primo numero disponibile»). Scritta e
+    provata sullo scratch in transazione annullata; niente di applicato, niente di committato.
+
+    | Che cosa | Che cosa fa |
+    | --- | --- |
+    | `20261211-05` (`20_code/script`) | `script.fn_categorie_accesso()`: la categoria di tutte le credenziali in una lettura, sede unica della regola. INVOKER e senza `SET`, così PostgreSQL la incorpora nella query |
+    | `20261211-06` (`20_code/script`) | `script.fn_categoria_accesso` la legge da lì: firma, risposte e privilegi invariati |
+    | `20261211-07` (`20_code/anagrafiche`) | `vw_accessi_altri`: `vesti` e `secondo_fattore_obbligatorio` come sottoquery scalari, la categoria per insieme. Colonne, righe e visibilità invariate |
+    | `fk_index_policy.csv` | `fk_identita_digitali_auth_user` decisa `CON_INDICE`: l'indice `ix_identita_digitali_auth_user_id` lo crea `apply_fk_index_policy` nello stesso migrate, non un changeSet (linee-guida-sql §8.7) |
+
+    ⚠️ Il CSV ha anche due righe dell'altro cantiere aperto (`config.area_model_relations`): nel commit vanno divise.
+
+    *Le misure* (scratch, forma vera, con l'indice, stesse condizioni dell'analisi):
+
+    | Query della lista | 2.000 credenziali | 6.000 credenziali |
+    | --- | --- | --- |
+    | oggi (solo l'indice in più) | 3,8 s | 11,3 s |
+    | vista nuova, query BE di oggi | 0,34 s | 1,07 s |
+    | vista nuova, eliminazione sulla pagina (richiesta 1) | 0,16 s | 0,26 s |
+    | filtro sulla veste, com'è oggi nel BE | 2,1 s | 6,1 s |
+    | filtro sulla veste da `vesti_elenco` (richiesta 2) | 0,14 s | 0,25 s |
+    | filtro sull'obbligo del secondo fattore | 0,85 s | 2,8 s |
+
+    La riga di una credenziale sola e `fn_categoria_accesso` per id costano come prima.
+
+    *Le prove, coi loro limiti:*
+    - `scripts/prova_changeset.py` sui tre changeSet: eseguiti per intero, catalogo tornato identico. Il rollback riporta
+      vista, funzione, commenti e privilegi com'erano.
+    - Vista di prima e vista nuova: nessuna riga diversa nei due versi, su 2.005 e 6.005 credenziali quasi uniformi e
+      sui casi costruiti del pgTAP (tre vesti, due aziende, una spenta, fornitore, obbligo imposto, nessuna veste).
+    - pgTAP nuovo `anagrafiche/test-accessi-altri-costo-sulla-pagina-v1` (12), verde. Controprova: con la vista di prima
+      sono rossi i casi 3, 10 e 11. Gli altri 15 file vicini hanno lo stesso esito senza e con i changeSet.
+    - L'indice: con la decisione cambiata in transazione annullata, `apply_fk_index_policy` lo crea e la FK esce dal
+      presidio. ⚠️ Il caricamento del CSV da Liquibase non è provato.
+    - ⚠️ Tutto da proprietario: la lista letta dall'operatore di un'azienda si prova dopo l'apply, con
+      `rls/test-rls-vesti-scope-emittente-v1` (12 e 13), che gira come applicazione.
+
+    *Al team BE/FE*, dopo l'apply, in `AccessiRepository.list_accessi_altri`:
+    1. `_LATERAL_ELIMINA_RIGA` si innesta dopo `LIMIT/OFFSET`, nella forma `_sql_con_elimina` di pagamenti: oggi
+       `fn_check_credenziale_eliminabile` gira per ogni riga filtrata;
+    2. il filtro `ruolo_applicativo` legge `%s = ANY (string_to_array(v.vesti_elenco, ', '))` al posto di `v.vesti @> …`:
+       stesse righe (confrontate sui quattro ruoli, zero differenze).
+
+    Tutti e due migliorano il tempo, nessuno dei due è obbligatorio: la query di oggi funziona sulla vista nuova.
+
+    *Resta fuori, dichiarato:* `anagrafiche.vw_accessi_sistema` e la lista degli operatori del BE chiamano ancora
+    `fn_categoria_accesso` a ogni riga. Le risposte sono giuste; il building block c'è, se un giorno pesa.
+
+    *Guide:* `risorse-umane-e-accessi` coerente (le tre liste, chi vede che cosa e la regola della categoria non
+    cambiano). `linee-guida-sql` §13.2: aggiunta la regola della colonna che si mostra soltanto. Pagine manuali: nuova
+    `fn_categorie_accesso`, aggiornate `fn_categoria_accesso` e `vw_accessi_altri`. Coerenti, perché nominano solo il
+    tab o la categoria: `vw_accessi_sistema`, `identita_digitali`, `vw_credenziali_da_sanare`. Nessuna contraddetta.
+
+    *I file:* i tre changeSet, la riga del CSV, il pgTAP, le tre pagine manuali, `linee-guida-sql`, questo brief e
+    `PROJECT_CONTEXT`; dopo l'apply, la doc auto-generata. Dalla verifica: la pagina manuale `fn_veste_di_sistema`, la
+    guida `risorse-umane-e-accessi`, la testata di `script/test-rows-una-riga-token-e-totp-v1`.
+
+    **R-P26-2, la verifica** (`/verifica-db`, sessione nuova, 2026-12-11). Nessun difetto nei corpi. Corretto:
+    - il `COMMENT` e la pagina manuale di `script.fn_veste_di_sistema` nominavano come lettore `fn_categoria_accesso`, che
+      dal `-06` non la legge più: il `COMMENT` lo riscrive il `-06`, e il suo rollback lo riporta al lettore di prima;
+    - la guida `risorse-umane-e-accessi` non elencava la sede nuova della regola: aggiunta al «Vedi anche»;
+    - la testata di `script/test-rows-una-riga-token-e-totp-v1` diceva `fn_totp_obbligatorio` in `LATERAL` nella vista.
+
+    *La prova che mancava,* la lettura sotto RLS prima dell'apply: sullo scratch, RLS forzata sul proprietario per
+    `identita_digitali`, `clienti` e `billing_account` dopo le fixture. Vista di prima e vista nuova danno le stesse
+    righe all'operatore di A, all'operatore di B e al `SUPER_ADMIN`, e ognuno vede le sole vesti che deve; la categoria è
+    quella di prima su ogni credenziale, anche senza contesto.
+
+    ✅ Applicato su dbdev il 2026-12-11: l'indice `ix_identita_digitali_auth_user_id` c'è, e i pgTAP vicini sono verdi col
+    runner (Tid), compresi quelli che girano come applicazione.
+
+    **R-P26-2, il passaggio BE** (2026-12-11, via di Tid; verificato e committato lo stesso giorno). In `AccessiRepository.list_accessi_altri`:
+    1. la lista passa da `lista_paginata`, e `fn_check_credenziale_eliminabile` si innesta con `dopo_pagina`
+       (`_sql_con_elimina`): gira sulle righe mostrate. Nessun building block nuovo. Le colonne d'ordinamento perdono
+       l'alias `v`, perché l'ordine sta sopra la SELECT della lista;
+    2. il filtro `ruolo_applicativo` legge `vesti_elenco`.
+
+    Campi della risposta, filtri e ordinamenti sono quelli di prima: niente da fare nel FE.
+
+    *Le prove* (dbdev, transazione annullata), due casi nuovi in `test_accessi_db`:
+    - il filtro trova le stesse credenziali di una ricerca dentro `vesti`, per ogni ruolo filtrabile, anche con due ruoli
+      sulla stessa credenziale e uno spento;
+    - i giri letti dal piano: una pagina da 2 chiama la check e compone le vesti 2 volte, senza filtri e col filtro sulla
+      veste. Controprova: sul codice di prima il caso è rosso, per la check in tutti e due i casi e per le vesti col filtro.
+
+    ⚠️ I tempi non sono misurati: la misura della lista come `zeroerp_app` resta alla sessione DB.
+
+    *Guide:* `risorse-umane-e-accessi` coerente (righe, colonne e visibilità non cambiano).
+
+    *I file:* `amm_software/db/accessi_repository.py`, `amm_software/tests/db/test_accessi_db.py`, la descrizione
+    OpenAPI in `amm_software/api/accessi_views.py`, il manuale `api_amm_software` (§1-bis.1, e i tipi di veste ritirati
+    in §1.1-§1.5), il catalogo BB backend (i consumatori di `lista_paginata`), questo brief e `PROJECT_CONTEXT`.
+
+    ✅ *Il limite sull'apertura del link* (ok di Tid, 2026-12-10): aprire un link di reset che non vale (`password-reset-validate`) ora scrive una riga in
+    `dbops.error_log`, perché `fn_reset_del_token` solleva. L'endpoint è anonimo, e senza limite chi vuole può
+    riempire il giornale. Ora ha `VerificaTokenRateThrottle`, 10 richieste ogni 15 minuti per IP, con un contatore suo:
+    riaprire il link non consuma i tentativi della conferma. Al 429 la pagina dice «riprova fra qualche minuto» e non
+    «link non valido» (`PasswordResetConfirmView.vue`). ⚠️ Fino ad allora qui c'era la proposta.
+    Lo stesso giorno, ok di Tid, anche la **verifica del link d'iscrizione** (`fn_iscrizione_del_token`, stessa
+    scrittura nel giornale): `VerificaLinkIscrizioneRateThrottle`, 30 ogni 15 minuti, più largo perché la pagina
+    ri-verifica il link dopo ogni conferma fallita. Un 429 alla ri-verifica lascia il form (`AttivazioneVestePage.vue`).
+    La verifica degli inviti non ne ha bisogno: `fn_invito_del_token` rende zero righe e non scrive.
+
+    **Le prove.** Col DB vero (dbdev, `ZEROERP_TEST_DB_E2E=1`): `amm_software`, `core`, `portale`, `shop`, l'iscrizione e
+    le creazioni dalle madri, 2631 test; un solo rosso, il presidio `autospec` su una patch nuova, corretto e verde nel
+    rilancio dei file toccati. mypy: nessun rilievo. `genera_error_policies --check`: allineato. ⚠️ Non provato a mano
+    il giro delle email vere (reset e invito). `ruff` l'ha lanciato la `/verifica` (sta in
+    `~/.venvs/zeroerp-tools/bin`): due `noqa` inutili, tolti.
+
+    **Le guide.** `architettura-multi-face-auth`, `architettura-permessi-e-autorizzazioni`: coerenti, le aveva già
+    aggiornate il giro DB. `risorse-umane-e-accessi`: indietro (diceva che il backend scrive ancora da sé i token),
+    aggiornata dalla `/verifica`. Le altre di
+    `guide_coinvolte.py` vengono dai file larghi (il catalogo degli errori) e non descrivono né il token né le vesti.
+    Nessuna contraddetta. Aggiornati i manuali `api_password_reset`, `api_token_cambio_password`,
+    `api_invito_portale_shop`, il catalogo BB e il suo indice.
+
+    **La `/verifica`** (sessione nuova, 2026-12-10). Corretti:
+    - un `token` che non è testo, alla conferma del reset e all'attivazione di una veste, era un 500 su due endpoint
+      pubblici (c'era già prima del passaggio); ora è un 400 col codice della pagina;
+    - al 429 le pagine dei link dicevano «Troppi tentativi **di accesso**»: hanno la loro frase
+      (`auth.link_too_many_requests`), e `PasswordResetConfirmView` ha uno spec;
+    - con la rete assente o un guasto del server le due pagine dicevano «link non valido» (ok di Tid, 2026-12-10): ora
+      dicono che il link non è stato verificato (`auth.link_check_failed`), e dopo una conferma fallita il form resta; la regola sta nel BB
+      `chiaveLinkNonVerificato` (regola del 2, ok Tid);
+    - la guida `risorse-umane-e-accessi` e il manuale `api_invito_operatore`, rimasti a prima dei verbi.
+
+    **I file:** in `core` `attivazione_veste_views`, `token_repository`, `token_service`, `invito_veste`, `auth_helpers`, `auth_repository`,
+    `password_reset_views`, `throttling`, i tre file degli errori; `PasswordResetConfirmView.vue`, `AttivazioneVestePage.vue`, `apiError.js`, i due locales, il catalogo BB frontend e l'indice; `views_iscrizione`, `invito_portale_service`, `amm_software_service`; i loro test; i tre
+    manuali, `api_throttling`, `api_iscrizione`, `api_invito_operatore` e `api_amm_software`; per i codici nuovi del magazzino `api_magazzino`,
+    `api_ddt` e `api_resi` (confronto dei manuali API col codice, 2026-12-10); la guida `risorse-umane-e-accessi`; il catalogo BB e l'indice; `PROJECT_CONTEXT`; questo brief.
+
+    **Il giro 2, la costruzione** (sessione DB, 2026-12-11; via di Tid, «parti dal primo numero disponibile»).
+    Scritto e provato in locale, verificato da una seconda sessione, applicato su dbdev con `ci_apply` (pgTAP verdi) e
+    committato lo stesso giorno.
+
+    | ChangeSet | Che cosa fa |
+    | --- | --- |
+    | `-56` (`20_code/dbops`) | `dbops.vw_rls_perimetro_scoperto`: una figlia di una tabella protetta è scoperta solo se un ruolo diverso dal proprietario ha un privilegio su di lei o su una sua colonna |
+    | `-57` (`20_code/script`) | R-P26-1: `ROWS 1` su `config.fn_invito_pendente_della_veste`, `script.fn_get_totp_device`, `script.fn_totp_obbligatorio` |
+    | `-58` (`20_code/anagrafiche`) | i commenti di `config.token_monouso`, `anagrafiche.fn_togli_revoca_veste`, `script.fn_azzera_tentativi_credenziale` |
+    | `-59` (`80_data`) | il `DELETE` della riga 93 del registro del debito, tolta anche dal CSV: restano cinque righe |
+    | `-60` (`90_end`) | `REVOKE ALL` all'app sulla tabella; `REVOKE EXECUTE` a PUBLIC e all'app sulle due funzioni |
+
+    Le altre due sedi della postura (§11.8): il loop `20260205-41`, con la lista nuova `v_tabelle_nessun_accesso_app`
+    e le due voci in `v_fn_riservate`; `scripts/sql/provision_zeroerp.sql`.
+
+    ⭐ **La scoperta che il disegno non aveva.** Il registro del debito dice che la riga 93 si paga armando la RLS
+    **o** togliendo ogni privilegio all'app. La vista del presidio conosceva solo la prima strada: col `REVOKE` e
+    senza la riga, `config.token_monouso` sarebbe uscita `NON_DICHIARATO`. Il `-56` le insegna la seconda, leggendo i
+    privilegi dal catalogo senza nominare ruoli. È l'attuazione di Q-P26-1 (a), non una decisione nuova. È anche il
+    presidio del `REVOKE`: se un privilegio torna, la tabella ricompare.
+
+    **Restano fuori, dichiarati:** la sequenza `config.token_monouso_id_seq` conserva i privilegi dell'app: senza
+    `INSERT` sulla tabella non serve a niente. R-P26-2 aspetta Tid (⚠️ chiusa il 2026-12-11).
+
+    **Garanzie ritirate:**
+    - «l'app legge e scrive `config.token_monouso`». Lettori censiti: nessuna vista; nel DB solo funzioni che girano
+      come proprietario o che loro chiamano; nel BE nessuna istruzione (passaggio del 2026-12-10, punto 3).
+    - «l'app esegue `anagrafiche.fn_togli_revoca_veste`»: ci arriva da `fn_emetti_invito_veste` e da
+      `script.fn_riattiva_utente_tecnico`.
+    - «l'app esegue `script.fn_azzera_tentativi_credenziale`»: ci arriva da `fn_registra_tentativo_login` e da
+      `fn_conferma_reset_password`.
+    - «ogni figlia senza RLS di una tabella protetta è nel presidio»: ora solo se qualcuno, oltre al proprietario, la
+      raggiunge.
+
+    **Le prove, coi loro limiti:**
+    - `scripts/prova_changeset.py` sui cinque changeSet, sullo scratch, da owner: eseguiti per intero, catalogo tornato
+      identico.
+    - Su un PostgreSQL 19 usa-e-getta, clone dello scratch, 736 file pgTAP prima e dopo il giro, col ruolo che ognuno
+      dichiara (`zeroerp_app`, o l'owner): **nessun rosso nuovo**. Cambiano esito solo i casi che il giro vuole
+      cambiare: i due file nuovi, `rls/test-rls-perimetro-scoperto` 9, `test-veste-revocata-v1` 22 e
+      `test-credenziali-porta-v1` 6, rossi prima e verdi dopo. I cinque file caduti per deadlock, perché corsi in
+      parallelo, sono verdi da soli in tutti e due i cloni. Gli altri rossi sono uguali prima e dopo.
+      ⚠️ Non è la suite intera: quella si corre alla chiusura del brief. Lo scratch non ha i dati di dbdev.
+    - Riaperti apposta i privilegi, li richiude il loop, e li richiude da sola la fase `post` intera del provisioning.
+    - Il rollback riporta vista, commenti, stime, riga 93 e privilegi dell'app com'erano; poi il forward ripassa.
+    - ✅ 2026-12-11 l'apply con Liquibase e i pgTAP su dbdev, verdi (Tid). Dal catalogo di dbdev: sulla tabella e sulle
+      due funzioni ha privilegi solo il proprietario, e la vista del presidio ha cinque righe, tutte `DEBITO_DICHIARATO`.
+
+    **I pgTAP.** Nuovi: `config/test-token-postura-app-v1` (6) e `script/test-rows-una-riga-token-e-totp-v1` (2).
+    Esteso `rls/test-rls-perimetro-scoperto` (da 8 a 10). Adeguati, perché chiamavano da app le funzioni ora riservate:
+    `anagrafiche/test-veste-revocata-v1`, `test-porte-url-principale-v1`, `test-veste-guard-per-azienda-v1`,
+    `config/test-credenziale-login-v1`, `test-credenziali-porta-v1`.
+
+    **Guide verificate.** Indietro, aggiornate: `risorse-umane-e-accessi`, `architettura-permessi-e-autorizzazioni`,
+    `linee-guida-sql` §11.8; le pagine manuali `vw_rls_perimetro_scoperto`, `rls_perimetro_debito`, `token_monouso`,
+    `fn_azzera_tentativi_credenziale`. Coerenti: `architettura-multi-face-auth`, le pagine `identita_digitali`,
+    `fn_stato_veste`, `trgfn_identita_digitali_guard_revoca_dal_verbo`. Le altre di `guide_coinvolte.py` vengono dagli
+    oggetti nominati nel loop e nel provisioning: non descrivono né il token né le due funzioni. Nessuna contraddetta.
+
+    **Al team BE/FE:** niente da fare. Una lettura o una scrittura diretta di `config.token_monouso`, o una chiamata
+    diretta alle due funzioni, dopo l'apply risponde permesso negato.
+
+    **I file:** i cinque changeSet; `rls_perimetro_debito.csv`; il loop `20260205-41` e `provision_zeroerp.sql`; i due
+    pgTAP nuovi e i sette toccati; le guide e le pagine qui sopra e quelle della verifica; questo brief e `PROJECT_CONTEXT`; dopo l'apply, la doc
+    auto-generata.
+
+    **La `/verifica-db` del giro 2** (sessione nuova, 2026-12-11). Nessun difetto nei cinque changeSet, nel loop e nel
+    provisioning. Corretti:
+    - il valore reso da `anagrafiche.fn_togli_revoca_veste` (`true` se ha tolto il segno, `false` se non c'era) non lo
+      provava più nessun test, perché il caso 22 di `test-veste-revocata-v1` è diventato un caso di postura: lo prova
+      il caso 10 di `script/test-fn-riattiva-utente-tecnico`, che gira da proprietario (da 10 a 11 casi);
+    - l'elenco in testa a `test-veste-revocata-v1` (il caso 20) diceva ancora l'esito vecchio;
+    - due documenti che `guide_coinvolte.py` non trova, rimasti al criterio vecchio del presidio: `trappole` e
+      `mappa-concentrica`; `linee-guida-sql` §13.7 non nominava i presidi di `ROWS 1`;
+    - in questo brief il giro 2 stava in mezzo al passaggio BE, e la `/verifica` del 2026-12-10 sembrava la sua.
+
+    Le prove rifatte: i cinque changeSet con `prova_changeset.py`; su un clone usa-e-getta dello scratch, 79 file pgTAP
+    che toccano token, vesti, credenziali, secondo fattore, postura e presidio RLS, prima e dopo, ognuno col suo
+    ruolo: nessun rosso dopo il giro. I privilegi riaperti apposta li richiudono il loop e, da sola, la fase `post` del provisioning.
+    Il rollback di `-56` … `-59` riporta vista, commenti e stime com'erano.
+
+    ⚠️ **Restano a 6** le righe del debito in `mappa-concentrica`, `qualita-db-indicatori` e
+    `migliorie-generali-da-test-valutazione`, con la nota «resta da togliere all'app la scrittura diretta» sul token:
+    sono misure datate 2026-12-10, e si riscrivono alla prossima rilettura (il seed ne ha cinque).
 
 - **Q-F-1** (a Tid, modello): il soggetto da verificare **si annuncia prima** del giro di emissione? (a) no, resta
   com'è: il rifiuto arriva allo step, come per la riga senza IVA, e la guida lo dice già; (b) sì: il cruscotto
@@ -675,7 +1452,7 @@ Scritti e provati sullo scratch; aspettano `/verifica-db`, poi l'apply.
     dinamico (sorgente polimorfa), una volta per gruppo, ~0,12 ms l'una nell'emulazione. Costo lineare, per riga
     perché ogni gruppo ha la sua sorgente; nessun ciclo che rifà lo stesso lavoro.
   - **Il seguito sta in un brief suo** (Tid, 2026-12-09: «sì, apri il brief»):
-    [brief-db-policy-test-di-ruolo-una-volta-per-istruzione](brief-db-policy-test-di-ruolo-una-volta-per-istruzione.md).
+    [brief-db-policy-test-di-ruolo-una-volta-per-istruzione](../work-done/2026/brief-db-policy-test-di-ruolo-una-volta-per-istruzione.md).
     Non è un lavoro di questo brief, e non ne blocca nessun passo.
 - **Pagine**: `dbzero/vendite/manual/vw_dash_competenza_gruppi.md` («Il nucleo, non la porta» e il prezzo del
   perimetro; il «Vedi anche» col nucleo e la porta); `dbzero/script/manual/fn_check_fattura_emettibile.md` (il
@@ -777,6 +1554,27 @@ la firma vecchia di `anagrafiche.fn_invita_veste` (quattro argomenti, la credenz
 del token, cioè il trigger `a01`, la funzione e `chk_token_monouso_veste_come_meta`, con la chiave che esce dalle
 righe (dopo 13); l'`EXECUTE` dell'app su `anagrafiche.fn_accendi_veste` (dopo 12). Poi `activate-shop`, lo stub
 `shop/register/check-email/` e la chiusura dell'`INSERT` dell'app sulle vesti.
+
+✅ **Il BE è passato** (2026-12-10, censiti `backend/` e `frontend/`, test compresi):
+- **la firma vecchia di `fn_invita_veste`**: nessun chiamante; `PortaleRepository.invita_veste` usa quella con l'email,
+  a parametri nominati;
+- **il ponte del JSON**: il runtime scrive la colonna dal 2026-12-07. Restava un test che scriveva la veste nel meta,
+  `test_operatore_altre_vesti_db` (D-5): al ritiro del ponte sarebbe diventato rosso in CI. Corretto;
+- **`fn_accendi_veste`**: nessun chiamante; l'invito si accetta con `fn_accetta_invito_veste`;
+- **l'`INSERT` sulle vesti**: nessuna istruzione nel BE; le vesti nascono dai verbi.
+
+Prove sul DB vero: 39 test verdi (operatore con altre vesti, token della veste, invito del portale, iscrizione).
+✅ **Q-RT-2, il via di Tid il 2026-12-10**, e il lato BE è fatto lo stesso giorno: cancellati i due stub con le rotte, il
+loro helper e i test, e la proposta SQL; allineati guida, manuale, catalogo BB. Le due rotte ora rispondono 404.
+**Al team DB:** i tre oggetti, l'`INSERT` dell'app sulle vesti, ed `E_SHOP_NON_DISPONIBILE` dai CSV (codice e
+messaggio): nessuno lo emette più. Il BE tiene la voce in `error_ui_overrides` e nei ripieghi generati finché il
+codice è nel catalogo, e la toglie rigenerando dopo l'apply. Il testo della domanda, com'era: il via ai ritiri. Lato DB i tre oggetti e l'`INSERT` dell'app. Lato BE si cancellano i due stub
+(`ProfileActivateShopView`, `ShopRegisterCheckEmailView`, il loro helper e i loro test), che nessuna pagina chiama, e
+`db-proposals/PROPOSTA_seed_email_invito_shop.sql`; poi la guida `architettura-multi-face-auth` §8.2, il manuale
+`api_invito_portale_shop` e il catalogo BB. `E_SHOP_NON_DISPONIBILE` resta senza chi lo emette: il DB lo toglie dal CSV
+dopo il BE. I due lati non si aspettano.
+✅ **Il lato DB** è scritto e provato in locale il 2026-12-10, nel giro 1 del punto 26 (`20261210-13`, `-14`, `-16`, `-17`;
+§5.15.16, F, «Il giro 1, la costruzione»), verificato e applicato lo stesso giorno, pgTAP verdi, committato.
 **Q-RT-1** (al team BE/FE, seconda analisi critica, 2026-12-08 sera): chi compone ancora `INVITO_SHOP`,
 `INVITO_SHOP_CROSS`, `INVITO_PORTALE`, `INVITO_PORTALE_CROSS`? Censite i lettori del codice del template, non solo i
 file noti. **Proposta:** i template che nessuno compone escono dal CSV con `attivo = false` (riga mista del seed: la
@@ -808,8 +1606,8 @@ dell'ambiente), lo fa la CI. Allineati il manuale `api_invito_portale_shop` (la 
 la procedura del ritiro di una riga mista del seed. Nessun ordine fra i due lati: il BE non le chiede più.
 ✅ **Fatto** il 2026-12-09, nel giro di R-A-2: le due righe sono intatte, il CSV basta («Il giro DB di R-A-2, la
 costruzione», sotto).
-Resta `backend/scripts/db-proposals/PROPOSTA_seed_email_invito_shop.sql`, la proposta del seed di allora: la sua
-cancellazione aspetta l'ok di Tid.
+`backend/scripts/db-proposals/PROPOSTA_seed_email_invito_shop.sql`, la proposta del seed di allora, è cancellata il
+2026-12-10 (ok di Tid).
 
 **Il giro DB del 2026-12-09, la costruzione** (sessione DB, 2026-12-09; scritto e provato sullo scratch, non applicato).
 

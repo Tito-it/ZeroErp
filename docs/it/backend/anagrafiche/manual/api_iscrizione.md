@@ -1,6 +1,6 @@
 # API Iscrizione da sé (Anagrafiche)
 
-> **Ultimo aggiornamento**: 9 dicembre 2026
+> **Ultimo aggiornamento**: 11 dicembre 2026
 
 ## Scopo
 
@@ -21,7 +21,8 @@ Tutti sotto `/api/v1/auth/iscrizione/`, sul modello del reset della password
   porta accesa risponde `E_PORTA_NON_TROVATA` (404), anche sulle letture del modulo.
 - **Throttle per IP**, accanto al freno del DB ([api_throttling](../../core/manual/api_throttling.md)):
   `IscrizioneRateThrottle` (3/15m) sulla domanda, `ConfermaTokenRateThrottle` (10/15m) sulla
-  **conferma** del link (il POST; la verifica del GET non consuma il contatore, come nelle altre pagine dei link),
+  **conferma** del link (il POST), `VerificaLinkIscrizioneRateThrottle` (30/15m, dal 2026-12-10) sulla sua
+  **verifica** (il GET, con un contatore separato),
   `ModuloIscrizioneRateThrottle` (60/1m) sulle letture del modulo.
 - ⛔ **Nessuna lettura rivela chi esiste.** La domanda risponde sempre la stessa frase, salvo gli errori dei
   dati; la pagina pubblica non usa la validazione al volo del CF né il controllo dell'indirizzo duplicato
@@ -132,6 +133,7 @@ POST /api/v1/auth/iscrizione/
 Il token lo genera il BE (`TokenService.nuova_coppia()`), al DB va l'hash. L'email (template
 `ISCRIZIONE_CONFERMA`, variabili `azienda`, `link` e `scadenza`) parte best-effort fuori dalla transazione: se non parte, la
 domanda resta e il log dice `iscrizione.email_non_spedita`, senza l'indirizzo.
+`azienda` è la ragione sociale dell'azienda della porta (`nome_azienda_nelle_email`, 2026-12-11).
 `scadenza` è la data e ora del link resa dal verbo (`format_datetime`, ora locale), non una durata: la
 decide il DB (Q-RA1-1, 2026-12-09).
 
@@ -176,6 +178,7 @@ verbo, con le regole di Django: una password rifiutata è un 400 e il link resta
 | Codice | HTTP | Quando |
 |---|---|---|
 | `E_PORTA_NON_TROVATA` | 404 | L'indirizzo della richiesta non è una porta accesa |
+| `E_AUTH_CHIAMATA_NON_VALIDA` | 500 (`TECNICO`) | Il percorso della pagina (`X-Pagina-Percorso`) non comincia con `/`; sulla domanda, anche l'IP del client non ricavabile |
 | `E_ANAG_VALIDAZIONE` | 400 | Corpo non valido, chiave estranea, email o natura mancanti |
 | `E_VALIDATION_INPUT` | 400 | Parametro di query non valido (`comune_id`, `limit`) |
 | `E_ISCRIZIONE_CHIUSA`, `E_ISCRIZIONE_UTILITY_NON_APERTA` | dal DB | L'azienda non tiene aperta nessuna utility, o non quella scelta |

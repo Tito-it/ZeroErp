@@ -4,6 +4,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '../../stores/auth'
 import { CANALE_LOGIN, resolveCanaleLogin } from '../constants'
+import { canaleDellaPagina, paginaAncheOperatore } from '../portaDellaPagina'
 import { FRASE_MOTIVO_USCITA } from '../sessione'
 import { useNotify } from '../composables/useNotify'
 import { extractApiErrorCode } from '../utils/apiError'
@@ -11,10 +12,6 @@ import { etichettaRuoloApplicativo, nomeDellaVeste } from '../utils/i18nLabel'
 import { provaSecondoFattore } from '../utils/provaSecondoFattore'
 import CodiceSecondoFattoreInput from '../components/CodiceSecondoFattoreInput.vue'
 import LinkInformazioni from '../components/LinkInformazioni.vue'
-// ChannelSelector importato ma non montato: l'UI attuale e' per soli
-// operatori interni (canale ADMIN forzato). Importazione conservata per
-// riuso futuro (pagine dedicate portale/shop).
-// import ChannelSelector from '../components/ChannelSelector.vue'
 import InputText from 'primevue/inputtext'
 import Password from 'primevue/password'
 import Button from 'primevue/button'
@@ -27,11 +24,26 @@ const auth = useAuthStore()
 // La chiave d'ingresso: nome utente o email, secondo il canale.
 const identificativo = ref('')
 const password = ref('')
-// UI attuale: solo operatori interni. Canale forzato ad ADMIN,
-// ignoriamo `auth.loginChannel` persistito (se un utente aveva scelto
-// PORTALE/SHOP in passato, qui lo riportiamo a ADMIN). Store e API
-// multi-canale restano attivi per future pagine dedicate portale/shop.
-const canale = ref(CANALE_LOGIN.ADMIN.key)
+// Il canale lo dice la PORTA della pagina (2026-12-11): dalla porta di
+// un'azienda entrano i suoi clienti e i fornitori (PORTALE, con l'email), dalla
+// pagina senza porta gli operatori (ADMIN, col nome utente).
+// ⛔ Non `auth.loginChannel`: e' l'ultimo canale usato in questo browser, e la
+// pagina di una porta aperta dopo quella dell'operatore chiederebbe la cosa
+// sbagliata.
+const canale = ref(canaleDellaPagina())
+// Su una porta solo host la stessa pagina serve anche l'operatore: un link
+// passa da un accesso all'altro. Altrove il link non c'e'.
+const canaleCambiabile = canaleDellaPagina() === CANALE_LOGIN.PORTALE.key && paginaAncheOperatore()
+const accessoOperatore = computed(() => canale.value === CANALE_LOGIN.ADMIN.key)
+
+// Scopo: passa dall'accesso dei clienti a quello degli operatori e viceversa.
+//        I campi si svuotano: la chiave d'ingresso e' un'altra.
+function cambiaCanale() {
+  canale.value = accessoOperatore.value ? CANALE_LOGIN.PORTALE.key : CANALE_LOGIN.ADMIN.key
+  identificativo.value = ''
+  password.value = ''
+  errorMessage.value = ''
+}
 // L'etichetta del primo campo segue la chiave d'ingresso del canale
 // (`campoIngresso`, L-4): il nome utente per ADMIN, l'email per PORTALE e
 // SHOP. ⛔ Mai fissa: la store manda il campo del canale, e un'etichetta
@@ -147,7 +159,7 @@ async function handleLogin() {
   loading.value = true
   try {
     // §8.5.2: la store usa `canale` per scegliere l'endpoint token
-    // (/admin/token/ | /portale/token/ | /shop/token/). Default ADMIN.
+    // (/admin/token/ | /portale/token/ | /shop/token/).
     const esito = await auth.login(identificativo.value, password.value, canale.value)
     if (esito?.secondoPasso) {
       sfida.value = esito.sfida
@@ -298,13 +310,6 @@ function tornaAllaPassword(azzeraMessaggio = true) {
       </form>
 
       <form v-else @submit.prevent="handleLogin" class="login-form">
-        <!-- ChannelSelector nascosto: in questa fase il login e' solo per
-             operatori interni. Il canale resta forzato ad ADMIN (store +
-             router + api multi-canale restano attivi per future pagine
-             dedicate portale/shop). Per riabilitare: reintrodurre il
-             componente con v-model="canale". -->
-        <!-- <ChannelSelector v-model="canale" :disabled="loading" /> -->
-
         <!-- Errore SOPRA i campi, fuori dal flusso (login-esito--sopra): nel
              flusso spingeva in basso pulsante e «Password dimenticata». -->
         <div v-if="errorMessage" class="login-error login-esito--sopra" role="alert">
@@ -348,6 +353,15 @@ function tornaAllaPassword(azzeraMessaggio = true) {
         <router-link to="/password-reset" class="forgot-link">
           {{ t('auth.forgot_password') }}
         </router-link>
+        <a
+          v-if="canaleCambiabile && !loading"
+          id="cambia-canale"
+          href="#"
+          class="forgot-link"
+          @click.prevent="cambiaCanale"
+        >
+          {{ accessoOperatore ? t('auth.accesso_clienti') : t('auth.accesso_operatori') }}
+        </a>
       </form>
     </div>
     <LinkInformazioni />

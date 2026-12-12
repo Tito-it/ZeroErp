@@ -23,10 +23,13 @@
 //  — il watcher della casella (`useSearchTable`) —
 //  6. lista a video col filtro data (i preventivi): «a» e «ab» non ricaricano
 //     e non tornano a pagina 1; «abc» cerca, da pagina 1
+//  — il «Nuovo» —
+//  7. `newMotivo`: con la frase il «Nuovo» resta, spento, e il tooltip la
+//     dice; senza, acceso col suo tooltip; segue il motivo quando cambia (D-SO-17)
 // ------------------------------------------------------------
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h, nextTick } from 'vue'
+import { defineComponent, h, nextTick, ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import { createPinia, defineStore, setActivePinia } from 'pinia'
 
@@ -167,5 +170,29 @@ describe('useListaConfigurabilePage — il tasto che non cambia la richiesta', (
     await digita(pagina, 'abc')
     expect(fetchPage).toHaveBeenCalledTimes(prima + 1)
     expect(fetchPage.mock.calls.at(-1)[0]).toMatchObject({ search: 'abc', offset: 0 })
+  })
+})
+
+describe('useListaConfigurabilePage — il «Nuovo» spento col motivo (D-SO-17)', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+
+  it('con la frase resta, spento, e il tooltip la dice; senza, acceso', async () => {
+    const motivo = ref('Serve il permesso di scrittura anche su: Indirizzo.')
+    let pagina
+    mount(defineComponent({
+      setup() {
+        pagina = useListaConfigurabilePage(creaStore(spia()), {
+          newTooltipKey: 'nuovo_cliente', newMotivo: motivo, onNew: () => {},
+        })
+        return () => h('div')
+      },
+    }))
+    const nuovo = () => pagina.pageActions.value.find((a) => a.key === 'new')
+    expect(nuovo()).toMatchObject({ disabled: true, tooltip: motivo.value })
+
+    motivo.value = undefined
+    await nextTick()
+    expect(nuovo().disabled).toBeFalsy()
+    expect(nuovo().tooltip).toBe('nuovo_cliente')
   })
 })

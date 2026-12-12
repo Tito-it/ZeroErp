@@ -58,7 +58,10 @@ const inModifica = computed(() => props.riga != null)
 // `vendite.note.posizione` (COMMENT di 20261208-57). Il primo e' il default.
 const POSIZIONI_DOCUMENTO = ['HEADER', 'SEZIONE', 'FOOTER']
 const POSIZIONI_RIGA = ['AFTER', 'BEFORE']
-const posizioniDi = (rigaId) => (rigaId != null ? POSIZIONI_RIGA : POSIZIONI_DOCUMENTO)
+// ⚠️ La testa di un kit in fattura (`KIT`) non ha una riga in tabella, ma la sua
+//    nota sta sopra o sotto di lei: le posizioni sono quelle di riga.
+const suKit = props.riga?.anchor_tipo === 'KIT'
+const posizioniDi = (rigaId) => (rigaId != null || suKit ? POSIZIONI_RIGA : POSIZIONI_DOCUMENTO)
 // Con `rigaIniziale` il form e' quello di «Note della riga»: la riga e' gia'
 // decisa, e il select non c'e' (togliendo la riga la nota finirebbe sul
 // documento, che non e' cio' che si e' aperto).

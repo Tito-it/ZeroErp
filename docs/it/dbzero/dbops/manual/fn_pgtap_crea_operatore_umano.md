@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `dbops.fn_pgtap_crea_operatore_umano`
 
-> **Ultimo aggiornamento**: 26 novembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -12,7 +12,7 @@
 > Approfondimento funzioni:
 >
 > * [anagrafiche.fn_crea_operatore](/dbzero/anagrafiche/funzioni/fn_crea_operatore) — la madre di produzione che costruisce l'operatore
-> * [anagrafiche.fn_accendi_veste](/dbzero/anagrafiche/funzioni/fn_accendi_veste) — il building block che accende la veste, come l'invito accettato
+> * [dbops.fn_pgtap_imposta_veste](/dbzero/dbops/funzioni/fn_pgtap_imposta_veste) — la fixture che accende la veste, come l'invito accettato
 > * [script.fn_change_user_emittenti_scope](/dbzero/script/funzioni/fn_change_user_emittenti_scope) — per legare l'operatore a un'azienda, dopo
 > * [dbops.fn_pgtap_cf_libero](/dbzero/dbops/funzioni/fn_pgtap_cf_libero) — il codice fiscale libero
 > * [dbops.fn_pgtap_crea_indirizzo_dettaglio](/dbzero/dbops/funzioni/fn_pgtap_crea_indirizzo_dettaglio) — l'indirizzo di residenza
@@ -52,10 +52,10 @@ builder non cambiano. La fixture aggiunge solo ciò che un test non sceglie bene
 
 ### ⭐ L'invito accettato
 
-La madre crea la veste OPERATORE **spenta**: in esercizio la accende il backend quando
-l'operatore consuma l'invito. La fixture promette un operatore pronto a lavorare, quindi fa
-lei quel passo, con il building block
-[fn_accendi_veste](/dbzero/anagrafiche/funzioni/fn_accendi_veste). Poi verifica il
+La madre crea la veste OPERATORE **spenta**: in esercizio la accende il link dell'invito. La
+fixture promette un operatore pronto a lavorare, quindi fa lei quel passo, con
+[fn_pgtap_imposta_veste](/dbzero/dbops/funzioni/fn_pgtap_imposta_veste): l'accensione vera,
+`anagrafiche.fn_accendi_veste`, l'applicazione che corre i test non la esegue. Poi verifica il
 risultato: se non trova un'identità OPERATORE attiva con la sua risorsa umana solleva,
 invece di tornare una riga con un vuoto dentro.
 
@@ -90,7 +90,7 @@ l'operatore umano (la natura tecnica, i profili di accesso, il super admin) si u
 
 ### Codici errore
 
-Valgono quelli della madre e del building block della veste. La qualifica di dipendente
+Valgono quelli della madre e della fixture della veste. La qualifica di dipendente
 assente dal catalogo, o nessuna identità attiva alla fine, sono eccezioni senza codice
 sollevate dalla fixture.
 
@@ -110,6 +110,7 @@ esempio quelli delle credenziali, del secondo fattore e dei profili di accesso i
 * 2026-09-25 — la madre crea la veste spenta, e la fixture fa il passo dell'invito accettato (`brief-db-blocco-login-per-credenziale`).
 * 2026-10-09 — passa il sesso esplicito alla madre (`brief-db-sesso-senza-default`).
 * 2026-10-18 — la veste la accende il building block invece di un aggiornamento scritto qui (`brief-db-processi-accensione-per-ambiente`).
+* 2026-12-10 — la accende `dbops.fn_pgtap_imposta_veste` (`brief-db-accessi-area-clienti`).
 
 ---
 

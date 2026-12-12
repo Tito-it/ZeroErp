@@ -1,8 +1,10 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_veste_di_sistema()`
 
+> **Ultimo aggiornamento**: 11 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-> [script.fn_categoria_accesso](/dbzero/script/funzioni/fn_categoria_accesso) ·
+> [script.fn_categorie_accesso](/dbzero/script/funzioni/fn_categorie_accesso) ·
 > [anagrafiche.identita_digitali](/dbzero/anagrafiche/tabelle/identita_digitali)
 
 ### 🎯 Scopo
@@ -17,8 +19,8 @@ lista.
 ⭐ **Perché è una funzione per una riga.** La regola la leggono in tre, e tre copie
 divergerebbero alla prima veste di sistema nuova:
 
-* [script.fn_categoria_accesso](/dbzero/script/funzioni/fn_categoria_accesso) — il tab
-  dell'area «Accessi» in cui sta una credenziale;
+* [script.fn_categorie_accesso](/dbzero/script/funzioni/fn_categorie_accesso) — il tab
+  dell'area «Accessi» in cui sta ogni credenziale;
 * [trgfn_identita_digitali_guard_natura_credenziale](/dbzero/anagrafiche/funzioni/trgfn_identita_digitali_guard_natura_credenziale)
   — persona e macchina non stanno sulla stessa credenziale;
 * [dbops.vw_credenziali_da_sanare](/dbzero/dbops/views/vw_credenziali_da_sanare) — il presidio.

@@ -4,7 +4,6 @@
 # Doc: Python
 # Scopo: Helper riutilizzabili per flussi autenticazione:
 #        - extract_identita_id_from_request: claim `identita_id` dal JWT
-#        - validate_and_extract_token: validazione token senza consumo
 #        - valida_nuova_password: presente, uguale alla conferma, valida
 #        - apply_new_password: set password + reset flag + blacklist JWT
 #        Eliminano duplicazione tra password_reset, attivazione, change_password
@@ -28,15 +27,13 @@ from apps.core.services.auth_constants import (
 )
 from apps.core.services.error_manager import ErrorManager
 from apps.core.services.revoca_token import blocca_token_sessioni
-from apps.core.services.token_service import TokenService
 
 logger = logging.getLogger("security")
 
 
 # Scopo: Cast difensivo di un valore arbitrario a int | None. Usato per
-#        estrarre `identita_id` da sorgenti non tipate (claim JWT, meta
-#        JSONB del token monouso): se il valore manca o ha tipo
-#        incompatibile (es. dict, stringa non numerica) ritorna None
+#        estrarre `identita_id` da sorgenti non tipate (claim JWT): se
+#        il valore manca o ha tipo incompatibile (es. dict, stringa non numerica) ritorna None
 #        invece di sollevare 500. Il chiamante decide il fallback.
 def _safe_int_or_none(value: Any) -> int | None:
     if value is None:
@@ -81,25 +78,6 @@ def extract_emittente_attivo_from_request(request: Any) -> int | None:
     if claim is None:
         return None
     return _safe_int_or_none(claim.get(JWT_CLAIM_EMITTENTE_ATTIVO_ID))
-
-
-# Scopo: Valida un token monouso senza consumarlo. Estrae auth_user_id e meta.
-#        Lancia ServiceError se il token non e' valido, scaduto o gia' utilizzato.
-def validate_and_extract_token(
-    token: str,
-    tipo: str,
-    error_code: str,
-    token_service: TokenService | None = None,
-) -> tuple[int, dict[str, Any]]:
-    svc = token_service or TokenService()
-    token_result = svc.validate(token, tipo)
-    ErrorManager.require(
-        token_result is not None,
-        code=error_code,
-        message="Token non valido, scaduto o gia' utilizzato.",
-    )
-    assert token_result is not None
-    return token_result
 
 
 # Scopo: ⭐ Le regole della NUOVA password, in un posto solo: presente,

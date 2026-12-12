@@ -7,7 +7,8 @@
 #        clienti, approvata da Tid il 2026-12-04; §5.14.6 punto 5). Il
 #        frontend la chiede all'avvio, prima di montare il router: su
 #        `portale.it/Rossi/login` il router nasce con la base `/Rossi/` e
-#        trova la rotta `/login`.
+#        trova la rotta `/login`. Dice anche se la pagina E' di una porta
+#        (`porta`, 2026-12-11): il form di login ne ricava il canale.
 # Note: ⭐ Il prefisso e' un DATO, non una configurazione: le porte le apre e
 #       le spegne il super admin a programma acceso, quindi non si fissa ne'
 #       alla build ne' in Nginx.
@@ -17,7 +18,8 @@
 #       DB al login, e cio' che si vede lo decide la row level security.
 #       ⭐ Senza porta, o con una porta solo host, la base e' `/`: e' la
 #       pagina dell'operatore, che non entra da una porta, e qui non e' un
-#       errore.
+#       errore. ⚠️ Per questo la base da sola non dice se si e' su una porta:
+#       lo dice `porta`.
 # ------------------------------------------------------------
 
 from __future__ import annotations
@@ -44,7 +46,7 @@ def base_della_porta(porta: dict | None) -> str:
 
 
 class PortaDellaPaginaView(APIView):
-    """GET: la base della pagina, dalla porta della richiesta."""
+    """GET: la base della pagina e se e' di una porta, dalla porta della richiesta."""
 
     permission_classes = [AllowAny]
     authentication_classes = []
@@ -57,16 +59,18 @@ class PortaDellaPaginaView(APIView):
             "(header `X-Pagina-Percorso`), confrontati dal DB con le porte "
             "accese (`script.fn_porta_dell_indirizzo`). `base`: il percorso "
             "della porta con la barra finale (`/Rossi/`), oppure `/` senza "
-            "porta o per una porta solo host. Un percorso che non comincia "
-            "con `/` e' 400 `E_AUTH_CHIAMATA_NON_VALIDA`."
+            "porta o per una porta solo host. `porta`: vero se la pagina e' "
+            "di una porta accesa, anche solo host. Un percorso che non comincia "
+            "con `/` e' 500 `E_AUTH_CHIAMATA_NON_VALIDA` (classe `TECNICO`)."
         ),
         responses={200: inline_serializer(
             name="CorePortaResp",
             fields={"data": inline_serializer(
                 name="CorePortaData",
-                fields={"base": serializers.CharField()},
+                fields={"base": serializers.CharField(), "porta": serializers.BooleanField()},
             )},
         )},
     )
     def get(self, request: Request) -> JsonResponse:
-        return success_response({"base": base_della_porta(porta_della_richiesta(request))})
+        porta = porta_della_richiesta(request)
+        return success_response({"base": base_della_porta(porta), "porta": bool(porta)})

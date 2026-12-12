@@ -1,0 +1,153 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# kit_descrizione su vendite.commesse_attivita e vendite.attivita_fatturabili
+#   Brief: brief-db-righe-documento-posizione-descrizione-note (D-KT-1 (a); §15.6).
+#
+# -- PERCHE' -----------------------------------------------------
+#   La testa del kit in fattura prende il nome dall'anagrafica dell'articolo,
+#   non dalla riga del documento. Il pezzo ha gia' una descrizione, la sua: il
+#   nome del kit gli viaggia accanto, in una colonna propria, fino alla riga di
+#   fattura.
+#
+# -- CHE COSA FA -------------------------------------------------
+#   1. La colonna sulle due tabelle, varchar(200) come le descrizioni di riga.
+#      Vuota fuori dal kit. Nessun CHECK la lega a segment_key: chi scrive e' una
+#      funzione sola, e l'articolo del kit puo' mancare nel meta.
+#   2. I pezzi che esistono, con la regola che da qui in poi applica
+#      vendite.fn_upsert_commessa_attivita (20261210-23); l'attivita' gia' in
+#      fattura prende cio' che la sua riga ha stampato. Trigger delle due
+#      tabelle spenti per queste sole istruzioni e riaccesi ciascuno nel suo
+#      modo, come in 20261208-56 (linee-guida-sql §11.5). Si ferma se la row
+#      security si applica a chi migra.
+#   Le note KIT delle attivita' gia' emesse non si ricostruiscono: le scrive
+#      l'emissione, e una riemissione le porta.
+#   Su un database nuovo le tabelle sono vuote e non cambia niente.
+# La rollback toglie le due colonne.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/vendite/20261210-21-alter-attivita-kit-descrizione-mctit.yaml
+
+  - changeSet:
+      id: 20261210-21-alter-attivita-kit-descrizione
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il nome del kit (kit_descrizione) sui pezzi di kit in vendite.commesse_attivita e
+        vendite.attivita_fatturabili, col riempimento dei pezzi esistenti. Brief: brief-db-righe-documento-
+        posizione-descrizione-note, D-KT-1.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE vendite.commesse_attivita    ADD COLUMN kit_descrizione varchar(200);
+              ALTER TABLE vendite.attivita_fatturabili ADD COLUMN kit_descrizione varchar(200);
+
+              -- DML sulle stesse tabelle di ALTER TABLE ... TRIGGER: i vincoli
+              -- differiti si giudicano subito (linee-guida-sql §11.12).
+              SET CONSTRAINTS ALL IMMEDIATE;
+
+              DO $do$
+              DECLARE
+                  v_tabelle  CONSTANT regclass[] := ARRAY['vendite.commesse_attivita'::regclass,
+                                                          'vendite.attivita_fatturabili'::regclass];
+                  v_tab      regclass;  -- nudo: una delle due tabelle del ciclo
+                  v_nomi     pg_catalog.pg_trigger.tgname%TYPE[];
+                  v_modi     pg_catalog.pg_trigger.tgenabled%TYPE[];
+                  v_tutti    text[] := ARRAY[]::text[];  -- nudo: 'tabella|trigger|modo', per riaccendere
+                  v_voce     text;     -- nudo: un elemento di v_tutti
+                  v_parti    text[];   -- nudo: la voce spezzata
+                  v_vista    text;     -- nudo: le tabelle delle righe che chi migra vede sotto RLS
+                  i          integer;  -- indice di ciclo
+              BEGIN
+                  -- Chi migra deve vedere tutte le righe di documento citate.
+                  SELECT string_agg(s.righe_table::text, ', ' ORDER BY s.righe_table::text)
+                    INTO v_vista
+                    FROM (SELECT DISTINCT ca.sorgente_tipo_id
+                            FROM vendite.commesse_attivita ca
+                           WHERE ca.sorgente_riga IS NOT NULL
+                             AND strpos(ca.segment_key, '#CMP:') > 0) t
+                    JOIN config.sorgenti s ON s.id = t.sorgente_tipo_id
+                   WHERE s.righe_table IS NOT NULL
+                     AND row_security_active(s.righe_table);
+                  IF v_vista IS NOT NULL THEN
+                      RAISE EXCEPTION 'vendite: la row security e'' attiva per chi migra su %: il nome del kit non si puo'' leggere dalle righe di documento', v_vista;
+                  END IF;
+
+                  FOREACH v_tab IN ARRAY v_tabelle LOOP
+                      SELECT array_agg(t.tgname    ORDER BY t.tgname),
+                             array_agg(t.tgenabled ORDER BY t.tgname)
+                        INTO v_nomi, v_modi
+                        FROM pg_catalog.pg_trigger t
+                       WHERE t.tgrelid = v_tab
+                         AND NOT t.tgisinternal
+                         AND t.tgenabled <> 'D';
+
+                      FOR i IN 1 .. COALESCE(cardinality(v_nomi), 0) LOOP
+                          EXECUTE format('ALTER TABLE %s DISABLE TRIGGER %I', v_tab, v_nomi[i]);
+                          v_tutti := array_append(v_tutti, v_tab::text || '|' || v_nomi[i]::text || '|' || v_modi[i]::text);
+                      END LOOP;
+                  END LOOP;
+
+                  -- 1. I pezzi di kit in commessa: la regola di vendite.fn_upsert_commessa_attivita.
+                  UPDATE vendite.commesse_attivita ca
+                     SET kit_descrizione = COALESCE(
+                             (SELECT r.descrizione
+                                FROM vendite.fn_riga_documento_dell_attivita(
+                                         ca.sorgente_tipo_id, ca.sorgente_riga,
+                                         CASE WHEN pg_input_is_valid(ca.meta ->> 'componente_di', 'uuid')
+                                   THEN (ca.meta ->> 'componente_di')::uuid END) r),
+                             (SELECT NULLIF(btrim(fr.kit_descrizione_padre), '')
+                                FROM vendite.fatture_righe fr
+                               WHERE fr.id = ca.fattura_riga_rettificata_id),
+                             (SELECT a.descrizione
+                                FROM catalogo.articoli a
+                               WHERE a.id = CASE WHEN pg_input_is_valid(ca.meta ->> 'componente_di', 'uuid')
+                                   THEN (ca.meta ->> 'componente_di')::uuid END))
+                   WHERE strpos(ca.segment_key, '#CMP:') > 0;
+
+                  -- 2. Le loro attivita' fatturabili: quella gia' in fattura dice cio' che la
+                  --    sua riga ha stampato, le altre quella della riga di commessa.
+                  UPDATE vendite.attivita_fatturabili af
+                     SET kit_descrizione = COALESCE(
+                             (SELECT NULLIF(btrim(fr.kit_descrizione_padre), '')
+                                FROM vendite.fatture_righe fr
+                               WHERE fr.id = af.fattura_riga_id),
+                             ca.kit_descrizione)
+                    FROM vendite.commesse_attivita ca
+                   WHERE ca.id = af.commessa_attivita_id
+                     AND strpos(ca.segment_key, '#CMP:') > 0;
+
+                  FOREACH v_voce IN ARRAY v_tutti LOOP
+                      v_parti := string_to_array(v_voce, '|');
+                      EXECUTE format('ALTER TABLE %s ENABLE %s TRIGGER %I',
+                                     v_parti[1],
+                                     CASE v_parti[3] WHEN 'A' THEN 'ALWAYS'
+                                                     WHEN 'R' THEN 'REPLICA'
+                                                     ELSE '' END,
+                                     v_parti[2]);
+                  END LOOP;
+              END;
+              $do$;
+
+              COMMENT ON COLUMN vendite.commesse_attivita.kit_descrizione IS
+                'Solo sul pezzo di un kit (segment_key con #CMP:): il nome del kit, quello che la testa del kit dice in fattura. È la descrizione della riga del kit sul documento (sorgente_riga); senza, quella che la riga di fattura rettificata dice del suo kit (fatture_righe.kit_descrizione_padre); senza nemmeno quella, quella dell''articolo del kit (meta, componente_di). Vuota sulle attività che non sono un pezzo di kit. La scrive vendite.fn_upsert_commessa_attivita a ogni smistamento, come descrizione, che invece è del pezzo.';
+              COMMENT ON COLUMN vendite.attivita_fatturabili.kit_descrizione IS
+                'Solo sul pezzo di un kit: il nome del kit, copiato dalla riga di commessa all''emissione (vendite.fn_emit_attivita_fatturabili_da_commessa). Vuota sulle attività che non sono un pezzo di kit. È il valore da congelare in vendite.fatture_righe.kit_descrizione_padre alla generazione della fattura.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE vendite.attivita_fatturabili DROP COLUMN IF EXISTS kit_descrizione;
+              ALTER TABLE vendite.commesse_attivita    DROP COLUMN IF EXISTS kit_descrizione;

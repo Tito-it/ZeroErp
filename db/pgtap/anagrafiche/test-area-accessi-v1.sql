@@ -93,14 +93,13 @@ BEGIN
     RETURN v_id;
 END $$;
 
--- Un token pendente della veste: identita_id nel meta, come lo scrive
--- l'emissione di un invito.
+-- Un token pendente della veste, come lo scrive l'emissione di un invito.
 CREATE OR REPLACE FUNCTION pg_temp.token(p_auth_user_id integer, p_identita_id bigint,
                                          p_scadenza timestamptz, p_utilizzato boolean)
 RETURNS void LANGUAGE sql AS $$
-    INSERT INTO config.token_monouso (token_hash, tipo, auth_user_id, scadenza, utilizzato, meta)
+    INSERT INTO config.token_monouso (token_hash, tipo, auth_user_id, identita_id, scadenza, utilizzato)
     VALUES (md5(random()::text || clock_timestamp()::text), 'INVITO_PORTALE', p_auth_user_id,
-            p_scadenza, p_utilizzato, jsonb_build_object('identita_id', p_identita_id));
+            p_identita_id, p_scadenza, p_utilizzato);
 $$;
 
 -- L'operatore persona, dal percorso di produzione.

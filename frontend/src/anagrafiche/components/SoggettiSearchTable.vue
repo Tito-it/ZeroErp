@@ -8,6 +8,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useSoggettiStore } from '../stores/soggetti'
 import { useListaConfigurabilePage } from '../../core/composables/useListaConfigurabilePage'
+import { useFigliSoggetto } from '../composables/useFigliSoggetto'
 import { useTabFreshness } from '../../core/composables/useTabFreshness'
 import { useLookup } from '../../core/composables/useLookup'
 import { lookupTipiSoggettoDettaglio } from '../../core/apiCore'
@@ -39,6 +40,7 @@ const router = useRouter()
 const store = useSoggettiStore()
 const isBlocked = useInjectBlocked()
 
+const { motivoNascita } = useFigliSoggetto()
 const {
   searchText, onPage, onSort, applyFilters, paginatorProps, tablePage,
   listaRef, dirty,
@@ -48,6 +50,9 @@ const {
   exportFn: exportSoggetti,
   getExportParams: (fmt) => buildExportParams(fmt),
   newTooltipKey: 'anagrafiche.soggetti.nuovo_soggetto',
+  // La nascita scrive anche indirizzi e contatti: senza permesso su di loro
+  // «Nuovo» e' spento col motivo (D-SO-17).
+  newMotivo: motivoNascita,
   onNew: () => emit('new'),
 })
 
@@ -78,8 +83,9 @@ function buildExportParams(format) {
 // `<ListaConfigurabile>` emette `data` direttamente (non l'evento Primevue).
 function onRowClick(data) { emit('row-click', data) }
 
-// Azioni di riga del soggetto (sub-drawer anagrafici). Conto bancario
-// disabilitato se l'oggetto e' BLOCCATO per l'operatore (evita 403).
+// Azioni di riga del soggetto (sub-drawer anagrafici). Contatti, indirizzi e
+// conto bancario sono disabilitati se il loro oggetto e' BLOCCATO per
+// l'operatore (evita 403).
 function buildRowActions(data) {
   return [
     ...azioniSottoDrawer(data),

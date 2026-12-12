@@ -1,6 +1,6 @@
 **Best Practice e Convenzioni**
 
-> **Ultimo aggiornamento**: 9 dicembre 2026
+> **Ultimo aggiornamento**: 11 dicembre 2026
 >
 > 👀 **Vedi anche:**   
 > Per come applicare queste best practice nelle migrazioni, consulta il documento  
@@ -2971,7 +2971,9 @@ stesso build**, dalla passata `ci_apply` che segue quella che l'ha applicato.
 blocco ci sono gli elenchi: `v_registri_append_only` (tabelle a cui l'app riceve
 solo `SELECT, INSERT`, e a cui `UPDATE, DELETE` vengono **revocati** a ogni
 passata), `v_tabelle_sola_lettura_app` (solo `SELECT`: scrive una porta del
-proprietario — una DEFINER, un seed, il migratore), `v_schemi_sola_lettura_app`
+proprietario — una DEFINER, un seed, il migratore), `v_tabelle_nessun_accesso_app`
+(nessun privilegio, nemmeno `SELECT`: la raggiungono solo i verbi DEFINER, e una
+vista INVOKER che la legge si romperebbe), `v_schemi_sola_lettura_app`
 (lo stesso, per uno schema intero e per i suoi privilegi di default: oggi `storico`,
 che scrive solo il trigger dello storico come proprietario), `v_tabelle_senza_delete`
 (tutto tranne `DELETE`), e `v_fn_riservate` (funzioni a
@@ -3937,6 +3939,29 @@ metà. Le regole restano in un posto solo. Precedente:
 
 **Altre forme dello stesso difetto, e due cure che non lo sono**:
 
+* ⛔ **Una colonna che si mostra soltanto non sta in una `LATERAL`.** Ciò che nasce
+  in un `JOIN LATERAL`, o nello stesso aggregato di una colonna su cui si filtra,
+  si calcola per ogni riga della lista, anche se la pagina ne mostra 50. Scritto
+  come sottoquery scalare nella lista delle colonne, PostgreSQL lo rimanda a dopo
+  `ORDER BY … LIMIT`, e torna a calcolarlo per tutte solo se la query filtra o
+  ordina su di lui. Il presidio conta i **giri** del piano (`Actual Loops`) con una
+  pagina più corta della lista, non i tempi. Caso: `anagrafiche.vw_accessi_altri`
+  (`20261211-07`), `anagrafiche/test-accessi-altri-costo-sulla-pagina-v1`.
+* ⛔ **La terza forma nasce anche in una vista.** Una `LATERAL`, o una CTE letta
+  una volta sola, che chiama la funzione nuda viene appiattita: la chiamata
+  finisce nel `Filter` della tabella, per ogni riga, e la stima crolla come in
+  §10.3. Una CTE letta due volte invece si calcola una volta. La sottoquery
+  scalare si scrive **dentro** la `LATERAL`:
+  `CROSS JOIN LATERAL (SELECT (SELECT fn_perimetro(…)) AS ids) p`. ⚠️ Nel testo
+  la forma nuda comincia già con `( SELECT`: si riconosce solo dal piano.
+  Presidio: `script/test-scope-ef-perimetro-una-volta-per-istruzione-v1`, test 9.
+* ⛔ **Una `LATERAL` senza `FROM` non calcola «una volta» ciò che espone.**
+  `CROSS JOIN LATERAL (SELECT fn(x.id) AS v) c` viene appiattita, e la funzione
+  si ricopia in **ogni colonna** che nomina `c.v`: tre colonne, tre chiamate per
+  riga, con le stesse risposte. Se la funzione legge tabelle, si ferma
+  l'appiattimento con `OFFSET 0` in fondo alla `LATERAL`. Per un'espressione di
+  sole colonne (un `CASE`) non serve: ricopiarla non costa.
+  Caso: `vendite.vw_dash_competenza_gruppi` (`20261209-36`).
 * **Una funzione usata come filtro nel join fra due CTE** si rivaluta per ogni
   coppia di righe: sulle CTE il planner non ha statistiche. Il predicato
   calcolato dalla funzione diventa una colonna della CTE di base,
@@ -3967,7 +3992,9 @@ tabella si legge tutta. La chiave si converte **prima**, in una CTE
 `MATERIALIZED`, e il join confronta tipi uguali. È anche la ragione per cui la
 provenienza ha colonne tipizzate (§6e): una chiave nel suo tipo non chiede cast.
 Caso: `vendite.fn_documento_lineage_archi` (`20261011-92`), quando la provenienza
-era ancora una chiave in testo.
+era ancora una chiave in testo. ⛔ Vale anche al contrario: `c.id::text = chiave`
+mette il cast sulla **colonna** e la chiave primaria non serve più. Si converte il
+testo, mai la colonna (`vendite.vw_dash_commesse_respinte`, `20261209-35`).
 
 ### 13.4 Il piano generico: `plan_cache_mode` sulla funzione
 
@@ -4053,7 +4080,9 @@ comportamento se ne accorge, se ne accorge solo il tempo. Per questo:
 * ognuna ha il suo **presidio pgTAP**, che la pretende per nome:
   `script/test-plan-cache-mode-piano-generico-v1` (`plan_cache_mode` e `jit`),
   `script/test-policy-funzioni-cost-v1` (`COST` delle funzioni di policy),
-  `dbops/test-vw-funzioni-check-codici-sotto-jit-v1` (la stima sotto il JIT).
+  `dbops/test-vw-funzioni-check-codici-sotto-jit-v1` (la stima sotto il JIT),
+  `vendite/test-srf-una-riga-rows-v1` e `script/test-rows-una-riga-token-e-totp-v1`
+  (`ROWS 1` delle funzioni che rendono una riga).
   Una funzione che riceve la clausola si aggiunge al suo presidio nello stesso
   giro.
 

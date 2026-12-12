@@ -42,9 +42,9 @@ Indice test eseguiti:
 23) test_override_non_trovato_fallback
 24) test_uo_trovata
 25) test_uo_non_trovata
-26) test_has_profilo_true
-27) test_has_profilo_false
-28) test_has_profilo_no_row
+26) test_area_configurata_true
+27) test_area_configurata_false
+28) test_area_configurata_no_row
 29) test_cache_evita_query_duplicate
 30) test_cache_chiavi_diverse
 31) test_cache_none_non_memorizza
@@ -487,14 +487,15 @@ class PermissionResolverUnitaOrganizzativaTests(TestCase):
 
 
 class PermissionResolverHasProfiloTests(TestCase):
-    """Test per has_profilo_applicabile_per_area — EXISTS sull'ereditato
-    d'area (`fn_get_permessi_ereditati_aree`, veste OPERATORE)."""
+    """Test per area_configurata — l'eccezione d'area o l'ereditato
+    (`fn_get_permessi_ereditati_aree`, veste OPERATORE). Le due gambe sul DB
+    vero: `core/tests/db/test_area_configurata_db.py`."""
 
     # Scopo: Esiste un profilo applicabile per l'area -> True.
     @patch(_CONN)
-    def test_has_profilo_true(self, mock_conn):
+    def test_area_configurata_true(self, mock_conn):
         cursor = _setup_cursor(mock_conn, (True,))
-        result = PermissionResolver.has_profilo_applicabile_per_area(
+        result = PermissionResolver.area_configurata(
             _mock_user(), "vendite"
         )
         self.assertTrue(result)
@@ -508,18 +509,18 @@ class PermissionResolverHasProfiloTests(TestCase):
 
     # Scopo: Nessun profilo applicabile per l'area -> False.
     @patch(_CONN)
-    def test_has_profilo_false(self, mock_conn):
+    def test_area_configurata_false(self, mock_conn):
         _setup_cursor(mock_conn, (False,))
-        result = PermissionResolver.has_profilo_applicabile_per_area(
+        result = PermissionResolver.area_configurata(
             _mock_user(), "vendite"
         )
         self.assertFalse(result)
 
     # Scopo: Nessuna riga dalla funzione -> False (fail-closed).
     @patch(_CONN)
-    def test_has_profilo_no_row(self, mock_conn):
+    def test_area_configurata_no_row(self, mock_conn):
         _setup_cursor(mock_conn, None)
-        result = PermissionResolver.has_profilo_applicabile_per_area(
+        result = PermissionResolver.area_configurata(
             _mock_user(), "vendite"
         )
         self.assertFalse(result)

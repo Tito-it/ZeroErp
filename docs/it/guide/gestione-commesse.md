@@ -1,6 +1,6 @@
 # Guida Tecnica – API Commesse (DB layer)
 
-> **Ultimo aggiornamento**: 9 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > Destinatari: sviluppatori backend e database di Zero ERP
 >
@@ -384,8 +384,11 @@ SELECT vendite.fn_get_or_create_commessa(
 descrizione della riga di documento che l'attività **è**: `p_sorgente_riga`, se porta lo
 stesso articolo e se la tabella delle righe di quel tipo di documento ha una descrizione
 (`vendite.fn_riga_documento_dell_attivita`). Il pezzo di un kit cita la riga del kit ma ha
-l'articolo del componente: non è quella riga, e prende il nome del suo articolo; il nome del
-kit la fattura lo porta a parte, nella riga di testa del kit. Per una rettifica, quella della
+l'articolo del componente: non è quella riga, e prende il nome del suo articolo. Il nome del
+kit il pezzo lo porta a parte, in `kit_descrizione`: la descrizione della riga del kit; senza,
+il nome che la fattura rettificata dà al kit; senza nemmeno quello, la descrizione
+dell'articolo del kit (`componente_di` nel `meta`). In fattura è il nome della testa del kit.
+Per una rettifica, quella della
 riga di fattura che corregge (`p_fattura_riga_rettificata_id`); altrimenti, e per i consumi,
 quella dell'articolo. Si ferma al push: se la riga di documento cambia
 dopo, la riga di commessa tiene la sua finché la stessa riga non torna dalla madre.
@@ -549,9 +552,10 @@ FROM vendite.fn_list_commesse_emittibili(
 * L'AF porta la **descrizione** della riga di commessa e le **note di riga** della riga di
   documento che la riga di commessa è, col loro flag di stampa. Le note si fermano
   qui: una riemissione le riscrive come la riga di documento le ha in quel momento. Una
-  riga senza riga di documento (consumi, oneri, rettifiche) non ne ha, e nemmeno il pezzo
-  di un kit: le note della riga del kit restano sul documento. Dall'AF, le note
-  passano alla riga di fattura quando l'AF ci si lega ([Fatturazione](/guide/fatturazione))
+  riga senza riga di documento (consumi, oneri, rettifiche) non ne ha. Il pezzo di un kit
+  porta `kit_descrizione` e le note della riga del kit, con l'ancora `KIT`: non sono note del
+  pezzo. Dall'AF, le note passano alla riga di fattura quando l'AF ci si lega, e quelle `KIT`
+  alla testa del kit, una volta sola ([Fatturazione](/guide/fatturazione))
 
 ```sql
 SELECT *

@@ -121,6 +121,12 @@ class IscrizioneDaSeDbTests(unittest.TestCase):
                 [porta_id],
             )
             self.indirizzo, self.url = cur.fetchone()
+            cur.execute(
+                "SELECT s.ragione_sociale_completa FROM anagrafiche.soggetti_ruoli sr"
+                "  JOIN anagrafiche.soggetti s ON s.id = sr.soggetto_id WHERE sr.id = %s",
+                [azienda],
+            )
+            self.nome_azienda = cur.fetchone()[0]
             # Il privato italiano del seed e il suo primo indirizzo obbligatorio.
             cur.execute(
                 "SELECT d.id FROM config.tipi_soggetto_dettaglio d"
@@ -218,6 +224,9 @@ class IscrizioneDaSeDbTests(unittest.TestCase):
         self.assertEqual("iscritto.primo@example.invalid", self.email.spedite[-1]["destinatario"])
         # Q-RA1-1: la scadenza resa dal verbo arriva al template, formattata.
         self.assertTrue(self.email.spedite[-1]["variabili"]["scadenza"])
+        # Q-A-EMAIL-1: l'email nomina l'azienda della porta, letta a sessione
+        # vuota, non il prodotto.
+        self.assertEqual(self.nome_azienda, self.email.spedite[-1]["variabili"]["azienda"])
         token = self._token_spedito()
 
         self.assertEqual({"valid": True, "requires_password": True}, self.svc.richiede_password(token))

@@ -1,0 +1,152 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL GUARD DEL RITIRO: magazzini e ubicazioni
+#   Brief: brief-db-revisione-magazzino §15.
+#
+#   ── PERCHE' ──────────────────────────────────────────────────────────
+#   Scrive la data chi modifica il magazzino: la regola sta sulla tabella, e il verbo non la
+#   ripete. Due funzioni e non una, perche' le due tabelle non hanno le stesse colonne.
+#
+#   ── COSA FA ────────────────────────────────────────────────────────────
+#   - magazzini: il predefinito e' attivo e non ritirato, da qualunque lato si arrivi (si
+#     spegne, si ritira, o si nomina predefinito un ritirato); poi i motivi della check;
+#   - ubicazioni: i motivi della check; e chi TOGLIE la data sotto un'ubicazione ritirata si
+#     ferma, altrimenti una ritirata tornerebbe a contenerne una in uso.
+#   Riscrivere la stessa data non e' un ritiro nuovo: passa.
+#
+#   ── DUE SESSIONI ───────────────────────────────────────────────────────
+#   Il verbo di modifica prende la riga FOR UPDATE prima di scrivere. Un documento nuovo la
+#   tiene con la chiave esterna e la primitiva con FOR SHARE: chi arriva secondo aspetta, e
+#   dopo l'attesa legge cio' che il primo ha scritto.
+#   Il padre dell'ubicazione si legge FOR SHARE per lo stesso motivo.
+#   Rollback: forward-only.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/magazzino/20261210-41-create-trgfn-guard-ritiro-magazzini-ubicazioni-mctit.yaml
+
+  - changeSet:
+      id: 20261210-41-create-trgfn-guard-ritiro-magazzini-ubicazioni
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Guard del ritiro su magazzino.magazzini e magazzino.ubicazioni: un magazzino si ritira solo
+        vuoto e se non e' il predefinito; un'ubicazione solo vuota e senza altre in uso dentro.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION magazzino.trgfn_magazzini_guard_ritiro()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                  -- Scopo: il magazzino predefinito e' in uso (attivo e senza data di
+                  --   ritiro), e un magazzino si ritira solo se
+                  --   script.fn_check_magazzino_ritirabile non trova motivi.
+                  -- 1. Il predefinito.
+                  IF NEW.predefinito AND (NOT NEW.attivo OR NEW.obsoleto_dal IS NOT NULL) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'magazzino', 'magazzino.trgfn_magazzini_guard_ritiro',
+                          'E_MAG_PREDEFINITO_NON_IN_USO',
+                          jsonb_build_object('campo', CASE WHEN NEW.obsoleto_dal IS NOT NULL THEN 'obsoleto_dal' ELSE 'attivo' END,
+                                             'magazzino_id', NEW.id,
+                                             'attivo', NEW.attivo,
+                                             'obsoleto_dal', NEW.obsoleto_dal),
+                          NULL::uuid,
+                          NEW.codice::text);
+                  END IF;
+
+                  -- 2. Il ritiro: solo quando la data si scrive o cambia.
+                  IF NEW.obsoleto_dal IS NULL
+                     OR (TG_OP = 'UPDATE' AND NEW.obsoleto_dal IS NOT DISTINCT FROM OLD.obsoleto_dal) THEN
+                      RETURN NEW;
+                  END IF;
+
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'magazzino', 'magazzino.trgfn_magazzini_guard_ritiro',
+                      script.fn_check_magazzino_ritirabile(NEW.id, NULL, NEW.obsoleto_dal),
+                      'obsoleto_dal');
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION magazzino.trgfn_magazzini_guard_ritiro() IS
+                'Guard del ritiro di un magazzino. Il predefinito e'' in uso: spegnerlo, ritirarlo o nominare predefinito un magazzino spento o ritirato e'' E_MAG_PREDEFINITO_NON_IN_USO. Scrivere o cambiare obsoleto_dal chiede che script.fn_check_magazzino_ritirabile non trovi motivi, e solleva il primo. Riscrivere la stessa data, o toglierla, passa. Montata BEFORE INSERT OR UPDATE OF predefinito, attivo, obsoleto_dal.';
+
+              CREATE OR REPLACE FUNCTION magazzino.trgfn_ubicazioni_guard_ritiro()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  v_padre_codice magazzino.ubicazioni.codice%TYPE;
+                  v_padre_dal    magazzino.ubicazioni.obsoleto_dal%TYPE;
+              BEGIN
+                  -- Scopo: un'ubicazione si ritira solo se
+                  --   script.fn_check_magazzino_ritirabile non trova motivi, e torna in
+                  --   uso solo se quella che la contiene e' in uso.
+                  IF TG_OP = 'UPDATE' AND NEW.obsoleto_dal IS NOT DISTINCT FROM OLD.obsoleto_dal THEN
+                      RETURN NEW;
+                  END IF;
+
+                  IF NEW.obsoleto_dal IS NOT NULL THEN
+                      PERFORM script.fn_raise_primo_motivo_se_presente(
+                          'magazzino', 'magazzino.trgfn_ubicazioni_guard_ritiro',
+                          script.fn_check_magazzino_ritirabile(NEW.magazzino_id, NEW.id, NEW.obsoleto_dal),
+                          'obsoleto_dal');
+                      RETURN NEW;
+                  END IF;
+
+                  -- La data si toglie. FOR SHARE: il padre non si ritira mentre la figlia
+                  -- torna in uso. All'INSERT il padre lo giudica il guard generico.
+                  IF TG_OP = 'UPDATE' AND NEW.parent_id IS NOT NULL THEN
+                      SELECT u.codice, u.obsoleto_dal
+                        INTO v_padre_codice, v_padre_dal
+                        FROM magazzino.ubicazioni u
+                       WHERE u.id = NEW.parent_id
+                         FOR SHARE;
+                      IF script.fn_e_obsoleto(v_padre_dal) THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'magazzino', 'magazzino.trgfn_ubicazioni_guard_ritiro',
+                              'E_MAG_UBICAZIONE_PADRE_RITIRATO',
+                              jsonb_build_object('campo', 'obsoleto_dal',
+                                                 'ubicazione_id', NEW.id,
+                                                 'parent_id', NEW.parent_id,
+                                                 'parent_obsoleto_dal', v_padre_dal),
+                              NULL::uuid,
+                              NEW.codice::text, v_padre_codice::text);
+                      END IF;
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION magazzino.trgfn_ubicazioni_guard_ritiro() IS
+                'Guard del ritiro di un''ubicazione. Scrivere o cambiare obsoleto_dal chiede che script.fn_check_magazzino_ritirabile non trovi motivi, e solleva il primo. Toglierla chiede che l''ubicazione che la contiene sia in uso (E_MAG_UBICAZIONE_PADRE_RITIRATO): una ritirata non ne contiene una in uso. Riscrivere la stessa data passa. Montata BEFORE INSERT OR UPDATE OF obsoleto_dal.';
+
+              CREATE TRIGGER trg_magazzini_a10_guard_ritiro_ins_upd
+                  BEFORE INSERT OR UPDATE OF predefinito, attivo, obsoleto_dal
+                  ON magazzino.magazzini
+                  FOR EACH ROW
+                  EXECUTE FUNCTION magazzino.trgfn_magazzini_guard_ritiro();
+              COMMENT ON TRIGGER trg_magazzini_a10_guard_ritiro_ins_upd ON magazzino.magazzini IS
+                'Un magazzino si ritira solo vuoto, e il predefinito resta in uso.';
+
+              CREATE TRIGGER trg_ubicazioni_a10_guard_ritiro_ins_upd
+                  BEFORE INSERT OR UPDATE OF obsoleto_dal
+                  ON magazzino.ubicazioni
+                  FOR EACH ROW
+                  EXECUTE FUNCTION magazzino.trgfn_ubicazioni_guard_ritiro();
+              COMMENT ON TRIGGER trg_ubicazioni_a10_guard_ritiro_ins_upd ON magazzino.ubicazioni IS
+                'Un''ubicazione si ritira solo vuota, e torna in uso solo se quella che la contiene e'' in uso.';

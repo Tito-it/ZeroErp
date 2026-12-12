@@ -11,7 +11,8 @@ soggetto **esistente**, col ruolo `VT` e la sua riga in un colpo solo; si spegne
 Tutti gli endpoint stanno sotto `/api/v1/anagrafiche/vettori/`, con JWT e l'envelope standard
 `{"data": ...}`. Le view sono le basi del building block delle specializzazioni
 (`apps/anagrafiche/api/views_specializzazioni.py`), con `area_funzionale = "anagrafiche"` e
-`model_permission = ("anagrafiche", "vettore")` su tutti gli endpoint, export compreso. La logica è di
+`model_permission = ("anagrafiche", "vettore")` su tutti gli endpoint, export compreso. La creazione chiede
+anche `TUTTO` su `contatto` e su `indirizzo` (`post_figli_scritti`), o è `403 E_PERMESSO_NEGATO`. La logica è di
 `SpecializzazioniService(SPEC_VETTORE)`; le regole del dominio le applica il DB.
 
 ## Base URL

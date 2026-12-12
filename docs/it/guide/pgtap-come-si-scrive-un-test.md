@@ -4,7 +4,7 @@
 > **Da dove viene**: tre giorni di lavoro nell'agosto 2026, e ogni regola qui
 > sotto è costata un difetto vero. Storia e misure:
 > `docs/it/dev/work-done/2026/brief-db-pgtap-runner-rls-baseline.md`.
-> **Ultimo aggiornamento**: 5 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 
 ## La cosa da sapere per prima
 
@@ -157,7 +157,8 @@ Costruire i casi significa costruire anche **l'azienda e chi ci lavora**:
 | **un profilo legato a un'identità**, dal verbo vero chiamato da un super admin costruito | `dbops.fn_pgtap_lega_profilo_identita(<profilo_id>, <identita_id>)` |
 | **l'azienda di un operatore**, o il passaggio a un'altra, dal verbo vero | `dbops.fn_pgtap_sposta_scope_operatore(<auth_user_id>, <emittente_id>)` |
 | **una veste esterna che nasce** (`CLIENTE` con la sua azienda, `FORNITORE_PORTALE` senza), accesa o spenta, dalla madre delle vesti e senza permesso: una veste `CLIENTE` con l'azienda `NULL` prende quella dei conti del ruolo, se è una sola (il cliente appena nato dai builder). La usano anche i test Django sul database vero; la nascita col permesso è il verbo dell'invito | `dbops.fn_pgtap_crea_veste(<auth_user_id>, <soggetto_ruolo_id>, 'CLIENTE', NULL, true)` |
-| **una veste nello stato o nella forma del caso** (spenta, accesa, scaduta, con l'invito spedito, su un altro tipo, ruolo o azienda), senza scriverla direttamente: l'app inserisce le vesti ma non le aggiorna. Solo le colonne nominate fra `attivo`, `valido_dal`, `valido_al`, `invito_inviato_at`, `ruolo_applicativo`, `soggetto_ruolo_id`, `emittente_soggetto_ruolo_id`; il segno della revoca passa dai suoi verbi, e una veste revocata non cambia forma. La usano anche i test Django sul database vero | `dbops.fn_pgtap_imposta_veste(<identita_id>, '{"attivo": false}'::jsonb)` |
+| **una veste nello stato o nella forma del caso** (spenta, accesa, scaduta, con l'invito spedito, su un altro tipo, ruolo o azienda), senza scriverla direttamente: l'app non scrive le vesti. Solo le colonne nominate fra `attivo`, `valido_dal`, `valido_al`, `invito_inviato_at`, `ruolo_applicativo`, `soggetto_ruolo_id`, `emittente_soggetto_ruolo_id`; il segno della revoca passa dai suoi verbi, e una veste revocata non cambia forma. La usano anche i test Django sul database vero | `dbops.fn_pgtap_imposta_veste(<identita_id>, '{"attivo": false}'::jsonb)` |
+| **una veste nuda che nessun verbo crea**, per provare i controlli e gli indici della tabella: una seconda veste `OPERATORE`, un tipo ritirato, un ruolo incoerente. Solo le colonne nominate fra `auth_user_id`, `soggetto_ruolo_id`, `ruolo_applicativo`, `emittente_soggetto_ruolo_id`, `attivo`, `valido_dal`, `valido_al`; la giudicano i trigger della tabella | `dbops.fn_pgtap_inserisci_veste('{"auth_user_id": …, "soggetto_ruolo_id": …, "ruolo_applicativo": "OPERATORE"}'::jsonb)` |
 | **togliere una veste** per costruire il caso dopo: l'app non cancella le vesti, e una revocata non si toglie | `dbops.fn_pgtap_cancella_veste(<identita_id>)` |
 | **entrare come super admin** per chiamare un verbo che lo chiede, e rimettere il contesto | `v_prima := dbops.fn_pgtap_entra_come_super_admin('<etichetta>')`, poi `dbops.fn_pgtap_rimetti_contesto(v_prima)`, anche in errore |
 | **una porta principale per un'azienda**, perché l'invito di una veste `CLIENTE` la vuole: la apre il verbo del super admin, su un indirizzo casuale sotto `.test`, principale se l'azienda non ne ha, e il contesto torna com'era. La usano anche i test Django sul database vero | `dbops.fn_pgtap_crea_porta(<emittente_soggetto_ruolo_id>)` |

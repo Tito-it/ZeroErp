@@ -49,6 +49,10 @@
 #   secondo change la riallinea a ogni passata, senza `dbms:` (runOnChange +
 #   dbms = ri-esecuzione fuori ordine, PROJECT_CONTEXT). Stampo 20260919-09.
 # ⚠️ Seed di CATALOGO: nessuna FK verso anagrafiche.*, nessun `context`.
+#
+# ⭐ REV 2026-12-10 — ammette_righe_nuove (brief-db-revisione-magazzino, Q22): true su tutte,
+#   false su magazzino.causali, dove le righe le porta il software. La colonna nasce in
+#   00_schema/config/20261210-38.
 # ------------------------------------------------------------
 
 databaseChangeLog:
@@ -89,6 +93,7 @@ databaseChangeLog:
               - column: { name: model_name,     type: STRING }
               - column: { name: lookup,         type: BOOLEAN }
               - column: { name: pannello,       type: BOOLEAN }
+              - column: { name: ammette_righe_nuove, type: BOOLEAN }
         - sql:
             splitStatements: false
             sql: |

@@ -32,6 +32,8 @@ Indice test eseguiti:
 21) test_template_inesistente_e_404_da_ogni_verbo — dettaglio, modifica, anteprima → E_EMAIL_TEMPLATE_NOT_FOUND
 22) test_log_inesistente_e_404 — dettaglio log → E_EMAIL_LOG_NOT_FOUND
 23) test_le_liste_admin_portano_anche_le_righe_spente — lista account e template → attivo_only=False
+24) test_campo_di_testo_non_stringa_e_un_400 — account e template, creazione e modifica: 400 col campo, niente scrittura
+25) test_patch_account_testo_svuotato — svuotato resta `""`, il Reply-To diventa NULL
 """
 
 import json
@@ -466,11 +468,12 @@ class TestEmailTemplatePreviewSanitize(TestCase):
             "corpo_html": '<p>Hi {{nome}}</p><script>alert(1)</script><a href="javascript:bad()">x</a>',
             "corpo_testo": None,
         }
-        # render_template e' deterministico: sostituisce {{nome}} con il valore.
+        # Il rendering e' deterministico: sostituisce {{nome}} con il valore.
         svc = mock_dispatch_cls.return_value
         svc.render_template.side_effect = lambda text, vars_: text.replace(
             "{{nome}}", vars_.get("nome", "")
         )
+        svc.render_html.side_effect = svc.render_template.side_effect
 
         view = EmailTemplatePreviewView()
         view.check_permissions = MagicMock()
@@ -495,6 +498,7 @@ class TestEmailTemplatePreviewSanitize(TestCase):
             "id": 1, "oggetto": "Re: 1 < 2", "corpo_html": "<p>x</p>", "corpo_testo": None,
         }
         mock_dispatch_cls.return_value.render_template.side_effect = lambda t, v: t
+        mock_dispatch_cls.return_value.render_html.side_effect = lambda t, v: t
 
         view = EmailTemplatePreviewView()
         view.check_permissions = MagicMock()
@@ -582,6 +586,60 @@ class TestEmailAdminNonTrovato(TestCase):
         )
         self.assertEqual(codice, "E_EMAIL_LOG_NOT_FOUND")
         self.assertEqual(ErrorPolicyRegistry.resolve(codice).http_status, 404)
+
+
+class TestEmailAdminCampiNonStringa(TestCase):
+    """Un campo di testo che non e' testo (2026-12-10): fino a quel giorno le
+    creazioni e la modifica del template rispondevano 500 (`.strip()` su un
+    numero), la modifica dell'account passava il valore al DB com'era."""
+
+    _ACCOUNT = {"codice": "a", "descrizione": "A", "email_from": "a@x.it"}
+    _TEMPLATE = {"codice": "t", "oggetto": "Ciao", "corpo_html": "<p>x</p>"}
+    _CAMPI_ACCOUNT = ("codice", "descrizione", "smtp_host", "smtp_username", "email_from", "email_reply_to")
+    _CAMPI_TEMPLATE = ("codice", "oggetto", "corpo_html", "corpo_testo", "lingua")
+
+    @patch(REPO_PATH, autospec=True)
+    def test_campo_di_testo_non_stringa_e_un_400(self, mock_repo_cls: MagicMock) -> None:
+        repo = mock_repo_cls.return_value
+        casi = [
+            ("crea account", EmailAccountListView, EmailAccountDetailView, self._ACCOUNT, self._CAMPI_ACCOUNT),
+            ("crea template", EmailTemplateListView, EmailTemplateDetailView, self._TEMPLATE, self._CAMPI_TEMPLATE),
+        ]
+        for nome, lista, dettaglio, base, campi in casi:
+            for campo in campi:
+                with self.subTest(caso=nome, campo=campo):
+                    view = lista()
+                    view.check_permissions = MagicMock()
+                    response = view.post(_admin_request("POST", body={**base, campo: 7}))
+                    errore = json.loads(response.content)["error"]
+                    self.assertEqual((response.status_code, errore["code"]), (400, "E_EMAIL_ADMIN"))
+                    self.assertEqual(errore["fields"], [campo])
+                with self.subTest(caso=nome.replace("crea", "modifica"), campo=campo):
+                    request = _admin_request("PATCH")
+                    request.data = {campo: 7}
+                    view = dettaglio()
+                    view.check_permissions = MagicMock()
+                    with self.assertRaises(ServiceError) as ctx:
+                        view.patch(request, 1)
+                    self.assertEqual(ctx.exception.code, "E_EMAIL_ADMIN")
+                    self.assertEqual(ctx.exception.context.get("field"), campo)
+        for scrittura in (repo.create_account, repo.update_account, repo.create_template, repo.update_template):
+            scrittura.assert_not_called()
+
+    # Scopo: lo svuotamento non cambia: le colonne NOT NULL restano `''`, la
+    #        sola nullable diventa NULL.
+    @patch(REPO_PATH, autospec=True)
+    def test_patch_account_testo_svuotato(self, mock_repo_cls: MagicMock) -> None:
+        repo = mock_repo_cls.return_value
+        repo.get_account.return_value = {"id": 1, "attivo": True, "meta": {}}
+        request = _admin_request("PATCH")
+        request.data = {"smtp_host": " ", "smtp_username": "", "email_reply_to": " "}
+        view = EmailAccountDetailView()
+        view.check_permissions = MagicMock()
+        view.patch(request, 1)
+        repo.update_account.assert_called_once_with(
+            1, smtp_host="", smtp_username="", email_reply_to=None,
+        )
 
 
 class TestEmailAdminListeConSpenti(TestCase):

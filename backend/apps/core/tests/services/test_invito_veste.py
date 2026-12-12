@@ -19,7 +19,7 @@ Indice test eseguiti:
 3b) PorteTests.test_nome_visualizzato_* — ragione sociale, poi nome e cognome, poi username
 4)  EmettiTests.test_senza_password_vera_token_invito
 5)  EmettiTests.test_con_password_vera_token_cross
-6)  EmettiTests.test_invalida_la_veste_prima_del_token_nuovo
+6)  EmettiTests.test_il_rifiuto_del_verbo_sale — nessuna emissione
 7)  EmettiTests.test_veste_fuori_dalla_porta_esplode
 7c) EmettiTests.test_la_porta_shop_non_emette (Q-RT-1)
 7a) InvitaTests.test_veste_e_token_insieme_poi_la_spedizione (Q-BE-B6-1)
@@ -30,6 +30,8 @@ Indice test eseguiti:
 8b) SpedisciTests.test_il_flusso_sceglie_il_template_della_porta
 8f) SpedisciTests.test_la_porta_shop_non_spedisce (Q-RT-1) — niente mail
 8d) SpedisciTests.test_con_azienda_il_link_parte_dalla_porta_principale
+8g) SpedisciTests.test_nome_azienda_nelle_email_ripieghi (Q-A-EMAIL-1)
+8h) SpedisciTests.test_nome_azienda_non_letto_e_una_mail_non_partita
 8e) SpedisciTests.test_azienda_senza_porta_l_invito_non_parte — sale col suo codice, niente mail
 9)  AttivaTests.test_con_password_il_verbo_poi_la_password
 10) AttivaTests.test_rifiuto_del_verbo_niente_password — e la riga di sicurezza
@@ -41,10 +43,10 @@ Indice test eseguiti:
 15) AttivaTests.test_token_invito_ma_password_vera_diventa_un_clic
 16) AttivaTests.test_token_mancante_solleva
 17) AttivaTests.test_token_non_valido_solleva
-18) AttivaTests.test_token_senza_veste_solleva
+18) (ritirato il 2026-12-10: un token senza veste non si legge, caso 17 e pgTAP `config/test-token-verbi-v1`)
 19) ViewTests.test_validate_dice_se_chiedere_la_password
 20) ViewTests.test_validate_token_non_valido
-21) ChiudiVesteSpentaTests.test_inviti_sessioni_della_veste_e_cache_a_commit
+21) ChiudiVesteSpentaTests.test_sessioni_della_veste_e_cache_a_commit
 22) ChiudiVesteSpentaTests.test_chiusura_fallita_propaga_e_non_tocca_la_cache
 """
 
@@ -67,15 +69,13 @@ from apps.core.services.invito_veste import (
     VesteDaInvitare,
     attiva_veste,
     maschera_email,
+    nome_azienda_nelle_email,
     nome_visualizzato,
     porta_della_veste,
 )
 from apps.core.services.service_errors import ServiceError
 
 _BB = "apps.core.services.invito_veste"
-# I token di ogni porta che apre una veste CLIENTE: portale e shop (i link
-# shop emessi prima del 2026-12-04), nell'ordine delle porte.
-_TIPI_CLIENTE = (*PORTA_PORTALE.token_tipi, *PORTA_SHOP.token_tipi)
 
 
 class PorteTests(TestCase):
@@ -131,13 +131,14 @@ class PorteTests(TestCase):
 def _invito(ha_password: bool) -> tuple[InvitoVeste, MagicMock, MagicMock, MagicMock]:
     repo, tokens, email = MagicMock(), MagicMock(), MagicMock()
     repo.auth_user_ha_password.return_value = ha_password
-    tokens.create.return_value = "tok-in-chiaro"
+    tokens.emetti_invito.return_value = "tok-in-chiaro"
     # `(log_id, partita)`, come il vero: un MagicMock qui non si spacchetta.
     email.send_email.return_value = (1, True)
     # La porta dell'azienda e' del DB: qui una finta, raggiungibile da
     # `invito._porte_repo` per chi la deve guardare.
     porte = MagicMock()
     porte.url_porta_principale.return_value = "https://www.clienti.azienda.test/rossi"
+    porte.nome_azienda.return_value = "Rossi Energia Srl"
     invito = InvitoVeste(auth_repo=repo, token_service=tokens, email_service=email, porte_repo=porte)
     return invito, repo, tokens, email
 
@@ -153,15 +154,12 @@ class EmettiTests(TestCase):
             ruolo_applicativo="OPERATORE", invitato_da_user_id=1,
         )
         self.assertFalse(esito.is_cross)
-        kwargs = tokens.create.call_args.kwargs
-        self.assertEqual(kwargs["tipo"], "INVITO_OPERATORE")
-        # La veste in colonna, non nel meta (dal 2026-12-07).
-        self.assertEqual(kwargs["identita_id"], 700)
-        self.assertNotIn("identita_id", kwargs["meta"])
-        self.assertEqual(kwargs["meta"]["ruolo_applicativo"], "OPERATORE")
-        tokens.invalidate_for_identita.assert_called_once_with(
-            PORTA_OPERATORE.token_tipi, 42, 700,
+        # La veste e' un argomento del verbo, non una chiave del meta.
+        tokens.emetti_invito.assert_called_once_with(
+            700, tipo="INVITO_OPERATORE", scadenza_ore=PORTA_OPERATORE.scadenza_ore,
+            meta={"invitato_da_user_id": 1, "ruolo_applicativo": "OPERATORE"},
         )
+        self.assertEqual(esito.token, "tok-in-chiaro")
 
     # Scopo: Credenziale con password vera → token CROSS (un clic).
     def test_con_password_vera_token_cross(self, _tx):
@@ -172,31 +170,20 @@ class EmettiTests(TestCase):
             meta={"entita": "Fornitore 9"},
         )
         self.assertTrue(esito.is_cross)
-        kwargs = tokens.create.call_args.kwargs
+        kwargs = tokens.emetti_invito.call_args.kwargs
         self.assertEqual(kwargs["tipo"], "ATTIVAZIONE_PORTALE_CROSS")
         self.assertEqual(kwargs["meta"]["entita"], "Fornitore 9")
 
-    # Scopo: Ogni emissione (primo invito o reinvio: sono la stessa cosa)
-    # invalida i token della VESTE, non della credenziale, prima del nuovo e
-    # dentro la stessa transazione. `TokenService.create` non invalida niente.
-    def test_invalida_la_veste_prima_del_token_nuovo(self, mock_tx):
+    # Scopo: Il rifiuto del verbo (veste gia' accesa, Q-P26-3; azienda senza
+    # porta) sale com'e': nessuna emissione da spedire.
+    def test_il_rifiuto_del_verbo_sale(self, _tx):
         invito, _, tokens, _ = _invito(ha_password=False)
-        ordine = MagicMock()
-        mock_tx.atomic.return_value.__enter__.side_effect = lambda: ordine.entra()
-        mock_tx.atomic.return_value.__exit__.side_effect = lambda *a: ordine.esce()
-        tokens.invalidate_for_identita.side_effect = lambda *a: ordine.invalida(*a)
-        tokens.create.side_effect = lambda **k: (ordine.crea(), "tok")[1]
-
-        invito.emetti(
-            PORTA_PORTALE, auth_user_id=42, identita_id=600,
-            ruolo_applicativo="CLIENTE", invitato_da_user_id=1,
-        )
-        self.assertEqual(
-            [c[0] for c in ordine.mock_calls], ["entra", "invalida", "crea", "esce"],
-        )
-        # La veste CLIENTE si apre da due porte: anche un link shop gia'
-        # emessi si spegne, o riaccenderebbe la veste.
-        ordine.invalida.assert_called_once_with(_TIPI_CLIENTE, 42, 600)
+        tokens.emetti_invito.side_effect = DatabaseError("E_INVITO_PORTALE")
+        with self.assertRaisesRegex(DatabaseError, "E_INVITO_PORTALE"):
+            invito.emetti(
+                PORTA_PORTALE, auth_user_id=42, identita_id=600,
+                ruolo_applicativo="CLIENTE", invitato_da_user_id=1,
+            )
 
     # Scopo: Una veste che non e' della porta e' un errore del chiamante.
     def test_veste_fuori_dalla_porta_esplode(self, _tx):
@@ -206,7 +193,7 @@ class EmettiTests(TestCase):
                 PORTA_PORTALE, auth_user_id=42, identita_id=1,
                 ruolo_applicativo="OPERATORE", invitato_da_user_id=1,
             )
-        tokens.create.assert_not_called()
+        tokens.emetti_invito.assert_not_called()
 
     # Scopo: Q-RT-1 — la porta shop attiva i link gia' spediti, non ne emette
     # di nuovi: nessun token, e nessun template da spedire.
@@ -217,7 +204,7 @@ class EmettiTests(TestCase):
                 PORTA_SHOP, auth_user_id=42, identita_id=1,
                 ruolo_applicativo="CLIENTE", invitato_da_user_id=1,
             )
-        tokens.create.assert_not_called()
+        tokens.emetti_invito.assert_not_called()
 
 
 @patch(f"{_BB}.transaction")
@@ -263,7 +250,7 @@ class InvitaTests(TestCase):
             destinatario="m@x.it", variabili={},
         )
         self.assertIsNone(spedito)
-        tokens.create.assert_not_called()
+        tokens.emetti_invito.assert_not_called()
         email.send_email.assert_not_called()
 
 
@@ -306,6 +293,36 @@ class SpedisciTests(TestCase):
             email.send_email.call_args.kwargs["variabili"]["link"],
             "https://www.clienti.azienda.test/rossi/attivazione-portale/abc",
         )
+        # Q-A-EMAIL-1: l'email nomina l'azienda, non il prodotto.
+        invito._porte_repo.nome_azienda.assert_called_once_with(77)
+        self.assertEqual(email.send_email.call_args.kwargs["variabili"]["azienda"], "Rossi Energia Srl")
+
+    # Scopo: Senza azienda (l'operatore, il fornitore) firma il prodotto, senza
+    # cercare nessun nome; e cosi' l'azienda che non ha un nominativo.
+    def test_nome_azienda_nelle_email_ripieghi(self):
+        porte = MagicMock()
+        self.assertEqual(nome_azienda_nelle_email(None, porte), "ZeroErp")
+        porte.nome_azienda.assert_not_called()
+        porte.nome_azienda.return_value = None
+        self.assertEqual(nome_azienda_nelle_email(77, porte), "ZeroErp")
+
+    # Scopo: Il nome dell'azienda che non si legge non solleva: il token e' gia'
+    # emesso e vale, quindi e' una mail non partita (`False`), e la veste non si segna.
+    @patch(f"{_BB}.nome_visualizzato", return_value="Admin")
+    def test_nome_azienda_non_letto_e_una_mail_non_partita(self, _nome):
+        from apps.core.services.invito_veste import EmissioneInvito
+
+        invito, repo, _, email = _invito(ha_password=False)
+        invito._porte_repo.nome_azienda.side_effect = RuntimeError("DB")
+        with self.assertLogs("security", level="ERROR"):
+            partita = invito.spedisci(
+                PORTA_PORTALE, EmissioneInvito(token="abc", is_cross=True),
+                auth_user_id=42, identita_id=500, destinatario="m@x.it",
+                invitato_da_user_id=1, variabili={}, emittente_soggetto_ruolo_id=77,
+            )
+        self.assertFalse(partita)
+        email.send_email.assert_not_called()
+        repo.segna_invito_inviato.assert_not_called()
 
     # Scopo: ⭐ Senza porta principale l'invito NON parte, e il rifiuto sale
     # col suo codice: non e' una «mail non partita» (che torna `False`).
@@ -427,13 +444,15 @@ class SpedisciTests(TestCase):
 @patch(f"{_BB}.User")
 class AttivaTests(TestCase):
 
-    def _mocks(self, *, tipo: str, identita_id: int | None = 700, ha_password: bool = False):
+    def _mocks(self, *, tipo: str, ha_password: bool = False):
         repo, tokens = MagicMock(), MagicMock()
-        # risolvi_token cerca i due tipi in ordine: risponde solo quello giusto.
-        tokens.validate_veste.side_effect = lambda tok, t: (42, identita_id) if t == tipo else None
+        # Il link vale solo se il suo tipo e' fra quelli della porta.
+        tokens.invito_del_token.side_effect = (
+            lambda tok, tipi: (42, 700, tipo) if tipo in tipi else None
+        )
         repo.auth_user_ha_password.return_value = ha_password
         # Il verbo rende credenziale, veste e tipo dalle colonne del token.
-        tokens.accetta_invito_veste.return_value = (42, identita_id or 0, tipo)
+        tokens.accetta_invito_veste.return_value = (42, 700, tipo)
         return repo, tokens
 
     def _attiva(self, repo, tokens, *, token="tk", pw="Str0ng!pass", conferma=None):
@@ -458,7 +477,6 @@ class AttivaTests(TestCase):
         )
         self.assertEqual([c[0] for c in ordine.mock_calls], ["verbo", "password"])
         self.assertFalse(mock_apply.call_args.kwargs["blacklist_tokens"])
-        tokens.consume.assert_not_called()
 
     # Scopo: Il verbo rifiuta (token consumato fra lettura e verbo, veste
     # sparita o revocata): l'errore del DB risale com'e', e la password non
@@ -531,21 +549,13 @@ class AttivaTests(TestCase):
         repo, tokens = self._mocks(tipo="INVITO_OPERATORE")
         with self.assertRaises(ServiceError):
             self._attiva(repo, tokens, token="")
-        tokens.validate_veste.assert_not_called()
+        tokens.invito_del_token.assert_not_called()
 
     def test_token_non_valido_solleva(self, MockUser, _vp, _apply, _tx):
         repo, tokens = self._mocks(tipo="NESSUNO")
         with self.assertRaises(ServiceError) as ctx:
             self._attiva(repo, tokens)
         self.assertIn("non valido", ctx.exception.message)
-
-    # Scopo: Senza veste (colonna `identita_id` vuota) il token non e' di
-    # nessuna: rifiuto.
-    def test_token_senza_veste_solleva(self, MockUser, _vp, _apply, _tx):
-        repo, tokens = self._mocks(tipo="INVITO_OPERATORE", identita_id=None)
-        with self.assertRaises(ServiceError):
-            self._attiva(repo, tokens)
-        tokens.accetta_invito_veste.assert_not_called()
 
 
 class ViewTests(TestCase):
@@ -582,13 +592,13 @@ class ViewTests(TestCase):
 @patch(f"{_BB}.transaction")
 class ChiudiVesteSpentaTests(TestCase):
 
-    # Scopo: Inviti della veste (tipi della porta), sessioni della SOLA veste
-    #        (per `identita_id`), cache della credenziale a COMMIT avvenuto.
-    def test_inviti_sessioni_della_veste_e_cache_a_commit(self, mock_tx, mock_blocca, mock_invalidate):
-        invito, _, tokens, _ = _invito(ha_password=True)
-        invito.chiudi_veste_spenta(PORTA_PORTALE, auth_user_id=42, identita_id=700)
+    # Scopo: Sessioni della SOLA veste (per `identita_id`), cache della
+    #        credenziale a COMMIT avvenuto. Gli inviti pendenti li spegne il
+    #        verbo della revoca: si provano sul DB (`test_revoca_veste_db`).
+    def test_sessioni_della_veste_e_cache_a_commit(self, mock_tx, mock_blocca, mock_invalidate):
+        invito, _, _, _ = _invito(ha_password=True)
+        invito.chiudi_veste_spenta(auth_user_id=42, identita_id=700)
 
-        tokens.invalidate_for_identita.assert_called_once_with(_TIPI_CLIENTE, 42, 700)
         mock_blocca.assert_called_once_with(42, identita_id=700)
         # La cache aspetta il commit: prima, una richiesta concorrente la
         # ricaricherebbe dalla veste ancora accesa.
@@ -603,5 +613,5 @@ class ChiudiVesteSpentaTests(TestCase):
         invito, _, _, _ = _invito(ha_password=True)
         mock_blocca.side_effect = RuntimeError("scrittura blacklist fallita")
         with self.assertRaises(RuntimeError):
-            invito.chiudi_veste_spenta(PORTA_OPERATORE, auth_user_id=42, identita_id=700)
+            invito.chiudi_veste_spenta(auth_user_id=42, identita_id=700)
         mock_tx.on_commit.assert_not_called()

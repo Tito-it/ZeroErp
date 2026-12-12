@@ -17,6 +17,9 @@ from apps.core.db import emittente_scope_helpers
 
 T = TypeVar("T")
 
+# Un oggetto del catalogo dei permessi: (app_label, model_name).
+Oggetto = tuple[str, str]
+
 # Mapping livello -> set di azioni CRUD consentite.
 LIVELLO_MAP: dict[str, frozenset[str]] = {
     "TUTTO": frozenset({"view", "add", "change", "delete"}),
@@ -356,39 +359,32 @@ class PermissionResolver:
         return _cached(cache, "uo_id", _query)
 
     @classmethod
-    def has_profilo_applicabile_per_area(
+    def area_configurata(
         cls,
         user: Any,
         area_schema_db: str,
         *,
         cache: dict[str, Any] | None = None,
     ) -> bool:
-        """Scopo: Verifica se l'utente ha almeno un profilo applicabile
-        con una configurazione esplicita per l'area (qualsiasi livello,
-        incluso BLOCCATO).
+        """Scopo: Qualcuno ha deciso il livello dell'utente su quest'area,
+        con un'eccezione personale o col profilo (qualsiasi livello,
+        incluso BLOCCATO)?
 
-        Usato per distinguere due casi di diniego nei messaggi di
-        errore:
-          * True  -> "BLOCCATO intenzionale" (profilo configurato ma
-            nega la richiesta)
-          * False -> "nessun profilo configurato" (manca anche solo
-            una riga del profilo per quell'area — configurazione
-            incompleta)
+        Distingue due casi di diniego nei messaggi di errore:
+          * True  -> il livello e' una scelta: manca il permesso
+          * False -> nessuno l'ha scelto: l'area e' BLOCCATO perche' e' il
+            default di `fn_resolve_livello_area` (configurazione incompleta)
 
-        Delega a `script.fn_get_permessi_ereditati_aree`, la stessa
-        funzione che fa il passo 4 di `fn_resolve_livello_area`: un'area
-        e' «configurata» esattamente quando il resolver la trova nel
-        profilo. Include le righe a `BLOCCATO`, che sono una scelta del
-        profilo e non una sua assenza.
+        Sono i passi 3 e 4 di `fn_resolve_livello_area`: l'eccezione d'area
+        valida oggi, e l'ereditato di `fn_get_permessi_ereditati_aree`, che
+        conta i soli profili della veste OPERATORE (D-1,
+        brief-db-pgtap-permessi-ereditati). Qui si chiede solo se una riga
+        c'e': il livello lo decide il DB.
 
-        ⛔ Conta i soli profili della veste OPERATORE (D-1,
-        brief-db-pgtap-permessi-ereditati): un operatore che ha anche una
-        veste cliente non si porta il profilo PORTALE di quella veste.
-        La veste e' fissata nella funzione, non letta dalla GUC di chi
-        chiama: i due caller sono di contesto operatore
-          - permissions.py: gia' gated da ruolo_app == OPERATORE
-          - views.py: ispeziona target_user; filtrare sulla GUC
-            dell'admin corrente sarebbe semanticamente errato.
+        ⛔ Fino al 2026-12-11 guardava il solo profilo
+        (`has_profilo_applicabile_per_area`): con l'area concessa da
+        un'eccezione, un diniego su un oggetto bloccato diceva «il reparto
+        non ha un profilo», che non era la causa.
         """
         def _query() -> bool:
             with connection.cursor() as cursor:
@@ -396,15 +392,23 @@ class PermissionResolver:
                     """
                     SELECT EXISTS(
                         SELECT 1
+                          FROM config.user_override_aree uoa
+                          JOIN config.aree_funzionali af
+                            ON af.id = uoa.area_id
+                         WHERE uoa.auth_user_id = %s
+                           AND af.schema_db = %s
+                           AND uoa.validita @> (SELECT script.fn_data_operativa())
+                    ) OR EXISTS(
+                        SELECT 1
                           FROM script.fn_get_permessi_ereditati_aree(%s) e
                           JOIN config.aree_funzionali af
                             ON af.id = e.area_id
                          WHERE af.schema_db = %s
                     )
                     """,
-                    [user.id, area_schema_db],
+                    [user.id, area_schema_db, user.id, area_schema_db],
                 )
                 row = cursor.fetchone()
             return bool(row[0]) if row else False
 
-        return _cached(cache, f"has_profilo:{area_schema_db}", _query)
+        return _cached(cache, f"area_configurata:{area_schema_db}", _query)

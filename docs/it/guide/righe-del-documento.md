@@ -1,6 +1,6 @@
 # Guida — Le righe del documento di vendita
 
-> **Ultimo aggiornamento**: 9 dicembre 2026
+> **Ultimo aggiornamento**: 11 dicembre 2026
 >
 > **Destinatari**: chi lavora sulle righe di un documento di vendita — analisti funzionali,
 > sviluppatori database, backend e frontend. Prima di cambiare come una riga prende il suo posto,
@@ -23,7 +23,6 @@
 > * [vendite.fn_documento_riga_scambia](/dbzero/vendite/funzioni/fn_documento_riga_scambia) — il verbo delle frecce: scambia la riga con la vicina della sua sezione
 > * [script.fn_check_documento_riga_scambiabile](/dbzero/script/funzioni/fn_check_documento_riga_scambiabile), [script.fn_documento_riga_vicina](/dbzero/script/funzioni/fn_documento_riga_vicina) — perché una freccia è spenta, e qual è la riga vicina
 > * [script.fn_riga_sezione_documento](/dbzero/script/funzioni/fn_riga_sezione_documento) — la sezione della riga: 1 articoli, 2 oneri
-> * [vendite.fn_documento_riga_sposta](/dbzero/vendite/funzioni/fn_documento_riga_sposta) — il verbo che porta una riga a un posto dato: in ritiro, sostituito dal verbo delle frecce
 > * [script.trgfn_righe_guard_posizione](/dbzero/script/funzioni/trgfn_righe_guard_posizione) — la posizione si cambia solo dal database
 > * [script.fn_righe_posizioni_applica](/dbzero/script/funzioni/fn_righe_posizioni_applica) — scrive le posizioni nuove, per lo spostamento e per la cancellazione
 > * [script.trgfn_righe_rinumera_dopo_cancellazione](/dbzero/script/funzioni/trgfn_righe_rinumera_dopo_cancellazione) — tolta una riga, le successive scalano
@@ -33,11 +32,12 @@
 > * [vendite.trgfn_doc_righe_lock_fuori_bozza](/dbzero/vendite/funzioni/trgfn_doc_righe_lock_fuori_bozza) e [script.fn_doc_lock_condizione_vale](/dbzero/script/funzioni/fn_doc_lock_condizione_vale) — fuori dalla bozza le note da stampare sono ferme
 > * [vendite.trgfn_fattura_satellite_guard_congelamento](/dbzero/vendite/funzioni/trgfn_fattura_satellite_guard_congelamento) — lo stesso sulla fattura congelata
 > * [vendite.fn_push_preventivo_a_ordine](/dbzero/vendite/funzioni/fn_push_preventivo_a_ordine), [vendite.fn_crea_revisione_preventivo](/dbzero/vendite/funzioni/fn_crea_revisione_preventivo), [vendite.fn_crea_revisione_offerta](/dbzero/vendite/funzioni/fn_crea_revisione_offerta), [vendite.fn_genera_ordine_da_offerta](/dbzero/vendite/funzioni/fn_genera_ordine_da_offerta), [vendite.fn_genera_ddt_da_ordine](/dbzero/vendite/funzioni/fn_genera_ddt_da_ordine), [vendite.fn_genera_ddt_riconsegna](/dbzero/vendite/funzioni/fn_genera_ddt_riconsegna) — i passaggi fra documenti che portano descrizione e note di riga
-> * [vendite.fn_upsert_commessa_attivita](/dbzero/vendite/funzioni/fn_upsert_commessa_attivita) e [vendite.fn_riga_documento_dell_attivita](/dbzero/vendite/funzioni/fn_riga_documento_dell_attivita) — l'attività di commessa prende la descrizione dalla sua riga di documento
-> * [vendite.fn_emit_attivita_fatturabili_da_commessa](/dbzero/vendite/funzioni/fn_emit_attivita_fatturabili_da_commessa) — l'emissione porta descrizione e note di riga sull'attività fatturabile
-> * [vendite.trgfn_attivita_fatturabili_note_alla_riga_fattura](/dbzero/vendite/funzioni/trgfn_attivita_fatturabili_note_alla_riga_fattura) — quando l'attività si lega a una riga di fattura, le sue note passano sulla riga
-> * [vendite.trgfn_note_fatture_guard_riga_dalla_generazione](/dbzero/vendite/funzioni/trgfn_note_fatture_guard_riga_dalla_generazione) — le note di riga della fattura le scrive solo la generazione
+> * [vendite.fn_upsert_commessa_attivita](/dbzero/vendite/funzioni/fn_upsert_commessa_attivita) e [vendite.fn_riga_documento_dell_attivita](/dbzero/vendite/funzioni/fn_riga_documento_dell_attivita) — l'attività di commessa prende la descrizione dalla sua riga di documento, e il pezzo di un kit anche il nome del kit
+> * [vendite.fn_emit_attivita_fatturabili_da_commessa](/dbzero/vendite/funzioni/fn_emit_attivita_fatturabili_da_commessa) — l'emissione porta descrizione e note di riga sull'attività fatturabile, e sui pezzi di un kit il nome e le note del kit
+> * [vendite.trgfn_attivita_fatturabili_note_alla_riga_fattura](/dbzero/vendite/funzioni/trgfn_attivita_fatturabili_note_alla_riga_fattura) — quando l'attività si lega a una riga di fattura, le sue note passano sulla riga, e quelle del kit sulla sua testa
+> * [vendite.trgfn_note_fatture_guard_riga_dalla_generazione](/dbzero/vendite/funzioni/trgfn_note_fatture_guard_riga_dalla_generazione) — le note di riga e di kit della fattura le scrive solo la generazione
 > * [vendite.fn_note_da_stampare](/dbzero/vendite/funzioni/fn_note_da_stampare) — le note che un documento stampa
+> * [vendite.vw_fattura_righe_lista](/dbzero/vendite/views/vw_fattura_righe_lista) — le righe della fattura, con la testa di ogni kit e la sua chiave
 > * [script.fn_scope_note_cliente_perimetro](/dbzero/script/funzioni/fn_scope_note_cliente_perimetro) — quali note vede il cliente
 >
 > **Vedi anche** — guide correlate:
@@ -68,6 +68,7 @@ rimandano.
 | La descrizione | Fino a 200 caratteri, sempre presente: se chi scrive la riga non la dà, è quella dell'articolo |
 | Le note | Di testata (del documento) o di riga; ognuna dice dove sta e se **si stampa**. A video si vedono tutte |
 | Il viaggio | Descrizione e note di riga passano con la riga al documento successivo, fino alla fattura. Le note di testata restano sul loro documento |
+| Il kit | In fattura il kit ha una testa e i suoi pezzi. Il nome e le note della riga del kit vanno sulla testa; ogni pezzo ha la descrizione del suo articolo e nessuna nota del kit |
 | Fuori dalla bozza | Le note che si stampano sono ferme; una nota interna si può ancora cambiare, ma non diventa da stampare |
 | Il cliente | Dal portale legge solo le note da stampare dei suoi ordini e delle sue fatture |
 
@@ -127,14 +128,29 @@ rigenerazione del lotto. La posizione scelta dall'operatore vale sui documenti c
 
 Ogni riga ha una **descrizione** di 200 caratteri al massimo, sempre presente. Se chi scrive la riga
 non la dà, la riga prende quella dell'articolo; poi si può cambiare finché la riga è modificabile,
-anche più lunga di quella dell'articolo: è il motivo per cui si cambia.
+anche più lunga di quella dell'articolo: è il motivo per cui si cambia. In modifica non si può
+lasciare vuota: il ripiego sull'articolo vale solo quando la riga nasce.
+
+Si cambia dal form della riga su preventivo, ordine, DDT e reso. La riga del **reso** la riceve dalla
+riga di bolla, e poi si corregge come sugli altri documenti. Sulla **fattura** non si scrive a mano:
+la porta la generazione (§5).
 
 La descrizione **viaggia con la riga**: il documento successivo la riceve com'è, non la rilegge
 dall'articolo. Così arriva fino all'attività di commessa e all'attività fatturabile, da cui nasce la
 riga di fattura (§5).
 
 Il **pezzo di un kit** che diventa un'attività a sé prende la descrizione del suo articolo: la
-descrizione scritta sulla riga del kit è il nome del kit, non del pezzo.
+descrizione scritta sulla riga del kit è il nome del kit, non del pezzo. Il nome del kit però non si
+perde: ogni pezzo lo porta accanto alla sua descrizione (`kit_descrizione`, sull'attività di commessa
+e su quella fatturabile), perché in fattura la testa del kit non ha una riga da cui leggerlo. È:
+
+1. la descrizione della riga del kit sul documento;
+2. su una nota di credito, il nome che la fattura corretta ha dato al kit;
+3. se il documento non ha una riga con una descrizione (un contratto, per esempio), quella
+   dell'articolo del kit.
+
+Se il nome cambia fra un pezzo e l'altro (il primo è già emesso, la riga del kit si corregge, il
+secondo si emette dopo), in fattura la testa resta una, col nome del primo pezzo che ne porta uno.
 
 ## 5. Le note
 
@@ -198,6 +214,9 @@ reso ───────────────────▶ DDT di riconse
 
 riga di documento ──▶ attività di commessa ──▶ attività fatturabile ──▶ riga di fattura
                       (descrizione)            (descrizione, note)       (note)
+
+riga di un kit ─────▶ attività dei pezzi ────▶ attività fatturabili ──▶ testa del kit
+                      (nome del kit)           (nome e note del kit)     (note, una volta sola)
 ```
 
 * Fra documenti, la copia la fa il passaggio stesso, per tutte le righe insieme. Il reso fa
@@ -209,7 +228,10 @@ riga di documento ──▶ attività di commessa ──▶ attività fatturabil
 * Quando un'attività fatturabile si lega a una riga di fattura, il database copia le sue note sulla
   riga. Se più attività finiscono nella stessa riga, una nota uguale (stesso posto, stesso testo) si
   scrive una volta sola.
-* Il **pezzo di un kit** non prende le note della riga del kit: restano sul documento.
+* Il **pezzo di un kit** non prende come sue le note della riga del kit: sono del kit. Le porta fino
+  alla fattura, segnate come note di kit, e lì vanno sulla **testa del kit**. Tutti i pezzi portano le
+  stesse note, e la testa le scrive una volta sola. Una nota di credito porta il nome del kit, non le
+  note: non ha una riga di documento da cui prenderle, come per le righe sciolte.
 * Il **passaggio dall'offerta al contratto** non porta le note di riga delle eccezioni: il contratto
   è fuori da queste regole (§2).
 
@@ -224,8 +246,13 @@ riga di documento ──▶ attività di commessa ──▶ attività fatturabil
 * Le **note di riga** di una fattura generata le scrive solo la generazione, come sopra: a mano non
   si scrivono in nessuno stato (`E_FATTURA_NOTA_RIGA_SOLO_DALLA_GENERAZIONE`). Una nota scritta a mano
   su una fattura è una nota di testata.
-* A video le note di riga della fattura si vedono sopra e sotto la loro riga, in sola lettura. La
-  riga di un kit non ha ancora note sue.
+* Le **note di un kit** stanno sulla sua testa, sopra o sotto. La testa non è una riga della fattura:
+  la compone la rappresentazione dai pezzi, quindi la nota non punta a una riga ma alla chiave del kit
+  (`target_kit_key`, la `kit_key` dei pezzi). Se lo stesso kit compare due volte nella fattura, per
+  esempio su due periodi o con due aliquote, le note escono su ogni testa. Anche queste le scrive solo
+  la generazione.
+* A video le note di riga della fattura si vedono sopra e sotto la loro riga, e quelle di un kit
+  sopra e sotto la sua testa, in sola lettura.
 * Le **note di testata** si scrivono a mano finché la fattura è in bozza. ⚠️ Una fattura in bozza
   generata da un lotto **si ricrea** quando il lotto si rigenera, e le note di testata scritte a mano
   si perdono con lei: vanno scritte dopo l'ultima rigenerazione, o riscritte.
@@ -241,6 +268,7 @@ Le note da stampare, di testata e di riga, finiscono sulla carta dei documenti d
 | di testata, a piè di pagina | in fondo al documento |
 | di riga, prima | sopra la riga |
 | di riga, dopo | sotto la riga |
+| di un kit, prima e dopo | sopra e sotto la testa del kit |
 
 Quali note e in che ordine lo dice il database
 ([vendite.fn_note_da_stampare](/dbzero/vendite/funzioni/fn_note_da_stampare)); dove vanno lo dice il
@@ -258,18 +286,25 @@ modello di stampa. Come una nota in Markdown e lo stile arrivano sulla carta è 
   `scende_blocco_reason(_key)` delle viste di dettaglio delle righe (preventivo, ordine, DDT, reso);
   le azioni sono nel registro [config.azioni_riga](/dbzero/config/tabelle/azioni_riga).
 * La lista delle righe si ordina per `sezione_documento, riga_nr`, su ogni documento che ha la sezione.
-* Il verbo che porta una riga a un posto dato
-  ([vendite.fn_documento_riga_sposta](/dbzero/vendite/funzioni/fn_documento_riga_sposta), con
-  `E_RIGA_POSIZIONE_FUORI_DOCUMENTO`) è in ritiro dal 2026-12-09: le frecce usano il verbo dello
-  scambio, e il backend non lo chiama più.
-* La descrizione si può lasciare vuota alla creazione: la riempie il database.
+* Il verbo delle frecce è l'unico che sposta una riga. Il verbo che la portava a un posto dato, col suo
+  errore `E_RIGA_POSIZIONE_FUORI_DOCUMENTO`, non c'è più dal 2026-12-10.
+* La descrizione si può lasciare vuota alla creazione: la riempie il database. In modifica, vuota o
+  nulla è un errore di validazione sul campo, come una più lunga di 200 caratteri.
 * Le note di riga dei documenti generati non si copiano dal backend: le copia il passaggio che
   genera il documento, e sulla fattura il database.
 * La pagina delle righe (`righe/lista/`) di preventivo, ordine, DDT, reso e fattura porta su ogni
   riga `note_prima` e `note_dopo` (posizioni `BEFORE` e `AFTER`), con tutte le note, anche quelle
-  interne, e il loro `in_stampa`: il frontend le mostra senza chiederle a parte. La lista delle note
+  interne, e il loro `in_stampa`: il frontend le mostra senza chiederle a parte. Sulla testa di un
+  kit, in fattura, sono le note del kit. La lista delle note
   di un documento si restringe a una riga con `?target_riga_id=`.
 * Le note per la stampa si leggono da [vendite.fn_note_da_stampare](/dbzero/vendite/funzioni/fn_note_da_stampare),
   non filtrando da sé le note del documento.
+* Le **note di un kit** hanno `anchor_tipo = KIT` e si agganciano per chiave, non per riga:
+  `target_kit_key` in `fn_note_da_stampare` e `nota_target_kit_key` in `vendite.vw_note` sono la
+  `kit_key` della riga `KIT_PADRE` di `vendite.vw_fattura_righe_lista`. Più teste possono avere la
+  stessa chiave, e le note vanno su ognuna. L'API non scrive note di kit.
+* Il **nome del kit** da congelare sulla riga di fattura (`kit_descrizione_padre`) è
+  `kit_descrizione` dell'attività fatturabile. Entra nella chiave con cui la generazione raggruppa le
+  attività, come la descrizione: due nomi diversi non si fondono.
 
 {% include-markdown "signature-core.md" %}

@@ -19,6 +19,8 @@
 //   3) ⭐ non modificabile: «Nuovo» non c'e' e il clic non apre niente
 //   4) il salvataggio chiude il form, rilegge ed emette `changed`
 //   5) ⭐ padre composto senza emittente: nessuna lettura; con l'emittente, si'
+//   6) clic su un'altra riga a form aperto: il form rinasce
+//   7) `rigaModificabile`: la voce ferma non si apre e non sembra cliccabile
 // ------------------------------------------------------------
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -37,7 +39,11 @@ const { default: ListaConFormInline } = await import('./ListaConFormInline.vue')
 
 const DrawerTabListaFinto = defineComponent({
   name: 'DrawerTabListaFinto',
-  props: { rows: { type: Array, default: () => [] }, pageActions: { type: Array, default: () => [] } },
+  props: {
+    rows: { type: Array, default: () => [] },
+    pageActions: { type: Array, default: () => [] },
+    righeCliccabili: { type: [Boolean, Function], default: true },
+  },
   emits: ['row-click'],
   setup(props, { emit }) {
     return () => h('div', [
@@ -170,5 +176,24 @@ describe('ListaConFormInline', () => {
     await righe[1].trigger('click')
     await flushPromises()
     expect(w.find('.form-riga').text()).toBe('Seconda')
+  })
+
+  it('7) `rigaModificabile`: la voce ferma non si apre e non sembra cliccabile', async () => {
+    const fetchPage = vi.fn(async () => ({
+      data: { data: { results: [{ id: 1, nome: 'Ferma' }, { id: 2, nome: 'Libera' }], count: 2 } },
+    }))
+    const { store } = creaStore({ fetchPage })
+    const w = apri(store, { rigaModificabile: (r) => r.id !== 1 })
+    await flushPromises()
+    const cliccabili = () => w.findComponent(DrawerTabListaFinto).props('righeCliccabili')
+    expect([cliccabili()({ id: 1 }), cliccabili()({ id: 2 })]).toEqual([false, true])
+    const righe = w.findAll('.riga')
+    await righe[0].trigger('click')
+    expect(w.find('.form-finto').exists()).toBe(false)
+    await righe[1].trigger('click')
+    expect(w.find('.form-riga').text()).toBe('Libera')
+    // In sola lettura nessuna, qualunque cosa dica la voce.
+    await w.setProps({ isModificabile: false })
+    expect(cliccabili()).toBe(false)
   })
 })

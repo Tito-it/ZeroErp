@@ -1,0 +1,81 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# L'ANNULLO RIAPRE IL BLOCCO: magazzino.fn_riapri_blocchi_consumati
+#   Brief: brief-db-revisione-magazzino §13.
+#
+#   La bolla per Rossi consuma il blocco di Rossi. Se la bolla si annulla, la consegna
+#   non e' avvenuta e la merce rientra: senza riapertura i pezzi promessi a Rossi
+#   diventerebbero liberi per tutti, e nessuno l'avrebbe deciso.
+#   Il blocco chiuso resta com'e' (e' successo): se ne apre uno nuovo, per la quantita'
+#   che era stata consumata, con lo stesso beneficiario e la stessa nota.
+#   Rollback: forward-only.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/magazzino/20261209-21-create-fn-riapri-blocchi-consumati-mctit.yaml
+
+  - changeSet:
+      id: 20261209-21-create-fn-riapri-blocchi-consumati
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        magazzino.fn_riapri_blocchi_consumati: per ogni blocco consumato da un movimento apre un blocco
+        uguale per la quantita' consumata. Riservata.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION magazzino.fn_riapri_blocchi_consumati(
+                  p_movimento_id magazzino.movimenti.id%TYPE
+              )
+              RETURNS bigint
+              LANGUAGE plpgsql
+              VOLATILE
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              -- Scopo: rimettere in piedi i blocchi che un'uscita aveva consumato, quando
+              --   quell'uscita viene stornata.
+              -- Ritorna: quanti blocchi ha aperto (bigint: e' un conteggio).
+              -- ⚠️ Non ricorda di essere gia' passata: la chiama lo storno, e un movimento
+              --   si storna una volta sola (uq_mag_movimenti_storno_di).
+              DECLARE
+                  v_aperti bigint;
+              BEGIN
+                  IF p_movimento_id IS NULL OR p_movimento_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error('magazzino', 'magazzino.fn_riapri_blocchi_consumati',
+                          'E_MAG_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('detail', 'movimento obbligatorio e maggiore di zero',
+                                             'p_movimento_id', p_movimento_id),
+                          NULL::uuid, 'magazzino.fn_riapri_blocchi_consumati',
+                          'p_movimento_id (obbligatorio, maggiore di zero)');
+                  END IF;
+
+                  INSERT INTO magazzino.movimenti_attesi
+                         (articolo_id, magazzino_id, qta, causale_id, stato, data_prevista,
+                          soggetto_ruolo_id, nota, meta)
+                  SELECT a.articolo_id, a.magazzino_id, -a.consumo_qta, a.causale_id, 'APERTA', a.data_prevista,
+                         a.soggetto_ruolo_id, a.nota,
+                         a.meta || jsonb_build_object('riaperto_dal_blocco', a.id)
+                    FROM magazzino.movimenti_attesi a
+                   WHERE a.consumato_da_movimento_id = p_movimento_id
+                   ORDER BY a.id;
+                  GET DIAGNOSTICS v_aperti = ROW_COUNT;
+
+                  RETURN v_aperti;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION magazzino.fn_riapri_blocchi_consumati(magazzino.movimenti.id%TYPE) IS
+                  'Riapre i blocchi che un''uscita aveva consumato (magazzino.fn_consuma_blocchi), quando quell''uscita viene stornata: per ognuno un blocco NUOVO e aperto della quantita'' consumata, con lo stesso beneficiario, la stessa nota e la stessa data, e in meta riaperto_dal_blocco. Il blocco chiuso resta com''e''. Ritorna quanti ne ha aperti. SECURITY DEFINER, RISERVATA: la chiama magazzino.fn_storna_movimenti_sorgente una volta per ogni movimento stornato.';
+
+              REVOKE EXECUTE ON FUNCTION magazzino.fn_riapri_blocchi_consumati(magazzino.movimenti.id%TYPE) FROM PUBLIC, zeroerp_app;

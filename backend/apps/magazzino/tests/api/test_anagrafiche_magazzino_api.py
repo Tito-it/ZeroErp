@@ -100,7 +100,8 @@ class MagazziniApiTests(_Base):
         self.assertEqual(resp.json()["error"]["code"], "E_IDEMPOTENCY_KEY_REQUIRED")
         mocked.assert_not_called()
 
-    # 5.
+    # 5. La creazione chiede LETTURA sull'indirizzo: il SUPER_ADMIN ce l'ha
+    #    (chi non ce l'ha: `test_magazzino_indirizzo_permessi_api`).
     @_AUTH
     @patch(f"{_SVC}.aggiorna_magazzino", return_value={"id": 7, "attivo": False})
     @patch(f"{_SVC}.crea_magazzino", return_value={"id": 7})

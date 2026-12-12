@@ -128,7 +128,8 @@ async function onSave() {
 //    fino a quel giorno si accendeva solo con una modifica, e dopo la nascita
 //    il drawer si riapriva in modifica col pulsante grigio — sembrava che la
 //    creazione non fosse andata. Senza modifiche `onSave` chiude.
-const canSave = computed(() => (isEdit.value ? true : !!nascita.soggetto.value))
+const canSave = computed(() =>
+  isEdit.value || (!!nascita.soggetto.value && !nascita.motivoPermesso.value))
 </script>
 
 <template>

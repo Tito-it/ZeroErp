@@ -31,6 +31,20 @@ import { secondoPassoLogin } from '../core/api/secondoFattore'
 import { cambiaVesteDiSessione, sceltaVesteLogin } from '../core/api/veste'
 import { impostaFusoAziendale } from '../core/utils/date'
 
+// Scopo: nome e iniziali da un testo unico (ragione sociale, nome utente): le
+//        prime due lettere. Vuoto → null (si passa alla fonte dopo).
+function daTesto(testo) {
+  return testo ? { testo, iniziali: testo.substring(0, 2).toUpperCase() } : null
+}
+
+// Scopo: nome e iniziali di una persona: una lettera per parte. Con una parte
+//        sola valgono le sue prime due.
+function daPersona(nome, cognome) {
+  const testo = [nome, cognome].filter(Boolean).join(' ')
+  if (!nome || !cognome) return daTesto(testo)
+  return { testo, iniziali: (nome[0] + cognome[0]).toUpperCase() }
+}
+
 export const useAuthStore = defineStore('auth', () => {
   // ⛔ I token non stanno più in localStorage (brief sicurezza §2, dal
   //    2026-09-28): il refresh è in un cookie HttpOnly che il JavaScript non
@@ -64,19 +78,25 @@ export const useAuthStore = defineStore('auth', () => {
   //        scheda).
   const isAuthenticated = computed(() => accessValido())
 
-  // Nome visualizzato: priorità soggetto.nome > utente.first_name > username
-  const displayName = computed(() => {
-    if (!user.value) return ''
-    const soggetto = user.value.soggetto
-    if (soggetto?.nome) {
-      return [soggetto.nome, soggetto.cognome].filter(Boolean).join(' ')
-    }
-    const utente = user.value.utente
-    if (utente?.first_name || utente?.last_name) {
-      return [utente.first_name, utente.last_name].filter(Boolean).join(' ')
-    }
-    return utente?.username || ''
+  // Scopo: chi è entrato, a video: il nome (`displayName`) e le iniziali del
+  //        badge (`iniziali`). ⭐ Una precedenza sola per i due: prima il
+  //        soggetto della veste, poi la credenziale, in ultimo il nome utente.
+  // ⭐ Il soggetto non è sempre una persona: chi entra dal portale può essere
+  //    una società, o una ditta individuale. Fuori dalla veste OPERATORE vale
+  //    prima la ragione sociale, come la scelta della veste («Entra per»); per
+  //    l'operatore prima la persona (R-PROFILO-1, brief-db-accessi-area-clienti).
+  const nominativo = computed(() => {
+    const { soggetto, utente } = user.value ?? {}
+    const persona = daPersona(soggetto?.nome, soggetto?.cognome)
+    const ditta = daTesto(soggetto?.ragione_sociale)
+    return [
+      ...(isOperatoreInterno.value ? [persona, ditta] : [ditta, persona]),
+      daPersona(utente?.first_name, utente?.last_name),
+      daTesto(utente?.username)
+    ].find(Boolean) ?? { testo: '', iniziali: '?' }
   })
+  const displayName = computed(() => nominativo.value.testo)
+  const iniziali = computed(() => nominativo.value.iniziali)
 
   // Scopo: riparte dal boot con un ricaricamento completo. ⭐ Unica sede
   //        dell'eccezione dichiarata in frontend-standards («Regole di
@@ -121,9 +141,9 @@ export const useAuthStore = defineStore('auth', () => {
   //        degli store user-scoped. Non tocca gli altri store — di quelli
   //        si occupa il plugin iterando.
   //
-  //        Il canale di login NON viene pulito: dopo il logout il
-  //        LoginView riusa la stessa selezione (ADMIN/PORTALE/SHOP) e
-  //        `setLoginChannel` lo sovrascrivera' al prossimo login.
+  //        Il canale di login NON viene pulito: `setLoginChannel` lo
+  //        sovrascrive al prossimo login. Il LoginView non lo legge, il
+  //        canale glielo dice la porta della pagina (`canaleDellaPagina`).
   //        Il cookie del refresh non si tocca da qui (HttpOnly): lo cancella
   //        il backend col logout.
   function clearAuthTokensOnly() {
@@ -142,16 +162,23 @@ export const useAuthStore = defineStore('auth', () => {
     resetAllUserScopedStores()
   }
 
+  // Scopo: legge `/core/me/` e lo adotta. Un profilo vuoto e' un errore, e
+  //        allora il profilo di prima resta com'era: decide il chiamante.
+  async function leggiProfilo() {
+    const response = await api.get('/core/me/')
+    const profilo = response.data.data
+    if (!profilo) {
+      throw new Error('Profilo vuoto: risposta API senza dati utente')
+    }
+    user.value = profilo
+    // Il fuso dell'AZIENDA per «oggi» e per le ore a video (`core/utils/date`,
+    // brief un-solo-fuso-aziendale F-1): un dato del DB, non il fuso del PC.
+    impostaFusoAziendale(profilo.fuso_aziendale)
+  }
+
   async function fetchProfile() {
     try {
-      const response = await api.get('/core/me/')
-      user.value = response.data.data
-      if (!user.value) {
-        throw new Error('Profilo vuoto: risposta API senza dati utente')
-      }
-      // Il fuso dell'AZIENDA per «oggi» e per le ore a video (`core/utils/date`,
-      // brief un-solo-fuso-aziendale F-1): un dato del DB, non il fuso del PC.
-      impostaFusoAziendale(user.value.fuso_aziendale)
+      await leggiProfilo()
       // Applica preferenze personali dell'utente (tema + lingua UI + preferiti).
       // Chiavi localStorage user-scoped: evita che la scelta di un altro
       // utente sullo stesso browser persista al login successivo.
@@ -169,6 +196,49 @@ export const useAuthStore = defineStore('auth', () => {
       user.value = null
       throw err
     }
+  }
+
+  // Scopo: rilegge i permessi A SESSIONE APERTA (D-SO-17,
+  //        brief-db-be-fe-permessi-sotto-oggetti §5.11). Il backend applica un
+  //        livello cambiato subito, lo schermo solo quando rilegge `/me/`: senza
+  //        questo un pulsante restava acceso su un permesso gia' tolto, e
+  //        l'operatore se ne accorgeva al 403 col lavoro fatto. La chiamano
+  //        il 403 di un permesso (`core/api.js`), l'apertura di una nascita e
+  //        il ritorno della pagina in primo piano (qui sotto).
+  // ⭐ Solo il profilo: lingua, tema e preferiti sono dell'utente, non del
+  //    livello, e restano quelli del login (`fetchProfile`).
+  // ⚠️ Una rilettura fallita non tocca niente: l'operatore resta col profilo
+  //    di prima (il backend resta la porta), mai senza profilo.
+  // ⚠️ Una sola per volta: chi arriva mentre e' in corso aspetta la stessa.
+  let riletturaPermessi = null
+  let ultimaRiletturaPermessi = 0
+  function aggiornaPermessi() {
+    if (!user.value) return Promise.resolve()
+    if (!riletturaPermessi) {
+      riletturaPermessi = leggiProfilo()
+        .catch(() => {})
+        .finally(() => {
+          ultimaRiletturaPermessi = Date.now()
+          riletturaPermessi = null
+        })
+    }
+    return riletturaPermessi
+  }
+
+  // Scopo: la pagina torna davanti all'operatore (scheda del browser o
+  //        finestra): rilegge i permessi, se l'ultima rilettura non e' di
+  //        pochi secondi fa. E' il caso tipico del livello cambiato da
+  //        un'altra finestra, con la pagina dell'operatore lasciata aperta.
+  const PERMESSI_FRESCHI_MS = 10_000
+  function alRitornoInPrimoPiano() {
+    if (document.visibilityState !== 'visible') return
+    if (Date.now() - ultimaRiletturaPermessi < PERMESSI_FRESCHI_MS) return
+    aggiornaPermessi()
+  }
+  // Registrati una volta, come l'ascolto delle altre schede qui sotto.
+  if (typeof window !== 'undefined') {
+    document.addEventListener('visibilitychange', alRitornoInPrimoPiano)
+    window.addEventListener('focus', alRitornoInPrimoPiano)
   }
 
   // Scopo: Login multi-canale (§8.5.2). `canaleKey` opzionale per retrocompat:
@@ -624,6 +694,7 @@ export const useAuthStore = defineStore('auth', () => {
     mustConfigureSecondFactor,
     passwordChangeRequired,
     displayName,
+    iniziali,
     visibleDomains,
     permessiArea,
     getLivelloArea,
@@ -641,6 +712,7 @@ export const useAuthStore = defineStore('auth', () => {
     logout,
     clearTokens,
     fetchProfile,
+    aggiornaPermessi,
     // Contratto plugin autoReset: clearUserState e` la primitiva che il
     // reset centralizzato chiama sullo store auth. Delega alla pulizia
     // tokens-only (no ricorsione su resetAllUserScopedStores, che e' il

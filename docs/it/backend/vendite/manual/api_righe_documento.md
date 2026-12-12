@@ -139,8 +139,10 @@ mostra sopra e sotto la riga senza chiederle a parte:
 - ci sono **tutte**, anche quelle interne (`in_stampa = false`): a video la nota
   si vede sempre; quali vanno sulla carta lo dice
   `vendite.fn_note_da_stampare`;
-- sulla fattura la chiave della riga è `fatture_righe_id`: la testa sintetica
-  di un kit non ne ha, e porta due elenchi vuoti;
+- sulla fattura la chiave della riga è `fatture_righe_id`. La testa di un kit
+  non ne ha: porta le note con ancora `KIT`, agganciate per `kit_key` (dal
+  2026-12-11; prima due elenchi vuoti). Se la testa si ripete con la stessa
+  chiave (due periodi, due aliquote), le note stanno su ognuna;
 - una lettura sola per pagina, dal BB `NoteDiRigaPaginaMixin`
   (`apps/vendite/db/_note_di_riga_pagina.py`);
 - l'export non le porta: non sono colonne della lista (passa dalla stessa
@@ -150,6 +152,21 @@ mostra sopra e sotto la riga senza chiederle a parte:
 Le note di UNA riga, per scriverle, sono la lista delle note del documento
 ristretta con `?target_riga_id=` ([api_note_documento](../../core/manual/api_note_documento.md)).
 
+## La descrizione di una riga (2026-12-10)
+
+Uguale su preventivo, ordine, DDT e reso (`POST …/righe/` e
+`PATCH …/righe/<riga_id>/`):
+
+- al massimo **200 caratteri**, quanto la colonna (`DESCRIZIONE_RIGA_MAX` in
+  `_riga_descrizione.py`, gemello a video `FIELD_LENGTH.RIGA_DESCRIZIONE_MAX`);
+  gli spazi in testa e in coda si tolgono;
+- in **creazione** si può omettere o lasciare vuota: il database mette quella
+  dell'articolo. Sul reso non si manda: viene dalla riga di bolla;
+- in **modifica** omessa vuol dire «non si tocca»; vuota o `null` è un errore;
+- l'errore è un **400** col codice di validazione del documento e
+  `field: descrizione`. Prima del 2026-12-10 arrivava l'errore generico del
+  database, e sul preventivo una descrizione di soli spazi si salvava.
+
 ## Spostare una riga (2026-12-09)
 
 Sui quattro documenti con una tabella di righe la riga si sposta di un posto,
@@ -157,8 +174,8 @@ su o giù, con un verbo solo, che chiama
 `vendite.fn_documento_riga_scambia(documento, riga, direzione)`: la riga si
 scambia con la **vicina della sua sezione** (gli articoli, poi gli oneri), e la
 vicina la sceglie il database. Dal 2026-12-09 sera (D-SP-1 (a)); prima il corpo
-portava la posizione e il verbo era `vendite.fn_documento_riga_sposta`, in
-ritiro.
+portava la posizione, con un verbo che il database ha ritirato il 2026-12-10
+(`20261210-31`).
 
 | Documento | Metodo / Path |
 |---|---|

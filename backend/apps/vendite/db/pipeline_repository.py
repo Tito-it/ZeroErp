@@ -223,6 +223,11 @@ class AttivitaDaFatturare:
     # secondo la chiave immutabile. Qui l'ordinamento serve a chi LEGGE, e chi
     # legge vede il `codice`.
     articolo_codice: str | None = None
+    # Solo sul pezzo di un kit: il nome del kit, cioe' la descrizione della
+    # riga del kit sul documento (`attivita_fatturabili.kit_descrizione`,
+    # D-KT-1 di brief-db-righe-documento-posizione-descrizione-note §15).
+    # E' quello che la testa del kit dice in fattura; `None` fuori dal kit.
+    kit_descrizione: str | None = None
     # `meta` dell'attivita': porta lo snapshot kit gia' risolto dal push
     # (`segment_key`, `componente_di`, `esposizione`). Nessuna
     # risoluzione di distinta base a valle: lo stesso componente puo'
@@ -1912,7 +1917,8 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
                     a.meta,
                     a.tipo_movimento,
                     art.codice,
-                    note.elenco
+                    note.elenco,
+                    a.kit_descrizione
                 FROM vendite.attivita_fatturabili a
                 JOIN catalogo.articoli art
                   ON art.id = a.articolo_id
@@ -1971,6 +1977,7 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
                 tipo_movimento=row[7] or TIPO_MOVIMENTO_NORMALE,
                 articolo_codice=row[8],
                 note_di_riga=_note_di_riga_attivita(row[9]),
+                kit_descrizione=row[10],
             )
             for row in rows
         ]
@@ -3476,8 +3483,10 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
     #    cui la coda del DB numera le righe.
     #        `imponibile_riga` NON viene passato: lo calcola il trigger
     #        `a20_importo`, e un valore esterno verrebbe comunque sovrascritto.
-    #        `kit_descrizione_padre` e' risolta qui con una sottoquery per
-    #        congelarla senza un round-trip aggiuntivo.
+    #        `kit_descrizione_padre` e' il nome del kit che l'attivita' porta
+    #        (`kit_descrizione`, D-KT-1 di brief-db-righe-documento-posizione-
+    #        descrizione-note §15): la descrizione della riga del kit sul
+    #        documento, non quella dell'articolo.
     def batch_insert_righe_and_mark(
         self,
         *,
@@ -3492,6 +3501,7 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
         righe_kit_keys: list[str | None],
         righe_kit_esposizioni: list[str | None],
         righe_kit_articolo_padre_ids: list[str | None],  # uuid
+        righe_kit_descrizioni: list[str | None],
         righe_kit_qtas: list[Decimal | None],
         righe_kit_uom_ids: list[int | None],
         righe_competenze_dal: list[date],
@@ -3516,7 +3526,8 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
             "prezzi": righe_prezzi_unitari, "iva_ids": righe_iva_ids,
             "dest_ba_ids": righe_dest_billing_account_ids,
             "kit_keys": righe_kit_keys, "kit_esposizioni": righe_kit_esposizioni,
-            "kit_padri": righe_kit_articolo_padre_ids, "metas": righe_metas,
+            "kit_padri": righe_kit_articolo_padre_ids,
+            "kit_descrizioni": righe_kit_descrizioni, "metas": righe_metas,
             # Le due colonne della rettifica entrano nel guard come tutte le
             # altre: sono esattamente il tipo di array che si dimentica di
             # allineare, ed `unnest` non lo direbbe.
@@ -3572,6 +3583,7 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
                         %s::text[],
                         %s::varchar[],
                         %s::uuid[],
+                        %s::varchar[],
                         %s::numeric[],
                         %s::bigint[],
                         %s::numeric[],
@@ -3584,6 +3596,7 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
                         uom_id, qta, prezzo_unitario, iva_id,
                         dest_billing_account_id,
                         kit_key, kit_esposizione, kit_articolo_padre_id,
+                        kit_descrizione_padre,
                         sconto_percentuale, riga_rettificata_id,
                         kit_qta, kit_uom_id, competenza_dal, competenza_al,
                         meta, ord
@@ -3610,12 +3623,7 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
                         -- tracciabilita' passa dal puntatore
                         -- attivita_fatturabili.fattura_riga_id (D4).
                         d.kit_key, d.kit_esposizione,
-                        d.kit_articolo_padre_id,
-                        CASE WHEN d.kit_articolo_padre_id IS NULL THEN NULL
-                             ELSE (SELECT art.descrizione
-                                     FROM catalogo.articoli art
-                                    WHERE art.id = d.kit_articolo_padre_id)
-                        END,
+                        d.kit_articolo_padre_id, d.kit_descrizione_padre,
                         -- ⚠️ COALESCE e non il valore nudo: `sconto_percentuale`
                         -- ha DEFAULT 0 a DB, e finora la colonna non era
                         -- NOMINATA nella INSERT — quindi il default si
@@ -3678,6 +3686,7 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
                     righe_kit_keys,
                     righe_kit_esposizioni,
                     righe_kit_articolo_padre_ids,
+                    righe_kit_descrizioni,
                     # ⚠️ L'ordine di questa lista È il contratto con l'`unnest`:
                     # le due nuove vanno PRIMA di `righe_metas`, come nella
                     # clausola. Invertirle non solleverebbe — produrrebbe righe

@@ -1,6 +1,6 @@
 # API dettaglio fattura (Django)
 
-> **Ultimo aggiornamento**: 4 dicembre 2026
+> **Ultimo aggiornamento**: 11 dicembre 2026
 
 ## Scopo
 
@@ -363,12 +363,18 @@ nessuna migration. `FATTURA` è un codice di `config.tipi_entita` (FK del padre
 `vendite.note`); fino al 2026-10-25 il backend lo ripeteva nella whitelist
 `TARGET_TIPI_AMMESSI`, ritirata col lotto 3 di brief-db-grammatica-unica-documenti.
 
-Note di riga ancorate a `vendite.fatture_righe` via `target_riga_id`.
-⚠️ Le righe `KIT_PADRE` non sono ancorabili (non esistono in tabella): il
-frontend le esclude dal select riga.
+Le note di riga (`anchor_tipo = RIGA`, `target_riga_id` su `vendite.fatture_righe`)
+e quelle della testa di un kit (`anchor_tipo = KIT`, `target_kit_key` = la
+`kit_key` della riga `KIT_PADRE`, che in tabella non esiste) le scrive **solo la
+generazione**, copiandole dalle attività fatturate. ⛔ A mano non si creano, non
+si cambiano e non si tolgono, in nessuno stato
+(`E_FATTURA_NOTA_RIGA_SOLO_DALLA_GENERAZIONE`, classe `TECNICO`, 500): il frontend sulla fattura non
+offre la scelta della riga e mostra queste note in sola lettura.
 
-La nota resta scrivibile anche su fattura oltre EMESSA — il congelamento
-protegge gli **importi**, non l'annotazione operativa che ci gira intorno.
+Le note di **testata** si scrivono a mano. A fattura congelata una nota da
+stampare (`in_stampa = true`) non si aggiunge, non si cambia e non si toglie
+(`E_FATTURA_NOTA_CONGELATA`): è contenuto di un documento già emesso. Una nota
+interna resta libera, ma non può diventare da stampare.
 
 ## Consumer
 

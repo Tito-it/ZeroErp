@@ -206,9 +206,9 @@ UPDATE django.auth_user
    SET email = '_pgtap_inv_due_' || substring(md5(clock_timestamp()::text) from 1 for 8) || '@example.com'
  WHERE id = (SELECT user_id FROM tmp_inv);
 
-INSERT INTO anagrafiche.identita_digitali
-       (soggetto_ruolo_id, auth_user_id, ruolo_applicativo, attivo, valido_dal)
-SELECT idg.soggetto_ruolo_id, idg.auth_user_id, idg.ruolo_applicativo, false, idg.valido_dal
+SELECT dbops.fn_pgtap_inserisci_veste(jsonb_build_object(
+           'soggetto_ruolo_id', idg.soggetto_ruolo_id, 'auth_user_id', idg.auth_user_id,
+           'ruolo_applicativo', idg.ruolo_applicativo, 'attivo', false, 'valido_dal', idg.valido_dal))
   FROM anagrafiche.identita_digitali idg
  WHERE idg.id = (SELECT identita_id FROM tmp_inv);
 

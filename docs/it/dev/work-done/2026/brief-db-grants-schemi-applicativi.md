@@ -13,7 +13,7 @@ Backend Django solleva `ProgrammingError: permesso negato per lo schema ui` quan
 
 ## Causa
 
-[`scripts/sql/provision_db_roles.sql`](../../../../scripts/sql/provision_db_roles.sql) ha una whitelist hardcoded di schemi applicativi a cui concedere i grant runtime per `zeroerp_app`. La whitelist attuale e':
+`scripts/sql/provision_db_roles.sql` (ritirato il 2026-10-15, oggi è la fase `post` di [`provision_zeroerp.sql`](../../../../../scripts/sql/provision_zeroerp.sql)) ha una whitelist hardcoded di schemi applicativi a cui concedere i grant runtime per `zeroerp_app`. La whitelist attuale e':
 
 ```text
 public, script, dbops, config, anagrafiche, catalogo, vendite, acquisti,

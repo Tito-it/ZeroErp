@@ -303,8 +303,8 @@ class ShopCatalogoView(ShopAPIView):
 | ---------------- | ------------- | ------------------------------------------------------------------------------------ | ------------------------- |
 | `DomainAPIView`  | JWT           | `ZeroERPPermission` + `area_funzionale`                                              | Endpoint di dominio       |
 | `AdminAPIView`   | JWT           | `IsAdminZeroERP` (check binding `SUPER_ADMIN`)                                       | Amm. Software             |
-| `PortaleAPIView` | JWT           | `PortaleBasePermission` (`ruolo_applicativo ∈ {CLIENTE_PORTALE, FORNITORE_PORTALE}`) | Portale clienti/fornitori |
-| `ShopAPIView`    | JWT opzionale | `ShopBasePermission` (anonimo oppure `SHOP_CUSTOMER`)                                | Negozio online            |
+| `PortaleAPIView` | JWT           | `PortaleBasePermission` (`ruolo_applicativo ∈ {CLIENTE, FORNITORE_PORTALE}`) | Portale clienti/fornitori |
+| `ShopAPIView`    | JWT opzionale | `ShopBasePermission` (anonimo; `RUOLI_SHOP` vuoto dal 2026-12-04)                                | Negozio online            |
 
 ### Attributi di classe
 
@@ -315,8 +315,9 @@ class ShopCatalogoView(ShopAPIView):
 | `post_permission`    | Codename azione di processo (per comandi specifici)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | No                   |
 | `<metodo>_passaggio` | `PassaggioDocumento(testata, documento_kwarg, stato_chiesto=None, campo_stato="stato_codice", risolvi_documento=None, stato_del_modello=None, stato_del_campo=None)`, per il **cambio di stato** di un documento portato al modello (guida `modello-documento-di-vendita` §6, M-3): l'azione **non si dichiara**, la catena la legge dalla riga del passaggio (stato corrente → stato chiesto; `None` = il campo `campo_stato` del corpo; `stato_del_modello="emissione"` / `"annullo"` / `"iniziale"` = lo stato di emissione, d'annullo o iniziale letto dal DB a ogni richiesta, per «Emetti», per la rotta di un verbo d'annullo e per «riporta in bozza» del lotto, esclusivo con `stato_chiesto`; `stato_del_campo` = una mappa parola del corpo → ruolo del modello, per una rotta il cui campo porta una parola dell'API e non un codice di stato, come l'esito dell'offerta: la riga si cerca verso lo stato che il vocabolario marca con quel ruolo) con `script.fn_doc_azione_passaggio`, prima della transazione. `risolvi_documento` per una rotta il cui parametro non è l'id del documento (il preventivo ROOT dal `pratica_id`). Con l'azione decide lei (come `post_permission`); senza, il livello sul documento. ⛔ Esclude `<metodo>_permission` sullo stesso metodo; sulla sola classe **nega** (`PASSAGGIO_SENZA_RICHIESTA`). Presidio: `core/tests/test_passaggio_rotte.py` | No |
 | `<metodo>_accesso`   | Tipo di accesso (`view`/`add`/`change`/`delete`) che il metodo chiede al livello d'area, quando **non** è quello del suo verbo HTTP. Es. `post_accesso = "view"`: una lettura che viaggia in una POST (la domanda all'assistente AI). Stessa chiave di `<metodo>_permission`. ⛔ Un valore fuori dai quattro **nega** (non ricade sul verbo). Da qui si deriva anche «la chiamata scrive?» (`chiamata_in_scrittura`, catalogo BB) | No |
+| `<metodo>_figli_scritti` | **Tupla** di oggetti `(app_label, model_name)`, per la rotta che fa nascere un padre **insieme ai suoi figli** (un soggetto col contatto, un ruolo con gli indirizzi): dopo il permesso del padre la catena chiede la scrittura su ognuno, sempre, anche se il corpo non ne porta, o è 403 `E_PERMESSO_NEGATO`. Es. `post_figli_scritti = FIGLI_DELLA_NASCITA` (`apps/anagrafiche/oggetti_permesso.py`). Stessa chiave di `<metodo>_permission`. Il controllo che dipende dal corpo usa `richiedi_livello_oggetto` (catalogo BB). Presidio: `core/tests/test_catalogo_oggetti_rotte.py`, che tiene il registro delle nascite | No |
 | `oggetto_permesso_da_richiesta()` | Metodo, per quando l'**oggetto** dipende dalla richiesta (una tabella nel path): torna `(app_label, model_name)` e la catena chiede il livello su quell'oggetto, nell'area di `script.fn_area_di_oggetto`, al posto dell'area della classe; `None` ricade sull'area della classe. ⛔ Valutata sulla **sola classe** (i tool dell'assistente, `valuta_accesso_endpoint`) la richiesta non c'è, e la view **nega** (`OGGETTO_SENZA_RICHIESTA`). Unico uso: il pannello «Gestione tabelle» (`views_config_crud.py`, D-P7 del brief-db-pannello-config-verbo-generico, 2026-09-25) | No |
-| `skip_area_check`    | Salta il check area — ammesso solo per endpoint cross-dominio (profilo, sessioni, lookup). ⛔ **Non convive con `area_funzionale`**: la catena lo legge **solo** se l'area non si risolve, quindi una view che dichiara entrambi ha lo skip **muto** e vince l'area in silenzio (trovato il 2026-09-12 su 15 view). ⚠️ E una view con lo skip che **scrive** (`post`/`patch`/`put`/`delete`) senza il `<metodo>_permission` è aperta a chiunque sia autenticato: lecito solo se agisce **su sé stessa**. Presidio: `core/tests/test_skip_area_check_registro.py` | No                   |
+| `skip_area_check`    | Salta il check area — ammesso solo per endpoint cross-dominio (profilo, sessioni, lookup). ⛔ **Non convive con `area_funzionale`**: la catena lo legge **solo** se l'area non si risolve, quindi una view che dichiara entrambi ha lo skip **muto** e vince l'area in silenzio (trovato il 2026-09-12 su 15 view). ⛔ Lo skip apre alla **sola veste `OPERATORE`** (Q-PROFILO-1, Tid 2026-12-12): un cliente ha un token valido anche qui. Le rotte su sé stessi (profilo, password, sessioni, secondo fattore, uscita, veste) dichiarano anche `ogni_veste = True`, e sono elencate nel registro. ⚠️ E una view con lo skip che **scrive** (`post`/`patch`/`put`/`delete`) senza il `<metodo>_permission` è aperta a ogni operatore: lecito solo se agisce **su sé stessa**. Presidio: `core/tests/test_skip_area_check_registro.py` | No                   |
 
 `PortaleAPIView` e `ShopAPIView` dichiarano `skip_area_check = True`
 implicitamente: il set di endpoint portale/shop e' ristretto e non passa
@@ -2750,6 +2751,27 @@ Stessa forma di `pgtap-baseline.sh`: non-verde **noto** → silenzio, **nuovo** 
 * ⏱ A fine giro lo script stampa i **tempi**: durata del giro, quanto ha atteso
   sul freno e gli smoke piu' lenti. Un giro che nessuno ha tempo di lanciare non
   protegge niente: i rimedi alla lentezza si scelgono su questi numeri.
+
+#### Misurare una query come la esegue l'app
+
+Una lista o una vista lenta si misura col ruolo `zeroerp_app` e il contesto di un operatore
+vero: da owner la RLS non si applica e il piano è un altro
+([linee-guida-sql](../linee-guida-sql.md) §13.1). Lo fa `scripts/misura_query_come_app.py`:
+
+```bash
+cd backend
+MISURA_OPERATORE=<username>:<auth_user_id>:<identita_id> \
+MISURA_QUERY="select * from vendite.vw_dash_competenza_gruppi where competenza_mese = '2026-11-01'" \
+./manage-env.sh shell < ../scripts/misura_query_come_app.py
+```
+
+* Stampa il piano dell'ultimo giro (`EXPLAIN (ANALYZE, BUFFERS)`) e la mediana dei tempi. La
+  prima esecuzione scalda la cache e non conta; `MISURA_GIRI` dice quante se ne leggono (5).
+* Il contesto lo apre `set_jwt_gucs`, lo stesso di ogni richiesta (§«Propagazione identita'
+  al DB (GUC)»). La transazione è `READ ONLY` e si annulla: una query che scrive fallisce.
+* Si ferma se la veste non è utilizzabile o se il ruolo salta la RLS.
+* Si prova con **più operatori**: il perimetro cambia il piano, non solo il numero di righe.
+* ⚠️ I tempi sono fatti datati: nel documento vanno con la data e il database su cui sono presi.
 
 ---
 

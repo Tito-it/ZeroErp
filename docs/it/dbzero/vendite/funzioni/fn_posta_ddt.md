@@ -30,6 +30,7 @@ DECLARE
     v_prov_id     magazzino.movimenti.sorgente_id%TYPE;
     v_prov_uid    magazzino.movimenti.sorgente_uid%TYPE;
     v_prel        record;
+    v_beneficiario vendite.ddt.destinatario_soggetto_ruolo_id%TYPE;
 BEGIN
     IF p_ddt_id IS NULL OR p_ddt_id <= 0
        OR p_fase IS NULL OR p_fase NOT IN ('USCITA', 'ARRIVO') THEN
@@ -66,6 +67,21 @@ BEGIN
       INTO v_sorgente_id, v_prov_id, v_prov_uid
       FROM script.fn_sorgente_provenienza('DDT_VENDITA', p_ddt_id::text) p;
 
+    -- Per chi esce: i suoi blocchi non fermano l'uscita, e l'uscita li consuma.
+    v_beneficiario := vendite.fn_ddt_beneficiario(v_ddt);
+
+    -- I lucchetti di tutte le righe, prima della prima scrittura.
+    PERFORM magazzino.fn_prendi_lucchetti_registro(
+                array_agg(CASE WHEN p_fase = 'USCITA' THEN v_ddt.magazzino_id
+                               ELSE v_ddt.magazzino_arrivo_id END ORDER BY p.id),
+                array_agg(COALESCE(drc.componente_id, dr.articolo_id) ORDER BY p.id),
+                array_agg(p.asset_id ORDER BY p.id))
+       FROM vendite.ddt_righe_prelievi p
+       JOIN vendite.ddt_righe dr ON dr.id = p.ddt_riga_id
+       LEFT JOIN vendite.ddt_righe_componenti drc ON drc.id = p.ddt_riga_componente_id
+      WHERE dr.ddt_id = p_ddt_id
+        AND dr.attivo;
+
     FOR v_prel IN
         SELECT p.id, dr.id AS ddt_riga_id, p.qta AS p_qta, p.lotto_id, p.asset_id,
                p.ubicazione_id, p.ubicazione_arrivo_id,
@@ -92,7 +108,9 @@ BEGIN
                 p_asset_id         => v_prel.asset_id,
                 p_ubicazione_id    => v_prel.ubicazione_id,
                 p_data_mov         => script.fn_inizio_giorno_operativo(v_ddt.data),
-                p_transfer_uid     => CASE WHEN v_causale = 'TRASF_OUT' THEN v_ddt.uid END);
+                p_transfer_uid     => CASE WHEN v_causale = 'TRASF_OUT' THEN v_ddt.uid END,
+                p_beneficiario_soggetto_ruolo_id => v_beneficiario);
+            PERFORM magazzino.fn_consuma_blocchi(movimento_id, v_beneficiario);
             qta := -v_prel.p_qta;
         ELSE
             movimento_id := magazzino.fn_scrivi_movimento(
@@ -120,7 +138,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_posta_ddt(p_ddt_id bigint, p_fase text)
-IS 'Il posting di una bolla: un movimento per prelievo (provenienza: la bolla DDT_VENDITA, la riga, il prelievo come dettaglio; dal BB script.fn_sorgente_provenienza, brief-db-sorgente-documento-e-riga lotto M; D-L3-d), righe attive, in ordine di riga e di prelievo. p_fase = USCITA (all''EMESSO): dal magazzino della bolla, con la causale di magazzino della sua causale di trasporto (vendite.fn_ddt_causale_magazzino), quantita'' negativa, ubicazione di partenza, data della bolla; per la bolla di trasferimento transfer_uid = uid della bolla. p_fase = ARRIVO (al CONSEGNATO, solo trasferimento): nel magazzino di arrivo, TRASF_IN, ubicazione di arrivo, stesso transfer_uid — il costo e'' quello dell''uscita, lo trova la primitiva. Non ricontrolla (la primitiva e'' la rete, la check della merce ha gia'' parlato), non crea prelievi, non guarda lo stato: QUANDO lo decide il verbo. SECURITY DEFINER, RISERVATA: ci si arriva solo da vendite.fn_cambia_stato_ddt. Ritorna (movimento_id, prelievo_id, qta). Sta in vendite e non in magazzino: chi muove merce scrive il proprio posting e chiama la primitiva, il registro non legge le tabelle di un documento (D-2). Fino al 2026-10-01 era magazzino.fn_posta_ddt. Brief: brief-db-magazzino-lotto-3-scarico-da-ddt (P-7), brief-db-magazzino-registro-anello-interno (P-1).';
+IS 'Il posting di una bolla: un movimento per prelievo, nelle righe attive, in ordine di riga e di prelievo. La provenienza e'' la bolla, la riga e il prelievo come dettaglio. p_fase = USCITA (all''emissione): dal magazzino della bolla, con la causale di magazzino della sua causale di trasporto, quantita'' negativa, ubicazione di partenza, data della bolla; per la bolla di trasferimento transfer_uid e'' l''uid della bolla. L''uscita e'' per il destinatario (vendite.fn_ddt_beneficiario): i suoi blocchi non la fermano, e ogni movimento li consuma (magazzino.fn_consuma_blocchi). p_fase = ARRIVO (alla consegna, solo trasferimento): nel magazzino di arrivo, causale TRASF_IN, ubicazione di arrivo, stesso transfer_uid; costo e valore sono quelli dell''uscita gemella. Prima della prima scrittura prende i lucchetti di tutte le righe. Non ricontrolla: la primitiva e'' la rete. Non crea prelievi e non guarda lo stato della bolla: quando, lo decide il verbo. SECURITY DEFINER, RISERVATA: ci si arriva solo da vendite.fn_cambia_stato_ddt. Ritorna (movimento_id, prelievo_id, qta).';
 ```
 
 </div>

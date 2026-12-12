@@ -15,7 +15,7 @@ CREATE FUNCTION fn_get_totp_device(p_auth_user_id integer)
 CREATE OR REPLACE FUNCTION script.fn_get_totp_device(p_auth_user_id integer)
  RETURNS TABLE(stato text, secret_encrypted character varying, ultimo_passo_usato bigint, recovery_rimasti integer)
  LANGUAGE plpgsql
- STABLE
+ STABLE ROWS 1
 AS $function$
 -- Scopo: lo stato del device del secondo fattore di una credenziale,
 --   in una riga sola anche quando il device non c'e'.

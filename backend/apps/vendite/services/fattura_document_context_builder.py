@@ -175,12 +175,13 @@ class FatturaDocumentContextBuilder(DocumentContextBuilder):
         # brief-db-righe-documento-posizione-descrizione-note): dopo il
         # cancello della testata, perche' la funzione e' INVOKER. Una nota di
         # riga e' ancorata a `fatture_righe_id`; la testa di un kit
-        # (`KIT_PADRE`) non ha una riga di `fatture_righe` e non ne ha
-        # (riga 5-ter del §7).
+        # (`KIT_PADRE`) non ha una riga di `fatture_righe`, e le sue note
+        # sono ancorate alla `kit_key` (D-KT-2, §15 del brief).
         note = leggi_note_di_stampa(self.CODE, sorgente_id, repo=self._repo)
         righe = note.sulle_righe(
             (self._shape_riga(r) for r in self._righe_repo.list_righe(sorgente_id)),
             chiave="fatture_righe_id",
+            chiave_kit="kit_key",
         )
         riepilogo_iva = [
             formatta_campi(

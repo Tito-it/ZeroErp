@@ -34,6 +34,7 @@ search:
 - [fn_canale_log_stringa](funzioni/fn_canale_log_stringa.md) — Dice se il **canale di log fuori transazione** (la connessione `dblink` dei registri) è acceso, e con quale stringa di connessione: restituisce la stringa se il canale è acceso, `NULL` se è spento o non configurato. È la regola unica per chi deve scrivere sul canale.
 - [fn_capability_promo_articolo](funzioni/fn_capability_promo_articolo.md) — Dice al dettaglio di una promo articolo **che cosa il form può proporre**: lo stato temporale della promo, se si modifica e perché no, quali colonne sono ferme e da quale data si possono scrivere inizio e fine. Il backend la passa al form intatta.
 - [fn_categoria_accesso](funzioni/fn_categoria_accesso.md)
+- [fn_categorie_accesso](funzioni/fn_categorie_accesso.md) — Dice la categoria di **tutte** le credenziali in una lettura: `SISTEMA`, `OPERATORE` o `ALTRO`, cioè in quale delle tre liste dell'area Accessi cade ognuna. È la sede unica della regola: `script.fn_categoria_accesso`, che risponde per una credenziale, la legge di qui.
 - [fn_change_user_emittenti_scope](funzioni/fn_change_user_emittenti_scope.md) — È il **verbo** con cui il SUPER_ADMIN porta un operatore su un'azienda, o la toglie a un SUPER_ADMIN. Dietro c'è il riquadro «Scope emittenti fiscali» del drawer Operatore.
 - [fn_check_accredito_annullabile](funzioni/fn_check_accredito_annullabile.md) — (latest review 25-08-2026)
 - [fn_check_almeno_un_super_admin_attivo](funzioni/fn_check_almeno_un_super_admin_attivo.md) — (latest review 19-04-2026)
@@ -57,7 +58,7 @@ search:
 - [fn_check_ddt_merce](funzioni/fn_check_ddt_merce.md)
 - [fn_check_ddt_rendibile](funzioni/fn_check_ddt_rendibile.md) — **Da questa bolla nasce un reso? E se no, perché?**
 - [fn_check_ddt_riga_correggi_qta_evasa](funzioni/fn_check_ddt_riga_correggi_qta_evasa.md)
-- [fn_check_disponibilita_uscita](funzioni/fn_check_disponibilita_uscita.md) — **Quanto può uscire.** Dati magazzino, articolo, una quantità positiva e — se ci sono — lotto, seriale e la provenienza di chi chiede, risponde un elenco **ordinato** di motivi per cui l'uscita non è ammessa: vuoto se è ammessa.
+- [fn_check_disponibilita_uscita](funzioni/fn_check_disponibilita_uscita.md) — **Quanto può uscire.** Dati magazzino, articolo, una quantità positiva e — se ci sono — lotto, seriale, ubicazione, la provenienza di chi chiede e il beneficiario dell'uscita, risponde un elenco **ordinato** di motivi per cui l'uscita non è ammessa: vuoto se è ammessa.
 - [fn_check_documento_escludibile_da_giro](funzioni/fn_check_documento_escludibile_da_giro.md) — (latest review 2026-09-08)
 - [fn_check_documento_interno_registrabile](funzioni/fn_check_documento_interno_registrabile.md) — Elenca i motivi, **ordinati**, che impediscono di **registrare** un documento interno di magazzino: un inventario, una rettifica o un trasferimento. Risponde `[]` quando si può.
 - [fn_check_documento_riga_scambiabile](funzioni/fn_check_documento_riga_scambiabile.md)
@@ -79,6 +80,7 @@ search:
 - [fn_check_lotto_annullabile](funzioni/fn_check_lotto_annullabile.md) — Elenca i **motivi che impediscono l'annullamento** di un lotto di fatturazione. Funzione **pura** (`fn_check_*`): non solleva errori di dominio e non scrive. Ritorna `[]` quando l'annullamento è lecito.
 - [fn_check_lotto_fatture_pre_fiscali](funzioni/fn_check_lotto_fatture_pre_fiscali.md) — (latest review 12-11-2026) Dice se le fatture di un lotto sono ancora **demolibili**, cioè se nessuna ha superato lo stato pre-fiscale. Funzione **pura** (`fn_check_*`): non solleva errori di dominio e non scrive. Ritorna `[]` quando tutte le fatture del lotto sono pre-fiscali.
 - [fn_check_lotto_riportabile_a_draft](funzioni/fn_check_lotto_riportabile_a_draft.md) — Elenca i **motivi che impediscono il ritorno in bozza** di un lotto di fatturazione. Funzione **pura** (`fn_check_*`): non solleva errori di dominio e non scrive. Ritorna `[]` quando il ritorno è lecito.
+- [fn_check_magazzino_ritirabile](funzioni/fn_check_magazzino_ritirabile.md) — **Dice se un magazzino, o una sua ubicazione, si può ritirare da una certa data.** Risponde `[]` se sì, altrimenti **tutti** i motivi per cui no. Non scrive e non solleva: a sollevare il primo motivo sono i controlli delle due tabelle, quando si scrive la data.
 - [fn_check_offerta_annullabile](funzioni/fn_check_offerta_annullabile.md)
 - [fn_check_offerta_kit_con_componenti](funzioni/fn_check_offerta_kit_con_componenti.md)
 - [fn_check_operatore_invitabile](funzioni/fn_check_operatore_invitabile.md)
@@ -94,6 +96,7 @@ search:
 - [fn_check_preventivo_emettibile](funzioni/fn_check_preventivo_emettibile.md) — (rev 2026-10-31 — MOTIVO 4, la validità già finita; rev 2026-09-24 — MOTIVO 2, i prezzi non autorizzati; funzione nata il 2026-08-29)
 - [fn_check_prezzi_autorizzati](funzioni/fn_check_prezzi_autorizzati.md) — (nata il 2026-09-24 — `20260924-20`)
 - [fn_check_prezzi_in_attesa](funzioni/fn_check_prezzi_in_attesa.md) — (nata il 2026-09-24 — `20260924-33`)
+- [fn_check_registro_chiuso](funzioni/fn_check_registro_chiuso.md) — **Dice se un articolo, in un magazzino, accetta ancora un movimento di un certo giorno.** Risponde `[]` se sì; altrimenti un motivo solo, che nomina l'inventario che ha chiuso quel giorno.
 - [fn_check_registro_disattivabile](funzioni/fn_check_registro_disattivabile.md)
 - [fn_check_registro_forma_modificabile](funzioni/fn_check_registro_forma_modificabile.md) — *(rev 2026-09-01 — funzione nata il 2026-09-01)*
 - [fn_check_registro_serie_ammessa](funzioni/fn_check_registro_serie_ammessa.md)
@@ -264,6 +267,7 @@ search:
 - [fn_login_freno_passo](funzioni/fn_login_freno_passo.md) — (scritta il 25-09-2026)
 - [fn_login_parametri](funzioni/fn_login_parametri.md) — (scritta il 25-09-2026)
 - [fn_magazzino_dell_emittente](funzioni/fn_magazzino_dell_emittente.md)
+- [fn_magazzino_documenti_aperti](funzioni/fn_magazzino_documenti_aperti.md) — **Elenca i documenti che possono ancora far entrare o uscire merce da un magazzino.** Con un'ubicazione, solo quelli che la nominano.
 - [fn_mese_di](funzioni/fn_mese_di.md) — Il primo giorno del mese di un giorno: il **mese di competenza** di una data, calcolato sul calendario.
 - [fn_mesi_del_tratto](funzioni/fn_mesi_del_tratto.md) — I mesi di calendario che un tratto di giorni tocca, dal mese del primo giorno a quello dell'ultimo, compresi: una riga per mese, in ordine, con il primo giorno (`mese`) e l'ultimo (`fine_mese`).
 - [fn_mesi_dopo](funzioni/fn_mesi_dopo.md) — Un giorno spostato di un certo numero di mesi di calendario, in avanti o indietro (un numero negativo va indietro).

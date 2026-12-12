@@ -451,7 +451,10 @@ BEGIN
     --    operatore ferma una riga che ha un padrone).
     PERFORM set_config('app.current_user_id', v_smoke::text, true);
     FOR v_el IN SELECT e FROM jsonb_array_elements(c_emittenti) AS e LOOP
-        IF NOT EXISTS (SELECT 1 FROM magazzino.magazzini mg WHERE mg.codice = v_el ->> 'magazzino') THEN
+        -- Il codice e' unico dentro l'azienda: si cerca nella sua.
+        IF NOT EXISTS (SELECT 1 FROM magazzino.magazzini mg
+                        WHERE mg.codice = v_el ->> 'magazzino'
+                          AND mg.emittente_fiscale_id = (v_emittenti -> (v_el ->> 'codice') ->> 'ef')::bigint) THEN
             PERFORM set_config('app.current_emittente_id',
                                v_emittenti -> (v_el ->> 'codice') ->> 'ef', true);
             PERFORM magazzino.fn_crea_magazzino(

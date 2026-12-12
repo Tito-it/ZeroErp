@@ -375,7 +375,8 @@ Payload riga (create): `articolo_id` (obbligatorio), `descrizione`, `quantita`,
 `qta_operativa`, `uom_operativa_id`, `factor_to_base`, `prezzo_unitario`,
 `sconto_percentuale`, `meta`, `componenti_overrides`, e — dal 2026-09-14 — le
 due **date di consegna**. PATCH: le stesse senza `articolo_id` e
-`componenti_overrides`. **`iva_id` non c'è** (dal 2026-08-31 l'aliquota la decide
+`componenti_overrides`. La `descrizione` ha le sue regole:
+[api_righe_documento.md](api_righe_documento.md) §«La descrizione di una riga». **`iva_id` non c'è** (dal 2026-08-31 l'aliquota la decide
 il risolutore): inviato, come ogni chiave fuori contratto, è un 400
 `E_ORD_VALIDAZIONE` (2026-10-20: prima era scartato in silenzio). «Solo DRAFT»
 è il BB `richiedi_righe_in_bozza` → 409 `E_RIGA_DOC_NON_BOZZA`.

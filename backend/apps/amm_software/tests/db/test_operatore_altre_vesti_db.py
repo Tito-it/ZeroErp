@@ -43,11 +43,10 @@ from django.db import DatabaseError, connection, transaction
 
 from apps.amm_software.db.amm_software_repository import AmmSoftwareRepository
 from apps.amm_software.services.amm_software_service import AmmSoftwareService
-from apps.core.db.auth_repository import AuthRepository
 from apps.core.db.risorse_umane_core_repository import RisorseUmaneCoreRepository
 from apps.core.services.db_error_fields import structured_db_error_code
 from apps.core.services.service_errors import ServiceError
-from apps.core.services.invito_veste import PORTA_OPERATORE, PORTA_PORTALE
+from apps.core.services.invito_veste import PORTA_OPERATORE, PORTA_PORTALE, InvitoVeste
 from apps.core.services.token_service import TokenService
 from apps.core.tests.db_e2e import (
     Annulla,
@@ -121,7 +120,7 @@ class OperatoreAltreVestiDbTests(TestCase):
             with transaction.atomic(), connection.cursor() as cur:
                 # I builder PRIMA del contesto operatore, come nei pgTAP.
                 uid, operatore, cliente = self._operatore_anche_cliente(cur)
-                apri_super_admin_costruito(cur, etichetta="altre vesti admin")
+                admin = apri_super_admin_costruito(cur, etichetta="altre vesti admin")
                 _, valido_dal, _ = self._rapporto(cur, operatore)
 
                 repo.disabilita_operatore(uid)
@@ -139,28 +138,14 @@ class OperatoreAltreVestiDbTests(TestCase):
                 self.assertEqual(RisorseUmaneCoreRepository().riapri_risorsa_umana_della_veste(operatore), 0)
 
                 # ⭐ «Disabilita» e' una revoca (2026-11-26, R2-a del brief-db-
-                #    accessi-area-clienti): senza un nuovo invito l'attivazione
-                #    si ferma. Il nuovo invito toglie il segno (lo fa
-                #    `InvitoVeste.emetti`, qui il suo verbo).
-                #    Il link passa dal verbo `fn_accetta_invito_veste` (dal
-                #    2026-12-07, §5.15.16 punto 12): un token della veste
-                #    revocata non la accende.
+                #    accessi-area-clienti): il nuovo invito toglie il segno, e
+                #    l'attivazione della persona accende la veste. Il link
+                #    di una veste revocata dopo: `test_revoca_veste_db`.
                 tokens = TokenService()
-                fermato = tokens.create(
-                    tipo=PORTA_OPERATORE.token_invito, auth_user_id=uid, scadenza_ore=1,
-                    identita_id=operatore,
-                )
-                with self.assertRaises(DatabaseError), transaction.atomic():
-                    tokens.accetta_invito_veste(
-                        fermato, PORTA_OPERATORE.token_tipi, PORTA_OPERATORE.ruoli, None,
-                    )
-                self.assertTrue(AuthRepository().togli_revoca_veste(operatore))
-
-                # L'attivazione della persona accende la veste.
-                link = tokens.create(
-                    tipo=PORTA_OPERATORE.token_invito, auth_user_id=uid, scadenza_ore=1,
-                    identita_id=operatore,
-                )
+                link = InvitoVeste().emetti(
+                    PORTA_OPERATORE, auth_user_id=uid, identita_id=operatore,
+                    ruolo_applicativo="OPERATORE", invitato_da_user_id=admin,
+                ).token
                 self.assertEqual(
                     tokens.accetta_invito_veste(
                         link, PORTA_OPERATORE.token_tipi, PORTA_OPERATORE.ruoli, None,
@@ -419,6 +404,31 @@ class OperatoreAltreVestiDbTests(TestCase):
             created_at=timezone.now(), expires_at=timezone.now() + timedelta(days=1),
         ).id
 
+    # Scopo: La porta principale dell'azienda di una veste CLIENTE: l'invito ne
+    #        fa partire il link (`E_AZIENDA_SENZA_PORTA`).
+    @staticmethod
+    def _porta_della_veste(cur, identita_id: int) -> None:
+        cur.execute(
+            "SELECT emittente_soggetto_ruolo_id FROM anagrafiche.identita_digitali WHERE id = %s",
+            [identita_id],
+        )
+        cur.execute("SELECT dbops.fn_pgtap_crea_porta(%s)", [cur.fetchone()[0]])
+
+    # Scopo: Un link d'invito pendente su una veste ACCESA. Un verbo non lo
+    #        emette (Q-P26-3): si spegne la veste con la fixture, si invita e
+    #        si riaccende. Il caso serve a provare che lo spegnimento chiude
+    #        anche il link.
+    @staticmethod
+    def _invito_su_veste_accesa(cur, porta, uid: int, identita_id: int, ruolo: str, admin: int) -> str:
+        imposta = "SELECT dbops.fn_pgtap_imposta_veste(%s, jsonb_build_object('attivo', %s::boolean))"
+        cur.execute(imposta, [identita_id, False])
+        token = InvitoVeste().emetti(
+            porta, auth_user_id=uid, identita_id=identita_id,
+            ruolo_applicativo=ruolo, invitato_da_user_id=admin,
+        ).token
+        cur.execute(imposta, [identita_id, True])
+        return token
+
     # Scopo: D-5 (2026-10-02) — «Disabilita» e l'interruttore «Accesso attivo»
     #        chiudono le sessioni della SOLA veste operatore: il cliente con la
     #        stessa credenziale resta connesso. Fino a quel giorno
@@ -437,17 +447,16 @@ class OperatoreAltreVestiDbTests(TestCase):
                     with transaction.atomic(), connection.cursor() as cur:
                         # I builder PRIMA del contesto operatore, come nei pgTAP.
                         uid, operatore, cliente = self._operatore_anche_cliente(cur)
-                        apri_super_admin_costruito(cur, etichetta="altre vesti admin")
+                        self._porta_della_veste(cur, cliente)
+                        admin = apri_super_admin_costruito(cur, etichetta="altre vesti admin")
                         s_operatore = self._sessione(uid, operatore)
                         s_cliente = self._sessione(uid, cliente)
                         inviti = TokenService()
-                        invito_operatore = inviti.create(
-                            tipo=PORTA_OPERATORE.token_invito, auth_user_id=uid,
-                            meta={"identita_id": operatore},
+                        invito_operatore = self._invito_su_veste_accesa(
+                            cur, PORTA_OPERATORE, uid, operatore, "OPERATORE", admin,
                         )
-                        invito_cliente = inviti.create(
-                            tipo=PORTA_PORTALE.token_invito, auth_user_id=uid,
-                            meta={"identita_id": cliente},
+                        invito_cliente = self._invito_su_veste_accesa(
+                            cur, PORTA_PORTALE, uid, cliente, "CLIENTE", admin,
                         )
 
                         spegni(AmmSoftwareService(), uid)
@@ -464,8 +473,8 @@ class OperatoreAltreVestiDbTests(TestCase):
                         attivo, _, valido_al = self._rapporto(cur, operatore)
                         cur.execute("SELECT script.fn_data_operativa()")
                         self.assertEqual((attivo, valido_al), (False, cur.fetchone()[0]))
-                        self.assertIsNone(inviti.validate(invito_operatore, PORTA_OPERATORE.token_invito))
-                        self.assertIsNotNone(inviti.validate(invito_cliente, PORTA_PORTALE.token_invito))
+                        self.assertIsNone(inviti.invito_del_token(invito_operatore, PORTA_OPERATORE.token_tipi))
+                        self.assertIsNotNone(inviti.invito_del_token(invito_cliente, PORTA_PORTALE.token_tipi))
                         raise Annulla
                 except Annulla:
                     pass

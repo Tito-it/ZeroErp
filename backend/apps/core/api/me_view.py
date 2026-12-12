@@ -31,6 +31,8 @@ class UserProfileView(DomainAPIView):
     """Profilo utente corrente — dati soggetto, risorse umane, emittente."""
 
     skip_area_check = True
+    # Su se' stessi: vale per ogni veste, anche il cliente (Q-PROFILO-1).
+    ogni_veste = True
     # Il profilo e' dove il frontend legge gli obblighi pendenti: deve
     # rispondere anche quando ce n'e' uno (cancello_obblighi).
     obblighi_ammessi = TUTTI_GLI_OBBLIGHI
@@ -38,10 +40,11 @@ class UserProfileView(DomainAPIView):
     @extend_schema(
         summary="Profilo utente corrente",
         description=(
-            "Restituisce il profilo completo dell'utente autenticato: "
-            "dati anagrafici (soggetto), risorse umane, identita' "
+            "Restituisce il profilo completo dell'utente autenticato, "
+            "nella veste della sua sessione: dati anagrafici (soggetto "
+            "della veste), risorse umane (solo operatore), identita' "
             "multi-face (`is_super_admin`, `ruolo_applicativo`), dati "
-            "emittente fiscale associato (se presente), flag "
+            "emittente fiscale associato (se presente, solo operatore), flag "
             "`is_admin_globale` derivato dalla regola Q1 del refactor "
             "operatore-emittenti, e mappa permessi per area funzionale. "
             "Il payload base e' prodotto dalla funzione DB "
@@ -63,7 +66,8 @@ class UserProfileView(DomainAPIView):
                                 help_text=(
                                     "True se l'utente ha binding attivo al "
                                     "profilo SUPER_ADMIN (id 9100). Emesso da "
-                                    "script.fn_get_user_profile (GUC-aware)."
+                                    "script.fn_get_user_profile, per la veste "
+                                    "della sessione."
                                 ),
                             ),
                             "ruolo_applicativo": serializers.CharField(
@@ -73,19 +77,32 @@ class UserProfileView(DomainAPIView):
                                     "OPERATORE | CLIENTE | "
                                     "FORNITORE_PORTALE | "
                                     "API_CLIENT | null. "
-                                    "Emesso da script.fn_get_user_profile "
-                                    "(GUC-first: la veste del JWT corrente)."
+                                    "Emesso da script.fn_get_user_profile: "
+                                    "il tipo della veste della sessione, la "
+                                    "stessa da cui viene `soggetto`."
                                 ),
                             ),
                             "risorse_umane": serializers.DictField(
-                                help_text="Dati risorsa umana: qualifica, UO, validita'."
+                                allow_null=True,
+                                help_text=(
+                                    "Dati risorsa umana: qualifica, UO, validita'. "
+                                    "null fuori dalla veste OPERATORE."
+                                ),
                             ),
                             "soggetto": serializers.DictField(
-                                help_text="Dati soggetto dell'utente (da fn_get_soggetto_dati_by_ruolo)."
+                                help_text=(
+                                    "Dati del soggetto della veste della sessione "
+                                    "(da fn_get_soggetto_dati_by_ruolo): per un "
+                                    "cliente puo' essere una societa', senza nome "
+                                    "e cognome."
+                                ),
                             ),
                             "emittente": serializers.DictField(
                                 allow_null=True,
-                                help_text="Dati emittente fiscale + soggetto ditta (null se non associato).",
+                                help_text=(
+                                    "Dati emittente fiscale + soggetto ditta (null se "
+                                    "non associato, e fuori dalla veste OPERATORE)."
+                                ),
                             ),
                             "is_admin_globale": serializers.BooleanField(
                                 help_text=(

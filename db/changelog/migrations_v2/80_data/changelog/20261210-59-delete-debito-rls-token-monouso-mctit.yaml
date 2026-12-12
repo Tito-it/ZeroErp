@@ -1,0 +1,59 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL DEBITO ESTINTO ESCE DAL REGISTRO: config.token_monouso (id 93)
+#   Brief: brief-db-accessi-area-clienti §5.15.16, F, giro 2 del punto 26.
+#
+#   La riga diceva come si paga: si arma la RLS, o l'app perde ogni privilegio
+#   sulla tabella. Li toglie il 90_end/20261210-60; la vista del presidio lo
+#   riconosce dal 20261210-56.
+#
+# ── ⛔ PERCHE' UNA `DELETE` E NON SOLO LA RIGA TOLTA DAL CSV ─────────
+#   `loadUpdateData` aggiorna e inserisce, non cancella. Le due cose vanno
+#   insieme: il CSV senza la riga, perche' un database ricostruito da zero non la
+#   crei; questa `DELETE`, perche' dove c'e' gia' se ne vada.
+# ⚠️ Si cancella per id E per coordinate: il solo id potrebbe essere riusato.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/80_data/changelog/20261210-59-delete-debito-rls-token-monouso-mctit.yaml
+
+  - changeSet:
+      id: 20261210-59-delete-debito-rls-token-monouso
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Toglie dal registro del debito RLS la riga di config.token_monouso (id 93): l'app perde ogni
+        privilegio sulla tabella (90_end/20261210-60). Brief: brief-db-accessi-area-clienti §5.15.16.
+      preConditions:
+        - onFail: MARK_RAN
+        - tableExists:
+            schemaName: dbops
+            tableName: rls_perimetro_debito
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DELETE FROM dbops.rls_perimetro_debito d
+               WHERE d.criterio = 'FIGLIA_DI_TABELLA_PROTETTA'
+                 AND (d.id, d.schema_tabella, d.nome_tabella) = (93, 'config', 'token_monouso');
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              INSERT INTO dbops.rls_perimetro_debito
+                     (id, criterio, schema_tabella, nome_tabella, ragione, data_registrazione)
+              VALUES (93, 'FIGLIA_DI_TABELLA_PROTETTA', 'config', 'token_monouso',
+                      $r$Dal 2026-12-06 (20261206-19) il token ha due FK verso tabelle protette: iscrizione_id verso anagrafiche.iscrizioni e identita_id verso anagrafiche.identita_digitali. La RLS non c'e' per scelta: il token lo scrivono e lo consumano i verbi DEFINER dell'invito e dell'iscrizione, ma il reset della password lo consuma ancora il backend con un UPDATE suo, e l'app ha tutto il DML sulla tabella. Una policy oggi filtrerebbe una strada che si vuole chiudere, non darle un perimetro. Il debito si paga col verbo del reset e la chiusura del DML dell'app (brief-db-accessi-area-clienti, punto 26 della richiesta al team BE/FE): nello stesso giro si arma la RLS, o l'app perde ogni privilegio sulla tabella, e questa riga esce dal CSV con un DELETE forward-only.$r$,
+                      DATE '2026-12-08')
+              ON CONFLICT (id) DO NOTHING;

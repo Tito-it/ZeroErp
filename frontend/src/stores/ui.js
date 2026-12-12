@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { BREAKPOINTS } from '../core/constants'
 import { local, STORAGE_KEYS, userScopedKey } from '../core/storage'
+import { useAuthStore } from './auth'
 
 export const useUiStore = defineStore('ui', () => {
   const storedValue = local.get(STORAGE_KEYS.SIDEBAR_COLLAPSED)
@@ -70,7 +71,19 @@ export const useUiStore = defineStore('ui', () => {
   // Search drawer — stato condiviso tra AppLayout (shortcut) e AppTopbar (pulsante)
   const searchDrawerVisible = ref(false)
 
-  function openSearchDrawer() { searchDrawerVisible.value = true }
+  // Scopo: ⭐ chi può usare la ricerca universale, in UNA sede: il solo
+  //        operatore. Cerca fra i soggetti dell'azienda, e le misure di pagina
+  //        che legge il guard le carica solo per lui (R-PROFILO-1,
+  //        brief-db-accessi-area-clienti). La leggono il pulsante e la voce
+  //        della topbar per mostrarsi; `openSearchDrawer` la rispetta, così
+  //        anche la scorciatoia e ogni ingresso futuro.
+  // ⚠️ `useAuthStore()` dentro la computed, non in cima allo store: `auth`
+  //    importa `ui`, e l'import circolare si risolve solo a chiamata.
+  const ricercaDisponibile = computed(() => useAuthStore().isOperatoreInterno)
+
+  function openSearchDrawer() {
+    if (ricercaDisponibile.value) searchDrawerVisible.value = true
+  }
 
   // AI assistant drawer — stato condiviso tra AppTopbar (pulsante) e shortcut
   const aiDrawerVisible = ref(false)
@@ -219,6 +232,7 @@ export const useUiStore = defineStore('ui', () => {
     sidebarCollapsed,
     effectiveSidebarCollapsed,
     searchDrawerVisible,
+    ricercaDisponibile,
     openSearchDrawer,
     aiDrawerVisible,
     aiAvailable,

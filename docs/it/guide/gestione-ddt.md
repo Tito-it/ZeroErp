@@ -1,6 +1,6 @@
 # Guida — Gestione DDT di vendita
 
-> **Ultimo aggiornamento**: 9 dicembre 2026
+> **Ultimo aggiornamento**: 10 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, operatori commerciali/logistici,
 > sviluppatori backend/frontend, DBA.
@@ -478,6 +478,9 @@ emittente). Reti di sicurezza a DB:
   (`E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`): è una vendita nuova. La bolla di un ordine in corso
   e quella di riconsegna nascono, perché derivano da un documento (`sorgente_tipo_id`), e il
   reso della merce resta possibile.
+* un **magazzino ritirato** non si nomina in nessuna bolla, nemmeno in quella derivata da un
+  ordine: è vuoto, e non può uscirne niente. Non si propone come predefinito, e la bolla nasce
+  senza magazzino ([Mandare in pensione una voce](/guide/uso-di-obsoleto)).
 
 L'**etichetta** dell'emittente mostrata è sempre la **ragione sociale del
 soggetto** emittente, mai il codice tecnico del record.
@@ -606,9 +609,9 @@ Come funziona, dal punto di vista del DDT:
   è rifiutato dal database (`E_RESO_SORGENTE_NON_DDT`);
 * la riga di reso è la fotografia della riga di bolla che torna: articolo, unità di misura,
   descrizione e anche le **note di riga**, col loro «si stampa» (le note di testata della
-  bolla restano sulla bolla). Il reso ha poi le sue note, di testata e di riga, che legge solo
-  l'operatore: dal drawer del reso **Gestisci note**, e sotto ogni riga le sue, con **Note della
-  riga** nel menu ([Le righe del documento](/guide/righe-del-documento), §5);
+  bolla restano sulla bolla). Finché il reso è in bozza la descrizione si può
+  correggere. Il reso ha poi le sue note, di testata e di riga, che legge solo l'operatore: dal
+  drawer del reso **Gestisci note**, e sotto ogni riga le sue, con **Note della riga** nel menu ([Le righe del documento](/guide/righe-del-documento), §5);
 * ogni riga di reso ha un **tipo** (`config.tipi_reso`): **a credito**
   (`RESO_A_CREDITO`) o **per ri-consegna** (`RESO_PER_RICONSEGNA`, flag
   `riapre_residuo`);
