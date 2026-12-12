@@ -34,6 +34,9 @@ Indice test eseguiti:
 14) nome e iniziali sono del soggetto della veste: la società cliente la ragione sociale,
     la persona nome e cognome, la ditta individuale la ditta da cliente e la persona da
     operatore; senza soggetto la credenziale, poi il nome utente (R-PROFILO-1)
+15) aggiornaPermessi (D-SO-17): adotta il profilo nuovo; senza profilo non legge;
+    con più chiamate insieme una lettura sola; una lettura fallita lascia il profilo di prima
+16) la pagina torna in primo piano → rilegge, ma non due volte di seguito a pochi secondi
 */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -291,5 +294,45 @@ describe('chi è entrato, a video (R-PROFILO-1 di brief-db-accessi-area-clienti)
     const auth = useAuthStore()
     expect(auth.displayName).toBe('')
     expect(auth.iniziali).toBe('?')
+  })
+})
+
+describe('i permessi riletti a sessione aperta (D-SO-17, brief-db-be-fe-permessi-sotto-oggetti §5.11)', () => {
+  const PRIMA = { permessi_oggetto: { 'anagrafiche.indirizzo': 'TUTTO' } }
+  const DOPO = { permessi_oggetto: { 'anagrafiche.indirizzo': 'LETTURA' } }
+
+  it('15) adotta il profilo nuovo, una lettura per volta; senza profilo non legge', async () => {
+    const auth = useAuthStore()
+    await auth.aggiornaPermessi()
+    expect(apiGet).not.toHaveBeenCalled()
+
+    auth.user = PRIMA
+    apiGet.mockResolvedValue({ data: { data: DOPO } })
+    await Promise.all([auth.aggiornaPermessi(), auth.aggiornaPermessi()])
+    expect(apiGet).toHaveBeenCalledTimes(1)
+    expect(apiGet).toHaveBeenCalledWith('/core/me/')
+    expect(auth.getLivelloOggetto('anagrafiche', 'indirizzo')).toBe('LETTURA')
+  })
+
+  it('15-bis) una lettura fallita lascia il profilo di prima', async () => {
+    const auth = useAuthStore()
+    auth.user = PRIMA
+    apiGet.mockRejectedValue(new Error('rete'))
+    await auth.aggiornaPermessi()
+    expect(auth.user).toEqual(PRIMA)
+  })
+
+  // ⚠️ Gli store dei test precedenti ascoltano ancora la finestra (uno per
+  //    Pinia): si conta la DIFFERENZA fra i due eventi, non il totale.
+  it('16) la pagina torna in primo piano → rilegge, non due volte a pochi secondi', async () => {
+    const auth = useAuthStore()
+    auth.user = PRIMA
+    apiGet.mockResolvedValue({ data: { data: DOPO } })
+    window.dispatchEvent(new Event('focus'))
+    await vi.waitFor(() => expect(auth.getLivelloOggetto('anagrafiche', 'indirizzo')).toBe('LETTURA'))
+    const letture = apiGet.mock.calls.length
+    document.dispatchEvent(new Event('visibilitychange'))
+    await Promise.resolve()
+    expect(apiGet.mock.calls.length).toBe(letture)
   })
 })

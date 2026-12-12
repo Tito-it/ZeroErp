@@ -149,6 +149,9 @@ altrimenti è la ragione sociale.
 
 Chi crea un soggetto scrive anche il suo contatto e i suoi indirizzi: gli serve `TUTTO` sul soggetto,
 sul contatto e sull'indirizzo ([Permessi §4.3](/guide/architettura-permessi-e-autorizzazioni)).
+A video la regola vale prima di cominciare: senza la scrittura su contatto o indirizzo il «Nuovo»
+delle liste (soggetti, clienti, fornitori, vettori, PSP) e il «Crea nuovo» della ricerca del soggetto
+sono spenti, e dicono quale manca. Il «Salva» della nascita è spento allo stesso modo.
 
 Anche il soggetto che nasce da un'iscrizione da sé passa da questi due verbi: la domanda non ha una
 strada sua.

@@ -18,7 +18,7 @@ import Button from 'primevue/button'
 
 
 const { t } = useI18n()
-const { bloccato } = useFigliSoggetto()
+const { bloccato, motivoNascita, aggiornaPermessi } = useFigliSoggetto()
 
 const props = defineProps({
   visible: Boolean,
@@ -119,6 +119,8 @@ const tipoDefaultId = computed(() => {
 // Carica config resolver all'apertura
 watch(() => props.visible, async (val) => {
   if (!val) return
+  // «Crea nuovo» dipende dai livelli sui figli: si rileggono (D-SO-17).
+  aggiornaPermessi()
   selectedSoggetto.value = null
   searchQuery.value = ''
   suggestions.value = []
@@ -279,9 +281,14 @@ async function onSoggettoCreatoDaDrawer(data) {
     </div>
 
     <!-- Link per creazione nuovo -->
+    <!-- ⛔ La nascita del soggetto scrive contatto e indirizzi: senza permesso
+         su di loro «Crea nuovo» e' spento, col motivo (D-SO-17). Il tooltip
+         sta sull'involucro: un pulsante spento non riceve il passaggio del mouse. -->
     <div class="resolver-create-link">
-      <Button :label="t('resolver.create_new')" :icon="MANAGE_ICONS.ADD"
-        text severity="primary" @click="passaACreazione" />
+      <span v-tooltip.bottom="motivoNascita" class="app-action-tooltip-wrap">
+        <Button :label="t('resolver.create_new')" :icon="MANAGE_ICONS.ADD"
+          :disabled="!!motivoNascita" text severity="primary" @click="passaACreazione" />
+      </span>
     </div>
 
     <!-- Sotto-drawer: SoggettoDrawer standard (zero duplicazione) -->

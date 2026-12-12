@@ -7,6 +7,7 @@ import { onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useFornitoriStore } from '../stores/fornitori'
 import { useListaConfigurabilePage } from '../../core/composables/useListaConfigurabilePage'
+import { useFigliSoggetto } from '../composables/useFigliSoggetto'
 import { useTabFreshness } from '../../core/composables/useTabFreshness'
 import { exportFornitori } from '../api/anagrafiche'
 import { statoFornitoreSeverity } from '../../core/utils/severity'
@@ -33,6 +34,7 @@ const { t } = useI18n()
 const store = useFornitoriStore()
 const isBlocked = useInjectBlocked()
 
+const { motivoNascita } = useFigliSoggetto()
 const {
   searchText, onPage, onSort, applyFilters, paginatorProps, tablePage,
   listaRef, dirty,
@@ -42,6 +44,9 @@ const {
   exportFn: exportFornitori,
   getExportParams: (fmt) => buildExportParams(fmt),
   newTooltipKey: 'anagrafiche.fornitori.nuovo_fornitore',
+  // La nascita scrive anche indirizzi e contatti: senza permesso su di loro
+  // «Nuovo» e' spento col motivo (D-SO-17).
+  newMotivo: motivoNascita,
   onNew: () => emit('new'),
 })
 
