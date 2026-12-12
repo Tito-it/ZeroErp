@@ -11,7 +11,7 @@ body {
   height: 100%;
   font-family: var(--app-font-family);
   background: var(--app-content-bg);
-  color: var(--p-text-color);
+  color: var(--app-text-color);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -135,7 +135,7 @@ a {
  * `.form-field` erediterebbe il grassetto delle etichette — il numero deve
  * restare di contorno anche li'. */
 .app-filtro-toggle-count {
-  color: var(--p-text-muted-color);
+  color: var(--app-text-muted);
   font-weight: 400;
   white-space: nowrap;
 }
@@ -188,7 +188,7 @@ a {
 /* Con dei filtri attivi l'icona e' accesa anche senza guardare il badge: il
  * badge dice QUANTI, il colore dice CHE CE NE SONO. */
 .app-filtri-btn--attivo.p-button {
-  color: var(--p-primary-color);
+  color: var(--app-accent-color);
 }
 
 /* Segno dei filtri attivi (un NUMERO, grigio o blu — dal 2026-09-23 il pallino
@@ -269,8 +269,8 @@ a {
 .p-drawer-bottom .p-drawer.app-filtri-drawer {
   height: auto;
   max-height: 80vh;
-  border-top-left-radius: var(--p-border-radius-lg, 0.75rem);
-  border-top-right-radius: var(--p-border-radius-lg, 0.75rem);
+  border-top-left-radius: var(--app-border-radius-lg);
+  border-top-right-radius: var(--app-border-radius-lg);
 }
 
 /* ⭐ IL MOVIMENTO. Il tema anima ogni drawer in `0.5s`: su un pannello laterale
@@ -500,7 +500,7 @@ a {
   flex: 1;
   text-align: center;
   font-weight: 600;
-  color: var(--p-primary-color);
+  color: var(--app-accent-color);
 }
 
 /* `.app-kbd` e' il tasto detto a video, riusabile ovunque si mostri una
@@ -806,8 +806,8 @@ a {
   font-size: 0.6rem;
   font-weight: 600;
   line-height: 1;
-  color: var(--p-primary-contrast-color);
-  background: var(--p-primary-color);
+  color: var(--app-accent-contrast-color);
+  background: var(--app-accent-color);
   box-shadow: 0 0 0 2px var(--app-content-bg);
   pointer-events: none;
 }
@@ -1292,7 +1292,7 @@ a {
   background: var(--app-btn-action-hover-bg);
 }
 .app-action-btn.p-button:disabled {
-  color: var(--p-text-muted-color);
+  color: var(--app-btn-disabled-color);
 }
 
 /* Pulsante elimina riga — icona cestino.
@@ -1307,6 +1307,31 @@ a {
 }
 .app-delete-btn.p-button:disabled {
   color: var(--app-btn-disabled-color);
+}
+
+/* Pulsante-icona nel colore d'accento, su un <button> nativo (non un Button
+ * PrimeVue): le icone della topbar e l'interruttore dello split. Colori via
+ * --app-accent-color e --app-accent-hover-* in theme.css. Estratto il
+ * 2026-12-12 dalle due copie identiche di AppTopbar e ContentTabs (regola del
+ * 2). Le varianti (logout rosso, split attivo) restano nel componente.
+ * Uso: <button class="app-accent-icon-btn"><i :class="…" /></button> */
+.app-accent-icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.85rem;
+  height: 1.85rem;
+  font-size: 0.95rem;
+  color: var(--app-accent-color);
+  background: transparent;
+  border: none;
+  border-radius: var(--app-border-radius);
+  cursor: pointer;
+  transition: color var(--app-transition-fast), background var(--app-transition-fast);
+}
+.app-accent-icon-btn:hover {
+  color: var(--app-accent-hover-color);
+  background: var(--app-accent-hover-bg);
 }
 
 /* Pulsante "Genera PDF" / azione PDF (motore documentale).
@@ -1490,15 +1515,16 @@ a {
   color: inherit;
 }
 
-/* Voce menu "cautela" — arancione, coerente con severity="warn" PrimeVue. */
+/* Voce menu "cautela" — arancione, coerente con severity="warn" PrimeVue.
+ * Colori via --app-btn-warn-* in theme.css. */
 .app-menu-item-warn .p-menu-item-link,
 .app-menu-item-warn .p-tieredmenu-item-link {
-  color: var(--p-orange-500);
+  color: var(--app-btn-warn-color);
 }
 .app-menu-item-warn .p-menu-item-link:hover,
 .app-menu-item-warn .p-tieredmenu-item-link:hover {
-  color: var(--p-orange-700);
-  background: var(--p-orange-50);
+  color: var(--app-btn-warn-hover-color);
+  background: var(--app-btn-warn-hover-bg);
 }
 .app-menu-item-warn .p-menu-item-icon,
 .app-menu-item-warn .p-tieredmenu-item-icon {
@@ -1539,7 +1565,7 @@ a {
 
 /* Messaggio errore sotto campo form */
 .app-field-error {
-  color: var(--p-red-500);
+  color: var(--app-severity-danger);
   font-size: 0.75rem;
 }
 
@@ -2153,7 +2179,7 @@ a {
   align-items: center;
   gap: 0.5rem;
   padding: 1.5rem 1rem;
-  color: var(--p-text-muted-color);
+  color: var(--app-text-muted);
   font-size: 0.85rem;
   /* Anche il testo su piu' righe resta centrato: `align-items` centra le
    * scatole, non le righe dentro. (Dal 17/09: era nella copia locale
@@ -2164,15 +2190,15 @@ a {
 .app-empty-state > i.pi {
   font-size: 1.5rem;
   opacity: 0.3;
-  color: var(--p-text-muted-color);
+  color: var(--app-text-muted);
 }
 
 .app-empty-state-error {
-  color: var(--p-red-400);
+  color: var(--app-severity-danger);
 }
 
 .app-empty-state-error > i.pi {
-  color: var(--p-red-400);
+  color: var(--app-severity-danger);
   opacity: 0.65;
 }
 
@@ -2198,6 +2224,10 @@ a {
  * `font-bold` stava in uno <style scoped> ed era usata in altri otto file:
  * la regola globale e' questa, la copia scoped e' stata tolta. */
 .app-text-muted { color: var(--app-text-muted); }
+/* `app-text-warn` (2026-12-12): il testo d'avviso sotto un campo (un vincolo
+ * da leggere, non un errore), nella resa tenue di `--app-severity-warn`. Era
+ * uno `style=` inline con un `--p-yellow-700` in ContrattoDrawer. */
+.app-text-warn { color: var(--app-severity-warn); }
 /* `app-motivo-campo` (2026-11-20, BB `MotivoDelProgramma`): il motivo sotto un
  * campo spento. Accanto a una casella in riga (`form-field-inline`, che va in
  * `flex-wrap`) va a capo da solo; in un `form-field` in colonna non cambia
@@ -2299,8 +2329,8 @@ a {
 }
 
 .app-lookup-badge--utility {
-  background: color-mix(in srgb, var(--p-blue-500) 15%, transparent);
-  color: var(--p-blue-500);
+  background: color-mix(in srgb, var(--app-utility-color) 15%, transparent);
+  color: var(--app-utility-color);
 }
 
 .app-lookup-badge--parent {
@@ -2339,11 +2369,11 @@ a {
   align-items: start;
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--app-drawer-section-border);
-  border-radius: var(--p-border-radius-md, 6px);
+  border-radius: var(--app-border-radius);
 }
 
 .app-righe-scelte__riga--fallita {
-  border-color: var(--p-orange-400);
+  border-color: var(--app-warning-color);
 }
 
 .app-righe-scelte__doc {
@@ -2493,7 +2523,7 @@ a {
 /* Icona calendario DatePicker colorata (primary).
  * Applicare show-icon icon-display="input" sul DatePicker. */
 .p-datepicker-input-icon {
-  color: var(--p-primary-color);
+  color: var(--app-icon-color);
 }
 
 /* ⚠️ `1023.98px` e non `1023px`: e' la stessa soglia di `BREAKPOINTS.TABLET`
@@ -2767,8 +2797,8 @@ a {
 }
 
 .app-dash-card.is-selected {
-  border-color: var(--p-primary-color);
-  box-shadow: 0 0 0 1px var(--p-primary-color);
+  border-color: var(--app-accent-color);
+  box-shadow: 0 0 0 1px var(--app-accent-color);
 }
 
 /* ⭐ La card che NON si sceglie — oggi la copertura del mese, che è un totale e
@@ -2850,7 +2880,7 @@ a {
  * misura mista pieno/da-spedire — DL-23): discreta, tooltip al volo. */
 .app-dash-card-hint {
   font-size: 0.8em;
-  color: var(--p-text-muted-color);
+  color: var(--app-text-muted);
   cursor: help;
 }
 
@@ -2984,6 +3014,28 @@ a {
   padding: 0;
   font: inherit;
   font-weight: 600;
+}
+
+/* Un Tag che APRE qualcosa: un <button> vero che avvolge un <Tag> (hit-area,
+ * focus da tastiera e ruolo corretti, non un Tag con @click). Il reset toglie
+ * il chrome del button e lascia parlare il Tag. Estratto il 2026-12-12 dalle
+ * due copie identiche di DocumentoCollegamentiBar e SituazioneMerceBar
+ * (regola del 2). Sede dell'aggancio a `.p-tag`: questo foglio.
+ * Uso: <button class="app-tag-link" @click="…"><Tag … /></button> */
+.app-tag-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  line-height: 0;
+  border-radius: var(--app-border-radius-sm);
+}
+.app-tag-link:focus-visible {
+  outline: 2px solid var(--app-icon-color);
+  outline-offset: 2px;
+}
+.app-tag-link:hover .p-tag {
+  filter: brightness(0.95);
 }
 
 /* Riga riepilogo mese sotto le card. */

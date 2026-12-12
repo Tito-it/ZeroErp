@@ -11,6 +11,7 @@
 >
 > Ultima revisione: 2026-12-12 (riverificate le voci sul codice e su dbdev: nessuna chiusa per il codice; l'indice `"uq:codice"`: il DB rinominato, resta il BE; tolta su decisione di Tid la voce di `simplejwt`, già all'ultima release, e quella di `DocumentoDrawerHost` che tace sul drawer che non si carica, comportamento voluto; delle colonne
 > «predefinito» resta al FE uno slot in meno); il 2026-12-09 (chiusa «La coerenza tra codice fiscale e sesso»: il guard nel DB col lotto L1 dell'iscrizione, la copia del BE ritirata in `6b973d2bc`); il 2026-12-08 (pratiche: anello3 archiviata, il suo percorso corretto; l'immutabilità parla per prima: il brief chiuso e archiviato, i quattro debiti del §12 qui); il 2026-12-06 (l'analisi dei contratti: il documento v1 archiviato senza essere avviato, l'idea entra qui); il 2026-12-04 (le colonne «predefinito»: la parte DB fatta, resta il FE; anagrafiche: la revisione chiusa e archiviata, i residui qui; il `tx_id` dei guard:
+> Ultima revisione: 2026-12-12 (chiusa «Colori PrimeVue ancora scritti nei componenti»: a zero i `var(--p-*)` fuori da `theme.css`, li presidia `npm run guard:token-tema`); il 2026-12-09 (chiusa «La coerenza tra codice fiscale e sesso»: il guard nel DB col lotto L1 dell'iscrizione, la copia del BE ritirata in `6b973d2bc`); il 2026-12-08 (pratiche: anello3 archiviata, il suo percorso corretto; l'immutabilità parla per prima: il brief chiuso e archiviato, i quattro debiti del §12 qui); il 2026-12-06 (l'analisi dei contratti: il documento v1 archiviato senza essere avviato, l'idea entra qui); il 2026-12-04 (le colonne «predefinito»: la parte DB fatta, resta il FE; anagrafiche: la revisione chiusa e archiviata, i residui qui; il `tx_id` dei guard:
 > la bonifica chiusa e archiviata in `work-done/2026/brief-db-tx-id-dei-guard.md`, la voce esce); il 2026-12-03 (il `tx_id` dei guard: 137 funzioni, riletto il conteggio); il 2026-12-02: i titoli IVA: il brief della restituzione del plafond chiuso, D-T10-3-bis e
 > D-T10-12 restano qui; il 2026-12-01: lo storico, il brief chiuso, i residui restano qui; l'unità catastale
 > lasciata da un'istanza cancellata, da D-SP-4).
@@ -253,6 +254,18 @@
   `--app-*` perché il loro **significato** non è nominato. Si decide caso per
   caso cosa dicono (il nome è il significato, non la tinta), poi un guard che
   tenga lo zero. Regola: frontend-standards § «Stili CSS».
+- 🟡 **`djangorestframework-simplejwt` senza un manutentore certo** (BE, sicurezza;
+  registrato il 2026-10-03): siamo alla 5.5.1 (21-07-2025), ultima release;
+  PyPI dichiara il supporto solo fino a Django 5.2 (noi siamo su 6.1). Il
+  repo sta ancora su `jazzband/`, ma Jazzband ha annunciato la chiusura il
+  14-03-2026, coi progetti da trasferire. Oggi va bene così: la crittografia è
+  di PyJWT (mantenuto a parte) e la configurazione è prudente (access token da
+  10 minuti, rotazione e blacklist del refresh). Le condizioni: i test su login,
+  refresh, rotazione e blacklist vanno fatti girare a ogni salto di Django o DRF;
+  poi va seguito dove finisce il repo, l'eventuale nuova release con Django 6 e
+  gli advisory. **Da decidere prima della produzione**, se il manutentore non si
+  è chiarito: sostituirlo con un nostro strato sopra PyJWT, cioè una dipendenza
+  in meno e del codice nostro in più. È una scelta di Tid.
 - 🟡 **Tetto d'area dei permessi — due decisioni residue di Tid**, non
   bloccanti (brief §9.6). Il cantiere è ✅ **chiuso il 2026-10-06** (DB
   `20261004-50 → -59`, BE/FE in `b8ac544fe`, collaudo a video verde):

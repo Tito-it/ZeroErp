@@ -7015,6 +7015,9 @@
     }
   },
   "core": {
+    "documento_drawer": {
+      "caricamento_fallito": "Non è stato possibile aprire il documento. Ricarica la pagina e riprova."
+    },
     "emittente_attivo": {
       "serve_per_creare": "Stai lavorando su tutti gli emittenti: scegline uno dalla barra in alto per poter creare.",
       "tutti": "Tutti gli emittenti",

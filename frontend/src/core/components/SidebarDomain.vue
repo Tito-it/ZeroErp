@@ -248,14 +248,14 @@ function handleToggleFavorite(item) {
 
 .favorite-star:hover {
   opacity: 1 !important;
-  color: var(--p-yellow-400);
+  color: var(--app-preferito-color);
 }
 
 /* Classe di stato, non il glifo: se `PREFERITO_ATTIVO` cambia disegno la
    stella accesa resta accesa. */
 .favorite-star.favorite-star-attiva {
   opacity: 1;
-  color: var(--p-yellow-400);
+  color: var(--app-preferito-color);
 }
 
 .sidebar-submenu {

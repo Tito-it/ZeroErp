@@ -151,7 +151,7 @@ function apriProcessiAutomatici() {
 // Scopo: classe CSS standard per le voci del kebab topbar. Tutte neutre/
 // preferenze (preferiti/lingua/dark + search/AI quando mobile) -> nessuna
 // severity esplicita, fallback "action" (verde) coerente col colore dei
-// pulsanti inline `.topbar-icon-btn` (--p-primary-color).
+// pulsanti inline `.app-accent-icon-btn` (--app-accent-color).
 const TOPBAR_MENU_CLASS = menuItemClass(undefined, 'app-menu-item-action')
 // === Kebab "preferenze utente" sempre visibile (pre-logout) ===
 // Submenu Preferiti tramite TieredMenu (PrimeVue 4): voci preferiti
@@ -361,7 +361,7 @@ onMounted(async () => {
              (area core). Click → drawer rapido. -->
         <button
           v-if="codeDisponibile"
-          class="topbar-icon-btn topbar-contatore-btn"
+          class="app-accent-icon-btn topbar-contatore-btn"
           v-tooltip.bottom="workerOk === false
             ? t('strumenti.code.badge_worker_giu')
             : t('strumenti.code.badge_tooltip')"
@@ -390,7 +390,7 @@ onMounted(async () => {
              Click → «Processi automatici», che c'e' gia'. -->
         <button
           v-if="presidiDisponibile"
-          class="topbar-icon-btn topbar-contatore-btn"
+          class="app-accent-icon-btn topbar-contatore-btn"
           v-tooltip.bottom="presidiTooltip"
           @click="apriProcessiAutomatici"
         >
@@ -409,7 +409,7 @@ onMounted(async () => {
              (`ui.ricercaDisponibile`, la sede della regola). -->
         <button
           v-if="ui.ricercaDisponibile"
-          class="topbar-icon-btn"
+          class="app-accent-icon-btn"
           v-tooltip.bottom="t('context.tooltip_search')"
           @click="ui.openSearchDrawer()"
         >
@@ -419,7 +419,7 @@ onMounted(async () => {
         <!-- Pulsante assistente AI — visibile solo se AI disponibile -->
         <button
           v-if="ui.aiAvailable"
-          class="topbar-icon-btn"
+          class="app-accent-icon-btn"
           v-tooltip.bottom="`${t('ai.title')} (Ctrl+.)`"
           @click="ui.toggleAiDrawer()"
         >
@@ -430,7 +430,7 @@ onMounted(async () => {
       <!-- Hamburger su mobile: a destra, subito prima del kebab. -->
       <button
         v-if="showHamburger"
-        class="topbar-icon-btn"
+        class="app-accent-icon-btn"
         @click="emit('toggle-menu')"
       >
         <i :class="MANAGE_ICONS.MENU"></i>
@@ -440,7 +440,7 @@ onMounted(async () => {
            Standard di kebab (stessa palette `app-menu-item-action`).
            Sempre visibile, subito prima del logout. -->
       <button
-        class="topbar-icon-btn"
+        class="app-accent-icon-btn"
         v-tooltip.bottom="t('common.altre_azioni')"
         aria-haspopup="true"
         @click="toggleUserKebab"
@@ -456,7 +456,7 @@ onMounted(async () => {
 
       <!-- Logout -->
       <button
-        class="topbar-icon-btn topbar-logout-btn"
+        class="app-accent-icon-btn topbar-logout-btn"
         v-tooltip.bottom="t('auth.logout')"
         @click="handleLogout"
       >
@@ -567,26 +567,8 @@ onMounted(async () => {
   gap: 0.5rem;
 }
 
-/* Bottone icona topbar — classe riutilizzabile per hamburger, search, AI, kebab, logout */
-.topbar-icon-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.85rem;
-  height: 1.85rem;
-  font-size: 0.95rem;
-  color: var(--app-accent-color);
-  background: transparent;
-  border: none;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: color var(--app-transition-fast), background var(--app-transition-fast);
-}
-
-.topbar-icon-btn:hover {
-  color: var(--p-primary-700);
-  background: var(--p-primary-50);
-}
+/* I pulsanti-icona della topbar (hamburger, search, AI, kebab, logout) usano
+   `app-accent-icon-btn` di main.css. */
 
 /* Chip contesto globale */
 .context-chip {
@@ -680,10 +662,10 @@ onMounted(async () => {
   color: var(--app-severity-danger);
 }
 
-/* Logout — override hover rosso (usa topbar-icon-btn come base) */
+/* Logout — override hover rosso (usa app-accent-icon-btn come base) */
 .topbar-logout-btn:hover {
-  color: var(--p-red-500);
-  background: var(--p-red-50);
+  color: var(--app-btn-delete-color);
+  background: var(--app-btn-delete-hover-bg);
 }
 
 /* Badge iniziali operatore (ogni operatore, super admin compreso) — sfondo celeste pastello */
@@ -696,9 +678,9 @@ onMounted(async () => {
   font-size: 0.65rem;
   font-weight: 700;
   letter-spacing: 0.02em;
-  color: var(--p-blue-600);
-  background: var(--p-blue-50);
-  border: 1px solid var(--p-blue-200);
+  color: var(--app-operatore-badge-color);
+  background: var(--app-operatore-badge-bg);
+  border: 1px solid var(--app-operatore-badge-border);
   border-radius: 50%;
   cursor: inherit;
   user-select: none;
