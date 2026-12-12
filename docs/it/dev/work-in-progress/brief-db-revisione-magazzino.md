@@ -79,8 +79,8 @@ riapre due, Q3 e Q9 (§12). Il giro 0 (la documentazione) è fatto, la doc rigen
 | 8 | team BE/FE | Le ricadute dei giri di codice | §10 | 5 |
 
 **Decisioni aperte di Tid:** nessuna.
-**Da committare:** il giro del §16.13 (changeSet, CSV, pgTAP, pagine, collaudo, doc rigenerata, brief), verificato e
-applicato; nello stesso albero i `-27` e `-28` del registro dei residui. Il lato BE/FE del giro 5 è committato su `dev/backend-tid` (2026-12-12, §16.11); il lato DB è nella PR #442, e così il giro 4, DB e BE/FE.
+**Da committare:** niente. Il giro del §16.13, coi `-27` e `-28` del registro dei residui, è committato su
+`dev/db-tid` il 2026-12-12 (`94bcb4619`), non ancora pushato. Il lato BE/FE del giro 5 è committato su `dev/backend-tid` (2026-12-12, §16.11); il lato DB è nella PR #442, e così il giro 4, DB e BE/FE.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-05. **A chi:** Tid e team DB.
 > **Origine:** richiesta di Tid, 2026-12-05: una revisione dello schema `magazzino` sullo stile di
