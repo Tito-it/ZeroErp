@@ -4,7 +4,9 @@
 
 Il lato HTTP del **motore di magazzino** (Lotto 2): il **documento interno**
 con cui una persona scrive sul registro — l'**inventario** (quanto c'è a
-scaffale) e la **rettifica** (una correzione firmata) — la sua
+scaffale), la **rettifica** (una correzione firmata) e il **trasferimento**
+(merce spostata fra due ubicazioni o fra due magazzini dello stesso emittente,
+senza documento di trasporto) — la sua
 **registrazione**, e la **consultazione** di ciò che il registro dice:
 disponibilità e movimenti.
 
@@ -27,6 +29,8 @@ magazzino.inventari            la TESTATA: un magazzino, una data, uno stato
   └─ inventari_righe           la RIGA: una posizione contata (qta_contata >= 0)
 magazzino.rettifiche           la TESTATA della correzione
   └─ rettifiche_righe          la RIGA: una correzione firmata (qta_delta <> 0) + motivo
+magazzino.trasferimenti        la TESTATA: magazzino di partenza e di arrivo, una data, uno stato
+  └─ trasferimenti_righe       la RIGA: una quantità spostata (qta > 0), ubicazione da e a
 magazzino.movimenti            il REGISTRO: lo scrive SOLO la registrazione, mai a mano
 ```
 
@@ -35,14 +39,16 @@ matrice degli stati `DRAFT → CONFIRM → POSTED | CANCEL` (guard di transizion
 matrice in `magazzino.fn_documento_interno_transizioni`), il congelamento delle
 righe fuori da `DRAFT` (guard di riga), la coerenza della riga con articolo,
 lotto, seriale e ubicazione (`script.fn_check_riga_magazzino`), la
-registrazione (`magazzino.fn_posta_inventario` / `fn_posta_rettifica`). Il
+registrazione (`magazzino.fn_posta_inventario` / `fn_posta_rettifica` /
+`fn_posta_trasferimento`). Il
 service valida la forma del payload, chiama, traduce. ⛔ Nessun «rifiuta con
 `E_…`» qui sotto è scritto in Python, salvo dove è detto.
 
 ⭐ **Ogni scrittura è un verbo del DB** (dal 2026-11-23,
 [brief-db-magazzino-tutte-le-scritture-dal-verbo](../../../dev/work-done/2026/brief-db-magazzino-tutte-le-scritture-dal-verbo.md),
 R-2): la nascita per famiglia (`magazzino.fn_aggiungi_inventario` /
-`_rettifica`, `fn_aggiungi_riga_inventario` / `_rettifica`) e i verbi comuni
+`_rettifica` / `_trasferimento`, `fn_aggiungi_riga_inventario` / `_rettifica` /
+`_trasferimento`) e i verbi comuni
 con la famiglia come primo argomento (`fn_modifica_documento_interno`,
 `fn_elimina_documento_interno`, `fn_cambia_stato_documento_interno`,
 `fn_modifica_riga_documento_interno`, `fn_togli_riga_documento_interno`).
@@ -54,13 +60,26 @@ una chiave fuori lista è `E_MAGAZZINO_VALIDATION` (400) dal backend, prima del
 verbo. ⛔ `meta` non è fra le colonne dei verbi: non si scrive più (si legge
 ancora, nelle risposte).
 
-⭐ **Inventario e rettifica sono una famiglia, non due copie** (Q-1): le rotte,
-il service e il repository nascono **una volta** dalla configurazione
-`FamigliaDocumentoInterno` (`db/famiglie.py`), e le differenze sono tutte lì —
-la quantità (`qta_contata` / `qta_delta`), il motivo (solo rettifica), la
-descrizione di testata e il piano (solo inventario), il vincolo di posizione
-unica (solo inventario). Nelle rotte sotto, `{famiglia}` è `inventari` o
-`rettifiche`.
+⭐ **Inventario, rettifica e trasferimento sono una famiglia, non tre copie**
+(Q-1): le rotte, il service e il repository nascono **una volta** dalla
+configurazione `FamigliaDocumentoInterno` (`db/famiglie.py`), e le differenze
+sono tutte lì — la quantità (`qta_contata` / `qta_delta` / `qta`), il motivo
+(solo rettifica), la descrizione di testata e il piano (solo inventario), il
+vincolo di posizione unica (solo inventario), il costo di riga (non sul
+trasferimento) e i **lati**. Nelle rotte sotto, `{famiglia}` è `inventari`,
+`rettifiche` o `trasferimenti`.
+
+⭐ **I lati** (dal 2026-12-12): inventario e rettifica hanno un magazzino in
+testata e un'ubicazione per riga; il trasferimento ne ha **due**, partenza e
+arrivo. I nomi seguono le colonne del DB, e i campi letti un prefisso per lato:
+
+| Famiglia | Testata (payload → campi letti) | Riga (payload → campi letti) |
+| --- | --- | --- |
+| inventari, rettifiche | `magazzino_id` → `magazzino_codice`, `_descrizione`, `_usa_ubicazioni` | `ubicazione_id` → `ubicazione_codice` |
+| trasferimenti | `magazzino_id_from` → `magazzino_from_*`; `magazzino_id_to` → `magazzino_to_*` | `ubicazione_id_da` → `ubicazione_da_codice`; `ubicazione_id_a` → `ubicazione_a_codice` |
+
+Il **primo** lato è la partenza: il perimetro del documento. Partenza e arrivo
+dello **stesso** magazzino sono ammessi: è lo spostamento fra scaffali.
 
 🔴 **Perimetro**: testate e righe hanno la **row security** sull'emittente del
 magazzino. Un documento fuori perimetro è **404**, indistinguibile
@@ -96,26 +115,33 @@ Codice: `apps/magazzino/api/views.py` (`build_documento_interno_views`),
 ### 1. `GET /api/v1/magazzino/{famiglia}/`
 
 Lista delle testate (catalogo `magazzino.inventari` 70 · `magazzino.rettifiche`
-73). Filtri: `magazzino_id`, `stato` (`DRAFT | CONFIRM | POSTED | CANCEL`,
-fuori vocabolario 400), `data_da`/`data_a`, `search`. Ordinamento in `DOCUMENTI_SORT_COLUMNS` (`data`,
-`stato`, `magazzino_codice`, `magazzino_descrizione`, `descrizione`,
-`righe_count`, `data_insert`, `user_insert`, `id`).
+73 · `magazzino.trasferimenti` 118). Filtri: `magazzino_id` (su **qualunque**
+lato: un trasferimento si trova dal magazzino di partenza e da quello di
+arrivo), `stato` (`DRAFT | CONFIRM | POSTED | CANCEL`,
+fuori vocabolario 400), `data_da`/`data_a`, `search`. Ordinamento in
+`documenti_sort_columns(f)` (`data`, `stato`, `descrizione`, `righe_count`,
+`data_insert`, `user_insert`, `id`, e per ogni lato `<prefisso>_codice`,
+`<prefisso>_descrizione`).
 
 Riga (`DocumentoInternoRow`): `id`, `uid`, `data`, `stato` (grezzo: l'etichetta
-è una chiave i18n del FE, nessuna tabella di stato a DB), `magazzino_id`,
-`magazzino_codice`, `magazzino_descrizione`, `magazzino_usa_ubicazioni`,
+è una chiave i18n del FE, nessuna tabella di stato a DB), per ogni lato il
+magazzino (`magazzino_id`, `magazzino_codice`, `magazzino_descrizione`,
+`magazzino_usa_ubicazioni`; sul trasferimento `magazzino_id_from` +
+`magazzino_from_*` e `magazzino_id_to` + `magazzino_to_*`),
 `descrizione` (`null` sulla rettifica), `righe_count`, la sorgente, `meta`,
 audit.
 
 ### 2. `POST /api/v1/magazzino/{famiglia}/`
 
-Crea la **bozza**. Payload: `magazzino_id` (obbligatorio), `data` (assente =
+Crea la **bozza**. Payload: il magazzino di ogni lato (obbligatorio:
+`magazzino_id`, sul trasferimento `magazzino_id_from` e `magazzino_id_to`; sono
+gli argomenti del verbo di nascita), `data` (assente =
 oggi, DEFAULT del DB; `null` è un 400; un inventario di oggi si registra da
 domani, rotta 7), `descrizione` (solo inventario, al più
 255 caratteri). ⛔ La provenienza (`sorgente_*`) il DB la ammette alla nascita,
 ma non è un dato dell'operatore: dall'API è un 400; la passa al repository chi
 fa nascere un documento da un altro. Un magazzino inesistente, spento,
-ritirato (dal 2026-12-11) o fuori perimetro è 400 col campo `magazzino_id`: è la traduzione di un dato di
+ritirato (dal 2026-12-11) o fuori perimetro è 400 col campo del suo lato (`magazzino_id`, `magazzino_id_from`, `magazzino_id_to`): è la traduzione di un dato di
 form, prima che il DB risponda con una FK senza contesto. ⚠️ **Il magazzino si
 sceglie qui e basta**: decide il perimetro e se le righe chiedono l'ubicazione,
 e a DB è lucchettato (`E_MAG_DOCUMENTO_MAGAZZINO_IMMUTABILE`, R-4). Risposta: il
@@ -127,13 +153,16 @@ Il dettaglio: la riga della lista, più
 
 * `famiglia` — il codice di URL;
 * **`capabilities`** — il blob di `script.fn_available_actions_inventario` /
-  `_rettifica`, **trasportato intatto** (R-1). Chiavi: `stato_codice`,
+  `_rettifica` / `_trasferimento`, **trasportato intatto** (R-1). Chiavi: `stato_codice`,
   `available_actions[]` (le transizioni richiedibili — `conferma`, `riapri`,
   `annulla` — ciascuna con `target_state`, `label_key`,
   `requires_confirm`, `enabled`, `reason`, `reason_key`, `manuale`; icona e
   colore li sceglie il frontend dal `key`), `can_change_state`,
   `can_edit_testata`, `can_edit_righe`, `can_delete`, la terna **`can_registra`
-  · `can_registra_reason` · `can_registra_reason_key`**, e `stato_info_key`
+  · `can_registra_reason` · `can_registra_reason_key`** con i suoi
+  `can_registra_reason_valori` (i segnaposto della frase: per la merce che manca
+  articolo e magazzino, per il seriale fuori posto il seriale e dove risulta), e
+  `stato_info_key`
   (la nota degli stati chiusi, `null` altrove);
 * `piano_riepilogo` — solo inventario: `n_righe`, `n_con_delta`,
   `n_invariate`, `n_non_contate`, `n_non_postabili`.
@@ -188,11 +217,20 @@ I rifiuti vengono dalla check, nell'ordine: documento non in `CONFIRM`
 la data è oggi o nel futuro, `E_MAG_INVENTARIO_GIORNO_APERTO`), una riga non
 postabile (**il codice della riga**, cioè il primo motivo di
 `fn_check_riga_magazzino`: per esempio `E_MAG_LOTTO_OBBLIGATORIO`,
-`E_MAG_UBICAZIONE_OBBLIGATORIA`, `E_MAG_ARTICOLO_NON_GESTITO`), il giorno chiuso
-(un inventario registrato ha già contato un articolo del documento a quella data
-o dopo, `E_MAG_REGISTRO_CHIUSO`), la merce già uscita (solo inventario: una
-differenza toglie più di quanto la posizione ha adesso,
-`E_MAG_GIACENZA_INSUFFICIENTE`). Rifiuta **tutto** il documento: nessun movimento
+`E_MAG_UBICAZIONE_OBBLIGATORIA`, `E_MAG_ARTICOLO_NON_GESTITO`), sul trasferimento le domande di
+riga sono tre: nello stesso magazzino le due ubicazioni
+(`E_MAG_TRASFERIMENTO_STESSA_POSIZIONE`), poi la partenza e l'arrivo; il giorno
+chiuso (un inventario registrato ha già contato un articolo del documento a
+quella data o dopo, in ogni magazzino che il documento tocca,
+`E_MAG_REGISTRO_CHIUSO`), la merce. Per l'inventario: una differenza toglie più
+di quanto la posizione ha adesso (`E_MAG_GIACENZA_INSUFFICIENTE`). Per rettifica e
+trasferimento (dal 2026-12-12): i movimenti che la registrazione scriverebbe,
+nel suo ordine (nel trasferimento l'uscita prima dell'entrata), ognuno sulla
+giacenza di adesso più ciò che i precedenti hanno spostato — la merce che manca
+o è bloccata per altri (`E_MAG_GIACENZA_INSUFFICIENTE`, `E_MAG_MERCE_BLOCCATA`;
+i blocchi non contano sulla rettifica né fra scaffali dello stesso magazzino) e
+il seriale fuori posto (`E_MAG_ASSET_POSIZIONE_INCOERENTE`). È la stessa check
+della capability: «Registra» è già spento col motivo prima del clic. Rifiuta **tutto** il documento: nessun movimento
 scritto, il documento resta in `CONFIRM`.
 
 ⚠️ Dopo la registrazione di un inventario gli **articoli contati** non accettano
@@ -231,15 +269,19 @@ Export: `…/piano/export/`. Sulla rettifica la rotta non esiste.
 ### 9. `GET /api/v1/magazzino/{famiglia}/{id}/righe/`
 
 Le righe della testata (liste `magazzino.inventario_righe` 71 ·
-`magazzino.rettifica_righe` 74). `search` senza 400 sotto soglia; senza
+`magazzino.rettifica_righe` 74 · `magazzino.trasferimento_righe` 119). `search` senza 400 sotto soglia; senza
 ordinamento, l'ordine di digitazione (`id ASC`).
 
 Riga (`RigaDocumentoInternoRow`): `id`, la FK col nome **fisico** della
-famiglia (`inventario_id` / `rettifica_id`), articolo (`articolo_id`, codice,
-descrizione, `articolo_requires_lotto`, `articolo_requires_serial`), la
-quantità col nome fisico (`qta_contata` / `qta_delta`), `qta_sistema` (solo
-inventario, la scrive la registrazione: la giacenza alla chiusura del suo giorno), `motivo` (solo rettifica),
-`costo_unitario`, ubicazione, lotto, seriale (id + codice), `meta`, audit.
+famiglia (`inventario_id` / `rettifica_id` / `trasferimento_id`), articolo
+(`articolo_id`, codice, descrizione, `articolo_requires_lotto`,
+`articolo_requires_serial`), la quantità col nome fisico (`qta_contata` /
+`qta_delta` / `qta`), `qta_sistema` (solo inventario, la scrive la
+registrazione: la giacenza alla chiusura del suo giorno), `motivo` (solo
+rettifica), `costo_unitario` (non sul trasferimento), l'ubicazione di ogni lato
+(`ubicazione_id` + `ubicazione_codice`; sul trasferimento `ubicazione_id_da` /
+`_a` + `ubicazione_da_codice` / `ubicazione_a_codice`), lotto, seriale (id +
+codice), `meta`, audit.
 
 Export: `…/righe/export/`.
 
@@ -247,8 +289,9 @@ Export: `…/righe/export/`.
 
 Payload: `articolo_id`, la quantità della famiglia (obbligatori, decimali
 esatti: sono gli argomenti del verbo di nascita), `motivo` (rettifica, al più
-64 caratteri), `costo_unitario` (vuoto = alla media corrente del registro),
-`ubicazione_id`, `lotto_id`, `asset_id`. Fuori da `DRAFT` il
+64 caratteri), `costo_unitario` (vuoto = alla media corrente del registro; non
+sul trasferimento), l'ubicazione di ogni lato (`ubicazione_id`; sul
+trasferimento `ubicazione_id_da` e `ubicazione_id_a`), `lotto_id`, `asset_id`. Fuori da `DRAFT` il
 guard di riga risponde `E_MAG_DOCUMENTO_RIGHE_CONGELATE` (409). Risposta: la
 riga, come la legge la rotta 9.
 
@@ -258,7 +301,8 @@ un fatto del conteggio — e il piano la dichiara `NON_POSTABILE`. Un rifiuto qu
 sarebbe una regola più stretta del modello, scritta fuori dal DB. Il form la
 mostra prima con la rotta 12.
 
-Vincoli tradotti col campo: `qta_contata >= 0`, `qta_delta <> 0`, costo non
+Vincoli tradotti col campo: `qta_contata >= 0`, `qta_delta <> 0`, `qta > 0`
+(trasferimento), ubicazioni da e a distinte (campo `ubicazione_id_a`), costo non
 negativo, quantità unitaria con un seriale (`E_MAGAZZINO_VALIDATION`); due righe
 d'inventario sulla **stessa posizione** (articolo, ubicazione, lotto, seriale)
 sono `E_MAG_INVENTARIO_RIGA_POSIZIONE_DUPLICATA` col campo `articolo_id` (R-2).
@@ -360,9 +404,9 @@ beneficiario.
 Il registro (lista `magazzino.movimenti` 77). Filtri: `magazzino_id`,
 `articolo_id`, `causale_id`, `data_da`/`data_a` (su `data_mov`, giorni **dell'azienda** (fuso `SYSTEM_FUSO_ORARIO`, confini calcolati dal DB col BB `predicato_giorno_operativo`, dal 2026-10-09), `data_a` incluso; il floor
 standard lo applica il frontend), `sorgente_tipo` (`config.sorgenti.codice_interno`:
-`INVENTARIO_RIGA`, `RETTIFICA_RIGA`, …), **`inventario_id` / `rettifica_id`**
-(i movimenti nati dalle righe di quel documento: è il deep-link dal documento
-`POSTED`), `search`. Senza ordinamento: `data_mov DESC, id DESC`.
+`INVENTARIO`, `RETTIFICA`, `TRASFERIMENTO`, …: il tipo del documento), **`inventario_id` / `rettifica_id` /
+`trasferimento_id`** (i movimenti nati dalle righe di quel documento: è il
+deep-link dal documento `POSTED`; al più uno), `search`. Senza ordinamento: `data_mov DESC, id DESC`.
 
 Riga (`MovimentoRow`): `id`, `data_mov`, articolo, magazzino, `qta` (firmata),
 `costo_unitario`, causale (`codice`, `descrizione`, `segno`), ubicazione, lotto,
@@ -382,11 +426,17 @@ Export: `…/movimenti/export/`.
 | `E_MAG_DOCUMENTO_TESTATA_CONGELATA` | CONFLITTO_STATO | modificare la testata fuori da `DRAFT` (il verbo, dal 2026-11-23) |
 | `E_MAG_DOCUMENTO_RIGHE_CONGELATE` | CONFLITTO_STATO | scrivere una riga fuori da `DRAFT` |
 | `E_MAG_DOCUMENTO_NON_ELIMINABILE` | CONFLITTO_STATO | eliminare fuori da `DRAFT` |
-| `E_MAG_DOCUMENTO_MAGAZZINO_IMMUTABILE` | CONFLITTO_STATO | cambiare il magazzino dopo la nascita (R-4; il BE non lo manda mai) |
+| `E_MAG_DOCUMENTO_MAGAZZINO_IMMUTABILE` | CONFLITTO_STATO | cambiare un magazzino della testata dopo la nascita (R-4; sul trasferimento partenza e arrivo; il BE non lo manda mai) |
+| `E_MAG_DOCUMENTO_PROVENIENZA_IMMUTABILE` | CONFLITTO_STATO | cambiare la provenienza (`sorgente_*`) dopo la nascita (il BE non la manda mai) |
+| `E_MAG_UBICAZIONE_DI_ALTRO_MAGAZZINO` | DATO_ERRATO | alla scrittura della riga (nascita e modifica, dal 2026-12-12: il guard della tabella delle righe), un'ubicazione di riga che non è del magazzino del suo lato: il campo è quello del lato (`ubicazione_id`, `ubicazione_id_da`, `ubicazione_id_a`) |
+| `E_MAG_TRASFERIMENTO_EMITTENTI_DIVERSI` | DATO_ERRATO | aprire un trasferimento fra magazzini di due aziende diverse |
+| `E_MAG_TRASFERIMENTO_STESSA_POSIZIONE` | DATO_ERRATO | alla registrazione, una riga di un trasferimento nello stesso magazzino senza le due ubicazioni |
+| `E_MAG_MERCE_BLOCCATA` | CONFLITTO_STATO | alla registrazione di un trasferimento fra due magazzini, la merce in uscita è bloccata per altri |
+| `E_MAG_ASSET_POSIZIONE_INCOERENTE` | CONFLITTO_STATO | alla registrazione di rettifica o trasferimento, il seriale non è dove il movimento lo cerca |
 | `E_MAG_DOCUMENTO_SENZA_RIGHE` | NON_ESEGUIBILE | registrare un documento vuoto |
 | `E_MAG_INVENTARIO_GIORNO_APERTO` | CONFLITTO_STATO | registrare un inventario di oggi o di un giorno futuro |
 | `E_MAG_REGISTRO_CHIUSO` | CONFLITTO_STATO | registrare un documento con la data di un giorno che un inventario registrato ha già contato, per un suo articolo |
-| `E_MAG_GIACENZA_INSUFFICIENTE` | CONFLITTO_STATO | alla registrazione, una differenza negativa maggiore della merce che c'è |
+| `E_MAG_GIACENZA_INSUFFICIENTE` | CONFLITTO_STATO | alla registrazione, un'uscita maggiore della merce che c'è: la differenza negativa dell'inventario, lo scarico della rettifica, la partenza del trasferimento |
 | `E_MAG_BLOCCO_SOLO_ARTICOLO` | DATO_ERRATO | il verbo chiamato con un lotto, un seriale o un'ubicazione: dall'API non si raggiunge (rotta 18-bis) |
 | `E_MAG_INVENTARIO_RIGA_POSIZIONE_DUPLICATA` | DATO_ERRATO | stessa posizione due volte nell'inventario, campo `articolo_id` (R-2) |
 | `E_PERMESSO_NEGATO` | NON_PERMESSO | registrare senza l'azione `registra_magazzino`; aprire o liberare un blocco senza `blocca_merce`; scrivere un documento interno (testata, righe, stato) senza il livello `TUTTO` sull'oggetto della famiglia (il verbo) |

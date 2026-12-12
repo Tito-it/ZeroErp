@@ -11,12 +11,13 @@
 //    non presidia.
 //
 // --- Deep-link dal documento POSTED --------------------------------------
-// `?inventario_id=…` (oppure `?rettifica_id=…`): apre il registro GIA'
+// `?inventario_id=…` (oppure `?rettifica_id=…`, `?trasferimento_id=…`: il
+// `filtroMovimenti` di ogni famiglia): apre il registro GIA'
 // filtrato sui movimenti nati dalle righe di quel documento.
 //
 // ⭐ `useIngressoDaQuery` (2026-12-08, D15 di brief-fe-content-tab-piu-schede-
 //    stessa-pagina, giro 5 gruppo 2): guard sulla rotta, `watch` e
-//    `onActivated`, una sola `replace` per i due parametri, e il link lo
+//    `onActivated`, una sola `replace` per i parametri, e il link lo
 //    consuma solo la scheda attiva. Prima era una copia a mano col solo
 //    `onActivated`: il link verso un registro gia' a video non arrivava.
 // ⚠️ Azzera il floor `data_da`: un documento registrato tre mesi fa ha
@@ -34,12 +35,13 @@ useReadonlyMode(READONLY_DOMAINS.MAGAZZINO)
 
 const store = useMovimentiStore({ diCasa: true })
 
-// I due parametri di deep-link, che sono anche i nomi dei filtri nello store.
-// L'ordine e' quello di `FAMIGLIE`: decide chi vince se arrivano tutti e due.
+// I parametri di deep-link (uno per famiglia), che sono anche i nomi dei filtri
+// nello store. L'ordine e' quello di `FAMIGLIE`: decide chi vince se ne
+// arrivano piu' d'uno.
 const CHIAVI_DEEP_LINK = Object.values(FAMIGLIE).map((f) => f.filtroMovimenti)
 
 // Scopo: il registro ristretto a UN documento.
-// Note: I due filtri sono ALTERNATIVI (un movimento nasce da una riga sola):
+// Note: I filtri sono ALTERNATIVI (un movimento nasce da una riga sola):
 //       vince il primo valido, l'altro si azzera. Lo decide UNA funzione sugli
 //       arrivati, cosi' ogni gestore applica la stessa scelta e il link si
 //       applica una volta sola.

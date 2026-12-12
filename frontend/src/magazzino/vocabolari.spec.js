@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Tid (Michele Carlo Titini)
 // Doc: JavaScript
-// Scopo: Il presidio delle DUE FAMIGLIE del documento interno (`FAMIGLIE`):
+// Scopo: Il presidio delle FAMIGLIE del documento interno (`FAMIGLIE`):
 //        ogni famiglia dichiara TUTTO cio' che i componenti unici (lista,
 //        dialog, drawer, form di riga) leggono — e le chiavi i18n costruite
 //        dalla radice della famiglia esistono nei locales VERI, in it e en.
-// Note: ⭐ E' il presidio di Q-1 (una implementazione, due configurazioni): il
-//       giorno in cui nasce la terza famiglia, o una proprieta' nuova, il
-//       rosso arriva da qui e non da un `undefined` nel render.
+// Note: ⭐ E' il presidio di Q-1 (una implementazione, una configurazione per
+//       famiglia): il giorno in cui nasce una famiglia, o una proprieta'
+//       nuova, il rosso arriva da qui e non da un `undefined` nel render.
 //       ⛔ Le chiavi `${f.i18n}.<foglia>` sono un punto cieco di
 //       `check_i18n_keys` (costruite dinamicamente): senza questo spec, una
 //       famiglia senza la sua riga nei locales mostrerebbe la CHIAVE a video.
@@ -19,7 +19,10 @@ import { describe, it, expect } from 'vitest'
 import it_ from '../locales/it.json'
 import en from '../locales/en.json'
 import { TAB_ENTITIES } from '../core/constants'
-import { FAMIGLIA, FAMIGLIE, SORGENTI_MOVIMENTO, STATI_DOCUMENTO_INTERNO } from './vocabolari'
+import { NAV_ICONS } from '../core/navigation'
+import {
+  FAMIGLIA, FAMIGLIE, SORGENTI_MOVIMENTO, STATI_DOCUMENTO_INTERNO, latiUbicazioneAttivi,
+} from './vocabolari'
 
 const LOCALES = { it: it_, en }
 
@@ -28,14 +31,15 @@ const LOCALES = { it: it_, en }
 const PROPRIETA = [
   'codice', 'singolare', 'rotta', 'listaCodice', 'listaRigheCodice', 'i18n',
   'campoQta', 'qtaZeroAmmessa', 'qtaMin', 'conMotivo', 'conDescrizione',
-  'haPiano', 'tabEntity', 'filtroMovimenti', 'sorgente',
+  'haPiano', 'tabEntity', 'filtroMovimenti', 'sorgente', 'icona', 'magazzini',
+  'ubicazioni', 'haCosto',
 ]
 
 // Le foglie i18n costruite da `${f.i18n}.` nei componenti (lista, dialog,
 // drawer). Una foglia nuova nel codice si aggiunge qui.
 const FOGLIE_I18N = [
   'titolo_singolare', 'nuovo', 'search_placeholder', 'aperto', 'eliminato',
-  'conferma_elimina', 'nessuna_riga',
+  'conferma_elimina', 'nessuna_riga', 'data_aiuto', 'magazzino_aiuto',
 ]
 
 function risolvi(locale, chiave) {
@@ -60,7 +64,7 @@ describe('FAMIGLIE — ogni famiglia dichiara tutto cio\' che i componenti leggo
 
   it.each(Object.values(FAMIGLIE))('$codice: i valori che il backend pretende', (f) => {
     // La quantita' ha il nome FISICO della colonna (types.py del backend).
-    expect(['qta_contata', 'qta_delta']).toContain(f.campoQta)
+    expect(['qta_contata', 'qta_delta', 'qta']).toContain(f.campoQta)
     // Il segmento di URL e il codice di lista sono coerenti con la famiglia.
     expect(f.listaCodice).toBe(`magazzino.${f.codice}`)
     expect(f.rotta).toBe(`magazzino-${f.codice}`)
@@ -71,11 +75,26 @@ describe('FAMIGLIE — ogni famiglia dichiara tutto cio\' che i componenti leggo
     expect(SORGENTI_MOVIMENTO).toContain(f.sorgente)
     // Il filtro del registro ha la forma `<singolare>_id`.
     expect(f.filtroMovimenti).toBe(`${f.singolare}_id`)
+    // L'icona e' una voce di NAV_ICONS (quella della voce di menu).
+    expect(NAV_ICONS[f.icona], `NAV_ICONS.${f.icona}`).toMatch(/^pi pi-/)
   })
 
-  it('le due famiglie differiscono dove il DB le distingue, e SOLO li\'', () => {
+  it.each(Object.values(FAMIGLIE))('$codice: i lati, come `Lato` di famiglie.py del backend', (f) => {
+    expect(f.magazzini.length).toBeGreaterThan(0)
+    expect(f.ubicazioni.length).toBe(f.magazzini.length)
+    // Ogni lato di ubicazione e' di un lato di magazzino della famiglia, e
+    // nello stesso ordine: il primo e' la PARTENZA.
+    f.ubicazioni.forEach((l, i) => expect(l.magazzino).toBe(f.magazzini[i]))
+    for (const l of [...f.magazzini, ...f.ubicazioni]) {
+      expect(Object.isFrozen(l)).toBe(true)
+      expect(l.colonna).toMatch(/^(magazzino|ubicazione)_id(_[a-z]+)?$/)
+    }
+  })
+
+  it('le famiglie differiscono dove il DB le distingue, e SOLO li\'', () => {
     const inv = FAMIGLIE[FAMIGLIA.INVENTARI]
     const rett = FAMIGLIE[FAMIGLIA.RETTIFICHE]
+    const trasf = FAMIGLIE[FAMIGLIA.TRASFERIMENTI]
     expect(inv.haPiano).toBe(true)
     expect(rett.haPiano).toBe(false)
     expect(inv.conMotivo).toBe(false)
@@ -88,6 +107,25 @@ describe('FAMIGLIE — ogni famiglia dichiara tutto cio\' che i componenti leggo
     expect(inv.qtaMin).toBe(0)
     expect(rett.qtaZeroAmmessa).toBe(false)
     expect(rett.qtaMin).toBeNull()
+    // Il trasferimento: quantita' positiva, niente costo ne' piano, due lati
+    // con i nomi delle colonne del DB.
+    expect(trasf.qtaZeroAmmessa).toBe(false)
+    expect(trasf.qtaMin).toBe(0)
+    expect([inv.haCosto, rett.haCosto, trasf.haCosto]).toEqual([true, true, false])
+    expect(trasf.haPiano || trasf.conMotivo || trasf.conDescrizione).toBe(false)
+    expect(trasf.magazzini.map((l) => l.colonna)).toEqual(['magazzino_id_from', 'magazzino_id_to'])
+    expect(trasf.ubicazioni.map((l) => l.colonna)).toEqual(['ubicazione_id_da', 'ubicazione_id_a'])
+    expect(inv.magazzini.map((l) => l.colonna)).toEqual(['magazzino_id'])
+    expect(rett.ubicazioni.map((l) => l.colonna)).toEqual(['ubicazione_id'])
+  })
+
+  it('la riga chiede l\'ubicazione di un lato solo se il SUO magazzino usa ubicazioni', () => {
+    const trasf = FAMIGLIE[FAMIGLIA.TRASFERIMENTI]
+    const soloArrivo = { magazzino_from_usa_ubicazioni: false, magazzino_to_usa_ubicazioni: true }
+    expect(latiUbicazioneAttivi(trasf, soloArrivo).map((l) => l.colonna)).toEqual(['ubicazione_id_a'])
+    expect(latiUbicazioneAttivi(FAMIGLIE[FAMIGLIA.INVENTARI], { magazzino_usa_ubicazioni: true })
+      .map((l) => l.colonna)).toEqual(['ubicazione_id'])
+    expect(latiUbicazioneAttivi(trasf, null)).toEqual([])
   })
 })
 
@@ -98,9 +136,16 @@ describe('FAMIGLIE — le chiavi i18n costruite dalla radice esistono in it e en
         const chiave = `${f.i18n}.${foglia}`
         expect(typeof risolvi(locale, chiave), `${chiave} manca in ${lang}`).toBe('string')
       }
-      // Le due foglie del form di riga costruite dal nome della quantita'.
-      for (const prefisso of ['campo', 'aiuto']) {
-        const chiave = `magazzino.documenti_interni.riga.${prefisso}_${f.campoQta}`
+      // Le chiavi costruite fuori dalla radice: dal nome della quantita', dai
+      // lati e dal singolare (il chip del registro dei movimenti).
+      const costruite = [
+        ...['campo', 'aiuto'].map((p) => `magazzino.documenti_interni.riga.${p}_${f.campoQta}`),
+        ...f.magazzini.map((l) => `magazzino.documenti_interni.${l.etichetta}`),
+        ...f.ubicazioni.map((l) => `magazzino.documenti_interni.riga.${l.etichetta}`),
+        `magazzino.movimenti.filtro_documento_${f.singolare}`,
+        `nav_menu.magazzino.${f.codice}`,
+      ]
+      for (const chiave of costruite) {
         expect(typeof risolvi(locale, chiave), `${chiave} manca in ${lang}`).toBe('string')
       }
     })

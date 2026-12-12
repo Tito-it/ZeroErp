@@ -2,8 +2,10 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-12
 
-**Riparte: il team BE/FE con la richiesta del giro 5** (§16.6), che porta anche le undici chiavi i18n senza cui il
-pre-commit rifiuta `lista_colonna.csv` (§16.7). Il giro 5 è chiuso lato DB: i dieci changeSet `20261211-11 … -20` e i
+**Riparte: la sessione DB**, con la richiesta del §16.9 (il trasferimento nello stesso magazzino senza ubicazioni nasce e non si
+registra mai) e con la Q27 (a) del §16.10 (si annulla solo una bozza, sulle tre famiglie), poi coi giri 6 e 7.
+Il giro 5 è chiuso anche lato BE/FE: la richiesta (§16.8), la verifica e la prova a video del trasferimento di Tid
+(2026-12-12, §16.11), tutto committato su `dev/backend-tid`. Il giro 5 è chiuso lato DB: i dieci changeSet `20261211-11 … -20` e i
 CSV sono applicati su dbdev il 2026-12-12, la verifica è fatta, la doc è rigenerata, i pgTAP sono verdi sul runner
 (§16.5, §16.7). In parallelo, a Tid, la prova a video del ritiro e del pannello (§15.7), col copione della
 [Parte III del collaudo](collaudo-in-app-magazzino.md).
@@ -59,13 +61,17 @@ riapre due, Q3 e Q9 (§12). Il giro 0 (la documentazione) è fatto, la doc rigen
 | 5 | ✅ sessione DB | Il giro 5: changeSet, CSV, pgTAP, pagine, guide, la concorrenza (2026-12-12) | §16.5 | 4-vicies-octies |
 | 5-bis | ✅ sessione DB | `/verifica-db` sul giro 5 (2026-12-12) | §16.7 | 5 |
 | 5-ter | ✅ Tid | Giro 5: apply su dbdev, doc rigenerata, pgTAP verdi (2026-12-12) | §16.7 | 5-bis |
-| 5-quater | team BE/FE ⏭️ | Giro 5: la richiesta, con le chiavi i18n delle liste 118 e 119 | §16.6 | 5-ter |
+| 5-quater | ✅ team BE/FE | Giro 5: la richiesta, con le chiavi i18n delle liste 118 e 119 (2026-12-12) | §16.6, §16.8 | 5-ter |
+| 5-quinquies | ✅ Tid | Giro 5: la prova a video del trasferimento (2026-12-12) | §16.8, §16.11 | 5-quater |
+| 5-sexies | sessione DB ⏭️ | Il trasferimento nato fermo: stesso magazzino senza ubicazioni (2026-12-12) | §16.9 | 5-ter |
+| 5-septies | ✅ Tid | Q27 (a): si annulla solo una bozza, sulle tre famiglie (2026-12-12) | §16.10 | — |
+| 5-octies | sessione DB | Q27: la matrice senza `CONFIRM → CANCEL`, con la sua metà BE/FE nello stesso rilascio | §16.10 | 5-septies |
 | 6 | sessione DB | Il giro dei metadati (COMMENT) | §7, §9 | 5 |
 | 7 | sessione DB | La guida del magazzino (decisione di Tid, 2026-12-05) | §5.1 | 5, 6 |
 | 8 | team BE/FE | Le ricadute dei giri di codice | §10 | 5 |
 
 **Decisioni aperte di Tid:** nessuna.
-**Da committare:** il giro 5 (changeSet, CSV, pgTAP, pagine, guide), l'analisi e la verifica (§16); il riallineamento di questa testata e della Q25, e la correzione del pannello delle causali (§15.7), verificata con `/verifica` (2026-12-11). Il giro 4 è committato, DB e BE/FE.
+**Da committare:** niente. Il lato BE/FE del giro 5 è committato su `dev/backend-tid` (2026-12-12, §16.11); il lato DB è nella PR #442, e così il giro 4, DB e BE/FE.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-05. **A chi:** Tid e team DB.
 > **Origine:** richiesta di Tid, 2026-12-05: una revisione dello schema `magazzino` sullo stile di
@@ -144,6 +150,7 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettagli
   * [x] Giro 5: l'analisi critica (2026-12-11, §16)
   * [x] Giro 5: Q26 (b), il via e il range `20261211-11 … -26` (Tid, 2026-12-12)
   * [x] Giro 5: changeSet, CSV, pgTAP, pagine, guide, la concorrenza con due sessioni (2026-12-12, §16.5)
+  * [x] Q27 (a): «Annulla» solo dalla bozza, per inventari, rettifiche e trasferimenti (Tid, 2026-12-12, §16.10)
   * [ ] Giro 5: `/verifica-db` (sessione nuova), poi l'apply e la suite (Tid)
   * [ ] Giro 5: la richiesta al team BE/FE (§16.6)
 * **Fase 5 — Il giro dei metadati** (§7)
@@ -1607,3 +1614,126 @@ dalla verifica era sugli undici pgTAP che scrivono a mano righe di documenti int
 * due corpi già applicati, `script.fn_check_rinuncia_reversibile` e `vendite.fn_annulla_accredito_riga_reso`, nei
   commenti chiamano ancora «guardia di `fn_annulla_reso`» il terzo posto del vincolo: è vero per il codice che il verbo
   solleva, e si corregge la prossima volta che quelle funzioni si toccano.
+
+### 16.8 Che cosa ha fatto il team BE/FE — 2026-12-12
+
+Sessione `dev/backend-tid`, sulla richiesta del §16.6. Tutte le righe sono chiuse.
+
+| # | Esito |
+| --- | --- |
+| 1 | ✅ **La famiglia del trasferimento.** BE: `TRASFERIMENTI` in `famiglie.py`, coi **lati** dichiarati (`Lato(colonna, prefisso)`: un magazzino e un'ubicazione per inventario e rettifica, due per il trasferimento, il primo è la partenza) e `ha_costo`. Ne derivano, senza `if`, le proiezioni (un JOIN per lato), le whitelist d'ordinamento (`documenti_sort_columns(f)`, `righe_sort_columns(f)`), la ricerca, il filtro `magazzino_id` (vale su qualunque lato), la nascita (`create_documento(f, magazzini_id=(…))`, un `bigint` per lato) e il filtro `trasferimento_id` del registro. Le liste 118 e 119 sono in `test_liste_configurabili_seed`, `test_ricerca_full_seed`, `test_lista_proiezione_campo_sorgente` e `test_ricerca_full_db`. FE: `FAMIGLIE.trasferimenti` con gli stessi lati, il dialog con due magazzini, il form con due ubicazioni (ciascuna del magazzino del suo lato), niente costo, l'header del drawer con partenza → arrivo, la rotta, il menu. I deep-link del registro dei movimenti non hanno più i nomi scritti a mano: store, chip e vista li prendono da `FAMIGLIE`. Le undici chiavi i18n ci sono, in it ed en |
+| 2 | ✅ `obsoleto_dal` in `MAGAZZINI_SORT_COLUMNS` e `UBICAZIONI_SORT_COLUMNS` |
+| 3 | ✅ Le quattro `reason_key`, in it ed en. «Registra» del drawer passa ora dalla sede unica `testoMotivi`, coi `valori` della capability |
+| 4 | ✅ Codici rigenerati (solo le due voci del giro); i due codici nuovi hanno il ripiego |
+| 5 | ✅ Inventario e rettifica accendevano già `ubicazione_id`; il form del trasferimento accende `ubicazione_id_da` e `ubicazione_id_a` |
+| 6 | ✅ R4.10 del collaudo era già aggiornata dalla sessione DB |
+| 7 | ✅ `api_resi.md`: l'annullo e i tre codici. Anche `api_magazzino.md` è aggiornata: il trasferimento, i lati, i codici |
+| 8 | ✅ Vedi la riga 1: il commit di `lista_colonna.csv` non è più bloccato |
+
+**Come è provato.** BE: 175 test sui moduli toccati, **col DB vero acceso** (`ZEROERP_TEST_DB_E2E=1`): il trasferimento
+nasce dal verbo, si ordina su ogni colonna e si cerca su testata e righe. Ruff e mypy puliti. FE: vitest sul dominio
+magazzino, su navigazione e icone (527 test), eslint, `check_i18n_keys`.
+
+**Trovato dai test col DB acceso, e corretto:**
+
+* il test che confronta le chiavi lette dal BE con `fn_documento_interno_colonne_ammesse` era rosso sul trasferimento.
+  Il DB elenca **l'arrivo** (`magazzino_id_to`) fra le colonne della nascita, e poi il verbo lo toglie (`c_argomenti`);
+  la partenza non la elenca. Sono argomenti del verbo, non chiavi di `p_campi`: il test li toglie entrambi. Per la
+  sessione DB è una piccola asimmetria da guardare: o tutti e due i lati in lista, o nessuno, come per il magazzino di
+  inventario e rettifica;
+* il pin degli stati (`test_stati_documento_interno`) guardava due `CHECK`: ora fa un giro su `FAMIGLIE`, e il
+  trasferimento è dentro.
+
+**Note per la sessione DB.**
+
+* `registra_reason.merce_non_disponibile` copre due codici con `valori` di forma diversa
+  (`E_MAG_GIACENZA_INSUFFICIENTE` quattro, `E_MAG_MERCE_BLOCCATA` cinque): la frase usa solo `{0}` (articolo) e `{1}`
+  (magazzino), che sono uguali in tutti e due. Se un giorno servisse la quantità, servono due chiavi;
+* l'asimmetria di `magazzino_id_to` qui sopra.
+
+**Guide e note di dominio** (`guide_coinvolte.py` sui file del lavoro): `_documenti-interni` **coerente** (le tre
+famiglie, partenza e arrivo, il perimetro della partenza); `_dominio-magazzino` era **indietro**: fra le cose che mancano
+c'era ancora «una strada dall'applicazione per il trasferimento interno». La voce è tolta in questo giro. Le guide
+`configurazione-liste`, `uso-di-obsoleto` e `storicizzazione-tabelle` citano gli oggetti ma non ne descrivono il
+comportamento toccato: **coerenti**.
+
+**Resta a Tid:** la prova a video. Si apre un trasferimento fra due magazzini (uno a ubicazioni), si scrivono due righe,
+si conferma e si registra. Il registro dei movimenti si apre filtrato dal documento. Poi lo stesso fra due scaffali
+dello stesso magazzino.
+
+### 16.9 Il trasferimento nello stesso magazzino senza ubicazioni — 2026-12-12
+
+Segnalato da Tid durante `/verifica` del lato BE/FE: nel dialog del trasferimento si può scegliere lo stesso magazzino in
+partenza e in arrivo. Verificato sul modello, non sui dati.
+
+* **È ammesso per decisione**, e resta: P-4 di `work-done/2026/brief-db-magazzino-lotto-3-scarico-da-ddt.md`
+  (2026-09-28) ha tolto `chk_mag_trasferimenti_da_a_distinti` per lo spostamento fra due scaffali dello stesso
+  magazzino; la regola che lo sostituisce è il ramo (a) di `script.fn_check_documento_interno_registrabile`: nello
+  stesso magazzino ogni riga porta `ubicazione_id_da` e `ubicazione_id_a`, altrimenti
+  `E_MAG_TRASFERIMENTO_STESSA_POSIZIONE` alla registrazione.
+* **Il buco**: se quel magazzino **non** `usa_ubicazioni`, la riga non può portare un'ubicazione
+  (`script.fn_check_riga_magazzino`, regola 8, e il guard di riga), e senza ubicazioni il ramo (a) la rifiuta. Il
+  documento è quindi **non registrabile per costruzione**, qualunque riga si scriva; eppure
+  `magazzino.fn_aggiungi_trasferimento` lo fa nascere, e l'operatore lo scopre solo al clic su «Registra», dopo aver
+  scritto le righe. È lo stesso difetto che il giro 5 ha tolto altrove: la regola detta dopo il lavoro, non prima.
+* **Richiesta alla sessione DB**: la nascita (il verbo, o un guard della testata che copre anche le scritture non dal
+  verbo) rifiuta partenza = arrivo quando il magazzino non usa le ubicazioni, con un codice nuovo (DATO_ERRATO, campo
+  `magazzino_id_to`, il lato che l'operatore sceglie per ultimo) e il suo ripiego. Da guardare insieme: un magazzino che
+  passa a `usa_ubicazioni = false` con un trasferimento su sé stesso ancora aperto. `trgfn_magazzini_guard_usa_ubicazioni`
+  **non** lo copre: guarda i movimenti e le bolle in viaggio, e dichiara che «le bozze e i blocchi non contano» (COMMENT
+  letto il 2026-12-12). Senza un presidio anche lì, la regola rientra dalla porta dell'anagrafica.
+* **Lato BE/FE, dopo il DB**: nessun ripiego nell'attesa. Quando il codice c'è: rigenerare i codici, e il dialog
+  `ApriDocumentoInternoDialog` accende il campo da `campiErrati` senza altro lavoro (il `campo` del contesto è la colonna
+  del lato). Il collaudo del §16.8 aggiunge il caso: stesso magazzino senza ubicazioni → rifiutato all'apertura.
+
+### 16.10 Q27 — Si annulla solo una bozza — 2026-12-12
+
+**Q27 — Da quali stati si annulla un documento interno?** Oggi la matrice comune
+(`magazzino.fn_documento_interno_transizioni`) dice `DRAFT → {CONFIRM, CANCEL}`, `CONFIRM → {POSTED, CANCEL, DRAFT}`.
+Tid propone, in `/verifica` sul trasferimento, che «Annulla» valga solo in bozza. Le strade: (a) per le tre famiglie,
+togliendo `CONFIRM → CANCEL` dalla matrice comune; (b) per il solo trasferimento, con una matrice per famiglia.
+
+**Decisa da Tid il 2026-12-12: (a).** La matrice resta una sola, come vuole il Lotto 2
+(`work-done/2026/brief-db-magazzino-lotto-2-motore.md`, «davvero una matrice sola»): questa decisione ne cambia una
+riga, non la forma. Da confermato si annulla ancora, in due passi: «Riapri» (`CONFIRM → DRAFT`), poi «Annulla». Nessun
+documento resta senza uscita: `CONFIRM` conserva `POSTED` e `DRAFT`.
+
+**Richiesta alla sessione DB** (giro nuovo, numero e range da `prossimo_changeset.py`):
+
+* `magazzino.fn_documento_interno_transizioni`: `CONFIRM → {POSTED, DRAFT}`, col COMMENT. Ne seguono senza altro
+  lavoro i suoi due lettori: `magazzino.trgfn_documento_interno_guard_transizione` rifiuta `CONFIRM → CANCEL`
+  (`E_MAG_DOCUMENTO_TRANSIZIONE_NON_AMMESSA`, codice esistente), e `script.fn_available_actions_documento_interno` non
+  propone più «Annulla» su un confermato. Verificare che nessun altro corpo DB porti un documento interno da `CONFIRM`
+  a `CANCEL` (job, storni, verbi di provenienza): se c'è, passa da `DRAFT` o la regola ha un'eccezione da dichiarare.
+* i pgTAP sulle transizioni e sulla capability, la nota `_documenti-interni` (riga 36: «da confermato si torna in bozza
+  o si annulla»), il manual della funzione.
+
+**La metà BE/FE, nello stesso rilascio** (il DB cambia per primo; i lettori sotto sono quelli trovati il 2026-12-12, e
+la richiesta al team è di censire anche gli altri che contano su «un confermato si annulla»):
+
+| Dove | Che cosa |
+| --- | --- |
+| `backend/apps/magazzino/tests/db/test_documento_interno_db.py` (~r. 465-471) | In `CONFIRM` le azioni attese diventano `{"DRAFT"}`, e `CONFIRM → CANCEL` va fra i rifiuti del guard. Diventa rosso all'apply: va nello stesso giro |
+| `docs/it/backend/magazzino/manual/api_magazzino.md` (r. 38, §stato) | La matrice: `CANCEL` solo da `DRAFT` |
+| `frontend/src/magazzino/vocabolari.js` (r. 30) | Il commento della matrice |
+| `docs/it/dev/work-in-progress/collaudo-in-app-magazzino.md` (1.5) | Da confermato: «Riapri» presente, «Annulla» **assente** |
+
+`STATI_RICHIEDIBILI` resta com'è: `CANCEL` si chiede ancora, dalla bozza. Il drawer disegna i pulsanti dalla capability e
+non cambia.
+
+### 16.11 La verifica e la prova a video del lato BE/FE — 2026-12-12
+
+* **`/verifica`** sul lato BE/FE del giro 5 (sessione `dev/backend-tid`): nessun difetto di comportamento. Rilanciati
+  175 test BE col DB vero (nessuno saltato), 60 vitest del dominio, ruff, eslint, `check_i18n_keys`,
+  `check_classi_morte`; gli indici BB rigenerati sono identici. Corretti due commenti rimasti alle due famiglie
+  (`types.py`, `DocumentiInterniSearchTable.vue`).
+* **La doc delle API** riletta contro il codice e contro la check di registrazione: `api_magazzino.md` era indietro su
+  quattro punti, corretti — i `can_registra_reason_valori` della capability; i rifiuti della registrazione di rettifica
+  e trasferimento (la merce e il seriale, nell'ordine dei movimenti; le tre domande di riga del trasferimento);
+  `E_MAG_UBICAZIONE_DI_ALTRO_MAGAZZINO` alla scrittura della riga, non solo alla registrazione; i codici del
+  trasferimento nella tabella. `api_anagrafiche_magazzino.md`: `obsoleto_dal` fra le colonne ordinabili dei magazzini.
+  `api_resi.md` coerente.
+* **La prova a video del trasferimento** (Tid): passata. Ne sono nate due richieste alla sessione DB, il §16.9 (lo stesso
+  magazzino senza ubicazioni) e la Q27 del §16.10 (si annulla solo una bozza).
+* Resta aperta, a Tid, la prova a video del giro 4 (§15.7).
+

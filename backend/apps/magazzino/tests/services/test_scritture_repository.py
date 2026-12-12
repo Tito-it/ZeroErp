@@ -36,7 +36,7 @@ from unittest.mock import MagicMock, patch
 from django.test import SimpleTestCase
 
 from apps.magazzino.db.anagrafiche_magazzino_repository import AnagraficheMagazzinoRepository
-from apps.magazzino.db.famiglie import INVENTARI, RETTIFICHE
+from apps.magazzino.db.famiglie import INVENTARI, RETTIFICHE, TRASFERIMENTI
 from apps.magazzino.db.magazzino_repository import MagazzinoRepository
 
 # I verbi passano tutti da `esegui_verbo` (BB core `sql_write_helpers`): il cursore si
@@ -154,14 +154,23 @@ class DocumentoInternoScrittureTests(SimpleTestCase):
     def test_la_testata_nasce_dal_verbo_della_famiglia(self):
         conn, cursor = _connessione()
         with patch(_VERBO_CONN, conn):
-            self.assertEqual(self.repo.create_documento(RETTIFICHE, magazzino_id=7, campi={}), 42)
+            self.assertEqual(self.repo.create_documento(RETTIFICHE, magazzini_id=(7,), campi={}), 42)
             sql, params = cursor.execute.call_args.args
             self.assertIn("magazzino.fn_aggiungi_rettifica(%s::bigint, %s::jsonb)", sql)
             self.assertEqual((params[0], json.loads(params[1])), (7, {}))
-            self.repo.create_documento(INVENTARI, magazzino_id=7, campi={"data": date(2026, 9, 1)})
+            self.repo.create_documento(INVENTARI, magazzini_id=(7,), campi={"data": date(2026, 9, 1)})
         sql, params = cursor.execute.call_args.args
         self.assertIn("magazzino.fn_aggiungi_inventario(%s::bigint, %s::jsonb)", sql)
         self.assertEqual(json.loads(params[1]), {"data": "2026-09-01"})
+        # Il trasferimento ha due lati: partenza e arrivo, nell'ordine dichiarato.
+        with patch(_VERBO_CONN, conn):
+            self.repo.create_documento(TRASFERIMENTI, magazzini_id=(7, 8), campi={})
+        sql, params = cursor.execute.call_args.args
+        self.assertIn("magazzino.fn_aggiungi_trasferimento(%s::bigint, %s::bigint, %s::jsonb)", sql)
+        self.assertEqual(tuple(params[:2]), (7, 8))
+        # Un lato mancante non arriva al DB.
+        with patch(_VERBO_CONN, conn), self.assertRaises(RuntimeError):
+            self.repo.create_documento(TRASFERIMENTI, magazzini_id=(7,), campi={})
 
     # 8. La coppia (documento, riga) e' la chiave del verbo comune, con la
     #    famiglia del DB davanti; una chiave a null svuota.

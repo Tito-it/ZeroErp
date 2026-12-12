@@ -521,6 +521,7 @@
       "magazzini": "Magazzini",
       "inventari": "Inventari",
       "rettifiche": "Rettifiche",
+      "trasferimenti": "Trasferimenti",
       "disponibilita": "Disponibilità",
       "movimenti": "Movimenti"
     }
@@ -4661,7 +4662,9 @@
       "azione_conferma": "Conferma reso",
       "azione_annulla": "Annulla reso",
       "annulla_reason": {
-        "con_accrediti": "Il reso ha un accredito registrato: annulla prima l'accredito sulla riga, poi il reso."
+        "con_accrediti": "Il reso ha un accredito registrato: annulla prima l'accredito sulla riga, poi il reso.",
+        "rispedito": "Il reso è già stato ri-spedito: non si annulla più.",
+        "merce_uscita": "La merce che il reso ha riportato è già ripartita. Articolo {0}, magazzino {1}: ci sono {2} pezzi, l'annullo ne toglierebbe {3}."
       },
       "azione_reason": {
         "magazzino_mancante": "Il reso non indica il magazzino in cui rientra la merce: sceglilo sulla testata, poi conferma.",
@@ -5405,6 +5408,7 @@
     },
     "inventari": {
       "data_aiuto": "Vale il conteggio alla fine di questo giorno, e si registra dal giorno dopo. Se conti al mattino, prima di ogni movimento, metti la data di ieri.",
+      "magazzino_aiuto": "Il magazzino si sceglie ora e non si cambia più: decide il perimetro e se le righe chiedono l'ubicazione.",
       "col_data": "Data",
       "col_stato": "Stato",
       "col_magazzino_codice": "Magazzino",
@@ -5433,7 +5437,10 @@
       "col_asset_seriale": "Seriale",
       "col_id": "Id riga",
       "col_qta_delta": "Delta",
-      "col_motivo": "Motivo"
+      "col_motivo": "Motivo",
+      "col_qta": "Quantità",
+      "col_ubicazione_da_codice": "Da ubicazione",
+      "col_ubicazione_a_codice": "A ubicazione"
     },
     "piano": {
       "col_articolo_codice": "Articolo",
@@ -5464,6 +5471,7 @@
     },
     "rettifiche": {
       "data_aiuto": "La data della correzione: decide la data dei movimenti alla registrazione.",
+      "magazzino_aiuto": "Il magazzino si sceglie ora e non si cambia più: decide il perimetro e se le righe chiedono l'ubicazione.",
       "col_data": "Data",
       "col_stato": "Stato",
       "col_magazzino_codice": "Magazzino",
@@ -5507,6 +5515,7 @@
       "filtro_sorgente": "Sorgente",
       "filtro_documento_inventario": "Movimenti dell'inventario #{id}",
       "filtro_documento_rettifica": "Movimenti della rettifica #{id}",
+      "filtro_documento_trasferimento": "Movimenti del trasferimento #{id}",
       "filtro_documento_rimuovi": "Togli il filtro",
       "sorgente": {
         "INVENTARIO": "Inventario",
@@ -5528,7 +5537,8 @@
       "filtro_stato": "Stato",
       "campo_magazzino": "Magazzino",
       "campo_magazzino_placeholder": "Scegli il magazzino",
-      "magazzino_aiuto": "Il magazzino si sceglie ora e non si cambia più: decide il perimetro e se le righe chiedono l'ubicazione.",
+      "campo_magazzino_from": "Magazzino di partenza",
+      "campo_magazzino_to": "Magazzino di arrivo",
       "campo_data": "Data",
       "campo_descrizione": "Descrizione",
       "apri_conferma": "Apri",
@@ -5554,7 +5564,9 @@
         "righe_non_postabili": "Una o più righe non passerebbero la registrazione: correggile nell'elenco delle righe.",
         "giorno_non_finito": "L'inventario si registra quando il suo giorno è finito.",
         "registro_chiuso": "Un articolo è già stato contato da un inventario a questa data o dopo.",
-        "merce_gia_uscita": "Una differenza toglie più merce di quella rimasta: a registro manca un'entrata."
+        "merce_gia_uscita": "Una differenza toglie più merce di quella rimasta: a registro manca un'entrata.",
+        "merce_non_disponibile": "Articolo {0}, magazzino {1}: una riga toglie più merce di quella disponibile in quel momento, o la trova bloccata per altri.",
+        "seriale_fuori_posto": "Il seriale {0} non può fare questo movimento: a registro risulta {1}."
       },
       "registra": {
         "azione": "Registra",
@@ -5578,10 +5590,14 @@
         "aiuto_qta_contata": "Quanto c'è a scaffale, nell'unità base. Zero è un dato: la posizione è vuota.",
         "campo_qta_delta": "Correzione",
         "aiuto_qta_delta": "Positiva carica, negativa scarica. Non può essere zero.",
+        "campo_qta": "Quantità",
+        "aiuto_qta": "Quanto si sposta, nell'unità base. Sempre positiva: la direzione la dicono partenza e arrivo.",
         "campo_motivo": "Motivo",
         "campo_costo": "Costo unitario",
         "aiuto_costo": "Vuoto = alla media corrente del registro.",
         "campo_ubicazione": "Ubicazione",
+        "campo_ubicazione_da": "Ubicazione di partenza",
+        "campo_ubicazione_a": "Ubicazione di arrivo",
         "campo_ubicazione_placeholder": "Scegli l'ubicazione",
         "campo_lotto": "Lotto",
         "campo_lotto_placeholder": "Scegli il lotto",
@@ -5720,6 +5736,25 @@
       "hint_data_arrivo": "Da questa data si conta la rotazione (FIFO).",
       "hint_data_scadenza": "Vuota = il lotto non scade. Non puo’ precedere l’arrivo.",
       "hint_attivo": "Spento, il lotto non si propone piu’ nei movimenti."
+    },
+    "trasferimenti": {
+      "data_aiuto": "La data dello spostamento: decide la data dei movimenti alla registrazione.",
+      "magazzino_aiuto": "Partenza e arrivo si scelgono ora e non si cambiano più; possono essere lo stesso magazzino, per spostare fra due ubicazioni. Ognuno decide se le righe chiedono l'ubicazione da cui la merce parte o in cui arriva.",
+      "titolo_singolare": "Trasferimento",
+      "nuovo": "Nuovo trasferimento",
+      "search_placeholder": "Cerca per magazzino…",
+      "aperto": "Trasferimento aperto",
+      "eliminato": "Trasferimento eliminato",
+      "conferma_elimina": "Eliminare il trasferimento #{id}? Si elimina solo una bozza.",
+      "nessuna_riga": "Il trasferimento non ha ancora righe: aggiungi la merce da spostare.",
+      "col_data": "Data",
+      "col_stato": "Stato",
+      "col_magazzino_from_codice": "Da magazzino",
+      "col_magazzino_to_codice": "A magazzino",
+      "col_righe_count": "Righe",
+      "col_data_insert": "Creato il",
+      "col_user_insert": "Creato da",
+      "col_id": "Id"
     }
   },
   "dash_mesi": {

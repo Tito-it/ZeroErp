@@ -52,9 +52,9 @@ from apps.magazzino.db.famiglie import FAMIGLIE, FamigliaDocumentoInterno
 from apps.magazzino.db.magazzino_repository import (
     DISPONIBILITA_ARTICOLI_SORT_COLUMNS,
     DISPONIBILITA_SORT_COLUMNS,
-    DOCUMENTI_SORT_COLUMNS,
     MOVIMENTI_SORT_COLUMNS,
     PIANO_SORT_COLUMNS,
+    documenti_sort_columns,
     righe_sort_columns,
 )
 from apps.magazzino.services import consultazione_service, magazzino_service
@@ -72,8 +72,8 @@ from apps.core.api.openapi_params import param_ricerca_full, parametri_finestra,
 #    l'azione non e' ASSEGNATA a un profilo, `fn_check_azione_processo`
 #    risponde `false` per tutti tranne i super admin — fail-closed, che e' il
 #    verso giusto in cui sbagliare.
-# ⭐ Una sola azione per la famiglia (inventari e rettifiche): il verbo e'
-#    lo stesso e la matrice e' la stessa.
+# ⭐ Una sola azione per la famiglia (inventari, rettifiche, trasferimenti):
+#    i verbi la chiedono tutti, e la matrice e' la stessa.
 PERMESSO_REGISTRA = "registra_magazzino"
 
 # Il blocco manuale (Lotto 3 D-L3-j): un'azione sua, perche' un blocco e' una
@@ -107,14 +107,26 @@ def _filtri_documenti(qp) -> dict:
 #  La factory del documento interno
 # ══════════════════════════════════════════════════════════════════
 
-# Scopo: Costruisce le view di UNA famiglia (inventari | rettifiche): lista +
+# Scopo: Costruisce le view di UNA famiglia (inventari | rettifiche |
+#        trasferimenti): lista +
 #        export, crea, dettaglio/PATCH/DELETE, `stato/`, `registra/`, righe
 #        (lista + export + CRUD) e — solo inventario — `piano/` + export.
 #        Torna un dict `{nome: view}` che `urls_v1` monta sotto `<famiglia>/`.
 def build_documento_interno_views(f: FamigliaDocumentoInterno) -> dict[str, type[DomainAPIView]]:
-    prefisso = f.singolare.capitalize()          # Inventario | Rettifica
+    prefisso = f.singolare.capitalize()          # Inventario | Rettifica | Trasferimento
     op = f.singolare                             # per gli operation_id
     codice = f.codice
+    # I campi dello schema che dipendono dalla FORMA della famiglia: i
+    # magazzini della nascita, gli scaffali e il costo della riga.
+    campi_magazzini = {lato.colonna: serializers.IntegerField() for lato in f.magazzini}
+
+    def _campi_posizione() -> dict[str, serializers.Field]:
+        return {
+            **({"costo_unitario": serializers.DecimalField(max_digits=18, decimal_places=6, required=False, allow_null=True)} if f.ha_costo else {}),
+            **{lato.colonna: serializers.IntegerField(required=False, allow_null=True) for lato in f.ubicazioni},
+            "lotto_id": serializers.IntegerField(required=False, allow_null=True),
+            "asset_id": serializers.IntegerField(required=False, allow_null=True),
+        }
 
     class _Lista(DomainAPIView):
         area_funzionale = AREA
@@ -132,7 +144,7 @@ def build_documento_interno_views(f: FamigliaDocumentoInterno) -> dict[str, type
                 OpenApiParameter(name="data_da", type=str, location=OpenApiParameter.QUERY, required=False),
                 OpenApiParameter(name="data_a", type=str, location=OpenApiParameter.QUERY, required=False),
                 _PARAM_SEARCH,
-                *parametri_ordinamento(DOCUMENTI_SORT_COLUMNS, senza="data DESC, id DESC.", verso="asc; desc sulle colonne data"), *parametri_finestra(),
+                *parametri_ordinamento(documenti_sort_columns(f), senza="data DESC, id DESC.", verso="asc; desc sulle colonne data"), *parametri_finestra(),
             ],
             responses={200: RISPOSTA_GENERICA},
         )
@@ -155,14 +167,14 @@ def build_documento_interno_views(f: FamigliaDocumentoInterno) -> dict[str, type
             request=inline_serializer(
                 name=f"Magazzino{prefisso}Create",
                 fields={
-                    "magazzino_id": serializers.IntegerField(),
+                    **campi_magazzini,
                     "data": serializers.DateField(required=False),
                     **({"descrizione": serializers.CharField(required=False, max_length=magazzino_service.MAX_DESCRIZIONE_DOCUMENTO)} if f.ha_descrizione else {}),
                 },
             ),
             responses={200: RISPOSTA_GENERICA},
         )
-        # Scopo: Crea via POST la BOZZA. Il magazzino si sceglie qui e basta.
+        # Scopo: Crea via POST la BOZZA. I magazzini si scelgono qui e basta.
         def post(self, request: Request) -> JsonResponse:
             return handle_post_json(
                 request,
@@ -178,7 +190,7 @@ def build_documento_interno_views(f: FamigliaDocumentoInterno) -> dict[str, type
 
         @extend_schema(
             operation_id=f"magazzino_{codice}_export",
-            parameters=[PARAM_FORMATO, *parametri_ordinamento(DOCUMENTI_SORT_COLUMNS, verso="asc; desc sulle colonne data"), *parametri_finestra()],
+            parameters=[PARAM_FORMATO, *parametri_ordinamento(documenti_sort_columns(f), verso="asc; desc sulle colonne data"), *parametri_finestra()],
             responses=RISPOSTE_EXPORT,
         )
         # Scopo: Il file della lista, con gli stessi filtri e ordinamento.
@@ -323,10 +335,7 @@ def build_documento_interno_views(f: FamigliaDocumentoInterno) -> dict[str, type
                     "articolo_id": serializers.UUIDField(),
                     f.col_qta: serializers.DecimalField(max_digits=18, decimal_places=6),
                     **({"motivo": serializers.CharField(required=False, allow_null=True, max_length=magazzino_service.MAX_MOTIVO_RIGA)} if f.con_motivo else {}),
-                    "costo_unitario": serializers.DecimalField(max_digits=18, decimal_places=6, required=False, allow_null=True),
-                    "ubicazione_id": serializers.IntegerField(required=False, allow_null=True),
-                    "lotto_id": serializers.IntegerField(required=False, allow_null=True),
-                    "asset_id": serializers.IntegerField(required=False, allow_null=True),
+                    **_campi_posizione(),
                 },
             ),
             responses={200: RISPOSTA_GENERICA},
@@ -376,10 +385,7 @@ def build_documento_interno_views(f: FamigliaDocumentoInterno) -> dict[str, type
                     "articolo_id": serializers.UUIDField(required=False),
                     f.col_qta: serializers.DecimalField(max_digits=18, decimal_places=6, required=False),
                     **({"motivo": serializers.CharField(required=False, allow_null=True, max_length=magazzino_service.MAX_MOTIVO_RIGA)} if f.con_motivo else {}),
-                    "costo_unitario": serializers.DecimalField(max_digits=18, decimal_places=6, required=False, allow_null=True),
-                    "ubicazione_id": serializers.IntegerField(required=False, allow_null=True),
-                    "lotto_id": serializers.IntegerField(required=False, allow_null=True),
-                    "asset_id": serializers.IntegerField(required=False, allow_null=True),
+                    **_campi_posizione(),
                 },
             ),
             responses={200: RISPOSTA_GENERICA},
@@ -478,9 +484,10 @@ def build_documento_interno_views(f: FamigliaDocumentoInterno) -> dict[str, type
 
 VISTE_INVENTARI = build_documento_interno_views(FAMIGLIE["inventari"])
 VISTE_RETTIFICHE = build_documento_interno_views(FAMIGLIE["rettifiche"])
+VISTE_TRASFERIMENTI = build_documento_interno_views(FAMIGLIE["trasferimenti"])
 
 
-# ⚠️ Le quattro view di LISTA con il `lista_codice` LETTERALE nel corpo della
+# ⚠️ Le sei view di LISTA con il `lista_codice` LETTERALE nel corpo della
 #    classe: lo pretende `test_perimetro_emittente_copertura`, che legge il
 #    SORGENTE con `ast` (senza importare le view) e non puo' vedere un
 #    attributo assegnato da una factory — per lui `lista_codice = f.lista_codice`
@@ -505,9 +512,18 @@ class ApiRettificaRigheList(VISTE_RETTIFICHE["righe"]):  # type: ignore[valid-ty
     lista_codice = "magazzino.rettifica_righe"
 
 
+class ApiTrasferimentiList(VISTE_TRASFERIMENTI["lista"]):  # type: ignore[valid-type, misc, name-defined]  # base costruita da una fabbrica
+    lista_codice = "magazzino.trasferimenti"
+
+
+class ApiTrasferimentoRigheList(VISTE_TRASFERIMENTI["righe"]):  # type: ignore[valid-type, misc, name-defined]  # base costruita da una fabbrica
+    lista_codice = "magazzino.trasferimento_righe"
+
+
 for _viste, _lista, _righe in (
     (VISTE_INVENTARI, ApiInventariList, ApiInventarioRigheList),
     (VISTE_RETTIFICHE, ApiRettificheList, ApiRettificaRigheList),
+    (VISTE_TRASFERIMENTI, ApiTrasferimentiList, ApiTrasferimentoRigheList),
 ):
     for _classe, _chiave in ((_lista, "lista"), (_righe, "righe")):
         if _classe.lista_codice != _viste[_chiave].lista_codice:
@@ -839,6 +855,7 @@ def _filtri_movimenti(qp) -> dict:
         "sorgente_codice_interno": qp_str_upper(qp.get("sorgente_tipo")),
         "inventario_id": qp_int_optional(qp.get("inventario_id"), "inventario_id"),
         "rettifica_id": qp_int_optional(qp.get("rettifica_id"), "rettifica_id"),
+        "trasferimento_id": qp_int_optional(qp.get("trasferimento_id"), "trasferimento_id"),
         "search": qp_str(qp.get("search")),
     }
 
@@ -864,6 +881,7 @@ _PARAMS_MOVIMENTI = [
         description="I movimenti di QUESTO inventario (deep-link dal documento POSTED).",
     ),
     OpenApiParameter(name="rettifica_id", type=int, location=OpenApiParameter.QUERY, required=False),
+    OpenApiParameter(name="trasferimento_id", type=int, location=OpenApiParameter.QUERY, required=False),
     _PARAM_SEARCH,
 ]
 

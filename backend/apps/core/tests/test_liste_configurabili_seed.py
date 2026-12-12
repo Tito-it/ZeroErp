@@ -519,10 +519,15 @@ _LISTE: tuple[tuple[str, object], ...] = (
     # whitelist; le righe NO — la chiave della quantita' e' fisica e diversa
     # (`qta_contata` / `qta_delta`), e una whitelist unica dichiarerebbe su
     # ogni famiglia una colonna che la sua SELECT non ha (un 500 «ammesso»).
+    # ⭐ Dal 2026-12-12 anche le testate hanno una whitelist per famiglia: il
+    #    trasferimento ha due magazzini (`magazzino_from_codice`,
+    #    `magazzino_to_codice`), le altre due uno (`magazzino_codice`).
     ("magazzino.inventari",
-     _da_costante("apps.magazzino.db.magazzino_repository", "DOCUMENTI_SORT_COLUMNS")),
+     _da_costante("apps.magazzino.db.magazzino_repository", "INVENTARI_SORT_COLUMNS")),
     ("magazzino.rettifiche",
-     _da_costante("apps.magazzino.db.magazzino_repository", "DOCUMENTI_SORT_COLUMNS")),
+     _da_costante("apps.magazzino.db.magazzino_repository", "RETTIFICHE_SORT_COLUMNS")),
+    ("magazzino.trasferimenti",
+     _da_costante("apps.magazzino.db.magazzino_repository", "TRASFERIMENTI_SORT_COLUMNS")),
     # Righe dei documenti di vendita (2026-09-28, brief-db-liste-righe-documento
     # lotto A): whitelist sulla classe del repository, via il mixin.
     ("vendite.preventivo_righe",
@@ -549,6 +554,8 @@ _LISTE: tuple[tuple[str, object], ...] = (
      _da_costante("apps.magazzino.db.magazzino_repository", "INVENTARIO_RIGHE_SORT_COLUMNS")),
     ("magazzino.rettifica_righe",
      _da_costante("apps.magazzino.db.magazzino_repository", "RETTIFICA_RIGHE_SORT_COLUMNS")),
+    ("magazzino.trasferimento_righe",
+     _da_costante("apps.magazzino.db.magazzino_repository", "TRASFERIMENTO_RIGHE_SORT_COLUMNS")),
     ("magazzino.inventario_piano",
      _da_costante("apps.magazzino.db.magazzino_repository", "PIANO_SORT_COLUMNS")),
     ("magazzino.disponibilita",

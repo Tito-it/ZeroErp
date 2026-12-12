@@ -39,6 +39,7 @@ import { useStoreFilterBindings } from '../../core/composables/useStoreFilterBin
 import { exportMovimenti } from '../api/magazzino'
 import { useEtichetteMagazzino } from '../etichette'
 import { useMovimentiStore } from '../stores/movimenti'
+import { FAMIGLIE } from '../vocabolari'
 import FiltroPeriodo from '../../core/components/FiltroPeriodo.vue'
 import FiltriLista from '../../core/components/FiltriLista.vue'
 
@@ -73,26 +74,24 @@ const periodo = bindPeriodo()
 
 // ── il filtro documento (deep-link dal POSTED) ─────────────────────
 // Sta nello STORE, non solo nella query: la lista lo deve DICHIARARE.
+// Uno per famiglia (`filtroMovimenti`), e al piu' uno acceso: lo garantisce la
+// vista, che all'ingresso tiene il primo e azzera gli altri.
+const FAMIGLIE_DEEP_LINK = Object.values(FAMIGLIE)
 const filtroDocumento = computed(() => {
-  if (store.filters.inventario_id != null) {
-    return t('magazzino.movimenti.filtro_documento_inventario', { id: store.filters.inventario_id })
-  }
-  if (store.filters.rettifica_id != null) {
-    return t('magazzino.movimenti.filtro_documento_rettifica', { id: store.filters.rettifica_id })
-  }
-  return null
+  const f = FAMIGLIE_DEEP_LINK.find((x) => store.filters[x.filtroMovimenti] != null)
+  if (!f) return null
+  return t(`magazzino.movimenti.filtro_documento_${f.singolare}`, { id: store.filters[f.filtroMovimenti] })
 })
 
 function rimuoviFiltroDocumento() {
-  store.filters.inventario_id = null
-  store.filters.rettifica_id = null
+  for (const f of FAMIGLIE_DEEP_LINK) store.filters[f.filtroMovimenti] = null
 }
 
 // Il filtro documento arriva da FUORI (deep-link della vista) oppure dal chip:
 // in entrambi i casi la ricarica la decide QUESTO componente, che e' l'unico a
 // sapere di essere montato — la vista non prova a indovinarlo.
 watch(
-  [() => store.filters.inventario_id, () => store.filters.rettifica_id],
+  FAMIGLIE_DEEP_LINK.map((f) => () => store.filters[f.filtroMovimenti]),
   () => applyFilters(),
 )
 

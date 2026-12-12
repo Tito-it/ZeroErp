@@ -2,10 +2,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Tid (Michele Carlo Titini)
 # Doc: Python
-# Scopo: LE DUE FAMIGLIE DEL DOCUMENTO INTERNO di magazzino — inventario e
-#        rettifica — come UNA configurazione letta da repository, service e
-#        view. Q-1 del piano (decisa da Tid il 2026-09-18): una implementazione
-#        parametrica, non due copie.
+# Scopo: LE TRE FAMIGLIE DEL DOCUMENTO INTERNO di magazzino — inventario,
+#        rettifica e trasferimento — come UNA configurazione letta da
+#        repository, service e view. Q-1 del piano (decisa da Tid il
+#        2026-09-18): una implementazione parametrica, non tre copie.
 # Note: ⭐ Il database le ha gia' fatte una famiglia: un guard di transizione
 #       parametrico per la strada (`trgfn_documento_interno_guard_stato_strada`)
 #       e uno per la matrice (`trgfn_documento_interno_guard_transizione`), TG_ARGV, un
@@ -30,6 +30,17 @@
 #       sono per famiglia (D-M10). ⛔ Le liste delle colonne scrivibili non
 #       stanno qui: le dice `fn_documento_interno_colonne_ammesse`.
 #
+#       ⭐ 2026-12-12 (giro 5 di brief-db-revisione-magazzino, §16.6): il
+#       trasferimento ha DUE magazzini in testata (partenza e arrivo) e DUE
+#       scaffali per riga. Non e' un `if`: e' la forma dichiarata qui, coi
+#       LATI (`magazzini`, `ubicazioni`). Il primo lato e' quello della
+#       partenza ed e' il PERIMETRO (lo scope sull'emittente, la tendina dei
+#       lotti); l'i-esimo scaffale e' del magazzino dell'i-esimo lato, come
+#       lo controlla `trgfn_documento_interno_righe_guard_ubicazione`. Il
+#       `prefisso` e' il nome dei campi che la proiezione espone, lo stesso
+#       che il seed delle liste usa (`magazzino_from_codice`,
+#       `ubicazione_da_codice`).
+#
 #       ⚠️ Gli identificatori finiscono INTERPOLATI nell'SQL del repository:
 #       passano tutti dalla regex di `__post_init__` (stampo
 #       `PartitionedNoteRepository`), cosi' un refuso da refactor si ferma
@@ -41,7 +52,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from apps.config.sorgenti import SORGENTE_INVENTARIO, SORGENTE_RETTIFICA
+from apps.config.sorgenti import SORGENTE_INVENTARIO, SORGENTE_RETTIFICA, SORGENTE_TRASFERIMENTO
 
 _IDENT = re.compile(r"^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)?$")
 # Il codice della famiglia nel registro del DB: viaggia come VALORE (non e'
@@ -50,10 +61,31 @@ _IDENT = re.compile(r"^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)?$")
 _FAMIGLIA_DB = re.compile(r"^[A-Z][A-Z_]*$")
 
 
+# Scopo: UN LATO del documento: la colonna fisica che lo porta e il prefisso
+#        dei campi con cui la proiezione lo espone. In testata e' un
+#        magazzino (`magazzino_id` → `magazzino_codice`, `magazzino_id_from`
+#        → `magazzino_from_codice`), in riga uno scaffale (`ubicazione_id` →
+#        `ubicazione_codice`, `ubicazione_id_da` → `ubicazione_da_codice`).
+@dataclass(frozen=True)
+class Lato:
+    colonna: str
+    prefisso: str
+
+    def __post_init__(self) -> None:
+        for nome in ("colonna", "prefisso"):
+            if not _IDENT.match(getattr(self, nome)) or "." in getattr(self, nome):
+                raise ValueError(f"Lato.{nome}: identificatore non valido {getattr(self, nome)!r}")
+
+
+# I lati delle due famiglie con UN magazzino: i nomi di sempre.
+_MAGAZZINO_UNICO = (Lato("magazzino_id", "magazzino"),)
+_UBICAZIONE_UNICA = (Lato("ubicazione_id", "ubicazione"),)
+
+
 # Scopo: la configurazione di UNA famiglia di documento interno.
 @dataclass(frozen=True)
 class FamigliaDocumentoInterno:
-    codice: str                    # "inventari" | "rettifiche" — il segmento di URL
+    codice: str                    # "inventari" | "rettifiche" | "trasferimenti" — il segmento di URL
     singolare: str                 # "inventario" | "rettifica" — per messaggi e chiavi
     tabella: str                   # "magazzino.inventari"
     tabella_righe: str             # "magazzino.inventari_righe"
@@ -84,6 +116,14 @@ class FamigliaDocumentoInterno:
     ha_descrizione: bool           # solo `inventari` ha la colonna `descrizione`
     con_motivo: bool               # solo la riga di rettifica porta `motivo`
     guard_riga_uniq: str | None    # UNIQUE di posizione (R-2), solo inventari
+    # I magazzini della testata: il primo e' la partenza e il perimetro. Sono
+    # gli argomenti del verbo di nascita, nell'ordine.
+    magazzini: tuple[Lato, ...] = _MAGAZZINO_UNICO
+    # Gli scaffali della riga, uno per magazzino e nello stesso ordine.
+    ubicazioni: tuple[Lato, ...] = _UBICAZIONE_UNICA
+    # Il costo unitario della riga: non sul trasferimento, dove l'entrata va
+    # al costo dell'uscita gemella (lo decide la registrazione).
+    ha_costo: bool = True
 
     def __post_init__(self) -> None:
         for nome in (
@@ -95,6 +135,15 @@ class FamigliaDocumentoInterno:
                 raise ValueError(f"FamigliaDocumentoInterno.{nome}: identificatore non valido {valore!r}")
         if not _FAMIGLIA_DB.match(self.famiglia_db):
             raise ValueError(f"FamigliaDocumentoInterno.famiglia_db: codice non valido {self.famiglia_db!r}")
+        if not self.magazzini or len(self.magazzini) != len(self.ubicazioni):
+            raise ValueError(
+                f"FamigliaDocumentoInterno {self.codice!r}: un magazzino almeno, e uno scaffale per magazzino"
+            )
+
+    # Scopo: il lato della partenza, che e' anche il perimetro del documento.
+    @property
+    def partenza(self) -> Lato:
+        return self.magazzini[0]
 
 
 INVENTARI = FamigliaDocumentoInterno(
@@ -142,9 +191,37 @@ RETTIFICHE = FamigliaDocumentoInterno(
     guard_riga_uniq=None,
 )
 
-# Le famiglie, per codice di URL. ⛔ Chiuso: una terza famiglia (il
-# trasferimento) e' una riga qui e la sua config, non un `if` altrove.
+TRASFERIMENTI = FamigliaDocumentoInterno(
+    codice="trasferimenti",
+    singolare="trasferimento",
+    tabella="magazzino.trasferimenti",
+    tabella_righe="magazzino.trasferimenti_righe",
+    fk_riga="trasferimento_id",
+    col_stato="stato_trasferimento",
+    fn_posta="magazzino.fn_posta_trasferimento",
+    famiglia_db="TRASFERIMENTO",
+    fn_aggiungi="magazzino.fn_aggiungi_trasferimento",
+    fn_aggiungi_riga="magazzino.fn_aggiungi_riga_trasferimento",
+    fn_capability="script.fn_available_actions_trasferimento",
+    sorgente_codice_interno=SORGENTE_TRASFERIMENTO,
+    lista_codice="magazzino.trasferimenti",
+    lista_righe_codice="magazzino.trasferimento_righe",
+    # La quantita' spostata, sempre positiva (`chk_mag_trasferimenti_qta_pos`):
+    # il verso lo dicono partenza e arrivo.
+    col_qta="qta",
+    ha_piano=False,
+    ha_descrizione=False,
+    con_motivo=False,
+    guard_riga_uniq=None,
+    magazzini=(Lato("magazzino_id_from", "magazzino_from"), Lato("magazzino_id_to", "magazzino_to")),
+    ubicazioni=(Lato("ubicazione_id_da", "ubicazione_da"), Lato("ubicazione_id_a", "ubicazione_a")),
+    ha_costo=False,
+)
+
+# Le famiglie, per codice di URL. ⛔ Chiuso: una famiglia e' una riga qui e la
+# sua config, non un `if` altrove.
 FAMIGLIE: dict[str, FamigliaDocumentoInterno] = {
     INVENTARI.codice: INVENTARI,
     RETTIFICHE.codice: RETTIFICHE,
+    TRASFERIMENTI.codice: TRASFERIMENTI,
 }

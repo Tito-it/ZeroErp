@@ -1190,8 +1190,9 @@ export const TAB_ENTITIES = {
   EMITTENTE_FISCALE: 'emittente-fiscale',
   FORNITORE: 'fornitore',
   INDIRIZZO: 'indirizzo',
-  // Le due famiglie del documento interno di magazzino (Lotto 2): producer =
-  // i verbi degli store `documentiInterni`, consumer = le due liste.
+  // Le famiglie del documento interno di magazzino (Lotto 2; il trasferimento
+  // dal giro 5 della revisione): producer = i verbi degli store
+  // `documentiInterni`, consumer = le liste. Anche RETTIFICA e TRASFERIMENTO.
   INVENTARIO: 'inventario',
   LISTINO: 'listino',
   // L'anagrafica dei magazzini (2026-09-21): producer = i verbi dello store
@@ -1216,6 +1217,7 @@ export const TAB_ENTITIES = {
   TEMPLATE_DOCUMENTI: 'template_documenti',
   TEMPLATE_VERSIONI: 'template_versioni',
   TIPI_RUOLO_TIPI_INDIRIZZO: 'tipi_ruolo_tipi_indirizzo',
+  TRASFERIMENTO: 'trasferimento',
   TOPONOMASTICA: 'toponomastica',
   UI_COLONNA: 'ui_colonna',
   UI_DEFINIZIONE: 'ui_definizione',

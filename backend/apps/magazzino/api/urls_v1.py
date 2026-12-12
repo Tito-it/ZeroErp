@@ -29,6 +29,7 @@ from apps.magazzino.api.views_anagrafiche import (
 from apps.magazzino.api.views import (
     VISTE_INVENTARI,
     VISTE_RETTIFICHE,
+    VISTE_TRASFERIMENTI,
     ApiAssetsLookup,
     ApiDisponibilita,
     ApiDisponibilitaArticoli,
@@ -71,9 +72,10 @@ def _rotte_documento_interno(famiglia: str, viste: dict) -> list:
 
 
 urlpatterns = [
-    # --- Il documento interno: inventari e rettifiche, stessa forma ---
+    # --- Il documento interno: inventari, rettifiche e trasferimenti, stessa forma ---
     *_rotte_documento_interno("inventari", VISTE_INVENTARI),
     *_rotte_documento_interno("rettifiche", VISTE_RETTIFICHE),
+    *_rotte_documento_interno("trasferimenti", VISTE_TRASFERIMENTI),
     # --- L'anteprima dei motivi di una riga (la stessa check del piano) ---
     path("righe/motivi/", ApiRigheMotivi.as_view(), name="magazzino-righe-motivi"),
     # --- Le anagrafiche: magazzini, ubicazioni (figlie), lotti (dell'articolo) ---
