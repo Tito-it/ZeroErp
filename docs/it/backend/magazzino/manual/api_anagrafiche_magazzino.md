@@ -107,7 +107,7 @@ Lista `magazzino.magazzini` (catalogo 80). Filtri: `search` (su codice e
 descrizione; sotto la soglia del catalogo è ignorata, mai 400), `attivo` (assente = tutti, spenti compresi). Ordinamento
 `order_by` in `MAGAZZINI_SORT_COLUMNS` (`codice`, `descrizione`,
 `emittente_codice`, `emittente_ragione_sociale`, `indirizzo_normalizzato`, `usa_ubicazioni`, `predefinito`,
-`attivo`, `ubicazioni_count`, `data_insert`, `id`); senza: `codice`.
+`attivo`, `ubicazioni_count`, `obsoleto_dal` (dal 2026-12-12; il vuoto, in uso, va come il massimo), `data_insert`, `id`); senza: `codice`.
 
 Riga: `id`, `uid`, `codice`, `descrizione`, `emittente_fiscale_id`,
 `emittente_codice`, `emittente_ragione_sociale`, `emittente_soggetto_id` (il

@@ -893,9 +893,15 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
         "corrente). Segnalare al supporto citando il request_id."
     ),
     "E_MAG_DOCUMENTO_MAGAZZINO_IMMUTABILE": (
-        "Il magazzino di un inventario o di una rettifica non si cambia: il "
-        "documento nasce dentro il suo magazzino. Se il magazzino e' "
-        "sbagliato, annullare il documento e aprirne uno nuovo in quello "
+        "Il magazzino di un documento interno non si cambia (per il "
+        "trasferimento: partenza e arrivo): il documento nasce dentro i suoi "
+        "magazzini. Se il magazzino e' sbagliato, annullare il documento e "
+        "aprirne uno nuovo coi magazzini giusti."
+    ),
+    "E_MAG_DOCUMENTO_PROVENIENZA_IMMUTABILE": (
+        "La provenienza di un documento interno non si cambia: il documento "
+        "resta legato a quello da cui e' nato. Se il riferimento e' "
+        "sbagliato, annullare il documento e aprirne uno nuovo dal documento "
         "giusto."
     ),
     "E_MAG_DOCUMENTO_NON_ELIMINABILE": (
@@ -1378,6 +1384,12 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_RESO_ACCREDITO_SUPERA_RIGA_FATTURA": "L'accredito supera la quantita' fatturata dalla riga di fattura indicata.",
     "E_RESO_ANNULLO_CON_ACCREDITO": "Il reso ha un accredito registrato: annullare prima l'accredito sulla riga, poi il reso.",
     "E_RESO_ANNULLO_CON_RICONSEGNE": "Il reso e' gia' stato ri-spedito: non e' annullabile.",
+    "E_RESO_ANNULLO_MERCE_USCITA": (
+        "Il reso non si annulla: la merce che ha riportato e' gia' ripartita, "
+        "e il magazzino non puo' andare sotto zero. Riportare la merce in "
+        "quella posizione, oppure lasciare il reso confermato e correggere "
+        "con una rettifica."
+    ),
     "E_RESO_DA_DDT_TRASFERIMENTO": "Una bolla di trasferimento fra depositi non genera un reso: la merce e' rimasta nostra.",
     "E_RESO_DDT_NON_CONSEGNATO": "Il DDT sorgente non e' in stato CONSEGNATO: reso non ammesso.",
     "E_RESO_EMITTENTE_BA_INCOERENTE": "Emittente fiscale non coerente col cliente del reso.",

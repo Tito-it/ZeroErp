@@ -81,6 +81,10 @@ MAGAZZINI_SORT_COLUMNS: dict[str, str] = {
     "predefinito": "predefinito",
     "attivo": "attivo",
     "ubicazioni_count": "ubicazioni_count",
+    # Il ritiro (giro 5, colonne 1229/1230): il vuoto «in uso» va come il
+    # massimo, e lo dice il catalogo (`vuoto_ordinato_come_massimo`), non un
+    # `COALESCE` qui (BB `applica_vuoti_come_massimo`, dalla base view).
+    "obsoleto_dal": "obsoleto_dal",
     "data_insert": "data_insert",
     "id": "id",
 }
@@ -96,6 +100,10 @@ UBICAZIONI_SORT_COLUMNS: dict[str, str] = {
     "piano": "piano",
     "posizione": "posizione",
     "attivo": "attivo",
+    # Il ritiro (giro 5, colonne 1229/1230): il vuoto «in uso» va come il
+    # massimo, e lo dice il catalogo (`vuoto_ordinato_come_massimo`), non un
+    # `COALESCE` qui (BB `applica_vuoti_come_massimo`, dalla base view).
+    "obsoleto_dal": "obsoleto_dal",
     "data_insert": "data_insert",
     "id": "id",
 }

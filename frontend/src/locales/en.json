@@ -521,6 +521,7 @@
       "magazzini": "Warehouses",
       "inventari": "Stock counts",
       "rettifiche": "Adjustments",
+      "trasferimenti": "Transfers",
       "disponibilita": "Availability",
       "movimenti": "Movements"
     }
@@ -4661,7 +4662,9 @@
       "azione_conferma": "Confirm return",
       "azione_annulla": "Cancel return",
       "annulla_reason": {
-        "con_accrediti": "The return has a registered credit: undo the credit on the line first, then the return."
+        "con_accrediti": "The return has a registered credit: undo the credit on the line first, then the return.",
+        "rispedito": "The return has already been re-shipped: it can no longer be cancelled.",
+        "merce_uscita": "The goods brought back by the return have already left again. Item {0}, warehouse {1}: there are {2} pieces, cancelling would remove {3}."
       },
       "azione_reason": {
         "magazzino_mancante": "The return does not say which warehouse the goods come back to: choose it on the header, then confirm.",
@@ -5405,6 +5408,7 @@
     },
     "inventari": {
       "data_aiuto": "The count holds as of the end of this day, and can be posted from the next day. If you count in the morning, before any movement, enter yesterday's date.",
+      "magazzino_aiuto": "The warehouse is chosen now and cannot be changed: it sets the scope and whether lines require a location.",
       "col_data": "Date",
       "col_stato": "Status",
       "col_magazzino_codice": "Warehouse",
@@ -5433,7 +5437,10 @@
       "col_asset_seriale": "Serial",
       "col_id": "Id",
       "col_qta_delta": "Delta",
-      "col_motivo": "Reason"
+      "col_motivo": "Reason",
+      "col_qta": "Quantity",
+      "col_ubicazione_da_codice": "From location",
+      "col_ubicazione_a_codice": "To location"
     },
     "piano": {
       "col_articolo_codice": "Item",
@@ -5464,6 +5471,7 @@
     },
     "rettifiche": {
       "data_aiuto": "The date of the correction: it sets the movement date at posting.",
+      "magazzino_aiuto": "The warehouse is chosen now and cannot be changed: it sets the scope and whether lines require a location.",
       "col_data": "Date",
       "col_stato": "Status",
       "col_magazzino_codice": "Warehouse",
@@ -5507,6 +5515,7 @@
       "filtro_sorgente": "Source",
       "filtro_documento_inventario": "Movements of stock count #{id}",
       "filtro_documento_rettifica": "Movements of adjustment #{id}",
+      "filtro_documento_trasferimento": "Movements of transfer #{id}",
       "filtro_documento_rimuovi": "Remove filter",
       "sorgente": {
         "INVENTARIO": "Stock count",
@@ -5528,7 +5537,8 @@
       "filtro_stato": "Status",
       "campo_magazzino": "Warehouse",
       "campo_magazzino_placeholder": "Choose the warehouse",
-      "magazzino_aiuto": "The warehouse is chosen now and cannot be changed: it sets the scope and whether lines require a location.",
+      "campo_magazzino_from": "Origin warehouse",
+      "campo_magazzino_to": "Destination warehouse",
       "campo_data": "Date",
       "campo_descrizione": "Description",
       "apri_conferma": "Open",
@@ -5554,7 +5564,9 @@
         "righe_non_postabili": "One or more lines would not pass posting: fix them in the lines list.",
         "giorno_non_finito": "A stock count can be posted once its day is over.",
         "registro_chiuso": "An item has already been counted by a stock count on this date or later.",
-        "merce_gia_uscita": "A difference removes more goods than are left: an inbound entry is missing from the ledger."
+        "merce_gia_uscita": "A difference removes more goods than are left: an inbound entry is missing from the ledger.",
+        "merce_non_disponibile": "Item {0}, warehouse {1}: a line removes more goods than are available at that point, or finds them reserved for others.",
+        "seriale_fuori_posto": "Serial {0} cannot make this movement: the ledger shows {1}."
       },
       "registra": {
         "azione": "Post",
@@ -5578,10 +5590,14 @@
         "aiuto_qta_contata": "What is on the shelf, in the base unit. Zero is a value: the position is empty.",
         "campo_qta_delta": "Correction",
         "aiuto_qta_delta": "Positive adds, negative removes. Cannot be zero.",
+        "campo_qta": "Quantity",
+        "aiuto_qta": "How much is moved, in the base unit. Always positive: origin and destination give the direction.",
         "campo_motivo": "Reason",
         "campo_costo": "Unit cost",
         "aiuto_costo": "Empty = at the current ledger average.",
         "campo_ubicazione": "Location",
+        "campo_ubicazione_da": "Origin location",
+        "campo_ubicazione_a": "Destination location",
         "campo_ubicazione_placeholder": "Choose the location",
         "campo_lotto": "Batch",
         "campo_lotto_placeholder": "Choose the batch",
@@ -5720,6 +5736,25 @@
       "hint_data_arrivo": "Rotation (FIFO) is counted from this date.",
       "hint_data_scadenza": "Empty = the batch does not expire. Cannot precede the arrival.",
       "hint_attivo": "Inactive, the batch is no longer offered in movements."
+    },
+    "trasferimenti": {
+      "data_aiuto": "The date of the move: it sets the movement date at posting.",
+      "magazzino_aiuto": "Origin and destination are chosen now and cannot be changed; they can be the same warehouse, to move between two locations. Each one sets whether lines require the location the goods leave from or arrive at.",
+      "titolo_singolare": "Transfer",
+      "nuovo": "New transfer",
+      "search_placeholder": "Search by warehouse…",
+      "aperto": "Transfer opened",
+      "eliminato": "Transfer deleted",
+      "conferma_elimina": "Delete transfer #{id}? Only a draft can be deleted.",
+      "nessuna_riga": "The transfer has no lines yet: add the goods to move.",
+      "col_data": "Date",
+      "col_stato": "Status",
+      "col_magazzino_from_codice": "From warehouse",
+      "col_magazzino_to_codice": "To warehouse",
+      "col_righe_count": "Lines",
+      "col_data_insert": "Created on",
+      "col_user_insert": "Created by",
+      "col_id": "Id"
     }
   },
   "dash_mesi": {

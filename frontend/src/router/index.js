@@ -558,9 +558,10 @@ const routes = [
       },
       // ── Magazzino ─────────────────────────────────────────────
       // `piuSchede` (D2, §11.5 di brief-fe-content-tab-piu-schede-stessa-pagina):
-      // tutte le pagine del dominio (giro 5, gruppo 2, 2026-12-08). Inventari e
-      // rettifiche sono due pagine: ognuna ricorda i suoi filtri (D8).
-      // ⭐ Due rotte, UNA vista per il documento interno: la famiglia che si
+      // tutte le pagine del dominio (giro 5, gruppo 2, 2026-12-08). Inventari,
+      // rettifiche e trasferimenti sono pagine distinte: ognuna ricorda i suoi
+      // filtri (D8).
+      // ⭐ Tre rotte, UNA vista per il documento interno: la famiglia che si
       //    apre la dice `meta.famiglia` (Q-1: inventario e rettifica sono una
       //    implementazione con due configurazioni, `FAMIGLIE` di
       //    `magazzino/vocabolari.js`). Le due porte restano deep-linkabili e
@@ -587,6 +588,12 @@ const routes = [
         meta: { domain: 'magazzino', menuKey: 'rettifiche', famiglia: FAMIGLIA.RETTIFICHE, piuSchede: true }
       },
       {
+        path: 'magazzino/trasferimenti',
+        name: 'magazzino-trasferimenti',
+        component: () => import('../magazzino/views/DocumentiInterniListView.vue'),
+        meta: { domain: 'magazzino', menuKey: 'trasferimenti', famiglia: FAMIGLIA.TRASFERIMENTI, piuSchede: true }
+      },
+      {
         path: 'magazzino/disponibilita',
         name: 'magazzino-disponibilita',
         component: () => import('../magazzino/views/DisponibilitaView.vue'),
@@ -594,8 +601,8 @@ const routes = [
       },
       {
         // Il registro: sola lettura per costruzione (la porta e' la primitiva
-        // del DB). Accetta il deep-link `?inventario_id=` / `?rettifica_id=`
-        // dal documento POSTED.
+        // del DB). Accetta il deep-link dal documento POSTED, uno per famiglia
+        // (`?inventario_id=`, `?rettifica_id=`, `?trasferimento_id=`).
         path: 'magazzino/movimenti',
         name: 'magazzino-movimenti',
         component: () => import('../magazzino/views/MovimentiView.vue'),

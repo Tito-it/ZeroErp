@@ -186,9 +186,6 @@ I seriali, i loro eventi e le note non hanno ancora un verbo per ogni gesto (sez
 * il verbo di modifica del seriale e un verbo per gli eventi dei seriali;
 * un verbo per le **note**: le partizioni ci sono, ma oggi nessuno le scrive (l'applicazione
   le legge soltanto);
-* una strada dall'applicazione per il **trasferimento interno**: a database ha i suoi verbi,
-  dalla nascita alla registrazione, la capability e le liste, ma l'applicazione conosce solo
-  l'inventario e la rettifica.
 
 E ciò che le regole di oggi non coprono:
 

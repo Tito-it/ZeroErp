@@ -435,7 +435,7 @@ class ContrattoDalDbTests(_ConRepo):
         self.repo.create_documento.assert_not_called()
         svc.crea_documento("inventari", {"magazzino_id": 3, "data": "2026-09-01", "descrizione": "Conta"})
         kwargs = self.repo.create_documento.call_args.kwargs
-        self.assertEqual(kwargs["magazzino_id"], 3)
+        self.assertEqual(kwargs["magazzini_id"], (3,))
         self.assertEqual(set(kwargs["campi"]), {"data", "descrizione"})
 
     # Scopo: una colonna che il DB ammette e che qui nessuno sa leggere e' un
