@@ -22,11 +22,11 @@ corretto il §1 e aperto le domande del §3-bis. Nasce dalla riscrittura di
 | 6-bis | Tid | `/verifica-db` in una sessione nuova ✅ 2026-12-11; l'apply su dbdev e scratch ✅ 2026-12-11; il runner dei tre pgTAP toccati, la doc rigenerata e il commit ✅ 2026-12-11 | §5.9 | 6 |
 | 6-ter | team BE/FE | Togliere `indirizzo` e `contatto` da `_IN_ATTESA_DI_CATALOGO`; tre commenti indietro; la prova della catena sul DB vero ✅ 2026-12-11 | §5.10 | 6-bis |
 | 6-quater | Tid | La prova a video, col copione; il commit del 6-ter | §5.10 | 6-ter |
-| 6-quinquies | team BE/FE | D-SO-17: i permessi riletti a sessione aperta, il «Nuovo» delle nascite spento col motivo ✅ 2026-12-12, da committare | §5.11 | 6-quater |
+| 6-quinquies | team BE/FE | D-SO-17: i permessi riletti a sessione aperta, il «Nuovo» delle nascite spento col motivo ✅ 2026-12-12, committato (`9b82f040e`) | §5.11 | 6-quater |
 | 7 | sessione DB | Verifica del ritorno BE/FE; archiviazione | — | 6-quater |
 
 **Decisioni aperte di Tid:** nessuna (D-SO-17 decisa il 2026-12-12, §5.11).
-**Da committare:** il passo 6-ter (§5.10) e il 6-quinquies (§5.11). I passi 4, 5 e 6 sono committati il 2026-12-11 (§5.7, §5.8, §5.9).
+**Da committare:** niente. Il 6-ter è in `a928bef23` (2026-12-11), il 6-quinquies in `9b82f040e` (2026-12-12); i passi 4, 5 e 6 sono committati il 2026-12-11 (§5.7, §5.8, §5.9).
 
 > **Chi scrive:** sessione backend (`dev/backend-tid`), 2026-12-02. **A chi:** Tid; poi team DB e team BE/FE.
 >
