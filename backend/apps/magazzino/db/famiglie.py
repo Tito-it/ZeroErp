@@ -10,7 +10,10 @@
 #       parametrico per la strada (`trgfn_documento_interno_guard_stato_strada`)
 #       e uno per la matrice (`trgfn_documento_interno_guard_transizione`), TG_ARGV, un
 #       guard di righe parametrico, due `fn_posta_*` con la stessa forma, la
-#       stessa matrice `DRAFT → CONFIRM → POSTED | CANCEL`. Le differenze sono
+#       stessa matrice `DRAFT → CONFIRM | CANCEL`, `CONFIRM → POSTED | DRAFT`
+#       (si annulla solo una bozza dal 2026-12-12, Q27 di
+#       brief-db-revisione-magazzino; la matrice la tiene il DB in
+#       `magazzino.fn_documento_interno_transizioni`). Le differenze sono
 #       TRE, tutte di dato: la riga porta `qta_contata >= 0` (inventario) o
 #       `qta_delta <> 0` + `motivo` (rettifica); l'inventario ha il PIANO; la
 #       sorgente si chiama `INVENTARIO` / `RETTIFICA`. Sono i campi di

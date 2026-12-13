@@ -35,8 +35,10 @@ magazzino.movimenti            il REGISTRO: lo scrive SOLO la registrazione, mai
 ```
 
 🔴 **Il backend è sottile per obbligo.** Le regole vivono nel database: la
-matrice degli stati `DRAFT → CONFIRM → POSTED | CANCEL` (guard di transizione,
-matrice in `magazzino.fn_documento_interno_transizioni`), il congelamento delle
+matrice degli stati `DRAFT → CONFIRM | CANCEL`, `CONFIRM → POSTED | DRAFT`
+(guard di transizione, matrice in `magazzino.fn_documento_interno_transizioni`:
+**si annulla solo una bozza**, un confermato passa prima da «Riapri», Q27 del
+2026-12-12), il congelamento delle
 righe fuori da `DRAFT` (guard di riga), la coerenza della riga con articolo,
 lotto, seriale e ubicazione (`script.fn_check_riga_magazzino`), la
 registrazione (`magazzino.fn_posta_inventario` / `fn_posta_rettifica` /
@@ -144,8 +146,13 @@ fa nascere un documento da un altro. Un magazzino inesistente, spento,
 ritirato (dal 2026-12-11) o fuori perimetro è 400 col campo del suo lato (`magazzino_id`, `magazzino_id_from`, `magazzino_id_to`): è la traduzione di un dato di
 form, prima che il DB risponda con una FK senza contesto. ⚠️ **Il magazzino si
 sceglie qui e basta**: decide il perimetro e se le righe chiedono l'ubicazione,
-e a DB è lucchettato (`E_MAG_DOCUMENTO_MAGAZZINO_IMMUTABILE`, R-4). Risposta: il
-dettaglio.
+e a DB è lucchettato (`E_MAG_DOCUMENTO_MAGAZZINO_IMMUTABILE`, R-4). ⭐ Un
+trasferimento **da un magazzino a sé stesso** sposta merce fra due scaffali, e
+nasce solo se quel magazzino usa le ubicazioni: altrimenti il DB lo rifiuta alla
+nascita, `E_MAG_TRASFERIMENTO_STESSO_MAGAZZINO_SENZA_UBICAZIONI` (400, campo
+`magazzino_id_to`, dal 2026-12-12), perché non si potrebbe mai registrare. Il
+backend non lo ricontrolla: il magazzino spento o ritirato lo ferma prima, il
+resto è del guard della testata. Risposta: il dettaglio.
 
 ### 3. `GET /api/v1/magazzino/{famiglia}/{id}/`
 
@@ -194,7 +201,8 @@ Risposta `{id, eliminato: true}`: il verbo risponde o solleva.
 Payload `{"stato": "CONFIRM" | "CANCEL" | "DRAFT"}`, scritto dal verbo
 `fn_cambia_stato_documento_interno`. La matrice la applica il
 guard: una transizione non ammessa è `E_MAG_DOCUMENTO_TRANSIZIONE_NON_AMMESSA`
-(409). ⛔ **`POSTED` non si chiede qui**: è fuori vocabolario (400) prima di
+(409). `CANCEL` vale solo da `DRAFT`: su un confermato è un 409, e la
+capability non propone «Annulla» (si riapre, poi si annulla). ⛔ **`POSTED` non si chiede qui**: è fuori vocabolario (400) prima di
 arrivare al DB, dove prenderebbe `E_MAG_DOCUMENTO_POSTED_SOLO_DA_OPERAZIONE`,
 un TECNICO. Risposta: il dettaglio.
 
@@ -422,7 +430,7 @@ Export: `…/movimenti/export/`.
 | `E_MAGAZZINO_VALIDATION` | DATO_ERRATO | payload o query rifiutati dal BE, FK/CHECK tradotti — col campo (R-6) |
 | `E_MAG_DOCUMENTO_NON_TROVATO` | NON_TROVATO | la testata non c'è o è fuori perimetro (404 no-leak) |
 | `E_MAG_DOCUMENTO_RIGA_NON_TROVATA` | NON_TROVATO | la riga non c'è, o è di un altro documento (R-7) |
-| `E_MAG_DOCUMENTO_TRANSIZIONE_NON_AMMESSA` | CONFLITTO_STATO | la matrice non ammette il passaggio; anche «registra» fuori da `CONFIRM` |
+| `E_MAG_DOCUMENTO_TRANSIZIONE_NON_AMMESSA` | CONFLITTO_STATO | la matrice non ammette il passaggio (anche `CANCEL` da `CONFIRM`, dal 2026-12-12); anche «registra» fuori da `CONFIRM` |
 | `E_MAG_DOCUMENTO_TESTATA_CONGELATA` | CONFLITTO_STATO | modificare la testata fuori da `DRAFT` (il verbo, dal 2026-11-23) |
 | `E_MAG_DOCUMENTO_RIGHE_CONGELATE` | CONFLITTO_STATO | scrivere una riga fuori da `DRAFT` |
 | `E_MAG_DOCUMENTO_NON_ELIMINABILE` | CONFLITTO_STATO | eliminare fuori da `DRAFT` |
@@ -431,6 +439,7 @@ Export: `…/movimenti/export/`.
 | `E_MAG_UBICAZIONE_DI_ALTRO_MAGAZZINO` | DATO_ERRATO | alla scrittura della riga (nascita e modifica, dal 2026-12-12: il guard della tabella delle righe), un'ubicazione di riga che non è del magazzino del suo lato: il campo è quello del lato (`ubicazione_id`, `ubicazione_id_da`, `ubicazione_id_a`) |
 | `E_MAG_TRASFERIMENTO_EMITTENTI_DIVERSI` | DATO_ERRATO | aprire un trasferimento fra magazzini di due aziende diverse |
 | `E_MAG_TRASFERIMENTO_STESSA_POSIZIONE` | DATO_ERRATO | alla registrazione, una riga di un trasferimento nello stesso magazzino senza le due ubicazioni |
+| `E_MAG_TRASFERIMENTO_STESSO_MAGAZZINO_SENZA_UBICAZIONI` | DATO_ERRATO | aprire un trasferimento da un magazzino a sé stesso quando quel magazzino non usa le ubicazioni: non si registrerebbe mai (il guard della testata, dal 2026-12-12). Campo `magazzino_id_to`, l'ultimo scelto nel dialog |
 | `E_MAG_MERCE_BLOCCATA` | CONFLITTO_STATO | alla registrazione di un trasferimento fra due magazzini, la merce in uscita è bloccata per altri |
 | `E_MAG_ASSET_POSIZIONE_INCOERENTE` | CONFLITTO_STATO | alla registrazione di rettifica o trasferimento, il seriale non è dove il movimento lo cerca |
 | `E_MAG_DOCUMENTO_SENZA_RIGHE` | NON_ESEGUIBILE | registrare un documento vuoto |
@@ -452,7 +461,8 @@ repository), `tests/api/test_magazzino_api.py` (rotte, parametri, gate di
 provvisto: la catena del primo carico, la capability che segue la matrice del
 guard, i tre motivi di «Registra» spento, il duplicato di posizione, il pinning
 dei **nomi** del blob, le chiavi lette dal BE uguali alle colonne ammesse dal
-DB, la testata congelata, il rifiuto del verbo senza livello),
+DB, la testata congelata, il rifiuto del verbo senza livello, il trasferimento
+su sé stesso che vuole le ubicazioni, alla nascita e allo spegnimento),
 `tests/services/test_scritture_repository.py` (i verbi chiamati dal
 repository), `tests/db/test_stati_documento_interno.py` (il
 vocabolario degli stati pinnato sul `CHECK`). Smoke:

@@ -11,7 +11,7 @@
 >
 > Ultima revisione: 2026-12-12 (riverificate le voci sul codice e su dbdev: nessuna chiusa per il codice; l'indice `"uq:codice"`: il DB rinominato, resta il BE; tolta su decisione di Tid la voce di `simplejwt`, già all'ultima release, e quella di `DocumentoDrawerHost` che tace sul drawer che non si carica, comportamento voluto; delle colonne
 > «predefinito» resta al FE uno slot in meno); il 2026-12-09 (chiusa «La coerenza tra codice fiscale e sesso»: il guard nel DB col lotto L1 dell'iscrizione, la copia del BE ritirata in `6b973d2bc`); il 2026-12-08 (pratiche: anello3 archiviata, il suo percorso corretto; l'immutabilità parla per prima: il brief chiuso e archiviato, i quattro debiti del §12 qui); il 2026-12-06 (l'analisi dei contratti: il documento v1 archiviato senza essere avviato, l'idea entra qui); il 2026-12-04 (le colonne «predefinito»: la parte DB fatta, resta il FE; anagrafiche: la revisione chiusa e archiviata, i residui qui; il `tx_id` dei guard:
-> Ultima revisione: 2026-12-12 (chiusa «Colori PrimeVue ancora scritti nei componenti»: a zero i `var(--p-*)` fuori da `theme.css`, li presidia `npm run guard:token-tema`); il 2026-12-09 (chiusa «La coerenza tra codice fiscale e sesso»: il guard nel DB col lotto L1 dell'iscrizione, la copia del BE ritirata in `6b973d2bc`); il 2026-12-08 (pratiche: anello3 archiviata, il suo percorso corretto; l'immutabilità parla per prima: il brief chiuso e archiviato, i quattro debiti del §12 qui); il 2026-12-06 (l'analisi dei contratti: il documento v1 archiviato senza essere avviato, l'idea entra qui); il 2026-12-04 (le colonne «predefinito»: la parte DB fatta, resta il FE; anagrafiche: la revisione chiusa e archiviata, i residui qui; il `tx_id` dei guard:
+> Ultima revisione: 2026-12-12 (entrati i residui di `brief-db-accessi-area-clienti`, chiuso e archiviato; chiusa «Colori PrimeVue ancora scritti nei componenti»: a zero i `var(--p-*)` fuori da `theme.css`, li presidia `npm run guard:token-tema`); il 2026-12-09 (chiusa «La coerenza tra codice fiscale e sesso»: il guard nel DB col lotto L1 dell'iscrizione, la copia del BE ritirata in `6b973d2bc`); il 2026-12-08 (pratiche: anello3 archiviata, il suo percorso corretto; l'immutabilità parla per prima: il brief chiuso e archiviato, i quattro debiti del §12 qui); il 2026-12-06 (l'analisi dei contratti: il documento v1 archiviato senza essere avviato, l'idea entra qui); il 2026-12-04 (le colonne «predefinito»: la parte DB fatta, resta il FE; anagrafiche: la revisione chiusa e archiviata, i residui qui; il `tx_id` dei guard:
 > la bonifica chiusa e archiviata in `work-done/2026/brief-db-tx-id-dei-guard.md`, la voce esce); il 2026-12-03 (il `tx_id` dei guard: 137 funzioni, riletto il conteggio); il 2026-12-02: i titoli IVA: il brief della restituzione del plafond chiuso, D-T10-3-bis e
 > D-T10-12 restano qui; il 2026-12-01: lo storico, il brief chiuso, i residui restano qui; l'unità catastale
 > lasciata da un'istanza cancellata, da D-SP-4).
@@ -61,6 +61,15 @@
   chiusura, §11.5.4 e riga 10; il giro degli smoke su `dev.smoke`, B-11, è fatto, confermato da Tid il 2026-11-29):
   - **`vendite.fatture.utility_id NOT NULL`** (§10.9, facoltativa): l'unico creatore applicativo la
     pretende già, molte fixture pgTAP inseriscono fatture senza. Di Tid.
+- **Residui di `work-done/2026/brief-db-accessi-area-clienti.md`** [DB, poi BE/FE] (dalla chiusura, 2026-12-12,
+  §0 «La chiusura»): i debiti hanno un brief loro,
+  `work-in-progress/brief-db-accessi-area-clienti-residui.md`, **aperto, non iniziato**, con le decisioni D-RS-1 …
+  D-RS-3 già prese (Tid, 2026-12-12): i builder pgTAP del soggetto estero e il test 8; «Altri accessi» sui clienti
+  della veste per azienda (il quarto parametro di `dbops.fn_pgtap_crea_cliente`); la categoria per insieme in
+  `vw_accessi_sistema` e nella lista degli operatori; il bersaglio di `E_SOGGETTO_NO_CONTATTI`. Riparte la sessione
+  DB col via e il range di Tid. Fuori dal brief: **D-M6** (il negozio) resta in
+  `work-in-progress/analisi-modello-area-clienti.md` §7, che aspetta il cantiere del negozio; il **collaudo a
+  video** (§5-bis compreso, l'iscrizione da sé) è il copione `work-in-progress/collaudo-in-app-accessi-clienti-invito-e-porta.md`.
 - **Residui di `work-done/2026/brief-db-revisione-anagrafiche.md`** (dalla chiusura, 2026-12-04, §11 e §32; i giri
   chiusi sono in `work-done/2026/brief-db-revisione-anagrafiche-storia.md`), nessuno bloccante:
   - **`anagrafiche` sul verbo, per tutte le specializzazioni insieme**: fornitori, vettori, PSP e le altre
@@ -247,13 +256,6 @@
   leggere. ⏳ Al team DB: `script.fn_check_contabile_transizione` + il guard che
   la chiama (P-9 … P-12). Poi il BE espone `transizioni_blocco` e il drawer spegne
   le voci col motivo.
-- 🟡 **Colori PrimeVue ancora scritti nei componenti** (FE, registrato il
-  2026-09-26 alla chiusura di `work-done/2026/analisi-fe-regole-standard-violate-dal-codice.md`
-  R-3): circa 60 `var(--p-*)` — `primary-700/500/50`, `yellow-*`, `blue-*`,
-  `surface-200/400`, `border-radius-sm`… — che non hanno ancora un token
-  `--app-*` perché il loro **significato** non è nominato. Si decide caso per
-  caso cosa dicono (il nome è il significato, non la tinta), poi un guard che
-  tenga lo zero. Regola: frontend-standards § «Stili CSS».
 - 🟡 **`djangorestframework-simplejwt` senza un manutentore certo** (BE, sicurezza;
   registrato il 2026-10-03): siamo alla 5.5.1 (21-07-2025), ultima release;
   PyPI dichiara il supporto solo fino a Django 5.2 (noi siamo su 6.1). Il

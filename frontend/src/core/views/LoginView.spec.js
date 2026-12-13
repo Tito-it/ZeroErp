@@ -20,6 +20,8 @@
 //      anche se l'ultimo login del browser era ADMIN
 //   7) porta solo host → PORTALE, e il link passa all'accesso operatori
 //      svuotando i campi
+//   8) il punto dei link della porta: c'e' solo per l'accesso dei clienti, e
+//      un tentativo di login non lo rismonta (rileggerebbe il modulo)
 // ------------------------------------------------------------
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -163,5 +165,38 @@ describe('il canale dalla porta della pagina', () => {
     expect(linkCambio(w).text()).toBe('auth.accesso_clienti')
     await entraConLaPassword(w)
     expect(auth.login).toHaveBeenCalledWith('tid', 'pw', 'ADMIN')
+  })
+
+  it('8) il punto dei link della porta: solo per i clienti, e non si rismonta al login', async () => {
+    let montaggi = 0
+    const PuntoFinto = {
+      name: 'PuntoEstensione',
+      props: ['punto'],
+      setup() { montaggi += 1 },
+      template: '<i class="punto-finto" />',
+    }
+    // Un login che resta in corso, poi fallisce: `loading` va e torna.
+    let rifiuta
+    auth.login = vi.fn(() => new Promise((_, no) => { rifiuta = no }))
+    registraPortaDellaPagina({ base: '/', porta: true })
+    const w = monta(LoginView, {}, {
+      global: { stubs: { RouterLink: true, LinkInformazioni: true, PuntoEstensione: PuntoFinto } },
+    })
+    const punto = () => w.findComponent({ name: 'PuntoEstensione' })
+    expect(punto().props('punto')).toBe('login.porta.link')
+
+    await w.find('input#identificativo').setValue('ada@example.it')
+    await w.find('input[type="password"]').setValue('pw')
+    await w.find('form').trigger('submit')
+    await flushPromises()
+    expect(punto().exists()).toBe(true)
+    rifiuta({ response: { status: 401, data: { error: { code: 'E_LOGIN_NON_VALIDO' } } } })
+    await flushPromises()
+    expect(punto().exists()).toBe(true)
+    expect(montaggi).toBe(1)
+
+    // L'accesso degli operatori non lo monta.
+    await linkCambio(w).trigger('click')
+    expect(punto().exists()).toBe(false)
   })
 })

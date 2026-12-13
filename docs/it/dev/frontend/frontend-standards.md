@@ -2253,7 +2253,8 @@ produceva la violazione che voleva impedire.
    non importa magazzino: offre il punto `ARTICOLO_DRAWER_SEZIONI`, e
    magazzino ci contribuisce la sezione Lotti dal suo `iscrizioni.js`. Così
    per i contratti nella lista clienti, gli accessi web nell'anteprima del
-   soggetto, il saldo nel drawer della fattura
+   soggetto, il saldo nel drawer della fattura, il link «Iscriviti» sotto il
+   login della porta
    ([`core/estensioni.js`](../../../../frontend/src/core/estensioni.js)).
 3. **I motori (`pratiche`, `documenti`) li usano tutti e non nominano
    nessuno.** Il motore possiede il registro; il dominio si iscrive

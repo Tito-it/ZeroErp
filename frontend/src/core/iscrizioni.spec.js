@@ -57,6 +57,7 @@ describe('iscrizioni dei domini', () => {
       [PUNTI_ESTENSIONE.CLIENTE_AZIONI_RIGA]: ['contratti'],
       [PUNTI_ESTENSIONE.SOGGETTO_ANTEPRIMA_BADGE]: ['accessi-web'],
       [PUNTI_ESTENSIONE.FATTURA_DRAWER_SEZIONI]: ['saldo'],
+      [PUNTI_ESTENSIONE.LOGIN_PORTA_LINK]: ['iscrizione'],
     }
     for (const [punto, chiavi] of Object.entries(attesi)) {
       expect(contributi(punto).map(c => c.chiave), punto).toEqual(chiavi)

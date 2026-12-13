@@ -12,6 +12,8 @@ import { etichettaRuoloApplicativo, nomeDellaVeste } from '../utils/i18nLabel'
 import { provaSecondoFattore } from '../utils/provaSecondoFattore'
 import CodiceSecondoFattoreInput from '../components/CodiceSecondoFattoreInput.vue'
 import LinkInformazioni from '../components/LinkInformazioni.vue'
+import PuntoEstensione from '../components/PuntoEstensione.vue'
+import { PUNTI_ESTENSIONE } from '../estensioni'
 import InputText from 'primevue/inputtext'
 import Password from 'primevue/password'
 import Button from 'primevue/button'
@@ -362,6 +364,15 @@ function tornaAllaPassword(azzeraMessaggio = true) {
         >
           {{ accessoOperatore ? t('auth.accesso_clienti') : t('auth.accesso_operatori') }}
         </a>
+        <!-- I link della porta (l'iscrizione da se', dal dominio anagrafiche):
+             solo per chi entra come cliente o fornitore.
+             ⚠️ Non legato a `loading`: il contributo legge il modulo al
+             montaggio (sotto throttle), e smontarlo a ogni invio lo farebbe
+             rileggere a ogni tentativo, col link che sparisce e ricompare. -->
+        <PuntoEstensione
+          v-if="!accessoOperatore"
+          :punto="PUNTI_ESTENSIONE.LOGIN_PORTA_LINK"
+        />
       </form>
     </div>
     <LinkInformazioni />

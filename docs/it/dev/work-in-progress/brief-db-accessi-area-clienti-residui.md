@@ -2,26 +2,29 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-12
 
-**Riparte: nessuno finché il brief madre non è chiuso.** È una **bozza**, preparata il 2026-12-12 prima della
-chiusura di [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) (riga 9), che aspetta ancora il
-controllo di Tid sulle pagine dell'iscrizione. Con l'archiviazione del brief madre diventa **aperto, non iniziato**.
-Non ha sviluppo e non ha un range di changeSet. Le decisioni del §2 sono prese (Tid, 2026-12-12): dopo la chiusura riparte la sessione DB, col via e il range di Tid.
+**Riparte: la sessione DB, col via e il range di Tid (riga 3).** **Aperto, non iniziato** dal 2026-12-12: il brief
+madre [brief-db-accessi-area-clienti](../work-done/2026/brief-db-accessi-area-clienti.md) è chiuso e archiviato lo
+stesso giorno, con la suite pgTAP intera verde. Non ha sviluppo e non ha un range di changeSet. Le decisioni del §2
+sono prese (Tid, 2026-12-12).
+
+⚠️ Fino al 2026-12-12 qui c'era «Riparte: nessuno finché il brief madre non è chiuso. È una bozza, …»: il brief madre
+è chiuso.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
-| 1 | sessione DB | La bozza si rilegge alla chiusura del brief madre: un residuo nato dopo il 2026-12-12 entra qui | — | la chiusura del brief madre |
+| 1 | ~~sessione DB~~ | ~~La bozza si rilegge alla chiusura del brief madre~~ ✅ 2026-12-12, riletta alla chiusura: nessun residuo DB nuovo. L'occhio sulle pagine dell'iscrizione è passato al copione `collaudo-in-app-accessi-clienti-invito-e-porta` §5-bis, e il link «Iscriviti» dal login della porta è lavoro FE, fatto lo stesso giorno | — | — |
 | 2 | ~~Tid~~ | ~~D-RS-1 … D-RS-3~~ ✅ decise da Tid il 2026-12-12, come proposto | §2 | — |
-| 3 | sessione DB | R-RS-1 … R-RS-4 lato DB: i builder del soggetto estero e il test 8, il quarto parametro di `fn_pgtap_crea_cliente` e il caso di «Altri accessi», la categoria per insieme in `vw_accessi_sistema`, il bersaglio di `E_SOGGETTO_NO_CONTATTI`. Con la richiesta al team BE/FE (la lista degli operatori, il gesto del bersaglio) | §1, §2 | 1, via di Tid e range |
+| 3 | sessione DB | R-RS-1 … R-RS-4 lato DB: i builder del soggetto estero e il test 8, il quarto parametro di `fn_pgtap_crea_cliente` e il caso di «Altri accessi», la categoria per insieme in `vw_accessi_sistema`, il bersaglio di `E_SOGGETTO_NO_CONTATTI`. Con la richiesta al team BE/FE (la lista degli operatori, il gesto del bersaglio) | §1, §2 | via di Tid e range |
 | 4 | Tid | Apply, pgTAP, commit | — | 3 |
 | 4-bis | team BE/FE | La lista degli operatori con la categoria per insieme (D-RS-2), il gesto del bersaglio di `E_SOGGETTO_NO_CONTATTI` (D-RS-3) | §2 | 4 |
 | 5 | sessione DB | Archiviazione in `work-done/` | — | 4, 4-bis |
 
 **Decise da Tid il 2026-12-12:** D-RS-1 … D-RS-3, come proposto (§2).
 **Decisioni aperte di Tid:** nessuna.
-**Da committare:** questo brief, nato in bozza il 2026-12-12.
+**Da committare:** questo brief, nato in bozza il 2026-12-12 e aperto lo stesso giorno, alla chiusura del brief madre.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-12. **A chi:** Tid e team DB.
-> **Origine:** i residui dichiarati in [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) e nel suo
+> **Origine:** i residui dichiarati in [brief-db-accessi-area-clienti](../work-done/2026/brief-db-accessi-area-clienti.md) e nel suo
 > archivio [brief-db-accessi-area-clienti-storia](../work-done/2026/brief-db-accessi-area-clienti-storia.md), censiti
 > il 2026-12-12. Le voci rimandano al paragrafo di origine del brief madre: alla sua archiviazione i rimandi
 > passano a `work-done/2026/`.

@@ -1,10 +1,10 @@
 # Collaudo in-app · Accessi dei clienti: la porta dell'azienda, l'invito, l'ingresso «per chi»
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 
 > **Cos'è.** Il copione della validazione a video dell'accesso dei clienti: si tiene aperto accanto
 > all'applicazione e si spunta, dall'alto in basso. Non è il piano: il *perché* sta in
-> [brief-db-accessi-area-clienti.md](brief-db-accessi-area-clienti.md) (§5.10, la veste `CLIENTE` per
+> [brief-db-accessi-area-clienti.md](../work-done/2026/brief-db-accessi-area-clienti.md) (§5.10, la veste `CLIENTE` per
 > azienda; §5.14, le porte), nell'analisi
 > [analisi-modello-area-clienti.md](analisi-modello-area-clienti.md) (§2, le decisioni del 2026-11-25) e
 > nella guida [architettura-multi-face-auth](../../guide/architettura-multi-face-auth.md) (§7.3 il login per
@@ -29,8 +29,15 @@
 >
 > **Stato**: ✏️ scritto il 2026-12-06 rileggendo il codice; **da eseguire**.
 > **Ambiente**: sviluppo (`dbdev`).
-> **Dove**: Amm. Software → *Emittenti fiscali* (kebab → «Porte del portale»); Anagrafiche → *Clienti* →
-> drawer → pulsante **Web** («Accessi web»); Amm. Software → *Giornale email*.
+> **Dove**: Amm. Software → *Emittenti fiscali* (kebab → «Porte del portale»; la matrice delle utility);
+> Anagrafiche → *Clienti* → drawer → pulsante **Web** («Accessi web»); Anagrafiche → *Iscrizioni*;
+> Amm. Software → *Giornale email*. Dal lato del cliente: `…/ProvaX/login` e `…/ProvaX/iscrizione`.
+>
+> **L'iscrizione da sé** (§5-bis) è entrata qui il 2026-12-12 dalla chiusura di
+> [brief-db-accessi-area-clienti](../work-done/2026/brief-db-accessi-area-clienti.md) (§5.15.16, A, «Da provare a mano dalla
+> porta vera»): le API sono provate dalla porta vera il 2026-12-11, **le pagine nessuno le ha guardate**.
+> Il *come funziona* sta nella guida [architettura-multi-face-auth](../../guide/architettura-multi-face-auth.md)
+> §8.2.
 
 ---
 
@@ -144,11 +151,43 @@ const me = async (access) => {
 
 ---
 
+## 5-bis. L'iscrizione da sé (la pagina della porta)
+
+**Prima:** la porta di X accesa (§1.3; quella di prova del 2026-12-11 è la 1627 su `DEVA`, oggi **spenta**:
+si riaccende da «Porte del portale») e almeno una utility **aperta** su X (*Emittenti fiscali* → la matrice
+delle utility). Browser in incognito. Email `@example.invalid`, una diversa per ogni domanda. Il cliente di
+prova del 2026-12-11 (`SGT-0462693`) resta in anagrafica: non si riusa la sua email per una domanda nuova.
+
+| | Cosa fare | Cosa deve succedere | Se non succede |
+| --- | --- | --- | --- |
+| **5b.0** | Incognito: `…/ProvaX/login` | Sotto il form, accanto a «Password dimenticata?», il link **«Non hai ancora un accesso? Iscriviti»**; porta a `…/ProvaX/iscrizione`. Con «Accesso operatori» (solo su una porta senza percorso) il link sparisce | Nessun link con l'iscrizione aperta = il modulo della porta non si legge dal login (rete, freno, porta) |
+| **5b.1** | Incognito: `…/ProvaX/iscrizione` | Pagina «Iscriviti» sotto `/ProvaX/`, con l'invito a compilare. Il campo **Servizio** propone le sole utility aperte su X; la natura, le sole che il ruolo cliente ammette | Pagina vuota o 404 = la base del router non è quella della porta. Utility chiuse in elenco = il modulo non legge la matrice |
+| **5b.2** | Invia senza compilare | «Completa i campi obbligatori evidenziati.», e i campi segnati | Domanda partita, o errore generico = il controllo dei campi non c'è |
+| **5b.3** | Privato, **codice fiscale sbagliato** → invia | L'errore sta **sul campo** del codice fiscale (`E_CF_NON_VALIDO`) | Toast generico, campo non segnato = il codice non arriva al suo campo |
+| **5b.4** | Natura **società** | Compaiono i dati societari e il **Referente** | — |
+| **5b.5** | Privato, dati giusti, email nuova → «Invia la domanda» | La frase di sempre (non dice se l'email o il soggetto esistono già). Nel *Giornale email*: la mail col nome di **X** (non del prodotto), un link che comincia con l'indirizzo della porta seguito da `/iscrizione/<token>`, e la scadenza | Link su `FRONTEND_URL` = la domanda non legge la porta. Nome del prodotto = `azienda` non letta (Q-A-EMAIL-1) |
+| **5b.6** | Apri il link | Pagina sotto `/ProvaX/`: «Ci sei quasi: scegli la password con cui accederai.» | Chiede la password per un'email che ha già un accesso = la pagina non chiede al DB se serve (5b.11) |
+| **5b.7** | Una password **debole** → «Completa l'iscrizione» | Rifiutata sul campo (`E_ISCRIZIONE_PASSWORD_NON_VALIDA`); il link **resta buono**: si riprova dalla stessa pagina | «Link non valido» al secondo tentativo = il token si consuma anche quando la conferma si ferma |
+| **5b.8** | Password buona → «Completa l'iscrizione» | Si va al **login** della porta; da lì si entra come al §4.1 (iniziali, nome del cliente, «Portale») | Entra con un nome che non è il suo = il profilo non è quello della veste |
+| **5b.9** | Riapri lo stesso link | «Il link non è valido o è scaduto. Puoi fare di nuovo la domanda d'iscrizione.» | Il link conferma di nuovo = il token non è monouso |
+| **5b.10** | Operatore: *Clienti* → il cliente nuovo | C'è, cliente di X, col soggetto **da verificare** | — |
+| **5b.11** | Una domanda con l'email della persona del §3 (ha già una credenziale), come privato → apri il link | «Ci sei quasi: accederai con la password che usi già.», **nessuna** password da scegliere | Chiede una password = la conferma creerebbe una seconda credenziale |
+| **5b.12** | Una domanda di una **società** con un'email nuova → conferma dal link | Non nasce niente: la domanda passa all'operatore. In *Iscrizioni* è «Da decidere», col motivo (`PARTITA_IVA`) | Nasce il cliente = una società entra senza che nessuno ne controlli la rappresentanza |
+| **5b.13** | Operatore che lavora su X: quella domanda → «Approva» → conferma | «Domanda approvata: invito spedito a …»; nel *Giornale email* l'invito del §2.2 | — |
+| **5b.14** | Un'altra domanda come in 5b.12 → «Rifiuta» col motivo | «Domanda rifiutata.»; nel dettaglio il motivo scritto, accanto a quello per cui era arrivata | — |
+| **5b.15** | Operatore con X nel perimetro che lavora su **Y**, oppure senza `TUTTO` sul cliente: la lista *Iscrizioni* | Le domande di X ci sono, ma «Approva» e «Rifiuta» sono **spenti**, col motivo | Pulsanti accesi e rifiuto al clic = la lista non legge `vw_iscrizioni_azioni` |
+| **5b.16** | Chiudi tutte le utility di X; ricarica `…/ProvaX/iscrizione` | «Questa azienda non accetta iscrizioni online.», nessun modulo | Il modulo si compila e la domanda viene rifiutata all'invio = la pagina non legge il modulo vuoto |
+| **5b.17** | Alla fine | Riapri le utility come le hai trovate; spegni di nuovo la porta 1627, se l'avevi riaccesa | — |
+
+Dopo 5b.16 (utility chiuse): ricarica `…/ProvaX/login`, il link «Iscriviti» **non** c'è più.
+
+---
+
 ## 6. 🔴 I punti già noti, da confermare a video
 
 - ✅ **Il cliente entra (2026-12-11).** Fino a quel giorno `/api/v1/core/me/` rispondeva 400, perché il profilo
   voleva la veste di operatore (R-PROFILO-1 in
-  [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.15.16, A).
+  [brief-db-accessi-area-clienti](../work-done/2026/brief-db-accessi-area-clienti.md) §5.15.16, A).
 - **Ricaricare la pagina molte volte di fila riporta al login.** Nginx frena i rinnovi del token ravvicinati e
   risponde 429: fra un ricaricamento e l'altro si aspetta qualche secondo.
 - ✅ **Il cliente non legge più elenchi che non sono suoi** (Q-PROFILO-1, 2026-12-12): lo prova il §4.3-bis.
@@ -161,6 +200,7 @@ const me = async (access) => {
 
 | Data | Che cosa |
 | --- | --- |
+| 2026-12-12 | §5-bis: il link «Iscriviti» dal login della porta (5b.0); l'iscrizione da sé, dalla chiusura di `brief-db-accessi-area-clienti` (l'occhio sulle pagine, mai fatto); «Dove» con *Iscrizioni* e la pagina della porta |
 | 2026-12-12 | §4.3-bis: il cliente non apre le rotte senza area (Q-PROFILO-1); §6 riallineato |
 | 2026-12-11 | Il cliente entra dal form (R-PROFILO-1): §4.1 con ciò che si vede in testata, tolto l'avviso, §6 riallineato |
 | 2026-12-11 | Il form di login segue la porta: §4.1 riscritto, aggiunti §4.1-bis … quater; nel §6 il profilo che rifiuta il cliente (R-PROFILO-1) |

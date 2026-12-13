@@ -27,7 +27,8 @@ import { TAB_ENTITIES } from '../core/constants'
 
 // Gli stati del documento interno — `CHECK chk_mag_<famiglia>_stato`, uno per
 // famiglia (la stessa matrice:
-// `DRAFT → CONFIRM | CANCEL; CONFIRM → POSTED | CANCEL | DRAFT`).
+// `DRAFT → CONFIRM | CANCEL; CONFIRM → POSTED | DRAFT`: si annulla solo una
+// bozza, Q27 di brief-db-revisione-magazzino, 2026-12-12).
 // ⚠️ La MATRICE non sta qui: vive nel guard di transizione del database, e
 //    quando servira' a video (le azioni di stato del drawer) arrivera' dalla
 //    capability (R-1 del brief 2-bis), mai riscritta nel frontend.

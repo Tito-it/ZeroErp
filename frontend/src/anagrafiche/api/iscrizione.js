@@ -18,6 +18,20 @@ export function getModuloIscrizione() {
   return api.get(`${BASE}/modulo/`)
 }
 
+// Scopo: vero se il modulo della porta permette una domanda. L'iscrizione e'
+//        chiusa se l'azienda non tiene aperta nessuna utility (il DB direbbe
+//        `E_ISCRIZIONE_CHIUSA` alla domanda), oppure se il ruolo cliente oggi
+//        non ammette nessuna natura (il DB direbbe `E_RUOLO_NATURA_NON_AMMESSA`
+//        a ogni scelta: decisione di Tid, 2026-12-09).
+// Note: una regola sola per la pagina `/iscrizione` (che lo dice prima di far
+//       scrivere) e per il link «Iscriviti» del login della porta (che non
+//       porta a una pagina chiusa). Estratta il 2026-12-12, regola del 2.
+export function iscrizioneAperta(modulo) {
+  return Boolean(modulo)
+    && (modulo.utilities || []).length > 0
+    && (modulo.nature || []).length > 0
+}
+
 export function cercaComuniIscrizione(search, limit = 20) {
   return api.get(`${BASE}/comuni/`, { params: { search, limit } })
 }

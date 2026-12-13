@@ -233,7 +233,7 @@ il 2026-09-11**.
       (2026-12-06): la registrazione del solo shop non esiste più. È
       l'**iscrizione da sé** dell'area clienti, una per privati e partite IVA,
       con l'anagrafica che nasce alla conferma:
-      [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.6 e
+      [brief-db-accessi-area-clienti](../work-done/2026/brief-db-accessi-area-clienti.md) §5.6 e
       §5.15 (si costruisce a lotti; L1 … L3 applicati a DB, il BE/FE si consolida
       al lotto L9). Lo stub `ShopRegisterCheckEmailView` è
       ritirato il 2026-12-10.
@@ -287,7 +287,7 @@ il 2026-09-11**.
 - [x] **Il cliente entra dal form di login** — 2026-12-11: il canale lo dice la porta
       della pagina, `canaleDellaPagina`, e `/core/me/` rende il profilo della veste della
       sessione (R-PROFILO-1 in
-      [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.15.16, A). Rilevato il 2026-12-06: `LoginView.vue`
+      [brief-db-accessi-area-clienti](../work-done/2026/brief-db-accessi-area-clienti.md) §5.15.16, A). Rilevato il 2026-12-06: `LoginView.vue`
       forzava il canale `ADMIN` e non montava il selettore, quindi dalla pagina di una porta
       il form chiamava `/api/v1/admin/token/` e il cliente riceveva «nessun accesso a questo
       canale». Il collaudo
@@ -420,7 +420,7 @@ Da decidere ancora (Tid):
   crea un ruolo nuovo.
 - Quale **emittente** riceve il cliente iscritto da sé, quando ce n'è più d'uno. → ✅ **decisa** (Tid, 2026-11-28):
   l'azienda viene dall'indirizzo della porta, l'utility fra quelle aperte all'iscrizione;
-  [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.6.4.
+  [brief-db-accessi-area-clienti](../work-done/2026/brief-db-accessi-area-clienti.md) §5.6.4.
 
 Vincoli già scritti che la costruzione deve rispettare:
 
@@ -456,7 +456,7 @@ l'iscrizione da sé e non nomina più i due stub. ⚠️ Fino ad allora qui c'er
 > col negozio come sua funzione, e le API e la UI si progettano su quella
 > ([analisi-modello-area-clienti](analisi-modello-area-clienti.md) §3.2). L'iscrizione
 > da sé non vive più nello shop: è il giro del
-> [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md), già in
+> [brief-db-accessi-area-clienti](../work-done/2026/brief-db-accessi-area-clienti.md), già in
 > costruzione. Il portale **fornitore** resta una porta a sé.
 >
 > Suggerimento doc sorgente: ogni blocco §2.x può diventare uno **sprint
