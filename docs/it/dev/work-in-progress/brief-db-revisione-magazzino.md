@@ -2,8 +2,9 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-12
 
-**Riparte: il team BE/FE**, con la richiesta del §16.14 (i due codici nuovi, Q27 e il test BE che l'apply ha reso
-rosso). In parallelo la sessione DB, con la prova a due sessioni della concorrenza (§16.13); poi i giri 6 e 7.
+**Riparte: la sessione DB**, con la prova a due sessioni della concorrenza (§16.13) e i due messaggi a catalogo che
+ancora dicono «annullare il documento» (§16.17); poi i giri 6 e 7. Il team BE/FE ha fatto la richiesta del §16.14 il
+2026-12-12 (§16.17), da committare su `dev/backend-tid`.
 Il giro del §16.13 (il trasferimento da un magazzino a sé stesso nasce solo con le ubicazioni, §16.9; si annulla solo
 una bozza, Q27, §16.10) è verificato (§16.15) e applicato da Tid su dbdev e sullo scratch il 2026-12-12, coi `-27` e
 `-28` del registro dei residui; doc rigenerata, pgTAP verdi (§16.16).
@@ -73,13 +74,14 @@ riapre due, Q3 e Q9 (§12). Il giro 0 (la documentazione) è fatto, la doc rigen
 | 5-novies | ✅ sessione DB | `/verifica-db` sul giro del §16.13, in una sessione nuova (2026-12-12) | §16.15 | 5-sexies, 5-octies |
 | 5-decies | ✅ Tid | Apply su dbdev e scratch, doc rigenerata, pgTAP verdi (2026-12-12) | §16.16 | 5-novies |
 | 5-decies-bis | sessione DB | La prova con due sessioni: il trasferimento su sé stesso e lo spegnimento delle ubicazioni | §16.13 | 5-decies |
-| 5-undecies | team BE/FE ⏭️ | La richiesta del giro, Q27 compresa | §16.14 | 5-decies |
+| 5-undecies | ✅ team BE/FE | La richiesta del giro, Q27 compresa (2026-12-12) | §16.14, §16.17 | 5-decies |
+| 5-duodecies | sessione DB ⏭️ | Le soluzioni di `E_MAG_DOCUMENTO_MAGAZZINO_IMMUTABILE` e `_PROVENIENZA_IMMUTABILE` dopo la Q27 | §16.17 | 5-undecies |
 | 6 | sessione DB | Il giro dei metadati (COMMENT) | §7, §9 | 5 |
 | 7 | sessione DB | La guida del magazzino (decisione di Tid, 2026-12-05) | §5.1 | 5, 6 |
 | 8 | team BE/FE | Le ricadute dei giri di codice | §10 | 5 |
 
 **Decisioni aperte di Tid:** nessuna.
-**Da committare:** niente. Il giro del §16.13, coi `-27` e `-28` del registro dei residui, è committato su
+**Da committare:** il lato BE/FE del giro del §16.13 (§16.17), su `dev/backend-tid`. Il giro del §16.13, coi `-27` e `-28` del registro dei residui, è committato su
 `dev/db-tid` il 2026-12-12 (`94bcb4619`), non ancora pushato. Il lato BE/FE del giro 5 è committato su `dev/backend-tid` (2026-12-12, §16.11); il lato DB è nella PR #442, e così il giro 4, DB e BE/FE.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-05. **A chi:** Tid e team DB.
@@ -1936,3 +1938,38 @@ hanno la stessa ora nel `databasechangelog` dei due database (letto dalla sessio
 * la prova con due sessioni della concorrenza, col copione del §16.13: ora i corpi sono sullo scratch e si può fare;
 * la richiesta al team BE/FE (§16.14). `test_documento_interno_db.py` è rosso da questo apply finché il team non lo
   adegua (riga 4).
+
+⚠️ *Superato dal §16.17:* la richiesta al team BE/FE è fatta.
+
+### 16.17 Che cosa ha fatto il team BE/FE — 2026-12-12
+
+Sessione `dev/backend-tid`, dopo l'apply del §16.16 (changeSet e CSV in git, applicati). Le otto righe del §16.14:
+
+| # | Esito |
+| --- | --- |
+| 1 | `genera_error_policies`: entrano i due codici con la classe del catalogo (`DATO_ERRATO`, `CONFLITTO_STATO`), nessuna classe esistente cambia (il diff tocca solo le note di due codici, riscritte dal §16.15); `--check` pulito. I due ripieghi senza segnaposto in `error_messages_fallback.py` |
+| 2 | `ApriDocumentoInternoDialog`: niente da scrivere. Il campo arriva nel contesto del DB e il dialog accende `magazzino_id_to` da `campiErrati` (la `colonna` del lato d'arrivo, `vocabolari.js`). Provato col DB vero, sotto |
+| 3 | `MagazzinoDrawer`: niente da scrivere, il codice arriva sul campo `usa_ubicazioni` come `E_MAG_MAGAZZINO_CON_ARRIVO_IN_VIAGGIO`. Provato col DB vero, sotto; aggiornate la testata di `anagrafiche_magazzino_service.py` e `api_anagrafiche_magazzino.md` |
+| 4 | `test_documento_interno_db.py`, test 10: in `CONFIRM` le azioni sono `{DRAFT}`, e `CONFIRM → CANCEL` è rifiutato dal guard (409). Nuovo test 19, `test_il_trasferimento_su_se_stesso_vuole_le_ubicazioni`: la nascita da `C` a `C` senza ubicazioni → `E_MAG_TRASFERIMENTO_STESSO_MAGAZZINO_SENZA_UBICAZIONI`, 400, campo `magazzino_id_to`; con le ubicazioni nasce, e lo spegnimento → `E_MAG_MAGAZZINO_CON_SPOSTAMENTO_FRA_SCAFFALI`, 409, campo `usa_ubicazioni`; annullato il trasferimento, si spegne |
+| 5 | `api_magazzino.md`: la matrice (§backend sottile), la rotta 2 (il trasferimento su sé stesso nasce solo con le ubicazioni), la rotta 6 (`CANCEL` solo da `DRAFT`), il codice nuovo e `CANCEL` da `CONFIRM` nella tabella degli errori, i presidi; `api_anagrafiche_magazzino.md`, le regole, i codici e i presidi. Riletta dopo `/verifica` (2026-12-13) |
+| 6 | `vocabolari.js`: il commento della matrice |
+| 7 | Censiti: nessun test BE apre un trasferimento da un magazzino a sé stesso (i due di `test_documento_interno_db.py` vanno da `mag_a` a `mag_u`, quello di `test_magazzino_spento_con_trasferimenti_db.py` fra due magazzini distinti); nessuno smoke apre trasferimenti |
+| 8 | `error_messages_fallback.py`: i cinque ripieghi allineati alle soluzioni del catalogo corrette nel §16.15 |
+
+**Il censimento dei lettori di «un confermato si annulla»**, oltre ai file nominati: un solo lettore in più,
+`tests/services/test_magazzino_service.py` (`test_capabilities_trasportate_intatte`), che usava come esempio di blob un
+`CONFIRM` con «annulla»: il test prova il trasporto e non la matrice, ma l'esempio era ora falso, ed è diventato
+«riapri». Nel FE nessun testo i18n del magazzino promette l'annullo di un confermato, e il drawer disegna i pulsanti
+dalla capability. `STATI_RICHIEDIBILI` resta com'è.
+
+**Prove:** `test_documento_interno_db`, `test_magazzino_spento_con_trasferimenti_db`, `test_stati_documento_interno`,
+`test_error_policies_classi` col DB vero (`ZEROERP_TEST_DB_E2E=1`): 39 verdi, nessuno saltato;
+`test_magazzino_service` 32; vitest `vocabolari.spec.js` 19; ruff ed eslint sui file toccati.
+
+**Richiesta alla sessione DB (5-duodecies).** Due soluzioni a catalogo dicono ancora «annullare il documento» senza la
+bozza, e valgono in ogni stato, quindi anche su un confermato, che ora non si annulla:
+`E_MAG_DOCUMENTO_MAGAZZINO_IMMUTABILE` («Se un magazzino è sbagliato, annullare il documento e aprirne uno nuovo…») ed
+`E_MAG_DOCUMENTO_PROVENIENZA_IMMUTABILE` («Se il riferimento è sbagliato, annullare il documento…»). Il §16.15 non le ha
+nel suo elenco. Proposta: «annullare il documento (se è confermato, prima si riporta in bozza) e aprirne uno nuovo…».
+I due ripieghi del BE dicono lo stesso e **non** sono stati toccati: si allineano dopo il catalogo, così le due copie
+non divergono.

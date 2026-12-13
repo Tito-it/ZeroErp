@@ -40,6 +40,7 @@ Indice test eseguiti:
 16) DocumentoInternoDbTests.test_la_testata_fuori_da_draft_non_si_modifica — R-2/R-3, 2026-11-23
 17) DocumentoInternoDbTests.test_senza_livello_sull_oggetto_il_verbo_rifiuta — R-2, 2026-11-23
 18) DocumentoInternoDbTests.test_le_lunghezze_dei_testi_sono_quelle_delle_colonne — 2026-11-23
+19) DocumentoInternoDbTests.test_il_trasferimento_su_se_stesso_vuole_le_ubicazioni — §16.9 di brief-db-revisione-magazzino, 2026-12-12
 """
 from __future__ import annotations
 
@@ -70,7 +71,7 @@ from apps.magazzino.db.magazzino_repository import (
     MagazzinoRepository,
     documenti_sort_columns,
 )
-from apps.magazzino.services import consultazione_service, magazzino_service
+from apps.magazzino.services import anagrafiche_magazzino_service, consultazione_service, magazzino_service
 
 
 # Il mondo, dopo l'operatore (`_Mondo`): l'azione di registrazione, due
@@ -462,16 +463,26 @@ class DocumentoInternoDbTests(unittest.TestCase):
             self.assertTrue(per_key["annulla"]["requires_confirm"])
             self.assertFalse(per_key["conferma"]["requires_confirm"])
 
-            # CONFIRM: si registra, si riapre, si annulla. Niente scrittura.
+            # CONFIRM: si registra o si riapre. Niente scrittura, e niente
+            # annullamento: si annulla solo una bozza (Q27 di brief-db-
+            # revisione-magazzino, 2026-12-12), quindi da confermato si passa
+            # da «Riapri».
             magazzino_service.crea_riga(
                 "inventari", doc_id, {"articolo_id": m.art, "qta_contata": "10", "costo_unitario": 7},
             )
             magazzino_service.cambia_stato_documento("inventari", doc_id, {"stato": "CONFIRM"})
             caps = magazzino_service.get_documento("inventari", doc_id)["capabilities"]
-            self.assertEqual({a["target_state"] for a in caps["available_actions"]}, {"DRAFT", "CANCEL"})
+            self.assertEqual({a["target_state"] for a in caps["available_actions"]}, {"DRAFT"})
             self.assertFalse(caps["can_edit_righe"] or caps["can_delete"])
             self.assertTrue(caps["can_registra"])
             self.assertIsNone(caps["can_registra_reason"])
+            # L'altra faccia: cio' che la capability non propone piu', il
+            # guard lo rifiuta.
+            e = self._rifiuto(lambda: magazzino_service.cambia_stato_documento(
+                "inventari", doc_id, {"stato": "CANCEL"},
+            ))
+            self.assertEqual(e.code, "E_MAG_DOCUMENTO_TRANSIZIONE_NON_AMMESSA")
+            self.assertEqual(ErrorTranslator.get_http_status(ErrorTranslator.to_api_error(e)), 409)
 
             # POSTED: nessuna azione, e la nota che dice qual e' la strada.
             magazzino_service.registra_documento("inventari", doc_id)
@@ -793,3 +804,40 @@ class DocumentoInternoDbTests(unittest.TestCase):
                         with self.subTest(tabella=tabella, colonna=colonna):
                             self.assertIsNotNone(riga, "colonna assente")
                             self.assertEqual(max_len, riga[0])
+
+    # 19. Il trasferimento da un magazzino a se' stesso (§16.9 di brief-db-
+    #     revisione-magazzino, 2026-12-12): sposta merce fra due scaffali, quindi
+    #     nasce solo in un magazzino che usa le ubicazioni. Il rifiuto e' del DB
+    #     (`trgfn_trasferimenti_guard_stesso_magazzino`): qui si prova che
+    #     ARRIVA al dialog col campo dell'arrivo, l'ultimo scelto. E la porta
+    #     dell'anagrafica: col trasferimento aperto, le ubicazioni di quel
+    #     magazzino non si spengono (`trgfn_magazzini_guard_usa_ubicazioni`),
+    #     col campo dell'interruttore.
+    def test_il_trasferimento_su_se_stesso_vuole_le_ubicazioni(self):
+        def _prova(cur, m):
+            # Senza ubicazioni: rifiutato alla nascita, 400 sul campo d'arrivo.
+            e = self._rifiuto(lambda: magazzino_service.crea_documento(
+                "trasferimenti", {"magazzino_id_from": m.mag_a, "magazzino_id_to": m.mag_a},
+            ))
+            self.assertEqual(e.code, "E_MAG_TRASFERIMENTO_STESSO_MAGAZZINO_SENZA_UBICAZIONI")
+            self.assertEqual(e.fields, ("magazzino_id_to",))
+            self.assertEqual(ErrorTranslator.get_http_status(ErrorTranslator.to_api_error(e)), 400)
+
+            # Con le ubicazioni nasce, e finche' e' aperto le tiene accese.
+            t = magazzino_service.crea_documento(
+                "trasferimenti", {"magazzino_id_from": m.mag_u, "magazzino_id_to": m.mag_u},
+            )
+            self.assertEqual(t["stato"], "DRAFT")
+            e = self._rifiuto(lambda: anagrafiche_magazzino_service.aggiorna_magazzino(
+                m.mag_u, {"usa_ubicazioni": False},
+            ))
+            self.assertEqual(e.code, "E_MAG_MAGAZZINO_CON_SPOSTAMENTO_FRA_SCAFFALI")
+            self.assertEqual(e.fields, ("usa_ubicazioni",))
+            self.assertEqual(ErrorTranslator.get_http_status(ErrorTranslator.to_api_error(e)), 409)
+
+            # Il controesempio: annullato il trasferimento, le ubicazioni si
+            # spengono.
+            magazzino_service.cambia_stato_documento("trasferimenti", t["id"], {"stato": "CANCEL"})
+            letto = anagrafiche_magazzino_service.aggiorna_magazzino(m.mag_u, {"usa_ubicazioni": False})
+            self.assertFalse(letto["usa_ubicazioni"])
+        self._nel_mondo(_prova)
