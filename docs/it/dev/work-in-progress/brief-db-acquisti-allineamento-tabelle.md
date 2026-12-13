@@ -24,9 +24,9 @@ descrivono. Si estende una sola funzione, lo scope delle note (§4.7).
 
 * [analisi-simmetria-acquisti-vendite](analisi-simmetria-acquisti-vendite.md): è la madre. Questo brief realizza il suo
   lotto 1a e la parte RLS del lotto 2; le decisioni D-1 … D-18 restano lì.
-* [analisi-db-magazzino-carico-e-scarico](analisi-db-magazzino-carico-e-scarico.md), lotto 4: la ricezione. Il carico,
+* [analisi-db-magazzino-carico-e-scarico](../work-done/2026/analisi-db-magazzino-carico-e-scarico.md), lotto 4: la ricezione. Il carico,
   i lotti e i pezzi della riga ricevuta sono suoi (Q3).
-* [brief-db-revisione-magazzino](brief-db-revisione-magazzino.md) e [listini-fornitori](listini-fornitori.md): oggetti
+* [brief-db-revisione-magazzino](../work-done/2026/brief-db-revisione-magazzino.md) e [listini-fornitori](listini-fornitori.md): oggetti
   diversi, nessuna sovrapposizione.
 
 **Guide verificate** (`scripts/guide_coinvolte.py`, 2026-12-11):

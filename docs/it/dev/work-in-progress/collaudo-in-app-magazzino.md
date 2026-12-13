@@ -17,7 +17,7 @@
 >   [brief-db-magazzino-lotto-3-bis-carico-da-reso.md](../work-done/2026/brief-db-magazzino-lotto-3-bis-carico-da-reso.md)
 >   (D-3b-a … D-3b-h);
 > - per la **Parte III** (il ritiro di magazzini e ubicazioni, le causali nel pannello) in
->   [brief-db-revisione-magazzino.md](brief-db-revisione-magazzino.md) (§15.3, §15.5-§15.7).
+>   [brief-db-revisione-magazzino.md](../work-done/2026/brief-db-revisione-magazzino.md) (§15.3, §15.5-§15.7).
 >
 > Qui c'è solo **cosa fare, cosa deve succedere, e cosa fare se non succede**.
 >
@@ -344,7 +344,7 @@ Non è magazzino, ma è il giro C2 dello stesso piano.
 
 ## Parte III · Il magazzino si ritira
 
-Il giro 4 della [revisione del magazzino](brief-db-revisione-magazzino.md) (§15.5-§15.7, applicato il
+Il giro 4 della [revisione del magazzino](../work-done/2026/brief-db-revisione-magazzino.md) (§15.5-§15.7, applicato il
 2026-12-11). Un magazzino o un'ubicazione **usati** non si spengono: si **ritirano** con una data, e
 solo da **vuoti**. Le causali si modificano dal pannello, ma non ne nascono di nuove.
 

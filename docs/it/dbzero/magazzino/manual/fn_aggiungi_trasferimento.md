@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `magazzino.fn_aggiungi_trasferimento`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 13 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -31,12 +31,6 @@ Il gesto «nuovo trasferimento» dell'operatore: la testata nasce in bozza, pron
 Il magazzino di partenza e quello di arrivo sono argomenti, e tutti e due devono essere nel perimetro dell'operatore: è il verbo a controllarlo, per l'arrivo come per la partenza, e un magazzino fuori perimetro è «non trovato», senza dire quale dei due. Possono coincidere, per spostare la merce fra ubicazioni. Oltre a loro il verbo accetta la `data` e la provenienza; il verbo di modifica, dopo, accetta soltanto la `data`.
 
 Che i magazzini siano attivi, che siano della stessa azienda, che la provenienza sia coerente e che la partenza stia nel perimetro lo dicono i controlli della tabella.
-
----
-
-### ⚠️ Che cosa oggi non copre
-
-Che partenza, arrivo e provenienza non cambino dopo la nascita lo dice soltanto la lista delle colonne dei verbi: la tabella non ha un blocco di colonna su di loro, a differenza del magazzino di inventari e rettifiche. È prevista la correzione: i blocchi di colonna su partenza, arrivo e provenienza.
 
 ---
 

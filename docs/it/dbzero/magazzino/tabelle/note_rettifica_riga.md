@@ -1,6 +1,10 @@
 {% include-markdown "it/dbzero/magazzino/manual/note_rettifica_riga.md" %}
 # 📚 Tabella `note_rettifica_riga`
 
+> 📝 **Descrizione**
+>
+> Partizione di magazzino.note per le righe di magazzino.rettifiche_righe (target_tipo RETTIFICA_RIGA): target_id è la testata (magazzino.rettifiche), target_riga_id la riga, ognuna con la sua FK. Cancellata la testata o la riga, la nota va con lei.
+
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |
 |---------|------|----------|---------|

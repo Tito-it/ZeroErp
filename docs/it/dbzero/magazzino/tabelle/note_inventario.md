@@ -1,6 +1,10 @@
 {% include-markdown "it/dbzero/magazzino/manual/note_inventario.md" %}
 # 📚 Tabella `note_inventario`
 
+> 📝 **Descrizione**
+>
+> Partizione di magazzino.note per magazzino.inventari (target_tipo INVENTARIO): target_id è la riga di magazzino.inventari, con la FK verso di lei. Cancellata la cosa annotata, la nota va con lei.
+
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |
 |---------|------|----------|---------|

@@ -7,7 +7,7 @@ aggiornamento al 2026-12-08»). L'unica aperta, la **D-5** (l'ODL è una sorgent
 il 2026-12-08 nell'[analisi commessa e produzione](../../work-in-progress/analisi-db-commessa-e-produzione-predisposizione.md)
 §7, che ne aveva la gemella: le due si decidono insieme (decisione di Tid). Il ragionamento della D-5 resta
 qui, in §6 e §7. Il movimento e le decisioni M-1 … M-9 stanno nell'[analisi carico e
-scarico](../../work-in-progress/analisi-db-magazzino-carico-e-scarico.md).
+scarico](analisi-db-magazzino-carico-e-scarico.md).
 
 > **Destinatario:** team DB (`dev/db-tid`).
 >
@@ -39,7 +39,7 @@ scarico](../../work-in-progress/analisi-db-magazzino-carico-e-scarico.md).
 > otto sono realizzate; D-1, D-2, D-3, D-7 e D-9 nella forma del modello unico (lotto M, 2026-11-08), lo stato
 > voce per voce è nella tabella «Realizzato — aggiornamento al 2026-12-08» in coda a §8. Il punto che il
 > 26-09 lasciava da decidere (gli UNIQUE parziali vecchi delle quattro testate, D-2) è chiuso: il giro M.2 li
-> ha ritirati. La [revisione dello schema `magazzino`](../../work-in-progress/brief-db-revisione-magazzino.md), aperta il 2026-12-05,
+> ha ritirati. La [revisione dello schema `magazzino`](brief-db-revisione-magazzino.md), aperta il 2026-12-05,
 > non riapre nessuna D di qui. ⚠️ Lo stato del 2026-09-26, qui sotto, resta come storia.
 >
 > **Stato al 2026-09-26:** 🟡 **otto decisioni su nove PRESE e REALIZZATE; resta
@@ -145,7 +145,7 @@ per dire che un caso non esiste.
 
 📌 **`reservations` è decisa come `magazzino.movimenti_attesi`** dal 2026-09-02 (✅ **rinominata** il 15-09, `20260915-06`)
 (generica sui due versi, gemella del ledger): la decisione e le sue ragioni stanno
-in [analisi-db-magazzino-carico-e-scarico §7-bis](../../work-in-progress/analisi-db-magazzino-carico-e-scarico.md). ⚠️ In questo documento
+in [analisi-db-magazzino-carico-e-scarico §7-bis](analisi-db-magazzino-carico-e-scarico.md). ⚠️ In questo documento
 resta il nome di oggi, perché qui si descrive la struttura **esistente** — ma il
 punto della D-1 vale identico sotto il nome nuovo.
 
@@ -272,7 +272,7 @@ sei ambiti esiste e **non è collegato a niente**.
 📌 **Il vocabolario delle causali per intero** — tutte e dieci, con segno,
 valorizzazione e ambito, più le due che **mancano** (il versamento del prodotto
 finito e lo scarico per reso a fornitore) — sta in
-[analisi-db-magazzino-carico-e-scarico §2 e §3](../../work-in-progress/analisi-db-magazzino-carico-e-scarico.md). Qui restano le sole due
+[analisi-db-magazzino-carico-e-scarico §2 e §3](analisi-db-magazzino-carico-e-scarico.md). Qui restano le sole due
 causali `ODL_*`, perché servono all'argomento di questa sezione: che la produzione
 era stata **nominata** e l'oggetto a cui punta non esiste.
 
@@ -314,7 +314,7 @@ si fa quando il dominio ha un ciclo di vita che il magazzino non deve conoscere.
 | **D-1** | **Un modello solo o due?** `movimenti`/`reservations` passano alla sorgente a catalogo, oppure `doc_schema/doc_table/doc_id` resta ed è **il** modello del ledger — e allora sono le quattro testate a doversi allineare a lui. ⛔ Quello che non regge è **tenerli entrambi senza una regola** | è una scelta di architettura del dominio, e vale anche per `acquisti`, che ha lo stesso doppio | ✅ **CATALOGO.** `sorgente_tipo_id` + `sorgente_riga`/`sorgente_uid` su `movimenti` e `movimenti_attesi`; le tre `doc_*` **si tolgono**, non convivono |
 | **D-2** | **Le quattro testate prendono `sorgente_riga`?** Se sì, diventano capaci di riferire le otto sorgenti `id` e il guard tipizzato ha finalmente dove agganciarsi. Se no, va scritto **quali sorgenti sono ammesse** e presidiato | dipende da D-1 | ✅ **SÌ**, nel Lotto 1 (terreno vuoto). ⚠️ Emerso rileggendo il DDL il 14-09: `rettifiche.sorgente_tipo_id` **non ha la FK** verso `config.sorgenti` (le altre tre ce l'hanno), e `trasferimenti` porta la coppia **due volte** — `sorgenti_tipo_id`/`sorgenti_uid` (refuso, con **due** FK, una chiamata `fk_mag_rettifiche_sorgenti_tipo`) accanto a `sorgente_tipo_id`/`sorgente_uid`. Si sanano nello stesso passo |
 | **D-3** | **Si aggancia il guard tipizzato** alle tabelle del modello A, in `magazzino` e altrove? ⭐ Oggi non presidia niente: o trova i suoi consumatori o è codice morto | il roll-out tocca 15 tabelle: è un perimetro, non una riga | ✅ **SÌ, per le sei di `magazzino`** (quattro testate + ledger + attesi). ⛔ Le altre nove restano un cantiere `dbops`, non di questo brief |
-| **D-4** | **`uq_mag_movimenti_docref`: che cosa deve vincolare davvero?** Le tre forme sono: toglierlo, renderlo `NULLS NOT DISTINCT` con dentro `causale_id` o `transfer_uid`, oppure spostare l'unicità su una **chiave dell'operazione**. ⭐ La terza è scritta per intero — con le due condizioni senza cui non funziona — in [analisi-db-magazzino-carico-e-scarico §6](../../work-in-progress/analisi-db-magazzino-carico-e-scarico.md). ⚠️ *Fino al 2026-09-02 questo puntatore diceva «§8-quater», sezione che nel frattempo è stata traslocata: era un riferimento morto* | ⛔ oggi il vincolo dice due cose opposte a seconda di un NULL: qualunque scelta è meglio, ma va scelta. ⚠️ E toglierlo porta via anche una protezione buona non dichiarata (il doppio scarico): la sostituzione si decide **insieme** alla rimozione | ✅ **La terza forma, com'è scritta in §6 di carico/scarico**, col discriminante fisico. Il «progressivo di occorrenza» **non serve**: un'operazione parziale è un record per tranche (condizione 1 di quella sezione) — va nel `COMMENT` del vincolo, non in una colonna. ⚠️ Il brief propone un affinamento — **il verbo è la causale** — da confermare lì (D-L1-c) |
+| **D-4** | **`uq_mag_movimenti_docref`: che cosa deve vincolare davvero?** Le tre forme sono: toglierlo, renderlo `NULLS NOT DISTINCT` con dentro `causale_id` o `transfer_uid`, oppure spostare l'unicità su una **chiave dell'operazione**. ⭐ La terza è scritta per intero — con le due condizioni senza cui non funziona — in [analisi-db-magazzino-carico-e-scarico §6](analisi-db-magazzino-carico-e-scarico.md). ⚠️ *Fino al 2026-09-02 questo puntatore diceva «§8-quater», sezione che nel frattempo è stata traslocata: era un riferimento morto* | ⛔ oggi il vincolo dice due cose opposte a seconda di un NULL: qualunque scelta è meglio, ma va scelta. ⚠️ E toglierlo porta via anche una protezione buona non dichiarata (il doppio scarico): la sostituzione si decide **insieme** alla rimozione | ✅ **La terza forma, com'è scritta in §6 di carico/scarico**, col discriminante fisico. Il «progressivo di occorrenza» **non serve**: un'operazione parziale è un record per tranche (condizione 1 di quella sezione) — va nel `COMMENT` del vincolo, non in una colonna. ⚠️ Il brief propone un affinamento — **il verbo è la causale** — da confermare lì (D-L1-c) |
 | **D-5** | **L'ODL è una sorgente o un anello?** (§7). Da questa discende se `config.sorgenti` cresce di 1 riga o se nasce uno schema `produzione` | è la decisione di dominio, e la prende Tid | ⏸️ **APERTA di proposito**: serve solo al passo 5 (produzione) e si decide con la §7 dell'analisi commessa. Nessun lotto 1-4 la presuppone |
 | **D-6** | **Il movimento senza documento è ammesso?** Se sì, `doc_*` smette di essere NOT NULL e serve una regola su chi può ometterlo; se no, ogni movimento deve avere un documento **che esiste**, e allora serve il catalogo | ⚠️ oggi la risposta è «obbligatorio, ma non verificato»: il peggiore dei tre mondi | ✅ **NO: ogni movimento ha una sorgente, `NOT NULL`** (sul ledger; su `movimenti_attesi` resta nullable, perché il blocco manuale non ha un documento). Ragione in §8-quater: **nessuno scriverebbe senza** — la correzione a mano è una `rettifica`, che è un documento. ⚠️ Rovescia la riga «resta tutto nullable» di carico/scarico §6, corretta lo stesso giorno |
 | **D-7** | **Acquisti entra nel catalogo delle sorgenti?** `CARICO_ACQ` è la prima causale del seed e il DDT di acquisto non è una sorgente registrata | tocca `acquisti`, che è un altro dominio fermo | ✅ **SÌ, ed è più largo**: il catalogo registra le **operazioni** di magazzino (`INVENTARIO_RIGA`, `RETTIFICA_RIGA`, `TRASFERIMENTO_RIGA`, `EVENTO_ASSET`, `RESO_VENDITA_RIGA` nel Lotto 1; il ricevimento nel Lotto 4; `ODL_*` nel 5), con uno `scope` proprio. 🔴 E le cinque `*_RIGA` di vendite che §6 di carico/scarico dava «già a catalogo» **esistono solo sul DB di sviluppo** (§8-quater): entrano nel CSV nel Lotto 1 |
@@ -412,7 +412,7 @@ nessuna vista di orfani lo intercetta.
 
 ## 8-ter. L'ordine di costruzione e la regola anti-doppio — **traslocati**
 
-📌 **Spostati il 2026-09-02 in [analisi-db-magazzino-carico-e-scarico.md](../../work-in-progress/analisi-db-magazzino-carico-e-scarico.md)**,
+📌 **Spostati il 2026-09-02 in [analisi-db-magazzino-carico-e-scarico.md](analisi-db-magazzino-carico-e-scarico.md)**,
 insieme al resto di ciò che riguarda **come si scrive un movimento**.
 
 * la sequenza in cui conviene costruire i carichi e gli scarichi (inventario →
@@ -582,11 +582,11 @@ dal guard tipizzato su sei tabelle e dalla vista degli orfani. Le righe sotto
 restano come erano scritte il 01-09.
 
 📌 **Tutto ciò che segue ha trovato una sede il 2026-09-02**, ed è
-[analisi-db-magazzino-carico-e-scarico.md](../../work-in-progress/analisi-db-magazzino-carico-e-scarico.md) — che le raccoglie e dichiara,
+[analisi-db-magazzino-carico-e-scarico.md](analisi-db-magazzino-carico-e-scarico.md) — che le raccoglie e dichiara,
 nella sua §9, quali sono ancora da scrivere:
 
 - il rapporto fra `causali.segno` e il segno di `movimenti.qta` — ✅ **deciso il
-  2026-09-02** ([là §4](../../work-in-progress/analisi-db-magazzino-carico-e-scarico.md)): **il verso sta nella quantità**, la causale lo
+  2026-09-02** ([là §4](analisi-db-magazzino-carico-e-scarico.md)): **il verso sta nella quantità**, la causale lo
   dichiara e lo valida. ⚠️ Ne discende un guard nuovo su `movimenti`, e che
   `vw_giacenza` **è corretta** com'è — chi la vedesse incompleta e le aggiungesse
   il join alle causali **raddoppierebbe il segno**;
@@ -646,8 +646,8 @@ l'aggancio al documento di origine.
   D-L2-g, D-L2-i), [verbi con permesso](brief-db-magazzino-verbi-con-permesso.md)
   (la porta del ledger), [sorgente documento e riga](brief-db-sorgente-documento-e-riga.md)
   (lotto M: D-1, D-2, D-3, D-7, D-9 nel modello unico)
-- La revisione in corso dello schema: [brief-db-revisione-magazzino](../../work-in-progress/brief-db-revisione-magazzino.md); il
-  movimento e le sue decisioni M-1 … M-9: [analisi carico e scarico](../../work-in-progress/analisi-db-magazzino-carico-e-scarico.md)
+- La revisione in corso dello schema: [brief-db-revisione-magazzino](brief-db-revisione-magazzino.md); il
+  movimento e le sue decisioni M-1 … M-9: [analisi carico e scarico](analisi-db-magazzino-carico-e-scarico.md)
 
 ---
 

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `magazzino.fn_posta_trasferimento`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 13 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -92,14 +92,6 @@ funzione passa alla primitiva il magazzino di arrivo (`p_magazzino_arrivo_id`): 
 della partenza la merce non lascia il magazzino, e un blocco, che sta sul magazzino intero, non
 la ferma. Il fisico dello scaffale di partenza si guarda sempre. Fra due magazzini i blocchi
 contano, come per ogni uscita.
-
----
-
-### ⚠️ Che cosa oggi non copre
-
-* **L'applicazione non conosce ancora la famiglia.** Il pulsante «Registra» ha la sua capability,
-  [script.fn_available_actions_trasferimento](/dbzero/script/funzioni/fn_available_actions_trasferimento),
-  ma il backend conosce l'inventario e la rettifica: oggi il verbo si chiama solo dal database.
 
 ---
 

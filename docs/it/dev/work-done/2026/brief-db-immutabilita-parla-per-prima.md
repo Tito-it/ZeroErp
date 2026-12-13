@@ -183,7 +183,7 @@ le 5 del §9.1 (quattro miste più `vendite.trgfn_ddt_righe_prelievi_guard`) e l
 la `a09`» (§9.1): 17.
 
 **Brief vicini verificati** (2026-12-08, ricerca dei 17 nomi in `work-in-progress/`):
-[brief-db-revisione-magazzino](../../work-in-progress/brief-db-revisione-magazzino.md) lascia esplicitamente a questo brief la divisione di
+[brief-db-revisione-magazzino](brief-db-revisione-magazzino.md) lascia esplicitamente a questo brief la divisione di
 `magazzino.trgfn_documento_interno_guard_transizione` («fuori da qui»); la sua riga M11 (le pagine della matrice dei
 documenti interni) si allinea nel giro che divide la funzione, e la revisione non la rifà.
 [gestione-pratiche-come-procedere](../../work-in-progress/gestione-pratiche-come-procedere.md) nomina `pratiche.trgfn_workflow_definizioni_guard`

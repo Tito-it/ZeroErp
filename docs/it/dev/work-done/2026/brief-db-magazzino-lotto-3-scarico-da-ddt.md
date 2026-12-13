@@ -10,7 +10,7 @@
 > restava — collaudo a video, CI da zero, la vista della merce in viaggio (P-13.2) — e' raccolto nel piano, §5, e il copione e'
 > [collaudo-in-app-magazzino-bolla-e-reso](../../work-in-progress/collaudo-in-app-magazzino.md).
 >
-> **Origine.** [Analisi carico e scarico §8](../../work-in-progress/analisi-db-magazzino-carico-e-scarico.md),
+> **Origine.** [Analisi carico e scarico §8](analisi-db-magazzino-carico-e-scarico.md),
 > riga «Lotto 3», e la §9 del [brief del Lotto 2](brief-db-magazzino-lotto-2-motore.md),
 > che rinvia qui quattro cose: lo scarico da DDT di vendita, la utility di storno,
 > il posting dei due trasferimenti, e i verbi del blocco manuale. I prerequisiti
@@ -577,7 +577,7 @@ molti più pgTAP: il censimento dei test sui DDT va fatto prima di scrivere.
 
 ## 8. Riferimenti
 
-- Le decisioni: [analisi carico e scarico](../../work-in-progress/analisi-db-magazzino-carico-e-scarico.md)
+- Le decisioni: [analisi carico e scarico](analisi-db-magazzino-carico-e-scarico.md)
   (§5-bis primitiva, §6 identità, §7-bis blocco, §7-quinquies storno, §8
   lotti), [analisi aggancio](analisi-db-magazzino-aggancio-documento-e-produzione.md)
   (§8-quater), [Lotto 1](brief-db-magazzino-lotto-1-terreno-vuoto.md),

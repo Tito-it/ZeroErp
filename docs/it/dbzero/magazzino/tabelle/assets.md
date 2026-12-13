@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Istanza fisica di un bene serializzato (contatore, apparecchiatura): l'oggetto che movimenti.asset_id sposta uno alla volta (|qta| = 1). Di un emittente (emittente_fiscale_id), con una proprieta' (ownership_id), eventualmente presso un billing account. Dal 2026-09-15 non porta piu' la posizione (magazzino, ubicazione): la dice il registro. Dal 2026-10-01 non porta il contratto: il registro non conosce i documenti che lo usano, e il legame, se servira', nasce nel contratto. Brief: brief-db-magazzino-lotto-1-terreno-vuoto, sezione 4.7; brief-db-magazzino-registro-anello-interno (D-3).
+> Il pezzo serializzato di un articolo (un contatore, un'apparecchiatura): l'oggetto che movimenti.asset_id sposta uno alla volta (|qta| = 1). Appartiene a un emittente (emittente_fiscale_id), ha una proprietà (ownership_id) e può stare presso un billing account. Non porta la posizione né il contratto: dove si trova lo dice il registro, con l'ultimo movimento del suo asset_id. La matricola è unica per azienda e articolo (uq_mag_assets_emittente_articolo_seriale). Storicizzata.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |

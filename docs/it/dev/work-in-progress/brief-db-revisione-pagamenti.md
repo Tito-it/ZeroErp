@@ -31,7 +31,7 @@ e il giro 0 (48 pagine `manual/`, cinque guide) sono nel commit `654ebda46` (202
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-12. **A chi:** Tid e team DB.
 > **Origine:** richiesta di Tid, 2026-12-12: una revisione dello schema `pagamenti` sullo stile di
-> [brief-db-revisione-magazzino](brief-db-revisione-magazzino.md). Prima si verifica la documentazione esistente,
+> [brief-db-revisione-magazzino](../work-done/2026/brief-db-revisione-magazzino.md). Prima si verifica la documentazione esistente,
 > poi se è tutto documentato correttamente, poi se lo sviluppo coincide davvero.
 > **Brief vicini verificati:**
 > [brief-incassi-riconciliazione-rate-promemoria](brief-incassi-riconciliazione-rate-promemoria.md), il brief del

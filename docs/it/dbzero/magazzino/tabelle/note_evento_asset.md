@@ -1,6 +1,10 @@
 {% include-markdown "it/dbzero/magazzino/manual/note_evento_asset.md" %}
 # 📚 Tabella `note_evento_asset`
 
+> 📝 **Descrizione**
+>
+> Partizione di magazzino.note per magazzino.eventi_assets (target_tipo EVENTO_ASSET): target_id è la riga di magazzino.eventi_assets, con la FK verso di lei. Cancellata la cosa annotata, la nota va con lei.
+
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |
 |---------|------|----------|---------|

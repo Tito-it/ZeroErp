@@ -1,0 +1,341 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I COMMENT DEI DOCUMENTI INTERNI DI magazzino, AL PRESENTE
+#   Brief: brief-db-revisione-magazzino (§7 e §17, il giro dei metadati: giro 6).
+#
+# Oggetti: inventari, rettifiche, trasferimenti e le loro righe, il verbo di registrazione della
+#   rettifica, il guard dello stesso emittente.
+# Che cosa si riscrive (linee-guida-sql §5d):
+#   - i COMMENT con le marche del presidio dbops/test-comment-al-presente-v1 (nomi di brief,
+#     rev, id di changeSet) e quelli con date, sigle di decisione o di cantiere che il presidio
+#     non conta e che §5d esclude lo stesso;
+#   - i COMMENT falsi, letti sul catalogo dello scratch il 2026-12-13 (le voci M del §7 ancora
+#     aperte e quelle nuove dopo la Q27: elenco nel §17 del brief);
+#   - le colonne senza COMMENT (audit, id, meta compresi), coi testi delle famiglie gia'
+#     riscritte.
+# Nessun comportamento cambia. Rollback: i COMMENT di prima (NULL dove non c'erano), letti dal
+#   catalogo dello scratch il 2026-12-13.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/magazzino/20261212-03-comment-magazzino-documenti-interni-al-presente-mctit.yaml
+
+  - changeSet:
+      id: 20261212-03-comment-magazzino-documenti-interni-al-presente
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        magazzino, documenti interni: i COMMENT al presente (72 oggetti); nessun comportamento cambia. Brief: brief-db-revisione-magazzino (§17, giro 6).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: 72
+            sql: >
+              SELECT (SELECT count(*) FROM pg_class WHERE oid = to_regclass('magazzino.inventari')) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.inventari') AND attname = 'stato_mag_inventario' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.inventari') AND attname = 'magazzino_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.inventari') AND attname = 'descrizione' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.inventari') AND attname = 'id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.inventari') AND attname = 'uid' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.inventari') AND attname = 'meta' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.inventari') AND attname = 'tx_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.inventari') AND attname = 'data_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.inventari') AND attname = 'user_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.inventari') AND attname = 'data_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.inventari') AND attname = 'user_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_class WHERE oid = to_regclass('magazzino.inventari_righe')) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.inventari_righe') AND attname = 'articolo_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.inventari_righe') AND attname = 'inventario_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.inventari_righe') AND attname = 'qta_contata' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.inventari_righe') AND attname = 'ubicazione_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.inventari_righe') AND attname = 'costo_unitario' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.inventari_righe') AND attname = 'id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.inventari_righe') AND attname = 'meta' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.inventari_righe') AND attname = 'tx_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.inventari_righe') AND attname = 'data_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.inventari_righe') AND attname = 'user_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.inventari_righe') AND attname = 'data_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.inventari_righe') AND attname = 'user_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_constraint WHERE conname = 'uq_mag_inventari_righe_posizione' AND conrelid = to_regclass('magazzino.inventari_righe')) + (SELECT count(*) FROM pg_class WHERE oid = to_regclass('magazzino.rettifiche')) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.rettifiche') AND attname = 'stato_mag_rettifiche' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.rettifiche') AND attname = 'magazzino_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.rettifiche') AND attname = 'data' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.rettifiche') AND attname = 'id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.rettifiche') AND attname = 'uid' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.rettifiche') AND attname = 'meta' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.rettifiche') AND attname = 'tx_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.rettifiche') AND attname = 'data_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.rettifiche') AND attname = 'user_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.rettifiche') AND attname = 'data_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.rettifiche') AND attname = 'user_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_class WHERE oid = to_regclass('magazzino.rettifiche_righe')) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.rettifiche_righe') AND attname = 'articolo_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.rettifiche_righe') AND attname = 'ubicazione_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.rettifiche_righe') AND attname = 'costo_unitario' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.rettifiche_righe') AND attname = 'id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.rettifiche_righe') AND attname = 'meta' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.rettifiche_righe') AND attname = 'tx_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.rettifiche_righe') AND attname = 'data_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.rettifiche_righe') AND attname = 'user_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.rettifiche_righe') AND attname = 'data_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.rettifiche_righe') AND attname = 'user_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_proc WHERE oid = to_regprocedure('magazzino.fn_posta_rettifica(bigint)')) + (SELECT count(*) FROM pg_class WHERE oid = to_regclass('magazzino.trasferimenti')) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.trasferimenti') AND attname = 'stato_trasferimento' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.trasferimenti') AND attname = 'magazzino_id_from' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.trasferimenti') AND attname = 'magazzino_id_to' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.trasferimenti') AND attname = 'data' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.trasferimenti') AND attname = 'id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.trasferimenti') AND attname = 'meta' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.trasferimenti') AND attname = 'tx_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.trasferimenti') AND attname = 'data_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.trasferimenti') AND attname = 'user_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.trasferimenti') AND attname = 'data_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.trasferimenti') AND attname = 'user_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_class WHERE oid = to_regclass('magazzino.trasferimenti_righe')) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.trasferimenti_righe') AND attname = 'ubicazione_id_da' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.trasferimenti_righe') AND attname = 'id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.trasferimenti_righe') AND attname = 'meta' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.trasferimenti_righe') AND attname = 'tx_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.trasferimenti_righe') AND attname = 'data_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.trasferimenti_righe') AND attname = 'user_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.trasferimenti_righe') AND attname = 'data_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.trasferimenti_righe') AND attname = 'user_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_proc WHERE oid = to_regprocedure('magazzino.trgfn_trasferimenti_guard_stesso_emittente()'))
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON TABLE magazzino.inventari IS
+                  'L''inventario: il conteggio fisico della merce di un magazzino in un giorno (data). Le righe dicono che cosa si è contato, posizione per posizione; la registrazione (magazzino.fn_posta_inventario) scrive a registro la differenza fra il contato e la giacenza alla chiusura di quel giorno, e da lì gli articoli contati non accettano più, in quel magazzino, movimenti con quella data o una precedente (script.fn_check_registro_chiuso). Stessa famiglia di rettifiche e trasferimenti: DRAFT -> CONFIRM -> POSTED, oppure DRAFT -> CANCEL; un documento confermato si riporta in bozza, e da lì si corregge o si annulla (magazzino.fn_documento_interno_transizioni). Magazzino e provenienza non cambiano dopo la nascita. Storicizzato. Perimetro: l''emittente del magazzino.';
+              COMMENT ON COLUMN magazzino.inventari.stato_mag_inventario IS
+                  'Lo stato dell''inventario (CHECK chk_mag_inventari_stato): DRAFT -> CONFIRM -> POSTED, oppure DRAFT -> CANCEL; un documento confermato si riporta in bozza, e da lì si corregge o si annulla (magazzino.fn_documento_interno_transizioni). La matrice è la stessa per le tre famiglie dei documenti interni e la fa rispettare magazzino.trgfn_documento_interno_guard_transizione; POSTED lo scrive solo la registrazione, con la sua GUC transazionale.';
+              COMMENT ON COLUMN magazzino.inventari.magazzino_id IS
+                  'Il magazzino contato: si sceglie alla nascita e non cambia (E_MAG_DOCUMENTO_MAGAZZINO_IMMUTABILE). Dà all''inventario il perimetro.';
+              COMMENT ON COLUMN magazzino.inventari.descrizione IS
+                  'La descrizione dell''inventario, facoltativa; si cambia finché è in bozza.';
+              COMMENT ON COLUMN magazzino.inventari.id IS
+                  'Identificativo della riga.';
+              COMMENT ON COLUMN magazzino.inventari.uid IS
+                  'Identificatore esterno (UUID) per API e integrazioni.';
+              COMMENT ON COLUMN magazzino.inventari.meta IS
+                  'Estensioni della riga, in JSON; mai NULL (oggetto vuoto di default).';
+              COMMENT ON COLUMN magazzino.inventari.tx_id IS
+                  'La transazione che ha scritto la riga per ultima, per legarla al registro dbops.transaction_ids e ai log: la scrive dbops.trgfn_tx_id_managed.';
+              COMMENT ON COLUMN magazzino.inventari.data_insert IS
+                  'Momento dell''inserimento della riga (DEFAULT now()).';
+              COMMENT ON COLUMN magazzino.inventari.user_insert IS
+                  'Chi ha inserito la riga: l''utente dell''applicazione (GUC app.jwt_user) o, senza, il ruolo del database. Lo scrive script.trgfn_audit_data_user_generic.';
+              COMMENT ON COLUMN magazzino.inventari.data_update IS
+                  'Momento dell''ultima scrittura della riga, anche dell''inserimento: lo scrive script.trgfn_audit_data_user_generic.';
+              COMMENT ON COLUMN magazzino.inventari.user_update IS
+                  'Chi ha fatto l''ultima scrittura della riga, con la regola di user_insert: lo scrive script.trgfn_audit_data_user_generic.';
+              COMMENT ON TABLE magazzino.inventari_righe IS
+                  'Le righe dell''inventario: una posizione contata (articolo, ubicazione, lotto, seriale) con la quantità contata. Una posizione si conta una volta sola per inventario (uq_mag_inventari_righe_posizione). Si scrivono solo con la testata in bozza; qta_sistema la scrive la registrazione.';
+              COMMENT ON COLUMN magazzino.inventari_righe.articolo_id IS
+                  'L''articolo contato (catalogo.articoli).';
+              COMMENT ON COLUMN magazzino.inventari_righe.inventario_id IS
+                  'L''inventario a cui la riga appartiene: cancellato l''inventario, la riga va con lui.';
+              COMMENT ON COLUMN magazzino.inventari_righe.qta_contata IS
+                  'La quantità contata, nell''unità di misura base dell''articolo: zero o più; con un seriale, 0 o 1.';
+              COMMENT ON COLUMN magazzino.inventari_righe.ubicazione_id IS
+                  'L''ubicazione contata: obbligatoria o vietata secondo l''usa_ubicazioni del magazzino, e di quel magazzino (magazzino.trgfn_documento_interno_righe_guard_ubicazione).';
+              COMMENT ON COLUMN magazzino.inventari_righe.costo_unitario IS
+                  'Il costo unitario della merce contata, in unità di misura base, se chi conta lo conosce. La primitiva lo usa come primo termine del COALESCE(costo della riga, media corrente) su un''entrata (INV_INIZIALE o RETT_POS); su una RETT_NEG non conta, l''uscita va alla media. NULL è un fatto dichiarato, «caricata senza dire quanto vale», non un errore: il movimento nasce con costo NULL, il valore resta com''è e la media si diluisce; lo mostra vw_magazzino_movimenti_senza_costo. Mai negativo.';
+              COMMENT ON COLUMN magazzino.inventari_righe.id IS
+                  'Identificativo della riga.';
+              COMMENT ON COLUMN magazzino.inventari_righe.meta IS
+                  'Estensioni della riga, in JSON; mai NULL (oggetto vuoto di default).';
+              COMMENT ON COLUMN magazzino.inventari_righe.tx_id IS
+                  'La transazione che ha scritto la riga per ultima, per legarla al registro dbops.transaction_ids e ai log: la scrive dbops.trgfn_tx_id_managed.';
+              COMMENT ON COLUMN magazzino.inventari_righe.data_insert IS
+                  'Momento dell''inserimento della riga (DEFAULT now()).';
+              COMMENT ON COLUMN magazzino.inventari_righe.user_insert IS
+                  'Chi ha inserito la riga: l''utente dell''applicazione (GUC app.jwt_user) o, senza, il ruolo del database. Lo scrive script.trgfn_audit_data_user_generic.';
+              COMMENT ON COLUMN magazzino.inventari_righe.data_update IS
+                  'Momento dell''ultima scrittura della riga, anche dell''inserimento: lo scrive script.trgfn_audit_data_user_generic.';
+              COMMENT ON COLUMN magazzino.inventari_righe.user_update IS
+                  'Chi ha fatto l''ultima scrittura della riga, con la regola di user_insert: lo scrive script.trgfn_audit_data_user_generic.';
+              COMMENT ON CONSTRAINT uq_mag_inventari_righe_posizione ON magazzino.inventari_righe IS
+                  'Una posizione (articolo, ubicazione, lotto, seriale) si conta una volta sola per inventario: il piano e la registrazione leggono qta_sistema a quella grana, e due righe sulla stessa posizione scriverebbero due differenze contro la stessa giacenza (NULLS NOT DISTINCT: «senza lotto» è una posizione come le altre).';
+              COMMENT ON TABLE magazzino.rettifiche IS
+                  'La rettifica: una correzione a mano della giacenza di un magazzino, riga per riga col segno (merce ritrovata o persa). La registrazione (magazzino.fn_posta_rettifica) scrive un movimento RETT_POS o RETT_NEG per riga. Stessa famiglia di inventari e trasferimenti: DRAFT -> CONFIRM -> POSTED, oppure DRAFT -> CANCEL; un documento confermato si riporta in bozza, e da lì si corregge o si annulla (magazzino.fn_documento_interno_transizioni). Magazzino e provenienza non cambiano dopo la nascita. Storicizzata. Perimetro: l''emittente del magazzino.';
+              COMMENT ON COLUMN magazzino.rettifiche.stato_mag_rettifiche IS
+                  'Lo stato della rettifica (CHECK chk_mag_rettifiche_stato): DRAFT -> CONFIRM -> POSTED, oppure DRAFT -> CANCEL; un documento confermato si riporta in bozza, e da lì si corregge o si annulla (magazzino.fn_documento_interno_transizioni). La matrice è la stessa per le tre famiglie dei documenti interni e la fa rispettare magazzino.trgfn_documento_interno_guard_transizione; POSTED lo scrive solo la registrazione, con la sua GUC transazionale.';
+              COMMENT ON COLUMN magazzino.rettifiche.magazzino_id IS
+                  'Il magazzino rettificato: si sceglie alla nascita e non cambia (E_MAG_DOCUMENTO_MAGAZZINO_IMMUTABILE). Dà alla rettifica il perimetro.';
+              COMMENT ON COLUMN magazzino.rettifiche.data IS
+                  'Il giorno della rettifica: di default la data operativa (script.fn_data_operativa); si cambia finché è in bozza.';
+              COMMENT ON COLUMN magazzino.rettifiche.id IS
+                  'Identificativo della riga.';
+              COMMENT ON COLUMN magazzino.rettifiche.uid IS
+                  'Identificatore esterno (UUID) per API e integrazioni.';
+              COMMENT ON COLUMN magazzino.rettifiche.meta IS
+                  'Estensioni della riga, in JSON; mai NULL (oggetto vuoto di default).';
+              COMMENT ON COLUMN magazzino.rettifiche.tx_id IS
+                  'La transazione che ha scritto la riga per ultima, per legarla al registro dbops.transaction_ids e ai log: la scrive dbops.trgfn_tx_id_managed.';
+              COMMENT ON COLUMN magazzino.rettifiche.data_insert IS
+                  'Momento dell''inserimento della riga (DEFAULT now()).';
+              COMMENT ON COLUMN magazzino.rettifiche.user_insert IS
+                  'Chi ha inserito la riga: l''utente dell''applicazione (GUC app.jwt_user) o, senza, il ruolo del database. Lo scrive script.trgfn_audit_data_user_generic.';
+              COMMENT ON COLUMN magazzino.rettifiche.data_update IS
+                  'Momento dell''ultima scrittura della riga, anche dell''inserimento: lo scrive script.trgfn_audit_data_user_generic.';
+              COMMENT ON COLUMN magazzino.rettifiche.user_update IS
+                  'Chi ha fatto l''ultima scrittura della riga, con la regola di user_insert: lo scrive script.trgfn_audit_data_user_generic.';
+              COMMENT ON TABLE magazzino.rettifiche_righe IS
+                  'Le righe della rettifica: un articolo in una posizione (ubicazione, lotto, seriale) e la quantità da aggiungere o togliere (qta_delta, col segno). Si scrivono solo con la testata in bozza.';
+              COMMENT ON COLUMN magazzino.rettifiche_righe.articolo_id IS
+                  'L''articolo rettificato (catalogo.articoli).';
+              COMMENT ON COLUMN magazzino.rettifiche_righe.ubicazione_id IS
+                  'L''ubicazione rettificata: obbligatoria o vietata secondo l''usa_ubicazioni del magazzino, e di quel magazzino (magazzino.trgfn_documento_interno_righe_guard_ubicazione).';
+              COMMENT ON COLUMN magazzino.rettifiche_righe.costo_unitario IS
+                  'Il costo unitario in unità di misura base, se chi compila la rettifica lo conosce: su una rettifica positiva (merce ritrovata) è il primo termine del COALESCE(costo della riga, media corrente); su una negativa non conta, l''uscita va alla media corrente. NULL = si valorizza alla media, e se non c''è una media il movimento nasce senza costo (vw_magazzino_movimenti_senza_costo). Mai negativo.';
+              COMMENT ON COLUMN magazzino.rettifiche_righe.id IS
+                  'Identificativo della riga.';
+              COMMENT ON COLUMN magazzino.rettifiche_righe.meta IS
+                  'Estensioni della riga, in JSON; mai NULL (oggetto vuoto di default).';
+              COMMENT ON COLUMN magazzino.rettifiche_righe.tx_id IS
+                  'La transazione che ha scritto la riga per ultima, per legarla al registro dbops.transaction_ids e ai log: la scrive dbops.trgfn_tx_id_managed.';
+              COMMENT ON COLUMN magazzino.rettifiche_righe.data_insert IS
+                  'Momento dell''inserimento della riga (DEFAULT now()).';
+              COMMENT ON COLUMN magazzino.rettifiche_righe.user_insert IS
+                  'Chi ha inserito la riga: l''utente dell''applicazione (GUC app.jwt_user) o, senza, il ruolo del database. Lo scrive script.trgfn_audit_data_user_generic.';
+              COMMENT ON COLUMN magazzino.rettifiche_righe.data_update IS
+                  'Momento dell''ultima scrittura della riga, anche dell''inserimento: lo scrive script.trgfn_audit_data_user_generic.';
+              COMMENT ON COLUMN magazzino.rettifiche_righe.user_update IS
+                  'Chi ha fatto l''ultima scrittura della riga, con la regola di user_insert: lo scrive script.trgfn_audit_data_user_generic.';
+              COMMENT ON FUNCTION magazzino.fn_posta_rettifica(bigint) IS
+                  'VERBO: registra una rettifica confermata. Prima riga: script.fn_guard_azione(utente, ''registra_magazzino''), lo stesso permesso dell''endpoint (E_PERMESSO_NEGATO, anche senza utente). SECURITY DEFINER del proprietario con search_path bloccato: è la sola strada verso la primitiva. La RLS qui non vale: la testata si prende FOR UPDATE col perimetro del suo magazzino (script.fn_scope_ef_whitelist_via_magazzino) nella WHERE, e fuori perimetro è E_MAG_DOCUMENTO_NON_TROVATO, senza lucchetto. La check è quella della capability (script.fn_check_documento_interno_registrabile, RETTIFICA): il primo motivo si solleva. Poi per ogni riga scrive qta_delta con RETT_POS o RETT_NEG dal segno, attraverso la primitiva: provenienza RETTIFICA con la riga (script.fn_sorgente_provenienza), il costo della riga solo su un''entrata; is_rettifica: i blocchi non fermano, il fisico sì. Infine porta la testata a POSTED con la GUC transazionale zeroerp.magazzino_posting_rettifica. Una transazione. Ritorna (movimento_id, riga_id, qta) per riga.';
+              COMMENT ON TABLE magazzino.trasferimenti IS
+                  'Il trasferimento interno di merce, senza trasporto: fra due magazzini dello stesso emittente, oppure dentro un magazzino che lavora per ubicazioni, da uno scaffale a un altro (magazzino.trgfn_trasferimenti_guard_stesso_magazzino). Il trasferimento con trasporto è la bolla con causale TRASFERIMENTO (vendite.ddt). La registrazione (magazzino.fn_posta_trasferimento) scrive per ogni riga l''uscita dalla partenza e l''entrata nell''arrivo. Stessa famiglia di inventari e rettifiche: DRAFT -> CONFIRM -> POSTED, oppure DRAFT -> CANCEL; un documento confermato si riporta in bozza, e da lì si corregge o si annulla (magazzino.fn_documento_interno_transizioni). Partenza, arrivo e provenienza non cambiano dopo la nascita. Storicizzato. Perimetro: l''emittente del magazzino di partenza; l''arrivo lo garantisce magazzino.trgfn_trasferimenti_guard_stesso_emittente.';
+              COMMENT ON COLUMN magazzino.trasferimenti.stato_trasferimento IS
+                  'Lo stato del trasferimento (CHECK chk_mag_trasferimenti_stato): DRAFT -> CONFIRM -> POSTED, oppure DRAFT -> CANCEL; un documento confermato si riporta in bozza, e da lì si corregge o si annulla (magazzino.fn_documento_interno_transizioni). La matrice è la stessa per le tre famiglie dei documenti interni e la fa rispettare magazzino.trgfn_documento_interno_guard_transizione; POSTED lo scrive solo la registrazione, con la sua GUC transazionale.';
+              COMMENT ON COLUMN magazzino.trasferimenti.magazzino_id_from IS
+                  'Il magazzino di partenza: si sceglie alla nascita e non cambia (E_MAG_DOCUMENTO_MAGAZZINO_IMMUTABILE). Dà al trasferimento il perimetro.';
+              COMMENT ON COLUMN magazzino.trasferimenti.magazzino_id_to IS
+                  'Il magazzino di arrivo, dello stesso emittente della partenza (E_MAG_TRASFERIMENTO_EMITTENTI_DIVERSI). Uguale alla partenza solo in un magazzino che lavora per ubicazioni (E_MAG_TRASFERIMENTO_STESSO_MAGAZZINO_SENZA_UBICAZIONI). Non cambia dopo la nascita (E_MAG_DOCUMENTO_MAGAZZINO_IMMUTABILE).';
+              COMMENT ON COLUMN magazzino.trasferimenti.data IS
+                  'Il giorno del trasferimento; si cambia finché è in bozza.';
+              COMMENT ON COLUMN magazzino.trasferimenti.id IS
+                  'Identificativo della riga.';
+              COMMENT ON COLUMN magazzino.trasferimenti.meta IS
+                  'Estensioni della riga, in JSON; mai NULL (oggetto vuoto di default).';
+              COMMENT ON COLUMN magazzino.trasferimenti.tx_id IS
+                  'La transazione che ha scritto la riga per ultima, per legarla al registro dbops.transaction_ids e ai log: la scrive dbops.trgfn_tx_id_managed.';
+              COMMENT ON COLUMN magazzino.trasferimenti.data_insert IS
+                  'Momento dell''inserimento della riga (DEFAULT now()).';
+              COMMENT ON COLUMN magazzino.trasferimenti.user_insert IS
+                  'Chi ha inserito la riga: l''utente dell''applicazione (GUC app.jwt_user) o, senza, il ruolo del database. Lo scrive script.trgfn_audit_data_user_generic.';
+              COMMENT ON COLUMN magazzino.trasferimenti.data_update IS
+                  'Momento dell''ultima scrittura della riga, anche dell''inserimento: lo scrive script.trgfn_audit_data_user_generic.';
+              COMMENT ON COLUMN magazzino.trasferimenti.user_update IS
+                  'Chi ha fatto l''ultima scrittura della riga, con la regola di user_insert: lo scrive script.trgfn_audit_data_user_generic.';
+              COMMENT ON TABLE magazzino.trasferimenti_righe IS
+                  'Le righe del trasferimento: un articolo, se serve il lotto o il seriale, la quantità (positiva) e le due ubicazioni, di partenza e di arrivo, ognuna obbligatoria o vietata secondo il suo magazzino. Nello stesso magazzino le due ubicazioni sono diverse. Si scrivono solo con la testata in bozza.';
+              COMMENT ON COLUMN magazzino.trasferimenti_righe.ubicazione_id_da IS
+                  'L''ubicazione di partenza nel magazzino di origine: obbligatoria o vietata secondo il suo usa_ubicazioni (magazzino.trgfn_documento_interno_righe_guard_ubicazione, script.fn_check_riga_magazzino).';
+              COMMENT ON COLUMN magazzino.trasferimenti_righe.id IS
+                  'Identificativo della riga.';
+              COMMENT ON COLUMN magazzino.trasferimenti_righe.meta IS
+                  'Estensioni della riga, in JSON; mai NULL (oggetto vuoto di default).';
+              COMMENT ON COLUMN magazzino.trasferimenti_righe.tx_id IS
+                  'La transazione che ha scritto la riga per ultima, per legarla al registro dbops.transaction_ids e ai log: la scrive dbops.trgfn_tx_id_managed.';
+              COMMENT ON COLUMN magazzino.trasferimenti_righe.data_insert IS
+                  'Momento dell''inserimento della riga (DEFAULT now()).';
+              COMMENT ON COLUMN magazzino.trasferimenti_righe.user_insert IS
+                  'Chi ha inserito la riga: l''utente dell''applicazione (GUC app.jwt_user) o, senza, il ruolo del database. Lo scrive script.trgfn_audit_data_user_generic.';
+              COMMENT ON COLUMN magazzino.trasferimenti_righe.data_update IS
+                  'Momento dell''ultima scrittura della riga, anche dell''inserimento: lo scrive script.trgfn_audit_data_user_generic.';
+              COMMENT ON COLUMN magazzino.trasferimenti_righe.user_update IS
+                  'Chi ha fatto l''ultima scrittura della riga, con la regola di user_insert: lo scrive script.trgfn_audit_data_user_generic.';
+              COMMENT ON FUNCTION magazzino.trgfn_trasferimenti_guard_stesso_emittente() IS
+                  'Guard dei trasferimenti: i due magazzini appartengono allo stesso emittente fiscale, altrimenti E_MAG_TRASFERIMENTO_EMITTENTI_DIVERSI (DATO_ERRATO, campo magazzino_id_to: la destinazione la sceglie una persona). INVOKER: legge i magazzini con i diritti di chi scrive. Dall''applicazione è la RLS, e un magazzino fuori perimetro non risolve e si rifiuta lo stesso; dai verbi, che sono SECURITY DEFINER, li legge tutti, e il perimetro di partenza e arrivo l''ha già chiesto il verbo (magazzino.fn_guard_magazzino_nel_perimetro). La policy di trasferimenti poggia su magazzino_id_from; questo guard copre la destinazione.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON TABLE magazzino.inventari IS
+                  'Documento conteggio fisico inventario';
+              COMMENT ON COLUMN magazzino.inventari.stato_mag_inventario IS
+                  'Stato dell''inventario, CHECK a valori chiusi (chk_mag_inventari_stato): DRAFT (si compilano le righe) -> CONFIRM (il piano e'' letto, si posta) -> POSTED (registrato: i movimenti sono a registro), oppure DRAFT/CONFIRM -> CANCEL; POSTED e CANCEL sono terminali. La stessa matrice di rettifiche e trasferimenti; la fa rispettare trgfn_documento_interno_guard_transizione, e POSTED si raggiunge SOLO dall''operazione (fn_posta_inventario, GUC transazionale). COUNTING e'' uscito il 2026-09-17 (D-L2-h): uno stato che non cambiava nessuna regola. Brief: brief-db-magazzino-lotto-2-motore, sezione 3 (D-L2-h).';
+              COMMENT ON COLUMN magazzino.inventari.magazzino_id IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.inventari.descrizione IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.inventari.id IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.inventari.uid IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.inventari.meta IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.inventari.tx_id IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.inventari.data_insert IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.inventari.user_insert IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.inventari.data_update IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.inventari.user_update IS
+                  NULL;
+              COMMENT ON TABLE magazzino.inventari_righe IS
+                  'Conteggi fisici di inventario';
+              COMMENT ON COLUMN magazzino.inventari_righe.articolo_id IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.inventari_righe.inventario_id IS
+                  'FK → magazzino.inventari(id)';
+              COMMENT ON COLUMN magazzino.inventari_righe.qta_contata IS
+                  '>= 0';
+              COMMENT ON COLUMN magazzino.inventari_righe.ubicazione_id IS
+                  'FK → magazzino.ubicazioni(id), opzionale';
+              COMMENT ON COLUMN magazzino.inventari_righe.costo_unitario IS
+                  'Valorizzazione iniziale della merce contata (D-L2-c): il costo unitario in UoM base che chi conta conosce, facoltativo. La primitiva lo usa come primo termine del COALESCE(costo della riga, media corrente) su un''entrata (INV_INIZIALE o RETT_POS); su una RETT_NEG non conta (l''uscita va alla media). NULL e'' un fatto dichiarato — «caricata senza dire quanto vale» — non un errore: il movimento nasce con costo NULL, il valore resta com''e'' e la media si diluisce; lo mostra vw_magazzino_movimenti_senza_costo. Mai negativo. Brief: brief-db-magazzino-lotto-2-motore, sezione 3 (D-L2-c).';
+              COMMENT ON COLUMN magazzino.inventari_righe.id IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.inventari_righe.meta IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.inventari_righe.tx_id IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.inventari_righe.data_insert IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.inventari_righe.user_insert IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.inventari_righe.data_update IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.inventari_righe.user_update IS
+                  NULL;
+              COMMENT ON CONSTRAINT uq_mag_inventari_righe_posizione ON magazzino.inventari_righe IS
+                  'Una posizione (articolo, ubicazione, lotto, asset) si conta UNA volta per inventario: il piano e il posting leggono qta_sistema a quella grana, e due righe sulla stessa posizione posterebbero due delta contro lo stesso sistema (NULLS NOT DISTINCT: «senza lotto» e'' una posizione come le altre). Brief: brief-db-magazzino-lotto-2-motore, sezione 6-ter C14.';
+              COMMENT ON TABLE magazzino.rettifiche IS
+                  'Documento interno di rettifica inventariale';
+              COMMENT ON COLUMN magazzino.rettifiche.stato_mag_rettifiche IS
+                  'DRAFT|CONFIRM|POSTED|CANCEL';
+              COMMENT ON COLUMN magazzino.rettifiche.magazzino_id IS
+                  'FK → magazzino.magazzini(id)';
+              COMMENT ON COLUMN magazzino.rettifiche.data IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.rettifiche.id IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.rettifiche.uid IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.rettifiche.meta IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.rettifiche.tx_id IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.rettifiche.data_insert IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.rettifiche.user_insert IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.rettifiche.data_update IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.rettifiche.user_update IS
+                  NULL;
+              COMMENT ON TABLE magazzino.rettifiche_righe IS
+                  'Righe di rettifica (delta quantità)';
+              COMMENT ON COLUMN magazzino.rettifiche_righe.articolo_id IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.rettifiche_righe.ubicazione_id IS
+                  'FK → magazzino.ubicazioni(id), opzionale';
+              COMMENT ON COLUMN magazzino.rettifiche_righe.costo_unitario IS
+                  'Costo unitario in UoM base che chi compila la rettifica puo'' conoscere (D-L2-c), facoltativo: su una rettifica positiva (merce ritrovata) e'' il primo termine del COALESCE(costo della riga, media corrente); su una negativa non conta, l''uscita va alla media corrente. NULL = si valorizza alla media, e se non c''e'' una media il movimento nasce senza costo (vw_magazzino_movimenti_senza_costo). Mai negativo. Brief: brief-db-magazzino-lotto-2-motore, sezione 3 (D-L2-c).';
+              COMMENT ON COLUMN magazzino.rettifiche_righe.id IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.rettifiche_righe.meta IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.rettifiche_righe.tx_id IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.rettifiche_righe.data_insert IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.rettifiche_righe.user_insert IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.rettifiche_righe.data_update IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.rettifiche_righe.user_update IS
+                  NULL;
+              COMMENT ON FUNCTION magazzino.fn_posta_rettifica(bigint) IS
+                  'VERBO (rev 2026-09-24, brief-db-magazzino-verbi-con-permesso): registra una rettifica CONFIRM (D-L2-g). Prima riga: script.fn_guard_azione(utente, ''registra_magazzino''), lo stesso permesso dell''endpoint (E_PERMESSO_NEGATO, anche senza utente). SECURITY DEFINER del proprietario con search_path bloccato: e'' la sola strada verso la primitiva. La RLS qui non vale: la testata si prende FOR UPDATE con il predicato della policy (script.fn_scope_ef_whitelist_via_magazzino) nella WHERE — fuori perimetro E_MAG_DOCUMENTO_NON_TROVATO (404 no-leak) e nessun lock. Poi come prima: per ogni riga posta qta_delta con RETT_POS/RETT_NEG dal segno attraverso la primitiva (sorgente RETTIFICA + la riga; costo della riga solo su un''entrata; is_rettifica: i blocchi non fermano, il fisico si''), porta la testata a POSTED con la GUC transazionale zeroerp.magazzino_posting_rettifica. UNA transazione. Ritorna (movimento_id, riga_id, qta) per riga. La provenienza del movimento e'' il documento (RETTIFICA, la chiave della testata) con la riga, dal BB script.fn_sorgente_provenienza (brief-db-sorgente-documento-e-riga lotto M).';
+              COMMENT ON TABLE magazzino.trasferimenti IS
+                  'Il trasferimento INTERNO di merce (D-L2-g): dentro lo stesso magazzino, fra due ubicazioni, oppure fra due magazzini dello stesso emittente, senza trasporto. Il trasferimento con trasporto e'' la bolla con causale TRASFERIMENTO (vendite.ddt). Stessa famiglia di inventari e rettifiche: DRAFT -> CONFIRM -> POSTED, CANCEL; POSTED lo scrive solo magazzino.fn_posta_trasferimento. Dal 2026-09-28 lo stesso magazzino in partenza e in arrivo e'' ammesso (via chk_mag_trasferimenti_da_a_distinti): allora ogni riga deve andare da un''ubicazione a un''altra, motivo della check di registrazione.';
+              COMMENT ON COLUMN magazzino.trasferimenti.stato_trasferimento IS
+                  'DRAFT|CONFIRM|POSTED|CANCEL';
+              COMMENT ON COLUMN magazzino.trasferimenti.magazzino_id_from IS
+                  'FK → magazzino.magazzini(id)';
+              COMMENT ON COLUMN magazzino.trasferimenti.magazzino_id_to IS
+                  'FK → magazzino.magazzini(id)';
+              COMMENT ON COLUMN magazzino.trasferimenti.data IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.trasferimenti.id IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.trasferimenti.meta IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.trasferimenti.tx_id IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.trasferimenti.data_insert IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.trasferimenti.user_insert IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.trasferimenti.data_update IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.trasferimenti.user_update IS
+                  NULL;
+              COMMENT ON TABLE magazzino.trasferimenti_righe IS
+                  'Righe del trasferimento';
+              COMMENT ON COLUMN magazzino.trasferimenti_righe.ubicazione_id_da IS
+                  'Ubicazione di PARTENZA nel magazzino di origine: obbligatoria o vietata secondo il suo usa_ubicazioni (D-L2-m, script.fn_check_riga_magazzino).';
+              COMMENT ON COLUMN magazzino.trasferimenti_righe.id IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.trasferimenti_righe.meta IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.trasferimenti_righe.tx_id IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.trasferimenti_righe.data_insert IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.trasferimenti_righe.user_insert IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.trasferimenti_righe.data_update IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.trasferimenti_righe.user_update IS
+                  NULL;
+              COMMENT ON FUNCTION magazzino.trgfn_trasferimenti_guard_stesso_emittente() IS
+                  'Guard M-6 sui trasferimenti: i due magazzini devono appartenere allo stesso emittente fiscale, altrimenti E_MAG_TRASFERIMENTO_EMITTENTI_DIVERSI (DATO_ERRATO, campo magazzino_id_to: la destinazione la sceglie una persona). Legge magazzini sotto RLS: un magazzino fuori perimetro non risolve e si rifiuta lo stesso (fail-closed). La policy RLS di trasferimenti poggia su magazzino_id_from; questo guard copre la destinazione. Brief: brief-db-magazzino-lotto-1-terreno-vuoto, sezione 4.7.';

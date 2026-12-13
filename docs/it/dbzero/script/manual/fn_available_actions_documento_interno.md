@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_available_actions_documento_interno`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 13 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -86,13 +86,6 @@ La regola è la stessa per le tre famiglie: una matrice, un guard, una check. Il
 riceve la famiglia come primo argomento. Gli involucri esistono perché il backend chiama per
 **entità** (`fn_available_actions_<entità>`, come negli altri domini), e perché il giorno in cui
 una famiglia avesse una chiave in più si sdoppia l'involucro, non la regola.
-
----
-
-### ⚠️ Che cosa oggi non copre
-
-Gli involucri sono tre, uno per famiglia, ma il backend conosce solo l'inventario e la rettifica:
-oggi la capability del trasferimento non la legge nessuno.
 
 ---
 

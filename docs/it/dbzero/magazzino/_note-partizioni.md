@@ -1,4 +1,4 @@
-> **Ultimo aggiornamento**: 10 dicembre 2026
+> **Ultimo aggiornamento**: 13 dicembre 2026
 
 ### 🗒️ Le partizioni di note in `magazzino`
 
@@ -8,7 +8,8 @@ oggetto che si può annotare. Non è una tabella a sé: struttura, ancoraggio (t
 posizionamento, ordinamento di rendering e regole comuni sono quelli del meccanismo note del
 progetto, documentato per intero in **[vendite.note](/dbzero/vendite/tabelle/note)**.
 
-Qui non si documentano le colonne una per una: sono quelle del padre. Oggi nessun verbo
+Qui non si documentano le colonne una per una: sono quelle del padre. Che cosa si annota nel
+magazzino è nella guida [Il magazzino §9](/guide/gestione-magazzino#9-le-note). Oggi nessun verbo
 scrive le note di `magazzino`: l'applicazione le legge soltanto.
 
 ---

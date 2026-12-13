@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Conteggi fisici di inventario
+> Le righe dell'inventario: una posizione contata (articolo, ubicazione, lotto, seriale) con la quantità contata. Una posizione si conta una volta sola per inventario (uq_mag_inventari_righe_posizione). Si scrivono solo con la testata in bozza; qta_sistema la scrive la registrazione.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |

@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Righe di rettifica (delta quantità)
+> Le righe della rettifica: un articolo in una posizione (ubicazione, lotto, seriale) e la quantità da aggiungere o togliere (qta_delta, col segno). Si scrivono solo con la testata in bozza.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |

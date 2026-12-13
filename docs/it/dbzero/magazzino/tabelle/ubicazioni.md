@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Anagrafica ubicazioni/bin per magazzini (PICK/STORAGE/STAGING/IN_TRANSIT/…)
+> Le posizioni dentro un magazzino (aree, scaffali, bin), per i magazzini che lavorano per ubicazioni (magazzini.usa_ubicazioni). Il codice è unico nel magazzino (uq_mag_ubicazioni_mag_codice) e si salva in maiuscolo; il magazzino non cambia dopo la nascita (E_MAG_UBICAZIONE_MAGAZZINO_IMMUTABILE). La gerarchia (parent_id) resta dentro il magazzino e non ha cicli (magazzino.trgfn_ubicazioni_guard_parent). Un'ubicazione nominata dal registro o da un documento non si spegne: si ritira con obsoleto_dal, solo vuota. Perimetro: l'emittente del magazzino.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |
