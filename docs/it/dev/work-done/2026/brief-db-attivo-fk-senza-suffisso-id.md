@@ -12,7 +12,7 @@
 >   ⚠️ *Correzione del 2026-11-21 (§3.2): qui si leggeva che toccava «le FK di `ui` (`ambito`, `vista`)».
 >   Non è così: `ambito` è di `config.tipi_indirizzi_allowed`, `vista` di `dbops.presidi_*`, e nessuna FK
 >   di `ui` è nell'elenco. Il vicino è solo il CSV in comune.*
-> * [analisi-db-magazzino-carico-e-scarico](../../work-in-progress/analisi-db-magazzino-carico-e-scarico.md):
+> * [analisi-db-magazzino-carico-e-scarico](analisi-db-magazzino-carico-e-scarico.md):
 >   `ubicazione_id_da`/`_a`, `causale_magazzino`, `stato_lotto`. Si incrociano due voci aperte del
 >   PROJECT_CONTEXT, «La matrice di `stato_lotto` in due sedi che dissentono» e «La porta dell'esito
 >   ancora aperta» (le FK `esito*`): la revisione di quelle FK chiede a Tid se aspetta i due cantieri.

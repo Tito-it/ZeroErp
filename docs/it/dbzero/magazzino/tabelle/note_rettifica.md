@@ -1,6 +1,10 @@
 {% include-markdown "it/dbzero/magazzino/manual/note_rettifica.md" %}
 # 📚 Tabella `note_rettifica`
 
+> 📝 **Descrizione**
+>
+> Partizione di magazzino.note per magazzino.rettifiche (target_tipo RETTIFICA): target_id è la riga di magazzino.rettifiche, con la FK verso di lei. Cancellata la cosa annotata, la nota va con lei.
+
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |
 |---------|------|----------|---------|

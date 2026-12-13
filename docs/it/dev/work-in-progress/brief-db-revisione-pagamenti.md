@@ -1,16 +1,13 @@
 # Brief DB — Revisione dello schema `pagamenti`: la documentazione, le segnalazioni di codice, i metadati
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-12
+## ⏭️ Chi riparte — aggiornato al 2026-12-13
 
-**Riparte: Tid**, con due cose; in parallelo il team BE/FE con R-1 (§10), che serve a decidere Q1.
-* La rigenerazione della doc auto-generata. Il giro 0 è chiuso (2026-12-12, §0 fase 3, §9.2, §9.3): toccate 44
-  pagine `manual/`, scritte le 4 che mancavano, riscritta la guida `gestione-dei-pagamenti`, ritoccate quattro guide
-  vicine. Le pagine descrivono al presente il codice di oggi e non promettono niente di ciò che Q1 … Q18
-  decideranno.
-* Le decisioni Q1 … Q18 (§8). Q1 decide chi scrive nelle tabelle del dominio, e da quella risposta dipende la forma
-  di quasi ogni correzione dei giri 2-4.
+**Riparte: il team BE/FE** con R-1 e R-3 (§10.1), in un passaggio solo: chi scrive direttamente nelle tabelle di
+`pagamenti`, e chi conta su fattura e cliente sempre presenti nel movimento. Poi la sessione DB col disegno del giro 1.
+Tutte le decisioni sono prese (2026-12-13): Q1 … Q18 (§8.1 … §8.3), la policy di Q17 si scrive qui, l'ordine dei giri
+è quello del §12.3. Il giro 0 è chiuso e la doc auto-generata è rigenerata (Tid, 2026-12-13).
 
-Poi la sessione DB col giro 1. Le segnalazioni di codice sono 59 (§6): 58 del censimento, una ritirata nel giro 0
+Le segnalazioni di codice sono 59 (§6): 58 del censimento, una ritirata nel giro 0
 (S-G12), più S-B16 della rilettura (§12); le più gravi sono riverificate sul catalogo dalla sessione che coordina.
 
 | # | Chi | Che cosa | Dove | Aspetta |
@@ -18,23 +15,23 @@ Poi la sessione DB col giro 1. Le segnalazioni di codice sono 59 (§6): 58 del c
 | 1 | ✅ sessione DB | Il censimento: forma, contenuto per area, pagine mancanti, guide, segnalazioni di codice, metadati (2026-12-12) | §2-§7 | — |
 | 2 | ✅ Tid | Il via al giro 0 e Q19 (a), la guida riscritta (2026-12-12) | §8 | 1 |
 | 3 | ✅ sessione DB | Giro 0: la documentazione (pagine, pagine nuove, pagine fuori schema, guide), senza changeSet (2026-12-12) | §9 | 2 |
-| 3-bis | **Tid** | Le decisioni Q1 … Q18; l'ordine dei giri | §8, §9 | 1 |
-| 4 | **Tid** ⏭️ | Rigenerazione della doc auto-generata dopo il giro 0 | — | 3 |
+| 3-bis | ✅ Tid | Le decisioni Q1 … Q18, la sede della policy di Q17 (qui), l'ordine dei giri (§12.3) (2026-12-13) | §8, §12.3 | 1 |
+| 4 | ✅ Tid | Rigenerazione della doc auto-generata dopo il giro 0 (2026-12-13) | — | 3 |
 | 4-bis | ✅ sessione DB | Rilettura critica del brief: fatti indietro corretti, Q1 e i giri riletti (2026-12-12) | §12 | 3 |
 | 5 | sessione DB | Analisi critica e disegno del giro 1 (la porta) | §9 | 4, 3-bis, 6 |
-| 6 | team BE/FE ⏭️ | Il censimento delle scritture dirette sulle tabelle di `pagamenti` (richiesta R-1, §10). Subito: dice quanto costa Q1 (a) contro (b) | §10 | — |
+| 6 | team BE/FE ⏭️ | R-1, il censimento delle scritture dirette sulle tabelle di `pagamenti`, e R-3, i lettori di fattura e cliente del movimento, in un passaggio solo | §10.1 | — |
 | 6-bis | team BE/FE | La verifica delle otto frasi applicative della guida riscritta (richiesta R-2, §10) | §10 | 3 |
 | 7 | sessione DB | Giri 1-5 di codice, uno per tema | §9 | 5, 6 |
 | 8 | sessione DB | Il giro dei metadati (COMMENT) | §7, §9 | 7 |
 | 9 | team BE/FE | Le ricadute dei giri di codice | §10 | 7 |
 
-**Decisioni aperte di Tid:** Q1 … Q18 (§8); l'ordine dei giri (§9, con la proposta riletta del §12.3).
-**Da committare:** la rilettura critica del brief (§12, 2026-12-12). Il brief, la voce in `.codex/PROJECT_CONTEXT.md`
+**Decisioni aperte di Tid:** nessuna (2026-12-13).
+**Da committare:** la rilettura critica del brief (§12, 2026-12-12) e le decisioni del 2026-12-13 (§8.1 … §8.3, §12.3). Il brief, la voce in `.codex/PROJECT_CONTEXT.md`
 e il giro 0 (48 pagine `manual/`, cinque guide) sono nel commit `654ebda46` (2026-12-12).
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-12. **A chi:** Tid e team DB.
 > **Origine:** richiesta di Tid, 2026-12-12: una revisione dello schema `pagamenti` sullo stile di
-> [brief-db-revisione-magazzino](brief-db-revisione-magazzino.md). Prima si verifica la documentazione esistente,
+> [brief-db-revisione-magazzino](../work-done/2026/brief-db-revisione-magazzino.md). Prima si verifica la documentazione esistente,
 > poi se è tutto documentato correttamente, poi se lo sviluppo coincide davvero.
 > **Brief vicini verificati:**
 > [brief-incassi-riconciliazione-rate-promemoria](brief-incassi-riconciliazione-rate-promemoria.md), il brief del
@@ -70,9 +67,12 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettagli
   * [x] I metadati (2026-12-12)
 * **Fase 2 — Le decisioni** (§8)
   * [x] Il via al giro 0 prima delle altre decisioni, e Q19 (a) (Tid, 2026-12-12)
-  * [ ] Q1, la porta (Tid)
-  * [ ] Q2 … Q18 (Tid)
-  * [ ] L'ordine dei giri (Tid), sulla proposta riletta del §12.3
+  * [x] Q1, la porta: (a) (Tid, 2026-12-13)
+  * [x] Q3 … Q7, Q9 … Q18 come raccomandato, Q14 dalla rata più vecchia (Tid, 2026-12-13, §8.1)
+  * [x] Q2: solo il SUPER_ADMIN (Tid, 2026-12-13, §8.2)
+  * [x] Q8: la strada (d) di Tid, con (d1); le scartate fuori ma segnalate (Tid, 2026-12-13, §8.3)
+  * [x] La policy di Q17 si scrive in questo brief, al giro 4 (Tid, 2026-12-13)
+  * [x] L'ordine dei giri: quello del §12.3 (Tid, 2026-12-13)
   * [x] Rilettura critica del brief (2026-12-12, §12)
 * **Fase 3 — Il giro 0, la documentazione** (§9)
   * [x] Area A: 8 pagine (2026-12-12). Due correzioni al censimento: `richiede_abbinamento` ha un solo lettore (§3.1, M9), S-G12 è ritirata (§6.5)
@@ -82,7 +82,7 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettagli
   * [x] La guida `gestione-dei-pagamenti` riscritta (Q19 (a)), da 1.493 a 785 righe sull'indice del §9.1 (2026-12-12, §9.3)
   * [x] Le tre guide vicine ritoccate (`termini-di-pagamento`, `fatturazione`, `numerazione-documenti-e-codici`), `gestione-conti-bancari` §«I mandati SEPA» (2026-12-12, §9.2)
   * [x] Controllo di forma e `guide_coinvolte.py` sul giro (2026-12-12): i sei controlli passano sulle 48 pagine `manual/` toccate, tutti i link `/dbzero/` e `/guide/` esistono, i 45 oggetti dello schema sono citati da una guida; orfano solo `script.fn_scope_ef_whitelist_via_contabile`, che non chiama nessuno
-  * [ ] Rigenerazione della doc (Tid)
+  * [x] Rigenerazione della doc (Tid, 2026-12-13)
 * **Fase 4 — I giri di codice** (§6, §9): uno per tema, nell'ordine deciso
 * **Fase 5 — Il giro dei metadati** (§7)
 * **Fase 6 — Le ricadute BE/FE** (§10)
@@ -482,25 +482,104 @@ senza riguardo per i dati, e una rottura del BE è accettabile.
 
 | # | Domanda | Strade | Raccomandazione |
 | --- | --- | --- | --- |
-| **Q1** | **La porta.** Chi scrive nelle tabelle di `pagamenti` (S-A2, S-B4, S-B5, S-B6, S-B12, S-B14, S-C1, S-C2, S-C10, S-D3, S-D4)? | (a) il dominio passa **intero** al modello «una scrittura = un verbo» (guida permessi §7.4): le 12 tabelle in sola lettura per l'app; distinta, righe, validazione, annullo, registrazione, correzione, legami, sistemazioni diventano verbi DEFINER col guard in prima riga (`fn_guard_azione` per i gesti di processo, `fn_guard_livello` per crea/modifica); niente `DELETE` di testata, movimento, atto; (b) **a metà**, dichiarato nella guida: subito in sola lettura i fatti e il vocabolario (movimenti, matrici, cataloghi, sistemazioni, legami coi lotti) e verbi per registrare e confermare; testata e righe restano scrivibili, con lucchetti, immutabilità degli stati finali e divieto di `DELETE`; (c) com'è, coi soli guard sulle tabelle | **(a)**, in due giri: prima le tabelle dei fatti e del vocabolario e i due verbi che muovono denaro (la registrazione e la conferma, oggi più deboli delle gemelle); poi testata e righe. È il modello con cui sono nati magazzino e acquisti, e cura alla radice una decina di segnalazioni che (b) e (c) curano una per una. Prima del disegno serve il censimento delle scritture dirette del BE (R-1, §10). ⚠️ Con (a) il perimetro si sposta dalla RLS al verbo (§12.2): coerente con la guida permessi §7.4, ma va scritto come garanzia spostata |
-| **Q2** | Le tre tabelle di sistema nel pannello (S-A1) | (a) escono dal pannello; (b) restano con le sole colonne di presentazione (descrizione, ordine), senza nascita, col primo impianto per colonna; (c) com'è | **(b) per i centri** (un centro neutro nuovo è legittimo, le bandiere restano del seed); **(a) per i due cataloghi di stato**, perché ogni loro colonna la legge il codice. È la decisione Q5/Q22 del magazzino (2026-12-06, 2026-12-10) applicata qui |
-| **Q3** | Spegnere un canale che ha una storia (S-A4) | (a) il canale si **ritira** (`obsoleto_dal`, guida uso-di-obsoleto), e il ritiro chiede nessuna distinta non finale; il guard del PSP conta i canali non ritirati; (b) lo spegnimento conta solo le distinte non finali; (c) com'è, dichiarato | **(a)** per `enti_incasso`: un registro non perde il padre (Q1 del magazzino). Per `centri_riscossione` (c), scritto nella pagina: è un catalogo di sistema |
-| **Q4** | Il canale si sposta su un altro conto o centro (S-A5) | (a) lucchetto su conto e centro; (b) cambio ammesso finché nessuna distinta nomina il canale; (c) cambio ammesso nello stesso emittente | **(b)**: conserva lo spostamento che la guida dei conti ammette e lo chiude dove c'è storia; applica D-T8a-4 al canale |
-| **Q5** | La forma del canale: (a) la filiale (S-A9); (b) l'unicità del codice (S-A10); (c) il ruolo fuori dal PSP (S-A15) | (a) filiale derivata dal conto, oppure un guard di coerenza, oppure libera e motivata; (b) codice unico per emittente, oppure globale e motivato; (c) ruolo nullo fuori da `PSP` (`CHECK`), oppure libero e motivato | (a) **derivata dal conto** (addendum D5, 2026-08-27: una sede sola); (b) **per emittente** (Q6 del magazzino, deciso); (c) **nullo fuori da `PSP`** |
-| **Q6** | Lo stato di nascita di distinta e riga (S-A11, S-B10, S-G6) | (a) una bandiera `nascita_ammessa` nei due cataloghi (distinta: `BOZZA`, `VALIDATA` solo per `GENERATA`; riga: `DA_ABBINARE`, `ABBINATA`), un guard `BEFORE INSERT`, il controllo di ritiro sugli stati; `AUTOMATICA` e `IMPORTATA` rifiutate finché non arriva l'import (D6); (b) uno stato iniziale per origine; (c) com'è, dichiarato | **(a)**: più stati di nascita sono legittimi (D16), lo stato iniziale unico degli altri domini qui non basta. Con Q1 (a) i verbi lo garantiscono già; la bandiera resta come regola della tabella. Con Q1 (b) o (c) la bandiera e il guard sono l'**unico** presidio, quindi la raccomandazione non cambia |
-| **Q7** | Il mandato SEPA cambia conto (S-A12) | (a) lucchetto: conto diverso, mandato nuovo; (b) lo spostamento è ammesso (l'«amendment» SEPA, stesso UMR) e la storia la tiene lo storico, e la doc smette di promettere l'IBAN della firma; (c) spostamento solo prima dell'attivazione | **(b)**: il rulebook SEPA ammette il cambio di conto con lo stesso UMR. Nessuna funzione scrive il mandato: con (b) basta correggere doc e COMMENT (fatto per la guida dei conti nel giro 0). La scrittura diretta dell'app resta un tema di Q1, non di Q7 |
-| **Q8** | La riga registrata in ritardo dopo la correzione (S-B2, S-G10) | (a) la tardiva rifiuta su una distinta già corretta, con un codice suo, e prende il lucchetto sulla testata; (b) la correzione diventa **per riga**: l'unicità passa da «una correzione per distinta» a «una per riga corretta», e una seconda correzione raccoglie le righe registrate dopo; (c) la correzione salta anche le `SOSPESA` e lo dice | **(b)**: una `SOSPESA` registrata in ritardo è un incasso vero, e (a) la costringerebbe su un'altra distinta; con (b) ogni movimento resta correggibile con un atto di segno opposto (D3-d). ⚠️ (b) **revoca** C-4 («una correzione sola», brief incassi); l'area B raccomandava (a) per non toccarla. Decide Tid. Con (b) cambiano anche `uq_vendite_contabili_correzione` e la chiave di riuso di S-B1, che deve escludere **ogni** correzione della distinta, non la sola prima |
-| **Q9** | La data del movimento (S-B15) | (a) il movimento porta il giorno operativo della registrazione anche nel posting; la testata tiene la sua data di lavoro; (b) il posting riscrive la data della testata; (c) com'è, documentato | **(a)**: il movimento è il fatto registrato quel giorno, e la `CHIUSA` resta immutabile (S-B4) |
-| **Q10** | Chiudere senza registrare (S-B7, S-G5) | (a) si chiude solo dentro `fn_posta_contabile` (la transizione `→ CHIUSA` dietro la porta del verbo), che chiude con conferma anche quando non c'è niente da registrare, e `guard_chiusura` pretende `data_conferma` entrando in uno stato finale non annullato; (b) vietare la chiusura senza movimenti; (c) la tardiva lavora anche su una `CHIUSA` senza conferma | **(a)**: è D13 («la chiusura è una conseguenza della registrazione») scritta nel DB; il guard legge le bandiere e non il letterale. ⚠️ (a) presuppone Q1 (a) o (b) (la chiusura dietro la porta del verbo). Con Q1 (c) resta la sola metà del guard: entrare in uno stato finale non annullato pretende `data_conferma`, e `fn_posta_contabile` chiude anche con `NULLA_DA_POSTARE` |
-| **Q11** | La riga in stato finale (S-C2) | (a) una riga `POSTATA` non accetta nessun `UPDATE` (salvo ciò che scrive il posting), come sotto una distinta annullata; (b) si vieta solo lo spostamento fuori da una distinta finale; (c) com'è, dichiarato | **(a)**: la riga finale congela come la distinta finale; sotto una `CHIUSA` le righe non registrate (`SOSPESA`, `SCARTATA`) restano lavorabili. Completa R-16.1 (2026-09-15) |
-| **Q12** | Chi è il cliente della riga (S-C7, S-G11) | (a) il titolare della fattura: guard di coerenza, o cliente derivato dalla fattura quando c'è; (b) il pagatore (l'inferenza di D12-d), scritto come tale | **(a)**: i lettori trattano `vendite_movimenti.billing_account_id` come il cliente del documento; il pagatore, se servirà, è un dato suo. ⚠️ (a) **revoca** la parte di D12-d (brief incassi) che ricava il cliente della riga dal pagatore: va marcata là alla chiusura (§11) |
-| **Q13** | La dichiarazione della registrazione (S-G9) | (a) obbligatoria: righe e totale attesi sempre; (b) facoltativa, scritta come tale | **(a)**: il gesto è irreversibile e il costo è un parametro. D13 diceva «la firma si decide adesso» |
-| **Q14** | Dove va un incasso di verso contrario senza rata (S-D6) | (a) la conferma della sistemazione scrive la rata sulle sue righe, una riga per rata in eccesso; (b) il nucleo imputa il contrario prima alle rate oltre lo zero, dall'ultima, e solo il resto alla prima; (c) com'è, documentato | **(b)**: resta derivato e nessuno scrive. Tocca la regola del nucleo del 2026-09-17 (Q-A/γ) e la **completa** |
-| **Q15** | L'eccedenza del cliente (S-D7) | (a) somma col segno, la posizione netta; (b) due colonne, una per verso; (c) la partizione anche per verso | **(a)**, con (b) accanto se il cruscotto la vuole |
-| **Q16** | Una formula dei saldi (S-D9, S-D10) | (a) un nucleo per documento, per insiemi, che condivide le CTE col nucleo delle rate, da cui leggono `fn_get_saldo_fattura`, la vista delle eccedenze e `fn_saldo_sorgente_fondo`; (b) le copie restano, con un pgTAP di quadratura documento = Σ rate sui casi costruiti (totale zero, nota di credito) | **(a)**: la regola del 2 (AGENTS.md) applicata; chiude anche il costo di S-D10 |
-| **Q17** | I saldi visti da una sessione `CLIENTE` (S-D11) | (a) una policy `CLIENTE` sui movimenti, per billing account della fattura (le righe in lavorazione restano interne); (b) una porta DEFINER filtrata per billing account; (c) saldi negati al cliente (zero righe) | **(a)**: i movimenti sono fatti suoi, e il saldo torna vero. Tocca [brief-db-accessi-area-clienti](../work-done/2026/brief-db-accessi-area-clienti.md): la policy si scrive lì o qui, decide Tid |
-| **Q18** | La volatilità dei saldi (S-D12) | (a) la regola «chi può sollevare non è `STABLE`» vale, e le `STABLE` che sollevano diventano `VOLATILE`; (b) non vale: i saldi diventano `STABLE` e le pagine smettono di motivare il contrario | **(b)**: `STABLE` non impedisce la scrittura della funzione `VOLATILE` chiamata (provato il 2026-12-06), quindi il ramo d'errore che scrive non è un argomento; `STABLE` dà al pianificatore il piano migliore per la vista delle eccedenze |
+| **Q1** ✅ decisa da Tid, 2026-12-13: **(a)** | **La porta.** Chi scrive nelle tabelle di `pagamenti` (S-A2, S-B4, S-B5, S-B6, S-B12, S-B14, S-C1, S-C2, S-C10, S-D3, S-D4)? | (a) il dominio passa **intero** al modello «una scrittura = un verbo» (guida permessi §7.4): le 12 tabelle in sola lettura per l'app; distinta, righe, validazione, annullo, registrazione, correzione, legami, sistemazioni diventano verbi DEFINER col guard in prima riga (`fn_guard_azione` per i gesti di processo, `fn_guard_livello` per crea/modifica); niente `DELETE` di testata, movimento, atto; (b) **a metà**, dichiarato nella guida: subito in sola lettura i fatti e il vocabolario (movimenti, matrici, cataloghi, sistemazioni, legami coi lotti) e verbi per registrare e confermare; testata e righe restano scrivibili, con lucchetti, immutabilità degli stati finali e divieto di `DELETE`; (c) com'è, coi soli guard sulle tabelle | **(a)**, in due giri: prima le tabelle dei fatti e del vocabolario e i due verbi che muovono denaro (la registrazione e la conferma, oggi più deboli delle gemelle); poi testata e righe. È il modello con cui sono nati magazzino e acquisti, e cura alla radice una decina di segnalazioni che (b) e (c) curano una per una. Prima del disegno serve il censimento delle scritture dirette del BE (R-1, §10). ⚠️ Con (a) il perimetro si sposta dalla RLS al verbo (§12.2): coerente con la guida permessi §7.4, ma va scritto come garanzia spostata |
+| **Q2** ✅ decisa da Tid, 2026-12-13: **le tre tabelle le scrive solo il SUPER_ADMIN** (§8.2) | Le tre tabelle di sistema nel pannello (S-A1) | (a) escono dal pannello; (b) restano con le sole colonne di presentazione (descrizione, ordine), senza nascita, col primo impianto per colonna; (c) com'è | **(b) per i centri** (un centro neutro nuovo è legittimo, le bandiere restano del seed); **(a) per i due cataloghi di stato**, perché ogni loro colonna la legge il codice. È la decisione Q5/Q22 del magazzino (2026-12-06, 2026-12-10) applicata qui |
+| **Q3** ✅ decisa da Tid, 2026-12-13: **(a)** | Spegnere un canale che ha una storia (S-A4) | (a) il canale si **ritira** (`obsoleto_dal`, guida uso-di-obsoleto), e il ritiro chiede nessuna distinta non finale; il guard del PSP conta i canali non ritirati; (b) lo spegnimento conta solo le distinte non finali; (c) com'è, dichiarato | **(a)** per `enti_incasso`: un registro non perde il padre (Q1 del magazzino). Per `centri_riscossione` (c), scritto nella pagina: è un catalogo di sistema |
+| **Q4** ✅ decisa da Tid, 2026-12-13: **(b)** | Il canale si sposta su un altro conto o centro (S-A5) | (a) lucchetto su conto e centro; (b) cambio ammesso finché nessuna distinta nomina il canale; (c) cambio ammesso nello stesso emittente | **(b)**: conserva lo spostamento che la guida dei conti ammette e lo chiude dove c'è storia; applica D-T8a-4 al canale |
+| **Q5** ✅ decisa da Tid, 2026-12-13: **(a) derivata dal conto, (b) per emittente, (c) nullo fuori da `PSP`** | La forma del canale: (a) la filiale (S-A9); (b) l'unicità del codice (S-A10); (c) il ruolo fuori dal PSP (S-A15) | (a) filiale derivata dal conto, oppure un guard di coerenza, oppure libera e motivata; (b) codice unico per emittente, oppure globale e motivato; (c) ruolo nullo fuori da `PSP` (`CHECK`), oppure libero e motivato | (a) **derivata dal conto** (addendum D5, 2026-08-27: una sede sola); (b) **per emittente** (Q6 del magazzino, deciso); (c) **nullo fuori da `PSP`** |
+| **Q6** ✅ decisa da Tid, 2026-12-13: **(a)** | Lo stato di nascita di distinta e riga (S-A11, S-B10, S-G6) | (a) una bandiera `nascita_ammessa` nei due cataloghi (distinta: `BOZZA`, `VALIDATA` solo per `GENERATA`; riga: `DA_ABBINARE`, `ABBINATA`), un guard `BEFORE INSERT`, il controllo di ritiro sugli stati; `AUTOMATICA` e `IMPORTATA` rifiutate finché non arriva l'import (D6); (b) uno stato iniziale per origine; (c) com'è, dichiarato | **(a)**: più stati di nascita sono legittimi (D16), lo stato iniziale unico degli altri domini qui non basta. Con Q1 (a) i verbi lo garantiscono già; la bandiera resta come regola della tabella. Con Q1 (b) o (c) la bandiera e il guard sono l'**unico** presidio, quindi la raccomandazione non cambia |
+| **Q7** ✅ decisa da Tid, 2026-12-13: **(b)** | Il mandato SEPA cambia conto (S-A12) | (a) lucchetto: conto diverso, mandato nuovo; (b) lo spostamento è ammesso (l'«amendment» SEPA, stesso UMR) e la storia la tiene lo storico, e la doc smette di promettere l'IBAN della firma; (c) spostamento solo prima dell'attivazione | **(b)**: il rulebook SEPA ammette il cambio di conto con lo stesso UMR. Nessuna funzione scrive il mandato: con (b) basta correggere doc e COMMENT (fatto per la guida dei conti nel giro 0). La scrittura diretta dell'app resta un tema di Q1, non di Q7 |
+| **Q8** ✅ decisa da Tid, 2026-12-13: **(d), con (d1)**: una strada nuova, la correzione per riga con storno e correzione, le sospese registrate come incasso da attribuire (§8.3) | La riga registrata in ritardo dopo la correzione (S-B2, S-G10) | (a) la tardiva rifiuta su una distinta già corretta, con un codice suo, e prende il lucchetto sulla testata; (b) la correzione diventa **per riga**: l'unicità passa da «una correzione per distinta» a «una per riga corretta», e una seconda correzione raccoglie le righe registrate dopo; (c) la correzione salta anche le `SOSPESA` e lo dice | **(b)**: una `SOSPESA` registrata in ritardo è un incasso vero, e (a) la costringerebbe su un'altra distinta; con (b) ogni movimento resta correggibile con un atto di segno opposto (D3-d). ⚠️ (b) **revoca** C-4 («una correzione sola», brief incassi); l'area B raccomandava (a) per non toccarla. Decide Tid. Con (b) cambiano anche `uq_vendite_contabili_correzione` e la chiave di riuso di S-B1, che deve escludere **ogni** correzione della distinta, non la sola prima |
+| **Q9** ✅ decisa da Tid, 2026-12-13: **(a)** | La data del movimento (S-B15) | (a) il movimento porta il giorno operativo della registrazione anche nel posting; la testata tiene la sua data di lavoro; (b) il posting riscrive la data della testata; (c) com'è, documentato | **(a)**: il movimento è il fatto registrato quel giorno, e la `CHIUSA` resta immutabile (S-B4) |
+| **Q10** ✅ decisa da Tid, 2026-12-13: **(a)** | Chiudere senza registrare (S-B7, S-G5) | (a) si chiude solo dentro `fn_posta_contabile` (la transizione `→ CHIUSA` dietro la porta del verbo), che chiude con conferma anche quando non c'è niente da registrare, e `guard_chiusura` pretende `data_conferma` entrando in uno stato finale non annullato; (b) vietare la chiusura senza movimenti; (c) la tardiva lavora anche su una `CHIUSA` senza conferma | **(a)**: è D13 («la chiusura è una conseguenza della registrazione») scritta nel DB; il guard legge le bandiere e non il letterale. ⚠️ (a) presuppone Q1 (a) o (b) (la chiusura dietro la porta del verbo). Con Q1 (c) resta la sola metà del guard: entrare in uno stato finale non annullato pretende `data_conferma`, e `fn_posta_contabile` chiude anche con `NULLA_DA_POSTARE` |
+| **Q11** ✅ decisa da Tid, 2026-12-13: **(a)** | La riga in stato finale (S-C2) | (a) una riga `POSTATA` non accetta nessun `UPDATE` (salvo ciò che scrive il posting), come sotto una distinta annullata; (b) si vieta solo lo spostamento fuori da una distinta finale; (c) com'è, dichiarato | **(a)**: la riga finale congela come la distinta finale; sotto una `CHIUSA` le righe non registrate (`SOSPESA`, `SCARTATA`) restano lavorabili. Completa R-16.1 (2026-09-15) |
+| **Q12** ✅ decisa da Tid, 2026-12-13: **(a)** | Chi è il cliente della riga (S-C7, S-G11) | (a) il titolare della fattura: guard di coerenza, o cliente derivato dalla fattura quando c'è; (b) il pagatore (l'inferenza di D12-d), scritto come tale | **(a)**: i lettori trattano `vendite_movimenti.billing_account_id` come il cliente del documento; il pagatore, se servirà, è un dato suo. ⚠️ (a) **revoca** la parte di D12-d (brief incassi) che ricava il cliente della riga dal pagatore: va marcata là alla chiusura (§11) |
+| **Q13** ✅ decisa da Tid, 2026-12-13: **(a)** | La dichiarazione della registrazione (S-G9) | (a) obbligatoria: righe e totale attesi sempre; (b) facoltativa, scritta come tale | **(a)**: il gesto è irreversibile e il costo è un parametro. D13 diceva «la firma si decide adesso» |
+| **Q14** ✅ decisa da Tid, 2026-12-13: **(b), ma dalla rata più vecchia** (non dall'ultima) | Dove va un incasso di verso contrario senza rata (S-D6) | (a) la conferma della sistemazione scrive la rata sulle sue righe, una riga per rata in eccesso; (b) il nucleo imputa il contrario prima alle rate oltre lo zero, dall'ultima, e solo il resto alla prima; (c) com'è, documentato | **(b)**: resta derivato e nessuno scrive. Tocca la regola del nucleo del 2026-09-17 (Q-A/γ) e la **completa** |
+| **Q15** ✅ decisa da Tid, 2026-12-13: **(a)** | L'eccedenza del cliente (S-D7) | (a) somma col segno, la posizione netta; (b) due colonne, una per verso; (c) la partizione anche per verso | **(a)**, con (b) accanto se il cruscotto la vuole |
+| **Q16** ✅ decisa da Tid, 2026-12-13: **(a)** | Una formula dei saldi (S-D9, S-D10) | (a) un nucleo per documento, per insiemi, che condivide le CTE col nucleo delle rate, da cui leggono `fn_get_saldo_fattura`, la vista delle eccedenze e `fn_saldo_sorgente_fondo`; (b) le copie restano, con un pgTAP di quadratura documento = Σ rate sui casi costruiti (totale zero, nota di credito) | **(a)**: la regola del 2 (AGENTS.md) applicata; chiude anche il costo di S-D10 |
+| **Q17** ✅ decisa da Tid, 2026-12-13: **(a)** | I saldi visti da una sessione `CLIENTE` (S-D11) | (a) una policy `CLIENTE` sui movimenti, per billing account della fattura (le righe in lavorazione restano interne); (b) una porta DEFINER filtrata per billing account; (c) saldi negati al cliente (zero righe) | **(a)**: i movimenti sono fatti suoi, e il saldo torna vero. Tocca [brief-db-accessi-area-clienti](../work-done/2026/brief-db-accessi-area-clienti.md), archiviato: la policy si scrive **qui**, al giro 4 (Tid, 2026-12-13) |
+| **Q18** ✅ decisa da Tid, 2026-12-13: **(b)** | La volatilità dei saldi (S-D12) | (a) la regola «chi può sollevare non è `STABLE`» vale, e le `STABLE` che sollevano diventano `VOLATILE`; (b) non vale: i saldi diventano `STABLE` e le pagine smettono di motivare il contrario | **(b)**: `STABLE` non impedisce la scrittura della funzione `VOLATILE` chiamata (provato il 2026-12-06), quindi il ramo d'errore che scrive non è un argomento; `STABLE` dà al pianificatore il piano migliore per la vista delle eccedenze |
 | **Q19** ✅ decisa da Tid, 2026-12-12: **(a)** | La guida `gestione-dei-pagamenti` (§5) | (a) **riscritta** nel giro 0 sull'indice proposto (§9.1), al presente sul codice di oggi, coi difetti in un «⚠️ Che cosa oggi non copre» che si toglie quando il giro che li corregge è applicato; ritoccata a ogni giro; (b) ritoccata ora, riscritta dopo i giri di codice, come la guida del magazzino (Tid, 2026-12-05) | **(a)**: a differenza del magazzino la guida esiste, è dichiarata anche per gli operatori, e oggi dice il falso in 15 sezioni. Il 40% del testo è contratto ricopiato o storia di cantiere, e un ritocco lo lascerebbe |
+
+### 8.1 Le decisioni del 2026-12-13
+
+Tid ha deciso come raccomandato Q1, Q3, Q4, Q5, Q6, Q7, Q9, Q10, Q11, Q12, Q13, Q15, Q16, Q17, Q18. Q14 è (b) con
+una variante: l'incasso di verso contrario senza rata si toglie prima dalle rate pagate in eccesso partendo dalla
+**più vecchia** (lo stesso verso in cui il nucleo imputa gli incassi senza rata, per scadenza), e solo il resto va
+alla prima rata. Su Q2 e Q8 Tid ha chiesto più dettagli, poi ha deciso Q2 (§8.2) e proposto una strada nuova per Q8 (§8.3). Restano da dire la sede della policy di Q17 e l'ordine dei
+giri.
+
+Le decisioni che toccano decisioni precedenti, da marcare nel brief incassi alla chiusura (§11): Q12 (a) revoca la
+parte di D12-d sul cliente della riga; Q14 completa la regola del nucleo del 2026-09-17 (Q-A/γ); Q11 (a) completa
+R-16.1 (2026-09-15).
+
+### 8.2 Q2 — solo il SUPER_ADMIN (Tid, 2026-12-13)
+
+Centri di riscossione e i due cataloghi di stato li scrive solo il SUPER_ADMIN; l'operatore li legge. Il precedente
+c'è: profili e override (guida permessi, §«Chi scrive i profili», §«Chi scrive gli override») sono in sola lettura
+per l'app e li scrivono verbi che chiedono `fn_guard_super_admin` in prima riga. Il come si decide nel disegno del
+giro 5. La proposta della sessione DB: una bandiera su `config.tabelle_gestibili` che fa chiedere a
+`config.fn_pannello_scrivi` il SUPER_ADMIN, così si tiene la schermata del pannello e il guard è uno solo, da
+riusare per gli altri cataloghi di sistema (`config.termini_pagamento`, §9.2). Il lucchetto di `codice_interno`
+resta anche per il SUPER_ADMIN: è la chiave che il codice legge. ⚠️ Una bandiera cambiata dal SUPER_ADMIN cambia il
+comportamento anche all'indietro (per esempio `is_fondo_fattura` ricalcola l'incassato già scritto): la pagina lo
+dichiara.
+
+### 8.3 Q8 — la strada (d) di Tid (proposta e confermata il 2026-12-13)
+
+**Come l'ha letta la sessione DB.**
+
+1. **Una riga registrata non si modifica mai** (è Q11 (a)).
+2. **La correzione è per riga, e porta due movimenti.** La riga da correggere finisce in una distinta nuova, con un
+   movimento di storno (segno opposto all'originale) e uno di correzione (quello giusto). Oggi la correzione guidata
+   copia i soli storni, in `DA_ABBINARE`, e l'importo giusto lo riscrive l'operatore.
+3. **Anche la `SOSPESA` si registra, come incasso non ancora attribuito.** I soldi sono arrivati in banca, quindi
+   alla registrazione della distinta diventano un movimento «in sospeso», senza cliente. Quando si scopre di chi
+   sono, la riga passa in una distinta nuova con due movimenti: lo storno del sospeso e l'addebito sul cliente
+   giusto. È lo stesso gesto della correzione del punto 2.
+4. Non resta niente di «non registrato» sotto una `CHIUSA`, e la registrazione tardiva non serve più.
+
+**Che cosa cambia nel modello.** Q8 (d) è un cambio di modello e **revoca** tre decisioni:
+
+* **C-4** (2026-08-28, `work-done/2026/brief-db-posting-e-abbinamento-rata.md`), «una correzione per distinta»: la
+  correzione diventa per riga;
+* **D20-b** (2026-09-18, brief incassi): la registrazione tardiva per riga (`fn_posta_riga_tardiva`). D20-b scartava
+  «ricreare la riga in una distinta di recupero» perché raddoppia l'euro. Con (d) non lo raddoppia, perché la
+  distinta nuova porta storno più addebito e il suo totale netto è zero. L'obiezione di allora cade, ed è da scrivere
+  là;
+* **D3-a** (brief incassi), «registra tutto il pronto, lascia lì il resto»: anche il resto si registra, come sospeso.
+
+**Che cosa il modello oggi non ammette.** `vendite_movimenti.fattura_id` e `billing_account_id` sono `NOT NULL`
+(catalogo, 2026-12-13), e `SOSPESA` non è postabile. Un movimento senza cliente richiede una di queste strade:
+
+* (d1) le due colonne diventano nullable per il solo movimento in sospeso, con un `CHECK` sullo stato della riga.
+  Saldi e interessi lo escludono da soli, perché non ha fattura. Ma la policy dei movimenti oggi trova l'azienda
+  dalla fattura, e qui deve trovarla dalla distinta;
+* (d2) un cliente tecnico «incassi da attribuire» per emittente, con una fattura tecnica. Non cambia nessun vincolo,
+  ma la fattura tecnica entra in ogni elenco e ogni lettore la deve escludere.
+
+La sessione DB raccomanda (d1): un movimento senza cliente dice il vero, una fattura finta no.
+
+**Confermato da Tid, 2026-12-13.** La lettura dei punti 1-4 è giusta. La strada è **(d1)**. `SCARTATA` («non è
+nostra») resta fuori dalla registrazione, ma **va segnalata**: è denaro arrivato che non è un nostro incasso, e
+qualcuno deve occuparsene (restituirlo o spiegarlo). La sessione DB propone, da fissare nel disegno del giro 2, che
+l'esito della registrazione conti le scartate e che un elenco delle scartate sotto le distinte registrate le mostri
+finché qualcuno non le chiude, sulla forma di `vw_eccedenze_da_sistemare`.
+
+**Garanzie ritirate.** (d1) toglie il `NOT NULL` a `vendite_movimenti.fattura_id` e `billing_account_id`. La
+proprietà che i lettori davano per scontata è «ogni movimento ha una fattura e un cliente». Il primo elenco dei
+lettori DB, preso dalla doc auto-generata, è `fn_get_saldi_rate`, `fn_get_saldo_fattura`, `fn_posta_contabile`,
+`fn_posta_riga_tardiva` (si ritira), `trgfn_vendite_movimenti_sync_contabile_from_riga`, `vw_eccedenze_da_sistemare`,
+`vw_rate_fuori_capienza`, `vendite.fn_saldo_sorgente_fondo`, più la policy dei movimenti, che trova l'azienda dalla
+fattura. Va completato al disegno del giro 2 con `pg_depend`, i corpi (`prosrc`) e i pgTAP, e ognuno riceve l'esito
+(si adegua, oppure non ne dipende, e perché). Al team BE/FE va la richiesta «censisci i lettori di
+`vendite_movimenti.fattura_id` e `billing_account_id` che contano su un valore sempre presente» (§10).
+
+**Che cosa cambia nei giri.** Il giro 2 porta Q8 (d): la correzione per riga, il movimento in sospeso, il ritiro di
+`fn_posta_riga_tardiva` e della sua porta (GUC). S-B2 si chiude per costruzione. Il giro 3 lo segue: Q11 (a), la
+riga registrata che non si modifica, è la metà di (d). La guida `gestione-dei-pagamenti` (§«Dopo la
+registrazione») e la frase 6 di R-2 («Abbina e registra è la tardiva») cambiano al giro 2.
 
 Senza decisione (correzioni del codice): S-A3, S-A6, S-A7, S-A8, S-A14, S-B1, S-B3, S-B8, S-B9, S-B11,
 S-B13, S-B14, S-C1, S-C3, S-C4, S-C5, S-C6 (completa D14-c), S-C8 (P-8, già decisa), S-C9, S-C10, S-D1, S-D2 (dopo
@@ -508,8 +587,8 @@ il caso costruito), S-D5, S-D8, S-D13. Solo documentazione: S-A13 (fino al canti
 
 ## 9. I giri — proposta
 
-⚠️ Proposta del censimento. La rilettura del §12.3 propone un ordine diverso per i giri 1-3 e per il giro 5; decide
-Tid.
+⚠️ Proposta del censimento, **superata**: l'ordine deciso da Tid il 2026-12-13 è quello del §12.3 (giri 1-3 e giro 5
+diversi). Il contenuto per tema resta valido.
 
 | Giro | Contenuto | Perché in quest'ordine |
 | --- | --- | --- |
@@ -601,8 +680,7 @@ rimanda insieme alla scheda di `vendite.fatture_fondi_fattura_source`, che oggi 
 
 La sessione DB non legge `backend/` né `frontend/`: ciò che segue è la richiesta, non il censimento.
 
-* **R-1 (subito, proposta della rilettura del 2026-12-12: dice a Tid quanto costa Q1 (a) contro (b); serve in ogni
-  caso al disegno del giro 1).** «Censisci i lettori e gli scrittori diretti delle tabelle di
+* **R-1 (subito, serve al disegno del giro 1; la richiesta completa è nel §10.1).** «Censisci i lettori e gli scrittori diretti delle tabelle di
   `pagamenti` (`vendite_contabili`, `vendite_contabili_righe`, `vendite_contabili_lotti`, `vendite_movimenti`,
   `sistemazioni`, i cataloghi e le matrici, `centri_riscossione`, `enti_incasso`, `sepa_mandati`): ogni
   `INSERT/UPDATE/DELETE` che non passa da una funzione DB, con il file e il gesto dell'utente che lo provoca.» I file
@@ -625,14 +703,91 @@ La sessione DB non legge `backend/` né `frontend/`: ciò che segue è la richie
 
   Dalla guida sono usciti i nomi delle schermate dell'area Incassi, il menu Pagamenti → PSP e «Fondi da decidere»:
   se servono, vanno nella doc del backend o nella guida dei cruscotti.
+* **R-3, Q8 (d) (subito, insieme a R-1; la richiesta completa è nel §10.1).** «Censisci i lettori di `vendite_movimenti.fattura_id` e `billing_account_id`
+  che contano su un valore sempre presente: dal giro 2 un movimento in sospeso non ha né fattura né cliente.» Con
+  lui cambiano il gesto «Abbina e registra» (la tardiva si ritira: la sospesa si attribuisce con una distinta nuova,
+  storno più addebito) e la correzione guidata, che diventa per riga e porta anche il movimento giusto. L'elenco dei
+  file **non** è chiuso.
 * **Codici d'errore nuovi** (giri 2-5): ognuno con la sua chiave i18n, elencati nella richiesta del giro che li crea.
+
+### 10.1 La richiesta al team BE/FE — R-1 e R-3 (2026-12-13)
+
+> **Da:** sessione DB (`dev/db-tid`). **A:** team BE/FE (`dev/backend-tid`). **Quando:** subito, in un passaggio solo.
+> **Si risponde:** nel §10.2 di questo brief. **Non si cambia codice:** è un censimento. Le modifiche arrivano dopo,
+> con la richiesta di ciascun giro.
+
+**Perché.** Tid ha deciso il 2026-12-13 (§8.1 … §8.3) tre cose che cambiano il modo in cui il backend parla con lo
+schema `pagamenti`:
+
+* **Q1 (a), una scrittura = un verbo.** Le 12 tabelle del dominio diventano in sola lettura per l'applicazione. Ogni
+  scrittura passa da una funzione DB (`SECURITY DEFINER`) che chiede il permesso nella prima riga. È il modello di
+  `magazzino` e `acquisti` (guida permessi §7.4). Un `INSERT`, `UPDATE` o `DELETE` del backend su queste tabelle
+  smetterà di funzionare;
+* **Q8 (d), una riga registrata non si modifica mai.** La correzione è per riga e porta due movimenti: lo storno e
+  quello giusto. Anche le righe `SOSPESA` si registrano, come incasso da attribuire, e si attribuiscono dopo con lo
+  stesso gesto. La registrazione tardiva (`fn_posta_riga_tardiva`) si ritira. Le `SCARTATA` restano fuori dalla
+  registrazione, ma vengono segnalate;
+* **Q8 (d1).** Un movimento da attribuire **non ha fattura né cliente**: `vendite_movimenti.fattura_id` e
+  `billing_account_id` non saranno più sempre valorizzati.
+
+Per disegnare i verbi del giro 1 e il movimento in sospeso del giro 2, la sessione DB deve sapere che cosa il backend
+fa oggi. La sessione DB non legge `backend/` né `frontend/`: il censimento lo può fare solo il team BE/FE.
+
+**R-1 — chi scrive direttamente nelle tabelle di `pagamenti`.**
+
+Le tabelle sono queste 12, elenco **chiuso** (catalogo, 2026-12-13): `vendite_contabili`,
+`vendite_contabili_righe`, `vendite_contabili_lotti`, `vendite_movimenti`, `sistemazioni`, `centri_riscossione`,
+`enti_incasso`, `sepa_mandati`, `vendite_contabili_stati`, `vendite_contabili_righe_stati`,
+`transizioni_stati_contabile`, `transizioni_stati_contabile_riga`.
+
+Si censisce ogni `INSERT`, `UPDATE` o `DELETE` su una di queste tabelle che **non** passa da una funzione DB: ORM
+Django, SQL scritto nel codice, fixture e command compresi. I file noti dai brief di settembre sono
+`pagamenti_service` e `pagamenti_repository` (creazione delle righe, righe da rate, `run_fan_out`). L'elenco dei file
+**non** è chiuso: si cerca in tutto `backend/`, anche fuori dall'app `pagamenti` (per esempio `vendite`, il pannello
+di configurazione, i test che costruiscono i dati).
+
+Per ogni scrittura serve una riga:
+
+| Tabella | Operazione e colonne | File e funzione | Gesto dell'utente o processo che la provoca | Note |
+| --- | --- | --- | --- | --- |
+
+Le scritture dei test vanno in un elenco a parte: dicono quali fixture dovranno passare dai verbi o nascere come
+proprietario.
+
+**R-3 — chi conta su fattura e cliente sempre presenti nel movimento.**
+
+Si censisce ogni lettura di `pagamenti.vendite_movimenti.fattura_id` o `billing_account_id`, diretta o attraverso una
+vista o una funzione che li restituisce, che **conta su un valore sempre presente**: un join interno, un
+raggruppamento, un'etichetta a video, un calcolo per cliente, un export. La domanda non è «chi legge la colonna», è
+«chi si rompe o sbaglia se la trova vuota». Anche qui l'elenco dei file **non** è chiuso.
+
+Per ogni lettore serve una riga:
+
+| File e funzione | Che cosa legge | Che cosa succede con un movimento senza fattura né cliente | Va adeguato? |
+| --- | --- | --- | --- |
+
+«Non va adeguato» si scrive col motivo. Senza motivo è un lettore non censito (AGENTS.md, §«Una garanzia ritirata si
+censisce in tutti i lettori»).
+
+**Insieme a R-3, i due gesti che cambiano.** Per ognuno: endpoint, service, schermata e test che lo toccano.
+
+* **«Abbina e registra»**, cioè la registrazione tardiva: si ritira. La riga sospesa si attribuirà con una distinta
+  nuova che porta storno e addebito;
+* **la correzione guidata** (`fn_crea_distinta_correzione`): diventa per riga e porta anche il movimento giusto.
+
+**Se è ancora aperta, R-2 nello stesso passaggio.** Si verificano le otto frasi applicative della guida (sopra).
+La frase 6 («Abbina e registra è la tardiva») cambierà al giro 2: si verifica com'è oggi.
+
+### 10.2 La risposta del team BE/FE
+
+*(da compilare dal team BE/FE)*
 
 ## 11. Alla chiusura
 
 * La suite pgTAP intera, una volta (AGENTS.md, «I test si lanciano sul blocco di attività»).
 * I residui in un brief nuovo in `work-in-progress/`, con un rimando breve nel registro.
 * Il [brief del cantiere incassi](brief-incassi-riconciliazione-rate-promemoria.md): le decisioni che questo brief
-  completa o revoca (D14-c, C-4 se Q8 (b), R-16.1, la Q-A/γ del nucleo) si marcano là con il rimando. La domanda
+  completa o revoca (D14-c, R-16.1, la Q-A/γ del nucleo; revocate da Q8 (d): C-4, D20-b, D3-a; da Q12 (a): una parte di D12-d) si marcano là con il rimando. La domanda
   D8 di §4-bis è stantia: la nota di credito ha una rata dal 2026-09-17, i rimborsi esistono dal 2026-08-22. La
   chiude Tid.
 * `.codex/PROJECT_CONTEXT.md`: la voce del cantiere si toglie.
@@ -671,7 +826,7 @@ RLS non applica più lo rimette il verbo o il guard di ambito»), già seguito d
   azienda: dentro il verbo nessuna policy lo nasconde, il guard è l'unico presidio);
 * **S-D11** non cambia: i saldi restano letture INVOKER dell'app, e lì la RLS vale.
 
-### 12.3 L'ordine dei giri — proposta riletta
+### 12.3 L'ordine dei giri — deciso da Tid il 2026-12-13
 
 Nel §9 il giro 1 mette testata e righe sui verbi **prima** di Q6, Q8, Q10, Q11, Q13, che decidono che cosa quei
 verbi fanno (stato di nascita, tardiva, chiusura, riga finale, dichiarazione). I verbi si scriverebbero due volte.
@@ -685,4 +840,6 @@ verbi fanno (stato di nascita, tardiva, chiusura, riga finale, dichiarazione). I
 | 5 | Le anagrafiche: indipendenti da Q1 salvo S-A2 (già nel giro 1), si possono fare **prima** o in parallelo ai giri 2-4 |
 | 6 | I metadati, invariato |
 
-R-1 si chiede subito (§10): serve a Tid per scegliere Q1 e alla sessione DB per disegnare il giro 1.
+R-1 si chiede subito (§10): serve alla sessione DB per disegnare il giro 1. Il giro 2 porta anche Q8 (d) (§8.3) e
+aspetta R-3; il giro 4 porta la policy `CLIENTE` dei movimenti di Q17, che si scrive qui e non nel brief dell'area
+clienti (Tid, 2026-12-13).

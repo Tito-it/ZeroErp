@@ -93,7 +93,7 @@ archivio `-storia`).
 * [brief-db-immutabilita-parla-per-prima](brief-db-immutabilita-parla-per-prima.md) (chiuso e
   archiviato il 2026-12-08): vicino, non sovrapposto; i lucchetti `a05` delle righe, sotto cui passano lo
   spostamento e il lucchetto delle note.
-* [brief-db-revisione-magazzino](../../work-in-progress/brief-db-revisione-magazzino.md) S-A10: aggancia il validatore delle note di riga
+* [brief-db-revisione-magazzino](brief-db-revisione-magazzino.md) S-A10: aggancia il validatore delle note di riga
   (`script.trgfn_note_validate_generic`, D-RD-20) così com'è.
 * [analisi-simmetria-acquisti-vendite](../../work-in-progress/analisi-simmetria-acquisti-vendite.md) §9-quater: le regole di questo brief
   per gli acquisti (Tid, 2026-12-07: «lo faremo dopo»). Questo brief tocca le vendite, e il flag `in_stampa` su

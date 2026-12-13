@@ -1,6 +1,10 @@
 {% include-markdown "it/dbzero/magazzino/manual/note_asset.md" %}
 # 📚 Tabella `note_asset`
 
+> 📝 **Descrizione**
+>
+> Partizione di magazzino.note per magazzino.assets (target_tipo ASSET): target_id è la riga di magazzino.assets, con la FK verso di lei. Cancellata la cosa annotata, la nota va con lei.
+
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |
 |---------|------|----------|---------|

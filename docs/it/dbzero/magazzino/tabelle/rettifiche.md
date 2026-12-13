@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Documento interno di rettifica inventariale
+> La rettifica: una correzione a mano della giacenza di un magazzino, riga per riga col segno (merce ritrovata o persa). La registrazione (magazzino.fn_posta_rettifica) scrive un movimento RETT_POS o RETT_NEG per riga. Stessa famiglia di inventari e trasferimenti: DRAFT -&gt; CONFIRM -&gt; POSTED, oppure DRAFT -&gt; CANCEL; un documento confermato si riporta in bozza, e da lì si corregge o si annulla (magazzino.fn_documento_interno_transizioni). Magazzino e provenienza non cambiano dopo la nascita. Storicizzata. Perimetro: l'emittente del magazzino.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |

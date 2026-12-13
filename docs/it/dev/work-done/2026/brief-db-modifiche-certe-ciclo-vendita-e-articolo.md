@@ -60,7 +60,7 @@
 >
 > | # | Residuo | Dove va | Perché non resta qui |
 > | --- | --- | --- | --- |
-> | 1 | 🔴 **Il presidio di prontezza su `gestito_a_magazzino`** (§7): vista a una riga `MARCATI`/`NESSUNO_MARCATO`, natura `ZERO`, `stato_atteso = MARCATI` in `presidi.csv`. **Non è stato scritto**: non stava in nessun passo di §6, e nessuno dei riquadri di §7 l'aveva promosso a P-* | ✅ **Deciso da Tid il 14-09: cantiere `magazzino`**, con la forma di §7 già fissata — agganciato in [analisi carico e scarico §8](../../work-in-progress/analisi-db-magazzino-carico-e-scarico.md) | la §7 del 01-09 lo teneva qui *«perché non si può delegare a un cantiere che forse non parte»*: quella premessa è caduta l'11-09 (`magazzino` **è** il prossimo cantiere) ed è lì che nasce il lettore della colonna (primitiva M-2). ⭐ E un allarme che deve suonare per mesi prima che qualcuno possa agire viene ignorato — è l'argomento di AGENTS.md sul presidio che blocca tutto e viene spento |
+> | 1 | 🔴 **Il presidio di prontezza su `gestito_a_magazzino`** (§7): vista a una riga `MARCATI`/`NESSUNO_MARCATO`, natura `ZERO`, `stato_atteso = MARCATI` in `presidi.csv`. **Non è stato scritto**: non stava in nessun passo di §6, e nessuno dei riquadri di §7 l'aveva promosso a P-* | ✅ **Deciso da Tid il 14-09: cantiere `magazzino`**, con la forma di §7 già fissata — agganciato in [analisi carico e scarico §8](analisi-db-magazzino-carico-e-scarico.md) | la §7 del 01-09 lo teneva qui *«perché non si può delegare a un cantiere che forse non parte»*: quella premessa è caduta l'11-09 (`magazzino` **è** il prossimo cantiere) ed è lì che nasce il lettore della colonna (primitiva M-2). ⭐ E un allarme che deve suonare per mesi prima che qualcuno possa agire viene ignorato — è l'argomento di AGENTS.md sul presidio che blocca tutto e viene spento |
 > | 2 | ⚠️ Sul DB di **sviluppo** le righe 747-749 di `ui.lista_colonna` sono ancora `attivo = f` e 327/748 senza `formato = yesno`: il mirror `20260806-15` ha girato l'ultima volta il 13-09 alle 09:35, **prima** del commit BE che ha cambiato il CSV | un `db-migrate` di Tid; il CSV in albero è già giusto (`3 3` + `4 4` di §5.3/§5.5) | è stato di macchina, non di progetto: in CI il mirror ri-esegue da solo |
 > | 3 | Voce **1-bis** di §5.5: `data_consegna_confermata` si scrive solo in `DRAFT` (`_STATI_RIGHE_MODIFICABILI`), ma la promessa si decide **alla conferma** e può cambiare dopo — serve un verbo suo (stampo: gli override di prezzo) o il dialog di conferma che la raccolga | **BE**, decisione di Tid; registrata in `.codex/PROJECT_CONTEXT.md` | è una decisione di modello lato applicativo; il DB non mette guard di stato **di proposito** (provato in P-6) |
 > | 4 | `E_ATTIVO_REQUIRE` del require generato dal framework ATTIVO è **TECNICO** (500) anche quando il dato l'ha scelto una persona (§5.5, nota 2) — candidato allo split, vale per **tutte** le coppie ATTIVO | **DB**, cantiere suo (`dbops`, framework delle automazioni); intanto il BE pre-verifica e risponde 400 col campo | riguarda un codice generato per ogni coppia, non questa colonna |
@@ -109,7 +109,7 @@ lavoro di questo brief si può fare adesso, sulle tabelle in esercizio, mentre
 > ⚠️ **Aggiornamento del 2026-09-12: un ordine adesso C'È, ed è questo brief per
 > primo.** Due fatti nuovi: (1) `acquisti` e `magazzino` sono **il prossimo
 > cantiere** (decisione di Tid dell'11-09, in `.codex/PROJECT_CONTEXT.md`);
-> (2) l'[analisi carico e scarico](../../work-in-progress/analisi-db-magazzino-carico-e-scarico.md) ha
+> (2) l'[analisi carico e scarico](analisi-db-magazzino-carico-e-scarico.md) ha
 > **chiuso** M-1, M-2, M-3, M-4, M-5, M-6, M-8 e M-9 fra il 02-09 e il 04-09, e
 > tre di quelle decisioni **leggono colonne che nascono qui**: la primitiva di
 > scrittura (M-2) è guidata da `catalogo.articoli.gestito_a_magazzino`; la vista
@@ -196,7 +196,7 @@ utilities ed eccezioni), quindi non c'è la riga a cui la data apparterrebbe.
 > mentre su acquisti la esprimiamo **noi**.
 >
 > ⛔ Il posto dove il difetto sarebbe morso è la vista di [carico e scarico
-> §7-bis](../../work-in-progress/analisi-db-magazzino-carico-e-scarico.md), che legge **entrambe** per comporre
+> §7-bis](analisi-db-magazzino-carico-e-scarico.md), che legge **entrambe** per comporre
 > impegnato e in-arrivo: lì il nome della tabella sparisce e restano due omonime che
 > promettono cose di soggetti diversi.
 >
@@ -1551,7 +1551,7 @@ che forse non parte.
 > ✅ **Deciso da Tid: va al cantiere `magazzino`**, con la forma fissata qui
 > sopra (vista a una riga, `ZERO`, `stato_atteso = MARCATI`) — residuo 1 del
 > riquadro «CHIUSO» in testa, con la ragione; agganciato in
-> [analisi carico e scarico §8](../../work-in-progress/analisi-db-magazzino-carico-e-scarico.md).
+> [analisi carico e scarico §8](analisi-db-magazzino-carico-e-scarico.md).
 
 ---
 
@@ -1563,11 +1563,11 @@ che forse non parte.
 | `uom_id` del componente e **sfrido** sulla BoM | analisi commessa §8.4 | dipendono dal fatto che la distinta di produzione sia o no `articoli_componenti`, che è **immutabile** per un altro motivo |
 | **Consuntivo**, ODL, ciclo di lavorazione | analisi commessa §6 e §7 | sono **strutture**, non colonne, e stanno di là dalla decisione |
 | Cliente proprio, budget, data di chiusura prevista sulla commessa | analisi commessa §8.5 ⏸️ | dipendono dalla §7 |
-| `vw_giacenza` (il segno) e le **causali che mancano** | ⭐ *aggiornato 2026-09-02*: hanno una sede loro, [analisi-db-magazzino-carico-e-scarico](../../work-in-progress/analisi-db-magazzino-carico-e-scarico.md) §4, §3 e §7 | ⚠️ **il fatto è certo, la forma è una decisione**: che vadano toccati non è in dubbio, *come* sì. ✅ *2026-09-02*: la **scelta sul verso è presa** (sta nella quantità), quindi `vw_giacenza` **resta com'è**; di lei resta da scrivere il `COMMENT` che dice perché. 🔴 *2026-09-12*: le causali mancanti sono **quattro**, non una (versamento, reso a fornitore, carico da reso cliente, inventario iniziale — là §3), e con M-2 chiusa ciascuna costa **una riga di seed**: resta `magazzino` perché la primitiva che le legge non esiste ancora, non perché sia indecisa |
-| `uq_mag_movimenti_docref` | analisi magazzino D-4, con la risposta in [carico e scarico **§6**](../../work-in-progress/analisi-db-magazzino-carico-e-scarico.md) — 🔴 *fino al 2026-09-12 questa cella diceva «§8-quater», sezione traslocata il 02-09: era lo stesso riferimento morto che la revisione incrociata aveva sanato negli altri documenti* | ⭐ la forma ora **c'è** — identità `(sorgente, chiave, verbo, discriminante fisico)`, colonna e non tabella. Resta fuori di qui perché è `magazzino` e perché la D-4 è di Tid, non perché manchi il disegno |
+| `vw_giacenza` (il segno) e le **causali che mancano** | ⭐ *aggiornato 2026-09-02*: hanno una sede loro, [analisi-db-magazzino-carico-e-scarico](analisi-db-magazzino-carico-e-scarico.md) §4, §3 e §7 | ⚠️ **il fatto è certo, la forma è una decisione**: che vadano toccati non è in dubbio, *come* sì. ✅ *2026-09-02*: la **scelta sul verso è presa** (sta nella quantità), quindi `vw_giacenza` **resta com'è**; di lei resta da scrivere il `COMMENT` che dice perché. 🔴 *2026-09-12*: le causali mancanti sono **quattro**, non una (versamento, reso a fornitore, carico da reso cliente, inventario iniziale — là §3), e con M-2 chiusa ciascuna costa **una riga di seed**: resta `magazzino` perché la primitiva che le legge non esiste ancora, non perché sia indecisa |
+| `uq_mag_movimenti_docref` | analisi magazzino D-4, con la risposta in [carico e scarico **§6**](analisi-db-magazzino-carico-e-scarico.md) — 🔴 *fino al 2026-09-12 questa cella diceva «§8-quater», sezione traslocata il 02-09: era lo stesso riferimento morto che la revisione incrociata aveva sanato negli altri documenti* | ⭐ la forma ora **c'è** — identità `(sorgente, chiave, verbo, discriminante fisico)`, colonna e non tabella. Resta fuori di qui perché è `magazzino` e perché la D-4 è di Tid, non perché manchi il disegno |
 | `causali.ambito_causale_id` | analisi magazzino D-8 | ⭐ *aggiornato*: gli appunti di revisione lo chiudono («valorizzare», + `NOT NULL` perché l'undicesima causale non rinasca vuota). ⇒ smetterà di essere una decisione, ma resta `magazzino`: andrà in un piano suo, non qui |
 | Chi scrive un movimento di magazzino | analisi magazzino D-1 | la forma del riferimento al documento è la prima decisione aperta. ⚠️ *2026-09-12*: **chi** scrive è deciso (M-2, la primitiva guidata da due cataloghi); resta aperto solo **come dichiara l'origine** |
-| 🔴 **`catalogo.articoli.requires_lotto`** *(voce nuova, 2026-09-12)* | [carico e scarico §7-quater](../../work-in-progress/analisi-db-magazzino-carico-e-scarico.md), M-5 — **decisa** il 02-09 | ⚠️ **tocca `catalogo.articoli`, cioè P-2, ed è certa quanto le tre del Blocco B** (boolean `NOT NULL DEFAULT false`, decide l'articolo e non la causale). Non entra in P-2 per una ragione sola, ed è quella scritta nell'analisi: *«va aggiunta insieme alla tabella dei lotti, o la decisione non ha chi la governa»* — una colonna senza il suo lettore è la classe del §7. ⇒ **Seconda occasione dichiarata** in cui `articoli` verrà toccata. ✅ **DECISO (Tid, 2026-09-12, D-B): aspetta i lotti** — non entra in P-2 |
+| 🔴 **`catalogo.articoli.requires_lotto`** *(voce nuova, 2026-09-12)* | [carico e scarico §7-quater](analisi-db-magazzino-carico-e-scarico.md), M-5 — **decisa** il 02-09 | ⚠️ **tocca `catalogo.articoli`, cioè P-2, ed è certa quanto le tre del Blocco B** (boolean `NOT NULL DEFAULT false`, decide l'articolo e non la causale). Non entra in P-2 per una ragione sola, ed è quella scritta nell'analisi: *«va aggiunta insieme alla tabella dei lotti, o la decisione non ha chi la governa»* — una colonna senza il suo lettore è la classe del §7. ⇒ **Seconda occasione dichiarata** in cui `articoli` verrà toccata. ✅ **DECISO (Tid, 2026-09-12, D-B): aspetta i lotti** — non entra in P-2 |
 | **Prezzo di riferimento del fornitore** sull'articolo | analisi acquisto §9, D-8 | ⚠️ **tocca `catalogo.articoli`, cioè P-2.** Le due forme in campo (una colonna sull'articolo *oppure* la tabella `catalogo.articoli_fornitori`) sono una decisione aperta ⇒ chi esegue P-2 sappia che quella tabella **potrebbe essere toccata una seconda volta**, e non consideri P-2 l'ultimo intervento su di lei |
 | **Discriminante di ciclo** sugli stati (`stati_doc_ordini`, `stati_doc_ddt`) | analisi acquisto §7, D-3 | il fatto è certo — le due tabelle sono **condivise con `acquisti`** e non hanno modo di dire a quale ciclo appartiene uno stato. ✅ *2026-09-12*: la **forma è confermata** (Tid, 02-09): **satellite** `config.stati_doc_ordini_ambiti` + gemello DDT, `ambito` come CHECK a due valori. Resta fuori di qui perché è il Lotto 0 del cantiere acquisto — e perché **D-17** lo lega alla vista di M-3, non a questo brief |
 | Ancora doppia degli **indirizzi documento** | analisi acquisto §7-bis, D-6b | tocca un BB usato da **5 domini di vendita**. ✅ *2026-09-12*: **decisa A** (Tid, 02-09) — l'ancora diventa una mappa `tipo_indirizzo → colonna` sul BB. ⚠️ Non è DDL: è backend, e resta del cantiere acquisto |
@@ -1622,7 +1622,7 @@ dominio, non perché siano indecise.
   — perché il punto di fermata non è la commessa, e la §8 da cui questo brief è estratto
 * [analisi-db-magazzino-aggancio-documento-e-produzione.md](analisi-db-magazzino-aggancio-documento-e-produzione.md)
   — le decisioni D-1 → D-9, nessuna delle quali tocca questo brief
-* [analisi-db-magazzino-carico-e-scarico.md](../../work-in-progress/analisi-db-magazzino-carico-e-scarico.md)
+* [analisi-db-magazzino-carico-e-scarico.md](analisi-db-magazzino-carico-e-scarico.md)
   — *(aggiunta il 2026-09-12)* M-1 → M-9, chiuse fra il 02-09 e il 04-09: sono
   loro a fare di questo brief un **prerequisito** (§1, riquadro) e a chiedere
   `requires_lotto` (§8)
@@ -1706,7 +1706,7 @@ tutti una destinazione (riquadro «CHIUSO» in testa).*
 | --- | --- |
 | 2026-09-01 | Prima stesura dalle due analisi commessa e magazzino; a sera la terza origine (analisi acquisto) e la §8 aggiornata dagli appunti di revisione |
 | 2026-09-02 | Decisioni di Tid: nomi D-16 (§2.2), default `ACQUISTO` e `data_apertura` da `data_insert` (§4-bis riscritta), correzione del fatto su `format('%I', NULL)` (§3-bis) |
-| 2026-09-04 | Riferimenti aggiornati alla nascita di [analisi-db-magazzino-carico-e-scarico](../../work-in-progress/analisi-db-magazzino-carico-e-scarico.md) |
+| 2026-09-04 | Riferimenti aggiornati alla nascita di [analisi-db-magazzino-carico-e-scarico](analisi-db-magazzino-carico-e-scarico.md) |
 | 2026-09-12 | 🔴 **Verifica contro il DB vivo e le implementazioni del 01→12-09**: dodici punti corretti in loco con nota datata (§10.2), tre decisioni aperte a Tid (§10.3). I tre blocchi non cambiano. ⭐ Il brief passa da «parallelo a magazzino» a **prerequisito** del prossimo cantiere (§1) |
 | 2026-09-12 | ✅ **Le tre decisioni prese da Tid nella stessa sessione**: D-A `responsabile_risorsa_umana_id → risorse_umane` (§4, P-4, §5.5); D-B `requires_lotto` aspetta i lotti (§8); D-C chiavi i18n dei vicini, elenco definitivo di tredici chiavi (§5.4). Il brief è eseguibile: piano in §6, presidi in §7 |
 | 2026-09-13 | ✅ **P-1, P-2, P-3 scritti e provati** (§6-bis): nove changeSet `20260913-04 → -12` e due CSV; SQL reso da Liquibase offline ed eseguito intero in `BEGIN … ROLLBACK` sul DB di sviluppo, 257 articoli backfillati, cinque rifiuti attesi verificati, `validate` pulito. 🔴 Emerso e dichiarato in §5.5: il BE modifica le righe solo in `DRAFT` — la data confermata dopo la conferma vuole un verbo suo |

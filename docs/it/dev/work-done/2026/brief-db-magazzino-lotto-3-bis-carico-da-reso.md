@@ -10,7 +10,7 @@
 >
 > **Origine.** [Brief del Lotto 3](brief-db-magazzino-lotto-3-scarico-da-ddt.md),
 > D-L3-i (Tid, 28-09: *«B, fuori, in un 3-bis subito dopo»*), e la riga «3-bis» di
-> [analisi carico e scarico §8](../../work-in-progress/analisi-db-magazzino-carico-e-scarico.md). La
+> [analisi carico e scarico §8](analisi-db-magazzino-carico-e-scarico.md). La
 > regola che lo mette **subito dopo**: *«un'asimmetria fra due versi si chiude
 > subito»*. Prerequisiti **chiusi**: Lotto 3 applicato e verde (28-09).
 >
@@ -495,7 +495,7 @@ prova il loader (celle vuote → token `NULL` e `nullValue: "NULL"`).
 ## 8. Riferimenti
 
 - Le decisioni: [Lotto 3](brief-db-magazzino-lotto-3-scarico-da-ddt.md) (D-L3-a,
-  -b, -d, -e, -f, -i), [analisi carico e scarico](../../work-in-progress/analisi-db-magazzino-carico-e-scarico.md)
+  -b, -d, -e, -f, -i), [analisi carico e scarico](analisi-db-magazzino-carico-e-scarico.md)
   (§6 identità, §7-quinquies storno, §8 lotti),
   [Lotto 2](brief-db-magazzino-lotto-2-motore.md) (D-L2-c costo,
   D-L2-m ubicazioni), [permesso nel verbo](brief-db-permesso-nel-verbo-di-scrittura.md).

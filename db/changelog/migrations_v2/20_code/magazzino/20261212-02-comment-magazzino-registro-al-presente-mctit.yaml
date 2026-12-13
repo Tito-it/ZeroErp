@@ -1,0 +1,181 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I COMMENT DEL REGISTRO DI magazzino, AL PRESENTE
+#   Brief: brief-db-revisione-magazzino (§7 e §17, il giro dei metadati: giro 6).
+#
+# Oggetti: movimenti, movimenti_attesi (i blocchi), valore_giacenza, il guard del verso, l'indice
+#   dell'identita'.
+# Che cosa si riscrive (linee-guida-sql §5d):
+#   - i COMMENT con le marche del presidio dbops/test-comment-al-presente-v1 (nomi di brief,
+#     rev, id di changeSet) e quelli con date, sigle di decisione o di cantiere che il presidio
+#     non conta e che §5d esclude lo stesso;
+#   - i COMMENT falsi, letti sul catalogo dello scratch il 2026-12-13 (le voci M del §7 ancora
+#     aperte e quelle nuove dopo la Q27: elenco nel §17 del brief);
+#   - le colonne senza COMMENT (audit, id, meta compresi), coi testi delle famiglie gia'
+#     riscritte.
+# Nessun comportamento cambia. Rollback: i COMMENT di prima (NULL dove non c'erano), letti dal
+#   catalogo dello scratch il 2026-12-13.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/magazzino/20261212-02-comment-magazzino-registro-al-presente-mctit.yaml
+
+  - changeSet:
+      id: 20261212-02-comment-magazzino-registro-al-presente
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        magazzino, registro: i COMMENT al presente (32 oggetti); nessun comportamento cambia. Brief: brief-db-revisione-magazzino (§17, giro 6).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: 32
+            sql: >
+              SELECT (SELECT count(*) FROM pg_class WHERE oid = to_regclass('magazzino.movimenti')) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.movimenti') AND attname = 'magazzino_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.movimenti') AND attname = 'data_mov' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.movimenti') AND attname = 'storno_di_movimento_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.movimenti') AND attname = 'sorgente_tipo_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.movimenti') AND attname = 'id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.movimenti') AND attname = 'meta' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.movimenti') AND attname = 'data_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.movimenti') AND attname = 'user_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.movimenti') AND attname = 'data_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.movimenti') AND attname = 'user_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_constraint WHERE conname = 'chk_mag_movimenti_sorgente_chiave' AND conrelid = to_regclass('magazzino.movimenti')) + (SELECT count(*) FROM pg_class WHERE oid = to_regclass('magazzino.uq_mag_movimenti_identita')) + (SELECT count(*) FROM pg_proc WHERE oid = to_regprocedure('magazzino.trgfn_movimenti_guard_verso()')) + (SELECT count(*) FROM pg_class WHERE oid = to_regclass('magazzino.movimenti_attesi')) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.movimenti_attesi') AND attname = 'stato' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.movimenti_attesi') AND attname = 'causale_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.movimenti_attesi') AND attname = 'ubicazione_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.movimenti_attesi') AND attname = 'id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.movimenti_attesi') AND attname = 'meta' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.movimenti_attesi') AND attname = 'data_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.movimenti_attesi') AND attname = 'user_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.movimenti_attesi') AND attname = 'data_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.movimenti_attesi') AND attname = 'user_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.valore_giacenza') AND attname = 'articolo_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.valore_giacenza') AND attname = 'magazzino_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.valore_giacenza') AND attname = 'id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.valore_giacenza') AND attname = 'meta' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.valore_giacenza') AND attname = 'data_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.valore_giacenza') AND attname = 'user_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.valore_giacenza') AND attname = 'data_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.valore_giacenza') AND attname = 'user_update' AND NOT attisdropped)
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON TABLE magazzino.movimenti IS
+                  'Il registro dei movimenti di magazzino: una riga per ogni entrata o uscita di un articolo da un magazzino. La provenienza è obbligatoria e a catalogo: sorgente_tipo_id verso config.sorgenti, una sola chiave del documento (sorgente_id o sorgente_uid, chk_mag_movimenti_sorgente_chiave), poi la riga e il dettaglio fino alla foglia più bassa che il tipo ha, verificati dal guard unico script.trgfn_guard_sorgente: non c''è movimento senza un''operazione a monte, e la correzione a mano è una rettifica. Il verso sta nella quantità firmata, sign(qta) = causali.segno (magazzino.trgfn_movimenti_guard_verso), nell''unità di misura base dell''articolo. L''identità è l''operazione per tranche (uq_mag_movimenti_identita). Un movimento non si spegne né si corregge: si storna con un movimento contrario (storno_di_movimento_id, causali STORNO_POS/STORNO_NEG). Giacenza = somma di qta per articolo e magazzino (vw_giacenza). Lo scrive solo la primitiva magazzino.fn_scrivi_movimento. Perimetro: l''emittente del magazzino.';
+              COMMENT ON COLUMN magazzino.movimenti.magazzino_id IS
+                  'Il magazzino in cui la merce entra o da cui esce, uno per riga: un trasferimento fra due magazzini sono due righe (TRASF_OUT dall''uno, TRASF_IN nell''altro). Dà al movimento il perimetro.';
+              COMMENT ON COLUMN magazzino.movimenti.data_mov IS
+                  'Il momento in cui il movimento vale, passato dall''operazione alla primitiva; di default quello della scrittura.';
+              COMMENT ON COLUMN magazzino.movimenti.storno_di_movimento_id IS
+                  'Il movimento che questa riga annulla: stessa quantità in modulo, verso opposto, causale STORNO_POS o STORNO_NEG. UNIQUE: un movimento si storna una volta sola. Il registro non ha attivo.';
+              COMMENT ON COLUMN magazzino.movimenti.sorgente_tipo_id IS
+                  'Il tipo del documento che ha generato il movimento (config.sorgenti: DDT_VENDITA, RESO_VENDITA, INVENTARIO, RETTIFICA, TRASFERIMENTO; EVENTO_ASSET, un oggetto senza righe). NOT NULL: ogni movimento ha un''operazione a monte. La chiave del documento sta in sorgente_id (o sorgente_uid), la riga in sorgente_riga, il dettaglio in sorgente_dettaglio: sempre la foglia più bassa che il tipo ha (guard script.trgfn_guard_sorgente, livello minimo DETTAGLIO).';
+              COMMENT ON COLUMN magazzino.movimenti.id IS
+                  'Identificativo della riga.';
+              COMMENT ON COLUMN magazzino.movimenti.meta IS
+                  'Estensioni della riga, in JSON; mai NULL (oggetto vuoto di default).';
+              COMMENT ON COLUMN magazzino.movimenti.data_insert IS
+                  'Momento dell''inserimento della riga (DEFAULT now()).';
+              COMMENT ON COLUMN magazzino.movimenti.user_insert IS
+                  'Chi ha inserito la riga: l''utente dell''applicazione (GUC app.jwt_user) o, senza, il ruolo del database. Lo scrive script.trgfn_audit_data_user_generic.';
+              COMMENT ON COLUMN magazzino.movimenti.data_update IS
+                  'Momento dell''ultima scrittura della riga, anche dell''inserimento: lo scrive script.trgfn_audit_data_user_generic.';
+              COMMENT ON COLUMN magazzino.movimenti.user_update IS
+                  'Chi ha fatto l''ultima scrittura della riga, con la regola di user_insert: lo scrive script.trgfn_audit_data_user_generic.';
+              COMMENT ON CONSTRAINT chk_mag_movimenti_sorgente_chiave ON magazzino.movimenti IS
+                  'Una sola chiave del documento di origine: sorgente_id oppure sorgente_uid, secondo il key_selector del tipo (lo verifica il guard script.trgfn_guard_sorgente). Il tipo è NOT NULL: ogni movimento ha un documento a monte.';
+              COMMENT ON INDEX magazzino.uq_mag_movimenti_identita IS
+                  'L''identità del movimento è l''operazione per tranche: la provenienza intera (tipo del documento, chiave del documento, riga, dettaglio), la causale, e asset, lotto, ubicazione. NULLS NOT DISTINCT: due righe uguali senza lotto, seriale e ubicazione collidono (la stessa operazione scritta due volte); le due righe OUT/IN di un trasferimento no (causali diverse); più tranche dello stesso ricevimento no (lotti o asset diversi). È globale, non per magazzino: la provenienza è nella chiave, e il guard unico (script.trgfn_guard_sorgente, livello minimo DETTAGLIO) impone a ogni tipo la foglia più bassa che ha. La primitiva (magazzino.fn_scrivi_movimento, passo 10) cerca prima e dà la frase E_MAG_MOVIMENTO_GIA_REGISTRATO; l''indice resta la rete. Le prime due colonne servono chi cerca i movimenti di un documento.';
+              COMMENT ON FUNCTION magazzino.trgfn_movimenti_guard_verso() IS
+                  'Guard del verso: rifiuta un movimento o un atteso la cui quantità non ha il segno della causale (sign(qta) <> causali.segno) con E_MAG_MOVIMENTO_VERSO_INCOERENTE, classe TECNICO: il verso lo compone l''operazione dalla causale, un disaccordo è un chiamante rotto, e il contesto non porta campo. Causale inesistente: RETURN NEW, parla la FK. qta = 0 cade qui (sign = 0) prima del CHECK qta <> 0, che resta come seconda rete. Montata su magazzino.movimenti e magazzino.movimenti_attesi.';
+              COMMENT ON TABLE magazzino.movimenti_attesi IS
+                  'I blocchi manuali di merce: una quantità di un articolo riservata in un magazzino per un beneficiario (soggetto_ruolo_id) o per un motivo (nota). Ciò che un documento dice (impegnato da ordine, in arrivo da ordine fornitore) non sta qui: si legge dalle righe del documento. Ha la forma del registro: quantità firmata col segno della causale e provenienza a catalogo, qui facoltativa; senza provenienza non porta lotto, seriale né ubicazione, perché il blocco è sull''articolo. Lo stato risponde a una domanda sola, «conta ancora?»: APERTA, o CHIUSA con data_chiusura; non ha attivo. Un blocco si apre con magazzino.fn_apri_blocco e si chiude in due modi: lo libera una persona (magazzino.fn_libera_blocco) o lo consuma l''uscita verso il suo beneficiario (magazzino.fn_consuma_blocchi); l''annullo di quell''uscita lo riapre (magazzino.fn_riapri_blocchi_consumati). Perimetro: l''emittente del magazzino.';
+              COMMENT ON COLUMN magazzino.movimenti_attesi.stato IS
+                  'APERTA = conta ancora nella disponibilità; CHIUSA = non conta più: consumata da un''uscita o liberata da una persona. Con data_chiusura in coppia (CHECK).';
+              COMMENT ON COLUMN magazzino.movimenti_attesi.causale_id IS
+                  'La causale che dice il verso dell''attesa: la direzione non è una colonna a parte.';
+              COMMENT ON COLUMN magazzino.movimenti_attesi.ubicazione_id IS
+                  'L''ubicazione dell''attesa, solo con una provenienza: un blocco manuale riserva l''articolo e non la porta (CHECK).';
+              COMMENT ON COLUMN magazzino.movimenti_attesi.id IS
+                  'Identificativo della riga.';
+              COMMENT ON COLUMN magazzino.movimenti_attesi.meta IS
+                  'Estensioni della riga, in JSON; mai NULL (oggetto vuoto di default).';
+              COMMENT ON COLUMN magazzino.movimenti_attesi.data_insert IS
+                  'Momento dell''inserimento della riga (DEFAULT now()).';
+              COMMENT ON COLUMN magazzino.movimenti_attesi.user_insert IS
+                  'Chi ha inserito la riga: l''utente dell''applicazione (GUC app.jwt_user) o, senza, il ruolo del database. Lo scrive script.trgfn_audit_data_user_generic.';
+              COMMENT ON COLUMN magazzino.movimenti_attesi.data_update IS
+                  'Momento dell''ultima scrittura della riga, anche dell''inserimento: lo scrive script.trgfn_audit_data_user_generic.';
+              COMMENT ON COLUMN magazzino.movimenti_attesi.user_update IS
+                  'Chi ha fatto l''ultima scrittura della riga, con la regola di user_insert: lo scrive script.trgfn_audit_data_user_generic.';
+              COMMENT ON COLUMN magazzino.valore_giacenza.articolo_id IS
+                  'L''articolo (catalogo.articoli). L''indice lo copre l''UNIQUE (articolo_id, magazzino_id).';
+              COMMENT ON COLUMN magazzino.valore_giacenza.magazzino_id IS
+                  'Il magazzino (magazzino.magazzini): dà alla riga il perimetro.';
+              COMMENT ON COLUMN magazzino.valore_giacenza.id IS
+                  'Identificativo della riga.';
+              COMMENT ON COLUMN magazzino.valore_giacenza.meta IS
+                  'Estensioni della riga, in JSON; mai NULL (oggetto vuoto di default).';
+              COMMENT ON COLUMN magazzino.valore_giacenza.data_insert IS
+                  'Momento dell''inserimento della riga (DEFAULT now()).';
+              COMMENT ON COLUMN magazzino.valore_giacenza.user_insert IS
+                  'Chi ha inserito la riga: l''utente dell''applicazione (GUC app.jwt_user) o, senza, il ruolo del database. Lo scrive script.trgfn_audit_data_user_generic.';
+              COMMENT ON COLUMN magazzino.valore_giacenza.data_update IS
+                  'Momento dell''ultima scrittura della riga, anche dell''inserimento: lo scrive script.trgfn_audit_data_user_generic.';
+              COMMENT ON COLUMN magazzino.valore_giacenza.user_update IS
+                  'Chi ha fatto l''ultima scrittura della riga, con la regola di user_insert: lo scrive script.trgfn_audit_data_user_generic.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON TABLE magazzino.movimenti IS
+                  'Il registro dei movimenti di magazzino (ledger): una riga per ogni entrata o uscita di un articolo da un magazzino. Quattro regole. (1) La SORGENTE e'' obbligatoria e a catalogo: sorgente_tipo_id verso config.sorgenti piu'' esattamente una chiave fra sorgente_riga e sorgente_uid, e il record deve esistere (guard tipizzato) — non esiste un movimento senza operazione a monte: la correzione a mano E'' una rettifica. (2) Il VERSO sta nella quantita'': qta firmata, sign(qta) = causali.segno (guard trgfn_movimenti_guard_verso). (3) qta e'' in UoM BASE dell''articolo: la conversione la fa l''operazione, non il registro. (4) L''IDENTITA'' e'' l''operazione-per-tranche (uq_mag_movimenti_identita). Un ledger non si spegne ne'' si corregge: si storna con un movimento contrario (storno_di_movimento_id, causali STORNO_POS/STORNO_NEG). Giacenza = sum(qta) per articolo e magazzino (vw_giacenza). Perimetro: l''emittente del magazzino (RLS via_magazzino). Scrive la primitiva di Lotto 2. Brief: brief-db-magazzino-lotto-1-terreno-vuoto, sezione 4.4.';
+              COMMENT ON COLUMN magazzino.movimenti.magazzino_id IS
+                  'FK → magazzino.magazzini(id) origine o unico';
+              COMMENT ON COLUMN magazzino.movimenti.data_mov IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.movimenti.storno_di_movimento_id IS
+                  'Il movimento che questa riga annulla (M-8): stessa quantita'' in modulo, verso opposto, causale STORNO_POS o STORNO_NEG. UNIQUE: un movimento si storna una volta sola. Un ledger non ha attivo.';
+              COMMENT ON COLUMN magazzino.movimenti.sorgente_tipo_id IS
+                  'Il tipo del DOCUMENTO che ha generato il movimento (config.sorgenti: DDT_VENDITA, RESO_VENDITA, INVENTARIO, RETTIFICA, TRASFERIMENTO; EVENTO_ASSET, un oggetto senza righe). NOT NULL: ogni movimento ha un''operazione a monte (D-6). La chiave del documento sta in sorgente_id (o sorgente_uid), la riga in sorgente_riga, il dettaglio in sorgente_dettaglio: sempre la foglia piu'' bassa che il tipo ha (guard script.trgfn_guard_sorgente, livello minimo DETTAGLIO).';
+              COMMENT ON COLUMN magazzino.movimenti.id IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.movimenti.meta IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.movimenti.data_insert IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.movimenti.user_insert IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.movimenti.data_update IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.movimenti.user_update IS
+                  NULL;
+              COMMENT ON CONSTRAINT chk_mag_movimenti_sorgente_chiave ON magazzino.movimenti IS
+                  'Una sola chiave del documento di origine: sorgente_id oppure sorgente_uid, secondo il key_selector del tipo (lo verifica il guard script.trgfn_guard_sorgente). Il tipo e'' NOT NULL (D-6): ogni movimento ha un documento a monte.';
+              COMMENT ON INDEX magazzino.uq_mag_movimenti_identita IS
+                  'L''identita'' del movimento e'' l''OPERAZIONE-PER-TRANCHE: (provenienza intera: tipo del documento, chiave del documento, riga, dettaglio; causale; asset, lotto, ubicazione). NULLS NOT DISTINCT: due righe uguali senza lotto, seriale e ubicazione collidono (la stessa operazione scritta due volte); le due righe OUT/IN di un trasferimento no (causali diverse); N tranche dello stesso ricevimento no (lotti o asset diversi). E'' GLOBALE, non per magazzino: la provenienza e'' nella chiave. Equivale all''identita'' per foglia di prima perche'' il guard unico (script.trgfn_guard_sorgente, livello minimo DETTAGLIO) verifica la catena dettaglio della riga, riga del documento e impone a ogni tipo la foglia piu'' bassa che ha. La madre (magazzino.fn_scrivi_movimento, passo 10) cerca prima e da'' la frase E_MAG_MOVIMENTO_GIA_REGISTRATO; l''indice resta la rete. Le prime due colonne servono chi cerca i movimenti di un documento. Brief: brief-db-magazzino-lotto-1-terreno-vuoto 4.4 (D-4, D-L1-c); brief-db-sorgente-documento-e-riga lotto M.';
+              COMMENT ON FUNCTION magazzino.trgfn_movimenti_guard_verso() IS
+                  'Guard del VERSO (M-1): rifiuta un movimento o un atteso la cui quantita'' non ha il segno della causale (sign(qta) <> causali.segno) con E_MAG_MOVIMENTO_VERSO_INCOERENTE, classe TECNICO — il verso lo compone l''operazione dalla causale, un mismatch e'' un chiamante rotto, e il contesto non porta campo. Causale inesistente: RETURN NEW, parla la FK. qta = 0 cade qui (sign = 0) prima del CHECK qta <> 0, che resta come seconda rete. Montata su magazzino.movimenti e magazzino.movimenti_attesi. Brief: brief-db-magazzino-lotto-1-terreno-vuoto, sezione 4.9.';
+              COMMENT ON TABLE magazzino.movimenti_attesi IS
+                  'I movimenti che DEVONO ancora accadere e che nessun documento sa: il blocco manuale di merce per qualcuno e la merce prelevata non ancora uscita. Cio'' che un documento dice (impegnato da ordine, in arrivo da ordine fornitore) NON sta qui: si legge dalle righe del documento. Stessa forma del registro: quantita'' firmata (il segno e'' quello della causale) e sorgente a catalogo, qui facoltativa: il blocco manuale non ha documento, e allora per chi e'' lo dice il soggetto o la nota. Un blocco manuale riserva una quantita'' dell''ARTICOLO e non porta lotto, seriale ne'' ubicazione. Lo stato risponde a una domanda sola, «conta ancora?»: APERTA, o CHIUSA con data_chiusura; non ha attivo. Un blocco manuale si chiude in due modi: lo libera una persona (magazzino.fn_libera_blocco) o lo consuma l''uscita verso il suo beneficiario (consumato_da_movimento_id). Perimetro: l''emittente del magazzino.';
+              COMMENT ON COLUMN magazzino.movimenti_attesi.stato IS
+                  'APERTA = conta ancora nella disponibilita''; CHIUSA = non conta piu'' (consumata da un''uscita, liberata da una persona, superata). Con data_chiusura in coppia (CHECK).';
+              COMMENT ON COLUMN magazzino.movimenti_attesi.causale_id IS
+                  'La causale che dice il VERSO dell''attesa (e, col lotto 2, la sua natura). La direzione non e'' una colonna a parte.';
+              COMMENT ON COLUMN magazzino.movimenti_attesi.ubicazione_id IS
+                  'Ubicazione/bin della prenotazione (se noto: picking, staging, ecc.).';
+              COMMENT ON COLUMN magazzino.movimenti_attesi.id IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.movimenti_attesi.meta IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.movimenti_attesi.data_insert IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.movimenti_attesi.user_insert IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.movimenti_attesi.data_update IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.movimenti_attesi.user_update IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.valore_giacenza.articolo_id IS
+                  'FK catalogo.articoli (mancava fino al 2026-09-15). L''indice lo copre l''UNIQUE (articolo_id, magazzino_id).';
+              COMMENT ON COLUMN magazzino.valore_giacenza.magazzino_id IS
+                  'magazzino.magazzini(id)';
+              COMMENT ON COLUMN magazzino.valore_giacenza.id IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.valore_giacenza.meta IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.valore_giacenza.data_insert IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.valore_giacenza.user_insert IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.valore_giacenza.data_update IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.valore_giacenza.user_update IS
+                  NULL;

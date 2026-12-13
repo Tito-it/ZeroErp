@@ -1,6 +1,10 @@
 {% include-markdown "it/dbzero/magazzino/manual/note_movimento.md" %}
 # 📚 Tabella `note_movimento`
 
+> 📝 **Descrizione**
+>
+> Partizione di magazzino.note per magazzino.movimenti (target_tipo MOVIMENTO): target_id è la riga di magazzino.movimenti, con la FK verso di lei. Cancellata la cosa annotata, la nota va con lei.
+
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |
 |---------|------|----------|---------|

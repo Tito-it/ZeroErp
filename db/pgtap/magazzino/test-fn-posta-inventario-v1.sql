@@ -27,7 +27,7 @@
 --  10) posting di nuovo su POSTED -> E_MAG_DOCUMENTO_TRANSIZIONE_NON_AMMESSA (valori: POSTED, POSTED)
 --  11) CONFIRM senza righe -> E_MAG_DOCUMENTO_SENZA_RIGHE
 --  12) riga senza ubicazione in un magazzino a ubicazioni -> piano NON_POSTABILE UBICAZIONE_OBBLIGATORIA
---  13) riga CON ubicazione nel magazzino senza -> UBICAZIONE_NON_AMMESSA
+--  13) riga CON ubicazione nel magazzino che poi spegne le ubicazioni -> UBICAZIONE_NON_AMMESSA
 --  14) grana LOTTO: riga con lotto L confronta il lotto L (sistema 3), non l'articolo (20)
 --  15) un inventario fuori perimetro (id inesistente) -> E_MAG_DOCUMENTO_NON_TROVATO (404 no-leak) e piano vuoto
 -- ------------------------------------------------------------
@@ -175,16 +175,24 @@ SELECT is(
     'NON_POSTABILE:UBICAZIONE_OBBLIGATORIA',
     '12) riga senza ubicazione in un magazzino a ubicazioni: il piano lo dice prima (D-L2-m)');
 
+-- Lo scaffale di un altro magazzino si rifiuta gia' alla scrittura della riga
+--   (magazzino.trgfn_documento_interno_righe_guard_ubicazione). La riga con lo
+--   scaffale in un magazzino senza nasce cosi': il magazzino ha ancora le
+--   ubicazioni e nessun movimento, la bozza nomina un suo scaffale, poi le
+--   ubicazioni si spengono (le bozze non lo fermano: si correggono).
 CREATE TEMP TABLE _inv5 AS SELECT NULL::bigint AS id;
-DO $i$ DECLARE v_id bigint; BEGIN
-    SELECT dbops.fn_pgtap_crea_inventario(mag_no) INTO v_id FROM _fix;
-    PERFORM dbops.fn_pgtap_crea_riga_inventario(v_id, art, 1, jsonb_build_object('ubicazione_id', ux)) FROM _fix;
+DO $i$ DECLARE v_mag bigint; v_us bigint; v_id bigint; BEGIN
+    v_mag := dbops.fn_pgtap_crea_magazzino('PGT-L2I-S', true);
+    v_us  := dbops.fn_pgtap_crea_ubicazione(v_mag, 'US', p_tipo_id => (SELECT t.id FROM config.tipi_ubicazione t ORDER BY t.id LIMIT 1));
+    SELECT dbops.fn_pgtap_crea_inventario(v_mag) INTO v_id;
+    PERFORM dbops.fn_pgtap_crea_riga_inventario(v_id, art, 1, jsonb_build_object('ubicazione_id', v_us)) FROM _fix;
+    PERFORM magazzino.fn_modifica_magazzino(v_mag, '{"usa_ubicazioni": false}'::jsonb);
     UPDATE _inv5 SET id = v_id;
 END $i$;
 SELECT is(
     (SELECT p.esito || ':' || p.posting_blocco_reason FROM magazzino.fn_inventario_piano((SELECT id FROM _inv5)) p WHERE p.riga_id IS NOT NULL),
     'NON_POSTABILE:UBICAZIONE_NON_AMMESSA',
-    '13) riga con ubicazione in un magazzino senza: UBICAZIONE_NON_AMMESSA');
+    '13) riga con lo scaffale in un magazzino che ha spento le ubicazioni: UBICAZIONE_NON_AMMESSA');
 
 -- ============================================================
 -- 14 La grana del lotto

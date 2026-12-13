@@ -6,7 +6,7 @@
 > magazzino — il primo endpoint, il drawer dell'inventario — **non nasce qui**:
 > è un brief BE/FE suo, e parte quando questa primitiva esiste.
 >
-> **Origine.** Analisi [carico e scarico §8](../../work-in-progress/analisi-db-magazzino-carico-e-scarico.md)
+> **Origine.** Analisi [carico e scarico §8](analisi-db-magazzino-carico-e-scarico.md)
 > (spacchettamento del 2026-09-14): *«Lotto 2 — DB, motore: la primitiva (M-2),
 > la `fn_check` di disponibilità separata, l'operazione inventario iniziale
 > (passo 2), la vista situazione merce (M-3, senza le colonne che aspettano il
@@ -1296,7 +1296,7 @@ non si lancia; l'autogen (`changelog-autogen.yaml`) non si rigenera a mano.
 
 ## 10. Riferimenti
 
-- Le decisioni: [analisi carico e scarico](../../work-in-progress/analisi-db-magazzino-carico-e-scarico.md)
+- Le decisioni: [analisi carico e scarico](analisi-db-magazzino-carico-e-scarico.md)
   (M-1 → M-9, §5-bis la primitiva, §7-bis la formula, §8 i lotti),
   [analisi aggancio §8-quater](analisi-db-magazzino-aggancio-documento-e-produzione.md)
   (D-1 → D-9), [Lotto 1](brief-db-magazzino-lotto-1-terreno-vuoto.md)

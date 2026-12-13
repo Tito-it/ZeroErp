@@ -1,0 +1,261 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I COMMENT DELLE ANAGRAFICHE DI magazzino, AL PRESENTE
+#   Brief: brief-db-revisione-magazzino (§7 e §17, il giro dei metadati: giro 6).
+#
+# Oggetti: magazzini, ubicazioni, causali, lotti, assets, eventi_assets, e le funzioni, i vincoli e gli
+#   indici che le servono.
+# Che cosa si riscrive (linee-guida-sql §5d):
+#   - i COMMENT con le marche del presidio dbops/test-comment-al-presente-v1 (nomi di brief,
+#     rev, id di changeSet) e quelli con date, sigle di decisione o di cantiere che il presidio
+#     non conta e che §5d esclude lo stesso;
+#   - i COMMENT falsi, letti sul catalogo dello scratch il 2026-12-13 (le voci M del §7 ancora
+#     aperte e quelle nuove dopo la Q27: elenco nel §17 del brief);
+#   - le colonne senza COMMENT (audit, id, meta compresi), coi testi delle famiglie gia'
+#     riscritte.
+# Nessun comportamento cambia. Rollback: i COMMENT di prima (NULL dove non c'erano), letti dal
+#   catalogo dello scratch il 2026-12-13.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/magazzino/20261212-01-comment-magazzino-anagrafiche-al-presente-mctit.yaml
+
+  - changeSet:
+      id: 20261212-01-comment-magazzino-anagrafiche-al-presente
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        magazzino, anagrafiche: i COMMENT al presente (52 oggetti); nessun comportamento cambia. Brief: brief-db-revisione-magazzino (§17, giro 6).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: 52
+            sql: >
+              SELECT (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.magazzini') AND attname = 'emittente_fiscale_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.magazzini') AND attname = 'usa_ubicazioni' AND NOT attisdropped) + (SELECT count(*) FROM pg_class WHERE oid = to_regclass('magazzino.ubicazioni')) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.ubicazioni') AND attname = 'magazzino_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.ubicazioni') AND attname = 'tipo_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.ubicazioni') AND attname = 'parent_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.ubicazioni') AND attname = 'descrizione' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.ubicazioni') AND attname = 'area' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.ubicazioni') AND attname = 'corsia' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.ubicazioni') AND attname = 'scaffale' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.ubicazioni') AND attname = 'piano' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.ubicazioni') AND attname = 'posizione' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.ubicazioni') AND attname = 'attivo' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.ubicazioni') AND attname = 'id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.ubicazioni') AND attname = 'meta' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.ubicazioni') AND attname = 'data_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.ubicazioni') AND attname = 'user_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.ubicazioni') AND attname = 'data_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.ubicazioni') AND attname = 'user_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_proc WHERE oid = to_regprocedure('magazzino.trgfn_ubicazioni_guard_parent()')) + (SELECT count(*) FROM pg_class WHERE oid = to_regclass('magazzino.causali')) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.causali') AND attname = 'segno' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.lotti') AND attname = 'articolo_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.lotti') AND attname = 'id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.lotti') AND attname = 'meta' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.lotti') AND attname = 'tx_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.lotti') AND attname = 'data_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.lotti') AND attname = 'user_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.lotti') AND attname = 'data_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.lotti') AND attname = 'user_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_class WHERE oid = to_regclass('magazzino.assets')) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.assets') AND attname = 'emittente_fiscale_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.assets') AND attname = 'ownership_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.assets') AND attname = 'articolo_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.assets') AND attname = 'attivo' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.assets') AND attname = 'meta' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.assets') AND attname = 'tx_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.assets') AND attname = 'data_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.assets') AND attname = 'user_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.assets') AND attname = 'data_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.assets') AND attname = 'user_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.eventi_assets') AND attname = 'data_evento' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.eventi_assets') AND attname = 'attivo' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.eventi_assets') AND attname = 'id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.eventi_assets') AND attname = 'meta' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.eventi_assets') AND attname = 'tx_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.eventi_assets') AND attname = 'data_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.eventi_assets') AND attname = 'user_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.eventi_assets') AND attname = 'data_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.eventi_assets') AND attname = 'user_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_constraint WHERE conname = 'chk_mag_eventi_assets_da_a_distinti' AND conrelid = to_regclass('magazzino.eventi_assets')) + (SELECT count(*) FROM pg_class WHERE oid = to_regclass('magazzino.uq_mag_magazzini_predefinito_emittente'))
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON COLUMN magazzino.magazzini.emittente_fiscale_id IS
+                  'L''emittente fiscale a cui il magazzino appartiene: l''ancora del perimetro di tutto il dominio. Le policy di movimenti, attesi, valore, inventari, rettifiche, trasferimenti, ubicazioni e note risalgono da qui con script.fn_resolve_emittente_fiscale_id; verbi e guard chiedono lo stesso perimetro con script.fn_scope_ef_whitelist_via_magazzino. NOT NULL: se manca lo mette il default di sessione (script.trgfn_default_emittente_fiscale), e il guard di scrittura trgfn_guard_emittente_scope rifiuta un emittente fuori perimetro. Non cambia dopo la nascita (E_MAG_MAGAZZINO_EMITTENTE_IMMUTABILE).';
+              COMMENT ON COLUMN magazzino.magazzini.usa_ubicazioni IS
+                  'Se il magazzino lavora per ubicazioni. true: ogni movimento, e ogni riga di inventario, rettifica o trasferimento, nomina un''ubicazione di questo magazzino, attiva e non ritirata (E_MAG_UBICAZIONE_OBBLIGATORIA); false: non ne nomina nessuna (E_MAG_UBICAZIONE_NON_AMMESSA). Lo applicano la primitiva magazzino.fn_scrivi_movimento e, sulle righe dei documenti, magazzino.trgfn_documento_interno_righe_guard_ubicazione: la grana del registro e quella del conteggio coincidono, e un inventario per ubicazione non raddoppia merce che a registro sta senza posizione. Default false. Si cambia solo prima del primo movimento del magazzino e senza una bolla in viaggio verso di lui; si spegne solo senza un trasferimento aperto da lui a sé stesso (magazzino.trgfn_magazzini_guard_usa_ubicazioni). Con merce dentro, la strada è un magazzino nuovo e un trasferimento.';
+              COMMENT ON TABLE magazzino.ubicazioni IS
+                  'Le posizioni dentro un magazzino (aree, scaffali, bin), per i magazzini che lavorano per ubicazioni (magazzini.usa_ubicazioni). Il codice è unico nel magazzino (uq_mag_ubicazioni_mag_codice) e si salva in maiuscolo; il magazzino non cambia dopo la nascita (E_MAG_UBICAZIONE_MAGAZZINO_IMMUTABILE). La gerarchia (parent_id) resta dentro il magazzino e non ha cicli (magazzino.trgfn_ubicazioni_guard_parent). Un''ubicazione nominata dal registro o da un documento non si spegne: si ritira con obsoleto_dal, solo vuota. Perimetro: l''emittente del magazzino.';
+              COMMENT ON COLUMN magazzino.ubicazioni.magazzino_id IS
+                  'Il magazzino dell''ubicazione: si sceglie alla nascita e non cambia (E_MAG_UBICAZIONE_MAGAZZINO_IMMUTABILE). Dà all''ubicazione il perimetro.';
+              COMMENT ON COLUMN magazzino.ubicazioni.tipo_id IS
+                  'Il tipo dell''ubicazione, dal vocabolario config.tipi_ubicazione (stoccaggio, picking, transito...).';
+              COMMENT ON COLUMN magazzino.ubicazioni.parent_id IS
+                  'L''ubicazione che contiene questa (una zona, un''area), facoltativa: dello stesso magazzino e senza cicli (magazzino.trgfn_ubicazioni_guard_parent). Un''ubicazione in uso non sta dentro una ritirata. Cancellato il padre, la figlia resta senza (ON DELETE SET NULL).';
+              COMMENT ON COLUMN magazzino.ubicazioni.descrizione IS
+                  'La descrizione dell''ubicazione, facoltativa.';
+              COMMENT ON COLUMN magazzino.ubicazioni.area IS
+                  'L''area dell''ubicazione, facoltativa: con corsia, scaffale, piano e posizione dice dove si trova, in testo libero.';
+              COMMENT ON COLUMN magazzino.ubicazioni.corsia IS
+                  'La corsia dell''ubicazione, facoltativa, in testo libero.';
+              COMMENT ON COLUMN magazzino.ubicazioni.scaffale IS
+                  'Lo scaffale dell''ubicazione, facoltativo, in testo libero.';
+              COMMENT ON COLUMN magazzino.ubicazioni.piano IS
+                  'Il piano dello scaffale, facoltativo, in testo libero.';
+              COMMENT ON COLUMN magazzino.ubicazioni.posizione IS
+                  'La posizione sul piano, facoltativa, in testo libero.';
+              COMMENT ON COLUMN magazzino.ubicazioni.attivo IS
+                  'L''ubicazione esiste. Un''ubicazione nominata dal registro, da un blocco o da un documento non si spegne: si ritira con obsoleto_dal. Per sceglierla servono tutti e due: attiva, e non ritirata.';
+              COMMENT ON COLUMN magazzino.ubicazioni.id IS
+                  'Identificativo della riga.';
+              COMMENT ON COLUMN magazzino.ubicazioni.meta IS
+                  'Estensioni della riga, in JSON; mai NULL (oggetto vuoto di default).';
+              COMMENT ON COLUMN magazzino.ubicazioni.data_insert IS
+                  'Momento dell''inserimento della riga (DEFAULT now()).';
+              COMMENT ON COLUMN magazzino.ubicazioni.user_insert IS
+                  'Chi ha inserito la riga: l''utente dell''applicazione (GUC app.jwt_user) o, senza, il ruolo del database. Lo scrive script.trgfn_audit_data_user_generic.';
+              COMMENT ON COLUMN magazzino.ubicazioni.data_update IS
+                  'Momento dell''ultima scrittura della riga, anche dell''inserimento: lo scrive script.trgfn_audit_data_user_generic.';
+              COMMENT ON COLUMN magazzino.ubicazioni.user_update IS
+                  'Chi ha fatto l''ultima scrittura della riga, con la regola di user_insert: lo scrive script.trgfn_audit_data_user_generic.';
+              COMMENT ON FUNCTION magazzino.trgfn_ubicazioni_guard_parent() IS
+                  'Guard delle ubicazioni: il padre (parent_id) sta nello stesso magazzino della figlia, altrimenti E_MAG_UBICAZIONE_PADRE_DI_ALTRO_MAGAZZINO (DATO_ERRATO, campo parent_id); e la gerarchia non ha cicli di nessuna lunghezza: E_MAG_UBICAZIONE_PADRE_CICLICO (stessa classe, stesso campo). Fail-closed: un padre fuori dal perimetro dell''operatore in sessione non risolve e si rifiuta lo stesso; lo chiede col predicato esplicito script.fn_scope_ef_whitelist_via_magazzino, così la risposta è la stessa dall''applicazione e dentro un verbo SECURITY DEFINER. Il cambio di magazzino_id non passa di qui: è una colonna immutabile (automation_lock_columns).';
+              COMMENT ON TABLE magazzino.causali IS
+                  'Il catalogo delle causali di movimento: il verso (segno), se la causale è una rettifica (is_rettifica), se ammette la giacenza negativa (consente_stock_negativo). La valorizzazione è una sola per tutte le causali e gli obblighi di lotto e seriale li dice l''articolo: la primitiva magazzino.fn_scrivi_movimento è guidata da due cataloghi, la causale e l''articolo. Uguale per tutti gli emittenti: fuori dal perimetro RLS.';
+              COMMENT ON COLUMN magazzino.causali.segno IS
+                  'Il verso della causale: +1 entrata, -1 uscita. Non esiste una causale neutra: la quantità del movimento è firmata e il guard magazzino.trgfn_movimenti_guard_verso pretende sign(qta) = segno (E_MAG_MOVIMENTO_VERSO_INCOERENTE). Lo storno di un movimento porta una causale di verso opposto (STORNO_POS/STORNO_NEG), non quella dell''originale. Senza DEFAULT: chi crea una causale dice il verso.';
+              COMMENT ON COLUMN magazzino.lotti.articolo_id IS
+                  'L''articolo della partita: si sceglie alla nascita e non cambia (E_MAG_LOTTO_ARTICOLO_IMMUTABILE). Parte della chiave naturale (emittente_fiscale_id, articolo_id, codice).';
+              COMMENT ON COLUMN magazzino.lotti.id IS
+                  'Identificativo della riga.';
+              COMMENT ON COLUMN magazzino.lotti.meta IS
+                  'Estensioni della riga, in JSON; mai NULL (oggetto vuoto di default).';
+              COMMENT ON COLUMN magazzino.lotti.tx_id IS
+                  'La transazione che ha scritto la riga per ultima, per legarla al registro dbops.transaction_ids e ai log: la scrive dbops.trgfn_tx_id_managed.';
+              COMMENT ON COLUMN magazzino.lotti.data_insert IS
+                  'Momento dell''inserimento della riga (DEFAULT now()).';
+              COMMENT ON COLUMN magazzino.lotti.user_insert IS
+                  'Chi ha inserito la riga: l''utente dell''applicazione (GUC app.jwt_user) o, senza, il ruolo del database. Lo scrive script.trgfn_audit_data_user_generic.';
+              COMMENT ON COLUMN magazzino.lotti.data_update IS
+                  'Momento dell''ultima scrittura della riga, anche dell''inserimento: lo scrive script.trgfn_audit_data_user_generic.';
+              COMMENT ON COLUMN magazzino.lotti.user_update IS
+                  'Chi ha fatto l''ultima scrittura della riga, con la regola di user_insert: lo scrive script.trgfn_audit_data_user_generic.';
+              COMMENT ON TABLE magazzino.assets IS
+                  'Il pezzo serializzato di un articolo (un contatore, un''apparecchiatura): l''oggetto che movimenti.asset_id sposta uno alla volta (|qta| = 1). Appartiene a un emittente (emittente_fiscale_id), ha una proprietà (ownership_id) e può stare presso un billing account. Non porta la posizione né il contratto: dove si trova lo dice il registro, con l''ultimo movimento del suo asset_id. La matricola è unica per azienda e articolo (uq_mag_assets_emittente_articolo_seriale). Storicizzata.';
+              COMMENT ON COLUMN magazzino.assets.emittente_fiscale_id IS
+                  'L''emittente fiscale di cui l''asset è: il suo perimetro, anche quando è installato presso un cliente e non sta in nessun magazzino, per questo non si ricava dal magazzino. NOT NULL: se manca lo mette il default di sessione (script.trgfn_default_emittente_fiscale); guard di scrittura trgfn_guard_emittente_scope; non cambia dopo la nascita (E_MAG_ASSET_EMITTENTE_IMMUTABILE). Dove si trova ora lo dice il registro, non una colonna.';
+              COMMENT ON COLUMN magazzino.assets.ownership_id IS
+                  'La proprietà dell''asset (config.assets_ownership: ASSET_OWNED, ASSET_CONSIGNMENT, ASSET_CUSTOMER): la dimensione per la merce di terzi. Distinta dall''emittente (di chi è il perimetro) e dal billing account (presso chi è).';
+              COMMENT ON COLUMN magazzino.assets.articolo_id IS
+                  'L''articolo di cui l''asset è un pezzo (catalogo.articoli): si sceglie alla nascita e non cambia (E_MAG_ASSET_ARTICOLO_IMMUTABILE).';
+              COMMENT ON COLUMN magazzino.assets.attivo IS
+                  'Il seriale è in uso. Un seriale nominato dal registro, da un blocco, da un evento o dalla riga di un documento non si spegne.';
+              COMMENT ON COLUMN magazzino.assets.meta IS
+                  'Estensioni della riga, in JSON (oggetto vuoto di default).';
+              COMMENT ON COLUMN magazzino.assets.tx_id IS
+                  'La transazione che ha scritto la riga per ultima, per legarla al registro dbops.transaction_ids e ai log: la scrive dbops.trgfn_tx_id_managed.';
+              COMMENT ON COLUMN magazzino.assets.data_insert IS
+                  'Momento dell''inserimento della riga (DEFAULT now()).';
+              COMMENT ON COLUMN magazzino.assets.user_insert IS
+                  'Chi ha inserito la riga: l''utente dell''applicazione (GUC app.jwt_user) o, senza, il ruolo del database. Lo scrive script.trgfn_audit_data_user_generic.';
+              COMMENT ON COLUMN magazzino.assets.data_update IS
+                  'Momento dell''ultima scrittura della riga, anche dell''inserimento: lo scrive script.trgfn_audit_data_user_generic.';
+              COMMENT ON COLUMN magazzino.assets.user_update IS
+                  'Chi ha fatto l''ultima scrittura della riga, con la regola di user_insert: lo scrive script.trgfn_audit_data_user_generic.';
+              COMMENT ON COLUMN magazzino.eventi_assets.data_evento IS
+                  'Quando l''evento è accaduto: di default, il momento della scrittura.';
+              COMMENT ON COLUMN magazzino.eventi_assets.attivo IS
+                  'L''evento è in uso (default true).';
+              COMMENT ON COLUMN magazzino.eventi_assets.id IS
+                  'Identificativo della riga.';
+              COMMENT ON COLUMN magazzino.eventi_assets.meta IS
+                  'Estensioni della riga, in JSON (oggetto vuoto di default).';
+              COMMENT ON COLUMN magazzino.eventi_assets.tx_id IS
+                  'La transazione che ha scritto la riga per ultima, per legarla al registro dbops.transaction_ids e ai log: la scrive dbops.trgfn_tx_id_managed.';
+              COMMENT ON COLUMN magazzino.eventi_assets.data_insert IS
+                  'Momento dell''inserimento della riga (DEFAULT now()).';
+              COMMENT ON COLUMN magazzino.eventi_assets.user_insert IS
+                  'Chi ha inserito la riga: l''utente dell''applicazione (GUC app.jwt_user) o, senza, il ruolo del database. Lo scrive script.trgfn_audit_data_user_generic.';
+              COMMENT ON COLUMN magazzino.eventi_assets.data_update IS
+                  'Momento dell''ultima scrittura della riga, anche dell''inserimento: lo scrive script.trgfn_audit_data_user_generic.';
+              COMMENT ON COLUMN magazzino.eventi_assets.user_update IS
+                  'Chi ha fatto l''ultima scrittura della riga, con la regola di user_insert: lo scrive script.trgfn_audit_data_user_generic.';
+              COMMENT ON CONSTRAINT chk_mag_eventi_assets_da_a_distinti ON magazzino.eventi_assets IS
+                  'Se l''evento dice sia da dove sia a dove, i due magazzini sono diversi.';
+              COMMENT ON INDEX magazzino.uq_mag_magazzini_predefinito_emittente IS
+                  'Un solo magazzino predefinito per emittente: è il default del magazzino di una bolla nata senza (vendite.trgfn_ddt_default_magazzino), e un default ambiguo sarebbe una scelta a caso.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON COLUMN magazzino.magazzini.emittente_fiscale_id IS
+                  'L''emittente fiscale a cui il magazzino appartiene: l''ANCORA del perimetro di tutto il dominio (movimenti, attesi, valore, inventari, rettifiche, trasferimenti, ubicazioni e note leggono l''emittente da qui: script.fn_scope_ef_whitelist_via_magazzino). NOT NULL, senza default: chi crea un magazzino dice di chi e''. Guard di scrittura trgfn_guard_emittente_scope. Brief: brief-db-magazzino-lotto-1-terreno-vuoto, sezione 4.7 (M-6).';
+              COMMENT ON COLUMN magazzino.magazzini.usa_ubicazioni IS
+                  'Le ubicazioni le decide il magazzino (D-L2-m), sullo stampo di articoli.requires_lotto/requires_serial: true = ogni movimento (e ogni riga di inventario o rettifica) DEVE nominare un''ubicazione di questo magazzino, attiva (E_MAG_UBICAZIONE_OBBLIGATORIA); false = NON PUO'' nominarne una (E_MAG_UBICAZIONE_NON_AMMESSA). Lo applica la primitiva magazzino.fn_scrivi_movimento al passo 8: cosi'' la grana del registro e quella del conteggio coincidono per costruzione, e un inventario per ubicazione non puo'' raddoppiare merce che a registro sta senza posizione. Default false (fail-safe). Si decide alla nascita e si cambia SOLO a registro vuoto: trgfn_magazzini_guard_usa_ubicazioni rifiuta il cambio se esiste un movimento del magazzino (E_MAG_MAGAZZINO_CON_GIACENZA) — con merce dentro, la strada e'' un magazzino nuovo e un trasferimento. Brief: brief-db-magazzino-lotto-2-motore, sezione 3 (D-L2-m).';
+              COMMENT ON TABLE magazzino.ubicazioni IS
+                  'Anagrafica ubicazioni/bin per magazzini (PICK/STORAGE/STAGING/IN_TRANSIT/…)';
+              COMMENT ON COLUMN magazzino.ubicazioni.magazzino_id IS
+                  'FK → magazzino.magazzini(id)';
+              COMMENT ON COLUMN magazzino.ubicazioni.tipo_id IS
+                  'STORAGE|PICK|STAGING|IN_TRANSIT|BUFFER|DAMAGED';
+              COMMENT ON COLUMN magazzino.ubicazioni.parent_id IS
+                  'Gerarchia opzionale (zona/area → bin)';
+              COMMENT ON COLUMN magazzino.ubicazioni.descrizione IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.ubicazioni.area IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.ubicazioni.corsia IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.ubicazioni.scaffale IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.ubicazioni.piano IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.ubicazioni.posizione IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.ubicazioni.attivo IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.ubicazioni.id IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.ubicazioni.meta IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.ubicazioni.data_insert IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.ubicazioni.user_insert IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.ubicazioni.data_update IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.ubicazioni.user_update IS
+                  NULL;
+              COMMENT ON FUNCTION magazzino.trgfn_ubicazioni_guard_parent() IS
+                  'Guard R-1 sulle ubicazioni: il padre (parent_id) sta nello stesso magazzino della figlia — altrimenti E_MAG_UBICAZIONE_PADRE_DI_ALTRO_MAGAZZINO (DATO_ERRATO, campo parent_id; fail-closed: un padre fuori dal perimetro dell''operatore in sessione non risolve e si rifiuta lo stesso, chiesto col predicato esplicito script.fn_scope_ef_whitelist_via_magazzino, cosi'' la risposta e'' la stessa da applicazione e dentro un verbo SECURITY DEFINER) — e la gerarchia non ha cicli di nessuna lunghezza: E_MAG_UBICAZIONE_PADRE_CICLICO (stessa classe, stesso campo). Il cambio di magazzino_id non passa di qui: colonna immutabile via automation_lock_columns.';
+              COMMENT ON TABLE magazzino.causali IS
+                  'Catalogo delle causali di movimento: il VERSO (segno), se e'' una rettifica, se ammette stock negativo. Dal 2026-09-15 non porta piu'' ne'' regole di valorizzazione (la valorizzazione e'' una, M-4) ne'' gli obblighi di lotto/seriale (li dice l''articolo, M-5) ne'' un ambito (D-8): la primitiva di scrittura e'' guidata da due cataloghi, la causale e l''articolo. Vocabolario, uguale per tutti gli emittenti: fuori dal perimetro RLS. Brief: brief-db-magazzino-lotto-1-terreno-vuoto, sezione 4.1.';
+              COMMENT ON COLUMN magazzino.causali.segno IS
+                  'Il VERSO della causale: +1 entrata, -1 uscita. Non esiste una causale neutra: la quantita'' del movimento e'' firmata e il guard magazzino.trgfn_movimenti_guard_verso pretende sign(qta) = segno (E_MAG_MOVIMENTO_VERSO_INCOERENTE). Lo storno di un movimento porta una causale di verso opposto (STORNO_POS/STORNO_NEG), non quella dell''originale. Senza DEFAULT: chi crea una causale dice il verso. Brief: brief-db-magazzino-lotto-1-terreno-vuoto, sezione 4.1 (M-1).';
+              COMMENT ON COLUMN magazzino.lotti.articolo_id IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.lotti.id IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.lotti.meta IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.lotti.tx_id IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.lotti.data_insert IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.lotti.user_insert IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.lotti.data_update IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.lotti.user_update IS
+                  NULL;
+              COMMENT ON TABLE magazzino.assets IS
+                  'Istanza fisica di un bene serializzato (contatore, apparecchiatura): l''oggetto che movimenti.asset_id sposta uno alla volta (|qta| = 1). Di un emittente (emittente_fiscale_id), con una proprieta'' (ownership_id), eventualmente presso un billing account. Dal 2026-09-15 non porta piu'' la posizione (magazzino, ubicazione): la dice il registro. Dal 2026-10-01 non porta il contratto: il registro non conosce i documenti che lo usano, e il legame, se servira'', nasce nel contratto. Brief: brief-db-magazzino-lotto-1-terreno-vuoto, sezione 4.7; brief-db-magazzino-registro-anello-interno (D-3).';
+              COMMENT ON COLUMN magazzino.assets.emittente_fiscale_id IS
+                  'L''emittente fiscale di cui l''asset e'': il suo perimetro, anche quando e'' installato presso un cliente e non sta in nessun magazzino (per questo NON magazzino_id: 7-sexies, correzione del 04-09). NOT NULL; guard di scrittura trgfn_guard_emittente_scope. DOVE si trova ora lo dice il registro (l''ultimo movimento con asset_id), non una colonna.';
+              COMMENT ON COLUMN magazzino.assets.ownership_id IS
+                  'La PROPRIETA'' dell''asset (config.assets_ownership: ASSET_OWNED, ASSET_CONSIGNMENT, ASSET_CUSTOMER): e'' la dimensione per la merce di terzi (7-ter). Distinta dall''emittente (di chi e'' il perimetro) e dal billing account (presso chi e'').';
+              COMMENT ON COLUMN magazzino.assets.articolo_id IS
+                  'FK → catalogo.articoli(id) (UUID)';
+              COMMENT ON COLUMN magazzino.assets.attivo IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.assets.meta IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.assets.tx_id IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.assets.data_insert IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.assets.user_insert IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.assets.data_update IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.assets.user_update IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.eventi_assets.data_evento IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.eventi_assets.attivo IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.eventi_assets.id IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.eventi_assets.meta IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.eventi_assets.tx_id IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.eventi_assets.data_insert IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.eventi_assets.user_insert IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.eventi_assets.data_update IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.eventi_assets.user_update IS
+                  NULL;
+              COMMENT ON CONSTRAINT chk_mag_eventi_assets_da_a_distinti ON magazzino.eventi_assets IS
+                  'Se l''evento dice sia da dove sia a dove, i due magazzini sono diversi. Fino al 2026-09-15 il CHECK non rifiutava nulla.';
+              COMMENT ON INDEX magazzino.uq_mag_magazzini_predefinito_emittente IS
+                  'Un solo magazzino predefinito per emittente (D-L3-h): e'' il default del magazzino di una bolla nata senza (vendite.trgfn_ddt_default_magazzino), e un default ambiguo sarebbe una scelta a caso. Brief: brief-db-magazzino-lotto-3-scarico-da-ddt.';

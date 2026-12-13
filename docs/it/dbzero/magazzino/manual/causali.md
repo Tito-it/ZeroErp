@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `magazzino.causali`
 
-> **Ultimo aggiornamento**: 11 dicembre 2026
+> **Ultimo aggiornamento**: 13 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -102,9 +102,9 @@ ruolo che inserisce. Il CSV del seed non porta `user_insert` né `user_update`.
 
 ---
 
-### ⚠️ Che cosa oggi non copre
+### Una causale usata non si spegne
 
-**Una causale usata non si spegne più.** Il blocco conta ogni movimento e ogni attesa, anche
+Il blocco conta ogni movimento e ogni attesa, anche
 chiusi. Le causali sono del programma: a ritirarne una è un aggiornamento, non una persona.
 
 ---

@@ -1,10 +1,11 @@
 # Brief DB — Revisione dello schema `magazzino`: la documentazione, le segnalazioni di codice, i metadati
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-12
+## ⏭️ Chi riparte — aggiornato al 2026-12-13
 
-**Riparte: la sessione DB**, con la prova a due sessioni della concorrenza (§16.13) e i due messaggi a catalogo che
-ancora dicono «annullare il documento» (§16.17); poi i giri 6 e 7. Il team BE/FE ha fatto la richiesta del §16.14 il
-2026-12-12 (§16.17), da committare su `dev/backend-tid`.
+**Riparte: nessuno. Il brief è chiuso e archiviato il 2026-12-13** (§19): suite pgTAP intera verde (Tid), i residui
+nel [registro](../../work-in-progress/registro-residui-aperti.md), con la loro riga in `PROJECT_CONTEXT.md`. Il giro 7 (la guida del magazzino, §18) è scritto. Il giro 6 (i metadati) è chiuso: i cinque
+changeSet `20261212-01 … -05` sono applicati da Tid su dbdev e scratch il 2026-12-13, pgTAP verdi (§17.5). I due CSV del §16.18 sono applicati da Tid il 2026-12-13; il team BE/FE allinea i due ripieghi. La prova con due sessioni del §16.13 è fatta il 2026-12-13 e regge, mutazione
+compresa (§16.18). Il team BE/FE ha fatto la richiesta del §16.14 il 2026-12-12 (§16.17).
 Il giro del §16.13 (il trasferimento da un magazzino a sé stesso nasce solo con le ubicazioni, §16.9; si annulla solo
 una bozza, Q27, §16.10) è verificato (§16.15) e applicato da Tid su dbdev e sullo scratch il 2026-12-12, coi `-27` e
 `-28` del registro dei residui; doc rigenerata, pgTAP verdi (§16.16).
@@ -12,10 +13,10 @@ Il giro 5 è chiuso anche lato BE/FE: la richiesta (§16.8), la verifica e la pr
 (2026-12-12, §16.11), tutto committato su `dev/backend-tid`. Il giro 5 è chiuso lato DB: i dieci changeSet `20261211-11 … -20` e i
 CSV sono applicati su dbdev il 2026-12-12, la verifica è fatta, la doc è rigenerata, i pgTAP sono verdi sul runner
 (§16.5, §16.7). In parallelo, a Tid, la prova a video del ritiro e del pannello (§15.7), col copione della
-[Parte III del collaudo](collaudo-in-app-magazzino.md).
+[Parte III del collaudo](../../work-in-progress/collaudo-in-app-magazzino.md).
 Il **giro 4** (le anagrafiche) è chiuso lato DB: i ventuno changeSet `20261210-34 … -54` e i CSV sono applicati su dbdev e
 sullo scratch dal 2026-12-11, la verifica è fatta, la doc è rigenerata, i test sono verdi (§15.5).
-Il team BE/FE ha chiuso la richiesta del giro 3 (§14.5); resta facoltativa l'etichetta «A sistema».
+Il team BE/FE ha chiuso la richiesta del giro 3 (§14.5); l'etichetta «A sistema» è entrata nel giro 5 (§16.5).
 Il **giro 3** (l'inventario) è chiuso lato DB: gli otto changeSet `20261209-37 … -44` e le quattro righe dei CSV sono
 applicati su dbdev e sullo scratch dal 2026-12-10, la verifica è fatta, la doc è rigenerata, i test sono verdi
 (§14.4). Q17 (a) e Q18 (a) sono decise il 2026-12-10.
@@ -49,7 +50,7 @@ riapre due, Q3 e Q9 (§12). Il giro 0 (la documentazione) è fatto, la doc rigen
 | 4-quaterdecies | ✅ sessione DB | Giro 3: changeSet, CSV, pgTAP, pagine, la concorrenza (2026-12-10) | §14.4 | 4-terdecies |
 | 4-quaterdecies-bis | ✅ sessione DB | `/verifica-db` sul giro 3 (2026-12-10) | §14.4 | 4-quaterdecies |
 | 4-quindecies | ✅ Tid | Giro 3: apply su dbdev e scratch, doc rigenerata, test verdi (2026-12-10) | §14.4 | 4-quaterdecies |
-| 4-sexdecies | ✅ team BE/FE | Giro 3: le sei voci i18n, la data, lo smoke (2026-12-10); facoltativa l'etichetta «A sistema» | §14.5 | 4-quaterdecies |
+| 4-sexdecies | ✅ team BE/FE | Giro 3: le sei voci i18n, la data, lo smoke (2026-12-10); l'etichetta «A sistema» nel giro 5 | §14.5, §16.5 | 4-quaterdecies |
 | 4-septdecies | ✅ sessione DB | Analisi critica prima del giro 4 (2026-12-10) | §15 | 4-quindecies |
 | 4-octodecies | ✅ Tid | Q19 … Q24, come raccomandato (2026-12-10) | §15.3 | 4-septdecies |
 | 4-novodecies | ✅ Tid | Il via al giro 4, dal primo numero libero: `20261210-34 … -54` (2026-12-10) | §15.5 | 4-octodecies |
@@ -57,7 +58,7 @@ riapre due, Q3 e Q9 (§12). Il giro 0 (la documentazione) è fatto, la doc rigen
 | 4-vicies-semel | ✅ sessione DB | `/verifica-db` sul giro 4 (2026-12-11) | §15.5 | 4-vicies |
 | 4-vicies-bis | ✅ Tid | Giro 4: apply su dbdev e scratch, doc rigenerata, test verdi (2026-12-11) | §15.5 | 4-vicies-semel |
 | 4-vicies-ter | ✅ team BE/FE | Giro 4: la richiesta (2026-12-11) | §15.6, §15.7 | 4-vicies-bis |
-| 4-vicies-quater | **Tid** ⏭️ | La prova a video del ritiro e del pannello (il commit è fatto, `bc43887d6`) | §15.7 | 4-vicies-ter |
+| 4-vicies-quater | Tid → registro | La prova a video del ritiro e del pannello (il commit è fatto, `bc43887d6`): passa al registro dei residui (§19) | §15.7 | 4-vicies-ter |
 | 4-vicies-quinquies | ✅ sessione DB | Le liste 80 e 81: la colonna `obsoleto_dal`, nel giro 5 (2026-12-12) | §16.5 | 4-vicies-quater |
 | 4-vicies-sexies | ✅ Tid | Q25 (c) (2026-12-11) | §15.5 | 4-vicies-bis |
 | 4-vicies-septies | ✅ sessione DB | Analisi critica prima del giro 5 (2026-12-11) | §16 | 4-vicies-sexies |
@@ -73,31 +74,39 @@ riapre due, Q3 e Q9 (§12). Il giro 0 (la documentazione) è fatto, la doc rigen
 | 5-octies | ✅ sessione DB | Q27: la matrice senza `CONFIRM → CANCEL`: scritta e provata (2026-12-12) | §16.10, §16.13 | 5-septies |
 | 5-novies | ✅ sessione DB | `/verifica-db` sul giro del §16.13, in una sessione nuova (2026-12-12) | §16.15 | 5-sexies, 5-octies |
 | 5-decies | ✅ Tid | Apply su dbdev e scratch, doc rigenerata, pgTAP verdi (2026-12-12) | §16.16 | 5-novies |
-| 5-decies-bis | sessione DB | La prova con due sessioni: il trasferimento su sé stesso e lo spegnimento delle ubicazioni | §16.13 | 5-decies |
+| 5-decies-bis | ✅ sessione DB | La prova con due sessioni: il trasferimento su sé stesso e lo spegnimento delle ubicazioni, mutazione compresa (2026-12-13) | §16.13, §16.18 | 5-decies |
 | 5-undecies | ✅ team BE/FE | La richiesta del giro, Q27 compresa (2026-12-12) | §16.14, §16.17 | 5-decies |
-| 5-duodecies | sessione DB ⏭️ | Le soluzioni di `E_MAG_DOCUMENTO_MAGAZZINO_IMMUTABILE` e `_PROVENIENZA_IMMUTABILE` dopo la Q27 | §16.17 | 5-undecies |
-| 6 | sessione DB | Il giro dei metadati (COMMENT) | §7, §9 | 5 |
-| 7 | sessione DB | La guida del magazzino (decisione di Tid, 2026-12-05) | §5.1 | 5, 6 |
-| 8 | team BE/FE | Le ricadute dei giri di codice | §10 | 5 |
+| 5-duodecies | ✅ sessione DB | Le soluzioni di `E_MAG_DOCUMENTO_MAGAZZINO_IMMUTABILE` e `_PROVENIENZA_IMMUTABILE` dopo la Q27, nei CSV (2026-12-13) | §16.17, §16.18 | 5-undecies |
+| 5-terdecies | ✅ Tid | L'apply dei due CSV (2026-12-13) | §16.18 | 5-duodecies |
+| 5-quaterdecies | team BE/FE → registro | I due ripieghi di `error_messages_fallback.py`: passano al registro dei residui (§19) | §16.18 | 5-terdecies |
+| 6 | ✅ sessione DB | Il giro dei metadati: cinque changeSet e il presidio, scritti e provati (2026-12-13) | §17 | 5 |
+| 6-bis | ✅ Tid | Il range: `20261212-01 … -05` (2026-12-13) | §17.5 | 6 |
+| 6-ter | ✅ Tid | Giro chiuso da Tid (2026-12-13) | §17.5 | 6-bis |
+| 6-quater | ✅ Tid | L'apply su dbdev e scratch, pgTAP verdi (2026-12-13) | §17.5 | 6-ter |
+| 7 | ✅ sessione DB | La guida del magazzino, scritta il 2026-12-13 (decisione di Tid, 2026-12-05) | §5.1, §18 | 5, 6 |
+| 7-bis | Tid | La rilettura della guida e delle note: Tid chiude il brief (2026-12-13) | §18 | 7 |
+| 8 | ✅ team BE/FE | Le ricadute dei giri di codice, chiuse giro per giro (4-sexdecies, 4-vicies-ter, 5-quater, 5-undecies) | §10 | 5 |
+| 9 | ✅ Tid, sessione DB | La suite pgTAP intera, verde (Tid); i residui nel registro; l'archiviazione del brief e dell'analisi del carico e scarico (2026-12-13) | §19 | 7 |
 
 **Decisioni aperte di Tid:** nessuna.
-**Da committare:** il lato BE/FE del giro del §16.13 (§16.17), su `dev/backend-tid`. Il giro del §16.13, coi `-27` e `-28` del registro dei residui, è committato su
-`dev/db-tid` il 2026-12-12 (`94bcb4619`), non ancora pushato. Il lato BE/FE del giro 5 è committato su `dev/backend-tid` (2026-12-12, §16.11); il lato DB è nella PR #442, e così il giro 4, DB e BE/FE.
+**Da committare:** su `dev/db-tid`, i due CSV e il §16.18, il giro 6, il giro 7, la chiusura (2026-12-13). Il giro del §16.13, coi `-27` e `-28` del
+registro dei residui, è committato (`94bcb4619`), e così il suo lato BE/FE (`a3364f92a`): tutti e due sono su
+`Tito-dev`. Il lato BE/FE del giro 5 è committato su `dev/backend-tid` (2026-12-12, §16.11); il lato DB è nella PR #442, e così il giro 4, DB e BE/FE.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-05. **A chi:** Tid e team DB.
 > **Origine:** richiesta di Tid, 2026-12-05: una revisione dello schema `magazzino` sullo stile di
-> [brief-db-revisione-maintenance](../work-done/2026/brief-db-revisione-maintenance.md) e
-> [brief-db-revisione-anagrafiche](../work-done/2026/brief-db-revisione-anagrafiche.md): la documentazione
+> [brief-db-revisione-maintenance](brief-db-revisione-maintenance.md) e
+> [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md): la documentazione
 > contro lo standard, poi lo sviluppo contro le guide; per ogni incongruenza, se sbaglia la documentazione o
 > il codice, e come correggere.
 > **Brief vicini verificati:**
-> [piano-be-fe-magazzino-lotto-3](piano-be-fe-magazzino-lotto-3.md) e
-> [collaudo-in-app-magazzino](collaudo-in-app-magazzino.md) (il collaudo a video di Lotti 2, 3, 3-bis: nessun
+> [piano-be-fe-magazzino-lotto-3](../../work-in-progress/piano-be-fe-magazzino-lotto-3.md) e
+> [collaudo-in-app-magazzino](../../work-in-progress/collaudo-in-app-magazzino.md) (il collaudo a video di Lotti 2, 3, 3-bis: nessun
 > punto in comune, il collaudo resta lì);
 > [analisi-db-magazzino-carico-e-scarico](analisi-db-magazzino-carico-e-scarico.md) e
-> [analisi-db-magazzino-aggancio-documento-e-produzione](../work-done/2026/analisi-db-magazzino-aggancio-documento-e-produzione.md)
+> [analisi-db-magazzino-aggancio-documento-e-produzione](analisi-db-magazzino-aggancio-documento-e-produzione.md)
 > (le sedi delle decisioni M-1 … M-9 e D-1 … D-9: questo brief le cita dove una segnalazione le tocca, e non le
-> riapre senza dirlo); [brief-db-immutabilita-parla-per-prima](../work-done/2026/brief-db-immutabilita-parla-per-prima.md) (ha già
+> riapre senza dirlo); [brief-db-immutabilita-parla-per-prima](brief-db-immutabilita-parla-per-prima.md) (ha già
 > la divisione di `trgfn_documento_interno_guard_transizione` e lo spostamento dei guard d'immutabilità fra
 > `a03`/`a05`/`a10`: **fuori da qui**; i lucchetti nuovi di S-A5 e S-C2 si coordinano con il suo giro 2, §6.4).
 > Nessun altro brief aperto è una revisione della documentazione di `magazzino`.
@@ -168,12 +177,27 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettagli
   * [x] §16.9 e Q27: changeSet, CSV, pgTAP, pagine, collaudo (2026-12-12, §16.13)
   * [x] §16.9 e Q27: `/verifica-db` in una sessione nuova (2026-12-12, §16.15)
   * [x] §16.9 e Q27: apply su dbdev e scratch, doc rigenerata, pgTAP verdi (Tid, 2026-12-12, §16.16)
-  * [ ] §16.9 e Q27: la prova con due sessioni (§16.13)
-  * [ ] §16.9 e Q27: la richiesta al team BE/FE (§16.14)
-* **Fase 5 — Il giro dei metadati** (§7)
-* **Fase 6 — La guida del magazzino** (§5.1)
+  * [x] §16.9 e Q27: la prova con due sessioni (2026-12-13, §16.18)
+  * [x] §16.9 e Q27: la richiesta al team BE/FE (2026-12-12, §16.17)
+  * [x] §16.9 e Q27: le due soluzioni rimaste a catalogo, nei CSV (2026-12-13, §16.18)
+  * [x] §16.9 e Q27: l'apply dei due CSV (Tid, 2026-12-13, §16.18)
+  * [ ] §16.9 e Q27: i due ripieghi del BE (§16.18)
+* **Fase 5 — Il giro dei metadati** (§7, §17)
+  * [x] Il censimento sul catalogo e i testi (2026-12-13, §17.1-§17.3)
+  * [x] Cinque changeSet e il presidio, scritti e provati sullo scratch (2026-12-13, §17.4)
+  * [x] Il range `20261212-01 … -05` (Tid, 2026-12-13) e la numerazione (2026-12-13, §17.5)
+  * [x] L'apply su dbdev e scratch, pgTAP verdi: giro chiuso da Tid (2026-12-13, §17.5)
+* **Fase 6 — La guida del magazzino** (§5.1, §18)
+  * [x] La guida, le quattro note accorciate, `readme` e `mkdocs.yml` (2026-12-13, §18)
+  * [x] Tid chiude il brief (2026-12-13)
 * **Fase 7 — Le ricadute BE/FE** (§10)
-* **Fase 8 — Chiusura**: suite pgTAP intera, residui nel registro, archiviazione
+  * [x] Chiuse giro per giro, con le richieste di ogni giro (2026-12-10 … 2026-12-12)
+  * [ ] I due ripieghi del §16.18: passano al registro dei residui (§19)
+* **Fase 8 — Chiusura** (§19)
+  * [x] La suite pgTAP intera, verde (Tid, 2026-12-13)
+  * [x] Le sezioni «⚠️ Che cosa oggi non copre» chiuse dai giri, tolte dalle pagine (2026-12-13)
+  * [x] I residui nel registro e in `PROJECT_CONTEXT.md` (2026-12-13)
+  * [x] L'archiviazione del brief e di `analisi-db-magazzino-carico-e-scarico` (2026-12-13)
 
 ## 1. Il perimetro
 
@@ -368,7 +392,7 @@ caso costruito prima di scriverne la correzione. Quelle che sono domande di mode
 | S-A7 | `uq_mag_assets_seriale` è unico su tutto il database; il lotto è unico per (emittente, articolo, codice) | L'argomento che la pagina dà per il lotto (ognuno numera per sé) vale per le matricole; e il rifiuto rivela che una matricola esiste in un'altra azienda | → **Q6** |
 | S-A8 ⚠️ corretta in §15.2 | `trgfn_magazzini_guard_usa_ubicazioni` guarda solo `movimenti`; la check della riga legge `usa_ubicazioni` senza lucchetto | Righe di documenti in bozza e attese con ubicazione sopravvivono al cambio e diventano non registrabili; una scrittura concorrente può registrare con la grana vecchia (ragionata sui corpi, non provata) | **Codice**: il guard guarda anche righe in bozza e attese aperte; la check prende `FOR SHARE` sul magazzino |
 | S-A9 | Un magazzino spento può restare `predefinito` | Il default della bolla lo ignora in silenzio, e l'indice unico impedisce di nominarne un altro | **Codice**: `CHECK (NOT predefinito OR attivo)` |
-| S-A10 | `note_*_riga`: nessun controllo che la riga appartenga alla testata | Una nota di riga può stare sotto la testata di un altro documento | **Codice**, quando nasce il verbo delle note (oggi nessuno scrive). Il building block lo costruisce [brief-db-righe-documento-posizione-descrizione-note](../work-done/2026/brief-db-righe-documento-posizione-descrizione-note.md) nel suo giro 2 (D-RD-20, Tid 2026-12-07); il magazzino lo aggancia |
+| S-A10 | `note_*_riga`: nessun controllo che la riga appartenga alla testata | Una nota di riga può stare sotto la testata di un altro documento | **Codice**, quando nasce il verbo delle note (oggi nessuno scrive). Il building block lo costruisce [brief-db-righe-documento-posizione-descrizione-note](brief-db-righe-documento-posizione-descrizione-note.md) nel suo giro 2 (D-RD-20, Tid 2026-12-07); il magazzino lo aggancia |
 | S-A11 | `causali.is_installazione_asset` non ha lettori, né nel DB né nel BE | Il suo COMMENT: «il consumatore nasce col Lotto 2; se allora non lo trova, esce» | → **Q7** |
 | S-A12 | Il messaggio di `E_EMITTENTE_NON_RISOLTO` dice «oppure indicalo nella richiesta»; i verbi di nascita non hanno il parametro | Il messaggio promette una strada che non c'è | **Doc**: il messaggio, per i verbi di magazzino; oppure il parametro (decide Tid, insieme a §10) |
 
@@ -394,7 +418,7 @@ caso costruito prima di scriverne la correzione. Quelle che sono domande di mode
 | P1 ✔︎ | Nessun pgTAP asserisce `E_MAG_TRASFERIMENTO_EMITTENTI_DIVERSI` (`trgfn_trasferimenti_guard_stesso_emittente`): la regola «nessun trasferimento fra aziende» non ha presidio | Un caso nel pgTAP dei verbi dei documenti interni: trasferimento fra magazzini di due aziende, rifiutato con la frase |
 
 **Coordinamento con l'immutabilità.** S-A5 e S-C2 aggiungono lucchetti di colonna su tabelle di magazzino; il
-[brief dell'immutabilità](../work-done/2026/brief-db-immutabilita-parla-per-prima.md) sposta i lucchetti in `a03` e ha il presidio
+[brief dell'immutabilità](brief-db-immutabilita-parla-per-prima.md) sposta i lucchetti in `a03` e ha il presidio
 dell'ordine effettivo. Il giro che li scrive parte dopo il giro 1 di quel brief (già applicato) e dichiara le
 righe nuove al suo presidio.
 
@@ -433,7 +457,7 @@ giro dei metadati, dopo i giri di codice.
 
 **Forma.** `eventi_assets.user_insert` nullable e senza default, `data_update` nullable; `assets.user_insert` e
 `data_update` nullable: rientrano nel residuo già aperto «`data_update` nullable e senza default su tabelle che
-hanno l'audit» del [registro](registro-residui-aperti.md), che Tid ha scelto di decidere a parte; qui non si
+hanno l'audit» del [registro](../../work-in-progress/registro-residui-aperti.md), che Tid ha scelto di decidere a parte; qui non si
 riapre. `eventi_assets.asset_id` (FK con `ON DELETE CASCADE`) senza indice: da verificare contro
 `apply_fk_index_policy` nel giro delle anagrafiche. ⚠️ *2026-12-10*: l'indice c'è (§15.2).
 
@@ -512,7 +536,7 @@ Tid ha deciso: si toglie quando il giro che lo corregge è applicato (§11).
 | 4 | Guida dei permessi §7.5: con Q5 (b) la frase «fuori dal pannello i vocabolari di sistema che il codice interpreta per codice» non descrive più le causali; quando il giro è applicato, la §7.5 prevede la forma «nel pannello con le sole colonne di presentazione, senza nascita» |
 
 `magazzini` e `lotti` hanno due trigger del codice in maiuscolo (`a01_…` e `a15_…`): è la scelta «in due
-passaggi» del giro 1 del [brief dell'immutabilità](../work-done/2026/brief-db-immutabilita-parla-per-prima-storia.md), non un doppione.
+passaggi» del giro 1 del [brief dell'immutabilità](brief-db-immutabilita-parla-per-prima-storia.md), non un doppione.
 
 ## 10. Ricadute su BE e FE
 
@@ -530,7 +554,7 @@ Prevedibili, da scrivere come richieste nel giro che le produce:
 
 Ogni segnalazione chiusa aggiorna la sua pagina `manual/` (togliendo la sezione «⚠️ Che cosa oggi non copre») e
 la nota di dominio. La suite pgTAP intera si lancia una volta, prima di spostare il brief in `work-done/`; i
-residui vanno nel [registro](registro-residui-aperti.md), con la loro riga in `PROJECT_CONTEXT.md`.
+residui vanno nel [registro](../../work-in-progress/registro-residui-aperti.md), con la loro riga in `PROJECT_CONTEXT.md`.
 
 Scritta la guida del magazzino (§5.1), si archivia in `work-done/` anche
 [analisi-db-magazzino-carico-e-scarico](analisi-db-magazzino-carico-e-scarico.md): il modello è passato nella
@@ -1392,7 +1416,7 @@ dell'azienda c'era già ed è visibile di partenza.
 Descrizione. `ConfigTablePanel` decide le colonne Codice, Codice Interno e Stato dal metadata, che portava le sole colonne
 scrivibili. Ora `ConfigMetadataRepository.get_table_columns` porta anche le colonne d'identità, ognuna con `scrivibile`, e
 `GenericConfigDrawer` le mostra spente e non le manda. Verdi i vitest dei due componenti e i test del pannello sul DB vero.
-Resta la conferma a video: R5.2 e R5.3 del [copione](collaudo-in-app-magazzino.md), le cui Parti I e II sono ora
+Resta la conferma a video: R5.2 e R5.3 del [copione](../../work-in-progress/collaudo-in-app-magazzino.md), le cui Parti I e II sono ora
 riallineate ai giri 1-4.
 
 **Prove:** i test di `apps.magazzino` (anche sul DB vero) e quelli di `core` toccati, i vitest di `src/magazzino`, i
@@ -1833,8 +1857,12 @@ DEFINER, immutabilità che parla per prima, riferimenti morti, corpi senza comme
   quattro a tre transizioni ammesse, il 5 col solo «riapri»). Verdi: 18 e 15.
 * Invariati fra senza e con: tutti gli altri. I rossi che restano sono gli stessi senza il giro (test di perimetro
   corsi da owner: `documenti-interni-sola-lettura`, `lotto-dell-azienda`, `porta-ledger`, `ritiro` 1).
-  `test-fn-posta-inventario-v1` si interrompe sullo scratch anche senza il giro, nel guard dell'ubicazione delle righe:
-  non è di questo giro, va guardato sul runner.
+  `test-fn-posta-inventario-v1` si interrompe sullo scratch anche senza il giro, nel guard dell'ubicazione delle righe.
+  ⚠️ **Corretto il 2026-12-13:** è del giro, cioè del `-13` (Q26 (b)), applicato prima. Il test 13 metteva lo scaffale
+  di un altro magazzino sulla riga, e quella riga non nasce più. Il test ora segue la strada che resta: un magazzino a
+  ubicazioni senza movimenti, una bozza con un suo scaffale, le ubicazioni spente. Verde 17/17 sul runner. Nello stesso
+  giro `test-ritiro-magazzini-ubicazioni-v1` 30 passa a `E_RESO_ANNULLO_MERCE_USCITA` (Q25: il ritiro non è il motivo,
+  lo è la merce uscita). Verde 43/43.
 
 **Da provare dopo l'apply:** la concorrenza con due sessioni. Ragionata sui modi di lucchetto (la `FOR SHARE` del
 guard e l'`UPDATE` del magazzino si escludono; chi arriva secondo, in `READ COMMITTED`, rilegge e vede l'altro), non
@@ -1973,3 +2001,218 @@ bozza, e valgono in ogni stato, quindi anche su un confermato, che ora non si an
 nel suo elenco. Proposta: «annullare il documento (se è confermato, prima si riporta in bozza) e aprirne uno nuovo…».
 I due ripieghi del BE dicono lo stesso e **non** sono stati toccati: si allineano dopo il catalogo, così le due copie
 non divergono.
+
+⚠️ *Superato dal §16.18:* le due soluzioni sono corrette nel catalogo.
+
+### 16.18 Le due soluzioni e la prova con due sessioni — 2026-12-13
+
+**Le due soluzioni (5-duodecies).** In `messaggi_errore.csv` le soluzioni di `E_MAG_DOCUMENTO_MAGAZZINO_IMMUTABILE` (id
+1114) e `E_MAG_DOCUMENTO_PROVENIENZA_IMMUTABILE` (id 1661) ora dicono «annullare il documento (se è confermato, prima si
+riporta in bozza) e aprirne uno nuovo…», con la frase proposta dal team BE/FE. In `codici_errore.csv` anche la nota di
+`E_MAG_DOCUMENTO_MAGAZZINO_IMMUTABILE` diceva «la via e' annullarlo», ed è allineata. Il censimento è rifatto su tutte
+le soluzioni `E_MAG_*` che nominano l'annullo: le altre erano già giuste dopo il §16.15, oppure parlano di bolle e resi,
+fuori dalla Q27. Nelle pagine `manual/` del magazzino e nelle guide non c'è la frase. Campi contati dopo l'ultima
+modifica: 6 su tutte le 1398 righe di `messaggi_errore.csv`, 5 su tutte le 1400 di `codici_errore.csv`. Non c'è un
+changeSet: le due righe cambiano dal CSV. **Da applicare** (Tid). Dopo l'apply il BE allinea i due ripieghi di
+`error_messages_fallback.py` (richiesta qui sotto).
+
+**La prova con due sessioni (5-decies-bis).** È fatta su una copia dello scratch in un cluster PostgreSQL 19
+usa-e-getta (dump di `zeroerp_ruoli`, con i `-21 … -23` applicati), poi cancellato: lì le due sessioni possono fare
+`COMMIT`. La fixture viene dai builder del pgTAP (`fn_pgtap_crea_emittente_operatore`, `fn_pgtap_crea_magazzino`), un
+magazzino nuovo per ogni corsa. La prima sessione scrive e tiene aperta la transazione 2 secondi; la seconda parte 0,5
+secondi dopo. Ogni esito porta l'ora, così si vede se la seconda ha aspettato.
+
+| Strada | Ordine | Guard vero | Guard senza `FOR SHARE` (mutazione) |
+| --- | --- | --- | --- |
+| verbi (`fn_aggiungi_trasferimento`, `fn_modifica_magazzino`), come app | apre `C → C`, poi spegne | aspetta ~1,5 s, poi `E_MAG_MAGAZZINO_CON_SPOSTAMENTO_FRA_SCAFFALI` | lo stesso: lo ferma il `FOR UPDATE` del verbo sul magazzino contro il `FOR KEY SHARE` della FK |
+| verbi, come app | spegne, poi apre `C → C` | aspetta ~1,5 s, poi `E_MAG_TRASFERIMENTO_STESSO_MAGAZZINO_SENZA_UBICAZIONI`; nessun trasferimento | ⛔ nasce `C → C` in un magazzino senza ubicazioni |
+| `UPDATE` diretto del magazzino, da owner | apre, poi spegne | aspetta, poi `E_MAG_MAGAZZINO_CON_SPOSTAMENTO_FRA_SCAFFALI` | ⛔ le ubicazioni si spengono sotto il trasferimento aperto |
+| `UPDATE` diretto, da owner | spegne, poi apre | aspetta, poi `E_MAG_TRASFERIMENTO_STESSO_MAGAZZINO_SENZA_UBICAZIONI` | ⛔ nasce `C → C` |
+
+Il ragionamento del §16.13 regge: chi arriva secondo aspetta, e in `READ COMMITTED` il guard rilegge e vede l'altro. La
+mutazione dice anche **perché** serve il lucchetto nel guard e non nel verbo. Il verbo copre da solo un ordine solo, e
+soltanto quando la scrittura passa da lui. Il `FOR SHARE` del guard copre i quattro casi: è la «sede sola» scelta nel
+§16.13.
+
+Vicolo cieco del copione, da non ripetere: `'testo' || <jsonb>` fa leggere il testo come JSON
+(«sintassi di input non valida per il tipo json»). Il ritorno del verbo va convertito in `::text`, oppure si leggono
+codice e ora da un involucro `EXCEPTION`.
+
+**Richiesta al team BE/FE**, dopo l'apply dei CSV: in `backend/apps/core/services/error_messages_fallback.py` vanno
+allineati i ripieghi di `E_MAG_DOCUMENTO_MAGAZZINO_IMMUTABILE` ed `E_MAG_DOCUMENTO_PROVENIENZA_IMMUTABILE` alle due
+soluzioni nuove. Oltre a questi due, censire gli altri testi del BE e del FE che dicono di annullare un documento
+interno senza passare dalla bozza: è la garanzia ritirata dalla Q27, già censita nel §16.17.
+
+**Resta del giro del §16.13:** l'apply dei due CSV (Tid) e i due ripieghi del BE.
+
+## 17. Il giro 6: i metadati — 2026-12-13
+
+Via di Tid il 2026-12-13 («inizia il giro 6, non credo servano decisioni»). Le quattro scelte del giro sono quelle che
+Tid ha già preso per `anagrafiche` il 2026-12-03 (D-MD-1 … D-MD-4 del brief archiviato
+[brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) §36.3): lo schema entra nel
+presidio; i COMMENT mancanti si scrivono per tabelle e colonne dello schema; i commenti falsi nei corpi si correggono
+nel giro; i testi delle colonne comuni (audit, `tx_id`, `meta`) sono quelli delle famiglie già riscritte.
+
+**Guide verificate** (`guide_coinvolte.py` sugli oggetti del giro): `uso-di-obsoleto`, `storicizzazione-tabelle`, le note
+`_dominio-magazzino`, `_documenti-interni`, `_note-partizioni`, `storico/_tabelle-storico`. Tutte **coerenti**: il giro
+cambia testi di COMMENT e un commento in un corpo, non il comportamento, e i COMMENT nuovi dicono ciò che le guide e le
+note già descrivono. Le pagine `manual/` citano i fatti stantii (`script.fn_get_note`, la «merce prelevata») solo
+nelle righe di storia.
+
+### 17.1 Il censimento sul catalogo
+
+Letto sullo scratch il 2026-12-13, dopo l'apply del §16.16. I numeri sono di oggetti, non di dati, e valgono a questa
+data. Con lo schema di trigger e policy preso dalla tabella, come fa il presidio:
+
+| Tipo | COMMENT | Con le marche del presidio | Con date o sigle |
+| --- | --- | --- | --- |
+| colonne | 144 | 7 | 5 |
+| funzioni | 55 | 3 | 3 |
+| trigger | 39 | 0 | 0 |
+| policy | 24 | 24 | 0 |
+| tabelle | 16 | 3 | 1 |
+| vincoli | 15 | 2 | 2 |
+| indici | 14 | 2 | 0 |
+| viste | 8 | 0 | 0 |
+
+Senza COMMENT: nessuna funzione; le nove partizioni `note_*`; 119 colonne, quasi tutte di audit, `id`, `meta`, `tx_id`,
+più `note` (le colonne della nota), `ubicazioni` (le coordinate) e `movimenti.data_mov`. Fuori schema hanno le marche
+`script.fn_scope_ef_whitelist_via_magazzino`, `fn_scope_note_magazzino_ef_perimetro` e `fn_magazzino_dell_emittente`.
+
+### 17.2 Le voci del §7, una per una
+
+I giri 1-5 hanno già riscritto quasi tutte le funzioni. Delle 14 funzioni con marcatori del 2026-12-05 ne restano 3.
+
+| Voce | Esito |
+| --- | --- |
+| M1 | ancora falsa: la tabella `note` cita `script.fn_get_note`, che non esiste più. Corretta: si legge da `magazzino.vw_note` |
+| M2 | ancora falsa: `magazzini.emittente_fiscale_id` dice «senza default» (il default lo mette `trgfn_default_emittente_fiscale`) e che le policy leggono da `fn_scope_ef_whitelist_via_magazzino` (le policy risalgono con `fn_resolve_emittente_fiscale_id`). Corretta, insieme al COMMENT di `fn_scope_ef_whitelist_via_magazzino`, che diceva lo stesso |
+| M3 | il COMMENT di `trgfn_trasferimenti_guard_stesso_emittente` diceva «legge sotto RLS»: è INVOKER, e dai verbi DEFINER li legge tutti. Corretto. `trgfn_ubicazioni_guard_parent` e `trgfn_magazzini_guard_usa_ubicazioni` erano già giusti. ⚠️ **Il log con area `'database'` non si corregge**: la guida dei messaggi d'errore definisce `p_area` come «area funzionale», senza legarla allo schema, e `'database'` è un valore che il progetto usa (fatto datato: 318 funzioni il 2026-12-13). Non è un difetto di questo schema |
+| M4 | ancora falsa: `movimenti` diceva «una chiave fra sorgente_riga e sorgente_uid, guard tipizzato». Corretta |
+| M5 | ancora falsa: `movimenti_attesi` diceva «la merce prelevata non ancora uscita», lo stato «superata», l'ubicazione «picking, staging»: lo scrivono solo i verbi del blocco, e il blocco senza provenienza non porta l'ubicazione (CHECK). Corretta |
+| M6 | `movimenti.magazzino_id` diceva «origine o unico». Corretta. `costo_unitario` era già giusto |
+| M7, M8 | chiuse dai giri di codice |
+| M9 | ancora falso: il passo 13 della primitiva nomina un trigger di storico sul registro. Corretto nel corpo (`-05`) |
+| M10 | ancora falsa: `trasferimenti` citava `chk_mag_trasferimenti_da_a_distinti` e ammetteva lo stesso magazzino senza condizioni. Corretta, con §16.9 e la Q27 |
+| M11, M12 | chiuse dai giri 4 e 5 |
+| M13 | chiusa: la colonna `is_installazione_asset` non c'è più |
+
+**Trovati dal censimento, dopo la Q27:** le colonne di stato di `inventari` dicevano «DRAFT/CONFIRM -> CANCEL»; quelle di
+`rettifiche` e `trasferimenti` portavano il solo elenco dei valori. Riscritte con la matrice di oggi, una frase sola per
+le tre (la sede resta `fn_documento_interno_transizioni`). Le 24 policy portavano «Brief: …» e cronaca («provato il
+09-09», «da 20260915-07»): riscritte sul predicato di oggi.
+
+### 17.3 I testi
+
+La sede dei testi è una tabella oggetto → COMMENT; i changeSet ne sono generati, con la `preCondition` che conta gli
+oggetti e il rollback coi COMMENT di prima letti dal catalogo. Le colonne comuni hanno i testi più usati nelle famiglie
+già riscritte (`anagrafiche`, `catalogo`, `documenti`, `dbops`, `ui`). Quelle di `note` hanno i testi di `catalogo.note`:
+stesso significato, stesso testo. Ogni fatto nuovo è letto sul catalogo: i lucchetti di colonna
+(`dbops.automation_lock_columns`), i trigger di default, audit e storico, i vincoli, chi scrive `movimenti_attesi`.
+
+### 17.4 Che cosa è scritto, come è provato
+
+Range di Tid, 2026-12-13: `20261212-01 … -05`, tutti in `20_code/magazzino/`.
+
+| changeSet | Che cosa | Oggetti |
+| --- | --- | --- |
+| `20261212-01` | `20_code/magazzino/…-comment-magazzino-anagrafiche-al-presente`: magazzini, ubicazioni, causali, lotti, assets, eventi_assets, il guard del padre delle ubicazioni, l'indice del predefinito | 52 |
+| `20261212-02` | `…-comment-magazzino-registro-al-presente`: movimenti, movimenti_attesi, valore_giacenza, il guard del verso, l'indice dell'identità | 32 |
+| `20261212-03` | `…-comment-magazzino-documenti-interni-al-presente`: le tre famiglie con le righe, `fn_posta_rettifica`, il guard dello stesso emittente | 72 |
+| `20261212-04` | `…-comment-magazzino-note-e-perimetro-al-presente`: `note`, le nove partizioni, le 24 policy, le tre funzioni di `script` | 52 |
+| `20261212-05` | `…-update-fn-scrivi-movimento-commento-passo-13`: M9, il corpo vivo del `20261211-14` (uguale al catalogo a meno degli spazi) cambiato in tre righe di commento. `CREATE OR REPLACE` sulla stessa firma ancorata; la `preCondition` vuole quella firma, una sola | 1 |
+
+Il presidio `dbops/test-comment-al-presente-v1`: `magazzino` entra nella lista degli schemi e nei test 7 e 8 (trigger e
+policy), le tre funzioni di `script` in quella degli oggetti fuori schema.
+
+**Come è provato.** `prova_changeset.py` sullo scratch, in `ROLLBACK`, coi cinque file. Le preCondition valgono 52, 32,
+72, 52, 1. Il catalogo è identico dopo la prova.
+
+* Un controllo di copertura scritto per il giro: nessun COMMENT di `magazzino` e delle tre funzioni porta le marche
+  del presidio o date e sigle; nessuna colonna e nessuna tabella resta senza COMMENT. Senza il giro 0 su 4, con il
+  giro 4 su 4.
+* `test-comment-al-presente-v1`: senza il giro 5 su 8 (rossi i tre delle marche), con il giro 8 su 8.
+* `vendite/test-sorgente-commenti-al-presente-v1` (legge i COMMENT delle provenienze di magazzino): 7 su 7 invariato.
+  `magazzino/test-porta-ledger-v1` (la postura della primitiva): 14 su 18 invariato, i 4 rossi di perimetro da owner già
+  noti.
+
+Fasi tardive: nessun changeSet di `70_dati_sistema`, `80_data`, `85_pgagent`, `90_end` scrive un COMMENT su un oggetto di
+`magazzino`. `90_end/20261129-14` lo fa solo nel suo rollback.
+
+**Garanzie ritirate:** nessuna.
+
+### 17.5 Resta
+
+* ✅ il range `20261212-01 … -05` (Tid, 2026-12-13). I file numerati sono identici alle bozze provate a meno del
+  numero; rifatta la prova dalle sedi vere (preCondition 52, 32, 72, 52, 1; presidio 5/8 → 8/8; catalogo identico);
+  pre-commit, `guardrail_comment_al_presente`, `guardrail_run_on_change` e `guardrail_precondition_seed` verdi;
+* ✅ l'apply su dbdev e scratch e i pgTAP verdi (Tid, 2026-12-13), che chiude il giro. Sul runner si sono adeguati due
+  test rimasti indietro rispetto ai giri precedenti (§16.13, nota del 2026-12-13);
+* fuori da qui, nessuna richiesta al team BE/FE: il giro non tocca codici, messaggi né comportamento.
+
+## 18. Il giro 7: la guida del magazzino — 2026-12-13
+
+Scritta come chiede il §5.1: dopo i giri di codice e dei metadati, sul modello corretto.
+
+* **Nuova** `docs/it/guide/gestione-magazzino.md`, «Il magazzino». Le sezioni: che cos'è; le anagrafiche (di chi
+  sono, che cosa è fermo, gli scaffali, la fine); il registro (la porta, il movimento, lo storno, i lucchetti); il
+  valore; disponibilità e blocchi; i documenti interni (vita, che cosa si cambia, registrazione, giorni contati,
+  piano, trasferimento, storico); le operazioni di bolla e reso; chi può fare che cosa; le note; che cosa manca
+  ancora. Il «Vedi anche» nomina gli 88 oggetti dello schema e gli oggetti di `script`, `dbops` e `vendite` che
+  descrive. In `readme.md` (Anagrafiche e dati di base) e nella nav di `mkdocs.yml`, dopo le unità di misura.
+* **Le note di dominio accorciate**, che rimandano alla guida: `_dominio-magazzino` (la mappa tecnica e le famiglie),
+  `_documenti-interni` (il registro delle famiglie, una tabella «regola · sede · codice», lo storico, la porta della
+  registrazione), `_verbi-di-scrittura` (chi controlla che cosa, il delta, che cosa non fanno), `_note-partizioni`
+  (solo il rimando). Il racconto del modello sta ora solo nella guida.
+* **Controlli**: `guide_coinvolte.py` sugli 88 oggetti di `magazzino` trova la guida per tutti, e non resta nessun
+  orfano (erano 70 al §5); ogni link della guida punta a una pagina che esiste; gli anchor nuovi sono costruiti come
+  quelli dell'HTML già generato (accenti tolti, apostrofo caduto); i codici errore delle note esistono nel catalogo; nel
+  corpo della guida nessun brief, data, sigla o id, e solo blocchi `text`; pre-commit verde. La build della doc non
+  si lancia (regola della sessione).
+* **Guide vicine** (esiti del §5, riletti): `uso-di-obsoleto`, `storicizzazione-tabelle`, `emittenti-fiscali` e
+  `architettura-permessi-e-autorizzazioni` §7.4 e §7.5 restano **coerenti**, e la guida nuova rimanda a loro invece di
+  rispiegarle. `gestione-ddt` non è riletta per intero: la guida nuova le lascia emissione e annullo, e dice solo che
+  cosa bolla e reso fanno alla merce.
+* **Residuo visto, non di questo brief**: i COMMENT di sei `script.fn_scope_ef_whitelist_via_*` (asset, evento_asset,
+  inventario, lotto, rettifica, trasferimento) cominciano con «⭐ rev 2026-10-18 (20261018-…)». Lo schema `script` non
+  è nell'elenco del presidio `test-comment-al-presente-v1`, e il giro 6 era sul solo schema `magazzino`.
+
+**Resta:** la rilettura di Tid; poi la Fase 8 (suite pgTAP intera, residui nel registro, archiviazione del brief e
+dell'analisi del carico e scarico). Nessuna richiesta al team BE/FE.
+
+## 19. La chiusura — 2026-12-13
+
+**La suite pgTAP intera** l'ha lanciata Tid il 2026-12-13, dopo l'apply del giro 6: verde. Prima, sul runner, due test
+erano rimasti indietro rispetto ai giri e sono stati adeguati (§16.13, nota del 2026-12-13).
+
+**Le sezioni «⚠️ Che cosa oggi non copre»** (§9, giro 0) chiuse dai giri sono tolte dalle pagine, con la data:
+
+| Sezione | Chiusa da | Pagine |
+| --- | --- | --- |
+| l'applicazione non conosce il trasferimento | giro 5, lato BE/FE (Q8 (a)) | `trasferimenti`, `fn_posta_trasferimento`, `script.fn_available_actions_documento_interno`, `script.fn_available_actions_trasferimento` |
+| lo scaffale di un'altra azienda sulla riga | giro 5 (Q26 (b), `-13`) | `fn_aggiungi_riga_inventario`, `_rettifica`, `_trasferimento`, `fn_modifica_riga_documento_interno` |
+| partenza, arrivo e provenienza fermi solo nel verbo | giro 5 (S-C2) | `fn_aggiungi_trasferimento`, `fn_documento_interno_colonne_ammesse` |
+| una nota impedisce di spegnere l'asset o l'evento | giro 4 (S-A2): sugli asset non c'è più un blocco che conti le note | `note_asset`, `note_evento_asset` |
+| una causale usata non si spegne | non è un difetto: è la scelta (Q11, le causali sono del programma) | `causali`, la sezione resta col titolo «Una causale usata non si spegne» |
+
+Restano, perché sono veri: la nota di riga che può nominare la riga di un altro documento (`note_inventario_riga`,
+`note_rettifica_riga`, `note_trasferimento_riga`: è parte dello sviluppo del verbo delle note) e il seriale che
+l'operatore non vede (`script.fn_check_documento_interno_registrabile`, residuo sotto).
+
+**I residui**, nel [registro](../../work-in-progress/registro-residui-aperti.md) con la riga in `PROJECT_CONTEXT.md`:
+
+* i due ripieghi di `error_messages_fallback.py` (§16.18). Team BE;
+* la prova a video del ritiro e del pannello (§15.7). Di Tid;
+* il pulsante «Registra» acceso su un seriale in un magazzino che l'operatore non vede (la pagina di
+  `script.fn_check_documento_interno_registrabile`). Team DB;
+* i COMMENT delle sei `script.fn_scope_ef_whitelist_via_*` con la marca «rev 2026-10-18», fuori dal presidio (§18). Team DB.
+
+**Parte degli sviluppi futuri**, non debito: restano qui e nella guida, §10 «Che cosa manca ancora». Il ricevimento da
+fornitore con le colonne «impegnata» e «in arrivo» (sviluppo `acquisti`, `analisi-simmetria-acquisti-vendite`); la
+produzione (`analisi-db-commessa-e-produzione-predisposizione`); le operazioni e i verbi degli eventi dei seriali e
+il verbo di modifica del seriale; il verbo delle note, con la coerenza fra testata e riga della nota; la vista del
+portale.
+
+**Archiviati** in `work-done/2026/`: questo brief e `analisi-db-magazzino-carico-e-scarico` (§11), coi rimandi che
+puntavano lì aggiornati. Il collaudo `collaudo-in-app-magazzino` resta in `work-in-progress/`: è il copione delle prove a
+video ancora da fare.

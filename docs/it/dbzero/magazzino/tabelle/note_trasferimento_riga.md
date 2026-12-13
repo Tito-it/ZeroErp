@@ -1,6 +1,10 @@
 {% include-markdown "it/dbzero/magazzino/manual/note_trasferimento_riga.md" %}
 # 📚 Tabella `note_trasferimento_riga`
 
+> 📝 **Descrizione**
+>
+> Partizione di magazzino.note per le righe di magazzino.trasferimenti_righe (target_tipo TRASFERIMENTO_RIGA): target_id è la testata (magazzino.trasferimenti), target_riga_id la riga, ognuna con la sua FK. Cancellata la testata o la riga, la nota va con lei.
+
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |
 |---------|------|----------|---------|

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `magazzino.trasferimenti`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 13 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -151,14 +151,6 @@ La capability del trasferimento è
 [script.fn_available_actions_trasferimento](/dbzero/script/funzioni/fn_available_actions_trasferimento),
 un involucro come quelli di inventario e rettifica, e il catalogo delle liste ha
 `magazzino.trasferimenti` e `magazzino.trasferimento_righe`.
-
-### ⚠️ Che cosa oggi non copre
-
-* **L'applicazione non conosce ancora la famiglia.** Il database ha i verbi, la capability e le
-  liste; il backend conosce l'inventario e la rettifica, e oggi il trasferimento interno non si
-  crea né si registra dall'applicazione.
-
----
 
 ### Codici errore
 

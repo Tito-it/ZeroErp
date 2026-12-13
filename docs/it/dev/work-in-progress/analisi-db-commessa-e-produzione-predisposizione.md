@@ -186,7 +186,7 @@ copre (§6 e D-5). Quello che si aggiunge qui, verificato sul codice:
   schema.
 
 📌 **Il vocabolario delle causali per intero** — e le due che mancano — è dal
-2026-09-02 in [analisi-db-magazzino-carico-e-scarico §2 e §3](analisi-db-magazzino-carico-e-scarico.md). Qui resta il
+2026-09-02 in [analisi-db-magazzino-carico-e-scarico §2 e §3](../work-done/2026/analisi-db-magazzino-carico-e-scarico.md). Qui resta il
 solo argomento di questa sezione: che la produzione era **nominata** e l'oggetto a
 cui punta non esiste.
 
@@ -198,11 +198,11 @@ c'è niente su cui un fabbisogno possa decidere.
 
 ⭐ *(Aggiornato il 2026-09-02: la vista somma `qta` senza guardare la causale, e
 questo **non è più un difetto** — il verso sta nella quantità per decisione presa,
-[analisi carico e scarico §4](analisi-db-magazzino-carico-e-scarico.md). Il buco che resta è la disponibilità, non il
+[analisi carico e scarico §4](../work-done/2026/analisi-db-magazzino-carico-e-scarico.md). Il buco che resta è la disponibilità, non il
 segno.)*
 
 📌 **Il dettaglio non sta più qui**: dal 2026-09-02 è in
-[analisi-db-magazzino-carico-e-scarico.md](analisi-db-magazzino-carico-e-scarico.md) — chi scrive (là §5), il verso
+[analisi-db-magazzino-carico-e-scarico.md](../work-done/2026/analisi-db-magazzino-carico-e-scarico.md) — chi scrive (là §5), il verso
 della quantità (§4), la lettura della giacenza e la valorizzazione ferma (§7).
 Quello che resta di questa sezione è la conseguenza **per la produzione**: il ledger
 è una struttura senza alimentatore, e la produzione ne è il consumatore più pesante
@@ -419,7 +419,7 @@ che si **fattura**, mai ciò che si **consuma**. Va progettato, non aggiunto.
   dell'analisi aggancio).
 
 📌 Entrambe sono ora trattate in
-[analisi-db-magazzino-carico-e-scarico §3](analisi-db-magazzino-carico-e-scarico.md), che è la sede del vocabolario.
+[analisi-db-magazzino-carico-e-scarico §3](../work-done/2026/analisi-db-magazzino-carico-e-scarico.md), che è la sede del vocabolario.
 ✅ *2026-09-14 (D-8, Tid)*: la causale del versamento **entra** col Lotto 1 del
 magazzino; l'ambito invece **si ritira**, non si valorizza — non ha un consumatore
 nella primitiva, che è guidata da causale e articolo. Il secondo punto qui sopra
@@ -438,7 +438,7 @@ nella primitiva, che è guidata da causale e articolo. Il secondo punto qui sopr
 | **1** | La **data di consegna** su riga d'ordine (+ preventivo, + ordine d'acquisto) — §8.1 | ❌ no, serve subito e da sola |
 | **2** | **`modo_approvvigionamento`** + `gestito_a_magazzino` + `lead_time_giorni` su `articoli` — §8.2 | ❌ no: è la colonna che *rende ponibile* la domanda della produzione |
 | **3** | Le tre colonne parlanti su `commesse` — §8.5 | ❌ no |
-| **4** | ✅ **DECISO il 2026-09-02**, non più da fare: il verso sta nella **quantità** (M-1) e «chi scrive» è la **primitiva guidata dalle causali** (M-2) — [analisi carico e scarico §4 e §5-bis](analisi-db-magazzino-carico-e-scarico.md). ⚠️ *Questa riga diceva ancora «da fare» mentre la §6.B era già stata aggiornata lo stesso giorno: il documento è di sola consultazione, ma è **questa tabella** che qualcuno userà come sequenza* | — |
+| **4** | ✅ **DECISO il 2026-09-02**, non più da fare: il verso sta nella **quantità** (M-1) e «chi scrive» è la **primitiva guidata dalle causali** (M-2) — [analisi carico e scarico §4 e §5-bis](../work-done/2026/analisi-db-magazzino-carico-e-scarico.md). ⚠️ *Questa riga diceva ancora «da fare» mentre la §6.B era già stata aggiornata lo stesso giorno: il documento è di sola consultazione, ma è **questa tabella** che qualcuno userà come sequenza* | — |
 | **5** | Causale di versamento + `ambito_causale_id` valorizzato — §8.6 | ❌ no (è già D-8 del brief gemello) |
 | **6** | **L'analisi della §7** — commessa unica o commessa di produzione dedicata | — è *lei* la decisione |
 | **7** | ODL, ciclo di lavorazione, consuntivo, fabbisogni | ✅ sì, tutto |

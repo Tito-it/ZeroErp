@@ -42,7 +42,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_magazzino_dell_emittente(p_magazzino_id bigint, p_emittente_fiscale_id bigint)
-IS 'Building block (regola del 2, 2026-09-28): true se il magazzino e'' visibile ed e'' dell''emittente passato — la regola M-6 di un documento che nomina un magazzino. INVOKER: letto sotto RLS, un magazzino di un altro emittente risponde come uno inesistente (false), cosi'' il rifiuto non rivela niente fuori dal perimetro. Magazzino NULL -> NULL (il chiamante salta). Consumatori: vendite.trgfn_ddt_guard_magazzino, vendite.trgfn_resi_guard_magazzino. Brief: brief-db-magazzino-lotto-3-bis-carico-da-reso (D-3b-a).';
+IS 'Building block: true se il magazzino è visibile ed è dell''emittente passato, la regola di un documento che nomina un magazzino. INVOKER: letto sotto RLS, un magazzino di un altro emittente risponde come uno inesistente (false), così il rifiuto non rivela niente fuori dal perimetro. Magazzino NULL -> NULL (il chiamante salta). Consumatori: vendite.trgfn_ddt_guard_magazzino, vendite.trgfn_resi_guard_magazzino.';
 ```
 
 </div>
