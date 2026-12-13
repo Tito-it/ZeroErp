@@ -121,6 +121,28 @@ class PrenotaDbTests(unittest.TestCase):
                 [oltre, self.key],
             )
 
+    # ⭐ Il `tx_id` della chiave completata e' quello della transazione
+    #    dell'operazione, dato dal trigger `trgfn_tx_id_managed` (2026-12-13):
+    #    il BE non lo scrive piu', e con lui e' uscito il ripiego sul
+    #    `request_id`/`uuid4()`. Qui tutto gira in UNA transazione, la stessa
+    #    di cui si chiede l'id.
+    def test_il_tx_id_della_chiave_e_quello_della_transazione(self) -> None:
+        def azione() -> None:
+            risposta = self._post(lambda _p: {"ok": True})
+            self.assertEqual(risposta.status_code, 200)
+            with connection.cursor() as cur:
+                cur.execute(
+                    "SELECT k.tx_id, k.request_id, dbops.fn_get_or_create_session_tx_id()"
+                    "  FROM dbops.idempotency_keys k WHERE k.idempotency_key = %s",
+                    [self.key],
+                )
+                tx_id, request_id, della_transazione = cur.fetchone()
+            self.assertIsNotNone(tx_id)
+            self.assertEqual(tx_id, della_transazione)
+            self.assertNotEqual(tx_id, request_id)
+
+        self._annullato(azione)
+
     def test_prima_esegue_poi_rimanda_la_risposta(self) -> None:
         def azione() -> None:
             chiamate: list[int] = []

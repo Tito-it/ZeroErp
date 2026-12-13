@@ -2618,7 +2618,11 @@
         "badge_approvazione_approved": "Approvato",
         "badge_approvazione_rejected": "Rifiutato",
         "badge_approvazione_pending": "In approvazione"
-      }
+      },
+      "sola_lettura": "Questi prezzi si consultano soltanto: qui non si possono cambiare.",
+      "col_periodo": "Periodo",
+      "periodo_senza_fine": "senza fine",
+      "summary_piu_periodi": "{n} righe: la distinta cambia nel periodo della versione, e il prezzo del kit dipende dal giorno"
     },
     "contratti": {
       "stato_info": {

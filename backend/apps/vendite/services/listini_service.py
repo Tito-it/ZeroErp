@@ -15,7 +15,6 @@ from uuid import UUID
 
 from django.db import DatabaseError, IntegrityError, transaction
 
-from apps.core.services.fuso_aziendale import oggi_aziendale
 from apps.core.api.constants import DEFAULT_LIMIT
 from apps.core.services.error_manager import ErrorManager
 from apps.core.services.list_helpers import validate_order_params
@@ -1718,8 +1717,6 @@ def fn_preview_bundle(
     listino_id: int,
     versione_id: int,
     articolo_padre_id: str,
-    *,
-    data_riferimento: date | None = None,
 ) -> list[dict[str, Any]]:
     function_name = "vendite.listini_service.fn_preview_bundle"
     _get_listino_or_raise(listino_id, function_name=function_name)
@@ -1735,10 +1732,11 @@ def fn_preview_bundle(
         function_name=function_name,
     )
     repository = ListiniRepository()
+    # I legami nel periodo della versione, non a una data (2026-12-13):
+    # vedi `ListiniRepository.list_bundle_preview`.
     return repository.list_bundle_preview(
         versione_id=versione_id,
         articolo_padre_id=str(articolo_padre_id),
-        data_riferimento=data_riferimento or oggi_aziendale(),
     )
 
 
