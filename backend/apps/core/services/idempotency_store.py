@@ -8,14 +8,10 @@
 from __future__ import annotations
 
 import json
-import logging
 from dataclasses import dataclass
 from typing import Any
-from uuid import UUID, uuid4
 
-from django.db import connection, transaction
-
-logger = logging.getLogger(__name__)
+from django.db import connection
 
 
 @dataclass(frozen=True)
@@ -95,6 +91,16 @@ class IdempotencyStore:
         return int(row[0])
 
     # Scopo: Marca la richiesta idempotente come completata persistendo la response serializzata.
+    # ⭐ Il `tx_id` non si scrive (2026-12-13): lo assegna il trigger
+    #    `dbops.trgfn_tx_id_managed`, che a ogni scrittura dà alla riga la
+    #    transazione in corso. In un'unita' `ATOMICA` e' quella
+    #    dell'operazione (`handle_post_json` chiama qui dentro la sua
+    #    `transaction.atomic`); in una `A_PASSI` l'operazione non ha UNA
+    #    transazione, e il `tx_id` e' quello di questo UPDATE. Fino a questa
+    #    data il BE lo leggeva da `fn_get_or_create_session_tx_id()` e, se la
+    #    lettura falliva, ripiegava sul `request_id` o su un `uuid4()`: un id
+    #    che il trigger, trovandolo scritto dal chiamante, teneva, e che non
+    #    era ne' della transazione ne' del registro (registro-residui-aperti, voce sui lettori del `tx_id`).
     @staticmethod
     def mark_completed(
         *,
@@ -102,7 +108,6 @@ class IdempotencyStore:
         response_payload: dict[str, Any],
         request_id: str | None,
     ) -> None:
-        tx_id = IdempotencyStore._resolve_tx_id(request_id)
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -110,14 +115,16 @@ class IdempotencyStore:
                 SET
                     status = 'completed',
                     request_id = %s::uuid,
-                    tx_id = %s::uuid,
                     response_payload = %s::jsonb
                 WHERE idempotency_key = %s
                 """,
-                [request_id, str(tx_id), json.dumps(response_payload), idempotency_key],
+                [request_id, json.dumps(response_payload), idempotency_key],
             )
 
     # Scopo: Marca la richiesta idempotente come fallita senza perdere tracciabilita dello stato.
+    # ⚠️ Niente `tx_id` neanche qui: un `tx_id = NULL` esplicito lo riempiva
+    #    comunque il trigger con la transazione in corso, quindi diceva una
+    #    cosa che non succedeva.
     @staticmethod
     def mark_failed(*, idempotency_key: str, request_id: str | None) -> None:
         with connection.cursor() as cursor:
@@ -127,42 +134,11 @@ class IdempotencyStore:
                 SET
                     status = 'failed',
                     request_id = %s::uuid,
-                    tx_id = NULL,
                     response_payload = NULL
                 WHERE idempotency_key = %s
                 """,
                 [request_id, idempotency_key],
             )
-
-    # Scopo: Risolve il tx_id da contesto richiesta o da fallback per persistenza idempotency.
-    @staticmethod
-    def _resolve_tx_id(request_id: str | None) -> UUID:
-        # Prova ad agganciarsi al tx_id DB; fallback su UUID applicativo.
-        # ⚠️ Savepoint: dentro la transazione di un'operazione ATOMICA
-        #    (`handle_post_json`) una SELECT fallita senza savepoint
-        #    abortirebbe la transazione, e l'`except` qui sotto non la
-        #    riaprirebbe: l'UPDATE a `completed` subito dopo fallirebbe.
-        try:
-            with transaction.atomic(), connection.cursor() as cursor:
-                cursor.execute("SELECT dbops.fn_get_or_create_session_tx_id()")
-                row = cursor.fetchone()
-                if row is not None and row[0] is not None:
-                    value = row[0]
-                    if isinstance(value, UUID):
-                        return value
-                    return UUID(str(value))
-        except Exception:
-            # Il ripiego resta, ma non muto: un tx_id applicativo scollega la
-            # chiave dalla transazione DB, e senza questa riga non lo saprebbe
-            # nessuno.
-            logger.warning("idempotency.tx_id_db_non_disponibile", exc_info=True)
-
-        if request_id:
-            try:
-                return UUID(request_id)
-            except ValueError:
-                pass
-        return uuid4()
 
     # Scopo: Normalizza payload response in JSON serializzabile prima della persistenza idempotency.
     @staticmethod

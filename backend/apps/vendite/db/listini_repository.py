@@ -1079,9 +1079,9 @@ class ListiniRepository:
     #    a se': dal 2026-08-03 e' la seconda gamba della UNION in `list_righe`,
     #    perche' righe standalone e compositi sono UNA lista sola e devono
     #    essere paginati e contati insieme)
-    #   - list_bundle_preview(versione_id, padre_id, data_riferimento):
-    #     BoM corrente del padre LEFT JOIN prezzi gia' definiti, per
-    #     popolare il Dialog di editing
+    #   - list_bundle_preview(versione_id, padre_id):
+    #     i legami della distinta nel PERIODO della versione LEFT JOIN i
+    #     prezzi gia' definiti, per il Dialog (scrittura e sola lettura)
     #   - upsert_bundle(versione_id, padre_id, rows, validita_versione):
     #     batch INSERT/UPDATE/soft-delete delle righe bundle per quel
     #     padre, in transazione atomica.
@@ -1146,24 +1146,41 @@ class ListiniRepository:
         )
         return cursor.rowcount
 
-    # Scopo: Preview BoM corrente di un padre composito + LEFT JOIN sui
-    # prezzi gia' definiti in `listini_righe_componenti` per la versione
-    # listino target. Restituisce 1 riga per ogni `articoli_componenti`
-    # valida alla data; `prezzo_listino_bundle` NULL se non ancora
-    # definito (l'admin lo valorizza nel Dialog).
-    # `data_riferimento`: la data della distinta. Tipicamente = oggi o =
-    # validita versione listino (lower bound).
-    # ⛔ Quali legami stanno nella distinta a quella data lo dice
-    #    `catalogo.fn_distinta_alla_data` (sede unica: init e preview dei
-    #    documenti, guard dei componenti, vista articoli). Il filtro
-    #    `attivo` + `validita @>` non si ricopia qui: una copia diverge
-    #    (brief-db-revisione-catalogo, BE13). Data NULL -> nessuna riga.
+    # Scopo: I componenti del kit NELLA VERSIONE, coi prezzi bundle gia'
+    #        definiti: una riga per LEGAME della distinta il cui periodo tocca
+    #        quello della versione (2026-12-13).
+    # ⛔ Fino al 2026-12-13 leggeva la distinta di OGGI
+    #    (`fn_distinta_alla_data(padre, oggi)`). Una versione non e' un giorno:
+    #    nel suo periodo un legame si puo' chiudere e il suo successore
+    #    cominciare (distinta-dei-kit §4.1), e la versione ha un prezzo per
+    #    ciascuno (`upsert_bundle_componenti` interseca ogni legame col
+    #    periodo della versione). Con la distinta di oggi una bozza futura
+    #    non mostrava i legami che cominciano dopo oggi, una versione chiusa
+    #    perdeva quelli finiti, e il salvataggio — tabula rasa sul padre —
+    #    disattivava in silenzio i prezzi dei legami che il dialog non aveva.
+    #    ⚠️ Non e' la domanda di `fn_distinta_alla_data` («di che cosa e'
+    #    fatto il kit a una data»): qui la domanda e' su un periodo, e il DB
+    #    non ha ancora una sede per lei. ⏭️ Il filtro `attivo` + `validita &&`
+    #    e' quindi una COPIA della regola della distinta (BE13 di
+    #    brief-db-revisione-catalogo: «una copia diverge»), chiesta al team DB
+    #    come funzione del catalogo (registro-residui-aperti, 2026-12-13).
+    # ⭐ `legame_copre_periodo`: il legame vale per TUTTO il periodo della
+    #    versione. Se una riga non lo copre la distinta cambia dentro la
+    #    versione (un legame chiude, un altro comincia, anche di un componente
+    #    diverso), e la somma delle righe non e' il prezzo del kit in nessun
+    #    giorno: il dialog non la da'.
+    # ⭐ La chiave di una riga e' il LEGAME (`articolo_componente_id`), non il
+    #    componente: lo stesso articolo puo' tornare con due legami successivi,
+    #    e i due periodi (`legame_valido_dal`/`_al`) vanno a video.
+    # ⚠️ Un legame ha UN prezzo per versione: la scrittura ne inserisce uno
+    #    (intersezione dei due periodi). Il LATERAL prende il piu' recente se
+    #    ce ne fossero piu' d'uno attivi, che l'EXCLUDE ammette solo su
+    #    periodi disgiunti.
     def list_bundle_preview(
         self,
         *,
         versione_id: int,
         articolo_padre_id: str,
-        data_riferimento: date,
     ) -> list[dict[str, Any]]:
         sql = """
             SELECT
@@ -1181,6 +1198,9 @@ class ListiniRepository:
                 ac.coeff_qta                       AS quantita_componente,
                 ac.obbligatorio,
                 ac.esposizione_in_fattura,
+                ac.valido_dal                      AS legame_valido_dal,
+                ac.valido_al                       AS legame_valido_al,
+                ac.validita @> v.validita          AS legame_copre_periodo,
                 a.iva_id,
                 iva.codice                         AS iva_codice,
                 iva.aliquota_iva                   AS iva_aliquota,
@@ -1190,23 +1210,32 @@ class ListiniRepository:
                 -- Alias `prezzo_suggerito` per uniformita' col `ComponentiDialog`
                 -- FE che si attende quel campo come valore di pre-populating;
                 -- semantica listino: e' il prezzo bundle gia' definito.
-                -- Nota: NON proiettare lrc.validita (daterange) perche'
-                -- psycopg fallisce su `infinity` ("date too large after year
-                -- 10K"). Se servira' al FE, castarla a testo con
-                -- `to_char(...)` o estrarre lower/upper come date guardate.
+                -- Nota: NON proiettare le `validita` (daterange): psycopg
+                -- fallisce su `infinity` ("date too large after year 10K").
+                -- Gli estremi si leggono dalle colonne `valido_dal`/`valido_al`.
                 lrc.prezzo                         AS prezzo_suggerito
-              FROM catalogo.fn_distinta_alla_data(%s, %s) ac
+              FROM vendite.listini_versioni v
+              JOIN catalogo.articoli_componenti ac
+                ON ac.prodotto_id = %s::uuid
+               AND ac.attivo = TRUE
+               AND ac.validita && v.validita
               JOIN catalogo.articoli a            ON a.id = ac.componente_id
               LEFT JOIN catalogo.unita_misura um   ON um.id = a.uom_id
               LEFT JOIN config.iva iva             ON iva.id = a.iva_id
-              LEFT JOIN vendite.listini_righe_componenti lrc
-                ON lrc.listino_versione_id = %s
-               AND lrc.articolo_componente_id = ac.id
-               AND lrc.attivo = TRUE
-             ORDER BY a.codice NULLS LAST, ac.id
+              LEFT JOIN LATERAL (
+                    SELECT r.id, r.prezzo
+                      FROM vendite.listini_righe_componenti r
+                     WHERE r.listino_versione_id = v.id
+                       AND r.articolo_componente_id = ac.id
+                       AND r.attivo = TRUE
+                     ORDER BY r.valido_dal DESC, r.id DESC
+                     LIMIT 1
+              ) lrc ON TRUE
+             WHERE v.id = %s
+             ORDER BY a.codice NULLS LAST, ac.valido_dal, ac.id
         """
         with connection.cursor() as cursor:
-            cursor.execute(sql, [str(articolo_padre_id), data_riferimento, versione_id])
+            cursor.execute(sql, [str(articolo_padre_id), versione_id])
             return rows_to_list(cursor)
 
     # Scopo: Batch upsert dei prezzi bundle di un padre composito su

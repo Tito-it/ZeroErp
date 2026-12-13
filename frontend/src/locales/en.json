@@ -2618,7 +2618,11 @@
         "badge_approvazione_approved": "Approved",
         "badge_approvazione_rejected": "Rejected",
         "badge_approvazione_pending": "Pending approval"
-      }
+      },
+      "sola_lettura": "These prices are read-only: they cannot be changed here.",
+      "col_periodo": "Period",
+      "periodo_senza_fine": "no end",
+      "summary_piu_periodi": "{n} rows: the bill of materials changes within the version's period, so the kit price depends on the day"
     },
     "contratti": {
       "stato_info": {
