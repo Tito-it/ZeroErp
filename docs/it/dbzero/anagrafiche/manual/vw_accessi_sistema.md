@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `anagrafiche.vw_accessi_sistema`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 13 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -17,7 +17,7 @@
 >
 > Approfondimento funzioni:
 >
-> * [script.fn_categoria_accesso](/dbzero/script/funzioni/fn_categoria_accesso) — la categoria che decide il tab
+> * [script.fn_categorie_accesso](/dbzero/script/funzioni/fn_categorie_accesso) — la categoria di ogni credenziale, che decide il tab
 > * [script.fn_credenziali](/dbzero/script/funzioni/fn_credenziali) — tutte le credenziali, da cui la vista parte
 >
 > Guide:
@@ -40,7 +40,8 @@ Queste credenziali le governa il pannello dei processi: bloccarne una da qui fer
 insaputa. Il tab è la vista d'insieme; il drawer del processo, che il frontend apre da `processo_id`, resta il posto
 in cui si interviene su un processo.
 
-La vista tiene le credenziali che `script.fn_categoria_accesso` mette in `SISTEMA`: quelle con almeno una veste
+La vista tiene le credenziali che `script.fn_categorie_accesso` mette in `SISTEMA`, lette per insieme come fa
+«Altri accessi», senza una chiamata per riga: quelle con almeno una veste
 tecnica o una veste `API_CLIENT`. La categoria è una sola per credenziale, e `SISTEMA` vince sulle altre: una
 credenziale che fosse insieme di una persona e di sistema starebbe qui, e la segnala il presidio delle credenziali
 da sanare.
@@ -83,6 +84,8 @@ Niente secondo fattore: su una macchina non ha senso.
 ### Note di migrazione
 
 * 2026-10-02 — nasce con l'area Accessi, insieme al tab «Altri accessi».
+* 2026-12-13 — la categoria si legge per insieme da `script.fn_categorie_accesso`; prima `script.fn_categoria_accesso`
+  a ogni riga (`brief-db-accessi-area-clienti-residui`, D-RS-2).
 
 ---
 

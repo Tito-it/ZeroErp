@@ -118,3 +118,10 @@ id,codice,descrizione,schema_dati,vista_sql,attivo,data_insert,user_insert,multi
 117,anagrafiche.iscrizioni,Domande d'iscrizione,anagrafiche,vw_iscrizioni_lista,t,2026-12-08 00:00:00,SEED,f,t,3,PAGINA,f
 118,magazzino.trasferimenti,Trasferimenti di magazzino,magazzino,NULL,t,2026-12-12 00:00:00,SEED,f,t,3,PAGINA,f
 119,magazzino.trasferimento_righe,Righe di un trasferimento,magazzino,NULL,t,2026-12-12 00:00:00,SEED,f,t,3,COMPATTA,f
+120,pratiche.definizione_step,Step di una definizione di workflow,pratiche,NULL,t,2026-12-13 00:00:00,SEED,f,t,3,COMPATTA,f
+121,pratiche.step_canali,Canali di uno step di workflow,pratiche,NULL,t,2026-12-13 00:00:00,SEED,f,t,3,COMPATTA,f
+122,pratiche.step_handler_eventi,Handler di evento di uno step di workflow,pratiche,NULL,t,2026-12-13 00:00:00,SEED,f,t,3,COMPATTA,f
+123,pratiche.step_competenze,Competenze di uno step di workflow,pratiche,NULL,t,2026-12-13 00:00:00,SEED,f,t,3,COMPATTA,f
+124,pratiche.step_prerequisiti,Prerequisiti di uno step di workflow,pratiche,NULL,t,2026-12-13 00:00:00,SEED,f,t,3,COMPATTA,f
+125,pratiche.definizione_formule_tempo,Formule tempo di una definizione di workflow,pratiche,NULL,t,2026-12-13 00:00:00,SEED,f,t,3,COMPATTA,f
+126,pratiche.definizione_regole_generazione,Regole di generazione di una definizione di workflow,pratiche,NULL,t,2026-12-13 00:00:00,SEED,f,t,3,COMPATTA,f

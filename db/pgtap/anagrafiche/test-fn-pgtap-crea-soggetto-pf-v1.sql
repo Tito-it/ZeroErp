@@ -4,7 +4,8 @@
 --
 -- Test: dbops.fn_pgtap_crea_soggetto_pf — il soggetto PF della fixture nasce dalle madri
 -- Riferimento: brief-db-fornitore-privato-indirizzi §9.5, riga 7-bis; changeSet
---   20261116-22. Gemello di test-fn-pgtap-crea-soggetto-pg-v1.
+--   20261116-22. Gemello di test-fn-pgtap-crea-soggetto-pg-v1. Il soggetto di un
+--   altro stato: brief-db-accessi-area-clienti-residui, R-RS-1; changeSet 20261212-07.
 --
 -- Semantica attesa (il contratto, non l'implementazione):
 --   - testata e contatto di default li scrive la madre anagrafiche.fn_crea_soggetto_pf:
@@ -16,7 +17,10 @@
 --     se la natura li PRETENDE. Il caso REQUIRED su una persona fisica il seed non
 --     lo ha: si COSTRUISCE dentro la transazione;
 --   - una natura senza tipi obbligatori nasce senza indirizzi (costruita);
---   - una natura di persona giuridica la rifiuta la madre.
+--   - una natura di persona giuridica la rifiuta la madre;
+--   - natura e stato sono indipendenti: senza natura, in un altro stato nasce il
+--     privato, dello stato se lo stato ne ha uno, altrimenti quello della
+--     configurazione (le nature del seed sono italiane).
 --
 -- Elenco test (plan 9):
 --   1) senza natura: il privato, col sesso e senza partita IVA
@@ -28,6 +32,8 @@
 --   7) natura PF che pretende i dati societari (costruita): ci sono
 --   8) natura senza tipi obbligatori (costruita): nessun indirizzo
 --   9) una natura PG: la rifiuta la madre
+--  10) senza natura, in un altro stato: il privato, nello stato, senza partita IVA,
+--      con gli indirizzi obbligatori
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -36,7 +42,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 -- ⚠️ Vincoli DIFFERITI: senza questa riga il test smetterebbe di verificarli.
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(9);
+SELECT plan(10);
 
 CREATE TEMP TABLE t_ref AS
 SELECT (SELECT id FROM config.tipi_soggetto_dettaglio WHERE codice_interno = 'PR') AS pr,
@@ -62,6 +68,14 @@ $f$;
 -- ============================================================
 CREATE TEMP TABLE t_pr AS
 SELECT dbops.fn_pgtap_crea_soggetto_pf('Rossi') AS id;
+
+-- Il privato di un altro stato. Si costruisce qui, prima che il test 8 tolga gli
+--   obblighi alla matrice del privato.
+CREATE TEMP TABLE t_pr_estero AS
+SELECT dbops.fn_pgtap_crea_soggetto_pf('Muller', 'pgTAP', NULL,
+                                       (SELECT st.id FROM config.stati st WHERE st.codice_iso2 = 'DE')) AS id;
+CREATE TEMP TABLE t_pr_estero_mancanti AS
+SELECT pg_temp.obbligatori_mancanti((SELECT id FROM t_pr_estero)) AS n;
 
 SELECT is(
     (SELECT format('%s|%s|%s', s.tipo_soggetto_dettaglio_id = r.pr, s.sesso, s.partita_iva IS NULL)
@@ -141,6 +155,20 @@ SELECT is(
         $$SELECT dbops.fn_pgtap_crea_soggetto_pf('Societa', 'pgTAP', %s)$$, (SELECT sc FROM t_ref))),
     'E_SOGGETTO_CREAZIONE_NATURA_ERRATA',
     '9) una natura di persona giuridica: la rifiuta la madre (la PG ha il suo builder)');
+
+-- ============================================================
+-- Un altro stato
+-- ============================================================
+SELECT is(
+    (SELECT format('%s|%s|%s|%s', st.codice_iso2, s.tipo_soggetto_dettaglio_id = r.pr, s.partita_iva IS NULL,
+                   (SELECT n FROM t_pr_estero_mancanti))
+       FROM anagrafiche.soggetti s
+       JOIN config.stati st ON st.id = s.stato_id
+      CROSS JOIN t_ref r
+      WHERE s.id = (SELECT id FROM t_pr_estero)),
+    -- format() rende il booleano come t/f.
+    'DE|t|t|0',
+    '10) senza natura, in un altro stato: il privato, nello stato, senza partita IVA, con gli indirizzi obbligatori');
 
 SELECT * FROM finish();
 ROLLBACK;

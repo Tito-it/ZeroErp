@@ -9,7 +9,7 @@
 #        la alimenta.
 #
 #        Nasce dalla migrazione delle 34 liste del Gruppo A
-#        (docs/it/dev/work-in-progress/piano-migrazione-primevue-5.md §8-bis):
+#        (docs/it/dev/work-done/2026/piano-migrazione-primevue-5-storia.md §8-bis):
 #        269 colonne da configurare a mano sono un lavoro meccanico, e il
 #        meccanico si genera.
 #

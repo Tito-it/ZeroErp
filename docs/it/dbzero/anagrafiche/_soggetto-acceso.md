@@ -1,6 +1,6 @@
 ### 💡 Il soggetto acceso, i suoi ruoli e i suoi contatti
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 13 dicembre 2026
 
 Il soggetto è un censimento di pochi dati: il «non più» di un rapporto si dice sul **ruolo** (il fornitore
 spento, il cliente chiuso), non sul soggetto. Il soggetto si spegne (`anagrafiche.soggetti.attivo` a falso)
@@ -58,7 +58,9 @@ tutti e due al COMMIT, così che l'ultimo contatto si possa sostituire nella ste
 * **quando un contatto se ne va**, `anagrafiche.trgfn_contatti_guard_soggetto_senza_contatti`: cancellato, o
   passato a un altro soggetto. Si giudica il soggetto che il contatto lascia.
 
-Il rifiuto è `E_SOGGETTO_NO_CONTATTI`. La cancellazione del soggetto porta via i suoi contatti senza giudicarli.
+Il rifiuto è `E_SOGGETTO_NO_CONTATTI`, col bersaglio `SOGGETTO` sul soggetto giudicato
+(`script.fn_bersaglio_di_riga`): chi vede il rifiuto apre il soggetto
+e ne corregge i contatti. La cancellazione del soggetto porta via i suoi contatti senza giudicarli.
 Due transazioni che tolgono ciascuna l'ultimo contatto di un contesto diverso dello stesso soggetto si mettono in
 fila sulla riga del soggetto (`FOR NO KEY UPDATE`), e la seconda trova il soggetto senza contatti.
 

@@ -4,7 +4,7 @@
 > **Da dove viene**: tre giorni di lavoro nell'agosto 2026, e ogni regola qui
 > sotto è costata un difetto vero. Storia e misure:
 > `docs/it/dev/work-done/2026/brief-db-pgtap-runner-rls-baseline.md`.
-> **Ultimo aggiornamento**: 10 dicembre 2026
+> **Ultimo aggiornamento**: 13 dicembre 2026
 
 ## La cosa da sapere per prima
 
@@ -151,7 +151,8 @@ Costruire i casi significa costruire anche **l'azienda e chi ci lavora**:
 | un cliente fatturabile (soggetto → CL → istanza → BA); senza utility, la prima che l'azienda del BA gestisce | `dbops.fn_pgtap_crea_cliente_ba('<etichetta>'[, utility, emittente_sr])` |
 | un **conto in più** sullo stesso cliente, su un'altra azienda (la veste `CLIENTE` per azienda): col suo operatore in contesto | `dbops.fn_pgtap_crea_cliente_ba('<etichetta>', NULL, <emittente_sr>, <soggetto_ruolo_id>)` |
 | un soggetto con un ruolo e basta (CL, FO, BANK_B…) | `dbops.fn_pgtap_crea_soggetto_pg(...)` + `fn_pgtap_crea_soggetto_ruolo(..., 'CL')` |
-| una **persona fisica** già valida — privato o ditta individuale, con i suoi indirizzi obbligatori — **senza** risorsa umana né identità | `dbops.fn_pgtap_crea_soggetto_pf('<cognome>'[, '<nome>'[, <natura_id>]])` |
+| una **persona giuridica di un altro stato**, anche con l'identificativo fiscale di un soggetto italiano (la chiave è stato più identificativo: il padre e il figlio di un conto su due soggetti). La natura ammette i dati societari facoltativi: lo stato non ha forme giuridiche, e la natura di default li pretende | `dbops.fn_pgtap_crea_soggetto_pg('<ragione sociale>', 4, <stato_id>[, '<partita IVA>'])` |
+| una **persona fisica** già valida — privato o ditta individuale, con i suoi indirizzi obbligatori — **senza** risorsa umana né identità; anche di un altro stato (senza natura, il privato) | `dbops.fn_pgtap_crea_soggetto_pf('<cognome>'[, '<nome>'[, <natura_id>[, <stato_id>]]])` |
 | un **super admin** (senza azienda, come in produzione) | `dbops.fn_pgtap_crea_operatore_umano('<etichetta>', p_super_admin := true)` — sotto, §«Un super admin non ha un'azienda» |
 | **un profilo di accesso**, con le sue aree e azioni, dal verbo vero chiamato da un super admin costruito | `dbops.fn_pgtap_scrivi_profilo_accesso('<tipo>', '<codice>', '<descrizione>'[, <aree>[, <azioni>[, <campi>]]])` — gli argomenti del verbo `config.fn_scrivi_profilo_accesso` |
 | **un profilo legato a un'identità**, dal verbo vero chiamato da un super admin costruito | `dbops.fn_pgtap_lega_profilo_identita(<profilo_id>, <identita_id>)` |
@@ -166,6 +167,7 @@ Costruire i casi significa costruire anche **l'azienda e chi ci lavora**:
 | cambiare la **struttura di un articolo già usato**, dalla porta vera e come super admin costruito | `dbops.fn_pgtap_articolo_correggi_struttura(<articolo_id>, <campi>)` |
 | **articoli dentro una versione di listino**: una riga attiva per articolo, con prezzo e periodicità (va chiamato prima di usare l'articolo: ne allinea la tipologia) | `dbops.fn_pgtap_listino_aggiungi_articoli(<versione_id>, ARRAY[<articolo_id>, …][, <prezzo>[, '<periodicita>']])` |
 | un **cliente completo**: il cliente fatturabile più la riga di `anagrafiche.clienti`, nello stato chiesto e con le date che lo stato pretende (contesto aperto prima) | `dbops.fn_pgtap_crea_cliente('<etichetta>'[, utility, emittente_sr[, '<stato>']])` |
+| lo **stesso cliente completo su un'altra azienda** (la riga di `anagrafiche.clienti` su due aziende): col ruolo cliente del primo e l'operatore dell'altra azienda in contesto | `dbops.fn_pgtap_crea_cliente('<etichetta>', NULL, <emittente_sr>, p_soggetto_ruolo_id := <soggetto_ruolo_id>)` |
 | un'**azienda senza operatore** (emittente con la valuta): da sola non la vede nessun test | `dbops.fn_pgtap_crea_emittente()` |
 | un **magazzino** dell'azienda di chi agisce (contesto aperto prima) | `dbops.fn_pgtap_crea_magazzino('<codice>', <usa_ubicazioni>)` |
 | un **indirizzo** fabbricato: gli indirizzi sono dati di macchina, le vie sono seed | `dbops.fn_pgtap_crea_indirizzo_dettaglio('<etichetta>')` |
