@@ -3019,7 +3019,7 @@ funzione: è una **tabella**, quella dei legami di profilo.
 * **Il cancello dell'ambiente è vero.** `fn_provisiona_dati_di_sviluppo` parte solo se
   `dbops.fn_dati_di_sviluppo_ammessi_su_valori(script.fn_ambiente_installazione())` lo ammette, e l'app ha solo `r` su
   `dbops.installazione`.
-* **Il brief vicino.** [brief-db-accessi-area-clienti](../../work-in-progress/brief-db-accessi-area-clienti.md) §2.4, passo 3c (aspetta il
+* **Il brief vicino.** [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §2.4, passo 3c (aspetta il
   passo 3b del BE): l'app perde l'`UPDATE` di `attivo` e il `DELETE` su `anagrafiche.identita_digitali`;
   `fn_accendi_veste` e `fn_riattiva_utente_tecnico` diventano DEFINER; si ritira `fn_crea_operatore_v2`. I **verbi di
   creazione** sono gli stessi del 10-bis: scrivono la veste e, insieme, i legami e lo scope.

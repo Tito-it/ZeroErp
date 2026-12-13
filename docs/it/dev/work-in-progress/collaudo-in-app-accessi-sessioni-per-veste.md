@@ -5,7 +5,7 @@
 > [brief-be-accessi-credenziale-e-vesti.md](../work-done/2026/brief-be-accessi-credenziale-e-vesti.md)
 > (§2 il collaudo di D-5, §1 la revoca D-4 e A-6), nel
 > [piano accessi](../work-done/2026/piano-be-fe-accessi-credenziale-e-vesti.md) §4.3-bis e, per la regola
-> della revoca a DB, nel [brief DB accessi](brief-db-accessi-area-clienti.md) §2 e §5.3. Qui c'è solo **cosa
+> della revoca a DB, nel [brief DB accessi](../work-done/2026/brief-db-accessi-area-clienti.md) §2 e §5.3. Qui c'è solo **cosa
 > fare, cosa deve succedere, e cosa fare se non succede**.
 >
 > **Perché esiste.** Il codice è chiuso su tutti i lati: le sessioni per veste dal 2026-10-02, la revoca

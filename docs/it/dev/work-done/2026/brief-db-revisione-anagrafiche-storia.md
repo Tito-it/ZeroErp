@@ -48,11 +48,11 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettagli
   * [x] Per ogni tema: qui, nel brief vicino o in un brief nuovo; l'ordine dei giri (Tid, 2026-11-23, §17.1)
   * [x] S4: la chiave è la coppia CF e P.IVA. S53: tema proprio (T12). S64 e S67 vanno nel brief degli accessi (T9)
     (Tid, 2026-11-23)
-  * [x] Il brief nuovo di T9: [brief-db-accessi-area-clienti](../../work-in-progress/brief-db-accessi-area-clienti.md), aperto il 2026-11-25
+  * [x] Il brief nuovo di T9: [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md), aperto il 2026-11-25
   * [ ] Il brief nuovo di T6; S1 scritta in `sviluppo-gestione-clienti-v2`
 * **Fase 7 — Le ricadute sul backend** (team BE/FE)
   * [x] R-BE6: le due scritture del portale su credenziale e veste (§16.3). La veste è chiusa (accessi 3c); la
-    credenziale, con Q-BE-3, è passata a [brief-db-accessi-area-clienti](../../work-in-progress/brief-db-accessi-area-clienti.md) §5.6.6
+    credenziale, con Q-BE-3, è passata a [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.6.6
     (Tid, 2026-11-29)
   * [x] `docs/it/backend/anagrafiche/manual/api_emittenti_fiscali.md`, riga 90: nomina
     `trgfn_emittenti_fiscali_guard_attivo`, che non esiste (§15.2)
@@ -169,7 +169,7 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettagli
   * [x] Q-BE-1: baseline pgTAP dei modificati e B-7 verdi, nessuna riga da allineare (Tid, 2026-11-29)
   * [x] Q-BE-1: commit (`1bcb50f31`, 2026-11-29)
   * [x] Q-BE-1: la richiesta al BE (§28.6): fatta e provata (team BE/FE, 2026-11-29, §30); committata (`f698949ec`)
-  * [x] Q-BE-3: spostata, con R-BE6, a [brief-db-accessi-area-clienti](../../work-in-progress/brief-db-accessi-area-clienti.md) §5.6.6
+  * [x] Q-BE-3: spostata, con R-BE6, a [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.6.6
     (Tid, 2026-11-29): la credenziale del cliente si progetta una volta, col giro dell'iscrizione
   * [x] Q-BE-4: analisi sul catalogo, guide, proposte D-QBE4-1 … -3 (2026-11-29, §29)
   * [x] Q-BE-4: D-QBE4-1 … -3 come proposte, via e range `20261128-36 … -38` (Tid, 2026-11-29)
@@ -265,7 +265,7 @@ numerazione originale: §27-§31 e §33 sono qui sotto, gli altri nel documento 
   * [x] Q-BE-1: baseline pgTAP dei modificati e B-7 verdi, nessuna riga da allineare (Tid, 2026-11-29)
   * [x] Q-BE-1: commit (`1bcb50f31`, 2026-11-29)
   * [x] Q-BE-1: la richiesta al BE (§28.6): fatta e provata (team BE/FE, 2026-11-29, §30); committata (`f698949ec`)
-  * [x] Q-BE-3: spostata, con R-BE6, a [brief-db-accessi-area-clienti](../../work-in-progress/brief-db-accessi-area-clienti.md) §5.6.6
+  * [x] Q-BE-3: spostata, con R-BE6, a [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.6.6
     (Tid, 2026-11-29): la credenziale del cliente si progetta una volta, col giro dell'iscrizione
   * [x] Q-BE-4: analisi sul catalogo, guide, proposte D-QBE4-1 … -3 (2026-11-29, §29)
   * [x] Q-BE-4: D-QBE4-1 … -3 come proposte, via e range `20261128-36 … -38` (Tid, 2026-11-29)
@@ -3242,7 +3242,7 @@ di ognuna, le decisioni prese da Tid sul ritorno e le domande al team DB. T8a è
   quando l'articolo ha regole sue**, che prima bastavano (`COALESCE` sulle regole). Prima il BE riceveva NULL e
   rispondeva `E_CONFIG_MANCANTE` per la sola attività. È voluto? Se no: la riga non chiama i parametri
   dell'emittente quando l'emittente è NULL. §25.9.1 censiva il lettore senza questo caso.
-* ⚠️ **Spostata** a [brief-db-accessi-area-clienti](../../work-in-progress/brief-db-accessi-area-clienti.md) §5.6.6 (Tid, 2026-11-29), con
+* ⚠️ **Spostata** a [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.6.6 (Tid, 2026-11-29), con
   R-BE6: la si risponde lì, col giro dell'iscrizione. **Q-BE-3 — La credenziale dell'invito del portale (R-BE6).** `PortaleRepository.create_auth_user_portale` fa
   un `INSERT INTO django.auth_user` scritto a mano: copia di `anagrafiche.fn_crea_auth_user` senza il TRIM e senza i
   suoi guard (`E_ADMIN_USERNAME_DUPLICATO`, `E_ADMIN_EMAIL_DUPLICATA` senza distinguere maiuscole; oggi una corsa

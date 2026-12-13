@@ -2,13 +2,18 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-12
 
-**Riparte: il [brief DB unico](brief-db-accessi-area-clienti.md), con la chiusura**: i giri del modello sono tutti
-fatti e committati, e aspetta il controllo di Tid sulle pagine dell'iscrizione e la suite pgTAP intera. Questa analisi
-**resta aperta dopo la chiusura del brief** (Tid, 2026-12-12) per due cose: D-M6, che aspetta il cantiere del negozio,
+**Riparte: il team BE/FE con la guida multi-face (riga 4); Tid col collaudo a video (riga 5).** Il
+[brief DB unico](../work-done/2026/brief-db-accessi-area-clienti.md) è **chiuso e archiviato** il 2026-12-12, con la
+suite pgTAP intera verde: i giri del modello sono tutti fatti e committati. Questa analisi **resta aperta** (Tid,
+2026-12-12) per due cose: D-M6, che aspetta il cantiere del negozio,
 e la riscrittura della guida multi-face (riga 4). È il **modello**: le decisioni sono prese (§2, §7) e non si
 riaprono qui. Il lavoro chiuso del brief sta nel suo archivio,
-[brief-db-accessi-area-clienti-storia](../work-done/2026/brief-db-accessi-area-clienti-storia.md); i residui, nella
-bozza [brief-db-accessi-area-clienti-residui](brief-db-accessi-area-clienti-residui.md).
+[brief-db-accessi-area-clienti-storia](../work-done/2026/brief-db-accessi-area-clienti-storia.md); i residui, nel brief
+[brief-db-accessi-area-clienti-residui](brief-db-accessi-area-clienti-residui.md) (aperto, non iniziato).
+
+⚠️ Fino al 2026-12-12 qui c'era «Riparte: il brief DB unico, con la chiusura: … aspetta il controllo di Tid sulle
+pagine dell'iscrizione e la suite pgTAP intera»: la suite è verde, il brief è archiviato, e le pagine sono passate al
+copione del collaudo (§5-bis).
 
 ⚠️ Fino al 2026-12-12 qui c'era «Riparte: il brief DB unico …: Tid con l'`EXPLAIN` del cruscotto, poi la sessione DB
 con le richieste R-A e R-B6-2, il team BE/FE con la parte A dell'iscrizione»: fatti.
@@ -16,12 +21,12 @@ con le richieste R-A e R-B6-2, il team BE/FE con la parte A dell'iscrizione»: f
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | ~~Tid~~ | ~~D-M4 … D-M8, D-R1 … D-R5~~ decise il 2026-11-25; ~~D-M9~~ il 2026-11-28 | §7 | — |
-| 2 | sessione DB | Il **brief DB unico**: ~~R-4, la veste cliente unica per azienda, l'iscrizione da sé, le richieste R-A, R-B6-2, l'8-bis, il punto 26 e i ritiri dei rami shop~~ (fatti; ✅ 2026-12-12 tutti committati). Resta la chiusura | brief DB | il controllo di Tid sulle pagine, la suite pgTAP |
+| 2 | sessione DB | Il **brief DB unico**: ~~R-4, la veste cliente unica per azienda, l'iscrizione da sé, le richieste R-A, R-B6-2, l'8-bis, il punto 26 e i ritiri dei rami shop~~ (fatti; ✅ 2026-12-12 tutti committati). ✅ 2026-12-12 chiuso e archiviato in `work-done/2026/` | brief DB | — |
 | 3 | team BE/FE | Una porta clienti, la scelta «per chi», l'iscrizione, il ritiro della porta shop: le porte e le policy dell'iscrizione sono fatte; il form di login segue la porta (2026-12-11); ~~il profilo del cliente (R-PROFILO-1), la parte A (le pagine anonime), i ritiri~~ (✅ 2026-12-12, committati) | §5.2, §5.3; brief DB | — |
 | 4 | team BE/FE + doc | La guida multi-face riscritta sul modello nuovo (aggiornata a pezzi col lavoro; la riscrittura resta) | §6 | 2, 3 |
-| 5 | Tid | Il collaudo a video dell'iscrizione e dell'area clienti ([copione della porta e dell'invito](collaudo-in-app-accessi-clienti-invito-e-porta.md)) | — | 3 |
+| 5 | Tid | Il collaudo a video dell'iscrizione e dell'area clienti ([copione della porta e dell'invito](collaudo-in-app-accessi-clienti-invito-e-porta.md), §5-bis per l'iscrizione da sé, col link «Iscriviti» dal login della porta) | — | — |
 
-**Decisioni aperte di Tid:** D-M6 (§7), che aspetta il cantiere del negozio; quelle del brief DB stanno nel brief.
+**Decisioni aperte di Tid:** D-M6 (§7), che aspetta il cantiere del negozio. Il brief DB è chiuso: le sue decisioni sono tutte prese.
 **Da committare:** questa testata, aggiornata il 2026-12-12.
 
 ## 0. Il piano da percorrere
@@ -134,7 +139,7 @@ come un operatore sceglie l'azienda. Da lì vede solo i dati di quel soggetto.
   (dall'operatore, dall'area clienti, dal negozio).
   ⚠️ **Corretta da D-IS-4** (Tid, 2026-12-03): con una porta per azienda (D-IS-1-bis) il cliente vede solo ciò che è
   suo **presso l'azienda della porta**. Se l'azienda stia sulla veste o solo sulla porta è D-VA-1, aperta:
-  [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.9.
+  [brief-db-accessi-area-clienti](../work-done/2026/brief-db-accessi-area-clienti.md) §5.9.
 - Il **negozio** (catalogo, carrello, ordine) è una funzione dell'area clienti, non una porta. Quali clienti la
   vedono è D-M6.
 - I **fornitori** restano una porta a sé: è un altro rapporto, con altri dati. La stessa generalizzazione (un
@@ -173,7 +178,7 @@ Un meccanismo solo, per privati e partite IVA:
 ```
 
 ⚠️ **I passi 3 e 4 si fanno alla conferma** (D-IS-3, Tid, 2026-12-03,
-[brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.6.5): fino al clic la domanda aspetta in una
+[brief-db-accessi-area-clienti](../work-done/2026/brief-db-accessi-area-clienti.md) §5.6.5): fino al clic la domanda aspetta in una
 tabella a parte, che non è anagrafica, e quella mai confermata scade senza lasciare niente. Così un'email scritta
 male, un robot o un estraneo che scrive il codice fiscale di un altro non lasciano soggetti né conti, che non si
 cancellano.

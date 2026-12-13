@@ -3,7 +3,7 @@
 > **Ultima revisione: 2026-12-08** (Tid). Archivio dei giri chiusi del brief degli accessi e dell'area clienti,
 > aperto il 2026-11-25. Il documento vivo, con chi riparte, il piano a spunta, l'iscrizione da sé (§5.6), S-T5-a
 > (§5.7) e i lotti dell'iscrizione ancora da fare (§5.15), è
-> [brief-db-accessi-area-clienti.md](../../work-in-progress/brief-db-accessi-area-clienti.md).
+> [brief-db-accessi-area-clienti.md](brief-db-accessi-area-clienti.md).
 > Qui, con la **numerazione originale**, perché le testate dei changeSet, i pgTAP, il codice BE e gli altri
 > documenti citano i paragrafi: le decisioni e il giro 1, la veste revocata (§1-§2), il censimento (§3), il passo 3b
 > col BE/FE (§4), il giro 2 (§5.1-§5.2), il passo 3c (§5.3), il giro 3 (§5.4), il giro 4 col piano BE/FE e B5

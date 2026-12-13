@@ -4,7 +4,7 @@
 
 ✅ **Chiuso e archiviato il 2026-11-27** (decisione di Tid). Riparte **Tid** col collaudo a video di D-5, che vive
 nel copione [collaudo-in-app-accessi-sessioni-per-veste](../../work-in-progress/collaudo-in-app-accessi-sessioni-per-veste.md): è l'unica cosa che resta, e non riapre questo brief. D-4 e A-6 sono committati (`53420a057`, il passo 3b del
-[brief DB unico](../../work-in-progress/brief-db-accessi-area-clienti.md) §4.1). Il §4 è fatto e committato il 2026-11-27, con la verifica (`/verifica`) e i suoi due seguiti (§4.1).
+[brief DB unico](brief-db-accessi-area-clienti.md) §4.1). Il §4 è fatto e committato il 2026-11-27, con la verifica (`/verifica`) e i suoi due seguiti (§4.1).
 Smoke Python e suite Django lanciati da Tid il 2026-11-27: verdi.
 
 | # | Chi | Che cosa | Dove | Aspetta |

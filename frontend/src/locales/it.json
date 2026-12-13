@@ -7062,6 +7062,7 @@
   },
   "iscrizione": {
     "titolo": "Iscriviti",
+    "link_login": "Non hai ancora un accesso? Iscriviti",
     "intro": "Compila i tuoi dati: ti manderemo un'email con il link per completare l'iscrizione.",
     "utility": "Servizio",
     "referente": "Referente",
