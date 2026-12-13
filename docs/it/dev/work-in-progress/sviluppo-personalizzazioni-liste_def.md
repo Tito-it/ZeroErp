@@ -24,8 +24,8 @@ documento.
 > DEF-7 («non necessaria», 2026-08-22) vivono nel
 > [consuntivo in work-done](../work-done/2026/consuntivo-personalizzazioni-liste-def.md),
 > con le convenzioni da rispettare per ogni lista nuova. Lo stato del roll-out
-> delle liste su `<ListaConfigurabile>` sta nel
-> [piano-migrazione-primevue-5.md](piano-migrazione-primevue-5.md) §8-bis.
+> delle liste su `<ListaConfigurabile>` si legge da `frontend/scripts/datatable.baseline.json`; la sua storia sta
+> nell'[archivio del piano PrimeVue 5](../work-done/2026/piano-migrazione-primevue-5-storia.md) §8-bis.
 > **Piano madre**: [sviluppo-personalizzazioni-liste.md](../work-done/2026/sviluppo-personalizzazioni-liste.md) (Blocchi A..F).
 
 ---

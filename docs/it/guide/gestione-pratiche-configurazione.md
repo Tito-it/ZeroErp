@@ -1,5 +1,7 @@
 # Pratiche — Configurazione e opzioni del workflow (appendice operativa)
 
+> **Ultimo aggiornamento**: 13 dicembre 2026
+
 > **Appendice** di [Gestione Pratiche e Workflow](gestione-pratiche.md). Mentre la
 > guida descrive il **modello**, qui si raccoglie il **come configurarlo**: ricette
 > operative per definire i workflow e le loro opzioni. Documento **vivo**: cresce con
@@ -23,9 +25,12 @@ All'esecuzione, ogni template genera **flussi** (`pratiche.flussi`) dentro la pr
 ogni flusso ha uno **stato** (DA_ESEGUIRE → IN_CORSO → COMPLETATO) e un **esito**
 (POSITIVO / NEGATIVO / PARZIALE / NON_APPLICABILE) registrato alla chiusura.
 
-> **Dove si configura oggi**: la definizione di tipi/template/prerequisiti avviene via
-> **seed DB** (changeset Liquibase in `80_data/...`), non c'è ancora una UI di
-> amministrazione del workflow. Le ricette sotto indicano i campi da valorizzare.
+> **Dove si configura oggi**: il workflow standard (il *preset*) nasce dal **seed DB**
+> (changeset Liquibase in `80_data/...`). Per un'azienda se ne ricava una sua **edizione**, che
+> l'amministratore modifica dalla pagina *Amministrazione software → Definizioni workflow*: l'edizione nasce
+> in **bozza**, e in bozza si cambiano gli step, i loro canali, handler di evento, competenze e
+> prerequisiti, e gli archi fra step (formule tempo, regole di generazione); pubblicata, non si
+> modifica più e se ne prepara una versione nuova. Le ricette sotto indicano i campi da valorizzare.
 
 ## 2. Creare un flusso (un template di step)
 
@@ -211,7 +216,7 @@ Regole:
 | Attività UI da flusso (apri preventivo/offerta/contratto) | ✅ disponibile | §2.2 |
 | Handler di dominio + handler di evento | ✅ disponibile | §2.1 · [Handler Django](gestione-pratiche.md#handler-django-registry-pattern) |
 | Link parametrico a documento versionato (`meta.ref_stable_key`/`follow_active`) | 🟠 in adozione (1° consumatore: preventivi) | §7 |
-| UI di amministrazione del workflow (no-seed) | ⏳ futuro | — |
+| UI di amministrazione del workflow: edizioni per azienda, in bozza | ✅ disponibile | §1 · pagina *Definizioni workflow* |
 
 > Aggiornare questa tabella e le sezioni §2–§3 a ogni nuova opzione di configurazione
 > introdotta.

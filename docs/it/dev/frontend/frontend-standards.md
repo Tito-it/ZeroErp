@@ -3,7 +3,7 @@
 > Questo documento definisce le regole di progettazione e sviluppo dell'interfaccia utente di ZeroERP.
 > È vincolante per qualsiasi contributo al frontend. Le deroghe devono essere documentate e motivate.
 >
-> Ultimo aggiornamento: 26 settembre 2026
+> Ultimo aggiornamento: 13 dicembre 2026
 >
 > Vedi anche:
 >
@@ -361,7 +361,7 @@ le manca il paginator, non la natura. Si monta con
 `useDrawerTabLista` + `<DrawerTabLista>` (2026-09-01), che sono
 `useListaConfigurabilePage` + `<ListaConfigurabile>` più il legame col padre.
 ⭐ Il criterio in tre domande sta nel
-[piano PrimeVue 5 §Gruppo B](../work-in-progress/piano-migrazione-primevue-5.md),
+[piano PrimeVue 5 §Gruppo B](../work-done/2026/piano-migrazione-primevue-5-storia.md), oggi nel suo archivio,
 riscritto il giorno in cui il secondo caso è emerso.
 
 ⭐ **La matrice slot/override ha il suo building block: `MatriceOverride`**
@@ -1811,7 +1811,7 @@ Quando una pagina contiene piu' sezioni correlate (es. Gestione Geografica con 6
 > vecchio.
 > ⚠️ La versione di PrimeVue in uso si legge in `frontend/package.json`, non qui:
 > ciò che questa sezione fissa è **quale API si usa**, e quella non cambia con la
-> patch. Il salto alla generazione successiva ha un piano suo
+> patch. La generazione successiva non si adotta, per la licenza, e l'uscita da PrimeVue ha un piano suo
 > ([piano-migrazione-primevue-5.md](../work-in-progress/piano-migrazione-primevue-5.md)).
 
 - Usare `Tabs` con `lazy` (carica il contenuto solo quando il tab è attivo)

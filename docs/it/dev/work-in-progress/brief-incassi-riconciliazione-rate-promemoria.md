@@ -1171,7 +1171,7 @@ scaduto / insoluto / da incassare, con solleciti e colorazioni — **richiede la
 fattura già incassata.
 
 Se e quando la lista si farà, valgono i cinque prerequisiti di
-[piano-migrazione-primevue-5.md](piano-migrazione-primevue-5.md), e il primo è
+[piano PrimeVue 5](../work-done/2026/piano-migrazione-primevue-5-storia.md) («Cosa serve davvero per convertire una lista», oggi nel suo archivio), e il primo è
 lavoro BE vero: **non esiste una rotta scadenze paginata**.
 
 #### ⭐ NOTA del 2026-08-24 — **il vincolo che teneva chiuso lo scadenzario è caduto**

@@ -1,0 +1,186 @@
+# Registro dei residui aperti — archivio delle voci chiuse
+
+> **Ultima revisione: 2026-12-13.** Archivio del
+> [registro dei residui aperti](../../work-in-progress/registro-residui-aperti.md): le voci che si sono chiuse, o che
+> sono passate a un brief, col testo che avevano nel registro il giorno in cui ne sono uscite. Il registro tiene solo
+> ciò che è aperto; il suo indice, una riga per voce, sta in `.codex/PROJECT_CONTEXT.md`.
+>
+> **Come si tiene.** Quando un residuo si chiude, la voce esce dal registro e da PROJECT_CONTEXT ed entra **qui, in
+> testa a § «Le voci chiuse»**, con la data, chi l'ha chiusa e dove (commit, changeSet, brief), e sotto il testo
+> com'era, senza riscriverlo: i numeri dentro sono fatti datati. Una voce chiusa solo in parte resta nel registro;
+> qui entra il pezzo chiuso. I percorsi `work-done/…` e `work-in-progress/…` dentro le voci sono relativi a
+> `docs/it/dev/`.
+>
+> Nato il 2026-12-13: vi sono entrate le voci chiuse dal 2026-12-09 (il loro testo è stato ripreso dai commit che le
+> hanno tolte) e la testata delle revisioni del registro fino al 2026-12-13 (§ in fondo). Le voci chiuse prima del
+> 2026-12-09 sono uscite dal registro senza archivio: il loro testo è nella storia git del file e, per i cantieri
+> chiusi, nel brief d'origine.
+
+## Le voci chiuse
+
+### I due residui di `VersioneDrawer` — chiusi il 2026-12-13
+
+Chiusi dal BE/FE in `e8b044c85`: fuori bozza il dialog dei prezzi del kit si apre in sola lettura col motivo del
+registro; spec nuovi `ComponentiDialog.spec.js` e `VersioneDrawer.spec.js` (i motivi del registro per gesto). Dalla
+stessa revisione è nata la voce «I legami della distinta in un periodo non hanno una sede nel DB», che resta nel
+registro.
+
+- **Residui di `work-done/2026/brief-db-stati-documento-dal-vocabolario.md`** (FE, ereditati il 2026-11-15 dalla
+  chiusura, giro 6f-ter):
+  - ⏭️ **i prezzi del kit di una versione non in bozza non si vedono**: `VersioneDrawer.openBundleDialog` non
+    apre il dialog quando `prezzi_bundle_blocco_*` della versione dice un motivo, quindi su una versione attiva o
+    chiusa i prezzi dei componenti non si leggono. Strada: aprirlo in sola lettura (la scrittura resta del guard
+    `trgfn_listini_righe_comp_guard_immutabilita_v5`). Miglioria, non un difetto del modello;
+  - ⏭️ **`VersioneDrawer.vue` senza uno spec sui motivi del registro**: le sei azioni (`AGGIUNGI_RIGA_LISTINO`,
+    `VARIA_PREZZI_LISTINO`, `PREZZI_BUNDLE_LISTINO`, `PERIODICITA_KIT_LISTINO`, `MODIFICA_RIGA_LISTINO`,
+    `RETTIFICA_RIGA_LISTINO`) leggono il motivo con `useAzioneRiga`, che ha il suo spec; il cablaggio nel drawer
+    (quale riga, versione o riga di listino, dà il motivo a quale gesto) non ne ha uno.
+
+### Il ripiego di `IdempotencyStore._resolve_tx_id` — chiuso il 2026-12-13
+
+Chiuso dal BE in `e8b044c85`: `mark_completed` e `mark_failed` non scrivono più il `tx_id`, lo assegna il trigger
+`trgfn_tx_id_managed`, e il ripiego esce col metodo. È un pezzo della voce «I lettori applicativi del `tx_id` contano
+sulla nascita della riga?», che **resta aperta** nel registro per il censimento dei lettori. Il pezzo chiuso diceva:
+
+> E il ripiego di `IdempotencyStore._resolve_tx_id`: se la `SELECT dbops.fn_get_or_create_session_tx_id()`
+> fallisce scrive il `request_id` o un `uuid4()`, cioè un `tx_id` che non è della transazione né del registro;
+> proposta: togliere il ripiego e scrivere `tx_id = NULL`, come fa già `mark_failed`.
+
+### `error_detail` con la riga `CONTEXT:` — chiusa il 2026-12-13
+
+Chiusa dal BE in `e8b044c85`: nel digest dei presidi un testo su più righe resta su una riga dell'elenco. Era una
+delle voci dei residui di `work-done/2026/brief-db-presidio-job-run-a-chi-tocca.md`, le altre restano nel registro.
+
+- **`error_detail` con la riga `CONTEXT:`** (§5, visto nel collaudo del 2026-10-18): per un errore PL/pgSQL
+  `registered_job` scrive `str(exc)`, che porta il `CONTEXT` del driver su una riga nuova, e il digest stampa la
+  voce spezzata. BE;
+
+### Le colonne «predefinito» delle liste col `formato = predefinito` — chiusa il 2026-12-13
+
+La parte DB è del 2026-12-04; il FE ha tolto gli ultimi due slot in `e8b044c85` (il terzo era uscito il 2026-12-11
+con `bc43887d6`).
+
+- **Le colonne «predefinito» delle liste col `formato = predefinito`** (richiesta al team DB, 2026-11-26, nata
+  dall'estrazione del BB FE `PredefinitoSegno`, frontend-standards §«Predefinito — la voce scelta fra le altre»).
+  La parte DB è fatta il 2026-12-04: nel seed `80_data/sql/ui/lista_colonna.csv` passano a `formato = predefinito`
+  le righe 269 (lista 19, `is_default` del billing account), 311 (lista 24, modelli di documento), 665 (lista 58,
+  preset, spenta), 902 (lista 80, magazzini) e 1193 (lista 116, `principale` delle porte dell'azienda: la porta
+  principale è la voce scelta fra le altre, una per azienda; decisione di Tid, 2026-12-04). Applicate (Tid) il
+  2026-12-04, dal mirror `runOnChange` del CSV.
+
+  Resta al FE: togliere i due slot `#cell-is_default` di `EmittenteFiscaleBillingAccountTab` e
+  `TemplateDocumentiSearchTable`, che rendono già il BB (il terzo, `#cell-predefinito` di `MagazziniSearchTable`, è
+  uscito il 2026-12-11 con `bc43887d6`). La lista 116 non ha slot. Il
+  tooltip della puntina dice «Predefinito» anche sulla colonna «Principale»: accettato. L'export non cambia: il
+  booleano resta «Sì»/«No».
+
+### Il verbo di chiusura del listino — passato a un brief il 2026-12-13
+
+Non chiusa: assorbita da `work-in-progress/brief-db-listino-versione-chiusa-dalle-date.md` (Tid: la versione di
+listino si chiude dalle date, non da uno stato scritto; il verbo si ritira). Era una delle voci dei residui di
+`work-done/2026/brief-db-scadenza-preventivi.md`, l'altra resta nel registro.
+
+- **il verbo di chiusura del listino** (`vendite.fn_chiudi_versioni_listino_scadute`) legge ancora gli stati
+  per codice (`'ATTIVA'`/`'CHIUSA'` via `script.fn_doc_stato_id`), mentre il gemello del preventivo legge il
+  vocabolario. Team DB.
+
+### Diagrammi di stato — chiusa il 2026-12-12
+
+Lotto, corsa e task-run disegnati in `guide/fatturazione.md` dalle matrici del DB (uscita dal registro in
+`329df77ca`). Era fra i residui della roadmap fatturazione (`work-done/2026/fatturazione-roadmap.md`).
+
+- **Diagrammi di stato** (roadmap #8): zero `stateDiagram-v2` nel repo per lotto e task_run; la sostanza è già in
+  prosa in `guide/fatturazione.md` — è trasposizione, non analisi
+
+### L'indice `"uq:codice"` di `anagrafiche.emittenti_fiscali` — chiusa il 2026-12-12
+
+Rinominato dal DB (`00_schema/anagrafiche/20261211-27`, `uq_emittenti_fiscali_codice`) e dal BE (`f3822743c`, la
+chiave della traduzione per nome). Era fra i residui di `work-done/2026/brief-db-revisione-anagrafiche.md`; il testo
+è quello dell'ultima forma, prima che uscisse in `d3edf8b0b`.
+
+- **l'indice `"uq:codice"`** di `anagrafiche.emittenti_fiscali` (la sigla dell'emittente), coi due punti nel nome
+  (§36.6). Il DB è scritto il 2026-12-12, da applicare: `00_schema/anagrafiche/20261211-27` lo rinomina in
+  `uq_emittenti_fiscali_codice` e riscrive il COMMENT di `fn_crea_emittente_fiscale`, `20_code/dbops/20261211-28`
+  riallinea il commento della fixture, e il pgTAP `test-fn-crea-emittente-fiscale-v1` aspetta il nome nuovo. Resta
+  il BE: la chiave `"uq:codice"` della traduzione per nome in `emittenti_fiscali_service.py`. La voce esce quando
+  il BE l'ha cambiata;
+
+### Colori PrimeVue ancora scritti nei componenti — chiusa il 2026-12-12
+
+Portati a zero dal FE i `var(--p-*)` fuori da `theme.css` (`3bd7d41a4`); li presidia `npm run guard:token-tema`.
+
+- 🟡 **Colori PrimeVue ancora scritti nei componenti** (FE, registrato il
+  2026-09-26 alla chiusura di `work-done/2026/analisi-fe-regole-standard-violate-dal-codice.md`
+  R-3): circa 60 `var(--p-*)` — `primary-700/500/50`, `yellow-*`, `blue-*`,
+  `surface-200/400`, `border-radius-sm`… — che non hanno ancora un token
+  `--app-*` perché il loro **significato** non è nominato. Si decide caso per
+  caso cosa dicono (il nome è il significato, non la tinta), poi un guard che
+  tenga lo zero. Regola: frontend-standards § «Stili CSS».
+
+### `djangorestframework-simplejwt` senza un manutentore certo — tolta il 2026-12-12
+
+Tolta su decisione di Tid: la libreria è già all'ultima release.
+
+- 🟡 **`djangorestframework-simplejwt` senza un manutentore certo** (BE, sicurezza;
+  registrato il 2026-10-03): siamo alla 5.5.1 (21-07-2025), ultima release;
+  PyPI dichiara il supporto solo fino a Django 5.2 (noi siamo su 6.1). Il
+  repo sta ancora su `jazzband/`, ma Jazzband ha annunciato la chiusura il
+  14-03-2026, coi progetti da trasferire. Oggi va bene così: la crittografia è
+  di PyJWT (mantenuto a parte) e la configurazione è prudente (access token da
+  10 minuti, rotazione e blacklist del refresh). Le condizioni: i test su login,
+  refresh, rotazione e blacklist vanno fatti girare a ogni salto di Django o DRF;
+  poi va seguito dove finisce il repo, l'eventuale nuova release con Django 6 e
+  gli advisory. **Da decidere prima della produzione**, se il manutentore non si
+  è chiarito: sostituirlo con un nostro strato sopra PyJWT, cioè una dipendenza
+  in meno e del codice nostro in più. È una scelta di Tid.
+
+### `DocumentoDrawerHost` tace sul drawer che non si carica — tolta il 2026-12-12
+
+Tolta su decisione di Tid: è il comportamento voluto. Era fra i residui di
+`work-done/2026/brief-modello-documento-vendita.md`.
+
+- **`DocumentoDrawerHost` tace sul drawer che non si carica** (`catch { return }`): il click su una tappa dei
+  «Passaggi» non fa niente, senza avviso né console (visto a video il 2026-10-31). Proposto un avviso. FE, con
+  l'ok di Tid.
+
+### La coerenza tra codice fiscale e sesso — chiusa il 2026-12-09
+
+Il guard nel DB col lotto L1 dell'iscrizione; la copia del BE ritirata in `6b973d2bc`.
+
+- **La coerenza tra codice fiscale e sesso ha una sede sola, e parziale** (DB + BE, ereditata il 2026-10-10
+  dalla chiusura di `work-done/2026/brief-db-sesso-senza-default.md`, D5, rimandata da Tid il 2026-10-09): la
+  controlla solo `SoggettiService._valida_cf_congruenza`, e solo nella **creazione** di una persona fisica.
+  Una modifica (`PATCH`) di sesso o CF, o chi scrive senza passare dal BE, può mettere un CF da donna con
+  sesso `M`. `X` e i CF esteri non si possono confrontare. Da decidere, di Tid: se la regola scende nel
+  guard del DB, o resta nel BE estesa alla modifica. ✅ **Decisa da Tid il 2026-12-03 (D-IC-1)**: scende nel guard del DB, su
+  tutti i dati che compongono il codice fiscale, e la copia del BE si ritira. Si costruisce col giro dell'iscrizione:
+  [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.6.5, punto 1. Si toglie da qui alla chiusura di quel giro.
+
+## La testata delle revisioni del registro, fino al 2026-12-13
+
+Spostata dal registro il 2026-12-13. Le due righe «Ultima revisione» che il registro portava quel giorno, una scritta
+dal DB e una dal BE, sono riunite in una sola, in ordine di data; il testo è quello del registro.
+
+> Ultima revisione: 2026-12-13 (entrati i residui di `brief-db-revisione-magazzino`, chiuso e archiviato con la
+> guida nuova del magazzino); il 2026-12-13 (il verbo di chiusura del listino passa al brief della versione chiusa
+> dalle date); il 2026-12-13 (chiuse le colonne «predefinito», tolti gli ultimi due slot dal FE; l'`error_detail`
+> spezzato nel digest, ora la riga compatta unisce le righe; i due residui di `VersioneDrawer`, i prezzi del kit in
+> sola lettura fuori bozza e lo spec dei motivi; dalla voce dei lettori del `tx_id` esce il ripiego di
+> `_resolve_tx_id`; entra la richiesta al DB dei legami della distinta in un periodo); il 2026-12-12 (entrati i
+> residui di `brief-db-accessi-area-clienti`, chiuso e archiviato; chiusa «Colori PrimeVue ancora scritti nei
+> componenti»: a zero i `var(--p-*)` fuori da `theme.css`, li presidia `npm run guard:token-tema`); il 2026-12-12
+> (chiusa «Diagrammi di stato»: lotto, corsa e task-run disegnati in `guide/fatturazione.md` dalle matrici del DB);
+> il 2026-12-12 (riverificate le voci sul codice e su dbdev: nessuna chiusa per il codice; poi chiuse l'indice
+> `"uq:codice"`, rinominato dal DB e dal BE, e i colori PrimeVue nei componenti, portati a zero dal FE fuori da
+> `theme.css`, li presidia `npm run guard:token-tema`; tolta su decisione di Tid la voce di `simplejwt`, già
+> all'ultima release, e quella di `DocumentoDrawerHost` che tace sul drawer che non si carica, comportamento voluto;
+> delle colonne «predefinito» resta al FE uno slot in meno); il 2026-12-09 (chiusa «La coerenza tra codice fiscale e
+> sesso»: il guard nel DB col lotto L1 dell'iscrizione, la copia del BE ritirata in `6b973d2bc`); il 2026-12-08
+> (pratiche: anello3 archiviata, il suo percorso corretto; l'immutabilità parla per prima: il brief chiuso e
+> archiviato, i quattro debiti del §12 qui); il 2026-12-06 (l'analisi dei contratti: il documento v1 archiviato senza
+> essere avviato, l'idea entra qui); il 2026-12-04 (le colonne «predefinito»: la parte DB fatta, resta il FE;
+> anagrafiche: la revisione chiusa e archiviata, i residui qui; il `tx_id` dei guard: la bonifica chiusa e archiviata
+> in `work-done/2026/brief-db-tx-id-dei-guard.md`, la voce esce); il 2026-12-03 (il `tx_id` dei guard: 137 funzioni,
+> riletto il conteggio); il 2026-12-02: i titoli IVA: il brief della restituzione del plafond chiuso, D-T10-3-bis e
+> D-T10-12 restano qui; il 2026-12-01: lo storico, il brief chiuso, i residui restano qui; l'unità catastale lasciata
+> da un'istanza cancellata, da D-SP-4).

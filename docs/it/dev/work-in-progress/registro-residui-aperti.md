@@ -6,15 +6,15 @@
 >
 > **Come si tiene.** Alla chiusura di un brief i suoi residui si scrivono **qui**, col rimando al documento in
 > `work-done/` e al paragrafo, e in PROJECT_CONTEXT si aggiunge **una riga** con lo stesso titolo in grassetto.
-> Quando un residuo si chiude, la voce si **toglie** da tutti e due i posti (non si marca ✅). I percorsi
-> `work-done/…` e `work-in-progress/…` sono relativi a `docs/it/dev/`.
+> Quando un residuo si chiude, la voce si **toglie** da tutti e due i posti (non si marca ✅ né si barra) e il suo
+> testo entra in testa all'archivio
+> [registro-residui-aperti-storia.md](../work-done/2026/registro-residui-aperti-storia.md), con la data e dove si è
+> chiusa; lo stesso per una voce che passa a un brief. I percorsi `work-done/…` e `work-in-progress/…` sono relativi
+> a `docs/it/dev/`.
 >
-> Ultima revisione: 2026-12-13 (entrati i residui di `brief-db-revisione-magazzino`, chiuso e archiviato con la guida nuova del magazzino); il 2026-12-13 (il verbo di chiusura del listino passa al brief della versione chiusa dalle date); il 2026-12-12 (chiusa «Diagrammi di stato»: lotto, corsa e task-run disegnati in `guide/fatturazione.md` dalle matrici del DB); il 2026-12-12 (riverificate le voci sul codice e su dbdev: nessuna chiusa per il codice; poi chiuse l'indice `"uq:codice"`, rinominato dal DB e dal BE, e i colori PrimeVue nei componenti, portati a zero dal FE fuori da `theme.css`, li presidia `npm run guard:token-tema`; tolta su decisione di Tid la voce di `simplejwt`, già all'ultima release, e quella di `DocumentoDrawerHost` che tace sul drawer che non si carica, comportamento voluto; delle colonne
-> Ultima revisione: 2026-12-13 (chiuse le colonne «predefinito», tolti gli ultimi due slot dal FE; l'`error_detail` spezzato nel digest, ora la riga compatta unisce le righe; i due residui di `VersioneDrawer`, i prezzi del kit in sola lettura fuori bozza e lo spec dei motivi; dalla voce dei lettori del `tx_id` esce il ripiego di `_resolve_tx_id`; entra la richiesta al DB dei legami della distinta in un periodo); il 2026-12-12 (entrati i residui di `brief-db-accessi-area-clienti`, chiuso e archiviato); il 2026-12-12 (chiusa «Diagrammi di stato»: lotto, corsa e task-run disegnati in `guide/fatturazione.md` dalle matrici del DB); il 2026-12-12 (riverificate le voci sul codice e su dbdev: nessuna chiusa per il codice; poi chiuse l'indice `"uq:codice"`, rinominato dal DB e dal BE, e i colori PrimeVue nei componenti, portati a zero dal FE fuori da `theme.css`, li presidia `npm run guard:token-tema`; tolta su decisione di Tid la voce di `simplejwt`, già all'ultima release, e quella di `DocumentoDrawerHost` che tace sul drawer che non si carica, comportamento voluto; delle colonne
-> «predefinito» resta al FE uno slot in meno); il 2026-12-09 (chiusa «La coerenza tra codice fiscale e sesso»: il guard nel DB col lotto L1 dell'iscrizione, la copia del BE ritirata in `6b973d2bc`); il 2026-12-08 (pratiche: anello3 archiviata, il suo percorso corretto; l'immutabilità parla per prima: il brief chiuso e archiviato, i quattro debiti del §12 qui); il 2026-12-06 (l'analisi dei contratti: il documento v1 archiviato senza essere avviato, l'idea entra qui); il 2026-12-04 (le colonne «predefinito»: la parte DB fatta, resta il FE; anagrafiche: la revisione chiusa e archiviata, i residui qui; il `tx_id` dei guard:
-> la bonifica chiusa e archiviata in `work-done/2026/brief-db-tx-id-dei-guard.md`, la voce esce); il 2026-12-03 (il `tx_id` dei guard: 137 funzioni, riletto il conteggio); il 2026-12-02: i titoli IVA: il brief della restituzione del plafond chiuso, D-T10-3-bis e
-> D-T10-12 restano qui; il 2026-12-01: lo storico, il brief chiuso, i residui restano qui; l'unità catastale
-> lasciata da un'istanza cancellata, da D-SP-4).
+> Ultima revisione: 2026-12-13 (nasce l'archivio delle voci chiuse: vi passano quelle chiuse dal 2026-12-09, fra cui
+> le quattro chiuse dal BE/FE in `e8b044c85`, la voce del verbo di chiusura del listino passata al suo brief, e la
+> testata delle revisioni fin qui).
 
 - **Briciole lasciate aperte da brief chiusi** (raccolte il 2026-11-11, quando le voci dei cantieri chiusi sono
   uscite da § «Altri cantieri aperti»; il dettaglio è nel documento citato):
@@ -39,10 +39,7 @@
   - **`validita_al` dice due cose**: la scadenza dell'offerta e, in `fn_list_preventivi_da_pushare`, il periodo di
     competenza (`validita_dal`/`validita_al` prima di `competenza_mese`, poi `data`); `vw_dash_fatturazione_preventivi`
     ripiega invece su `validita_dal` dietro `competenza_mese`. Se la competenza debba avere una sede sua lo decide
-    Tid; poi team DB;
-  - ~~**il verbo di chiusura del listino**~~: assorbito il 2026-12-13 da
-    `work-in-progress/brief-db-listino-versione-chiusa-dalle-date.md` (Tid: la versione di listino si chiude dalle
-    date, non da uno stato scritto; il verbo si ritira).
+    Tid; poi team DB.
 - **Residui di `work-done/2026/brief-modello-documento-vendita.md`** (ereditati il 2026-10-31 dalla chiusura, §18.6),
   nessuno bloccante:
   - **i permessi `emetti_offerta`, `emetti_contratto`, `emetti_ordine`, `attiva_listino` ai profili** su dbdev:
