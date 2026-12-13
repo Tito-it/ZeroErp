@@ -2,8 +2,9 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-13
 
-**Riparte: il team BE/FE** con R-1 e R-3 (§10.1), in un passaggio solo: chi scrive direttamente nelle tabelle di
-`pagamenti`, e chi conta su fattura e cliente sempre presenti nel movimento. Poi la sessione DB col disegno del giro 1.
+**Riparte: la sessione DB** col disegno del giro 1 (passo 5). Il team BE/FE ha risposto a R-1, R-3 e R-2 (§10.2,
+2026-12-13), con due segnalazioni per il giro 1: manca il verbo che crea la sistemazione, e le scritture che passano
+dalle funzioni INVOKER (la nascita della distinta, la sync dei fondi) vanno censite per ruolo.
 Tutte le decisioni sono prese (2026-12-13): Q1 … Q18 (§8.1 … §8.3), la policy di Q17 si scrive qui, l'ordine dei giri
 è quello del §12.3. Il giro 0 è chiuso e la doc auto-generata è rigenerata (Tid, 2026-12-13).
 
@@ -18,16 +19,16 @@ Le segnalazioni di codice sono 59 (§6): 58 del censimento, una ritirata nel gir
 | 3-bis | ✅ Tid | Le decisioni Q1 … Q18, la sede della policy di Q17 (qui), l'ordine dei giri (§12.3) (2026-12-13) | §8, §12.3 | 1 |
 | 4 | ✅ Tid | Rigenerazione della doc auto-generata dopo il giro 0 (2026-12-13) | — | 3 |
 | 4-bis | ✅ sessione DB | Rilettura critica del brief: fatti indietro corretti, Q1 e i giri riletti (2026-12-12) | §12 | 3 |
-| 5 | sessione DB | Analisi critica e disegno del giro 1 (la porta) | §9 | 4, 3-bis, 6 |
-| 6 | team BE/FE ⏭️ | R-1, il censimento delle scritture dirette sulle tabelle di `pagamenti`, e R-3, i lettori di fattura e cliente del movimento, in un passaggio solo | §10.1 | — |
-| 6-bis | team BE/FE | La verifica delle otto frasi applicative della guida riscritta (richiesta R-2, §10) | §10 | 3 |
+| 5 | sessione DB ⏭️ | Analisi critica e disegno del giro 1 (la porta), con le segnalazioni 1 e 2 del §10.2 | §9, §10.2 | 4, 3-bis, 6 |
+| 6 | ✅ team BE/FE | R-1, il censimento delle scritture dirette sulle tabelle di `pagamenti`, e R-3, i lettori di fattura e cliente del movimento, in un passaggio solo (2026-12-13) | §10.2 | — |
+| 6-bis | ✅ team BE/FE | La verifica delle otto frasi applicative della guida riscritta (richiesta R-2): sette vere, la 8 corretta nella guida (2026-12-13) | §10.2 | 3 |
 | 7 | sessione DB | Giri 1-5 di codice, uno per tema | §9 | 5, 6 |
 | 8 | sessione DB | Il giro dei metadati (COMMENT) | §7, §9 | 7 |
 | 9 | team BE/FE | Le ricadute dei giri di codice | §10 | 7 |
 
 **Decisioni aperte di Tid:** nessuna (2026-12-13).
-**Da committare:** la rilettura critica del brief (§12, 2026-12-12) e le decisioni del 2026-12-13 (§8.1 … §8.3, §12.3). Il brief, la voce in `.codex/PROJECT_CONTEXT.md`
-e il giro 0 (48 pagine `manual/`, cinque guide) sono nel commit `654ebda46` (2026-12-12).
+**Da committare:** la risposta del team BE/FE (§10.2), la frase 8 corretta in `gestione-dei-pagamenti` e i due
+commenti del frontend della frase 7 (2026-12-13, `dev/backend-tid`). Il giro 0 è nel commit `654ebda46`, la rilettura e le decisioni nel commit `d39b954bf`.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-12. **A chi:** Tid e team DB.
 > **Origine:** richiesta di Tid, 2026-12-12: una revisione dello schema `pagamenti` sullo stile di
@@ -778,9 +779,119 @@ censisce in tutti i lettori»).
 **Se è ancora aperta, R-2 nello stesso passaggio.** Si verificano le otto frasi applicative della guida (sopra).
 La frase 6 («Abbina e registra è la tardiva») cambierà al giro 2: si verifica com'è oggi.
 
-### 10.2 La risposta del team BE/FE
+### 10.2 La risposta del team BE/FE (2026-12-13)
 
-*(da compilare dal team BE/FE)*
+> **Da:** team BE/FE (`dev/backend-tid`), 2026-12-13. **A:** sessione DB, per il disegno del giro 1.
+> **Come:** ricerca in tutto `backend/` e `frontend/`, test compresi, delle scritture e delle letture per nome di
+> tabella (`INSERT`/`UPDATE`/`DELETE`, ORM, helper dinamici), più il codice del repository, dei service e delle view
+> letto gesto per gesto. Nessun codice cambiato, salvo una frase della guida (R-2, frase 8) e due commenti del
+> frontend (R-2, frase 7).
+
+**R-1 — le scritture dirette.** Il backend scrive direttamente **4 tabelle su 12**, tutte da
+`backend/apps/pagamenti/db/pagamenti_repository.py`:
+
+| Tabella | Operazione e colonne | File e funzione | Gesto dell'utente o processo che la provoca | Note |
+| --- | --- | --- | --- | --- |
+| `vendite_contabili` | nascita con `fn_get_or_create_vendite_contabile`, poi `UPDATE importo_dichiarato` | `pagamenti_service.crea_distinta` → `get_or_create_distinta`, `update_distinta` · `ApiDistinteList` POST | «Apri distinta» | **Due scritture** in un `transaction.atomic()`: il verbo deve prendere il dichiarato come parametro. Origine `MANUALE`, stato `BOZZA` dal service |
+| `vendite_contabili` | `UPDATE` di `data_contabile`, `data_registrazione`, `ente_incasso_id`, `importo_dichiarato`, `meta` | `aggiorna_distinta` → `update_distinta` · `ApiDistintaDetail` PATCH | Compilazione della testata | La whitelist è `_COLONNE_DISTINTA_AGGIORNABILI`. Con Q9 (a) va riletto il senso di `data_registrazione`; il canale tocca Q4 |
+| `vendite_contabili` | `UPDATE stato_id` verso `VALIDATA`, `BOZZA`, `ANNULLATA` | `cambia_stato_distinta` → `set_stato_distinta` · `ApiDistintaStato` | Valida, riapri, annulla | `CHIUSA` è già esclusa dagli stati richiedibili: coerente con Q10 (a). Le transizioni le giudicano i guard del DB |
+| `vendite_contabili_righe` | `INSERT` con i fatti, la destinazione (fattura, cliente, rata, forzatura) e lo stato | `crea_riga` → `create_riga` (`_RIGA_INSERT`) · `ApiDistintaRighe` POST | Nuovo incasso | Lo stato lo sceglie il service: `ABBINATA` con fattura, altrimenti `DA_ABBINARE`. Il cliente, se manca, il service lo ricava dalla fattura (Q12) |
+| `vendite_contabili_righe` | `INSERT` ripetuto, un savepoint per riga (`run_fan_out`) | `crea_righe_da_rate` → `create_riga` · `ApiDistintaRigheDaRate` | Righe create dalle rate scelte nel picker | Va bene con un verbo per riga, purché il rifiuto sollevi: il savepoint annulla la sola riga |
+| `vendite_contabili_righe` | `UPDATE` di 12 colonne: i fatti, la destinazione, `forzata`, `motivo_forzatura`, `motivo_sospeso`, `meta` | `aggiorna_riga` → `update_riga` · `ApiRigaDetail` PATCH | Modifica della riga | La whitelist è `_COLONNE_RIGA_AGGIORNABILI`. Comprende fattura, cliente e rata, che Q11 (a) congela sulla `POSTATA` |
+| `vendite_contabili_righe` | `UPDATE motivo_sospeso`, poi `UPDATE stato_id` | `cambia_stato_riga` → `update_riga`, `set_stato_riga` · `ApiRigaStato` | Sospendi, scarta, riprendi, riporta da abbinare | **Due scritture** quando si sospende: diventano un verbo solo |
+| `vendite_contabili_righe` | un `UPDATE` di fattura, cliente, rata, `forzata`, `motivo_forzatura`, stato | `abbina_riga` → `abbina_riga` · `ApiRigaAbbina` | Abbina, con il secondo tempo della forzatura | È già un gesto solo, cioè la forma del verbo |
+| `vendite_contabili_righe` | `UPDATE attivo = false` | `elimina_riga` → `disattiva_riga` · `ApiRigaDetail` DELETE | Elimina (cestino) | Nessun `DELETE` fisico |
+| `sistemazioni` | `INSERT` di destinazione, importo, fattura d'origine e di destinazione, cliente, emittente, motivo, `meta` | `sistemazioni_service.crea_sistemazione` → `create_sistemazione` · `ApiSistemazioni` POST | Nuovo atto di sistemazione | ⚠️ Vedi la segnalazione 1 qui sotto |
+| `enti_incasso` | `INSERT` (`execute_dynamic_insert`) e `UPDATE` di 11 colonne, `attivo` compreso | `enti_incasso_service.crea_ente_incasso`, `aggiorna_ente_incasso` · `ApiEntiIncasso`, `ApiEnteIncassoDetail` | Gestione dei canali | Giro 5 |
+
+Le scritture che passano già da una funzione DB sono:
+
+* `fn_posta_contabile`, `fn_posta_riga_tardiva`, `fn_crea_distinta_correzione` per la registrazione, la tardiva e la
+  correzione: chiedono tutte e tre `registra_distinta` all'endpoint;
+* `fn_conferma_sistemazione` e `fn_annulla_sistemazione`, i cui endpoint chiedono la sola area.
+
+**Nessuna scrittura diretta** su `vendite_movimenti`, `vendite_contabili_lotti`, `sepa_mandati`, sulle due matrici e
+sui due cataloghi. Centri e cataloghi si scrivono dal pannello attraverso `config.fn_pannello_scrivi`, che è
+DEFINER: togliere il DML all'app non lo ferma, e Q2 ne cambia la regola. Nessun command né fixture fuori dai test.
+
+**Le scritture dei test**, cioè le fixture che dovranno passare dai verbi o nascere come proprietario. Tutte in
+`backend/apps/pagamenti/tests/db/`:
+
+* `test_validata_e_tardiva_db.py`: `INSERT` di righe; `UPDATE vendite_contabili SET origine = 'GENERATA'` (S-B4);
+* `test_rate_lista_db.py`: `INSERT` di righe; `UPDATE vendite_contabili` dello stato;
+* `test_riga_elimina_e_transizioni_db.py`: `INSERT` di testate e righe; `UPDATE vendite_contabili`.
+
+**R-3 — i lettori di fattura e cliente del movimento.** Nel backend e nel frontend **nessun lettore diretto** di
+`pagamenti.vendite_movimenti`: l'unica menzione è un commento in `frontend/src/core/composables/useScadenzeSintesi.js`.
+Ogni lettura passa da oggetti DB, quindi il censimento è tutto della sessione DB:
+
+| File e funzione | Che cosa legge | Che cosa succede con un movimento senza fattura né cliente | Va adeguato? |
+| --- | --- | --- | --- |
+| `pagamenti_repository` (saldi, rate, picker, scadenzario) | `fn_get_saldi_rate`, `fn_get_saldo_fattura`, `fn_get_saldo_rata` | Dipende dal corpo delle funzioni: il backend riceve numeri per fattura o per rata, e un movimento senza fattura non entra in nessuna chiave | No, lato BE: il backend non legge le due colonne. Le funzioni vanno censite dal DB |
+| `pagamenti_repository.list_eccedenze`, `list_rate_fuori_capienza` | `vw_eccedenze_da_sistemare`, `vw_rate_fuori_capienza` | Come sopra | No, lato BE: stesso motivo |
+| `pagamenti_repository.list_rate_paginata` | `vendite.vw_fatture_scadenze_lista` più `fn_get_saldi_rate` | Come sopra | No, lato BE: stesso motivo |
+
+All'elenco dei lettori DB del §8.3 mancano `fn_get_saldo_rata` e `fn_get_saldo_fattura_contabili`, e va
+verificata `vendite.vw_fatture_scadenze_lista`. Il movimento in sospeso porta invece **una lettura nuova**:
+l'elenco degli incassi da attribuire e quello delle scartate. Non c'è niente da adeguare, c'è da costruire, con
+la richiesta del giro 2.
+
+**I due gesti che cambiano.**
+
+* **«Abbina e registra»** (la tardiva):
+  * endpoint `ApiRigaRegistra` (`POST righe/<id>/registra/`), service `registra_riga_tardiva`, repository
+    `posta_riga_tardiva`;
+  * a video `CodaRigheSearchTable.vue`, `DistintaDrawer.vue`, `useAzioniRigaContabile.js`, `vocabolari.js`, e il
+    testo di `ValidaDistintaDialog.vue` («le sospese hanno un futuro: la tardiva»);
+  * test in `test_validata_e_tardiva_db.py`.
+* **La correzione guidata**:
+  * endpoint `ApiDistintaCorreggi` (`POST distinte/<id>/correggi/`), service `correggi_distinta`, repository
+    `crea_distinta_correzione`;
+  * a video `CorreggiDistintaDialog.vue`.
+
+**R-2 — le otto frasi della guida.**
+
+| # | Frase | Esito |
+| --- | --- | --- |
+| 1 | La riga manuale nasce abbinata; con «non riesco ad associarlo» nasce `DA_ABBINARE`; senza fattura e senza quella dichiarazione il salvataggio è spento | ✅ vera (`crea_riga`; `DistintaRigaForm.vue`, `canSave`) |
+| 2 | Il cestino si spegne con la regola del DB | ✅ vera: `elimina_blocco_*` dalla check, chiamata sulla testata (`_su_distinta`) |
+| 3 | «Valida» è spento col motivo di `fn_check_contabile_validabile` | ✅ vera (`can_validare`, `validazione_blocco_*`) |
+| 4 | Il picker delle rate mostra i numeri del nucleo | ✅ vera (`GET rate/` → `fn_get_saldi_rate`) |
+| 5 | L'endpoint della registrazione chiede `registra_distinta` | ✅ vera; lo chiedono anche la correzione e la tardiva |
+| 6 | «Riprendi» porta una scartata a sospesa; «Abbina e registra» è la tardiva | ✅ vera oggi; cambia al giro 2 |
+| 7 | La «prossima rata» si calcola nel frontend | ✅ vera (`useScadenzeSintesi`), ma è la prossima **per data**. Il commento in testa al composable diceva il falso («non esiste una FK incasso → scadenza», «il residuo si conosce solo per fattura»), e così il suo rimando in `FatturaDrawer.vue`: **corretti** il 2026-12-13 |
+| 8 | Lo scadenzario si costruisce su `vw_saldi_rate` più `vw_fatture_scadenze_lista` | ❌ falsa: legge `vw_fatture_scadenze_lista` e chiede al nucleo `fn_get_saldi_rate` i saldi delle sole rate che filtra. **Corretta nella guida** (§«I saldi», 2026-12-13) |
+
+**Le segnalazioni per il disegno del giro 1.**
+
+1. **Al giro 1 manca un verbo.** Il §12.3 mette `sistemazioni` in sola lettura già al giro 1, ma porta solo i verbi
+   di registrazione, conferma e correzione. Il backend crea l'atto con un `INSERT` diretto: senza un verbo «crea
+   sistemazione» nello stesso giro, il gesto si rompe.
+2. **Chi scrive attraverso le funzioni INVOKER.** R-1 vede le scritture del backend, non quelle delle funzioni DB che
+   girano coi privilegi di chi le chiama. Secondo la doc auto-generata:
+   * `fn_get_or_create_vendite_contabile` (INVOKER) scrive testata e **legami coi lotti**;
+   * `vendite.fn_sync_contabili_fondo_fattura` (INVOKER) scrive le righe e chiama la nascita della distinta del fondo.
+     La chiama `fn_ricalcola_totali_fattura`, cioè la pipeline di fatturazione.
+
+   Se il giro 1 mette in sola lettura i legami coi lotti senza rendere DEFINER (o primitive) queste due nello stesso
+   giro, si ferma la pipeline dei fondi, anche per il ruolo batch. Il censimento delle scritture va completato per
+   ruolo che scrive, non per file.
+3. **I gesti a due scritture** (la nascita col dichiarato, la sospensione col motivo) diventano un verbo solo con un
+   parametro in più; `run_fan_out` resta compatibile.
+4. **Q12 (a).** Oggi backend e frontend mandano `billing_account_id` alla nascita e all'abbinamento, e il backend lo
+   ricava dalla fattura quando manca. Il verbo del giro 3 lo deve ricavare lui, o rifiutare un cliente diverso: è
+   una ricaduta BE/FE del giro 3.
+5. **Q13 (a).** `righe_attese` e `totale_atteso` sono facoltativi nella view (`ApiDistintaRegistra`) e in
+   `frontend/src/pagamenti/api/pagamenti.js`. Il giro 2 li rende obbligatori: va nella richiesta di quel giro.
+6. **S-B16, l'azione della correzione.** L'endpoint chiede già `registra_distinta`. Se il verbo chiede la stessa
+   azione, DB e backend coincidono senza un'azione nuova da seminare.
+7. **S-D4, il livello della conferma.** Gli endpoint di conferma e annullo delle sistemazioni chiedono la sola area,
+   mentre il DB chiede all'annullo il livello `TUTTO`. Il livello che il giro 1 dà alla conferma si riporta sui due
+   endpoint nella richiesta del giro.
+
+**Che cosa ne segue.** Delle tabelle che il giro 1 mette in sola lettura, il backend scrive solo `sistemazioni`
+(segnalazione 1). Il giro 2 non ha lettori applicativi da adeguare. Nessuna risposta del BE ferma il disegno del
+giro 1.
 
 ## 11. Alla chiusura
 
@@ -833,7 +944,7 @@ verbi fanno (stato di nascita, tardiva, chiusura, riga finale, dichiarazione). I
 
 | Giro | Contenuto |
 | --- | --- |
-| 1 | Solo la prima metà: sola lettura di fatti e vocabolario (movimenti, matrici, cataloghi, sistemazioni, legami coi lotti); verbi della registrazione, della conferma e della correzione (S-B16); S-A2, S-B6, S-B12, S-B13, S-B14, S-D3, S-D4 |
+| 1 | Solo la prima metà: sola lettura di fatti e vocabolario (movimenti, matrici, cataloghi, sistemazioni, legami coi lotti); verbi della registrazione, della conferma e della correzione (S-B16); S-A2, S-B6, S-B12, S-B13, S-B14, S-D3, S-D4. ⚠️ La risposta del BE (§10.2, 2026-12-13) aggiunge il verbo che crea la sistemazione e le due funzioni INVOKER che scrivono testata, righe e legami (`fn_get_or_create_vendite_contabile`, `vendite.fn_sync_contabili_fondo_fattura`) |
 | 2 | La distinta, con il **verbo della testata** scritto qui, sulle risposte a Q6, Q8, Q9, Q10, Q13 |
 | 3 | Le righe, con il **verbo delle righe** scritto qui, sulle risposte a Q11 e Q12 |
 | 4 | Saldi e sistemazioni, invariato |
