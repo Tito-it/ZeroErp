@@ -25,12 +25,12 @@ Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
 5) ListinoKitPeriodicitaDbTests.test_fuori_vocabolario_e_un_errore_sul_campo
 6) ListinoKitPeriodicitaDbTests.test_fuori_bozza_e_rifiutato
 7) ListinoKitPeriodicitaDbTests.test_il_lettore_dell_espansore_si_lega_alla_funzione
-8) ListinoKitPeriodicitaDbTests.test_il_preview_bundle_legge_la_distinta_alla_data
+8) ListinoKitPeriodicitaDbTests.test_il_preview_bundle_legge_i_legami_nel_periodo_della_versione
 """
 from __future__ import annotations
 
 import unittest
-from datetime import date, timedelta
+from datetime import timedelta
 from typing import Any
 from uuid import uuid4
 
@@ -212,38 +212,78 @@ class ListinoKitPeriodicitaDbTests(unittest.TestCase):
                 articolo_padre_id=self.kit, data=self.v2_dal,
             )
 
-    # 8. Il preview dei prezzi bundle legge la distinta dalla sua sede,
-    #    `catalogo.fn_distinta_alla_data` (brief-db-revisione-catalogo, BE13):
-    #    un legame che comincia fra dieci giorni oggi non c'e' e quel giorno
-    #    si', il giorno prima della distinta non da' righe, e il prezzo bundle
-    #    della versione arriva sulla riga che ce l'ha.
-    def test_il_preview_bundle_legge_la_distinta_alla_data(self) -> None:
+    # 8. Il preview dei prezzi bundle.
+    # ⭐ Il preview dei prezzi del kit legge i legami nel PERIODO della
+    #    versione, non la distinta di oggi (2026-12-13). La bozza V2 comincia
+    #    fra 30 giorni: un legame che comincia fra 10 ci sta dentro, uno che e'
+    #    finito ieri no. E lo stesso componente con due legami successivi esce
+    #    due volte, ognuno col suo periodo e col suo prezzo.
+    #    ⛔ Fino a questa data si leggeva alla data di oggi, e il legame futuro
+    #    mancava: salvando, la tabula rasa ne avrebbe disattivato il prezzo.
+    def test_il_preview_bundle_legge_i_legami_nel_periodo_della_versione(self) -> None:
         repo = ListiniRepository()
+        oggi = self.v2_dal - timedelta(days=30)
         with connection.cursor() as cur:
-            cur.execute("SELECT script.fn_data_operativa()")
-            oggi = cur.fetchone()[0]
             cur.execute(
                 "SELECT dbops.fn_pgtap_crea_articolo(%s)::text",
                 [f"LSKIT-F3-{uuid4().hex[:8].upper()}"],
             )
             futuro = cur.fetchone()[0]
             cur.execute(
+                "SELECT dbops.fn_pgtap_crea_articolo(%s)::text",
+                [f"LSKIT-F4-{uuid4().hex[:8].upper()}"],
+            )
+            finito = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO catalogo.articoli_componenti"
+                "       (prodotto_id, componente_id, coeff_qta, valido_dal, valido_al)"
+                " VALUES (%s, %s, 3, %s, NULL), (%s, %s, 4, '2020-01-01', %s)",
+                [self.kit, futuro, oggi + timedelta(days=10),
+                 self.kit, finito, oggi - timedelta(days=1)],
+            )
+            # F1 cambia legame DENTRO il periodo di V2: il vecchio chiude il
+            # giorno 40, il nuovo (coeff 5) comincia il 41.
+            cur.execute(
+                "SELECT id FROM catalogo.articoli_componenti"
+                " WHERE prodotto_id = %s AND coeff_qta = 2",
+                [self.kit],
+            )
+            vecchio_f1 = cur.fetchone()[0]
+            cur.execute(
+                "UPDATE vendite.listini_righe_componenti SET valido_al = %s"
+                " WHERE listino_versione_id = %s AND articolo_componente_id = %s",
+                [oggi + timedelta(days=40), self.v2, vecchio_f1],
+            )
+            cur.execute(
+                "UPDATE catalogo.articoli_componenti SET valido_al = %s WHERE id = %s",
+                [oggi + timedelta(days=40), vecchio_f1],
+            )
+            cur.execute(
                 "INSERT INTO catalogo.articoli_componenti (prodotto_id, componente_id, coeff_qta, valido_dal)"
-                " VALUES (%s, %s, 3, %s)",
-                [self.kit, futuro, oggi + timedelta(days=10)],
+                " SELECT prodotto_id, componente_id, 5, %s FROM catalogo.articoli_componenti WHERE id = %s"
+                " RETURNING id",
+                [oggi + timedelta(days=41), vecchio_f1],
             )
+            nuovo_f1 = cur.fetchone()[0]
 
-        def _preview(data: Any) -> list[dict[str, Any]]:
-            return repo.list_bundle_preview(
-                versione_id=self.v2, articolo_padre_id=self.kit, data_riferimento=data,
-            )
-
-        oggi_righe = _preview(oggi)
-        self.assertEqual(sorted(r["coeff_qta"] for r in oggi_righe), [1, 2])
-        self.assertTrue(all(r["prezzo_suggerito"] == 10 for r in oggi_righe))
-        poi = {str(r["componente_id"]): r for r in _preview(oggi + timedelta(days=10))}
-        self.assertEqual(len(poi), 3)
-        self.assertIsNone(poi[futuro]["prezzo_suggerito"])
-        # Il giorno prima che la distinta del setUp cominci (2020-01-01): data
-        # fissa, non `oggi.replace(year=...)`, che il 29 febbraio solleva.
-        self.assertEqual(_preview(date(2019, 12, 31)), [])
+        righe = repo.list_bundle_preview(versione_id=self.v2, articolo_padre_id=self.kit)
+        per_legame = {str(r["articolo_componente_id"]): r for r in righe}
+        # I due legami di F1, F2, il futuro; non il finito.
+        self.assertEqual(sorted(r["coeff_qta"] for r in righe), [1, 2, 3, 5])
+        self.assertNotIn(finito, {str(r["componente_id"]) for r in righe})
+        self.assertEqual(per_legame[str(vecchio_f1)]["prezzo_suggerito"], 10)
+        self.assertEqual(per_legame[str(vecchio_f1)]["legame_valido_al"], oggi + timedelta(days=40))
+        self.assertIsNone(per_legame[str(nuovo_f1)]["prezzo_suggerito"])
+        self.assertEqual(per_legame[str(nuovo_f1)]["legame_valido_dal"], oggi + timedelta(days=41))
+        futuri = [r for r in righe if str(r["componente_id"]) == futuro]
+        self.assertEqual(len(futuri), 1)
+        self.assertIsNone(futuri[0]["prezzo_suggerito"])
+        # Chi copre TUTTO il periodo di V2 (2026-12-13): F2 (dal 2020, senza
+        # fine) e il futuro (comincia fra 10 giorni, V2 fra 30); non i due
+        # legami di F1, che si passano il testimone dentro V2. Se una riga
+        # non copre, il dialog non da' il totale.
+        copre = {str(r["articolo_componente_id"]): r["legame_copre_periodo"] for r in righe}
+        self.assertFalse(copre[str(vecchio_f1)])
+        self.assertFalse(copre[str(nuovo_f1)])
+        self.assertTrue(futuri[0]["legame_copre_periodo"])
+        self.assertEqual(sorted(copre.values()), [False, False, True, True])

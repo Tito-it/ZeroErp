@@ -1,6 +1,6 @@
 # Guida — Gestione Listini e Pricing
 
-> **Ultimo aggiornamento**: 10 dicembre 2026
+> **Ultimo aggiornamento**: 13 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend/frontend, DBA
 >
@@ -120,8 +120,13 @@ e lo stato lo cambiano solo due operazioni del database.
 
 Che cosa si cambia in ogni stato: in **bozza** tutto (righe, prezzi dei componenti, periodicità dei
 kit, variazione percentuale), e la versione si può eliminare; di una versione **attiva** solo la fine
-validità, e nessuna riga (`E_RIGA_LISTINO_VERSIONE_NON_IN_BOZZA`); di una **chiusa** niente. Una
-versione nasce sempre in bozza. Per cambiare i prezzi di una versione in uso si crea una versione nuova
+validità, e nessuna riga (`E_RIGA_LISTINO_VERSIONE_NON_IN_BOZZA`); di una **chiusa** niente. Fuori dalla
+bozza i prezzi dei componenti di un kit si consultano: si aprono in sola lettura, col motivo. Una
+versione nasce sempre in bozza.
+
+I prezzi dei componenti di un kit sono quelli **del periodo della versione**, non di un giorno: se nel
+periodo un legame della distinta si chiude e ne comincia un altro, il componente compare due volte, ognuna
+col periodo del suo legame e il suo prezzo. Per cambiare i prezzi di una versione in uso si crea una versione nuova
 (anche clonandola) e la si attiva.
 
 **L'eccezione: la rettifica.** Un prezzo sbagliato di una riga del listino **in vigore oggi**, che

@@ -966,3 +966,18 @@ class RigaCompattaTests(SimpleTestCase):
         self.assertEqual(
             presidi_digest._riga_compatta(riga), "id=7, quando=15-09-2026 01:30:05, nota=—",
         )
+
+    # 27. Un testo su piu' righe resta su UNA riga dell'elenco (2026-12-13): il
+    #     `error_detail` di un errore PL/pgSQL porta la riga `CONTEXT:` del
+    #     driver, e fino a questa data la voce del digest si spezzava.
+    def test_un_testo_su_piu_righe_resta_su_una_riga(self) -> None:
+        riga = {
+            "id": 7,
+            "error_detail": "prezzo mancante\nCONTEXT:  PL/pgSQL function f() line 3\r\n\n",
+        }
+        resa = presidi_digest._riga_compatta(riga)
+        self.assertNotIn("\n", resa)
+        self.assertEqual(
+            resa,
+            "id=7, error_detail=prezzo mancante · CONTEXT:  PL/pgSQL function f() line 3",
+        )
