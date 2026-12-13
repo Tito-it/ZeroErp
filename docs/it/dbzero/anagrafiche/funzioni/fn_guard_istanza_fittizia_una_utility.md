@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/fn_guard_istanza_fittizia_una_utility.md" %}
 # ⚙️ Funzione `fn_guard_istanza_fittizia_una_utility`
 
 ```sql

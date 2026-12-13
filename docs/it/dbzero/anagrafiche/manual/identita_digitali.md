@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.identita_digitali`
 
-> **Ultimo aggiornamento**: 10 dicembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -54,7 +54,7 @@ I tipi di veste sono quattro: l'operatore interno (`OPERATORE`), il cliente nell
 fornitore nel suo portale (`FORNITORE_PORTALE`) e il sistema esterno integrato (`API_CLIENT`). La veste è
 facoltativa: un soggetto che non usa il software non ne ha.
 
-⭐ **La veste del cliente è per azienda** (dal 2026-12-04). Porta l'azienda da cui il cliente entra
+⭐ **La veste del cliente è per azienda.** Porta l'azienda da cui il cliente entra
 (`emittente_soggetto_ruolo_id`), obbligatoria per `CLIENTE` e vuota per gli altri tipi
 (`chk_identita_digitali_azienda_del_cliente`). Il cliente vede i conti del suo soggetto con quell'azienda, e alla
 fine della transazione in cui la veste nasce o cambia deve averne almeno uno

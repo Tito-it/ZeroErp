@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/fn_conferma_reset_password.md" %}
 # ⚙️ Funzione `fn_conferma_reset_password`
 
 ```sql

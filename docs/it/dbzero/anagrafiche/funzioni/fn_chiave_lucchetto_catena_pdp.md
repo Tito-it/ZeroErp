@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/fn_chiave_lucchetto_catena_pdp.md" %}
 # ⚙️ Funzione `fn_chiave_lucchetto_catena_pdp`
 
 ```sql

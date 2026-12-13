@@ -1,6 +1,6 @@
 ### 🧩 La sincronizzazione dell'accesso
 
-> **Ultimo aggiornamento**: 4 dicembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 
 Una **credenziale** è la riga di `django.auth_user`: lo username e la password, una sola per tutte le porte. Le
 **vesti** sono le righe di `anagrafiche.identita_digitali` che la legano a un ruolo d'impresa: operatore, cliente
@@ -25,8 +25,9 @@ porta chiusa la chiude chi legge la veste, non questo flag.
   umana dello stesso ruolo del soggetto è accesa e oggi sta nelle sue date. Un operatore umano senza risorsa umana
   non è utilizzabile. L'identità tecnica di un processo non ha rapporto e non lo pretende.
 
-Una credenziale **senza vesti** sta fuori dalla regola: la sincronizzazione periodica la lascia com'è, e la
-segnala il presidio `dbops.vw_credenziali_da_sanare` (motivo `NESSUNA_VESTE`).
+Una credenziale **senza vesti** non ha nessuna veste utilizzabile, e quindi è spenta: la spegne il trigger della
+veste che se ne va, o il passaggio periodico. Il presidio `dbops.vw_credenziali_da_sanare` la segnala (motivo
+`NESSUNA_VESTE`).
 
 #### Quattro strade, una funzione che decide
 
@@ -35,10 +36,10 @@ se deve essere accesa e scrive `is_active` **solo se cambia**. Chiamarla due vol
 
 | Chi | Quando scatta | Quale credenziale passa |
 | --- | --- | --- |
-| `trgfn_identita_digitali_sync_auth_user_active` | dopo l'inserimento di una veste, e dopo ogni modifica che nomina `attivo`, `valido_dal`, `valido_al`, `ruolo_applicativo` o `auth_user_id`, anche se il valore resta uguale | quella scritta nella riga nuova della veste |
+| `trgfn_identita_digitali_sync_auth_user_active` | dopo l'inserimento e la cancellazione di una veste, e dopo ogni modifica che nomina `attivo`, `valido_dal`, `valido_al`, `ruolo_applicativo`, `auth_user_id`, `soggetto_ruolo_id` o `tecnica`, anche se il valore resta uguale | quella della veste; sulla cancellazione quella che la veste lascia, e quando la veste cambia credenziale tutte e due |
 | `trgfn_risorse_umane_sync_auth_user_active` | dopo la nascita e la cancellazione di una risorsa umana, e dopo una modifica che cambia davvero `attivo`, `valido_dal`, `valido_al` o `soggetto_ruolo_id` | quelle delle vesti `OPERATORE` sul ruolo del rapporto, e sul ruolo di prima se è cambiato |
 | `trgfn_soggetti_sync_auth_user_active` | dopo lo spegnimento o la riaccensione del soggetto (`attivo` che cambia davvero) | quelle delle vesti sui ruoli del soggetto |
-| `fn_sync_auth_user_expired` | ogni ora al minuto 10, e a mano dal comando di gestione del backend | ogni credenziale che ha delle vesti e il cui `is_active` non dice più la regola, nei due versi |
+| `fn_sync_auth_user_expired` | ogni ora al minuto 10, e a mano dal comando di gestione del backend | ogni credenziale il cui `is_active` non dice più la regola, nei due versi, anche quella senza vesti |
 
 ```mermaid
 flowchart LR
@@ -71,16 +72,8 @@ idempotente, e una sveglia ogni ora riallinea una scadenza entro l'ora invece ch
 
 #### ⚠️ Che cosa nessun trigger copre
 
-Sono le scritture che cambiano la risposta della regola senza passare da uno dei tre trigger. Quando la credenziale
-ha ancora delle vesti, le riallinea il passaggio periodico **entro l'ora**; fino ad allora il flag dice il vero di
-prima.
+Le scritture delle colonne che la regola legge su vesti, rapporti e soggetti passano da uno dei tre trigger. Resta fuori il tempo,
+che riallinea il passaggio periodico **entro l'ora**; fino ad allora il flag dice il vero di prima.
 
-* **Una veste che cambia credenziale.** Il trigger passa solo la credenziale nuova: quella di prima resta com'era.
-  Se le restano altre vesti la riallinea il passaggio periodico; se quella era la sua ultima veste, non la
-  riallinea nessuno.
-* **Una veste cancellata.** Sulla cancellazione non scatta niente, con la stessa conseguenza: se era l'ultima veste,
-  la credenziale resta accesa com'era.
-* **Una veste che cambia ruolo del soggetto, o natura.** `soggetto_ruolo_id` e `tecnica` non sono fra le colonne
-  del trigger, e per l'operatore cambiano il rapporto che la regola guarda.
 * **La sveglia spenta.** Con la sveglia del job spenta nessuno riallinea le date, se non il comando del backend
   lanciato a mano.

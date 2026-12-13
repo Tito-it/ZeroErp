@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/fn_iban_coerente_con_filiale.md" %}
 # ⚙️ Funzione `fn_iban_coerente_con_filiale`
 
 ```sql

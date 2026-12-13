@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/fn_rifiuta_iscrizione.md" %}
 # ⚙️ Funzione `fn_rifiuta_iscrizione`
 
 ```sql

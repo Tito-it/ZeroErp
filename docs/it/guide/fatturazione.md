@@ -10,6 +10,8 @@
 > * [vendite.attivita_fatturabili](/dbzero/vendite/tabelle/attivita_fatturabili) — il lavoro fatturabile, riga per riga
 > * [vendite.fatture](/dbzero/vendite/tabelle/fatture) · [vendite.fatture_righe](/dbzero/vendite/tabelle/fatture_righe) · [vendite.fatture_scadenze](/dbzero/vendite/tabelle/fatture_scadenze) — il documento
 > * [vendite.fatturazione_pipeline](/dbzero/vendite/tabelle/fatturazione_pipeline) — gli step e i task della pipeline a lotti
+> * [config.stati_doc_fiscale_transizioni](/dbzero/config/tabelle/stati_doc_fiscale_transizioni) · [config.transizioni_stati_lotto_job](/dbzero/config/tabelle/transizioni_stati_lotto_job) — i passaggi di stato del lotto, del documento e della corsa
+> * [vendite.fatturazione_lotti_task_runs](/dbzero/vendite/tabelle/fatturazione_lotti_task_runs) · [vendite.fn_resolve_lotto_task_execution_mode](/dbzero/vendite/funzioni/fn_resolve_lotto_task_execution_mode) — la corsa di un task, e che cosa ne fa il giro dopo
 > * [dbops.pipeline_task_registry](/dbzero/dbops/tabelle/pipeline_task_registry) — i task ammessi, e quali sono distruttivi
 > * [vendite.fn_check_rollback_step_automatico](/dbzero/vendite/funzioni/fn_check_rollback_step_automatico) — se il rollback di uno step può partire da solo
 > * [vendite.event_log](/dbzero/vendite/tabelle/event_log) — la timeline unificata degli eventi
@@ -770,6 +772,103 @@ giorno scattasse, il fondo resterebbe e il diario lo direbbe (`W_FONDO_FIGLIA_CO
    ammesso. Per la stessa ragione una fattura non è mai congelata davanti al suo lotto: l'invariante
    lotto ↔ fatture sta in [`vendite.vw_lotti_fatture_incoerenti`](/dbzero/vendite/views/vw_lotti_fatture_incoerenti),
    e solo una fattura in errore può restare **indietro**.
+
+### Gli stati del lotto e delle sue corse, in diagramma
+
+Il lotto ha **tre stati**, e ognuno risponde a una domanda diversa. Non vanno letti come uno
+stato solo: un lotto può essere `ERRORE` come corsa e `ANNULLATA` come documento, e sono due fatti
+veri.
+
+| Colonna | Domanda | Chi decide i passaggi |
+| --- | --- | --- |
+| `stato_doc_fiscale_id` | a che punto è il **documento**? | la matrice `config.stati_doc_fiscale_transizioni`, righe non `solo_fattura` |
+| `stato_lotto` | com'è andata l'ultima **corsa** della pipeline? | la matrice `config.transizioni_stati_lotto_job` |
+| `stato_operativo` | il lotto ha ancora **lavoro da fare**? | i verbi che lo chiudono o lo riaprono |
+
+**Lo stato del documento.** Il lotto nasce in bozza. Le frecce senza etichetta le muove la
+pipeline, a ogni step; le altre sono gesti dell'operatore.
+
+```mermaid
+stateDiagram-v2
+  [*] --> DRAFT
+  DRAFT --> EMESSA : step EMESSA
+  DRAFT --> DRAFT : riporta in lavorazione (solo pulizia)
+  EMESSA --> DRAFT : riporta in lavorazione
+  EMESSA --> DEFINITIVA : numera
+  DEFINITIVA --> INVIATA : step INVIATA
+  DRAFT --> ANNULLATA : annulla lotto
+  INVIATA --> [*]
+  ANNULLATA --> [*]
+```
+
+* Da EMESSA si torna in bozza, si numera, oppure si resta; **dopo la DEFINITIVA non si torna
+  indietro**. «Riporta in lavorazione» e «numera» chiedono l'azione `numera_fatture_lotti`;
+  l'annullo e la pulizia di un lotto già in bozza il livello `TUTTO` sull'area `vendite` (tabella
+  in *Chi può uscire da un lotto*, sopra).
+* Il salto DRAFT → DEFINITIVA è scritto nella matrice come **non ammesso** sulla corsia
+  GIORNALIERO: anche il giornaliero passa per EMESSA, come le sue fatture.
+* Un lotto **fermo** non entra in DEFINITIVA né in INVIATA (regola 6 qui sopra). L'annullo resta
+  sempre possibile.
+* Lo stato REGISTRATA è della sola fattura: il lotto non ci arriva.
+
+**Lo stato della corsa.** Nasce `IN_ESECUZIONE`. Non ha uno stato finale: ogni run riparte da
+quello in cui il lotto si trova, e la chiusura la dice lo stato del documento.
+
+```mermaid
+stateDiagram-v2
+  [*] --> IN_ESECUZIONE
+  IN_ESECUZIONE --> COMPLETATO
+  IN_ESECUZIONE --> ERRORE
+  COMPLETATO --> IN_ESECUZIONE : run dello step dopo
+  COMPLETATO --> ERRORE
+  ERRORE --> IN_ESECUZIONE : rerun esplicito
+```
+
+* Da ERRORE non si va diretti a COMPLETATO: si passa da un rerun.
+* COMPLETATO si scrive solo su un lotto che non è fermo e non è annullato
+  (`E_LOTTO_COMPLETATO_NON_GUADAGNATO`). Per questo un lotto andato in errore e poi annullato
+  resta ERRORE.
+* Un lotto `IN_ESECUZIONE` rifiuta un secondo avvio (`E_PIPELINE_LOTTO_IN_ESECUZIONE`).
+
+**Lo stato operativo.** `APERTO` alla nascita, `CHIUSO` quando il lotto ha finito il suo lavoro:
+all'annullo, quando la pipeline completa lo step di uno stato che chiude il lotto (`chiude_lotto`,
+oggi DEFINITIVA) e, sul giornaliero, anche all'arrivo in INVIATA. «Riporta in lavorazione» lo rimette
+`APERTO` e scrive `riaperto_il`.
+
+**La corsa di un task (`fatturazione_lotti_task_runs`).** Ogni volta che la pipeline esegue un
+task si apre una riga nuova, numerata col tentativo successivo per lotto, task e stato del
+documento. Una riga non si riapre: chiude con un esito.
+
+```mermaid
+stateDiagram-v2
+  [*] --> IN_ESECUZIONE : avvio (tentativo successivo)
+  IN_ESECUZIONE --> COMPLETATO : completato
+  IN_ESECUZIONE --> ERRORE : fallito
+  IN_ESECUZIONE --> ANNULLATO : annullato
+  COMPLETATO --> ANNULLATO : riporta in lavorazione, annulla lotto
+  ERRORE --> ANNULLATO : riporta in lavorazione, annulla lotto
+  ANNULLATO --> [*]
+```
+
+I due verbi di uscita del lotto chiudono ad ANNULLATO **tutte** le corse non ancora annullate, di
+tutti gli step, anche quelle completate: il lavoro che avevano prodotto è stato cancellato, e non
+devono più avere voce sul giro dopo.
+
+Al giro successivo la pipeline decide che cosa fare di un task guardando la sua **ultima** corsa
+(`fn_resolve_lotto_task_execution_mode`):
+
+| Ultima corsa | Che cosa fa la pipeline |
+| --- | --- |
+| nessuna, oppure `ANNULLATO` | lo esegue, con un tentativo nuovo |
+| `COMPLETATO` | lo salta |
+| `IN_ESECUZIONE` o `ERRORE` | lo riprende, se la policy del task dice `RESUME_TASK`; altrimenti chiede un reset |
+
+⚠️ I passaggi della corsa di un task **non hanno una matrice**: li fanno le quattro funzioni
+([avvio](/dbzero/vendite/funzioni/fn_start_lotto_task_run),
+[completato](/dbzero/vendite/funzioni/fn_complete_lotto_task_run),
+[fallito](/dbzero/vendite/funzioni/fn_fail_lotto_task_run),
+[annullato](/dbzero/vendite/funzioni/fn_cancel_lotto_task_run)), e nessun guard rifiuta un
+passaggio diverso da quelli del diagramma. Il diagramma dice come le usano i chiamanti di oggi.
 
 ### Naming runtime (Python)
 

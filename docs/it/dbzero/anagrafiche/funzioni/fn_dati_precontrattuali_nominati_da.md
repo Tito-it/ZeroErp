@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/fn_dati_precontrattuali_nominati_da.md" %}
 # ⚙️ Funzione `fn_dati_precontrattuali_nominati_da`
 
 ```sql

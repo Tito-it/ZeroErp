@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/fn_ha_livello_correzione_id_fiscale.md" %}
 # ⚙️ Funzione `fn_ha_livello_correzione_id_fiscale`
 
 ```sql

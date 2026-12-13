@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/trgfn_soggetti_sync_auth_user_active.md" %}
 # ⚙️ Funzione `trgfn_soggetti_sync_auth_user_active`
 
 ```sql

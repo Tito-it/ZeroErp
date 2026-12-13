@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/trgfn_bank_branches_guard_unica_per_paese.md" %}
 # ⚙️ Funzione `trgfn_bank_branches_guard_unica_per_paese`
 
 ```sql

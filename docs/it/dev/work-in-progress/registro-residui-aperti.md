@@ -9,7 +9,7 @@
 > Quando un residuo si chiude, la voce si **toglie** da tutti e due i posti (non si marca ✅). I percorsi
 > `work-done/…` e `work-in-progress/…` sono relativi a `docs/it/dev/`.
 >
-> Ultima revisione: 2026-12-12 (riverificate le voci sul codice e su dbdev: nessuna chiusa per il codice; l'indice `"uq:codice"`: il DB rinominato, resta il BE; tolta su decisione di Tid la voce di `simplejwt`, già all'ultima release, e quella di `DocumentoDrawerHost` che tace sul drawer che non si carica, comportamento voluto; delle colonne
+> Ultima revisione: 2026-12-12 (chiusa «Diagrammi di stato»: lotto, corsa e task-run disegnati in `guide/fatturazione.md` dalle matrici del DB); il 2026-12-12 (riverificate le voci sul codice e su dbdev: nessuna chiusa per il codice; poi chiuse l'indice `"uq:codice"`, rinominato dal DB e dal BE, e i colori PrimeVue nei componenti, portati a zero dal FE fuori da `theme.css`, li presidia `npm run guard:token-tema`; tolta su decisione di Tid la voce di `simplejwt`, già all'ultima release, e quella di `DocumentoDrawerHost` che tace sul drawer che non si carica, comportamento voluto; delle colonne
 > «predefinito» resta al FE uno slot in meno); il 2026-12-09 (chiusa «La coerenza tra codice fiscale e sesso»: il guard nel DB col lotto L1 dell'iscrizione, la copia del BE ritirata in `6b973d2bc`); il 2026-12-08 (pratiche: anello3 archiviata, il suo percorso corretto; l'immutabilità parla per prima: il brief chiuso e archiviato, i quattro debiti del §12 qui); il 2026-12-06 (l'analisi dei contratti: il documento v1 archiviato senza essere avviato, l'idea entra qui); il 2026-12-04 (le colonne «predefinito»: la parte DB fatta, resta il FE; anagrafiche: la revisione chiusa e archiviata, i residui qui; il `tx_id` dei guard:
 > Ultima revisione: 2026-12-12 (entrati i residui di `brief-db-accessi-area-clienti`, chiuso e archiviato; chiusa «Colori PrimeVue ancora scritti nei componenti»: a zero i `var(--p-*)` fuori da `theme.css`, li presidia `npm run guard:token-tema`); il 2026-12-09 (chiusa «La coerenza tra codice fiscale e sesso»: il guard nel DB col lotto L1 dell'iscrizione, la copia del BE ritirata in `6b973d2bc`); il 2026-12-08 (pratiche: anello3 archiviata, il suo percorso corretto; l'immutabilità parla per prima: il brief chiuso e archiviato, i quattro debiti del §12 qui); il 2026-12-06 (l'analisi dei contratti: il documento v1 archiviato senza essere avviato, l'idea entra qui); il 2026-12-04 (le colonne «predefinito»: la parte DB fatta, resta il FE; anagrafiche: la revisione chiusa e archiviata, i residui qui; il `tx_id` dei guard:
 > la bonifica chiusa e archiviata in `work-done/2026/brief-db-tx-id-dei-guard.md`, la voce esce); il 2026-12-03 (il `tx_id` dei guard: 137 funzioni, riletto il conteggio); il 2026-12-02: i titoli IVA: il brief della restituzione del plafond chiuso, D-T10-3-bis e
@@ -78,12 +78,6 @@
   - **le pagine delle tre ombre di `storico`** (`storico/manual/indirizzi.md`, `indirizzi_dettaglio.md`,
     `stradario.md`): nel formato vecchio, e dicono cose non vere sullo storico (per esempio «il trigger logga
     l'eccezione senza bloccare»: la solleva). Con la revisione dello schema `storico` (storia §18.4). Doc;
-  - **l'indice `"uq:codice"`** di `anagrafiche.emittenti_fiscali` (la sigla dell'emittente), coi due punti nel nome
-    (§36.6). Il DB è scritto il 2026-12-12, da applicare: `00_schema/anagrafiche/20261211-27` lo rinomina in
-    `uq_emittenti_fiscali_codice` e riscrive il COMMENT di `fn_crea_emittente_fiscale`, `20_code/dbops/20261211-28`
-    riallinea il commento della fixture, e il pgTAP `test-fn-crea-emittente-fiscale-v1` aspetta il nome nuovo. Resta
-    il BE: la chiave `"uq:codice"` della traduzione per nome in `emittenti_fiscali_service.py`. La voce esce quando
-    il BE l'ha cambiata;
   - **la descrizione di `sync_auth_user_expired_daily` nel seed `80_data/sql/dbops/processi.csv`**: dice «disattiva
     gli utenti Django la cui identita e scaduta», mentre il job riallinea nei due versi; la riga ritirata
     `sync_auth_user_active` porta il nome di un brief (§36.6). DB;
@@ -256,18 +250,6 @@
   leggere. ⏳ Al team DB: `script.fn_check_contabile_transizione` + il guard che
   la chiama (P-9 … P-12). Poi il BE espone `transizioni_blocco` e il drawer spegne
   le voci col motivo.
-- 🟡 **`djangorestframework-simplejwt` senza un manutentore certo** (BE, sicurezza;
-  registrato il 2026-10-03): siamo alla 5.5.1 (21-07-2025), ultima release;
-  PyPI dichiara il supporto solo fino a Django 5.2 (noi siamo su 6.1). Il
-  repo sta ancora su `jazzband/`, ma Jazzband ha annunciato la chiusura il
-  14-03-2026, coi progetti da trasferire. Oggi va bene così: la crittografia è
-  di PyJWT (mantenuto a parte) e la configurazione è prudente (access token da
-  10 minuti, rotazione e blacklist del refresh). Le condizioni: i test su login,
-  refresh, rotazione e blacklist vanno fatti girare a ogni salto di Django o DRF;
-  poi va seguito dove finisce il repo, l'eventuale nuova release con Django 6 e
-  gli advisory. **Da decidere prima della produzione**, se il manutentore non si
-  è chiarito: sostituirlo con un nostro strato sopra PyJWT, cioè una dipendenza
-  in meno e del codice nostro in più. È una scelta di Tid.
 - 🟡 **Tetto d'area dei permessi — due decisioni residue di Tid**, non
   bloccanti (brief §9.6). Il cantiere è ✅ **chiuso il 2026-10-06** (DB
   `20261004-50 → -59`, BE/FE in `b8ac544fe`, collaudo a video verde):
@@ -545,5 +527,4 @@ lezione della §Nota di metodo di quel file):
 - **Esercizio fiscale come entità** (roadmap #3): nessuna entità né colonna di esercizio fiscale in `migrations_v2` e nel backend (`anno_fiscale` zero occorrenze; «esercizio» compare solo come «in esercizio»); l'esercizio è l'anno solare derivato da `fatture.data`. Serve al primo **bilancio**, non al primo ciclo — la numerazione con reset annuale è coperta
 - **Vista push** (roadmap #5): `vendite.commesse_push_log` non ha una UI di lista/ultimo run per sorgente; i contatori `created/updated/skipped/errors` esistono nel payload e nessuno li rende — l'operatore riceve un `push_log_id` in un toast; l'API di dettaglio `commesse/push/<id>/` esiste, ma nessuna schermata la apre e non c'è una lista per sorgente
 - **Alerting sui dati** (roadmap #6): la vitalità dei **processi** è coperta (sveglia, `dbops.processi`, digest) e dal 19-09 anche il **lotto fermo** (presidio a catalogo → digest e pallino) e la consultazione **a video** (`vendite/giornale`, «Giornale eventi»); manca ancora un **canale d'uscita** (email) per la query generica su `vendite.event_log` per severità/finestra. ⚠️ Non ha più una casa: `analisi-osservabilita-log.md` è **chiusa e archiviata** il 2026-09-19 (`work-done/`), e questa voce è uno dei residui dichiarati nel suo riquadro
-- **Diagrammi di stato** (roadmap #8): zero `stateDiagram-v2` nel repo per lotto e task_run; la sostanza è già in prosa in `guide/fatturazione.md` — è trasposizione, non analisi
 - **Preview di fatturazione del contratto** (roadmap #10): non esiste il punto in cui l'operatore veda *«su questa competenza fatturerà queste righe, per X»*; il dato lo produce `fn_list_contratti_da_pushare`. ⚠️ Non è la lista delle righe `/contratti/<id>/righe/lista/` (sorgente `fn_contratto_righe_preview`, ex `/righe-preview/` fino al 2026-10-04), che è la preview di **pricing**

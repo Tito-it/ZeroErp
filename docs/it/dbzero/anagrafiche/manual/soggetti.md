@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.soggetti`
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -17,6 +17,7 @@
 >
 > * [anagrafiche.fn_crea_soggetto_pf](/dbzero/anagrafiche/funzioni/fn_crea_soggetto_pf) — la nascita di una persona fisica
 > * [anagrafiche.fn_crea_soggetto_pg](/dbzero/anagrafiche/funzioni/fn_crea_soggetto_pg) — la nascita di una società o di un ente
+> * [anagrafiche.trgfn_soggetti_guard_ruoli_accesi](/dbzero/anagrafiche/funzioni/trgfn_soggetti_guard_ruoli_accesi) — il soggetto non si spegne coi ruoli accesi
 > * [anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile](/dbzero/anagrafiche/funzioni/trgfn_soggetti_guard_id_fiscale_immutabile) — CF e P.IVA scritti non si cambiano
 > * [anagrafiche.trgfn_soggetti_guard_cf_piva_obbligatori](/dbzero/anagrafiche/funzioni/trgfn_soggetti_guard_cf_piva_obbligatori) — la presenza di CF e P.IVA
 > * [anagrafiche.trgfn_soggetti_valida_cf_piva_dispatch](/dbzero/anagrafiche/funzioni/trgfn_soggetti_valida_cf_piva_dispatch) — il formato di CF e P.IVA
@@ -136,9 +137,11 @@ Per questo le porte di creazione restituiscono un soggetto che la stessa operazi
 
 ### Spegnere, cancellare, storicizzare
 
-* **Un soggetto non si spegne** (`attivo` a falso) finché ha righe in una delle tabelle che lo usano (righe
-  attive, dove la tabella ha `attivo`): contatti, dati societari, indirizzi, istanze, pratiche, risorse umane,
-  conti bancari, ruoli, titoli IVA.
+* **Un soggetto non si spegne** (`attivo` a falso) finché ha un ruolo acceso (`E_SOGGETTO_RUOLI_ACCESI`, letto da
+  `anagrafiche.vw_soggetti_ruoli_stato`), risorse umane o titoli IVA attivi, istanze o pratiche. Le sue parti
+  (contatti, dati societari, indirizzi, legami dei conti) non lo fermano: restano col soggetto spento. Il racconto
+  intero sta nella scheda di
+  [anagrafiche.trgfn_soggetti_guard_ruoli_accesi](/dbzero/anagrafiche/funzioni/trgfn_soggetti_guard_ruoli_accesi).
 * **La cancellazione** porta con sé contatti, dati societari e ruoli; la fermano le istanze, gli indirizzi, i
   conti bancari, le pratiche, le risorse umane e i titoli IVA.
 * **Lo storico**: ogni modifica e ogni cancellazione lasciano la versione precedente in `storico.soggetti`. La

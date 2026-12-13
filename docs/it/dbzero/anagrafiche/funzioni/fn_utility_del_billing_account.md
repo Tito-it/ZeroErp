@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/fn_utility_del_billing_account.md" %}
 # ⚙️ Funzione `fn_utility_del_billing_account`
 
 ```sql

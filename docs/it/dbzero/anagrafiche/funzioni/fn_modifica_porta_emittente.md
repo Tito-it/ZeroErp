@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/fn_modifica_porta_emittente.md" %}
 # ⚙️ Funzione `fn_modifica_porta_emittente`
 
 ```sql

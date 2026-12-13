@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/fn_aziende_dei_conti_del_soggetto.md" %}
 # ⚙️ Funzione `fn_aziende_dei_conti_del_soggetto`
 
 ```sql

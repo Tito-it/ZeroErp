@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/emittenti_fiscali_porte.md" %}
 # 📚 Tabella `emittenti_fiscali_porte`
 
 > 📝 **Descrizione**

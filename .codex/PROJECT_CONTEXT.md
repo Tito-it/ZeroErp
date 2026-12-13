@@ -3,6 +3,8 @@
 > Questo file è pensato per essere letto all'inizio di ogni sessione Claude Code,
 > su qualsiasi server (DB o backend). Integra AGENTS.md con lo stato corrente del progetto.
 >
+> Ultima revisione: 2026-12-12 (fatturazione: i diagrammi di stato del lotto e del task-run nella guida, il residuo è chiuso).
+> Ultima revisione: 2026-12-12 (`anagrafiche`: scritte le pagine `manual/` mancanti, aperto il brief dei difetti emersi).
 > Ultima revisione: 2026-12-12 (revisione dello schema `pagamenti`: censimento e giro 0 della documentazione fatti, decisioni di Tid attese).
 > Ultima revisione: 2026-12-12 (magazzino: il §16.9 e la Q27 sono scritti, provati e verificati, da applicare).
 > Ultima revisione: 2026-12-12 (il brief dei permessi sui sotto-oggetti è archiviato: prova a video fatta, D-SO-17 costruita).
@@ -314,10 +316,10 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - 📝 **La documentazione d'uso: decisa dominio per dominio, mai come insieme, e l'assistente AI non la legge** [Tid, poi BE + doc]
 - **Residui di `work-done/2026/brief-db-storico-scrivibile-dall-app.md`**: le assegnazioni esplicite `user_update = current_user`; i COMMENT storici delle viste ricreate dal blocco 2b
 - **L'unità catastale lasciata da un'istanza cancellata** [DB]
-- **Residui di `work-done/2026/brief-db-revisione-anagrafiche.md`**: `anagrafiche` sul verbo, per tutte le specializzazioni insieme; le pagine delle tre ombre di `storico`; l'indice `"uq:codice"` (DB scritto, resta il BE); la descrizione di `sync_auth_user_expired_daily` nel seed dei processi; i collaudi a video; i conti di prova sulla filiale 6
+- **Residui di `work-done/2026/brief-db-revisione-anagrafiche.md`**: `anagrafiche` sul verbo, per tutte le specializzazioni insieme; le pagine delle tre ombre di `storico`; la descrizione di `sync_auth_user_expired_daily` nel seed dei processi; i collaudi a video; i conti di prova sulla filiale 6
 - **L'analisi dei contratti: scadenze, non rinnovati, pricing** [BE/FE]
 - **Residui di `work-done/2026/brief-db-immutabilita-parla-per-prima.md`**: il prefisso accorciato su otto tabelle; D-IM-7, DELETE_BLOCK resta in `a10`; due commenti `--` con un nome di trigger vecchio; il `COMMENT` di `vendite.trgfn_doc_fornitura_segue_cliente` [DB]
-- **Residui della roadmap fatturazione**: Esercizio fiscale come entità; Vista push; Alerting sui dati; Diagrammi di stato; Preview di fatturazione del contratto
+- **Residui della roadmap fatturazione**: Esercizio fiscale come entità; Vista push; Alerting sui dati; Preview di fatturazione del contratto
 
 ### Note operative
 - `config.stati_doc_fiscale.chiude_lotto = true` → unico meccanismo di chiusura lotto (nessun hardcode)

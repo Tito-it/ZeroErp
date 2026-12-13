@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/fn_invita_veste.md" %}
 # ⚙️ Funzione `fn_invita_veste`
 
 ```sql

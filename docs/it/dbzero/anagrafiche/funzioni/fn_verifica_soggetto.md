@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/fn_verifica_soggetto.md" %}
 # ⚙️ Funzione `fn_verifica_soggetto`
 
 ```sql

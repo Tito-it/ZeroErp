@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/trgfn_emittenti_fiscali_utilities_guard_aperta_senza_pdp.md" %}
 # ⚙️ Funzione `trgfn_emittenti_fiscali_utilities_guard_aperta_senza_pdp`
 
 ```sql

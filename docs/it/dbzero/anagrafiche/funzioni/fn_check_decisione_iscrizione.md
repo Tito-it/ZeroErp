@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/fn_check_decisione_iscrizione.md" %}
 # ⚙️ Funzione `fn_check_decisione_iscrizione`
 
 ```sql
