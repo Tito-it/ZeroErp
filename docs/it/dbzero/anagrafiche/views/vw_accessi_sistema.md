@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Il tab «Di sistema» dell'area Accessi, sola lettura: una riga per credenziale di categoria SISTEMA (script.fn_categoria_accesso), cioe' gli utenti tecnici dei processi automatici e le credenziali API_CLIENT. tipo = PROCESSO (una veste con tecnica; vince se ci sono entrambe) o API_CLIENT. Processo collegato da dbops.processi_identita (al piu' uno), emittente da config.user_emittenti_fiscali (al piu' uno), blocco da config.credenziali. Niente secondo fattore: su una macchina non ha senso. Il FE apre il drawer del processo da processo_id. Le credenziali vengono da script.fn_credenziali (una vista non nomina django.*). security_invoker.
+> Il tab «Di sistema» dell'area Accessi, sola lettura: una riga per credenziale di categoria SISTEMA, letta per insieme da script.fn_categorie_accesso (la sede della regola: nessuna chiamata per riga), cioe' gli utenti tecnici dei processi automatici e le credenziali API_CLIENT. tipo = PROCESSO (una veste con tecnica; vince se ci sono entrambe) o API_CLIENT. Processo collegato da dbops.processi_identita (al piu' uno), emittente da config.user_emittenti_fiscali (al piu' uno), blocco da config.credenziali. Niente secondo fattore: su una macchina non ha senso. Il FE apre il drawer del processo da processo_id. Le credenziali vengono da script.fn_credenziali (una vista non nomina django.*). security_invoker.
 
 > 🔒 **Opzioni di sicurezza**: `security_invoker=true` — reloption non visibile in `pg_get_viewdef`, riportata qui esplicitamente. Va **ri-specificata** in ogni `CREATE OR REPLACE VIEW`, altrimenti PostgreSQL la azzera.
 
@@ -48,7 +48,9 @@ SELECT c.auth_user_id,
      LEFT JOIN anagrafiche.soggetti_ruoli sr_ef ON ((sr_ef.id = ef.soggetto_ruolo_id)))
      LEFT JOIN anagrafiche.soggetti s_ef ON ((s_ef.id = sr_ef.soggetto_id)))
      LEFT JOIN config.credenziali cr ON ((cr.auth_user_id = c.auth_user_id)))
-  WHERE (script.fn_categoria_accesso(c.auth_user_id) = 'SISTEMA'::text);
+  WHERE (EXISTS ( SELECT 1
+           FROM script.fn_categorie_accesso() k(auth_user_id, categoria)
+          WHERE ((k.auth_user_id = c.auth_user_id) AND (k.categoria = 'SISTEMA'::text))));
 ```
 
 </div>

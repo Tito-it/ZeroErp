@@ -1,0 +1,133 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# anagrafiche.vw_accessi_sistema: la categoria si legge per insieme
+#   Brief: brief-db-accessi-area-clienti-residui, R-RS-3 (D-RS-2, Tid 2026-12-12).
+#
+#   Il filtro chiamava script.fn_categoria_accesso una volta per credenziale
+#   (linee-guida-sql §13.2). La regola ha gia' la sua sede per insieme,
+#   script.fn_categorie_accesso (20261211-05), e «Altri accessi» la legge cosi'
+#   dal 20261211-07: qui lo stesso, con un EXISTS sulla categoria SISTEMA. Righe,
+#   colonne e visibilita' invariate: una credenziale che in fn_categorie_accesso
+#   non c'e' e' ALTRO, e qui non entrava neanche prima.
+#   security_invoker si riscrive a ogni CREATE OR REPLACE (linee-guida-sql §13.7).
+#   Definizione dal catalogo di dbdev (2026-12-13). Rollback = la definizione viva.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261212-09-replace-vw-accessi-sistema-categoria-per-insieme-mctit.yaml
+
+  - changeSet:
+      id: 20261212-09-replace-vw-accessi-sistema-categoria-per-insieme
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.vw_accessi_sistema: la categoria SISTEMA da script.fn_categorie_accesso, per insieme,
+        invece di script.fn_categoria_accesso a ogni riga. Brief: brief-db-accessi-area-clienti-residui,
+        R-RS-3.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc WHERE oid = to_regprocedure('script.fn_categorie_accesso()')
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE VIEW anagrafiche.vw_accessi_sistema
+                  WITH (security_invoker = true) AS
+               SELECT c.auth_user_id,
+                  c.username,
+                      CASE
+                          WHEN v.e_processo THEN 'PROCESSO'::text
+                          ELSE 'API_CLIENT'::text
+                      END AS tipo,
+                  v.vesti_elenco,
+                  v.identita_attiva,
+                  pr.id AS processo_id,
+                  pr.codice AS processo_codice,
+                  pr.descrizione AS processo_descrizione,
+                  pr.attivo AS processo_attivo,
+                  pi.attivo AS legame_processo_attivo,
+                  ef.id AS emittente_fiscale_id,
+                  ef.codice AS emittente_codice,
+                  s_ef.ragione_sociale_completa AS emittente_ragione_sociale,
+                  c.is_active,
+                  cr.bloccata_at IS NOT NULL AS bloccata,
+                  cr.bloccata_at AS bloccata_dal,
+                  cr.motivo_blocco,
+                  c.last_login AS ultimo_accesso
+                 FROM script.fn_credenziali() c(auth_user_id, username, email, nome, cognome, is_active, last_login)
+                   JOIN LATERAL ( SELECT bool_or(idg.tecnica) AS e_processo,
+                          bool_or(idg.attivo) AS identita_attiva,
+                          string_agg(DISTINCT idg.ruolo_applicativo::text, ', '::text ORDER BY (idg.ruolo_applicativo::text)) AS vesti_elenco
+                         FROM anagrafiche.identita_digitali idg
+                        WHERE idg.auth_user_id = c.auth_user_id) v ON true
+                   LEFT JOIN dbops.processi_identita pi ON pi.auth_user_id = c.auth_user_id
+                   LEFT JOIN dbops.processi pr ON pr.id = pi.processo_id
+                   LEFT JOIN config.user_emittenti_fiscali uef ON uef.auth_user_id = c.auth_user_id
+                   LEFT JOIN anagrafiche.emittenti_fiscali ef ON ef.id = uef.emittente_fiscale_id
+                   LEFT JOIN anagrafiche.soggetti_ruoli sr_ef ON sr_ef.id = ef.soggetto_ruolo_id
+                   LEFT JOIN anagrafiche.soggetti s_ef ON s_ef.id = sr_ef.soggetto_id
+                   LEFT JOIN config.credenziali cr ON cr.auth_user_id = c.auth_user_id
+                WHERE (EXISTS ( SELECT 1
+                         FROM script.fn_categorie_accesso() k(auth_user_id, categoria)
+                        WHERE k.auth_user_id = c.auth_user_id AND k.categoria = 'SISTEMA'::text));
+
+              COMMENT ON VIEW anagrafiche.vw_accessi_sistema IS
+                  'Il tab «Di sistema» dell''area Accessi, sola lettura: una riga per credenziale di categoria SISTEMA, letta per insieme da script.fn_categorie_accesso (la sede della regola: nessuna chiamata per riga), cioe'' gli utenti tecnici dei processi automatici e le credenziali API_CLIENT. tipo = PROCESSO (una veste con tecnica; vince se ci sono entrambe) o API_CLIENT. Processo collegato da dbops.processi_identita (al piu'' uno), emittente da config.user_emittenti_fiscali (al piu'' uno), blocco da config.credenziali. Niente secondo fattore: su una macchina non ha senso. Il FE apre il drawer del processo da processo_id. Le credenziali vengono da script.fn_credenziali (una vista non nomina django.*). security_invoker.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE VIEW anagrafiche.vw_accessi_sistema
+                  WITH (security_invoker = true) AS
+               SELECT c.auth_user_id,
+                  c.username,
+                      CASE
+                          WHEN v.e_processo THEN 'PROCESSO'::text
+                          ELSE 'API_CLIENT'::text
+                      END AS tipo,
+                  v.vesti_elenco,
+                  v.identita_attiva,
+                  pr.id AS processo_id,
+                  pr.codice AS processo_codice,
+                  pr.descrizione AS processo_descrizione,
+                  pr.attivo AS processo_attivo,
+                  pi.attivo AS legame_processo_attivo,
+                  ef.id AS emittente_fiscale_id,
+                  ef.codice AS emittente_codice,
+                  s_ef.ragione_sociale_completa AS emittente_ragione_sociale,
+                  c.is_active,
+                  cr.bloccata_at IS NOT NULL AS bloccata,
+                  cr.bloccata_at AS bloccata_dal,
+                  cr.motivo_blocco,
+                  c.last_login AS ultimo_accesso
+                 FROM script.fn_credenziali() c(auth_user_id, username, email, nome, cognome, is_active, last_login)
+                   JOIN LATERAL ( SELECT bool_or(idg.tecnica) AS e_processo,
+                          bool_or(idg.attivo) AS identita_attiva,
+                          string_agg(DISTINCT idg.ruolo_applicativo::text, ', '::text ORDER BY (idg.ruolo_applicativo::text)) AS vesti_elenco
+                         FROM anagrafiche.identita_digitali idg
+                        WHERE idg.auth_user_id = c.auth_user_id) v ON true
+                   LEFT JOIN dbops.processi_identita pi ON pi.auth_user_id = c.auth_user_id
+                   LEFT JOIN dbops.processi pr ON pr.id = pi.processo_id
+                   LEFT JOIN config.user_emittenti_fiscali uef ON uef.auth_user_id = c.auth_user_id
+                   LEFT JOIN anagrafiche.emittenti_fiscali ef ON ef.id = uef.emittente_fiscale_id
+                   LEFT JOIN anagrafiche.soggetti_ruoli sr_ef ON sr_ef.id = ef.soggetto_ruolo_id
+                   LEFT JOIN anagrafiche.soggetti s_ef ON s_ef.id = sr_ef.soggetto_id
+                   LEFT JOIN config.credenziali cr ON cr.auth_user_id = c.auth_user_id
+                WHERE script.fn_categoria_accesso(c.auth_user_id) = 'SISTEMA'::text;
+
+              COMMENT ON VIEW anagrafiche.vw_accessi_sistema IS
+                  'Il tab «Di sistema» dell''area Accessi, sola lettura: una riga per credenziale di categoria SISTEMA (script.fn_categoria_accesso), cioe'' gli utenti tecnici dei processi automatici e le credenziali API_CLIENT. tipo = PROCESSO (una veste con tecnica; vince se ci sono entrambe) o API_CLIENT. Processo collegato da dbops.processi_identita (al piu'' uno), emittente da config.user_emittenti_fiscali (al piu'' uno), blocco da config.credenziali. Niente secondo fattore: su una macchina non ha senso. Il FE apre il drawer del processo da processo_id. Le credenziali vengono da script.fn_credenziali (una vista non nomina django.*). security_invoker.';

@@ -64,11 +64,11 @@
     pretende già, molte fixture pgTAP inseriscono fatture senza. Di Tid.
 - **Residui di `work-done/2026/brief-db-accessi-area-clienti.md`** [DB, poi BE/FE] (dalla chiusura, 2026-12-12,
   §0 «La chiusura»): i debiti hanno un brief loro,
-  `work-in-progress/brief-db-accessi-area-clienti-residui.md`, **aperto, non iniziato**, con le decisioni D-RS-1 …
-  D-RS-3 già prese (Tid, 2026-12-12): i builder pgTAP del soggetto estero e il test 8; «Altri accessi» sui clienti
-  della veste per azienda (il quarto parametro di `dbops.fn_pgtap_crea_cliente`); la categoria per insieme in
-  `vw_accessi_sistema` e nella lista degli operatori; il bersaglio di `E_SOGGETTO_NO_CONTATTI`. Riparte la sessione
-  DB col via e il range di Tid. Fuori dal brief: **D-M6** (il negozio) resta in
+  `work-in-progress/brief-db-accessi-area-clienti-residui.md`, con le decisioni D-RS-1 … D-RS-3 prese (Tid,
+  2026-12-12): i builder pgTAP del soggetto estero e il test 8; «Altri accessi» sui clienti della veste per azienda
+  (il quinto parametro di `dbops.fn_pgtap_crea_cliente`); la categoria per insieme in `vw_accessi_sistema` e nella
+  lista degli operatori; il bersaglio di `E_SOGGETTO_NO_CONTATTI`. Il lato DB è applicato il 2026-12-13
+  (`20261212-06` … `-11`); riparte il team BE/FE con le due richieste del suo §4.5, poi la sessione DB archivia. Fuori dal brief: **D-M6** (il negozio) resta in
   `work-in-progress/analisi-modello-area-clienti.md` §7, che aspetta il cantiere del negozio; il **collaudo a
   video** (§5-bis compreso, l'iscrizione da sé) è il copione `work-in-progress/collaudo-in-app-accessi-clienti-invito-e-porta.md`.
 - **Residui di `work-done/2026/brief-db-revisione-magazzino.md`** (dalla chiusura, 2026-12-13, §19), nessuno bloccante:

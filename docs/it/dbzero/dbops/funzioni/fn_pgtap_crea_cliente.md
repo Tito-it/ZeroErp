@@ -2,7 +2,7 @@
 # ⚙️ Funzione `fn_pgtap_crea_cliente`
 
 ```sql
-CREATE FUNCTION fn_pgtap_crea_cliente(p_etichetta text, p_utility_id integer, p_emittente_soggetto_ruolo_id bigint, p_stato_codice_interno character varying)
+CREATE FUNCTION fn_pgtap_crea_cliente(p_etichetta text, p_utility_id integer, p_emittente_soggetto_ruolo_id bigint, p_stato_codice_interno character varying, p_soggetto_ruolo_id bigint)
 ```
 
 > 🔓 **Sicurezza**: `SECURITY INVOKER` (default) — gira con i privilegi di chi la chiama; owner `zeroerp_owner`.
@@ -12,7 +12,7 @@ CREATE FUNCTION fn_pgtap_crea_cliente(p_etichetta text, p_utility_id integer, p_
 <div data-search-exclude markdown>
 
 ```sql
-CREATE OR REPLACE FUNCTION dbops.fn_pgtap_crea_cliente(p_etichetta text DEFAULT 'pgTAP'::text, p_utility_id integer DEFAULT NULL::integer, p_emittente_soggetto_ruolo_id bigint DEFAULT NULL::bigint, p_stato_codice_interno character varying DEFAULT 'AT'::character varying)
+CREATE OR REPLACE FUNCTION dbops.fn_pgtap_crea_cliente(p_etichetta text DEFAULT 'pgTAP'::text, p_utility_id integer DEFAULT NULL::integer, p_emittente_soggetto_ruolo_id bigint DEFAULT NULL::bigint, p_stato_codice_interno character varying DEFAULT 'AT'::character varying, p_soggetto_ruolo_id bigint DEFAULT NULL::bigint)
  RETURNS TABLE(cliente_id bigint, billing_account_id bigint, istanza_utility_id bigint, soggetto_ruolo_id bigint, soggetto_id uuid, utility_id integer)
  LANGUAGE plpgsql
 AS $function$
@@ -22,6 +22,10 @@ AS $function$
 -- Uso:
 --   CREATE TEMP TABLE tmp_cli AS
 --   SELECT * FROM dbops.fn_pgtap_crea_cliente('RICERCA');
+--   -- lo stesso cliente su un'altra azienda: il suo ruolo CL, l'operatore
+--   -- di quell'azienda in contesto
+--   SELECT * FROM dbops.fn_pgtap_crea_cliente('RICERCA B', NULL, <azienda B>,
+--          p_soggetto_ruolo_id := <ruolo CL del primo>);
 -- ⭐ La riga la scrive la madre anagrafiche.fn_crea_cliente, sul BA
 --   della catena (regola del 2). Gli stati di fornitura e quelli chiusi
 --   si leggono dalle loro sedi, come li legge il guard.
@@ -54,7 +58,10 @@ BEGIN
                         (SELECT u.id FROM config.utilities u
                           WHERE NOT u.richiede_pdp
                           ORDER BY u.id LIMIT 1)),
-               p_emittente_soggetto_ruolo_id) c;
+               p_emittente_soggetto_ruolo_id,
+               -- con un ruolo cliente che esiste il conto nasce su di lui, e
+               -- non nascono ne' soggetto ne' ruolo (il cliente su due aziende)
+               p_soggetto_ruolo_id) c;
 
     v_oggi := script.fn_data_operativa();
 
@@ -85,8 +92,8 @@ BEGIN
 END;
 $function$
 
-COMMENT ON FUNCTION dbops.fn_pgtap_crea_cliente(p_etichetta text, p_utility_id integer, p_emittente_soggetto_ruolo_id bigint, p_stato_codice_interno character varying)
-IS 'Fixture pgTAP: un cliente COMPLETO, cioe'' dbops.fn_pgtap_crea_cliente_ba (soggetto, ruolo CL, istanza, billing account; stessi primi tre parametri) piu'' la riga di anagrafiche.clienti sul BA appena nato, scritta dalla madre anagrafiche.fn_crea_cliente, che la rilegge a istruzione finita. Stato dal quarto parametro (codice_interno, default AT) e le date che quello stato pretende (trgfn_clienti_guard_stato_date), decise qui dalle stesse sedi del guard: attivazione = data operativa per gli stati di anagrafiche.fn_stati_cliente_fornitura; sospensione per SF/SC; chiusura per quelli di anagrafiche.fn_stati_cliente_chiusi. Utility di default: la prima che non richiede il PDP. Rende cliente_id e le colonne di dbops.fn_pgtap_crea_cliente_ba. Usabile come zeroerp_app con un operatore dell''emittente del BA in sessione; altrimenti la rilettura risponde E_SCRIPT_CHIAMATA_NON_VALIDA.';
+COMMENT ON FUNCTION dbops.fn_pgtap_crea_cliente(p_etichetta text, p_utility_id integer, p_emittente_soggetto_ruolo_id bigint, p_stato_codice_interno character varying, p_soggetto_ruolo_id bigint)
+IS 'Fixture pgTAP: un cliente COMPLETO, cioe'' dbops.fn_pgtap_crea_cliente_ba (soggetto, ruolo CL, istanza, billing account; stessi primi tre parametri, e il quinto e'' il suo quarto) piu'' la riga di anagrafiche.clienti sul BA appena nato, scritta dalla madre anagrafiche.fn_crea_cliente, che la rilegge a istruzione finita. Stato dal quarto parametro (codice_interno, default AT) e le date che quello stato pretende (trgfn_clienti_guard_stato_date), decise qui dalle stesse sedi del guard: attivazione = data operativa per gli stati di anagrafiche.fn_stati_cliente_fornitura; sospensione per SF/SC; chiusura per quelli di anagrafiche.fn_stati_cliente_chiusi. Quinto parametro facoltativo, un ruolo cliente che esiste (p_soggetto_ruolo_id): il conto e la riga di anagrafiche.clienti nascono su di lui, senza un soggetto nuovo, ed e'' il cliente con conti su due aziende; l''azienda resta il terzo parametro o quella di chi agisce. Utility di default: la prima che non richiede il PDP. Rende cliente_id e le colonne di dbops.fn_pgtap_crea_cliente_ba. Usabile come zeroerp_app con un operatore dell''emittente del BA in sessione; altrimenti la rilettura risponde E_SCRIPT_CHIAMATA_NON_VALIDA.';
 ```
 
 </div>

@@ -7,8 +7,10 @@
 -- pgTAP test FUNZIONALE RLS — le vesti CLIENTE sono un dato dell'azienda
 --   ChangeSet 20261203-53 (le regole su tutte le vesti DEFINER), -54 (il
 --   perimetro dell'operatore DEFINER), -55 (la RLS delle vesti), -56 e -62
---   (vw_accessi_altri per azienda).
---   Brief: brief-db-accessi-area-clienti §5.12 (D-VC-9 a, GR-8), §5.13 (lotti E e G).
+--   (vw_accessi_altri per azienda); 20261212-08 (dbops.fn_pgtap_crea_cliente sul
+--   ruolo cliente che esiste: il cliente su due aziende).
+--   Brief: brief-db-accessi-area-clienti §5.12 (D-VC-9 a, GR-8), §5.13 (lotti E e G);
+--   brief-db-accessi-area-clienti-residui, R-RS-2 (D-RS-1).
 --
 -- ⭐ IL PUNTO DI QUESTO FILE. Dal 20261203-55 la veste CLIENTE la vede
 --   l'operatore che ha la sua azienda nel perimetro, e la sua credenziale; le
@@ -24,7 +26,7 @@
 --   vesti ricorrerebbe (rls/test-rls-legami-della-veste-v1, rev 2026-12-04).
 --   Le fixture passano dai builder dbops.fn_pgtap_*.
 --
--- Elenco test (plan 17):
+-- Elenco test (plan 20):
 --   La struttura
 --    1) la RLS e' accesa, con le tre policy (non_cliente, ef_whitelist, self_ownership)
 --   Chi vede le vesti CLIENTE (A1, A5 su A; B2, B5, MB su B)
@@ -44,9 +46,12 @@
 --   «Altri accessi» (vw_accessi_altri)
 --   12) per l'operatore di A: le credenziali con una veste su A, con quella sola
 --   13) per l'operatore di B: le credenziali con una veste su B
---   ⚠️ I clienti della veste per azienda (cliente_ids) non sono qui: serve un
---   cliente con la riga di anagrafiche.clienti su due aziende, e
---   dbops.fn_pgtap_crea_cliente non ha ancora il ruolo cliente dato (brief §5.13).
+--   I clienti della veste per azienda (cliente_ids): il cliente c7 ha la riga di
+--   anagrafiche.clienti su A e su B, e la credenziale u7 una veste su ciascuna
+--   13-bis) ⭐ per l'operatore di A: la veste su A, col solo cliente di A
+--   13-ter) ⭐ per l'operatore di B: la veste su B, col solo cliente di B
+--   13-quater) per il SUPER_ADMIN senza azienda di lavoro: le due vesti, ognuna
+--       col cliente della sua azienda
 --   La sincronizzazione dell'account (GR-8)
 --   14) ⭐ l'operatore di A revoca (fn_revoca_veste) la veste su A di una
 --       credenziale che ne ha una accesa su B: la credenziale resta accesa
@@ -73,7 +78,7 @@ BEGIN;
 -- ⚠️ Vincoli DIFFERITI: scattano al COMMIT, e qui il COMMIT non arriva mai.
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(17);
+SELECT plan(20);
 
 -- ============================================================
 -- Fixture
@@ -102,17 +107,35 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
 INSERT INTO _clienti
 SELECT 'cB', c.soggetto_ruolo_id, c.billing_account_id
   FROM dbops.fn_pgtap_crea_cliente_ba('RLS vesti cB', NULL, (SELECT soggetto_ruolo_id FROM _mondi WHERE lato = 'B')) c;
+
+-- Il cliente c7, con la riga di anagrafiche.clienti su due aziende: nasce su A,
+-- e il suo ruolo cliente diventa cliente anche di B. Ogni riga la fa nascere
+-- l'operatore della sua azienda.
+CREATE TEMP TABLE _c7 (lato text, cliente_id bigint, soggetto_ruolo_id bigint);
+DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
+    (SELECT auth_user_id FROM _mondi WHERE lato = 'A')); END $ctx$;
+INSERT INTO _c7
+SELECT 'A', c.cliente_id, c.soggetto_ruolo_id
+  FROM dbops.fn_pgtap_crea_cliente('RLS vesti c7 A', NULL, (SELECT soggetto_ruolo_id FROM _mondi WHERE lato = 'A')) c;
+DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
+    (SELECT auth_user_id FROM _mondi WHERE lato = 'B')); END $ctx$;
+INSERT INTO _c7
+SELECT 'B', c.cliente_id, c.soggetto_ruolo_id
+  FROM dbops.fn_pgtap_crea_cliente('RLS vesti c7 B', NULL, (SELECT soggetto_ruolo_id FROM _mondi WHERE lato = 'B'),
+                                   p_soggetto_ruolo_id := (SELECT soggetto_ruolo_id FROM _c7 WHERE lato = 'A')) c;
+INSERT INTO _clienti
+SELECT 'c7', c.soggetto_ruolo_id, NULL FROM _c7 c WHERE c.lato = 'A';
 SET CONSTRAINTS ALL IMMEDIATE;
 
 -- Le credenziali dei clienti: u1 (cA), u2 (cB), u5 (cA e cB), u6 (nessuna
--- veste: la scrittura diretta).
+-- veste: la scrittura diretta), u7 (c7 su A e su B).
 CREATE TEMP TABLE _cred (chi text, auth_user_id int);
 DO $cred$
 DECLARE
     v_chi text;
     v_au  int;
 BEGIN
-    FOREACH v_chi IN ARRAY ARRAY['u1', 'u2', 'u5', 'u6'] LOOP
+    FOREACH v_chi IN ARRAY ARRAY['u1', 'u2', 'u5', 'u6', 'u7'] LOOP
         INSERT INTO django.auth_user (
             username, password, is_active, is_staff, is_superuser,
             first_name, last_name, email, date_joined)
@@ -138,7 +161,9 @@ SELECT v.chi, v.cred,
                ('B2', 'u2', 'cB', 'B'),
                ('A5', 'u5', 'cA', 'A'),
                ('B5', 'u5', 'cB', 'B'),
-               ('MB', 'M',  'cB', 'B')) v(chi, cred, cliente, lato);
+               ('MB', 'M',  'cB', 'B'),
+               ('A7', 'u7', 'c7', 'A'),
+               ('B7', 'u7', 'c7', 'B')) v(chi, cred, cliente, lato);
 
 -- Le vesti CLIENTE del test che la sessione vede, per nome.
 CREATE OR REPLACE FUNCTION pg_temp.viste() RETURNS text
@@ -281,6 +306,41 @@ SELECT is(pg_temp.altri(), 'u1=1,u2=-,u5=1',
 SELECT pg_temp.op('B');
 SELECT is(pg_temp.altri(), 'u1=-,u2=1,u5=1',
     '13. «Altri accessi» per l''operatore di B: le credenziali con una veste su B');
+
+-- Le vesti di u7 in «Altri accessi»: per ognuna l'azienda (A o B) e i suoi
+-- clienti, per lato di _c7; '-' se la riga non c'e'.
+CREATE OR REPLACE FUNCTION pg_temp.clienti_u7() RETURNS text
+LANGUAGE sql AS $$
+    SELECT coalesce(
+        (SELECT string_agg(
+                    (SELECT m.lato FROM _mondi m
+                      WHERE m.soggetto_ruolo_id = (v ->> 'emittente_soggetto_ruolo_id')::bigint)
+                    || '=' ||
+                    coalesce((SELECT string_agg(c.lato, '+' ORDER BY c.lato)
+                                FROM jsonb_array_elements_text(v -> 'cliente_ids') k(id)
+                                JOIN _c7 c ON c.cliente_id = k.id::bigint), ''),
+                    ',' ORDER BY v ->> 'emittente_soggetto_ruolo_id')
+           FROM anagrafiche.vw_accessi_altri a
+          CROSS JOIN LATERAL jsonb_array_elements(a.vesti) v
+          WHERE a.auth_user_id = (SELECT c.auth_user_id FROM _cred c WHERE c.chi = 'u7')),
+        '-')
+$$;
+
+SELECT pg_temp.op('A');
+SELECT is(pg_temp.clienti_u7(), 'A=A',
+    '13-bis. il cliente su due aziende, per l''operatore di A: la veste su A, col solo cliente di A');
+
+SELECT pg_temp.op('B');
+SELECT is(pg_temp.clienti_u7(), 'B=B',
+    '13-ter. il cliente su due aziende, per l''operatore di B: la veste su B, col solo cliente di B');
+
+CREATE TEMP TABLE _prima_sa AS SELECT dbops.fn_pgtap_entra_come_super_admin('RLS vesti c7') AS ctx;
+SELECT set_config('app.current_emittente_id', '', true);
+SELECT is(
+    pg_temp.clienti_u7(),
+    (SELECT string_agg(m.lato || '=' || m.lato, ',' ORDER BY m.soggetto_ruolo_id::text) FROM _mondi m),
+    '13-quater. il cliente su due aziende, per il SUPER_ADMIN senza azienda: le due vesti, ognuna col cliente della sua azienda');
+SELECT dbops.fn_pgtap_rimetti_contesto((SELECT ctx FROM _prima_sa));
 
 -- ============================================================
 -- 14-15 La sincronizzazione dell'account (GR-8)

@@ -35,7 +35,10 @@ BEGIN
     --     contare: due transazioni che tolgono ciascuna l'ultimo contatto
     --     di un contesto diverso si mettono in fila, e la seconda vede la
     --     cancellazione della prima;
-    --   - nessun contatto rimasto: E_SOGGETTO_NO_CONTATTI.
+    --   - nessun contatto rimasto: E_SOGGETTO_NO_CONTATTI;
+    --   - il rifiuto porta il BERSAGLIO SOGGETTO (script.fn_bersaglio_di_riga,
+    --     dal vocabolario config.tipi_entita): l'operatore apre il soggetto
+    --     e ne corregge i contatti.
     -- =========================================================
     IF TG_OP = 'UPDATE' AND OLD.soggetto_id IS NOT DISTINCT FROM NEW.soggetto_id THEN
         RETURN NULL;
@@ -58,7 +61,10 @@ BEGIN
             jsonb_build_object('tabella',     TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
                                'operazione',  TG_OP,
                                'contatto_id', OLD.id,
-                               'soggetto_id', OLD.soggetto_id),
+                               'soggetto_id', OLD.soggetto_id)
+            || jsonb_strip_nulls(jsonb_build_object(
+                   'bersaglio', script.fn_bersaglio_di_riga('anagrafiche', 'soggetti',
+                                                            'id', OLD.soggetto_id::text))),
             NULL::uuid,
             VARIADIC ARRAY[]::text[]);
     END IF;
@@ -68,7 +74,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_contatti_guard_soggetto_senza_contatti()
-IS 'Un soggetto ha sempre almeno un contatto, di qualunque contesto: al COMMIT, il soggetto che un contatto lascia (cancellato, o passato a un altro soggetto) deve averne ancora uno, altrimenti E_SOGGETTO_NO_CONTATTI. L''ultimo contatto si sostituisce nella stessa transazione; la cascata della cancellazione del soggetto non si giudica. Prende la riga del soggetto FOR NO KEY UPDATE prima di contare, cosi'' due cancellazioni concorrenti degli ultimi contatti si mettono in fila. La nascita del soggetto la giudica anagrafiche.trgfn_soggetti_guard_soggetto_contatti.';
+IS 'Un soggetto ha sempre almeno un contatto, di qualunque contesto: al COMMIT, il soggetto che un contatto lascia (cancellato, o passato a un altro soggetto) deve averne ancora uno, altrimenti E_SOGGETTO_NO_CONTATTI, col bersaglio SOGGETTO (script.fn_bersaglio_di_riga): l''operatore apre il soggetto e ne corregge i contatti. L''ultimo contatto si sostituisce nella stessa transazione; la cascata della cancellazione del soggetto non si giudica. Prende la riga del soggetto FOR NO KEY UPDATE prima di contare, cosi'' due cancellazioni concorrenti degli ultimi contatti si mettono in fila. La nascita del soggetto la giudica anagrafiche.trgfn_soggetti_guard_soggetto_contatti.';
 ```
 
 </div>

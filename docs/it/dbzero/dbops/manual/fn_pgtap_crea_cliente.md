@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `dbops.fn_pgtap_crea_cliente`
 
-> **Ultimo aggiornamento**: 4 novembre 2026
+> **Ultimo aggiornamento**: 13 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -29,8 +29,12 @@ CL, istanza, billing account) più la riga di `anagrafiche.clienti` su quel cont
 chiesto e con le date che quello stato pretende.
 
 I primi tre parametri sono quelli della catena (etichetta, utility, emittente a cui legare il
-conto); il quarto è lo stato, per `codice_interno` (default `AT`, attivo). Torna l'id del
-cliente insieme alle chiavi della catena.
+conto); il quarto è lo stato, per `codice_interno` (default `AT`, attivo). Il quinto,
+facoltativo, è un **ruolo cliente che esiste** (`p_soggetto_ruolo_id`), passato alla catena:
+conto e riga nascono su di lui, senza un soggetto nuovo. È il cliente con la riga di
+`anagrafiche.clienti` su due aziende: la prima nasce senza, la seconda col ruolo della prima e
+l'operatore dell'altra azienda in sessione. Torna l'id del cliente insieme alle chiavi della
+catena.
 
 ---
 
@@ -84,6 +88,8 @@ operatore dell'emittente a cui il conto è legato; altrimenti la rilettura non t
 
 * `db/pgtap/anagrafiche/test-fn-crea-cliente-v1.sql` — la fixture non scrive più a mano le
   tabelle della catena e passa dai building block di dominio.
+* `db/pgtap/rls/test-rls-vesti-scope-emittente-v1.sql` (13-bis … 13-quater) — il cliente su
+  due aziende in «Altri accessi».
 * La usano come fixture, fra gli altri, i test delle anagrafiche (contatti del cliente,
   evento di stato corrente) e quelli della ricerca universale in `db/pgtap/script/`.
 
@@ -94,6 +100,8 @@ operatore dell'emittente a cui il conto è legato; altrimenti la rilettura non t
 * 2026-10-14 — le date per stato, come le pretende il guard delle date del cliente.
 * 2026-10-18 — la riga la scrive la madre `anagrafiche.fn_crea_cliente` (regola del 2,
   `brief-db-processi-accensione-per-ambiente`, 2b-1 lotto 5).
+* 2026-12-13 — il quinto parametro, il ruolo cliente che esiste (`brief-db-accessi-area-clienti-residui`,
+  R-RS-2); lo stato ancorato a `config.stati_cliente.codice_interno`.
 
 ---
 

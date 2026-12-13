@@ -18,10 +18,14 @@ CREATE OR REPLACE FUNCTION dbops.fn_pgtap_crea_soggetto_pg(p_ragione_sociale tex
 AS $function$
 -- Scopo: creare per una fixture pgTAP un soggetto PERSONA
 --   GIURIDICA gia' valido — testata, dati societari, contatto,
---   indirizzi obbligatori — in un colpo solo, dalle madri del dominio.
+--   indirizzi obbligatori — in un colpo solo, dalle madri del dominio,
+--   in Italia o in un altro stato.
 -- Uso:
 --   CREATE TEMP TABLE tmp_s AS
 --   SELECT dbops.fn_pgtap_crea_soggetto_pg('Banca Zero pgTAP') AS id;
+--   -- estero: la natura deve ammettere i dati societari facoltativi
+--   SELECT dbops.fn_pgtap_crea_soggetto_pg('GmbH pgTAP', 4,
+--          (SELECT id FROM config.stati WHERE codice_iso2 = 'DE'));
 DECLARE
     v_soggetto_id anagrafiche.soggetti.id%TYPE;
     v_piva        anagrafiche.soggetti.partita_iva%TYPE;
@@ -32,7 +36,7 @@ DECLARE
     v_rea_policy  config.forme_giuridiche.rea_policy%TYPE;
     v_cap_policy  config.forme_giuridiche.capitale_sociale_policy%TYPE;
     v_ds_policy   config.tipi_soggetto_dettaglio.dati_societari_policy%TYPE;
-    v_ds          boolean;  -- la natura ammette i dati societari
+    v_ds          boolean;  -- si scrivono i dati societari: nessuna colonna dietro
 BEGIN
     v_piva := COALESCE(p_piva, dbops.fn_pgtap_piva_libera());
 
@@ -46,24 +50,13 @@ BEGIN
 
     SELECT p.id INTO v_prov_id FROM config.province p ORDER BY p.id LIMIT 1;
 
-    -- ⭐ FINESTRA DIFFERITA. I tre guard di completezza su
-    --   anagrafiche.soggetti (dati societari, indirizzi, contatti)
-    --   sono DEFERRABLE INITIALLY DEFERRED apposta, perche' un
-    --   soggetto e' una SAGA e la completezza ha senso verificarla
-    --   quando la saga e' finita, non dopo il primo INSERT.
-    --   Si costruisce con i guard aperti e si RICHIUDE in fondo.
-    --   ⚠️ La richiusura non e' facoltativa: senza, la chiusura in
-    --   ROLLBACK del file di test se li porterebbe via NON
-    --   verificati, e il test sarebbe verde per sottrazione.
-    SET CONSTRAINTS ALL DEFERRED;
-
     -- I valori dei dati societari li decide la configurazione, non la
-    --   fixture: la forma e' la prima AMMESSA dalla natura, REA e
-    --   capitale ci sono solo se la forma li prevede, e niente dati
-    --   societari se la natura li vieta (dati_societari_policy NONE).
+    --   fixture: la forma e' la prima AMMESSA dalla natura fra quelle
+    --   dello STATO del soggetto (una forma di un altro stato la rifiuta
+    --   E_FORMA_GIURIDICA_PAESE), REA e capitale ci sono solo se la forma
+    --   li prevede.
     SELECT tsd.dati_societari_policy INTO v_ds_policy
       FROM config.tipi_soggetto_dettaglio tsd WHERE tsd.id = p_tipo_soggetto_dettaglio_id;
-    v_ds := v_ds_policy IS DISTINCT FROM 'NONE';
 
     SELECT m.forma_giuridica_id, fg.rea_policy, fg.capitale_sociale_policy
       INTO v_forma_id, v_rea_policy, v_cap_policy
@@ -77,9 +70,33 @@ BEGIN
      ORDER BY m.forma_giuridica_id
      LIMIT 1;
 
+    -- I dati societari si scrivono se la natura li ammette e lo stato ha
+    --   una forma per lei: una riga di dati societari ha sempre una forma
+    --   (E_DATI_SOCIETARI_FORMA_GIURIDICA_OBBLIGATORIA). Senza forma, una
+    --   natura che li ammette facoltativi nasce senza; una che li pretende
+    --   (REQUIRED) in quello stato non si puo' costruire, e la fixture lo
+    --   dice qui invece di lasciarlo a un guard che parla d'altro.
+    IF v_ds_policy = 'REQUIRED' AND v_forma_id IS NULL THEN
+        RAISE EXCEPTION 'fn_pgtap_crea_soggetto_pg: la natura % pretende i dati societari, e lo stato % non ha una forma giuridica ammessa per lei: passare una natura che li ammette facoltativi',
+            p_tipo_soggetto_dettaglio_id, v_iso2;
+    END IF;
+    v_ds := v_ds_policy IS DISTINCT FROM 'NONE' AND v_forma_id IS NOT NULL;
+
+    -- ⭐ FINESTRA DIFFERITA. I tre guard di completezza su
+    --   anagrafiche.soggetti (dati societari, indirizzi, contatti)
+    --   sono DEFERRABLE INITIALLY DEFERRED apposta, perche' un
+    --   soggetto e' una SAGA e la completezza ha senso verificarla
+    --   quando la saga e' finita, non dopo il primo INSERT.
+    --   Si costruisce con i guard aperti e si RICHIUDE in fondo.
+    --   ⚠️ La richiusura non e' facoltativa: senza, la chiusura in
+    --   ROLLBACK del file di test se li porterebbe via NON
+    --   verificati, e il test sarebbe verde per sottrazione.
+    SET CONSTRAINTS ALL DEFERRED;
+
     -- La madre del dominio: testata, contatto di default e dati
-    -- societari (quando scriverli lo decide lei). Per una persona
-    -- giuridica italiana il codice fiscale coincide con la partita IVA.
+    -- societari (quando scriverli lo decide lei). Il codice fiscale
+    -- coincide con la partita IVA, come per una persona giuridica italiana;
+    -- fuori dall'Italia nessuno dei due si valida.
     -- ⚠️ uq_ds_prov_cea e' UNIQUE su (provincia, numero REA): il numero si
     --   deriva dalla partita IVA, che e' gia' unica per costruzione.
     v_soggetto_id := anagrafiche.fn_crea_soggetto_pg(
@@ -136,7 +153,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION dbops.fn_pgtap_crea_soggetto_pg(p_ragione_sociale text, p_tipo_soggetto_dettaglio_id integer, p_stato_id integer, p_piva text)
-IS 'Fixture pgTAP: crea un soggetto PERSONA GIURIDICA gia'' valido, dalle madri del dominio: testata, contatto di default (col tipo proposto: il tipo non si passa) e dati societari da anagrafiche.fn_crea_soggetto_pg, indirizzi da anagrafiche.fn_crea_indirizzi_soggetto. I valori li decide la configurazione: forma giuridica la prima ammessa dalla natura, REA e capitale solo se la forma li prevede, niente dati societari se la natura li vieta; partita IVA libera (dbops.fn_pgtap_piva_libera) o quella del test, che e'' anche il codice fiscale; lo stato per id, passato alla madre col suo codice ISO2 (un codice ambiguo lo rifiuta la madre). Indirizzi: uno del primo tipo obbligatorio della matrice del tipo di soggetto (config.tipi_soggetto_dettaglio_tipi_indirizzo), nella forma dello stato (dbops.fn_pgtap_indirizzo_libero_forma), copiato dalla madre sugli altri obbligatori; una natura senza tipi obbligatori nasce senza indirizzi. Apre e RICHIUDE la finestra dei tre guard DEFERRABLE INITIALLY DEFERRED di anagrafiche.soggetti, che il SET CONSTRAINTS ALL IMMEDIATE del preambolo farebbe scattare prima che la saga esista: al ritorno i vincoli sono IMMEDIATE, e un chiamante che dopo costruisce a mano un''altra saga deve aprirsi la sua finestra. Una natura PF la rifiuta la madre (E_SOGGETTO_CREAZIONE_NATURA_ERRATA): la persona fisica ha la sua porta. Ritorna l''id del soggetto.';
+IS 'Fixture pgTAP: crea un soggetto PERSONA GIURIDICA gia'' valido, in Italia o in un altro stato, dalle madri del dominio: testata, contatto di default (col tipo proposto: il tipo non si passa) e dati societari da anagrafiche.fn_crea_soggetto_pg, indirizzi da anagrafiche.fn_crea_indirizzi_soggetto. I valori li decide la configurazione: forma giuridica la prima ammessa dalla natura fra quelle dello stato del soggetto, REA e capitale solo se la forma li prevede. I dati societari si scrivono se la natura li ammette e lo stato ha una forma per lei: una natura che li ammette facoltativi nasce senza dove lo stato non ne ha, una che li pretende (REQUIRED) li'' non si costruisce e la fixture lo dice con un errore suo. Partita IVA libera (dbops.fn_pgtap_piva_libera) o quella del test, che e'' anche il codice fiscale: due soggetti di due stati possono avere lo stesso identificativo (la chiave e'' stato piu'' identificativo). Lo stato per id, passato alla madre col suo codice ISO2 (un codice ambiguo lo rifiuta la madre). Indirizzi: uno del primo tipo obbligatorio della matrice del tipo di soggetto (config.tipi_soggetto_dettaglio_tipi_indirizzo), nella forma dello stato (dbops.fn_pgtap_indirizzo_libero_forma), copiato dalla madre sugli altri obbligatori; una natura senza tipi obbligatori nasce senza indirizzi. Apre e RICHIUDE la finestra dei tre guard DEFERRABLE INITIALLY DEFERRED di anagrafiche.soggetti, che il SET CONSTRAINTS ALL IMMEDIATE del preambolo farebbe scattare prima che la saga esista: al ritorno i vincoli sono IMMEDIATE, e un chiamante che dopo costruisce a mano un''altra saga deve aprirsi la sua finestra. Una natura PF la rifiuta la madre (E_SOGGETTO_CREAZIONE_NATURA_ERRATA): la persona fisica ha la sua porta. Ritorna l''id del soggetto.';
 ```
 
 </div>

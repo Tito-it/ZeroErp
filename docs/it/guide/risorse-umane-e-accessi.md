@@ -1,6 +1,6 @@
 # Guida — Risorse Umane e Accessi al Software
 
-> **Ultimo aggiornamento**: 11 dicembre 2026
+> **Ultimo aggiornamento**: 13 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, integratori e analisti funzionali
 >
@@ -288,7 +288,7 @@ Un invito e pendente quando un token di `config.token_monouso` della veste (la c
 ### Le liste degli accessi
 <a id="le-liste-degli-accessi"></a>
 
-L'area Accessi divide le credenziali in tre liste, secondo [script.fn_categoria_accesso](/dbzero/script/funzioni/fn_categoria_accesso):
+L'area Accessi divide le credenziali in tre liste, secondo la categoria di [script.fn_categorie_accesso](/dbzero/script/funzioni/fn_categorie_accesso), che le liste leggono per insieme; [script.fn_categoria_accesso](/dbzero/script/funzioni/fn_categoria_accesso) la dà per una credenziale sola:
 
 | Lista          | Chi ci cade                                                                                  | Da dove legge                                                                  |
 | -------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |

@@ -1,27 +1,47 @@
 # Brief DB — Gli accessi e l'area clienti: i residui dopo la chiusura
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-12
+## ⏭️ Chi riparte — aggiornato al 2026-12-13
 
-**Riparte: la sessione DB, col via e il range di Tid (riga 3).** **Aperto, non iniziato** dal 2026-12-12: il brief
-madre [brief-db-accessi-area-clienti](../work-done/2026/brief-db-accessi-area-clienti.md) è chiuso e archiviato lo
-stesso giorno, con la suite pgTAP intera verde. Non ha sviluppo e non ha un range di changeSet. Le decisioni del §2
-sono prese (Tid, 2026-12-12).
+**Riparte: il team BE/FE (riga 4-bis: le due richieste del §4.5).** Il lato DB di R-RS-1 … R-RS-4 è chiuso il
+2026-12-13: sei changeSet, `20261212-06` … `-11`, verificati (§4.6), applicati da Tid su dbdev, coi pgTAP del giro verdi
+come app e la doc rigenerata; committati lo stesso giorno. Dopo il BE/FE, la sessione DB archivia (riga 5). Il brief
+madre [brief-db-accessi-area-clienti](../work-done/2026/brief-db-accessi-area-clienti.md) è chiuso e archiviato dal
+2026-12-12.
 
-⚠️ Fino al 2026-12-12 qui c'era «Riparte: nessuno finché il brief madre non è chiuso. È una bozza, …»: il brief madre
-è chiuso.
+⚠️ Fino al 2026-12-13 qui c'era «Riparte: Tid (riga 4: apply, `ci_apply`, pgTAP su dbdev come app, doc rigenerata,
+commit)»: fatto da Tid il 2026-12-13. ⚠️ Fino al 2026-12-13 qui c'era «Riparte: la sessione DB, col via e il range di Tid (riga 3). Aperto, non iniziato»:
+il via è di Tid, il 2026-12-13, col primo numero libero. ⚠️ Fino al 2026-12-12 qui c'era «Riparte: nessuno finché il
+brief madre non è chiuso. È una bozza, …»: il brief madre è chiuso.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | ~~sessione DB~~ | ~~La bozza si rilegge alla chiusura del brief madre~~ ✅ 2026-12-12, riletta alla chiusura: nessun residuo DB nuovo. L'occhio sulle pagine dell'iscrizione è passato al copione `collaudo-in-app-accessi-clienti-invito-e-porta` §5-bis, e il link «Iscriviti» dal login della porta è lavoro FE, fatto lo stesso giorno | — | — |
 | 2 | ~~Tid~~ | ~~D-RS-1 … D-RS-3~~ ✅ decise da Tid il 2026-12-12, come proposto | §2 | — |
-| 3 | sessione DB | R-RS-1 … R-RS-4 lato DB: i builder del soggetto estero e il test 8, il quarto parametro di `fn_pgtap_crea_cliente` e il caso di «Altri accessi», la categoria per insieme in `vw_accessi_sistema`, il bersaglio di `E_SOGGETTO_NO_CONTATTI`. Con la richiesta al team BE/FE (la lista degli operatori, il gesto del bersaglio) | §1, §2 | via di Tid e range |
-| 4 | Tid | Apply, pgTAP, commit | — | 3 |
-| 4-bis | team BE/FE | La lista degli operatori con la categoria per insieme (D-RS-2), il gesto del bersaglio di `E_SOGGETTO_NO_CONTATTI` (D-RS-3) | §2 | 4 |
+| 3 | ~~sessione DB~~ | ~~R-RS-1 … R-RS-4 lato DB~~ ✅ 2026-12-13, scritto e provato sullo scratch (`20261212-06` … `-11`; il via di Tid col primo numero libero). Con la richiesta al team BE/FE | §4 | — |
+| 3-bis | ~~`/verifica-db`~~ | ~~La verifica del giro, in una sessione nuova~~ ✅ 2026-12-13: i test dei due builder estesi al soggetto estero, due guide indietro corrette | §4.6 | — |
+| 4 | ~~Tid~~ | ~~Apply e `ci_apply`; i pgTAP del giro su dbdev come app; doc rigenerata; commit~~ ✅ 2026-12-13: applicato, pgTAP verdi come app (il test RLS compreso), doc rigenerata, committato | §4.4 | — |
+| 4-bis | team BE/FE | Le due richieste del §4.5: la lista degli operatori con la categoria per insieme (D-RS-2), il gesto del bersaglio di `E_SOGGETTO_NO_CONTATTI` (D-RS-3) | §4.5 | — |
 | 5 | sessione DB | Archiviazione in `work-done/` | — | 4, 4-bis |
 
 **Decise da Tid il 2026-12-12:** D-RS-1 … D-RS-3, come proposto (§2).
 **Decisioni aperte di Tid:** nessuna.
-**Da committare:** questo brief, nato in bozza il 2026-12-12 e aperto lo stesso giorno, alla chiusura del brief madre.
+**Da committare:** niente; il brief e il giro DB del 2026-12-13 sono committati lo stesso giorno.
+
+## 0. Il piano da percorrere
+
+- **Il lato DB** (sessione DB)
+  - [x] R-RS-1: i builder del soggetto estero, e i test 8 con due soggetti — 2026-12-13, scritto e provato
+  - [x] R-RS-2: il quinto parametro di `fn_pgtap_crea_cliente`, e «Altri accessi» sul cliente di due aziende — 2026-12-13, scritto e provato (da owner: §4.4)
+  - [x] R-RS-3: `vw_accessi_sistema` legge la categoria per insieme — 2026-12-13, scritto e provato
+  - [x] R-RS-4: `E_SOGGETTO_NO_CONTATTI` col bersaglio `SOGGETTO` — 2026-12-13, scritto e provato
+  - [x] `/verifica-db` — 2026-12-13 (§4.6)
+- **Applicazione** (Tid)
+  - [x] apply, `ci_apply`, pgTAP su dbdev come app, doc rigenerata, commit — 2026-12-13, pgTAP del giro verdi come app
+- **Il lato BE/FE** (team BE/FE)
+  - [ ] la lista degli operatori con la categoria per insieme (§4.5, R-BE-1)
+  - [ ] il gesto del bersaglio di `E_SOGGETTO_NO_CONTATTI` (§4.5, R-FE-1)
+- **Chiusura** (sessione DB)
+  - [ ] archiviazione in `work-done/`
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-12. **A chi:** Tid e team DB.
 > **Origine:** i residui dichiarati in [brief-db-accessi-area-clienti](../work-done/2026/brief-db-accessi-area-clienti.md) e nel suo
@@ -34,12 +54,18 @@ sono prese (Tid, 2026-12-12).
 > iscritto da sé, Tid 2026-11-28), e nessuna delle voci qui sotto ci entra.
 > [clienti-temi-aperti](clienti-temi-aperti.md): non nomina accessi, builder o le liste dell'area Accessi.
 > Nessun altro brief aperto nomina gli oggetti di questo.
-> **Guide verificate** (`scripts/guide_coinvolte.py --oggetti`, 7 oggetti, 2026-12-12):
+> **Guide verificate** (`scripts/guide_coinvolte.py --oggetti`, 7 oggetti, 2026-12-12; rilanciato il 2026-12-13 sugli
+> 8 oggetti del giro, prima di analizzare):
 >
 > | Guida | Esito |
 > | --- | --- |
-> | [pgtap-come-si-scrive-un-test](../../guide/pgtap-come-si-scrive-un-test.md) | **coerente**: la tabella dei builder non promette un soggetto estero. Se R-RS-1 aggiunge il parametro, la riga del builder si aggiorna nel giro |
-> | [risorse-umane-e-accessi](../../guide/risorse-umane-e-accessi.md) | **coerente**: descrive le tre liste e la regola della categoria, non il costo per riga (D-RS-2) |
+> | [pgtap-come-si-scrive-un-test](../../guide/pgtap-come-si-scrive-un-test.md) | **guida indietro, aggiornata nel giro** (2026-12-13): le righe dei builder dicono la persona giuridica e il privato di un altro stato, e il cliente completo su un ruolo che esiste |
+> | [risorse-umane-e-accessi](../../guide/risorse-umane-e-accessi.md) | **guida indietro, aggiornata nel giro** (2026-12-13): la categoria ha la sua sede in `script.fn_categorie_accesso`, letta per insieme; il resto coerente |
+> | [generazione-cliente](../../guide/generazione-cliente.md) | **coerente**: il padre del conto «dello stesso cliente» è l'identità fiscale, e i test 8 la costruiscono su due soggetti |
+> | [sorgente-polimorfa](../../guide/sorgente-polimorfa.md), nota `catalogo/_note-partizioni` | **coerenti**: `config.tipi_entita` non cambia, il bersaglio usa la riga `SOGGETTO` che c'è |
+> | [gestione-dei-contatti](../../guide/gestione-dei-contatti.md), nota `anagrafiche/_soggetto-acceso` | **guida indietro, aggiornate da `/verifica-db`** (2026-12-13): descrivevano `E_SOGGETTO_NO_CONTATTI` senza il bersaglio. Mancavano da questa tabella: lo script le trova sui due guard |
+> | nota `anagrafiche/_contatto-predefinito` | **coerente** (`/verifica-db`, 2026-12-13): nomina il codice dell'ultimo contatto, non la sua forma |
+> | [automazione-db](../../guide/automazione-db.md) | **coerente** (`/verifica-db`, 2026-12-13): descrive `script.fn_bersaglio_di_riga` per il require, e i due guard lo usano allo stesso modo |
 >
 > Nessun orfano.
 
@@ -71,3 +97,139 @@ sono prese (Tid, 2026-12-12).
 - **I collaudi a video**: [collaudo-in-app-accessi-clienti-invito-e-porta](collaudo-in-app-accessi-clienti-invito-e-porta.md)
   e [collaudo-in-app-accessi-sessioni-per-veste](collaudo-in-app-accessi-sessioni-per-veste.md). Il secondo va
   riallineato sulla veste `CLIENTE` prima di eseguirlo (`PROJECT_CONTEXT`). Sono documenti a sé.
+
+## 4. Il giro DB del 2026-12-13
+
+Il via è di Tid il 2026-12-13 («parti, prendi il primo numero disponibile»): `20261212-06` … `-11`, il primo libero
+dell'ultima data usata (`scripts/prossimo_changeset.py`), occupati tutti subito.
+
+### 4.1 Che cosa è emerso analizzando
+
+- **R-RS-1 era più stretto di come era scritto.** Il giuridico estero si fermava sulla forma giuridica solo con la
+  natura di default (3, che i dati societari li pretende): con una natura che li ammette facoltativi (4, 5) nasceva
+  già, senza dati societari, perché il verbo `anagrafiche.fn_scrivi_dati_societari_alla_nascita` non scrive la riga
+  senza forma (provato sullo scratch il 2026-12-13, SM e DE). Le forme giuridiche della configurazione sono tutte
+  italiane, e una forma di un altro stato la rifiuta `E_FORMA_GIURIDICA_PAESE`. Il privato estero, invece, non
+  nasceva davvero: senza natura il builder cercava il privato dello stato, e le nature sono tutte italiane. Ma natura
+  e stato sono indipendenti nel modello: la madre e l'iscrizione li ricevono separati, nessun guard li lega.
+- **D-RS-1 diceva «il quarto parametro»**: il quarto di `fn_pgtap_crea_cliente` è già lo stato del cliente. Il ruolo
+  entra come **quinto**, in coda, e le chiamate di oggi (pgTAP e test Django) restano valide.
+- **La firma del giuridico non si ancora tutta.** `p_tipo_soggetto_dettaglio_id` è `integer` e la colonna `bigint`:
+  ancorarla cambia la firma, e la firma `(text,integer,integer,text)` la nominano due test Django
+  (`richiedi_db_provvisto` in `anagrafiche/tests/db/test_contatto_predefinito_db.py` e
+  `portale/tests/db/test_email_suggerita_db.py`). Resta `integer`, col motivo scritto nella firma; gli altri tre
+  parametri e il risultato sono ancorati. ⚠️ Una prima stesura col DROP e la firma `bigint` è stata ritirata prima di
+  consegnare, trovato il censimento.
+- **Il bersaglio ha già il suo building block**: `script.fn_bersaglio_di_riga('anagrafiche', 'soggetti', 'id', …)`
+  compone il tipo `SOGGETTO` dal vocabolario, come fanno gli altri guard. I due guard di `E_SOGGETTO_NO_CONTATTI`
+  sono le sole sedi del codice.
+
+### 4.2 La costruzione
+
+| ChangeSet | Che cosa |
+| --- | --- |
+| `20261212-06` | `dbops.fn_pgtap_crea_soggetto_pg`: i dati societari se la natura li ammette **e** lo stato ha una forma per lei; una natura che li pretende in uno stato senza forma è un errore della fixture, che nomina la via. Firma identica, CREATE OR REPLACE |
+| `20261212-07` | `dbops.fn_pgtap_crea_soggetto_pf`: senza natura, il privato dello stato o quello della configurazione. Firma ancorata, identica |
+| `20261212-08` | `dbops.fn_pgtap_crea_cliente`: il quinto parametro `p_soggetto_ruolo_id`, passato al builder del conto. DROP e CREATE (un argomento in più) |
+| `20261212-09` | `anagrafiche.vw_accessi_sistema`: la categoria `SISTEMA` da `script.fn_categorie_accesso` con un `EXISTS`, come «Altri accessi»; `security_invoker` riscritto |
+| `20261212-10`, `-11` | `anagrafiche.trgfn_soggetti_guard_soggetto_contatti` e `trgfn_contatti_guard_soggetto_senza_contatti`: il rifiuto porta il bersaglio `SOGGETTO` |
+
+I pgTAP:
+
+- **nuovo** `anagrafiche/test-soggetto-no-contatti-bersaglio-v1` (6): la nascita senza contatto (il solo vincolo dei
+  contatti reso immediato, la madre lo fa parlare) e l'ultimo contatto cancellato, ognuno col bersaglio; i due guard
+  chiamano il building block; `SOGGETTO` è nel vocabolario;
+- `vendite/test-vw-dash-competenza-gruppi-soggetto-da-verificare-v1` (13): il padre del conto è un soggetto di San
+  Marino con la partita IVA del figlio italiano. **8**: il padre da verificare ferma il gruppo del figlio, col
+  soggetto del padre come bersaglio; **8-bis**: il solo figlio da verificare non lo ferma. Il limite dichiarato in
+  testa è tolto, e con lui i tre `skip` («nessuna seconda utility»): con due soggetti il padre non ne chiede una;
+- `rls/test-rls-vesti-scope-emittente-v1` (20): il cliente c7 con la riga di `anagrafiche.clienti` su A e su B, la
+  credenziale u7 con una veste su ciascuna. **13-bis/13-ter**: l'operatore di A vede la veste su A col solo cliente
+  di A, quello di B la sua; **13-quater**: il SUPER_ADMIN senza azienda le due, ognuna col suo;
+- `anagrafiche/test-fn-crea-cliente-v1`: i casi 23-24 nominano la firma nuova;
+- `anagrafiche/test-fn-pgtap-crea-soggetto-pg-v1` (6) e `test-fn-pgtap-crea-soggetto-pf-v1` (10), i test dei due
+  builder, estesi da `/verifica-db` (§4.6): il giuridico di San Marino con la natura 4, che nasce senza dati
+  societari, e con la natura 3, fermato dall'errore della fixture; il privato tedesco senza natura.
+
+Anche: la nota di `E_SOGGETTO_NO_CONTATTI` in `codici_errore.csv` (il bersaglio); le pagine `manual/` dei tre builder,
+di `vw_accessi_sistema` e dei due guard. Quella di `trgfn_soggetti_guard_soggetto_contatti` era **indietro dal
+2026-12-01** (diceva il controllo su ogni modifica e il contatto «predefinito o con recapito») ed è riscritta al
+presente. Le guide del §«Guide verificate».
+
+### 4.3 I file
+
+- `db/changelog/migrations_v2/20_code/dbops/20261212-06-update-fn-pgtap-crea-soggetto-pg-stato-estero-mctit.yaml`
+- `db/changelog/migrations_v2/20_code/dbops/20261212-07-update-fn-pgtap-crea-soggetto-pf-stato-estero-mctit.yaml`
+- `db/changelog/migrations_v2/20_code/dbops/20261212-08-update-fn-pgtap-crea-cliente-ruolo-esistente-mctit.yaml`
+- `db/changelog/migrations_v2/20_code/anagrafiche/20261212-09-replace-vw-accessi-sistema-categoria-per-insieme-mctit.yaml`
+- `db/changelog/migrations_v2/20_code/anagrafiche/20261212-10-update-trgfn-soggetti-guard-soggetto-contatti-bersaglio-mctit.yaml`
+- `db/changelog/migrations_v2/20_code/anagrafiche/20261212-11-update-trgfn-contatti-guard-soggetto-senza-contatti-bersaglio-mctit.yaml`
+- `db/changelog/migrations_v2/80_data/sql/config/codici_errore.csv` (la nota di `E_SOGGETTO_NO_CONTATTI`)
+- `db/pgtap/anagrafiche/test-soggetto-no-contatti-bersaglio-v1.sql` (nuovo),
+  `db/pgtap/vendite/test-vw-dash-competenza-gruppi-soggetto-da-verificare-v1.sql`,
+  `db/pgtap/rls/test-rls-vesti-scope-emittente-v1.sql`, `db/pgtap/anagrafiche/test-fn-crea-cliente-v1.sql`,
+  `db/pgtap/anagrafiche/test-fn-pgtap-crea-soggetto-pg-v1.sql`, `db/pgtap/anagrafiche/test-fn-pgtap-crea-soggetto-pf-v1.sql`
+- `docs/it/dbzero/dbops/manual/fn_pgtap_crea_soggetto_pg.md`, `fn_pgtap_crea_soggetto_pf.md`, `fn_pgtap_crea_cliente.md`;
+  `docs/it/dbzero/anagrafiche/manual/vw_accessi_sistema.md`, `trgfn_soggetti_guard_soggetto_contatti.md`,
+  `trgfn_contatti_guard_soggetto_senza_contatti.md`
+- `docs/it/guide/pgtap-come-si-scrive-un-test.md`, `docs/it/guide/risorse-umane-e-accessi.md`,
+  `docs/it/guide/gestione-dei-contatti.md`, `docs/it/dbzero/anagrafiche/_soggetto-acceso.md`
+- questo brief
+
+### 4.4 La prova
+
+`scripts/prova_changeset.py` coi sei changeSet e 96 pgTAP (i chiamanti dei tre builder, i test della lista e il nuovo),
+sullo scratch, il 2026-12-13: l'estratto passa per intero e il catalogo resta identico. Nessun rosso nuovo, salvo quelli
+del test RLS qui sotto. Il nuovo è verde con l'estratto (6/6; senza, 3 rossi: il bersaglio che non c'è ancora). I
+rossi preesistenti sono identici prima e dopo (`anagrafiche/test-catena-istanze-v1` 1, `test-fn-scrivi-dati-societari-v1`
+1, `test-soggetti-titoli-iva-tipo-soggetto-v1` 2, `pagamenti/test-distinta-numerazione-registro-v1` 2,
+`rls/test-rls-billing-account-returning-secondo-emittente` 1, `rls/test-rls-pagamenti-perimetro` 9: da owner), e
+`anagrafiche/test-clienti-garanzia-tipo-catalogo-v1` si interrompe uguale prima e dopo
+(`E_SEED_RIGA_NON_CANCELLABILE` da owner).
+
+⚠️ **La prova corre i pgTAP da proprietario**, e da proprietario la RLS non scatta. `rls/test-rls-vesti-scope-emittente-v1`
+gira come app: da owner la versione di HEAD ha 9 rossi per costruzione (2, 3, 5-8, 10, 12, 13), e quella nuova gli
+stessi più 13-bis e 13-ter, che da owner vedono tutte e due le vesti. La conferma è il runner come app su dbdev
+(riga 4): ✅ 2026-12-13, verde come app dopo l'apply di Tid. Lo stesso vale, per prudenza, per gli altri pgTAP di perimetro del lotto.
+
+Il filtro nuovo di `vw_accessi_sistema` e il vecchio danno lo stesso insieme su dbdev, il 2026-12-13 (24 credenziali,
+nessuna differenza): un riscontro, non la prova. La prova della partizione è `anagrafiche/test-area-accessi-v1` (7).
+
+### 4.5 Le richieste al team BE/FE
+
+Chi cambia per primo: il DB (riga 4), poi il BE/FE. Nessuna delle due blocca l'apply.
+
+- **R-BE-1 (D-RS-2), la lista degli operatori.** Il tab «Operatori» lo legge il backend, e oggi chiama
+  `script.fn_categoria_accesso` per ogni credenziale (brief madre §5.15.16, F, «R-P26-2»). La richiesta: leggere la
+  categoria per insieme da `script.fn_categorie_accesso()` (`auth_user_id`, `categoria`), come fanno dal 2026-12-13
+  le due viste, con un `EXISTS … categoria = 'OPERATORE'`. **Censire** anche gli altri lettori applicativi di
+  `script.fn_categoria_accesso` che la chiamano su un insieme di righe: l'elenco qui non è chiuso.
+- **R-FE-1 (D-RS-3), il gesto del bersaglio.** Dall'apply `E_SOGGETTO_NO_CONTATTI` esce col bersaglio `SOGGETTO`
+  (il soggetto che nasce senza contatto, o quello che il contatto cancellato lascia). La destinazione `SOGGETTO` nel
+  FE c'è dal 2026-12-09 (R-F-3 del brief madre). La richiesta: verificare il percorso intero, dal rifiuto della
+  cancellazione di un contatto (soggetto e ruolo: `delete_contatto`, `delete_contatto_ruolo`) e della nascita, fino
+  al gesto nel toast. Un punto da decidere lì: dalla pagina dei contatti del soggetto il gesto porta alla pagina già
+  aperta. `E_FORNITORE_NON_ATTIVO` resta senza bersaglio.
+
+### 4.6 La verifica del giro (`/verifica-db`, 2026-12-13)
+
+Riletti i sei changeSet contro il catalogo di dbdev (nessuno applicato): i rollback coincidono coi corpi vivi, le firme
+dei tre builder restano quelle di oggi (`%TYPE` sciolti negli stessi tipi), il `DROP`/`CREATE` di
+`fn_pgtap_crea_cliente` riprende i privilegi dai default dello schema `dbops`, e la vista dopo il giro non dipende
+più da `script.fn_categoria_accesso` (la chiamano ancora, su una credenziale sola, `fn_check_credenziale_bloccabile`
+e `fn_imposta_totp_obbligatorio`). Corretto:
+
+- **i test dei builder non provavano il ramo nuovo.** `test-fn-pgtap-crea-soggetto-pf-v1` non costruiva un privato
+  di un altro stato, e nessun pgTAP lo faceva; `test-fn-pgtap-crea-soggetto-pg-v1` non provava l'errore della
+  fixture sulla natura che pretende i dati societari. Aggiunti: pg 5-6, pf 10;
+- **due guide indietro, assenti dal §«Guide verificate»**: `gestione-dei-contatti` e la nota
+  `anagrafiche/_soggetto-acceso` dicevano il codice senza il bersaglio. Aggiornate, e le quattro guide che lo script
+  trova sui due guard sono nella tabella in testa.
+
+La prova (`scripts/prova_changeset.py`, sullo scratch, i sei changeSet e i sei pgTAP del giro): pg 6/6 (senza
+l'estratto 5/1), pf 10/10 (senza, interrotto), bersaglio 6/6, dashboard 13/13, crea-cliente 25/25. Il test RLS da
+proprietario ha i rossi per costruzione del §4.4; una sua copia con `FORCE ROW LEVEL SECURITY` su
+`anagrafiche.identita_digitali` e `anagrafiche.clienti`, accesa dopo la fixture, dà 13-bis, 13-ter e 13-quater
+verdi, e due rossi della sola prova: il 10 (il proprietario ha l'`INSERT`, che all'app manca) e il 14
+(`fn_revoca_veste` è DEFINER del proprietario, e sotto `FORCE` subisce la policy). La conferma resta il runner come
+app su dbdev (riga 4): ✅ verde come app su dbdev, dopo l'apply di Tid del 2026-12-13.
