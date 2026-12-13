@@ -116,3 +116,5 @@ id,lista_id,codice,descrizione,ambito,profilo_accesso_id,emittente_fiscale_id,pa
 115,115,psp_default,Vista standard PSP,sistema,,,,"[{""col"":""ragione_sociale_completa"",""dir"":""asc""}]",t,2026-11-29 00:00:00,SEED
 116,116,emittenti_fiscali_porte_default,Vista standard porte di un emittente fiscale,sistema,,,,"[{""col"":""indirizzo"",""dir"":""asc""}]",t,2026-12-04 00:00:00,SEED
 117,117,iscrizioni_default,Vista standard domande d'iscrizione,sistema,,,,"[{""col"":""data_insert"",""dir"":""desc""}]",t,2026-12-08 00:00:00,SEED
+118,118,trasferimenti_default,Vista standard trasferimenti di magazzino,sistema,,,,"[{""col"":""data"",""dir"":""desc""}]",t,2026-12-12 00:00:00,SEED
+119,119,trasferimento_righe_default,Vista standard righe di un trasferimento,sistema,,,,"[{""col"":""id"",""dir"":""asc""}]",t,2026-12-12 00:00:00,SEED

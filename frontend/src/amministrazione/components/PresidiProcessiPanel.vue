@@ -303,7 +303,7 @@ function cella(valore) {
 }
 .app-presidio {
   border: 1px solid var(--app-border-color);
-  border-radius: var(--p-content-border-radius);
+  border-radius: var(--app-border-radius);
   padding: 0.75rem;
 }
 .app-presidio-testa { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
@@ -361,7 +361,7 @@ function cella(valore) {
   font-size: 1rem; font-weight: 600; cursor: pointer;
   padding: 0.25rem 0; user-select: none;
 }
-.app-presidi-zero-label:hover { color: var(--p-primary-color); }
+.app-presidi-zero-label:hover { color: var(--app-link-color); }
 .app-presidi-zero-chip {
   display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem;
   margin-top: 0.4rem; max-height: 8rem; overflow-y: auto;

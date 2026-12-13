@@ -202,7 +202,7 @@ function onRemove() {
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: var(--p-yellow-400);
+  color: var(--app-preferito-color);
   cursor: pointer;
   opacity: 0;
   transition: opacity var(--app-transition-fast), background var(--app-transition-fast);
@@ -214,7 +214,7 @@ function onRemove() {
 }
 
 .favorite-item__remove:hover {
-  background: color-mix(in srgb, var(--p-yellow-400) 14%, transparent);
+  background: color-mix(in srgb, var(--app-preferito-color) 14%, transparent);
 }
 
 .favorite-item--tile .favorite-item__remove {

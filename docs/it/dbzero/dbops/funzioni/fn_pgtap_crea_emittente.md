@@ -27,7 +27,7 @@ DECLARE
     v_try         integer := 0;
     v_libera      boolean := FALSE;
 BEGIN
-    -- Sigla LIBERA: `uq:codice` e' UNIQUE senza filtro su
+    -- Sigla LIBERA: `uq_emittenti_fiscali_codice` e' UNIQUE senza filtro su
     -- `attivo`, quindi una sigla fissa farebbe collidere la
     -- seconda corsa col residuo della prima.
     -- ⚠️ La forma la impone chk_emittenti_fiscali_codice_forma:

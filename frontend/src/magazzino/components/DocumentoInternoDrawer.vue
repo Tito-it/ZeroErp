@@ -48,7 +48,7 @@ import RowActionsMenu from '../../core/components/RowActionsMenu.vue'
 import { useApiHandler } from '../../core/composables/useApiHandler'
 import { useConfirmAction } from '../../core/composables/useConfirmAction'
 import { useChiaveGesto } from '../../core/composables/useChiaveGesto'
-import { mapAvailableActionsToDrawerActions } from '../../core/composables/useDrawerActions'
+import { mapAvailableActionsToDrawerActions, testoMotivi } from '../../core/composables/useDrawerActions'
 import { aspettoAzione } from '../../core/aspettoAzioni'
 import { useDrawerClose } from '../../core/composables/useDrawerClose'
 import { useDrawerDetailLoad } from '../../core/composables/useDrawerDetailLoad'
@@ -61,7 +61,6 @@ import { useFormInline } from '../../core/composables/useFormInline'
 import { DATE_FORMAT, DRAWER_WIDTH, MANAGE_ICONS, STATUS_ICONS } from '../../core/constants'
 import { NAV_ICONS } from '../../core/navigation'
 import { displayDate, parseIsoDate, toDateString } from '../../core/utils/date'
-import { labelOrCode } from '../../core/utils/i18nLabel'
 import { documentoInternoSeverity } from '../../core/utils/severity'
 import { exportRighe } from '../api/magazzino'
 import { useEtichetteMagazzino } from '../etichette'
@@ -285,7 +284,14 @@ const drawerActions = computed(() => {
   //    MATRICE (`can_change_state`: nessuna transizione da qui), non un
   //    confronto su `stato_codice` scritto a mano.
   if (capabilities.value.can_change_state) {
-    const motivo = capabilities.value.can_registra_reason_key
+    // ⭐ Il motivo con i suoi `valori` (`can_registra_reason_valori`, giro 5:
+    //    la merce che manca dice articolo e magazzino): la resa e' quella di
+    //    `testoMotivi`, la sede unica del perche' di un'azione spenta.
+    const motivo = {
+      reason: capabilities.value.can_registra_reason || '',
+      reason_key: capabilities.value.can_registra_reason_key,
+      valori: capabilities.value.can_registra_reason_valori,
+    }
     azioni.push({
       key: 'registra',
       kind: 'primary',
@@ -297,7 +303,7 @@ const drawerActions = computed(() => {
       disabled: !capabilities.value.can_registra,
       tooltip: capabilities.value.can_registra
         ? undefined
-        : labelOrCode(t, te, motivo, capabilities.value.can_registra_reason || ''),
+        : testoMotivi(t, te, motivo),
       command: onRegistra,
     })
   }
@@ -435,7 +441,7 @@ watch(
   <AppDrawer
     :visible="visible"
     :title="t(`${f.i18n}.titolo_singolare`)"
-    :icon="f.haPiano ? NAV_ICONS.INVENTARI : NAV_ICONS.RETTIFICHE"
+    :icon="NAV_ICONS[f.icona]"
     :width="DRAWER_WIDTH.WIDE"
     :proteggi-corpo="false"
     :modificato="modificatoDocumento"
@@ -454,22 +460,26 @@ watch(
     <template v-if="detail">
       <DrawerEntityHeader>
         <Tag :value="`#${detail.id}`" severity="secondary" />
-        <span>
-          {{ detail.magazzino_codice }}
-          <span v-if="detail.magazzino_descrizione" class="app-drawer-header-muted">
-            · {{ detail.magazzino_descrizione }}
+        <!-- Un magazzino per LATO (`f.magazzini`): il trasferimento ne ha due,
+             partenza → arrivo. Il magazzino a UBICAZIONI lo si dice accanto al
+             suo: decide se la riga chiede l'ubicazione di quel lato. -->
+        <template v-for="(l, i) in f.magazzini" :key="l.colonna">
+          <span v-if="i > 0" class="app-drawer-header-muted">→</span>
+          <span>
+            {{ detail[`${l.prefisso}_codice`] }}
+            <span v-if="detail[`${l.prefisso}_descrizione`]" class="app-drawer-header-muted">
+              · {{ detail[`${l.prefisso}_descrizione`] }}
+            </span>
           </span>
-        </span>
+          <Tag
+            v-if="detail[`${l.prefisso}_usa_ubicazioni`]"
+            :value="t('magazzino.documenti_interni.usa_ubicazioni')"
+            severity="info"
+          />
+        </template>
         <span class="app-drawer-header-muted">
           {{ t('magazzino.documenti_interni.del_data', { data: displayDate(detail.data) }) }}
         </span>
-        <!-- Il magazzino a UBICAZIONI lo si dice in testata: decide se la riga
-             chiede l'ubicazione. -->
-        <Tag
-          v-if="detail.magazzino_usa_ubicazioni"
-          :value="t('magazzino.documenti_interni.usa_ubicazioni')"
-          severity="info"
-        />
 
         <template #status>
           <Tag

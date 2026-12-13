@@ -2,7 +2,7 @@
 # ⚙️ Funzione `fn_scrivi_movimento`
 
 ```sql
-CREATE FUNCTION fn_scrivi_movimento(p_magazzino_id bigint, p_articolo_id uuid, p_causale character varying, p_qta numeric, p_sorgente_tipo_id bigint, p_sorgente_riga bigint, p_sorgente_uid uuid, p_costo_unitario numeric, p_lotto_id bigint, p_asset_id bigint, p_ubicazione_id bigint, p_data_mov timestamp with time zone, p_transfer_uid uuid, p_storno_di_movimento_id bigint, p_meta jsonb, p_sorgente_id bigint, p_sorgente_dettaglio bigint, p_beneficiario_soggetto_ruolo_id bigint)
+CREATE FUNCTION fn_scrivi_movimento(p_magazzino_id bigint, p_articolo_id uuid, p_causale character varying, p_qta numeric, p_sorgente_tipo_id bigint, p_sorgente_riga bigint, p_sorgente_uid uuid, p_costo_unitario numeric, p_lotto_id bigint, p_asset_id bigint, p_ubicazione_id bigint, p_data_mov timestamp with time zone, p_transfer_uid uuid, p_storno_di_movimento_id bigint, p_meta jsonb, p_sorgente_id bigint, p_sorgente_dettaglio bigint, p_beneficiario_soggetto_ruolo_id bigint, p_magazzino_arrivo_id bigint)
 ```
 
 > 🔐 **Sicurezza**: `SECURITY DEFINER` — gira con i privilegi dell'owner `zeroerp_owner`: GRANT e RLS sono i suoi, non quelli di chi la chiama.
@@ -12,7 +12,7 @@ CREATE FUNCTION fn_scrivi_movimento(p_magazzino_id bigint, p_articolo_id uuid, p
 <div data-search-exclude markdown>
 
 ```sql
-CREATE OR REPLACE FUNCTION magazzino.fn_scrivi_movimento(p_magazzino_id bigint, p_articolo_id uuid, p_causale character varying, p_qta numeric, p_sorgente_tipo_id bigint, p_sorgente_riga bigint DEFAULT NULL::bigint, p_sorgente_uid uuid DEFAULT NULL::uuid, p_costo_unitario numeric DEFAULT NULL::numeric, p_lotto_id bigint DEFAULT NULL::bigint, p_asset_id bigint DEFAULT NULL::bigint, p_ubicazione_id bigint DEFAULT NULL::bigint, p_data_mov timestamp with time zone DEFAULT now(), p_transfer_uid uuid DEFAULT NULL::uuid, p_storno_di_movimento_id bigint DEFAULT NULL::bigint, p_meta jsonb DEFAULT '{}'::jsonb, p_sorgente_id bigint DEFAULT NULL::bigint, p_sorgente_dettaglio bigint DEFAULT NULL::bigint, p_beneficiario_soggetto_ruolo_id bigint DEFAULT NULL::bigint)
+CREATE OR REPLACE FUNCTION magazzino.fn_scrivi_movimento(p_magazzino_id bigint, p_articolo_id uuid, p_causale character varying, p_qta numeric, p_sorgente_tipo_id bigint, p_sorgente_riga bigint DEFAULT NULL::bigint, p_sorgente_uid uuid DEFAULT NULL::uuid, p_costo_unitario numeric DEFAULT NULL::numeric, p_lotto_id bigint DEFAULT NULL::bigint, p_asset_id bigint DEFAULT NULL::bigint, p_ubicazione_id bigint DEFAULT NULL::bigint, p_data_mov timestamp with time zone DEFAULT now(), p_transfer_uid uuid DEFAULT NULL::uuid, p_storno_di_movimento_id bigint DEFAULT NULL::bigint, p_meta jsonb DEFAULT '{}'::jsonb, p_sorgente_id bigint DEFAULT NULL::bigint, p_sorgente_dettaglio bigint DEFAULT NULL::bigint, p_beneficiario_soggetto_ruolo_id bigint DEFAULT NULL::bigint, p_magazzino_arrivo_id bigint DEFAULT NULL::bigint)
  RETURNS bigint
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -103,7 +103,8 @@ BEGIN
        OR (p_asset_id IS NOT NULL AND p_asset_id <= 0)
        OR (p_ubicazione_id IS NOT NULL AND p_ubicazione_id <= 0)
        OR (p_storno_di_movimento_id IS NOT NULL AND p_storno_di_movimento_id <= 0)
-       OR (p_beneficiario_soggetto_ruolo_id IS NOT NULL AND p_beneficiario_soggetto_ruolo_id <= 0) THEN
+       OR (p_beneficiario_soggetto_ruolo_id IS NOT NULL AND p_beneficiario_soggetto_ruolo_id <= 0)
+       OR (p_magazzino_arrivo_id IS NOT NULL AND p_magazzino_arrivo_id <= 0) THEN
         PERFORM script.fn_log_and_raise_error('magazzino', 'magazzino.fn_scrivi_movimento',
             'E_MAG_CHIAMATA_NON_VALIDA',
             jsonb_build_object('detail', 'un identificativo passato vale zero o meno',
@@ -111,9 +112,10 @@ BEGIN
                                'p_sorgente_dettaglio', p_sorgente_dettaglio, 'p_lotto_id', p_lotto_id,
                                'p_asset_id', p_asset_id, 'p_ubicazione_id', p_ubicazione_id,
                                'p_storno_di_movimento_id', p_storno_di_movimento_id,
-                               'p_beneficiario_soggetto_ruolo_id', p_beneficiario_soggetto_ruolo_id),
+                               'p_beneficiario_soggetto_ruolo_id', p_beneficiario_soggetto_ruolo_id,
+                               'p_magazzino_arrivo_id', p_magazzino_arrivo_id),
             NULL::uuid, 'magazzino.fn_scrivi_movimento',
-            'p_sorgente_id / p_sorgente_riga / p_sorgente_dettaglio / p_lotto_id / p_asset_id / p_ubicazione_id / p_storno_di_movimento_id / p_beneficiario_soggetto_ruolo_id (se passati, maggiori di zero)');
+            'p_sorgente_id / p_sorgente_riga / p_sorgente_dettaglio / p_lotto_id / p_asset_id / p_ubicazione_id / p_storno_di_movimento_id / p_beneficiario_soggetto_ruolo_id / p_magazzino_arrivo_id (se passati, maggiori di zero)');
     END IF;
     IF p_costo_unitario IS NOT NULL AND p_costo_unitario < 0 THEN
         PERFORM script.fn_log_and_raise_error('magazzino', 'magazzino.fn_scrivi_movimento',
@@ -149,6 +151,18 @@ BEGIN
                                'causale', p_causale, 'segno', v_segno, 'qta', p_qta),
             NULL::uuid,
             p_causale, v_segno::text, trim_scale(p_qta)::text);
+    END IF;
+
+    -- 3-bis. L'arrivo si dice solo per l'uscita di un trasferimento: e' la
+    --        merce che resta nel magazzino a non guardare i blocchi (passo 11).
+    IF p_magazzino_arrivo_id IS NOT NULL AND (v_segno <> -1 OR p_transfer_uid IS NULL) THEN
+        PERFORM script.fn_log_and_raise_error('magazzino', 'magazzino.fn_scrivi_movimento',
+            'E_MAG_CHIAMATA_NON_VALIDA',
+            jsonb_build_object('detail', 'il magazzino d''arrivo vale solo per l''uscita di un trasferimento',
+                               'p_magazzino_arrivo_id', p_magazzino_arrivo_id,
+                               'causale', p_causale, 'p_transfer_uid', p_transfer_uid),
+            NULL::uuid, 'magazzino.fn_scrivi_movimento',
+            'p_magazzino_arrivo_id (solo con una causale in uscita e p_transfer_uid)');
     END IF;
 
     -- ============================================================
@@ -354,7 +368,9 @@ BEGIN
     -- ============================================================
     -- 11. SOLO in uscita: la disponibilita' nella posizione — la stessa
     --     funzione che la UI chiama. Una rettifica e uno storno ignorano i
-    --     blocchi (il fatto vince sulla promessa), mai il fisico.
+    --     blocchi (il fatto vince sulla promessa), mai il fisico. Li ignora
+    --     anche lo spostamento fra scaffali dello stesso magazzino: un blocco
+    --     riserva merce del magazzino, e la merce resta nel magazzino.
     -- ============================================================
     IF v_segno = -1 AND NOT v_stock_negativo THEN
         v_motivi := script.fn_check_disponibilita_uscita(
@@ -369,7 +385,8 @@ BEGIN
             p_lotto_id                       => p_lotto_id,
             p_asset_id                       => p_asset_id,
             p_ubicazione_id                  => p_ubicazione_id,
-            p_ignora_blocchi                 => v_is_rettifica OR p_storno_di_movimento_id IS NOT NULL,
+            p_ignora_blocchi                 => v_is_rettifica OR p_storno_di_movimento_id IS NOT NULL
+                                                OR p_magazzino_arrivo_id = p_magazzino_id,
             p_beneficiario_soggetto_ruolo_id => p_beneficiario_soggetto_ruolo_id);
         PERFORM script.fn_raise_primo_motivo_se_presente(
             'magazzino', 'magazzino.fn_scrivi_movimento', v_motivi, NULL, NULL::uuid, v_ctx);
@@ -504,8 +521,8 @@ BEGIN
 END;
 $function$
 
-COMMENT ON FUNCTION magazzino.fn_scrivi_movimento(p_magazzino_id bigint, p_articolo_id uuid, p_causale character varying, p_qta numeric, p_sorgente_tipo_id bigint, p_sorgente_riga bigint, p_sorgente_uid uuid, p_costo_unitario numeric, p_lotto_id bigint, p_asset_id bigint, p_ubicazione_id bigint, p_data_mov timestamp with time zone, p_transfer_uid uuid, p_storno_di_movimento_id bigint, p_meta jsonb, p_sorgente_id bigint, p_sorgente_dettaglio bigint, p_beneficiario_soggetto_ruolo_id bigint)
-IS 'LA PRIMITIVA: l''unica funzione che scrive su magazzino.movimenti. SECURITY DEFINER del proprietario, search_path bloccato, RISERVATA: l''applicazione ci arriva solo dai verbi. Il perimetro che la DEFINER scavalca lo rimette il guard sull''emittente della tabella. Riceve la quantita'' FIRMATA in unita'' di misura base, la causale per codice_interno e la provenienza: il tipo del DOCUMENTO, la sua chiave (p_sorgente_id o p_sorgente_uid, una sola), la riga e il dettaglio fino alla foglia piu'' bassa che il tipo ha. I passi, nell''ordine che e'' il contratto: 1 parametri (E_MAG_CHIAMATA_NON_VALIDA); 2 causale attiva (E_CONFIG_MANCANTE); 3 segno della quantita'' uguale al segno della causale (E_MAG_MOVIMENTO_VERSO_INCOERENTE); 4 magazzino attivo (E_MAG_MAGAZZINO_NON_VALIDO), con la riga del magazzino e quella dell''ubicazione tenute FOR SHARE fino alla fine della transazione, cosi'' il ritiro e il cambio di usa_ubicazioni non si incrociano con un movimento; 5-8 magazzino e ubicazione non ritirati (E_MAG_MAGAZZINO_RITIRATO, E_MAG_UBICAZIONE_RITIRATA: anche per uno storno), articolo, lotto, seriale e ubicazione con script.fn_check_riga_magazzino; 8-bis i lucchetti, su ogni scrittura e prima di leggere il registro (magazzino.fn_prendi_lucchetti_registro); 8-ter il giorno del movimento dev''essere aperto: un articolo contato da un inventario registrato non accetta movimenti fino al giorno del conteggio, con script.fn_check_registro_chiuso (E_MAG_REGISTRO_CHIUSO); 9 lo storno: una causale di storno vuole il suo originale, che dev''essere lo specchio esatto e non gia'' stornato (E_MAG_STORNO_INCOERENTE); 9-bis la posizione del seriale, derivata dal registro (E_MAG_ASSET_POSIZIONE_INCOERENTE); 10 l''identita'' del movimento (E_MAG_MOVIMENTO_GIA_REGISTRATO); 11 in uscita la disponibilita'' nella posizione, con script.fn_check_disponibilita_uscita: una rettifica e uno storno ignorano i blocchi ma non il fisico, e una causale che ammette la giacenza negativa salta il passo; p_beneficiario_soggetto_ruolo_id dice per chi esce la merce, e i blocchi suoi non lo fermano; 12 il costo: lo storno quello dell''originale, l''arrivo di un trasferimento quello dell''uscita gemella (una e una sola, con la stessa provenienza e la stessa merce: E_MAG_GEMELLA_NON_TROVATA), l''uscita la media corrente, l''entrata p_costo_unitario o la media; p_costo_unitario e'' ammesso solo nell''ultimo caso (E_MAG_COSTO_NON_AMMESSO); 12-bis il valore che il movimento sposta: l''uscita che lascia la giacenza a zero o sotto porta via tutto il valore rimasto, l''entrata che risale da sotto zero vale le sole unita'' rimaste in casa, lo storno e l''arrivo gemello copiano il valore del movimento da cui nascono (lo storno di un carico porta via al massimo il valore che c''e'', e la merce che resta non vale mai meno di zero), negli altri casi quantita'' per costo; 13 la riga; 14 la copia in valore_giacenza. Non consuma i blocchi: lo fa chi scrive il documento, con magazzino.fn_consuma_blocchi. Ritorna l''id del movimento.';
+COMMENT ON FUNCTION magazzino.fn_scrivi_movimento(p_magazzino_id bigint, p_articolo_id uuid, p_causale character varying, p_qta numeric, p_sorgente_tipo_id bigint, p_sorgente_riga bigint, p_sorgente_uid uuid, p_costo_unitario numeric, p_lotto_id bigint, p_asset_id bigint, p_ubicazione_id bigint, p_data_mov timestamp with time zone, p_transfer_uid uuid, p_storno_di_movimento_id bigint, p_meta jsonb, p_sorgente_id bigint, p_sorgente_dettaglio bigint, p_beneficiario_soggetto_ruolo_id bigint, p_magazzino_arrivo_id bigint)
+IS 'LA PRIMITIVA: l''unica funzione che scrive su magazzino.movimenti. SECURITY DEFINER del proprietario, search_path bloccato, RISERVATA: l''applicazione ci arriva solo dai verbi. Il perimetro che la DEFINER scavalca lo rimette il guard sull''emittente della tabella. Riceve la quantita'' FIRMATA in unita'' di misura base, la causale per codice_interno e la provenienza: il tipo del DOCUMENTO, la sua chiave (p_sorgente_id o p_sorgente_uid, una sola), la riga e il dettaglio fino alla foglia piu'' bassa che il tipo ha. I passi, nell''ordine che e'' il contratto: 1 parametri (E_MAG_CHIAMATA_NON_VALIDA); 2 causale attiva (E_CONFIG_MANCANTE); 3 segno della quantita'' uguale al segno della causale (E_MAG_MOVIMENTO_VERSO_INCOERENTE); 4 magazzino attivo (E_MAG_MAGAZZINO_NON_VALIDO), con la riga del magazzino e quella dell''ubicazione tenute FOR SHARE fino alla fine della transazione, cosi'' il ritiro e il cambio di usa_ubicazioni non si incrociano con un movimento; 5-8 magazzino e ubicazione non ritirati (E_MAG_MAGAZZINO_RITIRATO, E_MAG_UBICAZIONE_RITIRATA: anche per uno storno), articolo, lotto, seriale e ubicazione con script.fn_check_riga_magazzino; 8-bis i lucchetti, su ogni scrittura e prima di leggere il registro (magazzino.fn_prendi_lucchetti_registro); 8-ter il giorno del movimento dev''essere aperto: un articolo contato da un inventario registrato non accetta movimenti fino al giorno del conteggio, con script.fn_check_registro_chiuso (E_MAG_REGISTRO_CHIUSO); 9 lo storno: una causale di storno vuole il suo originale, che dev''essere lo specchio esatto e non gia'' stornato (E_MAG_STORNO_INCOERENTE); 9-bis la posizione del seriale, derivata dal registro (E_MAG_ASSET_POSIZIONE_INCOERENTE); 10 l''identita'' del movimento (E_MAG_MOVIMENTO_GIA_REGISTRATO); 11 in uscita la disponibilita'' nella posizione, con script.fn_check_disponibilita_uscita: una rettifica, uno storno e l''uscita di un trasferimento che arriva nello stesso magazzino (p_magazzino_arrivo_id, ammesso solo su un''uscita con p_transfer_uid) ignorano i blocchi ma non il fisico, e una causale che ammette la giacenza negativa salta il passo; p_beneficiario_soggetto_ruolo_id dice per chi esce la merce, e i blocchi suoi non lo fermano; 12 il costo: lo storno quello dell''originale, l''arrivo di un trasferimento quello dell''uscita gemella (una e una sola, con la stessa provenienza e la stessa merce: E_MAG_GEMELLA_NON_TROVATA), l''uscita la media corrente, l''entrata p_costo_unitario o la media; p_costo_unitario e'' ammesso solo nell''ultimo caso (E_MAG_COSTO_NON_AMMESSO); 12-bis il valore che il movimento sposta: l''uscita che lascia la giacenza a zero o sotto porta via tutto il valore rimasto, l''entrata che risale da sotto zero vale le sole unita'' rimaste in casa, lo storno e l''arrivo gemello copiano il valore del movimento da cui nascono (lo storno di un carico porta via al massimo il valore che c''e'', e la merce che resta non vale mai meno di zero), negli altri casi quantita'' per costo; 13 la riga; 14 la copia in valore_giacenza. Non consuma i blocchi: lo fa chi scrive il documento, con magazzino.fn_consuma_blocchi. Ritorna l''id del movimento.';
 ```
 
 </div>

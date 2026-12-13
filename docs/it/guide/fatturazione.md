@@ -1,6 +1,6 @@
 # Guida — Fatturazione (processo end-to-end)
 
-> **Ultimo aggiornamento**: 11 dicembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend e database
 >
@@ -10,6 +10,8 @@
 > * [vendite.attivita_fatturabili](/dbzero/vendite/tabelle/attivita_fatturabili) — il lavoro fatturabile, riga per riga
 > * [vendite.fatture](/dbzero/vendite/tabelle/fatture) · [vendite.fatture_righe](/dbzero/vendite/tabelle/fatture_righe) · [vendite.fatture_scadenze](/dbzero/vendite/tabelle/fatture_scadenze) — il documento
 > * [vendite.fatturazione_pipeline](/dbzero/vendite/tabelle/fatturazione_pipeline) — gli step e i task della pipeline a lotti
+> * [config.stati_doc_fiscale_transizioni](/dbzero/config/tabelle/stati_doc_fiscale_transizioni) · [config.transizioni_stati_lotto_job](/dbzero/config/tabelle/transizioni_stati_lotto_job) — i passaggi di stato del lotto, del documento e della corsa
+> * [vendite.fatturazione_lotti_task_runs](/dbzero/vendite/tabelle/fatturazione_lotti_task_runs) · [vendite.fn_resolve_lotto_task_execution_mode](/dbzero/vendite/funzioni/fn_resolve_lotto_task_execution_mode) — la corsa di un task, e che cosa ne fa il giro dopo
 > * [dbops.pipeline_task_registry](/dbzero/dbops/tabelle/pipeline_task_registry) — i task ammessi, e quali sono distruttivi
 > * [vendite.fn_check_rollback_step_automatico](/dbzero/vendite/funzioni/fn_check_rollback_step_automatico) — se il rollback di uno step può partire da solo
 > * [vendite.event_log](/dbzero/vendite/tabelle/event_log) — la timeline unificata degli eventi
@@ -19,6 +21,9 @@
 > * [vendite.fn_emit_attivita_fatturabili_da_commessa](/dbzero/vendite/funzioni/fn_emit_attivita_fatturabili_da_commessa) — l'emissione da commessa
 > * [vendite.fn_get_or_create_commessa](/dbzero/vendite/funzioni/fn_get_or_create_commessa) — match o creazione della commessa
 > * [vendite.fn_assign_numero_fattura](/dbzero/vendite/funzioni/fn_assign_numero_fattura) — il punto unico in cui si assegna il progressivo
+> * [vendite.fn_resolve_termini_pagamento](/dbzero/vendite/funzioni/fn_resolve_termini_pagamento) — termine e modalità di pagamento della fattura
+> * [vendite.fn_genera_scadenze_fattura](/dbzero/vendite/funzioni/fn_genera_scadenze_fattura) — il piano rate della fattura
+> * [vendite.fn_reset_fondi_fattura](/dbzero/vendite/funzioni/fn_reset_fondi_fattura) — i fondi della fattura al reset del lotto
 > * [vendite.fn_annulla_lotto_da_draft](/dbzero/vendite/funzioni/fn_annulla_lotto_da_draft) — «annulla lotto»: il lotto pre-fiscale si demolisce e si chiude
 > * [vendite.fn_riporta_lotto_a_draft](/dbzero/vendite/funzioni/fn_riporta_lotto_a_draft) — «riporta in lavorazione»: il lotto torna in bozza e si rifà
 > * [vendite.fn_elimina_fattura_da_lotto](/dbzero/vendite/funzioni/fn_elimina_fattura_da_lotto) — «togli la fattura dal lotto»: una fattura sola, il lotto prosegue
@@ -768,6 +773,103 @@ giorno scattasse, il fondo resterebbe e il diario lo direbbe (`W_FONDO_FIGLIA_CO
    lotto ↔ fatture sta in [`vendite.vw_lotti_fatture_incoerenti`](/dbzero/vendite/views/vw_lotti_fatture_incoerenti),
    e solo una fattura in errore può restare **indietro**.
 
+### Gli stati del lotto e delle sue corse, in diagramma
+
+Il lotto ha **tre stati**, e ognuno risponde a una domanda diversa. Non vanno letti come uno
+stato solo: un lotto può essere `ERRORE` come corsa e `ANNULLATA` come documento, e sono due fatti
+veri.
+
+| Colonna | Domanda | Chi decide i passaggi |
+| --- | --- | --- |
+| `stato_doc_fiscale_id` | a che punto è il **documento**? | la matrice `config.stati_doc_fiscale_transizioni`, righe non `solo_fattura` |
+| `stato_lotto` | com'è andata l'ultima **corsa** della pipeline? | la matrice `config.transizioni_stati_lotto_job` |
+| `stato_operativo` | il lotto ha ancora **lavoro da fare**? | i verbi che lo chiudono o lo riaprono |
+
+**Lo stato del documento.** Il lotto nasce in bozza. Le frecce senza etichetta le muove la
+pipeline, a ogni step; le altre sono gesti dell'operatore.
+
+```mermaid
+stateDiagram-v2
+  [*] --> DRAFT
+  DRAFT --> EMESSA : step EMESSA
+  DRAFT --> DRAFT : riporta in lavorazione (solo pulizia)
+  EMESSA --> DRAFT : riporta in lavorazione
+  EMESSA --> DEFINITIVA : numera
+  DEFINITIVA --> INVIATA : step INVIATA
+  DRAFT --> ANNULLATA : annulla lotto
+  INVIATA --> [*]
+  ANNULLATA --> [*]
+```
+
+* Da EMESSA si torna in bozza, si numera, oppure si resta; **dopo la DEFINITIVA non si torna
+  indietro**. «Riporta in lavorazione» e «numera» chiedono l'azione `numera_fatture_lotti`;
+  l'annullo e la pulizia di un lotto già in bozza il livello `TUTTO` sull'area `vendite` (tabella
+  in *Chi può uscire da un lotto*, sopra).
+* Il salto DRAFT → DEFINITIVA è scritto nella matrice come **non ammesso** sulla corsia
+  GIORNALIERO: anche il giornaliero passa per EMESSA, come le sue fatture.
+* Un lotto **fermo** non entra in DEFINITIVA né in INVIATA (regola 6 qui sopra). L'annullo resta
+  sempre possibile.
+* Lo stato REGISTRATA è della sola fattura: il lotto non ci arriva.
+
+**Lo stato della corsa.** Nasce `IN_ESECUZIONE`. Non ha uno stato finale: ogni run riparte da
+quello in cui il lotto si trova, e la chiusura la dice lo stato del documento.
+
+```mermaid
+stateDiagram-v2
+  [*] --> IN_ESECUZIONE
+  IN_ESECUZIONE --> COMPLETATO
+  IN_ESECUZIONE --> ERRORE
+  COMPLETATO --> IN_ESECUZIONE : run dello step dopo
+  COMPLETATO --> ERRORE
+  ERRORE --> IN_ESECUZIONE : rerun esplicito
+```
+
+* Da ERRORE non si va diretti a COMPLETATO: si passa da un rerun.
+* COMPLETATO si scrive solo su un lotto che non è fermo e non è annullato
+  (`E_LOTTO_COMPLETATO_NON_GUADAGNATO`). Per questo un lotto andato in errore e poi annullato
+  resta ERRORE.
+* Un lotto `IN_ESECUZIONE` rifiuta un secondo avvio (`E_PIPELINE_LOTTO_IN_ESECUZIONE`).
+
+**Lo stato operativo.** `APERTO` alla nascita, `CHIUSO` quando il lotto ha finito il suo lavoro:
+all'annullo, quando la pipeline completa lo step di uno stato che chiude il lotto (`chiude_lotto`,
+oggi DEFINITIVA) e, sul giornaliero, anche all'arrivo in INVIATA. «Riporta in lavorazione» lo rimette
+`APERTO` e scrive `riaperto_il`.
+
+**La corsa di un task (`fatturazione_lotti_task_runs`).** Ogni volta che la pipeline esegue un
+task si apre una riga nuova, numerata col tentativo successivo per lotto, task e stato del
+documento. Una riga non si riapre: chiude con un esito.
+
+```mermaid
+stateDiagram-v2
+  [*] --> IN_ESECUZIONE : avvio (tentativo successivo)
+  IN_ESECUZIONE --> COMPLETATO : completato
+  IN_ESECUZIONE --> ERRORE : fallito
+  IN_ESECUZIONE --> ANNULLATO : annullato
+  COMPLETATO --> ANNULLATO : riporta in lavorazione, annulla lotto
+  ERRORE --> ANNULLATO : riporta in lavorazione, annulla lotto
+  ANNULLATO --> [*]
+```
+
+I due verbi di uscita del lotto chiudono ad ANNULLATO **tutte** le corse non ancora annullate, di
+tutti gli step, anche quelle completate: il lavoro che avevano prodotto è stato cancellato, e non
+devono più avere voce sul giro dopo.
+
+Al giro successivo la pipeline decide che cosa fare di un task guardando la sua **ultima** corsa
+(`fn_resolve_lotto_task_execution_mode`):
+
+| Ultima corsa | Che cosa fa la pipeline |
+| --- | --- |
+| nessuna, oppure `ANNULLATO` | lo esegue, con un tentativo nuovo |
+| `COMPLETATO` | lo salta |
+| `IN_ESECUZIONE` o `ERRORE` | lo riprende, se la policy del task dice `RESUME_TASK`; altrimenti chiede un reset |
+
+⚠️ I passaggi della corsa di un task **non hanno una matrice**: li fanno le quattro funzioni
+([avvio](/dbzero/vendite/funzioni/fn_start_lotto_task_run),
+[completato](/dbzero/vendite/funzioni/fn_complete_lotto_task_run),
+[fallito](/dbzero/vendite/funzioni/fn_fail_lotto_task_run),
+[annullato](/dbzero/vendite/funzioni/fn_cancel_lotto_task_run)), e nessun guard rifiuta un
+passaggio diverso da quelli del diagramma. Il diagramma dice come le usano i chiamanti di oggi.
+
 ### Naming runtime (Python)
 
 Per evitare ambiguità tra SQL legacy e runtime applicativo:
@@ -985,10 +1087,10 @@ lì valgono per qualunque percorso, senza doverli enumerare.
 
 Rifiuta in due casi, entrambi **prima** di consumare il progressivo:
 
-| Codice                                          | Quando                                                |
-| ----------------------------------------------- | ----------------------------------------------------- |
-| `E_FATTURA_SENZA_RIGHE`                         | il documento non ha righe                             |
-| `E_FATTURA_NON_NUMERABILE_INCOERENTE` (**574**) | il documento è incoerente — sei condizioni, qui sotto |
+| Codice                                          | Quando                                                  |
+| ----------------------------------------------- | ------------------------------------------------------- |
+| `E_FATTURA_SENZA_RIGHE`                         | il documento non ha righe                               |
+| `E_FATTURA_NON_NUMERABILE_INCOERENTE` (**574**) | il documento è incoerente — sette condizioni, qui sotto |
 
 A questi si aggiunge un terzo rifiuto che **non** vive in
 `fn_assign_numero_fattura` ma un gradino sopra, in
@@ -1021,11 +1123,10 @@ Tre proprietà non ovvie del guard:
   che sia numerata», non «risulta non numerata» — con dei JOIN interni uno zero
   avrebbe voluto dire «via libera» proprio nel caso in cui non si sa.
 
-> ⚠️ **Un difetto reale che era mascherato da un controllo che parla d'altro.**
-> Sui dati veri la nota di credito, oggi, non si numera comunque: la ferma prima
-> `E_FATTURA_NON_NUMERABILE_INCOERENTE` (piano rate assente). Ma un controllo che
-> protegge *per caso* non è un presidio: il giorno in cui il piano rate c'è, la
-> nota passa. È il motivo per cui la guardia si scrive lo stesso.
+> ⚠️ **La guardia è il solo presidio di questo caso.** La nota di credito ha il
+> suo piano rate (una rata di credito), quindi la coerenza del documento non la
+> ferma: senza questa guardia una nota che rettifica una fattura senza numero
+> prenderebbe il suo.
 
 **Il lotto numera in id crescente**, e da questo guard in poi non è più una
 comodità: il giro è fail-fast, quindi una nota incontrata prima della sua
@@ -1035,22 +1136,29 @@ ora esplicito nel task (`sorted()` in `_handle_numera_fatture_task`), non
 ereditato dall'`ORDER BY` del repository. ⛔ Il caso **cross-lotto** invece deve
 fermarsi: è la ragione per cui la guardia esiste.
 
-Le sei condizioni del secondo (guard **D-K**) non sono un elenco
+Le sette condizioni del secondo non sono un elenco
 di controlli scelti a gusto: verificano una **catena continua**, senza anelli
 scoperti, fra ciò che il documento dichiara e ciò che lo compone.
 
 ```text
 riepiloghi IVA ──(5)──► totale_doc ──(6)──► totale_a_pagare ──(3/4)──► rate
+                                                   │
+                                                  (7)──► natura del documento
 ```
 
 1. `totale_a_pagare` è `NULL` — i totali non sono mai stati calcolati;
 2. ci sono righe ma **nessun riepilogo IVA**;
-3. `totale_a_pagare > 0` e **nessuna rata**, oppure Σ rate ≠ `totale_a_pagare`;
-4. `totale_a_pagare <= 0` ma **esistono rate** (un documento non positivo non si
-   rateizza);
+3. `totale_a_pagare` diverso da zero e **nessuna rata**, oppure Σ rate ≠
+   `totale_a_pagare`, col segno (vale anche per la nota di credito, che ha una
+   rata di credito);
+4. `totale_a_pagare` uguale a zero ma **esistono rate** (un documento a zero non
+   si rateizza);
 5. i riepiloghi IVA **non quadrano** con i totali di testata;
 6. `totale_a_pagare` **non è la somma dei suoi addendi**
-   (`totale_doc` + fondi + arrotondamenti).
+   (`totale_doc` + fondi + arrotondamenti);
+7. **il segno contraddice la natura**: una nota di credito con totale a pagare
+   positivo, oppure un altro documento con totale negativo. Lo zero è ammesso da
+   entrambe le parti.
 
 L'errore arriva con **tutti** i motivi insieme, non uno per volta: un solo
 rilancio dice all'operatore tutto ciò che manca al documento.

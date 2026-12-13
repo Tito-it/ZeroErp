@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_available_actions_documento_interno`
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -10,7 +10,7 @@
 >
 > Approfondimento funzioni:
 >
-> * [script.fn_available_actions_inventario](/dbzero/script/funzioni/fn_available_actions_inventario), [script.fn_available_actions_rettifica](/dbzero/script/funzioni/fn_available_actions_rettifica) — gli involucri che il backend chiama
+> * [script.fn_available_actions_inventario](/dbzero/script/funzioni/fn_available_actions_inventario), [script.fn_available_actions_rettifica](/dbzero/script/funzioni/fn_available_actions_rettifica), [script.fn_available_actions_trasferimento](/dbzero/script/funzioni/fn_available_actions_trasferimento) — gli involucri che il backend chiama
 > * [magazzino.fn_documento_interno_transizioni](/dbzero/magazzino/funzioni/fn_documento_interno_transizioni) — quali azioni esistono da questo stato
 > * [script.fn_check_documento_interno_registrabile](/dbzero/script/funzioni/fn_check_documento_interno_registrabile) — se «Registra» è acceso, e se no perché
 >
@@ -91,10 +91,8 @@ una famiglia avesse una chiave in più si sdoppia l'involucro, non la regola.
 
 ### ⚠️ Che cosa oggi non copre
 
-Il corpo accetta tutte e tre le famiglie, ma gli involucri sono due: inventario e rettifica.
-Manca quello del trasferimento (`fn_available_actions_trasferimento`), e il backend conosce solo
-le prime due famiglie: oggi un trasferimento interno non ha una capability che l'applicazione
-legga, né il pulsante «Registra».
+Gli involucri sono tre, uno per famiglia, ma il backend conosce solo l'inventario e la rettifica:
+oggi la capability del trasferimento non la legge nessuno.
 
 ---
 
@@ -109,8 +107,9 @@ legga, né il pulsante «Registra».
 
 `db/pgtap/magazzino/test-capability-documenti-interni-v1.sql`: la matrice confrontata con ciò
 che il guard lascia davvero passare, transizione per transizione (test 3); le azioni stato per
-stato; la terna di «Registra». Il test passa dagli involucri dell'inventario e della rettifica:
-il trasferimento non vi compare.
+stato; la terna di «Registra». Il test passa dagli involucri dell'inventario e della rettifica.
+`db/pgtap/magazzino/test-documenti-interni-merce-e-identita-v1.sql`: «Registra» spento col motivo
+della merce, per la rettifica e, dall'involucro, per il trasferimento.
 
 ---
 
@@ -122,6 +121,7 @@ il trasferimento non vi compare.
   (`brief-db-magazzino-lotto-3-scarico-da-ddt`); l'involucro del trasferimento non nasce.
 * 2026-11-15 — entra `can_registra_reason_valori`, i segnaposti del primo motivo
   (`brief-db-stati-documento-dal-vocabolario`).
+* 2026-12-12 — nasce l'involucro del trasferimento (`brief-db-revisione-magazzino`).
 
 ---
 

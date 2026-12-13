@@ -314,23 +314,32 @@ async function bundleApiPreview(versioneId, params) {
   return res
 }
 
+// ⭐ I prezzi del kit si vedono sempre (2026-12-13): fuori dalla bozza il
+//    dialog si apre in SOLA LETTURA, col motivo che il registro da' sulla
+//    versione (`prezzi_bundle_blocco_*`). ⛔ Fino a questa data non si apriva
+//    affatto, e su una versione attiva o chiusa i prezzi dei componenti non si
+//    leggevano. La scrittura la ferma comunque il DB
+//    (`trgfn_listini_righe_comp_guard_immutabilita_v5`).
+const bundleSolaLettura = computed(() =>
+  isReadonly.value || prezziBundle.bloccata(props.versione))
+const bundleMotivoSolaLettura = computed(() =>
+  (isReadonly.value ? null : prezziBundle.motivo(props.versione)) || null)
+
 function openBundleDialog(padre) {
-  // Fuori dalla bozza i prezzi del kit non si scrivono (il motivo lo dice
-  // `prezzi_bundle_blocco_*` della versione): il dialog non si apre. Future:
-  // aprirlo in sola lettura per vederli.
-  if (isReadonly.value || prezziBundle.bloccata(props.versione)) return
   bundlePadreCorrente.value = padre
   bundleDialogVisible.value = true
 }
 
 async function onBundleConfirm({ overrides }) {
-  if (!bundlePadreCorrente.value?.id) return
-  // Costruisco le rows dal mapping {componente_id: prezzo} del Dialog
-  // + dati di contesto dalla preview cached (articolo_componente_id =
-  // BoM row id, articolo_figlio_id, iva_id).
+  if (bundleSolaLettura.value || !bundlePadreCorrente.value?.id) return
+  // Costruisco le rows dal mapping {articolo_componente_id: prezzo} del
+  // Dialog + dati di contesto dalla preview cached (articolo_figlio_id,
+  // iva_id). ⭐ La chiave e' il LEGAME, non il componente (2026-12-13): nel
+  // periodo della versione lo stesso componente puo' avere due legami, e
+  // ognuno il suo prezzo (`ListiniRepository.list_bundle_preview`).
   const rows = []
   for (const c of _bundlePreviewCache) {
-    const prezzo = overrides?.[c.componente_id]
+    const prezzo = overrides?.[c.articolo_componente_id]
     if (prezzo == null) continue
     rows.push({
       articolo_componente_id: c.articolo_componente_id,
@@ -772,17 +781,24 @@ async function onKitPeriodicitaSave() {
            - `apiPreview` puntato a `bundleApiPreview` (chiusa col listinoId)
            - `showPrezzoSuggerito=false` (no resolver lato listino)
            - `i18nPrefix='vendite.componenti.bundle'` (titoli/hint dedicati)
-         Apertura: auto al lookup composito o click "Modifica" su row. -->
+           - una riga per LEGAME nel periodo della versione, col suo periodo
+             (`chiave-riga`, `mostra-periodo`); niente UdM ne' quantita' del
+             padre (`richiede-uom-quantita=false`): il prezzo e' per unita'.
+         Apertura: auto al lookup composito o click sulla riga del kit; fuori
+         dalla bozza in sola lettura (`bundleSolaLettura`). -->
     <ComponentiDialog
       v-if="bundleDialogVisible && bundlePadreCorrente"
       v-model:visible="bundleDialogVisible"
       :articolo="bundlePadreCorrente"
       :documento-id="versione?.id"
-      :uom-operativa-id="1"
-      :quantita="1"
+      :richiede-uom-quantita="false"
+      chiave-riga="articolo_componente_id"
+      mostra-periodo
       :api-preview="bundleApiPreview"
       :show-prezzo-suggerito="false"
       :emit-all-prices="true"
+      :readonly="bundleSolaLettura"
+      :motivo-sola-lettura="bundleMotivoSolaLettura"
       i18n-prefix="vendite.componenti.bundle"
       @confirm="onBundleConfirm"
     />

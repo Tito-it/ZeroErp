@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/fn_filiale_stessi_codici.md" %}
 # ⚙️ Funzione `fn_filiale_stessi_codici`
 
 ```sql

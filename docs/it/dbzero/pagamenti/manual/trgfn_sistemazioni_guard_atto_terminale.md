@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pagamenti.trgfn_sistemazioni_guard_atto_terminale`
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -55,7 +55,7 @@ guidata sulla distinta, invece di dire soltanto «immutabile».
 `CONFERMATA → ANNULLATA` si apre **per il solo `RIPORTO`**. Le altre due destinazioni lasciano dietro una
 **distinta**, e per una distinta sbagliata il rimedio esiste già: la correzione guidata. Il riporto lascia un
 **fondo** in `vendite`, e per quello non c'era niente. Una sistemazione nuova non è la contropartita di un riporto
-sbagliato: la sistemazione pretende un'eccedenza, e quel riporto l'ha già consumata.
+sbagliato: dirottare un credito già promesso a una fattura con un secondo atto lascerebbe il primo fondo in piedi.
 
 ⚠️ **Il varco è chirurgico su tre assi**, e devono valere tutti insieme:
 
@@ -74,6 +74,15 @@ punta il fondo il fondo non si cancella. Con lui cade `data_esecuzione`, che `ch
 vuota fuori da `CONFERMATA`, e cade `user_esecuzione`, che il `CHECK` non nomina ma appartiene allo stesso dato
 composito: si sposta intero o non si sposta. La memoria dell'esecuzione la conserva `fn_annulla_sistemazione`
 dentro `meta`.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Il varco non sa chi lo apre.** Il guard guarda la transizione, la destinazione e le
+  colonne, non da dove arriva l'aggiornamento: un aggiornamento diretto della tabella che porta
+  il riporto ad `ANNULLATA` e azzera il puntatore al fondo passa come quello del verbo, e il
+  fondo resta vivo.
 
 ---
 

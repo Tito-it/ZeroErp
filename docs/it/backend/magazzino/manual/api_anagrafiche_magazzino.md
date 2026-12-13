@@ -63,7 +63,10 @@ stesso articolo; prima era dell'articolo, comune a tutte.
 Le regole del modello vivono nel database e qui **non si riscrivono**: il
 codice del magazzino non si cambia (non e' fra le chiavi della modifica), `usa_ubicazioni`
 si cambia solo a registro vuoto (`E_MAG_MAGAZZINO_CON_GIACENZA`) e senza
-trasferimenti in arrivo (`E_MAG_MAGAZZINO_CON_ARRIVO_IN_VIAGGIO`), un posto gia'
+trasferimenti in arrivo (`E_MAG_MAGAZZINO_CON_ARRIVO_IN_VIAGGIO`); le ubicazioni
+non si spengono finche' e' aperto un trasferimento da quel magazzino a se' stesso
+(`E_MAG_MAGAZZINO_CON_SPOSTAMENTO_FRA_SCAFFALI`, 409 sul campo `usa_ubicazioni`,
+dal 2026-12-12), un posto gia'
 usato non si spegne, si ritira (`E_ATTIVO_BLOCK_SI_RITIRA`, sotto), il padre
 dell'ubicazione e' dello stesso magazzino e senza cicli
 (`E_MAG_UBICAZIONE_PADRE_DI_ALTRO_MAGAZZINO`, `E_MAG_UBICAZIONE_PADRE_CICLICO`),
@@ -107,7 +110,7 @@ Lista `magazzino.magazzini` (catalogo 80). Filtri: `search` (su codice e
 descrizione; sotto la soglia del catalogo è ignorata, mai 400), `attivo` (assente = tutti, spenti compresi). Ordinamento
 `order_by` in `MAGAZZINI_SORT_COLUMNS` (`codice`, `descrizione`,
 `emittente_codice`, `emittente_ragione_sociale`, `indirizzo_normalizzato`, `usa_ubicazioni`, `predefinito`,
-`attivo`, `ubicazioni_count`, `data_insert`, `id`); senza: `codice`.
+`attivo`, `ubicazioni_count`, `obsoleto_dal` (dal 2026-12-12; il vuoto, in uso, va come il massimo), `data_insert`, `id`); senza: `codice`.
 
 Riga: `id`, `uid`, `codice`, `descrizione`, `emittente_fiscale_id`,
 `emittente_codice`, `emittente_ragione_sociale`, `emittente_soggetto_id` (il
@@ -236,7 +239,7 @@ Per delta (`codice`, `data_arrivo`, `data_scadenza` — `null` la toglie —,
 | `E_MAG_MAGAZZINO_NON_TROVATO` · `E_MAG_UBICAZIONE_NON_TROVATA` · `E_MAG_LOTTO_NON_TROVATO` | i tre 404 (R-2 del brief DB): dalla lettura del service o dal verbo di modifica, con la stessa risposta |
 | `E_PERMESSO_NEGATO` | 403 dal verbo, se il livello sull'oggetto e' sotto `TUTTO` (l'endpoint lo nega prima con lo stesso criterio) |
 | `E_CAMPO_NON_AMMESSO` | la chiave che il verbo non ammette, col nome; il BE la rifiuta prima (`E_MAGAZZINO_VALIDATION`), quindi arriva solo da un chiamante che salta il service |
-| i codici del DB | `E_MAG_RITIRO_*`, `E_MAG_PREDEFINITO_NON_IN_USO`, `E_MAG_MAGAZZINO_CON_GIACENZA`, `E_MAG_MAGAZZINO_CON_ARRIVO_IN_VIAGGIO`, `E_ATTIVO_BLOCK_SI_RITIRA`, `E_MAG_UBICAZIONE_PADRE_*`, `E_MAG_UBICAZIONE_MAGAZZINO_IMMUTABILE`, `E_EMITTENTE_NON_RISOLTO`, `E_ATTIVO_PADRE_NON_ATTIVO`: passano **com'e'**, con la frase e il campo del catalogo |
+| i codici del DB | `E_MAG_RITIRO_*`, `E_MAG_PREDEFINITO_NON_IN_USO`, `E_MAG_MAGAZZINO_CON_GIACENZA`, `E_MAG_MAGAZZINO_CON_ARRIVO_IN_VIAGGIO`, `E_MAG_MAGAZZINO_CON_SPOSTAMENTO_FRA_SCAFFALI`, `E_ATTIVO_BLOCK_SI_RITIRA`, `E_MAG_UBICAZIONE_PADRE_*`, `E_MAG_UBICAZIONE_MAGAZZINO_IMMUTABILE`, `E_EMITTENTE_NON_RISOLTO`, `E_ATTIVO_PADRE_NON_ATTIVO`: passano **com'e'**, con la frase e il campo del catalogo |
 
 ## Presidi
 
@@ -245,5 +248,8 @@ mock del repository), `tests/api/test_anagrafiche_magazzino_api.py` (rotte,
 parametri, coppie lista/export), `tests/db/test_anagrafiche_magazzino_db.py`
 (DB provvisto: lista e dettaglio sul database vero, 404 no-leak, `articolo_id`
 obbligatorio, le chiavi lette dal backend uguali a quelle ammesse dal DB, il
-rifiuto del verbo senza livello, il lotto dell'azienda, il ritiro). Trasversali: `test_liste_configurabili_seed` (whitelist ↔ seed),
+rifiuto del verbo senza livello, il lotto dell'azienda, il ritiro). Le ubicazioni che
+non si spengono con un trasferimento aperto fra i loro scaffali sono provate in
+`tests/db/test_documento_interno_db.py` (test 19), accanto alla nascita del
+trasferimento. Trasversali: `test_liste_configurabili_seed` (whitelist ↔ seed),
 `test_perimetro_emittente_copertura`, `test_export_lista_codice_pari`.

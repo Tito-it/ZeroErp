@@ -14,7 +14,7 @@
 
 ### 🎯 Scopo Principale
 
-(creata 2026-07-26 — brief-db-chiusura-riconsegna-reso-definitivo §5.1)
+(creata 2026-07-26 — brief-db-chiusura-riconsegna-reso-definitivo §5.1; rev 2026-12-12)
 
 **Single source dei motivi che impediscono di RIAPRIRE una rinuncia di ri-consegna**,
 cioè di annullare la dichiarazione «questa merce non tornerà al cliente».
@@ -49,8 +49,9 @@ motivo prodotto. Era il pregio del disegno di luglio, ed è stato incassato.
 ### ⭐ Vincolo reciproco, su TRE posti (rev 2026-08-19)
 
 Questo gate, [vendite.fn_annulla_accredito_riga_reso](/dbzero/vendite/funzioni/fn_annulla_accredito_riga_reso)
-e — dal 2026-08-19 — la guardia `E_RESO_ANNULLO_CON_ACCREDITO` di
-[vendite.fn_annulla_reso](/dbzero/vendite/funzioni/fn_annulla_reso) **si auto-riparano**
+e — dal 2026-08-19 — il controllo `E_RESO_ANNULLO_CON_ACCREDITO` dell'annullo del reso
+(dal 2026-12-12 il motivo 2 di [script.fn_check_reso_annullabile](/dbzero/script/funzioni/fn_check_reso_annullabile),
+da cui rifiuta [vendite.fn_annulla_reso](/dbzero/vendite/funzioni/fn_annulla_reso)) **si auto-riparano**
 tutti e tre per la stessa ragione: l'annullo dell'accredito **cancella** le righe di
 ponte, e non le marca. Annullato l'accredito, la rinuncia torna riapribile e il reso
 torna annullabile, senza che nessuno dei due sappia nulla di quella funzione.

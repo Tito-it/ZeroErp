@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pagamenti.centri_riscossione`
 
-> **Ultimo aggiornamento**: 3 novembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -9,11 +9,23 @@
 > * [pagamenti.vendite_movimenti](/dbzero/pagamenti/tabelle/vendite_movimenti) — ogni movimento dice da quale centro è arrivato il denaro
 > * [pagamenti.enti_incasso](/dbzero/pagamenti/tabelle/enti_incasso) — i canali, ciascuno appoggiato a un centro
 > * [pagamenti.vendite_contabili](/dbzero/pagamenti/tabelle/vendite_contabili) — la distinta porta il centro di riscossione
+> * [config.tabelle_gestibili](/dbzero/config/tabelle/tabelle_gestibili) — la lista del pannello di configurazione, dove la tabella sta
 >
 > Approfondimento funzioni:
 >
 > * [pagamenti.fn_get_saldo_fattura](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura) — usa i due flag per separare `incassato` da `saldo`
+> * [pagamenti.fn_get_saldi_rate](/dbzero/pagamenti/funzioni/fn_get_saldi_rate) — la stessa separazione, rata per rata
+> * [pagamenti.fn_posta_contabile](/dbzero/pagamenti/funzioni/fn_posta_contabile) — riporta il centro della distinta sui movimenti che scrive
+> * [pagamenti.fn_conferma_sistemazione](/dbzero/pagamenti/funzioni/fn_conferma_sistemazione) — cerca il centro di compensazione per la distinta della compensazione
+> * [pagamenti.trgfn_sistemazioni_guard_dati](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_dati) — pretende che la distinta di una compensazione stia sul centro di compensazione
 > * [vendite.fn_sync_contabili_fondo_fattura](/dbzero/vendite/funzioni/fn_sync_contabili_fondo_fattura) — sceglie il centro dei fondi fattura
+> * [config.fn_pannello_scrivi](/dbzero/config/funzioni/fn_pannello_scrivi) — il verbo del pannello, che scrive anche questa tabella
+> * [dbops.trgfn_prevent_deactivate_if_children](/dbzero/dbops/funzioni/trgfn_prevent_deactivate_if_children) — il blocco dello spegnimento
+>
+> Guide:
+>
+> * [Gestione dei pagamenti](/guide/gestione-dei-pagamenti) — i centri nel modello degli incassi
+> * [Architettura permessi e autorizzazioni](/guide/architettura-permessi-e-autorizzazioni) — il pannello di configurazione
 
 ---
 
@@ -42,8 +54,14 @@ da un canale.
 🔴 La distinzione va messa nella **prima** misura che si scrive, non aggiunta dopo: un
 cruscotto di incassato che somma tutto conta come denaro arrivato qualcosa che è stato solo
 spostato, e l'errore non si vede, perché il numero è plausibile e cresce nel verso
-giusto. **I due flag esistono anche per questo.** Le funzioni dei saldi li usano così: la colonna
+giusto. **I due flag esistono anche per questo.** Le funzioni dei saldi
+([fn_get_saldo_fattura](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura),
+[fn_get_saldi_rate](/dbzero/pagamenti/funzioni/fn_get_saldi_rate)) li usano così: la colonna
 `incassato` somma solo i movimenti su un centro di cassa.
+
+I flag li leggono anche le sistemazioni: la distinta di una compensazione nasce sul centro di
+compensazione, e il guard dei dati dell'atto rifiuta una distinta su un altro centro. Il giro dei
+fondi fattura scrive le sue distinte sul centro dei fondi.
 
 ---
 
@@ -64,20 +82,57 @@ una riga che il database garantisce unica.
 aggiungere.** Per questo il test di questa tabella prova il comportamento (un terzo centro
 neutro entra, un secondo centro di compensazione no) e non l'esistenza dei vincoli.
 
-`codice_interno` non si modifica dopo la creazione (`E_CODICE_NON_MODIFICABILE`), e un centro
-non si disattiva finché canali, distinte o movimenti attivi lo usano.
+Il `codice` si scrive in maiuscolo, e `codice_interno` non si modifica dopo la creazione.
 
 ---
 
-### ⛔ I centri si seminano, non si inseriscono a mano
+### Da dove vengono le righe, e chi le scrive
 
-La sede delle righe è il CSV `80_data/sql/pagamenti/centri_riscossione.csv`: i due centri
-interni (`FONDI_FATTURA`, `COMPENSAZIONI`) e i tre centri reali (`BANCA`, `POSTE`, `CASSA`),
-senza i quali una contabile di incasso vero non è creabile. Su un database ricostruito da zero
-ci sono tutti.
+Il seme sta nel CSV `80_data/sql/pagamenti/centri_riscossione.csv`: i due centri interni
+(`FONDI_FATTURA`, `COMPENSAZIONI`) e i tre centri reali (`BANCA`, `POSTE`, `CASSA`), senza i
+quali una contabile di incasso vero non è creabile. Su un database ricostruito da zero ci sono
+tutti. Il caricamento si ripete a ogni modifica del file e riscrive, sulle righe del seme, tutte
+le colonne che il CSV porta.
 
-⛔ Il dato si cambia **dal CSV**: un `UPDATE` diretto creerebbe una seconda sorgente di
-verità, e le due divergerebbero fra sviluppo e integrazione.
+La tabella però non ha solo il seme come scrittore:
+
+* è nel **pannello di configurazione** ([config.tabelle_gestibili](/dbzero/config/tabelle/tabelle_gestibili)),
+  con la nascita di righe nuove ammessa: il verbo del pannello crea centri e ne modifica
+  `codice`, `descrizione`, `attivo`, `meta` e i due flag; `codice_interno` lo scrive alla
+  nascita;
+* l'applicazione ha `INSERT`, `UPDATE` e `DELETE` diretti sulla tabella.
+
+Una modifica fatta dal pannello sulle colonne che il CSV porta dura fino al prossimo
+caricamento del seme.
+
+---
+
+### Spegnere un centro
+
+Un centro si spegne con `attivo`, e il database lo rifiuta finché lo nominano un canale acceso,
+un movimento attivo o **una distinta qualsiasi**: le distinte non hanno una colonna `attivo`, e il
+blocco le conta tutte, anche quelle chiuse o annullate. La tabella non ha `obsoleto_dal`: un
+centro non si ritira.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **I flag e il codice interno si cambiano dal pannello e dall'applicazione.** Nessuna colonna è
+  riservata al seme: spostare `is_fondo_fattura` o `is_compensazione` su un altro centro cambia
+  all'indietro l'`incassato` di ogni fattura e il centro che sistemazioni e fondi cercano, e una
+  riga nuova nata dal pannello entra in tutte le tendine.
+* **Un centro usato da una distinta non si spegne più.** Il blocco conta ogni distinta, e il
+  centro non ha un ritiro: resta acceso per sempre.
+
+---
+
+### Codici errore
+
+* `E_CODICE_NON_MODIFICABILE`: un `UPDATE` cambia `codice_interno`.
+* `E_CODICE_TROPPO_LUNGO_IN_MAIUSCOLO`: il `codice` portato in maiuscolo supera la lunghezza della colonna.
+* `E_ATTIVO_BLOCK_CHILDREN_ACTIVE`: si spegne un centro nominato da un canale acceso o da un movimento attivo.
+* `E_ATTIVO_BLOCK_CHILDREN_EXIST`: si spegne un centro nominato da una distinta.
 
 ---
 

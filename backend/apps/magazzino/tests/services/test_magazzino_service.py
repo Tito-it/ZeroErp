@@ -219,7 +219,8 @@ class DettaglioTests(_ConRepo):
     def test_capabilities_trasportate_intatte(self):
         blob = {
             "stato_codice": "CONFIRM",
-            "available_actions": [{"key": "annulla", "target_state": "CANCEL"}],
+            # In CONFIRM si riapre, non si annulla (Q27, 2026-12-12).
+            "available_actions": [{"key": "riapri", "target_state": "DRAFT"}],
             "can_change_state": True,
             "can_edit_testata": False,
             "can_edit_righe": False,
@@ -435,7 +436,7 @@ class ContrattoDalDbTests(_ConRepo):
         self.repo.create_documento.assert_not_called()
         svc.crea_documento("inventari", {"magazzino_id": 3, "data": "2026-09-01", "descrizione": "Conta"})
         kwargs = self.repo.create_documento.call_args.kwargs
-        self.assertEqual(kwargs["magazzino_id"], 3)
+        self.assertEqual(kwargs["magazzini_id"], (3,))
         self.assertEqual(set(kwargs["campi"]), {"data", "descrizione"})
 
     # Scopo: una colonna che il DB ammette e che qui nessuno sa leggere e' un

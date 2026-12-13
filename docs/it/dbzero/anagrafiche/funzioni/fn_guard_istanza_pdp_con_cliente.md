@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/fn_guard_istanza_pdp_con_cliente.md" %}
 # ⚙️ Funzione `fn_guard_istanza_pdp_con_cliente`
 
 ```sql

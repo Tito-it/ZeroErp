@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/fn_prendi_lucchetti_catena.md" %}
 # ⚙️ Funzione `fn_prendi_lucchetti_catena`
 
 ```sql

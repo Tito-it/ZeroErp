@@ -173,10 +173,10 @@ function handlePinTab(tab) {
           v-tooltip.top="t('tabs.remaining', { count: remainingTabs })"
         >{{ remainingTabs }}</span>
 
-        <!-- Bottone Affianca / Chiudi split — icona verde coerente con app-action-btn -->
+        <!-- Bottone Affianca / Chiudi split — pulsante-icona d'accento (main.css) -->
         <button
           v-if="canSplit"
-          class="split-toggle-btn"
+          class="app-accent-icon-btn split-toggle-btn"
           :class="{ 'split-active': tabs.isSplit }"
           @click="toggleSplitPopover"
           v-tooltip.top="tooltipSplit"
@@ -337,7 +337,7 @@ function handlePinTab(tab) {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--p-blue-400);
+  background: var(--app-contesto-color);
 }
 
 .tab-close {
@@ -383,8 +383,8 @@ function handlePinTab(tab) {
 }
 
 .tab-remaining.remaining-green {
-  color: var(--p-green-400);
-  background: color-mix(in srgb, var(--p-green-400) 15%, transparent);
+  color: var(--app-severity-success);
+  background: color-mix(in srgb, var(--app-severity-success) var(--app-severity-fill), transparent);
 }
 
 .tab-remaining.remaining-orange {
@@ -397,35 +397,20 @@ function handlePinTab(tab) {
   background: var(--app-severity-danger);
 }
 
-/* Bottone Affianca / Chiudi split — icona verde, sfondo neutro (come app-action-btn) */
+/* Bottone Affianca / Chiudi split: aspetto da `app-accent-icon-btn`
+   (main.css); qui solo il margine e la variante «chiudi», rossa come il
+   cestino perche' toglie il pannello affiancato. */
 .split-toggle-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.85rem;
-  height: 1.85rem;
   margin: auto 0.4rem;
-  font-size: 0.95rem;
-  color: var(--app-accent-color);
-  background: transparent;
-  border: none;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: color var(--app-transition-fast), background var(--app-transition-fast);
-}
-
-.split-toggle-btn:hover {
-  color: var(--p-primary-700);
-  background: var(--p-primary-50);
 }
 
 .split-toggle-btn.split-active {
-  color: var(--p-red-500);
+  color: var(--app-btn-delete-color);
 }
 
 .split-toggle-btn.split-active:hover {
-  color: var(--p-red-600);
-  background: var(--p-red-50);
+  color: var(--app-btn-delete-hover-color);
+  background: var(--app-btn-delete-hover-bg);
 }
 
 /* Popover selettore tab per split */

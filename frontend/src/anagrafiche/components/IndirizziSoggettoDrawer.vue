@@ -648,8 +648,8 @@ const annullaForm = () => chiudiInlineConConferma(onCancelForm)
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border: 1px solid var(--p-surface-200);
-  border-radius: var(--p-border-radius-sm, 4px);
+  border: 1px solid var(--app-border-color);
+  border-radius: var(--app-border-radius-sm);
   padding: 0.5rem 0.75rem;
 }
 
@@ -680,7 +680,7 @@ const annullaForm = () => chiudiInlineConConferma(onCancelForm)
   opacity: 0.5;
 }
 .indirizzo-card-ruolo {
-  border-color: var(--p-blue-300);
+  border-color: var(--app-fonte-ruolo-color);
 }
 
 .indirizzo-card-nome {
@@ -707,11 +707,11 @@ const annullaForm = () => chiudiInlineConConferma(onCancelForm)
   gap: 0.5rem;
   padding: 0.5rem 0.75rem;
   margin-top: 0.5rem;
-  background: var(--p-yellow-50);
-  border: 1px solid var(--p-yellow-200);
-  border-radius: var(--p-border-radius-sm, 4px);
+  background: color-mix(in srgb, var(--app-severity-warn) var(--app-severity-fill), transparent);
+  border: 1px solid color-mix(in srgb, var(--app-severity-warn) 40%, transparent);
+  border-radius: var(--app-border-radius-sm);
   font-size: 0.8rem;
-  color: var(--p-yellow-700);
+  color: var(--app-severity-warn);
 }
 .indirizzo-select-row {
   display: flex;

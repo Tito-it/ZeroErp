@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/trgfn_soggetti_guard_filiali_unica_per_paese.md" %}
 # ⚙️ Funzione `trgfn_soggetti_guard_filiali_unica_per_paese`
 
 ```sql

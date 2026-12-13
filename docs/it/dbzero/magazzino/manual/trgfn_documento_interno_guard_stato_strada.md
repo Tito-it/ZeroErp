@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `magazzino.trgfn_documento_interno_guard_stato_strada`
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -65,7 +65,8 @@ produce). Nel contesto dell'errore `dentro_verbo` e `db_user` dicono quale delle
 ### Il cestino
 
 Le righe cascano con la testata; cancellare un documento registrato lascerebbe i movimenti con una sorgente
-sparita. Si elimina **solo una bozza** (`DRAFT`): da `CONFIRM` in poi l'uscita è `CANCEL`.
+sparita. Si elimina **solo una bozza** (`DRAFT`); un documento che non serve più e non è registrato si annulla
+(`CANCEL`), anche questo dalla bozza: un confermato si riporta prima in `DRAFT`.
 
 ---
 

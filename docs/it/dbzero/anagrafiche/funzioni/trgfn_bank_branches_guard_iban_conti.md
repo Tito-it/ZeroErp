@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/trgfn_bank_branches_guard_iban_conti.md" %}
 # ⚙️ Funzione `trgfn_bank_branches_guard_iban_conti`
 
 ```sql

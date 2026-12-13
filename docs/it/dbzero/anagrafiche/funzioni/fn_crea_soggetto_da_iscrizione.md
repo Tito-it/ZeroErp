@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/fn_crea_soggetto_da_iscrizione.md" %}
 # ⚙️ Funzione `fn_crea_soggetto_da_iscrizione`
 
 ```sql

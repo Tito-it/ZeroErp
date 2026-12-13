@@ -4,7 +4,8 @@
 -->
 <script setup>
 // Scopo: il form con cui si APRE un documento interno di magazzino — un
-//        inventario o una rettifica, UN dialog con la famiglia in prop (Q-1).
+//        inventario, una rettifica o un trasferimento, UN dialog con la
+//        famiglia in prop (Q-1).
 //
 // ⭐ La creazione passa da un DIALOG e non dall'auto-save bozza dei documenti
 //    di vendita (Q-4, decisione di Tid 2026-09-18): la testata ha tre campi, e
@@ -12,7 +13,11 @@
 //    magazzino, e con esso il drawer nasce gia' «evoluto». E' la strada del
 //    18/09 delle distinte, la piu' recente.
 //
-// ⭐ IL MAGAZZINO SI SCEGLIE QUI E BASTA: e' l'ancora del documento (RLS,
+// ⭐ I MAGAZZINI SI SCELGONO QUI E BASTA — uno per LATO della famiglia
+//    (`f.magazzini`: il magazzino dell'inventario e della rettifica, partenza
+//    e arrivo del trasferimento; uguali sono ammessi, e' lo spostamento fra
+//    scaffali). Per ogni lato vale cio' che segue.
+//    Il magazzino e' l'ancora del documento (RLS,
 //    ubicazioni delle righe, `qta_sistema` del piano) e il PATCH della testata
 //    non lo accetta — a DB lo difende R-4. Il picker e' il lookup generico
 //    (`magazzino.magazzini`): la RLS filtra i magazzini per emittente, come
@@ -37,7 +42,7 @@ import { useApiHandler } from '../../core/composables/useApiHandler'
 import { DATE_FORMAT } from '../../core/constants'
 import { toDateString, oggiAziendale } from '../../core/utils/date'
 import { useDocumentiInterniStore } from '../stores/documentiInterni'
-import { FAMIGLIE } from '../vocabolari'
+import { FAMIGLIE, LOOKUP_REL_MAGAZZINI } from '../vocabolari'
 import { useFotografiaDialog } from '../../core/composables/useFotografiaDialog'
 
 // ⚠️ Niente `class="w-full"` sui campi: `.form-field` e' gia' `flex-direction:
@@ -58,14 +63,14 @@ const form = ref(defaultForm())
 
 function defaultForm() {
   return {
-    magazzino_id: null,
+    ...Object.fromEntries(f.magazzini.map((l) => [l.colonna, null])),
     data: oggiAziendale(),
     descrizione: '',
   }
 }
 
 const canSave = computed(
-  () => form.value.magazzino_id != null && form.value.data != null,
+  () => f.magazzini.every((l) => form.value[l.colonna] != null) && form.value.data != null,
 )
 
 // Scopo: riazzera il form a ogni apertura.
@@ -75,7 +80,7 @@ watch(() => props.visible, (aperto) => {
 
 async function onSave() {
   const payload = {
-    magazzino_id: form.value.magazzino_id,
+    ...Object.fromEntries(f.magazzini.map((l) => [l.colonna, form.value[l.colonna]])),
     data: toDateString(form.value.data),
   }
   // ⛔ La descrizione viaggia SOLO sulla famiglia che ce l'ha: sulla rettifica
@@ -117,20 +122,21 @@ const fotografia = useFotografiaDialog(() => ({ ...form.value }), { visibile: ()
     @cancel="onCancel"
   >
     <div class="form-grid">
-      <div class="form-field">
-        <label>{{ t('magazzino.documenti_interni.campo_magazzino') }} *</label>
+      <div v-for="(l, i) in f.magazzini" :key="l.colonna" class="form-field">
+        <label>{{ t(`magazzino.documenti_interni.${l.etichetta}`) }} *</label>
         <LookupSelect
-          v-model="form.magazzino_id"
-          rel="magazzino.magazzini"
+          v-model="form[l.colonna]"
+          :rel="LOOKUP_REL_MAGAZZINI"
           :includi-obsoleti="false"
           :placeholder="t('magazzino.documenti_interni.campo_magazzino_placeholder')"
-          :invalid="campiErrati.includes('magazzino_id')"
+          :invalid="campiErrati.includes(l.colonna)"
           show-code
         />
         <!-- ⭐ Si dice PRIMA che non si cambia: un campo che sparisce dal form
-             del drawer senza spiegazione si legge come un difetto. -->
-        <small class="app-text-muted">
-          {{ t('magazzino.documenti_interni.magazzino_aiuto') }}
+             del drawer senza spiegazione si legge come un difetto. Una volta,
+             sotto l'ultimo lato: la frase e' della famiglia. -->
+        <small v-if="i === f.magazzini.length - 1" class="app-text-muted">
+          {{ t(`${f.i18n}.magazzino_aiuto`) }}
         </small>
       </div>
 

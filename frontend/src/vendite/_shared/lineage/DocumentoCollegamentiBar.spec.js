@@ -52,8 +52,8 @@ async function montaBarra(payload) {
   return w
 }
 
-const vivi = (w) => w.findAll('.app-collegamento-chip:not([data-spento])')
-const spenti = (w) => w.findAll('.app-collegamento-chip[data-spento]')
+const vivi = (w) => w.findAll('.app-tag-link:not([data-spento])')
+const spenti = (w) => w.findAll('.app-tag-link[data-spento]')
 
 describe('DocumentoCollegamentiBar — i legami spenti (D-15)', () => {
   it('in avanti: l\'unico arco ritirato fa un chip spento, e la barra resta', async () => {

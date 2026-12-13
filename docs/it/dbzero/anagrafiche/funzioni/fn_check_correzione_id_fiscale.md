@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/fn_check_correzione_id_fiscale.md" %}
 # ⚙️ Funzione `fn_check_correzione_id_fiscale`
 
 ```sql

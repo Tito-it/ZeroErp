@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/fn_soggetto_ha_documento_fiscale.md" %}
 # ⚙️ Funzione `fn_soggetto_ha_documento_fiscale`
 
 ```sql

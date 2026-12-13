@@ -1,0 +1,152 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE RIGHE A DOCUMENTO CONFERMATO LE SCRIVE SOLO L'INVENTARIO: magazzino.trgfn_documento_interno_righe_guard_testata
+#   Brief: brief-db-revisione-magazzino §16 (S-C7).
+#
+#   ── PERCHE' ──────────────────────────────────────────────────────────
+#   La porta delle righe in CONFIRM (la GUC del posting, dentro un verbo) serve all'inventario,
+#   che registrando fissa qta_sistema sulle sue righe. Rettifica e trasferimento registrando
+#   non scrivono righe, ma la porta era montata anche su di loro: una strada aperta che
+#   nessuno usa. Ora la GUC e' un argomento del solo montaggio dell'inventario; senza, in
+#   CONFIRM non scrive nessuno.
+#
+#   ── COSA FA ────────────────────────────────────────────────────────────
+#   - la funzione: TG_ARGV[3] facoltativo, e senza la porta e' chiusa;
+#   - i due montaggi di rettifiche_righe e trasferimenti_righe si rifanno senza la GUC: si
+#     trovano per funzione (pg_trigger.tgfoid), non per nome, e tengono nome, fase ed eventi.
+#   Firma invariata. Rollback: forward-only.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/magazzino/20261211-12-update-trgfn-righe-guard-testata-porta-del-solo-inventario-mctit.yaml
+
+  - changeSet:
+      id: 20261211-12-update-trgfn-righe-guard-testata-porta-del-solo-inventario
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        magazzino.trgfn_documento_interno_righe_guard_testata: la porta a documento confermato e'
+        del solo inventario; i montaggi di rettifica e trasferimento si rifanno senza la GUC.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION magazzino.trgfn_documento_interno_righe_guard_testata()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  v_testata     text := TG_ARGV[0];   -- es. 'inventari'
+                  v_col_fk      text := TG_ARGV[1];   -- es. 'inventario_id'
+                  v_col_stato   text := TG_ARGV[2];   -- es. 'stato_mag_inventario'
+                  -- La GUC dell'operazione che scrive le righe a documento confermato: la
+                  -- monta il solo inventario. Senza, in CONFIRM non scrive nessuno.
+                  v_guc         text := TG_ARGV[3];   -- es. 'zeroerp.magazzino_posting_inventario'
+                  -- bigint/text e non %TYPE: parametrica su due famiglie (vedi sopra).
+                  v_ids         bigint[];
+                  v_id          bigint;
+                  v_stato       text;
+                  v_bloccata    boolean;
+              BEGIN
+                  -- Scopo: le righe di un documento interno si scrivono con la testata in
+                  --   DRAFT; in CONFIRM scrive solo l'operazione dell'inventario (la GUC che
+                  --   fissa qta_sistema, e solo dentro un verbo: chi esegue e' il proprietario,
+                  --   D-V1), e la rettifica e il trasferimento, che registrando non scrivono
+                  --   righe, non montano la GUC; POSTED e CANCEL sono congelate (D-L2-h). Un UPDATE che
+                  --   sposta la riga su un'altra testata le controlla entrambe. «Testata
+                  --   assente» = cascata gia' decisa a monte (DELETE solo in DRAFT): passa.
+                  IF TG_OP = 'DELETE' THEN
+                      v_ids   := ARRAY[(to_jsonb(OLD) ->> v_col_fk)::bigint];
+                  ELSIF TG_OP = 'INSERT' THEN
+                      v_ids   := ARRAY[(to_jsonb(NEW) ->> v_col_fk)::bigint];
+                  ELSE
+                      v_ids   := ARRAY[(to_jsonb(NEW) ->> v_col_fk)::bigint];
+                      IF (to_jsonb(OLD) ->> v_col_fk)::bigint IS DISTINCT FROM v_ids[1] THEN
+                          v_ids := v_ids || (to_jsonb(OLD) ->> v_col_fk)::bigint;
+                      END IF;
+                  END IF;
+
+                  FOREACH v_id IN ARRAY v_ids LOOP
+                      CONTINUE WHEN v_id IS NULL;
+                      -- Nomi da TG_ARGV (scritti nel CREATE TRIGGER), quotati: mai da un input.
+                      EXECUTE format('SELECT %I FROM magazzino.%I WHERE id = $1', v_col_stato, v_testata)
+                         INTO v_stato USING v_id;
+                      CONTINUE WHEN v_stato IS NULL;       -- cascata in corso, o fuori perimetro
+
+                      -- Un solo punto di sollevamento: la condizione in una variabile.
+                      -- CONFIRM: la GUC dell'operazione per QUESTO documento E dentro un verbo
+                      -- (la GUC l'app puo' accenderla da se', il proprietario non lo e').
+                      v_bloccata := CASE v_stato
+                                        WHEN 'DRAFT'   THEN false
+                                        WHEN 'CONFIRM' THEN v_guc IS NULL
+                                                          OR current_setting(v_guc, true) IS DISTINCT FROM v_id::text
+                                                            OR NOT script.fn_is_proprietario_tabella(TG_RELID)
+                                        ELSE true                 -- POSTED, CANCEL
+                                    END;
+                      IF v_bloccata THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'magazzino', 'magazzino.trgfn_documento_interno_righe_guard_testata',
+                              'E_MAG_DOCUMENTO_RIGHE_CONGELATE',
+                              jsonb_build_object('detail', 'scrittura di una riga con testata non in DRAFT',
+                                                 'tabella', TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                                                 'testata', v_testata, 'documento_id', v_id,
+                                                 'stato', v_stato, 'operazione', TG_OP,
+                                                 'db_user', current_user),
+                              NULL::uuid,
+                              v_stato);
+                      END IF;
+                  END LOOP;
+
+                  IF TG_OP = 'DELETE' THEN
+                      RETURN OLD;
+                  END IF;
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION magazzino.trgfn_documento_interno_righe_guard_testata() IS
+                  'Guard delle righe dei documenti interni di magazzino (inventari_righe, rettifiche_righe, trasferimenti_righe; TG_ARGV = tabella testata, colonna FK, colonna di stato e, solo per l''inventario, il nome della GUC), BEFORE INSERT OR UPDATE OR DELETE: righe scrivibili solo con la testata in DRAFT. In CONFIRM scrive solo l''operazione dell''inventario, che fissa qta_sistema registrando: la stessa GUC transazionale della porta POSTED, e solo dentro un verbo, cioe'' chi esegue dev''essere il proprietario della tabella, script.fn_is_proprietario_tabella(TG_RELID), perche'' la GUC l''app puo'' accenderla da se''. Rettifica e trasferimento non montano la GUC: registrando non scrivono righe, e in CONFIRM non le scrive nessuno. POSTED e CANCEL congelate (E_MAG_DOCUMENTO_RIGHE_CONGELATE, CONFLITTO_STATO). Un UPDATE che sposta la riga controlla entrambe le testate. Testata assente = cascata gia'' ammessa a monte (DELETE solo in DRAFT) o fuori perimetro: passa.';
+
+              -- I due montaggi senza la GUC: si trovano per funzione, non per nome.
+              DO $do$
+              DECLARE
+                  r record;
+              BEGIN
+                  FOR r IN
+                      SELECT tg.tgname, tg.tgrelid::regclass AS tabella
+                        FROM pg_catalog.pg_trigger tg
+                       WHERE tg.tgfoid = 'magazzino.trgfn_documento_interno_righe_guard_testata()'::regprocedure
+                         AND tg.tgrelid IN ('magazzino.rettifiche_righe'::regclass,
+                                            'magazzino.trasferimenti_righe'::regclass)
+                         AND NOT tg.tgisinternal
+                  LOOP
+                      EXECUTE format('DROP TRIGGER %I ON %s', r.tgname, r.tabella);
+                  END LOOP;
+              END;
+              $do$;
+
+              CREATE TRIGGER trg_rettifiche_righe_a05_guard_testata_ins_upd_dlt
+                  BEFORE INSERT OR DELETE OR UPDATE ON magazzino.rettifiche_righe
+                  FOR EACH ROW
+                  EXECUTE FUNCTION magazzino.trgfn_documento_interno_righe_guard_testata(
+                      'rettifiche', 'rettifica_id', 'stato_mag_rettifiche');
+              COMMENT ON TRIGGER trg_rettifiche_righe_a05_guard_testata_ins_upd_dlt ON magazzino.rettifiche_righe IS
+                  'Le righe di una rettifica si scrivono solo in bozza.';
+
+              CREATE TRIGGER trg_trasferimenti_righe_a05_guard_testata_ins_upd_dlt
+                  BEFORE INSERT OR DELETE OR UPDATE ON magazzino.trasferimenti_righe
+                  FOR EACH ROW
+                  EXECUTE FUNCTION magazzino.trgfn_documento_interno_righe_guard_testata(
+                      'trasferimenti', 'trasferimento_id', 'stato_trasferimento');
+              COMMENT ON TRIGGER trg_trasferimenti_righe_a05_guard_testata_ins_upd_dlt ON magazzino.trasferimenti_righe IS
+                  'Le righe di un trasferimento si scrivono solo in bozza.';

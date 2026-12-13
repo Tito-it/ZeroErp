@@ -15,7 +15,7 @@ Approfondimento funzioni:
 ---
 ### 🎯 Scopo Principale
 
-(rev 2026-08-21 — funzione del 2026-08-18)
+(rev 2026-12-12 — funzione del 2026-08-18)
 
 **Madre DB del verbo «annulla accredito»**, specchio esatto di `fn_accredita_riga_reso`:
 toglie le coppie dal ponte `vendite.resi_righe_accrediti` e porta le rettifiche di commessa a
@@ -49,7 +49,7 @@ implementativo: è ciò che fa **auto-riparare** altri due controlli.
 | Chi | Che cosa torna a permettere |
 |---|---|
 | `script.fn_check_rinuncia_reversibile` | la rinuncia torna reversibile |
-| `vendite.fn_annulla_reso` (guardia `E_RESO_ANNULLO_CON_ACCREDITO`, dal 2026-08-19) | l'annullo del reso torna ammesso |
+| `script.fn_check_reso_annullabile` (motivo `E_RESO_ANNULLO_CON_ACCREDITO`, letto da `vendite.fn_annulla_reso` e dal pulsante «Annulla») | l'annullo del reso torna ammesso |
 
 **Nessuno dei due sa niente di questa funzione.** Tornano permissivi solo perché la riga
 *sparisce davvero*.

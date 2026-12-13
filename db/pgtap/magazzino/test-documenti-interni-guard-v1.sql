@@ -13,7 +13,8 @@
 -- Elenco test (plan 18):
 --   La matrice (la stessa per le due famiglie, senza COUNTING):
 --    1) DRAFT -> CONFIRM passa   2) CONFIRM -> DRAFT passa (riapri, C13)
---    3) CONFIRM -> CANCEL passa  4) CANCEL -> DRAFT -> E_MAG_DOCUMENTO_TRANSIZIONE_NON_AMMESSA (terminale)
+--    3) CONFIRM -> CANCEL -> E_MAG_DOCUMENTO_TRANSIZIONE_NON_AMMESSA (si annulla solo una bozza)
+--    4) CANCEL -> DRAFT -> E_MAG_DOCUMENTO_TRANSIZIONE_NON_AMMESSA (terminale)
 --    5) DRAFT -> POSTED -> POSTED_SOLO_DA_OPERAZIONE: la strada (a05) parla prima
 --       della matrice (a10), e l'operazione dice lo stato che serve
 --   La porta POSTED:
@@ -45,6 +46,10 @@
 --   tabelle per l'app): i guard della tabella si provano attraverso il verbo, coi codici di
 --   prima. Il 7 e il 10 provano il controesempio della GUC accesa dall'app davanti a un verbo
 --   SECURITY DEFINER; il 17 il magazzino che il verbo di modifica non ammette.
+--
+-- Rev 2026-12-12 (brief-db-revisione-magazzino §16.10, Q27 (a)): si annulla solo una bozza.
+--   Il 3 si ribalta: CONFIRM -> CANCEL e' fuori matrice. La rettifica arriva a CANCEL
+--   passando dalla bozza, e il 4 e il 12 restano quelli di prima.
 -- ------------------------------------------------------------
 BEGIN;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
@@ -80,10 +85,13 @@ SELECT lives_ok($$ SELECT magazzino.fn_cambia_stato_documento_interno('INVENTARI
     '1) DRAFT -> CONFIRM');
 SELECT lives_ok($$ SELECT magazzino.fn_cambia_stato_documento_interno('INVENTARIO', (SELECT inv FROM _fix), 'DRAFT') $$,
     '2) CONFIRM -> DRAFT: riapri (C13, il piano si corregge in bozza)');
--- ...e sulla rettifica, per CANCEL
-SELECT lives_ok($$ SELECT magazzino.fn_cambia_stato_documento_interno('RETTIFICA', (SELECT ret FROM _fix), 'CONFIRM');
-                   SELECT magazzino.fn_cambia_stato_documento_interno('RETTIFICA', (SELECT ret FROM _fix), 'CANCEL') $$,
-    '3) CONFIRM -> CANCEL (rettifica: la stessa matrice)');
+-- ...e sulla rettifica, per CANCEL: da confermata non si annulla, si riapre e poi si annulla
+SELECT magazzino.fn_cambia_stato_documento_interno('RETTIFICA', (SELECT ret FROM _fix), 'CONFIRM');
+SELECT throws_like($$ SELECT magazzino.fn_cambia_stato_documento_interno('RETTIFICA', (SELECT ret FROM _fix), 'CANCEL') $$,
+    '%Il documento è in stato CONFIRM: il passaggio a CANCEL non è ammesso.%',
+    '3) CONFIRM -> CANCEL: si annulla solo una bozza (rettifica: la stessa matrice)');
+SELECT magazzino.fn_cambia_stato_documento_interno('RETTIFICA', (SELECT ret FROM _fix), 'DRAFT');
+SELECT magazzino.fn_cambia_stato_documento_interno('RETTIFICA', (SELECT ret FROM _fix), 'CANCEL');
 SELECT throws_like($$ SELECT magazzino.fn_cambia_stato_documento_interno('RETTIFICA', (SELECT ret FROM _fix), 'DRAFT') $$,
     '%Il documento è in stato CANCEL: il passaggio a DRAFT non è ammesso.%',
     '4) CANCEL e'' terminale');

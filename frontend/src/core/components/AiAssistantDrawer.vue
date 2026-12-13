@@ -342,7 +342,7 @@ watch(() => messages.value.length, () => {
 }
 
 .ai-message-user .ai-message-avatar {
-  color: var(--p-blue-400);
+  color: var(--app-ai-avatar-user-color);
   border: 1px solid var(--app-ai-avatar-user-border);
 }
 
@@ -412,7 +412,7 @@ watch(() => messages.value.length, () => {
 }
 
 .ai-action-link:hover {
-  color: var(--p-primary-700);
+  color: var(--app-link-hover-color);
   text-decoration: underline;
 }
 

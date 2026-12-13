@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.bank_branches`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -12,6 +12,9 @@
 >
 > Approfondimento funzioni:
 >
+> * [anagrafiche.trgfn_bank_branches_normalize](/dbzero/anagrafiche/funzioni/trgfn_bank_branches_normalize) — codici e BIC nella forma di confronto
+> * [anagrafiche.trgfn_bank_branches_guard_unica_per_paese](/dbzero/anagrafiche/funzioni/trgfn_bank_branches_guard_unica_per_paese) — lo sportello esiste una volta nel paese
+> * [anagrafiche.trgfn_bank_branches_guard_iban_conti](/dbzero/anagrafiche/funzioni/trgfn_bank_branches_guard_iban_conti) — i codici restano quelli degli IBAN dei conti
 > * [anagrafiche.trgfn_bank_guard_ruolo_bank_branches](/dbzero/anagrafiche/funzioni/trgfn_bank_guard_ruolo_bank_branches) — il ruolo della filiale è una banca
 > * [dbops.trgfn_prevent_deactivate_if_children](/dbzero/dbops/funzioni/trgfn_prevent_deactivate_if_children) — una filiale usata non si spegne
 > * [script.trgfn_delete_block_by_guc](/dbzero/script/funzioni/trgfn_delete_block_by_guc) — una filiale non si cancella
@@ -36,9 +39,11 @@ e ognuna nomina quel ruolo con `soggetto_ruolo_id`: il guard di ruolo rifiuta un
 specializzazione di ruolo in cui più righe stanno sotto lo stesso ruolo: una banca ha tutte le sue filiali.
 
 La filiale è identificata dal ruolo della banca più la coppia codice banca e codice filiale
-(`uq_bank_branches_soggetto_ruolo_bank_branch_code`). In Italia i due codici sono l'ABI e il CAB; il modello non
-li lega a un formato, e vale per qualunque paese. Il BIC è facoltativo, e quando c'è ha 8 o 11 caratteri
-maiuscoli (`check_bank_branches_bic_swift_fmt`). `name` è la descrizione completa, banca e filiale, per le
+(`uq_bank_branches_soggetto_ruolo_bank_branch_code`); lo sportello, poi, esiste una volta sola nel paese della
+banca, sotto qualunque soggetto (vedi il blocco in fondo). In Italia i due codici sono l'ABI e il CAB; il modello
+non li lega a un paese: sono da 1 a 16 lettere o cifre (`chk_bank_branches_codici_fmt`). Il BIC è facoltativo, e
+quando c'è ha 8 o 11 caratteri (`check_bank_branches_bic_swift_fmt`). Codici e BIC si scrivono come si leggono: la
+normalizzazione li porta nella forma di confronto prima di ogni controllo. `name` è la descrizione completa, banca e filiale, per le
 schermate e le stampe.
 
 ---
@@ -61,18 +66,19 @@ schermate e le stampe.
 
 ---
 
-### ⚠️ Che cosa oggi non copre
+### Codici errore
 
-* **Il BIC non si normalizza.** Un BIC scritto in minuscolo, o con uno spazio, è rifiutato dal vincolo di formato:
-  la tabella non ha la normalizzazione che i conti hanno.
-* **La filiale e il conto non si confrontano.** Nessun controllo lega il codice banca e il codice filiale ai
-  caratteri dell'IBAN che li portano, né il BIC della filiale a quello del conto.
-* **Lo stesso codice banca su due banche.** L'unicità è per ruolo: la stessa coppia di codici sotto due soggetti
-  diversi è ammessa.
+* `E_FILIALE_DUPLICATA` — lo stesso sportello (codice della banca e codice della filiale) esiste già nel paese
+  della banca.
+* `E_FILIALE_CODICI_CONTI_INCOERENTI` — i codici nuovi non sono quelli che gli IBAN dei conti della filiale portano.
+* `E_ATTIVO_BLOCK_CHILDREN_ACTIVE` — la filiale si spegne mentre un conto o un canale d'incasso attivo la nomina.
 
 ---
 
 ### Test
+
+* `db/pgtap/anagrafiche/test-conti-bancari-forma-e-legami-v1.sql` (12-16) — i codici che non cambiano sotto i
+  conti, la filiale salvata normalizzata, lo sportello unico nel paese e libero in un altro paese.
 
 * `db/pgtap/anagrafiche/create-soggetto-bank-branches.sql` — un soggetto banca col ruolo `BANK_B` e una sua
   filiale, attiva, coi codici attesi.
@@ -85,6 +91,10 @@ schermate e le stampe.
 
 * 2026-11-14 — l'indice dedicato a `soggetto_ruolo_id` è tolto: lo serve il vincolo unico, che comincia con quella
   colonna.
+
+---
+
+{% include-markdown "it/dbzero/anagrafiche/_filiale-e-iban.md" %}
 
 ---
 

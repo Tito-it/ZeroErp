@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/trgfn_istanze_utilities_guard_fittizia_una_utility.md" %}
 # ⚙️ Funzione `trgfn_istanze_utilities_guard_fittizia_una_utility`
 
 ```sql

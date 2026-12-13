@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_documento_interno_registrabile`
 
-> **Ultimo aggiornamento**: 10 dicembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -38,8 +38,8 @@ stessa**, e lo sono perché sono la stessa funzione.
 
 ### I motivi, nell'ordine che è il contratto
 
-Precedenza dichiarata: **stato → righe → giorno finito → postabilità → giorno chiuso → merce già
-uscita**. Si esce al primo: gli altri parlerebbero di un documento che comunque non si registra.
+Precedenza dichiarata: **stato → righe → giorno finito → postabilità → giorno chiuso → merce**.
+Si esce al primo: gli altri parlerebbero di un documento che comunque non si registra.
 
 | # | `reason` | Quando | `codice` | `valori` |
 | --- | --- | --- | --- | --- |
@@ -49,6 +49,8 @@ uscita**. Si esce al primo: gli altri parlerebbero di un documento che comunque 
 | 4 | `RIGHE_NON_POSTABILI` | la prima riga, in ordine di id, che non si può registrare | **quello della riga** (vedi sotto) | quelli della riga |
 | 5 | `REGISTRO_CHIUSO` | un inventario registrato ha già contato un articolo del documento alla sua data o dopo; per il trasferimento si chiede a partenza e arrivo | `E_MAG_REGISTRO_CHIUSO` | articolo, magazzino, data dell'inventario, data del documento |
 | 6 | `MERCE_GIA_USCITA` | solo **inventario**: una differenza negativa è maggiore della merce che la posizione ha **adesso** | `E_MAG_GIACENZA_INSUFFICIENTE` | quelli della disponibilità |
+| 6 | `MERCE_NON_DISPONIBILE` | solo **rettifica** e **trasferimento**: un'uscita che la registrazione scriverebbe non trova la merce, o la trova bloccata (vedi sotto) | `E_MAG_GIACENZA_INSUFFICIENTE` · `E_MAG_MERCE_BLOCCATA` | quelli della primitiva |
+| 6 | `SERIALE_FUORI_POSTO` | solo **rettifica** e **trasferimento**: un seriale che entra dove è già dentro, o esce da dove non è | `E_MAG_ASSET_POSIZIONE_INCOERENTE` | il seriale e dove è, o dove manca |
 
 ⭐ **Un codice, tre motivi** (riga 1), e non è una svista. Il `codice` sceglie la frase
 dell'**errore**, e su tutti e tre gli stati è la stessa cosa: *«il passaggio a POSTED non è
@@ -64,7 +66,7 @@ serve al pulsante: `reason` e `reason_key` sono del **documento**, perché il su
 
 Le `reason_key` sono `magazzino.documenti_interni.registra_reason.{non_confermato,
 gia_registrato, annullato, senza_righe, giorno_non_finito, righe_non_postabili, registro_chiuso,
-merce_gia_uscita}`: senza le voci nei locales del
+merce_gia_uscita, merce_non_disponibile, seriale_fuori_posto}`: senza le voci nei locales del
 frontend il pulsante spento mostra un suggerimento vuoto.
 
 ---
@@ -105,13 +107,31 @@ la loro data sul registro.
 
 ---
 
+### ⭐ La merce di rettifica e trasferimento, nell'ordine in cui si scrive
+
+Il sesto motivo guarda i movimenti che la registrazione scriverebbe, **nell'ordine** in cui li
+scrive: le righe per id e, nel trasferimento, l'uscita e poi l'entrata della stessa riga. Ognuno
+si giudica sulla giacenza di adesso **più** ciò che i movimenti prima di lui hanno già spostato:
+una rettifica con +5 e poi −5 sullo stesso scaffale si registra, con −5 e poi +5 no, come per la
+primitiva. Le domande sono quelle della primitiva, coi suoi codici e i suoi numeri:
+
+* **il seriale**: in entrata non è dentro da nessuna parte, in uscita è in questo magazzino;
+* **in uscita, il fisico** della posizione (articolo, lotto, seriale, ubicazione), salvo una
+  causale che ammette lo stock negativo;
+* **in uscita, i blocchi** dell'articolo nel magazzino, dove la primitiva li guarda: mai per una
+  rettifica, e per il trasferimento solo fra due magazzini. Lo spostamento fra scaffali dello
+  stesso magazzino non li guarda: la merce non lascia il magazzino.
+
+I `valori` sono quelli della frase della primitiva: per la merce la giacenza al momento del
+movimento e la quantità della riga. Il `dettaglio` aggiunge la famiglia, il documento, la riga,
+la causale e quanto i movimenti precedenti avevano già spostato.
+
 ### ⚠️ Che cosa oggi non copre
 
-**La giacenza di una rettifica negativa e di un trasferimento.** La check non la guarda: il
-pulsante «Registra» resta acceso, e il rifiuto arriva dalla primitiva alla scrittura
-(`E_MAG_GIACENZA_INSUFFICIENTE`, per il trasferimento anche `E_MAG_MERCE_BLOCCATA`). Lo stesso vale
-per un seriale in entrata che è già dentro da un'altra parte (`E_MAG_ASSET_POSIZIONE_INCOERENTE`).
-Non resta niente di scritto, ma l'operatore lo scopre solo premendo.
+**Un seriale in un magazzino che l'operatore non vede.** Letta dall'applicazione, la check sta
+sotto la sicurezza di riga, come la disponibilità: un seriale dentro un magazzino di un'altra
+azienda non si vede, e il pulsante resta acceso. La registrazione gira da proprietario, lo vede, e
+rifiuta col codice della primitiva.
 
 ---
 
@@ -150,7 +170,10 @@ La famiglia e le sue tabelle le legge dal registro delle famiglie: `p_documento_
 * `E_MAG_TRASFERIMENTO_STESSA_POSIZIONE` — motivo 4, solo per il trasferimento nello stesso
   magazzino.
 * `E_MAG_REGISTRO_CHIUSO` — motivo 5.
-* `E_MAG_GIACENZA_INSUFFICIENTE` — motivo 6, solo per l'inventario.
+* `E_MAG_GIACENZA_INSUFFICIENTE` — motivo 6: per l'inventario la merce già uscita, per rettifica e
+  trasferimento la merce che manca a un'uscita.
+* `E_MAG_MERCE_BLOCCATA` — motivo 6, solo per il trasferimento fra due magazzini.
+* `E_MAG_ASSET_POSIZIONE_INCOERENTE` — motivo 6, solo per rettifica e trasferimento.
 * *quello della riga* — motivo 4: il codice non lo sceglie questa funzione, è il primo motivo di
   `fn_check_riga_magazzino`.
 * `E_MAG_DOCUMENTO_NON_TROVATO` — il documento non si legge (sollevato).
@@ -169,6 +192,9 @@ I motivi non si sollevano qui: li solleva la registrazione che legge il primo.
   nello stesso magazzino, rifiutata dalla registrazione.
 * `db/pgtap/magazzino/test-inventario-alla-data-v1.sql`: il giorno non finito, il giorno chiuso per le
   tre famiglie, la merce già uscita.
+* `db/pgtap/magazzino/test-documenti-interni-merce-e-identita-v1.sql` (test 1-14): la merce che manca a
+  una rettifica e a un trasferimento, l'ordine delle righe nei due versi, il seriale, i blocchi
+  fra scaffali e fra magazzini.
 * I pgTAP delle tre registrazioni, che fissano le frasi.
 
 ---
@@ -183,6 +209,8 @@ I motivi non si sollevano qui: li solleva la registrazione che legge il primo.
   (`brief-db-magazzino-lotto-3-scarico-da-ddt`).
 * 2026-12-10 — `brief-db-revisione-magazzino`: entrano il giorno non finito, il giorno chiuso e la merce
   già uscita.
+* 2026-12-12 — `brief-db-revisione-magazzino`: la merce di rettifica e trasferimento, movimento per
+  movimento; prima il rifiuto arrivava solo dalla primitiva, alla scrittura.
 
 ---
 

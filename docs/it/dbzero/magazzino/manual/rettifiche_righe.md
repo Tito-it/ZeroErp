@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `magazzino.rettifiche_righe`
 
-> **Ultimo aggiornamento**: 23 novembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -56,8 +56,19 @@ corrente. Su una rettifica negativa non conta: l'uscita va sempre alla media.
 
 ### Le righe seguono la testata
 
-Le righe si scrivono con la testata in `DRAFT`; in `CONFIRM` scrive solo l'operazione di
-posting; in `POSTED` e `CANCEL` sono congelate (`E_MAG_DOCUMENTO_RIGHE_CONGELATE`).
+Le righe si scrivono solo con la testata in `DRAFT`: in `CONFIRM`, `POSTED` e `CANCEL` sono
+congelate (`E_MAG_DOCUMENTO_RIGHE_CONGELATE`), anche durante la registrazione, che sulle righe
+della rettifica non scrive niente.
+
+---
+
+### Lo scaffale è del magazzino del documento
+
+L'ubicazione di una riga è del magazzino della testata: lo dice la tabella quando la riga si
+scrive o cambia scaffale, con
+[magazzino.trgfn_documento_interno_righe_guard_ubicazione](/dbzero/magazzino/funzioni/trgfn_documento_interno_righe_guard_ubicazione)
+(`E_MAG_UBICAZIONE_DI_ALTRO_MAGAZZINO`). La frase nomina lo scaffale col suo codice se è della
+stessa azienda, altrimenti col solo id.
 
 ---
 
@@ -77,7 +88,8 @@ L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un 
 ### Codici errore
 
 * `E_MAG_DOCUMENTO_RIGHE_CONGELATE`: una riga scritta, cambiata o cancellata con la testata fuori
-  da `DRAFT`, salvo l'operazione di posting in `CONFIRM`.
+  da `DRAFT`.
+* `E_MAG_UBICAZIONE_DI_ALTRO_MAGAZZINO`: l'ubicazione della riga non è del magazzino della testata.
 
 ---
 
@@ -90,6 +102,8 @@ L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un 
 * 2026-11-08 — il movimento non cita più la riga come tipo a sé (`RETTIFICA_RIGA`, ritirato da
   `config.sorgenti`): cita il documento e la riga.
 * 2026-11-23 — in sola lettura per l'applicazione: la scrivono i verbi (`brief-db-magazzino-tutte-le-scritture-dal-verbo`, Lotto 2).
+* 2026-12-12 — `brief-db-revisione-magazzino`: l'ubicazione si giudica alla scrittura della riga, e
+  in `CONFIRM` le righe non si scrivono più nemmeno dalla registrazione.
 
 ---
 

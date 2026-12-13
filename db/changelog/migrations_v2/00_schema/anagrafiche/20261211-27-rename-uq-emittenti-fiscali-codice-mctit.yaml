@@ -1,0 +1,75 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA SIGLA DELL'EMITTENTE: IL VINCOLO UNICO PRENDE IL NOME DI CASA
+#   anagrafiche.emittenti_fiscali: "uq:codice" -> uq_emittenti_fiscali_codice
+#   COMMENT ON FUNCTION anagrafiche.fn_crea_emittente_fiscale (riscritto, nomina il vincolo)
+#   Origine: registro dei residui aperti, voce della revisione delle anagrafiche
+#   (brief-db-revisione-anagrafiche §36.6, fase `-10`): «da rinominare in un giro di forma».
+#
+# -- PERCHE' ---------------------------------------------------------------
+#   Il vincolo nasce nella prima generazione (migrations/00_bootstrap/20250903-02,
+#   addUniqueConstraint) col nome `uq:codice`: i due punti obbligano alle
+#   virgolette, e il nome non dice la tabella. La convenzione (linee-guida-sql §2)
+#   e' `uq_<table>_<columns>`, come i due fratelli della stessa tabella
+#   (uq_emittenti_fiscali_ruolo, uq_emittenti_fiscali_uid).
+#   RENAME CONSTRAINT rinomina anche l'indice che lo sostiene.
+#
+# -- CHI LEGGE IL NOME (censito il 2026-12-12) --------------------------------
+#   * il COMMENT di anagrafiche.fn_crea_emittente_fiscale: riscritto qui, nello
+#     stesso changeSet, cosi' vincolo e testo non si separano;
+#   * il commento `--` nel corpo di dbops.fn_pgtap_crea_emittente: 20261211-28;
+#   * il pgTAP db/pgtap/anagrafiche/test-fn-crea-emittente-fiscale-v1.sql (caso 11,
+#     il codice d'errore e' il nome del vincolo): aggiornato nello stesso giro;
+#   * nessuna riga di 80_data (codici_errore, messaggi) nomina il vincolo;
+#   * nessun COMMENT del vincolo da riportare.
+#   ⚠️ BE: apps/anagrafiche/services/emittenti_fiscali_service.py traduce il
+#   duplicato PER NOME (chiave "uq:codice"). Cambia per secondo, chiesto in chat
+#   da Tid al team BE: fino ad allora una sigla duplicata esce col messaggio
+#   generico del vincolo, non con «Esiste gia' un emittente fiscale con questo codice».
+#
+# -- DA ZERO -----------------------------------------------------------------
+#   Il vincolo nasce in v1 senza preCondition: c'e' su ogni database che riceve
+#   questo changeSet (verificato sullo scratch ricostruito dai changelog). Niente
+#   IF EXISTS. Nessuna fase tardiva (70/80/85/90) scrive il COMMENT del verbo.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/anagrafiche/20261211-27-rename-uq-emittenti-fiscali-codice-mctit.yaml
+
+  - changeSet:
+      id: 20261211-27-rename-uq-emittenti-fiscali-codice
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.emittenti_fiscali: il vincolo unico della sigla passa da
+        "uq:codice" a uq_emittenti_fiscali_codice; il COMMENT del verbo
+        fn_crea_emittente_fiscale lo nomina col nome nuovo.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE anagrafiche.emittenti_fiscali
+                  RENAME CONSTRAINT "uq:codice" TO uq_emittenti_fiscali_codice;
+
+              COMMENT ON FUNCTION anagrafiche.fn_crea_emittente_fiscale(uuid, character varying, jsonb) IS
+                  'Madre: crea l''emittente fiscale di un soggetto, cioe'' il ruolo EF (script.fn_get_or_create_soggetto_ruolo) e la riga di anagrafiche.emittenti_fiscali, in una sola istruzione. p_campi: le chiavi facoltative attivo, regime_fiscale_rf, bollo_auto, bollo_soglia, rounding_policy, valuta_id (le assenti al DEFAULT; una chiave estranea: E_CAMPO_NON_AMMESSO, col campo). Un regime dichiarato e'' confermato: dopo la INSERT, un UPDATE del regime (la INSERT non conferma mai). Registri di numerazione e mapping di default nascono dai trigger. Duplicati (gli indici uq_emittenti_fiscali_ruolo e uq_emittenti_fiscali_codice) e regime fuori catalogo (fk_emittenti_fiscali_regimi_fiscali) escono dai vincoli, che il backend traduce per nome. Non controlla la partita IVA del soggetto ne'' il permesso del dominio anagrafiche. INVOKER. Ritorna (emittente_fiscale_id, soggetto_ruolo_id).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE anagrafiche.emittenti_fiscali
+                  RENAME CONSTRAINT uq_emittenti_fiscali_codice TO "uq:codice";
+
+              COMMENT ON FUNCTION anagrafiche.fn_crea_emittente_fiscale(uuid, character varying, jsonb) IS
+                  'Madre: crea l''emittente fiscale di un soggetto, cioe'' il ruolo EF (script.fn_get_or_create_soggetto_ruolo) e la riga di anagrafiche.emittenti_fiscali, in una sola istruzione. p_campi: le chiavi facoltative attivo, regime_fiscale_rf, bollo_auto, bollo_soglia, rounding_policy, valuta_id (le assenti al DEFAULT; una chiave estranea: E_CAMPO_NON_AMMESSO, col campo). Un regime dichiarato e'' confermato: dopo la INSERT, un UPDATE del regime (la INSERT non conferma mai). Registri di numerazione e mapping di default nascono dai trigger. Duplicati (gli indici uq_emittenti_fiscali_ruolo e "uq:codice") e regime fuori catalogo (fk_emittenti_fiscali_regimi_fiscali) escono dai vincoli, che il backend traduce per nome. Non controlla la partita IVA del soggetto ne'' il permesso del dominio anagrafiche. INVOKER. Ritorna (emittente_fiscale_id, soggetto_ruolo_id).';

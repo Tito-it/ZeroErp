@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pagamenti.vendite_contabili_lotti`
 
-> **Ultimo aggiornamento**: 3 novembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -23,7 +23,9 @@ Tabella ponte fra i lotti di fatturazione (`vendite.fatturazione_lotti`) e le di
 
 La coppia lotto–distinta è unica: lo stesso legame non si scrive due volte. Lo scrive
 `fn_get_or_create_vendite_contabile` quando la chiamano con un lotto, e la stessa funzione lo
-usa per ritrovare la distinta già aperta di quel lotto invece di crearne un'altra.
+usa per ritrovare la distinta già aperta di quel lotto invece di crearne un'altra. Fra le
+funzioni del database è l'unica che scrive il legame; l'applicazione può scrivere la tabella
+anche direttamente.
 
 ---
 
@@ -43,6 +45,16 @@ La policy di perimetro risale dalla **distinta** (`contabile_id`) all'emittente,
 il lotto. Il legame è un satellite della distinta: non è mai più chiuso della sua testata, e un
 operatore non può appendere un legame alla distinta di un'altra azienda. Senza veste
 applicativa la tabella non mostra niente (fail-closed).
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Lotto e distinta possono essere di due emittenti diversi.** Nessun guard confronta
+  l'emittente del lotto con quello della distinta, e la chiave esterna verso il lotto non guarda
+  la row security. Un operatore lega una distinta del proprio perimetro al lotto di un'altra
+  azienda, anche a un lotto che non vede. La madre fa lo stesso quando riceve insieme
+  l'emittente e il lotto: con l'emittente dato non interroga il lotto.
 
 ---
 

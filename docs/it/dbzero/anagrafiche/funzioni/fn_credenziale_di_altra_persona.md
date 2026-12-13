@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/fn_credenziale_di_altra_persona.md" %}
 # ⚙️ Funzione `fn_credenziale_di_altra_persona`
 
 ```sql

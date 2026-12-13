@@ -1,4 +1,4 @@
-> **Ultimo aggiornamento**: 10 dicembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 
 ### 🚪 I verbi di scrittura di magazzino — il modello comune
 
@@ -32,8 +32,9 @@ nello stesso ordine:
 * La **tabella** fa rispettare vincoli, perimetro in scrittura, padri attivi e stati, per
   chiunque scriva. Che una colonna non cambi dopo la nascita lo dice la tabella per il codice e
   l'emittente del magazzino, il magazzino di un'ubicazione, l'articolo e l'emittente di lotti e
-  asset, il magazzino di inventari e rettifiche. Partenza e arrivo del trasferimento e la
-  provenienza dei documenti interni restano fermi solo perché nessun verbo li accetta in modifica.
+  asset, il magazzino di inventari e rettifiche, partenza e arrivo del trasferimento, la
+  provenienza dei tre documenti interni. Che lo scaffale di una riga sia del magazzino del
+  documento lo dice la tabella delle righe, alla scrittura.
 
 ### Modificare è mandare un delta
 

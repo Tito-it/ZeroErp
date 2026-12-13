@@ -430,7 +430,7 @@ watch(() => props.emittenteId, async (id) => {
    il clic cadeva sulle frecce, quindi non si riusciva a scrivere. La misura
    si compone dai token del tema, cosi' segue le frecce se cambiano. */
 .ut-matrix-table :deep(.ut-cell-input--dec .ut-cell-input-el) {
-  width: calc(2ch + var(--p-inputnumber-button-width, 2.5rem) + 2 * var(--p-form-field-padding-x, 0.75rem));
+  width: calc(2ch + var(--app-inputnumber-button-width) + 2 * var(--app-form-field-padding-x));
 }
 .ut-matrix-table :deep(.ut-cell-input.p-inputnumber) {
   flex-wrap: nowrap;

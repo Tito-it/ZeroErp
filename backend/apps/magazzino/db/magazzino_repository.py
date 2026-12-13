@@ -67,7 +67,7 @@ from apps.core.db._helpers import (
 from apps.core.db.emittente_scope_helpers import add_emittente_scope_condition
 from apps.core.db.sql_write_helpers import campi_jsonb, esegui_verbo
 from apps.magazzino.db._helpers import guard_canale_sistema
-from apps.magazzino.db.famiglie import FAMIGLIE, INVENTARI, RETTIFICHE, FamigliaDocumentoInterno
+from apps.magazzino.db.famiglie import FAMIGLIE, INVENTARI, RETTIFICHE, TRASFERIMENTI, FamigliaDocumentoInterno
 from apps.magazzino.types import (
     BloccoRow,
     DisponibilitaArticoloRow,
@@ -90,19 +90,36 @@ _FN = "magazzino.magazzino_repository"
 #  Whitelist di ordinamento — chiavate sul `campo_sorgente` FISICO
 # ══════════════════════════════════════════════════════════════════
 
-# Le testate (inventari e rettifiche condividono la proiezione, quindi la
-# whitelist). `stato` e' lo stato grezzo: si ordina per codice.
-DOCUMENTI_SORT_COLUMNS: dict[str, str] = {
+# Le testate: una whitelist PER FAMIGLIA, come le righe. I magazzini sono i
+# LATI della famiglia (`magazzino_codice` su inventario e rettifica,
+# `magazzino_from_codice` / `magazzino_to_codice` sul trasferimento): una
+# whitelist unica dichiarerebbe ammessa una colonna che la SELECT di quella
+# famiglia non ha. `stato` e' lo stato grezzo: si ordina per codice.
+# `descrizione` c'e' su tutte: la proiezione la porta NULL dove la colonna
+# non esiste.
+_DOCUMENTI_SORT_COMUNI: dict[str, str] = {
     "data": "data",
     "stato": "stato",
-    "magazzino_codice": "magazzino_codice",
-    "magazzino_descrizione": "magazzino_descrizione",
     "descrizione": "descrizione",
     "righe_count": "righe_count",
     "data_insert": "data_insert",
     "user_insert": "user_insert",
     "id": "id",
 }
+
+
+# Scopo: la whitelist delle testate della famiglia, coi campi dei suoi lati.
+def documenti_sort_columns(f: FamigliaDocumentoInterno) -> dict[str, str]:
+    colonne = dict(_DOCUMENTI_SORT_COMUNI)
+    for lato in f.magazzini:
+        for campo in (f"{lato.prefisso}_codice", f"{lato.prefisso}_descrizione"):
+            colonne[campo] = campo
+    return colonne
+
+
+INVENTARI_SORT_COLUMNS: dict[str, str] = documenti_sort_columns(INVENTARI)
+RETTIFICHE_SORT_COLUMNS: dict[str, str] = documenti_sort_columns(RETTIFICHE)
+TRASFERIMENTI_SORT_COLUMNS: dict[str, str] = documenti_sort_columns(TRASFERIMENTI)
 
 # Le righe: una whitelist PER FAMIGLIA. ⛔ Il nome della quantita' e' fisico
 # e diverso (`qta_contata` / `qta_delta`), e una whitelist unica che le
@@ -115,8 +132,6 @@ _RIGHE_SORT_COMUNI: dict[str, str] = {
     "id": "id",
     "articolo_codice": "articolo_codice",
     "articolo_descrizione": "articolo_descrizione",
-    "costo_unitario": "costo_unitario",
-    "ubicazione_codice": "ubicazione_codice",
     "lotto_codice": "lotto_codice",
     "asset_seriale": "asset_seriale",
 }
@@ -129,6 +144,10 @@ _RIGHE_SORT_COMUNI: dict[str, str] = {
 def righe_sort_columns(f: FamigliaDocumentoInterno) -> dict[str, str]:
     colonne = dict(_RIGHE_SORT_COMUNI)
     colonne[f.col_qta] = f.col_qta
+    for lato in f.ubicazioni:
+        colonne[f"{lato.prefisso}_codice"] = f"{lato.prefisso}_codice"
+    if f.ha_costo:
+        colonne["costo_unitario"] = "costo_unitario"
     if f.ha_piano:
         colonne["qta_sistema"] = "qta_sistema"
     if f.con_motivo:
@@ -138,6 +157,7 @@ def righe_sort_columns(f: FamigliaDocumentoInterno) -> dict[str, str]:
 
 INVENTARIO_RIGHE_SORT_COLUMNS: dict[str, str] = righe_sort_columns(INVENTARI)
 RETTIFICA_RIGHE_SORT_COLUMNS: dict[str, str] = righe_sort_columns(RETTIFICHE)
+TRASFERIMENTO_RIGHE_SORT_COLUMNS: dict[str, str] = righe_sort_columns(TRASFERIMENTI)
 
 # Il piano. ⚠️ Nessun `id`: le posizioni `NON_CONTATA` non sono righe.
 PIANO_SORT_COLUMNS: dict[str, str] = {
@@ -194,8 +214,10 @@ MOVIMENTI_SORT_COLUMNS: dict[str, str] = {
 #  Frammenti SQL
 # ══════════════════════════════════════════════════════════════════
 
-# La decodifica di articolo, ubicazione, lotto e seriale di una riga (o di una
-# posizione del piano, o di un movimento): la STESSA per le tre letture.
+# La decodifica di articolo, ubicazione, lotto e seriale di una posizione del
+# piano o di un movimento: la STESSA per le due letture, che hanno UNO
+# scaffale. Le righe dei documenti interni hanno gli scaffali dei loro lati
+# (due nel trasferimento) e la loro decodifica sta in `_righe_select`.
 _DECODIFICA_POSIZIONE_JOIN = """
     JOIN catalogo.articoli a ON a.id = {alias}.articolo_id
     LEFT JOIN magazzino.ubicazioni u ON u.id = {alias}.ubicazione_id
@@ -221,44 +243,89 @@ _MAGAZZINO_COLONNE = """
 """
 
 
-# Scopo: la SELECT di testata di una famiglia — testata + magazzino + conteggio
-#        righe. ⚠️ `descrizione` e' `NULL` sulla rettifica, che la colonna non
-#        ce l'ha: la proiezione resta UNA per le due famiglie.
+# L'alias SQL del magazzino di un lato: `m` la partenza (il perimetro, lo
+# stesso alias delle altre letture), `m1`, `m2`… gli altri.
+def _alias_magazzino(i: int) -> str:
+    return "m" if i == 0 else f"m{i}"
+
+
+# L'alias SQL dello scaffale di un lato: `u` il primo, `u1`… gli altri.
+def _alias_ubicazione(i: int) -> str:
+    return "u" if i == 0 else f"u{i}"
+
+
+# Scopo: la SELECT di testata di una famiglia — testata + i suoi magazzini +
+#        conteggio righe. ⚠️ `descrizione` e' `NULL` dove la colonna non c'e':
+#        la proiezione resta UNA per le tre famiglie. Ogni magazzino esce coi
+#        campi del suo lato: la colonna fisica e `<prefisso>_codice`,
+#        `_descrizione`, `_usa_ubicazioni`.
 def _documento_select(f: FamigliaDocumentoInterno) -> str:
     descrizione = "t.descrizione" if f.ha_descrizione else "NULL::varchar"
+    colonne_magazzini = ",".join(
+        f"""
+            t.{lato.colonna},
+            {a}.codice          AS {lato.prefisso}_codice,
+            {a}.descrizione     AS {lato.prefisso}_descrizione,
+            {a}.usa_ubicazioni  AS {lato.prefisso}_usa_ubicazioni"""
+        for i, lato in enumerate(f.magazzini)
+        for a in (_alias_magazzino(i),)
+    )
+    join_magazzini = "\n".join(
+        f"JOIN magazzino.magazzini {_alias_magazzino(i)} ON {_alias_magazzino(i)}.id = t.{lato.colonna}"
+        for i, lato in enumerate(f.magazzini)
+    )
     return f"""
         SELECT
             t.id, t.uid, t.data,
             t.{f.col_stato}     AS stato,
-            t.magazzino_id,
-            {_MAGAZZINO_COLONNE},
+            {colonne_magazzini},
             {descrizione}       AS descrizione,
             (SELECT count(*)::int FROM {f.tabella_righe} r
               WHERE r.{f.fk_riga} = t.id) AS righe_count,
             t.sorgente_tipo_id, t.sorgente_id, t.sorgente_riga, t.sorgente_uid,
             t.meta, t.data_insert, t.user_insert, t.data_update, t.user_update
           FROM {f.tabella} t
-          {_MAGAZZINO_JOIN.format(alias='t')}
+          {join_magazzini}
     """  # noqa: S608 — tabelle/colonne dal registro frozen FAMIGLIE (famiglie.py), frammenti costanti del modulo
 
 
-# Scopo: la SELECT delle righe di una famiglia, decodificate.
+# Scopo: la SELECT delle righe di una famiglia, decodificate. Gli scaffali
+#        sono i lati della famiglia: la colonna fisica e `<prefisso>_codice`
+#        (`ubicazione_codice`; nel trasferimento `ubicazione_da_codice` e
+#        `ubicazione_a_codice`). Il costo solo dove la colonna c'e'.
 def _righe_select(f: FamigliaDocumentoInterno) -> str:
     qta_sistema = "r.qta_sistema," if f.ha_piano else ""
     motivo = "r.motivo," if f.con_motivo else ""
+    costo = "r.costo_unitario," if f.ha_costo else ""
+    colonne_ubicazioni = "".join(
+        f"r.{lato.colonna}, {_alias_ubicazione(i)}.codice AS {lato.prefisso}_codice, "
+        for i, lato in enumerate(f.ubicazioni)
+    )
+    join_ubicazioni = "\n".join(
+        f"LEFT JOIN magazzino.ubicazioni {_alias_ubicazione(i)} ON {_alias_ubicazione(i)}.id = r.{lato.colonna}"
+        for i, lato in enumerate(f.ubicazioni)
+    )
     return f"""
         SELECT
             r.id, r.{f.fk_riga}, r.articolo_id,
-            {_DECODIFICA_POSIZIONE_COLONNE},
+            a.codice            AS articolo_codice,
+            a.descrizione       AS articolo_descrizione,
+            l.codice            AS lotto_codice,
+            s.seriale           AS asset_seriale,
             a.requires_lotto    AS articolo_requires_lotto,
             a.requires_serial   AS articolo_requires_serial,
             r.{f.col_qta},
             {qta_sistema}
             {motivo}
-            r.costo_unitario, r.ubicazione_id, r.lotto_id, r.asset_id,
+            {costo}
+            {colonne_ubicazioni}
+            r.lotto_id, r.asset_id,
             r.meta, r.data_insert, r.user_insert, r.data_update
           FROM {f.tabella_righe} r
-          {_DECODIFICA_POSIZIONE_JOIN.format(alias='r')}
+          JOIN catalogo.articoli a ON a.id = r.articolo_id
+          {join_ubicazioni}
+          LEFT JOIN magazzino.lotti l ON l.id = r.lotto_id
+          LEFT JOIN magazzino.assets s ON s.id = r.asset_id
     """  # noqa: S608 — tabelle/colonne dal registro frozen FAMIGLIE (famiglie.py), frammenti costanti del modulo
 
 
@@ -297,8 +364,14 @@ _RICERCA_ARTICOLO: dict[str, str] = {
 }
 _RICERCA_DOCUMENTI: dict[str, RicercaFull] = {
     f.lista_codice: RicercaFull(f.lista_codice, {
-        "magazzino_codice": "m.codice",
-        "magazzino_descrizione": "m.descrizione",
+        **{
+            campo: espressione
+            for i, lato in enumerate(f.magazzini)
+            for campo, espressione in (
+                (f"{lato.prefisso}_codice", f"{_alias_magazzino(i)}.codice"),
+                (f"{lato.prefisso}_descrizione", f"{_alias_magazzino(i)}.descrizione"),
+            )
+        },
         **({"descrizione": "t.descrizione"} if f.ha_descrizione else {}),
     })
     for f in FAMIGLIE.values()
@@ -456,9 +529,13 @@ class MagazzinoRepository:
         add_emittente_scope_condition(
             conditions, params, auth_user_id=auth_user_id, column="m.emittente_fiscale_id",
         )
+        # ⭐ Il filtro del magazzino trova il documento che lo TOCCA: su un
+        #    lato qualunque (il trasferimento in partenza o in arrivo).
         if magazzino_id is not None:
-            conditions.append("t.magazzino_id = %s")
-            params.append(int(magazzino_id))
+            conditions.append(
+                "(" + " OR ".join(f"t.{lato.colonna} = %s" for lato in f.magazzini) + ")"
+            )
+            params.extend([int(magazzino_id)] * len(f.magazzini))
         if stato is not None:
             conditions.append(f"t.{f.col_stato} = %s")
             params.append(stato)
@@ -473,7 +550,7 @@ class MagazzinoRepository:
 
         ordinamento = sql_order_clause(
             order_by, order_dir,
-            colonne=DOCUMENTI_SORT_COLUMNS,
+            colonne=documenti_sort_columns(f),
             default="data",
             tiebreak="id",
             default_desc=True,
@@ -578,15 +655,21 @@ class MagazzinoRepository:
             [f.famiglia_db, parte, gesto],
         ) or ())
 
-    # Scopo: Fa nascere la BOZZA col verbo della famiglia: il magazzino e'
-    #        l'argomento, i campi (data, descrizione…) viaggiano in jsonb; un
-    #        campo assente prende il DEFAULT del DB (la data: oggi).
+    # Scopo: Fa nascere la BOZZA col verbo della famiglia: i magazzini sono
+    #        gli argomenti, nell'ordine dei lati (la partenza, poi l'arrivo); i
+    #        campi (data, descrizione…) viaggiano in jsonb; un campo assente
+    #        prende il DEFAULT del DB (la data: oggi).
     def create_documento(
-        self, f: FamigliaDocumentoInterno, *, magazzino_id: int, campi: dict[str, Any]
+        self, f: FamigliaDocumentoInterno, *, magazzini_id: tuple[int, ...], campi: dict[str, Any]
     ) -> int:
+        if len(magazzini_id) != len(f.magazzini):
+            raise RuntimeError(
+                f"create_documento: {f.codice} vuole {len(f.magazzini)} magazzini, ricevuti {len(magazzini_id)}"
+            )
+        segnaposti = "".join("%s::bigint, " for _ in f.magazzini)
         return int(esegui_verbo(
-            f"SELECT {f.fn_aggiungi}(%s::bigint, %s::jsonb)",  # verbo dal registro FAMIGLIE (regex in famiglie.py)
-            [int(magazzino_id), campi_jsonb(campi)],
+            f"SELECT {f.fn_aggiungi}({segnaposti}%s::jsonb)",  # verbo dal registro FAMIGLIE (regex in famiglie.py)
+            [*(int(m) for m in magazzini_id), campi_jsonb(campi)],
         ))
 
     # Scopo: Modifica la testata per DELTA (una chiave a `None` svuota, una

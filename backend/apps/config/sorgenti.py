@@ -65,3 +65,4 @@ SORGENTE_ATTIVITA_CONSUMI: Final = "ATTIVITA_CONSUMI"
 #    piu', e nessun modulo li nomina. Le righe del seed escono col giro M.3.
 SORGENTE_INVENTARIO: Final = "INVENTARIO"
 SORGENTE_RETTIFICA: Final = "RETTIFICA"
+SORGENTE_TRASFERIMENTO: Final = "TRASFERIMENTO"

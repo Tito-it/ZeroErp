@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `magazzino.fn_posta_trasferimento`
 
-> **Ultimo aggiornamento**: 10 dicembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -60,7 +60,8 @@ ubicazioni, perché partenza e arrivo coinciderebbero
 (`E_MAG_TRASFERIMENTO_STESSA_POSIZIONE`); una riga che la primitiva rifiuterebbe in uscita dal
 magazzino di partenza; una riga che rifiuterebbe in entrata nel magazzino di arrivo; un articolo che
 un inventario registrato, in partenza o in arrivo, ha già contato alla data del trasferimento o dopo
-(`E_MAG_REGISTRO_CHIUSO`). Le due domande sulla riga sono la verifica di riga della primitiva, con il codice della riga (l'ubicazione che non è
+(`E_MAG_REGISTRO_CHIUSO`); la merce, movimento per movimento nell'ordine in cui questa funzione li
+scrive: un'uscita che non la trova o la trova bloccata, un seriale fuori posto. Le due domande sulla riga sono la verifica di riga della primitiva, con il codice della riga (l'ubicazione che non è
 di quel magazzino, il lotto o il seriale mancanti o non ammessi, l'articolo non gestito).
 
 La testata si blocca in scrittura **prima** della check: è il lock che serializza due
@@ -83,20 +84,22 @@ due trasferimenti incrociati fra gli stessi magazzini si aspettano, e non si blo
   valore li prende la primitiva dall'uscita della **stessa riga**, con lo stesso lotto e lo stesso
   seriale. Spostare merce non ne cambia il valore, lo sposta.
 
-Che la merce ci sia lo controlla la primitiva sull'uscita, non questa funzione: una giacenza
-insufficiente arriva come rifiuto della primitiva, e la transazione annulla tutto.
+Che la merce ci sia lo dice prima la check, coi codici della primitiva; la primitiva resta la
+rete alla scrittura, e un suo rifiuto annulla tutto.
+
+⭐ **Lo spostamento fra scaffali dello stesso magazzino non guarda i blocchi.** Sull'uscita la
+funzione passa alla primitiva il magazzino di arrivo (`p_magazzino_arrivo_id`): quando è lo stesso
+della partenza la merce non lascia il magazzino, e un blocco, che sta sul magazzino intero, non
+la ferma. Il fisico dello scaffale di partenza si guarda sempre. Fra due magazzini i blocchi
+contano, come per ogni uscita.
 
 ---
 
 ### ⚠️ Che cosa oggi non copre
 
-* **Nessuna strada dall'applicazione.** Fra le capability dei documenti interni esistono gli
-  involucri dell'inventario e della rettifica, non quello del trasferimento
-  (`fn_available_actions_trasferimento`), e il backend conosce solo le prime due famiglie: oggi
-  il pulsante «Registra» di un trasferimento non esiste, e il verbo si chiama solo dal database.
-* **Lo spostamento fra scaffali si ferma sui blocchi.** Fra due ubicazioni dello stesso magazzino la
-  merce non esce, ma l'uscita della coppia passa dal controllo dei blocchi come ogni altra: un blocco
-  sull'articolo, che sta sul magazzino intero, può impedire di spostarlo da uno scaffale all'altro.
+* **L'applicazione non conosce ancora la famiglia.** Il pulsante «Registra» ha la sua capability,
+  [script.fn_available_actions_trasferimento](/dbzero/script/funzioni/fn_available_actions_trasferimento),
+  ma il backend conosce l'inventario e la rettifica: oggi il verbo si chiama solo dal database.
 
 ---
 
@@ -127,6 +130,9 @@ l'entrata al costo dell'uscita, le giacenze dopo, le due ubicazioni uguali o man
 stesso magazzino, `POSTED` chiesto al verbo dello stato, le righe congelate dopo la
 registrazione. `db/pgtap/magazzino/test-registro-lucchetti-e-valore-v1.sql`: spostare tutto fra due
 scaffali lascia il valore com'era, e con due lotti ogni arrivo prende il valore della sua uscita.
+`db/pgtap/magazzino/test-documenti-interni-merce-e-identita-v1.sql`: la merce che manca detta prima
+del clic, e lo spostamento fra scaffali con tutta la merce bloccata, che si registra e lascia il
+blocco aperto.
 
 ---
 
@@ -138,6 +144,8 @@ scaffali lascia il valore com'era, e con due lotti ogni arrivo prende il valore 
   `TRASFERIMENTO_RIGA`, ritirato), composta da `script.fn_sorgente_provenienza`.
 * 2026-12-10 — `brief-db-revisione-magazzino`: i lucchetti di partenza e arrivo, e la gemella per riga;
   il rifiuto su un giorno già contato da un inventario, in partenza o in arrivo.
+* 2026-12-12 — `brief-db-revisione-magazzino`: l'uscita passa alla primitiva il magazzino di
+  arrivo, e nello stesso magazzino non guarda i blocchi.
 
 ---
 

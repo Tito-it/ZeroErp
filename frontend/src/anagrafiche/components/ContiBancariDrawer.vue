@@ -285,8 +285,8 @@ function usoSeverity(uso) {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  border: 1px solid var(--p-surface-200);
-  border-radius: var(--p-border-radius-sm, 4px);
+  border: 1px solid var(--app-border-color);
+  border-radius: var(--app-border-radius-sm);
   padding: 0.5rem 0.75rem;
 }
 
@@ -295,7 +295,7 @@ function usoSeverity(uso) {
   opacity: 0.5;
 }
 .conto-card-ruolo {
-  border-color: var(--p-blue-300);
+  border-color: var(--app-fonte-ruolo-color);
 }
 
 .conto-card-content {

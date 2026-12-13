@@ -1,18 +1,21 @@
 # Guida — Termini di pagamento (quando, e in quante volte, si paga)
 
-> **Ultima revisione**: 22 agosto 2026 — prima stesura. Nasce dalla riforma del
-> 31 luglio 2026, che ha fatto del catalogo dei termini **l'unico** posto in cui
-> vivono le condizioni di pagamento: prima alcune stavano sulla scheda del
-> cliente, come coppia di campi liberi, e le due strade potevano dire cose
-> diverse.
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > **Destinatari**: operatori amministrazione e vendite, analisti funzionali.
 >
-> **Vedi anche** — scheda tecnica della tabella:
+> **Vedi anche** — schemi DB:
 >
-> * [config.termini_pagamento](/dbzero/config/tabelle/termini_pagamento) — colonne, vincoli, formula
+> * [config.termini_pagamento](/dbzero/config/tabelle/termini_pagamento) — il catalogo dei termini
 > * [config.modalita_pagamento](/dbzero/config/tabelle/modalita_pagamento) — il **come** si paga
 > * [vendite.fatture_scadenze](/dbzero/vendite/tabelle/fatture_scadenze) — le rate generate
+> * [pagamenti.vw_saldi_rate](/dbzero/pagamenti/views/vw_saldi_rate) — quanto resta da incassare su ogni rata
+>
+> **Vedi anche** — funzioni e trigger DB:
+>
+> * [vendite.fn_resolve_termini_pagamento](/dbzero/vendite/funzioni/fn_resolve_termini_pagamento) — i quattro livelli che scelgono termine e modalità
+> * [vendite.fn_genera_scadenze_fattura](/dbzero/vendite/funzioni/fn_genera_scadenze_fattura) — il piano rate della fattura
+> * [pagamenti.fn_get_saldo_rata](/dbzero/pagamenti/funzioni/fn_get_saldo_rata) — il saldo di una rata
 >
 > **Vedi anche** — guide correlate:
 >
@@ -41,7 +44,7 @@ somma, entro questa data», che è la base di tutto ciò che viene dopo
 
 ---
 
-## 2. Il catalogo di oggi
+## 2. Il catalogo
 
 Nove termini disponibili. Tutti dividono il totale **in parti uguali** fra le
 rate previste.
@@ -138,7 +141,7 @@ totali, mai prima.
 | Situazione | Cosa succede |
 | --- | --- |
 | Il documento è **interamente coperto** da acconti (totale da pagare a zero) | Nessuna rata. È un documento normale: non c'è niente da incassare |
-| Il totale è **negativo** (saldo a favore del cliente, note di credito) | Nessuna rata, e una **nota informativa** sulla fattura. A volte è corretto, a volte è un acconto configurato male: va guardata, non ignorata |
+| Il totale è **negativo** (saldo a favore del cliente, note di credito) | Nasce **una rata sola, di credito**, per l'intero importo e alla data della prima scadenza del termine, e la fattura riceve un **avviso** nel suo registro. Per una nota di credito è il caso normale; su una fattura può essere un acconto configurato male: va guardato, non ignorato |
 | I totali non sono ancora stati calcolati | Errore, e la lavorazione si ferma: è un passo eseguito fuori ordine, non un dato sbagliato |
 
 ---
@@ -157,22 +160,30 @@ racconterebbe una regola che non è quella con cui è nata.
 
 ## 7. Serve una condizione fuori standard
 
-Non esiste un campo libero «giorni» da riempire sul cliente: quella strada è
-stata **eliminata** nel luglio 2026, proprio perché conviveva col catalogo e le
-due potevano dire cose diverse. Chi ha condizioni particolari usa **un termine
-dedicato a catalogo**.
+Non esiste un campo libero «giorni» da riempire sul cliente: le condizioni di
+pagamento vivono **solo** nel catalogo, perché due posti che dicono la stessa
+cosa prima o poi dicono cose diverse. Chi ha condizioni particolari usa **un
+termine dedicato a catalogo**.
 
 Tre regole, in ordine di importanza:
 
-1. **Un termine nuovo si aggiunge**, si chiede a chi gestisce il sistema: il
-   catalogo si popola da file di configurazione, non con inserimenti a mano.
+1. **Un termine nuovo si aggiunge dal pannello di configurazione**, da chi ha il
+   livello completo sulla configurazione. Il codice interno di un termine, una
+   volta scritto, non si cambia più.
 2. **Un termine già in uso non si modifica.** Cambiarlo cambierebbe il
-   significato di ciò che è già stato concordato: se serve una variante, se ne
-   crea una nuova.
+   significato di ciò che è già stato concordato su clienti, preventivi e ordini:
+   se serve una variante, se ne crea una nuova. Le fatture già preparate non ne
+   risentono, perché conservano la loro fotografia (§6).
 3. **Un termine in uso non si disattiva.** Il sistema lo impedisce, ed è
    corretto: un documento non deve perdere la regola che spiega le sue rate.
-   Oggi non esiste un modo per dire «non più proponibile sui nuovi, valido sui
-   vecchi» — è una funzionalità che manca, non una svista.
+   Non esiste un modo per dire «non più proponibile sui nuovi, valido sui
+   vecchi»: è una funzionalità che manca, non una svista.
+
+### ⚠️ Che cosa oggi non copre
+
+* **La seconda regola la tiene chi lavora, non il sistema.** Il pannello lascia
+  modificare rate, giorni, intervallo e fine mese anche di un termine già usato
+  da clienti, preventivi e ordini.
 
 ---
 
@@ -184,17 +195,17 @@ Tre regole, in ordine di importanza:
 | **Preventivo** e **ordine** | Termine (e sull'ordine anche la modalità) del singolo documento |
 | Drawer **fattura** | Termine e modalità applicati, e il **piano rate** con la prossima scadenza |
 
-Sui documenti creati prima dell'agosto 2026 questi campi restano vuoti: non
-sono stati riempiti a posteriori, e non lo saranno.
+Sui documenti più vecchi del catalogo questi campi possono essere vuoti: non
+vengono riempiti a posteriori.
 
 ---
 
-## 9. Cosa non fa ancora
+## 9. Dopo il piano rate: gli incassi
 
-Il piano rate dice **quanto** si deve e **entro quando**. Non dice ancora se è
-stato pagato: il collegamento fra la singola rata e l'incasso che la salda è in
-lavorazione. Fino ad allora le due metà — scadenze e incassi — si leggono
-separatamente, come spiegato in
+Il piano rate dice **quanto** si deve e **entro quando**. Quanto è già stato
+pagato lo dicono gli incassi, che si agganciano alla **singola rata**: il piano
+non viene mai modificato, e per ogni rata il sistema calcola quanto resta da
+incassare. Come funziona l'incasso, dalla distinta al saldo, è spiegato in
 [Gestione dei pagamenti](/guide/gestione-dei-pagamenti).
 
 ---

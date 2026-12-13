@@ -129,7 +129,7 @@ const dialogVisible = ref(false)
     <button
       v-if="s.tuttoRegolare"
       type="button"
-      class="app-merce-chip"
+      class="app-tag-link app-merce-chip"
       v-tooltip.bottom="t('vendite.situazione_merce.apri')"
       @click="dialogVisible = true"
     >
@@ -140,7 +140,7 @@ const dialogVisible = ref(false)
       v-for="chip in chips"
       :key="chip.key"
       type="button"
-      class="app-merce-chip"
+      class="app-tag-link app-merce-chip"
       v-tooltip.bottom="t('vendite.situazione_merce.apri')"
       @click="dialogVisible = true"
     >
@@ -174,33 +174,15 @@ const dialogVisible = ref(false)
   font-size: var(--app-font-size-sm);
 }
 
-/* Chip = controllo vero (button), non un Tag con @click: hit-area, focus da
-   tastiera e ruolo semantico corretti. Identico ad app-collegamento-chip. */
-.app-merce-chip {
-  background: none;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
-  line-height: 0;
-  border-radius: var(--p-border-radius-sm, 4px);
-}
-
-.app-merce-chip:focus-visible {
-  outline: 2px solid var(--app-icon-color);
-  outline-offset: 2px;
-}
-
-.app-merce-chip:hover :deep(.p-tag) {
-  filter: brightness(0.95);
-}
-
+/* Il chip e' `app-tag-link` (main.css): un button vero attorno al Tag.
+   Qui resta solo la sottolineatura, che i chip dei collegamenti non hanno. */
 /* Affordance «cliccabile» sempre visibile, non solo all'hover: il chip ha la
    forma di un Tag, che altrove e' un'etichetta inerte — senza un segno che sia
    un link non si capisce che apre il dettaglio (rilievo in-app di Tid,
    2026-10-11). Verde sottolineato come i link dei passaggi lineage (Button
    `link` di PrimeVue = colore primario). */
 .app-merce-chip :deep(.p-tag-label) {
-  color: var(--p-primary-color);
+  color: var(--app-link-color);
   text-decoration: underline;
   text-underline-offset: 2px;
 }

@@ -1,34 +1,34 @@
-## 📘 Documentazione Concettuale – Funzione `script.fn_check_contabile_validabile()`
+## 📘 Documentazione Concettuale – Funzione `script.fn_check_contabile_validabile`
 
+> **Ultimo aggiornamento**: 12 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-> **Chi la chiama:**
+> Approfondimento tabelle:
 >
-> • [pagamenti.trgfn_vendite_contabili_guard_validazione](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_validazione) — il guard che solleva il primo motivo entrando in `VALIDATA`
-> • il backend, nel dettaglio della distinta (`can_validare` / `validazione_blocco_reason` / `_reason_key` / `_dettaglio`) — *passo BE-1 del brief*
+> * [pagamenti.vendite_contabili](/dbzero/pagamenti/tabelle/vendite_contabili) — la distinta da validare
+> * [pagamenti.vendite_contabili_righe](/dbzero/pagamenti/tabelle/vendite_contabili_righe) — le righe che contano e che si sommano
+> * [pagamenti.vendite_contabili_righe_stati](/dbzero/pagamenti/tabelle/vendite_contabili_righe_stati) — la bandiera `lavorata`
 >
-> **Approfondimento tabelle:**
+> Approfondimento funzioni:
 >
-> • [pagamenti.vendite_contabili](/dbzero/pagamenti/tabelle/vendite_contabili)
-> • [pagamenti.vendite_contabili_righe](/dbzero/pagamenti/tabelle/vendite_contabili_righe)
-> • [pagamenti.vendite_contabili_righe_stati](/dbzero/pagamenti/tabelle/vendite_contabili_righe_stati) — la bandiera `lavorata`
+> * [pagamenti.trgfn_vendite_contabili_guard_validazione](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_validazione) — il guard che la chiama e solleva il primo motivo entrando in `VALIDATA`; l'altro lettore è il backend, nel dettaglio della distinta
+> * [pagamenti.fn_posta_contabile](/dbzero/pagamenti/funzioni/fn_posta_contabile) — la registrazione, che rifà la quadratura al momento di registrare
+> * [script.fn_check_riga_contabile_eliminabile](/dbzero/script/funzioni/fn_check_riga_contabile_eliminabile) — la gemella, sulla riga
 >
-> **La gemella:** [script.fn_check_riga_contabile_eliminabile](/dbzero/script/funzioni/fn_check_riga_contabile_eliminabile) · la regola: [linee-guida-sql §12.5](/linee-guida-sql)
+> Guide:
 >
-> **Piano:** [brief-db-validata-e-registrazione-tardiva](/dev/work-done/2026/brief-db-validata-e-registrazione-tardiva) §2.1 (D20-a), §4 P-3
+> * [Linee guida SQL](/linee-guida-sql) — §12.5, le azioni per riga e il pattern delle check
+> * [Gestione dei pagamenti](/guide/gestione-dei-pagamenti) — validare e registrare una distinta
 
 ---
 
 ### 🎯 Scopo Principale
-(scritta il 18-09-2026)
 
-Elenca i motivi, **ordinati**, che impediscono di portare una distinta contabile
-a `VALIDATA` — il gesto *«ho finito di inserire, è pronta da registrare»*
-(D14-a-bis). Risponde `[]` quando si può.
+Elenca i motivi, ordinati, che impediscono di portare una distinta contabile a `VALIDATA`, il
+gesto «ho finito di inserire, è pronta da registrare». Risponde un elenco vuoto quando si può.
 
-È la risposta al terzo collaudo in-app (Tid, 18-09-2026): si validava — e si
-registrava — con righe **ancora da abbinare** sotto, che alla chiusura restavano
-senza strada. **`VALIDATA` = «ogni riga è stata guardata»**: una riga che nessuno
+**`VALIDATA` = «ogni riga è stata guardata»**: una riga che nessuno
 ha guardato è lavoro non finito, e dopo la registrazione non avrebbe più nessuno
 che la guardi.
 
@@ -45,13 +45,13 @@ finito, poi i conti.
 | 2 | `TOTALE_NON_QUADRA` | `p_importo_dichiarato` non è `NULL` e la somma delle righe attive — **`SCARTATA` compresa** — non corrisponde | **riuso** `E_CONTABILE_TOTALE_DICHIARATO_NON_QUADRA` | `(codice distinta, dichiarato, somma)` — gli stessi tre di prima; il dettaglio porta `campo = importo_dichiarato` |
 
 ⭐ **Quali stati siano «non lavorati» lo dice il catalogo**, non un elenco
-scritto qui: la bandiera `lavorata` di `vendite_contabili_righe_stati` (D20-a).
-La **sospesa è stata guardata** — ha un motivo, sta nella coda «Sospese», e con
-D20-b si registra anche in ritardo: passa. `IS NOT TRUE` e non `= false`: uno
+scritto qui: la bandiera `lavorata` di `vendite_contabili_righe_stati`.
+La **sospesa è stata guardata** — ha un motivo, sta nella coda «Sospese», e si
+registra anche in ritardo: passa. `IS NOT TRUE` e non `= false`: uno
 stato nuovo non classificato cade nel rifiuto, non nel silenzio.
 
 Le `reason_key` sono `pagamenti.distinte.validazione_reason.{righe_non_lavorate,
-totale_non_quadra}` — un **debito verso il frontend** (FE-6): senza la voce nei
+totale_non_quadra}` — un **debito verso il frontend**: senza la voce nei
 locales il pulsante spento mostra il codice macchina.
 
 ---
@@ -70,7 +70,7 @@ sbagliato scritto nello stesso gesto, senza nessun errore.
 
 ⇒ Chi chiama passa il dichiarato che **vede**: il guard `NEW.importo_dichiarato`,
 il backend `c.importo_dichiarato`. `NULL` è un valore legittimo (*«questa
-distinta non dichiara niente»*: sulla `MANUALE` il dichiarato è facoltativo, D12)
+distinta non dichiara niente»*: sulla `MANUALE` il dichiarato è facoltativo)
 e per questo il parametro non ha un default — dimenticarlo deve **non compilare**,
 non voler dire «nessun totale». È la forma di `fn_check_scadenza_di_fattura` e di
 `fn_check_riga_magazzino`: una check si scrive sui **valori** che le interessano e
@@ -105,6 +105,15 @@ Rispondere `[]` sarebbe *«si può validare»* detto di una cosa che non si vede
 
 ---
 
+### Il pattern `fn_check_*`
+
+**Funzione pura**: `STABLE`, nessuna scrittura, nessun raise di dominio (salvo i
+due guard di chiamata). Ritorna `[]` se l'azione è permessa, altrimenti un array
+JSONB **ordinato** di `{codice, reason, reason_key, dettaglio, valori}` — chi
+solleva prende il **primo**. ⛔ Il `reason` non porta il prefisso `E_`.
+
+---
+
 ### Codici errore
 
 | Codice | Classe | Quando |
@@ -116,13 +125,20 @@ Rispondere `[]` sarebbe *«si può validare»* detto di una cosa che non si vede
 
 ---
 
-### Il pattern `fn_check_*`
+### Test
 
-**Funzione pura**: `STABLE`, nessuna scrittura, nessun raise di dominio (salvo i
-due guard di chiamata). Ritorna `[]` se l'azione è permessa, altrimenti un array
-JSONB **ordinato** di `{codice, reason, reason_key, dettaglio, valori}` — chi
-solleva prende il **primo**. ⛔ Il `reason` non porta il prefisso `E_`.
+* `db/pgtap/pagamenti/test-contabile-validabile-v1.sql` — i due motivi e il loro ordine, il guard
+  che solleva il primo, il dichiarato che entra e non quello già scritto, la scartata nella
+  somma.
 
-Presidio: `db/pgtap/pagamenti/test-contabile-validabile-v1.sql` (16 asserzioni).
+---
+
+### Note di migrazione
+
+* 2026-09-18 — nasce dal collaudo a video: si validava, e si registrava, con righe ancora da
+  abbinare sotto, che alla chiusura restavano senza strada. La quadratura, che prima il guard di
+  validazione calcolava da sé, passa qui.
+
+---
 
 {% include-markdown "signature-core.md" %}

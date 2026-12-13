@@ -4,15 +4,17 @@
 -->
 <script setup>
 // Scopo: il form di UNA riga di documento interno — la posizione contata
-//        (inventario) o la correzione dichiarata (rettifica): articolo,
-//        quantita', costo, e la posizione (ubicazione · lotto · seriale).
-//        UN form con la famiglia in prop (Q-1): la quantita' si chiama
-//        `qta_contata` o `qta_delta` e il motivo c'e' solo sulla rettifica —
-//        lo dice `FAMIGLIE[famiglia]`, non un `if` qui.
+//        (inventario), la correzione dichiarata (rettifica) o la merce
+//        spostata (trasferimento): articolo, quantita', costo, e la posizione
+//        (ubicazione · lotto · seriale). UN form con la famiglia in prop
+//        (Q-1): la quantita' si chiama `qta_contata`, `qta_delta` o `qta`, il
+//        motivo c'e' solo sulla rettifica, il costo non c'e' sul trasferimento,
+//        e le ubicazioni sono una per LATO (da e a, sul trasferimento) — lo
+//        dice `FAMIGLIE[famiglia]`, non un `if` qui.
 //
 // ⭐ LA VISIBILITA' DEI TRE CAMPI DI POSIZIONE LA DECIDONO I FLAG LETTI, mai
-//    ricalcolati: l'ubicazione solo se il MAGAZZINO `usa_ubicazioni` (D-L2-m,
-//    dal dettaglio del documento), il lotto solo se l'ARTICOLO `requires_lotto`,
+//    ricalcolati: l'ubicazione di un lato solo se il MAGAZZINO di quel lato
+//    `usa_ubicazioni` (D-L2-m, dal dettaglio del documento), il lotto solo se l'ARTICOLO `requires_lotto`,
 //    il seriale solo se `requires_serial` — dalla riga scelta nel picker
 //    (`ArticoloLookup` porta la riga intera) o dalla riga in modifica.
 //
@@ -25,7 +27,9 @@
 //    modello, scritta fuori dal DB. E' best-effort: se non risponde, il form
 //    resta com'e' — l'autorita' e' il posting, questa chiamata serve a far
 //    VEDERE. Anti-race con `useFetchVersion` (si cambia articolo piu' in fretta
-//    della risposta).
+//    della risposta). ⚠️ L'anteprima guarda la PARTENZA (il primo lato): e'
+//    da li' che la merce esce, e li' stanno lotti e seriali. L'arrivo lo
+//    giudica la registrazione.
 //
 // ⚠️ L'articolo resta modificabile anche in edit: un conteggio digitato
 //    sull'articolo sbagliato si corregge in posto (il PATCH lo accetta), non
@@ -48,11 +52,12 @@ import { RISULTATI, useLetturaTreStati } from '../../core/composables/useLettura
 import { componiBloccoMotivo } from '../../core/utils/bloccoMotivo'
 import { lookupAssets, lookupLotti, lookupUbicazioni, motiviRiga } from '../api/magazzino'
 import { useDocumentiInterniStore } from '../stores/documentiInterni'
-import { FAMIGLIE } from '../vocabolari'
+import { FAMIGLIE, latiUbicazioneAttivi } from '../vocabolari'
 
 const props = defineProps({
   famiglia: { type: String, required: true, validator: (v) => v in FAMIGLIE },
-  // Il dettaglio della testata: `id`, `magazzino_id`, `magazzino_usa_ubicazioni`.
+  // Il dettaglio della testata: `id`, e per ogni lato di magazzino la colonna
+  // (`magazzino_id`, `magazzino_id_from`…) e `<prefisso>_usa_ubicazioni`.
   documento: { type: Object, required: true },
   // La riga in modifica; `null` = nuova.
   riga: { type: [Object, null], default: null },
@@ -69,7 +74,12 @@ const { execute: leggiMotivi } = useApiHandler()
 const versioneMotivi = useFetchVersion()
 
 const isEdit = computed(() => props.riga?.id != null)
-const usaUbicazioni = computed(() => props.documento?.magazzino_usa_ubicazioni === true)
+// I lati di ubicazione che la riga chiede (il loro magazzino `usa_ubicazioni`).
+const latiUbicazione = computed(() => latiUbicazioneAttivi(f, props.documento))
+const ubicazioneChiesta = (l) => latiUbicazione.value.includes(l)
+// Il magazzino di PARTENZA: lotti, seriali e anteprima dei motivi si leggono qui.
+const magazzinoPartenza = () => props.documento[f.magazzini[0].colonna]
+const ubicazionePartenza = f.ubicazioni[0].colonna
 
 const form = ref(defaultForm())
 
@@ -80,7 +90,7 @@ function defaultForm() {
     qta: null,
     motivo: '',
     costo_unitario: null,
-    ubicazione_id: null,
+    ...Object.fromEntries(f.ubicazioni.map((l) => [l.colonna, null])),
     lotto_id: null,
     asset_id: null,
   }
@@ -94,7 +104,10 @@ const nonGestito = computed(
 )
 
 // ── i tre lookup di posizione, coi tre stati ─────────────────────
-const ubicazioni = useLetturaTreStati(lookupUbicazioni, { estrai: RISULTATI, vuoto: [] })
+// Le ubicazioni: una lettura per lato (ognuna del SUO magazzino).
+const ubicazioni = Object.fromEntries(f.ubicazioni.map((l) => [
+  l.colonna, useLetturaTreStati(lookupUbicazioni, { estrai: RISULTATI, vuoto: [] }),
+]))
 const lotti = useLetturaTreStati(lookupLotti, { estrai: RISULTATI, vuoto: [] })
 const assets = useLetturaTreStati(lookupAssets, { estrai: RISULTATI, vuoto: [] })
 
@@ -109,8 +122,8 @@ function ricaricaPosizione(articoloId) {
   lotti.azzera()
   assets.azzera()
   if (!articoloId) return
-  if (richiedeLotto.value) lotti.carica(articoloId, props.documento.magazzino_id)
-  if (richiedeSeriale.value) assets.carica(articoloId, props.documento.magazzino_id)
+  if (richiedeLotto.value) lotti.carica(articoloId, magazzinoPartenza())
+  if (richiedeSeriale.value) assets.carica(articoloId, magazzinoPartenza())
 }
 
 // Scopo: la riga in modifica nel form; l'articolo si ricostruisce dalla riga,
@@ -131,7 +144,7 @@ watch(
           qta: r[f.campoQta] != null ? Number(r[f.campoQta]) : null,
           motivo: r.motivo || '',
           costo_unitario: r.costo_unitario != null ? Number(r.costo_unitario) : null,
-          ubicazione_id: r.ubicazione_id ?? null,
+          ...Object.fromEntries(f.ubicazioni.map((l) => [l.colonna, r[l.colonna] ?? null])),
           lotto_id: r.lotto_id ?? null,
           asset_id: r.asset_id ?? null,
         }
@@ -167,9 +180,9 @@ watch(
   },
 )
 
-// Le ubicazioni sono del MAGAZZINO, una volta per form.
+// Le ubicazioni sono del MAGAZZINO del lato, una volta per form.
 onMounted(() => {
-  if (usaUbicazioni.value) ubicazioni.carica(props.documento.magazzino_id)
+  for (const l of latiUbicazione.value) ubicazioni[l.colonna].carica(props.documento[l.magazzino.colonna])
 })
 
 // ── l'anteprima dei motivi ──────────────────────────────────────
@@ -183,18 +196,24 @@ const fraseMotivo = computed(() => {
   })
 })
 // Il campo che il primo motivo indica (`dettaglio.campo`): si accende, come
-// per `campiErrati`, cosi' si vede DOVE guardare.
-const campoMotivo = computed(() => primoMotivo.value?.dettaglio?.campo ?? null)
+// per `campiErrati`, cosi' si vede DOVE guardare. ⚠️ Il controllo e' chiesto
+// sul magazzino di PARTENZA e chiama la sua ubicazione `ubicazione_id`: nel
+// form e' l'ubicazione del primo lato, che sul trasferimento si chiama
+// `ubicazione_id_da`.
+const campoMotivo = computed(() => {
+  const campo = primoMotivo.value?.dettaglio?.campo ?? null
+  return campo === 'ubicazione_id' ? ubicazionePartenza : campo
+})
 
 watch(
   () => [
     form.value.articolo?.id ?? null,
-    form.value.lotto_id, form.value.asset_id, form.value.ubicazione_id,
+    form.value.lotto_id, form.value.asset_id, form.value[ubicazionePartenza],
   ],
   async ([articoloId, lottoId, assetId, ubicazioneId]) => {
     if (!articoloId) { motivi.value = []; return }
     const mia = versioneMotivi.tag()
-    const params = { magazzino_id: props.documento.magazzino_id, articolo_id: articoloId }
+    const params = { magazzino_id: magazzinoPartenza(), articolo_id: articoloId }
     if (lottoId != null) params.lotto_id = lottoId
     if (assetId != null) params.asset_id = assetId
     if (ubicazioneId != null) params.ubicazione_id = ubicazioneId
@@ -225,15 +244,19 @@ function buildPayload() {
   const payload = {
     articolo_id: form.value.articolo.id,
     [f.campoQta]: form.value.qta,
-    costo_unitario: form.value.costo_unitario,
     // ⚠️ I campi di posizione viaggiano SEMPRE, anche a `null`: in modifica
     //    `null` AZZERA (togliere il lotto), e alla nascita `null` e' NULL. Un
     //    campo non mostrato si manda `null`, cosi' un valore rimasto in
     //    memoria da un articolo precedente non arriva al database.
-    ubicazione_id: usaUbicazioni.value ? form.value.ubicazione_id : null,
+    ...Object.fromEntries(f.ubicazioni.map((l) => [
+      l.colonna, ubicazioneChiesta(l) ? form.value[l.colonna] : null,
+    ])),
     lotto_id: richiedeLotto.value ? form.value.lotto_id : null,
     asset_id: richiedeSeriale.value ? form.value.asset_id : null,
   }
+  // ⛔ Il costo viaggia SOLO sulla famiglia che ce l'ha: sul trasferimento il
+  //    backend rifiuta la chiave.
+  if (f.haCosto) payload.costo_unitario = form.value.costo_unitario
   if (f.conMotivo) payload.motivo = form.value.motivo?.trim() || null
   return payload
 }
@@ -303,7 +326,7 @@ defineExpose({ modificato, chiudiConConferma })
           {{ t(`magazzino.documenti_interni.riga.aiuto_${f.campoQta}`) }}
         </small>
       </div>
-      <div class="form-field">
+      <div v-if="f.haCosto" class="form-field">
         <label>{{ t('magazzino.documenti_interni.riga.campo_costo') }}</label>
         <InputNumber
           v-model="form.costo_unitario"
@@ -327,21 +350,24 @@ defineExpose({ modificato, chiudiConConferma })
     </div>
 
     <!-- ══ La posizione: solo i campi che magazzino e articolo pretendono ══ -->
-    <div v-if="usaUbicazioni || richiedeLotto || richiedeSeriale" class="form-grid-2col">
-      <div v-if="usaUbicazioni" class="form-field">
-        <label>{{ t('magazzino.documenti_interni.riga.campo_ubicazione') }} *</label>
+    <div v-if="latiUbicazione.length || richiedeLotto || richiedeSeriale" class="form-grid-2col">
+      <div v-for="l in latiUbicazione" :key="l.colonna" class="form-field">
+        <label>{{ t(`magazzino.documenti_interni.riga.${l.etichetta}`) }} *</label>
         <Select
-          v-model="form.ubicazione_id"
-          :options="ubicazioni.dati.value"
+          v-model="form[l.colonna]"
+          :options="ubicazioni[l.colonna].dati.value"
           option-label="codice"
           option-value="id"
-          :loading="ubicazioni.loading.value"
+          :loading="ubicazioni[l.colonna].loading.value"
           :placeholder="t('magazzino.documenti_interni.riga.campo_ubicazione_placeholder')"
-          :invalid="acceso('ubicazione_id')"
+          :invalid="acceso(l.colonna)"
           filter
           show-clear
         />
-        <small v-if="ubicazioni.caricati.value && ubicazioni.errore.value" class="app-text-muted">
+        <small
+          v-if="ubicazioni[l.colonna].caricati.value && ubicazioni[l.colonna].errore.value"
+          class="app-text-muted"
+        >
           {{ t('magazzino.documenti_interni.riga.lookup_non_letto') }}
         </small>
       </div>

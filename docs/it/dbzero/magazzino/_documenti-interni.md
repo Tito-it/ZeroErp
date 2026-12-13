@@ -1,4 +1,4 @@
-> **Ultimo aggiornamento**: 10 dicembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 
 ### 📋 I documenti interni di magazzino — la famiglia
 
@@ -23,15 +23,24 @@ da lì: un nome di tabella non arriva mai da chi chiama.
 * **Le colonne** che ogni gesto accetta stanno in una funzione sola
   (`magazzino.fn_documento_interno_colonne_ammesse`), per famiglia, parte e gesto. La
   provenienza del documento si sceglie alla nascita, come il magazzino (partenza e arrivo, per
-  il trasferimento): il verbo di modifica non le accetta. Del magazzino di inventario e
-  rettifica il cambio lo rifiuta anche la tabella; la provenienza delle tre famiglie e i due
-  magazzini del trasferimento li tiene fermi solo la lista del verbo. Lo stato non è mai un
-  campo: ha il suo verbo.
+  il trasferimento): il verbo di modifica non le accetta, e la tabella ne rifiuta il cambio
+  (`E_MAG_DOCUMENTO_MAGAZZINO_IMMUTABILE`, `E_MAG_DOCUMENTO_PROVENIENZA_IMMUTABILE`). Lo stato
+  non è mai un campo: ha il suo verbo.
+* **Lo scaffale di una riga è del magazzino del documento**: quello della testata per
+  inventario e rettifica; nel trasferimento la partenza è del magazzino di partenza e l'arrivo
+  di quello di arrivo. Lo dice la tabella delle righe quando la riga si scrive
+  (`E_MAG_UBICAZIONE_DI_ALTRO_MAGAZZINO`), non la registrazione.
+* **Un trasferimento da un magazzino a sé stesso** sposta merce fra due scaffali, e nasce solo
+  se il magazzino usa le ubicazioni (`E_MAG_TRASFERIMENTO_STESSO_MAGAZZINO_SENZA_UBICAZIONI`, alla
+  nascita): senza, la riga non potrebbe indicarne e il documento non si registrerebbe mai. Per la
+  stessa ragione le ubicazioni di quel magazzino non si spengono mentre un trasferimento così è
+  aperto (`E_MAG_MAGAZZINO_CON_SPOSTAMENTO_FRA_SCAFFALI`).
 
 ### ⭐ Lo stato lo decidono i controlli della tabella
 
 * La **matrice** degli stati: dalla bozza si va a confermato o annullato, da confermato si
-  torna in bozza o si annulla; annullato e registrato non si lasciano.
+  registra o si torna in bozza; annullato e registrato non si lasciano. **Si annulla solo una
+  bozza**: un confermato si riapre, poi si annulla.
 * **Un documento registrato non si storna**: i suoi movimenti restano. Un errore si corregge
   con un documento nuovo: una rettifica, un altro inventario, il trasferimento inverso.
 * **Registrato** lo scrive solo l'operazione di registrazione: chiesto al verbo dello stato è
@@ -41,6 +50,14 @@ da lì: un nome di tabella non arriva mai da chi chiama.
 * **Le righe** si scrivono solo con la testata in bozza (`E_MAG_DOCUMENTO_RIGHE_CONGELATE`),
   e **la testata** si modifica solo in bozza (`E_MAG_DOCUMENTO_TESTATA_CONGELATA`): la prima
   regola la dice la tabella, la seconda il verbo di modifica.
+* **Se si può registrare** lo dice una check sola,
+  [script.fn_check_documento_interno_registrabile](/dbzero/script/funzioni/fn_check_documento_interno_registrabile),
+  che il verbo solleva e che spegne il pulsante «Registra» col suo motivo. Per rettifica e
+  trasferimento guarda anche la merce, movimento per movimento nell'ordine in cui la
+  registrazione li scrive: un'uscita che non trova la merce, o la trova bloccata, e un seriale
+  che entra dove c'è già o esce da dove non è, si dicono prima del clic, coi codici della
+  registrazione. Lo spostamento fra due scaffali dello stesso magazzino non guarda i blocchi:
+  la merce non lascia il magazzino.
 * **Si elimina** solo un documento in bozza (`E_MAG_DOCUMENTO_NON_ELIMINABILE`), e le righe
   vanno con lui.
 * La strada (registrato e cancellazione) la dice
@@ -90,3 +107,7 @@ quando la variabile porta l'id di **quel** documento **e** scrive il proprietari
 tabelle. Prima di uscire la registrazione la spegne. I verbi girano come il proprietario:
 per questo ogni verbo su un documento che esiste **spegne la variabile della sua famiglia**
 prima di scrivere. Accesa dall'applicazione davanti a un verbo, non apre niente.
+
+La porta delle righe fuori dalla bozza ce l'ha il **solo inventario**, perché è l'unico che
+registrando scrive sulle sue righe (la giacenza a sistema e il costo). Le righe di una
+rettifica o di un trasferimento confermati restano ferme anche durante la loro registrazione.

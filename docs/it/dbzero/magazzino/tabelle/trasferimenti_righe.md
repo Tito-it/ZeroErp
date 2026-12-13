@@ -50,19 +50,21 @@
 | Nome | Timing | Evento | Azione |
 |------|--------|--------|--------|
 | trg_magazzino_trasferimenti_righe_a10_sorgente_in_uscita_dlt | AFTER | DELETE | `EXECUTE FUNCTION script.trgfn_sorgente_in_uscita()` |
-| trg_trasferimenti_righe_a05_guard_testata_ins_upd_dlt | BEFORE | INSERT | `EXECUTE FUNCTION magazzino.trgfn_documento_interno_righe_guard_testata('trasferimenti', 'trasferimento_id', 'stato_trasferimento', 'zeroerp.magazzino_posting_trasferimento')` |
-| trg_trasferimenti_righe_a05_guard_testata_ins_upd_dlt | BEFORE | UPDATE | `EXECUTE FUNCTION magazzino.trgfn_documento_interno_righe_guard_testata('trasferimenti', 'trasferimento_id', 'stato_trasferimento', 'zeroerp.magazzino_posting_trasferimento')` |
-| trg_trasferimenti_righe_a05_guard_testata_ins_upd_dlt | BEFORE | DELETE | `EXECUTE FUNCTION magazzino.trgfn_documento_interno_righe_guard_testata('trasferimenti', 'trasferimento_id', 'stato_trasferimento', 'zeroerp.magazzino_posting_trasferimento')` |
+| trg_trasferimenti_righe_a05_guard_testata_ins_upd_dlt | BEFORE | DELETE | `EXECUTE FUNCTION magazzino.trgfn_documento_interno_righe_guard_testata('trasferimenti', 'trasferimento_id', 'stato_trasferimento')` |
+| trg_trasferimenti_righe_a05_guard_testata_ins_upd_dlt | BEFORE | UPDATE | `EXECUTE FUNCTION magazzino.trgfn_documento_interno_righe_guard_testata('trasferimenti', 'trasferimento_id', 'stato_trasferimento')` |
+| trg_trasferimenti_righe_a05_guard_testata_ins_upd_dlt | BEFORE | INSERT | `EXECUTE FUNCTION magazzino.trgfn_documento_interno_righe_guard_testata('trasferimenti', 'trasferimento_id', 'stato_trasferimento')` |
 | trg_trasferimenti_righe_a09_padri_esistenti_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
 | trg_trasferimenti_righe_a09_padri_esistenti_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
-| trg_trasferimenti_righe_a10_articoli_require_attivo_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('catalogo', 'articoli', 'attivo', 'articolo_id', 'id')` |
 | trg_trasferimenti_righe_a10_articoli_require_attivo_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('catalogo', 'articoli', 'attivo', 'articolo_id', 'id')` |
+| trg_trasferimenti_righe_a10_articoli_require_attivo_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('catalogo', 'articoli', 'attivo', 'articolo_id', 'id')` |
 | trg_trasferimenti_righe_a10_assets_require_attivo_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('magazzino', 'assets', 'attivo', 'asset_id', 'id')` |
 | trg_trasferimenti_righe_a10_assets_require_attivo_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('magazzino', 'assets', 'attivo', 'asset_id', 'id')` |
 | trg_trasferimenti_righe_a10_guard_rif_asset_emittente_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_guard_riferimento_stesso_emittente('trasferimento', 'trasferimento_id', 'asset', 'asset_id')` |
 | trg_trasferimenti_righe_a10_guard_rif_asset_emittente_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_guard_riferimento_stesso_emittente('trasferimento', 'trasferimento_id', 'asset', 'asset_id')` |
 | trg_trasferimenti_righe_a10_guard_rif_lotto_emittente_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_guard_riferimento_stesso_emittente('trasferimento', 'trasferimento_id', 'lotto_magazzino', 'lotto_id')` |
 | trg_trasferimenti_righe_a10_guard_rif_lotto_emittente_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_guard_riferimento_stesso_emittente('trasferimento', 'trasferimento_id', 'lotto_magazzino', 'lotto_id')` |
+| trg_trasferimenti_righe_a10_guard_ubicazione_magazzino_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION magazzino.trgfn_documento_interno_righe_guard_ubicazione('trasferimenti', 'trasferimento_id', 'magazzino_id_from', 'ubicazione_id_da', 'magazzino_id_to', 'ubicazione_id_a')` |
+| trg_trasferimenti_righe_a10_guard_ubicazione_magazzino_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION magazzino.trgfn_documento_interno_righe_guard_ubicazione('trasferimenti', 'trasferimento_id', 'magazzino_id_from', 'ubicazione_id_da', 'magazzino_id_to', 'ubicazione_id_a')` |
 | trg_trasferimenti_righe_a10_lotti_require_attivo_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('magazzino', 'lotti', 'attivo', 'lotto_id', 'id')` |
 | trg_trasferimenti_righe_a10_lotti_require_attivo_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('magazzino', 'lotti', 'attivo', 'lotto_id', 'id')` |
 | trg_trasferimenti_righe_a10_ubicazione_a_non_ritirata_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent('magazzino', 'ubicazioni', 'obsoleto_dal', 'ubicazione_id_a', 'id')` |

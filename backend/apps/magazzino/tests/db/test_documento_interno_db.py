@@ -40,6 +40,7 @@ Indice test eseguiti:
 16) DocumentoInternoDbTests.test_la_testata_fuori_da_draft_non_si_modifica — R-2/R-3, 2026-11-23
 17) DocumentoInternoDbTests.test_senza_livello_sull_oggetto_il_verbo_rifiuta — R-2, 2026-11-23
 18) DocumentoInternoDbTests.test_le_lunghezze_dei_testi_sono_quelle_delle_colonne — 2026-11-23
+19) DocumentoInternoDbTests.test_il_trasferimento_su_se_stesso_vuole_le_ubicazioni — §16.9 di brief-db-revisione-magazzino, 2026-12-12
 """
 from __future__ import annotations
 
@@ -63,13 +64,14 @@ from apps.core.tests.db_e2e import (
 )
 from apps.magazzino.db.famiglie import FAMIGLIE, INVENTARI
 from apps.magazzino.db.magazzino_repository import (
-    DOCUMENTI_SORT_COLUMNS,
     MOVIMENTI_SORT_COLUMNS,
     INVENTARIO_RIGHE_SORT_COLUMNS,
     PIANO_SORT_COLUMNS,
+    TRASFERIMENTO_RIGHE_SORT_COLUMNS,
     MagazzinoRepository,
+    documenti_sort_columns,
 )
-from apps.magazzino.services import consultazione_service, magazzino_service
+from apps.magazzino.services import anagrafiche_magazzino_service, consultazione_service, magazzino_service
 
 
 # Il mondo, dopo l'operatore (`_Mondo`): l'azione di registrazione, due
@@ -380,13 +382,21 @@ class DocumentoInternoDbTests(unittest.TestCase):
     def test_ogni_ordinamento_della_whitelist_esegue(self):
         def _prova(cur, m):
             d = self._inventario_confermato(m)
-            for col in DOCUMENTI_SORT_COLUMNS:
-                for verso in ("asc", "desc"):
-                    for fam in ("inventari", "rettifiche"):
-                        magazzino_service.list_documenti(fam, auth_user_id=m.uid, limit=5, order_by=col, order_dir=verso)
+            # Le testate: una whitelist per famiglia (i lati del trasferimento).
+            for f in FAMIGLIE.values():
+                for col in documenti_sort_columns(f):
+                    for verso in ("asc", "desc"):
+                        magazzino_service.list_documenti(f.codice, auth_user_id=m.uid, limit=5, order_by=col, order_dir=verso)
             for col in INVENTARIO_RIGHE_SORT_COLUMNS:
                 for verso in ("asc", "desc"):
                     magazzino_service.list_righe("inventari", d["id"], limit=5, order_by=col, order_dir=verso)
+            # Le righe del trasferimento: i due scaffali, niente costo.
+            t = magazzino_service.crea_documento(
+                "trasferimenti", {"magazzino_id_from": m.mag_a, "magazzino_id_to": m.mag_u},
+            )
+            for col in TRASFERIMENTO_RIGHE_SORT_COLUMNS:
+                for verso in ("asc", "desc"):
+                    magazzino_service.list_righe("trasferimenti", t["id"], limit=5, order_by=col, order_dir=verso)
             for col in PIANO_SORT_COLUMNS:
                 for verso in ("asc", "desc"):
                     magazzino_service.list_piano("inventari", d["id"], limit=5, order_by=col, order_dir=verso)
@@ -453,16 +463,26 @@ class DocumentoInternoDbTests(unittest.TestCase):
             self.assertTrue(per_key["annulla"]["requires_confirm"])
             self.assertFalse(per_key["conferma"]["requires_confirm"])
 
-            # CONFIRM: si registra, si riapre, si annulla. Niente scrittura.
+            # CONFIRM: si registra o si riapre. Niente scrittura, e niente
+            # annullamento: si annulla solo una bozza (Q27 di brief-db-
+            # revisione-magazzino, 2026-12-12), quindi da confermato si passa
+            # da «Riapri».
             magazzino_service.crea_riga(
                 "inventari", doc_id, {"articolo_id": m.art, "qta_contata": "10", "costo_unitario": 7},
             )
             magazzino_service.cambia_stato_documento("inventari", doc_id, {"stato": "CONFIRM"})
             caps = magazzino_service.get_documento("inventari", doc_id)["capabilities"]
-            self.assertEqual({a["target_state"] for a in caps["available_actions"]}, {"DRAFT", "CANCEL"})
+            self.assertEqual({a["target_state"] for a in caps["available_actions"]}, {"DRAFT"})
             self.assertFalse(caps["can_edit_righe"] or caps["can_delete"])
             self.assertTrue(caps["can_registra"])
             self.assertIsNone(caps["can_registra_reason"])
+            # L'altra faccia: cio' che la capability non propone piu', il
+            # guard lo rifiuta.
+            e = self._rifiuto(lambda: magazzino_service.cambia_stato_documento(
+                "inventari", doc_id, {"stato": "CANCEL"},
+            ))
+            self.assertEqual(e.code, "E_MAG_DOCUMENTO_TRANSIZIONE_NON_AMMESSA")
+            self.assertEqual(ErrorTranslator.get_http_status(ErrorTranslator.to_api_error(e)), 409)
 
             # POSTED: nessuna azione, e la nota che dice qual e' la strada.
             magazzino_service.registra_documento("inventari", doc_id)
@@ -612,6 +632,24 @@ class DocumentoInternoDbTests(unittest.TestCase):
                 self, cur, "magazzino.rettifica_righe", riga_rett["id"], {**articolo, "motivo": "ricmotivo"},
                 lambda t: magazzino_service.list_righe("rettifiche", rett["id"], search=t, limit=100)["results"],
             )
+            # Il trasferimento: i due magazzini sono due lati, ognuno col suo
+            # campo; la riga si cerca sull'articolo.
+            trasf = magazzino_service.crea_documento(
+                "trasferimenti", {"magazzino_id_from": m.mag_a, "magazzino_id_to": m.mag_u},
+            )
+            verifica_ricerca_colonna_per_colonna(
+                self, cur, "magazzino.trasferimenti", trasf["id"],
+                {"magazzino_from_codice": mag[m.mag_a][0], "magazzino_to_codice": mag[m.mag_u][0]},
+                lambda t: magazzino_service.list_documenti(
+                    "trasferimenti", auth_user_id=m.uid, search=t, limit=100)["results"],
+            )
+            riga_trasf = magazzino_service.crea_riga(
+                "trasferimenti", trasf["id"], {"articolo_id": m.art, "qta": 1},
+            )
+            verifica_ricerca_colonna_per_colonna(
+                self, cur, "magazzino.trasferimento_righe", riga_trasf["id"], articolo,
+                lambda t: magazzino_service.list_righe("trasferimenti", trasf["id"], search=t, limit=100)["results"],
+            )
             # Il piano si legge anche in bozza: un secondo inventario, non registrato.
             bozza = magazzino_service.crea_documento("inventari", {"magazzino_id": m.mag_a, "data": _ieri()})
             magazzino_service.crea_riga("inventari", bozza["id"], {"articolo_id": m.art, "qta_contata": 3})
@@ -657,7 +695,7 @@ class DocumentoInternoDbTests(unittest.TestCase):
             cur.execute("SELECT id FROM config.sorgenti WHERE codice_interno = 'INVENTARIO'")
             tipo_inventario = int(cur.fetchone()[0])
             repository = MagazzinoRepository()
-            derivato_id = repository.create_documento(INVENTARI, magazzino_id=m.mag_a, campi={
+            derivato_id = repository.create_documento(INVENTARI, magazzini_id=(m.mag_a,), campi={
                 "sorgente_tipo_id": tipo_inventario, "sorgente_id": origine["id"],
                 "sorgente_riga": riga_origine,
             })
@@ -668,7 +706,7 @@ class DocumentoInternoDbTests(unittest.TestCase):
                 (tipo_inventario, origine["id"], riga_origine, None),
             )
             # Il documento intero: `sorgente_riga` NULL, la chiave resta.
-            intero_id = repository.create_documento(INVENTARI, magazzino_id=m.mag_a, campi={
+            intero_id = repository.create_documento(INVENTARI, magazzini_id=(m.mag_a,), campi={
                 "sorgente_tipo_id": tipo_inventario, "sorgente_id": origine["id"],
             })
             letto = magazzino_service.get_documento("inventari", intero_id)
@@ -683,7 +721,8 @@ class DocumentoInternoDbTests(unittest.TestCase):
     #     (`fn_documento_interno_colonne_ammesse`), famiglia per famiglia:
     #     una divergenza sarebbe un 500 al primo uso (`campi_del_gesto`), qui
     #     e' un rosso in CI. La nascita della testata senza la provenienza,
-    #     che il gesto dell'operatore non porta (D-M11).
+    #     che il gesto dell'operatore non porta (D-M11), e senza i magazzini dei
+    #     lati, che sono argomenti del verbo.
     def test_i_lettori_del_backend_sono_il_contratto_del_db(self):
         def _prova(cur, m):
             repository = MagazzinoRepository()
@@ -693,7 +732,11 @@ class DocumentoInternoDbTests(unittest.TestCase):
                         with self.subTest(famiglia=f.codice, parte=parte, gesto=gesto):
                             db = repository.colonne_ammesse(f, parte, gesto)
                             if (parte, gesto) == ("testata", "crea"):
-                                db = db - magazzino_service._PROVENIENZA
+                                # I magazzini dei lati sono argomenti del verbo,
+                                # non chiavi lette: il DB elenca l'arrivo del
+                                # trasferimento (e lo toglie nel verbo), non la
+                                # partenza.
+                                db = db - magazzino_service._PROVENIENZA - {lato.colonna for lato in f.magazzini}
                             self.assertEqual(magazzino_service.chiavi_lette(f, parte, gesto), db)
         self._nel_mondo(_prova)
 
@@ -761,3 +804,40 @@ class DocumentoInternoDbTests(unittest.TestCase):
                         with self.subTest(tabella=tabella, colonna=colonna):
                             self.assertIsNotNone(riga, "colonna assente")
                             self.assertEqual(max_len, riga[0])
+
+    # 19. Il trasferimento da un magazzino a se' stesso (§16.9 di brief-db-
+    #     revisione-magazzino, 2026-12-12): sposta merce fra due scaffali, quindi
+    #     nasce solo in un magazzino che usa le ubicazioni. Il rifiuto e' del DB
+    #     (`trgfn_trasferimenti_guard_stesso_magazzino`): qui si prova che
+    #     ARRIVA al dialog col campo dell'arrivo, l'ultimo scelto. E la porta
+    #     dell'anagrafica: col trasferimento aperto, le ubicazioni di quel
+    #     magazzino non si spengono (`trgfn_magazzini_guard_usa_ubicazioni`),
+    #     col campo dell'interruttore.
+    def test_il_trasferimento_su_se_stesso_vuole_le_ubicazioni(self):
+        def _prova(cur, m):
+            # Senza ubicazioni: rifiutato alla nascita, 400 sul campo d'arrivo.
+            e = self._rifiuto(lambda: magazzino_service.crea_documento(
+                "trasferimenti", {"magazzino_id_from": m.mag_a, "magazzino_id_to": m.mag_a},
+            ))
+            self.assertEqual(e.code, "E_MAG_TRASFERIMENTO_STESSO_MAGAZZINO_SENZA_UBICAZIONI")
+            self.assertEqual(e.fields, ("magazzino_id_to",))
+            self.assertEqual(ErrorTranslator.get_http_status(ErrorTranslator.to_api_error(e)), 400)
+
+            # Con le ubicazioni nasce, e finche' e' aperto le tiene accese.
+            t = magazzino_service.crea_documento(
+                "trasferimenti", {"magazzino_id_from": m.mag_u, "magazzino_id_to": m.mag_u},
+            )
+            self.assertEqual(t["stato"], "DRAFT")
+            e = self._rifiuto(lambda: anagrafiche_magazzino_service.aggiorna_magazzino(
+                m.mag_u, {"usa_ubicazioni": False},
+            ))
+            self.assertEqual(e.code, "E_MAG_MAGAZZINO_CON_SPOSTAMENTO_FRA_SCAFFALI")
+            self.assertEqual(e.fields, ("usa_ubicazioni",))
+            self.assertEqual(ErrorTranslator.get_http_status(ErrorTranslator.to_api_error(e)), 409)
+
+            # Il controesempio: annullato il trasferimento, le ubicazioni si
+            # spengono.
+            magazzino_service.cambia_stato_documento("trasferimenti", t["id"], {"stato": "CANCEL"})
+            letto = anagrafiche_magazzino_service.aggiorna_magazzino(m.mag_u, {"usa_ubicazioni": False})
+            self.assertFalse(letto["usa_ubicazioni"])
+        self._nel_mondo(_prova)

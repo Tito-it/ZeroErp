@@ -1,0 +1,212 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# L'ANNULLO DEL RESO LEGGE LA SUA CHECK: vendite.fn_annulla_reso
+#   Brief: brief-db-revisione-magazzino §16 (Q25 (c)).
+#
+#   I due rifiuti del verbo (ri-spedito, accreditato) erano due EXISTS scritti qui, e il
+#   pulsante ne copiava uno solo. Ora stanno in script.fn_check_reso_annullabile (20261211-18),
+#   con un terzo: la merce che il reso ha caricato e' gia' ripartita. Il verbo solleva il primo
+#   motivo, il pulsante si spegne con lo stesso. Un reso con la merce ripartita, anche a
+#   magazzino ritirato, si ferma qui con E_RESO_ANNULLO_MERCE_USCITA, prima di ogni scrittura,
+#   e non piu' nella primitiva con un codice che parla d'altro. La primitiva resta l'ultima
+#   difesa. Nient'altro cambia.
+#   Firma invariata: permessi e chiamanti restano.
+#   Rollback: forward-only.
+# ------------------------------------------------------------
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261211-19-update-fn-annulla-reso-check-annullabile-mctit.yaml
+
+  - changeSet:
+      id: 20261211-19-update-fn-annulla-reso-check-annullabile
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.fn_annulla_reso: i rifiuti prima di ogni scrittura vengono da
+        script.fn_check_reso_annullabile, la stessa check del pulsante.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_annulla_reso(p_reso_id vendite.resi.id%TYPE)
+               RETURNS void
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              -- rev 2026-11-14 (brief-db-stati-documento-dal-vocabolario, giro 6e): la destinazione e' lo stato
+              --   di annullo (script.fn_stato_abortito_id); E_RESO_STATO_NON_ANNULLABILE dove
+              --   la matrice non ha il passaggio (script.fn_doc_passaggio); lo storno se lo
+              --   stato di partenza e' quello di emissione. Dove sotto si legge DRAFT,
+              --   CONFERMATO o ANNULLATO, vale lo stato che il vocabolario e la matrice
+              --   dicono.
+              -- ⭐ rev 2026-09-28 (brief-db-magazzino-lotto-3-bis-carico-da-reso, D-3b-f):
+              --   VERBO del modello «una scrittura = un verbo». SECURITY DEFINER con
+              --   search_path bloccato (ogni nome qui dentro e' qualificato), testata presa
+              --   FOR UPDATE con il predicato della policy nella WHERE (fuori perimetro:
+              --   E_RESO_NOT_FOUND, no-leak, come prima sotto RLS).
+              -- ⭐ rev 2026-10-25 (20261025-18, brief-modello-documento-vendita §7): il
+              --   permesso dalla riga del passaggio (script.fn_guard_passaggio:
+              --   CONFERMATO -> ANNULLATO chiede conferma_reso, DRAFT -> ANNULLATO il solo
+              --   permesso sul documento, M-4), prima di qualunque scrittura; lo stato del
+              --   reso e quello della bolla dalla scrittura comune (script.fn_doc_scrivi_stato),
+              --   attraverso la porta.
+              -- rev 2026-11-03 (20261103-32, brief-db-addebito-trasporto-ordine §8.1):
+              --   il ri-flip RESO -> CONSEGNATO (non piu' totale) conta solo la MERCE della bolla
+              --   (script.fn_natura_e_merce): un onere non si rende, e senza il
+              --   filtro una bolla con un onere non cambierebbe mai stato.
+              DECLARE
+                  v_utente            config.user_override_azioni.auth_user_id%TYPE;
+                  v_reso              vendite.resi%ROWTYPE;
+                  v_stato            config.stati_doc_reso.codice_interno%TYPE;
+                  v_emissione        config.stati_doc_reso.emissione%TYPE;
+                  v_stato_ann_id     config.stati_doc_reso.id%TYPE;
+                  v_ddt_id           vendite.ddt.id%TYPE;
+                  v_ddt_stato        config.stati_doc_ddt.codice_interno%TYPE;
+                  v_stato_cons_id    config.stati_doc_ddt.id%TYPE;
+                  v_tutto_reso       boolean;
+                  v_ord              RECORD;
+                  v_sorgente_id      config.sorgenti.id%TYPE;
+              BEGIN
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_annulla_reso');
+                  IF p_reso_id IS NULL OR p_reso_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite','fn_annulla_reso','E_VALIDAZIONE',
+                          jsonb_build_object('p_reso_id', p_reso_id),
+                          NULL::uuid, 'p_reso_id deve essere > 0');
+                  END IF;
+
+                  -- La testata, FOR UPDATE, nel perimetro (predicato della policy: DEFINER).
+                  SELECT r.* INTO v_reso
+                    FROM vendite.resi r
+                   WHERE r.id = p_reso_id
+                     AND script.fn_scope_ef_whitelist_via_reso(v_utente, r.id)
+                     FOR UPDATE;
+
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite','fn_annulla_reso','E_RESO_NOT_FOUND',
+                          jsonb_build_object('reso_id', p_reso_id),
+                          NULL::uuid, p_reso_id::text);
+                  END IF;
+
+                  SELECT sdr.codice_interno, sdr.emissione INTO v_stato, v_emissione
+                    FROM config.stati_doc_reso sdr
+                   WHERE sdr.id = v_reso.stato_doc_reso_id;
+
+                  -- Il permesso del passaggio, prima di scrivere qualunque cosa: dalla sua
+                  -- riga della matrice (M-3). Chi fa disfa: l'annullo di un reso CONFERMATO
+                  -- chiede conferma_reso; quello di una bozza solo il permesso sul documento,
+                  -- che controlla il backend (M-4).
+                  -- La destinazione: lo stato di annullo del vocabolario.
+                  v_stato_ann_id := script.fn_stato_abortito_id('vendite.resi'::regclass);
+                  PERFORM script.fn_guard_passaggio(v_utente, 'vendite.resi'::regclass,
+                                                    v_reso.stato_doc_reso_id, v_stato_ann_id);
+
+                  -- Da dove si annulla lo dice la matrice: il passaggio che il guard ha
+                  -- appena letto. Senza, lo stato non e' annullabile.
+                  IF NOT EXISTS (SELECT 1
+                                   FROM script.fn_doc_passaggio('vendite.resi'::regclass,
+                                                                v_reso.stato_doc_reso_id, v_stato_ann_id)) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite','fn_annulla_reso','E_RESO_STATO_NON_ANNULLABILE',
+                          jsonb_build_object('reso_id', p_reso_id, 'stato', v_stato),
+                          NULL::uuid, p_reso_id::text, v_stato);
+                  END IF;
+
+                  -- Si puo' annullare? La check condivisa col pulsante, prima di ogni
+                  -- scrittura: ri-spedito, accreditato, merce gia' ripartita. Si solleva il
+                  -- primo motivo. Da proprietario (DEFINER) la check vede tutto il registro.
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'vendite', 'vendite.fn_annulla_reso',
+                      script.fn_check_reso_annullabile(p_reso_id),
+                      NULL, NULL::uuid,
+                      jsonb_build_object('reso_id', p_reso_id));
+
+                  -- Transizione -> ANNULLATO, dalla scrittura comune: la porta si apre per
+                  -- QUESTO reso.
+                  PERFORM script.fn_doc_scrivi_stato('vendite.resi'::regclass, p_reso_id, v_stato_ann_id);
+
+                  -- Ordine e bolla solo se il reso era emesso: quegli effetti
+                  -- nascono alla conferma, che e' l'emissione (la colonna
+                  -- emissione dello stato di partenza).
+                  IF v_emissione THEN
+                      FOR v_ord IN
+                          SELECT DISTINCT orr.ordine_id
+                            FROM vendite.resi_righe rr
+                            JOIN vendite.ordini_righe orr ON orr.id = rr.ordine_riga_id
+                            JOIN config.tipi_reso tr      ON tr.id = rr.tipo_reso_id
+                           WHERE rr.reso_id = p_reso_id
+                             AND tr.riapre_residuo IS TRUE
+                      LOOP
+                          -- ⭐ rev 2026-10-11: la proiezione e' il building block
+                          --    vendite.fn_ordine_proietta_stato_evasione (brief-db-ddt-righe-evase-dall-ordine).
+                          PERFORM vendite.fn_ordine_proietta_stato_evasione(v_ord.ordine_id);
+                      END LOOP;
+
+                      -- Ri-flip DDT RESO->CONSEGNATO se non piu' reso totale (passaggio di
+                      -- processo: lo scrive questo verbo, con la sola scrittura comune).
+                      SELECT d.id, sdd.codice_interno
+                        INTO v_ddt_id, v_ddt_stato
+                        FROM vendite.ddt d
+                        JOIN config.stati_doc_ddt sdd ON sdd.id = d.stato_doc_ddt_id
+                       WHERE d.id = v_reso.sorgente_id;
+
+                      IF v_ddt_id IS NOT NULL AND v_ddt_stato = 'RESO' THEN
+                          SELECT bool_and(COALESCE(reso_riga.tot, 0) >= dr.quantita)
+                            INTO v_tutto_reso
+                            FROM vendite.ddt_righe dr
+                            LEFT JOIN (
+                                -- rev 2026-07-17 (step 2): fonte unica
+                                -- vw_resi_righe_effettive (CONFERMATE + attive,
+                                -- tutti i tipi). Il ri-flip non filtra il tipo.
+                                SELECT e.ddt_riga_id, SUM(e.quantita) AS tot
+                                  FROM vendite.vw_resi_righe_effettive e
+                                 GROUP BY e.ddt_riga_id
+                            ) reso_riga ON reso_riga.ddt_riga_id = dr.id
+                           WHERE dr.ddt_id = v_ddt_id
+                             AND dr.attivo IS TRUE
+                             -- rev 2026-11-03: solo la merce (un onere non si rende).
+                             AND script.fn_natura_e_merce(dr.natura_vendita_id);
+
+                          IF NOT COALESCE(v_tutto_reso, false) THEN
+                              SELECT id INTO v_stato_cons_id FROM config.stati_doc_ddt
+                               WHERE codice_interno = 'CONSEGNATO' AND attivo IS TRUE;
+                              PERFORM script.fn_doc_scrivi_stato('vendite.ddt'::regclass, v_ddt_id, v_stato_cons_id);
+                          END IF;
+                      END IF;
+                  END IF;
+
+                  -- Lo storno dei carichi: la merce riesce con una riga opposta, al costo e
+                  -- al valore del carico. Se nel frattempo e' gia' uscita di nuovo, l'ha
+                  -- fermato la check qui sopra; la primitiva resta l'ultima difesa.
+                  -- Per DOCUMENTO, tutte le righe, e SEMPRE: decide il registro. Un reso mai
+                  -- confermato non ha carichi e non si scrive niente. «Muove merce» non si
+                  -- chiede: sarebbe una seconda risposta alla stessa domanda.
+                  -- ⛔ Il tipo che manca non e' «niente da stornare»: e' una
+                  --    configurazione rotta, e un annullo che non storna lascerebbe
+                  --    in giacenza merce che non c'e'.
+                  SELECT s.id INTO v_sorgente_id
+                    FROM config.sorgenti s
+                   WHERE s.codice_interno = 'RESO_VENDITA';
+                  IF v_sorgente_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error('vendite', 'vendite.fn_annulla_reso',
+                          'E_CONFIG_MANCANTE',
+                          jsonb_build_object('config', 'config.sorgenti.RESO_VENDITA'),
+                          NULL::uuid, VARIADIC ARRAY['sorgente RESO_VENDITA (config.sorgenti)']);
+                  END IF;
+                  PERFORM 1 FROM magazzino.fn_storna_movimenti_sorgente(
+                                     v_sorgente_id, NULL::bigint[], p_sorgente_id => p_reso_id);
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION vendite.fn_annulla_reso(vendite.resi.id%TYPE) IS
+                  'VERBO dell''annullo di un reso, verso lo stato di annullo del vocabolario; gemello di vendite.fn_conferma_reso. Da uno stato senza il passaggio nella matrice: E_RESO_STATO_NON_ANNULLABILE. SECURITY DEFINER con search_path bloccato; la testata si prende FOR UPDATE nel perimetro di chi agisce (E_RESO_NOT_FOUND). Il permesso e'' quello della riga del passaggio (script.fn_guard_passaggio). Prima di ogni scrittura solleva il primo motivo di script.fn_check_reso_annullabile, la stessa check del pulsante: E_RESO_ANNULLO_CON_RICONSEGNE (il reso e'' gia'' stato ri-spedito), E_RESO_ANNULLO_CON_ACCREDITO (esiste una riga in vendite.resi_righe_accrediti: le rettifiche resterebbero vive e la fatturazione emetterebbe una nota di credito per un reso annullato; l''accredito si annulla prima, con il suo motivo), E_RESO_ANNULLO_MERCE_USCITA (la merce caricata dal reso e'' gia'' ripartita). Il rifiuto per l''accredito, script.fn_check_rinuncia_reversibile e vendite.fn_annulla_accredito_riga_reso leggono lo stesso ponte, e cambiano insieme. Se il reso era confermato: riproietta lo stato degli ordini e riporta la bolla da RESO a CONSEGNATO quando i resi confermati non coprono piu'' tutta la merce. Sempre: storna tutti i carichi che il reso ha a registro (magazzino.fn_storna_movimenti_sorgente), senza ricalcolare se il reso muove merce; la primitiva resta l''ultima difesa. Un tipo di sorgente RESO_VENDITA assente e'' E_CONFIG_MANCANTE, non uno storno saltato. RETURNS void.';

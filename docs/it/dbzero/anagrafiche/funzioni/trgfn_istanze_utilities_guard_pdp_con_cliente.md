@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/trgfn_istanze_utilities_guard_pdp_con_cliente.md" %}
 # ⚙️ Funzione `trgfn_istanze_utilities_guard_pdp_con_cliente`
 
 ```sql

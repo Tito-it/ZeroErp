@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pagamenti.trgfn_vendite_movimenti_sync_contabile_from_riga`
 
-> **Ultimo aggiornamento**: 25 novembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -27,12 +27,14 @@ rifiuta un valore passato dal chiamante che dica un'altra cosa.
 
 ### Il movimento non racconta una storia diversa dalla sua riga
 
-Se il movimento porta `contabile_riga_id`, il trigger legge dalla riga i quattro riferimenti
-(`contabile_id`, `fattura_id`, `billing_account_id`, `scadenza_id`):
+Il trigger scatta all'inserimento e sulle modifiche di `contabile_riga_id`, `contabile_id`,
+`fattura_id` o `billing_account_id`. Se il movimento porta `contabile_riga_id`, legge dalla
+riga i quattro riferimenti (`contabile_id`, `fattura_id`, `billing_account_id`,
+`scadenza_id`):
 
 * un riferimento passato dal chiamante e **diverso** da quello della riga è rifiutato;
 * un riferimento lasciato vuoto, o uguale, passa;
-* in ogni caso, alla fine, i quattro valori sono quelli della riga.
+* quando il trigger scatta, alla fine i quattro valori sono quelli della riga.
 
 ⭐ Per questo i riferimenti del movimento non sono una seconda sorgente di verità: chi scrive il
 movimento non li decide, li riceve.
@@ -60,6 +62,19 @@ attribuita a un documento, e un movimento è per definizione denaro già attribu
 `contabile_riga_id` è facoltativo. Un movimento scritto senza riga non incontra questo trigger:
 fattura e billing account deve portarli lui, o lo ferma il `NOT NULL`. Non è il percorso del
 posting, è il percorso di chi scrive a mano.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Una modifica della sola rata non lo fa scattare.** `scadenza_id` non è fra le colonne del
+  trigger: un aggiornamento che cambia solo la rata del movimento passa senza confronto con la
+  riga.
+* **L'importo non si confronta.** Il movimento copia l'importo dalla riga quando nasce dal
+  posting, ma il trigger non lo legge: un importo diverso da quello della riga, scritto
+  all'inserimento o dopo, passa.
+* **Togliere la riga spegne il controllo.** Un aggiornamento che mette `contabile_riga_id` a
+  vuoto lascia i riferimenti com'erano, e da lì il movimento non incontra più il mirror.
 
 ---
 

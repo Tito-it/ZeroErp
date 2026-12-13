@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/fn_guard_riuso_credenziale_confermato.md" %}
 # ⚙️ Funzione `fn_guard_riuso_credenziale_confermato`
 
 ```sql

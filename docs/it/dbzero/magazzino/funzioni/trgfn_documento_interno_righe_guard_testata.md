@@ -20,6 +20,8 @@ DECLARE
     v_testata     text := TG_ARGV[0];   -- es. 'inventari'
     v_col_fk      text := TG_ARGV[1];   -- es. 'inventario_id'
     v_col_stato   text := TG_ARGV[2];   -- es. 'stato_mag_inventario'
+    -- La GUC dell'operazione che scrive le righe a documento confermato: la
+    -- monta il solo inventario. Senza, in CONFIRM non scrive nessuno.
     v_guc         text := TG_ARGV[3];   -- es. 'zeroerp.magazzino_posting_inventario'
     -- bigint/text e non %TYPE: parametrica su due famiglie (vedi sopra).
     v_ids         bigint[];
@@ -28,9 +30,10 @@ DECLARE
     v_bloccata    boolean;
 BEGIN
     -- Scopo: le righe di un documento interno si scrivono con la testata in
-    --   DRAFT; in CONFIRM scrive solo l'operazione (la GUC che fissa
-    --   qta_sistema, e solo dentro un verbo: chi esegue e' il proprietario,
-    --   D-V1); POSTED e CANCEL sono congelate (D-L2-h). Un UPDATE che
+    --   DRAFT; in CONFIRM scrive solo l'operazione dell'inventario (la GUC che
+    --   fissa qta_sistema, e solo dentro un verbo: chi esegue e' il proprietario,
+    --   D-V1), e la rettifica e il trasferimento, che registrando non scrivono
+    --   righe, non montano la GUC; POSTED e CANCEL sono congelate (D-L2-h). Un UPDATE che
     --   sposta la riga su un'altra testata le controlla entrambe. «Testata
     --   assente» = cascata gia' decisa a monte (DELETE solo in DRAFT): passa.
     IF TG_OP = 'DELETE' THEN
@@ -56,7 +59,8 @@ BEGIN
         -- (la GUC l'app puo' accenderla da se', il proprietario non lo e').
         v_bloccata := CASE v_stato
                           WHEN 'DRAFT'   THEN false
-                          WHEN 'CONFIRM' THEN current_setting(v_guc, true) IS DISTINCT FROM v_id::text
+                          WHEN 'CONFIRM' THEN v_guc IS NULL
+                                            OR current_setting(v_guc, true) IS DISTINCT FROM v_id::text
                                               OR NOT script.fn_is_proprietario_tabella(TG_RELID)
                           ELSE true                 -- POSTED, CANCEL
                       END;
@@ -82,7 +86,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION magazzino.trgfn_documento_interno_righe_guard_testata()
-IS 'Guard delle righe dei documenti interni di magazzino (inventari_righe, rettifiche_righe, trasferimenti_righe; TG_ARGV = tabella testata, colonna FK, colonna di stato, nome della GUC), BEFORE INSERT OR UPDATE OR DELETE: righe scrivibili solo con la testata in DRAFT; in CONFIRM scrive solo l''operazione — la stessa GUC transazionale della porta POSTED (nell''inventario e'' lei a fissare qta_sistema) — e solo dentro un verbo: chi esegue deve essere il proprietario della tabella, script.fn_is_proprietario_tabella(TG_RELID), perche'' la GUC l''app puo'' accenderla da se''; POSTED e CANCEL congelate (E_MAG_DOCUMENTO_RIGHE_CONGELATE, CONFLITTO_STATO). Un UPDATE che sposta la riga controlla entrambe le testate. Testata assente = cascata gia'' ammessa a monte (DELETE solo in DRAFT) o fuori perimetro: passa.';
+IS 'Guard delle righe dei documenti interni di magazzino (inventari_righe, rettifiche_righe, trasferimenti_righe; TG_ARGV = tabella testata, colonna FK, colonna di stato e, solo per l''inventario, il nome della GUC), BEFORE INSERT OR UPDATE OR DELETE: righe scrivibili solo con la testata in DRAFT. In CONFIRM scrive solo l''operazione dell''inventario, che fissa qta_sistema registrando: la stessa GUC transazionale della porta POSTED, e solo dentro un verbo, cioe'' chi esegue dev''essere il proprietario della tabella, script.fn_is_proprietario_tabella(TG_RELID), perche'' la GUC l''app puo'' accenderla da se''. Rettifica e trasferimento non montano la GUC: registrando non scrivono righe, e in CONFIRM non le scrive nessuno. POSTED e CANCEL congelate (E_MAG_DOCUMENTO_RIGHE_CONGELATE, CONFLITTO_STATO). Un UPDATE che sposta la riga controlla entrambe le testate. Testata assente = cascata gia'' ammessa a monte (DELETE solo in DRAFT) o fuori perimetro: passa.';
 ```
 
 </div>

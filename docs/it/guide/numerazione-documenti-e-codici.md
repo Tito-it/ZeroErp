@@ -1,6 +1,6 @@
 # Guida – Numerazione dei documenti e codici automatici
 
-> **Ultimo aggiornamento:** 27 novembre 2026
+> **Ultimo aggiornamento:** 12 dicembre 2026
 >
 > **Destinatari:** chiunque debba capire come nasce un numero o un codice in ZeroErp — sviluppatori database, backend, frontend e analisti funzionali
 >
@@ -59,8 +59,7 @@ porta anche la **forma** del numero che produce: prefisso, suffisso, quante
 cifre, e se l'anno sta dentro il numero.
 
 **Chi lo usa, oggi** — fatture, documenti di trasporto, ordini, commesse, resi
-e, dal 2026-09-15, le **distinte contabili di incasso** (la prima famiglia
-fuori da `vendite`).
+e le **distinte contabili di incasso** (l'unica famiglia fuori da `vendite`).
 
 ⚠️ **Il nome della tabella dice meno di quello che fa.** Si chiama
 `registri_fatturazione` perché all'inizio numerava solo le fatture; oggi numera
@@ -78,7 +77,7 @@ mettere insieme **tre** cose diverse, e non è detto che vengano dallo stesso po
 
 | | Che cos'è | Chi la fornisce |
 | --- | --- | --- |
-| **Il formato** | prefisso, suffisso, quante cifre | il **registro**, per i cinque documenti; il catalogo dei formati per tutto il resto |
+| **Il formato** | prefisso, suffisso, quante cifre | il **registro**, per i documenti numerati sui registri; il catalogo dei formati per tutto il resto |
 | **Il contatore** | chi tiene il conto e fino a quanto è arrivato | il registro **oppure** il catalogo dei formati |
 | **Il momento** | quando il numero viene consegnato | dipende dal documento, e non si centralizza |
 
@@ -115,7 +114,7 @@ momento vive di vita propria. Nessuno deve ricordarsi di riempirlo.
 | **Ordine** | **registro** | **registro** | alla creazione |
 | **Reso** | **registro** | **registro** | quando passa a *confermato* |
 | **Commessa** | **registro** | **registro** | alla creazione |
-| **Distinta contabile** *(dal 2026-09-15)* | **registro** | **registro** | alla creazione |
+| **Distinta contabile** | **registro** | **registro** | alla creazione |
 | Preventivo, contratto, offerta | catalogo formati | catalogo formati | alla creazione |
 | Lotto di fatturazione | catalogo formati | catalogo formati | alla creazione |
 | Cliente, soggetto, fornitore, vettore, PSP, istanza, pratica | catalogo formati | catalogo formati | alla creazione |
@@ -135,9 +134,12 @@ si vede solo guardando le colonne:
   `CMM-ACME-2026-000000001` — e non ha un campo «numero» a parte: quella stringa
   *è* il suo numero. ⭐ Porta però anche l'anno e il registro in **due colonne
   proprie**, come gli altri, e un controllo automatico pretende che il codice e
-  le colonne dicano la stessa cosa (§8-bis). **La distinta contabile fa lo
-  stesso** (`DIS-ACME-2026-0000001`, sette cifre): è il secondo documento con
-  l'identità a stringa, e la ragione è la stessa (§6.4).
+  le colonne dicano la stessa cosa (§8-bis). **La distinta contabile ha la stessa
+  forma** (`DIS-ACME-2026-0000001`, sette cifre): è il secondo documento con
+  l'identità a stringa, e la ragione è la stessa (§6.4). ⚠️ Per la distinta il
+  controllo automatico non c'è, e il database accetta anche un codice scritto da
+  chi crea la distinta: in quel caso registro e anno restano vuoti, e il numero
+  non viene dal registro.
 
 ⚠️ Ne discende una cosa pratica: **chi scrive codice che confronta o ordina i numeri
 non può trattarli tutti allo stesso modo.** Ed è la ragione per cui il controllo
@@ -271,14 +273,14 @@ l'azienda e dove comincia l'anno.
 ⭐ **La commessa è l'unica a usare nove cifre**, ed è per questo che è stata la
 sola a rivelare un difetto altrimenti invisibile — se ne parla al §9.
 
-⭐ **Dal 2026-09-15 vale anche per la distinta contabile di incasso**
+⭐ **Vale anche per la distinta contabile di incasso**
 (`DIS-ACME-2026-0000001`, sette cifre): la stessa forma, per la stessa ragione.
-Il suo codice era un'etichetta da DEFAULT (`VC_…`) e la distinta era l'unico
-documento numerabile che non dichiarava il proprio emittente; oggi lo porta in
-colonna, e un registro `DIS-` per azienda le dà il numero alla creazione, come
-all'ordine. Come e da chi l'emittente si ricava — dato, canale di incasso,
-operatore in sessione, o rifiuto — sta nella scheda di
-[pagamenti.vendite_contabili](/dbzero/pagamenti/manual/vendite_contabili).
+La distinta porta in colonna l'azienda che la emette, e un registro `DIS-` per
+azienda le dà il numero alla creazione, come all'ordine. Come e da chi l'azienda
+si ricava — dato, canale di incasso, operatore in sessione, o rifiuto — sta nella
+scheda di [pagamenti.fn_get_emittente_distinta](/dbzero/pagamenti/funzioni/fn_get_emittente_distinta).
+Le distinte nate prima del registro conservano il loro codice (`VC_…`): non si
+rinumerano (§6.6).
 
 > ⭐ Che la sigla e l'anno stiano *dentro* la stringa non è solo una convenzione
 > di chi la compone: la commessa porta l'anno e il registro anche in **due
@@ -488,8 +490,8 @@ facoltativa, esattamente come la serie
 La chiave è `(registro, anno, serie)`. Un asse `mese` **non c'è**, e non deve
 tornare senza la colonna sui documenti: ⛔ **una dimensione dormiente in una
 chiave è ARMATA, non inutilizzata** — il giorno che qualcuno accendesse un reset
-mensile senza che nessun documento porti il mese, colliderebbero **tutti e
-cinque** i documenti. Se un giorno servirà, l'asse torna **insieme** alla colonna
+mensile senza che nessun documento porti il mese, colliderebbero **tutti** i
+documenti dei registri. Se un giorno servirà, l'asse torna **insieme** alla colonna
 sui documenti, dichiarato come lo è `colonna_serie`.
 
 ### `reset_policy` — la politica del contatore
@@ -541,8 +543,8 @@ prima del merge**, invece che in campo.
 
 ### La commessa: identità a stringa, assi dichiarati lo stesso
 
-`vendite.commesse` è **l'unica delle cinque** la cui identità è una stringa
-nuda, il codice. Dichiara di non avere una serie, e registro e anno — che
+`vendite.commesse` è, con la distinta contabile, **l'unica** famiglia la cui
+identità è una stringa nuda, il codice. Dichiara di non avere una serie, e registro e anno — che
 stanno *dentro* il codice — li porta anche in **due colonne**, come gli altri
 quattro portano la stringa formattata nel campo «numero» accanto alle colonne
 di anno e registro. ⇒ L'invariante «il codice porta la sigla e l'anno che le
@@ -613,7 +615,7 @@ il numero non si ripete e l'anno non serve.
 
 ## 9. Il presidio: nessuna funzione di vendite legge il catalogo dei formati
 
-Prefisso, suffisso e cifre dei cinque documenti stanno **sul registro** (§3). Una
+Prefisso, suffisso e cifre dei documenti numerati sui registri stanno **sul registro** (§3). Una
 funzione che li cercasse ancora nel catalogo dei formati non troverebbe la riga e
 cadrebbe sul valore di ripiego — **sette cifre** — senza nessun errore:
 

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pagamenti.transizioni_stati_contabile`
 
-> **Ultimo aggiornamento**: 3 novembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -59,8 +59,9 @@ dice la bandiera `righe_lavorabili` del
 quadratura col totale dichiarato: l'errore si vede mentre l'operatore è ancora nel flusso,
 non al momento di registrare.
 
-⚠️ La matrice vale sui **cambi** di stato, non sulla nascita: una distinta può nascere in
-uno stato qualunque, e il giro dei fondi fattura crea le sue direttamente in `VALIDATA`.
+⚠️ La matrice vale sui **cambi** di stato, non sulla nascita, e nessun altro controllo dice
+in quale stato una distinta può nascere: la manuale nasce in `BOZZA`, il giro dei fondi fattura
+crea le sue direttamente in `VALIDATA`, e niente impedisce a un `INSERT` uno stato finale.
 
 ---
 
@@ -111,14 +112,41 @@ La sede della matrice è un changeSet di dati che risolve gli stati per `codice_
 — **non** un CSV con gli id, perché gli id del catalogo delle righe non sono un contratto. È
 `runOnChange`: si ri-afferma quando il seme cambia.
 
+La tabella non è nel pannello di configurazione, ma l'applicazione ha `INSERT`, `UPDATE` e
+`DELETE` diretti su di lei. Una transizione accesa vuole i suoi due stati accesi, controllo fatto
+al `COMMIT`.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **La matrice la scrive anche l'applicazione.** Nessun verbo e nessun permesso stanno fra
+  l'applicazione e le righe della matrice: una riga `CHIUSA → BOZZA` scritta da una sessione
+  dell'applicazione riapre una distinta registrata, e il guard la accetta perché la legge qui.
+* **Una distinta può nascere in uno stato finale.** Un `INSERT` in `CHIUSA` dà una distinta
+  registrata che non è passata né dalla validazione né dalla registrazione; un `INSERT` in
+  `ANNULLATA` ne dà una annullata senza il gesto dell'annullo.
+
+---
+
+### Codici errore
+
+* `E_CONTABILE_TRANSIZIONE_NON_AMMESSA`: dal guard che legge la matrice, un cambio di stato che
+  non c'è o è spento.
+* `E_ATTIVO_PADRE_NON_ATTIVO`: al `COMMIT`, una transizione accesa nomina uno stato spento.
+* `E_PADRE_INESISTENTE`: uno dei due stati scritti non esiste.
+
 ---
 
 ### Test
 
-`db/pgtap/pagamenti/test-transizioni-stati-contabili.sql` — il grafo seminato, le uscite da
-`IMPORTATA` assenti, `STORNATA` in nessuna transizione, nessuna transizione dichiarata
-«manuale», una transizione ammessa che passa e una che no, nessuna uscita da uno stato
-finale, la nascita non vincolata dalla matrice.
+* `db/pgtap/pagamenti/test-transizioni-stati-contabili.sql` — il grafo seminato, le uscite da
+  `IMPORTATA` assenti, `STORNATA` in nessuna transizione, nessuna transizione dichiarata
+  «manuale», una transizione ammessa che passa e una che no, nessuna uscita da uno stato
+  finale, la nascita non vincolata dalla matrice. I rifiuti sono provati come errore generico,
+  non per codice.
+* `db/pgtap/pagamenti/test-contabile-guard-chiusura-v1.sql` — fra gli altri casi, il rifiuto
+  `E_CONTABILE_TRANSIZIONE_NON_AMMESSA` per codice.
 
 ---
 

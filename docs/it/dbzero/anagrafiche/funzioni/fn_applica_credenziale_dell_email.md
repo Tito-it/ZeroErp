@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/fn_applica_credenziale_dell_email.md" %}
 # ⚙️ Funzione `fn_applica_credenziale_dell_email`
 
 ```sql

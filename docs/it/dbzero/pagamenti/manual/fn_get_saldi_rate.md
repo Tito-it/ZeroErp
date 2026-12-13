@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `pagamenti.fn_get_saldi_rate`
 
-> **Ultimo aggiornamento**: 3 novembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -20,6 +20,7 @@
 >
 > * [pagamenti.fn_get_saldo_rata](/dbzero/pagamenti/funzioni/fn_get_saldo_rata) — la porta a un elemento: controllo del parametro ed `E_RATA_NON_TROVATA`
 > * [pagamenti.trgfn_vendite_contabili_righe_guard_rata](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_rata) — il guard di capienza, che ci arriva dalla porta a un elemento
+> * [pagamenti.fn_get_saldo_fattura](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura) — il saldo del documento, con una formula sua scritta in parallelo a questa
 >
 > Guide:
 >
@@ -58,8 +59,14 @@ Una porta per rata, a tre letture, regge su una fattura; su uno **scadenzario** 
 aperte, e «aperta» *è* un predicato sul residuo) sono N × 3 letture prima di poter filtrare. Uno
 scadenzario è il perimetro intero per costruzione.
 
-Le tre porte leggono lo stesso nucleo, quindi **non possono divergere**: due sedi del residuo
-divergono alla prima regola nuova, e sono numeri su cui si sollecita un cliente.
+Le tre porte leggono lo stesso nucleo, quindi **non possono divergere** fra loro: due sedi del
+residuo divergono alla prima regola nuova, e sono numeri su cui si sollecita un cliente.
+
+⚠️ Il saldo del **documento** non passa da qui: lo calcola
+[`fn_get_saldo_fattura`](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura) con una formula sua,
+che ripete gli stessi predicati (movimenti attivi, centri di cassa, righe postabili sotto una
+distinta non finale, riga esclusa). Le due formule coincidono finché i predicati restano
+uguali nelle due sedi.
 
 ---
 
@@ -74,8 +81,8 @@ derivata, che nessuno scrive: lo stato della rata si calcola, non si registra.
 
 * I movimenti attivi del documento **senza** `scadenza_id` si attribuiscono alle sue rate in
   ordine di `data_scadenza` (poi `numero_rata`, `id`), fino alla capienza di ciascuna al netto
-  dei movimenti diretti; **l'ultima rata assorbe l'eccedenza**, così la somma dei saldi delle
-  rate è uguale al saldo del documento, sempre.
+  dei movimenti diretti; **l'ultima rata assorbe l'eccedenza**, così, su un documento che ha
+  rate, la somma dei saldi delle rate è uguale al saldo del documento.
 * Lo stesso, in un secondo stadio, per le righe postabili senza rata (`in_lavorazione`): così il
   guard di capienza vede lo spazio che il documento conosce anche **prima** del posting (la riga
   del fondo è in lavorazione finché non si registra).
@@ -113,12 +120,32 @@ spazio c'era prima di me».
 
 ---
 
-### ⭐ Non solleva mai, e somma ciò che chi legge vede
+### ⭐ Non solleva di suo, e somma ciò che chi legge vede
 
-È `STABLE` e `LANGUAGE sql`: **non solleva mai** (una rata invisibile è zero righe; a dire
-`E_RATA_NON_TROVATA` è la porta a un elemento) e il planner può incorporarla nella query che la
-chiama. Gira con i privilegi di chi legge: somma ciò che chi legge vede, e le tabelle lette hanno
-la row security.
+È `STABLE` e `LANGUAGE sql`, e nel suo corpo non c'è nessun errore: una rata invisibile è zero
+righe, e a dire `E_RATA_NON_TROVATA` è la porta a un elemento. Gira con i privilegi di chi
+legge: somma ciò che chi legge vede, e le tabelle lette hanno la row security. Le funzioni
+delle policy possono sollevare a loro volta (per esempio `script.fn_utente_di_sessione`, se la
+sessione non ha un utente), e quell'errore arriva al chiamante attraverso il nucleo.
+
+`has_movimenti` è vero se la rata ha almeno un movimento diretto, oppure se le è stata imputata
+una quota diversa da zero. Non è la stessa domanda del documento: movimenti senza rata che si
+annullano fra loro danno `has_movimenti` vero sul documento e falso sulle sue rate.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Un documento senza rate resta fuori.** Un documento a totale zero non ha rate, ma può
+  ricevere movimenti e righe senza rata: il nucleo non li vede, e la somma dei saldi delle
+  rate (zero rate, zero) non è il saldo del documento.
+* **Una sessione `CLIENTE` riceve un saldo falso.** Fatture e rate hanno una policy per il
+  cliente, movimenti e righe contabili solo per l'operatore: chi entra come cliente vede le
+  sue rate senza nessun movimento, e ogni rata risulta da pagare per intero.
+* **Un rimborso senza rata finisce sulla prima rata.** Se l'eccedenza era su una rata
+  successiva, pagata due volte con movimenti diretti, il rimborso registrato senza rata va per
+  intero sulla prima: la prima risulta «movimento contrario» e quella pagata due volte resta
+  «sovra-incassata», anche quando il documento è in pari.
 
 ---
 

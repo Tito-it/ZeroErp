@@ -24,7 +24,7 @@
 --    8) ... col campo nel contesto
 --    9) una colonna della conferma non si scrive a mano: E_CAMPO_NON_AMMESSO
 --   10) campi che non sono un oggetto: E_SCRIPT_CHIAMATA_NON_VALIDA
---   11) codice gia' usato: esce dal vincolo uq:codice (il backend lo traduce per nome)
+--   11) codice gia' usato: esce dal vincolo uq_emittenti_fiscali_codice (il backend lo traduce per nome)
 --   12) secondo emittente sullo stesso soggetto: esce da uq_emittenti_fiscali_ruolo
 --   il builder
 --   13) dbops.fn_pgtap_crea_emittente crea ancora l'emittente, con la valuta
@@ -159,8 +159,8 @@ SELECT is(
     dbops.fn_pgtap_codice_errore($$SELECT * FROM anagrafiche.fn_crea_emittente_fiscale(
         dbops.fn_pgtap_crea_soggetto_pg('Emittente verbo pgTAP 3'),
         (SELECT a FROM t_sigla))$$),
-    'uq:codice',
-    '11. codice gia'' usato: esce dal vincolo uq:codice');
+    'uq_emittenti_fiscali_codice',
+    '11. codice gia'' usato: esce dal vincolo uq_emittenti_fiscali_codice');
 
 SELECT is(
     dbops.fn_pgtap_codice_errore($$SELECT * FROM anagrafiche.fn_crea_emittente_fiscale(

@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/fn_segna_invito_inviato.md" %}
 # ⚙️ Funzione `fn_segna_invito_inviato`
 
 ```sql

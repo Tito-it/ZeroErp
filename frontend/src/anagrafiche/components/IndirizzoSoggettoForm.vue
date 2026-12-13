@@ -117,7 +117,7 @@ const viaNoResultsGenerale = computed(() =>
           input-id="auto-clone"
           :disabled="disabled"
         />
-        <label for="auto-clone" class="app-text-secondary">{{ t('anagrafiche.indirizzo_soggetto.auto_clone') }}</label>
+        <label for="auto-clone" class="app-text-muted indirizzo-auto-clone-label">{{ t('anagrafiche.indirizzo_soggetto.auto_clone') }}</label>
       </div>
       <div style="display: flex; align-items: center; gap: 0.5rem;">
         <Checkbox
@@ -279,23 +279,23 @@ const viaNoResultsGenerale = computed(() =>
 }
 
 .indirizzo-tipo-tab:hover:not(.indirizzo-tipo-tab--esistente) {
-  color: var(--p-primary-500);
-  border-bottom-color: var(--p-primary-200);
+  color: var(--app-accent-color);
+  border-bottom-color: color-mix(in srgb, var(--app-accent-color) 40%, transparent);
 }
 
 .indirizzo-tipo-tab--attivo {
-  color: var(--p-primary-700);
-  border-bottom-color: var(--p-primary-500);
+  color: var(--app-accent-color);
+  border-bottom-color: var(--app-accent-color);
   font-weight: 600;
 }
 
 .indirizzo-tipo-tab--compilato {
-  color: var(--p-green-700);
-  border-bottom-color: var(--p-green-300);
+  color: var(--app-success-color);
+  border-bottom-color: color-mix(in srgb, var(--app-success-color) 50%, transparent);
 }
 
 .indirizzo-tipo-tab--esistente {
-  color: var(--p-surface-400);
+  color: var(--app-text-muted);
   cursor: not-allowed;
   opacity: 0.6;
 }
@@ -303,10 +303,10 @@ const viaNoResultsGenerale = computed(() =>
 .indirizzo-tipo-titolo {
   font-size: 0.95rem;
   font-weight: 600;
-  color: var(--p-primary-700);
+  color: var(--app-accent-color);
   margin-bottom: 0.5rem;
   padding-bottom: 0.25rem;
-  border-bottom: 1px solid var(--p-surface-200);
+  border-bottom: 1px solid var(--app-border-color);
 }
 
 .indirizzo-tipo-req {
@@ -314,8 +314,8 @@ const viaNoResultsGenerale = computed(() =>
   font-weight: 700;
 }
 
-.app-text-secondary {
-  color: var(--app-text-muted);
-  font-size: 0.85rem;
+/* Il colore e' `app-text-muted` (main.css); qui solo la misura. */
+.indirizzo-auto-clone-label {
+  font-size: var(--app-font-size-sm);
 }
 </style>

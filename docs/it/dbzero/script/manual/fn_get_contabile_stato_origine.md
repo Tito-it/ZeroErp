@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_get_contabile_stato_origine`
 
-> **Ultimo aggiornamento**: 3 novembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -47,8 +47,9 @@ si lavorano ancora. Il **codice** della distinta non lo risponde. I guard lo leg
 sotto la row security, e lo usano solo nel messaggio: chi non vede la distinta ne legge l'id,
 non il numero.
 
-Non allarga niente: il chiamante nomina una distinta che è già la testata della riga che sta
-scrivendo. Che possa poi toccarla lo decidono le policy e i guard di perimetro.
+Nei guard il chiamante nomina una distinta che è già la testata della riga che sta scrivendo, e
+che possa poi toccarla lo decidono le policy e i guard di perimetro. I guard girano coi diritti
+di chi scrive, quindi l'applicazione deve poter eseguire la funzione.
 
 Una distinta inesistente risponde zero righe. Per un guard non è un caso di perimetro: la
 chiave esterna della riga la rende impossibile.
@@ -60,6 +61,14 @@ chiave esterna della riga la rende impossibile.
 Funziona perché la row security delle tabelle è abilitata e **non forzata**, e il proprietario
 della funzione è quello delle tabelle. Con un `FORCE ROW LEVEL SECURITY` va rivista, come le
 sorelle `script.fn_get_sistemazione_di_contabile` e `script.fn_resolve_emittente_fiscale_id`.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Risponde per qualunque distinta, a chiunque la esegua.** L'applicazione può chiamarla
+  direttamente con un id qualsiasi: per una distinta fuori dal suo perimetro sa se esiste, in che
+  stato è e da dove viene.
 
 ---
 

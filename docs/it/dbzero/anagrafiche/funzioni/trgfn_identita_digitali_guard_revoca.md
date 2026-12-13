@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/trgfn_identita_digitali_guard_revoca.md" %}
 # ⚙️ Funzione `trgfn_identita_digitali_guard_revoca`
 
 ```sql

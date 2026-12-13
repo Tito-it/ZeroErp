@@ -30,11 +30,7 @@
     "ui/components/ListaCorrenteSelect.vue": [
       ".p-select"
     ],
-    "vendite/_shared/lineage/DocumentoCollegamentiBar.vue": [
-      ".p-tag"
-    ],
     "vendite/_shared/situazioneMerce/SituazioneMerceBar.vue": [
-      ".p-tag",
       ".p-tag-label"
     ],
     "vendite/components/ApplicaVariazioneDialog.vue": [

@@ -7,7 +7,9 @@
 // navigare alla lista. La mappa chiave->drawer (con import async che spezza il
 // ciclo di import) e' il registro di core/drawerEntita.js.
 import { ref, computed, watch, nextTick, markRaw } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { drawerEntita } from '../drawerEntita'
+import { useNotify } from '../composables/useNotify'
 
 const props = defineProps({
   visible: { type: Boolean, default: false },
@@ -21,6 +23,9 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['update:visible'])
+
+const { t } = useI18n()
+const notify = useNotify()
 
 // Drawer attualmente montato (resta montato-nascosto dopo la chiusura: un
 // solo drawer, costo trascurabile; il prossimo open lo rimpiazza).
@@ -77,7 +82,20 @@ watch(
     // Carica il chunk PRIMA di rendere il drawer, poi rende il componente
     // risolto (mount sincrono). Import deduplicato dalla cache dei moduli.
     let mod
-    try { mod = await entry.load() } catch { return }
+    try {
+      mod = await entry.load()
+    } catch (err) {
+      // Un open sorpassato che fallisce non riguarda piu' nessuno.
+      if (seq !== openSeq.value) return
+      // ⚠️ Chunk non caricato (deploy nuovo con la tab vecchia aperta, rete
+      //    caduta): il clic non apre niente. Va DETTO all'operatore, e il
+      //    genitore va chiuso: col suo `visible` rimasto true il watch non
+      //    riscatterebbe al clic successivo sullo stesso documento.
+      console.error(`Drawer «${tipo}» non caricato`, err)
+      notify.error(t('core.documento_drawer.caricamento_fallito'))
+      emit('update:visible', false)
+      return
+    }
     // Apertura piu' recente vince: scarta i risultati di open sorpassate.
     if (seq !== openSeq.value) return
     resolvedComp.value = markRaw(mod.default ?? mod)

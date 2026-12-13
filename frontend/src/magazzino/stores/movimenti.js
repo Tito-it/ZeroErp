@@ -8,9 +8,10 @@
 // Note: ⭐ Parte PIENA col floor temporale standard su `data_mov`
 //       (`feedback_filtro_data_liste`): e' un archivio che si legge dal
 //       recente, e il default e' `data_mov DESC, id DESC` come nel backend.
-//       ⭐ I due filtri di DEEP-LINK (`inventario_id` / `rettifica_id`: i
-//       movimenti nati dalle righe di QUEL documento) sono filtri come gli
-//       altri, dichiarati qui — cosi' la lista puo' DIRE di essere filtrata su
+//       ⭐ I filtri di DEEP-LINK (uno per famiglia del documento interno,
+//       `filtroMovimenti` di `FAMIGLIE`: `inventario_id`, `rettifica_id`,
+//       `trasferimento_id` — i movimenti nati dalle righe di QUEL documento)
+//       sono filtri come gli altri, dichiarati qui — cosi' la lista puo' DIRE di essere filtrata su
 //       un documento (il chip in pagina), e il chip li toglie. ⚠️ Chi li
 //       applica azzera anche `data_da`: un documento registrato tre mesi fa ha
 //       movimenti piu' vecchi del floor, e il deep-link mostrerebbe una lista
@@ -26,6 +27,7 @@ import { createListaStore } from '../../core/stores/createListaStore'
 import { storeDellaScheda } from '../../core/stores/storeDellaScheda'
 import { defaultFiltroDataDaString } from '../../core/utils/date'
 import { listMovimenti } from '../api/magazzino'
+import { FAMIGLIE } from '../vocabolari'
 
 // ⭐ UNO STORE PER SCHEDA (2026-12-08, giro 5 di
 //    brief-fe-content-tab-piu-schede-stessa-pagina, gruppo 2): due schede
@@ -42,8 +44,7 @@ export const useMovimentiStore = storeDellaScheda('magazzino-movimenti', (id) =>
     sorgente_tipo: null,
     data_da: defaultFiltroDataDaString(),
     data_a: null,
-    inventario_id: null,
-    rettifica_id: null,
+    ...Object.fromEntries(Object.values(FAMIGLIE).map((f) => [f.filtroMovimenti, null])),
   },
   // ⭐ Nessun ordinamento di partenza qui (BE29 di brief-db-revisione-ui):
   //  lo dichiara il preset della lista, il backend lo applica e lo dice in

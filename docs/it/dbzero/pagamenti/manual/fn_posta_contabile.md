@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `pagamenti.fn_posta_contabile`
 
-> **Ultimo aggiornamento**: 3 novembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -19,6 +19,9 @@
 > * [pagamenti.trgfn_vendite_contabili_guard_chiusura](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_chiusura) — perché la chiusura è una conseguenza
 > * [pagamenti.trgfn_vendite_contabili_righe_guard_distinta_finale](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_distinta_finale) — la quarta mossa, il prezzo della chiusura
 > * [pagamenti.trgfn_vendite_contabili_righe_marca_fondo_eseguito](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_marca_fondo_eseguito) — come il fondo si accorge della registrazione
+> * [pagamenti.trgfn_vendite_movimenti_sync_contabile_from_riga](/dbzero/pagamenti/funzioni/trgfn_vendite_movimenti_sync_contabile_from_riga) — il mirror che dà al movimento fattura, cliente, distinta e rata
+> * [pagamenti.fn_crea_distinta_correzione](/dbzero/pagamenti/funzioni/fn_crea_distinta_correzione) — l'atto nuovo con cui si corregge una distinta registrata
+> * [script.trgfn_guard_emittente_scope](/dbzero/script/funzioni/trgfn_guard_emittente_scope) — il guard di scope che giudica la fattura di ogni movimento
 
 ---
 
@@ -40,12 +43,12 @@ Chi preme «registra» ha davanti un elenco; fra quel momento e la registrazione
 può cambiare — un collega abbina una riga, un import ne aggiunge un'altra. Registrare
 qualcosa di diverso da ciò che è stato approvato sarebbe **irreversibile**, quindi chi
 conferma può dichiarare **quante righe pronte aveva davanti e per che totale**: la funzione
-confronta e, se non corrisponde, **rifiuta prima di scrivere qualsiasi cosa**.
+confronta prima di scrivere e, se non corrisponde, **rifiuta**.
 
 ⚠️ I due valori sono **facoltativi ma legati**: o tutti e due o nessuno. Mezza dichiarazione
 non si può verificare, e accettarla in silenzio vorrebbe dire registrare senza controllo
-*credendo* di averlo fatto. Assenti, si registra ciò che c'è: è la strada dei processi
-automatici, che non hanno un operatore che guarda.
+*credendo* di averlo fatto. Assenti tutti e due, il confronto non si fa e si registra ciò che
+c'è. Nessuna funzione del database chiama la registrazione: la chiama l'applicazione.
 
 ---
 
@@ -95,8 +98,10 @@ vedono**, e il controllo di scrittura nega fail-closed. Un'istruzione unica sare
 e sbagliata.
 
 ⚠️ **E le due sono legate dall'elenco degli id scritti, non dal ripetere la stessa
-condizione**: fra l'una e l'altra un'altra sessione può aggiungere una riga alla distinta, e
-ripetere la condizione la porterebbe a «registrata» **senza il suo movimento**. Un secondo
+condizione**: fra l'una e l'altra un'altra sessione può portare a pronta una riga della
+distinta, e ripetere la condizione la porterebbe a «registrata» **senza il suo movimento**.
+Una riga **nuova**, invece, non entra: il suo inserimento aspetta il lucchetto che la funzione
+tiene sulla testata. Un secondo
 movimento per la stessa riga è impossibile per costruzione: lo vieta l'unicità del movimento
 sulla riga.
 
@@ -106,7 +111,13 @@ sulla riga.
 
 La data effettiva è la data di pagamento della riga, o, se manca, la data contabile della
 distinta; data contabile e data di registrazione vengono dalla distinta; la data di
-contabilizzazione è il giorno operativo. Il `meta` del movimento porta l'origine `POSTING`,
+contabilizzazione è il giorno operativo.
+
+⚠️ La data di registrazione della distinta **non è il giorno in cui la si registra**: è quella
+fissata quando la distinta è nata, ed è parte della chiave con cui la si ritrova; per la
+distinta dei fondi fattura è la data della fattura sorgente. Il giorno della registrazione lo
+dice `data_conferma`. La registrazione tardiva, invece, data il suo movimento al giorno
+operativo. Il `meta` del movimento porta l'origine `POSTING`,
 che nel giornale lo distingue da una registrazione tardiva.
 
 ---
@@ -152,6 +163,32 @@ risulta nostra, «Riprendi» e tardiva.
 
 ---
 
+### 🔐 Chi la esegue
+
+La funzione gira con i diritti e la row security di chi la chiama, e l'applicazione la esegue
+direttamente. Il database non chiede il permesso `registra_distinta`: lo chiede l'endpoint.
+Perché la registrazione riesca, chi la chiama deve poter scrivere i movimenti di **ogni**
+fattura delle righe pronte: una riga abbinata alla fattura di un'azienda fuori dal suo
+perimetro fa fallire il guard di scope del movimento, e la registrazione intera torna indietro.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **La dichiarazione e la quadratura guardano un'istantanea, i movimenti un'altra.** I
+  conteggi si fanno prima, l'inserimento dei movimenti rilegge le righe pronte dopo, e il
+  lucchetto sulla testata non ferma la modifica di una riga che c'è già. Una riga portata a
+  pronta da un'altra sessione in quell'intervallo viene registrata senza essere stata
+  dichiarata; una riga a cui cambia l'importo può finire `POSTATA` col valore nuovo e il
+  movimento con quello vecchio.
+* **Il permesso non lo chiede il database.** Chi esegue la funzione registra, se il perimetro
+  glielo consente: la gemella per una riga sola, invece, chiede `registra_distinta` in prima
+  riga.
+* **La dichiarazione è facoltativa.** Una chiamata senza i due valori registra ciò che trova,
+  senza nessun confronto con ciò che una persona ha visto.
+
+---
+
 ### Codici errore
 
 * `E_PAGAMENTI_CHIAMATA_NON_VALIDA` — distinta nulla o non positiva, righe attese negative,
@@ -165,6 +202,8 @@ risulta nostra, «Riprendi» e tardiva.
   cliente appartiene.
 * `E_CONTABILE_STATO_NON_CONFIGURATO` — manca a catalogo lo stato `POSTATA` della riga o
   `CHIUSA` della distinta (tecnico).
+* `E_SCOPE_EMITTENTE` — dal guard di scope del movimento: la fattura di una riga pronta è
+  fuori dal perimetro di chi registra.
 
 ---
 

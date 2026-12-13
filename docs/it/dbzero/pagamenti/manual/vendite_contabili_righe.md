@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pagamenti.vendite_contabili_righe`
 
-> **Ultimo aggiornamento**: 25 novembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -12,6 +12,7 @@
 > * [pagamenti.enti_incasso](/dbzero/pagamenti/tabelle/enti_incasso) — il canale della distinta, che la riga non ripete
 > * [vendite.fatture_fondi_fattura_source](/dbzero/vendite/tabelle/fatture_fondi_fattura_source) — l'atto di fondo fattura da cui nasce una riga del giro dei fondi
 > * [vendite.fatture_scadenze](/dbzero/vendite/tabelle/fatture_scadenze) — la rata a cui la riga imputa il denaro
+> * [pagamenti.vendite_movimenti](/dbzero/pagamenti/tabelle/vendite_movimenti) — il movimento che la riga genera quando si registra
 >
 > Approfondimento viste:
 >
@@ -21,7 +22,15 @@
 >
 > * [pagamenti.trgfn_vendite_contabili_righe_guard_contenuto](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_contenuto) — eliminazione e congelamento del contenuto
 > * [pagamenti.trgfn_vendite_contabili_righe_guard_rata](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_rata) — coerenza e capienza della rata
+> * [pagamenti.trgfn_vendite_contabili_righe_guard_distinta_finale](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_distinta_finale) — l'ingresso sotto una distinta finale, la sola lettura sotto un'annullata
+> * [pagamenti.trgfn_vendite_contabili_righe_guard_stato_dati](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_stato_dati) — fattura e cliente sugli stati che li pretendono
+> * [pagamenti.trgfn_vendite_contabili_righe_guard_transizione](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_transizione) — il grafo degli stati della riga
 > * [pagamenti.trgfn_vendite_contabili_righe_marca_fondo_eseguito](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_marca_fondo_eseguito) — porta l'atto di fondo a `ESEGUITO`
+> * [pagamenti.fn_posta_contabile](/dbzero/pagamenti/funzioni/fn_posta_contabile) — la registrazione: scrive i movimenti e porta le righe a `POSTATA`
+> * [pagamenti.fn_posta_riga_tardiva](/dbzero/pagamenti/funzioni/fn_posta_riga_tardiva) — la registrazione di una riga sospesa sotto una distinta già registrata
+> * [vendite.fn_sync_contabili_fondo_fattura](/dbzero/vendite/funzioni/fn_sync_contabili_fondo_fattura) — scrive le righe del giro dei fondi, in `ABBINATA`
+> * [pagamenti.fn_conferma_sistemazione](/dbzero/pagamenti/funzioni/fn_conferma_sistemazione) — scrive le righe di una sistemazione confermata
+> * [pagamenti.fn_crea_distinta_correzione](/dbzero/pagamenti/funzioni/fn_crea_distinta_correzione) — scrive le righe di segno opposto della correzione, in `DA_ABBINARE`
 > * [script.fn_check_riga_contabile_eliminabile](/dbzero/script/funzioni/fn_check_riga_contabile_eliminabile) — i motivi per cui una riga non si elimina
 > * [script.fn_resolve_emittente_fiscale_id](/dbzero/script/funzioni/fn_resolve_emittente_fiscale_id) — il risolutore dell'emittente che la policy interroga
 > * [vendite.fn_applica_cancellazione_fondo_fattura](/dbzero/vendite/funzioni/fn_applica_cancellazione_fondo_fattura) — l'unico `DELETE` di sistema ammesso, dietro i verbi del fondo, della sistemazione e del reset
@@ -46,6 +55,8 @@ sempre a una distinta, il suo importo non è mai zero, e il suo stato viene dal 
 
 ### Il significato delle colonne che il nome non dice
 
+* `importo` — col segno: positivo un incasso, negativo un rimborso o una correzione. Non è
+  mai zero; la colonna non ha una scala, quindi accetta anche più di due decimali.
 * `riferimento_ente` — il riferimento esterno del flusso (CRO, TRN, identificativo
   dell'operazione).
 * `motivo_sospeso` — perché la riga **non** è stata lavorata.
@@ -70,7 +81,7 @@ racconta.
 riferirsi a una rata: la riga del fondo fattura è esattamente questa, un saldo per
 trasferimento con la fattura e senza la rata. Il guard sui dati dello stato
 ([trgfn_vendite_contabili_righe_guard_stato_dati](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_stato_dati))
-pretende fattura e cliente, non la rata: non è una svista.
+pretende che fattura e cliente ci siano, non la rata: non è una svista.
 
 ---
 
@@ -81,6 +92,29 @@ non lo dichiara impossibile, lo **segnala**, e se qualcuno conferma registra e l
 Senza traccia una forzatura sarebbe un modo di *nascondere* denaro, non di registrarlo. L'elenco
 a valle è [vw_rate_fuori_capienza](/dbzero/pagamenti/views/vw_rate_fuori_capienza); la regola
 sta in [trgfn_vendite_contabili_righe_guard_rata](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_rata).
+
+---
+
+### Chi scrive le righe
+
+Non c'è un verbo della riga: l'applicazione la scrive direttamente, con i privilegi di
+inserimento, modifica e cancellazione sulla tabella, e le regole le applicano i guard. Nel
+database scrivono le righe:
+
+* [fn_posta_contabile](/dbzero/pagamenti/funzioni/fn_posta_contabile) e
+  [fn_posta_riga_tardiva](/dbzero/pagamenti/funzioni/fn_posta_riga_tardiva), che scrivono il
+  movimento e poi portano la riga a `POSTATA`;
+* [vendite.fn_sync_contabili_fondo_fattura](/dbzero/vendite/funzioni/fn_sync_contabili_fondo_fattura),
+  che crea e aggiorna le righe del giro dei fondi in `ABBINATA`;
+* [fn_conferma_sistemazione](/dbzero/pagamenti/funzioni/fn_conferma_sistemazione), che scrive le
+  righe della distinta di una sistemazione;
+* [fn_crea_distinta_correzione](/dbzero/pagamenti/funzioni/fn_crea_distinta_correzione), che
+  scrive le righe di segno opposto in `DA_ABBINARE`;
+* [vendite.fn_applica_cancellazione_fondo_fattura](/dbzero/vendite/funzioni/fn_applica_cancellazione_fondo_fattura),
+  che cancella le righe di un atto di fondo.
+
+Lo stato di nascita non è vincolato dalla matrice: la riga manuale nasce `ABBINATA` quando ha la
+destinazione, `DA_ABBINARE` quando l'operatore dichiara di non averla.
 
 ---
 
@@ -179,6 +213,26 @@ giudicano la distinta (`guard_distinta_finale`, la porta 2 di `guard_contenuto`)
 e origine fuori dalla row security, con
 [script.fn_get_contabile_stato_origine](/dbzero/script/funzioni/fn_get_contabile_stato_origine):
 letta con i diritti di chi scrive, la distinta non ci sarebbe, e il guard lascerebbe passare.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **`POSTATA` non è legata a un movimento.** Il passaggio `ABBINATA → POSTATA` è in matrice e
+  la riga si scrive direttamente, e l'inserimento nasce in qualunque stato: una riga può
+  diventare `POSTATA` senza che il suo movimento esista. Il saldo non la conta, la
+  registrazione la salta, e se viene da un fondo l'atto diventa `ESEGUITO`.
+* **Una riga registrata può lasciare la sua distinta chiusa.** Lo spostamento verso una distinta
+  non finale passa, e su una riga `POSTATA` restano modificabili anche fattura, rata, cliente e
+  importo. Il movimento non si riallinea: riga e movimento raccontano due storie.
+* **L'importo non ha una scala.** Un importo con più di due decimali entra com'è, e il guard di
+  capienza lo confronta con il residuo senza arrotondarlo.
+* **Il cliente non è controllato contro la fattura.** Il guard sui dati pretende che fattura e
+  cliente ci siano, ma un cliente diverso dal titolare della fattura passa, e il movimento lo
+  copia.
+* **`fondo_source_id` si scrive su qualunque riga.** Nessuna regola lega la colonna a una
+  distinta generata dal giro dei fondi né alla fattura dell'atto: una riga manuale che la porta
+  fa diventare `ESEGUITO` l'atto quando si registra, e viene cancellata insieme all'atto.
 
 ---
 

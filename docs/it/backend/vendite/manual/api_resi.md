@@ -66,8 +66,16 @@ export via `ListaExportService`, scope emittente RLS + filtro applicativo).
   gli stessi che spengono il pulsante: magazzino di rientro mancante, rientri
   incompleti, merce non ricollocabile, giorno già contato da un inventario registrato
   (`E_MAG_REGISTRO_CHIUSO`, dal 2026-12-10), rientro oltre l'uscito.
-- Annullo `POST /<id>/annulla/` — storna gli effetti post-conferma; bloccato se
-  già ri-spedito (`E_RESO_ANNULLO_CON_RICONSEGNE`).
+- Annullo `POST /<id>/annulla/` — storna gli effetti post-conferma. Se si può
+  annullare lo dice una check sola, `script.fn_check_reso_annullabile` (dal
+  2026-12-12), di cui il verbo solleva il primo motivo: il reso già ri-spedito
+  (`E_RESO_ANNULLO_CON_RICONSEGNE`), un accredito registrato su una riga
+  (`E_RESO_ANNULLO_CON_ACCREDITO`), la merce che il reso ha riportato e che è già
+  ripartita (`E_RESO_ANNULLO_MERCE_USCITA`, coi numeri della posizione). La stessa
+  check **spegne** «Annulla» nella capability: l'azione porta il primo motivo in
+  `reason` / `reason_key` (`vendite.reso.annulla_reason.{rispedito, con_accrediti,
+  merce_uscita}`) e l'array intero in `reasons`, coi `valori` della frase in quello
+  della merce. Il backend trasporta il blob, non lo ricalcola.
 - Permesso di conferma e annullo: l'azione la dice la **riga del passaggio**
   (`post_passaggio`, guida del modello §6), letta dallo stato corrente; 403 prima
   della transazione, e il verbo la ricontrolla. Oggi `conferma_reso` per la
@@ -273,7 +281,8 @@ credito» promette un documento che poi non si trova.
 consegnato), `E_RESO_QTA_SUPERA_CONSEGNATO` (over-return), `E_RESO_MAGAZZINO_OBBLIGATORIO`,
 `E_RESO_RIENTRI_INCOMPLETI` e `E_RESO_RIENTRO_OLTRE_USCITO` (conferma di un reso che muove merce),
 `E_MAG_REGISTRO_CHIUSO` (409, conferma con la data di un giorno già contato da un inventario registrato),
-`E_RESO_ANNULLO_CON_RICONSEGNE`,
+`E_RESO_ANNULLO_CON_RICONSEGNE`, `E_RESO_ANNULLO_CON_ACCREDITO`, `E_RESO_ANNULLO_MERCE_USCITA` (409: l'annullo
+rifiutato dal primo motivo di `script.fn_check_reso_annullabile`; il pulsante è già spento col motivo),
 `E_RESO_VALIDAZIONE` (400: payload del verbo, chiavi fuori contratto su testata,
 righe e rientri, filtro di stato fuori vocabolario, filtri coda, etichetta fuori
 whitelist), `E_DELETE_DOC_NON_BOZZA` / `E_DELETE_DOC_CON_RIGHE` (409: delete di un reso non

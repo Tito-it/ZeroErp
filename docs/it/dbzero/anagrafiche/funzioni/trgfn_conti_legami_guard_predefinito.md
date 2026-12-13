@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/trgfn_conti_legami_guard_predefinito.md" %}
 # ⚙️ Funzione `trgfn_conti_legami_guard_predefinito`
 
 ```sql

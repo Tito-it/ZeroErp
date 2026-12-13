@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pagamenti.trgfn_vendite_contabili_righe_guard_transizione`
 
-> **Ultimo aggiornamento**: 3 novembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -34,8 +34,9 @@ sulla distinta.
 ### Guarda solo i cambi di stato
 
 * Scatta solo quando cambia lo stato, e se lo stato non cambia davvero non fa niente.
-* ⚠️ Mai sull'inserimento: il giro dei fondi crea le sue righe direttamente in `ABBINATA`, che
-  non è raggiungibile per transizione.
+* ⚠️ Mai sull'inserimento: la matrice dice da dove a dove si passa, non dove si nasce. Una
+  riga nasce in più stati legittimi: `ABBINATA` la riga manuale con la destinazione e quelle del
+  giro dei fondi, `DA_ABBINARE` la riga senza destinazione e quelle della correzione.
 * Una coppia seminata spenta (`attivo = false`) vale come assente: è così che
   `ABBINATA → DA_ABBINARE` è rifiutata.
 
@@ -43,8 +44,8 @@ sulla distinta.
 
 ### ⭐ `POSTATA` è terminale, e chiude un difetto
 
-`POSTATA` è l'unico stato dopo il quale esiste un fatto: il movimento contabile. Non avere
-uscite da lì non è un dettaglio.
+`POSTATA` è lo stato in cui la riga ha prodotto un fatto: il movimento contabile, che la
+registrazione scrive prima di portarla lì. Non avere uscite da lì non è un dettaglio.
 
 🔴 Il giro dei fondi fattura
 ([vendite.fn_sync_contabili_fondo_fattura](/dbzero/vendite/funzioni/fn_sync_contabili_fondo_fattura))
@@ -72,6 +73,14 @@ I `BEFORE ROW` scattano in ordine **alfabetico**. Su `vendite_contabili_righe` q
 viene dopo il guard del contenuto, quello della distinta finale, quelli del perimetro, quello
 della rata e quello sui dati. È l'ordine giusto: se la distinta è chiusa non ha senso discutere
 del bagaglio della riga, né del suo percorso.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **`POSTATA` si raggiunge senza movimento.** `ABBINATA → POSTATA` è in matrice, e la matrice
+  non sa chi scrive: un aggiornamento diretto dello stato, o un inserimento che nasce già
+  `POSTATA`, produce una riga registrata senza il suo movimento.
 
 ---
 

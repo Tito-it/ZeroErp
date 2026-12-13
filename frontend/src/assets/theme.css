@@ -106,6 +106,16 @@
   --app-border-radius: var(--p-border-radius-md);         /* 6px: lo stesso di preview/sidebar */
   --app-focus-ring: var(--p-focus-ring-color);            /* l'anello di fuoco */
   --app-space-sm: 0.5rem;                                 /* la spaziatura piccola (gap, padding) */
+  --app-border-radius-sm: var(--p-border-radius-sm);      /* 4px: schede, chip, voci di un elenco */
+  --app-border-radius-lg: var(--p-border-radius-lg);      /* 8px: i bordi di un pannello che sale dal fondo */
+
+  /* Misure INTERNE di PrimeVue, per chi deve comporre una larghezza attorno a
+   * un suo controllo (il campo decimale a frecce impilate della matrice
+   * utilities). Restano agganciate alla libreria, ma solo qui: il componente
+   * chiede la misura per nome nostro. Il ripiego vale finche' lo stile del
+   * componente PrimeVue non e' caricato (i token di componente nascono con lui). */
+  --app-inputnumber-button-width: var(--p-inputnumber-button-width, 2.5rem);
+  --app-form-field-padding-x: var(--p-form-field-padding-x, 0.75rem);
 
   /* ===== Larghezze dei FILTRI di lista (BB `FiltriLista`) =====
    * ⭐ L'UNITA' e' la larghezza minima di un filtro leggibile, ed e' la stessa
@@ -168,6 +178,8 @@
    * attiva). Il componente non scrive mai `--p-primary-color`: se l'accento
    * cambia, cambia qui. */
   --app-accent-color: var(--p-primary-color);
+  /* Il testo SOPRA un fondo pieno d'accento (il numero di `app-action-badge`). */
+  --app-accent-contrast-color: var(--p-primary-contrast-color);
 
   /* Dato che viene dal SOGGETTO e non dal ruolo o dall'istanza: il bordo delle
    * schede ereditate nei drawer di contatti, conti bancari e indirizzi. */
@@ -188,6 +200,46 @@
    * Primo consumer: lo spinner «fatturazione in corso» nella lista gruppi
    * fatturabili, dove la riga resta a video mentre il job viene lavorato. */
   --app-in-corso-color: var(--p-primary-color);
+
+  /* Testo che APRE qualcosa (chip-link, etichette che si espandono, azioni
+   * suggerite dall'AI). Distinto dall'accento: l'accento dice cio' che e'
+   * attivo, il link cio' che si puo' cliccare. Oggi la tinta e' la stessa. */
+  --app-link-color: var(--p-primary-color);
+  --app-link-hover-color: var(--p-primary-300);
+
+  /* Pulsante-icona nel colore d'accento (classe `app-accent-icon-btn`) sotto
+   * il mouse. ⚠️ In dark il fondo e' una tinta dell'accento, non
+   * `primary-50`: quello, su fondo scuro, era un lampo chiaro. */
+  --app-accent-hover-color: var(--p-primary-300);
+  --app-accent-hover-bg: color-mix(in srgb, var(--p-primary-color) 14%, transparent);
+
+  /* La stella dei PREFERITI (sidebar, home, voce preferita). */
+  --app-preferito-color: var(--p-yellow-400);
+
+  /* Dato che viene dal RUOLO o dall'ISTANZA, non dal soggetto: il bordo delle
+   * schede proprie nei drawer di contatti, conti bancari e indirizzi. Fa
+   * coppia con `--app-fonte-soggetto-color`. */
+  --app-fonte-ruolo-color: var(--p-blue-300);
+
+  /* Tab filtrata dal CONTESTO globale attivo (il puntino accanto al titolo). */
+  --app-contesto-color: var(--p-blue-400);
+
+  /* La UTILITY di un'opzione nei lookup ricchi (il badge accanto al nome, in
+   * `app-lookup-badge--utility`): un'etichetta, non una gravita'. */
+  --app-utility-color: var(--p-blue-500);
+
+  /* Il badge con le iniziali dell'OPERATORE in topbar: celeste pastello, lo
+   * stesso nei due modi (e' un'identita', non una superficie). */
+  --app-operatore-badge-color: var(--p-blue-600);
+  --app-operatore-badge-bg: var(--p-blue-50);
+  --app-operatore-badge-border: var(--p-blue-200);
+
+  /* Interruttore SPENTO disegnato a mano (il segno di sola lettura della BOM):
+   * binario, bordo e pomello. In dark ricalca il ToggleSwitch di Aura. Acceso
+   * prende l'accento. */
+  --app-switch-track-bg: var(--p-surface-700);
+  --app-switch-track-border: var(--p-surface-600);
+  --app-switch-knob-bg: var(--p-surface-400);
 
   /* ===== Grafici (dashboard) ===== */
   /* Coppia stato transitato/fermo dei donut dashboard fatturazione.
@@ -256,6 +308,7 @@
   --app-ai-msg-assistant-border: var(--p-surface-700);
   --app-ai-avatar-user-border: var(--p-blue-800);
   --app-ai-avatar-assistant-border: var(--p-primary-800);
+  --app-ai-avatar-user-color: var(--p-blue-400);
   --app-ai-shadow: 0 8px 32px rgba(0, 0, 0, 0.35), 0 2px 8px rgba(0, 0, 0, 0.25);
 
   /* ===== Context chip (topbar) ===== */
@@ -326,6 +379,13 @@
   --app-btn-delete-color: var(--p-red-500);
   --app-btn-delete-hover-color: var(--p-red-700);
   --app-btn-delete-hover-bg: var(--p-red-50);
+  /* Voce di menu di CAUTELA (`app-menu-item-warn`): un controllo, quindi
+   * l'arancio di `severity="warn"` di PrimeVue, non il giallo tenue di
+   * `--app-severity-warn`. In dark l'hover e' una tinta, non `orange-50`
+   * (su fondo scuro un lampo chiaro); il light resta quello di prima. */
+  --app-btn-warn-color: var(--p-orange-500);
+  --app-btn-warn-hover-color: var(--p-orange-300);
+  --app-btn-warn-hover-bg: color-mix(in srgb, var(--p-orange-500) 14%, transparent);
   /* Pulsante "Genera PDF" / scarica PDF (motore documentale).
    * Stesso colore di delete (rosso PDF naturale) ma semantica diversa:
    * usato nelle toolbar drawer/sezioni dove un'azione produce/scarica
@@ -467,6 +527,20 @@
   --app-ai-avatar-user-border: var(--p-blue-200);
   --app-ai-avatar-assistant-border: var(--p-primary-200);
   --app-ai-shadow: 0 8px 32px rgba(0, 0, 0, 0.1), 0 2px 8px rgba(0, 0, 0, 0.06);
+
+  /* Link e pulsante-icona d'accento: su bianco l'hover scurisce. */
+  --app-link-hover-color: var(--p-primary-700);
+  --app-accent-hover-color: var(--p-primary-700);
+  --app-accent-hover-bg: var(--p-primary-50);
+
+  /* Voce di menu di cautela: su bianco l'hover scurisce su fondo chiaro. */
+  --app-btn-warn-hover-color: var(--p-orange-700);
+  --app-btn-warn-hover-bg: var(--p-orange-50);
+
+  /* Interruttore spento: binario chiaro, pomello bianco. */
+  --app-switch-track-bg: var(--p-surface-200);
+  --app-switch-track-border: var(--p-surface-400);
+  --app-switch-knob-bg: var(--p-surface-0);
 }
 
 /* Tablet: sidebar collassata piu' stretta.

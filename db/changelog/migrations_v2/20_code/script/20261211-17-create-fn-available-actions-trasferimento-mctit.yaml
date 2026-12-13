@@ -1,0 +1,51 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA CAPABILITY DEL TRASFERIMENTO INTERNO: script.fn_available_actions_trasferimento
+#   Brief: brief-db-revisione-magazzino §16 (Q8 (a)).
+#
+#   Il backend chiama la capability per entita': inventario e rettifica hanno il loro
+#   involucro, il trasferimento no, e dall'applicazione non c'era una strada. La regola sta
+#   gia' in script.fn_available_actions_documento_interno, che gestisce le tre famiglie:
+#   l'involucro la chiama e basta, come gli altri due. INVOKER e STABLE, di PUBLIC come le
+#   sorelle (linee-guida-sql §11.8: le INVOKER restano a PUBLIC).
+#   Rollback: forward-only.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261211-17-create-fn-available-actions-trasferimento-mctit.yaml
+
+  - changeSet:
+      id: 20261211-17-create-fn-available-actions-trasferimento
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_available_actions_trasferimento: involucro della capability dei documenti interni
+        per il trasferimento, come quelli di inventario e rettifica.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_available_actions_trasferimento(
+                  p_trasferimento_id magazzino.trasferimenti.id%TYPE)
+              RETURNS jsonb
+              LANGUAGE plpgsql
+              STABLE
+              AS $function$
+              -- Scopo: la capability di un trasferimento interno per il detail API.
+              --   Involucro: vedi fn_available_actions_inventario.
+              BEGIN
+                  RETURN script.fn_available_actions_documento_interno('TRASFERIMENTO', p_trasferimento_id);
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_available_actions_trasferimento(magazzino.trasferimenti.id%TYPE) IS
+                  'Capability di un trasferimento interno di magazzino per il detail API: involucro di script.fn_available_actions_documento_interno(''TRASFERIMENTO'', id), dove sta la regola, una sola per le tre famiglie di documenti interni. Esiste perche'' il backend chiama la capability per entita''. NULL se il trasferimento non si legge.';

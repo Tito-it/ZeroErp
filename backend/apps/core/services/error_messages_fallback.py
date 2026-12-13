@@ -893,15 +893,22 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
         "corrente). Segnalare al supporto citando il request_id."
     ),
     "E_MAG_DOCUMENTO_MAGAZZINO_IMMUTABILE": (
-        "Il magazzino di un inventario o di una rettifica non si cambia: il "
-        "documento nasce dentro il suo magazzino. Se il magazzino e' "
-        "sbagliato, annullare il documento e aprirne uno nuovo in quello "
+        "Il magazzino di un documento interno non si cambia (per il "
+        "trasferimento: partenza e arrivo): il documento nasce dentro i suoi "
+        "magazzini. Se il magazzino e' sbagliato, annullare il documento e "
+        "aprirne uno nuovo coi magazzini giusti."
+    ),
+    "E_MAG_DOCUMENTO_PROVENIENZA_IMMUTABILE": (
+        "La provenienza di un documento interno non si cambia: il documento "
+        "resta legato a quello da cui e' nato. Se il riferimento e' "
+        "sbagliato, annullare il documento e aprirne uno nuovo dal documento "
         "giusto."
     ),
     "E_MAG_DOCUMENTO_NON_ELIMINABILE": (
-        "Il documento non si puo' eliminare: solo una bozza si elimina. Per "
-        "chiudere un documento confermato, annullarlo; un documento "
-        "registrato si corregge con una rettifica. Rileggere lo stato."
+        "Il documento non si puo' eliminare: solo una bozza si elimina. Un "
+        "documento confermato si riporta prima in bozza, e da li' si elimina "
+        "o si annulla; un documento registrato si corregge con una "
+        "rettifica. Rileggere lo stato."
     ),
     "E_MAG_DOCUMENTO_NON_TROVATO": (
         "Documento di magazzino non trovato: non esiste, oppure non e' "
@@ -920,26 +927,27 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     ),
     "E_MAG_DOCUMENTO_RIGHE_CONGELATE": (
         "Le righe del documento non si modificano piu': si scrivono solo in "
-        "bozza. Per correggere un documento confermato riportarlo in bozza o "
-        "annullarlo e rifarlo; uno registrato si corregge con una rettifica. "
-        "Rileggere lo stato."
+        "bozza. Per correggere un documento confermato riportarlo in bozza e "
+        "correggerlo li', oppure, dalla bozza, annullarlo e rifarlo; uno "
+        "registrato si corregge con una rettifica. Rileggere lo stato."
     ),
     "E_MAG_DOCUMENTO_SENZA_RIGHE": (
         "Il documento non ha righe: niente da registrare. Aggiungere le "
         "righe (riportandolo in bozza, se serve) e ripetere, oppure "
-        "annullarlo."
+        "riportarlo in bozza e annullarlo."
     ),
     "E_MAG_DOCUMENTO_TESTATA_CONGELATA": (
         "I dati della testata non si modificano piu': si cambiano solo in "
-        "bozza. Per correggere un documento confermato riportarlo in bozza o "
-        "annullarlo e rifarlo; uno registrato si corregge con una rettifica. "
-        "Rileggere lo stato."
+        "bozza. Per correggere un documento confermato riportarlo in bozza e "
+        "correggerlo li', oppure, dalla bozza, annullarlo e rifarlo; uno "
+        "registrato si corregge con una rettifica. Rileggere lo stato."
     ),
     "E_MAG_DOCUMENTO_TRANSIZIONE_NON_AMMESSA": (
         "Il passaggio di stato richiesto non e' ammesso dallo stato in cui il "
         "documento si trova: la registrazione parte da un documento "
-        "confermato, una bozza va prima confermata, un documento registrato o "
-        "annullato non cambia piu'. Rileggere lo stato."
+        "confermato, una bozza va prima confermata, si annulla solo una bozza "
+        "(un confermato va prima riportato in bozza), un documento registrato "
+        "o annullato non cambia piu'. Rileggere lo stato."
     ),
     "E_MAG_GEMELLA_NON_TROVATA": (
         "L'entrata di un trasferimento non trova l'uscita gemella da cui "
@@ -993,6 +1001,12 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
         "si decide prima del primo carico e non si cambia piu'. Se serve un "
         "magazzino organizzato diversamente, crearne uno nuovo e trasferirci "
         "la merce."
+    ),
+    "E_MAG_MAGAZZINO_CON_SPOSTAMENTO_FRA_SCAFFALI": (
+        "Nel magazzino e' ancora aperto un trasferimento fra i suoi scaffali: "
+        "adesso le ubicazioni non si spengono. Registrare il trasferimento, "
+        "oppure annullarlo (se e' confermato, prima si riporta in bozza); poi "
+        "spegnere le ubicazioni."
     ),
     "E_MAG_MAGAZZINO_EMITTENTE_IMMUTABILE": "L'azienda di un magazzino non si cambia: il magazzino nasce dentro la sua azienda. Creare un magazzino nell'azienda giusta.",
     "E_MAG_MAGAZZINO_NON_TROVATO": (
@@ -1053,6 +1067,10 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
         "stesso emittente."
     ),
     "E_MAG_TRASFERIMENTO_STESSA_POSIZIONE": "In un trasferimento dentro lo stesso magazzino partenza e arrivo coincidono: servono due ubicazioni diverse.",
+    "E_MAG_TRASFERIMENTO_STESSO_MAGAZZINO_SENZA_UBICAZIONI": (
+        "Il magazzino non usa le ubicazioni: un trasferimento da li' a li' "
+        "non sposterebbe niente. Scegliere come arrivo un altro magazzino."
+    ),
     "E_MAG_UBICAZIONE_DI_ALTRO_MAGAZZINO": (
         "L'ubicazione indicata non e' del magazzino del documento, oppure "
         "non e' piu' attiva: scegliere un'ubicazione attiva di quel "
@@ -1378,6 +1396,12 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_RESO_ACCREDITO_SUPERA_RIGA_FATTURA": "L'accredito supera la quantita' fatturata dalla riga di fattura indicata.",
     "E_RESO_ANNULLO_CON_ACCREDITO": "Il reso ha un accredito registrato: annullare prima l'accredito sulla riga, poi il reso.",
     "E_RESO_ANNULLO_CON_RICONSEGNE": "Il reso e' gia' stato ri-spedito: non e' annullabile.",
+    "E_RESO_ANNULLO_MERCE_USCITA": (
+        "Il reso non si annulla: la merce che ha riportato e' gia' ripartita, "
+        "e il magazzino non puo' andare sotto zero. Riportare la merce in "
+        "quella posizione, oppure lasciare il reso confermato e correggere "
+        "con una rettifica."
+    ),
     "E_RESO_DA_DDT_TRASFERIMENTO": "Una bolla di trasferimento fra depositi non genera un reso: la merce e' rimasta nostra.",
     "E_RESO_DDT_NON_CONSEGNATO": "Il DDT sorgente non e' in stato CONSEGNATO: reso non ammesso.",
     "E_RESO_EMITTENTE_BA_INCOERENTE": "Emittente fiscale non coerente col cliente del reso.",

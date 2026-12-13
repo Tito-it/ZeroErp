@@ -50,9 +50,9 @@ from apps.core.services.payload_helpers import (
 )
 from apps.magazzino.db.famiglie import FAMIGLIE, INVENTARI, FamigliaDocumentoInterno
 from apps.magazzino.db.magazzino_repository import (
-    DOCUMENTI_SORT_COLUMNS,
     PIANO_SORT_COLUMNS,
     MagazzinoRepository,
+    documenti_sort_columns,
     righe_sort_columns,
 )
 from apps.magazzino.services._helpers import (
@@ -79,7 +79,7 @@ E_DOCUMENTO_NON_TROVATO = "E_MAG_DOCUMENTO_NON_TROVATO"
 E_RIGA_NON_TROVATA = "E_MAG_DOCUMENTO_RIGA_NON_TROVATA"
 
 # ⭐ Il VOCABOLARIO degli stati, specchio DICHIARATO del `CHECK`
-# (`chk_mag_inventari_stato` / `chk_mag_rettifiche_stato`): lo pinna
+# (`chk_mag_<famiglia>_stato`, uno per famiglia): lo pinna
 # `tests/db/test_stati_documento_interno.py` con `valori_check`.
 STATI_DOCUMENTO_INTERNO: tuple[str, ...] = ("DRAFT", "CONFIRM", "POSTED", "CANCEL")
 # Gli stati che una PERSONA puo' chiedere. ⛔ `POSTED` non c'e': lo scrive
@@ -148,6 +148,17 @@ _CHECK_CONSTRAINTS: dict[str, tuple] = {
     ),
     "chk_mag_rettifiche_righe_asset_qta_unitaria": (
         E_VALIDAZIONE, "Con un seriale la quantita' e' uno (in valore assoluto).", "qta_delta",
+    ),
+    "chk_mag_trasferimenti_qta_pos": (
+        E_VALIDAZIONE, "La quantita' spostata deve essere maggiore di zero.", "qta",
+    ),
+    "chk_mag_trasferimenti_righe_asset_qta_unitaria": (
+        E_VALIDAZIONE, "Con un seriale la quantita' e' uno.", "qta",
+    ),
+    # Partenza e arrivo sullo stesso scaffale non spostano niente. Il campo
+    # acceso e' l'arrivo: e' quello che l'operatore sceglie per ultimo.
+    "chk_mag_trasferimenti_righe_ubicazioni_distinte": (
+        E_VALIDAZIONE, "L'ubicazione di arrivo deve essere diversa da quella di partenza.", "ubicazione_id_a",
     ),
     # Il blocco manuale dice PER CHI e': il soggetto o una nota (un'attesa senza
     # sorgente, soggetto ne' nota e' una riga muta — manual movimenti_attesi).
@@ -219,13 +230,17 @@ def _riga_o_404(
 #    prima che il DB risponda con la FK (400 senza contesto) o col require
 #    del padre attivo (`E_ATTIVO_PADRE_NON_ATTIVO`, 409, con nella frase i
 #    nomi delle tabelle, non una frase per chi ha scelto da una tendina).
-def _magazzino_o_400(repository: MagazzinoRepository, magazzino_id: int) -> dict[str, Any]:
+#    `campo` e' la chiave del corpo (il lato: `magazzino_id`, nel
+#    trasferimento `magazzino_id_from` / `magazzino_id_to`): si accende quella.
+def _magazzino_o_400(
+    repository: MagazzinoRepository, magazzino_id: int, campo: str = "magazzino_id",
+) -> dict[str, Any]:
     magazzino = repository.get_magazzino(magazzino_id)
     ErrorManager.require(
         magazzino is not None,
         code=E_VALIDAZIONE,
         message="Magazzino inesistente, non attivo, ritirato o fuori dal tuo perimetro.",
-        context={"field": "magazzino_id", "magazzino_id": magazzino_id},
+        context={"field": campo, campo: magazzino_id},
         function_name=_FN,
     )
     assert magazzino is not None
@@ -255,7 +270,7 @@ def list_documenti(
 ) -> dict[str, Any]:
     f = famiglia(codice_famiglia)
     order_by, order_dir = ordinamento_validato(
-        order_by, order_dir, colonne=DOCUMENTI_SORT_COLUMNS,
+        order_by, order_dir, colonne=documenti_sort_columns(f),
         function_name=f"{_FN}.list_documenti",
     )
     stato = validate_enum_param(
@@ -317,7 +332,7 @@ def _lettura_testata(f: FamigliaDocumentoInterno) -> Lettura:
 
 
 # Scopo: Le chiavi che il backend sa LEGGERE per (famiglia, parte, gesto),
-#        senza le identita' che il verbo riceve come argomento (il magazzino
+#        senza le identita' che il verbo riceve come argomento (i magazzini
 #        della testata). Sono le colonne del DB per il gesto dell'operatore:
 #        un test sul DB vero le confronta con `fn_documento_interno_colonne_
 #        ammesse` (la nascita della testata senza la provenienza).
@@ -326,32 +341,39 @@ def chiavi_lette(f: FamigliaDocumentoInterno, parte: str, gesto: str) -> frozens
     return chiavi_lettura(lettura)
 
 
-# Scopo: Crea la BOZZA: il magazzino (obbligatorio, e decide tutto il resto:
-#        e' l'argomento del verbo), la data, e — solo inventario — la
-#        descrizione. Le chiavi le dice il DB (lista «crea» della testata).
+# Scopo: Crea la BOZZA: i magazzini dei lati (obbligatori, e decidono tutto
+#        il resto: sono gli argomenti del verbo — `magazzino_id`, nel
+#        trasferimento `magazzino_id_from` e `magazzino_id_to`), la data, e —
+#        solo inventario — la descrizione. Le chiavi le dice il DB (lista
+#        «crea» della testata).
+# ⚠️ Partenza e arrivo dello STESSO magazzino sono ammessi: e' lo spostamento
+#    fra scaffali (nota di dominio `_documenti-interni`). Due aziende diverse
+#    le rifiuta il DB.
 def crea_documento(codice_famiglia: str, payload: dict[str, Any]) -> dict[str, Any]:
     f = famiglia(codice_famiglia)
     repository = MagazzinoRepository()
+    colonne_magazzini = tuple(lato.colonna for lato in f.magazzini)
     lettura = _lettura_testata(f)
-    lettura["interi"] = {"magazzino_id": False}
+    lettura["interi"] = dict.fromkeys(colonne_magazzini, False)
     campi = _PAYLOAD.campi_del_gesto(
         payload,
-        ammesse=(repository.colonne_ammesse(f, "testata", "crea") - _PROVENIENZA) | {"magazzino_id"},
+        ammesse=(repository.colonne_ammesse(f, "testata", "crea") - _PROVENIENZA) | set(colonne_magazzini),
         lettura=lettura,
         function_name=f"{_FN}.crea_documento",
-        obbligatori=("magazzino_id",),
+        obbligatori=colonne_magazzini,
     )
-    magazzino_id = campi.pop("magazzino_id")
-    _magazzino_o_400(repository, magazzino_id)
+    magazzini_id = tuple(campi.pop(colonna) for colonna in colonne_magazzini)
+    for colonna, magazzino_id in zip(colonne_magazzini, magazzini_id, strict=True):
+        _magazzino_o_400(repository, magazzino_id, colonna)
     with _db_errors("crea_documento"):
-        doc_id = repository.create_documento(f, magazzino_id=magazzino_id, campi=campi)
+        doc_id = repository.create_documento(f, magazzini_id=magazzini_id, campi=campi)
     return get_documento(codice_famiglia, doc_id)
 
 
 # Scopo: Aggiorna la testata per DELTA (lista «modifica» del DB: la data, e la
 #        descrizione dove c'e'). Fuori da `DRAFT` risponde il verbo
 #        (`E_MAG_DOCUMENTO_TESTATA_CONGELATA`, 409).
-# ⛔ `magazzino_id` non e' fra le chiavi: si sceglie alla nascita.
+# ⛔ I magazzini non sono fra le chiavi: si scelgono alla nascita.
 def aggiorna_documento(codice_famiglia: str, doc_id: int, payload: dict[str, Any]) -> dict[str, Any]:
     f = famiglia(codice_famiglia)
     repository = MagazzinoRepository()
@@ -470,7 +492,7 @@ def list_piano(
     ErrorManager.require(
         f.ha_piano,
         code=E_VALIDAZIONE,
-        message=f"Il piano esiste solo per l'inventario, non per la {f.singolare}.",
+        message=f"Il piano esiste solo per l'inventario, non per il documento «{f.singolare}».",
         function_name=f"{_FN}.list_piano",
     )
     order_by, order_dir = ordinamento_validato(
@@ -517,15 +539,20 @@ def list_righe(
 #        nascita e in modifica (le due liste del DB coincidono). L'articolo
 #        come UUID canonico; quantita' e costo come Decimal ESATTI (bool e NaN
 #        rifiutati: il rigore sta nel BB); `null` svuota un nullable
-#        (togliere il lotto). Il motivo solo sulla famiglia che lo porta.
+#        (togliere il lotto). Il motivo e il costo solo sulla famiglia che li
+#        porta; gli scaffali sono i lati (due nel trasferimento).
 def _lettura_riga(f: FamigliaDocumentoInterno) -> Lettura:
     return {
         "testi": {"motivo": (True, MAX_MOTIVO_RIGA)} if f.con_motivo else {},
-        "interi": {"ubicazione_id": True, "lotto_id": True, "asset_id": True},
+        "interi": {
+            **{lato.colonna: True for lato in f.ubicazioni},
+            "lotto_id": True,
+            "asset_id": True,
+        },
         "altri": {
             "articolo_id": _PAYLOAD.require_uuid,
             f.col_qta: _PAYLOAD.require_decimal,
-            "costo_unitario": _PAYLOAD.optional_decimal,
+            **({"costo_unitario": _PAYLOAD.optional_decimal} if f.ha_costo else {}),
         },
     }
 

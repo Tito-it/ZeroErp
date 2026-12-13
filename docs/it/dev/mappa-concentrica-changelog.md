@@ -145,7 +145,7 @@ riceve documenti fiscali. I token monouso si scrivono solo dai verbi. Ritirati l
 shop, il controllo pubblico dell'email e il modello di invito dello shop. ⚠️ Il cantiere **non è
 chiuso** (vedi l'ultimo tema). Vedi
 [archivio](work-done/2026/brief-db-accessi-area-clienti-storia.md),
-[brief vivo](work-in-progress/brief-db-accessi-area-clienti.md).
+[brief vivo](work-done/2026/brief-db-accessi-area-clienti.md).
 
 **Interfaccia — La stessa pagina in più schede.** Trentasette pagine si aprono anche due volte: ogni
 scheda ha i suoi filtri e il suo stato, un pannello laterale resta alla scheda che l'ha aperto, e una
@@ -170,7 +170,7 @@ di qualità: [database](qualita-db-indicatori.md) (salgono debito e trigger) e
 (giro 4), i documenti interni (giro 5), i metadati e la guida. *Area clienti*: il secondo giro sui
 token monouso, il modulo d'ingresso del cliente, la prova dalla porta vera, che cosa diventa il
 negozio. Decisi e non iniziati: il [permesso sul
-sotto-oggetto](work-in-progress/brief-db-be-fe-permessi-sotto-oggetti.md) (4-12) e la [mail del
+sotto-oggetto](work-done/2026/brief-db-be-fe-permessi-sotto-oggetti.md) (4-12) e la [mail del
 documento stampato](work-in-progress/analisi-email-documenti-stampati.md) (1-12). Aperti e non
 iniziati: i [temi del cliente](work-in-progress/clienti-temi-aperti.md) e il
 [reseller](work-in-progress/brief-db-reseller.md). ⛔ **La CI**: l'ultima corsa del periodo (PR #423)
@@ -354,7 +354,7 @@ dopo il secondo fattore. Il **reseller** (aperto il 27-11) aspetta D-R-0, a che 
 [brief-db-revisione-anagrafiche.md](work-done/2026/brief-db-revisione-anagrafiche.md),
 [brief-db-storico-scrivibile-dall-app.md](work-done/2026/brief-db-storico-scrivibile-dall-app.md),
 [analisi-modello-area-clienti.md](work-in-progress/analisi-modello-area-clienti.md),
-[brief-db-accessi-area-clienti.md](work-in-progress/brief-db-accessi-area-clienti.md),
+[brief-db-accessi-area-clienti.md](work-done/2026/brief-db-accessi-area-clienti.md),
 [brief-db-reseller.md](work-in-progress/brief-db-reseller.md).
 
 ---

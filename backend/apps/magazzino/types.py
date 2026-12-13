@@ -3,7 +3,7 @@
 # Copyright (C) 2026 Tid (Michele Carlo Titini)
 # Doc: Python
 # Scopo: TypedDict delle righe DB del dominio `magazzino` — il documento
-#        interno (inventario / rettifica) e le sue righe, il piano di un
+#        interno (inventario / rettifica / trasferimento) e le sue righe, il piano di un
 #        inventario, la ricevuta del posting, la disponibilita' e il registro
 #        dei movimenti.
 # Note: I nomi delle chiavi seguono le colonne del database (e i
@@ -13,6 +13,11 @@
 #       nome della quantita' e' FISICO (`qta_contata` / `qta_delta`) perche' e'
 #       cio' che la lista a catalogo chiede alla riga — due chiavi, non una
 #       `qta` che nasconderebbe quale delle due famiglie si sta leggendo.
+#       ⭐ Il trasferimento (2026-12-12) ha DUE magazzini e DUE scaffali, coi
+#       nomi dei suoi lati (`famiglie.Lato`): `magazzino_id_from` /
+#       `magazzino_from_codice`…, `ubicazione_id_da` / `ubicazione_da_codice`…
+#       I campi di un lato ci sono solo sulla famiglia che lo ha: per questo
+#       testata e riga sono `total=False`.
 # ------------------------------------------------------------
 
 from datetime import date, datetime
@@ -24,7 +29,7 @@ from typing import Any, TypedDict
 #  Il documento interno (testata)
 # ══════════════════════════════════════════════════════════════════
 
-class DocumentoInternoRow(TypedDict):
+class DocumentoInternoRow(TypedDict, total=False):
     id: int
     uid: str
     data: date
@@ -39,6 +44,15 @@ class DocumentoInternoRow(TypedDict):
     # Decide se la riga vuole l'ubicazione (D-L2-m): il form la mostra SOLO
     # se vero, e la primitiva la pretende/vieta di conseguenza.
     magazzino_usa_ubicazioni: bool
+    # Solo trasferimento: i due lati, partenza e arrivo.
+    magazzino_id_from: int
+    magazzino_from_codice: str
+    magazzino_from_descrizione: str
+    magazzino_from_usa_ubicazioni: bool
+    magazzino_id_to: int
+    magazzino_to_codice: str
+    magazzino_to_descrizione: str
+    magazzino_to_usa_ubicazioni: bool
     descrizione: str | None
     righe_count: int
     # ⭐ La provenienza nella grammatica del modello (giro M.2 di
@@ -77,15 +91,16 @@ class PianoRiepilogo(TypedDict):
 class RigaDocumentoInternoRow(TypedDict, total=False):
     id: int
     # ⚠️ La FK verso la testata ha il nome FISICO della famiglia
-    # (`inventario_id` / `rettifica_id`): arriva con quel nome.
+    # (`inventario_id` / `rettifica_id` / `trasferimento_id`): arriva con quel nome.
     articolo_id: str
     articolo_codice: str
     articolo_descrizione: str
     articolo_requires_lotto: bool
     articolo_requires_serial: bool
-    # Una delle due, per famiglia.
+    # Una delle tre, per famiglia.
     qta_contata: Decimal
     qta_delta: Decimal
+    qta: Decimal
     # Solo inventario: la scrive il posting (`fn_posta_inventario`).
     qta_sistema: Decimal | None
     # Solo rettifica.
@@ -93,6 +108,11 @@ class RigaDocumentoInternoRow(TypedDict, total=False):
     costo_unitario: Decimal | None
     ubicazione_id: int | None
     ubicazione_codice: str | None
+    # Solo trasferimento: lo scaffale di partenza e quello di arrivo.
+    ubicazione_id_da: int | None
+    ubicazione_da_codice: str | None
+    ubicazione_id_a: int | None
+    ubicazione_a_codice: str | None
     lotto_id: int | None
     lotto_codice: str | None
     asset_id: int | None

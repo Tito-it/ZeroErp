@@ -1235,7 +1235,7 @@ const fotoCessa = useFotografiaDialog(() => ({ data: cessaDialogData.value }), {
       @update:model-value="onListinoChange"
       :disabled="isEdit && (isLocked('listino_id') || righeCount > 0)" />
     <small v-if="isEdit && righeCount > 0 && !isLocked('listino_id')"
-      style="color: var(--p-yellow-700, #b45309);">
+      class="app-text-warn">
       <i :class="STATUS_ICONS.ERRORE" />
       {{ t('vendite.contratti.hint_listino_lock_righe', { n: righeCount }) }}
     </small>

@@ -9,7 +9,8 @@
 > Quando un residuo si chiude, la voce si **toglie** da tutti e due i posti (non si marca ✅). I percorsi
 > `work-done/…` e `work-in-progress/…` sono relativi a `docs/it/dev/`.
 >
-> Ultima revisione: 2026-12-09 (chiusa «La coerenza tra codice fiscale e sesso»: il guard nel DB col lotto L1 dell'iscrizione, la copia del BE ritirata in `6b973d2bc`); il 2026-12-08 (pratiche: anello3 archiviata, il suo percorso corretto; l'immutabilità parla per prima: il brief chiuso e archiviato, i quattro debiti del §12 qui); il 2026-12-06 (l'analisi dei contratti: il documento v1 archiviato senza essere avviato, l'idea entra qui); il 2026-12-04 (le colonne «predefinito»: la parte DB fatta, resta il FE; anagrafiche: la revisione chiusa e archiviata, i residui qui; il `tx_id` dei guard:
+> Ultima revisione: 2026-12-13 (chiuse le colonne «predefinito», tolti gli ultimi due slot dal FE; l'`error_detail` spezzato nel digest, ora la riga compatta unisce le righe; i due residui di `VersioneDrawer`, i prezzi del kit in sola lettura fuori bozza e lo spec dei motivi; dalla voce dei lettori del `tx_id` esce il ripiego di `_resolve_tx_id`; entra la richiesta al DB dei legami della distinta in un periodo); il 2026-12-12 (entrati i residui di `brief-db-accessi-area-clienti`, chiuso e archiviato); il 2026-12-12 (chiusa «Diagrammi di stato»: lotto, corsa e task-run disegnati in `guide/fatturazione.md` dalle matrici del DB); il 2026-12-12 (riverificate le voci sul codice e su dbdev: nessuna chiusa per il codice; poi chiuse l'indice `"uq:codice"`, rinominato dal DB e dal BE, e i colori PrimeVue nei componenti, portati a zero dal FE fuori da `theme.css`, li presidia `npm run guard:token-tema`; tolta su decisione di Tid la voce di `simplejwt`, già all'ultima release, e quella di `DocumentoDrawerHost` che tace sul drawer che non si carica, comportamento voluto; delle colonne
+> «predefinito» resta al FE uno slot in meno); il 2026-12-09 (chiusa «La coerenza tra codice fiscale e sesso»: il guard nel DB col lotto L1 dell'iscrizione, la copia del BE ritirata in `6b973d2bc`); il 2026-12-08 (pratiche: anello3 archiviata, il suo percorso corretto; l'immutabilità parla per prima: il brief chiuso e archiviato, i quattro debiti del §12 qui); il 2026-12-06 (l'analisi dei contratti: il documento v1 archiviato senza essere avviato, l'idea entra qui); il 2026-12-04 (le colonne «predefinito»: la parte DB fatta, resta il FE; anagrafiche: la revisione chiusa e archiviata, i residui qui; il `tx_id` dei guard:
 > la bonifica chiusa e archiviata in `work-done/2026/brief-db-tx-id-dei-guard.md`, la voce esce); il 2026-12-03 (il `tx_id` dei guard: 137 funzioni, riletto il conteggio); il 2026-12-02: i titoli IVA: il brief della restituzione del plafond chiuso, D-T10-3-bis e
 > D-T10-12 restano qui; il 2026-12-01: lo storico, il brief chiuso, i residui restano qui; l'unità catastale
 > lasciata da un'istanza cancellata, da D-SP-4).
@@ -46,10 +47,7 @@
     al 2026-10-26 nessun profilo li aveva, e senza nessuno emette, attiva o cessa quei documenti. Di Tid;
   - **due rami del preventivo senza strada dall'interfaccia** (§18.4): la riaccettazione di un preventivo già
     accettato (aggiorna la sola modalità di fatturazione) e «Genera pratica» (`genera_pratica`). Ritirarli o dar
-    loro un accesso. Di Tid;
-  - **`DocumentoDrawerHost` tace sul drawer che non si carica** (`catch { return }`): il click su una tappa dei
-    «Passaggi» non fa niente, senza avviso né console (visto a video il 2026-10-31). Proposto un avviso. FE, con
-    l'ok di Tid.
+    loro un accesso. Di Tid.
 - **Residui di `work-done/2026/collaudo-in-app-capability-annidata-e-prezzi-autorizzati.md`** (ereditati il
   2026-10-24 dal collaudo passato, §3; la riga di `test-preventivi-approvazione-prezzo.sql` è uscita da
   `baseline-rossi-ci.tsv` il 2026-11-01, `223269431`):
@@ -62,6 +60,15 @@
   chiusura, §11.5.4 e riga 10; il giro degli smoke su `dev.smoke`, B-11, è fatto, confermato da Tid il 2026-11-29):
   - **`vendite.fatture.utility_id NOT NULL`** (§10.9, facoltativa): l'unico creatore applicativo la
     pretende già, molte fixture pgTAP inseriscono fatture senza. Di Tid.
+- **Residui di `work-done/2026/brief-db-accessi-area-clienti.md`** [DB, poi BE/FE] (dalla chiusura, 2026-12-12,
+  §0 «La chiusura»): i debiti hanno un brief loro,
+  `work-in-progress/brief-db-accessi-area-clienti-residui.md`, **aperto, non iniziato**, con le decisioni D-RS-1 …
+  D-RS-3 già prese (Tid, 2026-12-12): i builder pgTAP del soggetto estero e il test 8; «Altri accessi» sui clienti
+  della veste per azienda (il quarto parametro di `dbops.fn_pgtap_crea_cliente`); la categoria per insieme in
+  `vw_accessi_sistema` e nella lista degli operatori; il bersaglio di `E_SOGGETTO_NO_CONTATTI`. Riparte la sessione
+  DB col via e il range di Tid. Fuori dal brief: **D-M6** (il negozio) resta in
+  `work-in-progress/analisi-modello-area-clienti.md` §7, che aspetta il cantiere del negozio; il **collaudo a
+  video** (§5-bis compreso, l'iscrizione da sé) è il copione `work-in-progress/collaudo-in-app-accessi-clienti-invito-e-porta.md`.
 - **Residui di `work-done/2026/brief-db-revisione-anagrafiche.md`** (dalla chiusura, 2026-12-04, §11 e §32; i giri
   chiusi sono in `work-done/2026/brief-db-revisione-anagrafiche-storia.md`), nessuno bloccante:
   - **`anagrafiche` sul verbo, per tutte le specializzazioni insieme**: fornitori, vettori, PSP e le altre
@@ -70,8 +77,6 @@
   - **le pagine delle tre ombre di `storico`** (`storico/manual/indirizzi.md`, `indirizzi_dettaglio.md`,
     `stradario.md`): nel formato vecchio, e dicono cose non vere sullo storico (per esempio «il trigger logga
     l'eccezione senza bloccare»: la solleva). Con la revisione dello schema `storico` (storia §18.4). Doc;
-  - **l'indice `"uq:codice"`** di `anagrafiche.emittenti_fiscali` (la sigla dell'emittente), coi due punti nel nome:
-    da rinominare in un giro di forma (§36.6). DB;
   - **la descrizione di `sync_auth_user_expired_daily` nel seed `80_data/sql/dbops/processi.csv`**: dice «disattiva
     gli utenti Django la cui identita e scaduta», mentre il job riallinea nei due versi; la riga ritirata
     `sync_auth_user_active` porta il nome di un brief (§36.6). DB;
@@ -96,9 +101,6 @@
     (`OSError`, `ConnectionError`), che è la tassonomia lasciata al BE dal §4.2. BE;
   - **`SMOKE_GIRO_FALLITO`** copre sia il tetto di tempo sia lo script uscito con 2 (§12): si separa quando lo
     smoke avrà un caso reale da instradare diversamente. BE;
-  - **`error_detail` con la riga `CONTEXT:`** (§5, visto nel collaudo del 2026-10-18): per un errore PL/pgSQL
-    `registered_job` scrive `str(exc)`, che porta il `CONTEXT` del driver su una riga nuova, e il digest stampa la
-    voce spezzata. BE;
   - **il `%TYPE` mancato del giro 1** (§10.1-bis): debito noto, deciso di non riscrivere (Tid, 2026-10-16). DB.
 - **Residui di `work-done/2026/brief-db-dati-fiscali-e-societari-del-soggetto.md`** (ereditati il 2026-10-14 dalla
   chiusura):
@@ -174,18 +176,6 @@
     cancello (§7, decisione del team DB e di Tid);
   - la **postura in sola lettura** di `dbops.presidi` e `dbops.presidi_testi` per l'app (§8.1): oggi il loop
     dei grant di `ci_apply` dà anche la scrittura. Non chiesta, da decidere.
-- **Le colonne «predefinito» delle liste col `formato = predefinito`** (richiesta al team DB, 2026-11-26, nata
-  dall'estrazione del BB FE `PredefinitoSegno`, frontend-standards §«Predefinito — la voce scelta fra le altre»).
-  La parte DB è fatta il 2026-12-04: nel seed `80_data/sql/ui/lista_colonna.csv` passano a `formato = predefinito`
-  le righe 269 (lista 19, `is_default` del billing account), 311 (lista 24, modelli di documento), 665 (lista 58,
-  preset, spenta), 902 (lista 80, magazzini) e 1193 (lista 116, `principale` delle porte dell'azienda: la porta
-  principale è la voce scelta fra le altre, una per azienda; decisione di Tid, 2026-12-04). Applicate (Tid) il
-  2026-12-04, dal mirror `runOnChange` del CSV.
-
-  Resta al FE: togliere i tre slot `#cell-is_default` / `#cell-predefinito` di `EmittenteFiscaleBillingAccountTab`,
-  `TemplateDocumentiSearchTable` e `MagazziniSearchTable`, che rendono già il BB. La lista 116 non ha slot. Il
-  tooltip della puntina dice «Predefinito» anche sulla colonna «Principale»: accettato. L'export non cambia: il
-  booleano resta «Sì»/«No».
 - **`HTML_MARKDOWN_BLOCKS` si sceglie ma non fa niente** (BE `documenti`, ereditato il 2026-10-04
   dalla chiusura di `work-done/2026/brief-db-vocabolari-versione-template.md` §5.6): il valore sta nel
   vocabolario `documenti.formati_template` (la Decisione 4, «markdown solo per blocchi controllati»),
@@ -201,16 +191,15 @@
   quindi cambiare riga o uscire butta cio' che si e' scritto. Il rimedio esiste ed e' provato sui
   documenti: fotografia nel form (`useDrawerFormPreserve`) + `confermaCambio` di `useFormInline`.
   Non fatto con il resto perche' non e' un drawer documento e ha form propri: un giro a se'.
-- **Residui di `work-done/2026/brief-db-stati-documento-dal-vocabolario.md`** (FE, ereditati il 2026-11-15 dalla
-  chiusura, giro 6f-ter):
-  - ⏭️ **i prezzi del kit di una versione non in bozza non si vedono**: `VersioneDrawer.openBundleDialog` non
-    apre il dialog quando `prezzi_bundle_blocco_*` della versione dice un motivo, quindi su una versione attiva o
-    chiusa i prezzi dei componenti non si leggono. Strada: aprirlo in sola lettura (la scrittura resta del guard
-    `trgfn_listini_righe_comp_guard_immutabilita_v5`). Miglioria, non un difetto del modello;
-  - ⏭️ **`VersioneDrawer.vue` senza uno spec sui motivi del registro**: le sei azioni (`AGGIUNGI_RIGA_LISTINO`,
-    `VARIA_PREZZI_LISTINO`, `PREZZI_BUNDLE_LISTINO`, `PERIODICITA_KIT_LISTINO`, `MODIFICA_RIGA_LISTINO`,
-    `RETTIFICA_RIGA_LISTINO`) leggono il motivo con `useAzioneRiga`, che ha il suo spec; il cablaggio nel drawer
-    (quale riga, versione o riga di listino, dà il motivo a quale gesto) non ne ha uno.
+- **I legami della distinta in un periodo non hanno una sede nel DB** (DB poi BE, nata il 2026-12-13 dalla
+  revisione del preview dei prezzi del kit di una versione di listino). `ListiniRepository.list_bundle_preview`
+  legge i legami del kit il cui periodo tocca quello della versione, e per farlo ricopia in SQL il filtro della
+  distinta (`attivo` + `validita && v.validita`): `catalogo.fn_distinta_alla_data` risponde a «di che cosa è
+  fatto il kit a una data», non a un periodo. È la copia che BE13 di `brief-db-revisione-catalogo` vietava
+  («una copia diverge»). Richiesta al team DB: una funzione del catalogo, sorella di `fn_distinta_alla_data`,
+  che dia i legami di un padre in un `daterange` (colonne della struttura del legame più `valido_dal`,
+  `valido_al` e se il legame copre tutto il periodo). Il BE la adotta dopo, togliendo la copia; fino ad allora
+  la copia resta com'è, col suo commento.
 - 🟡 **IVA per cassa: i residui del cantiere** (DB, ereditati il 2026-10-03 dalla chiusura
   di `work-done/2026/brief-db-esigibilita-iva-per-cassa-emittente.md` §12):
   **R-DB-1** — i riepiloghi IVA **memorizzati** dei preventivi non si ricalcolano
@@ -243,25 +232,6 @@
   leggere. ⏳ Al team DB: `script.fn_check_contabile_transizione` + il guard che
   la chiama (P-9 … P-12). Poi il BE espone `transizioni_blocco` e il drawer spegne
   le voci col motivo.
-- 🟡 **Colori PrimeVue ancora scritti nei componenti** (FE, registrato il
-  2026-09-26 alla chiusura di `work-done/2026/analisi-fe-regole-standard-violate-dal-codice.md`
-  R-3): circa 60 `var(--p-*)` — `primary-700/500/50`, `yellow-*`, `blue-*`,
-  `surface-200/400`, `border-radius-sm`… — che non hanno ancora un token
-  `--app-*` perché il loro **significato** non è nominato. Si decide caso per
-  caso cosa dicono (il nome è il significato, non la tinta), poi un guard che
-  tenga lo zero. Regola: frontend-standards § «Stili CSS».
-- 🟡 **`djangorestframework-simplejwt` senza un manutentore certo** (BE, sicurezza;
-  registrato il 2026-10-03): siamo alla 5.5.1 (21-07-2025), ultima release;
-  PyPI dichiara il supporto solo fino a Django 5.2 (noi siamo su 6.1). Il
-  repo sta ancora su `jazzband/`, ma Jazzband ha annunciato la chiusura il
-  14-03-2026, coi progetti da trasferire. Oggi va bene così: la crittografia è
-  di PyJWT (mantenuto a parte) e la configurazione è prudente (access token da
-  10 minuti, rotazione e blacklist del refresh). Le condizioni: i test su login,
-  refresh, rotazione e blacklist vanno fatti girare a ogni salto di Django o DRF;
-  poi va seguito dove finisce il repo, l'eventuale nuova release con Django 6 e
-  gli advisory. **Da decidere prima della produzione**, se il manutentore non si
-  è chiarito: sostituirlo con un nostro strato sopra PyJWT, cioè una dipendenza
-  in meno e del codice nostro in più. È una scelta di Tid.
 - 🟡 **Tetto d'area dei permessi — due decisioni residue di Tid**, non
   bloccanti (brief §9.6). Il cantiere è ✅ **chiuso il 2026-10-06** (DB
   `20261004-50 → -59`, BE/FE in `b8ac544fe`, collaudo a video verde):
@@ -460,10 +430,9 @@
   correlazione col `request_log`). File noti, l'elenco non è chiuso: `apps/core/services/idempotency_store.py`,
   `apps/vendite/db/vendite_repository.py`, `apps/core/db/dbops_repository.py`,
   `frontend/src/amministrazione/views/ErrorLogListView.vue`, `frontend/src/vendite/views/GiornaleListView.vue`.
-  E il ripiego di `IdempotencyStore._resolve_tx_id`: se la `SELECT dbops.fn_get_or_create_session_tx_id()`
-  fallisce scrive il `request_id` o un `uuid4()`, cioè un `tx_id` che non è della transazione né del registro;
-  proposta: togliere il ripiego e scrivere `tx_id = NULL`, come fa già `mark_failed`. Un lettore che chiede
-  qualcosa al DB riporta la richiesta al team DB
+  Un lettore che chiede qualcosa al DB riporta la richiesta al team DB. ⚠️ `idempotency_store.py` non scrive più
+  il `tx_id` dal 2026-12-13: lo assegna il trigger, e il ripiego di `_resolve_tx_id` sul `request_id` o su un
+  `uuid4()` è uscito col metodo. Resta da censire come lo **leggono** gli altri file
 - **La documentazione d'uso: decisa dominio per dominio, mai come insieme, e l'assistente AI non la legge**
   (raccolta il 2026-11-23 in una sessione su `scripts/guide_coinvolte.py`; nessun brief d'origine, la decisione
   d'insieme non è mai stata presa). Cosa c'è:
@@ -539,5 +508,4 @@ lezione della §Nota di metodo di quel file):
 - **Esercizio fiscale come entità** (roadmap #3): nessuna entità né colonna di esercizio fiscale in `migrations_v2` e nel backend (`anno_fiscale` zero occorrenze; «esercizio» compare solo come «in esercizio»); l'esercizio è l'anno solare derivato da `fatture.data`. Serve al primo **bilancio**, non al primo ciclo — la numerazione con reset annuale è coperta
 - **Vista push** (roadmap #5): `vendite.commesse_push_log` non ha una UI di lista/ultimo run per sorgente; i contatori `created/updated/skipped/errors` esistono nel payload e nessuno li rende — l'operatore riceve un `push_log_id` in un toast; l'API di dettaglio `commesse/push/<id>/` esiste, ma nessuna schermata la apre e non c'è una lista per sorgente
 - **Alerting sui dati** (roadmap #6): la vitalità dei **processi** è coperta (sveglia, `dbops.processi`, digest) e dal 19-09 anche il **lotto fermo** (presidio a catalogo → digest e pallino) e la consultazione **a video** (`vendite/giornale`, «Giornale eventi»); manca ancora un **canale d'uscita** (email) per la query generica su `vendite.event_log` per severità/finestra. ⚠️ Non ha più una casa: `analisi-osservabilita-log.md` è **chiusa e archiviata** il 2026-09-19 (`work-done/`), e questa voce è uno dei residui dichiarati nel suo riquadro
-- **Diagrammi di stato** (roadmap #8): zero `stateDiagram-v2` nel repo per lotto e task_run; la sostanza è già in prosa in `guide/fatturazione.md` — è trasposizione, non analisi
 - **Preview di fatturazione del contratto** (roadmap #10): non esiste il punto in cui l'operatore veda *«su questa competenza fatturerà queste righe, per X»*; il dato lo produce `fn_list_contratti_da_pushare`. ⚠️ Non è la lista delle righe `/contratti/<id>/righe/lista/` (sorgente `fn_contratto_righe_preview`, ex `/righe-preview/` fino al 2026-10-04), che è la preview di **pricing**

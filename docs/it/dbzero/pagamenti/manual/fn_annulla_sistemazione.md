@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `pagamenti.fn_annulla_sistemazione`
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -108,8 +108,8 @@ l'atto sta qui, mentre il fondo è la sua **conseguenza**.
 cancellazione del fondo finché l'atto lo punta: per staccare il puntatore serve proprio
 l'aggiornamento dell'atto, che quindi viene prima. La garanzia regge per costruzione: è tutto
 dentro una funzione, cioè una transazione, e se la cancellazione del fondo solleva
-l'aggiornamento non sopravvive. Una sistemazione annullata con il suo fondo ancora vivo non è
-raggiungibile.
+l'aggiornamento non sopravvive. Dal verbo, una sistemazione annullata con il suo fondo ancora
+vivo non è raggiungibile.
 
 ⚠️ **Il composito dell'esito cade intero** (`data_esecuzione`, `user_esecuzione`,
 `fondo_source_id`), perché il `CHECK` sull'esecuzione lo pretende fuori da `CONFERMATA`. ⭐ Ma
@@ -125,13 +125,21 @@ merita un fondo lo si rifà), ma è un effetto reale.
 
 ---
 
+### ⚠️ Che cosa oggi non copre
+
+* **L'annullo del riporto si fa anche senza il verbo.** L'applicazione può aggiornare la
+  tabella direttamente: un aggiornamento che porta il riporto confermato ad `ANNULLATA` e azzera
+  il puntatore al fondo passa il guard dell'atto terminale, e il fondo resta vivo.
+
+---
+
 ### Codici errore
 
 * `E_PERMESSO_NEGATO` — manca il livello `TUTTO` sull'area `pagamenti`, o manca l'utente.
 * `E_SISTEMAZIONE_NON_TROVATA` — l'atto non esiste o è fuori perimetro.
-* `E_SISTEMAZIONE_IMMUTABILE` — l'atto è già terminale (dal guard di transizione).
+* `E_SISTEMAZIONE_IMMUTABILE` — l'atto è già terminale (dal guard dell'atto terminale, `a05`).
 * `E_SISTEMAZIONE_ANNULLO_NON_AMMESSO` — l'atto è un rimborso o una compensazione già
-  confermati (dal guard di transizione).
+  confermati (dal guard dell'atto terminale, `a05`).
 * `E_SISTEMAZIONE_MOTIVO_OBBLIGATORIO` — né la chiamata né l'atto portano un motivo (dal guard
   dei dati).
 * i codici di `vendite.fn_applica_cancellazione_fondo_fattura`, se il fondo del riporto non si

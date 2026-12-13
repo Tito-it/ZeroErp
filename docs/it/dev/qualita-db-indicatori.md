@@ -142,7 +142,7 @@ nel nome; il repo invece è quello del 10-12, senza quel giro.
 
 | Indicatore | Verso | Chi lo presidia | 10-12 |
 | --- | --- | --- | --- |
-| `rls_perimetro_debito` (righe del seed) | ↓ | `test-rls-perimetro-scoperto` + `vw_rls_perimetro_scoperto` | 6 |
+| `rls_perimetro_debito` (righe del seed) | ↓ | `test-rls-perimetro-scoperto` + `vw_rls_perimetro_scoperto` | 6 → **5** dall'11-12 (`20261210-59`: esce la riga 93, `config.token_monouso`) |
 | `SECURITY DEFINER` senza `pg_temp` / con `public` prima di `pg_catalog` | = 0, divieto dal 2026-11-03 (D6-bis) | `test-security-definer-search-path-v1` (test 4 e 5) | 0 / 0 |
 
 ### Codici errore

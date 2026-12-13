@@ -831,8 +831,8 @@ const fotoDuplica = useFotografiaDialog(() => ({ chiudiAl: duplicaDialogChiudiAl
   width: 2.5rem;
   height: 1.25rem;
   border-radius: 999px;
-  border: 1px solid var(--p-surface-400);
-  background: var(--p-surface-200);
+  border: 1px solid var(--app-switch-track-border);
+  background: var(--app-switch-track-bg);
 }
 
 .bom-readonly-switch__knob {
@@ -844,7 +844,7 @@ const fotoDuplica = useFotografiaDialog(() => ({ chiudiAl: duplicaDialogChiudiAl
   height: 0.875rem;
   margin-left: 0.1875rem;
   border-radius: 999px;
-  background: var(--p-surface-0);
+  background: var(--app-switch-knob-bg);
   box-shadow: 0 1px 2px rgb(0 0 0 / 18%);
 }
 

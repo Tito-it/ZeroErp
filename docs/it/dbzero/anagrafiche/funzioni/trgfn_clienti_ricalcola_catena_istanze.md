@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/trgfn_clienti_ricalcola_catena_istanze.md" %}
 # ⚙️ Funzione `trgfn_clienti_ricalcola_catena_istanze`
 
 ```sql

@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/fn_stati_cliente_fornitura.md" %}
 # ⚙️ Funzione `fn_stati_cliente_fornitura`
 
 ```sql

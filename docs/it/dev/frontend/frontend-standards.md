@@ -2253,7 +2253,8 @@ produceva la violazione che voleva impedire.
    non importa magazzino: offre il punto `ARTICOLO_DRAWER_SEZIONI`, e
    magazzino ci contribuisce la sezione Lotti dal suo `iscrizioni.js`. Così
    per i contratti nella lista clienti, gli accessi web nell'anteprima del
-   soggetto, il saldo nel drawer della fattura
+   soggetto, il saldo nel drawer della fattura, il link «Iscriviti» sotto il
+   login della porta
    ([`core/estensioni.js`](../../../../frontend/src/core/estensioni.js)).
 3. **I motori (`pratiche`, `documenti`) li usano tutti e non nominano
    nessuno.** Il motore possiede il registro; il dominio si iscrive
@@ -3135,15 +3136,21 @@ subordinato a questa sezione.
 | PrimeVue | `--p-*`   | Tema Aura   | Colori base, tipografia |
 | ZeroERP  | `--app-*` | `theme.css` | Variabili applicative   |
 
-I componenti usano **solo** `--app-*`. Mai `var(--p-*)` direttamente.
+I componenti e i fogli globali usano **solo** `--app-*`. Mai `var(--p-*)` direttamente: la sola sede dei `--p-*` e' `theme.css`.
 
 Un `--p-*` usato in piu' punti per la stessa cosa e' un **token non ancora nato**:
 il token prende il nome del **significato** (accento, attenzione, dato ereditato
 dal soggetto, pannello nello split — vedi il catalogo BB, «Variabili tema»), non
-della tinta. ⚠️ Al 2026-09-26 restano circa 60 `var(--p-*)` nei componenti
-(`primary-700/500/50`, `yellow-*`, `blue-*`, `surface-200/400`,
-`border-radius-sm`…) senza un significato ancora nominato: e' lavoro aperto
-(PROJECT_CONTEXT, «Aperto»), e il guard arrivera' quando saranno a zero.
+della tinta. ✅ **Dal 2026-12-12 `--p-*` si scrive solo in `theme.css`**: a
+zero i componenti (erano 63) e i fogli globali `main.css` e `auth-pages.css`
+(erano 33). Circa meta' sono finiti su token che c'erano gia'; per gli altri
+sono nati i significati (link, preferito, fonte ruolo, contesto, utility, badge
+operatore, interruttore spento, voce di menu di cautela, testo sopra l'accento,
+raggi piccolo e grande: catalogo BB, «Variabili tema»). Lo presidia
+`npm run guard:token-tema` (`scripts/check-token-tema.mjs`): un `var(--p-*)` in
+un `.vue`, `.js` o `.css` di `src/` fuori da `theme.css` e' un errore. Un
+significato che non ha ancora un nome nasce in `theme.css`, con il valore per il
+tema chiaro.
 
 ### `theme.css` — personalizzazione visiva
 

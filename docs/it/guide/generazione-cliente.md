@@ -1,6 +1,6 @@
 # Guida — Generazione di un Cliente
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -33,10 +33,16 @@
 > * [script.fn_cliente_dal_billing_account](/dbzero/script/funzioni/fn_cliente_dal_billing_account) — ruolo e utility del cliente vengono dal billing account
 > * [script.fn_subentro_cliente](/dbzero/script/funzioni/fn_subentro_cliente) — chiude il cliente precedente sul punto di prelievo
 > * [anagrafiche.fn_ricalcola_catena_dell_istanza](/dbzero/anagrafiche/funzioni/fn_ricalcola_catena_dell_istanza) — la catena dei subentri, ricalcolata intera
+> * [anagrafiche.trgfn_istanze_utilities_ricalcola_catena](/dbzero/anagrafiche/funzioni/trgfn_istanze_utilities_ricalcola_catena) — la catena, quando l'istanza cambia PDP o entra ed esce dalle fittizie
+> * [anagrafiche.trgfn_efba_ricalcola_catena_istanze](/dbzero/anagrafiche/funzioni/trgfn_efba_ricalcola_catena_istanze) — la catena dei clienti fittizi, quando il billing account cambia azienda
+> * [anagrafiche.fn_prendi_lucchetti_catena](/dbzero/anagrafiche/funzioni/fn_prendi_lucchetti_catena) — i lucchetti della catena, presi tutti prima e in ordine
+> * [anagrafiche.trgfn_istanze_utilities_guard_pdp_in_servizio](/dbzero/anagrafiche/funzioni/trgfn_istanze_utilities_guard_pdp_in_servizio) — l'istanza non nasce su un PDP staccato o dismesso
 > * [anagrafiche.fn_stati_cliente_fornitura](/dbzero/anagrafiche/funzioni/fn_stati_cliente_fornitura) — gli stati in cui un cliente è o è stato una fornitura
 > * [anagrafiche.fn_stati_cliente_chiusi](/dbzero/anagrafiche/funzioni/fn_stati_cliente_chiusi) — gli stati chiusi, da cui la data di chiusura non cambia
 > * [anagrafiche.trgfn_clienti_guard_data_chiusura_ferma](/dbzero/anagrafiche/funzioni/trgfn_clienti_guard_data_chiusura_ferma) — da chiuso la data di chiusura non cambia
 > * [anagrafiche.fn_guard_istanza_pdp_con_cliente](/dbzero/anagrafiche/funzioni/fn_guard_istanza_pdp_con_cliente) — un'istanza con un cliente non cambia PDP
+> * [anagrafiche.trgfn_istanze_utilities_guard_pdp_con_cliente](/dbzero/anagrafiche/funzioni/trgfn_istanze_utilities_guard_pdp_con_cliente) — il trigger che lo chiede
+> * [anagrafiche.fn_guard_istanza_fittizia_una_utility](/dbzero/anagrafiche/funzioni/fn_guard_istanza_fittizia_una_utility) — un'istanza fittizia ha una utility sola: dal billing account che nasce e dall'istanza che diventa fittizia
 > * [script.fn_disdetta_cliente](/dbzero/script/funzioni/fn_disdetta_cliente) — la cessazione senza subentro
 > * [anagrafiche.trgfn_billing_account_link_ef](/dbzero/anagrafiche/funzioni/trgfn_billing_account_link_ef) — il billing account nasce collegato a un'azienda
 > * [anagrafiche.trgfn_billing_account_guard_normalize](/dbzero/anagrafiche/funzioni/trgfn_billing_account_guard_normalize) — il padre del billing account
@@ -440,7 +446,8 @@ INSERT istanza
          ├─ gen_codice            → genera il codice dell'istanza
          ├─ codice_maiuscolo (giudizio) → normalizza il codice generato; rifiuta quello che in maiuscolo non ci sta
          ├─ audit + tx_id
-         └─ normalize             → non fa niente
+         ├─ normalize             → non fa niente
+         └─ guard_pdp_in_servizio → il PDP non e staccato ne dismesso
   AFTER  ├─ sync_catasto_indirizzo → legame catasto ↔ indirizzo
          └─ alla conferma         → soggetto e indirizzo attivi; l'istanza ha un BA
   │
@@ -455,6 +462,7 @@ INSERT billing_account
          └─ guard_normalize       → il padre: coerente, albero a un livello, un padre per cliente e azienda
   AFTER  ├─ link_ef               → collega il BA all'emittente dell'operatore, o al predefinito
          ├─ guard_albero_emittente → padre e figli sullo stesso emittente
+         ├─ guard_fittizia_una_utility → un'istanza fittizia ha una utility sola
          ├─ guard_istanza_emittente → i BA dell'istanza sono di un solo emittente
          └─ alla conferma         → la categoria cliente e attiva
   │
@@ -482,8 +490,12 @@ rifiutata prima di ogni altro trigger (`E_BA_NON_SI_CANCELLA`).
 | --- | --- | --- |
 | [`trgfn_istanze_utilities_gen_codice`](/dbzero/anagrafiche/funzioni/trgfn_istanze_utilities_gen_codice) | BEFORE INSERT, UPDATE OF `codice` | Genera il codice automatico dell'istanza |
 | `script.trgfn_lock_columns` | BEFORE UPDATE OF `codice`, `soggetto_id` | Codice e soggetto non cambiano (`E_CODICE_NON_MODIFICABILE`, `E_ISTANZA_SOGGETTO_IMMUTABILE`) |
+| [`trgfn_istanze_utilities_guard_pdp_con_cliente`](/dbzero/anagrafiche/funzioni/trgfn_istanze_utilities_guard_pdp_con_cliente) (`trg_istanze_utilities_a05_guard_pdp_con_cliente_upd`) | BEFORE UPDATE, quando il PDP cambia | Un'istanza che ha un cliente, di qualunque azienda, riceve il primo PDP ma non lo cambia (`E_ISTANZA_PDP_CON_CLIENTE`) |
+| [`trgfn_istanze_utilities_guard_pdp_in_servizio`](/dbzero/anagrafiche/funzioni/trgfn_istanze_utilities_guard_pdp_in_servizio) (`trg_istanze_utilities_z20_guard_pdp_in_servizio_ins_upd`) | BEFORE INSERT, UPDATE che cambia il PDP; dopo gli altri BEFORE | L'istanza non nasce e non passa su un PDP staccato o dismesso (`E_PDP_FUORI_SERVIZIO`) |
 | [`trgfn_iu_sync_catasto_unita_indirizzo`](/dbzero/anagrafiche/funzioni/trgfn_iu_sync_catasto_unita_indirizzo) | AFTER INSERT, UPDATE che cambia catasto o indirizzo | Mantiene il legame catasto ↔ indirizzo: al cambio toglie la coppia di prima e cancella l'unità che nessuno nomina più |
 | [`trgfn_iu_clone_catasto_from_parent`](/dbzero/anagrafiche/funzioni/trgfn_iu_clone_catasto_from_parent) | AFTER INSERT con la parent, UPDATE che cambia `parent_istanza_id` | Clona il catasto della parent, se l'istanza non ne ha |
+| [`trgfn_istanze_utilities_guard_fittizia_una_utility`](/dbzero/anagrafiche/funzioni/trgfn_istanze_utilities_guard_fittizia_una_utility) (`trg_istanze_utilities_z55_guard_fittizia_una_utility_upd`) | AFTER UPDATE, quando l'istanza diventa fittizia | Un'istanza fittizia ha billing account di una utility sola, contando anche quelli di altre aziende (`E_ISTANZA_FITTIZIA_PIU_UTILITY`) |
+| [`trgfn_istanze_utilities_ricalcola_catena`](/dbzero/anagrafiche/funzioni/trgfn_istanze_utilities_ricalcola_catena) (`trg_istanze_utilities_z60_ricalcola_catena_upd`) | AFTER UPDATE, quando cambiano il PDP o `fittizia` | Copia il PDP sui clienti dell'istanza e ricalcola le catene dei subentri che l'istanza lascia e in cui entra, prendendo prima tutti i lucchetti in ordine ([`fn_prendi_lucchetti_catena`](/dbzero/anagrafiche/funzioni/fn_prendi_lucchetti_catena)) |
 | [`trgfn_istanze_utilities_require_utility_dichiarata`](/dbzero/anagrafiche/funzioni/trgfn_istanze_utilities_require_utility_dichiarata) | AFTER INSERT, alla conferma | L'istanza ha almeno un billing account (`E_ISTANZA_SENZA_BA`) |
 
 #### Sul billing account (`anagrafiche.billing_account`)
@@ -498,7 +510,16 @@ rifiutata prima di ogni altro trigger (`E_BA_NON_SI_CANCELLA`).
 | [`trgfn_billing_account_guard_normalize`](/dbzero/anagrafiche/funzioni/trgfn_billing_account_guard_normalize) (`trg_billing_account_z10_guard_normalize_ins_upd`) | BEFORE INSERT/UPDATE, dopo gli altri BEFORE | Il padre: non sé stesso, raggiungibile, dello stesso cliente; un livello solo e un padre per cliente e azienda ([`fn_check_ba_padre`](/dbzero/anagrafiche/funzioni/fn_check_ba_padre): `E_PARENT_CON_PADRE`, `E_PARENT_HA_FIGLI`, `E_PARENT_SECONDO_PADRE`); non si stacca né si cambia con attività da fatturare (`E_DISSOCIAZIONE_PARENT_CON_ATTIVITA`) |
 | [`trgfn_billing_account_link_ef`](/dbzero/anagrafiche/funzioni/trgfn_billing_account_link_ef) | AFTER INSERT | Collega il BA all'emittente dell'operatore corrente o, senza, al predefinito; senza nessun emittente il BA non nasce (`E_EMITTENTE_DEFAULT_MISSING`) |
 | [`trgfn_billing_account_guard_albero_emittente`](/dbzero/anagrafiche/funzioni/trgfn_billing_account_guard_albero_emittente) | AFTER INSERT, UPDATE OF `parent_account_id` | Padre e figli sullo stesso emittente |
+| [`trgfn_billing_account_guard_fittizia_una_utility`](/dbzero/anagrafiche/funzioni/trgfn_billing_account_guard_fittizia_una_utility) (`trg_billing_account_z95_guard_fittizia_una_utility_ins`) | AFTER INSERT | Su un'istanza fittizia non nasce il billing account di una seconda utility (`E_ISTANZA_FITTIZIA_PIU_UTILITY`) |
 | [`trgfn_billing_account_guard_istanza_emittente`](/dbzero/anagrafiche/funzioni/trgfn_billing_account_guard_istanza_emittente) | AFTER INSERT | I BA di un'istanza sono di un solo emittente (`E_ISTANZA_EMITTENTI_DIVERSI`) |
+
+#### Sul collegamento all'azienda (`anagrafiche.emittenti_fiscali_billing_account`)
+
+Dei trigger del collegamento, quello che tocca i clienti:
+
+| Trigger / Funzione | Quando scatta | Cosa fa |
+| --- | --- | --- |
+| [`trgfn_efba_ricalcola_catena_istanze`](/dbzero/anagrafiche/funzioni/trgfn_efba_ricalcola_catena_istanze) (`trg_emittenti_fiscali_billing_account_z60_catena_istanze_iu`) | AFTER INSERT/UPDATE, quando l'azienda del billing account cambia | Per i clienti del BA su un'istanza fittizia ricalcola la catena della chiave che lasciano e di quella in cui entrano, prendendo prima tutti i lucchetti in ordine |
 
 #### Sul cliente (`anagrafiche.clienti`)
 

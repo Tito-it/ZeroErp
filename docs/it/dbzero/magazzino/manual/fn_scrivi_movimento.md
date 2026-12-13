@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `magazzino.fn_scrivi_movimento`
 
-> **Ultimo aggiornamento**: 10 dicembre 2026
+> **Ultimo aggiornamento**: 12 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -40,7 +40,9 @@ movimento.
 Riceve la merce (magazzino, articolo, quantità *con segno* in unità base,
 lotto/seriale/ubicazione se servono), la **causale** per codice (`INV_INIZIALE`, `RETT_NEG`, …),
 la **provenienza** e, quando hanno senso, un costo e il **beneficiario** dell'uscita
-(`p_beneficiario_soggetto_ruolo_id`: il soggetto, nel suo ruolo, i cui blocchi non la fermano). La provenienza ha i livelli del modello: il tipo
+(`p_beneficiario_soggetto_ruolo_id`: il soggetto, nel suo ruolo, i cui blocchi non la fermano).
+L'uscita di un trasferimento porta anche il magazzino di arrivo (`p_magazzino_arrivo_id`): se è lo
+stesso della partenza la merce non lascia il magazzino, e i blocchi non la fermano. La provenienza ha i livelli del modello: il tipo
 del documento a catalogo (`p_sorgente_tipo_id`), **una** chiave del documento (`p_sorgente_id` o
 `p_sorgente_uid`), la riga (`p_sorgente_riga`) e il dettaglio (`p_sorgente_dettaglio`, solo con la
 sua riga). Il guard unico della sorgente, montato sul registro, pretende il livello più fine che il
@@ -74,7 +76,7 @@ chi è non scrive un movimento, nemmeno passando di qui.
 
 | # | Controllo | Se fallisce |
 | --- | --- | --- |
-| 1 | i parametri hanno una forma possibile (identificativi maggiori di zero, quantità diversa da zero, costo non negativo, una chiave di sorgente sola) | `E_MAG_CHIAMATA_NON_VALIDA` — tecnico: chi chiama è rotto |
+| 1 | i parametri hanno una forma possibile (identificativi maggiori di zero, quantità diversa da zero, costo non negativo, una chiave di sorgente sola); il magazzino di arrivo solo su un'uscita con `p_transfer_uid` | `E_MAG_CHIAMATA_NON_VALIDA` — tecnico: chi chiama è rotto |
 | 2 | la causale esiste ed è attiva, cercata per `codice_interno` | `E_CONFIG_MANCANTE` |
 | 3 | il segno della quantità è quello della causale | `E_MAG_MOVIMENTO_VERSO_INCOERENTE` (la frase la dà qui la funzione; il trigger sul registro resta la rete) |
 | 4 | il magazzino esiste ed è attivo; da qui la sua riga, e quella dell'ubicazione, sono **ferme** fino alla fine della transazione | `E_MAG_MAGAZZINO_NON_VALIDO` |
@@ -84,7 +86,7 @@ chi è non scrive un movimento, nemmeno passando di qui.
 | 9 | una causale di storno pretende l'originale; se nomina un originale, lo storno ne è lo specchio esatto (stesso articolo, magazzino, posizione, provenienza intera; quantità opposta; causale di storno) e l'originale non è già stornato | `E_MAG_STORNO_INCOERENTE` |
 | 9-bis | la **posizione del seriale**: in entrata non è dentro da nessuna parte, in uscita è qui | `E_MAG_ASSET_POSIZIONE_INCOERENTE` |
 | 10 | lo stesso movimento non è già a registro (sorgente + causale + posizione) | `E_MAG_MOVIMENTO_GIA_REGISTRATO`, con l'id esistente nella frase |
-| 11 | **solo in uscita**: chiede a [fn_check_disponibilita_uscita](/dbzero/script/funzioni/fn_check_disponibilita_uscita) se la merce c'è nella posizione dichiarata (seriale, lotto, ubicazione) e non è bloccata da altri, con la provenienza e il beneficiario di chi chiede — salvo `consente_stock_negativo`; una rettifica e uno storno ignorano i blocchi ma non il fisico | `E_MAG_GIACENZA_INSUFFICIENTE` · `E_MAG_MERCE_BLOCCATA` |
+| 11 | **solo in uscita**: chiede a [fn_check_disponibilita_uscita](/dbzero/script/funzioni/fn_check_disponibilita_uscita) se la merce c'è nella posizione dichiarata (seriale, lotto, ubicazione) e non è bloccata da altri, con la provenienza e il beneficiario di chi chiede — salvo `consente_stock_negativo`; una rettifica, uno storno e l'uscita di uno spostamento nello stesso magazzino ignorano i blocchi ma non il fisico | `E_MAG_GIACENZA_INSUFFICIENTE` · `E_MAG_MERCE_BLOCCATA` |
 | 12 | il **costo**, deciso dalla struttura del movimento (sotto) | `E_MAG_COSTO_NON_AMMESSO` · `E_MAG_GEMELLA_NON_TROVATA` |
 | 12-bis | il **valore** che il movimento sposta (sotto) | — |
 | 13 | la riga sul registro, con costo e valore | — |
@@ -218,7 +220,9 @@ I codici dei passi, nella tabella sopra. Dal passo 5-8 e dal passo 11 arriva il
 * `db/pgtap/magazzino/test-registro-lucchetti-e-valore-v1.sql` — il valore di ogni caso, la
   posizione in uscita, i rifiuti dello storno e della gemella, i lucchetti presi;
 * `db/pgtap/magazzino/test-porta-ledger-v1.sql` — la porta, il proprietario, il perimetro anche
-  senza identità.
+  senza identità;
+* `db/pgtap/magazzino/test-documenti-interni-merce-e-identita-v1.sql` — il magazzino di arrivo:
+  lo spostamento fra scaffali con la merce bloccata, e il parametro rifiutato su un'entrata.
 
 ---
 
@@ -233,6 +237,8 @@ I codici dei passi, nella tabella sopra. Dal passo 5-8 e dal passo 11 arriva il
   contato da un inventario registrato non accetta più movimenti.
 * 2026-12-10 — `brief-db-revisione-magazzino`: magazzino e ubicazione ritirati non ricevono movimenti, e la loro riga resta
   ferma mentre si scrive.
+* 2026-12-12 — `brief-db-revisione-magazzino`: il parametro `p_magazzino_arrivo_id`, ultimo della
+  firma; la firma cambia, e la funzione si ricrea con la revoca.
 
 ---
 

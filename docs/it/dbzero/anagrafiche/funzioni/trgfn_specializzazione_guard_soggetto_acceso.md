@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/trgfn_specializzazione_guard_soggetto_acceso.md" %}
 # ⚙️ Funzione `trgfn_specializzazione_guard_soggetto_acceso`
 
 ```sql

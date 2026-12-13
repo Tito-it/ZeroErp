@@ -817,13 +817,22 @@ def _riga_compatta(riga: dict[str, Any]) -> str:
 
 
 # Scopo: un valore di una riga di vista nel messaggio: `None` -> «—», un
-#        istante -> ora dell'azienda coi secondi, il resto com'e'.
+#        istante -> ora dell'azienda coi secondi, un testo su piu' righe ->
+#        le sue righe unite da « · », il resto com'e'.
+# ⭐ Le righe si uniscono qui, non dove il testo si scrive (2026-12-13): il
+#    `error_detail` di una corsa porta DETAIL, HINT e CONTEXT su righe sue,
+#    per contratto (guida analisi-tracciamento-processi-e-job), e una colonna
+#    di testo di qualunque vista puo' averne. Su una riga di elenco un a capo
+#    spezzava la voce del digest a meta'.
 def _valore_compatto(v: Any) -> str:
     if v is None:
         return "—"
     if isinstance(v, datetime):
         return format_datetime(v, with_seconds=True)
-    return str(v)
+    testo = str(v)
+    if "\n" in testo or "\r" in testo:
+        return " · ".join(r.strip() for r in testo.splitlines() if r.strip())
+    return testo
 
 
 # Scopo: un istante del messaggio, nel formato e nel fuso del BB
