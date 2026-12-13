@@ -40,6 +40,9 @@ export const PUNTI_ESTENSIONE = Object.freeze({
   SOGGETTO_ANTEPRIMA_BADGE: 'soggetto.anteprima.badge',
   // Drawer della fattura (vendite): sezioni in testa alla scheda «Documento».
   FATTURA_DRAWER_SEZIONI: 'fattura.drawer.sezioni',
+  // Login dalla PORTA di un'azienda (core): link sotto il form, per chi entra
+  // come cliente o fornitore. Non si monta sull'accesso degli operatori.
+  LOGIN_PORTA_LINK: 'login.porta.link',
 })
 
 const punti = creaPuntiEstensione('schermate')

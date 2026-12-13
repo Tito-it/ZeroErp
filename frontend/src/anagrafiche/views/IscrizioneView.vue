@@ -20,7 +20,7 @@ import { extractApiError } from '../../core/utils/apiError'
 import LinkInformazioni from '../../core/components/LinkInformazioni.vue'
 import { fornisciFonteLetture } from '../composables/fonteLetture'
 import { fonteIscrizione } from '../composables/fonteIscrizione'
-import { getModuloIscrizione } from '../api/iscrizione'
+import { getModuloIscrizione, iscrizioneAperta } from '../api/iscrizione'
 import IscrizioneDomandaForm from '../components/IscrizioneDomandaForm.vue'
 
 const { t } = useI18n()
@@ -30,12 +30,9 @@ const errore = ref('')
 const inviata = ref('')
 fornisciFonteLetture(fonteIscrizione(() => modulo.value))
 
-// L'iscrizione è chiusa se l'azienda non tiene aperta nessuna utility (il DB
-// direbbe `E_ISCRIZIONE_CHIUSA` alla domanda), oppure se il ruolo cliente oggi
-// non ammette nessuna natura (il DB direbbe `E_RUOLO_NATURA_NON_AMMESSA` a ogni
-// scelta: decisione di Tid, 2026-12-09). Qui lo si dice prima di far scrivere.
-const chiusa = computed(() => modulo.value
-  && (!(modulo.value.utilities || []).length || !(modulo.value.nature || []).length))
+// Iscrizione chiusa (la regola sta in `iscrizioneAperta`): qui lo si dice
+// prima di far scrivere.
+const chiusa = computed(() => Boolean(modulo.value) && !iscrizioneAperta(modulo.value))
 
 onMounted(async () => {
   try {

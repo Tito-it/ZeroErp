@@ -1026,7 +1026,7 @@ Dopo l'apply del giro 2, nessun codice da cambiare:
 ### 9.8 La verifica (`/verifica-db`, 2026-12-06)
 
 Sessione nuova, sul lavoro non committato (il giro 2 e il lotto L4 dell'iscrizione, che ha la sua verifica in
-[brief-db-accessi-area-clienti](../../work-in-progress/brief-db-accessi-area-clienti.md) §5.15.8). Il giro 2 risulta **già applicato**
+[brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.15.8). Il giro 2 risulta **già applicato**
 (`databasechangelog` di dbdev e dello scratch, 12:33), e `liquibase validate` è pulito: i file sono quelli applicati.
 
 **Verificato, nessun difetto:**
@@ -1272,7 +1272,7 @@ Tid, 2026-12-06: «si può pensare a ritirarla». ✅ **Confermata da Tid, 2026-
   di stato) **non è scritto**: è il primo passo del giro, prima del codice. Dove dividere costa più di quel che vale,
   l'eccezione dichiarata si ripropone a Tid caso per caso.
 * ⚠️ Fra le miste c'è `anagrafiche.trgfn_identita_digitali_guard_revoca`, e il lotto L6 di
-  [brief-db-accessi-area-clienti](../../work-in-progress/brief-db-accessi-area-clienti.md) tocca `identita_digitali` e non è ancora
+  [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) tocca `identita_digitali` e non è ancora
   committato: il giro 4 parte dopo il commit di L5 e L6.
 
 ### 10.8 Il piano
@@ -1749,7 +1749,7 @@ Nessun difetto. I due changeSet non sono applicati su dbdev. Il rollback di `-01
 lock vivo di `vendite.ordini_righe` blocca oggi solo `natura_vendita_id` (fatto datato): la data non è nel lucchetto
 incondizionato, e i test 1-23 restano veri. I `COMMENT` nuovi sono al presente. Prova
 (`scripts/prova_changeset.py`, scratch, nella stessa lista del lotto L8 di
-[brief-db-accessi-area-clienti](../../work-in-progress/brief-db-accessi-area-clienti.md) §5.15.14): `test-data-consegna-confermata-riga-spedita-v1`
+[brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.15.14): `test-data-consegna-confermata-riga-spedita-v1`
 28/28 con l'estratto, 23 ok e 5 rossi senza; `test-comment-al-presente-v1` e `test-corpo-funzione-senza-commenti-v1`
 verdi. `scripts/guide_coinvolte.py` sui due file: gli esiti del §10.15 restano.
 

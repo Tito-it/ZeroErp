@@ -613,7 +613,9 @@ Il manuale è [api_iscrizione](../backend/anagrafiche/manual/api_iscrizione.md);
 [api_iscrizioni_operatore](../backend/anagrafiche/manual/api_iscrizioni_operatore.md). Le pagine ci sono:
 `/iscrizione` (la domanda, coi form del soggetto, dei dati societari e dell'indirizzo dell'operatore, che
 leggono dal modulo invece che dalle API autenticate) e `/iscrizione/:token` (il link: la stessa pagina delle
-attivazioni, che dopo la conferma va al login solo se l'iscrizione è completata). La pagina pubblica non
+attivazioni, che dopo la conferma va al login solo se l'iscrizione è completata). Alla domanda si arriva dal
+login della porta: il link «Iscriviti» sta sotto il form quando si entra come cliente o fornitore, e compare solo
+se la porta tiene aperta l'iscrizione, con la stessa regola della pagina (dal 2026-12-12). La pagina pubblica non
 valida il codice fiscale al volo e non cerca l'indirizzo duplicato: direbbe a un anonimo chi è già cliente.
 Gli errori dei dati arrivano dal DB all'invio della domanda, sul loro campo. Il modulo propone le sole
 nature che il ruolo cliente ammette oggi; se non ne ammette nessuna, o se l'azienda non tiene aperta nessuna

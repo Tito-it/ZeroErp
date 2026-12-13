@@ -25,7 +25,7 @@ applicate, coi pgTAP verdi, la doc rigenerata e la misura come app dopo l'apply 
 
 > **Brief vicini verificati:** in `work-in-progress/` nessun brief tratta la forma delle policy. La misura che ha
 > fatto nascere il lavoro sta in
-> [brief-db-accessi-area-clienti](../../work-in-progress/brief-db-accessi-area-clienti.md) (§«Il nucleo INVOKER, la costruzione»,
+> [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) (§«Il nucleo INVOKER, la costruzione»,
 > «Prestazioni»), che ne resta fuori: la policy non è del suo perimetro. Il precedente della stessa famiglia, chiuso,
 > è [brief-db-plancache-funzioni-con-query-incorporate](brief-db-plancache-funzioni-con-query-incorporate.md)
 > (D-3b-2, 2026-10-18): il perimetro dell'operatore calcolato una volta per istruzione. Questo brief completa quella

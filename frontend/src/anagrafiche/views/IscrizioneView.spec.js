@@ -22,7 +22,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 
-vi.mock('../api/iscrizione', () => ({
+vi.mock('../api/iscrizione', async (originale) => ({
+  // La regola vera di `iscrizioneAperta`: e' quella che la pagina deve usare.
+  iscrizioneAperta: (await originale()).iscrizioneAperta,
   getModuloIscrizione: vi.fn(),
   cercaComuniIscrizione: vi.fn(),
   codiciPostaliIscrizione: vi.fn(),

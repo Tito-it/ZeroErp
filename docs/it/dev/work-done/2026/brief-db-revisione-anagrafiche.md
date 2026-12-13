@@ -26,7 +26,7 @@ dei metadati (fase 9, con R-BE-T3-1), l'archiviazione (i due pgTAP del §32 sono
 * T6, lo spegnimento del soggetto e il contatto obbligatorio, è in
   [brief-db-spegnimento-del-soggetto](brief-db-spegnimento-del-soggetto.md), chiuso il 2026-12-02;
 * T10 è in [brief-db-titoli-iva-restituzione-plafond](brief-db-titoli-iva-restituzione-plafond.md), T9 e S-T5-a in
-  [brief-db-accessi-area-clienti](../../work-in-progress/brief-db-accessi-area-clienti.md).
+  [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -70,13 +70,13 @@ Le voci dei giri chiusi, una per una, sono nell'archivio [brief-db-revisione-ana
   * [x] Per ogni tema: qui, nel brief vicino o in un brief nuovo; l'ordine dei giri (Tid, 2026-11-23, §17.1)
   * [x] S4: la chiave è la coppia CF e P.IVA. S53: tema proprio (T12). S64 e S67 vanno nel brief degli accessi (T9)
     (Tid, 2026-11-23)
-  * [x] Il brief nuovo di T9: [brief-db-accessi-area-clienti](../../work-in-progress/brief-db-accessi-area-clienti.md), aperto il 2026-11-25
+  * [x] Il brief nuovo di T9: [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md), aperto il 2026-11-25
   * [x] S1 scritta in `sviluppo-gestione-clienti-v2` §6 (2026-11-30, col giro T3)
   * [x] Il brief nuovo di T6: [brief-db-spegnimento-del-soggetto](brief-db-spegnimento-del-soggetto.md), aperto il
     2026-12-01, non iniziato
 * **Fase 7 — Le ricadute sul backend** (team BE/FE)
   * [x] R-BE6: le due scritture del portale su credenziale e veste (§16.3). La veste è chiusa (accessi 3c); la
-    credenziale, con Q-BE-3, è passata a [brief-db-accessi-area-clienti](../../work-in-progress/brief-db-accessi-area-clienti.md) §5.6.6
+    credenziale, con Q-BE-3, è passata a [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.6.6
     (Tid, 2026-11-29)
   * [x] `docs/it/backend/anagrafiche/manual/api_emittenti_fiscali.md`, riga 90: nomina
     `trgfn_emittenti_fiscali_guard_attivo`, che non esiste (§15.2)
@@ -882,7 +882,7 @@ sezioni, erano ancora aperte allo spostamento (2026-11-30 e 2026-12-01), col rim
 | Da | Che cosa | A chi |
 | --- | --- | --- |
 | §18.4 | Le pagine delle tre ombre di `storico` (`storico/manual/indirizzi.md`, `indirizzi_dettaglio.md`, `stradario.md`) sono nel formato vecchio e dicono cose non vere sullo storico (per esempio «il trigger logga l'eccezione senza bloccare»: la solleva) | la revisione dello schema `storico`: ➡️ nel [registro dei residui](../../work-in-progress/registro-residui-aperti.md) (2026-12-04) |
-| §20.6 | **S-T5-a**: `E_CREDENZIALE_ALTRA_PERSONA` confronta `id_fiscale_univoco_cf_piva` col codice fiscale (oggi in `anagrafiche.fn_applica_crea_operatore`, dove il corpo di `fn_crea_operatore_v2` è passato) | ➡️ spostata il 2026-12-01 in [brief-db-accessi-area-clienti](../../work-in-progress/brief-db-accessi-area-clienti.md) §5.7 |
+| §20.6 | **S-T5-a**: `E_CREDENZIALE_ALTRA_PERSONA` confronta `id_fiscale_univoco_cf_piva` col codice fiscale (oggi in `anagrafiche.fn_applica_crea_operatore`, dove il corpo di `fn_crea_operatore_v2` è passato) | ➡️ spostata il 2026-12-01 in [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.7 |
 | §22.7 | Il debito residuo dei contatti (l'unità che resta senza nessuno che la nomini; i due predefiniti nati insieme che urtano l'indice) | ➡️ spostato il 2026-12-01 in [brief-db-spegnimento-del-soggetto](brief-db-spegnimento-del-soggetto.md) §2 |
 | §22.7 | Il contatto obbligatorio, `soggetti.default_contatto_id`, l'ultimo contatto cancellato, e la richiesta del BE di un codice parlante | ➡️ spostato il 2026-12-01 in [brief-db-spegnimento-del-soggetto](brief-db-spegnimento-del-soggetto.md) §2 |
 | §24.8 | Le pagine fuori forma del giro 6 (§24.7) | ✅ T11, riscritte nella cornice il 2026-12-03 (§35.3) |
@@ -1321,7 +1321,7 @@ restano liberi, l'altra sessione DB parte da `-21` (Tid). Lo scheletro avanzato 
   del SUPER_ADMIN lo dicono i due guard), i due indici dell'operatore (nominavano l'indice ritirato) e
   `fn_crea_veste_portale`, scritti come sono oggi: il COMMENT dice che i tipi `CLIENTE_PORTALE` e `SHOP_CUSTOMER`
   sono ritirati e che oggi il BB crea solo la veste del fornitore. Il giro «la veste cliente per azienda»
-  ([brief-db-accessi-area-clienti](../../work-in-progress/brief-db-accessi-area-clienti.md) §5.13, lotti D ed E) li riscrive dopo, col suo
+  ([brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.13, lotti D ed E) li riscrive dopo, col suo
   numero, partendo dal testo vivo; restano suoi le colonne e i vincoli dell'azienda e della revoca,
   `fn_guard_gestione_veste`, `fn_provisiona_dati_di_sviluppo`, `vw_accessi_altri`. **La passata larga su tutto lo
   schema** (date, «§», «Tid», sigle, «cutover», «legacy») trova, oltre all'area E, i due di `-12` e due trigger

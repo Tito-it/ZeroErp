@@ -34,7 +34,7 @@ corretto il §1 e aperto le domande del §3-bis. Nasce dalla riscrittura di
 > **Brief vicini verificati** (2026-12-02, ricerca su `area_model_overrides`, `sotto-oggett`,
 > `model_permission`, `fn_guard_livello`, `user_override_oggetti` in `work-in-progress/`):
 >
-> * [brief-db-accessi-area-clienti](../../work-in-progress/brief-db-accessi-area-clienti.md): usa `fn_guard_livello` su `cliente` per
+> * [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md): usa `fn_guard_livello` su `cliente` per
 >   le vesti del portale e dello shop. Altro tema (chi è l'utente), nessun sotto-oggetto.
 > * Nessun altro.
 >
@@ -52,7 +52,7 @@ corretto il §1 e aperto le domande del §3-bis. Nasce dalla riscrittura di
 > ⚠️ **Le due verifiche sopra precedono D-SO-3** (il perimetro dei tre sotto-oggetti, 2026-12-04).
 > Rilanciate il 2026-12-04 (analisi critica) con le tre tabelle:
 >
-> * **Brief vicini**: [brief-db-accessi-area-clienti](../../work-in-progress/brief-db-accessi-area-clienti.md) ora tocca
+> * **Brief vicini**: [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) ora tocca
 >   `anagrafiche.contatti`: per GR-I-4 un'email fra i contatti di un privato verificato apre da sé un
 >   conto con un'altra azienda, cioè chi scrive un contatto concede di fatto un accesso. Il permesso
 >   sul contatto ha quindi un peso di sicurezza. [analisi-email-documenti-stampati](../../work-in-progress/analisi-email-documenti-stampati.md)

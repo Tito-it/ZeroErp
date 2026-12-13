@@ -9,8 +9,10 @@
 # Note: 🔴 Le regole vivono nel database e qui NON si riscrivono: il codice
 #       del magazzino non e' fra le chiavi della modifica
 #       (`E_CAMPO_NON_AMMESSO`), `usa_ubicazioni` si cambia solo a registro
-#       vuoto (`E_MAG_MAGAZZINO_CON_GIACENZA`) e senza arrivi in viaggio
-#       (`E_MAG_MAGAZZINO_CON_ARRIVO_IN_VIAGGIO`), lo spegnimento di un posto
+#       vuoto (`E_MAG_MAGAZZINO_CON_GIACENZA`), senza arrivi in viaggio
+#       (`E_MAG_MAGAZZINO_CON_ARRIVO_IN_VIAGGIO`) e, per lo spegnimento, senza
+#       un trasferimento aperto fra i suoi scaffali
+#       (`E_MAG_MAGAZZINO_CON_SPOSTAMENTO_FRA_SCAFFALI`), lo spegnimento di un posto
 #       gia' usato e' rifiutato (`E_ATTIVO_BLOCK_SI_RITIRA`): quello si RITIRA
 #       con `obsoleto_dal`, da vuoto e mai nel futuro (`E_MAG_RITIRO_*`), e
 #       `null` lo rimette in uso. Il padre dell'ubicazione e' dello
