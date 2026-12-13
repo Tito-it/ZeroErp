@@ -7,13 +7,13 @@
 // stesso documento. Qui c'e' una regola sola.
 //
 // ⚠️ LA SEMANTICA E' TEMPORALE, NON DI PAGAMENTO. La "prossima" e' la prossima
-// **per data**, non «la prossima da incassare»: quest'ultima NON e' calcolabile
-// nel modello attuale, perche' gli incassi (`pagamenti.vendite_movimenti`) sono
-// legati alla FATTURA e non alla singola rata (`vendite.fatture_scadenze` non ha
-// stato di pagamento, e non esiste una FK incasso -> scadenza). Il residuo si
-// conosce solo per fattura, via `pagamenti.fn_get_saldo_fattura`.
+// **per data**, non «la prossima da incassare». Questa regola riceve solo date e
+// importi del piano, non i saldi: lo stato di pagamento di una rata esiste, ma
+// lo calcola il database (nucleo `pagamenti.fn_get_saldi_rate`: l'incasso si
+// aggancia alla rata, e quello senza rata si imputa per scadenza), e il
+// frontend lo legge dal backend, non lo ricostruisce qui.
 // Conseguenza operativa: NON derivare da qui uno stato "scaduta/insoluta" ne'
-// una colorazione di sollecito — su una fattura gia' incassata sarebbe falsa.
+// una colorazione di sollecito — su una rata gia' incassata sarebbe falsa.
 // Il flag `tuttePassate` dice solo che nessuna rata cade nel futuro.
 
 import { computed, unref } from 'vue'
