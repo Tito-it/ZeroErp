@@ -4,6 +4,7 @@
 > su qualsiasi server (DB o backend). Integra AGENTS.md con lo stato corrente del progetto.
 >
 > Ultima revisione: 2026-12-13 (magazzino: la revisione dello schema è chiusa e archiviata, con la guida nuova; i residui in «Aperto — Media priorità»).
+> Ultima revisione: 2026-12-13 (listino: aperto il brief della versione chiusa dalle date, il residuo del verbo di chiusura vi passa).
 > Ultima revisione: 2026-12-12 (fatturazione: i diagrammi di stato del lotto e del task-run nella guida, il residuo è chiuso).
 > Ultima revisione: 2026-12-12 (`anagrafiche`: scritte le pagine `manual/` mancanti, aperto il brief dei difetti emersi).
 > Ultima revisione: 2026-12-12 (revisione dello schema `pagamenti`: censimento e giro 0 della documentazione fatti, decisioni di Tid attese).
@@ -257,6 +258,7 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - ⏳ **Listini e prezzi, il collaudo a video** (i kit nel preventivo, chiedere e approvare un prezzo, la sola lettura): `work-in-progress/collaudo-in-app-listini-e-prezzi.md`, da eseguire. Scritto il 2026-12-06 dal piano di aprile (`work-done/2026/sviluppo-listini-v5-test-ui.md`, archiviato), riletto sul codice: il già passato non si ripete.
 - ⏳ **Titoli IVA, il collaudo a video della restituzione del plafond** (la nota di credito che rende il plafond al titolo): `work-in-progress/collaudo-in-app-titoli-iva-restituzione-plafond.md`, da eseguire. Il brief (`work-done/2026/brief-db-titoli-iva-restituzione-plafond.md`) è archiviato dal 2026-12-02: DB in PR #334, BE/FE in `47ae1a6b8` (PR #335); i due residui verso vendite stanno in «Aperto — Media priorità».
 - 📝 **La mail del documento stampato** (`work-in-progress/analisi-email-documenti-stampati.md`, aperta il 2026-12-01): dalla stampa si spedisce il PDF alla controparte (ruolo del soggetto), coi destinatari dai suoi contatti; lo storico per documento e per controparte; l'azione `consulta_email_tutte` per chi vede tutte le mail, sempre dentro il perimetro emittente; `invia_email` apre l'outbox all'operatore (ha assorbito il §1 di `work-done/2026/brief-be-endpoint-senza-porta.md`, chiuso il 2026-12-01 coi tre ritiri fatti). Decise D-0 … D-10 (2026-12-01; D-6: destinatari e copie liberi, lo storico resta della controparte del documento; la mail spedita si conserva intera, R-6). Riparte la sessione DB col giro 1.
+- 📝 **La versione di listino si chiude dalle date** (`work-in-progress/brief-db-listino-versione-chiusa-dalle-date.md`, aperto il 2026-12-13): Tid decide che la versione di listino tiene solo bozza e attivata, e che «finita» lo dicono le date; revoca la L-2 del 2026-10-28 (CHIUSA scritta dal job). Censimento lato DB e verifica dei rischi fatti: nessuno blocca, cinque chiedono una regola scritta (la versione finita resta ferma, l'offerta non congela una versione finita, la conversione delle righe CHIUSA). Riparte Tid con D-1 … D-5; in parallelo il team BE/FE con R-1, il censimento dei lettori applicativi dello stato.
 - 📝 **Il reseller** (`work-in-progress/brief-db-reseller.md`, aperto, non iniziato, 2026-11-27): il codice senza generatore, il legame col billing account senza periodo né tipo di ruolo, il reseller della fattura preso dal legame più vecchio (ed è nella chiave che divide le fatture). Prima decisione di Tid, D-R-0: a che cosa serve oggi il reseller e chi scrive il legame.
 
 > I cantieri **chiusi** non stanno qui: ognuno ha il suo documento in `docs/it/dev/work-done/`, e ciò che ha
@@ -274,7 +276,7 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - **Residui di `work-done/2026/brief-db-accessi-area-clienti.md`**: i builder del soggetto estero, «Altri accessi» sui clienti di due aziende, la categoria per insieme nelle altre due liste, il bersaglio di `E_SOGGETTO_NO_CONTATTI` (brief aperto, non iniziato); D-M6
 - **Briciole lasciate aperte da brief chiusi**: D31 resta aperta per ORARIO e CONSUMO; collaudo a video dei form di DDT e ordine; il «perché» nel tooltip di `RIGA_NON_AMMESSA`; la sorgente sugli acquisti; i residui del cliente manuale
 - **Residui di `work-done/2026/brief-db-contratto-righe-periodiche-in-commessa.md`**: il collaudo a video; la colonna «Periodicità» della lista 37
-- **Residui di `work-done/2026/brief-db-scadenza-preventivi.md`**: `validita_al` dice due cose; il verbo di chiusura del listino
+- **Residui di `work-done/2026/brief-db-scadenza-preventivi.md`**: `validita_al` dice due cose
 - **Residui di `work-done/2026/brief-modello-documento-vendita.md`**: i permessi `emetti_offerta`, `emetti_contratto`, `emetti_ordine`, `attiva_listino` ai profili; due rami del preventivo senza strada dall'interfaccia
 - **Residui di `work-done/2026/collaudo-in-app-capability-annidata-e-prezzi-autorizzati.md`**: il reset del rifiuto sta solo nel BE del preventivo
 - **Residui di `work-done/2026/brief-db-modelli-documento-standard.md`**: `vendite.fatture.utility_id NOT NULL`
