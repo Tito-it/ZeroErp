@@ -1,6 +1,6 @@
 # Guida — Gestione dei Pagamenti Vendite
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 13 dicembre 2026
 >
 > **Destinatari**: operatori dell'area incassi, analisti funzionali, sviluppatori database e backend
 >
@@ -512,8 +512,8 @@ Per chi sviluppa:
 * rate: il nucleo per insiemi [fn_get_saldi_rate](/dbzero/pagamenti/funzioni/fn_get_saldi_rate),
   con la porta a una rata [fn_get_saldo_rata](/dbzero/pagamenti/funzioni/fn_get_saldo_rata) e
   quella a tutte le rate visibili [vw_saldi_rate](/dbzero/pagamenti/views/vw_saldi_rate).
-  Lo scadenzario nasce da quest'ultima unita a
-  [vendite.vw_fatture_scadenze_lista](/dbzero/vendite/views/vw_fatture_scadenze_lista).
+  Lo scadenzario legge [vendite.vw_fatture_scadenze_lista](/dbzero/vendite/views/vw_fatture_scadenze_lista)
+  e chiede al nucleo i saldi delle sole rate che filtra, non a `vw_saldi_rate`.
 
 ⚠️ **Che cosa oggi non copre.**
 
