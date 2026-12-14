@@ -1197,7 +1197,7 @@ class TestPreventiviService(ModelloDocumentoMockatoMixin, unittest.TestCase):
         self.mock_repo.delete_riga.return_value = False
         with self.assertRaises(ServiceError) as ctx:
             elimina_riga(1, 999)
-        self.assertEqual(ctx.exception.code, "E_PREV_RIGA_NOT_FOUND")
+        self.assertEqual(ctx.exception.code, "E_PREVENTIVO_RIGA_NON_TROVATA")
 
     # Scopo: ⛔ una riga di UN ALTRO preventivo, chiesta con l'URL di questo,
     #        e' un 404 e non arriva al repository. La bozza si verifica sul
@@ -1218,7 +1218,7 @@ class TestPreventiviService(ModelloDocumentoMockatoMixin, unittest.TestCase):
         ):
             with self.subTest(nome), self.assertRaises(ServiceError) as ctx:
                 chiamata()
-            self.assertEqual(ctx.exception.code, "E_PREV_RIGA_NOT_FOUND")
+            self.assertEqual(ctx.exception.code, "E_PREVENTIVO_RIGA_NON_TROVATA")
         self.mock_repo.update_riga.assert_not_called()
         self.mock_repo.delete_riga.assert_not_called()
 
@@ -1551,14 +1551,14 @@ class TestPreventiviService(ModelloDocumentoMockatoMixin, unittest.TestCase):
             10, solo_attivi=True,
         )
 
-    # Scopo: list su riga inesistente -> E_PREV_RIGA_NOT_FOUND.
+    # Scopo: list su riga inesistente -> E_PREVENTIVO_RIGA_NON_TROVATA.
     def test_list_componenti_riga_not_found(self):
         from apps.vendite.services.preventivi_service import list_componenti_riga
 
         self.mock_repo.get_riga.return_value = None
         with self.assertRaises(ServiceError) as ctx:
             list_componenti_riga(1, 999)
-        self.assertEqual(ctx.exception.code, "E_PREV_RIGA_NOT_FOUND")
+        self.assertEqual(ctx.exception.code, "E_PREVENTIVO_RIGA_NON_TROVATA")
 
     # Scopo: defense-in-depth — riga padre di altro preventivo -> 404.
     def test_list_componenti_riga_scope_violation(self):
@@ -1570,7 +1570,7 @@ class TestPreventiviService(ModelloDocumentoMockatoMixin, unittest.TestCase):
         }
         with self.assertRaises(ServiceError) as ctx:
             list_componenti_riga(1, 10)
-        self.assertEqual(ctx.exception.code, "E_PREV_RIGA_NOT_FOUND")
+        self.assertEqual(ctx.exception.code, "E_PREVENTIVO_RIGA_NON_TROVATA")
 
     # Scopo: update componente in BOZZA -> ok, delegato a repo.
     def test_update_componente_ok(self):
@@ -1906,7 +1906,7 @@ class TestPreventiviService(ModelloDocumentoMockatoMixin, unittest.TestCase):
         }
         with self.assertRaises(ServiceError) as ctx:
             push_a_commessa(1)
-        self.assertEqual(ctx.exception.code, "E_PREV_STATO_TRANSIZIONE")
+        self.assertEqual(ctx.exception.code, "E_VENDITA_PREVENTIVO_PUSH_STATO_NON_AMMESSO")
 
     # Scopo: Verifica guard nessuna riga eleggibile.
     def test_push_a_commessa_nessuna_riga(self):

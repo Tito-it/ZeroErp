@@ -80,7 +80,7 @@ class VenditePipelineApiTests(JwtMockedApiTest):
     @patch("apps.vendite.api.views.run_lotto_pipeline")
     def test_run_lotto_pipeline_pipeline_error(self, mocked_service, _mock_auth):
         mocked_service.side_effect = ServiceError(
-            code="E_PIPELINE_LOTTO_NOT_FOUND",
+            code="E_LOTTO_NON_TROVATO",
             message="Lotto pipeline non trovato.",
             detail="Lotto non trovato",
         )
@@ -92,7 +92,7 @@ class VenditePipelineApiTests(JwtMockedApiTest):
         )
         self.assertEqual(response.status_code, 404)
         body = response.json()["error"]
-        self.assertEqual(body["code"], "E_PIPELINE_LOTTO_NOT_FOUND")
+        self.assertEqual(body["code"], "E_LOTTO_NON_TROVATO")
         self.assertIn("Lotto non trovato", body["detail"])
         self.assertEqual(body["ui_action"], "show_empty_state")
 

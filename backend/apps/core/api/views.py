@@ -53,7 +53,7 @@ class ApiDiagnosticsErrorEnvelope(DomainAPIView):
             )
         elif kind == "not_found":
             exc = ServiceError(
-                code="E_PIPELINE_LOTTO_NOT_FOUND",
+                code="E_LOTTO_NON_TROVATO",
                 message="Lotto pipeline non trovato.",
                 detail="Lotto non trovato (diagnostica core).",
             )

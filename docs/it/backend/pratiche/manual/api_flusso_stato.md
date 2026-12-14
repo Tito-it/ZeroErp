@@ -59,11 +59,12 @@ completamento **generico** e il motore esegue l'azione di dominio.
 oggetto `meta` opzionale, inoltrato agli handler di evento `COMPLETATO` come `extra_meta`
 (fuso sopra `flussi.meta`, **senza persisterlo**: è input d'azione, non stato — le scelte
 durevoli le scrive l'handler sul dominio). È il canale con cui l'operatore passa i dati di
-processo che l'esito richiede. Esempio: l'accettazione del preventivo nel percorso pratica
-non usa più una politica neutra cablata: la FE apre il dialog di accettazione (modalità di
-fatturazione + competenza) al completamento di `APPROVAZIONE_CLIENTE`, e l'handler
-`vendita.accetta_preventivo` legge `meta.fatturazione_immediata` / `meta.competenza_mese` e
-li persiste sul preventivo (DIFFERITA senza competenza → `E_VENDITA_COMPETENZA_RICHIESTA`).
+processo che l'esito richiede. L'accettazione del preventivo nel percorso pratica **non**
+passa da qui: l'handler `vendita.accetta_preventivo` è ritirato (GUIDA D4). «Accetta» dalla
+pratica agisce sul documento (`preventivi_service.cambia_stato_da_pratica`), che riceve
+modalità di fatturazione e competenza; senza competenza, con fatturazione non immediata,
+risponde `E_PREV_VALIDAZIONE`. Il milestone della pratica avanza da solo, via
+`pratiche.fn_reconcile_sorgente`.
 
 La generazione automatica cross-pratica al completamento e' gestita dal trigger DB `trgfn_flussi_generazione`.
 

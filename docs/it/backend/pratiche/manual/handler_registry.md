@@ -81,6 +81,6 @@ Restituisce la classe handler per la chiave indicata, o `None` se non registrata
 ## Note di migrazione
 
 - Primo handler reale: `vendita.push_preventivo` (vedi
-  `vendite/manual/push_preventivo_handler.md`).
+  `vendite/manual/push_preventivo_handler.md`), ritirato il 2026-07-02.
 - Per aggiungere un handler: implementare la classe nel dominio chiamante e
   registrarla in `AppConfig.ready()` con `register_handler(...)`.

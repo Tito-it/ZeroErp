@@ -14,6 +14,7 @@ Indice test eseguiti:
  2) test_export_formato_invalido — 400 E_UI_EXPORT_FORMAT_INVALID
  3) test_export_overflow_cap — 422 E_UI_EXPORT_LIMIT_EXCEEDED su >10k righe
  4) test_export_csv_envelope_ok — 200 con Content-Type csv + filename
+ 5) test_export_render_fallito — 500 E_UI_EXPORT_FAILED nell'envelope
 """
 
 from unittest.mock import Mock, patch
@@ -114,3 +115,27 @@ class TestClientiExportApi(JwtMockedApiTest):
         self.assertIn("text/csv", resp["Content-Type"])
         self.assertIn("clienti.csv", resp["Content-Disposition"])
         self.assertEqual(resp.content, b"codice\nC001\n")
+
+    @patch(_AUTH, return_value=(Mock(), None))
+    @patch(_PERM)
+    @patch(_RENDER)
+    @patch(_UI_REPO, autospec=True)
+    @patch(_UI_SVC)
+    @patch(_SVC)
+    def test_export_render_fallito(
+        self, mock_svc_cls, mock_ui_svc, _ui_repo, mock_render_cls,
+        mock_perm, _auth,
+    ) -> None:
+        # Un render che si rompe esce col codice dell'export, non col 500
+        # generico del middleware (R-C di brief-db-codici-errore-doppioni-e-orfani).
+        mock_perm.get_emittenti_sr_ids.return_value = [11]
+        mock_svc_cls.return_value.list_clienti.return_value = ([], 0)
+        mock_svc_cls.return_value.resolve_filtri_export_label.return_value = {}
+        mock_ui_svc.return_value.get_lista_config.return_value = {"colonne": []}
+        mock_render_cls.select_colonne_visibili_da_config.return_value = []
+        mock_render_cls.return_value.render.side_effect = RuntimeError("guasto")
+
+        resp = self.client.get(f"{_URL}?formato=xlsx")
+
+        self.assertEqual(resp.status_code, 500)
+        self.assertEqual(resp.json()["error"]["code"], "E_UI_EXPORT_FAILED")

@@ -1021,7 +1021,7 @@ def _get_articolo_base(articolo_id: UUID | str) -> dict[str, Any]:
     articolo = repository.get_articolo(articolo_id)
     ErrorManager.require(
         articolo is not None,
-        code="E_CATALOGO_ARTICOLO_NOT_FOUND",
+        code="E_ARTICOLO_NOT_FOUND",
         message="Articolo non trovato.",
         detail=f"Nessun articolo con id={articolo_id}.",
         context={"articolo_id": articolo_id},
@@ -1117,7 +1117,7 @@ def fn_update_articolo(articolo_id: UUID | str, payload: dict[str, Any]) -> dict
                 _translate_articolo_integrity_error(exc, function_name=function_name)
             ErrorManager.require(
                 updated,
-                code="E_CATALOGO_ARTICOLO_NOT_FOUND",
+                code="E_ARTICOLO_NOT_FOUND",
                 message="Articolo non trovato.",
                 detail=f"Nessun articolo con id={articolo_id}.",
                 context={"articolo_id": articolo_id},
@@ -1137,7 +1137,7 @@ def fn_disattiva_articolo(articolo_id: UUID | str) -> dict[str, Any]:
     updated = repository.deactivate_articolo(articolo_id)
     ErrorManager.require(
         updated,
-        code="E_CATALOGO_ARTICOLO_NOT_FOUND",
+        code="E_ARTICOLO_NOT_FOUND",
         message="Articolo non trovato.",
         detail=f"Nessun articolo attivo con id={articolo_id}.",
         context={"articolo_id": articolo_id},

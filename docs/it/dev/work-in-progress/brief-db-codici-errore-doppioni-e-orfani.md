@@ -2,9 +2,11 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-14
 
-**Riparte: il team BE/FE**, con **R-A** (§4.1), **R-B** (§4.2) e **R-C** (§4.3): il giro A è applicato su dbdev, coi
-pgTAP verdi e la doc rigenerata (Tid, 2026-12-14). Resta di Tid il `/verifica-db` del giro A, in una sessione nuova.
-**In parallelo, la sessione DB** col giro C (§6.3), da disegnare.
+**Riparte: la sessione DB**, col giro B (§6.2: i cinque codici BE lasciati, ora che nessuno li solleva più) e col
+giro C (§6.3, da disegnare), e con la richiesta R-D del BE (§4.5: `E_DATABASE` ed `E_PIPELINE` a classe `TECNICO`, e
+due `note` da riscrivere). Il team BE/FE ha fatto R-A, R-B e R-C (2026-12-14, esito in §4.4), e la `/verifica` del suo
+lavoro (2026-12-14); il passaggio del BE alla regola per classe **aspetta** l'apply di R-D. Resta di Tid il
+`/verifica-db` del giro A, in una sessione nuova.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -12,18 +14,20 @@ pgTAP verdi e la doc rigenerata (Tid, 2026-12-14). Resta di Tid il `/verifica-db
 | 2 | ✅ Tid | Il via al giro A; D-1 … D-4 come raccomandato (2026-12-14) | §5 | 1 |
 | 3 | ✅ sessione DB | Giro A: 15 codici ritirati, la frase di D-2 (a), la guida `gestione-preventivi`; provato sullo scratch (2026-12-14) | §6.1 | 2 |
 | 4 | ✅ Tid | Apply del giro A, pgTAP verdi, doc rigenerata (2026-12-14); resta `/verifica-db` | §6.1 | 3 |
-| 5 | team BE/FE ⏭️ | R-A: policy rigenerate, ripiego, override e pagine dei 15 codici | §4.1 | 4 |
-| 6 | team BE/FE ⏭️ | R-B: i quattro doppioni sul codice DB, `push_a_commessa` sul codice dello smistamento | §4.2 | 4 |
-| 6-bis | team BE/FE ⏭️ | R-C: `E_UI_EXPORT_FAILED` sollevato dove la pagina lo promette | §4.3 | 2 |
-| 7 | sessione DB | Giro B: ritiro dei cinque codici BE lasciati | §6.2 | 6 |
+| 5 | ✅ team BE/FE | R-A: policy rigenerate, ripiego, override e pagine dei 15 codici (2026-12-14) | §4.1, §4.4 | 4 |
+| 6 | ✅ team BE/FE | R-B: i quattro doppioni sul codice DB, `push_a_commessa` sul codice dello smistamento (2026-12-14) | §4.2, §4.4 | 4 |
+| 6-bis | ✅ team BE/FE | R-C: `E_UI_EXPORT_FAILED` sollevato dove la pagina lo promette (2026-12-14) | §4.3, §4.4 | 2 |
+| 7 | sessione DB ⏭️ | Giro B: ritiro dei cinque codici BE lasciati | §6.2 | 6 |
 | 8 | sessione DB ⏭️ | Giro C: D-4 (b), il guard che dice `E_FONDO_MOTIVO_OBBLIGATORIO` prima del CHECK | §6.3 | 2 |
-| 9 | sessione DB | Verifica dei ritorni, archiviazione | — | 5, 6-bis, 7, 8 |
+| 8-bis | sessione DB ⏭️ | R-D: `E_DATABASE` ed `E_PIPELINE` a `TECNICO`, le due `note` che promettono il dettaglio visibile | §4.5 | — |
+| 8-ter | team BE/FE | R-D lato BE: il dettaglio si maschera per classe `TECNICO`, non per tre codici scritti a mano | §4.5 | 8-bis |
+| 9 | sessione DB | Verifica dei ritorni, archiviazione | — | 5, 6-bis, 7, 8, 8-ter |
 
-**Decisioni aperte di Tid:** nessuna. D-1 … D-4 decise il 2026-12-14 («come raccomandato», §5). Su D-3 la
+**Decisioni aperte di Tid:** nessuna. D-1 … D-4 decise il 2026-12-14 («come raccomandato», §5); D-5 (§4.5) decisa
+lo stesso giorno, col DB che cambia per primo. Su D-3 la
 raccomandazione era per codice: ritiro per due, costruzione per `E_UI_EXPORT_FAILED`. Così è registrata.
-**Da committare:** questo brief, il giro A (§6.1: `codici_errore.csv`, `messaggi_errore.csv`, la guida
-`gestione-preventivi`), 2026-12-14. ⚠️ I due CSV hanno nell'albero anche righe non committate della revisione
-`pagamenti` (giro 2a, i codici `E_CONTABILE_*`): non sono di questo giro.
+**Da committare:** il lavoro BE/FE di R-A, R-B e R-C (§4.4) e questo brief, su `dev/backend-tid` (2026-12-14). Il giro
+A è già nel merge #460.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-14. **A chi:** Tid, team DB, team BE/FE.
 > **Origine:** domanda di Tid, 2026-12-14: *«nei messaggi ce ne sono di duplicati / simili che potrebbero avere lo
@@ -61,17 +65,22 @@ raccomandazione era per codice: ritiro per due, costruzione per `E_UI_EXPORT_FAI
 - [x] Prova sullo scratch: cancello dei codici errore, pgTAP del ritiro e dello smistamento a ordine (2026-12-14) → §6.1
 - [x] Apply su dbdev, pgTAP verdi, doc rigenerata (Tid, 2026-12-14)
 - [ ] `/verifica-db` del giro A
-- [ ] R-A del team BE/FE (§4.1)
+- [x] R-A del team BE/FE (2026-12-14) → §4.4
 
 **Fase 3: giro B (i doppioni)**
 - [x] D-1 (a), D-2 (a) (2026-12-14)
-- [ ] R-B del team BE/FE (§4.2)
+- [x] R-B del team BE/FE (2026-12-14) → §4.4
 - [ ] I cinque codici BE lasciati, ritirati → §6.2
 
 **Fase 4: giro C (la richiesta mai evasa, il codice promesso da costruire)**
 - [x] D-3, D-4 (2026-12-14)
 - [ ] D-4 (b): il guard del motivo del fondo, disegno e costruzione → §6.3
-- [ ] R-C del team BE/FE (§4.3)
+- [x] R-C del team BE/FE (2026-12-14) → §4.4
+
+**Fase 4-bis: R-D (la classe `TECNICO` decide il dettaglio)**
+- [x] D-5: il via di Tid, il DB per primo (2026-12-14) → §4.5
+- [ ] Lato DB: `E_DATABASE` ed `E_PIPELINE` a `TECNICO`, le due `note` riscritte → §4.5
+- [ ] Lato BE, dopo l'apply: regola per classe, presidi, pagine → §4.5
 
 **Fase 5: chiusura**
 - [ ] Verifica dei ritorni BE/FE, archiviazione
@@ -252,10 +261,128 @@ Fatto il passaggio, il BE lo dice nel brief, e la sessione DB ritira i codici la
 solleva. Il codice è vivo, la classe `TECNICO` c'è già: serve solo il punto che lo solleva, attorno al render di
 `build_export_response` (`apps/ui/api/export_helpers.py`), e un test. Nessuna richiesta al DB.
 
+### 4.4 Esito del team BE/FE — 2026-12-14
+
+Fatto su `dev/backend-tid`, dopo il merge #460 (giro A).
+
+> **Guide verificate (BE):** nessuna guida nomina i codici di R-B e R-C;
+> [gestione-preventivi](../../guide/gestione-preventivi.md) è già riallineata dal giro A, e
+> [Messaggi-di-Errore-e-Generazione-Log](../../guide/Messaggi-di-Errore-e-Generazione-Log.md) resta **coerente** (un
+> codice per condizione; il BE adotta il codice del DB). `guide_coinvolte.py` sui file dei service dà un elenco largo,
+> estratto dai nomi di funzione dentro i moduli: nessuna delle guide che restituisce descrive un codice toccato.
+
+**R-A.**
+- `genera_error_policies`: i 15 sono in `CODICI_RITIRATI`, nessuna classe esistente cambia (`--check` pulito). Col
+  rigenero sono entrati anche i sei `E_CONTABILE_*` del giro 2a della revisione `pagamenti` (in git dal merge #460):
+  è la R-G2a-5 di [brief-db-revisione-pagamenti](brief-db-revisione-pagamenti.md), fatta qui perché il rigenero è uno
+  solo. I loro sei ripieghi sono scritti, o il cancello «ogni codice vivo ha un ripiego» sarebbe rosso.
+- Ripiego: tolte le 15 voci, col commento dei tre «progettati mai cablati» che la revoca di §2.2 smentisce; la frase
+  di `E_VENDITA_PREVENTIVO_PUSH_STATO_NON_AMMESSO` è quella nuova del catalogo, senza segnaposto. Override: tolta la
+  voce di `E_VENDITE_RIALLINEAMENTO_VERSIONE_CAMBIATA`. ⚠️ Nel ripiego restano 94 codici ritirati da giri precedenti:
+  non erano in questa richiesta, e il test li esclude già per costruzione.
+- Pagine: `api.md` (riga barrata, come in `api_invito_portale_shop.md`), catalogo BB (`E_ATTIVAZIONE_SHOP_CROSS` detto
+  ritirato, la riga di `E_DOCUMENTI_DENIED` tolta) con l'indice rigenerato, `api_preventivi.md` §6 e tabella (i due
+  codici veri della revisione, `E_PREV_REVISIONE_STATO_NON_AMMESSO` ed `E_PREV_REVISIONE_BOZZA_ESISTENTE`; e la
+  regola «disattiva precedente», smentita dal COMMENT della funzione: lo stato della revisione N non cambia).
+- `api_flusso_stato.md`: il paragrafo descriveva l'handler `vendita.accetta_preventivo`, ritirato (GUIDA D4). Ora dice
+  che l'accettazione passa da `cambia_stato_da_pratica`, e che senza competenza risponde `E_PREV_VALIDAZIONE`.
+- `push_preventivo_handler.md`: **marcata storica**, non archiviata (spostare o cancellare chiede l'ok di Tid). Lo dice
+  in testa allo Scopo, e quindi anche l'indice generato di `backend/vendite`; `handler_registry.md` dice il ritiro.
+
+**R-B.**
+- I quattro doppioni sul codice DB in tutte le sedi, i test e le pagine dell'elenco di §4.2. La frase resta quella del
+  BE, senza id (il BB `testata_o_not_found` passa la sua): nessun segnaposto a video. In
+  `pipeline_step_executor.py:306` la condizione unisce lotto assente e `competenza_mese` nulla: verificato che
+  `fatturazione_lotti.competenza_mese` è NOT NULL, quindi il «non trovato» resta vero.
+- R-B-5: `push_a_commessa` solleva `E_VENDITA_PREVENTIVO_PUSH_STATO_NON_AMMESSO` (stessa classe CONFLITTO_STATO, lo
+  status resta 409), con la frase del catalogo e l'id; test e smoke allineati.
+- ⚠️ In più dell'elenco: `api_preventivi.md` §5 (cambio stato) e §5b (emetti) promettevano `E_PREV_STATO_TRANSIZIONE` e
+  `E_PREV_NESSUNA_RIGA`, che solleva solo `push_a_commessa`. Oggi rifiuta il guard della tabella:
+  `E_PREV_TRANSIZIONE_NON_AMMESSA` e, verso l'emissione, `E_PREV_NESSUNA_RIGA_ATTIVA` (409). Corrette le due sezioni e
+  la tabella dei codici.
+- Censimento finale: fuori dai moduli generati (`error_policies_generated`, `error_messages_fallback`) nessun file di
+  `backend/`, `frontend/` o `docs/` (salvo `work-done`/`work-in-progress`) nomina più i cinque codici. Il giro B può
+  partire; i loro ripieghi si tolgono col rigenero che segue il giro B.
+
+**R-C.** `build_export_response` avvolge il solo render: un'eccezione qualunque esce con `E_UI_EXPORT_FAILED` (500,
+la causa nel `detail` e in `__cause__`, una riga di log ERROR **col traceback**), un `ServiceError` del renderer
+passa col suo codice. ⚠️ Il traceback è stato aggiunto da `/verifica` (2026-12-14): il middleware tratta da tecnici
+solo `E_DATABASE`/`E_PIPELINE`/`E_GENERICO` (`ErrorTranslator.is_technical_code`), e per `E_UI_EXPORT_FAILED` scrive
+un warning senza stack, mentre prima di R-C il render rotto arrivava come `E_GENERICO` e lo stack c'era. Presidio:
+`test_render_che_fallisce_lascia_il_traceback_nel_log`. È la
+forma del render documentale (`E_DOCUMENTI_RENDER_FAILED`). I cruscotti ci passano già (`build_dash_export_response`
+delega). Costante `E_EXPORT_FAILED` accanto alle sorelle in `lista_export_service.py`; catalogo BB e tabella dei
+codici UI aggiornati, indice rigenerato. Test: `apps/ui/tests/api/test_export_render_fallito.py` (2) e il caso
+HTTP in `test_clienti_export_api.py`.
+
+**Prove (2026-12-14).** I moduli di test dei file toccati, 476 verdi; con `ZEROERP_TEST_DB_E2E=1`
+`test_riga_posizione_db`, `test_ui_action_e_canale_campi`, `test_error_policies_classi`, `test_error_policies`
+dell'assistente, 37 verdi (uno skip «solo misurato» preesistente). `ruff` verde sui file toccati, mypy a cricchetto
+senza rilievi nuovi. La suite intera non è stata lanciata: si lancia alla chiusura del brief.
+
+### 4.5 R-D — la classe `TECNICO` decide che cosa il client vede (il DB cambia per primo)
+
+> **Chi scrive:** team BE/FE (`/verifica` di R-C), 2026-12-14. **A chi:** sessione DB, poi team BE/FE.
+> **Origine:** il traceback perso dell'export (§4.4, R-C). Deciso da Tid il 2026-12-14 (D-5): *«`is_technical_code`
+> dalla classe TECNICO del catalogo»*, col DB per primo.
+
+**Il difetto.** `ErrorTranslator.is_technical_code` (`apps/core/services/error_translator.py`) è un insieme scritto a
+mano di tre codici: `E_DATABASE`, `E_PIPELINE`, `E_GENERICO`. Decide quattro cose: il `detail` mascherato dietro il
+`request_id`, il `message` preso dal ripiego, il log ERROR con lo stack (`error_responses.py`) e l'`hint` tolto. Un
+codice di classe `TECNICO` che non sta fra i tre (oggi ne sono vivi 181, fra cui `E_UI_EXPORT_FAILED` ed
+`E_DOCUMENTI_RENDER_FAILED`) esce col `detail` grezzo al client (per l'export, il testo dell'eccezione Python) ed è
+registrato come warning senza stack. La classe ha già la sua sede, `config.codici_errore.classe`: la regola va letta
+da lì.
+
+**Perché il DB per primo.** Due dei tre codici a catalogo **non** sono `TECNICO`:
+
+| Codice | Classe oggi | Che cosa porta | Classe chiesta |
+| --- | --- | --- | --- |
+| `E_DATABASE` | `DATO_ERRATO` (400) | Il testo grezzo di PostgreSQL, quando un errore DB arriva al BE senza codice di dominio (`ErrorTranslator._from_database_error`) | `TECNICO` (500) |
+| `E_PIPELINE` | `DATO_ERRATO` (400) | `str(exc)` di un guasto non di dominio della pipeline di fatturazione (`pipeline_runner.py:1176`, `:1185`, `:1281`) | `TECNICO` (500) |
+| `E_GENERICO` | `TECNICO` | — | resta |
+
+Se il BE passasse alla classe prima dell'apply, il testo SQL di `E_DATABASE` arriverebbe al client. Un'unione «classe
+o i tre codici» nell'attesa sarebbe il ripiego che le regole escludono: si aspetta.
+
+**R-D-1 (DB).** In `80_data/sql/config/codici_errore.csv`: `E_DATABASE` ed `E_PIPELINE` passano a `TECNICO`, con una
+`note` che dice perché (nessuno dei due nasce da un dato sbagliato di chi compila: sono il guasto non riconosciuto).
+Lo status di entrambi va da 400 a 500.
+
+**R-D-2 (DB).** Due `note` promettono il comportamento di oggi e diventano false:
+- `E_RUOLO_APPLICATIVO_NON_GESTITO` (riga 520 del CSV): *«⚠️ Il 500 NON nasconde il messaggio del DB:
+  `is_technical_code` e' una lista chiusa di tre codici»*;
+- `E_SNAPSHOT_ID_NOT_FOUND` (riga 538, la nota di lotto del terzo lato `script`): *«⚠️ Il 500 non nasconde il
+  messaggio del DB (`is_technical_code` e' una lista chiusa di tre codici), quindi il dettaglio arriva lo stesso»*.
+
+Dopo R-D il dettaglio di un codice `TECNICO` va **nel log** (ERROR, con lo stack, legato al `request_id`), non a
+video. Se uno di questi codici deve dire qualcosa all'operatore, lo dice il `message` del catalogo (che diventa la
+frase senza segnaposto del ripiego, come oggi per i tre).
+
+**Visto, non chiesto.** `E_DATABASE_RETRYABLE` è `CONFLITTO_STATO` (409, ritentabile) e porta lo stesso testo grezzo
+di PostgreSQL di `E_DATABASE`: la classe è giusta (si riprova), quindi la regola per classe non lo maschera. Si decide
+nel giro BE, sul canale e non sulla classe; non chiede niente al DB.
+
+**R-D-3 (BE, dopo l'apply e il rigenero delle policy).** Si separano le due regole che oggi stanno in un insieme solo:
+- **per classe `TECNICO`**: `detail` mascherato, `message` dal ripiego, log ERROR con lo stack in
+  `exception_to_error_response`. Il giorno dopo, la riga ERROR scritta a mano in `build_export_response` (R-C) diventa
+  ridondante e si toglie;
+- **per i soli codici generici** (`E_DATABASE`, `E_GENERICO`, il cui `HINT` è quello inglese di PostgreSQL): l'`hint`
+  non esce. I codici `TECNICO` di catalogo **tengono** la loro `soluzione`, come argomenta il commento di
+  `_apply_policy` («segnalare al supporto citando il request_id» è scritta per loro);
+- presidi: un test per ramo, la prova del rosso; `test_error_translator_soluzione` resta il presidio dell'`hint`;
+- pagine, oggi vere e da riscrivere col cambio: il commento di `_apply_policy` sui «tre codici»; `api.md`, il
+  paragrafo «Su un codice tecnico il suggerimento NON esce» (dice che `message` e `detail` si sostituiscono sugli
+  stessi tre) e quello sotto la tabella dei 5xx lato FE («un 500 non nasconde il messaggio del database … lista
+  chiusa di tre codici»).
+
 ## 5. Decisioni di Tid
 
 **Decise il 2026-12-14:** tutte come raccomandato. D-1 (a), D-2 (a), D-4 (b). D-3 per codice: (a) per
 `E_PREV_REVISIONE_ATTIVA` ed `E_DOCUMENTI_DENIED`, (b) per `E_UI_EXPORT_FAILED`.
+**D-5, decisa il 2026-12-14** (dalla `/verifica` di R-C, §4.5): il dettaglio si maschera per classe `TECNICO` del
+catalogo, non per i tre codici scritti a mano in `is_technical_code`; il DB cambia per primo (`E_DATABASE` ed
+`E_PIPELINE` a `TECNICO`), il BE dopo l'apply, senza unioni nell'attesa.
 
 - **D-1. Quale codice resta nei quattro doppioni.** (a) **Quello del DB** (raccomandato): lo sollevano i verbi e i
   guard, e il BE si adegua a ciò che il DB decide (la regola presa il 2026-12-13 sulla revisione dei pagamenti). (b)
@@ -315,7 +442,9 @@ caricato quello che la simulazione supponeva.
 ### 6.2 Giro B — dopo R-B
 
 `obsoleto_dal` sui quattro codici BE di §2.1 e su `E_PREV_STATO_TRANSIZIONE`, con la nota del ritiro che nomina il
-codice che li sostituisce. Prima, il censimento: nessun punto BE li nomina più fuori dai moduli generati.
+codice che li sostituisce. Prima, il censimento: nessun punto BE li nomina più fuori dai moduli generati (fatto dal
+team BE/FE il 2026-12-14, §4.4: lo si ripete all'inizio del giro). Dopo l'apply, il BE rigenera le policy e toglie i
+cinque ripieghi, come in R-A.
 
 ### 6.3 Giro C — D-4 (b), da disegnare
 
