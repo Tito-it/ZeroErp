@@ -5,13 +5,12 @@
 import { createArco, updateArco, deleteArco } from '../api/definizioniWorkflow'
 import { useEditableCollection } from './useEditableCollection'
 
-export function useArchiCollection({ definizioneId, kind, messages, confirmDelete, onChanged }) {
+export function useArchiCollection({ definizioneId, kind, messages, confirmDelete }) {
   return useEditableCollection({
     create: (payload) => createArco(definizioneId(), kind, payload),
     update: (id, payload) => updateArco(definizioneId(), kind, id, payload),
     del: (id) => deleteArco(definizioneId(), kind, id),
     messages,
     confirmDelete,
-    onChanged,
   })
 }

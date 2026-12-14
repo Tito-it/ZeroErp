@@ -4,23 +4,23 @@
 // espone risorsa_umana_id + cognome/nome). Scaffold nello shell.
 import { computed, reactive, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import Column from 'primevue/column'
 import ToggleSwitch from 'primevue/toggleswitch'
 import LookupSelect from '../../core/components/LookupSelect.vue'
 import { useInjectReadonly } from '../../core/composables/useReadonlyMode'
 import { listOperatori } from '../api/amministrazione'
 import { useStepFigliCollection } from '../composables/useStepFigliCollection'
+import { useStepCompetenzeListaStore } from '../stores/definizioneListeFiglie'
 import CollectionEditorPanel from './CollectionEditorPanel.vue'
 
 const props = defineProps({
   definizioneId: { type: Number, required: true },
   stepId: { type: Number, required: true },
-  rows: { type: Array, default: () => [] },
 })
-const emit = defineEmits(['changed'])
 
 const { t } = useI18n()
 const readonly = useInjectReadonly()
+// La lista configurabile del tab (R-C2): uno store per istanza.
+const store = useStepCompetenzeListaStore()
 
 const coll = useStepFigliCollection({
   definizioneId: () => props.definizioneId,
@@ -33,7 +33,6 @@ const coll = useStepFigliCollection({
   },
   confirmDelete: (row) =>
     t('amministrazione.definizioni_workflow.ed_conferma_elimina_figlio', { nome: row.risorsa_umana_display }),
-  onChanged: () => emit('changed'),
 })
 // I campi che il rifiuto dell'ultimo salvataggio di QUESTO tab nomina
 // (`error.fields`): vengono dall'`execute` della collezione, che e' quello
@@ -89,21 +88,17 @@ function onSave() {
 <template>
   <CollectionEditorPanel
     :coll="coll"
-    :rows="rows"
-    :readonly="readonly"
-    :add-label="t('amministrazione.definizioni_workflow.ed_aggiungi')"
-    :empty-label="t('amministrazione.definizioni_workflow.ed_competenze_vuoto')"
+    codice="pratiche.step_competenze"
+    :store="store"
+    :parent-id="{ definizioneId, stepId }"
     :can-save="canSave"
     @save="onSave"
   >
-    <template #columns>
-      <Column field="unita_organizzativa_descrizione" :header="t('amministrazione.definizioni_workflow.ed_col_unita')" style="min-width: 200px;" />
-      <Column field="risorsa_umana_display" :header="t('amministrazione.definizioni_workflow.ed_col_risorsa')" style="min-width: 200px;" />
-      <Column :header="t('amministrazione.definizioni_workflow.ed_col_attivo')" style="width: 80px;">
-        <template #body="{ data }">
-          <ToggleSwitch :model-value="data.attivo" :disabled="readonly" @update:model-value="coll.toggleAttivo(data)" />
-        </template>
-      </Column>
+    <template #cell-attivo="{ data }">
+      <!-- @click.stop: il clic sull'interruttore non apre la voce. -->
+      <span @click.stop>
+        <ToggleSwitch :model-value="data.attivo" :disabled="readonly" @update:model-value="coll.toggleAttivo(data)" />
+      </span>
     </template>
     <template #form>
       <div class="form-field">

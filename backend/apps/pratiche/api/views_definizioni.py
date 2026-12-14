@@ -22,8 +22,10 @@ from apps.core.api.endpoint_helpers import handle_post_json
 from apps.core.api.openapi_params import param_ricerca_full, parametri_ordinamento
 from apps.core.api.payload_validators import corpo_oggetto, parse_list_params, qp_int_optional
 from apps.core.api.success_responses import success_response
-from apps.pratiche.services import definizioni_service
 from apps.core.services.list_helpers import pagina_con_totale
+from apps.pratiche.db.definizioni_repository import LISTE_FIGLIE
+from apps.pratiche.services import definizioni_service
+from apps.ui.api.lista_figlia_views import build_lista_figlia_views
 
 
 class ApiDefinizioniWorkflow(AdminAPIView):
@@ -274,3 +276,111 @@ class ApiDefinizioneArcoDetail(AdminAPIView):
     def delete(self, request: Request, definizione_id: int, edge_kind: str,
                row_id: int) -> JsonResponse:
         return success_response(definizioni_service.delete_arco(definizione_id, edge_kind, row_id))
+
+
+# --- Le liste figlie di un'edizione (liste 120-126, R-C1, 2026-12-14) ---------
+# I figli di un'edizione come liste configurabili dell'editor: pagina ed export
+# dal BB `build_lista_figlia_views` sulla porta di amministrazione, su un
+# percorso suo (`…/lista/`, `…/lista/export/`) e non su quello della risorsa,
+# che resta il POST di creazione (decisione di Tid del 2026-09-28 per le liste
+# figlie, confermata il 2026-12-14). Il padre e' la definizione (step, formule
+# tempo, regole di generazione) o lo step (canali, handler di evento,
+# competenze, prerequisiti): i prerequisiti sono una lista PER STEP, accanto
+# agli altri figli dello step, e non un filtro su `archi/prerequisiti/`.
+# ⚠️ `AdminAPIView`: nessun cancello di perimetro (le esenzioni del presidio
+#    lo dicono); `lista_codice` da' la partenza (ordinamento e misura).
+
+
+# Scopo: la coppia (lista, export) di una lista figlia di un'edizione. `tipo` =
+#        chiave di `LISTE_FIGLIE`; il padre composto lo decide la lista.
+def _coppia_figlia(tipo: str, schema_prefix: str, ordine_assente: str) -> tuple[type, type]:
+    per_step = LISTE_FIGLIE[tipo].per_step
+    return build_lista_figlia_views(
+        schema_prefix=schema_prefix,
+        operation_id=f"pratiche_definizione_{tipo}_lista",
+        base=AdminAPIView,
+        url_kwarg=("definizione_id", "step_id") if per_step else "definizione_id",
+        pagina_call=(
+            (lambda d, s, **kw: definizioni_service.pagina_figli_step(tipo, d, s, **kw))
+            if per_step else
+            (lambda d, **kw: definizioni_service.pagina_figli_definizione(tipo, d, **kw))
+        ),
+        colonne_ordinabili=LISTE_FIGLIE[tipo].ordine,
+        ordine_assente=ordine_assente,
+    )
+
+
+_StepLista, _StepListaExport = _coppia_figlia("steps", "PraticheDefinizioneStep", "sequenza.")
+_CanaliLista, _CanaliListaExport = _coppia_figlia("canali", "PraticheStepCanali", "codice del canale.")
+_HandlerLista, _HandlerListaExport = _coppia_figlia(
+    "handler_eventi", "PraticheStepHandlerEventi", "sequenza.")
+_CompetenzeLista, _CompetenzeListaExport = _coppia_figlia(
+    "competenze", "PraticheStepCompetenze", "unita' organizzativa.")
+_PrerequisitiLista, _PrerequisitiListaExport = _coppia_figlia(
+    "prerequisiti", "PraticheStepPrerequisiti", "codice dello step richiesto.")
+_FormuleLista, _FormuleListaExport = _coppia_figlia(
+    "formule_tempo", "PraticheDefinizioneFormuleTempo", "codice dello step di partenza.")
+_RegoleLista, _RegoleListaExport = _coppia_figlia(
+    "regole_generazione", "PraticheDefinizioneRegoleGenerazione", "codice dello step di origine.")
+
+
+# ⭐ `lista_codice` come LETTERALE nel corpo della classe: e' la forma che
+#    `test_perimetro_emittente_copertura` legge (vedi la factory).
+# ⭐ `AdminAPIView` anche fra le basi, dopo quella della fabbrica (che ne deriva:
+#    l'MRO non cambia). Il presidio legge le basi con `ast` e una base uscita da
+#    una chiamata non la vede: senza, le sette liste risulterebbero «col
+#    cancello» e le esenzioni motivate «da togliere».
+class ApiDefinizioneStepListaView(_StepLista, AdminAPIView):  # type: ignore[valid-type, misc]  # base costruita da una fabbrica
+    lista_codice = "pratiche.definizione_step"
+
+
+class ApiDefinizioneStepListaExportView(_StepListaExport, AdminAPIView):  # type: ignore[valid-type, misc]  # base costruita da una fabbrica
+    lista_codice = "pratiche.definizione_step"
+
+
+class ApiStepCanaliListaView(_CanaliLista, AdminAPIView):  # type: ignore[valid-type, misc]  # base costruita da una fabbrica
+    lista_codice = "pratiche.step_canali"
+
+
+class ApiStepCanaliListaExportView(_CanaliListaExport, AdminAPIView):  # type: ignore[valid-type, misc]  # base costruita da una fabbrica
+    lista_codice = "pratiche.step_canali"
+
+
+class ApiStepHandlerEventiListaView(_HandlerLista, AdminAPIView):  # type: ignore[valid-type, misc]  # base costruita da una fabbrica
+    lista_codice = "pratiche.step_handler_eventi"
+
+
+class ApiStepHandlerEventiListaExportView(_HandlerListaExport, AdminAPIView):  # type: ignore[valid-type, misc]  # base costruita da una fabbrica
+    lista_codice = "pratiche.step_handler_eventi"
+
+
+class ApiStepCompetenzeListaView(_CompetenzeLista, AdminAPIView):  # type: ignore[valid-type, misc]  # base costruita da una fabbrica
+    lista_codice = "pratiche.step_competenze"
+
+
+class ApiStepCompetenzeListaExportView(_CompetenzeListaExport, AdminAPIView):  # type: ignore[valid-type, misc]  # base costruita da una fabbrica
+    lista_codice = "pratiche.step_competenze"
+
+
+class ApiStepPrerequisitiListaView(_PrerequisitiLista, AdminAPIView):  # type: ignore[valid-type, misc]  # base costruita da una fabbrica
+    lista_codice = "pratiche.step_prerequisiti"
+
+
+class ApiStepPrerequisitiListaExportView(_PrerequisitiListaExport, AdminAPIView):  # type: ignore[valid-type, misc]  # base costruita da una fabbrica
+    lista_codice = "pratiche.step_prerequisiti"
+
+
+class ApiDefinizioneFormuleTempoListaView(_FormuleLista, AdminAPIView):  # type: ignore[valid-type, misc]  # base costruita da una fabbrica
+    lista_codice = "pratiche.definizione_formule_tempo"
+
+
+class ApiDefinizioneFormuleTempoListaExportView(_FormuleListaExport, AdminAPIView):  # type: ignore[valid-type, misc]  # base costruita da una fabbrica
+    lista_codice = "pratiche.definizione_formule_tempo"
+
+
+class ApiDefinizioneRegoleGenerazioneListaView(_RegoleLista, AdminAPIView):  # type: ignore[valid-type, misc]  # base costruita da una fabbrica
+    lista_codice = "pratiche.definizione_regole_generazione"
+
+
+class ApiDefinizioneRegoleGenerazioneListaExportView(_RegoleListaExport, AdminAPIView):  # type: ignore[valid-type, misc]  # base costruita da una fabbrica
+    lista_codice = "pratiche.definizione_regole_generazione"

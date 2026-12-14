@@ -12,11 +12,14 @@
 //
 // Indice test:
 //   1) «Ignora» lista e dashboard: nessun corpo, Idempotency-Key presente
+//   2) config della lista: l'emittente esplicito col suo nome, il padre senza
+//      emittente come segnale (`padre_senza_emittente=1`), l'assenza come niente
 // ------------------------------------------------------------
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import api from '../api'
-import { ignorePresetUpdate, ignoreDashboardPresetUpdate } from './ui-api'
+import { ignorePresetUpdate, ignoreDashboardPresetUpdate, getListaConfig } from './ui-api'
+import { PADRE_SENZA_EMITTENTE } from '../composables/useListaStoreCore'
 
 describe('ui-api, POST senza corpo', () => {
   let adapterOriginale
@@ -45,5 +48,19 @@ describe('ui-api, POST senza corpo', () => {
       expect(c.data).toBeUndefined()
       expect(c.headers['Idempotency-Key']).toBeTruthy()
     }
+  })
+
+  // ⭐ Il simbolo non va mai sul filo: diventa il segnale del padre senza
+  //    emittente, e il backend non chiede una scelta (2026-12-14).
+  it('2) config: emittente esplicito, padre senza emittente, assenza', async () => {
+    await getListaConfig('a.b', { emittenteEsplicito: 4 })
+    await getListaConfig('a.b', { emittenteEsplicito: PADRE_SENZA_EMITTENTE })
+    await getListaConfig('a.b', { emittenteEsplicito: '' })
+
+    expect(inviate.map((c) => c.params)).toEqual([
+      { emittente_esplicito: 4 },
+      { padre_senza_emittente: 1 },
+      {},
+    ])
   })
 })

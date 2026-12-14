@@ -232,6 +232,15 @@ class DomainAPIView(_ApiViewBase):
     #    `initial()` significherebbe consumarlo prima del `post`.
     lista_emittente_param: str | None = None
 
+    # ⭐ La view ammette il segnale «il padre non ha un emittente suo»
+    #    (`perimetro_emittente.PARAM_PADRE_SENZA_EMITTENTE`): una lista figlia
+    #    il cui padre puo' essere di sistema (il modello standard). Le righe
+    #    sono del padre, e senza emittente il cancello non ha niente da
+    #    chiedere (2026-12-14, brief-db-liste-figlie-padre-senza-emittente).
+    # ⚠️ Per dichiarazione, non per tutti: su una lista le cui righe hanno
+    #    sempre un emittente il segnale aprirebbe il cancello senza ragione.
+    lista_padre_senza_emittente_ammesso: bool = False
+
     # Scopo: applica il cancello di perimetro emittente PRIMA di servire i
     #        dati, per le view che dichiarano `lista_codice`.
     # Perimetro: solo lettura del perimetro; il rifiuto e' un errore di dominio
@@ -259,14 +268,22 @@ class DomainAPIView(_ApiViewBase):
     def _cancello_di_lista(
         self, request, *, lista_codice: str, emittente_esplicito: int | None | EMITTENTE_DALLA_RICHIESTA = EMITTENTE_DALLA_RICHIESTA,
     ) -> None:
+        # ⚠️ Il padre senza emittente si legge solo dalla richiesta HTTP: chi
+        #    fissa l'emittente da fuori (l'assistente AI) ne fissa uno vero.
+        padre_senza_emittente = False
         if emittente_esplicito is EMITTENTE_DALLA_RICHIESTA:
             emittente_esplicito = self._emittente_esplicito(request)
+            padre_senza_emittente = (
+                self.lista_padre_senza_emittente_ammesso
+                and perimetro_emittente.padre_senza_emittente_da_query(request.query_params)
+            )
         elif not self.lista_emittente_param:
             emittente_esplicito = None
         perimetro_emittente.guard_lista_per_codice(
             user=request.user,
             lista_codice=lista_codice,
             emittente_esplicito=emittente_esplicito,
+            padre_senza_emittente=padre_senza_emittente,
         )
 
     # Scopo: l'emittente che la richiesta FISSA, quando questo endpoint ne

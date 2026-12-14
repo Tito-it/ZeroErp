@@ -11,15 +11,18 @@
 # ------------------------------------------------------------
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any, NamedTuple
 
 from django.db import connection
 
+from apps.core.api.constants import MAX_LIMIT
 from apps.core.db._helpers import (
     RicercaFull,
     add_ricerca_full_condition,
     fetch_paged_with_total,
     limiti_pagina,
+    lista_paginata,
     rows_to_list,
     sql_order_clause,
 )
@@ -61,6 +64,195 @@ _RICERCA_DEFINIZIONI = RicercaFull(
     "pratiche.definizioni_workflow",
     {"tipo_prestazione_descrizione": "tp.descrizione", "descrizione": "wd.descrizione"},
 )
+
+
+# --- I figli di un'edizione: la riga UNA volta, per il dettaglio e per la lista
+# ⭐ Un frammento `SELECT … FROM …` (senza WHERE) per tipo di figlio, con le
+#    join dei campi a video. Lo leggono il dettaglio annidato dell'editor
+#    (`list_*_definizione`, tutti i figli di un'edizione) e la lista
+#    configurabile figlia (`list_figli_pagina`, i figli di UN padre): una riga
+#    sola, e le due letture non possono divergere sulle colonne (2026-12-14,
+#    R-C1 del piano-migrazione-primevue-5). I nomi di uscita sono i
+#    `campo_sorgente` del catalogo (liste 120-126).
+# ⚠️ Lo step di destinazione di una regola puo' stare in un'altra edizione (e
+#    di un altro tipo): la join e' sull'id, non sulla definizione, ed e' LEFT
+#    perche' la destinazione e' facoltativa (NULL = la pratica nasce senza
+#    step di partenza).
+_SELECT_STEP = """
+    SELECT
+        tf.id, tf.codice, tf.descrizione, tf.sequenza, tf.obbligatorio,
+        tf.direzione, tf.attivo, tf.modalita_esito, tf.esito_default,
+        tf.chiude_pratica, tf.ripetibilita, tf.azione_ui_id,
+        au.azione_ui_key, tf.handler_id, hf.handler_key,
+        (tf.handler_id IS NOT NULL)          AS has_handler
+    FROM pratiche.template_flussi tf
+    LEFT JOIN pratiche.azioni_ui au      ON au.id = tf.azione_ui_id
+    LEFT JOIN pratiche.handler_flussi hf ON hf.id = tf.handler_id
+"""
+
+_SELECT_CANALI = """
+    SELECT tfc.id, tfc.template_flusso_id, tfc.canale_id, tfc.attivo,
+           cp.codice AS canale_codice, cp.descrizione AS canale_descrizione,
+           cp.codice_interno AS canale_codice_interno
+    FROM pratiche.template_flussi_canali tfc
+    JOIN pratiche.template_flussi tf ON tf.id = tfc.template_flusso_id
+    LEFT JOIN config.canali_pratiche cp ON cp.id = tfc.canale_id
+"""
+
+# handler_params (jsonb) escluso: config di dettaglio, arriva con l'anello di
+# editing dedicato.
+_SELECT_HANDLER_EVENTI = """
+    SELECT tfhe.id, tfhe.template_flusso_id, tfhe.evento, tfhe.esito_richiesto,
+           tfhe.handler_id, hf.handler_key, tfhe.sequenza, tfhe.attivo
+    FROM pratiche.template_flussi_handler_eventi tfhe
+    JOIN pratiche.template_flussi tf ON tf.id = tfhe.template_flusso_id
+    LEFT JOIN pratiche.handler_flussi hf ON hf.id = tfhe.handler_id
+"""
+
+_SELECT_COMPETENZE = """
+    SELECT cf.id, cf.template_flusso_id, cf.unita_organizzativa_id,
+           cf.risorsa_umana_id, cf.attivo,
+           uo.descrizione AS unita_organizzativa_descrizione,
+           sog.ragione_sociale_completa AS risorsa_umana_display
+    FROM pratiche.competenze_flussi cf
+    JOIN pratiche.template_flussi tf ON tf.id = cf.template_flusso_id
+    LEFT JOIN config.unita_organizzative uo ON uo.id = cf.unita_organizzativa_id
+    LEFT JOIN anagrafiche.risorse_umane ru ON ru.id = cf.risorsa_umana_id
+    LEFT JOIN anagrafiche.soggetti_ruoli sr ON sr.id = ru.soggetto_ruolo_id
+    LEFT JOIN anagrafiche.soggetti sog ON sog.id = sr.soggetto_id
+"""
+
+_SELECT_PREREQUISITI = """
+    SELECT tfp.id, tfp.template_flusso_id, tfp.prerequisito_id, tfp.esito_richiesto,
+           pre.codice AS prerequisito_codice
+    FROM pratiche.template_flussi_prerequisiti tfp
+    JOIN pratiche.template_flussi tf ON tf.id = tfp.template_flusso_id
+    LEFT JOIN pratiche.template_flussi pre ON pre.id = tfp.prerequisito_id
+"""
+
+_SELECT_FORMULE_TEMPO = """
+    SELECT ft.id, ft.template_flusso_da_id, ft.template_flusso_a_id,
+           ft.giorni_esecuzione, ft.giorni_warning, ft.giorni_critico,
+           ft.attivo, ft.descrizione,
+           tf.codice AS template_flusso_da_codice,
+           tfa.codice AS template_flusso_a_codice
+    FROM pratiche.formule_tempo ft
+    JOIN pratiche.template_flussi tf ON tf.id = ft.template_flusso_da_id
+    LEFT JOIN pratiche.template_flussi tfa ON tfa.id = ft.template_flusso_a_id
+"""
+
+_SELECT_REGOLE_GENERAZIONE = """
+    SELECT rg.id, rg.template_flusso_origine_id, rg.template_flusso_dest_id,
+           rg.tipo_prestazione_dest_id, rg.esito_richiesto, rg.auto,
+           rg.attivo, rg.descrizione,
+           tf.codice AS template_flusso_origine_codice,
+           tpd.descrizione AS tipo_prestazione_dest_descrizione,
+           tfd.codice AS template_flusso_dest_codice
+    FROM pratiche.regole_generazione rg
+    JOIN pratiche.template_flussi tf ON tf.id = rg.template_flusso_origine_id
+    LEFT JOIN pratiche.tipi_prestazione tpd ON tpd.id = rg.tipo_prestazione_dest_id
+    LEFT JOIN pratiche.template_flussi tfd ON tfd.id = rg.template_flusso_dest_id
+"""
+
+# Whitelist ORDER BY delle sette liste figlie (120-126): chiavi = `campo_sorgente`
+# ordinabili del catalogo, valori = colonne della pagina (`q`, la SELECT avvolta
+# da `lista_paginata`). Le legge anche `test_liste_configurabili_seed`.
+STEP_ORDER_COLUMNS: dict[str, str] = {
+    c: f"q.{c}" for c in (
+        "sequenza", "codice", "descrizione", "obbligatorio", "direzione", "modalita_esito", "attivo",
+    )
+}
+CANALI_ORDER_COLUMNS: dict[str, str] = {
+    c: f"q.{c}" for c in ("canale_codice", "canale_descrizione", "canale_codice_interno", "attivo")
+}
+HANDLER_EVENTI_ORDER_COLUMNS: dict[str, str] = {
+    c: f"q.{c}" for c in ("evento", "handler_key", "esito_richiesto", "sequenza", "attivo")
+}
+COMPETENZE_ORDER_COLUMNS: dict[str, str] = {
+    c: f"q.{c}" for c in ("unita_organizzativa_descrizione", "risorsa_umana_display", "attivo")
+}
+PREREQUISITI_ORDER_COLUMNS: dict[str, str] = {
+    c: f"q.{c}" for c in ("prerequisito_codice", "esito_richiesto")
+}
+FORMULE_TEMPO_ORDER_COLUMNS: dict[str, str] = {
+    c: f"q.{c}" for c in (
+        "template_flusso_da_codice", "template_flusso_a_codice",
+        "giorni_esecuzione", "giorni_warning", "giorni_critico", "attivo",
+    )
+}
+REGOLE_GENERAZIONE_ORDER_COLUMNS: dict[str, str] = {
+    c: f"q.{c}" for c in (
+        "template_flusso_origine_codice", "tipo_prestazione_dest_descrizione",
+        "template_flusso_dest_codice", "esito_richiesto", "auto", "attivo",
+    )
+}
+
+# Cosa si PUO' cercare (cosa si cerca lo dice il catalogo): colonne della riga,
+# cercate sull'alias `v` che avvolge il frammento.
+_RICERCA_STEP = RicercaFull("pratiche.definizione_step", ("codice", "descrizione"))
+_RICERCA_CANALI = RicercaFull("pratiche.step_canali", ("canale_codice", "canale_descrizione"))
+_RICERCA_HANDLER_EVENTI = RicercaFull("pratiche.step_handler_eventi", ("handler_key",))
+_RICERCA_COMPETENZE = RicercaFull(
+    "pratiche.step_competenze", ("unita_organizzativa_descrizione", "risorsa_umana_display"),
+)
+_RICERCA_PREREQUISITI = RicercaFull("pratiche.step_prerequisiti", ("prerequisito_codice",))
+_RICERCA_FORMULE_TEMPO = RicercaFull(
+    "pratiche.definizione_formule_tempo", ("template_flusso_da_codice", "template_flusso_a_codice"),
+)
+_RICERCA_REGOLE_GENERAZIONE = RicercaFull(
+    "pratiche.definizione_regole_generazione",
+    ("template_flusso_origine_codice", "tipo_prestazione_dest_descrizione", "template_flusso_dest_codice"),
+)
+
+
+class ListaFigliaSpec(NamedTuple):
+    """Una lista figlia di un'edizione: `select` = il frammento della riga;
+    `padre` = l'espressione confrontata col padre (la definizione o lo step);
+    `per_step` = il padre e' uno step (altrimenti la definizione); `ordine` =
+    la whitelist; `default` = la colonna d'ordine senza richiesta e senza
+    preset (la stessa del preset di sistema); `ricerca` = la dichiarazione."""
+    select: str
+    padre: str
+    per_step: bool
+    ordine: Mapping[str, str]
+    default: str
+    ricerca: RicercaFull
+
+
+# Registro delle sette liste figlie — UNICA fonte condivisa repo↔service↔view.
+# La chiave arriva SEMPRE dal codice (la view), mai da input utente: frammenti
+# e colonne nella SQL sono costanti.
+LISTE_FIGLIE: dict[str, ListaFigliaSpec] = {
+    "steps": ListaFigliaSpec(
+        _SELECT_STEP, "tf.definizione_id", False,
+        STEP_ORDER_COLUMNS, "q.sequenza", _RICERCA_STEP,
+    ),
+    "canali": ListaFigliaSpec(
+        _SELECT_CANALI, "tfc.template_flusso_id", True,
+        CANALI_ORDER_COLUMNS, "q.canale_codice", _RICERCA_CANALI,
+    ),
+    "handler_eventi": ListaFigliaSpec(
+        _SELECT_HANDLER_EVENTI, "tfhe.template_flusso_id", True,
+        HANDLER_EVENTI_ORDER_COLUMNS, "q.sequenza", _RICERCA_HANDLER_EVENTI,
+    ),
+    "competenze": ListaFigliaSpec(
+        _SELECT_COMPETENZE, "cf.template_flusso_id", True,
+        COMPETENZE_ORDER_COLUMNS, "q.unita_organizzativa_descrizione", _RICERCA_COMPETENZE,
+    ),
+    "prerequisiti": ListaFigliaSpec(
+        _SELECT_PREREQUISITI, "tfp.template_flusso_id", True,
+        PREREQUISITI_ORDER_COLUMNS, "q.prerequisito_codice", _RICERCA_PREREQUISITI,
+    ),
+    "formule_tempo": ListaFigliaSpec(
+        _SELECT_FORMULE_TEMPO, "tf.definizione_id", False,
+        FORMULE_TEMPO_ORDER_COLUMNS, "q.template_flusso_da_codice", _RICERCA_FORMULE_TEMPO,
+    ),
+    "regole_generazione": ListaFigliaSpec(
+        _SELECT_REGOLE_GENERAZIONE, "tf.definizione_id", False,
+        REGOLE_GENERAZIONE_ORDER_COLUMNS, "q.template_flusso_origine_codice",
+        _RICERCA_REGOLE_GENERAZIONE,
+    ),
+}
 
 
 class ChildSpec(NamedTuple):
@@ -248,19 +440,7 @@ class DefinizioniRepository:
     # archi (prerequisiti/formule/regole) arrivano negli anelli successivi.
     def list_steps_definizione(self, definizione_id: int) -> list[dict[str, Any]]:
         return self._rows(
-            """
-            SELECT
-                tf.id, tf.codice, tf.descrizione, tf.sequenza, tf.obbligatorio,
-                tf.direzione, tf.attivo, tf.modalita_esito, tf.esito_default,
-                tf.chiude_pratica, tf.ripetibilita, tf.azione_ui_id,
-                au.azione_ui_key, tf.handler_id, hf.handler_key,
-                (tf.handler_id IS NOT NULL)          AS has_handler
-            FROM pratiche.template_flussi tf
-            LEFT JOIN pratiche.azioni_ui au      ON au.id = tf.azione_ui_id
-            LEFT JOIN pratiche.handler_flussi hf ON hf.id = tf.handler_id
-            WHERE tf.definizione_id = %(id)s
-            ORDER BY tf.sequenza, tf.id
-            """,
+            _SELECT_STEP + " WHERE tf.definizione_id = %(id)s ORDER BY tf.sequenza, tf.id",
             {"id": definizione_id},
         )
 
@@ -271,29 +451,17 @@ class DefinizioniRepository:
     # Scopo: canali per step (display via config.canali_pratiche).
     def list_canali_definizione(self, definizione_id: int) -> list[dict[str, Any]]:
         return self._rows(
-            """
-            SELECT tfc.id, tfc.template_flusso_id, tfc.canale_id, tfc.attivo,
-                   cp.codice AS canale_codice, cp.descrizione AS canale_descrizione,
-                   cp.codice_interno AS canale_codice_interno
-            FROM pratiche.template_flussi_canali tfc
-            JOIN pratiche.template_flussi tf ON tf.id = tfc.template_flusso_id
-            LEFT JOIN config.canali_pratiche cp ON cp.id = tfc.canale_id
+            _SELECT_CANALI + """
             WHERE tf.definizione_id = %(id)s
             ORDER BY tfc.template_flusso_id, cp.codice
             """,
             {"id": definizione_id},
         )
 
-    # Scopo: handler-eventi per step (display via handler_flussi). handler_params
-    # (jsonb) escluso qui: config di dettaglio, arriva con l'anello di editing dedicato.
+    # Scopo: handler-eventi per step (display via handler_flussi).
     def list_handler_eventi_definizione(self, definizione_id: int) -> list[dict[str, Any]]:
         return self._rows(
-            """
-            SELECT tfhe.id, tfhe.template_flusso_id, tfhe.evento, tfhe.esito_richiesto,
-                   tfhe.handler_id, hf.handler_key, tfhe.sequenza, tfhe.attivo
-            FROM pratiche.template_flussi_handler_eventi tfhe
-            JOIN pratiche.template_flussi tf ON tf.id = tfhe.template_flusso_id
-            LEFT JOIN pratiche.handler_flussi hf ON hf.id = tfhe.handler_id
+            _SELECT_HANDLER_EVENTI + """
             WHERE tf.definizione_id = %(id)s
             ORDER BY tfhe.template_flusso_id, tfhe.sequenza, tfhe.id
             """,
@@ -303,17 +471,7 @@ class DefinizioniRepository:
     # Scopo: competenze per step (display unità + risorsa umana).
     def list_competenze_definizione(self, definizione_id: int) -> list[dict[str, Any]]:
         return self._rows(
-            """
-            SELECT cf.id, cf.template_flusso_id, cf.unita_organizzativa_id,
-                   cf.risorsa_umana_id, cf.attivo,
-                   uo.descrizione AS unita_organizzativa_descrizione,
-                   sog.ragione_sociale_completa AS risorsa_umana_display
-            FROM pratiche.competenze_flussi cf
-            JOIN pratiche.template_flussi tf ON tf.id = cf.template_flusso_id
-            LEFT JOIN config.unita_organizzative uo ON uo.id = cf.unita_organizzativa_id
-            LEFT JOIN anagrafiche.risorse_umane ru ON ru.id = cf.risorsa_umana_id
-            LEFT JOIN anagrafiche.soggetti_ruoli sr ON sr.id = ru.soggetto_ruolo_id
-            LEFT JOIN anagrafiche.soggetti sog ON sog.id = sr.soggetto_id
+            _SELECT_COMPETENZE + """
             WHERE tf.definizione_id = %(id)s
             ORDER BY cf.template_flusso_id, uo.descrizione
             """,
@@ -321,16 +479,14 @@ class DefinizioniRepository:
         )
 
     # --- Archi (grafo) di un'edizione (Slice 2 anello 2) ----------------------
-    # Riferiscono step per id; il FE mappa a codice via l'array steps dello stesso
-    # payload (nessun self-join per il display, endpoint intra-definizione).
+    # Riferiscono step per id, e portano anche il CODICE degli step agli estremi
+    # (dal 2026-12-14: i frammenti sono quelli della lista configurabile, che
+    # li mostra; fino ad allora il FE li ricavava dall'array steps).
 
     # Scopo: prerequisiti (arco step→prerequisito, esito richiesto), scope via il nodo.
     def list_prerequisiti_definizione(self, definizione_id: int) -> list[dict[str, Any]]:
         return self._rows(
-            """
-            SELECT tfp.id, tfp.template_flusso_id, tfp.prerequisito_id, tfp.esito_richiesto
-            FROM pratiche.template_flussi_prerequisiti tfp
-            JOIN pratiche.template_flussi tf ON tf.id = tfp.template_flusso_id
+            _SELECT_PREREQUISITI + """
             WHERE tf.definizione_id = %(id)s
             ORDER BY tfp.template_flusso_id, tfp.prerequisito_id
             """,
@@ -340,12 +496,7 @@ class DefinizioniRepository:
     # Scopo: formule tempo (arco da→a con soglie giorni), scope via il nodo "da".
     def list_formule_tempo_definizione(self, definizione_id: int) -> list[dict[str, Any]]:
         return self._rows(
-            """
-            SELECT ft.id, ft.template_flusso_da_id, ft.template_flusso_a_id,
-                   ft.giorni_esecuzione, ft.giorni_warning, ft.giorni_critico,
-                   ft.attivo, ft.descrizione
-            FROM pratiche.formule_tempo ft
-            JOIN pratiche.template_flussi tf ON tf.id = ft.template_flusso_da_id
+            _SELECT_FORMULE_TEMPO + """
             WHERE tf.definizione_id = %(id)s
             ORDER BY ft.template_flusso_da_id, ft.template_flusso_a_id
             """,
@@ -353,19 +504,50 @@ class DefinizioniRepository:
         )
 
     # Scopo: regole generazione (arco origine→dest cross-pratica), scope via il
-    # nodo "origine". Il dest puo' appartenere a un'altra edizione/tipo (id grezzi).
+    # nodo "origine". Il dest puo' appartenere a un'altra edizione/tipo.
     def list_regole_generazione_definizione(self, definizione_id: int) -> list[dict[str, Any]]:
         return self._rows(
-            """
-            SELECT rg.id, rg.template_flusso_origine_id, rg.template_flusso_dest_id,
-                   rg.tipo_prestazione_dest_id, rg.esito_richiesto, rg.auto,
-                   rg.attivo, rg.descrizione
-            FROM pratiche.regole_generazione rg
-            JOIN pratiche.template_flussi tf ON tf.id = rg.template_flusso_origine_id
+            _SELECT_REGOLE_GENERAZIONE + """
             WHERE tf.definizione_id = %(id)s
             ORDER BY rg.template_flusso_origine_id, rg.template_flusso_dest_id
             """,
             {"id": definizione_id},
+        )
+
+    # Scopo: la PAGINA di una lista figlia di un'edizione (liste 120-126, dal
+    # 2026-12-14, R-C1): i figli di UN padre — la definizione o lo step, come
+    # dice `LISTE_FIGLIE[tipo].per_step` — con ricerca dal catalogo, ordine dalla
+    # whitelist e pagina da `lista_paginata`. Il padre si verifica PRIMA, nel
+    # service (`pagina_dopo_testata`): qui un padre inesistente e' una pagina
+    # vuota. `max_limit` lo alza solo l'export.
+    def list_figli_pagina(
+        self,
+        tipo: str,
+        padre_id: int,
+        *,
+        search: str | None = None,
+        order_by: str | None = None,
+        order_dir: str | None = None,
+        limit: int,
+        offset: int,
+        max_limit: int = MAX_LIMIT,
+    ) -> tuple[list[dict[str, Any]], int]:
+        spec = LISTE_FIGLIE[tipo]
+        safe_limit, safe_offset = limiti_pagina(limit, offset, tetto=max_limit)
+        conditions: list[str] = []
+        params: list[Any] = [padre_id]
+        add_ricerca_full_condition(conditions, params, search, spec.ricerca, alias="v")
+        where = ("WHERE " + " AND ".join(conditions)) if conditions else ""
+        select_sql = (
+            f"SELECT v.* FROM ({spec.select} WHERE {spec.padre} = %s) v {where}"  # noqa: S608 — frammento e padre da LISTE_FIGLIE costante, ricerca dal BB, valori come parametri
+        )
+        ordinamento = sql_order_clause(
+            order_by, order_dir,
+            colonne=spec.ordine, default=spec.default, tiebreak="q.id",
+        )
+        return lista_paginata(
+            select_sql=select_sql, params=params, order_clause=ordinamento,
+            limit=safe_limit, offset=safe_offset,
         )
 
     # --- Write step su BOZZA (Slice 2 anello 3) -------------------------------

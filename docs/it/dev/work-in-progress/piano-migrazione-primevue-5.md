@@ -1,8 +1,8 @@
 # Piano operativo — PrimeVue: si resta sulla 4.5.5, e si prepara l'uscita
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-13
+## ⏭️ Chi riparte — aggiornato al 2026-12-14
 
-**Riparte: il team BE/FE con il Gruppo C (riga 4, §«Il debito rimasto dal binario delle liste», richiesta R-C1/R-C2). Su PrimeVue si osserva OpenVue (righe 2-3).** La licenza è decisa dal 2026-11-14: **si
+**Riparte: nessuno sul Gruppo C, chiuso il 2026-12-14 (righe 4-7, collaudo C-4 riuscito). Su PrimeVue si osserva OpenVue (righe 2-3).** La licenza è decisa dal 2026-11-14: **si
 resta sulla 4.5.5** e non si sale alla 5. OpenVue è la strada d'uscita preferita, Vuetify la riserva (§8-bis «La
 decisione del 2026-11-14»).
 
@@ -12,22 +12,23 @@ decisione del 2026-11-14»).
 | 2 | BE/FE | P2 — prova di OpenVue su un branch usa-e-getta. **Non avviata**: per ora si osserva | §8-bis «Predisposizione» | via di Tid + ok alla dipendenza nuova |
 | 3 | Tid | Rilettura periodica dei segnali S1-S4 e dello stato di OpenVue. Ultima lettura dei fatti: 2026-12-13, nessun segnale scattato | §8-bis «I segnali che fanno scattare l'uscita» | — |
 | 4 | DB | ✅ **Gruppo C, i seed delle sette liste**, 2026-12-13 (via di Tid): `ui.lista_definizione` 120-126, colonne 1231-1270, preset di sistema 120-126 | «Il debito rimasto dal binario delle liste», giro C-1 | — |
-| 5 | BE | **R-C1** — le sette GET di lista, coi campi che i seed nominano | stessa sezione, «La richiesta al BE/FE» | — |
-| 6 | FE | **R-C2** — `CollectionEditorPanel` e la tabella degli step di `DefinizioneEditorView` sulle liste configurabili; i due file escono dal registro delle grezze | stessa sezione | R-C1 |
+| 5 | BE | ✅ **R-C1**, 2026-12-14: le sette liste su `…/lista/` + `…/lista/export/`, coi campi che i seed nominano | stessa sezione, «C-2 · BE — cosa è stato scritto» | — |
+| 6 | FE | ✅ **R-C2**, 2026-12-14: `CollectionEditorPanel` e la tabella degli step di `DefinizioneEditorView` sulle liste configurabili; i due file fuori dal registro delle grezze | stessa sezione, «C-3 · FE — cosa è stato scritto» | — |
+| 7 | BE/FE | ✅ **R-C1-DB**, 2026-12-14, strada B (Tid): il segnale `padre_senza_emittente` sulla richiesta, nessun lavoro DB; vale anche per la lista 88 (template standard). Collaudato a video, brief archiviato | [brief-db-liste-figlie-padre-senza-emittente.md](../work-done/2026/brief-db-liste-figlie-padre-senza-emittente.md) §6-§7 | — |
 
 **Decisioni aperte di Tid:**
 
 - **il via a P2**, quando lo stato di OpenVue lo giustifica;
 - **OpenVue o Vuetify**, quando scatta un segnale (S1-S4);
-- nessuna sul Gruppo C: il via è dato (2026-12-13).
+- nessuna sul Gruppo C (D-1 del brief di R-C1-DB decisa: strada B; le nove chiavi i18n rimaste senza uso dopo R-C2 tolte con l'ok del 2026-12-14).
 
-**Committato:** no. Da committare sul branch DB: il riordino del 2026-12-13 (questo documento ridotto al vivo, la
+**Committato:** no. Da committare sul branch BE (`dev/backend-tid`): R-C1, R-C2 e la strada B di R-C1-DB (2026-12-14, file in «C-2 · BE», «C-3 · FE» e nel brief di R-C1-DB §6, archiviato in `work-done/2026/`), più il rinvio dei sei tab in `gestione-pratiche-come-procedere.md`. Sul branch DB: il riordino del 2026-12-13 (questo documento ridotto al vivo, la
 storia in `work-done/2026/piano-migrazione-primevue-5-storia.md`) e il giro C-1 (i quattro CSV delle liste e la
 guida `gestione-pratiche-configurazione`).
 
 ---
 
-> **Tipo**: piano operativo FE (`dev/backend-tid`) · **Data**: 2026-07-29 · **Ultima revisione**: 2026-12-13 ·
+> **Tipo**: piano operativo FE (`dev/backend-tid`) · **Data**: 2026-07-29 · **Ultima revisione**: 2026-12-14 ·
 > **Owner**: Tid · **Stato**: 🔴 **UPGRADE ALLA 5 FERMO PER LICENZA** / ✅ **DISACCOPPIAMENTO CHIUSO** / ⏳
 > **USCITA PREDISPOSTA, IN OSSERVAZIONE**.
 >
@@ -230,9 +231,13 @@ Il binario delle liste si è chiuso nei suoi brief (storia, §9 «2026-11-14»).
 ### Il Gruppo C — piano a spunta
 
 - [x] **C-1 · DB, i seed delle sette liste** — 2026-12-13
-- [ ] **C-2 · BE, R-C1**: le sette GET di lista
-- [ ] **C-3 · FE, R-C2**: la conversione dei due file, e i due file fuori da `datatable.baseline.json`
-- [ ] **C-4 · collaudo a video** dell'editor delle definizioni (Tid)
+- [x] **C-2 · BE, R-C1**: le sette GET di lista — 2026-12-14
+- [x] **C-3 · FE, R-C2** (2026-12-14): la conversione dei due file, e i due file fuori da `datatable.baseline.json`
+- [x] **C-4 · collaudo a video** dell'editor delle definizioni (Tid) — 2026-12-14, riuscito. Qui: il cancello dell'azienda (sul preset, da
+  «Tutti», la lista si apre senza chiederla, e così le versioni di uno standard: strada B), la lista degli step
+  (scelta, kebab, Nuovo, ▲▼, eliminazione) e la sola lettura. **I sei tab dei figli e il rientro nell'editor si
+  collaudano alla ripresa del cantiere pratiche** (decisione di Tid del 2026-12-14): stanno in
+  [gestione-pratiche-come-procedere.md](gestione-pratiche-come-procedere.md) §2 e riga 7, e non tengono aperto C-4
 
 #### Il modello
 
@@ -299,7 +304,112 @@ test Django che leggono i CSV delle liste (`apps.core.tests.test_liste_configura
 La GET del dettaglio (`definizioni/<id>/`) può restare com'è per l'intestazione; se `steps` e `archi` annidati
 servono ancora a qualcuno, lo dice il BE.
 
-**R-C2 · FE — la conversione**, dopo R-C1.
+#### C-2 · BE — cosa è stato scritto (2026-12-14)
+
+Percorsi suoi, `…/lista/` + `…/lista/export/` (decisione di Tid del 2026-09-28 per le liste figlie, confermata il
+2026-12-14): i percorsi della risorsa restano quelli di creazione e modifica. I **prerequisiti** sono una lista
+**per step**, `steps/<step_id>/prerequisiti/lista/`, accanto agli altri figli dello step. Rotte, colonne e ordini di
+partenza nel manuale [api_definizioni_workflow.md](../../backend/pratiche/manual/api_definizioni_workflow.md),
+§«Liste figlie configurabili».
+
+| File | Cosa |
+| --- | --- |
+| `backend/apps/ui/api/lista_figlia_views.py` | il BB `build_lista_figlia_views` (ok Tid): `base` sceglie la porta (default `DomainAPIView`, qui `AdminAPIView`) e `url_kwarg` accetta una tupla, il padre composto (definizione, step). Su una porta non di dominio `area_funzionale`, `model_permission` e `lista_emittente_param` sono `TypeError` all'import |
+| `backend/apps/pratiche/db/definizioni_repository.py` | una SELECT per figlio, condivisa dal dettaglio annidato e dalla lista (gli archi del dettaglio portano ora anche i codici degli step); `LISTE_FIGLIE` (SELECT, colonna del padre, whitelist, ricerca); `list_figli_pagina` |
+| `backend/apps/pratiche/services/definizioni_service.py` | `pagina_figli_definizione` / `pagina_figli_step`: prima la testata (404 `E_DEFINIZIONE_NOT_FOUND` se lo step non è della definizione), poi la pagina |
+| `backend/apps/pratiche/api/views_definizioni.py`, `urls_v1.py` | le sette coppie dalla factory, `lista_codice` letterale; `AdminAPIView` anche fra le basi della sottoclasse, perché il presidio del perimetro legge le basi via AST |
+| i quattro registri dei presidi | `_RICERCHE`, `_LISTE`, `_ESENZIONI` (porta `AdminAPIView`), `_ESERCITATE_DAL_REPOSITORY` |
+
+Il dettaglio annidato (`GET definizioni/<id>/`) resta: dopo R-C2 l'editor ne legge ancora gli `steps`, per le opzioni dei form dei tab e per il numero di sequenza proposto.
+
+**Prova**: `test_definizioni_liste_db` sul DB vero (`ZEROERP_TEST_DB_E2E=1`, transazione annullata, mondo costruito
+sul preset di un tipo che c'è): ricerca su ogni colonna accesa delle sette liste, ogni chiave della whitelist nei due
+versi, la regola senza destinazione in lista, lo step di un'altra edizione = 404. Il test diventa rosso col `JOIN`
+al posto del `LEFT JOIN` sulla destinazione (provato). Più `test_definizioni_liste_api` (rotte, padre composto in
+ordine, tetto dell'export) e `ui/tests/api/test_lista_figlia_views` (regole d'ingresso del BB). Giro dei moduli
+toccati, dei consumatori della factory e dei presidi dei seed: **608 test verdi**; ruff verde.
+
+⚠️ La riga «non girati» del C-1 nominava tre test Django dei seed, non **`test_ricerca_full_seed`**, che è quello
+diventato rosso nella suite completa del 2026-12-13 (le sette liste senza dichiarazione di ricerca). Chi scrive un
+seed di lista lo mette nell'elenco.
+
+**Guide verificate** (`scripts/guide_coinvolte.py`, 2026-12-14): `gestione-pratiche-configurazione` coerente;
+`gestione-pratiche` coerente, con il manuale delle API aggiornato; `risorse-umane-e-accessi` (competenze) coerente;
+le note `_soggetto-da-verificare` e `_ultimo-super-admin` toccano soggetti e risorse umane in sola lettura (il nome
+della risorsa nelle competenze), nessun esito.
+
+#### La richiesta al team DB (R-C1-DB)
+
+Le sette liste sono `perimetro_emittente = t`, `multi_emittente = f`. Su un'edizione **per emittente** è giusto: le
+righe sono di quell'emittente. Sull'edizione **preset** (emittente vuoto) no: un super-admin su «Tutti» riceve dalla
+config `richiede_scelta_emittente = true`, e non c'è un emittente da scegliere, perché le righe non ne hanno uno. Il
+BE non ha ripieghi: le liste stanno su `AdminAPIView`, dove il cancello non c'è, ma la config che il FE legge per
+montarle lo chiede. Al team DB decidere come il catalogo dice «la lista segue l'emittente del padre, che può essere
+nessuno». Va risolto prima del collaudo di R-C2.
+
+⚠️ **Corretta il 2026-12-14**, e il seguito sta in
+[brief-db-liste-figlie-padre-senza-emittente.md](../work-done/2026/brief-db-liste-figlie-padre-senza-emittente.md). Un emittente
+da scegliere c'è: scelto uno qualsiasi, le righe del preset compaiono, come per il template standard (collaudo
+riuscito il 2026-10-21). Il difetto è una scelta che non serve, e il collaudo non lo aspetta. Chiusa lo stesso
+giorno sulla strada B (Tid): il segnale `padre_senza_emittente` sulla richiesta, nessun lavoro DB.
+
+Un precedente con la stessa forma: le versioni del **template standard** (`documenti.template_versioni`), che il FE
+monta già con `PADRE_SENZA_EMITTENTE` (`TemplateVersioniSection`). R-C2 fa lo stesso: sull'edizione preset le liste
+leggono senza emittente, e finché il catalogo dice `perimetro_emittente = t` il cancello chiede la scelta a chi è su
+«Tutti». Nessun ripiego FE nell'attesa (decisione di Tid del 2026-12-14).
+
+#### C-3 · FE — cosa è stato scritto (2026-12-14)
+
+Estensioni dei building block approvate da Tid il 2026-12-14 (dettaglio nel catalogo BB FE):
+
+- **`ListaConFormInline`**: padre a più parti nel path (`parentId` oggetto, `{ definizioneId, stepId }`), il padre
+  senza emittente (`PADRE_SENZA_EMITTENTE`), la **selezione** (`selezionabile` + `v-model:selezionata`: il clic sceglie
+  lo step che guida i tab, la modifica passa dal kebab con `apriRiga`);
+- **`useEditableCollection`**: non ha più un `useFormInline` suo né `onChanged`; si lega alla shell con `collega`, e
+  ne legge `formMode`/`rigaInModifica`;
+- **`CollectionEditorPanel`**: un involucro sottile della shell, sede unica dei sei tab.
+
+| File | Cosa |
+| --- | --- |
+| `core/components/ListaConFormInline.vue` | le tre estensioni; spec casi 8-10 |
+| `amministrazione/composables/useEditableCollection.js` | il contratto nuovo; spec riscritto su una shell finta (casi 1-5) |
+| `amministrazione/components/CollectionEditorPanel.vue` | la shell, col codice di lista, il padre e il form del tab nello slot |
+| i sei tab di step e archi | ognuno il suo store, il codice di lista (121-126), via `rows`/`changed`/`<Column>`; slot di cella `attivo` (interruttore, il clic non arriva alla riga), `evento`, `esito_richiesto`; le conferme leggono i codici dalla riga. Spec nuovo `StepCanaliTab.spec.js` |
+| `amministrazione/views/DefinizioneEditorView.vue` | la lista 120 con la selezione: primo step scelto all'apertura, riga scelta rinfrescata a ogni ricarica, azzerata se lo step è eliminato. Spec nuovo `DefinizioneEditorView.spec.js` |
+| `amministrazione/stores/definizioneListeFiglie.js` (nuovo), `api/definizioniWorkflow.js` | i sette store (`storePerIstanza` + `useListaStoreCore`) sulle rotte `…/lista/` |
+| `amministrazione/stores/definizioneEditor.js` | `emittenteLista`: l'emittente dell'edizione, o `PADRE_SENZA_EMITTENTE` per il preset |
+| `useStepOptions.js`, `useStepFigliCollection.js`, `useArchiCollection.js` | tolti `stepCodice`/`stepMap` e `onChanged`, senza più chi li usa |
+| `locales/it.json`, `en.json` | `ed_voce_nuova`, `ed_voce_modifica`, `ed_step_form_modifica` |
+| `scripts/datatable.baseline.json` | i due file fuori: **15 grezze** |
+
+**Prova**: vitest completo verde (295 file, 1873 test); eslint sui file toccati; `check_i18n_keys`,
+`check-datatable-baseline`, `check-classi-interne` (11 in 8 file), `check_classi_morte` verdi. Mutazioni provate,
+ognuna presa: la chiave del padre a più parti ridotta all'oggetto (shell, caso 9); tolto il `@click.stop`
+dell'interruttore (`StepCanaliTab`, caso 3); tolto l'azzeramento della selezione all'eliminazione (vista, caso 3).
+
+**Guide verificate** (`scripts/guide_coinvolte.py`, 2026-12-14): restituisce solo guide sulle note
+(`righe-del-documento`, `_note-partizioni`), che il giro non tocca; nessun esito.
+
+**Tolte con l'ok di Tid (2026-12-14)** — nove chiavi i18n senza più uso, da `it.json` ed `en.json`: `ed_canali_vuoto`,
+`ed_handler_eventi_vuoto`, `ed_competenze_vuoto`, `ed_prerequisiti_vuoto`, `ed_formule_tempo_vuoto`,
+`ed_regole_generazione_vuoto`, `ed_steps_vuoto`, `ed_step_form_edit`, e `ed_prereq_riga` (già orfana prima).
+
+**Già così prima, segnalato**: `useDefinizioneEditorStore` è un singleton: due editor aperti in due schede
+condividono la stessa definizione.
+
+**Revisione del 2026-12-14** (`/verifica`): al rientro nell'editor sotto KeepAlive (`onActivated`), sulla
+stessa edizione, nessuna lista si rileggeva — il padre non cambia — e la selezione, azzerata dal caricamento, non
+tornava: i tab dei figli sparivano. Corretto con `giroListe` in `DefinizioneEditorView` (rimonta liste e tab quando
+l'edizione ricaricata è quella già mostrata); spec caso 5, rosso sul codice di prima. Lato BE la suite completa
+aveva due rossi del giro: `core.tests.db.test_lista_proiezione_campo_sorgente` (le sette liste senza vista fuori da
+`_ESERCIZI`: nessuno controllava che la riga porti ogni `campo_sorgente` del catalogo; aggiunte, e una colonna tolta
+dalla SELECT dei prerequisiti lo fa diventare rosso) e `pratiche.tests.api.test_flussi_api` (vedi il brief di
+R-C1-DB §6). Chi scrive un seed di lista senza vista lo mette anche in quel registro.
+
+**A video**: C-4 riuscito il 2026-12-14 (Tid) sul cancello, sulla lista degli step e sulla sola lettura; i sei tab
+e il rientro alla ripresa del cantiere pratiche.
+
+**R-C2 · FE — la richiesta**, com'era scritta prima del giro.
 
 | File | Cosa |
 | --- | --- |

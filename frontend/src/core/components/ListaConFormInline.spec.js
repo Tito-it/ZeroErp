@@ -21,6 +21,12 @@
 //   5) ⭐ padre composto senza emittente: nessuna lettura; con l'emittente, si'
 //   6) clic su un'altra riga a form aperto: il form rinasce
 //   7) `rigaModificabile`: la voce ferma non si apre e non sembra cliccabile
+//   8) ⭐ `selezionabile`: il clic sceglie la voce (anche in sola lettura), la
+//      modifica passa da `apriRiga` dell'expose
+//   9) ⭐ padre a piu' parti nel path: le parti in ordine; una parte nuova
+//      rilegge e chiude il form; una parte vuota non legge
+//  10) ⭐ padre senza emittente (`PADRE_SENZA_EMITTENTE`): legge col segnale al
+//      posto del parametro, e passa il simbolo alla configurazione
 // ------------------------------------------------------------
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -35,6 +41,7 @@ vi.mock('vue-router', () => ({
 
 const { monta } = await import('../../../test/montaggio')
 const { createListaStore } = await import('../stores/createListaStore')
+const { PADRE_SENZA_EMITTENTE } = await import('../composables/useListaStoreCore')
 const { default: ListaConFormInline } = await import('./ListaConFormInline.vue')
 
 const DrawerTabListaFinto = defineComponent({
@@ -43,6 +50,8 @@ const DrawerTabListaFinto = defineComponent({
     rows: { type: Array, default: () => [] },
     pageActions: { type: Array, default: () => [] },
     righeCliccabili: { type: [Boolean, Function], default: true },
+    rigaAttiva: { type: [String, Number], default: null },
+    emittenteEsplicito: { type: [String, Number, Symbol], default: null },
   },
   emits: ['row-click'],
   setup(props, { emit }) {
@@ -195,5 +204,67 @@ describe('ListaConFormInline', () => {
     // In sola lettura nessuna, qualunque cosa dica la voce.
     await w.setProps({ isModificabile: false })
     expect(cliccabili()).toBe(false)
+  })
+
+  it('8) `selezionabile`: il clic sceglie la voce, anche in sola lettura', async () => {
+    const { store } = creaStore()
+    const w = apri(store, { selezionabile: true, isModificabile: false })
+    await flushPromises()
+    const finto = () => w.findComponent(DrawerTabListaFinto)
+    expect(finto().props('righeCliccabili')).toBe(true)
+
+    await w.find('.riga').trigger('click')
+    expect(w.emitted('update:selezionata')).toEqual([[{ id: 1, nome: 'Prima' }]])
+    expect(w.find('.form-finto').exists()).toBe(false)
+
+    await w.setProps({ selezionata: { id: 1, nome: 'Prima' } })
+    expect(finto().props('rigaAttiva')).toBe(1)
+
+    // La modifica passa dall'expose (le azioni di riga del chiamante).
+    await w.setProps({ isModificabile: true })
+    w.vm.apriRiga({ id: 1, nome: 'Prima' })
+    await flushPromises()
+    expect(w.find('.form-riga').text()).toBe('Prima')
+    expect(w.vm.formMode).toBe('edit')
+  })
+
+  it("9) padre a piu' parti: in ordine, una parte nuova rilegge e chiude il form", async () => {
+    const { store, fetchPage } = creaStore({ parentField: ['definizioneId', 'stepId'] })
+    const w = apri(store, { parentId: { definizioneId: 7, stepId: 9 } })
+    await flushPromises()
+    expect(fetchPage).toHaveBeenCalledTimes(1)
+    expect(fetchPage.mock.calls[0].slice(0, 2)).toEqual([7, 9])
+
+    await w.find('.riga').trigger('click')
+    expect(w.find('.form-finto').exists()).toBe(true)
+    // Un oggetto nuovo con le stesse parti non e' un padre nuovo.
+    await w.setProps({ parentId: { definizioneId: 7, stepId: 9 } })
+    await flushPromises()
+    expect(w.find('.form-finto').exists()).toBe(true)
+    expect(fetchPage).toHaveBeenCalledTimes(1)
+
+    await w.setProps({ parentId: { definizioneId: 7, stepId: 10 } })
+    await flushPromises()
+    expect(fetchPage.mock.calls.at(-1).slice(0, 2)).toEqual([7, 10])
+    expect(w.find('.form-finto').exists()).toBe(false)
+
+    const altro = creaStore({ parentField: ['definizioneId', 'stepId'] })
+    apri(altro.store, { parentId: { definizioneId: 7, stepId: null } })
+    await flushPromises()
+    expect(altro.fetchPage).not.toHaveBeenCalled()
+  })
+
+  it('10) padre senza emittente: legge col segnale, e la config riceve il simbolo', async () => {
+    const { store, fetchPage } = creaStore({ emittenteParam: 'emittente_fiscale_id' })
+    const w = apri(store, { conEmittente: true, emittenteFiscaleId: PADRE_SENZA_EMITTENTE })
+    await flushPromises()
+    expect(fetchPage).toHaveBeenCalledTimes(1)
+    expect(fetchPage.mock.calls[0][1]).not.toHaveProperty('emittente_fiscale_id')
+    expect(fetchPage.mock.calls[0][1].padre_senza_emittente).toBe(1)
+    expect(w.findComponent(DrawerTabListaFinto).props('emittenteEsplicito')).toBe(PADRE_SENZA_EMITTENTE)
+
+    await w.setProps({ emittenteFiscaleId: 3 })
+    await flushPromises()
+    expect(w.findComponent(DrawerTabListaFinto).props('emittenteEsplicito')).toBe(3)
   })
 })

@@ -9,7 +9,8 @@
 // userScoped: contiene dati dell'edizione ispezionata dall'utente → reset al logout.
 
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { PADRE_SENZA_EMITTENTE } from '../../core/composables/useListaStoreCore'
 import { getDefinizioneDettaglio } from '../api/definizioniWorkflow'
 
 export const useDefinizioneEditorStore = defineStore('amm-definizione-editor', () => {
@@ -18,6 +19,13 @@ export const useDefinizioneEditorStore = defineStore('amm-definizione-editor', (
   const archi = ref({ prerequisiti: [], formule_tempo: [], regole_generazione: [] })
   const loading = ref(false)
   const lastError = ref(false)
+  // L'emittente delle liste figlie (R-C2, 2026-12-14): quello dell'edizione, e
+  // per il preset `PADRE_SENZA_EMITTENTE` — un padre che un emittente suo non
+  // ce l'ha (vedi `definizioneListeFiglie`). `null` finche' l'edizione non c'e'.
+  const emittenteLista = computed(() => {
+    if (!definizione.value) return null
+    return definizione.value.emittente_fiscale_id ?? PADRE_SENZA_EMITTENTE
+  })
 
   async function load(definizioneId) {
     loading.value = true
@@ -46,5 +54,5 @@ export const useDefinizioneEditorStore = defineStore('amm-definizione-editor', (
     lastError.value = false
   }
 
-  return { definizione, steps, archi, loading, lastError, load, reset }
+  return { definizione, steps, archi, emittenteLista, loading, lastError, load, reset }
 }, { userScoped: true })

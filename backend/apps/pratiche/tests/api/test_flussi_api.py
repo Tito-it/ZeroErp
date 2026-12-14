@@ -144,6 +144,10 @@ class FlussiApiTests(JwtMockedApiTest):
         self.assertEqual(response.status_code, 200)
         mock_guard.assert_called_once_with(
             user=ANY, lista_codice="pratiche.flussi", emittente_esplicito=7,
+            # La view non ammette il segnale del padre senza emittente
+            # (`lista_padre_senza_emittente_ammesso`): le pratiche hanno
+            # sempre un emittente.
+            padre_senza_emittente=False,
         )
 
     # Scopo: Verifica POST creazione flusso con esito positivo.

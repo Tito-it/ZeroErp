@@ -657,6 +657,26 @@ _ESERCIZI: dict[str, Esercizio] = {
             "apps.pratiche.db.pratiche_repository", "PraticheRepository"
         ).list_flussi_pagina(_ID_FINTO, limit=1, offset=0, **_ordine(ob, od)),
     ),
+    # Le sette liste figlie di un'edizione di workflow (120-126, R-C1 di
+    # piano-migrazione-primevue-5, 2026-12-14): una sola query per tipo, padre
+    # finto (la definizione o lo step) — basta il cursore.
+    **{
+        codice: Esercizio(
+            dove=f"pratiche/db/definizioni_repository.py::list_figli_pagina[{tipo}]",
+            chiama=lambda ob, od, tipo=tipo: _r(
+                "apps.pratiche.db.definizioni_repository", "DefinizioniRepository"
+            ).list_figli_pagina(tipo, _ID_FINTO, limit=1, offset=0, **_ordine(ob, od)),
+        )
+        for codice, tipo in (
+            ("pratiche.definizione_step", "steps"),
+            ("pratiche.step_canali", "canali"),
+            ("pratiche.step_handler_eventi", "handler_eventi"),
+            ("pratiche.step_competenze", "competenze"),
+            ("pratiche.step_prerequisiti", "prerequisiti"),
+            ("pratiche.definizione_formule_tempo", "formule_tempo"),
+            ("pratiche.definizione_regole_generazione", "regole_generazione"),
+        )
+    },
     # L'utilizzo di una riga della matrice utility/ruoli (2026-09-27, lista
     # 86): riga di matrice finta, nessun emittente — basta il cursore.
     "config.utilities_tipi_ruolo_usage": Esercizio(

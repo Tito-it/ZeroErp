@@ -63,6 +63,19 @@ E_EMITTENTE_NON_RISOLTO = "E_EMITTENTE_NON_RISOLTO"
 PARAM_EMITTENTE_ESPLICITO = "emittente_esplicito"
 
 
+# Nome del parametro con cui una richiesta dice «il padre di questa lista un
+# emittente suo non ce l'ha» (il preset di un workflow, il modello standard).
+# Lo leggono l'endpoint di config di ogni lista e, per le view che lo ammettono
+# (`lista_padre_senza_emittente_ammesso`), il cancello dell'endpoint dei dati.
+# ⭐ Le righe di una lista figlia sono del padre: un padre senza emittente ha
+#    righe senza emittente, e la scelta di un'azienda non le filtra. Chiederla
+#    e' chiedere una scelta che non cambia niente (2026-12-14,
+#    brief-db-liste-figlie-padre-senza-emittente, strada B, decisione di Tid).
+# ⚠️ Come l'emittente esplicito NON e' un permesso: dice solo che la schermata
+#    e' leggibile. Le righe che si vedono le decidono scope e RLS.
+PARAM_PADRE_SENZA_EMITTENTE = "padre_senza_emittente"
+
+
 # Scopo: l'emittente che una richiesta FISSA, letto dalla query string.
 #        `None` quando non ne fissa uno, ed e' il caso di gran lunga piu'
 #        frequente.
@@ -92,6 +105,18 @@ def emittente_esplicito_da_query(query_params: Any, *, nome: str) -> int | None:
         return None
     valore = int(grezzo)
     return valore if valore >= 0 else None
+
+
+# Scopo: TRUE se la richiesta dice che il padre della lista non ha un emittente
+#        suo (`PARAM_PADRE_SENZA_EMITTENTE`).
+# ⛔ Un valore solo, e solo `1`: piu' valori sono una richiesta ambigua, e un
+#    valore qualsiasi (`?padre_senza_emittente=0`, `=no`) non deve valere come
+#    «si'» — un `bool(...)` distratto lo farebbe.
+def padre_senza_emittente_da_query(query_params: Any) -> bool:
+    if query_params is None:
+        return False
+    valori = [v for v in query_params.getlist(PARAM_PADRE_SENZA_EMITTENTE) if (v or "").strip()]
+    return len(valori) == 1 and valori[0].strip() == "1"
 
 
 # Scopo: TRUE se l'utente ha piu' di un emittente nel proprio perimetro
@@ -172,8 +197,9 @@ def _rifiuta(lista_codice: str) -> None:
 #    esplicito — l'endpoint e il pannello dicono cose diverse e l'operatore
 #    vede una schermata sbarrata su dati che l'API gli darebbe.
 #
-# ⭐ TRE TERMINI, e l'ordine e' quello che costa meno:
-#      1. emittente esplicito nella richiesta -> nessuna ambiguita' (in memoria);
+# ⭐ I TERMINI, e l'ordine e' quello che costa meno:
+#      1. emittente esplicito nella richiesta, o padre senza emittente
+#                                             -> nessuna ambiguita' (in memoria);
 #      2. lista certificata multi-emittente   -> nessuna ambiguita' (in memoria);
 #      3. cardinalita' dello scope            -> costa una query, e va per ultima.
 #
@@ -187,19 +213,25 @@ def richiede_scelta_emittente(
     multi_emittente: bool,
     perimetro_emittente: bool = True,
     emittente_esplicito: Any = None,
+    padre_senza_emittente: bool = False,
     cache: dict[str, Any] | None = None,
 ) -> bool:
-    # ⭐ TRE MODI DI NON DOVER SCEGLIERE, E SONO TRE RAGIONI DIVERSE. Restano
-    #    tre rami e non una condizione sola in OR: chi legge deve vedere PERCHE'
-    #    si entra, non solo che si entra — il giorno che una delle tre cambia,
-    #    una condizione unica costringe a rileggerle tutte per capire quale.
+    # ⭐ QUATTRO MODI DI NON DOVER SCEGLIERE, E SONO QUATTRO RAGIONI DIVERSE.
+    #    Restano rami separati e non una condizione sola in OR: chi legge deve
+    #    vedere PERCHE' si entra, non solo che si entra — il giorno che una
+    #    cambia, una condizione unica costringe a rileggerle tutte.
     #
     #    1. la richiesta FISSA un emittente     -> l'ambiguita' e' gia' sciolta;
     #    2. la lista non ha un perimetro        -> non c'e' NIENTE da scegliere
     #       (catalogo globale: nessuna riga appartiene a un emittente, §12.1);
     #    3. la lista e' certificata multi        -> l'emittente c'e', e la riga
     #       lo dice da se'.
+    #    4. il padre non ha un emittente suo     -> le righe nemmeno, e una
+    #       scelta non le filtrerebbe (2026-12-14, vedi
+    #       `PARAM_PADRE_SENZA_EMITTENTE`).
     if emittente_esplicito is not None:
+        return False
+    if padre_senza_emittente:
         return False
     if not perimetro_emittente:
         return False
@@ -215,6 +247,7 @@ def guard_lista_per_codice(
     lista_codice: str,
     cache: dict[str, Any] | None = None,
     emittente_esplicito: Any = None,
+    padre_senza_emittente: bool = False,
 ) -> None:
     # ⚠️ Una cache anche quando il chiamante non la porta (la base view non ne
     #    ha una): sotto, `richiede_scelta_emittente` ripone la stessa domanda
@@ -237,6 +270,7 @@ def guard_lista_per_codice(
         multi_emittente=flag.multi_emittente,
         perimetro_emittente=flag.perimetro_emittente,
         emittente_esplicito=emittente_esplicito,
+        padre_senza_emittente=padre_senza_emittente,
         cache=cache,
     ):
         return

@@ -70,6 +70,7 @@ class UiService:
         user: Any,
         lista_codice: str,
         emittente_esplicito: Any = None,
+        padre_senza_emittente: bool = False,
     ) -> dict[str, Any]:
         emittente_fiscale_id = PermissionResolver.get_emittente_for_user(user)
         try:
@@ -129,6 +130,7 @@ class UiService:
             multi_emittente=bool(config.get("multi_emittente")),
             perimetro_emittente=bool(config.get("perimetro_emittente", True)),
             emittente_esplicito=emittente_esplicito,
+            padre_senza_emittente=padre_senza_emittente,
             cache=self._perm_cache,
         )
 
@@ -166,9 +168,11 @@ class UiService:
         user: Any,
         lista_codice: str,
         emittente_esplicito: Any = None,
+        padre_senza_emittente: bool = False,
     ) -> dict[str, Any]:
         config = self.get_lista_config(
             user, lista_codice, emittente_esplicito=emittente_esplicito,
+            padre_senza_emittente=padre_senza_emittente,
         )
         utente_guc = self._repo.utente_di_sessione()
         ErrorManager.require(

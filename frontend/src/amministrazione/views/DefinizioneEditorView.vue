@@ -12,12 +12,14 @@
 import { computed, onActivated, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-// ⛔ DEBITO, non eccezione: gli step della definizione col form sotto sono un
-// master-detail inline, da portare sullo standard insieme alle sotto-liste
-// di `CollectionEditorPanel`.
-// eslint-disable-next-line no-restricted-imports -- eccezione nel registro DataTable (scripts/datatable.baseline.json)
-import DataTable from 'primevue/datatable'
-import Column from 'primevue/column'
+// ⭐ Dal 2026-12-14 (R-C2 di piano-migrazione-primevue-5) gli step e le sei
+// sotto-collezioni sono LISTE CONFIGURABILI (liste 120-126): gli step sulla
+// shell core `ListaConFormInline` con la selezione (il clic sceglie lo step
+// che i tab dei figli seguono, anche in sola lettura; la modifica passa dal
+// kebab), i figli su `CollectionEditorPanel`. Il dettaglio strutturale
+// (`store.load`) resta per la testata, il drift e le opzioni degli step nei
+// form degli archi. ⛔ Fino a quel giorno erano `DataTable` grezze sulle righe
+// annidate del dettaglio, debito in `datatable.baseline.json`.
 import Tag from 'primevue/tag'
 import Message from 'primevue/message'
 import Button from 'primevue/button'
@@ -26,14 +28,14 @@ import TabList from 'primevue/tablist'
 import Tab from 'primevue/tab'
 import TabPanels from 'primevue/tabpanels'
 import TabPanel from 'primevue/tabpanel'
-import RowActionsMenu from '../../core/components/RowActionsMenu.vue'
+import ListaConFormInline from '../../core/components/ListaConFormInline.vue'
 import { useReadonlyMode, READONLY_KEY } from '../../core/composables/useReadonlyMode'
 import { useApiHandler } from '../../core/composables/useApiHandler'
 import { useConfirmAction } from '../../core/composables/useConfirmAction'
-import { useFormInline } from '../../core/composables/useFormInline'
-import { MANAGE_ICONS, READONLY_DOMAINS, STATO_DEFINIZIONE, STATUS_ICONS } from '../../core/constants'
+import { MANAGE_ICONS, READONLY_DOMAINS, STATO_DEFINIZIONE } from '../../core/constants'
 import { updateStep, deleteStep, forkDefinizione } from '../api/definizioniWorkflow'
 import { useDefinizioneEditorStore } from '../stores/definizioneEditor'
+import { useDefinizioneStepListaStore } from '../stores/definizioneListeFiglie'
 import DefinizioneStepForm from '../components/DefinizioneStepForm.vue'
 import StepCanaliTab from '../components/StepCanaliTab.vue'
 import StepHandlerEventiTab from '../components/StepHandlerEventiTab.vue'
@@ -46,6 +48,10 @@ const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const store = useDefinizioneEditorStore()
+// La lista degli step (lista 120): uno store per istanza della vista.
+const stepStore = useDefinizioneStepListaStore()
+// La shell della lista degli step: possiede il form dello step.
+const listaStep = ref(null)
 // ⚠️ Niente `campiErrati` da passare ai tab: ogni tab salva con l'`execute`
 //    della sua collezione e legge i campi in errore da lì (useEditableCollection).
 const { execute } = useApiHandler()
@@ -64,19 +70,28 @@ provide(READONLY_KEY, editorReadonly)
 
 // Step selezionato (riga master); il dettaglio figli/prerequisiti lo segue.
 const selectedStep = ref(null)
+// Il padre delle liste: l'edizione CARICATA, non l'id della rotta. Lista ed
+// emittente (`store.emittenteLista`) cambiano cosi' insieme: con l'id della
+// rotta la lista leggerebbe la nuova edizione con l'emittente della vecchia.
+const padreLista = computed(() => ({ definizioneId: store.definizione?.id ?? null }))
+
+// La selezione segue la pagina degli step: nessuna scelta → il primo step;
+// lo step scelto c'e' ancora → la sua riga fresca; altrimenti (e' su un'altra
+// pagina) resta com'e'. Chi elimina lo step scelto azzera la scelta.
+watch(() => stepStore.items, (righe) => {
+  const id = selectedStep.value?.id
+  if (id == null) {
+    selectedStep.value = righe?.[0] ?? null
+    return
+  }
+  const fresca = righe?.find((s) => s.id === id)
+  if (fresca) selectedStep.value = fresca
+})
 
 const drift = computed(() => {
   const d = store.definizione?.drift
   return d && d.versioni_indietro > 0 ? d : null
 })
-
-// Prerequisiti entranti nello step selezionato (arco: template_flusso_id =
-// step che richiede, prerequisito_id = step richiesto).
-const prereqSelezionato = computed(() =>
-  selectedStep.value
-    ? store.archi.prerequisiti.filter((p) => p.template_flusso_id === selectedStep.value.id)
-    : [],
-)
 
 function statoSeverity(stato) {
   if (stato === STATO_DEFINIZIONE.PUBBLICATA) return 'success'
@@ -124,26 +139,32 @@ function onAllinea() {
   })
 }
 
+// Il giro delle liste: cambia quando l'editor ricarica l'edizione che QUESTA
+// istanza mostra gia' (il rientro sotto KeepAlive), e rimonta liste e tab.
+// ⛔ Il padre delle liste e' lo stesso, e una lista si rilegge solo quando il
+//    padre cambia: senza il giro le righe restavano quelle di prima, e la
+//    selezione, azzerata qui sotto, non tornava mai — i tab dei figli
+//    sparivano. Su un'edizione nuova non serve: il padre cambia da se'.
+const giroListe = ref(0)
+let edizioneMostrata = null
+
 async function loadDettaglio() {
+  // La selezione riparte: il primo step lo sceglie la lista quando arriva.
   selectedStep.value = null
-  chiudiForm()
   if (!defId.value) return
   try {
     await store.load(defId.value)
-    // Preseleziona il primo step per un dettaglio immediato.
-    selectedStep.value = store.steps[0] ?? null
+    const id = store.definizione?.id ?? null
+    if (id !== null && id === edizioneMostrata) giroListe.value += 1
+    edizioneMostrata = id
   } catch {
     // lastError già valorizzato dallo store → banner in template.
   }
 }
 
 // --- Editing step (FE-3.2, anello BE 3). Solo con editor editabile. ---
-// La macchina del form (null | 'create' | 'edit', e lo step in modifica) e' il
-// BB core `useFormInline` (sede unica, ok Tid 2026-09-28). Il padre e' la
-// definizione: aprirne un'altra chiude il form.
-const {
-  formMode, rigaInModifica: stepInForm, nuovaRiga: onNuovoStep, apriRiga, chiudiForm, ancoraForm,
-} = useFormInline({ padre: () => defId.value })
+// La macchina del form (null | 'create' | 'edit', e lo step in modifica) e'
+// quella della shell della lista: un'altra edizione chiude il form.
 
 // Ordine stabile per il riordino ▲▼ (la DataTable ordina per sequenza in view).
 const stepsOrdinati = computed(() => [...store.steps].sort((a, b) => a.sequenza - b.sequenza))
@@ -153,28 +174,28 @@ const nextSequenza = computed(
 
 // Modificare uno step lo seleziona anche nel dettaglio.
 function onEditStep(step) {
-  apriRiga(step)
+  listaStep.value?.apriRiga(step)
   selectedStep.value = step
 }
 
-// Ricarica il dettaglio e riseleziona lo step per id. Default-param (non `??`)
-// per distinguere i due intenti: omesso → preserva la selezione corrente;
-// `null` esplicito → reset al primo step (usato dopo l'eliminazione del selezionato).
-async function reloadPreserving(reselectId = selectedStep.value?.id) {
+// Scopo: gli step sono cambiati: si rilegge la lista (la selezione la segue)
+//        e il dettaglio, che da' le opzioni degli step ai form degli archi e
+//        la prossima sequenza.
+async function stepCambiati() {
+  listaStep.value?.cambiata()
   await store.load(defId.value)
-  selectedStep.value =
-    (reselectId != null && store.steps.find((s) => s.id === reselectId)) || store.steps[0] || null
 }
 
-async function onStepSaved(stepId) {
-  chiudiForm()
-  await reloadPreserving(stepId)
-}
-
-// Un figlio (canale/handler-evento/competenza) è stato mutato → ricarica il
-// dettaglio preservando lo step selezionato (le sue sotto-liste si aggiornano).
-async function onFigliChanged() {
-  await reloadPreserving(selectedStep.value?.id)
+// Scopo: lo step e' stato scritto: la shell chiude il form e rilegge la
+//        lista (`onSaved`); lo step scritto diventa quello scelto. La sua riga
+//        viene dal dettaglio riletto (ha il codice per il titolo), e la lista,
+//        quando arriva, la sostituisce con la sua.
+async function onStepSaved(stepId, onSaved) {
+  onSaved()
+  await store.load(defId.value)
+  selectedStep.value = stepStore.items.find((s) => s.id === stepId)
+    ?? store.steps.find((s) => s.id === stepId)
+    ?? selectedStep.value
 }
 
 function onDeleteStep(step) {
@@ -186,8 +207,9 @@ function onDeleteStep(step) {
         successMessage: t('amministrazione.definizioni_workflow.ed_msg_step_eliminato'),
       })
       if (res === null) return
-      if (stepInForm.value?.id === step.id) chiudiForm()
-      await reloadPreserving(selectedStep.value?.id === step.id ? null : selectedStep.value?.id)
+      if (listaStep.value?.rigaInModifica?.id === step.id) listaStep.value.chiudiForm()
+      if (selectedStep.value?.id === step.id) selectedStep.value = null
+      await stepCambiati()
     },
   })
 }
@@ -213,10 +235,12 @@ async function onMoveStep(step, dir) {
     for (const c of changed) last = await updateStep(defId.value, c.id, { sequenza: c.seq })
     return last
   }, {})
-  await reloadPreserving(step.id)
+  await stepCambiati()
 }
 
 function buildStepActions(step) {
+  // In sola lettura nessuna azione: la shell toglie anche la colonna.
+  if (editorReadonly.value) return []
   const ordered = stepsOrdinati.value
   const idx = ordered.findIndex((s) => s.id === step.id)
   return [
@@ -319,66 +343,35 @@ watch(defId, loadDettaglio)
         </div>
       </Message>
 
-      <!-- Step del workflow -->
-      <div class="editor-section-head">
-        <h2 class="editor-section-title">{{ t('amministrazione.definizioni_workflow.ed_sez_steps') }}</h2>
-        <Button
-          v-if="!editorReadonly"
-          :label="t('amministrazione.definizioni_workflow.ed_nuovo_step')"
-          :icon="MANAGE_ICONS.ADD"
-          size="small"
-          @click="onNuovoStep"
-        />
-      </div>
-      <DataTable
-        v-model:selection="selectedStep"
-        :value="store.steps"
-        :loading="store.loading"
-        selection-mode="single"
-        data-key="id"
-        striped-rows
-        class="app-datatable"
-        :sort-field="'sequenza'"
-        :sort-order="1"
+      <!-- Step del workflow (lista 120): il clic sceglie lo step, il kebab lo
+           modifica; il form dello step sta sotto la lista (shell). -->
+      <h2 class="editor-section-title">{{ t('amministrazione.definizioni_workflow.ed_sez_steps') }}</h2>
+      <ListaConFormInline
+        ref="listaStep"
+        :key="giroListe"
+        v-model:selezionata="selectedStep"
+        codice="pratiche.definizione_step"
+        :store="stepStore"
+        :parent-id="padreLista"
+        con-emittente
+        :emittente-fiscale-id="store.emittenteLista"
+        selezionabile
+        :is-modificabile="!editorReadonly"
+        :row-actions="buildStepActions"
+        new-tooltip-key="amministrazione.definizioni_workflow.ed_nuovo_step"
+        new-label-key="amministrazione.definizioni_workflow.ed_step_form_new"
+        edit-label-key="amministrazione.definizioni_workflow.ed_step_form_modifica"
       >
-        <template #empty>{{ t('amministrazione.definizioni_workflow.ed_steps_vuoto') }}</template>
-        <Column field="sequenza" :header="t('amministrazione.definizioni_workflow.ed_col_sequenza')" sortable style="width: 70px;" />
-        <Column field="codice" :header="t('amministrazione.definizioni_workflow.ed_col_codice')" sortable style="min-width: 180px;" />
-        <Column field="descrizione" :header="t('amministrazione.definizioni_workflow.ed_col_descrizione')" style="min-width: 200px;" />
-        <Column :header="t('amministrazione.definizioni_workflow.ed_col_obbligatorio')" style="width: 70px;">
-          <template #body="{ data }">
-            <i v-if="data.obbligatorio" class="editor-bool-yes" :class="STATUS_ICONS.SI" />
-          </template>
-        </Column>
-        <Column field="direzione" :header="t('amministrazione.definizioni_workflow.ed_col_direzione')" style="width: 110px;" />
-        <Column field="modalita_esito" :header="t('amministrazione.definizioni_workflow.ed_col_modalita_esito')" style="width: 130px;" />
-        <Column :header="t('amministrazione.definizioni_workflow.ed_col_attivo')" style="width: 70px;">
-          <template #body="{ data }">
-            <i v-if="data.attivo" class="editor-bool-yes" :class="STATUS_ICONS.SI" />
-          </template>
-        </Column>
-        <Column v-if="!editorReadonly" :header="t('common.col_azioni')" class="app-col-actions" :exportable="false">
-          <template #body="{ data }">
-            <RowActionsMenu :row="data" :actions="buildStepActions(data)" />
-          </template>
-        </Column>
-      </DataTable>
-
-      <!-- Form step inline (create/edit) -->
-      <div v-if="formMode" :ref="ancoraForm" class="app-drawer-section editor-step-form">
-        <h3 class="editor-section-title">
-          {{ formMode === 'edit'
-            ? t('amministrazione.definizioni_workflow.ed_step_form_edit', { codice: stepInForm?.codice })
-            : t('amministrazione.definizioni_workflow.ed_step_form_new') }}
-        </h3>
-        <DefinizioneStepForm
-          :definizione-id="defId"
-          :step="stepInForm"
-          :next-sequenza="nextSequenza"
-          @saved="onStepSaved"
-          @cancel="chiudiForm"
-        />
-      </div>
+        <template #form="{ riga, onSaved, onCancel }">
+          <DefinizioneStepForm
+            :definizione-id="defId"
+            :step="riga"
+            :next-sequenza="nextSequenza"
+            @saved="(id) => onStepSaved(id, onSaved)"
+            @cancel="onCancel"
+          />
+        </template>
+      </ListaConFormInline>
 
       <!-- Dettaglio dello step selezionato -->
       <template v-if="selectedStep">
@@ -393,43 +386,36 @@ watch(defId, loadDettaglio)
             <Tab value="prerequisiti">{{ t('amministrazione.definizioni_workflow.ed_tab_prerequisiti') }}</Tab>
           </TabList>
           <TabPanels>
-            <!-- :key = step selezionato → remount al cambio step: azzera il form
-                 figlio eventualmente aperto (niente save mis-targeted sul nuovo step). -->
+            <!-- :key = giro + step selezionato → remount al cambio step (azzera il
+                 form figlio eventualmente aperto: niente save mis-targeted sul nuovo
+                 step) e al rientro sulla stessa edizione (`giroListe`). -->
             <TabPanel value="canali">
               <StepCanaliTab
-                :key="selectedStep.id"
-                :definizione-id="defId"
+                :key="`${giroListe}-${selectedStep.id}`"
+                :definizione-id="store.definizione.id"
                 :step-id="selectedStep.id"
-                :rows="selectedStep.canali"
-                @changed="onFigliChanged"
               />
             </TabPanel>
             <TabPanel value="handler">
               <StepHandlerEventiTab
-                :key="selectedStep.id"
-                :definizione-id="defId"
+                :key="`${giroListe}-${selectedStep.id}`"
+                :definizione-id="store.definizione.id"
                 :step-id="selectedStep.id"
-                :rows="selectedStep.handler_eventi"
-                @changed="onFigliChanged"
               />
             </TabPanel>
             <TabPanel value="competenze">
               <StepCompetenzeTab
-                :key="selectedStep.id"
-                :definizione-id="defId"
+                :key="`${giroListe}-${selectedStep.id}`"
+                :definizione-id="store.definizione.id"
                 :step-id="selectedStep.id"
-                :rows="selectedStep.competenze"
-                @changed="onFigliChanged"
               />
             </TabPanel>
             <TabPanel value="prerequisiti">
               <StepPrerequisitiTab
-                :key="selectedStep.id"
-                :definizione-id="defId"
+                :key="`${giroListe}-${selectedStep.id}`"
+                :definizione-id="store.definizione.id"
                 :step-id="selectedStep.id"
-                :rows="prereqSelezionato"
                 :steps="store.steps"
-                @changed="onFigliChanged"
               />
             </TabPanel>
           </TabPanels>
@@ -449,18 +435,16 @@ watch(defId, loadDettaglio)
         <TabPanels>
           <TabPanel value="formule">
             <ArchiFormuleTab
-              :definizione-id="defId"
-              :rows="store.archi.formule_tempo"
+              :key="giroListe"
+              :definizione-id="store.definizione.id"
               :steps="store.steps"
-              @changed="onFigliChanged"
             />
           </TabPanel>
           <TabPanel value="regole">
             <ArchiRegoleTab
-              :definizione-id="defId"
-              :rows="store.archi.regole_generazione"
+              :key="giroListe"
+              :definizione-id="store.definizione.id"
               :steps="store.steps"
-              @changed="onFigliChanged"
             />
           </TabPanel>
         </TabPanels>
@@ -509,13 +493,6 @@ watch(defId, loadDettaglio)
   margin: 0.5rem 0 0.5rem;
 }
 
-.editor-section-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-
 .editor-drift {
   display: flex;
   align-items: center;
@@ -523,13 +500,5 @@ watch(defId, loadDettaglio)
   gap: 1rem;
   width: 100%;
   flex-wrap: wrap;
-}
-
-.editor-step-form {
-  margin-bottom: 1rem;
-}
-
-.editor-bool-yes {
-  color: var(--app-success-color);
 }
 </style>
