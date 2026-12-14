@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_registra_iscrizione`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -83,7 +83,7 @@ pulizia avrebbe dato soltanto la sua.
 
 ### Note di migrazione
 
-* 2026-12-08 — la natura dichiarata si giudica per il ruolo cliente; la prova della nascita fa scattare i soli
+* 2026-12-09 — la natura dichiarata si giudica per il ruolo cliente; la prova della nascita fa scattare i soli
   vincoli delle tabelle che scrive.
 * 2026-12-07 — nasce.
 

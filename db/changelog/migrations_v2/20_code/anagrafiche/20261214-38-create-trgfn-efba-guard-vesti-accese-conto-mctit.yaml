@@ -1,0 +1,169 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# anagrafiche.trgfn_efba_guard_vesti_accese_conto: il conto non lascia una
+#   veste accesa su un'azienda senza conti
+#   Brief: brief-db-revisione-anagrafiche-fix §2 F11 (forma: Tid, 2026-12-14).
+#
+# IL DIFETTO
+#   Il guard del conto (E_VESTE_AZIENDA_SENZA_CONTO) scattava solo sulla
+#   veste. Il collegamento di un billing account che passa a un'altra azienda
+#   lasciava la veste CLIENTE su un'azienda dove il suo ruolo non ha piu'
+#   conti, e nessuno lo diceva.
+#
+# LE STRADE, CENSITE SUL CATALOGO (2026-12-14)
+#   L'azienda di un conto (script.fn_get_ba_emittente_sr_id_installazione) e'
+#   quella del suo collegamento, altrimenti la predefinita. Delle strade che la
+#   cambiano ne resta una:
+#   - il collegamento non si cancella e non passa a un altro conto (a03,
+#     senza porte), e il billing account non si cancella (a03);
+#   - il ruolo del billing account e' immutabile (lock_columns);
+#   - ogni billing account nasce col suo collegamento (z90_link_ef), e
+#     spostare la predefinita non cambia l'azienda di nessun cliente
+#     (trgfn_efba_guard_storia_emittente, COMMENT);
+#   - resta il cambio d'azienda del collegamento di un conto senza storia.
+#   Il guard si monta li'.
+#
+# LA FORMA (Tid, 2026-12-14)
+#   Lo spostamento si rifiuta se lascia una veste CLIENTE ACCESA del ruolo del
+#   conto sull'azienda di prima senza conti, con E_VESTE_AZIENDA_SENZA_CONTO
+#   (l'invariante e' uno, il codice e' quello). Una veste spenta o revocata
+#   non lo ferma: la ferma il guard della veste quando si riaccende
+#   (20261214-37). Differito, come il guard della veste: il conto si puo'
+#   spostare e riportare, o un altro conto aprire, nella stessa transazione.
+#   SECURITY DEFINER, search_path fissato: le vesti stanno sotto la row level
+#   security, e non vederle vorrebbe dire tacere.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261214-38-create-trgfn-efba-guard-vesti-accese-conto-mctit.yaml
+
+  - changeSet:
+      id: 20261214-38-create-trgfn-efba-guard-vesti-accese-conto
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.trgfn_efba_guard_vesti_accese_conto e il suo trigger differito su
+        emittenti_fiscali_billing_account: il collegamento che cambia azienda non lascia una veste
+        CLIENTE accesa senza conti (E_VESTE_AZIENDA_SENZA_CONTO). Brief:
+        brief-db-revisione-anagrafiche-fix §2 F11.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_efba_guard_vesti_accese_conto()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_soggetto_ruolo_id anagrafiche.billing_account.soggetto_ruolo_id%TYPE;
+                  v_veste_id          anagrafiche.identita_digitali.id%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Il collegamento del conto OLD.billing_account_id che
+                  --   lascia l'azienda OLD.emittente_soggetto_ruolo_id non
+                  --   lascia li' una veste CLIENTE accesa del ruolo del conto
+                  --   senza conti.
+                  --
+                  -- Regole:
+                  --   - differito: conti e vesti si leggono a fine
+                  --     transazione;
+                  --   - la veste spenta o revocata non conta: la giudica il
+                  --     guard della veste quando si riaccende;
+                  --   - E_VESTE_AZIENDA_SENZA_CONTO, campo
+                  --     emittente_soggetto_ruolo_id.
+                  -- =========================================================
+                  SELECT ba.soggetto_ruolo_id
+                    INTO v_soggetto_ruolo_id
+                    FROM anagrafiche.billing_account ba
+                   WHERE ba.id = OLD.billing_account_id;
+
+                  IF NOT FOUND THEN
+                      RETURN NULL;
+                  END IF;
+
+                  IF cardinality(script.fn_conti_soggetto_ruolo_azienda(
+                         v_soggetto_ruolo_id, OLD.emittente_soggetto_ruolo_id)) > 0 THEN
+                      RETURN NULL;
+                  END IF;
+
+                  SELECT idg.id
+                    INTO v_veste_id
+                    FROM anagrafiche.identita_digitali idg
+                   WHERE idg.soggetto_ruolo_id = v_soggetto_ruolo_id
+                     AND idg.ruolo_applicativo = 'CLIENTE'
+                     AND idg.emittente_soggetto_ruolo_id = OLD.emittente_soggetto_ruolo_id
+                     AND idg.attivo
+                   ORDER BY idg.id
+                   LIMIT 1;
+
+                  IF FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          TG_NAME,
+                          'E_VESTE_AZIENDA_SENZA_CONTO',
+                          jsonb_build_object(
+                              'campo', 'emittente_soggetto_ruolo_id',
+                              'table', TG_TABLE_NAME,
+                              'billing_account_id', OLD.billing_account_id,
+                              'identita_id', v_veste_id,
+                              'soggetto_ruolo_id', v_soggetto_ruolo_id,
+                              'emittente_soggetto_ruolo_id', OLD.emittente_soggetto_ruolo_id
+                          ),
+                          NULL::uuid,
+                          v_soggetto_ruolo_id::text,
+                          OLD.emittente_soggetto_ruolo_id::text
+                      );
+                  END IF;
+
+                  RETURN NULL;
+              END;
+              $function$;
+
+              -- Una SECURITY DEFINER non e' di PUBLIC (linee-guida-sql §11.8): come il
+              -- gemello trgfn_identita_digitali_guard_conto_azienda (20261203-53).
+              REVOKE EXECUTE ON FUNCTION anagrafiche.trgfn_efba_guard_vesti_accese_conto() FROM PUBLIC;
+
+              CREATE CONSTRAINT TRIGGER trg_emittenti_fiscali_billing_account_a10_vesti_accese_upd
+                  AFTER UPDATE OF emittente_soggetto_ruolo_id
+                  ON anagrafiche.emittenti_fiscali_billing_account
+                  DEFERRABLE INITIALLY DEFERRED
+                  FOR EACH ROW
+                  WHEN (OLD.billing_account_id IS NOT NULL
+                        AND OLD.emittente_soggetto_ruolo_id IS DISTINCT FROM NEW.emittente_soggetto_ruolo_id)
+                  EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_vesti_accese_conto();
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_efba_guard_vesti_accese_conto() IS
+                  'Guard differito di anagrafiche.emittenti_fiscali_billing_account: il collegamento di un '
+                  'billing account che passa a un''altra azienda non lascia sull''azienda di prima una veste '
+                  'CLIENTE accesa del ruolo del conto senza conti (script.fn_conti_soggetto_ruolo_azienda): '
+                  'E_VESTE_AZIENDA_SENZA_CONTO col campo emittente_soggetto_ruolo_id, lo stesso rifiuto del '
+                  'guard della veste. Una veste spenta o revocata non lo ferma: la ferma '
+                  'anagrafiche.trgfn_identita_digitali_guard_conto_azienda quando si riaccende. La riga '
+                  'predefinita non si giudica: spostarla non cambia l''azienda di nessun cliente. Differito: '
+                  'conti e vesti si leggono a fine transazione. SECURITY DEFINER, search_path fissato: le '
+                  'vesti stanno sotto la row level security, e non vederle vorrebbe dire tacere.';
+
+              COMMENT ON TRIGGER trg_emittenti_fiscali_billing_account_a10_vesti_accese_upd
+                  ON anagrafiche.emittenti_fiscali_billing_account IS
+                  'Il collegamento che cambia azienda non lascia una veste CLIENTE accesa senza conti, a fine '
+                  'transazione (anagrafiche.trgfn_efba_guard_vesti_accese_conto).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_emittenti_fiscali_billing_account_a10_vesti_accese_upd
+                  ON anagrafiche.emittenti_fiscali_billing_account;
+              DROP FUNCTION IF EXISTS anagrafiche.trgfn_efba_guard_vesti_accese_conto();

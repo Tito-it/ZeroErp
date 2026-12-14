@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_specializzazione_guard_soggetto_acceso`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -24,14 +24,14 @@
 ### 🎯 Scopo Principale
 
 `anagrafiche.trgfn_specializzazione_guard_soggetto_acceso` è il guard che lascia accendere una specializzazione di
-ruolo (fornitore, azienda, PSP, reseller, vettore) solo su un soggetto acceso: un ruolo acceso ha sempre il
+ruolo (fornitore, azienda, PSP, reseller, vettore, gestore) solo su un soggetto acceso: un ruolo acceso ha sempre il
 soggetto acceso.
 
 ---
 
 ### Che cosa giudica
 
-Una funzione sola, montata prima della scrittura su cinque tabelle. Giudica la riga che **diventa** accesa per il
+Una funzione sola, montata prima della scrittura su sei tabelle. Giudica la riga che **diventa** accesa per il
 suo soggetto:
 
 * nasce accesa;
@@ -40,6 +40,12 @@ suo soggetto:
 
 Una riga spenta, o accesa che resta accesa sullo stesso ruolo, non si giudica: modificare un fornitore acceso non
 chiede di nuovo il soggetto. Il ruolo che non esiste lo dice la chiave esterna.
+
+Il **gestore** non ha un interruttore: è sempre acceso, perché un ruolo gestore è acceso quando la sua riga c'è.
+La riga del gestore si giudica quindi quando nasce e quando cambia ruolo. Se la tabella ha l'interruttore lo dice
+il catalogo, non un elenco di tabelle; l'interruttore si legge dalla riga, così la funzione compila anche sulla
+tabella che non lo ha. Sul gestore il rifiuto porta il campo `soggetto_ruolo_id`, perché non c'è un `attivo` da
+accendere.
 
 ---
 
@@ -57,16 +63,6 @@ la trova accesa, o il soggetto si spegne prima e la specializzazione lo trova sp
   soggetto, al COMMIT.
 * Il **ruolo senza interruttore** (cliente, istituto di credito, venditore, distributore, processo automatico)
   nasce solo su un soggetto acceso per il controllo generato su `anagrafiche.soggetti_ruoli`.
-* Il **gestore** non ha un interruttore: è acceso se la sua riga c'è.
-
----
-
-### ⚠️ Che cosa oggi non copre
-
-Il gestore. Un ruolo gestore senza la riga in `anagrafiche.gestori` non è acceso, e non ferma lo spegnimento del
-soggetto; la riga del gestore che nasce dopo, sul soggetto spento, accende il ruolo, e nessun guard di
-`anagrafiche.gestori` chiede se il soggetto è acceso. La regola «un ruolo acceso ha il soggetto acceso» lì non è
-tenuta.
 
 ---
 
@@ -81,6 +77,9 @@ tenuta.
 
 * `db/pgtap/anagrafiche/test-spegnimento-soggetto-v1.sql` (10, 12) — il vettore non si riaccende sul soggetto
   spento; si riaccendono il soggetto, poi il vettore.
+* `db/pgtap/anagrafiche/test-gestore-soggetto-acceso-v1.sql` — il gestore non nasce sul soggetto spento; sul
+  soggetto acceso nasce, e poi il soggetto non si spegne. Il gestore è uno per installazione: dove ce n'è già uno i
+  casi del gestore vanno in `skip()` col motivo.
 
 ---
 

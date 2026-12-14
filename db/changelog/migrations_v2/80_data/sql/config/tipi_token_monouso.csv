@@ -1,0 +1,9 @@
+codice_interno,descrizione,invito,spento_dal_reset
+INVITO_OPERATORE,"Il link dell'invito di un operatore, che sceglie la password",t,f
+ATTIVAZIONE_OPERATORE_CROSS,"Il link che accende la veste di operatore di una credenziale che ha già una password",t,f
+INVITO_PORTALE,"Il link dell'invito al portale di un cliente o di un fornitore, che sceglie la password",t,f
+ATTIVAZIONE_PORTALE_CROSS,"Il link che accende la veste del portale di una credenziale che ha già una password",t,f
+INVITO_SHOP,"Il link dell'invito allo shop di un cliente, che sceglie la password",t,f
+ATTIVAZIONE_SHOP_CROSS,"Il link che accende lo shop di una credenziale che ha già una password",t,f
+RESET_PASSWORD,"Il link per scegliere una password nuova, chiesto da chi l'ha dimenticata",f,t
+ISCRIZIONE,"Il link che conferma la domanda d'iscrizione",f,f

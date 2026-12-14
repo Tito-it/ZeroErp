@@ -70,9 +70,25 @@ BEGIN
     PERFORM anagrafiche.fn_guard_riuso_credenziale_confermato(
         p_email, v_trovata, p_riusa_auth_user_id, 'anagrafiche.fn_invita_veste');
 
-    -- La veste dell'invito e' spenta: la accende il link.
-    identita_id  := anagrafiche.fn_crea_veste(v_au, p_soggetto_ruolo_id, p_ruolo_applicativo,
-                                              p_emittente_soggetto_ruolo_id, false);
+    -- La veste della quaterna, se c'e' gia': si riusa com'e'.
+    --   Dopo la madre della credenziale, sotto il suo lucchetto
+    --   sull'email. Fra due vesti (nate prima della cura) vince
+    --   l'accesa, poi la piu' vecchia.
+    SELECT idg.id
+      INTO identita_id
+      FROM anagrafiche.identita_digitali idg
+     WHERE idg.auth_user_id = v_au
+       AND idg.soggetto_ruolo_id = p_soggetto_ruolo_id
+       AND idg.ruolo_applicativo = p_ruolo_applicativo
+       AND idg.emittente_soggetto_ruolo_id IS NOT DISTINCT FROM p_emittente_soggetto_ruolo_id
+     ORDER BY idg.attivo DESC, idg.id
+     LIMIT 1;
+
+    -- Senza, la veste dell'invito nasce spenta: la accende il link.
+    IF NOT FOUND THEN
+        identita_id := anagrafiche.fn_crea_veste(v_au, p_soggetto_ruolo_id, p_ruolo_applicativo,
+                                                 p_emittente_soggetto_ruolo_id, false);
+    END IF;
     auth_user_id := v_au;
     riusata      := v_riusata;
     RETURN NEXT;
@@ -80,7 +96,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_invita_veste(p_email text, p_soggetto_ruolo_id bigint, p_ruolo_applicativo config.ruolo_applicativo, p_emittente_soggetto_ruolo_id bigint, p_riusa_auth_user_id integer, p_nome text, p_cognome text)
-IS 'Verbo: l''amministratore invita un''email su un ruolo, con la veste CLIENTE sull''azienda p_emittente_soggetto_ruolo_id o FORNITORE_PORTALE senza azienda. Permesso: anagrafiche.fn_guard_gestione_veste sul tipo e sull''azienda, prima di scrivere; la veste con l''azienda vuole la porta principale (E_AZIENDA_SENZA_PORTA). La credenziale la trova o la crea la madre anagrafiche.fn_applica_credenziale_dell_email: se nuova, username di default e password inutilizzabile (la persona la sceglie dal link). Quella che c''e'' si riusa solo col consenso (p_riusa_auth_user_id, E_CREDENZIALE_DA_CONFERMARE) e mai se e'' di un''altra persona fisica rispetto al soggetto della veste (E_CREDENZIALE_ALTRA_PERSONA). La veste nasce spenta (anagrafiche.fn_crea_veste) e la accende il link. Rende la veste, la credenziale e se e'' stata riusata. SECURITY DEFINER, search_path fissato.';
+IS 'Verbo: l''amministratore invita un''email su un ruolo, con la veste CLIENTE sull''azienda p_emittente_soggetto_ruolo_id o FORNITORE_PORTALE senza azienda. Permesso: anagrafiche.fn_guard_gestione_veste sul tipo e sull''azienda, prima di scrivere; la veste con l''azienda vuole la porta principale (E_AZIENDA_SENZA_PORTA). La credenziale la trova o la crea la madre anagrafiche.fn_applica_credenziale_dell_email: se nuova, username di default e password inutilizzabile (la persona la sceglie dal link). Quella che c''e'' si riusa solo col consenso (p_riusa_auth_user_id, E_CREDENZIALE_DA_CONFERMARE) e mai se e'' di un''altra persona fisica rispetto al soggetto della veste (E_CREDENZIALE_ALTRA_PERSONA). Se la quaterna (credenziale, ruolo anagrafico, tipo, azienda) ha gia'' la veste, la rende com''e'' (spenta, accesa o revocata) senza crearne un''altra: e'' un reinvio, e il link lo emette anagrafiche.fn_emetti_invito_veste, che rifiuta la veste accesa. Altrimenti la veste nasce spenta (anagrafiche.fn_crea_veste) e la accende il link. Rende la veste, la credenziale e se la credenziale e'' stata riusata. SECURITY DEFINER, search_path fissato.';
 ```
 
 </div>

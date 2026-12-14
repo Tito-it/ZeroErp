@@ -1,6 +1,6 @@
 ### 🧩 Resta sempre almeno un SUPER_ADMIN che non scade
 
-> **Ultimo aggiornamento**: 27 novembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 
 Il sistema deve avere in ogni momento almeno un amministratore che entra **oggi e domani**: se l'ultimo si
 spegnesse, nessuno potrebbe più accendere gli altri. La regola non conta gli amministratori «attivi», ma quelli
@@ -45,8 +45,8 @@ sistema dopo; se non resta nessun amministratore senza scadenza, rifiutano con `
 
 | Scrittura | Che cosa la rende a rischio | Guard |
 | --- | --- | --- |
-| Modifica di una veste (`anagrafiche.identita_digitali`) | spegnerla, darle una data di fine, spostarne l'inizio oltre oggi; e solo se la veste ha un legame `SUPER_ADMIN` attivo | `anagrafiche.trgfn_identita_digitali_guard_ultimo_super_admin` |
-| Modifica di un rapporto di lavoro (`anagrafiche.risorse_umane`) | spegnerlo, dargli una data di fine, spostarne l'inizio oltre oggi (spostarlo su un altro `soggetto_ruolo_id` non si può mai, `E_SPECIALIZZAZIONE_SOGGETTO_IMMUTABILE`: per l'ultimo amministratore parla prima questo guard, che viene prima del lucchetto in ordine di nome); e solo se sul ruolo di prima c'è una veste `OPERATORE` con un legame `SUPER_ADMIN` attivo | `anagrafiche.trgfn_risorse_umane_guard_ultimo_super_admin` |
+| Modifica di una veste (`anagrafiche.identita_digitali`) | spegnerla, darle una data di fine, spostarne l'inizio oltre oggi, cambiarne la credenziale, il rapporto (`soggetto_ruolo_id`), il ruolo applicativo o `tecnica`; e solo se la veste ha un legame `SUPER_ADMIN` attivo | `anagrafiche.trgfn_identita_digitali_guard_ultimo_super_admin` |
+| Modifica o cancellazione di un rapporto di lavoro (`anagrafiche.risorse_umane`) | cancellarlo (lo consente solo la porta di manutenzione `zeroerp.maintenance_ruoli_delete`), spegnerlo, dargli una data di fine, spostarne l'inizio oltre oggi (spostarlo su un altro `soggetto_ruolo_id` non si può mai, `E_SPECIALIZZAZIONE_SOGGETTO_IMMUTABILE`: per l'ultimo amministratore parla prima questo guard, che viene prima del lucchetto in ordine di nome); e solo se sul ruolo di prima c'è una veste `OPERATORE` con un legame `SUPER_ADMIN` attivo | `anagrafiche.trgfn_risorse_umane_guard_ultimo_super_admin` |
 | Modifica o cancellazione di un legame (`config.profili_accesso_bindings`) | cancellarlo, spegnerlo, cambiarne il profilo o la veste; e solo se prima era attivo e puntava a un profilo `SUPER_ADMIN` | `config.trgfn_profili_accesso_bindings_guard_ultimo_super_admin` |
 | Blocco di una credenziale (`config.credenziali`) | il passaggio da non bloccata a bloccata, anche una riga che nasce già bloccata; e solo se la credenziale porta una veste accesa con un legame `SUPER_ADMIN` attivo | `config.trgfn_credenziali_guard_ultimo_super_admin` |
 
@@ -71,12 +71,5 @@ che migliorano la garanzia, fatte da chi gestisce il database.
 
 #### ⚠️ Che cosa oggi non vede
 
-* **La veste che cambia credenziale, ruolo o tipo.** Il guard sulla veste guarda solo `attivo` e le due date.
-  Spostare la veste dell'ultimo amministratore su una credenziale bloccata, su un `soggetto_ruolo_id` il cui
-  rapporto ha una data di fine, o farla diventare una veste che non è `OPERATORE`, toglie la garanzia senza che
-  nessun guard parli.
 * **Il profilo che cambia tipo.** Un profilo `SUPER_ADMIN` portato a un altro tipo non scatta nessun guard: il
   guard sui legami scatta sui legami, non sul profilo.
-* **La cancellazione del rapporto.** Il guard sul rapporto scatta sulla modifica. La cancellazione è bloccata, ma
-  chi accende la porta di manutenzione che la consente può cancellare il rapporto dell'ultimo amministratore senza
-  che la garanzia venga chiesta.

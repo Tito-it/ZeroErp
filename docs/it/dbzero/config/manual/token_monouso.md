@@ -1,12 +1,13 @@
 ## Documentazione Concettuale -- Tabella `config.token_monouso`
 
-> **Ultimo aggiornamento**: 11 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > Vedi anche
 >
 > * [Risorse umane e accessi](/guide/risorse-umane-e-accessi) — l'invito, il reset della password, i token monouso
 > * [Framework di automazione DB §4.5](/guide/automazione-db) — la scadenza delle righe (CLEANUP)
 > * [anagrafiche.iscrizioni](/dbzero/anagrafiche/tabelle/iscrizioni) — la domanda d'iscrizione, che ha il suo token di conferma
+> * [config.tipi_token_monouso](/dbzero/config/tabelle/tipi_token_monouso) — l'elenco dei tipi
 
 ---
 
@@ -109,9 +110,11 @@ giorni dalla scadenza del token). Un token usato si conserva fino a 30 giorni do
 | `INVITO_PORTALE`            | credenziale   | invito di una veste del portale, primo accesso  |
 | `ATTIVAZIONE_*_CROSS`       | credenziale   | invito di una veste a chi ha già una password   |
 | `RESET_PASSWORD`            | credenziale   | reset della password dimenticata                |
-| conferma della domanda      | domanda       | la conferma dell'email di chi si iscrive        |
+| `ISCRIZIONE`                | domanda       | la conferma dell'email di chi si iscrive        |
 
-Il tipo è testo libero: lo sceglie chi scrive il token, e chi lo consuma dice quali tipi accetta.
+Il tipo è una riga di [config.tipi_token_monouso](/dbzero/config/tabelle/tipi_token_monouso), che dice se il token
+è un invito e se il reset lo spegne; un tipo che l'elenco non ha si rifiuta con `E_PADRE_INESISTENTE`. Lo sceglie
+chi scrive il token, e chi lo consuma dice quali tipi accetta.
 
 ---
 
@@ -122,7 +125,8 @@ Un link nuovo spegne quelli di prima: li segna usati senza consumarli
 
 * Un invito nuovo spegne gli inviti pendenti **di quella veste**. Quelli di un'altra veste della stessa
   persona restano.
-* Un reset nuovo spegne i reset pendenti della credenziale, non i suoi inviti.
+* Un reset nuovo spegne i token pendenti della credenziale dei tipi che il reset spegne (`spento_dal_reset`
+  dell'elenco dei tipi): fra quelli del seed, i reset di prima. Non i suoi inviti.
 * La revoca di una veste spegne i suoi inviti.
 
 Un link di reset vale finché la credenziale è accesa. Una credenziale spenta non ne riceve, e se si spegne

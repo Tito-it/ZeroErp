@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_approva_iscrizione`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -76,7 +76,7 @@ la domanda chiude `RIFIUTATA`.
 ### Note di migrazione
 
 * 2026-12-11 — chiede anche il livello sull'indirizzo e sul contatto.
-* 2026-12-08 — chiede chi può decidere alla check della decisione.
+* 2026-12-09 — chiede chi può decidere alla check della decisione.
 * 2026-12-06 — nasce.
 
 ---

@@ -2,29 +2,34 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-14
 
-**Riparte: `/verifica-db` sul giro di F6, in una sessione nuova (riga 4-bis), sul lavoro già committato; la
-sessione DB, con le verifiche del §3 e i pgTAP che riproducono gli altri difetti del §2.** La richiesta del §6.4 è
-fatta dal team BE/FE il 2026-12-14 (riga 4-quater), da committare. F6 è applicato su dbdev il 2026-12-14 da Tid,
-coi pgTAP del §6.3 verdi e la doc rigenerata, e committato lo stesso giorno (§6).
+**Riparte: la sessione DB, col lotto 4 del giro (§7: D3 e D4). I lotti 1 … 3 (`20261214-27` … `-38`) sono
+applicati su dbdev, coi pgTAP come atteso, la doc rigenerata e la `/verifica-db` fatta (Tid, 2026-12-14, §7.4); il
+commit è di Tid, senza `test-funzioni-interne-riservate-v1`, che resta rosso fino al lotto 5.** Il giro è partito il 2026-12-14 col range da
+`20261214-27` e il via di Tid. La riga 5 è chiusa: sei difetti riprodotti in un pgTAP rosso, F7 verificato sul
+catalogo, D5 e D6 decise come proposto (§2.1, §5). I non verificati del §3
+sono verificati e la documentazione corretta il 2026-12-14, da committare. Il giro di F6 è chiuso: applicato su dbdev, pgTAP del §6.3 verdi, doc rigenerata, committato e
+verificato con `/verifica-db` il 2026-12-14; la metà BE del §6.4 è committata in `fba74400a`.
 
 ⚠️ Fino al 2026-12-14 qui c'era «Riparte: `/verifica-db` sul giro di F6 (riga 4-bis); poi Tid, con l'apply (riga
-4-ter)»: l'apply è venuto prima della verifica, e anche il commit (Tid, 2026-12-14): la verifica resta, sul committato. D1 … D4, F1 e F6 sono decise da Tid il 2026-12-13 (§5). La documentazione è fatta (§1): 81 pagine `manual/` nuove, 10 blocchi comuni e i documenti esistenti
-rimasti indietro, allineati al codice. Restano i difetti di codice (§2), letti sui corpi e mai riprodotti, e i
-punti non verificati (§3).
+4-ter)»: l'apply è venuto prima della verifica, e anche il commit (Tid, 2026-12-14); la verifica è fatta sul committato. D1 … D4, F1 e F6 sono decise da Tid il 2026-12-13 (§5). La documentazione è fatta (§1): 81 pagine `manual/` nuove, 10 blocchi comuni e i documenti esistenti
+rimasti indietro, allineati al codice. Restano le cure dei difetti di codice (§2), riprodotti il 2026-12-14 (§2.1); i
+punti del §3 sono verificati.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | ✅ sessione DB | Le 81 pagine mancanti, i 10 blocchi, l'allineamento dei documenti indietro (2026-12-12) | §1 | — |
 | 2 | ~~Tid~~ | ~~La rigenerazione della doc auto-generata e il commit della documentazione~~ ✅ committata in `d3edf8b0b` | §1 | — |
 | 3 | ~~Tid~~ | ~~D1 … D4~~ ✅ decise il 2026-12-13, con F1 e F6 | §5 | — |
-| 4-bis | `/verifica-db` | La verifica del giro di F6, in una sessione nuova | §6 | — |
+| 4-bis | ~~`/verifica-db`~~ | ~~La verifica del giro di F6, in una sessione nuova~~ ✅ 2026-12-14, sul committato | §6 | — |
 | 4-ter | ~~Tid~~ | ~~F6: apply, i pgTAP del §6.3 su dbdev, doc rigenerata, commit~~ ✅ 2026-12-14 | §6.3 | — |
-| 4-quater | ~~team BE/FE~~ | ~~La richiesta del §6.4: l'elenco generato dei codici e chi aspetta `E_CODICE_NON_MODIFICABILE` su quelle colonne~~ ✅ 2026-12-14, da committare | §6.4 | — |
-| 4 | sessione DB | I non verificati del §3: verificarli sul catalogo e correggere la documentazione dove regge | §3 | — |
-| 5 | sessione DB | Ogni difetto del §2 riprodotto con un caso costruito in un pgTAP, prima di scriverne la correzione | §2 | 3 |
-| 6 | sessione DB | Il giro di codice, coi range dati da Tid | §2 | 5 e il via |
+| 4-quater | ~~team BE/FE~~ | ~~La richiesta del §6.4: l'elenco generato dei codici e chi aspetta `E_CODICE_NON_MODIFICABILE` su quelle colonne~~ ✅ 2026-12-14, committata in `fba74400a` | §6.4 | — |
+| 4 | ~~sessione DB~~ | ~~I non verificati del §3: verificarli sul catalogo e correggere la documentazione dove regge~~ ✅ 2026-12-14, da committare | §3 | — |
+| 5 | ~~sessione DB~~ | ~~Ogni difetto del §2 riprodotto con un caso costruito in un pgTAP, prima di scriverne la correzione~~ ✅ 2026-12-14: F1, F2, F8, F9, F10, F11 riprodotti, F7 verificato sul catalogo; F3, F4, F5, F12, F13 si provano col giro (D5, D6) | §2.1 | — |
+| 6 | sessione DB | Il giro di codice, a lotti (§7): lotti 1 (F1), 2 (D2: F9, F10) e 3 (F2, F11) scritti, provati, applicati e verificati il 2026-12-14; poi i lotti 4 … 6 | §7 | — |
+| 6-bis | Tid | L'apply di ogni lotto, i suoi pgTAP su dbdev come app, la doc rigenerata: ✅ lotti 1 … 3 il 2026-12-14; poi il commit | §7 | il lotto scritto |
+| 6-ter | team BE | La richiesta del §7.3: il catalogo delle policy rigenerato, il suggerimento allineato | §7.3 | il commit dei lotti 1 … 3 |
 
-**Decisioni aperte di Tid**: nessuna (D1 … D4, F1 e F6 decise il 2026-12-13). **Da committare**: la metà BE del §6.4 (2026-12-14, su `dev/backend-tid`); la documentazione del §1 è in `d3edf8b0b`, il giro di F6 è committato il 2026-12-14.
+**Decisioni aperte di Tid**: nessuna (D1 … D4, F1 e F6 decise il 2026-12-13; D5 e D6 il 2026-12-14; le forme di F2 e F11 il 2026-12-14, §7.3). **Da committare**: i sei pgTAP rossi del §2.1, insieme al giro che li fa verdi (un rosso senza la cura non entra in CI); le correzioni del §3 (2026-12-14: due guide, il blocco `_ultimo-super-admin`, sette pagine `manual/`, la guida `risorse-umane-e-accessi`). La documentazione del §1 è in `d3edf8b0b`, il giro di F6 in `6e7b42776`, la metà BE del §6.4 in `fba74400a`.
 
 **Brief vicini verificati**:
 * `work-done/2026/brief-db-accessi-area-clienti` possedeva vesti, iscrizione e porte: è archiviato dal 2026-12-12,
@@ -60,18 +65,33 @@ punti non verificati (§3).
 - [x] La rigenerazione della doc auto-generata e il commit (Tid, `d3edf8b0b`)
 
 **Fase 2 — Le verifiche**
-- [ ] N1 … N6 verificati sul catalogo, e la documentazione corretta dove regge
+- [x] N1 … N6 verificati sul catalogo, e la documentazione corretta dove regge — 2026-12-14
 - [x] D1 … D4 decise, con F1 e F6 (2026-12-13)
 
 **Fase 3 — I difetti di codice**
 - [ ] Ogni difetto del §2 riprodotto in un pgTAP (oppure smentito, e tolto)
-- [ ] Il giro di codice
+  - [x] F1, F2, F8, F9, F10, F11 riprodotti, F7 verificato sul catalogo — 2026-12-14 (§2.1)
+  - [x] F3, F4, F5, F12 (concorrenza) e F13 (costo): si provano col giro (D5, D6, Tid 2026-12-14)
+- [ ] Il giro di codice (§7, dal `20261214-27`, via di Tid 2026-12-14)
+  - [x] Lotto 1, F1 e il COMMENT dei ruoli accesi (F7) — 2026-12-14, scritto e provato sullo scratch
+  - [x] Lotto 1: apply, pgTAP su dbdev, doc rigenerata — 2026-12-14 (Tid)
+  - [x] Lotto 2, i tipi di token (D2: F9, F10) — 2026-12-14, scritto e provato sullo scratch (§7.2)
+  - [x] Lotto 2: apply, `db-ci-apply`, pgTAP su dbdev, doc rigenerata — 2026-12-14 (Tid)
+  - [x] Lotto 3, le vesti (F2, F11) — 2026-12-14, scritto e provato sullo scratch (§7.3)
+  - [x] Lotto 3: apply, pgTAP su dbdev, doc rigenerata — 2026-12-14 (Tid)
+  - [x] Lotti 1 … 3: `/verifica-db` — 2026-12-14 (§7.4)
+  - [ ] Lotti 1 … 3: commit (Tid), senza `test-funzioni-interne-riservate-v1` e senza le righe della sessione dei
+    pagamenti nei file condivisi
+  - [ ] Lotto 3: il catalogo delle policy BE rigenerato e il suggerimento allineato (team BE, §7.3)
+  - [ ] Lotto 4, il soggetto da verificare e gli stati di fornitura (D3, D4)
+  - [ ] Lotto 5, le funzioni interne (D1: F8)
+  - [ ] Lotto 6, i lucchetti (F3, F4, F5, F12, F13) e gli altri COMMENT di F7
   - [x] F6: i lock delle sei colonne col codice del loro significato — 2026-12-14, scritto e provato sullo scratch (§6)
   - [x] F6: apply, pgTAP su dbdev come app, doc rigenerata — 2026-12-14 (Tid); su dbdev i sei lucchetti portano i
     codici nuovi (`dbops.vw_non_editable_fields`)
   - [x] F6: commit — 2026-12-14
-  - [ ] F6: `/verifica-db`, sul committato
-  - [x] F6: la richiesta al team BE/FE (§6.4) — 2026-12-14, da committare
+  - [x] F6: `/verifica-db`, sul committato — 2026-12-14
+  - [x] F6: la richiesta al team BE/FE (§6.4) — 2026-12-14, committata in `fba74400a`
 - [ ] Le pagine `manual/` toccate dal giro: tolto il punto dalla loro sezione «⚠️ Che cosa oggi non copre»
 
 ---
@@ -116,6 +136,53 @@ Questi documenti erano indietro rispetto al codice. Ogni punto è stato verifica
 | F12 | `trgfn_clienti_ricalcola_catena_istanze` | Sul cambio di PDP prende i lucchetti uno alla volta, senza `fn_prendi_lucchetti_catena`. Oggi è latente: `clienti.pdp_id` cambia solo come copia dall'istanza, il cui trigger ha già preso i due lucchetti in ordine | `_catena-delle-istanze` |
 | F13 | `trgfn_istanze_utilities_ricalcola_catena` | La copia del PDP sui clienti fa scattare il trigger di ogni cliente, che ricalcola gli stessi perimetri senza scrivere niente: costo, non errore | `_catena-delle-istanze` |
 
+### 2.1 La riproduzione (sessione DB, 2026-12-14)
+
+Ogni test è scritto sulla regola corretta, quindi oggi è **rosso**: è la riproduzione del difetto e, dopo la cura, la
+sua prova di mutazione. Provati sullo scratch con `scripts/prova_changeset.py` (un changeSet vuoto in testa, come
+proprietario); il rosso è quello atteso, letto riga per riga. Su dbdev li lancia Tid col giro. ⛔ Non si committano
+da soli: entrano in CI insieme alla cura che li fa verdi.
+
+| # | pgTAP (`db/pgtap/anagrafiche/`) | Rosso oggi | Che cosa asserisce |
+| --- | --- | --- | --- |
+| F1 | `test-gestore-soggetto-acceso-v1` (plan 5) | 3: la riga del gestore nasce sul soggetto spento | `E_RUOLO_SOGGETTO_SPENTO`, il codice delle altre specializzazioni |
+| F2 | `test-invito-stessa-quaterna-v1` (plan 3) | 3: dopo due inviti la quaterna ha due vesti | l'invariante (una veste sola), non la cura |
+| F8 | `test-funzioni-interne-riservate-v1` (plan 7) | 1-6: eseguibili da app e PUBLIC | le sei funzioni chiuse; 7, la controprova, è verde |
+| F9 | `test-invito-solo-tipi-d-invito-v1` (plan 2) | 1: un tipo inventato diventa il link dell'invito | `E_SCRIPT_CHIAMATA_NON_VALIDA`, come i tipi degli altri flussi (`config/test-token-verbi-v1`, 22) |
+| F10 | `test-reset-spegne-solo-i-suoi-token-v1` (plan 2) | 2: il reset spegne il token di un altro tipo | il token di un tipo che il reset non spegne resta valido |
+| F11 | `test-veste-cliente-conto-che-cambia-v1` (plan 3) | 3: la veste resta su un'azienda senza conti | l'invariante (nessuna veste CLIENTE su un'azienda senza conti del ruolo), non la cura |
+
+Che cosa è emerso scrivendoli:
+
+* **F1 vale per il primo gestore.** `gestori` è un singleton di installazione (`E_GESTORE_SINGLETON_VIOLATO`,
+  `trgfn_gestori_guard` e `uq_gestori_singleton`): il soggetto spento riceve la riga del gestore solo dove un
+  gestore non c'è ancora, cioè all'impianto. Dove c'è già (dbdev ne ha uno, letto il 2026-12-14) i casi 3-5 vanno
+  in `skip()` col motivo; in CI e sullo scratch girano. Il 3 e il 4 scrivono in una sotto-transazione annullata,
+  così non si occupano il posto a vicenda.
+* **F2 e F11 asseriscono l'invariante** perché la forma della cura non è decisa: il secondo invito può riusare la
+  veste o rifiutarsi, lo spostamento del conto può rifiutarsi o portarsi dietro la veste. Il giro sceglie, e allora
+  il caso 2 dei due file si stringe sul codice.
+* **F8: le funzioni da chiudere sono sei, non sette.** `fn_check_decisione_iscrizione` la legge anche
+  `anagrafiche.vw_iscrizioni_azioni`, che è `security_invoker`: l'app deve poterla eseguire, e il test lo prova
+  (7). Le altre sei le chiamano solo verbi DEFINER o madri già riservate (`fn_applica_crea_operatore`,
+  `fn_applica_conferma_iscrizione`, `fn_esito_conferma_iscrizione`), letto sui corpi e sulle viste. L'elenco resta
+  quello di F8: il censimento di D1 lo allarga col giro.
+* **F10 gira da proprietario** (`pgtap-runner: owner`, col motivo): il soggetto del test è un token di un tipo che
+  nessun verbo emette, e l'app non scrive `config.token_monouso`. Col vocabolario di D2 la fixture scriverà la riga
+  del tipo, con «lo spegne il reset» a falso.
+* **F7 è vero, e c'è un punto in più** (catalogo di dbdev, 2026-12-14). Le due `fn_ricalcola_catena_istanze_*` non
+  nominano fra i chiamanti `trgfn_clienti_ricalcola_catena_istanze` e `trgfn_istanze_utilities_ricalcola_catena`.
+  Il COMMENT di `trgfn_soggetti_guard_ruoli_accesi` non nomina il blocco dei titoli IVA
+  (`trg_soggetti_a10_soggetti_titoli_iva_block_deact_upd`), e mette il gestore fra i ruoli «accesi finché
+  esistono», mentre la vista lo dice acceso solo con la riga (è il caso di F1). `fn_utilities_emittente`: `gestita`
+  legge se è accesa l'**azienda** (`ef.attivo`), e la riga di `emittenti_fiscali_utilities` non ha un `attivo`, quindi
+  il COMMENT è solo ambiguo. `vw_iscrizioni_lista`: `fn_applica_conferma_iscrizione` scrive `cliente_id` solo
+  quando il cliente nasce; se c'era già, resta vuoto. Sono testi: non si riproducono con un pgTAP, si correggono col
+  giro.
+* **F3, F4, F5, F12 sono difetti di concorrenza**: una sessione sola non li vede (guida pgTAP, «Ciò che una sessione
+  sola non prova»), e due sessioni `dblink` vorrebbero fixture committate, che un pgTAP non scrive. **F13** è un
+  costo, non un errore. Si provano col giro di codice: D5 e D6 (§5, Tid, 2026-12-14).
+
 **Prove che mancano.** Nessun pgTAP chiama per nome `fn_credenziale_di_altra_persona` né
 `fn_guard_credenziale_stessa_persona`: sono provate solo attraverso i verbi. Il percorso del collegamento
 all'azienda (`trgfn_efba_ricalcola_catena_istanze`) non ha una prova sui lucchetti della chiave.
@@ -135,6 +202,32 @@ catalogo**:
 | N4 | `fn_togli_revoca_veste` | Legge la veste senza `FOR UPDATE` e conta sul lucchetto di chi la chiama. `fn_emetti_invito_veste` il lucchetto lo prende; `script.fn_riattiva_utente_tecnico` non è stata guardata |
 | N5 | guida `risorse-umane-e-accessi`, riga 352 | «`CLIENTE` sull'azienda di lavoro dell'operatore»: il database riceve l'azienda come argomento e controlla solo il perimetro di chi agisce. È il backend a passare l'azienda di lavoro |
 | N6 | Note di migrazione delle pagine dell'iscrizione | La check della decisione è datata 2026-12-08 (dal prefisso dei changeSet), mentre `manual/vw_iscrizioni_azioni.md` dice 2026-12-09 (dal commit). Va scelta una data sola |
+
+**Esito (sessione DB, 2026-12-14, sul catalogo di dbdev).** Tutti e sei reggono; nessuno è un difetto di codice.
+
+* **N1** ✅ regge. Sull'istanza non c'è nessun `normalize`; mancavano `a09_padri_esistenti` su istanza e billing
+  account, il clone del catasto all'INSERT e `z90_guard_clienti_chiave_upd`. Corretti lo schema rapido, le due
+  tabelle di dettaglio e il «Vedi anche» di `generazione-cliente`.
+* **N2** ✅ regge, e le date nel corpo erano sei, non tre (anche Q-PROFILO-1, «aggiornato il 2026-12-11», «dal
+  2026-12-12»). Riscritte al presente; la provenienza non resta nella guida (nessuna guida ha «Note di migrazione»):
+  sta nei brief e nella storia.
+* **N3** ✅ regge, ed era più largo. Il guard della veste scatta anche su credenziale, rapporto, ruolo applicativo e
+  `tecnica`, e il corpo li tratta come una riduzione della garanzia; il guard del rapporto scatta anche sul DELETE
+  (`trg_risorse_umane_a10_guard_ultimo_super_admin_dlt`). Dal «Che cosa oggi non vede» di `_ultimo-super-admin`
+  escono la veste spostata e la cancellazione del rapporto; resta il profilo che cambia tipo (nessun lucchetto e
+  nessun guard su `config.profili_accesso.tipo`). Corrette anche le pagine dei due guard; i casi 10 e 11 del test
+  provano solo la forma, ed è scritto.
+* **N4** ✅ vero sul corpo, non è un difetto. `fn_togli_revoca_veste` non prende lucchetti; l'invito blocca la veste
+  prima, la riattivazione del tecnico no. La quaterna letta è quella del permesso e della modifica, che rilegge le
+  righe quando le scrive: una veste spostata nel frattempo esce dalla quaterna e tiene il suo segno. Scritto nella
+  pagina; l'`EXECUTE` è del solo proprietario.
+* **N5** ✅ regge. `fn_invita_veste` riceve l'azienda (`p_emittente_soggetto_ruolo_id`), e il permesso la vuole nel
+  perimetro di chi agisce: l'azienda di lavoro la passa il backend. Corretta la riga della guida
+  `risorse-umane-e-accessi`, con la riattivazione del tecnico fra chi arriva a `fn_togli_revoca_veste`.
+* **N6** ✅ regge. La data del fatto è quella del commit che l'ha portato, non il prefisso del changeSet: la check
+  della decisione, l'approva, il rifiuta («chiede chi può decidere») e la natura nel registra sono entrati il
+  2026-12-09 (`1cfa549fb`, `80a3aa926`); il motivo diviso e la lista il 2026-12-08 (`49924e6cf`). Corrette quattro
+  pagine; nel rifiuta i due fatti erano nella stessa riga.
 
 ---
 
@@ -158,6 +251,8 @@ catalogo**:
 | D4 | M2 e M3: la colonna su `config.stati_cliente`; il ritiro di `fn_cliente_del_pdp` | La colonna sì, per non avere l'elenco scritto nel corpo; `fn_cliente_del_pdp` resta, perché è la lettura che `fn_check_pdp_occupato` indica a chi chiede «quale cliente» | ✅ Sì a tutte e due (Tid, 2026-12-13). «Nessun chiamante nel backend» lo conferma il team BE/FE: da DB non si vede |
 | F1 | Il gestore si spegne? | — | ✅ No (Tid, 2026-12-13): un gestore è sempre acceso, come lo legge già `vw_soggetti_ruoli_stato`. Quindi ogni riga di `gestori` scritta (INSERT, o UPDATE che cambia `soggetto_ruolo_id`) chiede il soggetto acceso. `trgfn_specializzazione_guard_soggetto_acceso` così com'è non si monta: legge `NEW.attivo`, che `gestori` non ha |
 | F6 | Si corregge, e dove? | — | ✅ Sì, su tutte e quattro le tabelle del §2 (Tid, 2026-12-13): ogni colonna riceve un codice che parla di lei |
+| D5 | F3, F4, F5, F12: come si riproducono i difetti di concorrenza? | (a) col giro di codice: il pgTAP asserisce la **forma** della cura (il lucchetto giusto nel corpo, come `vendite/test-ordini-lock-cliente`), e la corsa si prova una volta a mano con due sessioni sullo scratch, coi dati committati e poi cancellati, registrando l'esito qui. (b) un pgTAP a due sessioni `dblink` per ciascuno: oggi non si può, perché le fixture dovrebbero essere committate. Proposta: (a). F12 è latente (§2): basta la forma | ✅ (a), come proposto (Tid, 2026-12-14) |
+| D6 | F13: si corregge? | È un costo, non un errore: il trigger di ogni cliente ricalcola gli stessi perimetri senza scrivere. Proposta: sì, nello stesso giro di F12, che tocca lo stesso trigger; la prova è la forma (il trigger del cliente tace quando il PDP gli arriva come copia dall'istanza) | ✅ Sì, come proposto, nel giro di F12 (Tid, 2026-12-14) |
 
 ---
 
@@ -240,3 +335,226 @@ Il DB emette i codici nuovi dall'apply: il DB cambia per primo, e il BE si adegu
   form aspettava il codice: i form leggono le colonne ferme da `non_editable_fields`, che non è cambiato. Le altre
   citazioni di `E_CODICE_NON_MODIFICABILE` (articoli, specializzazioni, emittente, `config_crud`) riguardano colonne
   `codice` o il codice in generale, e restano.
+
+---
+
+## 7. Il giro di codice (dal 2026-12-14)
+
+Range da `20261214-27` (Tid, 2026-12-14). Un lotto per famiglia di oggetti: ognuno ha i suoi changeSet, la sua
+prova sullo scratch, le sue pagine, e si applica da solo. I pgTAP del §2.1 entrano nel commit del lotto che li fa
+verdi.
+
+| Lotto | Difetti e decisioni | Oggetti |
+| --- | --- | --- |
+| 1 | F1; F7 per il guard dei ruoli accesi | `trgfn_specializzazione_guard_soggetto_acceso` su `gestori`; il COMMENT di `trgfn_soggetti_guard_ruoli_accesi` |
+| 2 | D2: F9, F10 | il vocabolario dei tipi di token; `fn_emetti_invito_veste`, `fn_emetti_reset_password` |
+| 3 | F2, F11 | `fn_invita_veste`; il collegamento del conto all'azienda |
+| 4 | D3, D4 | `fn_check_verifica_soggetto`; `config.stati_cliente`, `fn_stati_cliente_fornitura` |
+| 5 | D1: F8 | il censimento delle funzioni interne di `anagrafiche`, le quattro sedi di §11.8 |
+| 6 | D5, D6: F3, F4, F5, F12, F13; il resto di F7 | i lucchetti di filiali, porte e catena; i COMMENT |
+
+### 7.1 Lotto 1 — il gestore nasce su un soggetto acceso (2026-12-14)
+
+* `20_code/anagrafiche/20261214-27-update-trgfn-specializzazione-guard-soggetto-acceso-gestore`: la funzione resta
+  una (regola del 2) e prende il sesto montaggio, `trg_gestori_z10_guard_soggetto_acceso_ins_upd`. Se la tabella ha
+  l'interruttore lo dice il catalogo (`pg_attribute` del `TG_RELID`); la tabella senza `attivo` è sempre accesa, e la
+  riga si giudica quando nasce e quando cambia ruolo. ⚠️ `attivo` si legge dalla riga in `jsonb`, non da
+  `NEW.attivo`: `dbops/test-riferimenti-morti-v1` passa ogni funzione trigger a `plpgsql_check` per ciascuna tabella
+  su cui è montata, e su `gestori` `NEW.attivo` non compila. Sul gestore il campo del rifiuto è
+  `soggetto_ruolo_id`. Il singleton (`a10`) parla prima, il lucchetto del ruolo (`a03`) anche.
+* `20_code/anagrafiche/20261214-28-comment-trgfn-soggetti-guard-ruoli-accesi`: solo il COMMENT (F7): il gestore è
+  acceso quando la sua riga c'è, e lo spegnimento lo fermano anche i titoli IVA attivi.
+* `%TYPE`: le due variabili che riflettono una colonna sono ancorate; le tre booleane senza colonna dietro (l'
+  interruttore della tabella, `attivo` letto da una riga di tabella variabile) hanno il tipo esplicito con la
+  ragione.
+* Nessun seed scrive `gestori`: la scrivono l'applicazione e `dbops.fn_pgtap_crea_gestore`, che costruisce il
+  soggetto acceso.
+
+**Prova (scratch, 2026-12-14)**, `scripts/prova_changeset.py` coi due file:
+
+| pgTAP | Senza | Con |
+| --- | --- | --- |
+| `anagrafiche/test-gestore-soggetto-acceso-v1` | 4/5 | 5/5 |
+| `anagrafiche/test-spegnimento-soggetto-v1` | 19/19 | 19/19 |
+| `dbops/test-riferimenti-morti-v1` (`plpgsql_check` su ogni montaggio) | 12/12 | 12/12 |
+| `anagrafiche/test-ruoli-impresa-psp-vettore-gestore-v1` | 22/22 | 22/22 |
+| `anagrafiche/test-ruolo-acceso-v1` | 22/22 | 22/22 |
+| `dbops/test-immutabilita-parla-per-prima-v1` | 10/10 | 10/10 |
+
+Su dbdev un gestore c'è già: lì i casi 3-5 del test nuovo vanno in `skip()` col motivo. `guardrail_forme_changeset`
+verde.
+
+**Guide verificate** (`scripts/guide_coinvolte.py`, 2026-12-14): `soggetti-e-ruoli-anagrafici` coerente (dice già
+che una specializzazione non si accende su un soggetto spento, e che il gestore è acceso se la riga c'è); la nota
+`_soggetto-acceso` era indietro e porta ora il gestore fra i montaggi; la pagina
+`manual/trgfn_specializzazione_guard_soggetto_acceso` perde la sezione «⚠️ Che cosa oggi non copre», che diceva
+solo il gestore, e prende il test nuovo; `manual/trgfn_soggetti_guard_ruoli_accesi` coerente (nomina già i titoli
+IVA).
+
+**Nessuna richiesta al team BE/FE**: il codice d'errore c'era già, e nessuna schermata scrive un gestore su un
+soggetto spento.
+
+### 7.2 Lotto 2 — i tipi di token diventano un vocabolario (D2: F9, F10; 2026-12-14)
+
+| ChangeSet | Che cosa |
+| --- | --- |
+| `00_schema/config/20261214-29-create-tipi-token-monouso` | `config.tipi_token_monouso`: `codice_interno` (la chiave della FK), `descrizione`, `invito`, `spento_dal_reset`. Niente `codice`, `ordine`, `attivo`: nessuna schermata lo mostra, un tipo nasce col software |
+| `80_data/changelog/20261214-30-seed-tipi-token-monouso` + `sql/config/tipi_token_monouso.csv` | seed di catalogo (§11.7), chiave `codice_interno`: i sei tipi d'invito delle tre porte (`invito`), `RESET_PASSWORD` (`spento_dal_reset`), `ISCRIZIONE` (né l'uno né l'altro) |
+| `80_data/changelog/20261214-31-fk-token-monouso-tipi-token-monouso` | la FK `config.token_monouso.tipo` → `codice_interno`, in `80_data` dopo il seed; il COMMENT della colonna. Il tipo che l'elenco non ha lo rifiuta prima l'automazione `PADRI_ESISTENTI`, già montata sul token e che legge le FK a runtime: `E_PADRE_INESISTENTE` |
+| `20_code/anagrafiche/20261214-32-update-fn-emetti-invito-veste-tipi-d-invito` | F9: il tipo dev'essere una riga con `invito`; ogni altro, `E_SCRIPT_CHIAMATA_NON_VALIDA` (prima: esclusi per nome `RESET_PASSWORD` e `ISCRIZIONE`) |
+| `20_code/config/20261214-33-update-fn-spegni-token-pendenti-tipi-del-reset` | F10: con `p_identita_id` NULL (lo chiama solo il reset) spegne i token pendenti della credenziale dei tipi con `spento_dal_reset`, con la veste o senza; il ramo della veste non cambia |
+| `20_code/anagrafiche/20261214-34-comment-fn-emetti-reset-password-tipi-del-reset` | il COMMENT del reset: quali token spegne |
+| `90_end/20261214-35-postura-tipi-token-monouso` | all'app solo `SELECT` (§11.8); le altre due sedi: la voce in `v_tabelle_sola_lettura_app` del loop `ci_apply/20260205-41` e il blocco «I TIPI DI TOKEN MONOUSO» di `provision_zeroerp.sql`, fase post |
+
+⚠️ Il loop `ci_apply/20260205-41` e `scripts/sql/provision_zeroerp.sql` li tocca anche la sessione dei pagamenti:
+una voce in coda all'elenco e un blocco dopo il suo. Al commit si includono solo queste righe.
+
+**I pgTAP.** I due rossi della riga 5 si fanno verdi: `test-invito-solo-tipi-d-invito-v1` (il tipo inventato lo
+rifiuta il verbo) e `test-reset-spegne-solo-i-suoi-token-v1`, la cui fixture scrive ora la riga del tipo nuovo con
+`spento_dal_reset` falso (resta da proprietario: l'app non scrive né il token né il vocabolario).
+`config/test-token-sede-unica-v1` scriveva token di tipo `CONFERMA_ISCRIZIONE`, che nessun verbo usa: con la FK
+diventano `ISCRIZIONE`, e il caso 19 nuovo prova il tipo inventato (`E_PADRE_INESISTENTE`).
+`config/test-token-postura-app-v1` prende i casi 7 (all'app e a PUBLIC solo `SELECT`) e 8 (l'app legge, DML
+`42501`): è il presidio delle tre sedi.
+
+**Prova (scratch, 2026-12-14)**: i sette changeSet, col mirror simulato dal CSV al posto del `-30` e il giro
+`ci_apply` simulato in coda.
+
+| pgTAP | Senza | Con |
+| --- | --- | --- |
+| `anagrafiche/test-invito-solo-tipi-d-invito-v1` | 1/2 | 2/2 |
+| `anagrafiche/test-reset-spegne-solo-i-suoi-token-v1` | interrotto (la tabella non c'è) | 2/2 |
+| `config/test-token-sede-unica-v1` | 18/19 | 19/19 |
+| `config/test-token-verbi-v1` | 26/26 | 26/26 |
+| `config/test-token-postura-app-v1` | interrotto | 5/8: 2, 5, 8 rossi per costruzione da proprietario (il file lo dichiara); 7, che legge l'ACL, verde |
+| 14 pgTAP che scrivono token o vesti (iscrizione, area accessi, vesti, porte, credenziale, riattivazione) | | nessun rosso nuovo; `test-veste-revocata`, `test-veste-accensione-invito-fixture`, `rls/test-rls-vesti-scope-emittente` hanno da proprietario gli stessi rossi senza e con |
+| `dbops`: comment-al-presente, corpo-senza-commenti, fk-index-policy, fk-nome-dice-cosa-porta, padri-esistenti, riferimenti-morti, storico-scope-policy, definer-senza-public, lucchetto-colonne, security-definer-search-path, nomi-e-chiavi-registri, postura-proprietario-rls | verdi | verdi |
+
+⚠️ Il caso 8 del test di postura non si è potuto provare come app: sullo scratch il proprietario non può
+`SET ROLE zeroerp_app`. Lo prova il runner di Tid. Guardrail: forme, preambolo, testo di catalogo, COMMENT al
+presente, preCondition/seed, runOnChange, letterali, timestamp, GRANT batch: verdi.
+
+**Guide e note** (`scripts/guide_coinvolte.py`, 2026-12-14):
+
+* `architettura-multi-face-auth` indietro: elencava i tipi di ogni porta senza dire dove stanno. Prende il
+  paragrafo sull'elenco: un tipo nuovo entra nel seed prima che il backend lo emetta.
+* `risorse-umane-e-accessi`, `architettura-permessi-e-autorizzazioni`: coerenti (nominano i verbi, non i tipi).
+* `_veste-esterna` indietro («il database esclude soltanto i tipi degli altri due flussi»), `_reset-password`
+  indietro (spegneva «i link di reset»): aggiornate. `_iscrizione` coerente.
+* Pagine `manual/`: nuova `config/tipi_token_monouso`; aggiornate `config/token_monouso` (il tipo non è più testo
+  libero; la tabella dei tipi porta `ISCRIZIONE` col suo nome), `fn_emetti_invito_veste`,
+  `fn_emetti_reset_password`. `config.fn_spegni_token_pendenti` non ha pagina `manual/`: basta il COMMENT.
+
+**Nessuna richiesta al team BE/FE.** I tipi che il backend scrive (`apps/core/services/invito_veste.py`: le tre
+porte; il reset e la domanda li scrivono i verbi) sono tutti nel seed; `ISCRIZIONE_CONFERMA` e `RESET_REQUIRED`,
+gli altri due codici in maiuscolo del backend, non sono tipi di token (il template della domanda, un modo della
+pipeline). Da sapere: un tipo di token nuovo è prima una riga del CSV, lavoro DB.
+
+### 7.3 Lotto 3 — le vesti: l'invito che riusa, il conto che cambia azienda (F2, F11; 2026-12-14)
+
+**Le forme, decise da Tid il 2026-12-14** (§2.1 lasciava la scelta al giro):
+
+* **F2: il secondo invito riusa la veste.** È ciò che fa già il backend (un referente già invitato è un
+  reinvio). L'alternativa, un rifiuto con un codice nuovo, chiedeva al backend un ramo in più.
+* **F11: lo spostamento del conto si ferma solo sulle vesti accese.** Fatto letto sul catalogo il 2026-12-14:
+  **nessun verbo cancella una veste** (la cancella solo la fixture `dbops.fn_pgtap_cancella_veste`). Fermarsi su
+  ogni veste, anche revocata, avrebbe reso immobile il conto di un cliente invitato una volta. Far seguire la
+  veste al conto avrebbe cambiato in silenzio da quale azienda il cliente vede. La veste spenta o revocata rimasta
+  sull'azienda di prima la ferma il guard della veste quando si riaccende.
+
+**Le strade di F11, censite sul catalogo (2026-12-14).** L'azienda di un conto è quella del suo collegamento, poi
+la predefinita (`script.fn_get_ba_emittente_sr_id_installazione`). Il collegamento non si cancella e non passa a
+un altro conto, il billing account non si cancella (i tre `a03` senza porte), il suo ruolo è immutabile
+(`lock_columns`), e ogni billing account nasce col suo collegamento: la predefinita non decide l'azienda di nessun
+cliente. Il «conto che sparisce» del §2 non è una strada. Resta il cambio d'azienda del collegamento di un conto
+senza storia.
+
+| ChangeSet | Che cosa |
+| --- | --- |
+| `20_code/anagrafiche/20261214-36-update-fn-invita-veste-riusa-la-veste` | F2: trovata la credenziale (sotto il lucchetto sull'email della madre), il verbo cerca la veste della quaterna e la rende com'è; senza, la crea spenta come prima. Fra due vesti nate prima della cura vince l'accesa, poi la più vecchia. Firma invariata |
+| `20_code/anagrafiche/20261214-37-update-trgfn-identita-digitali-guard-conto-azienda-accensione` | il guard della veste guarda anche `attivo`: controlla alla nascita, ai cambi della chiave e all'accensione; tace sul cambio che lascia la chiave e trova la veste spenta (la revoca passa sempre) |
+| `20_code/anagrafiche/20261214-38-create-trgfn-efba-guard-vesti-accese-conto` | F11: trigger differito `a10` sul collegamento che cambia azienda (non sulla predefinita): se il conto era l'ultimo del ruolo con l'azienda di prima e lì c'è una veste `CLIENTE` accesa, `E_VESTE_AZIENDA_SENZA_CONTO`, il codice dell'invariante |
+| `80_data/sql/config/codici_errore.csv`, `messaggi_errore.csv` | `E_VESTE_AZIENDA_SENZA_CONTO`: la descrizione nomina le due strade; il suggerimento dice di revocare prima l'accesso. ⚠️ I due CSV li ha modificati anche la sessione dei pagamenti: al commit, solo questa riga |
+
+**I pgTAP.** `test-invito-stessa-quaterna-v1`: il caso 2 si stringe sulla forma (il secondo invito rende la stessa
+veste). `test-veste-cliente-conto-che-cambia-v1` riscritto sulla forma (plan 7): con la veste accesa il
+collegamento non si sposta (2); revocata, sì (3); la revoca di nuovo, sull'azienda senza conti, passa (4); nessuna
+veste accesa senza conti (5); il nuovo invito toglie la revoca e passa (6); l'accensione si ferma (7). Una veste
+revocata non si riaccende direttamente: lo ferma prima `E_VESTE_REVOCATA`, per questo 6 viene prima di 7.
+
+**Prova (scratch, 2026-12-14)**:
+
+| pgTAP | Senza | Con |
+| --- | --- | --- |
+| `anagrafiche/test-invito-stessa-quaterna-v1` | 1/3 | 3/3 |
+| `anagrafiche/test-veste-cliente-conto-che-cambia-v1` | 5/7 (rossi 2 e 7, le due cure) | 7/7 |
+| 114 pgTAP che nominano vesti, collegamenti dei conti, invito, accensione, conferma o approvazione dell'iscrizione | | nessun rosso nuovo: 99 verdi senza e con; 15 con gli stessi rossi senza e con (perimetro di RLS da proprietario, per costruzione; `config/test-token-sede-unica-v1` 19 è il caso del lotto 2, che questa prova non porta) |
+
+Guardrail: forme, preambolo, testo di catalogo, COMMENT al presente, letterali, timestamp, runOnChange,
+preCondition/seed, DDL su trigger di automazione: verdi.
+
+**Guide e note** (`scripts/guide_coinvolte.py`, 2026-12-14):
+
+* `_veste-esterna` indietro: diceva che l'invito crea «sempre una veste nuova», e aveva «⚠️ Che cosa oggi non
+  copre» coi due difetti. L'invito ora riusa, e la sezione diventa «Il conto che cambia azienda dopo».
+* `_emittente-del-billing-account` e la guida `emittenti-fiscali`: i cancelli del cambio d'azienda sono sei, col
+  nuovo.
+* `risorse-umane-e-accessi`: la riga dell'invito dice il riuso.
+* `architettura-multi-face-auth`, `architettura-permessi-e-autorizzazioni`, `soggetti-e-ruoli-anagrafici`,
+  `generazione-cliente`, `_credenziale-dell-email`: coerenti (non dicono né il riuso né il conto che cambia
+  azienda).
+* Pagine `manual/`: nuova `trgfn_efba_guard_vesti_accese_conto`; aggiornate `fn_invita_veste` e
+  `trgfn_identita_digitali_guard_conto_azienda`.
+
+**Richiesta al team BE** (elenco chiuso):
+
+1. Rigenerare `backend/apps/core/services/error_policies_generated.py`: è cambiata la descrizione di
+   `E_VESTE_AZIENDA_SENZA_CONTO` (la classe, `CONFLITTO_STATO`, resta).
+2. Nello stesso codice è cambiato anche il suggerimento in `messaggi_errore.csv` («Se l'ultimo conto passa a
+   un'altra azienda, revocare prima l'accesso del cliente da quella di prima»): se
+   `backend/apps/core/services/error_messages_fallback.py` riporta il suggerimento, si allinea (aggiunto da
+   `/verifica-db`, 2026-12-14).
+
+Nient'altro. Il backend non cambia oggi l'azienda di un conto già nato: l'unico `UPDATE` del collegamento
+(`emittenti_fiscali_repository.py`, `imposta_predefinita`) tocca la riga predefinita, che il guard non giudica.
+Il riuso della veste di F2 non cambia ciò che il backend riceve: lui cerca già la veste prima di invitare.
+
+### 7.4 `/verifica-db` dei lotti 1 … 3 (2026-12-14)
+
+Sui file non applicati (nessun `20261214-*` è nel `databasechangelog` di dbdev né dello scratch). Corretto:
+
+* `20261214-38`: la `trgfn_efba_guard_vesti_accese_conto`, `SECURITY DEFINER`, nasceva eseguibile da PUBLIC;
+  prende il suo `REVOKE … FROM PUBLIC`, come il gemello `trgfn_identita_digitali_guard_conto_azienda`
+  (`20261203-53`). Senza, `dbops/test-definer-senza-public-v1` 1 è rosso su dbdev fino al primo `db-ci-apply`
+  (nella prova era il solo rosso nuovo).
+* `20261214-32`: il `comment:` del changeSet portava una riga di un altro brief, rimasta da un copia-incolla.
+* Pagine `manual/` rimaste indietro: `gestori` (il trigger nuovo, `E_RUOLO_SOGGETTO_SPENTO`, il test),
+  `emittenti_fiscali_billing_account` (il cancello delle vesti accese, il codice, il test), `identita_digitali` (il
+  guard della veste controlla anche all'accensione).
+* `test-gestore-soggetto-acceso-v1`: l'intestazione diceva «rosso fino alla correzione», la cura è nel lotto; prende
+  la riga `ChangeSet:`. `test-veste-cliente-conto-che-cambia-v1`: l'elenco diceva `plan 6`, il file ne ha 7.
+* La richiesta al team BE del §7.3 prende il punto 2 (il suggerimento cambiato).
+
+**Guide verificate in più** (`guide_coinvolte.py` sui tre lotti, che le §7.1 … §7.3 non nominavano): tutte
+coerenti. `_guard-di-ruolo` (non guarda il soggetto, lo fanno altri trigger), `_chiave-unica-cliente` e
+`gestione-delle-istanze-utility` (il cambio d'azienda del conto, per la chiave e la catena: il cancello nuovo non le
+tocca), `_sincronizzazione-accesso` (i trigger di sync della veste, non il guard del conto), `automazione-db`
+(PADRI_ESISTENTI legge le FK a runtime: è ciò su cui conta `20261214-31`), `pgtap-come-si-scrive-un-test` (la
+fixture del gestore costruisce il soggetto acceso), `uso-di-obsoleto` (nomina la tabella dei collegamenti, non i
+suoi guard). Orfano `config.fn_spegni_token_pendenti`: dettaglio interno, ha il COMMENT.
+
+**Prova (scratch)**, i tredici file nell'ordine fase → numero, col mirror del `-30` simulato dal CSV e il giro
+delle automazioni di `ci_apply` in coda: estratto intero, catalogo identico dopo il `ROLLBACK`. I sei pgTAP del §2.1
+come atteso (cinque verdi con la cura; `test-funzioni-interne-riservate-v1` 1-6 rossi, è del lotto 5);
+`test-token-sede-unica-v1` 19/19, `test-token-verbi-v1` 26/26, `test-token-postura-app-v1` 5/8 (2, 5, 8 da
+proprietario per costruzione); i vicini (spegnimento, ruoli e gestore, vesti per azienda, invito, collegamento
+sempre presente, storia del cambio d'azienda, iscrizione, `dbops` riferimenti-morti, definer-senza-public,
+comment-al-presente, padri-esistenti) uguali senza e con; `test-veste-revocata-v1` interrotto da proprietario
+senza e con, come prima. `pre-commit` sui file del perimetro: verde.
+
+⚠️ `test-funzioni-interne-riservate-v1` è rosso finché il lotto 5 non c'è: non entra nel commit dei lotti 1 … 3.
+
+**Su dbdev (Tid, 2026-12-14)**: i dodici changeSet `20261214-27` … `-38` sono `EXECUTED`; i pgTAP come atteso,
+`test-funzioni-interne-riservate-v1` compreso (1-6 rossi, è F8 del lotto 5; 7, la controprova, verde); la doc
+auto-generata rigenerata.
+

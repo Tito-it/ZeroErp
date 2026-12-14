@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_emetti_invito_veste`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -8,6 +8,7 @@
 >
 > * [anagrafiche.identita_digitali](/dbzero/anagrafiche/tabelle/identita_digitali) — la veste dell'invito
 > * [config.token_monouso](/dbzero/config/tabelle/token_monouso) — il link
+> * [config.tipi_token_monouso](/dbzero/config/tabelle/tipi_token_monouso) — quali tipi sono un invito
 >
 > Approfondimento funzioni:
 >
@@ -45,8 +46,9 @@ veste già accesa.
 
 ### Codici errore
 
-* `E_SCRIPT_CHIAMATA_NON_VALIDA` — veste, hash o tipo mancanti, scadenza assente o passata, o il tipo del reset o
-  della domanda d'iscrizione, che hanno i loro verbi.
+* `E_SCRIPT_CHIAMATA_NON_VALIDA` — veste, hash o tipo mancanti, scadenza assente o passata, o un tipo che
+  `config.tipi_token_monouso` non dice invito: il reset e la domanda d'iscrizione hanno i loro verbi, e un tipo
+  che l'elenco non ha non diventa il link di una veste.
 * `E_VESTE_NON_TROVATA` — la veste non c'è.
 * `E_PERMESSO_NEGATO`, `E_SCOPE_EMITTENTE`, `E_AZIENDA_SENZA_PORTA` — dalla funzione che toglie la revoca.
 * `E_INVITO_OPERATORE` — l'operatore non si invita, col motivo della regola nel contesto.
@@ -60,6 +62,7 @@ veste già accesa.
   spegne il primo, l'invito di una veste che non tocca l'altra né il reset, la veste accesa rifiutata, l'operatore
   spento che si invita, il permesso prima dello stato, gli argomenti, il nuovo invito dopo la revoca, l'ordine
   dei lucchetti.
+* `db/pgtap/anagrafiche/test-invito-solo-tipi-d-invito-v1.sql` — un tipo che non è un invito si rifiuta.
 * `db/pgtap/anagrafiche/test-veste-revocata-v1.sql` (19-21) — il nuovo invito toglie il segno, e il suo link accende.
 * `db/pgtap/anagrafiche/test-veste-guard-per-azienda-v1.sql` — il nuovo invito per azienda e per quaterna.
 * `db/pgtap/anagrafiche/test-porte-url-principale-v1.sql` (20) — il nuovo invito su un'azienda senza porta

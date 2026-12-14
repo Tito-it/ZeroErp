@@ -1,0 +1,67 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# config.token_monouso.tipo: FK verso config.tipi_token_monouso(codice_interno).
+#   In 80_data perche' il vocabolario nasce dal seed 20261214-30. Il codice che
+#   il vocabolario non ha lo rifiuta prima della FK il trigger dell'automazione
+#   PADRI_ESISTENTI gia' montato sul token (trg_token_monouso_a09_padri_esistenti_ins_upd),
+#   con E_PADRE_INESISTENTE: legge le FK dal catalogo, nessun trigger nuovo.
+#   Una riga con un tipo fuori dal seed ferma il changeSet: e' un tipo da
+#   aggiungere al CSV, non un dato da correggere qui.
+#   Brief: brief-db-revisione-anagrafiche-fix, D2 (F9, F10).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/80_data/changelog/20261214-31-fk-token-monouso-tipi-token-monouso-mctit.yaml
+
+  - changeSet:
+      id: 20261214-31-fk-token-monouso-tipi-token-monouso
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        config.token_monouso.tipo: FK verso config.tipi_token_monouso(codice_interno), e il COMMENT
+        della colonna. Brief: brief-db-revisione-anagrafiche-fix, D2.
+      preConditions:
+        - onFail: HALT
+        - and:
+            - tableExists:
+                schemaName: config
+                tableName: tipi_token_monouso
+            - sqlCheck:
+                expectedResult: 0
+                sql: |
+                  SELECT count(*) FROM pg_catalog.pg_constraint c
+                   WHERE c.conrelid = 'config.token_monouso'::regclass
+                     AND c.conname = 'fk_token_monouso_tipi_token_monouso';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE config.token_monouso
+                  ADD CONSTRAINT fk_token_monouso_tipi_token_monouso
+                  FOREIGN KEY (tipo)
+                  REFERENCES config.tipi_token_monouso (codice_interno)
+                  ON UPDATE RESTRICT ON DELETE RESTRICT;
+
+              COMMENT ON CONSTRAINT fk_token_monouso_tipi_token_monouso ON config.token_monouso IS
+                  'Il tipo del token e'' un codice_interno di config.tipi_token_monouso. Un codice che il vocabolario non ha lo rifiuta prima della FK il trigger dell''automazione PADRI_ESISTENTI (script.trgfn_padri_esistenti), con E_PADRE_INESISTENTE e il campo tipo.';
+
+              COMMENT ON COLUMN config.token_monouso.tipo IS
+                  'Il tipo del token, un codice_interno di config.tipi_token_monouso: dice se e'' il link dell''invito di una veste e se il reset della password lo spegne. Lo sceglie chi scrive il token, e chi lo consuma dice quali tipi accetta.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              ALTER TABLE config.token_monouso
+                  DROP CONSTRAINT IF EXISTS fk_token_monouso_tipi_token_monouso;
+              COMMENT ON COLUMN config.token_monouso.tipo IS
+                  'Il flusso del token: INVITO_OPERATORE, INVITO_PORTALE, RESET_PASSWORD, ATTIVAZIONE_*_CROSS, la conferma della domanda. Testo libero: lo sceglie chi scrive il token, e chi lo consuma dice quali tipi accetta.';

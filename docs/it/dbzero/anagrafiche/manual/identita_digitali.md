@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.identita_digitali`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -57,8 +57,10 @@ facoltativa: un soggetto che non usa il software non ne ha.
 ⭐ **La veste del cliente è per azienda.** Porta l'azienda da cui il cliente entra
 (`emittente_soggetto_ruolo_id`), obbligatoria per `CLIENTE` e vuota per gli altri tipi
 (`chk_identita_digitali_azienda_del_cliente`). Il cliente vede i conti del suo soggetto con quell'azienda, e alla
-fine della transazione in cui la veste nasce o cambia deve averne almeno uno
-(`trgfn_identita_digitali_guard_conto_azienda`, `E_VESTE_AZIENDA_SENZA_CONTO`). Lo stesso cliente che compra da
+fine della transazione in cui la veste nasce, cambia chiave o si accende deve averne almeno uno
+(`trgfn_identita_digitali_guard_conto_azienda`, `E_VESTE_AZIENDA_SENZA_CONTO`); la revoca passa sempre. Dall'altro
+lato, il conto che cambia azienda non lascia una veste accesa senza conti
+(`trgfn_efba_guard_vesti_accese_conto`). Lo stesso cliente che compra da
 due aziende ha due vesti, una per azienda. Portale e shop non sono più due porte: l'area clienti è una sola, e i tipi
 `CLIENTE_PORTALE` e `SHOP_CUSTOMER` sono ritirati (li rifiuta `chk_identita_digitali_ruolo_non_ritirato`).
 

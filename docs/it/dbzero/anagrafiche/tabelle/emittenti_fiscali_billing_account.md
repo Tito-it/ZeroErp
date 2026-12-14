@@ -46,32 +46,33 @@
 | trg_emittenti_fiscali_billing_account_a03_lock_columns_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_lock_columns('utility_id', 'E_BA_COLLEGAMENTO_UTILITY_IMMUTABILE')` |
 | trg_emittenti_fiscali_billing_account_a09_padri_esistent_61870e | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
 | trg_emittenti_fiscali_billing_account_a09_padri_esistent_61870e | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
+| trg_emittenti_fiscali_billing_account_a10_default_guard_iud | AFTER | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_emittenti_fiscali_default_guard()` |
 | trg_emittenti_fiscali_billing_account_a10_default_guard_iud | AFTER | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_emittenti_fiscali_default_guard()` |
 | trg_emittenti_fiscali_billing_account_a10_default_guard_iud | AFTER | DELETE | `EXECUTE FUNCTION anagrafiche.trgfn_emittenti_fiscali_default_guard()` |
-| trg_emittenti_fiscali_billing_account_a10_default_guard_iud | AFTER | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_emittenti_fiscali_default_guard()` |
-| trg_emittenti_fiscali_billing_account_a10_emittenti_fisc_5f60fb | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('anagrafiche', 'emittenti_fiscali', 'attivo', 'emittente_soggetto_ruolo_id', 'soggetto_ruolo_id')` |
 | trg_emittenti_fiscali_billing_account_a10_emittenti_fisc_5f60fb | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('anagrafiche', 'emittenti_fiscali', 'attivo', 'emittente_soggetto_ruolo_id', 'soggetto_ruolo_id')` |
+| trg_emittenti_fiscali_billing_account_a10_emittenti_fisc_5f60fb | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('anagrafiche', 'emittenti_fiscali', 'attivo', 'emittente_soggetto_ruolo_id', 'soggetto_ruolo_id')` |
 | trg_emittenti_fiscali_billing_account_a10_guard_gestore_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_emittenti_fiscali_guard_ritiro_gestore()` |
 | trg_emittenti_fiscali_billing_account_a10_guard_gestore_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_emittenti_fiscali_guard_ritiro_gestore()` |
 | trg_emittenti_fiscali_billing_account_a10_non_ritirato_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent('anagrafiche', 'emittenti_fiscali', 'obsoleto_dal', 'emittente_soggetto_ruolo_id', 'soggetto_ruolo_id')` |
 | trg_emittenti_fiscali_billing_account_a10_non_ritirato_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent('anagrafiche', 'emittenti_fiscali', 'obsoleto_dal', 'emittente_soggetto_ruolo_id', 'soggetto_ruolo_id')` |
 | trg_emittenti_fiscali_billing_account_a10_storia_emittente_iud | BEFORE | DELETE | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_storia_emittente()` |
-| trg_emittenti_fiscali_billing_account_a10_storia_emittente_iud | BEFORE | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_storia_emittente()` |
 | trg_emittenti_fiscali_billing_account_a10_storia_emittente_iud | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_storia_emittente()` |
+| trg_emittenti_fiscali_billing_account_a10_storia_emittente_iud | BEFORE | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_storia_emittente()` |
+| trg_emittenti_fiscali_billing_account_a10_vesti_accese_upd | AFTER | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_vesti_accese_conto()` |
 | trg_emittenti_fiscali_billing_account_a20_set_utility_ins | BEFORE | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_emittenti_fiscali_ba_set_utility()` |
 | trg_emittenti_fiscali_billing_account_audit_data_user_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
 | trg_emittenti_fiscali_billing_account_audit_data_user_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
 | trg_emittenti_fiscali_billing_account_z60_catena_istanze_iu | AFTER | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_efba_ricalcola_catena_istanze()` |
 | trg_emittenti_fiscali_billing_account_z60_catena_istanze_iu | AFTER | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_efba_ricalcola_catena_istanze()` |
-| trg_emittenti_fiscali_billing_account_z90_clienti_chiave_iud | AFTER | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_clienti_chiave()` |
-| trg_emittenti_fiscali_billing_account_z90_clienti_chiave_iud | AFTER | DELETE | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_clienti_chiave()` |
 | trg_emittenti_fiscali_billing_account_z90_clienti_chiave_iud | AFTER | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_clienti_chiave()` |
+| trg_emittenti_fiscali_billing_account_z90_clienti_chiave_iud | AFTER | DELETE | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_clienti_chiave()` |
+| trg_emittenti_fiscali_billing_account_z90_clienti_chiave_iud | AFTER | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_clienti_chiave()` |
+| trg_emittenti_fiscali_billing_account_z95_albero_emittente_iud | AFTER | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_albero_emittente()` |
 | trg_emittenti_fiscali_billing_account_z95_albero_emittente_iud | AFTER | DELETE | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_albero_emittente()` |
 | trg_emittenti_fiscali_billing_account_z95_albero_emittente_iud | AFTER | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_albero_emittente()` |
-| trg_emittenti_fiscali_billing_account_z95_albero_emittente_iud | AFTER | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_albero_emittente()` |
-| trg_emittenti_fiscali_billing_account_z95_istanza_ef_iud | AFTER | DELETE | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_istanza_emittente()` |
 | trg_emittenti_fiscali_billing_account_z95_istanza_ef_iud | AFTER | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_istanza_emittente()` |
 | trg_emittenti_fiscali_billing_account_z95_istanza_ef_iud | AFTER | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_istanza_emittente()` |
+| trg_emittenti_fiscali_billing_account_z95_istanza_ef_iud | AFTER | DELETE | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_istanza_emittente()` |
 
 ---
 {% include-markdown "signature-core.md" %}

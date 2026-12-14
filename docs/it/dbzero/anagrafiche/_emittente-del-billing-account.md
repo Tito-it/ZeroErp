@@ -1,6 +1,6 @@
 ### 🏢 L'azienda di un billing account
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > **Vedi anche**
 >
@@ -119,7 +119,7 @@ I due rifiuti del collegamento e quello del billing account non hanno porte, nem
 nessuna scrittura legittima li attraversa. Il collegamento appartiene al suo billing account per sempre, e
 spostare un cliente vuol dire **modificare** l'azienda sul suo collegamento.
 
-Il cambio d'azienda passa da cinque cancelli, che giudicano solo il collegamento di un billing account che
+Il cambio d'azienda passa da sei cancelli, che giudicano solo il collegamento di un billing account che
 nasce o cambia azienda:
 
 | Domanda | Controllo | Trigger |
@@ -129,6 +129,7 @@ nasce o cambia azienda:
 | L'istanza finisce su due aziende? | `anagrafiche.fn_guard_istanza_ba_emittente` | `anagrafiche.trgfn_efba_guard_istanza_emittente`, dopo |
 | Un cliente manuale trova un doppione nella nuova azienda? | `anagrafiche.fn_guard_clienti_chiave_unica_di` | `anagrafiche.trgfn_efba_guard_clienti_chiave`, alla conferma |
 | La nuova azienda gestisce l'utility del billing account? | la FK `fk_emittenti_fiscali_ba_utility_gestita` verso `anagrafiche.emittenti_fiscali_utilities` | nessun trigger: la FK, alla conferma |
+| Sull'azienda di prima resta una veste `CLIENTE` accesa senza conti? | `script.fn_conti_soggetto_ruolo_azienda` (`E_VESTE_AZIENDA_SENZA_CONTO`) | `anagrafiche.trgfn_efba_guard_vesti_accese_conto`, alla conferma, solo sulla modifica |
 
 Albero e istanza si giudicano anche dal lato del billing account, quando prende un padre o nasce su
 un'istanza (`anagrafiche.trgfn_billing_account_guard_albero_emittente`,

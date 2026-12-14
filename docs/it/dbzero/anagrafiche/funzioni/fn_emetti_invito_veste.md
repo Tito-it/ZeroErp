@@ -31,8 +31,9 @@ BEGIN
     --   p_identita_id. Rende l'id del token.
     --
     -- Regole:
-    --   - argomenti mancanti, scadenza passata, tipo di un altro
-    --     flusso: E_SCRIPT_CHIAMATA_NON_VALIDA;
+    --   - argomenti mancanti, scadenza passata, tipo che non e'
+    --     un invito (config.tipi_token_monouso.invito):
+    --     E_SCRIPT_CHIAMATA_NON_VALIDA;
     --   - veste assente: E_VESTE_NON_TROVATA;
     --   - permesso, azienda e porta:
     --     anagrafiche.fn_togli_revoca_veste;
@@ -43,7 +44,10 @@ BEGIN
     IF p_identita_id IS NULL OR p_identita_id <= 0
        OR NULLIF(btrim(p_token_hash), '') IS NULL
        OR NULLIF(btrim(p_tipo), '') IS NULL
-       OR p_tipo IN ('RESET_PASSWORD', 'ISCRIZIONE')
+       OR NOT EXISTS (SELECT 1
+                        FROM config.tipi_token_monouso tt
+                       WHERE tt.codice_interno = p_tipo
+                         AND tt.invito)
        OR p_scadenza IS NULL OR p_scadenza <= now() THEN
         PERFORM script.fn_log_and_raise_error(
             'anagrafiche', v_chi, 'E_SCRIPT_CHIAMATA_NON_VALIDA',
@@ -104,7 +108,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_emetti_invito_veste(p_identita_id bigint, p_token_hash character varying, p_tipo character varying, p_scadenza timestamp with time zone, p_meta jsonb)
-IS 'Verbo: l''amministratore emette il link dell''invito della veste p_identita_id. Toglie il segno della revoca (anagrafiche.fn_togli_revoca_veste, che chiede il permesso sul tipo e sull''azienda e la porta principale da cui parte il link), spegne gli inviti pendenti di quella veste e scrive il nuovo token, col tipo che sceglie la porta. La veste resta spenta: la accende il link (anagrafiche.fn_accetta_invito_veste). Una veste gia'' accesa non si invita. Per l''operatore decide script.fn_check_operatore_invitabile, la regola che spegne anche il pulsante: E_INVITO_OPERATORE, col motivo nel contesto (reason, reason_key). Per le altre vesti: E_INVITO_PORTALE. L''invito di una veste non spegne quello di un''altra della stessa credenziale. Veste assente: E_VESTE_NON_TROVATA; argomenti mancanti, scadenza passata, o i tipi RESET_PASSWORD e ISCRIZIONE, che hanno i loro verbi: E_SCRIPT_CHIAMATA_NON_VALIDA. Rende l''id del token. SECURITY DEFINER, search_path fissato; riceve l''hash, mai il token in chiaro.';
+IS 'Verbo: l''amministratore emette il link dell''invito della veste p_identita_id. Toglie il segno della revoca (anagrafiche.fn_togli_revoca_veste, che chiede il permesso sul tipo e sull''azienda e la porta principale da cui parte il link), spegne gli inviti pendenti di quella veste e scrive il nuovo token, col tipo che sceglie la porta. La veste resta spenta: la accende il link (anagrafiche.fn_accetta_invito_veste). Una veste gia'' accesa non si invita. Per l''operatore decide script.fn_check_operatore_invitabile, la regola che spegne anche il pulsante: E_INVITO_OPERATORE, col motivo nel contesto (reason, reason_key). Per le altre vesti: E_INVITO_PORTALE. L''invito di una veste non spegne quello di un''altra della stessa credenziale. Veste assente: E_VESTE_NON_TROVATA; argomenti mancanti, scadenza passata, o un tipo che config.tipi_token_monouso non dice invito (il reset e la domanda hanno i loro verbi): E_SCRIPT_CHIAMATA_NON_VALIDA. Rende l''id del token. SECURITY DEFINER, search_path fissato; riceve l''hash, mai il token in chiaro.';
 ```
 
 </div>
