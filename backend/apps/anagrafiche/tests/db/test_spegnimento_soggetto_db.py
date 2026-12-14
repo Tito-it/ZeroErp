@@ -22,8 +22,9 @@
 Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
 1) SpegnimentoSoggettoDbTests.test_ultimo_contatto_non_si_cancella
    l'unico contatto del soggetto cancellato da `SoggettiService.delete_contatto`:
-   E_SOGGETTO_NO_CONTATTI, DATO_ERRATO (400), la frase «almeno un contatto», e
-   nessun campo.
+   E_SOGGETTO_NO_CONTATTI, DATO_ERRATO (400), la frase «almeno un contatto»,
+   nessun campo, e il bersaglio SOGGETTO (dal 2026-12-13, D-RS-3 di
+   brief-db-accessi-area-clienti-residui).
 2) SpegnimentoSoggettoDbTests.test_ultimo_del_contesto_con_altri_altrove_passa
    il soggetto ha un contatto suo e uno del ruolo di fornitore: il suo si
    cancella (la regola conta tutti i contesti).
@@ -38,7 +39,8 @@ Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
    la lista del ruolo (`SoggettiService.get_contatti_ruolo`) separa il contatto
    del ruolo da quello del soggetto; cancellato quello del soggetto, l'ultimo
    rimasto, del ruolo, cancellato da `SoggettiService.delete_contatto_ruolo`:
-   E_SOGGETTO_NO_CONTATTI, 400 (la seconda strada del §7.2).
+   E_SOGGETTO_NO_CONTATTI, 400 (la seconda strada del §7.2), col bersaglio
+   SOGGETTO anche da qui.
 """
 from __future__ import annotations
 
@@ -79,6 +81,11 @@ class SpegnimentoSoggettoDbTests(unittest.TestCase):
         api = ErrorTranslator.to_api_error(exc)
         return api.code, ErrorTranslator.get_http_status(api), api.fields
 
+    # Scopo: i bersagli come li vede il client (envelope `error.targets`).
+    @staticmethod
+    def _bersagli(exc: Exception) -> list[dict[str, str]] | None:
+        return ErrorTranslator.to_api_error(exc).to_dict().get("targets")
+
     # 1. L'ultimo contatto del soggetto.
     def test_ultimo_contatto_non_si_cancella(self):
         from apps.anagrafiche.services.soggetti_service import SoggettiService
@@ -95,6 +102,7 @@ class SpegnimentoSoggettoDbTests(unittest.TestCase):
                 code, status, fields = self._envelope(ctx.exception)
                 self.assertEqual((code, status, fields), ("E_SOGGETTO_NO_CONTATTI", 400, None))
                 self.assertIn("almeno un contatto", ErrorTranslator.to_api_error(ctx.exception).message)
+                self.assertEqual(self._bersagli(ctx.exception), [{"type": "SOGGETTO", "id": soggetto_id}])
                 raise Annulla
         except Annulla:
             pass
@@ -205,6 +213,8 @@ class SpegnimentoSoggettoDbTests(unittest.TestCase):
                     cur.execute(_GUARD_CONTATTI_IMMEDIATO)
                     svc.delete_contatto_ruolo(sr_id, referente)
                 self.assertEqual(self._envelope(ctx.exception), ("E_SOGGETTO_NO_CONTATTI", 400, None))
+                # Dalla rotta del ruolo il bersaglio e' comunque il SOGGETTO.
+                self.assertEqual(self._bersagli(ctx.exception), [{"type": "SOGGETTO", "id": soggetto_id}])
                 raise Annulla
         except Annulla:
             pass

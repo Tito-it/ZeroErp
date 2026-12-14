@@ -9,8 +9,8 @@ suite pgTAP intera verde: i giri del modello sono tutti fatti e committati. Ques
 e la riscrittura della guida multi-face (riga 4). È il **modello**: le decisioni sono prese (§2, §7) e non si
 riaprono qui. Il lavoro chiuso del brief sta nel suo archivio,
 [brief-db-accessi-area-clienti-storia](../work-done/2026/brief-db-accessi-area-clienti-storia.md); i residui, nel brief
-[brief-db-accessi-area-clienti-residui](brief-db-accessi-area-clienti-residui.md) (lato DB applicato il
-2026-12-13; aspetta il team BE/FE).
+[brief-db-accessi-area-clienti-residui](../work-done/2026/brief-db-accessi-area-clienti-residui.md) (chiuso e
+archiviato il 2026-12-14).
 
 ⚠️ Fino al 2026-12-12 qui c'era «Riparte: il brief DB unico, con la chiusura: … aspetta il controllo di Tid sulle
 pagine dell'iscrizione e la suite pgTAP intera»: la suite è verde, il brief è archiviato, e le pagine sono passate al

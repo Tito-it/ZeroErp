@@ -13,6 +13,7 @@
 //  1. contesto 'ruolo': chiama apiMap.ruolo[azione](ownerId, id), ricarica, onSaved
 //  2. chiamata fallita (execute → null): niente ricarica, niente onSaved
 //  3. deleteItem passa dalla stessa sede, col messaggio di eliminazione
+//  4. `bersaglioAperto` arriva a execute (D-RS-4, 2026-12-13)
 // ------------------------------------------------------------
 
 import { describe, expect, it, vi } from 'vitest'
@@ -37,7 +38,7 @@ vi.mock('../../core/composables/useDrawerFormPreserve', () => ({
 
 import { useSoggettoRuoloCollection } from './useSoggettoRuoloCollection'
 
-function crea() {
+function crea(extra = {}) {
   const api = {
     list: vi.fn(async () => ({ data: { data: { contatti_ruolo: [], contatti_soggetto: [] } } })),
     predefinito: vi.fn(async () => ({ data: { data: { is_default: true } } })),
@@ -58,6 +59,7 @@ function crea() {
     buildUpdatePayload: () => ({}),
     messages: { created: 'c', saved: 's', deleted: 'eliminato' },
     onSaved,
+    ...extra,
   })
   return { api, onSaved, coll }
 }
@@ -68,7 +70,7 @@ describe('useSoggettoRuoloCollection — eseguiSuRiga', () => {
     const { api, onSaved, coll } = crea()
     await coll.eseguiSuRiga('predefinito', { id: 42 }, 'cambiato')
     expect(api.predefinito).toHaveBeenCalledWith(7, 42)
-    expect(execute.ultimeOpzioni).toEqual({ successMessage: 'cambiato' })
+    expect(execute.ultimeOpzioni).toEqual({ successMessage: 'cambiato', bersaglioAperto: null })
     expect(api.list).toHaveBeenCalledTimes(1)
     expect(onSaved).toHaveBeenCalledTimes(1)
   })
@@ -87,6 +89,14 @@ describe('useSoggettoRuoloCollection — eseguiSuRiga', () => {
     await coll.deleteItem({ id: 9 })
     await vi.waitFor(() => expect(api.list).toHaveBeenCalledTimes(1))
     expect(api.remove).toHaveBeenCalledWith(7, 9)
-    expect(execute.ultimeOpzioni).toEqual({ successMessage: 'eliminato' })
+    expect(execute.ultimeOpzioni).toEqual({ successMessage: 'eliminato', bersaglioAperto: null })
+  })
+
+  it('4. il bersaglio che chi ospita ha gia\' aperto arriva a execute', async () => {
+    esito.valore = { data: {} }
+    const aperto = { tipo: 'SOGGETTO', id: 'aaaa-1' }
+    const { coll } = crea({ bersaglioAperto: () => aperto })
+    await coll.eseguiSuRiga('remove', { id: 9 }, 'eliminato')
+    expect(execute.ultimeOpzioni).toEqual({ successMessage: 'eliminato', bersaglioAperto: aperto })
   })
 })

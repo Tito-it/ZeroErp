@@ -3,6 +3,7 @@
 > Questo file è pensato per essere letto all'inizio di ogni sessione Claude Code,
 > su qualsiasi server (DB o backend). Integra AGENTS.md con lo stato corrente del progetto.
 >
+> Ultima revisione: 2026-12-14 (gli accessi e l'area clienti: il brief dei residui è chiuso e archiviato; della voce resta D-M6).
 > Ultima revisione: 2026-12-13 (piano PrimeVue: ridotto al vivo, il chiuso nell'archivio `work-done/2026/piano-migrazione-primevue-5-storia.md`).
 > Ultima revisione: 2026-12-13 (registro dei residui: le voci chiuse passano all'archivio `work-done/2026/registro-residui-aperti-storia.md`).
 > Ultima revisione: 2026-12-13 (magazzino: la revisione dello schema è chiusa e archiviata, con la guida nuova; i residui in «Aperto — Media priorità»).
@@ -279,7 +280,7 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 > aggiunge qui la sua riga; uno chiuso si toglie da tutti e due, e il suo testo passa all'archivio
 > [registro-residui-aperti-storia.md](../docs/it/dev/work-done/2026/registro-residui-aperti-storia.md).
 
-- **Residui di `work-done/2026/brief-db-accessi-area-clienti.md`**: i builder del soggetto estero, «Altri accessi» sui clienti di due aziende, la categoria per insieme nelle altre due liste, il bersaglio di `E_SOGGETTO_NO_CONTATTI` (brief aperto, non iniziato); D-M6
+- **Residui di `work-done/2026/brief-db-accessi-area-clienti.md`**: D-M6
 - **Briciole lasciate aperte da brief chiusi**: D31 resta aperta per ORARIO e CONSUMO; collaudo a video dei form di DDT e ordine; il «perché» nel tooltip di `RIGA_NON_AMMESSA`; la sorgente sugli acquisti; i residui del cliente manuale
 - **Residui di `work-done/2026/brief-db-contratto-righe-periodiche-in-commessa.md`**: il collaudo a video; la colonna «Periodicità» della lista 37
 - **Residui di `work-done/2026/brief-db-scadenza-preventivi.md`**: `validita_al` dice due cose

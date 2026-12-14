@@ -12,6 +12,9 @@
 > chiusa; lo stesso per una voce che passa a un brief. I percorsi `work-done/…` e `work-in-progress/…` sono relativi
 > a `docs/it/dev/`.
 >
+> Ultima revisione: 2026-12-14 (i debiti di `brief-db-accessi-area-clienti` sono chiusi col loro brief: la voce
+> tiene D-M6 e il collaudo, il pezzo chiuso passa all'archivio).
+>
 > Ultima revisione: 2026-12-13 (nasce l'archivio delle voci chiuse: vi passano quelle chiuse dal 2026-12-09, fra cui
 > le quattro chiuse dal BE/FE in `e8b044c85`, la voce del verbo di chiusura del listino passata al suo brief, e la
 > testata delle revisioni fin qui).
@@ -59,15 +62,12 @@
   chiusura, §11.5.4 e riga 10; il giro degli smoke su `dev.smoke`, B-11, è fatto, confermato da Tid il 2026-11-29):
   - **`vendite.fatture.utility_id NOT NULL`** (§10.9, facoltativa): l'unico creatore applicativo la
     pretende già, molte fixture pgTAP inseriscono fatture senza. Di Tid.
-- **Residui di `work-done/2026/brief-db-accessi-area-clienti.md`** [DB, poi BE/FE] (dalla chiusura, 2026-12-12,
-  §0 «La chiusura»): i debiti hanno un brief loro,
-  `work-in-progress/brief-db-accessi-area-clienti-residui.md`, con le decisioni D-RS-1 … D-RS-3 prese (Tid,
-  2026-12-12): i builder pgTAP del soggetto estero e il test 8; «Altri accessi» sui clienti della veste per azienda
-  (il quinto parametro di `dbops.fn_pgtap_crea_cliente`); la categoria per insieme in `vw_accessi_sistema` e nella
-  lista degli operatori; il bersaglio di `E_SOGGETTO_NO_CONTATTI`. Il lato DB è applicato il 2026-12-13
-  (`20261212-06` … `-11`); riparte il team BE/FE con le due richieste del suo §4.5, poi la sessione DB archivia. Fuori dal brief: **D-M6** (il negozio) resta in
+- **Residui di `work-done/2026/brief-db-accessi-area-clienti.md`** [Tid, poi BE/FE] (dalla chiusura, 2026-12-12,
+  §0 «La chiusura»): **D-M6** (il negozio: chi lo vede, a che cosa si lega la ricevuta) resta in
   `work-in-progress/analisi-modello-area-clienti.md` §7, che aspetta il cantiere del negozio; il **collaudo a
   video** (§5-bis compreso, l'iscrizione da sé) è il copione `work-in-progress/collaudo-in-app-accessi-clienti-invito-e-porta.md`.
+  I debiti del brief, col loro brief `work-done/2026/brief-db-accessi-area-clienti-residui.md`, sono chiusi il
+  2026-12-14 (archivio del registro).
 - **Residui di `work-done/2026/brief-db-revisione-magazzino.md`** (dalla chiusura, 2026-12-13, §19), nessuno bloccante:
   - **i due ripieghi del BE dopo la Q27**: in `backend/apps/core/services/error_messages_fallback.py` le soluzioni di
     `E_MAG_DOCUMENTO_MAGAZZINO_IMMUTABILE` ed `E_MAG_DOCUMENTO_PROVENIENZA_IMMUTABILE` dicono ancora «annullare il

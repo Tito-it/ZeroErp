@@ -52,8 +52,21 @@ from apps.amm_software.types import OperatoreDetailRow, OperatoreRow
 #    Fino al 2026-10-02 la regola stava qui in due copie
 #    (`SOLO_VESTE_OPERATORE` + `ESCLUDI_UTENTI_TECNICI`) e le altre due liste
 #    non c'erano. Le vesti spente contano: un operatore disattivato resta qui.
+# ⭐ PER INSIEME: i due lettori di questo frammento (la lista e il riepilogo dei
+#    permessi) filtrano un INSIEME di credenziali, e leggono la categoria da
+#    `script.fn_categorie_accesso()` con un `EXISTS`, come le due viste degli
+#    altri tab. Fino al 2026-12-13 chiamavano `script.fn_categoria_accesso` una
+#    volta per riga, che ricalcola la visibilita' di chi guarda a ogni
+#    credenziale (linee-guida-sql §13.2; brief-db-accessi-area-clienti-residui,
+#    R-BE-1). La funzione per id resta per UNA credenziale (`get_categoria_accesso`,
+#    `accessi_repository.get_credenziale`).
 #    `{au}` = l'espressione della credenziale nella query.
-_CATEGORIA_OPERATORE = "script.fn_categoria_accesso({au}) = '" + CATEGORIA_ACCESSO_OPERATORE + "'"
+_CATEGORIA_OPERATORE = (
+    # S608 non si applica: frammento letterale, la costante di dominio e `{au}` = alias
+    # letterale dei due lettori; nessun valore utente entra nel testo.
+    "EXISTS (SELECT 1 FROM script.fn_categorie_accesso() k"  # noqa: S608
+    " WHERE k.auth_user_id = {au} AND k.categoria = '" + CATEGORIA_ACCESSO_OPERATORE + "')"
+)
 
 # ⛔ LA VESTE OPERATORE di una credenziale, quella che si guarda e si comanda:
 #    `script.fn_veste_di_riferimento(credenziale, 'OPERATORE')` — l'accesa,

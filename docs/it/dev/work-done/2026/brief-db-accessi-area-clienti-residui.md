@@ -1,11 +1,18 @@
 # Brief DB — Gli accessi e l'area clienti: i residui dopo la chiusura
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-13
+## ⏭️ Chi riparte — aggiornato al 2026-12-14
 
-**Riparte: il team BE/FE (riga 4-bis: le due richieste del §4.5).** Il lato DB di R-RS-1 … R-RS-4 è chiuso il
+**Riparte: nessuno. Chiuso e archiviato in `work-done/2026/` il 2026-12-14.** Tid ha fatto il collaudo a video del gesto
+(dalla scheda del soggetto e dal ruolo) e la verifica del giro BE/FE, il 2026-12-14; la suite Django e la suite vitest
+intere sono girate alla chiusura (§4.8). Su richiesta di Tid l'archiviazione la fa la sessione BE/FE, non quella DB.
+Ciò che resta va avanti altrove (§3): D-M6 e la guida multi-face in `analisi-modello-area-clienti`, i collaudi a video
+nei loro copioni. ⚠️ Fino al 2026-12-14 qui c'era «Riparte: Tid col commit del giro BE/FE (riga 4-quater), poi la
+sessione DB archivia (riga 5)»: il commit entra con l'archiviazione. ⚠️ Fino al 2026-12-13 qui c'era «Riparte: Tid (riga
+4-ter: D-RS-4 …)»: decisa e costruita lo stesso giorno. ⚠️ Fino al 2026-12-13 qui c'era
+«Riparte: il team BE/FE (riga 4-bis: le due richieste del §4.5)»: fatte, salvo D-RS-4. Il lato DB di R-RS-1 … R-RS-4 è chiuso il
 2026-12-13: sei changeSet, `20261212-06` … `-11`, verificati (§4.6), applicati da Tid su dbdev, coi pgTAP del giro verdi
 come app e la doc rigenerata; committati lo stesso giorno. Dopo il BE/FE, la sessione DB archivia (riga 5). Il brief
-madre [brief-db-accessi-area-clienti](../work-done/2026/brief-db-accessi-area-clienti.md) è chiuso e archiviato dal
+madre [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) è chiuso e archiviato dal
 2026-12-12.
 
 ⚠️ Fino al 2026-12-13 qui c'era «Riparte: Tid (riga 4: apply, `ci_apply`, pgTAP su dbdev come app, doc rigenerata,
@@ -20,12 +27,15 @@ brief madre non è chiuso. È una bozza, …»: il brief madre è chiuso.
 | 3 | ~~sessione DB~~ | ~~R-RS-1 … R-RS-4 lato DB~~ ✅ 2026-12-13, scritto e provato sullo scratch (`20261212-06` … `-11`; il via di Tid col primo numero libero). Con la richiesta al team BE/FE | §4 | — |
 | 3-bis | ~~`/verifica-db`~~ | ~~La verifica del giro, in una sessione nuova~~ ✅ 2026-12-13: i test dei due builder estesi al soggetto estero, due guide indietro corrette | §4.6 | — |
 | 4 | ~~Tid~~ | ~~Apply e `ci_apply`; i pgTAP del giro su dbdev come app; doc rigenerata; commit~~ ✅ 2026-12-13: applicato, pgTAP verdi come app (il test RLS compreso), doc rigenerata, committato | §4.4 | — |
-| 4-bis | team BE/FE | Le due richieste del §4.5: la lista degli operatori con la categoria per insieme (D-RS-2), il gesto del bersaglio di `E_SOGGETTO_NO_CONTATTI` (D-RS-3) | §4.5 | — |
-| 5 | sessione DB | Archiviazione in `work-done/` | — | 4, 4-bis |
+| 4-bis | ~~team BE/FE~~ | ~~Le due richieste del §4.5~~ ✅ 2026-12-13: R-BE-1 fatto; R-FE-1, il percorso del bersaglio verificato e provato, senza modifiche al FE | §4.7 | — |
+| 4-ter | ~~Tid~~ | ~~D-RS-4~~ ✅ 2026-12-13, decisa (a): il chiamante dichiara il bersaglio già aperto | §4.7 | — |
+| 4-quater | ~~team BE/FE, Tid~~ | ~~D-RS-4 costruita; collaudo a video e verifica~~ ✅ 2026-12-13 la costruzione, 2026-12-14 collaudo e verifica di Tid | §4.7 | — |
+| 5 | ~~sessione BE/FE~~ | ~~Archiviazione in `work-done/`~~ ✅ 2026-12-14, con le suite intere (§4.8) | §4.8 | — |
 
 **Decise da Tid il 2026-12-12:** D-RS-1 … D-RS-3, come proposto (§2).
+**Decise da Tid il 2026-12-13:** D-RS-4, (a) (§4.7).
 **Decisioni aperte di Tid:** nessuna.
-**Da committare:** niente; il brief e il giro DB del 2026-12-13 sono committati lo stesso giorno.
+**Da committare:** il giro BE/FE del 2026-12-13 (§4.7) e l'archiviazione del 2026-12-14 (§4.8).
 
 ## 0. Il piano da percorrere
 
@@ -38,34 +48,36 @@ brief madre non è chiuso. È una bozza, …»: il brief madre è chiuso.
 - **Applicazione** (Tid)
   - [x] apply, `ci_apply`, pgTAP su dbdev come app, doc rigenerata, commit — 2026-12-13, pgTAP del giro verdi come app
 - **Il lato BE/FE** (team BE/FE)
-  - [ ] la lista degli operatori con la categoria per insieme (§4.5, R-BE-1)
-  - [ ] il gesto del bersaglio di `E_SOGGETTO_NO_CONTATTI` (§4.5, R-FE-1)
-- **Chiusura** (sessione DB)
-  - [ ] archiviazione in `work-done/`
+  - [x] la lista degli operatori con la categoria per insieme (§4.5, R-BE-1) — 2026-12-13 (§4.7)
+  - [x] il gesto del bersaglio di `E_SOGGETTO_NO_CONTATTI` (§4.5, R-FE-1): il percorso, verificato e provato — 2026-12-13 (§4.7)
+  - [x] D-RS-4, il gesto dal drawer dei contatti del soggetto (§4.7) — 2026-12-13, decisa (a) e costruita
+- **Chiusura**
+  - [x] collaudo a video del gesto e verifica (Tid) — 2026-12-14
+  - [x] suite Django e vitest intere, archiviazione in `work-done/` — 2026-12-14 (§4.8)
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-12. **A chi:** Tid e team DB.
-> **Origine:** i residui dichiarati in [brief-db-accessi-area-clienti](../work-done/2026/brief-db-accessi-area-clienti.md) e nel suo
-> archivio [brief-db-accessi-area-clienti-storia](../work-done/2026/brief-db-accessi-area-clienti-storia.md), censiti
+> **Origine:** i residui dichiarati in [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) e nel suo
+> archivio [brief-db-accessi-area-clienti-storia](brief-db-accessi-area-clienti-storia.md), censiti
 > il 2026-12-12. Le voci rimandano al paragrafo di origine del brief madre: alla sua archiviazione i rimandi
 > passano a `work-done/2026/`.
-> **Brief vicini verificati:** [analisi-modello-area-clienti](analisi-modello-area-clienti.md): tiene D-M6 (il negozio)
+> **Brief vicini verificati:** [analisi-modello-area-clienti](../../work-in-progress/analisi-modello-area-clienti.md): tiene D-M6 (il negozio)
 > e la riscrittura della guida multi-face. Queste voci restano lì e qui hanno solo un rimando (§3).
-> [sviluppo-multi-face-da-completare](sviluppo-multi-face-da-completare.md): il §3.6 è chiuso (l'azienda del cliente
+> [sviluppo-multi-face-da-completare](../../work-in-progress/sviluppo-multi-face-da-completare.md): il §3.6 è chiuso (l'azienda del cliente
 > iscritto da sé, Tid 2026-11-28), e nessuna delle voci qui sotto ci entra.
-> [clienti-temi-aperti](clienti-temi-aperti.md): non nomina accessi, builder o le liste dell'area Accessi.
+> [clienti-temi-aperti](../../work-in-progress/clienti-temi-aperti.md): non nomina accessi, builder o le liste dell'area Accessi.
 > Nessun altro brief aperto nomina gli oggetti di questo.
 > **Guide verificate** (`scripts/guide_coinvolte.py --oggetti`, 7 oggetti, 2026-12-12; rilanciato il 2026-12-13 sugli
 > 8 oggetti del giro, prima di analizzare):
 >
 > | Guida | Esito |
 > | --- | --- |
-> | [pgtap-come-si-scrive-un-test](../../guide/pgtap-come-si-scrive-un-test.md) | **guida indietro, aggiornata nel giro** (2026-12-13): le righe dei builder dicono la persona giuridica e il privato di un altro stato, e il cliente completo su un ruolo che esiste |
-> | [risorse-umane-e-accessi](../../guide/risorse-umane-e-accessi.md) | **guida indietro, aggiornata nel giro** (2026-12-13): la categoria ha la sua sede in `script.fn_categorie_accesso`, letta per insieme; il resto coerente |
-> | [generazione-cliente](../../guide/generazione-cliente.md) | **coerente**: il padre del conto «dello stesso cliente» è l'identità fiscale, e i test 8 la costruiscono su due soggetti |
-> | [sorgente-polimorfa](../../guide/sorgente-polimorfa.md), nota `catalogo/_note-partizioni` | **coerenti**: `config.tipi_entita` non cambia, il bersaglio usa la riga `SOGGETTO` che c'è |
-> | [gestione-dei-contatti](../../guide/gestione-dei-contatti.md), nota `anagrafiche/_soggetto-acceso` | **guida indietro, aggiornate da `/verifica-db`** (2026-12-13): descrivevano `E_SOGGETTO_NO_CONTATTI` senza il bersaglio. Mancavano da questa tabella: lo script le trova sui due guard |
+> | [pgtap-come-si-scrive-un-test](../../../guide/pgtap-come-si-scrive-un-test.md) | **guida indietro, aggiornata nel giro** (2026-12-13): le righe dei builder dicono la persona giuridica e il privato di un altro stato, e il cliente completo su un ruolo che esiste |
+> | [risorse-umane-e-accessi](../../../guide/risorse-umane-e-accessi.md) | **guida indietro, aggiornata nel giro** (2026-12-13): la categoria ha la sua sede in `script.fn_categorie_accesso`, letta per insieme; il resto coerente |
+> | [generazione-cliente](../../../guide/generazione-cliente.md) | **coerente**: il padre del conto «dello stesso cliente» è l'identità fiscale, e i test 8 la costruiscono su due soggetti |
+> | [sorgente-polimorfa](../../../guide/sorgente-polimorfa.md), nota `catalogo/_note-partizioni` | **coerenti**: `config.tipi_entita` non cambia, il bersaglio usa la riga `SOGGETTO` che c'è |
+> | [gestione-dei-contatti](../../../guide/gestione-dei-contatti.md), nota `anagrafiche/_soggetto-acceso` | **guida indietro, aggiornate da `/verifica-db`** (2026-12-13): descrivevano `E_SOGGETTO_NO_CONTATTI` senza il bersaglio. Mancavano da questa tabella: lo script le trova sui due guard |
 > | nota `anagrafiche/_contatto-predefinito` | **coerente** (`/verifica-db`, 2026-12-13): nomina il codice dell'ultimo contatto, non la sua forma |
-> | [automazione-db](../../guide/automazione-db.md) | **coerente** (`/verifica-db`, 2026-12-13): descrive `script.fn_bersaglio_di_riga` per il require, e i due guard lo usano allo stesso modo |
+> | [automazione-db](../../../guide/automazione-db.md) | **coerente** (`/verifica-db`, 2026-12-13): descrive `script.fn_bersaglio_di_riga` per il require, e i due guard lo usano allo stesso modo |
 >
 > Nessun orfano.
 
@@ -90,12 +102,12 @@ brief madre non è chiuso. È una bozza, …»: il brief madre è chiuso.
 
 ## 3. Che cosa non sta qui, e dove sta
 
-- **D-M6** (il negozio: chi lo vede, a che cosa si lega la ricevuta): [analisi-modello-area-clienti](analisi-modello-area-clienti.md)
+- **D-M6** (il negozio: chi lo vede, a che cosa si lega la ricevuta): [analisi-modello-area-clienti](../../work-in-progress/analisi-modello-area-clienti.md)
   §7, aspetta il cantiere del negozio.
-- **La guida multi-face riscritta sul modello nuovo**: [analisi-modello-area-clienti](analisi-modello-area-clienti.md), riga 4
+- **La guida multi-face riscritta sul modello nuovo**: [analisi-modello-area-clienti](../../work-in-progress/analisi-modello-area-clienti.md), riga 4
   della tabella in testa (team BE/FE e doc).
-- **I collaudi a video**: [collaudo-in-app-accessi-clienti-invito-e-porta](collaudo-in-app-accessi-clienti-invito-e-porta.md)
-  e [collaudo-in-app-accessi-sessioni-per-veste](collaudo-in-app-accessi-sessioni-per-veste.md). Il secondo va
+- **I collaudi a video**: [collaudo-in-app-accessi-clienti-invito-e-porta](../../work-in-progress/collaudo-in-app-accessi-clienti-invito-e-porta.md)
+  e [collaudo-in-app-accessi-sessioni-per-veste](../../work-in-progress/collaudo-in-app-accessi-sessioni-per-veste.md). Il secondo va
   riallineato sulla veste `CLIENTE` prima di eseguirlo (`PROJECT_CONTEXT`). Sono documenti a sé.
 
 ## 4. Il giro DB del 2026-12-13
@@ -233,3 +245,96 @@ proprietario ha i rossi per costruzione del §4.4; una sua copia con `FORCE ROW 
 verdi, e due rossi della sola prova: il 10 (il proprietario ha l'`INSERT`, che all'app manca) e il 14
 (`fn_revoca_veste` è DEFINER del proprietario, e sotto `FORCE` subisce la policy). La conferma resta il runner come
 app su dbdev (riga 4): ✅ verde come app su dbdev, dopo l'apply di Tid del 2026-12-13.
+
+### 4.7 Il giro BE/FE del 2026-12-13
+
+`scripts/guide_coinvolte.py` sul repository degli operatori e sui quattro oggetti (le due funzioni della categoria, i
+due guard), prima di analizzare. Esiti: [risorse-umane-e-accessi](../../../guide/risorse-umane-e-accessi.md) §«Le liste
+degli accessi» **coerente**, e lo diventa per intero: diceva già che le liste leggono la categoria per insieme, e la
+lista degli operatori era la sola che non lo faceva; [gestione-dei-contatti](../../../guide/gestione-dei-contatti.md)
+§«Il soggetto ha almeno un contatto» **coerente** (il bersaglio sul soggetto). Le altre guide trovate nominano gli
+oggetti per altro (permessi, emittenti, soggetti) e il giro non cambia ciò che descrivono.
+
+**R-BE-1, fatto.** Il censimento dei lettori applicativi di `script.fn_categoria_accesso`:
+
+| Lettore | Su che cosa | Esito |
+| --- | --- | --- |
+| `amm_software_repository._CATEGORIA_OPERATORE`, usato da `list_operatori` (la lista) e `get_permessi_riepilogo` (le chip della pagina) | un insieme | **adeguato**: `EXISTS` su `script.fn_categorie_accesso()`, come le due viste. Un frammento, due lettori |
+| `amm_software_repository.get_categoria_accesso` (le rotte `/operatori/<id>/`) | una credenziale | non cambia: è il caso della funzione per id |
+| `accessi_repository.get_credenziale` (il pannello delle azioni) | una credenziale | non cambia, per la stessa ragione |
+| `core/tests/db/test_obblighi_e_secondo_fattore_db.py` | una credenziale, nel test | non cambia |
+
+Il FE non chiama la funzione: la nomina in due commenti (`AccessiView.vue`, `amministrazione/constants.js`), che
+restano veri. Prova: i moduli toccati e i test DB della lista (`test_permessi_riepilogo`, `test_operatori_views`,
+`test_operatori_senza_utenti_tecnici`, `test_accessi_db`, `test_operatore_altre_vesti_db`), 57 verdi con
+`ZEROERP_TEST_DB_E2E=1`. Il test della forma del riepilogo ora chiede la funzione per insieme e rifiuta quella per id.
+Un riscontro su dbdev, il 2026-12-13: vecchio e nuovo filtro danno lo stesso insieme di credenziali (100, nessuna
+differenza). Non è la prova: la partizione la provano i pgTAP del DB.
+
+**R-FE-1, il percorso verificato.** Il rifiuto della cancellazione arriva al toast senza modifiche: i due drawer
+cancellano dal drawer dei contatti (`ContattiSoggettoDrawer`, contesto `soggetto` o `ruolo`) col BB
+`useSoggettoRuoloCollection`, che chiama `useApiHandler`; questo legge `error.targets` e mette nel toast il gesto di
+`azioniDaBersagli`. La destinazione `SOGGETTO` (`core/bersagli.js`, il deep-link `?open=<uuid>` della lista Soggetti)
+c'è dal 2026-12-09. Il trasporto è provato per strada: `anagrafiche/tests/db/test_spegnimento_soggetto_db.py`, casi 1
+(`delete_contatto`) e 5 (`delete_contatto_ruolo`), chiedono il bersaglio `SOGGETTO` col soggetto nell'envelope; 5/5
+verdi con `ZEROERP_TEST_DB_E2E=1`.
+
+**D-RS-4.** ✅ Decisa da Tid il 2026-12-13: (a), come proposto; costruita lo stesso giorno (sotto). Il drawer dei contatti (`ContattiSoggettoDrawer`) si apre da quattro punti, e il
+gesto non vale lo stesso:
+
+- dal **ruolo** (`SottoDrawerRuolo`, e i badge di anteprima su un ruolo): i contatti del soggetto si vedono soltanto,
+  per aggiungerne uno bisogna aprire il soggetto, e il gesto porta lì. Serve;
+- dai **badge di anteprima senza ruolo** (nei drawer di cliente, fornitore, specializzazione): il soggetto non è aperto,
+  e il gesto lo apre. Serve meno, perché i contatti del soggetto si correggono nello stesso drawer, ma non è sbagliato;
+- dalla **scheda del soggetto** (`SoggettoDrawer`, `SoggettiView`): il gesto riapre il soggetto che è già aperto.
+
+Proposta: il chiamante di `useApiHandler.execute` dichiara il bersaglio che ha già davanti, e il gesto su quel
+bersaglio non compare (il messaggio e la soluzione sì). Lo dichiarano solo i due punti della scheda del soggetto, con
+una prop del drawer dei contatti. È un'opzione nuova di un building block FE: si registra nel catalogo nello stesso
+giro. L'alternativa è lasciare il gesto anche lì: ridondante, non sbagliato.
+
+⚠️ «I due punti della scheda» era sbagliato: `SoggettiView` apre i contatti dal **kebab della lista**, dove il
+soggetto non è aperto e il gesto lo apre. Il soggetto è aperto sotto il drawer dei contatti solo da `SoggettoDrawer`,
+che è il solo a dichiararlo.
+
+**La costruzione (2026-12-13):**
+
+- `useApiHandler.execute(fn, { bersaglioAperto: { tipo, id } })`: il gesto verso quel bersaglio non si offre; gli altri
+  bersagli, il messaggio e la soluzione sì, e `bersagli` resta intero. Stesso tipo e stesso id, confrontato come
+  stringa. Lo dichiara il chiamante, non si deduce dalla rotta;
+- `useSoggettoRuoloCollection`: il getter facoltativo `bersaglioAperto`, passato a tutte le sue `execute`;
+- `ContattiSoggettoDrawer`: la prop `soggettoAperto`, che col contesto `soggetto` dà il bersaglio `SOGGETTO`;
+  `SoggettoDrawer` la mette;
+- catalogo FE (righe di `useApiHandler`, `useSoggettoRuoloCollection`, `ContattiSoggettoDrawer`), indice rigenerato;
+  `frontend-standards` §«Il bersaglio dell'errore», la regola «mai verso ciò che è già aperto».
+
+Prova: `useApiHandler.spec.js` (tre casi nuovi: il bersaglio aperto non si offre e `bersagli` resta intero; l'id
+confrontato come stringa e solo sullo stesso tipo; senza l'opzione si offrono tutti), `useSoggettoRuoloCollection.spec.js`
+(il caso 4: il getter arriva a `execute`; i casi 1 e 3 nominano l'opzione), con `SoggettoDrawer.permessi.spec.js` e
+`bersagli.spec.js`: 44 verdi; eslint pulito. Il gesto a video, dalla scheda e dal ruolo, va al collaudo: nessun
+copione lo ha, e si aggiunge alla prova a video dei contatti quando Tid lo ritiene.
+
+**La nascita, una nota per il team DB.** Il bersaglio della nascita senza contatto (`trgfn_soggetti_guard_soggetto_contatti`)
+nomina un soggetto che, dopo il rifiuto, non esiste: la transazione che lo scriveva è annullata. Il gesto porterebbe a
+un deep-link vuoto. Dal BE il caso non si raggiunge, perché i verbi di nascita scrivono il contatto da sé (guida
+`gestione-dei-contatti`); il gesto resta un'offerta che, su quella strada, non porta a niente.
+
+
+### 4.8 La chiusura (2026-12-14)
+
+Tid fa il collaudo a video del gesto (dalla scheda del soggetto nessun «Apri soggetto»; dal kebab della lista e dal
+ruolo il gesto c'è) e la verifica del giro BE/FE, il 2026-12-14. Le suite intere, una volta, prima di archiviare:
+
+- **vitest**: 1860 verdi;
+- **Django** con `ZEROERP_TEST_DB_E2E=1`: 8019 test, 3 rossi. Uno era di questo brief:
+  `core/tests/test_error_policies_divergenza_db` trovava la nota di `E_SOGGETTO_NO_CONTATTI` cambiata a catalogo
+  (`codici_errore.csv`, committato col giro DB del 2026-12-13) e non nel file generato. Il CSV di git e il DB
+  coincidono, quindi `error_policies_generated.py` è rigenerato (`manage.py genera_error_policies`): il diff è la sola
+  nota, e il test è verde sul DB reale. Gli altri due (`core/tests/db/test_lista_proiezione_campo_sorgente`,
+  `core/tests/test_ricerca_full_seed`) nominano le sette liste `pratiche.*` dell'editor dei workflow, seminate a DB il
+  2026-12-13 dal Gruppo C di `work-in-progress/piano-migrazione-primevue-5.md`: aspettano R-C1 del team BE/FE, e non
+  riguardano questo brief.
+
+Archiviato in `work-done/2026/` il 2026-12-14: i link riscritti (il brief madre, `analisi-modello-area-clienti`, la
+mappa concentrica), la voce del registro ridotta a D-M6 e al collaudo dell'area clienti col pezzo chiuso
+nell'archivio del registro, la riga di `PROJECT_CONTEXT`.

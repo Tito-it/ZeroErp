@@ -32,6 +32,8 @@ const notifiche = {
   errorConAzioni: vi.fn(),
 }
 let azioniFinte = []
+// Che cosa `azioniDaBersagli` ha ricevuto: serve a provare `bersaglioAperto`.
+let bersagliOfferti = null
 
 vi.mock('../../stores/auth', () => ({ useAuthStore: () => ({ isSuperAdmin: false }) }))
 vi.mock('./useNotify', () => ({ useNotify: () => notifiche }))
@@ -40,7 +42,12 @@ vi.mock('../bersagli', () => ({
   // ARRIVI, non come viene risolto (quello e' compito di `bersagli.js`).
   estraiBersagli: (error) => (Array.isArray(error?.targets) ? error.targets : []),
 }))
-vi.mock('../bersaglioGesto', () => ({ azioniDaBersagli: () => azioniFinte }))
+vi.mock('../bersaglioGesto', () => ({
+  azioniDaBersagli: (bersagli) => {
+    bersagliOfferti = bersagli
+    return azioniFinte
+  },
+}))
 // i18n reale non serve: qui interessa QUALE chiave il messaggio usa.
 vi.mock('../i18n', () => ({ default: { global: { t: (chiave) => `t:${chiave}` } } }))
 
@@ -59,6 +66,7 @@ function envelope(campi) {
 beforeEach(() => {
   Object.values(notifiche).forEach((f) => f.mockClear())
   azioniFinte = []
+  bersagliOfferti = null
 })
 
 describe('useApiHandler — successo', () => {
@@ -213,6 +221,38 @@ describe('useApiHandler — quale toast, e quando NON parte', () => {
     await execute(() => Promise.reject(errore(409, envelope({ targets: [{ type: 'FATTURA', id: '820' }] }))))
     expect(notifiche.errorConAzioni).toHaveBeenCalledOnce()
     expect(notifiche.error).not.toHaveBeenCalled()
+  })
+
+  // ⚠️ Il mock di `estraiBersagli` passa `targets` tale e quale: qui l'envelope
+  //    porta gia' la forma normalizzata `{tipo, id}` (id stringa), quella che
+  //    `normalizzaBersagli` consegna in applicazione.
+  it('⭐ `bersaglioAperto`: il gesto verso cio\' che e\' gia\' aperto non si offre, gli altri si\'', async () => {
+    const soggetto = { tipo: 'SOGGETTO', id: 'aaaa-1' }
+    const fattura = { tipo: 'FATTURA', id: '820' }
+    const { execute, bersagli } = useApiHandler()
+    await execute(() => Promise.reject(errore(400, envelope({ targets: [soggetto, fattura] }))), {
+      bersaglioAperto: { tipo: 'SOGGETTO', id: 'aaaa-1' },
+    })
+    expect(bersagliOfferti).toEqual([fattura])
+    // `bersagli` resta intero: e' il dato dell'errore, non il gesto.
+    expect(bersagli.value).toEqual([soggetto, fattura])
+  })
+
+  it('`bersaglioAperto` confronta l\'id come stringa, e solo sullo stesso tipo', async () => {
+    const commessa = { tipo: 'COMMESSA', id: '12' }
+    const fattura = { tipo: 'FATTURA', id: '12' }
+    const { execute } = useApiHandler()
+    await execute(() => Promise.reject(errore(400, envelope({ targets: [commessa, fattura] }))), {
+      bersaglioAperto: { tipo: 'FATTURA', id: 12 },
+    })
+    expect(bersagliOfferti).toEqual([commessa])
+  })
+
+  it('senza `bersaglioAperto` si offrono tutti', async () => {
+    const soggetto = { tipo: 'SOGGETTO', id: 'aaaa-1' }
+    const { execute } = useApiHandler()
+    await execute(() => Promise.reject(errore(400, envelope({ targets: [soggetto] }))))
+    expect(bersagliOfferti).toEqual([soggetto])
   })
 
   it('⛔ bersagli irraggiungibili → nessun pulsante, e il toast di prima', async () => {
