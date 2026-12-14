@@ -2,10 +2,11 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-14
 
-**Riparte: la sessione DB col lotto 5 (D1: F8); in parallelo il team BE/FE con la richiesta del §7.5 (riga 6-sexies).
+**Riparte: la sessione DB col lotto 6 (D5, D6: F3, F4, F5, F12, F13 e il resto di F7). In parallelo il team BE/FE con le richieste del §7.5 e del §7.6 (righe 6-sexies e 6-decies).
+Il lotto 5 (D1, D8, D9: `20261214-47` e `-48`, §7.6) è scritto, provato, verificato con `/verifica-db`, applicato su dbdev coi pgTAP verdi come app e la doc rigenerata, e committato il 2026-12-14; con lui `test-funzioni-interne-riservate-v1` diventa verde.
 Il lotto 4 (D3, D4, D7: `20261214-39` … `-43` e `-46`, §7.5) è scritto, provato, verificato con `/verifica-db`,
 applicato su dbdev coi pgTAP verdi come app e la doc rigenerata, e committato il 2026-12-14. I lotti 1 … 3 sono
-committati in `73c0a7223`, compreso `test-funzioni-interne-riservate-v1`, che in CI resta rosso fino al lotto 5.** Il giro è partito il 2026-12-14 col range da
+committati in `73c0a7223`, compreso `test-funzioni-interne-riservate-v1`, rosso in CI fino al lotto 5, che lo fa verde.** Il giro è partito il 2026-12-14 col range da
 `20261214-27` e il via di Tid. La riga 5 è chiusa: sei difetti riprodotti in un pgTAP rosso, F7 verificato sul
 catalogo, D5 e D6 decise come proposto (§2.1, §5). I non verificati del §3
 sono verificati e la documentazione corretta il 2026-12-14, da committare. Il giro di F6 è chiuso: applicato su dbdev, pgTAP del §6.3 verdi, doc rigenerata, committato e
@@ -26,13 +27,17 @@ punti del §3 sono verificati.
 | 4-quater | ~~team BE/FE~~ | ~~La richiesta del §6.4: l'elenco generato dei codici e chi aspetta `E_CODICE_NON_MODIFICABILE` su quelle colonne~~ ✅ 2026-12-14, committata in `fba74400a` | §6.4 | — |
 | 4 | ~~sessione DB~~ | ~~I non verificati del §3: verificarli sul catalogo e correggere la documentazione dove regge~~ ✅ 2026-12-14, da committare | §3 | — |
 | 5 | ~~sessione DB~~ | ~~Ogni difetto del §2 riprodotto con un caso costruito in un pgTAP, prima di scriverne la correzione~~ ✅ 2026-12-14: F1, F2, F8, F9, F10, F11 riprodotti, F7 verificato sul catalogo; F3, F4, F5, F12, F13 si provano col giro (D5, D6) | §2.1 | — |
-| 6 | sessione DB | Il giro di codice, a lotti (§7): lotti 1 (F1), 2 (D2: F9, F10) e 3 (F2, F11) scritti, provati, applicati e verificati il 2026-12-14; lotto 4 (D3, D4, D7) scritto, provato, applicato, verificato e committato il 2026-12-14; poi i lotti 5 e 6 | §7 | — |
+| 6 | sessione DB | Il giro di codice, a lotti (§7): lotti 1 (F1), 2 (D2: F9, F10) e 3 (F2, F11) scritti, provati, applicati e verificati il 2026-12-14; lotti 4 (D3, D4, D7) e 5 (D1, D8, D9) scritti, provati, applicati, verificati e committati il 2026-12-14; poi il lotto 6 | §7 | — |
 | 6-quinquies | ~~`/verifica-db`~~ | ~~Il lotto 4, in una sessione nuova~~ ✅ 2026-12-14 | §7.5 | — |
 | 6-bis | Tid | L'apply di ogni lotto, i suoi pgTAP su dbdev come app, la doc rigenerata: ✅ lotti 1 … 3 il 2026-12-14, committati in `73c0a7223`; ✅ lotto 4 il 2026-12-14 (apply, i pgTAP del §7.5 verdi come app, doc rigenerata, commit) | §7 | — |
 | 6-ter | team BE | La richiesta del §7.3: il catalogo delle policy rigenerato, il suggerimento allineato | §7.3 | — (i lotti 1 … 3 sono committati) |
+| 6-septies | ~~Tid~~ ✅ 2026-12-14 | Lotto 5: D8 (le tre funzioni dei lucchetti restano dell'app?) e D9 (come si adeguano i pgTAP che chiamano una funzione chiusa) | §7.6 | — |
+| 6-octies | ~~`/verifica-db`~~ | ~~Il lotto 5, in una sessione nuova~~ ✅ 2026-12-14 | §7.6 | — |
+| 6-nonies | ~~Tid~~ | ~~Lotto 5: apply, `db-ci-apply`, i sette pgTAP del §7.6 su dbdev come app, doc rigenerata, commit~~ ✅ 2026-12-14 | §7.6 | — |
+| 6-decies | team BE/FE | La richiesta del §7.6: chi chiama per nome le undici funzioni chiuse | §7.6 | — (il lotto 5 è applicato e committato il 2026-12-14) |
 | 6-sexies | team BE/FE | La richiesta del §7.5: il codice nuovo, la colonna nel pannello, i lettori degli stati di fornitura, `fn_cliente_del_pdp` | §7.5 | — (il lotto 4 è applicato e committato il 2026-12-14) |
 
-**Decisioni aperte di Tid**: nessuna. (D1 … D4, F1 e F6 decise il 2026-12-13; D5, D6 e D7 il 2026-12-14; le forme di F2 e F11 il 2026-12-14, §7.3.) **Da committare**: niente. Sono committati: il lotto 4 (§7.5) il 2026-12-14; la documentazione del §1 in `d3edf8b0b`, il giro di F6 in `6e7b42776`, la metà BE del §6.4 in `fba74400a`, i lotti 1 … 3 con i pgTAP del §2.1 e le correzioni del §3 in `73c0a7223`.
+**Decisioni aperte di Tid**: nessuna. (D8 e D9 decise il 2026-12-14, §7.6; D1 … D4, F1 e F6 decise il 2026-12-13; D5, D6 e D7 il 2026-12-14; le forme di F2 e F11 il 2026-12-14, §7.3.) **Da committare**: niente. Sono committati: il lotto 5 (§7.6) il 2026-12-14; il lotto 4 (§7.5) il 2026-12-14; la documentazione del §1 in `d3edf8b0b`, il giro di F6 in `6e7b42776`, la metà BE del §6.4 in `fba74400a`, i lotti 1 … 3 con i pgTAP del §2.1 e le correzioni del §3 in `73c0a7223`.
 
 **Brief vicini verificati**:
 * `work-done/2026/brief-db-accessi-area-clienti` possedeva vesti, iscrizione e porte: è archiviato dal 2026-12-12,
@@ -94,7 +99,14 @@ punti del §3 sono verificati.
   - [x] Lotto 4: apply, pgTAP su dbdev come app, doc rigenerata — 2026-12-14 (Tid)
   - [x] Lotto 4: commit — 2026-12-14
   - [ ] Lotto 4: la richiesta al team BE/FE (§7.5)
-  - [ ] Lotto 5, le funzioni interne (D1: F8)
+  - [x] Lotto 5, le funzioni interne (D1: F8) — 2026-12-14
+    - [x] Il censimento sul catalogo di dbdev: 11 funzioni da chiudere, 3 sospese su D8 — 2026-12-14 (§7.6)
+    - [x] D8 e D9, come proposte — 2026-12-14 (Tid)
+    - [x] Le quattro sedi di §11.8, D8, i pgTAP adeguati (D9), le pagine, la prova sullo scratch — 2026-12-14 (§7.6)
+    - [x] Lotto 5: `/verifica-db`, in una sessione nuova — 2026-12-14 (§7.6, «La verifica»)
+    - [x] Lotto 5: apply, `db-ci-apply`, i sette pgTAP del §7.6 su dbdev come app, doc rigenerata — 2026-12-14 (Tid)
+    - [x] Lotto 5: commit — 2026-12-14
+    - [ ] Lotto 5: la richiesta al team BE/FE (§7.6)
   - [ ] Lotto 6, i lucchetti (F3, F4, F5, F12, F13) e gli altri COMMENT di F7
   - [x] F6: i lock delle sei colonne col codice del loro significato — 2026-12-14, scritto e provato sullo scratch (§6)
   - [x] F6: apply, pgTAP su dbdev come app, doc rigenerata — 2026-12-14 (Tid); su dbdev i sei lucchetti portano i
@@ -264,6 +276,8 @@ catalogo**:
 | D5 | F3, F4, F5, F12: come si riproducono i difetti di concorrenza? | (a) col giro di codice: il pgTAP asserisce la **forma** della cura (il lucchetto giusto nel corpo, come `vendite/test-ordini-lock-cliente`), e la corsa si prova una volta a mano con due sessioni sullo scratch, coi dati committati e poi cancellati, registrando l'esito qui. (b) un pgTAP a due sessioni `dblink` per ciascuno: oggi non si può, perché le fixture dovrebbero essere committate. Proposta: (a). F12 è latente (§2): basta la forma | ✅ (a), come proposto (Tid, 2026-12-14) |
 | D6 | F13: si corregge? | È un costo, non un errore: il trigger di ogni cliente ricalcola gli stessi perimetri senza scrivere. Proposta: sì, nello stesso giro di F12, che tocca lo stesso trigger; la prova è la forma (il trigger del cliente tace quando il PDP gli arriva come copia dall'istanza) | ✅ Sì, come proposto, nel giro di F12 (Tid, 2026-12-14) |
 | D7 | D4: la colonna `config.stati_cliente.fornitura` si può cambiare dopo la nascita dello stato? (emersa scrivendo il lotto 4, 2026-12-14) | No: la ferma il registro dei lucchetti (`E_STATO_CLIENTE_FORNITURA_IMMUTABILE`), alla nascita è libera. La tabella la scrive il pannello di configurazione; l'elenco nel corpo si riconosceva dal codice interno proprio perché il pannello non potesse cambiarlo (`manual/fn_stati_cliente_chiusi`). Cambiarla rifarebbe chi fa anello e chi occupa una chiave anche per i clienti già in quello stato | ✅ (2): si cambia finché nessun cliente è nello stato, con un guard dedicato al posto della riga del registro (Tid, 2026-12-14). Prima: sì al lucchetto, poi la variante: lasciarla cambiare al SUPER_ADMIN? Il rischio non dipende da chi la cambia ma dai clienti già nello stato (la catena non si ricalcola su un cambio di stato, le chiavi cambiano, un cliente senza attivazione resta fuori regola). Proposte: (1) lucchetto per tutti, com'è costruito; (2) si cambia finché nessun cliente è nello stato (un guard dedicato al posto della riga del registro); (3) un verbo del SUPER_ADMIN che controlla e ricalcola. Raccomandata (1), o (2) per correggere uno stato appena creato |
+| D8 | Lotto 5: le tre funzioni dei lucchetti della catena (`fn_chiave_lucchetto_catena_pdp`, `fn_chiave_lucchetto_catena_chiave`, `fn_prendi_lucchetti_catena`) si chiudono? (emersa dal censimento, 2026-12-14) | No: non leggono tabelle, quindi il motivo di F8 non vale, e la cura di F12 le fa chiamare da un trigger INVOKER che gira come app. Il motivo si scrive nel loro COMMENT (§7.6) | ✅ Come proposto (Tid, 2026-12-14) |
+| D9 | Lotto 5: come si adeguano i pgTAP che chiamano per nome una funzione chiusa? (2026-12-14) | (a) `pgtap-runner: owner` dove la funzione è il soggetto del file e non ci sono casi di RLS; (b) altrimenti il caso passa per il lettore pubblico che la chiama, e resta come app (§7.6) | ✅ Come proposto (Tid, 2026-12-14) |
 
 ---
 
@@ -690,3 +704,168 @@ rigenerata; committato lo stesso giorno.
 4. D4/M3: confermare che `anagrafiche.fn_cliente_del_pdp` non ha chiamanti nel backend (da DB non si vede).
 5. D3: niente da cambiare. Il backend legge già la check per proporre la verifica, e ora la propone al
    SUPER_ADMIN anche sul soggetto che nessuna azienda serve.
+
+### 7.6 Lotto 5 — le funzioni interne di `anagrafiche` (D1: F8; 2026-12-14)
+
+**Il censimento** (catalogo di dbdev, 2026-12-14). D1 lo vuole su tutte le funzioni interne dello schema, non
+solo sulle otto di F8. Le funzioni trigger sono escluse: l'`EXECUTE` si guarda quando si crea il trigger, non quando
+scatta. Il metodo è un punto fisso sul grafo dei chiamanti, letti dai corpi (`prosrc`). Una funzione è
+**interna** se:
+
+* ha almeno un chiamante e nessuna vista, policy, `CHECK` o default la nomina;
+* ogni chiamante gira come proprietario, cioè è una `DEFINER`, un trigger su una tabella che l'app non scrive,
+  oppure una funzione già chiusa all'app o chiusa nello stesso giro.
+
+Un chiamante INVOKER che l'app esegue, o un trigger INVOKER su una tabella che l'app scrive, gira come app, e
+allora la funzione resta dell'app.
+
+Dal punto fisso escono 16 INVOKER e 6 DEFINER fra quelle aperte all'app. Il COMMENT le divide in due gruppi: gli
+aiutanti, e i verbi o le letture che il backend chiama per nome (da DB non si vede, D1).
+
+| Funzione | Sicurezza | Chiamanti | Esito |
+| --- | --- | --- | --- |
+| `fn_credenziale_di_altra_persona` | INVOKER | `fn_esito_conferma_iscrizione` (chiusa), `fn_guard_credenziale_stessa_persona` (chiusa qui) | si chiude (F8) |
+| `fn_guard_credenziale_stessa_persona` | INVOKER | `fn_applica_crea_operatore` (chiusa), `fn_invita_veste` | si chiude (F8) |
+| `fn_guard_riuso_credenziale_confermato` | INVOKER | `fn_applica_crea_operatore` (chiusa), `fn_invita_veste` | si chiude (F8) |
+| `fn_guard_gestione_veste` | INVOKER | `fn_invita_veste`, `fn_revoca_veste`, `fn_segna_invito_inviato`, `fn_togli_revoca_veste` | si chiude (F8) |
+| `fn_iscrizione_cliente_proposto` | INVOKER | `fn_applica_conferma_iscrizione` (chiusa) | si chiude (F8) |
+| `fn_utility_aperte_iscrizione` | INVOKER | `fn_registra_iscrizione` | si chiude (F8) |
+| `fn_crea_indirizzi_operatore` | INVOKER | `fn_applica_crea_operatore` (chiusa), `fn_crea_primo_amministratore` | si chiude |
+| `fn_check_ba_coppia_emittente_omogenea` | INVOKER | `fn_guard_albero_ba_emittente`, `fn_guard_istanza_ba_emittente` | si chiude |
+| `fn_aziende_dei_conti_del_soggetto` | DEFINER | `fn_check_verifica_soggetto`, `fn_check_correzione_id_fiscale` | si chiude: vede tutti i conti oltre la RLS |
+| `fn_get_storia_emittente_ba` | DEFINER | `script.fn_check_ba_cambio_emittente` (`script.fn_check_famiglia_documento_disattivabile` la nomina solo in un commento: falso positivo di `prosrc`, `/verifica-db` 2026-12-14) | si chiude: conta i documenti oltre la RLS |
+| `fn_soggetto_ha_documento_fiscale` | DEFINER | `fn_check_correzione_id_fiscale` | si chiude: guarda i documenti delle altre aziende |
+| `fn_chiave_lucchetto_catena_pdp`, `fn_chiave_lucchetto_catena_chiave`, `fn_prendi_lucchetti_catena` | INVOKER | i ricalcoli della catena e i due trigger `DEFINER` della catena | **D8** |
+| `fn_check_elimina_dati_societari` | INVOKER | `fn_elimina_dati_societari` | resta: il COMMENT dice che la legge anche «chi spegne l'azione» |
+| `fn_copia_indirizzo_soggetto_su_ruolo`, `fn_crea_fornitore` | INVOKER | la conferma dell'iscrizione; il provisioning di sviluppo | restano: sono verbi (il gesto «Copia come…»; la madre del fornitore, gemella di `fn_crea_psp` e `fn_crea_vettore`) |
+| `fn_annulla_movimento_titolo_iva` | INVOKER | nessuno: il chiamante trovato è un falso positivo | resta: madre dell'app, con un `GRANT` esplicito |
+| `fn_sync_auth_user_expired` | INVOKER | il job pgAgent | resta: la chiama anche il management command Django |
+| `fn_check_verifica_soggetto`, `fn_clienti_stessa_chiave`, `fn_revoca_veste` | DEFINER | — | restano: la check la legge il backend (lotto 4, richiesta 5), la chiave l'avviso del pre-contrattuale (BE), la revoca è un verbo |
+| `fn_check_decisione_iscrizione` | INVOKER | — | resta: la legge `vw_iscrizioni_azioni`, `security_invoker` (controprova del test, 7) |
+
+Non entrano nel lotto le funzioni che l'app raggiunge da un chiamante che gira come app. Per esempio
+`fn_tipo_indirizzo_ammesso_per_natura` è chiamata dai guard INVOKER degli indirizzi, e
+`fn_plafond_restituibile` dal guard dei movimenti del plafond.
+
+**Le sedi** (linee-guida-sql §11.8): il forward `90_end` (`REVOKE … FROM PUBLIC` e poi `FROM zeroerp_app`), le
+voci in `v_fn_riservate` del loop `90_end/ci_apply/20260205-41` con l'intestazione, il blocco «LA PORTA SULLE
+FUNZIONI» di `scripts/sql/provision_zeroerp.sql`, e il pgTAP di postura, cioè `test-funzioni-interne-riservate-v1`
+allargato all'elenco chiuso.
+
+**I pgTAP che chiamano per nome una funzione da chiudere, come app** (su dbdev si lanciano come app; i tre file
+che le nominano solo nei commenti o nel catalogo non cambiano):
+
+| pgTAP | Casi | Che cosa chiama |
+| --- | --- | --- |
+| `anagrafiche/test-utility-aperte-iscrizione-v1` (plan 11) | 4, 6, 11 e altri: la funzione è il soggetto del file | `fn_utility_aperte_iscrizione` |
+| `anagrafiche/test-guard-albero-ba-omogeneo-v1` (plan 12) | 7 | `fn_check_ba_coppia_emittente_omogenea` |
+| `anagrafiche/test-soggetti-finestra-id-fiscale-v1` (plan 24) | 14, 19 | `fn_soggetto_ha_documento_fiscale` |
+| `anagrafiche/test-ba-cambio-emittente-storia-v1` (plan 15), `anagrafiche/test-ba-storia-qualunque-documento-v1` (plan 7) | i conteggi della storia | `fn_get_storia_emittente_ba` |
+| `vendite/test-famiglie-documento-crud-v1` (plan 28) | 27 | `fn_get_storia_emittente_ba` |
+| `anagrafiche/test-catena-istanze-v1` (plan 35) | 32-35 | le tre funzioni dei lucchetti (D8) |
+
+**D8, le tre funzioni dei lucchetti della catena** (✅ come proposto, Tid, 2026-12-14). Il censimento le trova interne, ma non leggono tabelle: due
+calcolano una chiave, la terza prende lucchetti `pg_advisory_xact_lock`. Il motivo di F8 («risponderebbero sotto
+la RLS») per loro non vale. Inoltre la cura di F12 nel lotto 6 fa prendere i lucchetti a
+`trgfn_clienti_ricalcola_catena_istanze` con `fn_prendi_lucchetti_catena`, e quel trigger è INVOKER su una tabella
+che l'app scrive. Chiuse oggi, il lotto 6 dovrebbe riaprirle oppure fare il trigger `DEFINER`. Proposta: restano
+dell'app, col motivo scritto nel loro COMMENT. I casi 32-35 di `test-catena-istanze-v1` non cambiano.
+
+**D9, i pgTAP che chiamano per nome una funzione chiusa** (✅ come proposto, Tid, 2026-12-14). Proposta, in due forme a seconda del file:
+
+* (a) se la funzione è il soggetto del file e il file non ha casi di RLS, il file passa a `pgtap-runner: owner`,
+  col motivo. Vale per `test-utility-aperte-iscrizione-v1`, che è INVOKER e non fa casi per perimetro;
+* (b) se il caso prova che una `DEFINER` vede oltre la RLS, la prova da proprietario diventa verde per
+  sottrazione. Allora il caso passa per il lettore pubblico che la chiama, e resta come app:
+  * la storia, da `script.fn_check_ba_cambio_emittente`, che ne compone la frase;
+  * il documento fiscale, da `fn_check_correzione_id_fiscale`;
+  * il caso 7 dell'albero, dal guard, cioè da una scrittura rifiutata;
+  * il caso 27 delle famiglie, dalla stessa `script.fn_check_ba_cambio_emittente`, su un conto con una commessa.
+
+  Che la funzione sia chiusa all'app lo asserisce il pgTAP di postura. La forma `DEFINER` la asserisce il
+  catalogo dove il caso parla di RLS: il caso 1 di `test-soggetti-finestra-id-fiscale-v1`, e il 12 di
+  `test-guard-albero-ba-omogeneo-v1` per i due guard dell'albero (aggiunto dalla `/verifica-db`, 2026-12-14).
+
+**Guide e note** (`scripts/guide_coinvolte.py` sulle 12 funzioni, 2026-12-14): `risorse-umane-e-accessi`,
+`architettura-multi-face-auth`, `generazione-cliente`, `architettura-permessi-e-autorizzazioni`,
+`emittenti-fiscali` e le note `_credenziale-dell-email`, `_emittente-del-billing-account`,
+`_identificativo-fiscale`, `_iscrizione`, `_catena-delle-istanze`, `_veste-esterna` sono **coerenti**: nessuna
+dice chi esegue queste funzioni. La postura va scritta nelle pagine `manual/` delle funzioni chiuse, col lotto.
+
+**Garanzie ritirate**: nessuna. Il lotto toglie un privilegio, non una proprietà che un lettore dia per scontata.
+Il backend riceve l'elenco delle funzioni chiuse (D1: si adegua dopo, senza censimento preventivo).
+
+**Scritto e provato (sessione DB, 2026-12-14).**
+
+| File | Che cosa |
+| --- | --- |
+| `90_end/20261214-47-postura-funzioni-interne-anagrafiche` | il forward: `REVOKE EXECUTE` delle undici funzioni `FROM PUBLIC`, e anche `FROM zeroerp_app` dove il ruolo c'è. Firme ancorate, preCondition sul catalogo (le undici esistono), rollback che riapre all'app |
+| `90_end/ci_apply/20260205-41` | le undici voci in `v_fn_riservate` e la sezione in testata. È `runOnChange` in `ci_apply` (§11.1): si cambia sul posto |
+| `scripts/sql/provision_zeroerp.sql` | le undici voci nel blocco «LA PORTA SULLE FUNZIONI» |
+| `20_code/anagrafiche/20261214-48-comment-lucchetti-catena-restano-dell-app` | D8: il COMMENT delle tre funzioni dei lucchetti dice perché restano dell'app. Dice solo il motivo di oggi (non leggono tabelle); il trigger INVOKER del lotto 6 non c'è ancora |
+| `anagrafiche/test-funzioni-interne-riservate-v1` | il pgTAP di postura, da plan 7 a plan 13: 1-11 le chiuse, 12 la check dell'iscrizione, 13 i lucchetti (D8) |
+| D9 (a): `anagrafiche/test-utility-aperte-iscrizione-v1` | `pgtap-runner: owner`, col motivo |
+| D9 (b): `anagrafiche/test-guard-albero-ba-omogeneo-v1` (7), `anagrafiche/test-soggetti-finestra-id-fiscale-v1` (14, 19), `anagrafiche/test-ba-cambio-emittente-storia-v1` (2, 4), `anagrafiche/test-ba-storia-qualunque-documento-v1` (5), `vendite/test-famiglie-documento-crud-v1` (27) | il caso passa dal lettore pubblico. Il 7 dal guard, con una scrittura rifiutata. Il 14 e il 19 da `fn_check_correzione_id_fiscale`. I conteggi della storia dal `dettaglio.storia` di `script.fn_check_ba_cambio_emittente`. Il 2 della storia da `fn_ba_ha_storia_emittente`, perché senza storia la check esce prima di contare. Il 27 costruisce un conto con una commessa, perché la check arrivi al giro delle famiglie |
+| 14 pagine `manual/` | le undici chiuse dicono «riservata al proprietario», con la voce nei test e nelle note di migrazione; le tre dei lucchetti dicono perché restano dell'app |
+
+⚠️ **Il caso 7 dell'albero non distingue un guard che vede da uno cieco**, e non lo faceva nemmeno prima con la
+chiamata diretta. «Azienda non risolta» dà `false`, e il guard rifiuta lo stesso. Che veda oltre la RLS lo dice la
+forma: `fn_guard_albero_ba_emittente` è `DEFINER`. È scritto nel test. Non è un difetto nuovo di questo lotto.
+
+**Prova (scratch, 2026-12-14)**: i due changeSet in ordine fase → numero, come proprietario.
+
+| pgTAP | Senza | Con |
+| --- | --- | --- |
+| `anagrafiche/test-funzioni-interne-riservate-v1` | 2 ok, 11 rossi (la riproduzione) | 13/13 |
+| `anagrafiche/test-utility-aperte-iscrizione-v1` | 11/11 | 11/11 |
+| `anagrafiche/test-guard-albero-ba-omogeneo-v1` | 12/12 | 12/12; 13/13 col caso 12 della `/verifica-db` |
+| `anagrafiche/test-soggetti-finestra-id-fiscale-v1` | 24/24 | 24/24 |
+| `anagrafiche/test-ba-cambio-emittente-storia-v1` | 15/15 | 15/15 (anche dopo il caso 4 rafforzato dalla `/verifica-db`) |
+| `anagrafiche/test-ba-storia-qualunque-documento-v1` | 7/7 | 7/7 |
+| `vendite/test-famiglie-documento-crud-v1` | 28/28 | 28/28 |
+| `anagrafiche/test-catena-istanze-v1` | 34/35 | 34/35 (16: rosso da proprietario per costruzione, noto dal lotto 4) |
+| `dbops/test-definer-senza-public-v1` | 5/5 | 5/5 |
+
+⚠️ La prova gira come proprietario, che esegue tutto: non vede il `42501` che i casi riscritti evitano. Lo vede solo
+la corsa come app su dbdev, dopo l'apply. Per questo, nella riga di Tid, i sette file adeguati vanno lanciati
+**come app**. Cancelli statici verdi: forme, COMMENT al presente, letterali, timestamp, runOnChange,
+preCondition/seed, DDL su trigger di automazione, GRANT batch, v1 congelato, preambolo e testo di catalogo dei pgTAP.
+
+**La verifica (`/verifica-db`, sessione nuova, 2026-12-14).** Il censimento regge: i chiamanti letti da `prosrc`
+su dbdev sono quelli della tabella, `pg_depend` non trova chiamanti `BEGIN ATOMIC`, viste o policy, nessuna delle
+undici ha overload. I pgTAP che le chiamano per nome senza essere adeguati (`test-crea-primo-amministratore-v1`,
+`test-iscrizione-v1`) girano già da proprietario; gli altri le nominano solo nei commenti o nel catalogo. I COMMENT
+del `-48` sono quelli vivi più la frase del motivo. Corretto:
+
+* il censimento dava a `fn_get_storia_emittente_ba` un secondo chiamante,
+  `script.fn_check_famiglia_documento_disattivabile`, che la nomina solo in un commento. Il caso 27 delle famiglie,
+  infatti, passa da `script.fn_check_ba_cambio_emittente`; tabella e D9 allineate;
+* `test-guard-albero-ba-omogeneo-v1`: il 7 riscritto non distingue un guard che vede da uno cieco, e il commento
+  rimandava alla forma `DEFINER` del guard senza che un caso la asserisse. Nasce il 12, la forma dei due guard
+  dell'albero (plan 13; l'intestazione diceva ancora plan 8);
+* `test-ba-cambio-emittente-storia-v1`: il 2 asseriva con la chiamata diretta che le famiglie a zero non escono, e
+  riscritto non lo dice più. Il 4 ora asserisce l'insieme intero della storia (`COMMESSA:1` e nient'altro);
+* le 14 pagine `manual/` non avevano la data di revisione aggiornata.
+
+Prova: i due changeSet sullo scratch con l'albero (13/13), la storia (15/15) e la postura (da 2/13 a 13/13).
+
+**Su dbdev (Tid, 2026-12-14)**: `20261214-47` e `-48` applicati, `db-ci-apply` passato; i pgTAP del lotto verdi
+come app; doc rigenerata; committato lo stesso giorno.
+
+**Richiesta al team BE/FE** (D1: il backend si adegua dopo, senza censimento preventivo; il DB cambia per primo).
+Dopo l'apply, queste funzioni rispondono `42501` (permesso negato) a una chiamata per nome dell'app:
+
+* `anagrafiche.fn_credenziale_di_altra_persona`, `fn_guard_credenziale_stessa_persona`,
+  `fn_guard_riuso_credenziale_confermato`, `fn_guard_gestione_veste`;
+* `anagrafiche.fn_iscrizione_cliente_proposto`, `fn_utility_aperte_iscrizione`;
+* `anagrafiche.fn_crea_indirizzi_operatore`, `fn_check_ba_coppia_emittente_omogenea`;
+* `anagrafiche.fn_aziende_dei_conti_del_soggetto`, `fn_get_storia_emittente_ba`, `fn_soggetto_ha_documento_fiscale`.
+
+Va censito chi nel backend le chiama per nome: va cercato per nome in tutto `backend/`, non solo nei file noti. Chi
+le chiama passa dal verbo o dalla check pubblica:
+* la storia del conto da `script.fn_check_ba_cambio_emittente`;
+* il documento fiscale e le aziende dei conti da `anagrafiche.fn_check_correzione_id_fiscale` e
+  `anagrafiche.fn_check_verifica_soggetto`;
+* le utility aperte e il cliente proposto da `anagrafiche.fn_registra_iscrizione` e dai verbi della conferma.
+
+Se una lettura non ha un verbo che la porti, la richiesta torna al DB.

@@ -49,7 +49,7 @@
 --   12) ... e quella dell'altro soggetto, dal lato del figlio
 --   13) ⛔ l'operatore di A corregge S: E_SOGGETTO_ID_FISCALE_GERARCHIA_CONTI
 --   La finestra chiusa dal documento (Q-FI-1); il suo motivo parla per primo
---   14) la bozza prende l'istantanea: il cliente e l'azienda hanno un documento fiscale
+--   14) la bozza prende l'istantanea: la check del cliente e quella dell'azienda dicono il documento fiscale
 --   15) ⛔ l'operatore di A corregge: E_SOGGETTO_ID_FISCALE_DOCUMENTO_FISCALE
 --   16) il form dell'operatore di A spegne la partita IVA
 --   16-bis) ⛔ senza il livello TUTTO, a finestra chiusa: E_SOGGETTO_ID_FISCALE_IMMUTABILE, non il motivo
@@ -58,7 +58,7 @@
 --   17) per lui la finestra non c'e': la check e' vuota anche col documento e la gerarchia
 --   La chiamata e la verifica
 --   18) ⛔ id NULL: E_SCRIPT_CHIAMATA_NON_VALIDA
---   19) soggetto inesistente: [] e il BB non trova documenti
+--   19) soggetto inesistente: la check e' vuota, nemmeno il documento fiscale
 --   20) la verifica (L3) legge i conti dal BB: per A nessun motivo
 --   21) ... per B il suo motivo
 -- ------------------------------------------------------------
@@ -256,12 +256,15 @@ SELECT is(
 -- La bozza prende l'istantanea come al passo DRAFT del lotto.
 SELECT vendite.fn_snapshot_intestazione_fattura((SELECT fattura_id FROM t_f));
 
+-- ⭐ Dal 2026-12-14 fn_soggetto_ha_documento_fiscale e' riservata al proprietario
+--   (90_end/20261214-47, brief-db-revisione-anagrafiche-fix §7.6, D9): il caso la
+--   legge dalla check che la chiama, come app.
 SELECT is(
   jsonb_build_array(
-    anagrafiche.fn_soggetto_ha_documento_fiscale((SELECT soggetto_id FROM t_s)),
-    anagrafiche.fn_soggetto_ha_documento_fiscale((SELECT soggetto_id FROM t_ea))),
-  '[true, true]'::jsonb,
-  '14) la bozza con l''istantanea: il cliente e l''azienda hanno un documento fiscale');
+    anagrafiche.fn_check_correzione_id_fiscale((SELECT soggetto_id FROM t_s)) -> 0 ->> 'codice',
+    anagrafiche.fn_check_correzione_id_fiscale((SELECT soggetto_id FROM t_ea)) -> 0 ->> 'codice'),
+  '["E_SOGGETTO_ID_FISCALE_DOCUMENTO_FISCALE", "E_SOGGETTO_ID_FISCALE_DOCUMENTO_FISCALE"]'::jsonb,
+  '14) la bozza con l''istantanea: la check del cliente e quella dell''azienda dicono il documento fiscale');
 
 SELECT is(
   dbops.fn_pgtap_codice_errore(format(
@@ -318,11 +321,9 @@ SELECT is(
   '18) soggetto NULL: chiamata non valida');
 
 SELECT is(
-  jsonb_build_array(
-    anagrafiche.fn_check_correzione_id_fiscale(uuidv7()),
-    anagrafiche.fn_soggetto_ha_documento_fiscale(uuidv7())),
-  '[[], false]'::jsonb,
-  '19) soggetto inesistente: nessun motivo, nessun documento');
+  anagrafiche.fn_check_correzione_id_fiscale(uuidv7()),
+  '[]'::jsonb,
+  '19) soggetto inesistente: nessun motivo, nemmeno il documento fiscale');
 
 SELECT is(
   anagrafiche.fn_check_verifica_soggetto((SELECT soggetto_id FROM t_s)),

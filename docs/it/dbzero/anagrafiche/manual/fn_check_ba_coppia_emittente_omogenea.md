@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_check_ba_coppia_emittente_omogenea`
 
-> **Ultimo aggiornamento**: 26 novembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -21,6 +21,8 @@
 `anagrafiche.fn_check_ba_coppia_emittente_omogenea` risponde sì o no: questi due billing account sono della
 stessa azienda? Non solleva un verdetto proprio: è il confronto su cui poggiano il guard dell'albero e quello
 dell'istanza.
+
+È **riservata al proprietario**: l'applicazione non la esegue per nome, e ci arriva solo attraverso i due guard dell'albero dei billing account.
 
 ---
 
@@ -55,6 +57,7 @@ dal verso, e per due billing account della stessa istanza vale identico.
 * `db/pgtap/anagrafiche/test-guard-albero-ba-omogeneo-v1.sql` — alberi omogenei che passano, coppie miste in
   ogni verso rifiutate dai guard che la chiamano, due alberi separati dello stesso soggetto ammessi; lo
   spostamento della predefinita lascia padre e figlio sulla loro azienda.
+* `db/pgtap/anagrafiche/test-funzioni-interne-riservate-v1.sql` — né l'applicazione né `PUBLIC` la eseguono.
 
 ---
 
@@ -64,6 +67,7 @@ dal verso, e per due billing account della stessa istanza vale identico.
 * 2026-10-08 — diventa anche il confronto dei billing account della stessa istanza.
 * 2026-11-26 — con ogni billing account collegato il confronto risponde sempre col collegamento: il caso del
   billing account scollegato confrontato con l'azienda di chi agisce non esiste più.
+* 2026-12-14 — riservata al proprietario: l'applicazione non la esegue (`brief-db-revisione-anagrafiche-fix`).
 
 ---
 

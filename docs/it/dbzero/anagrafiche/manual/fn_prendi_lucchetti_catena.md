@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_prendi_lucchetti_catena`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -21,6 +21,8 @@
 
 `anagrafiche.fn_prendi_lucchetti_catena` prende in un colpo i lucchetti di transazione della catena delle
 istanze che un'istruzione userà, in ordine crescente, una volta ciascuno, saltando i valori vuoti.
+
+Resta **eseguibile dall'applicazione**, anche se oggi la chiamano solo funzioni che girano come il proprietario: non legge tabelle, e le regole di visibilità non ne cambiano la risposta.
 
 ---
 
@@ -55,6 +57,7 @@ Nessuno.
 ### Test
 
 * `db/pgtap/anagrafiche/test-catena-istanze-v1.sql` (35) — i valori vuoti e i doppioni saltati, il lucchetto preso.
+* `db/pgtap/anagrafiche/test-funzioni-interne-riservate-v1.sql` — l'applicazione la esegue (13).
 
 L'ordine fra due sessioni un pgTAP non lo vede, perché gira in una transazione sola: il test presidia che
 trigger e ricalcoli usino lo stesso numero, senza il quale l'ordine non serve.

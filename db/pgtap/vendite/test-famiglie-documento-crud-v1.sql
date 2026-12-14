@@ -44,7 +44,8 @@
 --     salva NULL — l'ordine di acquisto, la cui controparte non e' un cliente
 -- 26) ⭐ ...e normalizza la stringa vuota a NULL, come per la serie
 -- 27) ⭐ le due funzioni della storia emittente REGGONO una famiglia senza BA: la
---     saltano nella query che sceglie, e il format() non vede mai un NULL
+--     saltano nella query che sceglie, e il format() non vede mai un NULL (dalla
+--     check del cambio di emittente, su un conto con una commessa)
 -- 28) ⛔ ...e il guard di struttura la conta ancora fra le colonne immutabili:
 --     NULL -> valore su una famiglia con registri e' un cambio, e viene rifiutato
 --
@@ -441,15 +442,28 @@ SELECT is(
 -- ⭐ Il punto in cui il difetto avrebbe morso: le due funzioni compongono SQL
 --   dinamico con %I, e format('%I', NULL) solleva un errore di PostgreSQL senza
 --   codice di dominio. Con la famiglia senza BA ATTIVA nel catalogo, il giro
---   della storia deve passarci sopra senza fiatare. Il BA e' un id qualunque:
---   il giro e' sulle famiglie, non sui documenti.
-SELECT lives_ok(
-    $$SELECT anagrafiche.fn_ba_ha_storia_emittente(
-            (SELECT COALESCE(max(id), 1) FROM anagrafiche.billing_account)),
-            count(*)
-       FROM anagrafiche.fn_get_storia_emittente_ba(
-            (SELECT COALESCE(max(id), 1) FROM anagrafiche.billing_account))$$,
-    '27) fn_ba_ha_storia_emittente e fn_get_storia_emittente_ba reggono una famiglia attiva senza billing account');
+--   della storia deve passarci sopra senza fiatare.
+-- ⭐ Dal 2026-12-14 anagrafiche.fn_get_storia_emittente_ba e' riservata al
+--   proprietario (90_end/20261214-47, brief-db-revisione-anagrafiche-fix §7.6,
+--   D9): il giro si raggiunge dalla check che lo chiama,
+--   script.fn_check_ba_cambio_emittente, come app. La check conta la storia
+--   solo quando c'e', dopo anagrafiche.fn_ba_ha_storia_emittente: il caso
+--   costruisce un conto con una commessa e un cambio verso un'altra azienda, e
+--   il motivo della storia nella risposta dice che il giro e' passato.
+CREATE TEMP TABLE _storia_mondo AS
+SELECT m.billing_account_id, m.utility_id, m.emittente_soggetto_ruolo_id AS emittente_sr_ok,
+       (SELECT e.soggetto_ruolo_id FROM dbops.fn_pgtap_crea_emittente() e) AS emittente_sr_altro
+  FROM dbops.fn_pgtap_crea_mondo_cliente('Famiglia senza BA, storia') m;
+
+INSERT INTO vendite.commesse (codice, billing_account_id, utility_id)
+SELECT 'TST-FAM-NOBA-CMM-01', t.billing_account_id, t.utility_id FROM _storia_mondo t;
+
+SELECT is(
+    (SELECT script.fn_check_ba_cambio_emittente(
+                t.billing_account_id, t.emittente_sr_ok, t.emittente_sr_altro) -> 0 ->> 'codice'
+       FROM _storia_mondo t),
+    'E_BA_EMITTENTE_CON_STORIA',
+    '27) il giro della storia regge una famiglia attiva senza billing account');
 
 -- ⛔ La famiglia della 25 ha appena ricevuto i suoi registri (ne ha uno per
 --   emittente): cambiare colonna_billing_account da NULL a un valore e' un

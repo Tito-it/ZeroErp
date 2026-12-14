@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_utility_aperte_iscrizione`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -26,6 +26,8 @@
 `anagrafiche.fn_utility_aperte_iscrizione` elenca le utility che un'azienda apre a chi si iscrive da sé dalle sue
 porte, in ordine di descrizione. Nessuna riga vuol dire iscrizione chiusa; una sola è l'utility del conto, senza
 scelta.
+
+È **riservata al proprietario**: l'applicazione non la esegue per nome, e ci arriva solo attraverso il verbo che registra la domanda d'iscrizione.
 
 ---
 
@@ -54,12 +56,14 @@ utility, non questa funzione.
   chiusa; l'azienda mancante è rifiutata.
 * `db/pgtap/anagrafiche/test-iscrizione-v1.sql` (6-8) — la domanda con nessuna utility aperta, con una non aperta, con
   due aperte e nessuna scelta.
+* `db/pgtap/anagrafiche/test-funzioni-interne-riservate-v1.sql` — né l'applicazione né `PUBLIC` la eseguono.
 
 ---
 
 ### Note di migrazione
 
 * 2026-12-04 — nasce, con la colonna `aperta_iscrizione` e i due guard del PDP.
+* 2026-12-14 — riservata al proprietario: l'applicazione non la esegue (`brief-db-revisione-anagrafiche-fix`).
 
 ---
 

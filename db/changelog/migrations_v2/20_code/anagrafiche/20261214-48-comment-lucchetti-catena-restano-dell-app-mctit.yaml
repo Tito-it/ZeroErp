@@ -1,0 +1,67 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I LUCCHETTI DELLA CATENA RESTANO DELL'APP: IL COMMENT LO DICE
+#   anagrafiche.fn_chiave_lucchetto_catena_pdp,
+#   anagrafiche.fn_chiave_lucchetto_catena_chiave,
+#   anagrafiche.fn_prendi_lucchetti_catena: solo il COMMENT.
+#   Brief: brief-db-revisione-anagrafiche-fix §5 D8, §7.6.
+#
+# -- PERCHE' --------------------------------------------------------------
+#   Il censimento delle funzioni interne di anagrafiche (lotto 5) le trova
+#   chiamate solo da funzioni DEFINER, eppure restano eseguibili dall'app: non
+#   leggono tabelle, quindi non danno una risposta diversa sotto la RLS (il
+#   motivo di F8 per loro non vale). In piu' la cura di F12 (lotto 6) le fara'
+#   chiamare da un trigger INVOKER che gira come app. Il COMMENT dice il
+#   motivo di oggi, perche' chi rifa' il censimento non le chiuda. Il corpo
+#   non cambia.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261214-48-comment-lucchetti-catena-restano-dell-app-mctit.yaml
+
+  - changeSet:
+      id: 20261214-48-comment-lucchetti-catena-restano-dell-app
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        COMMENT delle tre funzioni dei lucchetti della catena delle istanze: restano eseguibili dall'app, e il
+        perche'. Brief: brief-db-revisione-anagrafiche-fix §5 D8.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION anagrafiche.fn_chiave_lucchetto_catena_pdp(anagrafiche.istanze_utilities.pdp_id%TYPE) IS
+                'La chiave del lucchetto di transazione (pg_advisory_xact_lock) della catena delle istanze di un
+              punto di prelievo. Sede unica: la legge anagrafiche.fn_ricalcola_catena_istanze_pdp, e chi prende piu''
+              lucchetti di catena in un''istruzione la passa ad anagrafiche.fn_prendi_lucchetti_catena. Un PDP NULL da''
+              NULL (nessun lucchetto). Resta eseguibile dall''app: e'' un calcolo che non legge tabelle, e la RLS non ne
+              cambia la risposta.';
+
+              COMMENT ON FUNCTION anagrafiche.fn_chiave_lucchetto_catena_chiave(anagrafiche.clienti.soggetto_ruolo_id%TYPE, anagrafiche.clienti.utility_id%TYPE, anagrafiche.emittenti_fiscali_billing_account.emittente_soggetto_ruolo_id%TYPE) IS
+                'La chiave del lucchetto di transazione della catena delle istanze fittizie di una chiave del cliente
+              manuale (soggetto + utility + azienda dell''installazione). Sede unica: la legge
+              anagrafiche.fn_ricalcola_catena_istanze_chiave, e chi prende piu'' lucchetti di catena in un''istruzione la
+              passa ad anagrafiche.fn_prendi_lucchetti_catena. Una parte NULL da'' NULL (nessun lucchetto). Resta
+              eseguibile dall''app: e'' un calcolo che non legge tabelle, e la RLS non ne cambia la risposta.';
+
+              -- p_chiavi: chiavi di pg_advisory_xact_lock, nessuna colonna le porta.
+              COMMENT ON FUNCTION anagrafiche.fn_prendi_lucchetti_catena(bigint[]) IS
+                'Prende i lucchetti di transazione della catena delle istanze passati (le chiavi di
+              anagrafiche.fn_chiave_lucchetto_catena_pdp e anagrafiche.fn_chiave_lucchetto_catena_chiave), in ordine
+              crescente, una volta ciascuno, saltando i NULL. Chi in un''istruzione ricalcola piu'' di un perimetro li
+              prende tutti qui, prima di cominciare: due istruzioni con gli stessi perimetri in ordine opposto non si
+              aspettano a vicenda. Non toglie il deadlock fra un lucchetto preso da un''istruzione precedente della stessa
+              transazione e uno di un''altra: PostgreSQL lo risolve annullandone una (40P01). La chiamano i trigger
+              anagrafiche.trgfn_istanze_utilities_ricalcola_catena e anagrafiche.trgfn_efba_ricalcola_catena_istanze.
+              Resta eseguibile dall''app: non legge tabelle, e la RLS non cambia che cosa fa.';
+      rollback:
+        - empty

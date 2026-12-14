@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_get_storia_emittente_ba`
 
-> **Ultimo aggiornamento**: 26 novembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -19,6 +19,8 @@
 
 `anagrafiche.fn_get_storia_emittente_ba` dice quanta storia ha un billing account e di che specie: una riga per
 ogni famiglia di documento che ne ha almeno uno, in qualunque stato e anche in bozza, col conteggio. Nessuna riga vuol dire nessuna storia.
+
+È **riservata al proprietario**: l'applicazione non la esegue per nome, e ci arriva solo attraverso la check del cambio di emittente, `script.fn_check_ba_cambio_emittente`.
 
 ---
 
@@ -51,6 +53,7 @@ regole di visibilità.
   nato; una commessa conta sotto la sua famiglia, e la frase nomina la specie.
 * `db/pgtap/anagrafiche/test-ba-storia-qualunque-documento-v1.sql` — il DDT conta sotto la sua famiglia già in
   bozza, e la frase nomina la specie del documento che blocca.
+* `db/pgtap/anagrafiche/test-funzioni-interne-riservate-v1.sql` — né l'applicazione né `PUBLIC` la eseguono.
 
 ---
 
@@ -62,6 +65,7 @@ regole di visibilità.
 * 2026-10-20 — la tabella di ogni famiglia è quella della sua sorgente, e il codice della famiglia è quello
   della sorgente.
 * 2026-11-26 — conta qualunque documento, anche in bozza: prima contava solo i documenti numerati.
+* 2026-12-14 — riservata al proprietario: l'applicazione non la esegue (`brief-db-revisione-anagrafiche-fix`).
 
 ---
 

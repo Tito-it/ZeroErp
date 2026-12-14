@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_aziende_dei_conti_del_soggetto`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -25,6 +25,8 @@
 
 `anagrafiche.fn_aziende_dei_conti_del_soggetto` elenca i billing account di un soggetto, di qualunque suo ruolo,
 ciascuno con l'azienda del suo collegamento: è il percorso unico delle domande sul perimetro del soggetto.
+
+È **riservata al proprietario**: l'applicazione non la esegue per nome, e ci arriva solo attraverso le due check sul perimetro del soggetto, la verifica e la correzione dell'identificativo fiscale.
 
 ---
 
@@ -68,12 +70,14 @@ Nessuno.
 * `db/pgtap/anagrafiche/test-soggetti-finestra-id-fiscale-v1.sql` (1, 8-10, 20, 21) — `STABLE` e
   `SECURITY DEFINER`; letta dalla finestra, il conto dell'azienda di un altro chiude la finestra; letta dalla
   verifica, l'operatore dell'azienda non ha motivi e quello dell'altra sì.
+* `db/pgtap/anagrafiche/test-funzioni-interne-riservate-v1.sql` — né l'applicazione né `PUBLIC` la eseguono.
 
 ---
 
 ### Note di migrazione
 
 * 2026-12-05 — nasce per dare un percorso solo alla verifica del soggetto e alla finestra di correzione.
+* 2026-12-14 — riservata al proprietario: l'applicazione non la esegue (`brief-db-revisione-anagrafiche-fix`).
 
 ---
 

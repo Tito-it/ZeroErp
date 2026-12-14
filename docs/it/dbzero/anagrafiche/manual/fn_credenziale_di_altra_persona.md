@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_credenziale_di_altra_persona`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -25,6 +25,8 @@
 
 `anagrafiche.fn_credenziale_di_altra_persona` risponde se una credenziale ha una veste su una persona fisica
 diversa dalla persona indicata, col soggetto o, quando il soggetto non c'è ancora, col codice fiscale.
+
+È **riservata al proprietario**: l'applicazione non la esegue per nome, e ci arriva solo attraverso la conferma dell'iscrizione e il guard della credenziale della stessa persona.
 
 ---
 
@@ -51,6 +53,7 @@ Nessuno: risponde vero o falso.
   `db/pgtap/anagrafiche/test-crea-operatore-riusa-credenziale-v1.sql` (17-20: col codice fiscale del soggetto che
   nasce e col soggetto che c'è). Il ramo del soggetto che non è una persona fisica lo prova solo il riuso sulla
   società (test 5-6 del primo file).
+* `db/pgtap/anagrafiche/test-funzioni-interne-riservate-v1.sql` — né l'applicazione né `PUBLIC` la eseguono.
 
 ---
 

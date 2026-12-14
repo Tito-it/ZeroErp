@@ -932,7 +932,21 @@ WHERE (n.nspname, p.proname) IN (
         -- ⭐ Dal 2026-12-14 il nucleo della registrazione: ci si arriva da
         --   pagamenti.fn_posta_contabile e pagamenti.fn_ripensa_righe. Forward
         --   90_end/20261214-23; presidio pagamenti/test-porta-pagamenti-postura-v1.
-        ('pagamenti', 'fn_registra_distinta_interna'))
+        ('pagamenti', 'fn_registra_distinta_interna'),
+        -- ⭐ Dal 2026-12-14 le funzioni interne di anagrafiche: ci si arriva solo dai verbi
+        --   DEFINER e dalle madri riservate. Forward 90_end/20261214-47; presidio
+        --   anagrafiche/test-funzioni-interne-riservate-v1.
+        ('anagrafiche', 'fn_credenziale_di_altra_persona'),
+        ('anagrafiche', 'fn_guard_credenziale_stessa_persona'),
+        ('anagrafiche', 'fn_guard_riuso_credenziale_confermato'),
+        ('anagrafiche', 'fn_guard_gestione_veste'),
+        ('anagrafiche', 'fn_iscrizione_cliente_proposto'),
+        ('anagrafiche', 'fn_utility_aperte_iscrizione'),
+        ('anagrafiche', 'fn_crea_indirizzi_operatore'),
+        ('anagrafiche', 'fn_check_ba_coppia_emittente_omogenea'),
+        ('anagrafiche', 'fn_aziende_dei_conti_del_soggetto'),
+        ('anagrafiche', 'fn_get_storia_emittente_ba'),
+        ('anagrafiche', 'fn_soggetto_ha_documento_fiscale'))
   AND p.prokind = 'f'
 \gexec
 

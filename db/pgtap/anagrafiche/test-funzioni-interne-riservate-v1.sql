@@ -3,39 +3,39 @@
 -- pgTAP test per Zero ERP
 --
 -- Test: le funzioni interne di anagrafiche non le esegue l'applicazione.
--- Oggetti: anagrafiche.fn_credenziale_di_altra_persona,
---   anagrafiche.fn_guard_credenziale_stessa_persona,
---   anagrafiche.fn_guard_riuso_credenziale_confermato,
---   anagrafiche.fn_guard_gestione_veste,
---   anagrafiche.fn_iscrizione_cliente_proposto,
---   anagrafiche.fn_utility_aperte_iscrizione,
---   anagrafiche.fn_check_decisione_iscrizione (la controprova).
--- Brief: brief-db-revisione-anagrafiche-fix §2 F8, §5 D1 (Tid, 2026-12-13: le
---   funzioni che chiama solo un verbo perdono l'EXECUTE di PUBLIC e dell'app,
---   col REVOKE di §11.8 delle linee guida SQL).
+-- Oggetti: le undici funzioni di v_fn_riservate del lotto 5
+--   (90_end/20261214-47): anagrafiche.fn_credenziale_di_altra_persona,
+--   fn_guard_credenziale_stessa_persona, fn_guard_riuso_credenziale_confermato,
+--   fn_guard_gestione_veste, fn_iscrizione_cliente_proposto,
+--   fn_utility_aperte_iscrizione, fn_crea_indirizzi_operatore,
+--   fn_check_ba_coppia_emittente_omogenea, fn_aziende_dei_conti_del_soggetto,
+--   fn_get_storia_emittente_ba, fn_soggetto_ha_documento_fiscale; le controprove
+--   anagrafiche.fn_check_decisione_iscrizione e le tre funzioni dei lucchetti
+--   della catena.
+-- Brief: brief-db-revisione-anagrafiche-fix §2 F8, §5 D1 e D8, §7.6.
 --
--- ⭐ Il difetto: sono INVOKER ed eseguibili da PUBLIC e da zeroerp_app. Non e'
---   un buco di sicurezza: chiamate dall'app risponderebbero sotto la RLS, cioe'
---   una risposta sbagliata a chi non e' un verbo. Ognuna la chiamano solo
---   verbi DEFINER o madri riservate (censimento del 2026-12-14 sui corpi e
---   sulle viste).
--- ⭐ fn_check_decisione_iscrizione resta dell'app: la legge
---   anagrafiche.vw_iscrizioni_azioni, che e' security_invoker. Era nell'elenco
---   di F8, ed e' la controprova (7).
--- ⚠️ L'elenco 1-6 e' quello di F8, non il censimento di D1: il giro lo allarga a
---   tutte le funzioni interne dello schema, e questo test con lui.
--- ⛔ Rosso fino alla correzione di F8 (1-6).
+-- ⭐ Il censimento (§7.6): interne sono le funzioni che l'app raggiunge solo dai
+--   verbi DEFINER o da madri gia' riservate. Le INVOKER, chiamate dall'app,
+--   risponderebbero sotto la RLS; le tre DEFINER leggono oltre la RLS.
+-- ⭐ E' il pgTAP di postura delle tre sedi di linee-guida-sql §11.8 (il forward,
+--   il loop 20260205-41, il provisioning): l'elenco 1-11 e' lo stesso.
+-- ⭐ Controprove: fn_check_decisione_iscrizione resta dell'app, perche' la legge
+--   anagrafiche.vw_iscrizioni_azioni, security_invoker (12); le tre funzioni dei
+--   lucchetti restano dell'app per D8: non leggono tabelle (13).
+-- ⭐ has_function_privilege interroga il ruolo nominato, non quello connesso:
+--   il test dice lo stesso come app e come proprietario.
 --
--- Elenco test (plan 7):
---   1-6) ⛔ la funzione non e' eseguibile da zeroerp_app ne' da PUBLIC
---   7)   controprova: fn_check_decisione_iscrizione e' dell'app, perche' la
---        legge una vista security_invoker
+-- Elenco test (plan 13):
+--   1-11) la funzione non e' eseguibile da zeroerp_app ne' da PUBLIC
+--   12)   controprova: fn_check_decisione_iscrizione e' dell'app, perche' la
+--         legge una vista security_invoker
+--   13)   controprova: le tre funzioni dei lucchetti della catena sono dell'app (D8)
 -- ------------------------------------------------------------
 BEGIN;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(7);
+SELECT plan(13);
 
 -- 'app|public' di una firma: t/f per ciascuno.
 CREATE OR REPLACE FUNCTION pg_temp.eseguibile(p regprocedure) RETURNS text
@@ -56,13 +56,30 @@ SELECT is(pg_temp.eseguibile('anagrafiche.fn_iscrizione_cliente_proposto(bigint)
           'f|f', '5) fn_iscrizione_cliente_proposto: ne'' dell''app ne'' di PUBLIC');
 SELECT is(pg_temp.eseguibile('anagrafiche.fn_utility_aperte_iscrizione(bigint)'),
           'f|f', '6) fn_utility_aperte_iscrizione: ne'' dell''app ne'' di PUBLIC');
+SELECT is(pg_temp.eseguibile('anagrafiche.fn_crea_indirizzi_operatore(uuid, jsonb, jsonb)'),
+          'f|f', '7) fn_crea_indirizzi_operatore: ne'' dell''app ne'' di PUBLIC');
+SELECT is(pg_temp.eseguibile('anagrafiche.fn_check_ba_coppia_emittente_omogenea(bigint, bigint)'),
+          'f|f', '8) fn_check_ba_coppia_emittente_omogenea: ne'' dell''app ne'' di PUBLIC');
+SELECT is(pg_temp.eseguibile('anagrafiche.fn_aziende_dei_conti_del_soggetto(uuid)'),
+          'f|f', '9) fn_aziende_dei_conti_del_soggetto (DEFINER): ne'' dell''app ne'' di PUBLIC');
+SELECT is(pg_temp.eseguibile('anagrafiche.fn_get_storia_emittente_ba(bigint)'),
+          'f|f', '10) fn_get_storia_emittente_ba (DEFINER): ne'' dell''app ne'' di PUBLIC');
+SELECT is(pg_temp.eseguibile('anagrafiche.fn_soggetto_ha_documento_fiscale(uuid)'),
+          'f|f', '11) fn_soggetto_ha_documento_fiscale (DEFINER): ne'' dell''app ne'' di PUBLIC');
 
 SELECT is(
     (SELECT has_function_privilege('zeroerp_app', 'anagrafiche.fn_check_decisione_iscrizione(bigint)', 'EXECUTE')
         AND 'security_invoker=true' = ANY (c.reloptions)
        FROM pg_class c WHERE c.oid = 'anagrafiche.vw_iscrizioni_azioni'::regclass),
     true,
-    '7) controprova: fn_check_decisione_iscrizione e'' dell''app, la legge una vista security_invoker');
+    '12) controprova: fn_check_decisione_iscrizione e'' dell''app, la legge una vista security_invoker');
+
+SELECT is(
+    pg_temp.eseguibile('anagrafiche.fn_chiave_lucchetto_catena_pdp(bigint)') || ' ' ||
+    pg_temp.eseguibile('anagrafiche.fn_chiave_lucchetto_catena_chiave(bigint, integer, bigint)') || ' ' ||
+    pg_temp.eseguibile('anagrafiche.fn_prendi_lucchetti_catena(bigint[])'),
+    't|t t|t t|t',
+    '13) controprova (D8): le tre funzioni dei lucchetti della catena restano dell''app');
 
 SELECT * FROM finish();
 ROLLBACK;
