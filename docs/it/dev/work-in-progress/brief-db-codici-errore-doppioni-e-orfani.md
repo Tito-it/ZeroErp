@@ -2,11 +2,10 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-14
 
-**Riparte: la sessione DB**, col giro B (§6.2: i cinque codici BE lasciati, ora che nessuno li solleva più) e col
-giro C (§6.3, da disegnare), e con la richiesta R-D del BE (§4.5: `E_DATABASE` ed `E_PIPELINE` a classe `TECNICO`, e
-due `note` da riscrivere). Il team BE/FE ha fatto R-A, R-B e R-C (2026-12-14, esito in §4.4), e la `/verifica` del suo
-lavoro (2026-12-14); il passaggio del BE alla regola per classe **aspetta** l'apply di R-D. Resta di Tid il
-`/verifica-db` del giro A, in una sessione nuova.
+**Riparte: il team BE/FE**, con la §4.6: rigenero delle policy, i cinque ripieghi da togliere, e R-D-3, il
+passaggio alla regola per classe (§4.5). Il lato DB è chiuso: giri A, B, C e R-D applicati su dbdev, pgTAP verdi, doc
+rigenerata, verificati con `/verifica-db` (2026-12-14, §6.4) e committati su `dev/db-tid`. Dopo il BE, la sessione DB
+verifica i ritorni e archivia.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -17,17 +16,20 @@ lavoro (2026-12-14); il passaggio del BE alla regola per classe **aspetta** l'ap
 | 5 | ✅ team BE/FE | R-A: policy rigenerate, ripiego, override e pagine dei 15 codici (2026-12-14) | §4.1, §4.4 | 4 |
 | 6 | ✅ team BE/FE | R-B: i quattro doppioni sul codice DB, `push_a_commessa` sul codice dello smistamento (2026-12-14) | §4.2, §4.4 | 4 |
 | 6-bis | ✅ team BE/FE | R-C: `E_UI_EXPORT_FAILED` sollevato dove la pagina lo promette (2026-12-14) | §4.3, §4.4 | 2 |
-| 7 | sessione DB ⏭️ | Giro B: ritiro dei cinque codici BE lasciati | §6.2 | 6 |
-| 8 | sessione DB ⏭️ | Giro C: D-4 (b), il guard che dice `E_FONDO_MOTIVO_OBBLIGATORIO` prima del CHECK | §6.3 | 2 |
-| 8-bis | sessione DB ⏭️ | R-D: `E_DATABASE` ed `E_PIPELINE` a `TECNICO`, le due `note` che promettono il dettaglio visibile | §4.5 | — |
-| 8-ter | team BE/FE | R-D lato BE: il dettaglio si maschera per classe `TECNICO`, non per tre codici scritti a mano | §4.5 | 8-bis |
-| 9 | sessione DB | Verifica dei ritorni, archiviazione | — | 5, 6-bis, 7, 8, 8-ter |
+| 7 | ✅ sessione DB | Giro B: ritiro dei cinque codici BE lasciati, nel CSV; provato (2026-12-14) | §6.2 | 6 |
+| 8 | ✅ sessione DB | Giro C: il guard `vendite.trgfn_fondi_source_guard_motivo` (`20261214-45`), pgTAP nuovo e due casi riscritti; provato (2026-12-14) | §6.3 | 2 |
+| 8-bis | ✅ sessione DB | R-D: `E_DATABASE` ed `E_PIPELINE` a `TECNICO`, le due `note` riscritte, nel CSV; provato (2026-12-14) | §4.5 | — |
+| 8-quater | ✅ Tid | `/verifica-db` (giri A, B, C e R-D, §6.4); apply di `20261214-45` e del CSV, pgTAP verdi, doc rigenerata (2026-12-14) | §6.2, §6.3, §4.5 | 7, 8, 8-bis |
+| 8-ter | team BE/FE ⏭️ | Dopo l'apply: rigenero delle policy, i cinque ripieghi tolti; R-D-3, il dettaglio si maschera per classe `TECNICO` | §4.5, §4.6 | 8-quater |
+| 9 | sessione DB | Verifica dei ritorni, archiviazione | — | 8-ter |
 
 **Decisioni aperte di Tid:** nessuna. D-1 … D-4 decise il 2026-12-14 («come raccomandato», §5); D-5 (§4.5) decisa
 lo stesso giorno, col DB che cambia per primo. Su D-3 la
 raccomandazione era per codice: ritiro per due, costruzione per `E_UI_EXPORT_FAILED`. Così è registrata.
-**Da committare:** il lavoro BE/FE di R-A, R-B e R-C (§4.4) e questo brief, su `dev/backend-tid` (2026-12-14). Il giro
-A è già nel merge #460.
+**Committato:** su `dev/db-tid`, il 2026-12-14, il lavoro DB dei giri B, C e R-D (`20261214-45`, le 10 righe di
+`codici_errore.csv`, il pgTAP nuovo, i due casi riscritti, le pagine dei fondi, manuale e generate) e questo brief;
+per file e per riga, fuori il lavoro dell'altra sessione DB (stati cliente). Il giro A è nel merge #460, il lavoro
+BE/FE di R-A, R-B e R-C nel merge #462.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-14. **A chi:** Tid, team DB, team BE/FE.
 > **Origine:** domanda di Tid, 2026-12-14: *«nei messaggi ce ne sono di duplicati / simili che potrebbero avere lo
@@ -50,6 +52,14 @@ A è già nel merge #460.
 > `emittenti-fiscali`, `gestione-contratti`, `gestione-offerte-commerciali`, `gestione-ordini`, `messaggi-audit`
 > **coerenti**: non nominano nessuno dei codici toccati, salvo `gestione-ordini`, che cita
 > `E_VENDITA_PREVENTIVO_PUSH_STATO_NON_AMMESSO` per lo smistamento a ordine, e resta vero con D-2 (a).
+> **Giri B, C e R-D (2026-12-14 sera)** (`guide_coinvolte.py --oggetti config.codici_errore
+> vendite.fatture_fondi_fattura_source pagamenti.trgfn_sistemazioni_guard_dati`):
+> [Messaggi-di-Errore-e-Generazione-Log](../../guide/Messaggi-di-Errore-e-Generazione-Log.md) **coerente** con R-D
+> (`TECNICO` è il guasto che l'operatore non rimedia, 500); il mascheramento del dettaglio non lo descrive, sta in
+> `api.md` (R-D-3). [gestione-dei-pagamenti](../../guide/gestione-dei-pagamenti.md) **coerente** col giro C: il fondo
+> del riporto «porta il motivo di chi ha deciso», e chi lo dice ora è il guard. La pagina `manual`
+> [fatture_fondi_fattura_source](../../dbzero/vendite/manual/fatture_fondi_fattura_source.md) era **indietro**
+> (attribuiva il motivo al solo CHECK): riallineata nel giro C.
 
 ## 0. Il piano da percorrere
 
@@ -64,23 +74,31 @@ A è già nel merge #460.
 - [x] La guida `gestione-preventivi` riallineata (2026-12-14)
 - [x] Prova sullo scratch: cancello dei codici errore, pgTAP del ritiro e dello smistamento a ordine (2026-12-14) → §6.1
 - [x] Apply su dbdev, pgTAP verdi, doc rigenerata (Tid, 2026-12-14)
-- [ ] `/verifica-db` del giro A
+- [x] `/verifica-db` del giro A — 2026-12-14 (§6.4)
 - [x] R-A del team BE/FE (2026-12-14) → §4.4
 
 **Fase 3: giro B (i doppioni)**
 - [x] D-1 (a), D-2 (a) (2026-12-14)
 - [x] R-B del team BE/FE (2026-12-14) → §4.4
-- [ ] I cinque codici BE lasciati, ritirati → §6.2
+- [x] I cinque codici BE lasciati, ritirati nel CSV; provato sullo scratch (2026-12-14) → §6.2
+- [x] Apply (Tid, 2026-12-14)
+- [ ] Il BE rigenera le policy e toglie i cinque ripieghi → §4.6
 
 **Fase 4: giro C (la richiesta mai evasa, il codice promesso da costruire)**
 - [x] D-3, D-4 (2026-12-14)
-- [ ] D-4 (b): il guard del motivo del fondo, disegno e costruzione → §6.3
+- [x] D-4 (b): il guard del motivo del fondo, disegno e costruzione (`20261214-45`); provato sullo scratch, con la
+  prova del rosso (2026-12-14) → §6.3
+- [x] Apply (Tid, 2026-12-14)
 - [x] R-C del team BE/FE (2026-12-14) → §4.4
 
 **Fase 4-bis: R-D (la classe `TECNICO` decide il dettaglio)**
 - [x] D-5: il via di Tid, il DB per primo (2026-12-14) → §4.5
-- [ ] Lato DB: `E_DATABASE` ed `E_PIPELINE` a `TECNICO`, le due `note` riscritte → §4.5
-- [ ] Lato BE, dopo l'apply: regola per classe, presidi, pagine → §4.5
+- [x] Lato DB: `E_DATABASE` ed `E_PIPELINE` a `TECNICO`, le due `note` riscritte, nel CSV (2026-12-14) → §4.5
+- [x] Apply (Tid, 2026-12-14)
+- [ ] Lato BE, dopo l'apply: regola per classe, presidi, pagine → §4.5, §4.6
+
+**Fase 4-ter: verifica**
+- [x] `/verifica-db` (sessione nuova) del giro A e del lavoro DB del 2026-12-14 sera — 2026-12-14 (§6.4)
 
 **Fase 5: chiusura**
 - [ ] Verifica dei ritorni BE/FE, archiviazione
@@ -376,6 +394,36 @@ nel giro BE, sul canale e non sulla classe; non chiede niente al DB.
   stessi tre) e quello sotto la tabella dei 5xx lato FE («un 500 non nasconde il messaggio del database … lista
   chiusa di tre codici»).
 
+**Esito DB — 2026-12-14, applicato.** R-D-1 e R-D-2 sono nel CSV, senza changeSet (li carica il mirror di
+`20260614-08`, come nel giro A):
+- `E_DATABASE` ed `E_PIPELINE`: classe `TECNICO`, con la `note` che dice perché (il guasto non riconosciuto, non un
+  valore sbagliato di chi compila) e che il dettaglio va nel log legato al `request_id`. La frase del catalogo non ha
+  segnaposto, quindi è già quella che il ripiego mostrerà.
+- Le `note` di `E_RUOLO_APPLICATIVO_NON_GESTITO` e di `E_SNAPSHOT_ID_NOT_FOUND`: tolta la frase sulla «lista chiusa
+  di tre codici», al suo posto *«Il dettaglio va nel log, legato al request_id, non a video: a chi chiama arriva la
+  frase del catalogo, come per ogni TECNICO.»*
+- Lato DB nessun corpo solleva `E_DATABASE` né `E_PIPELINE` (cercati in `prosrc`, nei changeSet, nei pgTAP e in
+  `scripts/`: solo commenti storici), quindi la classe nuova non tocca nessun guard né la regola «su un `TECNICO` il
+  `campo` esce dal contesto».
+
+### 4.6 Dopo l'apply di giro B, giro C e R-D — al team BE/FE
+
+Elenco chiuso; nessuna voce chiede di nuovo qualcosa al DB.
+
+- **R-E-1.** `./manage-env.sh genera_error_policies`: i cinque di §2.1/§2.3 (`E_COMMESSA_NOT_FOUND`,
+  `E_PREV_RIGA_NOT_FOUND`, `E_CATALOGO_ARTICOLO_NOT_FOUND`, `E_PIPELINE_LOTTO_NOT_FOUND`, `E_PREV_STATO_TRANSIZIONE`)
+  passano in `CODICI_RITIRATI`; `E_DATABASE` ed `E_PIPELINE` cambiano classe (`DATO_ERRATO` → `TECNICO`, 400 → 500).
+- **R-E-2.** Togliere i cinque ripieghi da `error_messages_fallback.py`, come in R-A-2.
+- **R-E-3.** R-D-3 (sopra), nella stessa corsa del rigenero: prima del rigenero il `detail` di un codice `TECNICO`
+  esce ancora al client; dopo il rigenero e prima di R-D-3, `E_DATABASE` ed `E_PIPELINE` escono 500 col `detail`
+  ancora mascherato dalla lista dei tre, quindi l'ordine fra le due cose non apre una finestra. Alle pagine di R-D-3 si
+  aggiunge `docs/it/backend/anagrafiche/manual/api_indirizzi_ruolo.md:344`, che dà `E_DATABASE` come **400** per la FK
+  `fk_indirizzi_istanze_utilities`: dopo R-D è 500, oppure (da verificare) quella chiave la dice già
+  `E_PADRE_INESISTENTE` del trigger `a09` e la riga è superata.
+- **Giro C, nessuna azione.** `E_FONDO_MOTIVO_OBBLIGATORIO` ora lo solleva il DB (P0001, col campo `motivo`) prima del
+  CHECK: il BE non doveva tradurre niente e non traduce niente (cercato `chk_fondi_source_motivo` in `backend/`:
+  nessuna sede). Chi scrive un fondo straordinario senza motivo riceve 400 col campo, invece del 23514 generico.
+
 ## 5. Decisioni di Tid
 
 **Decise il 2026-12-14:** tutte come raccomandato. D-1 (a), D-2 (a), D-4 (b). D-3 per codice: (a) per
@@ -439,16 +487,75 @@ dal CSV dopo l'ultima modifica: prova chi viene dopo, non il caricatore. In coda
 subito dopo, ha i 15 codici con `obsoleto_dal` = 2026-12-14 e la frase nuova sull'id 480: il loader vero ha
 caricato quello che la simulazione supponeva.
 
-### 6.2 Giro B — dopo R-B
+### 6.2 Giro B — applicato il 2026-12-14
 
-`obsoleto_dal` sui quattro codici BE di §2.1 e su `E_PREV_STATO_TRANSIZIONE`, con la nota del ritiro che nomina il
-codice che li sostituisce. Prima, il censimento: nessun punto BE li nomina più fuori dai moduli generati (fatto dal
-team BE/FE il 2026-12-14, §4.4: lo si ripete all'inizio del giro). Dopo l'apply, il BE rigenera le policy e toglie i
-cinque ripieghi, come in R-A.
+`obsoleto_dal` = 2026-12-14 sui quattro codici BE di §2.1 e su `E_PREV_STATO_TRANSIZIONE`, con la nota «RITIRATO il
+2026-12-14 (…, giro B): nessuno lo solleva» che nomina il codice che li sostituisce. Nessun changeSet: il CSV lo carica
+il mirror di `20260614-08`.
 
-### 6.3 Giro C — D-4 (b), da disegnare
+**Il censimento, ripetuto all'inizio del giro.** Il lavoro BE di R-B è sul branch (merge #462). Fuori da
+`error_policies_generated.py` ed `error_messages_fallback.py` nessun file di `backend/` o `frontend/` nomina i cinque;
+lato DB nessuna funzione, nessun changeSet, nessun pgTAP e nessuno script li nomina.
 
-Un guard su `vendite.fondi_source` che solleva `E_FONDO_MOTIVO_OBBLIGATORIO`, col campo `motivo`, nei due casi del
-CHECK (`origine = MANUALE`, `stato = ANNULLATO`, motivo assente o di soli spazi), prima che il CHECK scatti. Il CHECK
-resta come rete. È la forma di `pagamenti.trgfn_sistemazioni_guard_dati`. Il disegno, con `guide_coinvolte` sulla
-tabella, gli scrittori automatici (i due che annullano) e i pgTAP, va fatto all'inizio del giro.
+### 6.3 Giro C — applicato il 2026-12-14
+
+> ⚠️ La tabella non è `vendite.fondi_source`, come scriveva la prima stesura di questa sezione: è
+> `vendite.fatture_fondi_fattura_source`.
+
+**`20_code/vendite/20261214-45-create-trgfn-fondi-source-guard-motivo`.** La funzione
+`vendite.trgfn_fondi_source_guard_motivo` e il suo montaggio
+`trg_fatture_fondi_fattura_source_a10_richiede_motivo_ins_upd`, `BEFORE INSERT OR UPDATE OF origine, stato, motivo`.
+Con origine `MANUALE` o stato `ANNULLATO` e motivo assente o di soli spazi solleva `E_FONDO_MOTIVO_OBBLIGATORIO` col
+campo `motivo` (P0001), prima di `chk_fondi_source_motivo_obbligatorio`, che resta come rete.
+- **La fase.** `a10`, ma dopo `a10_guard_transizione`: una nascita o un passaggio a `ANNULLATO` non ammessi dicono
+  «non si può», non «manca il motivo». Dentro `a10` decide l'alfabeto: `richiede_motivo` viene dopo
+  `guard_transizione` (e prima del blocco ATTIVO generato, che giudica un'altra colonna).
+- **Gli eventi.** `UPDATE OF` sulle tre colonne della regola: nessun altro `BEFORE` della tabella le scrive. Il caso
+  che solo `OF motivo` vede è un `UPDATE` del solo motivo su un fondo `ANNULLATO`.
+- **Gli scrittori** (`fn_genera_fondi_fattura_source`, `fn_applica_fondi_fattura`, `fn_sync_contabili_fondo_fattura`,
+  `fn_reset_fondi_fattura`, `pagamenti.fn_conferma_sistemazione`, il trigger che marca `ESEGUITO`): il CHECK li
+  obbligava già a scrivere il motivo dove serve, quindi nessuno cambia percorso. Cambia lo SQLSTATE di chi sbaglia,
+  da 23514 a P0001: nessun corpo cattura il 23514 di questo vincolo (cercato `check_violation`/`23514` nei corpi vivi:
+  solo commenti), e nessun seed di `80_data` scrive la tabella.
+- **I pgTAP.** Nuovo `vendite/test-fondi-source-guard-motivo-v1` (13): montaggio cercato per funzione, ordine dopo la
+  transizione, CHECK ancora presente, nascita `MANUALE` senza motivo e con soli spazi, il campo sul canale `COLUMN`,
+  l'automatico vivo senza motivo che passa, `UPDATE` a `ANNULLATO` in un'istruzione sola senza e col motivo,
+  `UPDATE` del solo motivo, nascita `ANNULLATO` dove parla la transizione. In `vendite/test-fondi-fattura-governo`
+  i casi 12 e 15 asserivano `23514`: riscritti sulla frase del codice (`throws_like`), il piano resta 29.
+
+**Prova sullo scratch** (`zeroerp_ruoli`, ROLLBACK):
+- il test nuovo: senza l'estratto si ferma al primo caso (la funzione non c'è), con l'estratto 13/13;
+- **la prova del rosso**: un mutante con `UPDATE OF origine, stato` e il nome `a10_guard_motivo` (che ordina prima
+  della transizione) fa cadere esattamente i casi 2, 3, 12 e 13;
+- `test-fondi-fattura-governo` da 27 ok / 2 not ok (senza) a 29/29 (con); invariati e verdi `test-fondi-fattura`,
+  `test-sistemazioni-registro`, `test-sistemazione-annullo-riporto`, `test-fondo-fattura-cancellazione`,
+  `test-fondo-fattura-eseguito`, `test-stati-check-scrittori-v1`, `test-rls-fondi-fattura-source-functional`,
+  `test-cleanup-fattura-copertura-figlie-v1`. `test-porta-reset-lotto-e-fondo-v1` ha 4 rossi prima e dopo, identici
+  (3, 5, 7, 8: i test di porta e di perimetro, che da owner sono rossi per costruzione): non toccano il motivo.
+
+**Prova del CSV (giri B e R-D)**: le 10 righe, generate dal CSV dopo l'ultima modifica in un mirror **simulato**,
+seguite dal cancello `scripts/sql/guardrail_codice_errore_strutturato.sql` per intero: verde. Con la stessa
+simulazione girano invariati i 56 pgTAP che leggono classe o ritiro dal catalogo (`config/test-codici-errore-*`,
+`test-costanti-catalogo-citate-dal-codice-v1` e gli altri): i rossi che hanno sullo scratch sono gli stessi senza e
+con le righe nuove. Il CSV ha 5 campi su ogni riga e nessun CR. Cancelli statici verdi sul changeSet (forme, COMMENT
+al presente, runOnChange, preCondition, DDL sui generati, letterali) e sui pgTAP (preambolo, debito `throws_ok`
+invariato a 93; testo di catalogo).
+
+### 6.4 `/verifica-db` dei giri A, B, C e R-D — 2026-12-14
+
+Nessun difetto, nessuna correzione. Dopo la verifica, Tid ha applicato su dbdev `20261214-45` e il CSV: pgTAP verdi,
+doc rigenerata (2026-12-14).
+
+- **Giro A, applicato**: sul catalogo di dbdev i 15 codici hanno `obsoleto_dal`, e nessuna funzione viva (corpo da
+  `pg_get_functiondef`, quindi anche le `BEGIN ATOMIC`), nessun argomento di trigger e nessuna riga di
+  `dbops.automation_lock_columns` li nomina.
+- **Giro C**: il predicato del guard è la negazione esatta di `chk_fondi_source_motivo_obbligatorio`; nessun `BEFORE`
+  della tabella scrive `origine`, `stato` o `motivo`, quindi `UPDATE OF` è la forma giusta (linee-guida-trigger);
+  il nome ordina dopo `a10_guard_transizione` e prima di `a10_sistemazioni_block`. Le altre pagine `manual` che
+  nominano il CHECK (`fn_reset_fondi_fattura`, `trgfn_fondi_source_guard_importo`) dicono la regola, che resta vera:
+  coerenti. Fra le guide che `guide_coinvolte.py` aggiunge, `fatturazione` («marca l'atto `ANNULLATO` con la ragione
+  sul dato») è coerente; le altre ci entrano per i nomi delle fixture pgTAP o di `fn_log_and_raise_error`.
+- **Prova rifatta** sullo scratch: `test-fondi-source-guard-motivo-v1` da interrotto a 13/13, `test-fondi-fattura-governo`
+  da 27/2 a 29/29. Cancelli statici verdi; nel pre-commit, rosso solo `check-i18n-keys`, per le 11 chiavi
+  `pagamenti.righe.*` del giro 2b dei pagamenti, fuori da questo brief.
+- **Giri B e R-D**: le righe del CSV lette; nessuna nota promette ancora la «lista chiusa di tre codici».

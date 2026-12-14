@@ -47,6 +47,11 @@ databaseChangeLog:
                   type: STRING
                   defaultValue: "NOW()"
               - column: { name: user_update, type: STRING }
+              # In coda (linee-guida-sql §11.2): lo stato e' o e' stato una
+              # fornitura; lo legge anagrafiche.fn_stati_cliente_fornitura.
+              # Su uno stato che ha clienti non cambia piu'
+              # (config.trgfn_stati_cliente_guard_fornitura_in_uso).
+              - column: { name: fornitura, type: BOOLEAN }
 
   - changeSet:
       id: 20250813-90-upsert-stati_clienti

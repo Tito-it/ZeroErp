@@ -42,8 +42,11 @@ AS $function$
        AND c.utility_id = p_utility_id
        AND iu.fittizia
        AND c.periodo IS NOT NULL
-       -- Gli stati di fornitura, dall'elenco unico.
-       AND sc.codice_interno = ANY (anagrafiche.fn_stati_cliente_fornitura())
+       -- Gli stati di fornitura, dalla sede unica: sottoquery
+       --   non correlata, calcolata una volta per istruzione.
+       --   (= ANY ((SELECT ...)) no: il parser la legge come
+       --   ANY sottoquery, e confronta col vettore intero.)
+       AND sc.codice_interno IN (SELECT unnest(anagrafiche.fn_stati_cliente_fornitura()))
        AND script.fn_get_ba_emittente_sr_id_installazione(c.billing_account_id)
            = p_emittente_soggetto_ruolo_id
      ORDER BY c.data_attivazione DESC, c.id DESC;

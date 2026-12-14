@@ -1,0 +1,113 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL MOTIVO DEL FONDO LO DICE IL DATABASE, COL SUO CODICE E COL CAMPO
+#   Brief: brief-db-codici-errore-doppioni-e-orfani §6.3 (giro C, D-4 (b) di Tid).
+#
+#   ── PERCHE' ──────────────────────────────────────────────────────────
+#   chk_fondi_source_motivo_obbligatorio vuole il motivo dove l'atto e'
+#   straordinario: origine MANUALE, oppure stato ANNULLATO. Un CHECK risponde
+#   23514 col nome del vincolo, e il codice E_FONDO_MOTIVO_OBBLIGATORIO (col
+#   campo `motivo`) doveva arrivare da una traduzione nel backend che non e'
+#   mai stata scritta. Lo dice ora un guard BEFORE ROW, che parla prima del
+#   CHECK: la forma di pagamenti.trgfn_sistemazioni_guard_dati. Il CHECK resta
+#   come rete per le strade che il trigger non percorre.
+#
+#   ── LA FASE E IL NOME ────────────────────────────────────────────────
+#   a10, ma DOPO trgfn_fondi_source_guard_transizione: una transizione non
+#   ammessa (ESEGUITO -> ANNULLATO) senza motivo deve dire «non si puo'», non
+#   «manca il motivo», che manderebbe l'operatore a scrivere un testo per
+#   ricevere poi il rifiuto vero. Dentro a10 l'ordine e' l'alfabeto della
+#   descrizione: `richiede_motivo` viene dopo `guard_transizione`.
+#
+#   ── GLI EVENTI ───────────────────────────────────────────────────────
+#   INSERT, e UPDATE OF origine, stato, motivo: le tre colonne della regola.
+#   Nessun altro trigger BEFORE della tabella le scrive, quindi `OF` e' la
+#   forma giusta (linee-guida-trigger, «UPDATE o UPDATE OF»). `origine` ha il
+#   lucchetto di colonna (a03), che parla prima: e' nell'elenco perche' la
+#   regola la legge, non perche' oggi cambi.
+#
+#   ── GLI SCRITTORI ────────────────────────────────────────────────────
+#   fn_genera_fondi_fattura_source, fn_applica_fondi_fattura,
+#   fn_sync_contabili_fondo_fattura, fn_reset_fondi_fattura,
+#   pagamenti.fn_conferma_sistemazione, il trigger che marca ESEGUITO: il CHECK
+#   li obbliga gia' a scrivere il motivo dove serve, quindi nessuno cambia
+#   percorso. Cambia lo SQLSTATE di chi sbaglia: 23514 -> P0001. Nessun corpo
+#   cattura il 23514 di questo vincolo; i due casi di
+#   vendite/test-fondi-fattura-governo che lo asserivano sono riscritti nello
+#   stesso giro.
+#   Rollback: forward-only.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261214-45-create-trgfn-fondi-source-guard-motivo-mctit.yaml
+
+  - changeSet:
+      id: 20261214-45-create-trgfn-fondi-source-guard-motivo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Guard BEFORE ROW su vendite.fatture_fondi_fattura_source: motivo
+        obbligatorio su origine MANUALE e su stato ANNULLATO, con
+        E_FONDO_MOTIVO_OBBLIGATORIO e il campo motivo, prima del CHECK.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_fondi_source_guard_motivo()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              -- Scopo: un atto straordinario dice perche'. Origine MANUALE
+              --        (lo ha deciso una persona) o stato ANNULLATO (qualcosa
+              --        e' stato tolto di mezzo): senza motivo non si salva.
+              -- ⚠️ Non basta IS NOT NULL: un motivo di soli spazi non spiega
+              --        niente, come nel CHECK che questo guard precede.
+              -- ⭐ Il CHECK chk_fondi_source_motivo_obbligatorio resta: e' la
+              --        rete per le strade che il trigger non percorre.
+              -- Uso:   BEFORE INSERT OR UPDATE OF origine, stato, motivo
+              --        FOR EACH ROW, dopo il guard di transizione.
+              BEGIN
+                  IF (NEW.origine = 'MANUALE' OR NEW.stato = 'ANNULLATO')
+                     AND (NEW.motivo IS NULL OR btrim(NEW.motivo) = '')
+                  THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'trgfn_fondi_source_guard_motivo',
+                          'E_FONDO_MOTIVO_OBBLIGATORIO',
+                          jsonb_build_object(
+                              'operazione',          TG_OP,
+                              'fondo_source_id',     NEW.id,
+                              'fattura_sorgente_id', NEW.fattura_sorgente_id,
+                              'campo',               'motivo',
+                              'origine',             NEW.origine,
+                              'stato',               NEW.stato),
+                          NULL::uuid,
+                          -- La frase non ha segnaposto.
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION vendite.trgfn_fondi_source_guard_motivo()
+              IS 'Il motivo del fondo fattura dove l''atto e'' straordinario: origine MANUALE oppure stato ANNULLATO. Senza motivo, o con un motivo di soli spazi, solleva E_FONDO_MOTIVO_OBBLIGATORIO col campo motivo. Parla prima di chk_fondi_source_motivo_obbligatorio, che resta come rete; e parla dopo trgfn_fondi_source_guard_transizione, perche'' una transizione non ammessa dice il suo rifiuto prima di chiedere un motivo. Sugli atti automatici vivi (DISPONIBILE, ASSEGNATO, ESEGUITO) il motivo non serve: la loro ragione e'' la regola.';
+
+              DROP TRIGGER IF EXISTS trg_fatture_fondi_fattura_source_a10_richiede_motivo_ins_upd
+                  ON vendite.fatture_fondi_fattura_source;
+              CREATE TRIGGER trg_fatture_fondi_fattura_source_a10_richiede_motivo_ins_upd
+                  BEFORE INSERT OR UPDATE OF origine, stato, motivo
+                  ON vendite.fatture_fondi_fattura_source
+                  FOR EACH ROW
+                  EXECUTE FUNCTION vendite.trgfn_fondi_source_guard_motivo();
+              COMMENT ON TRIGGER trg_fatture_fondi_fattura_source_a10_richiede_motivo_ins_upd
+                  ON vendite.fatture_fondi_fattura_source
+              IS 'Motivo obbligatorio su origine MANUALE e su stato ANNULLATO, con E_FONDO_MOTIVO_OBBLIGATORIO e il campo motivo. Fase a10, dopo il guard di transizione.';
