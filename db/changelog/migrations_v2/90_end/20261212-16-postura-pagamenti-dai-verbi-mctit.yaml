@@ -27,6 +27,15 @@
 #        v_tabelle_senza_delete;
 #     3. scripts/sql/provision_zeroerp.sql: «PAGAMENTI, FATTI E VOCABOLARIO DAI VERBI».
 #   Presidio: pagamenti/test-porta-pagamenti-postura-v1.
+#
+# ⚠️ CORRETTO IL 2026-12-14, DOPO L'APPLY SU DBDEV (linee-guida-sql §11.14).
+#   Da zero questo 90_end gira dopo tutto 20_code, quindi dopo
+#   20_code/20261214-15, che sostituisce fn_posta_contabile a tre argomenti con
+#   quella a cinque (giro 2b): la firma che qui si nomina non c'e' piu', e la CI
+#   si fermava su «function ... does not exist». REVOKE e GRANT sulla firma a tre
+#   argomenti girano solo se la firma esiste (su dbdev il 2026-12-12 esisteva).
+#   La firma a cinque riceve i suoi privilegi nel changeSet che la crea.
+#   validCheckSums porta il checksum applicato su dbdev, che non lo riesegue.
 # ------------------------------------------------------------
 
 databaseChangeLog:
@@ -37,6 +46,10 @@ databaseChangeLog:
       author: mctit
       runOnChange: false
       failOnError: true
+      # Il checksum del corpo applicato su dbdev il 2026-12-14, prima della
+      # correzione per il database costruito da zero (testata).
+      validCheckSums:
+        - 9:0adb405576ef5bec75842b9caa3f6c6d
       comment: >
         Pagamenti: movimenti, sistemazioni, matrici, cataloghi degli stati, centri e mandati in sola
         lettura per l'app; la distinta senza DELETE; i tre verbi senza PUBLIC. Brief:
@@ -60,7 +73,10 @@ databaseChangeLog:
             sql: |
               DO $porta$
               BEGIN
-                  REVOKE EXECUTE ON FUNCTION pagamenti.fn_posta_contabile(pagamenti.vendite_contabili.id%TYPE, integer, pagamenti.vendite_contabili_righe.importo%TYPE) FROM PUBLIC;
+                  -- La firma a tre argomenti, finche' c'e' (da zero la sostituisce prima 20_code/20261214-15).
+                  IF to_regprocedure('pagamenti.fn_posta_contabile(bigint, integer, numeric)') IS NOT NULL THEN
+                      REVOKE EXECUTE ON FUNCTION pagamenti.fn_posta_contabile(pagamenti.vendite_contabili.id%TYPE, integer, pagamenti.vendite_contabili_righe.importo%TYPE) FROM PUBLIC;
+                  END IF;
                   REVOKE EXECUTE ON FUNCTION pagamenti.fn_conferma_sistemazione(pagamenti.sistemazioni.id%TYPE, pagamenti.enti_incasso.id%TYPE) FROM PUBLIC;
                   REVOKE EXECUTE ON FUNCTION pagamenti.fn_crea_sistemazione(pagamenti.sistemazioni.fattura_origine_id%TYPE, pagamenti.sistemazioni.destinazione%TYPE, pagamenti.sistemazioni.importo%TYPE, pagamenti.sistemazioni.fattura_destinazione_id%TYPE, pagamenti.sistemazioni.motivo%TYPE) FROM PUBLIC;
 
@@ -87,7 +103,9 @@ databaseChangeLog:
                                                          pagamenti.sepa_mandati FROM zeroerp_app;
                   REVOKE DELETE ON TABLE pagamenti.vendite_contabili FROM zeroerp_app;
 
-                  GRANT EXECUTE ON FUNCTION pagamenti.fn_posta_contabile(pagamenti.vendite_contabili.id%TYPE, integer, pagamenti.vendite_contabili_righe.importo%TYPE) TO zeroerp_app;
+                  IF to_regprocedure('pagamenti.fn_posta_contabile(bigint, integer, numeric)') IS NOT NULL THEN
+                      GRANT EXECUTE ON FUNCTION pagamenti.fn_posta_contabile(pagamenti.vendite_contabili.id%TYPE, integer, pagamenti.vendite_contabili_righe.importo%TYPE) TO zeroerp_app;
+                  END IF;
                   GRANT EXECUTE ON FUNCTION pagamenti.fn_conferma_sistemazione(pagamenti.sistemazioni.id%TYPE, pagamenti.enti_incasso.id%TYPE) TO zeroerp_app;
                   GRANT EXECUTE ON FUNCTION pagamenti.fn_crea_sistemazione(pagamenti.sistemazioni.fattura_origine_id%TYPE, pagamenti.sistemazioni.destinazione%TYPE, pagamenti.sistemazioni.importo%TYPE, pagamenti.sistemazioni.fattura_destinazione_id%TYPE, pagamenti.sistemazioni.motivo%TYPE) TO zeroerp_app;
               END

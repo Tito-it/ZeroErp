@@ -21,6 +21,14 @@
 #   (v_tabelle_sola_lettura_app, v_fn_riservate) e il provisioning la scrive
 #   alla nascita del database: questo changeSet la porta su dev subito.
 #   Presidio: db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql.
+#
+# ⚠️ CORRETTO IL 2026-12-14, DOPO L'APPLY SU DBDEV (linee-guida-sql §11.14).
+#   Da zero questo 90_end gira dopo tutto 20_code, quindi dopo
+#   20_code/20261214-19, che ritira fn_crea_distinta_correzione (giro 2b): la
+#   funzione che qui si nomina non c'e' piu', e la CI si sarebbe fermata su
+#   «function ... does not exist». REVOKE e GRANT sulla correzione girano solo se
+#   la funzione esiste (su dbdev il 2026-12-14 esisteva).
+#   validCheckSums porta il checksum applicato su dbdev, che non lo riesegue.
 # ------------------------------------------------------------
 
 databaseChangeLog:
@@ -31,6 +39,10 @@ databaseChangeLog:
       author: mctit
       runOnChange: false
       failOnError: true
+      # Il checksum del corpo applicato su dbdev il 2026-12-14, prima della
+      # correzione per il database costruito da zero (testata).
+      validCheckSums:
+        - 9:37cc9f7428949cbaa03bb5764a032690
       comment: >
         Pagamenti: la distinta e i suoi legami coi lotti in sola lettura per l'app; get-or-create e
         sede dell'emittente riservati; i verbi della distinta, la correzione e il sync del fondo
@@ -62,7 +74,10 @@ databaseChangeLog:
                   REVOKE EXECUTE ON FUNCTION pagamenti.fn_apri_distinta(pagamenti.vendite_contabili.centro_riscossione_id%TYPE, pagamenti.vendite_contabili.data_contabile%TYPE, pagamenti.vendite_contabili.ente_incasso_id%TYPE, pagamenti.vendite_contabili.importo_dichiarato%TYPE, pagamenti.vendite_contabili.data_registrazione%TYPE, anagrafiche.emittenti_fiscali.id%TYPE) FROM PUBLIC;
                   REVOKE EXECUTE ON FUNCTION pagamenti.fn_modifica_distinta(pagamenti.vendite_contabili.id%TYPE, jsonb) FROM PUBLIC;
                   REVOKE EXECUTE ON FUNCTION pagamenti.fn_cambia_stato_distinta(pagamenti.vendite_contabili.id%TYPE, pagamenti.vendite_contabili_stati.codice_interno%TYPE) FROM PUBLIC;
-                  REVOKE EXECUTE ON FUNCTION pagamenti.fn_crea_distinta_correzione(pagamenti.vendite_contabili.id%TYPE, pagamenti.vendite_contabili.data_contabile%TYPE, text) FROM PUBLIC;
+                  -- La correzione, finche' c'e' (da zero la ritira prima 20_code/20261214-19).
+                  IF to_regprocedure('pagamenti.fn_crea_distinta_correzione(bigint, date, text)') IS NOT NULL THEN
+                      REVOKE EXECUTE ON FUNCTION pagamenti.fn_crea_distinta_correzione(pagamenti.vendite_contabili.id%TYPE, pagamenti.vendite_contabili.data_contabile%TYPE, text) FROM PUBLIC;
+                  END IF;
                   REVOKE EXECUTE ON FUNCTION vendite.fn_sync_contabili_fondo_fattura(vendite.fatture.id%TYPE) FROM PUBLIC;
                   REVOKE EXECUTE ON FUNCTION pagamenti.fn_get_or_create_vendite_contabile(pagamenti.vendite_contabili.centro_riscossione_id%TYPE, pagamenti.vendite_contabili.data_contabile%TYPE, pagamenti.vendite_contabili.data_registrazione%TYPE, pagamenti.vendite_contabili.ente_incasso_id%TYPE, pagamenti.vendite_contabili_lotti.lotto_id%TYPE, text, pagamenti.vendite_contabili.meta%TYPE, pagamenti.vendite_contabili.origine%TYPE, anagrafiche.emittenti_fiscali.id%TYPE) FROM PUBLIC;
                   REVOKE EXECUTE ON FUNCTION pagamenti.fn_get_emittente_distinta(pagamenti.vendite_contabili.emittente_soggetto_ruolo_id%TYPE, pagamenti.vendite_contabili.ente_incasso_id%TYPE) FROM PUBLIC;
@@ -83,7 +98,9 @@ databaseChangeLog:
                   GRANT EXECUTE ON FUNCTION pagamenti.fn_apri_distinta(pagamenti.vendite_contabili.centro_riscossione_id%TYPE, pagamenti.vendite_contabili.data_contabile%TYPE, pagamenti.vendite_contabili.ente_incasso_id%TYPE, pagamenti.vendite_contabili.importo_dichiarato%TYPE, pagamenti.vendite_contabili.data_registrazione%TYPE, anagrafiche.emittenti_fiscali.id%TYPE) TO zeroerp_app;
                   GRANT EXECUTE ON FUNCTION pagamenti.fn_modifica_distinta(pagamenti.vendite_contabili.id%TYPE, jsonb) TO zeroerp_app;
                   GRANT EXECUTE ON FUNCTION pagamenti.fn_cambia_stato_distinta(pagamenti.vendite_contabili.id%TYPE, pagamenti.vendite_contabili_stati.codice_interno%TYPE) TO zeroerp_app;
-                  GRANT EXECUTE ON FUNCTION pagamenti.fn_crea_distinta_correzione(pagamenti.vendite_contabili.id%TYPE, pagamenti.vendite_contabili.data_contabile%TYPE, text) TO zeroerp_app;
+                  IF to_regprocedure('pagamenti.fn_crea_distinta_correzione(bigint, date, text)') IS NOT NULL THEN
+                      GRANT EXECUTE ON FUNCTION pagamenti.fn_crea_distinta_correzione(pagamenti.vendite_contabili.id%TYPE, pagamenti.vendite_contabili.data_contabile%TYPE, text) TO zeroerp_app;
+                  END IF;
                   GRANT EXECUTE ON FUNCTION vendite.fn_sync_contabili_fondo_fattura(vendite.fatture.id%TYPE) TO zeroerp_app;
               END
               $porta$;
