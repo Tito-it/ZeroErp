@@ -1,0 +1,99 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL VERBO CHE APRE UNA DISTINTA: pagamenti.fn_apri_distinta
+#   Brief: brief-db-revisione-pagamenti §14.2 (giro 2a), Q1 (a), Q6 (a), S-B10.
+#
+#   vendite_contabili diventa in sola lettura per l'app (postura del giro, 90_end).
+#   Il backend apriva la distinta con fn_get_or_create_vendite_contabile, poi
+#   scriveva il totale dichiarato con un UPDATE: due scritture in una transazione
+#   del servizio (§10.2). Il verbo e' il gesto «apri distinta» intero: la distinta
+#   nasce MANUALE in BOZZA, sempre (la specie e lo stato non si scelgono), e il
+#   totale dichiarato entra come parametro.
+#
+#   Il riuso (D12-a: chi riapre con gli stessi dati ritrova la sua) resta del
+#   building block, con la chiave che esclude correzioni e distinte di un atto.
+#   Il perimetro: la distinta nasce con l'azienda risolta dal building block, e il
+#   guard di scope della tabella (script.trgfn_guard_emittente_scope) la giudica
+#   sulla sessione anche dentro il verbo. I trigger di testata non leggono GUC di
+#   porta: niente da spegnere all'ingresso.
+#   Rollback: forward-only.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pagamenti/20261213-10-create-fn-apri-distinta-mctit.yaml
+
+  - changeSet:
+      id: 20261213-10-create-fn-apri-distinta
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        pagamenti.fn_apri_distinta: il verbo DEFINER che apre (o ritrova) la distinta manuale
+        dell'operatore in BOZZA, col totale dichiarato.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pagamenti.fn_apri_distinta(
+                  p_centro_riscossione_id pagamenti.vendite_contabili.centro_riscossione_id%TYPE,
+                  p_data_contabile        pagamenti.vendite_contabili.data_contabile%TYPE,
+                  p_ente_incasso_id       pagamenti.vendite_contabili.ente_incasso_id%TYPE DEFAULT NULL,
+                  p_importo_dichiarato    pagamenti.vendite_contabili.importo_dichiarato%TYPE DEFAULT NULL,
+                  p_data_registrazione    pagamenti.vendite_contabili.data_registrazione%TYPE DEFAULT NULL,
+                  p_emittente_fiscale_id  anagrafiche.emittenti_fiscali.id%TYPE DEFAULT NULL
+              )
+              RETURNS pagamenti.vendite_contabili.id%TYPE
+              LANGUAGE plpgsql
+              VOLATILE
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              -- Scopo: il gesto «apri distinta» dell'operatore. La distinta e' MANUALE e
+              --   nasce in BOZZA: specie e stato non si scelgono. Se l'operatore ne ha
+              --   gia' una con gli stessi dati la ritrova (D12-a), e il totale dichiarato
+              --   passato diventa il suo.
+              DECLARE
+                  v_utente config.user_override_aree.auth_user_id%TYPE;
+                  v_id     pagamenti.vendite_contabili.id%TYPE;
+              BEGIN
+                  -- 0) Il permesso: il livello TUTTO sull'area pagamenti, lo stesso dei
+                  --    verbi delle sistemazioni e degli altri verbi della distinta.
+                  v_utente := script.fn_utente_di_sessione('pagamenti.fn_apri_distinta');
+                  PERFORM script.fn_guard_livello_area(v_utente, 'pagamenti', 'TUTTO');
+
+                  -- 1) La nascita (o il riuso) dal building block: centro e data mancanti
+                  --    sono E_CONTABILE_DATI_OBBLIGATORI, la nascita la giudica
+                  --    trgfn_vendite_contabili_guard_nascita, il perimetro il guard di
+                  --    scope della tabella.
+                  v_id := pagamenti.fn_get_or_create_vendite_contabile(
+                      p_centro_riscossione_id => p_centro_riscossione_id,
+                      p_data_contabile        => p_data_contabile,
+                      p_data_registrazione    => COALESCE(p_data_registrazione, script.fn_data_operativa()),
+                      p_ente_incasso_id       => p_ente_incasso_id,
+                      p_lotto_id              => NULL,
+                      p_codice_stato_interno  => 'BOZZA',
+                      p_meta                  => '{}'::jsonb,
+                      p_origine               => 'MANUALE',
+                      p_emittente_fiscale_id  => p_emittente_fiscale_id);
+
+                  -- 2) Il totale dichiarato. Sulla distinta ritrovata si scrive solo se
+                  --    cambia: un salvataggio identico non tocca la riga.
+                  UPDATE pagamenti.vendite_contabili c
+                     SET importo_dichiarato = p_importo_dichiarato
+                   WHERE c.id = v_id
+                     AND c.importo_dichiarato IS DISTINCT FROM p_importo_dichiarato;
+
+                  RETURN v_id;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pagamenti.fn_apri_distinta(pagamenti.vendite_contabili.centro_riscossione_id%TYPE, pagamenti.vendite_contabili.data_contabile%TYPE, pagamenti.vendite_contabili.ente_incasso_id%TYPE, pagamenti.vendite_contabili.importo_dichiarato%TYPE, pagamenti.vendite_contabili.data_registrazione%TYPE, anagrafiche.emittenti_fiscali.id%TYPE) IS
+                  'VERBO: il gesto «apri distinta» dell''operatore. Prima riga script.fn_guard_livello_area(utente, pagamenti, TUTTO): sotto il livello, o senza utente, E_PERMESSO_NEGATO. Riceve centro, data contabile, canale, totale dichiarato, data di lavoro (di default il giorno operativo) e, facoltativa, l''azienda. La distinta e'' MANUALE e nasce in BOZZA: specie e stato non si scelgono. Se l''operatore ha gia'' una distinta con gli stessi dati la ritrova (pagamenti.fn_get_or_create_vendite_contabile, che non riusa mai una correzione ne'' la distinta di un atto), e il totale dichiarato passato diventa il suo. Centro o data mancanti sono E_CONTABILE_DATI_OBBLIGATORI; l''azienda la risolve il building block e la giudica il guard di perimetro della tabella; canale e centro devono coincidere (E_CONTABILE_CENTRO_ENTE_INCOERENTE). Ritorna l''id della distinta. SECURITY DEFINER del proprietario, search_path bloccato.';

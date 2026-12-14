@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `pagamenti.fn_get_emittente_distinta`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -13,7 +13,7 @@
 > Approfondimento funzioni:
 >
 > * [pagamenti.trgfn_vendite_contabili_emittente](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_emittente) — il trigger che la applica a ogni scrittura della testata
-> * [pagamenti.fn_get_or_create_vendite_contabile](/dbzero/pagamenti/funzioni/fn_get_or_create_vendite_contabile) — la madre che la chiama per la chiave di riuso
+> * [pagamenti.fn_get_or_create_vendite_contabile](/dbzero/pagamenti/funzioni/fn_get_or_create_vendite_contabile) — il building block della nascita, che la chiama per la chiave di riuso
 > * [script.fn_resolve_emittente_fiscale_id](/dbzero/script/funzioni/fn_resolve_emittente_fiscale_id) — il risolutore con cui legge il canale e l'emittente dato
 > * [script.fn_resolve_emittente_for_user](/dbzero/script/funzioni/fn_resolve_emittente_for_user) — l'emittente dell'operatore in sessione
 > * [script.fn_utente_di_sessione](/dbzero/script/funzioni/fn_utente_di_sessione) — chi agisce
@@ -24,9 +24,12 @@
 
 Dice di chi è una distinta contabile e restituisce il soggetto-ruolo del suo emittente. È la
 sede unica di questa risposta: la applica il trigger della testata a ogni scrittura, e la chiama
-la madre che trova o crea la distinta, che deve conoscere l'emittente prima di cercarla.
+il building block che trova o crea la distinta, che deve conoscere l'emittente prima di cercarla.
 
 Solleva quando non può rispondere senza inventare.
+
+🔐 L'applicazione non la esegue: è una funzione interna della nascita della distinta, che si
+raggiunge dal trigger della testata e dal building block.
 
 ---
 
@@ -76,6 +79,7 @@ security, e quando non si vede la frase porta l'id.
 * `db/pgtap/pagamenti/test-distinta-numerazione-registro-v1.sql` — l'emittente dal canale,
   dalla sessione senza canale, il rifiuto senza canale e senza emittente in sessione, il rifiuto
   di un emittente col canale di un altro, alla nascita e spostando il canale.
+* `db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql` — l'applicazione non la esegue.
 
 ---
 
@@ -83,6 +87,7 @@ security, e quando non si vede la frase porta l'id.
 
 * 2026-09-15 — nasce insieme alla colonna dell'emittente sulla distinta e alla numerazione sul
   registro dell'emittente.
+* 2026-12-14 — l'applicazione perde l'esecuzione.
 
 ---
 

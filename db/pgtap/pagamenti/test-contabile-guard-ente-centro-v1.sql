@@ -9,9 +9,14 @@
 --  2) una distinta col canale e il SUO centro nasce
 --  3) 🔴 col canale e un ALTRO centro: E_CONTABILE_CENTRO_ENTE_INCOERENTE
 --  4) 🔴 con un canale senza centro: E_ENTE_INCASSO_SENZA_CENTRO
---  5) 🔴 cambiare dopo il centro di una distinta col canale: E_CONTABILE_CENTRO_ENTE_INCOERENTE
+--  5) 🔴 il centro di una distinta non cambia: E_CONTABILE_IDENTITA_IMMUTABILE (il lucchetto parla
+--     prima del guard)
 --  6) senza canale il guard tace: qualunque centro
---  7) Cleanup
+--  7) 🔴 dare dopo a quella distinta un canale di un altro centro: E_CONTABILE_CENTRO_ENTE_INCOERENTE
+--  8) Cleanup
+--
+-- La testata e' di sola lettura per l'app: le distinte nascono e cambiano dalla fixture
+-- dbops.fn_pgtap_scrivi_pagamenti, e i trigger giudicano come sempre.
 --
 -- Scopo:
 --  - il centro di riscossione di una distinta che arriva da un canale lo
@@ -42,7 +47,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
 -- ⚠️ 3. VINCOLI DIFFERITI.
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(7);
+SELECT plan(8);
 
 -- ============================================================
 -- Il codice del rifiuto (campo CONSTRAINT dell'eccezione)
@@ -143,11 +148,12 @@ RETURNS text
 LANGUAGE sql
 AS $fn$
     SELECT format(
-        $q$INSERT INTO pagamenti.vendite_contabili
-              (centro_riscossione_id, ente_incasso_id, data_contabile, data_registrazione,
-               stato_id, origine, meta)
-           VALUES (%s, %s, script.fn_data_operativa(), script.fn_data_operativa(), %s, 'MANUALE',
-                   jsonb_build_object('test_scope', 'pgtap_contabile_guard_ente_centro'))$q$,
+        $q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+              jsonb_build_object('centro_riscossione_id', %s, 'ente_incasso_id', %s,
+                                 'data_contabile', script.fn_data_operativa(),
+                                 'data_registrazione', script.fn_data_operativa(),
+                                 'stato_id', %s, 'origine', 'MANUALE',
+                                 'meta', jsonb_build_object('test_scope', 'pgtap_contabile_guard_ente_centro')))$q$,
         p_centro_id, COALESCE(p_ente_id::text, 'NULL'), (SELECT d_bozza FROM tmp_refs));
 $fn$;
 
@@ -172,14 +178,18 @@ SELECT is(
 -- ============================================================
 -- 5. Dopo la nascita
 -- ============================================================
+-- ⚠️ Il centro e' dell'identita' della distinta (lucchetto in a03): non cambia, e il
+--   lucchetto parla prima del guard. Il guard sull'UPDATE si raggiunge dal canale (7).
 SELECT is(
     pg_temp.codice_rifiuto(format(
-        $q$UPDATE pagamenti.vendite_contabili SET centro_riscossione_id = %s
-            WHERE ente_incasso_id = %s
-              AND meta ->> 'test_scope' = 'pgtap_contabile_guard_ente_centro'$q$,
+        $q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+              jsonb_build_object('centro_riscossione_id', %s),
+              jsonb_build_object('id', (SELECT c.id FROM pagamenti.vendite_contabili c
+                                         WHERE c.ente_incasso_id = %s
+                                           AND c.meta ->> 'test_scope' = 'pgtap_contabile_guard_ente_centro')))$q$,
         (SELECT centro_altro_id FROM tmp_refs), (SELECT id FROM tmp_enti WHERE et = 'CB'))),
-    'E_CONTABILE_CENTRO_ENTE_INCOERENTE',
-    '5) cambiare dopo il centro di una distinta col canale: rifiutato anche sull''UPDATE');
+    'E_CONTABILE_IDENTITA_IMMUTABILE',
+    '5) il centro di una distinta col canale non cambia: lo ferma il lucchetto dell''identita''');
 
 -- ============================================================
 -- 6. Senza canale
@@ -189,10 +199,23 @@ SELECT is(
     'NESSUN_RIFIUTO',
     '6) senza canale il guard tace: il centro della distinta lo sceglie chi la apre');
 
+-- La distinta del 6 (centro COMPENSAZIONI, senza canale) riceve il canale del centro BANCA.
+SELECT is(
+    pg_temp.codice_rifiuto(format(
+        $q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+              jsonb_build_object('ente_incasso_id', %s),
+              jsonb_build_object('id', (SELECT c.id FROM pagamenti.vendite_contabili c
+                                         WHERE c.ente_incasso_id IS NULL
+                                           AND c.centro_riscossione_id = %s
+                                           AND c.meta ->> 'test_scope' = 'pgtap_contabile_guard_ente_centro')))$q$,
+        (SELECT id FROM tmp_enti WHERE et = 'CB'), (SELECT centro_altro_id FROM tmp_refs))),
+    'E_CONTABILE_CENTRO_ENTE_INCOERENTE',
+    '7) dare dopo a una distinta un canale di un altro centro: rifiutato anche sull''UPDATE');
+
 -- ============================================================
 -- Cleanup
 -- ============================================================
-SELECT ok(true, '7) Cleanup: la transazione viene annullata, nessun residuo');
+SELECT ok(true, '8) Cleanup: la transazione viene annullata, nessun residuo');
 
 SELECT * FROM finish();
 ROLLBACK;

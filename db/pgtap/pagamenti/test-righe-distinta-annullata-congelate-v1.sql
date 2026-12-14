@@ -163,18 +163,19 @@ SELECT id AS fattura_id FROM ins;
 --   DB  MANUALE  in BOZZA     — resta in BOZZA
 --   DG  GENERATA in VALIDATA  — com'e' quella del sync dei fondi
 CREATE TEMP TABLE tmp_distinte AS
-WITH ins AS (
-    INSERT INTO pagamenti.vendite_contabili
-        (centro_riscossione_id, data_contabile, data_registrazione,
-         stato_id, origine, meta)
-    SELECT r.centro_banca_id, script.fn_data_operativa(), script.fn_data_operativa(),
-           CASE v.et WHEN 'DG' THEN r.d_validata ELSE r.d_bozza END,
-           v.origine,
-           jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti), 'et', v.et)
-      FROM tmp_refs r
-      CROSS JOIN (VALUES ('DA', 'MANUALE'), ('DV', 'MANUALE'), ('DC', 'MANUALE'),
-                         ('DB', 'MANUALE'), ('DG', 'GENERATA')) AS v(et, origine)
-    RETURNING id, meta ->> 'et' AS et
+WITH ins0 AS (
+  SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+           jsonb_build_object(
+             'centro_riscossione_id', r.centro_banca_id,
+             'data_contabile', script.fn_data_operativa(),
+             'data_registrazione', script.fn_data_operativa(),
+             'stato_id', CASE v.et WHEN 'DG' THEN r.d_validata ELSE r.d_bozza END,
+             'origine', v.origine,
+             'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti), 'et', v.et))) AS riga
+    FROM tmp_refs r CROSS JOIN (VALUES ('DA', 'MANUALE'), ('DV', 'MANUALE'), ('DC', 'MANUALE'), ('DB', 'MANUALE'), ('DG', 'GENERATA')) AS v(et, origine)
+), ins AS (
+  SELECT id, meta ->> 'et' AS et
+    FROM (SELECT r.* FROM ins0, jsonb_populate_record(NULL::pagamenti.vendite_contabili, ins0.riga) r) x
 )
 SELECT * FROM ins;
 
@@ -225,7 +226,7 @@ SELECT ok(
 -- 2-10) DA_ABBINARE sotto una BOZZA poi annullata
 -- ============================================================
 SELECT lives_ok(
-    format($q$UPDATE pagamenti.vendite_contabili SET stato_id = %s WHERE id = %s$q$,
+    format($q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass, jsonb_build_object('stato_id', %s), jsonb_build_object('id', %s))$q$,
            (SELECT d_annullata FROM tmp_refs), (SELECT id FROM tmp_distinte WHERE et = 'DA')),
     '2) una MANUALE in BOZZA si annulla ancora: D-4 tocca solo le non manuali');
 
@@ -294,11 +295,12 @@ SELECT ok(
 -- ============================================================
 -- 11-14) SOSPESA sotto una VALIDATA poi annullata
 -- ============================================================
-UPDATE pagamenti.vendite_contabili SET stato_id = (SELECT d_validata FROM tmp_refs)
- WHERE id = (SELECT id FROM tmp_distinte WHERE et = 'DV');
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+    jsonb_build_object('stato_id', (SELECT d_validata FROM tmp_refs)),
+    jsonb_build_object('id', (SELECT id FROM tmp_distinte WHERE et = 'DV'))); END $fx$;
 
 SELECT lives_ok(
-    format($q$UPDATE pagamenti.vendite_contabili SET stato_id = %s WHERE id = %s$q$,
+    format($q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass, jsonb_build_object('stato_id', %s), jsonb_build_object('id', %s))$q$,
            (SELECT d_annullata FROM tmp_refs), (SELECT id FROM tmp_distinte WHERE et = 'DV')),
     '11) una MANUALE VALIDATA si annulla ancora');
 
@@ -355,8 +357,9 @@ SELECT lives_ok(
 -- ============================================================
 -- 18-20) Sotto una CHIUSA le righe si lavorano ancora
 -- ============================================================
-UPDATE pagamenti.vendite_contabili SET stato_id = (SELECT d_validata FROM tmp_refs)
- WHERE id = (SELECT id FROM tmp_distinte WHERE et = 'DC');
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+    jsonb_build_object('stato_id', (SELECT d_validata FROM tmp_refs)),
+    jsonb_build_object('id', (SELECT id FROM tmp_distinte WHERE et = 'DC'))); END $fx$;
 
 CREATE TEMP TABLE tmp_posting AS
 SELECT * FROM pagamenti.fn_posta_contabile((SELECT id FROM tmp_distinte WHERE et = 'DC'));
@@ -391,7 +394,7 @@ SELECT is(
 -- ============================================================
 SELECT is(
     pg_temp.codice_rifiuto(format(
-        $q$UPDATE pagamenti.vendite_contabili SET stato_id = %s WHERE id = %s$q$,
+        $q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass, jsonb_build_object('stato_id', %s), jsonb_build_object('id', %s))$q$,
         (SELECT d_annullata FROM tmp_refs), (SELECT id FROM tmp_distinte WHERE et = 'DG'))),
     'E_CONTABILE_ANNULLO_NON_MANUALE',
     '21) una GENERATA non si annulla: la governa il giro che l''ha prodotta');

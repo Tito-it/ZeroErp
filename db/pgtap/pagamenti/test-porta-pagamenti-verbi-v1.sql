@@ -102,7 +102,7 @@ WITH ins AS (
 )
 UPDATE tmp_a SET fattura_id = (SELECT id FROM ins);
 
-UPDATE tmp_a SET contabile_id = pagamenti.fn_get_or_create_vendite_contabile(
+UPDATE tmp_a SET contabile_id = dbops.fn_pgtap_apri_distinta(
     p_centro_riscossione_id => (SELECT centro_banca_id FROM tmp_cat),
     p_data_contabile        => script.fn_data_operativa(),
     p_data_registrazione    => script.fn_data_operativa(),
@@ -237,10 +237,10 @@ END $lv$;
 
 -- 12) La registrazione deve RIUSCIRE: la distinta vuota di A, portata a VALIDATA,
 --     si registra con l'esito NULLA_DA_POSTARE, dopo lo spegnimento.
-UPDATE pagamenti.vendite_contabili c
-   SET stato_id = (SELECT s.id FROM pagamenti.vendite_contabili_stati s
-                    WHERE s.codice_interno = 'VALIDATA' AND s.attivo IS TRUE ORDER BY s.id LIMIT 1)
- WHERE c.id = (SELECT contabile_id FROM tmp_a);
+-- La testata e' di sola lettura per l'app (giro 2a): la valida il verbo della distinta.
+DO $vd$ BEGIN
+  PERFORM pagamenti.fn_cambia_stato_distinta((SELECT contabile_id FROM tmp_a), 'VALIDATA');
+END $vd$;
 
 SELECT pg_temp.accendi_guc();
 CREATE TEMP TABLE tmp_esito_posta AS

@@ -115,14 +115,19 @@ WITH ins AS (
 SELECT id AS fattura_id FROM ins;
 
 CREATE TEMP TABLE tmp_distinta AS
-WITH ins AS (
-    INSERT INTO pagamenti.vendite_contabili
-        (centro_riscossione_id, data_contabile, data_registrazione, stato_id, origine, meta)
-    SELECT r.centro_banca_id, script.fn_data_operativa(), script.fn_data_operativa(),
-           r.d_bozza, 'MANUALE',
-           jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
-      FROM tmp_refs r
-    RETURNING id
+WITH ins0 AS (
+  SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+           jsonb_build_object(
+             'centro_riscossione_id', r.centro_banca_id,
+             'data_contabile', script.fn_data_operativa(),
+             'data_registrazione', script.fn_data_operativa(),
+             'stato_id', r.d_bozza,
+             'origine', 'MANUALE',
+             'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti)))) AS riga
+    FROM tmp_refs r
+), ins AS (
+  SELECT id
+    FROM (SELECT r.* FROM ins0, jsonb_populate_record(NULL::pagamenti.vendite_contabili, ins0.riga) r) x
 )
 SELECT id FROM ins;
 
@@ -149,7 +154,7 @@ SELECT ok(
 -- ============================================================
 SELECT is(
     pg_temp.codice_rifiuto(format(
-        $q$UPDATE pagamenti.vendite_contabili SET stato_id = %s WHERE id = %s$q$,
+        $q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass, jsonb_build_object('stato_id', %s), jsonb_build_object('id', %s))$q$,
         (SELECT d_chiusa FROM tmp_refs), (SELECT id FROM tmp_distinta))),
     'E_CONTABILE_TRANSIZIONE_NON_AMMESSA',
     '2) BOZZA -> CHIUSA con una riga pronta: parla la matrice, non la chiusura');
@@ -159,14 +164,14 @@ SELECT is(
 -- ============================================================
 SELECT is(
     pg_temp.codice_rifiuto(format(
-        $q$UPDATE pagamenti.vendite_contabili SET stato_id = %s WHERE id = %s$q$,
+        $q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass, jsonb_build_object('stato_id', %s), jsonb_build_object('id', %s))$q$,
         (SELECT d_validata FROM tmp_refs), (SELECT id FROM tmp_distinta))),
     'NESSUN_RIFIUTO',
     '3) BOZZA -> VALIDATA passa: la riga e'' lavorata');
 
 SELECT is(
     pg_temp.codice_rifiuto(format(
-        $q$UPDATE pagamenti.vendite_contabili SET stato_id = %s WHERE id = %s$q$,
+        $q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass, jsonb_build_object('stato_id', %s), jsonb_build_object('id', %s))$q$,
         (SELECT d_chiusa FROM tmp_refs), (SELECT id FROM tmp_distinta))),
     'E_CONTABILE_CHIUSURA_CON_RIGHE_PRONTE',
     '4) VALIDATA -> CHIUSA con una riga pronta da registrare: rifiutata');
@@ -184,7 +189,7 @@ UPDATE pagamenti.vendite_contabili_righe
 
 SELECT is(
     pg_temp.codice_rifiuto(format(
-        $q$UPDATE pagamenti.vendite_contabili SET stato_id = %s WHERE id = %s$q$,
+        $q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass, jsonb_build_object('stato_id', %s), jsonb_build_object('id', %s))$q$,
         (SELECT d_chiusa FROM tmp_refs), (SELECT id FROM tmp_distinta))),
     'NESSUN_RIFIUTO',
     '6) con la riga sospesa, cioe'' non pronta, la chiusura passa');

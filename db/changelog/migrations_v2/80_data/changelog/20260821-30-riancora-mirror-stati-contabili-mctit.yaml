@@ -86,6 +86,13 @@
 #   00_schema (20260930-30), e la preCondition qui sotto la pretende.
 #     · testata: `righe_lavorabili` — false SOLO su ANNULLATA: «le righe di
 #                                     questa distinta si lavorano ancora?»
+#
+# ── ⭐ REV 2026-12-14 — `nascita_ammessa` sulla testata (Q6 (a)) ─────────
+#   brief-db-revisione-pagamenti §14.2 (giro 2a). Stessa via: colonna in coda al
+#   CSV principale e qui come `- column:`. Nasce in 00_schema (20261213-04), e la
+#   preCondition qui sotto la pretende.
+#     · testata: `nascita_ammessa` — true SOLO su BOZZA e VALIDATA: «una distinta
+#                                     puo' nascere in questo stato?»
 # ------------------------------------------------------------
 
 databaseChangeLog:
@@ -136,6 +143,10 @@ databaseChangeLog:
                 schemaName: pagamenti
                 tableName: vendite_contabili_stati
                 columnName: righe_lavorabili
+            - columnExists:
+                schemaName: pagamenti
+                tableName: vendite_contabili_stati
+                columnName: nascita_ammessa
       changes:
         # ── 1) Il catalogo della DISTINTA ────────────────────────────────
         #   Nessuno stato ritirato: obsoleto_dal e' vuota su tutte e cinque le
@@ -165,6 +176,8 @@ databaseChangeLog:
               - column: { name: is_registrabile, type: BOOLEAN }
               # ⭐ 2026-09-30 (D-1): false solo su ANNULLATA.
               - column: { name: righe_lavorabili, type: BOOLEAN }
+              # ⭐ 2026-12-14 (Q6 (a)): true solo su BOZZA e VALIDATA.
+              - column: { name: nascita_ammessa, type: BOOLEAN }
               - column: { name: data_insert,    type: STRING }
               - column: { name: user_insert,    type: STRING }
               - column: { name: data_update,    type: STRING }

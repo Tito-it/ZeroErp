@@ -145,7 +145,7 @@ SELECT * FROM ins;
 
 -- La distinta: manuale, come il lotto di lavoro di un operatore.
 CREATE TEMP TABLE tmp_contabile AS
-SELECT pagamenti.fn_get_or_create_vendite_contabile(
+SELECT dbops.fn_pgtap_apri_distinta(
     p_centro_riscossione_id => (SELECT centro_banca_id FROM tmp_refs),
     p_data_contabile        => script.fn_data_operativa(),
     p_data_registrazione    => script.fn_data_operativa(),
@@ -203,10 +203,9 @@ SELECT throws_ok(
 );
 
 -- L'operatore dichiara di aver finito di inserire.
-UPDATE pagamenti.vendite_contabili c
-   SET importo_dichiarato = 200.00,
-       stato_id = (SELECT stato_validata_id FROM tmp_refs)
- WHERE c.id = (SELECT contabile_id FROM tmp_contabile);
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+    jsonb_build_object('importo_dichiarato', 200.00, 'stato_id', (SELECT stato_validata_id FROM tmp_refs)),
+    jsonb_build_object('id', (SELECT contabile_id FROM tmp_contabile))); END $fx$;
 
 -- ============================================================
 -- 4) La dichiarazione di chi conferma (D13)
@@ -347,7 +346,7 @@ SELECT throws_like(
 -- 18) «Niente da registrare» non e' un errore (Q-7, opzione B)
 -- ============================================================
 CREATE TEMP TABLE tmp_contabile_vuota AS
-SELECT pagamenti.fn_get_or_create_vendite_contabile(
+SELECT dbops.fn_pgtap_apri_distinta(
     p_centro_riscossione_id => (SELECT centro_banca_id FROM tmp_refs),
     p_data_contabile        => script.fn_data_operativa() - 1,
     p_data_registrazione    => script.fn_data_operativa(),
@@ -364,9 +363,9 @@ SELECT (SELECT contabile_id FROM tmp_contabile_vuota), 'PGTAP_E', script.fn_data
        jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
   FROM tmp_refs r;
 
-UPDATE pagamenti.vendite_contabili c
-   SET stato_id = (SELECT stato_validata_id FROM tmp_refs)
- WHERE c.id = (SELECT contabile_id FROM tmp_contabile_vuota);
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+    jsonb_build_object('stato_id', (SELECT stato_validata_id FROM tmp_refs)),
+    jsonb_build_object('id', (SELECT contabile_id FROM tmp_contabile_vuota))); END $fx$;
 
 CREATE TEMP TABLE tmp_esito_vuota AS
 SELECT * FROM pagamenti.fn_posta_contabile((SELECT contabile_id FROM tmp_contabile_vuota));

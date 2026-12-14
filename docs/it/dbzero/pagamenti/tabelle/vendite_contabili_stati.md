@@ -23,6 +23,7 @@
 | obsoleto_dal | date | YES |  |
 | is_registrabile | boolean | NO | false |
 | righe_lavorabili | boolean | NO | false |
+| nascita_ammessa | boolean | NO | false |
 
 ## 🔒 Vincoli
 | Tipo | Nome | Colonne |

@@ -1,0 +1,84 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# GENERA SUBITO I LOCK DELL'IDENTITA' DELLA DISTINTA CONTABILE
+#   Brief: brief-db-revisione-pagamenti §14.2 punto 6 (giro 2a), Tid 2026-12-14.
+#
+#   | Colonna di pagamenti.vendite_contabili | Codice                          |
+#   | codice                                 | E_CODICE_NON_MODIFICABILE       |
+#   | registro_id, anno                      | E_CONTABILE_IDENTITA_IMMUTABILE |
+#   | emittente_soggetto_ruolo_id            | E_CONTABILE_IDENTITA_IMMUTABILE |
+#   | origine, centro_riscossione_id         | E_CONTABILE_IDENTITA_IMMUTABILE |
+#   | contabile_corretta_id                  | E_CONTABILE_IDENTITA_IMMUTABILE |
+#
+#   Le righe sono in 80_data/sql/dbops/automation_lock_columns.csv, il codice
+#   nuovo nei due CSV dei codici. Il runner dei lock gira anche nel giro finale
+#   di ogni migrazione: questo changeSet lo chiama subito sullo schema
+#   pagamenti, perche' i pgTAP del giro trovino il trigger a03 gia' montato.
+#   Nessuna riga di oggi va contro i lock: le sette colonne le scrive solo
+#   l'INSERT (censimento dei corpi nel brief §14.5).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261213-17-provision-lock-identita-distinta-mctit.yaml
+
+  - changeSet:
+      id: 20261213-17-provision-lock-identita-distinta
+      author: mctit
+      runOnChange: false
+      comment: >
+        Genera subito i lock di colonna dell'identita' di pagamenti.vendite_contabili (codice,
+        registro_id, anno, emittente_soggetto_ruolo_id, origine, centro_riscossione_id,
+        contabile_corretta_id) chiamando il runner dei lock sullo schema pagamenti. Tid, 2026-12-14.
+      preConditions:
+        - onFail: HALT
+        - and:
+            # Le sette righe del registro devono esserci: senza, il runner non
+            # monta niente e il changeSet sarebbe un verde a vuoto.
+            - sqlCheck:
+                expectedResult: 7
+                sql: |
+                  SELECT count(*) FROM dbops.automation_lock_columns
+                   WHERE enabled IS TRUE
+                     AND upper(btrim(exec_mode)) = 'AUTO'
+                     AND target_schema = 'pagamenti'
+                     AND target_table = 'vendite_contabili'
+                     AND (column_name, error_code) IN (
+                         ('codice',                      'E_CODICE_NON_MODIFICABILE'),
+                         ('registro_id',                 'E_CONTABILE_IDENTITA_IMMUTABILE'),
+                         ('anno',                        'E_CONTABILE_IDENTITA_IMMUTABILE'),
+                         ('emittente_soggetto_ruolo_id', 'E_CONTABILE_IDENTITA_IMMUTABILE'),
+                         ('origine',                     'E_CONTABILE_IDENTITA_IMMUTABILE'),
+                         ('centro_riscossione_id',       'E_CONTABILE_IDENTITA_IMMUTABILE'),
+                         ('contabile_corretta_id',       'E_CONTABILE_IDENTITA_IMMUTABILE'));
+            # I due codici devono essere vivi e avere la frase, o il lock
+            # risponderebbe con E_MESSAGGIO_NON_DEFINITO invece che con la sua.
+            - sqlCheck:
+                expectedResult: 2
+                sql: |
+                  SELECT count(*) FROM config.codici_errore c
+                   WHERE c.codice IN ('E_CODICE_NON_MODIFICABILE', 'E_CONTABILE_IDENTITA_IMMUTABILE')
+                     AND (c.obsoleto_dal IS NULL OR c.obsoleto_dal > CURRENT_DATE)
+                     AND EXISTS (SELECT 1 FROM config.messaggi_errore m
+                                  WHERE m.codice = c.codice AND m.lingua = 'it');
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              SELECT dbops.fn_run_automations_lock_columns('AUTO', ARRAY['pagamenti'], false);
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Il trigger lo governa il registro: per tornare indietro si
+              -- spengono le righe di automation_lock_columns e si rigira il
+              -- runner, che converge. Qui non si tocca niente.
+              SELECT 1;

@@ -5,7 +5,7 @@
 CREATE FUNCTION fn_crea_distinta_correzione(p_contabile_id bigint, p_data_contabile date, p_motivo text)
 ```
 
-> 🔓 **Sicurezza**: `SECURITY INVOKER` (default) — gira con i privilegi di chi la chiama; owner `zeroerp_owner`.
+> 🔐 **Sicurezza**: `SECURITY DEFINER` — gira con i privilegi dell'owner `zeroerp_owner`: GRANT e RLS sono i suoi, non quelli di chi la chiama.
 
 **Definizione completa:**
 
@@ -15,6 +15,8 @@ CREATE FUNCTION fn_crea_distinta_correzione(p_contabile_id bigint, p_data_contab
 CREATE OR REPLACE FUNCTION pagamenti.fn_crea_distinta_correzione(p_contabile_id bigint, p_data_contabile date DEFAULT script.fn_data_operativa(), p_motivo text DEFAULT NULL::text)
  RETURNS TABLE(contabile_id bigint, righe_create integer, righe_saltate integer, esito text)
  LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
 DECLARE
     v_stato_codice     pagamenti.vendite_contabili_stati.codice_interno%TYPE;
@@ -29,7 +31,27 @@ DECLARE
     v_da_correggere    integer;
     v_saltate          integer;
     v_create           integer;
+    v_utente           config.user_override_azioni.auth_user_id%TYPE;
 BEGIN
+    -- =========================================================
+    -- Il permesso: correggere una distinta registrata ne apre
+    -- un'altra da registrare, ed e' un gesto del processo. Chiede
+    -- registra_distinta, come la registrazione (script.fn_guard_azione:
+    -- E_PERMESSO_NEGATO). La funzione gira come proprietario, fuori
+    -- dalla row security: il perimetro lo rimette lei, una volta,
+    -- sulla distinta di partenza.
+    -- =========================================================
+    v_utente := script.fn_utente_di_sessione('pagamenti.fn_crea_distinta_correzione');
+    PERFORM script.fn_guard_azione(v_utente, 'registra_distinta');
+
+    -- Le GUC che dentro una funzione del proprietario aprirebbero una
+    -- porta «GUC + proprietario» si spengono all'ingresso: la tardiva
+    -- sulla distinta finale, il DELETE delle righe contabili, il reset
+    -- del lotto.
+    PERFORM set_config('app.registrazione_tardiva_riga_id', '', true);
+    PERFORM set_config('zeroerp.allow_contabile_riga_delete_override', '', true);
+    PERFORM set_config('zeroerp.maintenance_reset_lotto_draft', '', true);
+
     -- =========================================================
     -- Guard di parametro: un id nullo o non positivo non esce da
     -- nessuna interfaccia — lo produce solo un chiamante rotto.
@@ -49,7 +71,7 @@ BEGIN
     -- La distinta di partenza, bloccata: fra il controllo «e'
     -- gia' stata corretta?» e la scrittura del legame non deve
     -- passare nessun altro.
-    -- ⚠️ Sotto RLS «non esiste» e «non la vedi» arrivano qui allo
+    -- ⚠️ «Non esiste» e «non e' nel tuo perimetro» rispondono allo
     --    stesso modo, ed e' la scelta di tutto lo schema.
     -- ⭐ Rev 2026-09-15: si legge anche l'EMITTENTE — la correzione
     --    nasce dello stesso emittente, quindi sullo stesso registro.
@@ -62,7 +84,11 @@ BEGIN
      WHERE c.id = p_contabile_id
        FOR UPDATE OF c;
 
-    IF NOT FOUND THEN
+    IF NOT FOUND
+       OR NOT COALESCE(script.fn_check_user_emittente_scope(
+              v_utente,
+              script.fn_resolve_emittente_fiscale_id('contabile', p_contabile_id)),
+              false) THEN
         PERFORM script.fn_log_and_raise_error(
             'database', 'pagamenti.fn_crea_distinta_correzione',
             'E_CONTABILE_NON_TROVATA',
@@ -201,7 +227,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION pagamenti.fn_crea_distinta_correzione(p_contabile_id bigint, p_data_contabile date, p_motivo text)
-IS 'La CORREZIONE GUIDATA (Q-7): da una distinta registrata apre una distinta NUOVA, in bozza, con le righe di segno opposto gia'' dentro. ⛔ Si chiama correzione e mai «storno»: STORNATA e'' stata ritirata dal catalogo il 2026-08-21. ⛔ E non e'' una sistemazione — quella decide che fare di un''eccedenza VERA, questa rimedia a una registrazione SBAGLIATA: confonderle significherebbe registrare come credito del cliente un errore di battitura. ⭐ E'' una MADRE e non un ciclo nel backend perche'' N righe dentro una testata nuova sono un atto solo: un ciclo che si rompe a meta'' lascia una distinta a meta'', cioe'' il documento che nessuno sa piu'' leggere. 🔴 Le righe nascono con fattura e rata GIA'' COMPILATE ma in stato DA_ABBINARE, e la ragione e'' una MISURA: una riga di segno opposto su una rata saldata dal movimento che si sta correggendo viene RIFIUTATA dal guard della capienza (con residuo zero non c''e'' spazio in nessuna direzione), quindi nascere gia'' ABBINATA pretenderebbe forzata = true — cioe'' forzare al posto dell''operatore, l''opposto del doppio tempo di D14-d. In DA_ABBINARE la riga non occupa spazio e il guard non la esamina: la correzione guida tutto tranne l''ultimo clic. ⭐ Le righe NON postate si saltano e l''esito le conta (`righe_saltate`), con lo stesso vocabolario di fn_posta_contabile: un secondo verbo che risponde come il primo si impara una volta sola. ⭐ «Niente da correggere» e'' un ESITO (`NULLA_DA_CORREGGERE`) e non un errore, come NULLA_DA_POSTARE. ⛔ NON usa fn_get_or_create_vendite_contabile: la sua chiave di riuso su MANUALE comprende giornata + canale + OPERATORE, quindi le righe di correzione finirebbero nella distinta di lavoro di oggi — questa e'' un documento proprio. ⛔ E non registra niente: nasce in BOZZA e la registra una persona, guardandola. Precompilare e'' un aiuto, non una decisione. ⭐ Rev 2026-09-15 (brief distinta-numerata-sul-registro, L8): la correzione COPIA l''emittente della distinta che corregge — stesso emittente, stesso registro DISTINTA, e il codice (assegnato dal trigger a10_gen_codice, non piu'' dal DEFAULT di colonna) e'' il PROSSIMO del sezionale; meta.correzione_di continua a portare il codice dell''originale, che per il pregresso e'' un VC_… ed e'' giusto cosi''. S6-4 del cantiere incassi.';
+IS 'VERBO: la correzione guidata. Da una distinta registrata apre una distinta NUOVA, in bozza, con le righe di segno opposto gia'' dentro. Prima riga script.fn_guard_azione(utente, registra_distinta): senza l''azione, o senza utente, E_PERMESSO_NEGATO. La distinta di partenza inesistente o fuori perimetro risponde E_CONTABILE_NON_TROVATA; non registrata (non CHIUSA) E_CONTABILE_CORREZIONE_NON_REGISTRATA; gia'' corretta E_CONTABILE_GIA_CORRETTA, che nomina la correzione esistente. Si chiama correzione e mai «storno», e non e'' una sistemazione: quella decide che fare di un''eccedenza vera, questa rimedia a una registrazione sbagliata. N righe dentro una testata nuova sono un atto solo, quindi una funzione sola: un ciclo che si rompe a meta'' lascerebbe una distinta a meta''. Le righe nascono con fattura e rata gia'' compilate ma in stato DA_ABBINARE: una riga di segno opposto su una rata saldata dal movimento che si corregge il guard della capienza la rifiuterebbe, e nascere ABBINATA pretenderebbe forzata = true, cioe'' forzare al posto dell''operatore. In DA_ABBINARE la riga non occupa spazio: la correzione guida tutto tranne l''ultimo clic. Si correggono solo le righe POSTATE; le altre si saltano e l''esito le conta (righe_saltate), col vocabolario di fn_posta_contabile. «Niente da correggere» e'' un esito (NULLA_DA_CORREGGERE), non un errore. Non usa fn_get_or_create_vendite_contabile: le righe finirebbero nella distinta di lavoro del giorno, e questa e'' un documento proprio. Copia centro, canale ed emittente della distinta che corregge: stesso registro DISTINTA, e il codice lo assegna il trigger a10_gen_codice, il prossimo del sezionale; meta.correzione_di porta il codice dell''originale. Non registra niente: nasce in BOZZA e la registra una persona, guardandola. All''ingresso spegne le GUC delle porte «GUC + proprietario». SECURITY DEFINER del proprietario, search_path bloccato.';
 ```
 
 </div>
