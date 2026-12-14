@@ -3771,6 +3771,7 @@ const { execute, bersagli } = useApiHandler()
 | il toast con un gesto è **persistente** | un pulsante che sparisce dopo cinque secondi non è un gesto. `life: 0`, come `systemError` |
 | bersaglio irraggiungibile → **nessun pulsante** | è un'**offerta**, non una promessa: permessi, area bloccata, tipo senza destinazione. Il messaggio si mostra lo stesso. ⛔ Mai un pulsante che porta in un vicolo cieco |
 | mai su un errore **tecnico** | su un 500 l'operatore non ha niente da fare. Lo toglie il backend, in `_apply_policy` |
+| mai verso ciò che è **già aperto** | un gesto che riapre la pagina in cui si è già non porta da nessuna parte. Lo dichiara il chiamante: `execute(fn, { bersaglioAperto: { tipo, id } })` (dal 2026-12-13). Non si deduce dalla rotta |
 | al massimo **cinque** | oltre, non è più un gesto ma un elenco — e *quanti* sono lo dice già la frase |
 
 **Le tre superfici, e il resolver è uno solo:**

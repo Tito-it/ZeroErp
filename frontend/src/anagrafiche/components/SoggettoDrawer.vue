@@ -1071,6 +1071,7 @@ async function handleSave() {
     :visible="contattiDrawerVisible"
     @update:visible="v => contattiDrawerVisible = v"
     :soggetto-id="props.itemId"
+    soggetto-aperto
     @saved="onContattiSaved"
   />
 

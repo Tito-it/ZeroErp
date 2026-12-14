@@ -1,6 +1,6 @@
 # Registro dei residui aperti — archivio delle voci chiuse
 
-> **Ultima revisione: 2026-12-13.** Archivio del
+> **Ultima revisione: 2026-12-14.** Archivio del
 > [registro dei residui aperti](../../work-in-progress/registro-residui-aperti.md): le voci che si sono chiuse, o che
 > sono passate a un brief, col testo che avevano nel registro il giorno in cui ne sono uscite. Il registro tiene solo
 > ciò che è aperto; il suo indice, una riga per voce, sta in `.codex/PROJECT_CONTEXT.md`.
@@ -17,6 +17,24 @@
 > chiusi, nel brief d'origine.
 
 ## Le voci chiuse
+
+### I debiti di `brief-db-accessi-area-clienti`, col loro brief — chiusi il 2026-12-14
+
+Chiusi da `work-done/2026/brief-db-accessi-area-clienti-residui.md`: il lato DB (`20261212-06` … `-11`, applicato e
+committato da Tid il 2026-12-13), il lato BE/FE (la lista degli operatori con la categoria per insieme, il trasporto del
+bersaglio provato, D-RS-4: il gesto verso il soggetto già aperto non compare), il collaudo a video e la verifica di Tid
+il 2026-12-14. Chiusa in parte: D-M6 e il collaudo dell'area clienti restano nel registro, nella stessa voce.
+
+- **Residui di `work-done/2026/brief-db-accessi-area-clienti.md`** [DB, poi BE/FE] (dalla chiusura, 2026-12-12,
+  §0 «La chiusura»): i debiti hanno un brief loro,
+  `work-in-progress/brief-db-accessi-area-clienti-residui.md`, con le decisioni D-RS-1 … D-RS-3 prese (Tid,
+  2026-12-12): i builder pgTAP del soggetto estero e il test 8; «Altri accessi» sui clienti della veste per azienda
+  (il quinto parametro di `dbops.fn_pgtap_crea_cliente`); la categoria per insieme in `vw_accessi_sistema` e nella
+  lista degli operatori; il bersaglio di `E_SOGGETTO_NO_CONTATTI`. Il lato DB è applicato il 2026-12-13
+  (`20261212-06` … `-11`); il lato BE/FE il 2026-12-13 (§4.7: la lista degli operatori per insieme, il percorso del bersaglio provato, D-RS-4
+  decisa e costruita); resta il commit, poi la sessione DB archivia. Fuori dal brief: **D-M6** (il negozio) resta in
+  `work-in-progress/analisi-modello-area-clienti.md` §7, che aspetta il cantiere del negozio; il **collaudo a
+  video** (§5-bis compreso, l'iscrizione da sé) è il copione `work-in-progress/collaudo-in-app-accessi-clienti-invito-e-porta.md`.
 
 ### I due residui di `VersioneDrawer` — chiusi il 2026-12-13
 

@@ -78,6 +78,16 @@ const CODICI_SENZA_TOAST = new Set([
   'E_UI_LISTA_EMITTENTE_DA_SCEGLIERE',
 ])
 
+// Scopo: I bersagli meno quello che il chiamante ha gia' davanti (l'opzione
+//        `bersaglioAperto` di `execute`). Stesso tipo e stesso id, confrontato
+//        come stringa: l'envelope porta l'id gia' come stringa
+//        (`normalizzaBersagli`), il chiamante puo' averlo numerico.
+function senzaQuelloAperto(bersagli, aperto) {
+  if (!aperto?.tipo || aperto.id == null) return bersagli
+  const id = String(aperto.id).trim()
+  return bersagli.filter((b) => !(b.tipo === aperto.tipo && b.id === id))
+}
+
 export function useApiHandler() {
   const loading = ref(false)
   const notify = useNotify()
@@ -117,6 +127,10 @@ export function useApiHandler() {
    * @param {string[]} [options.azioniGestite] - `ui_action` che il chiamante gestisce
    *        da se' (es. `['confirm_and_retry']`): su quelle il toast non parte, il
    *        resto della gestione errori resta invariata
+   * @param {{tipo: string, id: string|number}} [options.bersaglioAperto] - la cosa
+   *        che il chiamante ha GIA' davanti (es. `{ tipo: 'SOGGETTO', id }` dalla
+   *        scheda del soggetto): il gesto verso di lei non compare nel toast, il
+   *        messaggio e la soluzione si'. `bersagli` resta intero
    * @returns {*} data interna dall'envelope { data, meta } in caso di successo, null in caso di errore
    */
   async function execute(apiFn, options = {}) {
@@ -187,7 +201,11 @@ export function useApiHandler() {
         // area bloccata): un array vuoto = toast di prima, nessuna regressione.
         // ⚠️ Un toast CON azioni resta aperto finche' non lo si chiude: un
         // gesto che sparisce dopo cinque secondi non e' un gesto.
-        const azioni = azioniDaBersagli(bersagli.value, auth)
+        // ⭐ Meno quello che il chiamante ha gia' aperto (`bersaglioAperto`,
+        //    2026-12-13, D-RS-4 di brief-db-accessi-area-clienti-residui): un
+        //    gesto che riapre la pagina in cui si e' gia' non porta da nessuna
+        //    parte. Lo dichiara chi lo sa, il chiamante; mai dedotto da qui.
+        const azioni = azioniDaBersagli(senzaQuelloAperto(bersagli.value, options.bersaglioAperto), auth)
         if (isSystem) {
           notify.systemError(message, soluzione.value)
         } else if (azioni.length) {

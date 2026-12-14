@@ -9,8 +9,10 @@
 # Note: file proprio e non `amm_software_repository.py` perche' e' un
 #       sottodominio con le sue liste, i suoi verbi e le sue viste DB
 #       (brief-db-be-fe-area-accessi), non tre metodi in piu' sugli operatori.
-#       ⛔ La partizione fra i tre tab NON si scrive qui: la decide
-#       `script.fn_categoria_accesso`, e le due viste la leggono gia'.
+#       ⛔ La partizione fra i tre tab NON si scrive qui: la decide il DB,
+#       `script.fn_categorie_accesso` per insieme (le due viste la leggono
+#       cosi', dal 2026-12-13) e `script.fn_categoria_accesso` per una
+#       credenziale sola (`get_credenziale`).
 # ------------------------------------------------------------
 
 from __future__ import annotations
