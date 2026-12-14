@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pagamenti.sepa_mandati`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -40,7 +40,8 @@ identifica il mandato verso la banca.
 
 Nessuna funzione del database scrive questa tabella: il ciclo degli addebiti diretti non è
 ancora costruito. La struttura c'è, il modello d'uso no, e le regole che seguono vanno rilette
-quando quel cantiere si apre.
+quando quel cantiere si apre. L'applicazione la **legge soltanto**: il mandato si scriverà dal
+verbo che quel cantiere costruirà, e oggi lo scrivono solo le fixture dei test.
 
 ---
 
@@ -143,6 +144,7 @@ attivo.
 ### Note di migrazione
 
 * 2026-09-09 — il perimetro di lettura entra nel registro del debito RLS.
+* 2026-12-14 — l'applicazione perde la scrittura diretta.
 * 2026-09-21 — i valori di `stato` sono dichiarati esenti dal censimento degli scrittori: la
   tabella è candidata a un'analisi sul modello d'uso, da decidere a parte.
 * 2026-11-27 — `iban_snapshot` diventa un derivato del conto del legame, scritto dal guard; prima

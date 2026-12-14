@@ -186,12 +186,12 @@ SELECT vt_sr, 'Vettore pgTAP T8c' FROM _s;
 CREATE TEMP TABLE _banca AS
 SELECT * FROM dbops.fn_pgtap_crea_filiale_bancaria('ruoli impresa T8c');
 
+-- Il centro lo scrive la fixture: l'app legge soltanto centri_riscossione.
 CREATE TEMP TABLE _centro AS
-WITH c AS (
-  INSERT INTO pagamenti.centri_riscossione (codice, descrizione, is_compensazione, is_fondo_fattura, attivo)
-  VALUES ('PGTAP_T8C_CENTRO', 'Centro pgTAP T8c', false, false, true)
-  RETURNING id)
-SELECT id FROM c;
+SELECT (dbops.fn_pgtap_scrivi_pagamenti('pagamenti.centri_riscossione',
+            jsonb_build_object('codice', 'PGTAP_T8C_CENTRO', 'descrizione', 'Centro pgTAP T8c',
+                               'is_compensazione', false, 'is_fondo_fattura', false, 'attivo', true))
+        ->> 'id')::bigint AS id;
 
 CREATE TEMP TABLE _conto AS
 WITH conto AS (

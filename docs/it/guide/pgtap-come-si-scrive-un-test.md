@@ -4,7 +4,7 @@
 > **Da dove viene**: tre giorni di lavoro nell'agosto 2026, e ogni regola qui
 > sotto è costata un difetto vero. Storia e misure:
 > `docs/it/dev/work-done/2026/brief-db-pgtap-runner-rls-baseline.md`.
-> **Ultimo aggiornamento**: 13 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 
 ## La cosa da sapere per prima
 
@@ -161,6 +161,8 @@ Costruire i casi significa costruire anche **l'azienda e chi ci lavora**:
 | **una veste nello stato o nella forma del caso** (spenta, accesa, scaduta, con l'invito spedito, su un altro tipo, ruolo o azienda), senza scriverla direttamente: l'app non scrive le vesti. Solo le colonne nominate fra `attivo`, `valido_dal`, `valido_al`, `invito_inviato_at`, `ruolo_applicativo`, `soggetto_ruolo_id`, `emittente_soggetto_ruolo_id`; il segno della revoca passa dai suoi verbi, e una veste revocata non cambia forma. La usano anche i test Django sul database vero | `dbops.fn_pgtap_imposta_veste(<identita_id>, '{"attivo": false}'::jsonb)` |
 | **una veste nuda che nessun verbo crea**, per provare i controlli e gli indici della tabella: una seconda veste `OPERATORE`, un tipo ritirato, un ruolo incoerente. Solo le colonne nominate fra `auth_user_id`, `soggetto_ruolo_id`, `ruolo_applicativo`, `emittente_soggetto_ruolo_id`, `attivo`, `valido_dal`, `valido_al`; la giudicano i trigger della tabella | `dbops.fn_pgtap_inserisci_veste('{"auth_user_id": …, "soggetto_ruolo_id": …, "ruolo_applicativo": "OPERATORE"}'::jsonb)` |
 | **togliere una veste** per costruire il caso dopo: l'app non cancella le vesti, e una revocata non si toglie | `dbops.fn_pgtap_cancella_veste(<identita_id>)` |
+| **una riga delle tabelle di pagamenti che l'app legge soltanto** (movimenti, sistemazioni, matrici e cataloghi degli stati, centri di riscossione, mandati SEPA), per provare i trigger e i vincoli della tabella: un movimento a mano, un centro di compensazione, un mandato da far avanzare, un atto che il guard deve rifiutare. Con il terzo parametro modifica le righe che hanno quei valori. Giudicano i trigger, compreso il perimetro di chi agisce. Un atto normale nasce dal verbo `pagamenti.fn_crea_sistemazione`, una registrazione da `pagamenti.fn_posta_contabile` | `dbops.fn_pgtap_scrivi_pagamenti('pagamenti.sepa_mandati', jsonb_build_object(…)[, '{"id": …}'::jsonb])` |
+| **togliere righe di prova** da quelle tabelle (anche dalle distinte): le righe che contengono il filtro, anche dentro `meta`. Un filtro vuoto è rifiutato | `dbops.fn_pgtap_cancella_pagamenti('pagamenti.centri_riscossione', '{"meta": {"test_scope": "…"}}'::jsonb)` |
 | **entrare come super admin** per chiamare un verbo che lo chiede, e rimettere il contesto | `v_prima := dbops.fn_pgtap_entra_come_super_admin('<etichetta>')`, poi `dbops.fn_pgtap_rimetti_contesto(v_prima)`, anche in errore |
 | **una porta principale per un'azienda**, perché l'invito di una veste `CLIENTE` la vuole: la apre il verbo del super admin, su un indirizzo casuale sotto `.test`, principale se l'azienda non ne ha, e il contesto torna com'era. La usano anche i test Django sul database vero | `dbops.fn_pgtap_crea_porta(<emittente_soggetto_ruolo_id>)` |
 | **un articolo** del test, costruito intero con la struttura che il test sceglie: non gestito a magazzino se il test non misura il magazzino; kit, solo componente, lotto e seriale a richiesta | `dbops.fn_pgtap_crea_articolo('<codice>'[, <gestito>[, …]])` |

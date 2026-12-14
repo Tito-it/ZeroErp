@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `pagamenti.fn_posta_contabile`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -48,7 +48,8 @@ confronta prima di scrivere e, se non corrisponde, **rifiuta**.
 ⚠️ I due valori sono **facoltativi ma legati**: o tutti e due o nessuno. Mezza dichiarazione
 non si può verificare, e accettarla in silenzio vorrebbe dire registrare senza controllo
 *credendo* di averlo fatto. Assenti tutti e due, il confronto non si fa e si registra ciò che
-c'è. Nessuna funzione del database chiama la registrazione: la chiama l'applicazione.
+c'è. Nessuna funzione del database chiama la registrazione: la chiama l'applicazione, col permesso
+`registra_distinta`.
 
 ---
 
@@ -165,11 +166,26 @@ risulta nostra, «Riprendi» e tardiva.
 
 ### 🔐 Chi la esegue
 
-La funzione gira con i diritti e la row security di chi la chiama, e l'applicazione la esegue
-direttamente. Il database non chiede il permesso `registra_distinta`: lo chiede l'endpoint.
-Perché la registrazione riesca, chi la chiama deve poter scrivere i movimenti di **ogni**
-fattura delle righe pronte: una riga abbinata alla fattura di un'azienda fuori dal suo
-perimetro fa fallire il guard di scope del movimento, e la registrazione intera torna indietro.
+È un verbo: `SECURITY DEFINER` col `search_path` fissato, eseguibile dall'applicazione e non
+da `PUBLIC`. L'applicazione legge i movimenti ma non li scrive: un movimento nasce solo da qui
+o dalla registrazione tardiva.
+
+* **Il permesso** è la prima riga: l'azione `registra_distinta`
+  ([script.fn_guard_azione](/dbzero/script/funzioni/fn_guard_azione)), la stessa
+  dell'endpoint. Chi non ce l'ha riceve `E_PERMESSO_NEGATO`, prima di ogni lettura.
+* **Il perimetro** lo rimette la funzione, perché il proprietario non è filtrato dalla row
+  security: una distinta di un'azienda fuori dal perimetro di chi agisce risponde
+  `E_CONTABILE_NON_TROVATA`, come una che non esiste
+  ([script.fn_check_user_emittente_scope](/dbzero/script/funzioni/fn_check_user_emittente_scope)
+  sull'emittente della distinta).
+* **Le fatture delle righe** passano dal guard di scope del movimento, che giudica chi agisce
+  anche dentro il verbo: una riga abbinata alla fattura di un'azienda fuori dal suo perimetro
+  fa tornare indietro la registrazione intera (`E_SCOPE_EMITTENTE`).
+* ⚠️ **Le porte «GUC + proprietario» si spengono in entrata.** Dentro il verbo l'utente
+  corrente è il proprietario, quindi una porta che chiede la GUC e il proprietario si
+  aprirebbe con la sola GUC accesa da chi chiama: la funzione svuota
+  `app.registrazione_tardiva_riga_id`, `zeroerp.allow_contabile_riga_delete_override` e
+  `zeroerp.maintenance_reset_lotto_draft` per la sua transazione.
 
 ---
 
@@ -181,9 +197,6 @@ perimetro fa fallire il guard di scope del movimento, e la registrazione intera 
   pronta da un'altra sessione in quell'intervallo viene registrata senza essere stata
   dichiarata; una riga a cui cambia l'importo può finire `POSTATA` col valore nuovo e il
   movimento con quello vecchio.
-* **Il permesso non lo chiede il database.** Chi esegue la funzione registra, se il perimetro
-  glielo consente: la gemella per una riga sola, invece, chiede `registra_distinta` in prima
-  riga.
 * **La dichiarazione è facoltativa.** Una chiamata senza i due valori registra ciò che trova,
   senza nessun confronto con ciò che una persona ha visto.
 
@@ -191,9 +204,10 @@ perimetro fa fallire il guard di scope del movimento, e la registrazione intera 
 
 ### Codici errore
 
+* `E_PERMESSO_NEGATO` — chi agisce non ha l'azione `registra_distinta`.
 * `E_PAGAMENTI_CHIAMATA_NON_VALIDA` — distinta nulla o non positiva, righe attese negative,
   o mezza dichiarazione: nessuna interfaccia li produce (tecnico).
-* `E_CONTABILE_NON_TROVATA` — la distinta non esiste o non si vede.
+* `E_CONTABILE_NON_TROVATA` — la distinta non esiste o è fuori dal perimetro di chi agisce.
 * `E_CONTABILE_NON_REGISTRABILE` — la distinta non è in uno stato registrabile.
 * `E_CONTABILE_TOTALE_DICHIARATO_NON_QUADRA` — le righe non sommano al totale dichiarato.
 * `E_CONTABILE_DICHIARAZIONE_NON_CORRISPONDE` — la distinta è cambiata da quando chi
@@ -216,6 +230,11 @@ perimetro fa fallire il guard di scope del movimento, e la registrazione intera 
   la seconda registrazione rifiutata; la quarta mossa; «niente da registrare» come esito.
 * `db/pgtap/pagamenti/test-posta-riga-tardiva-v1.sql` — la tardiva su una distinta
   registrata da questa funzione.
+* `db/pgtap/pagamenti/test-porta-pagamenti-verbi-v1.sql` — la forma del verbo, il permesso
+  (senza l'azione `E_PERMESSO_NEGATO`, con l'azione il controllo di stato) e il perimetro (la
+  distinta di un'altra azienda «non c'è»).
+* `db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql` — l'applicazione legge i movimenti
+  e non li scrive.
 
 ---
 
@@ -230,6 +249,9 @@ perimetro fa fallire il guard di scope del movimento, e la registrazione intera 
   legge `is_registrabile` al posto del letterale `'VALIDATA'`, con lo stesso codice e la
   stessa frase. Lo stesso giorno nasce la registrazione tardiva per le sospese rimaste sotto
   una distinta chiusa.
+* 2026-12-14 — diventa un verbo: `SECURITY DEFINER`, l'azione `registra_distinta` in prima
+  riga, il perimetro sulla distinta rimesso dalla funzione, le porte «GUC + proprietario»
+  spente in entrata. Lo stesso giorno l'applicazione perde la scrittura diretta dei movimenti.
 
 ---
 

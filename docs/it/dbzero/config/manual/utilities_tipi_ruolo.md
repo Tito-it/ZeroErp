@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Tabella `config.utilities_tipi_ruolo`
 
+> **Ultimo aggiornamento**: 14 dicembre 2026
+
 > 👀 **Vedi anche**
 >
 **Approfondimento tabelle:**
@@ -35,7 +37,8 @@ La riga dell'**emittente fiscale** (`EF`) ha due regole in più, di
 La matrice ha un seed di **primo impianto, per riga**: ogni utility del catalogo è ammessa per l'emittente
 fiscale e per il cliente, e energia, gas e acqua per il fornitore. Il CSV crea le righe e le aggiorna finché
 l'installazione non le modifica; una riga toccata dal SUPER_ADMIN resta com'è. Utility e tipo di ruolo sono la
-chiave della riga, ferma col lucchetto di colonna: una riga sbagliata si spegne e se ne scrive un'altra.
+chiave della riga, ferma col lucchetto di colonna (`E_UTILITY_TIPO_RUOLO_IMMUTABILE`): una riga sbagliata si spegne e se
+ne scrive un'altra.
 
 ---
 

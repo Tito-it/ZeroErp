@@ -1,6 +1,6 @@
 # Guida — Gestione dei Pagamenti Vendite
 
-> **Ultimo aggiornamento**: 13 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > **Destinatari**: operatori dell'area incassi, analisti funzionali, sviluppatori database e backend
 >
@@ -34,7 +34,7 @@
 > * La riga: [pagamenti.trgfn_vendite_contabili_righe_guard_transizione](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_transizione) · [pagamenti.trgfn_vendite_contabili_righe_guard_contenuto](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_contenuto) · [script.fn_check_riga_contabile_eliminabile](/dbzero/script/funzioni/fn_check_riga_contabile_eliminabile) · [script.fn_check_riga_contabile_eliminabile_su_distinta](/dbzero/script/funzioni/fn_check_riga_contabile_eliminabile_su_distinta) · [pagamenti.trgfn_vendite_contabili_righe_guard_distinta_finale](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_distinta_finale) · [pagamenti.trgfn_vendite_contabili_righe_guard_stato_dati](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_stato_dati) · [pagamenti.trgfn_vendite_contabili_righe_marca_fondo_eseguito](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_marca_fondo_eseguito)
 > * La rata: [pagamenti.trgfn_vendite_contabili_righe_guard_rata](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_rata) · [script.fn_check_scadenza_di_fattura](/dbzero/script/funzioni/fn_check_scadenza_di_fattura) · [vendite.fn_genera_scadenze_fattura](/dbzero/vendite/funzioni/fn_genera_scadenze_fattura)
 > * I saldi: [pagamenti.fn_get_saldo_fattura](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura) · [pagamenti.fn_get_saldo_fattura_contabili](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura_contabili) · [pagamenti.fn_get_saldo_rata](/dbzero/pagamenti/funzioni/fn_get_saldo_rata) · [pagamenti.fn_get_saldi_rate](/dbzero/pagamenti/funzioni/fn_get_saldi_rate)
-> * Le sistemazioni: [pagamenti.fn_conferma_sistemazione](/dbzero/pagamenti/funzioni/fn_conferma_sistemazione) · [pagamenti.fn_annulla_sistemazione](/dbzero/pagamenti/funzioni/fn_annulla_sistemazione) · [pagamenti.trgfn_sistemazioni_guard_transizione](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_transizione) · [pagamenti.trgfn_sistemazioni_guard_atto_terminale](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_atto_terminale) · [pagamenti.trgfn_sistemazioni_guard_dati](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_dati)
+> * Le sistemazioni: [pagamenti.fn_crea_sistemazione](/dbzero/pagamenti/funzioni/fn_crea_sistemazione) · [pagamenti.fn_conferma_sistemazione](/dbzero/pagamenti/funzioni/fn_conferma_sistemazione) · [pagamenti.fn_annulla_sistemazione](/dbzero/pagamenti/funzioni/fn_annulla_sistemazione) · [pagamenti.trgfn_sistemazioni_guard_transizione](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_transizione) · [pagamenti.trgfn_sistemazioni_guard_atto_terminale](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_atto_terminale) · [pagamenti.trgfn_sistemazioni_guard_dati](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_dati)
 > * I fondi fattura: [vendite.fn_sync_contabili_fondo_fattura](/dbzero/vendite/funzioni/fn_sync_contabili_fondo_fattura) (la distinta del fondo) · [vendite.fn_genera_fondi_fattura_source](/dbzero/vendite/funzioni/fn_genera_fondi_fattura_source) · [vendite.fn_ricalcola_totali_fattura](/dbzero/vendite/funzioni/fn_ricalcola_totali_fattura) · [vendite.fn_cancella_fondo_fattura](/dbzero/vendite/funzioni/fn_cancella_fondo_fattura) · [vendite.fn_applica_cancellazione_fondo_fattura](/dbzero/vendite/funzioni/fn_applica_cancellazione_fondo_fattura) · [vendite.fn_check_fondo_cancellabile](/dbzero/vendite/funzioni/fn_check_fondo_cancellabile) · [vendite.fn_reset_fondi_fattura](/dbzero/vendite/funzioni/fn_reset_fondi_fattura)
 > * I canali: [pagamenti.trgfn_enti_incasso_guard_conto_incasso](/dbzero/pagamenti/funzioni/trgfn_enti_incasso_guard_conto_incasso) · [pagamenti.trgfn_enti_incasso_guard_psp](/dbzero/pagamenti/funzioni/trgfn_enti_incasso_guard_psp) · [dbops.trgfn_child_requires_non_obsolete_via_ponte](/dbzero/dbops/funzioni/trgfn_child_requires_non_obsolete_via_ponte) · [anagrafiche.fn_crea_psp](/dbzero/anagrafiche/funzioni/fn_crea_psp) · [anagrafiche.trgfn_psp_guard_enti_incasso_attivi](/dbzero/anagrafiche/funzioni/trgfn_psp_guard_enti_incasso_attivi)
 > * Il perimetro e i permessi: [script.trgfn_guard_emittente_scope](/dbzero/script/funzioni/trgfn_guard_emittente_scope) · [script.fn_guard_azione](/dbzero/script/funzioni/fn_guard_azione) · [script.fn_guard_livello_area](/dbzero/script/funzioni/fn_guard_livello_area)
@@ -297,6 +297,10 @@ una distinta validata, e la registrazione è tutto o niente:
 * le righe non pronte (sospese, scartate) restano dove sono e vengono contate come saltate;
 * «niente da registrare» non è un errore: la risposta è l'esito `NULLA_DA_POSTARE`.
 
+Registrare chiede il permesso `registra_distinta`, e lo chiede il database nella prima riga:
+chi non ce l'ha riceve `E_PERMESSO_NEGATO`. Una distinta fuori dal perimetro di chi agisce
+«non c'è» (`E_CONTABILE_NON_TROVATA`).
+
 Per chi sviluppa: [fn_posta_contabile](/dbzero/pagamenti/funzioni/fn_posta_contabile). Il
 movimento nasce dalla riga, e
 [trgfn_vendite_movimenti_sync_contabile_from_riga](/dbzero/pagamenti/funzioni/trgfn_vendite_movimenti_sync_contabile_from_riga)
@@ -307,8 +311,6 @@ scrive.
 
 * La dichiarazione di chi registra è facoltativa: senza, il controllo non si fa.
 * Con l'esito `NULLA_DA_POSTARE` la distinta resta validata.
-* Il database non chiede il permesso di registrare (`registra_distinta`): lo chiede
-  l'applicazione. La gemella che registra una riga sola lo chiede anche nel database.
 * I conteggi e la scrittura dei movimenti non leggono le righe nello stesso istante: una
   riga cambiata nel frattempo da un'altra sessione può passare.
 * Il movimento porta la data d'apertura della distinta, quello della registrazione tardiva
@@ -604,11 +606,13 @@ l'elenco mostra un'eccedenza
   annulla, e il suo fondo cade con lui (vedi «Il fondo fattura»). Un rimborso o una
   compensazione confermati si correggono con un atto nuovo.
 
-Per chi sviluppa: la conferma è [fn_conferma_sistemazione](/dbzero/pagamenti/funzioni/fn_conferma_sistemazione)
+Per chi sviluppa: l'atto nasce in bozza da [fn_crea_sistemazione](/dbzero/pagamenti/funzioni/fn_crea_sistemazione),
+che prende azienda e cliente dalla fattura di partenza e risponde `E_FATTURA_NON_TROVATA`
+fuori dal perimetro; la conferma è [fn_conferma_sistemazione](/dbzero/pagamenti/funzioni/fn_conferma_sistemazione)
 (il rimborso chiede il canale da cui esce il denaro; la compensazione, senza canale, va sul
-centro della compensazione); l'annullo è [fn_annulla_sistemazione](/dbzero/pagamenti/funzioni/fn_annulla_sistemazione),
-che chiede il livello `TUTTO` sull'area `pagamenti` e risponde `E_SISTEMAZIONE_NON_TROVATA`
-fuori dal perimetro. I guard dell'atto sono
+centro della compensazione); l'annullo è [fn_annulla_sistemazione](/dbzero/pagamenti/funzioni/fn_annulla_sistemazione).
+Tutti e tre chiedono il livello `TUTTO` sull'area `pagamenti`; conferma e annullo rispondono
+`E_SISTEMAZIONE_NON_TROVATA` fuori dal perimetro. I guard dell'atto sono
 [trgfn_sistemazioni_guard_transizione](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_transizione),
 [trgfn_sistemazioni_guard_atto_terminale](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_atto_terminale)
 (l'atto confermato o annullato non si modifica, salvo il varco del riporto) e
@@ -621,13 +625,10 @@ che chiede l'atto con [script.fn_get_sistemazione_di_contabile](/dbzero/script/f
 
 * La conferma misura l'eccedenza sul solo registrato: due atti confermati sulla stessa
   eccedenza, prima che i loro documenti siano registrati, passano tutti e due.
-* La conferma non chiede nessun permesso nel database; l'annullo sì.
 * La compensazione non controlla verso e spazio del documento di destinazione.
 * Il fondo del riporto nasce con l'importo in valore assoluto.
 * L'eccedenza del cliente somma i valori assoluti dei due versi, e i documenti a totale zero
   non compaiono nell'elenco.
-* Il registro si scrive anche direttamente: un atto si cancella, o si porta a confermato
-  senza documento.
 
 ---
 
@@ -711,33 +712,43 @@ distinta, riga (per distinta e per fattura) e movimento. Centri, stati, matrici 
 non hanno row security. Il permesso nel verbo segue
 [Architettura Permessi e Autorizzazioni](/guide/architettura-permessi-e-autorizzazioni).
 
-### ⚠️ Un dominio a metà: le tabelle che l'applicazione scrive direttamente
+### ⚠️ Un dominio a metà: le tabelle che l'applicazione scrive ancora direttamente
 
-`pagamenti` non ha ancora adottato per intero il modello «una scrittura = un verbo». Due
-scritture passano da un verbo col permesso nella prima riga; tutte le altre l'applicazione le
-fa scrivendo direttamente le tabelle, coi soli guard della tabella a difenderle.
+`pagamenti` adotta il modello «una scrittura = un verbo» a tappe. I fatti (i movimenti e gli
+atti di sistemazione), le matrici e i cataloghi degli stati, i centri e i mandati SEPA si
+scrivono solo dai verbi; le distinte, le loro righe, i canali e i legami coi lotti
+l'applicazione li scrive ancora direttamente, coi soli guard della tabella a difenderli.
 
 | Verbo con guard | Permesso |
 | --- | --- |
-| [fn_posta_riga_tardiva](/dbzero/pagamenti/funzioni/fn_posta_riga_tardiva) | l'azione `registra_distinta` ([script.fn_guard_azione](/dbzero/script/funzioni/fn_guard_azione)) |
-| [fn_annulla_sistemazione](/dbzero/pagamenti/funzioni/fn_annulla_sistemazione) | il livello `TUTTO` sull'area `pagamenti` ([script.fn_guard_livello_area](/dbzero/script/funzioni/fn_guard_livello_area)) |
+| [fn_posta_contabile](/dbzero/pagamenti/funzioni/fn_posta_contabile) — la registrazione | l'azione `registra_distinta` ([script.fn_guard_azione](/dbzero/script/funzioni/fn_guard_azione)) |
+| [fn_posta_riga_tardiva](/dbzero/pagamenti/funzioni/fn_posta_riga_tardiva) — la riga in ritardo | l'azione `registra_distinta` |
+| [fn_crea_sistemazione](/dbzero/pagamenti/funzioni/fn_crea_sistemazione) — l'atto in bozza | il livello `TUTTO` sull'area `pagamenti` ([script.fn_guard_livello_area](/dbzero/script/funzioni/fn_guard_livello_area)) |
+| [fn_conferma_sistemazione](/dbzero/pagamenti/funzioni/fn_conferma_sistemazione) — la conferma | il livello `TUTTO` sull'area `pagamenti` |
+| [fn_annulla_sistemazione](/dbzero/pagamenti/funzioni/fn_annulla_sistemazione) — l'annullo | il livello `TUTTO` sull'area `pagamenti` |
 
 A queste si aggiunge, fuori schema, [vendite.fn_cancella_fondo_fattura](/dbzero/vendite/funzioni/fn_cancella_fondo_fattura)
 (l'azione `governa_fondo_fattura`).
 
-**Le tabelle aperte**: l'applicazione ha inserimento, modifica e cancellazione su tutte e
-dodici le tabelle dello schema —
-`centri_riscossione`, `enti_incasso`, `sepa_mandati`, `vendite_contabili`,
-`vendite_contabili_righe`, `vendite_movimenti`, `vendite_contabili_lotti`, `sistemazioni`,
-`vendite_contabili_stati`, `vendite_contabili_righe_stati`, `transizioni_stati_contabile`,
-`transizioni_stati_contabile_riga`. La registrazione, la conferma di una sistemazione, la
-correzione e la creazione della distinta sono funzioni che girano coi diritti di chi le
-chiama, senza un guard di permesso.
+Ogni verbo rimette da sé il perimetro dell'azienda: gira come proprietario, che la row
+security non filtra, e una distinta, una fattura o un atto di un'altra azienda rispondono
+«non trovato», come rispondeva il filtro. L'atto di sistemazione prende l'azienda e il cliente
+dalla fattura di partenza: chi lo crea non li sceglie.
 
-⚠️ **Che cosa oggi non copre.** Ne discende che un movimento si scrive, si modifica o si
-disattiva anche senza passare da una distinta; che le matrici e i cataloghi degli stati si
-riscrivono dall'applicazione; e che una distinta o un atto di sistemazione si cancellano.
-Le regole che questa guida chiama irreversibili valgono per chi passa dalle funzioni.
+**Le tabelle in sola lettura** per l'applicazione: `vendite_movimenti`, `sistemazioni`,
+`transizioni_stati_contabile`, `transizioni_stati_contabile_riga`, `vendite_contabili_stati`,
+`vendite_contabili_righe_stati`, `centri_riscossione`, `sepa_mandati`. Una distinta non si
+cancella (`vendite_contabili` senza cancellazione).
+
+**Le tabelle ancora aperte**: `vendite_contabili` (inserimento e modifica),
+`vendite_contabili_righe`, `enti_incasso`, `vendite_contabili_lotti`. La creazione della
+distinta e la correzione girano ancora coi diritti di chi le chiama, senza un guard di
+permesso.
+
+⚠️ **Che cosa oggi non copre.** La testata e le righe di una distinta si scrivono anche
+senza passare dai gesti della distinta, e una distinta si lega a un lotto da fuori. Le regole
+che questa guida dà sulla distinta e sulla riga valgono per chi passa dalle funzioni e dai
+guard della tabella.
 
 ---
 

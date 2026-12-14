@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_emittenti_fiscali_ba_set_utility`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -48,7 +48,7 @@ Nessuno suo. Intorno:
 
 * una coppia azienda e utility che l'azienda non gestisce viola la chiave esterna
   `fk_emittenti_fiscali_ba_utility_gestita`, che l'applicazione traduce in `E_UTILITY_NON_GESTITA`;
-* la modifica di `utility_id` la ferma il lucchetto di colonna, con `E_CODICE_NON_MODIFICABILE`.
+* la modifica di `utility_id` la ferma il lucchetto di colonna, con `E_BA_COLLEGAMENTO_UTILITY_IMMUTABILE`.
 
 ---
 

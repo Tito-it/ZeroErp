@@ -144,14 +144,17 @@ WITH atto AS (
    WHERE m.lato = 'B'
   RETURNING id
 ), sist AS (
-  INSERT INTO pagamenti.sistemazioni
-      (destinazione, importo, cliente_soggetto_ruolo_id, emittente_soggetto_ruolo_id,
-       fattura_origine_id, motivo)
-  SELECT 'RIMBORSO', 10, m.cliente_soggetto_ruolo_id, m.emittente_soggetto_ruolo_id,
-         (SELECT sorgente FROM _fatt_b), 'pgTAP porta reset: sistemazione di B'
+  -- La sistemazione di B la scrive la fixture: l'app legge soltanto
+  -- sistemazioni, e il verbo chiederebbe a B un permesso che il caso non prova.
+  SELECT (dbops.fn_pgtap_scrivi_pagamenti('pagamenti.sistemazioni',
+            jsonb_build_object('destinazione', 'RIMBORSO', 'importo', 10,
+                               'cliente_soggetto_ruolo_id', m.cliente_soggetto_ruolo_id,
+                               'emittente_soggetto_ruolo_id', m.emittente_soggetto_ruolo_id,
+                               'fattura_origine_id', (SELECT sorgente FROM _fatt_b),
+                               'motivo', 'pgTAP porta reset: sistemazione di B'))
+          ->> 'id')::bigint AS id
     FROM _mondi m
    WHERE m.lato = 'B'
-  RETURNING id
 )
 INSERT INTO _fondi SELECT 'B', (SELECT id FROM atto), (SELECT id FROM sist);
 

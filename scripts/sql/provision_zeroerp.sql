@@ -766,6 +766,27 @@ FROM (VALUES ('config.token_monouso')) AS t(nome)
 WHERE to_regclass(t.nome) IS NOT NULL
 \gexec
 
+-- ⭐ PAGAMENTI, FATTI E VOCABOLARIO DAI VERBI (dal 2026-12-14): brief
+--   brief-db-revisione-pagamenti §13 (giro 1). Movimenti, atti di sistemazione,
+--   le due matrici, i due cataloghi degli stati, centri e mandati in SOLA LETTURA
+--   per l'applicazione: li scrivono i verbi DEFINER della registrazione e delle
+--   sistemazioni, il pannello e il seed. La distinta SENZA DELETE: si annulla, non
+--   si cancella. Stesso elenco di `v_tabelle_sola_lettura_app` e
+--   `v_tabelle_senza_delete` nel loop 20260205-41 e del forward 90_end/20261212-16;
+--   `db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql` lo dice se non lo fa.
+SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
+FROM (VALUES ('pagamenti.vendite_movimenti'), ('pagamenti.sistemazioni'),
+             ('pagamenti.transizioni_stati_contabile'), ('pagamenti.transizioni_stati_contabile_riga'),
+             ('pagamenti.vendite_contabili_stati'), ('pagamenti.vendite_contabili_righe_stati'),
+             ('pagamenti.centri_riscossione'), ('pagamenti.sepa_mandati')) AS t(nome)
+WHERE to_regclass(t.nome) IS NOT NULL
+\gexec
+
+SELECT format('REVOKE DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
+FROM (VALUES ('pagamenti.vendite_contabili')) AS t(nome)
+WHERE to_regclass(t.nome) IS NOT NULL
+\gexec
+
 -- ⭐ LA PORTA DEL PANNELLO DI CONFIGURAZIONE (dal 2026-09-25): brief
 --   brief-db-pannello-config-verbo-generico, sezione 3.5. `magazzino.causali` la
 --   scrive solo il verbo config.fn_pannello_scrivi; `config.tabelle_gestibili` e'

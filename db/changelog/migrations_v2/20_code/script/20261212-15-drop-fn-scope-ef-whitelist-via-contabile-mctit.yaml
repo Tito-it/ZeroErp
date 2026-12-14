@@ -1,0 +1,36 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# RITIRO DI UN BUILDING BLOCK SENZA CHIAMANTI: script.fn_scope_ef_whitelist_via_contabile
+#   Brief: brief-db-revisione-pagamenti §13 (giro 1, S-B13).
+#
+#   Nessuna policy, vista, funzione o trigger la chiama (pg_depend, corpi delle
+#   funzioni, espressioni delle policy, 2026-12-14). COMMENT e pagina la dicevano
+#   viva per le policy dei satelliti della distinta, che risolvono il perimetro con
+#   script.fn_resolve_emittente_fiscale_id. Un building block morto descritto come
+#   vivo manda chi legge a cercare un consumatore che non c'e'.
+#   Rollback: forward-only (la definizione resta nella storia del repo).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261212-15-drop-fn-scope-ef-whitelist-via-contabile-mctit.yaml
+
+  - changeSet:
+      id: 20261212-15-drop-fn-scope-ef-whitelist-via-contabile
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Ritiro di script.fn_scope_ef_whitelist_via_contabile, building block senza chiamanti.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_scope_ef_whitelist_via_contabile(config.user_emittenti_fiscali.auth_user_id%TYPE, pagamenti.vendite_contabili.id%TYPE);

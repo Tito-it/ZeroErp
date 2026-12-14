@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `pagamenti.fn_conferma_sistemazione`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -19,6 +19,7 @@
 > * [pagamenti.fn_get_saldo_fattura](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura) — il saldo del documento di partenza, letto al momento della conferma
 > * [pagamenti.fn_get_or_create_vendite_contabile](/dbzero/pagamenti/funzioni/fn_get_or_create_vendite_contabile) — la funzione che qui di proposito **non** si usa
 > * [pagamenti.fn_annulla_sistemazione](/dbzero/pagamenti/funzioni/fn_annulla_sistemazione) — il verbo gemello, che scarta l'atto
+> * [pagamenti.fn_crea_sistemazione](/dbzero/pagamenti/funzioni/fn_crea_sistemazione) — il verbo che fa nascere l'atto in bozza
 
 ---
 
@@ -48,10 +49,19 @@ attorno a più chiamate, **l'atomicità è dentro**.
 L'atto si blocca in scrittura per primo: due conferme in parallelo creerebbero due documenti
 per la stessa decisione. Il lucchetto è sull'atto, non sulla fattura di partenza.
 
-Gira con i privilegi di chi la chiama (`SECURITY INVOKER`) ed è eseguibile da tutti i ruoli:
-il perimetro lo dà la row security sull'atto, e nessun controllo di livello d'area la precede.
-Un atto inesistente e uno fuori perimetro danno lo stesso rifiuto, di proposito: distinguerli
-direbbe a chi è fuori perimetro che l'atto esiste.
+È un verbo: `SECURITY DEFINER` col `search_path` fissato, eseguibile dall'applicazione e non
+da `PUBLIC`. L'applicazione legge gli atti, le distinte e i movimenti, ma l'atto lo porta a
+confermato solo da qui.
+
+* **Il permesso** è la prima riga: il livello `TUTTO` sull'area `pagamenti`
+  ([script.fn_guard_livello_area](/dbzero/script/funzioni/fn_guard_livello_area)), come
+  per l'annullo e per la creazione dell'atto. Senza: `E_PERMESSO_NEGATO`.
+* **Il perimetro** lo rimette la funzione sull'azienda dell'atto, perché il proprietario non è
+  filtrato dalla row security. Un atto inesistente e uno fuori perimetro danno lo stesso
+  rifiuto, di proposito: distinguerli direbbe a chi è fuori perimetro che l'atto esiste.
+* ⚠️ **Le porte «GUC + proprietario» si spengono in entrata**, come nella registrazione: dentro
+  il verbo l'utente corrente è il proprietario, e una porta che chiede la GUC e il proprietario
+  si aprirebbe con la sola GUC di chi chiama.
 
 ---
 
@@ -149,6 +159,7 @@ della distinta è quello del canale; per la compensazione è il centro dedicato.
 
 ### Codici errore
 
+* `E_PERMESSO_NEGATO` — chi agisce non ha il livello `TUTTO` sull'area `pagamenti`.
 * `E_SISTEMAZIONE_NON_TROVATA` — l'atto non esiste o è fuori perimetro.
 * `E_SISTEMAZIONE_NON_CONFERMABILE` — l'atto non è in `BOZZA`.
 * `E_SISTEMAZIONE_ECCEDENZA_INSUFFICIENTE` — al momento della conferma il documento di partenza
@@ -173,6 +184,8 @@ della distinta è quello del canale; per la compensazione è il centro dedicato.
   una delle tre madri che scrivono distinte, e nessuna passa il codice.
 * `db/pgtap/pagamenti/test-sistemazione-annullo-riporto.sql` — il riporto confermato crea il
   suo fondo, e il fondo nasce `ASSEGNATO`.
+* `db/pgtap/pagamenti/test-porta-pagamenti-verbi-v1.sql` — la forma del verbo, il livello
+  `LETTURA` rifiutato, l'atto di un'altra azienda che «non c'è» e resta in bozza.
 * `db/pgtap/rls/test-rls-fondi-fattura-source-functional.sql` — la policy dei fondi resta
   scrivibile in perimetro, cioè il riporto può ancora creare il suo fondo.
 
@@ -185,6 +198,9 @@ della distinta è quello del canale; per la compensazione è il centro dedicato.
 * 2026-09-15 — il codice della distinta lo assegna il trigger di numerazione sul registro
   dell'emittente dell'atto; le distinte numerate
   prima conservano il loro codice.
+* 2026-12-14 — diventa un verbo: `SECURITY DEFINER`, il livello `TUTTO` sull'area `pagamenti`
+  in prima riga, il perimetro sull'atto rimesso dalla funzione, le porte «GUC + proprietario»
+  spente in entrata.
 
 ---
 

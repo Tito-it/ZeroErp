@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pagamenti.vendite_contabili_righe_stati`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -110,8 +110,8 @@ creazione, ma non è unico: lo è solo `codice`. Il codice si scrive in maiuscol
 
 Oltre al seme, il catalogo è nel **pannello di configurazione**, con la nascita di righe nuove
 ammessa: il verbo del pannello crea stati e ne modifica codice, descrizione, bandiere, ordine,
-`attivo`, `meta` e `obsoleto_dal`. E l'applicazione ha `INSERT`, `UPDATE` e `DELETE` diretti
-sulla tabella. Una modifica sulle colonne del CSV dura fino al prossimo caricamento del seme.
+`attivo`, `meta` e `obsoleto_dal`. Fuori dal pannello l'applicazione la **legge soltanto**.
+Una modifica sulle colonne del CSV dura fino al prossimo caricamento del seme.
 
 Uno stato non si spegne finché lo nomina una riga o una transizione accesa della matrice: il
 rifiuto chiede di ritirarlo con `obsoleto_dal`.
@@ -120,7 +120,7 @@ rifiuto chiede di ritirarlo con `obsoleto_dal`.
 
 ### ⚠️ Che cosa oggi non copre
 
-* **Le bandiere si cambiano dal pannello e dall'applicazione.** Nessuna colonna è riservata al
+* **Le bandiere si cambiano dal pannello.** Nessuna colonna è riservata al
   seme, e ogni bandiera la legge il codice: `lavorata` accesa su `DA_ABBINARE` lascia validare una
   distinta con righe che nessuno ha guardato; `is_postabile` o `richiede_abbinamento` spostati
   cambiano che cosa si registra e che cosa si pretende da una riga.
@@ -161,6 +161,7 @@ rifiuto chiede di ritirarlo con `obsoleto_dal`.
 * 2026-08-21 — arriva `richiede_abbinamento`; `SCARTATA` smette di essere finale (il catalogo
   dichiarava il contrario della matrice); `STORNATA` viene ritirata con `obsoleto_dal`.
 * 2026-09-18 — arriva `lavorata`, che il controllo di validazione legge.
+* 2026-12-14 — l'applicazione perde la scrittura diretta.
 
 ---
 

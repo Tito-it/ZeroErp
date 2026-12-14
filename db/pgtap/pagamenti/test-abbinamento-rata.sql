@@ -69,6 +69,13 @@ SELECT m.* FROM dbops.fn_pgtap_crea_emittente_operatore() m;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
     (SELECT auth_user_id FROM _mondo)); END $ctx$;
 
+-- La registrazione (pagamenti.fn_posta_contabile) e' un verbo SECURITY DEFINER che chiede
+-- registra_distinta all'utente di sessione (brief-db-revisione-pagamenti §13): l'operatore
+-- costruito non ha azioni, gliela da' la fixture.
+DO $az$ BEGIN
+  PERFORM dbops.fn_pgtap_concedi_azione((SELECT auth_user_id FROM _mondo), 'registra_distinta');
+END $az$;
+
 -- ⚠️ 3. VINCOLI DIFFERITI.
 SET CONSTRAINTS ALL IMMEDIATE;
 
@@ -286,11 +293,14 @@ SELECT is(
 );
 
 -- ⚠️ Un movimento che nomina una rata diversa da quella della sua riga
---   racconterebbe un'altra storia.
+--   racconterebbe un'altra storia. Il movimento a mano lo scrive la fixture:
+--   l'app legge soltanto vendite_movimenti, e il mirror giudica come sempre.
 SELECT throws_ok(
-  format($q$INSERT INTO pagamenti.vendite_movimenti
-             (contabile_riga_id, data_effettiva, data_registrazione, importo, scadenza_id)
-           SELECT cr.id, script.fn_data_operativa(), script.fn_data_operativa(), 1.00, %s
+  format($q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_movimenti',
+                     jsonb_build_object('contabile_riga_id', cr.id,
+                                        'data_effettiva', script.fn_data_operativa(),
+                                        'data_registrazione', script.fn_data_operativa(),
+                                        'importo', 1.00, 'scadenza_id', %s))
              FROM pagamenti.vendite_contabili_righe cr
             WHERE cr.riferimento_ente = 'PGTAP_R1_PIENA'$q$,
          (SELECT id FROM tmp_rate WHERE etichetta = 'R2')),

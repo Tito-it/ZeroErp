@@ -330,6 +330,16 @@
 #   `script.fn_azzera_tentativi_credenziale`, che l'app raggiunge solo dai verbi.
 #   Forward su dev `90_end/20261210-60`; terza sede i blocchi del provisioning;
 #   pgTAP `db/pgtap/config/test-token-postura-app-v1.sql`.
+#
+# ── ⭐ PAGAMENTI, FATTI E VOCABOLARIO DAI VERBI (dal 2026-12-14) ─────────────
+#   Brief: brief-db-revisione-pagamenti §13 (giro 1, Q1 (a))
+#   Entrano in `v_tabelle_sola_lettura_app` i movimenti, le sistemazioni, le due
+#   matrici delle transizioni, i due cataloghi degli stati, i centri e i mandati
+#   SEPA: li scrivono i verbi DEFINER della registrazione e delle sistemazioni, il
+#   pannello e il seed. `pagamenti.vendite_contabili` entra in
+#   `v_tabelle_senza_delete`: una distinta si annulla, non si cancella. Forward su
+#   dev `90_end/20261212-16`; terza sede il blocco del provisioning; pgTAP
+#   `db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql`.
 # ------------------------------------------------------------
 
 databaseChangeLog:
@@ -659,13 +669,30 @@ databaseChangeLog:
                   -- ⭐ Dal 2026-12-10 le vesti: nascono, si accendono, si revocano e si
                   --   cancellano dai verbi DEFINER; fixture dbops.fn_pgtap_imposta_veste.
                   --   Brief: brief-db-accessi-area-clienti §5.15.16, F (90_end/20261210-16).
-                  'anagrafiche.identita_digitali'
+                  'anagrafiche.identita_digitali',
+                  -- ⭐ Dal 2026-12-14 PAGAMENTI, FATTI E VOCABOLARIO: i movimenti, gli atti
+                  --   di sistemazione, le matrici, i cataloghi degli stati, i centri e i
+                  --   mandati li scrivono i verbi DEFINER, il pannello e il seed
+                  --   (brief-db-revisione-pagamenti §13). Forward 90_end/20261212-16.
+                  'pagamenti.vendite_movimenti',
+                  'pagamenti.sistemazioni',
+                  'pagamenti.transizioni_stati_contabile',
+                  'pagamenti.transizioni_stati_contabile_riga',
+                  'pagamenti.vendite_contabili_stati',
+                  'pagamenti.vendite_contabili_righe_stati',
+                  'pagamenti.centri_riscossione',
+                  'pagamenti.sepa_mandati'
                 ];
                 -- ⭐ Tabelle SENZA DELETE per l'applicazione: un blocco di magazzino si chiude
                 --   (APERTA -> CHIUSA, D-L1-b), non si cancella.
                 --   ⚠️ Dal 2026-09-28 l'elenco e' VUOTO: movimenti_attesi e' passata in
                 --   sola lettura (Lotto 3, D-L3-j). La lista resta, per la prossima.
-                v_tabelle_senza_delete text[] := ARRAY[]::text[];
+                --   ⭐ Dal 2026-12-14 la DISTINTA di pagamenti: si annulla (ANNULLATA), non
+                --   si cancella (brief-db-revisione-pagamenti §13, S-B12). Forward
+                --   90_end/20261212-16.
+                v_tabelle_senza_delete text[] := ARRAY[
+                  'pagamenti.vendite_contabili'
+                ];
                 v_schemas text[] := ARRAY[
                   'acquisti',
                   'anagrafiche',
