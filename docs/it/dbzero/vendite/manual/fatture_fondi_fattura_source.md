@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.fatture_fondi_fattura_source`
 
-> **Ultimo aggiornamento**: 4 novembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -156,12 +156,19 @@ Piano completo: [brief-db-fondo-fattura…](/dev/work-done/2026/brief-db-fondo-f
 | nessun vincolo impediva **due fondi vivi** sulla stessa sorgente | un solo atto automatico vivo per (sorgente, tipo) | `uq_fondi_source_atto_vivo_automatico` |
 | `stato` era un `varchar` **senza CHECK**: il vocabolario viveva solo nelle funzioni | vocabolario chiuso **e** cammino presidiato | `chk_fondi_source_stato` + `trgfn_fondi_source_guard_transizione` |
 | l'`importo` non aveva **nessun CHECK** | `importo <> 0` + **corrispondenza con la sorgente** | `chk_fondi_source_importo_non_zero` + `trgfn_fondi_source_guard_importo` |
-| un annullamento non lasciava una ragione sul dato | `motivo` obbligatorio su `ANNULLATO` e su `MANUALE` | `chk_fondi_source_motivo_obbligatorio` |
+| un annullamento non lasciava una ragione sul dato | `motivo` obbligatorio su `ANNULLATO` e su `MANUALE` | `trgfn_fondi_source_guard_motivo` (`E_FONDO_MOTIVO_OBBLIGATORIO`, campo `motivo`) + `chk_fondi_source_motivo_obbligatorio` come rete |
 
 > ⚠️ **I due presidi sull'importo non sono in serie come sembra.** I trigger
 > `BEFORE ROW` girano **prima** dei `CHECK`: su una sorgente con totale diverso
 > da zero, un `importo = 0` lo intercetta il **guard**, e il `CHECK` non entra
 > mai in gioco. Conta quando si scrive un test.
+>
+> ⚠️ **Lo stesso vale per il motivo.** Il guard del motivo è un `BEFORE ROW` e
+> parla prima di `chk_fondi_source_motivo_obbligatorio`: chi scrive un atto
+> straordinario senza motivo riceve `E_FONDO_MOTIVO_OBBLIGATORIO` col campo
+> `motivo`, non la violazione del vincolo. Parla dopo il guard di transizione:
+> un fondo che non può nascere, o passare, `ANNULLATO` riceve quel rifiuto,
+> non la richiesta di un motivo.
 
 🔵 **Cosa non è ancora presidiato**: l'`ANNULLATO` che
 [fn_sync_contabili_fondo_fattura](/dbzero/vendite/funzioni/fn_sync_contabili_fondo_fattura)

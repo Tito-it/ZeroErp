@@ -65,16 +65,18 @@
 | trg_fatture_fondi_fattura_source_a10_emittenti_fiscali_r_48fae5 | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('anagrafiche', 'emittenti_fiscali', 'attivo', 'emittente_soggetto_ruolo_id', 'soggetto_ruolo_id')` |
 | trg_fatture_fondi_fattura_source_a10_guard_importo_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION vendite.trgfn_fondi_source_guard_importo()` |
 | trg_fatture_fondi_fattura_source_a10_guard_importo_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION vendite.trgfn_fondi_source_guard_importo()` |
-| trg_fatture_fondi_fattura_source_a10_guard_transizione_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION vendite.trgfn_fondi_source_guard_transizione()` |
 | trg_fatture_fondi_fattura_source_a10_guard_transizione_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION vendite.trgfn_fondi_source_guard_transizione()` |
+| trg_fatture_fondi_fattura_source_a10_guard_transizione_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION vendite.trgfn_fondi_source_guard_transizione()` |
+| trg_fatture_fondi_fattura_source_a10_richiede_motivo_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION vendite.trgfn_fondi_source_guard_motivo()` |
+| trg_fatture_fondi_fattura_source_a10_richiede_motivo_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION vendite.trgfn_fondi_source_guard_motivo()` |
 | trg_fatture_fondi_fattura_source_a10_sistemazioni_block_88087b | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('pagamenti', 'sistemazioni', 'fondo_source_id', 'id', 'attivo')` |
-| trg_fatture_fondi_fattura_source_a10_tipi_doc_fiscale_re_d53a63 | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('config', 'tipi_doc_fiscale', 'attivo', 'tipo_doc_fiscale_id', 'id')` |
 | trg_fatture_fondi_fattura_source_a10_tipi_doc_fiscale_re_d53a63 | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('config', 'tipi_doc_fiscale', 'attivo', 'tipo_doc_fiscale_id', 'id')` |
+| trg_fatture_fondi_fattura_source_a10_tipi_doc_fiscale_re_d53a63 | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('config', 'tipi_doc_fiscale', 'attivo', 'tipo_doc_fiscale_id', 'id')` |
 | trg_fatture_fondi_fattura_source_a10_tipi_fondi_fattura_fcf6c8 | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('vendite', 'tipi_fondi_fattura', 'attivo', 'tipo_fondo_fattura_id', 'id')` |
 | trg_fatture_fondi_fattura_source_a10_tipi_fondi_fattura_fcf6c8 | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('vendite', 'tipi_fondi_fattura', 'attivo', 'tipo_fondo_fattura_id', 'id')` |
 | trg_fatture_fondi_fattura_source_a10_vendite_contabili_r_d45a86 | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('pagamenti', 'vendite_contabili_righe', 'fondo_source_id', 'id', 'attivo')` |
-| trg_fatture_fondi_fattura_source_audit_data_user_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
 | trg_fatture_fondi_fattura_source_audit_data_user_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
+| trg_fatture_fondi_fattura_source_audit_data_user_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
 | trg_fatture_fondi_fattura_source_gen_tx_id_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |
 | trg_fatture_fondi_fattura_source_gen_tx_id_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |
 

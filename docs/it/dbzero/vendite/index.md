@@ -460,6 +460,7 @@ search:
 - [trgfn_fatture_righe_guard_riga_capofila](funzioni/trgfn_fatture_righe_guard_riga_capofila.md)
 - [trgfn_fatture_righe_importo](funzioni/trgfn_fatture_righe_importo.md) — Garantire che **l'importo di una riga di fattura esista sempre e sia coerente** con quantità, prezzo e sconto della riga stessa.
 - [trgfn_fondi_source_guard_importo](funzioni/trgfn_fondi_source_guard_importo.md) — (latest review 15-08-2026)
+- [trgfn_fondi_source_guard_motivo](funzioni/trgfn_fondi_source_guard_motivo.md)
 - [trgfn_fondi_source_guard_transizione](funzioni/trgfn_fondi_source_guard_transizione.md) — (latest review 22-08-2026)
 - [trgfn_guard_fatturazione_immediata_immutabile](funzioni/trgfn_guard_fatturazione_immediata_immutabile.md) — Impedisce la modifica di `fatturazione_immediata` su un documento che sta in una commessa **aperta**. È montata su preventivi, ordini, contratti e bolle di vendita.
 - [trgfn_listini_guard_spegnimento_storia](funzioni/trgfn_listini_guard_spegnimento_storia.md) — (rev 2026-10-22, decisione di Tid del 2026-10-21)
