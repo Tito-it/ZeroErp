@@ -1,6 +1,6 @@
 ### 🚪 Le porte delle aziende
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 
 Un cliente non sceglie l'azienda di cui è cliente: la dice l'indirizzo da cui entra. Ogni azienda ha le sue
 **porte** (`anagrafiche.emittenti_fiscali_porte`), uno o più indirizzi: un nome a sé, oppure un nome condiviso
@@ -22,7 +22,7 @@ deriva. Un indirizzo che non ha la forma di un indirizzo web si rifiuta (`E_PORT
 #### ⛔ Un indirizzo è di una sola azienda
 
 La chiave del confronto è unica in tutta la tabella: un indirizzo usato, acceso o spento, non si dà a un'altra
-porta (`E_PORTA_INDIRIZZO_OCCUPATO`). L'azienda di una porta non cambia (`E_CODICE_NON_MODIFICABILE`): una porta
+porta (`E_PORTA_INDIRIZZO_OCCUPATO`). L'azienda di una porta non cambia (`E_PORTA_AZIENDA_IMMUTABILE`): una porta
 data all'azienda sbagliata si spegne, e se ne apre un'altra. Una porta non si cancella: si spegne. Spenta, non apre
 più niente, e il suo indirizzo resta occupato.
 
