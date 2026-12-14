@@ -17,7 +17,7 @@ Indice test eseguiti:
 2) LottiNonDuplicanoTests.test_l_aggregazione_e_una_lateral
 3) UpdateWhitelistTests.test_colonna_fuori_whitelist_rifiutata
 4) UpdateWhitelistTests.test_colonna_in_whitelist_ammessa
-5) UpdateWhitelistTests.test_meta_esce_castata_a_jsonb
+5) UpdateWhitelistTests.test_meta_della_testata_non_si_modifica
 6) UpdateWhitelistTests.test_la_riga_non_aggiorna_le_colonne_della_testata
 7) CataloghiTests.test_gli_stati_richiedibili_esistono_a_catalogo
 8) CataloghiTests.test_gli_stati_iniziali_esistono_a_catalogo
@@ -105,7 +105,7 @@ class UpdateWhitelistTests(TestCase):
             PagamentiRepository._set_clause(
                 {"stato_id = 4, codice": "x"},
                 _COLONNE_DISTINTA_AGGIORNABILI,
-                "update_distinta",
+                "modifica_distinta",
             )
 
     def test_colonna_in_whitelist_ammessa(self):
@@ -115,12 +115,13 @@ class UpdateWhitelistTests(TestCase):
         self.assertEqual(clause, "importo_dichiarato = %s")
         self.assertEqual(params, [10])
 
-    # Scopo: `meta` e' jsonb e va castata, o l'UPDATE fallisce sul tipo.
-    def test_meta_esce_castata_a_jsonb(self):
-        clause, _ = PagamentiRepository._set_clause(
-            {"meta": "{}"}, _COLONNE_DISTINTA_AGGIORNABILI, "x"
-        )
-        self.assertEqual(clause, "meta = %s::jsonb")
+    # Scopo: ⛔ `meta` della testata e' fuori dalla whitelist dal giro 2a:
+    #        il verbo `fn_modifica_distinta` non la riceve (R-G2a-2).
+    def test_meta_della_testata_non_si_modifica(self):
+        with self.assertRaises(ServiceError):
+            PagamentiRepository._set_clause(
+                {"meta": "{}"}, _COLONNE_DISTINTA_AGGIORNABILI, "x"
+            )
 
     # Scopo: Le due whitelist sono DUE: la testata non ha `importo`, la riga
     #        non ha `importo_dichiarato`. Confonderle scriverebbe su una

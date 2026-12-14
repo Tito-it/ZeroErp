@@ -109,7 +109,8 @@ async function onValida() {
 
       <!-- ══ Le righe per stato ══
            ⭐ E' la fotografia che decide: quante ne restano da guardare,
-           quante sospese (hanno un futuro: la tardiva), quante «non nostre».
+           quante sospese (registrando diventano incasso da attribuire),
+           quante «non nostre».
            Un elenco e non una tabella: sono al piu' quanti sono gli stati del
            catalogo, e non hanno niente da ordinare o esportare. -->
       <div class="app-drawer-section">

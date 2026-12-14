@@ -88,6 +88,7 @@ def _riga_contabile(**over):
         "stato_codice": "DA_ABBINARE",
         "stato_descrizione": "Riga da abbinare manualmente",
         "stato_is_postabile": False,
+        "stato_alla_registrazione": None,
     }
     riga.update(over)
     return riga
@@ -101,14 +102,12 @@ def _repo(**over) -> MagicMock:
     repo.list_righe.return_value = []
     repo.list_stati_distinta.return_value = []
     repo.list_stati_riga.return_value = []
-    repo.get_or_create_distinta.return_value = 7
-    # ⚠️ Le scritture rispondono il NUMERO DI RIGHE TOCCATE, e il service lo
-    # guarda: un doppio che rispondesse un `MagicMock` farebbe passare per
-    # riuscito un aggiornamento che non e' avvenuto — ed e' esattamente il caso
-    # che questi test devono poter vedere.
-    repo.set_stato_distinta.return_value = 1
+    repo.apri_distinta.return_value = 7
+    # ⚠️ Le scritture della RIGA rispondono il NUMERO DI RIGHE TOCCATE, e il
+    # service lo guarda: un doppio che rispondesse un `MagicMock` farebbe
+    # passare per riuscito un aggiornamento che non e' avvenuto. ⭐ Quelle
+    # della testata sono verbi (giro 2a): o scrivono o sollevano.
     repo.set_stato_riga.return_value = 1
-    repo.update_distinta.return_value = 1
     repo.update_riga.return_value = 1
     repo.disattiva_riga.return_value = 1
     # Le due matrici, come coppie di codici: vuote qui, la forma e' provata in
@@ -134,10 +133,9 @@ class _ServiceTestCase(TestCase):
         self.addCleanup(patcher.stop)
         # ⚠️ `transaction.atomic` neutralizzato: aprire una transazione e' una
         # query vera e qui non c'e' database. E' la convenzione del progetto.
-        # ⭐ Che il blocco atomico ci sia DAVVERO lo prova
-        #    `AtomicitaTests.test_crea_distinta_e_una_transazione_sola`, che lo
-        #    sostituisce con un doppio e ne verifica la chiamata: neutralizzare
-        #    senza quel test spegnerebbe il presidio invece di aggirarlo.
+        # ⭐ Resta per `cambia_stato_riga` (motivo e stato insieme). La
+        #    testata non ne ha piu' bisogno: `crea_distinta` e' un verbo solo
+        #    dal giro 2a, e `AtomicitaTests` prova che non apre transazioni.
         atomic_patcher = patch.object(
             pagamenti_service.transaction, "atomic", new=lambda *a, **k: nullcontext()
         )
@@ -148,13 +146,14 @@ class _ServiceTestCase(TestCase):
 class CreaDistintaTests(_ServiceTestCase):
     _PAYLOAD = {"centro_riscossione_id": 39, "data_contabile": "2026-08-24"}
 
-    # Scopo: Il backend crea SOLO distinte manuali in bozza: `GENERATA` la
-    #        scrive il giro dei fondi, `AUTOMATICA` l'import.
-    def test_origine_manuale_e_bozza_forzate(self):
+    # Scopo: Il verbo `fn_apri_distinta` riceve i fatti della testata.
+    #        ⭐ Origine e stato iniziale non viaggiano piu' (giro 2a): li
+    #        decide il verbo, che apre solo distinte manuali in bozza.
+    def test_il_verbo_riceve_i_fatti(self):
         pagamenti_service.crea_distinta(dict(self._PAYLOAD))
-        kwargs = self.repo.get_or_create_distinta.call_args.kwargs
-        self.assertEqual(kwargs["origine"], "MANUALE")
-        self.assertEqual(kwargs["codice_stato_interno"], "BOZZA")
+        kwargs = self.repo.apri_distinta.call_args.kwargs
+        self.assertNotIn("origine", kwargs)
+        self.assertNotIn("codice_stato_interno", kwargs)
         self.assertEqual(kwargs["centro_riscossione_id"], 39)
         self.assertEqual(kwargs["data_contabile"], date(2026, 8, 24))
 
@@ -163,19 +162,20 @@ class CreaDistintaTests(_ServiceTestCase):
     #        seconda verita' su chi sta lavorando.
     def test_operatore_non_viene_passato(self):
         pagamenti_service.crea_distinta(dict(self._PAYLOAD))
-        kwargs = self.repo.get_or_create_distinta.call_args.kwargs
+        kwargs = self.repo.apri_distinta.call_args.kwargs
         self.assertNotIn("operatore", kwargs)
         self.assertNotIn("user_insert", kwargs)
 
-    # Scopo: Il totale dichiarato non e' un parametro della funzione madre: si
-    #        scrive dopo, come qualunque campo che una persona compila.
-    def test_importo_dichiarato_scritto_a_parte(self):
+    # Scopo: ⭐ Il totale dichiarato viaggia NEL verbo (R-G2a-1): niente
+    #        seconda scrittura, e quindi niente distinta nata senza il suo
+    #        dichiarato.
+    def test_importo_dichiarato_nel_verbo(self):
         pagamenti_service.crea_distinta(
             {**self._PAYLOAD, "importo_dichiarato": "1250.50"}
         )
-        self.repo.update_distinta.assert_called_once_with(
-            7, {"importo_dichiarato": Decimal("1250.50")}
-        )
+        kwargs = self.repo.apri_distinta.call_args.kwargs
+        self.assertEqual(kwargs["importo_dichiarato"], Decimal("1250.50"))
+        self.repo.modifica_distinta.assert_not_called()
 
     # Scopo: ⚠️ Il *get or create* puo' aver restituito la distinta di
     #        stamattina: se ha gia' righe la schermata deve dirlo, perche'
@@ -203,7 +203,7 @@ class CreaDistintaTests(_ServiceTestCase):
     #        frontend conosce; la traduzione in soggetto-ruolo e' del database.
     def test_emittente_scelto_viene_trasportato(self):
         pagamenti_service.crea_distinta({**self._PAYLOAD, "emittente_fiscale_id": 32})
-        kwargs = self.repo.get_or_create_distinta.call_args.kwargs
+        kwargs = self.repo.apri_distinta.call_args.kwargs
         self.assertEqual(kwargs["emittente_fiscale_id"], 32)
 
     # Scopo: ⛔ Senza emittente nel payload il backend passa `None` e NON lo
@@ -212,7 +212,7 @@ class CreaDistintaTests(_ServiceTestCase):
     #        risolutore qui sarebbe la seconda sede della stessa regola.
     def test_senza_emittente_passa_none_e_non_deduce(self):
         pagamenti_service.crea_distinta(dict(self._PAYLOAD))
-        kwargs = self.repo.get_or_create_distinta.call_args.kwargs
+        kwargs = self.repo.apri_distinta.call_args.kwargs
         self.assertIn("emittente_fiscale_id", kwargs)
         self.assertIsNone(kwargs["emittente_fiscale_id"])
 
@@ -222,7 +222,7 @@ class CreaDistintaTests(_ServiceTestCase):
         with self.assertRaises(ServiceError) as ctx:
             pagamenti_service.crea_distinta({**self._PAYLOAD, "emittente_fiscale_id": 0})
         self.assertEqual(ctx.exception.code, pagamenti_service.E_VALIDAZIONE)
-        self.repo.get_or_create_distinta.assert_not_called()
+        self.repo.apri_distinta.assert_not_called()
 
 
 class StatoDistintaTests(_ServiceTestCase):
@@ -234,12 +234,12 @@ class StatoDistintaTests(_ServiceTestCase):
         with self.assertRaises(ServiceError) as ctx:
             pagamenti_service.cambia_stato_distinta(7, {"nuovo_stato": "CHIUSA"})
         self.assertEqual(ctx.exception.code, pagamenti_service.E_VALIDAZIONE)
-        self.repo.set_stato_distinta.assert_not_called()
+        self.repo.cambia_stato_distinta.assert_not_called()
 
     # Scopo: I tre stati che una persona chiede davvero passano.
     def test_annullata_e_richiedibile(self):
         pagamenti_service.cambia_stato_distinta(7, {"nuovo_stato": "annullata"})
-        self.repo.set_stato_distinta.assert_called_once_with(7, "ANNULLATA")
+        self.repo.cambia_stato_distinta.assert_called_once_with(7, "ANNULLATA")
 
     # Scopo: Distinta inesistente (o fuori perimetro) -> 404 di dominio, e i
     #        due casi restano indistinguibili.
@@ -275,16 +275,12 @@ class StatoRigaTests(_ServiceTestCase):
 
 
 class AtomicitaTests(_ServiceTestCase):
-    # Scopo: 🔴 Aprire una distinta con un totale dichiarato sono DUE scritture
-    #        (la funzione madre non prende quel parametro), e devono essere UNA
-    #        unita'. Una distinta nata senza il suo dichiarato e' una distinta
-    #        la cui quadratura non scatta mai: il controllo esisterebbe e non
-    #        direbbe niente.
-    # ⚠️ `ATOMIC_REQUESTS` non e' attivo nel progetto: senza il blocco esplicito
-    #    sarebbero due transazioni separate.
-    def test_crea_distinta_e_una_transazione_sola(self):
+    # Scopo: 🔴 Aprire una distinta col suo totale dichiarato e' UN verbo solo
+    #        (R-G2a-1): l'atomicita' sta dentro `fn_apri_distinta`. Un
+    #        `transaction.atomic` qui vorrebbe dire che e' tornata una seconda
+    #        scrittura da tenere insieme alla prima.
+    def test_crea_distinta_non_apre_transazioni(self):
         with patch.object(pagamenti_service.transaction, "atomic") as atomic:
-            atomic.return_value = nullcontext()
             pagamenti_service.crea_distinta(
                 {
                     "centro_riscossione_id": 39,
@@ -292,22 +288,16 @@ class AtomicitaTests(_ServiceTestCase):
                     "importo_dichiarato": "1250.50",
                 }
             )
-        atomic.assert_called_once()
+        atomic.assert_not_called()
+        self.repo.apri_distinta.assert_called_once()
 
 
 class StatoNonConfiguratoTests(_ServiceTestCase):
-    # Scopo: 🔴 Zero righe toccate NON e' un successo silenzioso. La distinta
+    # Scopo: 🔴 Zero righe toccate NON e' un successo silenzioso. La riga
     #        esiste (appena letta), quindi a non risolvere e' il CODICE DI
     #        STATO: senza questo controllo la risposta sarebbe un 200 con lo
-    #        stato invariato, e l'operatore leggerebbe «fatto» su un gesto che
-    #        non e' avvenuto.
-    def test_distinta_stato_non_a_catalogo(self):
-        self.repo.set_stato_distinta.return_value = 0
-        with self.assertRaises(ServiceError) as ctx:
-            pagamenti_service.cambia_stato_distinta(7, {"nuovo_stato": "VALIDATA"})
-        self.assertEqual(ctx.exception.code, pagamenti_service.E_STATO_NON_CONFIGURATO)
-
-    # Scopo: Stessa regola sulla riga.
+    #        stato invariato. ⭐ Sulla testata il controllo non c'e' piu': il
+    #        verbo `fn_cambia_stato_distinta` scrive o solleva (R-G2a-3).
     def test_riga_stato_non_a_catalogo(self):
         self.repo.set_stato_riga.return_value = 0
         with self.assertRaises(ServiceError) as ctx:
@@ -317,152 +307,217 @@ class StatoNonConfiguratoTests(_ServiceTestCase):
 
 class RegistrazioneTests(_ServiceTestCase):
     _RICEVUTA = {
-        "movimenti_creati": 2,
+        "movimenti_creati": 3,
         "righe_postate": 2,
-        "righe_saltate": 1,
+        "righe_da_attribuire": 1,
+        "righe_scartate": 1,
         "totale_postato": Decimal("300.00"),
+        "totale_da_attribuire": Decimal("50.00"),
         "esito": "POSTATA",
     }
+    _DICHIARAZIONE = {
+        "righe_abbinate": 2,
+        "totale_abbinate": "300.00",
+        "righe_sospese": 1,
+        "totale_sospese": "50.00",
+    }
 
-    # Scopo: ⚠️ La dichiarazione e' facoltativa ma LEGATA. Mezza dichiarazione
-    #        non si puo' verificare, e accettarla in silenzio significherebbe
-    #        registrare senza controllo CREDENDO di averlo fatto.
-    def test_mezza_dichiarazione_rifiutata_solo_righe(self):
-        with self.assertRaises(ServiceError):
-            pagamenti_service.registra_distinta(7, {"righe_attese": 3})
+    # Scopo: ⚠️ La dichiarazione e' OBBLIGATORIA e intera (R-G2b-1): manca una
+    #        delle quattro voci e si rifiuta col campo, prima del database.
+    def test_ogni_voce_della_dichiarazione_e_obbligatoria(self):
+        for manca in self._DICHIARAZIONE:
+            with self.subTest(manca=manca):
+                payload = {k: v for k, v in self._DICHIARAZIONE.items() if k != manca}
+                with self.assertRaises(ServiceError) as ctx:
+                    pagamenti_service.registra_distinta(7, payload)
+                self.assertEqual(ctx.exception.context.get("field"), manca)
         self.repo.posta_contabile.assert_not_called()
 
-    # Scopo: L'altro verso della stessa regola.
-    def test_mezza_dichiarazione_rifiutata_solo_totale(self):
+    # Scopo: Senza dichiarazione non si registra: la strada «registra cio'
+    #        che c'e'» e' chiusa (era quella dei processi automatici).
+    def test_senza_dichiarazione_rifiutata(self):
         with self.assertRaises(ServiceError):
-            pagamenti_service.registra_distinta(7, {"totale_atteso": "300.00"})
+            pagamenti_service.registra_distinta(7, {})
+        self.repo.posta_contabile.assert_not_called()
+
+    # Scopo: Le vecchie chiavi sono un rifiuto, non un campo ignorato.
+    def test_le_chiavi_del_giro_prima_sono_rifiutate(self):
+        with self.assertRaises(ServiceError):
+            pagamenti_service.registra_distinta(
+                7, {**self._DICHIARAZIONE, "righe_attese": 3}
+            )
         self.repo.posta_contabile.assert_not_called()
 
     # Scopo: La dichiarazione intera arriva al database COM'E'.
     def test_dichiarazione_intera_passa_al_database(self):
         self.repo.posta_contabile.return_value = dict(self._RICEVUTA)
-        pagamenti_service.registra_distinta(
-            7, {"righe_attese": 2, "totale_atteso": "300.00"}
-        )
+        pagamenti_service.registra_distinta(7, dict(self._DICHIARAZIONE))
         kwargs = self.repo.posta_contabile.call_args.kwargs
-        self.assertEqual(kwargs["righe_attese"], 2)
-        self.assertEqual(kwargs["totale_atteso"], Decimal("300.00"))
+        self.assertEqual(kwargs["righe_abbinate"], 2)
+        self.assertEqual(kwargs["totale_abbinate"], Decimal("300.00"))
+        self.assertEqual(kwargs["righe_sospese"], 1)
+        self.assertEqual(kwargs["totale_sospese"], Decimal("50.00"))
 
-    # Scopo: ⭐ **Zero e' una dichiarazione legittima**: l'anteprima puo'
-    #        mostrare zero righe registrabili, e la coppia (0, 0) e' esattamente
-    #        cio' che l'operatore ha davanti. Il database risponde
-    #        `NULLA_DA_POSTARE`, che e' un esito — rifiutarla qui trasformerebbe
-    #        una risposta vera in un 400 con una frase falsa.
+    # Scopo: ⭐ **Zero e' una dichiarazione legittima**: una distinta senza
+    #        sospese, o senza niente da registrare. Il database risponde
+    #        `NULLA_DA_POSTARE`, che e' un esito.
     def test_dichiarazione_zero_e_legittima(self):
         self.repo.posta_contabile.return_value = dict(self._RICEVUTA)
         pagamenti_service.registra_distinta(
-            7, {"righe_attese": 0, "totale_atteso": "0"}
+            7,
+            {"righe_abbinate": 0, "totale_abbinate": "0",
+             "righe_sospese": 0, "totale_sospese": "0"},
         )
         kwargs = self.repo.posta_contabile.call_args.kwargs
-        self.assertEqual(kwargs["righe_attese"], 0)
-        self.assertEqual(kwargs["totale_atteso"], Decimal("0"))
+        self.assertEqual(kwargs["righe_abbinate"], 0)
+        self.assertEqual(kwargs["righe_sospese"], 0)
 
-    # Scopo: Senza dichiarazione si registra cio' che c'e' — e' la strada dei
-    #        processi automatici, che non hanno un operatore che guarda.
-    def test_senza_dichiarazione_passa_none(self):
-        self.repo.posta_contabile.return_value = dict(self._RICEVUTA)
-        pagamenti_service.registra_distinta(7, {})
-        kwargs = self.repo.posta_contabile.call_args.kwargs
-        self.assertIsNone(kwargs["righe_attese"])
-        self.assertIsNone(kwargs["totale_atteso"])
+    # Scopo: Un numero di righe negativo e' un dato sbagliato.
+    def test_righe_negative_rifiutate(self):
+        with self.assertRaises(ServiceError):
+            pagamenti_service.registra_distinta(
+                7, {**self._DICHIARAZIONE, "righe_sospese": -1}
+            )
+        self.repo.posta_contabile.assert_not_called()
 
-    # Scopo: 🔴 «Niente da registrare» NON e' un errore. Se il backend lo
-    #        trasformasse in uno, il database scriverebbe nel registro degli
-    #        errori un errore che non e' un errore — ed e' la ragione esatta
-    #        per cui la funzione madre non solleva.
+    # Scopo: 🔴 «Niente da registrare» NON e' un errore: risale intatto.
     def test_nulla_da_postare_non_e_un_errore(self):
         self.repo.posta_contabile.return_value = {
             **self._RICEVUTA,
             "movimenti_creati": 0,
             "righe_postate": 0,
+            "righe_da_attribuire": 0,
             "totale_postato": Decimal("0"),
+            "totale_da_attribuire": Decimal("0"),
             "esito": "NULLA_DA_POSTARE",
         }
-        ricevuta = pagamenti_service.registra_distinta(7, {})
+        ricevuta = pagamenti_service.registra_distinta(7, dict(self._DICHIARAZIONE))
         self.assertEqual(ricevuta["esito"], "NULLA_DA_POSTARE")
 
 
-class CorrezioneGuidataTests(_ServiceTestCase):
-    """Q-7 — la correzione guidata: da una distinta registrata ne nasce una
-    nuova, con le righe di segno opposto gia' compilate."""
+class AnteprimaRegistrazioneTests(_ServiceTestCase):
+    # Scopo: ⭐ L'anteprima porta le quattro voci della dichiarazione COME le
+    #        legge il repository, e le righe che non diventano movimento.
+    def test_dichiarazione_e_righe_senza_movimento(self):
+        self.repo.get_dichiarazione_registrazione.return_value = {
+            "righe_abbinate": 2, "totale_abbinate": Decimal("300.00"),
+            "righe_sospese": 1, "totale_sospese": Decimal("50.00"),
+        }
+        self.repo.list_righe.return_value = [
+            _riga_contabile(id=1, stato_codice="ABBINATA", stato_alla_registrazione="POSTATA"),
+            _riga_contabile(id=2, stato_codice="SOSPESA", stato_alla_registrazione="DA_ATTRIBUIRE"),
+            _riga_contabile(id=3, stato_codice="SCARTATA", stato_alla_registrazione=None),
+        ]
+        anteprima = pagamenti_service.anteprima_registrazione(7)
+        self.assertEqual(anteprima["righe_abbinate"], 2)
+        self.assertEqual(anteprima["totale_sospese"], Decimal("50.00"))
+        self.assertEqual([r["id"] for r in anteprima["righe_senza_movimento"]], [3])
+        self.assertNotIn("righe_registrabili", anteprima)
 
-    _CREATA = {
-        "contabile_id": 42,
+
+class RipensamentoTests(_ServiceTestCase):
+    _RICEVUTA = {
+        "distinta_id": 42,
+        "distinta_codice": "CNT-0042",
+        "righe_ripensate": 1,
         "righe_create": 3,
-        "righe_saltate": 1,
-        "esito": "CREATA",
-    }
-    _NULLA = {
-        "contabile_id": None,
-        "righe_create": 0,
-        "righe_saltate": 2,
-        "esito": "NULLA_DA_CORREGGERE",
+        "movimenti_creati": 3,
+        "esito": "RIPENSATA",
     }
 
-    # Scopo: Il gesto arriva alla madre con i suoi parametri, e basta.
-    # ⭐ Le tre regole (solo il registrato, una correzione per documento, le
-    #    righe non postate si saltano) stanno TUTTE nella funzione: il service
-    #    che le ricopiasse sarebbe una seconda sede che diverge al primo cambio.
-    def test_chiama_la_madre_coi_parametri(self):
-        self.repo.crea_distinta_correzione.return_value = dict(self._CREATA)
-        pagamenti_service.correggi_distinta(
-            7, {"data_contabile": "2026-09-01", "motivo": "importo digitato male"}
-        )
-        kwargs = self.repo.crea_distinta_correzione.call_args.kwargs
+    def _payload(self, *destinazioni, **over):
+        payload = {
+            "ripensamenti": [{"contabile_riga_id": 11, "destinazioni": list(destinazioni)}],
+            "motivo": "fattura sbagliata",
+        }
+        payload.update(over)
+        return payload
+
+    # Scopo: Le tre forme di destinazione arrivano al repository con le loro
+    #        chiavi, l'importo `Decimal` (lo scrive come numero esatto).
+    def test_le_tre_destinazioni_arrivano_al_verbo(self):
+        self.repo.ripensa_righe.return_value = dict(self._RICEVUTA)
+        pagamenti_service.ripensa_righe(7, self._payload(
+            {"tipo": "FATTURA", "importo": "60.00", "fattura_id": 2263},
+            {"tipo": "DA_ATTRIBUIRE", "importo": "30.00", "motivo": "da capire"},
+            {"tipo": "NON_NOSTRA", "importo": "10.00"},
+        ))
+        kwargs = self.repo.ripensa_righe.call_args.kwargs
         self.assertEqual(kwargs["contabile_id"], 7)
-        self.assertEqual(kwargs["data_contabile"], date(2026, 9, 1))
-        self.assertEqual(kwargs["motivo"], "importo digitato male")
+        self.assertEqual(kwargs["motivo"], "fattura sbagliata")
+        self.assertIsNone(kwargs["data_contabile"])
+        fattura, da_attribuire, non_nostra = kwargs["ripensamenti"][0]["destinazioni"]
+        self.assertEqual(fattura, {
+            "tipo": "FATTURA", "importo": Decimal("60.00"), "fattura_id": 2263,
+            "scadenza_id": None, "forzata": False, "motivo_forzatura": None,
+        })
+        self.assertEqual(
+            da_attribuire,
+            {"tipo": "DA_ATTRIBUIRE", "importo": Decimal("30.00"), "motivo": "da capire"},
+        )
+        self.assertEqual(non_nostra, {"tipo": "NON_NOSTRA", "importo": Decimal("10.00")})
 
-    # ⚠️ Senza data non si inventa un default QUI: lo mette la madre
-    #    (`CURRENT_DATE`). Due default sulla stessa cosa divergono al primo
-    #    cambio, e il secondo nessuno lo va a cercare.
-    def test_senza_data_non_si_inventa_un_default(self):
-        self.repo.crea_distinta_correzione.return_value = dict(self._CREATA)
-        pagamenti_service.correggi_distinta(7, {})
-        self.assertIsNone(self.repo.crea_distinta_correzione.call_args.kwargs["data_contabile"])
-
-    # Scopo: Creata -> si rilegge la distinta NUOVA, non quella di partenza:
-    #        e' quella che l'operatore deve aprire per lavorarci.
-    def test_creata_rilegge_la_distinta_nuova(self):
-        self.repo.crea_distinta_correzione.return_value = dict(self._CREATA)
-        esito = pagamenti_service.correggi_distinta(7, {})
-        self.assertEqual(esito["esito"]["esito"], "CREATA")
-        self.assertIsNotNone(esito["distinta"])
+    # Scopo: La risposta porta l'esito e la distinta NUOVA, riletta.
+    def test_rilegge_la_distinta_nuova(self):
+        self.repo.ripensa_righe.return_value = dict(self._RICEVUTA)
+        esito = pagamenti_service.ripensa_righe(
+            7, self._payload({"tipo": "NON_NOSTRA", "importo": "100.00"})
+        )
+        self.assertEqual(esito["esito"]["distinta_id"], 42)
         self.repo.get_distinta.assert_called_with(42)
 
-    # Scopo: 🔴 «Niente da correggere» NON e' un errore, ed e' la stessa regola
-    #        di `NULLA_DA_POSTARE`: e' un esito, e risale intatto.
-    # ⛔ E non si rilegge nessun dettaglio: `contabile_id` e' NULL perche' non e'
-    #    stata creata nessuna distinta — cercarla sarebbe un 404 su un esito
-    #    legittimo, cioe' un errore inventato dal backend.
-    def test_nulla_da_correggere_non_e_un_errore(self):
-        self.repo.crea_distinta_correzione.return_value = dict(self._NULLA)
-        esito = pagamenti_service.correggi_distinta(7, {})
-        self.assertEqual(esito["esito"]["esito"], "NULLA_DA_CORREGGERE")
-        self.assertIsNone(esito["distinta"])
-        # ⚠️ `get_distinta` viene chiamata UNA volta sola: il 404 di dominio
-        #    sulla distinta di partenza. Mai una seconda su un id che non c'e'.
-        self.assertEqual(self.repo.get_distinta.call_count, 1)
-
-    # ⚠️ Le righe SALTATE risalgono: una riga non postata non ha prodotto
-    #    movimenti e non c'e' niente da correggere — ma il silenzio lascia
-    #    l'operatore a chiedersi dove sia finita.
-    def test_le_righe_saltate_risalgono(self):
-        self.repo.crea_distinta_correzione.return_value = dict(self._CREATA)
-        esito = pagamenti_service.correggi_distinta(7, {})
-        self.assertEqual(esito["esito"]["righe_saltate"], 1)
-
-    # ⛔ Vocabolario chiuso: una chiave inventata e' un rifiuto, non un campo
-    #    ignorato in silenzio.
-    def test_chiave_estranea_rifiutata(self):
+    # Scopo: Il motivo e' obbligatorio: un ripensamento senza perche' non si
+    #        rilegge.
+    def test_motivo_obbligatorio(self):
+        payload = self._payload({"tipo": "NON_NOSTRA", "importo": "100.00"})
+        del payload["motivo"]
         with self.assertRaises(ServiceError):
-            pagamenti_service.correggi_distinta(7, {"forzata": True})
-        self.repo.crea_distinta_correzione.assert_not_called()
+            pagamenti_service.ripensa_righe(7, payload)
+        self.repo.ripensa_righe.assert_not_called()
+
+    # Scopo: La FORMA si legge qui, col campo: tipo sconosciuto, chiave
+    #        estranea al tipo, elenco vuoto, riga senza destinazioni.
+    def test_forme_rotte_rifiutate(self):
+        casi = {
+            "tipo_sconosciuto": self._payload({"tipo": "ALTRO", "importo": "1"}),
+            "chiave_del_tipo_sbagliato": self._payload(
+                {"tipo": "NON_NOSTRA", "importo": "1", "fattura_id": 3}
+            ),
+            "elenco_vuoto": {"ripensamenti": [], "motivo": "x"},
+            "senza_destinazioni": self._payload(),
+            "fattura_senza_fattura": self._payload({"tipo": "FATTURA", "importo": "1"}),
+        }
+        for nome, payload in casi.items():
+            with self.subTest(nome):
+                with self.assertRaises(ServiceError):
+                    pagamenti_service.ripensa_righe(7, payload)
+        self.repo.ripensa_righe.assert_not_called()
+
+    # Scopo: ⛔ La somma NON si controlla qui: e' la regola del verbo
+    #        (`E_RIGA_CONTABILE_RIPENSAMENTO_NON_QUADRA`). Una destinazione che
+    #        non torna arriva al database com'e'.
+    def test_la_somma_la_giudica_il_verbo(self):
+        self.repo.ripensa_righe.return_value = dict(self._RICEVUTA)
+        pagamenti_service.ripensa_righe(
+            7, self._payload({"tipo": "NON_NOSTRA", "importo": "1.00"})
+        )
+        self.repo.ripensa_righe.assert_called_once()
+
+
+class ChiudiScartataTests(_ServiceTestCase):
+    # Scopo: L'esito e la nota arrivano al verbo; la risposta e' la riga.
+    def test_chiama_il_verbo(self):
+        esito = pagamenti_service.chiudi_scartata(11, {"esito": "restituita", "nota": "bonifico 3/12"})
+        self.repo.chiudi_scartata.assert_called_once_with(
+            contabile_riga_id=11, esito="RESTITUITA", nota="bonifico 3/12"
+        )
+        self.assertIn("riga", esito)
+
+    # Scopo: Vocabolario chiuso dell'esito.
+    def test_esito_fuori_vocabolario_rifiutato(self):
+        with self.assertRaises(ServiceError):
+            pagamenti_service.chiudi_scartata(11, {"esito": "PERSA"})
+        self.repo.chiudi_scartata.assert_not_called()
 
 
 class ImportiTests(_ServiceTestCase):
@@ -473,8 +528,8 @@ class ImportiTests(_ServiceTestCase):
     #        somma.
     def test_float_non_perde_precisione(self):
         pagamenti_service.crea_distinta({**self._PAYLOAD, "importo_dichiarato": 0.1})
-        campi = self.repo.update_distinta.call_args.args[1]
-        self.assertEqual(campi["importo_dichiarato"], Decimal("0.1"))
+        kwargs = self.repo.apri_distinta.call_args.kwargs
+        self.assertEqual(kwargs["importo_dichiarato"], Decimal("0.1"))
 
     # Scopo: Una stringa che non e' un numero e' un errore di chi compila.
     def test_stringa_non_numerica_rifiutata(self):

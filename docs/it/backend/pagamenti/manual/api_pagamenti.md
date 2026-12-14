@@ -66,11 +66,11 @@ Tutte sotto `/api/v1/pagamenti/`. ✅ = `Idempotency-Key` obbligatoria.
 | `GET` | `distinte/{contabile_id}/righe/export/` | ⭐ **la contabile in CSV/Excel** (dal 18/09): le colonne sono quelle che l'operatore vede | — | area |
 | `GET` | `distinte/{contabile_id}/anteprima-registrazione/` | la fotografia di ciò che succede se si registra adesso | — | area |
 | `POST` | `distinte/{contabile_id}/registra/` | ⭐ **la madre**: registra, una sola `SELECT` | ✅ | `registra_distinta` |
-| `POST` | `distinte/{contabile_id}/correggi/` | la **correzione guidata**: una distinta nuova a segno opposto | ✅ | `registra_distinta` |
+| `POST` | `distinte/{contabile_id}/ripensa/` | ⭐ **il ripensamento** (giro 2b): righe registrate verso le destinazioni vere, in una distinta nuova già chiusa | ✅ | `registra_distinta` |
 | `PATCH`/`DELETE` | `righe/{riga_id}/` | i **fatti** della riga (come è arrivato il denaro) · **elimina** la riga (D17, `attivo = false`) | ✅ su DELETE | area |
 | `POST` | `righe/{riga_id}/stato/` | il percorso della riga | ✅ | area |
 | `POST` | `righe/{riga_id}/abbina/` | fattura + cliente + rata, e la **forzatura a due tempi** | ✅ | area |
-| `POST` | `righe/{riga_id}/registra/` | ⭐ **la registrazione TARDIVA** (D20-b, dal 19/09): una `SOSPESA` sotto una distinta registrata si abbina **e** si registra, stesso payload di `abbina/` | ✅ | `registra_distinta` |
+| `POST` | `righe/{riga_id}/chiudi-scarto/` | la **chiusura di uno scarto** (giro 2b): una `SCARTATA` sotto una distinta registrata, `RESTITUITA` o `SPIEGATA` | ✅ | `registra_distinta` |
 | `POST` | `distinte/{contabile_id}/righe/da-rate/` | ⭐ **N rate scelte → N righe** in un Salva (D19-d), esito **per riga** | ✅ | area |
 | `GET` | `righe/` | la coda del riconciliatore, cross-distinta (`?coda=`) | — | area |
 | `GET` | `rate/` | ⭐ **l'elenco delle rate col saldo** (lista `pagamenti.rate`, D19-c): la sorgente del picker e dello scadenzario | — | area |
@@ -90,7 +90,7 @@ Tutte sotto `/api/v1/pagamenti/`. ✅ = `Idempotency-Key` obbligatoria.
 | `GET` | `conti-incasso/?soggetto_ruolo_id=` | i soli conti con `uso = 'INCASSO'` di un soggetto | — | area + perimetro |
 
 ⚠️ **L'ordine in `urlpatterns` conta**: le azioni (`righe/`, `stato/`,
-`registra/`, `correggi/`, …) stanno **prima** del dettaglio `distinte/{id}/`,
+`registra/`, `ripensa/`, …) stanno **prima** del dettaglio `distinte/{id}/`,
 `righe/da-rate/` prima di `righe/` (che è `GET`/`POST` sulla collezione),
 `rate/` e `rate/fuori-capienza/` prima di `rate/{id}/saldo/`. Non è un
 dettaglio del file: è la ragione per cui `fuori-capienza` non viene letto come
@@ -179,6 +179,13 @@ non «tutto è nostro»: è la stessa somma che il guard di validazione confront
 con `importo_dichiarato`. `scarto_dichiarato` è la differenza (`null` senza
 dichiarato).
 
+⚠️ **`righe_registrabili` / `totale_registrabile` contano le sole abbinate**
+(righe `is_postabile`): dal giro 2b registrando diventano movimento anche le
+sospese, quindi il nome racconta la regola di prima. A video la colonna si
+chiama già «Abbinate» (D-V-1, 2026-12-14). I campi diventano `righe_abbinate` /
+`totale_abbinato` dopo il rename del seed della colonna (R-DB-2 e R-V-1 del
+brief revisione pagamenti). Che cosa succede registrando lo dice l'anteprima.
+
 ⚠️ **`lotti_ids` è al plurale, ed è una correzione**: l'unico su
 `vendite_contabili_lotti` è `(lotto_id, contabile_id)`, quindi una distinta può
 appartenere a più lotti; letta come valore singolo, la riga compariva **due
@@ -209,12 +216,14 @@ Apre — o **ritrova** — la distinta manuale dell'operatore.
 ```json
 { "centro_riscossione_id": 3, "data_contabile": "2026-09-01",
   "ente_incasso_id": 7, "emittente_fiscale_id": 32,
-  "importo_dichiarato": "1500.00", "meta": {} }
+  "importo_dichiarato": "1500.00" }
 ```
 
 `centro_riscossione_id` e `data_contabile` obbligatori; `ente_incasso_id`,
-`emittente_fiscale_id`, `importo_dichiarato`, `meta` facoltativi. Nasce
-`origine = MANUALE`, stato `BOZZA`.
+`emittente_fiscale_id`, `importo_dichiarato` facoltativi. Nasce
+`origine = MANUALE`, stato `BOZZA`. ⛔ `meta` non si passa più (giro 2a): il
+verbo non lo riceve, e una chiave in più è un `400`. Lo stesso vale per il
+`PATCH` della testata.
 
 ⭐ **`emittente_fiscale_id` (PK) è facoltativo qui e obbligatorio a database**
 (D4 del brief). Il backend lo **trasporta e non lo deduce**: se manca, lo
@@ -233,7 +242,8 @@ emittente esiste per impedire. ⚠️ La **chiave di riuso** del *get or create*
 comprende l'emittente: la manuale è il lotto di lavoro di un operatore **per
 un emittente**.
 
-⭐ **È un *get or create*** (`fn_get_or_create_vendite_contabile`): se
+⭐ **È un *get or create*** (il verbo `pagamenti.fn_apri_distinta`, dal giro
+2a della revisione pagamenti): se
 l'operatore riapre con gli stessi dati — stessa giornata, stesso centro,
 stesso canale, **stessa persona** — il database non ne crea una seconda, gli
 ridà la sua. La distinta manuale è **proprietà** di chi la lavora (D12-a), ed è
@@ -251,11 +261,13 @@ silenzio è il modo in cui si registra due volte credendo di cominciare.
 ⛔ `gia_popolata` NON significa «riaperta»: una distinta esistente e vuota è
 indistinguibile da una appena creata, e il caso è innocuo.
 
-🔴 **Due scritture, una transazione.** Il totale dichiarato non è un parametro
-della madre e si scrive subito dopo, dentro un `transaction.atomic()`
-esplicito: `ATOMIC_REQUESTS` non è attivo nel progetto, e una distinta nata
-senza il suo dichiarato è una distinta la cui quadratura **non scatta mai** —
-il controllo esisterebbe e non direbbe niente.
+⭐ **Una scrittura sola.** Il totale dichiarato viaggia nella stessa chiamata
+del verbo (`p_importo_dichiarato`): la seconda scrittura e il
+`transaction.atomic()` che la teneva insieme alla prima sono ritirati. Il
+`PATCH` della testata passa da `pagamenti.fn_modifica_distinta`, il cambio di
+stato da `pagamenti.fn_cambia_stato_distinta` (che scrive o solleva: niente
+controllo «zero righe toccate»). Aprire, modificare e cambiare stato chiedono
+il livello `TUTTO` sull'area pagamenti, a database.
 
 ### `GET /api/v1/pagamenti/distinte/{contabile_id}/`
 
@@ -349,9 +361,16 @@ della testata e quello della riga nella stessa schermata.
 ### `PATCH /api/v1/pagamenti/distinte/{contabile_id}/`
 
 Solo i campi che una persona compila: `data_contabile`, `ente_incasso_id`,
-`importo_dichiarato`, `meta`. Un `PATCH` che non nomina un campo non lo tocca;
-una chiave fuori elenco è un `400`. ⛔ **Lo stato non passa di qui**: è
-un'azione, e ha il suo endpoint. Risponde il dettaglio.
+`importo_dichiarato`. Un `PATCH` che non nomina un campo non lo tocca; una
+chiave fuori elenco è un `400`, e un `PATCH` senza campi anche. ⚠️ `meta` ne è
+uscito col giro 2a (2026-12-14): il verbo non lo riceve. ⛔ **Lo stato non
+passa di qui**: è un'azione, e ha il suo endpoint. Risponde il dettaglio.
+
+⭐ **Scrive il verbo `pagamenti.fn_modifica_distinta`** (giro 2a), che dice
+anche i rifiuti: distinta inesistente o fuori perimetro → `404
+E_CONTABILE_NON_TROVATA`; distinta non in bozza o non compilata a mano → `409
+E_CONTABILE_NON_MODIFICABILE` (una validata si riporta prima in `BOZZA` da
+`stato/`). Il backend non rilegge la testata prima di scrivere.
 
 ### `POST /api/v1/pagamenti/distinte/{contabile_id}/stato/`
 
@@ -373,10 +392,10 @@ guard: quadratura col dichiarato (`E_CONTABILE_TOTALE_DICHIARATO_NON_QUADRA`,
 400), riapertura solo se manuale (`E_CONTABILE_RIAPERTURA_NON_MANUALE`, 409),
 chiusura con righe ancora pronte (`E_CONTABILE_CHIUSURA_CON_RIGHE_PRONTE`, 409).
 
-🔴 **Zero righe toccate non è un successo silenzioso.** La distinta esiste
-(l'abbiamo appena letta), quindi se l'`UPDATE` non tocca niente a non risolvere
-è il **codice di stato** a catalogo: `500 E_CONTABILE_STATO_NON_CONFIGURATO`.
-Prima l'operatore leggeva «fatto» su un gesto mai avvenuto.
+⭐ **Scrive il verbo `pagamenti.fn_cambia_stato_distinta`** (giro 2a): o
+scrive o solleva, quindi il controllo «zero righe toccate» del backend è
+ritirato. Una distinta inesistente o fuori perimetro è `404
+E_CONTABILE_NON_TROVATA`.
 
 ## 2. Le righe
 
@@ -598,92 +617,130 @@ La **fotografia** di che cosa succede se si preme adesso:
 ```json
 { "data": {
     "contabile_id": 12, "stato_codice": "VALIDATA",
-    "righe_registrabili": 2, "totale_registrabile": "1200.00",
-    "righe_non_registrabili": [ { "id": 93, "importo": "300.00",
-                                  "stato_codice": "SOSPESA", "stato_descrizione": "Sospesa" } ],
-    "importo_dichiarato": "1500.00", "scarto_dichiarato": "0.00"
+    "righe_abbinate": 2, "totale_abbinate": "1200.00",
+    "righe_sospese": 1, "totale_sospese": "300.00",
+    "righe_senza_movimento": [ { "id": 94, "importo": "50.00",
+                                 "stato_codice": "SCARTATA", "stato_descrizione": "Scartata" } ],
+    "importo_dichiarato": "1550.00", "scarto_dichiarato": "0.00"
 } }
 ```
 
-⭐ **I due numeri `righe_registrabili` / `totale_registrabile` sono quelli da
-rimandare indietro** come dichiarazione (sotto): è così che il database
-verifica di registrare esattamente ciò che l'operatore ha approvato. Le righe
-che restano indietro vengono elencate **con il loro stato**: «due righe non
-registrabili» senza dire quali obbliga a cercarle a mano.
+⭐ **Le quattro voci `righe_abbinate`, `totale_abbinate`, `righe_sospese`,
+`totale_sospese` sono quelle da rimandare indietro** come dichiarazione (sotto):
+le legge il repository con la stessa partizione del verbo (righe attive; abbinate
+= lo stato d'arrivo alla registrazione chiede l'abbinamento, sospese = le altre
+che hanno uno stato d'arrivo). Le righe **senza movimento** — quelle il cui stato
+non ha uno stato d'arrivo alla registrazione (`SCARTATA`, `DA_ABBINARE`) —
+vengono elencate **con il loro stato**: la scartata resta com'è, una riga senza
+destinazione ferma la registrazione (lo dice il verbo).
 
 ### `POST /api/v1/pagamenti/distinte/{contabile_id}/registra/`
 
-⭐ **Il gesto irreversibile di questo dominio**, e l'unico con un cancello di
-processo: `post_permission = "registra_distinta"`. ⚠️ L'azione va **assegnata
-a un profilo**: finché non lo è, `fn_check_azione_processo` risponde `false`
-per tutti tranne i super admin — **fail-closed**, che sul gesto che muove
-denaro è il verso giusto in cui sbagliare.
+⭐ **Il gesto irreversibile di questo dominio**, con un cancello di processo:
+`post_permission = "registra_distinta"`. ⚠️ L'azione va **assegnata a un
+profilo**: finché non lo è, `fn_check_azione_processo` risponde `false` per
+tutti tranne i super admin — **fail-closed**.
 
 ```json
-{ "righe_attese": 2, "totale_atteso": "1200.00" }
+{ "righe_abbinate": 2, "totale_abbinate": "1200.00",
+  "righe_sospese": 1, "totale_sospese": "300.00" }
 ```
 
-La dichiarazione è **facoltativa ma legata**: o tutti e due o nessuno
-(`400` altrimenti). Mezza dichiarazione non si può verificare, e accettarla
-significherebbe registrare senza controllo credendo di averlo fatto.
-⚠️ **Zero è una dichiarazione legittima**: l'anteprima può mostrare zero righe
-registrabili, e la coppia `(0, 0)` è esattamente ciò che l'operatore ha
-davanti.
+🔴 **La dichiarazione è obbligatoria e intera** (giro 2b, Q26 (a)): le quattro
+voci, sempre. Ne manca una → `400` col campo. ⚠️ **Zero è una dichiarazione
+legittima**: una distinta senza sospese manda `(0, "0.00")`.
 
 Una sola `SELECT pagamenti.fn_posta_contabile(...)`, atomica per costruzione:
-⛔ nessun `transaction.atomic()` attorno a più statement, nessun ciclo che
-posta le righe una a una. Risponde la **ricevuta**:
+⛔ nessun `transaction.atomic()`. **Registrare chiude sempre** (Q10 (a)): le
+abbinate diventano movimenti sulla fattura (riga `POSTATA`), le sospese
+diventano **incasso da attribuire** (movimento senza cliente, riga
+`DA_ATTRIBUIRE`), le scartate restano senza movimento. Risponde la
+**ricevuta**:
 
 ```json
-{ "data": { "movimenti_creati": 2, "righe_postate": 2, "righe_saltate": 1,
-            "totale_postato": "1200.00", "esito": "POSTATA" } }
+{ "data": { "movimenti_creati": 3, "righe_postate": 2, "righe_da_attribuire": 1,
+            "righe_scartate": 1, "totale_postato": "1200.00",
+            "totale_da_attribuire": "300.00", "esito": "POSTATA" } }
 ```
 
 ⛔ **`esito` risale intatto: `POSTATA` | `NULLA_DA_POSTARE`, e il secondo NON
-è un errore.** La funzione non solleva quando non c'è niente da registrare;
-il backend non lo trasforma in un 409 e non lo inghiotte. La **frase** la
-sceglie il frontend: replay tecnico → silenzio; seconda pressione voluta →
-«questa distinta è già registrata» (D3-c). Se il backend lo facesse diventare
-un errore, il database scriverebbe nel registro degli errori un errore che non
-è un errore — la ragione esatta per cui la madre è scritta così.
+è un errore** — e la distinta è chiusa lo stesso. La frase la sceglie il
+frontend (avviso, non successo).
 
-Ciò che invece **rifiuta**, e viene dalla madre: distinta non in uno stato
-registrabile (`E_CONTABILE_NON_REGISTRABILE`, 409), dichiarazione che non
-corrisponde a ciò che c'è (`E_CONTABILE_DICHIARAZIONE_NON_CORRISPONDE`, 409).
-A registrazione avvenuta la madre porta la distinta a `CHIUSA` da sé.
+Ciò che **rifiuta**, dal verbo: distinta non registrabile
+(`E_CONTABILE_NON_REGISTRABILE`, 409), dichiarazione che non corrisponde
+(`E_CONTABILE_DICHIARAZIONE_NON_CORRISPONDE`, 409, la frase nomina abbinate o
+sospese).
 
-### `POST /api/v1/pagamenti/distinte/{contabile_id}/correggi/`
+### `POST /api/v1/pagamenti/distinte/{contabile_id}/ripensa/`
 
-La **correzione guidata** (Q-7): da una distinta **registrata** nasce una
-distinta **nuova** con le righe di segno opposto già compilate. Stesso cancello
-della registrazione (`registra_distinta`), per la stessa ragione: un gesto che
-rovescia del denaro non può avere una porta più larga di quello che lo ha
-scritto.
+⭐ **Il ripensamento** (giro 2b, R-G2b-4): sotto una distinta registrata una
+riga **non si modifica, si ripensa**. Prende il posto della correzione guidata
+(`correggi/`) e della registrazione tardiva (`righe/{id}/registra/`), tutte e due
+ritirate. Stesso cancello della registrazione (`registra_distinta`), nessun
+livello d'area.
 
 ```json
-{ "data_contabile": "2026-09-05", "motivo": "Bonifico contabilizzato due volte" }
+{ "ripensamenti": [ {
+    "contabile_riga_id": 93,
+    "destinazioni": [
+      { "tipo": "FATTURA", "importo": "200.00", "fattura_id": 820,
+        "scadenza_id": 1301, "forzata": false, "motivo_forzatura": null },
+      { "tipo": "DA_ATTRIBUIRE", "importo": "50.00", "motivo": "Resto da capire" },
+      { "tipo": "NON_NOSTRA", "importo": "50.00" } ] } ],
+  "motivo": "Il bonifico era di due clienti",
+  "data_contabile": "2026-12-14" }
 ```
 
-Entrambi facoltativi: senza data la madre usa `CURRENT_DATE` — il default sta
-**là**, non qui. Risponde:
+`motivo` obbligatorio, `data_contabile` facoltativa (il default sta nel verbo).
+Ogni riga ha almeno una destinazione; ogni destinazione porta le **sole** chiavi
+del suo tipo (`400` altrimenti). ⚠️ L'importo arriva al verbo come **numero**
+JSON, non come testo: il repository scrive il jsonb con `_json_con_numeri`
+(il verbo rifiuta un importo testo). Una `FATTURA` ha il **doppio tempo della
+capienza** come `abbina/` (`confirm_and_retry`, poi `forzata = true`). ⚠️ Oggi
+il secondo tempo mette la forzatura su **tutte** le destinazioni `FATTURA`, perché
+il 409 non dice quale abbia rifiutato: decisa la forzatura sulla sola rifiutata
+(D-V-2, 2026-12-14), aspetta il DB (R-DB-3 del brief revisione pagamenti).
+
+Il verbo apre una distinta **nuova** `GENERATA`, con lo storno del movimento di
+ogni riga e una riga per destinazione, e la registra: esce `CHIUSA`. Risponde:
 
 ```json
-{ "data": { "esito": { "contabile_id": 15, "righe_create": 2, "righe_saltate": 0,
-                       "esito": "CREATA" },
+{ "data": { "esito": { "distinta_id": 31, "distinta_codice": "…",
+                       "righe_ripensate": 1, "righe_create": 4,
+                       "movimenti_creati": 3, "esito": "POSTATA" },
             "distinta": { …dettaglio della distinta nuova… } } }
 ```
 
-⭐ **Le righe nascono con fattura e rata già scritte ma in `DA_ABBINARE`**
-(decisione C-1, misurata dal team DB il 28/08): nascerle già abbinate avrebbe
-richiesto di scrivere `forzata = true` al posto dell'operatore, perché su una
-rata saldata dal movimento che si sta correggendo non c'è capienza in nessuna
-direzione. La correzione guida tutto tranne l'ultimo clic.
+Rifiuti dal verbo: riga non ripensabile (`E_RIGA_CONTABILE_NON_RIPENSABILE`, 409,
+col motivo), destinazioni che non tornano con l'importo della riga
+(`E_RIGA_CONTABILE_RIPENSAMENTO_NON_QUADRA`, 400).
 
-⛔ `NULLA_DA_CORREGGERE` risale intatto, con `"distinta": null` — è un esito,
-non un errore, e non si legge nessun dettaglio. ⛔ Non si chiama «storno»:
-`STORNATA` è fuori dal catalogo dal 21/08. Rifiuti dalla madre: si corregge
-solo il registrato (`E_CONTABILE_CORREZIONE_NON_REGISTRATA`, 409), una
-correzione per documento (`E_CONTABILE_GIA_CORRETTA`, 409).
+### `POST /api/v1/pagamenti/righe/{riga_id}/chiudi-scarto/`
+
+La **chiusura di uno scarto** (giro 2b, R-G2b-5, Q24 (a)): una `SCARTATA`
+attiva sotto una distinta registrata, senza esito e non ripensata, si chiude
+dicendo che cosa ne è stato.
+
+```json
+{ "esito": "RESTITUITA", "nota": "Bonifico restituito il 12/12" }
+```
+
+`esito` ∈ `RESTITUITA` · `SPIEGATA`, `nota` facoltativa. Verbo
+`pagamenti.fn_chiudi_scartata`, cancello `registra_distinta`. Si scrive una volta
+sola: dopo, `E_RIGA_CONTABILE_SCARTO_NON_CHIUDIBILE` (409, col motivo). Risponde
+`{ "riga": {…} }`.
+
+### Le azioni della riga registrata
+
+Ogni riga della lista porta, dalla superficie
+`pagamenti.vw_vendite_contabili_righe_azioni` (R-G2b-12),
+`ripensamento_blocco_reason(_key)` e `chiusura_scarto_blocco_reason(_key)`: vuote =
+il gesto è ammesso. Il frontend le legge col BB `useAzioneRiga` dal registro
+(`RIPENSA_RIGA_CONTABILE`, `CHIUDI_SCARTO_RIGA_CONTABILE`). Una riga che la vista
+non vede porta il motivo `NON_VISIBILE`. Sotto una distinta registrata ogni altro
+gesto sulla riga (sospendi, scarta, riprendi, abbina) risponde
+`E_RIGA_CONTABILE_DISTINTA_REGISTRATA` (409).
 
 ## 4. L'abbinamento, le code, le rate fuori capienza
 
@@ -732,51 +789,6 @@ l'eccezione: si registra il fatto, l'eccedenza si vede nell'elenco (§6) e la
 decisione la prende una persona con un atto di sistemazione. Nessuno spezza
 niente.
 
-### `POST /api/v1/pagamenti/righe/{riga_id}/registra/`
-
-⭐ **La registrazione TARDIVA** (D20-b, brief validata-e-tardiva §2.2 — dal
-2026-09-19): una riga **`SOSPESA`** sotto una distinta **già registrata**
-(`CHIUSA` con `data_conferma`) si abbina **e** si registra nello stesso gesto.
-Una sola `SELECT` sulla madre `pagamenti.fn_posta_riga_tardiva`: la riga passa
-da `ABBINATA` (girano **tutti** i guard dell'abbinamento — transizione, dati,
-rata con capienza e coerenza, scope), alla quarta mossa si presenta con la GUC
-transazionale, poi il movimento (`meta.origine = POSTING_TARDIVO`, registrato
-**oggi**), poi `POSTATA`. La distinta **resta `CHIUSA`** e non tocca
-`data_conferma`/`user_conferma`; la quadratura del giorno regge (la riga era
-già contata).
-
-Payload = quello di `abbina/` (`fattura_id` obbligatorio, `billing_account_id`
-letto dalla fattura se manca, `scadenza_id` facoltativo, `forzata` +
-`motivo_forzatura`), letto dalla **stessa** funzione (`_destinazione_da_payload`).
-Risposta: `{ "movimento_id", "riga_id", "importo", "esito": "POSTATA", "riga": {…} }`.
-
-🔴 **Il doppio tempo passa intatto**: primo tentativo senza `forzata`, 409
-`E_RIGA_CONTABILE_CAPIENZA_SUPERATA` con `confirm_and_retry`, secondo con
-`forzata = true`. Il backend non decide che cosa sia forzabile.
-
-⛔ **Nessun esito «nulla da postare»**: una tardiva su una riga che non si può
-registrare è un **rifiuto** della madre — `E_RIGA_CONTABILE_TARDIVA_STATO` (la
-riga non è `SOSPESA`: da `SCARTATA` si passa prima da «Riprendi»),
-`E_RIGA_CONTABILE_TARDIVA_DISTINTA_NON_REGISTRATA` (annullata, o ancora aperta:
-«usa il giro normale») — 409 con la sua frase. Il backend **non** verifica né
-lo stato della riga né quello della distinta: sono i guard della madre, e
-riscriverli sarebbe la seconda sede (presidio statico in
-`test_validata_e_tardiva`).
-
-🔴 **Lo stesso cancello della registrazione** (`post_permission =
-registra_distinta`): scrive un movimento. Chi la chiama: la coda «Sospese» e il
-drawer di una distinta chiusa («Abbina e registra»). ⛔ Mai un job: la tardiva
-è una decisione di chi ha identificato il denaro.
-
-⭐ **Il cancello lo ricontrolla anche il DB** (dal 2026-11-25, giro 9 di
-`brief-db-porte-aperte-dalla-sola-guc` §11). La madre è `SECURITY DEFINER`: in
-prima riga chiede `registra_distinta` (`403` `E_PERMESSO_NEGATO` a chi non ce
-l'ha) e all'ingresso rimette il perimetro. Una riga fuori perimetro è
-`E_RIGA_CONTABILE_NON_TROVATA` (404), come prima; una fattura fuori perimetro
-è `E_SCOPE_EMITTENTE` (403), detta dalla madre e non più dalla policy del
-movimento. La porta della quarta mossa si apre solo dentro la madre: la GUC
-accesa dall'app non la apre. Il backend non accende niente.
-
 ### `GET /api/v1/pagamenti/righe/`
 
 La coda del riconciliatore: le righe **di tutte le distinte** in uno degli
@@ -798,12 +810,12 @@ deve poterci tornare. ⚠️ Ed è la colonna su cui si ordina (`contabile_codic
 la prima stesura la dichiarava ordinabile e non la proiettava, e ordinare per
 distinta era un **500**.
 
-⭐ **E i fatti della testata che decidono il verbo** (BE-4, D20-b — dal
-2026-09-19): `contabile_stato_codice_interno`, `contabile_is_final`,
-`contabile_registrata` (= `data_conferma IS NOT NULL`, scritta dal posting). Da
-una «Sospesa» sotto una distinta **registrata** si «abbina e registra» (la
-tardiva); sotto una aperta si abbina e basta. Il frontend sceglie da un fatto,
-non ricalcola una regola.
+⭐ **E i fatti della testata** (BE-4): `contabile_righe_lavorabili` e
+`contabile_registrata` (le bandiere `righe_lavorabili` e `is_registrata` del
+catalogo degli stati). La coda seleziona le sole righe lavorabili
+(`righe_lavorabili IS TRUE`): dal giro 2b la bandiera è falsa anche sulla
+registrata, quindi le righe registrate non ci arrivano — si ripensano dal
+drawer della distinta.
 
 ⭐ **La risposta porta anche il catalogo e la matrice di riga** (FE-4):
 `stati_riga` e `transizioni_riga` (`{ stato_da: [stato_a…] }`, ristretta ai
@@ -1118,7 +1130,7 @@ Registra la **decisione**.
 
 ```json
 { "fattura_origine_id": 820, "destinazione": "RIPORTO", "importo": "120.00",
-  "fattura_destinazione_id": 831, "motivo": "Acconto sul documento successivo", "meta": {} }
+  "fattura_destinazione_id": 831, "motivo": "Acconto sul documento successivo" }
 ```
 
 Risponde `{ "sistemazione": {…} }`. ⚠️ **Registrare non è eseguire**: l'atto
@@ -1126,12 +1138,11 @@ nasce in `BOZZA` e il denaro si muove alla **conferma**. Fra i due momenti può
 arrivare un altro incasso — ed è la ragione per cui il controllo dell'eccedenza
 sta **là** e non qui: verificarla adesso darebbe una garanzia che scade.
 
-🔴 **Cliente ed emittente non si passano**: li **deriva** il backend dalla
-fattura di origine (`404 E_FATTURA_NON_TROVATA` se non c'è), perché non sono
-una scelta di chi compila. Il guard del database li verifica con un codice
-tecnico apposta.
-
-⭐ Un `INSERT`, non una madre: una scrittura sola non ne ha bisogno.
+🔴 **Cliente ed emittente non si passano**: li legge il verbo
+`pagamenti.fn_crea_sistemazione` dall'intestazione della fattura di origine
+(giro 1 della revisione pagamenti; `404 E_FATTURA_NON_TROVATA` se non c'è o è
+fuori perimetro), perché non sono una scelta di chi compila. ⛔ `meta` non si
+passa: il verbo non lo riceve, e una chiave in più è un `400`.
 
 ### `GET /api/v1/pagamenti/sistemazioni/{sistemazione_id}/`
 
@@ -1244,7 +1255,8 @@ strada per disfare un riporto sbagliato.
 ⛔ Su `RIMBORSO` e `COMPENSAZIONE` un atto confermato **non** si annulla
 (`E_SISTEMAZIONE_ANNULLO_NON_AMMESSO`, 409), e il rifiuto **nomina
 l'alternativa**: lì l'atto ha lasciato una **distinta**, e per una distinta
-sbagliata il rimedio esiste già — la correzione guidata (§3). Aprire il varco
+sbagliata il rimedio esiste già — il ripensamento delle sue righe (§3, giro 2b;
+fino al 2026-12-14 era la correzione guidata, ritirata). Aprire il varco
 anche a loro darebbe due strade per disfare lo stesso fatto.
 
 ## 7. I canali di incasso — da dove arrivano i soldi
@@ -1363,8 +1375,8 @@ arrivano dai guard e dalle madri, e il backend li fa passare intatti.
 | Codice | HTTP | Chi lo solleva | Quando |
 | --- | --- | --- | --- |
 | `E_PAGAMENTI_VALIDATION` | 400 | backend | payload malformato, chiave fuori whitelist, vocabolario, importo non valido, dichiarazione a metà, motivo senza forzatura, rata/cliente/forzatura senza fattura alla nascita della riga, FK violata (tradotta con la frase del campo); su `da-rate/`: elenco vuoto, oltre 200, `scadenza_id` duplicato, **fatto comune** malformato — tutti **prima** del giro; su `distinte/`: `stato`/`origine` fuori vocabolario; su `rate/`: `order_by` fuori whitelist |
-| `E_CONTABILE_NON_TROVATA` · `E_RIGA_CONTABILE_NON_TROVATA` · `E_SISTEMAZIONE_NON_TROVATA` · `E_ENTE_INCASSO_NON_TROVATO` · `E_RATA_NON_TROVATA` · `E_FATTURA_NON_TROVATA` | 404 | backend (fattura: anche il DB) | l'oggetto non c'è, **o il perimetro non lo lascia vedere**. ⚠️ Su `da-rate/` la rata assente non è un 404 della richiesta: è l'errore di **quella riga** dentro `falliti[]`, con status 200 |
-| `E_CONTABILE_STATO_NON_CONFIGURATO` | 500 | backend | il codice di stato chiesto non risolve a catalogo: `UPDATE` a zero righe su un oggetto che esiste |
+| `E_CONTABILE_NON_TROVATA` · `E_RIGA_CONTABILE_NON_TROVATA` · `E_SISTEMAZIONE_NON_TROVATA` · `E_ENTE_INCASSO_NON_TROVATO` · `E_RATA_NON_TROVATA` · `E_FATTURA_NON_TROVATA` | 404 | backend; il DB per la fattura e per la distinta nei verbi (`fn_modifica_distinta`, `fn_cambia_stato_distinta`, `fn_posta_contabile`, `fn_ripensa_righe`) | l'oggetto non c'è, **o il perimetro non lo lascia vedere**. ⚠️ Su `da-rate/` la rata assente non è un 404 della richiesta: è l'errore di **quella riga** dentro `falliti[]`, con status 200 |
+| `E_CONTABILE_STATO_NON_CONFIGURATO` | 500 | backend | alla nascita di una riga il codice di stato chiesto non risolve a catalogo (l'`INSERT` non torna righe). ⚠️ Il cambio di stato della distinta non lo solleva più: dal giro 2a scrive il verbo, che o scrive o solleva |
 | `E_PAGAMENTI_CHIAMATA_NON_VALIDA` | 500 | backend | la madre della conferma non ha risposto nessuna riga |
 | `E_SCOPE_EMITTENTE` | 403 | repository | `conti-incasso/` su un soggetto fuori perimetro |
 | `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` | 409, campo `soggetto_ruolo_conto_bancario_id` | guard DB `anagrafiche.trgfn_legame_ruolo_conto_guard_non_ritirato` | canale nuovo, o canale spostato, su un legame il cui conto è **ritirato**; il canale che c'era si modifica ancora |
@@ -1372,14 +1384,17 @@ arrivano dai guard e dalle madri, e il backend li fa passare intatti.
 | `E_CONTABILE_TRANSIZIONE_NON_AMMESSA` · `E_RIGA_CONTABILE_TRANSIZIONE_NON_AMMESSA` · `E_SISTEMAZIONE_TRANSIZIONE_NON_AMMESSA` | 409 | matrici DB | il passaggio di stato non è ammesso da dove si è |
 | `E_CONTABILE_TOTALE_DICHIARATO_NON_QUADRA` · `E_CONTABILE_DATI_OBBLIGATORI` · `E_CONTABILE_CENTRO_ENTE_INCOERENTE` | 400 | guard DB | la distinta non quadra, o i suoi dati non stanno insieme |
 | `E_CONTABILE_EMITTENTE_OBBLIGATORIO` · `E_CONTABILE_CANALE_DI_ALTRO_EMITTENTE` | 400 | `fn_get_emittente_distinta` (dal 2026-09-17) | nessun emittente risolvibile per una distinta senza canale (campo `emittente_fiscale_id`); il canale scelto è di un altro emittente (campo `ente_incasso_id`) |
-| `E_CONTABILE_RIAPERTURA_NON_MANUALE` · `E_CONTABILE_CHIUSURA_CON_RIGHE_PRONTE` · `E_CONTABILE_NON_REGISTRABILE` · `E_CONTABILE_DICHIARAZIONE_NON_CORRISPONDE` · `E_CONTABILE_CORREZIONE_NON_REGISTRATA` · `E_CONTABILE_GIA_CORRETTA` · `E_CONTABILE_SISTEMAZIONE_CON_LOTTO` | 409 | guard e madri DB | lo stato della distinta non ammette il gesto |
+| `E_CONTABILE_RIAPERTURA_NON_MANUALE` · `E_CONTABILE_CHIUSURA_CON_RIGHE_PRONTE` · `E_CONTABILE_NON_REGISTRABILE` · `E_CONTABILE_DICHIARAZIONE_NON_CORRISPONDE` · `E_CONTABILE_SISTEMAZIONE_CON_LOTTO` | 409 | guard e madri DB | lo stato della distinta non ammette il gesto |
 | `E_RIGA_CONTABILE_DISTINTA_FINALE` · `E_RIGA_CONTABILE_SENZA_ABBINAMENTO` | 409 | guard DB | la riga non si lavora più, o non ha di che postare |
 | `E_CONTABILE_VALIDAZIONE_RIGHE_NON_LAVORATE` | 409 | `fn_check_contabile_validabile` via guard di validazione (D20-a, dal 19/09) | si entra in `VALIDATA` con righe attive in uno stato `lavorata = false` (`DA_ABBINARE`, `IMPORTATA`). È il **primo motivo** della check, lo stesso che il dettaglio porta in `validazione_blocco_*` |
-| `E_RIGA_CONTABILE_TARDIVA_STATO` · `E_RIGA_CONTABILE_TARDIVA_DISTINTA_NON_REGISTRATA` | 409 | `fn_posta_riga_tardiva` (D20-b, dal 19/09) | la riga non è `SOSPESA` · la distinta non è registrata (annullata, o ancora aperta: «usa il giro normale») |
+| `E_RIGA_CONTABILE_DISTINTA_REGISTRATA` · `E_RIGA_CONTABILE_NON_RIPENSABILE` · `E_RIGA_CONTABILE_SCARTO_NON_CHIUDIBILE` · `E_MOVIMENTO_IMMUTABILE` | 409 | guard e verbi DB (giro 2b) | sotto una registrata la riga non si modifica, si ripensa · la riga non si ripensa (col motivo) · lo scarto non si chiude (col motivo) · il movimento non si riscrive |
+| `E_CONTABILE_NON_MODIFICABILE` | 409 | `fn_modifica_distinta` (giro 2a) | la testata si modifica solo su una distinta manuale in bozza |
+| `E_RIGA_CONTABILE_RIPENSAMENTO_NON_QUADRA` | 400 | `fn_ripensa_righe` | le destinazioni non tornano con l'importo della riga |
+| `E_CONTABILE_CHIUSURA_SENZA_CONFERMA` · `E_RIGA_CONTABILE_SENZA_MOVIMENTO` · `E_RIGA_CONTABILE_COLONNA_DEL_VERBO` | 500 | guard DB (giro 2b) | tecnici: la chiusura fuori dalla registrazione, uno stato d'arrivo senza movimento, una colonna che scrive solo il verbo |
 | `E_RIGA_CONTABILE_DISTINTA_NON_MANUALE` · `E_RIGA_CONTABILE_DISTINTA_VALIDATA` | 409 | guard DB (`guard_contenuto`, dal 14/09) | non si elimina una riga di una generata/automatica · sotto una manuale validata il contenuto è fermo (righe nuove, fatti, eliminazioni). Sono i motivi 2 e 3 di `fn_check_riga_contabile_eliminabile`, gli stessi che spengono il cestino in lista |
 | `E_RIGA_CONTABILE_ABBINAMENTO_INCOMPLETO` · `E_RIGA_CONTABILE_RATA_INCOERENTE` | 400 | guard DB | `ABBINATA` senza fattura/cliente · la rata non è di quella fattura |
 | `E_RIGA_CONTABILE_CAPIENZA_SUPERATA` | 409 · `confirm_and_retry` | guard DB | non c'è spazio sulla rata: **confermabile** col secondo tempo |
-| `E_SISTEMAZIONE_NON_CONFERMABILE` · `…_ECCEDENZA_INSUFFICIENTE` · `…_RIPORTO_NON_POSSIBILE` · `…_IMMUTABILE` · `…_ANNULLO_NON_AMMESSO` | 409 | guard e madre DB | l'atto non è nello stato per quel verbo, o il mondo è cambiato sotto. `ANNULLO_NON_AMMESSO` nomina l'alternativa (la correzione guidata) |
+| `E_SISTEMAZIONE_NON_CONFERMABILE` · `…_ECCEDENZA_INSUFFICIENTE` · `…_RIPORTO_NON_POSSIBILE` · `…_IMMUTABILE` · `…_ANNULLO_NON_AMMESSO` | 409 | guard e madre DB | l'atto non è nello stato per quel verbo, o il mondo è cambiato sotto. `ANNULLO_NON_AMMESSO` nomina l'alternativa (il ripensamento delle righe della sua distinta) |
 | `E_SISTEMAZIONE_DOCUMENTI_INCOERENTI` · `…_DOCUMENTI_NON_ABBINABILI` · `…_MOTIVO_OBBLIGATORIO` | 400 | guard DB | i due documenti non stanno insieme · manca la ragione |
 | `E_ENTE_INCASSO_CONTO_NON_DI_INCASSO` · `…_SENZA_CENTRO` · `…_PSP_SOGGETTO_RUOLO_OBBLIGATORIO` · `…_PSP_RUOLO_NON_PSP` | 400 | guard DB | il canale è configurato male |
 | `E_ENTE_INCASSO_PSP_NON_CENSITO` | 409 | guard DB | il PSP indicato non è censito |
@@ -1395,10 +1410,11 @@ li solleva più nessuno.
 
 | Oggetto | Ruolo |
 | --- | --- |
-| `pagamenti.fn_get_or_create_vendite_contabile` | l'apertura della distinta manuale (*get or create*, l'operatore lo mette la funzione) |
+| `pagamenti.fn_apri_distinta` · `fn_modifica_distinta` · `fn_cambia_stato_distinta` | i verbi della testata (giro 2a): apertura *get or create*, modifica dei campi compilabili, cambio di stato |
 | `pagamenti.fn_get_emittente_distinta` · `trgfn_vendite_contabili_emittente` · `trgfn_vendite_contabili_gen_codice` | la sede unica dei quattro livelli di risoluzione dell'emittente, il trigger che la applica a ogni scrittura e il numeratore sul registro `DISTINTA` (dal 2026-09-17) |
-| `pagamenti.fn_posta_contabile(p_contabile_id, p_righe_attese, p_totale_atteso)` | ⭐ **la madre della registrazione**: atomica, non solleva su `NULLA_DA_POSTARE`, porta la distinta a `CHIUSA` |
-| `pagamenti.fn_crea_distinta_correzione` | la correzione guidata: la distinta a segno opposto |
+| `pagamenti.fn_posta_contabile(p_contabile_id, p_righe_abbinate, p_totale_abbinate, p_righe_sospese, p_totale_sospese)` | ⭐ **la madre della registrazione**: atomica, non solleva su `NULLA_DA_POSTARE`, chiude **sempre** |
+| `pagamenti.fn_ripensa_righe(p_contabile_id, p_ripensamenti, p_motivo, p_data_contabile)` · `fn_chiudi_scartata(p_contabile_riga_id, p_esito, p_nota)` | il ripensamento e la chiusura dello scarto (giro 2b) |
+| `pagamenti.vw_vendite_contabili_righe_azioni` | i motivi per cui «ripensa» e «chiudi lo scarto» sono spenti, per riga |
 | `pagamenti.fn_get_saldo_rata(p_scadenza_id, p_escludi_contabile_riga_id)` · `fn_get_saldo_fattura(p_fattura_id, p_escludi_contabile_riga_id)` · `fn_get_saldo_fattura_contabili(idem)` | i tre numeri, letti **solo** da `saldi_service`. Il secondo parametro sul documento dal 18/09 (P-6, `20260918-01/-02`) |
 | `pagamenti.fn_get_saldi_rate(p_scadenza_ids bigint[], p_escludi)` | ⭐ **il nucleo** dei saldi di rata (dal 17/09, P-3): la «porta 3» del backend — una chiamata con l'**array della pagina** (`get_saldi_rate`), mai `LATERAL` per riga e mai `NULL` per «tutte» (per quello c'è `vw_saldi_rate`). Una rata fuori perimetro è **zero righe**, non un errore |
 | `vendite.vw_fatture_scadenze_lista` | la sorgente di `rate/` (una riga per rata col documento, `security_invoker`): la lista 68 la pagina, i saldi arrivano dopo dal nucleo |

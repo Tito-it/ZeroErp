@@ -11,15 +11,21 @@
 //    quali righe restano indietro **e perche'** — una riga non registrata senza
 //    motivo si legge come un dato perso.
 //
-// 🔴 E i due numeri che si spediscono (`righe_attese`, `totale_atteso`) sono la
-//    DICHIARAZIONE di cio' che l'operatore ha davanti: se il database trova
-//    numeri diversi si ferma. ⛔ Non si «prendono dall'anteprima e via»: si
+// ⭐ E CHIUDE SEMPRE (giro 2b, Q10 (a)): le abbinate diventano movimenti sulla
+//    fattura, le sospese incasso da attribuire (movimento senza cliente), le
+//    scartate restano senza movimento. Anche a vuoto la distinta si chiude.
+//
+// 🔴 E le quattro voci che si spediscono (righe e totale delle abbinate e
+//    delle sospese, Q26 (a)) sono la DICHIARAZIONE di cio' che l'operatore ha
+//    davanti, obbligatoria e intera: se il database trova numeri diversi si
+//    ferma. ⛔ Non si «prendono dall'anteprima e via»: si
 //    prendono dall'anteprima **appena mostrata**, perche' e' quella che la
 //    persona ha guardato. Ricaricarli in silenzio prima di spedire toglierebbe
 //    il controllo proprio nel momento in cui serve.
-// ⚠️ E lo ZERO e' legittimo — una distinta senza righe registrabili — quindi i
-//    due numeri si spediscono anche a zero: filtrarli trasformerebbe un esito
-//    vero («non c'e' nulla da postare») in un errore falso.
+// ⚠️ E lo ZERO e' legittimo — una distinta senza sospese, o senza niente che
+//    diventi movimento — quindi le voci si spediscono anche a zero: filtrarle
+//    trasformerebbe un esito vero («non c'e' nulla da postare») in un errore
+//    falso.
 import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 // DataTable grezza: le righe che la registrazione lascerebbe indietro, col
@@ -68,14 +74,16 @@ const {
   azzera: azzeraAnteprima,
 } = useLetturaTreStati((id) => anteprimaRegistrazione(id))
 
-const nonRegistrabili = computed(() => anteprima.value?.righe_non_registrabili || [])
-const righeAttese = computed(() => anteprima.value?.righe_registrabili ?? 0)
+const senzaMovimento = computed(() => anteprima.value?.righe_senza_movimento || [])
+const righeAbbinate = computed(() => Number(anteprima.value?.righe_abbinate ?? 0))
+const righeSospese = computed(() => Number(anteprima.value?.righe_sospese ?? 0))
 
-// ⚠️ Nessuna riga registrabile: NON si nasconde il dialog e non si spegne il
-//    pulsante in silenzio. Il database risponderebbe «nulla da postare», che e'
-//    un esito vero — ma dirlo PRIMA evita un giro a vuoto, e soprattutto
-//    spiega che il lavoro da fare e' l'abbinamento, non la registrazione.
-const nienteDaRegistrare = computed(() => righeAttese.value === 0)
+// ⚠️ Nessuna riga che diventi movimento: il pulsante RESTA ACCESO — la
+//    registrazione chiude anche a vuoto (Q10 (a)) — ma lo si dice PRIMA, perche'
+//    «Registra» su niente si legge come un guasto.
+const nienteDaRegistrare = computed(
+  () => righeAbbinate.value === 0 && righeSospese.value === 0,
+)
 
 // ⭐ Lo scarto di quadratura non blocca, SEGNALA: e' una discrepanza fra il
 //    dichiarato e il digitato, e potrebbe essere giusta (il foglio sbagliava).
@@ -102,8 +110,10 @@ async function onRegistra() {
   // ⚠️ La key segue i NUMERI: se l'anteprima riletta dopo un rifiuto ne
   //    porta di diversi, la dichiarazione e' un'altra e la key e' nuova.
   const dichiarazione = {
-    righeAttese: anteprima.value.righe_registrabili,
-    totaleAtteso: anteprima.value.totale_registrabile,
+    righe_abbinate: anteprima.value.righe_abbinate,
+    totale_abbinate: anteprima.value.totale_abbinate,
+    righe_sospese: anteprima.value.righe_sospese,
+    totale_sospese: anteprima.value.totale_sospese,
   }
   const ricevuta = await execute(
     () => gesto.invia(
@@ -135,6 +145,8 @@ async function onRegistra() {
     notify.success(t('pagamenti.registra.fatto_con_numeri', {
       righe: ricevuta.righe_postate ?? 0,
       totale: formatCurrency(ricevuta.totale_postato),
+      righe_da_attribuire: ricevuta.righe_da_attribuire ?? 0,
+      totale_da_attribuire: formatCurrency(ricevuta.totale_da_attribuire),
     }))
   }
   emit('registrata', ricevuta)
@@ -148,7 +160,7 @@ async function onRegistra() {
     :header="t('pagamenti.registra.titolo')"
     width="lg"
     :loading="loading || caricamentoAnteprima"
-    :save-disabled="!anteprima || nienteDaRegistrare"
+    :save-disabled="!anteprima"
     :save-label="t('pagamenti.registra.conferma')"
     save-severity="danger"
     @update:visible="(v) => emit('update:visible', v)"
@@ -168,16 +180,27 @@ async function onRegistra() {
         {{ t('pagamenti.registra.irreversibile') }}
       </Message>
 
+      <!-- ⭐ Le due coppie della dichiarazione: le abbinate vanno alla
+           fattura, le sospese diventano incasso da attribuire. -->
       <div class="form-grid-2col">
         <div class="form-field">
-          <label>{{ t('pagamenti.registra.righe_registrabili') }}</label>
-          <span>{{ righeAttese }}</span>
+          <label>{{ t('pagamenti.registra.abbinate') }}</label>
+          <span>{{ t('pagamenti.registra.righe_e_totale', {
+            n: righeAbbinate,
+            totale: formatCurrency(anteprima.totale_abbinate),
+          }) }}</span>
         </div>
         <div class="form-field">
-          <label>{{ t('pagamenti.registra.totale_registrabile') }}</label>
-          <span>{{ formatCurrency(anteprima.totale_registrabile) }}</span>
+          <label>{{ t('pagamenti.registra.sospese') }}</label>
+          <span>{{ t('pagamenti.registra.righe_e_totale', {
+            n: righeSospese,
+            totale: formatCurrency(anteprima.totale_sospese),
+          }) }}</span>
         </div>
       </div>
+      <Message v-if="righeSospese > 0" severity="info" :closable="false" size="small">
+        {{ t('pagamenti.registra.sospese_da_attribuire') }}
+      </Message>
 
       <Message v-if="nienteDaRegistrare" severity="info" :closable="false">
         {{ t('pagamenti.registra.niente_da_registrare') }}
@@ -188,15 +211,16 @@ async function onRegistra() {
         {{ t('pagamenti.registra.scarto_aperto', { importo: formatCurrency(scarto) }) }}
       </Message>
 
-      <!-- ⭐ CHI RESTA INDIETRO, E PERCHE'. Senza questo elenco la
-           registrazione parziale e' indistinguibile da una totale, e le righe
-           rimaste non le cerca piu' nessuno. -->
-      <template v-if="nonRegistrabili.length">
+      <!-- ⭐ LE RIGHE SENZA MOVIMENTO, col loro stato: la scartata resta com'e',
+           una riga senza destinazione ferma la registrazione (lo dice il
+           database). Senza questo elenco «due righe restano fuori» obbliga a
+           cercarle. -->
+      <template v-if="senzaMovimento.length">
         <div class="app-drawer-section">
-          <h4>{{ t('pagamenti.registra.restano_indietro', { n: nonRegistrabili.length }) }}</h4>
+          <h4>{{ t('pagamenti.registra.senza_movimento', { n: senzaMovimento.length }) }}</h4>
         </div>
         <DataTable
-          :value="nonRegistrabili"
+          :value="senzaMovimento"
           class="app-datatable app-datatable--inner"
           data-key="id"
         >

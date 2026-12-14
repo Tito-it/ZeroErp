@@ -279,8 +279,6 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     # ⚠️ SENZA `%s`: il ripiego serve proprio quando il messaggio del
     #    catalogo (che porta i suoi argomenti) non e' disponibile — un
     #    segnaposto qui resterebbe a video come tale.
-    "E_CONTABILE_CORREZIONE_NON_REGISTRATA": "La distinta non e' registrata: finche' non ha prodotto movimenti non c'e' niente da correggere.",
-    "E_CONTABILE_GIA_CORRETTA": "Questa distinta ha gia' la sua correzione: aprila e lavora li'.",
     # Giro 2a della revisione pagamenti (2026-12-14, R-G2a-5): la testata
     # della distinta dai verbi, coi suoi guard e lucchetti.
     "E_CONTABILE_ANNO_IMMUTABILE": "La data contabile della distinta deve restare nell'anno del suo numero.",
@@ -295,9 +293,10 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_CONTABILE_EMITTENTE_OBBLIGATORIO": "Per aprire una distinta senza canale bisogna indicare l'emittente.",
     "E_CONTABILE_ANNULLO_NON_MANUALE": "La distinta contabile non si annulla da qui: non e' stata compilata a mano.",
     "E_CONTABILE_CENTRO_ENTE_INCOERENTE": "Il centro di riscossione della testata non e' quello dell'ente di incasso indicato.",
-    "E_CONTABILE_CHIUSURA_CON_RIGHE_PRONTE": "La distinta contabile ha ancora righe pronte da registrare: non si puo' chiudere.",
+    "E_CONTABILE_CHIUSURA_CON_RIGHE_PRONTE": "La distinta contabile ha ancora righe da registrare, abbinate o sospese: si chiude solo registrandola.",
+    "E_CONTABILE_CHIUSURA_SENZA_CONFERMA": "La distinta contabile non si registra senza la conferma.",
     "E_CONTABILE_DATI_OBBLIGATORI": "Per aprire una distinta contabile mancano dei dati obbligatori.",
-    "E_CONTABILE_DICHIARAZIONE_NON_CORRISPONDE": "La distinta contabile e' cambiata da quando e' stata dichiarata: righe o totale non corrispondono piu'.",
+    "E_CONTABILE_DICHIARAZIONE_NON_CORRISPONDE": "La distinta contabile e' cambiata da quando e' stata dichiarata: righe o totale delle abbinate o delle sospese non corrispondono piu'.",
     "E_CONTABILE_NON_REGISTRABILE": "La distinta contabile non e' registrabile: si registra solo una distinta validata.",
     "E_CONTABILE_NON_TROVATA": "Distinta contabile non trovata.",
     "E_CONTABILE_RIAPERTURA_NON_MANUALE": "La distinta contabile non si riapre: non e' stata compilata a mano.",
@@ -1148,6 +1147,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     # scrive nel diario (`fn_log_error_only`) e non si solleva mai. La regola di
     # naming e' `^[EW]_` proprio per questo, e il cantiere precedente aveva gia'
     # rifiutato la rinomina una volta.
+    "E_MOVIMENTO_IMMUTABILE": "Il movimento non si modifica e non si cancella.",
     "E_MOVIMENTO_RIFERIMENTO_INCOERENTE": "Il movimento non e' coerente con la riga contabile a cui fa riferimento.",
     "E_NAZIONE_NON_TROVATA": "Nazione non indicata e nessun default configurato.",
     "E_NOTA_CHECK_VIOLATION": "Valore non ammesso per anchor_tipo, posizione, seq o testo.",
@@ -1441,15 +1441,19 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_RIGA_COMMESSA_NON_MANUALE": "La riga nasce da un documento e non si annulla qui: il rimedio e` sul documento sorgente.",
     "E_RIGA_CONTABILE_ABBINAMENTO_INCOMPLETO": "L'abbinamento della riga contabile e' incompleto: mancano dei dati per portarla a quello stato.",
     "E_RIGA_CONTABILE_CAPIENZA_SUPERATA": "L'importo non rientra in quanto resta da regolare sulla rata.",
+    "E_RIGA_CONTABILE_COLONNA_DEL_VERBO": "Questa colonna della riga contabile la scrive solo il suo verbo.",
     "E_RIGA_CONTABILE_DISTINTA_ANNULLATA": "La distinta contabile e' annullata: le sue righe si leggono soltanto.",
     "E_RIGA_CONTABILE_DISTINTA_FINALE": "La distinta contabile e' in uno stato finale: non accetta altre righe, e quelle che ha non si lavorano piu'.",
     "E_RIGA_CONTABILE_DISTINTA_NON_MANUALE": "La distinta contabile non e' compilata a mano: le sue righe non si eliminano da qui.",
     "E_RIGA_CONTABILE_DISTINTA_VALIDATA": "La distinta contabile e' validata: le sue righe non si aggiungono, non si modificano e non si eliminano finche' non torna in bozza.",
+    "E_RIGA_CONTABILE_DISTINTA_REGISTRATA": "La distinta contabile e' registrata: le sue righe non si modificano, si ripensano.",
+    "E_RIGA_CONTABILE_NON_RIPENSABILE": "La riga contabile non si puo' ripensare.",
     "E_RIGA_CONTABILE_NON_TROVATA": "Riga contabile non trovata.",
     "E_RIGA_CONTABILE_RATA_INCOERENTE": "La rata non appartiene alla fattura di questa riga contabile.",
+    "E_RIGA_CONTABILE_RIPENSAMENTO_NON_QUADRA": "Le destinazioni della riga contabile non tornano: la loro somma deve essere l'importo della riga.",
+    "E_RIGA_CONTABILE_SCARTO_NON_CHIUDIBILE": "Lo scarto della riga contabile non si puo' chiudere.",
     "E_RIGA_CONTABILE_SENZA_ABBINAMENTO": "La riga contabile non e' registrabile: manca l'abbinamento a una fattura e a un billing account.",
-    "E_RIGA_CONTABILE_TARDIVA_DISTINTA_NON_REGISTRATA": "La distinta contabile non e' registrata: una riga si registra in ritardo solo sotto una distinta gia' registrata.",
-    "E_RIGA_CONTABILE_TARDIVA_STATO": "La riga contabile non e' sospesa: in ritardo si registra solo una riga sospesa.",
+    "E_RIGA_CONTABILE_SENZA_MOVIMENTO": "La riga contabile non puo' passare a questo stato senza il suo movimento.",
     "E_RIGA_CONTABILE_TRANSIZIONE_NON_AMMESSA": "La riga contabile non puo' passare a quello stato.",
     "E_RIGA_DOC_NON_BOZZA": "Il documento non e' piu' in bozza: le sue righe si possono aggiungere, modificare o togliere solo finche' e' in bozza.",
     "E_RIGA_ECCEZIONE_FUORI_LISTINO": "L'articolo non e' nel listino del documento: un prezzo diverso o un'esclusione si applicano solo a un articolo del listino.",
@@ -1514,11 +1518,11 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_SHOP_RICEVUTA_BA_CANALE_INVALIDO": "Il billing account collegato alla ricevuta non e' di canale SHOP.",
     # ⭐ Anche qui il rifiuto nomina l'alternativa. Il varco CONFERMATA ->
     # ANNULLATA e' aperto per il solo RIPORTO, perche' e' l'unica destinazione
-    # che lascia dietro un fondo: le altre due lasciano una distinta, e quella
-    # si corregge con la correzione guidata.
+    # che lascia dietro un fondo: le altre due lasciano una distinta, e le sue
+    # righe si ripensano (giro 2b: la correzione guidata non c'e' piu').
     "E_SISTEMAZIONE_ANNULLO_NON_AMMESSO": (
-        "Un rimborso o una compensazione gia' confermati non si annullano: "
-        "si correggono con la correzione guidata sulla loro distinta."
+        "Un rimborso o una compensazione gia' eseguiti non si annullano: "
+        "si ripensano le righe della loro distinta contabile."
     ),
     "E_SISTEMAZIONE_DOCUMENTI_INCOERENTI": "La sistemazione non ha i documenti che le servono per il suo tipo.",
     "E_SISTEMAZIONE_DOCUMENTI_NON_ABBINABILI": "Il documento non si puo' abbinare a questa sistemazione: e' di un altro cliente o di un'altra azienda.",
