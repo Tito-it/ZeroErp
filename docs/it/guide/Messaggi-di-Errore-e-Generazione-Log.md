@@ -1,6 +1,6 @@
 # Guida — Gestione dei Messaggi di Errore e Generazione Log
 
-> **Ultimo aggiornamento**: 4 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e devops
 >
@@ -366,7 +366,9 @@ Il `RAISE` che li popola è in [Area tecnica](#area-tecnica-esempi):
 ⚠️ **Il contratto vale solo su `P0001`**, ed è essenziale: su una violazione di
 vincolo vera (classe `23xxx`) `constraint_name` contiene il nome del vincolo del
 database (`uq_…`, `fk_…`). Leggerlo come codice applicativo produrrebbe un codice
-inesistente, cioè un 500 al posto di un 409 parlante.
+inesistente, cioè un 500 al posto di un 409 parlante. Vale anche per `HINT`:
+la `soluzione` del catalogo arriva solo su `P0001`, e fuori da lì quel canale lo
+scrive PostgreSQL per lo sviluppatore. Il backend non lo mostra.
 
 Quando l'errore si **cattura nel database** e non arriva al backend (un batch che
 raccoglie gli errori riga per riga, il registro delle corse dei job), il backend

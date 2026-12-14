@@ -1198,6 +1198,15 @@ la stessa ragione su questi tre anche `message` e `detail` non escono
 (`ErrorTranslator.hides_text`): il conflitto ritentabile resta un 409 da
 riprovare, con la frase del ripiego, e il testo di PostgreSQL resta nel log.
 
+⛔ **E l'hint si legge solo su `P0001`** (dal 2026-12-14, nel BB
+`diagnostica_db`): è il patto di `CONSTRAINT` e `DATATYPE`, «`P0001` + casella
+valorizzata». La regola sui ripieghi generici da sola non bastava: un errore di
+PostgreSQL che un service traduce in un codice di **dominio** (il
+`fallback_code` di `translate_db_errors` o di
+`ErrorManager.raise_from_database_error`, un marker riconosciuto) non è più
+`E_DATABASE`, e portava a video la frase per lo sviluppatore sotto quel codice.
+Test: `test_error_translator_soluzione.py`, casi 8-10.
+
 ⛔ **Su un codice di classe `TECNICO` il dettaglio NON esce** (dal 2026-12-14,
 D-5 di brief-db-codici-errore-doppioni-e-orfani). `ErrorTranslator.is_technical_code`
 legge la classe del catalogo (`config.codici_errore.classe`), non un elenco di

@@ -39,6 +39,10 @@
  6) test_su_un_tecnico_a_catalogo_la_soluzione_esce   <- il verso opposto del 5,
     con la PREMESSA sul catalogo asserita invece che assunta
  7) test_il_messaggio_del_tecnico_resta_quello_della_policy
+ 8) test_fuori_da_p0001_l_hint_di_postgres_non_esce   <- il codice di DOMINIO
+    di ripiego non lo copre piu' `is_generic_code` (2026-12-14)
+ 9) test_translate_db_errors_non_porta_l_hint_di_postgres <- 46 punti di chiamata
+10) test_su_p0001_senza_codice_strutturato_l_hint_esce <- il verso opposto
 """
 
 from __future__ import annotations
@@ -47,8 +51,10 @@ import json
 from unittest import TestCase
 
 from apps.core.api.error_responses import exception_to_error_response
+from apps.core.services.error_manager import ErrorManager
 from apps.core.services.error_policies import ErrorPolicyRegistry
 from apps.core.services.error_translator import ErrorTranslator
+from apps.core.services.payload_helpers import translate_db_errors
 from apps.core.services.service_errors import ServiceError
 from apps.core.tests.db_error_fakes import make_db_error
 
@@ -165,3 +171,69 @@ class SoluzioneSuErroreTecnicoTest(TestCase):
             errore.message, ErrorPolicyRegistry.resolve("E_DATABASE").user_message
         )
         self.assertNotIn("column t.x", errore.message)
+
+
+# L'hint che PostgreSQL scrive per lo SVILUPPATORE, su un errore suo (42703).
+_HINT_DI_POSTGRES = 'Perhaps you meant to reference the column "t.codice".'
+
+
+class HintSoloSuP0001Test(TestCase):
+    """⛔ Il canale `HINT` porta la soluzione del catalogo solo su `P0001`.
+
+    Fuori da `P0001` lo scrive PostgreSQL per lo sviluppatore. Finche' l'errore
+    arrivava come `E_DATABASE` lo fermava `_apply_policy`; tradotto in un codice
+    di DOMINIO (marker, `fallback_code`, `map_integrity_error`) passava a video.
+    Il guard sta nel BB `diagnostica_db`, che leggono tutti i punti di traduzione.
+    """
+
+    # Scopo: ⭐ Il caso segnalato: errore PG senza codice di dominio, tradotto
+    #        nel `fallback_code` del chiamante, che non e' un ripiego generico.
+    def test_fuori_da_p0001_l_hint_di_postgres_non_esce(self):
+        self.assertFalse(ErrorTranslator.is_generic_code(_CODICE))
+        exc = make_db_error(
+            'column t.codic does not exist',
+            sqlstate="42703",
+            hint=_HINT_DI_POSTGRES,
+        )
+        with self.assertRaises(ServiceError) as cm:
+            ErrorManager.raise_from_database_error(
+                exc,
+                known_markers=(),
+                fallback_code=_CODICE,
+                message="Salvataggio non riuscito.",
+                log_to_db=False,
+            )
+        self.assertEqual(cm.exception.code, _CODICE)
+        self.assertIsNone(cm.exception.hint)
+        payload = json.loads(exception_to_error_response(cm.exception).content)
+        self.assertNotIn("hint", payload["error"])
+
+    # Scopo: Lo stesso dal context manager dei service: un `DatabaseError` che
+    #        non e' un `IntegrityError` prende il `fallback_code` del dominio.
+    #        (`map_integrity_error`, il ramo 23xxx, l'hint non lo trasporta.)
+    def test_translate_db_errors_non_porta_l_hint_di_postgres(self):
+        exc = make_db_error(
+            "column t.codic does not exist", sqlstate="42703", hint=_HINT_DI_POSTGRES,
+        )
+        with self.assertRaises(ServiceError) as cm:
+            with translate_db_errors(
+                context={}, fallback_code=_CODICE, fallback_message="Salvataggio non riuscito.",
+            ):
+                raise exc
+        self.assertEqual(cm.exception.code, _CODICE)
+        self.assertIsNone(cm.exception.hint)
+
+    # Scopo: ⚠️ Il verso opposto, o il test 8 passerebbe anche togliendo l'hint
+    #        sempre: un `RAISE` diretto su `P0001`, senza codice strutturato,
+    #        porta una frase scritta dal team DB, e quella esce.
+    def test_su_p0001_senza_codice_strutturato_l_hint_esce(self):
+        exc = make_db_error("E_CORE_VALIDATION: dato non valido", hint=_SOLUZIONE)
+        with self.assertRaises(ServiceError) as cm:
+            ErrorManager.raise_from_database_error(
+                exc,
+                known_markers=(),
+                fallback_code=_CODICE,
+                message="Salvataggio non riuscito.",
+                log_to_db=False,
+            )
+        self.assertEqual(cm.exception.hint, _SOLUZIONE)
