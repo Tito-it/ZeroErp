@@ -14,9 +14,10 @@
 //    lavora.
 //
 // ⭐ DALLA CODA SI LAVORA (FE-4, D20 — 2026-09-19): il kebab di riga porta
-//    Abbina · Sospendi · Scarta · Riporta da abbinare, e sulle sospese di una
-//    distinta gia' REGISTRATA «Abbina e registra» — la tardiva (D20-b), l'unica
-//    strada del denaro rimasto indietro. Le voci vengono dalla MATRICE e dal
+//    Abbina · Sospendi · Scarta · Riporta da abbinare. ⛔ La tardiva («Abbina
+//    e registra» sotto una distinta registrata) e' uscita col giro 2b: la
+//    sospesa, registrando, diventa incasso da attribuire, e la coda mostra le
+//    sole righe lavorabili. Le voci vengono dalla MATRICE e dal
 //    catalogo, che arrivano accanto alle righe (`stati_riga`,
 //    `transizioni_riga`), e le costruisce il composable di dominio
 //    `useAzioniRigaContabile` — la stessa sede del drawer. ⛔ Niente «Elimina»
@@ -39,7 +40,7 @@ import { useInjectBlocked, useInjectReadonly } from '../../core/composables/useR
 import { useListaConfigurabilePage } from '../../core/composables/useListaConfigurabilePage'
 import { useStoreFilterBindings } from '../../core/composables/useStoreFilterBindings'
 import { statoRigaContabileSeverity } from '../../core/utils/severity'
-import { MODO_ABBINA, useAzioniRigaContabile } from '../composables/useAzioniRigaContabile'
+import { useAzioniRigaContabile } from '../composables/useAzioniRigaContabile'
 import { useEtichettePagamenti } from '../etichette'
 import { useCodaRigheStore } from '../stores/codaRighe'
 import { STATUS_ICONS } from '../../core/constants'
@@ -61,10 +62,9 @@ const store = useCodaRigheStore()
 const isBlocked = useInjectBlocked()
 const isReadonly = useInjectReadonly()
 
-// Il dialogo di abbinamento, nei suoi due modi.
+// Il dialogo di abbinamento.
 const abbinaVisible = ref(false)
 const rigaDaAbbinare = ref(null)
-const modoAbbina = ref(MODO_ABBINA.ABBINA)
 
 const {
   searchText, onPage, onSort, applyFilters, paginatorProps, tablePage,
@@ -109,6 +109,10 @@ function onRowClick(data) { emit('row-click', data) }
 // diversa e non c'e' un dettaglio da cui leggerli. ⚠️ La coda seleziona gia'
 // le sole righe lavorabili: la bandiera si passa lo stesso, perche' la regola
 // del kebab non deve dipendere dal filtro da cui la riga e' passata.
+// ⚠️ Niente «Ripensa» ne' «Chiudi lo scarto» da qui (nessun `onRipensa`):
+//    sotto una distinta registrata le righe non sono lavorabili, e la coda
+//    non le mostra — si ripensano dal drawer della distinta e dall'elenco
+//    degli incassi da risolvere (giro 2b).
 const { buildRowActions } = useAzioniRigaContabile({
   statiRiga: () => store.statiRiga,
   transizioniRiga: () => store.transizioniRiga,
@@ -117,9 +121,8 @@ const { buildRowActions } = useAzioniRigaContabile({
     registrata: riga.contabile_registrata === true,
   }),
   readonly: () => isReadonly.value,
-  onAbbina: (riga, modo) => {
+  onAbbina: (riga) => {
     rigaDaAbbinare.value = riga
-    modoAbbina.value = modo
     abbinaVisible.value = true
   },
   // Dopo un gesto la riga cambia coda o sparisce dalla coda: si rilegge la
@@ -244,12 +247,9 @@ onActivated(() => sincronizzaConLaRotta())
         </template>
       </ListaConfigurabile>
 
-      <!-- ⭐ Un dialogo, due modi: «abbina» sotto una distinta aperta, «abbina e
-           registra» (la tardiva) sotto una registrata. -->
       <AbbinaRigaDialog
         v-model:visible="abbinaVisible"
         :riga="rigaDaAbbinare"
-        :modo="modoAbbina"
         @abbinata="store.fetchList()"
       />
     </template>

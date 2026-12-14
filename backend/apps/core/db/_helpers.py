@@ -1077,7 +1077,7 @@ def sql_lateral_primo_motivo(check_sql: str, alias: str) -> str:
     ⚠️ COSTO: la check gira PER RIGA di cio' su cui la si innesta. Dentro la
     lettura di una lista paginata, sotto la `COUNT(*) OVER ()`, e' per riga
     FILTRATA e non per riga di pagina: il motivo serve alle righe mostrate, e
-    li' va innestata (dopo `LIMIT/OFFSET` — per esempio `_sql_con_elimina` di
+    li' va innestata (dopo `LIMIT/OFFSET` — per esempio `_sql_con_azioni` di
     pagamenti). ⚠️ E una check SECURITY INVOKER che rilegge tabelle sotto RLS
     ricalcola il perimetro a OGNI chiamata: per una lista si chiama la forma
     che riceve la riga gia' letta (`fn_check_…_su_<testata>(alias)`), quando

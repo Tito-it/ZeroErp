@@ -4,7 +4,7 @@
 // Doc: JavaScript
 // Scopo: Il presidio delle azioni di riga di una riga contabile — una sede
 //        per il drawer e per la coda (FE-4, D20): quale voce, da dove, spenta
-//        con quale motivo, e con quale verbo sotto una distinta registrata.
+//        con quale motivo, e quali voci sotto una distinta registrata.
 // Note: ⛔ Le chiavi di `VERBO_TRANSIZIONE_RIGA` sono valori di una mappa, non
 //       `t('…')`: `check_i18n_keys` non le vede. Qui si leggono i locales
 //       VERI (it e en) con un `useI18n` finto, come in `etichette.spec.js`:
@@ -46,13 +46,27 @@ vi.mock('../../core/composables/useApiHandler', () => ({
 vi.mock('../../core/composables/useConfirmAction', () => ({
   useConfirmAction: () => ({ confirmAction: vi.fn() }),
 }))
+// ⭐ Il registro delle azioni di riga, finto: il motivo viene dalle colonne
+//    che il registro nomina, e qui la riga porta le stesse colonne della vista
+//    `vw_vendite_contabili_righe_azioni`.
+const COLONNE_REGISTRO = {
+  RIPENSA_RIGA_CONTABILE: ['ripensamento_blocco_reason', 'ripensamento_blocco_reason_key'],
+  CHIUDI_SCARTO_RIGA_CONTABILE: ['chiusura_scarto_blocco_reason', 'chiusura_scarto_blocco_reason_key'],
+}
+vi.mock('../../core/composables/useAzioneRiga', () => ({
+  useAzioneRiga: (codice) => {
+    const [col, chiave] = COLONNE_REGISTRO[codice]
+    const motivo = (r) => (r?.[col] ? (risolvi(r[chiave]) ?? r[col]) : undefined)
+    return { motivo, bloccata: (r) => Boolean(motivo(r)), pronta: { value: true } }
+  },
+}))
 vi.mock('../api/pagamenti', () => ({
   cambiaStatoRiga: vi.fn(),
   eliminaRiga: vi.fn(),
 }))
 
 const {
-  MODO_ABBINA, VERBO_TRANSIZIONE_RIGA, useAzioniRigaContabile,
+  VERBO_TRANSIZIONE_RIGA, useAzioniRigaContabile,
 } = await import('./useAzioniRigaContabile')
 
 // Il catalogo e la matrice come li consegna il backend dopo D20-e (strada b).
@@ -141,21 +155,62 @@ describe('useAzioniRigaContabile — le voci vengono dalla matrice', () => {
   })
 })
 
-describe('useAzioniRigaContabile — i fatti della testata cambiano il verbo', () => {
-  it('sotto una distinta REGISTRATA la sospesa si «abbina e registra», col cancello della registrazione', () => {
+describe('useAzioniRigaContabile — i fatti della testata cambiano le voci', () => {
+  // ⭐ Giro 2b (Q20 (a)): sotto una distinta registrata le righe NON si
+  //    modificano, si ripensano. Abbina e transizioni restano a video spenti
+  //    col motivo; «Ripensa» e «Chiudi lo scarto» arrivano dal registro.
+  it('sotto una distinta REGISTRATA abbina e transizioni sono spenti, e compaiono Ripensa e Chiudi lo scarto', () => {
     lingua = 'it'
-    const { buildRowActions, onAbbina } = fabbrica({
-      testataDi: () => ({ righeLavorabili: true, registrata: true }),
+    const onRipensa = vi.fn()
+    const onChiudiScarto = vi.fn()
+    const { buildRowActions } = fabbrica({
+      testataDi: () => ({ righeLavorabili: false, registrata: true }),
+      onRipensa,
+      onChiudiScarto,
     })
-    const voci = buildRowActions(riga('SOSPESA'))
-    const abbina = voce(voci, 'abbina')
-    expect(abbina.label).toBe('Abbina e registra')
-    expect(abbina.action).toBe('registra_distinta')
-    expect(abbina.disabled).toBe(false)
-    abbina.command()
-    expect(onAbbina).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }), MODO_ABBINA.REGISTRA)
-    // E sospese/scartate si lavorano ancora (D20-c): niente e' spento.
-    expect(voce(voci, 'stato-SCARTATA').disabled).toBe(false)
+    const voci = buildRowActions(riga('SCARTATA'))
+    expect(chiavi(voci)).toEqual(['abbina', 'stato-SOSPESA', 'ripensa', 'chiudi-scarto'])
+    for (const v of voci.filter((x) => x.key.startsWith('stato-') || x.key === 'abbina')) {
+      expect(v.disabled).toBe(true)
+      expect(v.tooltip).toBe(risolvi('pagamenti.righe.distinta_registrata'))
+    }
+    const ripensa = voce(voci, 'ripensa')
+    expect(ripensa.disabled).toBe(false)
+    expect(ripensa.action).toBe('registra_distinta')
+    ripensa.command()
+    expect(onRipensa).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }))
+    const chiudi = voce(voci, 'chiudi-scarto')
+    expect(chiudi.action).toBe('registra_distinta')
+    chiudi.command()
+    expect(onChiudiScarto).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }))
+  })
+
+  it('Ripensa e Chiudi lo scarto si spengono col motivo del registro', () => {
+    lingua = 'it'
+    const { buildRowActions } = fabbrica({
+      testataDi: () => ({ righeLavorabili: false, registrata: true }),
+      onRipensa: vi.fn(),
+      onChiudiScarto: vi.fn(),
+    })
+    const voci = buildRowActions(riga('POSTATA', {
+      ripensamento_blocco_reason: 'GIA_RIPENSATA',
+      ripensamento_blocco_reason_key: 'pagamenti.righe.ripensa_reason.gia_ripensata',
+      chiusura_scarto_blocco_reason: 'NON_SCARTATA',
+      chiusura_scarto_blocco_reason_key: 'pagamenti.righe.chiudi_scarto_reason.non_scartata',
+    }))
+    expect(voce(voci, 'ripensa').disabled).toBe(true)
+    expect(voce(voci, 'ripensa').tooltip).toBe(risolvi('pagamenti.righe.ripensa_reason.gia_ripensata'))
+    expect(voce(voci, 'chiudi-scarto').disabled).toBe(true)
+    expect(voce(voci, 'chiudi-scarto').tooltip).toBe(risolvi('pagamenti.righe.chiudi_scarto_reason.non_scartata'))
+  })
+
+  it('senza i callback (la coda) Ripensa e Chiudi lo scarto non ci sono', () => {
+    const { buildRowActions } = fabbrica({
+      testataDi: () => ({ righeLavorabili: false, registrata: true }),
+    })
+    const voci = buildRowActions(riga('SCARTATA'))
+    expect(voce(voci, 'ripensa')).toBeUndefined()
+    expect(voce(voci, 'chiudi-scarto')).toBeUndefined()
   })
 
   it('sotto una distinta le cui righe NON si lavorano (annullata) tutto e\' spento col motivo', () => {
@@ -170,13 +225,14 @@ describe('useAzioniRigaContabile — i fatti della testata cambiano il verbo', (
       expect(v.tooltip).toBe(risolvi('pagamenti.distinte.foglio_annullato'))
     }
     expect(voce(voci, 'abbina').label).toBe(risolvi('pagamenti.abbina.azione'))
+    expect(voce(voci, 'ripensa')).toBeUndefined()
   })
 
   // ⭐ La regola e' la BANDIERA del catalogo, non «finale e non registrata»:
   //    una testata che dice «lavorabile» non spegne niente anche se non e'
   //    registrata (la BOZZA), e la chiave del cestino dell'annullata — che
   //    arriva dalla check del DB — esiste nei locales (R-1).
-  it('con righeLavorabili true niente e\' spento dal foglio, registrata o no', () => {
+  it('con righeLavorabili true niente e\' spento dal foglio', () => {
     const { buildRowActions } = fabbrica({
       testataDi: () => ({ righeLavorabili: true, registrata: false }),
     })

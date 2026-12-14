@@ -40,14 +40,14 @@ Indice test eseguiti:
 23) Slice5ApiTests.test_registrazione_senza_idempotency_key_rifiutata
 24) Slice5ApiTests.test_conferma_ok
 25) Slice5ApiTests.test_annulla_ok
-26) CorrezioneApiTests.test_la_rotta_esiste_e_non_e_intercettata
-27) CorrezioneApiTests.test_senza_idempotency_key_rifiutata
-28) CorrezioneApiTests.test_nulla_da_correggere_risale_intatto
-29) CorrezioneApiTests.test_creata_porta_la_distinta_nuova
-30) TardivaApiTests.test_la_rotta_esiste_e_non_e_intercettata
-31) TardivaApiTests.test_senza_idempotency_key_rifiutata
-32) TardivaApiTests.test_il_payload_arriva_al_service_e_la_ricevuta_risale
-33) TardivaApiTests.test_lo_stesso_cancello_della_registrazione
+26) RipensamentoApiTests.test_la_rotta_esiste_e_non_e_intercettata
+27) RipensamentoApiTests.test_senza_idempotency_key_rifiutata
+28) RipensamentoApiTests.test_il_payload_arriva_al_service_e_la_distinta_nuova_risale
+29) RipensamentoApiTests.test_le_rotte_ritirate_non_esistono
+30) ChiudiScartoApiTests.test_la_rotta_esiste_e_non_e_intercettata
+31) ChiudiScartoApiTests.test_senza_idempotency_key_rifiutata
+32) ChiudiScartoApiTests.test_il_payload_arriva_al_service
+33) ChiudiScartoApiTests.test_lo_stesso_cancello_della_registrazione
 """
 
 from datetime import date
@@ -268,15 +268,17 @@ class RegistrazioneApiTests(JwtMockedApiTest):
     def test_anteprima_ok(self, mocked, _auth):
         mocked.return_value = {
             "contabile_id": 7,
-            "righe_registrabili": 2,
-            "totale_registrabile": "300.00",
-            "righe_non_registrabili": [],
+            "righe_abbinate": 2,
+            "totale_abbinate": "300.00",
+            "righe_sospese": 1,
+            "totale_sospese": "50.00",
+            "righe_senza_movimento": [],
         }
         response = self.client.get(
             "/api/v1/pagamenti/distinte/7/anteprima-registrazione/"
         )
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["data"]["righe_registrabili"], 2)
+        self.assertEqual(response.json()["data"]["righe_abbinate"], 2)
 
     # Scopo: 🔴 La ricevuta risale INTATTA, esito compreso. `NULLA_DA_POSTARE`
     #        non e' un errore e non diventa un 409: il database dice il fatto,
@@ -287,23 +289,38 @@ class RegistrazioneApiTests(JwtMockedApiTest):
         mocked.return_value = {
             "movimenti_creati": 0,
             "righe_postate": 0,
-            "righe_saltate": 0,
+            "righe_da_attribuire": 0,
+            "righe_scartate": 0,
             "totale_postato": "0.00",
+            "totale_da_attribuire": "0.00",
             "esito": "NULLA_DA_POSTARE",
+        }
+        dichiarazione = {
+            "righe_abbinate": 0, "totale_abbinate": "0",
+            "righe_sospese": 0, "totale_sospese": "0",
         }
         response = self.client.post(
             "/api/v1/pagamenti/distinte/7/registra/",
-            data={},
+            data=dichiarazione,
             content_type="application/json",
             HTTP_IDEMPOTENCY_KEY="test-key-0002",
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["data"]["esito"], "NULLA_DA_POSTARE")
+        mocked.assert_called_once_with(7, dichiarazione)
 
 
-class CorrezioneApiTests(JwtMockedApiTest):
-    """Q-7 — la rotta della correzione guidata."""
+class RipensamentoApiTests(JwtMockedApiTest):
+    """Giro 2b — la rotta del ripensamento delle righe registrate."""
     come_super_admin = True
+
+    _PAYLOAD = {
+        "ripensamenti": [{
+            "contabile_riga_id": 11,
+            "destinazioni": [{"tipo": "NON_NOSTRA", "importo": "100.00"}],
+        }],
+        "motivo": "non era nostro",
+    }
 
     def setUp(self) -> None:
         super().setUp()
@@ -314,73 +331,50 @@ class CorrezioneApiTests(JwtMockedApiTest):
     #    `distinte/<id>/` la intercetterebbe e il POST finirebbe sul dettaglio.
     def test_la_rotta_esiste_e_non_e_intercettata(self):
         self.assertEqual(
-            reverse("pagamenti-distinta-correggi", args=[7]),
-            "/api/v1/pagamenti/distinte/7/correggi/",
+            reverse("pagamenti-distinta-ripensa", args=[7]),
+            "/api/v1/pagamenti/distinte/7/ripensa/",
         )
 
-    # ⚠️ E' una scrittura che crea un documento: senza chiave di idempotenza un
-    #    doppio invio produrrebbe due distinte di correzione — che poi il
-    #    vincolo del database rifiuta, ma con un errore invece di un no-op.
+    # ⚠️ Scrive movimenti e una distinta nuova: senza chiave di idempotenza un
+    #    doppio invio ripenserebbe due volte.
     @_AUTH
-    @patch("apps.pagamenti.api.views.pagamenti_service.correggi_distinta")
+    @patch("apps.pagamenti.api.views.pagamenti_service.ripensa_righe")
     def test_senza_idempotency_key_rifiutata(self, mocked, _auth):
         response = self.client.post(
-            "/api/v1/pagamenti/distinte/7/correggi/",
-            data={},
+            "/api/v1/pagamenti/distinte/7/ripensa/",
+            data=self._PAYLOAD,
             content_type="application/json",
         )
         self.assertEqual(response.status_code, 400)
         mocked.assert_not_called()
 
-    # Scopo: 🔴 L'esito risale INTATTO. `NULLA_DA_CORREGGERE` non e' un errore e
-    #        non diventa un 409: il database dice il fatto, la frase la sceglie
-    #        il frontend — la stessa regola di `NULLA_DA_POSTARE`.
+    # Scopo: il payload arriva al service com'e'; esito e distinta nuova
+    #        risalgono nell'envelope.
     @_AUTH
-    @patch("apps.pagamenti.api.views.pagamenti_service.correggi_distinta")
-    def test_nulla_da_correggere_risale_intatto(self, mocked, _auth):
+    @patch("apps.pagamenti.api.views.pagamenti_service.ripensa_righe")
+    def test_il_payload_arriva_al_service_e_la_distinta_nuova_risale(self, mocked, _auth):
         mocked.return_value = {
-            "esito": {
-                "contabile_id": None,
-                "righe_create": 0,
-                "righe_saltate": 2,
-                "esito": "NULLA_DA_CORREGGERE",
-            },
-            "distinta": None,
-        }
-        response = self.client.post(
-            "/api/v1/pagamenti/distinte/7/correggi/",
-            data={},
-            content_type="application/json",
-            HTTP_IDEMPOTENCY_KEY="test-key-correzione-1",
-        )
-        self.assertEqual(response.status_code, 200)
-        dati = response.json()["data"]
-        self.assertEqual(dati["esito"]["esito"], "NULLA_DA_CORREGGERE")
-        self.assertIsNone(dati["distinta"])
-
-    # Scopo: Creata -> risale la distinta NUOVA, che e' quella da aprire.
-    @_AUTH
-    @patch("apps.pagamenti.api.views.pagamenti_service.correggi_distinta")
-    def test_creata_porta_la_distinta_nuova(self, mocked, _auth):
-        mocked.return_value = {
-            "esito": {
-                "contabile_id": 42,
-                "righe_create": 3,
-                "righe_saltate": 1,
-                "esito": "CREATA",
-            },
+            "esito": {"distinta_id": 42, "distinta_codice": "CNT-0042", "esito": "POSTATA"},
             "distinta": {"id": 42, "codice": "CNT-0042"},
         }
         response = self.client.post(
-            "/api/v1/pagamenti/distinte/7/correggi/",
-            data={"motivo": "importo digitato male"},
+            "/api/v1/pagamenti/distinte/7/ripensa/",
+            data=self._PAYLOAD,
             content_type="application/json",
-            HTTP_IDEMPOTENCY_KEY="test-key-correzione-2",
+            HTTP_IDEMPOTENCY_KEY="test-key-ripensa-1",
         )
         self.assertEqual(response.status_code, 200)
-        dati = response.json()["data"]
-        self.assertEqual(dati["distinta"]["id"], 42)
-        self.assertEqual(dati["esito"]["righe_saltate"], 1)
+        mocked.assert_called_once_with(7, self._PAYLOAD)
+        self.assertEqual(response.json()["data"]["distinta"]["id"], 42)
+
+    # ⛔ Correzione guidata e registrazione tardiva sono uscite col giro 2b:
+    #    le loro rotte non esistono piu'.
+    def test_le_rotte_ritirate_non_esistono(self):
+        from django.urls import NoReverseMatch
+        for nome, args in (("pagamenti-distinta-correggi", [7]), ("pagamenti-riga-registra", [11])):
+            with self.subTest(nome):
+                with self.assertRaises(NoReverseMatch):
+                    reverse(nome, args=args)
 
 
 class Slice3RotteTests(JwtMockedApiTest):
@@ -639,8 +633,8 @@ class Slice5ApiTests(JwtMockedApiTest):
         self.assertEqual(response.json()["data"]["sistemazione"]["stato"], "ANNULLATA")
 
 
-class TardivaApiTests(JwtMockedApiTest):
-    """D20-b — la rotta della registrazione TARDIVA di una riga."""
+class ChiudiScartoApiTests(JwtMockedApiTest):
+    """Giro 2b — la rotta della chiusura dello scarto di una riga."""
     come_super_admin = True
 
     def setUp(self) -> None:
@@ -651,48 +645,41 @@ class TardivaApiTests(JwtMockedApiTest):
     # ⛔ La rotta sta PRIMA di `righe/<id>/`, come `abbina/` e `stato/`.
     def test_la_rotta_esiste_e_non_e_intercettata(self):
         self.assertEqual(
-            reverse("pagamenti-riga-registra", args=[11]),
-            "/api/v1/pagamenti/righe/11/registra/",
+            reverse("pagamenti-riga-chiudi-scarto", args=[11]),
+            "/api/v1/pagamenti/righe/11/chiudi-scarto/",
         )
 
-    # ⚠️ Scrive un MOVIMENTO: senza chiave di idempotenza un doppio invio
-    #    tenterebbe due volte lo stesso posting.
     @_AUTH
-    @patch("apps.pagamenti.api.views.pagamenti_service.registra_riga_tardiva")
+    @patch("apps.pagamenti.api.views.pagamenti_service.chiudi_scartata")
     def test_senza_idempotency_key_rifiutata(self, mocked, _auth):
         response = self.client.post(
-            "/api/v1/pagamenti/righe/11/registra/",
-            data={"fattura_id": 2263},
+            "/api/v1/pagamenti/righe/11/chiudi-scarto/",
+            data={"esito": "RESTITUITA"},
             content_type="application/json",
         )
         self.assertEqual(response.status_code, 400)
         mocked.assert_not_called()
 
-    # Scopo: il payload e' quello di `abbina` e arriva al service com'e'; la
-    #        ricevuta (movimento, importo, esito, riga) risale nell'envelope.
     @_AUTH
-    @patch("apps.pagamenti.api.views.pagamenti_service.registra_riga_tardiva")
-    def test_il_payload_arriva_al_service_e_la_ricevuta_risale(self, mocked, _auth):
-        mocked.return_value = {
-            "movimento_id": 501, "riga_id": 11, "importo": "60.00",
-            "esito": "POSTATA", "riga": {"id": 11, "stato_codice": "POSTATA"},
-        }
+    @patch("apps.pagamenti.api.views.pagamenti_service.chiudi_scartata")
+    def test_il_payload_arriva_al_service(self, mocked, _auth):
+        mocked.return_value = {"riga": {"id": 11, "esito_scarto": "RESTITUITA"}}
         response = self.client.post(
-            "/api/v1/pagamenti/righe/11/registra/",
-            data={"fattura_id": 2263, "scadenza_id": 5},
+            "/api/v1/pagamenti/righe/11/chiudi-scarto/",
+            data={"esito": "RESTITUITA", "nota": "bonifico di ritorno"},
             content_type="application/json",
-            HTTP_IDEMPOTENCY_KEY="test-key-tardiva-1",
+            HTTP_IDEMPOTENCY_KEY="test-key-scarto-1",
         )
         self.assertEqual(response.status_code, 200)
-        mocked.assert_called_once_with(11, {"fattura_id": 2263, "scadenza_id": 5})
-        dati = response.json()["data"]
-        self.assertEqual(dati["esito"], "POSTATA")
-        self.assertEqual(dati["movimento_id"], 501)
-        self.assertEqual(dati["riga"]["stato_codice"], "POSTATA")
+        mocked.assert_called_once_with(11, {"esito": "RESTITUITA", "nota": "bonifico di ritorno"})
 
-    # Scopo: 🔴 Un verbo che scrive un movimento ha LO STESSO cancello della
-    #        registrazione della distinta — non una porta piu' larga.
+    # Scopo: 🔴 Ripensare e chiudere lo scarto hanno LO STESSO cancello della
+    #        registrazione — non una porta piu' larga.
     def test_lo_stesso_cancello_della_registrazione(self):
-        from apps.pagamenti.api.views import ApiDistintaRegistra, ApiRigaRegistra
-        self.assertEqual(ApiRigaRegistra.post_permission, "registra_distinta")
-        self.assertEqual(ApiRigaRegistra.post_permission, ApiDistintaRegistra.post_permission)
+        from apps.pagamenti.api.views import (
+            ApiDistintaRegistra, ApiDistintaRipensa, ApiRigaChiudiScarto,
+        )
+        for vista in (ApiDistintaRipensa, ApiRigaChiudiScarto):
+            with self.subTest(vista.__name__):
+                self.assertEqual(vista.post_permission, ApiDistintaRegistra.post_permission)
+        self.assertEqual(ApiDistintaRegistra.post_permission, "registra_distinta")

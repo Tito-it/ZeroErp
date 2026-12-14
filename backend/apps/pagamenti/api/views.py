@@ -211,7 +211,6 @@ class ApiDistinteList(DomainAPIView):
                 "importo_dichiarato": serializers.DecimalField(
                     max_digits=18, decimal_places=2, required=False
                 ),
-                "meta": serializers.DictField(required=False),
             },
         ),
         responses={200: _RISPOSTA_GENERICA},
@@ -253,7 +252,6 @@ class ApiDistintaDetail(DomainAPIView):
                 "importo_dichiarato": serializers.DecimalField(
                     max_digits=18, decimal_places=2, required=False
                 ),
-                "meta": serializers.DictField(required=False),
             },
         ),
         responses={200: _RISPOSTA_GENERICA},
@@ -596,10 +594,11 @@ class ApiDistintaAnteprimaRegistrazione(DomainAPIView):
         responses={200: _RISPOSTA_GENERICA},
     )
     # Scopo: La fotografia di che cosa succede se si registra adesso.
-    # ⭐ I due numeri di questa risposta (`righe_registrabili`,
-    #    `totale_registrabile`) sono quelli da rimandare indietro come
-    #    dichiarazione: e' cosi' che il database verifica di registrare
-    #    esattamente cio' che l'operatore ha approvato.
+    # ⭐ Le quattro voci di questa risposta (`righe_abbinate`,
+    #    `totale_abbinate`, `righe_sospese`, `totale_sospese`) sono quelle da
+    #    rimandare indietro come dichiarazione: e' cosi' che il database
+    #    verifica di registrare esattamente cio' che l'operatore ha approvato.
+    #    `righe_senza_movimento` dice quali righe restano fuori, e perche'.
     def get(self, request: Request, contabile_id: int) -> JsonResponse:
         return success_response(pagamenti_service.anteprima_registrazione(contabile_id))
 
@@ -620,15 +619,24 @@ class ApiDistintaRegistra(DomainAPIView):
         request=inline_serializer(
             name="PagamentiDistintaRegistra",
             fields={
-                "righe_attese": serializers.IntegerField(required=False),
-                "totale_atteso": serializers.DecimalField(
-                    max_digits=18, decimal_places=2, required=False
+                # ⭐ La DICHIARAZIONE, obbligatoria e intera (R-G2b-1): le
+                #    quattro voci dell'anteprima appena mostrata.
+                "righe_abbinate": serializers.IntegerField(min_value=0),
+                "totale_abbinate": serializers.DecimalField(
+                    max_digits=18, decimal_places=2
+                ),
+                "righe_sospese": serializers.IntegerField(min_value=0),
+                "totale_sospese": serializers.DecimalField(
+                    max_digits=18, decimal_places=2
                 ),
             },
         ),
         responses={200: _RISPOSTA_GENERICA},
     )
-    # Scopo: Registra la distinta — una sola `SELECT` sulla funzione madre.
+    # Scopo: Registra la distinta — una sola `SELECT` sulla funzione madre —
+    #        e la chiude SEMPRE: le abbinate vanno alla fattura, le sospese
+    #        diventano incasso da attribuire, le scartate restano senza
+    #        movimento.
     # ⛔ L'esito risale INTATTO: `NULLA_DA_POSTARE` non e' un errore, e il
     #    backend non lo trasforma in uno. La frase la sceglie il frontend.
     def post(self, request: Request, contabile_id: int) -> JsonResponse:
@@ -640,40 +648,53 @@ class ApiDistintaRegistra(DomainAPIView):
         return handle_post_json(request, handler=_handler, require_idempotency_key=True)
 
 
-class ApiDistintaCorreggi(DomainAPIView):
-    """POST /api/v1/pagamenti/distinte/<id>/correggi/ — la correzione guidata."""
+class ApiDistintaRipensa(DomainAPIView):
+    """POST /api/v1/pagamenti/distinte/<id>/ripensa/ — righe registrate che si ripensano."""
 
     area_funzionale = AREA
-    # 🔴 Lo stesso cancello della registrazione, e per la stessa ragione: la
-    #    correzione nasce dal registrato e produrra' movimenti di segno opposto
-    #    quando qualcuno la registrera'. ⛔ Un gesto che rovescia del denaro non
-    #    puo' avere una porta piu' larga di quello che lo ha scritto.
+    # 🔴 Lo stesso cancello della registrazione, e per la stessa ragione: il
+    #    ripensamento scrive movimenti (lo storno e le destinazioni vere).
+    #    ⛔ Un gesto che rovescia del denaro non puo' avere una porta piu' larga
+    #    di quello che lo ha scritto. Con l'azione il livello d'area non si
+    #    guarda (`ZeroERPPermission`): decide `registra_distinta`.
     post_permission = "registra_distinta"
 
     @extend_schema(
-        operation_id="pagamenti_distinta_correggi",
+        operation_id="pagamenti_distinta_ripensa",
         request=inline_serializer(
-            name="PagamentiDistintaCorreggi",
+            name="PagamentiDistintaRipensa",
             fields={
+                "ripensamenti": serializers.ListField(
+                    child=inline_serializer(
+                        name="PagamentiRipensamentoRiga",
+                        fields={
+                            "contabile_riga_id": serializers.IntegerField(),
+                            # Ogni destinazione: `tipo` FATTURA (importo,
+                            # fattura_id, scadenza_id, forzata,
+                            # motivo_forzatura) | DA_ATTRIBUIRE (importo,
+                            # motivo) | NON_NOSTRA (importo). La somma e'
+                            # l'importo della riga.
+                            "destinazioni": serializers.ListField(
+                                child=serializers.DictField()
+                            ),
+                        },
+                    ),
+                ),
+                "motivo": serializers.CharField(),
                 "data_contabile": serializers.DateField(required=False),
-                "motivo": serializers.CharField(required=False),
             },
         ),
         responses={200: _RISPOSTA_GENERICA},
     )
-    # Scopo: Apre via POST una distinta NUOVA con le righe di segno opposto gia'
-    #        compilate — una sola `SELECT` sulla funzione madre.
-    # ⭐ Le righe nascono con fattura e rata gia' scritte ma in `DA_ABBINARE`
-    #    (decisione C-1, misurata dal team DB il 28/08): nascerle gia' abbinate
-    #    avrebbe richiesto di scrivere `forzata = true` al posto dell'operatore,
-    #    perche' su una rata saldata dal movimento che si sta correggendo non
-    #    c'e' capienza in nessuna direzione. La correzione guida tutto tranne
-    #    l'ultimo clic, e il doppio tempo resta il gesto di una persona.
-    # ⛔ `NULLA_DA_CORREGGERE` risale INTATTO: e' un esito, non un errore.
-    # ⛔ E non si chiama «storno»: `STORNATA` e' fuori dal catalogo dal 21/08.
+    # Scopo: Ripensa via POST righe di una distinta registrata (R-G2b-4): una
+    #        sola `SELECT` sul verbo `fn_ripensa_righe`, che apre una distinta
+    #        nuova con lo storno e le destinazioni vere e la registra.
+    # ⚠️ La risposta porta l'esito e la distinta NUOVA (`CHIUSA`).
+    # 🔴 Il doppio tempo della capienza passa intatto su una destinazione
+    #    FATTURA: 409 `confirm_and_retry`, poi `forzata = true`.
     def post(self, request: Request, contabile_id: int) -> JsonResponse:
         def _handler(payload: dict[str, Any]) -> dict[str, Any]:
-            return pagamenti_service.correggi_distinta(contabile_id, dict(payload))
+            return pagamenti_service.ripensa_righe(contabile_id, dict(payload))
 
         return handle_post_json(request, handler=_handler, require_idempotency_key=True)
 
@@ -716,41 +737,36 @@ class ApiRigaAbbina(DomainAPIView):
         return handle_post_json(request, handler=_handler, require_idempotency_key=True)
 
 
-class ApiRigaRegistra(DomainAPIView):
-    """POST /api/v1/pagamenti/righe/<id>/registra/ — la registrazione tardiva."""
+class ApiRigaChiudiScarto(DomainAPIView):
+    """POST /api/v1/pagamenti/righe/<id>/chiudi-scarto/ — lo scarto ha un esito."""
 
     area_funzionale = AREA
-    # 🔴 LO STESSO CANCELLO DELLA REGISTRAZIONE (`registra_distinta`), e per la
-    #    stessa ragione: questo verbo scrive un movimento — rovescia denaro — e
-    #    non puo' avere una porta piu' larga di quella che chiude la distinta.
+    # Lo stesso cancello della registrazione: lo scarto si chiude solo sotto
+    # una distinta registrata, ed e' chi registra a rispondere del denaro.
     post_permission = "registra_distinta"
 
     @extend_schema(
-        operation_id="pagamenti_riga_registra",
+        operation_id="pagamenti_riga_chiudi_scarto",
         request=inline_serializer(
-            name="PagamentiRigaRegistra",
+            name="PagamentiRigaChiudiScarto",
             fields={
-                "fattura_id": serializers.IntegerField(),
-                "billing_account_id": serializers.IntegerField(required=False),
-                "scadenza_id": serializers.IntegerField(required=False),
-                "forzata": serializers.BooleanField(required=False),
-                "motivo_forzatura": serializers.CharField(required=False),
+                # Il vocabolario del service, non una seconda copia: lo schema
+                # OpenAPI dice cio' che il service accetta.
+                "esito": serializers.ChoiceField(
+                    choices=list(pagamenti_service.ESITI_SCARTO)
+                ),
+                "nota": serializers.CharField(required=False),
             },
         ),
         responses={200: _RISPOSTA_GENERICA},
     )
-    # Scopo: Abbina E registra via POST una riga `SOSPESA` sotto una distinta
-    #        gia' registrata (D20-b): una sola `SELECT` sulla madre
-    #        `fn_posta_riga_tardiva`. Movimento scritto, riga `POSTATA`,
-    #        distinta che resta `CHIUSA`.
-    # ⚠️ Il payload e' quello di `abbina` — e' lo stesso gesto, con la
-    #    registrazione dentro. Il doppio tempo della capienza passa intatto:
-    #    409 `confirm_and_retry`, poi `forzata = true`.
-    # ⛔ Non un esito «nulla da postare»: una tardiva che non si puo' fare e' un
-    #    rifiuto (`E_RIGA_CONTABILE_TARDIVA_*`, 409) con la sua frase.
+    # Scopo: Chiude via POST lo scarto di una riga `SCARTATA` sotto una distinta
+    #        registrata (R-G2b-5): il denaro non nostro e' stato restituito, o
+    #        spiegato. Si scrive una volta sola; se non si puo', 409
+    #        `E_RIGA_CONTABILE_SCARTO_NON_CHIUDIBILE`.
     def post(self, request: Request, riga_id: int) -> JsonResponse:
         def _handler(payload: dict[str, Any]) -> dict[str, Any]:
-            return pagamenti_service.registra_riga_tardiva(riga_id, dict(payload))
+            return pagamenti_service.chiudi_scartata(riga_id, dict(payload))
 
         return handle_post_json(request, handler=_handler, require_idempotency_key=True)
 

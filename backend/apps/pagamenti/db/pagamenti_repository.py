@@ -20,6 +20,7 @@
 #       nelle letture di lista, non affidato al ricordo.
 # ------------------------------------------------------------
 
+import json
 from datetime import date
 from decimal import Decimal
 from typing import Any, cast
@@ -45,14 +46,19 @@ from apps.core.db._helpers import (
 #    copia importata qui ne resterebbe fuori (la query andrebbe sul DB).
 from apps.core.db import emittente_scope_helpers
 from apps.core.db.emittente_scope_helpers import add_emittente_scope_condition_risolta
-from apps.core.db.sql_write_helpers import execute_dynamic_insert, sql_set_clause
+from apps.core.db.sql_write_helpers import (
+    campi_jsonb,
+    esegui_verbo,
+    execute_dynamic_insert,
+    sql_set_clause,
+)
 from apps.core.services.error_manager import ErrorManager
 from apps.core.services.system_context import connection_role_bypasses_rls
 from apps.pagamenti.types import (
     DistintaDettaglioRow,
     DistintaRow,
     RicevutaPosting,
-    RicevutaTardiva,
+    RicevutaRipensamento,
     RigaCodaRow,
     RigaContabileRow,
     StatoCatalogoRow,
@@ -161,7 +167,16 @@ _DISTINTA_SELECT = """
         --    ANNULLATA sono entrambe `is_final` ma opposte per le righe. Il
         --    frontend spegne le azioni di riga da qui, e non ricalcola piu'
         --    «finale e non registrata» con `data_conferma` presa in prestito.
+        --    ⚠️ Dal giro 2b (Q20 (a)) e' falsa anche su CHIUSA: sotto una
+        --    distinta registrata nessuna riga si tocca, si ripensa. «Falsa»
+        --    non vuol piu' dire «annullata» (R-G2b-11): le due finali si
+        --    distinguono con `stato_is_registrata`, qui sotto.
         st.righe_lavorabili AS stato_righe_lavorabili,
+        -- ⭐ «Registrata» sta nel CATALOGO (giro 2b, §14.9.1): vera solo sullo
+        --    stato in cui la registrazione chiude la distinta. Il frontend ci
+        --    distingue la registrata (si ripensa) dall'annullata (non e' mai
+        --    successa), senza confrontare nomi di stato.
+        COALESCE(st.is_registrata, false) AS stato_is_registrata,
         -- ⭐ La riga «dove sono» del drawer (FE-9): la chiave i18n vive nel
         --    `meta` dello STATO, come negli otto domini che usano
         --    `DrawerActionsBar :info-key`. Il backend la TRASPORTA: un `CASE`
@@ -290,8 +305,21 @@ _RIGA_COLONNE = """
         rs.descrizione     AS stato_descrizione,
         rs.is_postabile    AS stato_is_postabile,
         rs.richiede_abbinamento AS stato_richiede_abbinamento,
+        -- ⭐ Dove la registrazione porta la riga (giro 2b): lo stato d'arrivo
+        --    dal catalogo, NULL se la riga resta com'e' (la scartata).
+        --    L'anteprima ci riconosce cio' che non diventa movimento.
+        rs.codice_interno_alla_registrazione AS stato_alla_registrazione,
         r.motivo_sospeso,
         r.fondo_source_id,
+        -- ⭐ Il ripensamento e l'esito dello scarto (giro 2b): la riga che
+        --    ripensa un'altra porta il legame e il ruolo (`STORNO`,
+        --    `DESTINAZIONE`); la scartata chiusa porta com'e' finita. Le
+        --    scrivono solo i verbi: qui si leggono.
+        r.ripensa_riga_id,
+        r.ruolo_ripensamento,
+        r.esito_scarto,
+        r.nota_esito_scarto,
+        r.data_esito_scarto,
         r.attivo,
         r.meta
 """
@@ -302,13 +330,45 @@ _RIGA_COLONNE = """
 #    del database non «coincidono oggi»: non possono divergere. ⛔ Il nome dice
 #    QUALE verbo: su una riga ce ne sono altri (abbina, sospendi), e un
 #    `blocco_reason` generico li confonderebbe al primo che si aggiunge.
-# ⚠️ NON stanno in `_RIGA_COLONNE`: le aggiunge `_sql_con_elimina` SOPRA la
+# ⚠️ NON stanno in `_RIGA_COLONNE`: le aggiunge `_sql_con_azioni` SOPRA la
 #    lettura, dopo la pagina (vedi sotto).
 _ELIMINA_COLONNE = """
         elimina.reason             AS elimina_blocco_reason,
         elimina.reason_key         AS elimina_blocco_reason_key,
         elimina.dettaglio          AS elimina_blocco_dettaglio,
         (elimina.reason IS NULL)   AS can_eliminare
+"""
+
+# ⭐ LE AZIONI DELLA RIGA REGISTRATA — «ripensa» e «chiudi lo scarto» — dalla
+#    SUPERFICIE del DB `pagamenti.vw_vendite_contabili_righe_azioni` (R-G2b-12,
+#    D-G2b-1 (a)): le due colonne di motivo che il registro `config.azioni_riga`
+#    nomina per `RIPENSA_RIGA_CONTABILE` e `CHIUDI_SCARTO_RIGA_CONTABILE`, le
+#    stesse due check che i verbi chiamano per rifiutare. `NULL` = acceso.
+#    ⛔ Nessuna regola sullo stato della riga scritta qui o nel frontend.
+# 🔴 UNA RIGA ASSENTE DALLA VISTA VUOL DIRE «NESSUNA AZIONE», non «acceso»: la
+#    vista mette la distinta in `JOIN`, e chi vede la riga ma non la distinta
+#    riceverebbe dal verbo «distinta non trovata». Con la `LEFT JOIN` l'assenza
+#    darebbe due motivi `NULL`, cioe' due pulsanti accesi che finiscono in 404:
+#    il ripiego la spegne col motivo `NON_VISIBILE`, fail-closed.
+# ⚠️ `*_reason` e' il CODICE MACCHINA del motivo, come quelli delle check
+#    (`DISTINTA_NON_REGISTRATA`, `GIA_RIPENSATA`…): `useAzioneRiga` lo legge
+#    dalla `colonna_motivo` del registro e lo mostra solo se la chiave i18n
+#    manca. ⛔ Una frase qui sarebbe testo per l'utente fuori da i18n.
+_AZIONI_NON_VISIBILE = "'NON_VISIBILE'"
+_AZIONI_NON_VISIBILE_KEY = "'pagamenti.righe.azioni_reason.non_visibile'"
+_AZIONI_COLONNE = f"""
+        CASE WHEN az.contabile_riga_id IS NULL THEN {_AZIONI_NON_VISIBILE}
+             ELSE az.ripensamento_blocco_reason END      AS ripensamento_blocco_reason,
+        CASE WHEN az.contabile_riga_id IS NULL THEN {_AZIONI_NON_VISIBILE_KEY}
+             ELSE az.ripensamento_blocco_reason_key END  AS ripensamento_blocco_reason_key,
+        CASE WHEN az.contabile_riga_id IS NULL THEN {_AZIONI_NON_VISIBILE}
+             ELSE az.chiusura_scarto_blocco_reason END   AS chiusura_scarto_blocco_reason,
+        CASE WHEN az.contabile_riga_id IS NULL THEN {_AZIONI_NON_VISIBILE_KEY}
+             ELSE az.chiusura_scarto_blocco_reason_key END AS chiusura_scarto_blocco_reason_key
+"""
+_AZIONI_JOIN = """
+      LEFT JOIN pagamenti.vw_vendite_contabili_righe_azioni az
+             ON az.contabile_riga_id = p.id
 """
 
 # ⭐ La LATERAL del PRIMO motivo e' il BB `sql_lateral_primo_motivo` (core/db,
@@ -348,11 +408,14 @@ _LATERAL_ELIMINA = f"""
 # ⚠️ `order_clause`: l'ordine di una sottoquery non sopravvive alle join di
 #    sopra, quindi chi ha un ordine lo RIPASSA qui (gli stessi nomi della
 #    proiezione).
-def _sql_con_elimina(sql: str, order_clause: str = "") -> str:
+# ⭐ Dal giro 2b porta anche le azioni della riga registrata (`_AZIONI_COLONNE`):
+#    stessa ragione, stessa sede — le check girano sulle righe mostrate.
+def _sql_con_azioni(sql: str, order_clause: str = "") -> str:
     return f"""
-        SELECT p.*, {_ELIMINA_COLONNE}
+        SELECT p.*, {_ELIMINA_COLONNE}, {_AZIONI_COLONNE}
           FROM ({sql}) p
           {_LATERAL_ELIMINA}
+          {_AZIONI_JOIN}
         {order_clause}
     """  # noqa: S608 — sql e order_clause da costanti del modulo / whitelist, valori come parametri
 
@@ -376,7 +439,7 @@ _RIGA_FROM = """
 """
 
 # La riga «nuda», per il dettaglio e per le righe di UNA distinta. Senza il
-# blocco «elimina»: lo aggiunge `_sql_con_elimina` sopra.
+# blocco «elimina»: lo aggiunge `_sql_con_azioni` sopra.
 _RIGA_SELECT = f"SELECT {_RIGA_COLONNE} {_RIGA_FROM}"
 
 # Il perimetro MINIMO «riga + suo stato», per i conteggi che non hanno bisogno
@@ -408,18 +471,16 @@ _RIGHE_DISTINTA_ATTIVE_SQL = f"""
 # riga cross-distinta senza il documento da cui viene non si lavora — chi la
 # guarda deve poterci tornare. ⚠️ Ed e' anche la colonna su cui il contratto
 # dichiara di saper ordinare: senza, `order_by=distinta` sarebbe un 500.
-# ⭐ E porta i FATTI della testata che decidono il verbo (BE-4, D20-b): lo
-#    stato in cui la distinta si trova e se e' REGISTRATA (`data_conferma`
-#    scritta dal posting). Dalla coda «Sospese» una riga sotto una distinta
-#    registrata si «abbina e registra» (la tardiva), sotto una aperta si
-#    abbina e basta: il frontend sceglie il verbo da un fatto, non ricalcola
-#    una regola.
+# ⭐ E porta i FATTI della testata che decidono le azioni: lo stato in cui la
+#    distinta si trova e se e' REGISTRATA — la bandiera `is_registrata` del
+#    CATALOGO (giro 2b, R-G2b-11), non piu' `data_conferma` presa in prestito.
 # ⭐ E porta la bandiera del CATALOGO `righe_lavorabili` (D-1, brief-db-righe-
 #    distinta-annullata-fuori-dalle-code §6): e' la risposta a «si lavora?»,
-#    la stessa che il guard legge per congelare. ⚠️ Sulla coda vale sempre
-#    true per costruzione (`list_righe_coda` filtra su di lei), ma la
-#    proiezione e' la RIGA della coda, non la coda: chi la legge non deve
-#    sapere da quale filtro e' passata.
+#    la stessa che il guard legge per congelare. ⚠️ Dal giro 2b e' falsa sia
+#    sotto un'ANNULLATA sia sotto una CHIUSA (Q20 (a)): «annullata» e'
+#    `righe_lavorabili` falsa E `is_registrata` falsa. ⚠️ Sulla coda vale
+#    sempre true per costruzione (`list_righe_coda` filtra su di lei), ma la
+#    proiezione e' la RIGA della coda, non la coda.
 _RIGA_CODA_SELECT = f"""
     SELECT {_RIGA_COLONNE},
         c.codice          AS contabile_codice,
@@ -428,7 +489,7 @@ _RIGA_CODA_SELECT = f"""
         cst.codice_interno AS contabile_stato_codice_interno,
         cst.is_final       AS contabile_is_final,
         cst.righe_lavorabili AS contabile_righe_lavorabili,
-        (c.data_conferma IS NOT NULL) AS contabile_registrata
+        COALESCE(cst.is_registrata, false) AS contabile_registrata
     {_RIGA_FROM}
       JOIN pagamenti.vendite_contabili c ON c.id = r.contabile_id
       LEFT JOIN pagamenti.vendite_contabili_stati cst ON cst.id = c.stato_id
@@ -527,22 +588,6 @@ _RIGHE_PER_STATO_LATERAL = """
                  GROUP BY rs.id, rs.codice_interno, rs.descrizione, rs.ordine
             ) g
       ) rps ON TRUE
-"""
-
-# La chiamata alla madre della registrazione TARDIVA (D20-b, P-5), a costante
-# di modulo come `_RIGA_INSERT`: il presidio sul DB provvisto la pianifica con
-# `EXPLAIN`, cosi' un parametro rinominato e' un test rosso e non un 500 sul
-# primo «Abbina e registra».
-_POSTA_RIGA_TARDIVA = """
-    SELECT movimento_id, riga_id, importo, esito
-      FROM pagamenti.fn_posta_riga_tardiva(
-           p_riga_id            := %s,
-           p_fattura_id         := %s,
-           p_billing_account_id := %s,
-           p_scadenza_id        := %s,
-           p_forzata            := %s,
-           p_motivo_forzatura   := %s
-      )
 """
 
 # 🔴 LE CHIAVI SONO IL `campo_sorgente` DEL SEED, NON IL `codice` LOGICO — e la
@@ -810,15 +855,43 @@ _JSONB_COLS = (
 # stringa SQL. Il giorno in cui qualcuno chiamasse questi metodi con delle
 # chiavi che arrivano da un payload, la differenza fra le due sarebbe una
 # SQL injection.
+# ⚠️ Specchio delle quattro colonne di `pagamenti.fn_modifica_distinta`: `meta`
+#    ne e' uscito col giro 2a (il verbo non lo riceve).
 _COLONNE_DISTINTA_AGGIORNABILI = frozenset(
     {"data_contabile", "data_registrazione", "ente_incasso_id",
-     "importo_dichiarato", "meta"}
+     "importo_dichiarato"}
 )
 _COLONNE_RIGA_AGGIORNABILI = frozenset(
     {"importo", "riferimento_ente", "data_pagamento", "data_valuta",
      "data_operazione", "fattura_id", "billing_account_id", "scadenza_id",
      "forzata", "motivo_forzatura", "motivo_sospeso", "meta"}
 )
+
+
+# Scopo: Serializza in JSON un valore che porta importi `Decimal`, scrivendoli
+#        come NUMERI JSON con le loro cifre esatte (`60.00`, non `"60.00"` ne'
+#        `60.0`).
+# ⚠️ `json.dumps(default=str)` li scriverebbe come TESTO, e un verbo che
+#    controlla `jsonb_typeof(...) = 'number'` li rifiuta; un `float` perderebbe
+#    cifre oltre la quindicesima. ⭐ Il modulo `json` non sa emettere un numero
+#    da un tipo suo, quindi la forma si compone qui: le stringhe passano da
+#    `json.dumps`, che le quota e le scappa.
+# ⚠️ Il solo `pagamenti.fn_ripensa_righe` lo chiede oggi: al secondo verbo che
+#    vuole numeri in un jsonb diventa un building block di `sql_write_helpers`.
+def _json_con_numeri(valore: Any) -> str:
+    if isinstance(valore, dict):
+        return "{" + ", ".join(
+            f"{json.dumps(str(chiave))}: {_json_con_numeri(v)}" for chiave, v in valore.items()
+        ) + "}"
+    if isinstance(valore, (list, tuple)):
+        return "[" + ", ".join(_json_con_numeri(v) for v in valore) + "]"
+    if isinstance(valore, Decimal):
+        if not valore.is_finite():
+            raise ValueError(f"importo non finito: {valore}")
+        return format(valore, "f")
+    if isinstance(valore, date):
+        return json.dumps(valore.isoformat())
+    return json.dumps(valore)
 
 
 class PagamentiRepository:
@@ -997,64 +1070,52 @@ class PagamentiRepository:
     #  Distinte — scrittura
     # ══════════════════════════════════════════════════════════════
 
-    # Scopo: Apre (o ritrova) la distinta manuale dell'operatore.
+    # Scopo: Apre (o ritrova) la distinta manuale dell'operatore, dal verbo
+    #        `pagamenti.fn_apri_distinta` (giro 2a della revisione pagamenti).
     # ⭐ E' un GET **or** CREATE, e la chiave di riuso comprende CHI STA
-    #    LAVORANDO oltre alla giornata e al canale: due operatori non si
-    #    contendono la stessa distinta, e il lock che sarebbe servito a
-    #    governarla non si costruisce.
-    # ⛔ L'operatore NON si passa: lo mette la funzione dall'identita' della
-    #    connessione. Passarlo dal backend sarebbe una seconda verita'.
-    # ⛔ E l'EMITTENTE NON SI RISOLVE QUI (D4 del brief distinta-numerata-sul-
-    #    registro, 2026-09-17): `p_emittente_fiscale_id` (PK) e' cio' che il
-    #    chiamante SA — la scelta di un form — e viaggia com'e', `NULL`
-    #    compreso. I quattro livelli (dato → canale → operatore in sessione →
-    #    rifiuto `E_CONTABILE_EMITTENTE_OBBLIGATORIO`) vivono in
-    #    `pagamenti.fn_get_emittente_distinta`, e sono la CHIAVE DI RIUSO della
-    #    madre prima ancora dell'INSERT: un secondo risolutore in Python
-    #    sarebbe la seconda sede della stessa regola, e la manuale smetterebbe
-    #    di essere il lotto di lavoro dell'operatore.
+    #    LAVORANDO oltre alla giornata e al canale: la regola vive nel building
+    #    block del DB che il verbo chiama, non qui.
+    # ⛔ Specie, stato e `meta` NON si passano (R-G2a-1): la distinta che una
+    #    persona apre e' `MANUALE` e nasce in `BOZZA` per costruzione del verbo.
+    # ⭐ Il totale dichiarato entra nella STESSA chiamata: fino al giro 2a era
+    #    una seconda scrittura tenuta insieme da `transaction.atomic`, e una
+    #    distinta nata senza il suo dichiarato aveva una quadratura muta.
+    # ⛔ L'EMITTENTE NON SI RISOLVE QUI (D4 del brief distinta-numerata-sul-
+    #    registro): `p_emittente_fiscale_id` (PK) viaggia com'e', `NULL`
+    #    compreso; i livelli di risoluzione vivono in
+    #    `pagamenti.fn_get_emittente_distinta`.
     # ⚠️ Il valore di ritorno e' il solo `id`: «creata» e «riaperta» non si
     #    distinguono dalla chiamata — si leggono dal dettaglio (ha righe o no).
-    def get_or_create_distinta(
+    def apri_distinta(
         self,
         *,
         centro_riscossione_id: int,
         data_contabile: date,
-        data_registrazione: date | None = None,
         ente_incasso_id: int | None = None,
+        importo_dichiarato: Decimal | None = None,
+        data_registrazione: date | None = None,
         emittente_fiscale_id: int | None = None,
-        codice_stato_interno: str = "BOZZA",
-        origine: str = "MANUALE",
-        meta: str = "{}",
     ) -> int:
-        sql = """
-            SELECT pagamenti.fn_get_or_create_vendite_contabile(
+        return int(esegui_verbo(
+            """
+            SELECT pagamenti.fn_apri_distinta(
                 p_centro_riscossione_id := %s,
                 p_data_contabile        := %s,
-                p_data_registrazione    := COALESCE(%s, (SELECT script.fn_data_operativa())),
                 p_ente_incasso_id       := %s,
-                p_emittente_fiscale_id  := %s,
-                p_codice_stato_interno  := %s,
-                p_meta                  := %s::jsonb,
-                p_origine               := %s
+                p_importo_dichiarato    := %s,
+                p_data_registrazione    := %s,
+                p_emittente_fiscale_id  := %s
             )
-        """
-        with connection.cursor() as cursor:
-            cursor.execute(
-                sql,
-                [
-                    int(centro_riscossione_id),
-                    data_contabile,
-                    data_registrazione,
-                    ente_incasso_id,
-                    emittente_fiscale_id,
-                    codice_stato_interno,
-                    meta,
-                    origine,
-                ],
-            )
-            row = cursor.fetchone()
-        return int(row[0])
+            """,
+            [
+                int(centro_riscossione_id),
+                data_contabile,
+                ente_incasso_id,
+                importo_dichiarato,
+                data_registrazione,
+                emittente_fiscale_id,
+            ],
+        ))
 
     # Scopo: Verifica che OGNI nome di colonna di una scrittura sia nella
     #        whitelist del suo oggetto — UPDATE e INSERT, stesso cancello.
@@ -1085,43 +1146,34 @@ class PagamentiRepository:
         cls._verifica_colonne(campi, consentite, metodo)
         return sql_set_clause(campi, allowed=consentite, jsonb=_JSONB_COLS)
 
-    # Scopo: Aggiorna i campi che una persona compila sulla testata.
-    # ⛔ Lo stato NON passa di qui: cambiarlo e' un'azione, e la matrice delle
-    #    transizioni ha un guard suo che va fatto parlare.
-    # Risultato: numero di righe toccate (0 = distinta inesistente o fuori
-    #        perimetro, e il service lo traduce in 404).
-    def update_distinta(self, contabile_id: int, campi: dict[str, Any]) -> int:
-        if not campi:
-            return 0
-        set_clause, params = self._set_clause(
-            campi, _COLONNE_DISTINTA_AGGIORNABILI, "update_distinta"
+    # Scopo: Modifica i campi che una persona compila sulla testata, dal verbo
+    #        `pagamenti.fn_modifica_distinta(p_contabile_id, p_dati jsonb)`
+    #        (R-G2a-2): il delta viaggia come jsonb, le colonne ammesse le dice
+    #        il DB (`E_CAMPO_NON_AMMESSO` fuori elenco).
+    # ⛔ Lo stato NON passa di qui: cambiarlo e' un'azione, col suo verbo.
+    # ⚠️ La whitelist qui resta l'ultimo cancello prima del trasporto: una
+    #    chiave fuori elenco e' un chiamante rotto, e lo dice il modulo.
+    # ⚠️ La distinta fuori perimetro e' `E_CONTABILE_NON_TROVATA`, quella non in
+    #    bozza o non manuale `E_CONTABILE_NON_MODIFICABILE`: li solleva il verbo.
+    def modifica_distinta(self, contabile_id: int, campi: dict[str, Any]) -> None:
+        self._verifica_colonne(campi, _COLONNE_DISTINTA_AGGIORNABILI, "modifica_distinta")
+        esegui_verbo(
+            "SELECT pagamenti.fn_modifica_distinta(%s, %s::jsonb)",
+            [int(contabile_id), campi_jsonb(campi)],
         )
-        params.append(int(contabile_id))
-        sql = f"""
-            UPDATE pagamenti.vendite_contabili
-               SET {set_clause}
-             WHERE id = %s
-        """  # noqa: S608 — SET da _set_clause su whitelist _COLONNE_DISTINTA_AGGIORNABILI, valori come parametri
-        with connection.cursor() as cursor:
-            cursor.execute(sql, params)
-            return cursor.rowcount
 
-    # Scopo: Cambia lo stato della distinta risolvendo il codice a catalogo.
-    # ⚠️ Un UPDATE solo: la transizione la giudicano i guard del database
-    #    (matrice, quadratura col dichiarato, riapertura solo se MANUALE,
-    #    chiusura con righe ancora pronte). Il backend non li replica.
-    def set_stato_distinta(self, contabile_id: int, codice_stato_interno: str) -> int:
-        sql = """
-            UPDATE pagamenti.vendite_contabili c
-               SET stato_id = st.id
-              FROM pagamenti.vendite_contabili_stati st
-             WHERE c.id = %s
-               AND st.codice_interno = %s
-               AND st.attivo IS TRUE
-        """
+    # Scopo: Cambia lo stato della distinta, dal verbo
+    #        `pagamenti.fn_cambia_stato_distinta(p_contabile_id, p_stato)`
+    #        (R-G2a-3).
+    # ⭐ Il verbo o scrive o solleva (ritorna `void`): il conteggio delle righe
+    #    toccate che il service controllava non esiste piu'. La transizione la
+    #    giudicano i guard della tabella, coi loro codici.
+    def cambia_stato_distinta(self, contabile_id: int, codice_stato_interno: str) -> None:
         with connection.cursor() as cursor:
-            cursor.execute(sql, [int(contabile_id), codice_stato_interno])
-            return cursor.rowcount
+            cursor.execute(
+                "SELECT pagamenti.fn_cambia_stato_distinta(%s, %s)",
+                [int(contabile_id), codice_stato_interno],
+            )
 
     # ══════════════════════════════════════════════════════════════
     #  Righe
@@ -1134,7 +1186,7 @@ class PagamentiRepository:
     #    dire quali righe restano indietro e non puo' farlo su una pagina.
     def list_righe(self, contabile_id: int) -> list[RigaContabileRow]:
         self._guard_canale_sistema("list_righe")
-        sql = _sql_con_elimina(_RIGHE_DISTINTA_ATTIVE_SQL, "ORDER BY id")
+        sql = _sql_con_azioni(_RIGHE_DISTINTA_ATTIVE_SQL, "ORDER BY id")
         with connection.cursor() as cursor:
             cursor.execute(sql, [int(contabile_id)])
             rows = rows_to_list(cursor)
@@ -1198,7 +1250,7 @@ class PagamentiRepository:
             order_clause=ordinamento,
             limit=limit,
             offset=offset,
-            dopo_pagina=_sql_con_elimina,
+            dopo_pagina=_sql_con_azioni,
         )
         return [cast(RigaContabileRow, row) for row in rows], total
 
@@ -1225,7 +1277,7 @@ class PagamentiRepository:
     #    c'era modo di produrne una dall'app; adesso c'e'.
     def get_riga(self, riga_id: int) -> RigaContabileRow | None:
         self._guard_canale_sistema("get_riga")
-        sql = _sql_con_elimina(f"""
+        sql = _sql_con_azioni(f"""
             {_RIGA_SELECT}
             WHERE r.id = %s
               AND r.attivo IS TRUE
@@ -1777,9 +1829,13 @@ class PagamentiRepository:
         #    Una riga DA_ABBINARE sotto una distinta ANNULLATA restava qui per
         #    sempre, con ogni azione spenta (brief-db-righe-distinta-annullata-
         #    fuori-dalle-code §1). La condizione e' la bandiera del catalogo,
-        #    non `NOT is_final`: sotto una CHIUSA le sospese si lavorano ancora
-        #    (la tardiva, D20-b). ⚠️ `IS TRUE`: con la LEFT JOIN, uno stato non
-        #    letto non si dice «lavorabile» (fail-closed, come il default).
+        #    non `NOT is_final`. ⭐ Dal giro 2b (Q20 (a)) e' falsa anche sotto
+        #    una CHIUSA: nessuna riga di una distinta registrata si lavora piu'
+        #    — le sospese sono diventate incasso da attribuire e si risolvono
+        #    ripensandole, dall'elenco degli incassi da risolvere. Qui la
+        #    bandiera vuol dire «si lavora», non «non e' annullata» (R-G2b-11).
+        #    ⚠️ `IS TRUE`: con la LEFT JOIN, uno stato non letto non si dice
+        #    «lavorabile» (fail-closed, come il default).
         conditions = [
             "r.attivo IS TRUE",
             "rs.codice_interno = ANY(%s)",
@@ -1811,7 +1867,7 @@ class PagamentiRepository:
             order_clause=ordinamento,
             limit=limit,
             offset=offset,
-            dopo_pagina=_sql_con_elimina,
+            dopo_pagina=_sql_con_azioni,
         )
         return [cast(RigaCodaRow, row) for row in rows], total
 
@@ -2158,43 +2214,35 @@ class PagamentiRepository:
             row = cursor.fetchone()
         return int(row[0]) if row else None
 
-    # Scopo: Registra l'atto di sistemazione.
-    # ⭐ Un `INSERT`, non una funzione madre: una scrittura sola non ha bisogno
-    #    di una madre, e inventarne una avrebbe aggiunto un oggetto che non
-    #    garantisce niente in piu'.
-    # ⚠️ Nasce in `BOZZA` (default di colonna): registrare una decisione non e'
-    #    ancora eseguirla — il denaro si muove alla conferma.
-    def create_sistemazione(
+    # Scopo: Registra l'atto di sistemazione, dal verbo
+    #        `pagamenti.fn_crea_sistemazione` (R-G1-1, giro 1 della revisione
+    #        pagamenti): la tabella e' in sola lettura per l'applicazione.
+    # ⛔ Azienda e cliente NON si passano: il verbo li ricava dall'intestazione
+    #    della fattura d'origine (`script.fn_get_fattura_intestazione`), la
+    #    stessa regola che il guard dell'atto pretende. Niente `meta`.
+    # ⚠️ Nasce in `BOZZA`: registrare una decisione non e' ancora eseguirla —
+    #    il denaro si muove alla conferma.
+    def crea_sistemazione(
         self,
         *,
+        fattura_origine_id: int,
         destinazione: str,
         importo: Decimal,
-        fattura_origine_id: int,
-        cliente_soggetto_ruolo_id: int,
-        emittente_soggetto_ruolo_id: int,
         fattura_destinazione_id: int | None = None,
         motivo: str | None = None,
-        meta: str = "{}",
     ) -> int:
-        sql = """
-            INSERT INTO pagamenti.sistemazioni (
-                destinazione, importo, fattura_origine_id, fattura_destinazione_id,
-                cliente_soggetto_ruolo_id, emittente_soggetto_ruolo_id, motivo, meta
+        return int(esegui_verbo(
+            """
+            SELECT pagamenti.fn_crea_sistemazione(
+                p_fattura_origine_id      := %s,
+                p_destinazione            := %s,
+                p_importo                 := %s,
+                p_fattura_destinazione_id := %s,
+                p_motivo                  := %s
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s::jsonb)
-            RETURNING id
-        """
-        with connection.cursor() as cursor:
-            cursor.execute(
-                sql,
-                [
-                    destinazione, importo, int(fattura_origine_id),
-                    fattura_destinazione_id, int(cliente_soggetto_ruolo_id),
-                    int(emittente_soggetto_ruolo_id), motivo, meta,
-                ],
-            )
-            row = cursor.fetchone()
-        return int(row[0])
+            """,
+            [int(fattura_origine_id), destinazione, importo, fattura_destinazione_id, motivo],
+        ))
 
     # Scopo: Un atto di sistemazione, con i display field di chi lo legge.
     def get_sistemazione(self, sistemazione_id: int) -> dict[str, Any] | None:
@@ -2326,42 +2374,50 @@ class PagamentiRepository:
         return row[0] if row else None
 
     # ══════════════════════════════════════════════════════════════
-    #  La madre del posting
+    #  La registrazione e il ripensamento (giro 2b)
     # ══════════════════════════════════════════════════════════════
 
-    # Scopo: Registra la distinta — trasforma in movimenti contabili le righe
-    #        pronte a diventarlo, e chiude la distinta.
+    # Scopo: Registra la distinta — trasforma in movimenti le righe abbinate e
+    #        le sospese, e la chiude SEMPRE (Q10 (a) del brief revisione
+    #        pagamenti): le abbinate diventano `POSTATA`, le sospese incasso
+    #        `DA_ATTRIBUIRE`, le scartate restano senza movimento.
     # ⭐ UNA SOLA `SELECT`, quindi atomica per costruzione: l'atomicita' e'
-    #    DENTRO la funzione. ⛔ Nessun `transaction.atomic()` attorno a piu'
-    #    statement, nessun ciclo che posta le righe una a una.
-    # ⚠️ `righe_attese` e `totale_atteso` sono la DICHIARAZIONE di chi conferma
-    #    (quante righe pronte aveva davanti e per che totale): sono facoltativi
-    #    ma LEGATI — o tutti e due o nessuno. Mezza dichiarazione non si puo'
-    #    verificare, e accettarla significherebbe registrare senza controllo
-    #    credendo di averlo fatto.
-    # ⭐ Non solleva su «niente da registrare»: risponde `NULLA_DA_POSTARE` ed
-    #    e' un esito, non un errore. Il backend lo passa senza interpretarlo.
+    #    DENTRO il verbo. ⛔ Nessun ciclo che posta le righe una a una.
+    # ⚠️ La DICHIARAZIONE e' OBBLIGATORIA e ha due coppie (Q26 (a), R-G2b-1):
+    #    righe e totale delle abbinate, righe e totale delle sospese. Con la
+    #    quadratura fissano la partizione intera del denaro (alla fattura, da
+    #    attribuire, scartato): se una riga e' cambiata sotto, il verbo rifiuta
+    #    PRIMA di scrivere (`E_CONTABILE_DICHIARAZIONE_NON_CORRISPONDE`).
+    # ⭐ Non solleva su «niente da registrare»: risponde `NULLA_DA_POSTARE`, e
+    #    la distinta e' chiusa lo stesso.
     def posta_contabile(
         self,
         *,
         contabile_id: int,
-        righe_attese: int | None = None,
-        totale_atteso: Decimal | None = None,
+        righe_abbinate: int,
+        totale_abbinate: Decimal,
+        righe_sospese: int,
+        totale_sospese: Decimal,
     ) -> RicevutaPosting:
         sql = """
-            SELECT movimenti_creati, righe_postate, righe_saltate,
-                   totale_postato, esito
+            SELECT movimenti_creati, righe_postate, righe_da_attribuire,
+                   righe_scartate, totale_postato, totale_da_attribuire, esito
               FROM pagamenti.fn_posta_contabile(
-                   p_contabile_id  := %s,
-                   p_righe_attese  := %s,
-                   p_totale_atteso := %s
+                   p_contabile_id    := %s,
+                   p_righe_abbinate  := %s,
+                   p_totale_abbinate := %s,
+                   p_righe_sospese   := %s,
+                   p_totale_sospese  := %s
               )
         """
         with connection.cursor() as cursor:
-            cursor.execute(sql, [int(contabile_id), righe_attese, totale_atteso])
+            cursor.execute(
+                sql,
+                [int(contabile_id), righe_abbinate, totale_abbinate, righe_sospese, totale_sospese],
+            )
             rows = rows_to_list(cursor)
-        # La funzione ritorna sempre una riga: se non ci fosse, il contratto
-        # sarebbe cambiato sotto e tacere sarebbe la cosa peggiore.
+        # Il verbo ritorna sempre una riga: se non ci fosse, il contratto sarebbe
+        # cambiato sotto e tacere sarebbe la cosa peggiore.
         ErrorManager.require(
             bool(rows),
             code=_E_CHIAMATA,
@@ -2371,91 +2427,109 @@ class PagamentiRepository:
         )
         return rows[0]  # type: ignore[return-value]
 
-    # Scopo: La registrazione TARDIVA di una riga (D20-b, P-5): una `SOSPESA`
-    #        sotto una distinta gia' registrata si abbina E si registra nello
-    #        stesso gesto — movimento scritto, riga a `POSTATA`, distinta che
-    #        resta `CHIUSA`.
-    # ⭐ UNA SOLA `SELECT` sulla madre, come per il posting: i tre statement
-    #    (riga → ABBINATA coi guard dell'abbinamento, movimento, riga → POSTATA)
-    #    e la porta della quarta mossa (GUC transazionale) stanno DENTRO la
-    #    funzione. ⛔ Nessun `abbina_riga` + `set_stato_riga` da qui: sotto una
-    #    CHIUSA il secondo verrebbe rifiutato, e il primo resterebbe scritto.
-    # ⚠️ `forzata` e' il SECONDO TEMPO della capienza, intatto: il primo
-    #    tentativo arriva senza, il guard della rata rifiuta con
-    #    `E_RIGA_CONTABILE_CAPIENZA_SUPERATA` (`confirm_and_retry`), e la
-    #    conferma torna qui come `forzata = true`.
-    # ⛔ Nessun `NULLA_DA_POSTARE`: una tardiva su una riga che non si puo'
-    #    registrare e' un RIFIUTO della madre (`E_RIGA_CONTABILE_TARDIVA_*`),
-    #    non un esito — chi preme ha identificato quel denaro.
-    def posta_riga_tardiva(
-        self,
-        *,
-        riga_id: int,
-        fattura_id: int,
-        billing_account_id: int,
-        scadenza_id: int | None,
-        forzata: bool,
-        motivo_forzatura: str | None,
-    ) -> RicevutaTardiva:
-        self._guard_canale_sistema("posta_riga_tardiva")
+    # Scopo: La DICHIARAZIONE che l'anteprima mostra e che chi registra rimanda
+    #        indietro (Q26 (a)): righe e totale delle abbinate, righe e totale
+    #        delle sospese — le righe attive che alla registrazione diventano
+    #        movimento, divise da dove vanno.
+    # ⭐ Letta sulle STESSE bandiere del catalogo che il nucleo
+    #    `pagamenti.fn_registra_distinta_interna` confronta: lo stato di
+    #    partenza ha `codice_interno_alla_registrazione`, e lo stato d'arrivo
+    #    `richiede_abbinamento` (alla fattura) oppure no (da attribuire).
+    #    ⛔ Nessun letterale di stato: con un letterale la dichiarazione
+    #    dell'anteprima e quella che il DB verifica potrebbero divergere, e la
+    #    registrazione verrebbe rifiutata su numeri che l'operatore ha visto.
+    # ⚠️ Gli importi partono da 0 e non da NULL, come nel nucleo: il confronto
+    #    e' `IS DISTINCT FROM`, e un NULL dichiarato contro uno 0 calcolato
+    #    sarebbe un rifiuto su una distinta vuota.
+    def get_dichiarazione_registrazione(self, contabile_id: int) -> dict[str, Any]:
+        self._guard_canale_sistema("get_dichiarazione_registrazione")
+        sql = """
+            SELECT COUNT(*) FILTER (WHERE arrivo.richiede_abbinamento IS TRUE)::int
+                       AS righe_abbinate,
+                   COALESCE(SUM(r.importo) FILTER (WHERE arrivo.richiede_abbinamento IS TRUE), 0)
+                       AS totale_abbinate,
+                   COUNT(*) FILTER (WHERE arrivo.richiede_abbinamento IS NOT TRUE)::int
+                       AS righe_sospese,
+                   COALESCE(SUM(r.importo) FILTER (WHERE arrivo.richiede_abbinamento IS NOT TRUE), 0)
+                       AS totale_sospese
+              FROM pagamenti.vendite_contabili_righe r
+              JOIN pagamenti.vendite_contabili_righe_stati partenza ON partenza.id = r.stato_id
+              JOIN pagamenti.vendite_contabili_righe_stati arrivo
+                ON arrivo.codice_interno = partenza.codice_interno_alla_registrazione
+             WHERE r.contabile_id = %s
+               AND r.attivo IS TRUE
+        """
         with connection.cursor() as cursor:
-            cursor.execute(
-                _POSTA_RIGA_TARDIVA,
-                [
-                    int(riga_id), int(fattura_id), int(billing_account_id),
-                    scadenza_id, bool(forzata), motivo_forzatura,
-                ],
-            )
+            cursor.execute(sql, [int(contabile_id)])
             rows = rows_to_list(cursor)
-        # La madre risponde SEMPRE una riga, o solleva: senza righe il contratto
-        # e' cambiato sotto, e tacere su un gesto che ha scritto un movimento e'
-        # la cosa peggiore.
-        ErrorManager.require(
-            bool(rows),
-            code=_E_CHIAMATA,
-            message="La registrazione tardiva non ha prodotto nessuna ricevuta.",
-            detail="pagamenti.fn_posta_riga_tardiva non ha restituito righe.",
-            function_name=f"{_FN}.posta_riga_tardiva",
-        )
-        return rows[0]  # type: ignore[return-value]
+        return rows[0]
 
-    # Scopo: La CORREZIONE GUIDATA (Q-7) — apre una distinta nuova con le righe
-    #        di segno opposto gia' dentro.
-    # ⭐ UNA SOLA `SELECT` sulla madre, come le altre tre: la distinta e le sue N
-    #    righe nascono atomiche per costruzione. ⛔ Nessun ciclo nel service —
-    #    produrrebbe una distinta a meta' se qualcosa si rompe a meta' elenco,
-    #    cioe' esattamente il documento che nessuno sa piu' leggere.
-    # ⛔ E non e' uno «storno»: `STORNATA` e' stata ritirata dal catalogo il
-    #    21/08, e rimetterne la parola riaprirebbe una porta che il lotto 2 ha
-    #    chiuso. Si chiama correzione.
-    # ⭐ Non solleva su «niente da correggere»: risponde `NULLA_DA_CORREGGERE`
-    #    con `contabile_id` a NULL, ed e' un ESITO — il backend lo passa senza
-    #    interpretarlo, come gia' fa con `NULLA_DA_POSTARE`.
-    def crea_distinta_correzione(
+    # Scopo: Il RIPENSAMENTO (R-G2b-4): righe di una distinta registrata che non
+    #        si modificano — si ripensano. Il verbo apre una distinta nuova, ci
+    #        scrive lo storno di ogni riga che aveva un movimento e le
+    #        destinazioni dove quel denaro va davvero, e la registra: esce
+    #        `CHIUSA` nello stesso gesto.
+    # ⭐ UNA SOLA `SELECT`, atomica per costruzione: storni, destinazioni,
+    #    movimenti e chiusura stanno dentro `pagamenti.fn_ripensa_righe`.
+    #    ⛔ Nessun ciclo nel service, che lascerebbe una distinta a meta'.
+    # ⚠️ `ripensamenti` e' l'elenco `[{contabile_riga_id, destinazioni: [...]}]`
+    #    gia' letto dal service: qui si TRASPORTA come jsonb, con gli importi
+    #    come NUMERI JSON (`_json_con_numeri`): il verbo rifiuta un importo
+    #    testo, e un float ne perderebbe le cifre. Che cosa una
+    #    destinazione contenga, e che la somma quadri con la riga, lo giudica
+    #    il verbo (`E_RIGA_CONTABILE_RIPENSAMENTO_NON_QUADRA`).
+    # ⚠️ `data_contabile` vuota = il giorno operativo: lo decide il verbo.
+    def ripensa_righe(
         self,
         *,
         contabile_id: int,
+        ripensamenti: list[dict[str, Any]],
+        motivo: str,
         data_contabile: date | None = None,
-        motivo: str | None = None,
-    ) -> dict[str, Any]:
-        self._guard_canale_sistema("crea_distinta_correzione")
+    ) -> RicevutaRipensamento:
+        self._guard_canale_sistema("ripensa_righe")
         sql = """
-            SELECT contabile_id, righe_create, righe_saltate, esito
-              FROM pagamenti.fn_crea_distinta_correzione(
-                       %s, COALESCE(%s::date, (SELECT script.fn_data_operativa())), %s)
+            SELECT distinta_id, distinta_codice, righe_ripensate, righe_create,
+                   movimenti_creati, esito
+              FROM pagamenti.fn_ripensa_righe(
+                   p_contabile_id   := %s,
+                   p_ripensamenti   := %s::jsonb,
+                   p_motivo         := %s,
+                   p_data_contabile := %s
+              )
         """
         with connection.cursor() as cursor:
-            cursor.execute(sql, [int(contabile_id), data_contabile, motivo])
+            cursor.execute(
+                sql,
+                [int(contabile_id), _json_con_numeri(ripensamenti), motivo, data_contabile],
+            )
             rows = rows_to_list(cursor)
-        # La funzione risponde SEMPRE una riga, anche sul nulla da correggere.
-        # Se non lo facesse, il contratto sarebbe cambiato sotto — e tacere su
-        # un gesto che ha creato un documento e' la cosa peggiore.
         ErrorManager.require(
             bool(rows),
             code=_E_CHIAMATA,
-            message="La correzione non ha prodotto nessun esito.",
-            detail="pagamenti.fn_crea_distinta_correzione non ha restituito righe.",
-            function_name=f"{_FN}.crea_distinta_correzione",
+            message="Il ripensamento non ha prodotto nessuna ricevuta.",
+            detail="pagamenti.fn_ripensa_righe non ha restituito righe.",
+            function_name=f"{_FN}.ripensa_righe",
         )
-        return rows[0]
+        return rows[0]  # type: ignore[return-value]
 
+    # Scopo: CHIUDE LO SCARTO di una riga scartata sotto una distinta
+    #        registrata (R-G2b-5): il denaro che non era nostro e' stato
+    #        `RESTITUITA` o `SPIEGATA`. Si scrive una volta sola.
+    # ⭐ Un esito, non un cambio di stato: lo stato della riga resta. Se la
+    #    scartata era nostra non si chiude, si ripensa.
+    # Risultato: l'id della riga.
+    def chiudi_scartata(
+        self, *, contabile_riga_id: int, esito: str, nota: str | None = None,
+    ) -> int:
+        self._guard_canale_sistema("chiudi_scartata")
+        return int(esegui_verbo(
+            """
+            SELECT pagamenti.fn_chiudi_scartata(
+                p_contabile_riga_id := %s,
+                p_esito             := %s,
+                p_nota              := %s
+            )
+            """,
+            [int(contabile_riga_id), esito, nota],
+        ))

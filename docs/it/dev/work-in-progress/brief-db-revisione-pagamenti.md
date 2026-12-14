@@ -1,8 +1,13 @@
 # Brief DB — Revisione dello schema `pagamenti`: la documentazione, le segnalazioni di codice, i metadati
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-14
+## ⏭️ Chi riparte — aggiornato al 2026-12-14 (sera)
 
-**Riparte: il team BE/FE con R-G2b-1 … R-G2b-12** (§14.10), insieme a R-G1 e R-G2a. Il giro 2b è **chiuso**:
+**Riparte: la sessione DB** con le richieste che il team BE/FE ha lasciato (§14.14, **R-DB-1**: la
+definizione di lista dell'elenco degli incassi da risolvere; §14.15, **R-DB-2**, **R-DB-3** e **R-DB-4** dalla `/verifica`),
+poi il giro 3. Il team BE/FE ha fatto R-G1, R-G2a e
+R-G2b (§14.14), tranne **R-G2b-6** (l'elenco), che aspetta R-DB-1. **Da committare** il lavoro BE/FE (Tid).
+
+Prima, il giro 2b è **chiuso**:
 costruito e provato sullo scratch, applicato su dbdev (`20261214-01 … -26`, con D-G2b-1 (a), §14.13), pgTAP come
 app come previsto, compreso il caso 14a di `test-fondi-fattura`, `/verifica-db` eseguita, doc rigenerata (Tid,
 2026-12-14, §14.11 … §14.13). Per la sessione DB il prossimo è il giro 3; resta aperta Q27 (§14.9.10), che va al
@@ -35,25 +40,29 @@ Le segnalazioni di codice sono 59 (§6): 58 del censimento, una ritirata nel gir
 | 5-bis | ✅ Tid | Q20 (a): sotto una `CHIUSA` nessuna riga si tocca, ogni ripensamento è una distinta nuova (2026-12-13) | §10.3 | 5-pre |
 | 5 | ✅ sessione DB | Disegno e costruzione del giro 1 (la porta), con le segnalazioni 1 e 2 del §10.2 e il §10.3: provato sullo scratch (2026-12-14) | §13 | 4, 3-bis, 6 |
 | 5-ter | ✅ Tid | Giro 1 applicato, pgTAP verdi come app, `/verifica-db` eseguita, doc rigenerata (2026-12-14) | §13.5 | 5 |
-| 5-quater | team BE/FE ⏭️ | R-G1-1 … R-G1-5: la creazione dell'atto dal verbo, il livello `TUTTO` sugli endpoint, il permesso nel test Django | §13.4 | 5-ter |
+| 5-quater | ✅ team BE/FE | R-G1-1 … R-G1-5: la creazione dell'atto dal verbo, il livello `TUTTO` sugli endpoint, il permesso nel test Django (2026-12-14) | §13.4, §14.14 | 5-ter |
 | 6 | ✅ team BE/FE | R-1, il censimento delle scritture dirette sulle tabelle di `pagamenti`, e R-3, i lettori di fattura e cliente del movimento, in un passaggio solo (2026-12-13) | §10.2 | — |
 | 6-bis | ✅ team BE/FE | La verifica delle otto frasi applicative della guida riscritta (richiesta R-2): sette vere, la 8 corretta nella guida (2026-12-13) | §10.2 | 3 |
 | 7-pre | ✅ sessione DB | Disegno del giro 2, la proposta di dividerlo in 2a e 2b, Q21 … Q24 (2026-12-14) | §14 | 5-ter |
 | 7-bis | ✅ Tid | Q21 … Q24, tutte (a) come raccomandato (2026-12-14) | §14.4 | 7-pre |
 | 7-a | ✅ sessione DB | Giro 2a costruito e provato sullo scratch: tre verbi, quattro guard, sette lucchetti, sync e correzione con la porta, testata e legami in sola lettura, una fixture, 32 casi pgTAP nuovi (28, più quattro da `/verifica-db`) (2026-12-14) | §14.5 … §14.8 | 7-bis |
 | 7-b | ✅ Tid | Giro 2a applicato, pgTAP verdi come app, `/verifica-db` eseguita con D-G2a-1 (a), doc rigenerata (2026-12-14) | §14.7, §14.8 | 7-a |
-| 7-c | team BE/FE ⏭️ | R-G2a-1 … R-G2a-7: la distinta dai tre verbi, il livello `TUTTO`, i test Django sulle fixture | §14.6 | 7-b |
+| 7-c | ✅ team BE/FE | R-G2a-1 … R-G2a-7: la distinta dai tre verbi, il livello `TUTTO`, i test Django sulle fixture (2026-12-14) | §14.6, §14.14 | 7-b |
 | 7-d | ✅ sessione DB | Disegno di dettaglio del giro 2b, letto sul catalogo; Q25, Q26 (2026-12-14) | §14.9 | 7-b |
 | 7-e | ✅ Tid | Q25 (a) e Q26 (a), il via alla costruzione, il range `20261214-01 … -26` (2026-12-14) | §14.9.8 | 7-d |
 | 7-f | ✅ sessione DB | Giro 2b costruito e provato sullo scratch: registrazione dichiarata che chiude sempre, movimento da attribuire e immutabile, ripensamento, scartata chiusa, elenco; tardiva e correzione ritirate; 44 casi pgTAP nuovi (40, uno da `/verifica-db`, tre da D-G2b-1); `/verifica-db` eseguita; D-G2b-1 (a) costruita (2026-12-14) | §14.9.9 … §14.13 | 7-e |
 | 7-g | ✅ Tid | Giro 2b applicato, pgTAP come app come previsto (caso 14a di `test-fondi-fattura` compreso), `/verifica-db` eseguita, doc rigenerata (2026-12-14) | §14.11, §14.13 | 7-f |
-| 7-h | team BE/FE ⏭️ | R-G2b-1 … R-G2b-12: la dichiarazione in due coppie, tardiva e correzione ritirate, ripensamento, scartata chiusa, elenco, la superficie delle azioni per riga | §14.10 | 7-g |
+| 7-h | ✅ team BE/FE | R-G2b-1 … R-G2b-12: la dichiarazione in due coppie, tardiva e correzione ritirate, ripensamento, scartata chiusa, la superficie delle azioni per riga; **resta R-G2b-6** (l'elenco) (2026-12-14) | §14.10, §14.14 | 7-g |
+| 7-i | sessione DB ⏭️ | R-DB-1: la definizione di lista (`ui.lista_definizione` + colonne) su `pagamenti.vw_incassi_da_risolvere` | §14.14 | 7-h |
+| 7-l | team BE/FE | R-G2b-6: l'endpoint e la vista dell'elenco degli incassi da risolvere | §14.14 | 7-i |
+| 7-m | sessione DB ⏭️ | Dalla `/verifica` BE/FE: R-DB-2 (il rename della colonna «Abbinate»), R-DB-3 (la capienza del ripensamento nomina le destinazioni senza spazio), R-DB-4 (la descrizione di `E_SISTEMAZIONE_ANNULLO_NON_AMMESSO`) | §14.15 | — |
+| 7-n | team BE/FE | R-V-1 (il rename del contatore) e R-V-2 (la forzatura sulla sola destinazione rifiutata) | §14.15 | 7-m |
 | 7 | sessione DB ⏭️ | Giri 3-5 di codice, uno per tema: il prossimo è il giro 3 | §9, §12.3 | 7-g |
 | 8 | sessione DB | Il giro dei metadati (COMMENT) | §7, §9 | 7 |
 | 9 | team BE/FE | Le ricadute dei giri di codice | §10 | 7 |
 
 **Decisioni aperte di Tid:** Q27, l'atto del fondo
-quando la sua riga si registra come da attribuire (§14.9.10, raccomandata (a), per il giro 4). Decise: il caso 14a di `test-fondi-fattura` (confermato coi pgTAP come app, 2026-12-14), D-G2b-1 (a) il 2026-12-14 (§14.12, costruita al §14.13), Q25, Q26 il 2026-12-14 (§14.9.8), Q21 … Q24 (§14.4), D-G2a-1 (§14.8).
+quando la sua riga si registra come da attribuire (§14.9.10, raccomandata (a), per il giro 4). Decise: D-V-1 (c) «Abbinate» e D-V-2 (b) la sola destinazione rifiutata, il 2026-12-14 (§14.15, R-DB-2, R-DB-3), il caso 14a di `test-fondi-fattura` (confermato coi pgTAP come app, 2026-12-14), D-G2b-1 (a) il 2026-12-14 (§14.12, costruita al §14.13), Q25, Q26 il 2026-12-14 (§14.9.8), Q21 … Q24 (§14.4), D-G2a-1 (§14.8).
 **Da committare:** il giro 2b (changeSet `20261214-01 … -26`, CSV, pgTAP, guide, pagine `manual/`, questo brief). Il disegno del giro 2 e il giro 2a sono nel commit «Revisione pagamenti, giro 2a» del
 2026-12-14 (`dev/db-tid`). Il giro 1 col §10.3 e il §13 è nel commit «Revisione pagamenti, giro 1» del
 2026-12-14 (`dev/db-tid`). Il giro 0 è nel commit `654ebda46`, la rilettura e le decisioni in `d39b954bf`, la
@@ -2013,3 +2022,161 @@ Pagine `manual/` nuove: le due check e la superficie; riallineate: i due verbi, 
 provata prima dell'apply; sul catalogo le due viste sono `security_invoker=true`, la superficie ha la distinta in
 `JOIN`, il verbo e il guard chiamano le check, il registro ha le voci 23 e 24. Restano a Tid i pgTAP come app
 (§14.11, più i due di questo paragrafo), il caso 14a e la doc rigenerata.
+
+### 14.14 La risposta del team BE/FE ai giri 1, 2a e 2b (2026-12-14)
+
+Fatto sul branch `dev/backend-tid`, non committato. Test: `ZEROERP_TEST_DB_E2E=1 ./manage-test.sh apps.pagamenti`
+285 verdi sul DB vero; i presidi trasversali del core toccati (catalogo rotte, autospec, OpenAPI, codici dichiarati,
+pannello, PATCH vuota) verdi; FE: eslint, oxlint, `vitest` dei pagamenti (65), `check_i18n_keys`, i guard verdi.
+
+**Giro 1.**
+* **R-G1-1** ✅ `crea_sistemazione` chiama `fn_crea_sistemazione`; il codice che ricavava emittente e cliente è
+  ritirato, `meta` non si passa.
+* **R-G1-2** ✅ già vero: gli endpoint di creazione, conferma e annullo chiedevano `TUTTO`.
+* **R-G1-3** nessun intervento.
+* **R-G1-4** ✅ censimento: nessuna scrittura applicativa diretta sulle otto tabelle (fuori dai test). Le
+  scritture dirette che restano sono su `vendite_contabili_righe` (giro 3) e `enti_incasso` (fuori dal giro).
+* **R-G1-5** ✅ `test_rate_lista_db.py` concede `registra_distinta` nella fixture.
+
+**Giro 2a.**
+* **R-G2a-1 … 3** ✅ `apri_distinta` / `modifica_distinta` / `cambia_stato_distinta` del repository chiamano i tre
+  verbi; ritirati la seconda scrittura, il `transaction.atomic`, il controllo «zero righe toccate» e `meta`
+  (serializer di creazione e di PATCH compresi). Il dettaglio della distinta espone anche `stato_is_registrata`.
+* **R-G2a-4** ✅ già vero (`TUTTO` sui tre endpoint).
+* **R-G2a-6** ✅ i test DB aprono con `fn_apri_distinta` o `dbops.fn_pgtap_apri_distinta` (che serve anche a far
+  nascere una distinta `GENERATA`: l'origine non si cambia dopo la nascita), cambiano stato col verbo, registrano
+  con `dbops.fn_pgtap_registra_distinta`; dove il verbo chiede `TUTTO` la fixture lo concede con
+  `dbops.fn_pgtap_concedi_livello_area`. L'`EXPLAIN` è portato su `fn_apri_distinta`.
+
+**Giro 2b.**
+* **R-G2b-1** ✅ la registrazione manda le quattro voci, obbligatorie (`400` col campo che manca). L'anteprima
+  restituisce le stesse quattro voci (lette con la partizione del verbo) e `righe_senza_movimento`; la ricevuta ha
+  i campi nuovi. Il dialog lo dice: le sospese diventano incasso da attribuire, e il pulsante resta acceso anche a
+  vuoto (la registrazione chiude sempre).
+* **R-G2b-2, R-G2b-3** ✅ tardiva e correzione ritirate: endpoint, service, repository, test,
+  `CorreggiDistintaDialog.vue` (file rimosso), il modo «Abbina e registra» di `AbbinaRigaDialog`,
+  `CodaRigheSearchTable`, `DistintaDrawer`, `useAzioniRigaContabile`, i commenti di `vocabolari.js` e
+  `constants.js`, le chiavi i18n. Il **legame** delle correzioni storiche (`contabile_corretta_id`, §14.9.9) resta a
+  video nel drawer, in sola lettura.
+* **R-G2b-4** ✅ `POST distinte/<id>/ripensa/` (azione `registra_distinta`, Idempotency-Key) → `fn_ripensa_righe`.
+  ⚠️ Il verbo vuole l'importo come **numero** JSON: il repository scrive il jsonb con `_json_con_numeri`
+  (`Decimal` come numero con le sue cifre); diventa un BB di `sql_write_helpers` al secondo verbo che ne ha
+  bisogno. A video: `RipensaRigaDialog.vue` (una riga, più destinazioni, il residuo come aiuto e non come regola,
+  il doppio tempo della capienza sulle `FATTURA`).
+* **R-G2b-5** ✅ `POST righe/<id>/chiudi-scarto/` → `fn_chiudi_scartata`; a video `ChiudiScartoDialog.vue`.
+* **R-G2b-7, R-G2b-12** ✅ sotto una distinta registrata abbina e transizioni restano a video spenti col motivo
+  «si ripensa»; «Ripensa» e «Chiudi lo scarto» si accendono dal registro (`useAzioneRiga`) sulle colonne di
+  `vw_vendite_contabili_righe_azioni`, lette dal repository in `LEFT JOIN`. Una riga assente dalla vista ha il
+  motivo `NON_VISIBILE` (`pagamenti.righe.azioni_reason.non_visibile`). Le chiavi i18n dei motivi ci sono tutte.
+* **R-G2b-8** ✅ `error_policies_generated.py` rigenerato, ripieghi allineati (nuovi, cambiati, ritirati).
+* **R-G2b-9** ✅ i test Django riscritti sul ripensamento e sulla registrazione nuova.
+* **R-G2b-10** ✅ confermato: né BE né FE leggono `vendite_movimenti` direttamente.
+* **R-G2b-11** ✅ censimento fatto: il drawer separa annullata (`righe_lavorabili` falsa e `is_registrata` falsa) e
+  registrata (`stato_is_registrata`), e «registrata» non si legge più da `data_conferma`; la coda filtra
+  `righe_lavorabili IS TRUE`, quindi non mostra le righe registrate (si ripensano dal drawer); il composable separa
+  i due motivi.
+* **R-G2b-6** ⏳ **aspetta il DB.** L'elenco si costruisce come le altre liste (`ListaService`, `ListaConfigurabile`),
+  e la lista vuole la sua definizione a catalogo, che oggi non c'è.
+
+**Documentazione:** `api_pagamenti.md` (endpoint, codici, dipendenze), catalogo BB frontend (`useAzioniRigaContabile`)
+con l'indice rigenerato, catalogo BB backend (`_sql_con_azioni`). La guida `gestione-dei-pagamenti` è **coerente**:
+la sessione DB l'aveva già riscritta, e il comportamento a video la segue.
+
+#### La richiesta alla sessione DB
+
+* **R-DB-1** La definizione di lista dell'elenco degli incassi da risolvere: una riga di `ui.lista_definizione`
+  (codice proposto `pagamenti.incassi_da_risolvere`) sulla sorgente `pagamenti.vw_incassi_da_risolvere`, con le sue
+  `ui.lista_colonna` (almeno: `contabile_codice`, `data_contabile`, `riferimento_ente`, `data_pagamento`, `importo`,
+  `situazione`, `motivo_sospeso`), le colonne ordinabili e l'ordinamento di default (`data_contabile DESC`). Le due
+  colonne `chiusura_scarto_blocco_reason(_key)` servono al BE e non si mostrano. Fatto questo, il team BE/FE fa
+  R-G2b-6: l'endpoint `GET incassi-da-risolvere/`, la pagina con «Ripensa» (sempre acceso, R-G2b-6) e «Chiudi lo
+  scarto» dal kebab, la voce di menu.
+
+### 14.15 `/verifica` del lavoro BE/FE dei giri 1, 2a e 2b (2026-12-14)
+
+Sessione di revisione separata, sul codice non committato di §14.14. **Guide verificate** (`guide_coinvolte.py` sui
+file dei pagamenti): `gestione-dei-pagamenti` (35 oggetti) **coerente** con il codice — registrazione in due coppie
+che chiude sempre, righe ferme sotto la chiusa, ripensamento, chiusura dello scarto, superficie delle azioni; le
+altre guide trovate (anagrafiche, fatture, conti bancari, liste) toccano oggetti che il diff legge e non cambia.
+
+**Corretto:**
+
+* Il ripiego della superficie delle azioni (`pagamenti_repository._AZIONI_COLONNE`, riga assente da
+  `vw_vendite_contabili_righe_azioni`) scriveva in `*_blocco_reason` una **frase italiana** cablata nell'SQL al
+  posto del **codice macchina**: il contratto della colonna è il codice (`DISTINTA_NON_REGISTRATA`, …), e
+  `api_pagamenti.md` e §14.14 dicevano già `NON_VISIBILE`. Ora `NON_VISIBILE`. Test nuovo
+  `test_validata_e_tardiva_db.RipensamentoTests.test_una_riga_assente_dalla_superficie_esce_spenta` (rosso col
+  codice di prima, provato): il ramo fail-closed non aveva nessun test.
+* La voce `pagamenti.righe.azioni_reason.non_visibile` (it/en) diceva «ricarica la distinta»: il caso è una riga
+  che si vede mentre la sua distinta è fuori perimetro, e ricaricare non cambia niente. Riscritta.
+* `ApiRigaChiudiScarto`: gli esiti nello schema OpenAPI erano un secondo elenco letterale; ora leggono
+  `pagamenti_service.ESITI_SCARTO`.
+* Presidio nuovo `TestataTests.test_la_modifica_della_testata_passa_dal_verbo` (DB vero): il PATCH della testata
+  arriva a `fn_modifica_distinta` (importo `Decimal` come testo nel jsonb) e la distinta che non c'è è il 404 del
+  verbo. Prima lo provavano solo i mock.
+* Catalogo BB backend: `campi_jsonb` / `esegui_verbo` hanno `PagamentiRepository` fra i consumatori, con la nota su
+  `_json_con_numeri` (prima occorrenza della variante «importi come numeri»).
+
+**Provato e tenuto:** la `LEFT JOIN` sulla vista delle azioni scende sull'indice della riga (`id = r.id`, `EXPLAIN
+ANALYZE` sul DB provvisto): le due check girano sulle sole righe mostrate. La dichiarazione dell'anteprima usa le
+stesse bandiere e la stessa partizione del nucleo `fn_registra_distinta_interna`.
+
+**Da decidere (Tid):**
+
+* **D-V-1, il contatore «Registrabili».** `_TOTALI_LATERAL` conta `righe_registrabili` / `totale_registrabile`
+  sulle righe `is_postabile` (le sole `ABBINATA`), e la lista delle distinte (`DistinteSearchTable`) e il drawer lo
+  mostrano come «Registrabili N / M». Dal giro 2b registrando diventano movimento anche le sospese: il numero
+  racconta la regola di prima. È un lettore che il censimento R-G2b-11 non ha visto. Strade: (a) contarlo con la
+  partizione della registrazione (`codice_interno_alla_registrazione`, come l'anteprima), (b) ritirarlo dalla
+  lista e dal drawer, (c) lasciarlo col nome cambiato («Abbinate»). Tocca il contratto della lista e il seed della
+  colonna.
+* **D-V-2, la forzatura su più destinazioni.** Nel ripensamento a più destinazioni `FATTURA`, il secondo tempo
+  della capienza mette `forzata` e il suo motivo su **tutte** le destinazioni `FATTURA`, anche su quella che la
+  capienza l'aveva. Il DB non lo rifiuta, e la forzatura resta scritta dove non è servita. Per forzare la sola
+  destinazione rifiutata, il frontend dovrebbe sapere quale fosse dal contesto del 409.
+
+**Decise (Tid, 2026-12-14):**
+
+* **D-V-1 (c): il contatore si chiama «Abbinate».** Il conto resta quello di oggi (le righe `is_postabile`), che è
+  giusto: misura a che punto è l'abbinamento della distinta. Cosa succede registrando lo dice l'anteprima, al momento
+  del gesto. **Fatto subito:** l'etichetta a video (`pagamenti.distinte.col_righe_registrabili`: «Abbinate», «Matched
+  rows»), nella lista e nel drawer. **Resta il nome del campo**, che dice ancora «registrabili»: il suo contro-pezzo è
+  il seed della colonna (`ui.lista_colonna` 573), quindi lo rinomina prima il DB (**R-DB-2**) e il BE/FE segue
+  (**R-V-1**).
+* **D-V-2 (b): si forza la sola destinazione rifiutata.** La forzatura è una dichiarazione dell'operatore su
+  un'imputazione precisa: scritta dove non è servita, il dato di audit dice il falso. Oggi il 409 di
+  `E_RIGA_CONTABILE_CAPIENZA_SUPERATA` non dice quale destinazione abbia rifiutato: il `context` del guard della rata
+  (`scadenza_id`, `fattura_id`, …) è diagnosi per `dbops.error_log` e non arriva al client, e il DB non mette un
+  bersaglio. Il frontend non lo può sapere: **R-DB-3** al DB, poi **R-V-2** al BE/FE. Fino ad allora il
+  comportamento resta quello di oggi, senza ripieghi lato FE (dedurre la destinazione dalla frase non è un dato).
+
+#### Le richieste della `/verifica` alla sessione DB
+
+* **R-DB-2** Il rename della colonna del contatore nella lista delle distinte (`ui.lista_colonna` id 573, lista 50):
+  `codice` e `campo_sorgente` da `righe_registrabili` a `righe_abbinate`, `etichetta` «Abbinate», `etichetta_estesa`
+  «Quante righe sono abbinate a una fattura», `etichetta_i18n_key` `pagamenti.distinte.col_righe_abbinate`.
+  **Chi cambia per primo: il DB.** Fra il push DB e l'allineamento BE/FE la colonna esce vuota nella lista e
+  nell'export (il BE emette ancora `righe_registrabili`): il team BE/FE fa R-V-1 all'arrivo del push (`/arrivi-db`).
+* **R-DB-3** Il rifiuto della capienza nel ripensamento deve dire **quali** destinazioni non hanno spazio. Oggi il
+  guard `trgfn_vendite_contabili_righe_guard_rata` rifiuta alla **prima** riga che scavalca, e il 409 non la
+  identifica. La forma la sceglie la sessione DB; quella che proponiamo: `fn_ripensa_righe`, che già «controlla
+  tutto prima di scrivere», controlla la capienza di **tutte** le destinazioni `FATTURA` non forzate e rifiuta una
+  volta sola nominandole tutte, sul canale che il client già legge (i bersagli dell'envelope, `brief-db-bersaglio-errore`,
+  o un'altra forma esposta). Il guard della rata resta la rete per gli altri percorsi. Va deciso anche come si
+  identifica una destinazione quando due cadono sulla stessa fattura con rate diverse (la coppia fattura/rata, o la
+  posizione nell'array).
+* **R-DB-4** La descrizione di `E_SISTEMAZIONE_ANNULLO_NON_AMMESSO` in `config/codici_errore.csv` (e il commento che
+  ne deriva in `error_policies_generated.py` alla rigenerazione) nomina ancora come alternativa «la correzione guidata
+  (`fn_crea_distinta_correzione`)», ritirata col giro 2b: ora l'alternativa è il ripensamento delle righe della
+  distinta (`fn_ripensa_righe`). Il messaggio di ripiego del BE lo dice già; la doc API è allineata.
+
+#### Le ricadute sul team BE/FE, dopo il DB
+
+* **R-V-1** (dopo R-DB-2) Il rename in BE/FE: in `_TOTALI_LATERAL` di `pagamenti_repository.py` `righe_registrabili`
+  → `righe_abbinate` e `totale_registrabile` → `totale_abbinato`; `types.py`, i test che li costruiscono
+  (`test_pagamenti_service.py`, `test_validata_e_tardiva.py`, `test_riga_nasce_abbinata_ed_elimina.py`),
+  `api_pagamenti.md`; nel FE lo slot `#cell-righe_registrabili` di `DistinteSearchTable.vue`, il campo nel drawer
+  (`DistintaDrawer.vue`) e la chiave i18n `col_righe_registrabili` → `col_righe_abbinate` in it/en.
+* **R-V-2** (dopo R-DB-3) Il secondo tempo del ripensamento (`RipensaRigaDialog.vue`, `destinazionePerIlVerbo`) mette
+  `forzata` e `motivo_forzatura` sulle sole destinazioni che il 409 nomina; il dialog le mostra all'operatore prima
+  della conferma. Test: due destinazioni `FATTURA`, una sola senza spazio, e la forzatura scritta solo su quella.

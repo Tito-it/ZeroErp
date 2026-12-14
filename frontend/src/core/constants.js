@@ -595,9 +595,9 @@ export const MANAGE_ICONS = {
   UNDO: 'pi pi-undo',
   // La REGISTRAZIONE di un incasso — il gesto irreversibile che scrive un
   // movimento. Era un letterale nel solo «Registra» del drawer della distinta;
-  // dal 2026-09-19 lo legge anche «Abbina e registra» (la tardiva per riga,
-  // D20-b), e due lettori vogliono un nome (frontend-standards §«dove vive il
-  // nome di un'icona»).
+  // dal 2026-09-19 lo leggeva anche «Abbina e registra» (la tardiva, uscita
+  // col giro 2b della revisione pagamenti); il nome resta, come per ogni
+  // icona di un gesto (frontend-standards §«dove vive il nome di un'icona»).
   REGISTRA: 'pi pi-lock',
   // RISERVARE merce a qualcuno: il blocco manuale di magazzino (Lotto 3 R-5,
   // «Blocca merce» sulla disponibilita'), che FERMA gli scarichi degli altri
@@ -705,7 +705,8 @@ export const MANAGE_ICONS = {
   // `pi pi-folder-open` in LottoDrawer e FatturaDrawer.
   ARCHIVE: 'pi pi-folder-open',
   // Correzione di un documento registrato: si apre un documento NUOVO che
-  // rovescia il primo. ⛔ Non `CONVERSIONI` (`pi-sync`), che nel progetto
+  // rovescia il primo — oggi il RIPENSAMENTO di una riga contabile registrata
+  // (giro 2b), che apre una distinta nuova con lo storno. ⛔ Non `CONVERSIONI` (`pi-sync`), che nel progetto
   // significa un'altra cosa — la conversione fra unita' di misura: prendere in
   // prestito il nome di un'altra idea e' il modo in cui due gesti diversi
   // finiscono per sembrare lo stesso.

@@ -259,7 +259,7 @@ async function dopoConferma() {
 //    2026-08-31 non piu': il varco `CONFERMATA -> ANNULLATA` e' aperto per il
 //    solo `RIPORTO` (D-25), perche' e' l'unica destinazione che lascia dietro
 //    un FONDO — e un fondo si disfa solo da qui. Rimborso e compensazione
-//    lasciano una distinta, che si corregge con la correzione guidata.
+//    lasciano una distinta, le cui righe si ripensano (giro 2b).
 // ⭐ Qui si DISABILITA col motivo, non si nasconde: e' la regola del progetto —
 //    il permesso nasconde, lo STATO disabilita e spiega. Uno stato puo'
 //    cambiare, e un'azione sparita non dice a nessuno perche' non c'e'.

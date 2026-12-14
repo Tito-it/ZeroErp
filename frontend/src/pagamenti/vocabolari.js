@@ -98,8 +98,9 @@ export const DESTINAZIONE_CON_CANALE = 'RIMBORSO'
 
 // ⭐ L'unica destinazione che lascia dietro un FONDO invece di una distinta —
 //    ed e' la ragione per cui e' anche l'unica che si puo' annullare dopo la
-//    conferma: le altre due si disfano con la correzione guidata sulla loro
-//    distinta, che esiste gia'. Due strade per disfare lo stesso fatto e' il
+//    conferma: le altre due si disfano ripensando le righe della loro
+//    distinta, che esiste gia' (giro 2b: il ripensamento prende il posto della
+//    correzione guidata). Due strade per disfare lo stesso fatto e' il
 //    modo in cui due meccanismi cominciano a divergere.
 export const DESTINAZIONE_CON_FONDO = 'RIPORTO'
 
@@ -109,8 +110,8 @@ export const DESTINAZIONE_CON_FONDO = 'RIPORTO'
 // ⚠️ ANNULLATA e' terminale. ~~CONFERMATA e' terminale~~ 🔴 **non piu' dal
 //    2026-08-31**: il varco `CONFERMATA -> ANNULLATA` e' aperto per il SOLO
 //    `RIPORTO` (changeSet `20260831-66`, G-5). Su `RIMBORSO` e `COMPENSAZIONE`
-//    resta vero, e il rifiuto NOMINA la correzione guidata invece di dire
-//    «immutabile».
+//    resta vero, e il rifiuto NOMINA il ripensamento delle righe invece di
+//    dire «immutabile».
 export const STATI_SISTEMAZIONE = Object.freeze(['BOZZA', 'CONFERMATA', 'ANNULLATA'])
 export const STATO_SISTEMAZIONE_TERMINALI = Object.freeze(['CONFERMATA', 'ANNULLATA'])
 
@@ -130,16 +131,44 @@ export const STATO_SISTEMAZIONE_CONFERMATA = 'CONFERMATA'
 
 // ⭐ L'AZIONE DI PROCESSO che apre la registrazione — il codename di
 //    `config.azioni_processo` che il backend dichiara come `post_permission`
-//    su OGNI verbo che scrive un movimento: «Registra» la distinta e «Abbina e
-//    registra» la riga (la tardiva, D20-b). ⛔ Un solo nome: tre letterali in
-//    due file divergono al primo rename senza nessun errore, e il pulsante
-//    resterebbe visibile a chi il backend rifiuta.
+//    su OGNI verbo che scrive un movimento o chiude l'esito di una riga
+//    registrata: «Registra» la distinta, «Ripensa» e «Chiudi lo scarto» la
+//    riga (giro 2b; la tardiva e la correzione sono uscite). ⛔ Un solo nome:
+//    piu' letterali in piu' file divergono al primo rename senza nessun
+//    errore, e il pulsante resterebbe visibile a chi il backend rifiuta.
 export const AZIONE_REGISTRA_DISTINTA = 'registra_distinta'
+
+// ⭐ Le due AZIONI DI RIGA della riga contabile sotto una distinta registrata,
+//    iscritte nel registro `config.azioni_riga` (superficie
+//    `pagamenti.vw_vendite_contabili_righe_azioni`): `useAzioneRiga` legge da
+//    li' quali colonne portano il motivo. ⚠️ Sono codici del REGISTRO, non
+//    permessi: il permesso e' `AZIONE_REGISTRA_DISTINTA`.
+export const AZIONE_RIGA_RIPENSA = 'RIPENSA_RIGA_CONTABILE'
+export const AZIONE_RIGA_CHIUDI_SCARTO = 'CHIUDI_SCARTO_RIGA_CONTABILE'
+
+// ⭐ Le destinazioni di un RIPENSAMENTO — vocabolario chiuso del verbo
+//    (`pagamenti.fn_ripensa_righe`), senza tabella di catalogo: la fattura
+//    (con rata facoltativa e forzatura), l'incasso da attribuire (col motivo),
+//    il denaro non nostro. Una riga puo' andare a piu' destinazioni, e la
+//    somma e' l'importo della riga (Q25 (a)).
+export const DESTINAZIONE_RIPENSAMENTO = Object.freeze({
+  FATTURA: 'FATTURA',
+  DA_ATTRIBUIRE: 'DA_ATTRIBUIRE',
+  NON_NOSTRA: 'NON_NOSTRA',
+})
+export const TIPI_DESTINAZIONE_RIPENSAMENTO = Object.freeze(Object.values(DESTINAZIONE_RIPENSAMENTO))
+
+// ⭐ Gli esiti con cui si CHIUDE una scartata sotto una distinta registrata
+//    (`pagamenti.fn_chiudi_scartata`, Q24 (a)): il denaro restituito, o lo
+//    scarto spiegato. Vocabolario chiuso del verbo, senza catalogo.
+export const ESITI_SCARTO = Object.freeze(['RESTITUITA', 'SPIEGATA'])
 
 // ⭐ Gli esiti della REGISTRAZIONE — vocabolario chiuso della funzione madre
 //    (`fn_posta_contabile`), senza tabella di catalogo. ⛔ `NULLA_DA_POSTARE`
 //    NON e' un errore: e' la risposta vera di una distinta che non aveva righe
-//    registrabili, e va detta come **avviso** — un toast di successo su un
-//    gesto che non e' successo e' la bugia peggiore di tutto il cantiere.
+//    che scrivono un movimento, e va detta come **avviso** — un toast di
+//    successo su un gesto che non e' successo e' la bugia peggiore di tutto il
+//    cantiere. ⚠️ Dal giro 2b la distinta si CHIUDE comunque (Q10 (a): la
+//    chiusura e' una conseguenza della registrazione, anche a vuoto).
 export const ESITO_POSTATA = 'POSTATA'
 export const ESITO_NULLA_DA_POSTARE = 'NULLA_DA_POSTARE'
