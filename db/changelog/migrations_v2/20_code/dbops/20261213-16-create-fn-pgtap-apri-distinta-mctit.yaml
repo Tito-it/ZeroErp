@@ -1,0 +1,120 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# dbops.fn_pgtap_apri_distinta: la distinta di un test, da qualunque strada
+#   Brief: brief-db-revisione-pagamenti §14.5 (giro 2a).
+#
+# PERCHE'
+#   Col giro 2a pagamenti.fn_get_or_create_vendite_contabile e' un building
+#   block interno (niente EXECUTE all'app) e la testata della distinta e' di
+#   sola lettura per l'app. I pgTAP che girano come app aprivano la distinta di
+#   cui avevano bisogno chiamando il get-or-create: una distinta GENERATA legata
+#   a un lotto, una VALIDATA del fondo, una MANUALE in bozza. Il verbo
+#   dell'operatore (pagamenti.fn_apri_distinta) apre solo la MANUALE in bozza.
+#   La fixture ha la firma del get-or-create e lo chiama come proprietario:
+#   adattare un test e' cambiare il nome della funzione. La nascita la giudica
+#   comunque il guard della tabella (a10_guard_nascita): una strada e uno stato
+#   che nessun processo produce restano rifiutati anche qui.
+#   Stampo e cancello: dbops.fn_pgtap_scrivi_pagamenti (20261213-02).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/dbops/20261213-16-create-fn-pgtap-apri-distinta-mctit.yaml
+
+  - changeSet:
+      id: 20261213-16-create-fn-pgtap-apri-distinta
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        dbops.fn_pgtap_apri_distinta: la fixture che apre o riusa una distinta contabile con la firma
+        del get-or-create, chiamandolo come proprietario, col cancello dei dati di sviluppo.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION dbops.fn_pgtap_apri_distinta(
+                  p_centro_riscossione_id pagamenti.vendite_contabili.centro_riscossione_id%TYPE,
+                  p_data_contabile        pagamenti.vendite_contabili.data_contabile%TYPE,
+                  p_data_registrazione    pagamenti.vendite_contabili.data_registrazione%TYPE DEFAULT script.fn_data_operativa(),
+                  p_ente_incasso_id       pagamenti.vendite_contabili.ente_incasso_id%TYPE DEFAULT NULL::bigint,
+                  p_lotto_id              pagamenti.vendite_contabili_lotti.lotto_id%TYPE DEFAULT NULL::bigint,
+                  p_codice_stato_interno  text DEFAULT 'BOZZA'::text,
+                  p_meta                  pagamenti.vendite_contabili.meta%TYPE DEFAULT '{}'::jsonb,
+                  p_origine               pagamenti.vendite_contabili.origine%TYPE DEFAULT 'GENERATA'::character varying,
+                  p_emittente_fiscale_id  anagrafiche.emittenti_fiscali.id%TYPE DEFAULT NULL::bigint)
+              RETURNS pagamenti.vendite_contabili.id%TYPE
+              LANGUAGE plpgsql
+              VOLATILE
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_ambiente dbops.installazione.ambiente%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Fixture dei test: la distinta di cui il caso ha bisogno,
+                  --   GENERATA o MANUALE, dal
+                  --   building block del get-or-create chiamato come
+                  --   proprietario. Rende l'id.
+                  --
+                  -- Regole:
+                  --   - in PRODUZIONE: E_DATI_DI_SVILUPPO_IN_PRODUZIONE,
+                  --     prima di ogni scrittura;
+                  --   - tutto il resto: il get-or-create e i trigger della
+                  --     tabella, nascita compresa.
+                  -- =========================================================
+                  v_ambiente := script.fn_ambiente_installazione();
+                  IF NOT dbops.fn_dati_di_sviluppo_ammessi_su_valori(v_ambiente) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'dbops', 'dbops.fn_pgtap_apri_distinta',
+                          'E_DATI_DI_SVILUPPO_IN_PRODUZIONE',
+                          jsonb_build_object('ambiente', v_ambiente),
+                          NULL::uuid,
+                          v_ambiente);
+                  END IF;
+
+                  RETURN pagamenti.fn_get_or_create_vendite_contabile(
+                      p_centro_riscossione_id => p_centro_riscossione_id,
+                      p_data_contabile        => p_data_contabile,
+                      p_data_registrazione    => p_data_registrazione,
+                      p_ente_incasso_id       => p_ente_incasso_id,
+                      p_lotto_id              => p_lotto_id,
+                      p_codice_stato_interno  => p_codice_stato_interno,
+                      p_meta                  => p_meta,
+                      p_origine               => p_origine,
+                      p_emittente_fiscale_id  => p_emittente_fiscale_id);
+              END;
+              $function$;
+
+              REVOKE EXECUTE ON FUNCTION dbops.fn_pgtap_apri_distinta(pagamenti.vendite_contabili.centro_riscossione_id%TYPE, pagamenti.vendite_contabili.data_contabile%TYPE, pagamenti.vendite_contabili.data_registrazione%TYPE, pagamenti.vendite_contabili.ente_incasso_id%TYPE, pagamenti.vendite_contabili_lotti.lotto_id%TYPE, text, pagamenti.vendite_contabili.meta%TYPE, pagamenti.vendite_contabili.origine%TYPE, anagrafiche.emittenti_fiscali.id%TYPE) FROM PUBLIC;
+
+              COMMENT ON FUNCTION dbops.fn_pgtap_apri_distinta(pagamenti.vendite_contabili.centro_riscossione_id%TYPE, pagamenti.vendite_contabili.data_contabile%TYPE, pagamenti.vendite_contabili.data_registrazione%TYPE, pagamenti.vendite_contabili.ente_incasso_id%TYPE, pagamenti.vendite_contabili_lotti.lotto_id%TYPE, text, pagamenti.vendite_contabili.meta%TYPE, pagamenti.vendite_contabili.origine%TYPE, anagrafiche.emittenti_fiscali.id%TYPE) IS
+                  'Fixture dei test (pgTAP e test Django sul database vero): apre o riusa una distinta contabile '
+                  'con la firma di pagamenti.fn_get_or_create_vendite_contabile, che chiama come proprietario: '
+                  'il building block non e'' eseguibile dall''applicazione, e la testata e'' di sola lettura per '
+                  'lei. Serve dove il caso ha bisogno di una distinta che l''operatore non apre: GENERATA legata '
+                  'a un lotto, VALIDATA del fondo. La distinta MANUALE dell''operatore si apre dal '
+                  'verbo pagamenti.fn_apri_distinta. Giudicano il get-or-create e i trigger della tabella: la '
+                  'nascita in uno stato o da una strada che nessun processo produce resta '
+                  'E_CONTABILE_NASCITA_NON_AMMESSA anche da qui. L''emittente la distinta lo prende '
+                  'dal parametro, dal lotto o dalla sessione, e il guard di perimetro della tabella la giudica '
+                  'sull''utente di sessione. SECURITY DEFINER ed eseguibile dall''applicazione: per questo parte '
+                  'solo dove sono ammessi i dati di sviluppo (dbops.fn_dati_di_sviluppo_ammessi_su_valori '
+                  'sull''ambiente dell''installazione), e in PRODUZIONE solleva E_DATI_DI_SVILUPPO_IN_PRODUZIONE. '
+                  'Per una modifica diretta della testata o dei legami: dbops.fn_pgtap_scrivi_pagamenti.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS dbops.fn_pgtap_apri_distinta(bigint, date, date, bigint, bigint, text, jsonb, character varying, bigint);

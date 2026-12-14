@@ -262,8 +262,9 @@ SELECT throws_ok(
 
 SELECT throws_ok(
   format(
-    $sql$INSERT INTO pagamenti.vendite_contabili_lotti (lotto_id, contabile_id)
-         SELECT (SELECT id FROM vendite.fatturazione_lotti ORDER BY id DESC LIMIT 1), %s$sql$,
+    $sql$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_lotti'::regclass,
+            jsonb_build_object('lotto_id', (SELECT id FROM vendite.fatturazione_lotti ORDER BY id DESC LIMIT 1),
+                               'contabile_id', %s))$sql$,
     (SELECT contabile_id FROM tmp_esito)),
   'P0001', NULL,
   '9) La distinta di una sistemazione non si aggancia a un lotto di fatturazione'

@@ -280,6 +280,14 @@ BEGIN
        AND vc.stato_id = v_stato_id
        AND vc.origine = p_origine
        AND (p_origine <> 'MANUALE' OR vc.user_insert = v_operatore)
+       -- ⭐ Non si riusa una distinta che e' gia' di qualcosa: una correzione
+       --    (contabile_corretta_id) o la distinta di un atto di sistemazione.
+       --    Il primo incasso a mano dell'operatore non finisce dentro di loro
+       --    solo perche' hanno la stessa giornata e lo stesso canale (S-B1).
+       AND vc.contabile_corretta_id IS NULL
+       AND NOT EXISTS (SELECT 1
+                         FROM pagamenti.sistemazioni s
+                        WHERE s.contabile_id = vc.id)
      ORDER BY vc.id DESC
      LIMIT 1;
   ELSE
@@ -297,6 +305,14 @@ BEGIN
        AND vc.stato_id = v_stato_id
        AND vc.origine = p_origine
        AND (p_origine <> 'MANUALE' OR vc.user_insert = v_operatore)
+       -- ⭐ Non si riusa una distinta che e' gia' di qualcosa: una correzione
+       --    (contabile_corretta_id) o la distinta di un atto di sistemazione.
+       --    Il primo incasso a mano dell'operatore non finisce dentro di loro
+       --    solo perche' hanno la stessa giornata e lo stesso canale (S-B1).
+       AND vc.contabile_corretta_id IS NULL
+       AND NOT EXISTS (SELECT 1
+                         FROM pagamenti.sistemazioni s
+                        WHERE s.contabile_id = vc.id)
      ORDER BY vc.id DESC
      LIMIT 1;
   END IF;
@@ -347,7 +363,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION pagamenti.fn_get_or_create_vendite_contabile(p_centro_riscossione_id bigint, p_data_contabile date, p_data_registrazione date, p_ente_incasso_id bigint, p_lotto_id bigint, p_codice_stato_interno text, p_meta jsonb, p_origine character varying, p_emittente_fiscale_id bigint)
-IS 'Recupera o crea la testata contabile per un centro, un canale e una giornata. ⭐ Su una distinta MANUALE la chiave di riuso comprende CHI STA LAVORANDO (D12-a): il raggruppamento «giornata + canale» non ha un referente nel mondo, il lotto di lavoro di una persona si'' — e con quello la contesa fra due operatori non esiste, quindi il lock che sarebbe servito a governarla non si costruisce. ⭐ Rev 2026-09-15 (brief distinta-numerata-sul-registro, L6): LA DISTINTA SA DI CHI E'' (D3). Parametro in coda p_emittente_fiscale_id (la PK, cio'' che backend e frontend conoscono; PK -> SR esplicito nel corpo); se manca si deriva dal LOTTO — chi passa un lotto sa gia'' di chi e'' la distinta, e il giro di massa di un admin globale in modalita'' «tutti gli emittenti» ha lotti di N aziende e una sessione che non risolve nessuno — con un ramo STRICT (lotto inesistente o fuori perimetro = TECNICO, non la sessione: la distinta del lotto di un altro nascerebbe di chi agisce, agganciata a un lotto altrui); poi la sede unica pagamenti.fn_get_emittente_distinta (canale / operatore in sessione / rifiuto parlante). L''emittente ENTRA NELLA CHIAVE DI RIUSO di entrambi i rami e nell''INSERT: la GENERATA senza lotto smette di raccogliere i fondi di tutti — e'' la decisione aperta del changeSet 20260822-20, chiusa nel verso «una per emittente» a costo zero, perche'' nessun percorso vivo la esercitava nell''altro. ⛔ `codice` non si passa: lo assegna il trigger a10_gen_codice sul registro DISTINTA dell''emittente (D5); il DEFAULT di colonna della rev 28-08 e'' caduto. 🔴 La firma e'' cambiata, quindi la funzione a otto parametri e'' stata eliminata e ricreata: una sostituzione con parametri diversi affianca un overload, e coi default le chiamate diventano ambigue. I due chiamanti vivi (backend pagamenti_repository, vendite.fn_sync_contabili_fondo_fattura) passano gli argomenti per nome e non cambiano. ⚠️ Rev 2026-08-22 (lotto 7, D15-e): sparisce p_compensazione_id — girato il verso del legame e'' l''ATTO a tenere l''id della sua contabile; l''unicita'' «una contabile per atto» vive su uq_sistemazioni_contabile.';
+IS 'Building block interno della nascita di una distinta contabile: la ritrova o la crea, per un centro, un canale, un''azienda, una data contabile, una data di lavoro, uno stato e una specie. Non e'' un verbo e l''applicazione non la esegue: la chiamano le funzioni del proprietario (pagamenti.fn_apri_distinta per la distinta dell''operatore, vendite.fn_sync_contabili_fondo_fattura per quella del fondo fattura). L''azienda e'' quella passata, altrimenti quella del lotto (un lotto inesistente e'' E_PAGAMENTI_CHIAMATA_NON_VALIDA), altrimenti la sede unica pagamenti.fn_get_emittente_distinta. Chiave di riuso: centro, canale, azienda, le due date, stato e specie; su una distinta MANUALE anche l''operatore, perche'' la distinta manuale e'' il lotto di lavoro di una persona e non serve un lucchetto fra colleghi. Non si riusa mai una correzione (contabile_corretta_id) ne'' la distinta di un atto di sistemazione. Con un lotto la ricerca passa dai legami, e il legame nasce se manca. Il codice non si passa: lo assegna il registro DISTINTA dell''azienda (pagamenti.trgfn_vendite_contabili_gen_codice). Lo stato e la specie di nascita li giudica pagamenti.trgfn_vendite_contabili_guard_nascita. Centro e data contabile mancanti sono E_CONTABILE_DATI_OBBLIGATORI; gli altri parametri fuori forma E_PAGAMENTI_CHIAMATA_NON_VALIDA; uno stato assente dal catalogo E_CONTABILE_STATO_NON_CONFIGURATO. Ritorna l''id della distinta.';
 ```
 
 </div>

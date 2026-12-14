@@ -173,16 +173,20 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
 -- Quattro distinte MANUALI di B, in BOZZA, con l'emittente DATO:
 --   DC sara' CHIUSA · DA sara' ANNULLATA · DV sara' VALIDATA · DB resta in BOZZA
 CREATE TEMP TABLE tmp_distinte AS
-WITH ins AS (
-    INSERT INTO pagamenti.vendite_contabili
-        (centro_riscossione_id, data_contabile, data_registrazione,
-         stato_id, origine, emittente_soggetto_ruolo_id, meta)
-    SELECT r.centro_banca_id, script.fn_data_operativa(), script.fn_data_operativa(),
-           r.d_bozza, 'MANUALE', r.b_sr,
-           jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti), 'et', v.et)
-      FROM tmp_refs r
-      CROSS JOIN (VALUES ('DC'), ('DA'), ('DV'), ('DB')) AS v(et)
-    RETURNING id, codice, meta ->> 'et' AS et
+WITH ins0 AS (
+  SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+           jsonb_build_object(
+             'centro_riscossione_id', r.centro_banca_id,
+             'data_contabile', script.fn_data_operativa(),
+             'data_registrazione', script.fn_data_operativa(),
+             'stato_id', r.d_bozza,
+             'origine', 'MANUALE',
+             'emittente_soggetto_ruolo_id', r.b_sr,
+             'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti), 'et', v.et))) AS riga
+    FROM tmp_refs r CROSS JOIN (VALUES ('DC'), ('DA'), ('DV'), ('DB')) AS v(et)
+), ins AS (
+  SELECT id, codice, meta ->> 'et' AS et
+    FROM (SELECT r.* FROM ins0, jsonb_populate_record(NULL::pagamenti.vendite_contabili, ins0.riga) r) x
 )
 SELECT * FROM ins;
 
@@ -212,12 +216,18 @@ WITH ins AS (
 SELECT * FROM ins;
 
 -- Le distinte di B arrivano dove servono.
-UPDATE pagamenti.vendite_contabili SET stato_id = (SELECT d_validata FROM tmp_refs)
- WHERE id IN (SELECT id FROM tmp_distinte WHERE et IN ('DC', 'DV'));
-UPDATE pagamenti.vendite_contabili SET stato_id = (SELECT d_chiusa FROM tmp_refs)
- WHERE id = (SELECT id FROM tmp_distinte WHERE et = 'DC');
-UPDATE pagamenti.vendite_contabili SET stato_id = (SELECT d_annullata FROM tmp_refs)
- WHERE id = (SELECT id FROM tmp_distinte WHERE et = 'DA');
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+    jsonb_build_object('stato_id', (SELECT d_validata FROM tmp_refs)),
+    jsonb_build_object('id', (SELECT id FROM tmp_distinte WHERE et = 'DC'))); END $fx$;
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+    jsonb_build_object('stato_id', (SELECT d_validata FROM tmp_refs)),
+    jsonb_build_object('id', (SELECT id FROM tmp_distinte WHERE et = 'DV'))); END $fx$;
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+    jsonb_build_object('stato_id', (SELECT d_chiusa FROM tmp_refs)),
+    jsonb_build_object('id', (SELECT id FROM tmp_distinte WHERE et = 'DC'))); END $fx$;
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+    jsonb_build_object('stato_id', (SELECT d_annullata FROM tmp_refs)),
+    jsonb_build_object('id', (SELECT id FROM tmp_distinte WHERE et = 'DA'))); END $fx$;
 
 SELECT ok(
     (SELECT a_ef <> b_ef FROM tmp_refs)

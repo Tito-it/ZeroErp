@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `pagamenti.fn_crea_distinta_correzione`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -14,7 +14,8 @@
 >
 > * [pagamenti.fn_posta_contabile](/dbzero/pagamenti/funzioni/fn_posta_contabile) — la registrazione, dell'originale prima e della correzione poi
 > * [pagamenti.fn_posta_riga_tardiva](/dbzero/pagamenti/funzioni/fn_posta_riga_tardiva) — la registrazione di una riga rimasta indietro, anche dopo la correzione
-> * [pagamenti.fn_get_or_create_vendite_contabile](/dbzero/pagamenti/funzioni/fn_get_or_create_vendite_contabile) — la madre che condivide, e che qui non si usa
+> * [pagamenti.fn_get_or_create_vendite_contabile](/dbzero/pagamenti/funzioni/fn_get_or_create_vendite_contabile) — il building block che condivide, e che qui non si usa
+> * [script.fn_guard_azione](/dbzero/script/funzioni/fn_guard_azione) — il permesso in prima riga
 > * [pagamenti.trgfn_vendite_contabili_gen_codice](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_gen_codice) — il numero della distinta nuova
 > * [pagamenti.trgfn_vendite_contabili_righe_guard_rata](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_rata) — la capienza della rata, che la correzione incontra all'abbinamento
 >
@@ -46,8 +47,8 @@ altro gesto. La funzione blocca la distinta di partenza prima di guardarla, cos�
 nominandola; sotto il rifiuto parlante c'è l'unicità di `contabile_corretta_id`. Correggere la
 **correzione** resta possibile: il legame punta a lei, e la catena si legge.
 
-La funzione gira con i diritti e la row security di chi la chiama: una distinta che non esiste e
-una distinta fuori dal perimetro danno la stessa risposta.
+Una distinta che non esiste e una distinta fuori dal perimetro di chi agisce danno la stessa
+risposta (vedi «Chi la esegue»).
 
 ---
 
@@ -76,7 +77,9 @@ motivo, se dato.
 
 La testata si inserisce direttamente e non con
 [fn_get_or_create_vendite_contabile](/dbzero/pagamenti/funzioni/fn_get_or_create_vendite_contabile):
-quella madre condivide, e le righe di correzione finirebbero nella distinta di lavoro del giorno.
+quel building block condivide, e le righe di correzione finirebbero nella distinta di lavoro del
+giorno. Il building block, dal canto suo, non riusa mai una correzione: il primo incasso
+digitato a mano quel giorno, sullo stesso canale, non finisce dentro di lei.
 
 ---
 
@@ -89,12 +92,25 @@ quella madre condivide, e le righe di correzione finirebbero nella distinta di l
 
 ---
 
+### 🔐 Chi la esegue
+
+È un verbo: `SECURITY DEFINER` col `search_path` fissato, eseguibile dall'applicazione e non da
+`PUBLIC`. L'applicazione legge la testata della distinta ma non la scrive.
+
+* **Il permesso** è la prima riga: l'azione `registra_distinta`, la stessa della
+  registrazione, perché correggere una distinta registrata ne apre un'altra da registrare.
+  Senza l'azione, o senza utente in sessione, `E_PERMESSO_NEGATO`.
+* **Il perimetro** lo rimette la funzione, perché il proprietario non è filtrato dalla row
+  security: prende la distinta di partenza bloccata e la giudica sul perimetro di chi agisce.
+  Fuori dal perimetro risponde `E_CONTABILE_NON_TROVATA`, come una distinta che non esiste.
+* **Le GUC delle porte** «GUC + proprietario» (la registrazione tardiva, la cancellazione delle
+  righe contabili, il reset del lotto) si spengono all'ingresso: dentro una funzione del
+  proprietario una GUC accesa prima aprirebbe una porta che il gesto non chiede.
+
+---
+
 ### ⚠️ Che cosa oggi non copre
 
-* **La correzione cade nella chiave di riuso della distinta di lavoro.** La distinta nuova ha
-  stato, origine, operatore, date e canale con cui la madre ritrova la distinta manuale del
-  giorno, e la madre non esclude le correzioni: il primo incasso digitato a mano quel giorno,
-  su quel canale, finisce dentro la correzione.
 * **Le righe registrate dopo non le corregge nessuno.** La correzione copia le `POSTATA` che
   vede, e la registrazione tardiva di una `SOSPESA` dell'originale resta possibile anche dopo:
   quel movimento non entra nella correzione, e una seconda correzione dell'originale è
@@ -104,8 +120,9 @@ quella madre condivide, e le righe di correzione finirebbero nella distinta di l
 
 ### Codici errore
 
+* `E_PERMESSO_NEGATO` — chi agisce non ha l'azione `registra_distinta`.
 * `E_PAGAMENTI_CHIAMATA_NON_VALIDA` — la distinta è nulla o non positiva (tecnico).
-* `E_CONTABILE_NON_TROVATA` — la distinta non esiste o non si vede.
+* `E_CONTABILE_NON_TROVATA` — la distinta non esiste o è fuori dal perimetro di chi agisce.
 * `E_CONTABILE_CORREZIONE_NON_REGISTRATA` — la distinta non è `CHIUSA`.
 * `E_CONTABILE_GIA_CORRETTA` — la distinta ha già una correzione, che il rifiuto nomina.
 * `E_CONTABILE_STATO_NON_CONFIGURATO` — manca a catalogo `BOZZA` della distinta o
@@ -121,6 +138,10 @@ quella madre condivide, e le righe di correzione finirebbero nella distinta di l
   righe con fattura e rata in `DA_ABBINARE`, e l'abbinamento che incontra la capienza; la
   testata in `BOZZA`, `MANUALE`, sullo stesso centro e col legame; la seconda correzione
   rifiutata e la correzione della correzione ammessa; il numero sullo stesso registro.
+* `db/pgtap/pagamenti/test-distinta-giro-2a-v1.sql` — l'operatore di un'altra azienda riceve
+  `E_CONTABILE_NON_TROVATA`; il building block non riusa la distinta di una correzione.
+* `db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql` — eseguibile dall'applicazione, non
+  da `PUBLIC`.
 
 ---
 
@@ -130,6 +151,10 @@ quella madre condivide, e le righe di correzione finirebbero nella distinta di l
   ritirato dal catalogo.
 * 2026-09-15 — la distinta nuova copia l'emittente dell'originale e prende il numero dal suo
   registro.
+* 2026-12-14 — diventa `SECURITY DEFINER` con la porta: l'azione `registra_distinta`, il
+  perimetro sulla distinta di partenza, le GUC di porta spente all'ingresso. Fino ad allora
+  girava coi diritti e la row security di chi la chiamava. Lo stesso giorno la chiave di riuso
+  del building block smette di prendere le correzioni.
 
 ---
 

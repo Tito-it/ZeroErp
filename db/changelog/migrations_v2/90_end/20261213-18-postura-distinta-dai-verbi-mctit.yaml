@@ -1,0 +1,108 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA DISTINTA DAI VERBI: la postura su dev (forward)
+#   Brief: brief-db-revisione-pagamenti §14.2 punti 1, 5, 12 (giro 2a).
+#
+#   - pagamenti.vendite_contabili e pagamenti.vendite_contabili_lotti in sola
+#     lettura per l'app: la testata la scrivono i verbi della distinta, la
+#     registrazione e la correzione; i legami il get-or-create e il sync del
+#     fondo, tutti DEFINER;
+#   - i due building block della nascita (get-or-create, sede dell'emittente)
+#     senza EXECUTE per l'app;
+#   - i verbi DEFINER nuovi o diventati DEFINER: niente PUBLIC, EXECUTE all'app.
+#
+#   Il loop ci_apply 20260205-41 ripete la postura a ogni passata
+#   (v_tabelle_sola_lettura_app, v_fn_riservate) e il provisioning la scrive
+#   alla nascita del database: questo changeSet la porta su dev subito.
+#   Presidio: db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261213-18-postura-distinta-dai-verbi-mctit.yaml
+
+  - changeSet:
+      id: 20261213-18-postura-distinta-dai-verbi
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Pagamenti: la distinta e i suoi legami coi lotti in sola lettura per l'app; get-or-create e
+        sede dell'emittente riservati; i verbi della distinta, la correzione e il sync del fondo
+        senza PUBLIC. Brief: brief-db-revisione-pagamenti §14.2.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            # I verbi della distinta devono esserci e il sync deve essere del
+            # proprietario: senza, chiudere la tabella fermerebbe l'app.
+            expectedResult: "4"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE p.prosecdef
+                 AND (n.nspname, p.proname) IN (
+                     ('pagamenti', 'fn_apri_distinta'),
+                     ('pagamenti', 'fn_modifica_distinta'),
+                     ('pagamenti', 'fn_cambia_stato_distinta'),
+                     ('vendite',   'fn_sync_contabili_fondo_fattura'));
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $porta$
+              BEGIN
+                  REVOKE EXECUTE ON FUNCTION pagamenti.fn_apri_distinta(pagamenti.vendite_contabili.centro_riscossione_id%TYPE, pagamenti.vendite_contabili.data_contabile%TYPE, pagamenti.vendite_contabili.ente_incasso_id%TYPE, pagamenti.vendite_contabili.importo_dichiarato%TYPE, pagamenti.vendite_contabili.data_registrazione%TYPE, anagrafiche.emittenti_fiscali.id%TYPE) FROM PUBLIC;
+                  REVOKE EXECUTE ON FUNCTION pagamenti.fn_modifica_distinta(pagamenti.vendite_contabili.id%TYPE, jsonb) FROM PUBLIC;
+                  REVOKE EXECUTE ON FUNCTION pagamenti.fn_cambia_stato_distinta(pagamenti.vendite_contabili.id%TYPE, pagamenti.vendite_contabili_stati.codice_interno%TYPE) FROM PUBLIC;
+                  REVOKE EXECUTE ON FUNCTION pagamenti.fn_crea_distinta_correzione(pagamenti.vendite_contabili.id%TYPE, pagamenti.vendite_contabili.data_contabile%TYPE, text) FROM PUBLIC;
+                  REVOKE EXECUTE ON FUNCTION vendite.fn_sync_contabili_fondo_fattura(vendite.fatture.id%TYPE) FROM PUBLIC;
+                  REVOKE EXECUTE ON FUNCTION pagamenti.fn_get_or_create_vendite_contabile(pagamenti.vendite_contabili.centro_riscossione_id%TYPE, pagamenti.vendite_contabili.data_contabile%TYPE, pagamenti.vendite_contabili.data_registrazione%TYPE, pagamenti.vendite_contabili.ente_incasso_id%TYPE, pagamenti.vendite_contabili_lotti.lotto_id%TYPE, text, pagamenti.vendite_contabili.meta%TYPE, pagamenti.vendite_contabili.origine%TYPE, anagrafiche.emittenti_fiscali.id%TYPE) FROM PUBLIC;
+                  REVOKE EXECUTE ON FUNCTION pagamenti.fn_get_emittente_distinta(pagamenti.vendite_contabili.emittente_soggetto_ruolo_id%TYPE, pagamenti.vendite_contabili.ente_incasso_id%TYPE) FROM PUBLIC;
+
+                  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      RAISE NOTICE 'Ruolo zeroerp_app non presente: skip della postura della distinta.';
+                      RETURN;
+                  END IF;
+
+                  GRANT  SELECT                 ON TABLE pagamenti.vendite_contabili,
+                                                         pagamenti.vendite_contabili_lotti TO zeroerp_app;
+                  REVOKE INSERT, UPDATE, DELETE ON TABLE pagamenti.vendite_contabili,
+                                                         pagamenti.vendite_contabili_lotti FROM zeroerp_app;
+
+                  REVOKE EXECUTE ON FUNCTION pagamenti.fn_get_or_create_vendite_contabile(pagamenti.vendite_contabili.centro_riscossione_id%TYPE, pagamenti.vendite_contabili.data_contabile%TYPE, pagamenti.vendite_contabili.data_registrazione%TYPE, pagamenti.vendite_contabili.ente_incasso_id%TYPE, pagamenti.vendite_contabili_lotti.lotto_id%TYPE, text, pagamenti.vendite_contabili.meta%TYPE, pagamenti.vendite_contabili.origine%TYPE, anagrafiche.emittenti_fiscali.id%TYPE) FROM zeroerp_app;
+                  REVOKE EXECUTE ON FUNCTION pagamenti.fn_get_emittente_distinta(pagamenti.vendite_contabili.emittente_soggetto_ruolo_id%TYPE, pagamenti.vendite_contabili.ente_incasso_id%TYPE) FROM zeroerp_app;
+
+                  GRANT EXECUTE ON FUNCTION pagamenti.fn_apri_distinta(pagamenti.vendite_contabili.centro_riscossione_id%TYPE, pagamenti.vendite_contabili.data_contabile%TYPE, pagamenti.vendite_contabili.ente_incasso_id%TYPE, pagamenti.vendite_contabili.importo_dichiarato%TYPE, pagamenti.vendite_contabili.data_registrazione%TYPE, anagrafiche.emittenti_fiscali.id%TYPE) TO zeroerp_app;
+                  GRANT EXECUTE ON FUNCTION pagamenti.fn_modifica_distinta(pagamenti.vendite_contabili.id%TYPE, jsonb) TO zeroerp_app;
+                  GRANT EXECUTE ON FUNCTION pagamenti.fn_cambia_stato_distinta(pagamenti.vendite_contabili.id%TYPE, pagamenti.vendite_contabili_stati.codice_interno%TYPE) TO zeroerp_app;
+                  GRANT EXECUTE ON FUNCTION pagamenti.fn_crea_distinta_correzione(pagamenti.vendite_contabili.id%TYPE, pagamenti.vendite_contabili.data_contabile%TYPE, text) TO zeroerp_app;
+                  GRANT EXECUTE ON FUNCTION vendite.fn_sync_contabili_fondo_fattura(vendite.fatture.id%TYPE) TO zeroerp_app;
+              END
+              $porta$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Riapre all'app. Senza togliere le voci dal loop 20260205-41 e dal provisioning, la
+              -- passata ci_apply successiva richiude.
+              DO $riapri$
+              BEGIN
+                  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      RETURN;
+                  END IF;
+                  GRANT INSERT, UPDATE ON TABLE pagamenti.vendite_contabili TO zeroerp_app;
+                  GRANT INSERT, UPDATE, DELETE ON TABLE pagamenti.vendite_contabili_lotti TO zeroerp_app;
+                  GRANT EXECUTE ON FUNCTION pagamenti.fn_get_or_create_vendite_contabile(bigint, date, date, bigint, bigint, text, jsonb, character varying, bigint) TO zeroerp_app;
+                  GRANT EXECUTE ON FUNCTION pagamenti.fn_get_emittente_distinta(bigint, bigint) TO zeroerp_app;
+              END
+              $riapri$;

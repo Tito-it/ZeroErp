@@ -128,13 +128,19 @@ WITH ins AS (
 --    dell'emittente in sessione: DIS-<sigla>-<anno>-<7 cifre>. La sigla ha
 --    chk_emittenti_fiscali_codice_forma (^[A-Z0-9]{2,10}$).
 CREATE TEMP TABLE tmp_originale AS
-WITH ins AS (
-  INSERT INTO pagamenti.vendite_contabili
-      (centro_riscossione_id, data_contabile, data_registrazione, stato_id, origine, meta)
-  SELECT r.centro_banca_id, script.fn_data_operativa(), script.fn_data_operativa(), r.stato_bozza_id, 'MANUALE',
-         jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
+WITH ins0 AS (
+  SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+           jsonb_build_object(
+             'centro_riscossione_id', r.centro_banca_id,
+             'data_contabile', script.fn_data_operativa(),
+             'data_registrazione', script.fn_data_operativa(),
+             'stato_id', r.stato_bozza_id,
+             'origine', 'MANUALE',
+             'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti)))) AS riga
     FROM tmp_refs r
-  RETURNING id, codice
+), ins AS (
+  SELECT id, codice
+    FROM (SELECT r.* FROM ins0, jsonb_populate_record(NULL::pagamenti.vendite_contabili, ins0.riga) r) x
 ) SELECT * FROM ins;
 
 SELECT matches(
@@ -172,9 +178,9 @@ SELECT throws_ok(
 );
 
 -- Si registra davvero.
-UPDATE pagamenti.vendite_contabili c
-   SET stato_id = (SELECT stato_validata_id FROM tmp_refs)
- WHERE c.id = (SELECT id FROM tmp_originale);
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+    jsonb_build_object('stato_id', (SELECT stato_validata_id FROM tmp_refs)),
+    jsonb_build_object('id', (SELECT id FROM tmp_originale))); END $fx$;
 
 CREATE TEMP TABLE tmp_posting AS
 SELECT * FROM pagamenti.fn_posta_contabile((SELECT id FROM tmp_originale));
@@ -272,9 +278,9 @@ UPDATE pagamenti.vendite_contabili_righe
        motivo_forzatura = 'correzione della distinta ' || (SELECT codice FROM tmp_originale)
  WHERE contabile_id = (SELECT contabile_id FROM tmp_correzione);
 
-UPDATE pagamenti.vendite_contabili
-   SET stato_id = (SELECT stato_validata_id FROM tmp_refs)
- WHERE id = (SELECT contabile_id FROM tmp_correzione);
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+    jsonb_build_object('stato_id', (SELECT stato_validata_id FROM tmp_refs)),
+    jsonb_build_object('id', (SELECT contabile_id FROM tmp_correzione))); END $fx$;
 
 CREATE TEMP TABLE tmp_posting2 AS
 SELECT * FROM pagamenti.fn_posta_contabile((SELECT contabile_id FROM tmp_correzione));

@@ -244,7 +244,7 @@ CREATE TEMP TABLE tmp_dist AS
 -- ⚠️ Argomenti NOMINALI: dal lotto 7 la funzione ha otto parametri e non nove
 --    (p_compensazione_id e' sparito girando il verso del legame, D15-e). Una
 --    chiamata posizionale sarebbe da riscrivere a ogni cambio di firma.
-SELECT pagamenti.fn_get_or_create_vendite_contabile(
+SELECT dbops.fn_pgtap_apri_distinta(
            p_centro_riscossione_id => (SELECT centro_banca FROM tmp_ab),
            p_data_contabile        => script.fn_data_operativa(),
            p_data_registrazione    => script.fn_data_operativa(),
@@ -252,7 +252,7 @@ SELECT pagamenti.fn_get_or_create_vendite_contabile(
            p_codice_stato_interno  => 'BOZZA',
            p_meta                  => jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti)),
            p_origine               => 'GENERATA') AS dist_a,
-       pagamenti.fn_get_or_create_vendite_contabile(
+       dbops.fn_pgtap_apri_distinta(
            p_centro_riscossione_id => (SELECT centro_fondo FROM tmp_ab),
            p_data_contabile        => script.fn_data_operativa(),
            p_data_registrazione    => script.fn_data_operativa(),
@@ -282,7 +282,7 @@ SELECT (SELECT dist_interna FROM tmp_dist), 'PGTAP_PERIM_INTERNA', 15.00,
 --   E' D12-a, applicata nel lotto 2 — e il caso che il perimetro del lotto 6
 --   aveva rotto alla prima stesura.
 CREATE TEMP TABLE tmp_dist_manuale AS
-SELECT pagamenti.fn_get_or_create_vendite_contabile(
+SELECT dbops.fn_pgtap_apri_distinta(
            p_centro_riscossione_id => (SELECT centro_banca FROM tmp_ab),
            p_data_contabile        => script.fn_data_operativa(),
            p_data_registrazione    => script.fn_data_operativa(),
@@ -295,7 +295,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
     (SELECT b_user FROM tmp_ab)); END $ctx$;
 
 CREATE TEMP TABLE tmp_dist_b AS
-SELECT pagamenti.fn_get_or_create_vendite_contabile(
+SELECT dbops.fn_pgtap_apri_distinta(
            p_centro_riscossione_id => (SELECT centro_banca FROM tmp_ab),
            p_data_contabile        => script.fn_data_operativa(),
            p_data_registrazione    => script.fn_data_operativa(),
@@ -450,10 +450,11 @@ SELECT throws_ok(
 
 SELECT throws_like(
   format(
-    $sql$INSERT INTO pagamenti.vendite_contabili
-            (codice, centro_riscossione_id, data_contabile, data_registrazione,
-             stato_id, ente_incasso_id, origine)
-         VALUES ('PGTAP-PERIM-KO', %s, script.fn_data_operativa(), script.fn_data_operativa(), %s, %s, 'GENERATA')$sql$,
+    $sql$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+            jsonb_build_object('codice', 'PGTAP-PERIM-KO', 'centro_riscossione_id', %s,
+                               'data_contabile', script.fn_data_operativa(),
+                               'data_registrazione', script.fn_data_operativa(),
+                               'stato_id', %s, 'ente_incasso_id', %s, 'origine', 'GENERATA'))$sql$,
     (SELECT centro_banca FROM tmp_ab),
     (SELECT s.id FROM pagamenti.vendite_contabili_stati s
       WHERE s.codice_interno = 'BOZZA' ORDER BY s.id LIMIT 1),

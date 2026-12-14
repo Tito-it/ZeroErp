@@ -122,7 +122,7 @@ BEGIN
   RETURNING id INTO v_fa;
   INSERT INTO tmp_fatture VALUES (p_lato, v_fa);
 
-  v_co := pagamenti.fn_get_or_create_vendite_contabile(
+  v_co := dbops.fn_pgtap_apri_distinta(
       p_centro_riscossione_id => (SELECT centro_banca_id FROM tmp_cat),
       p_data_contabile        => script.fn_data_operativa(),
       p_data_registrazione    => script.fn_data_operativa(),
@@ -161,9 +161,9 @@ DO $ctxa$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
 
 SELECT pg_temp.mondo('A', ARRAY['A_ABB', 'A_S1', 'A_S2', 'A_S3']);
 
-UPDATE pagamenti.vendite_contabili c
-   SET stato_id = (SELECT d_validata FROM tmp_cat)
- WHERE c.id = (SELECT contabile_id FROM tmp_distinte WHERE lato = 'A');
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+    jsonb_build_object('stato_id', (SELECT d_validata FROM tmp_cat)),
+    jsonb_build_object('id', (SELECT contabile_id FROM tmp_distinte WHERE lato = 'A'))); END $fx$;
 
 -- La registrazione della distinta e' anch'essa un verbo che chiede registra_distinta
 -- (brief-db-revisione-pagamenti §13): la fixture la concede per registrare, poi la nega,

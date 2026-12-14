@@ -168,7 +168,7 @@ SELECT ok(
 -- 3) Create contabile senza lotto
 -- ============================================================
 CREATE TEMP TABLE tmp_contabile_no_lotto AS
-SELECT pagamenti.fn_get_or_create_vendite_contabile(
+SELECT dbops.fn_pgtap_apri_distinta(
   p_centro_riscossione_id => (SELECT id FROM tmp_centro_ref),
   p_data_contabile => (SELECT data_contabile FROM tmp_costanti_goc),
   p_data_registrazione => (SELECT data_registrazione FROM tmp_costanti_goc),
@@ -187,7 +187,7 @@ SELECT ok(
 -- 4) Reuse contabile senza lotto
 -- ============================================================
 SELECT is(
-  pagamenti.fn_get_or_create_vendite_contabile(
+  dbops.fn_pgtap_apri_distinta(
     p_centro_riscossione_id => (SELECT id FROM tmp_centro_ref),
     p_data_contabile => (SELECT data_contabile FROM tmp_costanti_goc),
     p_data_registrazione => (SELECT data_registrazione FROM tmp_costanti_goc),
@@ -204,7 +204,7 @@ SELECT is(
 -- 5) Create contabile con lotto e link
 -- ============================================================
 CREATE TEMP TABLE tmp_contabile_lotto AS
-SELECT pagamenti.fn_get_or_create_vendite_contabile(
+SELECT dbops.fn_pgtap_apri_distinta(
   p_centro_riscossione_id => (SELECT id FROM tmp_centro_ref),
   p_data_contabile => (SELECT data_contabile FROM tmp_costanti_goc),
   p_data_registrazione => (SELECT data_registrazione FROM tmp_costanti_goc),
@@ -228,7 +228,7 @@ SELECT ok(
 -- 6) Reuse contabile con stesso lotto
 -- ============================================================
 SELECT is(
-  pagamenti.fn_get_or_create_vendite_contabile(
+  dbops.fn_pgtap_apri_distinta(
     p_centro_riscossione_id => (SELECT id FROM tmp_centro_ref),
     p_data_contabile => (SELECT data_contabile FROM tmp_costanti_goc),
     p_data_registrazione => (SELECT data_registrazione FROM tmp_costanti_goc),
@@ -260,7 +260,7 @@ SELECT is(
 -- ============================================================
 SELECT throws_ok(
   $$
-  SELECT pagamenti.fn_get_or_create_vendite_contabile(
+  SELECT dbops.fn_pgtap_apri_distinta(
     p_centro_riscossione_id => 0,
     p_data_contabile => script.fn_data_operativa(),
     p_data_registrazione => script.fn_data_operativa(),
@@ -289,7 +289,7 @@ SELECT throws_ok(
 -- ============================================================
 SELECT throws_like(
   $$
-  SELECT pagamenti.fn_get_or_create_vendite_contabile(
+  SELECT dbops.fn_pgtap_apri_distinta(
     p_centro_riscossione_id => 0,
     p_data_contabile => script.fn_data_operativa(),
     p_data_registrazione => script.fn_data_operativa(),

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `pagamenti.fn_get_or_create_vendite_contabile`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -13,9 +13,13 @@
 >
 > Approfondimento funzioni:
 >
+> * [pagamenti.fn_apri_distinta](/dbzero/pagamenti/funzioni/fn_apri_distinta) — il verbo dell'operatore, che la chiama per la distinta manuale in bozza
+> * [vendite.fn_sync_contabili_fondo_fattura](/dbzero/vendite/funzioni/fn_sync_contabili_fondo_fattura) — il giro dei fondi, che la chiama per una distinta `GENERATA` e `VALIDATA`
+> * [dbops.fn_pgtap_apri_distinta](/dbzero/dbops/funzioni/fn_pgtap_apri_distinta) — la fixture dei test, con la stessa firma
 > * [pagamenti.fn_get_emittente_distinta](/dbzero/pagamenti/funzioni/fn_get_emittente_distinta) — la sede unica che dice di chi è la distinta
 > * [pagamenti.trgfn_vendite_contabili_gen_codice](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_gen_codice) — chi assegna il codice alla distinta nuova
-> * [vendite.fn_sync_contabili_fondo_fattura](/dbzero/vendite/funzioni/fn_sync_contabili_fondo_fattura) — il giro dei fondi: il chiamante nel database, che chiede una distinta `VALIDATA`
+> * [pagamenti.trgfn_vendite_contabili_guard_nascita](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_nascita) — chi giudica lo stato e la specie della distinta che nasce
+> * [pagamenti.trgfn_vendite_contabili_lotti_guard_emittente](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_lotti_guard_emittente) — chi giudica il legame col lotto
 > * [pagamenti.fn_crea_distinta_correzione](/dbzero/pagamenti/funzioni/fn_crea_distinta_correzione) — la correzione, che non passa di qui
 > * [pagamenti.fn_conferma_sistemazione](/dbzero/pagamenti/funzioni/fn_conferma_sistemazione) — la sistemazione, che non passa di qui
 > * [script.trgfn_audit_data_user_generic](/dbzero/script/funzioni/trgfn_audit_data_user_generic) — l'audit da cui prende «chi sta lavorando»
@@ -31,6 +35,37 @@ lotto e collega la distinta al lotto.
 
 È costruita per **condividere**: due chiamate con la stessa chiave ottengono la stessa
 distinta.
+
+---
+
+### 🔐 Un building block interno, non un verbo
+
+L'applicazione non la esegue. La chiamano funzioni del proprietario, ognuna col suo gesto e il
+suo permesso:
+
+* [pagamenti.fn_apri_distinta](/dbzero/pagamenti/funzioni/fn_apri_distinta) — la distinta
+  dell'operatore, `MANUALE` in `BOZZA`;
+* [vendite.fn_sync_contabili_fondo_fattura](/dbzero/vendite/funzioni/fn_sync_contabili_fondo_fattura)
+  — la distinta del fondo fattura, `GENERATA` e `VALIDATA`;
+* [dbops.fn_pgtap_apri_distinta](/dbzero/dbops/funzioni/fn_pgtap_apri_distinta) — la fixture
+  dei test.
+
+Gira con i diritti di chi la chiama (`SECURITY INVOKER`): chiamata da una funzione del
+proprietario, la row security non la filtra.
+
+---
+
+### ♻️ Che cosa non si riusa mai
+
+In tutti e due i rami, con o senza lotto, la ricerca esclude:
+
+* una **correzione** (`contabile_corretta_id` valorizzato);
+* la distinta di un **atto di sistemazione**.
+
+Sono distinte che sono già di qualcosa. Una correzione nasce `MANUALE`, in `BOZZA`,
+dell'operatore che la crea, con le date di oggi e il canale dell'originale: senza
+l'esclusione il primo incasso digitato a mano quel giorno, su quel canale, finirebbe dentro la
+correzione.
 
 ---
 
@@ -66,8 +101,7 @@ o la manuale non ritroverebbe mai «quella di prima». Le fonti, in ordine:
 3. la sede unica [fn_get_emittente_distinta](/dbzero/pagamenti/funzioni/fn_get_emittente_distinta):
    il canale, poi l'operatore in sessione, poi il rifiuto parlante.
 
-⚠️ **Un lotto che non c'è o che non si vede non cade sulla sessione.** La funzione gira con i
-privilegi di chi la chiama, e i lotti hanno la RLS: la distinta del lotto di un altro
+⚠️ **Un lotto che non c'è non cade sulla sessione.** La distinta del lotto di un altro
 nascerebbe di chi agisce, agganciata a un lotto altrui. È un rifiuto tecnico; dalla pipeline
 non ci si arriva, ci arriva solo una chiamata a mano.
 
@@ -92,12 +126,17 @@ uno script. ⚠️ Un chiamante che inserisca una distinta manuale dimenticando 
 vedrebbe risultare «prodotta dal sistema»: è il prezzo del default.
 
 Non è l'unica strada per far nascere una distinta: la correzione e la sistemazione inseriscono
-la propria testata direttamente, perché non devono condividerla, e l'applicazione ha
-l'inserimento diretto sulla tabella.
+la propria testata direttamente, perché non devono condividerla.
 
 Vale anche per chi scrive la tabella direttamente, come una fixture di test: la colonna `origine`
 ha lo stesso default. Una riga che non la nomina è una distinta `GENERATA`, e ogni regola
 riservata alla distinta manuale la rifiuta.
+
+Lo stato e la specie di nascita non li giudica la funzione: li giudica il guard
+[trgfn_vendite_contabili_guard_nascita](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_nascita).
+Una distinta nasce solo in uno stato che il catalogo ammette alla nascita (`BOZZA`,
+`VALIDATA`), mai `MANUALE` in uno stato registrabile, e mai `AUTOMATICA`, finché non c'è
+l'import che la riempie.
 
 ---
 
@@ -122,21 +161,12 @@ funzione condivide: due rimborsi nello stesso giorno riuserebbero la stessa test
 
 ---
 
-### ⚠️ Che cosa oggi non copre
+### Emittente e lotto insieme
 
-* **La chiave di riuso non esclude le correzioni.** Una distinta di correzione è `BOZZA`,
-  `MANUALE`, dell'operatore che l'ha creata, con le date di oggi e il canale dell'originale.
-  Con la stessa chiave la funzione la ritrova, e fra più candidate prende la più recente: il
-  primo incasso digitato a mano quel giorno, su quel canale, finisce dentro la correzione.
-* **Emittente e lotto insieme non si confrontano.** Se l'emittente è dato, il lotto non viene
-  letto: la distinta di un emittente si lega al lotto di un altro, anche a un lotto che chi
-  chiama non vede.
-* **Lo stato di nascita è libero.** Qualunque stato attivo del catalogo è accettato, compresi
-  `CHIUSA` e `ANNULLATA`, e `IMPORTATA`, da cui la matrice non ha uscite. La matrice e il
-  guard di validazione non guardano la nascita. Anche l'origine è libera nel vocabolario.
-* **`AUTOMATICA` è accettata ma non può nascere.** La funzione non scrive `importo_dichiarato`,
-  che su una distinta automatica il vincolo pretende: se la distinta non esiste già,
-  l'inserimento fallisce sul vincolo.
+Se l'emittente è dato, il lotto non viene letto per risolverlo. Il legame col lotto lo giudica
+però il guard
+[trgfn_vendite_contabili_lotti_guard_emittente](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_lotti_guard_emittente):
+una distinta di un'azienda non si lega al lotto di un'altra.
 
 ---
 
@@ -150,6 +180,8 @@ funzione condivide: due rimborsi nello stesso giorno riuserebbero la stessa test
 * `E_CONTABILE_STATO_NON_CONFIGURATO` — lo stato chiesto non è a catalogo o è spento.
 * i codici della sede unica dell'emittente (`E_CONTABILE_CANALE_DI_ALTRO_EMITTENTE`,
   `E_CONTABILE_EMITTENTE_OBBLIGATORIO`, `E_CONFIG_MANCANTE`).
+* i codici dei trigger della testata e del legame, fra cui `E_CONTABILE_NASCITA_NON_AMMESSA`
+  e `E_CONTABILE_LOTTO_ALTRA_AZIENDA`.
 
 ---
 
@@ -162,6 +194,9 @@ funzione condivide: due rimborsi nello stesso giorno riuserebbero la stessa test
 * `db/pgtap/pagamenti/test-fn-get-or-create-vendite-contabile.sql` — la creazione e il riuso
   con e senza lotto, un solo legame per coppia lotto–distinta, il rifiuto di un centro non
   valido con la frase che nomina il dato.
+* `db/pgtap/pagamenti/test-distinta-giro-2a-v1.sql` — la chiave di riuso non prende la
+  distinta di una correzione.
+* `db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql` — l'applicazione non la esegue.
 
 ---
 
@@ -176,6 +211,9 @@ funzione condivide: due rimborsi nello stesso giorno riuserebbero la stessa test
   riuso; il codice smette di venire dal default di colonna. La funzione a otto parametri è
   stata eliminata e ricreata: una sostituzione con parametri diversi affianca un overload, e
   coi default le chiamate diventano ambigue.
+* 2026-12-14 — la chiave di riuso esclude le correzioni e le distinte di un atto di
+  sistemazione. La funzione diventa un building block interno: l'applicazione perde
+  l'esecuzione, e la distinta dell'operatore si apre dal verbo `fn_apri_distinta`.
 
 ---
 

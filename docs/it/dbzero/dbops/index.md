@@ -120,6 +120,7 @@ search:
 - [fn_padri_esistenti_fk](funzioni/fn_padri_esistenti_fk.md)
 - [fn_padri_esistenti_perimetro](funzioni/fn_padri_esistenti_perimetro.md)
 - [fn_pgtap_apri_area_per_nascita](funzioni/fn_pgtap_apri_area_per_nascita.md) — Fixture pgTAP: dà all'operatore in sessione il livello «tutto» sull'area di un oggetto **per il tempo di una nascita** fatta da un builder sul verbo. Ritorna il ricordo di ciò che c'era, da passare a `dbops.fn_pgtap_richiudi_area`.
+- [fn_pgtap_apri_distinta](funzioni/fn_pgtap_apri_distinta.md) — Fixture dei test (pgTAP e test Django sul database vero): apre o riusa la distinta contabile di cui il caso ha bisogno e ne rende l'id.
 - [fn_pgtap_articolo_correggi_struttura](funzioni/fn_pgtap_articolo_correggi_struttura.md) — Fixture pgTAP che cambia i **flag strutturali di un articolo già usato** passando dalla porta vera: il verbo amministratore, chiamato da un super admin costruito apposta.
 - [fn_pgtap_azienda_di_chi_agisce](funzioni/fn_pgtap_azienda_di_chi_agisce.md) — L'azienda su cui una fixture scrive quando il contesto è già aperto: quella di chi agisce. Torna l'emittente (id, codice, soggetto ruolo) e l'operatore (utente e identità).
 - [fn_pgtap_cambia_stato_documento_interno](funzioni/fn_pgtap_cambia_stato_documento_interno.md) — Fixture pgTAP: porta un documento interno (inventario, rettifica, trasferimento) allo stato chiesto, dal verbo dello stato. Ritorna lo stato scritto.

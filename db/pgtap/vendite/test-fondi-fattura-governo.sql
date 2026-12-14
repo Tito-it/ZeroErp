@@ -656,7 +656,7 @@ SELECT (SELECT id FROM tmp_src_c_ctrl), r.tipo_fondo_id, 70.00, 'DISPONIBILE',
 --    testata non finale.
 -- ------------------------------------------------------------
 CREATE TEMP TABLE tmp_contabile_ffg AS
-SELECT pagamenti.fn_get_or_create_vendite_contabile(
+SELECT dbops.fn_pgtap_apri_distinta(
          p_centro_riscossione_id => (
            SELECT c.id FROM pagamenti.centri_riscossione c
             WHERE c.attivo IS TRUE ORDER BY c.id LIMIT 1),

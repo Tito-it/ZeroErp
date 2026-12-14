@@ -1,6 +1,6 @@
 # Guida — Gestione Preventivi vendita
 
-> **Ultimo aggiornamento**: 10 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend/frontend, DBA.
 >
@@ -738,9 +738,11 @@ riga del preventivo che nasce, cambia stato di emissione o esce dalla commessa
 riproietta il preventivo: per questo l'annullo di una commessa lo riporta da solo
 ad `ACCETTATO`. Una riga di commessa `ANNULLATA` non conta come «già mandata».
 
-> **Percorso pratica.** Quando lo smistamento avviene nel contesto di una pratica,
-> l'orchestratore `CONFERMA_VENDITA` (handler `vendita.push_preventivo`) esegue
-> entrambi i rami in un'unica transazione.
+> **Percorso pratica.** Anche dentro una pratica lo smistamento passa dalle due azioni
+> del Pannello Smistamento. Fino al 2026-07-02 il flusso `CONFERMA` lanciava un
+> orchestratore, `CONFERMA_VENDITA` (handler `vendita.push_preventivo`), che eseguiva i
+> due rami in una transazione sola. È ritirato: l'handler è spento e nessun flusso
+> `CONFERMA` lo richiama più.
 
 Da lì in poi la pipeline fatturazione opera sulle commesse/ordini a valle e produce
 le fatture. Vedi [fatturazione end-to-end](/guide/fatturazione) e
@@ -847,17 +849,18 @@ Codici lanciati dal dominio preventivi (registrati in `error_policies`):
 `E_PREVENTIVO_RIGHE_PRICING_PENDENTI` è **ritirato** dal 2026-09-24: bloccava solo
 l'accettazione e solo per i prezzi in attesa. Lo sostituiscono i due `E_DOC_PREZZO_*`.
 
-Codici dello **smistamento / orchestratore `CONFERMA_VENDITA`** (vedi §8 e
+Codici dello **smistamento** (vedi §8 e
 [API Preventivi](/backend/vendite/manual/api_preventivi)):
 
-| Codice                                           | HTTP | Quando                                                                                        |
-| ------------------------------------------------ | ---- | --------------------------------------------------------------------------------------------- |
-| `E_VENDITA_PREVENTIVO_PUSH_STATO_NON_AMMESSO`    | 409  | Smistamento a ordine da un preventivo non ACCETTATO                                           |
-| `E_VENDITA_PREVENTIVO_NESSUNA_RIGA_ORDINE`       | 422  | Smistamento a ordine senza righe-merce residue (tutte già allocate o nessuna di natura merce) |
-| `E_VENDITA_PREVENTIVO_NON_ACCETTATO`             | 400  | `CONFERMA_VENDITA`: il preventivo non è ACCETTATO                                             |
-| `E_VENDITA_PREVENTIVO_GIA_PUSHATO`               | 400  | `CONFERMA_VENDITA`: niente da smistare ma ordine/commessa già esistenti                       |
-| `E_VENDITA_PARAM_MODALITA_FATTURAZIONE_INVALIDA` | 400  | `CONFERMA_VENDITA`: modalità di fatturazione non valida (≠ IMMEDIATA/DIFFERITA)               |
-| `E_VENDITA_COMPETENZA_RICHIESTA`                 | 400  | `CONFERMA_VENDITA`: modalità DIFFERITA senza competenza                                       |
+| Codice                                        | HTTP | Quando                                                                                        |
+| --------------------------------------------- | ---- | --------------------------------------------------------------------------------------------- |
+| `E_VENDITA_PREVENTIVO_PUSH_STATO_NON_AMMESSO` | 409  | Smistamento a ordine da un preventivo non ACCETTATO                                           |
+| `E_VENDITA_PREVENTIVO_NESSUNA_RIGA_ORDINE`    | 422  | Smistamento a ordine senza righe-merce residue (tutte già allocate o nessuna di natura merce) |
+
+I codici dell'orchestratore `CONFERMA_VENDITA` (`E_VENDITA_PREVENTIVO_GIA_PUSHATO`,
+`E_VENDITA_PARAM_MODALITA_FATTURAZIONE_INVALIDA`, `E_VENDITA_COMPETENZA_RICHIESTA`) sono
+**ritirati** dal 2026-12-14: nessuno li solleva da quando l'orchestratore è stato tolto, il
+2026-07-02.
 
 Per il dettaglio dei codici pricing e degli errori L1/L2/L3 vedi
 [gestione listini §10](/guide/gestione-listini) e

@@ -26,7 +26,9 @@ DECLARE
                    'pagamenti.vendite_contabili_stati'::regclass,
                    'pagamenti.vendite_contabili_righe_stati'::regclass,
                    'pagamenti.centri_riscossione'::regclass,
-                   'pagamenti.sepa_mandati'::regclass];
+                   'pagamenti.sepa_mandati'::regclass,
+                   'pagamenti.vendite_contabili'::regclass,
+                   'pagamenti.vendite_contabili_lotti'::regclass];
     v_ambiente dbops.installazione.ambiente%TYPE;
 BEGIN
     -- =========================================================
@@ -78,7 +80,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION dbops.fn_pgtap_scrivi_pagamenti(p_tabella regclass, p_dati jsonb, p_dove jsonb)
-IS 'Fixture dei test (pgTAP e test Django sul database vero): scrive una riga di una tabella di pagamenti che l''applicazione legge soltanto (vendite_movimenti, sistemazioni, le due matrici delle transizioni, i due cataloghi degli stati, centri_riscossione, sepa_mandati), dalla primitiva script.fn_scrivi_riga_da_jsonb: p_dove NULL inserisce con le colonne di p_dati (le altre al DEFAULT), p_dove {colonna: valore} modifica le righe con quei valori. Rende la riga scritta, NULL se la modifica non trova righe. Serve dove il caso e'' la tabella: un movimento a mano, un centro di compensazione, un mandato da far avanzare. Giudicano i trigger e i vincoli della tabella, come per ogni scrittura; la riga si scrive col proprietario, fuori dalla row security, e il guard di perimetro (script.trgfn_guard_emittente_scope, dove la tabella lo monta) la giudica sull''utente di sessione. Le scritture del dominio si provano dai verbi (pagamenti.fn_posta_contabile, pagamenti.fn_crea_sistemazione, pagamenti.fn_conferma_sistemazione). SECURITY DEFINER ed eseguibile dall''applicazione: per questo parte solo dove sono ammessi i dati di sviluppo (dbops.fn_dati_di_sviluppo_ammessi_su_valori sull''ambiente dell''installazione), e in PRODUZIONE solleva E_DATI_DI_SVILUPPO_IN_PRODUZIONE. Tabella fuori elenco, p_dati che non e'' un oggetto, p_dove vuoto: E_SCRIPT_CHIAMATA_NON_VALIDA. La gemella che cancella: dbops.fn_pgtap_cancella_pagamenti.';
+IS 'Fixture dei test (pgTAP e test Django sul database vero): scrive una riga di una tabella di pagamenti che l''applicazione legge soltanto (vendite_movimenti, sistemazioni, le due matrici delle transizioni, i due cataloghi degli stati, centri_riscossione, sepa_mandati, la testata della distinta vendite_contabili e i suoi legami vendite_contabili_lotti), dalla primitiva script.fn_scrivi_riga_da_jsonb: p_dove NULL inserisce con le colonne di p_dati (le altre al DEFAULT), p_dove {colonna: valore} modifica le righe con quei valori. Rende la riga scritta, NULL se la modifica non trova righe. Serve dove il caso e'' la tabella: un movimento a mano, un centro di compensazione, un mandato da far avanzare, un cambio di stato della distinta da far giudicare ai suoi trigger. La distinta intera la apre dbops.fn_pgtap_apri_distinta. Giudicano i trigger e i vincoli della tabella, come per ogni scrittura; la riga si scrive col proprietario, fuori dalla row security, e il guard di perimetro (script.trgfn_guard_emittente_scope, dove la tabella lo monta) la giudica sull''utente di sessione. Le scritture del dominio si provano dai verbi (pagamenti.fn_posta_contabile, pagamenti.fn_crea_sistemazione, pagamenti.fn_conferma_sistemazione, pagamenti.fn_apri_distinta, pagamenti.fn_modifica_distinta, pagamenti.fn_cambia_stato_distinta). SECURITY DEFINER ed eseguibile dall''applicazione: per questo parte solo dove sono ammessi i dati di sviluppo (dbops.fn_dati_di_sviluppo_ammessi_su_valori sull''ambiente dell''installazione), e in PRODUZIONE solleva E_DATI_DI_SVILUPPO_IN_PRODUZIONE. Tabella fuori elenco, p_dati che non e'' un oggetto, p_dove vuoto: E_SCRIPT_CHIAMATA_NON_VALIDA. La gemella che cancella: dbops.fn_pgtap_cancella_pagamenti.';
 ```
 
 </div>

@@ -143,7 +143,7 @@ SELECT ok(
 -- CHIUSA con la conferma, le altre quattro restano indietro. Σ = 215.
 -- ============================================================
 CREATE TEMP TABLE tmp_contabile AS
-SELECT pagamenti.fn_get_or_create_vendite_contabile(
+SELECT dbops.fn_pgtap_apri_distinta(
     p_centro_riscossione_id => (SELECT centro_banca_id FROM tmp_refs),
     p_data_contabile        => script.fn_data_operativa(),
     p_data_registrazione    => script.fn_data_operativa(),
@@ -173,9 +173,9 @@ WITH ins AS (
 )
 SELECT * FROM ins;
 
-UPDATE pagamenti.vendite_contabili c
-   SET stato_id = (SELECT d_validata FROM tmp_refs)
- WHERE c.id = (SELECT contabile_id FROM tmp_contabile);
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+    jsonb_build_object('stato_id', (SELECT d_validata FROM tmp_refs)),
+    jsonb_build_object('id', (SELECT contabile_id FROM tmp_contabile))); END $fx$;
 
 CREATE TEMP TABLE tmp_posting AS
 SELECT * FROM pagamenti.fn_posta_contabile((SELECT contabile_id FROM tmp_contabile));
@@ -330,7 +330,7 @@ SELECT throws_like(
 -- 13-14) I rifiuti sulla TESTATA: annullata, e ancora aperta
 -- ============================================================
 CREATE TEMP TABLE tmp_contabile_ann AS
-SELECT pagamenti.fn_get_or_create_vendite_contabile(
+SELECT dbops.fn_pgtap_apri_distinta(
     p_centro_riscossione_id => (SELECT centro_banca_id FROM tmp_refs),
     p_data_contabile        => script.fn_data_operativa() - 1,
     p_data_registrazione    => script.fn_data_operativa(),
@@ -346,9 +346,9 @@ SELECT (SELECT contabile_id FROM tmp_contabile_ann), 'PGTAP_TARD_S4', script.fn_
        jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti), 'et', 'S4')
   FROM tmp_refs r;
 
-UPDATE pagamenti.vendite_contabili
-   SET stato_id = (SELECT d_annullata FROM tmp_refs)
- WHERE id = (SELECT contabile_id FROM tmp_contabile_ann);
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+    jsonb_build_object('stato_id', (SELECT d_annullata FROM tmp_refs)),
+    jsonb_build_object('id', (SELECT contabile_id FROM tmp_contabile_ann))); END $fx$;
 
 SELECT throws_like(
   format($q$SELECT * FROM pagamenti.fn_posta_riga_tardiva(%s, %s, %s)$q$,
@@ -365,7 +365,7 @@ SELECT throws_like(
 );
 
 CREATE TEMP TABLE tmp_contabile_val AS
-SELECT pagamenti.fn_get_or_create_vendite_contabile(
+SELECT dbops.fn_pgtap_apri_distinta(
     p_centro_riscossione_id => (SELECT centro_banca_id FROM tmp_refs),
     p_data_contabile        => script.fn_data_operativa() - 2,
     p_data_registrazione    => script.fn_data_operativa(),
@@ -381,9 +381,9 @@ SELECT (SELECT contabile_id FROM tmp_contabile_val), 'PGTAP_TARD_S5', script.fn_
        jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti), 'et', 'S5')
   FROM tmp_refs r;
 
-UPDATE pagamenti.vendite_contabili
-   SET stato_id = (SELECT d_validata FROM tmp_refs)
- WHERE id = (SELECT contabile_id FROM tmp_contabile_val);
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+    jsonb_build_object('stato_id', (SELECT d_validata FROM tmp_refs)),
+    jsonb_build_object('id', (SELECT contabile_id FROM tmp_contabile_val))); END $fx$;
 
 SELECT throws_like(
   format($q$SELECT * FROM pagamenti.fn_posta_riga_tardiva(%s, %s, %s)$q$,

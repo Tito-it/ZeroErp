@@ -316,17 +316,20 @@ SELECT (dbops.fn_pgtap_scrivi_pagamenti('pagamenti.sistemazioni',
 
 -- Una distinta sul centro BANCA: quello di un incasso, non di una compensazione.
 CREATE TEMP TABLE tmp_distinta_banca AS
-WITH ins AS (
-  INSERT INTO pagamenti.vendite_contabili
-      (centro_riscossione_id, data_contabile, data_registrazione, stato_id, origine, meta)
-  SELECT (SELECT c.id FROM pagamenti.centri_riscossione c
+WITH ins0 AS (
+  SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+           jsonb_build_object(
+             'centro_riscossione_id', (SELECT c.id FROM pagamenti.centri_riscossione c
            WHERE c.attivo IS TRUE AND c.codice_interno = 'BANCA' ORDER BY c.id LIMIT 1),
-         script.fn_data_operativa(), script.fn_data_operativa(),
-         (SELECT s.id FROM pagamenti.vendite_contabili_stati s
+             'data_contabile', script.fn_data_operativa(),
+             'data_registrazione', script.fn_data_operativa(),
+             'stato_id', (SELECT s.id FROM pagamenti.vendite_contabili_stati s
            WHERE s.codice_interno = 'BOZZA' ORDER BY s.id LIMIT 1),
-         'GENERATA',
-         jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
-  RETURNING id
+             'origine', 'GENERATA',
+             'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti)))) AS riga
+), ins AS (
+  SELECT id
+    FROM (SELECT r.* FROM ins0, jsonb_populate_record(NULL::pagamenti.vendite_contabili, ins0.riga) r) x
 )
 SELECT id FROM ins;
 

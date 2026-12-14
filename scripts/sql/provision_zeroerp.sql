@@ -770,20 +770,19 @@ WHERE to_regclass(t.nome) IS NOT NULL
 --   brief-db-revisione-pagamenti §13 (giro 1). Movimenti, atti di sistemazione,
 --   le due matrici, i due cataloghi degli stati, centri e mandati in SOLA LETTURA
 --   per l'applicazione: li scrivono i verbi DEFINER della registrazione e delle
---   sistemazioni, il pannello e il seed. La distinta SENZA DELETE: si annulla, non
---   si cancella. Stesso elenco di `v_tabelle_sola_lettura_app` e
---   `v_tabelle_senza_delete` nel loop 20260205-41 e del forward 90_end/20261212-16;
+--   sistemazioni, il pannello e il seed.
+--   Dal giro 2a (brief §14.2) anche la DISTINTA e i suoi legami coi lotti: la
+--   testata la scrivono i verbi della distinta, la registrazione e la correzione, i
+--   legami il get-or-create e il sync del fondo, tutti DEFINER.
+--   Stesso elenco di `v_tabelle_sola_lettura_app` nel loop 20260205-41 e dei forward
+--   90_end/20261212-16 e 90_end/20261213-18;
 --   `db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql` lo dice se non lo fa.
 SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
 FROM (VALUES ('pagamenti.vendite_movimenti'), ('pagamenti.sistemazioni'),
              ('pagamenti.transizioni_stati_contabile'), ('pagamenti.transizioni_stati_contabile_riga'),
              ('pagamenti.vendite_contabili_stati'), ('pagamenti.vendite_contabili_righe_stati'),
-             ('pagamenti.centri_riscossione'), ('pagamenti.sepa_mandati')) AS t(nome)
-WHERE to_regclass(t.nome) IS NOT NULL
-\gexec
-
-SELECT format('REVOKE DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
-FROM (VALUES ('pagamenti.vendite_contabili')) AS t(nome)
+             ('pagamenti.centri_riscossione'), ('pagamenti.sepa_mandati'),
+             ('pagamenti.vendite_contabili'), ('pagamenti.vendite_contabili_lotti')) AS t(nome)
 WHERE to_regclass(t.nome) IS NOT NULL
 \gexec
 
@@ -913,7 +912,12 @@ WHERE (n.nspname, p.proname) IN (
         --   conferma del reset). Forward 90_end/20261210-60; presidio
         --   config/test-token-postura-app-v1.
         ('anagrafiche', 'fn_togli_revoca_veste'),
-        ('script', 'fn_azzera_tentativi_credenziale'))
+        ('script', 'fn_azzera_tentativi_credenziale'),
+        -- ⭐ Dal 2026-12-14 i due building block della nascita della distinta: ci si
+        --   arriva da pagamenti.fn_apri_distinta e dai processi DEFINER. Forward
+        --   90_end/20261213-18; presidio pagamenti/test-porta-pagamenti-postura-v1.
+        ('pagamenti', 'fn_get_or_create_vendite_contabile'),
+        ('pagamenti', 'fn_get_emittente_distinta'))
   AND p.prokind = 'f'
 \gexec
 

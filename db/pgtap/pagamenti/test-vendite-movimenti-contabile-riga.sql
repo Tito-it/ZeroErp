@@ -166,40 +166,27 @@ SELECT ok(
 -- 3) Setup contabili e righe
 -- ============================================================
 CREATE TEMP TABLE tmp_contabili AS
+-- La testata e' di sola lettura per l'app: le due distinte nascono dalla fixture.
 WITH c1 AS (
-  INSERT INTO pagamenti.vendite_contabili (
-    codice,
-    centro_riscossione_id,
-    data_contabile,
-    data_registrazione,
-    stato_id,
-    meta
-  )
-  SELECT
-    (SELECT codice_contabile_1 FROM tmp_costanti_vmcr),
-    (SELECT id FROM tmp_centro_ref),
-    script.fn_data_operativa(),
-    script.fn_data_operativa(),
-    (SELECT id FROM tmp_stato_contabile_ref),
-    jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_vmcr), 'case', 'contabile_1')
-  RETURNING id
+  SELECT (dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+           jsonb_build_object(
+             'codice', (SELECT codice_contabile_1 FROM tmp_costanti_vmcr),
+             'centro_riscossione_id', (SELECT id FROM tmp_centro_ref),
+             'data_contabile', script.fn_data_operativa(),
+             'data_registrazione', script.fn_data_operativa(),
+             'stato_id', (SELECT id FROM tmp_stato_contabile_ref),
+             'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_vmcr), 'case', 'contabile_1')))
+          ->> 'id')::bigint AS id
 ), c2 AS (
-  INSERT INTO pagamenti.vendite_contabili (
-    codice,
-    centro_riscossione_id,
-    data_contabile,
-    data_registrazione,
-    stato_id,
-    meta
-  )
-  SELECT
-    (SELECT codice_contabile_2 FROM tmp_costanti_vmcr),
-    (SELECT id FROM tmp_centro_ref),
-    script.fn_data_operativa(),
-    script.fn_data_operativa(),
-    (SELECT id FROM tmp_stato_contabile_ref),
-    jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_vmcr), 'case', 'contabile_2')
-  RETURNING id
+  SELECT (dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+           jsonb_build_object(
+             'codice', (SELECT codice_contabile_2 FROM tmp_costanti_vmcr),
+             'centro_riscossione_id', (SELECT id FROM tmp_centro_ref),
+             'data_contabile', script.fn_data_operativa(),
+             'data_registrazione', script.fn_data_operativa(),
+             'stato_id', (SELECT id FROM tmp_stato_contabile_ref),
+             'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_vmcr), 'case', 'contabile_2')))
+          ->> 'id')::bigint AS id
 ), r1 AS (
   INSERT INTO pagamenti.vendite_contabili_righe (
     contabile_id,

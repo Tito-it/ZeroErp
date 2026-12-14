@@ -64,14 +64,18 @@ SELECT
     WHERE s.codice_interno = 'CHIUSA')                                         AS st_chiusa;
 
 CREATE TEMP TABLE tmp_rcgd_dist AS
-WITH ins AS (
-  INSERT INTO pagamenti.vendite_contabili
-    (codice, centro_riscossione_id, data_contabile, data_registrazione, meta)
-  SELECT 'RCGD_A_' || to_char(clock_timestamp(), 'YYMMDDHH24MISSMS'),
-         r.centro_id, script.fn_data_operativa(), script.fn_data_operativa(),
-         '{"test_scope":"pgtap_righe_contabili_guard_dati"}'::jsonb
+WITH ins0 AS (
+  SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+           jsonb_build_object(
+             'codice', 'RCGD_A_' || to_char(clock_timestamp(), 'YYMMDDHH24MISSMS'),
+             'centro_riscossione_id', r.centro_id,
+             'data_contabile', script.fn_data_operativa(),
+             'data_registrazione', script.fn_data_operativa(),
+             'meta', '{"test_scope":"pgtap_righe_contabili_guard_dati"}'::jsonb)) AS riga
     FROM tmp_rcgd r
-  RETURNING id
+), ins AS (
+  SELECT id
+    FROM (SELECT r.* FROM ins0, jsonb_populate_record(NULL::pagamenti.vendite_contabili, ins0.riga) r) x
 )
 SELECT id AS aperta FROM ins;
 
@@ -152,14 +156,14 @@ UPDATE pagamenti.vendite_contabili_righe
  WHERE contabile_id = (SELECT aperta FROM tmp_rcgd_dist)
    AND stato_id = (SELECT st_da_abbinare FROM tmp_rcgd);
 
-UPDATE pagamenti.vendite_contabili
-   SET stato_id = (SELECT st_validata FROM tmp_rcgd)
- WHERE id = (SELECT aperta FROM tmp_rcgd_dist);
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+           jsonb_build_object('stato_id', (SELECT st_validata FROM tmp_rcgd)),
+           jsonb_build_object('id', (SELECT aperta FROM tmp_rcgd_dist))); END $fx$;
 
 SELECT throws_ok(
-  $$ UPDATE pagamenti.vendite_contabili
-        SET stato_id = (SELECT st_chiusa FROM tmp_rcgd)
-      WHERE id = (SELECT aperta FROM tmp_rcgd_dist) $$,
+  $$ SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+           jsonb_build_object('stato_id', (SELECT st_chiusa FROM tmp_rcgd)),
+           jsonb_build_object('id', (SELECT aperta FROM tmp_rcgd_dist))) $$,
   'P0001',
   NULL,
   'Una distinta con righe pronte da registrare non si chiude'
@@ -172,9 +176,9 @@ UPDATE pagamenti.vendite_contabili_righe
  WHERE contabile_id = (SELECT aperta FROM tmp_rcgd_dist)
    AND stato_id = (SELECT st_abbinata FROM tmp_rcgd);
 
-UPDATE pagamenti.vendite_contabili
-   SET stato_id = (SELECT st_chiusa FROM tmp_rcgd)
- WHERE id = (SELECT aperta FROM tmp_rcgd_dist);
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+           jsonb_build_object('stato_id', (SELECT st_chiusa FROM tmp_rcgd)),
+           jsonb_build_object('id', (SELECT aperta FROM tmp_rcgd_dist))); END $fx$;
 
 -- ============================================================
 -- 5) 🔴 S1-7 — non si AGGIUNGE una riga sotto una distinta chiusa
@@ -197,14 +201,18 @@ SELECT throws_ok(
 --   Serve una seconda distinta, aperta, da cui spostare.
 -- ============================================================
 CREATE TEMP TABLE tmp_rcgd_dist2 AS
-WITH ins AS (
-  INSERT INTO pagamenti.vendite_contabili
-    (codice, centro_riscossione_id, data_contabile, data_registrazione, meta)
-  SELECT 'RCGD_B_' || to_char(clock_timestamp(), 'YYMMDDHH24MISSMS'),
-         r.centro_id, script.fn_data_operativa() + 1, script.fn_data_operativa(),
-         '{"test_scope":"pgtap_righe_contabili_guard_dati"}'::jsonb
+WITH ins0 AS (
+  SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+           jsonb_build_object(
+             'codice', 'RCGD_B_' || to_char(clock_timestamp(), 'YYMMDDHH24MISSMS'),
+             'centro_riscossione_id', r.centro_id,
+             'data_contabile', script.fn_data_operativa() + 1,
+             'data_registrazione', script.fn_data_operativa(),
+             'meta', '{"test_scope":"pgtap_righe_contabili_guard_dati"}'::jsonb)) AS riga
     FROM tmp_rcgd r
-  RETURNING id
+), ins AS (
+  SELECT id
+    FROM (SELECT r.* FROM ins0, jsonb_populate_record(NULL::pagamenti.vendite_contabili, ins0.riga) r) x
 )
 SELECT id AS aperta2 FROM ins;
 

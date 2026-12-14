@@ -1,0 +1,117 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA NASCITA DELLA DISTINTA: pagamenti.trgfn_vendite_contabili_guard_nascita
+#   Brief: brief-db-revisione-pagamenti §14.2 (giro 2a), Q6 (a), S-A11, S-B10, S-G6.
+#
+#   Una distinta nasce solo in uno stato che il catalogo ammette alla nascita
+#   (vendite_contabili_stati.nascita_ammessa, 20261213-04): oggi BOZZA e VALIDATA.
+#   Due regole in piu', che la bandiera da sola non dice:
+#     - una distinta MANUALE non nasce in uno stato registrabile: «ho finito» e'
+#       il gesto dell'operatore, non un dato della nascita;
+#     - una distinta AUTOMATICA non nasce, finche' non c'e' l'import del flusso
+#       (D6 del brief incassi): oggi non avrebbe ne' righe ne' uscite.
+#   Le leggi stanno nel catalogo e nella specie, non nel letterale dello stato.
+#
+#   ⭐ Un guard e non un controllo dentro il verbo: la tabella la scrivono il verbo
+#   fn_apri_distinta, fn_get_or_create_vendite_contabile per il fondo fattura, la
+#   correzione, la conferma di una sistemazione e le fixture dei pgTAP, e la
+#   regola vale per tutti (linee-guida-trigger, «Dove si mette un guard»).
+#
+#   Fase a10, sul solo INSERT: e' la validita' della riga che nasce. Gira dopo
+#   a10_gen_codice (alfabeto): il numero preso dal registro torna indietro con la
+#   transazione che il rifiuto annulla.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pagamenti/20261213-05-create-trgfn-vendite-contabili-guard-nascita-mctit.yaml
+
+  - changeSet:
+      id: 20261213-05-create-trgfn-vendite-contabili-guard-nascita
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il guard di nascita della distinta: lo stato deve ammettere la nascita, una manuale non
+        nasce registrabile, una automatica non nasce finche' non c'e' l'import.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pagamenti.trgfn_vendite_contabili_guard_nascita()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $function$
+              -- Scopo: una distinta nasce solo dove il modello la ammette. Lo stato lo
+              --   dice il catalogo (nascita_ammessa); la specie aggiunge due rifiuti:
+              --   la manuale non nasce in uno stato registrabile, l'automatica non nasce
+              --   finche' non esiste l'import che la riempie.
+              -- Uso: BEFORE INSERT FOR EACH ROW, fase a10.
+              DECLARE
+                  v_stato        pagamenti.vendite_contabili_stati.descrizione%TYPE;
+                  v_nascita      pagamenti.vendite_contabili_stati.nascita_ammessa%TYPE;
+                  v_registrabile pagamenti.vendite_contabili_stati.is_registrabile%TYPE;
+              BEGIN
+                  -- Uno stato_id che non esiste lo rifiuta prima il trigger generato
+                  -- dei padri (a09, E_PADRE_INESISTENTE). Uno stato_id NULL lo rifiuta
+                  -- il NOT NULL della colonna, che parla dopo i trigger: qui si tace,
+                  -- perche' il rifiuto giusto e' il suo.
+                  IF num_nulls(NEW.stato_id) = 1 THEN
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT s.descrizione, s.nascita_ammessa, s.is_registrabile
+                    INTO v_stato, v_nascita, v_registrabile
+                    FROM pagamenti.vendite_contabili_stati s
+                   WHERE s.id = NEW.stato_id;
+
+                  IF v_nascita IS NOT TRUE
+                     OR (v_registrabile IS TRUE AND NEW.origine = 'MANUALE')
+                     OR NEW.origine = 'AUTOMATICA' THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          'pagamenti.trgfn_vendite_contabili_guard_nascita',
+                          'E_CONTABILE_NASCITA_NON_AMMESSA',
+                          jsonb_build_object(
+                              'stato_id',          NEW.stato_id,
+                              'origine',           NEW.origine,
+                              'nascita_ammessa',   v_nascita,
+                              'is_registrabile',   v_registrabile),
+                          NULL::uuid,
+                          CASE NEW.origine
+                              WHEN 'MANUALE'    THEN 'compilata a mano'
+                              WHEN 'AUTOMATICA' THEN 'arrivata da un file'
+                              WHEN 'GENERATA'   THEN 'prodotta dal sistema'
+                              ELSE NEW.origine
+                          END,
+                          lower(COALESCE(v_stato, NEW.stato_id::text)));
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pagamenti.trgfn_vendite_contabili_guard_nascita() IS
+                  'Guard di nascita della distinta contabile (BEFORE INSERT, fase a10). Una distinta nasce solo in uno stato con vendite_contabili_stati.nascita_ammessa vera (BOZZA, VALIDATA). Due rifiuti in piu'', che dipendono dalla specie: una distinta MANUALE non nasce in uno stato registrabile (is_registrabile), perche'' «ho finito» e'' il gesto dell''operatore; una distinta AUTOMATICA non nasce finche'' non esiste l''import del flusso che la riempie. Uno stato_id NULL non lo giudica: lo rifiuta il NOT NULL della colonna. Ogni rifiuto e'' E_CONTABILE_NASCITA_NON_AMMESSA, classe TECNICO: nessun gesto dell''operatore ci arriva, lo produce solo un chiamante interno rotto. Le regole stanno nel catalogo e nella specie, non nel letterale dello stato.';
+
+              DROP TRIGGER IF EXISTS trg_vendite_contabili_a10_guard_nascita_ins ON pagamenti.vendite_contabili;
+              CREATE TRIGGER trg_vendite_contabili_a10_guard_nascita_ins
+                  BEFORE INSERT ON pagamenti.vendite_contabili
+                  FOR EACH ROW EXECUTE FUNCTION pagamenti.trgfn_vendite_contabili_guard_nascita();
+
+              COMMENT ON TRIGGER trg_vendite_contabili_a10_guard_nascita_ins ON pagamenti.vendite_contabili IS
+                  'La distinta nasce solo in uno stato che il catalogo ammette alla nascita, e mai manuale in uno stato registrabile o automatica prima dell''import: pagamenti.trgfn_vendite_contabili_guard_nascita.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_vendite_contabili_a10_guard_nascita_ins ON pagamenti.vendite_contabili;
+              DROP FUNCTION IF EXISTS pagamenti.trgfn_vendite_contabili_guard_nascita();

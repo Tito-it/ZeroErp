@@ -340,6 +340,19 @@
 #   `v_tabelle_senza_delete`: una distinta si annulla, non si cancella. Forward su
 #   dev `90_end/20261212-16`; terza sede il blocco del provisioning; pgTAP
 #   `db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql`.
+#
+# ── ⭐ PAGAMENTI, LA DISTINTA DAI VERBI (dal 2026-12-14) ─────────────────────
+#   Brief: brief-db-revisione-pagamenti §14.2 (giro 2a)
+#   `pagamenti.vendite_contabili` passa da `v_tabelle_senza_delete` a
+#   `v_tabelle_sola_lettura_app`, e ci entra `pagamenti.vendite_contabili_lotti`:
+#   la testata la scrivono i verbi della distinta (fn_apri_distinta,
+#   fn_modifica_distinta, fn_cambia_stato_distinta), la registrazione e la
+#   correzione; i legami coi lotti il get-or-create e il sync del fondo, DEFINER.
+#   `v_tabelle_senza_delete` torna vuoto. In `v_fn_riservate` i due building block
+#   della nascita, `pagamenti.fn_get_or_create_vendite_contabile` e
+#   `pagamenti.fn_get_emittente_distinta`: l'app ci arriva dai verbi. Forward su
+#   dev `90_end/20261213-18`; terza sede il blocco del provisioning; pgTAP
+#   `db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql`.
 # ------------------------------------------------------------
 
 databaseChangeLog:
@@ -484,7 +497,12 @@ databaseChangeLog:
                   --   dall'invito, dal login e dalla conferma del reset.
                   --   Brief: brief-db-accessi-area-clienti §5.15.16, F (90_end/20261210-60).
                   'anagrafiche.fn_togli_revoca_veste',
-                  'script.fn_azzera_tentativi_credenziale'
+                  'script.fn_azzera_tentativi_credenziale',
+                  -- ⭐ Dal 2026-12-14 i due building block della nascita della distinta:
+                  --   l'app ci arriva da pagamenti.fn_apri_distinta e dai processi DEFINER.
+                  --   Brief: brief-db-revisione-pagamenti §14.2 (90_end/20261213-18).
+                  'pagamenti.fn_get_or_create_vendite_contabile',
+                  'pagamenti.fn_get_emittente_distinta'
                 ];
                 -- ⭐ Tabelle CHIUSE all'applicazione: nessun privilegio, nemmeno la lettura.
                 --   Ci arrivano solo i verbi DEFINER. Dal 2026-12-11 il token monouso: scritto
@@ -681,18 +699,21 @@ databaseChangeLog:
                   'pagamenti.vendite_contabili_stati',
                   'pagamenti.vendite_contabili_righe_stati',
                   'pagamenti.centri_riscossione',
-                  'pagamenti.sepa_mandati'
+                  'pagamenti.sepa_mandati',
+                  -- ⭐ Dal 2026-12-14 la DISTINTA e i suoi legami coi lotti: li scrivono i
+                  --   verbi della distinta e i processi DEFINER (brief-db-revisione-pagamenti
+                  --   §14.2). Forward 90_end/20261213-18.
+                  'pagamenti.vendite_contabili',
+                  'pagamenti.vendite_contabili_lotti'
                 ];
                 -- ⭐ Tabelle SENZA DELETE per l'applicazione: un blocco di magazzino si chiude
                 --   (APERTA -> CHIUSA, D-L1-b), non si cancella.
                 --   ⚠️ Dal 2026-09-28 l'elenco e' VUOTO: movimenti_attesi e' passata in
                 --   sola lettura (Lotto 3, D-L3-j). La lista resta, per la prossima.
-                --   ⭐ Dal 2026-12-14 la DISTINTA di pagamenti: si annulla (ANNULLATA), non
-                --   si cancella (brief-db-revisione-pagamenti §13, S-B12). Forward
-                --   90_end/20261212-16.
-                v_tabelle_senza_delete text[] := ARRAY[
-                  'pagamenti.vendite_contabili'
-                ];
+                --   ⚠️ Dal 2026-12-14 di nuovo VUOTO: la distinta di pagamenti, che ci era
+                --   entrata col giro 1 della revisione pagamenti, e' passata in sola
+                --   lettura (giro 2a). La lista resta, per la prossima.
+                v_tabelle_senza_delete text[] := ARRAY[]::text[];
                 v_schemas text[] := ARRAY[
                   'acquisti',
                   'anagrafiche',

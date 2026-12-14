@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pagamenti.vendite_contabili_lotti`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -12,8 +12,10 @@
 >
 > Approfondimento funzioni:
 >
-> * [pagamenti.fn_get_or_create_vendite_contabile](/dbzero/pagamenti/funzioni/fn_get_or_create_vendite_contabile) — la funzione che scrive il legame quando riceve un lotto
+> * [pagamenti.fn_get_or_create_vendite_contabile](/dbzero/pagamenti/funzioni/fn_get_or_create_vendite_contabile) — il building block che scrive il legame quando riceve un lotto
+> * [vendite.fn_sync_contabili_fondo_fattura](/dbzero/vendite/funzioni/fn_sync_contabili_fondo_fattura) — la distinta del fondo, legata al lotto della fattura figlia
 > * [pagamenti.trgfn_vendite_contabili_lotti_guard_sistemazione](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_lotti_guard_sistemazione) — il guard che tiene fuori le distinte di sistemazione
+> * [pagamenti.trgfn_vendite_contabili_lotti_guard_emittente](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_lotti_guard_emittente) — il guard che tiene il lotto e la distinta nella stessa azienda
 
 ---
 
@@ -22,10 +24,12 @@
 Tabella ponte fra i lotti di fatturazione (`vendite.fatturazione_lotti`) e le distinte contabili vendite (`pagamenti.vendite_contabili`): dice quali distinte sono state generate da un giro di emissione.
 
 La coppia lotto–distinta è unica: lo stesso legame non si scrive due volte. Lo scrive
-`fn_get_or_create_vendite_contabile` quando la chiamano con un lotto, e la stessa funzione lo
-usa per ritrovare la distinta già aperta di quel lotto invece di crearne un'altra. Fra le
-funzioni del database è l'unica che scrive il legame; l'applicazione può scrivere la tabella
-anche direttamente.
+`fn_get_or_create_vendite_contabile` quando la chiamano con un lotto (oggi il sync del fondo
+fattura), e la stessa funzione lo usa per ritrovare la distinta già aperta di quel lotto
+invece di crearne un'altra.
+
+🔐 L'applicazione **legge soltanto** la tabella: il legame lo scrivono solo funzioni del
+proprietario.
 
 ---
 
@@ -48,13 +52,13 @@ applicativa la tabella non mostra niente (fail-closed).
 
 ---
 
-### ⚠️ Che cosa oggi non copre
+### ⛔ Lotto e distinta sono della stessa azienda
 
-* **Lotto e distinta possono essere di due emittenti diversi.** Nessun guard confronta
-  l'emittente del lotto con quello della distinta, e la chiave esterna verso il lotto non guarda
-  la row security. Un operatore lega una distinta del proprio perimetro al lotto di un'altra
-  azienda, anche a un lotto che non vede. La madre fa lo stesso quando riceve insieme
-  l'emittente e il lotto: con l'emittente dato non interroga il lotto.
+Il legame dice che gli incassi della distinta vengono da quel lotto, e fra due aziende non è
+vero. Chi scrive il legame è il proprietario, che la row security non filtra, e la chiave
+esterna verso il lotto non guarda l'azienda: il confronto lo fa
+[trgfn_vendite_contabili_lotti_guard_emittente](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_lotti_guard_emittente),
+alla nascita del legame e quando ne cambia la distinta o il lotto.
 
 ---
 
@@ -62,6 +66,8 @@ applicativa la tabella non mostra niente (fail-closed).
 
 * `E_CONTABILE_SISTEMAZIONE_CON_LOTTO` — si lega a un lotto una distinta nata da una
   sistemazione (lo solleva il guard).
+* `E_CONTABILE_LOTTO_ALTRA_AZIENDA` — il lotto e la distinta sono di due aziende diverse
+  (tecnico).
 
 ---
 
@@ -75,6 +81,10 @@ applicativa la tabella non mostra niente (fail-closed).
   sistemazione non si aggancia a un lotto.
 * `db/pgtap/pagamenti/test-fn-get-or-create-vendite-contabile.sql` — il legame scritto e
   riusato dalla funzione che crea le distinte.
+* `db/pgtap/pagamenti/test-distinta-giro-2a-v1.sql` — il legame col lotto di un'altra azienda
+  rifiutato.
+* `db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql` — la tabella in sola lettura per
+  l'applicazione.
 
 ---
 
@@ -87,6 +97,8 @@ applicativa la tabella non mostra niente (fail-closed).
   distinta.
 * 2026-09-15 — le distinte interne smettono di essere visibili a tutti: anche il loro legame
   col lotto lo vede solo il loro emittente.
+* 2026-12-14 — l'applicazione perde la scrittura diretta della tabella, e nasce il guard che
+  tiene il lotto e la distinta nella stessa azienda.
 
 ---
 

@@ -311,11 +311,18 @@ BEGIN
     PERFORM set_config('pgtap.piu_chiuso', v_n::text, true);
 
     -- ⛔ SCRITTURA sul manifesto della distinta altrui.
+    -- ⭐ Rev 2026-12-14 (brief-db-revisione-pagamenti §14.2, giro 2a): l'app non ha
+    --   piu' INSERT sui legami (li scrivono solo funzioni del proprietario: lo prova
+    --   pagamenti/test-porta-pagamenti-postura-v1), e un legame fra due aziende lo
+    --   ferma pagamenti.trgfn_vendite_contabili_lotti_guard_emittente (P0001,
+    --   E_CONTABILE_LOTTO_ALTRA_AZIENDA). Qui, sotto il FORCE, il guard legge la
+    --   distinta di B attraverso la policy di A, non la trova e rifiuta prima del
+    --   WITH CHECK: il caso dice che A non scrive, non piu' quale presidio parla.
     BEGIN
         INSERT INTO pagamenti.vendite_contabili_lotti (contabile_id, lotto_id)
         SELECT v_b.distinta_id, l.lotto_id FROM _lotti l WHERE l.lato = 'A';
         PERFORM set_config('pgtap.scrittura', 'PASSATA', true);
-    EXCEPTION WHEN insufficient_privilege OR check_violation THEN
+    EXCEPTION WHEN insufficient_privilege OR check_violation OR raise_exception THEN
         PERFORM set_config('pgtap.scrittura', 'RIFIUTATA', true);
     END;
 
@@ -353,7 +360,7 @@ SELECT is(current_setting('pgtap.piu_chiuso', true), '0',
           '8. nessuna distinta visibile ha un manifesto nascosto: il satellite non e'' piu'' chiuso della testata');
 
 SELECT is(current_setting('pgtap.scrittura', true), 'RIFIUTATA',
-          '9. e non puo'' appendere un lotto al manifesto della distinta di B (WITH CHECK)');
+          '9. e non puo'' appendere un lotto al manifesto della distinta di B');
 
 SELECT is(current_setting('pgtap.senza_veste', true), '0',
           '10. senza veste applicativa il manifesto non risponde: fail-closed');
