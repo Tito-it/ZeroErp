@@ -116,6 +116,7 @@ _TPL = "apps.documenti.tests.db.test_ricerca_liste_db.RicercaListeDocumentiDbTes
 _EML = "apps.core.tests.db.test_ricerca_email_db.RicercaEmailDbTests."
 _ANA = "apps.anagrafiche.tests.db.test_ricerca_liste_db.RicercaListeAnagraficheDbTests."
 _VEN = "apps.vendite.tests.db.test_ricerca_liste_db.RicercaListeVenditeDbTests."
+_WFL = "apps.pratiche.tests.db.test_definizioni_liste_db.DefinizioniListeFiglieDbTests."
 _ESERCITATE_DAL_REPOSITORY: dict[str, str] = {
     "magazzino.magazzini": _MAG + "test_la_ricerca_trova_ogni_colonna_accesa",
     "magazzino.ubicazioni": _MAG + "test_la_ricerca_trova_ogni_colonna_accesa",
@@ -132,6 +133,14 @@ _ESERCITATE_DAL_REPOSITORY: dict[str, str] = {
     "config.utilities_tipi_ruolo": _QUI + "test_la_ricerca_trova_ogni_colonna_accesa_dal_repository",
     "pratiche.pratiche": _QUI + "test_la_ricerca_trova_ogni_colonna_accesa_dal_repository",
     "pratiche.definizioni_workflow": _QUI + "test_definizioni_workflow_trova_ogni_colonna_accesa",
+    # I figli di un'edizione (2026-12-14, R-C1): il mondo costruito sul preset.
+    "pratiche.definizione_step": _WFL + "test_la_ricerca_trova_ogni_colonna_accesa",
+    "pratiche.step_canali": _WFL + "test_la_ricerca_trova_ogni_colonna_accesa",
+    "pratiche.step_handler_eventi": _WFL + "test_la_ricerca_trova_ogni_colonna_accesa",
+    "pratiche.step_competenze": _WFL + "test_la_ricerca_trova_ogni_colonna_accesa",
+    "pratiche.step_prerequisiti": _WFL + "test_la_ricerca_trova_ogni_colonna_accesa",
+    "pratiche.definizione_formule_tempo": _WFL + "test_la_ricerca_trova_ogni_colonna_accesa",
+    "pratiche.definizione_regole_generazione": _WFL + "test_la_ricerca_trova_ogni_colonna_accesa",
     "config.parametri_impostazioni": _QUI + "test_impostazioni_trova_ogni_colonna_accesa",
     "anagrafiche.ricerca_soggetti": _QUI + "test_ricerca_soggetti_cerca_dove_il_catalogo_dice",
     "vendite.note": _QUI + "test_note_trovano_ogni_colonna_accesa",

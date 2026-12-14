@@ -5,7 +5,6 @@
 // è auto-impostato dal BE (non inviato).
 import { computed, reactive, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import Column from 'primevue/column'
 import Select from 'primevue/select'
 import InputText from 'primevue/inputtext'
 import InputNumber from 'primevue/inputnumber'
@@ -14,18 +13,19 @@ import Message from 'primevue/message'
 import { useInjectReadonly } from '../../core/composables/useReadonlyMode'
 import { useArchiCollection } from '../composables/useArchiCollection'
 import { useStepOptions } from '../composables/useStepOptions'
+import { useDefinizioneFormuleTempoListaStore } from '../stores/definizioneListeFiglie'
 import CollectionEditorPanel from './CollectionEditorPanel.vue'
 
 const props = defineProps({
   definizioneId: { type: Number, required: true },
-  rows: { type: Array, default: () => [] },
   steps: { type: Array, default: () => [] },
 })
-const emit = defineEmits(['changed'])
 
 const { t } = useI18n()
 const readonly = useInjectReadonly()
-const { stepOptions, stepCodice } = useStepOptions(() => props.steps)
+// La lista configurabile del tab (R-C2): uno store per istanza.
+const store = useDefinizioneFormuleTempoListaStore()
+const { stepOptions } = useStepOptions(() => props.steps)
 
 const coll = useArchiCollection({
   definizioneId: () => props.definizioneId,
@@ -37,9 +37,8 @@ const coll = useArchiCollection({
   },
   confirmDelete: (row) =>
     t('amministrazione.definizioni_workflow.ed_conferma_elimina_figlio', {
-      nome: `${stepCodice(row.template_flusso_da_id)} → ${stepCodice(row.template_flusso_a_id)}`,
+      nome: `${row.template_flusso_da_codice} → ${row.template_flusso_a_codice}`,
     }),
-  onChanged: () => emit('changed'),
 })
 // I campi che il rifiuto dell'ultimo salvataggio di QUESTO tab nomina
 // (`error.fields`): vengono dall'`execute` della collezione, che e' quello
@@ -114,28 +113,17 @@ function onSave() {
 <template>
   <CollectionEditorPanel
     :coll="coll"
-    :rows="rows"
-    :readonly="readonly"
-    :add-label="t('amministrazione.definizioni_workflow.ed_aggiungi')"
-    :empty-label="t('amministrazione.definizioni_workflow.ed_formule_tempo_vuoto')"
+    codice="pratiche.definizione_formule_tempo"
+    :store="store"
+    :parent-id="{ definizioneId }"
     :can-save="canSave"
     @save="onSave"
   >
-    <template #columns>
-      <Column :header="t('amministrazione.definizioni_workflow.ed_col_da')" style="min-width: 150px;">
-        <template #body="{ data }">{{ stepCodice(data.template_flusso_da_id) }}</template>
-      </Column>
-      <Column :header="t('amministrazione.definizioni_workflow.ed_col_a')" style="min-width: 150px;">
-        <template #body="{ data }">{{ stepCodice(data.template_flusso_a_id) }}</template>
-      </Column>
-      <Column field="giorni_esecuzione" :header="t('amministrazione.definizioni_workflow.ed_col_giorni_esecuzione')" style="width: 120px;" />
-      <Column field="giorni_warning" :header="t('amministrazione.definizioni_workflow.ed_col_giorni_warning')" style="width: 110px;" />
-      <Column field="giorni_critico" :header="t('amministrazione.definizioni_workflow.ed_col_giorni_critico')" style="width: 110px;" />
-      <Column :header="t('amministrazione.definizioni_workflow.ed_col_attivo')" style="width: 80px;">
-        <template #body="{ data }">
-          <ToggleSwitch :model-value="data.attivo" :disabled="readonly" @update:model-value="coll.toggleAttivo(data)" />
-        </template>
-      </Column>
+    <template #cell-attivo="{ data }">
+      <!-- @click.stop: il clic sull'interruttore non apre la voce. -->
+      <span @click.stop>
+        <ToggleSwitch :model-value="data.attivo" :disabled="readonly" @update:model-value="coll.toggleAttivo(data)" />
+      </span>
     </template>
     <template #form>
       <div class="form-field">

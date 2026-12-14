@@ -382,6 +382,14 @@ _LISTE: tuple[tuple[str, object], ...] = (
     ("config.parametri_impostazioni", _da_costante("apps.core.db.parameter_repository", "IMPOSTAZIONI_ORDER_COLUMNS")),
     # Le edizioni di workflow (2026-10-31, secondo giro riga 1).
     ("pratiche.definizioni_workflow", _da_costante("apps.pratiche.db.definizioni_repository", "DEFINIZIONI_ORDER_COLUMNS")),
+    # I figli di un'edizione (2026-12-14, R-C1 di piano-migrazione-primevue-5).
+    ("pratiche.definizione_step", _da_costante("apps.pratiche.db.definizioni_repository", "STEP_ORDER_COLUMNS")),
+    ("pratiche.step_canali", _da_costante("apps.pratiche.db.definizioni_repository", "CANALI_ORDER_COLUMNS")),
+    ("pratiche.step_handler_eventi", _da_costante("apps.pratiche.db.definizioni_repository", "HANDLER_EVENTI_ORDER_COLUMNS")),
+    ("pratiche.step_competenze", _da_costante("apps.pratiche.db.definizioni_repository", "COMPETENZE_ORDER_COLUMNS")),
+    ("pratiche.step_prerequisiti", _da_costante("apps.pratiche.db.definizioni_repository", "PREREQUISITI_ORDER_COLUMNS")),
+    ("pratiche.definizione_formule_tempo", _da_costante("apps.pratiche.db.definizioni_repository", "FORMULE_TEMPO_ORDER_COLUMNS")),
+    ("pratiche.definizione_regole_generazione", _da_costante("apps.pratiche.db.definizioni_repository", "REGOLE_GENERAZIONE_ORDER_COLUMNS")),
     ("vendite.listini_versioni", _da_costante("apps.vendite.db.listini_repository", "VERSIONI_ORDER_COLUMNS")),
     # Sesto lotto, 2026-08-01/02.
     ("config.email_account", _da_costante("apps.core.db.email_repository", "EMAIL_ACCOUNT_ORDER_COLUMNS")),

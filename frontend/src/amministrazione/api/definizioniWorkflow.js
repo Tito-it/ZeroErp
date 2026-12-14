@@ -22,6 +22,23 @@ export function getDefinizioneDettaglio(definizioneId) {
   return api.get(`${BASE}/${definizioneId}/`)
 }
 
+// --- Le liste figlie di un'edizione (liste 120-126, R-C1/R-C2, 2026-12-14) ---
+// Le sette sotto-collezioni dell'editor come liste configurabili, su un
+// percorso loro (`…/lista/`): la risorsa resta quella di creazione e modifica.
+// Params: search, limit/offset, order_by/order_dir. `tipo` = segmento URL
+// della lista: per la definizione 'steps' | 'archi/formule-tempo' |
+// 'archi/regole-generazione'; per lo step 'canali' | 'handler-eventi' |
+// 'competenze' | 'prerequisiti'. 404 E_DEFINIZIONE_NOT_FOUND se lo step non e'
+// della definizione.
+
+export function listFigliDefinizione(definizioneId, tipo, params = {}) {
+  return api.get(`${BASE}/${definizioneId}/${tipo}/lista/`, { params })
+}
+
+export function listFigliStep(definizioneId, stepId, tipo, params = {}) {
+  return api.get(`${BASE}/${definizioneId}/steps/${stepId}/${tipo}/lista/`, { params })
+}
+
 // --- Editing strutturale della BOZZA (Slice 2 anello 3): CRUD step. ---
 // La Idempotency-Key delle POST la mette l'interceptor di `core/api.js`
 // (PATCH/DELETE ne restano fuori). Campi core: codice, descrizione, sequenza, obbligatorio,

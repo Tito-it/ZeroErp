@@ -64,7 +64,7 @@ defineProps({
   // Girata a <ListaConfigurabile>: l'emittente che il drawer ha gia' fissato.
   // ⭐ E' la ragione per cui un tab-lista dentro il drawer di un emittente non
   //    deve vedere il pannello «scegli un emittente» — ce l'ha davanti.
-  emittenteEsplicito: { type: [String, Number], default: null },
+  emittenteEsplicito: { type: [String, Number, Symbol], default: null },
   rows: { type: Array, default: () => [] },
   total: { type: Number, default: 0 },
   loading: { type: Boolean, default: false },

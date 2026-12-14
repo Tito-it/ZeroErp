@@ -83,8 +83,12 @@
 //    CHECK): per lui «emittente assente» non vuol dire «non ancora arrivato»,
 //    vuol dire «non esiste». Il chiamante lo dichiara scrivendo nella parte
 //    dell'emittente `PADRE_SENZA_EMITTENTE`: la parte conta come presente (la
-//    lista legge), e il parametro NON viaggia — il cancello del backend decide
-//    allora come per una lista senza emittente suo (la distinta di `catalogo`).
+//    lista legge), e al posto dell'emittente viaggia il segnale
+//    `padre_senza_emittente=1` (`PARAM_PADRE_SENZA_EMITTENTE`): le righe di un
+//    padre senza emittente non ne hanno, e il cancello non chiede una scelta
+//    che non le filtrerebbe (2026-12-14, brief-db-liste-figlie-padre-senza-
+//    emittente, strada B). Lo ascoltano la config di ogni lista e l'endpoint dei
+//    dati che lo dichiara ammesso; gli altri lo ignorano.
 //    ⛔ Non `null` e non `0`: sarebbero indistinguibili dall'attesa, e la
 //    lista resterebbe in caricamento per sempre — il difetto che chiude.
 // ⚠️ L'emittente NON e' un filtro: non sta in `filterDefaults` (dove «Pulisci
@@ -100,6 +104,12 @@ import { paramsOrdinamento, paramsRicerca } from '../utils/listParams'
 // La parte «emittente» di un padre che un emittente suo non ce l'ha (vedi la
 // testata). Un simbolo: non si confonde con nessun id, e non va mai sul filo.
 export const PADRE_SENZA_EMITTENTE = Symbol('PADRE_SENZA_EMITTENTE')
+
+// Il nome sul filo del segnale, gemello di
+// `perimetro_emittente.PARAM_PADRE_SENZA_EMITTENTE` del backend. Lo usano due
+// sedi (i parametri dello store, qui sotto, e la config in `ui-api.js`): un
+// nome solo, o una delle due smette di farsi capire.
+export const PARAM_PADRE_SENZA_EMITTENTE = 'padre_senza_emittente'
 
 // Params:
 //   - fetchPage: (params) => Promise<response axios>. Con `parentField`, la
@@ -227,9 +237,10 @@ export function useListaStoreCore({
   //        della view (anche la creazione, `templateVersioni.create`): una
   //        seconda sede del nome del parametro divergerebbe da questa.
   function paramsEmittente() {
-    return emittenteParam && emittenteId.value && emittenteId.value !== PADRE_SENZA_EMITTENTE
-      ? { [emittenteParam]: emittenteId.value }
-      : {}
+    if (!emittenteParam || !emittenteId.value) return {}
+    return emittenteId.value === PADRE_SENZA_EMITTENTE
+      ? { [PARAM_PADRE_SENZA_EMITTENTE]: 1 }
+      : { [emittenteParam]: emittenteId.value }
   }
 
   // ⛔ IL TERZO CASO. Una lista vuota e una lista NON LETTA si assomigliano —

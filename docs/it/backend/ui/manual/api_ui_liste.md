@@ -69,6 +69,10 @@ sistema o sul catalogo grezzo.
     che apre la lista (per esempio un tab dentro il drawer di un emittente). Se c'è,
     la lista non è ambigua e `richiede_scelta_emittente` è `false`. Un valore non
     intero o ripetuto è trattato come assente.
+  - `padre_senza_emittente` (int, opzionale) — `1` quando la lista è figlia di un
+    padre senza emittente suo (il preset di un workflow, il modello standard): le
+    righe non hanno emittente, e `richiede_scelta_emittente` è `false`. Ogni altro
+    valore, o un valore ripetuto, è trattato come assente (dal 2026-12-14).
 
 #### Output
 
@@ -211,7 +215,8 @@ Campi top-level:
 
 - `richiede_scelta_emittente` — `true` se l'operatore deve scegliere un
   emittente prima di vedere la lista: la lista ha un perimetro emittente, non è
-  certificata multi-emittente, non c'è un `emittente_esplicito` e il perimetro
+  certificata multi-emittente, non c'è un `emittente_esplicito` né un
+  `padre_senza_emittente` e il perimetro
   effettivo dell'utente ha più di un emittente. Lo calcola il backend
   (`perimetro_emittente.richiede_scelta_emittente`, lo stesso BB del cancello
   `422 E_UI_LISTA_EMITTENTE_DA_SCEGLIERE` sulle rotte dati): il frontend non lo

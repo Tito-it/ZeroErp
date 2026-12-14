@@ -240,7 +240,7 @@ const fotoPubblica = useFotografiaDialog(() => ({ ...pubblicaForm.value }), { vi
     <DrawerTabLista
       ref="listaRef"
       codice="documenti.template_versioni"
-      :emittente-esplicito="emittenteFiscaleId"
+      :emittente-esplicito="standard === true ? PADRE_SENZA_EMITTENTE : emittenteFiscaleId"
       :store="store"
       :rows="store.items"
       :total="store.totalRecords"

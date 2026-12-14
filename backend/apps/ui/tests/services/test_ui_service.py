@@ -259,7 +259,7 @@ class UiServicePerimetroEmittenteTests(SimpleTestCase):
     }
 
     # Scopo: risolve la config con scope e flag di catalogo dati.
-    def _config(self, *, scope, multi_emittente):
+    def _config(self, *, scope, multi_emittente, padre_senza_emittente=False):
         repo = MagicMock()
         repo.resolve_lista_config.return_value = {
             **self._CONFIG_BASE, "multi_emittente": multi_emittente,
@@ -274,6 +274,7 @@ class UiServicePerimetroEmittenteTests(SimpleTestCase):
         ):
             return UiService(repository=repo).get_lista_config(
                 _make_user(), "vendite.dash_competenza_gruppi",
+                padre_senza_emittente=padre_senza_emittente,
             )
 
     def test_richiede_scelta_emittente_falso_con_un_solo_emittente(self) -> None:
@@ -285,6 +286,12 @@ class UiServicePerimetroEmittenteTests(SimpleTestCase):
         """Universo + lista non certificata = l'unico caso in cui si sbarra."""
         config = self._config(scope=None, multi_emittente=False)
         self.assertTrue(config["richiede_scelta_emittente"])
+
+    def test_richiede_scelta_emittente_falso_col_padre_senza_emittente(self) -> None:
+        """⭐ Il preset di un workflow, il modello standard: le righe del padre
+        non hanno emittente, e la scelta non le filtrerebbe (2026-12-14)."""
+        config = self._config(scope=None, multi_emittente=False, padre_senza_emittente=True)
+        self.assertFalse(config["richiede_scelta_emittente"])
 
     def test_richiede_scelta_emittente_falso_se_la_lista_e_certificata(self) -> None:
         """Una lista che dichiara l'emittente nella riga si apre a tutti."""

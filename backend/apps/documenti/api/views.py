@@ -378,15 +378,18 @@ class ApiTemplateVersioniList(DomainAPIView):
     #    super admin su «Tutti» di scegliere l'emittente del template che ha
     #    gia' aperto.
     # ⭐ Il modello STANDARD non ha un emittente (brief-db-modelli-documento-
-    #    standard §11.2 B-6): il frontend non manda il parametro, e il cancello
-    #    decide come per una lista senza emittente suo (la distinta di
-    #    `catalogo`): chi vede piu' aziende ne sceglie una. Le versioni non
-    #    hanno RLS e lo standard si legge da tutti: non c'e' altro da fare qui.
+    #    standard §11.2 B-6): il frontend non manda il parametro ma il segnale
+    #    `padre_senza_emittente=1`, e il cancello non chiede niente — le
+    #    versioni dello standard non hanno emittente, e una scelta non le
+    #    filtrerebbe. ⛔ Fino al 2026-12-14 chi vedeva piu' aziende doveva
+    #    sceglierne una qualsiasi (brief-db-liste-figlie-padre-senza-emittente).
+    #    Le versioni non hanno RLS e lo standard si legge da tutti.
     # ⚠️ Il cancello vale per OGNI metodo della view, anche il POST che crea
     #    una versione: il frontend manda il parametro in query su entrambi.
     # ⚠️ Non filtra: le righe le fissa il template nel path (e il service ne
     #    verifica la visibilita' con lo scope, 404 fuori perimetro).
     lista_emittente_param = "emittente_fiscale_id"
+    lista_padre_senza_emittente_ammesso = True
 
     @extend_schema(
         parameters=[
@@ -403,6 +406,14 @@ class ApiTemplateVersioniList(DomainAPIView):
                 description=(
                     "L'emittente del template, gia' fissato dal drawer che apre "
                     "la lista: scioglie il cancello di perimetro, non filtra."
+                ),
+            ),
+            OpenApiParameter(
+                name="padre_senza_emittente", type=int, location=OpenApiParameter.QUERY,
+                required=False,
+                description=(
+                    "`1` per le versioni di un modello standard, che non ha "
+                    "emittente: scioglie il cancello di perimetro, non filtra."
                 ),
             ),
             OpenApiParameter(name="limit", type=int, location=OpenApiParameter.QUERY, required=False),

@@ -31,6 +31,8 @@ Indice test eseguiti:
  9) emittente_esplicito_doppio_non_fissa_niente  — `?e=1&e=2` non e' una scelta
 10) parametro_non_dichiarato_non_si_legge        — la query non conta da sola
 11) emittente_esplicito_non_numerico_non_vale    — `?e=pippo` non e' un id
+12) padre_senza_emittente_su_view_che_lo_ammette — il segnale arriva al guard
+13) padre_senza_emittente_su_view_che_non_lo_ammette — il segnale si ignora
 """
 
 from contextlib import ExitStack, contextmanager
@@ -62,6 +64,15 @@ class _ViewConEmittenteEsplicito(DomainAPIView):
     area_funzionale = "vendite"
     lista_codice = "vendite.registri_numerazione"
     lista_emittente_param = "emittente_soggetto_ruolo_id"
+
+
+# La forma delle versioni di un modello: il padre puo' essere lo standard, che
+# un emittente non ce l'ha (2026-12-14).
+class _ViewPadreSenzaEmittente(DomainAPIView):
+    area_funzionale = "documenti"
+    lista_codice = "documenti.template_versioni"
+    lista_emittente_param = "emittente_fiscale_id"
+    lista_padre_senza_emittente_ammesso = True
 
 
 # Scopo: neutralizza i pezzi di `APIView.initial()` che non c'entrano col
@@ -125,6 +136,7 @@ class BaseViewPerimetroEmittenteTests(TestCase):
             user=request.user,
             lista_codice="vendite.dash_competenza_gruppi",
             emittente_esplicito=None,
+            padre_senza_emittente=False,
         )
 
     @patch(_GUARD, side_effect=ServiceError(
@@ -212,6 +224,7 @@ class BaseViewPerimetroEmittenteTests(TestCase):
             user=request.user,
             lista_codice="vendite.registri_numerazione",
             emittente_esplicito=42,
+            padre_senza_emittente=False,
         )
 
     @patch(_GUARD)
@@ -253,3 +266,17 @@ class BaseViewPerimetroEmittenteTests(TestCase):
             _ViewConEmittenteEsplicito, query="emittente_soggetto_ruolo_id=pippo"
         )
         self.assertIsNone(mock_guard.call_args.kwargs["emittente_esplicito"])
+
+
+    @patch(_GUARD)
+    def test_padre_senza_emittente_su_view_che_lo_ammette(self, mock_guard) -> None:
+        _esegui_initial(_ViewPadreSenzaEmittente, query="padre_senza_emittente=1")
+        self.assertTrue(mock_guard.call_args.kwargs["padre_senza_emittente"])
+        self.assertIsNone(mock_guard.call_args.kwargs["emittente_esplicito"])
+
+    @patch(_GUARD)
+    def test_padre_senza_emittente_su_view_che_non_lo_ammette(self, mock_guard) -> None:
+        """⚠️ Per dichiarazione, non per tutti: su una lista le cui righe hanno
+        sempre un emittente il segnale aprirebbe il cancello senza ragione."""
+        _esegui_initial(_ViewConEmittenteEsplicito, query="padre_senza_emittente=1")
+        self.assertFalse(mock_guard.call_args.kwargs["padre_senza_emittente"])

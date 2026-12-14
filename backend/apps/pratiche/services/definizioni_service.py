@@ -21,10 +21,12 @@ from apps.core.services.error_manager import ErrorManager
 from apps.core.services.list_helpers import validate_order_params
 from apps.core.services.payload_helpers import PayloadValidator
 from apps.core.services.service_errors import E_VALIDATION_INPUT
+from apps.core.services.testata_guard import pagina_dopo_testata
 from apps.pratiche.db.definizioni_repository import (
     CHILD_SPECS,
     DEFINIZIONI_ORDER_COLUMNS,
     EDGE_SPECS,
+    LISTE_FIGLIE,
     STEP_CORE_FIELDS,
     DefinizioniRepository,
 )
@@ -122,6 +124,84 @@ def get_definizione_dettaglio(definizione_id: int) -> dict[str, Any]:
         "regole_generazione": repo.list_regole_generazione_definizione(definizione_id),
     }
     return {"definizione": header, "steps": steps, "archi": archi}
+
+
+# --- Le liste figlie di un'edizione (liste 120-126, R-C1, 2026-12-14) ---------
+# La pagina dei figli di UN padre per la lista configurabile dell'editor. Prima
+# la testata (la definizione; per i figli di uno step anche lo step NELLA
+# definizione del percorso), poi la pagina: senza, un padre inesistente o
+# incrociato risponderebbe `200 []` (BB `pagina_dopo_testata`). Il dettaglio
+# annidato resta, per l'editor di oggi (R-C2 lo sostituisce).
+
+
+# Scopo: 404 se la definizione non esiste.
+def _definizione_esistente(repo: DefinizioniRepository, definizione_id: int) -> None:
+    _require_id(definizione_id, "definizione_id")
+    ErrorManager.require(
+        repo.get_definizione(definizione_id) is not None,
+        code="E_DEFINIZIONE_NOT_FOUND",
+        message=f"Definizione workflow {definizione_id} non trovata",
+    )
+
+
+# Scopo: 404 se la definizione non esiste o lo step non e' suo.
+def _step_della_definizione(repo: DefinizioniRepository, definizione_id: int, step_id: int) -> None:
+    _definizione_esistente(repo, definizione_id)
+    _require_id(step_id, "step_id")
+    ErrorManager.require(
+        repo.step_in_definizione(definizione_id, step_id),
+        code="E_DEFINIZIONE_NOT_FOUND",
+        message=f"Step {step_id} non trovato nella definizione {definizione_id}",
+    )
+
+
+# Scopo: l'ordinamento chiesto, validato sulla whitelist della lista (400
+# E_VALIDATION_INPUT fuori whitelist), come `list_definizioni`.
+def _ordine_validato(tipo: str, opzioni: dict[str, Any]) -> dict[str, Any]:
+    if opzioni.get("order_by"):
+        opzioni["order_by"], opzioni["order_dir"] = validate_order_params(
+            opzioni["order_by"], opzioni.get("order_dir"),
+            allowed_columns=frozenset(LISTE_FIGLIE[tipo].ordine),
+            error_code=E_VALIDATION_INPUT,
+            nullable=True,
+            function_name=f"pratiche.definizioni_service.lista_figli.{tipo}",
+        )
+    return opzioni
+
+
+# Scopo: la lista e' figlia del padre che il chiamante passa. Errore di
+# programmazione, non della richiesta: `RuntimeError` (500), come il repository.
+def _richiedi_padre(tipo: str, *, per_step: bool) -> None:
+    if LISTE_FIGLIE[tipo].per_step is not per_step:
+        raise RuntimeError(f"lista figlia '{tipo}': padre {'step' if per_step else 'definizione'} sbagliato")
+
+
+# Scopo: la pagina di una lista figlia della DEFINIZIONE (step, formule tempo,
+# regole di generazione). `tipo` dal codice della view, mai dalla richiesta.
+def pagina_figli_definizione(
+    tipo: str, definizione_id: int, **opzioni: Any,
+) -> tuple[list[dict[str, Any]], int]:
+    _richiedi_padre(tipo, per_step=False)
+    repo = DefinizioniRepository()
+    return pagina_dopo_testata(
+        lambda: _definizione_esistente(repo, definizione_id),
+        lambda padre, **o: repo.list_figli_pagina(tipo, padre, **o),
+        definizione_id, **_ordine_validato(tipo, opzioni),
+    )
+
+
+# Scopo: la pagina di una lista figlia dello STEP (canali, handler di evento,
+# competenze, prerequisiti), con lo step verificato nella definizione.
+def pagina_figli_step(
+    tipo: str, definizione_id: int, step_id: int, **opzioni: Any,
+) -> tuple[list[dict[str, Any]], int]:
+    _richiedi_padre(tipo, per_step=True)
+    repo = DefinizioniRepository()
+    return pagina_dopo_testata(
+        lambda: _step_della_definizione(repo, definizione_id, step_id),
+        lambda padre, **o: repo.list_figli_pagina(tipo, padre, **o),
+        step_id, **_ordine_validato(tipo, opzioni),
+    )
 
 
 # --- Azioni ciclo di vita (Slice 1b) -----------------------------------------

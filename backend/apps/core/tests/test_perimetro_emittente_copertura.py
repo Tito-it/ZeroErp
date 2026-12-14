@@ -111,6 +111,20 @@ _ESENZIONI: dict[str, str] = {
     #    (`_scansione`), e la ragione e' quella degli operatori: la riga dice
     #    di quale emittente e', `multi_emittente` certificata.
     "pratiche.definizioni_workflow": "AdminAPIView — edizioni dei workflow; `multi_emittente` certificata: la riga dice di quale emittente e'",
+    # ⭐ I figli di un'edizione (2026-12-14, R-C1): stessa porta della lista
+    #    delle edizioni. Il padre e' nel path e l'emittente e' quello
+    #    dell'edizione: la pagina si apre solo dopo aver letto la testata.
+    #    ⚠️ Il seed le dice `perimetro_emittente = t`, `multi_emittente = f`:
+    #    sull'edizione preset (emittente NULL) la scelta d'emittente chiesta
+    #    dalla config non ha un emittente da dare — richiesta al team DB nel
+    #    piano-migrazione-primevue-5, §R-C1.
+    "pratiche.definizione_step": "AdminAPIView — figli di un'edizione dei workflow: l'emittente e' quello dell'edizione nel path",
+    "pratiche.step_canali": "AdminAPIView — figli di un'edizione dei workflow: l'emittente e' quello dell'edizione nel path",
+    "pratiche.step_handler_eventi": "AdminAPIView — figli di un'edizione dei workflow: l'emittente e' quello dell'edizione nel path",
+    "pratiche.step_competenze": "AdminAPIView — figli di un'edizione dei workflow: l'emittente e' quello dell'edizione nel path",
+    "pratiche.step_prerequisiti": "AdminAPIView — figli di un'edizione dei workflow: l'emittente e' quello dell'edizione nel path",
+    "pratiche.definizione_formule_tempo": "AdminAPIView — figli di un'edizione dei workflow: l'emittente e' quello dell'edizione nel path",
+    "pratiche.definizione_regole_generazione": "AdminAPIView — figli di un'edizione dei workflow: l'emittente e' quello dell'edizione nel path",
     "config.email_account": "AdminAPIView — configurazione tecnica",
     # ⭐ La consultazione di `dbops.error_log` (pezzo E dell'osservabilita',
     #    2026-09-19): il diario degli errori TECNICI, letto dalla stessa porta

@@ -4,22 +4,22 @@
 // macchina CRUD nel composable; qui solo colonne + campo canale_id.
 import { computed, reactive, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import Column from 'primevue/column'
 import ToggleSwitch from 'primevue/toggleswitch'
 import LookupSelect from '../../core/components/LookupSelect.vue'
 import { useInjectReadonly } from '../../core/composables/useReadonlyMode'
 import { useStepFigliCollection } from '../composables/useStepFigliCollection'
+import { useStepCanaliListaStore } from '../stores/definizioneListeFiglie'
 import CollectionEditorPanel from './CollectionEditorPanel.vue'
 
 const props = defineProps({
   definizioneId: { type: Number, required: true },
   stepId: { type: Number, required: true },
-  rows: { type: Array, default: () => [] },
 })
-const emit = defineEmits(['changed'])
 
 const { t } = useI18n()
 const readonly = useInjectReadonly()
+// La lista configurabile del tab (R-C2): uno store per istanza.
+const store = useStepCanaliListaStore()
 
 const coll = useStepFigliCollection({
   definizioneId: () => props.definizioneId,
@@ -32,7 +32,6 @@ const coll = useStepFigliCollection({
   },
   confirmDelete: (row) =>
     t('amministrazione.definizioni_workflow.ed_conferma_elimina_figlio', { nome: row.canale_codice }),
-  onChanged: () => emit('changed'),
 })
 // I campi che il rifiuto dell'ultimo salvataggio di QUESTO tab nomina
 // (`error.fields`): vengono dall'`execute` della collezione, che e' quello
@@ -64,22 +63,17 @@ function onSave() {
 <template>
   <CollectionEditorPanel
     :coll="coll"
-    :rows="rows"
-    :readonly="readonly"
-    :add-label="t('amministrazione.definizioni_workflow.ed_aggiungi')"
-    :empty-label="t('amministrazione.definizioni_workflow.ed_canali_vuoto')"
+    codice="pratiche.step_canali"
+    :store="store"
+    :parent-id="{ definizioneId, stepId }"
     :can-save="canSave"
     @save="onSave"
   >
-    <template #columns>
-      <Column field="canale_codice" :header="t('amministrazione.definizioni_workflow.ed_col_canale')" style="width: 140px;" />
-      <Column field="canale_descrizione" :header="t('amministrazione.definizioni_workflow.ed_col_descrizione')" style="min-width: 180px;" />
-      <Column field="canale_codice_interno" :header="t('amministrazione.definizioni_workflow.ed_col_canale_interno')" style="width: 150px;" />
-      <Column :header="t('amministrazione.definizioni_workflow.ed_col_attivo')" style="width: 80px;">
-        <template #body="{ data }">
-          <ToggleSwitch :model-value="data.attivo" :disabled="readonly" @update:model-value="coll.toggleAttivo(data)" />
-        </template>
-      </Column>
+    <template #cell-attivo="{ data }">
+      <!-- @click.stop: il clic sull'interruttore non apre la voce. -->
+      <span @click.stop>
+        <ToggleSwitch :model-value="data.attivo" :disabled="readonly" @update:model-value="coll.toggleAttivo(data)" />
+      </span>
     </template>
     <template #form>
       <div class="form-field">

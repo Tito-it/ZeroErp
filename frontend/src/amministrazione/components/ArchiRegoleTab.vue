@@ -7,29 +7,27 @@
 // esposto in questa UI — un valore esistente si preserva se non lo si tocca).
 import { computed, reactive, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import Column from 'primevue/column'
 import Select from 'primevue/select'
 import InputText from 'primevue/inputtext'
 import ToggleSwitch from 'primevue/toggleswitch'
 import LookupSelect from '../../core/components/LookupSelect.vue'
 import { useInjectReadonly } from '../../core/composables/useReadonlyMode'
-import { useLookup } from '../../core/composables/useLookup'
 import { ESITO_REGOLA } from '../../core/constants'
 import { useArchiCollection } from '../composables/useArchiCollection'
 import { useStepOptions } from '../composables/useStepOptions'
+import { useDefinizioneRegoleGenerazioneListaStore } from '../stores/definizioneListeFiglie'
 import CollectionEditorPanel from './CollectionEditorPanel.vue'
-import { fetchLookupCodici } from '../../core/composables/useLookupCodici'
 
 const props = defineProps({
   definizioneId: { type: Number, required: true },
-  rows: { type: Array, default: () => [] },
   steps: { type: Array, default: () => [] },
 })
-const emit = defineEmits(['changed'])
 
 const { t } = useI18n()
 const readonly = useInjectReadonly()
-const { stepOptions, stepCodice } = useStepOptions(() => props.steps)
+// La lista configurabile del tab (R-C2): uno store per istanza.
+const store = useDefinizioneRegoleGenerazioneListaStore()
+const { stepOptions } = useStepOptions(() => props.steps)
 
 const coll = useArchiCollection({
   definizioneId: () => props.definizioneId,
@@ -41,9 +39,8 @@ const coll = useArchiCollection({
   },
   confirmDelete: (row) =>
     t('amministrazione.definizioni_workflow.ed_conferma_elimina_figlio', {
-      nome: `${stepCodice(row.template_flusso_origine_id)} → ${tipoLabel(row.tipo_prestazione_dest_id)}`,
+      nome: `${row.template_flusso_origine_codice} → ${row.tipo_prestazione_dest_descrizione}`,
     }),
-  onChanged: () => emit('changed'),
 })
 // I campi che il rifiuto dell'ultimo salvataggio di QUESTO tab nomina
 // (`error.fields`): vengono dall'`execute` della collezione, che e' quello
@@ -51,13 +48,6 @@ const coll = useArchiCollection({
 // `useApiHandler`, e la prop restava vuota (useEditableCollection).
 const { campiErrati } = coll
 
-// Catalogo tipi prestazione per il display del tipo destinazione in colonna
-// (nel form lo seleziona LookupSelect, che condivide il fetch via cache).
-const tipi = useLookup(fetchLookupCodici('pratiche.tipi_prestazione'), { immediate: true })
-const tipoMap = computed(() => new Map(tipi.items.value.map((tp) => [tp.id, tp.descrizione])))
-function tipoLabel(id) {
-  return tipoMap.value.get(id) ?? (id != null ? `#${id}` : '—')
-}
 
 const esitoOptions = computed(() =>
   ESITO_REGOLA.map((v) => ({ value: v, label: t(`amministrazione.definizioni_workflow.ed_esito_regola_${v}`) })),
@@ -121,36 +111,18 @@ function onSave() {
 <template>
   <CollectionEditorPanel
     :coll="coll"
-    :rows="rows"
-    :readonly="readonly"
-    :add-label="t('amministrazione.definizioni_workflow.ed_aggiungi')"
-    :empty-label="t('amministrazione.definizioni_workflow.ed_regole_generazione_vuoto')"
+    codice="pratiche.definizione_regole_generazione"
+    :store="store"
+    :parent-id="{ definizioneId }"
     :can-save="canSave"
     @save="onSave"
   >
-    <template #columns>
-      <Column :header="t('amministrazione.definizioni_workflow.ed_col_origine')" style="min-width: 150px;">
-        <template #body="{ data }">{{ stepCodice(data.template_flusso_origine_id) }}</template>
-      </Column>
-      <Column :header="t('amministrazione.definizioni_workflow.ed_col_tipo_dest')" style="min-width: 160px;">
-        <template #body="{ data }">{{ tipoLabel(data.tipo_prestazione_dest_id) }}</template>
-      </Column>
-      <Column :header="t('amministrazione.definizioni_workflow.ed_col_dest')" style="min-width: 130px;">
-        <template #body="{ data }">{{ stepCodice(data.template_flusso_dest_id) }}</template>
-      </Column>
-      <Column :header="t('amministrazione.definizioni_workflow.ed_col_esito_richiesto')" style="width: 130px;">
-        <template #body="{ data }">{{ esitoLabel(data.esito_richiesto) }}</template>
-      </Column>
-      <Column :header="t('amministrazione.definizioni_workflow.ed_col_auto')" style="width: 80px;">
-        <template #body="{ data }">
-          <ToggleSwitch :model-value="data.auto" disabled />
-        </template>
-      </Column>
-      <Column :header="t('amministrazione.definizioni_workflow.ed_col_attivo')" style="width: 80px;">
-        <template #body="{ data }">
-          <ToggleSwitch :model-value="data.attivo" :disabled="readonly" @update:model-value="coll.toggleAttivo(data)" />
-        </template>
-      </Column>
+    <template #cell-esito_richiesto="{ data }">{{ esitoLabel(data.esito_richiesto) }}</template>
+    <template #cell-attivo="{ data }">
+      <!-- @click.stop: il clic sull'interruttore non apre la voce. -->
+      <span @click.stop>
+        <ToggleSwitch :model-value="data.attivo" :disabled="readonly" @update:model-value="coll.toggleAttivo(data)" />
+      </span>
     </template>
     <template #form>
       <div class="form-field">
