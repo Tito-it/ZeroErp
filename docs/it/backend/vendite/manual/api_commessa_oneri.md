@@ -99,7 +99,7 @@ Esempio:
 | Codice | HTTP | Quando |
 | --- | --- | --- |
 | `E_COMMESSA_VALIDATION` | 400 | payload malformato (UUID, importo, tipo doc, commessa); `istanza_utility_id` diverso da quello del BA della commessa; commessa senza billing account (istanza non risolvibile) |
-| `E_COMMESSA_NOT_FOUND` | 404 | commessa inesistente o fuori scope RLS |
+| `E_COMMESSA_NON_TROVATA` | 404 | commessa inesistente o fuori scope RLS |
 | `E_ONERE_ARTICOLO_MANCANTE` | 400 | l'articolo non esiste, non è attivo, o non è un onere (nessuna causale) |
 | `E_ONERE_IMPORTO_NON_VALIDO` | 400 | importo ≤ 0 (guard DB) |
 | `E_ONERE_CAUSALE_NON_VALIDA` | 400 | causale inesistente o non attiva |

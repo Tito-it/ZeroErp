@@ -1401,6 +1401,9 @@ Il percorso intero, dal service al test: l'elenco è chiuso sui file sotto.
   `E_CONTABILE_NON_MODIFICABILE` (CONFLITTO_STATO), `E_CONTABILE_ANNO_IMMUTABILE` (DATO_ERRATO),
   `E_CONTABILE_NASCITA_NON_AMMESSA`, `E_CONTABILE_LOTTO_ALTRA_AZIENDA` (TECNICO). `error_policies_generated.py` si
   rigenera.
+  ✅ **Fatta il 2026-12-14** dal team BE/FE, nel rigenero di R-A di
+  [brief-db-codici-errore-doppioni-e-orfani](brief-db-codici-errore-doppioni-e-orfani.md) §4.4: le sei classi sono
+  nel modulo generato e i sei ripieghi senza segnaposto in `error_messages_fallback.py`.
 * **R-G2a-6** I test Django che scrivono la testata da fuori:
   `tests/db/test_rate_lista_db.py` (righe 122, 142, 385, 469, 489, 498), `tests/db/test_validata_e_tardiva_db.py`
   (101, 459), `tests/db/test_riga_elimina_e_transizioni_db.py` (211, l'`EXPLAIN`; 493, 554, 574). Una distinta si

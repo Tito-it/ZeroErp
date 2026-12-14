@@ -50,7 +50,7 @@ class CoreDiagnosticsApiTests(JwtMockedApiTest):
         response = self.client.get("/api/v1/core/diagnostics/error-envelope/?kind=not_found")
         self.assertEqual(response.status_code, 404)
         body = response.json()["error"]
-        self.assertEqual(body["code"], "E_PIPELINE_LOTTO_NOT_FOUND")
+        self.assertEqual(body["code"], "E_LOTTO_NON_TROVATO")
         self.assertIn("Lotto non trovato", body["detail"])
 
     # Scopo: Verifica che 401 senza JWT segua l'envelope standard del progetto.

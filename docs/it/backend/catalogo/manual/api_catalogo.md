@@ -272,7 +272,7 @@ immutabilita' (Fase 5):
 
 - Imposta `attivo=true` chiamando `catalogo.fn_riattiva_articolo(uuid)`.
 - Idempotente se l'articolo e' gia' attivo (no-op DB, ritorna dettaglio).
-- `E_CATALOGO_ARTICOLO_NOT_FOUND` (404) se l'id non esiste (pre-flight
+- `E_ARTICOLO_NOT_FOUND` (404) se l'id non esiste (pre-flight
   uniforme con il resto del dominio).
 - Pattern "padre prima, figli poi": **non tocca** i figli (UoM operative,
   righe BoM dove l'articolo e' componente, ecc.) — l'admin li riattiva
@@ -546,7 +546,7 @@ Nessun parametro, e **non paginata**: tutte le UoM operative dell'articolo,
 envelope `{count, results, non_editable_fields}`. Righe con la stessa
 proiezione e capability del §3.1, nello stesso ordine di partenza. La usano i drawer riga di vendite (preventivi, contratti,
 listini, promo) per la combo dell'UoM, senza chiedere LETTURA sul catalogo.
-Articolo inesistente: `404` `E_CATALOGO_ARTICOLO_NOT_FOUND`.
+Articolo inesistente: `404` `E_ARTICOLO_NOT_FOUND`.
 
 ### 3.2 Crea UoM operativa
 
@@ -873,7 +873,7 @@ il padre. ⛔ La rotta a parte del dettaglio (`/api/v1/catalogo/note/{nota_id}/`
 * Una nota si scrive anche su un articolo o un legame **spento**, e non
   impedisce di spegnerli (Q12: la nota è un'eccezione dell'automazione ATTIVO).
 * ⛔ Il legame dev'essere **dell'articolo dell'URL**, su ogni verbo: articolo
-  inesistente → 404 `E_CATALOGO_ARTICOLO_NOT_FOUND`, legame inesistente o di un
+  inesistente → 404 `E_ARTICOLO_NOT_FOUND`, legame inesistente o di un
   altro articolo → 404 `E_CATALOGO_COMPONENTE_NOT_FOUND`, prima di leggere o
   scrivere le note (cancello del padre della factory; dal 2026-10-21).
 * Una nota di un altro padre dall'URL di questo: 404 `E_NOTA_NOT_FOUND`. Un
@@ -1053,7 +1053,7 @@ permesso di **livello oggetto** sui rispettivi modelli.
 
 ### Codici errore (404 NOT_FOUND)
 
-- `E_CATALOGO_ARTICOLO_NOT_FOUND`
+- `E_ARTICOLO_NOT_FOUND`
 - `E_CATALOGO_UOM_NOT_FOUND`
 - `E_CATALOGO_COMPONENTE_NOT_FOUND`
 - `E_NOTA_NOT_FOUND`, `E_NOTA_PARENT_NOT_FOUND` (note, §5: i codici del BB

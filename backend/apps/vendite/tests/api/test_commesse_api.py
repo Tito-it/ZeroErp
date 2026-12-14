@@ -199,14 +199,14 @@ class VenditeCommesseApiTests(JwtMockedApiTest):
     @patch("apps.vendite.api.views.fn_get_commessa_stato")
     def test_get_commessa_stato_not_found(self, mocked_stato, _mock_auth):
         mocked_stato.side_effect = ServiceError(
-            code="E_COMMESSA_NOT_FOUND",
+            code="E_COMMESSA_NON_TROVATA",
             message="Commessa non trovata.",
             detail="id=999",
         )
         response = self.client.get("/api/v1/vendite/commesse/999/stato/")
         self.assertEqual(response.status_code, 404)
         body = response.json()["error"]
-        self.assertEqual(body["code"], "E_COMMESSA_NOT_FOUND")
+        self.assertEqual(body["code"], "E_COMMESSA_NON_TROVATA")
 
     # ------------------------------------------------------------------ #
     # GET /api/v1/vendite/commesse/<id>/attivita/                        #

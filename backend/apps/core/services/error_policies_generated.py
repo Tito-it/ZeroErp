@@ -12,7 +12,7 @@
 #        Per cambiare la classe di un codice si cambia il CATALOGO
 #        (`db/changelog/migrations_v2/80_data/sql/config/codici_errore.csv`) e si
 #        rigenera. Il commento sopra ogni voce e' la sua `note` a catalogo.
-# Note: ⚠️ Le voci sono 1403, di cui 141 RITIRATE. Un codice
+# Note: ⚠️ Le voci sono 1409, di cui 156 RITIRATE. Un codice
 #        ritirato resta qui e continua a risolvere, ed e' voluto: il diario
 #        (`dbops.error_log`) contiene le sue righe e devono restare leggibili.
 #        `obsoleto_dal` non e' `attivo = false`.
@@ -78,6 +78,8 @@ CLASSE_PER_CODICE: dict[str, str] = {
     # Ritirato il 2026-11-24 (S4, brief-db-revisione-anagrafiche §20 (T5), Tid 2026-11-23): lo sollevava solo il pre-controllo sulla P.IVA di anagrafiche.fn_crea_soggetto_pg, ritirato. Il doppione dell'identificativo lo dice l'indice uq_soggetto_idstato_id_fiscale_univoco sulla coppia (stato, CF + P.IVA), tradotto dalle due porte in E_ADMIN_CF_DUPLICATO.
     # ⚠️ RITIRATO il 2026-11-24
     "E_ADMIN_PIVA_DUPLICATA": "CONFLITTO_STATO",
+    # RITIRATO il 2026-12-14 (brief-db-codici-errore-doppioni-e-orfani, giro A): nessuno lo solleva; il controllo dell'ultimo amministratore risponde E_PROFILO_ULTIMO_SUPER_ADMIN dal 2026-04-29 (multi-face fase 1, commit cece364968).
+    # ⚠️ RITIRATO il 2026-12-14
     "E_ADMIN_ULTIMO": "CONFLITTO_STATO",
     "E_ADMIN_UO_NON_TROVATA": "DATO_ERRATO",
     "E_ADMIN_USERNAME_DUPLICATO": "CONFLITTO_STATO",
@@ -154,6 +156,8 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_ATTIVAZIONE_PORTALE": "DATO_ERRATO",
     # B1 §13.7: codici dedicati attivazione shop (simmetrici al portale).
     "E_ATTIVAZIONE_SHOP": "DATO_ERRATO",
+    # RITIRATO il 2026-12-14 (brief-db-codici-errore-doppioni-e-orfani, giro A): nessuno lo solleva; il backend l'ha tolto il 2026-12-04 col gesto cross-veste (api_invito_portale_shop.md); l'attivazione risponde E_ATTIVAZIONE_SHOP.
+    # ⚠️ RITIRATO il 2026-12-14
     "E_ATTIVAZIONE_SHOP_CROSS": "DATO_ERRATO",
     # script.fn_check_attivita_riportabile_da_emettere e vendite.fn_riporta_attivita_da_emettere: si sta tentando di riportare «da emettere» un'attivita' che e' ancora agganciata a una riga di fattura. Nasce il 2026-08-26. · ⛔ E' IL GUARD CHE IMPEDISCE al verbo di diventare un modo per SCOLLEGARE UNA FATTURA VIVA. Il trigger di riga trgfn_attivita_fatturabili_guard_fatturato dice gia' la stessa cosa da un altro livello, con E_RIGA_GIA_FATTURATA: i due non si fondono, perche' quello e' generico e non dice all'operatore COSA stava tentando. Se il guard di dominio si rompesse, il trigger tiene comunque. · CONFLITTO_STATO: non c'e' un campo da correggere, e' la situazione dell'attivita' che non lo consente — e per la regola delle capability l'azione non va nemmeno proposta su una riga agganciata. · ⭐ I VALORI sono l'etichetta che l'operatore vede sulla card («commessa <codice>, competenza <MM/AAAA>»), mai un id tecnico. Gli id viaggiano nel BERSAGLIO, che qui ha due elementi: prima la COMMESSA (l'unico posto dove quella riga si vede), poi la FATTURA (la cosa da sistemare per far passare l'operazione).
     "E_ATTIVITA_ANCORA_IN_FATTURA": "CONFLITTO_STATO",
@@ -174,7 +178,11 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_ATTIVITA_LISTINO_RIGA_INCOERENTE": "TECNICO",
     # Guard vendite.trgfn_attivita_guard_listino_riga (commesse_attivita, attivita_fatturabili), terzo motivo di vendite.fn_check_listino_provenienza: la versione di listino citata (o quella della riga di listino citata) e' in BOZZA (D-4 di brief-db-coerenza-listino-della-riga-di-commessa, Tid 2026-10-16: mai un prezzo da una versione in bozza). TECNICO: il risolutore non da' piu' prezzi da una BOZZA (E_PREZZO_LISTINO_VERSIONE_BOZZA), quindi una riga cosi' e' un difetto di chi scrive. Frase chiusa, nessun bersaglio. Il contesto porta tabella, id, commessa_id, listino_versione_id, listino_riga_id.
     "E_ATTIVITA_LISTINO_VERSIONE_BOZZA": "TECNICO",
+    # RITIRATO il 2026-12-14 (brief-db-codici-errore-doppioni-e-orfani, giro A): nessuno lo solleva; apparteneva alla pipeline backend sulle attivita' da fatturare, tolta il 2026-02-27 (commit bf4921705d).
+    # ⚠️ RITIRATO il 2026-12-14
     "E_ATTIVITA_LOTTO_NOT_FOUND": "NON_TROVATO",
+    # RITIRATO il 2026-12-14 (brief-db-codici-errore-doppioni-e-orfani, giro A): nessuno lo solleva; apparteneva alla pipeline backend sulle attivita' da fatturare, tolta il 2026-02-26.
+    # ⚠️ RITIRATO il 2026-12-14
     "E_ATTIVITA_PIPELINE": "DATO_ERRATO",
     # script.fn_check_attivita_riportabile_da_emettere: il verbo «Riporta da emettere» e' stato invocato con un elenco di attivita' assente o vuoto. Nasce il 2026-08-26 col verbo stesso. · TECNICO e non DATO_ERRATO: nessuna persona sceglie quel valore. L'interfaccia abilita il pulsante solo con almeno una riga selezionata, quindi un elenco vuoto e' un chiamante rotto, e chi ha fatto la richiesta non puo' farci niente. · ⛔ NON si e' riusato E_PARAMETRO_INVALIDO: quel codice e' un debito, non una sede (D11 di brief-db-be-classe-codici-errore). · ⛔ E il guard esiste perche' l'insieme vuoto NON deve poter uscire come «zero righe riportate»: sarebbe indistinguibile da un'operazione riuscita che non ha trovato niente da fare — cioe' la stessa forma di silenzio che questo cantiere sta chiudendo. · ⚠️ Su un TECNICO la chiave `campo` non esce dal contesto: su un 500 non c'e' nessun campo da accendere. Il VALORE nella frase e' il nome della funzione che ha ricevuto l'elenco, ed e' deliberato: il lettore qui e' uno sviluppatore.
     "E_ATTIVITA_RIPORTO_SELEZIONE_VUOTA": "TECNICO",
@@ -415,6 +423,8 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_COMMESSA_PUSH_RUN_NON_APERTO": "TECNICO",
     # vendite.fn_close_commessa_push_run: si sta chiudendo un giro di push con uno stato che non e' un esito - IN_ESECUZIONE, vuoto, oppure sconosciuto. Dal 2026-08-22 la riga di commesse_push_log nasce in TESTA al giro e la chiusura e' il momento in cui prende il suo esito: un giro chiuso in IN_ESECUZIONE resterebbe aperto per sempre agli occhi di chiunque lo conti, e assomiglierebbe a un giro interrotto senza esserlo. ⭐ Nasce col lotto L5 di brief-db-event-log-scope-e-riga-parlante, dal difetto misurato dal backend: il changeSet 20260822-62 aveva allargato chk_commesse_push_log_stato a quattro valori e la funzione che ci scriveva ne ammetteva tre, senza che nessuno dei due lo sapesse. TECNICO perche' quello stato lo sceglie un programma, non una persona.
     "E_COMMESSA_PUSH_RUN_STATO_NON_FINALE": "TECNICO",
+    # RITIRATO il 2026-12-14 (brief-db-codici-errore-doppioni-e-orfani, giro A): nessuno lo solleva; uscito da vendite.fn_link_commessa_sorgente col modello multi-sorgente (2026-07-27): una sorgente diversa diventa COLLEGATO.
+    # ⚠️ RITIRATO il 2026-12-14
     "E_COMMESSA_ROOT_CONFLITTO": "CONFLITTO_STATO",
     "E_COMMESSA_SORGENTE_ALTRA_COMMESSA": "CONFLITTO_STATO",
     # Una commessa non puo' aggregare sorgenti di emittenti diversi (H4). TECNICO perche' oggi le sorgenti le collega il PUSH, non una persona: a quel valore non arriva nessun operatore. ⚠️ Da rivedere il giorno in cui il frontend offrira' un gesto «aggiungi questo documento alla commessa»: li' a scegliere sara' un operatore e la classe diventera' DATO_ERRATO, con `campo` e `bersaglio`. Piano: brief-db-emittente-commessa-invariante, L6.
@@ -437,6 +447,8 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_CONFIG_MATRICE_FK": "DATO_ERRATO",
     "E_CONFIG_MATRICE_NOT_FOUND": "NON_TROVATO",
     "E_CONFIG_VALIDATION": "DATO_ERRATO",
+    # pagamenti.trgfn_vendite_contabili_guard_anno (a10, BEFORE UPDATE OF data_contabile): la data contabile nuova cade in un anno diverso da quello del registro in cui la distinta ha preso il suo numero (colonna anno, vendite.fn_get_anno_registro). Il numero e' del sezionale di quell'anno: spostarla di anno lascerebbe un buco in un sezionale e un numero fuori sequenza nell'altro. DATO_ERRATO col campo data_contabile: il rimedio e' una data dentro l'anno. Tid, 2026-12-14 (giro 2a della revisione pagamenti).
+    "E_CONTABILE_ANNO_IMMUTABILE": "DATO_ERRATO",
     # pagamenti.trgfn_vendite_contabili_guard_validazione, regola 3: si sta portando in ANNULLATA una distinta contabile che non e' MANUALE (D-4, Tid 2026-09-30). La generata la governa il giro che l'ha prodotta — per togliere un fondo si cancella l'atto (vendite.fn_cancella_fondo_fattura), per togliere una sistemazione la si annulla — e annullarne la testata a mano era un gesto che vendite.fn_sync_contabili_fondo_fattura disfaceva al ricalcolo successivo, spostando la riga in una distinta nuova; col congelamento delle righe sotto un'annullata (D-3) sarebbe diventato un 500 sulla pipeline. Whitelist sull'origine: l'AUTOMATICA (import, non ancora esistente) cade nel rifiuto finche' il suo cantiere non decide. Gemello di E_CONTABILE_RIAPERTURA_NON_MANUALE, stessi due valori (codice, «arrivata da un file» | «prodotta dal sistema»), ma codice proprio (D-5): quel messaggio dice «non si riapre». Brief: brief-db-righe-distinta-annullata-fuori-dalle-code §8.
     "E_CONTABILE_ANNULLO_NON_MANUALE": "CONFLITTO_STATO",
     # pagamenti.fn_get_emittente_distinta, livello 1 (D4 del brief distinta-numerata-sul-registro): l'emittente indicato per la distinta e il canale di incasso scelto dissentono — il conto su cui atterra il denaro del canale e' intestato a un altro emittente (catena canale -> conto -> soggetto_ruolo -> emittente, un solo padrone per conto). Scatta all'apertura di una distinta con emittente e canale entrambi indicati, e anche su un UPDATE che sposta una distinta esistente sul canale di un altro (trigger a10_emittente). Il campo da accendere e' ente_incasso_id: si corregge il canale, o si cambia emittente — lo dice la soluzione. DATO_ERRATO (400): il valore in conflitto l'ha scelto una persona in un form. Il messaggio nomina il canale e le due sigle: sono cio' che una persona legge, non nomi di parametro. Nasce il 2026-09-15 (L2/L13 del brief).
@@ -462,8 +474,18 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_CONTABILE_DICHIARAZIONE_NON_CORRISPONDE": "CONFLITTO_STATO",
     # pagamenti.fn_get_emittente_distinta, livello 4 (D4 del brief distinta-numerata-sul-registro): per aprire una distinta contabile non c'e' nessun emittente — ne' dato dal chiamante, ne' derivabile dal canale di incasso, ne' dall'operatore in sessione (script.fn_resolve_emittente_for_user risponde NULL). E' il super admin o l'admin globale in modalita' «tutti gli emittenti» che apre una distinta manuale senza canale (es. su CASSA): deve SCEGLIERE l'emittente nel form, e il campo da accendere e' emittente_fiscale_id. DATO_ERRATO e non TECNICO perche' il rimedio ce l'ha chi compila: una scelta che manca, non una configurazione. ⛔ NON E_CONFIG_MANCANTE: non manca una configurazione, manca una scelta. ⛔ E nessun ripiego sul «default dell'installazione»: dichiarare di un emittente il denaro di un altro e' l'attribuzione che la numerazione per emittente esiste per impedire. Nasce il 2026-09-15 (L2/L13 del brief).
     "E_CONTABILE_EMITTENTE_OBBLIGATORIO": "DATO_ERRATO",
+    # pagamenti.trgfn_vendite_contabili_guard_finale (a05, BEFORE UPDATE): si sta modificando una distinta contabile in uno stato finale (vendite_contabili_stati.is_final: CHIUSA, ANNULLATA). Una distinta finale e' un documento: registrata ha prodotto i movimenti, annullata e' una scelta presa. Il confronto esclude le colonne fuori confronto della tabella (script.fn_colonne_fuori_confronto). Il gesto di rimedio e' la correzione, che apre un documento nuovo. Tid, 2026-12-14 (giro 2a della revisione pagamenti).
+    "E_CONTABILE_FINALE_IMMUTABILE": "CONFLITTO_STATO",
     # pagamenti.fn_crea_distinta_correzione: la distinta ha gia' la sua correzione. ⭐ Una sola per documento (decisione C-4): senza il vincolo si moltiplicherebbero distinte gemelle sullo stesso documento e nessuno saprebbe quale vale. ⚠️ Il caso vero non e' bloccato - se e' la CORREZIONE a essere sbagliata si corregge lei, e il legame punta a lei. ⭐ La rete e' l'unico parziale uq_vendite_contabili_correzione, ma un 23505 non dice QUALE correzione esiste gia': questo codice la nomina. Nasce il 2026-08-28 (S6-4 del cantiere incassi).
     "E_CONTABILE_GIA_CORRETTA": "CONFLITTO_STATO",
+    # Lock di colonna (dbops.automation_lock_columns) su pagamenti.vendite_contabili: registro_id, anno, emittente_soggetto_ruolo_id, origine, centro_riscossione_id, contabile_corretta_id. Sono l'identita' della distinta: il sezionale e l'anno del suo numero, l'azienda, la strada da cui nasce, il centro che dice di che incassi si tratta, la distinta che corregge. Cambiarne una farebbe di un documento un altro senza che nessuno lo registri. Il codice della distinta ha il suo lock, E_CODICE_NON_MODIFICABILE. Tid, 2026-12-14 (giro 2a della revisione pagamenti).
+    "E_CONTABILE_IDENTITA_IMMUTABILE": "CONFLITTO_STATO",
+    # pagamenti.trgfn_vendite_contabili_lotti_guard_emittente (a10, BEFORE INSERT OR UPDATE OF lotto_id, contabile_id): il lotto di fatturazione e la distinta a cui lo si lega sono di due aziende diverse (emittente_soggetto_ruolo_id). Il legame dice che gli incassi della distinta vengono da quel lotto: fra due aziende non e' vero. TECNICO: i legami li scrive il sistema (il get-or-create e il sync del fondo), l'operatore non ci arriva. Tid, 2026-12-14 (giro 2a della revisione pagamenti).
+    "E_CONTABILE_LOTTO_ALTRA_AZIENDA": "TECNICO",
+    # pagamenti.trgfn_vendite_contabili_guard_nascita (a10, BEFORE INSERT): una distinta nasce solo in uno stato con vendite_contabili_stati.nascita_ammessa vera; una MANUALE non nasce in uno stato registrabile (il «ho finito» e' il gesto dell'operatore); una AUTOMATICA non nasce finche' non esiste l'import del flusso che la riempie. TECNICO: nessun gesto dell'operatore ci arriva, lo produce un chiamante interno rotto. Tid, 2026-12-13 (Q6 della revisione pagamenti).
+    "E_CONTABILE_NASCITA_NON_AMMESSA": "TECNICO",
+    # pagamenti.fn_modifica_distinta: si modifica solo la testata di una distinta compilata a mano (origine MANUALE) in uno stato ne' finale ne' registrabile, cioe' la bozza. Una distinta prodotta dal sistema la scrive il processo che la produce; una validata si riporta prima in bozza (pagamenti.fn_cambia_stato_distinta); una finale e' un documento. Tid, 2026-12-14 (giro 2a della revisione pagamenti).
+    "E_CONTABILE_NON_MODIFICABILE": "CONFLITTO_STATO",
     # pagamenti.fn_posta_contabile: si sta registrando una distinta che non e' VALIDATA. Il percorso e' quello di D14-a-bis: prima l'operatore dichiara di aver finito di inserire (BOZZA -> VALIDATA), poi si registra (VALIDATA -> CHIUSA). Una distinta ancora in bozza potrebbe cambiare mentre la si registra; una gia' chiusa o annullata e' finita, e il posting non si ripete. ⚠️ Distinto da E_CONTABILE_TRANSIZIONE_NON_AMMESSA (954), che presidia la MATRICE: li' si sta chiedendo un passaggio che non esiste, qui si sta chiedendo un'AZIONE da uno stato in cui quell'azione non ha senso - e il rimedio si legge sul documento sbagliato se il messaggio non lo dice.
     "E_CONTABILE_NON_REGISTRABILE": "CONFLITTO_STATO",
     # pagamenti.fn_posta_contabile: la registrazione e' stata chiesta su una distinta contabile che non esiste. Codice DISTINTO da E_RIGA_CONTABILE_NON_TROVATA (942), che parla della RIGA: sono due oggetti diversi e chi legge il messaggio deve sapere quale dei due andare a cercare. NON_TROVATO e non TECNICO perche' il rimedio ce l'ha chi ha fatto la richiesta - rileggere l'elenco e ripetere su una distinta che c'e' - e non chi sviluppa.
@@ -819,6 +841,8 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_DOCUMENTI_ASSET_FILE_IMMUTABILE": "CONFLITTO_STATO",
     # Lo solleva documenti.fn_crea_bozza_da_versione: il modello di destinazione non e' dello stesso documento della versione copiata (sorgente o tipo diversi, con la regola di documenti.fn_template_motivo_non_coerente). Il clone del backend copia nello stesso modello e «personalizza» nel modello nuovo della stessa coppia: se arriva, e' rotto il chiamante.
     "E_DOCUMENTI_COPIA_DOCUMENTO_DIVERSO": "TECNICO",
+    # RITIRATO il 2026-12-14 (brief-db-codici-errore-doppioni-e-orfani, giro A, D-3 (a) di Tid): nessuno lo solleva; mai sollevato: e' entrato col seed del catalogo del 2026-08-03 per un uso futuro (comandi di versione su stato non ammesso) mai costruito.
+    # ⚠️ RITIRATO il 2026-12-14
     "E_DOCUMENTI_DENIED": "NON_PERMESSO",
     # Lo solleva documenti.trgfn_guard_formato_ammesso alla nascita di una risorsa dei modelli o di un file della stampa: il tipo MIME dichiarato non e' abbinato al tipo (documenti.tipi_asset_documento_formati, documenti.tipi_file_documento_formati).
     "E_DOCUMENTI_FORMATO_NON_AMMESSO": "DATO_ERRATO",
@@ -1453,6 +1477,8 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_NOTA_CHECK_VIOLATION": "DATO_ERRATO",
     # vendite.trgfn_doc_righe_lock_fuori_bozza montato sulle note dei documenti col lucchetto (vendite.note_preventivo, note_contratto, note_offerte_commerciali, note_ordini, note_ddt, note_resi) con la condizione in_stampa (argomento [7] della grammatica, script.fn_doc_lock_condizione_vale): fuori bozza una nota da stampare non si aggiunge, non si modifica e non si toglie, e una nota interna non diventa da stampare. Le note interne restano libere. CONFLITTO_STATO come il gemello delle righe: e' lo stato del documento che non lo consente. VALORI: l'etichetta del documento, lo stato, il verbo tentato (aggiungere / modificare / togliere), gli stessi del gemello E_RIGA_DOC_NON_BOZZA.
     "E_NOTA_DOC_NON_BOZZA": "CONFLITTO_STATO",
+    # RITIRATO il 2026-12-14 (brief-db-codici-errore-doppioni-e-orfani, giro A): nessuno lo solleva; mai sollevato: e' entrato col seed del catalogo del 2026-08-03 da un elenco di codici dichiarati.
+    # ⚠️ RITIRATO il 2026-12-14
     "E_NOTA_DUPLICATO": "CONFLITTO_STATO",
     # RITIRATO il 2026-12-04 (brief-db-padre-inesistente-prima-della-fk, D-BE-1 di Tid): nessuno lo solleva. Lo sollevava il backend traducendo il 23503 delle FK delle note (stile, lingua, riga). Lo dice ora il trigger dell'automazione PADRI_ESISTENTI (script.trgfn_padri_esistenti): E_PADRE_INESISTENTE, col campo della colonna FK.
     # ⚠️ RITIRATO il 2026-12-04
@@ -1703,6 +1729,8 @@ CLASSE_PER_CODICE: dict[str, str] = {
     # Vie d'uscita per l'operatore (brief-db-vie-uscita-operatore §5.1): · l'annullamento del preventivo torna disponibile da EMESSO/ACCETTATO, e · `script.fn_check_preventivo_annullabile` lo rifiuta quando il documento · ha gia' prodotto qualcosa a valle. Il codice arriva dal DB (guard · `trgfn_preventivi_guard_annullamento`): qui si dichiara solo la policy · HTTP/UI, come per il gemello E_PREV_GIA_IN_COMMESSA sopra.
     "E_PREV_ORDINE_GIA_GENERATO": "CONFLITTO_STATO",
     "E_PREV_PRATICA_STATO": "CONFLITTO_STATO",
+    # RITIRATO il 2026-12-14 (brief-db-codici-errore-doppioni-e-orfani, giro A, D-3 (a) di Tid): nessuno lo solleva; mai sollevato: e' entrato col seed del catalogo del 2026-08-03. La pagina backend api_preventivi.md lo prometteva sulla nuova revisione, che rifiuta con E_PREV_REVISIONE_STATO_NON_AMMESSO.
+    # ⚠️ RITIRATO il 2026-12-14
     "E_PREV_REVISIONE_ATTIVA": "CONFLITTO_STATO",
     # <- PREV_REVISIONE_BOZZA_ESISTENTE  (ritirato)
     "E_PREV_REVISIONE_BOZZA_ESISTENTE": "CONFLITTO_STATO",
@@ -1725,6 +1753,8 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_PREV_VALIDAZIONE": "DATO_ERRATO",
     # Motivo 1 di script.fn_check_preventivo_accettabile (20261031-62), sollevato dalla Regola 3 di vendite.trgfn_preventivi_guard_transizione entrando in ACCETTATO (20261031-63) e mostrato dalla capability su «Accetta»: validita_al < script.fn_data_operativa() (validita_al e' l'ultimo giorno valido; NULL non scade). CONFLITTO_STATO e non DATO_ERRATO: il preventivo puo' essere giusto, e' il tempo a non ammettere l'accettazione; nessun campo nel contesto (validita_al fuori bozza non si corregge, la strada e' la revisione). VARIADIC: il numero del preventivo e la data di fine validita'. Brief: brief-db-scadenza-preventivi (E-2 di Tid, 2026-10-31).
     "E_PREV_VALIDITA_SCADUTA": "CONFLITTO_STATO",
+    # RITIRATO il 2026-12-14 (brief-db-codici-errore-doppioni-e-orfani, giro A): nessuno lo solleva; uscito da vendite.fn_resolve_prezzo_listino il 2026-04-12, quando le versioni di listino hanno smesso di sovrapporsi.
+    # ⚠️ RITIRATO il 2026-12-14
     "E_PREZZO_LISTINO_AMBIGUO": "CONFLITTO_STATO",
     # Ritirato il 2026-08-19. L'unico ramo che lo sollevava — «BA senza categoria» nel resolver prezzi — e' irraggiungibile da quando anagrafiche.billing_account.categoria_cliente_id e' NOT NULL (2026-04-14 · changeSet 20260414-03) ed e' stato rimosso dal changeSet 20260819-10, PRIMA di questa data come impone il controllo (D) del guardrail codici errore. · Il BE ha verificato di non produrlo: le righe di dbops.error_log a suo nome erano della loro suite di test. · Il ritiro chiude il NUOVO uso non la lettura del vecchio: il messaggio resta risolvibile e le righe di log storiche restano agganciate.
     # ⚠️ RITIRATO il 2026-08-19
@@ -2087,6 +2117,8 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_SORGENTE_CON_RIGHE_EMESSE": "CONFLITTO_STATO",
     "E_SORG_FORMATO": "DATO_ERRATO",
     "E_SORG_KEY_MISSING": "DATO_ERRATO",
+    # RITIRATO il 2026-12-14 (brief-db-codici-errore-doppioni-e-orfani, giro A): nessuno lo solleva; uscito da vendite.fn_link_commessa_sorgente il 2026-11-07 (lotto R di brief-db-sorgente-documento-e-riga).
+    # ⚠️ RITIRATO il 2026-12-14
     "E_SORG_KEYSEL": "DATO_ERRATO",
     # script.trgfn_guard_sorgente, il guard unico della provenienza (sorgente_tipo_id + sorgente_id | sorgente_uid + sorgente_riga + sorgente_dettaglio). TECNICO: la provenienza la scrive il codice (un verbo, il BB script.fn_sorgente_chiave), non una persona in un form; il lettore del messaggio e' chi ha scritto la chiamata, per questo la frase puo' nominare le colonne. Qui: la tabella chiede, negli argomenti del guard, una provenienza fino alla riga o al dettaglio, il tipo ha quel livello e la riga si ferma prima.
     "E_SORG_LIVELLO_MANCANTE": "TECNICO",
@@ -2381,11 +2413,14 @@ CLASSE_PER_CODICE: dict[str, str] = {
     # 13 punti di sollevamento, tutti la stessa condizione: parametro obbligatorio mancante o non valido (la guard prescritta da AGENTS.md). Non e un accumulatore, misurato il 2026-08-07.
     "E_VALIDAZIONE": "DATO_ERRATO",
     "E_VALORE_MANCANTE": "DATO_ERRATO",
-    # Progettato mai cablato: push_preventivo_handler.md. Classificato, non ritirato.
+    # RITIRATO il 2026-12-14 (brief-db-codici-errore-doppioni-e-orfani, giro A): nessuno lo solleva; lo sollevava l'handler monolitico push_preventivo (backend, vendite/handlers/push_preventivo_handler.py), ritirato il 2026-07-02 (commit 2a0fffb224, brief-db-ritiro-handler-monolitico-push-preventivo). Revoca la classificazione di agosto (piano-db-classe-codici-errore D-2, 'progettato mai cablato'): quel censimento guardava solo i changeSet, e l'handler Python lo cablava.
+    # ⚠️ RITIRATO il 2026-12-14
     "E_VENDITA_COMPETENZA_RICHIESTA": "DATO_ERRATO",
-    # Progettato mai cablato: push_preventivo_handler.md. Classificato, non ritirato.
+    # RITIRATO il 2026-12-14 (brief-db-codici-errore-doppioni-e-orfani, giro A): nessuno lo solleva; lo sollevava l'handler monolitico push_preventivo (backend, vendite/handlers/push_preventivo_handler.py), ritirato il 2026-07-02 (commit 2a0fffb224, brief-db-ritiro-handler-monolitico-push-preventivo). Revoca la classificazione di agosto (piano-db-classe-codici-errore D-2, 'progettato mai cablato'): quel censimento guardava solo i changeSet, e l'handler Python lo cablava.
+    # ⚠️ RITIRATO il 2026-12-14
     "E_VENDITA_PARAM_MODALITA_FATTURAZIONE_INVALIDA": "DATO_ERRATO",
-    # Progettato mai cablato: push_preventivo_handler.md. Classificato, non ritirato.
+    # RITIRATO il 2026-12-14 (brief-db-codici-errore-doppioni-e-orfani, giro A): nessuno lo solleva; lo sollevava l'handler monolitico push_preventivo (backend, vendite/handlers/push_preventivo_handler.py), ritirato il 2026-07-02 (commit 2a0fffb224, brief-db-ritiro-handler-monolitico-push-preventivo). Revoca la classificazione di agosto (piano-db-classe-codici-errore D-2, 'progettato mai cablato'): quel censimento guardava solo i changeSet, e l'handler Python lo cablava.
+    # ⚠️ RITIRATO il 2026-12-14
     "E_VENDITA_PREVENTIVO_GIA_PUSHATO": "CONFLITTO_STATO",
     "E_VENDITA_PREVENTIVO_NESSUNA_RIGA_ORDINE": "CONFLITTO_STATO",
     # Preventivo non agganciato a una pratica: azioni del percorso pratica · (es. completa_smistamento) richiedono il legame pratiche_sorgenti ROOT. · Gia' usato dagli handler di dominio (post_smistamento/accetta/push).
@@ -2402,6 +2437,8 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_VENDITE_DASH_PREVISIONE_FATTURE_FALLITA": "TECNICO",
     "E_VENDITE_DUPLICATO": "CONFLITTO_STATO",
     "E_VENDITE_FK": "DATO_ERRATO",
+    # RITIRATO il 2026-12-14 (brief-db-codici-errore-doppioni-e-orfani, giro A): nessuno lo solleva; uscito dal backend dei listini il 2026-04-15.
+    # ⚠️ RITIRATO il 2026-12-14
     "E_VENDITE_LISTINO_ASSOCIAZIONE_NOT_FOUND": "NON_TROVATO",
     "E_VENDITE_LISTINO_NOT_FOUND": "NON_TROVATO",
     # Ripristino enforcement EXCLUDE parziale su listini_righe_componenti · (migration 20260602-01). Pattern simmetrico a E_VENDITE_PROMO_OVERLAP / · E_VENDITE_LISTINO_VERSIONE_OVERLAP: due righe bundle ATTIVE sovrapposte · sullo stesso (versione, padre, componente) nel periodo di validita'.
@@ -2416,6 +2453,8 @@ CLASSE_PER_CODICE: dict[str, str] = {
     # Codici di dominio sollevati dal DB via script.fn_log_and_raise_error. · Policy UI: operatore/admin vede messaggio business-safe; detail tecnico · nel payload solo se DJANGO_API_EXPOSE_TECHNICAL_DETAILS=1.
     "E_VENDITE_PRICING_FAILED": "DATO_ERRATO",
     "E_VENDITE_PROMO_OVERLAP": "CONFLITTO_STATO",
+    # RITIRATO il 2026-12-14 (brief-db-codici-errore-doppioni-e-orfani, giro A): nessuno lo solleva; mai sollevato: e' entrato col seed del catalogo del 2026-08-03 da un elenco di codici dichiarati.
+    # ⚠️ RITIRATO il 2026-12-14
     "E_VENDITE_RIALLINEAMENTO_VERSIONE_CAMBIATA": "CONFLITTO_STATO",
     # RITIRATO il 2026-10-09 (brief-db-ritiro-codice-riga-gia-propagata, decisione di Tid): la regola «una riga di listino citata da una riga di commessa o da un'attivita' fatturabile non si modifica» ha una sede sola, vendite.trgfn_listini_righe_guard_stato, che rifiuta con E_RIGA_LISTINO_PROPAGATA. Il controllo Python che lo sollevava (ListiniRepository.check_riga_propagata, nella rettifica controllata N6 di listini_service) ripeteva quella regola con un codice suo, e si ritira: il service scrive e porta al chiamante il codice del DB. Nessuna funzione DB lo ha mai sollevato. Il messaggio resta in messaggi_errore perche' il diario resti leggibile.
     # ⚠️ RITIRATO il 2026-10-09
@@ -2558,9 +2597,13 @@ CODICI_RITIRATI: frozenset[str] = frozenset(
         "DEFINIZIONE_PUBBLICATA_IMMUTABILE",
         "DEFINIZIONE_TRANSIZIONE_NON_AMMESSA",
         "E_ADMIN_PIVA_DUPLICATA",
+        "E_ADMIN_ULTIMO",
         "E_AI_CONFIRMATION_REQUIRED",
         "E_ARTICOLO_SOLO_COMPONENTE_IN_USO",
         "E_ASSOGGETTAMENTO_NO_MOD",
+        "E_ATTIVAZIONE_SHOP_CROSS",
+        "E_ATTIVITA_LOTTO_NOT_FOUND",
+        "E_ATTIVITA_PIPELINE",
         "E_ATTIVITA_VALIDATION",
         "E_ATTIVO_CASCADE",
         "E_BOM_PRODOTTO_MISMATCH",
@@ -2573,6 +2616,7 @@ CODICI_RITIRATI: frozenset[str] = frozenset(
         "E_CLIENTE_NON_ATTIVO",
         "E_CLIENTI_GIORNI_SCADENZA_OBBLIGATORI",
         "E_COMMESSA_AZIONE_NON_AMMESSA",
+        "E_COMMESSA_ROOT_CONFLITTO",
         "E_COMPETENZA",
         "E_COMPETENZA_SUPERATA",
         "E_CONFIG_MATRICE_FK",
@@ -2601,6 +2645,7 @@ CODICI_RITIRATI: frozenset[str] = frozenset(
         "E_DDT_STATO_TRANSIZIONE",
         "E_DEFAULT_CONTATTO_MISSING",
         "E_DELETE_RIGA_DOC_NON_BOZZA",
+        "E_DOCUMENTI_DENIED",
         "E_DOCUMENTI_VERSIONE_NUMERO_CONCORRENTE",
         "E_DRYRUN_CREATE_TRIGGER",
         "E_EMITTENTE_DISATTIVAZIONE_BLOCCATA",
@@ -2610,6 +2655,7 @@ CODICI_RITIRATI: frozenset[str] = frozenset(
         "E_KIT_QUANTITA_DISOMOGENEE",
         "E_LISTINO_QUOTA_FISSA_PERIODICITA_FERMA",
         "E_LISTINO_VERSIONE_CHIUSA_DATE_IMMUTABILI",
+        "E_NOTA_DUPLICATO",
         "E_NOTA_FK",
         "E_NUMERAZIONE_IMMUTABILE",
         "E_OFFERTA_EMITTENTE_BA_INCOERENTE",
@@ -2625,8 +2671,10 @@ CODICI_RITIRATI: frozenset[str] = frozenset(
         "E_PREV_EMITTENTE_NON_RISOLTO",
         "E_PREVENTIVO_RIGHE_PRICING_PENDENTI",
         "E_PREV_GIA_IN_COMMESSA",
+        "E_PREV_REVISIONE_ATTIVA",
         "E_PREV_RIGA_NATURA_IMMUTABILE",
         "E_PREV_STATO_NON_MODIFICABILE",
+        "E_PREZZO_LISTINO_AMBIGUO",
         "E_PREZZO_LISTINO_NON_TROVATO",
         "E_PULL_COMMESSA_ALL_FAILED",
         "E_REFRESH_LOCK_TIMEOUT",
@@ -2638,6 +2686,7 @@ CODICI_RITIRATI: frozenset[str] = frozenset(
         "ERRORE_PARAMETRI",
         "ERRORE_PARAMETRI_TABELLA",
         "E_SORG_BA_NON_RISOLTO",
+        "E_SORG_KEYSEL",
         "E_STATO_SCONOSCIUTO",
         "E_STORICIZZAZIONE",
         "E_STORICO_DLT",
@@ -2650,6 +2699,11 @@ CODICI_RITIRATI: frozenset[str] = frozenset(
         "E_USER_DISABILITATO",
         "E_UTENTE_NON_ATTIVO",
         "E_UTENTE_SCADUTO",
+        "E_VENDITA_COMPETENZA_RICHIESTA",
+        "E_VENDITA_PARAM_MODALITA_FATTURAZIONE_INVALIDA",
+        "E_VENDITA_PREVENTIVO_GIA_PUSHATO",
+        "E_VENDITE_LISTINO_ASSOCIAZIONE_NOT_FOUND",
+        "E_VENDITE_RIALLINEAMENTO_VERSIONE_CAMBIATA",
         "E_VENDITE_RIGA_GIA_PROPAGATA",
         "FLUSSI_COMPETENZA_MANCANTE",
         "FLUSSI_ESITO_NON_AMMESSO",

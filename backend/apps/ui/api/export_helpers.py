@@ -13,6 +13,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Mapping, Sequence
 
 from typing import Any
@@ -25,9 +26,16 @@ from rest_framework.request import Request
 #    sostituisce anche qui.
 from apps.core.db import _helpers as db_helpers
 from apps.core.services.error_manager import ErrorManager
+from apps.core.services.service_errors import ServiceError
 from apps.ui.db.ui_repository import UiRepository
-from apps.ui.services.lista_export_service import EXPORT_MAX_ROWS, ListaExportService
+from apps.ui.services.lista_export_service import (
+    E_EXPORT_FAILED,
+    EXPORT_MAX_ROWS,
+    ListaExportService,
+)
 from apps.ui.services.ui_service import UiService
+
+logger = logging.getLogger(__name__)
 
 _FORMATI_AMMESSI = ("csv", "xlsx")
 
@@ -116,15 +124,46 @@ def build_export_response(
     metadata = UiRepository().list_colonne_by_codice(lista_codice)
     colonne = ListaExportService.select_colonne_visibili_da_config(config, metadata)
 
-    body, content_type, filename = ListaExportService().render(
-        lista_codice=lista_codice,
-        colonne=colonne,
-        righe=results,
-        filtri_applicati=filtri_export_con_ricerca(
-            request, lista_codice=lista_codice, filtri_applicati=filtri_applicati,
-        ),
-        formato=fmt,
+    filtri_file = filtri_export_con_ricerca(
+        request, lista_codice=lista_codice, filtri_applicati=filtri_applicati,
     )
+    # ⭐ Il render che fallisce esce col codice dell'export (`E_UI_EXPORT_FAILED`,
+    #    500, classe TECNICO), non col 500 generico del middleware: e' cio' che
+    #    `api.md` §Export liste promette (R-C di
+    #    brief-db-codici-errore-doppioni-e-orfani, 2026-12-14). La forma e'
+    #    quella del render documentale (`render_service`, E_DOCUMENTI_RENDER_FAILED).
+    # ⚠️ Solo il render: config e colonne hanno i loro codici, e un
+    #    `ServiceError` del renderer (formato, limite) esce col suo.
+    try:
+        body, content_type, filename = ListaExportService().render(
+            lista_codice=lista_codice,
+            colonne=colonne,
+            righe=results,
+            filtri_applicati=filtri_file,
+            formato=fmt,
+        )
+    except ServiceError:
+        raise
+    except Exception as exc:
+        # ⛔ ERROR col traceback, non un warning: il middleware tratta da
+        #    tecnici solo E_DATABASE/E_PIPELINE/E_GENERICO
+        #    (`ErrorTranslator.is_technical_code`), e per questo codice scrive
+        #    un warning senza stack. Prima di R-C il render rotto arrivava al
+        #    middleware nudo, come E_GENERICO, e lo stack c'era: questa riga e'
+        #    l'unico punto che lo conserva.
+        logger.error(
+            "ui.export.render_error lista=%s formato=%s type=%s err=%s",
+            lista_codice, fmt, type(exc).__name__, exc,
+            exc_info=exc,
+        )
+        ErrorManager.raise_error(
+            code=E_EXPORT_FAILED,
+            message="Generazione export non riuscita.",
+            detail=f"{type(exc).__name__}: {exc}",
+            context={"lista_codice": lista_codice, "formato": fmt},
+            function_name="ui.export_helpers.build_export_response",
+            cause=exc,
+        )
 
     response = HttpResponse(body, content_type=content_type)
     response["Content-Disposition"] = f'attachment; filename="{filename}"'

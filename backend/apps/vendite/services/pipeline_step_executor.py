@@ -303,7 +303,7 @@ class PipelineStepExecutor:
         context = self.repository.get_lotto_context(lotto_id)
         ErrorManager.require(
             context is not None and context.competenza_mese is not None,
-            code="E_PIPELINE_LOTTO_NOT_FOUND",
+            code="E_LOTTO_NON_TROVATO",
             message="Lotto pipeline non trovato.",
             detail=f"Lotto non trovato: {lotto_id}",
             context={"lotto_id": lotto_id},

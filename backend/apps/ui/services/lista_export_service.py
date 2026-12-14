@@ -48,6 +48,8 @@ from apps.core.services.locale_formatters import format_for_export
 
 E_EXPORT_LIMIT_EXCEEDED = "E_UI_EXPORT_LIMIT_EXCEEDED"
 E_EXPORT_FORMAT_INVALID = "E_UI_EXPORT_FORMAT_INVALID"
+# Il render che fallisce: lo solleva `build_export_response`, attorno a `render`.
+E_EXPORT_FAILED = "E_UI_EXPORT_FAILED"
 
 # Hard cap righe export sincrono (decisione 3 _def.md). Sopra questo
 # limite il service rifiuta con messaggio "raffinare i filtri". L'export

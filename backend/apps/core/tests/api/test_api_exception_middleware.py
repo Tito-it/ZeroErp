@@ -24,7 +24,7 @@ def _api_runtime_error_view(request):
 # Scopo: Gestisce `_api_service_error_view` nel flusso applicativo del modulo.
 def _api_service_error_view(request):
     raise ServiceError(
-        code="E_PIPELINE_LOTTO_NOT_FOUND",
+        code="E_LOTTO_NON_TROVATO",
         message="Lotto pipeline non trovato.",
         detail="Lotto non trovato: middleware test",
     )
@@ -75,7 +75,7 @@ class ApiExceptionMiddlewareTests(JwtMockedApiTest):
         response = self.client.get("/api/test/service-error/")
         self.assertEqual(response.status_code, 404)
         body = response.json()["error"]
-        self.assertEqual(body["code"], "E_PIPELINE_LOTTO_NOT_FOUND")
+        self.assertEqual(body["code"], "E_LOTTO_NON_TROVATO")
         self.assertEqual(body["ui_action"], "show_empty_state")
 
     # Scopo: Verifica il caso `test_api_http404_keeps_default_django_handling`.

@@ -656,7 +656,6 @@ UI_ACTION_OVERRIDE: dict[str, str] = {
     "E_VALIDATION_INPUT": "highlight_form_fields",  # classe DATO_ERRATO
     "E_VALORE_MANCANTE": "highlight_form_fields",  # classe DATO_ERRATO
     "E_VENDITE_FK": "highlight_form_fields",  # classe DATO_ERRATO
-    "E_VENDITE_RIALLINEAMENTO_VERSIONE_CAMBIATA": "show_toast_error",  # classe CONFLITTO_STATO
     "E_VENDITE_SBLOCCO_PREZZO_NON_AMMESSO": "show_toast_error",  # classe CONFLITTO_STATO
     "E_VENDITE_VALIDATION": "highlight_form_fields",  # classe DATO_ERRATO
     "E_VENDITE_VARIAZIONE_PREZZO_NON_AMMESSA": "show_toast_error",  # classe CONFLITTO_STATO

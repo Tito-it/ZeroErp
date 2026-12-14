@@ -376,7 +376,7 @@ if [[ "$MISTO_OK" == "1" ]]; then
     [[ "$ST2" == "EVASO" ]] && log_ok "stato = EVASO (smistamento completo, gate D6 soddisfatto)" \
         || log_fail "atteso EVASO a smistamento completo, trovato '$ST2'"
     # Idempotenza via STATO TERMINALE: un re-push su EVASO e' bloccato dal guard
-    # (E_PREV_STATO_TRANSIZIONE), come il re-push ordini su stato EVASO (smoke
+    # (E_VENDITA_PREVENTIVO_PUSH_STATO_NON_AMMESSO), come il re-push ordini su stato EVASO (smoke
     # ordini §9). Prima del fix DB gate-EVASO il preventivo restava ACCETTATO e
     # il re-push tornava 200: con EVASO al push l'idempotenza e' lo stato, non il replay.
     do_curl POST "/api/v1/vendite/preventivi/${PREV2_ID}/push-commessa/" '{}' \

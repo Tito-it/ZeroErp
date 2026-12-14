@@ -2566,7 +2566,7 @@ per il contratto completo.
 | `E_INVITO_PORTALE`         | 400  | show_error_banner | Errore admin durante invio/reinvio invito portale o shop (validazione, identita gia' attiva, veste non supportata)               |
 | `E_ATTIVAZIONE_PORTALE`    | 400  | show_error_banner | Errore consume token attivazione portale (token assente/scaduto, password mismatch, identita rimossa)                            |
 | `E_ATTIVAZIONE_SHOP`       | 400  | show_error_banner | Errore consume token attivazione shop (simmetrico portale, B1 §13.7)                                                             |
-| `E_ATTIVAZIONE_SHOP_CROSS` | 400  | show_error_banner | Errore attivazione cross-veste shop dal profilo portale (veste non CLIENTE_PORTALE, identita gia' su altro auth_user, GUC vuota) |
+| ~~`E_ATTIVAZIONE_SHOP_CROSS`~~ | —    | —                 | Ritirato a catalogo il 2026-12-14 (il BE l'aveva tolto il 2026-12-04 col gesto cross-veste): l'attivazione risponde `E_ATTIVAZIONE_SHOP` |
 
 Vedi [api_invito_portale_shop.md](../backend/core/manual/api_invito_portale_shop.md)
 per il contratto completo dei flussi invito + attivazione portale e shop.

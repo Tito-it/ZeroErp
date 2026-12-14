@@ -168,14 +168,14 @@ class CatalogoApiTests(JwtMockedApiTest):
         from apps.core.services.service_errors import ServiceError
 
         mocked_get.side_effect = ServiceError(
-            code="E_CATALOGO_ARTICOLO_NOT_FOUND",
+            code="E_ARTICOLO_NOT_FOUND",
             message="Articolo non trovato.",
         )
 
         response = self.client.get(f"/api/v1/catalogo/articoli/{_MISSING_ARTICOLO_UUID}/")
 
         self.assertEqual(response.status_code, 404)
-        self.assertEqual(response.json()["error"]["code"], "E_CATALOGO_ARTICOLO_NOT_FOUND")
+        self.assertEqual(response.json()["error"]["code"], "E_ARTICOLO_NOT_FOUND")
 
     # Scopo: Lookup articoli -> 200 con count e filtri passati.
     @patch("rest_framework_simplejwt.authentication.JWTAuthentication.authenticate", return_value=(Mock(), None))
@@ -369,7 +369,7 @@ class CatalogoApiTests(JwtMockedApiTest):
         from apps.core.services.service_errors import ServiceError
 
         mocked_update.side_effect = ServiceError(
-            code="E_CATALOGO_ARTICOLO_NOT_FOUND",
+            code="E_ARTICOLO_NOT_FOUND",
             message="Articolo non trovato.",
         )
 
@@ -380,7 +380,7 @@ class CatalogoApiTests(JwtMockedApiTest):
         )
 
         self.assertEqual(response.status_code, 404)
-        self.assertEqual(response.json()["error"]["code"], "E_CATALOGO_ARTICOLO_NOT_FOUND")
+        self.assertEqual(response.json()["error"]["code"], "E_ARTICOLO_NOT_FOUND")
 
     # Scopo: disattivazione articolo -> 200 con articolo aggiornato.
     @patch("rest_framework_simplejwt.authentication.JWTAuthentication.authenticate", return_value=(Mock(), None))

@@ -2,6 +2,15 @@
 
 ## Scopo
 
+⚠️ **Pagina storica: l'handler è RITIRATO dal 2026-07-02** (commit `2a0fffb224`,
+[brief-db-ritiro-handler-monolitico-push-preventivo](../../../dev/work-done/2026/brief-db-ritiro-handler-monolitico-push-preventivo.md)).
+Il file `apps/vendite/handlers/push_preventivo_handler.py` non esiste più, e i suoi tre codici
+(`E_VENDITA_PREVENTIVO_GIA_PUSHATO`, `E_VENDITA_PARAM_MODALITA_FATTURAZIONE_INVALIDA`,
+`E_VENDITA_COMPETENZA_RICHIESTA`) sono ritirati a catalogo dal 2026-12-14. Lo smistamento
+oggi si fa dal pannello del preventivo, anche dentro una pratica: vedi la guida
+[gestione-preventivi](../../../guide/gestione-preventivi.md). Il resto della pagina descrive
+com'era, e non si aggiorna.
+
 Handler flusso `vendita.push_preventivo` — orchestratore **CONFERMA_VENDITA**,
 primo handler reale del motore pratiche. Al passaggio del flusso `CONFERMA` in
 `IN_CORSO` **smista per natura** le righe del preventivo `ACCETTATO` verso le

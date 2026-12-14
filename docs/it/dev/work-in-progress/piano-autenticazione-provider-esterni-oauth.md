@@ -113,7 +113,11 @@ stessi punti di emissione (sfida, scelta, JWT). Il §E e il §B.3.5 vanno letti 
 ### B.0.3 Le decisioni dell'area clienti che chiudono domande di questo piano
 
 * **D-M5** (Tid, 2026-11-25): il secondo fattore è obbligatorio per chi entra per un'azienda; è della
-  credenziale, quindi chi ha anche una veste aziendale lo usa sempre.
+  credenziale, quindi chi ha anche una veste aziendale lo usa sempre. ⚠️ (2026-12-14) **Decisa ma non
+  ancora costruita**: `script.fn_totp_obbligatorio` conosce i soli motivi `CREDENZIALE` e `PROFILO`. Si
+  costruisce col [brief-db-secondo-fattore-vesti-aziendali](brief-db-secondo-fattore-vesti-aziendali.md):
+  un terzo motivo, `SOGGETTO`, per chi ha una veste `CLIENTE` o `FORNITORE_PORTALE` utilizzabile su un
+  soggetto che non è un privato (ditta individuale compresa; D-SF-1 … D-SF-4, Tid, 2026-12-14).
 * **D-M9** (Tid, 2026-11-28): il **privato** sceglie fra (a) un provider, e allora la sicurezza
   dell'accesso è del provider e l'email è già verificata, **senza** la nostra email di conferma;
   (b) email e password, col secondo fattore proposto con forza ma non imposto. Per le **aziende** il
@@ -452,8 +456,13 @@ I changeSet seguono le convenzioni di
   un altro modo per dimostrare di essere lei. Il flusso composto è: OAuth →
   credenziale trovata → controllo del blocco → veste della porta → TOTP (se
   richiesto) → JWT. ⚠️ (2026-12-08) L'ordine di oggi è: OAuth → credenziale →
-  blocco → TOTP (obbligatorio per le vesti aziendali, D-M5; non per il privato
-  entrato col provider, D-M9) → scelta della veste se più d'una → JWT (§B.0.2).
+  blocco → TOTP (se `script.fn_totp_obbligatorio` lo chiede) → scelta della veste
+  se più d'una → JWT (§B.0.2). ⚠️ (2026-12-14) Fino al 2026-12-14 qui c'era «TOTP
+  (obbligatorio per le vesti aziendali, D-M5; non per il privato entrato col
+  provider, D-M9)» come se valesse già: l'obbligo per le vesti aziendali (D-M5)
+  **non è costruito**, lo costruisce
+  [brief-db-secondo-fattore-vesti-aziendali](brief-db-secondo-fattore-vesti-aziendali.md)
+  (§B.0.3). Il privato entrato col provider resta senza il nostro obbligo (D-M9).
 * Chi ha password e Google collegato continua a entrare con l'una se l'altra
   viene tolta; il guard di §B.2.3 impedisce di toglierle tutte.
 * I codici di recupero valgono qualunque sia il metodo di accesso.

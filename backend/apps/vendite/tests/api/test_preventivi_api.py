@@ -239,7 +239,7 @@ class TestPreventiviApiViews(JwtMockedApiTest):
     def test_get_componente_404(self):
         from apps.core.services.service_errors import ServiceError
         self.mock_svc.list_componenti_riga.side_effect = ServiceError(
-            code="E_PREV_RIGA_NOT_FOUND", message="Riga preventivo non trovata.",
+            code="E_PREVENTIVO_RIGA_NON_TROVATA", message="Riga preventivo non trovata.",
         )
         response = self.client.get(
             "/api/v1/vendite/preventivi/1/righe/999/componenti/",

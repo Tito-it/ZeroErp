@@ -132,7 +132,7 @@ espone, non più i soli 3 contatori. In dettaglio:
 I campi nullable possono valere `null` (es. `priorita_operativa`, `last_update`).
 
 - `400`: `commessa_id` non valido (`E_COMMESSA_VALIDATION`)
-- `404`: commessa non trovata (`E_COMMESSA_NOT_FOUND`)
+- `404`: commessa non trovata (`E_COMMESSA_NON_TROVATA`)
 
 ---
 
@@ -167,7 +167,7 @@ Regole:
 - Nessun guard di **stato**: il DB non ne mette, di proposito — la descrizione
   di una commessa chiusa si può correggere.
 - Zero righe toccate (commessa inesistente **o fuori scope RLS**) → `404`
-  `E_COMMESSA_NOT_FOUND`, come ogni dettaglio by-id.
+  `E_COMMESSA_NON_TROVATA`, come ogni dettaglio by-id.
 - Il picker del responsabile è `GET /anagrafiche/risorse-umane/lookup/`
   (cross-dominio, `skip_area_check`; envelope `{"results": [...]}`).
 
@@ -208,7 +208,7 @@ Errori:
 
 - `400` `E_COMMESSA_VALIDATION` — `commessa_id` ≤ 0 o `nuovo_stato` mancante;
 - `404` `E_COMMESSA_NON_TROVATA` — commessa inesistente o fuori perimetro, dal verbo (dal
-  2026-10-27 il service non lo ridice con `E_COMMESSA_NOT_FOUND`: regola del 1, Tid);
+  2026-10-27 il service non lo ridice con un suo controllo: regola del 1, Tid);
 - `404` `E_STATO_WORKFLOW_NON_TROVATO` — `nuovo_stato` non è uno stato attivo della commessa;
 - `409` `E_DOC_GIA_NELLO_STATO` — la commessa ha già lo stato chiesto;
 - `409` `E_DOC_PASSAGGIO_DI_PROCESSO` — un passaggio di processo chiesto a mano (prima riga
@@ -252,7 +252,7 @@ Il giro (`useForzaturaConfermata` + `DocumentoAnnulloLegamiDialog` a video):
    `origine_id`, `origine_riga_id` (la riga di reso dell'accredito), `qta` e, dal lineage
    della commessa, `origine_tipo_codice_interno` e `origine_codice` (nulli per consumi e
    oneri, che non sono nodi del lineage). Prima la testata: commessa inesistente o fuori
-   perimetro → `404 E_COMMESSA_NOT_FOUND` (il lettore del DB è `SECURITY DEFINER`);
+   perimetro → `404 E_COMMESSA_NON_TROVATA` (il lettore del DB è `SECURITY DEFINER`);
 3. `POST …/stato/` `{"nuovo_stato": "ANNULLATA", "legami_confermati": N}` → il verbo
    `vendite.fn_annulla_commessa` ritira i legami e porta la commessa ad `ANNULLATA`, in una
    transazione. Se nel frattempo i legami sono cambiati, il DB chiede di nuovo.

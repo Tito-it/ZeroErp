@@ -678,7 +678,7 @@ class CommesseServiceTests(ModelloDocumentoMockatoMixin, TestCase):
 
         with self.assertRaises(ServiceError) as ctx:
             fn_get_commessa_stato(commessa_id=999)
-        self.assertEqual(ctx.exception.code, "E_COMMESSA_NOT_FOUND")
+        self.assertEqual(ctx.exception.code, "E_COMMESSA_NON_TROVATA")
 
     # --- azioni di stato commessa (#7) ---
 
@@ -852,7 +852,7 @@ class CommesseServiceTests(ModelloDocumentoMockatoMixin, TestCase):
         repo.get_commessa_stato_codice.return_value = None
         with self.assertRaises(ServiceError) as ctx:
             commesse_service.get_legami(99)
-        self.assertEqual(ctx.exception.code, "E_COMMESSA_NOT_FOUND")
+        self.assertEqual(ctx.exception.code, "E_COMMESSA_NON_TROVATA")
         bb_legami.assert_not_called()
 
         repo.get_commessa_stato_codice.return_value = "PRONTA_FATTURAZIONE"
@@ -1701,7 +1701,7 @@ class CommessaPortaOneriServiceTests(TestCase):
                 importo="10",
                 tipo_doc_fiscale_id=7,
             )
-        self.assertEqual(ctx.exception.code, "E_COMMESSA_NOT_FOUND")
+        self.assertEqual(ctx.exception.code, "E_COMMESSA_NON_TROVATA")
         repo.aggiungi_onere.assert_not_called()
 
     # Scopo: i guard della madre DB arrivano all'operatore col LORO codice
@@ -2128,4 +2128,4 @@ class CommessaTestataLeggibileTests(TestCase):
         repo_cls.return_value.update_commessa_testata.return_value = False
         with self.assertRaises(ServiceError) as ctx:
             aggiorna_commessa_testata(1, {"descrizione": "x"})
-        self.assertEqual(ctx.exception.code, "E_COMMESSA_NOT_FOUND")
+        self.assertEqual(ctx.exception.code, "E_COMMESSA_NON_TROVATA")
