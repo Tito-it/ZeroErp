@@ -149,6 +149,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     #    dice la regola e non l'elenco.
     "E_BA_COLLEGAMENTO_NON_SI_SPOSTA": "Il collegamento di un cliente alla sua azienda non passa a un altro cliente: si modifica soltanto l'azienda.",
     "E_BA_COLLEGAMENTO_NON_SI_TOGLIE": "Il collegamento di un cliente alla sua azienda non si cancella: per cambiare azienda si modifica il collegamento, per chiudere il cliente lo si annulla.",
+    "E_BA_COLLEGAMENTO_UTILITY_IMMUTABILE": "L'utility del collegamento di un cliente alla sua azienda non si cambia: è quella del suo billing account.",
     "E_BA_EMITTENTE_CON_STORIA": "Il cliente ha gia' documenti numerati con l'emittente attuale: non si puo' spostare su un altro emittente. Se il cliente e' passato davvero all'altro emittente, si apre presso di lui una fornitura nuova; i documenti gia' emessi restano con chi li ha emessi.",
     "E_BA_ISTANZA_IMMUTABILE": "Un billing account appartiene per sempre alla sua fornitura e al suo cliente: per un'altra istanza, utility o cliente se ne crea uno nuovo.",
     "E_BA_NON_SI_CANCELLA": "Un billing account non si cancella: per chiudere il cliente lo si annulla (stato «annulla servizio»).",
@@ -1256,6 +1257,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_PIPELINE_VALIDATION": "Parametri pipeline non validi.",
     "E_PIVA_NON_VALIDA": "Partita IVA non valida.",
     "E_PIVA_OBBLIGATORIA": "Partita IVA obbligatoria.",
+    "E_PORTA_AZIENDA_IMMUTABILE": "L'azienda di una porta non si cambia.",
     "E_PORTA_INDIRIZZO_NON_VALIDO": "Questo non e' l'indirizzo di una porta: si scrive come un indirizzo web, con un percorso se serve.",
     "E_PORTA_INDIRIZZO_OCCUPATO": "L'indirizzo e' gia' la porta di un'azienda.",
     "E_PORTA_NON_TROVATA": "Questo indirizzo non e' la porta di nessuna azienda.",
@@ -1741,11 +1743,13 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_UTILITY_EF_SENZA_SCADENZA": (
         "Per l'emittente fiscale un'utility non ha una data di fine."
     ),
+    "E_UTILITY_GESTITA_IMMUTABILE": "L'azienda e l'utility di una utility gestita non si cambiano.",
     # Lo solleva il BACKEND (BB `utility_gestita`), traducendo il 23503 delle
     # FK `*_utility_gestita` per nome: frase chiusa, nessun segnaposto.
     "E_UTILITY_NON_GESTITA": "L'azienda non gestisce questa utility.",
     "E_UTILITY_PDP_NON_APRIBILE": "L'utility chiede il PDP: non si puo' aprire a chi si iscrive da se'.",
     "E_UTILITY_RUOLO_NON_AMMESSO": "Tipo ruolo non ammesso per questa utility.",
+    "E_UTILITY_TIPO_RUOLO_IMMUTABILE": "L'utility e il tipo di ruolo di una riga della matrice non si cambiano.",
     "E_VALIDATION_INPUT": "Parametro di input non valido.",
     "E_VALIDAZIONE": "Validazione fallita.",
     "E_VALORE_MANCANTE": "Valore obbligatorio mancante.",
