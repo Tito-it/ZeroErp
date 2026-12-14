@@ -93,25 +93,19 @@ WITH existing AS (
   ORDER BY c.id
   LIMIT 1
 ), ins AS (
-  INSERT INTO pagamenti.centri_riscossione (
-    codice,
-    codice_interno,
-    descrizione,
-    is_compensazione,
-    is_fondo_fattura,
-    attivo,
-    meta
-  )
-  SELECT
-    'EIP_CENTRO_' || to_char(clock_timestamp(), 'YYMMDDHH24MISSMS'),
-    'EIP_TEST',
-    'Centro riscossione test pgTAP enti_incasso PSP',
-    false,
-    false,
-    true,
-    jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_eip))
+  -- Il centro di riserva lo scrive la fixture: l'app legge soltanto
+  -- centri_riscossione.
+  SELECT (dbops.fn_pgtap_scrivi_pagamenti('pagamenti.centri_riscossione',
+            jsonb_build_object(
+              'codice', 'EIP_CENTRO_' || to_char(clock_timestamp(), 'YYMMDDHH24MISSMS'),
+              'codice_interno', 'EIP_TEST',
+              'descrizione', 'Centro riscossione test pgTAP enti_incasso PSP',
+              'is_compensazione', false,
+              'is_fondo_fattura', false,
+              'attivo', true,
+              'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_eip))))
+          ->> 'id')::bigint AS id
   WHERE NOT EXISTS (SELECT 1 FROM existing)
-  RETURNING id
 )
 SELECT id FROM existing
 UNION ALL
@@ -457,8 +451,9 @@ WHERE meta ->> 'test_scope' = (SELECT test_scope FROM tmp_costanti_eip);
 
 -- Il PSP non si cancella (vedi in testa): resta fino al ROLLBACK.
 
-DELETE FROM pagamenti.centri_riscossione
-WHERE meta ->> 'test_scope' = (SELECT test_scope FROM tmp_costanti_eip);
+SELECT dbops.fn_pgtap_cancella_pagamenti('pagamenti.centri_riscossione',
+           jsonb_build_object('meta',
+               jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_eip))));
 
 SELECT is(
   (

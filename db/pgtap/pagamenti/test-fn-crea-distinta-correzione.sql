@@ -45,6 +45,13 @@ BEGIN;
 -- ⚠️ 2. CONTESTO APPLICATIVO: si gira come gira l'applicazione.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
+-- La registrazione (pagamenti.fn_posta_contabile) e' un verbo SECURITY DEFINER che chiede
+-- registra_distinta all'utente di sessione (brief-db-revisione-pagamenti §13): l'operatore
+-- costruito non ha azioni, gliela da' la fixture.
+DO $az$ BEGIN
+  PERFORM dbops.fn_pgtap_concedi_azione(current_setting('app.current_user_id')::integer, 'registra_distinta');
+END $az$;
+
 -- ⚠️ 3. VINCOLI DIFFERITI.
 SET CONSTRAINTS ALL IMMEDIATE;
 

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pagamenti.vendite_contabili_stati`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -96,8 +96,8 @@ non si modifica dopo la creazione; il codice si scrive in maiuscolo.
 
 Il seme non è l'unico scrittore. Il catalogo è nel **pannello di configurazione**, con la nascita
 di righe nuove ammessa: il verbo del pannello crea stati e ne modifica codice, descrizione,
-bandiere, ordine, `attivo`, `meta` e `obsoleto_dal`. E l'applicazione ha `INSERT`, `UPDATE` e
-`DELETE` diretti sulla tabella. Una modifica sulle colonne del CSV dura fino al prossimo
+bandiere, ordine, `attivo`, `meta` e `obsoleto_dal`. Fuori dal pannello l'applicazione la
+**legge soltanto**. Una modifica sulle colonne del CSV dura fino al prossimo
 caricamento del seme.
 
 Uno stato non si spegne finché lo nomina una distinta o una transizione accesa della matrice:
@@ -107,7 +107,7 @@ il rifiuto chiede di ritirarlo con `obsoleto_dal`.
 
 ### ⚠️ Che cosa oggi non copre
 
-* **Le bandiere si cambiano dal pannello e dall'applicazione.** Nessuna colonna è riservata al
+* **Le bandiere si cambiano dal pannello.** Nessuna colonna è riservata al
   seme, e ogni bandiera la legge il codice: `is_registrabile` acceso su `BOZZA` fa registrare una
   distinta che non è passata dalla validazione, con righe che nessuno ha guardato (la quadratura
   la rifà la registrazione); `righe_lavorabili` spento su `CHIUSA` congela le righe
@@ -144,6 +144,7 @@ il rifiuto chiede di ritirarlo con `obsoleto_dal`.
 * 2026-09-18 — nasce `is_registrabile`: la registrazione smette di confrontare il
   letterale `'VALIDATA'`.
 * 2026-09-30 — nasce `righe_lavorabili`.
+* 2026-12-14 — l'applicazione perde la scrittura diretta.
 
 ---
 

@@ -5,7 +5,7 @@
 CREATE FUNCTION fn_posta_contabile(p_contabile_id bigint, p_righe_attese integer, p_totale_atteso numeric)
 ```
 
-> 🔓 **Sicurezza**: `SECURITY INVOKER` (default) — gira con i privilegi di chi la chiama; owner `zeroerp_owner`.
+> 🔐 **Sicurezza**: `SECURITY DEFINER` — gira con i privilegi dell'owner `zeroerp_owner`: GRANT e RLS sono i suoi, non quelli di chi la chiama.
 
 **Definizione completa:**
 
@@ -15,9 +15,10 @@ CREATE FUNCTION fn_posta_contabile(p_contabile_id bigint, p_righe_attese integer
 CREATE OR REPLACE FUNCTION pagamenti.fn_posta_contabile(p_contabile_id bigint, p_righe_attese integer DEFAULT NULL::integer, p_totale_atteso numeric DEFAULT NULL::numeric)
  RETURNS TABLE(movimenti_creati integer, righe_postate integer, righe_saltate integer, totale_postato numeric, esito text)
  LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
 DECLARE
-    v_stato_id           pagamenti.vendite_contabili_stati.id%TYPE;
     v_stato              pagamenti.vendite_contabili_stati.codice_interno%TYPE;
     v_stato_label        pagamenti.vendite_contabili_stati.descrizione%TYPE;
     v_registrabile       pagamenti.vendite_contabili_stati.is_registrabile%TYPE;
@@ -39,7 +40,28 @@ DECLARE
     v_postate            integer := 0;
     v_saltate            integer := 0;
     v_totale_postato     pagamenti.vendite_contabili_righe.importo%TYPE := 0;
+    v_utente             config.user_emittenti_fiscali.auth_user_id%TYPE;
+    v_trovata            boolean;
 BEGIN
+    -- =========================================================
+    -- 0) IL PERMESSO, prima di ogni altra cosa
+    --    Registrare crea i movimenti, ed e' irreversibile: chiede
+    --    registra_distinta, la stessa azione dell'endpoint e della
+    --    registrazione tardiva (script.fn_guard_azione:
+    --    E_PERMESSO_NEGATO). Il verbo gira come proprietario, fuori
+    --    dalla row security: il perimetro lo rimette lui, una
+    --    volta, sulla distinta (passo 2-bis).
+    -- =========================================================
+    v_utente := script.fn_utente_di_sessione('pagamenti.fn_posta_contabile');
+    PERFORM script.fn_guard_azione(v_utente, 'registra_distinta');
+
+    -- Le GUC che dentro un verbo DEFINER aprirebbero una porta «GUC +
+    -- proprietario» si spengono all'ingresso: la tardiva sulla distinta
+    -- finale, il DELETE delle righe contabili, il reset del lotto.
+    PERFORM set_config('app.registrazione_tardiva_riga_id', '', true);
+    PERFORM set_config('zeroerp.allow_contabile_riga_delete_override', '', true);
+    PERFORM set_config('zeroerp.maintenance_reset_lotto_draft', '', true);
+
     -- =========================================================
     -- 1) GUARD DI PARAMETRO
     --    Un id nullo o non positivo non esce da nessuna
@@ -88,18 +110,31 @@ BEGIN
     --    UPDATE OF c: si blocca la sola testata, non la lookup
     --    degli stati che le sta accanto nella JOIN.
     -- =========================================================
-    SELECT c.stato_id, s.codice_interno, s.descrizione, s.is_registrabile, c.codice,
+    SELECT s.codice_interno, s.descrizione, s.is_registrabile, c.codice,
            c.centro_riscossione_id, c.data_contabile, c.data_registrazione,
            c.importo_dichiarato
-      INTO v_stato_id, v_stato, v_stato_label, v_registrabile, v_codice,
+      INTO v_stato, v_stato_label, v_registrabile, v_codice,
            v_centro_id, v_data_contabile, v_data_registrazione,
            v_importo_dichiarato
       FROM pagamenti.vendite_contabili c
       JOIN pagamenti.vendite_contabili_stati s ON s.id = c.stato_id
      WHERE c.id = p_contabile_id
        FOR UPDATE OF c;
+    v_trovata := FOUND;
 
-    IF NOT FOUND THEN
+    -- =========================================================
+    -- 2-bis) IL PERIMETRO, sulla distinta
+    --    E' la regola che la policy della testata applicava quando
+    --    la funzione girava come l'app, con la stessa risposta:
+    --    fuori dal perimetro la distinta «non c'e'». Le righe
+    --    seguono la distinta, e la rete sotto resta
+    --    (script.trgfn_guard_emittente_scope su righe e movimenti).
+    -- =========================================================
+    IF NOT v_trovata
+       OR NOT COALESCE(script.fn_check_user_emittente_scope(
+              v_utente,
+              script.fn_resolve_emittente_fiscale_id('contabile', p_contabile_id)),
+              false) THEN
         PERFORM script.fn_log_and_raise_error(
             'database', 'pagamenti.fn_posta_contabile',
             'E_CONTABILE_NON_TROVATA',
@@ -391,7 +426,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION pagamenti.fn_posta_contabile(p_contabile_id bigint, p_righe_attese integer, p_totale_atteso numeric)
-IS 'La madre della registrazione di una distinta: trasforma in movimenti contabili le righe pronte e chiude la distinta. Una sola SELECT per il chiamante, due istruzioni dentro: prima l''INSERT dei movimenti, poi l''UPDATE delle righe a POSTATA, legati da un array di id. Con la RLS attiva padre e figlio nella stessa istantanea non si vedono, e ripetere il predicato porterebbe a POSTATA una riga aggiunta nel frattempo, senza il suo movimento. p_righe_attese e p_totale_atteso sono la dichiarazione di chi conferma, facoltativi ma legati (tutti e due o nessuno): valorizzati, la funzione rifiuta prima di scrivere se la distinta è cambiata; assenti, registra ciò che c''è, ed è la strada dei processi automatici. I controlli sono due: la quadratura confronta tutte le righe con l''importo dichiarato, la dichiarazione confronta le righe pronte con quelle contate dall''operatore. Lo stato registrabile lo dice vendite_contabili_stati.is_registrabile, lo stesso flag che il dettaglio espone per spegnere «Registra» (E_CONTABILE_NON_REGISTRABILE altrimenti). Niente da registrare non è un errore: l''esito è POSTATA oppure NULLA_DA_POSTARE. Registrata, la distinta va a CHIUSA, e una riga DA_ABBINARE sotto una distinta chiusa non può più diventare pronta (trgfn_vendite_contabili_righe_guard_distinta_finale). Scrive data_conferma e user_conferma col COALESCE che tiene la prima volta; user_conferma è l''operatore (script.fn_nome_utente_di_sessione: la GUC app.jwt_user, altrimenti l''utente di connessione). Non crea, non modifica e non annulla fondi fattura: il fondo se ne accorge dal trigger che porta l''atto a ESEGUITO quando la riga diventa POSTATA. Non tocca le rate e non scrive in error_log di suo.';
+IS 'VERBO della registrazione di una distinta: trasforma in movimenti le righe pronte e chiude la distinta. Prima riga script.fn_guard_azione(utente, registra_distinta): senza, o senza utente, E_PERMESSO_NEGATO. Poi le GUC delle porte «GUC + proprietario» spente, il lucchetto sulla testata e il perimetro sulla distinta: fuori perimetro risponde come inesistente (E_CONTABILE_NON_TROVATA). Si registra solo da uno stato is_registrabile (E_CONTABILE_NON_REGISTRABILE). La quadratura confronta tutte le righe attive con l''importo dichiarato (E_CONTABILE_TOTALE_DICHIARATO_NON_QUADRA). p_righe_attese e p_totale_atteso sono la dichiarazione di chi conferma, tutti e due o nessuno: valorizzati, si rifiuta prima di scrivere se le righe pronte sono cambiate (E_CONTABILE_DICHIARAZIONE_NON_CORRISPONDE); assenti, il controllo non c''e''. Una riga pronta senza fattura o cliente si rifiuta (E_RIGA_CONTABILE_ABBINAMENTO_INCOMPLETO). Due istruzioni: l''INSERT dei movimenti, poi l''UPDATE a POSTATA delle sole righe di cui il movimento e'' stato scritto, legati da un array di id. Niente da registrare non e'' un errore: esito NULLA_DA_POSTARE, e la distinta resta com''e''. Registrata, la distinta va a CHIUSA con data_conferma e user_conferma (l''operatore, script.fn_nome_utente_di_sessione), tenuti alla prima volta. Il fondo fattura se ne accorge dal trigger che porta l''atto a ESEGUITO quando la riga diventa POSTATA. SECURITY DEFINER del proprietario, search_path bloccato.';
 ```
 
 </div>

@@ -114,9 +114,10 @@ SELECT (SELECT i.id FROM ins i, _c c WHERE i.conto_bancario_id = c.chiuso) AS pa
        (SELECT i.id FROM ins i, _c c WHERE i.conto_bancario_id = c.inc_ok) AS inc_ok;
 
 -- Il mandato e i due canali che esistono prima del ritiro.
-INSERT INTO pagamenti.sepa_mandati
-    (soggetto_ruolo_conto_id, billing_account_id, umr, schema, stato)
-SELECT l.pag_chiuso, r.ba_a, 'PGTAP-RITIRO-UMR-1', 'CORE', 'IN_VALIDAZIONE'
+-- Il mandato lo scrive la fixture: l'app legge soltanto sepa_mandati.
+SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.sepa_mandati',
+           jsonb_build_object('soggetto_ruolo_conto_id', l.pag_chiuso, 'billing_account_id', r.ba_a,
+                              'umr', 'PGTAP-RITIRO-UMR-1', 'schema', 'CORE', 'stato', 'IN_VALIDAZIONE'))
   FROM _l l, _r r;
 
 INSERT INTO pagamenti.enti_incasso (codice, descrizione, tipo, attivo, soggetto_ruolo_conto_bancario_id)
@@ -223,17 +224,17 @@ SELECT lives_ok(
 -- 9-13. Mandati e canali: il passo in piu', legame -> conto
 -- ============================================================
 SELECT throws_like(
-    $$INSERT INTO pagamenti.sepa_mandati
-          (soggetto_ruolo_conto_id, billing_account_id, umr, schema, stato)
-      SELECT l.pag_chiuso, r.ba_a, 'PGTAP-RITIRO-UMR-2', 'CORE', 'IN_VALIDAZIONE'
+    $$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.sepa_mandati',
+                 jsonb_build_object('soggetto_ruolo_conto_id', l.pag_chiuso, 'billing_account_id', r.ba_a,
+                                    'umr', 'PGTAP-RITIRO-UMR-2', 'schema', 'CORE', 'stato', 'IN_VALIDAZIONE'))
         FROM _l l, _r r$$,
     '%ritirata%',
     '9) un mandato nuovo su un legame esistente del conto ritirato -> E_CATALOGO_OBSOLETO_NUOVA_ISTANZA');
 
 SELECT lives_ok(
-    $$UPDATE pagamenti.sepa_mandati
-         SET stato = 'ATTIVO', data_attivazione = script.fn_data_operativa()
-       WHERE umr = 'PGTAP-RITIRO-UMR-1'$$,
+    $$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.sepa_mandati',
+                 jsonb_build_object('stato', 'ATTIVO', 'data_attivazione', script.fn_data_operativa()),
+                 '{"umr": "PGTAP-RITIRO-UMR-1"}'::jsonb)$$,
     '10) il mandato che esiste avanza anche dopo il ritiro');
 
 SELECT throws_like(

@@ -1,12 +1,20 @@
 # Brief DB — Revisione dello schema `pagamenti`: la documentazione, le segnalazioni di codice, i metadati
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-13
+## ⏭️ Chi riparte — aggiornato al 2026-12-14
 
-**Riparte: la sessione DB** col disegno del giro 1 (passo 5). Il team BE/FE ha risposto a R-1, R-3 e R-2 (§10.2,
-2026-12-13), con due segnalazioni per il giro 1: manca il verbo che crea la sistemazione, e le scritture che passano
-dalle funzioni INVOKER (la nascita della distinta, la sync dei fondi) vanno censite per ruolo.
-Tutte le decisioni sono prese (2026-12-13): Q1 … Q18 (§8.1 … §8.3), la policy di Q17 si scrive qui, l'ordine dei giri
-è quello del §12.3. Il giro 0 è chiuso e la doc auto-generata è rigenerata (Tid, 2026-12-13).
+**Riparte: la sessione DB, col giro 2** (§12.3, ritoccato dal §10.3): la testata della distinta in sola lettura e i
+suoi verbi, la registrazione riscritta per Q8 (d) con (d1), la correzione per riga (S-B16), i legami coi lotti in
+sola lettura, Q20 (a) nei gesti sotto una `CHIUSA`, e le revoche di S-B14 dei chiamanti che diventano verbi. Prima
+di disegnare: `guide_coinvolte.py` sugli oggetti del giro, e il §13.2 per le garanzie che il giro 1 ha già spostato.
+
+**In parallelo, il team BE/FE** con le ricadute del giro 1, R-G1-1 … R-G1-5 (§13.4): la creazione dell'atto dal
+verbo `fn_crea_sistemazione` (fino ad allora la maschera riceve 42501), il livello `TUTTO` sugli endpoint delle
+sistemazioni, il permesso `registra_distinta` in `test_rate_lista_db.py`.
+
+**Dove siamo.** Giro 0 (la documentazione) e giro 1 (la porta: tre verbi, otto tabelle in sola lettura,
+`vendite_contabili` senza cancellazione, due fixture pgTAP) chiusi: il giro 1 è applicato, verde come app, passato da
+`/verifica-db`, con la doc auto-generata rigenerata (Tid, 2026-12-14, §13). Decise: Q1 … Q18 (§8.1 … §8.3), Q20 (a)
+(§10.3), l'ordine dei giri del §12.3 ritoccato dal §10.3; ciò che il DB decide il BE lo ritira (Tid, 2026-12-13).
 
 Le segnalazioni di codice sono 59 (§6): 58 del censimento, una ritirata nel giro 0
 (S-G12), più S-B16 della rilettura (§12); le più gravi sono riverificate sul catalogo dalla sessione che coordina.
@@ -19,16 +27,21 @@ Le segnalazioni di codice sono 59 (§6): 58 del censimento, una ritirata nel gir
 | 3-bis | ✅ Tid | Le decisioni Q1 … Q18, la sede della policy di Q17 (qui), l'ordine dei giri (§12.3) (2026-12-13) | §8, §12.3 | 1 |
 | 4 | ✅ Tid | Rigenerazione della doc auto-generata dopo il giro 0 (2026-12-13) | — | 3 |
 | 4-bis | ✅ sessione DB | Rilettura critica del brief: fatti indietro corretti, Q1 e i giri riletti (2026-12-12) | §12 | 3 |
-| 5 | sessione DB ⏭️ | Analisi critica e disegno del giro 1 (la porta), con le segnalazioni 1 e 2 del §10.2 | §9, §10.2 | 4, 3-bis, 6 |
+| 5-pre | ✅ sessione DB | Rilettura critica della risposta BE/FE sul catalogo; giro 1 ristretto (Tid: «il percorso migliore»); il BE ritira la logica che passa al DB (2026-12-13) | §10.3 | 6 |
+| 5-bis | ✅ Tid | Q20 (a): sotto una `CHIUSA` nessuna riga si tocca, ogni ripensamento è una distinta nuova (2026-12-13) | §10.3 | 5-pre |
+| 5 | ✅ sessione DB | Disegno e costruzione del giro 1 (la porta), con le segnalazioni 1 e 2 del §10.2 e il §10.3: provato sullo scratch (2026-12-14) | §13 | 4, 3-bis, 6 |
+| 5-ter | ✅ Tid | Giro 1 applicato, pgTAP verdi come app, `/verifica-db` eseguita, doc rigenerata (2026-12-14) | §13.5 | 5 |
+| 5-quater | team BE/FE ⏭️ | R-G1-1 … R-G1-5: la creazione dell'atto dal verbo, il livello `TUTTO` sugli endpoint, il permesso nel test Django | §13.4 | 5-ter |
 | 6 | ✅ team BE/FE | R-1, il censimento delle scritture dirette sulle tabelle di `pagamenti`, e R-3, i lettori di fattura e cliente del movimento, in un passaggio solo (2026-12-13) | §10.2 | — |
 | 6-bis | ✅ team BE/FE | La verifica delle otto frasi applicative della guida riscritta (richiesta R-2): sette vere, la 8 corretta nella guida (2026-12-13) | §10.2 | 3 |
-| 7 | sessione DB | Giri 1-5 di codice, uno per tema | §9 | 5, 6 |
+| 7 | sessione DB ⏭️ | Giri 2-5 di codice, uno per tema: il prossimo è il giro 2 | §9, §12.3 | 5-ter |
 | 8 | sessione DB | Il giro dei metadati (COMMENT) | §7, §9 | 7 |
 | 9 | team BE/FE | Le ricadute dei giri di codice | §10 | 7 |
 
-**Decisioni aperte di Tid:** nessuna (2026-12-13).
-**Da committare:** la risposta del team BE/FE (§10.2), la frase 8 corretta in `gestione-dei-pagamenti` e i due
-commenti del frontend della frase 7 (2026-12-13, `dev/backend-tid`). Il giro 0 è nel commit `654ebda46`, la rilettura e le decisioni nel commit `d39b954bf`.
+**Decisioni aperte di Tid:** nessuna (2026-12-14).
+**Da committare:** niente del lato DB: il giro 1 col §10.3 e il §13 è nel commit «Revisione pagamenti, giro 1» del
+2026-12-14 (`dev/db-tid`). Il giro 0 è nel commit `654ebda46`, la rilettura e le decisioni in `d39b954bf`, la
+risposta del team BE/FE in `3e6e50486`.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-12. **A chi:** Tid e team DB.
 > **Origine:** richiesta di Tid, 2026-12-12: una revisione dello schema `pagamenti` sullo stile di
@@ -75,6 +88,8 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettagli
   * [x] La policy di Q17 si scrive in questo brief, al giro 4 (Tid, 2026-12-13)
   * [x] L'ordine dei giri: quello del §12.3 (Tid, 2026-12-13)
   * [x] Rilettura critica del brief (2026-12-12, §12)
+  * [x] Rilettura della risposta BE/FE, giro 1 ristretto, il BE ritira ciò che passa al DB (Tid, 2026-12-13, §10.3)
+  * [x] Q20 (a): sotto una `CHIUSA` nessuna riga si tocca, si rimedia con una distinta nuova (Tid, 2026-12-13, §10.3)
 * **Fase 3 — Il giro 0, la documentazione** (§9)
   * [x] Area A: 8 pagine (2026-12-12). Due correzioni al censimento: `richiede_abbinamento` ha un solo lettore (§3.1, M9), S-G12 è ritirata (§6.5)
   * [x] Area B: 8 pagine, 4 pagine nuove, 4 pagine fuori schema (2026-12-12). Non toccate, perché reggono: `guard_transizione`, `guard_ente_centro`, `guard_validazione`, `lotti_guard_sistemazione`. Le 4 pagine nuove entrano nelle schede alla rigenerazione. In `fn_check_contabile_validabile` restano nel corpo espressioni di cantiere («collaudo»): vanno al giro dei metadati
@@ -85,6 +100,11 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettagli
   * [x] Controllo di forma e `guide_coinvolte.py` sul giro (2026-12-12): i sei controlli passano sulle 48 pagine `manual/` toccate, tutti i link `/dbzero/` e `/guide/` esistono, i 45 oggetti dello schema sono citati da una guida; orfano solo `script.fn_scope_ef_whitelist_via_contabile`, che non chiama nessuno
   * [x] Rigenerazione della doc (Tid, 2026-12-13)
 * **Fase 4 — I giri di codice** (§6, §9): uno per tema, nell'ordine deciso
+  * [x] Giro 1, la porta: tre verbi, otto tabelle in sola lettura, `vendite_contabili` senza cancellazione, S-B13
+    ritirata, due fixture pgTAP, 19 pgTAP adeguati, guide e pagine (sessione DB, 2026-12-14, §13)
+  * [x] Giro 1 applicato, pgTAP verdi come app, `/verifica-db` eseguita, doc rigenerata (Tid, 2026-12-14, §13.5)
+  * [ ] Le ricadute BE/FE del giro 1, R-G1-1 … R-G1-5 (team BE/FE, §13.4)
+  * [ ] Giri 2 … 5
 * **Fase 5 — Il giro dei metadati** (§7)
 * **Fase 6 — Le ricadute BE/FE** (§10)
 * **Fase 7 — Chiusura**: suite pgTAP intera, residui nel registro, archiviazione
@@ -893,6 +913,83 @@ la richiesta del giro 2.
 (segnalazione 1). Il giro 2 non ha lettori applicativi da adeguare. Nessuna risposta del BE ferma il disegno del
 giro 1.
 
+### 10.3 La risposta riletta dalla sessione DB (2026-12-13)
+
+Riletta sul catalogo di dbdev (corpi in `pg_proc`, `pg_depend`, GRANT, matrice delle righe), come `zeroerp_app`.
+
+**Regge.** Il BE scrive 4 tabelle su 12; `config.fn_pannello_scrivi` è DEFINER, quindi la sola lettura del giro 1
+chiude il DML diretto sui cataloghi (S-A2) ma **non** il pannello: S-A1 resta aperta fino al giro 5 (Q2). La
+segnalazione 1 (il verbo che crea la sistemazione) è giusta; il verbo ricava emittente e cliente dalla fattura
+d'origine, non li riceve (la stessa regola di Q12). La segnalazione 2 è giusta e si restringe: fra le funzioni che
+scrivono le 12 tabelle, il solo `INSERT` in `vendite_contabili_lotti` è di `fn_get_or_create_vendite_contabile`, con
+`p_lotto_id`, e glielo passa solo `vendite.fn_sync_contabili_fondo_fattura`. `fn_conferma_sistemazione` scrive la
+sua distinta da sé (nomina `get_or_create` solo in un commento).
+
+**Da correggere nella risposta.**
+
+* «Anche per il ruolo batch»: `zeroerp_job` oggi non ha DML su nessuna delle 12 tabelle, solo `zeroerp_app` ce l'ha.
+  La pipeline dei fondi gira come app; se un job raggiunge `fn_ricalcola_totali_fattura` fallisce già oggi. Si
+  verifica nel disegno del giro 1, non è un effetto suo.
+* I lettori diretti di `vendite_movimenti` (corpi e `pg_depend`) sono esattamente quelli del §8.3.
+  `fn_get_saldo_rata` e `fn_get_saldo_fattura_contabili` non lo leggono, `vendite.vw_fatture_scadenze_lista` non ne
+  dipende: entrano nel censimento del giro 2 come lettori indiretti, con l'esito «segue il nucleo».
+* «Il giro 2 non ha lettori applicativi da adeguare» vale per R-3; di **gesti** da adeguare ne ha molti (la
+  tardiva ritirata, la correzione, Q13, il testo di `ValidaDistintaDialog`, l'esito della registrazione che conta
+  sospese e scartate).
+
+**Il BE ritira ciò che passa al DB** (Tid, 2026-12-13: nessun duplicato fra i livelli). Oggi il service decide lo
+stato di nascita della riga (`ABBINATA`/`DA_ABBINARE`), ricava il cliente dalla fattura, tiene «motivo solo con
+forzatura» (S-C3). Con Q6, Q12 e S-C3 la regola sta nel DB: la richiesta dei giri 2-3 chiede di **toglierle** dal
+service, non solo di adeguare la chiamata. Lo stesso per `meta`, oggi nella whitelist del PATCH di testata e riga
+(sovrascrive `meta.sistemazione_id`, una delle due strade dall'atto alla sua distinta): il verbo non riceve `meta`
+intero.
+
+**Il giro 1 si restringe** (Tid, 2026-12-13: «il percorso migliore»), perché non scriva due volte ciò che il giro 2
+riscrive:
+
+* `fn_crea_distinta_correzione` (S-B16) passa al **giro 2**, dove Q8 (d) la riscrive per riga: scrive testata e
+  righe, che al giro 1 restano aperte, quindi non serve DEFINER prima;
+* la sola lettura di `vendite_contabili_lotti` passa al **giro 2**, col verbo della testata: il legame nasce con
+  lei, e `fn_get_or_create_vendite_contabile` non diventa DEFINER due volte;
+* `fn_posta_contabile` resta al giro 1 (i movimenti diventano in sola lettura), con la sola porta: DEFINER, guard,
+  perimetro; il corpo lo riscrive il giro 2;
+* entrano nella sola lettura del giro 1 anche `sepa_mandati` e `centri_riscossione`: nessuno li scrive
+  direttamente (§10.2), i centri passano dal pannello. `enti_incasso` resta al giro 5: il BE lo scrive.
+
+**Da censire nel disegno del giro 1, lato DB.** 13 file pgTAP scrivono direttamente le tabelle che il giro 1 chiude
+(fra gli altri `test-sistemazioni-giro-completo`, `test-sistemazione-annullo-riporto`,
+`test-vendite-movimenti-contabile-riga`, `test-fondo-fattura-eseguito`, `test-centri-riscossione-vincoli-ruolo`):
+si rompono quelli che scrivono come `zeroerp_app` e non come proprietario. Le tre fixture Django del §10.2 toccano
+testata e righe: arrivano ai giri 2-3.
+
+**Q20 — «Riprendi» sotto una `CHIUSA`** ✅ decisa da Tid, 2026-12-13: **(a)**. Oggi sotto una `CHIUSA` si sospende, si scarta e
+si riprende (`SCARTATA → SOSPESA`): nessuna delle tre ha un movimento. Con Q8 (d) la `SOSPESA` registrata ha il suo
+movimento in sospeso e la `SCARTATA` no, quindi cambiare idea sposta denaro: una scartata che si scopre nostra chiede
+un incasso nuovo; una sospesa registrata che si scopre non nostra chiede lo storno; una sospesa attribuita chiede
+storno più addebito (§8.3). Un cambio di stato sul posto lascia un movimento mancante o di troppo. Manca anche lo
+stato di una sospesa **registrata**.
+
+* (a) sotto una `CHIUSA` nessuna riga si tocca, in nessuno stato; ogni ripensamento è una distinta nuova che
+  richiama la riga originale, con un movimento (incasso), uno storno, o storno più addebito. È il gesto della
+  correzione per riga;
+* (b) «Riprendi» resta un cambio di stato e il DB crea o storna il movimento in quel momento: è la tardiva ritirata
+  da Q8 (d), sotto un altro nome;
+* (c) sotto una `CHIUSA` non si riprende niente, si inserisce un incasso nuovo altrove: perde il legame con la riga e
+  lascia la scartata aperta nell'elenco per sempre.
+
+Raccomandazione: **(a)**. Un gesto per tre casi, nessun movimento nasce o sparisce da un cambio di stato; estende Q11
+(a) da «la `POSTATA` non si modifica» a «nessuna riga sotto una `CHIUSA` si modifica». L'elenco delle scartate (§8.3)
+si chiude quando la riga è ripresa da una distinta nuova o segnata come gestita (restituita, spiegata): la forma al
+giro 2. Non ferma il giro 1.
+
+**Che cosa cambia con (a), al giro 2.** Cambia il comportamento scritto in
+`trgfn_vendite_contabili_righe_guard_distinta_finale` (oggi sotto una `CHIUSA` «sospendere, scartare, riprendere o
+correggere il motivo resta possibile»): sotto una `CHIUSA` ogni `UPDATE` di riga si rifiuta, come sotto
+un'`ANNULLATA`, salvo ciò che scrive il verbo. È Q11 (a) estesa a ogni stato; la sua sezione «Garanzie ritirate» non
+serve, perché la regola stringe. Cambiano con lei la guida `gestione-dei-pagamenti` (§«Dopo la registrazione»), la
+frase 6 di R-2 (anche «Riprendi», non solo la tardiva) e, al team BE/FE, i gesti sospendi, scarta e riprendi su una
+riga di una distinta chiusa: vanno nella richiesta del giro 2, coi due gesti del §10.2.
+
 ## 11. Alla chiusura
 
 * La suite pgTAP intera, una volta (AGENTS.md, «I test si lanciano sul blocco di attività»).
@@ -944,8 +1041,8 @@ verbi fanno (stato di nascita, tardiva, chiusura, riga finale, dichiarazione). I
 
 | Giro | Contenuto |
 | --- | --- |
-| 1 | Solo la prima metà: sola lettura di fatti e vocabolario (movimenti, matrici, cataloghi, sistemazioni, legami coi lotti); verbi della registrazione, della conferma e della correzione (S-B16); S-A2, S-B6, S-B12, S-B13, S-B14, S-D3, S-D4. ⚠️ La risposta del BE (§10.2, 2026-12-13) aggiunge il verbo che crea la sistemazione e le due funzioni INVOKER che scrivono testata, righe e legami (`fn_get_or_create_vendite_contabile`, `vendite.fn_sync_contabili_fondo_fattura`) |
-| 2 | La distinta, con il **verbo della testata** scritto qui, sulle risposte a Q6, Q8, Q9, Q10, Q13 |
+| 1 | Solo la prima metà: sola lettura di fatti e vocabolario (movimenti, matrici, cataloghi, sistemazioni, legami coi lotti); verbi della registrazione, della conferma e della correzione (S-B16); S-A2, S-B6, S-B12, S-B13, S-B14, S-D3, S-D4. ⚠️ La risposta del BE (§10.2, 2026-12-13) aggiunge il verbo che crea la sistemazione e le due funzioni INVOKER che scrivono testata, righe e legami (`fn_get_or_create_vendite_contabile`, `vendite.fn_sync_contabili_fondo_fattura`). ⚠️ Ristretto il 2026-12-13 (§10.3): la correzione (S-B16) e i legami coi lotti passano al giro 2; entrano `sepa_mandati` e `centri_riscossione`; `fn_posta_contabile` ha la sola porta |
+| 2 | La distinta, con il **verbo della testata** scritto qui, sulle risposte a Q6, Q8, Q9, Q10, Q13; dal §10.3 anche la correzione per riga (S-B16), la sola lettura dei legami coi lotti e Q20 |
 | 3 | Le righe, con il **verbo delle righe** scritto qui, sulle risposte a Q11 e Q12 |
 | 4 | Saldi e sistemazioni, invariato |
 | 5 | Le anagrafiche: indipendenti da Q1 salvo S-A2 (già nel giro 1), si possono fare **prima** o in parallelo ai giri 2-4 |
@@ -954,3 +1051,149 @@ verbi fanno (stato di nascita, tardiva, chiusura, riga finale, dichiarazione). I
 R-1 si chiede subito (§10): serve alla sessione DB per disegnare il giro 1. Il giro 2 porta anche Q8 (d) (§8.3) e
 aspetta R-3; il giro 4 porta la policy `CLIENTE` dei movimenti di Q17, che si scrive qui e non nel brief dell'area
 clienti (Tid, 2026-12-13).
+
+## 13. Il giro 1 — la porta: disegno e costruzione (2026-12-14) ✅
+
+Via di Tid il 2026-12-14 («iniziamo lo sviluppo»). Il contenuto è il §12.3 ristretto dal §10.3. Guide coinvolte
+(`guide_coinvolte.py` sugli oggetti del giro): `gestione-dei-pagamenti` (guida indietro: §«Chi vede che cosa, e chi
+scrive» dichiara il dominio «a metà» coi due verbi di oggi, si aggiorna in questo giro), `gestione-conti-bancari` e
+`uso-di-obsoleto` (coerenti: il mandato e il suo ritiro non cambiano, cambia solo chi lo può scrivere). Orfano
+`script.fn_scope_ef_whitelist_via_contabile`, che questo giro ritira (S-B13).
+
+### 13.1 Che cosa fa
+
+* **Sola lettura per l'app** (`v_tabelle_sola_lettura_app`): `vendite_movimenti`, `sistemazioni`,
+  `transizioni_stati_contabile`, `transizioni_stati_contabile_riga`, `vendite_contabili_stati`,
+  `vendite_contabili_righe_stati`, `centri_riscossione`, `sepa_mandati`. Scrittori che restano, tutti del
+  proprietario: i verbi qui sotto, `fn_posta_riga_tardiva` e `fn_annulla_sistemazione` (già DEFINER),
+  `config.fn_pannello_scrivi` (centri e cataloghi, fino a Q2 al giro 5), il seed (matrici, cataloghi), e le due
+  fixture DEFINER dei pgTAP (§13.3). ⚠️ I pgTAP girano come **app** (runner di default), non come proprietario:
+  dodici file scrivevano direttamente le tabelle chiuse e sono stati adeguati.
+* **Senza `DELETE`** (`v_tabelle_senza_delete`): `vendite_contabili` (S-B12). Il BE non cancella testate (§10.2).
+* **`fn_posta_contabile` diventa verbo** (S-B6): DEFINER, `fn_guard_azione(utente, 'registra_distinta')` in prima
+  riga (la stessa azione dell'endpoint e della tardiva), le GUC delle porte spente all'ingresso, il perimetro sulla
+  distinta dopo il lucchetto con la risposta di «non trovata» (`E_CONTABILE_NON_TROVATA`, no-leak). Il corpo
+  resta: lo riscrive il giro 2 (Q8 (d), Q9, Q10, Q13).
+* **`fn_conferma_sistemazione` diventa verbo** (S-D4): DEFINER, `fn_guard_livello_area(utente, 'pagamenti',
+  'TUTTO')`, lo stesso della gemella `fn_annulla_sistemazione`; GUC spente; perimetro sull'atto
+  (`E_SISTEMAZIONE_NON_TROVATA`, la risposta di oggi). Il controllo dell'eccedenza resta: lo corregge il giro 4
+  (S-D1, S-D2).
+* **`fn_crea_sistemazione`, verbo nuovo** (segnalazione 1 del §10.2): DEFINER, stesso guard d'area; riceve fattura
+  d'origine, destinazione, importo, fattura di destinazione e motivo. Emittente e cliente li **ricava** dalla
+  fattura d'origine (`script.fn_get_fattura_intestazione`), non li riceve: è la regola che `guard_dati` già
+  pretende. Niente `meta`. La fattura d'origine fuori perimetro risponde come inesistente
+  (`E_FATTURA_NON_TROVATA`). Nasce `BOZZA`; il resto lo dicono i guard della tabella.
+* **S-B13**: `script.fn_scope_ef_whitelist_via_contabile` si ritira (nessun chiamante in `pg_depend`, nei corpi,
+  nelle policy; solo un commento in un pgTAP).
+
+**Restano fuori, e perché.** S-B14 (l'`EXECUTE` dei building block interni): `fn_get_emittente_distinta` e
+`fn_get_contabile_stato_origine` le chiamano trigger e funzioni INVOKER che girano come app, e
+`vendite.fn_sync_contabili_fondo_fattura` la chiama `fn_ricalcola_totali_fattura`, INVOKER: revocarle oggi rompe
+quei chiamanti. Si revocano al giro in cui il chiamante diventa verbo (giro 2 per la testata, giro 3 per le righe).
+S-B16 e i legami coi lotti: giro 2 (§10.3). S-A2 è chiusa per il DML diretto; il pannello resta aperto fino a Q2.
+
+### 13.2 Garanzie spostate
+
+Il perimetro dell'emittente su registrazione e conferma lo tenevano le policy, perché le due funzioni giravano come
+app. Da DEFINER lo tiene il verbo (§12.2). I lettori che cambiano risposta sotto il proprietario, dentro i due verbi:
+
+| Lettore | Sotto l'app | Sotto il verbo | Esito |
+| --- | --- | --- | --- |
+| La lettura della distinta e delle sue righe (`fn_posta_contabile`) | la policy della testata | tutte | il perimetro sulla distinta lo rimette il verbo; le righe seguono la distinta (la policy delle righe ha la distinta come prima strada) |
+| `trgfn_vendite_contabili_righe_marca_fondo_eseguito` (S-C9) | l'`UPDATE` del fondo fuori perimetro scrive zero righe | le scrive tutte | **migliora**: il caso silenzioso sparisce dentro il verbo. S-C9 resta per la strada INVOKER fino al giro 3 |
+| `fn_get_saldo_fattura` dentro la conferma (S-C4) | perde la riga mista | la vede | **migliora**: l'eccedenza è misurata sul denaro vero |
+| `trgfn_vendite_movimenti_sync_contabile_from_riga` | legge la riga sotto policy | la legge comunque | non ne dipende: la riga è già nel perimetro della distinta |
+| `script.trgfn_guard_emittente_scope` su righe, movimenti, sistemazioni | GUC dell'utente | GUC dell'utente | non ne dipende: resta la rete sotto il verbo |
+| La lettura dell'atto e delle fatture (`fn_conferma_sistemazione`) | la policy di `sistemazioni` e di `fatture` | tutte | il perimetro sull'atto lo rimette il verbo; le fatture sono quelle dell'atto, che `guard_dati` ha già legato al suo emittente |
+| Il canale del rimborso (`p_ente_incasso_id`) | la policy dei canali | tutti | non ne dipende: `trgfn_vendite_contabili_emittente` rifiuta un canale incoerente con l'emittente dell'atto |
+
+**Porte «GUC + proprietario».** Dentro un DEFINER `current_user` è il proprietario, quindi una GUC accesa dal
+chiamante aprirebbe la porta. La registrazione e la conferma spengono all'ingresso `app.registrazione_tardiva_riga_id`,
+`zeroerp.allow_contabile_riga_delete_override`, `zeroerp.maintenance_reset_lotto_draft`, come `fn_annulla_sistemazione`.
+`fn_crea_sistemazione` non le spegne: scrive solo `sistemazioni`, e nessun trigger di quella tabella legge una GUC
+di porta (censito dal catalogo in `/verifica-db`, 2026-12-14). Se un giro le darà un trigger con porta, il verbo
+spegnerà la GUC nello stesso giro.
+
+### 13.3 Le sedi e i presidi
+
+* `20_code/pagamenti`: i tre verbi; `20_code/script`: il ritiro di S-B13.
+* Postura, le tre sedi di linee-guida-sql §11.8: un forward `90_end`, il loop `90_end/ci_apply/20260205-41`, il blocco
+  in `scripts/sql/provision_zeroerp.sql`; presidio `db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql`
+  (catalogo e comportamento come app).
+* pgTAP dei verbi: il rifiuto senza permesso e fuori perimetro, per codice, in `test-porta-pagamenti-verbi-v1.sql`;
+  nello stesso file (12, 13, aggiunti da `/verifica-db` il 2026-12-14) le tre GUC di porta accese dal chiamante
+  davanti a una registrazione e a una conferma **riuscite** sono spente dopo. Provato per mutazione sullo scratch:
+  senza le righe `set_config` i due casi sono rossi.
+* I pgTAP che chiamano la registrazione con un operatore costruito ricevono l'azione `registra_distinta`
+  (`dbops.fn_pgtap_concedi_azione`): `vendite/test-nc-rata-unica-v1`, `pagamenti/test-fn-posta-contabile`,
+  `test-fn-get-saldi-rate-v1`, `test-righe-contabili-eliminazione-v1`, `test-abbinamento-rata`,
+  `test-fn-get-saldo-fattura-tre-numeri`, `test-fn-crea-distinta-correzione`, `test-porta-registrazione-tardiva-v1`
+  (qui l'azione si concede per la fixture e si toglie subito con `dbops.fn_pgtap_nega_azione`, perché il caso 4 è
+  «senza permesso»). I due della conferma (`giro-completo`, `annullo-riporto`) avevano già il livello.
+* **Due fixture DEFINER** per le righe che nessun verbo crea, sullo stampo di `dbops.fn_pgtap_inserisci_veste`
+  (cancello dei dati di sviluppo, elenco chiuso delle tabelle, nessun guard di permesso):
+  `20_code/dbops/20261213-02` `dbops.fn_pgtap_scrivi_pagamenti(tabella, dati, dove)` (inserisce o modifica, dalla
+  primitiva `script.fn_scrivi_riga_da_jsonb`) e `-03` `dbops.fn_pgtap_cancella_pagamenti(tabella, filtro)`
+  (`to_jsonb(riga) @> filtro`, filtro vuoto rifiutato). Il guard di perimetro le giudica come ogni scrittura: dentro
+  un DEFINER `trgfn_guard_emittente_scope` continua a chiedere il perimetro della sessione. L'`EXECUTE` all'app lo dà
+  il loop come a ogni funzione non riservata.
+* **I dodici file che scrivevano le tabelle chiuse**, adeguati: gli atti normali nascono dal verbo
+  `fn_crea_sistemazione` (`giro-completo`, `annullo-riporto`); le righe a mano (un movimento, un centro, un catalogo
+  di riserva, un mandato, un atto che il guard deve rifiutare) e le pulizie passano dalle fixture
+  (`anagrafiche/test-conti-bancari-forma-e-legami-v1`, `test-conto-bancario-ritirato-v1`,
+  `test-ruoli-impresa-psp-vettore-gestore-v1`, `pagamenti/test-abbinamento-rata` caso 10,
+  `test-centri-riscossione-vincoli-ruolo`, `test-enti-incasso-psp`, `test-fn-get-or-create-vendite-contabile`,
+  `test-sistemazione-annullo-riporto`, `test-sistemazioni-giro-completo`, `test-sistemazioni-registro`,
+  `test-vendite-movimenti-contabile-riga`, `vendite/test-porta-reset-lotto-e-fondo-v1`). In
+  `test-vendite-movimenti-contabile-riga` la riga e il suo movimento passano da una a due istruzioni: una riga nata
+  nella stessa istruzione la fixture non la vedrebbe. `vendite/test-fondi-fattura` e `test-fondo-fattura-eseguito`
+  girano già da proprietario e non cambiano.
+
+### 13.4 La richiesta al team BE/FE del giro 1
+
+* **R-G1-1** `sistemazioni_service.crea_sistemazione` chiama `pagamenti.fn_crea_sistemazione(p_fattura_origine_id,
+  p_destinazione, p_importo, p_fattura_destinazione_id, p_motivo)` al posto dell'`INSERT`; emittente, cliente e
+  `meta` non si passano più. Se il service ricava emittente e cliente, quel codice si **ritira** (§10.3).
+* **R-G1-2** Gli endpoint di creazione, conferma e annullo delle sistemazioni chiedono il livello `TUTTO` sull'area
+  `pagamenti`, lo stesso del DB (segnalazione 7 del §10.2): oggi chiedono la sola area.
+* **R-G1-3** Nessun cambio di firma per la registrazione; i codici `E_PERMESSO_NEGATO` e `E_CONTABILE_NON_TROVATA`
+  esistono già. Le fixture Django che scrivono direttamente le tabelle del giro (nessuna, §10.2) restano come sono.
+* **R-G1-4** Censisci i lettori applicativi che contavano sul DML diretto delle otto tabelle (§13.1): dal §10.2 non
+  ce ne sono; si conferma all'arrivo del giro.
+* **R-G1-5** `backend/apps/pagamenti/tests/db/test_rate_lista_db.py` chiama `pagamenti.fn_posta_contabile` (righe 147
+  e 494) con un operatore costruito senza l'azione: riceve `E_PERMESSO_NEGATO`. Il test concede
+  `registra_distinta` prima di registrare, come fa già `test_validata_e_tardiva_db.py`
+  (`dbops.fn_pgtap_concedi_azione`). Se un test Django ha bisogno di una riga che nessun verbo crea su una delle otto
+  tabelle, usa `dbops.fn_pgtap_scrivi_pagamenti` / `dbops.fn_pgtap_cancella_pagamenti`.
+* **Chi cambia per primo:** il DB. Fra l'applicazione del giro e R-G1-1, la creazione di un atto dalla maschera
+  riceve 42501 (l'`INSERT` diretto non c'è più): è il costo accettato di «rotture BE ok» in sviluppo.
+
+### 13.5 La prova, e ciò che resta a Tid (2026-12-14)
+
+**Provato sullo scratch** (`scripts/prova_changeset.py`, i sette changeSet in testa, `ROLLBACK`, catalogo identico
+prima e dopo), che gira **da proprietario**:
+
+* i 19 pgTAP adeguati e `test-porta-pagamenti-verbi-v1` verdi (13/13 dal 2026-12-14, coi due casi delle GUC);
+* `test-porta-pagamenti-postura-v1` rosso solo in 5 … 9, gli scritti diretti, rossi per costruzione da proprietario;
+  `vendite/test-porta-reset-lotto-e-fondo-v1` rosso solo in 3, 7, 8, e `test-porta-registrazione-tardiva-v1` solo
+  in 6, come dichiarano le loro teste; `dbops/test-definer-senza-public-v1` verde;
+* `plpgsql_check` pulito sulle cinque funzioni (tolta la variabile mai letta `v_stato_id` di `fn_posta_contabile`,
+  che c'era già); i cancelli di forma, letterali, COMMENT, timestamp, preambolo e testo di catalogo verdi.
+
+**Esito (Tid, 2026-12-14):** applicato; i pgTAP del giro verdi **come app**; `/verifica-db` eseguita in una sessione
+nuova (le sue correzioni sono nel giro: i casi 12 e 13 di `test-porta-pagamenti-verbi-v1` sulle GUC di porta, e il
+censimento delle porte di `sistemazioni` nel §13.2); doc auto-generata rigenerata. Il giro 1 è chiuso lato DB.
+
+**Era a Tid, fatto:** applicare; lanciare **come app** (`testpgtap.sh`) `pagamenti/`, `anagrafiche/test-conti-bancari-*`,
+`anagrafiche/test-conto-bancario-ritirato-v1`, `anagrafiche/test-ruoli-impresa-psp-vettore-gestore-v1`,
+`vendite/test-nc-rata-unica-v1`, `vendite/test-porta-reset-lotto-e-fondo-v1`, `dbops/test-definer-senza-public-v1`:
+il rifiuto 42501 delle fixture che scrivevano come app la prova non lo può vedere. Poi rigenerare la doc
+auto-generata: nasce la pagina di `fn_crea_sistemazione` e delle due fixture, sparisce quella di
+`fn_scope_ef_whitelist_via_contabile`, di cui è già tolta la pagina `manual/`.
+
+**Doc del giro:** la guida `gestione-dei-pagamenti` (la registrazione chiede il permesso nel DB, i tre verbi delle
+sistemazioni, il dominio «a metà» riscritto), `architettura-permessi-e-autorizzazioni` (le due fixture fra quelle
+senza guard dichiarate), `pgtap-come-si-scrive-un-test` (le due fixture nella tabella dei builder); le pagine
+`manual/` di `fn_posta_contabile`, `fn_conferma_sistemazione`, `sistemazioni`, `vendite_movimenti`,
+`vendite_contabili`, `centri_riscossione`, `sepa_mandati`, i due cataloghi e le due matrici; nuova
+`fn_crea_sistemazione`.

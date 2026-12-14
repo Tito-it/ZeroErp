@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pagamenti.transizioni_stati_contabile_riga`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -117,17 +117,13 @@ può nascere: il giro dei fondi crea le sue righe direttamente in `ABBINATA`.
 
 La sede è lo stesso changeSet di dati della matrice della distinta, che risolve gli stati per
 `codice_interno` e si ri-afferma quando il seme cambia. La tabella non è nel pannello di
-configurazione, ma l'applicazione ha `INSERT`, `UPDATE` e `DELETE` diretti su di lei. Una
+configurazione, e l'applicazione la **legge soltanto**. Una
 transizione accesa vuole i suoi due stati accesi, controllo fatto al `COMMIT`.
 
 ---
 
 ### ⚠️ Che cosa oggi non copre
 
-* **La matrice la scrive anche l'applicazione.** Nessun verbo e nessun permesso stanno fra
-  l'applicazione e le righe della matrice: una riga che esce da `POSTATA` scritta da una sessione
-  dell'applicazione riapre il difetto del denaro contato due volte, e il guard la accetta perché
-  la legge qui.
 * **Una riga può nascere in qualunque stato.** Un `INSERT` in `POSTATA` dà una riga registrata
   senza il suo movimento; un `INSERT` in `STORNATA` usa lo stato ritirato.
 
@@ -156,6 +152,7 @@ transizione accesa vuole i suoi due stati accesi, controllo fatto al `COMMIT`.
 * 2026-08-21 — nasce la matrice, gemella di quella della distinta; `SCARTATA` smette di essere
   finale nel catalogo, che dichiarava il contrario di ciò che la matrice permette.
 * 2026-09-18 — `ABBINATA → DA_ABBINARE` viene spenta.
+* 2026-12-14 — l'applicazione perde la scrittura diretta.
 
 ---
 

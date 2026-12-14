@@ -165,8 +165,19 @@ UPDATE pagamenti.vendite_contabili c
    SET stato_id = (SELECT d_validata FROM tmp_cat)
  WHERE c.id = (SELECT contabile_id FROM tmp_distinte WHERE lato = 'A');
 
+-- La registrazione della distinta e' anch'essa un verbo che chiede registra_distinta
+-- (brief-db-revisione-pagamenti §13): la fixture la concede per registrare, poi la nega,
+-- perche' il caso 4 e' «senza registra_distinta».
+DO $az$ BEGIN
+  PERFORM dbops.fn_pgtap_concedi_azione((SELECT auth_user_id FROM _mondi WHERE lato = 'A'), 'registra_distinta');
+END $az$;
+
 CREATE TEMP TABLE tmp_posting AS
 SELECT * FROM pagamenti.fn_posta_contabile((SELECT contabile_id FROM tmp_distinte WHERE lato = 'A'));
+
+DO $az$ BEGIN
+  PERFORM dbops.fn_pgtap_nega_azione((SELECT auth_user_id FROM _mondi WHERE lato = 'A'), 'registra_distinta');
+END $az$;
 
 -- Il verbo su una riga, verso una fattura, come istruzione da provare.
 CREATE OR REPLACE FUNCTION pg_temp.tardiva(p_et text, p_lato_fattura text)

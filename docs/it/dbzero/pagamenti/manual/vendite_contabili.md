@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pagamenti.vendite_contabili`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -260,9 +260,6 @@ anche per lui.
   `GENERATA` portata a `MANUALE` si riapre e si annulla; una `data_conferma` scritta a mano
   la fa sembrare registrata alla registrazione tardiva. Cambiare emittente o data non
   rinumera: il codice `DIS-<sigla>` e l'anno restano quelli del registro di prima.
-* **Una distinta si cancella.** L'applicazione ha il `DELETE` sulla tabella e nessun guard lo
-  ferma: le chiavi esterne fermano solo una distinta che ha righe, movimenti, legami a un lotto
-  o un atto. Una bozza vuota sparisce dal registro e lascia un buco nella numerazione.
 * **Il codice fornito lo rispetta per chiunque.** Chi inserisce la tabella direttamente,
   applicazione compresa, può scrivere un codice qualsiasi, anche un `DIS-…` che il registro non
   ha ancora emesso: quando il registro ci arriva, l'inserimento fallisce sull'unicità del
@@ -329,6 +326,7 @@ I codici dei guard di stato e di coerenza sono nelle schede dei singoli guard.
   policy del perimetro.
 * 2026-10-20 — la famiglia di numerazione si chiama
   `DISTINTA_INCASSO` (era `DISTINTA`).
+* 2026-12-14 — l'applicazione perde la cancellazione: una distinta non si cancella, si annulla.
 
 ---
 

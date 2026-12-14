@@ -90,25 +90,16 @@ WITH existing AS (
   ORDER BY c.id
   LIMIT 1
 ), ins AS (
-  INSERT INTO pagamenti.centri_riscossione (
-    codice,
-    codice_interno,
-    descrizione,
-    is_compensazione,
-    is_fondo_fattura,
-    attivo,
-    meta
-  )
-  SELECT
-    'VMCR_CENTRO_' || to_char(clock_timestamp(), 'YYMMDDHH24MISSMS'),
-    'VMCR_TEST',
-    'Centro riscossione test VM contabile riga',
-    false,
-    false,
-    true,
-    jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_vmcr))
-  WHERE NOT EXISTS (SELECT 1 FROM existing)
-  RETURNING id
+  SELECT (dbops.fn_pgtap_scrivi_pagamenti('pagamenti.centri_riscossione',
+      jsonb_build_object(
+        'codice', 'VMCR_CENTRO_' || to_char(clock_timestamp(), 'YYMMDDHH24MISSMS'),
+        'codice_interno', 'VMCR_TEST',
+        'descrizione', 'Centro riscossione test VM contabile riga',
+        'is_compensazione', false,
+        'is_fondo_fattura', false,
+        'attivo', true,
+        'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_vmcr)))) ->> 'id')::bigint AS id
+    WHERE NOT EXISTS (SELECT 1 FROM existing)
 )
 SELECT id FROM existing
 UNION ALL
@@ -122,25 +113,16 @@ WITH existing AS (
   ORDER BY s.id
   LIMIT 1
 ), ins AS (
-  INSERT INTO pagamenti.vendite_contabili_stati (
-    codice,
-    codice_interno,
-    descrizione,
-    is_final,
-    ordine,
-    attivo,
-    meta
-  )
-  SELECT
-    'VMCR_STATO_CONT_' || to_char(clock_timestamp(), 'YYMMDDHH24MISSMS'),
-    'VMCR_ST_CONT',
-    'Stato contabile test VMCR',
-    false,
-    10,
-    true,
-    jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_vmcr))
-  WHERE NOT EXISTS (SELECT 1 FROM existing)
-  RETURNING id
+  SELECT (dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_stati',
+      jsonb_build_object(
+        'codice', 'VMCR_STATO_CONT_' || to_char(clock_timestamp(), 'YYMMDDHH24MISSMS'),
+        'codice_interno', 'VMCR_ST_CONT',
+        'descrizione', 'Stato contabile test VMCR',
+        'is_final', false,
+        'ordine', 10,
+        'attivo', true,
+        'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_vmcr)))) ->> 'id')::bigint AS id
+    WHERE NOT EXISTS (SELECT 1 FROM existing)
 )
 SELECT id FROM existing
 UNION ALL
@@ -154,27 +136,17 @@ WITH existing AS (
   ORDER BY s.id
   LIMIT 1
 ), ins AS (
-  INSERT INTO pagamenti.vendite_contabili_righe_stati (
-    codice,
-    codice_interno,
-    descrizione,
-    is_postabile,
-    is_final,
-    ordine,
-    attivo,
-    meta
-  )
-  SELECT
-    'VMCR_STATO_RIGA_' || to_char(clock_timestamp(), 'YYMMDDHH24MISSMS'),
-    'VMCR_ST_RIGA',
-    'Stato riga test VMCR',
-    true,
-    false,
-    10,
-    true,
-    jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_vmcr))
-  WHERE NOT EXISTS (SELECT 1 FROM existing)
-  RETURNING id
+  SELECT (dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe_stati',
+      jsonb_build_object(
+        'codice', 'VMCR_STATO_RIGA_' || to_char(clock_timestamp(), 'YYMMDDHH24MISSMS'),
+        'codice_interno', 'VMCR_ST_RIGA',
+        'descrizione', 'Stato riga test VMCR',
+        'is_postabile', true,
+        'is_final', false,
+        'ordine', 10,
+        'attivo', true,
+        'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_vmcr)))) ->> 'id')::bigint AS id
+    WHERE NOT EXISTS (SELECT 1 FROM existing)
 )
 SELECT id FROM existing
 UNION ALL
@@ -299,30 +271,19 @@ SELECT ok(
 -- ============================================================
 CREATE TEMP TABLE tmp_mov_derivato AS
 WITH ins AS (
-  INSERT INTO pagamenti.vendite_movimenti (
-    fattura_id,
-    billing_account_id,
-    data_effettiva,
-    data_registrazione,
-    data_valuta,
-    importo,
-    centro_riscossione_id,
-    contabile_riga_id,
-    contabile_id,
-    meta
-  )
-  SELECT
-    (SELECT fattura_id FROM tmp_fattura_ref),
-    (SELECT billing_account_id FROM tmp_fattura_ref),
-    script.fn_data_operativa(),
-    script.fn_data_operativa(),
-    script.fn_data_operativa(),
-    10.00,
-    (SELECT id FROM tmp_centro_ref),
-    (SELECT riga_1_id FROM tmp_contabili),
-    NULL,
-    jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_vmcr), 'case', 'derivato')
-  RETURNING id, contabile_id
+  SELECT (r ->> 'id')::bigint AS id, (r ->> 'contabile_id')::bigint AS contabile_id
+    FROM (SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_movimenti',
+      jsonb_build_object(
+        'fattura_id', (SELECT fattura_id FROM tmp_fattura_ref),
+        'billing_account_id', (SELECT billing_account_id FROM tmp_fattura_ref),
+        'data_effettiva', script.fn_data_operativa(),
+        'data_registrazione', script.fn_data_operativa(),
+        'data_valuta', script.fn_data_operativa(),
+        'importo', 10.00,
+        'centro_riscossione_id', (SELECT id FROM tmp_centro_ref),
+        'contabile_riga_id', (SELECT riga_1_id FROM tmp_contabili),
+        'contabile_id', NULL,
+        'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_vmcr), 'case', 'derivato'))) AS r) x
 )
 SELECT * FROM ins;
 
@@ -337,30 +298,18 @@ SELECT is(
 -- ============================================================
 CREATE TEMP TABLE tmp_mov_coerente AS
 WITH ins AS (
-  INSERT INTO pagamenti.vendite_movimenti (
-    fattura_id,
-    billing_account_id,
-    data_effettiva,
-    data_registrazione,
-    data_valuta,
-    importo,
-    centro_riscossione_id,
-    contabile_riga_id,
-    contabile_id,
-    meta
-  )
-  SELECT
-    (SELECT fattura_id FROM tmp_fattura_ref),
-    (SELECT billing_account_id FROM tmp_fattura_ref),
-    script.fn_data_operativa(),
-    script.fn_data_operativa(),
-    script.fn_data_operativa(),
-    20.00,
-    (SELECT id FROM tmp_centro_ref),
-    (SELECT riga_2_id FROM tmp_contabili),
-    (SELECT contabile_1_id FROM tmp_contabili),
-    jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_vmcr), 'case', 'coerente')
-  RETURNING id
+  SELECT (dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_movimenti',
+      jsonb_build_object(
+        'fattura_id', (SELECT fattura_id FROM tmp_fattura_ref),
+        'billing_account_id', (SELECT billing_account_id FROM tmp_fattura_ref),
+        'data_effettiva', script.fn_data_operativa(),
+        'data_registrazione', script.fn_data_operativa(),
+        'data_valuta', script.fn_data_operativa(),
+        'importo', 20.00,
+        'centro_riscossione_id', (SELECT id FROM tmp_centro_ref),
+        'contabile_riga_id', (SELECT riga_2_id FROM tmp_contabili),
+        'contabile_id', (SELECT contabile_1_id FROM tmp_contabili),
+        'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_vmcr), 'case', 'coerente'))) ->> 'id')::bigint AS id
 )
 SELECT * FROM ins;
 
@@ -375,29 +324,18 @@ SELECT is(
 -- ============================================================
 SELECT throws_ok(
   $$
-  INSERT INTO pagamenti.vendite_movimenti (
-    fattura_id,
-    billing_account_id,
-    data_effettiva,
-    data_registrazione,
-    data_valuta,
-    importo,
-    centro_riscossione_id,
-    contabile_riga_id,
-    contabile_id,
-    meta
-  )
-  SELECT
-    (SELECT fattura_id FROM tmp_fattura_ref),
-    (SELECT billing_account_id FROM tmp_fattura_ref),
-    script.fn_data_operativa(),
-    script.fn_data_operativa(),
-    script.fn_data_operativa(),
-    30.00,
-    (SELECT id FROM tmp_centro_ref),
-    (SELECT riga_1_id FROM tmp_contabili),
-    (SELECT contabile_2_id FROM tmp_contabili),
-    jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_vmcr), 'case', 'incoerente');
+  SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_movimenti',
+      jsonb_build_object(
+        'fattura_id', (SELECT fattura_id FROM tmp_fattura_ref),
+        'billing_account_id', (SELECT billing_account_id FROM tmp_fattura_ref),
+        'data_effettiva', script.fn_data_operativa(),
+        'data_registrazione', script.fn_data_operativa(),
+        'data_valuta', script.fn_data_operativa(),
+        'importo', 30.00,
+        'centro_riscossione_id', (SELECT id FROM tmp_centro_ref),
+        'contabile_riga_id', (SELECT riga_1_id FROM tmp_contabili),
+        'contabile_id', (SELECT contabile_2_id FROM tmp_contabili),
+        'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_vmcr), 'case', 'incoerente')));
   $$,
   'P0001',
   NULL,
@@ -407,7 +345,9 @@ SELECT throws_ok(
 -- ============================================================
 -- 7) Unicita parziale: primo aggancio stessa riga
 -- ============================================================
-CREATE TEMP TABLE tmp_riga_unica AS
+-- ⚠️ La riga e il movimento in due istruzioni: il movimento lo scrive la
+--   fixture, e una riga nata nella stessa istruzione non la vedrebbe.
+CREATE TEMP TABLE tmp_riga_3 AS
 WITH r3 AS (
   INSERT INTO pagamenti.vendite_contabili_righe (
     contabile_id,
@@ -433,32 +373,25 @@ WITH r3 AS (
     (SELECT id FROM tmp_stato_riga_ref),
     jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_vmcr), 'case', 'riga_3')
   RETURNING id
-), m1 AS (
-  INSERT INTO pagamenti.vendite_movimenti (
-    fattura_id,
-    billing_account_id,
-    data_effettiva,
-    data_registrazione,
-    data_valuta,
-    importo,
-    centro_riscossione_id,
-    contabile_riga_id,
-    meta
-  )
-  SELECT
-    (SELECT fattura_id FROM tmp_fattura_ref),
-    (SELECT billing_account_id FROM tmp_fattura_ref),
-    script.fn_data_operativa(),
-    script.fn_data_operativa(),
-    script.fn_data_operativa(),
-    40.00,
-    (SELECT id FROM tmp_centro_ref),
-    (SELECT id FROM r3),
-    jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_vmcr), 'case', 'unico_1')
-  RETURNING id
+)
+SELECT id FROM r3;
+
+CREATE TEMP TABLE tmp_riga_unica AS
+WITH m1 AS (
+  SELECT (dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_movimenti',
+      jsonb_build_object(
+        'fattura_id', (SELECT fattura_id FROM tmp_fattura_ref),
+        'billing_account_id', (SELECT billing_account_id FROM tmp_fattura_ref),
+        'data_effettiva', script.fn_data_operativa(),
+        'data_registrazione', script.fn_data_operativa(),
+        'data_valuta', script.fn_data_operativa(),
+        'importo', 40.00,
+        'centro_riscossione_id', (SELECT id FROM tmp_centro_ref),
+        'contabile_riga_id', (SELECT id FROM tmp_riga_3),
+        'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_vmcr), 'case', 'unico_1'))) ->> 'id')::bigint AS id
 )
 SELECT
-  (SELECT id FROM r3) AS riga_3_id,
+  (SELECT id FROM tmp_riga_3) AS riga_3_id,
   (SELECT id FROM m1) AS movimento_1_id;
 
 SELECT is(
@@ -472,27 +405,17 @@ SELECT is(
 -- ============================================================
 SELECT throws_ok(
   $$
-  INSERT INTO pagamenti.vendite_movimenti (
-    fattura_id,
-    billing_account_id,
-    data_effettiva,
-    data_registrazione,
-    data_valuta,
-    importo,
-    centro_riscossione_id,
-    contabile_riga_id,
-    meta
-  )
-  SELECT
-    (SELECT fattura_id FROM tmp_fattura_ref),
-    (SELECT billing_account_id FROM tmp_fattura_ref),
-    script.fn_data_operativa(),
-    script.fn_data_operativa(),
-    script.fn_data_operativa(),
-    41.00,
-    (SELECT id FROM tmp_centro_ref),
-    (SELECT riga_3_id FROM tmp_riga_unica),
-    jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_vmcr), 'case', 'unico_2');
+  SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_movimenti',
+      jsonb_build_object(
+        'fattura_id', (SELECT fattura_id FROM tmp_fattura_ref),
+        'billing_account_id', (SELECT billing_account_id FROM tmp_fattura_ref),
+        'data_effettiva', script.fn_data_operativa(),
+        'data_registrazione', script.fn_data_operativa(),
+        'data_valuta', script.fn_data_operativa(),
+        'importo', 41.00,
+        'centro_riscossione_id', (SELECT id FROM tmp_centro_ref),
+        'contabile_riga_id', (SELECT riga_3_id FROM tmp_riga_unica),
+        'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_vmcr), 'case', 'unico_2')));
   $$,
   '23505',
   NULL,

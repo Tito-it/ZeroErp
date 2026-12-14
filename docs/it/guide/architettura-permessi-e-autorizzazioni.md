@@ -1,6 +1,6 @@
 # Guida — Architettura Permessi e Autorizzazioni
 
-> **Ultimo aggiornamento**: 11 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -1112,7 +1112,12 @@ e [`dbops.fn_pgtap_cancella_veste`](/dbzero/dbops/funzioni/fn_pgtap_cancella_ves
 mettono una veste nello stato del caso, o la tolgono;
 [`dbops.fn_pgtap_inserisci_veste`](/dbzero/dbops/funzioni/fn_pgtap_inserisci_veste)
 inserisce la riga nuda che prova i controlli della tabella. Servono perche' l'applicazione
-non scrive le vesti; una veste revocata non la toccano. Girano come proprietario e l'applicazione le esegue. Al posto del guard
+non scrive le vesti; una veste revocata non la toccano.
+[`dbops.fn_pgtap_scrivi_pagamenti`](/dbzero/dbops/funzioni/fn_pgtap_scrivi_pagamenti) e
+[`dbops.fn_pgtap_cancella_pagamenti`](/dbzero/dbops/funzioni/fn_pgtap_cancella_pagamenti)
+scrivono e tolgono le righe delle tabelle di `pagamenti` che l'applicazione legge soltanto
+(movimenti, sistemazioni, matrici e cataloghi degli stati, centri, mandati), per provare i
+trigger della tabella; il guard di perimetro le giudica come ogni scrittura. Girano come proprietario e l'applicazione le esegue. Al posto del guard
 le chiude l'**ambiente**: partono solo dove sono ammessi i dati di sviluppo, come il
 provisioning, e in PRODUZIONE rifiutano (`E_DATI_DI_SVILUPPO_IN_PRODUZIONE`).
 L'ambiente l'applicazione non lo cambia. Il limite e' quello del provisioning: su

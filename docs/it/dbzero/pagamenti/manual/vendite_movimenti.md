@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pagamenti.vendite_movimenti`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -36,8 +36,9 @@ fatture: il **fatto** che il denaro è stato attribuito a un documento, con la s
 I movimenti sono il risultato del posting contabile. Fra le funzioni del database li scrivono
 soltanto [fn_posta_contabile](/dbzero/pagamenti/funzioni/fn_posta_contabile) e
 [fn_posta_riga_tardiva](/dbzero/pagamenti/funzioni/fn_posta_riga_tardiva), un movimento per
-riga contabile. L'applicazione ha anche inserimento, modifica e cancellazione diretti sulla
-tabella.
+riga contabile. L'applicazione la **legge soltanto**: un movimento non si scrive, non si
+modifica e non si cancella a mano, ma nasce registrando una distinta o una riga in ritardo,
+dai due verbi che chiedono l'azione `registra_distinta`.
 
 ---
 
@@ -117,9 +118,10 @@ perimetro ha già filtrato.
 
 ### ⚠️ Che cosa oggi non copre
 
-* **Il movimento non è immutabile.** L'applicazione inserisce, modifica e cancella i movimenti
-  direttamente, e nessun guard lo impedisce: un incasso registrato si riscrive nell'importo,
-  nelle date o nel centro, si spegne con `attivo`, o sparisce, e la riga resta `POSTATA`.
+* **Il movimento è immutabile per i permessi, non per un guard.** L'applicazione non lo
+  scrive; ma nessun trigger della tabella ferma chi scrive da proprietario (una migrazione,
+  un lavoro di sistema): lì un incasso registrato si riscrive nell'importo, nelle date o nel
+  centro, si spegne con `attivo`, o sparisce, e la riga resta `POSTATA`.
 * **Il mirror non vede tutte le modifiche.** Il trigger scatta sulle colonne `contabile_riga_id`,
   `contabile_id`, `fattura_id` e `billing_account_id`: una modifica della sola `scadenza_id`
   imputa il movimento a un'altra rata senza confronto con la riga. L'`importo` non si confronta
@@ -135,6 +137,8 @@ perimetro ha già filtrato.
 * `db/pgtap/pagamenti/test-abbinamento-rata.sql` — il mirror copia la rata sul movimento e
   rifiuta un movimento che ne nomina un'altra.
 * `db/pgtap/pagamenti/test-fn-posta-contabile.sql` — il posting che scrive i movimenti.
+* `db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql` — un inserimento diretto
+  dall'applicazione è rifiutato dai permessi.
 
 ---
 
@@ -147,6 +151,8 @@ perimetro ha già filtrato.
   leggere.
 * 2026-08-22 — il legame con le compensazioni gira verso: la testata contabile perde
   `compensazione_id`, ed è l'atto di sistemazione a puntare la contabile.
+* 2026-12-14 — l'applicazione perde inserimento, modifica e cancellazione diretti: i movimenti
+  si scrivono solo dai verbi della registrazione.
 
 ---
 

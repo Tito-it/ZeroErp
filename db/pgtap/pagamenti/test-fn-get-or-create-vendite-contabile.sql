@@ -88,25 +88,16 @@ WITH existing AS (
   ORDER BY c.id
   LIMIT 1
 ), ins AS (
-  INSERT INTO pagamenti.centri_riscossione (
-    codice,
-    codice_interno,
-    descrizione,
-    is_compensazione,
-    is_fondo_fattura,
-    attivo,
-    meta
-  )
-  SELECT
-    'GOC_CENTRO_' || to_char(clock_timestamp(), 'YYMMDDHH24MISSMS'),
-    'GOC_TEST',
-    'Centro riscossione test fn_get_or_create',
-    false,
-    false,
-    true,
-    jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_goc))
-  WHERE NOT EXISTS (SELECT 1 FROM existing)
-  RETURNING id
+  SELECT (dbops.fn_pgtap_scrivi_pagamenti('pagamenti.centri_riscossione',
+      jsonb_build_object(
+        'codice', 'GOC_CENTRO_' || to_char(clock_timestamp(), 'YYMMDDHH24MISSMS'),
+        'codice_interno', 'GOC_TEST',
+        'descrizione', 'Centro riscossione test fn_get_or_create',
+        'is_compensazione', false,
+        'is_fondo_fattura', false,
+        'attivo', true,
+        'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_goc)))) ->> 'id')::bigint AS id
+    WHERE NOT EXISTS (SELECT 1 FROM existing)
 )
 SELECT id FROM existing
 UNION ALL
@@ -120,25 +111,16 @@ WITH existing AS (
   ORDER BY s.id
   LIMIT 1
 ), ins AS (
-  INSERT INTO pagamenti.vendite_contabili_stati (
-    codice,
-    codice_interno,
-    descrizione,
-    is_final,
-    ordine,
-    attivo,
-    meta
-  )
-  SELECT
-    'GOC_STATO_' || to_char(clock_timestamp(), 'YYMMDDHH24MISSMS'),
-    'GOC_STATO',
-    'Stato contabile test fn_get_or_create',
-    false,
-    10,
-    true,
-    jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_goc))
-  WHERE NOT EXISTS (SELECT 1 FROM existing)
-  RETURNING codice_interno
+  SELECT (dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_stati',
+      jsonb_build_object(
+        'codice', 'GOC_STATO_' || to_char(clock_timestamp(), 'YYMMDDHH24MISSMS'),
+        'codice_interno', 'GOC_STATO',
+        'descrizione', 'Stato contabile test fn_get_or_create',
+        'is_final', false,
+        'ordine', 10,
+        'attivo', true,
+        'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_goc)))) ->> 'codice_interno') AS codice_interno
+    WHERE NOT EXISTS (SELECT 1 FROM existing)
 )
 SELECT codice_interno FROM existing
 UNION ALL
