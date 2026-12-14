@@ -1,6 +1,6 @@
 # Guida — Generazione di un Cliente
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -42,6 +42,7 @@
 > * [anagrafiche.trgfn_clienti_guard_data_chiusura_ferma](/dbzero/anagrafiche/funzioni/trgfn_clienti_guard_data_chiusura_ferma) — da chiuso la data di chiusura non cambia
 > * [anagrafiche.fn_guard_istanza_pdp_con_cliente](/dbzero/anagrafiche/funzioni/fn_guard_istanza_pdp_con_cliente) — un'istanza con un cliente non cambia PDP
 > * [anagrafiche.trgfn_istanze_utilities_guard_pdp_con_cliente](/dbzero/anagrafiche/funzioni/trgfn_istanze_utilities_guard_pdp_con_cliente) — il trigger che lo chiede
+> * [anagrafiche.trgfn_istanze_utilities_guard_clienti_chiave](/dbzero/anagrafiche/funzioni/trgfn_istanze_utilities_guard_clienti_chiave) — l'istanza che entra o esce dalle fittizie porta i suoi clienti dentro o fuori dalla regola del cliente manuale
 > * [anagrafiche.fn_guard_istanza_fittizia_una_utility](/dbzero/anagrafiche/funzioni/fn_guard_istanza_fittizia_una_utility) — un'istanza fittizia ha una utility sola: dal billing account che nasce e dall'istanza che diventa fittizia
 > * [script.fn_disdetta_cliente](/dbzero/script/funzioni/fn_disdetta_cliente) — la cessazione senza subentro
 > * [anagrafiche.trgfn_billing_account_link_ef](/dbzero/anagrafiche/funzioni/trgfn_billing_account_link_ef) — il billing account nasce collegato a un'azienda
@@ -443,16 +444,18 @@ il resto, qualunque sia il loro nome.
 ```text
 INSERT istanza
   BEFORE ├─ codice_maiuscolo (forma)    → il codice scritto, in maiuscolo e senza spazi ai lati
+         ├─ padri_esistenti       → le chiavi scritte nominano righe che esistono
          ├─ gen_codice            → genera il codice dell'istanza
          ├─ codice_maiuscolo (giudizio) → normalizza il codice generato; rifiuta quello che in maiuscolo non ci sta
          ├─ audit + tx_id
-         ├─ normalize             → non fa niente
          └─ guard_pdp_in_servizio → il PDP non e staccato ne dismesso
   AFTER  ├─ sync_catasto_indirizzo → legame catasto ↔ indirizzo
+         ├─ clone_catasto         → con la parent, il suo catasto, se l'istanza non ne ha
          └─ alla conferma         → soggetto e indirizzo attivi; l'istanza ha un BA
   │
 INSERT billing_account
   BEFORE ├─ codice_maiuscolo (forma)    → il codice scritto, in maiuscolo e senza spazi ai lati
+         ├─ padri_esistenti       → le chiavi scritte nominano righe che esistono
          ├─ date_validita         → valido_al non prima di valido_dal
          ├─ gen_codice            → genera il codice dell'account
          ├─ guard_admin_globale   → chi crea ha un emittente su cui scrivere
@@ -479,7 +482,9 @@ INSERT cliente
 
 Sulle modifiche si aggiungono, in testa ai BEFORE, i blocchi delle colonne che non cambiano
 (il codice e il soggetto dell'istanza; codice, istanza, ruolo e utility del BA; la fornitura del
-cliente; da chiuso, la data di chiusura) e, in coda, lo storico di `billing_account` e `clienti`. La cancellazione di un BA è
+cliente; da chiuso, la data di chiusura) e, in coda, lo storico di `billing_account` e `clienti`. Sull'istanza
+che cambia PDP o entra ed esce dalle fittizie seguono, dopo, la catena dei subentri e la regola della fittizia con una
+utility sola; quando cambia `fittizia`, alla conferma, la chiave unica del cliente manuale. La cancellazione di un BA è
 rifiutata prima di ogni altro trigger (`E_BA_NON_SI_CANCELLA`).
 
 ### Dettaglio completo
@@ -490,6 +495,7 @@ rifiutata prima di ogni altro trigger (`E_BA_NON_SI_CANCELLA`).
 | --- | --- | --- |
 | [`trgfn_istanze_utilities_gen_codice`](/dbzero/anagrafiche/funzioni/trgfn_istanze_utilities_gen_codice) | BEFORE INSERT, UPDATE OF `codice` | Genera il codice automatico dell'istanza |
 | `script.trgfn_lock_columns` | BEFORE UPDATE OF `codice`, `soggetto_id` | Codice e soggetto non cambiano (`E_CODICE_NON_MODIFICABILE`, `E_ISTANZA_SOGGETTO_IMMUTABILE`) |
+| [`script.trgfn_padri_esistenti`](/dbzero/script/funzioni/trgfn_padri_esistenti) (`trg_istanze_utilities_a09_padri_esistenti_ins_upd`) | BEFORE INSERT, UPDATE | Soggetto, indirizzo, unità catastale e istanza parent nominano righe che esistono (`E_PADRE_INESISTENTE`, col campo) |
 | [`trgfn_istanze_utilities_guard_pdp_con_cliente`](/dbzero/anagrafiche/funzioni/trgfn_istanze_utilities_guard_pdp_con_cliente) (`trg_istanze_utilities_a05_guard_pdp_con_cliente_upd`) | BEFORE UPDATE, quando il PDP cambia | Un'istanza che ha un cliente, di qualunque azienda, riceve il primo PDP ma non lo cambia (`E_ISTANZA_PDP_CON_CLIENTE`) |
 | [`trgfn_istanze_utilities_guard_pdp_in_servizio`](/dbzero/anagrafiche/funzioni/trgfn_istanze_utilities_guard_pdp_in_servizio) (`trg_istanze_utilities_z20_guard_pdp_in_servizio_ins_upd`) | BEFORE INSERT, UPDATE che cambia il PDP; dopo gli altri BEFORE | L'istanza non nasce e non passa su un PDP staccato o dismesso (`E_PDP_FUORI_SERVIZIO`) |
 | [`trgfn_iu_sync_catasto_unita_indirizzo`](/dbzero/anagrafiche/funzioni/trgfn_iu_sync_catasto_unita_indirizzo) | AFTER INSERT, UPDATE che cambia catasto o indirizzo | Mantiene il legame catasto ↔ indirizzo: al cambio toglie la coppia di prima e cancella l'unità che nessuno nomina più |
@@ -497,6 +503,7 @@ rifiutata prima di ogni altro trigger (`E_BA_NON_SI_CANCELLA`).
 | [`trgfn_istanze_utilities_guard_fittizia_una_utility`](/dbzero/anagrafiche/funzioni/trgfn_istanze_utilities_guard_fittizia_una_utility) (`trg_istanze_utilities_z55_guard_fittizia_una_utility_upd`) | AFTER UPDATE, quando l'istanza diventa fittizia | Un'istanza fittizia ha billing account di una utility sola, contando anche quelli di altre aziende (`E_ISTANZA_FITTIZIA_PIU_UTILITY`) |
 | [`trgfn_istanze_utilities_ricalcola_catena`](/dbzero/anagrafiche/funzioni/trgfn_istanze_utilities_ricalcola_catena) (`trg_istanze_utilities_z60_ricalcola_catena_upd`) | AFTER UPDATE, quando cambiano il PDP o `fittizia` | Copia il PDP sui clienti dell'istanza e ricalcola le catene dei subentri che l'istanza lascia e in cui entra, prendendo prima tutti i lucchetti in ordine ([`fn_prendi_lucchetti_catena`](/dbzero/anagrafiche/funzioni/fn_prendi_lucchetti_catena)) |
 | [`trgfn_istanze_utilities_require_utility_dichiarata`](/dbzero/anagrafiche/funzioni/trgfn_istanze_utilities_require_utility_dichiarata) | AFTER INSERT, alla conferma | L'istanza ha almeno un billing account (`E_ISTANZA_SENZA_BA`) |
+| [`trgfn_istanze_utilities_guard_clienti_chiave`](/dbzero/anagrafiche/funzioni/trgfn_istanze_utilities_guard_clienti_chiave) (`trg_istanze_utilities_z90_guard_clienti_chiave_upd`) | AFTER UPDATE, quando cambia `fittizia`, alla conferma | I clienti dell'istanza entrano o escono dalla regola del cliente manuale: uno per soggetto, servizio e azienda (`E_CLIENTE_STESSA_CHIAVE`) |
 
 #### Sul billing account (`anagrafiche.billing_account`)
 
@@ -504,6 +511,7 @@ rifiutata prima di ogni altro trigger (`E_BA_NON_SI_CANCELLA`).
 | --- | --- | --- |
 | [`trgfn_billing_account_gen_codice`](/dbzero/anagrafiche/funzioni/trgfn_billing_account_gen_codice) | BEFORE INSERT, UPDATE OF `codice` | Genera il codice dell'account |
 | `script.trgfn_lock_columns` | BEFORE UPDATE OF codice, istanza, ruolo, utility | Codice e coppia istanza/utility non cambiano (`E_BA_ISTANZA_IMMUTABILE`) |
+| [`script.trgfn_padri_esistenti`](/dbzero/script/funzioni/trgfn_padri_esistenti) (`trg_billing_account_a09_padri_esistenti_ins_upd`) | BEFORE INSERT, UPDATE | Istanza, ruolo, utility, padre, categoria e valuta nominano righe che esistono (`E_PADRE_INESISTENTE`, col campo) |
 | [`script.trgfn_prevent_modification_generic`](/dbzero/script/funzioni/trgfn_prevent_modification_generic) (`trg_billing_account_a03_block_delete_dlt`) | BEFORE DELETE | Il BA non si cancella: il cliente si annulla (`E_BA_NON_SI_CANCELLA`) |
 | [`trgfn_billing_account_guard_admin_globale`](/dbzero/anagrafiche/funzioni/trgfn_billing_account_guard_admin_globale) | BEFORE INSERT | Rifiuta la creazione a chi non ha un emittente su cui scrivere |
 | [`trgfn_billing_account_guard_soggetto_coerenza_istanza`](/dbzero/anagrafiche/funzioni/trgfn_billing_account_guard_soggetto_coerenza_istanza) | BEFORE INSERT, UPDATE OF istanza o ruolo | Il ruolo è del soggetto dell'istanza, ed è un ruolo cliente |

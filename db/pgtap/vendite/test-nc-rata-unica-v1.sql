@@ -309,7 +309,7 @@ DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabi
     jsonb_build_object('id', (SELECT contabile_id FROM tmp_contabile))); END $fx$;
 
 CREATE TEMP TABLE tmp_esito AS
-SELECT * FROM pagamenti.fn_posta_contabile((SELECT contabile_id FROM tmp_contabile));
+SELECT * FROM dbops.fn_pgtap_registra_distinta((SELECT contabile_id FROM tmp_contabile));
 
 -- Residuo atteso: importo (negativo) - (-10 + 15) = importo - 5 → piu' negativo
 -- dell'importo: |saldo| > |importo|, stesso segno → MOVIMENTO_CONTRARIO.
@@ -353,7 +353,7 @@ DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabi
     jsonb_build_object('stato_id', (SELECT stato_validata_id FROM tmp_refs_nc)),
     jsonb_build_object('id', (SELECT contabile_id FROM tmp_contabile_c))); END $fx$;
 
-SELECT pagamenti.fn_posta_contabile((SELECT contabile_id FROM tmp_contabile_c));
+SELECT dbops.fn_pgtap_registra_distinta((SELECT contabile_id FROM tmp_contabile_c));
 
 -- Residuo atteso: importo - (importo - 20) = +20 → segno diverso → SOVRA_INCASSATA.
 SELECT ok(

@@ -115,6 +115,7 @@ search:
 - [tipi_tariffe_ee](manual/tipi_tariffe_ee.md) — (rev 2026-08-21)
 - [tipi_titolo_iva](manual/tipi_titolo_iva.md) — (rev 2026-08-29 — tabella nata il 2026-08-29)
 - [tipi_titolo_iva_tipi_soggetto_dettaglio](manual/tipi_titolo_iva_tipi_soggetto_dettaglio.md)
+- [tipi_token_monouso](manual/tipi_token_monouso.md) — La tabella **`config.tipi_token_monouso`** elenca i **tipi di token monouso**: ogni token di `config.token_monouso` ha un tipo di questo elenco. Per ogni tipo dice le due cose che i verbi gli chiedono: se è il link dell'invito di una veste, e se la richiesta di reset della password lo spegne.
 - [tipi_ubicazione](manual/tipi_ubicazione.md) — (rev 2026-08-21)
 - [tipi_utenze](manual/tipi_utenze.md) — (rev 2026-08-21)
 - [titoli_cortesia](manual/titoli_cortesia.md) — * **Uniformare i titoli**     Gestire centralmente i titoli di cortesia per tutti i soggetti/contatti, evitando discrepanze tra form, report e stampe.

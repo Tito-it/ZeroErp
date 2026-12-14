@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `pagamenti.fn_get_saldo_rata`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -46,7 +46,8 @@ con l'array della pagina dal backend. Questa funzione aggiunge il controllo del 
 l'errore sulla rata che non c'è.
 
 Arriva anche da qui ciò che il nucleo fa con i movimenti **senza rata**: li imputa alle rate del
-documento, e la regola è descritta nella scheda del nucleo.
+documento, e la regola è descritta nella scheda del nucleo. Il movimento **da attribuire**, senza
+fattura né rata, non appartiene a nessun documento e non entra.
 
 ---
 
@@ -136,8 +137,6 @@ deve decidere.
   invisibile a chi non deve vederla.
 * `db/pgtap/pagamenti/test-fn-get-saldi-rate-v1.sql` — dà gli stessi numeri del nucleo e della
   vista, e risponde `E_RATA_NON_TROVATA` su un id inesistente.
-* `db/pgtap/pagamenti/test-posta-riga-tardiva-v1.sql` — il saldo della rata dopo il posting di
-  una riga tardiva.
 
 ---
 

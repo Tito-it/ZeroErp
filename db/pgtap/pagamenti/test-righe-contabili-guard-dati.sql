@@ -22,6 +22,10 @@
 --  - i test 5 e 6 sono le DUE mosse della porta d'ingresso di C-5: aggiungere e
 --    spostare. Chiudere solo la prima lascerebbe l'altra aperta;
 --  - il test 7 è la porta d'uscita, quella che capita davvero.
+--  - Rev 2026-12-14 (giro 2b della revisione pagamenti): una distinta si chiude
+--    solo registrandola (la chiusura pretende la conferma, e la sospesa ferma la
+--    chiusura come l'abbinata). Il test 7 asserisce il codice; i test 5 e 6
+--    lavorano su una distinta chiusa dalla registrazione.
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -160,25 +164,31 @@ DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabi
            jsonb_build_object('stato_id', (SELECT st_validata FROM tmp_rcgd)),
            jsonb_build_object('id', (SELECT aperta FROM tmp_rcgd_dist))); END $fx$;
 
-SELECT throws_ok(
-  $$ SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
-           jsonb_build_object('stato_id', (SELECT st_chiusa FROM tmp_rcgd)),
-           jsonb_build_object('id', (SELECT aperta FROM tmp_rcgd_dist))) $$,
-  'P0001',
-  NULL,
-  'Una distinta con righe pronte da registrare non si chiude'
+-- ⭐ Rev 2026-12-14 (giro 2b della revisione pagamenti): la chiusura porta la
+--   conferma, come la scrive la registrazione, perche' il rifiuto sia quello
+--   delle righe e non E_CONTABILE_CHIUSURA_SENZA_CONFERMA. Si asserisce il
+--   codice.
+SELECT is(
+  dbops.fn_pgtap_codice_errore(format(
+    $q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+           jsonb_build_object('stato_id', %s, 'data_conferma', %L),
+           jsonb_build_object('id', %s))$q$,
+    (SELECT st_chiusa FROM tmp_rcgd), script.fn_data_operativa(),
+    (SELECT aperta FROM tmp_rcgd_dist))),
+  'E_CONTABILE_CHIUSURA_CON_RIGHE_PRONTE',
+  'Una distinta con righe da registrare non si chiude: si chiude registrandola'
 );
 
--- Si tolgono le righe pronte dicendo che cosa ne e' stato, e allora si chiude.
-UPDATE pagamenti.vendite_contabili_righe
-   SET stato_id = (SELECT id FROM pagamenti.vendite_contabili_righe_stati
-                    WHERE codice_interno = 'SOSPESA')
- WHERE contabile_id = (SELECT aperta FROM tmp_rcgd_dist)
-   AND stato_id = (SELECT st_abbinata FROM tmp_rcgd);
+-- ⭐ Rev 2026-12-14 (giro 2b): la distinta si chiude registrandola. Sospendere
+--   le abbinate non basta piu': anche la sospesa, registrando, diventa
+--   movimento (da attribuire).
+--   Registrare chiede l'azione registra_distinta all'utente di sessione.
+DO $fx$ BEGIN
+  PERFORM dbops.fn_pgtap_concedi_azione(current_setting('app.current_user_id')::integer, 'registra_distinta');
+END $fx$;
 
-DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
-           jsonb_build_object('stato_id', (SELECT st_chiusa FROM tmp_rcgd)),
-           jsonb_build_object('id', (SELECT aperta FROM tmp_rcgd_dist))); END $fx$;
+CREATE TEMP TABLE tmp_rcgd_registrazione AS
+SELECT * FROM dbops.fn_pgtap_registra_distinta((SELECT aperta FROM tmp_rcgd_dist));
 
 -- ============================================================
 -- 5) 🔴 S1-7 — non si AGGIUNGE una riga sotto una distinta chiusa

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pagamenti.trgfn_vendite_contabili_righe_guard_rata`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -19,6 +19,7 @@
 > * [pagamenti.fn_get_saldo_rata](/dbzero/pagamenti/funzioni/fn_get_saldo_rata) — quanto resta sulla rata, con i diritti di chi scrive
 > * [pagamenti.fn_get_saldi_rate](/dbzero/pagamenti/funzioni/fn_get_saldi_rate) — il nucleo che calcola il residuo e ciò che è in lavorazione
 > * [pagamenti.trgfn_vendite_contabili_righe_guard_stato_dati](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_stato_dati) — chi parla quando la rata non ha fattura
+> * [pagamenti.fn_ripensa_righe](/dbzero/pagamenti/funzioni/fn_ripensa_righe) — lo storno del ripensamento, che non chiede capienza
 >
 > Guide:
 >
@@ -79,7 +80,8 @@ Vietarlo sposterebbe il problema **fuori** dal sistema invece di registrarlo.
 
 * la **coerenza** ogni volta che ci sono **rata e fattura**;
 * la **capienza** solo quando c'è una rata con la sua fattura e la riga **occupa spazio
-  davvero**: attiva, in uno stato `is_postabile`, e non forzata.
+  davvero**: attiva, in uno stato `is_postabile`, non forzata, e non è lo **storno** di un
+  ripensamento (`ruolo_ripensamento` = `STORNO`).
 
 Su un aggiornamento che non tocca rata, fattura, importo, stato, `attivo` o `forzata` il guard
 non guarda niente.
@@ -87,6 +89,12 @@ non guarda niente.
 🔴 **Il caso che si sbaglia facile.** Se la capienza si verificasse a ogni cambio di stato,
 portare a `SCARTATA` una riga sospesa (cioè **toglierla di mezzo**) verrebbe rifiutato perché nel
 frattempo un'altra riga ha occupato lo spazio. Si rifiuterebbe **un gesto che libera**.
+
+🔴 **Lo stesso vale per lo storno.** Lo storno del ripensamento porta la stessa rata della riga
+ripensata con l'importo di segno opposto: toglie dalla rata ciò che la riga ci aveva messo. Per
+la capienza sarebbe un movimento «nel verso sbagliato» su una rata saldata, e verrebbe rifiutato
+proprio il gesto che libera lo spazio. Lo storno passa la coerenza (la rata resta della fattura)
+ed esce prima della capienza.
 
 ℹ️ E il posting non lo incontra: la riga passa a `POSTATA`, che non è uno stato `is_postabile`,
 e il guard esce prima della capienza. Lo spazio si chiede *prima di sé*: la riga è esclusa da ciò
@@ -185,8 +193,8 @@ insieme al guard che permette la forzatura.
 * `db/pgtap/vendite/test-nc-rata-unica-v1.sql` — la stessa regola su una nota di credito: il
   rimborso nel verso giusto entra, «il cliente paga la NC» viene segnalato (test 9), la forzatura
   entra.
-* `db/pgtap/pagamenti/test-posta-riga-tardiva-v1.sql` — capienza e coerenza anche sulla
-  registrazione tardiva.
+* `db/pgtap/pagamenti/test-ripensamento-righe-v1.sql` — lo storno di una riga abbinata, sulla
+  stessa fattura e con l'importo opposto, si registra.
 
 ---
 
@@ -196,6 +204,7 @@ insieme al guard che permette la forzatura.
 * 2026-09-18 — gli importi nel messaggio della capienza passano a due decimali: fino ad allora
   il residuo usciva con la scala di stoccaggio (`500.000000`). I test che guardano i numeri della
   frase sono `test-abbinamento-rata` (5) e `test-nc-rata-unica-v1` (9).
+* 2026-12-14 — revisione pagamenti, giro 2b: lo storno del ripensamento non chiede capienza.
 
 ---
 

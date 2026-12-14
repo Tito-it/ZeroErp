@@ -1,0 +1,44 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# contabile_corretta_id DIVENTA STORIA
+#   Brief: brief-db-revisione-pagamenti §14.9.5, §14.9.9 (giro 2b), Q22 (a).
+#
+#   La correzione per distinta (fn_crea_distinta_correzione) si ritira: il
+#   rimedio a una distinta registrata e' il ripensamento per riga, che lega le
+#   righe e non le testate. La colonna resta per le correzioni gia' fatte, e
+#   nessuno la scrive piu'. Non si toglie: 90_end/20261213-17 (mergiato)
+#   pretende la riga del suo lucchetto nel registro, e il runner dei lucchetti
+#   rifiuta un trigger che il registro non nomina (§14.9.9).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/pagamenti/20261214-22-comment-vendite-contabili-corretta-storia-mctit.yaml
+
+  - changeSet:
+      id: 20261214-22-comment-vendite-contabili-corretta-storia
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il COMMENT di vendite_contabili.contabile_corretta_id: la correzione per distinta e'
+        ritirata, la colonna resta come storia.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON COLUMN pagamenti.vendite_contabili.contabile_corretta_id IS
+                'La distinta registrata che questa distinta di storni corregge per intero. Nessun verbo la scrive: una riga registrata si ripensa con pagamenti.fn_ripensa_righe, e il legame del ripensamento sta sulle righe (vendite_contabili_righe.ripensa_riga_id). E'' valorizzata solo sulle distinte di correzione gia'' presenti, e il lucchetto d''identita'' della distinta la tiene ferma.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              COMMENT ON COLUMN pagamenti.vendite_contabili.contabile_corretta_id IS NULL;

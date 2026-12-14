@@ -1,0 +1,96 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL MOVIMENTO NON CAMBIA: pagamenti.trgfn_vendite_movimenti_guard_immutabile
+#   Brief: brief-db-revisione-pagamenti §14.9.4 (Garanzie ritirate), §14.9.7 (giro 2b).
+#
+#   Il movimento e' il registro del denaro: scritto dalla registrazione, non
+#   si modifica e non si cancella, per nessuno (anche il proprietario: i verbi
+#   non lo fanno, e il censimento del 2026-12-14 non trova scrittori in UPDATE
+#   o DELETE). Un errore si rimedia col ripensamento, che scrive movimenti
+#   nuovi di segno opposto. Finora la garanzia stava nel fatto che
+#   l'applicazione ha solo SELECT; dal giro 2b c'e' anche il denaro da
+#   attribuire, e la sincronia dalla riga smette di guardare l'UPDATE.
+#   Un salvataggio identico passa (script.fn_colonne_fuori_confronto, come
+#   trgfn_vendite_contabili_guard_finale). Codice nuovo E_MOVIMENTO_IMMUTABILE.
+#   Fase a05 (linee-guida-trigger): «non si tocca in questo stato», prima
+#   della sincronia (a10).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pagamenti/20261214-12-create-trgfn-vendite-movimenti-guard-immutabile-mctit.yaml
+
+  - changeSet:
+      id: 20261214-12-create-trgfn-vendite-movimenti-guard-immutabile
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il guard che rende immutabile il movimento di incasso: nessuna modifica e nessuna
+        cancellazione, un errore si rimedia col ripensamento.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pagamenti.trgfn_vendite_movimenti_guard_immutabile()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $function$
+              -- Scopo: il movimento di incasso, una volta scritto, non cambia e
+              --   non si cancella. Un salvataggio identico (tolte le colonne
+              --   fuori confronto) passa.
+              -- Uso: BEFORE UPDATE OR DELETE FOR EACH ROW, fase a05.
+              -- ⛔ Nessuna porta, nemmeno per il proprietario: il rimedio a un
+              --    movimento sbagliato e' il ripensamento della riga
+              --    (pagamenti.fn_ripensa_righe), che ne scrive uno nuovo.
+              DECLARE
+                  -- NUDO di proposito: un elenco di nomi di colonna, non una colonna.
+                  v_fuori text[];
+              BEGIN
+                  IF TG_OP = 'UPDATE' THEN
+                      v_fuori := script.fn_colonne_fuori_confronto(TG_RELID);
+                      IF (to_jsonb(NEW) - v_fuori) IS NOT DISTINCT FROM (to_jsonb(OLD) - v_fuori) THEN
+                          RETURN NEW;
+                      END IF;
+                  END IF;
+
+                  PERFORM script.fn_log_and_raise_error(
+                      'database',
+                      'pagamenti.trgfn_vendite_movimenti_guard_immutabile',
+                      'E_MOVIMENTO_IMMUTABILE',
+                      jsonb_build_object(
+                          'movimento_id',      OLD.id,
+                          'contabile_id',      OLD.contabile_id,
+                          'contabile_riga_id', OLD.contabile_riga_id,
+                          'operazione',        TG_OP),
+                      NULL::uuid,
+                      OLD.id::text);
+
+                  RETURN NULL;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pagamenti.trgfn_vendite_movimenti_guard_immutabile() IS
+                  'Guard del movimento di incasso (BEFORE UPDATE OR DELETE, fase a05): una volta scritto il movimento non cambia e non si cancella, per nessuno, proprietario compreso. Un UPDATE che, tolte le colonne di script.fn_colonne_fuori_confronto, lascia la riga identica passa; ogni altra modifica e ogni DELETE sollevano E_MOVIMENTO_IMMUTABILE. Il rimedio a un movimento sbagliato e'' il ripensamento della riga contabile (pagamenti.fn_ripensa_righe), che scrive movimenti nuovi di segno opposto e lascia il registro com''e''.';
+
+              DROP TRIGGER IF EXISTS trg_vendite_movimenti_a05_guard_immutabile_upd_dlt ON pagamenti.vendite_movimenti;
+              CREATE TRIGGER trg_vendite_movimenti_a05_guard_immutabile_upd_dlt
+                  BEFORE UPDATE OR DELETE ON pagamenti.vendite_movimenti
+                  FOR EACH ROW EXECUTE FUNCTION pagamenti.trgfn_vendite_movimenti_guard_immutabile();
+
+              COMMENT ON TRIGGER trg_vendite_movimenti_a05_guard_immutabile_upd_dlt ON pagamenti.vendite_movimenti IS
+                  'Il movimento di incasso non cambia e non si cancella: pagamenti.trgfn_vendite_movimenti_guard_immutabile.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_vendite_movimenti_a05_guard_immutabile_upd_dlt ON pagamenti.vendite_movimenti;
+              DROP FUNCTION IF EXISTS pagamenti.trgfn_vendite_movimenti_guard_immutabile();

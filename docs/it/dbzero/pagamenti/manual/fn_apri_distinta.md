@@ -38,7 +38,7 @@ metterli. Se ne ha già una con gli stessi dati gli torna quella; altrimenti ne 
 ### ⭐ Specie e stato non si scelgono
 
 La distinta che l'operatore apre è sempre `MANUALE` e nasce sempre in `BOZZA`: non sono
-parametri. Le distinte prodotte dal sistema (il fondo fattura, la correzione, la distinta di
+parametri. Le distinte prodotte dal sistema (il fondo fattura, il ripensamento, la distinta di
 un atto di sistemazione) nascono dai loro processi, non da qui.
 
 La data di lavoro (`data_registrazione`), se non è data, è il giorno operativo.
@@ -51,7 +51,7 @@ La nascita e il riuso stanno nel building block
 [fn_get_or_create_vendite_contabile](/dbzero/pagamenti/funzioni/fn_get_or_create_vendite_contabile):
 la distinta manuale è il lotto di lavoro di una persona, quindi chi riapre con gli stessi dati
 (centro, canale, azienda, le due date) ritrova la sua. Il building block non riusa mai una
-correzione né la distinta di un atto di sistemazione.
+distinta di correzione di prima né la distinta di un atto di sistemazione.
 
 Il totale dichiarato passato diventa quello della distinta, anche di quella ritrovata. Se è
 uguale a quello che c'è, la riga non si tocca.

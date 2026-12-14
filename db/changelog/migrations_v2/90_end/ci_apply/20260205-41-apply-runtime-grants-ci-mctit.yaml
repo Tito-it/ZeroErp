@@ -353,6 +353,25 @@
 #   `pagamenti.fn_get_emittente_distinta`: l'app ci arriva dai verbi. Forward su
 #   dev `90_end/20261213-18`; terza sede il blocco del provisioning; pgTAP
 #   `db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql`.
+#
+# ── ⭐ PAGAMENTI, LA REGISTRAZIONE E IL RIPENSAMENTO (dal 2026-12-14) ────────
+#   Brief: brief-db-revisione-pagamenti §14.9 (giro 2b)
+#   In `v_fn_riservate` il nucleo della registrazione,
+#   `pagamenti.fn_registra_distinta_interna`: l'app ci arriva da
+#   `fn_posta_contabile` e `fn_ripensa_righe`, DEFINER. I verbi nuovi
+#   (`fn_ripensa_righe`, `fn_chiudi_scartata`) prendono l'EXECUTE del giro
+#   generale; le viste `vw_incassi_da_risolvere` e
+#   `vw_vendite_contabili_righe_azioni` il solo SELECT delle viste.
+#   Escono `fn_posta_riga_tardiva` e `fn_crea_distinta_correzione`. Forward su
+#   dev `90_end/20261214-23`; terza sede il blocco del provisioning; pgTAP
+#   `db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql`.
+#
+# ── ⭐ I TIPI DI TOKEN MONOUSO (dal 2026-12-14) ──────────────────────────────
+#   Brief: brief-db-revisione-anagrafiche-fix, D2 (F9, F10)
+#   `config.tipi_token_monouso` entra in `v_tabelle_sola_lettura_app`: lo
+#   possiede il CSV, un tipo nasce col codice che lo scrive. Forward su dev
+#   `90_end/20261214-35`; terza sede il blocco del provisioning; pgTAP
+#   `db/pgtap/config/test-token-postura-app-v1.sql`.
 # ------------------------------------------------------------
 
 databaseChangeLog:
@@ -502,7 +521,11 @@ databaseChangeLog:
                   --   l'app ci arriva da pagamenti.fn_apri_distinta e dai processi DEFINER.
                   --   Brief: brief-db-revisione-pagamenti §14.2 (90_end/20261213-18).
                   'pagamenti.fn_get_or_create_vendite_contabile',
-                  'pagamenti.fn_get_emittente_distinta'
+                  'pagamenti.fn_get_emittente_distinta',
+                  -- ⭐ Dal 2026-12-14 il nucleo della registrazione: l'app ci arriva da
+                  --   pagamenti.fn_posta_contabile e pagamenti.fn_ripensa_righe.
+                  --   Brief: brief-db-revisione-pagamenti §14.9.3 (90_end/20261214-23).
+                  'pagamenti.fn_registra_distinta_interna'
                 ];
                 -- ⭐ Tabelle CHIUSE all'applicazione: nessun privilegio, nemmeno la lettura.
                 --   Ci arrivano solo i verbi DEFINER. Dal 2026-12-11 il token monouso: scritto
@@ -704,7 +727,10 @@ databaseChangeLog:
                   --   verbi della distinta e i processi DEFINER (brief-db-revisione-pagamenti
                   --   §14.2). Forward 90_end/20261213-18.
                   'pagamenti.vendite_contabili',
-                  'pagamenti.vendite_contabili_lotti'
+                  'pagamenti.vendite_contabili_lotti',
+                  -- ⭐ Dal 2026-12-14 i TIPI DI TOKEN MONOUSO: li possiede il CSV
+                  --   (brief-db-revisione-anagrafiche-fix, D2). Forward 90_end/20261214-35.
+                  'config.tipi_token_monouso'
                 ];
                 -- ⭐ Tabelle SENZA DELETE per l'applicazione: un blocco di magazzino si chiude
                 --   (APERTA -> CHIUSA, D-L1-b), non si cancella.

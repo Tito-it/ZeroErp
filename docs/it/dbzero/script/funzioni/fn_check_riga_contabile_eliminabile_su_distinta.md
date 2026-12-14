@@ -32,15 +32,17 @@ AS $function$
 --    istruzione; rileggerla qui ricalcolerebbe il perimetro per riga
 --    (linee-guida-sql §13.2). Si legge solo il catalogo degli stati.
 -- ⚠️ I motivi sono tutti sulla TESTATA: una riga POSTATA sta per
---    costruzione sotto una CHIUSA, e la ferma il motivo 1.
+--    costruzione sotto una CHIUSA, e la ferma il motivo 1b.
 --    Brief: brief-db-riga-manuale-nasce-abbinata-ed-elimina-riga §2.2;
---    brief-db-righe-distinta-annullata-fuori-dalle-code §4.2.
+--    brief-db-righe-distinta-annullata-fuori-dalle-code §4.2;
+--    brief-db-revisione-pagamenti §14.9 (giro 2b: is_registrata).
 DECLARE
     -- NUDO di proposito: l'array dei motivi non riflette nessuna colonna.
     v_motivi           jsonb := '[]'::jsonb;
     v_stato            pagamenti.vendite_contabili_stati.codice_interno%TYPE;
     v_is_final         pagamenti.vendite_contabili_stati.is_final%TYPE;
     v_righe_lavorabili pagamenti.vendite_contabili_stati.righe_lavorabili%TYPE;
+    v_is_registrata    pagamenti.vendite_contabili_stati.is_registrata%TYPE;
 BEGIN
     -- ⛔ Guard di PARAMETRO, e solleva: una distinta senza id non la
     --    produce nessuna lettura — e' il chiamante a essere rotto (un
@@ -58,22 +60,24 @@ BEGIN
     END IF;
 
     -- Le bandiere sono del CATALOGO: catalogo senza row security,
-    -- per chiave. ⚠️ Se lo stato non si trovasse le tre restano NULL
-    -- e la risposta e' il motivo 1a, cioe' il rifiuto (fail-closed).
-    SELECT s.codice_interno, s.is_final, s.righe_lavorabili
-      INTO v_stato, v_is_final, v_righe_lavorabili
+    -- per chiave. ⚠️ Se lo stato non si trovasse le quattro restano
+    -- NULL e la risposta e' il motivo 1a, cioe' il rifiuto (fail-closed).
+    SELECT s.codice_interno, s.is_final, s.righe_lavorabili, s.is_registrata
+      INTO v_stato, v_is_final, v_righe_lavorabili, v_is_registrata
       FROM pagamenti.vendite_contabili_stati s
      WHERE s.id = p_contabile.stato_id;
 
-    -- MOTIVO 1a — le righe di questa distinta NON SI LAVORANO PIU'
-    --    (righe_lavorabili = false: l'ANNULLATA). Rev 2026-09-30, D-2/D-3.
-    -- ⭐ La domanda si fa al CATALOGO, non a is_final: CHIUSA e
-    --    ANNULLATA sono entrambe finali e opposte per le righe.
-    -- ⚠️ IS NOT TRUE: la colonna e' NOT NULL, ma se lo stato non
-    --    si leggesse la risposta resta il rifiuto (fail-closed).
+    -- MOTIVO 1a — le righe di questa distinta NON SI LAVORANO PIU' e
+    --    la distinta NON E' REGISTRATA (righe_lavorabili = false e
+    --    is_registrata = false: l'ANNULLATA). Rev 2026-09-30, D-2/D-3.
+    -- ⭐ La domanda si fa al CATALOGO, non al nome dello stato.
+    --    Rev 2026-12-14 (giro 2b): dal giro 2b anche la CHIUSA ha le
+    --    righe ferme (Q20 (a)); a separarle resta is_registrata.
+    -- ⚠️ IS NOT TRUE su entrambe: le colonne sono NOT NULL, ma se lo
+    --    stato non si leggesse la risposta resta il rifiuto (fail-closed).
     -- ⭐ Codice proprio (D-2): il rimedio e' diverso da quello di una
     --    chiusa — sotto un'annullata non c'e' niente da fare.
-    IF v_righe_lavorabili IS NOT TRUE THEN
+    IF v_righe_lavorabili IS NOT TRUE AND v_is_registrata IS NOT TRUE THEN
         v_motivi := v_motivi || jsonb_build_object(
             'codice',     'E_RIGA_CONTABILE_DISTINTA_ANNULLATA',
             'reason',     'DISTINTA_ANNULLATA',
@@ -82,8 +86,9 @@ BEGIN
                                              'stato_distinta', v_stato),
             'valori',     jsonb_build_array(p_contabile.codice));
 
-    -- MOTIVO 1b — la distinta e' FINALE ma le sue righe si lavorano
-    --    ancora (oggi: la CHIUSA — tardiva, «Riprendi»): eliminare no.
+    -- MOTIVO 1b — la distinta e' FINALE e REGISTRATA (la CHIUSA):
+    --    eliminare no. Un errore su una sua riga si rimedia col
+    --    ripensamento, che lascia la riga e ne scrive lo storno.
     -- ⭐ Riuso di E_RIGA_CONTABILE_DISTINTA_FINALE con gli STESSI due
     --    valori del guard d'ingresso: e' la stessa condizione da una
     --    porta in piu', non un accumulo. Vale per ogni origine, e
@@ -101,8 +106,8 @@ BEGIN
                                              'stato_distinta', v_stato),
             'valori',     jsonb_build_array(
                               p_contabile.codice,
-                              CASE WHEN v_stato = 'ANNULLATA'
-                                   THEN 'annullata' ELSE 'chiusa' END));
+                              CASE WHEN v_is_registrata IS TRUE
+                                   THEN 'chiusa' ELSE 'annullata' END));
     END IF;
 
     -- MOTIVO 2 — la distinta NON e' compilata a mano.
@@ -156,7 +161,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_check_riga_contabile_eliminabile_su_distinta(p_contabile pagamenti.vendite_contabili)
-IS 'Pure check (§12.5.1): i motivi che impediscono di ELIMINARE una riga contabile — attivo = false, oppure DELETE — giudicati sulla sua DISTINTA, gia'' letta dal chiamante. Ritorna [] se si puo'' (la distinta e'' MANUALE e in BOZZA), altrimenti array ORDINATO di {codice, reason, reason_key, dettaglio, valori}. ⭐ SEDE UNICA del predicato: script.fn_check_riga_contabile_eliminabile (la firma per id, che chiamano il guard del contenuto e il dettaglio) legge riga e testata sotto RLS e delega qui; il backend la chiama in LATERAL sulle liste delle righe passando l''alias della testata (fn_check_riga_contabile_eliminabile_su_distinta(c)). ⭐ Nessuna lettura sotto perimetro: chi passa la distinta l''ha letta sotto la sua policy, una volta per istruzione; rileggerla qui ricalcolerebbe il perimetro dell''utente per ogni riga della lista (linee-guida-sql §13.2). Si legge solo il catalogo degli stati (senza RLS), perche'' le bandiere is_final e righe_lavorabili sono sue. Nessun 404 qui: non c''e'' niente da nascondere, si giudica un valore ricevuto — il no-leak e'' della firma per id. ⚠️ L''ORDINE e'' il contratto: (1a) DISTINTA_ANNULLATA — righe_lavorabili = false, E_RIGA_CONTABILE_DISTINTA_ANNULLATA; (1b) in ALTERNATIVA DISTINTA_FINALE — le altre finali, oggi la CHIUSA, riusa E_RIGA_CONTABILE_DISTINTA_FINALE e copre da sola la riga POSTATA; (2) DISTINTA_NON_MANUALE — GENERATA o AUTOMATICA; (3) DISTINTA_VALIDATA — la MANUALE non piu'' in BOZZA (D18), scritto SOLO per la manuale. ⛔ Guard di parametro: una distinta senza id (un LEFT JOIN che non ha trovato la testata) solleva E_PAGAMENTI_CHIAMATA_NON_VALIDA (TECNICO). ⛔ Il reason non porta il prefisso E_. Origine: nota del BE del 2026-10-21 sulla coda righe di pagamenti. Brief: brief-db-riga-manuale-nasce-abbinata-ed-elimina-riga §2.2; brief-db-righe-distinta-annullata-fuori-dalle-code §4.2.';
+IS 'Pure check (§12.5.1): i motivi che impediscono di ELIMINARE una riga contabile — attivo = false, oppure DELETE — giudicati sulla sua DISTINTA, gia'' letta dal chiamante. Ritorna [] se si puo'' (la distinta e'' MANUALE e in BOZZA), altrimenti array ORDINATO di {codice, reason, reason_key, dettaglio, valori}. ⭐ SEDE UNICA del predicato: script.fn_check_riga_contabile_eliminabile (la firma per id, che chiamano il guard del contenuto e il dettaglio) legge riga e testata sotto RLS e delega qui; il backend la chiama in LATERAL sulle liste delle righe passando l''alias della testata (fn_check_riga_contabile_eliminabile_su_distinta(c)). ⭐ Nessuna lettura sotto perimetro: chi passa la distinta l''ha letta sotto la sua policy, una volta per istruzione; rileggerla qui ricalcolerebbe il perimetro dell''utente per ogni riga della lista (linee-guida-sql §13.2). Si legge solo il catalogo degli stati (senza RLS), perche'' le bandiere is_final, righe_lavorabili e is_registrata sono sue. Nessun 404 qui: non c''e'' niente da nascondere, si giudica un valore ricevuto — il no-leak e'' della firma per id. ⚠️ L''ORDINE e'' il contratto: (1a) DISTINTA_ANNULLATA — righe ferme e distinta non registrata (righe_lavorabili e is_registrata false), E_RIGA_CONTABILE_DISTINTA_ANNULLATA; (1b) in ALTERNATIVA DISTINTA_FINALE — la finale registrata, la CHIUSA, riusa E_RIGA_CONTABILE_DISTINTA_FINALE e copre da sola le righe registrate (POSTATA, DA_ATTRIBUIRE): il loro rimedio e'' il ripensamento; (2) DISTINTA_NON_MANUALE — GENERATA o AUTOMATICA; (3) DISTINTA_VALIDATA — la MANUALE non piu'' in BOZZA, scritto SOLO per la manuale. ⛔ Guard di parametro: una distinta senza id (un LEFT JOIN che non ha trovato la testata) solleva E_PAGAMENTI_CHIAMATA_NON_VALIDA (TECNICO). ⛔ Il reason non porta il prefisso E_.';
 ```
 
 </div>

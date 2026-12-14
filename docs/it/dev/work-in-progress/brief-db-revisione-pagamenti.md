@@ -2,8 +2,11 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-14
 
-**Riparte: la sessione DB, col disegno di dettaglio e la costruzione del giro 2b** (§14.3): la registrazione e ciò
-che viene dopo, con le forme decise da Tid il 2026-12-14 (Q21 … Q24 come raccomandato, §14.4). Il giro 2a (la
+**Riparte: il team BE/FE con R-G2b-1 … R-G2b-12** (§14.10), insieme a R-G1 e R-G2a. Il giro 2b è **chiuso**:
+costruito e provato sullo scratch, applicato su dbdev (`20261214-01 … -26`, con D-G2b-1 (a), §14.13), pgTAP come
+app come previsto, compreso il caso 14a di `test-fondi-fattura`, `/verifica-db` eseguita, doc rigenerata (Tid,
+2026-12-14, §14.11 … §14.13). Per la sessione DB il prossimo è il giro 3; resta aperta Q27 (§14.9.10), che va al
+giro 4. Il giro 2a (la
 testata della distinta sui verbi) è chiuso: applicato, pgTAP verdi come app, `/verifica-db` eseguita con D-G2a-1 (a)
 costruita, doc rigenerata (Tid, 2026-12-14, §14.7, §14.8).
 
@@ -40,12 +43,18 @@ Le segnalazioni di codice sono 59 (§6): 58 del censimento, una ritirata nel gir
 | 7-a | ✅ sessione DB | Giro 2a costruito e provato sullo scratch: tre verbi, quattro guard, sette lucchetti, sync e correzione con la porta, testata e legami in sola lettura, una fixture, 32 casi pgTAP nuovi (28, più quattro da `/verifica-db`) (2026-12-14) | §14.5 … §14.8 | 7-bis |
 | 7-b | ✅ Tid | Giro 2a applicato, pgTAP verdi come app, `/verifica-db` eseguita con D-G2a-1 (a), doc rigenerata (2026-12-14) | §14.7, §14.8 | 7-a |
 | 7-c | team BE/FE ⏭️ | R-G2a-1 … R-G2a-7: la distinta dai tre verbi, il livello `TUTTO`, i test Django sulle fixture | §14.6 | 7-b |
-| 7 | sessione DB ⏭️ | Giri 2-5 di codice, uno per tema: il prossimo è il giro 2b | §9, §12.3, §14 | 7-b |
+| 7-d | ✅ sessione DB | Disegno di dettaglio del giro 2b, letto sul catalogo; Q25, Q26 (2026-12-14) | §14.9 | 7-b |
+| 7-e | ✅ Tid | Q25 (a) e Q26 (a), il via alla costruzione, il range `20261214-01 … -26` (2026-12-14) | §14.9.8 | 7-d |
+| 7-f | ✅ sessione DB | Giro 2b costruito e provato sullo scratch: registrazione dichiarata che chiude sempre, movimento da attribuire e immutabile, ripensamento, scartata chiusa, elenco; tardiva e correzione ritirate; 44 casi pgTAP nuovi (40, uno da `/verifica-db`, tre da D-G2b-1); `/verifica-db` eseguita; D-G2b-1 (a) costruita (2026-12-14) | §14.9.9 … §14.13 | 7-e |
+| 7-g | ✅ Tid | Giro 2b applicato, pgTAP come app come previsto (caso 14a di `test-fondi-fattura` compreso), `/verifica-db` eseguita, doc rigenerata (2026-12-14) | §14.11, §14.13 | 7-f |
+| 7-h | team BE/FE ⏭️ | R-G2b-1 … R-G2b-12: la dichiarazione in due coppie, tardiva e correzione ritirate, ripensamento, scartata chiusa, elenco, la superficie delle azioni per riga | §14.10 | 7-g |
+| 7 | sessione DB ⏭️ | Giri 3-5 di codice, uno per tema: il prossimo è il giro 3 | §9, §12.3 | 7-g |
 | 8 | sessione DB | Il giro dei metadati (COMMENT) | §7, §9 | 7 |
 | 9 | team BE/FE | Le ricadute dei giri di codice | §10 | 7 |
 
-**Decisioni aperte di Tid:** nessuna (Q21 … Q24 decise il 2026-12-14, §14.4; D-G2a-1 decisa il 2026-12-14, §14.8).
-**Da committare:** niente. Il disegno del giro 2 e il giro 2a sono nel commit «Revisione pagamenti, giro 2a» del
+**Decisioni aperte di Tid:** Q27, l'atto del fondo
+quando la sua riga si registra come da attribuire (§14.9.10, raccomandata (a), per il giro 4). Decise: il caso 14a di `test-fondi-fattura` (confermato coi pgTAP come app, 2026-12-14), D-G2b-1 (a) il 2026-12-14 (§14.12, costruita al §14.13), Q25, Q26 il 2026-12-14 (§14.9.8), Q21 … Q24 (§14.4), D-G2a-1 (§14.8).
+**Da committare:** il giro 2b (changeSet `20261214-01 … -26`, CSV, pgTAP, guide, pagine `manual/`, questo brief). Il disegno del giro 2 e il giro 2a sono nel commit «Revisione pagamenti, giro 2a» del
 2026-12-14 (`dev/db-tid`). Il giro 1 col §10.3 e il §13 è nel commit «Revisione pagamenti, giro 1» del
 2026-12-14 (`dev/db-tid`). Il giro 0 è nel commit `654ebda46`, la rilettura e le decisioni in `d39b954bf`, la
 risposta del team BE/FE in `3e6e50486`.
@@ -116,7 +125,17 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettagli
   * [x] Giro 2a, la testata sui verbi: costruito e provato sullo scratch (sessione DB, 2026-12-14, §14.5 … §14.7)
   * [x] Giro 2a applicato, pgTAP verdi come app, `/verifica-db` eseguita, doc rigenerata (Tid, 2026-12-14, §14.7)
   * [ ] Le ricadute BE/FE del giro 2a, R-G2a-1 … R-G2a-7 (team BE/FE, §14.6)
-  * [ ] Giro 2b, la registrazione e ciò che viene dopo (§14.3)
+  * [x] Giro 2b, il disegno di dettaglio sul catalogo, con Q25 e Q26 (sessione DB, 2026-12-14, §14.9)
+  * [x] Q25 (a), Q26 (a), il range `20261214-01 … -26` (Tid, 2026-12-14, §14.9.8)
+  * [x] Giro 2b, la costruzione: registrazione, movimento, ripensamento, scartata chiusa, elenco; provato sullo
+    scratch, guide e pagine riallineate (sessione DB, 2026-12-14, §14.9.9 … §14.11)
+  * [x] `/verifica-db` del giro 2b (sessione DB, 2026-12-14, §14.12)
+  * [x] D-G2b-1 (a): le due check delle azioni per riga, la superficie, l'elenco sulle check (Tid decide, sessione DB
+    costruisce e prova, 2026-12-14, §14.13)
+  * [x] Giro 2b applicato su dbdev, `20261214-01 … -26` (Tid, 2026-12-14, §14.13)
+  * [x] pgTAP come app come previsto, caso 14a di `test-fondi-fattura` confermato, `/verifica-db` eseguita, doc
+    rigenerata (Tid, 2026-12-14, §14.11)
+  * [ ] Le ricadute BE/FE del giro 2b, R-G2b-1 … R-G2b-12 (team BE/FE, §14.10)
   * [ ] Giri 3 … 5
 * **Fase 5 — Il giro dei metadati** (§7)
 * **Fase 6 — Le ricadute BE/FE** (§10)
@@ -1486,3 +1505,511 @@ transazione. `20_code/vendite/20261213-13`, il COMMENT e la pagina `manual/`. pg
 le GUC dopo una chiamata riuscita: col codice di prima era rosso) e il 27 (dopo un errore preso: presidio della strada
 d'errore, verde anche col codice di prima). Che dentro la chiamata le porte siano chiuse non lo asserisce nessun caso:
 lo dice il corpo.
+
+### 14.9 Il giro 2b — disegno di dettaglio (2026-12-14)
+
+Via di Tid il 2026-12-14 («ripartire dal giro 2b»). Letto sul catalogo di dbdev (corpi in `pg_proc`, trigger,
+vincoli, policy, matrici), dopo l'applicazione del 2a. Il contenuto è il §14.3 con le forme di Q22 … Q24; dove il
+dettaglio lo corregge, lo dice.
+
+**Guide verificate** (`guide_coinvolte.py` sui 20 oggetti del giro):
+
+| Guida | Esito |
+| --- | --- |
+| `gestione-dei-pagamenti` (19 oggetti) | **guida indietro**, si riscrive in questo giro: §«Registrare è irreversibile» (dichiarazione obbligatoria, chiude sempre, le sospese diventano incasso da attribuire), §«Il percorso della riga» (lo stato `DA_ATTRIBUIRE`), §«Sotto una distinta chiusa le righe rimaste si lavorano» (con Q20 (a) non si lavorano più), §«Dopo la registrazione» (il ripensamento al posto della correzione e della tardiva), §«Chi vede che cosa» (il movimento senza fattura è dell'azienda della distinta), §«Che cosa non si fa», il diagramma degli stati. Nessuna contraddizione: il cambio di modello è Q8 (d), già deciso (§8.3) |
+| `fatturazione` (da `/verifica-db`) | **coerente salvo Q27**: la riga del reset dei fondi «la riga sta in una distinta contabile chiusa (denaro mai registrato)» resta vera per la scartata; per la sospesa, che dal 2b si registra da attribuire, è il caso di Q27 (§14.9.10), e si riallinea con la sua decisione |
+| `termini-di-pagamento` (da `/verifica-db`) | coerente: nomina `fn_get_saldo_rata` solo nell'header |
+| `pgtap-come-si-scrive-un-test` | coerente; cambia solo l'esempio che chiama `fn_posta_contabile` senza dichiarazione |
+| Orfano: `vendite.fn_saldo_sorgente_fondo` | dettaglio interno del fondo (il saldo della fattura sorgente): non è un concetto del dominio, non chiede una guida |
+
+#### 14.9.1 Due incastri che il §14.3 non vedeva
+
+1. **`righe_lavorabili` oggi vuol dire anche «annullata».** Tre lettori la leggono così: il guard di validazione
+   tratta l'ingresso in uno stato con `righe_lavorabili = false` come un **annullo** (e lo rifiuta su una
+   distinta non manuale), la check dell'eliminabilità risponde `DISTINTA_ANNULLATA`, il guard delle righe sotto la
+   distinta finale risponde `E_RIGA_CONTABILE_DISTINTA_ANNULLATA`. Con Q20 (a) `CHIUSA` passa a `false`: senza
+   altro, ogni registrazione di una distinta generata (fondo, atto, ripensamento) verrebbe rifiutata come annullo.
+   **Correzione:** una bandiera nuova, `vendite_contabili_stati.is_registrata` (vera solo su `CHIUSA`), e i tre
+   lettori distinguono «registrata» da «annullata» con lei. È la stessa bandiera che serve al guard della chiusura
+   (Q10 (a)) al posto del letterale `'CHIUSA'`.
+2. **Lo stato `DA_ATTRIBUIRE` nascerebbe senza presidio.** Le righe restano scrivibili dall'app fino al giro 3, e la
+   matrice deve contenere `SOSPESA → DA_ATTRIBUIRE` perché la registrazione lo percorra: l'app potrebbe portarci una
+   riga senza movimento. È S-C1 (la `POSTATA` senza movimento), che il §9 metteva al giro 3. **Correzione:** S-C1
+   entra qui, per i due stati insieme: entrare in uno stato che ha un movimento pretende il movimento attivo della
+   riga, coerente (con la fattura se lo stato pretende l'abbinamento, senza altrimenti). Il giro 3 non lo riscrive.
+
+#### 14.9.2 I cataloghi degli stati
+
+| Catalogo | Colonna o riga nuova | Valori |
+| --- | --- | --- |
+| `vendite_contabili_stati` | `is_registrata` | `true` su `CHIUSA`, `false` sugli altri |
+| `vendite_contabili_stati` | `righe_lavorabili` di `CHIUSA` | da `true` a `false` (Q20 (a)) |
+| `vendite_contabili_righe_stati` | riga `DA_ATTRIBUIRE` (Q23 (a)) | finale, `lavorata`, non postabile, senza abbinamento |
+| `vendite_contabili_righe_stati` | `ha_movimento` | `true` su `POSTATA` e `DA_ATTRIBUIRE`: lo stato si raggiunge solo col movimento della riga |
+| `vendite_contabili_righe_stati` | `stato_alla_registrazione_id` (FK sul catalogo stesso) | `ABBINATA → POSTATA`, `SOSPESA → DA_ATTRIBUIRE`, gli altri `NULL` (la `SCARTATA` resta com'è) |
+| `transizioni_stati_contabile_riga` | riga nuova | `SOSPESA → DA_ATTRIBUIRE` |
+
+La registrazione legge `stato_alla_registrazione_id` invece dei letterali `POSTATA` e `SOSPESA`; il guard della
+chiusura la legge per dire «non resta niente da registrare». ⚠️ La forma della colonna e l'ombra di storico: §14.9.9.
+
+#### 14.9.3 La registrazione (`fn_posta_contabile`)
+
+Il verbo resta la porta (permesso, GUC, perimetro, giro 1); il corpo si divide in **verbo** e **nucleo interno**
+`pagamenti.fn_registra_distinta_interna` (non eseguibile dall'app), perché la registrazione la chiede anche il
+ripensamento (§14.9.5), che non ha una dichiarazione «vista» da passare: una strada sola per registrare (regola del 2).
+
+* **La dichiarazione è obbligatoria** (Q13 (a)): il verbo rifiuta parametri nulli con
+  `E_PAGAMENTI_CHIAMATA_NON_VALIDA`. Che cosa dichiara è **Q26** (§14.9.8); il nucleo la riceve facoltativa, solo per
+  il chiamante interno.
+* **Le righe si bloccano** `FOR UPDATE` subito dopo la testata, prima di quadratura e conteggi (S-B3).
+* **Le sospese:** prima si svuota la loro fattura provvisoria (fattura, cliente, rata), poi nascono i movimenti di
+  tutte le righe che hanno uno `stato_alla_registrazione` che ha un movimento (abbinate con la fattura, sospese
+  senza), poi le righe passano allo stato di registrazione. L'ordine è quello di oggi: il movimento prima, lo stato
+  dopo (il guard di S-C1 lo pretende).
+* **Il movimento porta il giorno operativo** (Q9 (a)) in `data_registrazione`; `data_contabile` resta la data della
+  distinta, `data_effettiva` la data del pagamento.
+* **Chiude sempre** (Q10 (a)), anche a zero movimenti: `data_conferma`, `user_conferma`, `CHIUSA`. L'esito
+  `NULLA_DA_POSTARE` resta come esito, ma la distinta è chiusa.
+* **L'esito** porta `movimenti_creati`, `righe_postate`, `righe_da_attribuire`, `righe_scartate`,
+  `totale_postato`, `totale_da_attribuire`, `esito`; `righe_saltate` si ritira (dopo la registrazione non resta
+  niente «indietro»). Cambia la firma: `DROP` e `CREATE`.
+
+**Il guard della chiusura** (`trgfn_vendite_contabili_guard_chiusura`, riscritto sulle bandiere): entrare in uno stato
+`is_registrata` pretende `data_conferma` (codice nuovo `E_CONTABILE_CHIUSURA_SENZA_CONFERMA`, TECNICO: ci arriva solo
+un chiamante interno rotto) e nessuna riga attiva con uno `stato_alla_registrazione` (il codice di oggi,
+`E_CONTABILE_CHIUSURA_CON_RIGHE_PRONTE`, con la frase allargata alle sospese).
+
+#### 14.9.4 Il movimento (d1, S-B5)
+
+* `fattura_id` e `billing_account_id` **nullable**; due `CHECK`: `num_nulls(fattura_id, billing_account_id) IN (0, 2)`
+  e «senza fattura solo se nato da una riga» (`fattura_id IS NOT NULL OR contabile_riga_id IS NOT NULL`).
+* **Il mirror** (`trgfn_vendite_movimenti_sync_contabile_from_riga`) scatta sulla sola nascita e copia anche
+  `importo` (S-B5), rifiutando un valore diverso passato da chi scrive. Una riga senza fattura **e** senza cliente dà
+  un movimento da attribuire solo se il suo stato porta, alla registrazione, a uno stato senza abbinamento; a metà
+  (una delle due) è `E_RIGA_CONTABILE_SENZA_ABBINAMENTO`, come oggi.
+* **Il movimento non cambia dopo la nascita e non si cancella:** un guard `a05` su `UPDATE` e `DELETE`, codice nuovo
+  `E_MOVIMENTO_IMMUTABILE` (CONFLITTO_STATO). Nessuno scrittore lo tocca (catalogo, 2026-12-14: i soli scrittori sono
+  la registrazione, la tardiva che si ritira, le due fixture); nessun pgTAP cancella un movimento dalla fixture.
+* **Il perimetro:** la policy trova l'azienda dalla fattura e, quando manca, dalla distinta; il guard di perimetro
+  dei movimenti prende la seconda istanza `('contabile', 'contabile_id')`, come le righe, che le hanno tutte e due.
+
+**Garanzie ritirate** — «ogni movimento ha una fattura e un cliente» (§8.3). Il censimento del §14.3, chiuso sui
+corpi (2026-12-14):
+
+| Lettore | Esito |
+| --- | --- |
+| `fn_get_saldi_rate`, `fn_get_saldo_fattura` | non ne dipendono: filtrano `m.fattura_id IN (…)` o `= p_fattura_id`, e un `NULL` non entra |
+| `vendite.fn_saldo_sorgente_fondo`, `fn_get_saldo_rata`, `fn_get_saldo_fattura_contabili`, `vendite.vw_fatture_scadenze_lista` | non ne dipendono: leggono il nucleo o le righe, mai le due colonne del movimento |
+| `vw_eccedenze_da_sistemare` (`m.fattura_id = f.id`), `vw_rate_fuori_capienza` (`m.scadenza_id = s.id`, `m.fattura_id = s.fattura_id`) | non ne dipendono: entrano per uguaglianza |
+| il mirror, `fn_posta_contabile` | si adeguano (sopra) |
+| `fn_posta_riga_tardiva` | si ritira |
+| la policy dei movimenti, il guard di perimetro | si adeguano (sopra) |
+| `dbops.fn_pgtap_scrivi_pagamenti`, `fn_pgtap_cancella_pagamenti` | non ne dipendono: scrivono ciò che ricevono |
+
+Al team BE/FE: «censisci i lettori di `vendite_movimenti.fattura_id` e `billing_account_id` che contano su un valore
+sempre presente» (R-3 dice nessuno: si conferma all'arrivo).
+
+#### 14.9.5 Il ripensamento (Q22 (a), S-B16, Q20 (a))
+
+**Il verbo** `pagamenti.fn_ripensa_righe(p_contabile_id, p_ripensamenti jsonb, p_data_contabile, p_motivo)`: DEFINER,
+`fn_guard_azione(utente, 'registra_distinta')` (l'azione della correzione di oggi), GUC spente, perimetro sulla
+distinta di partenza (`E_CONTABILE_NON_TROVATA`). `p_ripensamenti` è un elenco: per ogni riga, la destinazione
+(`FATTURA` con fattura, rata facoltativa e forzatura; `DA_ATTRIBUIRE`; `NON_NOSTRA`). Le righe sono tutte della
+stessa distinta: la distinta nuova prende centro, canale e azienda da lei.
+
+* **Si ripensa** una riga attiva sotto una distinta registrata, in uno stato `POSTATA`, `DA_ATTRIBUIRE` o
+  `SCARTATA` senza esito (Q24), che non sia già stata ripensata e che non sia uno storno. Il rifiuto è un codice
+  solo, `E_RIGA_CONTABILE_NON_RIPENSABILE`, col motivo nel contesto.
+* **Che cosa fa**, in una transazione: apre la distinta `GENERATA`, `VALIDATA` (la nascita lo ammette per la
+  generata, 2a), con la data contabile del gesto; per ogni riga con un movimento, uno **storno** (stessi fatti,
+  importo opposto, stessa fattura, cliente e rata: nasce `ABBINATA`, o `SOSPESA` se l'originale era da attribuire);
+  per ogni destinazione una **riga nuova** (`ABBINATA` sulla fattura, il cliente ricavato dalla fattura come in
+  `fn_crea_sistemazione`; `SOSPESA` col motivo; `SCARTATA`); poi chiama il nucleo della registrazione. La distinta
+  nuova esce `CHIUSA`, col totale netto zero.
+* **Il legame:** due colonne sulla riga nuova, `ripensa_riga_id` (FK sulla riga originale) e `ruolo_ripensamento`
+  (`STORNO` o `DESTINAZIONE`), tutte e due o nessuna, scritte solo dal proprietario. Uno storno per riga (indice
+  unico parziale); la forma per le destinazioni dipende da **Q25** (§14.9.8).
+* **Lo storno non chiede la capienza:** `guard_rata` lo lascia passare. È il movimento originale che si toglie, non
+  un incasso nuovo, e marcarlo `forzata` lo metterebbe fra le forzature che una persona ha deciso.
+* **Si ritirano:** `fn_crea_distinta_correzione`, `contabile_corretta_id` con il suo indice unico, il `CHECK`, il
+  lucchetto nel registro e il filtro nella chiave di riuso di `fn_get_or_create_vendite_contabile` (la distinta del
+  ripensamento nasce e si chiude nella stessa transazione: nessun get-or-create la vede); `fn_posta_riga_tardiva`, la
+  GUC `app.registrazione_tardiva_riga_id` e chi la spegne (la registrazione, la conferma della sistemazione, il sync
+  del fondo, che la salva e la rimette dal 2a: si tolgono anche lì, nessuna porta da chiudere); i codici della sola
+  tardiva e della correzione, letti a costruzione.
+* **Il messaggio della sistemazione** che rifiuta l'annullo di un rimborso o di una compensazione confermati nomina
+  oggi «la correzione guidata»: nominerà il ripensamento.
+
+**Q20 (a)** nelle righe: sotto una distinta registrata ogni `UPDATE` di riga si rifiuta, con un codice suo,
+`E_RIGA_CONTABILE_DISTINTA_REGISTRATA` («la distinta è registrata: la riga non si modifica, si ripensa»). L'unica
+porta è quella di Q24: il proprietario che scrive l'esito su una `SCARTATA` che non lo ha. La porta della tardiva
+(la quarta mossa) si ritira.
+
+#### 14.9.6 La scartata chiusa e l'elenco (Q24 (a))
+
+* **Colonne** sulla riga: `esito_scarto` (`RESTITUITA`, `SPIEGATA`), `nota_esito_scarto`, `data_esito_scarto`,
+  `user_esito_scarto`; tutte o nessuna (`CHECK`). Scritte una volta, dal verbo.
+* **Il verbo** `pagamenti.fn_chiudi_scartata(p_contabile_riga_id, p_esito, p_nota)`: DEFINER, `registra_distinta`,
+  GUC spente, perimetro sulla distinta della riga. Solo una `SCARTATA` attiva sotto una distinta registrata, senza
+  esito e non ripensata (`E_RIGA_CONTABILE_SCARTO_NON_CHIUDIBILE`, col motivo).
+* **L'elenco** `pagamenti.vw_incassi_da_risolvere` (`security_invoker`, come `vw_eccedenze_da_sistemare`): le righe
+  attive sotto una distinta registrata che restano aperte, con la situazione `DA_ATTRIBUIRE` (denaro nostro, di
+  cliente ignoto) o `NON_NOSTRO` (scartata senza esito). Ne escono le ripensate, gli storni, le scartate chiuse.
+  Una sola vista per le due code, perché il gesto che le chiude è lo stesso (il ripensamento), più la chiusura per
+  la scartata.
+
+#### 14.9.7 Che cosa cambia altrove
+
+* `trgfn_vendite_contabili_guard_validazione`: l'annullo è «finale e non registrata», non `righe_lavorabili = false`.
+* `script.fn_check_riga_contabile_eliminabile_su_distinta`: `DISTINTA_ANNULLATA` solo sotto un'annullata; sotto una
+  registrata parla il ramo `DISTINTA_FINALE`, che c'è già.
+* `trgfn_vendite_contabili_righe_guard_distinta_finale`: la quinta mossa distingue registrata e annullata (codici
+  diversi), la quarta perde la porta della tardiva, entra la porta di Q24.
+* Un guard nuovo sulle righe (S-C1): entrare in uno stato `ha_movimento`, o nascerci, pretende il movimento
+  coerente della riga (`E_RIGA_CONTABILE_SENZA_MOVIMENTO`, TECNICO).
+* `trgfn_vendite_contabili_righe_guard_rata`: lo storno esce prima della capienza.
+* La postura: `fn_ripensa_righe` e `fn_chiudi_scartata` fra i verbi; il nucleo della registrazione fra le riservate;
+  i ritiri.
+* **pgTAP** (`grep`, 2026-12-14): 12 file chiamano `fn_posta_contabile` e passano la dichiarazione; 6 toccano la
+  tardiva, 5 la correzione o `contabile_corretta_id`: si riscrivono sul ripensamento o si ritirano coi loro casi.
+  Nuovi: registrazione (sospese, scartate, zero righe, `FOR UPDATE`, dichiarazione), movimento (CHECK, mirror,
+  immutabilità, perimetro senza fattura), S-C1, ripensamento (tre destinazioni, storno senza capienza, i rifiuti),
+  la scartata chiusa, l'elenco, Q20 (a).
+
+#### 14.9.8 Le domande di forma per Tid
+
+| # | Domanda | Strade | Raccomandazione |
+| --- | --- | --- | --- |
+| **Q25** ✅ decisa da Tid, 2026-12-14: **(a)** | **Una riga ripensata può andare a più destinazioni?** Un bonifico di 1.000 € registrato da attribuire, che si scopre pagare due fatture (600 e 400) | (a) sì: le destinazioni sono una o più righe, la loro somma è l'importo dell'originale; uno storno solo; la rete è un vincolo di esclusione (`btree_gist`): le righe che ripensano la stessa riga stanno tutte nella stessa distinta; (b) no, una destinazione sola, come dice il testo di Q22 | **(a)**: con (b) quel bonifico non si attribuisce mai a due fatture, neanche in due passi, perché la destinazione a sua volta si ripensa verso una destinazione sola. All'inserimento il caso si risolve già con due righe; dopo la registrazione serve la stessa libertà |
+| **Q26** ✅ decisa da Tid, 2026-12-14: **(a)** | **Che cosa dichiara chi registra** (Q13 (a)), ora che anche le sospese diventano movimento | (a) due coppie: righe e totale delle abbinate, righe e totale delle sospese; (b) una coppia su tutto ciò che diventa movimento (il §14.3); (c) una coppia sulle sole abbinate, come oggi | **(a)**: con la quadratura, due coppie fissano la partizione intera (alla fattura, da attribuire, scartate). Con (b) un'abbinata passata a sospesa nel frattempo, o con (c) una sospesa passata a scartata, cambiano dove va il denaro senza che la dichiarazione se ne accorga |
+
+**Decise da Tid il 2026-12-14, Q25 (a) e Q26 (a), con il via alla costruzione.** Range dei changeSet
+`20261214-01 … -26`, occupato subito con file segnaposto: l'altra sessione DB parte da `20261214-27`.
+
+#### 14.9.9 Scostamenti dal disegno, trovati costruendo (2026-12-14)
+
+* **`contabile_corretta_id` resta**, come storia delle correzioni fatte prima del 2b: nessuno la scrive più, e il
+  COMMENT lo dice (`00_schema/20261214-22`). Toglierla rompe la CI da zero: `90_end/20261213-17` (mergiato) ha per
+  `preCondition` le sette righe attive del registro dei lucchetti, compresa la sua, e il runner dei lucchetti rifiuta
+  un trigger che il registro non nomina. Restano anche il suo indice unico e il filtro nella chiave di riuso, che
+  non fermano niente.
+* **Lo stato di registrazione** non è una FK su `id`: il CSV del catalogo delle righe si carica per `codice`, senza
+  id. È `codice_interno_alla_registrazione`, FK su `codice_interno`, che prende l'indice unico che gli mancava
+  (S-A3, la metà dell'indice).
+* **L'ombra di storico** del catalogo delle righe è uno snapshot JSONB: le colonne nuove non la toccano.
+* **L'ordine dei parametri di `fn_ripensa_righe`** è `(p_contabile_id, p_ripensamenti, p_motivo, p_data_contabile)`,
+  non quello del §14.9.5: un parametro con `DEFAULT` sta in coda, e il motivo è obbligatorio.
+* **Il nucleo della registrazione** (`fn_registra_distinta_interna`) è INVOKER e riservato: lo chiamano il verbo
+  della registrazione e quello del ripensamento, l'app non lo esegue. La dichiarazione è facoltativa **solo nel
+  nucleo** (il ripensamento conta da sé ciò che ha appena scritto); nel verbo le quattro dichiarazioni sono
+  obbligatorie, senza `DEFAULT`.
+* **L'esito della registrazione** cambia colonne: `movimenti_creati, righe_postate, righe_da_attribuire,
+  righe_scartate, totale_postato, totale_da_attribuire, esito`. `righe_saltate` esce.
+* **I messaggi** dei sette codici nuovi più `E_CONTABILE_CHIUSURA_SENZA_CONFERMA` hanno gli id `1690 … 1697`. I
+  quattro codici della tardiva e della correzione restano nel catalogo come ritirati, con la data.
+* **L'elenco `vw_incassi_da_risolvere`** porta, oltre alla riga, la testata che serve a cercarla (codice, emittente,
+  centro, ente, data contabile) e la colonna `situazione` (`DA_ATTRIBUIRE`, `NON_NOSTRO`). Per l'app è in sola lettura:
+  i default privileges le davano anche la scrittura, che il changeSet le toglie.
+* **Una fixture pgTAP nuova**, `dbops.fn_pgtap_registra_distinta(p_contabile_id)` (`20_code/dbops/20261214-24`):
+  registra una distinta dichiarando ciò che il nucleo conterebbe, per i test che non provano la dichiarazione. Sostituisce
+  la chiamata a un argomento di `fn_posta_contabile` in sei pgTAP.
+* **`20261214-25` e `-26`** sono l'elenco riscritto sulle check e la superficie delle azioni per riga (D-G2b-1 (a),
+  §14.13); il `-18` passa in `20_code/script` con le due check.
+* **`dbops.fn_pgtap_cancella_pagamenti` ammette ancora `vendite_movimenti`.** Resta di proposito: il guard
+  d'immutabilità ferma anche lei, e `test-registrazione-presidi-v1` lo prova proprio da lì.
+* **⚠️ Un caso deciso da Tid cambia di senso: `vendite/test-fondi-fattura` 14a** (decisione del 2026-08-22). Prima
+  portava la distinta del fondo a `CHIUSA` con un `UPDATE` diretto; ora la chiusura senza registrazione non si dà più
+  (`E_CONTABILE_CHIUSURA_CON_RIGHE_PRONTE`), e il caso registra la distinta col nucleo. Ciò che il caso prova (il fondo
+  eseguito non si cancella) resta; cambia la strada per arrivarci. **Tid conferma.**
+* **Tre pgTAP ritirati**, coi loro oggetti: `test-posta-riga-tardiva-v1`, `test-porta-registrazione-tardiva-v1`,
+  `test-fn-crea-distinta-correzione`. Due nuovi: `test-ripensamento-righe-v1` (27 casi, il 27 da `/verifica-db`) e
+  `test-registrazione-presidi-v1` (14).
+* **Sette pgTAP che il censimento del §14.9.7 non vedeva.** Il `grep` cercava chi chiama i verbi; questi
+  chiudono una distinta a mano, o contano sul catalogo. Li ha trovati la suite intera del dominio col lotto:
+  * `test-contabile-guard-chiusura-v1`: la chiusura pretende la conferma, e la sospesa la ferma come l'abbinata;
+    il caso «con la sospesa la chiusura passa» si rovescia (plan 8 → 11).
+  * `test-stati-contabili-vocabolario` 9-10: `righe_lavorabili` falso anche su `CHIUSA`; il 10, che
+    presidiava la differenza fra le due finali, presidia `is_registrata`.
+  * `test-transizioni-stati-contabili`: `SOSPESA → DA_ATTRIBUIRE` nella matrice, e la chiusura del caso 8 con
+    la conferma.
+  * `test-righe-contabili-guard-dati`: il caso 7 asserisce il codice; la distinta si chiude registrandola.
+  * `test-righe-guard-distinta-vista-dalla-fattura-v1`: DC si chiude registrandola. Le righe miste nascono
+    abbinate, perché una sospesa diventerebbe da attribuire senza fattura e A non la vedrebbe più; i casi 3 e 8
+    rispondono `E_RIGA_CONTABILE_DISTINTA_REGISTRATA`.
+  * `script/test-rubinetto-primo-motivo-v1`: da 72 a 73 siti sull'helper. Il nucleo ripete la validazione e ne
+    solleva il primo motivo.
+  * `test-porta-pagamenti-postura-v1` 13: `format()` rende i booleani come `t`/`f`.
+* **Le due FK nuove verso padri con `attivo`** (`ripensa_riga_id` e `codice_interno_alla_registrazione`) le
+  lega l'automazione ATTIVO nella passata `ci_apply`, come ogni FK: nessuna eccezione. Una riga ripensata non
+  si spegne, né uno stato che un altro stato nomina alla registrazione.
+  `dbops/test-automazione-attivo-senza-filtro-nome-v1` è verde con la passata simulata nel lotto.
+
+#### 14.9.10 Q27 — l'atto del fondo, quando la sua riga si registra come da attribuire (aperta, 2026-12-14)
+
+**Il fatto, sul codice del giro.** Due pezzi mettono a posto l'atto del fondo:
+
+* `trgfn_vendite_contabili_righe_marca_fondo_eseguito` porta l'atto a `ESEGUITO` quando la riga nata dal fondo
+  entra in `POSTATA`;
+* il sync dei fondi non tocca le righe sotto una distinta registrata.
+
+Se la riga del fondo è sospesa quando la distinta si registra, diventa `DA_ATTRIBUIRE`, e l'atto resta
+`ASSEGNATO`. Se poi la si ripensa verso la fattura, la destinazione è una riga **nuova**, che non porta il legame
+col fondo: l'atto resta `ASSEGNATO` finché un reset non lo porta ad `ANNULLATO` (`test-fondi-fattura` 14a).
+Prima del 2b la tardiva registrava **la riga originale**, e l'atto passava a `ESEGUITO`. Il caso esiste solo se
+qualcuno sospende la riga di un fondo prima di registrare.
+
+| Strada | Che cosa | Costo |
+| --- | --- | --- |
+| (a) | La riga di un fondo non si sospende: il fondo è un trasferimento che scrive il sistema, e un dubbio si risolve sull'atto, non sulla riga | Un guard o una riga di matrice sulle righe d'origine fondo; da verificare che nessun gesto oggi la sospenda per un motivo vero |
+| (b) | Il ripensamento porta il legame col fondo alla destinazione `FATTURA` sulla stessa fattura, e il trigger la riconosce | Il legame del fondo nel `meta` della riga diventa un contratto del ripensamento |
+| (c) | Si accetta: l'atto resta `ASSEGNATO` finché il reset lo annulla | Un fondo il cui denaro è arrivato alla fattura non si dice mai eseguito |
+
+**Raccomandazione: (a)**, da confermare dopo aver letto chi sospende oggi una riga del fondo. Con (a) il caso
+non nasce; con (b) il modello porta un'eccezione per il fondo dentro il verbo generale. Non è di questo giro: è
+del giro 4, quello delle sistemazioni e dei fondi.
+
+### 14.10 La richiesta al team BE/FE del giro 2b
+
+Il percorso intero, dal service al test. L'elenco è chiuso sui file sotto, presi con `grep` il 2026-12-14. I gesti sono
+quelli che il team ha censito al §10.2.
+
+* **R-G2b-1, la registrazione.** `pagamenti_service.registra_distinta` → `PagamentiRepository` (riga ~2337) chiama
+  `pagamenti.fn_posta_contabile(p_contabile_id, p_righe_abbinate, p_totale_abbinate, p_righe_sospese,
+  p_totale_sospese)`: la dichiarazione ha **due coppie ed è obbligatoria** (Q26 (a)). Il payload passa da
+  `righe_attese`/`totale_atteso` facoltativi a quattro campi obbligatori; `views.py` (~623) li dichiara.
+  L'esito ha `righe_da_attribuire`, `righe_scartate` e `totale_da_attribuire`, mentre `righe_saltate` esce: si
+  adeguano `types.py` (~243), `RegistraDistintaDialog.vue` (che oggi spedisce i due numeri), i test
+  `test_pagamenti_service.py` (~322-458) e `test_distinte_api.py` (~290-383). La registrazione **chiude sempre**:
+  le sospese diventano incasso da attribuire, l'esito è `POSTATA` o `NULLA_DA_POSTARE`.
+* **R-G2b-2, la tardiva si ritira.** `fn_posta_riga_tardiva` non esiste più. Si ritirano l'endpoint
+  `ApiRigaRegistra` (`POST righe/<id>/registra/`), il service `registra_riga_tardiva`, il repository
+  `posta_riga_tardiva` (con la query a ~538) e, a video, «Abbina e registra» in `CodaRigheSearchTable.vue`,
+  `DistintaDrawer.vue`, `useAzioniRigaContabile.js`, `vocabolari.js` e `constants.js`. Il testo di
+  `ValidaDistintaDialog.vue` («le sospese hanno un futuro: la tardiva») diventa: le sospese, registrando, diventano
+  incasso da attribuire.
+* **R-G2b-3, la correzione si ritira.** `fn_crea_distinta_correzione` non esiste più. Si ritirano l'endpoint
+  `ApiDistintaCorreggi` (`POST distinte/<id>/correggi/`), il service `correggi_distinta`, il repository
+  `crea_distinta_correzione` (~2434) e `CorreggiDistintaDialog.vue`.
+* **R-G2b-4, il ripensamento (nuovo).** `pagamenti.fn_ripensa_righe(p_contabile_id, p_ripensamenti jsonb, p_motivo,
+  p_data_contabile DEFAULT NULL)` chiede l'azione `registra_distinta`, come la registrazione, e nessun livello
+  d'area: l'endpoint chiede la stessa cosa (corretto da `/verifica-db`, §14.12). `p_ripensamenti` è un
+  array di `{contabile_riga_id, destinazioni}`, e ogni destinazione è una di queste tre:
+  * `{tipo: FATTURA, importo, fattura_id, scadenza_id, forzata, motivo_forzatura}`;
+  * `{tipo: DA_ATTRIBUIRE, importo, motivo}`;
+  * `{tipo: NON_NOSTRA, importo}`.
+
+  Una riga può andare a più destinazioni (Q25 (a)), e la somma è l'importo della riga. Il verbo ritorna
+  `distinta_id, distinta_codice, righe_ripensate, righe_create, movimenti_creati, esito`, con la distinta nuova già
+  `CHIUSA`. È il gesto che prende il posto di tardiva e correzione, a video sulla distinta registrata e
+  sull'elenco di R-G2b-6.
+* **R-G2b-5, la scartata chiusa (nuovo).** `pagamenti.fn_chiudi_scartata(p_contabile_riga_id, p_esito, p_nota
+  DEFAULT NULL)`, dove `p_esito` vale `RESTITUITA` o `SPIEGATA`. Stessa azione, nessun livello, ritorna l'id della
+  riga, e si scrive una volta sola.
+* **R-G2b-6, l'elenco degli incassi da risolvere (nuovo).** `pagamenti.vw_incassi_da_risolvere`, in sola lettura e
+  con la RLS di chi legge. Colonne: `contabile_riga_id, contabile_id, contabile_codice, emittente_soggetto_ruolo_id,
+  centro_riscossione_id, ente_incasso_id, data_contabile, riferimento_ente, data_pagamento, data_valuta,
+  data_operazione, importo, motivo_sospeso, situazione` (`DA_ATTRIBUIRE`, `NON_NOSTRO`),
+  `chiusura_scarto_blocco_reason, chiusura_scarto_blocco_reason_key` (D-G2b-1 (a): il motivo per cui lo scarto non si
+  chiude; vuote sulla scartata, `NON_SCARTATA` sul denaro da attribuire). Ogni riga dell'elenco si ripensa: «ripensa»
+  è sempre acceso. Da qui partono R-G2b-4 e R-G2b-5.
+* **R-G2b-7, i gesti sulla riga sotto una `CHIUSA`.** Sospendi, scarta, riprendi e abbina ora rispondono
+  `E_RIGA_CONTABILE_DISTINTA_REGISTRATA` (Q20 (a)). Sotto una distinta registrata quei bottoni si spengono, e al loro
+  posto c'è «ripensa» (e «chiudi lo scarto» sulla scartata), accesi o spenti dalla superficie di R-G2b-12, non dallo
+  stato della riga.
+* **R-G2b-8, i codici.** Nuovi, da portare nella tassonomia:
+  * `E_CONTABILE_CHIUSURA_SENZA_CONFERMA`, `E_RIGA_CONTABILE_SENZA_MOVIMENTO`, `E_RIGA_CONTABILE_COLONNA_DEL_VERBO`
+    (TECNICO);
+  * `E_RIGA_CONTABILE_DISTINTA_REGISTRATA`, `E_MOVIMENTO_IMMUTABILE`, `E_RIGA_CONTABILE_NON_RIPENSABILE`,
+    `E_RIGA_CONTABILE_SCARTO_NON_CHIUDIBILE` (CONFLITTO_STATO);
+  * `E_RIGA_CONTABILE_RIPENSAMENTO_NON_QUADRA` (DATO_ERRATO).
+
+  Ritirati: `E_CONTABILE_CORREZIONE_NON_REGISTRATA`, `E_CONTABILE_GIA_CORRETTA`, `E_RIGA_CONTABILE_TARDIVA_STATO`,
+  `E_RIGA_CONTABILE_TARDIVA_DISTINTA_NON_REGISTRATA`. Cambiano testo `E_CONTABILE_CHIUSURA_CON_RIGHE_PRONTE`,
+  `E_CONTABILE_DICHIARAZIONE_NON_CORRISPONDE` (che ora nomina abbinate o sospese) e `E_SISTEMAZIONE_ANNULLO_NON_AMMESSO`
+  («si ripensano le righe»). `error_policies_generated.py` si rigenera, `error_messages_fallback.py` si allinea.
+* **R-G2b-9, i test Django.** `tests/db/test_validata_e_tardiva_db.py` prova la tardiva: si ritira o si riscrive sul
+  ripensamento. `tests/services/test_validata_e_tardiva.py` fa lo stesso lato service. `tests/db/test_rate_lista_db.py`
+  (~147, ~494) chiama `fn_posta_contabile` con un argomento solo: passa la dichiarazione o usa
+  `dbops.fn_pgtap_registra_distinta`.
+* **R-G2b-10, i lettori del movimento.** Nessuno da adeguare: `fattura_id` e `billing_account_id` di
+  `vendite_movimenti` ora possono essere vuoti (il movimento da attribuire), ma il BE e il FE non leggono la tabella
+  direttamente (R-3, §10.2).
+* **R-G2b-11, `righe_lavorabili` non vuol più dire «annullata»** (da `/verifica-db`, §14.12). Dal giro 2b la
+  bandiera è falsa anche su `CHIUSA` (Q20 (a)): l'annullata è `righe_lavorabili` falsa **e** `is_registrata` falsa,
+  la registrata è `is_registrata` vera. Censisci i lettori di `righe_lavorabili` (`stato_righe_lavorabili`,
+  `contabile_righe_lavorabili`) che contano su «falsa = annullata». Già noti, presi con `grep` il 2026-12-14:
+  `DistintaDrawer.vue` (~157 e ~635: il riquadro «annullata», che comparirebbe su ogni distinta registrata; ~398),
+  `CodaRigheSearchTable.vue` (~116), `useAzioniRigaContabile.js` (~178), `pagamenti_repository.py` (~164, ~430, e il
+  filtro delle code a ~1786), `types.py` (~45, ~195), `tests/db/test_validata_e_tardiva_db.py` (~419). Dove serve
+  distinguere le due finali, il repository espone anche `is_registrata` del catalogo degli stati. Le descrizioni di
+  `E_RIGA_CONTABILE_DISTINTA_ANNULLATA` e `E_RIGA_CONTABILE_DISTINTA_FINALE` sono cambiate nel catalogo:
+  `error_policies_generated.py` si rigenera (come R-G2b-8).
+* **R-G2b-12, la superficie delle azioni per riga (nuovo, D-G2b-1 (a), §14.13).**
+  `pagamenti.vw_vendite_contabili_righe_azioni`, in sola lettura e con la RLS di chi legge: `contabile_riga_id,
+  contabile_id, ripensamento_blocco_reason, ripensamento_blocco_reason_key, chiusura_scarto_blocco_reason,
+  chiusura_scarto_blocco_reason_key`. È la superficie delle voci `RIPENSA_RIGA_CONTABILE` e
+  `CHIUDI_SCARTO_RIGA_CONTABILE` del registro `config.azioni_riga` (linee-guida-sql §12.5.7). Che cosa cambia:
+  * il drawer della distinta registrata (`frontend/src/pagamenti/components/DistintaDrawer.vue`,
+    `frontend/src/pagamenti/composables/useAzioniRigaContabile.js` col suo `.spec.js`) e il repository che lo serve
+    (`backend/apps/pagamenti/db/pagamenti_repository.py`, `backend/apps/pagamenti/types.py`) leggono da qui, per `contabile_riga_id` o `contabile_id`, se
+    «ripensa» e «chiudi lo scarto» sono spenti e perché: `NULL` = acceso. Nessuna regola scritta lato BE/FE sullo stato
+    della riga;
+  * ⚠️ **una riga assente dalla vista vuol dire «nessuna azione»**: la vista mette la distinta in `JOIN`, e chi vede
+    la riga solo dall'emittente della fattura non la trova (il verbo gli risponderebbe «distinta non trovata»);
+  * le voci delle `reason_key` in `frontend/src/locales/it.json` e `frontend/src/locales/en.json`, accanto a
+    `pagamenti.righe.elimina_reason`, una per motivo: `pagamenti.righe.ripensa_reason.{distinta_non_registrata,
+    non_attiva, storno, gia_ripensata, scarto_chiuso, stato}` e `pagamenti.righe.chiudi_scarto_reason.{distinta_non_registrata,
+    non_attiva, non_scartata, gia_chiusa, ripensata}`;
+  * il rifiuto dei verbi non cambia codice: `E_RIGA_CONTABILE_NON_RIPENSABILE` e
+    `E_RIGA_CONTABILE_SCARTO_NON_CHIUDIBILE`, col `reason` nel contesto e, ora, l'elenco `motivi` della check;
+  * per il guard delle colonne (TECNICO) i motivi `ESITO_GIA_SCRITTO` e `RIGA_NON_SCARTATA` diventano quelli della
+    check, più `STATO_CAMBIATO`: nessun lettore BE noto.
+* **Chi cambia per primo:** il DB. Fra l'applicazione del giro e R-G2b-1 … 3, la registrazione dalla maschera
+  fallisce, perché la chiamata a tre argomenti non esiste più, e la tardiva e la correzione rispondono «funzione
+  inesistente». È il costo accettato di «rotture BE ok» in sviluppo.
+
+### 14.11 La prova sullo scratch, e ciò che resta a Tid (2026-12-14)
+
+* **Il lotto** `20261214-01 … -24` (senza `-25`/`-26`), con `scripts/prova_changeset.py`:
+  * passa, e il catalogo dopo il `ROLLBACK` è identico;
+  * i seed del giro (cataloghi degli stati, otto codici e messaggi, quattro ritiri, le righe della postura) sono
+    simulati da uno YAML nello scratchpad, rigenerato dopo l'ultima modifica dei CSV;
+  * la preCondition di `90_end/20261214-23` lo scratch la legge prima del lotto, e lì risulta falsa come atteso.
+* **`plpgsql_check`** su ogni funzione toccata: pulito. Resta l'avviso STABLE su
+  `fn_check_riga_contabile_eliminabile_su_distinta`, che c'è già su dbdev.
+* **I pgTAP**, col runner proprietario dello scratch:
+  * verdi i due nuovi e quelli adeguati: `test-fn-posta-contabile` 24/24, `test-ripensamento-righe-v1` 27/27 (26 più uno da `/verifica-db`, §14.12),
+    `test-righe-distinta-annullata-congelate-v1` 22/22, `test-distinta-giro-2a-v1` 32/32, `test-porta-pagamenti-verbi-v1`
+    13/13, `test-fondi-fattura` 21/21, `test-sistemazione-annullo-riporto` 13/13, i sei passati alla fixture, la
+    numerazione (con i due rossi che c'erano già, #18/#19), i vicini del sync e del fondo;
+  * rossi **del proprietario per costruzione**: `test-porta-pagamenti-postura-v1` 5 … 12;
+  * `test-registrazione-presidi-v1` è 13/14 solo con la RLS forzata: sotto `FORCE` la policy parla prima del CHECK
+    del caso 7, mentre senza `FORCE`, cioè la condizione vera, il caso passa.
+* **I cancelli** (forme, COMMENT al presente, letterali, timestamp, runOnChange, preCondition dei seed, v1
+  congelato, DDL dei trigger, GRANT a lotti, preambolo e testo-catalogo dei pgTAP) passano.
+* **La suite col lotto** (2026-12-14): i 52 pgTAP che nominano il dominio, più 40 presidi che contano sul catalogo
+  intero. In coda al lotto è simulata la passata ATTIVO di `ci_apply`. Dopo le correzioni del §14.9.9 restano
+  rossi solo i casi del proprietario: `postura` 5-9, 11 e 12, `vista-dalla-fattura` 2 e 4 (rossi già prima del
+  lotto), `registrazione-presidi` 14.
+* **Le guide** (`guide_coinvolte.py` sul giro), riallineate in questo giro: `gestione-dei-pagamenti`,
+  `architettura-permessi-e-autorizzazioni`, `contratto-guc-app`, `pgtap-come-si-scrive-un-test`, più
+  `postgresql/parametri-personalizzati-(GUC)` (nel prefisso `app.*` non resta nessuna porta) e la riga
+  `pagamenti` della mappa concentrica.
+* **Le pagine `manual/`**: sette nuove, due cancellate, 34 riallineate. Finché la doc auto-generata non si
+  rigenera:
+  * due stub sotto `pagamenti/funzioni/` includono le pagine cancellate, e la build fallisce;
+  * gli indici dello schema linkano le due funzioni ritirate;
+  * i link verso le schede dei sette oggetti nuovi sono rotti.
+* **Fuori dal perimetro DB**: `docs/it/backend/pagamenti/manual/api_pagamenti.md` descrive ancora la tardiva e la
+  correzione, che il BE espone finché R-G2b-2 e R-G2b-3 non le ritirano. Si allinea con loro.
+* [x] **Tid** (2026-12-14: applicato, pgTAP come previsto, verifica eseguita, doc rigenerata):
+  * applica il giro;
+  * lancia come app (`testpgtap.sh`) almeno `test-porta-pagamenti-postura-v1`, `test-registrazione-presidi-v1`,
+    `test-ripensamento-righe-v1`, `test-fn-posta-contabile`, `test-righe-distinta-annullata-congelate-v1`,
+    `test-righe-guard-distinta-vista-dalla-fattura-v1` (il caso esiste solo come app), `test-rls-perimetro`, e
+    la suite di `pagamenti`, `vendite`, `script` e `dbops`;
+  * conferma il caso 14a di `test-fondi-fattura` (§14.9.9);
+  * lancia come app anche `config/test-azioni-riga-registro-v1` e `script/test-rubinetto-primo-motivo-v1` (D-G2b-1,
+    §14.13);
+  * rigenera la doc auto-generata. `/verifica-db` è fatta (§14.12).
+
+### 14.12 `/verifica-db` del giro 2b (2026-12-14)
+
+Sessione nuova, sul lavoro non committato; nessun changeSet `20261214-*` è applicato, né su dbdev né sullo scratch
+(`databasechangelog`). I corpi riscritti (i tre guard della distinta, la check dell'eliminabilità, i guard della riga e
+della rata, il mirror, la conferma della sistemazione, il sync del fondo, la registrazione) sono confrontati con
+`pg_get_functiondef` di dbdev: cambiano solo dove il giro lo dice. Censiti sul catalogo: i lettori della GUC della
+tardiva e degli oggetti ritirati (tutti nel giro, più il filtro di `fn_get_or_create_vendite_contabile`, che resta per
+§14.9.9), i lettori DB di `righe_lavorabili` (i tre del §14.9.1), i corpi `BEGIN ATOMIC` (nessuno), le viste e le policy
+(nessuna legge la bandiera). `btree_gist`, che il vincolo di esclusione pretende, nasce nella baseline: regge da zero.
+
+**Corretto:**
+
+* **un ramo provato a vuoto**: lo storno senza capienza (§14.9.5, il passaggio dello storno in `guard_rata`) non lo
+  attraversava nessun caso, perché `test-ripensamento-righe-v1` non usava rate e il guard esce subito su
+  `scadenza_id` vuota. Ora F1 ha due rate e RA salda la prima: il ripensamento del caso 10 passa solo grazie al
+  passaggio dello storno, e il caso 27 asserisce lo storno sulla rata e la rata di nuovo da pagare (70: la sospesa
+  attribuita a F1 senza rata va alla rata più vecchia, Q14). **Prova del rosso**: col mutante di `guard_rata` senza
+  il passaggio, il test si ferma al caso 10. Il test passa da 26 a 27 casi;
+* **una garanzia ritirata non censita lato applicativo**: «`righe_lavorabili` falsa vuol dire annullata». Il §14.9.1
+  l'ha vista nei tre lettori DB; il BE e il FE la leggono allo stesso modo (il riquadro «annullata» del drawer, il
+  filtro delle code). Richiesta **R-G2b-11** (§14.10);
+* le descrizioni di `E_RIGA_CONTABILE_DISTINTA_ANNULLATA` e `E_RIGA_CONTABILE_DISTINTA_FINALE` nel catalogo dicevano
+  ancora che `righe_lavorabili = false` è l'annullata, e che CHIUSA e ANNULLATA sono opposte per le righe. Ora
+  dicono le due bandiere e il codice che risponde sotto la registrata;
+* il COMMENT di `contabile_corretta_id` (`00_schema/20261214-22`) raccontava la storia del gesto («Quel gesto non
+  esiste più»), contro linee-guida-sql §5d: ora dice al presente che cosa custodisce e che nessun verbo la scrive;
+* R-G2b-4 e R-G2b-5 promettevano al BE il livello `TUTTO`, che i due verbi non chiedono: il disegno (§14.9.5) e il
+  codice chiedono la sola azione `registra_distinta`, come la registrazione. L'endpoint chiede ciò che chiede il
+  guard;
+* le guide: `fatturazione` (coerente salvo Q27) e `termini-di-pagamento` (coerente) entrano nella riga «Guide
+  verificate» (§14.9).
+
+**La prova** (lotto `00_schema/20261214-01 … -03, -22`, `20_code/… -04 … -21, -24`, i seed simulati rigenerati dai CSV
+dopo le correzioni, `90_end/20261214-23`, la passata ATTIVO simulata; runner proprietario dello scratch): l'estratto
+gira per intero e il catalogo dopo il `ROLLBACK` è identico. `test-ripensamento-righe-v1` 27/27,
+`test-righe-distinta-annullata-congelate-v1` 22/22, `test-fn-posta-contabile` 24/24, `test-registrazione-presidi-v1`
+13/14 (il 14, del proprietario, §14.11). La preCondition di `90_end/20261214-23` sullo scratch è falsa prima del lotto,
+come atteso.
+
+**D-G2b-1 — decisa (a) da Tid il 2026-12-14, costruita al §14.13: le azioni per riga del ripensamento e della
+chiusura dello scarto, dalla stessa check.** Il
+ripensamento e la chiusura dello scarto sono azioni **per riga**: l'elenco `vw_incassi_da_risolvere` e il drawer della
+distinta registrata le propongono (R-G2b-6, R-G2b-7), i due verbi le rifiutano. Oggi il predicato è scritto a mano
+quattro volte: «è uno scarto» (stato lavorato, senza movimento, senza esito alla registrazione) in
+`trgfn_vendite_contabili_righe_guard_colonne_verbo`, `fn_ripensa_righe`, `fn_chiudi_scartata` e nella vista; «già
+ripensata» (una riga la nomina in `ripensa_riga_id`) in tre. Oggi coincidono; è la divergenza che linee-guida-sql
+§12.5 e §12.6 vietano, e il FE, per accendere «ripensa» su una riga `POSTATA` del drawer, dovrebbe scriverne una
+quinta copia. Strade: (a) due building block per riga, `script.fn_check_riga_ripensabile(<riga>)` e
+`script.fn_check_scarto_chiudibile(<riga>)`, coi motivi ordinati di oggi (§12.5.1); i verbi li sollevano con
+`fn_raise_primo_motivo_se_presente`, la vista e la lettura delle righe ne portano il primo motivo (`reason`,
+`reason_key`), e il guard delle colonne legge la seconda. Si fa ora, prima dell'applicazione: i changeSet non sono
+applicati, e R-G2b-4 … 7 si scrivono già sulla forma giusta; (b) resta com'è, e il FE accende i bottoni dalla
+`situazione` della vista e dallo stato della riga. Raccomandazione: **(a)**: è la forma che il §12.5 prescrive, e con
+(b) il FE copia la regola.
+
+
+### 14.13 D-G2b-1 (a), la costruzione (2026-12-14)
+
+Tid ha deciso (a) e chiesto di costruire le due check. Nessun changeSet del giro è applicato: si riscrivono i file.
+
+| ChangeSet | Che cosa |
+| --- | --- |
+| `20_code/script/20261214-18` (prende il numero della vista, che si sposta) | `script.fn_check_riga_ripensabile(<riga>)` e `script.fn_check_scarto_chiudibile(<riga>)`: `STABLE`, `INVOKER`, `[]` o un motivo `{codice, reason, reason_key, dettaglio, valori}`, i motivi di oggi nello stesso ordine, ognuno accanto alla sua condizione. Codici già a catalogo, nessuno nuovo |
+| `-16`, `-17` | i verbi chiamano la check dopo il lucchetto e ne sollevano il primo motivo con `fn_raise_primo_motivo_se_presente` (`reason` nel contesto, come prima). Nel ripensamento restano solo `NON_DELLA_DISTINTA` e `RIPETUTA`, che parlano dell'elenco ricevuto |
+| `-09` | il guard delle colonne, sul ramo dell'esito, legge `fn_check_scarto_chiudibile(OLD.id)` e ne porta il primo motivo nel dettaglio di `E_RIGA_CONTABILE_COLONNA_DEL_VERBO`. Restano suoi `ESITO_SOLO_DAL_VERBO`, `ESITO_ASSENTE` e `STATO_CAMBIATO` (lo stato cambiato insieme all'esito: la check legge quello di prima). Ora rifiuta l'esito anche su una riga eliminata, ripensata o sotto una distinta non registrata, cioè ovunque il verbo lo rifiuta |
+| `-25` | `vw_incassi_da_risolvere` (il vecchio `-18`): una riga c'è se la check del ripensamento risponde vuoto e non chiede la fattura; in più le due colonne della chiusura dello scarto. Le colonne del ripensamento no: nell'elenco ogni riga si ripensa |
+| `-26` | `pagamenti.vw_vendite_contabili_righe_azioni`, la superficie delle due azioni: una riga per riga contabile, la distinta in `JOIN`, le due coppie di colonne. `security_invoker`, `SELECT` all'app |
+| `azioni_riga.csv` | voci 23 `RIPENSA_RIGA_CONTABILE` e 24 `CHIUDI_SCARTO_RIGA_CONTABILE` (id esplicito; il massimo era 22 su dbdev e sullo scratch) |
+
+**Una scelta, confermata da Tid il 2026-12-14.** Una riga che non si legge risponde `[]`, come `fn_check_decisione_iscrizione`
+(«decide il chiamante»), e non `E_RIGA_CONTABILE_NON_TROVATA` come `fn_check_riga_contabile_eliminabile`: i verbi la
+chiamano su una riga già presa e nel perimetro, il guard sulla riga che si scrive, le viste su righe visibili. Il solo
+punto in cui `[]` sarebbe un fail-open è la riga che si vede dalla fattura e non dalla distinta: la superficie mette
+la distinta in `JOIN`, e quella riga non c'è (R-G2b-12 lo dice al BE).
+
+**pgTAP.** `test-ripensamento-righe-v1` passa da 27 a 30 casi: la superficie su cinque righe, una per motivo (già
+ripensata, scarto chiuso, distinta non registrata, storno, scartata aperta senza motivi), la `reason_key`, e l'elenco
+che porta il motivo della chiusura. `test-rubinetto-primo-motivo-v1` passa da 73 a 75 siti (i due verbi).
+`test-porta-pagamenti-postura-v1` 13 prova anche la superficie (sola lettura, `PUBLIC` niente).
+
+**La prova** (lo stesso lotto del §14.12 con `script/-18`, `-25`, `-26`, il seed simulato rigenerato dai CSV con le
+voci 23 e 24): estratto per intero, catalogo identico dopo il `ROLLBACK`. Verdi: `test-ripensamento-righe-v1` 30/30,
+`config/test-azioni-riga-registro-v1` 8/8, `script/test-rubinetto-primo-motivo-v1` 7/7,
+`dbops/test-vw-codici-errore-motivo-nominato` 10/10, `dbops/test-vw-funzioni-check-codici-sotto-jit-v1` 5/5,
+`dbops/test-presidi-codici-corpo-leggibile-v1` 11/11, `script/test-catalogo-messaggi-errore-completo` 7/7. Rossi
+del proprietario, per costruzione: `test-registrazione-presidi-v1` 14, `test-porta-pagamenti-postura-v1` 5 … 9, 11,
+12 (la testata del test lo dice). Il registro 2 era rosso alla prima corsa: le due viste dicevano
+`security_invoker = on`, che il catalogo conserva come `on`, e il presidio cerca `true`. Corretto.
+
+**Guide verificate** (`guide_coinvolte.py` sui file del cantiere): `gestione-dei-pagamenti` **guida indietro**,
+riallineata (la vista delle azioni e le due check nell'header, il paragrafo «Per chi sviluppa»); `righe-del-documento`
+e `modello-documento-di-vendita` coerenti (citano il registro senza contarne le voci); le altre arrivano dai building
+block comuni (`fn_log_and_raise_error`, `fn_guard_azione`, `fn_utente_di_sessione`) e non parlano di questi oggetti.
+Pagine `manual/` nuove: le due check e la superficie; riallineate: i due verbi, il guard delle colonne, l'elenco.
+
+**Applicato** (Tid, 2026-12-14): `databasechangelog` di dbdev porta `20261214-01 … -26` (con `script/-18`, `-25`,
+`-26`), il seed `20261027-25` rieseguito e il `ci_apply` `20260205-41`. Tutti i file del cantiere erano nella forma
+provata prima dell'apply; sul catalogo le due viste sono `security_invoker=true`, la superficie ha la distinta in
+`JOIN`, il verbo e il guard chiamano le check, il registro ha le voci 23 e 24. Restano a Tid i pgTAP come app
+(§14.11, più i due di questo paragrafo), il caso 14a e la doc rigenerata.

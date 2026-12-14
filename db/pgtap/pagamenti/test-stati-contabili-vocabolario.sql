@@ -14,8 +14,8 @@
 -- 5) ⚠️ richiede_abbinamento non è derivabile da is_final
 -- 7) ⭐ lavorata: non lavorati SOLO IMPORTATA e DA_ABBINARE (D20-a)
 -- 8) ⭐ is_registrabile: SOLO VALIDATA (D20-d)
--- 9) ⭐ righe_lavorabili: false SOLO su ANNULLATA (D-1, 2026-09-30)
--- 10) ⚠️ righe_lavorabili non è derivabile da is_final
+-- 9) ⭐ righe_lavorabili: false su ANNULLATA e CHIUSA (D-1; CHIUSA dal 2026-12-14, Q20 (a))
+-- 10) ⭐ is_registrata: SOLO CHIUSA, ed e' finale
 -- 6) C-8: codice_interno è obbligatorio su entrambi i cataloghi
 --
 -- Scopo:
@@ -29,6 +29,10 @@
 --    volesse derivare l'obbligo di abbinamento da `is_final`, questo test dice
 --    perché non si può — POSTATA e SCARTATA sono entrambe finali e vogliono cose
 --    opposte.
+--  - Rev 2026-12-14 (giro 2b della revisione pagamenti): sotto una CHIUSA
+--    nessuna riga si lavora piu' (Q20 (a)), si ripensa; il 9 la aggiunge e il
+--    10, che presidiava la differenza fra le due finali, presidia ora
+--    is_registrata, la bandiera che le distingue.
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -138,35 +142,34 @@ SELECT is(
 );
 
 -- ============================================================
--- 9) ⭐ D-1 (2026-09-30) — `righe_lavorabili`: false SOLO su ANNULLATA
+-- 9) ⭐ D-1 — `righe_lavorabili`: false sotto le due finali
 --   La leggono la quinta mossa del guard sulle righe, la check di
 --   eliminabilita', la coda del riconciliatore e il frontend. Uno stato in
 --   piu' a false congela le righe di un documento vivo; uno in meno riapre
---   quelle di un documento che «non e' mai successo».
---   brief-db-righe-distinta-annullata-fuori-dalle-code §3.
+--   quelle di un documento che «non e' mai successo» (ANNULLATA) o gia'
+--   registrato (CHIUSA: una riga registrata non si modifica, si ripensa).
 -- ============================================================
 SELECT is(
   (SELECT array_agg(codice_interno ORDER BY codice_interno)
      FROM pagamenti.vendite_contabili_stati
     WHERE righe_lavorabili IS NOT TRUE),
-  ARRAY['ANNULLATA']::text[],
-  'D-1: le righe non si lavorano piu'' solo sotto una ANNULLATA'
+  ARRAY['ANNULLATA', 'CHIUSA']::text[],
+  'D-1: le righe non si lavorano piu'' sotto una ANNULLATA e sotto una CHIUSA'
 );
 
 -- ============================================================
--- 10) ⚠️ La bandiera NON e' derivabile da is_final
---   Il presidio della decisione di forma: CHIUSA e ANNULLATA sono entrambe
---   finali e vogliono cose opposte per le righe — sotto la CHIUSA la
---   registrazione tardiva e «Riprendi» restano vivi. Se un giorno qualcuno
---   volesse leggere is_final al posto della bandiera, questo test dice
---   perche' non si puo'.
+-- 10) ⭐ `is_registrata`: SOLO CHIUSA
+--   CHIUSA e ANNULLATA sono entrambe finali e congelano le righe, ma solo la
+--   prima ha prodotto i movimenti: la leggono il guard della chiusura, quello
+--   della validazione (l'annullo e' «finale e non registrata»), il
+--   ripensamento, la scartata chiusa e l'elenco degli incassi da risolvere.
 -- ============================================================
 SELECT is(
-  (SELECT array_agg(codice_interno ORDER BY codice_interno)
+  (SELECT array_agg(codice_interno || ' finale=' || is_final::text ORDER BY codice_interno)
      FROM pagamenti.vendite_contabili_stati
-    WHERE is_final AND righe_lavorabili),
-  ARRAY['CHIUSA']::text[],
-  'D-1: CHIUSA e'' finale ma le sue righe si lavorano ancora — is_final non risponde alla domanda'
+    WHERE is_registrata IS TRUE),
+  ARRAY['CHIUSA finale=true']::text[],
+  'is_registrata: solo CHIUSA, ed e'' finale'
 );
 
 SELECT * FROM finish();

@@ -184,7 +184,7 @@ SELECT is(
     (SELECT count(*)::int FROM pg_proc p
       WHERE regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~ 'fn_raise_primo_motivo_se_presente\s*\('
         AND p.proname <> 'fn_raise_primo_motivo_se_presente'),
-    72,
+    75,
     -- ⚠️ 2026-09-09: da 10 a 16. E' un'uguaglianza ESATTA, non una soglia:
     --   scende se una bonifica viene disfatta (ed e' il test che ha morso nella
     --   prova per mutazione), sale se qualcuno ne bonifica un'altra senza
@@ -434,7 +434,18 @@ SELECT is(
     --   brief-db-revisione-magazzino: il verbo vendite.fn_annulla_reso
     --   (20261211-19), che solleva il primo motivo di
     --   script.fn_check_reso_annullabile (-18) al posto dei suoi due IF EXISTS.
-    'le settantadue funzioni bonificate chiamano l''helper');
+    -- ⭐ 2026-12-14: da 72 a 73. Un sito NUOVO sull'helper col giro 2b di
+    --   brief-db-revisione-pagamenti: il nucleo della registrazione
+    --   pagamenti.fn_registra_distinta_interna (20261214-14), che al momento
+    --   di registrare ripete la validazione e ne solleva il primo motivo
+    --   (script.fn_check_contabile_validabile): dopo la registrazione nessuna
+    --   riga si lavora piu'.
+    -- ⭐ 2026-12-14: da 73 a 75. Due siti NUOVI sull'helper con D-G2b-1 (a)
+    --   dello stesso giro: i verbi pagamenti.fn_ripensa_righe (20261214-16) e
+    --   pagamenti.fn_chiudi_scartata (-17), che sollevano il primo motivo di
+    --   script.fn_check_riga_ripensabile e script.fn_check_scarto_chiudibile
+    --   (20_code/script/20261214-18) al posto delle loro CASE scritte a mano.
+    'le settantacinque funzioni bonificate chiamano l''helper');
 
 -- 6) ⚠️ Il marcatore non e' troppo LARGO. vendite.fn_cleanup_fatture_by_ids
 --    solleva un codice LETTERALE e dal primo motivo legge solo un valore per la

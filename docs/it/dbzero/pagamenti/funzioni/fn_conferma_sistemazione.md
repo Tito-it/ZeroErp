@@ -43,9 +43,8 @@ BEGIN
     PERFORM script.fn_guard_livello_area(v_utente, 'pagamenti', 'TUTTO');
 
     -- Le GUC che dentro un verbo DEFINER aprirebbero una porta «GUC +
-    -- proprietario» si spengono all'ingresso: la tardiva sulla distinta
-    -- finale, il DELETE delle righe contabili, il reset del lotto.
-    PERFORM set_config('app.registrazione_tardiva_riga_id', '', true);
+    -- proprietario» si spengono all'ingresso: il DELETE delle righe
+    -- contabili, il reset del lotto.
     PERFORM set_config('zeroerp.allow_contabile_riga_delete_override', '', true);
     PERFORM set_config('zeroerp.maintenance_reset_lotto_draft', '', true);
 

@@ -1,0 +1,71 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL MOVIMENTO DA ATTRIBUIRE: senza fattura ne' cliente, solo se nato da una riga
+#   Brief: brief-db-revisione-pagamenti §14.9.4 (giro 2b), Q8 (d) con (d1).
+#
+#   Una SOSPESA registrata e' denaro arrivato di cui non si sa ancora il
+#   cliente: diventa un movimento senza fattura ne' cliente. Le due colonne
+#   perdono il NOT NULL, e due CHECK dicono che cosa il modello ammette:
+#     - mancano tutte e due o nessuna (num_nulls 0 o 2);
+#     - senza fattura solo un movimento nato da una riga (che dice la
+#       distinta, e quindi l'azienda).
+#
+#   ⚠️ GARANZIA RITIRATA: «ogni movimento ha una fattura e un cliente». Il
+#      censimento dei lettori DB e' nel brief (§14.9.4): i saldi, il nucleo
+#      delle rate, le due viste entrano per uguaglianza sulla fattura o sulla
+#      rata, e un NULL non entra in nessuna chiave. Mirror, policy e guard di
+#      perimetro si adeguano in 20_code 20261214-11 e -13.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/pagamenti/20261214-03-alter-vendite-movimenti-da-attribuire-mctit.yaml
+
+  - changeSet:
+      id: 20261214-03-alter-vendite-movimenti-da-attribuire
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il movimento da attribuire: fattura_id e billing_account_id nullable, insieme, solo su un
+        movimento nato da una riga.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE pagamenti.vendite_movimenti
+                ALTER COLUMN fattura_id DROP NOT NULL,
+                ALTER COLUMN billing_account_id DROP NOT NULL;
+
+              ALTER TABLE pagamenti.vendite_movimenti
+                ADD CONSTRAINT chk_vendite_movimenti_destinazione_completa
+                CHECK (num_nulls(fattura_id, billing_account_id) IN (0, 2));
+
+              ALTER TABLE pagamenti.vendite_movimenti
+                ADD CONSTRAINT chk_vendite_movimenti_da_attribuire_da_riga
+                CHECK (fattura_id IS NOT NULL OR contabile_riga_id IS NOT NULL);
+
+              COMMENT ON COLUMN pagamenti.vendite_movimenti.fattura_id IS
+                'La fattura che il movimento paga, copiata dalla riga dal trigger di mirror. NULL sul movimento DA ATTRIBUIRE: una riga SOSPESA registrata, denaro arrivato di cui non si sa ancora il cliente; allora manca anche billing_account_id (chk_vendite_movimenti_destinazione_completa) e il movimento nasce per forza da una riga (chk_vendite_movimenti_da_attribuire_da_riga), che ne dice la distinta e l''azienda. I saldi lo ignorano da soli: entrano per fattura o per rata. Si attribuisce ripensando la riga (pagamenti.fn_ripensa_righe): uno storno senza fattura e un movimento sulla fattura giusta.';
+
+              COMMENT ON COLUMN pagamenti.vendite_movimenti.billing_account_id IS
+                'Il cliente della fattura, copiato dalla riga dal trigger di mirror. NULL insieme a fattura_id sul movimento da attribuire.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- ⚠️ Il NOT NULL torna solo se nessun movimento da attribuire esiste.
+              ALTER TABLE pagamenti.vendite_movimenti
+                DROP CONSTRAINT IF EXISTS chk_vendite_movimenti_da_attribuire_da_riga,
+                DROP CONSTRAINT IF EXISTS chk_vendite_movimenti_destinazione_completa;
+              ALTER TABLE pagamenti.vendite_movimenti
+                ALTER COLUMN fattura_id SET NOT NULL,
+                ALTER COLUMN billing_account_id SET NOT NULL;

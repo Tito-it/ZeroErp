@@ -1,0 +1,144 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# UNO STATO CON MOVIMENTO VUOLE IL SUO MOVIMENTO: pagamenti.trgfn_vendite_contabili_righe_guard_movimento
+#   Brief: brief-db-revisione-pagamenti §14.9.4, §14.9.7 (giro 2b), S-C1.
+#
+#   Gli stati con ha_movimento (POSTATA, DA_ATTRIBUIRE: 00_schema 20261214-01)
+#   dicono che quel denaro e' nel registro dei movimenti. Finora lo diceva solo
+#   chi scriveva lo stato (il posting): una riga portata a POSTATA da un'altra
+#   strada stava nel registro solo a parole. Il guard lo verifica nel momento in
+#   cui la riga ENTRA in uno di quegli stati (nascita, cambio di stato,
+#   riattivazione): ci dev'essere un solo movimento attivo della riga, con lo
+#   stesso importo, la stessa fattura e lo stesso conto (anche entrambi vuoti,
+#   per DA_ATTRIBUIRE). Dopo, la distinta registrata ferma la riga
+#   (guard_distinta_finale) e il movimento e' immutabile (guard_immutabile).
+#   Codice nuovo E_RIGA_CONTABILE_SENZA_MOVIMENTO, TECNICO: nessun gesto
+#   dell'utente ci arriva, solo un verbo scritto male.
+#   Fase a10, dopo i lucchetti e il guard d'uscita della distinta.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pagamenti/20261214-08-create-trgfn-vendite-contabili-righe-guard-movimento-mctit.yaml
+
+  - changeSet:
+      id: 20261214-08-create-trgfn-vendite-contabili-righe-guard-movimento
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il guard che lega gli stati di riga con movimento al movimento: una riga entra in POSTATA
+        o DA_ATTRIBUIRE solo se ha un solo movimento attivo coerente con i suoi fatti.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pagamenti.trgfn_vendite_contabili_righe_guard_movimento()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $function$
+              -- Scopo: una riga ENTRA in uno stato con ha_movimento (catalogo
+              --   vendite_contabili_righe_stati) solo se il registro dei movimenti
+              --   ha gia' il suo movimento: uno solo attivo, con importo, fattura e
+              --   conto uguali ai suoi.
+              -- Uso: BEFORE INSERT OR UPDATE OF stato_id, attivo FOR EACH ROW, a10.
+              -- ⭐ Ordine imposto al verbo: prima il movimento (la sua sincronia
+              --    copia i fatti dalla riga), poi lo stato della riga. Il nucleo
+              --    della registrazione (pagamenti.fn_registra_distinta_interna)
+              --    scrive in quest'ordine.
+              -- ⭐ La NASCITA in uno stato con movimento e' sempre rifiutata: il
+              --    movimento punta alla riga, che prima di nascere non ha id.
+              -- ⚠️ Si giudica l'INGRESSO, non la permanenza: dopo, la distinta
+              --    registrata ferma la riga e il movimento non cambia piu'.
+              -- ⚠️ Lettura dei movimenti senza filtri di perimetro scritti qui: chi
+              --    arriva a questi stati e' un verbo SECURITY DEFINER, che li vede
+              --    tutti. Un chiamante che non li vedesse riceve il rifiuto, mai
+              --    un passaggio (fail-closed).
+              DECLARE
+                  v_ha_movimento pagamenti.vendite_contabili_righe_stati.ha_movimento%TYPE;
+                  v_stato        pagamenti.vendite_contabili_righe_stati.codice_interno%TYPE;
+                  -- NUDI di proposito: due conteggi, non colonne.
+                  v_movimenti    integer;
+                  v_coerenti     integer;
+              BEGIN
+                  IF NEW.attivo IS NOT TRUE THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- Solo l'INGRESSO: nascita, cambio di stato, riattivazione.
+                  IF TG_OP = 'UPDATE'
+                     AND NEW.stato_id IS NOT DISTINCT FROM OLD.stato_id
+                     AND OLD.attivo IS TRUE
+                  THEN
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT s.ha_movimento, s.codice_interno
+                    INTO v_ha_movimento, v_stato
+                    FROM pagamenti.vendite_contabili_righe_stati s
+                   WHERE s.id = NEW.stato_id;
+
+                  -- ⚠️ IS NOT TRUE: uno stato che non si legge lo ferma gia' la
+                  --    FK; qui non c'e' niente da presidiare.
+                  IF v_ha_movimento IS NOT TRUE THEN
+                      RETURN NEW;
+                  END IF;
+
+                  IF TG_OP = 'UPDATE' THEN
+                      SELECT count(*),
+                             count(*) FILTER (
+                                 WHERE m.importo = NEW.importo
+                                   AND m.fattura_id IS NOT DISTINCT FROM NEW.fattura_id
+                                   AND m.billing_account_id IS NOT DISTINCT FROM NEW.billing_account_id
+                                   AND m.contabile_id IS NOT DISTINCT FROM NEW.contabile_id)
+                        INTO v_movimenti, v_coerenti
+                        FROM pagamenti.vendite_movimenti m
+                       WHERE m.contabile_riga_id = NEW.id
+                         AND m.attivo IS TRUE;
+                  END IF;
+
+                  IF TG_OP = 'INSERT' OR v_movimenti <> 1 OR v_coerenti <> 1 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          'pagamenti.trgfn_vendite_contabili_righe_guard_movimento',
+                          'E_RIGA_CONTABILE_SENZA_MOVIMENTO',
+                          jsonb_build_object(
+                              'contabile_riga_id', NEW.id,
+                              'contabile_id',      NEW.contabile_id,
+                              'stato_riga',        v_stato,
+                              'operazione',        TG_OP,
+                              'movimenti_attivi',  COALESCE(v_movimenti, 0),
+                              'movimenti_coerenti', COALESCE(v_coerenti, 0)),
+                          NULL::uuid,
+                          COALESCE(NEW.id::text, 'nuova'),
+                          v_stato);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pagamenti.trgfn_vendite_contabili_righe_guard_movimento() IS
+                  'Guard degli stati di riga contabile che stanno nel registro dei movimenti (BEFORE INSERT OR UPDATE OF stato_id, attivo, fase a10). Una riga attiva ENTRA in uno stato con vendite_contabili_righe_stati.ha_movimento vera (POSTATA, DA_ATTRIBUIRE) solo se pagamenti.vendite_movimenti ha un solo movimento attivo della riga, e quel movimento ha lo stesso importo, la stessa fattura, lo stesso conto e la stessa distinta della riga (fattura e conto anche entrambi vuoti: il denaro da attribuire). Altrimenti E_RIGA_CONTABILE_SENZA_MOVIMENTO (TECNICO). La nascita in uno di quegli stati e'' sempre rifiutata: il movimento punta alla riga, che prima di nascere non ha id. Il verbo scrive prima il movimento e poi lo stato della riga: e'' l''ordine di pagamenti.fn_registra_distinta_interna. Si giudica l''ingresso e non la permanenza: dopo, pagamenti.trgfn_vendite_contabili_righe_guard_distinta_finale ferma la riga e pagamenti.trgfn_vendite_movimenti_guard_immutabile il movimento.';
+
+              DROP TRIGGER IF EXISTS trg_vendite_contabili_righe_a10_guard_movimento_ins_upd ON pagamenti.vendite_contabili_righe;
+              CREATE TRIGGER trg_vendite_contabili_righe_a10_guard_movimento_ins_upd
+                  BEFORE INSERT OR UPDATE OF stato_id, attivo ON pagamenti.vendite_contabili_righe
+                  FOR EACH ROW EXECUTE FUNCTION pagamenti.trgfn_vendite_contabili_righe_guard_movimento();
+
+              COMMENT ON TRIGGER trg_vendite_contabili_righe_a10_guard_movimento_ins_upd ON pagamenti.vendite_contabili_righe IS
+                  'Una riga entra in uno stato con movimento solo se il movimento c''e'' ed e'' coerente: pagamenti.trgfn_vendite_contabili_righe_guard_movimento.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_vendite_contabili_righe_a10_guard_movimento_ins_upd ON pagamenti.vendite_contabili_righe;
+              DROP FUNCTION IF EXISTS pagamenti.trgfn_vendite_contabili_righe_guard_movimento();

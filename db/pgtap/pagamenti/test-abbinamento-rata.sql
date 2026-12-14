@@ -282,7 +282,7 @@ DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabi
     jsonb_build_object('id', (SELECT contabile_id FROM tmp_contabile))); END $fx$;
 
 CREATE TEMP TABLE tmp_esito AS
-SELECT * FROM pagamenti.fn_posta_contabile((SELECT contabile_id FROM tmp_contabile));
+SELECT * FROM dbops.fn_pgtap_registra_distinta((SELECT contabile_id FROM tmp_contabile));
 
 SELECT is(
   (SELECT COUNT(*)::int
@@ -343,7 +343,7 @@ DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabi
     jsonb_build_object('stato_id', (SELECT stato_validata_id FROM tmp_refs)),
     jsonb_build_object('id', (SELECT contabile_id FROM tmp_contabile_fondo))); END $fx$;
 
-SELECT pagamenti.fn_posta_contabile((SELECT contabile_id FROM tmp_contabile_fondo));
+SELECT dbops.fn_pgtap_registra_distinta((SELECT contabile_id FROM tmp_contabile_fondo));
 
 SELECT ok(
   (SELECT saldo = 0.00 AND incassato = 0.00 AND has_movimenti IS TRUE
@@ -386,7 +386,7 @@ DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabi
     jsonb_build_object('stato_id', (SELECT stato_validata_id FROM tmp_refs)),
     jsonb_build_object('id', (SELECT contabile_id FROM tmp_contabile_contraria))); END $fx$;
 
-SELECT pagamenti.fn_posta_contabile((SELECT contabile_id FROM tmp_contabile_contraria));
+SELECT dbops.fn_pgtap_registra_distinta((SELECT contabile_id FROM tmp_contabile_contraria));
 
 SELECT is(
   (SELECT v.motivo FROM pagamenti.vw_rate_fuori_capienza v

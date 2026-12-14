@@ -1,0 +1,57 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# Seed di catalogo di config.tipi_token_monouso (00_schema/20261214-29): i tipi
+#   che i verbi e il backend scrivono. Il CSV comanda (linee-guida-sql §11.7):
+#   un tipo nasce o cambia nel file. Chiave codice_interno.
+#   Brief: brief-db-revisione-anagrafiche-fix, D2 (F9, F10).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/80_data/changelog/20261214-30-seed-tipi-token-monouso-mctit.yaml
+
+  - changeSet:
+      id: 20261214-30-seed-tipi-token-monouso
+      author: mctit
+      runOnChange: true
+      validCheckSums:
+        - ANY
+      failOnError: true
+      comment: >
+        Seed di catalogo di config.tipi_token_monouso: gli inviti e le attivazioni delle tre
+        porte, RESET_PASSWORD, ISCRIZIONE. Mirror loadUpdateData, chiave codice_interno. Brief:
+        brief-db-revisione-anagrafiche-fix, D2.
+      preConditions:
+        - onFail: HALT
+        - tableExists:
+            schemaName: config
+            tableName: tipi_token_monouso
+      changes:
+        - loadUpdateData:
+            relativeToChangelogFile: true
+            file: ../sql/config/tipi_token_monouso.csv
+            tableName: tipi_token_monouso
+            schemaName: config
+            separator: ","
+            encoding: UTF-8
+            primaryKey: "codice_interno"
+            columns:
+              - column: { name: codice_interno, type: STRING }
+              - column: { name: descrizione, type: STRING }
+              - column: { name: invito, type: BOOLEAN }
+              - column: { name: spento_dal_reset, type: BOOLEAN }
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DELETE FROM config.tipi_token_monouso
+               WHERE codice_interno IN ('INVITO_OPERATORE', 'ATTIVAZIONE_OPERATORE_CROSS',
+                                        'INVITO_PORTALE', 'ATTIVAZIONE_PORTALE_CROSS',
+                                        'INVITO_SHOP', 'ATTIVAZIONE_SHOP_CROSS',
+                                        'RESET_PASSWORD', 'ISCRIZIONE');

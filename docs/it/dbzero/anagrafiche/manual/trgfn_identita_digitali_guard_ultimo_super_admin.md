@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_identita_digitali_guard_ultimo_super_admin`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -27,7 +27,8 @@
 ### 🎯 Scopo Principale
 
 `anagrafiche.trgfn_identita_digitali_guard_ultimo_super_admin` rifiuta la modifica di una veste che lascerebbe il
-sistema senza nessun SUPER_ADMIN senza scadenza: spegnerla, darle una data di fine, spostarne l'inizio oltre oggi.
+sistema senza nessun SUPER_ADMIN senza scadenza: spegnerla, darle una data di fine, spostarne l'inizio oltre oggi,
+spostarla su un'altra credenziale o un altro rapporto, cambiarne il ruolo applicativo o `tecnica`.
 
 È la sede della regola sul lato della veste. La regola intera, le sue quattro sedi e ciò che conta come
 «senza scadenza» stanno nel blocco comune in fondo alla pagina.
@@ -36,12 +37,16 @@ sistema senza nessun SUPER_ADMIN senza scadenza: spegnerla, darle una data di fi
 
 ### Quando scatta
 
-Dopo la modifica di una veste in cui cambia `attivo`, `valido_dal` o `valido_al`. Il corpo lascia passare subito
-tutto ciò che non riduce la garanzia, e lavora solo su tre transizioni:
+Dopo la modifica di una veste in cui cambia `attivo`, `valido_dal`, `valido_al`, `auth_user_id`,
+`soggetto_ruolo_id`, `ruolo_applicativo` o `tecnica`. Il corpo lascia passare subito tutto ciò che non riduce la
+garanzia, e lavora solo su quattro transizioni:
 
 * la veste passa da accesa a spenta;
 * la veste riceve una data di fine che prima non aveva;
-* l'inizio della veste passa da un giorno già arrivato a un giorno oltre oggi (il giorno operativo).
+* l'inizio della veste passa da un giorno già arrivato a un giorno oltre oggi (il giorno operativo);
+* la veste cambia credenziale, rapporto, ruolo applicativo o `tecnica`: dopo lo spostamento può non contare più,
+  perché la credenziale nuova è bloccata, il rapporto nuovo ha una fine, la veste non è più `OPERATORE` o è
+  diventata tecnica.
 
 Poi guarda se la veste ha un legame attivo verso un profilo `SUPER_ADMIN` attivo: se non ce l'ha, la garanzia non
 può peggiorare e il guard tace. Altrimenti chiede a `script.fn_check_almeno_un_super_admin_attivo` com'è il sistema
@@ -80,7 +85,11 @@ garanzia si perde ha il suo guard, e tutti chiedono alla stessa funzione.
 * `db/pgtap/config/test-profili-accesso-guard-ultimo-super-admin.sql` — lo spegnimento della veste che porta
   l'ultimo legame `SUPER_ADMIN` è rifiutato.
 
-Nessun test prova il caso della veste che cambia credenziale, ruolo o tipo.
+* `db/pgtap/anagrafiche/test-vesti-sync-e-guard-v1.sql` (caso 10) — il trigger scatta anche sul cambio di
+  credenziale, rapporto, ruolo applicativo e `tecnica`. È una prova della forma, letta dal catalogo.
+
+Nessun test sposta davvero la veste dell'ultimo amministratore su una credenziale, un rapporto o un ruolo che non la
+fanno contare.
 
 ---
 

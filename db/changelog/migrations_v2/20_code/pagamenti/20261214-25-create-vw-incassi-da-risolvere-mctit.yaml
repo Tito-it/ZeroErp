@@ -1,0 +1,102 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# GLI INCASSI DA RISOLVERE: pagamenti.vw_incassi_da_risolvere
+#   Brief: brief-db-revisione-pagamenti §14.9.6 (giro 2b), Q24 (a), D-G2b-1 (a).
+#
+#   Dopo la registrazione restano aperte due code: il denaro nostro di cliente
+#   ignoto (riga DA_ATTRIBUIRE, col suo movimento senza fattura) e il denaro
+#   che non era nostro (riga scartata senza esito). Il gesto che le chiude e'
+#   lo stesso, il ripensamento (pagamenti.fn_ripensa_righe), piu' la chiusura
+#   per la scartata (pagamenti.fn_chiudi_scartata): una vista sola, con la
+#   colonna situazione.
+#   ⭐ D-G2b-1 (a): l'elenco non riscrive la regola. Una riga ci sta se si
+#   ripensa (script.fn_check_riga_ripensabile, 20_code/script/20261214-18) ed
+#   e' in una delle due situazioni; la colonna della chiusura porta il primo
+#   motivo di script.fn_check_scarto_chiudibile. Le due colonne del
+#   ripensamento non ci sono: nell'elenco ogni riga si ripensa per costruzione.
+#   Le portano, con quelle della chiusura, la superficie delle azioni per riga
+#   (pagamenti.vw_vendite_contabili_righe_azioni, 20261214-26).
+#   security_invoker, come vw_eccedenze_da_sistemare: l'operatore vede le righe
+#   del suo perimetro, con la policy delle righe; le check, INVOKER, girano con
+#   la stessa. SELECT all'app; il ruolo batch no (linee-guida-sql §11.6).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pagamenti/20261214-25-create-vw-incassi-da-risolvere-mctit.yaml
+
+  - changeSet:
+      id: 20261214-25-create-vw-incassi-da-risolvere
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        La vista degli incassi rimasti aperti dopo la registrazione: il denaro da attribuire e
+        quello scartato senza esito, finche' non si ripensano o lo scarto non si chiude. La regola
+        e' quella delle check delle due azioni per riga.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE VIEW pagamenti.vw_incassi_da_risolvere
+              WITH (security_invoker = true) AS
+              SELECT cr.id                          AS contabile_riga_id,
+                     cr.contabile_id,
+                     c.codice                       AS contabile_codice,
+                     c.emittente_soggetto_ruolo_id,
+                     c.centro_riscossione_id,
+                     c.ente_incasso_id,
+                     c.data_contabile,
+                     cr.riferimento_ente,
+                     cr.data_pagamento,
+                     cr.data_valuta,
+                     cr.data_operazione,
+                     cr.importo,
+                     cr.motivo_sospeso,
+                     -- Fra le righe che si ripensano, quella con un movimento e'
+                     -- il denaro da attribuire, quella senza lo scarto aperto.
+                     CASE WHEN st.ha_movimento IS TRUE THEN 'DA_ATTRIBUIRE'
+                          ELSE 'NON_NOSTRO' END     AS situazione,
+                     (chi.motivi -> 0) ->> 'reason'     AS chiusura_scarto_blocco_reason,
+                     (chi.motivi -> 0) ->> 'reason_key' AS chiusura_scarto_blocco_reason_key
+                FROM pagamenti.vendite_contabili_righe cr
+                JOIN pagamenti.vendite_contabili c          ON c.id  = cr.contabile_id
+                JOIN pagamenti.vendite_contabili_stati cs   ON cs.id = c.stato_id
+                JOIN pagamenti.vendite_contabili_righe_stati st ON st.id = cr.stato_id
+                CROSS JOIN LATERAL (SELECT script.fn_check_riga_ripensabile(cr.id) AS motivi) rip
+                CROSS JOIN LATERAL (SELECT script.fn_check_scarto_chiudibile(cr.id) AS motivi) chi
+               -- Il perimetro dell'elenco: le distinte registrate, e non le righe
+               -- che chiedono la fattura (la POSTATA si ripensa, ma non e' aperta).
+               WHERE cs.is_registrata IS TRUE
+                 AND (st.ha_movimento IS NOT TRUE OR st.richiede_abbinamento IS FALSE)
+                 -- La regola: la riga si ripensa.
+                 AND rip.motivi = '[]'::jsonb;
+
+              COMMENT ON VIEW pagamenti.vw_incassi_da_risolvere IS
+                  'Gli incassi rimasti aperti dopo la registrazione: le righe sotto una distinta registrata (is_registrata) che si ripensano (script.fn_check_riga_ripensabile risponde vuoto) e non chiedono la fattura, con la situazione DA_ATTRIBUIRE (denaro nostro di cliente ignoto: stato con movimento che non chiede la fattura) o NON_NOSTRO (scartata con lo scarto ancora aperto). Ne escono, perche'' la check le esclude, le righe eliminate o ripensate, gli storni e le scartate chiuse. chiusura_scarto_blocco_reason e chiusura_scarto_blocco_reason_key portano il primo motivo di script.fn_check_scarto_chiudibile (NULL se lo scarto si chiude; NON_SCARTATA per il denaro da attribuire). Il gesto che chiude la riga e'' il ripensamento (pagamenti.fn_ripensa_righe), e per la scartata anche la chiusura (pagamenti.fn_chiudi_scartata). security_invoker: l''operatore vede le righe del suo perimetro, con la policy delle righe e delle distinte.';
+
+              REVOKE ALL ON TABLE pagamenti.vw_incassi_da_risolvere FROM PUBLIC;
+
+              DO $porta$
+              BEGIN
+                  IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      -- I default privileges danno all'app anche la scrittura: la
+                      -- vista si legge soltanto.
+                      REVOKE ALL ON TABLE pagamenti.vw_incassi_da_risolvere FROM zeroerp_app;
+                      GRANT SELECT ON TABLE pagamenti.vw_incassi_da_risolvere TO zeroerp_app;
+                  END IF;
+              END
+              $porta$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP VIEW IF EXISTS pagamenti.vw_incassi_da_risolvere;

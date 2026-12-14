@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `pagamenti.fn_get_saldo_fattura`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -114,6 +114,12 @@ errore, per scelta. Chi ha bisogno della differenza la chiede a una funzione che
 row security.
 
 Conta solo i movimenti attivi.
+
+ℹ️ Il movimento **da attribuire** (una sospesa registrata, senza fattura né cliente) non entra:
+il saldo cerca i movimenti per fattura, e un movimento senza fattura non ne ha nessuna. Entra
+quando lo si ripensa verso una fattura: lo storno resta senza fattura, la destinazione è un
+movimento nuovo su quella giusta. Lo storno di un movimento sulla fattura invece entra, con
+l'importo opposto, e restituisce al residuo ciò che l'originale aveva tolto.
 
 ---
 

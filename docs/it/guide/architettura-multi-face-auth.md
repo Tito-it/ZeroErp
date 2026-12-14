@@ -1,6 +1,6 @@
 # Guida — Architettura Multi-Face Auth
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, frontend e analisti funzionali
 >
@@ -470,8 +470,7 @@ dominio per portale e shop, che le useranno, non ci sono ancora (§12).
 una veste non `OPERATORE` è `BLOCCATO` ovunque (§7.3, il profilo). Sulle rotte senza area
 (`skip_area_check`) lo fa la veste: lo skip vale per la sola veste `OPERATORE`, e le rotte su sé stessi
 (profilo, password, sessioni, secondo fattore, uscita, cambio di veste) dichiarano `ogni_veste = True`.
-Decisione di Tid del 2026-12-12 (Q-PROFILO-1): fino a quel giorno un cliente leggeva dai lookup i
-dipendenti, i parametri, il piano dei conti. Il registro delle rotte aperte a ogni veste è
+Così un cliente non legge dai lookup i dipendenti, i parametri, il piano dei conti. Il registro delle rotte aperte a ogni veste è
 `test_skip_area_check_registro`, e una rotta nuova nasce chiusa al cliente.
 
 ### 7.2 I service sono condivisi
@@ -511,7 +510,7 @@ sola non basta, perché una porta solo host ha la base `/` come la pagina dell'o
 un'azienda il form chiede l'**email** e chiama `/api/v1/portale/token/`; dalla pagina senza porta chiede il
 **nome utente** e chiama `/api/v1/admin/token/`. Su una porta solo host la stessa pagina serve anche
 l'operatore: parte dall'accesso dei clienti, e il link «Accesso operatori» passa all'altro. Su una porta con un
-percorso il link non c'è: l'operatore entra dalla sua pagina (aggiornato il 2026-12-11).
+percorso il link non c'è: l'operatore entra dalla sua pagina.
 
 | Endpoint | Veste cercata | Se manca |
 | --- | --- | --- |
@@ -573,15 +572,15 @@ il logout è comune (`/api/v1/auth/logout/`).
    (`GET …/invita-portale/credenziale/?email=`, col permesso dell'invito): **le vesti che lui può vedere**, perché
    `script.fn_get_credenziale_per_email` le legge sotto la row level security, e le vesti `CLIENTE` di un'altra
    azienda restano fuori. Confermato, l'invito si rimanda con `riusa_auth_user_id`. Il reinvio di una veste che la
-   credenziale ha già non chiede consenso. Dal 2026-12-07 (prima il backend creava da sé la credenziale, con uno
-   username suo, e la riusava in silenzio). La veste
+   credenziale ha già non chiede consenso. Il backend non crea una credenziale da sé e non ne riusa una in
+   silenzio. La veste
    `CLIENTE` si apre solo dalle porte della sua azienda: l'invito, e il nuovo invito dopo una revoca, vogliono che
    l'azienda abbia una porta principale, e senza non partono (`E_AZIENDA_SENZA_PORTA`). L'indirizzo per il link lo
    dà il database (`script.fn_url_porta_principale`, [Emittenti fiscali §Le porte](/guide/emittenti-fiscali));
 3. il referente riceve l'email con il link di attivazione. Il link della veste `CLIENTE` parte dall'indirizzo
    pubblico (`url`) della porta principale della sua azienda, quello del fornitore, che un'azienda non ha,
-   dall'indirizzo del frontend della configurazione (`FRONTEND_URL`). Fino al 2026-12-04 partivano tutti da
-   lì, e il cliente attivava la veste su una pagina che non la apriva;
+   dall'indirizzo del frontend della configurazione (`FRONTEND_URL`). Il link del cliente non parte mai da
+   lì: lo porterebbe su una pagina che non apre la sua veste;
 4. l'attivazione (`/api/v1/portale/attivazione/…`) accende la veste. Quella dello shop
    (`/api/v1/shop/attivazione/…`) resta solo per i token già spediti.
 
@@ -590,6 +589,11 @@ Ogni porta ha due tipi di token (`apps/core/services/invito_veste.py`): l'**invi
 l'**attivazione cross** (`ATTIVAZIONE_PORTALE_CROSS`, `…_SHOP_CROSS`, `…_OPERATORE_CROSS`), quando la
 credenziale ha già una password e attivare è un clic. Ogni tipo ha il suo template email, tranne quelli
 dello shop: la porta shop attiva solo i link già spediti, e non spedisce inviti.
+
+I tipi di token stanno in un elenco del database,
+[config.tipi_token_monouso](/dbzero/config/tabelle/tipi_token_monouso), che per ognuno dice se è un invito e se
+il reset della password lo spegne. Un tipo che l'elenco non ha non si scrive: un tipo nuovo entra nel seed
+dell'elenco prima che il backend lo emetta.
 
 Un cliente o un fornitore ha **più referenti**, ognuno con la sua veste: l'invito cerca la veste della
 credenziale dell'email su quel soggetto, quindi un'email nuova aggiunge un referente e quella di un referente
@@ -615,7 +619,7 @@ Il manuale è [api_iscrizione](../backend/anagrafiche/manual/api_iscrizione.md);
 leggono dal modulo invece che dalle API autenticate) e `/iscrizione/:token` (il link: la stessa pagina delle
 attivazioni, che dopo la conferma va al login solo se l'iscrizione è completata). Alla domanda si arriva dal
 login della porta: il link «Iscriviti» sta sotto il form quando si entra come cliente o fornitore, e compare solo
-se la porta tiene aperta l'iscrizione, con la stessa regola della pagina (dal 2026-12-12). La pagina pubblica non
+se la porta tiene aperta l'iscrizione, con la stessa regola della pagina. La pagina pubblica non
 valida il codice fiscale al volo e non cerca l'indirizzo duplicato: direbbe a un anonimo chi è già cliente.
 Gli errori dei dati arrivano dal DB all'invio della domanda, sul loro campo. Il modulo propone le sole
 nature che il ruolo cliente ammette oggi; se non ne ammette nessuna, o se l'azienda non tiene aperta nessuna
@@ -695,8 +699,8 @@ Il link dell'email riporta dove la persona l'ha chiesto: se la richiesta arriva 
 di **quella** porta. Fuori dalle porte vale «nessuna porta, nessun link», con un'eccezione: l'operatore, che
 non entra da una porta, riceve il link da `FRONTEND_URL` se la credenziale ha una veste `OPERATORE`
 utilizzabile (la regola del suo login). Chi non ce l'ha, per esempio un cliente che chiede il reset dalla
-pagina dell'operatore, non riceve niente, perché da lì non entrerebbe; la risposta è la stessa di sempre
-(aggiornato il 2026-12-04). ⛔ Mai dall'host della richiesta: lo sceglie il client, e un link di reset scritto
+pagina dell'operatore, non riceve niente, perché da lì non entrerebbe; la risposta è la stessa di sempre.
+⛔ Mai dall'host della richiesta: lo sceglie il client, e un link di reset scritto
 da lui porterebbe il token a un altro sito. Le due basi sono un dato registrato, la porta nel database e
 `FRONTEND_URL` nella configurazione. La porta si legge prima di cercare la credenziale, così un percorso
 sbagliato è un errore che non dipende da chi esiste.

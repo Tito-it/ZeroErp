@@ -1,0 +1,150 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# SI CHIUDE SOLO REGISTRANDO: pagamenti.trgfn_vendite_contabili_guard_chiusura
+#   Brief: brief-db-revisione-pagamenti §14.9.3 (giro 2b), Q10 (a), S-B7.
+#
+#   Prima: entrando nel letterale 'CHIUSA' bastava non avere righe PRONTE.
+#   Ne usciva una CHIUSA senza conferma (la VALIDATA senza righe pronte portata
+#   a chiusa da chi scrive la tabella), con le SOSPESE ferme per sempre.
+#   Ora, sulle bandiere del catalogo:
+#     - entrare in uno stato is_registrata pretende data_conferma (la
+#       registrazione la scrive nello stesso UPDATE): E_CONTABILE_CHIUSURA_SENZA_CONFERMA;
+#     - e nessuna riga attiva che la registrazione avrebbe dovuto portare
+#       altrove (codice_interno_alla_registrazione non NULL: ABBINATA e, dal
+#       giro 2b, SOSPESA): E_CONTABILE_CHIUSURA_CON_RIGHE_PRONTE.
+#   Corpo vivo letto dal catalogo il 2026-12-14; montaggio invariato
+#   (trg_vendite_contabili_a10_guard_verifica_chiusura_upd, UPDATE OF stato_id).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pagamenti/20261214-04-update-trgfn-vendite-contabili-guard-chiusura-mctit.yaml
+
+  - changeSet:
+      id: 20261214-04-update-trgfn-vendite-contabili-guard-chiusura
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il guard della chiusura sulle bandiere: entrare in uno stato registrato pretende la
+        conferma e nessuna riga ancora da registrare (abbinate e sospese).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pagamenti.trgfn_vendite_contabili_guard_chiusura()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $function$
+              -- Scopo: una distinta entra in uno stato registrato (is_registrata:
+              --   CHIUSA) solo con la conferma, e solo se non le resta nessuna riga
+              --   che la registrazione doveva portare altrove. La chiusura e' una
+              --   conseguenza della registrazione, non una scelta di chi scrive.
+              -- Uso: BEFORE UPDATE OF stato_id FOR EACH ROW, fase a10.
+              DECLARE
+                  v_registrata  pagamenti.vendite_contabili_stati.is_registrata%TYPE;
+                  -- NUDO di proposito: un conteggio, non il riflesso di una colonna.
+                  v_da_registrare integer;
+              BEGIN
+                  IF NEW.stato_id IS NOT DISTINCT FROM OLD.stato_id THEN
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT s.is_registrata
+                    INTO v_registrata
+                    FROM pagamenti.vendite_contabili_stati s
+                   WHERE s.id = NEW.stato_id;
+
+                  IF v_registrata IS NOT TRUE THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- ⚠️ La conferma prima delle righe: e' la registrazione che la
+                  --    scrive, e senza vuol dire che a chiudere non e' lei.
+                  IF NEW.data_conferma IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          'pagamenti.trgfn_vendite_contabili_guard_chiusura',
+                          'E_CONTABILE_CHIUSURA_SENZA_CONFERMA',
+                          jsonb_build_object(
+                              'contabile_id', NEW.id,
+                              'codice',       NEW.codice),
+                          NULL::uuid,
+                          NEW.codice);
+                  END IF;
+
+                  -- Le righe che la registrazione porta altrove (abbinate e
+                  -- sospese): se ne resta una, la distinta non e' stata registrata.
+                  -- La SCARTATA no: resta com'e'.
+                  SELECT count(*)
+                    INTO v_da_registrare
+                    FROM pagamenti.vendite_contabili_righe cr
+                    JOIN pagamenti.vendite_contabili_righe_stati s ON s.id = cr.stato_id
+                   WHERE cr.contabile_id = NEW.id
+                     AND cr.attivo IS TRUE
+                     AND s.codice_interno_alla_registrazione IS NOT NULL;
+
+                  IF v_da_registrare > 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          'pagamenti.trgfn_vendite_contabili_guard_chiusura',
+                          'E_CONTABILE_CHIUSURA_CON_RIGHE_PRONTE',
+                          jsonb_build_object(
+                              'contabile_id',  NEW.id,
+                              'codice',        NEW.codice,
+                              'righe_pronte',  v_da_registrare),
+                          NULL::uuid,
+                          NEW.codice,
+                          v_da_registrare::text);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pagamenti.trgfn_vendite_contabili_guard_chiusura() IS
+                  'Guard della chiusura della distinta contabile (BEFORE UPDATE OF stato_id, fase a10). Entrare in uno stato con vendite_contabili_stati.is_registrata vera (CHIUSA) pretende due cose: la data di conferma, che scrive la registrazione nello stesso UPDATE (senza, E_CONTABILE_CHIUSURA_SENZA_CONFERMA: a chiudere non e'' la registrazione); e nessuna riga attiva in uno stato che la registrazione porta altrove, cioe'' con codice_interno_alla_registrazione valorizzato (abbinate e sospese: E_CONTABILE_CHIUSURA_CON_RIGHE_PRONTE). Le scartate restano: non diventano movimento. Non vale entrando in ANNULLATA: annullare vuol dire che la distinta non e'' mai esistita. La chiusura e'' una conseguenza della registrazione (pagamenti.fn_registra_distinta_interna), anche a zero righe.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Torna il corpo che chiudeva sulle sole righe pronte, sul letterale CHIUSA.
+              CREATE OR REPLACE FUNCTION pagamenti.trgfn_vendite_contabili_guard_chiusura()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  v_stato_a    pagamenti.vendite_contabili_stati.codice_interno%TYPE;
+                  v_pronte     integer;
+              BEGIN
+                  IF NEW.stato_id IS NOT DISTINCT FROM OLD.stato_id THEN
+                      RETURN NEW;
+                  END IF;
+                  SELECT s.codice_interno INTO v_stato_a
+                    FROM pagamenti.vendite_contabili_stati s WHERE s.id = NEW.stato_id;
+                  IF v_stato_a IS DISTINCT FROM 'CHIUSA' THEN
+                      RETURN NEW;
+                  END IF;
+                  SELECT count(*) INTO v_pronte
+                    FROM pagamenti.vendite_contabili_righe cr
+                    JOIN pagamenti.vendite_contabili_righe_stati s ON s.id = cr.stato_id
+                   WHERE cr.contabile_id = NEW.id AND cr.attivo IS TRUE AND s.is_postabile IS TRUE;
+                  IF v_pronte = 0 THEN
+                      RETURN NEW;
+                  END IF;
+                  PERFORM script.fn_log_and_raise_error(
+                      'database', 'pagamenti.trgfn_vendite_contabili_guard_chiusura',
+                      'E_CONTABILE_CHIUSURA_CON_RIGHE_PRONTE',
+                      jsonb_build_object('contabile_id', NEW.id, 'codice', NEW.codice, 'righe_pronte', v_pronte),
+                      NULL::uuid, NEW.codice, v_pronte::text);
+                  RETURN NEW;
+              END;
+              $function$;

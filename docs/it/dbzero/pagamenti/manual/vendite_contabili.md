@@ -23,7 +23,8 @@
 > * [pagamenti.fn_cambia_stato_distinta](/dbzero/pagamenti/funzioni/fn_cambia_stato_distinta) — il verbo che valida, riapre o annulla
 > * [pagamenti.fn_get_or_create_vendite_contabile](/dbzero/pagamenti/funzioni/fn_get_or_create_vendite_contabile) — il building block interno che trova o crea la distinta
 > * [pagamenti.fn_posta_contabile](/dbzero/pagamenti/funzioni/fn_posta_contabile) — la registrazione della distinta, l'unica strada verso `CHIUSA`
-> * [pagamenti.fn_crea_distinta_correzione](/dbzero/pagamenti/funzioni/fn_crea_distinta_correzione) — la distinta di correzione, creata con un inserimento diretto
+> * [pagamenti.fn_registra_distinta_interna](/dbzero/pagamenti/funzioni/fn_registra_distinta_interna) — il nucleo della registrazione, che scrive la conferma e chiude
+> * [pagamenti.fn_ripensa_righe](/dbzero/pagamenti/funzioni/fn_ripensa_righe) — la distinta del ripensamento, creata con un inserimento diretto e registrata subito
 > * [pagamenti.fn_conferma_sistemazione](/dbzero/pagamenti/funzioni/fn_conferma_sistemazione) — la distinta di un rimborso o di una compensazione, creata con un inserimento diretto
 > * [vendite.fn_sync_contabili_fondo_fattura](/dbzero/vendite/funzioni/fn_sync_contabili_fondo_fattura) — la distinta dei fondi fattura, attraverso il building block
 > * [pagamenti.fn_get_emittente_distinta](/dbzero/pagamenti/funzioni/fn_get_emittente_distinta) — la sede unica che dice di chi è la distinta
@@ -34,7 +35,7 @@
 > * [pagamenti.trgfn_vendite_contabili_guard_anno](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_anno) — la data contabile resta nell'anno del registro
 > * [pagamenti.trgfn_vendite_contabili_guard_transizione](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_transizione) — i passaggi di stato ammessi
 > * [pagamenti.trgfn_vendite_contabili_guard_validazione](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_validazione) — le condizioni che la matrice non porta
-> * [pagamenti.trgfn_vendite_contabili_guard_chiusura](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_chiusura) — niente chiusura con righe pronte
+> * [pagamenti.trgfn_vendite_contabili_guard_chiusura](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_chiusura) — si chiude solo registrando
 > * [pagamenti.trgfn_vendite_contabili_guard_ente_centro](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_ente_centro) — la coerenza fra canale e centro
 > * [pagamenti.trgfn_vendite_contabili_lotti_guard_sistemazione](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_lotti_guard_sistemazione) — una distinta nata da un atto non si aggancia a un lotto
 > * [pagamenti.trgfn_vendite_contabili_lotti_guard_emittente](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_lotti_guard_emittente) — la distinta si lega solo a un lotto della sua azienda
@@ -66,14 +67,22 @@ Sulla testata non c'è **nessun importo** e **nessun riferimento bancario** (CRO
 numero operazione): il riferimento della banca sta **sulla riga**. La testata non modella
 *un* bonifico: modella il **documento che raccoglie N importi arrivati insieme**.
 
-⭐ È ciò che rende sensata la registrazione «per testata»: le righe dubbie restano
-`SOSPESA` e non si registrano, quindi *«registra la distinta»* significa **registra tutto
-il pronto, lascia lì il resto**. Con una testata per bonifico non ci sarebbe nessun «resto»
-da lasciare.
+⭐ È ciò che rende sensata la registrazione «per testata»: ogni riga ha il suo esito nella
+stessa registrazione (la abbinata va alla sua fattura, la sospesa diventa denaro da
+attribuire, la scartata resta fuori), quindi *«registra la distinta»* significa **dai a ogni
+riga il suo esito, in un gesto solo**.
 
 `data_conferma` e `user_conferma` dicono **quando e da chi la distinta è stata registrata**:
-le scrive [fn_posta_contabile](/dbzero/pagamenti/funzioni/fn_posta_contabile), e tengono la
-prima volta che è successo.
+le scrive la registrazione
+([fn_registra_distinta_interna](/dbzero/pagamenti/funzioni/fn_registra_distinta_interna)),
+nella stessa istruzione che porta la distinta a `CHIUSA`, e tengono la prima volta che è
+successo. Una distinta entra in `CHIUSA` solo così.
+
+⭐ **Una distinta registrata non si corregge: le sue righe si ripensano**
+([fn_ripensa_righe](/dbzero/pagamenti/funzioni/fn_ripensa_righe)), in una distinta nuova,
+`GENERATA`, che nasce e si registra nello stesso gesto. Il legame sta sulle righe
+(`ripensa_riga_id`), non sulla testata: `contabile_corretta_id` è **storia**, la distinta che
+una correzione di prima correggeva, e nessuno la scrive più.
 
 ---
 
@@ -193,8 +202,8 @@ applica a ogni scrittura e che il building block della nascita chiama per la chi
 ⛔ **Nessun «default dell'installazione»**: dichiarare di un emittente il denaro di un altro
 è l'attribuzione che la numerazione per emittente esiste per impedire. Chi crea la distinta
 porta l'emittente da dove lo sa: il building block lo deriva dal **lotto** se non gli viene dato, il fondo fattura lo prende dalla **fattura figlia**, la
-sistemazione lo prende dall'**atto**, la correzione lo **copia** dalla distinta corretta
-(stesso registro, progressivo successivo).
+sistemazione lo prende dall'**atto**, il ripensamento lo **copia** dalla distinta di
+partenza.
 
 ⚠️ Su un aggiornamento che mette l'emittente a vuoto il trigger **non** lo ri-risolve dalla
 sessione: parla il vincolo `NOT NULL`. Ri-riempirlo sarebbe un cambio di emittente che
@@ -243,7 +252,7 @@ cancella (una distinta non si cancella, si annulla). La scrivono funzioni del pr
 | modifica la testata della bozza | [fn_modifica_distinta](/dbzero/pagamenti/funzioni/fn_modifica_distinta) |
 | valida, riapri, annulla | [fn_cambia_stato_distinta](/dbzero/pagamenti/funzioni/fn_cambia_stato_distinta) |
 | registra (e chiude) | [fn_posta_contabile](/dbzero/pagamenti/funzioni/fn_posta_contabile) |
-| correggi una distinta registrata | [fn_crea_distinta_correzione](/dbzero/pagamenti/funzioni/fn_crea_distinta_correzione) |
+| ripensa le righe di una distinta registrata | [fn_ripensa_righe](/dbzero/pagamenti/funzioni/fn_ripensa_righe), che apre una distinta nuova e la registra |
 | la distinta del fondo fattura | [vendite.fn_sync_contabili_fondo_fattura](/dbzero/vendite/funzioni/fn_sync_contabili_fondo_fattura), conseguenza del ricalcolo della fattura |
 | la distinta di un atto di sistemazione | [fn_conferma_sistemazione](/dbzero/pagamenti/funzioni/fn_conferma_sistemazione) |
 
@@ -269,15 +278,15 @@ guard di scrittura sull'utente di sessione.
   [trgfn_vendite_contabili_lotti_guard_sistemazione](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_lotti_guard_sistemazione),
   *«una compensazione sta sul centro dedicato»* su
   [trgfn_sistemazioni_guard_dati](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_dati).
-* **Una distinta di correzione** punta a quella che corregge (`contabile_corretta_id`): una
-  distinta ha al più una correzione, e non corregge se stessa
-  ([pagamenti.fn_crea_distinta_correzione](/dbzero/pagamenti/funzioni/fn_crea_distinta_correzione)).
+* **Le distinte di correzione di prima** puntano a quella che correggevano
+  (`contabile_corretta_id`): una distinta ha al più una correzione, e non corregge se stessa.
+  Il gesto non esiste più, e la colonna resta valorizzata solo su quelle.
 * **Il legame col lotto** unisce una distinta e un lotto della stessa azienda
   ([trgfn_vendite_contabili_lotti_guard_emittente](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_lotti_guard_emittente)).
 * **L'identità della distinta non cambia**: `codice`, `registro_id`, `anno`,
   `emittente_soggetto_ruolo_id`, `origine`, `centro_riscossione_id` e `contabile_corretta_id`
   hanno un lucchetto di colonna, in ogni stato. Sono il sezionale e l'anno del numero,
-  l'azienda, la strada da cui nasce, il centro e la distinta che corregge: cambiarne una
+  l'azienda, la strada da cui nasce, il centro e la distinta corretta: cambiarne una
   farebbe di un documento un altro. Una distinta in bozza nata sbagliata si annulla e se ne
   apre un'altra.
 
@@ -290,7 +299,7 @@ guard di scrittura sull'utente di sessione.
 | [trgfn_vendite_contabili_guard_anno](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_anno) | di spostare la data contabile fuori dall'anno del registro |
 | [trgfn_vendite_contabili_guard_transizione](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_transizione) | i passaggi di stato che la matrice non ammette |
 | [trgfn_vendite_contabili_guard_validazione](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_validazione) | di validare con righe non lavorate o un totale che non quadra; di riaprire o annullare una distinta non manuale |
-| [trgfn_vendite_contabili_guard_chiusura](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_chiusura) | di chiudere una distinta che ha ancora righe pronte |
+| [trgfn_vendite_contabili_guard_chiusura](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_chiusura) | di chiudere una distinta senza registrarla: senza conferma, o con righe che la registrazione porta altrove |
 | [trgfn_vendite_contabili_guard_ente_centro](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_ente_centro) | le incoerenze fra centro e canale |
 | [script.trgfn_guard_emittente_scope](/dbzero/script/funzioni/trgfn_guard_emittente_scope) | di scrivere una distinta di un emittente fuori dal proprio perimetro |
 
@@ -335,7 +344,10 @@ guard; quelli dei verbi nelle schede dei verbi.
 * `db/pgtap/rls/test-rls-pagamenti-perimetro.sql` — il perimetro degli incassi.
 * `db/pgtap/script/test-fn-check-registro-disattivabile-v1.sql` — il motivo `HA_DISTINTE`
   sul registro.
-* `db/pgtap/pagamenti/test-fn-crea-distinta-correzione.sql` — la distinta di correzione.
+* `db/pgtap/pagamenti/test-fn-posta-contabile.sql` — la registrazione scrive la conferma e
+  chiude, anche con sole scartate.
+* `db/pgtap/pagamenti/test-ripensamento-righe-v1.sql` — la distinta del ripensamento:
+  `GENERATA`, `CHIUSA`, e dice da quale distinta nasce.
 * `db/pgtap/pagamenti/test-distinta-giro-2a-v1.sql` — i verbi della testata, la nascita, la
   distinta ferma sotto uno stato finale, l'anno, i lucchetti dell'identità, il legame col lotto
   di un'altra azienda.
@@ -375,6 +387,11 @@ guard; quelli dei verbi nelle schede dei verbi.
   del catalogo), la distinta ferma sotto uno stato finale e la data contabile ferma nel suo
   anno; la chiave di riuso del building block smette di prendere le correzioni e le distinte
   di un atto.
+* 2026-12-14 — revisione pagamenti, giro 2b: la distinta di correzione
+  (`fn_crea_distinta_correzione`, che apriva una distinta `MANUALE` in bozza con le righe di
+  segno opposto e la legava in `contabile_corretta_id`) esce, e il suo posto lo prende il
+  ripensamento per riga; `contabile_corretta_id` resta come storia. La registrazione chiude
+  sempre, e una distinta entra in `CHIUSA` solo registrandola.
 
 ---
 

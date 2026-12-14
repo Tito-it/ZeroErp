@@ -1,6 +1,6 @@
 ### 💡 Il soggetto acceso, i suoi ruoli e i suoi contatti
 
-> **Ultimo aggiornamento**: 13 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 
 Il soggetto è un censimento di pochi dati: il «non più» di un rapporto si dice sul **ruolo** (il fornitore
 spento, il cliente chiuso), non sul soggetto. Il soggetto si spegne (`anagrafiche.soggetti.attivo` a falso)
@@ -22,7 +22,7 @@ il soggetto, e la regola si tiene dai due lati:
 | Lato | Chi lo tiene | Quando |
 | --- | --- | --- |
 | il soggetto si spegne | `anagrafiche.trgfn_soggetti_guard_ruoli_accesi`: nessun ruolo acceso, altrimenti `E_SOGGETTO_RUOLI_ACCESI` coi ruoli nella frase | solo nel passaggio da acceso a spento |
-| una specializzazione si accende | `anagrafiche.trgfn_specializzazione_guard_soggetto_acceso`, su fornitori, aziende, PSP, reseller e vettori: il soggetto del ruolo è acceso, altrimenti `E_RUOLO_SOGGETTO_SPENTO` | la riga che nasce accesa, che passa ad accesa, o che cambia ruolo restando accesa |
+| una specializzazione si accende | `anagrafiche.trgfn_specializzazione_guard_soggetto_acceso`, su fornitori, aziende, PSP, reseller, vettori e gestori: il soggetto del ruolo è acceso, altrimenti `E_RUOLO_SOGGETTO_SPENTO` | la riga che nasce accesa, che passa ad accesa, o che cambia ruolo restando accesa; il gestore, sempre acceso, quando nasce e quando cambia ruolo |
 | una risorsa umana si accende | il controllo generato dall'automazione `ATTIVO` sulla sua chiave verso il soggetto | al COMMIT |
 | un ruolo nasce | il controllo generato dall'automazione `ATTIVO` su `anagrafiche.soggetti_ruoli` | al COMMIT |
 

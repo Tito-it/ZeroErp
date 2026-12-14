@@ -1,0 +1,164 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# anagrafiche.fn_invita_veste: l'invito di una quaterna che ha gia' la veste
+#   la riusa
+#   Brief: brief-db-revisione-anagrafiche-fix §2 F2 (forma: Tid, 2026-12-14).
+#
+# CHE COSA CAMBIA
+#   L'invito creava sempre una veste nuova, e l'indice unico della quaterna
+#   (credenziale, ruolo anagrafico, tipo, azienda) vale solo fra le vesti
+#   accese: due inviti lasciavano due vesti spente, e il secondo link aperto
+#   si fermava sull'indice (23505), non su E_TOKEN. Ora, trovata la
+#   credenziale, il verbo cerca la veste della quaterna e la rende cosi'
+#   com'e' (spenta, accesa o revocata), senza crearne un'altra. E' cio' che
+#   fa gia' il backend: un referente gia' invitato e' un reinvio. Il link lo
+#   emette anagrafiche.fn_emetti_invito_veste, che rifiuta la veste accesa e
+#   toglie il segno della revoca.
+#   La ricerca viene dopo la madre della credenziale, che prende il lucchetto
+#   sull'email: due inviti insieme si mettono in fila, e il secondo trova la
+#   veste del primo.
+#   Firma, RETURNS TABLE, %TYPE e postura restano quelli di 20261206-44.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261214-36-update-fn-invita-veste-riusa-la-veste-mctit.yaml
+
+  - changeSet:
+      id: 20261214-36-update-fn-invita-veste-riusa-la-veste
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_invita_veste: la quaterna che ha gia' la veste la riusa, invece di crearne una
+        seconda spenta. Brief: brief-db-revisione-anagrafiche-fix §2 F2.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_invita_veste(
+                  p_email                       text,  -- colonna di django.auth_user: niente %TYPE
+                  p_soggetto_ruolo_id           anagrafiche.identita_digitali.soggetto_ruolo_id%TYPE,
+                  p_ruolo_applicativo           anagrafiche.identita_digitali.ruolo_applicativo%TYPE,
+                  p_emittente_soggetto_ruolo_id anagrafiche.identita_digitali.emittente_soggetto_ruolo_id%TYPE,
+                  p_riusa_auth_user_id          anagrafiche.identita_digitali.auth_user_id%TYPE,
+                  p_nome                        text,  -- colonna di django.auth_user: niente %TYPE
+                  p_cognome                     text)  -- colonna di django.auth_user: niente %TYPE
+              RETURNS TABLE(
+                  identita_id  anagrafiche.identita_digitali.id%TYPE,
+                  auth_user_id anagrafiche.identita_digitali.auth_user_id%TYPE,
+                  riusata      boolean)  -- un esito: nessuna colonna
+              LANGUAGE plpgsql
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente   anagrafiche.identita_digitali.revocata_da_user_id%TYPE;
+                  v_au       anagrafiche.identita_digitali.auth_user_id%TYPE;
+                  v_riusata  boolean;  -- un esito: nessuna colonna
+                  v_trovata  anagrafiche.identita_digitali.auth_user_id%TYPE;
+                  v_soggetto anagrafiche.soggetti_ruoli.soggetto_id%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo: l'amministratore invita l'email p_email sul ruolo
+                  --   p_soggetto_ruolo_id con la veste p_ruolo_applicativo
+                  --   (CLIENTE sull'azienda p_emittente_soggetto_ruolo_id, o
+                  --   FORNITORE_PORTALE). La credenziale la trova o la crea
+                  --   il database; la veste nasce spenta. Rende la veste, la
+                  --   credenziale e se e' stata riusata.
+                  -- =========================================================
+                  v_utente := script.fn_utente_di_sessione('anagrafiche.fn_invita_veste');
+                  -- Il permesso, prima di scrivere: il tipo e l'azienda della veste.
+                  PERFORM anagrafiche.fn_guard_gestione_veste(v_utente, p_ruolo_applicativo,
+                                                              p_emittente_soggetto_ruolo_id);
+                  -- Il link dell'invito parte dalla porta principale dell'azienda:
+                  --   senza, l'invito non parte (E_AZIENDA_SENZA_PORTA).
+                  IF p_emittente_soggetto_ruolo_id IS NOT NULL THEN
+                      PERFORM script.fn_url_porta_principale(p_emittente_soggetto_ruolo_id);
+                  END IF;
+
+                  -- La credenziale dell'email, sotto il lucchetto sull'email.
+                  SELECT c.auth_user_id, c.riusata
+                    INTO v_au, v_riusata
+                    FROM anagrafiche.fn_applica_credenziale_dell_email(
+                             p_email         := p_email,
+                             p_username      := NULL,
+                             p_password_hash := NULL,
+                             p_nome          := p_nome,
+                             p_cognome       := p_cognome) c;
+
+                  IF v_riusata THEN
+                      -- L'altra persona, dove si sa dire: la veste e' su una persona
+                      --   fisica. Sul referente di una societa' decide il consenso.
+                      SELECT sr.soggetto_id INTO v_soggetto
+                        FROM anagrafiche.soggetti_ruoli sr
+                       WHERE sr.id = p_soggetto_ruolo_id;
+                      IF v_soggetto IS NOT NULL THEN
+                          PERFORM anagrafiche.fn_guard_credenziale_stessa_persona(
+                              v_au, v_soggetto, NULL, p_email, 'anagrafiche.fn_invita_veste');
+                      END IF;
+                      v_trovata := v_au;
+                  END IF;
+
+                  -- Il consenso al riuso, come per l'operatore.
+                  PERFORM anagrafiche.fn_guard_riuso_credenziale_confermato(
+                      p_email, v_trovata, p_riusa_auth_user_id, 'anagrafiche.fn_invita_veste');
+
+                  -- La veste della quaterna, se c'e' gia': si riusa com'e'.
+                  --   Dopo la madre della credenziale, sotto il suo lucchetto
+                  --   sull'email. Fra due vesti (nate prima della cura) vince
+                  --   l'accesa, poi la piu' vecchia.
+                  SELECT idg.id
+                    INTO identita_id
+                    FROM anagrafiche.identita_digitali idg
+                   WHERE idg.auth_user_id = v_au
+                     AND idg.soggetto_ruolo_id = p_soggetto_ruolo_id
+                     AND idg.ruolo_applicativo = p_ruolo_applicativo
+                     AND idg.emittente_soggetto_ruolo_id IS NOT DISTINCT FROM p_emittente_soggetto_ruolo_id
+                   ORDER BY idg.attivo DESC, idg.id
+                   LIMIT 1;
+
+                  -- Senza, la veste dell'invito nasce spenta: la accende il link.
+                  IF NOT FOUND THEN
+                      identita_id := anagrafiche.fn_crea_veste(v_au, p_soggetto_ruolo_id, p_ruolo_applicativo,
+                                                               p_emittente_soggetto_ruolo_id, false);
+                  END IF;
+                  auth_user_id := v_au;
+                  riusata      := v_riusata;
+                  RETURN NEXT;
+              END;
+              $function$;
+
+              -- Una SECURITY DEFINER non si esegue per default: l'app la riceve per nome
+              -- (provisioning e loop 20260205-41), PUBLIC no.
+              REVOKE EXECUTE ON FUNCTION anagrafiche.fn_invita_veste(text, anagrafiche.identita_digitali.soggetto_ruolo_id%TYPE, anagrafiche.identita_digitali.ruolo_applicativo%TYPE, anagrafiche.identita_digitali.emittente_soggetto_ruolo_id%TYPE, anagrafiche.identita_digitali.auth_user_id%TYPE, text, text) FROM PUBLIC;
+
+              COMMENT ON FUNCTION anagrafiche.fn_invita_veste(text, anagrafiche.identita_digitali.soggetto_ruolo_id%TYPE, anagrafiche.identita_digitali.ruolo_applicativo%TYPE, anagrafiche.identita_digitali.emittente_soggetto_ruolo_id%TYPE, anagrafiche.identita_digitali.auth_user_id%TYPE, text, text) IS
+                  'Verbo: l''amministratore invita un''email su un ruolo, con la veste CLIENTE sull''azienda '
+                  'p_emittente_soggetto_ruolo_id o FORNITORE_PORTALE senza azienda. Permesso: '
+                  'anagrafiche.fn_guard_gestione_veste sul tipo e sull''azienda, prima di scrivere; la veste con '
+                  'l''azienda vuole la porta principale (E_AZIENDA_SENZA_PORTA). La credenziale la trova o la crea '
+                  'la madre anagrafiche.fn_applica_credenziale_dell_email: se nuova, username di default e password '
+                  'inutilizzabile (la persona la sceglie dal link). Quella che c''e'' si riusa solo col consenso '
+                  '(p_riusa_auth_user_id, E_CREDENZIALE_DA_CONFERMARE) e mai se e'' di un''altra persona fisica '
+                  'rispetto al soggetto della veste (E_CREDENZIALE_ALTRA_PERSONA). Se la quaterna (credenziale, '
+                  'ruolo anagrafico, tipo, azienda) ha gia'' la veste, la rende com''e'' (spenta, accesa o revocata) '
+                  'senza crearne un''altra: e'' un reinvio, e il link lo emette anagrafiche.fn_emetti_invito_veste, '
+                  'che rifiuta la veste accesa. Altrimenti la veste nasce spenta (anagrafiche.fn_crea_veste) e la '
+                  'accende il link. Rende la veste, la credenziale e se la credenziale e'' stata riusata. SECURITY '
+                  'DEFINER, search_path fissato.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Il corpo di prima sta in 20261206-44: si riapplica da li'.
+              SELECT 1;

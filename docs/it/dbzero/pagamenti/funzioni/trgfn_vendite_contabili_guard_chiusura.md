@@ -16,72 +16,74 @@ CREATE OR REPLACE FUNCTION pagamenti.trgfn_vendite_contabili_guard_chiusura()
  RETURNS trigger
  LANGUAGE plpgsql
 AS $function$
+-- Scopo: una distinta entra in uno stato registrato (is_registrata:
+--   CHIUSA) solo con la conferma, e solo se non le resta nessuna riga
+--   che la registrazione doveva portare altrove. La chiusura e' una
+--   conseguenza della registrazione, non una scelta di chi scrive.
+-- Uso: BEFORE UPDATE OF stato_id FOR EACH ROW, fase a10.
 DECLARE
-    v_stato_a    pagamenti.vendite_contabili_stati.codice_interno%TYPE;
-    v_pronte     integer;
+    v_registrata  pagamenti.vendite_contabili_stati.is_registrata%TYPE;
+    -- NUDO di proposito: un conteggio, non il riflesso di una colonna.
+    v_da_registrare integer;
 BEGIN
-    -- =========================================================
-    -- Scopo:
-    --   Una distinta contabile non si CHIUDE finche' ha righe
-    --   pronte da registrare. E' la porta d'uscita del difetto
-    --   C-5, e quella che capita davvero: si registra, restano due
-    --   righe non pronte, qualcuno chiude comunque - e quelle
-    --   righe spariscono da entrambi i conti.
-    --
-    -- ⚠️ Vale su CHIUSA, NON su ANNULLATA: «e' fatta» e «non e'
-    --    mai successa» sono opposti. Una distinta annullata non
-    --    deve contare in nessun conto, righe pronte comprese.
-    --
-    -- ⚠️ Il blocco lo danno le righe is_postabile, non le NON
-    --    finali: DA_ABBINARE e SOSPESA non bloccano, o la distinta
-    --    non si chiuderebbe mai.
-    -- =========================================================
-
     IF NEW.stato_id IS NOT DISTINCT FROM OLD.stato_id THEN
         RETURN NEW;
     END IF;
 
-    SELECT s.codice_interno
-      INTO v_stato_a
+    SELECT s.is_registrata
+      INTO v_registrata
       FROM pagamenti.vendite_contabili_stati s
      WHERE s.id = NEW.stato_id;
 
-    IF v_stato_a IS DISTINCT FROM 'CHIUSA' THEN
+    IF v_registrata IS NOT TRUE THEN
         RETURN NEW;
     END IF;
 
+    -- ⚠️ La conferma prima delle righe: e' la registrazione che la
+    --    scrive, e senza vuol dire che a chiudere non e' lei.
+    IF NEW.data_conferma IS NULL THEN
+        PERFORM script.fn_log_and_raise_error(
+            'database',
+            'pagamenti.trgfn_vendite_contabili_guard_chiusura',
+            'E_CONTABILE_CHIUSURA_SENZA_CONFERMA',
+            jsonb_build_object(
+                'contabile_id', NEW.id,
+                'codice',       NEW.codice),
+            NULL::uuid,
+            NEW.codice);
+    END IF;
+
+    -- Le righe che la registrazione porta altrove (abbinate e
+    -- sospese): se ne resta una, la distinta non e' stata registrata.
+    -- La SCARTATA no: resta com'e'.
     SELECT count(*)
-      INTO v_pronte
+      INTO v_da_registrare
       FROM pagamenti.vendite_contabili_righe cr
       JOIN pagamenti.vendite_contabili_righe_stati s ON s.id = cr.stato_id
      WHERE cr.contabile_id = NEW.id
        AND cr.attivo IS TRUE
-       AND s.is_postabile IS TRUE;
+       AND s.codice_interno_alla_registrazione IS NOT NULL;
 
-    IF v_pronte = 0 THEN
-        RETURN NEW;
+    IF v_da_registrare > 0 THEN
+        PERFORM script.fn_log_and_raise_error(
+            'database',
+            'pagamenti.trgfn_vendite_contabili_guard_chiusura',
+            'E_CONTABILE_CHIUSURA_CON_RIGHE_PRONTE',
+            jsonb_build_object(
+                'contabile_id',  NEW.id,
+                'codice',        NEW.codice,
+                'righe_pronte',  v_da_registrare),
+            NULL::uuid,
+            NEW.codice,
+            v_da_registrare::text);
     END IF;
-
-    PERFORM script.fn_log_and_raise_error(
-        'database',
-        'pagamenti.trgfn_vendite_contabili_guard_chiusura',
-        'E_CONTABILE_CHIUSURA_CON_RIGHE_PRONTE',
-        jsonb_build_object(
-            'contabile_id',  NEW.id,
-            'codice',        NEW.codice,
-            'righe_pronte',  v_pronte
-        ),
-        NULL::uuid,
-        NEW.codice,
-        v_pronte::text
-    );
 
     RETURN NEW;
 END;
 $function$
 
 COMMENT ON FUNCTION pagamenti.trgfn_vendite_contabili_guard_chiusura()
-IS 'C-5, porta d''USCITA: una distinta contabile non si chiude finche'' ha righe is_postabile ancora attive. E'' il percorso che capita davvero - si registra, restano righe non pronte, qualcuno chiude comunque - e quelle righe spariscono da entrambi i conti. ⚠️ Vale su CHIUSA e NON su ANNULLATA: «e'' fatta» e «non e'' mai successa» sono opposti. ⚠️ Il blocco lo danno le righe PRONTE (is_postabile), non le non-finali: con NOT is_final una distinta con una riga DA_ABBINARE non si chiuderebbe mai. ⭐ Con questo guard la chiusura smette di essere una scelta della funzione madre e diventa una conseguenza (chiude in gran parte Q-6).';
+IS 'Guard della chiusura della distinta contabile (BEFORE UPDATE OF stato_id, fase a10). Entrare in uno stato con vendite_contabili_stati.is_registrata vera (CHIUSA) pretende due cose: la data di conferma, che scrive la registrazione nello stesso UPDATE (senza, E_CONTABILE_CHIUSURA_SENZA_CONFERMA: a chiudere non e'' la registrazione); e nessuna riga attiva in uno stato che la registrazione porta altrove, cioe'' con codice_interno_alla_registrazione valorizzato (abbinate e sospese: E_CONTABILE_CHIUSURA_CON_RIGHE_PRONTE). Le scartate restano: non diventano movimento. Non vale entrando in ANNULLATA: annullare vuol dire che la distinta non e'' mai esistita. La chiusura e'' una conseguenza della registrazione (pagamenti.fn_registra_distinta_interna), anche a zero righe.';
 ```
 
 </div>

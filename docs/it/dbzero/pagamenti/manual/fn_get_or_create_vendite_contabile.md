@@ -20,7 +20,7 @@
 > * [pagamenti.trgfn_vendite_contabili_gen_codice](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_gen_codice) — chi assegna il codice alla distinta nuova
 > * [pagamenti.trgfn_vendite_contabili_guard_nascita](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_nascita) — chi giudica lo stato e la specie della distinta che nasce
 > * [pagamenti.trgfn_vendite_contabili_lotti_guard_emittente](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_lotti_guard_emittente) — chi giudica il legame col lotto
-> * [pagamenti.fn_crea_distinta_correzione](/dbzero/pagamenti/funzioni/fn_crea_distinta_correzione) — la correzione, che non passa di qui
+> * [pagamenti.fn_ripensa_righe](/dbzero/pagamenti/funzioni/fn_ripensa_righe) — il ripensamento, che non passa di qui
 > * [pagamenti.fn_conferma_sistemazione](/dbzero/pagamenti/funzioni/fn_conferma_sistemazione) — la sistemazione, che non passa di qui
 > * [script.trgfn_audit_data_user_generic](/dbzero/script/funzioni/trgfn_audit_data_user_generic) — l'audit da cui prende «chi sta lavorando»
 
@@ -59,13 +59,15 @@ proprietario, la row security non la filtra.
 
 In tutti e due i rami, con o senza lotto, la ricerca esclude:
 
-* una **correzione** (`contabile_corretta_id` valorizzato);
+* una **distinta di correzione** (`contabile_corretta_id` valorizzato), che oggi resta solo
+  come storia;
 * la distinta di un **atto di sistemazione**.
 
-Sono distinte che sono già di qualcosa. Una correzione nasce `MANUALE`, in `BOZZA`,
-dell'operatore che la crea, con le date di oggi e il canale dell'originale: senza
-l'esclusione il primo incasso digitato a mano quel giorno, su quel canale, finirebbe dentro la
-correzione.
+Sono distinte che sono già di qualcosa: senza l'esclusione, il primo incasso digitato a mano
+quel giorno, sullo stesso canale e nello stesso stato, finirebbe dentro una di loro.
+
+La distinta del ripensamento non ha bisogno di esclusione: nasce e si registra nello stesso
+gesto, ed esce `CHIUSA`, uno stato in cui nessuno la cerca.
 
 ---
 
@@ -125,7 +127,7 @@ Se il chiamante non dice l'origine, la distinta è `GENERATA`: chi chiama **senz
 uno script. ⚠️ Un chiamante che inserisca una distinta manuale dimenticando l'origine la
 vedrebbe risultare «prodotta dal sistema»: è il prezzo del default.
 
-Non è l'unica strada per far nascere una distinta: la correzione e la sistemazione inseriscono
+Non è l'unica strada per far nascere una distinta: il ripensamento e la sistemazione inseriscono
 la propria testata direttamente, perché non devono condividerla.
 
 Vale anche per chi scrive la tabella direttamente, come una fixture di test: la colonna `origine`

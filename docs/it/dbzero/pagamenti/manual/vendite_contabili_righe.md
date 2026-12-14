@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pagamenti.vendite_contabili_righe`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -17,20 +17,23 @@
 > Approfondimento viste:
 >
 > * [pagamenti.vw_rate_fuori_capienza](/dbzero/pagamenti/views/vw_rate_fuori_capienza) — l'elenco delle righe registrate fuori capienza
+> * [pagamenti.vw_incassi_da_risolvere](/dbzero/pagamenti/views/vw_incassi_da_risolvere) — le righe registrate ancora aperte: da attribuire e non nostre
 >
 > Approfondimento funzioni:
 >
 > * [pagamenti.trgfn_vendite_contabili_righe_guard_contenuto](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_contenuto) — eliminazione e congelamento del contenuto
 > * [pagamenti.trgfn_vendite_contabili_righe_guard_rata](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_rata) — coerenza e capienza della rata
-> * [pagamenti.trgfn_vendite_contabili_righe_guard_distinta_finale](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_distinta_finale) — l'ingresso sotto una distinta finale, la sola lettura sotto un'annullata
+> * [pagamenti.trgfn_vendite_contabili_righe_guard_distinta_finale](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_distinta_finale) — l'ingresso sotto una distinta finale, le righe ferme sotto una registrata o un'annullata
+> * [pagamenti.trgfn_vendite_contabili_righe_guard_movimento](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_movimento) — uno stato con movimento vuole il suo movimento
+> * [pagamenti.trgfn_vendite_contabili_righe_guard_colonne_verbo](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_colonne_verbo) — le colonne del ripensamento e dell'esito dello scarto
 > * [pagamenti.trgfn_vendite_contabili_righe_guard_stato_dati](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_stato_dati) — fattura e cliente sugli stati che li pretendono
 > * [pagamenti.trgfn_vendite_contabili_righe_guard_transizione](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_transizione) — il grafo degli stati della riga
 > * [pagamenti.trgfn_vendite_contabili_righe_marca_fondo_eseguito](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_marca_fondo_eseguito) — porta l'atto di fondo a `ESEGUITO`
-> * [pagamenti.fn_posta_contabile](/dbzero/pagamenti/funzioni/fn_posta_contabile) — la registrazione: scrive i movimenti e porta le righe a `POSTATA`
-> * [pagamenti.fn_posta_riga_tardiva](/dbzero/pagamenti/funzioni/fn_posta_riga_tardiva) — la registrazione di una riga sospesa sotto una distinta già registrata
+> * [pagamenti.fn_registra_distinta_interna](/dbzero/pagamenti/funzioni/fn_registra_distinta_interna) — la registrazione: scrive i movimenti e porta le righe a `POSTATA` e `DA_ATTRIBUIRE`
+> * [pagamenti.fn_ripensa_righe](/dbzero/pagamenti/funzioni/fn_ripensa_righe) — il ripensamento: scrive storni e destinazioni di una riga registrata
+> * [pagamenti.fn_chiudi_scartata](/dbzero/pagamenti/funzioni/fn_chiudi_scartata) — scrive l'esito di una scartata registrata
 > * [vendite.fn_sync_contabili_fondo_fattura](/dbzero/vendite/funzioni/fn_sync_contabili_fondo_fattura) — scrive le righe del giro dei fondi, in `ABBINATA`
 > * [pagamenti.fn_conferma_sistemazione](/dbzero/pagamenti/funzioni/fn_conferma_sistemazione) — scrive le righe di una sistemazione confermata
-> * [pagamenti.fn_crea_distinta_correzione](/dbzero/pagamenti/funzioni/fn_crea_distinta_correzione) — scrive le righe di segno opposto della correzione, in `DA_ABBINARE`
 > * [script.fn_check_riga_contabile_eliminabile](/dbzero/script/funzioni/fn_check_riga_contabile_eliminabile) — i motivi per cui una riga non si elimina
 > * [script.fn_resolve_emittente_fiscale_id](/dbzero/script/funzioni/fn_resolve_emittente_fiscale_id) — il risolutore dell'emittente che la policy interroga
 > * [vendite.fn_applica_cancellazione_fondo_fattura](/dbzero/vendite/funzioni/fn_applica_cancellazione_fondo_fattura) — l'unico `DELETE` di sistema ammesso, dietro i verbi del fondo, della sistemazione e del reset
@@ -55,7 +58,7 @@ sempre a una distinta, il suo importo non è mai zero, e il suo stato viene dal 
 
 ### Il significato delle colonne che il nome non dice
 
-* `importo` — col segno: positivo un incasso, negativo un rimborso o una correzione. Non è
+* `importo` — col segno: positivo un incasso, negativo un rimborso o uno storno. Non è
   mai zero; la colonna non ha una scala, quindi accetta anche più di due decimali.
 * `riferimento_ente` — il riferimento esterno del flusso (CRO, TRN, identificativo
   dell'operazione).
@@ -66,8 +69,27 @@ sempre a una distinta, il suo importo non è mai zero, e il suo stato viene dal 
 * `forzata` / `motivo_forzatura` — la riga è stata registrata **fuori dalla capienza** della
   rata, e qualcuno l'ha confermato. Il motivo è facoltativo.
 
+* `ripensa_riga_id` / `ruolo_ripensamento` — la riga registrata che questa riga ripensa, e che
+  cosa fa nel ripensamento: `STORNO` (toglie il movimento dell'originale, importo opposto) o
+  `DESTINAZIONE` (porta l'importo dove va davvero). Tutte e due o nessuna.
+* `esito_scarto`, `nota_esito_scarto`, `data_esito_scarto`, `user_esito_scarto` — che cosa ne è
+  stato di una scartata sotto una distinta registrata (`RESTITUITA` o `SPIEGATA`), con una nota
+  facoltativa, quando e chi. Tutte o nessuna, la nota facoltativa.
+
 ⚠️ `motivo_forzatura` e `motivo_sospeso` non si confondono: il secondo dice perché una riga non
 è stata lavorata, il primo perché è stata lavorata **lo stesso**.
+
+---
+
+### ⭐ Una riga registrata si ripensa, una volta sola
+
+Una riga sotto una distinta registrata non si modifica: si ripensa con
+[fn_ripensa_righe](/dbzero/pagamenti/funzioni/fn_ripensa_righe), che scrive in una distinta nuova
+lo storno della riga (se aveva un movimento) e una o più destinazioni. Le righe nuove nominano
+l'originale in `ripensa_riga_id`. Due vincoli tengono la forma: uno storno solo per riga, e tutte
+le righe che ripensano la stessa riga stanno nella stessa distinta, cioè una riga si ripensa una
+volta sola. Le colonne del ripensamento e dell'esito dello scarto le scrivono solo i loro verbi
+([trgfn_vendite_contabili_righe_guard_colonne_verbo](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_colonne_verbo)).
 
 ---
 
@@ -101,20 +123,25 @@ Non c'è un verbo della riga: l'applicazione la scrive direttamente, con i privi
 inserimento, modifica e cancellazione sulla tabella, e le regole le applicano i guard. Nel
 database scrivono le righe:
 
-* [fn_posta_contabile](/dbzero/pagamenti/funzioni/fn_posta_contabile) e
-  [fn_posta_riga_tardiva](/dbzero/pagamenti/funzioni/fn_posta_riga_tardiva), che scrivono il
-  movimento e poi portano la riga a `POSTATA`;
+* la registrazione ([fn_registra_distinta_interna](/dbzero/pagamenti/funzioni/fn_registra_distinta_interna),
+  dietro [fn_posta_contabile](/dbzero/pagamenti/funzioni/fn_posta_contabile)), che svuota
+  l'attribuzione provvisoria delle sospese, scrive i movimenti e poi porta le righe a `POSTATA`
+  e `DA_ATTRIBUIRE`;
+* [fn_ripensa_righe](/dbzero/pagamenti/funzioni/fn_ripensa_righe), che scrive storni e
+  destinazioni in una distinta nuova;
+* [fn_chiudi_scartata](/dbzero/pagamenti/funzioni/fn_chiudi_scartata), che scrive l'esito di una
+  scartata;
 * [vendite.fn_sync_contabili_fondo_fattura](/dbzero/vendite/funzioni/fn_sync_contabili_fondo_fattura),
   che crea e aggiorna le righe del giro dei fondi in `ABBINATA`;
 * [fn_conferma_sistemazione](/dbzero/pagamenti/funzioni/fn_conferma_sistemazione), che scrive le
   righe della distinta di una sistemazione;
-* [fn_crea_distinta_correzione](/dbzero/pagamenti/funzioni/fn_crea_distinta_correzione), che
-  scrive le righe di segno opposto in `DA_ABBINARE`;
 * [vendite.fn_applica_cancellazione_fondo_fattura](/dbzero/vendite/funzioni/fn_applica_cancellazione_fondo_fattura),
   che cancella le righe di un atto di fondo.
 
 Lo stato di nascita non è vincolato dalla matrice: la riga manuale nasce `ABBINATA` quando ha la
-destinazione, `DA_ABBINARE` quando l'operatore dichiara di non averla.
+destinazione, `DA_ABBINARE` quando l'operatore dichiara di non averla. In uno stato con movimento
+(`POSTATA`, `DA_ATTRIBUIRE`) invece non nasce, e ci entra solo col suo movimento coerente
+([trgfn_vendite_contabili_righe_guard_movimento](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_movimento)).
 
 ---
 
@@ -169,8 +196,10 @@ ai **fatti** (importo, le tre date, riferimento), niente eliminazioni né sposta
 torna in bozza. Le **decisioni** (stato, abbinamento, rata, forzatura, motivi) restano libere:
 non toccano la quadratura, e il posting muove lo stato mentre la distinta è ancora validata.
 
-Sotto una distinta **annullata** le righe si leggono soltanto; sotto una **chiusa** si lavorano
-ancora, ma non vi entra nessuna riga pronta da registrare. Le due regole stanno in
+Sotto una distinta **chiusa** (registrata) o **annullata** le righe non si toccano, e non ve ne
+entrano di nuove: sotto la registrata ogni riga ha avuto il suo esito e si ripensa, sotto
+l'annullata il documento non è mai successo. L'unica scrittura sotto la registrata è l'esito di
+una scartata, dal suo verbo. Le regole stanno in
 [trgfn_vendite_contabili_righe_guard_distinta_finale](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_distinta_finale).
 
 ---
@@ -218,13 +247,6 @@ letta con i diritti di chi scrive, la distinta non ci sarebbe, e il guard lascer
 
 ### ⚠️ Che cosa oggi non copre
 
-* **`POSTATA` non è legata a un movimento.** Il passaggio `ABBINATA → POSTATA` è in matrice e
-  la riga si scrive direttamente, e l'inserimento nasce in qualunque stato: una riga può
-  diventare `POSTATA` senza che il suo movimento esista. Il saldo non la conta, la
-  registrazione la salta, e se viene da un fondo l'atto diventa `ESEGUITO`.
-* **Una riga registrata può lasciare la sua distinta chiusa.** Lo spostamento verso una distinta
-  non finale passa, e su una riga `POSTATA` restano modificabili anche fattura, rata, cliente e
-  importo. Il movimento non si riallinea: riga e movimento raccontano due storie.
 * **L'importo non ha una scala.** Un importo con più di due decimali entra com'è, e il guard di
   capienza lo confronta con il residuo senza arrotondarlo.
 * **Il cliente non è controllato contro la fattura.** Il guard sui dati pretende che fattura e
@@ -246,6 +268,13 @@ letta con i diritti di chi scrive, la distinta non ci sarebbe, e il guard lascer
 * `db/pgtap/pagamenti/test-abbinamento-rata.sql` — rata, capienza e forzatura.
 * `db/pgtap/vendite/test-fondo-fattura-eseguito.sql` — il legame con l'atto nella colonna
   `fondo_source_id`, e non più nel `meta`.
+* `db/pgtap/pagamenti/test-ripensamento-righe-v1.sql` — storni e destinazioni del ripensamento,
+  la riga ripensata una volta sola, l'esito della scartata scritto una volta.
+* `db/pgtap/pagamenti/test-registrazione-presidi-v1.sql` — una riga non entra né nasce in uno
+  stato con movimento senza il suo movimento; le colonne del ripensamento e dell'esito rifiutate
+  fuori dai loro verbi.
+* `db/pgtap/pagamenti/test-righe-distinta-annullata-congelate-v1.sql` — le righe ferme sotto
+  l'annullata e sotto la chiusa.
 
 ---
 
@@ -266,6 +295,11 @@ letta con i diritti di chi scrive, la distinta non ci sarebbe, e il guard lascer
 * 2026-10-18 — la policy chiede l'emittente al risolutore invece che agli adattatori per riga;
   forma e strade invariate.
 * 2026-10-21 — il predicato dell'eliminazione passa nella metà su distinta della check.
+* 2026-12-14 — revisione pagamenti, giro 2b: arrivano le colonne del ripensamento e dell'esito
+  dello scarto. Le righe sotto una distinta chiusa smettono di lavorarsi (prima si sospendevano,
+  si scartavano, si riprendevano e una sospesa si registrava in ritardo), e la distinta di
+  correzione, che scriveva le righe di segno opposto in `DA_ABBINARE`, lascia il posto al
+  ripensamento. Una riga entra in `POSTATA` solo col suo movimento.
 
 ---
 

@@ -411,7 +411,7 @@ DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabi
     jsonb_build_object('id', (SELECT id FROM tmp_distinte WHERE et = 'D3'))); END $fx$;
 
 CREATE TEMP TABLE tmp_esito AS
-SELECT * FROM pagamenti.fn_posta_contabile((SELECT id FROM tmp_distinte WHERE et = 'D3'));
+SELECT * FROM dbops.fn_pgtap_registra_distinta((SELECT id FROM tmp_distinte WHERE et = 'D3'));
 
 SELECT ok(
     (SELECT m -> 0 ->> 'reason' = 'DISTINTA_FINALE'

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.emittenti_fiscali_billing_account`
 
-> **Ultimo aggiornamento**: 26 novembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -18,6 +18,7 @@
 > * [anagrafiche.trgfn_efba_guard_albero_emittente](/dbzero/anagrafiche/funzioni/trgfn_efba_guard_albero_emittente) — il cancello dell'albero
 > * [anagrafiche.trgfn_efba_guard_istanza_emittente](/dbzero/anagrafiche/funzioni/trgfn_efba_guard_istanza_emittente) — il cancello dell'istanza
 > * [anagrafiche.trgfn_efba_guard_clienti_chiave](/dbzero/anagrafiche/funzioni/trgfn_efba_guard_clienti_chiave) — il cancello della chiave del cliente manuale
+> * [anagrafiche.trgfn_efba_guard_vesti_accese_conto](/dbzero/anagrafiche/funzioni/trgfn_efba_guard_vesti_accese_conto) — il cancello delle vesti accese del cliente
 > * [anagrafiche.trgfn_emittenti_fiscali_default_guard](/dbzero/anagrafiche/funzioni/trgfn_emittenti_fiscali_default_guard) — una e una sola predefinita
 >
 > Guide:
@@ -86,7 +87,10 @@ Si cambia soltanto l'**azienda** (`emittente_soggetto_ruolo_id`), modificando la
 ### I cancelli guardano solo il collegamento di un billing account
 
 I quattro trigger di controllo (storia, albero, istanza, chiave del cliente manuale) giudicano il
-collegamento di un billing account che **nasce** o **cambia azienda**. La riga della predefinita non si
+collegamento di un billing account che **nasce** o **cambia azienda**; il quinto, quello delle vesti accese,
+solo il cambio: se il billing account era l'ultimo conto del cliente con l'azienda di prima e lì il cliente ha
+una veste `CLIENTE` accesa, lo spostamento si ferma (`anagrafiche.trgfn_efba_guard_vesti_accese_conto`,
+differito). Una veste spenta o revocata non lo ferma: la ferma il guard della veste quando si riaccende. La riga della predefinita non si
 giudica: spostarla non cambia l'azienda di nessun cliente, e non c'è niente da cercare. La nascita non ha
 storia da proteggere; la cancellazione non arriva ai cancelli, perché la rifiuta prima il trigger di
 immutabilità.
@@ -115,7 +119,9 @@ proprio nel caso da fermare.
 * `E_BA_COLLEGAMENTO_NON_SI_TOGLIE` — si cancella una riga, di un billing account o della predefinita.
 * `E_BA_COLLEGAMENTO_NON_SI_SPOSTA` — una riga cambia `billing_account_id`.
 * `E_BA_EMITTENTE_CON_STORIA`, `E_ALBERO_EMITTENTE_MISTO`, `E_ISTANZA_EMITTENTI_DIVERSI`,
-  `E_CLIENTE_STESSA_CHIAVE` — dai quattro cancelli sul collegamento che nasce o cambia azienda (vedi sotto).
+  `E_CLIENTE_STESSA_CHIAVE` — dai quattro cancelli sul collegamento che nasce o cambia azienda (vedi sopra).
+* `E_VESTE_AZIENDA_SENZA_CONTO` — il collegamento cambia azienda e lascia sulla prima una veste `CLIENTE` accesa
+  del cliente senza conti.
 
 ---
 
@@ -130,7 +136,8 @@ proprio nel caso da fermare.
   `db/pgtap/anagrafiche/test-ba-storia-qualunque-documento-v1.sql`,
   `db/pgtap/anagrafiche/test-guard-albero-ba-omogeneo-v1.sql`,
   `db/pgtap/anagrafiche/test-istanza-nasce-col-ba-v1.sql`,
-  `db/pgtap/anagrafiche/test-cliente-manuale-chiave-unica-v1.sql` — i cancelli.
+  `db/pgtap/anagrafiche/test-cliente-manuale-chiave-unica-v1.sql`,
+  `db/pgtap/anagrafiche/test-veste-cliente-conto-che-cambia-v1.sql` — i cancelli.
 * `db/pgtap/script/test-ba-emittente-risoluzione-v1.sql` — la risoluzione dell'azienda.
 
 ---

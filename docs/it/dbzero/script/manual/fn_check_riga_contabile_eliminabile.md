@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_riga_contabile_eliminabile`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -8,7 +8,7 @@
 >
 > * [pagamenti.vendite_contabili_righe](/dbzero/pagamenti/tabelle/vendite_contabili_righe) — la riga di cui si chiede se si elimina
 > * [pagamenti.vendite_contabili](/dbzero/pagamenti/tabelle/vendite_contabili) — la distinta, su cui stanno tutti i motivi
-> * [pagamenti.vendite_contabili_stati](/dbzero/pagamenti/tabelle/vendite_contabili_stati) — le bandiere `is_final` e `righe_lavorabili`
+> * [pagamenti.vendite_contabili_stati](/dbzero/pagamenti/tabelle/vendite_contabili_stati) — le bandiere `is_final`, `righe_lavorabili` e `is_registrata`
 >
 > Approfondimento funzioni:
 >
@@ -66,25 +66,24 @@ L'ordine è il **contratto**: il guard solleva il primo, e lo specifico batte il
 
 | # | `reason` | Quando | `codice` | `valori` |
 | --- | --- | --- | --- | --- |
-| 1a | `DISTINTA_ANNULLATA` | la testata è in uno stato con [`righe_lavorabili = false`](/dbzero/pagamenti/tabelle/vendite_contabili_stati) (oggi `ANNULLATA`), per **ogni** origine | `E_RIGA_CONTABILE_DISTINTA_ANNULLATA` | `(codice distinta)` |
-| 1b | `DISTINTA_FINALE` | **in alternativa** alla 1a: le altre finali (oggi `CHIUSA`), per **ogni** origine | **riuso** `E_RIGA_CONTABILE_DISTINTA_FINALE` | `(codice distinta, chiusa \| annullata)` |
+| 1a | `DISTINTA_ANNULLATA` | la testata è in uno stato con le righe ferme e non registrato ([`righe_lavorabili` e `is_registrata` false](/dbzero/pagamenti/tabelle/vendite_contabili_stati): oggi `ANNULLATA`), per **ogni** origine | `E_RIGA_CONTABILE_DISTINTA_ANNULLATA` | `(codice distinta)` |
+| 1b | `DISTINTA_FINALE` | **in alternativa** alla 1a: la finale registrata (oggi `CHIUSA`), per **ogni** origine | **riuso** `E_RIGA_CONTABILE_DISTINTA_FINALE` | `(codice distinta, chiusa \| annullata)` |
 | 2 | `DISTINTA_NON_MANUALE` | l'origine non è `MANUALE` | `E_RIGA_CONTABILE_DISTINTA_NON_MANUALE` | `(codice distinta, arrivata da un file \| prodotta dal sistema)` |
 | 3 | `DISTINTA_VALIDATA` | `MANUALE`, non finale, **non in `BOZZA`** | `E_RIGA_CONTABILE_DISTINTA_VALIDATA` | `(codice distinta)` |
 
 > ⭐ **1a e 1b si escludono.** Sotto un'annullata le righe si leggono soltanto, e il rimedio non
-> è quello di una chiusa: un `DISTINTA_FINALE` messo dietro aggiungerebbe al `motivi` del
-> contesto un secondo rimedio, e sbagliato. La domanda si fa alla bandiera di catalogo e non a
-> `is_final`, perché `CHIUSA` e `ANNULLATA` sono entrambe finali e opposte per le righe.
+> è quello di una chiusa (sotto la registrata si ripensa): un `DISTINTA_FINALE` messo dietro
+> aggiungerebbe al `motivi` del contesto un secondo rimedio, e sbagliato. La domanda si fa alle
+> bandiere di catalogo e non a `is_final`: `CHIUSA` e `ANNULLATA` sono entrambe finali, entrambe
+> con le righe ferme, e le distingue `is_registrata`.
 
 Le `reason_key` sono `pagamenti.righe.elimina_reason.{distinta_annullata, distinta_finale,
 distinta_non_manuale, distinta_validata}`: un **debito verso il frontend**, perché senza la voce
 nei locales il cestino spento ha il tooltip vuoto.
 
 > ⚠️ **Nessun motivo «riga registrata».** Tutti i motivi stanno sulla testata. Una riga
-> `POSTATA` sta di norma sotto una distinta `CHIUSA` (la chiusura è la conseguenza della
-> registrazione), e la ferma il motivo 1. Una riga registrata spostata sotto una bozza manuale
-> qui risulta eliminabile, e la fermano il blocco sulla disattivazione e la chiave esterna del
-> movimento (vedi «Che cosa oggi non copre»).
+> registrata (`POSTATA`, `DA_ATTRIBUIRE`) sta sotto la distinta `CHIUSA` che l'ha registrata, da
+> cui non si sposta, e la ferma il motivo 1b.
 >
 > ⚠️ **Il motivo 3 è scritto solo per la manuale.** Su una `GENERATA` «torna in bozza» non è un
 > rimedio (la riapertura è della sola manuale), e un tooltip che lo suggerisse manderebbe a fare
@@ -116,10 +115,6 @@ Chi vede la riga soltanto dalla fattura non trova la testata, e riceve lo stesso
 * **Chi vede la riga dalla fattura riceve «riga non trovata».** Il rifiuto è giusto, il codice
   no: quell'operatore la riga la vede, e il cestino e il guard gli rispondono come se non
   esistesse.
-* **Una riga registrata fuori da una distinta chiusa.** Una riga `POSTATA` si può spostare sotto
-  una distinta non finale; se finisce sotto una bozza manuale la check risponde `[]`, e a
-  fermarla restano il blocco sulla disattivazione e la chiave esterna del movimento, con i loro
-  messaggi.
 
 ---
 
@@ -165,6 +160,9 @@ chiamata). Ritorna `[]` se l'azione è permessa, altrimenti un array JSONB **ord
   (brief-db-righe-distinta-annullata-fuori-dalle-code).
 * 2026-10-21 — i motivi passano nella metà su distinta; qui restano la lettura e i guard di
   chiamata.
+* 2026-12-14 — revisione pagamenti, giro 2b: la `CHIUSA` perde `righe_lavorabili`, e il motivo
+  1a chiede anche che la distinta non sia registrata; la riga registrata non si sposta più fuori
+  dalla sua distinta chiusa.
 
 ---
 

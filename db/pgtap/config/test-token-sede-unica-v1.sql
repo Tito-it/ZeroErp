@@ -22,14 +22,15 @@
 --   90_end/20261206-26                            il consumo riservato ai verbi
 --   CSV automation_rules_tbl, id 31               la regola CLEANUP_AT
 -- Brief: brief-db-accessi-area-clienti §5.6.5 punto 6, §5.15.11 (lotto L6);
---   D-P4, E-4, Q-TK-1 … Q-TK-3.
+--   D-P4, E-4, Q-TK-1 … Q-TK-3. Il tipo dal vocabolario (19): 00_schema/config/20261214-29,
+--   80_data/20261214-31; brief-db-revisione-anagrafiche-fix, D2.
 --
 -- ⭐ Il caso si COSTRUISCE (regola zero): due credenziali con una veste
 --   CLIENTE spenta ciascuna, sotto un cliente costruito qui; una porta e
 --   un'utility dell'azienda del suo conto per la domanda. Gli hash portano una
 --   chiave casuale.
 --
--- Elenco test (plan 18):
+-- Elenco test (plan 19):
 --   La forma
 --    1) le colonne nuove; auth_user_id facoltativo
 --    2) la postura: il consumo senza EXECUTE per l'app e per PUBLIC; il link
@@ -64,13 +65,16 @@
 --   La veste revocata
 --   18) la veste revocata: E_VESTE_REVOCATA dal guard della tabella, e il
 --       token resta da usare (aggiunto dalla verifica del 2026-12-06)
+--   Il tipo
+--   19) ⛔ un tipo che il vocabolario non ha: E_PADRE_INESISTENTE (l'automazione
+--       PADRI_ESISTENTI sulla FK verso config.tipi_token_monouso)
 -- ------------------------------------------------------------
 
 BEGIN;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(18);
+SELECT plan(19);
 
 -- Esegue un'istruzione e ne restituisce il nome del vincolo violato o il
 -- codice di dominio (campo CONSTRAINT), lo SQLSTATE per un altro errore, 'ok'
@@ -212,11 +216,11 @@ SELECT is(
 SELECT is(
     pg_temp.codice(pg_temp.token('altrui', 'INVITO_PORTALE', pg_temp.u('c1'), pg_temp.v('c2')))
       || '|' ||
-    pg_temp.codice(pg_temp.token('dom-veste', 'CONFERMA_ISCRIZIONE', NULL, pg_temp.v('c1'), (SELECT id FROM _dom))),
+    pg_temp.codice(pg_temp.token('dom-veste', 'ISCRIZIONE', NULL, pg_temp.v('c1'), (SELECT id FROM _dom))),
     'fk_token_monouso_veste_della_credenziale|chk_token_monouso_veste_con_credenziale',
     '4) la veste e'' della credenziale del token, e solo sul token di una credenziale');
 
-SELECT pg_temp.scrivi(pg_temp.token('dom', 'CONFERMA_ISCRIZIONE', NULL, NULL, (SELECT id FROM _dom)));
+SELECT pg_temp.scrivi(pg_temp.token('dom', 'ISCRIZIONE', NULL, NULL, (SELECT id FROM _dom)));
 SELECT is(
     (SELECT format('%s|%s', t.auth_user_id IS NULL, t.iscrizione_id = (SELECT id FROM _dom))
        FROM config.token_monouso t WHERE t.token_hash = pg_temp.h('dom')),
@@ -380,6 +384,14 @@ SELECT is(
         (SELECT attivo FROM anagrafiche.identita_digitali WHERE id = pg_temp.v('c3')))),
     'E_VESTE_REVOCATA|f|f',
     '18) la veste revocata: E_VESTE_REVOCATA, il token resta da usare e la veste spenta');
+
+-- ============================================================
+-- 19 Il tipo e' una riga del vocabolario
+-- ============================================================
+SELECT is(
+    pg_temp.codice(pg_temp.token('inventato', 'PGTAP_TIPO_INVENTATO', pg_temp.u('c1'), NULL)),
+    'E_PADRE_INESISTENTE',
+    '19) un tipo che config.tipi_token_monouso non ha: E_PADRE_INESISTENTE');
 
 SELECT * FROM finish();
 ROLLBACK;

@@ -14,7 +14,7 @@
 > * [pagamenti.fn_apri_distinta](/dbzero/pagamenti/funzioni/fn_apri_distinta) — il verbo dell'operatore, che apre la distinta manuale in bozza
 > * [pagamenti.fn_get_or_create_vendite_contabile](/dbzero/pagamenti/funzioni/fn_get_or_create_vendite_contabile) — il building block della nascita
 > * [vendite.fn_sync_contabili_fondo_fattura](/dbzero/vendite/funzioni/fn_sync_contabili_fondo_fattura) — la distinta del fondo, che nasce generata e validata
-> * [pagamenti.fn_crea_distinta_correzione](/dbzero/pagamenti/funzioni/fn_crea_distinta_correzione) — la correzione, che nasce in bozza
+> * [pagamenti.fn_ripensa_righe](/dbzero/pagamenti/funzioni/fn_ripensa_righe) — il ripensamento, la cui distinta nasce `VALIDATA` e si registra subito
 > * [dbops.fn_pgtap_apri_distinta](/dbzero/dbops/funzioni/fn_pgtap_apri_distinta) — la fixture dei test, che passa anche lei da qui
 >
 > Guide:
@@ -54,7 +54,7 @@ Le regole stanno nel catalogo e nella specie, non nel nome dello stato.
 ### Un guard, non un controllo nel verbo
 
 La testata la scrivono più strade: il verbo dell'operatore, il building block per il fondo
-fattura, la correzione, la conferma di una sistemazione e le fixture dei test. La regola vale
+fattura, il ripensamento, la conferma di una sistemazione e le fixture dei test. La regola vale
 per tutte, quindi sta sulla tabella.
 
 ℹ️ Uno `stato_id` vuoto non lo giudica: lo rifiuta il vincolo `NOT NULL` della colonna, che
@@ -91,6 +91,8 @@ dal registro torna indietro con la transazione che il rifiuto annulla.
 
 * 2026-12-14 — nasce, con la bandiera `nascita_ammessa` del catalogo. Fino ad allora una
   distinta poteva nascere in qualunque stato attivo.
+* 2026-12-14 — revisione pagamenti, giro 2b: fra le strade che scrivono la testata la distinta
+  di correzione, che nasceva in bozza, lascia il posto al ripensamento.
 
 ---
 

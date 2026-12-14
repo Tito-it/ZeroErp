@@ -1,0 +1,150 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# anagrafiche.trgfn_identita_digitali_guard_conto_azienda: anche
+#   all'accensione
+#   Brief: brief-db-revisione-anagrafiche-fix §2 F11 (forma: Tid, 2026-12-14).
+#
+# CHE COSA CAMBIA
+#   Il guard guardava la nascita della veste e i cambi della sua chiave
+#   (soggetto-ruolo, tipo, azienda). Col giro di F11 il collegamento del
+#   conto che cambia azienda si ferma solo per le vesti ACCESE
+#   (20261214-38): una veste spenta o revocata resta sull'azienda di prima, e
+#   va fermata quando si riaccende. Per questo il trigger guarda anche
+#   attivo, e la funzione:
+#   - alla nascita e a ogni cambio della chiave controlla come prima, anche
+#     la veste spenta (l'invito sull'azienda sbagliata si ferma subito);
+#   - a un cambio che lascia la chiave e la trova spenta tace: la revoca e
+#     lo spegnimento passano sempre;
+#   - all'accensione (il link dell'invito, la conferma dell'iscrizione, il
+#     nuovo invito che toglie la revoca e poi il link) controlla.
+#   SECURITY DEFINER e search_path restano quelli di 20261203-53: un
+#   CREATE OR REPLACE li conserva solo se ripetuti (linee-guida-sql §13.7),
+#   e qui si ripetono.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261214-37-update-trgfn-identita-digitali-guard-conto-azienda-accensione-mctit.yaml
+
+  - changeSet:
+      id: 20261214-37-update-trgfn-identita-digitali-guard-conto-azienda-accensione
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.trgfn_identita_digitali_guard_conto_azienda: controlla anche all'accensione della
+        veste, e tace sul cambio che la lascia spenta; il trigger guarda anche attivo. Brief:
+        brief-db-revisione-anagrafiche-fix §2 F11.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_identita_digitali_guard_conto_azienda()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_soggetto_ruolo_id anagrafiche.identita_digitali.soggetto_ruolo_id%TYPE;
+                  v_ruolo             anagrafiche.identita_digitali.ruolo_applicativo%TYPE;
+                  v_azienda           anagrafiche.identita_digitali.emittente_soggetto_ruolo_id%TYPE;
+                  v_attivo            anagrafiche.identita_digitali.attivo%TYPE;
+              BEGIN
+                  -- Differito: la riga si rilegge com'e' a fine transazione.
+                  SELECT idg.soggetto_ruolo_id, idg.ruolo_applicativo, idg.emittente_soggetto_ruolo_id,
+                         idg.attivo
+                    INTO v_soggetto_ruolo_id, v_ruolo, v_azienda, v_attivo
+                    FROM anagrafiche.identita_digitali idg
+                   WHERE idg.id = NEW.id;
+
+                  IF NOT FOUND OR v_ruolo <> 'CLIENTE' THEN
+                      RETURN NULL;
+                  END IF;
+
+                  -- Un cambio che lascia la chiave e trova la veste spenta (la
+                  --   revoca, lo spegnimento) passa sempre: la veste spenta si
+                  --   giudica alla nascita, a un cambio della chiave e quando
+                  --   si riaccende.
+                  IF TG_OP = 'UPDATE'
+                     AND NOT v_attivo
+                     AND OLD.soggetto_ruolo_id = NEW.soggetto_ruolo_id
+                     AND OLD.ruolo_applicativo = NEW.ruolo_applicativo
+                     AND OLD.emittente_soggetto_ruolo_id IS NOT DISTINCT FROM NEW.emittente_soggetto_ruolo_id THEN
+                      RETURN NULL;
+                  END IF;
+
+                  IF cardinality(script.fn_conti_soggetto_ruolo_azienda(v_soggetto_ruolo_id, v_azienda)) = 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          TG_NAME,
+                          'E_VESTE_AZIENDA_SENZA_CONTO',
+                          jsonb_build_object(
+                              'campo', 'emittente_soggetto_ruolo_id',
+                              'table', TG_TABLE_NAME,
+                              'identita_id', NEW.id,
+                              'soggetto_ruolo_id', v_soggetto_ruolo_id,
+                              'emittente_soggetto_ruolo_id', v_azienda
+                          ),
+                          NULL::uuid,
+                          v_soggetto_ruolo_id::text,
+                          v_azienda::text
+                      );
+                  END IF;
+
+                  RETURN NULL;
+              END;
+              $function$;
+
+              DROP TRIGGER IF EXISTS trg_identita_digitali_a10_guard_conto_azienda_ins_upd
+                  ON anagrafiche.identita_digitali;
+
+              CREATE CONSTRAINT TRIGGER trg_identita_digitali_a10_guard_conto_azienda_ins_upd
+                  AFTER INSERT OR UPDATE OF soggetto_ruolo_id, ruolo_applicativo, emittente_soggetto_ruolo_id, attivo
+                  ON anagrafiche.identita_digitali
+                  DEFERRABLE INITIALLY DEFERRED
+                  FOR EACH ROW
+                  EXECUTE FUNCTION anagrafiche.trgfn_identita_digitali_guard_conto_azienda();
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_identita_digitali_guard_conto_azienda() IS
+                  'Guard differito di anagrafiche.identita_digitali: alla fine della transazione una veste '
+                  'CLIENTE ha almeno un conto del suo soggetto-ruolo con la sua azienda '
+                  '(script.fn_conti_soggetto_ruolo_azienda), altrimenti E_VESTE_AZIENDA_SENZA_CONTO col '
+                  'campo emittente_soggetto_ruolo_id. Controlla alla nascita, a ogni cambio della chiave '
+                  '(soggetto-ruolo, tipo, azienda), anche sulla veste spenta, e all''accensione: il link '
+                  'dell''invito o la conferma di un''iscrizione su un''azienda dove il conto non c''e'' piu'' si '
+                  'fermano qui. Un cambio che lascia la chiave e trova la veste spenta (la revoca) passa '
+                  'sempre. Il collegamento del conto che cambia azienda sotto una veste accesa lo ferma '
+                  'anagrafiche.trgfn_efba_guard_vesti_accese_conto. Differito perche'' il conto e la veste '
+                  'possono nascere nella stessa transazione, in qualunque ordine. Rilegge la riga per id: '
+                  'una veste cancellata o che non e'' piu'' CLIENTE non si controlla. SECURITY DEFINER: '
+                  'scatta al COMMIT coi diritti della sessione, e la veste sotto la row level security '
+                  'potrebbe non vedersi (la conferma anonima di un''iscrizione): non vederla vorrebbe dire '
+                  'tacere.';
+
+              COMMENT ON TRIGGER trg_identita_digitali_a10_guard_conto_azienda_ins_upd
+                  ON anagrafiche.identita_digitali IS
+                  'La veste CLIENTE ha un conto con la sua azienda, a fine transazione: alla nascita, ai '
+                  'cambi della chiave e all''accensione (anagrafiche.trgfn_identita_digitali_guard_conto_azienda).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- La funzione di prima sta in 20261203-27 (con 20261203-53): si
+              -- riapplica da li'. Il trigger torna sulle sole colonne della chiave.
+              DROP TRIGGER IF EXISTS trg_identita_digitali_a10_guard_conto_azienda_ins_upd
+                  ON anagrafiche.identita_digitali;
+              CREATE CONSTRAINT TRIGGER trg_identita_digitali_a10_guard_conto_azienda_ins_upd
+                  AFTER INSERT OR UPDATE OF soggetto_ruolo_id, ruolo_applicativo, emittente_soggetto_ruolo_id
+                  ON anagrafiche.identita_digitali
+                  DEFERRABLE INITIALLY DEFERRED
+                  FOR EACH ROW
+                  EXECUTE FUNCTION anagrafiche.trgfn_identita_digitali_guard_conto_azienda();

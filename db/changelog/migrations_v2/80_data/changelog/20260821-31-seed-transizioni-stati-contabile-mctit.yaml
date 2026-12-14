@@ -86,6 +86,14 @@
 #   e il backend non la propone. Il guard del seed conta le righe SEMINATE, non
 #   le attive: da questa rev sono dieci di cui una spenta.
 #   La matrice della DISTINTA non cambia.
+#
+# ── ⭐ REV 2026-12-14 — `SOSPESA -> DA_ATTRIBUIRE` (giro 2b, Q8 (d), Q23 (a)) ──
+#   brief-db-revisione-pagamenti §14.9.2. La registrazione porta la sospesa
+#   nello stato nuovo DA_ATTRIBUIRE, col suo movimento senza fattura: la coppia
+#   entra nella matrice (il catalogo la nomina come stato alla registrazione,
+#   mirror 20260821-30). Senza il movimento la nega il guard
+#   trgfn_vendite_contabili_righe_guard_movimento. Il guard del seed conta da
+#   questa rev undici righe seminate.
 # ------------------------------------------------------------
 
 databaseChangeLog:
@@ -112,6 +120,7 @@ databaseChangeLog:
         pagamenti non esiste e una label_key dichiarata qui farebbe fallire la CI.
         Rev 2026-09-18 (D20-e): ABBINATA -> DA_ABBINARE seminata SPENTA (attivo = false) —
         su una abbinata si ri-abbina, non si sgancia; ABBINATA -> SOSPESA resta.
+        Rev 2026-12-14 (giro 2b): SOSPESA -> DA_ATTRIBUIRE, la registrazione della sospesa.
       preConditions:
         - onFail: HALT
         - and:
@@ -163,7 +172,8 @@ databaseChangeLog:
                          ('SOSPESA','ABBINATA',        true),
                          ('SOSPESA','DA_ABBINARE',     true),
                          ('SOSPESA','SCARTATA',        true),
-                         ('SCARTATA','SOSPESA',        true)
+                         ('SCARTATA','SOSPESA',        true),
+                         ('SOSPESA','DA_ATTRIBUIRE',   true)     -- giro 2b: la registrazione della sospesa
               )
               INSERT INTO pagamenti.transizioni_stati_contabile_riga
                      (stato_da_id, stato_a_id, attivo, meta)
@@ -192,9 +202,9 @@ databaseChangeLog:
                 SELECT count(*), count(*) FILTER (WHERE NOT attivo)
                   INTO v_riga, v_spente
                   FROM pagamenti.transizioni_stati_contabile_riga;
-                IF v_testata < 5 OR v_riga < 10 THEN
+                IF v_testata < 5 OR v_riga < 11 THEN
                   RAISE EXCEPTION
-                    'Seed transizioni contabili incompleto: testata % (attese >= 5), riga % (attese >= 10). Un codice_interno non ha risolto.',
+                    'Seed transizioni contabili incompleto: testata % (attese >= 5), riga % (attese >= 11). Un codice_interno non ha risolto.',
                     v_testata, v_riga;
                 END IF;
                 RAISE NOTICE 'Transizioni contabili: % sulla distinta, % sulla riga (di cui % spente).', v_testata, v_riga, v_spente;

@@ -66,6 +66,11 @@
 --   dal codice: il rischio della riga (un codice rinominato che riaccende il
 --   bottone) non c'e' piu', e il test 4 lo diceva. Con lei esce la lettura di
 --   config.stati_doc_reso fra i presenti, che nessuna riga chiedeva piu'.
+--
+-- rev 2026-12-14 (brief-db-revisione-pagamenti, giro 2b): la distinta di
+--   correzione non c'e' piu'; la riga passa al ripensamento
+--   (pagamenti.fn_ripensa_righe), che fa nascere la destinazione «da
+--   attribuire» SOSPESA.
 -- ------------------------------------------------------------
 
 -- ⚠️ 1. TRANSAZIONE. Senza, un fallimento a meta' lascia i dati di prova nel
@@ -109,9 +114,10 @@ INSERT INTO _costanti VALUES
     ('pagamenti', 'vendite_contabili_righe_stati', 'POSTATA',
      'pagamenti', 'trgfn_vendite_contabili_righe_marca_fondo_eseguito', 'FUNZIONE', '20260821-51'),
 
-    -- Lo stato in cui la distinta di correzione rimette le righe.
-    ('pagamenti', 'vendite_contabili_righe_stati', 'DA_ABBINARE',
-     'pagamenti', 'fn_crea_distinta_correzione',  'FUNZIONE', '20260828-20'),
+    -- Lo stato in cui il ripensamento fa nascere la destinazione «da
+    -- attribuire»: la registrazione la porta poi a DA_ATTRIBUIRE.
+    ('pagamenti', 'vendite_contabili_righe_stati', 'SOSPESA',
+     'pagamenti', 'fn_ripensa_righe',             'FUNZIONE', '20261214-16'),
 
     -- La voce di catalogo su cui la lista fatture aggancia il lineage: senza,
     -- il JOIN non fallisce — resta muto, che e' peggio.

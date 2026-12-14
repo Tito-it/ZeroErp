@@ -26,9 +26,9 @@
 -- 15) le quattro mosse non cambiano: una riga NUOVA sotto l'annullata -> E_RIGA_CONTABILE_DISTINTA_FINALE
 -- 16) ...e una riga SPOSTATA dentro l'annullata -> E_RIGA_CONTABILE_DISTINTA_FINALE
 -- 17) il congelamento non si allarga: sotto una BOZZA il motivo si corregge
--- 18) sotto una CHIUSA le righe si lavorano ancora: SOSPESA -> SCARTATA ammessa
--- 19) ...e «Riprendi»: SCARTATA -> SOSPESA ammessa
--- 20) ...e la registrazione tardiva passa ancora (non-regressione D20-b)
+-- 18) ⭐ sotto una CHIUSA la riga registrata non cambia stato: E_RIGA_CONTABILE_DISTINTA_REGISTRATA
+-- 19) ...e il motivo non si corregge, stesso codice
+-- 20) ...e la registrazione ha portato le SOSPESE a DA_ATTRIBUIRE, col loro movimento
 -- 21) ⭐ D-4: una GENERATA non si annulla — E_CONTABILE_ANNULLO_NON_MANUALE
 -- 22) ...e resta VALIDATA
 --
@@ -43,8 +43,10 @@
 --    su «annullata» passerebbe anche col messaggio di E_RIGA_CONTABILE_DISTINTA_FINALE,
 --    che quella parola la contiene;
 --  - il perimetro NON si allarga: le quattro mosse d'ingresso rispondono come
---    prima (15-16), la BOZZA resta libera (17), la CHIUSA resta lavorabile —
---    scartare, riprendere, la tardiva (18-20);
+--    prima (15-16), la BOZZA resta libera (17); la CHIUSA congela anche lei,
+--    col suo codice, E_RIGA_CONTABILE_DISTINTA_REGISTRATA (18-20): cio' che e'
+--    registrato si ripensa (pagamenti.fn_ripensa_righe, nel suo file), non si
+--    lavora;
 --  - D-4: l'annullo e' solo della MANUALE (2, 11 ammessi; 21-22 rifiutato):
 --    senza, il sync dei fondi avrebbe incontrato righe congelate;
 --  - ⚠️ la fixture SI COSTRUISCE (azienda, operatore, cliente, fattura) e le
@@ -60,6 +62,11 @@
 --    validazione (-33) rossi 21-22.
 --
 -- Piano: brief-db-righe-distinta-annullata-fuori-dalle-code §4.3, §9 P-7
+--
+-- rev 2026-12-14 (brief-db-revisione-pagamenti, giro 2b): la CHIUSA nasce solo
+--   dalla registrazione e congela le righe come l'annullata; la registrazione
+--   tardiva e' uscita. I casi 18-20 si girano: da «sotto la CHIUSA si lavora»
+--   a «sotto la CHIUSA si ripensa, non si lavora».
 -- ------------------------------------------------------------
 
 -- ⚠️ 1. TRANSAZIONE.
@@ -355,39 +362,38 @@ SELECT lives_ok(
     '17) sotto una BOZZA il motivo di una sospesa si corregge: il congelamento e'' solo dell''annullata');
 
 -- ============================================================
--- 18-20) Sotto una CHIUSA le righe si lavorano ancora
+-- 18-20) Sotto una CHIUSA le righe sono registrate: si ripensano, non si lavorano
 -- ============================================================
 DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
     jsonb_build_object('stato_id', (SELECT d_validata FROM tmp_refs)),
     jsonb_build_object('id', (SELECT id FROM tmp_distinte WHERE et = 'DC'))); END $fx$;
 
 CREATE TEMP TABLE tmp_posting AS
-SELECT * FROM pagamenti.fn_posta_contabile((SELECT id FROM tmp_distinte WHERE et = 'DC'));
-
-SELECT lives_ok(
-    format($q$UPDATE pagamenti.vendite_contabili_righe SET stato_id = %s WHERE id = %s$q$,
-           (SELECT st_scartata FROM tmp_refs), (SELECT id FROM tmp_righe WHERE et = 'CS1')),
-    '18) sotto una CHIUSA una SOSPESA si scarta ancora: dire che cosa ne e'' stato del denaro');
-
-SELECT lives_ok(
-    format($q$UPDATE pagamenti.vendite_contabili_righe SET stato_id = %s WHERE id = %s$q$,
-           (SELECT st_sospesa FROM tmp_refs), (SELECT id FROM tmp_righe WHERE et = 'CS1')),
-    '19) ...e «Riprendi» la riporta a SOSPESA');
-
--- ⚠️ Il verbo in un'istruzione SEPARATA dall'asserzione.
-CREATE TEMP TABLE tmp_tardiva AS
-SELECT * FROM pagamenti.fn_posta_riga_tardiva(
-    (SELECT id FROM tmp_righe WHERE et = 'CS2'),
-    (SELECT fattura_id FROM tmp_fattura),
-    (SELECT billing_account_id FROM tmp_refs));
+SELECT * FROM dbops.fn_pgtap_registra_distinta((SELECT id FROM tmp_distinte WHERE et = 'DC'));
 
 SELECT is(
-    (SELECT s.codice_interno
-       FROM pagamenti.vendite_contabili_righe r
+    pg_temp.codice_rifiuto(format(
+        $q$UPDATE pagamenti.vendite_contabili_righe SET stato_id = %s WHERE id = %s$q$,
+        (SELECT st_scartata FROM tmp_refs), (SELECT id FROM tmp_righe WHERE et = 'CS1'))),
+    'E_RIGA_CONTABILE_DISTINTA_REGISTRATA',
+    '18) sotto una CHIUSA la riga registrata non cambia stato: si ripensa');
+
+SELECT is(
+    pg_temp.codice_rifiuto(format(
+        $q$UPDATE pagamenti.vendite_contabili_righe SET motivo_sospeso = 'altro motivo' WHERE id = %s$q$,
+        (SELECT id FROM tmp_righe WHERE et = 'CS2'))),
+    'E_RIGA_CONTABILE_DISTINTA_REGISTRATA',
+    '19) ...e il motivo non si corregge, stesso codice');
+
+SELECT is(
+    (SELECT string_agg(s.codice_interno || ':' || (m.id IS NOT NULL)::text, ',' ORDER BY t.et)
+       FROM tmp_righe t
+       JOIN pagamenti.vendite_contabili_righe r ON r.id = t.id
        JOIN pagamenti.vendite_contabili_righe_stati s ON s.id = r.stato_id
-      WHERE r.id = (SELECT id FROM tmp_righe WHERE et = 'CS2')),
-    'POSTATA',
-    '20) ...e la registrazione tardiva passa ancora (D20-b): la quinta mossa non la tocca');
+       LEFT JOIN pagamenti.vendite_movimenti m ON m.contabile_riga_id = r.id
+      WHERE t.et IN ('CS1', 'CS2')),
+    'DA_ATTRIBUIRE:true,DA_ATTRIBUIRE:true',
+    '20) ...e la registrazione ha portato le SOSPESE a DA_ATTRIBUIRE, col loro movimento');
 
 -- ============================================================
 -- 21-22) D-4: l'annullo e' un gesto della MANUALE

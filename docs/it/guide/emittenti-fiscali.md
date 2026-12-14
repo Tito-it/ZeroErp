@@ -1,6 +1,6 @@
 # Guida — Gli Emittenti Fiscali
 
-> **Ultimo aggiornamento**: 7 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > **Destinatari**: amministratori dell'installazione (super admin), analisti funzionali, sviluppatori database, backend e frontend
 >
@@ -287,6 +287,10 @@ cancelli:
 * **l'albero**: un billing account padre e i suoi figli stanno sotto la stessa azienda (`E_ALBERO_EMITTENTE_MISTO`);
 * **l'istanza**: i billing account di una stessa istanza di servizio stanno sotto la stessa azienda
   (`E_ISTANZA_EMITTENTI_DIVERSI`).
+
+Lo spostamento si ferma anche se il billing account era l'ultimo conto del cliente con l'azienda di prima e lì il
+cliente ha un accesso al portale acceso (`E_VESTE_AZIENDA_SENZA_CONTO`): l'accesso non vedrebbe più niente. Si
+revoca prima l'accesso ([Risorse umane e accessi](/guide/risorse-umane-e-accessi)).
 
 I cancelli guardano solo il collegamento di un billing account che nasce o cambia azienda: lo spostamento del
 gestore globale non tocca nessun cliente, e non si giudica.

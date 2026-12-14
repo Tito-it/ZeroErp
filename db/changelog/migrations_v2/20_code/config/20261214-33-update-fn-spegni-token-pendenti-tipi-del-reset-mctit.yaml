@@ -1,0 +1,110 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# config.fn_spegni_token_pendenti: il reset spegne i tipi che lo dicono
+#   Brief: brief-db-revisione-anagrafiche-fix, D2 (F10).
+#
+# CHE COSA CAMBIA
+#   Con p_identita_id NULL (la chiama solo anagrafiche.fn_emetti_reset_password)
+#   spegneva ogni token pendente della credenziale senza veste: erano i reset
+#   di prima solo perche' i token della domanda non hanno credenziale, e un
+#   tipo nuovo senza veste sarebbe stato spento da ogni reset. Ora spegne i
+#   token pendenti della credenziale di un tipo con spento_dal_reset in
+#   config.tipi_token_monouso, con la veste o senza: e' il vocabolario a
+#   dirlo. Col seed di oggi lo e' solo RESET_PASSWORD, che non ha veste.
+#   Il ramo con la veste non cambia. Firma, %TYPE e postura restano.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/config/20261214-33-update-fn-spegni-token-pendenti-tipi-del-reset-mctit.yaml
+
+  - changeSet:
+      id: 20261214-33-update-fn-spegni-token-pendenti-tipi-del-reset
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        config.fn_spegni_token_pendenti: con p_identita_id NULL spegne i token della credenziale dei
+        tipi che config.tipi_token_monouso dice spenti dal reset. Brief:
+        brief-db-revisione-anagrafiche-fix, D2 (F10).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION config.fn_spegni_token_pendenti(
+                  p_auth_user_id config.token_monouso.auth_user_id%TYPE,
+                  p_identita_id  config.token_monouso.identita_id%TYPE)
+              RETURNS integer  -- quanti: un conteggio, nessuna colonna
+              LANGUAGE plpgsql
+              VOLATILE
+              SECURITY INVOKER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_spenti integer;  -- un conteggio: nessuna colonna
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Spegnere i token pendenti della credenziale
+                  --   p_auth_user_id per la veste p_identita_id; con NULL,
+                  --   quelli dei tipi che il reset spegne. Rende quanti ne
+                  --   ha spenti.
+                  --
+                  -- Regole:
+                  --   - credenziale NULL o non positiva:
+                  --     E_SCRIPT_CHIAMATA_NON_VALIDA;
+                  --   - i token di un'altra veste restano;
+                  --   - con NULL decide config.tipi_token_monouso
+                  --     .spento_dal_reset, non la veste del token.
+                  -- =========================================================
+                  IF p_auth_user_id IS NULL OR p_auth_user_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'config', 'config.fn_spegni_token_pendenti', 'E_SCRIPT_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('auth_user_id', p_auth_user_id, 'identita_id', p_identita_id),
+                          NULL::uuid,
+                          'config.fn_spegni_token_pendenti',
+                          'credenziale mancante');
+                  END IF;
+
+                  UPDATE config.token_monouso t
+                     SET utilizzato    = true,
+                         utilizzato_at = now()
+                   WHERE t.auth_user_id = p_auth_user_id
+                     AND NOT t.utilizzato
+                     AND (t.identita_id = p_identita_id
+                          OR (p_identita_id IS NULL
+                              AND EXISTS (SELECT 1
+                                            FROM config.tipi_token_monouso tt
+                                           WHERE tt.codice_interno = t.tipo
+                                             AND tt.spento_dal_reset)));
+                  GET DIAGNOSTICS v_spenti = ROW_COUNT;
+
+                  RETURN v_spenti;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION config.fn_spegni_token_pendenti(config.token_monouso.auth_user_id%TYPE, config.token_monouso.identita_id%TYPE) IS
+                  'Spegne i token pendenti di una credenziale per una veste: li segna usati (utilizzato, '
+                  'utilizzato_at) senza consumarli, e rende quanti. Con p_identita_id NULL sono quelli dei tipi '
+                  'che il reset della password spegne (config.tipi_token_monouso.spento_dal_reset), con la veste '
+                  'o senza; un tipo che il reset non spegne resta valido. L''invito di una veste non spegne '
+                  'quello di un''altra, nemmeno dello stesso tipo. Credenziale mancante: E_SCRIPT_CHIAMATA_NON_VALIDA. Chi chiama ha '
+                  'gia'' il lucchetto su chi possiede il token (la veste o la credenziale). Senza EXECUTE per '
+                  'l''app: la chiamano i verbi SECURITY DEFINER che emettono un token nuovo o revocano una '
+                  'veste; con NULL, solo anagrafiche.fn_emetti_reset_password.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Il corpo di prima sta in 20261210-02: si riapplica da li'. Senza
+              -- il vocabolario (ritiro di 20261214-29) questo corpo non gira.
+              SELECT 1;
