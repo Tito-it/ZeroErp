@@ -3829,7 +3829,7 @@ const { execute, soluzione } = useApiHandler()
 |---|---|
 | va nel **`detail`** del toast, mai concatenata al messaggio | sono due frasi con due ruoli — cosa è successo, cosa fare — e il tema le rende una sotto l'altra con pesi diversi. Unirle produce un periodo unico in cui l'istruzione si perde dentro la diagnosi |
 | il toast che la porta dura **di più** (`TOAST_DURATION.ERROR_CON_SOLUZIONE`) | la durata si calibra su **quanto c'è da leggere**, e qui il testo è il doppio. ⛔ Non è persistente come quello col gesto: la soluzione è a catalogo per ogni codice, e `life: 0` farebbe di **ogni** errore di dominio un toast da chiudere a mano |
-| su un errore **tecnico** non arriva, e non è il frontend a deciderlo | lo toglie `_apply_policy` sui tre codici in cui il canale `HINT` non porta una soluzione a catalogo ma il testo che PostgreSQL scrive per lo sviluppatore. ⛔ Ri-deciderlo qui sarebbe una **seconda sede** della stessa regola |
+| sui ripieghi **generici** non arriva, e non è il frontend a deciderlo | lo toglie `_apply_policy` su `E_DATABASE`, `E_DATABASE_RETRYABLE` ed `E_GENERICO`, dove il canale `HINT` non porta una soluzione a catalogo ma il testo che PostgreSQL scrive per lo sviluppatore. Su un codice `TECNICO` di catalogo invece arriva. ⛔ Ri-deciderlo qui sarebbe una **seconda sede** della stessa regola |
 | il **rifiuto confermabile** non la mostra, ed è voluto | lì la frase «cosa fare adesso» **è il dialog che sta comparendo** (`useForzaturaConfermata`): ripeterla sotto sarebbe dire due volte la stessa cosa |
 
 ⛔ **Chi chiama `notify.error(...)` a mano non ce l'ha**, ed è la stessa

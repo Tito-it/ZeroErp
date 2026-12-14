@@ -16,13 +16,14 @@
 """Indice test eseguiti:
  1) test_render_che_fallisce_esce_col_codice_dell_export — codice, 500, causa
  2) test_service_error_del_renderer_passa_col_suo_codice — nessuna traduzione
- 3) test_render_che_fallisce_lascia_il_traceback_nel_log — ERROR con exc_info
+ 3) test_render_che_fallisce_lascia_il_traceback_nel_log — ERROR del middleware, testo non a video
 """
 
 from unittest.mock import Mock, patch
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, override_settings
 
+from apps.core.api.error_responses import exception_to_error_response
 from apps.core.services.error_policies import ErrorPolicyRegistry
 from apps.core.services.service_errors import ServiceError
 from apps.ui.api.export_helpers import build_export_response
@@ -63,9 +64,13 @@ class TestExportRenderFallito(SimpleTestCase):
         self.assertIs(ctx.exception.__cause__, guasto)
         self.assertEqual(ErrorPolicyRegistry.resolve("E_UI_EXPORT_FAILED").http_status, 500)
 
-    # Scopo: lo stack del render rotto resta nel log. Il middleware non tratta
-    #        E_UI_EXPORT_FAILED da tecnico (warning senza stack): prima di R-C
-    #        il guasto arrivava come E_GENERICO, e il traceback c'era.
+    # Scopo: lo stack del render rotto resta nel log, e il suo testo non arriva
+    #        al client. Lo scrive il middleware (`exception_to_error_response`),
+    #        perche' E_UI_EXPORT_FAILED e' di classe TECNICO: fino a R-D-3
+    #        (2026-12-14) il middleware trattava da tecnici solo tre codici, e
+    #        la riga ERROR stava scritta a mano in `build_export_response`.
+    #        Con `API_EXPOSE_TECHNICAL_DETAILS` spento, come in produzione.
+    @override_settings(API_EXPOSE_TECHNICAL_DETAILS=False)
     def test_render_che_fallisce_lascia_il_traceback_nel_log(
         self, mock_ui_svc, _ui_repo, mock_render_cls,
     ) -> None:
@@ -74,16 +79,20 @@ class TestExportRenderFallito(SimpleTestCase):
         guasto = RuntimeError("cella non serializzabile")
         mock_render_cls.return_value.render.side_effect = guasto
 
-        with self.assertLogs("apps.ui.api.export_helpers", level="ERROR") as log:
-            with self.assertRaises(ServiceError):
-                build_export_response(
-                    _request(), lista_codice=_LISTA, results=[], total=0,
-                    filtri_applicati=None, fmt="xlsx",
-                )
+        with self.assertRaises(ServiceError) as ctx:
+            build_export_response(
+                _request(), lista_codice=_LISTA, results=[], total=0,
+                filtri_applicati=None, fmt="xlsx",
+            )
+        with self.assertLogs("api.exception", level="WARNING") as log:
+            response = exception_to_error_response(ctx.exception)
 
         (record,) = log.records
+        self.assertEqual(record.levelname, "ERROR")
         self.assertIsNotNone(record.exc_info)
-        self.assertIs(record.exc_info[1], guasto)
+        self.assertIs(record.exc_info[1].__cause__, guasto)
+        self.assertEqual(response.status_code, 500)
+        self.assertNotIn("cella non serializzabile", response.content.decode())
 
     # Scopo: il rifiuto applicativo del renderer non si copre col 500.
     def test_service_error_del_renderer_passa_col_suo_codice(

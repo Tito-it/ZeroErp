@@ -13,7 +13,6 @@
 
 from __future__ import annotations
 
-import logging
 from collections.abc import Mapping, Sequence
 
 from typing import Any
@@ -34,8 +33,6 @@ from apps.ui.services.lista_export_service import (
     ListaExportService,
 )
 from apps.ui.services.ui_service import UiService
-
-logger = logging.getLogger(__name__)
 
 _FORMATI_AMMESSI = ("csv", "xlsx")
 
@@ -145,17 +142,11 @@ def build_export_response(
     except ServiceError:
         raise
     except Exception as exc:
-        # ⛔ ERROR col traceback, non un warning: il middleware tratta da
-        #    tecnici solo E_DATABASE/E_PIPELINE/E_GENERICO
-        #    (`ErrorTranslator.is_technical_code`), e per questo codice scrive
-        #    un warning senza stack. Prima di R-C il render rotto arrivava al
-        #    middleware nudo, come E_GENERICO, e lo stack c'era: questa riga e'
-        #    l'unico punto che lo conserva.
-        logger.error(
-            "ui.export.render_error lista=%s formato=%s type=%s err=%s",
-            lista_codice, fmt, type(exc).__name__, exc,
-            exc_info=exc,
-        )
+        # ⭐ Il traceback lo scrive il middleware (`exception_to_error_response`):
+        #    E_UI_EXPORT_FAILED e' di classe TECNICO, quindi ERROR con lo stack,
+        #    e `cause=exc` porta il guasto del render nella catena. Fino a R-D-3
+        #    (2026-12-14) qui c'era una riga ERROR scritta a mano, perche' il
+        #    middleware trattava da tecnici solo tre codici.
         ErrorManager.raise_error(
             code=E_EXPORT_FAILED,
             message="Generazione export non riuscita.",

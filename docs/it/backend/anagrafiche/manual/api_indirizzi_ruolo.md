@@ -341,7 +341,7 @@ Gli id delle righe nuove, nell'ordine dei tipi.
 | `E_SOGGETTO_RUOLO_NON_TROVATO` | 404 | Ruolo inesistente |
 | `E_INDIRIZZO_RUOLO_NON_TROVATO` | 404 | L'indirizzo non esiste o non è di quel ruolo, in nessuna sua chiave |
 | `E_ISTANZA_ALTRO_SOGGETTO` | 400 | L'istanza di destinazione non è del soggetto del ruolo (guard della tabella) |
-| `E_DATABASE` | 400 | L'istanza di destinazione non esiste (chiave esterna `fk_indirizzi_istanze_utilities`), come per la creazione (§2) |
+| `E_PADRE_INESISTENTE` | 400 | L'istanza di destinazione non esiste: lo dice il guard `a09` (`script.trgfn_padri_esistenti`) prima della chiave esterna `fk_indirizzi_istanze_utilities`, col campo `istanza_utility_id` |
 | `E_TIPO_INDIRIZZO_NON_TROVATO` | 400 | Un codice che il catalogo `config.tipi_indirizzi` non ha |
 | `E_INDIRIZZO_RUOLO_TIPO_GIA_PRESENTE` | 400 | Un indirizzo di quel tipo c'è già sulla chiave di destinazione, anche se il tipo è ripetuto nell'elenco |
 | `E_TIPO_INDIRIZZO_NON_PERMESSO` | 400 | Il tipo di ruolo non ammette quel tipo (`config.tipi_ruolo_tipi_indirizzo`) |

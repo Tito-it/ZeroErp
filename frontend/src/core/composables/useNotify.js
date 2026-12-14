@@ -108,10 +108,10 @@ export function useNotify() {
   }
 
   // ⚠️ Anche il toast di sistema porta la soluzione quando c'e', ed e' meno
-  // raro di quanto sembri: `_apply_policy` la toglie sui TRE codici tecnici
-  // (`E_DATABASE`, `E_PIPELINE`, `E_GENERICO`) ma la lascia sui codici di
-  // classe `TECNICO` registrati a catalogo — dove la frase e' proprio quella
-  // che serve a chi legge un 500 («segnalare al supporto citando il
+  // raro di quanto sembri: `_apply_policy` la toglie sui ripieghi generici
+  // (`E_DATABASE`, `E_DATABASE_RETRYABLE`, `E_GENERICO`) ma la lascia sui
+  // codici di classe `TECNICO` registrati a catalogo — dove la frase e' proprio
+  // quella che serve a chi legge un 500 («segnalare al supporto citando il
   // request_id»).
   // ⛔ Qui la durata non cambia: e' gia' persistente (`life: 0`).
   function systemError(message, soluzione) {

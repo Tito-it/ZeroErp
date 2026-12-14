@@ -12,7 +12,7 @@
 #        Per cambiare la classe di un codice si cambia il CATALOGO
 #        (`db/changelog/migrations_v2/80_data/sql/config/codici_errore.csv`) e si
 #        rigenera. Il commento sopra ogni voce e' la sua `note` a catalogo.
-# Note: ⚠️ Le voci sono 1417, di cui 160 RITIRATE. Un codice
+# Note: ⚠️ Le voci sono 1418, di cui 165 RITIRATE. Un codice
 #        ritirato resta qui e continua a risolvere, ed e' voluto: il diario
 #        (`dbops.error_log`) contiene le sue righe e devono restare leggibili.
 #        `obsoleto_dal` non e' `attivo = false`.
@@ -300,6 +300,8 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_CAPITALE_SOCIALE_NON_AMMESSO": "DATO_ERRATO",
     # Guard anagrafiche.trgfn_dati_societari_guard_forma_giuridica (20261010-97): la forma ha capitale_sociale_policy = REQUIRED e il capitale manca. DATO_ERRATO, campo capitale_sociale. VARIADIC: la forma. Brief: brief-db-dati-fiscali-e-societari-del-soggetto (B-6).
     "E_CAPITALE_SOCIALE_OBBLIGATORIO": "DATO_ERRATO",
+    # RITIRATO il 2026-12-14 (brief-db-codici-errore-doppioni-e-orfani, giro B): nessuno lo solleva. Era il doppione backend di E_ARTICOLO_NOT_FOUND, lo stesso articolo nello stesso catalogo_service: il backend solleva ora il codice del DB.
+    # ⚠️ RITIRATO il 2026-12-14
     "E_CATALOGO_ARTICOLO_NOT_FOUND": "NON_TROVATO",
     "E_CATALOGO_COMPONENTE_NOT_FOUND": "NON_TROVATO",
     "E_CATALOGO_CONV_NOT_FOUND": "NON_TROVATO",
@@ -416,6 +418,8 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_COMMESSA_NESSUNA_RIGA_APPROVATA": "CONFLITTO_STATO",
     "E_COMMESSA_NON_MODIFICABILE": "CONFLITTO_STATO",
     "E_COMMESSA_NON_TROVATA": "NON_TROVATO",
+    # RITIRATO il 2026-12-14 (brief-db-codici-errore-doppioni-e-orfani, giro B): nessuno lo solleva. Era il doppione backend di E_COMMESSA_NON_TROVATA, stessa entita' e stessa condizione: il backend solleva ora il codice del DB.
+    # ⚠️ RITIRATO il 2026-12-14
     "E_COMMESSA_NOT_FOUND": "NON_TROVATO",
     "E_COMMESSA_PUSH_LOG_NOT_FOUND": "NON_TROVATO",
     "E_COMMESSA_PUSH_PARZIALE_VIETATO": "NON_ESEGUIBILE",
@@ -619,7 +623,8 @@ CLASSE_PER_CODICE: dict[str, str] = {
     # Ritirato il 2026-10-14 (brief-db-cliente-manuale-uno-per-soggetto-e-utility, C-6): lo sollevava trgfn_clienti_set_periodo per un AT senza data di attivazione. La regola «ogni stato pretende la sua data» sta in anagrafiche.trgfn_clienti_guard_stato_date con E_CLIENTE_STATO_SENZA_DATA. Nessun punto del database lo solleva piu'.
     # ⚠️ RITIRATO il 2026-10-14
     "E_DATA_APERTURA": "DATO_ERRATO",
-    "E_DATABASE": "DATO_ERRATO",
+    # Il ripiego del backend per un errore del database arrivato senza un codice di dominio (ErrorTranslator._from_database_error): il testo e' quello grezzo di PostgreSQL. TECNICO e non DATO_ERRATO: non nasce da un valore sbagliato di chi compila, e' il guasto che nessun guard ha riconosciuto. Il dettaglio va nel log, legato al request_id, e non a video; il rimedio e' scrivere il guard che dica il codice giusto.
+    "E_DATABASE": "TECNICO",
     "E_DATABASE_RETRYABLE": "CONFLITTO_STATO",
     "E_DATA_CESSAZIONE_INVALIDA": "DATO_ERRATO",
     # Chiusura precedente all'attivazione di un cliente. Dal 2026-10-14 (brief-db-cliente-manuale-uno-per-soggetto-e-utility) lo solleva anagrafiche.trgfn_clienti_guard_stato_date, per ogni stato (prima trgfn_clienti_set_periodo, solo per CH). Il VARIADIC porta il codice del billing account, la data di chiusura e quella di attivazione; campo data_chiusura. Gemello del CHECK chk_clienti_date_coerenti, che il guard BEFORE ROW precede con una frase leggibile.
@@ -1088,7 +1093,7 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_FONDO_ATTO_IMMUTABILE": "CONFLITTO_STATO",
     # vendite.fn_cancella_fondo_fattura, motivo FIGLIA_CONGELATA: il fondo e' assegnato a una fattura che ha superato la soglia di congelamento fiscale (config.stati_doc_fiscale.congela_fiscale), quindi cancellarlo cambierebbe un documento che e' ormai uno snapshot. Il fondo era l'UNICO satellite della fattura non congelato, e questo codice finisce di applicare una regola che c'era gia'. ATTENZIONE: non riusa E_FATTURA_SATELLITE_CONGELATO, che e' la stessa regola sulla stessa soglia, per una sola ragione - quel messaggio riceve TG_TABLE_NAME nel VARIADIC, cioe' metterebbe il nome di una tabella nella frase che l'operatore legge. Copre anche il caso in cui la figlia non si risolva affatto (cancellata, o invisibile sotto la row security): la frase non afferma lo stato, e il contesto porta `stato_figlia` per chi legge dbops.error_log. Piano: brief-db-fondo-fattura-ricalcolo-e-governo D-21, G-3.
     "E_FONDO_FIGLIA_CONGELATA": "CONFLITTO_STATO",
-    # Violazione di chk_fondi_source_motivo_obbligatorio: manca il motivo su un atto straordinario (origine MANUALE oppure stato ANNULLATO). Nasce da un vincolo di tabella, quindi lo solleva il BACKEND traducendo il constraint con map_integrity_error, non una funzione PL/pgSQL. Il campo da dichiarare al client e' `motivo`. Piano: brief-db-fondo-fattura-ricalcolo-e-governo D-5.
+    # La regola di chk_fondi_source_motivo_obbligatorio: manca il motivo su un atto straordinario (origine MANUALE oppure stato ANNULLATO). Lo solleva vendite.trgfn_fondi_source_guard_motivo, BEFORE ROW, col campo `motivo`, prima che il CHECK scatti; il CHECK resta come rete. Piano: brief-db-fondo-fattura-ricalcolo-e-governo D-5; il guard da brief-db-codici-errore-doppioni-e-orfani, giro C (D-4 (b)).
     "E_FONDO_MOTIVO_OBBLIGATORIO": "DATO_ERRATO",
     # vendite.fn_cancella_fondo_fattura: l'atto non si cancella perche' il denaro si e' gia' mosso. Copre i TRE motivi del predicato fn_check_fondo_cancellabile che parlano di denaro, distinti dalla chiave `cause` nel contesto: ATTO_ESEGUITO (il trasferimento e' registrato), RIGA_REGISTRATA (l'atto e' ancora ASSEGNATO ma una sua riga contabile e' POSTATA - e' l'invariante rotta) e CONTABILE_CHIUSA (la distinta che lo contiene e' chiusa, e li' il denaro NON e' stato registrato). Stessa forma dei due W_ del reset, che la `cause` la portano nel meta. CONFLITTO_STATO e non NON_PERMESSO: non e' un diritto che manca, e' l'atto che e' gia' compiuto. Piano: brief-db-fondo-fattura-ricalcolo-e-governo D-21, G-1.
     "E_FONDO_NON_CANCELLABILE": "CONFLITTO_STATO",
@@ -1637,13 +1642,16 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_PERC_IVA_NO_MOD": "CONFLITTO_STATO",
     "E_PERMESSO_NEGATO": "NON_PERMESSO",
     "E_PERMISSION_DENIED": "NON_PERMESSO",
-    "E_PIPELINE": "DATO_ERRATO",
+    # Il ripiego della pipeline di fatturazione per un guasto che non e' un errore di dominio (pipeline_runner): porta il testo dell'eccezione. TECNICO e non DATO_ERRATO: chi ha lanciato il passo non ha un valore da correggere. Il dettaglio va nel log, legato al request_id, e non a video.
+    "E_PIPELINE": "TECNICO",
     "E_PIPELINE_DOMINIO": "DATO_ERRATO",
     "E_PIPELINE_DOMINIO_NOT_FOUND": "NON_TROVATO",
     "E_PIPELINE_DRIVER_MAX_ITER": "TECNICO",
     # Il lotto e' FERMO (vendite.vw_lotti_segnalazioni_summary.fermo: segnalazioni critiche, fatture o documenti in errore) e non puo' avanzare. Due punti di applicazione, una regola: il runner del backend prima di muovere il lotto (pipeline_step_executor) e, dal 2026-10-24 (20261024-35, R-1 di Tid, brief-modello-documento-vendita), il guard vendite.trgfn_fatturazione_lotti_guard_stato, che rifiuta l'ingresso in uno stato congelato e non abortito. Senza valori.
     "E_PIPELINE_LOTTO_CRITICAL": "DATO_ERRATO",
     "E_PIPELINE_LOTTO_IN_ESECUZIONE": "CONFLITTO_STATO",
+    # RITIRATO il 2026-12-14 (brief-db-codici-errore-doppioni-e-orfani, giro B): nessuno lo solleva. Era il doppione backend di E_LOTTO_NON_TROVATO, il lotto di vendite.fatturazione_lotti: il backend solleva ora il codice del DB. Non va confuso con E_MAG_LOTTO_NON_TROVATO, il lotto di magazzino.
+    # ⚠️ RITIRATO il 2026-12-14
     "E_PIPELINE_LOTTO_NOT_FOUND": "NON_TROVATO",
     # RITIRATO il 2026-08-24, sostituito da E_DIAGNOSTICA_NON_REGISTRATA (987). Marcava i guasti del telaio best-effort del backend (diagnostica_best_effort.py) e mentiva due volte: il NOME diceva PIPELINE, ma dal 2026-08-22 il telaio serve anche il push commesse — chi cercasse i guasti del push per codice non li avrebbe trovati; e la CLASSE era DATO_ERRATO (400) su un guasto interno, dove chi ha fatto la richiesta non puo' correggere niente. ⚠️ Il ritiro arriva DOPO che il backend ha spostato la costante CODICE_DIAGNOSTICA_FALLITA sul codice nuovo, e non prima: un codice ritirato che qualcuno solleva ancora e' peggio di un nome che mente. ⛔ La riga resta a catalogo e non si cancella: le 355 mila righe di log gia' scritte la citano, e un messaggio orfano di codice e' una riga di storia che nessuno sa piu' leggere.
     # ⚠️ RITIRATO il 2026-08-24
@@ -1747,11 +1755,15 @@ CLASSE_PER_CODICE: dict[str, str] = {
     # ⛔ RITIRATO il 2026-10-13 (brief-db-articoli-ammessi-per-documento, A-4): la stessa regola vale ora per le righe di preventivo, ordine e bolla, e la solleva E_RIGA_NATURA_VENDITA_IMMUTABILE (dbops.automation_lock_columns). vendite.preventivi_righe.natura_vendita_id via script.trgfn_lock_columns (dbops.automation_lock_columns, 2026-08-21): si sta cambiando a mano la natura di vendita di una riga di preventivo. Quella colonna NON e' un dato della riga: e' ereditata dall'articolo da vendite.trgfn_preventivi_righe_set_natura_vendita e congelata li'. Codice DISTINTO da CODICE_NON_MODIFICABILE (6) perche' quel messaggio parla di «valore interno di sistema» e manderebbe a cercare un codice tecnico, mentre qui la posta in gioco e' di dominio: la natura decide lo smistamento post-accettazione, e staccarla dall'articolo aggira anche il blocco della ricorrenza (E_VENDITA_RIGA_RICORRENTE_USA_OFFERTA) - una riga a canone finirebbe su un preventivo invece che su un'offerta commerciale. Il buco non era teorico: il trigger di ereditarieta' e' agganciato a UPDATE OF articolo_id, quindi un UPDATE della sola natura non lo faceva scattare, e su questa tabella non esisteva nessun lock. Trovato scrivendo la doc manuale della fascia A. Decisione di Tid del 2026-08-21. Piano: analisi-copertura-doc-manual-dbzero.md
     # ⚠️ RITIRATO il 2026-10-13
     "E_PREV_RIGA_NATURA_IMMUTABILE": "CONFLITTO_STATO",
+    # RITIRATO il 2026-12-14 (brief-db-codici-errore-doppioni-e-orfani, giro B): nessuno lo solleva. Era il doppione backend di E_PREVENTIVO_RIGA_NON_TROVATA, la riga di vendite.preventivi_righe: il backend solleva ora il codice del DB.
+    # ⚠️ RITIRATO il 2026-12-14
     "E_PREV_RIGA_NOT_FOUND": "NON_TROVATO",
     "E_PREV_STATO_CORRENTE_NON_TROVATO": "NON_TROVATO",
     # Lo sollevavano solo i controlli del backend sul preventivo (cancellazione fuori bozza o con righe o pratiche collegate), ritirati: le stesse regole le dice il database, con E_DELETE_DOC_NON_BOZZA, E_DELETE_DOC_CON_RIGHE ed E_SORG_ORIGINE_REFERENZIATA.
     # ⚠️ RITIRATO il 2026-11-08
     "E_PREV_STATO_NON_MODIFICABILE": "CONFLITTO_STATO",
+    # RITIRATO il 2026-12-14 (brief-db-codici-errore-doppioni-e-orfani, giro B): nessuno lo solleva. Lo sollevava solo preventivi_service.push_a_commessa su un preventivo non ACCETTATO, dove non c'e' nessuna transizione di stato: la stessa condizione la dice E_VENDITA_PREVENTIVO_PUSH_STATO_NON_AMMESSO, la cui frase vale per l'ordine e per la commessa.
+    # ⚠️ RITIRATO il 2026-12-14
     "E_PREV_STATO_TRANSIZIONE": "CONFLITTO_STATO",
     # Matrice del preventivo, ora vincolante anche a DB (brief vie-uscita · §11.1, changeSet 20260805-15): dal 2026-08-05 la transizione fuori · matrice e' rifiutata dal guard `trgfn_preventivi_guard_transizione`, · non piu' dalla sola porta `fn_cambia_stato_preventivo`. · ⚠️ UNO solo per DUE sedi: porta e guard sollevano lo stesso codice. · Il precedente `PREV_TRANSIZIONE_NON_AMMESSA` (senza prefisso `E_`, · quindi non agganciato dall'estrattore e degradato a E_DATABASE) resta · dichiarato piu' sotto e a catalogo — la sua riga non e' cancellabile, · ha 109 righe in `dbops.error_log` che la trattengono — ma nessuna · funzione viva lo solleva piu'. · 409 e non 400: e' un rifiuto di PERCORSO (lo stato di partenza non · ammette quell'arrivo), non un campo compilato male.
     "E_PREV_TRANSIZIONE_NON_AMMESSA": "CONFLITTO_STATO",
@@ -2026,7 +2038,7 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "ERRORE_PARAMETRI_TABELLA": "DATO_ERRATO",
     # Guard anagrafiche.trgfn_contatti_guard_contesto_soggetto (2026-10-19): il ruolo del contatto (soggetto_ruolo_id) e' di un soggetto diverso da quello del contatto (soggetto_id). Il confronto dal BB anagrafiche.fn_ruolo_di_altro_soggetto. Contesto: campo soggetto_ruolo_id, tabella, soggetto_id, soggetto_id_ruolo; VARIADIC l'id del ruolo. R-BE-15, D-17a e D-17c di Tid, brief-db-processi-accensione-per-ambiente §6.17.1.
     "E_RUOLO_ALTRO_SOGGETTO": "DATO_ERRATO",
-    # anagrafiche.trgfn_identita_digitali_guard_coerenza, ramo ELSE: · qualcuno ha esteso l'enum dei ruoli applicativi senza scrivere la · regola, e il guard «non apre per omissione». Non e' un errore di · chi compila: manca una regola nel sistema, e il 500 lo dice a chi · legge i log invece di nasconderlo fra i 400. · ⚠️ Il 500 NON nasconde il messaggio del DB: `is_technical_code` e' · una lista chiusa di tre codici, non dipende dallo status.
+    # anagrafiche.trgfn_identita_digitali_guard_coerenza, ramo ELSE: · qualcuno ha esteso l'enum dei ruoli applicativi senza scrivere la · regola, e il guard «non apre per omissione». Non e' un errore di · chi compila: manca una regola nel sistema, e il 500 lo dice a chi · legge i log invece di nasconderlo fra i 400. · Il dettaglio va nel log, legato al request_id, non a video: · a chi chiama arriva la frase del catalogo, come per ogni TECNICO.
     "E_RUOLO_APPLICATIVO_NON_GESTITO": "TECNICO",
     # anagrafiche.trgfn_identita_digitali_guard_coerenza, ramo 0: qualcuno scrive su anagrafiche.identita_digitali un ruolo applicativo ritirato. DISABILITATO non e' un tipo di veste dal 2026-10-02 (una veste si spegne con attivo = false e tiene il tipo); CLIENTE_PORTALE e SHOP_CUSTOMER sono confluiti nella veste unica CLIENTE, per azienda, dal 2026-12-03 (brief-db-accessi-area-clienti D-VC-1). La tabella viva li rifiuta anche col CHECK chk_identita_digitali_ruolo_non_ritirato; il guard parla prima del CHECK con questo codice, che dice il rimedio. TECNICO: lo scrive solo un chiamante rimasto indietro, non chi compila un modulo. Nel VARIADIC il tipo scritto. Gemello di E_RUOLO_APPLICATIVO_NON_GESTITO. I valori restano nell'enum perche' li porta storico.identita_digitali.
     "E_RUOLO_APPLICATIVO_RITIRATO": "TECNICO",
@@ -2089,7 +2101,7 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_SISTEMAZIONE_TRANSIZIONE_NON_AMMESSA": "CONFLITTO_STATO",
     "E_SNAPSHOT_CLOSE_ERROR": "TECNICO",
     "E_SNAPSHOT_FINAL_INSERT_ERROR": "TECNICO",
-    # TERZO LATO — lotto 3 `script` (2026-08-06) · Brief: docs/it/dev/work-in-progress/brief-db-be-terzo-lato-presidio-codici.md §15 · ⚠️ QUESTO LOTTO HA UNA FISIONOMIA DIVERSA DAI DUE PRECEDENTI. · `script` sono guard GENERICHE, montate a mano sui trigger di mezzo · database: sette codici su 25 non nascono da un dato sbagliato ma da · un PEZZO MONTATO MALE (trigger con argomenti dispari, tabella · inesistente, storicizzazione che fallisce). Prendono 500 — vedi il · blocco piu' sotto, e la ragione per cui e' importante. · Fino a oggi prendevano il ripiego 400: un fallimento della · storicizzazione arrivava al client come «hai sbagliato a compilare». · ⚠️ Il 500 non nasconde il messaggio del DB (`is_technical_code` e' · una lista chiusa di tre codici), quindi il dettaglio arriva lo stesso. · script.trgfn_storico_generic, `EXCEPTION WHEN OTHERS` sul · ricavo dell'id: il nome dice NOT_FOUND ma non e' un 404 — e' · la storicizzazione che non riesce a leggere la chiave.
+    # TERZO LATO — lotto 3 `script` (2026-08-06) · Brief: docs/it/dev/work-in-progress/brief-db-be-terzo-lato-presidio-codici.md §15 · ⚠️ QUESTO LOTTO HA UNA FISIONOMIA DIVERSA DAI DUE PRECEDENTI. · `script` sono guard GENERICHE, montate a mano sui trigger di mezzo · database: sette codici su 25 non nascono da un dato sbagliato ma da · un PEZZO MONTATO MALE (trigger con argomenti dispari, tabella · inesistente, storicizzazione che fallisce). Prendono 500 — vedi il · blocco piu' sotto, e la ragione per cui e' importante. · Fino a oggi prendevano il ripiego 400: un fallimento della · storicizzazione arrivava al client come «hai sbagliato a compilare». · Il dettaglio va nel log, legato al request_id, non a video: · a chi chiama arriva la frase del catalogo, come per ogni TECNICO. ·script.trgfn_storico_generic, `EXCEPTION WHEN OTHERS` sul · ricavo dell'id: il nome dice NOT_FOUND ma non e' un 404 — e' · la storicizzazione che non riesce a leggere la chiave.
     "E_SNAPSHOT_ID_NOT_FOUND": "TECNICO",
     "E_SNAPSHOT_INIT_INSERT_ERROR": "TECNICO",
     # ⚠️ CODICE A TRE CONDIZIONI, e il 400 e' il denominatore sicuro: · parametro nullo o <= 0, soggetto_ruolo inesistente (NOT FOUND), · ruolo non coerente col tipo atteso. Il NOT FOUND meriterebbe 404, · ma nessuna delle tre chiede alla pagina una reazione diversa e il · codice e' usato anche da `script.fn_guard_soggetto_ruolo`, quindi · da altri domini: lo split costerebbe piu' di quanto renda. · Decisione Tid 2026-08-06 — candidato allo split, non urgente.
@@ -2168,6 +2180,8 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_STAMPA_JOB_STANTIO": "TECNICO",
     # Autoverifica di maintenance.fn_analyze_statistiche (job notturno analyze_statistiche e convergenza in CI; brief-db-statistiche-tabelle-job-notturno, D15, 2026-10-14): dopo ANALYZE, maintenance.vw_statistiche_mancanti ha ancora tabelle. ANALYZE salta con un WARNING cio' che il ruolo non puo' analizzare: senza questo errore il giornale direbbe done. TECNICO: il rimedio e' la proprieta' della tabella al migratore zeroerp_owner, proprietario della procedura SECURITY DEFINER con cui gira il job (provisioning, fase pre di scripts/sql/provision_zeroerp.sql), o una tabella da guardare, non un gesto dell'operatore. Nessun bersaglio. Il contesto porta tabelle (con motivo MAI_ANALIZZATA o NON_ANALIZZABILE) e ruolo. I VALORI: quante tabelle, l'elenco delle prime dieci.
     "E_STATISTICHE_MANCANTI": "TECNICO",
+    # config.trgfn_stati_cliente_guard_fornitura_in_uso: la colonna fornitura di config.stati_cliente si cambia finche' nessun cliente e' nello stato. Dopo, cambiarla rifarebbe la catena delle istanze e la chiave del cliente manuale anche per i clienti gia' li' (anagrafiche.fn_stati_cliente_fornitura). CONFLITTO_STATO: torna possibile quando lo stato si svuota. VARIADIC il codice interno dello stato; nel contesto campo, stato_cliente_id, old_value, new_value. Il conteggio dei clienti non c'e': parlerebbe delle altre aziende. Tid, 2026-12-14 (D7 di brief-db-revisione-anagrafiche-fix).
+    "E_STATO_CLIENTE_FORNITURA_IN_USO": "CONFLITTO_STATO",
     # Codice sollevato dal trigger guard transizioni DDT · (trgfn_ddt_guard_transizione): la coppia (stato_attuale, stato_target) · non e' nella matrice config.transizioni_stati_ddt.
     "E_STATO_DDT_TRANSIZIONE_NON_VALIDA": "CONFLITTO_STATO",
     "E_STATO_DOC_ESITO_NON_VERDETTO": "DATO_ERRATO",
@@ -2631,11 +2645,13 @@ CODICI_RITIRATI: frozenset[str] = frozenset(
         "E_BOM_SORGENTE_GIA_CHIUSA",
         "E_BOM_VALIDO_AL_INVALIDO",
         "E_BOM_VERSIONE_OVERLAP",
+        "E_CATALOGO_ARTICOLO_NOT_FOUND",
         "E_CATALOGO_NOTA_NOT_FOUND",
         "E_CLIENTE_GARANZIA_TIPO_INESISTENTE",
         "E_CLIENTE_NON_ATTIVO",
         "E_CLIENTI_GIORNI_SCADENZA_OBBLIGATORI",
         "E_COMMESSA_AZIONE_NON_AMMESSA",
+        "E_COMMESSA_NOT_FOUND",
         "E_COMMESSA_ROOT_CONFLITTO",
         "E_COMPETENZA",
         "E_COMPETENZA_SUPERATA",
@@ -2687,6 +2703,7 @@ CODICI_RITIRATI: frozenset[str] = frozenset(
         "E_ORDINE_EMITTENTE_NON_RISOLTO",
         "E_PARAMETER_DEFAULT_TIPO_SOGGETTO_INVALID",
         "E_PERC_IVA_NO_MOD",
+        "E_PIPELINE_LOTTO_NOT_FOUND",
         "E_PIPELINE_MARK_ERROR",
         "E_PRATICA_SORGENTE_TIPO_INVALIDO",
         "E_PREV_EMITTENTE_BA_INCOERENTE",
@@ -2695,7 +2712,9 @@ CODICI_RITIRATI: frozenset[str] = frozenset(
         "E_PREV_GIA_IN_COMMESSA",
         "E_PREV_REVISIONE_ATTIVA",
         "E_PREV_RIGA_NATURA_IMMUTABILE",
+        "E_PREV_RIGA_NOT_FOUND",
         "E_PREV_STATO_NON_MODIFICABILE",
+        "E_PREV_STATO_TRANSIZIONE",
         "E_PREZZO_LISTINO_AMBIGUO",
         "E_PREZZO_LISTINO_NON_TROVATO",
         "E_PULL_COMMESSA_ALL_FAILED",

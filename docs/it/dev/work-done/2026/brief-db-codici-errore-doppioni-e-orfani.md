@@ -2,10 +2,8 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-14
 
-**Riparte: il team BE/FE**, con la §4.6: rigenero delle policy, i cinque ripieghi da togliere, e R-D-3, il
-passaggio alla regola per classe (§4.5). Il lato DB è chiuso: giri A, B, C e R-D applicati su dbdev, pgTAP verdi, doc
-rigenerata, verificati con `/verifica-db` (2026-12-14, §6.4) e committati su `dev/db-tid`. Dopo il BE, la sessione DB
-verifica i ritorni e archivia.
+**✅ Chiuso e archiviato il 2026-12-14. Riparte: nessuno.** Lato DB chiuso (giri A, B, C e R-D, §6.4), lato BE
+della §4.6 e D-6 fatti e verificati (§4.7); le suite intere, pgTAP e Django, date per verdi da Tid alla chiusura.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -20,16 +18,19 @@ verifica i ritorni e archivia.
 | 8 | ✅ sessione DB | Giro C: il guard `vendite.trgfn_fondi_source_guard_motivo` (`20261214-45`), pgTAP nuovo e due casi riscritti; provato (2026-12-14) | §6.3 | 2 |
 | 8-bis | ✅ sessione DB | R-D: `E_DATABASE` ed `E_PIPELINE` a `TECNICO`, le due `note` riscritte, nel CSV; provato (2026-12-14) | §4.5 | — |
 | 8-quater | ✅ Tid | `/verifica-db` (giri A, B, C e R-D, §6.4); apply di `20261214-45` e del CSV, pgTAP verdi, doc rigenerata (2026-12-14) | §6.2, §6.3, §4.5 | 7, 8, 8-bis |
-| 8-ter | team BE/FE ⏭️ | Dopo l'apply: rigenero delle policy, i cinque ripieghi tolti; R-D-3, il dettaglio si maschera per classe `TECNICO` | §4.5, §4.6 | 8-quater |
-| 9 | sessione DB | Verifica dei ritorni, archiviazione | — | 8-ter |
+| 8-ter | ✅ team BE/FE | Dopo l'apply: rigenero delle policy, i cinque ripieghi tolti; R-D-3, il dettaglio si maschera per classe `TECNICO` (2026-12-14) | §4.5, §4.6, §4.7 | 8-quater |
+| 8-quinquies | ✅ Tid, team BE/FE | D-6 (a): `E_DATABASE_RETRYABLE` fra i ripieghi generici, il testo di PostgreSQL non va a video (2026-12-14) | §4.7 | 8-ter |
+| 8-sexies | ✅ Tid | Commit del lavoro BE su `dev/backend-tid` (2026-12-14) | — | 8-quinquies |
+| 9 | ✅ Tid | Suite intere pgTAP e Django verdi, archiviazione in `work-done/2026/` (2026-12-14) | — | 8-sexies |
 
-**Decisioni aperte di Tid:** nessuna. D-1 … D-4 decise il 2026-12-14 («come raccomandato», §5); D-5 (§4.5) decisa
+**Decisioni aperte di Tid:** nessuna. D-6 decisa il 2026-12-14, (a) (§4.7). D-1 … D-4 decise il 2026-12-14 («come raccomandato», §5); D-5 (§4.5) decisa
 lo stesso giorno, col DB che cambia per primo. Su D-3 la
 raccomandazione era per codice: ritiro per due, costruzione per `E_UI_EXPORT_FAILED`. Così è registrata.
 **Committato:** su `dev/db-tid`, il 2026-12-14, il lavoro DB dei giri B, C e R-D (`20261214-45`, le 10 righe di
 `codici_errore.csv`, il pgTAP nuovo, i due casi riscritti, le pagine dei fondi, manuale e generate) e questo brief;
 per file e per riga, fuori il lavoro dell'altra sessione DB (stati cliente). Il giro A è nel merge #460, il lavoro
-BE/FE di R-A, R-B e R-C nel merge #462.
+BE/FE di R-A, R-B e R-C nel merge #462. Il lavoro BE di §4.7 è committato su `dev/backend-tid` il 2026-12-14,
+insieme all'archiviazione di questo brief.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-14. **A chi:** Tid, team DB, team BE/FE.
 > **Origine:** domanda di Tid, 2026-12-14: *«nei messaggi ce ne sono di duplicati / simili che potrebbero avere lo
@@ -37,15 +38,15 @@ BE/FE di R-A, R-B e R-C nel merge #462.
 > a richiesta BE, verifica degli orfani e brief.
 > **Brief vicini verificati:** nessuno aperto in `work-in-progress/` tocca il catalogo dei codici. Fra gli
 > archiviati,
-> [brief-db-padre-inesistente-prima-della-fk](../work-done/2026/brief-db-padre-inesistente-prima-della-fk.md)
+> [brief-db-padre-inesistente-prima-della-fk](brief-db-padre-inesistente-prima-della-fk.md)
 > (2026-12-04) ha già deciso su `E_ANAG_FK` ed `E_VENDITE_FK`: restano, e qui non si riaprono (§3.1).
-> [brief-db-ritiro-handler-monolitico-push-preventivo](../work-done/2026/brief-db-ritiro-handler-monolitico-push-preventivo.md)
+> [brief-db-ritiro-handler-monolitico-push-preventivo](brief-db-ritiro-handler-monolitico-push-preventivo.md)
 > ha tolto la sede di tre codici che sono rimasti vivi a catalogo (§2.2).
 > **Guide verificate** (`scripts/guide_coinvolte.py --oggetti config.codici_errore config.messaggi_errore`):
-> [Messaggi-di-Errore-e-Generazione-Log](../../guide/Messaggi-di-Errore-e-Generazione-Log.md) **coerente**: il
+> [Messaggi-di-Errore-e-Generazione-Log](../../../guide/Messaggi-di-Errore-e-Generazione-Log.md) **coerente**: il
 > ritiro sta su `codici_errore.obsoleto_dal`, la riga non si cancella; un codice per condizione, gli accumulatori si
-> spezzano e non si fondono. [presidi-e-registri-del-debito](../../guide/presidi-e-registri-del-debito.md)
-> **coerente** (il ritiro di un codice è `obsoleto_dal`). [gestione-preventivi](../../guide/gestione-preventivi.md)
+> spezzano e non si fondono. [presidi-e-registri-del-debito](../../../guide/presidi-e-registri-del-debito.md)
+> **coerente** (il ritiro di un codice è `obsoleto_dal`). [gestione-preventivi](../../../guide/gestione-preventivi.md)
 > **indietro**: la tabella dei codici di `CONFERMA_VENDITA` elenca tre codici che nessuno solleva più dal 2026-07-02,
 > e un quarto (`E_VENDITA_PREVENTIVO_NON_ACCETTATO`) che a catalogo non c'è, e il §8 descrive ancora l'orchestratore
 > ritirato: riallineata nel giro A (2026-12-14, §6.1).
@@ -54,11 +55,11 @@ BE/FE di R-A, R-B e R-C nel merge #462.
 > `E_VENDITA_PREVENTIVO_PUSH_STATO_NON_AMMESSO` per lo smistamento a ordine, e resta vero con D-2 (a).
 > **Giri B, C e R-D (2026-12-14 sera)** (`guide_coinvolte.py --oggetti config.codici_errore
 > vendite.fatture_fondi_fattura_source pagamenti.trgfn_sistemazioni_guard_dati`):
-> [Messaggi-di-Errore-e-Generazione-Log](../../guide/Messaggi-di-Errore-e-Generazione-Log.md) **coerente** con R-D
+> [Messaggi-di-Errore-e-Generazione-Log](../../../guide/Messaggi-di-Errore-e-Generazione-Log.md) **coerente** con R-D
 > (`TECNICO` è il guasto che l'operatore non rimedia, 500); il mascheramento del dettaglio non lo descrive, sta in
-> `api.md` (R-D-3). [gestione-dei-pagamenti](../../guide/gestione-dei-pagamenti.md) **coerente** col giro C: il fondo
+> `api.md` (R-D-3). [gestione-dei-pagamenti](../../../guide/gestione-dei-pagamenti.md) **coerente** col giro C: il fondo
 > del riporto «porta il motivo di chi ha deciso», e chi lo dice ora è il guard. La pagina `manual`
-> [fatture_fondi_fattura_source](../../dbzero/vendite/manual/fatture_fondi_fattura_source.md) era **indietro**
+> [fatture_fondi_fattura_source](../../../dbzero/vendite/manual/fatture_fondi_fattura_source.md) era **indietro**
 > (attribuiva il motivo al solo CHECK): riallineata nel giro C.
 
 ## 0. Il piano da percorrere
@@ -156,7 +157,7 @@ ha coniato un secondo per i propri controlli preliminari e per le letture per id
 
 ⚠️ **I tre `E_VENDITA_*` erano già stati esaminati ad agosto, e quella decisione qui si revoca.** Il piano del
 cantiere sulle classi
-([piano-db-classe-codici-errore](../work-done/2026/piano-db-classe-codici-errore.md), D-2) li aveva **classificati e
+([piano-db-classe-codici-errore](piano-db-classe-codici-errore.md), D-2) li aveva **classificati e
 non ritirati**, giudicandoli «progettati, mai cablati»: `push_preventivo_handler.md` sembrava un documento di
 disegno, e ritirarli avrebbe rotto il lavoro di qualcun altro. La premessa era falsa. Quel censimento cercava la sede
 solo nei changeSet, ma l'handler era Python: `vendite/handlers/push_preventivo_handler.py` li sollevava dal
@@ -284,15 +285,15 @@ solleva. Il codice è vivo, la classe `TECNICO` c'è già: serve solo il punto c
 Fatto su `dev/backend-tid`, dopo il merge #460 (giro A).
 
 > **Guide verificate (BE):** nessuna guida nomina i codici di R-B e R-C;
-> [gestione-preventivi](../../guide/gestione-preventivi.md) è già riallineata dal giro A, e
-> [Messaggi-di-Errore-e-Generazione-Log](../../guide/Messaggi-di-Errore-e-Generazione-Log.md) resta **coerente** (un
+> [gestione-preventivi](../../../guide/gestione-preventivi.md) è già riallineata dal giro A, e
+> [Messaggi-di-Errore-e-Generazione-Log](../../../guide/Messaggi-di-Errore-e-Generazione-Log.md) resta **coerente** (un
 > codice per condizione; il BE adotta il codice del DB). `guide_coinvolte.py` sui file dei service dà un elenco largo,
 > estratto dai nomi di funzione dentro i moduli: nessuna delle guide che restituisce descrive un codice toccato.
 
 **R-A.**
 - `genera_error_policies`: i 15 sono in `CODICI_RITIRATI`, nessuna classe esistente cambia (`--check` pulito). Col
   rigenero sono entrati anche i sei `E_CONTABILE_*` del giro 2a della revisione `pagamenti` (in git dal merge #460):
-  è la R-G2a-5 di [brief-db-revisione-pagamenti](brief-db-revisione-pagamenti.md), fatta qui perché il rigenero è uno
+  è la R-G2a-5 di [brief-db-revisione-pagamenti](../../work-in-progress/brief-db-revisione-pagamenti.md), fatta qui perché il rigenero è uno
   solo. I loro sei ripieghi sono scritti, o il cancello «ogni codice vivo ha un ripiego» sarebbe rosso.
 - Ripiego: tolte le 15 voci, col commento dei tre «progettati mai cablati» che la revoca di §2.2 smentisce; la frase
   di `E_VENDITA_PREVENTIVO_PUSH_STATO_NON_AMMESSO` è quella nuova del catalogo, senza segnaposto. Override: tolta la
@@ -424,6 +425,68 @@ Elenco chiuso; nessuna voce chiede di nuovo qualcosa al DB.
   CHECK: il BE non doveva tradurre niente e non traduce niente (cercato `chk_fondi_source_motivo` in `backend/`:
   nessuna sede). Chi scrive un fondo straordinario senza motivo riceve 400 col campo, invece del 23514 generico.
 
+### 4.7 Esito del team BE/FE su §4.6 — 2026-12-14
+
+Fatto su `dev/backend-tid`, dopo il merge #464 (giri B, C e R-D a DB).
+
+> **Guide verificate (BE)** (`guide_coinvolte.py` su `error_translator.py`, `error_responses.py`,
+> `export_helpers.py`): [Messaggi-di-Errore-e-Generazione-Log](../../../guide/Messaggi-di-Errore-e-Generazione-Log.md)
+> **indietro**: la tabella delle classi non diceva che la classe decide anche che cosa vede il client. Aggiunta una
+> frase sotto la tabella. Le altre undici restituite (fatturazione, tracciamento processi, presidi, pgAgent, audit,
+> automazione, parametri, commesse, messaggi-audit, storicizzazione, tx_id) entrano per `dbops.error_log` o
+> `script.fn_log_and_raise_error` e non descrivono che cosa arriva a video: **coerenti**.
+
+- **R-E-1.** `genera_error_policies`: i cinque in `CODICI_RITIRATI`, `E_DATABASE` ed `E_PIPELINE` a `TECNICO`, le due
+  `note` nuove; `--check` pulito. Col rigenero è entrato `E_STATO_CLIENTE_FORNITURA_IN_USO` (lotto 4 della revisione
+  anagrafiche, già a DB): il suo ripiego è scritto, senza segnaposto, o il cancello «ogni codice vivo ha un ripiego»
+  sarebbe rosso (stesso caso dei sei `E_CONTABILE_*` in §4.4).
+- **R-E-2.** Tolti i cinque ripieghi.
+- **R-E-3 / R-D-3.** `ErrorTranslator.is_technical_code` legge `ErrorPolicyRegistry.classe_di(code) == "TECNICO"`;
+  un codice non registrato non è tecnico (un `E_*` nuovo ripiega a 400 col messaggio del DB, come prima). La regola
+  dell'`hint` è separata: `is_generic_code`, `E_DATABASE` ed `E_GENERICO`. Il bersaglio guarda il solo status ≥ 500:
+  con la classe, `is_technical` sta dentro lo status e la doppia condizione era ridondante. Tolta la riga ERROR
+  scritta a mano in `build_export_response`, e il suo logger: la scrive il middleware, con la causa nella catena.
+  Pagine: commenti di `_apply_policy` e di `exception_to_error_response`; `api.md` (i due paragrafi di §4.5);
+  `frontend-standards.md` (la tabella della soluzione); catalogo BB (la voce di `ErrorTranslator.to_api_error`,
+  indice rigenerato senza differenze); `api_indirizzi_ruolo.md:344`: la riga `E_DATABASE` 400 era **superata**, la FK
+  `fk_indirizzi_istanze_utilities` la precede già il guard `a09` (`script.trgfn_padri_esistenti`, generico su tutte
+  le FK) con `E_PADRE_INESISTENTE`, 400, campo `istanza_utility_id`.
+- **Presidi.** `apps/core/tests/api/test_errore_tecnico_per_classe.py` (7), un test per ramo, con le premesse sul
+  catalogo asserite e `API_EXPOSE_TECHNICAL_DETAILS` spento (acceso, il dettaglio esce apposta in
+  `technical_message`). Riscritti: `test_error_translator_soluzione` casi 5 e 6 (l'`hint` sui due generici;
+  `E_ALLEGATO_INSERT` ora tecnico e non generico), `test_export_render_fallito` caso 3 (l'ERROR lo scrive il middleware,
+  e il testo del guasto non è nella risposta). **Prova del rosso**: con la lista dei tre rimessa, 4 rossi (i tre casi
+  del tecnico di catalogo e il caso 3 dell'export).
+- **Prove (2026-12-14).** `apps.core`, `apps.ui`, `apps.documenti` e i cinque moduli di test della pipeline che
+  nominano `E_PIPELINE`/`E_DATABASE`: 2739 verdi. Con `ZEROERP_TEST_DB_E2E=1` `test_error_policies_classi`,
+  `test_ui_action_e_canale_campi`, `test_error_policies` dell'assistente, `test_riga_posizione_db`: 37 verdi (lo skip
+  «solo misurato» preesistente). `ruff` verde sui file toccati, cricchetto mypy senza rilievi nuovi. La suite intera
+  si lancia alla chiusura.
+
+**D-6 — `E_DATABASE_RETRYABLE` (visto in §4.5, «si decide nel giro BE»).** È `CONFLITTO_STATO` (409, ritentabile), e
+nasce nello stesso ramo di `E_DATABASE` (`_from_database_error`, errore DB senza codice di dominio): `message`,
+`detail` e `hint` sono il testo grezzo di PostgreSQL, in inglese, e oggi escono a video (il dialog «riprova» col
+messaggio della serializzazione). La classe è giusta, quindi la regola per classe non lo tocca; la domanda è sul
+canale. (a) **Raccomandato**: entra nei ripieghi generici, e per i generici `message` è quello del ripiego del
+catalogo («Conflitto transazionale, riprovare l'operazione.»), `detail` mascherato dietro il `request_id`, `hint`
+tolto; resta 409 e warning. (b) Solo l'`hint` tolto, il resto com'è. (c) Com'è oggi.
+
+**Decisa da Tid il 2026-12-14: (a). Fatta.** `E_DATABASE_RETRYABLE` è in `_CODICI_GENERICI`; il mascheramento di
+`message` e `detail` sta in `ErrorTranslator.hides_text` (tecnico **o** generico), il log ERROR resta del solo
+`TECNICO`. Due test in `test_errore_tecnico_per_classe.py` (8: niente testo di PostgreSQL, frase del ripiego,
+`request_id`, niente `hint`, `retryable` vero; 9: resta 409 e warning); prova del rosso: tolto il codice dai generici,
+il caso 8 è rosso. Pagine: `api.md`, `frontend-standards.md`, catalogo BB. `apps.core` e `apps.ui` 2263 verdi, più
+`test_pipeline_api` e `test_diagnostics_api`.
+
+**`/verifica` (2026-12-14), nessun difetto nel codice.** Pagine rimaste indietro e allineate: `api.md`, le righe
+`message`, `detail` e `hint` della tabella dell'envelope e la riga `TECNICO` della tassonomia (il testo non va a
+video), più una frase sul ripiego, che su un `TECNICO` è la sola frase letta dall'operatore (i 199 codici `TECNICO`
+vivi hanno tutti il ripiego senza segnaposto); catalogo BB frontend (`useApiHandler`, «i tre codici tecnici») e il
+commento di `useNotify.systemError`, entrambi alla lista vecchia con `E_PIPELINE`; la guida Messaggi-di-Errore, che
+non nominava l'eccezione di `E_DATABASE_RETRYABLE`. Prova del rosso ripetuta (lista dei tre rimessa e
+`E_DATABASE_RETRYABLE` tolto dai generici): 6 rossi. `apps.core` 2064 e `apps.ui` 199 verdi, `--check` delle
+policy pulito, `ruff` verde.
+
 ## 5. Decisioni di Tid
 
 **Decise il 2026-12-14:** tutte come raccomandato. D-1 (a), D-2 (a), D-4 (b). D-3 per codice: (a) per
@@ -463,7 +526,7 @@ Nessun changeSet nuovo: i due CSV li carica il mirror `loadUpdateData` di `20260
 - **`80_data/sql/config/messaggi_errore.csv`**, id 480, `E_VENDITA_PREVENTIVO_PUSH_STATO_NON_AMMESSO`
   (D-2 (a)): la frase, la causa e la soluzione non nominano più solo l'ordine. Lo stesso segnaposto (l'id del
   preventivo), quindi `fn_push_preventivo_a_ordine` non cambia.
-- **La guida [gestione-preventivi](../../guide/gestione-preventivi.md)**, §8 e §10. Il riquadro «Percorso pratica»
+- **La guida [gestione-preventivi](../../../guide/gestione-preventivi.md)**, §8 e §10. Il riquadro «Percorso pratica»
   descriveva ancora l'orchestratore `CONFERMA_VENDITA` ritirato il 2026-07-02: ora dice che anche dentro una pratica
   si smista dal pannello. La tabella dei codici dello smistamento perde i tre codici dell'orchestratore, detti
   ritirati, ed `E_VENDITA_PREVENTIVO_NON_ACCETTATO`, che a catalogo non c'è.

@@ -14,18 +14,17 @@
 #        cominciano a presidiare una cosa che si vede.
 #
 #        ⚠️ LA DECISIONE CHE QUESTI TEST TENGONO FERMA e' la sola riga
-#        `hint=None if is_technical else api_error.hint` di `_apply_policy`: su
-#        `E_DATABASE`, `E_PIPELINE` ed `E_GENERICO` il canale `HINT` non porta la
-#        soluzione di nessun catalogo — porta cio' che PostgreSQL scrive per lo
-#        sviluppatore, in inglese. Sono gli stessi tre codici in cui `message` e'
-#        gia' sostituito dalla policy e `detail` da `_sanitize_public_detail`:
-#        *il suggerimento accompagna il messaggio, e li' il messaggio non e' piu'
-#        quello dell'errore.*
+#        `hint=None if is_generic_code(...) else api_error.hint` di
+#        `_apply_policy`: su `E_DATABASE` ed `E_GENERICO`, i ripieghi generici,
+#        il canale `HINT` non porta la soluzione di nessun catalogo — porta cio'
+#        che PostgreSQL scrive per lo sviluppatore, in inglese.
 #
-#        ⚠️ E la regola NON e' quella del bersaglio, che guarda anche lo status:
-#        su un codice di classe `TECNICO` **registrato a catalogo** la soluzione
+#        ⚠️ E la regola NON e' quella del mascheramento, che dal 2026-12-14
+#        (R-D-3) guarda la classe `TECNICO`: su un codice di classe `TECNICO`
+#        **registrato a catalogo** il `detail` e' mascherato ma la soluzione
 #        esce. Un gesto su un 500 non c'e'; una frase che dice «segnala al
-#        supporto» si'.
+#        supporto» si'. Il mascheramento lo presidia
+#        `apps/core/tests/api/test_errore_tecnico_per_classe.py`.
 #
 #        Gira SENZA database.
 # ------------------------------------------------------------
@@ -36,7 +35,7 @@
  2) test_senza_soluzione_la_chiave_non_esce           (assenza = chiave assente)
  3) test_la_soluzione_sopravvive_alla_policy          <- il punto dove si perde
  4) test_la_soluzione_del_database_arriva_dal_canale_hint
- 5) test_su_un_codice_tecnico_la_soluzione_non_esce   <- la decisione, sopra
+ 5) test_su_un_ripiego_generico_la_soluzione_non_esce <- la decisione, sopra
  6) test_su_un_tecnico_a_catalogo_la_soluzione_esce   <- il verso opposto del 5,
     con la PREMESSA sul catalogo asserita invece che assunta
  7) test_il_messaggio_del_tecnico_resta_quello_della_policy
@@ -102,13 +101,13 @@ class SoluzioneNellEnvelopeTest(TestCase):
 class SoluzioneSuErroreTecnicoTest(TestCase):
     """La decisione: su quali codici la frase NON esce, e su quali si'."""
 
-    # Scopo: ⛔ I TRE codici di `is_technical_code`. Li' il canale `HINT` non
-    #        porta una soluzione a catalogo: porta il testo che PostgreSQL (o il
-    #        runtime) ha scritto per lo sviluppatore. Mostrarlo a video vorrebbe
-    #        dire dare all'operatore un'istruzione in inglese su un oggetto che
-    #        non conosce — un dato falso al posto di un dato mancante.
-    def test_su_un_codice_tecnico_la_soluzione_non_esce(self):
-        for codice in ("E_DATABASE", "E_PIPELINE", "E_GENERICO"):
+    # Scopo: ⛔ I ripieghi generici di `is_generic_code`. Li' il canale `HINT`
+    #        non porta una soluzione a catalogo: porta il testo che PostgreSQL
+    #        (o il runtime) ha scritto per lo sviluppatore. Mostrarlo a video
+    #        vorrebbe dire dare all'operatore un'istruzione in inglese su un
+    #        oggetto che non conosce — un dato falso al posto di un dato mancante.
+    def test_su_un_ripiego_generico_la_soluzione_non_esce(self):
+        for codice in ("E_DATABASE", "E_GENERICO"):
             with self.subTest(codice=codice):
                 exc = ServiceError(
                     code=codice,
@@ -124,9 +123,8 @@ class SoluzioneSuErroreTecnicoTest(TestCase):
     #        per quel codice ed e' l'unica cosa che chi legge un 500 puo' fare.
     #
     #        ⛔ LA PREMESSA SI ASSERISCE, non si assume. Il caso vive su una
-    #        proprieta' del CATALOGO — «questo codice e' di classe TECNICO ma non
-    #        e' fra i tre di `is_technical_code`» — e il catalogo lo scrive il
-    #        team DB. Il giorno in cui quel codice cambiasse classe, senza le due
+    #        proprieta' del CATALOGO — «questo codice e' di classe TECNICO» — e
+    #        il catalogo lo scrive il team DB. Il giorno in cui quel codice cambiasse classe, senza le due
     #        righe qui sotto il test resterebbe **verde smettendo di provare il
     #        caso**: e' la forma del «verde per sottrazione» che `AGENTS.md`
     #        insegue, e costa due asserzioni.
@@ -138,9 +136,10 @@ class SoluzioneSuErroreTecnicoTest(TestCase):
             " catalogo e' cambiato, va scelto un altro codice — non tolta"
             " l'asserzione",
         )
-        self.assertFalse(
-            ErrorTranslator.is_technical_code("E_ALLEGATO_INSERT"),
-            "e che NON sia fra i tre di `is_technical_code`: e' l'intera"
+        self.assertTrue(
+            ErrorTranslator.is_technical_code("E_ALLEGATO_INSERT")
+            and not ErrorTranslator.is_generic_code("E_ALLEGATO_INSERT"),
+            "e che sia tecnico ma NON un ripiego generico: e' l'intera"
             " differenza fra le due regole",
         )
         exc = ServiceError(
@@ -153,10 +152,8 @@ class SoluzioneSuErroreTecnicoTest(TestCase):
         # ⚠️ E il gemello resta com'era: due regole diverse sullo stesso codice.
         self.assertIsNone(errore.targets)
 
-    # Scopo: ⚠️ La ragione della regola, provata invece che spiegata: sui tre
-    #        codici il messaggio a video NON e' piu' quello dell'errore — lo
-    #        sostituisce la policy. Una soluzione accanto a quella frase
-    #        risponderebbe a una domanda che nessuno ha fatto.
+    # Scopo: ⚠️ Sul ripiego generico il messaggio a video NON e' piu' quello
+    #        dell'errore — lo sostituisce la policy, perche' e' TECNICO.
     def test_il_messaggio_del_tecnico_resta_quello_della_policy(self):
         exc = ServiceError(code="E_DATABASE", message="ERROR: column t.x does not exist")
         errore = ErrorTranslator.to_api_error(exc)

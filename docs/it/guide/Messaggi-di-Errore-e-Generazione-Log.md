@@ -118,6 +118,15 @@ Per questo ogni codice ha una **classe**, e la classe è `NOT NULL`.
 | `TECNICO`         | 500       | un guasto: l'operatore non può rimediare                      |
 | `AVVISO`          | *nessuna* | si scrive nel diario e non si solleva (i codici `W_`)         |
 
+La classe decide anche **che cosa vede chi ha chiamato**. Su un `TECNICO` il
+dettaglio non va a video: l'operatore legge la frase del catalogo e un rimando
+al `request_id`, e il dettaglio vero, con lo stack, sta nel log del backend
+legato a quel `request_id`. Le altre classi mostrano il messaggio di chi ha
+sollevato l'errore, con i suoi valori. Fa eccezione il ripiego del backend per
+un errore del database senza codice di dominio: `E_DATABASE` è `TECNICO`, e il
+conflitto da riprovare `E_DATABASE_RETRYABLE`, pur `CONFLITTO_STATO`, non mostra
+il testo di PostgreSQL ma la frase del catalogo.
+
 ⚠️ **La differenza che si sbaglia più spesso** è fra `DATO_ERRATO` e
 `CONFLITTO_STATO`, e il criterio è pratico: *l'operatore può rimediare
 correggendo un campo?* Se sì è `DATO_ERRATO`, e la pagina può evidenziare quel

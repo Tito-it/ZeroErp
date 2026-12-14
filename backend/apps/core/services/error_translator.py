@@ -26,6 +26,13 @@ from apps.core.services.service_errors import E_VALIDATION_INPUT, ServiceError
 # Translator centralizzato: converte errori Python/DB in payload API uniforme.
 
 
+# I ripieghi generici: `E_DATABASE` ed `E_DATABASE_RETRYABLE` per l'errore DB
+# senza codice di dominio (`_from_database_error`), `E_GENERICO` per l'eccezione
+# non riconosciuta. Vedi `ErrorTranslator.is_generic_code`.
+_CODICI_GENERICI: frozenset[str] = frozenset(
+    {"E_DATABASE", "E_DATABASE_RETRYABLE", "E_GENERICO"}
+)
+
 # Il nome di un campo e' un identificatore scritto nel codice del service
 # (`require_string(payload, "nome")`), non un dato dell'utente. Il filtro qui
 # sotto non e' quindi una difesa da un attacco: e' il guard che impedisce a un
@@ -163,14 +170,14 @@ class ErrorTranslator:
     def _apply_policy(api_error: ApiError) -> ApiError:
         policy = ErrorPolicyRegistry.resolve(api_error.code)
         expose_technical = getattr(settings, "API_EXPOSE_TECHNICAL_DETAILS", False)
-        is_technical = ErrorTranslator.is_technical_code(api_error.code)
+        nascosto = ErrorTranslator.hides_text(api_error.code)
         detail = ErrorTranslator._sanitize_public_detail(api_error)
         # `message` resta sempre business/safe per stabilita` client/UI.
-        public_message = policy.user_message if is_technical else (api_error.message or policy.user_message)
+        public_message = policy.user_message if nascosto else (api_error.message or policy.user_message)
         # In debug esponi il dettaglio tecnico reale, mantenendo `message` business.
         technical_message = (
             (api_error.detail or api_error.message)
-            if is_technical and expose_technical
+            if nascosto and expose_technical
             else None
         )
         return ApiError(
@@ -178,33 +185,28 @@ class ErrorTranslator:
             message=public_message,
             detail=detail,
             technical_message=technical_message,
-            # ⛔ SU UN CODICE TECNICO IL SUGGERIMENTO NON ESCE (2026-09-09), ed
-            # e' la condizione perche' il campo sia MOSTRABILE a video: da oggi
-            # il frontend lo rende sotto il messaggio d'errore.
+            # ⛔ SUI RIPIEGHI GENERICI IL SUGGERIMENTO NON ESCE (2026-09-09), ed
+            # e' la condizione perche' il campo sia MOSTRABILE a video: il
+            # frontend lo rende sotto il messaggio d'errore.
             #
             # `hint` e' la `soluzione` che il team DB scrive a catalogo PER IL
             # CODICE sollevato, e `script.fn_log_and_raise_error` la consegna nel
-            # canale `HINT` dell'eccezione. Su questi tre codici quel canale non
-            # porta la soluzione di nessun catalogo: `E_DATABASE` ed `E_GENERICO`
-            # nascono da un'eccezione che di dominio non e', quindi li' `HINT` e'
-            # quello che PostgreSQL scrive per lo SVILUPPATORE, in inglese
-            # («Perhaps you meant to reference the column ...»).
+            # canale `HINT` dell'eccezione. Su `E_DATABASE` ed `E_GENERICO` quel
+            # canale non porta la soluzione di nessun catalogo: nascono da
+            # un'eccezione che di dominio non e', quindi li' `HINT` e' quello che
+            # PostgreSQL scrive per lo SVILUPPATORE, in inglese («Perhaps you
+            # meant to reference the column ...»).
             #
-            # ⭐ La misura e' `is_technical` e NON lo status, e la differenza e' di
-            #    modello, non di prudenza. Un codice di CLASSE `TECNICO` e'
-            #    registrato a catalogo, quindi una `soluzione` scritta apposta ce
-            #    l'ha — «segnalare al supporto citando il request_id» e' proprio
-            #    cio' che serve a chi legge un 500 — e toglierla butterebbe via
-            #    una frase scritta per quel caso. ⇒ Qui la regola diverge da
-            #    quella del bersaglio qui sotto, che invece guarda ANCHE lo
-            #    status: un gesto su un 500 non c'e', una frase si'.
-            #
-            # ⚠️ La regola in una riga: *il suggerimento accompagna il messaggio;
-            #    dove il messaggio non e' piu' quello dell'errore — qui lo
-            #    sostituisce `policy.user_message` e il dettaglio lo sostituisce
-            #    `_sanitize_public_detail` — il suggerimento accompagnerebbe
-            #    un'altra frase.*
-            hint=None if is_technical else api_error.hint,
+            # ⭐ La misura e' il CANALE (`is_generic_code`), NON la classe ne' lo
+            #    status, e dal 2026-12-14 (R-D-3) e' una regola separata da
+            #    `is_technical`. Un codice di classe `TECNICO` registrato a
+            #    catalogo una `soluzione` scritta apposta ce l'ha — «segnalare al
+            #    supporto citando il request_id» e' proprio cio' che serve a chi
+            #    legge un 500 — e toglierla butterebbe via una frase scritta per
+            #    quel caso, anche se il suo `message` e' quello del ripiego.
+            #    ⇒ Qui la regola diverge da quella del bersaglio qui sotto: un
+            #    gesto su un 500 non c'e', una frase si'.
+            hint=None if ErrorTranslator.is_generic_code(api_error.code) else api_error.hint,
             tx_id=api_error.tx_id,
             retryable=api_error.retryable,
             ui_action=policy.ui_action,
@@ -216,27 +218,16 @@ class ErrorTranslator:
             # dal lato che consegna: il bersaglio e' un GESTO per l'operatore, e
             # dove il guasto non e' suo non c'e' nessun gesto da offrirgli.
             #
-            # ⚠️ DUE MISURE, E SERVONO ENTRAMBE — la prima stesura ne usava una
-            # sola ed era sbagliata. Non sono ridondanti: rispondono a domande
-            # diverse, e nessuna delle due contiene l'altra.
-            #   · `policy.http_status >= 500` e' la regola Q-E vera, quella che
-            #     parla della CLASSE di catalogo: i codici di classe `TECNICO`
-            #     sono **79**, piu' `NON_DISPONIBILE` (501) ed `ERRORE_ESTERNO`
-            #     (502), che hanno la stessa proprieta'. `policy` e' gia' stata
-            #     risolta qui sopra, quindi non costa niente.
-            #   · `is_technical` e' l'insieme di TRE codici scritti a mano che
-            #     decide se NASCONDERE il dettaglio. Offrire un gesto su un
-            #     errore di cui rifiutiamo di mostrare il dettaglio sarebbe
-            #     incoerente — e sono codici che di classe non sono `TECNICO`:
-            #     misurato, `E_DATABASE` ed `E_PIPELINE` sono `DATO_ERRATO`,
-            #     cioe' **400**. (E' un'incoerenza di catalogo che precede
-            #     questo cantiere: qui non si corregge, si tiene solo conto che
-            #     lo status da solo non li prende.)
-            # ⛔ Con la sola prima misura il bersaglio sarebbe uscito su
-            #    `E_DATABASE`; con la sola seconda, su 76 codici `TECNICO` su 79.
+            # ⭐ La misura e' lo status, cioe' la CLASSE di catalogo: `TECNICO`
+            #    (500), `NON_DISPONIBILE` (501) ed `ERRORE_ESTERNO` (502) hanno
+            #    la stessa proprieta'. `policy` e' gia' stata risolta qui sopra.
+            # ⚠️ Fino al 2026-12-14 serviva anche `is_technical`, perche' i tre
+            #    codici scritti a mano comprendevano `E_DATABASE` ed `E_PIPELINE`
+            #    di classe `DATO_ERRATO` (400). Con R-D (D-5) sono `TECNICO` e
+            #    `is_technical` e' la classe, quindi sta dentro lo status.
             targets=(
                 None
-                if is_technical or policy.http_status >= 500
+                if policy.http_status >= 500
                 else api_error.targets
             ),
         )
@@ -246,7 +237,7 @@ class ErrorTranslator:
     def _sanitize_public_detail(api_error: ApiError) -> str | None:
         # Per errori tecnici non esporre stack SQL/PLpgSQL al client, anche in debug:
         # in debug il dettaglio tecnico va in `technical_message`.
-        if ErrorTranslator.is_technical_code(api_error.code):
+        if ErrorTranslator.hides_text(api_error.code):
             request_id = get_request_id()
             if request_id:
                 return f"Dettaglio tecnico non esposto. Usa request_id={request_id} per supporto."
@@ -254,10 +245,44 @@ class ErrorTranslator:
 
         return api_error.detail
 
-    # Scopo: Determina se il codice errore appartiene alla categoria tecnica/non funzionale.
+    # Scopo: Il codice e' un guasto che l'operatore non rimedia: la CLASSE
+    #        `TECNICO` del catalogo (`config.codici_errore.classe`, nel backend
+    #        `CLASSE_PER_CODICE`). Decide il log ERROR con lo stack in
+    #        `exception_to_error_response` e, con `hides_text`, il `detail`
+    #        mascherato dietro il `request_id` e il `message` preso dal ripiego.
+    #        ⭐ Dal 2026-12-14 (D-5, R-D-3 di brief-db-codici-errore-doppioni-e-
+    #        orfani) si legge dalla classe: prima era un insieme di tre codici
+    #        scritto a mano, e un codice `TECNICO` fuori dai tre usciva col
+    #        dettaglio grezzo al client (per l'export, il testo dell'eccezione
+    #        Python) e col log senza stack.
+    #        ⚠️ Un codice non registrato non e' tecnico: un E_* nuovo ripiega a
+    #        400 (`ErrorPolicyRegistry.resolve`), ed e' il messaggio del DB.
     @staticmethod
     def is_technical_code(code: str) -> bool:
-        return code in {"E_PIPELINE", "E_DATABASE", "E_GENERICO"}
+        return ErrorPolicyRegistry.classe_di(code) == "TECNICO"
+
+    # Scopo: Il codice e' uno dei ripieghi GENERICI, quelli che il backend
+    #        assegna quando l'errore arriva senza un codice di dominio. Li' il
+    #        canale `HINT` non porta la `soluzione` di un catalogo, ma cio' che
+    #        PostgreSQL (o il runtime) scrive per lo sviluppatore, in inglese.
+    #        ⚠️ E' una domanda sul CANALE, non sulla classe: un codice `TECNICO`
+    #        di catalogo tiene la sua `soluzione` («segnalare al supporto
+    #        citando il request_id» e' scritta proprio per lui).
+    #        ⭐ Dal 2026-12-14 (D-6) ne fa parte `E_DATABASE_RETRYABLE`: la classe
+    #        `CONFLITTO_STATO` (409, si riprova) e' giusta, ma il testo e' quello
+    #        grezzo di PostgreSQL, come per `E_DATABASE`.
+    @staticmethod
+    def is_generic_code(code: str) -> bool:
+        return code in _CODICI_GENERICI
+
+    # Scopo: Il testo dell'errore (`message`, `detail`) non va a video: lo
+    #        sostituiscono la frase del ripiego e il rimando al `request_id`.
+    #        Vale per un guasto (classe `TECNICO`) e per un ripiego generico,
+    #        il cui testo non e' di nessun catalogo. ⚠️ Il log ERROR con lo
+    #        stack resta del solo `TECNICO`: un conflitto ritentabile e' un 409.
+    @staticmethod
+    def hides_text(code: str) -> bool:
+        return ErrorTranslator.is_technical_code(code) or ErrorTranslator.is_generic_code(code)
 
     # Scopo: Converte eccezioni DB in ApiError coerente con il contratto errori core.
     # Cerca codici errore applicativi (E_*) nel messaggio DB per preservare
