@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pagamenti.trgfn_sistemazioni_guard_atto_terminale`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -13,7 +13,7 @@
 >
 > * [pagamenti.trgfn_sistemazioni_guard_transizione](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_transizione) — il percorso da `BOZZA`, che parla dopo
 > * [pagamenti.fn_annulla_sistemazione](/dbzero/pagamenti/funzioni/fn_annulla_sistemazione) — il verbo che usa il varco
-> * [pagamenti.fn_crea_distinta_correzione](/dbzero/pagamenti/funzioni/fn_crea_distinta_correzione) — la correzione guidata, il rimedio per un rimborso o una compensazione sbagliati
+> * [pagamenti.fn_ripensa_righe](/dbzero/pagamenti/funzioni/fn_ripensa_righe) — il ripensamento delle righe della distinta, il rimedio per un rimborso o una compensazione sbagliati
 
 ---
 
@@ -45,15 +45,15 @@ sotto, racconterebbe una cosa e il documento un'altra. ⭐ La conferma non ci in
 
 ⭐ «Non può passare da `CONFERMATA` a `BOZZA`» è vero; ma se qualcuno prova a correggere l'importo di un atto già
 eseguito quella frase non lo aiuta: il problema non è lo stato, è che **quel denaro si è già mosso**. Per la
-stessa ragione il rifiuto dell'annullamento su rimborso e compensazione **nomina l'alternativa**, la correzione
-guidata sulla distinta, invece di dire soltanto «immutabile».
+stessa ragione il rifiuto dell'annullamento su rimborso e compensazione **nomina l'alternativa**, il ripensamento
+delle righe della sua distinta, invece di dire soltanto «immutabile».
 
 ---
 
 ### ⭐ Un varco, e uno solo: l'annullamento del riporto
 
 `CONFERMATA → ANNULLATA` si apre **per il solo `RIPORTO`**. Le altre due destinazioni lasciano dietro una
-**distinta**, e per una distinta sbagliata il rimedio esiste già: la correzione guidata. Il riporto lascia un
+**distinta**, e per una distinta sbagliata il rimedio esiste già: il ripensamento delle sue righe. Il riporto lascia un
 **fondo** in `vendite`, e per quello non c'era niente. Una sistemazione nuova non è la contropartita di un riporto
 sbagliato: dirottare un credito già promesso a una fattura con un secondo atto lascerebbe il primo fondo in piedi.
 
@@ -111,6 +111,9 @@ dentro `meta`.
 * 2026-12-08 — nasce dalla divisione di `pagamenti.trgfn_sistemazioni_guard_transizione`: l'atto terminale e il
   varco del riporto passano in fase a05, lì resta il percorso da `BOZZA` (a10). La storia del varco (aperto il
   2026-08-31) sta nella pagina del percorso.
+* 2026-12-14 — revisione pagamenti, giro 2b: il rimedio per un rimborso o una compensazione
+  sbagliati passa dalla correzione guidata della distinta (ritirata) al ripensamento delle sue
+  righe, e il messaggio di `E_SISTEMAZIONE_ANNULLO_NON_AMMESSO` lo nomina.
 
 ---
 

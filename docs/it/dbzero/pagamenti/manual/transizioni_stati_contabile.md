@@ -46,22 +46,25 @@ BOZZA ──────► VALIDATA ──────► CHIUSA      (finale)
 | `BOZZA` | l'operatore sta inserendo: qui **nasce la manuale** |
 | `IMPORTATA` | il file è arrivato e quadra: qui nascerà l'**automatica** |
 | `VALIDATA` | «ho finito, è pronta da registrare» |
-| `CHIUSA` | registrata *(finale)*: le righe si lavorano ancora (tardiva, «Riprendi») |
+| `CHIUSA` | registrata *(finale)*: ogni riga ha avuto il suo esito; le righe non si toccano, si **ripensano** |
 | `ANNULLATA` | non è mai successa *(finale)*: le righe si **leggono soltanto** |
 
-⚠️ **Le due finali sono opposte per le righe**, e la differenza non la dice `is_final`: la
-dice la bandiera `righe_lavorabili` del
-[catalogo degli stati](/dbzero/pagamenti/tabelle/vendite_contabili_stati) (`false` solo su
-`ANNULLATA`). Sotto un'annullata ogni scrittura su una riga è rifiutata
-(`E_RIGA_CONTABILE_DISTINTA_ANNULLATA`), e le sue righe escono dalle code di lavoro.
+⚠️ **Le due finali sono uguali per le righe e opposte per il registro**, e la differenza non la
+dice `is_final`: la dice la bandiera `is_registrata` del
+[catalogo degli stati](/dbzero/pagamenti/tabelle/vendite_contabili_stati) (vera solo su
+`CHIUSA`). Sotto tutte e due `righe_lavorabili` è falsa, e ogni scrittura su una riga è
+rifiutata: `E_RIGA_CONTABILE_DISTINTA_REGISTRATA` sotto la chiusa, che si rimedia ripensando la
+riga, `E_RIGA_CONTABILE_DISTINTA_ANNULLATA` sotto l'annullata. Le righe escono dalle code di
+lavoro.
 
 ⭐ **`VALIDATA` è il gesto «ho finito di inserire»**, ed è per questo che lì scatta la
 quadratura col totale dichiarato: l'errore si vede mentre l'operatore è ancora nel flusso,
 non al momento di registrare.
 
-⚠️ La matrice vale sui **cambi** di stato, non sulla nascita, e nessun altro controllo dice
-in quale stato una distinta può nascere: la manuale nasce in `BOZZA`, il giro dei fondi fattura
-crea le sue direttamente in `VALIDATA`, e niente impedisce a un `INSERT` uno stato finale.
+⚠️ La matrice vale sui **cambi** di stato, non sulla nascita: in quale stato una distinta può
+nascere lo dice la bandiera `nascita_ammessa` del catalogo, fatta rispettare da
+[trgfn_vendite_contabili_guard_nascita](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_nascita).
+Oggi sono `BOZZA` e `VALIDATA`: nessuna distinta nasce in uno stato finale.
 
 ---
 
@@ -75,13 +78,14 @@ e **chi legge la sola matrice non le vede**:
   `importo_dichiarato` è valorizzato, la **somma delle righe deve corrispondere**;
 * **`VALIDATA → BOZZA` è solo per la distinta `MANUALE`**: l'automatica è la copia di un
   file ed è immutabile, la generata si rigenera;
-* ⭐ **`→ ANNULLATA` è solo per la distinta `MANUALE`**: la generata la governa il giro che
-  l'ha prodotta. Si toglie cancellando il fondo o annullando la sistemazione, non
+* ⭐ **annullare, cioè entrare in uno stato finale non registrato (`→ ANNULLATA`), è solo per
+  la distinta `MANUALE`**: la generata la governa il giro che l'ha prodotta. Si toglie cancellando il fondo o annullando la sistemazione, non
   annullandone la testata (`E_CONTABILE_ANNULLO_NON_MANUALE`).
 
 Una quarta vive in
 [trgfn_vendite_contabili_guard_chiusura](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_chiusura):
-una distinta **non si chiude** finché ha righe pronte da registrare.
+`VALIDATA → CHIUSA` è in matrice, ma una distinta **si chiude solo registrandola**, con la
+conferma scritta e nessuna riga rimasta da registrare.
 
 ---
 
@@ -118,14 +122,6 @@ al `COMMIT`.
 
 ---
 
-### ⚠️ Che cosa oggi non copre
-
-* **Una distinta può nascere in uno stato finale.** Un `INSERT` in `CHIUSA` dà una distinta
-  registrata che non è passata né dalla validazione né dalla registrazione; un `INSERT` in
-  `ANNULLATA` ne dà una annullata senza il gesto dell'annullo.
-
----
-
 ### Codici errore
 
 * `E_CONTABILE_TRANSIZIONE_NON_AMMESSA`: dal guard che legge la matrice, un cambio di stato che
@@ -155,6 +151,10 @@ al `COMMIT`.
 * 2026-09-30 — l'annullo diventa un gesto della sola distinta manuale; la matrice non
   cambia, la regola è nel guard di validazione.
 * 2026-12-14 — l'applicazione perde la scrittura diretta.
+* 2026-12-14 — revisione pagamenti, giro 2b: la matrice non cambia. Cambia che cosa vuol dire
+  `CHIUSA` per le righe: prima si lavoravano ancora (registrazione tardiva, «Riprendi»), ora sono
+  ferme e si ripensano; l'annullo si riconosce da `is_registrata` invece che da
+  `righe_lavorabili`, e la chiusura pretende la registrazione.
 
 ---
 

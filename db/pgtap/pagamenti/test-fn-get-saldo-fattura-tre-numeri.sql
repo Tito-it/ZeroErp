@@ -247,7 +247,7 @@ SELECT is(
 --   stessa istruzione accuserebbe la funzione invece del test.
 CREATE TEMP TABLE tmp_esito_banca AS
 SELECT * FROM pagamenti.fn_posta_contabile(
-    (SELECT contabile_id FROM tmp_contabile_banca), 1, 100.00);
+    (SELECT contabile_id FROM tmp_contabile_banca), 1, 100.00, 0, 0);
 
 CREATE TEMP TABLE tmp_saldo_dopo_banca AS
 SELECT * FROM pagamenti.fn_get_saldo_fattura((SELECT id FROM tmp_fattura));
@@ -305,7 +305,7 @@ DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabi
 
 CREATE TEMP TABLE tmp_esito_fondo AS
 SELECT * FROM pagamenti.fn_posta_contabile(
-    (SELECT contabile_id FROM tmp_contabile_fondo), 1, 50.00);
+    (SELECT contabile_id FROM tmp_contabile_fondo), 1, 50.00, 0, 0);
 
 CREATE TEMP TABLE tmp_saldo_dopo_fondo AS
 SELECT * FROM pagamenti.fn_get_saldo_fattura((SELECT id FROM tmp_fattura));

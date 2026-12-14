@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pagamenti.trgfn_vendite_contabili_guard_validazione`
 
-> **Ultimo aggiornamento**: 3 novembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -8,14 +8,15 @@
 >
 > * [pagamenti.vendite_contabili](/dbzero/pagamenti/tabelle/vendite_contabili) — dove è montato, e la colonna `origine` da cui le regole pendono
 > * [pagamenti.transizioni_stati_contabile](/dbzero/pagamenti/tabelle/transizioni_stati_contabile) — la matrice, che queste condizioni completano
-> * [pagamenti.vendite_contabili_stati](/dbzero/pagamenti/tabelle/vendite_contabili_stati) — la bandiera `righe_lavorabili` dello stato d'arrivo
+> * [pagamenti.vendite_contabili_stati](/dbzero/pagamenti/tabelle/vendite_contabili_stati) — le bandiere `is_final` e `is_registrata` dello stato d'arrivo
 >
 > Approfondimento funzioni:
 >
 > * [script.fn_check_contabile_validabile](/dbzero/script/funzioni/fn_check_contabile_validabile) — i motivi che impediscono di validare
 > * [script.fn_raise_primo_motivo_se_presente](/dbzero/script/funzioni/fn_raise_primo_motivo_se_presente) — solleva il primo motivo della check
 > * [pagamenti.trgfn_vendite_contabili_guard_transizione](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_transizione) — il guard della matrice
-> * [pagamenti.trgfn_vendite_contabili_righe_guard_distinta_finale](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_distinta_finale) — il congelamento delle righe sotto un'annullata
+> * [pagamenti.trgfn_vendite_contabili_righe_guard_distinta_finale](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_distinta_finale) — le righe ferme sotto una distinta finale
+> * [pagamenti.fn_registra_distinta_interna](/dbzero/pagamenti/funzioni/fn_registra_distinta_interna) — la registrazione, che ripete la check della validazione
 
 ---
 
@@ -28,8 +29,8 @@ e stanno insieme perché sono la stessa specie:
 1. **entrando in `VALIDATA`**: nessuna riga ancora da lavorare e, se la distinta dichiara un
    totale, la somma delle righe deve corrispondere;
 2. **da `VALIDATA` a `BOZZA`**: solo se la distinta è `MANUALE`;
-3. **entrando in uno stato che congela le righe** (`ANNULLATA`): solo se la distinta è
-   `MANUALE`.
+3. **annullando**, cioè entrando in uno stato finale che non è una registrazione
+   (`ANNULLATA`): solo se la distinta è `MANUALE`.
 
 ⚠️ **Chi legge la sola matrice non vede queste regole.** È il motivo per cui i codici errore
 sono propri e le frasi nominano il totale e l'origine: senza, l'operatore leggerebbe
@@ -48,7 +49,9 @@ e solleva il codice del **primo** motivo, nell'ordine della check:
 2. **la quadratura** col totale dichiarato.
 
 Il guard **non fa i conti da sé**: la stessa check la legge il dettaglio della distinta, così
-«Porta a VALIDATA» si spegne col motivo e il pulsante e il rifiuto non possono divergere.
+«Porta a VALIDATA» si spegne col motivo e il pulsante e il rifiuto non possono divergere. La
+ripete anche la registrazione, sotto lucchetto, perché dopo la registrazione nessuna riga si
+lavora più.
 
 ⚠️ Il totale dichiarato che la check riceve è **quello che sta entrando** con l'aggiornamento,
 non una rilettura dalla tabella: il guard gira prima della scrittura, e una rilettura
@@ -74,7 +77,7 @@ scartata uscisse dalla somma, il **primo scarto romperebbe la quadratura di una 
 sana**.
 
 ℹ️ Senza totale dichiarato non si controlla la somma: sulla distinta manuale è facoltativo
-per decisione, e i totali si vedono comunque al momento di registrare.
+per decisione, e chi registra dichiara comunque righe e totali delle abbinate e delle sospese.
 
 ---
 
@@ -90,18 +93,20 @@ immutabile; una **generata** non si corregge, si rigenera.
 
 Una distinta **generata** (fondi fattura, sistemazioni) la governa il giro che l'ha
 prodotta: per togliere un fondo si cancella il fondo, per togliere una sistemazione si
-annulla la sistemazione. Annullarne la testata a mano era un gesto che il giro disfaceva: al
-ricalcolo successivo della fattura il sync dei fondi **spostava** la riga in una distinta
-nuova, e il denaro «mai successo» tornava a contare. Con le righe congelate sotto
+annulla la sistemazione. Annullarne la testata a mano sarebbe un gesto che il giro disfa: al
+ricalcolo successivo della fattura il sync dei fondi **sposterebbe** la riga in una distinta
+nuova, e il denaro «mai successo» tornerebbe a contare. Con le righe ferme sotto
 un'annullata
 ([trgfn_vendite_contabili_righe_guard_distinta_finale](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_distinta_finale)),
 quel gesto diventerebbe un blocco: un errore sul ricalcolo, o un fondo che non si cancella
 più.
 
-* ⭐ La regola guarda la **bandiera** dello stato d'arrivo (`righe_lavorabili = false` sul
-  [catalogo](/dbzero/pagamenti/tabelle/vendite_contabili_stati)), non il nome `ANNULLATA`: la
-  collisione col giro nasce dal congelamento delle righe, e uno stato nuovo che le
-  congelasse la riprodurrebbe identica.
+* ⭐ La regola guarda le **bandiere** dello stato d'arrivo sul
+  [catalogo](/dbzero/pagamenti/tabelle/vendite_contabili_stati): annullare è entrare in uno
+  stato `is_final` e non `is_registrata`. Non basta più «righe ferme» (`righe_lavorabili`):
+  anche la `CHIUSA` ferma le righe, e ogni registrazione di una distinta generata (fondo, atto,
+  ripensamento) sarebbe rifiutata come annullo. Entrare in `CHIUSA` non è un annullo: lo fa la
+  registrazione.
 * ⚠️ È una whitelist sull'origine: l'**automatica** (l'import non esiste ancora) cade nel
   rifiuto, finché il cantiere dell'import non decide.
 * Il codice è proprio: quello della riapertura dice «non si riapre».
@@ -127,8 +132,8 @@ quello della chiusura.
   non è il totale dichiarato; la frase dice **quanto** è dichiarato e **quanto** sommano.
 * `E_CONTABILE_RIAPERTURA_NON_MANUALE` — `VALIDATA → BOZZA` su una distinta non manuale; la
   frase nomina l'origine in parole («arrivata da un file», «prodotta dal sistema»).
-* `E_CONTABILE_ANNULLO_NON_MANUALE` — una distinta non manuale entra in uno stato che
-  congela le righe; stessa frase della riapertura.
+* `E_CONTABILE_ANNULLO_NON_MANUALE` — una distinta non manuale entra in uno stato finale non
+  registrato; stessa frase della riapertura.
 * i guard di chiamata della check (`E_CONTABILE_NON_TROVATA`,
   `E_PAGAMENTI_CHIAMATA_NON_VALIDA`), che dal guard non si raggiungono.
 
@@ -143,6 +148,8 @@ quello della chiusura.
   dichiarato, le scartate comprese, la riapertura rifiutata a una distinta non manuale.
 * `db/pgtap/pagamenti/test-righe-distinta-annullata-congelate-v1.sql` — l'annullo della
   manuale da `BOZZA` e da `VALIDATA`, e il rifiuto `E_CONTABILE_ANNULLO_NON_MANUALE`.
+* `db/pgtap/pagamenti/test-ripensamento-righe-v1.sql` — la distinta generata del ripensamento
+  si registra ed entra in `CHIUSA`: non è un annullo.
 
 ---
 
@@ -154,6 +161,8 @@ quello della chiusura.
   conti passano alla check condivisa con il dettaglio della distinta. Fino ad allora si validava con righe `DA_ABBINARE` sotto,
   che alla chiusura restavano senza strada.
 * 2026-09-30 — l'annullo diventa un gesto della sola manuale, con un codice proprio.
+* 2026-12-14 — revisione pagamenti, giro 2b: l'annullo si riconosce da `is_final` e
+  `is_registrata` invece che da `righe_lavorabili`, che la `CHIUSA` ha perso.
 
 ---
 

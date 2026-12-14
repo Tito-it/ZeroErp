@@ -1204,14 +1204,13 @@ insieme**: una GUC che dice **quale operazione su quale riga**, e
 che a scrivere sia il **proprietario** della tabella
 (`script.fn_is_proprietario_tabella`). La sola GUC non chiude niente, perche'
 l'applicazione la puo' accendere da se', con un `set_config`, e poi scrivere
-la tabella direttamente. Le GUC delle porte stanno di solito in `zeroerp.*`
-(la registrazione tardiva usa `app.registrazione_tardiva_riga_id`), e non sono
+la tabella direttamente. Le GUC delle porte stanno di solito in `zeroerp.*`, e non sono
 quelle d'identita' ([Contratto GUC](/guide/contratto-guc-app)): non dicono chi
 e' l'utente.
 
 | Porta | Chi la apre | Come la riconosce il guard | Dove |
 | --- | --- | --- | --- |
-| **Del flusso, sulla riga** | un verbo `SECURITY DEFINER`, dopo il suo permesso e il suo perimetro | la GUC porta la **chiave della riga** e il guard la confronta con la riga che giudica; e chi scrive e' il proprietario | la pubblicazione dei template, lo scope emittenti, la riconsegna di un reso, le righe contabili del fondo, la registrazione tardiva, la registrazione dei documenti interni di magazzino |
+| **Del flusso, sulla riga** | un verbo `SECURITY DEFINER`, dopo il suo permesso e il suo perimetro | la GUC porta la **chiave della riga** e il guard la confronta con la riga che giudica; e chi scrive e' il proprietario | la pubblicazione dei template, lo scope emittenti, la riconsegna di un reso, le righe contabili del fondo, la registrazione dei documenti interni di magazzino |
 | **Interruttore del proprietario** (eccezione dichiarata) | una primitiva riservata, che la spegne prima di uscire | la GUC accesa, e chi scrive e' il proprietario | il reset dei lotti |
 | **Di manutenzione**, dagli strumenti DBA | uno strumento lanciato come `zeroerp_owner`; l'applicazione non lo esegue | la GUC, e il proprietario | la toponomastica e gli indirizzi di una via ([Riclassificazione vie](/guide/riclassificazione-vie)) |
 | **Di manutenzione del framework** | la sessione del migratore | `script.fn_porta_manutenzione_aperta`, che lascia una riga in `dbops.porte_manutenzione_passaggi` | il lucchetto di colonna, il blocco `DELETE`, il seed di primo impianto, l'append-only dei log di vendita ([Automazione DB](/guide/automazione-db), «Le porte di manutenzione») |

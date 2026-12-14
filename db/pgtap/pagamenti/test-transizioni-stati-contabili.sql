@@ -65,11 +65,13 @@ SELECT is(
   --   fra le ATTIVE — su una abbinata si ri-abbina, non si «sgancia».
   --   ABBINATA->SOSPESA resta. Il comportamento e' provato in
   --   test-contabile-validabile-v1 (test 14-15); qui si pinna il seed.
+  -- ⭐ Rev 2026-12-14 (giro 2b della revisione pagamenti): SOSPESA->DA_ATTRIBUIRE,
+  --   la registrazione della sospesa, col suo movimento senza fattura.
   ARRAY['ABBINATA->POSTATA','ABBINATA->SOSPESA',
         'DA_ABBINARE->ABBINATA','DA_ABBINARE->SCARTATA','DA_ABBINARE->SOSPESA',
         'SCARTATA->SOSPESA',
-        'SOSPESA->ABBINATA','SOSPESA->DA_ABBINARE','SOSPESA->SCARTATA']::text[],
-  'La matrice della riga e'' quella di D14-a, giro manuale, meno lo «sgancia» di D20-e'
+        'SOSPESA->ABBINATA','SOSPESA->DA_ABBINARE','SOSPESA->DA_ATTRIBUIRE','SOSPESA->SCARTATA']::text[],
+  'La matrice della riga e'' quella di D14-a, giro manuale, meno lo «sgancia» di D20-e, piu'' la registrazione della sospesa'
 );
 
 -- ============================================================
@@ -181,9 +183,14 @@ SELECT throws_ok(
 -- ============================================================
 -- 8) Da uno stato finale non si esce
 --   ⚠️ Il verbo sta in un'istruzione SEPARATA dall'asserzione.
+--   ⭐ Rev 2026-12-14 (giro 2b della revisione pagamenti): la chiusura porta
+--   la conferma nello stesso UPDATE, come la scrive la registrazione; senza,
+--   E_CONTABILE_CHIUSURA_SENZA_CONFERMA. La distinta e' vuota: niente da
+--   registrare.
 -- ============================================================
 DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
-           jsonb_build_object('stato_id', (SELECT chiusa_id FROM tmp_tsc)),
+           jsonb_build_object('stato_id', (SELECT chiusa_id FROM tmp_tsc),
+                              'data_conferma', script.fn_data_operativa()),
            jsonb_build_object('id', (SELECT contabile_id FROM tmp_tsc))); END $fx$;
 
 SELECT throws_ok(

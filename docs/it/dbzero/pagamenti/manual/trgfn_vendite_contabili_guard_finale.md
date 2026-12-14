@@ -14,7 +14,7 @@
 > * [script.fn_colonne_fuori_confronto](/dbzero/script/funzioni/fn_colonne_fuori_confronto) — le colonne tecniche e generate che il confronto esclude
 > * [pagamenti.fn_posta_contabile](/dbzero/pagamenti/funzioni/fn_posta_contabile) — la registrazione, che porta la distinta a `CHIUSA`
 > * [pagamenti.fn_cambia_stato_distinta](/dbzero/pagamenti/funzioni/fn_cambia_stato_distinta) — l'annullo, che la porta ad `ANNULLATA`
-> * [pagamenti.fn_crea_distinta_correzione](/dbzero/pagamenti/funzioni/fn_crea_distinta_correzione) — il rimedio a una distinta registrata sbagliata
+> * [pagamenti.fn_ripensa_righe](/dbzero/pagamenti/funzioni/fn_ripensa_righe) — il rimedio a una riga registrata sbagliata
 >
 > Guide:
 >
@@ -36,9 +36,9 @@ Il guard legge la bandiera `is_final` dello stato **di partenza** (oggi `CHIUSA`
 passa: la registrazione e l'annullo scrivono lo stato, e la conferma, proprio in quel momento,
 partendo da uno stato che finale non è.
 
-Una distinta registrata si rimedia con una distinta nuova, la
-[correzione](/dbzero/pagamenti/funzioni/fn_crea_distinta_correzione); una annullata non è mai
-esistita.
+Una riga sbagliata di una distinta registrata si rimedia con una distinta nuova, il
+[ripensamento](/dbzero/pagamenti/funzioni/fn_ripensa_righe) delle sue righe; una annullata non è
+mai esistita.
 
 ---
 
@@ -78,6 +78,8 @@ prima dei guard di valore (`a10`).
 
 * 2026-12-14 — nasce. Fino ad allora una distinta chiusa o annullata si riscriveva: date,
   totale dichiarato, canale, conferma, `meta`.
+* 2026-12-14 — revisione pagamenti, giro 2b: il rimedio a una distinta registrata passa dalla
+  distinta di correzione (ritirata) al ripensamento delle righe.
 
 ---
 

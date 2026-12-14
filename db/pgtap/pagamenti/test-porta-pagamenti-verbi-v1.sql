@@ -28,10 +28,12 @@
 --     (una BOZZA non si registra: E_CONTABILE_NON_REGISTRABILE);
 --   - ⭐ PORTE «GUC + proprietario»: la registrazione e la conferma girano come
 --     proprietario, e una GUC di porta accesa dal chiamante aprirebbe la porta
---     dentro il verbo. Le tre GUC (app.registrazione_tardiva_riga_id,
---     zeroerp.allow_contabile_riga_delete_override,
+--     dentro il verbo. Le due GUC (zeroerp.allow_contabile_riga_delete_override,
 --     zeroerp.maintenance_reset_lotto_draft) accese prima della chiamata sono
---     vuote dopo. ⚠️ Il caso vuole una chiamata RIUSCITA: un errore annulla
+--     vuote dopo. (rev 2026-12-14, giro 2b di brief-db-revisione-pagamenti: la
+--     terza, app.registrazione_tardiva_riga_id, e' uscita con la registrazione
+--     tardiva; la registrazione passa dalla fixture
+--     dbops.fn_pgtap_registra_distinta, che chiama il verbo come chi la chiama.) ⚠️ Il caso vuole una chiamata RIUSCITA: un errore annulla
 --     anche il set_config del verbo, e la GUC tornerebbe accesa comunque.
 --
 -- ⛔ IL MONDO SI COSTRUISCE: due aziende coi loro operatori
@@ -51,7 +53,7 @@
 --    9) ⭐ B crea un atto sulla fattura di A: E_FATTURA_NON_TROVATA
 --   10) ⭐ B conferma l'atto di A: E_SISTEMAZIONE_NON_TROVATA
 --   11) … e l'atto di A e' ancora in BOZZA
---   12) ⭐ le tre GUC di porta accese davanti alla registrazione: spente dopo
+--   12) ⭐ le due GUC di porta accese davanti alla registrazione: spente dopo
 --   13) ⭐ … e davanti alla conferma (una compensazione): spente dopo
 -- ------------------------------------------------------------
 
@@ -113,7 +115,7 @@ UPDATE tmp_a SET contabile_id = dbops.fn_pgtap_apri_distinta(
 
 -- I verbi come istruzioni da provare.
 CREATE OR REPLACE FUNCTION pg_temp.posta() RETURNS text LANGUAGE sql AS $f$
-  SELECT format('SELECT * FROM pagamenti.fn_posta_contabile(%s)', (SELECT contabile_id FROM tmp_a));
+  SELECT format('SELECT * FROM dbops.fn_pgtap_registra_distinta(%s)', (SELECT contabile_id FROM tmp_a));
 $f$;
 CREATE OR REPLACE FUNCTION pg_temp.crea() RETURNS text LANGUAGE sql AS $f$
   SELECT format('SELECT pagamenti.fn_crea_sistemazione(%s, %L, %s)',
@@ -216,16 +218,14 @@ SELECT is(
 -- ============================================================
 -- 12-13 Le porte «GUC + proprietario»: chi chiama le accende, il verbo le spegne
 -- ============================================================
--- Le tre GUC accese come le accenderebbe da se' l'applicazione, prima della chiamata.
+-- Le due GUC accese come le accenderebbe da se' l'applicazione, prima della chiamata.
 CREATE OR REPLACE FUNCTION pg_temp.accendi_guc() RETURNS void LANGUAGE sql AS $f$
-  SELECT set_config('app.registrazione_tardiva_riga_id', '999999999', true),
-         set_config('zeroerp.allow_contabile_riga_delete_override', 'on', true),
+  SELECT set_config('zeroerp.allow_contabile_riga_delete_override', 'on', true),
          set_config('zeroerp.maintenance_reset_lotto_draft', 'on', true);
 $f$;
--- Le tre GUC dopo la chiamata, nell'ordine di accendi_guc.
+-- Le due GUC dopo la chiamata, nell'ordine di accendi_guc.
 CREATE OR REPLACE FUNCTION pg_temp.guc() RETURNS text LANGUAGE sql AS $f$
-  SELECT format('[%s|%s|%s]',
-                current_setting('app.registrazione_tardiva_riga_id', true),
+  SELECT format('[%s|%s]',
                 current_setting('zeroerp.allow_contabile_riga_delete_override', true),
                 current_setting('zeroerp.maintenance_reset_lotto_draft', true));
 $f$;
@@ -244,12 +244,12 @@ END $vd$;
 
 SELECT pg_temp.accendi_guc();
 CREATE TEMP TABLE tmp_esito_posta AS
-SELECT * FROM pagamenti.fn_posta_contabile((SELECT contabile_id FROM tmp_a));
+SELECT * FROM dbops.fn_pgtap_registra_distinta((SELECT contabile_id FROM tmp_a));
 
 SELECT is(
   (SELECT esito FROM tmp_esito_posta) || ' ' || pg_temp.guc(),
-  'NULLA_DA_POSTARE [||]',
-  '12) le tre GUC di porta accese davanti alla registrazione sono spente dopo');
+  'NULLA_DA_POSTARE [|]',
+  '12) le due GUC di porta accese davanti alla registrazione sono spente dopo');
 
 -- 13) La conferma deve RIUSCIRE: una compensazione dalla fattura di A, sovra-incassata
 --     da un movimento della fixture, verso una seconda fattura dello stesso cliente.
@@ -287,8 +287,8 @@ SELECT * FROM pagamenti.fn_conferma_sistemazione((SELECT atto_comp_id FROM tmp_a
 
 SELECT is(
   ((SELECT contabile_id FROM tmp_esito_conferma) IS NOT NULL)::text || ' ' || pg_temp.guc(),
-  'true [||]',
-  '13) le tre GUC di porta accese davanti alla conferma sono spente dopo');
+  'true [|]',
+  '13) le due GUC di porta accese davanti alla conferma sono spente dopo');
 
 SELECT * FROM finish();
 ROLLBACK;

@@ -63,8 +63,8 @@ BOZZA ──► CONFERMATA    (l'atto diventa un FATTO: genera il documento)
 ```
 
 Un atto nasce sempre in `BOZZA`. ⚠️ Entrambi gli esiti sono **terminali**: da `CONFERMATA` non
-si torna perché **il denaro si è già mosso**, e la correzione è una sistemazione nuova, o la
-correzione guidata sulla distinta. È la stessa regola della distinta contabile chiusa.
+si torna perché **il denaro si è già mosso**, e il rimedio è una sistemazione nuova, o il
+ripensamento delle righe della sua distinta. È la stessa regola della distinta contabile chiusa.
 L'unico varco è `CONFERMATA → ANNULLATA` sul solo `RIPORTO`, che fa cadere il fondo insieme
 all'atto: lo descrive
 [trgfn_sistemazioni_guard_atto_terminale](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_atto_terminale), che parla prima dei
@@ -195,6 +195,9 @@ chi scrive da proprietario (una migrazione, una fixture dei test) passa da loro 
 * 2026-08-31 — si apre il varco `CONFERMATA → ANNULLATA` sul solo `RIPORTO`.
 * 2026-12-14 — l'applicazione perde la scrittura diretta: l'atto nasce da
   `fn_crea_sistemazione`, che prende azienda e cliente dalla fattura di partenza.
+* 2026-12-14 — revisione pagamenti, giro 2b: il rimedio per un rimborso o una compensazione
+  sbagliati passa dalla correzione guidata della distinta (ritirata) al ripensamento delle sue
+  righe, e il messaggio di `E_SISTEMAZIONE_ANNULLO_NON_AMMESSO` lo nomina.
 
 ---
 

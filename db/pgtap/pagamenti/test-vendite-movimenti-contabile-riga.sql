@@ -12,6 +12,11 @@
 -- 6) Blocco incoerenza contabile_id manuale vs riga
 -- 7) Unicita parziale: primo aggancio contabile_riga_id ok
 -- 8) Unicita parziale: blocco secondo aggancio stessa contabile_riga_id
+--
+-- rev 2026-12-14 (brief-db-revisione-pagamenti, giro 2b): il trigger di sync
+--   pretende l'importo della riga (E_MOVIMENTO_RIFERIMENTO_INCOERENTE). Il
+--   secondo aggancio del caso 8 porta lo stesso importo del primo, cosi' a
+--   rifiutarlo e' l'unicita' che il caso prova, non l'importo.
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -399,7 +404,7 @@ SELECT throws_ok(
         'data_effettiva', script.fn_data_operativa(),
         'data_registrazione', script.fn_data_operativa(),
         'data_valuta', script.fn_data_operativa(),
-        'importo', 41.00,
+        'importo', 40.00,
         'centro_riscossione_id', (SELECT id FROM tmp_centro_ref),
         'contabile_riga_id', (SELECT riga_3_id FROM tmp_riga_unica),
         'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_vmcr), 'case', 'unico_2')));

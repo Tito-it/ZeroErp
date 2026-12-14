@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pagamenti.trgfn_vendite_movimenti_sync_contabile_from_riga`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -8,11 +8,12 @@
 >
 > * [pagamenti.vendite_movimenti](/dbzero/pagamenti/tabelle/vendite_movimenti) — la tabella su cui il trigger è montato
 > * [pagamenti.vendite_contabili_righe](/dbzero/pagamenti/tabelle/vendite_contabili_righe) — la riga da cui copia i riferimenti
+> * [pagamenti.vendite_contabili_righe_stati](/dbzero/pagamenti/tabelle/vendite_contabili_righe_stati) — lo stato alla registrazione, che dice se fattura e cliente vuoti si ammettono
 >
 > Approfondimento funzioni:
 >
-> * [pagamenti.fn_posta_contabile](/dbzero/pagamenti/funzioni/fn_posta_contabile) — il posting, che scrive il movimento nominando la riga
-> * [pagamenti.fn_posta_riga_tardiva](/dbzero/pagamenti/funzioni/fn_posta_riga_tardiva) — la registrazione tardiva, che fa lo stesso per una riga
+> * [pagamenti.fn_registra_distinta_interna](/dbzero/pagamenti/funzioni/fn_registra_distinta_interna) — la registrazione, che scrive il movimento nominando la riga
+> * [pagamenti.trgfn_vendite_movimenti_guard_immutabile](/dbzero/pagamenti/funzioni/trgfn_vendite_movimenti_guard_immutabile) — l'aggiornamento del movimento, che si ferma prima di arrivare qui
 > * [script.trgfn_guard_emittente_scope](/dbzero/script/funzioni/trgfn_guard_emittente_scope) — il guard di scope del movimento, che gira dopo questo
 
 ---
@@ -21,20 +22,23 @@
 
 Tiene i riferimenti di un movimento coerenti con la sua riga contabile: quando il movimento
 nomina una riga (`contabile_riga_id`), ne copia testata, fattura, billing account e rata, e
-rifiuta un valore passato dal chiamante che dica un'altra cosa.
+rifiuta un valore passato dal chiamante, o un importo, che dica un'altra cosa.
 
 ---
 
 ### Il movimento non racconta una storia diversa dalla sua riga
 
-Il trigger scatta all'inserimento e sulle modifiche di `contabile_riga_id`, `contabile_id`,
-`fattura_id` o `billing_account_id`. Se il movimento porta `contabile_riga_id`, legge dalla
-riga i quattro riferimenti (`contabile_id`, `fattura_id`, `billing_account_id`,
-`scadenza_id`):
+Se il movimento porta `contabile_riga_id`, il trigger legge dalla riga i quattro riferimenti
+(`contabile_id`, `fattura_id`, `billing_account_id`, `scadenza_id`) e l'importo:
 
 * un riferimento passato dal chiamante e **diverso** da quello della riga è rifiutato;
 * un riferimento lasciato vuoto, o uguale, passa;
-* quando il trigger scatta, alla fine i quattro valori sono quelli della riga.
+* l'importo dev'essere quello della riga: un importo diverso è rifiutato come un riferimento;
+* alla fine i quattro valori sono quelli della riga.
+
+L'aggiornamento di un movimento non arriva fin qui: il movimento è immutabile, e lo ferma prima
+[trgfn_vendite_movimenti_guard_immutabile](/dbzero/pagamenti/funzioni/trgfn_vendite_movimenti_guard_immutabile)
+(fase `a05`). Il trigger lavora di fatto sull'inserimento.
 
 ⭐ Per questo i riferimenti del movimento non sono una seconda sorgente di verità: chi scrive il
 movimento non li decide, li riceve.
@@ -46,35 +50,32 @@ resta senza, e un chiamante che ne passa una è rifiutato.
 (`trg_vendite_movimenti_z10_guard_emittente_scope_ins_upd`) giudica la fattura che questo
 trigger scrive: per questo è montato in `z10`, dopo tutti gli `a10`. Se girasse prima, su un
 movimento scritto senza fattura la vedrebbe vuota e lascerebbe passare: sotto la row security
-non si vedrebbe, dentro una funzione `SECURITY DEFINER` sì.
+non si vedrebbe, dentro una funzione `SECURITY DEFINER` sì. Il gemello sulla distinta
+(`trg_vendite_movimenti_z10_guard_scope_conto_ins_upd`) gira in `z10` per la stessa ragione: il
+`contabile_id` lo scrive questo trigger, e sul movimento da attribuire, senza fattura, è l'unico
+perimetro che c'è.
 
 ---
 
-### ⭐ Da una riga non abbinata non nasce un movimento
+### ⭐ Da una riga non abbinata non nasce un movimento, salvo il denaro da attribuire
 
-È il rifiuto centrale del posting: una riga senza fattura o senza billing account non è ancora
-attribuita a un documento, e un movimento è per definizione denaro già attribuito.
+È il rifiuto centrale della registrazione: una riga senza fattura o senza billing account non è
+attribuita a un documento, e da lei non si deriva un movimento.
+
+L'eccezione è il denaro **da attribuire**: fattura e billing account **tutti e due** vuoti si
+accettano se lo stato della riga si registra in uno stato che non chiede l'abbinamento (il suo
+`codice_interno_alla_registrazione` porta a uno stato con `richiede_abbinamento` falso: oggi
+`SOSPESA → DA_ATTRIBUIRE`). Uno solo dei due vuoto, o uno stato senza esito alla registrazione
+(una scartata), resta un rifiuto.
 
 ---
 
 ### ⚠️ Vale solo per i movimenti che nominano una riga
 
-`contabile_riga_id` è facoltativo. Un movimento scritto senza riga non incontra questo trigger:
-fattura e billing account deve portarli lui, o lo ferma il `NOT NULL`. Non è il percorso del
-posting, è il percorso di chi scrive a mano.
-
----
-
-### ⚠️ Che cosa oggi non copre
-
-* **Una modifica della sola rata non lo fa scattare.** `scadenza_id` non è fra le colonne del
-  trigger: un aggiornamento che cambia solo la rata del movimento passa senza confronto con la
-  riga.
-* **L'importo non si confronta.** Il movimento copia l'importo dalla riga quando nasce dal
-  posting, ma il trigger non lo legge: un importo diverso da quello della riga, scritto
-  all'inserimento o dopo, passa.
-* **Togliere la riga spegne il controllo.** Un aggiornamento che mette `contabile_riga_id` a
-  vuoto lascia i riferimenti com'erano, e da lì il movimento non incontra più il mirror.
+`contabile_riga_id` è facoltativo. Un movimento scritto senza riga non incontra questo trigger,
+e deve portare la fattura: lo dicono i vincoli della tabella (un movimento senza fattura nasce
+solo da una riga; fattura e billing account mancano insieme o non mancano). Non è il percorso
+della registrazione, è il percorso di chi scrive a mano.
 
 ---
 
@@ -82,9 +83,9 @@ posting, è il percorso di chi scrive a mano.
 
 * `E_RIGA_CONTABILE_NON_TROVATA` (`NON_TROVATO`) — la riga nominata non esiste.
 * `E_RIGA_CONTABILE_SENZA_ABBINAMENTO` (`CONFLITTO_STATO`) — la riga non ha fattura o billing
-  account.
-* `E_MOVIMENTO_RIFERIMENTO_INCOERENTE` (`DATO_ERRATO`) — uno dei quattro riferimenti passati è
-  diverso da quello della riga; il contesto dice quale.
+  account, e non è denaro da attribuire.
+* `E_MOVIMENTO_RIFERIMENTO_INCOERENTE` (`DATO_ERRATO`) — uno dei quattro riferimenti passati, o
+  l'importo, è diverso da quello della riga; il contesto dice quale.
 
 ---
 
@@ -94,6 +95,12 @@ posting, è il percorso di chi scrive a mano.
   riga, un valore manuale coerente accettato, uno incoerente rifiutato.
 * `db/pgtap/pagamenti/test-abbinamento-rata.sql` — il posting copia la rata sul movimento, e un
   movimento che nomina un'altra rata è rifiutato.
+* `db/pgtap/pagamenti/test-registrazione-presidi-v1.sql` — un movimento senza fattura e senza
+  riga è rifiutato dal vincolo; un movimento per una scartata senza fattura è
+  `E_RIGA_CONTABILE_SENZA_ABBINAMENTO`; un importo diverso da quello della riga è
+  `E_MOVIMENTO_RIFERIMENTO_INCOERENTE`.
+* `db/pgtap/pagamenti/test-fn-posta-contabile.sql` — il movimento della sospesa nasce senza
+  fattura né cliente.
 
 ---
 
@@ -104,6 +111,10 @@ posting, è il percorso di chi scrive a mano.
   predicato è cambiato.
 * 2026-08-22 — si copia anche `scadenza_id`: da tre riferimenti a quattro, stesso meccanismo e
   stesso rifiuto.
+* 2026-12-14 — revisione pagamenti, giro 2b: si ammette il denaro da attribuire (fattura e
+  cliente vuoti se lo stato d'arrivo della riga non li pretende), si confronta anche l'importo,
+  e l'aggiornamento del movimento lo ferma prima il guard dell'immutabilità; cadono i tre buchi
+  che riguardavano l'aggiornamento e l'importo.
 
 ---
 

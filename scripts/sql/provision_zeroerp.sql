@@ -786,6 +786,17 @@ FROM (VALUES ('pagamenti.vendite_movimenti'), ('pagamenti.sistemazioni'),
 WHERE to_regclass(t.nome) IS NOT NULL
 \gexec
 
+-- ⭐ I TIPI DI TOKEN MONOUSO (dal 2026-12-14): brief
+--   brief-db-revisione-anagrafiche-fix, D2. Il vocabolario dei tipi del token lo
+--   possiede il CSV: l'applicazione lo legge soltanto. Stesso elenco di
+--   `v_tabelle_sola_lettura_app` nel loop 20260205-41 e del forward
+--   90_end/20261214-35; `db/pgtap/config/test-token-postura-app-v1.sql` lo dice se
+--   non lo fa.
+SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
+FROM (VALUES ('config.tipi_token_monouso')) AS t(nome)
+WHERE to_regclass(t.nome) IS NOT NULL
+\gexec
+
 -- ⭐ LA PORTA DEL PANNELLO DI CONFIGURAZIONE (dal 2026-09-25): brief
 --   brief-db-pannello-config-verbo-generico, sezione 3.5. `magazzino.causali` la
 --   scrive solo il verbo config.fn_pannello_scrivi; `config.tabelle_gestibili` e'
@@ -917,7 +928,11 @@ WHERE (n.nspname, p.proname) IN (
         --   arriva da pagamenti.fn_apri_distinta e dai processi DEFINER. Forward
         --   90_end/20261213-18; presidio pagamenti/test-porta-pagamenti-postura-v1.
         ('pagamenti', 'fn_get_or_create_vendite_contabile'),
-        ('pagamenti', 'fn_get_emittente_distinta'))
+        ('pagamenti', 'fn_get_emittente_distinta'),
+        -- ⭐ Dal 2026-12-14 il nucleo della registrazione: ci si arriva da
+        --   pagamenti.fn_posta_contabile e pagamenti.fn_ripensa_righe. Forward
+        --   90_end/20261214-23; presidio pagamenti/test-porta-pagamenti-postura-v1.
+        ('pagamenti', 'fn_registra_distinta_interna'))
   AND p.prokind = 'f'
 \gexec
 

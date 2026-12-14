@@ -39,8 +39,11 @@
 --    l'elenco delle tre madri per nome, e il 13 e' il suo gemello «esiste»:
 --    un quarto scrittore fa rosso, e si dichiara aggiungendolo all'elenco;
 --  - i test 18/19 sono il verso di §3.3 del brief: cio' che oggi si vede
---    diversamente, ed e' voluto. Correzione e sistemazione NON stanno qui:
+--    diversamente, ed e' voluto. Ripensamento e sistemazione NON stanno qui:
 --    le loro fixture esistono gia' nei file delle madri e si asseriscono li'.
+--
+-- rev 2026-12-14 (brief-db-revisione-pagamenti, giro 2b): la distinta di
+--   correzione esce; la terza madre e' il ripensamento, pagamenti.fn_ripensa_righe.
 --
 -- ⚠️ Nessun test sui trigger GENERATI dall'automazione (require_attivo sul
 --    registro): nome hashato, e su dev arrivano coi job pgAgent. Sono
@@ -444,7 +447,7 @@ SELECT is(
      FROM tmp_madri
     WHERE fn IN ('pagamenti.fn_get_or_create_vendite_contabile',
                  'pagamenti.fn_conferma_sistemazione',
-                 'pagamenti.fn_crea_distinta_correzione')
+                 'pagamenti.fn_ripensa_righe')
       AND passa_codice),
   '',
   '12) Nessuna delle tre madri passa `codice` nell''INSERT: il numero ha una sede sola (D5)'
@@ -452,7 +455,7 @@ SELECT is(
 
 SELECT is(
   (SELECT string_agg(fn, ', ' ORDER BY fn) FROM tmp_madri WHERE inserisce),
-  'pagamenti.fn_conferma_sistemazione, pagamenti.fn_crea_distinta_correzione, pagamenti.fn_get_or_create_vendite_contabile',
+  'pagamenti.fn_conferma_sistemazione, pagamenti.fn_get_or_create_vendite_contabile, pagamenti.fn_ripensa_righe',
   '13) Le tre madri sono le UNICHE funzioni che inseriscono distinte: un quarto scrittore fa rosso e si dichiara qui'
 );
 

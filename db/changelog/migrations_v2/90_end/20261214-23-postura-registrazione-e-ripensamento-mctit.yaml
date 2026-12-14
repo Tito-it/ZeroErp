@@ -1,0 +1,92 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA REGISTRAZIONE E IL RIPENSAMENTO: la postura su dev (forward)
+#   Brief: brief-db-revisione-pagamenti §14.9.7 (giro 2b).
+#
+#   - il nucleo della registrazione, pagamenti.fn_registra_distinta_interna,
+#     senza EXECUTE per l'app (e per PUBLIC): ci si arriva dai verbi;
+#   - i verbi nuovi, pagamenti.fn_ripensa_righe e pagamenti.fn_chiudi_scartata,
+#     DEFINER: niente PUBLIC, EXECUTE all'app.
+#   fn_posta_contabile rimette i suoi privilegi nel changeSet che la ricrea
+#   (20261214-15); le viste vw_incassi_da_risolvere e
+#   vw_vendite_contabili_righe_azioni nei loro (20261214-25, -26); i due
+#   verbi ritirati escono col DROP (20261214-19).
+#
+#   Il loop ci_apply 20260205-41 ripete la postura a ogni passata
+#   (v_fn_riservate) e il provisioning la scrive alla nascita del database:
+#   questo changeSet la porta su dev subito, dove i privilegi di default
+#   darebbero l'EXECUTE all'app anche sul nucleo.
+#   Presidio: db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261214-23-postura-registrazione-e-ripensamento-mctit.yaml
+
+  - changeSet:
+      id: 20261214-23-postura-registrazione-e-ripensamento
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Pagamenti: il nucleo della registrazione riservato; il ripensamento e la chiusura dello
+        scarto senza PUBLIC ed eseguibili dall'app.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            # I due verbi devono essere del proprietario e il nucleo INVOKER: un
+            # verbo INVOKER aperto all'app scriverebbe coi diritti dell'app.
+            expectedResult: "3"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'pagamenti'
+                 AND (   (p.proname IN ('fn_ripensa_righe', 'fn_chiudi_scartata') AND p.prosecdef)
+                      OR (p.proname = 'fn_registra_distinta_interna' AND NOT p.prosecdef));
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $porta$
+              BEGIN
+                  REVOKE EXECUTE ON FUNCTION pagamenti.fn_registra_distinta_interna(pagamenti.vendite_contabili.id%TYPE, integer, pagamenti.vendite_contabili_righe.importo%TYPE, integer, pagamenti.vendite_contabili_righe.importo%TYPE) FROM PUBLIC;
+                  REVOKE EXECUTE ON FUNCTION pagamenti.fn_ripensa_righe(pagamenti.vendite_contabili.id%TYPE, jsonb, pagamenti.vendite_contabili_righe.motivo_sospeso%TYPE, pagamenti.vendite_contabili.data_contabile%TYPE) FROM PUBLIC;
+                  REVOKE EXECUTE ON FUNCTION pagamenti.fn_chiudi_scartata(pagamenti.vendite_contabili_righe.id%TYPE, pagamenti.vendite_contabili_righe.esito_scarto%TYPE, pagamenti.vendite_contabili_righe.nota_esito_scarto%TYPE) FROM PUBLIC;
+
+                  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      RAISE NOTICE 'Ruolo zeroerp_app non presente: skip della postura della registrazione.';
+                      RETURN;
+                  END IF;
+
+                  REVOKE EXECUTE ON FUNCTION pagamenti.fn_registra_distinta_interna(pagamenti.vendite_contabili.id%TYPE, integer, pagamenti.vendite_contabili_righe.importo%TYPE, integer, pagamenti.vendite_contabili_righe.importo%TYPE) FROM zeroerp_app;
+
+                  GRANT EXECUTE ON FUNCTION pagamenti.fn_ripensa_righe(pagamenti.vendite_contabili.id%TYPE, jsonb, pagamenti.vendite_contabili_righe.motivo_sospeso%TYPE, pagamenti.vendite_contabili.data_contabile%TYPE) TO zeroerp_app;
+                  GRANT EXECUTE ON FUNCTION pagamenti.fn_chiudi_scartata(pagamenti.vendite_contabili_righe.id%TYPE, pagamenti.vendite_contabili_righe.esito_scarto%TYPE, pagamenti.vendite_contabili_righe.nota_esito_scarto%TYPE) TO zeroerp_app;
+              END
+              $porta$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Toglie l'EXECUTE all'app sui due verbi; il nucleo resta chiuso. Senza togliere la
+              -- voce dal loop 20260205-41 e dal provisioning, la passata ci_apply successiva
+              -- rimette la postura.
+              DO $riapri$
+              BEGIN
+                  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      RETURN;
+                  END IF;
+                  REVOKE EXECUTE ON FUNCTION pagamenti.fn_ripensa_righe(pagamenti.vendite_contabili.id%TYPE, jsonb, pagamenti.vendite_contabili_righe.motivo_sospeso%TYPE, pagamenti.vendite_contabili.data_contabile%TYPE) FROM zeroerp_app;
+                  REVOKE EXECUTE ON FUNCTION pagamenti.fn_chiudi_scartata(pagamenti.vendite_contabili_righe.id%TYPE, pagamenti.vendite_contabili_righe.esito_scarto%TYPE, pagamenti.vendite_contabili_righe.nota_esito_scarto%TYPE) FROM zeroerp_app;
+              END
+              $riapri$;

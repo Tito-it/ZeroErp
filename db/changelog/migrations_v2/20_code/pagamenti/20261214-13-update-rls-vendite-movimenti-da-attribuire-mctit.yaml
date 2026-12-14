@@ -1,0 +1,74 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL PERIMETRO DEL MOVIMENTO DA ATTRIBUIRE
+#   pagamenti.vendite_movimenti.rls_vendite_movimenti_ef_whitelist
+#   trg_vendite_movimenti_z10_guard_scope_conto_ins_upd (nuovo)
+#   Brief: brief-db-revisione-pagamenti §14.9.4, §14.9.7 (giro 2b).
+#
+#   La policy dei movimenti risolveva l'azienda dalla sola fattura, perche'
+#   fattura_id era NOT NULL: «un movimento appartiene al documento che paga».
+#   Dal giro 2b il denaro DA ATTRIBUIRE e' un movimento senza fattura
+#   (00_schema 20261214-03): con la policy di prima nessun operatore lo
+#   vedrebbe. Il movimento con la fattura resta della fattura; quello senza
+#   appartiene alla distinta che l'ha registrato (contabile_id, che la
+#   sincronia copia dalla riga). ALTER POLICY: nome, comando, ruoli e
+#   PERMISSIVE invariati; il test di ruolo resta in sottoquery.
+#
+#   In scrittura, il guard di perimetro sulla fattura tace se la fattura manca
+#   (script.trgfn_guard_emittente_scope: colonna NULL -> passa). Si aggiunge il
+#   gemello sulla distinta, come sulle righe
+#   (trg_vendite_contabili_righe_a10_guard_scope_conto_ins_upd). Fase z10 come
+#   il gemello sulla fattura: dopo la sincronia (a10), che scrive contabile_id.
+#   Espressioni di ritorno lette dal vivo (dbdev, 2026-12-14).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pagamenti/20261214-13-update-rls-vendite-movimenti-da-attribuire-mctit.yaml
+
+  - changeSet:
+      id: 20261214-13-update-rls-vendite-movimenti-da-attribuire
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        La policy dei movimenti risolve l'azienda dalla fattura e, per il movimento da attribuire
+        che non la porta, dalla distinta; il guard di perimetro in scrittura guarda anche la distinta.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER POLICY rls_vendite_movimenti_ef_whitelist ON pagamenti.vendite_movimenti
+                  USING ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pagamenti.vendite_movimenti.rls_vendite_movimenti_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), CASE WHEN num_nulls(fattura_id) = 0 THEN script.fn_resolve_emittente_fiscale_id('fattura'::text, fattura_id) ELSE script.fn_resolve_emittente_fiscale_id('contabile'::text, contabile_id) END)))
+                  WITH CHECK ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pagamenti.vendite_movimenti.rls_vendite_movimenti_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), CASE WHEN num_nulls(fattura_id) = 0 THEN script.fn_resolve_emittente_fiscale_id('fattura'::text, fattura_id) ELSE script.fn_resolve_emittente_fiscale_id('contabile'::text, contabile_id) END)));
+
+              COMMENT ON POLICY rls_vendite_movimenti_ef_whitelist ON pagamenti.vendite_movimenti IS
+                  'RLS: l''operatore vede solo i movimenti del proprio perimetro. Un movimento con la fattura appartiene al DOCUMENTO CHE PAGA, e l''azienda si risolve dalla fattura; il movimento DA ATTRIBUIRE, senza fattura, appartiene alla distinta che l''ha registrato, e l''azienda si risolve da contabile_id. Il test di ruolo sta in una sottoquery, calcolata una volta per istruzione. FOR ALL e WITH CHECK pieno: l''applicazione ha solo SELECT, e la scrittura la fanno i verbi, che passano dal guard di perimetro sulla fattura e sulla distinta.';
+
+              DROP TRIGGER IF EXISTS trg_vendite_movimenti_z10_guard_scope_conto_ins_upd ON pagamenti.vendite_movimenti;
+              CREATE TRIGGER trg_vendite_movimenti_z10_guard_scope_conto_ins_upd
+                  BEFORE INSERT OR UPDATE ON pagamenti.vendite_movimenti
+                  FOR EACH ROW EXECUTE FUNCTION script.trgfn_guard_emittente_scope('contabile', 'contabile_id');
+
+              COMMENT ON TRIGGER trg_vendite_movimenti_z10_guard_scope_conto_ins_upd ON pagamenti.vendite_movimenti IS
+                  'Perimetro in scrittura sulla distinta del movimento (script.trgfn_guard_emittente_scope, modo contabile): copre il movimento da attribuire, che non porta la fattura. Fase z10, dopo la sincronia che scrive contabile_id.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_vendite_movimenti_z10_guard_scope_conto_ins_upd ON pagamenti.vendite_movimenti;
+
+              ALTER POLICY rls_vendite_movimenti_ef_whitelist ON pagamenti.vendite_movimenti
+                  USING ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pagamenti.vendite_movimenti.rls_vendite_movimenti_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('fattura'::text, fattura_id))))
+                  WITH CHECK ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_ef_perimetro(( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pagamenti.vendite_movimenti.rls_vendite_movimenti_ef_whitelist'::text)) AS fn_get_emittenti_scope_pk_ids), script.fn_resolve_emittente_fiscale_id('fattura'::text, fattura_id))));
+
+              COMMENT ON POLICY rls_vendite_movimenti_ef_whitelist ON pagamenti.vendite_movimenti IS
+                  'RLS: l''operatore vede e scrive solo i movimenti delle fatture del proprio perimetro. ⭐ Predicato via fattura e basta, e la ragione e'' nel modello: fattura_id e'' NOT NULL perche'' un movimento nasce solo quando il denaro e'' gia'' attribuito a un documento — prima e'' una riga contabile, e le righe hanno la loro policy. Mirror di rls_fatture_ef_whitelist e del guard di scrittura che questa tabella ha gia'' dal 2026-06: scrittura e lettura dicono finalmente la stessa cosa. ⚠️ L''asimmetria con la riga contabile — che di strade ne ha due — e'' voluta: un movimento appartiene al DOCUMENTO CHE PAGA, mentre il conto racconta da dove il denaro e'' arrivato, che e'' una domanda sulla lavorazione e si fa sulla riga contabile. ⭐ Qui il WITH CHECK e'' il predicato intero senza sconti: la fattura del movimento esiste gia'' quando il movimento nasce, mentre sulle altre due tabelle il perimetro poteva non essere ancora risolvibile all''INSERT. rev 2026-08-22 (lotto 6, S3-5).';

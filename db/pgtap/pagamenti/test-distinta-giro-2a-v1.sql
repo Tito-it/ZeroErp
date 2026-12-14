@@ -7,8 +7,8 @@
 -- Vedi LICENSE.md per il testo completo della licenza.
 -- ------------------------------------------------------------
 --
--- Test: la distinta dai verbi — i tre verbi della testata, la porta della
---       correzione, il sync del fondo del proprietario, e le regole della tabella
+-- Test: la distinta dai verbi — i tre verbi della testata, la porta del
+--       ripensamento, il sync del fondo del proprietario, e le regole della tabella
 --       (nascita, testata ferma, anno, lucchetti dell'identita', legame col lotto)
 -- ChangeSet: 00_schema/pagamenti/20261213-04 (nascita_ammessa) · 20_code/pagamenti/
 --            20261213-05 (nascita) · -06 (testata ferma) · -07 (anno) · -08 (legame) ·
@@ -16,6 +16,10 @@
 --            -12 (fn_cambia_stato_distinta) · -14 (la porta della correzione) ·
 --            20_code/vendite/20261213-13 (il sync DEFINER) · 90_end/20261213-17 (lucchetti)
 -- Brief: brief-db-revisione-pagamenti §14.2, §14.5 (giro 2a)
+--
+-- rev 2026-12-14 (giro 2b, §14.9): la distinta di correzione e la registrazione
+--   tardiva escono. Il quarto verbo (1) e la porta del perimetro (24) sono quelli
+--   del ripensamento, pagamenti.fn_ripensa_righe; le GUC di porta (26-27) sono due.
 --
 -- ⚠️ Gira come l'applicazione (runner di default): i verbi si provano con i permessi
 --   dell'operatore; le righe che nessun verbo dell'operatore produce (una distinta
@@ -52,7 +56,7 @@
 --   23) ⭐ S-B1: il get-or-create non riusa la distinta di una correzione
 --  23b) controllo: senza l'atto, la GENERATA in bozza si riusa
 --  23c) ⭐ S-B1: il get-or-create non riusa la distinta di un atto di sistemazione
---   24) ⭐ la correzione: B sulla distinta di A risponde E_CONTABILE_NON_TROVATA
+--   24) ⭐ il ripensamento: B sulla distinta di A risponde E_CONTABILE_NON_TROVATA
 --   25) ⭐ il sync: B sulla fattura di A risponde E_FATTURA_NON_TROVATA
 --   26) ⭐ il sync spegne le GUC di porta solo per la chiamata: il chiamante le ritrova com'erano
 --   27) ⭐ …anche quando il sync solleva e il chiamante prende l'errore
@@ -141,7 +145,7 @@ SELECT is(
     WHERE p.oid IN ('pagamenti.fn_apri_distinta'::regproc,
                     'pagamenti.fn_modifica_distinta'::regproc,
                     'pagamenti.fn_cambia_stato_distinta'::regproc,
-                    'pagamenti.fn_crea_distinta_correzione'::regproc,
+                    'pagamenti.fn_ripensa_righe'::regproc,
                     'vendite.fn_sync_contabili_fondo_fattura'::regproc)
       AND p.prosecdef
       AND EXISTS (SELECT 1 FROM unnest(p.proconfig) c WHERE c LIKE 'search\_path=%')),
@@ -201,9 +205,10 @@ SELECT is(dbops.fn_pgtap_codice_errore(pg_temp.stato('VALIDATA')),
   '14) B cambia lo stato della distinta di A: per B non esiste');
 
 SELECT is(dbops.fn_pgtap_codice_errore(
-          format('SELECT * FROM pagamenti.fn_crea_distinta_correzione(%s)', (SELECT contabile_id FROM tmp_a))),
+          format($q$SELECT * FROM pagamenti.fn_ripensa_righe(%s, '[{"contabile_riga_id": 1, "destinazioni": []}]'::jsonb, 'pgtap')$q$,
+                 (SELECT contabile_id FROM tmp_a))),
   'E_CONTABILE_NON_TROVATA',
-  '24) la correzione: B sulla distinta di A, che per B non esiste');
+  '24) il ripensamento: B sulla distinta di A, che per B non esiste');
 
 SELECT is(dbops.fn_pgtap_codice_errore(
           format('SELECT * FROM vendite.fn_sync_contabili_fondo_fattura(%s)', (SELECT fattura_id FROM tmp_a))),
@@ -366,17 +371,15 @@ SELECT isnt(pg_temp.gen_bozza(), (SELECT contabile_id FROM tmp_atto),
 -- 26 Il sync spegne le GUC di porta
 -- ============================================================
 DO $guc$ BEGIN
-  PERFORM set_config('app.registrazione_tardiva_riga_id', '1', true);
   PERFORM set_config('zeroerp.allow_contabile_riga_delete_override', 'on', true);
   PERFORM set_config('zeroerp.maintenance_reset_lotto_draft', 'on', true);
   PERFORM vendite.fn_sync_contabili_fondo_fattura((SELECT fattura_id FROM tmp_a));
 END $guc$;
 
 SELECT is(
-  concat_ws('|', current_setting('app.registrazione_tardiva_riga_id', true),
-                 current_setting('zeroerp.allow_contabile_riga_delete_override', true),
+  concat_ws('|', current_setting('zeroerp.allow_contabile_riga_delete_override', true),
                  current_setting('zeroerp.maintenance_reset_lotto_draft', true)),
-  '1|on|on',
+  'on|on',
   '26) il chiamante ritrova le sue GUC com''erano: il sync le spegne per la chiamata, non per il resto della transazione');
 
 -- Il sync di B sulla fattura di A solleva dopo aver spento le GUC (il perimetro
@@ -392,15 +395,13 @@ DO $guc_err$ BEGIN
 END $guc_err$;
 
 SELECT is(
-  concat_ws('|', current_setting('app.registrazione_tardiva_riga_id', true),
-                 current_setting('zeroerp.allow_contabile_riga_delete_override', true),
+  concat_ws('|', current_setting('zeroerp.allow_contabile_riga_delete_override', true),
                  current_setting('zeroerp.maintenance_reset_lotto_draft', true)),
-  '1|on|on',
+  'on|on',
   '27) anche dopo un errore preso dal chiamante: lo spegnimento si annulla con la sottotransazione');
 
 -- Il contesto non resta acceso sul resto del file.
 DO $guc0$ BEGIN
-  PERFORM set_config('app.registrazione_tardiva_riga_id', '', true);
   PERFORM set_config('zeroerp.allow_contabile_riga_delete_override', '', true);
   PERFORM set_config('zeroerp.maintenance_reset_lotto_draft', '', true);
 END $guc0$;

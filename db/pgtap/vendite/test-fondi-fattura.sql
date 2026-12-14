@@ -9,6 +9,9 @@
 -- pgTAP test per Zero ERP
 -- Test: generazione e applicazione fondi fattura
 -- ------------------------------------------------------------
+-- rev 2026-12-14 (brief-db-revisione-pagamenti, giro 2b): il caso 14a chiude
+--   la distinta registrandola (la SOSPESA diventa DA_ATTRIBUIRE): la chiusura
+--   diretta della testata non c'e' piu'.
 -- rev 2026-10-24 (brief-modello-documento-vendita N-1): la sorgente nasce in
 --   bozza e si porta avanti con dbops.fn_pgtap_porta_a_stato (prima nasceva
 --   gia' DEFINITIVA).
@@ -563,15 +566,17 @@ WHERE cr.contabile_id = (SELECT contabile_id FROM tmp_contabile_ff)
   AND cr.attivo IS TRUE
   AND st.is_postabile IS TRUE;
 
-UPDATE pagamenti.vendite_contabili c
-SET stato_id = (
-    SELECT s.id
-    FROM pagamenti.vendite_contabili_stati s
-    WHERE s.codice_interno = 'CHIUSA'
-    ORDER BY s.id
-    LIMIT 1
-  )
-WHERE c.id = (SELECT contabile_id FROM tmp_contabile_ff);
+-- ⛔ DAL 2026-12-14 (giro 2b) UNA DISTINTA SI CHIUDE SOLO REGISTRANDOLA, e
+--   registrando la SOSPESA diventa denaro DA_ATTRIBUIRE, col suo movimento
+--   senza fattura. «Chiusa con dentro denaro mai registrato» non esiste piu':
+--   il caso diventa «chiusa con dentro denaro registrato ma non attribuito alla
+--   fattura». Il reset resta bloccato dalla chiusura, e la riga non e'
+--   POSTATA, quindi l'atto non passa a ESEGUITO: passa ad ANNULLATO, come
+--   prima. La chiusura la fa il nucleo della registrazione, chiamato da
+--   proprietario: il permesso e la dichiarazione dell'operatore non sono il
+--   caso di questo file.
+CREATE TEMP TABLE tmp_registrazione_ff AS
+SELECT * FROM pagamenti.fn_registra_distinta_interna((SELECT contabile_id FROM tmp_contabile_ff));
 -- ============================================================
 -- 11) Reset bloccato dalla distinta CHIUSA (caso 14a)
 -- ============================================================

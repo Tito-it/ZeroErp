@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.fatture_scadenze`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -186,7 +186,7 @@ il giro prosegue.
   congelamento del piano.
 * `vendite/test-numerazione-guard-coerenza-v1`: la quadratura col segno pretesa dalla numerazione.
 * `vendite/test-vw-fatture-scadenze-lista-v1`: la lista delle rate.
-* `pagamenti/test-abbinamento-rata` e `pagamenti/test-posta-riga-tardiva-v1`: l'aggancio degli incassi alla rata.
+* `pagamenti/test-abbinamento-rata`: l'aggancio degli incassi alla rata.
 
 ---
 

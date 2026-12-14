@@ -3,7 +3,7 @@
 -- pgTAP test per Zero ERP
 -- Test: annullare un RIPORTO confermato fa cadere il fondo che aveva creato
 --
--- Elenco test (plan 14):
+-- Elenco test (plan 13):
 --  1) Riferimenti minimi presenti, e la fattura di partenza e' sovra-incassata
 --  2) Il RIPORTO confermato ha creato il suo fondo, e nasce ASSEGNATO
 --  3) Il predicato dice SISTEMAZIONE_ATTIVA: la FK detta PRIMA che scatti
@@ -18,7 +18,8 @@
 -- 10) ⭐ Il composito dell'esito cade INTERO
 -- 11) ⭐ ...ma la memoria di quando era stato eseguito resta nel meta
 -- 12) Una COMPENSAZIONE confermata non si annulla, e il rifiuto e' UN ALTRO
--- 13) Assert finale cleanup
+-- 13) Assert finale cleanup — ⚠️ ritirato il 2026-12-14: il movimento e' immutabile e il
+--     ROLLBACK basta
 --
 -- Scopo:
 --  - ⭐ i test 5, 6 e 7 presidiano la parola «chirurgico»: il varco di G-4 apre
@@ -50,9 +51,11 @@ BEGIN;
 
 -- ⚠️ 2. CONTESTO APPLICATIVO: si gira come gira l'applicazione.
 --   Gli atti nascono dal verbo pagamenti.fn_crea_sistemazione; il movimento a
---   mano, le modifiche dirette che il guard deve rifiutare (5, 6, 7, 7b) e la
---   pulizia passano dalle fixture dbops.fn_pgtap_scrivi_pagamenti e
---   dbops.fn_pgtap_cancella_pagamenti: l'app legge soltanto quelle tabelle.
+--   mano e le modifiche dirette che il guard deve rifiutare (5, 6, 7, 7b)
+--   passano dalla fixture dbops.fn_pgtap_scrivi_pagamenti: l'app legge
+--   soltanto quelle tabelle. Niente pulizia: il ROLLBACK basta (rev
+--   2026-12-14, giro 2b di brief-db-revisione-pagamenti: il movimento e'
+--   immutabile, anche per il proprietario).
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
 -- ⭐ rev 2026-11-25 (brief-db-porte-aperte-dalla-sola-guc, giro 8 + 1-7): l'annullo della sistemazione e il gesto sul fondo sono
@@ -67,7 +70,7 @@ END $perm$;
 -- ⚠️ 3. VINCOLI DIFFERITI.
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(14);
+SELECT plan(13);
 
 -- ============================================================
 -- Fixture — due fatture dello stesso cliente, la prima sovra-incassata
@@ -305,18 +308,6 @@ SELECT throws_like(
          (SELECT atto_id FROM tmp_compensazione)),
   '%distinta contabile%',
   '12) Una COMPENSAZIONE confermata non si annulla, e il rifiuto nomina la distinta'
-);
-
--- ============================================================
--- Cleanup
--- ============================================================
-SELECT dbops.fn_pgtap_cancella_pagamenti('pagamenti.vendite_movimenti',
-           jsonb_build_object('fattura_id', (SELECT id FROM tmp_origine)));
-
-SELECT ok(
-  NOT EXISTS (SELECT 1 FROM pagamenti.vendite_movimenti m
-               WHERE m.fattura_id = (SELECT id FROM tmp_origine)),
-  '13) Cleanup completato'
 );
 
 SELECT * FROM finish();

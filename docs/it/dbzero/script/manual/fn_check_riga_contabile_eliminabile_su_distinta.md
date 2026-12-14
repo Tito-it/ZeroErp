@@ -1,13 +1,13 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_riga_contabile_eliminabile_su_distinta`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
 > Approfondimento tabelle:
 >
 > * [pagamenti.vendite_contabili](/dbzero/pagamenti/tabelle/vendite_contabili) — la distinta che riceve e giudica
-> * [pagamenti.vendite_contabili_stati](/dbzero/pagamenti/tabelle/vendite_contabili_stati) — le bandiere `is_final` e `righe_lavorabili`
+> * [pagamenti.vendite_contabili_stati](/dbzero/pagamenti/tabelle/vendite_contabili_stati) — le bandiere `is_final`, `righe_lavorabili` e `is_registrata`
 >
 > Approfondimento funzioni:
 >
@@ -44,7 +44,7 @@ lette, sotto la sua policy.
 
 Questa metà **non legge niente sotto perimetro**: riceve la distinta e la
 giudica. Legge solo il catalogo degli stati, che non ha row security, perché le
-bandiere `is_final` e `righe_lavorabili` sono sue.
+bandiere `is_final`, `righe_lavorabili` e `is_registrata` sono sue.
 
 | Chi chiama | Che cosa usa | Perché |
 | --- | --- | --- |
@@ -66,6 +66,17 @@ chiede un'altra colonna della distinta la chiamata non cambia.
 cerca niente: non c'è niente da nascondere. Il no-leak è della firma per id.
 Una distinta passata a mano riceve la risposta su ciò che è stato passato. Il
 guard resta l'autorità, perché chiama la firma per id.
+
+---
+
+### Le due finali, distinte dal registro
+
+Le due distinte finali hanno entrambe le righe ferme (`righe_lavorabili` falsa), e il motivo le
+distingue con `is_registrata`: l'**annullata** (righe ferme e distinta non registrata) dà
+`DISTINTA_ANNULLATA`, la **chiusa**, cioè registrata, dà `DISTINTA_FINALE`, che copre da sola le
+righe registrate (`POSTATA`, `DA_ATTRIBUIRE`): il loro rimedio è il ripensamento. Senza
+`is_registrata` una riga sotto una distinta registrata riceverebbe il motivo dell'annullata, «il
+denaro non è mai arrivato».
 
 ---
 
@@ -91,6 +102,9 @@ I motivi e i loro codici sono quelli della firma per id
 
 * 2026-10-21 — nasce separando dalla firma per id il giudizio sulla distinta, su una nota del
   backend sulla coda delle righe.
+* 2026-12-14 — revisione pagamenti, giro 2b: la `CHIUSA` perde `righe_lavorabili`, e il motivo
+  `DISTINTA_ANNULLATA` chiede anche che la distinta non sia registrata (`is_registrata`); la
+  registrata cade in `DISTINTA_FINALE`.
 
 ---
 

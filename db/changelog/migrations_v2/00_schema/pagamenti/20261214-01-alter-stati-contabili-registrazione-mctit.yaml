@@ -1,0 +1,96 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# CHE COSA FA LA REGISTRAZIONE lo dicono i due cataloghi degli stati
+#   Brief: brief-db-revisione-pagamenti §14.9.1, §14.9.2 (giro 2b), Q8 (d),
+#   Q10 (a), Q20 (a), Q23 (a), S-C1, S-A3.
+#
+#   vendite_contabili_stati.is_registrata
+#     Vera solo su CHIUSA. Con Q20 (a) CHIUSA perde righe_lavorabili, e la
+#     bandiera non basta piu' a distinguere «registrata» da «annullata»: tre
+#     lettori la usavano cosi' (validazione, eliminabilita', righe sotto la
+#     distinta finale). La legge anche il guard della chiusura, al posto del
+#     letterale 'CHIUSA'.
+#
+#   vendite_contabili_righe_stati.ha_movimento
+#     Vera su POSTATA e DA_ATTRIBUIRE: lo stato si raggiunge solo col movimento
+#     della riga (il guard di S-C1, 20_code 20261214-08).
+#
+#   vendite_contabili_righe_stati.codice_interno_alla_registrazione
+#     Lo stato in cui la registrazione porta una riga: ABBINATA -> POSTATA,
+#     SOSPESA -> DA_ATTRIBUIRE; NULL = la registrazione la lascia com'e'
+#     (SCARTATA). Testo con FK su codice_interno, non su id: il CSV del
+#     catalogo si carica per codice e non porta gli id. L'FK chiede l'indice
+#     unico su codice_interno, che mancava (S-A3, la meta' dell'indice).
+#     DEFERRABLE: il CSV carica riga per riga, e SOSPESA nomina DA_ATTRIBUIRE.
+#
+#   I valori stanno nei CSV dei due cataloghi (mirror 80_data 20260821-30).
+#   Default false e NULL: fail-closed, uno stato nuovo non registra niente
+#   finche' il catalogo non lo dice.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/pagamenti/20261214-01-alter-stati-contabili-registrazione-mctit.yaml
+
+  - changeSet:
+      id: 20261214-01-alter-stati-contabili-registrazione
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Le bandiere della registrazione sui due cataloghi degli stati di pagamenti:
+        is_registrata (distinta), ha_movimento e codice_interno_alla_registrazione (riga),
+        con l'indice unico su codice_interno delle righe.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE pagamenti.vendite_contabili_stati
+                ADD COLUMN IF NOT EXISTS is_registrata boolean NOT NULL DEFAULT false;
+
+              COMMENT ON COLUMN pagamenti.vendite_contabili_stati.is_registrata IS
+                'La distinta in questo stato e'' registrata? Vero solo su CHIUSA. Distingue i due stati finali, che per le righe dicono la stessa cosa (righe_lavorabili falsa: sotto nessuno dei due una riga si modifica) e per il registro l''opposto: la registrata ha prodotto i movimenti, l''annullata non e'' mai esistita. La leggono il guard della chiusura (entrarci pretende la conferma e nessuna riga ancora da registrare), il guard di validazione (l''annullo e'' entrare in uno stato finale non registrato), la check dell''eliminabilita'' e il guard delle righe sotto la distinta finale, che rispondono in modo diverso sotto una registrata e sotto un''annullata. Default false: uno stato nuovo non e'' registrato finche'' il catalogo non lo dice.';
+
+              ALTER TABLE pagamenti.vendite_contabili_righe_stati
+                ADD CONSTRAINT uq_vendite_contabili_righe_stati_codice_interno UNIQUE (codice_interno);
+
+              ALTER TABLE pagamenti.vendite_contabili_righe_stati
+                ADD COLUMN IF NOT EXISTS ha_movimento boolean NOT NULL DEFAULT false;
+
+              COMMENT ON COLUMN pagamenti.vendite_contabili_righe_stati.ha_movimento IS
+                'Una riga in questo stato ha il suo movimento? Vero su POSTATA (il movimento sulla fattura) e su DA_ATTRIBUIRE (il movimento senza fattura ne'' cliente). Lo stato si raggiunge solo col movimento attivo della riga, coerente con lo stato: con la fattura se lo stato pretende l''abbinamento (richiede_abbinamento), senza altrimenti. Lo fa rispettare pagamenti.trgfn_vendite_contabili_righe_guard_movimento, anche alla nascita: una riga non nasce in uno stato che ha un movimento, perche'' il movimento nasce dalla riga. Default false.';
+
+              ALTER TABLE pagamenti.vendite_contabili_righe_stati
+                ADD COLUMN IF NOT EXISTS codice_interno_alla_registrazione text;
+
+              ALTER TABLE pagamenti.vendite_contabili_righe_stati
+                ADD CONSTRAINT fk_vendite_contabili_righe_stati_alla_registrazione
+                FOREIGN KEY (codice_interno_alla_registrazione)
+                REFERENCES pagamenti.vendite_contabili_righe_stati (codice_interno)
+                DEFERRABLE INITIALLY DEFERRED;
+
+              COMMENT ON COLUMN pagamenti.vendite_contabili_righe_stati.codice_interno_alla_registrazione IS
+                'In quale stato la registrazione della distinta porta una riga in questo stato: ABBINATA in POSTATA (movimento sulla fattura), SOSPESA in DA_ATTRIBUIRE (movimento senza fattura ne'' cliente, la fattura provvisoria si svuota); NULL vuol dire che la registrazione la lascia com''e'' (SCARTATA: denaro arrivato che non e'' nostro, senza movimento). La legge pagamenti.fn_registra_distinta_interna per scegliere le righe che diventano movimento, e il guard della chiusura per dire che non resta niente da registrare. Riferisce codice_interno e non id: il catalogo si carica per codice, senza id. FK DEFERRABLE perche'' il caricamento del catalogo e'' riga per riga.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Le leggono la registrazione e i guard del giro 2b: si torna indietro dopo di loro.
+              ALTER TABLE pagamenti.vendite_contabili_righe_stati
+                DROP CONSTRAINT IF EXISTS fk_vendite_contabili_righe_stati_alla_registrazione;
+              ALTER TABLE pagamenti.vendite_contabili_righe_stati
+                DROP COLUMN IF EXISTS codice_interno_alla_registrazione;
+              ALTER TABLE pagamenti.vendite_contabili_righe_stati
+                DROP COLUMN IF EXISTS ha_movimento;
+              ALTER TABLE pagamenti.vendite_contabili_righe_stati
+                DROP CONSTRAINT IF EXISTS uq_vendite_contabili_righe_stati_codice_interno;
+              ALTER TABLE pagamenti.vendite_contabili_stati
+                DROP COLUMN IF EXISTS is_registrata;
