@@ -2,9 +2,9 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-14
 
-**Riparte: il team BE/FE con la richiesta del §6.4 (riga 4-quater); `/verifica-db` sul giro di F6, in una sessione
-nuova (riga 4-bis), sul lavoro già committato. Intanto la sessione DB può riprendere
-le verifiche del §3 e i pgTAP che riproducono gli altri difetti del §2.** F6 è applicato su dbdev il 2026-12-14 da Tid,
+**Riparte: `/verifica-db` sul giro di F6, in una sessione nuova (riga 4-bis), sul lavoro già committato; la
+sessione DB, con le verifiche del §3 e i pgTAP che riproducono gli altri difetti del §2.** La richiesta del §6.4 è
+fatta dal team BE/FE il 2026-12-14 (riga 4-quater), da committare. F6 è applicato su dbdev il 2026-12-14 da Tid,
 coi pgTAP del §6.3 verdi e la doc rigenerata, e committato lo stesso giorno (§6).
 
 ⚠️ Fino al 2026-12-14 qui c'era «Riparte: `/verifica-db` sul giro di F6 (riga 4-bis); poi Tid, con l'apply (riga
@@ -19,12 +19,12 @@ punti non verificati (§3).
 | 3 | ~~Tid~~ | ~~D1 … D4~~ ✅ decise il 2026-12-13, con F1 e F6 | §5 | — |
 | 4-bis | `/verifica-db` | La verifica del giro di F6, in una sessione nuova | §6 | — |
 | 4-ter | ~~Tid~~ | ~~F6: apply, i pgTAP del §6.3 su dbdev, doc rigenerata, commit~~ ✅ 2026-12-14 | §6.3 | — |
-| 4-quater | team BE/FE | La richiesta del §6.4: l'elenco generato dei codici e chi aspetta `E_CODICE_NON_MODIFICABILE` su quelle colonne | §6.4 | — |
+| 4-quater | ~~team BE/FE~~ | ~~La richiesta del §6.4: l'elenco generato dei codici e chi aspetta `E_CODICE_NON_MODIFICABILE` su quelle colonne~~ ✅ 2026-12-14, da committare | §6.4 | — |
 | 4 | sessione DB | I non verificati del §3: verificarli sul catalogo e correggere la documentazione dove regge | §3 | — |
 | 5 | sessione DB | Ogni difetto del §2 riprodotto con un caso costruito in un pgTAP, prima di scriverne la correzione | §2 | 3 |
 | 6 | sessione DB | Il giro di codice, coi range dati da Tid | §2 | 5 e il via |
 
-**Decisioni aperte di Tid**: nessuna (D1 … D4, F1 e F6 decise il 2026-12-13). **Da committare**: niente; la documentazione del §1 è in `d3edf8b0b`, il giro di F6 è committato il 2026-12-14.
+**Decisioni aperte di Tid**: nessuna (D1 … D4, F1 e F6 decise il 2026-12-13). **Da committare**: la metà BE del §6.4 (2026-12-14, su `dev/backend-tid`); la documentazione del §1 è in `d3edf8b0b`, il giro di F6 è committato il 2026-12-14.
 
 **Brief vicini verificati**:
 * `work-done/2026/brief-db-accessi-area-clienti` possedeva vesti, iscrizione e porte: è archiviato dal 2026-12-12,
@@ -71,7 +71,7 @@ punti non verificati (§3).
     codici nuovi (`dbops.vw_non_editable_fields`)
   - [x] F6: commit — 2026-12-14
   - [ ] F6: `/verifica-db`, sul committato
-  - [ ] F6: la richiesta al team BE/FE (§6.4)
+  - [x] F6: la richiesta al team BE/FE (§6.4) — 2026-12-14, da committare
 - [ ] Le pagine `manual/` toccate dal giro: tolto il punto dalla loro sezione «⚠️ Che cosa oggi non copre»
 
 ---
@@ -229,3 +229,14 @@ Il DB emette i codici nuovi dall'apply: il DB cambia per primo, e il BE si adegu
   messaggi, form delle porte, delle utility gestite, del collegamento cliente–azienda e della matrice utility–tipo di
   ruolo) e portarlo al codice nuovo. L'elenco non è chiuso: va cercato per codice, non solo nei file noti.
 
+**Esito (team BE/FE, 2026-12-14, `dev/backend-tid`)**:
+* R-F6-1 ✅ `error_policies_generated.py` rigenerato: entrano i quattro codici, tutti `CONFLITTO_STATO`, nessuna
+  classe cambiata; `--check` pulito. I quattro hanno anche il ripiego senza segnaposto in
+  `error_messages_fallback.py` (la frase del catalogo, che non ne ha). Verdi `test_error_policies_classi` (coi due
+  cancelli dei ripieghi), `test_error_policies_divergenza_db`, `test_error_codes_declared_guardrail` e
+  `test_ui_action_e_canale_campi`, con `ZEROERP_TEST_DB_E2E=1`.
+* R-F6-2 ✅ cercato per codice e per frase in `backend/` e `frontend/src`. Un solo lettore parlava di queste colonne:
+  la docstring di `EmittentiFiscaliUtilitiesRepository`, corretta. Nessun test, nessuna mappa dei messaggi e nessun
+  form aspettava il codice: i form leggono le colonne ferme da `non_editable_fields`, che non è cambiato. Le altre
+  citazioni di `E_CODICE_NON_MODIFICABILE` (articoli, specializzazioni, emittente, `config_crud`) riguardano colonne
+  `codice` o il codice in generale, e restano.
