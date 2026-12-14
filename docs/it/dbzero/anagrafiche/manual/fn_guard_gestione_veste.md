@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_guard_gestione_veste`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -31,6 +31,8 @@
 azienda: invitarla, emetterne il link, segnarne l'invito spedito, revocarla, toglierne la revoca. Se non può,
 solleva l'errore; se può, non dice niente.
 
+È **riservata al proprietario**: l'applicazione non la esegue per nome, e ci arriva solo attraverso i verbi della veste: l'invito, la revoca, il segno dell'invito inviato e la revoca tolta.
+
 ---
 
 ### Un guard per tutti i verbi della veste
@@ -58,6 +60,7 @@ coi suoi diritti, dentro verbi che girano come proprietario.
 * `db/pgtap/anagrafiche/test-veste-accensione-invito-fixture-v1.sql` (11-14) — il permesso sull'invito spedito.
 * `db/pgtap/rls/test-rls-vesti-scope-emittente-v1.sql` (14, 15) — l'operatore di un'azienda revoca la veste su
   quell'azienda.
+* `db/pgtap/anagrafiche/test-funzioni-interne-riservate-v1.sql` — né l'applicazione né `PUBLIC` la eseguono.
 
 ---
 

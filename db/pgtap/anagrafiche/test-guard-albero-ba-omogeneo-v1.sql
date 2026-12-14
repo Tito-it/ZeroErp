@@ -6,7 +6,7 @@
 -- billing account non puo' attraversare due emittenti fiscali.
 -- Brief: brief-db-perimetro-emittente-liste-e-gerarchia-ba.md §3.5, §11.2, §11.3
 --
--- Elenco test (plan 8):
+-- Elenco test (plan 13):
 --   0) PRECONDIZIONI: due emittenti distinti + fixture creata
 --   1) albero omogeneo                                  -> PASSA
 --   2) * MOVIMENTO 1: padre di un altro emittente       -> E_ALBERO_EMITTENTE_MISTO
@@ -18,10 +18,12 @@
 --   8-9) * i DUE CANALI strutturati: CONSTRAINT = codice, COLUMN = campo (R-2)
 --        (ricade sul gestore globale, che e' un altro emittente)
 --   6) due alberi SEPARATI dello stesso soggetto        -> PASSA (§3.1, legittimo)
---   7) il guard non e' cieco: vede un figlio FUORI dal perimetro di chi scrive
+--   7) il figlio sotto un padre dell'altra azienda -> E_ALBERO_EMITTENTE_MISTO
+--      (dal 2026-12-14 dalla scrittura: la check e' riservata al proprietario)
 --  10)   si sposta la predefinita con l'albero collegato -> PASSA
 --  11)   ... padre e figlio restano sulla stessa azienda (dal 2026-11-26 ogni
 --         BA ha il suo collegamento: la predefinita non porta via nessuno)
+--  12) la forma: i due guard dell'albero sono DEFINER (il guard non e' cieco)
 --
 -- ⭐ IL MOVIMENTO 4 NON RICHIEDE UN TEST NON TRANSAZIONALE — 2026-08-18.
 --   L'intestazione diceva il contrario: «spostarlo richiede DELETE+INSERT della
@@ -55,7 +57,7 @@ BEGIN;
 
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(12);
+SELECT plan(13);
 
 -- ============================================================
 -- Fixture
@@ -247,12 +249,21 @@ $$, '6. due alberi separati dello stesso soggetto su emittenti diversi: legittim
 -- 7) Il guard non e' cieco: il figlio sta su un emittente che l'operatore NON
 --    vede, eppure il guard lo trova. Da SECURITY INVOKER questo test fallirebbe
 --    passando — cioe' il difetto di §11.1.
-SELECT ok(
-    NOT anagrafiche.fn_check_ba_coppia_emittente_omogenea(
-        (SELECT ba_id FROM _t_ba WHERE etichetta = 'figlio'),
-        (SELECT ba_id FROM _t_ba WHERE etichetta = 'padre2')),
-    '7. il check vede l''emittente anche di un BA fuori perimetro (SECURITY DEFINER, §11.1)'
-);
+--    ⭐ Dal 2026-12-14 passa dalla scrittura e non dalla check:
+--    anagrafiche.fn_check_ba_coppia_emittente_omogenea e' riservata al
+--    proprietario (90_end/20261214-47, brief-db-revisione-anagrafiche-fix §7.6,
+--    D9), e la si raggiunge solo dai due guard DEFINER dell'albero.
+--    ⚠️ Il rifiuto non distingue un guard che vede da uno cieco: anche
+--    «azienda non risolta» da' false, e il guard rifiuta lo stesso. Era vero
+--    anche per la chiamata diretta. Che il guard veda oltre la RLS lo dice la
+--    sua forma: anagrafiche.fn_guard_albero_ba_emittente e' DEFINER, e chi chiama
+--    dentro di lei legge come il proprietario. La asserisce il 12.
+SELECT throws_like($$
+    UPDATE anagrafiche.billing_account
+       SET parent_account_id = (SELECT ba_id FROM _t_ba WHERE etichetta = 'padre2')
+     WHERE id = (SELECT ba_id FROM _t_ba WHERE etichetta = 'figlio')
+$$, '%emittenti fiscali diversi%',
+    '7. il figlio sotto un padre di un''altra azienda: il guard lo rifiuta (E_ALBERO_EMITTENTE_MISTO)');
 
 -- ============================================================
 -- 8-9) ⭐ I DUE CANALI STRUTTURATI — richiesta R-2 del perimetro BE
@@ -364,6 +375,18 @@ SELECT is(
     script.fn_get_ba_emittente_sr_id_installazione((SELECT ba_id FROM _t_ba WHERE etichetta = 'figlio2')),
     script.fn_get_ba_emittente_sr_id_installazione((SELECT ba_id FROM _t_ba WHERE etichetta = 'padre2')),
     '11. dopo lo spostamento della predefinita padre e figlio restano sulla stessa azienda');
+
+-- 12) La forma che fa il guard non cieco (il 7 non la distingue): i due guard
+--     dell'albero che chiamano anagrafiche.fn_check_ba_coppia_emittente_omogenea
+--     sono DEFINER, quindi la check legge i collegamenti oltre la RLS di chi
+--     scrive. Da INVOKER il 7 resterebbe verde.
+SELECT is(
+    (SELECT array_agg(p.proname::text || ':' || p.prosecdef::text ORDER BY p.proname)
+       FROM pg_proc p
+      WHERE p.oid IN ('anagrafiche.fn_guard_albero_ba_emittente(bigint)'::regprocedure,
+                      'anagrafiche.fn_guard_istanza_ba_emittente(bigint)'::regprocedure)),
+    ARRAY['fn_guard_albero_ba_emittente:true', 'fn_guard_istanza_ba_emittente:true'],
+    '12. i due guard dell''albero sono DEFINER: la check li vede oltre la RLS di chi scrive');
 
 -- ============================================================
 -- Chiusura

@@ -1,0 +1,166 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# La lista pagamenti.distinte: il contatore «Registrabili» diventa
+#   «Abbinate» (brief-db-revisione-pagamenti, R-DB-2, D-V-1 (c) di Tid,
+#   2026-12-14).
+#
+# -- CHE COSA ---------------------------------------------------
+#   Il conto resta quello di prima (le righe is_postabile, cioe' abbinate):
+#   misura a che punto e' l'abbinamento della distinta. Dal giro 2b la
+#   registrazione porta a movimento anche le sospese, e «registrabili»
+#   diceva la regola di prima. Cambia il nome: codice e campo_sorgente
+#   righe_abbinate, etichetta «Abbinate».
+#
+# -- PERCHE' UNA COLONNA NUOVA E NON UN RENAME --------------------
+#   Il codice di una colonna nella sua lista e' la chiave di preset e
+#   preferenze, e il lucchetto lo rifiuta (E_UI_COLONNA_CODICE_IMMUTABILE).
+#   Nel CSV la riga 573 (righe_registrabili) esce e nasce la 1271
+#   (righe_abbinate); la voce del preset di sistema passa alla 1271. Il
+#   mirror non cancella: su un database che ha la 573 la toglie questo
+#   DELETE forward-only, l'unica eccezione al CSV (linee-guida-sql 11.2). Da
+#   zero il mirror non la scrive e il DELETE non trova niente.
+#   Cancellata e non spenta: il campo righe_registrabili il backend smette
+#   di emetterlo (R-V-1), e una riga spenta resterebbe su un campo che non
+#   esiste.
+#
+# -- LE FIGLIE: LA COLONNA NUOVA NE PRENDE IL POSTO ----------------
+#   E' la stessa misura con un altro nome, quindi dove la vecchia stava la
+#   nuova subentra, invece di uscire e basta:
+#   - ui.lista_preset_colonna (FK senza CASCADE): su ogni preset della lista
+#     la voce passa alla colonna nuova, con ordine, visibilita' e fissata
+#     della vecchia; dove la nuova c'e' gia' (il preset di sistema, scritto
+#     dal mirror) la vecchia esce soltanto;
+#   - ui.lista_preset.ordinamento_default: il col righe_registrabili diventa
+#     righe_abbinate (il guard dell'ordinamento vuole il codice di una
+#     colonna della lista);
+#   - ui.lista_preferenza_utente: nell'elenco colonne il codice diventa
+#     righe_abbinate, prima del DELETE. Dove l'utente avesse gia' anche la
+#     nuova, la vecchia voce la toglie il trigger di ritiro
+#     (ui.trgfn_voce_ritira_dalle_preferenze) al DELETE;
+#   - ui.lista_colonna_permesso: FK ON DELETE CASCADE, esce con la riga.
+#
+# -- LA PORTA DEL SEED --------------------------------------------
+#   lista_colonna e lista_preset sono iscritte al seed di primo impianto:
+#   il DELETE di una riga nata dal seed e la bonifica di un preset passano
+#   solo con zeroerp.allow_seed_primo_impianto_override accesa nella
+#   sessione del migratore. SET LOCAL: vale fino al commit del changeSet.
+#
+# -- CHI CAMBIA PER PRIMO -----------------------------------------
+#   Il DB. Fino al rename nel backend (R-V-1) la colonna esce vuota nella
+#   lista e nell'export, perche' il backend emette ancora
+#   righe_registrabili.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/80_data/changelog/20261214-49-delete-ui-lista-distinte-colonna-righe-registrabili-mctit.yaml
+
+  - changeSet:
+      id: 20261214-49-delete-ui-lista-distinte-colonna-righe-registrabili
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Lista pagamenti.distinte: il contatore righe_registrabili diventa
+        righe_abbinate («Abbinate»). Il codice di colonna e' immutabile, quindi
+        nel CSV nasce la colonna nuova e la vecchia esce con un DELETE
+        forward-only; preset, ordinamento di apertura e preferenze passano alla
+        colonna nuova prima del DELETE. Porta del seed di primo impianto aperta.
+        Brief: brief-db-revisione-pagamenti, R-DB-2 (D-V-1 (c)).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: 1
+            sql: |
+              SELECT count(*) FROM ui.lista_definizione
+               WHERE codice = 'pagamenti.distinte';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: true
+            stripComments: false
+            sql: |
+              SET LOCAL zeroerp.allow_seed_primo_impianto_override = 'on';
+
+              -- 1) I preset: la voce passa alla colonna nuova, dove non c'e' gia'.
+              INSERT INTO ui.lista_preset_colonna (preset_id, colonna_id, ordine, visibile, fissata)
+              SELECT pc.preset_id, nuova.id, pc.ordine, pc.visibile, pc.fissata
+                FROM ui.lista_preset_colonna pc
+                JOIN ui.lista_colonna vecchia ON vecchia.id = pc.colonna_id
+                JOIN ui.lista_definizione ld  ON ld.id = vecchia.lista_id
+                JOIN ui.lista_colonna nuova   ON nuova.lista_id = ld.id
+                                             AND nuova.codice   = 'righe_abbinate'
+               WHERE ld.codice      = 'pagamenti.distinte'
+                 AND vecchia.codice = 'righe_registrabili'
+                 AND NOT EXISTS (SELECT 1
+                                   FROM ui.lista_preset_colonna gia
+                                  WHERE gia.preset_id  = pc.preset_id
+                                    AND gia.colonna_id = nuova.id);
+
+              -- 2) Le voci della colonna vecchia.
+              DELETE FROM ui.lista_preset_colonna pc
+               USING ui.lista_colonna lc,
+                     ui.lista_definizione ld
+               WHERE pc.colonna_id = lc.id
+                 AND lc.lista_id   = ld.id
+                 AND ld.codice     = 'pagamenti.distinte'
+                 AND lc.codice     = 'righe_registrabili';
+
+              -- 3) L'ordinamento di apertura: il col cambia nome, l'ordine resta.
+              UPDATE ui.lista_preset p
+                 SET ordinamento_default = (
+                         SELECT jsonb_agg(
+                                    CASE WHEN (e.voce ->> 'col') = 'righe_registrabili'
+                                         THEN jsonb_set(e.voce, '{col}', to_jsonb('righe_abbinate'::text))
+                                         ELSE e.voce
+                                    END ORDER BY e.n)
+                           FROM jsonb_array_elements(p.ordinamento_default)
+                                WITH ORDINALITY AS e(voce, n))
+                FROM ui.lista_definizione ld
+               WHERE p.lista_id = ld.id
+                 AND ld.codice  = 'pagamenti.distinte'
+                 AND jsonb_typeof(p.ordinamento_default) = 'array'
+                 AND EXISTS (
+                         SELECT 1
+                           FROM jsonb_array_elements(p.ordinamento_default) AS v(voce)
+                          WHERE (v.voce ->> 'col') = 'righe_registrabili');
+
+              -- 4) Le preferenze: il codice cambia nome nell'elenco colonne, dove
+              --    la nuova non c'e' gia' (altrimenti la vecchia la toglie il
+              --    trigger di ritiro al DELETE).
+              UPDATE ui.lista_preferenza_utente pu
+                 SET configurazione = jsonb_set(
+                         pu.configurazione, '{colonne}',
+                         (SELECT jsonb_agg(
+                                     CASE WHEN (e.voce ->> 'codice') = 'righe_registrabili'
+                                          THEN jsonb_set(e.voce, '{codice}', to_jsonb('righe_abbinate'::text))
+                                          ELSE e.voce
+                                     END ORDER BY e.n)
+                            FROM jsonb_array_elements(pu.configurazione -> 'colonne')
+                                 WITH ORDINALITY AS e(voce, n)))
+                FROM ui.lista_definizione ld
+               WHERE pu.lista_id = ld.id
+                 AND ld.codice   = 'pagamenti.distinte'
+                 AND jsonb_typeof(pu.configurazione -> 'colonne') = 'array'
+                 AND EXISTS (
+                         SELECT 1
+                           FROM jsonb_array_elements(pu.configurazione -> 'colonne') AS v(voce)
+                          WHERE (v.voce ->> 'codice') = 'righe_registrabili')
+                 AND NOT EXISTS (
+                         SELECT 1
+                           FROM jsonb_array_elements(pu.configurazione -> 'colonne') AS v(voce)
+                          WHERE (v.voce ->> 'codice') = 'righe_abbinate');
+
+              -- 5) La colonna vecchia (i permessi di colonna escono in cascata).
+              DELETE FROM ui.lista_colonna lc
+               USING ui.lista_definizione ld
+               WHERE lc.lista_id = ld.id
+                 AND ld.codice   = 'pagamenti.distinte'
+                 AND lc.codice   = 'righe_registrabili';
+      rollback:
+        - empty: {}

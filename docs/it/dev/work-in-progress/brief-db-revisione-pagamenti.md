@@ -1,11 +1,13 @@
 # Brief DB — Revisione dello schema `pagamenti`: la documentazione, le segnalazioni di codice, i metadati
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-14 (sera)
+## ⏭️ Chi riparte — aggiornato al 2026-12-14 (notte, dopo l'apply)
 
-**Riparte: la sessione DB** con le richieste che il team BE/FE ha lasciato (§14.14, **R-DB-1**: la
-definizione di lista dell'elenco degli incassi da risolvere; §14.15, **R-DB-2**, **R-DB-3** e **R-DB-4** dalla `/verifica`),
-poi il giro 3. Il team BE/FE ha fatto R-G1, R-G2a e
-R-G2b (§14.14), tranne **R-G2b-6** (l'elenco), che aspetta R-DB-1. **Da committare** il lavoro BE/FE (Tid).
+**Riparte: il team BE/FE** con **R-V-1** (il contatore «Abbinate», §14.15, §14.16) e **R-G2b-6** (l'elenco degli
+incassi da risolvere, §14.17): R-DB-2, R-DB-4 e R-DB-1 sono applicati su dbdev, con la correzione della CI da zero
+(§14.18). ⚠️ Per primo il FE aggiunge in it/en le chiavi `pagamenti.distinte.col_righe_abbinate` e
+`pagamenti.incassi_da_risolvere.col_situazione`: fino ad allora `check_i18n_keys.py` (CI frontend) è rosso. La
+sessione DB prosegue con **R-DB-3** (§14.15, aspetta le due scelte di forma di Tid), poi il giro 3. Il team BE/FE ha
+fatto R-G1, R-G2a e R-G2b (§14.14, nel merge #464).
 
 Prima, il giro 2b è **chiuso**:
 costruito e provato sullo scratch, applicato su dbdev (`20261214-01 … -26`, con D-G2b-1 (a), §14.13), pgTAP come
@@ -53,17 +55,19 @@ Le segnalazioni di codice sono 59 (§6): 58 del censimento, una ritirata nel gir
 | 7-f | ✅ sessione DB | Giro 2b costruito e provato sullo scratch: registrazione dichiarata che chiude sempre, movimento da attribuire e immutabile, ripensamento, scartata chiusa, elenco; tardiva e correzione ritirate; 44 casi pgTAP nuovi (40, uno da `/verifica-db`, tre da D-G2b-1); `/verifica-db` eseguita; D-G2b-1 (a) costruita (2026-12-14) | §14.9.9 … §14.13 | 7-e |
 | 7-g | ✅ Tid | Giro 2b applicato, pgTAP come app come previsto (caso 14a di `test-fondi-fattura` compreso), `/verifica-db` eseguita, doc rigenerata (2026-12-14) | §14.11, §14.13 | 7-f |
 | 7-h | ✅ team BE/FE | R-G2b-1 … R-G2b-12: la dichiarazione in due coppie, tardiva e correzione ritirate, ripensamento, scartata chiusa, la superficie delle azioni per riga; **resta R-G2b-6** (l'elenco) (2026-12-14) | §14.10, §14.14 | 7-g |
-| 7-i | sessione DB ⏭️ | R-DB-1: la definizione di lista (`ui.lista_definizione` + colonne) su `pagamenti.vw_incassi_da_risolvere` | §14.14 | 7-h |
-| 7-l | team BE/FE | R-G2b-6: l'endpoint e la vista dell'elenco degli incassi da risolvere | §14.14 | 7-i |
-| 7-m | sessione DB ⏭️ | Dalla `/verifica` BE/FE: R-DB-2 (il rename della colonna «Abbinate»), R-DB-3 (la capienza del ripensamento nomina le destinazioni senza spazio), R-DB-4 (la descrizione di `E_SISTEMAZIONE_ANNULLO_NON_AMMESSO`) | §14.15 | — |
-| 7-n | team BE/FE | R-V-1 (il rename del contatore) e R-V-2 (la forzatura sulla sola destinazione rifiutata) | §14.15 | 7-m |
+| 7-i | ✅ sessione DB | R-DB-1: la lista `pagamenti.incassi_da_risolvere` su `pagamenti.vw_incassi_da_risolvere`, provata sullo scratch (2026-12-14); l'apply con 7-m-bis | §14.17 | 7-h |
+| 7-l | team BE/FE ⏭️ | R-G2b-6: l'endpoint e la vista dell'elenco degli incassi da risolvere, dopo l'apply | §14.14, §14.17 | 7-m-bis |
+| 7-m | ✅ sessione DB | R-DB-2 (la colonna «Abbinate») e R-DB-4 (la descrizione di `E_SISTEMAZIONE_ANNULLO_NON_AMMESSO`): costruiti e provati sullo scratch (2026-12-14) | §14.16 | — |
+| 7-m-bis | ✅ Tid | L'apply di `20261214-49` e dei CSV di R-DB-2, R-DB-4 e R-DB-1, con la correzione della CI da zero (§14.18); `/verifica-db` eseguita (per R-DB-1 l'esito è al §14.17), pgTAP verdi, doc rigenerata (2026-12-14) | §14.16 … §14.18 | 7-m, 7-i |
+| 7-m-ter | sessione DB ⏭️ | R-DB-3 (la capienza del ripensamento nomina le destinazioni senza spazio): prima le due scelte di forma | §14.15 | — |
+| 7-n | team BE/FE ⏭️ | R-V-1 (il rename del contatore e la chiave i18n, §14.16) dopo 7-m-bis; R-V-2 (la forzatura sulla sola destinazione rifiutata) dopo 7-m-ter | §14.15, §14.16 | 7-m-bis, 7-m-ter |
 | 7 | sessione DB ⏭️ | Giri 3-5 di codice, uno per tema: il prossimo è il giro 3 | §9, §12.3 | 7-g |
 | 8 | sessione DB | Il giro dei metadati (COMMENT) | §7, §9 | 7 |
 | 9 | team BE/FE | Le ricadute dei giri di codice | §10 | 7 |
 
 **Decisioni aperte di Tid:** Q27, l'atto del fondo
 quando la sua riga si registra come da attribuire (§14.9.10, raccomandata (a), per il giro 4). Decise: D-V-1 (c) «Abbinate» e D-V-2 (b) la sola destinazione rifiutata, il 2026-12-14 (§14.15, R-DB-2, R-DB-3), il caso 14a di `test-fondi-fattura` (confermato coi pgTAP come app, 2026-12-14), D-G2b-1 (a) il 2026-12-14 (§14.12, costruita al §14.13), Q25, Q26 il 2026-12-14 (§14.9.8), Q21 … Q24 (§14.4), D-G2a-1 (§14.8).
-**Da committare:** il giro 2b (changeSet `20261214-01 … -26`, CSV, pgTAP, guide, pagine `manual/`, questo brief). Il disegno del giro 2 e il giro 2a sono nel commit «Revisione pagamenti, giro 2a» del
+**Da committare:** niente di questa sessione. R-DB-1, R-DB-2, R-DB-4 e la correzione della CI da zero (§14.16 … §14.18) sono nel commit «Revisione pagamenti: R-DB-1, R-DB-2, R-DB-4 e la CI da zero» del 2026-12-14 (`dev/db-tid`). Il giro 2b è nel commit `4295838f0`, il lavoro BE/FE dei giri 1, 2a e 2b in `e45938e6d` (merge #464). Il disegno del giro 2 e il giro 2a sono nel commit «Revisione pagamenti, giro 2a» del
 2026-12-14 (`dev/db-tid`). Il giro 1 col §10.3 e il §13 è nel commit «Revisione pagamenti, giro 1» del
 2026-12-14 (`dev/db-tid`). Il giro 0 è nel commit `654ebda46`, la rilettura e le decisioni in `d39b954bf`, la
 risposta del team BE/FE in `3e6e50486`.
@@ -2180,3 +2184,139 @@ stesse bandiere e la stessa partizione del nucleo `fn_registra_distinta_interna`
 * **R-V-2** (dopo R-DB-3) Il secondo tempo del ripensamento (`RipensaRigaDialog.vue`, `destinazionePerIlVerbo`) mette
   `forzata` e `motivo_forzatura` sulle sole destinazioni che il 409 nomina; il dialog le mostra all'operatore prima
   della conferma. Test: due destinazioni `FATTURA`, una sola senza spazio, e la forzatura scritta solo su quella.
+
+### 14.16 R-DB-2 e R-DB-4 (2026-12-14)
+
+**Guide verificate** (`guide_coinvolte.py` sul changeSet e sui CSV): `gestione-dei-pagamenti` **coerente** (non nomina
+il contatore della lista); `configurazione-liste` **coerente** («per un codice sbagliato si spegne la colonna e se ne
+crea un'altra»: qui la vecchia si cancella, perché il suo campo il backend smette di emetterlo).
+
+**R-DB-4.** In `config/codici_errore.csv` la descrizione di `E_SISTEMAZIONE_ANNULLO_NON_AMMESSO` nomina come rimedio il
+ripensamento delle righe (`pagamenti.fn_ripensa_righe`) al posto della correzione guidata ritirata. Il messaggio
+(`messaggi_errore.csv`) lo diceva già. Al BE: il commento in `error_policies_generated.py` si allinea alla prossima
+rigenerazione, dopo l'apply.
+
+**R-DB-2.** Il codice di una colonna non si riscrive: il lucchetto lo rifiuta (`E_UI_COLONNA_CODICE_IMMUTABILE`), perché
+è la chiave di preset e preferenze. La forma è quella di `20261121-01`:
+
+* nel CSV esce la riga 573 (`righe_registrabili`) e nasce la **1271** (`righe_abbinate`, «Abbinate», «Quante righe sono
+  abbinate a una fattura», `pagamenti.distinte.col_righe_abbinate`, gli altri attributi della 573). Il massimo id è
+  1270 nel CSV, sullo scratch e su dbdev (letto il 2026-12-14). La voce del preset di sistema 50 passa alla 1271;
+* `80_data/20261214-49` (DELETE forward-only, porta del seed aperta): su ogni preset della lista la voce passa alla
+  colonna nuova con ordine, visibilità e fissata della vecchia; il `col` dell'ordinamento di apertura cambia nome;
+  nelle preferenze utente il codice cambia nome nell'elenco colonne; poi la 573 esce (i permessi in cascata, e una
+  preferenza che avesse già anche la nuova perde la vecchia col trigger di ritiro). È la stessa misura con un altro
+  nome, quindi la colonna nuova prende il posto della vecchia invece di uscire e basta.
+
+**Prova** sullo scratch (`prova_changeset.py`, in `ROLLBACK`): i tre mirror simulati con l'upsert di **tutte** le righe
+dei tre CSV (nessuna riga irriscrivibile), poi il changeSet, poi la verifica del risultato. Una fixture costruita
+(un preset di ruolo con la vecchia nella composizione e nell'ordinamento, due preferenze, una con le due colonne) prova i
+rami che su scratch e dbdev non hanno righe; senza il changeSet la verifica è rossa. pgTAP `ui` invariati: campo
+sorgente in vista, testi non vuoti, preset di default, seed di primo impianto software, legami dei preset, ritiro
+dalle preferenze. Guardrail delle forme, `runOnChange`, preCondition e licenza verdi.
+
+⚠️ **`check_i18n_keys.py` è rosso** finché i locales non hanno `pagamenti.distinte.col_righe_abbinate`: il catalogo
+la dichiara, it.json ed en.json hanno ancora `col_righe_registrabili`. Il pre-commit lo lancia sui CSV di `80_data`,
+quindi il commit DB lo incontra. Le due strade: il FE aggiunge la chiave per prima (una chiave in più non rompe
+niente), oppure i due commit entrano insieme.
+
+**Al team BE/FE, dopo l'apply (R-V-1, come al §14.15):** la chiave i18n `col_righe_abbinate` in it/en (etichetta già
+«Abbinate» / «Matched rows»), il campo `righe_abbinate` nel `_TOTALI_LATERAL` e nel resto dell'elenco di R-V-1. Fino ad
+allora la colonna esce vuota nella lista e nell'export.
+
+### 14.17 R-DB-1: la lista degli incassi da risolvere (2026-12-14)
+
+**Guide verificate** (`guide_coinvolte.py` sulla vista e sulle tabelle `ui.lista_*`): `configurazione-liste`
+**coerente** (definizione, colonne, preset di sistema, perimetro emittente); `gestione-dei-pagamenti` **coerente**
+(«l'elenco è `vw_incassi_da_risolvere`, che l'applicazione legge soltanto»); `gestione-commesse` cita solo
+`ui.lista_definizione`, non toccata nel suo uso.
+
+Solo seed, nessun changeSet: le righe nuove si appendono ai CSV che i mirror `runOnChange` già caricano.
+
+* `ui.lista_definizione` **127** `pagamenti.incassi_da_risolvere` («Incassi da risolvere»), schema `pagamenti`, vista
+  `vw_incassi_da_risolvere`. Ha il perimetro emittente (la riga è di una distinta, e la distinta di un emittente), è
+  senza il bollino multi-emittente (nessuna colonna della lista mostra l'emittente, anche se la vista porta
+  `emittente_soggetto_ruolo_id`), con ricerca da 3 caratteri, misura `PAGINA` e senza genealogia: la forma della
+  lista delle distinte (50). Certificarla più avanti vuole la colonna dell'azienda e il lavoro BE che la mostra.
+* `ui.lista_colonna` **1272 … 1281**:
+
+  | id | codice | tipo | etichetta | chiave i18n | nel preset |
+  | --- | --- | --- | --- | --- | --- |
+  | 1272 | `contabile_codice` | identificatore | Distinta | `pagamenti.righe.col_distinta` | fissata |
+  | 1273 | `data_contabile` | informazione | Data distinta | `pagamenti.righe.col_contabile_data` | sì |
+  | 1274 | `situazione` | informazione | Situazione | `pagamenti.incassi_da_risolvere.col_situazione` (**nuova**) | sì |
+  | 1275 | `importo` | informazione | Importo | `pagamenti.righe.col_importo` | sì |
+  | 1276 | `riferimento_ente` | informazione | Riferimento | `pagamenti.righe.col_riferimento_ente` | sì |
+  | 1277 | `data_pagamento` | informazione | Data pagamento | `pagamenti.righe.col_data_pagamento` | sì |
+  | 1278 | `motivo_sospeso` | informazione | Motivo sospensione | `pagamenti.righe.col_motivo_sospeso` | sì |
+  | 1279 | `data_valuta` | informazione | Valuta | `pagamenti.righe.col_data_valuta` | nascosta |
+  | 1280 | `data_operazione` | informazione | Operazione | `pagamenti.righe.col_data_operazione` | nascosta |
+  | 1281 | `azioni` | azione | Azioni | `common.col_azioni` | sì |
+
+  Le chiavi i18n sono quelle della coda delle righe dove la colonna dice la stessa cosa: una sola è nuova. Ordinabili
+  tutte tranne `motivo_sospeso` e `azioni`; ricercabili `contabile_codice`, `riferimento_ente`, `motivo_sospeso`.
+  `chiusura_scarto_blocco_reason(_key)` non sono a catalogo: servono al BE per accendere «Chiudi lo scarto».
+* `ui.lista_preset` **127** `incassi_da_risolvere_default`, di sistema, ordinamento di apertura `data_contabile`
+  decrescente; dieci voci in `lista_preset_colonna`.
+
+Gli id sono oltre il massimo del CSV, dello scratch e di dbdev (126 per liste e preset, 1271 per le colonne, letti il
+2026-12-14, dopo R-DB-2).
+
+**Prova** sullo scratch (`prova_changeset.py`, in `ROLLBACK`): i quattro mirror simulati con l'upsert di tutte le righe
+(definizioni, colonne, preset, voci), insieme a `20261214-49` di R-DB-2, poi la verifica del risultato. 19 pgTAP `ui`
+delle liste con lo stesso esito senza e con l'estratto. I 7 rossi che c'erano già non toccano la lista 127: tre
+vogliono girare come applicazione (`test-lista-definizione-multi-emittente` 0, 3, 4, `test-lista-colonna-vuoto-ordinato-come-massimo`
+9), uno vuole dati di dominio (`test-lista-competenza-gruppi-colonna-emittente` 7), due contano due liste di prova
+`tst.p2b.*` rimaste sullo scratch (`multi-emittente` 5, 6). Guardrail delle forme e licenza verdi.
+
+⚠️ **`check_i18n_keys.py` è rosso anche su `pagamenti.incassi_da_risolvere.col_situazione`**, come per R-DB-2 (§14.16):
+stesse due strade.
+
+**`/verifica-db` (sessione nuova, 2026-12-14).** Righe coerenti: id oltre il massimo su CSV, scratch e dbdev; ogni
+`campo_sorgente` è una colonna della vista; la vista è `security_invoker` e l'app la legge; le otto chiavi riusate
+esistono in it/en; la colonna azioni ha la forma delle altre 88; i quattro CSV hanno i campi giusti, fine riga LF e
+nessun doppio. Guide: le tre del brief, nessuna nota di dominio. Corretta solo la frase sul bollino multi-emittente,
+che diceva che la vista non porta l'emittente. La prova coi mirror simulati non è stata rifatta.
+
+**Al team BE/FE (R-G2b-6), dopo l'apply.** Oltre a ciò che R-G2b-6 già chiede (endpoint `GET incassi-da-risolvere/`
+con `ListaService`, la pagina con `ListaConfigurabile`, «Ripensa» sempre acceso, «Chiudi lo scarto» dal kebab sulle
+colonne `chiusura_scarto_blocco_reason(_key)`, la voce di menu):
+
+* la chiave i18n `pagamenti.incassi_da_risolvere.col_situazione` in it/en, e le etichette dei due valori di
+  `situazione` (`DA_ATTRIBUIRE`, `NON_NOSTRO`);
+* la whitelist di ordinamento del repository con le otto colonne ordinabili, e la voce
+  `pagamenti.incassi_da_risolvere` in `WHITELIST_BE` di `scripts/gen_seed_lista.py`: oggi `--verifica-ordinamento`
+  la dà «NON MAPPATA».
+
+### 14.18 La CI da zero: due posture nominavano firme ritirate dal giro 2b (2026-12-14)
+
+La CI (database costruito da zero) si fermava su `90_end/20261212-16-postura-pagamenti-dai-verbi`: «function
+pagamenti.fn_posta_contabile(bigint, integer, numeric) does not exist». Da zero l'ordine è per fase (linee-guida-sql
+§11.14): tutto `20_code` gira prima di tutto `90_end`, quindi `20_code/20261214-15` aveva già sostituito la firma a
+tre argomenti con quella a cinque. Su dbdev non si vedeva, perché lì `20261212-16` era girato il 2026-12-12.
+
+**Censimento** di tutto ciò che è entrato dopo l'ultima CI verde: i DROP e i RENAME di `00_schema`/`20_code` contro chi
+li nomina nelle fasi successive (`70`, `80`, `85`, `90_end`, `ci_apply`), e ogni firma `ON FUNCTION` dei `90_end` dal
+2026-11-20 confrontata col catalogo di dbdev. I casi sono due:
+
+* `90_end/20261212-16`: REVOKE e GRANT su `fn_posta_contabile` a tre argomenti, sostituita da `20_code/20261214-15`;
+* `90_end/20261213-18`: REVOKE e GRANT su `fn_crea_distinta_correzione`, ritirata da `20_code/20261214-19`. Avrebbe
+  fermato la CI subito dopo il primo.
+
+Il loop di `ci_apply` e il provisioning nominano le funzioni ritirate solo nei commenti. Il terzo nome che il
+confronto trova, `ui.trgfn_ui_lista_preset_guard_pagina_dimensione` in `90_end/20261121-37`, è vecchio: la CI c'è già
+passata sopra in verde.
+
+**Correzione**, con la forma di `35be18b28f`: nei due changeSet REVOKE e GRANT sulla firma ritirata girano solo se
+`to_regprocedure` la trova. `validCheckSums` porta il checksum applicato su dbdev (`9:0adb4055…`, `9:37cc9f74…`), così
+dbdev non li riesegue e non serve un `clearCheckSums`. Da zero la firma a cinque riceve i suoi privilegi da
+`20261214-15`, che la crea. Prova sullo scratch, in `ROLLBACK`:
+
+* le versioni di prima falliscono come in CI, tutte e due;
+* le versioni corrette passano;
+* con le due firme vecchie ricreate (il dbdev di allora) EXECUTE va all'app e PUBLIC esce; la stessa verifica senza i
+  due changeSet è rossa;
+* `test-porta-pagamenti-postura` ha lo stesso esito con e senza la correzione (i 7 rossi vogliono il runner come app).
+
+⚠️ Per i giri successivi: un changeSet che cambia la firma o ritira una funzione cerca prima i `90_end` che la nominano
+per firma (§11.14, «un oggetto si ritira nella fase dell'ultimo changeSet che lo pretende»).

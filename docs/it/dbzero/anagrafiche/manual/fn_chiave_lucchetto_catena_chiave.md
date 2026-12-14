@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_chiave_lucchetto_catena_chiave`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -27,6 +27,8 @@
 `anagrafiche.fn_chiave_lucchetto_catena_chiave` calcola il numero del lucchetto di transazione che serializza
 i ricalcoli della catena delle istanze fittizie di una chiave del cliente manuale: soggetto, servizio e
 azienda.
+
+Resta **eseguibile dall'applicazione**, anche se oggi la chiamano solo funzioni che girano come il proprietario: non legge tabelle, e le regole di visibilità non ne cambiano la risposta.
 
 ---
 
@@ -60,6 +62,7 @@ Nessuno.
 ### Test
 
 * `db/pgtap/anagrafiche/test-catena-istanze-v1.sql` (35) — il lucchetto di una chiave preso una volta sola, anche passato due volte, e i valori vuoti saltati.
+* `db/pgtap/anagrafiche/test-funzioni-interne-riservate-v1.sql` — l'applicazione la esegue (13).
 
 ---
 

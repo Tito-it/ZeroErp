@@ -149,11 +149,18 @@ SELECT ok(
 -- ⚠️ Si cerca per FAMIGLIA e non per posizione: l'ordine e' quello del
 --   catalogo, e un test che pescasse «la prima riga» misurerebbe
 --   l'ordinamento invece del conteggio.
+-- ⭐ Dal 2026-12-14 anagrafiche.fn_get_storia_emittente_ba e' riservata al
+--   proprietario (90_end/20261214-47, brief-db-revisione-anagrafiche-fix §7.6,
+--   D9): il conteggio per famiglia si legge dalla check che compone la frase,
+--   script.fn_check_ba_cambio_emittente (dettaglio.storia), come app.
 SELECT is(
-    (SELECT s.n_documenti
-       FROM tmp_bsd_ids t,
-            LATERAL anagrafiche.fn_get_storia_emittente_ba(t.billing_account_id) s
-      WHERE s.famiglia_documento = 'DDT_VENDITA'),
+    (SELECT (f ->> 'n')::bigint
+       FROM tmp_bsd_ids t, tmp_bsd_refs r,
+            LATERAL jsonb_array_elements(
+                script.fn_check_ba_cambio_emittente(
+                    t.billing_account_id, r.emittente_sr_ok, r.emittente_sr_altro)
+                -> 0 -> 'dettaglio' -> 'storia') f
+      WHERE f ->> 'famiglia' = 'DDT_VENDITA'),
     1::bigint,
     '5) Il DDT NUMERATO entra nella storia, sotto la famiglia DDT');
 

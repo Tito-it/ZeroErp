@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_guard_credenziale_stessa_persona`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -21,6 +21,8 @@
 
 `anagrafiche.fn_guard_credenziale_stessa_persona` ferma il riuso di una credenziale che ha una veste su un'altra
 persona fisica: l'email indicata è sbagliata.
+
+È **riservata al proprietario**: l'applicazione non la esegue per nome, e ci arriva solo attraverso la creazione dell'operatore e il verbo dell'invito della veste.
 
 ---
 
@@ -44,6 +46,7 @@ credenziale dell'email c'era già, e prima del consenso: un'altra persona non si
 * Nessun test lo chiama per nome: lo provano attraverso i verbi `db/pgtap/anagrafiche/test-credenziale-dell-email-v1.sql`
   (7, 9: l'invito su un'altra persona, anche col consenso) e `db/pgtap/anagrafiche/test-crea-operatore-riusa-credenziale-v1.sql`
   (17, 18: l'operatore con un altro codice fiscale o un altro soggetto).
+* `db/pgtap/anagrafiche/test-funzioni-interne-riservate-v1.sql` — né l'applicazione né `PUBLIC` la eseguono.
 
 ---
 

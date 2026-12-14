@@ -1,5 +1,11 @@
 -- ------------------------------------------------------------
 -- SPDX-License-Identifier: AGPL-3.0-or-later
+-- pgtap-runner: owner
+-- pgtap-runner-motivo: anagrafiche.fn_utility_aperte_iscrizione e' riservata al
+--   proprietario (90_end/20261214-47): l'app ci arriva solo dal verbo DEFINER
+--   anagrafiche.fn_registra_iscrizione, e il file la chiama per nome. Nessun
+--   caso dipende dal perimetro dell'operatore; che l'app non la esegua lo dice
+--   anagrafiche/test-funzioni-interne-riservate-v1 (6).
 -- pgTAP test per Zero ERP
 --
 -- Le utility che un'azienda apre a chi si iscrive da se'.

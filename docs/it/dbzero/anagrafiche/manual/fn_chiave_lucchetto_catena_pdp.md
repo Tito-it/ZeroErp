@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_chiave_lucchetto_catena_pdp`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -22,6 +22,8 @@
 
 `anagrafiche.fn_chiave_lucchetto_catena_pdp` calcola il numero del lucchetto di transazione che serializza i
 ricalcoli della catena delle istanze di un punto di prelievo.
+
+Resta **eseguibile dall'applicazione**, anche se oggi la chiamano solo funzioni che girano come il proprietario: non legge tabelle, e le regole di visibilità non ne cambiano la risposta.
 
 ---
 
@@ -47,6 +49,7 @@ Nessuno.
 
 * `db/pgtap/anagrafiche/test-catena-istanze-v1.sql` (32-34) — l'istanza che passa da un PDP a un altro tiene i lucchetti dei due PDP, e il ricalcolo
   di un PDP prende il lucchetto con il numero di questa funzione.
+* `db/pgtap/anagrafiche/test-funzioni-interne-riservate-v1.sql` — l'applicazione la esegue (13).
 
 ---
 

@@ -372,6 +372,16 @@
 #   possiede il CSV, un tipo nasce col codice che lo scrive. Forward su dev
 #   `90_end/20261214-35`; terza sede il blocco del provisioning; pgTAP
 #   `db/pgtap/config/test-token-postura-app-v1.sql`.
+#
+# ── ⭐ LE FUNZIONI INTERNE DI ANAGRAFICHE (dal 2026-12-14) ───────────────────
+#   Brief: brief-db-revisione-anagrafiche-fix §7.6 (lotto 5, D1: F8)
+#   Entrano in `v_fn_riservate` undici funzioni che l'app raggiunge solo dai
+#   verbi DEFINER o da madri gia' riservate: i guard della credenziale e della
+#   veste, le letture interne dell'iscrizione, gli indirizzi dell'operatore, la
+#   check dell'albero dei conti, e tre DEFINER che leggono oltre la RLS (le
+#   aziende dei conti del soggetto, la storia del conto, il documento fiscale
+#   del soggetto). Forward su dev `90_end/20261214-47`; terza sede il blocco del
+#   provisioning; pgTAP `db/pgtap/anagrafiche/test-funzioni-interne-riservate-v1.sql`.
 # ------------------------------------------------------------
 
 databaseChangeLog:
@@ -525,7 +535,22 @@ databaseChangeLog:
                   -- ⭐ Dal 2026-12-14 il nucleo della registrazione: l'app ci arriva da
                   --   pagamenti.fn_posta_contabile e pagamenti.fn_ripensa_righe.
                   --   Brief: brief-db-revisione-pagamenti §14.9.3 (90_end/20261214-23).
-                  'pagamenti.fn_registra_distinta_interna'
+                  'pagamenti.fn_registra_distinta_interna',
+                  -- ⭐ Dal 2026-12-14 le funzioni interne di anagrafiche: l'app ci arriva solo
+                  --   dai verbi DEFINER e dalle madri riservate. Le INVOKER, chiamate dall'app,
+                  --   risponderebbero sotto la RLS; le DEFINER leggono oltre la RLS.
+                  --   Brief: brief-db-revisione-anagrafiche-fix §7.6 (90_end/20261214-47).
+                  'anagrafiche.fn_credenziale_di_altra_persona',
+                  'anagrafiche.fn_guard_credenziale_stessa_persona',
+                  'anagrafiche.fn_guard_riuso_credenziale_confermato',
+                  'anagrafiche.fn_guard_gestione_veste',
+                  'anagrafiche.fn_iscrizione_cliente_proposto',
+                  'anagrafiche.fn_utility_aperte_iscrizione',
+                  'anagrafiche.fn_crea_indirizzi_operatore',
+                  'anagrafiche.fn_check_ba_coppia_emittente_omogenea',
+                  'anagrafiche.fn_aziende_dei_conti_del_soggetto',
+                  'anagrafiche.fn_get_storia_emittente_ba',
+                  'anagrafiche.fn_soggetto_ha_documento_fiscale'
                 ];
                 -- ⭐ Tabelle CHIUSE all'applicazione: nessun privilegio, nemmeno la lettura.
                 --   Ci arrivano solo i verbi DEFINER. Dal 2026-12-11 il token monouso: scritto

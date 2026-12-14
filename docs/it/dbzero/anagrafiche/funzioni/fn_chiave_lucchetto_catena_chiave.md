@@ -26,7 +26,8 @@ COMMENT ON FUNCTION anagrafiche.fn_chiave_lucchetto_catena_chiave(p_soggetto_ruo
 IS 'La chiave del lucchetto di transazione della catena delle istanze fittizie di una chiave del cliente
 manuale (soggetto + utility + azienda dell''installazione). Sede unica: la legge
 anagrafiche.fn_ricalcola_catena_istanze_chiave, e chi prende piu'' lucchetti di catena in un''istruzione la
-passa ad anagrafiche.fn_prendi_lucchetti_catena. Una parte NULL da'' NULL (nessun lucchetto).';
+passa ad anagrafiche.fn_prendi_lucchetti_catena. Una parte NULL da'' NULL (nessun lucchetto). Resta
+eseguibile dall''app: e'' un calcolo che non legge tabelle, e la RLS non ne cambia la risposta.';
 ```
 
 </div>
