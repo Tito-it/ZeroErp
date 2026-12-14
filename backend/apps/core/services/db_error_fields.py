@@ -336,14 +336,30 @@ def diagnostica_db(exc: BaseException, *, text: str | None = None) -> Diagnostic
     diag = getattr(cause, "diag", None)
     testo = text if text is not None else (str(exc) or "")
     codice_strutturato = structured_db_error_code(exc)
+    sqlstate = sqlstate_del_driver(cause)
     return DiagnosticaDb(
         testo=testo,
-        sqlstate=sqlstate_del_driver(cause),
+        sqlstate=sqlstate,
         codice_strutturato=codice_strutturato,
         codice=codice_strutturato or app_error_code_from_text(testo),
         messaggio=getattr(diag, "message_primary", None) or None,
         detail=getattr(diag, "message_detail", None) or None,
-        hint=getattr(diag, "message_hint", None) or None,
+        # ⛔ L'`hint` e' la `soluzione` del catalogo SOLO su `P0001`: e' il patto
+        #    di `CONSTRAINT` e `DATATYPE` («`P0001` + casella valorizzata»), e
+        #    vale per la stessa ragione. Fuori da `P0001` quel canale lo scrive
+        #    PostgreSQL per lo sviluppatore, in inglese («Perhaps you meant to
+        #    reference the column ...»), oppure e' un'istruzione per chi fa il
+        #    migrate (`dbops.fn_sync_functions_owner`, 42501). Fino al
+        #    2026-12-14 il filtro stava solo in `_apply_policy`, sui ripieghi
+        #    generici: un errore PG tradotto in un codice di DOMINIO (marker,
+        #    `fallback_code`, `map_integrity_error`) portava a video la frase
+        #    per lo sviluppatore. Qui la leggono tutti e cinque i punti di
+        #    traduzione.
+        hint=(
+            getattr(diag, "message_hint", None) or None
+            if sqlstate == SQLSTATE_RAISE_EXCEPTION
+            else None
+        ),
         campo=structured_db_error_field(exc),
         bersagli=structured_db_error_target(exc),
     )

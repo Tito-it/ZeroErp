@@ -1141,14 +1141,14 @@ Il `data` di una **lista** ha una forma sola, `{count, results}` (BB
 | Campo               | Sempre presente | Note                                                                                                                                                   |
 | ------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `code`              | si`             | Codice errore strutturato (es. `E_PRATICA_NOT_FOUND`)                                                                                                  |
-| `message`           | si`             | Messaggio business-safe, visibile all'utente finale                                                                                                    |
-| `detail`            | no              | Dettaglio tecnico aggiuntivo                                                                                                                           |
+| `message`           | si`             | Messaggio business-safe, visibile all'utente finale. Su un codice di classe `TECNICO` e sui ripieghi generici è la frase del ripiego del catalogo (`hides_text`, vedi sotto) |
+| `detail`            | no              | Dettaglio tecnico aggiuntivo. Su un codice di classe `TECNICO` e sui ripieghi generici è il rimando al `request_id`: il dettaglio vero sta nel log |
 | `technical_message` | no              | Solo se `DJANGO_API_EXPOSE_TECHNICAL_DETAILS=1` (mai in produzione)                                                                                    |
 | `retryable`         | no              | `true` se il client puo` riprovare la stessa richiesta                                                                                                 |
 | `ui_action`         | si`             | Come dovrebbe reagire la pagina. ⚠️ **Ramificato su un valore su sette**; gli altri sei li serve il default, e dal 2026-09-09 è dichiarato — vedi sotto |
 | `fields`            | no              | I **nomi** dei campi del form da correggere (`["partita_iva"]`)                                                                                        |
 | `targets`           | no              | **Su quale cosa**: `[{type, id}]`, al massimo cinque                                                                                                   |
-| `hint`              | no              | L'**azione suggerita**: cosa può fare l'operatore adesso. ✅ Reso a video dal 2026-09-09, sotto il messaggio                                            |
+| `hint`              | no              | L'**azione suggerita**: cosa può fare l'operatore adesso. ✅ Reso a video dal 2026-09-09, sotto il messaggio. Mai sui ripieghi generici (`E_DATABASE`, `E_DATABASE_RETRYABLE`, `E_GENERICO`) |
 
 ⭐ **`fields` — dal 2026-08-08.** È l'informazione senza la quale
 `ui_action: highlight_form_fields` non è azionabile: diceva *«evidenzia il
@@ -1187,22 +1187,48 @@ Il consumatore è **uno solo**, ed è la sede giusta: `useApiHandler` lo estrae
 niente da scrivere nei componenti: i file che usano `execute` ce l'hanno senza
 una riga di modifica.
 
-⛔ **Su un codice tecnico il suggerimento NON esce**, ed è la condizione perché
-il campo sia mostrabile. `_apply_policy` lo toglie sui **tre** codici di
-`is_technical_code` — `E_DATABASE`, `E_PIPELINE`, `E_GENERICO` — perché lì il
-canale `HINT` non porta la soluzione di nessun catalogo: porta ciò che
+⛔ **Sui ripieghi generici il suggerimento NON esce**, ed è la condizione perché
+il campo sia mostrabile. `_apply_policy` lo toglie su `E_DATABASE`,
+`E_DATABASE_RETRYABLE` ed `E_GENERICO` (`ErrorTranslator.is_generic_code`), i
+codici che il backend assegna quando l'errore arriva senza un codice di dominio:
+lì il canale `HINT` non porta la soluzione di nessun catalogo, porta ciò che
 PostgreSQL scrive per lo **sviluppatore**, in inglese (*«Perhaps you meant to
-reference the column …»*). Sono gli stessi tre in cui `message` è già sostituito
-dalla policy e `detail` da `_sanitize_public_detail`: *il suggerimento
-accompagna il messaggio, e dove il messaggio non è più quello dell'errore il
-suggerimento accompagnerebbe un'altra frase.*
+reference the column …»*). È una regola sul **canale**, non sulla classe. Per
+la stessa ragione su questi tre anche `message` e `detail` non escono
+(`ErrorTranslator.hides_text`): il conflitto ritentabile resta un 409 da
+riprovare, con la frase del ripiego, e il testo di PostgreSQL resta nel log.
 
-⚠️ **E la regola NON è quella del bersaglio**, che guarda **anche** lo status. Su
-un codice di classe `TECNICO` **registrato a catalogo** il bersaglio non esce e
-la soluzione sì: su un 500 non c'è nessun gesto da offrire, ma «segnalare al
-supporto citando il request_id» è esattamente ciò che chi legge può fare. Due
-campi, due regole, e la differenza è scritta nei test
-(`test_error_translator_soluzione.py`, casi 5 e 6).
+⛔ **E l'hint si legge solo su `P0001`** (dal 2026-12-14, nel BB
+`diagnostica_db`): è il patto di `CONSTRAINT` e `DATATYPE`, «`P0001` + casella
+valorizzata». La regola sui ripieghi generici da sola non bastava: un errore di
+PostgreSQL che un service traduce in un codice di **dominio** (il
+`fallback_code` di `translate_db_errors` o di
+`ErrorManager.raise_from_database_error`, un marker riconosciuto) non è più
+`E_DATABASE`, e portava a video la frase per lo sviluppatore sotto quel codice.
+Test: `test_error_translator_soluzione.py`, casi 8-10.
+
+⛔ **Su un codice di classe `TECNICO` il dettaglio NON esce** (dal 2026-12-14,
+D-5 di brief-db-codici-errore-doppioni-e-orfani). `ErrorTranslator.is_technical_code`
+legge la classe del catalogo (`config.codici_errore.classe`), non un elenco di
+codici: il `detail` diventa il rimando al `request_id`
+(`_sanitize_public_detail`), il `message` è quello del ripiego del catalogo, e
+`exception_to_error_response` scrive una riga **ERROR con lo stack** (la causa
+entra nella catena). Con `API_EXPOSE_TECHNICAL_DETAILS` acceso (debug) il
+dettaglio vero esce in `technical_message`. Un codice non registrato non è
+tecnico: un `E_*` appena seminato ripiega a 400 col messaggio del DB.
+⚠️ Su un `TECNICO` la frase di `error_messages_fallback.py` è quindi **la sola**
+che l'operatore legge, anche quando il DB ne ha scritta una coi valori (quella
+va nel log): il ripiego senza segnaposto c'è per ogni codice vivo, ed è il
+cancello di `test_error_policies_classi.py`
+(`test_ogni_codice_vivo_ha_un_messaggio_di_ripiego`).
+
+⚠️ **Le due regole sono diverse**, e nessuna è quella del bersaglio, che guarda
+lo status. Su un codice `TECNICO` **registrato a catalogo** il dettaglio è
+mascherato e il bersaglio non esce, ma la soluzione sì: su un 500 non c'è
+nessun gesto da offrire, ma «segnalare al supporto citando il request_id» è
+esattamente ciò che chi legge può fare. La differenza è scritta nei test
+(`test_error_translator_soluzione.py`, casi 5 e 6;
+`test_errore_tecnico_per_classe.py`).
 
 ⚠️ **Escono solo i nomi, e solo dalla chiave `field`.** Il `context` è una borsa
 diagnostica destinata a `dbops.error_log`: contiene anche `lotto_id`,
@@ -1914,7 +1940,7 @@ dizionario di 659 voci. Ora si dichiara **che cosa è** l'errore — la sua
 | `DATO_ERRATO`     | 400         | la richiesta è malformata o il valore è sbagliato                    |
 | `CONFLITTO_STATO` | 409         | in conflitto con lo stato attuale della risorsa                      |
 | `NON_TROVATO`     | 404         | la cosa indicata non esiste                                          |
-| `TECNICO`         | 500         | guasto o pezzo non configurato: l'operatore non può farci niente     |
+| `TECNICO`         | 500         | guasto o pezzo non configurato: l'operatore non può farci niente. ⚠️ Il testo non va a video: frase del ripiego e rimando al `request_id`, log ERROR con lo stack |
 | `NON_PERMESSO`    | 403         | il diritto manca, e non dipende dallo stato                          |
 | `NON_ESEGUIBILE`  | 422         | si capisce ma non si può eseguire                                    |
 | `NON_DISPONIBILE` | 501         | funzione presente ma non servita (disattivata)                       |
@@ -2356,10 +2382,12 @@ status con un effetto globale sono:
 | **401 / 403** | il polling dei contatori si ferma                                 | `useQueueCountsPolling`                   |
 | **>= 500**    | toast «errore di sistema»: **stesso messaggio**, durata più lunga | `useApiHandler` + `useNotify.systemError` |
 
-Quindi un 500 **non nasconde** il messaggio del database — né lato backend
-(`is_technical_code` è una lista chiusa di tre codici, non dipende dallo status)
-né lato frontend. Dice «non è colpa tua» a chi legge i log, e lascia il toast più
-a lungo a video.
+Lato frontend un 500 **non nasconde** il messaggio: lo mostra, più a lungo.
+A decidere che cosa arriva è il backend, per classe: su un codice `TECNICO`
+(500) il `message` è già quello del ripiego del catalogo e il dettaglio è nel
+log, legato al `request_id` (§«Su un codice di classe `TECNICO` il dettaglio
+NON esce»). Gli altri 5xx (`NON_DISPONIBILE`, `ERRORE_ESTERNO`) portano il
+messaggio di chi li ha sollevati.
 
 #### Scegliere fra 409 e 400: chi ha scelto il valore in conflitto
 
