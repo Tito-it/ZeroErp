@@ -35,7 +35,8 @@ BEGIN
 
     WITH anelli AS (
         -- Un anello per istanza, dalla prima attivazione dei
-        -- suoi clienti di fornitura.
+        -- suoi clienti di fornitura. Gli stati di fornitura
+        -- dalla sede unica, calcolati una volta.
         SELECT c.istanza_utility_id AS istanza_id,
                min(lower(c.periodo)) AS inizio
           FROM anagrafiche.clienti c
@@ -45,7 +46,7 @@ BEGIN
             ON sc.id = c.stato_cliente_id
          WHERE iu.pdp_id = p_pdp_id
            AND c.periodo IS NOT NULL
-           AND sc.codice_interno = ANY (anagrafiche.fn_stati_cliente_fornitura())
+           AND sc.codice_interno IN (SELECT unnest(anagrafiche.fn_stati_cliente_fornitura()))
          GROUP BY c.istanza_utility_id),
     catena AS (
         SELECT a.istanza_id,

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_stati_cliente_chiusi`
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -38,8 +38,9 @@ Gli stati si riconoscono dal **codice interno** di `config.stati_cliente` (`CH`,
 lucchetto della tabella ferma, e non dal gruppo (`config.stati_cliente.codice`), che il pannello di
 configurazione scrive. Un gruppo rinominato non cambia quali stati sono chiusi.
 
-È la stessa scelta della sede gemella, `anagrafiche.fn_stati_cliente_fornitura`, che dice quali stati
-pretendono l'attivazione.
+La sede gemella, `anagrafiche.fn_stati_cliente_fornitura`, che dice quali stati pretendono l'attivazione, legge
+invece una colonna del catalogo (`config.stati_cliente.fornitura`), che non cambia più quando lo stato ha
+clienti.
 
 ---
 

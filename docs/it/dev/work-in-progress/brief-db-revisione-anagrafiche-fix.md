@@ -2,9 +2,10 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-14
 
-**Riparte: la sessione DB, col lotto 4 del giro (§7: D3 e D4). I lotti 1 … 3 (`20261214-27` … `-38`) sono
-applicati su dbdev, coi pgTAP come atteso, la doc rigenerata e la `/verifica-db` fatta (Tid, 2026-12-14, §7.4); il
-commit è di Tid, senza `test-funzioni-interne-riservate-v1`, che resta rosso fino al lotto 5.** Il giro è partito il 2026-12-14 col range da
+**Riparte: la sessione DB col lotto 5 (D1: F8); in parallelo il team BE/FE con la richiesta del §7.5 (riga 6-sexies).
+Il lotto 4 (D3, D4, D7: `20261214-39` … `-43` e `-46`, §7.5) è scritto, provato, verificato con `/verifica-db`,
+applicato su dbdev coi pgTAP verdi come app e la doc rigenerata, e committato il 2026-12-14. I lotti 1 … 3 sono
+committati in `73c0a7223`, compreso `test-funzioni-interne-riservate-v1`, che in CI resta rosso fino al lotto 5.** Il giro è partito il 2026-12-14 col range da
 `20261214-27` e il via di Tid. La riga 5 è chiusa: sei difetti riprodotti in un pgTAP rosso, F7 verificato sul
 catalogo, D5 e D6 decise come proposto (§2.1, §5). I non verificati del §3
 sono verificati e la documentazione corretta il 2026-12-14, da committare. Il giro di F6 è chiuso: applicato su dbdev, pgTAP del §6.3 verdi, doc rigenerata, committato e
@@ -25,11 +26,13 @@ punti del §3 sono verificati.
 | 4-quater | ~~team BE/FE~~ | ~~La richiesta del §6.4: l'elenco generato dei codici e chi aspetta `E_CODICE_NON_MODIFICABILE` su quelle colonne~~ ✅ 2026-12-14, committata in `fba74400a` | §6.4 | — |
 | 4 | ~~sessione DB~~ | ~~I non verificati del §3: verificarli sul catalogo e correggere la documentazione dove regge~~ ✅ 2026-12-14, da committare | §3 | — |
 | 5 | ~~sessione DB~~ | ~~Ogni difetto del §2 riprodotto con un caso costruito in un pgTAP, prima di scriverne la correzione~~ ✅ 2026-12-14: F1, F2, F8, F9, F10, F11 riprodotti, F7 verificato sul catalogo; F3, F4, F5, F12, F13 si provano col giro (D5, D6) | §2.1 | — |
-| 6 | sessione DB | Il giro di codice, a lotti (§7): lotti 1 (F1), 2 (D2: F9, F10) e 3 (F2, F11) scritti, provati, applicati e verificati il 2026-12-14; poi i lotti 4 … 6 | §7 | — |
-| 6-bis | Tid | L'apply di ogni lotto, i suoi pgTAP su dbdev come app, la doc rigenerata: ✅ lotti 1 … 3 il 2026-12-14; poi il commit | §7 | il lotto scritto |
-| 6-ter | team BE | La richiesta del §7.3: il catalogo delle policy rigenerato, il suggerimento allineato | §7.3 | il commit dei lotti 1 … 3 |
+| 6 | sessione DB | Il giro di codice, a lotti (§7): lotti 1 (F1), 2 (D2: F9, F10) e 3 (F2, F11) scritti, provati, applicati e verificati il 2026-12-14; lotto 4 (D3, D4, D7) scritto, provato, applicato, verificato e committato il 2026-12-14; poi i lotti 5 e 6 | §7 | — |
+| 6-quinquies | ~~`/verifica-db`~~ | ~~Il lotto 4, in una sessione nuova~~ ✅ 2026-12-14 | §7.5 | — |
+| 6-bis | Tid | L'apply di ogni lotto, i suoi pgTAP su dbdev come app, la doc rigenerata: ✅ lotti 1 … 3 il 2026-12-14, committati in `73c0a7223`; ✅ lotto 4 il 2026-12-14 (apply, i pgTAP del §7.5 verdi come app, doc rigenerata, commit) | §7 | — |
+| 6-ter | team BE | La richiesta del §7.3: il catalogo delle policy rigenerato, il suggerimento allineato | §7.3 | — (i lotti 1 … 3 sono committati) |
+| 6-sexies | team BE/FE | La richiesta del §7.5: il codice nuovo, la colonna nel pannello, i lettori degli stati di fornitura, `fn_cliente_del_pdp` | §7.5 | — (il lotto 4 è applicato e committato il 2026-12-14) |
 
-**Decisioni aperte di Tid**: nessuna (D1 … D4, F1 e F6 decise il 2026-12-13; D5 e D6 il 2026-12-14; le forme di F2 e F11 il 2026-12-14, §7.3). **Da committare**: i sei pgTAP rossi del §2.1, insieme al giro che li fa verdi (un rosso senza la cura non entra in CI); le correzioni del §3 (2026-12-14: due guide, il blocco `_ultimo-super-admin`, sette pagine `manual/`, la guida `risorse-umane-e-accessi`). La documentazione del §1 è in `d3edf8b0b`, il giro di F6 in `6e7b42776`, la metà BE del §6.4 in `fba74400a`.
+**Decisioni aperte di Tid**: nessuna. (D1 … D4, F1 e F6 decise il 2026-12-13; D5, D6 e D7 il 2026-12-14; le forme di F2 e F11 il 2026-12-14, §7.3.) **Da committare**: niente. Sono committati: il lotto 4 (§7.5) il 2026-12-14; la documentazione del §1 in `d3edf8b0b`, il giro di F6 in `6e7b42776`, la metà BE del §6.4 in `fba74400a`, i lotti 1 … 3 con i pgTAP del §2.1 e le correzioni del §3 in `73c0a7223`.
 
 **Brief vicini verificati**:
 * `work-done/2026/brief-db-accessi-area-clienti` possedeva vesti, iscrizione e porte: è archiviato dal 2026-12-12,
@@ -80,10 +83,17 @@ punti del §3 sono verificati.
   - [x] Lotto 3, le vesti (F2, F11) — 2026-12-14, scritto e provato sullo scratch (§7.3)
   - [x] Lotto 3: apply, pgTAP su dbdev, doc rigenerata — 2026-12-14 (Tid)
   - [x] Lotti 1 … 3: `/verifica-db` — 2026-12-14 (§7.4)
-  - [ ] Lotti 1 … 3: commit (Tid), senza `test-funzioni-interne-riservate-v1` e senza le righe della sessione dei
-    pagamenti nei file condivisi
+  - [x] Lotti 1 … 3: commit (Tid) — `73c0a7223`. ⚠️ Contiene anche `test-funzioni-interne-riservate-v1`, rosso in
+    CI fino al lotto 5
   - [ ] Lotto 3: il catalogo delle policy BE rigenerato e il suggerimento allineato (team BE, §7.3)
-  - [ ] Lotto 4, il soggetto da verificare e gli stati di fornitura (D3, D4)
+  - [x] Lotto 4, il soggetto da verificare e gli stati di fornitura (D3, D4) — 2026-12-14, scritto e provato sullo
+    scratch (§7.5)
+  - [x] Lotto 4: D7 decisa, la variante (2), «si cambia finché nessun cliente è nello stato» — 2026-12-14 (Tid);
+    il lucchetto del registro sostituito dal guard `20261214-46`, scritto e provato lo stesso giorno
+  - [x] Lotto 4: `/verifica-db` — 2026-12-14 (§7.5, «Verifica»)
+  - [x] Lotto 4: apply, pgTAP su dbdev come app, doc rigenerata — 2026-12-14 (Tid)
+  - [x] Lotto 4: commit — 2026-12-14
+  - [ ] Lotto 4: la richiesta al team BE/FE (§7.5)
   - [ ] Lotto 5, le funzioni interne (D1: F8)
   - [ ] Lotto 6, i lucchetti (F3, F4, F5, F12, F13) e gli altri COMMENT di F7
   - [x] F6: i lock delle sei colonne col codice del loro significato — 2026-12-14, scritto e provato sullo scratch (§6)
@@ -253,6 +263,7 @@ catalogo**:
 | F6 | Si corregge, e dove? | — | ✅ Sì, su tutte e quattro le tabelle del §2 (Tid, 2026-12-13): ogni colonna riceve un codice che parla di lei |
 | D5 | F3, F4, F5, F12: come si riproducono i difetti di concorrenza? | (a) col giro di codice: il pgTAP asserisce la **forma** della cura (il lucchetto giusto nel corpo, come `vendite/test-ordini-lock-cliente`), e la corsa si prova una volta a mano con due sessioni sullo scratch, coi dati committati e poi cancellati, registrando l'esito qui. (b) un pgTAP a due sessioni `dblink` per ciascuno: oggi non si può, perché le fixture dovrebbero essere committate. Proposta: (a). F12 è latente (§2): basta la forma | ✅ (a), come proposto (Tid, 2026-12-14) |
 | D6 | F13: si corregge? | È un costo, non un errore: il trigger di ogni cliente ricalcola gli stessi perimetri senza scrivere. Proposta: sì, nello stesso giro di F12, che tocca lo stesso trigger; la prova è la forma (il trigger del cliente tace quando il PDP gli arriva come copia dall'istanza) | ✅ Sì, come proposto, nel giro di F12 (Tid, 2026-12-14) |
+| D7 | D4: la colonna `config.stati_cliente.fornitura` si può cambiare dopo la nascita dello stato? (emersa scrivendo il lotto 4, 2026-12-14) | No: la ferma il registro dei lucchetti (`E_STATO_CLIENTE_FORNITURA_IMMUTABILE`), alla nascita è libera. La tabella la scrive il pannello di configurazione; l'elenco nel corpo si riconosceva dal codice interno proprio perché il pannello non potesse cambiarlo (`manual/fn_stati_cliente_chiusi`). Cambiarla rifarebbe chi fa anello e chi occupa una chiave anche per i clienti già in quello stato | ✅ (2): si cambia finché nessun cliente è nello stato, con un guard dedicato al posto della riga del registro (Tid, 2026-12-14). Prima: sì al lucchetto, poi la variante: lasciarla cambiare al SUPER_ADMIN? Il rischio non dipende da chi la cambia ma dai clienti già nello stato (la catena non si ricalcola su un cambio di stato, le chiavi cambiano, un cliente senza attivazione resta fuori regola). Proposte: (1) lucchetto per tutti, com'è costruito; (2) si cambia finché nessun cliente è nello stato (un guard dedicato al posto della riga del registro); (3) un verbo del SUPER_ADMIN che controlla e ricalcola. Raccomandata (1), o (2) per correggere uno stato appena creato |
 
 ---
 
@@ -558,3 +569,124 @@ senza e con, come prima. `pre-commit` sui file del perimetro: verde.
 `test-funzioni-interne-riservate-v1` compreso (1-6 rossi, è F8 del lotto 5; 7, la controprova, verde); la doc
 auto-generata rigenerata.
 
+
+### 7.5 Lotto 4 — il soggetto che nessuna azienda serve, gli stati di fornitura dal catalogo (D3, D4; 2026-12-14)
+
+**D3, cambio di modello** (Tid, 2026-12-13). La regola resta «lo verifica l'azienda che lo serve». Il SUPER_ADMIN
+verifica il soggetto solo quando **nessuna azienda lo serve**, cioè quando nessun suo billing account ha un'azienda
+(`fn_aziende_dei_conti_del_soggetto` non dà righe, oppure solo righe senza azienda). Quando un'azienda lo serve, anche
+per il SUPER_ADMIN risponde il perimetro: tutte le aziende, o quella di lavoro, che è l'emittente attivo di sessione
+(`script.fn_check_user_emittente_scope`, regola 2). Lo stampo è la finestra di correzione dell'identificativo
+fiscale, che ha già l'eccezione del SUPER_ADMIN. Il motivo per l'operatore non cambia.
+
+**D4**. «È o è stato una fornitura» diventa la colonna `config.stati_cliente.fornitura`. La funzione
+`fn_stati_cliente_fornitura` resta la sede unica della domanda: ha la stessa firma e gli stessi chiamanti, ma
+risponde dalla colonna. **D7** (Tid, 2026-12-14, §5): la colonna si cambia finché nessun cliente è nello stato; dopo
+la ferma il guard `config.trgfn_stati_cliente_guard_fornitura_in_uso`, con `E_STATO_CLIENTE_FORNITURA_IN_USO`.
+
+| ChangeSet | Che cosa |
+| --- | --- |
+| `00_schema/config/20261214-39-alter-stati-cliente-add-fornitura` | `fornitura boolean NOT NULL DEFAULT false`, col COMMENT. Il valore arriva dal CSV; un backfill per `codice_interno` sui database già popolati, no-op da zero (precedente `20261024-07`): scrive il valore prima che nasca il guard, e il mirror che passa dopo lo riscrive uguale. Senza, su dbdev il mirror cambierebbe la colonna su stati con clienti, e il guard lo rifiuterebbe |
+| `80_data/sql/config/stati_cliente.csv` + mirror `20250813-04` | la colonna in coda (vera su `AT`, `RS`, `SF`, `SC`, `CH`, `CM`, `CW`, `CF`) e la sua riga `- column:` nel mirror `runOnChange` |
+| `20_code/anagrafiche/20261214-40-update-fn-stati-cliente-fornitura-dalla-colonna` | dalla colonna, in ordine di codice interno; elenco vuoto se nessuno stato è di fornitura. `STABLE` (era `IMMUTABLE`: nessun indice, vincolo, policy o vista lo chiedeva, letto su `pg_depend` e sui corpi). `BEGIN ATOMIC` (§5c). COMMENT riscritto |
+| `20_code/anagrafiche/20261214-41-…-fn-clienti-stessa-chiave-stati-una-volta`, `-42-…-fn-ricalcola-catena-istanze-pdp-stati-una-volta` | i due chiamanti di insieme prendono la funzione come sottoquery non correlata, `IN (SELECT unnest(…))`, calcolata una volta per istruzione (§13.2). Nient'altro cambia; testata ri-ancorata dalle revisioni precedenti, COMMENT e GRANT conservati |
+| `20_code/anagrafiche/20261214-43-update-fn-check-verifica-soggetto-senza-aziende-super-admin` | D3: una lettura dei conti (`bool_or` sul perimetro e sull'azienda presente), poi l'eccezione del SUPER_ADMIN. COMMENT riscritto |
+| `20_code/config/20261214-46-create-trgfn-stati-cliente-guard-fornitura-in-uso` | D7: il guard `a05` («non in questo stato»: torna scrivibile quando lo stato si svuota), `BEFORE UPDATE OF fornitura` col `WHEN` sul cambio. Conta ogni cliente nello stato, di qualunque azienda, acceso o no. `SECURITY DEFINER` (i clienti sono sotto RLS, e chi scrive dal pannello vede solo la sua azienda), `REVOKE` da `PUBLIC`; la frase dice il codice interno, non quanti clienti (parlerebbe delle altre aziende). `FOR UPDATE` sulla riga dello stato prima di contare: il controllo della FK di un cliente che entra tiene solo `FOR KEY SHARE`, che non ferma l'`UPDATE` della colonna. Entra nell'elenco `a05` di `dbops/test-immutabilita-parla-per-prima-v1` |
+| `config/codici_errore.csv`, `config/messaggi_errore.csv` | D7: `E_STATO_CLIENTE_FORNITURA_IN_USO` (`CONFLITTO_STATO`, un segnaposto, il codice interno; messaggio id 1698: il massimo era 1697 sul CSV, sullo scratch e su dbdev). ⚠️ I due CSV dei codici li ha toccati anche la sessione dei pagamenti, solo su righe esistenti: al commit, solo le righe in coda di questo lotto |
+
+**I pgTAP.**
+* `test-stati-cliente-fornitura-dalla-colonna-v1` (plan 9): la colonna; la funzione `STABLE`; il seed; uno stato
+  nuovo di fornitura che entra da sé (4) e uno che resta fuori (5); lo stato senza clienti si cambia (6); su uno
+  stato con un cliente dell'azienda A l'operatore di B è rifiutato (7: come app, la controprova del `DEFINER`); la
+  riscrittura identica passa (8); la funzione è `SECURITY DEFINER` (9: la forma, che vale anche da proprietario).
+* `dbops/test-immutabilita-parla-per-prima-v1`: il guard nuovo nell'elenco chiuso `a05`.
+* `test-verifica-soggetto-senza-aziende-v1` (plan 7): sul soggetto senza conti, l'operatore riceve il motivo (1, 2)
+  e il SUPER_ADMIN lo verifica (3, 4). Sul cliente servito da A, il SUPER_ADMIN senza azienda di lavoro non riceve
+  motivi (5); quello che lavora su B riceve il motivo (6, la controprova); l'operatore di A lo verifica (7).
+
+**Prova (scratch, 2026-12-14, rifatta dopo D7)**: i sei changeSet nell'ordine fase → numero, poi una SIMULAZIONE
+dei mirror generata dal CSV (gli stati, scritti tutti come fa il mirror, dopo il guard; il codice col messaggio).
+
+| pgTAP | Senza | Con |
+| --- | --- | --- |
+| `anagrafiche/test-stati-cliente-fornitura-dalla-colonna-v1` | interrotto (la colonna non c'è) | 9/9 |
+| lo stesso, senza il `-46` | | 7 rosso |
+| lo stesso, con un `-46` mutante `INVOKER` | | 9 rosso. Il 7 resta verde: la prova gira come proprietario, senza RLS, e sullo scratch il proprietario non può fare `SET ROLE zeroerp_app`; il 7 distingue solo come app, su dbdev |
+| `dbops/test-immutabilita-parla-per-prima-v1` | interrotto (la funzione non c'è) | 10/10 |
+| `dbops/test-definer-senza-public-v1` | 5/5 | 5/5 |
+| `storico/test-storico-tabelle-del-pannello-v1` | 9/9 | 9/9 |
+| `anagrafiche/test-verifica-soggetto-senza-aziende-v1` | 2 ok, 3 rosso, poi interrotto dal verbo (4) | 7/7 |
+| lo stesso, con un `-43` mutante (il SUPER_ADMIN passa sempre) | | 6 rosso: la controprova prende la cura troppo larga |
+| `anagrafiche/test-soggetto-da-verificare-v1` | 20/23 | 20/23 (4, 7, 19 rossi da proprietario, per costruzione: il file lo dice) |
+| `anagrafiche/test-soggetti-finestra-id-fiscale-v1` | 24/24 | 24/24 |
+| `anagrafiche/test-cliente-chiusura-inclusiva-e-nascita-v1` | 13/13 | 13/13 |
+| `anagrafiche/test-catena-istanze-v1` | 34/35 | 34/35 (16, una precondizione di RLS: rossa da proprietario per costruzione) |
+| `anagrafiche/test-catena-istanze-cancellazione-v1` | 4/4 | 4/4 |
+| `anagrafiche/test-cliente-manuale-chiave-unica-v1` | 30/30 | 30/30 |
+| `dbops/test-lock-columns-convergenza` | 30/30 | 30/30 |
+| `dbops/test-riferimenti-morti-v1` | 12/12 | 12/12 |
+| `config/test-fn-pannello-colonne-scrivibili-v1`, `config/test-fn-pannello-scrivi-v1` | 9/9, 18/18 | 9/9, 18/18 |
+
+Guardrail: forme, COMMENT al presente, letterali, timestamp, runOnChange, preCondition/seed, DDL su trigger di
+automazione, GRANT batch, preambolo e testo di catalogo dei pgTAP: verdi. Il pre-commit è rosso solo sul controllo
+i18n, per 11 chiavi `pagamenti.righe.*` dell'altro cantiere.
+
+**Vicoli ciechi della prova** (per non riprovarli):
+* `RETURNS colonna%TYPE[]` non è sintassi nella firma di una funzione: `%TYPE[]` vale solo nel `DECLARE` del
+  plpgsql. Il risultato resta `varchar[]`, con la ragione scritta accanto.
+* `= ANY ((SELECT f()))` il parser la legge come `ANY` di una sottoquery, e confronta il codice con l'elenco intero
+  («operatore non esiste»). La forma senza tipi scritti a mano è `IN (SELECT unnest(f()))`.
+* Forzare la RLS su `anagrafiche.clienti` per provare il `DEFINER` da proprietario non vale: con `FORCE` la RLS si
+  applica anche al proprietario, cioè anche dentro la `DEFINER`, e il guard vero diventa cieco come il mutante.
+* Il «mondo cliente» delle fixture (`fn_pgtap_crea_mondo_cliente`) non crea la riga di `anagrafiche.clienti`: il
+  cliente in uno stato si crea con `fn_pgtap_crea_cliente(…, <azienda>, '<stato>')`.
+* Il SUPER_ADMIN non si «porta su un'azienda» con `fn_pgtap_sposta_scope_operatore`: la whitelist non lo
+  restringe, e se è l'ultimo SUPER_ADMIN attivo il cambio è vietato. Lo restringe l'emittente attivo di sessione,
+  `app.current_emittente_id`.
+
+**Guide e note** (`scripts/guide_coinvolte.py`, 2026-12-14):
+* `soggetti-e-ruoli-anagrafici` **contraddetta** da D3: è il cambio di modello deciso da Tid, e la guida è
+  aggiornata («Il soggetto da verificare»). Aggiornata anche la nota `_soggetto-da-verificare`.
+* `_chiave-unica-cliente`: indietro (la sede dell'elenco ora legge la colonna), aggiornata. `_catena-delle-istanze`,
+  `generazione-cliente`, `gestione-delle-istanze-utility` (`fn_cliente_del_pdp` resta, D4),
+  `_emittente-del-billing-account`: coerenti.
+* D7, rilanciato sul guard nuovo e su `config.stati_cliente`: `generazione-cliente` coerente (rimanda alla tabella
+  e alla funzione, non al lucchetto); le altre guide citano solo `anagrafiche.clienti` o
+  `script.fn_log_and_raise_error`, coerenti. Pagina nuova `config/manual/trgfn_stati_cliente_guard_fornitura_in_uso`;
+  le pagine che dicevano «ferma dopo la nascita» ora dicono «non cambia su uno stato con clienti».
+* Pagine `manual/` aggiornate: `fn_stati_cliente_fornitura` (perde «⚠️ Uno stato nuovo si decide qui»),
+  `fn_check_verifica_soggetto` (perde «nessuno lo può verificare»), `fn_stati_cliente_chiusi` («la stessa scelta
+  della sede gemella» non era più vera), `config/stati_cliente`. Quest'ultima era indietro anche su fatti più
+  vecchi, corretti dalla scheda auto-generata: diceva `CHECK` che non esistono, e nomi di trigger e codici vecchi.
+
+**Verifica (`/verifica-db`, 2026-12-14).** Nessun difetto nei changeSet. I corpi di `-41` e `-42` confrontati con
+`pg_get_functiondef` su dbdev: cambia solo il predicato degli stati, le proprietà sono ripetute. I chiamanti di
+`fn_stati_cliente_fornitura` cercati sul catalogo: quattro, i due di insieme in questo lotto, gli altri due
+(`trgfn_clienti_guard_stato_date`, `dbops.fn_pgtap_crea_cliente`) la chiamano una volta per riga. La colonna nuova
+non chiede niente allo storico (snapshot della riga intera), e non ha scrittori SQL di `config.stati_cliente` fuori
+dal mirror. Prova rifatta con la simulazione del mirror generata dal CSV: 9/9, 7/7, 10/10, 30/30, 34/35 (16, il
+rosso da proprietario), 5/5; cancelli statici verdi. Due correzioni, nei file non applicati:
+
+* `messaggi_errore.csv`, id 1698: la frase diceva *«se è una fornitura non si cambia più»*, che si legge come «lo
+  stato non si cambia», e la causa cominciava con *«Lo direbbe anche…»*, senza soggetto. Ora: *«Lo stato del
+  cliente %s ha già dei clienti: non si può più cambiare se è una fornitura.»*, con la causa che dice che cosa
+  cambierebbe per i clienti già nello stato. Stesso segnaposto; nessun pgTAP e nessuna pagina citano la frase.
+* `test-stati-cliente-fornitura-dalla-colonna-v1`: l'intestazione diceva «plan 7», il piano è 9.
+
+**Su dbdev (Tid, 2026-12-14)**: i changeSet `20261214-39` … `-43` e `-46` applicati; i pgTAP del lotto verdi come
+app, compreso il caso 7 del test della fornitura, l'unico che distingue il guard `DEFINER` solo come app; doc
+rigenerata; committato lo stesso giorno.
+
+**Richiesta al team BE/FE** (il DB cambia per primo; elenco chiuso tranne il punto 3):
+1. Rigenerare `error_policies_generated.py`: c'è il codice nuovo `E_STATO_CLIENTE_FORNITURA_IN_USO`
+   (`CONFLITTO_STATO`), con un segnaposto (il codice interno dello stato); se serve, il ripiego in
+   `error_messages_fallback.py`.
+2. Il pannello di configurazione di `config.stati_cliente` riceve la colonna `fornitura`: serve l'etichetta della
+   colonna. Resta modificabile; su uno stato con clienti il salvataggio che la cambia riceve
+   `E_STATO_CLIENTE_FORNITURA_IN_USO` (campo `fornitura`).
+3. Censire chi, nel backend o nel frontend, ripete l'elenco degli stati di fornitura (`AT`, `RS`, `SF`, `SC`,
+   `CH`, `CM`, `CW`, `CF`, o «non `AN`/`PR`/`AG`»): va cercato per valore, non solo nei file noti. Chi lo ripete
+   legge la colonna, o chiede al DB.
+4. D4/M3: confermare che `anagrafiche.fn_cliente_del_pdp` non ha chiamanti nel backend (da DB non si vede).
+5. D3: niente da cambiare. Il backend legge già la check per proporre la verifica, e ora la propone al
+   SUPER_ADMIN anche sul soggetto che nessuna azienda serve.

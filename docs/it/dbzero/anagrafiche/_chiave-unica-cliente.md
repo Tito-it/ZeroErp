@@ -1,6 +1,6 @@
 ### 🔑 La chiave unica del cliente manuale
 
-> **Ultimo aggiornamento**: 1 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 
 Fra i clienti delle **istanze fittizie** (quelle della creazione manuale, senza punto di fornitura), due
 clienti con lo stesso **soggetto**, lo stesso **servizio** (la utility) e la stessa **azienda**, con periodi
@@ -26,7 +26,7 @@ cose diverse.
 * Occupa la chiave un cliente che **è o è stato una fornitura**: attivo, in richiesta di sospensione,
   sospeso (fatturabile o no), chiuso in una qualunque delle sue forme (`AT`, `RS`, `SF`, `SC`, `CH`, `CM`,
   `CW`, `CF`), e con un periodo. L'elenco degli stati ha una sede sola,
-  `anagrafiche.fn_stati_cliente_fornitura`, che leggono anche la catena delle istanze sul punto di fornitura e il guard degli stati del cliente (ogni stato di fornitura pretende la data di attivazione).
+  `anagrafiche.fn_stati_cliente_fornitura`, che lo legge dalla colonna `config.stati_cliente.fornitura`, e lo leggono anche la catena delle istanze sul punto di fornitura e il guard degli stati del cliente (ogni stato di fornitura pretende la data di attivazione).
 * Non la occupano l'annullato (`AN`), che non è mai esistito come fornitura; il pre-contrattuale (`PR`),
   che si sta preparando e si prepara anche accanto a un attivo: il rifiuto arriva quando lo si attiva;
   l'aggregante (`AG`), che non è una fornitura.

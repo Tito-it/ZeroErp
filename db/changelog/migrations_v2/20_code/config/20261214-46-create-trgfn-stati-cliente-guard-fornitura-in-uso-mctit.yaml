@@ -1,0 +1,153 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# config.trgfn_stati_cliente_guard_fornitura_in_uso: la colonna fornitura di
+#   uno stato del cliente si cambia finche' nessun cliente e' nello stato
+#   trg_stati_cliente_a05_guard_fornitura_in_uso_upd
+#   Brief: brief-db-revisione-anagrafiche-fix §5 D7 (Tid, 2026-12-14).
+#
+# IL CASO
+#   config.stati_cliente.fornitura (20261214-39) dice se un cliente nello
+#   stato e' o e' stato una fornitura: la leggono la chiave del cliente
+#   manuale, la catena delle istanze e il guard delle date del cliente
+#   (anagrafiche.fn_stati_cliente_fornitura). La tabella e' scrivibile dal
+#   pannello di configurazione. Cambiare la colonna su uno stato che ha
+#   clienti rifarebbe quelle regole anche per loro, senza che nessuno le
+#   rigiudichi.
+#
+# LA REGOLA (D7, Tid, 2026-12-14)
+#   La colonna si cambia finche' nessun cliente (anagrafiche.clienti, ogni
+#   riga, accesa o no) e' nello stato; dopo, E_STATO_CLIENTE_FORNITURA_IN_USO
+#   col codice interno dello stato. Prima si spostano i clienti, o si crea uno
+#   stato nuovo col valore giusto. Sostituisce il lucchetto alla nascita
+#   proposto in D4: uno stato appena creato col valore sbagliato si corregge.
+#
+# IL MONTAGGIO
+#   a05 («non in questo stato»): la colonna torna scrivibile quando lo stato
+#   si svuota (linee-guida-trigger, «La fase»), come il guard degli articoli
+#   usati. Ordina dopo il lucchetto di codice_interno (a03), che parla per
+#   primo. BEFORE UPDATE OF fornitura con WHEN sul cambio di valore: nessun
+#   altro trigger della tabella scrive la colonna, e il salvataggio del
+#   pannello che la riscrive uguale passa. All'INSERT lo stato e' nuovo e non
+#   ha clienti.
+#   SECURITY DEFINER, search_path fissato: anagrafiche.clienti sta sotto la
+#   row level security, e chi scrive dal pannello vede solo i clienti della
+#   sua azienda. La frase non dice quanti sono: il conteggio parlerebbe delle
+#   altre aziende.
+#   ⚠️ Il lucchetto FOR UPDATE sulla riga dello stato: un cliente che entra
+#   nello stato tiene un FOR KEY SHARE (il controllo della FK), che non
+#   ferma il FOR NO KEY UPDATE dell'UPDATE di una colonna qualsiasi. Il
+#   FOR UPDATE aspetta chi sta scrivendo un cliente nello stato, e ferma chi
+#   ci prova dopo fino alla fine della transazione; il conteggio, istruzione
+#   successiva, vede i clienti che nel frattempo hanno chiuso.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/config/20261214-46-create-trgfn-stati-cliente-guard-fornitura-in-uso-mctit.yaml
+
+  - changeSet:
+      id: 20261214-46-create-trgfn-stati-cliente-guard-fornitura-in-uso
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        config.trgfn_stati_cliente_guard_fornitura_in_uso e il suo trigger a05 su config.stati_cliente:
+        la colonna fornitura si cambia finche' nessun cliente e' nello stato
+        (E_STATO_CLIENTE_FORNITURA_IN_USO). Brief: brief-db-revisione-anagrafiche-fix §5 D7.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'config'
+                 AND p.proname = 'trgfn_stati_cliente_guard_fornitura_in_uso';
+        - columnExists: { schemaName: config, tableName: stati_cliente, columnName: fornitura }
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION config.trgfn_stati_cliente_guard_fornitura_in_uso()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   La colonna fornitura dello stato OLD.id cambia solo se
+                  --   nessun cliente e' nello stato.
+                  --
+                  -- Regole:
+                  --   - ogni riga di anagrafiche.clienti conta, accesa o no;
+                  --   - prima il FOR UPDATE sulla riga dello stato, poi il
+                  --     conteggio, in un'istruzione successiva;
+                  --   - E_STATO_CLIENTE_FORNITURA_IN_USO, campo fornitura,
+                  --     col codice interno dello stato.
+                  -- =========================================================
+                  PERFORM 1
+                     FROM config.stati_cliente sc
+                    WHERE sc.id = OLD.id
+                      FOR UPDATE;
+
+                  IF EXISTS (SELECT 1
+                               FROM anagrafiche.clienti c
+                              WHERE c.stato_cliente_id = OLD.id) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'config',
+                          TG_NAME::text,
+                          'E_STATO_CLIENTE_FORNITURA_IN_USO',
+                          jsonb_build_object(
+                              'campo', 'fornitura',
+                              'table', TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                              'stato_cliente_id', OLD.id,
+                              'old_value', OLD.fornitura,
+                              'new_value', NEW.fornitura),
+                          NULL::uuid,
+                          OLD.codice_interno::text);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              -- Una SECURITY DEFINER non e' di PUBLIC (linee-guida-sql §11.8).
+              REVOKE EXECUTE ON FUNCTION config.trgfn_stati_cliente_guard_fornitura_in_uso() FROM PUBLIC;
+
+              CREATE TRIGGER trg_stati_cliente_a05_guard_fornitura_in_uso_upd
+                  BEFORE UPDATE OF fornitura ON config.stati_cliente
+                  FOR EACH ROW
+                  WHEN (OLD.fornitura IS DISTINCT FROM NEW.fornitura)
+                  EXECUTE FUNCTION config.trgfn_stati_cliente_guard_fornitura_in_uso();
+
+              COMMENT ON FUNCTION config.trgfn_stati_cliente_guard_fornitura_in_uso() IS
+                  'Guard di config.stati_cliente: la colonna fornitura di uno stato si cambia finche'' nessun '
+                  'cliente e'' nello stato (anagrafiche.clienti, ogni riga). Dopo, cambiarla rifarebbe la chiave '
+                  'del cliente manuale e la catena delle istanze anche per i clienti gia'' li'' '
+                  '(anagrafiche.fn_stati_cliente_fornitura): E_STATO_CLIENTE_FORNITURA_IN_USO, campo fornitura, '
+                  'col codice interno dello stato; prima si spostano i clienti, o si crea uno stato nuovo col '
+                  'valore giusto. Il FOR UPDATE sulla riga dello stato aspetta chi sta scrivendo un cliente '
+                  'nello stato e ferma chi ci prova dopo: il controllo della FK tiene solo un FOR KEY SHARE. '
+                  'SECURITY DEFINER, search_path fissato: i clienti stanno sotto la row level security, e chi '
+                  'scrive dal pannello vede solo quelli della sua azienda. La frase non dice quanti sono.';
+
+              COMMENT ON TRIGGER trg_stati_cliente_a05_guard_fornitura_in_uso_upd ON config.stati_cliente IS
+                  'La colonna fornitura cambia solo su uno stato senza clienti '
+                  '(config.trgfn_stati_cliente_guard_fornitura_in_uso).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_stati_cliente_a05_guard_fornitura_in_uso_upd ON config.stati_cliente;
+              DROP FUNCTION IF EXISTS config.trgfn_stati_cliente_guard_fornitura_in_uso();
