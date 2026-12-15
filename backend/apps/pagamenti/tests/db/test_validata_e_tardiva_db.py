@@ -35,6 +35,9 @@ Indice test eseguiti:
 9b-bis) RipensamentoTests.test_una_riga_assente_dalla_superficie_esce_spenta
 9c) RipensamentoTests.test_lo_scarto_si_chiude_una_volta
 9d) TestataTests.test_la_modifica_della_testata_passa_dal_verbo
+9e) IncassiDaRisolvereTests.test_dopo_la_registrazione_restano_la_sospesa_e_la_scartata
+9f) IncassiDaRisolvereTests.test_il_filtro_e_la_ricerca
+9g) IncassiDaRisolvereTests.test_la_scartata_chiusa_e_la_sospesa_ripensata_escono
 10) AnnullataTests.test_le_righe_di_un_annullata_escono_dalla_coda
 11) AnnullataTests.test_nel_drawer_restano_e_si_leggono_soltanto
 12) AnnullataTests.test_una_distinta_non_manuale_non_si_annulla
@@ -525,6 +528,111 @@ class TestataTests(_DbTestCase):
         self.assertEqual(Decimal(str(distinta["importo_dichiarato"])), Decimal("165.10"))
         self.assertEqual(codice, "E_CONTABILE_NON_TROVATA")
         self.assertEqual(ErrorPolicyRegistry.resolve(codice).http_status, 404)
+
+
+class IncassiDaRisolvereTests(_DbTestCase):
+    """
+    L'elenco degli incassi da risolvere (R-G2b-6) dal service al database:
+    la registrazione fa della sospesa denaro DA_ATTRIBUIRE e lascia aperta la
+    scartata (NON_NOSTRO); il ripensamento e la chiusura dello scarto le
+    tolgono. ⭐ Chi entra lo decide la vista: qui si prova che il backend la
+    legge per intero (filtro, ricerca, colonne del registro delle azioni).
+    ⚠️ Ogni «esce» ha il suo «prima c'era».
+    """
+
+    # Scopo: le righe dell'elenco della distinta della fixture, per id, lette
+    #        pagina per pagina (il perimetro e' l'azienda costruita, ma una
+    #        pagina sola farebbe dipendere l'esito dalla misura).
+    def _elenco(self, contabile_id: int, **filtri) -> dict[int, dict]:
+        righe: dict[int, dict] = {}
+        offset, pagina = 0, 200
+        while True:
+            dati = pagamenti_service.list_incassi_da_risolvere(
+                limit=pagina, offset=offset, **filtri,
+            )
+            righe.update(
+                {r["contabile_riga_id"]: r for r in dati["results"]
+                 if r["contabile_id"] == contabile_id}
+            )
+            offset += pagina
+            if not dati["results"] or offset >= dati["count"]:
+                return righe
+
+    # Scopo: 🔴 Il cuore: prima della registrazione l'elenco e' vuoto (le
+    #        righe si lavorano ancora nella coda), dopo ci sono la sospesa e la
+    #        scartata con la loro situazione; l'abbinata, diventata movimento
+    #        sulla fattura, no. Le colonne della chiusura dello scarto sono
+    #        quelle che il registro delle azioni di riga nomina.
+    def test_dopo_la_registrazione_restano_la_sospesa_e_la_scartata(self):
+        def _prova(cur):
+            m = _monta(cur, con_riga_da_lavorare=False)
+            prima = self._elenco(m["contabile_id"])
+            _valida_e_registra(m["contabile_id"])
+            cur.execute(
+                "SELECT colonna_motivo, colonna_motivo_chiave FROM config.azioni_riga "
+                "WHERE codice_interno = 'CHIUDI_SCARTO_RIGA_CONTABILE'"
+            )
+            registro = cur.fetchone()
+            return m["righe"], prima, self._elenco(m["contabile_id"]), registro
+        righe, prima, dopo, registro = self._con_operatore(_prova)
+        self.assertEqual(prima, {})
+        self.assertEqual(set(dopo), {righe["S1"], righe["K"]})
+        sospesa, scartata = dopo[righe["S1"]], dopo[righe["K"]]
+        self.assertEqual(sospesa["situazione"], "DA_ATTRIBUIRE")
+        self.assertEqual(scartata["situazione"], "NON_NOSTRO")
+        self.assertEqual(Decimal(str(sospesa["importo"])), Decimal("60.00"))
+        self.assertEqual(sospesa["motivo_sospeso"], "da capire di chi e'")
+        # «Chiudi lo scarto»: acceso sulla scartata, spento sul denaro nostro.
+        colonna_motivo, colonna_chiave = registro
+        self.assertIsNone(scartata[colonna_motivo])
+        self.assertEqual(sospesa[colonna_motivo], "NON_SCARTATA")
+        self.assertIsNotNone(sospesa[colonna_chiave])
+
+    # Scopo: il filtro per situazione separa le due popolazioni, la ricerca
+    #        trova per riferimento; una situazione fuori vocabolario e' un 400,
+    #        non una lista vuota.
+    def test_il_filtro_e_la_ricerca(self):
+        def _prova(cur):
+            m = _monta(cur, con_riga_da_lavorare=False)
+            _valida_e_registra(m["contabile_id"])
+            cid = m["contabile_id"]
+            esiti = (
+                self._elenco(cid, situazione="NON_NOSTRO"),
+                self._elenco(cid, situazione="DA_ATTRIBUIRE"),
+                self._elenco(cid, search="BE_VT_S1"),
+            )
+            with self.assertRaises(ServiceError) as ctx:
+                pagamenti_service.list_incassi_da_risolvere(situazione="SOSPESA")
+            return m["righe"], esiti, ctx.exception.code
+        righe, (non_nostro, da_attribuire, cercata), codice = self._con_operatore(_prova)
+        self.assertEqual(set(non_nostro), {righe["K"]})
+        self.assertEqual(set(da_attribuire), {righe["S1"]})
+        self.assertEqual(set(cercata), {righe["S1"]})
+        self.assertEqual(ErrorPolicyRegistry.resolve(codice).http_status, 400)
+
+    # Scopo: i due gesti dell'elenco lo svuotano: la scartata chiusa e la
+    #        sospesa ripensata non sono piu' da risolvere.
+    def test_la_scartata_chiusa_e_la_sospesa_ripensata_escono(self):
+        def _prova(cur):
+            m = _monta(cur, con_riga_da_lavorare=False)
+            cid = m["contabile_id"]
+            _valida_e_registra(cid)
+            prima = self._elenco(cid)
+            pagamenti_service.chiudi_scartata(m["righe"]["K"], {"esito": "SPIEGATA"})
+            pagamenti_service.ripensa_righe(cid, {
+                "ripensamenti": [{
+                    "contabile_riga_id": m["righe"]["S1"],
+                    "destinazioni": [{
+                        "tipo": "FATTURA", "importo": "60.00",
+                        "fattura_id": m["fattura_id"], "scadenza_id": m["r2"],
+                    }],
+                }],
+                "motivo": "trovato il cliente",
+            })
+            return m["righe"], prima, self._elenco(cid)
+        righe, prima, dopo = self._con_operatore(_prova)
+        self.assertEqual(set(prima), {righe["S1"], righe["K"]})
+        self.assertEqual(dopo, {})
 
 
 class AnnullataTests(_DbTestCase):

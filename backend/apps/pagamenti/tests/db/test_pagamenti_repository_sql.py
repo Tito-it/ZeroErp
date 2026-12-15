@@ -29,6 +29,7 @@ Indice test eseguiti:
 14) CataloghiTests.test_gli_stati_delle_code_esistono_a_catalogo
 15) CataloghiTests.test_lo_stato_dell_abbinamento_esiste_a_catalogo
 16) CataloghiTests.test_i_motivi_fuori_capienza_sono_quelli_della_vista
+16-bis) CataloghiTests.test_le_situazioni_degli_incassi_sono_quelle_della_vista
 17) CataloghiTests.test_i_codici_errore_del_service_esistono_a_catalogo
 18) EnteIncassoScrittureTests.test_regole_match_esce_castata_a_jsonb
 19) EnteIncassoScrittureTests.test_regole_match_si_legge_come_oggetto
@@ -246,6 +247,17 @@ class CataloghiTests(TestCase):
         ).read_text(encoding="utf-8")
         for motivo in pagamenti_service.MOTIVI_FUORI_CAPIENZA:
             self.assertIn(motivo, vista, f"motivo {motivo} assente dalla vista")
+
+    # Scopo: Le due situazioni di un incasso da risolvere: scritte nel service
+    #        (il vocabolario del filtro) e prodotte dal `CASE` della vista.
+    #        Stesso rischio dei motivi: un refuso e' una lista vuota.
+    def test_le_situazioni_degli_incassi_sono_quelle_della_vista(self):
+        vista = (
+            repo_root()
+            / "docs/it/dbzero/pagamenti/views/vw_incassi_da_risolvere.md"
+        ).read_text(encoding="utf-8")
+        for situazione in pagamenti_service.SITUAZIONI_INCASSO_DA_RISOLVERE:
+            self.assertIn(f"'{situazione}'", vista, f"situazione {situazione} assente dalla vista")
 
     # Scopo: I codici errore che il service solleva DA SE' devono esistere a
     #        catalogo. ⚠️ Un codice non registrato non fallisce: `resolve()` lo

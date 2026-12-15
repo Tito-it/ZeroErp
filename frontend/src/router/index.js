@@ -531,6 +531,12 @@ const routes = [
         meta: { domain: 'pagamenti', menuKey: 'coda-sospese', coda: CODE.SOSPESE, piuSchede: true }
       },
       {
+        path: 'pagamenti/incassi-da-risolvere',
+        name: 'pagamenti-incassi-da-risolvere',
+        component: () => import('../pagamenti/views/IncassiDaRisolvereView.vue'),
+        meta: { domain: 'pagamenti', menuKey: 'incassi-da-risolvere', piuSchede: true }
+      },
+      {
         path: 'pagamenti/rate-fuori-capienza',
         name: 'pagamenti-rate-fuori-capienza',
         component: () => import('../pagamenti/views/RateFuoriCapienzaView.vue'),

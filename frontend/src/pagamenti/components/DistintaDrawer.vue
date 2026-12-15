@@ -549,9 +549,9 @@ watch(
            propri del drawer nello slot. -->
       <QuadraturaDistinta :distinta="distinta">
         <div class="form-field">
-          <label>{{ t('pagamenti.distinte.col_righe_registrabili') }}</label>
+          <label>{{ t('pagamenti.distinte.col_righe_abbinate') }}</label>
           <span>
-            {{ distinta.righe_registrabili ?? 0 }} / {{ distinta.righe_totali ?? 0 }}
+            {{ distinta.righe_abbinate ?? 0 }} / {{ distinta.righe_totali ?? 0 }}
           </span>
         </div>
         <!-- ⭐ «Di cui non nostre» (D20-c): le scartate contano nel totale —

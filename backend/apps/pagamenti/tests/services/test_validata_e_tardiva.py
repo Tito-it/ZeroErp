@@ -47,8 +47,8 @@ def _distinta(**over):
     riga = {
         "id": 7, "codice": "DIS-0001", "stato_codice": "BOZZA", "origine": "MANUALE",
         "stato_info_key": None, "stato_is_registrabile": False,
-        "righe_totali": 0, "righe_registrabili": 0,
-        "totale_righe": Decimal("0"), "totale_registrabile": Decimal("0"),
+        "righe_totali": 0, "righe_abbinate": 0,
+        "totale_righe": Decimal("0"), "totale_abbinate": Decimal("0"),
         "importo_dichiarato": None, "scarto_dichiarato": None,
         "righe_per_stato": [],
         **_TERNA_BLOCCATA,

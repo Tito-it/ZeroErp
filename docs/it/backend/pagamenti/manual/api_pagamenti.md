@@ -73,6 +73,7 @@ Tutte sotto `/api/v1/pagamenti/`. ✅ = `Idempotency-Key` obbligatoria.
 | `POST` | `righe/{riga_id}/chiudi-scarto/` | la **chiusura di uno scarto** (giro 2b): una `SCARTATA` sotto una distinta registrata, `RESTITUITA` o `SPIEGATA` | ✅ | `registra_distinta` |
 | `POST` | `distinte/{contabile_id}/righe/da-rate/` | ⭐ **N rate scelte → N righe** in un Salva (D19-d), esito **per riga** | ✅ | area |
 | `GET` | `righe/` | la coda del riconciliatore, cross-distinta (`?coda=`) | — | area |
+| `GET` | `incassi-da-risolvere/` | ⭐ **gli incassi rimasti aperti dopo la registrazione** (giro 2b): il denaro da attribuire e gli scarti non chiusi | — | area |
 | `GET` | `rate/` | ⭐ **l'elenco delle rate col saldo** (lista `pagamenti.rate`, D19-c): la sorgente del picker e dello scadenzario | — | area |
 | `GET` | `rate/fuori-capienza/` | le rate uscite dalla banda: l'elenco che rende onesta la forzatura | — | area |
 | `GET` | `rate/{scadenza_id}/saldo/` | la base dei saldi, livello **rata** | — | area |
@@ -116,8 +117,8 @@ quindi `vendite` non può chiedere un saldo a `pagamenti`.
 | Vocabolari a `CHECK` | `stato`, `origine`, `coda`, `motivo`, `chi_e_in_credito`, `tipo`, `destinazione`: un valore fuori vocabolario è un **400**, mai una lista vuota — su due valori possibili una lista vuota è indistinguibile da «non c'è niente», cioè dalla risposta più rassicurante |
 | `Idempotency-Key` | obbligatoria su **ogni** `POST` (creazioni, verbi, cambi di stato). ⚠️ Sui `PATCH` no: passano da `request.data`, non da `handle_post_json` |
 | 404 | «non esiste» e «non lo vedi» (RLS) danno la **stessa** risposta, di proposito: dire «esiste ma non è tuo» racconterebbe a chi è fuori perimetro che quel documento c'è |
-| Cancello di perimetro emittente | le liste con `lista_codice` (`pagamenti.distinte`, `.righe`, `.distinta_righe` — lista **ed** export —, `.rate`, `.rate_fuori_capienza`, `.eccedenze`, `.sistemazioni_fattura`, `.canali_incasso`) passano dal cancello di [`perimetro_emittente`](../../ui/manual/api_export_liste.md): un operatore **multi-emittente** senza emittente scelto riceve `422 E_UI_LISTA_EMITTENTE_DA_SCEGLIERE`. Non è un permesso: è «scegli prima da dove guardi» |
-| `search` | ricerca libera sulle colonne che il catalogo della lista accende (`ricerca_full`), su `distinte/`, `righe/`, `distinte/{id}/righe/` (+ `export/`), `rate/`, `rate/fuori-capienza/`, `eccedenze/`. Sotto la soglia della lista (`ricerca_min_caratteri`) il termine non filtra: mai un 400 |
+| Cancello di perimetro emittente | le liste con `lista_codice` (`pagamenti.distinte`, `.righe`, `.distinta_righe` — lista **ed** export —, `.rate`, `.rate_fuori_capienza`, `.incassi_da_risolvere`, `.eccedenze`, `.sistemazioni_fattura`, `.canali_incasso`) passano dal cancello di [`perimetro_emittente`](../../ui/manual/api_export_liste.md): un operatore **multi-emittente** senza emittente scelto riceve `422 E_UI_LISTA_EMITTENTE_DA_SCEGLIERE`. Non è un permesso: è «scegli prima da dove guardi» |
+| `search` | ricerca libera sulle colonne che il catalogo della lista accende (`ricerca_full`), su `distinte/`, `righe/`, `distinte/{id}/righe/` (+ `export/`), `rate/`, `rate/fuori-capienza/`, `incassi-da-risolvere/`, `eccedenze/`. Sotto la soglia della lista (`ricerca_min_caratteri`) il termine non filtra: mai un 400 |
 | `?format=` | ⛔ mai: è un parametro magico di DRF e la richiesta muore con **404** prima di arrivare alla view. Il parametro dell'export si chiama **`formato`** |
 
 **Le whitelist di ordinamento**, con il default e il suo verso:
@@ -129,6 +130,7 @@ quindi `vendite` non può chiedere un saldo a `pagamenti`.
 | `distinte/{id}/righe/` (+ `export/`) | `id` · `data_pagamento` · `data_valuta` · `data_operazione` · `riferimento_ente` · `importo` · `billing_account_descrizione` · `billing_account_codice` · `fattura_numero_documento` (coppia `(fattura_numero, fattura_serie)`, non il testo) · `scadenza_numero_rata` · `scadenza_data` · `stato_descrizione` | `id` **DESC** — ⭐ **l'ultima riga digitata in cima** (decisione di Tid del 02/09 sugli atti di sistemazione, stessa ragione: da quando la lista impagina, una riga appena scritta in ordine crescente finirebbe nell'ultima pagina); senza `order_dir` le quattro date vanno in crescente, come ogni colonna (la regola «le date partono DESC» è ritirata dal 2026-11-24) |
 | `rate/fuori-capienza/` | `data_scadenza` · `motivo` · `residuo` · `importo_rata` · `fattura_numero` · `numero_documento` (dal 17/09: ordina per la coppia `(fattura_numero, serie)`, non per il testo) | `data_scadenza` DESC |
 | `rate/` | `numero_documento` (coppia `(numero, serie)`) · `data` · `ragione_sociale_completa` · `ba_codice` · `numero_rata` · `data_scadenza` · `importo` · `totale_doc` · `stato_descrizione` — ⛔ **non** i tre saldi: non stanno nella vista, arrivano dopo la pagina | `data_scadenza` **ASC** — è una **coda**, la rata più vecchia prima; senza `order_dir` la colonna chiesta va in crescente; il default della lista resta il suo |
+| `incassi-da-risolvere/` | `contabile_codice` · `data_contabile` · `situazione` · `importo` · `riferimento_ente` · `data_pagamento` · `data_valuta` · `data_operazione` — ⛔ **non** `motivo_sospeso` | `data_contabile` DESC (il preset della lista) |
 | `eccedenze/` | `eccedenza_cliente` · `cliente_ragione_sociale` · `eccedenza` · `fattura_data` · `fattura_numero` | `eccedenza_cliente` DESC — ⭐ **per cliente, non per documento**: la decisione si prende guardando il cliente |
 | `fatture/{id}/sistemazioni/` | `destinazione` · `importo` · `stato` · `motivo` · `data_esecuzione` | quello del repository (`data_esecuzione` DESC) |
 | `enti-incasso/` | `codice` · `descrizione` · `tipo` · `centro_descrizione` | `codice` ASC |
@@ -167,8 +169,8 @@ Ogni riga è una `DistintaRow`:
   "importo_dichiarato": "1500.00",
   "data_conferma": null, "user_conferma": null,
   "lotti_ids": null, "meta": {},
-  "righe_totali": 3, "righe_registrabili": 2,
-  "totale_righe": "1500.00", "totale_registrabile": "1200.00", "scarto_dichiarato": "0.00"
+  "righe_totali": 3, "righe_abbinate": 2,
+  "totale_righe": "1500.00", "totale_abbinate": "1200.00", "scarto_dichiarato": "0.00"
 }
 ```
 
@@ -179,12 +181,13 @@ non «tutto è nostro»: è la stessa somma che il guard di validazione confront
 con `importo_dichiarato`. `scarto_dichiarato` è la differenza (`null` senza
 dichiarato).
 
-⚠️ **`righe_registrabili` / `totale_registrabile` contano le sole abbinate**
-(righe `is_postabile`): dal giro 2b registrando diventano movimento anche le
-sospese, quindi il nome racconta la regola di prima. A video la colonna si
-chiama già «Abbinate» (D-V-1, 2026-12-14). I campi diventano `righe_abbinate` /
-`totale_abbinato` dopo il rename del seed della colonna (R-DB-2 e R-V-1 del
-brief revisione pagamenti). Che cosa succede registrando lo dice l'anteprima.
+⚠️ **`righe_abbinate` / `totale_abbinate` contano le sole abbinate**
+(righe `is_postabile`): misurano a che punto è l'abbinamento della distinta, non
+che cosa diventa movimento registrando (dal giro 2b lo diventano anche le
+sospese). Che cosa succede registrando lo dice l'anteprima. Fino al 2026-12-14 i
+due campi si chiamavano `righe_registrabili` / `totale_registrabile` (D-V-1 (c),
+R-DB-2 e R-V-1 del brief revisione pagamenti): la colonna della lista è
+`righe_abbinate` (`ui.lista_colonna` 1271), «Abbinate».
 
 ⚠️ **`lotti_ids` è al plurale, ed è una correzione**: l'unico su
 `vendite_contabili_lotti` è `(lotto_id, contabile_id)`, quindi una distinta può
@@ -731,9 +734,35 @@ dicendo che cosa ne è stato.
 sola: dopo, `E_RIGA_CONTABILE_SCARTO_NON_CHIUDIBILE` (409, col motivo). Risponde
 `{ "riga": {…} }`.
 
+### `GET /api/v1/pagamenti/incassi-da-risolvere/`
+
+⭐ **Gli incassi rimasti aperti dopo la registrazione** (giro 2b, R-G2b-6), da
+`pagamenti.vw_incassi_da_risolvere` (`security_invoker`), lista
+`pagamenti.incassi_da_risolvere` (id 127). Chi entra lo decide la vista: le righe
+sotto una distinta registrata che si ripensano e non chiedono la fattura. Ne
+escono da sole quando si ripensano o, la scartata, quando lo scarto si chiude.
+È una **coda di lavoro**: nessuna data di partenza.
+
+Filtri: `situazione` ∈ `DA_ATTRIBUIRE` (denaro nostro, il cliente non si sa
+ancora) · `NON_NOSTRO` (scartata con lo scarto ancora aperto); fuori vocabolario
+è un `400`, non una lista vuota. `search` sulle colonne che il catalogo accende
+(`contabile_codice`, `riferimento_ente`, `motivo_sospeso`). Paginata.
+
+Colonne: `contabile_riga_id`, `contabile_id`, `contabile_codice`,
+`emittente_soggetto_ruolo_id`, `centro_riscossione_id`, `ente_incasso_id`,
+`data_contabile`, `riferimento_ente`, `data_pagamento`, `data_valuta`,
+`data_operazione`, `importo`, `motivo_sospeso`, `situazione`,
+`chiusura_scarto_blocco_reason(_key)`. Le ultime due il catalogo non le mostra:
+sono quelle che il registro delle azioni di riga nomina per «Chiudi lo scarto»
+(`CHIUDI_SCARTO_RIGA_CONTABILE`), vuote = si chiude, `NON_SCARTATA` sul denaro
+da attribuire. «Ripensa» è **sempre acceso**: ogni riga dell'elenco si ripensa
+(`ripensa/` sulla distinta `contabile_id`), e la lista non porta le colonne del
+ripensamento. ⚠️ La chiave della riga è `contabile_riga_id`, non `id`.
+
 ### Le azioni della riga registrata
 
-Ogni riga della lista porta, dalla superficie
+Ogni `RigaContabileRow` (le righe della distinta, la coda `righe/`, la riga singola;
+non `incassi-da-risolvere/`, che porta le sole due della chiusura) ha, dalla superficie
 `pagamenti.vw_vendite_contabili_righe_azioni` (R-G2b-12),
 `ripensamento_blocco_reason(_key)` e `chiusura_scarto_blocco_reason(_key)`: vuote =
 il gesto è ammesso. Il frontend le legge col BB `useAzioneRiga` dal registro
@@ -815,7 +844,8 @@ distinta era un **500**.
 catalogo degli stati). La coda seleziona le sole righe lavorabili
 (`righe_lavorabili IS TRUE`): dal giro 2b la bandiera è falsa anche sulla
 registrata, quindi le righe registrate non ci arrivano — si ripensano dal
-drawer della distinta.
+drawer della distinta o, se sono ancora aperte, dall'elenco
+[`incassi-da-risolvere/`](#get-apiv1pagamentiincassi-da-risolvere).
 
 ⭐ **La risposta porta anche il catalogo e la matrice di riga** (FE-4):
 `stati_riga` e `transizioni_riga` (`{ stato_da: [stato_a…] }`, ristretta ai
@@ -1415,6 +1445,7 @@ li solleva più nessuno.
 | `pagamenti.fn_posta_contabile(p_contabile_id, p_righe_abbinate, p_totale_abbinate, p_righe_sospese, p_totale_sospese)` | ⭐ **la madre della registrazione**: atomica, non solleva su `NULLA_DA_POSTARE`, chiude **sempre** |
 | `pagamenti.fn_ripensa_righe(p_contabile_id, p_ripensamenti, p_motivo, p_data_contabile)` · `fn_chiudi_scartata(p_contabile_riga_id, p_esito, p_nota)` | il ripensamento e la chiusura dello scarto (giro 2b) |
 | `pagamenti.vw_vendite_contabili_righe_azioni` | i motivi per cui «ripensa» e «chiudi lo scarto» sono spenti, per riga |
+| `pagamenti.vw_incassi_da_risolvere` | la sorgente di `incassi-da-risolvere/` (lista 127): il denaro rimasto aperto dopo la registrazione — `security_invoker` |
 | `pagamenti.fn_get_saldo_rata(p_scadenza_id, p_escludi_contabile_riga_id)` · `fn_get_saldo_fattura(p_fattura_id, p_escludi_contabile_riga_id)` · `fn_get_saldo_fattura_contabili(idem)` | i tre numeri, letti **solo** da `saldi_service`. Il secondo parametro sul documento dal 18/09 (P-6, `20260918-01/-02`) |
 | `pagamenti.fn_get_saldi_rate(p_scadenza_ids bigint[], p_escludi)` | ⭐ **il nucleo** dei saldi di rata (dal 17/09, P-3): la «porta 3» del backend — una chiamata con l'**array della pagina** (`get_saldi_rate`), mai `LATERAL` per riga e mai `NULL` per «tutte» (per quello c'è `vw_saldi_rate`). Una rata fuori perimetro è **zero righe**, non un errore |
 | `vendite.vw_fatture_scadenze_lista` | la sorgente di `rate/` (una riga per rata col documento, `security_invoker`): la lista 68 la pagina, i saldi arrivano dopo dal nucleo |
@@ -1440,6 +1471,9 @@ decisioni nella guida [gestione-dei-pagamenti](../../../guide/gestione-dei-pagam
   parametri** esistano nel catalogo di PostgreSQL.
 - **Collaudo a video**: [collaudo-in-app-incassi-distinte-e-sistemazioni.md](../../../dev/work-in-progress/collaudo-in-app-incassi-distinte-e-sistemazioni.md)
   — non parte finché `registra_distinta` non è assegnata a un profilo.
-- **Frontend**: `frontend/src/pagamenti/` (5 view, 3 drawer, 6 dialoghi — dal 17/09 il picker delle rate `RatePickerDialog`, singolo dal form e multiplo dalla toolbar delle righe);
+- **Frontend**: `frontend/src/pagamenti/` — le pagine in `views/`, drawer e dialoghi in `components/`
+  (il picker delle rate `RatePickerDialog` è singolo dal form e multiplo dalla
+  toolbar delle righe; `RipensaRigaDialog` e `ChiudiScartoDialog` si aprono dal
+  drawer della distinta e dall'elenco degli incassi da risolvere);
   i vocabolari copiati nel FE sono **solo** quelli senza catalogo
   (`vocabolari.js`); gli stati arrivano dal dettaglio.

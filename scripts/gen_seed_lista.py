@@ -389,6 +389,8 @@ WHITELIST_BE: dict[str, tuple] = {
                                       "RATE_FUORI_CAPIENZA_SORT_COLUMNS"),
     "pagamenti.rate": ("apps/pagamenti/db/pagamenti_repository.py", "RATE_SORT_COLUMNS"),
     "pagamenti.eccedenze": ("apps/pagamenti/db/pagamenti_repository.py", "ECCEDENZE_SORT_COLUMNS"),
+    "pagamenti.incassi_da_risolvere": ("apps/pagamenti/db/pagamenti_repository.py",
+                                       "INCASSI_DA_RISOLVERE_SORT_COLUMNS"),
     "pagamenti.sistemazioni_fattura": ("apps/pagamenti/db/pagamenti_repository.py",
                                        "SISTEMAZIONI_SORT_COLUMNS"),
     "pagamenti.canali_incasso": ("apps/pagamenti/db/pagamenti_repository.py",

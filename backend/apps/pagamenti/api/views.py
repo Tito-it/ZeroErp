@@ -38,6 +38,7 @@ from apps.pagamenti.db.pagamenti_repository import (
     DISTINTE_SORT_COLUMNS,
     ECCEDENZE_SORT_COLUMNS,
     ENTI_INCASSO_SORT_COLUMNS,
+    INCASSI_DA_RISOLVERE_SORT_COLUMNS,
     RATE_FUORI_CAPIENZA_SORT_COLUMNS,
     RATE_SORT_COLUMNS,
     RIGHE_SORT_COLUMNS,
@@ -985,6 +986,53 @@ class ApiRateFuoriCapienza(DomainAPIView):
             billing_account_id=qp_int_optional(
                 qp.get("billing_account_id"), "billing_account_id"
             ),
+            search=qp_str(qp.get("search")),
+            order_by=qp_str(qp.get("order_by")),
+            order_dir=qp_str(qp.get("order_dir")),
+            limit=limit,
+            offset=offset,
+        )
+        return success_response(data)
+
+
+class ApiIncassiDaRisolvere(DomainAPIView):
+    """GET /api/v1/pagamenti/incassi-da-risolvere/ — il denaro rimasto aperto dopo la registrazione."""
+
+    area_funzionale = AREA
+    is_search_endpoint = True
+    # ⭐ La lista `pagamenti.incassi_da_risolvere` (id 127, R-DB-1): ha il
+    #    perimetro emittente e non e' certificata multi-emittente, quindi chi
+    #    vede piu' di un'azienda ne sceglie una prima di entrare.
+    lista_codice = "pagamenti.incassi_da_risolvere"
+
+    @extend_schema(
+        operation_id="pagamenti_incassi_da_risolvere",
+        parameters=[
+            _PARAM_SEARCH,
+            OpenApiParameter(
+                name="situazione", type=str, location=OpenApiParameter.QUERY,
+                required=False,
+                description=(
+                    "DA_ATTRIBUIRE (denaro nostro, il cliente non si sa ancora) | "
+                    "NON_NOSTRO (scartato, lo scarto non e' ancora chiuso). "
+                    "Valore fuori vocabolario -> 400."
+                ),
+            ),
+            *parametri_ordinamento(INCASSI_DA_RISOLVERE_SORT_COLUMNS, senza="data_contabile", verso="desc"),
+            *parametri_finestra(),
+        ],
+        responses={200: _RISPOSTA_GENERICA},
+    )
+    # Scopo: Restituisce via GET gli incassi da risolvere del perimetro.
+    # ⚠️ Ogni riga porta anche `chiusura_scarto_blocco_reason(_key)`, che il
+    #    catalogo non mostra: accendono «Chiudi lo scarto» dal registro delle
+    #    azioni di riga. «Ripensa» e' sempre acceso: la vista contiene le sole
+    #    righe che si ripensano.
+    def get(self, request: Request) -> JsonResponse:
+        qp = request.query_params
+        limit, offset = pagina_da_query(qp)
+        data = pagamenti_service.list_incassi_da_risolvere(
+            situazione=qp_str_upper(qp.get("situazione")),
             search=qp_str(qp.get("search")),
             order_by=qp_str(qp.get("order_by")),
             order_dir=qp_str(qp.get("order_dir")),

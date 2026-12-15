@@ -48,6 +48,9 @@ Indice test eseguiti:
 31) ChiudiScartoApiTests.test_senza_idempotency_key_rifiutata
 32) ChiudiScartoApiTests.test_il_payload_arriva_al_service
 33) ChiudiScartoApiTests.test_lo_stesso_cancello_della_registrazione
+34) IncassiDaRisolvereApiTests.test_la_rotta_esiste
+35) IncassiDaRisolvereApiTests.test_i_parametri_arrivano_al_service
+36) IncassiDaRisolvereApiTests.test_la_lista_dichiara_il_suo_codice
 """
 
 from datetime import date
@@ -683,3 +686,42 @@ class ChiudiScartoApiTests(JwtMockedApiTest):
             with self.subTest(vista.__name__):
                 self.assertEqual(vista.post_permission, ApiDistintaRegistra.post_permission)
         self.assertEqual(ApiDistintaRegistra.post_permission, "registra_distinta")
+
+
+class IncassiDaRisolvereApiTests(JwtMockedApiTest):
+    """Giro 2b, R-G2b-6 — l'elenco degli incassi da risolvere."""
+    come_super_admin = True
+
+    def setUp(self) -> None:
+        super().setUp()
+        cache.clear()
+        self.client = Client()
+
+    def test_la_rotta_esiste(self):
+        self.assertEqual(
+            reverse("pagamenti-incassi-da-risolvere"),
+            "/api/v1/pagamenti/incassi-da-risolvere/",
+        )
+
+    # Scopo: la situazione arriva in maiuscolo (la normalizza la view, il
+    #        vocabolario lo giudica il service), ricerca e ordinamento intatti.
+    @_AUTH
+    @patch("apps.pagamenti.api.views.pagamenti_service.list_incassi_da_risolvere")
+    def test_i_parametri_arrivano_al_service(self, mocked, _auth):
+        mocked.return_value = {"count": 0, "results": []}
+        response = self.client.get(
+            "/api/v1/pagamenti/incassi-da-risolvere/"
+            "?situazione=non_nostro&search=CNT&order_by=importo&order_dir=asc"
+        )
+        self.assertEqual(response.status_code, 200)
+        kwargs = mocked.call_args.kwargs
+        self.assertEqual(kwargs["situazione"], "NON_NOSTRO")
+        self.assertEqual(kwargs["search"], "CNT")
+        self.assertEqual((kwargs["order_by"], kwargs["order_dir"]), ("importo", "asc"))
+
+    # Scopo: ⭐ il codice della lista e' quello del catalogo (id 127): e' lui
+    #        che accende il cancello del perimetro emittente e la partenza
+    #        (ordinamento e misura) dal preset.
+    def test_la_lista_dichiara_il_suo_codice(self):
+        from apps.pagamenti.api.views import ApiIncassiDaRisolvere
+        self.assertEqual(ApiIncassiDaRisolvere.lista_codice, "pagamenti.incassi_da_risolvere")

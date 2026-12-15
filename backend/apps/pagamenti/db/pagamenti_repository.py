@@ -89,9 +89,9 @@ _TOTALI_LATERAL = """
     LEFT JOIN LATERAL (
         SELECT
             count(*)::int                                          AS righe_totali,
-            count(*) FILTER (WHERE rs.is_postabile)::int           AS righe_registrabili,
+            count(*) FILTER (WHERE rs.is_postabile)::int           AS righe_abbinate,
             COALESCE(sum(r.importo), 0)                            AS totale_righe,
-            COALESCE(sum(r.importo) FILTER (WHERE rs.is_postabile), 0) AS totale_registrabile
+            COALESCE(sum(r.importo) FILTER (WHERE rs.is_postabile), 0) AS totale_abbinate
           FROM pagamenti.vendite_contabili_righe r
           JOIN pagamenti.vendite_contabili_righe_stati rs ON rs.id = r.stato_id
          WHERE r.contabile_id = c.id
@@ -123,6 +123,13 @@ _RICERCA_RIGHE_DISTINTA = RicercaFull("pagamenti.distinta_righe", _RICERCA_RIGA)
 _RICERCA_RATE_FUORI_CAPIENZA = RicercaFull(
     "pagamenti.rate_fuori_capienza", ("fattura_numero", "numero_documento"),
 )
+# ⭐ Gli incassi da risolvere (R-G2b-6): tre colonne semplici della vista,
+#    forma a TUPLA come le rate fuori capienza.
+_RICERCA_INCASSI_DA_RISOLVERE = RicercaFull("pagamenti.incassi_da_risolvere", (
+    "contabile_codice",
+    "riferimento_ente",
+    "motivo_sospeso",
+))
 _RICERCA_ECCEDENZE = RicercaFull("pagamenti.eccedenze", {
     "cliente_ragione_sociale": "srd.ragione_sociale_completa",
     "fattura_numero": "v.fattura_numero",
@@ -218,9 +225,9 @@ _DISTINTA_SELECT = """
         lot.lotti_ids,
         c.meta,
         tot.righe_totali,
-        tot.righe_registrabili,
+        tot.righe_abbinate,
         tot.totale_righe,
-        tot.totale_registrabile,
+        tot.totale_abbinate,
         -- Lo scarto esiste solo se qualcuno ha dichiarato un totale: NULL non
         -- e' zero, e mostrare «scarto 0» dove nessuno ha dichiarato niente
         -- direbbe che la distinta quadra quando non c'e' niente da quadrare.
@@ -662,6 +669,20 @@ RATE_FUORI_CAPIENZA_SORT_COLUMNS: dict[str, str] = {
     "importo_rata": "importo_rata",
     "fattura_numero": "fattura_numero",
     "numero_documento": "(fattura_numero, serie)",
+}
+
+# Colonne ordinabili dell'elenco degli incassi da risolvere (lista
+# `pagamenti.incassi_da_risolvere`, id 127): le otto colonne `ordinabile` del
+# seed, tutte colonne della vista. `motivo_sospeso` e `azioni` non ordinano.
+INCASSI_DA_RISOLVERE_SORT_COLUMNS: dict[str, str] = {
+    "contabile_codice": "contabile_codice",
+    "data_contabile": "data_contabile",
+    "situazione": "situazione",
+    "importo": "importo",
+    "riferimento_ente": "riferimento_ente",
+    "data_pagamento": "data_pagamento",
+    "data_valuta": "data_valuta",
+    "data_operazione": "data_operazione",
 }
 
 # Colonne ordinabili dell'elenco delle RATE (lista `pagamenti.rate`, id 68 —
@@ -1913,6 +1934,53 @@ class PagamentiRepository:
         return lista_paginata(
             select_sql=(
                 f"SELECT v.* FROM pagamenti.vw_rate_fuori_capienza v {where_clause}"  # noqa: S608 — WHERE da frammenti letterali + colonne _RICERCA_RATE_FUORI_CAPIENZA, valori come parametri
+            ),
+            params=params,
+            order_clause=ordinamento,
+            limit=limit,
+            offset=offset,
+        )
+
+    # Scopo: Gli incassi rimasti aperti dopo la registrazione (R-G2b-6):
+    #        il denaro nostro da attribuire e lo scarto non ancora chiuso.
+    # ⭐ Chi entra nell'elenco lo decide la vista (`vw_incassi_da_risolvere`,
+    #    `security_invoker`): la stessa check con cui il ripensamento rifiuta.
+    #    Qui non si ripete nessuna regola sullo stato della riga.
+    # ⭐ Le due colonne della chiusura dello scarto
+    #    (`chiusura_scarto_blocco_reason(_key)`) viaggiano con la riga anche se
+    #    il catalogo non le mostra: sono quelle che il registro delle azioni di
+    #    riga nomina per «Chiudi lo scarto» (`CHIUDI_SCARTO_RIGA_CONTABILE`).
+    def list_incassi_da_risolvere(
+        self,
+        *,
+        situazione: str | None = None,
+        search: str | None = None,
+        order_by: str,
+        order_dir: str | None,
+        limit: int,
+        offset: int,
+    ) -> tuple[list[dict[str, Any]], int]:
+        self._guard_canale_sistema("list_incassi_da_risolvere")
+
+        conditions: list[str] = []
+        params: list[Any] = []
+        if situazione is not None:
+            conditions.append("v.situazione = %s")
+            params.append(situazione)
+        add_ricerca_full_condition(conditions, params, search, _RICERCA_INCASSI_DA_RISOLVERE)
+        where_clause = ("WHERE " + " AND ".join(conditions)) if conditions else ""
+
+        ordinamento = sql_order_clause(
+            order_by, order_dir,
+            colonne=INCASSI_DA_RISOLVERE_SORT_COLUMNS,
+            default="data_contabile",
+            tiebreak="contabile_riga_id",
+            default_desc=True,
+        )
+
+        return lista_paginata(
+            select_sql=(
+                f"SELECT v.* FROM pagamenti.vw_incassi_da_risolvere v {where_clause}"  # noqa: S608 — WHERE da frammenti letterali + colonne _RICERCA_INCASSI_DA_RISOLVERE, valori come parametri
             ),
             params=params,
             order_clause=ordinamento,

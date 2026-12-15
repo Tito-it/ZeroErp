@@ -99,6 +99,8 @@ export const NAV_ICONS = Object.freeze({
   // `pi-pause` = messa da parte in attesa di risoluzione.
   CODA_ABBINARE: 'pi pi-link',
   CODA_SOSPESE: 'pi pi-pause',
+  // Il denaro registrato di cui non si sa ancora la destinazione.
+  INCASSI_DA_RISOLVERE: 'pi pi-receipt',
   RATE_FUORI_CAPIENZA: 'pi pi-exclamation-triangle',
   ECCEDENZE: 'pi pi-money-bill',
   CANALI_INCASSO: 'pi pi-building-columns',
@@ -426,13 +428,15 @@ export const DOMAIN_MENUS = {
   ],
   // ⭐ Dominio INCASSI. L'ordine e' il PERCORSO del denaro, non l'alfabeto: si
   // apre una distinta, si abbinano le sue righe alle rate, e quello che non
-  // torna finisce nei due elenchi in fondo.
+  // torna finisce negli elenchi dopo le code.
   // ⭐ «Da abbinare» e «sospese» sono DUE PORTE DELLA STESSA LISTA (Q-4 -> c):
   // stesso seed a catalogo, filtro diverso — due mestieri, non due schermate.
   'pagamenti': [
     { key: 'distinte', icon: NAV_ICONS.DISTINTE, to: '/pagamenti/distinte' },
     { key: 'coda-abbinare', icon: NAV_ICONS.CODA_ABBINARE, to: '/pagamenti/righe/da-abbinare' },
     { key: 'coda-sospese', icon: NAV_ICONS.CODA_SOSPESE, to: '/pagamenti/righe/sospese' },
+    // Dopo le code: qui la distinta e' gia' registrata, e la riga si ripensa.
+    { key: 'incassi-da-risolvere', icon: NAV_ICONS.INCASSI_DA_RISOLVERE, to: '/pagamenti/incassi-da-risolvere' },
     { key: 'rate-fuori-capienza', icon: NAV_ICONS.RATE_FUORI_CAPIENZA, to: '/pagamenti/rate-fuori-capienza' },
     { key: 'eccedenze', icon: NAV_ICONS.ECCEDENZE, to: '/pagamenti/eccedenze' },
     // ⚠️ Ultima voce di proposito: e' CONFIGURAZIONE, non lavoro di giornata —

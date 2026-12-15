@@ -66,7 +66,7 @@ vi.mock('../api/pagamenti', () => ({
 }))
 
 const {
-  VERBO_TRANSIZIONE_RIGA, useAzioniRigaContabile,
+  VERBO_TRANSIZIONE_RIGA, useAzioniRigaContabile, useAzioniRigaRegistrata,
 } = await import('./useAzioniRigaContabile')
 
 // Il catalogo e la matrice come li consegna il backend dopo D20-e (strada b).
@@ -267,6 +267,41 @@ describe('useAzioniRigaContabile — i fatti della testata cambiano le voci', ()
   it('in sola lettura non c\'e\' nessuna voce: e\' un permesso, si nasconde', () => {
     const { buildRowActions } = fabbrica({ readonly: () => true })
     expect(buildRowActions(riga('DA_ABBINARE'))).toEqual([])
+  })
+})
+
+// L'elenco degli incassi da risolvere usa la fabbrica da sola: la riga non ha
+// `stato_codice` ne' le colonne del ripensamento (la vista tiene gia' le sole
+// righe che si ripensano).
+describe('useAzioniRigaRegistrata — i due gesti, senza la testata', () => {
+  const daAttribuire = {
+    contabile_riga_id: 7,
+    situazione: 'DA_ATTRIBUIRE',
+    chiusura_scarto_blocco_reason: 'NON_SCARTATA',
+    chiusura_scarto_blocco_reason_key: 'pagamenti.righe.chiudi_scarto_reason.non_scartata',
+  }
+
+  it('sul denaro da attribuire Ripensa e\' acceso, Chiudi lo scarto spento col motivo', () => {
+    lingua = 'it'
+    const onRipensa = vi.fn()
+    const { azioniRigaRegistrata } = useAzioniRigaRegistrata({ onRipensa, onChiudiScarto: vi.fn() })
+    const voci = azioniRigaRegistrata(daAttribuire)
+    expect(chiavi(voci)).toEqual(['ripensa', 'chiudi-scarto'])
+    expect(voci.map((v) => v.action)).toEqual(['registra_distinta', 'registra_distinta'])
+    expect(voce(voci, 'ripensa').disabled).toBe(false)
+    voce(voci, 'ripensa').command()
+    expect(onRipensa).toHaveBeenCalledWith(daAttribuire)
+    expect(voce(voci, 'chiudi-scarto').disabled).toBe(true)
+    expect(voce(voci, 'chiudi-scarto').tooltip)
+      .toBe(risolvi('pagamenti.righe.chiudi_scarto_reason.non_scartata'))
+  })
+
+  it('sulla scartata aperta sono accesi tutti e due', () => {
+    const { azioniRigaRegistrata } = useAzioniRigaRegistrata({ onRipensa: vi.fn(), onChiudiScarto: vi.fn() })
+    const voci = azioniRigaRegistrata({
+      contabile_riga_id: 8, situazione: 'NON_NOSTRO', chiusura_scarto_blocco_reason: null,
+    })
+    expect(voci.every((v) => v.disabled === false)).toBe(true)
   })
 })
 

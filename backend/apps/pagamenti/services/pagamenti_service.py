@@ -51,6 +51,7 @@ from apps.pagamenti.services._helpers import (
 from apps.pagamenti.db.pagamenti_repository import (
     DISTINTA_RIGHE_SORT_COLUMNS,
     DISTINTE_SORT_COLUMNS,
+    INCASSI_DA_RISOLVERE_SORT_COLUMNS,
     RATE_FUORI_CAPIENZA_SORT_COLUMNS,
     RIGHE_SORT_COLUMNS,
     PagamentiRepository,
@@ -167,6 +168,11 @@ CODE_RIGHE: dict[str, tuple[str, ...]] = {
 
 # I due motivi per cui una rata esce dalla banda di capienza.
 MOTIVI_FUORI_CAPIENZA: tuple[str, ...] = ("SOVRA_INCASSATA", "MOVIMENTO_CONTRARIO")
+
+# Le due situazioni di un incasso da risolvere (R-G2b-6), specchio del `CASE`
+# di `pagamenti.vw_incassi_da_risolvere`: DA_ATTRIBUIRE (denaro nostro, cliente
+# ignoto) e NON_NOSTRO (scartata con lo scarto ancora aperto).
+SITUAZIONI_INCASSO_DA_RISOLVERE: tuple[str, ...] = ("DA_ATTRIBUIRE", "NON_NOSTRO")
 
 # Campi della testata che una persona compila. ⛔ Lo stato non e' qui: quello e'
 # un'azione, e ha il suo endpoint.
@@ -1188,6 +1194,46 @@ def list_coda_righe(
         "stati_riga": repository.list_stati_riga(),
         "transizioni_riga": _transizioni_richiedibili(grafo_riga, STATI_RIGA_RICHIEDIBILI),
     }
+
+
+# Scopo: Gli incassi rimasti aperti dopo la registrazione (R-G2b-6): il
+#        denaro da attribuire e gli scarti non chiusi, di tutte le distinte
+#        registrate del perimetro.
+# ⭐ E' una coda di lavoro: niente data di partenza (le code non hanno il
+#    pavimento delle liste), ogni riga resta finche' qualcuno non la risolve.
+def list_incassi_da_risolvere(
+    *,
+    situazione: str | None = None,
+    search: str | None = None,
+    order_by: str | None = None,
+    order_dir: str | None = None,
+    limit: int = DEFAULT_LIMIT,
+    offset: int = 0,
+) -> dict[str, Any]:
+    # Fail-fast sul vocabolario chiuso: una situazione inventata darebbe una
+    # lista vuota, indistinguibile da «non c'e' niente da risolvere».
+    validate_enum_param(
+        situazione, allowed=SITUAZIONI_INCASSO_DA_RISOLVERE, param_name="situazione",
+        error_code=E_VALIDAZIONE, function_name=f"{_FN}.list_incassi_da_risolvere",
+    )
+    order_by, order_dir = validate_order_params(
+        order_by or "data_contabile",
+        order_dir or "desc",
+        allowed_columns=frozenset(INCASSI_DA_RISOLVERE_SORT_COLUMNS),
+        error_code=E_VALIDAZIONE,
+        function_name=f"{_FN}.list_incassi_da_risolvere",
+    )
+
+    repository = PagamentiRepository()
+    results, total = repository.list_incassi_da_risolvere(
+        situazione=situazione,
+        search=search,
+        order_by=order_by,
+        order_dir=order_dir,
+        limit=limit,
+        offset=offset,
+    )
+    return pagina_con_totale(results, total)
 
 
 # Scopo: Le rate uscite dalla banda di capienza.
