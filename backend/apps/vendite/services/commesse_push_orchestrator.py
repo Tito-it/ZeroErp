@@ -31,7 +31,12 @@ from django.db import connection
 from apps.vendite.db.commesse_repository import CommesseRepository
 from apps.vendite.services.commesse_source_handlers import BaseSourceHandler, HandlerResult
 
-_LOCK_KEY = "commesse_push_orchestrator"
+# La chiave del lucchetto, nella forma a due argomenti di linee-guida-sql §5b:
+# lo spazio dei nomi e il perimetro (il push e' uno solo per tutto il database).
+# ⛔ Presa e rilascio usano la STESSA espressione: se divergono, il lucchetto di
+#    sessione non si rilascia e ogni push successivo e' SKIPPED.
+_LOCK_CHIAVE_SQL = "hashtext(%s), hashtext(%s)"
+_LOCK_PARAMETRI = ("vendite.commesse_push", "globale")
 
 
 @dataclass
@@ -78,7 +83,7 @@ class CommessaPushOrchestrator:
         """Tenta di acquisire un advisory lock session-level. Ritorna False se già acquisito."""
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT pg_try_advisory_lock(hashtext(%s))", [_LOCK_KEY]
+                f"SELECT pg_try_advisory_lock({_LOCK_CHIAVE_SQL})", _LOCK_PARAMETRI,
             )
             row = cursor.fetchone()
         return bool(row and row[0])
@@ -88,7 +93,7 @@ class CommessaPushOrchestrator:
         """Rilascia l'advisory lock session-level."""
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT pg_advisory_unlock(hashtext(%s))", [_LOCK_KEY]
+                f"SELECT pg_advisory_unlock({_LOCK_CHIAVE_SQL})", _LOCK_PARAMETRI,
             )
 
     def _resolve_handlers(self, source_types: list[str] | None) -> list[BaseSourceHandler]:

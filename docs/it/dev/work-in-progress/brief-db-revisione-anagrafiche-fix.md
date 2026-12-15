@@ -2,7 +2,7 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-15
 
-**Riparte: il team BE/FE con le richieste del §7.5 e del §7.6 (righe 6-sexies e 6-decies); lato DB il debito residuo sulle chiavi dei lucchetti (riga 6-terdecies, §7.8), in una sessione nuova e col via di Tid, e la corsa a due sessioni per F4 e F5 (riga 6-duodecies).
+**Riparte: la sessione DB con R-DB-ISCR (riga 6-quaterdecies), e decide lei D12 (§7.6; Tid, 2026-12-15): il modulo dell'iscrizione da sé è rotto dal lotto 5, perché il backend chiama per nome `fn_utility_aperte_iscrizione`, chiusa all'app. Le richieste al team BE/FE dei §7.3, §7.5 e §7.6 e K5 (§7.8) sono evase e committate il 2026-12-15. Restano, lato DB, il debito residuo sulle chiavi dei lucchetti (riga 6-terdecies, §7.8), in una sessione nuova e col via di Tid, e la corsa a due sessioni per F4 e F5 (riga 6-duodecies).
 Il lotto 6 (D5, D6: F3, F4, F5, F12, F13 e il resto di F7: `20261214-50` … `-55`, §7.7) è scritto, provato, verificato con `/verifica-db`, applicato su dbdev coi pgTAP verdi e la doc rigenerata, e committato il 2026-12-15.
 Il lotto 5 (D1, D8, D9: `20261214-47` e `-48`, §7.6) è scritto, provato, verificato con `/verifica-db`, applicato su dbdev coi pgTAP verdi come app e la doc rigenerata, e committato il 2026-12-14; con lui `test-funzioni-interne-riservate-v1` diventa verde.
 Il lotto 4 (D3, D4, D7: `20261214-39` … `-43` e `-46`, §7.5) è scritto, provato, verificato con `/verifica-db`,
@@ -34,14 +34,15 @@ punti del §3 sono verificati.
 | 6-terdecies | sessione DB, nuova | Il debito residuo sulle chiavi dei lucchetti: la copia in `vendite` e le forme fuori regola (Tid, 2026-12-15: «a breve lo facciamo») | §7.8 | il via di Tid (il lotto 6 è committato) |
 | 6-quinquies | ~~`/verifica-db`~~ | ~~Il lotto 4, in una sessione nuova~~ ✅ 2026-12-14 | §7.5 | — |
 | 6-bis | Tid | L'apply di ogni lotto, i suoi pgTAP su dbdev come app, la doc rigenerata: ✅ lotti 1 … 3 il 2026-12-14, committati in `73c0a7223`; ✅ lotto 4 il 2026-12-14 (apply, i pgTAP del §7.5 verdi come app, doc rigenerata, commit) | §7 | — |
-| 6-ter | team BE | La richiesta del §7.3: il catalogo delle policy rigenerato, il suggerimento allineato | §7.3 | — (i lotti 1 … 3 sono committati) |
+| 6-ter | team BE | ~~La richiesta del §7.3: il catalogo delle policy rigenerato, il suggerimento allineato~~ ✅ 2026-12-15 | §7.3 | — |
 | 6-septies | ~~Tid~~ ✅ 2026-12-14 | Lotto 5: D8 (le tre funzioni dei lucchetti restano dell'app?) e D9 (come si adeguano i pgTAP che chiamano una funzione chiusa) | §7.6 | — |
 | 6-octies | ~~`/verifica-db`~~ | ~~Il lotto 5, in una sessione nuova~~ ✅ 2026-12-14 | §7.6 | — |
 | 6-nonies | ~~Tid~~ | ~~Lotto 5: apply, `db-ci-apply`, i sette pgTAP del §7.6 su dbdev come app, doc rigenerata, commit~~ ✅ 2026-12-14 | §7.6 | — |
-| 6-decies | team BE/FE | La richiesta del §7.6: chi chiama per nome le undici funzioni chiuse | §7.6 | — (il lotto 5 è applicato e committato il 2026-12-14) |
-| 6-sexies | team BE/FE | La richiesta del §7.5: il codice nuovo, la colonna nel pannello, i lettori degli stati di fornitura, `fn_cliente_del_pdp` | §7.5 | — (il lotto 4 è applicato e committato il 2026-12-14) |
+| 6-decies | team BE/FE | ~~La richiesta del §7.6: chi chiama per nome le undici funzioni chiuse~~ ✅ censite il 2026-12-15: una sola, e torna al DB (riga 6-quaterdecies) | §7.6 | — |
+| 6-quaterdecies | sessione DB | R-DB-ISCR: il modulo dell'iscrizione non ha più una lettura delle utility aperte | §7.6, «Esito» | — (D12 la decide la sessione DB) |
+| 6-sexies | team BE/FE | ~~La richiesta del §7.5: il codice nuovo, la colonna nel pannello, i lettori degli stati di fornitura, `fn_cliente_del_pdp`~~ ✅ 2026-12-15 | §7.5 | — |
 
-**Decisioni aperte di Tid**: nessuna. (D10 e D11 decise il 2026-12-15, §7.7; D8 e D9 decise il 2026-12-14, §7.6; D1 … D4, F1 e F6 decise il 2026-12-13; D5, D6 e D7 il 2026-12-14; le forme di F2 e F11 il 2026-12-14, §7.3.) **Da committare**: niente. Sono committati: il lotto 6 (§7.7) il 2026-12-15; il lotto 5 (§7.6) il 2026-12-14; il lotto 4 (§7.5) il 2026-12-14; la documentazione del §1 in `d3edf8b0b`, il giro di F6 in `6e7b42776`, la metà BE del §6.4 in `fba74400a`, i lotti 1 … 3 con i pgTAP del §2.1 e le correzioni del §3 in `73c0a7223`.
+**Decisioni aperte di Tid**: nessuna. D12 (§7.6, «Esito»), come torna al backend la lettura delle utility aperte all'iscrizione, Tid la lascia alla sessione DB (2026-12-15). (D10 e D11 decise il 2026-12-15, §7.7; D8 e D9 decise il 2026-12-14, §7.6; D1 … D4, F1 e F6 decise il 2026-12-13; D5, D6 e D7 il 2026-12-14; le forme di F2 e F11 il 2026-12-14, §7.3.) **Da committare**: niente. Sono committati: il giro BE/FE (le etichette del pannello, K5 col suo test) il 2026-12-15; il lotto 6 (§7.7) il 2026-12-15; il lotto 5 (§7.6) il 2026-12-14; il lotto 4 (§7.5) il 2026-12-14; la documentazione del §1 in `d3edf8b0b`, il giro di F6 in `6e7b42776`, la metà BE del §6.4 in `fba74400a`, i lotti 1 … 3 con i pgTAP del §2.1 e le correzioni del §3 in `73c0a7223`.
 
 **Brief vicini verificati**:
 * `work-done/2026/brief-db-accessi-area-clienti` possedeva vesti, iscrizione e porte: è archiviato dal 2026-12-12,
@@ -94,7 +95,7 @@ punti del §3 sono verificati.
   - [x] Lotti 1 … 3: `/verifica-db` — 2026-12-14 (§7.4)
   - [x] Lotti 1 … 3: commit (Tid) — `73c0a7223`. ⚠️ Contiene anche `test-funzioni-interne-riservate-v1`, rosso in
     CI fino al lotto 5
-  - [ ] Lotto 3: il catalogo delle policy BE rigenerato e il suggerimento allineato (team BE, §7.3)
+  - [x] Lotto 3: il catalogo delle policy BE rigenerato e il suggerimento allineato (team BE, §7.3) — 2026-12-15
   - [x] Lotto 4, il soggetto da verificare e gli stati di fornitura (D3, D4) — 2026-12-14, scritto e provato sullo
     scratch (§7.5)
   - [x] Lotto 4: D7 decisa, la variante (2), «si cambia finché nessun cliente è nello stato» — 2026-12-14 (Tid);
@@ -102,7 +103,7 @@ punti del §3 sono verificati.
   - [x] Lotto 4: `/verifica-db` — 2026-12-14 (§7.5, «Verifica»)
   - [x] Lotto 4: apply, pgTAP su dbdev come app, doc rigenerata — 2026-12-14 (Tid)
   - [x] Lotto 4: commit — 2026-12-14
-  - [ ] Lotto 4: la richiesta al team BE/FE (§7.5)
+  - [x] Lotto 4: la richiesta al team BE/FE (§7.5) — 2026-12-15
   - [x] Lotto 5, le funzioni interne (D1: F8) — 2026-12-14
     - [x] Il censimento sul catalogo di dbdev: 11 funzioni da chiudere, 3 sospese su D8 — 2026-12-14 (§7.6)
     - [x] D8 e D9, come proposte — 2026-12-14 (Tid)
@@ -110,7 +111,8 @@ punti del §3 sono verificati.
     - [x] Lotto 5: `/verifica-db`, in una sessione nuova — 2026-12-14 (§7.6, «La verifica»)
     - [x] Lotto 5: apply, `db-ci-apply`, i sette pgTAP del §7.6 su dbdev come app, doc rigenerata — 2026-12-14 (Tid)
     - [x] Lotto 5: commit — 2026-12-14
-    - [ ] Lotto 5: la richiesta al team BE/FE (§7.6)
+    - [x] Lotto 5: la richiesta al team BE/FE (§7.6) — 2026-12-15, il censimento
+    - [ ] Lotto 5: R-DB-ISCR, la lettura delle utility aperte di nuovo raggiungibile dal modulo (D12, §7.6)
   - [ ] Lotto 6, i lucchetti (F3, F4, F5, F12, F13) e gli altri COMMENT di F7
     - [x] Scritto e provato sullo scratch, coi tre pgTAP di forma e le pagine — 2026-12-15 (§7.7)
     - [x] Le pagine `manual/`: 4 nuove, 20 aggiornate, tre note, due guide e `linee-guida-sql` §5b — 2026-12-15
@@ -125,7 +127,7 @@ punti del §3 sono verificati.
     - [ ] K1: la chiave della coppia registro in una funzione sola
     - [ ] K2: la coppia prendi/rilascia dei job
     - [ ] K3, K4: le due funzioni DB con la chiave a un argomento
-    - [ ] K5: la richiesta al team BE
+    - [x] K5: la richiesta al team BE — 2026-12-15 (§7.8)
   - [x] F6: i lock delle sei colonne col codice del loro significato — 2026-12-14, scritto e provato sullo scratch (§6)
   - [x] F6: apply, pgTAP su dbdev come app, doc rigenerata — 2026-12-14 (Tid); su dbdev i sei lucchetti portano i
     codici nuovi (`dbops.vw_non_editable_fields`)
@@ -563,6 +565,10 @@ Nient'altro. Il backend non cambia oggi l'azienda di un conto già nato: l'unico
 (`emittenti_fiscali_repository.py`, `imposta_predefinita`) tocca la riga predefinita, che il guard non giudica.
 Il riuso della veste di F2 non cambia ciò che il backend riceve: lui cerca già la veste prima di invitare.
 
+**Esito (team BE/FE, 2026-12-15)**: niente da modificare. `error_policies_generated.py` porta già la descrizione
+nuova di `E_VESTE_AZIENDA_SENZA_CONTO` (rigenerato con un giro precedente; `--check` pulito).
+`error_messages_fallback.py` riporta solo la frase, non il suggerimento.
+
 ### 7.4 `/verifica-db` dei lotti 1 … 3 (2026-12-14)
 
 Sui file non applicati (nessun `20261214-*` è nel `databasechangelog` di dbdev né dello scratch). Corretto:
@@ -723,6 +729,19 @@ rigenerata; committato lo stesso giorno.
 4. D4/M3: confermare che `anagrafiche.fn_cliente_del_pdp` non ha chiamanti nel backend (da DB non si vede).
 5. D3: niente da cambiare. Il backend legge già la check per proporre la verifica, e ora la propone al
    SUPER_ADMIN anche sul soggetto che nessuna azienda serve.
+
+**Esito (team BE/FE, 2026-12-15, `dev/backend-tid`)**:
+1. ✅ `E_STATO_CLIENTE_FORNITURA_IN_USO` è già in `error_policies_generated.py` e, senza segnaposto, in
+   `error_messages_fallback.py`; `--check` pulito, `test_error_policies_divergenza_db` verde.
+2. ✅ L'etichetta `config_panel.campi.fornitura` in `it.json` e `en.json`. Il pannello legge le colonne dal catalogo:
+   nient'altro da scrivere. Nello stesso giro, col via di
+   Tid, le etichette di quattro colonne di `pagamenti` che tenevano rosso `test_config_panel_registro_db`:
+   `nascita_ammessa`, `is_registrata` (`vendite_contabili_stati`), `ha_movimento`,
+   `codice_interno_alla_registrazione` (`vendite_contabili_righe_stati`).
+3. ✅ Cercato per valore in `backend/`, `frontend/src` e `scripts/`: nessuno ripete l'elenco. L'unico posto coi codici
+   di stato è `STATO_CLIENTE_MAP` (`frontend/src/core/utils/severity.js`), che dà il colore del tag a ogni stato e non
+   dice quali sono una fornitura: non dipende dalla colonna.
+4. ✅ `fn_cliente_del_pdp` non ha chiamanti in `backend/` né in `frontend/src`.
 
 ### 7.6 Lotto 5 — le funzioni interne di `anagrafiche` (D1: F8; 2026-12-14)
 
@@ -889,6 +908,27 @@ le chiama passa dal verbo o dalla check pubblica:
 
 Se una lettura non ha un verbo che la porti, la richiesta torna al DB.
 
+**Esito (team BE/FE, 2026-12-15, `dev/backend-tid`)**: le undici cercate per nome in `backend/` e `frontend/src`. Dieci
+non hanno chiamanti (le altre citazioni sono commenti). **Una sì, e non ha un verbo che la porti**:
+
+* `IscrizioniRepository.utility_aperte` (`backend/apps/anagrafiche/db/iscrizioni_repository.py`) legge
+  `fn_utility_aperte_iscrizione` per il modulo della porta, `GET /api/v1/auth/iscrizione/modulo/`. La legge chi si
+  iscrive **prima** di scrivere la domanda: `fn_registra_iscrizione` è una scrittura e non la sostituisce. Il
+  censimento del lotto, fatto sui soli chiamanti del catalogo, non poteva vederla; la pagina `manual/` della funzione
+  però nomina il modulo fra i lettori («La legge il modulo della porta»).
+* **Effetto su dbdev**: `permesso negato per la funzione fn_utility_aperte_iscrizione`. La pagina d'iscrizione non
+  riceve il modulo, e il link «Iscriviti» del login chiama lo stesso endpoint. `test_iscrizione_da_se_db`: 3 errori su
+  13, tutti i casi che chiedono il modulo.
+
+**R-DB-ISCR, la richiesta al DB.** Il backend non cambia: con (a) la chiamata di oggi torna a funzionare.
+
+| # | Decisione | Strade |
+| --- | --- | --- |
+| D12 | Come torna al backend la lettura delle utility aperte (rivede D1 per questa sola funzione) | (a) `fn_utility_aperte_iscrizione` torna eseguibile dall'app, col motivo nel COMMENT, come i lucchetti di D8: è una lettura pubblica del modulo, gira coi diritti di chi chiama e non dà dati di clienti. Si toccano le sedi di §11.8 (un forward nuovo col `GRANT`, `v_fn_riservate`, `provision_zeroerp.sql`), i casi di `test-funzioni-interne-riservate-v1`, `test-utility-aperte-iscrizione-v1` (che torna a girare come app) e la pagina `manual/`. (b) una funzione pubblica nuova che chiama questa: un secondo nome per la stessa lettura. Il team BE/FE raccomanda **(a)**. Decide la sessione DB (Tid, 2026-12-15) |
+
+⛔ Scartata: rileggere `emittenti_fiscali_utilities` con una query del backend. Sarebbe una seconda copia della regola
+che `fn_registra_iscrizione` applica alla domanda, e il modulo potrebbe proporre un'utility che la domanda rifiuta.
+
 ### 7.7 Lotto 6 — i lucchetti di filiali, porte e catena; gli altri COMMENT (D5, D6: F3, F4, F5, F12, F13; F7; dal 2026-12-15)
 
 **Guide e note** (`scripts/guide_coinvolte.py` sui 13 oggetti, 2026-12-15): `gestione-conti-bancari`,
@@ -1022,6 +1062,11 @@ coincidono. Si fa in una sessione nuova, fuori dal lotto 6 (Tid, 2026-12-15).
 | K3 | `vendite.fn_push_offerta_a_contratto` | Un argomento solo a 32 bit: `hashtext('vendite.contratti.overlap:' …)`. Il prefisso c'è, ma lo spazio è quello comune a tutto il database | Una delle due forme di §5b |
 | K4 | `maintenance.fn_run_and_log` | `p_lock_key` è un `bigint` nudo, scelto dal chiamante, senza prefisso | Prima si censiscono i chiamanti e i valori che passano, poi si decide la forma |
 | K5 | `backend/apps/vendite/services/commesse_push_orchestrator.py`, righe 81 e 91 (**team BE**) | `pg_try_advisory_lock(hashtext(%s))` e il suo `pg_advisory_unlock`: un argomento solo a 32 bit | Richiesta al team BE: le due chiamate passano alla forma a due argomenti **insieme**, altrimenti il rilascio manca il lucchetto |
+
+**K5, esito (team BE, 2026-12-15, via di Tid)**: ✅ presa e rilascio usano la stessa espressione a due argomenti,
+`hashtext('vendite.commesse_push'), hashtext('globale')`, scritta una volta sola in testa al modulo. Il nuovo
+`apps.vendite.tests.db.test_commesse_push_lucchetto_db` lo prova sul database vero, da `pg_locks`. K1 … K4 restano
+alla sessione DB.
 
 Per K3, K4 e K5 una collisione farebbe aspettare o saltare un turno senza motivo, e non rovinerebbe dati.
 
