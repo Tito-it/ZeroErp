@@ -2,7 +2,7 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-15
 
-**Riparte: la sessione DB con R-DB-ISCR (riga 6-quaterdecies), e decide lei D12 (§7.6; Tid, 2026-12-15): il modulo dell'iscrizione da sé è rotto dal lotto 5, perché il backend chiama per nome `fn_utility_aperte_iscrizione`, chiusa all'app. Le richieste al team BE/FE dei §7.3, §7.5 e §7.6 e K5 (§7.8) sono evase e committate il 2026-12-15. Restano, lato DB, il debito residuo sulle chiavi dei lucchetti (riga 6-terdecies, §7.8), in una sessione nuova e col via di Tid, e la corsa a due sessioni per F4 e F5 (riga 6-duodecies).
+**Riparte: il team BE, con K5-bis (riga 6-quindecies, §7.9).** Lato DB non resta niente. Il lotto 7 (`20261214-63` … `-69`, §7.10) è scritto, provato, verificato con `/verifica-db` (il `-69` è nato dalla verifica), applicato su dbdev coi pgTAP verdi e la doc rigenerata, e committato il 2026-12-15: R-DB-ISCR (D12 (a)), K3, K1, K2 e K4. La corsa a due sessioni è fatta per K1, K2, K3, F4 e F5. Il modulo dell'iscrizione da sé ha di nuovo la sua lettura.
 Il lotto 6 (D5, D6: F3, F4, F5, F12, F13 e il resto di F7: `20261214-50` … `-55`, §7.7) è scritto, provato, verificato con `/verifica-db`, applicato su dbdev coi pgTAP verdi e la doc rigenerata, e committato il 2026-12-15.
 Il lotto 5 (D1, D8, D9: `20261214-47` e `-48`, §7.6) è scritto, provato, verificato con `/verifica-db`, applicato su dbdev coi pgTAP verdi come app e la doc rigenerata, e committato il 2026-12-14; con lui `test-funzioni-interne-riservate-v1` diventa verde.
 Il lotto 4 (D3, D4, D7: `20261214-39` … `-43` e `-46`, §7.5) è scritto, provato, verificato con `/verifica-db`,
@@ -30,8 +30,10 @@ punti del §3 sono verificati.
 | 5 | ~~sessione DB~~ | ~~Ogni difetto del §2 riprodotto con un caso costruito in un pgTAP, prima di scriverne la correzione~~ ✅ 2026-12-14: F1, F2, F8, F9, F10, F11 riprodotti, F7 verificato sul catalogo; F3, F4, F5, F12, F13 si provano col giro (D5, D6) | §2.1 | — |
 | 6 | sessione DB | Il giro di codice, a lotti (§7): lotti 1 (F1), 2 (D2: F9, F10) e 3 (F2, F11) scritti, provati, applicati e verificati il 2026-12-14; lotti 4 (D3, D4, D7) e 5 (D1, D8, D9) scritti, provati, applicati, verificati e committati il 2026-12-14; lotto 6 scritto, provato, applicato, verificato e committato il 2026-12-15 | §7 | — |
 | 6-undecies | ~~`/verifica-db`~~ | ~~Il lotto 6, in una sessione nuova~~ ✅ 2026-12-15 | §7.7 | — |
-| 6-duodecies | Tid | Lotto 6: ~~apply, i pgTAP del §7.7 su dbdev, doc rigenerata, commit~~ ✅ 2026-12-15. Resta la corsa a due sessioni per F4 e F5 (dove: dbdev o un cluster usa e getta) | §7.7 | — |
-| 6-terdecies | sessione DB, nuova | Il debito residuo sulle chiavi dei lucchetti: la copia in `vendite` e le forme fuori regola (Tid, 2026-12-15: «a breve lo facciamo») | §7.8 | il via di Tid (il lotto 6 è committato) |
+| 6-duodecies | Tid | Lotto 6: ~~apply, i pgTAP del §7.7 su dbdev, doc rigenerata, commit~~ ✅ 2026-12-15. ~~Resta la corsa a due sessioni per F4 e F5~~ ✅ 2026-12-15, su un cluster usa e getta | §7.7, §7.10 | — |
+| 6-terdecies | ~~sessione DB~~ | ~~I lucchetti fuori da `anagrafiche`: K3, K1, K2 e K4~~ ✅ scritti e provati il 2026-12-15 | §7.10 | — |
+| 6-sexdecies | ~~`/verifica-db`~~ | ~~Il lotto 7 (`20261214-63` … `-68`), in una sessione nuova~~ ✅ 2026-12-15 | §7.10, «La verifica» | — |
+| 6-septdecies | ~~Tid~~ | ~~Lotto 7: apply, `db-ci-apply`, i pgTAP del §7.10 su dbdev, doc rigenerata, commit~~ ✅ 2026-12-15 | §7.10 | — |
 | 6-quinquies | ~~`/verifica-db`~~ | ~~Il lotto 4, in una sessione nuova~~ ✅ 2026-12-14 | §7.5 | — |
 | 6-bis | Tid | L'apply di ogni lotto, i suoi pgTAP su dbdev come app, la doc rigenerata: ✅ lotti 1 … 3 il 2026-12-14, committati in `73c0a7223`; ✅ lotto 4 il 2026-12-14 (apply, i pgTAP del §7.5 verdi come app, doc rigenerata, commit) | §7 | — |
 | 6-ter | team BE | ~~La richiesta del §7.3: il catalogo delle policy rigenerato, il suggerimento allineato~~ ✅ 2026-12-15 | §7.3 | — |
@@ -39,10 +41,11 @@ punti del §3 sono verificati.
 | 6-octies | ~~`/verifica-db`~~ | ~~Il lotto 5, in una sessione nuova~~ ✅ 2026-12-14 | §7.6 | — |
 | 6-nonies | ~~Tid~~ | ~~Lotto 5: apply, `db-ci-apply`, i sette pgTAP del §7.6 su dbdev come app, doc rigenerata, commit~~ ✅ 2026-12-14 | §7.6 | — |
 | 6-decies | team BE/FE | ~~La richiesta del §7.6: chi chiama per nome le undici funzioni chiuse~~ ✅ censite il 2026-12-15: una sola, e torna al DB (riga 6-quaterdecies) | §7.6 | — |
-| 6-quaterdecies | sessione DB | R-DB-ISCR: il modulo dell'iscrizione non ha più una lettura delle utility aperte | §7.6, «Esito» | — (D12 la decide la sessione DB) |
+| 6-quaterdecies | ~~sessione DB~~ | ~~R-DB-ISCR: il modulo dell'iscrizione non ha più una lettura delle utility aperte~~ ✅ 2026-12-15, applicato su dbdev | §7.6, §7.10 | — |
+| 6-quindecies | team BE | K5-bis: nel push singolo delle commesse il lucchetto di sessione può restare preso | §7.9 | — |
 | 6-sexies | team BE/FE | ~~La richiesta del §7.5: il codice nuovo, la colonna nel pannello, i lettori degli stati di fornitura, `fn_cliente_del_pdp`~~ ✅ 2026-12-15 | §7.5 | — |
 
-**Decisioni aperte di Tid**: nessuna. D12 (§7.6, «Esito»), come torna al backend la lettura delle utility aperte all'iscrizione, Tid la lascia alla sessione DB (2026-12-15). (D10 e D11 decise il 2026-12-15, §7.7; D8 e D9 decise il 2026-12-14, §7.6; D1 … D4, F1 e F6 decise il 2026-12-13; D5, D6 e D7 il 2026-12-14; le forme di F2 e F11 il 2026-12-14, §7.3.) **Da committare**: niente. Sono committati: il giro BE/FE (le etichette del pannello, K5 col suo test) il 2026-12-15; il lotto 6 (§7.7) il 2026-12-15; il lotto 5 (§7.6) il 2026-12-14; il lotto 4 (§7.5) il 2026-12-14; la documentazione del §1 in `d3edf8b0b`, il giro di F6 in `6e7b42776`, la metà BE del §6.4 in `fba74400a`, i lotti 1 … 3 con i pgTAP del §2.1 e le correzioni del §3 in `73c0a7223`.
+**Decisioni aperte di Tid**: nessuna. (D12 decisa il 2026-12-15, strada (a), §7.6; D10 e D11 decise il 2026-12-15, §7.7; D8 e D9 decise il 2026-12-14, §7.6; D1 … D4, F1 e F6 decise il 2026-12-13; D5, D6 e D7 il 2026-12-14; le forme di F2 e F11 il 2026-12-14, §7.3.) **Da committare**: niente. Sono committati: il lotto 7 (§7.10) il 2026-12-15; il giro BE/FE (le etichette del pannello, K5 col suo test) il 2026-12-15; il lotto 6 (§7.7) il 2026-12-15; il lotto 5 (§7.6) il 2026-12-14; il lotto 4 (§7.5) il 2026-12-14; la documentazione del §1 in `d3edf8b0b`, il giro di F6 in `6e7b42776`, la metà BE del §6.4 in `fba74400a`, i lotti 1 … 3 con i pgTAP del §2.1 e le correzioni del §3 in `73c0a7223`.
 
 **Brief vicini verificati**:
 * `work-done/2026/brief-db-accessi-area-clienti` possedeva vesti, iscrizione e porte: è archiviato dal 2026-12-12,
@@ -112,21 +115,28 @@ punti del §3 sono verificati.
     - [x] Lotto 5: apply, `db-ci-apply`, i sette pgTAP del §7.6 su dbdev come app, doc rigenerata — 2026-12-14 (Tid)
     - [x] Lotto 5: commit — 2026-12-14
     - [x] Lotto 5: la richiesta al team BE/FE (§7.6) — 2026-12-15, il censimento
-    - [ ] Lotto 5: R-DB-ISCR, la lettura delle utility aperte di nuovo raggiungibile dal modulo (D12, §7.6)
-  - [ ] Lotto 6, i lucchetti (F3, F4, F5, F12, F13) e gli altri COMMENT di F7
+    - [x] D12, strada (a) — 2026-12-15 (Tid)
+    - [x] Lotto 5: R-DB-ISCR, la lettura delle utility aperte di nuovo raggiungibile dal modulo (D12, §7.6) — 2026-12-15, scritto e provato (§7.10)
+  - [x] Lotto 6, i lucchetti (F3, F4, F5, F12, F13) e gli altri COMMENT di F7 — 2026-12-15
     - [x] Scritto e provato sullo scratch, coi tre pgTAP di forma e le pagine — 2026-12-15 (§7.7)
     - [x] Le pagine `manual/`: 4 nuove, 20 aggiornate, tre note, due guide e `linee-guida-sql` §5b — 2026-12-15
     - [x] `/verifica-db`, in una sessione nuova — 2026-12-15 (§7.7, «La verifica»)
     - [x] D10 (b) e D11 (a) (Tid), costruite e provate — 2026-12-15 (§7.7)
     - [x] Apply, pgTAP su dbdev, doc rigenerata — 2026-12-15 (Tid)
     - [x] La corsa a due sessioni (D5) per F3 — 2026-12-15 (§7.7)
-    - [ ] La corsa a due sessioni (D5) per F4 e F5, una volta, con l'esito qui
+    - [x] La corsa a due sessioni (D5) per F4 e F5 — 2026-12-15 (§7.10)
     - [x] Commit — 2026-12-15
   - [ ] Debito residuo, le chiavi dei lucchetti (§7.8; fuori dal lotto 6)
     - [x] Il censimento in sola lettura: il catalogo di dbdev e `backend/` — 2026-12-15
-    - [ ] K1: la chiave della coppia registro in una funzione sola
-    - [ ] K2: la coppia prendi/rilascia dei job
-    - [ ] K3, K4: le due funzioni DB con la chiave a un argomento
+    - [x] La revisione critica di K1 … K5 — 2026-12-15 (§7.9)
+    - [x] K3: l'offerta bloccata nel push a contratto, poi la forma della chiave; la corsa a due sessioni — 2026-12-15 (§7.10)
+    - [x] K1: il registro letto con `FOR SHARE`, e la chiave in una funzione sola; la corsa a due sessioni — 2026-12-15 (§7.10)
+    - [x] K2: la chiave in una sede sola, e il rilascio se l'apertura della corsa fallisce — 2026-12-15 (§7.10)
+    - [x] K4: il prefisso dentro `fn_run_and_log` — 2026-12-15 (§7.10)
+    - [x] Lotto 7 (R-DB-ISCR, K1 … K4): `/verifica-db`, in una sessione nuova — 2026-12-15 (§7.10, «La verifica»)
+    - [x] Il verbale della corsa annullata, `20261214-69` (via di Tid) — 2026-12-15, scritto e provato (§7.10)
+    - [x] Lotto 7: apply, `db-ci-apply`, pgTAP su dbdev, doc rigenerata (Tid), commit — 2026-12-15
+    - [ ] K5-bis: la richiesta al team BE, il rilascio nel push singolo
     - [x] K5: la richiesta al team BE — 2026-12-15 (§7.8)
   - [x] F6: i lock delle sei colonne col codice del loro significato — 2026-12-14, scritto e provato sullo scratch (§6)
   - [x] F6: apply, pgTAP su dbdev come app, doc rigenerata — 2026-12-14 (Tid); su dbdev i sei lucchetti portano i
@@ -924,7 +934,7 @@ non hanno chiamanti (le altre citazioni sono commenti). **Una sì, e non ha un v
 
 | # | Decisione | Strade |
 | --- | --- | --- |
-| D12 | Come torna al backend la lettura delle utility aperte (rivede D1 per questa sola funzione) | (a) `fn_utility_aperte_iscrizione` torna eseguibile dall'app, col motivo nel COMMENT, come i lucchetti di D8: è una lettura pubblica del modulo, gira coi diritti di chi chiama e non dà dati di clienti. Si toccano le sedi di §11.8 (un forward nuovo col `GRANT`, `v_fn_riservate`, `provision_zeroerp.sql`), i casi di `test-funzioni-interne-riservate-v1`, `test-utility-aperte-iscrizione-v1` (che torna a girare come app) e la pagina `manual/`. (b) una funzione pubblica nuova che chiama questa: un secondo nome per la stessa lettura. Il team BE/FE raccomanda **(a)**. Decide la sessione DB (Tid, 2026-12-15) |
+| D12 | Come torna al backend la lettura delle utility aperte (rivede D1 per questa sola funzione) | (a) `fn_utility_aperte_iscrizione` torna eseguibile dall'app, col motivo nel COMMENT, come i lucchetti di D8: è una lettura pubblica del modulo, gira coi diritti di chi chiama e non dà dati di clienti. Si toccano le sedi di §11.8 (un forward nuovo col `GRANT`, `v_fn_riservate`, `provision_zeroerp.sql`), i casi di `test-funzioni-interne-riservate-v1`, `test-utility-aperte-iscrizione-v1` (che torna a girare come app) e la pagina `manual/`. (b) una funzione pubblica nuova che chiama questa: un secondo nome per la stessa lettura. Il team BE/FE raccomanda **(a)**. ✅ **(a)** (Tid, 2026-12-15): si riapre questa sola funzione, le altre dieci restano chiuse. Lo sviluppo aspetta il via di Tid |
 
 ⛔ Scartata: rileggere `emittenti_fiscali_utilities` con una query del backend. Sarebbe una seconda copia della regola
 che `fn_registra_iscrizione` applica alla domanda, e il modulo potrebbe proporre un'utility che la domanda rifiuta.
@@ -1025,7 +1035,7 @@ corpi veri: il guard del conto dallo YAML, quello della filiale da dbdev; la reg
 | la filiale cambia codici, poi il conto | passano tutti e due, conto incoerente | il conto aspetta, `E_CONTO_IBAN_FILIALE_INCOERENTE` |
 | il conto, poi la filiale cambia codici (il conto fermo fra guard e FK) | passano tutti e due, conto incoerente | la filiale aspetta, `E_FILIALE_CODICI_CONTI_INCOERENTI`; nessuno stallo |
 
-**Per F4 e F5 non è ancora fatta.** Vuole la cura **confermata** su un database e i dati di prova
+**Per F4 e F5 è fatta il 2026-12-15, su un cluster usa e getta: l'esito è nel §7.10.** Quando il lotto è nato mancava: vuole la cura **confermata** su un database e i dati di prova
 confermati e poi cancellati: sullo scratch la prova gira in `ROLLBACK`. Si fa dopo l'apply su dbdev, oppure su un
 cluster usa e getta; decide Tid dove. (D5 diceva «sullo scratch»: anche lì la cura va prima applicata.)
 
@@ -1051,8 +1061,11 @@ catena è giusta dopo un cambio di PDP» la tiene il trigger dell'istanza (passi
 
 ### 7.8 Debito residuo — le chiavi dei lucchetti fuori da `anagrafiche` (2026-12-15)
 
+⚠️ **Superata in parte dal §7.9** (stesso giorno). Qui c'era scritto «nessun difetto attivo»: il censimento guardava
+la forma delle chiavi, non che cosa si legge prima di prenderle. Le cure di K1 … K4 da seguire sono quelle del §7.9.
+
 Nasce da D11. Con la regola di `linee-guida-sql.md` §5b aggiornata, il 2026-12-15 sono state lette tutte le funzioni di
-dbdev che nominano un lucchetto consultivo, e `backend/`. **Nessun difetto attivo**: le chiavi scritte due volte oggi
+dbdev che nominano un lucchetto consultivo, e `backend/`. Le chiavi scritte due volte oggi
 coincidono. Si fa in una sessione nuova, fuori dal lotto 6 (Tid, 2026-12-15).
 
 | # | Dove | Che cosa non va | Cura proposta |
@@ -1075,3 +1088,128 @@ Per K3, K4 e K5 una collisione farebbe aspettare o saltare un turno senza motivo
 ciascuna la propria chiave, scritta in un corpo solo.
 
 ⚠️ Chi riparte rifà il censimento sul catalogo prima di scrivere: questo è datato.
+
+### 7.9 La revisione critica di K1 … K5 (sessione DB, 2026-12-15)
+
+Corpi letti dalla doc auto-generata, chiamanti da `backend/`. K1 è **riprodotto**; K2, K3 e K5-bis sono **letti nel
+codice, non riprodotti**: la prova si fa col giro. K1 e K3 riguardano `vendite` ma si curano qui (Tid, 2026-12-15),
+perché il §7.8 tocca già quelle funzioni.
+
+| # | Che cosa non va | Cura |
+| --- | --- | --- |
+| K3 | 🔴 `vendite.fn_genera_ordine_da_offerta` blocca l'offerta (`FOR UPDATE`) perché «un genera e un push» si mettano in fila; `vendite.fn_push_offerta_a_contratto` la legge senza lucchetto, e cerca i documenti vivi prima del suo lucchetto consultivo. Dalla stessa offerta possono nascere insieme un ordine e un contratto: i due indici unici sulla provenienza stanno su tabelle diverse e non lo vedono. Due push insieme li ferma l'indice, ma senza `E_OFFERTA_CONTRATTO_GIA_GENERATO` | `FOR UPDATE` sull'offerta anche nel push, come nel gemello; poi la chiave dell'overlap in una forma di §5b |
+| K1 | 🔴 `vendite.trgfn_tipi_doc_fiscale_registri_guard_coppia_unica` legge emittente e utility del registro **prima** del lucchetto. Se il registro cambia intanto, il guard giudica i valori vecchi; se cambia l'emittente, i due lati prendono anche chiavi diverse | Il guard legge il registro con `FOR SHARE`, che aspetta l'`UPDATE` in corso. `FOR KEY SHARE` non basta: le due colonne non stanno in un indice unico intero. Poi la chiave in una funzione sola (§7.8), che da sola non cura la corsa |
+| K2 | 🟡 `script.fn_job_run_start` prende il lucchetto di sessione e poi scrive la corsa: se l'`INSERT` fallisce (la FK sul processo, il CHECK sull'origine), il lucchetto resta preso fino alla fine della connessione. `maintenance.fn_run_and_log` cura già lo stesso caso | Il rilascio nel ramo d'errore, come in `fn_run_and_log`, e la chiave in una sede sola |
+| K4 | 🟢 Solo forma. I chiamanti che passano una chiave sono 12, tutti con `hashtext('<nome del job>')` | Il prefisso si aggiunge dentro `fn_run_and_log`, in una variabile usata dalla presa e dai tre rilasci: firma e chiamanti non cambiano |
+| K5-bis | 🟠 La forma della chiave è a posto. Resta un difetto di prima: il push singolo (`pr_run_commesse_push_one`) gira dentro `transaction.atomic()`. Se un errore SQL annulla la transazione, fallisce anche `pg_advisory_unlock`, e il `ROLLBACK` non toglie un lucchetto di sessione. Resta sulla connessione, riusata fino a `CONN_MAX_AGE` (600 secondi di default), e i push dalle altre connessioni escono `SKIPPED` | **Richiesta al team BE**: nel push singolo `pg_try_advisory_xact_lock` con la stessa chiave, che cade da sé con la transazione; il batch, che non ha una transazione sola, tiene quello di sessione |
+
+**La corsa di K1** (cluster usa e getta su PostgreSQL 19: i tre corpi veri dalla doc auto-generata, tabelle minime,
+logger finto; il registro cambia e resta aperto due secondi, il collegamento nasce nel mezzo).
+
+| Caso | Corpo di oggi | Con `FOR SHARE` |
+| --- | --- | --- |
+| in sequenza | `E_REGISTRO_COPPIA_GIA_COPERTA` | non rifatto |
+| il registro cambia emittente | passano tutti e due, due registri sulla coppia | `E_REGISTRO_COPPIA_GIA_COPERTA` |
+| il registro cambia utility, stesso emittente | passano tutti e due, due registri sulla coppia | `E_REGISTRO_COPPIA_GIA_COPERTA` |
+
+Il backend non cambia emittente né utility di un registro (`_CAMPI_UPDATE` in `registri_repository.py`): alla corsa
+si arriva da SQL. Il modello però ammette il cambio, e il guard esiste per quello.
+
+**Da non dimenticare nel giro**:
+* i pgTAP che riscrivono una chiave a mano: `maintenance/test-job-run-saltata-v1` e
+  `maintenance/test-job-run-ruolo-sessione-v1`, per K2 e per K4;
+* `FOR SHARE` e `FOR UPDATE` chiedono il privilegio di `UPDATE` e passano dalle policy di modifica (§5b): per K1 e K3
+  si prova come app, con un operatore che vede la riga ma non la può modificare;
+* le guide trovate da `scripts/guide_coinvolte.py`, da leggere prima di scrivere: `analisi-tracciamento-processi-e-job`,
+  `fatturazione`, `gestione-offerte-commerciali`, `numerazione-documenti-e-codici`, `automazione-db`,
+  `emittenti-fiscali`, e la nota `_iscrizione`.
+
+### 7.10 Lotto 7 — R-DB-ISCR, K1 … K4 (2026-12-15)
+
+Via di Tid il 2026-12-15. K2, K3 e i due ordini di K1, che il §7.9 dava per letti nel codice, sono riprodotti qui.
+
+| File | Che cosa |
+| --- | --- |
+| `20_code/anagrafiche/20261214-63-comment-utility-aperte-iscrizione-resta-dell-app` | D12: il COMMENT dice perché la funzione resta dell'app |
+| `90_end/20261214-64-postura-utility-aperte-iscrizione-all-app` | D12: `GRANT EXECUTE` a `zeroerp_app`. `PUBLIC` resta fuori: la chiama solo l'app. La voce esce da `v_fn_riservate` (`ci_apply/20260205-41`) e da `provision_zeroerp.sql` |
+| `20_code/vendite/20261214-65-update-fn-push-offerta-a-contratto-blocca-l-offerta` | K3: l'offerta `FOR UPDATE`, la chiave della successione a due argomenti, il `RETURNS` ancorato |
+| `20_code/vendite/20261214-66-update-guard-coppia-registro-legge-il-registro-in-fila` | K1: il registro `FOR SHARE`; nasce `vendite.fn_chiave_lucchetto_coppia_registro`, letta dai due guard |
+| `20_code/script/20261214-67-update-fn-job-run-start-end-lucchetto-in-una-sede` | K2: la start rilascia se l'apertura fallisce o viene annullata; nasce `script.fn_chiave_lucchetto_job_run`; la firma della end ancorata (stessi tipi, nessun overload) |
+| `20_code/maintenance/20261214-68-update-fn-run-and-log-lucchetto-col-suo-spazio` | K4: lo spazio di nomi dentro la funzione; il rilascio quando la corsa viene annullata; firma e chiamanti invariati |
+| `20_code/maintenance/20261214-69-update-fn-run-and-log-verbale-della-corsa-annullata` | Il lavoro annullato lascia il verbale col `57014`; il lucchetto si rilascia prima di scriverlo |
+
+**Prova sullo scratch** (`prova_changeset.py`, come proprietario, in `ROLLBACK`). I rollback rimettono corpi, COMMENT e
+ACL identici. Cancelli statici verdi.
+
+| pgTAP | Senza | Con |
+| --- | --- | --- |
+| `anagrafiche/test-funzioni-interne-riservate-v1` (il caso 11 è la controprova di D12) | 12/13 | 13/13 |
+| `anagrafiche/test-utility-aperte-iscrizione-v1` (torna a girare come app) | 11/11 | 11/11 |
+| `vendite/offerte_commerciali/test-push-offerta-lucchetti-v1` (nuovo) | 2/4 | 4/4 |
+| `vendite/test-registro-coppia-lucchetti-v1` (nuovo) | 4 rossi, poi si ferma | 6/6 |
+| `maintenance/test-job-run-lucchetto-corsia-v1` (nuovo) | 2 rossi, poi si ferma | 10/10 |
+| `maintenance/test-fn-run-and-log-lock-ed-esito-v1` (casi 12-18 nuovi) | 16/18 col solo `-68` | 18/18 col `-69` |
+| `maintenance/test-job-run-saltata-v1`, `maintenance/test-job-run-ruolo-sessione-v1` (la chiave della seconda sessione) | — | 11/11, 10/10 |
+
+Invariati, senza e con: `maintenance/test-job-run-attore`, `-registrazione`, `-sqlstate-e-codice-v1`, i pgTAP del push
+(`test_fn_push_offerta_a_contratto`, `_successione`, `test_push_offerta_fissa_qta_operativa`),
+`vendite/test-registro-fattura-nasce-con-emittente-v1`, `vendite/test-sorgente-testate-ordini-contratti-v1`,
+`vendite/test-provenienza-prezzo-copie-v1`, `dbops/test-definer-senza-public-v1`. Un rosso ciascuno, uguale senza e con
+i changeSet, in `maintenance/test-app-postura-job-run-log-v1` e `vendite/test-annullo-documento-con-legami-v1`:
+rossi da proprietario per costruzione (provano un privilegio che il proprietario ha).
+
+**La corsa a due sessioni** (cluster usa e getta su PostgreSQL 19, copia intera dello scratch, dati costruiti e
+confermati; il primo resta aperto 2,5 secondi, il secondo parte nel mezzo). K1, K2, K3 e F5 girano come
+`zeroerp_app`. Per F4 si gira come superuser, coi trigger di `anagrafiche.soggetti` spenti tranne il guard delle filiali.
+
+| Caso | Corpo di prima | Corpo nuovo |
+| --- | --- | --- |
+| K3, ordine e push sulla stessa offerta, nei due ordini | un ordine **e** un contratto vivi | il secondo si ferma: `E_OFFERTA_ORDINE_GIA_GENERATO`, o `E_OFFERTA_CONTRATTO_GIA_GENERATO` |
+| K3, due push insieme | `23505` sull'indice | `E_OFFERTA_CONTRATTO_GIA_GENERATO` |
+| K1, il registro cambia azienda e il collegamento nasce, nei due ordini | due registri sulla coppia | `E_REGISTRO_COPPIA_GIA_COPERTA` |
+| K1, il registro cambia utility, poi il collegamento | due registri sulla coppia | `E_REGISTRO_COPPIA_GIA_COPERTA` |
+| K2, apertura respinta, poi una corsa da un'altra connessione | saltata | parte |
+| F4, la banca cambia paese e la filiale nasce, nei due ordini | due sportelli uguali nel paese | `E_FILIALE_DUPLICATA` |
+| F5, lo stesso indirizzo su due aziende | `23505` sull'indice | `E_PORTA_INDIRIZZO_OCCUPATO` |
+
+Nello stesso cluster, coi changeSet applicati, girano verdi **come app** i pgTAP di D12, K1 e K3: è la prova che lo
+scratch non dà.
+
+⚠️ K2 cambia la chiave: una corsa aperta prima del migrate e chiusa dopo dà un `WARNING` (lucchetto non posseduto), e il
+lucchetto vecchio cade con la sua connessione. Meglio applicare senza un lavoro del backend in corso.
+
+**Guide e note**: `gestione-offerte-commerciali` e `analisi-tracciamento-processi-e-job` **indietro**, aggiornate (la fila
+sull'offerta; il rilascio se l'apertura fallisce). `emittenti-fiscali` e la nota `_iscrizione` **coerenti**: dicono già
+che il modulo legge quella funzione. `fatturazione`, `numerazione-documenti-e-codici` e `automazione-db` non parlano di
+questi lucchetti. Pagine `manual/`: due nuove (le due chiavi), sei aggiornate.
+
+**Garanzie ritirate**: nessuna. **Al BE/FE**: nessun adeguamento per questo lotto; `IscrizioniRepository.utility_aperte`
+torna a funzionare con l'apply. Nei due casi di corsa di K3 il BE riceve un errore di dominio già noto al posto di un
+`23505`.
+
+**La verifica (`/verifica-db`, sessione nuova, 2026-12-15).** Corretti nei file non applicati:
+
+* **K2 e K4, la corsa annullata.** `WHEN OTHERS` non prende `query_canceled` (`statement_timeout`,
+  `pg_cancel_backend`). Riprodotto sullo scratch: il lucchetto restava preso nell'apertura di `fn_job_run_start` e nel
+  lavoro di `fn_run_and_log`, il cui COMMENT dice «si rilascia su ogni uscita». Ora l'annullamento rilascia e si
+  propaga. Tre casi nuovi sono rossi senza la cura: `test-job-run-lucchetto-corsia-v1` (10) e
+  `test-fn-run-and-log-lock-ed-esito-v1` (15, 16).
+* **K3**: `SECURITY INVOKER` esplicito nel push (§5b), come nelle altre funzioni del lotto.
+
+Reggono: i corpi di partenza del push e di `fn_run_and_log` contro la doc viva, le tre sedi di D12, le chiavi vecchie
+(nessun altro corpo, test o file di `backend/` le scrive), la policy unica dell'offerta, i due registri senza RLS, gli
+indici unici parziali di K1. Guide in più: `gestione-ordini` e `gestione-contratti` coerenti (dicono già che
+un'offerta genera un contratto oppure un ordine).
+
+**La corsa annullata lascia il verbale** (Tid, 2026-12-15; `20261214-69`, nato dopo l'apply del `-68`). Prima la sua
+riga cadeva con la transazione, e un job che supera sempre il tempo massimo sembrava mai partito. Con un
+`statement_timeout` vero sullo scratch la funzione arriva al verbale; la scrittura sul giornale lì non si vede, perché
+il canale non è configurato. Comparirà una riga rossa anche per un job fermato a mano: è voluto.
+
+⚠️ **Non provato**: una
+transazione che collega due registri della stessa azienda mentre il secondo cambia azienda o utility può finire in
+stallo (`40P01`), perché il registro ora si blocca prima del lucchetto. PostgreSQL ne annulla una, e i dati restano
+giusti.
+
+**I pgTAP da lanciare su dbdev (Tid)**: gli otto della tabella, più i tre del push e
+`vendite/test-registro-fattura-nasce-con-emittente-v1`.

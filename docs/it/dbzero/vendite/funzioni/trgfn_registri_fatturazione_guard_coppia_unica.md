@@ -28,8 +28,10 @@ BEGIN
     --
     -- Regole:
     --   - uscita sul no-op: emittente e utility invariati;
-    --   - lock consultivo sul NUOVO emittente, lo stesso del
-    --     guard sul collegamento.
+    --   - lucchetto sul NUOVO emittente, lo stesso del guard sul
+    --     collegamento. La riga del registro la blocca gia' l'UPDATE
+    --     prima di questo guard: un collegamento che nasce intanto
+    --     la legge FOR SHARE, e i due si aspettano.
     -- =========================================================
     IF NEW.emittente_soggetto_ruolo_id IS NOT DISTINCT FROM OLD.emittente_soggetto_ruolo_id
        AND NEW.utility_id IS NOT DISTINCT FROM OLD.utility_id THEN
@@ -37,8 +39,7 @@ BEGIN
     END IF;
 
     PERFORM pg_advisory_xact_lock(
-        hashtext('vendite.coppia_registro_fattura'),
-        hashtext(NEW.emittente_soggetto_ruolo_id::text));
+        vendite.fn_chiave_lucchetto_coppia_registro(NEW.emittente_soggetto_ruolo_id));
 
     FOR v_coppia IN
         SELECT m.tipo_doc_fiscale_id, m.natura_doc_id
@@ -78,7 +79,13 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.trgfn_registri_fatturazione_guard_coppia_unica()
-IS 'Guard BEFORE UPDATE OF emittente_soggetto_ruolo_id, utility_id su vendite.registri_fatturazione (2026-10-18): spostare un registro sposta tutti i suoi collegamenti (tipo documento, natura), e nessuno puo'' finire accanto a un registro dello stesso emittente e utility che copre gia'' la stessa coppia (E_REGISTRO_COPPIA_GIA_COPERTA, campo utility_id o emittente_soggetto_ruolo_id). Gemello di vendite.trgfn_tipi_doc_fiscale_registri_guard_coppia_unica, stessa chiave (vendite.fn_registro_che_copre_coppia), stesso lock consultivo per emittente. Uscita sul no-op. R-BE-14, D-14d di Tid, brief-db-processi-accensione-per-ambiente §6.14.';
+IS 'Guard BEFORE UPDATE OF emittente_soggetto_ruolo_id, utility_id su vendite.registri_fatturazione: spostare un
+registro sposta tutti i suoi collegamenti (tipo documento, natura), e nessuno puo'' finire accanto a un registro
+dello stesso emittente e utility che copre gia'' la stessa coppia (E_REGISTRO_COPPIA_GIA_COPERTA, campo
+utility_id o emittente_soggetto_ruolo_id). Gemello di
+vendite.trgfn_tipi_doc_fiscale_registri_guard_coppia_unica: stesso lettore
+(vendite.fn_registro_che_copre_coppia) e stesso lucchetto, qui sul nuovo emittente
+(vendite.fn_chiave_lucchetto_coppia_registro). Esce sul no-op.';
 ```
 
 </div>

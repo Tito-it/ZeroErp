@@ -29,8 +29,13 @@ BEGIN
     -- Regole:
     --   - uscita sul no-op: un UPDATE che non cambia tipo,
     --     natura ne' registro non e' un collegamento nuovo;
-    --   - lock consultivo per emittente, lo stesso del guard
-    --     sul registro, prima di guardare;
+    --   - il registro si legge FOR SHARE: se qualcuno ne sta
+    --     cambiando emittente o utility lo si aspetta, e si giudica
+    --     sui valori nuovi. FOR KEY SHARE non basta: le due colonne
+    --     non stanno in un indice unico intero, e cambiarle non lo
+    --     ferma;
+    --   - lucchetto per emittente, lo stesso del guard sul
+    --     registro, prima di cercare l'occupante;
     --   - sull'UPDATE la riga stessa non conta: la tabella la
     --     mostra ancora com'era (OLD), sul registro di partenza.
     -- =========================================================
@@ -44,7 +49,8 @@ BEGIN
     SELECT r.emittente_soggetto_ruolo_id, r.utility_id
       INTO v_emittente, v_utility
       FROM vendite.registri_fatturazione r
-     WHERE r.id = NEW.registro_id;
+     WHERE r.id = NEW.registro_id
+       FOR SHARE;
 
     -- Registro inesistente: lo ferma la FK, non questo guard.
     IF NOT FOUND THEN
@@ -52,8 +58,7 @@ BEGIN
     END IF;
 
     PERFORM pg_advisory_xact_lock(
-        hashtext('vendite.coppia_registro_fattura'),
-        hashtext(v_emittente::text));
+        vendite.fn_chiave_lucchetto_coppia_registro(v_emittente));
 
     v_occupante := vendite.fn_registro_che_copre_coppia(
         NEW.tipo_doc_fiscale_id, NEW.natura_doc_id,
@@ -83,7 +88,15 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.trgfn_tipi_doc_fiscale_registri_guard_coppia_unica()
-IS 'Guard BEFORE INSERT OR UPDATE OF tipo_doc_fiscale_id, natura_doc_id, registro_id su vendite.tipi_doc_fiscale_registri (2026-10-18, rev 2026-10-28): rifiuta un collegamento che affianca, sulla stessa coppia (tipo documento, natura), un altro registro dello stesso emittente e della stessa utility (E_REGISTRO_COPPIA_GIA_COPERTA, campo registro_id). Senza, vendite.fn_lookup_registro_id sceglieva il primo per id. Sull''UPDATE passa OLD.id al lettore: la riga che si sposta non conta come occupante (rev 2026-10-28; prima lo spostamento fra due registri dello stesso emittente e utility era rifiutato sempre). Il gemello sul registro e'' vendite.trgfn_registri_fatturazione_guard_coppia_unica; la chiave la dice vendite.fn_registro_che_copre_coppia. Lock consultivo per emittente (namespace vendite.coppia_registro_fattura) prima di guardare. Uscita sul no-op. R-BE-14, D-14d di Tid, brief-db-processi-accensione-per-ambiente §6.14.';
+IS 'Guard BEFORE INSERT OR UPDATE OF tipo_doc_fiscale_id, natura_doc_id, registro_id su
+vendite.tipi_doc_fiscale_registri: rifiuta un collegamento che affianca, sulla stessa coppia (tipo documento,
+natura), un altro registro dello stesso emittente e della stessa utility (E_REGISTRO_COPPIA_GIA_COPERTA, campo
+registro_id): fra due registri cosi'' vendite.fn_lookup_registro_id sceglierebbe il primo per id. Chi occupa la
+coppia lo dice vendite.fn_registro_che_copre_coppia; sull''UPDATE le passa OLD.id, perche'' la riga che si sposta
+non conta come occupante. Legge il registro FOR SHARE, cosi'' un cambio di emittente o utility in corso si
+aspetta e si giudica sui valori nuovi, poi prende il lucchetto dell''emittente
+(vendite.fn_chiave_lucchetto_coppia_registro). Il gemello sul registro e''
+vendite.trgfn_registri_fatturazione_guard_coppia_unica. Esce sul no-op.';
 ```
 
 </div>

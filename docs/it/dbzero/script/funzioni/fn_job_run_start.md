@@ -19,7 +19,8 @@ CREATE OR REPLACE FUNCTION script.fn_job_run_start(p_jobname text, p_origine cha
  SET search_path TO 'pg_catalog', 'pg_temp'
 AS $function$
 DECLARE
-  c_lock_class constant int := hashtext('zeroerp:job_run_log');  -- namespace lock headless
+  -- `boolean` esplicito: l'esito della presa del lock, nessuna
+  -- colonna lo porta.
   v_acquired boolean := true;
   v_id   maintenance.job_run_log.id%TYPE;
   v_uuid maintenance.job_run_log.run_uuid%TYPE;
@@ -29,15 +30,14 @@ BEGIN
   -- codice non registrato in dbops.processi fa fallire l'INSERT (fail-loud
   -- voluto). ⚠️ NULL resta ammesso finche' dura la transizione dei chiamanti.
   IF p_lock_key IS NOT NULL THEN
-    v_acquired := pg_try_advisory_lock(c_lock_class, hashtext(p_lock_key));
+    v_acquired := pg_try_advisory_lock(script.fn_chiave_lucchetto_job_run(p_lock_key));
     IF NOT v_acquired THEN
       -- ⚠️ L'attore va scritto ANCHE sulla riga di skip: senza, ogni
       --   sovrapposizione lascerebbe un run senza attore e terrebbe
       --   accesa la vista di presidio per un caso che non e' un difetto.
-      -- ⭐ Rev 2026-10-10: la riga si dichiara SALTATA, chiusa e
-      --   senza esito (ok NULL). Con ok = TRUE ogni lettore la
-      --   contava come una corsa riuscita: brief-db-corsa-saltata-
-      --   non-e-una-corsa. Il message resta, ma e' solo testo.
+      -- ⭐ La riga si dichiara SALTATA, chiusa e senza esito
+      --   (ok NULL): con ok = TRUE ogni lettore la conterebbe
+      --   come una corsa riuscita. Il message e' solo testo.
       INSERT INTO maintenance.job_run_log
           (jobname, stepname, origine, saltata, ended_at, message, agent_host,
            processo_codice, auth_user_id, ruolo_sessione)
@@ -51,21 +51,40 @@ BEGIN
     END IF;
   END IF;
 
-  INSERT INTO maintenance.job_run_log
-      (jobname, stepname, origine, agent_host,
-       processo_codice, auth_user_id, ruolo_sessione)
-  VALUES (p_jobname, p_stepname, p_origine,
-          COALESCE(p_agent_host, inet_client_addr()::text),
-          p_processo_codice, p_auth_user_id,
-          -- ⭐ Rev 2026-10-15: chi si e' collegato (D-5).
-          session_user)
-  RETURNING job_run_log.id, job_run_log.run_uuid INTO v_id, v_uuid;
+  -- ⚠️ Il lucchetto e' di SESSIONE: se l'apertura fallisce (la FK sul
+  --   processo, il CHECK sull'origine) il ROLLBACK non lo toglie, e nessuno
+  --   chiamera' script.fn_job_run_end. Si rilascia qui, come in
+  --   maintenance.fn_run_and_log. OTHERS non comprende l'annullamento
+  --   dell'istruzione ne' un ASSERT: si nominano.
+  BEGIN
+    INSERT INTO maintenance.job_run_log
+        (jobname, stepname, origine, agent_host,
+         processo_codice, auth_user_id, ruolo_sessione)
+    VALUES (p_jobname, p_stepname, p_origine,
+            COALESCE(p_agent_host, inet_client_addr()::text),
+            p_processo_codice, p_auth_user_id,
+            -- chi si e' collegato: la funzione e' DEFINER
+            session_user)
+    RETURNING job_run_log.id, job_run_log.run_uuid INTO v_id, v_uuid;
+  EXCEPTION WHEN OTHERS OR query_canceled OR assert_failure THEN
+    IF p_lock_key IS NOT NULL THEN
+      PERFORM pg_advisory_unlock(script.fn_chiave_lucchetto_job_run(p_lock_key));
+    END IF;
+    RAISE;
+  END;
   RETURN QUERY SELECT v_id, v_uuid, TRUE;
 END;
 $function$
 
 COMMENT ON FUNCTION script.fn_job_run_start(p_jobname text, p_origine character varying, p_stepname text, p_lock_key text, p_agent_host text, p_processo_codice text, p_auth_user_id integer)
-IS 'Apre una riga su maintenance.job_run_log per un processo HEADLESS (management command / cron / systemd), con advisory lock anti-overlap opzionale. Rev 2026-09-04: prende p_processo_codice (l''ATTORE, hard FK verso dbops.processi) e p_auth_user_id (utente tecnico dei soli processi DOMINIO), e li scrive su ENTRAMBI i rami — anche sulla riga di «skip», altrimenti ogni sovrapposizione lascerebbe un run senza attore. Brief: brief-db-processi-automatici-identita-e-perimetro §3.2. ⭐ Rev 2026-10-10: col lock occupato la riga nasce SALTATA (saltata = TRUE), chiusa e con ok NULL, e la funzione torna acquired = false. Prima nasceva con ok = TRUE, e ogni lettore la contava come una corsa riuscita: una sveglia calendariale saltava il periodo, una corsa appesa spariva dal presidio. Il chiamante che riceve acquired = false salta il lavoro e NON chiude la corsa (script.fn_job_run_end la rifiuta). Brief: brief-db-corsa-saltata-non-e-una-corsa §8. ⭐ Rev 2026-10-15: entrambe le righe scrivono ruolo_sessione = session_user (chi si e'' collegato; session_user perche'' la funzione e'' DEFINER). Brief: brief-db-ruoli-di-sistema D-5.';
+IS 'Apre una riga su maintenance.job_run_log per un processo HEADLESS (management command / cron / systemd), con un
+lucchetto di sessione anti-sovrapposizione opzionale (p_lock_key, il nome della corsia; la chiave la da''
+script.fn_chiave_lucchetto_job_run). Scrive l''attore su ogni riga: p_processo_codice (FK verso dbops.processi),
+p_auth_user_id (l''utente tecnico dei soli processi DOMINIO) e ruolo_sessione = session_user, chi si e'' collegato
+(la funzione e'' DEFINER). Col lucchetto occupato la riga nasce SALTATA (chiusa, ok NULL) e la funzione torna
+acquired = false: il chiamante salta il lavoro e NON chiude la corsa (script.fn_job_run_end la rifiuta). Se
+l''apertura della corsa fallisce o viene annullata, il lucchetto si rilascia e l''errore si propaga;
+altrimenti resta preso fino a script.fn_job_run_end o alla fine della connessione.';
 ```
 
 </div>

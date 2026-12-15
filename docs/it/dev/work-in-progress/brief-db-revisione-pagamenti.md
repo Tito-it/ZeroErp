@@ -2525,3 +2525,14 @@ Il caso ora toglie dai lettori chi ha la forma «salva e rimette», riconosciuta
 `DECLARE` e nel `set_config` che la rimette. Nessun elenco di eccezioni per nome. **Prova:** 23 su 23 come app
 (`testpgtap.sh`, 2026-12-15). **Controprova** sullo scratch, in `ROLLBACK`: se la variabile serve anche a decidere, il caso 5
 torna rosso. Riallineata la pagina `fn_porta_reset_lotto_aperta`.
+
+### 14.25 La CI rossa sul controllo B-7, dal giro 2 (2026-12-15)
+
+`CI-Validate` era rossa sulle PR #468 e #469 per due righe di `db/baseline-codici-errore-famiglie.tsv` che i giri di questo
+brief avevano lasciato indietro. Corrette a mano, senza rigenerare il file (ok di Tid, 2026-12-15):
+
+* `E_PAGAMENTI_CHIAMATA_NON_VALIDA` prende la famiglia `VALORE_ATTESO`. Il punto è uno solo, la guardia
+  `p_stato = 'CHIUSA'` di `fn_cambia_stato_distinta`. **Uso legittimo:** è il valore di un parametro che nessuna interfaccia
+  produce (il backend ferma `CHIUSA` prima, con `E_VALIDAZIONE`), cioè la definizione del codice nel catalogo; la classe
+  `TECNICO` è giusta, perché a sbagliare è il chiamante.
+* `E_CONTABILE_CORREZIONE_NON_REGISTRATA` esce: il codice è ritirato dal giro 2b e nessuna funzione lo solleva.

@@ -3,30 +3,34 @@
 -- pgTAP test per Zero ERP
 --
 -- Test: le funzioni interne di anagrafiche non le esegue l'applicazione.
--- Oggetti: le undici funzioni di v_fn_riservate del lotto 5
+-- Oggetti: le dieci funzioni di anagrafiche in v_fn_riservate
 --   (90_end/20261214-47): anagrafiche.fn_credenziale_di_altra_persona,
 --   fn_guard_credenziale_stessa_persona, fn_guard_riuso_credenziale_confermato,
 --   fn_guard_gestione_veste, fn_iscrizione_cliente_proposto,
---   fn_utility_aperte_iscrizione, fn_crea_indirizzi_operatore,
+--   fn_crea_indirizzi_operatore,
 --   fn_check_ba_coppia_emittente_omogenea, fn_aziende_dei_conti_del_soggetto,
 --   fn_get_storia_emittente_ba, fn_soggetto_ha_documento_fiscale; le controprove
+--   anagrafiche.fn_utility_aperte_iscrizione (90_end/20261214-64),
 --   anagrafiche.fn_check_decisione_iscrizione e le tre funzioni dei lucchetti
 --   della catena.
--- Brief: brief-db-revisione-anagrafiche-fix §2 F8, §5 D1 e D8, §7.6.
+-- Brief: brief-db-revisione-anagrafiche-fix §2 F8, §5 D1, D8 e D12, §7.6.
 --
 -- ⭐ Il censimento (§7.6): interne sono le funzioni che l'app raggiunge solo dai
 --   verbi DEFINER o da madri gia' riservate. Le INVOKER, chiamate dall'app,
 --   risponderebbero sotto la RLS; le tre DEFINER leggono oltre la RLS.
 -- ⭐ E' il pgTAP di postura delle tre sedi di linee-guida-sql §11.8 (il forward,
---   il loop 20260205-41, il provisioning): l'elenco 1-11 e' lo stesso.
--- ⭐ Controprove: fn_check_decisione_iscrizione resta dell'app, perche' la legge
+--   il loop 20260205-41, il provisioning): l'elenco 1-10 e' lo stesso.
+-- ⭐ Controprove: fn_utility_aperte_iscrizione e' dell'app, perche' la legge per
+--   nome il modulo d'iscrizione della porta: il catalogo non lo mostra (11);
+--   fn_check_decisione_iscrizione resta dell'app, perche' la legge
 --   anagrafiche.vw_iscrizioni_azioni, security_invoker (12); le tre funzioni dei
 --   lucchetti restano dell'app per D8: non leggono tabelle (13).
 -- ⭐ has_function_privilege interroga il ruolo nominato, non quello connesso:
 --   il test dice lo stesso come app e come proprietario.
 --
 -- Elenco test (plan 13):
---   1-11) la funzione non e' eseguibile da zeroerp_app ne' da PUBLIC
+--   1-10) la funzione non e' eseguibile da zeroerp_app ne' da PUBLIC
+--   11)   controprova: fn_utility_aperte_iscrizione e' dell'app, non di PUBLIC
 --   12)   controprova: fn_check_decisione_iscrizione e' dell'app, perche' la
 --         legge una vista security_invoker
 --   13)   controprova: le tre funzioni dei lucchetti della catena sono dell'app (D8)
@@ -54,18 +58,19 @@ SELECT is(pg_temp.eseguibile('anagrafiche.fn_guard_gestione_veste(integer, confi
           'f|f', '4) fn_guard_gestione_veste: ne'' dell''app ne'' di PUBLIC');
 SELECT is(pg_temp.eseguibile('anagrafiche.fn_iscrizione_cliente_proposto(bigint)'),
           'f|f', '5) fn_iscrizione_cliente_proposto: ne'' dell''app ne'' di PUBLIC');
-SELECT is(pg_temp.eseguibile('anagrafiche.fn_utility_aperte_iscrizione(bigint)'),
-          'f|f', '6) fn_utility_aperte_iscrizione: ne'' dell''app ne'' di PUBLIC');
 SELECT is(pg_temp.eseguibile('anagrafiche.fn_crea_indirizzi_operatore(uuid, jsonb, jsonb)'),
-          'f|f', '7) fn_crea_indirizzi_operatore: ne'' dell''app ne'' di PUBLIC');
+          'f|f', '6) fn_crea_indirizzi_operatore: ne'' dell''app ne'' di PUBLIC');
 SELECT is(pg_temp.eseguibile('anagrafiche.fn_check_ba_coppia_emittente_omogenea(bigint, bigint)'),
-          'f|f', '8) fn_check_ba_coppia_emittente_omogenea: ne'' dell''app ne'' di PUBLIC');
+          'f|f', '7) fn_check_ba_coppia_emittente_omogenea: ne'' dell''app ne'' di PUBLIC');
 SELECT is(pg_temp.eseguibile('anagrafiche.fn_aziende_dei_conti_del_soggetto(uuid)'),
-          'f|f', '9) fn_aziende_dei_conti_del_soggetto (DEFINER): ne'' dell''app ne'' di PUBLIC');
+          'f|f', '8) fn_aziende_dei_conti_del_soggetto (DEFINER): ne'' dell''app ne'' di PUBLIC');
 SELECT is(pg_temp.eseguibile('anagrafiche.fn_get_storia_emittente_ba(bigint)'),
-          'f|f', '10) fn_get_storia_emittente_ba (DEFINER): ne'' dell''app ne'' di PUBLIC');
+          'f|f', '9) fn_get_storia_emittente_ba (DEFINER): ne'' dell''app ne'' di PUBLIC');
 SELECT is(pg_temp.eseguibile('anagrafiche.fn_soggetto_ha_documento_fiscale(uuid)'),
-          'f|f', '11) fn_soggetto_ha_documento_fiscale (DEFINER): ne'' dell''app ne'' di PUBLIC');
+          'f|f', '10) fn_soggetto_ha_documento_fiscale (DEFINER): ne'' dell''app ne'' di PUBLIC');
+
+SELECT is(pg_temp.eseguibile('anagrafiche.fn_utility_aperte_iscrizione(bigint)'),
+          't|f', '11) controprova: fn_utility_aperte_iscrizione e'' dell''app, la legge il modulo d''iscrizione');
 
 SELECT is(
     (SELECT has_function_privilege('zeroerp_app', 'anagrafiche.fn_check_decisione_iscrizione(bigint)', 'EXECUTE')
