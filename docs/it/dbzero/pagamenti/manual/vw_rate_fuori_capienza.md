@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `pagamenti.vw_rate_fuori_capienza`
 
-> **Ultimo aggiornamento**: 3 novembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -88,6 +88,9 @@ tacerebbe proprio dove serve.
 risposte diverse, e la divergenza si vedrebbe come un elenco che segnala ciò che il guard ha
 lasciato passare.
 
+Un rimborso senza rata toglie prima l'eccesso dalle rate pagate oltre il dovuto: una rata pagata due
+volte e rimborsata esce da questo elenco, e la prima rata non ci entra al suo posto.
+
 ---
 
 ### ⚠️ Sui fatti, non sulle intenzioni
@@ -146,6 +149,8 @@ la RLS su `vendite.fatture` e `vendite.fatture_scadenze` filtra da sé.
   i documenti con movimenti senza rata.
 * 2026-09-18 — la riga porta `numero_documento` e la natura del documento: il giorno prima la
   sfumatura della nota di credito era stata affidata all'etichetta senza darle la natura.
+* 2026-12-15 — revisione pagamenti, giro 4: il nucleo porta un importo contrario senza rata sulla rata in
+  eccesso, e non più sulla prima: l'elenco perde le due righe che un rimborso corretto lasciava.
 
 ---
 

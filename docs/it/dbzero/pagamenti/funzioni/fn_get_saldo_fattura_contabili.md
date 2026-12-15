@@ -15,30 +15,12 @@ CREATE FUNCTION fn_get_saldo_fattura_contabili(p_fattura_id bigint, p_escludi_co
 CREATE OR REPLACE FUNCTION pagamenti.fn_get_saldo_fattura_contabili(p_fattura_id bigint, p_escludi_contabile_riga_id bigint DEFAULT NULL::bigint)
  RETURNS TABLE(saldo_contabile numeric, has_righe_postabili boolean)
  LANGUAGE plpgsql
+ STABLE
 AS $function$
+-- Scopo: il dichiarato di UN documento, e se c'e' almeno una riga che lo
+--        compone. Quali righe contano lo dice
+--        pagamenti.fn_get_righe_in_lavorazione.
 BEGIN
-  -- =========================================================
-  -- Scopo:
-  --   Restituisce il saldo contabile "in lavorazione" di una
-  --   fattura, sommando solo le righe contabili che stanno in
-  --   uno stato postabile e appartengono a una testata non
-  --   ancora finale.
-  --
-  -- Regole:
-  --   - riga attiva e in stato is_postabile;
-  --   - testata non finale. ⚠️ Dal 2026-08-21 lo stato della
-  --     testata e' obbligatorio (20260821-12), quindi il JOIN e'
-  --     interno: il ramo "testata senza stato" non esiste piu'.
-  --   - ⚠️ questo filtro NON e' il presidio contro la riga
-  --     appesa a una testata gia' chiusa (difetto C-5 del piano):
-  --     quella la fermano i guard della slice 1. Qui si esclude
-  --     un documento chiuso, non si ripara un'anomalia.
-  --   - ⭐ p_escludi_contabile_riga_id (2026-09-18, P-6): chi sta
-  --     scrivendo una riga chiede quanto era dichiarato PRIMA di
-  --     se', o si confronterebbe con se' stesso. Stessa forma e
-  --     stesso mestiere della sorella fn_get_saldo_rata.
-  -- =========================================================
-
   IF p_fattura_id IS NULL OR p_fattura_id <= 0 THEN
     PERFORM script.fn_log_and_raise_error(
       'database', 'pagamenti.fn_get_saldo_fattura_contabili', 'E_PAGAMENTI_CHIAMATA_NON_VALIDA',
@@ -67,30 +49,16 @@ BEGIN
   END IF;
 
   RETURN QUERY
-  SELECT
-    COALESCE(SUM(cr.importo), 0)::numeric AS saldo_contabile,
-    (COUNT(*) > 0) AS has_righe_postabili
-  FROM pagamenti.vendite_contabili_righe cr
-  JOIN pagamenti.vendite_contabili_righe_stati s
-    ON s.id = cr.stato_id
-  -- Lo stato della distinta, fuori dalla row security: la riga vista dalla
-  -- sola fattura occupa spazio come le altre.
-  CROSS JOIN LATERAL script.fn_get_contabile_stato_origine(cr.contabile_id) c
-  JOIN pagamenti.vendite_contabili_stati cs
-    ON cs.id = c.stato_id
-  WHERE cr.fattura_id = p_fattura_id
-    AND cr.attivo IS TRUE
-    AND s.is_postabile IS TRUE
-    AND cs.is_final IS FALSE
-    -- La riga che sta scrivendo non conta se' stessa (stessa
-    -- condizione del nucleo fn_get_saldi_rate, CTE `lav`).
-    AND (p_escludi_contabile_riga_id IS NULL
-         OR cr.id <> p_escludi_contabile_riga_id);
+  SELECT COALESCE(sum(r.importo), 0)::numeric AS saldo_contabile,
+         count(*) > 0                         AS has_righe_postabili
+    FROM pagamenti.fn_get_righe_in_lavorazione(ARRAY[p_fattura_id]) r
+   WHERE p_escludi_contabile_riga_id IS NULL
+      OR r.contabile_riga_id <> p_escludi_contabile_riga_id;
 END;
 $function$
 
 COMMENT ON FUNCTION pagamenti.fn_get_saldo_fattura_contabili(p_fattura_id bigint, p_escludi_contabile_riga_id bigint)
-IS 'Il denaro dichiarato su una fattura e non ancora registrato: la somma delle righe contabili attive, in uno stato postabile, sotto una distinta non finale, e se ce ne sono. p_escludi_contabile_riga_id toglie una riga dal conto: chi la sta scrivendo chiede quanto era dichiarato prima di lei, come in pagamenti.fn_get_saldo_rata. Lo stato della distinta viene da script.fn_get_contabile_stato_origine, fuori dalla row security: la riga vista dalla sola fattura conta come le altre. Un id nullo o non positivo e'' E_PAGAMENTI_CHIAMATA_NON_VALIDA (TECNICO). INVOKER: somma le righe che chi legge vede.';
+IS 'Il denaro dichiarato su una fattura e non ancora registrato: la somma delle righe di pagamenti.fn_get_righe_in_lavorazione (attive, in uno stato postabile, sotto una distinta non finale), e se ce ne sono. p_escludi_contabile_riga_id toglie una riga dal conto: chi la sta scrivendo chiede quanto era dichiarato prima di lei, come in pagamenti.fn_get_saldo_rata. Un id nullo o non positivo e'' E_PAGAMENTI_CHIAMATA_NON_VALIDA (TECNICO). STABLE, INVOKER: somma le righe che chi legge vede.';
 ```
 
 </div>

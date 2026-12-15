@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `pagamenti.vw_saldi_rate`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -58,11 +58,11 @@ l'invoker anche l'elenco delle rate passato al nucleo è filtrato dalla RLS.
 
 ---
 
-### ⚠️ Che cosa oggi non copre
+### ⚠️ Che cosa vede la veste del cliente
 
-* **Una sessione `CLIENTE` riceve saldi falsi.** Le rate hanno una policy per il cliente,
-  movimenti e righe contabili solo per l'operatore: il cliente vede tutte le sue rate, ma
-  nessun movimento, e ogni rata risulta da pagare per intero.
+Le sue rate, con `saldo`, `incassato` e `has_movimenti` veri: il cliente legge i movimenti delle sue
+fatture. `in_lavorazione` è **sempre zero**, perché le righe contabili restano interne all'azienda: la
+colonna non si mostra al cliente.
 
 ---
 
@@ -76,6 +76,8 @@ l'invoker anche l'elenco delle rate passato al nucleo è filtrato dalla RLS.
 ### Note di migrazione
 
 * 2026-09-17 — nasce insieme al nucleo `fn_get_saldi_rate`, come sua porta per lo scadenzario.
+* 2026-12-15 — revisione pagamenti, giro 4: la vista non cambia; con la policy `CLIENTE` sui movimenti i saldi
+  letti dal cliente sono veri.
 
 ---
 

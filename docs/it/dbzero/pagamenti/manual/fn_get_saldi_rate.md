@@ -21,7 +21,7 @@
 > * [pagamenti.fn_get_saldi_rate_con_ipotesi](/dbzero/pagamenti/funzioni/fn_get_saldi_rate_con_ipotesi) — il nucleo: la stessa formula, con in più le righe che chi chiede sta per scrivere
 > * [pagamenti.fn_get_saldo_rata](/dbzero/pagamenti/funzioni/fn_get_saldo_rata) — la porta a un elemento: controllo del parametro ed `E_RATA_NON_TROVATA`
 > * [pagamenti.trgfn_vendite_contabili_righe_guard_rata](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_rata) — il guard di capienza, che ci arriva dalla porta a un elemento
-> * [pagamenti.fn_get_saldo_fattura](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura) — il saldo del documento, con una formula sua scritta in parallelo a questa
+> * [pagamenti.fn_get_saldo_fattura](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura) — il saldo del documento, sugli stessi importi
 >
 > Guide:
 >
@@ -66,11 +66,11 @@ scadenzario è il perimetro intero per costruzione.
 Le tre porte leggono lo stesso nucleo, quindi **non possono divergere** fra loro: due sedi del
 residuo divergono alla prima regola nuova, e sono numeri su cui si sollecita un cliente.
 
-⚠️ Il saldo del **documento** non passa da qui: lo calcola
-[`fn_get_saldo_fattura`](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura) con una formula sua,
-che ripete gli stessi predicati (movimenti attivi, centri di cassa, righe postabili sotto una
-distinta non finale, riga esclusa). Le due formule coincidono finché i predicati restano
-uguali nelle due sedi.
+Il saldo del **documento** lo calcola
+[`fn_get_saldi_fatture`](/dbzero/pagamenti/funzioni/fn_get_saldi_fatture), che somma gli stessi
+importi: che cosa è registrato, che cosa è cassa e che cosa è in lavorazione è scritto una volta, in
+[`fn_get_importi_fatture`](/dbzero/pagamenti/funzioni/fn_get_importi_fatture). Qui si aggiunge solo
+l'imputazione alle rate.
 
 ---
 
@@ -90,10 +90,21 @@ derivata, che nessuno scrive: lo stato della rata si calcola, non si registra.
 * Lo stesso, in un secondo stadio, per le righe postabili senza rata (`in_lavorazione`): così il
   guard di capienza vede lo spazio che il documento conosce anche **prima** del posting (la riga
   del fondo è in lavorazione finché non si registra).
-* `incassato` segue l'imputazione in proporzione.
+* `incassato` segue l'imputazione in proporzione, e la somma delle rate è l'incassato del
+  documento. Se i movimenti senza rata si annullano fra loro non c'è niente da imputare: la loro
+  cassa e la loro traccia restano sulla prima rata.
 * Il verso è quello del **documento**: su una nota di credito le rate sono negative e la capienza
-  si misura in valore assoluto. Un non imputato di verso contrario va tutto sulla **prima** rata,
-  dove resta visibile come anomalia.
+  si misura in valore assoluto.
+* Un importo di **verso contrario** (un rimborso, una compensazione) toglie prima l'eccesso dalle
+  rate pagate **oltre il dovuto**, dalla più vecchia; solo ciò che avanza va sulla **prima** rata,
+  dove resta visibile come anomalia. Su rate da 50 e 50 con 80 sulla seconda, un rimborso di 20 dà
+  50 e −10: la prima non c'entrava. Vale anche per un importo solo dichiarato, così la rata
+  risponde lo stesso prima e dopo la registrazione.
+
+⚠️ Se l'importo contrario supera l'eccesso, la parte che avanza va sulla prima rata in entrambi gli
+stadi, ma il resto dell'imputazione riparte da ciò che lo stadio precedente ha lasciato: con altre
+righe senza rata in lavorazione, la divisione fra le rate può cambiare alla registrazione. La somma
+no.
 
 ⚠️ **L'ordine dei fatti conta, ed è una scelta.** Su un piano 30/70 un acconto di 20 senza rata
 va sulla rata 1; una riga diretta da 30 sulla rata 1 che arriva *dopo* trova 10, e il guard la
@@ -133,8 +144,7 @@ delle policy possono sollevare a loro volta (per esempio `script.fn_utente_di_se
 sessione non ha un utente), e quell'errore arriva al chiamante attraverso il nucleo.
 
 `has_movimenti` è vero se la rata ha almeno un movimento diretto, oppure se le è stata imputata
-una quota diversa da zero. Non è la stessa domanda del documento: movimenti senza rata che si
-annullano fra loro danno `has_movimenti` vero sul documento e falso sulle sue rate.
+una quota diversa da zero. Movimenti senza rata che si annullano fra loro lo accendono sulla prima.
 
 ---
 
@@ -143,13 +153,8 @@ annullano fra loro danno `has_movimenti` vero sul documento e falso sulle sue ra
 * **Un documento senza rate resta fuori.** Un documento a totale zero non ha rate, ma può
   ricevere movimenti e righe senza rata: il nucleo non li vede, e la somma dei saldi delle
   rate (zero rate, zero) non è il saldo del documento.
-* **Una sessione `CLIENTE` riceve un saldo falso.** Fatture e rate hanno una policy per il
-  cliente, movimenti e righe contabili solo per l'operatore: chi entra come cliente vede le
-  sue rate senza nessun movimento, e ogni rata risulta da pagare per intero.
-* **Un rimborso senza rata finisce sulla prima rata.** Se l'eccedenza era su una rata
-  successiva, pagata due volte con movimenti diretti, il rimborso registrato senza rata va per
-  intero sulla prima: la prima risulta «movimento contrario» e quella pagata due volte resta
-  «sovra-incassata», anche quando il documento è in pari.
+* **`in_lavorazione` per la veste del cliente è sempre zero.** Il cliente legge i movimenti delle
+  sue fatture, quindi saldo e incassato sono veri; le righe contabili restano interne.
 
 ---
 
@@ -162,6 +167,10 @@ annullano fra loro danno `has_movimenti` vero sul documento e falso sulle sue ra
   verso contrario resta visibile sulla prima; l'esclusione vale anche su una riga senza rata;
   l'eccedenza resta sull'ultima; `vw_saldi_rate` coincide col nucleo e legge con i diritti di chi
   la interroga.
+* `db/pgtap/pagamenti/test-saldi-nucleo-unico-v1.sql` — il verso contrario registrato e dichiarato,
+  due rate oltre il dovuto, l'arrotondamento dell'incassato, i movimenti che si annullano, e la
+  somma delle rate uguale al documento su ogni colonna.
+* `db/pgtap/rls/test-rls-movimenti-cliente-v1.sql` — il saldo della rata con la veste del cliente.
 
 ---
 
@@ -175,6 +184,9 @@ annullano fra loro danno `has_movimenti` vero sul documento e falso sulle sue ra
   nominavano, e la rata di una nota di credito avrebbe contato due volte il credito riportato.
 * 2026-12-15 — la formula passa in `fn_get_saldi_rate_con_ipotesi`, e questa la chiama senza
   ipotesi. Firma e risultati non cambiano.
+* 2026-12-15 — revisione pagamenti, giro 4: un importo senza rata di verso contrario toglie prima l'eccesso
+  dalle rate oltre il dovuto (prima andava tutto sulla prima rata), e rate e documento leggono gli
+  stessi importi.
 
 ---
 

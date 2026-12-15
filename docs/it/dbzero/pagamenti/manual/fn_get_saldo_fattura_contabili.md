@@ -13,9 +13,8 @@
 >
 > Approfondimento funzioni:
 >
-> * [pagamenti.fn_get_saldo_fattura](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura) — le delega il dichiarato, la sua colonna `in_lavorazione`
-> * [pagamenti.fn_get_saldi_rate](/dbzero/pagamenti/funzioni/fn_get_saldi_rate) — il nucleo delle rate, che riscrive lo stesso predicato per conto suo
-> * [vendite.fn_saldo_sorgente_fondo](/dbzero/vendite/funzioni/fn_saldo_sorgente_fondo) — la chiama per sapere quanto è in lavorazione sulla sorgente del fondo
+> * [pagamenti.fn_get_righe_in_lavorazione](/dbzero/pagamenti/funzioni/fn_get_righe_in_lavorazione) — quali righe contano: la somma è su di loro
+> * [pagamenti.fn_get_saldo_fattura](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura) — lo stesso numero, accanto al saldo e all'incassato
 
 ---
 
@@ -46,21 +45,13 @@ sempre valorizzato, quindi non c'è un caso «testata senza stato» da trattare.
 
 ---
 
-### ⭐ Chi la chiama, e dove lo stesso predicato è scritto altrove
+### ⭐ Quali righe contano lo dice una sede sola
 
-[`fn_get_saldo_fattura`](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura) non riscrive il
-predicato: chiede a questa funzione il proprio `in_lavorazione`. La chiama anche
-[`vendite.fn_saldo_sorgente_fondo`](/dbzero/vendite/funzioni/fn_saldo_sorgente_fondo), per sapere
-quanto è in lavorazione sulla sorgente di un fondo.
-
-⚠️ Non è l'unica sede del dichiarato. Lo stesso predicato è scritto altre due volte:
-
-* nel nucleo delle rate [`fn_get_saldi_rate`](/dbzero/pagamenti/funzioni/fn_get_saldi_rate),
-  che somma le righe per rata e imputa quelle senza rata;
-* in `vendite.fn_saldo_sorgente_fondo`, che toglie dal totale le righe del fondo stesso con un
-  predicato suo: riga attiva e postabile, **senza** il filtro sulla distinta non finale.
-
-Le tre somme coincidono finché i predicati restano uguali.
+Le tre condizioni sono scritte in
+[`fn_get_righe_in_lavorazione`](/dbzero/pagamenti/funzioni/fn_get_righe_in_lavorazione), e le leggono
+da lì questa funzione, i saldi di rata e documento, l'eccedenza e il residuo della sorgente di un
+fondo. Questa funzione aggiunge il controllo dei parametri e risponde a chi vuole il solo dichiarato,
+con `has_righe_postabili`: zero come somma di righe opposte non è «nessuna riga».
 
 ---
 
@@ -69,7 +60,13 @@ Le tre somme coincidono finché i predicati restano uguali.
 `p_escludi_contabile_riga_id`, facoltativo: la riga indicata **non si conta**. Serve a chi sta
 scrivendo o correggendo proprio quella riga, che altrimenti si confronterebbe con sé stessa. È lo
 stesso parametro, con lo stesso mestiere, di `fn_get_saldo_rata` e del nucleo
-`fn_get_saldi_rate`; lo riceve da `fn_get_saldo_fattura`, che glielo passa.
+`fn_get_saldi_rate`.
+
+---
+
+### Volatilità
+
+È `STABLE` e `LANGUAGE plpgsql`: legge e non scrive.
 
 ---
 
@@ -105,6 +102,8 @@ stesso parametro, con lo stesso mestiere, di `fn_get_saldo_rata` e del nucleo
   Cambiando la firma la funzione è stata ricreata, perché un secondo overload accanto alla
   vecchia versione a un argomento sarebbe stato ambiguo per ogni chiamata.
 * 2026-12-15 — revisione pagamenti, giro 3: lo stato della testata si legge fuori dalla row security.
+* 2026-12-15 — revisione pagamenti, giro 4: le righe vengono da `fn_get_righe_in_lavorazione`, e la funzione
+  diventa `STABLE`.
 
 ---
 

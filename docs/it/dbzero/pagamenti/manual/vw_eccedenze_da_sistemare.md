@@ -15,7 +15,7 @@
 >
 > Approfondimento funzioni:
 >
-> * [pagamenti.fn_get_saldo_fattura](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura) — il saldo del documento, che la vista legge e non riscrive
+> * [pagamenti.fn_get_eccedenze_fatture](/dbzero/pagamenti/funzioni/fn_get_eccedenze_fatture) — la regola dell'eccedenza, il verso e la parte disponibile
 > * [pagamenti.fn_conferma_sistemazione](/dbzero/pagamenti/funzioni/fn_conferma_sistemazione) — dove la stessa eccedenza si ricontrolla al momento della conferma
 >
 > Guide:
@@ -26,7 +26,7 @@
 
 ### 🎯 Scopo Principale
 
-L'elenco del processo rimborsi: i documenti il cui residuo ha cambiato segno, cioè che in valore assoluto hanno incassato più del loro totale.
+L'elenco del processo rimborsi: i documenti che hanno incassato, o restituito, più del dovuto. Il loro residuo ha cambiato segno, oppure il totale è zero e un residuo c'è.
 
 Si legge insieme al suo registro:
 
@@ -41,7 +41,12 @@ sistemazioni                →  che cosa è STATO FATTO
 
 Un documento entra quando il **segno del saldo è l'opposto del segno del totale**. Su
 una **fattura** vuol dire saldo negativo; su una **nota di credito** vuol dire saldo positivo. La
-regola è la stessa perché **non nomina né l'una né l'altra**.
+regola è la stessa perché **non nomina né l'una né l'altra**. Su un documento a **totale zero**,
+coperto per intero da acconti, ogni residuo è di troppo.
+
+La regola è scritta in
+[fn_get_eccedenze_fatture](/dbzero/pagamenti/funzioni/fn_get_eccedenze_fatture); la vista sceglie i
+candidati e aggiunge le colonne del cliente.
 
 ⚠️ Un intervallo fra zero e il totale, su un documento a credito, diventa **vuoto**: è la
 trappola che questa forma evita per costruzione, la stessa della regola di capienza sulle rate.
@@ -53,8 +58,9 @@ trappola che questa forma evita per costruzione, la stessa della regola di capie
 La compensazione ha senso solo guardando il cliente, ma l'azione si fa **su un documento**. La
 vista fa entrambe le cose: **una riga per documento**, e le colonne del cliente
 (`eccedenza_cliente`, `documenti_cliente`) calcolate sull'insieme dei documenti dello stesso
-cliente presso lo stesso emittente. `eccedenza_cliente` è la somma delle eccedenze **in valore
-assoluto**, qualunque sia il verso di ciascun documento. Ordinata per cliente si legge come un elenco per cliente, e
+cliente presso lo stesso emittente. `eccedenza_cliente` è la posizione **netta**: positiva se in
+credito è il cliente, negativa se lo è l'azienda. Cinquanta a credito su una fattura e trenta a
+debito su una nota di credito fanno 20, non 80. Ordinata per cliente si legge come un elenco per cliente, e
 ogni riga resta azionabile. ⚠️ Una vista già aggregata avrebbe perso proprio ciò che serve per
 agire.
 
@@ -62,10 +68,12 @@ agire.
 
 ### ⭐ `chi_e_in_credito`: la colonna che evita l'errore di verso
 
-| Documento | Residuo | Chi è in credito |
+| Residuo | Che cosa è successo | Chi è in credito |
 | --- | --- | --- |
-| fattura (totale positivo) | negativo: ha incassato **di più** | il **cliente** |
-| nota di credito (totale negativo) | positivo: si è restituito **di più** | l'**azienda** |
+| negativo | è entrato **di più** (di solito una fattura) | il **cliente** (`CLIENTE`) |
+| positivo | si è restituito **di più** (di solito una nota di credito) | l'**azienda** (`AZIENDA`) |
+
+Lo dice il segno del residuo e non quello del totale: così risponde anche a totale zero.
 
 Farlo dedurre a chi legge è chiedergli di rifare il ragionamento ogni volta, e sbagliarlo
 significa **rimborsare denaro che si deve incassare**.
@@ -93,18 +101,25 @@ guardato.
 
 ---
 
+### `eccedenza_disponibile`: quanto ne resta da sistemare
+
+`eccedenza` conta il registrato; `eccedenza_disponibile` toglie ciò che una decisione confermata ha
+già impegnato e che non è ancora registrato. Un'eccedenza di 100 con un rimborso confermato di 60
+mostra 100 e 40.
+
+⚠️ La conferma di una sistemazione misura ancora l'eccedenza intera: la colonna informa, non ferma.
+
+---
+
 ### ⭐ I saldi si leggono, non si conservano
 
 * **È una vista, non una tabella.** Materializzarla richiederebbe un automatismo che la tiene
   aggiornata, cioè una rincorsa fra il dato e la sua copia.
-* Il saldo lo dà `pagamenti.fn_get_saldo_fattura`, non una somma riscritta qui: due definizioni
-  della stessa cosa divergono al primo aggiustamento. La vista ne usa solo il saldo.
-* Si parte dai documenti con un totale diverso da zero e con **almeno un movimento attivo**:
-  senza denaro registrato il residuo coincide col totale e non può aver cambiato segno.
-* Il saldo si chiede alla funzione **un documento alla volta**: per ogni candidato una
-  chiamata plpgsql, con le sue letture dei movimenti e delle righe. Il costo cresce col numero
-  dei documenti che hanno almeno un movimento.
-* ⚠️ La vista dipende dalla forma del risultato della funzione del saldo: cambiarne le colonne
+* Il saldo e la regola li dà `pagamenti.fn_get_eccedenze_fatture`, non una formula riscritta qui.
+* Si parte dai documenti con un totale calcolato e con **almeno un movimento attivo**: senza
+  denaro registrato il residuo coincide col totale e non è un'eccedenza.
+* La funzione si chiama **una volta** sull'insieme dei candidati, non documento per documento.
+* ⚠️ La vista dipende dalla forma del risultato di quella funzione: cambiarne le colonne
   vuol dire togliere e ricreare la vista nello stesso passo, così il database non resta mai
   senza l'una o senza l'altra.
 
@@ -112,13 +127,10 @@ guardato.
 
 ### ⚠️ Che cosa oggi non copre
 
-* **`eccedenza_cliente` mescola i due versi.** Somma i valori assoluti: un cliente in credito
-  di 50 su una fattura e in debito di 30 su una nota di credito risulta con 80, mentre la sua
-  posizione netta è 20 a suo favore.
-* **Un documento a totale zero non entra mai.** Un documento coperto per intero da acconti può
-  ricevere denaro con una riga forzata, o con una che il sistema scrive sotto una distinta
-  `GENERATA`, che la capienza non ferma; la vista lo esclude, e quell'eccedenza non compare in
-  nessun elenco.
+* **Un documento a totale zero si vede ma non si sistema.** La conferma di una sistemazione misura
+  l'eccedenza col solo cambio di segno, che a totale zero non c'è, e rifiuta.
+* **Il riporto confermato non riduce `eccedenza_disponibile`.** Il suo fondo nasce con l'importo in
+  valore assoluto, quindi nel verso opposto al credito che impegna.
 
 ---
 
@@ -136,6 +148,8 @@ silenzio**.
 * `db/pgtap/pagamenti/test-sistemazioni-giro-completo.sql` — i test 2 e 3: la vista vede la
   fattura sovra-incassata con l'eccedenza e con chi è in credito, e un atto in bozza si conta
   senza far sparire la riga.
+* `db/pgtap/pagamenti/test-saldi-nucleo-unico-v1.sql` — il totale a zero nell'elenco, il verso, la
+  posizione netta coi segni opposti e la parte disponibile.
 
 ---
 
@@ -147,6 +161,9 @@ silenzio**.
   Le due cose hanno viaggiato nello stesso passo.
 * 2026-09-18 — ricreata di nuovo, identica, perché `fn_get_saldo_fattura` ha cambiato firma
   con l'esclusione di una riga.
+* 2026-12-15 — revisione pagamenti, giro 4: legge `fn_get_eccedenze_fatture` in una chiamata sola; entrano i
+  documenti a totale zero, `eccedenza_cliente` diventa la posizione netta (prima sommava i valori
+  assoluti) e nasce `eccedenza_disponibile`.
 
 ---
 

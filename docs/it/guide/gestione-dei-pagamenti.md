@@ -1,6 +1,6 @@
 # Guida — Gestione dei Pagamenti Vendite
 
-> **Ultimo aggiornamento**: 15 dicembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > **Destinatari**: operatori dell'area incassi, analisti funzionali, sviluppatori database e backend
 >
@@ -37,7 +37,7 @@
 > * La riga, i verbi: [pagamenti.fn_crea_riga_contabile](/dbzero/pagamenti/funzioni/fn_crea_riga_contabile) · [pagamenti.fn_modifica_riga_contabile](/dbzero/pagamenti/funzioni/fn_modifica_riga_contabile) · [pagamenti.fn_abbina_riga_contabile](/dbzero/pagamenti/funzioni/fn_abbina_riga_contabile) · [pagamenti.fn_cambia_stato_riga_contabile](/dbzero/pagamenti/funzioni/fn_cambia_stato_riga_contabile) · [pagamenti.fn_elimina_riga_contabile](/dbzero/pagamenti/funzioni/fn_elimina_riga_contabile) · [script.fn_check_riga_contabile_lavorabile](/dbzero/script/funzioni/fn_check_riga_contabile_lavorabile) · [script.fn_check_riga_contabile_modificabile](/dbzero/script/funzioni/fn_check_riga_contabile_modificabile)
 > * La riga, i guard: [pagamenti.trgfn_vendite_contabili_righe_guard_nascita](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_nascita) · [pagamenti.trgfn_vendite_contabili_righe_guard_cliente](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_cliente) · [pagamenti.trgfn_vendite_contabili_righe_guard_transizione](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_transizione) · [pagamenti.trgfn_vendite_contabili_righe_guard_contenuto](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_contenuto) · [script.fn_check_riga_contabile_eliminabile](/dbzero/script/funzioni/fn_check_riga_contabile_eliminabile) · [script.fn_check_riga_contabile_eliminabile_su_distinta](/dbzero/script/funzioni/fn_check_riga_contabile_eliminabile_su_distinta) · [pagamenti.trgfn_vendite_contabili_righe_guard_distinta_finale](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_distinta_finale) · [pagamenti.trgfn_vendite_contabili_righe_guard_stato_dati](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_stato_dati) · [pagamenti.trgfn_vendite_contabili_righe_marca_fondo_eseguito](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_marca_fondo_eseguito)
 > * La rata: [pagamenti.trgfn_vendite_contabili_righe_guard_rata](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_rata) · [script.fn_check_importo_in_capienza](/dbzero/script/funzioni/fn_check_importo_in_capienza) · [script.fn_check_scadenza_di_fattura](/dbzero/script/funzioni/fn_check_scadenza_di_fattura) · [vendite.fn_genera_scadenze_fattura](/dbzero/vendite/funzioni/fn_genera_scadenze_fattura)
-> * I saldi: [pagamenti.fn_get_saldo_fattura](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura) · [pagamenti.fn_get_saldo_fattura_contabili](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura_contabili) · [pagamenti.fn_get_saldo_rata](/dbzero/pagamenti/funzioni/fn_get_saldo_rata) · [pagamenti.fn_get_saldi_rate](/dbzero/pagamenti/funzioni/fn_get_saldi_rate) · [pagamenti.fn_get_saldi_rate_con_ipotesi](/dbzero/pagamenti/funzioni/fn_get_saldi_rate_con_ipotesi)
+> * I saldi: [pagamenti.fn_get_saldo_fattura](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura) · [pagamenti.fn_get_saldo_fattura_contabili](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura_contabili) · [pagamenti.fn_get_saldo_rata](/dbzero/pagamenti/funzioni/fn_get_saldo_rata) · [pagamenti.fn_get_saldi_rate](/dbzero/pagamenti/funzioni/fn_get_saldi_rate) · [pagamenti.fn_get_saldi_rate_con_ipotesi](/dbzero/pagamenti/funzioni/fn_get_saldi_rate_con_ipotesi) · [pagamenti.fn_get_saldi_fatture](/dbzero/pagamenti/funzioni/fn_get_saldi_fatture) · [pagamenti.fn_get_importi_fatture](/dbzero/pagamenti/funzioni/fn_get_importi_fatture) · [pagamenti.fn_get_righe_in_lavorazione](/dbzero/pagamenti/funzioni/fn_get_righe_in_lavorazione) · [pagamenti.fn_get_eccedenze_fatture](/dbzero/pagamenti/funzioni/fn_get_eccedenze_fatture)
 > * Le sistemazioni: [pagamenti.fn_crea_sistemazione](/dbzero/pagamenti/funzioni/fn_crea_sistemazione) · [pagamenti.fn_conferma_sistemazione](/dbzero/pagamenti/funzioni/fn_conferma_sistemazione) · [pagamenti.fn_annulla_sistemazione](/dbzero/pagamenti/funzioni/fn_annulla_sistemazione) · [pagamenti.trgfn_sistemazioni_guard_transizione](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_transizione) · [pagamenti.trgfn_sistemazioni_guard_atto_terminale](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_atto_terminale) · [pagamenti.trgfn_sistemazioni_guard_dati](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_dati)
 > * I fondi fattura: [vendite.fn_sync_contabili_fondo_fattura](/dbzero/vendite/funzioni/fn_sync_contabili_fondo_fattura) (la distinta del fondo) · [vendite.fn_genera_fondi_fattura_source](/dbzero/vendite/funzioni/fn_genera_fondi_fattura_source) · [vendite.fn_ricalcola_totali_fattura](/dbzero/vendite/funzioni/fn_ricalcola_totali_fattura) · [vendite.fn_cancella_fondo_fattura](/dbzero/vendite/funzioni/fn_cancella_fondo_fattura) · [vendite.fn_applica_cancellazione_fondo_fattura](/dbzero/vendite/funzioni/fn_applica_cancellazione_fondo_fattura) · [vendite.fn_check_fondo_cancellabile](/dbzero/vendite/funzioni/fn_check_fondo_cancellabile) · [vendite.fn_reset_fondi_fattura](/dbzero/vendite/funzioni/fn_reset_fondi_fattura)
 > * I canali: [pagamenti.trgfn_enti_incasso_guard_conto_incasso](/dbzero/pagamenti/funzioni/trgfn_enti_incasso_guard_conto_incasso) · [pagamenti.trgfn_enti_incasso_guard_psp](/dbzero/pagamenti/funzioni/trgfn_enti_incasso_guard_psp) · [dbops.trgfn_child_requires_non_obsolete_via_ponte](/dbzero/dbops/funzioni/trgfn_child_requires_non_obsolete_via_ponte) · [anagrafiche.fn_crea_psp](/dbzero/anagrafiche/funzioni/fn_crea_psp) · [anagrafiche.trgfn_psp_guard_enti_incasso_attivi](/dbzero/anagrafiche/funzioni/trgfn_psp_guard_enti_incasso_attivi)
@@ -562,11 +562,14 @@ documento conosce.
 L'ordine dei fatti conta: un acconto senza rata già imputato alla prima rata ne occupa lo
 spazio, e una riga diretta su quella rata che arriva dopo trova quel che resta.
 
+Un importo **nel verso opposto** (un rimborso, una compensazione) fa la strada contraria: toglie
+prima l'eccesso dalle rate pagate oltre il dovuto, cominciando dalla più vecchia, e solo ciò che
+avanza va sulla prima rata. Se il cliente ha pagato due volte la seconda rata e gliela si
+rimborsa, torna in pari la seconda, e la prima non si muove. Vale già quando il rimborso è solo
+dichiarato.
+
 ⚠️ **Che cosa oggi non copre.**
 
-* Un importo **negativo** senza rata (un rimborso, una compensazione) va tutto sulla prima
-  rata, anche quando l'eccesso stava su un'altra: le due rate compaiono fuori capienza su
-  un documento corretto.
 * Un documento a totale zero non ha rate: lì la somma delle rate e il saldo del documento
   non coincidono.
 
@@ -589,8 +592,13 @@ riga: «quanto c'era prima di me».
 
 Per chi sviluppa:
 
-* documento: [fn_get_saldo_fattura](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura), col
-  dichiarato da [fn_get_saldo_fattura_contabili](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura_contabili);
+* che cosa è registrato, che cosa è cassa e che cosa è in lavorazione è scritto una volta, in
+  [fn_get_importi_fatture](/dbzero/pagamenti/funzioni/fn_get_importi_fatture) e
+  [fn_get_righe_in_lavorazione](/dbzero/pagamenti/funzioni/fn_get_righe_in_lavorazione): rata e
+  documento sommano le stesse righe;
+* documento: il nucleo per insiemi [fn_get_saldi_fatture](/dbzero/pagamenti/funzioni/fn_get_saldi_fatture),
+  con la porta a un documento [fn_get_saldo_fattura](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura)
+  e il solo dichiarato in [fn_get_saldo_fattura_contabili](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura_contabili);
 * rate: il nucleo per insiemi [fn_get_saldi_rate](/dbzero/pagamenti/funzioni/fn_get_saldi_rate),
   con la porta a una rata [fn_get_saldo_rata](/dbzero/pagamenti/funzioni/fn_get_saldo_rata) e
   quella a tutte le rate visibili [vw_saldi_rate](/dbzero/pagamenti/views/vw_saldi_rate).
@@ -599,10 +607,8 @@ Per chi sviluppa:
 
 ⚠️ **Che cosa oggi non copre.**
 
-* La formula del documento e quella delle rate sono due copie, e divergono su `has_movimenti`
-  e sul documento a totale zero.
-* Una sessione con la veste del cliente non vede i movimenti: i saldi le rispondono come se
-  nulla fosse pagato.
+* Con la veste del cliente `in_lavorazione` è sempre zero: il cliente vede i movimenti delle sue
+  fatture, non le righe delle distinte. Non vuol dire «niente in arrivo», e non gli si mostra.
 
 ---
 
@@ -688,7 +694,8 @@ un importo tondo, o riceve una nota di credito dopo aver già saldato. Quel cred
 qualcuno deve decidere che farne. Le due metà sono:
 
 * **l'elenco** ([vw_eccedenze_da_sistemare](/dbzero/pagamenti/views/vw_eccedenze_da_sistemare)):
-  i documenti il cui residuo ha cambiato segno, raggruppati per cliente e azienda, col verso
+  i documenti il cui residuo ha cambiato segno, o che hanno un residuo su un totale a zero,
+  raggruppati per cliente e azienda, col verso
   scritto (`chi_e_in_credito`: di solito il cliente, l'azienda su una nota di credito
   rimborsata in eccesso). Sbagliare il verso vorrebbe dire rimborsare denaro da incassare;
 * **il registro** ([pagamenti.sistemazioni](/dbzero/pagamenti/tabelle/sistemazioni)): ogni
@@ -714,6 +721,10 @@ l'elenco mostra un'eccedenza
 ```
 
 * Si può sistemare anche **una parte**: su un documento possono esserci più sistemazioni.
+* L'elenco dice anche quanta eccedenza è **ancora disponibile**: quella che nessuna decisione
+  confermata ha già impegnato, in attesa della registrazione.
+* Accanto a ogni documento c'è la **posizione netta** del cliente con quell'azienda: positiva se
+  è a suo credito, negativa se è a suo debito.
 * La verifica dell'eccedenza si fa **alla conferma**, non alla decisione: fra i due momenti
   può arrivare un altro incasso.
 * **Annullare non è cancellare**: l'atto annullato resta a registro, con la sua ragione. Un
@@ -721,7 +732,8 @@ l'elenco mostra un'eccedenza
   annulla, e il suo fondo cade con lui (vedi «Il fondo fattura»). Un rimborso o una
   compensazione confermati si rimediano ripensando le righe della loro distinta.
 
-Per chi sviluppa: l'atto nasce in bozza da [fn_crea_sistemazione](/dbzero/pagamenti/funzioni/fn_crea_sistemazione),
+Per chi sviluppa: la regola dell'eccedenza, il verso e la parte disponibile stanno in
+[fn_get_eccedenze_fatture](/dbzero/pagamenti/funzioni/fn_get_eccedenze_fatture); l'atto nasce in bozza da [fn_crea_sistemazione](/dbzero/pagamenti/funzioni/fn_crea_sistemazione),
 che prende azienda e cliente dalla fattura di partenza e risponde `E_FATTURA_NON_TROVATA`
 fuori dal perimetro; la conferma è [fn_conferma_sistemazione](/dbzero/pagamenti/funzioni/fn_conferma_sistemazione)
 (il rimborso chiede il canale da cui esce il denaro; la compensazione, senza canale, va sul
@@ -738,12 +750,13 @@ che chiede l'atto con [script.fn_get_sistemazione_di_contabile](/dbzero/script/f
 
 ⚠️ **Che cosa oggi non copre.**
 
-* La conferma misura l'eccedenza sul solo registrato: due atti confermati sulla stessa
-  eccedenza, prima che i loro documenti siano registrati, passano tutti e due.
+* La conferma misura l'eccedenza sul solo registrato, e non la parte disponibile che l'elenco
+  mostra: due atti confermati sulla stessa eccedenza, prima che i loro documenti siano
+  registrati, passano tutti e due.
+* Un documento a totale zero compare nell'elenco, ma la conferma lo rifiuta.
 * La compensazione non controlla verso e spazio del documento di destinazione.
-* Il fondo del riporto nasce con l'importo in valore assoluto.
-* L'eccedenza del cliente somma i valori assoluti dei due versi, e i documenti a totale zero
-  non compaiono nell'elenco.
+* Il fondo del riporto nasce con l'importo in valore assoluto: finché non è registrato, la parte
+  disponibile non ne tiene conto.
 
 ---
 
@@ -789,13 +802,6 @@ quell'atto soltanto. Il resto della vita del fondo:
 [vendite.tipi_fondi_fattura](/dbzero/vendite/tabelle/tipi_fondi_fattura),
 [anagrafiche.emittenti_fiscali_utilities](/dbzero/anagrafiche/tabelle/emittenti_fiscali_utilities).
 
-⚠️ **Che cosa oggi non copre.**
-
-* Senza lotto, l'azienda della distinta del fondo la decide la sessione di chi lavora, non la
-  fattura.
-* Se chi registra non vede l'atto del fondo, il passaggio a `ESEGUITO` non avviene e non dà
-  errore.
-
 ---
 
 ## Chi vede che cosa, e chi scrive
@@ -812,7 +818,7 @@ da chi lavora), e chi lavora per quell'azienda vede la distinta e le sue righe.
 | una **distinta**, di canale o generata | chi lavora per la sua azienda emittente |
 | le sue **righe**, anche non abbinate | gli stessi |
 | una riga abbinata alla **fattura** di un'altra azienda | anche chi ha quella fattura |
-| i **movimenti** | chi ha la fattura che il movimento paga |
+| i **movimenti** | chi ha la fattura che il movimento paga, e il cliente di quella fattura |
 | un **movimento da attribuire**, senza fattura | chi lavora per l'azienda della sua distinta |
 | una **sistemazione** | chi lavora per la sua azienda |
 
@@ -826,7 +832,8 @@ proprio perimetro con un messaggio (`E_SCOPE_EMITTENTE`, dove serve un rimedio).
 sistema girano come proprietario delle tabelle e vedono tutto.
 
 Per chi sviluppa: la row security sta su canali, distinte, righe, legami coi lotti, movimenti
-e sistemazioni, e risponde solo alla veste `OPERATORE`; il blocco in scrittura è
+e sistemazioni, e risponde alla veste `OPERATORE`; la veste `CLIENTE` legge i soli movimenti delle
+sue fatture. Il blocco in scrittura è
 [script.trgfn_guard_emittente_scope](/dbzero/script/funzioni/trgfn_guard_emittente_scope) su
 distinta, riga (per distinta e per fattura) e movimento (per fattura e per distinta). Centri, stati, matrici e mandati SEPA
 non hanno row security. Il permesso nel verbo segue

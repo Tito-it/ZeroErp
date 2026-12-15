@@ -1,0 +1,55 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL CLIENTE VEDE I MOVIMENTI DELLE SUE FATTURE
+#   policy rls_vendite_movimenti_ba_ownership su pagamenti.vendite_movimenti
+#   Brief: brief-db-revisione-pagamenti §17 (giro 4a), Q17 (a), S-D11.
+#
+#   La veste CLIENTE vedeva fatture e rate e nessun movimento: i saldi le rispondevano
+#   che niente era pagato. La policy e' la gemella di
+#   vendite.fatture_scadenze.rls_fatture_scadenze_ba_ownership: sola lettura, il conto
+#   della fattura fra i conti della veste. Il movimento da attribuire, senza fattura,
+#   resta invisibile: non e' ancora di nessun cliente.
+#   Le righe contabili restano interne: per il cliente in_lavorazione e' sempre zero.
+#   Rollback: DROP della policy.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/pagamenti/20261214-97-create-policy-vendite-movimenti-cliente-mctit.yaml
+
+  - changeSet:
+      id: 20261214-97-create-policy-vendite-movimenti-cliente
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        La veste CLIENTE legge i movimenti delle fatture dei suoi conti, cosi' i saldi che vede sono veri.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE POLICY rls_vendite_movimenti_ba_ownership
+                  ON pagamenti.vendite_movimenti
+                  FOR SELECT
+                  USING (
+                      (SELECT current_setting('app.ruolo_applicativo', true) = 'CLIENTE')
+                      AND script.fn_scope_ba_perimetro(
+                          (SELECT script.fn_get_identita_ba_perimetro(
+                              NULLIF(current_setting('app.current_identita_id', true), '')::bigint)),
+                          script.fn_resolve_controparte_ba_id('fattura', fattura_id)));
+
+              COMMENT ON POLICY rls_vendite_movimenti_ba_ownership ON pagamenti.vendite_movimenti IS
+                  'Veste CLIENTE, in sola lettura: il movimento si vede se il conto della fattura che paga e'' fra i conti della veste, cioe'' i conti del cliente con l''azienda della veste (script.fn_get_identita_ba_perimetro, calcolato una volta per istruzione, confrontato da script.fn_scope_ba_perimetro). Un movimento da attribuire, senza fattura, non si vede: non ha ancora un cliente.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP POLICY IF EXISTS rls_vendite_movimenti_ba_ownership ON pagamenti.vendite_movimenti;

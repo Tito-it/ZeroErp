@@ -1,0 +1,108 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# L'ECCEDENZA DI UN DOCUMENTO, E QUANTA NE RESTA DA SISTEMARE
+#   pagamenti.fn_get_eccedenze_fatture (nuova)
+#   Brief: brief-db-revisione-pagamenti §17 (giro 4a), S-D1, S-D8.
+#
+#   La regola «il residuo ha cambiato segno» era scritta nella vista e ricopiata nella
+#   conferma della sistemazione. Qui ha una sede:
+#     - eccedenza: il residuo non va nel verso del totale. Su un documento a totale zero
+#       ogni residuo e' eccedenza;
+#     - chi e' in credito lo dice il segno del SALDO, che vale anche a totale zero;
+#     - eccedenza disponibile: meno cio' che e' gia' impegnato NELLO STESSO VERSO del
+#       saldo. Un incasso dichiarato e non registrato non la aumenta, e un fondo che ha
+#       gia' la sua riga in lavorazione non si toglie due volte.
+#   La conferma della sistemazione la leggera' col giro 4b.
+#   Rollback: forward-only.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pagamenti/20261214-94-create-fn-get-eccedenze-fatture-mctit.yaml
+
+  - changeSet:
+      id: 20261214-94-create-fn-get-eccedenze-fatture
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        La regola dell'eccedenza di un documento in una sede sola, con la parte non ancora impegnata e il
+        verso.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION pagamenti.fn_get_eccedenze_fatture(
+                  -- NUDO: %TYPE[] non e' sintassi in una firma.
+                  p_fattura_ids bigint[])
+              RETURNS TABLE(
+                  fattura_id            vendite.fatture.id%TYPE,
+                  saldo                 vendite.fatture.totale_a_pagare%TYPE,
+                  eccedenza             vendite.fatture.totale_a_pagare%TYPE,
+                  eccedenza_disponibile vendite.fatture.totale_a_pagare%TYPE,
+                  -- NUDO di proposito: un'etichetta calcolata, nessuna colonna la conserva.
+                  chi_e_in_credito      text)
+              LANGUAGE sql
+              STABLE
+              AS $function$
+              -- Scopo: per N documenti, quanto e' entrato (o uscito) oltre il dovuto,
+              --        quanto di quello non ha ancora una decisione confermata, e chi
+              --        e' in credito.
+              WITH saldi AS MATERIALIZED (
+                  SELECT s.fattura_id,
+                         s.saldo,
+                         -- Il residuo non va nel verso del totale: lo ha attraversato, o il
+                         -- totale e' zero e qualunque residuo e' di troppo. Un totale che
+                         -- manca non e' un totale a zero: il documento non e' calcolato.
+                         CASE WHEN s.saldo <> 0 AND sign(s.saldo) <> sign(f.totale_a_pagare)
+                              THEN abs(s.saldo)
+                              ELSE 0
+                         END AS eccedenza
+                    FROM pagamenti.fn_get_saldi_fatture(p_fattura_ids) s
+                    JOIN vendite.fatture f ON f.id = s.fattura_id
+              ),
+              righe AS MATERIALIZED (
+                  SELECT r.fattura_id, r.importo, r.fondo_source_id
+                    FROM pagamenti.fn_get_righe_in_lavorazione(p_fattura_ids) r
+              ),
+              impegni AS (
+                  SELECT r.fattura_id, r.importo
+                    FROM righe r
+                  UNION ALL
+                  -- Il riporto confermato impegna la sorgente appena il fondo e' assegnato;
+                  -- quando il fondo ha la sua riga in lavorazione, lo dice la riga.
+                  SELECT fs.fattura_sorgente_id, fs.importo
+                    FROM vendite.fatture_fondi_fattura_source fs
+                   WHERE fs.fattura_sorgente_id = ANY (p_fattura_ids)
+                     AND fs.stato = 'ASSEGNATO'
+                     AND fs.attivo IS TRUE
+                     AND NOT EXISTS (SELECT 1 FROM righe r WHERE r.fondo_source_id = fs.id)
+              ),
+              impegnato AS (
+                  SELECT i.fattura_id, sum(abs(i.importo)) AS importo
+                    FROM impegni i
+                    JOIN saldi s ON s.fattura_id = i.fattura_id
+                   WHERE sign(i.importo) = sign(s.saldo)
+                   GROUP BY i.fattura_id
+              )
+              SELECT s.fattura_id,
+                     s.saldo,
+                     s.eccedenza,
+                     GREATEST(s.eccedenza - COALESCE(i.importo, 0), 0) AS eccedenza_disponibile,
+                     CASE WHEN s.eccedenza = 0 THEN NULL
+                          WHEN s.saldo < 0     THEN 'CLIENTE'
+                          ELSE                      'AZIENDA'
+                     END::text                                         AS chi_e_in_credito
+                FROM saldi s
+                LEFT JOIN impegnato i ON i.fattura_id = s.fattura_id;
+              $function$;
+
+              COMMENT ON FUNCTION pagamenti.fn_get_eccedenze_fatture(bigint[]) IS
+                  'L''eccedenza di N documenti, la sede unica della regola. eccedenza = il residuo in valore assoluto quando non va nel verso del totale: ha cambiato segno, oppure il totale e'' zero e ogni residuo e'' di troppo; zero altrimenti, e zero se il totale manca. La regola non nomina ne'' fattura ne'' nota di credito, e vale per tutte e due. eccedenza_disponibile = l''eccedenza meno cio'' che e'' gia'' impegnato nello stesso verso del residuo, mai sotto zero: le righe in lavorazione (pagamenti.fn_get_righe_in_lavorazione) e i fondi fattura ASSEGNATO della sorgente che non hanno ancora una riga in lavorazione. Un importo dichiarato nel verso opposto non la aumenta. chi_e_in_credito lo dice il segno del residuo: negativo CLIENTE, positivo AZIENDA, NULL senza eccedenza. saldo viene da pagamenti.fn_get_saldi_fatture. La legge pagamenti.vw_eccedenze_da_sistemare. p_fattura_ids e'' obbligatorio: NULL da'' zero righe. STABLE, LANGUAGE sql, INVOKER: non solleva, e conta cio'' che chi legge vede.';

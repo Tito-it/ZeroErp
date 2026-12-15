@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `pagamenti.fn_get_saldo_rata`
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -110,15 +110,14 @@ deve decidere.
 
 ### Volatilità
 
-È `VOLATILE` e `LANGUAGE plpgsql`. Il nucleo che chiama è `STABLE`.
+È `STABLE` e `LANGUAGE plpgsql`, come il nucleo che chiama.
 
 ---
 
-### ⚠️ Che cosa oggi non copre
+### ⚠️ Che cosa vede la veste del cliente
 
-* **Una sessione `CLIENTE` riceve un saldo falso.** Le rate hanno una policy per il cliente,
-  movimenti e righe contabili solo per l'operatore: il cliente vede la sua rata senza nessun
-  movimento, e il saldo risulta uguale all'importo.
+`saldo`, `incassato` e `has_movimenti` sono veri; `in_lavorazione` è **sempre zero**, perché le
+righe contabili restano interne all'azienda. La colonna non si mostra al cliente.
 
 ---
 
@@ -145,6 +144,7 @@ deve decidere.
 * 2026-08-22 — nasce con il saldo a tre numeri.
 * 2026-09-17 — diventa la porta a un elemento del nucleo `fn_get_saldi_rate`: firma, colonne e comportamento sui movimenti diretti
   invariati; con il nucleo arriva anche l'imputazione dei movimenti senza rata.
+* 2026-12-15 — revisione pagamenti, giro 4: diventa `STABLE`. Corpo e firma invariati.
 
 ---
 
