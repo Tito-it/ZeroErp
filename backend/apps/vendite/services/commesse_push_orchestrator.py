@@ -34,7 +34,8 @@ from apps.vendite.services.commesse_source_handlers import BaseSourceHandler, Ha
 # La chiave del lucchetto, nella forma a due argomenti di linee-guida-sql §5b:
 # lo spazio dei nomi e il perimetro (il push e' uno solo per tutto il database).
 # ⛔ Presa e rilascio usano la STESSA espressione: se divergono, il lucchetto di
-#    sessione non si rilascia e ogni push successivo e' SKIPPED.
+#    sessione non si rilascia e ogni push successivo e' SKIPPED. Il lucchetto di
+#    transazione la condivide: e' cosi' che push singolo e batch si escludono.
 _LOCK_CHIAVE_SQL = "hashtext(%s), hashtext(%s)"
 _LOCK_PARAMETRI = ("vendite.commesse_push", "globale")
 
@@ -80,7 +81,7 @@ class CommessaPushOrchestrator:
 
     @staticmethod
     def _try_acquire_lock() -> bool:
-        """Tenta di acquisire un advisory lock session-level. Ritorna False se già acquisito."""
+        """Tenta il lucchetto di sessione (batch, fuori transazione). False se occupato."""
         with connection.cursor() as cursor:
             cursor.execute(
                 f"SELECT pg_try_advisory_lock({_LOCK_CHIAVE_SQL})", _LOCK_PARAMETRI,
@@ -90,11 +91,24 @@ class CommessaPushOrchestrator:
 
     @staticmethod
     def _release_lock() -> None:
-        """Rilascia l'advisory lock session-level."""
+        """Rilascia il lucchetto di sessione."""
         with connection.cursor() as cursor:
             cursor.execute(
                 f"SELECT pg_advisory_unlock({_LOCK_CHIAVE_SQL})", _LOCK_PARAMETRI,
             )
+
+    @staticmethod
+    def _try_acquire_lock_transazione() -> bool:
+        """Tenta il lucchetto di transazione (push singolo). False se occupato.
+
+        Non ha un rilascio: cade da sé col COMMIT o col ROLLBACK.
+        """
+        with connection.cursor() as cursor:
+            cursor.execute(
+                f"SELECT pg_try_advisory_xact_lock({_LOCK_CHIAVE_SQL})", _LOCK_PARAMETRI,
+            )
+            row = cursor.fetchone()
+        return bool(row and row[0])
 
     def _resolve_handlers(self, source_types: list[str] | None) -> list[BaseSourceHandler]:
         """Restituisce gli handler da eseguire.
@@ -167,7 +181,18 @@ class CommessaPushOrchestrator:
         Restituisce PushReport con stato, risultati per handler e push_log_id.
         Se un altro run è già in corso restituisce PushReport con stato SKIPPED.
         """
-        if not self._try_acquire_lock():
+        # ⛔ Dentro una transazione il lucchetto di SESSIONE non va (K5-bis): se
+        #    un errore SQL la annulla, anche `pg_advisory_unlock` fallisce, il
+        #    ROLLBACK non lo toglie e resta sulla connessione riusata
+        #    (CONN_MAX_AGE), con i push degli altri SKIPPED. Quello di
+        #    transazione cade da sé, e dura fino al COMMIT: chi viene dopo vede
+        #    le scritture di questo giro.
+        in_transazione = connection.in_atomic_block
+        preso = (
+            self._try_acquire_lock_transazione() if in_transazione
+            else self._try_acquire_lock()
+        )
+        if not preso:
             return PushReport(dry_run=dry_run, stato="SKIPPED", durata_ms=0)
 
         try:
@@ -176,7 +201,8 @@ class CommessaPushOrchestrator:
                 sorgente_id=sorgente_id, righe_ids=righe_ids,
             )
         finally:
-            self._release_lock()
+            if not in_transazione:
+                self._release_lock()
 
     def _run_locked(
         self,
