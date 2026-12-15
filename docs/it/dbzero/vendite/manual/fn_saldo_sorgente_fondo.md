@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_saldo_sorgente_fondo`
 
+> **Ultimo aggiornamento**: 15 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
 > **Tabelle:**
@@ -9,21 +11,20 @@
 >
 > **Funzioni:**
 >
-> • [pagamenti.fn_get_saldo_fattura](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura) · [pagamenti.fn_get_saldo_fattura_contabili](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura_contabili)
-> • [vendite.fn_applica_fondi_fattura](/dbzero/vendite/funzioni/fn_applica_fondi_fattura) · [vendite.fn_sync_contabili_fondo_fattura](/dbzero/vendite/funzioni/fn_sync_contabili_fondo_fattura) — i due chiamanti
+> • [pagamenti.fn_get_saldo_fattura](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura) · [pagamenti.fn_get_righe_in_lavorazione](/dbzero/pagamenti/funzioni/fn_get_righe_in_lavorazione)
+> • [vendite.fn_fondo_fattura_proponibile](/dbzero/vendite/funzioni/fn_fondo_fattura_proponibile) · [vendite.fn_applica_fondi_fattura](/dbzero/vendite/funzioni/fn_applica_fondi_fattura) · [vendite.fn_sync_contabili_fondo_fattura](/dbzero/vendite/funzioni/fn_sync_contabili_fondo_fattura) — i chiamanti
 >
 > **Piano:** [brief-db-fondo-fattura-ricalcolo-e-governo](/dev/work-done/2026/brief-db-fondo-fattura-ricalcolo-e-governo) §8.2 D-3
 
 ---
 
 ### 🎯 Scopo Principale
-(latest review 15-08-2026)
 
 Risponde a una domanda sola: **«quanto regge ancora questa fattura sorgente,
 tolto ciò che questo fondo le ha già dato?»**
 
 ```text
-saldo(movimenti)  −  ( saldo contabile postabile  −  quota di QUESTO fondo )
+saldo(movimenti)  −  ( in lavorazione  −  quota di QUESTO fondo )
 ```
 
 ---
@@ -53,15 +54,15 @@ contabile.
 * `p_fattura_sorgente_id` obbligatorio e `> 0`; `p_source_id` opzionale ma, se
   fornito, `> 0`. Guard espliciti con `E_PARAMETRO_INVALIDO`: un id nullo è un
   errore del chiamante, non un caso da normalizzare in silenzio.
-* La quota propria conta solo le righe contabili **attive**, in stato
-  **postabile**, il cui `fondo_source_id` è l'atto indicato (⭐ **colonna** dal
-  21-08-2026; prima erano due chiavi dentro il `meta`, e il filtro su `origine`
-  è caduto perché diceva la stessa cosa in un secondo modo).
+* La quota propria sono le righe **in lavorazione** il cui `fondo_source_id` è l'atto
+  indicato. Quali righe sono in lavorazione lo dice
+  [pagamenti.fn_get_righe_in_lavorazione](/dbzero/pagamenti/funzioni/fn_get_righe_in_lavorazione), la
+  stessa sede del secondo termine: ciò che si restituisce è sempre parte di ciò che si è tolto.
 * Ritorna un `NUMERIC` che **può essere negativo**: su una fattura a credito il
   residuo lo è, ed è normale.
 
 > ⚠️ **L'assunzione su cui regge lo scorporo, scritta perché non si perda.** La
-> quota propria somma le sole righe **postabili**, quindi vale **finché la riga
+> quota propria somma le sole righe **in lavorazione**, quindi vale **finché la riga
 > del fondo è in lavorazione**. Su un fondo il cui trasferimento è già stato
 > *registrato* quella riga non sarebbe più contata — `POSTATA` non è postabile —
 > lo scorporo verrebbe a zero e il residuo risulterebbe **più basso del vero**:
@@ -78,33 +79,11 @@ contabile.
 
 ---
 
-### ⚠️ Perché NON è dichiarata `STABLE`
+### Volatilità
 
-Non scrive niente, quindi la tentazione c'è. Ma chiama
-`pagamenti.fn_get_saldo_fattura` e `fn_get_saldo_fattura_contabili`, entrambe
-`plpgsql` **senza marcatore di volatilità**, cioè `VOLATILE`.
-
-Dichiarare `STABLE` una funzione che ne chiama di volatili è una **promessa che
-il planner può prendere sul serio** — cache del risultato, inline in un piano —
-su un valore che stabile non è. Il costo di non dichiararla è un piano meno
-aggressivo; il beneficio è non mentire.
-
-ℹ️ Il giorno in cui le due funzioni di `pagamenti` verranno dichiarate `STABLE`,
-questa potrà seguirle. Non prima.
-
----
-
-### ⚠️ Il primo termine oggi è inerte, e la formula è scritta per domani
-
-**Nessuna funzione del database scrive `pagamenti.vendite_movimenti`**: il
-*posting* non è ancora implementato (slice 1 del
-[cantiere incassi](/dev/work-in-progress/brief-incassi-riconciliazione-rate-promemoria)).
-Quindi `fn_get_saldo_fattura` restituisce oggi, per costruzione, l'intero
-`totale_a_pagare`.
-
-Non è un difetto di questa funzione: è il motivo per cui la formula nomina
-comunque quel termine. Il giorno in cui il posting esisterà, il conto sarà già
-giusto senza toccare niente.
+È `STABLE`: legge e non scrive, come le funzioni di saldo che chiama. Chi la chiama dopo aver scritto
+una riga contabile vede quella riga: ogni istruzione di una funzione plpgsql volatile legge lo stato
+aggiornato.
 
 ---
 
@@ -114,7 +93,7 @@ giusto senza toccare niente.
 | --- | --- |
 | `vendite.fn_applica_fondi_fattura` | **guard di capienza**: prima di muovere denaro rilegge se la sorgente regge ancora l'importo del fondo |
 | `vendite.fn_sync_contabili_fondo_fattura` | decide se la source è ormai coperta (saldo effettivo zero) |
-| *(Fase C del piano)* | la **proposta derivata**, il numero che l'elenco «fondi da decidere» mostrerà senza conservarlo |
+| `vendite.fn_fondo_fattura_proponibile` | la **proposta derivata**, il numero che l'elenco «fondi da decidere» mostra senza conservarlo |
 
 La formula esisteva già, scritta inline dentro la sync. È stata estratta il
 2026-08-15 con la **regola del 2**, prima che le copie divergessero: due

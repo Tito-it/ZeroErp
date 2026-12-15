@@ -1,6 +1,6 @@
 # Guida — Architettura Multi-Face Auth
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, frontend e analisti funzionali
 >
@@ -366,12 +366,13 @@ Le **policy RLS** sono la rete sotto: anche se un repository dimentica la condiz
 
 La RLS è attiva sulle tabelle dei dati di un'azienda in `vendite`, `pratiche`, `documenti` e
 `anagrafiche` (fatture, ordini, preventivi, contratti, offerte, lotti, documenti generati, pratiche,
-billing account, clienti… e le loro figlie), e su `shop.ricevute`. Ogni tabella ha una policy per veste:
+billing account, clienti… e le loro figlie), in `pagamenti` (distinte, righe, movimenti, canali,
+sistemazioni) e su `shop.ricevute`. Ogni tabella ha una policy per veste:
 
 | Veste | Policy | Dove |
 | --- | --- | --- |
 | `OPERATORE` | `rls_<tabella>_ef_whitelist`, **`FOR ALL`** | tutte le tabelle sotto RLS |
-| `CLIENTE` | `FOR SELECT`, sul perimetro dei conti: `rls_<tabella>_ba_ownership` (la famiglia delle fatture), `rls_<tabella>_cliente_ownership` (la famiglia degli ordini), `rls_<tabella>_self_ownership` (`billing_account`, `clienti`, `shop.ricevute`), `rls_note_cliente` | le tabelle i cui dati arrivano a un conto del cliente |
+| `CLIENTE` | `FOR SELECT`, sul perimetro dei conti: `rls_<tabella>_ba_ownership` (la famiglia delle fatture, e i movimenti registrati su di loro), `rls_<tabella>_cliente_ownership` (la famiglia degli ordini), `rls_<tabella>_self_ownership` (`billing_account`, `clienti`, `shop.ricevute`), `rls_note_cliente` | le tabelle i cui dati arrivano a un conto del cliente |
 | `FORNITORE_PORTALE` | `rls_acquisti_<tabella>_fornitore_ownership` | `acquisti.ordini`, `acquisti.ddt`: **scritte ma non attive**, perché su quelle tabelle la RLS non è accesa |
 
 **Anche le vesti sono sotto la RLS.** Una veste `CLIENTE` è un dato dell'azienda che ha concesso

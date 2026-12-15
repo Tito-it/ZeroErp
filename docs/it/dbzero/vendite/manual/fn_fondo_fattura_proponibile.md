@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_fondo_fattura_proponibile`
 
+> **Ultimo aggiornamento**: 15 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
 > **Chi la usa — ed è il punto:**
@@ -17,7 +19,6 @@
 ---
 
 ### 🎯 Scopo Principale
-(latest review 15-08-2026)
 
 **Che cosa farebbe l'automatismo, adesso.**
 
@@ -88,15 +89,12 @@ non deve fermarsi su un caso ordinario, una scrittura sbagliata sì.
 
 ---
 
-### ⚠️ Perché NON è `STABLE`, benché il piano lo dicesse
+### Volatilità
 
-È costruita su `fn_saldo_sorgente_fondo`, che è deliberatamente `VOLATILE`
-perché chiama due funzioni `pagamenti.*` dichiarate `VOLATILE`. Promettere al
-planner una stabilità che non c'è autorizza inline e cache sbagliati —
-PostgreSQL non lo impedisce, ed è precisamente per questo che va deciso a mano.
+È `STABLE`, come `fn_saldo_sorgente_fondo` su cui è costruita.
 
-⚠️ Conseguenza pratica: **non va chiamata su una tabella intera**. Chi la usa
-restringe prima — la generazione con i cinque filtri di scope, la vista col
+⚠️ Resta una chiamata per documento, ognuna con le sue letture: **non va chiamata su una tabella
+intera**. Chi la usa restringe prima, la generazione con i cinque filtri di scope, la vista col
 pre-filtro `DEFINITIVA + minimo`.
 
 ---

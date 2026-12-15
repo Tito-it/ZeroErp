@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pagamenti.vendite_movimenti`
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -130,6 +130,12 @@ istruzione):
 * il movimento **da attribuire**, senza fattura, appartiene alla **distinta** che l'ha
   registrato, e l'azienda si risolve da `contabile_id`.
 
+La policy `rls_vendite_movimenti_ba_ownership` è la veste **`CLIENTE`**, in **sola lettura**: il
+cliente vede i movimenti delle fatture dei propri conti con l'azienda della sua veste, la stessa
+regola con cui vede le rate. Senza, i saldi gli direbbero che niente è pagato. Il movimento da
+attribuire, che non ha ancora una fattura, non lo vede nessun cliente; e le righe contabili restano
+interne.
+
 ⚠️ **L'asimmetria con la riga contabile è voluta.** Il conto racconta *da dove* il denaro è
 arrivato, e quella è una domanda sulla **lavorazione**, che si fa sulla riga contabile dove la
 lavorazione vive. A saldo fatto, l'unica proprietà che conta è del documento; la distinta conta
@@ -144,7 +150,7 @@ Il `WITH CHECK` è il predicato intero: l'applicazione ha solo `SELECT`, e scriv
 ⚠️ I saldi (`fn_get_saldo_fattura`, `fn_get_saldo_rata`,
 [vw_rate_fuori_capienza](/dbzero/pagamenti/views/vw_rate_fuori_capienza)) sommano i
 movimenti **che l'utente può vedere**. Chi legge un saldo a zero deve poter distinguere «non è arrivato
-niente» da «non è roba mia»: la distinzione la fa il cancello `OPERATORE`, fail-closed per
+niente» da «non è roba mia»: la distinzione la fa il cancello della veste, fail-closed per
 costruzione, e il fatto che un saldo si chieda sempre **partendo da un documento** che il
 perimetro ha già filtrato.
 
@@ -163,6 +169,8 @@ perimetro ha già filtrato.
   policy: il movimento da attribuire di un'azienda non lo vede l'altra.
 * `db/pgtap/pagamenti/test-ripensamento-righe-v1.sql` — storni e destinazioni come movimenti
   nuovi, e la quadratura del denaro.
+* `db/pgtap/rls/test-rls-movimenti-cliente-v1.sql` — il cliente vede i movimenti delle sue fatture,
+  non quelli altrui né quello da attribuire, e il saldo che legge è quello vero.
 * `db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql` — un inserimento diretto
   dall'applicazione è rifiutato dai permessi.
 
@@ -184,6 +192,7 @@ perimetro ha già filtrato.
   l'azienda dalla sola fattura, passa dalla distinta per il movimento senza fattura, e nasce il
   guard di perimetro sulla distinta. Il movimento diventa immutabile per un guard e non più solo
   per i permessi; la registrazione tardiva, l'altra strada che scriveva movimenti, esce.
+* 2026-12-15 — revisione pagamenti, giro 4: nasce la policy di lettura per la veste `CLIENTE`.
 
 ---
 

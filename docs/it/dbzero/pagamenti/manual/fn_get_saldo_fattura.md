@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `pagamenti.fn_get_saldo_fattura`
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -12,13 +12,14 @@
 >
 > Approfondimento viste:
 >
-> * [pagamenti.vw_eccedenze_da_sistemare](/dbzero/pagamenti/views/vw_eccedenze_da_sistemare) — legge il saldo del documento per trovare le eccedenze
+> * [pagamenti.vw_eccedenze_da_sistemare](/dbzero/pagamenti/views/vw_eccedenze_da_sistemare) — l'elenco delle eccedenze, sugli stessi numeri
 >
 > Approfondimento funzioni:
 >
-> * [pagamenti.fn_get_saldo_fattura_contabili](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura_contabili) — la sede del dichiarato, a cui delega `in_lavorazione`
+> * [pagamenti.fn_get_saldo_fattura_contabili](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura_contabili) — il solo dichiarato, con la presenza di righe
+> * [pagamenti.fn_get_saldi_fatture](/dbzero/pagamenti/funzioni/fn_get_saldi_fatture) — il nucleo per insiemi, dove sta la formula
 > * [pagamenti.fn_get_saldo_rata](/dbzero/pagamenti/funzioni/fn_get_saldo_rata) — la sorella della rata, con la stessa forma
-> * [pagamenti.fn_get_saldi_rate](/dbzero/pagamenti/funzioni/fn_get_saldi_rate) — il nucleo delle rate, che scrive in parallelo gli stessi predicati
+> * [pagamenti.fn_get_saldi_rate](/dbzero/pagamenti/funzioni/fn_get_saldi_rate) — il nucleo delle rate, sugli stessi importi
 > * [pagamenti.fn_conferma_sistemazione](/dbzero/pagamenti/funzioni/fn_conferma_sistemazione) — ne legge il saldo per misurare l'eccedenza alla conferma
 > * [vendite.fn_saldo_sorgente_fondo](/dbzero/vendite/funzioni/fn_saldo_sorgente_fondo) — chi ne usa il residuo per il fondo fattura
 >
@@ -45,14 +46,14 @@ numeri: quanto manca da registrare, quanto è già dichiarato e non registrato, 
 [`fn_get_saldo_rata`](/dbzero/pagamenti/funzioni/fn_get_saldo_rata): documento e rata
 rispondono con lo stesso vocabolario.
 
-⚠️ La forma è la stessa, la formula no: il saldo delle rate lo calcola il nucleo
-[`fn_get_saldi_rate`](/dbzero/pagamenti/funzioni/fn_get_saldi_rate), e questa funzione ne
-ripete i predicati per conto suo (movimenti attivi, centri di cassa, riga esclusa). Le due
-risposte coincidono finché i predicati restano uguali nelle due sedi. `has_movimenti` già
-differisce: qui basta un movimento attivo qualunque, sulla rata conta la quota imputata.
+⭐ È la porta a un elemento: la formula sta nel nucleo
+[`fn_get_saldi_fatture`](/dbzero/pagamenti/funzioni/fn_get_saldi_fatture), qui restano il controllo
+dei parametri e l'errore sul documento che non c'è. Il nucleo del documento e quello delle rate
+sommano gli stessi importi ([`fn_get_importi_fatture`](/dbzero/pagamenti/funzioni/fn_get_importi_fatture)):
+la somma delle rate è il saldo del documento, su ogni colonna.
 
-Lo leggono la vista delle eccedenze, la conferma di una sistemazione (per misurare
-l'eccedenza) e `vendite.fn_saldo_sorgente_fondo`.
+Lo leggono la conferma di una sistemazione (per misurare l'eccedenza), il guard di capienza per
+la riga senza rata e `vendite.fn_saldo_sorgente_fondo`.
 
 ---
 
@@ -76,10 +77,9 @@ banca?» con `incassato`.
 
 ### ⭐ `in_lavorazione` non si calcola qui
 
-Il **dichiarato** ha una sede sola, ed è
-[`fn_get_saldo_fattura_contabili`](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura_contabili):
-somma le righe contabili in stato *postabile* sotto una testata **non finale**. Questa funzione
-gliela **chiede**, non la ricalcola.
+Che cosa è **dichiarato** lo dice una sede sola,
+[`fn_get_righe_in_lavorazione`](/dbzero/pagamenti/funzioni/fn_get_righe_in_lavorazione): le righe
+contabili in stato *postabile* sotto una testata **non finale**.
 
 Non è pignoleria: due formule per la stessa regola divergono al primo aggiustamento, e sono
 numeri su cui qualcuno decide se sollecitare un cliente.
@@ -97,7 +97,7 @@ leggerebbe come «già dichiarato» l'importo che sta cambiando.
 
 La riga esclusa esce da **entrambi** i conti:
 
-* dal dichiarato, ed è la funzione delegata a toglierla, non una seconda esclusione scritta qui;
+* dal dichiarato;
 * dal registrato: il movimento che quella riga ha scritto, se è già stata registrata.
 
 È la stessa forma e lo stesso parametro della sorella
@@ -125,16 +125,16 @@ l'importo opposto, e restituisce al residuo ciò che l'originale aveva tolto.
 
 ### Volatilità
 
-È `VOLATILE` e `LANGUAGE plpgsql`: chi la chiama riga per riga, come la
-vista delle eccedenze, la esegue una volta per documento.
+È `STABLE` e `LANGUAGE plpgsql`. Per molti documenti insieme non si chiama riga per riga: si
+chiede al nucleo, che li legge in un passaggio.
 
 ---
 
-### ⚠️ Che cosa oggi non copre
+### ⚠️ Che cosa vede la veste del cliente
 
-* **Una sessione `CLIENTE` riceve un saldo falso.** La fattura ha una policy per il cliente,
-  movimenti e righe contabili solo per l'operatore: il cliente vede la sua fattura senza
-  nessun movimento, e il saldo risulta uguale al totale.
+`saldo`, `incassato` e `has_movimenti` sono veri: il cliente legge i movimenti delle sue fatture.
+`in_lavorazione` è **sempre zero**, perché le righe contabili restano interne all'azienda: zero lì
+non vuol dire «niente in arrivo», e la colonna non si mostra al cliente.
 
 ---
 
@@ -152,9 +152,12 @@ vista delle eccedenze, la esegue una volta per documento.
 * `db/pgtap/pagamenti/test-fn-get-saldo-fattura-tre-numeri.sql` — i tre numeri lungo la vita
   di una fattura: una riga pronta entra in `in_lavorazione` senza muovere il residuo, il posting
   su banca abbassa il residuo e alza `incassato`, un movimento su un centro fondo fattura abbassa
-  il residuo e **non** tocca `incassato`; `in_lavorazione` coincide con la funzione delegata;
+  il residuo e **non** tocca `incassato`; `in_lavorazione` coincide con la funzione del solo dichiarato;
   l'esclusione di una riga, pronta o già postata; la quadratura residuo = totale − movimenti; i
   rifiuti dei parametri e della fattura inesistente.
+* `db/pgtap/pagamenti/test-saldi-nucleo-unico-v1.sql` — la porta e il nucleo danno gli stessi
+  numeri, e la somma delle rate è il documento.
+* `db/pgtap/rls/test-rls-movimenti-cliente-v1.sql` — il saldo letto con la veste del cliente.
 
 ---
 
@@ -172,6 +175,8 @@ vista delle eccedenze, la esegue una volta per documento.
   stessa. Cambiando la firma la funzione è stata ricreata, e con lei, identica, la vista
   `vw_eccedenze_da_sistemare` che ne dipende. Nessun numero è cambiato per chi chiama con un
   argomento solo.
+* 2026-12-15 — revisione pagamenti, giro 4: diventa la porta a un elemento di `fn_get_saldi_fatture`, e
+  `STABLE`. Firma e numeri invariati.
 
 ---
 

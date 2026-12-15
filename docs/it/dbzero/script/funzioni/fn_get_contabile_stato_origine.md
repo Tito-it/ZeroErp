@@ -48,7 +48,7 @@ END
 $function$
 
 COMMENT ON FUNCTION script.fn_get_contabile_stato_origine(p_contabile_id bigint)
-IS 'Stato e origine di una distinta contabile, letti fuori dalla row security. Una riga contabile si vede anche dalla FATTURA: chi la vede cosi'' non vede la sua distinta, e un lettore sotto row security non la troverebbe. La usano i guard delle righe (pagamenti.trgfn_vendite_contabili_righe_guard_distinta_finale, la porta del congelamento di pagamenti.trgfn_vendite_contabili_righe_guard_contenuto, pagamenti.trgfn_vendite_contabili_righe_guard_rata) e i due lettori del dichiarato (pagamenti.fn_get_saldi_rate_con_ipotesi, pagamenti.fn_get_saldo_fattura_contabili), che sono INVOKER: per loro l''applicazione ne ha l''EXECUTE. Non risponde il codice: chi non vede la distinta non ne legge il numero. Zero righe se la distinta non esiste. Dipende dalla row security abilitata e NON forzata, come script.fn_get_sistemazione_di_contabile.';
+IS 'Stato e origine di una distinta contabile, letti fuori dalla row security. Una riga contabile si vede anche dalla FATTURA: chi la vede cosi'' non vede la sua distinta, e un lettore sotto row security non la troverebbe. La usano i guard delle righe (pagamenti.trgfn_vendite_contabili_righe_guard_distinta_finale, la porta del congelamento di pagamenti.trgfn_vendite_contabili_righe_guard_contenuto, pagamenti.trgfn_vendite_contabili_righe_guard_rata) e pagamenti.fn_get_righe_in_lavorazione, la sede unica del dichiarato, che e'' INVOKER: per lei l''applicazione ne ha l''EXECUTE. Non risponde il codice: chi non vede la distinta non ne legge il numero. Zero righe se la distinta non esiste. Dipende dalla row security abilitata e NON forzata, come script.fn_get_sistemazione_di_contabile.';
 ```
 
 </div>

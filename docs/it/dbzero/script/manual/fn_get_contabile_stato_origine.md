@@ -14,8 +14,7 @@
 > * [pagamenti.trgfn_vendite_contabili_righe_guard_distinta_finale](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_distinta_finale) — la usa per lo stato della distinta, nelle cinque mosse
 > * [pagamenti.trgfn_vendite_contabili_righe_guard_contenuto](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_contenuto) — la usa nella porta 2, per origine e stato
 > * [pagamenti.trgfn_vendite_contabili_righe_guard_rata](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_rata) — la usa per riconoscere una distinta prodotta dal sistema
-> * [pagamenti.fn_get_saldi_rate_con_ipotesi](/dbzero/pagamenti/funzioni/fn_get_saldi_rate_con_ipotesi) — la usa per il dichiarato delle rate
-> * [pagamenti.fn_get_saldo_fattura_contabili](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura_contabili) — la usa per il dichiarato del documento
+> * [pagamenti.fn_get_righe_in_lavorazione](/dbzero/pagamenti/funzioni/fn_get_righe_in_lavorazione) — la usa per il dichiarato, la sede unica da cui leggono i saldi di rata e documento
 > * [script.fn_get_sistemazione_di_contabile](/dbzero/script/funzioni/fn_get_sistemazione_di_contabile) — la sorella con la stessa forma: un dato della distinta, fuori dalla row security
 
 ---
@@ -24,7 +23,7 @@
 
 Risponde lo **stato** e l'**origine** di una distinta contabile, letti fuori dalla row security.
 È il building block dei guard delle righe contabili, che devono giudicare la distinta anche
-quando chi scrive la riga non la vede, e dei due lettori del **dichiarato**, che devono contare la
+quando chi scrive la riga non la vede, e della sede unica del **dichiarato**, che deve contare la
 riga anche quando chi legge non vede la distinta.
 
 ---
@@ -52,8 +51,8 @@ sotto la row security, e lo usano solo nel messaggio: chi non vede la distinta n
 non il numero.
 
 Nei guard il chiamante nomina una distinta che è già la testata della riga che sta scrivendo, e
-che possa poi toccarla lo decidono le policy e i guard di perimetro. I due lettori del
-dichiarato girano coi diritti di chi legge, quindi l'applicazione deve poter eseguire la funzione.
+che possa poi toccarla lo decidono le policy e i guard di perimetro. La funzione
+del dichiarato gira coi diritti di chi legge, quindi l'applicazione deve poter eseguire questa.
 
 Una distinta inesistente risponde zero righe. Per un guard non è un caso di perimetro: la
 chiave esterna della riga la rende impossibile.
@@ -91,6 +90,8 @@ sorelle `script.fn_get_sistemazione_di_contabile` e `script.fn_resolve_emittente
   fattura.
 * 2026-12-15 — revisione pagamenti, giro 3: la usano anche i due lettori del dichiarato e il guard
   della rata.
+* 2026-12-15 — revisione pagamenti, giro 4: i due lettori del dichiarato ci arrivano da
+  `fn_get_righe_in_lavorazione`.
 
 ---
 

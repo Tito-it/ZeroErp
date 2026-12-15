@@ -1,0 +1,107 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL RESIDUO DELLA SORGENTE DEL FONDO SULLE SEDI UNICHE, E STABILE
+#   vendite.fn_saldo_sorgente_fondo, vendite.fn_fondo_fattura_proponibile
+#   Brief: brief-db-revisione-pagamenti §17 (giro 4a), Q16 (a), Q18 (b), S-D9.
+#
+#   La quota propria del fondo riscriveva che cosa e' in lavorazione, senza il filtro
+#   sulla distinta finale: legge pagamenti.fn_get_righe_in_lavorazione (20261214-91), la
+#   stessa del secondo termine. Il saldo e il dichiarato arrivano da una chiamata sola.
+#   Le due funzioni erano VOLATILE perche' lo erano i saldi che chiamano: ora che quelli
+#   sono STABLE lo sono anche loro. Firme invariate.
+#   Il COMMENT di vendite.vw_fondi_fattura_da_decidere diceva la proposta VOLATILE e la
+#   tabella dei fondi senza row security: dice le due cose come sono.
+#   Rollback: forward-only.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261214-96-update-fn-saldo-sorgente-fondo-stabile-mctit.yaml
+
+  - changeSet:
+      id: 20261214-96-update-fn-saldo-sorgente-fondo-stabile
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il residuo della sorgente di un fondo legge le righe in lavorazione dalla sede unica; lui e la
+        proposta del fondo diventano STABLE.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_saldo_sorgente_fondo(
+                  p_fattura_sorgente_id vendite.fatture.id%TYPE,
+                  p_source_id           vendite.fatture_fondi_fattura_source.id%TYPE DEFAULT NULL
+              )
+               RETURNS vendite.fatture.totale_a_pagare%TYPE
+               LANGUAGE plpgsql
+               STABLE
+              AS $function$
+              DECLARE
+                  v_saldo          vendite.fatture.totale_a_pagare%TYPE;
+                  v_in_lavorazione pagamenti.vendite_contabili_righe.importo%TYPE;
+                  v_quota_propria  pagamenti.vendite_contabili_righe.importo%TYPE;
+              BEGIN
+                  -- Guard di parametro: id nullo o non positivo e' un errore
+                  -- del chiamante, non un caso da normalizzare in silenzio.
+                  IF p_fattura_sorgente_id IS NULL OR p_fattura_sorgente_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_saldo_sorgente_fondo', 'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('parametro', 'p_fattura_sorgente_id', 'valore', p_fattura_sorgente_id),
+                          NULL::uuid, 'p_fattura_sorgente_id obbligatorio e > 0');
+                  END IF;
+
+                  IF p_source_id IS NOT NULL AND p_source_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_saldo_sorgente_fondo', 'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('parametro', 'p_source_id', 'valore', p_source_id),
+                          NULL::uuid, 'p_source_id se fornito deve essere > 0');
+                  END IF;
+
+                  -- Il residuo per movimenti, e quanto e' gia' in lavorazione.
+                  SELECT sf.saldo, sf.in_lavorazione
+                    INTO v_saldo, v_in_lavorazione
+                    FROM pagamenti.fn_get_saldo_fattura(p_fattura_sorgente_id) sf;
+
+                  -- =====================================================
+                  -- Quanto del secondo termine appartiene a QUESTO fondo, e
+                  -- va restituito: e' cio' che il fondo ha gia' scritto sulla
+                  -- sorgente, non un'altra copertura di cui tenere conto.
+                  -- Senza p_source_id la somma e' su zero righe, cioe' zero.
+                  --
+                  -- ⚠️ ASSUNZIONE: vale finche' la riga del fondo e' IN
+                  --    LAVORAZIONE. Registrata, sarebbe nel primo termine, e
+                  --    il residuo risulterebbe piu' basso del vero. Non capita
+                  --    perche' un trasferimento registrato porta l'atto a
+                  --    ESEGUITO, e i chiamanti filtrano ASSEGNATO o DISPONIBILE.
+                  -- =====================================================
+                  SELECT COALESCE(sum(r.importo), 0)
+                    INTO v_quota_propria
+                    FROM pagamenti.fn_get_righe_in_lavorazione(ARRAY[p_fattura_sorgente_id]) r
+                   WHERE r.fondo_source_id = p_source_id;
+
+                  RETURN v_saldo - (v_in_lavorazione - v_quota_propria);
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION vendite.fn_saldo_sorgente_fondo(vendite.fatture.id%TYPE, vendite.fatture_fondi_fattura_source.id%TYPE) IS
+                  'Quanto regge ancora una fattura sorgente, tolto cio'' che il fondo indicato le ha gia'' dato: saldo meno (in lavorazione meno la quota di questo fondo). Saldo e in lavorazione vengono da pagamenti.fn_get_saldo_fattura; la quota propria sono le righe di pagamenti.fn_get_righe_in_lavorazione col fondo_source_id indicato. Lo scorporo e'' il punto: la riga contabile che il fondo ha creato sulla sorgente e'' dentro l''in lavorazione, e confrontarci il fondo stesso significherebbe chiedergli di coprire cio'' che copre lui. p_source_id assente = nessun contributo proprio. Puo'' essere negativo: su un documento a credito il residuo lo e''. Vale finche'' la riga del fondo e'' in lavorazione: un trasferimento registrato porta l''atto a ESEGUITO (pagamenti.trgfn_vendite_contabili_righe_marca_fondo_eseguito), e chi chiama filtra ASSEGNATO o DISPONIBILE; l''invariante la presidia db/pgtap/vendite/test-fondo-fattura-eseguito.sql. Un id nullo o non positivo e'' E_PARAMETRO_INVALIDO. STABLE, INVOKER.';
+
+              -- La proposta del fondo: corpo e firma invariati, cambia la volatilita'.
+              ALTER FUNCTION vendite.fn_fondo_fattura_proponibile(
+                  vendite.fatture.id%TYPE, vendite.tipi_fondi_fattura.id%TYPE) STABLE;
+
+              COMMENT ON FUNCTION vendite.fn_fondo_fattura_proponibile(vendite.fatture.id%TYPE, vendite.tipi_fondi_fattura.id%TYPE) IS
+                  'L''importo che il giro di fatturazione scriverebbe adesso per la coppia (fattura sorgente, tipo di fondo), oppure NULL se non farebbe niente. NULL e'' una risposta piena, «nessuna proposta», e non uno zero: l''importo zero sulla tabella non e'' ammesso. Restituisce NULL se la sorgente non e'' DEFINITIVA, non e'' di minimo (fuori dalla banda delle due soglie), non ha utility_id, ha gia'' un atto in qualunque stato (anche ANNULLATO: quell''annullamento e'' una decisione), oppure se il numero e'' zero o non corrisponde al documento. E'' l''unica definizione dell''inviluppo: la consuma anche vendite.fn_genera_fondi_fattura_source, cosi'' l''elenco non propone cio'' che l''automatismo non crea. utility_id IS NOT NULL sta qui e non nello scope del chiamante: una fattura senza utility e'' irraggiungibile da qualunque giro, e la vista vendite.vw_fondi_fattura_da_decidere la mostra per questo. Il numero viene da vendite.fn_saldo_sorgente_fondo. STABLE, INVOKER.';
+
+              -- La vista non cambia: cambia cio' che dice della proposta e della row security.
+              COMMENT ON VIEW vendite.vw_fondi_fattura_da_decidere IS
+                  'I casi di fondo fattura che chiedono una PERSONA. Quattro motivi, vocabolario chiuso per costruzione (letterali nei rami della UNION): PROPOSTA_SENZA_ATTO = la fattura merita un fondo e non ce l''ha; UTILITY_NON_ATTRIBUIBILE = e'' nella banda ma senza utility_id, quindi irraggiungibile da qualunque giro (il filtro e'' un uguale, e NULL non e'' uguale a niente); IMPORTO_NON_CORRISPONDENTE = il residuo esiste ma non assomiglia al documento (segno diverso dal totale o piu'' grande in valore assoluto) e l''automatismo tace; NON_PIU_CAPIENTE = l''atto esiste ma la sorgente non lo regge piu'', e il giro lo scarta a ogni corsa. La vista presenta, non sana: nessuna di queste righe ha un gemello automatico che la corregge, perche'' sanarle vorrebbe dire muovere denaro senza che nessuno l''abbia deciso. Non riscrive nessuna regola: la proposta la da'' vendite.fn_fondo_fattura_proponibile (la stessa di vendite.fn_genera_fondi_fattura_source) e la capienza script.fn_check_importo_in_capienza (la stessa di vendite.fn_applica_fondi_fattura), cosi'' l''elenco non puo'' raccontare una cosa diversa da quello che il giro fa. La check risponde NULL se manca un valore: qui vale «non capiente», perche'' il caso piu'' anomalo deve restare visibile. Una configurazione delle soglie a meta'' non e'' un motivo dell''elenco: il CHECK chk_emittenti_fiscali_utilities_soglie_coppia non la lascia salvare. security_invoker=on, da ri-specificare a ogni CREATE OR REPLACE perche'' non e'' visibile in pg_get_viewdef: fatture e fondi hanno la row security, e ognuno vede i casi del suo perimetro. Il pre-filtro DEFINITIVA + minimo e'' un pezzo di inviluppo scritto in un secondo posto: e'' obbligatorio (la vista non ha scope e la proposta si calcola una volta per documento) e restringe, non decide. Le etichette dei motivi le mette il frontend.';
