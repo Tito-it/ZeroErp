@@ -138,6 +138,16 @@ describe('RipensaRigaDialog — si forza la sola destinazione senza spazio', () 
     expect(w.emitted('ripensata')).toHaveLength(1)
   })
 
+  it('1-bis) la destinazione senza rata e\' nominata sul documento', async () => {
+    ripensaRighe.mockRejectedValueOnce(rifiuto('non ci sta'))
+    const risposta = senzaSpazio(2)
+    Object.assign(risposta.data.data.results[0], { scadenza_id: null, numero_rata: null, data_scadenza: null })
+    listRipensamentoFuoriCapienza.mockResolvedValueOnce(risposta)
+    await apriEInvia()
+    expect(parametriVoce.at(-1).rata).toContain('pagamenti.rata.sul_documento')
+    expect(pulsante('pagamenti.abbina.forza')).toBeDefined()
+  })
+
   it('2) elenco vuoto: ripete una volta senza forzare', async () => {
     ripensaRighe.mockRejectedValueOnce(rifiuto('non ci sta')).mockResolvedValueOnce(FATTA)
     listRipensamentoFuoriCapienza.mockResolvedValueOnce(senzaSpazio())

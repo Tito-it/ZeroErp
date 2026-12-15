@@ -357,13 +357,11 @@ class ApiDistintaRighe(DomainAPIView):
                 "data_valuta": serializers.DateField(required=False),
                 "data_operazione": serializers.DateField(required=False),
                 "motivo_sospeso": serializers.CharField(required=False),
-                "meta": serializers.DictField(required=False),
                 # ⭐ D16: la destinazione viaggia coi fatti. Con `fattura_id` la
                 #    riga nasce ABBINATA; senza, DA_ABBINARE (l'eccezione
-                #    dichiarata). `billing_account_id` assente = quello della
+                #    dichiarata). Il cliente non si manda: e' quello della
                 #    fattura. La forzatura e' il SECONDO tempo della capienza.
                 "fattura_id": serializers.IntegerField(required=False),
-                "billing_account_id": serializers.IntegerField(required=False),
                 "scadenza_id": serializers.IntegerField(required=False),
                 "forzata": serializers.BooleanField(required=False),
                 "motivo_forzatura": serializers.CharField(required=False),
@@ -372,9 +370,9 @@ class ApiDistintaRighe(DomainAPIView):
         responses={200: _RISPOSTA_GENERICA},
     )
     # Scopo: Aggiunge via POST una riga — un importo arrivato, e di chi e'.
-    # ⭐ Con la fattura nasce `ABBINATA` in un INSERT solo (D16); senza nasce
-    #    `DA_ABBINARE`, che sulla manuale e' l'eccezione che l'operatore
-    #    dichiara, non il default.
+    # ⭐ Con la fattura nasce `ABBINATA` (D16); senza nasce `DA_ABBINARE`, che
+    #    sulla manuale e' l'eccezione che l'operatore dichiara, non il default.
+    #    Lo decide il verbo del database.
     def post(self, request: Request, contabile_id: int) -> JsonResponse:
         def _handler(payload: dict[str, Any]) -> dict[str, Any]:
             return pagamenti_service.crea_riga(contabile_id, dict(payload))
@@ -461,7 +459,6 @@ class ApiDistintaRigheDaRate(DomainAPIView):
                 "data_pagamento": serializers.DateField(required=False),
                 "data_valuta": serializers.DateField(required=False),
                 "data_operazione": serializers.DateField(required=False),
-                "meta": serializers.DictField(required=False),
                 # Per riga: la rata, il suo importo e il secondo tempo.
                 "righe": serializers.ListField(
                     child=inline_serializer(
@@ -507,11 +504,10 @@ class ApiRigaDetail(DomainAPIView):
                 "data_pagamento": serializers.DateField(required=False),
                 "data_valuta": serializers.DateField(required=False),
                 "data_operazione": serializers.DateField(required=False),
-                "motivo_sospeso": serializers.CharField(required=False),
-                "meta": serializers.DictField(required=False),
                 # ⭐ Il SECONDO TEMPO della capienza, anche in modifica (Tid,
                 #    2026-09-15): un importo corretto oltre il residuo della
-                #    rata prende il 409 confermabile, e qui si conferma.
+                #    rata, o del documento, prende il 409 confermabile, e qui
+                #    si conferma. Vale per la sola scrittura che la porta.
                 "forzata": serializers.BooleanField(required=False),
                 "motivo_forzatura": serializers.CharField(required=False),
             },
@@ -522,7 +518,7 @@ class ApiRigaDetail(DomainAPIView):
     #        e, se il guard della rata ha chiesto conferma, la forzatura.
     # ⛔ Non l'abbinamento: quello e' un verbo, perche' porta con se' la rata,
     #    e perche' e' una decisione — non la correzione di un dato digitato
-    #    male.
+    #    male. ⛔ Nemmeno il motivo di una sospesa o scartata: e' di `stato/`.
     def patch(self, request: Request, riga_id: int) -> JsonResponse:
         return success_response(
             pagamenti_service.aggiorna_riga(riga_id, corpo_oggetto(request))
@@ -569,7 +565,9 @@ class ApiRigaStato(DomainAPIView):
         ),
         responses={200: _RISPOSTA_GENERICA},
     )
-    # Scopo: Chiede via POST un cambio di stato sulla riga.
+    # Scopo: Chiede via POST un cambio di stato sulla riga: `DA_ABBINARE`,
+    #        `SOSPESA`, `SCARTATA`. ⛔ Non `ABBINATA`: ci si arriva da `abbina/`.
+    # ⭐ Chiedere lo stato che la riga ha gia' ne cambia il solo motivo.
     # ⚠️ Il motivo viaggia nello stesso giro della sospensione: sospendere
     #    senza dire perche' lascia la riga in una coda dove il prossimo che la
     #    guarda non sa che cosa si era gia' capito.
@@ -745,7 +743,6 @@ class ApiRigaAbbina(DomainAPIView):
             name="PagamentiRigaAbbina",
             fields={
                 "fattura_id": serializers.IntegerField(),
-                "billing_account_id": serializers.IntegerField(),
                 "scadenza_id": serializers.IntegerField(required=False),
                 "forzata": serializers.BooleanField(required=False),
                 "motivo_forzatura": serializers.CharField(required=False),

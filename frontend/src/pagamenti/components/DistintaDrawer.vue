@@ -111,9 +111,8 @@ const { confirmAction } = useConfirmAction()
 //    frontend-standards §catena readonly): permessi (dal provider della vista) +
 //    contesto (`props.readonly`) + stato. Lo stato che chiude il documento e'
 //    quello le cui righe non si lavorano piu' (`stato_righe_lavorabili = false`,
-//    la bandiera del catalogo: oggi l'ANNULLATA, D-3 del brief
-//    righe-distinta-annullata) — non `stato_is_final`, perche' sotto la CHIUSA
-//    sospese e scartate si lavorano ancora. Cosi' il badge «Modalita'
+//    la bandiera del catalogo: l'ANNULLATA e, dal giro 2b della revisione
+//    pagamenti, la CHIUSA, dove le righe si ripensano). Cosi' il badge «Modalita'
 //    consultazione» del titolo si accende come negli altri drawer.
 // ⚠️ Il readonly da PERMESSI resta a parte (`readonlyPermessi`): «non puoi» si
 //    nasconde, «non adesso» si spegne col motivo — le azioni di riga dell'annullata
@@ -354,13 +353,13 @@ const interruttoreScartate = computed(
 const { buildRowActions } = useAzioniRigaContabile({
   statiRiga: () => statiRiga.value,
   transizioniRiga: () => dettaglio.value?.transizioni?.riga || {},
-  // I fatti della testata, dal dettaglio: se le righe si lavorano ancora
-  // (`stato_righe_lavorabili`) e se la distinta e' registrata
-  // (`stato_is_registrata`): tutte e due bandiere del CATALOGO degli stati
-  // (R-G2b-11). ⛔ Fino al giro 2b «registrata» era `data_conferma != null`:
+  // Se la distinta e' registrata (`stato_is_registrata`, bandiera del
+  // CATALOGO degli stati, R-G2b-11): decide se «Ripensa» e «Chiudi lo scarto»
+  // ci sono. ⭐ Che cosa si accende sulla singola riga lo dice il registro
+  // delle azioni (giro 3), non piu' `stato_righe_lavorabili`.
+  // ⛔ Fino al giro 2b «registrata» era `data_conferma != null`:
   //    un fatto della testata letto al posto della bandiera dello stato.
   testataDi: () => ({
-    righeLavorabili: distinta.value?.stato_righe_lavorabili,
     registrata: distinta.value?.stato_is_registrata === true,
   }),
   readonly: () => readonlyPermessi.value,
@@ -368,6 +367,7 @@ const { buildRowActions } = useAzioniRigaContabile({
     rigaDaAbbinare.value = riga
     abbinaVisible.value = true
   },
+  onModifica: (riga) => apriRiga(riga),
   onRipensa: (riga) => {
     rigaDaRipensare.value = riga
     ripensaVisible.value = true

@@ -18,16 +18,16 @@ Indice test eseguiti:
 3) UpdateWhitelistTests.test_colonna_fuori_whitelist_rifiutata
 4) UpdateWhitelistTests.test_colonna_in_whitelist_ammessa
 5) UpdateWhitelistTests.test_meta_della_testata_non_si_modifica
-6) UpdateWhitelistTests.test_la_riga_non_aggiorna_le_colonne_della_testata
+6) UpdateWhitelistTests.test_la_testata_non_aggiorna_le_colonne_della_riga
 7) CataloghiTests.test_gli_stati_richiedibili_esistono_a_catalogo
-8) CataloghiTests.test_gli_stati_iniziali_esistono_a_catalogo
+8) CataloghiTests.test_lo_stato_iniziale_esiste_a_catalogo
 9) CataloghiTests.test_nessuno_stato_richiedibile_e_ritirato
 10) OrdinamentiDichiaratiTests.test_le_colonne_delle_distinte_esistono
 11) OrdinamentiDichiaratiTests.test_le_colonne_della_coda_esistono
 12) OrdinamentiDichiaratiTests.test_le_colonne_delle_rate_esistono_nella_vista
 13) OrdinamentiDichiaratiTests.test_la_coda_porta_la_sua_distinta
 14) CataloghiTests.test_gli_stati_delle_code_esistono_a_catalogo
-15) CataloghiTests.test_lo_stato_dell_abbinamento_esiste_a_catalogo
+15) CataloghiTests.test_richiedibili_e_uscite_dal_catalogo
 16) CataloghiTests.test_i_motivi_fuori_capienza_sono_quelli_della_vista
 16-bis) CataloghiTests.test_le_situazioni_degli_incassi_sono_quelle_della_vista
 17) CataloghiTests.test_i_codici_errore_del_service_esistono_a_catalogo
@@ -50,7 +50,6 @@ from apps.pagamenti.db.pagamenti_repository import (
     _COLONNE_ENTE_INCASSO_AGGIORNABILI,
     _COLONNE_ENTE_INCASSO_INSERIBILI,
     _JSONB_COLS,
-    _COLONNE_RIGA_AGGIORNABILI,
     DISTINTE_SORT_COLUMNS,
     RATE_FUORI_CAPIENZA_SORT_COLUMNS,
     RIGHE_SORT_COLUMNS,
@@ -124,11 +123,11 @@ class UpdateWhitelistTests(TestCase):
                 {"meta": "{}"}, _COLONNE_DISTINTA_AGGIORNABILI, "x"
             )
 
-    # Scopo: Le due whitelist sono DUE: la testata non ha `importo`, la riga
-    #        non ha `importo_dichiarato`. Confonderle scriverebbe su una
-    #        colonna che non esiste, ma solo a runtime.
-    def test_la_riga_non_aggiorna_le_colonne_della_testata(self):
-        self.assertNotIn("importo_dichiarato", _COLONNE_RIGA_AGGIORNABILI)
+    # Scopo: `importo` e' della riga, non della testata: nella whitelist
+    #        sbagliata scriverebbe su una colonna che non esiste, ma solo a
+    #        runtime. ⭐ La riga non ha piu' una whitelist sua: i campi ammessi
+    #        li dice il verbo.
+    def test_la_testata_non_aggiorna_le_colonne_della_riga(self):
         self.assertNotIn("importo", _COLONNE_DISTINTA_AGGIORNABILI)
 
 
@@ -203,15 +202,12 @@ class CataloghiTests(TestCase):
         for codice in pagamenti_service.STATI_RIGA_RICHIEDIBILI:
             self.assertIn(codice, riga, f"stato riga {codice} non a catalogo")
 
-    # Scopo: Idem per i due stati in cui gli oggetti NASCONO.
-    def test_gli_stati_iniziali_esistono_a_catalogo(self):
+    # Scopo: Idem per lo stato in cui la distinta NASCE. Quello della riga lo
+    #        decide il verbo.
+    def test_lo_stato_iniziale_esiste_a_catalogo(self):
         self.assertIn(
             pagamenti_service.STATO_DISTINTA_INIZIALE,
             _catalogo("vendite_contabili_stati.csv"),
-        )
-        self.assertIn(
-            pagamenti_service.STATO_RIGA_SENZA_DESTINAZIONE,
-            _catalogo("vendite_contabili_righe_stati.csv"),
         )
 
     # Scopo: Gli stati che compongono le DUE CODE del riconciliatore. Sono
@@ -225,15 +221,20 @@ class CataloghiTests(TestCase):
             for codice in stati:
                 self.assertIn(codice, catalogo, f"coda {coda}: {codice} non a catalogo")
 
-    # Scopo: E lo stato in cui l'abbinamento porta la riga.
-    def test_lo_stato_dell_abbinamento_esiste_a_catalogo(self):
+    # Scopo: 🔴 R-G3-2 — i due elenchi del service dicono la stessa cosa del
+    #        catalogo: a `stato/` non si chiede uno stato che pretende
+    #        l'abbinamento o che ha un movimento (il verbo lo rifiuta), e la
+    #        sola uscita in piu' e' quella a cui porta `abbina/`.
+    def test_richiedibili_e_uscite_dal_catalogo(self):
         catalogo = _catalogo("vendite_contabili_righe_stati.csv")
-        self.assertIn(pagamenti_service.STATO_RIGA_ABBINATA, catalogo)
-        # ⭐ E deve essere POSTABILE: e' il senso dell'abbinamento — la riga
-        #    diventa denaro pronto a essere registrato.
-        self.assertEqual(
-            catalogo[pagamenti_service.STATO_RIGA_ABBINATA]["is_postabile"], "true"
-        )
+        for codice in pagamenti_service.STATI_RIGA_RICHIEDIBILI:
+            self.assertEqual(catalogo[codice]["richiede_abbinamento"], "false", codice)
+            self.assertEqual(catalogo[codice]["ha_movimento"], "false", codice)
+        in_piu = set(pagamenti_service.USCITE_RIGA) - set(pagamenti_service.STATI_RIGA_RICHIEDIBILI)
+        for codice in in_piu:
+            self.assertEqual(catalogo[codice]["richiede_abbinamento"], "true", codice)
+            self.assertEqual(catalogo[codice]["ha_movimento"], "false", codice)
+        self.assertEqual(len(in_piu), 1)
 
     # Scopo: I due motivi per cui una rata esce dalla banda sono scritti nel
     #        service e prodotti da un `CASE` dentro la vista: due sedi per lo
@@ -280,7 +281,6 @@ class CataloghiTests(TestCase):
             pagamenti_service.E_VALIDAZIONE,
             pagamenti_service.E_DISTINTA_NON_TROVATA,
             pagamenti_service.E_RIGA_NON_TROVATA,
-            pagamenti_service.E_STATO_NON_CONFIGURATO,
         ):
             self.assertIn(codice, catalogo, f"{codice} non e' a catalogo")
 

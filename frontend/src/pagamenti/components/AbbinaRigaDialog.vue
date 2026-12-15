@@ -55,6 +55,7 @@ import { useChiaveGesto } from '../../core/composables/useChiaveGesto'
 import { formatCurrency } from '../../core/utils/format'
 import RataSelect from './RataSelect.vue'
 import { useFotografiaDialog } from '../../core/composables/useFotografiaDialog'
+import { STATO_RIGA_CON_VERBO_PROPRIO } from '../composables/useAzioniRigaContabile'
 
 const props = defineProps({
   visible: { type: Boolean, default: false },
@@ -103,12 +104,15 @@ function destinazioneDallaRiga(r) {
   }
 }
 
-// ⭐ «Invariata» = stesso documento E stessa rata della riga: il verbo non ha
-//    niente da scrivere. ⚠️ Si confronta con la RIGA, non con cio' che il
+// ⭐ «Invariata» = la riga e' GIA' ABBINATA a quel documento E a quella rata:
+//    il verbo non ha niente da scrivere. ⚠️ Lo stato conta: una SOSPESA o una
+//    riportata da abbinare conserva la fattura come PROPOSTA, e abbinarla
+//    proprio a quella e' il gesto piu' comune — non una ripetizione. ⚠️ Si confronta con la RIGA, non con cio' che il
 //    dialog ha proposto all'apertura: e' la riga il fatto.
 const invariata = computed(() => {
   const r = props.riga
-  if (r?.fattura_id == null || fattura.value?.id == null) return false
+  if (r?.stato_codice !== STATO_RIGA_CON_VERBO_PROPRIO) return false
+  if (r.fattura_id == null || fattura.value?.id == null) return false
   return fattura.value.id === r.fattura_id
     && (scadenzaId.value ?? null) === (r.scadenza_id ?? null)
 })
@@ -134,11 +138,10 @@ watch(() => props.visible, (v) => { if (v) reset() })
 
 // Scopo: primo tentativo — SENZA forzatura, sempre.
 async function onAbbina() {
+  // ⛔ Il cliente NON si manda: e' quello della fattura, e lo scrive il
+  //    database (giro 3).
   const base = {
     fattura_id: fattura.value.id,
-    ...(fattura.value.billing_account_id != null
-      ? { billing_account_id: fattura.value.billing_account_id }
-      : {}),
     ...(scadenzaId.value != null ? { scadenza_id: scadenzaId.value } : {}),
   }
   // ⭐ La key del GESTO (`useChiaveGesto`): un reinvio dopo un timeout deve

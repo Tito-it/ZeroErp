@@ -50,7 +50,7 @@ function stub(nome, props = []) {
   })
 }
 const STUBS = {
-  AppDialog: stub('AppDialog', ['visible']),
+  AppDialog: stub('AppDialog', ['visible', 'saveDisabled']),
   Button: stub('Button'),
   Message: stub('Message'),
   Select: stub('Select', ['modelValue', 'options', 'optionLabel']),
@@ -60,6 +60,7 @@ const STUBS = {
 }
 
 const { default: Dialogo } = await import('./AbbinaRigaDialog.vue')
+const { abbinaRiga } = await import('../api/pagamenti')
 
 let w
 // L'etichetta con cui la tendina mostra la rata caricata.
@@ -97,5 +98,27 @@ describe('AbbinaRigaDialog — il residuo segue la natura del documento', () => 
     expect(etichetta()).toContain('pagamenti.rata.di_troppo')
     await scegli({ id: 103, natura_doc_codice_interno: 'NOTA_CREDITO' })
     expect(etichetta()).toContain('pagamenti.rata.da_rimborsare')
+  })
+
+  // ⭐ Una sospesa conserva la fattura come proposta: abbinarla a quella e' il
+  //    gesto, non una ripetizione. Solo la gia' ABBINATA e' «invariata».
+  it('3) stessa fattura e stessa rata: spento sull\'abbinata, acceso sulla sospesa', async () => {
+    const riga = w.props('riga')
+    const spento = () => w.findComponent(STUBS.AppDialog).props('saveDisabled')
+    await w.setProps({ riga: { ...riga, stato_codice: 'ABBINATA' } })
+    expect(spento()).toBe(true)
+    await w.setProps({ riga: { ...riga, stato_codice: 'SOSPESA' } })
+    expect(spento()).toBe(false)
+  })
+
+  it('4) il cliente non viaggia: lo scrive il database dalla fattura', async () => {
+    abbinaRiga.mockResolvedValue({ data: { data: {} } })
+    w.findComponent(STUBS.FatturaLookup).vm.$emit('update:modelValue', { id: 102, billing_account_id: 9 })
+    await flushPromises()
+    w.findComponent(STUBS.AppDialog).vm.$emit('save')
+    await flushPromises()
+    expect(abbinaRiga).toHaveBeenCalledTimes(1)
+    expect(abbinaRiga.mock.calls[0][1]).not.toHaveProperty('billing_account_id')
+    expect(abbinaRiga.mock.calls[0][1].fattura_id).toBe(102)
   })
 })

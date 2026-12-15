@@ -4,9 +4,8 @@
 # Doc: Python
 # Scopo: Presidi sul DATABASE PROVVISTO per il seguito del collaudo del
 #        2026-09-14 (D16/D17/D18): le colonne del blocco «elimina» esistono
-#        davvero, la check che le alimenta esiste con la sua firma, l'INSERT
-#        con la destinazione e l'UPDATE di eliminazione si pianificano, le
-#        due matrici si leggono e ogni stato richiedibile e' raggiungibile.
+#        davvero, la check che le alimenta esiste con la sua firma, i cinque
+#        verbi della riga rispondono alle chiamate del service, le due matrici si leggono e ogni stato richiedibile e' raggiungibile.
 #        ⭐ E il SECONDO TEMPO in modifica (Q-H, 2026-09-15), provato PER
 #        INTERO contro il guard vero: il PATCH di un importo oltre la capienza
 #        e' rifiutato «confermabile», e col `forzata` passa.
@@ -25,8 +24,8 @@ Indice test eseguiti:
 2) ColonneTests.test_anche_la_coda_le_porta
 3) ColonneTests.test_la_testata_porta_stato_info_key
 4) ColonneTests.test_la_check_esiste_con_la_firma_della_lateral
-5) ScrittureTests.test_l_insert_con_la_destinazione_si_pianifica
-6) ScrittureTests.test_l_update_di_eliminazione_si_pianifica
+5) ScrittureTests.test_i_verbi_ci_sono_e_la_scrittura_diretta_no
+6) ScrittureTests.test_i_cinque_gesti_dal_service_ai_verbi
 7) LettureTests.test_get_riga_e_list_righe_eseguono_con_la_lateral
 8) LettureTests.test_ogni_ordinamento_della_coda_esegue_con_la_lateral
 9) MatriciTests.test_le_due_matrici_si_leggono_e_hanno_la_forma_attesa
@@ -46,13 +45,13 @@ Indice test eseguiti:
 23) LettureTests.test_ogni_ordinamento_delle_righe_della_distinta_esegue_con_la_lateral
 24) LettureTests.test_la_lista_dice_lo_stesso_motivo_della_firma_per_id
 25) LettureTests.test_la_check_della_coda_sta_sopra_la_window
+26) ScrittureTests.test_un_importo_non_valido_dice_quale_campo_e_perche
 """
 
 from __future__ import annotations
 
 import re
 import unittest
-from datetime import date
 from unittest.mock import patch
 from decimal import Decimal
 
@@ -242,29 +241,119 @@ class ColonneTests(_DbTestCase):
 
 
 class ScrittureTests(_DbTestCase):
-    # Scopo: L'INSERT coi cinque campi della destinazione si pianifica: ogni
-    #        nome di colonna esiste. ⚠️ EXPLAIN pianifica senza eseguire.
-    def test_l_insert_con_la_destinazione_si_pianifica(self):
-        def _pianifica(cur):
-            cur.execute(
-                f"EXPLAIN {repo_mod._RIGA_INSERT}",
-                [
-                    -1, "400.00", "CRO 1",
-                    date(2026, 9, 14), None, None,
-                    None, "{}",
-                    -1, -1, -1,
-                    False, None,
-                    "ABBINATA",
-                ],
-            )
-            return cur.fetchall()
-        self.assertTrue(self._con_operatore(_pianifica))
+    # Scopo: 🔴 La riga la scrivono i verbi, e l'applicazione la legge soltanto:
+    #        ogni verbo c'e', con la firma che il repository chiama, ed e'
+    #        eseguibile; la scrittura diretta no.
+    def test_i_verbi_ci_sono_e_la_scrittura_diretta_no(self):
+        firme = (
+            "fn_crea_riga_contabile(bigint, jsonb)",
+            "fn_modifica_riga_contabile(bigint, jsonb)",
+            "fn_abbina_riga_contabile(bigint, bigint, bigint, boolean, text)",
+            "fn_cambia_stato_riga_contabile(bigint, text, text)",
+            "fn_elimina_riga_contabile(bigint)",
+        )
 
-    def test_l_update_di_eliminazione_si_pianifica(self):
-        def _pianifica(cur):
-            cur.execute(f"EXPLAIN {repo_mod._RIGA_DISATTIVA}", [-1])
-            return cur.fetchall()
-        self.assertTrue(self._con_operatore(_pianifica))
+        def _leggi(cur):
+            esiti = {}
+            for firma in firme:
+                cur.execute(
+                    "SELECT has_function_privilege(to_regprocedure(%s), 'EXECUTE')",
+                    [f"pagamenti.{firma}"],
+                )
+                esiti[firma] = cur.fetchone()[0]
+            cur.execute(
+                "SELECT has_table_privilege('pagamenti.vendite_contabili_righe', 'INSERT, UPDATE, DELETE')"
+            )
+            return esiti, cur.fetchone()[0]
+        esiti, diretta = self._con_operatore(_leggi)
+        self.assertEqual(esiti, dict.fromkeys(firme, True))
+        self.assertIs(diretta, False)
+
+    # Scopo: ⭐ I cinque gesti sulla stessa riga, dal SERVICE ai verbi veri: il
+    #        binding (nomi, tipi, jsonb) non lo vede nessun mock. Il documento
+    #        e' gia' coperto per intero dalla riga della fixture, quindi
+    #        l'abbinamento SENZA rata incontra la capienza del documento
+    #        (R-G3-4) e si conferma; correggere l'importo fa ricadere la
+    #        forzatura (R-G3-5), correggere un altro fatto no.
+    def test_i_cinque_gesti_dal_service_ai_verbi(self):
+        def _prova(cur):
+            fattura_id, _scadenza, _piena = _monta_riga_piena(cur)
+            cur.execute("SELECT contabile_id FROM _dist_bst")
+            contabile_id = int(cur.fetchone()[0])
+            cur.execute("SELECT billing_account_id FROM _cli_bst")
+            cliente = cur.fetchone()[0]
+
+            riga = pagamenti_service.crea_riga(contabile_id, {
+                "importo": "60.00", "data_pagamento": "2026-09-14",
+            })["riga"]
+            self.assertEqual(riga["stato_codice"], "DA_ABBINARE")
+            self.assertIsNone(riga["billing_account_id"])
+            rid = riga["id"]
+
+            for motivo in ("da capire", "il cliente richiama"):
+                riga = pagamenti_service.cambia_stato_riga(
+                    rid, {"nuovo_stato": "SOSPESA", "motivo_sospeso": motivo}
+                )["riga"]
+                self.assertEqual(
+                    (riga["stato_codice"], riga["motivo_sospeso"]), ("SOSPESA", motivo)
+                )
+
+            with self.assertRaises(ServiceError) as ctx, transaction.atomic():
+                pagamenti_service.abbina_riga(rid, {"fattura_id": fattura_id})
+            self.assertEqual(ctx.exception.code, "E_RIGA_CONTABILE_CAPIENZA_SUPERATA")
+            riga = pagamenti_service.abbina_riga(rid, {
+                "fattura_id": fattura_id, "forzata": True, "motivo_forzatura": "doppio",
+            })["riga"]
+            self.assertEqual(
+                (riga["stato_codice"], riga["billing_account_id"], riga["scadenza_id"],
+                 riga["forzata"], riga["motivo_forzatura"]),
+                ("ABBINATA", cliente, None, True, "doppio"),
+            )
+
+            riga = pagamenti_service.aggiorna_riga(rid, {"riferimento_ente": "CRO 2"})["riga"]
+            self.assertEqual((riga["riferimento_ente"], riga["forzata"]), ("CRO 2", True))
+            with self.assertRaises(ServiceError) as ctx, transaction.atomic():
+                pagamenti_service.aggiorna_riga(rid, {"importo": "70.00"})
+            self.assertEqual(ctx.exception.code, "E_RIGA_CONTABILE_CAPIENZA_SUPERATA")
+
+            pagamenti_service.elimina_riga(rid)
+            for gesto in (
+                lambda: pagamenti_service.elimina_riga(rid),
+                lambda: pagamenti_service.aggiorna_riga(rid, {"importo": "1.00"}),
+                lambda: pagamenti_service.abbina_riga(rid, {"fattura_id": fattura_id}),
+                lambda: pagamenti_service.cambia_stato_riga(rid, {"nuovo_stato": "SCARTATA"}),
+            ):
+                with self.assertRaises(ServiceError) as ctx, transaction.atomic():
+                    gesto()
+                self.assertEqual(ctx.exception.code, pagamenti_service.E_RIGA_NON_TROVATA)
+        self._con_operatore(_prova)
+
+
+    # Scopo: 🔴 Un importo che il CHECK della tabella rifiuta (zero, o piu' di
+    #        due decimali) torna con la sua frase e col campo acceso, alla
+    #        nascita e in modifica — non con «violazione di vincolo». Contro i
+    #        vincoli veri: un nome sbagliato nella mappa non da' errore, fa
+    #        solo tornare la frase generica. ⚠️ La riga e' senza fattura: con la
+    #        fattura parla prima il guard della capienza.
+    def test_un_importo_non_valido_dice_quale_campo_e_perche(self):
+        def _prova(cur):
+            _monta_riga_piena(cur)
+            cur.execute("SELECT contabile_id FROM _dist_bst")
+            contabile_id = int(cur.fetchone()[0])
+            fatti = {"data_pagamento": "2026-09-14"}
+            rid = pagamenti_service.crea_riga(contabile_id, {**fatti, "importo": "60.00"})["riga"]["id"]
+            for importo, frase in (("0", "zero"), ("10.005", "due decimali")):
+                for nome, gesto in (
+                    ("crea", lambda v: pagamenti_service.crea_riga(contabile_id, {**fatti, "importo": v})),
+                    ("modifica", lambda v: pagamenti_service.aggiorna_riga(rid, {"importo": v})),
+                ):
+                    with self.subTest(importo=importo, gesto=nome):
+                        with self.assertRaises(ServiceError) as ctx, transaction.atomic():
+                            gesto(importo)
+                        self.assertEqual(ctx.exception.code, pagamenti_service.E_VALIDAZIONE)
+                        self.assertIn(frase, ctx.exception.message)
+                        self.assertEqual(ctx.exception.context.get("field"), "importo")
+        self._con_operatore(_prova)
 
 
 class LettureTests(_DbTestCase):
@@ -415,7 +504,7 @@ class MatriciTests(_DbTestCase):
         arrivi_riga = {a for _, a in riga}
         for stato in pagamenti_service.STATI_DISTINTA_RICHIEDIBILI:
             self.assertIn(stato, arrivi_distinta, f"{stato}: richiedibile ma senza una transizione che ci porti")
-        for stato in pagamenti_service.STATI_RIGA_RICHIEDIBILI:
+        for stato in pagamenti_service.USCITE_RIGA:
             self.assertIn(stato, arrivi_riga, f"{stato}: richiedibile ma senza una transizione che ci porti")
 
     # Scopo: Il caso del collaudo, contro la matrice VERA: da `ABBINATA` non si
@@ -429,7 +518,7 @@ class MatriciTests(_DbTestCase):
     def test_il_difetto_del_collaudo_non_e_piu_offerto(self):
         _, riga = self._matrici()
         ammesse = pagamenti_service._transizioni_richiedibili(
-            riga, pagamenti_service.STATI_RIGA_RICHIEDIBILI
+            riga, pagamenti_service.USCITE_RIGA
         )
         self.assertNotIn("SCARTATA", ammesse.get("ABBINATA", []))
         self.assertNotIn("DA_ABBINARE", ammesse.get("ABBINATA", []))
@@ -502,15 +591,15 @@ _FIXTURE_PASSI: tuple[str | ContestoSu, ...] = _FIXTURE_MONDO + (
     ) AS contabile_id
     """,
     """
-    INSERT INTO pagamenti.vendite_contabili_righe
-        (contabile_id, riferimento_ente, data_pagamento, importo,
-         fattura_id, billing_account_id, scadenza_id, stato_id)
-    SELECT d.contabile_id, 'BE_SECONDO_TEMPO', script.fn_data_operativa(), 400.00,
-           f.fattura_id, c.billing_account_id, r.scadenza_id,
-           (SELECT s.id FROM pagamenti.vendite_contabili_righe_stati s
-             WHERE s.codice_interno = 'ABBINATA' ORDER BY s.id LIMIT 1)
-      FROM _dist_bst d, _fat_bst f, _rata_bst r, _cli_bst c
-    RETURNING id
+    SELECT pagamenti.fn_crea_riga_contabile(
+               d.contabile_id,
+               jsonb_build_object(
+                   'riferimento_ente', 'BE_SECONDO_TEMPO',
+                   'data_pagamento',   script.fn_data_operativa(),
+                   'importo',          400.00,
+                   'fattura_id',       f.fattura_id,
+                   'scadenza_id',      r.scadenza_id)) AS id
+      FROM _dist_bst d, _fat_bst f, _rata_bst r
     """,
 )
 
@@ -564,12 +653,13 @@ _DISTINTA_IN_BOZZA = """
 """
 
 _RIGA_SCARTATA = """
-    INSERT INTO pagamenti.vendite_contabili_righe
-        (contabile_id, riferimento_ente, data_pagamento, importo, stato_id)
-    SELECT %s, 'BE_RAMI_ELIMINA', script.fn_data_operativa(), 10.00,
-           (SELECT s.id FROM pagamenti.vendite_contabili_righe_stati s
-             WHERE s.codice_interno = 'SCARTATA')
-    RETURNING id
+    SELECT (dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+               'contabile_id',     %s::bigint,
+               'riferimento_ente', 'BE_RAMI_ELIMINA',
+               'data_pagamento',   script.fn_data_operativa(),
+               'importo',          10.00,
+               'stato_id',         (SELECT s.id FROM pagamenti.vendite_contabili_righe_stati s
+                                     WHERE s.codice_interno = 'SCARTATA'))) ->> 'id')::bigint
 """
 
 # ⭐ Gli stati si raggiungono dai VERBI, come in esercizio (R-G2a-6,

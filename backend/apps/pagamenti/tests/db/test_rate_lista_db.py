@@ -129,13 +129,15 @@ _FIXTURE: tuple[str | ContestoSu, ...] = (
       ) AS contabile_id
     """,
     """
-    INSERT INTO pagamenti.vendite_contabili_righe
-        (contabile_id, riferimento_ente, data_pagamento, importo, fattura_id,
-         billing_account_id, scadenza_id, stato_id, meta)
-    SELECT d.contabile_id, 'BE_LISTA_RATE_1010', script.fn_data_operativa(), 400.00,
-           r.fattura_id, x.billing_account_id, r.scadenza_id, x.stato_abbinata_id,
-           '{"test_scope": "be_lista_rate"}'::jsonb
-      FROM _dist d, _refs x, _rate r
+    SELECT pagamenti.fn_crea_riga_contabile(
+               d.contabile_id,
+               jsonb_build_object(
+                   'riferimento_ente', 'BE_LISTA_RATE_1010',
+                   'data_pagamento',   script.fn_data_operativa(),
+                   'importo',          400.00,
+                   'fattura_id',       r.fattura_id,
+                   'scadenza_id',      r.scadenza_id))
+      FROM _dist d, _rate r
      WHERE r.n = 2
     """,
     # ⭐ Validata dal verbo dell'operatore e registrata dalla fixture di lato
@@ -471,13 +473,17 @@ _FIXTURE_RICERCA: tuple[str | ContestoSu, ...] = (
       ) AS contabile_id
     """,
     """
-    INSERT INTO pagamenti.vendite_contabili_righe
-        (contabile_id, riferimento_ente, data_pagamento, importo, fattura_id,
-         billing_account_id, scadenza_id, stato_id, forzata, motivo_forzatura, meta)
-    SELECT d.contabile_id, 'BE_RICERCA_OLTRE', script.fn_data_operativa(), 900.00,
-           r.fattura_id, x.billing_account_id, r.scadenza_id, x.stato_abbinata_id,
-           TRUE, 'pagato doppio', '{"test_scope": "be_ricerca_rate"}'::jsonb
-      FROM _dist_extra d, _refs x, _rate r
+    SELECT pagamenti.fn_crea_riga_contabile(
+               d.contabile_id,
+               jsonb_build_object(
+                   'riferimento_ente', 'BE_RICERCA_OLTRE',
+                   'data_pagamento',   script.fn_data_operativa(),
+                   'importo',          900.00,
+                   'fattura_id',       r.fattura_id,
+                   'scadenza_id',      r.scadenza_id,
+                   'forzata',          true,
+                   'motivo_forzatura', 'pagato doppio'))
+      FROM _dist_extra d, _rate r
      WHERE r.n = 1
     """,
     # ⭐ Validata dal verbo dell'operatore e registrata dalla fixture di lato
@@ -499,20 +505,19 @@ _FIXTURE_RICERCA: tuple[str | ContestoSu, ...] = (
     """,
     """
     CREATE TEMP TABLE _riga_coda AS
-    WITH ins AS (
-        INSERT INTO pagamenti.vendite_contabili_righe
-            (contabile_id, riferimento_ente, data_pagamento, importo, fattura_id,
-             billing_account_id, scadenza_id, stato_id, motivo_sospeso, meta)
-        SELECT d.contabile_id, 'BE_RICERCA_CODA', script.fn_data_operativa(), 10.00,
-               r.fattura_id, x.billing_account_id, r.scadenza_id,
-               (SELECT s.id FROM pagamenti.vendite_contabili_righe_stati s
-                 WHERE s.codice_interno = 'SOSPESA' ORDER BY s.id LIMIT 1),
-               'da verificare', '{"test_scope": "be_ricerca_coda"}'::jsonb
-          FROM _dist_coda d, _refs x, _rate r
-         WHERE r.n = 1
-        RETURNING id
-    )
-    SELECT id AS riga_id FROM ins
+    SELECT (dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+               'contabile_id',       d.contabile_id,
+               'riferimento_ente',   'BE_RICERCA_CODA',
+               'data_pagamento',     script.fn_data_operativa(),
+               'importo',            10.00,
+               'fattura_id',         r.fattura_id,
+               'billing_account_id', x.billing_account_id,
+               'scadenza_id',        r.scadenza_id,
+               'stato_id',           (SELECT s.id FROM pagamenti.vendite_contabili_righe_stati s
+                                       WHERE s.codice_interno = 'SOSPESA' ORDER BY s.id LIMIT 1),
+               'motivo_sospeso',     'da verificare')) ->> 'id')::bigint AS riga_id
+      FROM _dist_coda d, _refs x, _rate r
+     WHERE r.n = 1
     """,
 )
 

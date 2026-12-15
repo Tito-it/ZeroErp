@@ -5035,7 +5035,6 @@
       "creata": "Line added.",
       "aggiornata": "Line updated.",
       "stato_cambiato": "Line status updated.",
-      "gia_registrata": "The line is already posted: it cannot be changed.",
       "porta_a": "Move to {stato}",
       "verbo_sospendi": "Suspend",
       "verbo_scarta": "Discard",
@@ -5053,9 +5052,18 @@
       "eliminata": "Line deleted.",
       "non_identificata": "I can't match it",
       "non_identificata_aiuto": "The line is created without a document and shows up in “To match”: it is the exception, not the rule.",
-      "distinta_registrata": "The batch is posted: the line is not edited, it is reconsidered.",
       "azioni_reason": {
-        "non_visibile": "This line's batch is outside your scope: it cannot be reconsidered or its discard closed from here."
+        "non_visibile": "This line's batch is outside your scope: the line is read-only from here."
+      },
+      "lavora_reason": {
+        "distinta_registrata": "The batch is posted: the line can no longer be edited, it is reconsidered.",
+        "distinta_annullata": "The batch is cancelled: its lines are read-only.",
+        "non_attiva": "The line has been deleted.",
+        "distinta_generata": "The batch was produced by the system: its lines are not worked from here. Act on what generated it (invoice fund or adjustment)."
+      },
+      "modifica_reason": {
+        "distinta_non_manuale": "The batch was not entered by hand: amounts and dates stay those of the file. If the file is wrong, cancel the batch and import it again.",
+        "distinta_validata": "The batch is validated: reopen it to draft with «Reopen», correct the line, then validate it again."
       },
       "ripensa_reason": {
         "distinta_non_registrata": "Only a line of a posted batch can be reconsidered.",
@@ -5355,7 +5363,7 @@
       "campo_motivo": "Why it is reconsidered",
       "campo_data_contabile": "Accounting date",
       "data_aiuto": "Empty: today's date.",
-      "senza_spazio": "These destinations do not fit their instalment, and only they are forced:",
+      "senza_spazio": "These destinations do not fit their instalment or the document, and only they are forced:",
       "senza_spazio_voce": "{fattura} · {rata} · to allocate {importo}",
       "fatto": "Reconsidered: batch {codice}.",
       "tipo": {

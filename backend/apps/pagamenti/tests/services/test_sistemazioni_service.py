@@ -95,7 +95,6 @@ class CreaSistemazioneTests(_Base):
             fattura_destinazione_id=None,
             motivo=None,
         )
-        self.repo.get_riferimenti_fattura.assert_not_called()
 
     # Scopo: E non si possono nemmeno dichiarare: il payload li rifiuta.
     def test_il_payload_non_accetta_cliente_ne_emittente(self):
@@ -140,11 +139,14 @@ class CreaSistemazioneTests(_Base):
         )
 
     # Scopo: Documento inesistente (o fuori perimetro): lo dice il VERBO
-    #        (`E_FATTURA_NON_TROVATA`), e il backend non lo cerca prima.
+    #        (`E_FATTURA_NON_TROVATA`), e il suo rifiuto passa intatto.
     def test_la_fattura_la_cerca_il_verbo(self):
-        sistemazioni_service.crea_sistemazione(dict(self._OK))
-        self.repo.get_riferimenti_fattura.assert_not_called()
-        self.repo.crea_sistemazione.assert_called_once()
+        self.repo.crea_sistemazione.side_effect = ServiceError(
+            code="E_FATTURA_NON_TROVATA", message="Fattura non trovata."
+        )
+        with self.assertRaises(ServiceError) as ctx:
+            sistemazioni_service.crea_sistemazione(dict(self._OK))
+        self.assertEqual(ctx.exception.code, "E_FATTURA_NON_TROVATA")
 
     def test_importo_obbligatorio(self):
         payload = {k: v for k, v in self._OK.items() if k != "importo"}

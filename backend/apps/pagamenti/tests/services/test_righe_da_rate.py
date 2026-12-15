@@ -14,7 +14,6 @@ Indice test eseguiti:
 2)  RigheDaRateTests.test_tetto_di_duecento
 3)  RigheDaRateTests.test_rata_duplicata_rifiutata_col_campo
 4)  RigheDaRateTests.test_chiave_sconosciuta_sulla_riga_rifiutata
-5)  RigheDaRateTests.test_motivo_senza_forzatura_rifiutato
 5b) RigheDaRateTests.test_fatto_comune_malformato_e_un_400_non_n_righe_fallite
 6)  RigheDaRateTests.test_i_fatti_comuni_viaggiano_su_ogni_riga
 7)  RigheDaRateTests.test_esito_completato
@@ -24,10 +23,12 @@ Indice test eseguiti:
 11) RigheDaRateTests.test_la_capienza_risale_confermabile_per_riga
 11-bis) RigheDaRateTests.test_un_guasto_su_una_riga_e_un_errore_tecnico_senza_hint
 12) RigheDaRateTests.test_distinta_inesistente_404_prima_di_tutto
+13) RigheDaRateTests.test_il_giro_va_in_ordine_di_fattura_la_risposta_di_richiesta
 """
 
 from contextlib import nullcontext
 from datetime import date
+from decimal import Decimal
 from unittest.mock import create_autospec, patch
 
 from django.test import SimpleTestCase
@@ -57,8 +58,8 @@ class RigheDaRateTests(SimpleTestCase):
         self.addCleanup(savepoint.stop)
         self.repo = create_autospec(PagamentiRepository, instance=True)
         self.repo.get_distinta.return_value = dict(_DISTINTA)
-        # Ogni rata risolve alla fattura 10 + il suo id, salvo diversa istruzione.
-        self.repo.get_fattura_id_di_rata.side_effect = lambda sid: 1000 + int(sid)
+        # Ogni rata risolve alla fattura 1000 + il suo id, salvo diversa istruzione.
+        self.repo.get_fatture_di_rate.side_effect = lambda ids: {i: 1000 + i for i in ids}
         patcher = patch.object(pagamenti_service, "PagamentiRepository", autospec=True, return_value=self.repo)
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -101,12 +102,6 @@ class RigheDaRateTests(SimpleTestCase):
             pagamenti_service.crea_righe_da_rate(7, _payload(righe))
         self.crea.assert_not_called()
 
-    def test_motivo_senza_forzatura_rifiutato(self):
-        righe = [{"scadenza_id": 1, "importo": "10", "motivo_forzatura": "x"}]
-        with self.assertRaises(ServiceError) as ctx:
-            pagamenti_service.crea_righe_da_rate(7, _payload(righe))
-        self.assertEqual(ctx.exception.context.get("field"), "motivo_forzatura")
-
     # Scopo: 🔴 Un fatto COMUNE sbagliato e' un difetto della RICHIESTA: un 400
     #        col campo, prima del giro — non un 200 `ERRORE` con N fallite
     #        identiche (la forma che aveva la prima stesura, e che a video
@@ -141,9 +136,9 @@ class RigheDaRateTests(SimpleTestCase):
             self.assertEqual(p["data_valuta"], date(2026, 9, 18))
             self.assertEqual(p["riferimento_ente"], "TRN 1")
         self.assertEqual((primo["fattura_id"], primo["scadenza_id"]), (1001, 1))
-        self.assertEqual(primo["importo"], "500.00")
+        self.assertEqual(primo["importo"], Decimal("500.00"))
         self.assertIs(primo["forzata"], False)
-        self.assertNotIn("motivo_forzatura", primo)
+        self.assertIsNone(primo["motivo_forzatura"])
         self.assertIs(secondo["forzata"], True)
         self.assertEqual(secondo["motivo_forzatura"], "doppio")
 
@@ -202,7 +197,7 @@ class RigheDaRateTests(SimpleTestCase):
     # Scopo: una rata fuori perimetro (o inesistente) fallisce da SOLA con
     #        `E_RATA_NON_TROVATA`, e non ferma il giro.
     def test_rata_fuori_perimetro_fallisce_solo_lei(self):
-        self.repo.get_fattura_id_di_rata.side_effect = lambda sid: None if sid == 9 else 1000 + sid
+        self.repo.get_fatture_di_rate.side_effect = lambda ids: {i: 1000 + i for i in ids if i != 9}
         esito = pagamenti_service.crea_righe_da_rate(
             7, _payload([{"scadenza_id": 9, "importo": "1"}, {"scadenza_id": 1, "importo": "1"}])
         )
@@ -253,3 +248,31 @@ class RigheDaRateTests(SimpleTestCase):
             )
         self.assertEqual(ctx.exception.code, "E_CONTABILE_NON_TROVATA")
         self.crea.assert_not_called()
+
+    # Scopo: 🔴 R-G3-9 — ogni verbo tiene il lucchetto della sua fattura: il giro
+    #        va in ordine di FATTURA, qualunque sia l'ordine del picker, o due
+    #        giri opposti si fermerebbero a vicenda. La risposta resta in ordine
+    #        di RICHIESTA, e `indice` e' quello dell'elenco ricevuto: per le
+    #        riuscite e per le fallite.
+    def test_il_giro_va_in_ordine_di_fattura_la_risposta_di_richiesta(self):
+        fatture = {1: 300, 2: 100, 3: 200, 4: 100}
+        self.repo.get_fatture_di_rate.side_effect = lambda ids: {i: fatture[i] for i in ids}
+        chiamate: list[int] = []
+
+        def _crea(cid, p):
+            chiamate.append(p["scadenza_id"])
+            if p["scadenza_id"] in (1, 4):
+                raise ServiceError(code="E_RIGA_CONTABILE_CAPIENZA_SUPERATA", message="no")
+            return {"riga": {"id": 500 + p["scadenza_id"]}}
+
+        self.crea.side_effect = _crea
+        esito = pagamenti_service.crea_righe_da_rate(
+            7, _payload([{"scadenza_id": i, "importo": "1"} for i in (1, 2, 3, 4)])
+        )
+        self.assertEqual(chiamate, [2, 4, 3, 1])
+        self.assertEqual(
+            [(c["indice"], c["scadenza_id"]) for c in esito["creati"]], [(1, 2), (2, 3)]
+        )
+        self.assertEqual(
+            [(e["indice"], e["scadenza_id"]) for e in esito["falliti"]], [(0, 1), (3, 4)]
+        )

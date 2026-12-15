@@ -185,13 +185,19 @@ class RigaContabileRow(TypedDict):
     elimina_blocco_reason_key: str | None
     elimina_blocco_dettaglio: Any
     can_eliminare: bool
-    # ── «Ripensa» e «chiudi lo scarto» (R-G2b-12) ────────────────────────────
+    # ── Le azioni della riga (R-G2b-12, R-G3-3) ──────────────────────────────
     # Dalla superficie `pagamenti.vw_vendite_contabili_righe_azioni`: `NULL` =
     # acceso. Una riga assente dalla vista esce spenta (`non_visibile`).
     ripensamento_blocco_reason: str | None
     ripensamento_blocco_reason_key: str | None
     chiusura_scarto_blocco_reason: str | None
     chiusura_scarto_blocco_reason_key: str | None
+    # Abbina e cambia stato leggono la LAVORAZIONE, «Correggi» la MODIFICA:
+    # sotto una validata si abbina e non si corregge.
+    lavorazione_blocco_reason: str | None
+    lavorazione_blocco_reason_key: str | None
+    modifica_blocco_reason: str | None
+    modifica_blocco_reason_key: str | None
 
 
 # ⭐ La riga vista dalla CODA porta anche la sua distinta: una riga
@@ -208,9 +214,6 @@ class RigaCodaRow(RigaContabileRow):
     # sceglie da un fatto, non ricalcola.
     contabile_stato_codice_interno: str | None
     contabile_is_final: bool | None
-    # La bandiera del catalogo (D-1): la coda filtra su di lei, e il frontend
-    # spegne le azioni leggendola invece di derivarla da finale + registrata.
-    contabile_righe_lavorabili: bool | None
     contabile_registrata: bool
 
 
@@ -280,8 +283,9 @@ class RicevutaRipensamento(TypedDict):
     esito: str
 
 
-# ⭐ Una destinazione del ripensamento che non trova spazio sulla sua rata
-#   (R-V-2). La nominano la riga ripensata e la POSIZIONE nel suo elenco di
+# ⭐ Una destinazione del ripensamento che non trova spazio sulla sua rata,
+#   o sul residuo del documento se non la indica: li' le tre colonne della
+#   rata sono vuote (R-V-2, giro 3). La nominano la riga ripensata e la POSIZIONE nel suo elenco di
 #   destinazioni, da 1: fattura e rata non bastano, due destinazioni possono
 #   stare sulla stessa rata. `residuo` e' lo spazio che trova al suo turno, e
 #   puo' essere zero o di segno opposto.
@@ -289,9 +293,9 @@ class DestinazioneFuoriCapienzaRow(TypedDict):
     contabile_riga_id: int
     posizione: int
     fattura_id: int
-    scadenza_id: int
-    numero_rata: int
-    data_scadenza: date
+    scadenza_id: int | None
+    numero_rata: int | None
+    data_scadenza: date | None
     residuo: Decimal
     importo: Decimal
 
