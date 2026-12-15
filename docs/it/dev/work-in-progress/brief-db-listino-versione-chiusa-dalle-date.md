@@ -2,8 +2,8 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-15
 
-**Riparte: il team BE/FE con R-1 (§8). Poi la sessione DB col giro 1 (§7), al via di Tid.** Le decisioni sono
-tutte prese (§6). Il modello è deciso e confermato (§1): la versione di listino tiene la sola
+**Riparte: la sessione DB col giro 1 (§7), al via di Tid.** Il censimento applicativo R-1 è fatto (§10) e le
+decisioni sono tutte prese (§6; D-7 e D-8 in §10.4). Il modello è deciso e confermato (§1): la versione di listino tiene la sola
 distinzione fra **bozza** e **attivata**, e il fatto che una versione sia finita lo dicono le sue date. Il 2026-12-15 l'analisi critica ha riletto il censimento sul catalogo di dbdev e lo ha corretto
 (§3.2, §3.4, §4).
 
@@ -14,10 +14,12 @@ distinzione fra **bozza** e **attivata**, e il fatto che una versione sia finita
 | 3 | ✅ Tid | D-3, il nome: il codice resta ATTIVA, la descrizione diventa «Attivata»; D-4, lo stato visibile calcolato dal DB (2026-12-15) | §6 | — |
 | 4 | ✅ Tid | D-1, D-2 (con l'eccezione dell'ultima versione), D-5, D-6 (2026-12-15) | §6 | — |
 | 4b | ✅ Tid | Il resto di D-3: `terminale` e il verbo restano come oggi (2026-12-15) | §6 | — |
-| 5 | team BE/FE | Il censimento dei lettori applicativi dello stato della versione (R-1) | §8 | — |
-| 6 | sessione DB | Il giro 1: i lettori dalla data, il ritiro di CHIUSA, la conversione delle righe, i pgTAP | §7 | 5 e il via |
-| 7 | team BE/FE | La sua metà, dal censimento di R-1 | §8 | 6 |
-| 8 | sessione DB | Le guide e la chiusura del brief | §5, §9 | 7 |
+| 5 | ✅ team BE/FE | Il censimento dei lettori applicativi dello stato della versione (R-1, 2026-12-15) | §10 | — |
+| 5b | ✅ Tid | D-7 (l'attivazione chiude la precedente, come oggi) e D-8 (i prezzi dei kit seguono la fine della versione) (2026-12-15) | §10.4 | — |
+| 6 | sessione DB | Il giro 1: i lettori dalla data, il ritiro di CHIUSA, la conversione delle righe, i pgTAP, e le richieste R-DB-1 … R-DB-6 e D-8 | §7, §10.3, §10.4 | il via |
+| 7 | team BE/FE | La sua metà, dal censimento di R-1 | §10.5 | 6 |
+| 7b | sessione DB | La colonna `stato` della lista 112 passa allo stato visibile | §10.3, R-DB-2 | 7 |
+| 8 | sessione DB | Le guide e la chiusura del brief | §5, §9 | 7b |
 
 **Decisioni aperte di Tid**: nessuna. Manca il suo via al giro 1.
 **Da committare**: l'aggiornamento del 2026-12-15 di questo brief e della sua voce in `PROJECT_CONTEXT`.
@@ -58,7 +60,8 @@ distinzione fra **bozza** e **attivata**, e il fatto che una versione sia finita
 - [x] D-3 (il nome) e D-4 decise (2026-12-15, §6)
 - [x] D-1, D-2, D-5, D-6 decise (2026-12-15, §6)
 - [x] Il resto di D-3 deciso (2026-12-15, §6)
-- [ ] R-1, il censimento applicativo (team BE/FE, §8)
+- [x] R-1, il censimento applicativo (team BE/FE, 2026-12-15, §10)
+- [x] D-7 e D-8 (Tid, 2026-12-15, §10.4)
 
 **Fase 2 — Il giro DB**
 - [ ] I pgTAP che costruiscono i casi del §4 (versione finita, finestra prima del job, versione futura)
@@ -70,7 +73,7 @@ distinzione fra **bozza** e **attivata**, e il fatto che una versione sia finita
 - [ ] Le guide e le pagine `manual/` (§5)
 
 **Fase 3 — Il giro BE/FE**
-- [ ] La metà applicativa di R-1
+- [ ] La metà applicativa di R-1 (§10.5)
 
 **Fase 4 — La chiusura**
 - [ ] I pgTAP del perimetro verdi come app, la suite alla chiusura
@@ -309,6 +312,8 @@ Non sono problemi:
 
 ## 8. Richiesta al team BE/FE
 
+✅ Risposta il 2026-12-15: §10.
+
 * **R-1. Censisci i lettori dello stato della versione di listino che contano su CHIUSA, o su «ATTIVA vuol dire
   in vigore».** Già noti: la lista delle versioni (lista 112, filtri e ordinamento sullo stato, l'etichetta
   dello stato CHIUSA), le capability della versione, la chiusura programmata a video. Il censimento non si
@@ -326,3 +331,100 @@ Non sono problemi:
 | lo stato CHIUSA, con `chk_listini_versioni_chiusa_con_fine` e il ramo CHIUSA del guard di transizione | «una versione CHIUSA ha la fine validità, ed è passata» | i lettori di `'CHIUSA'` del §3.2 | si adeguano: leggono la fine validità, cioè il fatto da cui la garanzia veniva |
 | il job delle scadenze sul listino | «una versione con la fine passata, dopo la notte, non è più ATTIVA» | `fn_check_listino_congelabile`, `fn_check_versione_listino_chiudibile`, il guard per stato, `fn_listini_attivi_uom_non_convertibili` | si adeguano: leggono la data, senza la finestra (§4.3). La fine validità si può ancora spostare dopo la scadenza solo sull'ultima versione del listino (D-2, §4.1) |
 | la scrittura dello stato CHIUSA nello storico | «c'è una riga di storico quando la versione si chiude» | nessuno | non ne dipende nessun lettore DB; quelli applicativi li censisce R-1 |
+
+## 10. R-1, il censimento applicativo (team BE/FE, 2026-12-15)
+
+Cercati in tutto `backend/` e `frontend/` il codice dello stato, le colonne della versione, i motivi e i codici
+d'errore; letti i file trovati e, dove serviva, i corpi delle funzioni nella doc auto-generata. Niente è stato provato sul database.
+
+### 10.1 I lettori che cambiano
+
+| Lettore | Su che cosa conta oggi | Domani |
+| --- | --- | --- |
+| `listini_repository._SELECT_VERSIONE`, campo `chiusura_programmata` | `ATTIVA` con `valido_al` scritta: «il job la chiuderà» | attivata, **non finita**, con `valido_al` scritta |
+| `listini_repository.VERSIONI_ORDER_COLUMNS["stato"]` | ordina per codice, in ordine alfabetico | ordina per lo stato visibile (R-DB-1) |
+| `ListinoVersioniTab.vue`, cella dello stato | mostra il codice nudo (`ATTIVA`), col colore dal codice | lo stato visibile, tradotto |
+| `ListinoVersioniTab.vue`, voce «Chiudi» | accesa solo su una ATTIVA | accesa anche sull'ultima versione finita (D-2): lì si chiama «Prolunga» |
+| `VersioneDrawer.vue`, testata | il codice nudo | lo stato visibile |
+| **`ChiusuraLegamePrezziDialog.vue`** (catalogo, non noto al §8) | mostra `stato_versione`, il codice nudo di `vendite.fn_prezzi_legame_oltre_la_fine` | lo stato visibile (R-DB-3) |
+| `severity.js` (`STATO_VERSIONE_LISTINO_MAP`), `constants.js` (`STATO_VERSIONE_LISTINO`) | BOZZA, ATTIVA, CHIUSA | i quattro valori dello stato visibile; resta `ATTIVA`, che il cambio stato manda nel corpo |
+| `ChiudiVersioneDialog.vue`, `fn_get_versione_close_defaults` | chiudono una versione in uso; su una fine passata propongono oggi | su una versione finita il dialogo dice che i prezzi tornano in uso, anche per i giorni scoperti, e non propone una data |
+| `AttivaVersioneDialog.vue`, `anteprima_attivazione` | nessun avviso se la bozza è già finita | l'avviso con la conferma (D-6) |
+| `listini_service._translate_integrity_error` | ripete a mano il testo di `E_VENDITE_LISTINO_VERSIONE_OVERLAP` | lo stesso testo nuovo di D-5 |
+| testi it/en: `chiusura_programmata_al`, `azione_reason.versione_non_attiva`, `azione_reason.versione_chiusa`, `offerte…listino_versione_non_attiva` | «il job la chiude», «una chiusa non cambia più», «non è ATTIVA» | riscritti sulle date |
+
+### 10.2 I lettori che non ne dipendono, e perché
+
+* **Prezzi, offerte, contratti, commesse**: passano dalle funzioni del DB (`fn_listino_versione_operativa`,
+  `fn_listino_versione_in_vigore`, il resolver), che leggono bozza e date. A video mostrano solo il codice della
+  versione. Due commenti di `contratti_repository.py` nominano CHIUSA e si correggono.
+* **I default della nuova versione** cercano le sole bozze: la bozza resta.
+* **Il cambio di stato** ammette solo `ATTIVA`, e «Attiva» viene da `azioni_permesse`: invariati.
+* **Clona, elimina, righe, rettifica, variazione**: portano il motivo del DB, senza leggere lo stato.
+* **Lista listini e badge delle scadenze**: leggono `fn_listini_in_scadenza_senza_successore`.
+* **La riga di storico del job**: nessun lettore applicativo.
+* **Il pannello dei processi** mostra i bersagli che trova nel registro: tolta la riga, ne mostra uno in meno.
+* **L'assistente AI** cerca i listini, non le versioni.
+* **I filtri della lista 112 sullo stato** (§8) non esistono: il backend ha la sola ricerca sul codice della
+  versione. Non se ne chiedono.
+
+### 10.3 Che cosa serve dal DB
+
+* **R-DB-1. Lo stato visibile**, leggibile per tutte le versioni di un listino in una query: un **codice** stabile
+  (proposta: `IN_BOZZA`, `FUTURA`, `IN_VIGORE`, `FINITA`) e un **ordine** numerico per l'ordinamento. La traduzione la
+  mette il FE. Nella risposta sarà un campo nuovo, `stato_visibile`: `stato` resta il codice del documento.
+* **R-DB-2. La riga 1156 della lista 112 cambia dopo il BE**, non nel giro 1. Se `campo_sorgente` passasse prima a
+  `stato_visibile`, la whitelist del backend non lo conoscerebbe: ordinamento rifiutato e
+  `test_liste_configurabili_seed` rosso.
+* **R-DB-3. `vendite.fn_prezzi_legame_oltre_la_fine` manca dal §3.2.** Restituisce `stato_versione`, il codice: una
+  versione finita direbbe «ATTIVA». Serve lo stato visibile. L'esito (CHIUDE, TOGLIE, BLOCCA) legge la bozza e non
+  cambia. Anche `vendite.fn_elimina_versione_listino` legge il codice, ma solo per il contesto dell'errore.
+* **R-DB-4. Una chiave sua per «finita, con una versione successiva»** su «Chiudi» (D-5). `VERSIONE_CHIUSA` oggi
+  ha la chiave `vendite.listini.azione_reason.versione_chiusa`, la stessa delle righe, dove la frase giusta è un'altra
+  («i prezzi di una versione finita non si cambiano»). Proposta: `…azione_reason.versione_chiusa_con_successiva`.
+* **R-DB-5. «Togli la fine» su una versione finita.** Il dialogo manda `valido_al` vuota e
+  `fn_check_versione_listino_chiudibile` la ammette. D-2 parla solo di una fine «da oggi in avanti»: il giro 1 lo
+  scrive. Proposta: ammessa, con gli stessi controlli della riapertura.
+* **R-DB-6. Un test Django si rompe col giro 1**: `test_prezzo_riga_commessa_db` porta una versione a `'CHIUSA'` con
+  `dbops.fn_pgtap_porta_a_stato`. Se l'helper perde CHIUSA, la CI della PR DB è rossa finché il BE non lo adegua.
+
+**La versione spenta (D-4, da definire) non chiede un quinto valore.** Fuori dalla bozza `attivo` non si cambia
+(`trgfn_listini_versioni_guard_per_stato`) e una bozza spenta non si attiva (`E_LISTINO_VERSIONE_SPENTA`): per le
+strade di oggi una spenta è sempre una bozza, e si mostra «in bozza».
+
+⚠️ **Fra il giro 1 e la metà BE/FE il video dice il falso**: le versioni convertite da CHIUSA appaiono «ATTIVA», con
+l'icona «Chiusura programmata, poi il job la chiude». I due giri vanno portati su `Tito-dev` insieme.
+
+### 10.4 Decisioni di Tid (2026-12-15)
+
+* ✅ **D-7. L'attivazione chiude la versione precedente, come oggi**, anche quando la bozza è già finita. Le versioni di
+  un listino sono periodi consecutivi: dopo la fine dell'ultima il listino non ha prezzi, e i documenti non ne
+  prendono. Esempio: A vale dal 01/01/2025 senza fine; si attiva B, dal 01/03/2026 al 31/03/2026. A finisce il
+  28/02/2026, e dal 01/04/2026 il listino non ha prezzi. Per riprendere i prezzi di A la si clona con inizio
+  01/04/2026. `vendite.fn_versioni_listino_da_chiudere` non cambia su questo punto. Scartato: rifiutare
+  l'attivazione di una bozza già finita che tocca una versione attivata.
+* ✅ **D-8. I prezzi dei kit seguono la validità della versione.** Non possono finire in una data diversa dalla sua.
+  Oggi il prezzo di un componente ha una fine propria, copiata dalla versione quando si scrive in bozza, e «Chiudi»
+  sposta solo quella della versione. Esempio: versione con fine 30/06 prolungata al 31/12: dal 01/07 gli articoli
+  semplici hanno il prezzo, i componenti dei kit no. Da correggere nel giro 1:
+  * quando la fine della versione cambia (dal verbo «Chiudi» o dall'attivazione di un'altra versione), cambia
+    nella stessa transazione anche quella dei prezzi dei componenti, sia in avanti sia indietro;
+  * resta il limite della distinta: il prezzo di un componente non va oltre la fine del suo legame col kit (la FK
+    temporale `fk_listrighe_comp_articoli_comp_temporal`);
+  * da definire nel giro 1: il prezzo di un legame che comincia dopo la nuova fine, quando la versione si accorcia;
+  * il pgTAP costruisce il caso prima della correzione. Il difetto è letto dai corpi, non ancora riprodotto.
+
+### 10.5 La metà BE/FE (dopo il giro 1)
+
+1. **BE**: `stato_visibile` in `_SELECT_VERSIONE` e nella whitelist dell'ordinamento; `chiusura_programmata` sulla
+   versione non finita; `stato_visibile` d'arrivo nell'anteprima dell'attivazione, letto dopo il verbo e prima
+   dell'annullamento (così la regola di D-6 resta nel DB e il FE mostra solo l'avviso, che dice da quale giorno il listino non ha prezzi); i default di «Chiudi» senza
+   data su una finita; il testo dell'overlap; policy e ripieghi degli errori rigenerati.
+2. **FE**: cella, testata e dialogo del catalogo sullo stato visibile; «Prolunga»; l'avviso con conferma nel dialogo
+   di attivazione; mappa dei colori, costanti, testi it/en.
+3. **Test**: `test_prezzo_riga_commessa_db`, `test_listino_versione_modello_db`, `test_listini_service`, gli spec di
+   `ListinoVersioniTab` e `ChiusuraLegamePrezziDialog`, lo smoke `smoke-test-listini-v5.sh` (§28g). Casi da costruire:
+   finita ultima, finita con successiva, futura, bozza già finita.
+4. **Documenti**: `api_listini.md` (§3, §3.6-bis, §3.7), `modello-contratti.md`, `api_catalogo.md`, il catalogo BB FE
+   (voce `statoVersioneListinoSeverity`, con l'indice rigenerato), `frontend-standards.md` §«Transizione a stato
+   terminale con data», che porta il listino come esempio e non lo sarà più.
