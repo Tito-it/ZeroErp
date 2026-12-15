@@ -2,14 +2,14 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-16
 
-**Ripartono in due, in parallelo.** Il **team BE/FE** con le quattro ricadute del giro 4a (§18), sbloccate dall'apply del
-2026-12-16. La **sessione DB** col giro 4b, gli atti di sistemazione (§19): il contenuto è deciso, manca il disegno di
-dettaglio sul catalogo.
+**Riparte la sessione DB**, con due cose: la riga di `ui.lista_colonna` per `eccedenza_disponibile` (§18, R-G4a-3: chiave e
+whitelist sono pronte) e il giro 4b, gli atti di sistemazione (§19): il contenuto è deciso, manca il disegno di dettaglio
+sul catalogo. Le quattro ricadute BE/FE del giro 4a sono fatte e committate il 2026-12-16 (`dev/backend-tid`).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
-| 1 | **team BE/FE** ⏭️ | R-G4a-1 … R-G4a-4: la posizione netta, i documenti a totale zero, la colonna nuova, i testi | §18 | — |
-| 2 | sessione DB | La riga di `ui.lista_colonna` per `eccedenza_disponibile` | §18, R-G4a-3 | 1 (la chiave i18n) |
+| 1 | team BE/FE | ✅ R-G4a-1 … R-G4a-4 (2026-12-16): la posizione netta, i documenti a totale zero, la colonna nuova, i testi | §18 | — |
+| 2 | **sessione DB** ⏭️ | La riga di `ui.lista_colonna` per `eccedenza_disponibile`, con `ordinabile = t`, e l'etichetta della 609 | §18, R-G4a-3 | — (la PR di `dev/backend-tid` col passo 1) |
 | 3 | **sessione DB** ⏭️ | Giro 4b, il disegno di dettaglio: la conferma, il riporto intero, i lucchetti | §19 | — |
 | 4 | Tid | Il via alla costruzione del 4b e il range dei changeSet | §19 | 3 |
 | 5 | sessione DB, poi Tid | Giro 4b: costruzione e prova, `/verifica-db`, apply, pgTAP come app, doc rigenerata | §19 | 4 |
@@ -21,8 +21,8 @@ dettaglio sul catalogo.
 | 11 | Tid, sessione DB | La chiusura: suite intera, collaudo a video, residui, archiviazione | §23 | 1 … 10 |
 
 **Decisioni aperte di Tid:** nessuna. Quelle che reggono i giri rimasti sono al §19.1 e al §20.1.
-**Da committare** (`dev/db-tid`): il giro 4a intero, la sua doc, questa divisione del brief e la correzione della guida
-`gestione-dei-pagamenti`.
+**Da committare:** niente. Il giro 4a lato DB è nella PR #480; le sue ricadute BE/FE sono committate su `dev/backend-tid`, da
+portare in integrazione.
 
 > **Ultima revisione:** 2026-12-16. **Chi scrive:** sessione DB (`dev/db-tid`). **A chi:** Tid, team DB, team BE/FE.
 > **Origine:** richiesta di Tid, 2026-12-12: una revisione dello schema `pagamenti` sullo stile di
@@ -87,7 +87,7 @@ cataloghi di sistema (5).
 Si spunta una voce quando è fatta, nello stesso turno, con la data.
 
 * [x] Giri 0, 1, 2a, 2b, 3, 4a (2026-12-12 … 2026-12-16)
-* [ ] Le ricadute BE/FE del giro 4a (§18)
+* [x] Le ricadute BE/FE del giro 4a (§18), 2026-12-16; resta la riga di catalogo della colonna (passo 2)
 * **Giro 4b** (§19)
   * [ ] Il disegno di dettaglio, con le guide e il censimento degli scrittori di `vendite.fatture_fondi_fattura`
   * [ ] Il via di Tid e il range
@@ -110,17 +110,17 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data.
 
 Nessuna rottura: le colonne di prima restano, con gli stessi tipi.
 
-* [ ] **R-G4a-1 — `eccedenza_cliente` può essere negativa.** È la posizione netta del cliente presso l'azienda: positiva a suo
+* [x] **R-G4a-1 — `eccedenza_cliente` può essere negativa.** È la posizione netta del cliente presso l'azienda: positiva a suo
   credito, negativa a suo debito. Il drawer (`frontend/src/pagamenti/components/SistemazioneDrawer.vue:363`) e l'etichetta
   `pagamenti.eccedenze.col_eccedenza_cliente` (`it.json`, `en.json`) dicono «Eccedenza cliente»: si propone «Posizione netta
   cliente». L'ordinamento predefinito (`eccedenza_cliente` decrescente: `views.py:1177`, `sistemazioni_service.py:98`,
   `pagamenti_repository.py:2110`) mette in fondo i clienti a debito: è un ordine coerente, da confermare a video.
-* [ ] **R-G4a-2 — I documenti a totale zero entrano nell'elenco.** Fino al giro 4b la conferma li rifiuta, e il suo messaggio
+* [x] **R-G4a-2 — I documenti a totale zero entrano nell'elenco.** Fino al giro 4b la conferma li rifiuta, e il suo messaggio
   arriva all'operatore com'è.
-* [ ] **R-G4a-3 — La colonna `eccedenza_disponibile`**, la parte che nessuna decisione confermata ha già impegnato. La vista la
+* [x] **R-G4a-3 — La colonna `eccedenza_disponibile`**, la parte che nessuna decisione confermata ha già impegnato. La vista la
   espone già, e il repository legge `v.*`. Serve prima la chiave i18n, poi la riga di `ui.lista_colonna`, che fa la sessione
   DB. Nel drawer conviene come importo proposto al posto di `eccedenza`.
-* [ ] **R-G4a-4 — I testi del backend sul saldo del documento.** Nessun codice cambia. Elenco chiuso:
+* [x] **R-G4a-4 — I testi del backend sul saldo del documento.** Nessun codice cambia. Elenco chiuso:
   * `backend/apps/pagamenti/db/pagamenti_repository.py:1425-1439`: `fn_get_saldo_fattura` ora è `STABLE` e non chiama più
     `fn_get_saldo_fattura_contabili`; tutte e due leggono le righe da `fn_get_righe_in_lavorazione`. Il divieto di unirle
     resta giusto: la seconda lettura non serve a nessuno.
@@ -131,6 +131,26 @@ Nessuna rottura: le colonne di prima restano, con gli stessi tipi.
 
 **Da sapere, per il portale:** con la veste `CLIENTE` saldo e incassato sono veri, `in_lavorazione` è sempre zero, perché le
 righe delle distinte restano interne. Quella colonna non si mostra al cliente.
+
+### Risposta del team BE/FE (2026-12-16)
+
+* **R-G4a-1** — etichetta «Posizione netta cliente» (`Customer net position`), in elenco e nel drawer. Nel drawer una frase
+  spiega il segno. L'ordinamento predefinito resta decrescente, coi clienti a debito in fondo: si conferma nel collaudo a
+  video (§23).
+* **R-G4a-2** — nessuna modifica al codice: il rifiuto della conferma (`E_SISTEMAZIONE_ECCEDENZA_INSUFFICIENTE`) arriva col
+  messaggio del database. Scritto nella pagina API.
+* **R-G4a-3** — chiave `pagamenti.eccedenze.col_eccedenza_disponibile` in `it.json` e `en.json`; `eccedenza_disponibile` è
+  nella whitelist d'ordinamento (`ECCEDENZE_SORT_COLUMNS`); il drawer la mostra e la propone come importo. A zero il campo
+  nasce vuoto, perché lo zero il database lo rifiuta. Test: `SistemazioneDrawer.spec.js`.
+  📮 **Alla sessione DB**, nella lista 53 di `ui.lista_colonna`:
+  * la riga nuova nasce con `ordinabile = t`: col valore `f` il presidio `test_seed_offre_tutto_cio_che_il_backend_sa_ordinare`
+    fallisce, perché la whitelist la conosce già;
+  * la colonna 609 (`eccedenza_cliente`) ha ancora `etichetta` «Eccedenza cliente»: va portata a «Posizione netta cliente»,
+    come la chiave i18n.
+* **R-G4a-4** — corretti il commento di `get_saldo_documento` e i punti della pagina API. In più è corretta la descrizione di
+  `chi_e_in_credito` (pagina API e OpenAPI), che legava il verso al tipo di documento: lo dice il segno del residuo.
+* **Portale** — nessuna pagina del portale mostra `in_lavorazione`.
+* **Guida** `gestione-dei-pagamenti`: coerente, già aggiornata col giro 4a.
 
 ## 19. Il giro 4b — gli atti di sistemazione
 

@@ -5113,9 +5113,11 @@
     },
     "eccedenze": {
       "col_cliente": "Cliente",
-      "col_eccedenza_cliente": "Eccedenza cliente",
+      "col_eccedenza_cliente": "Posizione netta cliente",
+      "posizione_netta_aiuto": "Positiva: a credito del cliente. Negativa: a suo debito.",
       "col_chi_e_in_credito": "Chi e' in credito",
       "col_eccedenza": "Eccedenza",
+      "col_eccedenza_disponibile": "Eccedenza disponibile",
       "col_fattura": "Documento",
       "col_fattura_data": "Data",
       "col_documenti_cliente": "Documenti",

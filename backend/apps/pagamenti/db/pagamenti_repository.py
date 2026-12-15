@@ -694,11 +694,13 @@ RATE_SORT_COLUMNS: dict[str, str] = {
 # Colonne ordinabili dell'elenco delle eccedenze da sistemare.
 # ⭐ Il default e' per CLIENTE, non per documento: la decisione si prende
 #    guardando il cliente (D15-b) — compensare significa mettere insieme due
-#    documenti suoi.
+#    documenti suoi. `eccedenza_cliente` e' la sua posizione NETTA, col segno:
+#    decrescente, i clienti a debito stanno in fondo.
 ECCEDENZE_SORT_COLUMNS: dict[str, str] = {
     "cliente_ragione_sociale": "cliente_ragione_sociale",
     "eccedenza_cliente": "eccedenza_cliente",
     "eccedenza": "eccedenza",
+    "eccedenza_disponibile": "eccedenza_disponibile",
     "fattura_data": "fattura_data",
     "fattura_numero": "fattura_numero",
 }
@@ -1423,23 +1425,19 @@ class PagamentiRepository:
     #    via: la richiesta che questo cantiere aveva fatto era stata esaudita e
     #    nessuno era passato a raccoglierla.
     # ⛔ E `in_lavorazione` si prende da `f`, non da `fn_get_saldo_fattura_contabili`:
-    #    il numero e' lo stesso — la funzione delega proprio a quella — ma
-    #    leggerlo dalla seconda gli darebbe DUE sorgenti con lo stesso nome, che
-    #    e' cio' che il vincolo «una sede sola per i saldi» vieta.
+    #    il numero e' lo stesso — tutte e due leggono le righe da
+    #    `fn_get_righe_in_lavorazione` — ma leggerlo dalla seconda gli darebbe
+    #    DUE sorgenti con lo stesso nome, che e' cio' che il vincolo «una sede
+    #    sola per i saldi» vieta.
     # ⭐ UNA funzione sola, e non e' un'ottimizzazione. Fino al 2026-08-29 qui
     #    c'era un `CROSS JOIN` con `fn_get_saldo_fattura_contabili` per prendere
     #    `has_righe_postabili`: quella colonna **non la legge nessuno** — ne'
-    #    service, ne' view, ne' frontend — quindi il join faceva girare una
-    #    seconda volta, a ogni apertura del drawer fattura, una funzione che
-    #    `fn_get_saldo_fattura` chiama gia' al suo interno.
-    #    ⚠️ E non era gratis: `fn_get_saldo_fattura` NON e' dichiarata STABLE (il
-    #    suo ramo d'errore scrive nel registro), quindi due valutazioni sono due
-    #    letture indipendenti — la trappola gia' pagata sul guard del fondo, dove
-    #    una funzione VOLATILE letta due volte poteva accettare meta' condizione
-    #    e rifiutare l'altra.
+    #    service, ne' view, ne' frontend — quindi il join faceva una seconda
+    #    lettura delle stesse righe, a ogni apertura del drawer fattura, per un
+    #    dato che non serve a nessuno. Dal 2026-12-16 le due funzioni sono
+    #    `STABLE` e indipendenti (giro 4a dei pagamenti): il divieto resta.
     #    📮 Se un giorno servira' `has_righe_postabili`, la sede giusta e'
-    #    aggiungerlo a `fn_get_saldo_fattura` — che quella funzione la interroga
-    #    gia' — non rimettere il join qui.
+    #    aggiungerlo a `fn_get_saldo_fattura`, non rimettere il join qui.
     # ⭐ `escludi_riga_id` dal 2026-09-18 (P-6 del brief D19): la stessa
     #    domanda della rata — «quanto c'era PRIMA di me» — con lo stesso nome
     #    di parametro, cosi' il pannello dice la stessa cosa ai due livelli.
