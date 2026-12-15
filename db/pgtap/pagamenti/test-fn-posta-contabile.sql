@@ -177,13 +177,17 @@ SELECT dbops.fn_pgtap_apri_distinta(
 --   una distinta con righe non lavorate non entra in VALIDATA — e' la regola
 --   che entra, non una regressione — e la quarta mossa (test 17) si prova
 --   dalla sospesa, che e' l'unico stato che puo' davvero restare indietro.
-INSERT INTO pagamenti.vendite_contabili_righe
-    (contabile_id, riferimento_ente, data_pagamento, data_valuta, importo,
-     fattura_id, billing_account_id, stato_id, motivo_sospeso, meta)
-SELECT (SELECT contabile_id FROM tmp_contabile), v.rif, script.fn_data_operativa(), script.fn_data_operativa(), v.importo,
-       (SELECT id FROM tmp_fattura), r.billing_account_id, v.stato_id,
-       CASE WHEN v.stato_id = r.stato_sospesa_id THEN 'da capire' END,
-       jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+    'contabile_id', (SELECT contabile_id FROM tmp_contabile),
+    'riferimento_ente', v.rif,
+    'data_pagamento', script.fn_data_operativa(),
+    'data_valuta', script.fn_data_operativa(),
+    'importo', v.importo,
+    'fattura_id', (SELECT id FROM tmp_fattura),
+    'billing_account_id', r.billing_account_id,
+    'stato_id', v.stato_id,
+    'motivo_sospeso', CASE WHEN v.stato_id = r.stato_sospesa_id THEN 'da capire' END,
+    'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))))
   FROM tmp_refs r,
        (VALUES ('PGTAP_A', 100.00, 'ABBINATA'),
                ('PGTAP_B',  50.00, 'ABBINATA'),
@@ -194,7 +198,7 @@ SELECT (SELECT contabile_id FROM tmp_contabile), v.rif, script.fn_data_operativa
                 CASE raw.stato
                   WHEN 'ABBINATA'    THEN r.stato_abbinata_id
                   ELSE                    r.stato_sospesa_id
-                END AS stato_id) v;
+                END AS stato_id) v; END $fx$;
 
 SELECT is(
   (SELECT COUNT(*)::int FROM pagamenti.vendite_contabili_righe cr
@@ -373,7 +377,7 @@ SELECT is(
 -- codice e' quello della registrata, non quello generico della finale.
 SELECT is(
   dbops.fn_pgtap_codice_errore(format(
-      'UPDATE pagamenti.vendite_contabili_righe SET stato_id = %s WHERE contabile_id = %s AND riferimento_ente = ''PGTAP_D''',
+      $q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object('stato_id', %s), jsonb_build_object('contabile_id', %s, 'riferimento_ente', 'PGTAP_D'))$q$,
       (SELECT stato_abbinata_id FROM tmp_refs), (SELECT contabile_id FROM tmp_contabile))),
   'E_RIGA_CONTABILE_DISTINTA_REGISTRATA',
   '21) Sotto una distinta registrata una riga non cambia stato'
@@ -394,13 +398,15 @@ SELECT dbops.fn_pgtap_apri_distinta(
     p_origine               => 'MANUALE'
   ) AS contabile_id;
 
-INSERT INTO pagamenti.vendite_contabili_righe
-    (contabile_id, riferimento_ente, data_pagamento, importo,
-     stato_id, motivo_sospeso, meta)
-SELECT (SELECT contabile_id FROM tmp_contabile_vuota), 'PGTAP_E', script.fn_data_operativa(), 10.00,
-       r.stato_scartata_id, 'non e'' nostro',
-       jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
-  FROM tmp_refs r;
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+    'contabile_id', (SELECT contabile_id FROM tmp_contabile_vuota),
+    'riferimento_ente', 'PGTAP_E',
+    'data_pagamento', script.fn_data_operativa(),
+    'importo', 10.00,
+    'stato_id', r.stato_scartata_id,
+    'motivo_sospeso', 'non e'' nostro',
+    'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))))
+  FROM tmp_refs r; END $fx$;
 
 DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
     jsonb_build_object('stato_id', (SELECT stato_validata_id FROM tmp_refs)),

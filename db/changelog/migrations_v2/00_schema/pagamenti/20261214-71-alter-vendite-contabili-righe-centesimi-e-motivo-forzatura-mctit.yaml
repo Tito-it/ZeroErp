@@ -1,0 +1,67 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# DUE VINCOLI SULLA RIGA CONTABILE: I CENTESIMI E IL MOTIVO DELLA FORZATURA
+#   Brief: brief-db-revisione-pagamenti §15.3 (giro 3), S-C8 (P-8), S-C3.
+#
+#   - l'importo ha al massimo due decimali: e' denaro che passa in banca. Un CHECK
+#     e non numeric(18,2): il tipo arrotonderebbe in silenzio;
+#   - un motivo di forzatura senza la forzatura spiega un gesto mai fatto.
+#   ⚠️ Le preCondition fermano la migrazione dove una riga viola la regola: si
+#   corregge la riga, non si allenta il vincolo.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/pagamenti/20261214-71-alter-vendite-contabili-righe-centesimi-e-motivo-forzatura-mctit.yaml
+
+  - changeSet:
+      id: 20261214-71-alter-vendite-contabili-righe-centesimi-e-motivo-forzatura
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Riga contabile: l'importo al massimo in centesimi, e il motivo della forzatura solo su una riga
+        forzata.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pagamenti.vendite_contabili_righe r
+               WHERE r.importo <> round(r.importo, 2)
+                  OR (r.motivo_forzatura IS NOT NULL AND r.forzata IS NOT TRUE);
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE pagamenti.vendite_contabili_righe
+                ADD CONSTRAINT chk_vendite_contabili_righe_importo_centesimi
+                CHECK (importo = round(importo, 2));
+
+              COMMENT ON CONSTRAINT chk_vendite_contabili_righe_importo_centesimi ON pagamenti.vendite_contabili_righe IS
+                'L''importo di una riga contabile ha al massimo due decimali: e'' denaro incassato o restituito. Un importo piu'' fine si rifiuta, non si arrotonda.';
+
+              ALTER TABLE pagamenti.vendite_contabili_righe
+                ADD CONSTRAINT chk_vendite_contabili_righe_motivo_con_forzatura
+                CHECK (motivo_forzatura IS NULL OR forzata);
+
+              COMMENT ON CONSTRAINT chk_vendite_contabili_righe_motivo_con_forzatura ON pagamenti.vendite_contabili_righe IS
+                'Il motivo della forzatura sta solo su una riga forzata.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE pagamenti.vendite_contabili_righe
+                DROP CONSTRAINT IF EXISTS chk_vendite_contabili_righe_motivo_con_forzatura;
+              ALTER TABLE pagamenti.vendite_contabili_righe
+                DROP CONSTRAINT IF EXISTS chk_vendite_contabili_righe_importo_centesimi;

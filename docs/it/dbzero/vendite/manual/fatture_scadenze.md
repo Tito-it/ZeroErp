@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.fatture_scadenze`
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -102,8 +102,8 @@ Una fattura **senza rate non è una fattura difettosa**. Su questi casi non va c
 | negativa | **una rata**, importo = la base **col segno**, alla **prima data del termine**; un avviso non critico nel registro della fattura | è la **nota di credito**. L'avviso resta perché a volte un totale negativo è un fondo configurato male, e la differenza la vede una persona |
 | assente | **errore** `E_SCADENZE_BASE_NON_PRONTA` | non è un documento particolare: sono i passi eseguiti fuori ordine |
 
-⭐ **Perché la nota di credito ha una rata.** Il controllo di capienza degli incassi guarda la rata: una riga
-d'incasso senza rata non lo incontra. Con la sua rata, la nota di credito passa dal controllo come ogni altro
+⭐ **Perché la nota di credito ha una rata.** Il controllo di capienza degli incassi si fa sulla rata, quando la riga
+la indica, e altrimenti sul documento. Con la sua rata, la nota di credito passa dal controllo come ogni altro
 documento: il verso giusto entra, quello sbagliato (il cliente che «paga» la nota) si **segnala** e si forza.
 
 ⚠️ **Una rata, qualunque cosa dica il termine.** Un termine a due rate su una nota di credito produce comunque una

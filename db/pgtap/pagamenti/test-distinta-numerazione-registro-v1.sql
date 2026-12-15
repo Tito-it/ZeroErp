@@ -516,11 +516,12 @@ SELECT is(
 -- ============================================================
 -- La riga, scritta da B: nessuna fattura, nessun canale — il caso che prima
 -- cadeva nel ramo «di tutti».
-INSERT INTO pagamenti.vendite_contabili_righe
-    (contabile_id, riferimento_ente, importo, stato_id, meta)
-SELECT (SELECT id FROM tmp_dist_b_cassa), 'PGTAP_DISNUM_RIGA_B', 12.00,
-       (SELECT stato_da_abbinare FROM tmp_ab),
-       jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti));
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+    'contabile_id', (SELECT id FROM tmp_dist_b_cassa),
+    'riferimento_ente', 'PGTAP_DISNUM_RIGA_B',
+    'importo', 12.00,
+    'stato_id', (SELECT stato_da_abbinare FROM tmp_ab),
+    'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti)))); END $fx$;
 
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
     (SELECT a_user FROM tmp_ab)); END $ctx$;

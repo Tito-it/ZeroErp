@@ -75,6 +75,10 @@ SELECT is(
 CREATE TEMP TABLE tmp_vcso_fatt AS
 SELECT * FROM dbops.fn_pgtap_crea_fattura('vendite contabili stato obbligatorio');
 
+-- L'importo e' il caso del test, non del builder: la riga da 100 ci deve rientrare.
+UPDATE vendite.fatture SET totale_a_pagare = 100.00
+ WHERE id = (SELECT fattura_id FROM tmp_vcso_fatt);
+
 CREATE TEMP TABLE tmp_vcso_ref AS
 SELECT
   (SELECT fattura_id         FROM tmp_vcso_fatt)          AS fattura_id,
@@ -170,17 +174,15 @@ SELECT s.saldo_contabile, s.has_righe_postabili
 FROM tmp_vcso_ref r
 CROSS JOIN LATERAL pagamenti.fn_get_saldo_fattura_contabili(r.fattura_id) s;
 
-INSERT INTO pagamenti.vendite_contabili_righe
-  (contabile_id, importo, fattura_id, billing_account_id, stato_id, meta)
-SELECT
-  c.id,
-  100.00,
-  r.fattura_id,
-  r.billing_account_id,
-  r.stato_riga_abbinata_id,
-  jsonb_build_object('test_scope', 'pgtap_vendite_contabili_stato_obbligatorio')
-FROM tmp_vcso_contabile c
-CROSS JOIN tmp_vcso_ref r;
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+    'contabile_id', c.id,
+    'importo', 100.00,
+    'fattura_id', r.fattura_id,
+    'billing_account_id', r.billing_account_id,
+    'stato_id', r.stato_riga_abbinata_id,
+    'meta', jsonb_build_object('test_scope', 'pgtap_vendite_contabili_stato_obbligatorio')))
+  FROM tmp_vcso_contabile c
+CROSS JOIN tmp_vcso_ref r; END $fx$;
 
 -- ⚠️ La lettura sta in un'istruzione SEPARATA dalla scrittura: la snapshot di
 --   statement legge PRIMA delle scritture, e un'unica istruzione accuserebbe la

@@ -262,21 +262,25 @@ SELECT dbops.fn_pgtap_apri_distinta(
 
 -- Riga «da abbinare» sulla distinta di A: nessuna fattura, ed e' il caso per
 -- cui il perimetro dal conto esiste.
-INSERT INTO pagamenti.vendite_contabili_righe
-    (contabile_id, riferimento_ente, importo, stato_id, meta)
-SELECT (SELECT dist_a FROM tmp_dist), 'PGTAP_PERIM_DA_ABBINARE', 25.00,
-       (SELECT stato_da_abbinare FROM tmp_ab),
-       jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti));
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+    'contabile_id', (SELECT dist_a FROM tmp_dist),
+    'riferimento_ente', 'PGTAP_PERIM_DA_ABBINARE',
+    'importo', 25.00,
+    'stato_id', (SELECT stato_da_abbinare FROM tmp_ab),
+    'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti)))); END $fx$;
 
 -- Riga sulla distinta INTERNA, con la fattura di A. ⭐ Rev 2026-09-15: la
 -- distinta interna non e' piu' «di nessuno» — e' nata nei panni di A ed e' di
 -- A (livello 3 della sede unica); la fattura e' la seconda strada, non l'unica.
-INSERT INTO pagamenti.vendite_contabili_righe
-    (contabile_id, riferimento_ente, importo, stato_id, fattura_id, billing_account_id, meta)
-SELECT (SELECT dist_interna FROM tmp_dist), 'PGTAP_PERIM_INTERNA', 15.00,
-       (SELECT stato_da_abbinare FROM tmp_ab), f.id, f.billing_account_id,
-       jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
-  FROM tmp_fattura f;
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+    'contabile_id', (SELECT dist_interna FROM tmp_dist),
+    'riferimento_ente', 'PGTAP_PERIM_INTERNA',
+    'importo', 15.00,
+    'stato_id', (SELECT stato_da_abbinare FROM tmp_ab),
+    'fattura_id', f.id,
+    'billing_account_id', f.billing_account_id,
+    'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))))
+  FROM tmp_fattura f; END $fx$;
 
 -- ⭐ Il lotto di lavoro di un operatore: distinta MANUALE, nessun canale.
 --   E' D12-a, applicata nel lotto 2 — e il caso che il perimetro del lotto 6
@@ -399,9 +403,11 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
 
 SELECT lives_ok(
   format(
-    $sql$INSERT INTO pagamenti.vendite_contabili_righe
-            (contabile_id, riferimento_ente, importo, stato_id)
-         VALUES (%s, 'PGTAP_PERIM_MANUALE', 40.00, %s)$sql$,
+    $sql$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object(
+        'contabile_id', %s,
+        'riferimento_ente', 'PGTAP_PERIM_MANUALE',
+        'importo', 40.00,
+        'stato_id', %s))$sql$,
     (SELECT dist_man FROM tmp_dist_manuale), (SELECT stato_da_abbinare FROM tmp_ab)
   ),
   '9) La riga DA_ABBINARE su una distinta MANUALE senza canale si SCRIVE'
@@ -439,8 +445,10 @@ SELECT is(
 -- ⚠️ SQLSTATE esplicito: senza, il test accetterebbe anche il crash del guard.
 SELECT throws_ok(
   format(
-    $sql$INSERT INTO pagamenti.vendite_contabili_righe (contabile_id, importo, stato_id)
-         VALUES (%s, 10.00, %s)$sql$,
+    $sql$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object(
+        'contabile_id', %s,
+        'importo', 10.00,
+        'stato_id', %s))$sql$,
     (SELECT dist_a FROM tmp_dist), (SELECT stato_da_abbinare FROM tmp_ab)
   ),
   'P0001',

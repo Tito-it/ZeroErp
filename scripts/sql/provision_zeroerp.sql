@@ -774,15 +774,17 @@ WHERE to_regclass(t.nome) IS NOT NULL
 --   Dal giro 2a (brief §14.2) anche la DISTINTA e i suoi legami coi lotti: la
 --   testata la scrivono i verbi della distinta, la registrazione e la correzione, i
 --   legami il get-or-create e il sync del fondo, tutti DEFINER.
+--   Dal giro 3 (brief §15) anche le RIGHE: i cinque verbi e i processi DEFINER.
 --   Stesso elenco di `v_tabelle_sola_lettura_app` nel loop 20260205-41 e dei forward
---   90_end/20261212-16 e 90_end/20261213-18;
+--   90_end/20261212-16, 90_end/20261213-18 e 90_end/20261214-88;
 --   `db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql` lo dice se non lo fa.
 SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
 FROM (VALUES ('pagamenti.vendite_movimenti'), ('pagamenti.sistemazioni'),
              ('pagamenti.transizioni_stati_contabile'), ('pagamenti.transizioni_stati_contabile_riga'),
              ('pagamenti.vendite_contabili_stati'), ('pagamenti.vendite_contabili_righe_stati'),
              ('pagamenti.centri_riscossione'), ('pagamenti.sepa_mandati'),
-             ('pagamenti.vendite_contabili'), ('pagamenti.vendite_contabili_lotti')) AS t(nome)
+             ('pagamenti.vendite_contabili'), ('pagamenti.vendite_contabili_lotti'),
+             ('pagamenti.vendite_contabili_righe')) AS t(nome)
 WHERE to_regclass(t.nome) IS NOT NULL
 \gexec
 
@@ -933,6 +935,11 @@ WHERE (n.nspname, p.proname) IN (
         --   pagamenti.fn_posta_contabile e pagamenti.fn_ripensa_righe. Forward
         --   90_end/20261214-23; presidio pagamenti/test-porta-pagamenti-postura-v1.
         ('pagamenti', 'fn_registra_distinta_interna'),
+        -- ⭐ Dal 2026-12-15 i building block dei verbi delle righe contabili. Forward
+        --   90_end/20261214-88; presidio pagamenti/test-porta-pagamenti-postura-v1.
+        ('pagamenti', 'fn_prendi_riga_contabile'),
+        ('pagamenti', 'fn_get_cliente_fattura_da_abbinare'),
+        ('pagamenti', 'fn_prendi_lucchetti_fatture'),
         -- ⭐ Dal 2026-12-14 le funzioni interne di anagrafiche: ci si arriva solo dai verbi
         --   DEFINER e dalle madri riservate. Forward 90_end/20261214-47; presidio
         --   anagrafiche/test-funzioni-interne-riservate-v1.

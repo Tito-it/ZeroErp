@@ -56,15 +56,14 @@ DECLARE
     v_ba_id           pagamenti.vendite_contabili_righe.billing_account_id%TYPE;
     v_importo         pagamenti.vendite_contabili_righe.importo%TYPE;
     v_somma           pagamenti.vendite_contabili_righe.importo%TYPE;
-    -- NUDI di proposito: elementi del jsonb, conteggi, motivi e un
-    -- elenco di id (`colonna%TYPE[]` non esiste in PostgreSQL).
+    v_viste           pagamenti.vendite_contabili_righe.id%TYPE[] := '{}';
+    -- NUDI di proposito: elementi del jsonb, conteggi e motivi.
     v_elem            jsonb;
     v_dest            jsonb;
     v_tipo            text;
     v_motivo_rifiuto  text;
     v_motivi          jsonb;
     v_quanti          integer;
-    v_viste           bigint[] := '{}'::bigint[];
     v_ripensate       integer := 0;
     v_create          integer := 0;
     v_movimenti       integer;
@@ -235,7 +234,10 @@ BEGIN
                OR v_tipo NOT IN ('FATTURA', 'DA_ATTRIBUIRE', 'NON_NOSTRA')
                OR jsonb_typeof(v_dest -> 'importo') IS DISTINCT FROM 'number'
                OR (v_tipo = 'FATTURA'
-                   AND jsonb_typeof(v_dest -> 'fattura_id') IS DISTINCT FROM 'number')
+                   AND (jsonb_typeof(v_dest -> 'fattura_id') IS DISTINCT FROM 'number'
+                        -- Un motivo senza la forzatura spiega un gesto mai fatto.
+                        OR (NULLIF(btrim(v_dest ->> 'motivo_forzatura'), '') IS NOT NULL
+                            AND (v_dest ->> 'forzata')::boolean IS NOT TRUE)))
             THEN
                 PERFORM script.fn_log_and_raise_error(
                     'database', 'pagamenti.fn_ripensa_righe',
@@ -243,7 +245,7 @@ BEGIN
                     jsonb_build_object('destinazione', v_dest),
                     NULL::uuid,
                     'pagamenti.fn_ripensa_righe',
-                    'una destinazione porta tipo (FATTURA, DA_ATTRIBUIRE, NON_NOSTRA) e importo, e FATTURA anche fattura_id');
+                    'una destinazione porta tipo (FATTURA, DA_ATTRIBUIRE, NON_NOSTRA) e importo, FATTURA anche fattura_id, e il motivo vuole la forzatura');
             END IF;
 
             v_importo := (v_dest ->> 'importo')::numeric;
@@ -263,20 +265,8 @@ BEGIN
 
             IF v_tipo = 'FATTURA' THEN
                 v_fattura_id := (v_dest ->> 'fattura_id')::bigint;
-                IF NOT EXISTS (SELECT 1 FROM vendite.fatture f WHERE f.id = v_fattura_id)
-                   OR NOT COALESCE(script.fn_check_user_emittente_scope(
-                          v_utente,
-                          script.fn_resolve_emittente_fiscale_id('fattura', v_fattura_id)),
-                          false) THEN
-                    PERFORM script.fn_log_and_raise_error(
-                        'database', 'pagamenti.fn_ripensa_righe',
-                        'E_FATTURA_NON_TROVATA',
-                        jsonb_build_object('detail', 'fattura inesistente o fuori perimetro',
-                                           'campo', 'fattura_id',
-                                           'fattura_id', v_fattura_id),
-                        NULL::uuid,
-                        v_fattura_id::text);
-                END IF;
+                PERFORM pagamenti.fn_get_cliente_fattura_da_abbinare(
+                    v_utente, v_fattura_id, 'pagamenti.fn_ripensa_righe');
             END IF;
 
             v_somma := v_somma + v_importo;
@@ -300,6 +290,17 @@ BEGIN
                        to_char(v_somma, 'FM999999990.00')));
         END IF;
     END LOOP;
+
+    -- =========================================================
+    -- 4-bis) IN FILA sulle fatture delle destinazioni, tutte insieme e
+    --    in ordine: il guard le riprende riga per riga, e due
+    --    ripensamenti incrociati non si aspettano a vicenda.
+    -- =========================================================
+    PERFORM pagamenti.fn_prendi_lucchetti_fatture(ARRAY(
+        SELECT (d.v ->> 'fattura_id')::bigint
+          FROM jsonb_array_elements(p_ripensamenti) AS e(v)
+         CROSS JOIN LATERAL jsonb_array_elements(e.v -> 'destinazioni') AS d(v)
+         WHERE d.v ->> 'tipo' = 'FATTURA'));
 
     -- =========================================================
     -- 5) LA DISTINTA NUOVA: generata, validata, con centro,
@@ -435,7 +436,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION pagamenti.fn_ripensa_righe(p_contabile_id bigint, p_ripensamenti jsonb, p_motivo text, p_data_contabile date)
-IS 'VERBO del ripensamento delle righe di una distinta contabile registrata: una riga registrata non si modifica, si ripensa. Prima riga script.fn_guard_azione(utente, registra_distinta), poi le GUC delle porte «GUC + proprietario» spente e il perimetro sulla distinta di partenza (fuori perimetro: E_CONTABILE_NON_TROVATA). p_ripensamenti e'' un array di {contabile_riga_id, destinazioni}; ogni destinazione e'' {tipo FATTURA, importo, fattura_id, scadenza_id, forzata, motivo_forzatura}, {tipo DA_ATTRIBUIRE, importo, motivo} o {tipo NON_NOSTRA, importo}. p_motivo e'' obbligatorio; p_data_contabile vale il giorno operativo se manca. Ogni riga dell''elenco e'' della distinta e compare una volta (altrimenti E_RIGA_CONTABILE_NON_RIPENSABILE, reason NON_DELLA_DISTINTA o RIPETUTA nel contesto); se la riga si ripensa lo dice script.fn_check_riga_ripensabile, chiamata dopo il lucchetto della riga, di cui il verbo solleva il primo motivo con script.fn_raise_primo_motivo_se_presente (E_RIGA_CONTABILE_NON_RIPENSABILE, reason nel contesto): e'' la stessa regola che mostrano spenta pagamenti.vw_vendite_contabili_righe_azioni e pagamenti.vw_incassi_da_risolvere. Le destinazioni sono una o piu'', ognuna col segno della riga e diversa da zero, e la somma e'' l''importo della riga (E_RIGA_CONTABILE_RIPENSAMENTO_NON_QUADRA); la fattura di una destinazione deve esserci ed essere nel perimetro (E_FATTURA_NON_TROVATA), il cliente e'' quello della fattura. Tutto si controlla prima di scrivere. Poi, in una transazione: una distinta GENERATA in VALIDATA, con centro, canale e azienda della partenza; per ogni riga con un movimento lo STORNO (stessi fatti, importo opposto, nello stato che alla registrazione torna allo stato dell''originale: ABBINATA o SOSPESA); per ogni destinazione una riga nuova (ABBINATA sulla fattura, SOSPESA col motivo, SCARTATA); le righe nuove portano ripensa_riga_id e ruolo_ripensamento (STORNO, DESTINAZIONE). Infine la registrazione col nucleo pagamenti.fn_registra_distinta_interna: la distinta nuova esce CHIUSA. Ritorna distinta_id e distinta_codice della distinta nuova, righe_ripensate, righe_create, movimenti_creati, esito. SECURITY DEFINER del proprietario, search_path bloccato.';
+IS 'VERBO del ripensamento delle righe di una distinta contabile registrata: una riga registrata non si modifica, si ripensa. Prima riga script.fn_guard_azione(utente, registra_distinta), poi le GUC delle porte «GUC + proprietario» spente e il perimetro sulla distinta di partenza (fuori perimetro: E_CONTABILE_NON_TROVATA). p_ripensamenti e'' un array di {contabile_riga_id, destinazioni}; ogni destinazione e'' {tipo FATTURA, importo, fattura_id, scadenza_id, forzata, motivo_forzatura}, {tipo DA_ATTRIBUIRE, importo, motivo} o {tipo NON_NOSTRA, importo}. p_motivo e'' obbligatorio; p_data_contabile vale il giorno operativo se manca. Ogni riga dell''elenco e'' della distinta e compare una volta (altrimenti E_RIGA_CONTABILE_NON_RIPENSABILE, reason NON_DELLA_DISTINTA o RIPETUTA nel contesto); se la riga si ripensa lo dice script.fn_check_riga_ripensabile, chiamata dopo il lucchetto della riga, di cui il verbo solleva il primo motivo con script.fn_raise_primo_motivo_se_presente (E_RIGA_CONTABILE_NON_RIPENSABILE, reason nel contesto): e'' la stessa regola che mostrano spenta pagamenti.vw_vendite_contabili_righe_azioni e pagamenti.vw_incassi_da_risolvere. Le destinazioni sono una o piu'', ognuna col segno della riga e diversa da zero, e la somma e'' l''importo della riga (E_RIGA_CONTABILE_RIPENSAMENTO_NON_QUADRA); una destinazione malformata, o un motivo_forzatura senza forzata, e'' E_PAGAMENTI_CHIAMATA_NON_VALIDA; la fattura di una destinazione deve esserci ed essere nel perimetro (pagamenti.fn_get_cliente_fattura_da_abbinare, E_FATTURA_NON_TROVATA), il cliente e'' quello della fattura. Tutto si controlla prima di scrivere, e prima di scrivere si prendono i lucchetti delle fatture di destinazione (pagamenti.fn_prendi_lucchetti_fatture). Poi, in una transazione: una distinta GENERATA in VALIDATA, con centro, canale e azienda della partenza; per ogni riga con un movimento lo STORNO (stessi fatti, importo opposto, nello stato che alla registrazione torna allo stato dell''originale: ABBINATA o SOSPESA); per ogni destinazione una riga nuova (ABBINATA sulla fattura, SOSPESA col motivo, SCARTATA); le righe nuove portano ripensa_riga_id e ruolo_ripensamento (STORNO, DESTINAZIONE). Infine la registrazione col nucleo pagamenti.fn_registra_distinta_interna: la distinta nuova esce CHIUSA. Ritorna distinta_id e distinta_codice della distinta nuova, righe_ripensate, righe_create, movimenti_creati, esito. SECURITY DEFINER del proprietario, search_path bloccato.';
 ```
 
 </div>

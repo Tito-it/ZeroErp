@@ -193,17 +193,7 @@ SELECT * FROM ins;
 --   RB  SOSPESA     sotto DB
 CREATE TEMP TABLE tmp_righe AS
 WITH ins AS (
-    INSERT INTO pagamenti.vendite_contabili_righe
-        (contabile_id, riferimento_ente, data_pagamento, importo,
-         fattura_id, billing_account_id, stato_id, motivo_sospeso, meta)
-    SELECT d.id, 'PGTAP_ANNC_' || v.et, script.fn_data_operativa(), v.importo,
-           CASE WHEN v.stato = 'ABB' THEN (SELECT fattura_id FROM tmp_fattura) END,
-           CASE WHEN v.stato = 'ABB' THEN r.billing_account_id END,
-           CASE v.stato WHEN 'DAB' THEN r.st_da_abbinare
-                        WHEN 'ABB' THEN r.st_abbinata
-                        ELSE            r.st_sospesa END,
-           CASE WHEN v.stato = 'SOS' THEN 'da capire di chi e''' END,
-           jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti), 'et', v.et)
+    SELECT nata.id, nata.meta ->> 'et' AS et
       FROM tmp_refs r
       CROSS JOIN (VALUES ('RA',  'DA', 'DAB', 30.00::numeric),
                          ('RV',  'DV', 'SOS', 20.00::numeric),
@@ -212,7 +202,20 @@ WITH ins AS (
                          ('CS2', 'DC', 'SOS', 15.00::numeric),
                          ('RB',  'DB', 'SOS',  5.00::numeric)) AS v(et, dist, stato, importo)
       JOIN tmp_distinte d ON d.et = v.dist
-    RETURNING id, meta ->> 'et' AS et
+     CROSS JOIN LATERAL jsonb_populate_record(
+            NULL::pagamenti.vendite_contabili_righe,
+            dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+        'contabile_id', d.id,
+        'riferimento_ente', 'PGTAP_ANNC_' || v.et,
+        'data_pagamento', script.fn_data_operativa(),
+        'importo', v.importo,
+        'fattura_id', CASE WHEN v.stato = 'ABB' THEN (SELECT fattura_id FROM tmp_fattura) END,
+        'billing_account_id', CASE WHEN v.stato = 'ABB' THEN r.billing_account_id END,
+        'stato_id', CASE v.stato WHEN 'DAB' THEN r.st_da_abbinare
+        WHEN 'ABB' THEN r.st_abbinata
+        ELSE            r.st_sospesa END,
+        'motivo_sospeso', CASE WHEN v.stato = 'SOS' THEN 'da capire di chi e''' END,
+        'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti), 'et', v.et)))) nata
 )
 SELECT * FROM ins;
 
@@ -239,35 +242,37 @@ SELECT lives_ok(
 
 SELECT is(
     pg_temp.codice_rifiuto(format(
-        $q$UPDATE pagamenti.vendite_contabili_righe SET stato_id = %s, motivo_sospeso = 'x' WHERE id = %s$q$,
+        $q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object(
+            'stato_id', %s,
+            'motivo_sospeso', 'x'), jsonb_build_object('id', %s))$q$,
         (SELECT st_sospesa FROM tmp_refs), (SELECT id FROM tmp_righe WHERE et = 'RA'))),
     'E_RIGA_CONTABILE_DISTINTA_ANNULLATA',
     '3) sotto l''annullata una DA_ABBINARE non si sospende: si legge soltanto');
 
 SELECT is(
     pg_temp.codice_rifiuto(format(
-        $q$UPDATE pagamenti.vendite_contabili_righe SET stato_id = %s WHERE id = %s$q$,
+        $q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object('stato_id', %s), jsonb_build_object('id', %s))$q$,
         (SELECT st_scartata FROM tmp_refs), (SELECT id FROM tmp_righe WHERE et = 'RA'))),
     'E_RIGA_CONTABILE_DISTINTA_ANNULLATA',
     '4) ...ne'' si scarta: non c''e'' niente da dire di denaro che non e'' mai arrivato');
 
 SELECT is(
     pg_temp.codice_rifiuto(format(
-        $q$UPDATE pagamenti.vendite_contabili_righe SET motivo_sospeso = 'nota tardiva' WHERE id = %s$q$,
+        $q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object('motivo_sospeso', 'nota tardiva'), jsonb_build_object('id', %s))$q$,
         (SELECT id FROM tmp_righe WHERE et = 'RA'))),
     'E_RIGA_CONTABILE_DISTINTA_ANNULLATA',
     '5) ...ne'' si corregge un dato (D-3: un documento annullato non si ritocca)');
 
 SELECT is(
     pg_temp.codice_rifiuto(format(
-        $q$DELETE FROM pagamenti.vendite_contabili_righe WHERE id = %s$q$,
+        $q$SELECT dbops.fn_pgtap_cancella_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object('id', %s))$q$,
         (SELECT id FROM tmp_righe WHERE et = 'RA'))),
     'E_RIGA_CONTABILE_DISTINTA_ANNULLATA',
     '6) ...ne'' si cancella: la check parla col codice nuovo, via guard_contenuto');
 
 SELECT is(
     pg_temp.codice_rifiuto(format(
-        $q$UPDATE pagamenti.vendite_contabili_righe SET attivo = false WHERE id = %s$q$,
+        $q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object('attivo', false), jsonb_build_object('id', %s))$q$,
         (SELECT id FROM tmp_righe WHERE et = 'RA'))),
     'E_RIGA_CONTABILE_DISTINTA_ANNULLATA',
     '7) ...ne'' si disattiva: stessa check, stesso codice');
@@ -276,7 +281,7 @@ SELECT is(
 --    una riga FUORI da un'annullata non lo vedevano. La quinta guarda dove sta.
 SELECT is(
     pg_temp.codice_rifiuto(format(
-        $q$UPDATE pagamenti.vendite_contabili_righe SET contabile_id = %s WHERE id = %s$q$,
+        $q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object('contabile_id', %s), jsonb_build_object('id', %s))$q$,
         (SELECT id FROM tmp_distinte WHERE et = 'DB'), (SELECT id FROM tmp_righe WHERE et = 'RA'))),
     'E_RIGA_CONTABILE_DISTINTA_ANNULLATA',
     '8) ...ne'' si sposta FUORI in una bozza: la quinta mossa guarda la distinta di partenza');
@@ -313,21 +318,23 @@ SELECT lives_ok(
 
 SELECT is(
     pg_temp.codice_rifiuto(format(
-        $q$UPDATE pagamenti.vendite_contabili_righe SET stato_id = %s WHERE id = %s$q$,
+        $q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object('stato_id', %s), jsonb_build_object('id', %s))$q$,
         (SELECT st_scartata FROM tmp_refs), (SELECT id FROM tmp_righe WHERE et = 'RV'))),
     'E_RIGA_CONTABILE_DISTINTA_ANNULLATA',
     '12) sotto la validata poi annullata una SOSPESA non si scarta');
 
 SELECT is(
     pg_temp.codice_rifiuto(format(
-        $q$UPDATE pagamenti.vendite_contabili_righe SET stato_id = %s, motivo_sospeso = NULL WHERE id = %s$q$,
+        $q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object(
+            'stato_id', %s,
+            'motivo_sospeso', NULL), jsonb_build_object('id', %s))$q$,
         (SELECT st_da_abbinare FROM tmp_refs), (SELECT id FROM tmp_righe WHERE et = 'RV'))),
     'E_RIGA_CONTABILE_DISTINTA_ANNULLATA',
     '13) ...ne'' torna da abbinare');
 
 SELECT is(
     pg_temp.codice_rifiuto(format(
-        $q$UPDATE pagamenti.vendite_contabili_righe SET motivo_sospeso = 'motivo corretto' WHERE id = %s$q$,
+        $q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object('motivo_sospeso', 'motivo corretto'), jsonb_build_object('id', %s))$q$,
         (SELECT id FROM tmp_righe WHERE et = 'RV'))),
     'E_RIGA_CONTABILE_DISTINTA_ANNULLATA',
     '14) ...ne'' si corregge il motivo');
@@ -337,10 +344,13 @@ SELECT is(
 -- ============================================================
 SELECT is(
     pg_temp.codice_rifiuto(format(
-        $q$INSERT INTO pagamenti.vendite_contabili_righe
-               (contabile_id, riferimento_ente, data_pagamento, importo, stato_id, meta)
-           VALUES (%s, 'PGTAP_ANNC_NUOVA', script.fn_data_operativa(), 1.00, %s,
-                   jsonb_build_object('test_scope', %L))$q$,
+        $q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object(
+            'contabile_id', %s,
+            'riferimento_ente', 'PGTAP_ANNC_NUOVA',
+            'data_pagamento', script.fn_data_operativa(),
+            'importo', 1.00,
+            'stato_id', %s,
+            'meta', jsonb_build_object('test_scope', %L)))$q$,
         (SELECT id FROM tmp_distinte WHERE et = 'DA'), (SELECT st_da_abbinare FROM tmp_refs),
         (SELECT test_scope FROM tmp_costanti))),
     'E_RIGA_CONTABILE_DISTINTA_FINALE',
@@ -348,7 +358,7 @@ SELECT is(
 
 SELECT is(
     pg_temp.codice_rifiuto(format(
-        $q$UPDATE pagamenti.vendite_contabili_righe SET contabile_id = %s WHERE id = %s$q$,
+        $q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object('contabile_id', %s), jsonb_build_object('id', %s))$q$,
         (SELECT id FROM tmp_distinte WHERE et = 'DA'), (SELECT id FROM tmp_righe WHERE et = 'RB'))),
     'E_RIGA_CONTABILE_DISTINTA_FINALE',
     '16) una riga SPOSTATA dentro l''annullata: la terza mossa, col codice di sempre');
@@ -357,7 +367,7 @@ SELECT is(
 -- 17) Il congelamento non si allarga
 -- ============================================================
 SELECT lives_ok(
-    format($q$UPDATE pagamenti.vendite_contabili_righe SET motivo_sospeso = 'motivo corretto' WHERE id = %s$q$,
+    format($q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object('motivo_sospeso', 'motivo corretto'), jsonb_build_object('id', %s))$q$,
            (SELECT id FROM tmp_righe WHERE et = 'RB')),
     '17) sotto una BOZZA il motivo di una sospesa si corregge: il congelamento e'' solo dell''annullata');
 
@@ -373,14 +383,14 @@ SELECT * FROM dbops.fn_pgtap_registra_distinta((SELECT id FROM tmp_distinte WHER
 
 SELECT is(
     pg_temp.codice_rifiuto(format(
-        $q$UPDATE pagamenti.vendite_contabili_righe SET stato_id = %s WHERE id = %s$q$,
+        $q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object('stato_id', %s), jsonb_build_object('id', %s))$q$,
         (SELECT st_scartata FROM tmp_refs), (SELECT id FROM tmp_righe WHERE et = 'CS1'))),
     'E_RIGA_CONTABILE_DISTINTA_REGISTRATA',
     '18) sotto una CHIUSA la riga registrata non cambia stato: si ripensa');
 
 SELECT is(
     pg_temp.codice_rifiuto(format(
-        $q$UPDATE pagamenti.vendite_contabili_righe SET motivo_sospeso = 'altro motivo' WHERE id = %s$q$,
+        $q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object('motivo_sospeso', 'altro motivo'), jsonb_build_object('id', %s))$q$,
         (SELECT id FROM tmp_righe WHERE et = 'CS2'))),
     'E_RIGA_CONTABILE_DISTINTA_REGISTRATA',
     '19) ...e il motivo non si corregge, stesso codice');

@@ -17,19 +17,23 @@ CREATE OR REPLACE FUNCTION pagamenti.trgfn_vendite_contabili_righe_guard_rata()
  LANGUAGE plpgsql
 AS $function$
 DECLARE
-    v_coerente       boolean;
+    v_coerente       boolean;  -- la risposta di una check: nessuna colonna
     v_postabile      pagamenti.vendite_contabili_righe_stati.is_postabile%TYPE;
     v_saldo          vendite.fatture_scadenze.importo%TYPE;
     v_in_lavorazione pagamenti.vendite_contabili_righe.importo%TYPE;
     v_residuo        vendite.fatture_scadenze.importo%TYPE;
-    v_rata_label     text;
+    -- NUDO di proposito: una frase, non una colonna.
+    v_dove           text;
+    v_origine        pagamenti.vendite_contabili.origine%TYPE;
 BEGIN
     -- =========================================================
     -- Scopo:
-    --   Due domande sulla rata indicata dalla riga, con due
-    --   esiti opposti:
-    --     COERENZA  — «è una rata di questa fattura?» → RIFIUTA
-    --     CAPIENZA  — «c'è ancora spazio?»            → SEGNALA
+    --   Due domande sulla destinazione della riga, con due esiti
+    --   opposti:
+    --     COERENZA  — «la rata è di questa fattura?» → RIFIUTA
+    --     CAPIENZA  — «c'è ancora spazio?»           → SEGNALA
+    --   La capienza si chiede sulla rata, se la riga la indica;
+    --   senza rata, sul residuo del documento.
     --
     -- ⭐ Un guard solo e non due: la seconda domanda ha senso
     --    solo se la prima è passata, e due BEFORE ROW separati
@@ -38,12 +42,6 @@ BEGIN
     --
     -- Uso: BEFORE INSERT OR UPDATE FOR EACH ROW
     -- =========================================================
-
-    -- Nessuna rata: non c'è niente da verificare. È il caso
-    -- della riga del fondo fattura, che salda per trasferimento.
-    IF NEW.scadenza_id IS NULL THEN
-        RETURN NEW;
-    END IF;
 
     -- Su UPDATE si guarda solo se è cambiato qualcosa che conta.
     IF TG_OP = 'UPDATE'
@@ -79,7 +77,12 @@ BEGIN
         RETURN NEW;
     END IF;
 
-    v_coerente := script.fn_check_scadenza_di_fattura(NEW.scadenza_id, NEW.fattura_id);
+    -- Senza rata non c'è coerenza da chiedere: la funzione non si chiama.
+    IF NEW.scadenza_id IS NULL THEN
+        v_coerente := true;
+    ELSE
+        v_coerente := script.fn_check_scadenza_di_fattura(NEW.scadenza_id, NEW.fattura_id);
+    END IF;
 
     IF COALESCE(v_coerente, false) IS FALSE THEN
         PERFORM script.fn_log_and_raise_error(
@@ -134,6 +137,11 @@ BEGIN
         RETURN NEW;
     END IF;
 
+    -- ⭐ In fila sulla fattura PRIMA di leggere lo spazio, e prima di
+    --    guardare la forzatura: anche una riga forzata lo occupa, e
+    --    chi arriva insieme deve vederla.
+    PERFORM pagamenti.fn_prendi_lucchetti_fatture(ARRAY[NEW.fattura_id]);
+
     -- ⭐ Chi ha già dichiarato di sapere che non ci rientra è
     --    passato di qui una volta: non glielo si richiede.
     IF NEW.forzata IS TRUE THEN
@@ -143,9 +151,30 @@ BEGIN
     -- Lo spazio che c'era PRIMA di questa riga. La formula sta
     -- in una funzione sola: due copie della regola darebbero
     -- prima o poi due risposte diverse alla stessa domanda.
-    SELECT r.saldo, r.in_lavorazione
-      INTO v_saldo, v_in_lavorazione
-      FROM pagamenti.fn_get_saldo_rata(NEW.scadenza_id, NEW.id) r;
+    IF NEW.scadenza_id IS NOT NULL THEN
+        SELECT r.saldo, r.in_lavorazione
+          INTO v_saldo, v_in_lavorazione
+          FROM pagamenti.fn_get_saldo_rata(NEW.scadenza_id, NEW.id) r;
+    ELSE
+        -- ⭐ La riga che il sistema scrive sotto una GENERATA (il fondo,
+        --    l'atto di sistemazione) porta l'importo del suo atto, che ha
+        --    già chiesto lo spazio a modo suo: qui non c'è nessuno che
+        --    possa confermare una forzatura. Le destinazioni di un
+        --    ripensamento invece le sceglie una persona.
+        IF num_nulls(NEW.ruolo_ripensamento) = 1 THEN
+            SELECT d.origine
+              INTO v_origine
+              FROM script.fn_get_contabile_stato_origine(NEW.contabile_id) d;
+
+            IF v_origine = 'GENERATA' THEN
+                RETURN NEW;
+            END IF;
+        END IF;
+
+        SELECT r.saldo, r.in_lavorazione
+          INTO v_saldo, v_in_lavorazione
+          FROM pagamenti.fn_get_saldo_fattura(NEW.fattura_id, NEW.id) r;
+    END IF;
 
     v_residuo := COALESCE(v_saldo, 0) - COALESCE(v_in_lavorazione, 0);
 
@@ -158,11 +187,18 @@ BEGIN
     --    si potrebbe forzare.
     IF script.fn_check_importo_in_capienza(NEW.importo, v_residuo) IS FALSE THEN
 
-        SELECT format('%s del %s', s.numero_rata,
-                      to_char(s.data_scadenza, 'DD/MM/YYYY'))
-          INTO v_rata_label
-          FROM vendite.fatture_scadenze s
-         WHERE s.id = NEW.scadenza_id;
+        IF NEW.scadenza_id IS NOT NULL THEN
+            SELECT format('rata %s del %s', s.numero_rata,
+                          to_char(s.data_scadenza, 'DD/MM/YYYY'))
+              INTO v_dove
+              FROM vendite.fatture_scadenze s
+             WHERE s.id = NEW.scadenza_id;
+        ELSE
+            SELECT 'fattura ' || COALESCE(f.numero::text, 'in bozza, id ' || f.id::text)
+              INTO v_dove
+              FROM vendite.fatture f
+             WHERE f.id = NEW.fattura_id;
+        END IF;
 
         PERFORM script.fn_log_and_raise_error(
             'database',
@@ -178,14 +214,9 @@ BEGIN
                 'residuo',           v_residuo,
                 'importo',           NEW.importo),
             NULL::uuid,
-            COALESCE(v_rata_label, NEW.scadenza_id::text),
-            -- ⭐ 2026-09-18: due decimali, e la STESSA forma per i
-            --    due numeri della frase. v_residuo è
-            --    fatture_scadenze.importo%TYPE = numeric(18,6) e
-            --    con ::text usciva «500.000000» accanto a un
-            --    «600.00»: la scala di stoccaggio non è un dato
-            --    per chi legge. Stessa maschera di
-            --    fn_conferma_sistemazione; il segno resta.
+            COALESCE(v_dove, 'fattura ' || NEW.fattura_id::text),
+            -- Due decimali, e la STESSA forma per i due numeri della
+            -- frase: la scala di stoccaggio non è un dato per chi legge.
             to_char(v_residuo,   'FM999999990.00'),
             to_char(NEW.importo, 'FM999999990.00'));
     END IF;
@@ -195,7 +226,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION pagamenti.trgfn_vendite_contabili_righe_guard_rata()
-IS 'Il guard della RATA: due domande sullo stesso dato, con due esiti opposti (D14-b). COERENZA — «questa rata appartiene alla fattura di questa riga?» — si RIFIUTA, perche'' e'' un''incoerenza logica che nessun cliente puo'' provocare. CAPIENZA — «c''e'' ancora spazio su questa rata?» — si SEGNALA, perche'' che un cliente paghi piu'' del dovuto o paghi due volte e'' un FATTO DEL MONDO, e il database non lo dichiara impossibile. ⭐ La regola della capienza e'' UNA SOLA per fatture e note di credito, e non nomina nessuna delle due: «un movimento normale riduce cio'' che manca e non lo supera» (D14-c). Non ha estremi fissi, quindi non ricade nella trappola di `0 ≤ Σ ≤ importo`, che su un documento a credito diventa un intervallo VUOTO — una porta chiusa travestita da controllo. R = 0 non e'' un caso a parte: e'' «nessuno spazio in nessuna direzione», cioe'' il documento gia'' saldato. ⭐ FORZATURA a due tempi (D14-d): primo tentativo rifiutato coi numeri, secondo accettato se la riga porta forzata = true, e resta scritto. ⛔ Nessuna azione di processo e nessun permesso, e la regola e'' SIMMETRICA nei due versi (D14-e), perche'' un rimborso piu'' grande del credito e'' un calcolo fatto su un dato vecchio e capita: vietarlo sposterebbe il problema fuori dal sistema invece di registrarlo. ⚠️ La coerenza si verifica ogni volta che ci sono rata E fattura; la capienza SOLO se la riga occupa spazio davvero (attiva e in uno stato postabile) e non e'' lo STORNO di un ripensamento (ruolo_ripensamento = STORNO): lo storno toglie dalla rata cio'' che la riga ripensata ci aveva messo, con l''importo di segno opposto. 🔴 Altrimenti portare a SCARTATA una riga sospesa, o stornare una riga registrata, verrebbe rifiutato perche'' lo spazio non c''e'': si rifiuterebbe un gesto che LIBERA. ⭐ Una rata SENZA fattura non e'' incoerente ma INCOMPLETA, e a dirlo e'' il guard sui dati: questo tace apposta, perche'' girando prima (ordine alfabetico) coprirebbe il messaggio utile con uno vero e inutile. ℹ️ Il posting non lo incontra: quando la riga passa a POSTATA il suo movimento e'' gia'' scritto ed e'' escluso dal conto, che torna identico a quando era ABBINATA. 🔴 Un guard solo e non due perche'' la seconda domanda ha senso solo se la prima e'' passata, e due BEFORE ROW separati girerebbero in ordine alfabetico — che qui non e'' l''ordine giusto. ⚠️ La coerenza passa da script.fn_check_scadenza_di_fattura (fuori dalla row security), la capienza da pagamenti.fn_get_saldo_rata (invoker): li'' «non la vedi» diventa E_RATA_NON_TROVATA, ed e'' corretto — chi non vede quella rata non ci deve imputare denaro. Il ramo della coerenza passa l''ID della rata, non i suoi dati: quella rata e'' di un altro documento e potrebbe non essere di questo operatore. I due importi della frase di E_RIGA_CONTABILE_CAPIENZA_SUPERATA escono con to_char(x, ''FM999999990.00''): la scala di stoccaggio non e'' un dato per chi legge; il context per error_log tiene i valori grezzi.';
+IS 'Guard della destinazione di una riga contabile (BEFORE INSERT OR UPDATE; fase a10): due domande, con due esiti opposti. COERENZA, «la rata e'' di questa fattura?»: si rifiuta (E_RIGA_CONTABILE_RATA_INCOERENTE), con l''id della rata e non i suoi dati, che sono di un altro documento. CAPIENZA, «c''e'' ancora spazio?»: si segnala (E_RIGA_CONTABILE_CAPIENZA_SUPERATA), perche'' un cliente puo'' pagare due volte, e il secondo tentativo con forzata = true passa e resta scritto. Se la riga indica la rata lo spazio e'' quello della rata (pagamenti.fn_get_saldo_rata); senza rata e'' il residuo del documento (pagamenti.fn_get_saldo_fattura). La regola e'' una sola per fatture e note di credito, script.fn_check_importo_in_capienza: l''importo va nel verso di cio'' che resta e non lo scavalca. La capienza si chiede solo se la riga occupa spazio: attiva, in uno stato postabile, con la fattura, e non lo STORNO di un ripensamento, che lo libera. Senza rata non si chiede alle righe che il sistema scrive sotto una distinta GENERATA (il fondo fattura, l''atto di sistemazione), che portano l''importo del loro atto; alle destinazioni di un ripensamento si''. Prima di leggere lo spazio prende il lucchetto della fattura (pagamenti.fn_prendi_lucchetti_fatture): due abbinamenti contemporanei si mettono in fila. Una rata senza fattura e'' incompleta, e lo dice il guard dei dati. La registrazione non lo incontra: lo stato con movimento non e'' postabile.';
 ```
 
 </div>

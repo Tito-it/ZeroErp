@@ -428,8 +428,9 @@ serve scrivere `BEGIN/EXCEPTION` per l'all-or-nothing (i blocchi `EXCEPTION` ser
 
 * **`SECURITY INVOKER`** (esplicito): gira come il ruolo chiamante → RLS e scope emittente restano
   applicati identici. Mai `SECURITY DEFINER` senza motivazione documentata.
-* **Tipi ancorati con `%TYPE`** (parametri, DECLARE, RETURNS / RETURNS TABLE, COMMENT); array
-  `bigint[]` espliciti (`colonna%TYPE[]` non esiste in PostgreSQL).
+* **Tipi ancorati con `%TYPE`** (parametri, DECLARE, RETURNS / RETURNS TABLE, COMMENT); gli
+  array si ancorano solo nel `DECLARE` (`colonna%TYPE[]`): in una firma o in un `RETURNS` la
+  stessa forma è un errore di sintassi, e lì il tipo resta `bigint[]`, col perché accanto.
 * **Delega ai trigger** esistenti audit (`data_update`/`user_update`), `tx_id`, storico,
   `gen_codice`: la madre fa solo le scritture di dominio.
 * **Riusa le figlie** invece di duplicare: una fn condivisa (es. `pratiche.fn_crea_pratica`) usata
@@ -736,7 +737,9 @@ parametri, `RETURNS` / `RETURNS TABLE`, `DECLARE` (anche nei blocchi `DO`) e le 
 il valore è il riflesso, e nasce col tipo che la colonna ha in quel momento.
 
 * **Dove non c'è una colonna di cui il valore sia il riflesso** (un conteggio, un interruttore del
-  chiamante, una chiave polimorfa, un array) si scrive il tipo esplicito, con la ragione accanto.
+  chiamante, una chiave polimorfa) si scrive il tipo esplicito, con la ragione accanto.
+* **Un array si ancora nel `DECLARE`** (`colonna%TYPE[]`); in una firma la stessa forma è un errore
+  di sintassi, e lì resta `bigint[]` con la ragione.
 * **Il confine è «le funzioni sì, le tabelle no».** PostgreSQL accetta `%TYPE` ovunque si nomini
   la firma di una funzione (in `COMMENT ON FUNCTION` e `DROP FUNCTION` lo converte con un
   `NOTICE`) e lo rifiuta con un errore di sintassi nel DDL di tabella (`CREATE TABLE`,

@@ -113,9 +113,13 @@ WITH ins AS (
 )
 SELECT (riga ->> 'id')::bigint AS contabile_id FROM ins;
 
-INSERT INTO pagamenti.vendite_contabili_righe (contabile_id, importo, stato_id, motivo_sospeso, meta)
-SELECT d.contabile_id, 60.00, c.st_sospesa, 'in attesa', '{"test_scope":"pgtap_contabili_origine"}'::jsonb
-  FROM tmp_coq_dist d, tmp_coq c;
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+    'contabile_id', d.contabile_id,
+    'importo', 60.00,
+    'stato_id', c.st_sospesa,
+    'motivo_sospeso', 'in attesa',
+    'meta', '{"test_scope":"pgtap_contabili_origine"}'::jsonb))
+  FROM tmp_coq_dist d, tmp_coq c; END $fx$;
 
 -- ============================================================
 -- 4) 🔴 60 dichiarati 100: non quadra
@@ -134,9 +138,12 @@ SELECT throws_ok(
 --   Se le scartate uscissero dalla somma, il primo scarto romperebbe una
 --   distinta sana.
 -- ============================================================
-INSERT INTO pagamenti.vendite_contabili_righe (contabile_id, importo, stato_id, meta)
-SELECT d.contabile_id, 40.00, c.st_scartata, '{"test_scope":"pgtap_contabili_origine"}'::jsonb
-  FROM tmp_coq_dist d, tmp_coq c;
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+    'contabile_id', d.contabile_id,
+    'importo', 40.00,
+    'stato_id', c.st_scartata,
+    'meta', '{"test_scope":"pgtap_contabili_origine"}'::jsonb))
+  FROM tmp_coq_dist d, tmp_coq c; END $fx$;
 
 SELECT lives_ok(
   $$ SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
@@ -161,9 +168,13 @@ WITH ins AS (
 )
 SELECT (riga ->> 'id')::bigint AS contabile_id FROM ins;
 
-INSERT INTO pagamenti.vendite_contabili_righe (contabile_id, importo, stato_id, motivo_sospeso, meta)
-SELECT d.contabile_id, 7.00, c.st_sospesa, 'in attesa', '{"test_scope":"pgtap_contabili_origine"}'::jsonb
-  FROM tmp_coq_libera d, tmp_coq c;
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+    'contabile_id', d.contabile_id,
+    'importo', 7.00,
+    'stato_id', c.st_sospesa,
+    'motivo_sospeso', 'in attesa',
+    'meta', '{"test_scope":"pgtap_contabili_origine"}'::jsonb))
+  FROM tmp_coq_libera d, tmp_coq c; END $fx$;
 
 SELECT lives_ok(
   $$ SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,

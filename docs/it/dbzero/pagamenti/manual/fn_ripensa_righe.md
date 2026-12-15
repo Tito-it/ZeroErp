@@ -24,6 +24,7 @@
 > * [pagamenti.fn_chiudi_scartata](/dbzero/pagamenti/funzioni/fn_chiudi_scartata) — l'altro gesto sulla scartata registrata
 > * [pagamenti.trgfn_vendite_contabili_righe_guard_colonne_verbo](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_colonne_verbo) — le colonne del ripensamento le scrive solo questo verbo
 > * [pagamenti.trgfn_vendite_contabili_righe_guard_rata](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_rata) — lo storno non chiede capienza
+> * [pagamenti.fn_get_cliente_fattura_da_abbinare](/dbzero/pagamenti/funzioni/fn_get_cliente_fattura_da_abbinare) — la fattura di una destinazione, nel perimetro, e il suo cliente
 > * [pagamenti.fn_get_ripensamento_fuori_capienza](/dbzero/pagamenti/funzioni/fn_get_ripensamento_fuori_capienza) — quali destinazioni non troveranno spazio, per forzare solo quelle
 >
 > Guide:
@@ -112,7 +113,11 @@ riga; la fattura di una destinazione deve esistere ed essere nel perimetro di ch
 cliente è quello della fattura. Solo dopo il controllo di tutte le righe il verbo scrive: un
 rifiuto a metà lascerebbe una distinta orfana.
 
-Fa eccezione la **capienza** della rata, che il guard chiede a ogni destinazione mentre la si
+Prima di scrivere il verbo prende anche i lucchetti di tutte le fatture di destinazione, insieme
+([fn_prendi_lucchetti_fatture](/dbzero/pagamenti/funzioni/fn_prendi_lucchetti_fatture)): due
+ripensamenti incrociati si mettono in fila invece di fermarsi a vicenda.
+
+Fa eccezione la **capienza** della rata, o del documento quando la rata non è indicata, che il guard chiede a ogni destinazione mentre la si
 scrive: se una non ci sta, tutto si annulla con `E_RIGA_CONTABILE_CAPIENZA_SUPERATA`. Quali siano lo
 dice [fn_get_ripensamento_fuori_capienza](/dbzero/pagamenti/funzioni/fn_get_ripensamento_fuori_capienza),
 con lo stesso elenco; il secondo tentativo porta la forzatura su quelle.
@@ -146,7 +151,7 @@ sono nate, quanti movimenti, e l'esito della registrazione.
 
 * `E_PERMESSO_NEGATO` — chi agisce non ha l'azione `registra_distinta`.
 * `E_PAGAMENTI_CHIAMATA_NON_VALIDA` — una chiamata rotta, come un tipo di destinazione che non
-  esiste (tecnico).
+  esiste o un motivo di forzatura senza la forzatura (tecnico).
 * `E_CONTABILE_NON_TROVATA` — la distinta di partenza non esiste o è fuori dal perimetro.
 * `E_RIGA_CONTABILE_NON_RIPENSABILE` — una riga dell'elenco non si può ripensare; il motivo nel
   contesto: `NON_DELLA_DISTINTA` e `RIPETUTA` dal verbo, gli altri (`DISTINTA_NON_REGISTRATA`,
@@ -165,7 +170,7 @@ sono nate, quanti movimenti, e l'esito della registrazione.
 ### Test
 
 * `db/pgtap/pagamenti/test-ripensamento-righe-v1.sql` — i rifiuti (somma, segno, riga di
-  un'altra distinta o di una distinta non registrata, tipo inesistente, fattura che non c'è) che
+  un'altra distinta o di una distinta non registrata, tipo inesistente, motivo senza la forzatura, fattura che non c'è) che
   non scrivono niente; il ripensamento con la distinta nuova `GENERATA` e `CHIUSA`; lo storno
   della abbinata e della sospesa; la scartata senza storno; la quadratura del denaro; i saldi
   delle due fatture; l'elenco degli incassi da risolvere prima e dopo; una riga già ripensata,
@@ -191,6 +196,8 @@ sono nate, quanti movimenti, e l'esito della registrazione.
   solleva il primo motivo invece di riscriverla.
 * 2026-12-15 — gli storni di tutte le righe si scrivono prima delle destinazioni: fino ad allora lo
   scambio di due incassi fra due rate saldate si fermava sulla capienza.
+* 2026-12-15 — revisione pagamenti, giro 3: la fattura di una destinazione la chiede al building block
+  dei verbi delle righe, e i lucchetti delle fatture si prendono prima di scrivere.
 
 ---
 

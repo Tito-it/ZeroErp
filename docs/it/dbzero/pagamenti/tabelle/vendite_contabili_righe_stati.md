@@ -26,6 +26,7 @@
 | lavorata | boolean | NO | false |
 | ha_movimento | boolean | NO | false |
 | codice_interno_alla_registrazione | text | YES |  |
+| nascita_ammessa | boolean | NO | false |
 
 ## 🔒 Vincoli
 | Tipo | Nome | Colonne |

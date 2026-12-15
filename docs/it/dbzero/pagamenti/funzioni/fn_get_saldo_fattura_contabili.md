@@ -73,8 +73,9 @@ BEGIN
   FROM pagamenti.vendite_contabili_righe cr
   JOIN pagamenti.vendite_contabili_righe_stati s
     ON s.id = cr.stato_id
-  JOIN pagamenti.vendite_contabili c
-    ON c.id = cr.contabile_id
+  -- Lo stato della distinta, fuori dalla row security: la riga vista dalla
+  -- sola fattura occupa spazio come le altre.
+  CROSS JOIN LATERAL script.fn_get_contabile_stato_origine(cr.contabile_id) c
   JOIN pagamenti.vendite_contabili_stati cs
     ON cs.id = c.stato_id
   WHERE cr.fattura_id = p_fattura_id
@@ -89,7 +90,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION pagamenti.fn_get_saldo_fattura_contabili(p_fattura_id bigint, p_escludi_contabile_riga_id bigint)
-IS 'Restituisce il saldo contabile fattura dalle righe in stato postabile sotto una testata non finale. ⭐ Rev 2026-09-18 (P-6, brief-db-distinta-ricerca-rate §4.6): + p_escludi_contabile_riga_id DEFAULT NULL — la riga che sta scrivendo chiede quanto era dichiarato PRIMA di se'', la stessa forma della sorella fn_get_saldo_rata e del nucleo fn_get_saldi_rate; senza, chi corregge una riga SENZA rata (fondo fattura, riga manuale «fattura si'', rata no») leggeva un in-lavorazione che contava la riga stessa. DROP + CREATE perche'' cambia la firma: un secondo overload accanto alla vecchia (bigint) sarebbe ambiguo per ogni chiamata a un argomento. Rev 2026-08-21: tolto il ramo "testata senza stato" (LEFT JOIN + COALESCE su is_final), reso impossibile dal NOT NULL su vendite_contabili.stato_id; guard di chiamata su E_PAGAMENTI_CHIAMATA_NON_VALIDA (TECNICO): un p_fattura_id <= 0 — e un p_escludi <= 0 — non esce da nessuna interfaccia, e l''operatore non ha niente da correggere; tipi ancorati con %TYPE in firma e RETURNS TABLE.';
+IS 'Il denaro dichiarato su una fattura e non ancora registrato: la somma delle righe contabili attive, in uno stato postabile, sotto una distinta non finale, e se ce ne sono. p_escludi_contabile_riga_id toglie una riga dal conto: chi la sta scrivendo chiede quanto era dichiarato prima di lei, come in pagamenti.fn_get_saldo_rata. Lo stato della distinta viene da script.fn_get_contabile_stato_origine, fuori dalla row security: la riga vista dalla sola fattura conta come le altre. Un id nullo o non positivo e'' E_PAGAMENTI_CHIAMATA_NON_VALIDA (TECNICO). INVOKER: somma le righe che chi legge vede.';
 ```
 
 </div>

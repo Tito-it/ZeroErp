@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pagamenti.transizioni_stati_contabile_riga`
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -122,10 +122,11 @@ transizione accesa vuole i suoi due stati accesi, controllo fatto al `COMMIT`.
 
 ---
 
-### ⚠️ Che cosa oggi non copre
+### Dove una riga nasce non lo dice la matrice
 
-* **Una riga può nascere in qualunque stato.** Un `INSERT` in `POSTATA` dà una riga registrata
-  senza il suo movimento; un `INSERT` in `STORNATA` usa lo stato ritirato.
+La matrice giudica i passaggi. In quali stati una riga nasce lo dice la bandiera `nascita_ammessa`
+del catalogo, che legge
+[trgfn_vendite_contabili_righe_guard_nascita](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_nascita).
 
 ---
 
@@ -153,6 +154,7 @@ transizione accesa vuole i suoi due stati accesi, controllo fatto al `COMMIT`.
   finale nel catalogo, che dichiarava il contrario di ciò che la matrice permette.
 * 2026-09-18 — `ABBINATA → DA_ABBINARE` viene spenta.
 * 2026-12-14 — l'applicazione perde la scrittura diretta.
+* 2026-12-15 — la nascita della riga ha il suo guard, e il buco dichiarato qui si chiude.
 
 ---
 

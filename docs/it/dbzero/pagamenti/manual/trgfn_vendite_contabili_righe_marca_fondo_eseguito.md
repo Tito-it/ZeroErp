@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pagamenti.trgfn_vendite_contabili_righe_marca_fondo_eseguito`
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -83,8 +83,9 @@ su `POSTATA` e su `DA_ATTRIBUIRE`), ma il trigger non la legge.
 ### ⚠️ Scrive da `pagamenti` verso `vendite`
 
 1. ⚠️ `vendite.fatture_fondi_fattura_source` ha la **row security**, e il trigger non è
-   `SECURITY DEFINER`, come la registrazione che lo fa scattare: l'aggiornamento vede solo gli
-   atti che chi registra vede (vedi «Che cosa oggi non copre»).
+   `SECURITY DEFINER`. In `POSTATA` però una riga entra solo col suo movimento, e i movimenti li
+   scrivono solo verbi del proprietario: il trigger gira coi loro diritti, e trova l'atto anche
+   quando la distinta è di un'azienda diversa da quella della fattura.
 2. Il blocco colonne su quella tabella ferma importo, fattura sorgente, tipo di fondo e
    origine: **lo stato non è fra quelle**.
 3. Scrivendo lo stato fa scattare
@@ -97,17 +98,11 @@ su `POSTATA` e su `DA_ATTRIBUIRE`), ma il trigger non la legge.
 
 ### ⚠️ Che cosa oggi non copre
 
-* **Un atto fuori dal perimetro di chi registra resta `ASSEGNATO`.** L'aggiornamento non trova
-  l'atto e non solleva: la riga è `POSTATA` e l'atto no, e si rompe in silenzio l'invariante su
-  cui regge `vendite.fn_saldo_sorgente_fondo`. Succede quando la distinta del fondo appartiene
-  a un'azienda diversa da quella della fattura, per esempio quando prende l'emittente di chi
-  agisce perché la fattura non sta in nessun lotto.
-* **Una riga del fondo registrata come da attribuire lascia l'atto `ASSEGNATO`.** Se la riga
-  del fondo è sospesa quando la distinta si registra, diventa `DA_ATTRIBUIRE` col suo movimento,
-  e il trigger, che guarda solo `POSTATA`, non marca l'atto.
-* **`fondo_source_id` lo scrive chiunque scrive la riga.** Nessuna regola lo limita alle righe
-  del giro dei fondi: una riga manuale che nomina un atto lo porta a `ESEGUITO` quando si
-  registra.
+* **Una riga del fondo registrata come da attribuire lascerebbe l'atto `ASSEGNATO`.** Il trigger
+  guarda solo `POSTATA`. Nessun gesto ci arriva: le righe di una distinta prodotta dal sistema non
+  si sospendono a mano
+  ([script.fn_check_riga_contabile_lavorabile](/dbzero/script/funzioni/fn_check_riga_contabile_lavorabile)),
+  e nessuna funzione lo fa. È una regola dei verbi, non della tabella.
 
 ---
 
@@ -140,6 +135,8 @@ non accada.
   trigger è nato.
 * 2026-12-14 — revisione pagamenti, giro 2b: `POSTATA` si raggiunge solo col movimento (guard
   del movimento), e la registrazione tardiva, che era una delle strade verso `POSTATA`, esce.
+* 2026-12-15 — revisione pagamenti, giro 3: `fondo_source_id` lo scrive solo il giro dei fondi, e
+  l'operatore non sospende più la riga di un fondo.
 
 ---
 

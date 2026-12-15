@@ -1,0 +1,48 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# «UNA RIGA CONTABILE PUO' NASCERE IN QUESTO STATO?» sta nel catalogo
+#   pagamenti.vendite_contabili_righe_stati.nascita_ammessa boolean NOT NULL DEFAULT false
+#   Brief: brief-db-revisione-pagamenti §15.3 (giro 3), Q6 (a).
+#
+#   La gemella della bandiera della distinta (20261213-04). Il valore sta nel CSV
+#   vendite_contabili_righe_stati.csv (mirror 20260821-30): true su DA_ABBINARE e
+#   ABBINATA. Lo legge il guard di nascita (20_code, 20261214-72).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/pagamenti/20261214-70-alter-vendite-contabili-righe-stati-add-nascita-ammessa-mctit.yaml
+
+  - changeSet:
+      id: 20261214-70-alter-vendite-contabili-righe-stati-add-nascita-ammessa
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        La bandiera nascita_ammessa sul catalogo degli stati della riga contabile: in quali stati una
+        riga puo' nascere. Default false, fail-closed; il valore dal CSV del catalogo.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE pagamenti.vendite_contabili_righe_stati
+                ADD COLUMN IF NOT EXISTS nascita_ammessa boolean NOT NULL DEFAULT false;
+
+              COMMENT ON COLUMN pagamenti.vendite_contabili_righe_stati.nascita_ammessa IS
+                'Una riga contabile puo'' nascere in questo stato? Vero su DA_ABBINARE (la riga senza fattura) e su ABBINATA (la riga che sa gia'' a quale fattura appartiene); falso sugli altri, che si raggiungono con una transizione o con la registrazione. Lo legge pagamenti.trgfn_vendite_contabili_righe_guard_nascita, che rifiuta la nascita in uno stato senza la bandiera con E_RIGA_CONTABILE_NASCITA_NON_AMMESSA; le righe di un ripensamento, storni e destinazioni, nascono anche in uno stato gia'' lavorato senza movimento. Default false: uno stato nuovo non accoglie nascite finche'' il catalogo non lo dice.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Il guard di nascita la legge: si torna indietro dopo di lui.
+              ALTER TABLE pagamenti.vendite_contabili_righe_stati
+                DROP COLUMN IF EXISTS nascita_ammessa;

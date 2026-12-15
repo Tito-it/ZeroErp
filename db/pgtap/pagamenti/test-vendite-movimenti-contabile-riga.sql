@@ -133,29 +133,11 @@ SELECT id FROM existing
 UNION ALL
 SELECT id FROM ins;
 
+-- Uno stato in cui una riga nasce e che non chiede l'abbinamento.
 CREATE TEMP TABLE tmp_stato_riga_ref AS
-WITH existing AS (
-  SELECT s.id
+SELECT s.id
   FROM pagamenti.vendite_contabili_righe_stati s
-  WHERE s.attivo IS TRUE
-  ORDER BY s.id
-  LIMIT 1
-), ins AS (
-  SELECT (dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe_stati',
-      jsonb_build_object(
-        'codice', 'VMCR_STATO_RIGA_' || to_char(clock_timestamp(), 'YYMMDDHH24MISSMS'),
-        'codice_interno', 'VMCR_ST_RIGA',
-        'descrizione', 'Stato riga test VMCR',
-        'is_postabile', true,
-        'is_final', false,
-        'ordine', 10,
-        'attivo', true,
-        'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_vmcr)))) ->> 'id')::bigint AS id
-    WHERE NOT EXISTS (SELECT 1 FROM existing)
-)
-SELECT id FROM existing
-UNION ALL
-SELECT id FROM ins;
+ WHERE s.codice_interno = 'DA_ABBINARE';
 
 SELECT ok(
   (SELECT count(*) = 1 FROM tmp_fattura_ref)
@@ -193,55 +175,37 @@ WITH c1 AS (
              'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_vmcr), 'case', 'contabile_2')))
           ->> 'id')::bigint AS id
 ), r1 AS (
-  INSERT INTO pagamenti.vendite_contabili_righe (
-    contabile_id,
-    riferimento_ente,
-    data_pagamento,
-    data_valuta,
-    data_operazione,
-    importo,
-    fattura_id,
-    billing_account_id,
-    stato_id,
-    meta
-  )
-  SELECT
-    (SELECT id FROM c1),
-    'VMCR_R1',
-    script.fn_data_operativa(),
-    script.fn_data_operativa(),
-    script.fn_data_operativa(),
-    10.00,
-    (SELECT fattura_id FROM tmp_fattura_ref),
-    (SELECT billing_account_id FROM tmp_fattura_ref),
-    (SELECT id FROM tmp_stato_riga_ref),
-    jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_vmcr), 'case', 'riga_1')
-  RETURNING id
+  SELECT nata.id
+    FROM (SELECT 1) uno
+   CROSS JOIN LATERAL jsonb_populate_record(
+          NULL::pagamenti.vendite_contabili_righe,
+          dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+      'contabile_id', (SELECT id FROM c1),
+      'riferimento_ente', 'VMCR_R1',
+      'data_pagamento', script.fn_data_operativa(),
+      'data_valuta', script.fn_data_operativa(),
+      'data_operazione', script.fn_data_operativa(),
+      'importo', 10.00,
+      'fattura_id', (SELECT fattura_id FROM tmp_fattura_ref),
+      'billing_account_id', (SELECT billing_account_id FROM tmp_fattura_ref),
+      'stato_id', (SELECT id FROM tmp_stato_riga_ref),
+      'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_vmcr), 'case', 'riga_1')))) nata
 ), r2 AS (
-  INSERT INTO pagamenti.vendite_contabili_righe (
-    contabile_id,
-    riferimento_ente,
-    data_pagamento,
-    data_valuta,
-    data_operazione,
-    importo,
-    fattura_id,
-    billing_account_id,
-    stato_id,
-    meta
-  )
-  SELECT
-    (SELECT id FROM c1),
-    'VMCR_R2',
-    script.fn_data_operativa(),
-    script.fn_data_operativa(),
-    script.fn_data_operativa(),
-    20.00,
-    (SELECT fattura_id FROM tmp_fattura_ref),
-    (SELECT billing_account_id FROM tmp_fattura_ref),
-    (SELECT id FROM tmp_stato_riga_ref),
-    jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_vmcr), 'case', 'riga_2')
-  RETURNING id
+  SELECT nata.id
+    FROM (SELECT 1) uno
+   CROSS JOIN LATERAL jsonb_populate_record(
+          NULL::pagamenti.vendite_contabili_righe,
+          dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+      'contabile_id', (SELECT id FROM c1),
+      'riferimento_ente', 'VMCR_R2',
+      'data_pagamento', script.fn_data_operativa(),
+      'data_valuta', script.fn_data_operativa(),
+      'data_operazione', script.fn_data_operativa(),
+      'importo', 20.00,
+      'fattura_id', (SELECT fattura_id FROM tmp_fattura_ref),
+      'billing_account_id', (SELECT billing_account_id FROM tmp_fattura_ref),
+      'stato_id', (SELECT id FROM tmp_stato_riga_ref),
+      'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_vmcr), 'case', 'riga_2')))) nata
 )
 SELECT
   (SELECT id FROM c1) AS contabile_1_id,
@@ -341,30 +305,21 @@ SELECT throws_ok(
 --   fixture, e una riga nata nella stessa istruzione non la vedrebbe.
 CREATE TEMP TABLE tmp_riga_3 AS
 WITH r3 AS (
-  INSERT INTO pagamenti.vendite_contabili_righe (
-    contabile_id,
-    riferimento_ente,
-    data_pagamento,
-    data_valuta,
-    data_operazione,
-    importo,
-    fattura_id,
-    billing_account_id,
-    stato_id,
-    meta
-  )
-  SELECT
-    (SELECT contabile_1_id FROM tmp_contabili),
-    'VMCR_R3',
-    script.fn_data_operativa(),
-    script.fn_data_operativa(),
-    script.fn_data_operativa(),
-    40.00,
-    (SELECT fattura_id FROM tmp_fattura_ref),
-    (SELECT billing_account_id FROM tmp_fattura_ref),
-    (SELECT id FROM tmp_stato_riga_ref),
-    jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_vmcr), 'case', 'riga_3')
-  RETURNING id
+  SELECT nata.id
+    FROM (SELECT 1) uno
+   CROSS JOIN LATERAL jsonb_populate_record(
+          NULL::pagamenti.vendite_contabili_righe,
+          dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+      'contabile_id', (SELECT contabile_1_id FROM tmp_contabili),
+      'riferimento_ente', 'VMCR_R3',
+      'data_pagamento', script.fn_data_operativa(),
+      'data_valuta', script.fn_data_operativa(),
+      'data_operazione', script.fn_data_operativa(),
+      'importo', 40.00,
+      'fattura_id', (SELECT fattura_id FROM tmp_fattura_ref),
+      'billing_account_id', (SELECT billing_account_id FROM tmp_fattura_ref),
+      'stato_id', (SELECT id FROM tmp_stato_riga_ref),
+      'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_vmcr), 'case', 'riga_3')))) nata
 )
 SELECT id FROM r3;
 

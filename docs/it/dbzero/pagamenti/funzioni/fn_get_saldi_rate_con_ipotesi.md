@@ -61,7 +61,9 @@ mov AS (
             OR m.contabile_riga_id IS DISTINCT FROM p_escludi_contabile_riga_id)
      GROUP BY m.fattura_id, m.scadenza_id
 ),
--- 4) cio' che e' DICHIARATO: righe postabili sotto testata non finale
+-- 4) cio' che e' DICHIARATO: righe postabili sotto testata non finale. Lo stato
+--    della distinta si legge fuori dalla row security: chi vede la riga dalla
+--    sola fattura non vede la distinta, e lo spazio sembrerebbe libero;
 --    piu' le righe IPOTETICHE: cio' che chi chiede sta per scrivere
 lav AS (
     SELECT x.fattura_id, x.scadenza_id,
@@ -70,7 +72,7 @@ lav AS (
     SELECT cr.fattura_id, cr.scadenza_id, cr.importo
       FROM pagamenti.vendite_contabili_righe cr
       JOIN pagamenti.vendite_contabili_righe_stati st ON st.id = cr.stato_id
-      JOIN pagamenti.vendite_contabili co             ON co.id = cr.contabile_id
+     CROSS JOIN LATERAL script.fn_get_contabile_stato_origine(cr.contabile_id) co
       JOIN pagamenti.vendite_contabili_stati cs       ON cs.id = co.stato_id
      WHERE cr.attivo IS TRUE
        AND st.is_postabile IS TRUE
@@ -160,7 +162,7 @@ SELECT s.id                                                       AS scadenza_id
 $function$
 
 COMMENT ON FUNCTION pagamenti.fn_get_saldi_rate_con_ipotesi(p_scadenza_ids bigint[], p_escludi_contabile_riga_id bigint, p_righe_ipotetiche jsonb)
-IS 'IL NUCLEO dei saldi delle rate: la formula scritta una volta, in forma set-based, per N rate, con in piu'' le righe IPOTETICHE, cioe'' cio'' che chi chiede sta per scrivere. p_righe_ipotetiche e'' un array jsonb di oggetti con fattura_id, scadenza_id (o null) e importo: si contano fra le righe in lavorazione, dirette o imputate come le altre. NULL = nessuna ipotesi, ed e'' la chiamata di pagamenti.fn_get_saldi_rate, la porta per tutti gli altri lettori. Le ipotesi servono a chi deve sapere quanto spazio ci sara'' prima di scrivere, con la stessa risposta che il guard della rata dara'' dopo: pagamenti.fn_get_ripensamento_fuori_capienza. STABLE e LANGUAGE sql, INVOKER: non solleva, e somma cio'' che chi legge vede.';
+IS 'IL NUCLEO dei saldi delle rate: la formula scritta una volta, in forma set-based, per N rate, con in piu'' le righe IPOTETICHE, cioe'' cio'' che chi chiede sta per scrivere. p_righe_ipotetiche e'' un array jsonb di oggetti con fattura_id, scadenza_id (o null) e importo: si contano fra le righe in lavorazione, dirette o imputate come le altre. NULL = nessuna ipotesi, ed e'' la chiamata di pagamenti.fn_get_saldi_rate, la porta per tutti gli altri lettori. Le ipotesi servono a chi deve sapere quanto spazio ci sara'' prima di scrivere, con la stessa risposta che il guard della rata dara'' dopo: pagamenti.fn_get_ripensamento_fuori_capienza. STABLE e LANGUAGE sql, INVOKER: non solleva, e somma le righe che chi legge vede. Lo stato della loro distinta viene da script.fn_get_contabile_stato_origine, fuori dalla row security: la riga vista dalla sola fattura conta come le altre.';
 ```
 
 </div>

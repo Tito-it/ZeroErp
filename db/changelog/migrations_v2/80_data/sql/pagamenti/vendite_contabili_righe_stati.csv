@@ -1,9 +1,9 @@
-codice,codice_interno,descrizione,is_postabile,is_final,ordine,attivo,meta,data_insert,user_insert,data_update,user_update,obsoleto_dal,richiede_abbinamento,lavorata,ha_movimento,codice_interno_alla_registrazione
-IMPORTATA,IMPORTATA,Riga importata da flusso,false,false,10,true,{},2025-11-15 10:00:00+01,titodb,2026-01-11 11:01:50.062245+01,titodb,,false,false,false,NULL
-DA_ABBINARE,DA_ABBINARE,Riga da abbinare manualmente,false,false,20,true,{},2025-11-15 10:00:00+01,titodb,2026-01-11 11:01:50.062245+01,titodb,,false,false,false,NULL
-ABBINATA,ABBINATA,Riga abbinata a fattura pronta al posting,true,false,30,true,{},2025-11-15 10:00:00+01,titodb,2026-01-11 11:01:50.062245+01,titodb,,true,true,false,POSTATA
-SOSPESA,SOSPESA,Riga sospesa in attesa di risoluzione,false,false,40,true,{},2025-11-15 10:00:00+01,titodb,2026-01-13 9:38:37.879879+8,titodb,,false,true,false,DA_ATTRIBUIRE
-SCARTATA,SCARTATA,Riga scartata definitivamente,false,false,50,true,{},2025-11-15 9:38:37.879879+8,titodb,2026-01-13 9:38:37.879879+8,titodb,,false,true,false,NULL
-POSTATA,POSTATA,Riga contabilizzata con generazione movimento,false,true,60,true,{},2025-11-15 10:00:00+01,titodb,2026-01-13 9:38:37.879879+8,titodb,,true,true,true,NULL
-STORNATA,STORNATA,Riga con movimento stornato,false,true,70,true,{},2025-11-15 10:00:00+01,titodb,2026-01-13 9:38:37.879879+8,titodb,2026-08-21,false,true,false,NULL
-DA_ATTRIBUIRE,DA_ATTRIBUIRE,Riga registrata come incasso da attribuire,false,true,65,true,{},2026-12-14 10:00:00+01,titodb,2026-12-14 10:00:00+01,titodb,,false,true,true,NULL
+codice,codice_interno,descrizione,is_postabile,is_final,ordine,attivo,meta,data_insert,user_insert,data_update,user_update,obsoleto_dal,richiede_abbinamento,lavorata,ha_movimento,codice_interno_alla_registrazione,nascita_ammessa
+IMPORTATA,IMPORTATA,Riga importata da flusso,false,false,10,true,{},2025-11-15 10:00:00+01,titodb,2026-01-11 11:01:50.062245+01,titodb,,false,false,false,NULL,false
+DA_ABBINARE,DA_ABBINARE,Riga da abbinare manualmente,false,false,20,true,{},2025-11-15 10:00:00+01,titodb,2026-01-11 11:01:50.062245+01,titodb,,false,false,false,NULL,true
+ABBINATA,ABBINATA,Riga abbinata a fattura pronta al posting,true,false,30,true,{},2025-11-15 10:00:00+01,titodb,2026-01-11 11:01:50.062245+01,titodb,,true,true,false,POSTATA,true
+SOSPESA,SOSPESA,Riga sospesa in attesa di risoluzione,false,false,40,true,{},2025-11-15 10:00:00+01,titodb,2026-01-13 9:38:37.879879+8,titodb,,false,true,false,DA_ATTRIBUIRE,false
+SCARTATA,SCARTATA,Riga scartata definitivamente,false,false,50,true,{},2025-11-15 9:38:37.879879+8,titodb,2026-01-13 9:38:37.879879+8,titodb,,false,true,false,NULL,false
+POSTATA,POSTATA,Riga contabilizzata con generazione movimento,false,true,60,true,{},2025-11-15 10:00:00+01,titodb,2026-01-13 9:38:37.879879+8,titodb,,true,true,true,NULL,false
+STORNATA,STORNATA,Riga con movimento stornato,false,true,70,true,{},2025-11-15 10:00:00+01,titodb,2026-01-13 9:38:37.879879+8,titodb,2026-08-21,false,true,false,NULL,false
+DA_ATTRIBUIRE,DA_ATTRIBUIRE,Riga registrata come incasso da attribuire,false,true,65,true,{},2026-12-14 10:00:00+01,titodb,2026-12-14 10:00:00+01,titodb,,false,true,true,NULL,false

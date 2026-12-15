@@ -24,8 +24,8 @@
 
 ### 🎯 Scopo Principale
 
-Dice quali destinazioni di un ripensamento non troveranno spazio sulla loro rata, senza scrivere
-niente. Riceve la distinta e lo stesso elenco di
+Dice quali destinazioni di un ripensamento non troveranno spazio sulla loro rata, o sulla loro
+fattura quando la rata non è indicata, senza scrivere niente. Riceve la distinta e lo stesso elenco di
 [fn_ripensa_righe](/dbzero/pagamenti/funzioni/fn_ripensa_righe).
 
 Serve nel doppio tempo della capienza. Il verbo, al primo tentativo, si ferma con
@@ -53,8 +53,8 @@ destinazioni che la precedono: può essere zero, o di segno opposto.
   destinazioni una alla volta, ognuna sullo spazio lasciato dalle altre.
 * Una destinazione senza spazio **occupa la rata lo stesso**, perché al secondo tentativo entrerà
   forzata. Così chi forza tutte quelle nominate passa, e basta una conferma sola.
-* Senza rata la capienza non si chiede, e una destinazione già forzata l'ha già dichiarata:
-  nessuna delle due si nomina, ma tutte e due occupano spazio.
+* Senza rata lo spazio è il residuo del documento, e la rata esce vuota.
+* Una destinazione già forzata l'ha già dichiarato: non si nomina, ma occupa spazio.
 
 A fermare resta solo il guard della rata. Fra la lettura e il secondo tentativo un altro incasso può
 occupare la rata: il verbo si ferma di nuovo, e si rifà la domanda.
@@ -89,7 +89,7 @@ distinta di partenza. Di una fattura di un'altra azienda non racconta niente.
 
 * `db/pgtap/pagamenti/test-ripensamento-capienza-v1.sql` — le destinazioni nominate coi numeri, la
   stessa risposta del verbo con e senza forzatura, la forzatura scritta solo dove serve, lo
-  scambio di due incassi, la destinazione senza rata, la fattura di un'altra azienda, i rifiuti.
+  scambio di due incassi, la destinazione senza rata nominata sul documento, la fattura di un'altra azienda, i rifiuti.
 * `db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql` — eseguibile dall'applicazione, non da
   `PUBLIC`.
 
@@ -98,6 +98,7 @@ distinta di partenza. Di una fattura di un'altra azienda non racconta niente.
 ### Note di migrazione
 
 * 2026-12-15 — nasce con la revisione pagamenti, R-DB-3.
+* 2026-12-15 — revisione pagamenti, giro 3: nomina anche le destinazioni senza rata.
 
 ---
 

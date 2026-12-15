@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pagamenti.trgfn_vendite_contabili_righe_guard_stato_dati`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -65,11 +65,11 @@ cliente).
 
 ---
 
-### ⚠️ Che cosa oggi non copre
+### Che siano coerenti lo dice un altro guard
 
-* **Il cliente può non essere quello della fattura.** Il guard chiede che fattura e cliente ci
-  siano, e nessun altro guard li confronta: una riga con la fattura di un cliente e il
-  `billing_account_id` di un altro passa, e il movimento copia il cliente della riga.
+Questo chiede che fattura e cliente **ci siano**. Che il cliente sia quello della fattura lo
+pretende
+[trgfn_vendite_contabili_righe_guard_cliente](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_cliente).
 
 ---
 
@@ -101,6 +101,7 @@ fermerebbe).
 * 2026-08-21 — nasce insieme alla bandiera `richiede_abbinamento`, scritto già con la
   rata facoltativa, prima che la colonna `scadenza_id` esistesse.
 * 2026-08-22 — arriva la colonna della rata; il guard, come previsto, non viene toccato.
+* 2026-12-15 — il confronto fra cliente e fattura ha il suo guard.
 
 ---
 

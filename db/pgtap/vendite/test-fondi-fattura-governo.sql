@@ -670,20 +670,21 @@ SELECT dbops.fn_pgtap_apri_distinta(
        ) AS contabile_id;
 
 CREATE TEMP TABLE tmp_righe_ffg AS WITH ins AS (
-  INSERT INTO pagamenti.vendite_contabili_righe (
-      contabile_id, fattura_id, billing_account_id, importo, stato_id, meta)
-  SELECT (SELECT contabile_id FROM tmp_contabile_ffg),
-         v.fattura_id,
-         (SELECT billing_account_id FROM tmp_refs_ffg),
-         v.importo,
-         (SELECT s.id FROM pagamenti.vendite_contabili_righe_stati s
-           WHERE s.codice_interno = 'ABBINATA' ORDER BY s.id LIMIT 1),
-         jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_cost_ffg))
+  SELECT nata.id
     FROM (VALUES
             ((SELECT id FROM tmp_src_c_nc),  200.00::NUMERIC),
             ((SELECT id FROM tmp_src_c_cap),  60.00::NUMERIC)
          ) AS v(fattura_id, importo)
-  RETURNING id
+   CROSS JOIN LATERAL jsonb_populate_record(
+          NULL::pagamenti.vendite_contabili_righe,
+          dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+      'contabile_id', (SELECT contabile_id FROM tmp_contabile_ffg),
+      'fattura_id', v.fattura_id,
+      'billing_account_id', (SELECT billing_account_id FROM tmp_refs_ffg),
+      'importo', v.importo,
+      'stato_id', (SELECT s.id FROM pagamenti.vendite_contabili_righe_stati s
+      WHERE s.codice_interno = 'ABBINATA' ORDER BY s.id LIMIT 1),
+      'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_cost_ffg))))) nata
 ) SELECT * FROM ins;
 
 -- ============================================================
