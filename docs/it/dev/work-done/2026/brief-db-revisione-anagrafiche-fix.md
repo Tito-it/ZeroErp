@@ -1,8 +1,11 @@
 # Brief DB — `anagrafiche`: i difetti emersi scrivendo le pagine mancanti
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-15
+## ✅ Chiuso il 2026-12-15 — archiviato in `work-done/2026/`
 
-**Riparte: il team BE, con K5-bis (riga 6-quindecies, §7.9).** Lato DB non resta niente. Il lotto 7 (`20261214-63` … `-69`, §7.10) è scritto, provato, verificato con `/verifica-db` (il `-69` è nato dalla verifica), applicato su dbdev coi pgTAP verdi e la doc rigenerata, e committato il 2026-12-15: R-DB-ISCR (D12 (a)), K3, K1, K2 e K4. La corsa a due sessioni è fatta per K1, K2, K3, F4 e F5. Il modulo dell'iscrizione da sé ha di nuovo la sua lettura.
+**Riparte: nessuno.** L'ultima attività, K5-bis (§7.11), è fatta. Suite intere alla chiusura: la Django verde col
+database vero (8070 test, 2026-12-15); la pgTAP eseguita da Tid. Non restano debiti da portare altrove.
+
+⚠️ Fino alla chiusura qui c'era «Riparte: il team BE, con K5-bis (riga 6-quindecies, §7.9)». Il lotto 7 (`20261214-63` … `-69`, §7.10) è scritto, provato, verificato con `/verifica-db` (il `-69` è nato dalla verifica), applicato su dbdev coi pgTAP verdi e la doc rigenerata, e committato il 2026-12-15: R-DB-ISCR (D12 (a)), K3, K1, K2 e K4. La corsa a due sessioni è fatta per K1, K2, K3, F4 e F5. Il modulo dell'iscrizione da sé ha di nuovo la sua lettura.
 Il lotto 6 (D5, D6: F3, F4, F5, F12, F13 e il resto di F7: `20261214-50` … `-55`, §7.7) è scritto, provato, verificato con `/verifica-db`, applicato su dbdev coi pgTAP verdi e la doc rigenerata, e committato il 2026-12-15.
 Il lotto 5 (D1, D8, D9: `20261214-47` e `-48`, §7.6) è scritto, provato, verificato con `/verifica-db`, applicato su dbdev coi pgTAP verdi come app e la doc rigenerata, e committato il 2026-12-14; con lui `test-funzioni-interne-riservate-v1` diventa verde.
 Il lotto 4 (D3, D4, D7: `20261214-39` … `-43` e `-46`, §7.5) è scritto, provato, verificato con `/verifica-db`,
@@ -28,7 +31,7 @@ punti del §3 sono verificati.
 | 4-quater | ~~team BE/FE~~ | ~~La richiesta del §6.4: l'elenco generato dei codici e chi aspetta `E_CODICE_NON_MODIFICABILE` su quelle colonne~~ ✅ 2026-12-14, committata in `fba74400a` | §6.4 | — |
 | 4 | ~~sessione DB~~ | ~~I non verificati del §3: verificarli sul catalogo e correggere la documentazione dove regge~~ ✅ 2026-12-14, da committare | §3 | — |
 | 5 | ~~sessione DB~~ | ~~Ogni difetto del §2 riprodotto con un caso costruito in un pgTAP, prima di scriverne la correzione~~ ✅ 2026-12-14: F1, F2, F8, F9, F10, F11 riprodotti, F7 verificato sul catalogo; F3, F4, F5, F12, F13 si provano col giro (D5, D6) | §2.1 | — |
-| 6 | sessione DB | Il giro di codice, a lotti (§7): lotti 1 (F1), 2 (D2: F9, F10) e 3 (F2, F11) scritti, provati, applicati e verificati il 2026-12-14; lotti 4 (D3, D4, D7) e 5 (D1, D8, D9) scritti, provati, applicati, verificati e committati il 2026-12-14; lotto 6 scritto, provato, applicato, verificato e committato il 2026-12-15 | §7 | — |
+| 6 | ✅ sessione DB | Il giro di codice, a lotti (§7): lotti 1 (F1), 2 (D2: F9, F10) e 3 (F2, F11) scritti, provati, applicati e verificati il 2026-12-14; lotti 4 (D3, D4, D7) e 5 (D1, D8, D9) scritti, provati, applicati, verificati e committati il 2026-12-14; lotto 6 scritto, provato, applicato, verificato e committato il 2026-12-15 | §7 | — |
 | 6-undecies | ~~`/verifica-db`~~ | ~~Il lotto 6, in una sessione nuova~~ ✅ 2026-12-15 | §7.7 | — |
 | 6-duodecies | Tid | Lotto 6: ~~apply, i pgTAP del §7.7 su dbdev, doc rigenerata, commit~~ ✅ 2026-12-15. ~~Resta la corsa a due sessioni per F4 e F5~~ ✅ 2026-12-15, su un cluster usa e getta | §7.7, §7.10 | — |
 | 6-terdecies | ~~sessione DB~~ | ~~I lucchetti fuori da `anagrafiche`: K3, K1, K2 e K4~~ ✅ scritti e provati il 2026-12-15 | §7.10 | — |
@@ -42,10 +45,10 @@ punti del §3 sono verificati.
 | 6-nonies | ~~Tid~~ | ~~Lotto 5: apply, `db-ci-apply`, i sette pgTAP del §7.6 su dbdev come app, doc rigenerata, commit~~ ✅ 2026-12-14 | §7.6 | — |
 | 6-decies | team BE/FE | ~~La richiesta del §7.6: chi chiama per nome le undici funzioni chiuse~~ ✅ censite il 2026-12-15: una sola, e torna al DB (riga 6-quaterdecies) | §7.6 | — |
 | 6-quaterdecies | ~~sessione DB~~ | ~~R-DB-ISCR: il modulo dell'iscrizione non ha più una lettura delle utility aperte~~ ✅ 2026-12-15, applicato su dbdev | §7.6, §7.10 | — |
-| 6-quindecies | team BE | K5-bis: nel push singolo delle commesse il lucchetto di sessione può restare preso | §7.9 | — |
+| 6-quindecies | ~~team BE~~ | ~~K5-bis: nel push singolo delle commesse il lucchetto di sessione può restare preso~~ ✅ 2026-12-15 | §7.9, §7.11 | — |
 | 6-sexies | team BE/FE | ~~La richiesta del §7.5: il codice nuovo, la colonna nel pannello, i lettori degli stati di fornitura, `fn_cliente_del_pdp`~~ ✅ 2026-12-15 | §7.5 | — |
 
-**Decisioni aperte di Tid**: nessuna. (D12 decisa il 2026-12-15, strada (a), §7.6; D10 e D11 decise il 2026-12-15, §7.7; D8 e D9 decise il 2026-12-14, §7.6; D1 … D4, F1 e F6 decise il 2026-12-13; D5, D6 e D7 il 2026-12-14; le forme di F2 e F11 il 2026-12-14, §7.3.) **Da committare**: niente. Sono committati: il lotto 7 (§7.10) il 2026-12-15; il giro BE/FE (le etichette del pannello, K5 col suo test) il 2026-12-15; il lotto 6 (§7.7) il 2026-12-15; il lotto 5 (§7.6) il 2026-12-14; il lotto 4 (§7.5) il 2026-12-14; la documentazione del §1 in `d3edf8b0b`, il giro di F6 in `6e7b42776`, la metà BE del §6.4 in `fba74400a`, i lotti 1 … 3 con i pgTAP del §2.1 e le correzioni del §3 in `73c0a7223`.
+**Decisioni aperte di Tid**: nessuna. (D12 decisa il 2026-12-15, strada (a), §7.6; D10 e D11 decise il 2026-12-15, §7.7; D8 e D9 decise il 2026-12-14, §7.6; D1 … D4, F1 e F6 decise il 2026-12-13; D5, D6 e D7 il 2026-12-14; le forme di F2 e F11 il 2026-12-14, §7.3.) **Da committare**: niente. Sono committati: K5-bis (§7.11) con l'archiviazione il 2026-12-15; il lotto 7 (§7.10) il 2026-12-15; il giro BE/FE (le etichette del pannello, K5 col suo test) il 2026-12-15; il lotto 6 (§7.7) il 2026-12-15; il lotto 5 (§7.6) il 2026-12-14; il lotto 4 (§7.5) il 2026-12-14; la documentazione del §1 in `d3edf8b0b`, il giro di F6 in `6e7b42776`, la metà BE del §6.4 in `fba74400a`, i lotti 1 … 3 con i pgTAP del §2.1 e le correzioni del §3 in `73c0a7223`.
 
 **Brief vicini verificati**:
 * `work-done/2026/brief-db-accessi-area-clienti` possedeva vesti, iscrizione e porte: è archiviato dal 2026-12-12,
@@ -85,10 +88,10 @@ punti del §3 sono verificati.
 - [x] D1 … D4 decise, con F1 e F6 (2026-12-13)
 
 **Fase 3 — I difetti di codice**
-- [ ] Ogni difetto del §2 riprodotto in un pgTAP (oppure smentito, e tolto)
+- [x] Ogni difetto del §2 riprodotto in un pgTAP (oppure smentito, e tolto)
   - [x] F1, F2, F8, F9, F10, F11 riprodotti, F7 verificato sul catalogo — 2026-12-14 (§2.1)
   - [x] F3, F4, F5, F12 (concorrenza) e F13 (costo): si provano col giro (D5, D6, Tid 2026-12-14)
-- [ ] Il giro di codice (§7, dal `20261214-27`, via di Tid 2026-12-14)
+- [x] Il giro di codice (§7, dal `20261214-27`, via di Tid 2026-12-14)
   - [x] Lotto 1, F1 e il COMMENT dei ruoli accesi (F7) — 2026-12-14, scritto e provato sullo scratch
   - [x] Lotto 1: apply, pgTAP su dbdev, doc rigenerata — 2026-12-14 (Tid)
   - [x] Lotto 2, i tipi di token (D2: F9, F10) — 2026-12-14, scritto e provato sullo scratch (§7.2)
@@ -126,7 +129,7 @@ punti del §3 sono verificati.
     - [x] La corsa a due sessioni (D5) per F3 — 2026-12-15 (§7.7)
     - [x] La corsa a due sessioni (D5) per F4 e F5 — 2026-12-15 (§7.10)
     - [x] Commit — 2026-12-15
-  - [ ] Debito residuo, le chiavi dei lucchetti (§7.8; fuori dal lotto 6)
+  - [x] Debito residuo, le chiavi dei lucchetti (§7.8; fuori dal lotto 6)
     - [x] Il censimento in sola lettura: il catalogo di dbdev e `backend/` — 2026-12-15
     - [x] La revisione critica di K1 … K5 — 2026-12-15 (§7.9)
     - [x] K3: l'offerta bloccata nel push a contratto, poi la forma della chiave; la corsa a due sessioni — 2026-12-15 (§7.10)
@@ -136,7 +139,7 @@ punti del §3 sono verificati.
     - [x] Lotto 7 (R-DB-ISCR, K1 … K4): `/verifica-db`, in una sessione nuova — 2026-12-15 (§7.10, «La verifica»)
     - [x] Il verbale della corsa annullata, `20261214-69` (via di Tid) — 2026-12-15, scritto e provato (§7.10)
     - [x] Lotto 7: apply, `db-ci-apply`, pgTAP su dbdev, doc rigenerata (Tid), commit — 2026-12-15
-    - [ ] K5-bis: la richiesta al team BE, il rilascio nel push singolo
+    - [x] K5-bis: la richiesta al team BE, il rilascio nel push singolo — 2026-12-15 (§7.11)
     - [x] K5: la richiesta al team BE — 2026-12-15 (§7.8)
   - [x] F6: i lock delle sei colonne col codice del loro significato — 2026-12-14, scritto e provato sullo scratch (§6)
   - [x] F6: apply, pgTAP su dbdev come app, doc rigenerata — 2026-12-14 (Tid); su dbdev i sei lucchetti portano i
@@ -144,7 +147,8 @@ punti del §3 sono verificati.
   - [x] F6: commit — 2026-12-14
   - [x] F6: `/verifica-db`, sul committato — 2026-12-14
   - [x] F6: la richiesta al team BE/FE (§6.4) — 2026-12-14, committata in `fba74400a`
-- [ ] Le pagine `manual/` toccate dal giro: tolto il punto dalla loro sezione «⚠️ Che cosa oggi non copre»
+- [x] Le pagine `manual/` toccate dal giro: tolto il punto dalla loro sezione «⚠️ Che cosa oggi non copre» —
+  ricontrollate il 2026-12-15 le pagine della tabella del §2: nessuna porta più un difetto corretto
 
 ---
 
@@ -1213,3 +1217,24 @@ giusti.
 
 **I pgTAP da lanciare su dbdev (Tid)**: gli otto della tabella, più i tre del push e
 `vendite/test-registro-fattura-nasce-con-emittente-v1`.
+
+### 7.11 K5-bis — il lucchetto del push singolo (team BE, 2026-12-15)
+
+Via di Tid il 2026-12-15. `CommessaPushOrchestrator.run` sceglie il lucchetto da `connection.in_atomic_block`, non da un
+parametro: così nessun chiamante può sbagliare variante.
+
+* **Dentro una transazione** (`pr_run_commesse_push_one`, da preventivo, ordine e DDT): `pg_try_advisory_xact_lock`,
+  senza rilascio. Cade col `COMMIT` o col `ROLLBACK`.
+* **Fuori** (`pr_run_commesse_push`, il batch): il lucchetto di sessione, com'era.
+* La chiave è la stessa, quindi push singolo e batch si escludono ancora.
+
+Due effetti in più. L'errore SQL di partenza ora esce com'è: prima lo copriva quello di `pg_advisory_unlock`
+(«la transazione corrente è interrotta»). E il lucchetto dura fino al `COMMIT`: prima cadeva a fine giro, e un altro
+push poteva partire senza vedere le scritture non ancora confermate.
+
+**Prova**: `apps.vendite.tests.db.test_commesse_push_lucchetto_db`, sul database vero, tre casi nuovi. Col codice di
+prima due sono rossi: l'errore SQL e la durata fino al `COMMIT`. Il terzo (batch e push singolo si escludono, da due
+connessioni) è un presidio: verde anche prima.
+
+**Guide**: `fatturazione` e `gestione-commesse` coerenti (parlano di un lucchetto consultivo, senza la variante).
+`docs/it/backend/vendite/manual/api_run_commesse_push.md` **indietro**: portava ancora la chiave di prima di K5; aggiornata.

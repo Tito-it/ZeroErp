@@ -1,6 +1,6 @@
 # API run_commesse_push (Django)
 
-> **Ultimo aggiornamento**: 21 novembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 
 ## Scopo
 
@@ -66,8 +66,13 @@ View: `ApiRunCommessePush` `ApiRunCommessePush` (`apps.vendite.api.views`).
 - Implementa il pattern standard core `handle_post_json(...)`.
 - Endpoint write protetto con obbligo `Idempotency-Key`.
 - Endpoint v1 richiede JWT.
-- Concorrenza gestita via `pg_try_advisory_lock(hashtext('commesse_push_orchestrator'))`:
-  lock occupato → `stato: "SKIPPED"` (HTTP 200, non errore).
+- Concorrenza: un push solo per volta in tutto il database, con un lucchetto consultivo sulla chiave
+  `hashtext('vendite.commesse_push'), hashtext('globale')`. Occupato → `stato: "SKIPPED"` (HTTP 200, non errore).
+  - Il **batch** (questo endpoint) non ha una transazione sola: prende il lucchetto di **sessione**
+    (`pg_try_advisory_lock`) e lo rilascia a fine giro.
+  - Il **push singolo** (`pr_run_commesse_push_one`, da preventivo, ordine e DDT) gira in una transazione: prende
+    quello di **transazione** (`pg_try_advisory_xact_lock`), che cade col `COMMIT` o col `ROLLBACK`, anche dopo un
+    errore SQL. La chiave è la stessa, quindi i due si escludono.
 - `source_types` validati contro le sorgenti attive in `config.sorgenti` (`scope = 'PUSH_COMMESSA'`, `attivo = true`). Codici non riconosciuti o inattivi restituiscono `E_COMMESSA_VALIDATION` con l'elenco delle sorgenti attive.
 - La lista delle sorgenti processabili è dinamica: attivazione/disattivazione gestita in `config.sorgenti` senza deploy backend.
 - Il risultato per handler include contatori `created`, `updated`, `skipped` e lista `errors`.
@@ -117,6 +122,6 @@ Il push, oltre a creare commessa e righe, arricchisce e materializza:
 - `vendite.fn_upsert_commessa_attivita` (riceve le 8 colonne snapshot audit)
 - `vendite.fn_resolve_prezzo_listino_v2` (via `PricingService`, per l'audit snapshot v5)
 - `vendite.commesse_push_log` (log esecuzione)
-- Advisory lock: `pg_try_advisory_lock(hashtext('commesse_push_orchestrator'))`
+- Lucchetto consultivo del push (§«Regole»)
 - A valle (pull, non chiamata dal push): `vendite.fn_emit_attivita_fatturabili_da_commessa`
   propaga le 8 colonne audit su `attivita_fatturabili` (changeset `20260616-01`).
