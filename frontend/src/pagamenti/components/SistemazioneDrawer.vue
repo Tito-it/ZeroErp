@@ -170,12 +170,13 @@ const {
 watch(() => [props.visible, fatturaId.value], ([vis]) => {
   if (!vis) return
   form.value = defaultForm()
-  // ⭐ L'importo nasce sull'INTERA eccedenza: e' il caso normale — si sistema
-  //    tutto quello che e' di troppo — e resta modificabile, perche' si puo'
-  //    rimborsare una parte e riportare il resto.
-  form.value.importo = props.eccedenza?.eccedenza != null
-    ? Number(props.eccedenza.eccedenza)
-    : null
+  // ⭐ L'importo nasce sulla parte DISPONIBILE dell'eccedenza, quella che
+  //    nessuna decisione confermata ha gia' impegnato (2026-12-16, R-G4a-3):
+  //    proporre l'intera farebbe decidere due volte sullo stesso denaro. Resta
+  //    modificabile, perche' si puo' rimborsare una parte e riportare il resto.
+  // ⚠️ Disponibile a zero = niente da proporre: il campo nasce vuoto (lo zero
+  //    il database lo rifiuta), e il numero in testata dice perche'.
+  form.value.importo = Number(props.eccedenza?.eccedenza_disponibile) || null
   fatturaDestinazione.value = null
   fissa()
 }, { immediate: true })
@@ -353,15 +354,23 @@ function buildRowActions(atto) {
           <span>{{ formatCurrency(eccedenza.eccedenza) }}</span>
         </div>
         <div class="form-field">
+          <label>{{ t('pagamenti.eccedenze.col_eccedenza_disponibile') }}</label>
+          <span>{{ formatCurrency(eccedenza.eccedenza_disponibile) }}</span>
+        </div>
+        <div class="form-field">
           <label>{{ t('pagamenti.eccedenze.col_totale_a_pagare') }}</label>
           <span>{{ formatCurrency(eccedenza.totale_a_pagare) }}</span>
         </div>
-        <!-- ⭐ Il totale del CLIENTE accanto a quello del documento: e' il
-             numero su cui la compensazione ha senso, e senza non si vede che
-             lo stesso cliente ha altri documenti scoperti. -->
+        <!-- ⭐ La posizione NETTA del cliente accanto al documento: e' il
+             numero su cui la compensazione ha senso. ⚠️ Porta il segno
+             (negativa = a suo debito), e la frase sotto lo dice: il verso qui
+             non si lascia indovinare. -->
         <div class="form-field">
           <label>{{ t('pagamenti.eccedenze.col_eccedenza_cliente') }}</label>
           <span>{{ formatCurrency(eccedenza.eccedenza_cliente) }}</span>
+          <small class="app-text-muted">
+            {{ t('pagamenti.eccedenze.posizione_netta_aiuto') }}
+          </small>
         </div>
         <div class="form-field">
           <label>{{ t('pagamenti.eccedenze.col_documenti_cliente') }}</label>

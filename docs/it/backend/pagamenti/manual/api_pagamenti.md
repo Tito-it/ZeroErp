@@ -132,7 +132,7 @@ quindi `vendite` non può chiedere un saldo a `pagamenti`.
 | `rate/fuori-capienza/` | `data_scadenza` · `motivo` · `residuo` · `importo_rata` · `fattura_numero` · `numero_documento` (dal 17/09: ordina per la coppia `(fattura_numero, serie)`, non per il testo) | `data_scadenza` DESC |
 | `rate/` | `numero_documento` (coppia `(numero, serie)`) · `data` · `ragione_sociale_completa` · `ba_codice` · `numero_rata` · `data_scadenza` · `importo` · `totale_doc` · `stato_descrizione` — ⛔ **non** i tre saldi: non stanno nella vista, arrivano dopo la pagina | `data_scadenza` **ASC** — è una **coda**, la rata più vecchia prima; senza `order_dir` la colonna chiesta va in crescente; il default della lista resta il suo |
 | `incassi-da-risolvere/` | `contabile_codice` · `data_contabile` · `situazione` · `importo` · `riferimento_ente` · `data_pagamento` · `data_valuta` · `data_operazione` — ⛔ **non** `motivo_sospeso` | `data_contabile` DESC (il preset della lista) |
-| `eccedenze/` | `eccedenza_cliente` · `cliente_ragione_sociale` · `eccedenza` · `fattura_data` · `fattura_numero` | `eccedenza_cliente` DESC — ⭐ **per cliente, non per documento**: la decisione si prende guardando il cliente |
+| `eccedenze/` | `eccedenza_cliente` · `cliente_ragione_sociale` · `eccedenza` · `eccedenza_disponibile` · `fattura_data` · `fattura_numero` | `eccedenza_cliente` DESC — ⭐ **per cliente, non per documento**: la decisione si prende guardando il cliente. È una posizione netta col segno: i clienti a debito stanno in fondo |
 | `fatture/{id}/sistemazioni/` | `destinazione` · `importo` · `stato` · `motivo` · `data_esecuzione` | quello del repository (`data_esecuzione` DESC) |
 | `enti-incasso/` | `codice` · `descrizione` · `tipo` · `centro_descrizione` | `codice` ASC |
 
@@ -1143,9 +1143,9 @@ e, se è già registrata, col suo **movimento** — come nel nucleo
 backend passa e non normalizza a «nessuna esclusione».
 
 ⚠️ Residuo e «in lavorazione» escono da **una** lettura — `fn_get_saldo_fattura`
-sola, che la sorella `_contabili` la chiama al suo interno (fino al 29/08 c'era
-un `CROSS JOIN` fra le due, che faceva girare la seconda due volte): letti
-separati sarebbero due istanti diversi, e un residuo di prima accanto a un «in
+sola. La sorella `_contabili` legge le stesse righe (tutte e due da
+`fn_get_righe_in_lavorazione`) e non si unisce: sarebbe una seconda lettura per
+un dato che nessuno usa. Letti separati sarebbero due istanti diversi, e un residuo di prima accanto a un «in
 lavorazione» di dopo sono due numeri veri che insieme raccontano una cosa
 falsa. `404 E_FATTURA_NON_TROVATA` — lo solleva il database.
 
@@ -1189,8 +1189,8 @@ cambiasse, il rifiuto arriverebbe comunque, solo meno leggibile.
 
 I documenti su cui è entrato più del dovuto, da `vw_eccedenze_da_sistemare`
 (`security_invoker`: **va letta con la connessione dell'utente**). Filtri:
-`chi_e_in_credito` (`CLIENTE` ha pagato più del dovuto · `AZIENDA` un documento
-a credito su cui è entrato denaro), `billing_account_id`. Paginata, **ordinata
+`chi_e_in_credito` (`CLIENTE`: residuo negativo, è entrato più del dovuto ·
+`AZIENDA`: residuo positivo, si è restituito più del dovuto), `billing_account_id`. Paginata, **ordinata
 per cliente** di default.
 
 ⭐ **La vista porta già il raggruppamento per cliente in finestra**
@@ -1198,8 +1198,17 @@ per cliente** di default.
 schermata nemmeno. Colonne: `fattura_id`, `fattura_numero`, `fattura_data`,
 `emittente_soggetto_ruolo_id`, `cliente_soggetto_ruolo_id`,
 `cliente_ragione_sociale`, `billing_account_id`, `totale_a_pagare`, `residuo`,
-`eccedenza`, `chi_e_in_credito`, `eccedenza_cliente`, `documenti_cliente`,
-`sistemazioni_in_bozza`, `sistemazioni_confermate`.
+`eccedenza`, `eccedenza_disponibile`, `chi_e_in_credito`, `eccedenza_cliente`,
+`documenti_cliente`, `sistemazioni_in_bozza`, `sistemazioni_confermate`.
+
+* `eccedenza_cliente` è la **posizione netta** del cliente presso l'azienda, col
+  segno: positiva a suo credito, negativa a suo debito. 50 a credito su una
+  fattura e 30 a debito su una nota di credito fanno 20.
+* `eccedenza_disponibile` è la parte di `eccedenza` che nessuna decisione
+  confermata ha già impegnato. Il drawer la propone come importo della decisione.
+* Entrano anche i documenti a **totale zero** con un residuo. ⚠️ La conferma di
+  una sistemazione su di essi oggi risponde `E_SISTEMAZIONE_ECCEDENZA_INSUFFICIENTE`:
+  il messaggio del database arriva all'operatore com'è.
 
 ⭐ **L'elenco presenta, non sana**: nessuna riga ha un gemello automatico che la
 corregge, perché sanarla vorrebbe dire muovere denaro senza che nessuno l'abbia

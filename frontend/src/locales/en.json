@@ -5113,9 +5113,11 @@
     },
     "eccedenze": {
       "col_cliente": "Customer",
-      "col_eccedenza_cliente": "Customer excess",
+      "col_eccedenza_cliente": "Customer net position",
+      "posizione_netta_aiuto": "Positive: the customer is in credit. Negative: the customer owes.",
       "col_chi_e_in_credito": "Who is owed",
       "col_eccedenza": "Excess",
+      "col_eccedenza_disponibile": "Available excess",
       "col_fattura": "Document",
       "col_fattura_data": "Date",
       "col_documenti_cliente": "Documents",

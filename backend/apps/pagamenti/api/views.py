@@ -1164,9 +1164,9 @@ class ApiEccedenze(DomainAPIView):
                 name="chi_e_in_credito", type=str, location=OpenApiParameter.QUERY,
                 required=False,
                 description=(
-                    "CLIENTE (ha pagato più del dovuto) | AZIENDA (un documento "
-                    "a credito su cui è entrato denaro). Valore fuori "
-                    "vocabolario -> 400."
+                    "CLIENTE (residuo negativo: è entrato più del dovuto) | "
+                    "AZIENDA (residuo positivo: si è restituito più del "
+                    "dovuto). Valore fuori vocabolario -> 400."
                 ),
             ),
             OpenApiParameter(
@@ -1174,7 +1174,7 @@ class ApiEccedenze(DomainAPIView):
                 location=OpenApiParameter.QUERY, required=False,
                 description="Filtro cliente.",
             ),
-            *parametri_ordinamento(ECCEDENZE_SORT_COLUMNS, senza="eccedenza_cliente", verso="desc", nota="⭐ Il ripiego e' per CLIENTE, non per documento: la decisione si prende guardando il cliente."),
+            *parametri_ordinamento(ECCEDENZE_SORT_COLUMNS, senza="eccedenza_cliente", verso="desc", nota="⭐ Il ripiego e' per CLIENTE, non per documento: la decisione si prende guardando il cliente. `eccedenza_cliente` e' la sua posizione netta, col segno: i clienti a debito stanno in fondo."),
             *parametri_finestra(),
         ],
         responses={200: _RISPOSTA_GENERICA},
