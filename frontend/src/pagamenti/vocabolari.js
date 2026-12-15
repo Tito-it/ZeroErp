@@ -61,6 +61,18 @@ export const SEVERITY_CHI_E_IN_CREDITO = Object.freeze({
   AZIENDA: 'info',
 })
 
+// ⭐ Le due SITUAZIONI di un incasso da risolvere — `situazione` di
+//    `pagamenti.vw_incassi_da_risolvere`: denaro nostro senza fattura
+//    (`DA_ATTRIBUIRE`, si risolve ripensando la riga), o denaro non nostro
+//    (`NON_NOSTRO`, la scartata: si chiude restituito o spiegato, o si
+//    ripensa). Vocabolario chiuso della vista, senza catalogo.
+export const SITUAZIONI_INCASSO = Object.freeze(['DA_ATTRIBUIRE', 'NON_NOSTRO'])
+
+export const SEVERITY_SITUAZIONE_INCASSO = Object.freeze({
+  DA_ATTRIBUIRE: 'warn',
+  NON_NOSTRO: 'info',
+})
+
 // I quattro tipi di canale di incasso — `CHECK chk_enti_incasso_tipo`.
 export const TIPI_CANALE = Object.freeze(['BANCA', 'POSTE', 'PSP', 'ALTRO'])
 

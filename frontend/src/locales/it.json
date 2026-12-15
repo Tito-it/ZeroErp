@@ -512,6 +512,7 @@
       "distinte": "Distinte",
       "coda-abbinare": "Da abbinare",
       "coda-sospese": "Sospese",
+      "incassi-da-risolvere": "Incassi da risolvere",
       "rate-fuori-capienza": "Rate fuori capienza",
       "eccedenze": "Eccedenze",
       "canali-incasso": "Canali di incasso",
@@ -4929,7 +4930,7 @@
       "col_totale_righe": "Totale righe",
       "col_scarto_dichiarato": "Scarto",
       "col_importo_dichiarato": "Dichiarato",
-      "col_righe_registrabili": "Abbinate",
+      "col_righe_abbinate": "Abbinate",
       "col_righe_totali": "Righe",
       "col_centro": "Centro",
       "col_ente_descrizione": "Canale",
@@ -5089,6 +5090,13 @@
       "motivo_nota_credito_sovra_incassata": "Sovra-rimborsata",
       "motivo_nota_credito_movimento_contrario": "Entrato invece di uscire",
       "nessuna_rata": "Nessuna rata fuori capienza"
+    },
+    "incassi_da_risolvere": {
+      "col_situazione": "Situazione",
+      "filtro_situazione": "Situazione",
+      "situazione_da_attribuire": "Da attribuire",
+      "situazione_non_nostro": "Non nostro",
+      "vuoto": "Nessun incasso da risolvere"
     },
     "eccedenze": {
       "col_cliente": "Cliente",

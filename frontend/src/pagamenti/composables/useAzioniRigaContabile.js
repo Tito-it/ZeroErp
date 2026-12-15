@@ -92,6 +92,56 @@ export const VERBO_TRANSIZIONE_RIGA = Object.freeze({
   DA_ABBINARE: 'pagamenti.righe.verbo_riporta_da_abbinare',
 })
 
+// Scopo: i due gesti di una riga sotto una distinta REGISTRATA — «Ripensa» e
+//        «Chiudi lo scarto» — in una sede per il drawer della distinta (via
+//        `useAzioniRigaContabile`) e per l'elenco degli incassi da risolvere
+//        (estratta il 2026-12-15 alla seconda occorrenza, ok Tid).
+// ⭐ Il REGISTRO delle azioni di riga dice se si accendono e perche' no
+//    (fail-closed finche' non e' letto); il cancello e' l'azione della
+//    registrazione (permesso ⇒ nascondi). ⚠️ Che la distinta sia registrata e
+//    che la superficie non sia in sola lettura lo garantisce chi chiama.
+// @param {object} deps
+//   - onRipensa / onChiudiScarto: (riga) => apre il dialogo; senza, la voce
+//                                 non c'e'
+// @returns {{ azioniRigaRegistrata }}
+export function useAzioniRigaRegistrata({ onRipensa = null, onChiudiScarto = null }) {
+  const { t } = useI18n()
+  const ripensa = useAzioneRiga(AZIONE_RIGA_RIPENSA)
+  const chiudiScarto = useAzioneRiga(AZIONE_RIGA_CHIUDI_SCARTO)
+
+  function azioniRigaRegistrata(riga) {
+    const azioni = []
+    if (onRipensa) {
+      const motivo = ripensa.motivo(riga)
+      azioni.push({
+        key: 'ripensa',
+        label: t('pagamenti.ripensa.azione'),
+        icon: MANAGE_ICONS.CORREZIONE,
+        severity: 'warn',
+        action: AZIONE_REGISTRA_DISTINTA,
+        disabled: motivo !== undefined,
+        tooltip: motivo,
+        command: () => onRipensa(riga),
+      })
+    }
+    if (onChiudiScarto) {
+      const motivo = chiudiScarto.motivo(riga)
+      azioni.push({
+        key: 'chiudi-scarto',
+        label: t('pagamenti.chiudi_scarto.azione'),
+        icon: MANAGE_ICONS.CONFIRM,
+        action: AZIONE_REGISTRA_DISTINTA,
+        disabled: motivo !== undefined,
+        tooltip: motivo,
+        command: () => onChiudiScarto(riga),
+      })
+    }
+    return azioni
+  }
+
+  return { azioniRigaRegistrata }
+}
+
 // Scopo: la fabbrica delle azioni di riga.
 // @param {object} deps
 //   - statiRiga:        () => catalogo degli stati di riga (con `is_final`)
@@ -122,10 +172,7 @@ export function useAzioniRigaContabile({
   const { t, te } = useI18n()
   const { execute } = useApiHandler()
   const { confirmAction } = useConfirmAction()
-  // ⭐ Le due azioni del giro 2b, dal REGISTRO: motivo e spegnimento dalle
-  //    colonne che il registro nomina (fail-closed finche' non e' letto).
-  const ripensa = useAzioneRiga(AZIONE_RIGA_RIPENSA)
-  const chiudiScarto = useAzioneRiga(AZIONE_RIGA_CHIUDI_SCARTO)
+  const { azioniRigaRegistrata } = useAzioniRigaRegistrata({ onRipensa, onChiudiScarto })
 
   // Scopo: la riga di catalogo di uno stato. ⚠️ `is_final` viene da li' e NON
   //        si deduce dal nome: `POSTATA` non e' l'unico stato terminale
@@ -254,33 +301,7 @@ export function useAzioniRigaContabile({
     const azioni = [abbina, ...transizioni]
 
     // ── Ripensa e Chiudi lo scarto (giro 2b), sotto una registrata ──
-    // ⭐ Il registro dice se si accendono e perche' no; il cancello e'
-    //    l'azione della registrazione (permesso ⇒ nascondi).
-    if (registrata && onRipensa) {
-      const motivoRipensa = ripensa.motivo(riga)
-      azioni.push({
-        key: 'ripensa',
-        label: t('pagamenti.ripensa.azione'),
-        icon: MANAGE_ICONS.CORREZIONE,
-        severity: 'warn',
-        action: AZIONE_REGISTRA_DISTINTA,
-        disabled: motivoRipensa !== undefined,
-        tooltip: motivoRipensa,
-        command: () => onRipensa(riga),
-      })
-    }
-    if (registrata && onChiudiScarto) {
-      const motivoChiusura = chiudiScarto.motivo(riga)
-      azioni.push({
-        key: 'chiudi-scarto',
-        label: t('pagamenti.chiudi_scarto.azione'),
-        icon: MANAGE_ICONS.CONFIRM,
-        action: AZIONE_REGISTRA_DISTINTA,
-        disabled: motivoChiusura !== undefined,
-        tooltip: motivoChiusura,
-        command: () => onChiudiScarto(riga),
-      })
-    }
+    if (registrata) azioni.push(...azioniRigaRegistrata(riga))
 
     // ── Elimina (D17), solo dove il contenuto si lavora ─────────────
     // Il cestino, spento COL MOTIVO che manda il database: la stessa check

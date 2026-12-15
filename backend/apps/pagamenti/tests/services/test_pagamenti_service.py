@@ -70,9 +70,9 @@ def _distinta(**over):
         "codice": "CNT-0001",
         "stato_codice": "BOZZA",
         "righe_totali": 0,
-        "righe_registrabili": 0,
+        "righe_abbinate": 0,
         "totale_righe": Decimal("0"),
-        "totale_registrabile": Decimal("0"),
+        "totale_abbinate": Decimal("0"),
         "importo_dichiarato": None,
         "scarto_dichiarato": None,
     }

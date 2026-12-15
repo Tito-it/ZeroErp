@@ -60,7 +60,7 @@ function apriDistinta(riga) {
 
     <ApriDistintaDialog v-model:visible="apriVisible" @aperta="onAperta" />
 
-    <!-- ⚠️ `@cambiata` ricarica la lista: i contatori di riga (registrabili,
+    <!-- ⚠️ `@cambiata` ricarica la lista: i contatori di riga (abbinate,
          totale, scarto) cambiano a ogni gesto fatto dentro il drawer, e una
          lista ferma direbbe numeri vecchi accanto a un foglio gia' avanzato. -->
     <!-- ⭐ `@apri-distinta`: la correzione produce un DOCUMENTO NUOVO, e i due

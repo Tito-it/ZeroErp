@@ -512,6 +512,7 @@
       "distinte": "Collection sheets",
       "coda-abbinare": "To match",
       "coda-sospese": "On hold",
+      "incassi-da-risolvere": "Receipts to resolve",
       "rate-fuori-capienza": "Beyond capacity",
       "eccedenze": "Excess amounts",
       "canali-incasso": "Collection channels",
@@ -4929,7 +4930,7 @@
       "col_totale_righe": "Rows total",
       "col_scarto_dichiarato": "Declared gap",
       "col_importo_dichiarato": "Declared",
-      "col_righe_registrabili": "Matched rows",
+      "col_righe_abbinate": "Matched rows",
       "col_righe_totali": "Rows",
       "col_centro": "Collection centre",
       "col_ente_descrizione": "Collection channel",
@@ -5089,6 +5090,13 @@
       "motivo_nota_credito_sovra_incassata": "Over-refunded",
       "motivo_nota_credito_movimento_contrario": "Came in instead of going out",
       "nessuna_rata": "No instalments beyond capacity"
+    },
+    "incassi_da_risolvere": {
+      "col_situazione": "Situation",
+      "filtro_situazione": "Situation",
+      "situazione_da_attribuire": "To allocate",
+      "situazione_non_nostro": "Not ours",
+      "vuoto": "No receipts to resolve"
     },
     "eccedenze": {
       "col_cliente": "Customer",

@@ -80,9 +80,9 @@ class DistintaRow(TypedDict):
     # c'era», non «tutto e' nostro». E' la stessa somma che il guard di
     # validazione confronta con `importo_dichiarato`.
     righe_totali: int
-    righe_registrabili: int
+    righe_abbinate: int
     totale_righe: Decimal
-    totale_registrabile: Decimal
+    totale_abbinate: Decimal
     scarto_dichiarato: Decimal | None
 
 

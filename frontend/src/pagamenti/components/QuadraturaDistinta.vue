@@ -17,7 +17,7 @@
 //    niente», quindi la quadratura NON SI APPLICA. Mostrare 0,00 direbbe
 //    «quadra» di una distinta che nessuno ha mai quadrato. Tre esiti, non due.
 //
-// ⭐ I campi PROPRI di ciascun chiamante (registrabili/totali e «di cui non
+// ⭐ I campi PROPRI di ciascun chiamante (abbinate/totali e «di cui non
 //    nostre» nel drawer, righe totali nel dialog) entrano dallo slot di
 //    default, dentro la stessa griglia: qui stanno solo i tre che le due
 //    superfici devono leggere IDENTICI.

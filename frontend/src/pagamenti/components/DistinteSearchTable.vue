@@ -210,10 +210,11 @@ onMounted(() => store.fetchList())
           <span v-else>{{ formatCurrency(data.scarto_dichiarato) }}</span>
         </template>
 
-        <!-- Quante righe sono pronte per la registrazione, sul totale. Le due
-             cifre insieme dicono a colpo d'occhio quanto lavoro resta. -->
-        <template #cell-righe_registrabili="{ data }">
-          {{ data.righe_registrabili ?? 0 }} / {{ data.righe_totali ?? 0 }}
+        <!-- Quante righe sono abbinate a una fattura, sul totale: a che punto e'
+             l'abbinamento. Che cosa diventa movimento registrando lo dice
+             l'anteprima della registrazione, non questo contatore (D-V-1 (c)). -->
+        <template #cell-righe_abbinate="{ data }">
+          {{ data.righe_abbinate ?? 0 }} / {{ data.righe_totali ?? 0 }}
         </template>
 
         <template #empty>

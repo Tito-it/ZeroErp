@@ -290,6 +290,13 @@ export function listEccedenze(params = {}) {
   return api.get(`${BASE}/eccedenze/`, { params })
 }
 
+// Gli incassi registrati DA RISOLVERE: denaro nostro senza fattura, e denaro
+// non nostro non ancora chiuso. Di sola lettura: li risolvono `ripensaRighe` e
+// la chiusura dello scarto, sulla riga.
+export function listIncassiDaRisolvere(params = {}) {
+  return api.get(`${BASE}/incassi-da-risolvere/`, { params })
+}
+
 // Registra la DECISIONE, non la esegue: l'atto nasce in bozza.
 // 🔴 Cliente ed emittente NON si dichiarano — si derivano dalla fattura di
 // origine, e il payload li rifiuta apposta: «non li sceglie una persona in un

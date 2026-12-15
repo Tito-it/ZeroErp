@@ -1,13 +1,12 @@
 # Brief DB — Revisione dello schema `pagamenti`: la documentazione, le segnalazioni di codice, i metadati
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-14 (notte, dopo l'apply)
+## ⏭️ Chi riparte — aggiornato al 2026-12-15
 
-**Riparte: il team BE/FE** con **R-V-1** (il contatore «Abbinate», §14.15, §14.16) e **R-G2b-6** (l'elenco degli
-incassi da risolvere, §14.17): R-DB-2, R-DB-4 e R-DB-1 sono applicati su dbdev, con la correzione della CI da zero
-(§14.18). ⚠️ Per primo il FE aggiunge in it/en le chiavi `pagamenti.distinte.col_righe_abbinate` e
-`pagamenti.incassi_da_risolvere.col_situazione`: fino ad allora `check_i18n_keys.py` (CI frontend) è rosso. La
-sessione DB prosegue con **R-DB-3** (§14.15, aspetta le due scelte di forma di Tid), poi il giro 3. Il team BE/FE ha
-fatto R-G1, R-G2a e R-G2b (§14.14, nel merge #464).
+**Riparte: la sessione DB** con **R-DB-3** (§14.15, aspetta le due scelte di forma di Tid), poi il giro 3. Il team
+BE/FE ha fatto **R-V-1** (il contatore «Abbinate») e **R-G2b-6** (l'elenco degli incassi da risolvere) il 2026-12-15,
+da committare (§14.19): le due chiavi i18n che tenevano rosso `check_i18n_keys.py` ci sono. Al team BE/FE resta
+**R-V-2**, che aspetta R-DB-3. I contatori delle distinte sul filo si chiamano ora `righe_abbinate` e
+`totale_abbinate`.
 
 Prima, il giro 2b è **chiuso**:
 costruito e provato sullo scratch, applicato su dbdev (`20261214-01 … -26`, con D-G2b-1 (a), §14.13), pgTAP come
@@ -54,20 +53,21 @@ Le segnalazioni di codice sono 59 (§6): 58 del censimento, una ritirata nel gir
 | 7-e | ✅ Tid | Q25 (a) e Q26 (a), il via alla costruzione, il range `20261214-01 … -26` (2026-12-14) | §14.9.8 | 7-d |
 | 7-f | ✅ sessione DB | Giro 2b costruito e provato sullo scratch: registrazione dichiarata che chiude sempre, movimento da attribuire e immutabile, ripensamento, scartata chiusa, elenco; tardiva e correzione ritirate; 44 casi pgTAP nuovi (40, uno da `/verifica-db`, tre da D-G2b-1); `/verifica-db` eseguita; D-G2b-1 (a) costruita (2026-12-14) | §14.9.9 … §14.13 | 7-e |
 | 7-g | ✅ Tid | Giro 2b applicato, pgTAP come app come previsto (caso 14a di `test-fondi-fattura` compreso), `/verifica-db` eseguita, doc rigenerata (2026-12-14) | §14.11, §14.13 | 7-f |
-| 7-h | ✅ team BE/FE | R-G2b-1 … R-G2b-12: la dichiarazione in due coppie, tardiva e correzione ritirate, ripensamento, scartata chiusa, la superficie delle azioni per riga; **resta R-G2b-6** (l'elenco) (2026-12-14) | §14.10, §14.14 | 7-g |
+| 7-h | ✅ team BE/FE | R-G2b-1 … R-G2b-12: la dichiarazione in due coppie, tardiva e correzione ritirate, ripensamento, scartata chiusa, la superficie delle azioni per riga (2026-12-14); R-G2b-6 (l'elenco) alla 7-l | §14.10, §14.14 | 7-g |
 | 7-i | ✅ sessione DB | R-DB-1: la lista `pagamenti.incassi_da_risolvere` su `pagamenti.vw_incassi_da_risolvere`, provata sullo scratch (2026-12-14); l'apply con 7-m-bis | §14.17 | 7-h |
-| 7-l | team BE/FE ⏭️ | R-G2b-6: l'endpoint e la vista dell'elenco degli incassi da risolvere, dopo l'apply | §14.14, §14.17 | 7-m-bis |
+| 7-l | ✅ team BE/FE | R-G2b-6: l'endpoint, la pagina e la voce di menu dell'elenco degli incassi da risolvere (2026-12-15) | §14.14, §14.17, §14.19 | 7-m-bis |
 | 7-m | ✅ sessione DB | R-DB-2 (la colonna «Abbinate») e R-DB-4 (la descrizione di `E_SISTEMAZIONE_ANNULLO_NON_AMMESSO`): costruiti e provati sullo scratch (2026-12-14) | §14.16 | — |
 | 7-m-bis | ✅ Tid | L'apply di `20261214-49` e dei CSV di R-DB-2, R-DB-4 e R-DB-1, con la correzione della CI da zero (§14.18); `/verifica-db` eseguita (per R-DB-1 l'esito è al §14.17), pgTAP verdi, doc rigenerata (2026-12-14) | §14.16 … §14.18 | 7-m, 7-i |
 | 7-m-ter | sessione DB ⏭️ | R-DB-3 (la capienza del ripensamento nomina le destinazioni senza spazio): prima le due scelte di forma | §14.15 | — |
-| 7-n | team BE/FE ⏭️ | R-V-1 (il rename del contatore e la chiave i18n, §14.16) dopo 7-m-bis; R-V-2 (la forzatura sulla sola destinazione rifiutata) dopo 7-m-ter | §14.15, §14.16 | 7-m-bis, 7-m-ter |
+| 7-n | ✅ team BE/FE | R-V-1: il rename del contatore e la chiave i18n (2026-12-15) | §14.15, §14.16, §14.19 | 7-m-bis |
+| 7-n-bis | team BE/FE | R-V-2: la forzatura sulla sola destinazione rifiutata | §14.15 | 7-m-ter |
 | 7 | sessione DB ⏭️ | Giri 3-5 di codice, uno per tema: il prossimo è il giro 3 | §9, §12.3 | 7-g |
 | 8 | sessione DB | Il giro dei metadati (COMMENT) | §7, §9 | 7 |
 | 9 | team BE/FE | Le ricadute dei giri di codice | §10 | 7 |
 
 **Decisioni aperte di Tid:** Q27, l'atto del fondo
 quando la sua riga si registra come da attribuire (§14.9.10, raccomandata (a), per il giro 4). Decise: D-V-1 (c) «Abbinate» e D-V-2 (b) la sola destinazione rifiutata, il 2026-12-14 (§14.15, R-DB-2, R-DB-3), il caso 14a di `test-fondi-fattura` (confermato coi pgTAP come app, 2026-12-14), D-G2b-1 (a) il 2026-12-14 (§14.12, costruita al §14.13), Q25, Q26 il 2026-12-14 (§14.9.8), Q21 … Q24 (§14.4), D-G2a-1 (§14.8).
-**Da committare:** niente di questa sessione. R-DB-1, R-DB-2, R-DB-4 e la correzione della CI da zero (§14.16 … §14.18) sono nel commit «Revisione pagamenti: R-DB-1, R-DB-2, R-DB-4 e la CI da zero» del 2026-12-14 (`dev/db-tid`). Il giro 2b è nel commit `4295838f0`, il lavoro BE/FE dei giri 1, 2a e 2b in `e45938e6d` (merge #464). Il disegno del giro 2 e il giro 2a sono nel commit «Revisione pagamenti, giro 2a» del
+**Da committare:** R-V-1 e R-G2b-6 (§14.19, `dev/backend-tid`, 2026-12-15). R-DB-1, R-DB-2, R-DB-4 e la correzione della CI da zero (§14.16 … §14.18) sono nel commit «Revisione pagamenti: R-DB-1, R-DB-2, R-DB-4 e la CI da zero» del 2026-12-14 (`dev/db-tid`). Il giro 2b è nel commit `4295838f0`, il lavoro BE/FE dei giri 1, 2a e 2b in `e45938e6d` (merge #464). Il disegno del giro 2 e il giro 2a sono nel commit «Revisione pagamenti, giro 2a» del
 2026-12-14 (`dev/db-tid`). Il giro 1 col §10.3 e il §13 è nel commit «Revisione pagamenti, giro 1» del
 2026-12-14 (`dev/db-tid`). Il giro 0 è nel commit `654ebda46`, la rilettura e le decisioni in `d39b954bf`, la
 risposta del team BE/FE in `3e6e50486`.
@@ -2079,7 +2079,7 @@ pannello, PATCH vuota) verdi; FE: eslint, oxlint, `vitest` dei pagamenti (65), `
   registrata (`stato_is_registrata`), e «registrata» non si legge più da `data_conferma`; la coda filtra
   `righe_lavorabili IS TRUE`, quindi non mostra le righe registrate (si ripensano dal drawer); il composable separa
   i due motivi.
-* **R-G2b-6** ⏳ **aspetta il DB.** L'elenco si costruisce come le altre liste (`ListaService`, `ListaConfigurabile`),
+* **R-G2b-6** ⏳ **aspetta il DB** (superata: fatta il 2026-12-15, §14.19). L'elenco si costruisce come le altre liste (`ListaService`, `ListaConfigurabile`),
   e la lista vuole la sua definizione a catalogo, che oggi non c'è.
 
 **Documentazione:** `api_pagamenti.md` (endpoint, codici, dipendenze), catalogo BB frontend (`useAzioniRigaContabile`)
@@ -2320,3 +2320,31 @@ dbdev non li riesegue e non serve un `clearCheckSums`. Da zero la firma a cinque
 
 ⚠️ Per i giri successivi: un changeSet che cambia la firma o ritira una funzione cerca prima i `90_end` che la nominano
 per firma (§11.14, «un oggetto si ritira nella fase dell'ultimo changeSet che lo pretende»).
+
+### 14.19 La risposta del team BE/FE: R-V-1 e R-G2b-6 (2026-12-15)
+
+**Guide verificate** (`guide_coinvolte.py` sui file toccati): `gestione-dei-pagamenti` **coerente** (le due situazioni,
+i due gesti e l'elenco in sola lettura sono quelli a video); `configurazione-liste` **coerente** (definizione, preset e
+perimetro usati come descritti). Nessuna delle due nomina i contatori rinominati.
+
+**R-V-1.** `righe_registrabili` → `righe_abbinate` e `totale_registrabile` → **`totale_abbinate`**, in repository, tipi,
+anteprima, frontend e `api_pagamenti.md`. ⚠️ Il §14.15 proponeva `totale_abbinato`: il nome scelto è quello che
+l'anteprima della registrazione usava già, così il contatore ha un nome solo. Chiave `pagamenti.distinte.col_righe_abbinate`
+in it/en.
+
+**R-G2b-6.**
+
+* `GET /api/v1/pagamenti/incassi-da-risolvere/` sulla lista `pagamenti.incassi_da_risolvere`: filtro `situazione`
+  (`DA_ATTRIBUIRE`, `NON_NOSTRO`, un altro valore è un 400), ricerca e otto colonne ordinabili (§14.17), spareggio su
+  `contabile_riga_id`. La lista è registrata in `WHITELIST_BE` e in `_LISTE`.
+* La pagina `/pagamenti/incassi-da-risolvere`, con la voce di menu «Incassi da risolvere» dopo le due code. È una coda
+  di lavoro: nessun limite di data all'apertura.
+* Dal kebab «Ripensa», sempre acceso, e «Chiudi lo scarto», spento col motivo della vista; permesso `registra_distinta`,
+  nascosti in sola lettura. I due dialoghi sono quelli del drawer della distinta. I due gesti sono estratti in
+  `useAzioniRigaRegistrata` (regola del 2, ok Tid), usata dal drawer e dall'elenco; catalogo BB e indice aggiornati.
+* `error_policies_generated.py` rigenerato: cambia il solo commento di `E_SISTEMAZIONE_ANNULLO_NON_AMMESSO` (R-DB-4).
+
+**Prova.** Backend: i test di `apps.pagamenti` e i presidi delle liste con il DB vero, 325 verdi; mypy e ruff puliti;
+`gen_seed_lista.py --verifica-ordinamento` a posto. Frontend: vitest di pagamenti, rotte e menu, eslint, oxlint,
+`check_i18n_keys.py` e la build. Spec nuovo `IncassiDaRisolvereSearchTable.spec.js` sulla giuntura fra la riga
+dell'elenco e i dialoghi. **Non fatta:** la prova a video con un operatore.

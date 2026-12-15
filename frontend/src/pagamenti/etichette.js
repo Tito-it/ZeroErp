@@ -34,6 +34,7 @@ import {
   MOTIVI_FUORI_CAPIENZA,
   ORIGINI_DISTINTA,
   ROTTA_PER_CODA,
+  SITUAZIONI_INCASSO,
   STATI_SISTEMAZIONE,
   TIPI_CANALE,
 } from './vocabolari'
@@ -49,6 +50,7 @@ export function useEtichettePagamenti() {
   const opzioni = (valori, fn) => valori.map((v) => ({ value: v, label: fn(v) }))
 
   const credito = (v) => etichetta('pagamenti.eccedenze.credito', v)
+  const situazioneIncasso = (v) => etichetta('pagamenti.incassi_da_risolvere.situazione', v)
   const tipoCanale = (v) => etichetta('pagamenti.canali.tipo', v)
   const destinazione = (v) => etichetta('pagamenti.sistemazioni.destinazione', v)
   const statoSistemazione = (v) => etichetta('pagamenti.sistemazioni.stato', v)
@@ -123,6 +125,7 @@ export function useEtichettePagamenti() {
     rata,
     residuoNegativo,
     credito,
+    situazioneIncasso,
     tipoCanale,
     destinazione,
     statoSistemazione,
@@ -130,6 +133,7 @@ export function useEtichettePagamenti() {
     motivoFuoriCapienza,
     coda,
     opzioniCredito: () => opzioni(CHI_E_IN_CREDITO, credito),
+    opzioniSituazioneIncasso: () => opzioni(SITUAZIONI_INCASSO, situazioneIncasso),
     opzioniTipoCanale: () => opzioni(TIPI_CANALE, tipoCanale),
     opzioniDestinazione: () => opzioni(DESTINAZIONI, destinazione),
     opzioniStatoSistemazione: () => opzioni(STATI_SISTEMAZIONE, statoSistemazione),

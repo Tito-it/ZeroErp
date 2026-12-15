@@ -64,8 +64,8 @@ _RIFERIMENTI = {
 def _distinta(**over):
     riga = {
         "id": 7, "codice": "CNT-0001", "stato_codice": "BOZZA", "origine": "MANUALE",
-        "stato_info_key": None, "righe_totali": 0, "righe_registrabili": 0,
-        "totale_righe": Decimal("0"), "totale_registrabile": Decimal("0"),
+        "stato_info_key": None, "righe_totali": 0, "righe_abbinate": 0,
+        "totale_righe": Decimal("0"), "totale_abbinate": Decimal("0"),
         "importo_dichiarato": None, "scarto_dichiarato": None,
     }
     riga.update(over)

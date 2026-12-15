@@ -27,6 +27,7 @@ from apps.pagamenti.api.views import (
     ApiFatturaSistemazioni,
     ApiFatturaSistemazioniExport,
     ApiFatturaSaldo,
+    ApiIncassiDaRisolvere,
     ApiRataSaldo,
     ApiRateFuoriCapienza,
     ApiRateList,
@@ -117,6 +118,15 @@ urlpatterns = [
         name="pagamenti-riga-chiudi-scarto",
     ),
     path("righe/<int:riga_id>/", ApiRigaDetail.as_view(), name="pagamenti-riga-detail"),
+    # ⭐ GLI INCASSI DA RISOLVERE (giro 2b, R-G2b-6): il denaro rimasto aperto
+    #    dopo la registrazione — da attribuire, o scartato e non ancora chiuso.
+    #    Risorsa a se': non e' la coda delle righe (quella e' prima della
+    #    registrazione), e da qui si ripensa e si chiude lo scarto.
+    path(
+        "incassi-da-risolvere/",
+        ApiIncassiDaRisolvere.as_view(),
+        name="pagamenti-incassi-da-risolvere",
+    ),
     # --- Rate ---
     # ⭐ `rate/` e' l'ELENCO delle rate col saldo (lista `pagamenti.rate`, D19-c):
     #    la sorgente del picker della distinta e dello scadenzario.
