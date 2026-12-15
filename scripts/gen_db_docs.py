@@ -103,12 +103,15 @@ def gen_table_md(schema, table, cur):
         return ""
     lines = [f"# 📚 Tabella `{table}`\n"]
     # Il COMMENT della tabella: sta in pg_class, non in information_schema.
+    # relkind 'p' = tabella PARTIZIONATA (le `note`): information_schema la da'
+    # come BASE TABLE, quindi la pagina c'e', ma con il solo 'r' usciva senza
+    # descrizione.
     cur.execute(
         """
         SELECT obj_description(c.oid, 'pg_class') AS commento
         FROM pg_class c
         JOIN pg_namespace n ON n.oid = c.relnamespace
-        WHERE n.nspname = %s AND c.relname = %s AND c.relkind = 'r'
+        WHERE n.nspname = %s AND c.relname = %s AND c.relkind IN ('r', 'p')
         """, (schema, table)
     )
     cmt_row = cur.fetchone()
@@ -1092,7 +1095,7 @@ def verifica_visibilita(cur):
             SELECT n.nspname AS sch, c.relname AS tab, c.oid
             FROM pg_class c
             JOIN pg_namespace n ON n.oid = c.relnamespace
-            WHERE c.relkind = 'r' AND n.nspname = ANY(%s)
+            WHERE c.relkind IN ('r', 'p') AND n.nspname = ANY(%s)
         )
         SELECT t.sch, t.tab,
                (SELECT count(*) FROM pg_constraint k WHERE k.conrelid = t.oid) AS reali
