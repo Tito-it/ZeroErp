@@ -147,6 +147,18 @@ describe('useEtichettePagamenti — la natura cambia la frase, non il codice', (
     }
   })
 
+  // ⭐ Giro 3: la capienza si misura anche sul documento, senza rata.
+  it('senza rata la voce e\' il documento, col suo residuo', () => {
+    for (const l of Object.keys(LOCALES)) {
+      lingua = l
+      const e = useEtichettePagamenti()
+      const voce = e.rata({ numero_rata: null, data_scadenza: null, residuo: 30 })
+      expect(voce).toContain(risolvi('pagamenti.rata.sul_documento'))
+      expect(voce).toMatch(/30/)
+      expect(voce).not.toMatch(/null|undefined/)
+    }
+  })
+
   it('il residuo negativo: «da rimborsare» sulla NC, «di troppo» sul resto, mai il numero col meno', () => {
     for (const l of Object.keys(LOCALES)) {
       lingua = l

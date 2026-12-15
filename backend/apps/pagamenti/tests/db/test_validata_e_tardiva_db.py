@@ -61,7 +61,6 @@ from apps.pagamenti.services import pagamenti_service
 _COLONNE_TESTATA_CODA = (
     "contabile_stato_codice_interno",
     "contabile_is_final",
-    "contabile_righe_lavorabili",
     "contabile_registrata",
 )
 
@@ -125,19 +124,21 @@ _FIXTURE_MONDO: tuple[str | ContestoSu, ...] = (
 # Le righe: A ABBINATA 100 su R1, S1 SOSPESA 60, K SCARTATA 5 — e, a
 # richiesta, D DA_ABBINARE 30 (la riga che nessuno ha guardato).
 _RIGA_SQL = """
-    INSERT INTO pagamenti.vendite_contabili_righe
-        (contabile_id, riferimento_ente, data_pagamento, importo,
-         fattura_id, billing_account_id, scadenza_id, stato_id, motivo_sospeso, meta)
-    SELECT d.contabile_id, 'BE_VT_' || %(et)s, script.fn_data_operativa(), %(importo)s,
-           CASE WHEN %(et)s = 'A' THEN (SELECT fattura_id FROM _fat_vt) END,
-           CASE WHEN %(et)s = 'A' THEN (SELECT billing_account_id FROM _cli_vt) END,
-           CASE WHEN %(et)s = 'A' THEN (SELECT id FROM _rate_vt WHERE etichetta = 'R1') END,
-           (SELECT s.id FROM pagamenti.vendite_contabili_righe_stati s
-             WHERE s.codice_interno = %(stato)s ORDER BY s.id LIMIT 1),
-           CASE WHEN %(stato)s = 'SOSPESA' THEN 'da capire di chi e''' END,
-           jsonb_build_object('et', %(et)s)
+    SELECT (dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+               'contabile_id',     d.contabile_id,
+               'riferimento_ente', 'BE_VT_' || %(et)s,
+               'data_pagamento',   script.fn_data_operativa(),
+               'importo',          %(importo)s::numeric,
+               'stato_id',         (SELECT s.id FROM pagamenti.vendite_contabili_righe_stati s
+                                     WHERE s.codice_interno = %(stato)s ORDER BY s.id LIMIT 1),
+               'motivo_sospeso',   CASE WHEN %(stato)s = 'SOSPESA' THEN 'da capire di chi e''' END,
+               'meta',             jsonb_build_object('et', %(et)s))
+           || CASE WHEN %(et)s = 'A' THEN jsonb_build_object(
+                  'fattura_id',         (SELECT fattura_id FROM _fat_vt),
+                  'billing_account_id', (SELECT billing_account_id FROM _cli_vt),
+                  'scadenza_id',        (SELECT id FROM _rate_vt WHERE etichetta = 'R1'))
+              ELSE '{}'::jsonb END) ->> 'id')::bigint
       FROM _dist_vt d
-    RETURNING id
 """
 _RIGHE_BASE = (
     ("A", Decimal("100.00"), "ABBINATA"),
@@ -486,6 +487,10 @@ class RipensamentoTests(_DbTestCase):
                 righe = pagamenti_service.list_righe(cid, limit=50, scartate=True)["results"]
                 return {r["id"]: r for r in righe}
             prima = per_id()
+            with transaction.atomic():
+                pagamenti_service.cambia_stato_distinta(cid, {"nuovo_stato": "VALIDATA"})
+                validata = per_id()
+                pagamenti_service.cambia_stato_distinta(cid, {"nuovo_stato": "BOZZA"})
             _valida_e_registra(cid)
             dopo = per_id()
             pagamenti_service.ripensa_righe(cid, {
@@ -495,9 +500,20 @@ class RipensamentoTests(_DbTestCase):
                 }],
                 "motivo": "abbinata alla fattura sbagliata",
             })
-            return m["righe"], prima, dopo, per_id()
-        righe, prima, dopo, ripensata = self._con_operatore(_prova)
+            return m["righe"], prima, validata, dopo, per_id()
+        righe, prima, validata, dopo, ripensata = self._con_operatore(_prova)
         a, k = righe["A"], righe["K"]
+        # R-G3-3: in bozza si abbina e si corregge; sotto una validata si
+        # abbina e NON si corregge; sotto una registrata ne' l'uno ne' l'altro.
+        radice = "pagamenti.righe"
+        for momento, lavora, modifica in (
+            (prima, None, None),
+            (validata, None, f"{radice}.modifica_reason.distinta_validata"),
+            (dopo, f"{radice}.lavora_reason.distinta_registrata",
+             f"{radice}.lavora_reason.distinta_registrata"),
+        ):
+            self.assertEqual(momento[a]["lavorazione_blocco_reason_key"], lavora)
+            self.assertEqual(momento[a]["modifica_blocco_reason_key"], modifica)
         self.assertEqual(
             prima[a]["ripensamento_blocco_reason_key"],
             "pagamenti.righe.ripensa_reason.distinta_non_registrata",
@@ -512,9 +528,9 @@ class RipensamentoTests(_DbTestCase):
 
     # Scopo: 🔴 Il RIPIEGO fail-closed della superficie: una riga che la vista
     #        delle azioni non restituisce (chi la vede solo dall'emittente
-    #        della fattura) esce coi due gesti SPENTI, col codice macchina
-    #        `NON_VISIBILE` e la sua chiave i18n — non con due motivi `NULL`,
-    #        che a video sarebbero due pulsanti accesi diretti a un 404.
+    #        della fattura) esce coi gesti SPENTI, col codice macchina
+    #        `NON_VISIBILE` e la sua chiave i18n — non con motivi `NULL`, che
+    #        a video sarebbero pulsanti accesi diretti a un 404.
     # ⚠️ L'assenza si costruisce con un id che la vista non puo' avere: il
     #    caso RLS vero chiede due aziende, e il ramo da provare e' la `LEFT
     #    JOIN` del repository, non la policy.
@@ -529,7 +545,7 @@ class RipensamentoTests(_DbTestCase):
             colonne = [c[0] for c in cur.description]
             return dict(zip(colonne, cur.fetchone(), strict=True))
         riga = self._con_operatore(_prova)
-        for gesto in ("ripensamento", "chiusura_scarto"):
+        for gesto in ("ripensamento", "chiusura_scarto", "lavorazione", "modifica"):
             self.assertEqual(riga[f"{gesto}_blocco_reason"], "NON_VISIBILE")
             self.assertEqual(
                 riga[f"{gesto}_blocco_reason_key"],

@@ -2,10 +2,10 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-15
 
-**Riparte: il team BE/FE** con R-G3-1 … R-G3-10 (§15.6). Il giro 3, le righe sui verbi (`20261214-70 … -90`), è **chiuso
+**Riparte: la sessione DB**, col giro 4. Il team BE/FE ha fatto **R-G3-1 … R-G3-10** il 2026-12-15 (§15.10): le righe si
+scrivono dai cinque verbi, e le scritture dirette sono finite. Il giro 3, le righe sui verbi (`20261214-70 … -90`), è **chiuso
 il 2026-12-15**: deciso Q28 (a), costruito, `/verifica-db` eseguita con **D-G3-1 (a)** e **D-G3-2 (a)** costruite (§15.9),
-applicato su dbdev e scratch, pgTAP verdi come app, doc rigenerata (Tid, §15.8). ⚠️ Le scritture dirette del BE sulle righe
-ricevono già «permesso negato», finché non passano ai verbi. **La sessione DB** riparte col giro 4: la rilettura critica è
+applicato su dbdev e scratch, pgTAP verdi come app, doc rigenerata (Tid, §15.8). Del giro 4 la rilettura critica è
 fatta (§16), D-G4-1 (a) e D-G4-2 (a) sono decise; lo sviluppo aspetta il via di Tid. Il team BE/FE ha
 fatto **R-V-2** il 2026-12-15 (§14.19-bis). **R-DB-3** e la sede unica della
 regola della capienza (`20261214-56 … -62`, §14.20 … §14.23) sono chiusi il 2026-12-15: applicati su dbdev e scratch,
@@ -73,7 +73,7 @@ Le segnalazioni di codice sono 59 (§6): 58 del censimento, una ritirata nel gir
 | 7-q-bis | ✅ sessione DB | `/verifica-db` del giro 3: corretto il codice di tre verbi, tre casi pgTAP nuovi e due rafforzati (2026-12-15) | §15.9 | 7-q |
 | 7-q-ter | ✅ Tid, sessione DB | D-G3-1 (a) e D-G3-2 (a) decise, costruite e provate sullo scratch: la check di «correggi» (2026-12-15) | §15.9 | 7-q-bis |
 | 7-r | ✅ Tid | L'apply di `20261214-70 … -90` coi CSV, i pgTAP verdi come app, la doc rigenerata (2026-12-15) | §15.8, §15.9 | 7-q-ter |
-| 7-s | team BE/FE ⏭️ | Le righe sui verbi, R-G3-1 … R-G3-10 | §15.6 | 7-r |
+| 7-s | ✅ team BE/FE | Le righe sui verbi, R-G3-1 … R-G3-10 (2026-12-15) | §15.6, §15.10 | 7-r |
 | 7-t | ✅ sessione DB | Rilettura critica del giro 4 sul codice di oggi: tre correzioni proposte al §6.4 non bastano (2026-12-15) | §16 | 7-r |
 | 7-u | **Tid** ⏭️ | Il via al giro 4, con la divisione in 4a e 4b (D-G4-1 (a) e D-G4-2 (a) decise il 2026-12-15) | §16.3, §16.4 | 7-t |
 | 7 | sessione DB | Giri 4-5 di codice, uno per tema: il prossimo è il giro 4 | §9, §12.3, §16 | 7-u |
@@ -81,7 +81,7 @@ Le segnalazioni di codice sono 59 (§6): 58 del censimento, una ritirata nel gir
 | 9 | team BE/FE | Le ricadute dei giri di codice | §10 | 7 |
 
 **Decisioni aperte di Tid:** nessuna; manca il via al giro 4 (§16.4). Decise: D-G4-2 (a), il credito riportato può superare il totale della destinazione e la numerazione confronta la natura con `totale_doc`, il 2026-12-15 (§16.3), D-G4-1 (a), si riporta solo su una fattura ancora modificabile, il 2026-12-15 (§16.3), D-G3-1 (a), «Correggi» ha la sua check e le sue colonne, e D-G3-2 (a), i fatti di una riga arrivata da un file non si correggono, il 2026-12-15 (§15.9), Q28 (a), le righe di una distinta generata non si lavorano a mano, che chiude anche Q27, il 2026-12-15 (§15.5), D-R3-3 (a), una sede sola per la regola della capienza, il 2026-12-15 (§14.23), D-R3-1 (a) e D-R3-2 (a), la forma di R-DB-3, il 2026-12-15 (§14.20), D-V-1 (c) «Abbinate» e D-V-2 (b) la sola destinazione rifiutata, il 2026-12-14 (§14.15, R-DB-2, R-DB-3), il caso 14a di `test-fondi-fattura` (confermato coi pgTAP come app, 2026-12-14), D-G2b-1 (a) il 2026-12-14 (§14.12, costruita al §14.13), Q25, Q26 il 2026-12-14 (§14.9.8), Q21 … Q24 (§14.4), D-G2a-1 (§14.8).
-**Da committare:** la rilettura del giro 4 (§16, solo questo brief). Il giro 3 (§15) è nel commit «Revisione pagamenti, giro 3: le righe contabili si scrivono dai verbi» del 2026-12-15 (`dev/db-tid`). R-V-2 (§14.19-bis) è nel commit «Revisione pagamenti, R-V-2: si forza la sola destinazione senza spazio» del 2026-12-15 (`dev/backend-tid`). R-DB-3, D-R3-3 e la correzione di `test-porta-reset-lotto-e-fondo-v1` (§14.20 … §14.24) sono nel commit «Revisione pagamenti, R-DB-3: la capienza del ripensamento e la sua regola in una sede sola» del 2026-12-15 (`dev/db-tid`). R-V-1 e R-G2b-6 sono in `f0189516b` (2026-12-15). R-DB-1, R-DB-2, R-DB-4 e la correzione della CI da zero (§14.16 … §14.18) sono nel commit «Revisione pagamenti: R-DB-1, R-DB-2, R-DB-4 e la CI da zero» del 2026-12-14 (`dev/db-tid`). Il giro 2b è nel commit `4295838f0`, il lavoro BE/FE dei giri 1, 2a e 2b in `e45938e6d` (merge #464). Il disegno del giro 2 e il giro 2a sono nel commit «Revisione pagamenti, giro 2a» del
+**Da committare:** niente. Il lavoro BE/FE su R-G3-1 … R-G3-10 (§15.10) e la sua `/verifica` (§15.11) sono nel commit «Revisione pagamenti, giro 3 BE/FE: le righe contabili passano dai verbi» del 2026-12-15 (`dev/backend-tid`). La rilettura del giro 4 (§16) è in `0a238dfff` (`dev/db-tid`). Il giro 3 (§15) è nel commit «Revisione pagamenti, giro 3: le righe contabili si scrivono dai verbi» del 2026-12-15 (`dev/db-tid`). R-V-2 (§14.19-bis) è nel commit «Revisione pagamenti, R-V-2: si forza la sola destinazione senza spazio» del 2026-12-15 (`dev/backend-tid`). R-DB-3, D-R3-3 e la correzione di `test-porta-reset-lotto-e-fondo-v1` (§14.20 … §14.24) sono nel commit «Revisione pagamenti, R-DB-3: la capienza del ripensamento e la sua regola in una sede sola» del 2026-12-15 (`dev/db-tid`). R-V-1 e R-G2b-6 sono in `f0189516b` (2026-12-15). R-DB-1, R-DB-2, R-DB-4 e la correzione della CI da zero (§14.16 … §14.18) sono nel commit «Revisione pagamenti: R-DB-1, R-DB-2, R-DB-4 e la CI da zero» del 2026-12-14 (`dev/db-tid`). Il giro 2b è nel commit `4295838f0`, il lavoro BE/FE dei giri 1, 2a e 2b in `e45938e6d` (merge #464). Il disegno del giro 2 e il giro 2a sono nel commit «Revisione pagamenti, giro 2a» del
 2026-12-14 (`dev/db-tid`). Il giro 1 col §10.3 e il §13 è nel commit «Revisione pagamenti, giro 1» del
 2026-12-14 (`dev/db-tid`). Il giro 0 è nel commit `654ebda46`, la rilettura e le decisioni in `d39b954bf`, la
 risposta del team BE/FE in `3e6e50486`.
@@ -168,7 +168,7 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettagli
   * [x] Giro 3, la costruzione: 21 changeSet, CSV, pgTAP, guide e pagine, provati sullo scratch (sessione DB,
     2026-12-15, §15.7, §15.8)
   * [x] Giro 3: `/verifica-db`, apply, pgTAP verdi come app, doc rigenerata (Tid, 2026-12-15, §15.8, §15.9)
-  * [ ] Le ricadute BE/FE del giro 3, R-G3-1 … R-G3-10 (team BE/FE, §15.6)
+  * [x] Le ricadute BE/FE del giro 3, R-G3-1 … R-G3-10 (team BE/FE, 2026-12-15, §15.10)
   * [x] Giro 4, la rilettura critica sul codice di oggi (sessione DB, 2026-12-15, §16)
   * [x] D-G4-1 (a) (Tid, 2026-12-15, §16.3)
   * [x] D-G4-2 (a) (Tid, 2026-12-15, §16.3)
@@ -2785,6 +2785,7 @@ sistemazione, che tocca due fatture. Anche
 `vendite.fn_sync_contabili_fondo_fattura` prende i lucchetti delle fatture sorgenti uno alla volta, nell'ordine degli
 atti e non della chiave: con un ripensamento contemporaneo sulle stesse fatture i due possono fermarsi a vicenda. Il
 rimedio è lo stesso, `fn_prendi_lucchetti_fatture` su tutte prima di scrivere.
+Dalla `/verifica` del BE/FE si aggiungono **R-DB-5** e **R-DB-6** (§15.11).
 
 ### 15.9 `/verifica-db` del giro 3 (2026-12-15)
 
@@ -2846,6 +2847,64 @@ sullo scratch: le correzioni sono sul posto.
 **Limite che resta:** il messaggio di `E_RIGA_CONTABILE_CLIENTE_DIVERSO` propone di riabbinare la riga. Sotto una
 `GENERATA` non si può: se la fattura ancora in bozza cambia cliente fra l'atto e la registrazione, la distinta resta ferma
 finché il cliente non torna quello di prima.
+
+### 15.10 La risposta del team BE/FE: R-G3-1 … R-G3-10 (2026-12-15)
+
+**Guide verificate** (`guide_coinvolte.py`): `gestione-dei-pagamenti`, `pgtap-come-si-scrive-un-test`,
+`modello-documento-di-vendita`, `righe-del-documento`, tutte **coerenti**.
+
+| Richiesta | Esito |
+| --- | --- |
+| R-G3-1, R-G3-8 | Il repository chiama i cinque verbi e rilegge la riga dall'id. Ritirati dal service lo stato di nascita, il cliente letto dalla fattura, «motivo solo con forzatura» e «rata senza fattura». `meta` e `billing_account_id` sono chiavi sconosciute (`400`). Policy d'errore rigenerate, tre ripieghi nuovi e due frasi cambiate |
+| R-G3-2 | `ABBINATA` non si chiede più a `stato/`. Nessuno la chiedeva: il frontend passava già da `abbina/`. Resta fra le **uscite** che la matrice mostra, perché è lei ad accendere «Abbina» |
+| R-G3-3, R-G3-7 | Abbina, cambio di stato e «Modifica» si spengono dal registro delle azioni. «Modifica» è una voce nuova nel kebab della riga, solo nel drawer della distinta. Le sei chiavi dei motivi ci sono in italiano e in inglese |
+| R-G3-4 | Il dialogo del ripensamento nomina il documento e il suo residuo quando la rata manca |
+| R-G3-5 | Nessun codice: il primo tentativo parte sempre senza forzatura, e la domanda torna da sola |
+| R-G3-6 | Il livello `TUTTO` era già vero: stesso cancello d'area della testata (R-G2a-4). Test sui verbi e sulle fixture; `api_pagamenti.md` aggiornata, col ritorno da abbinata a da abbinare tolto |
+| R-G3-9 | `da-rate/` scrive in ordine di fattura e risponde nell'ordine della richiesta |
+| R-G3-10 | Il PATCH accetta i soli fatti, più la forzatura |
+
+**Trovato e corretto.** In `AbbinaRigaDialog` il pulsante restava spento quando la fattura scelta era quella già scritta
+sulla riga, in **qualunque** stato. Una sospesa conserva la fattura come proposta, quindi non si poteva abbinare proprio a
+quella. Ora «già abbinata così» vale solo per una riga `ABBINATA`.
+
+**Da sapere.**
+
+* Un payload che il frontend non produce (motivo senza forzatura, rata senza fattura) ora risponde
+  `E_PAGAMENTI_CHIAMATA_NON_VALIDA`, tecnico (500), e non più un `400`: la regola è del verbo.
+* `E_RIGA_CONTABILE_CLIENTE_DIVERSO` dice di riabbinare la riga. Su una `ABBINATA` la stessa fattura risulta già scelta, e
+  a video si passa da «Sospendi» e poi «Abbina»: la riga non porta il cliente attuale della fattura, e il dialogo non può
+  accorgersi che è cambiato.
+
+**Prova.** `apps.pagamenti` col DB vero, 290 verdi; guardrail dei codici d'errore verdi. Vitest di `pagamenti`, 91 verdi;
+build del frontend e `check_i18n_keys.py` puliti. **Non fatta:** la prova a video con un operatore.
+
+### 15.11 `/verifica` del lavoro BE/FE sul giro 3 (2026-12-15)
+
+Sessione di revisione separata, sul lavoro non committato.
+
+**Corretto:**
+
+* [x] Un importo a **zero** o con **più di due decimali** (`chk_vendite_contabili_righe_importo_non_zero`,
+  `…_importo_centesimi`, quest'ultimo nato col giro 3) tornava come «Violazione di vincolo sulla distinta contabile»,
+  senza il campo. Ora la frase dice che cosa correggere e il campo `importo` si accende, alla nascita e in modifica.
+  Presidio: `test_un_importo_non_valido_dice_quale_campo_e_perche`, sul DB vero.
+* [x] Rimandi rimasti indietro: un nome di test nel service, `STATO_RIGA_ABBINATA` in `api_pagamenti.md`, il commento del
+  readonly in `DistintaDrawer` (diceva ancora che sotto la chiusa le righe si lavorano).
+* [x] `contabile_righe_lavorabili` **tolto** dalla riga della coda `righe/` (ok Tid, 2026-12-15): col giro 3 il frontend non
+  lo legge più, e lì era sempre vero perché la coda filtra sulla stessa bandiera. Il filtro resta.
+
+**Richieste alla sessione DB, per il giro 4:**
+
+* **R-DB-5, l'ordine dei lucchetti di `da-rate/` non è quello del ripensamento.** R-G3-9 chiede le righe ordinate per
+  fattura, e il BE le ordina per `fattura_id`. `fn_prendi_lucchetti_fatture` ordina invece per **chiave**,
+  `hashtext(fattura_id)`: i due ordini non coincidono. Due `da-rate/` fra loro sono a posto; un `da-rate/` in una
+  transazione sola e un `ripensa/` sulle stesse fatture possono ancora fermarsi a vicenda. Il BE non può rimediare: la
+  chiave è del DB, e il building block è riservato al proprietario. Serve una porta che prenda i lucchetti di tutte le
+  fatture prima del giro, o un verbo che riceva l'elenco delle righe. È letto sul codice, non provato con due sessioni.
+* **R-DB-6, l'importo zero su una riga con la fattura riceve una domanda sbagliata.** Il guard della capienza parla prima
+  del `CHECK`: «un importo di 0.00 non ci rientra», **confermabile**. Chi conferma incontra poi il rifiuto vero. Il guard
+  tace già su un importo `NULL` per lasciar parlare il `NOT NULL`: lo stesso vale per lo zero.
 
 ## 16. Il giro 4 — rilettura critica prima del disegno (2026-12-15)
 

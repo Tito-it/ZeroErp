@@ -92,7 +92,13 @@ export function useEtichettePagamenti() {
   const rata = ({
     numero_rata, data_scadenza, importo = null, residuo = null, natura_doc_codice_interno = null,
   } = {}) => {
-    const parti = [t('pagamenti.rata.n', { n: numero_rata })]
+    // ⚠️ Senza numero non c'e' una rata: la voce e' il DOCUMENTO intero (la
+    //    capienza del ripensamento si misura anche li', giro 3).
+    const parti = [
+      numero_rata != null
+        ? t('pagamenti.rata.n', { n: numero_rata })
+        : t('pagamenti.rata.sul_documento'),
+    ]
     if (data_scadenza) parti.push(displayDate(data_scadenza))
     if (importo != null) parti.push(formatCurrency(importo))
     if (residuo != null) {

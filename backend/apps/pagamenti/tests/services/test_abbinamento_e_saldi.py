@@ -11,14 +11,11 @@
 
 """
 Indice test eseguiti:
-1)  AbbinamentoTests.test_fattura_obbligatoria_cliente_derivato
-1a) AbbinamentoTests.test_cliente_dichiarato_non_si_rilegge
+1)  AbbinamentoTests.test_fattura_obbligatoria_cliente_fuori_dal_contratto
 2)  AbbinamentoTests.test_la_rata_resta_facoltativa
-3)  AbbinamentoTests.test_porta_la_riga_ad_abbinata
+3)  AbbinamentoTests.test_al_verbo_va_la_sola_destinazione
 4)  AbbinamentoTests.test_forzatura_passa_intatta_al_database
 5)  AbbinamentoTests.test_primo_tentativo_non_e_forzato
-6)  AbbinamentoTests.test_motivo_senza_forzatura_rifiutato
-7)  AbbinamentoTests.test_stato_non_a_catalogo
 8)  AbbinamentoTests.test_il_backend_non_decide_la_capienza
 9)  CodeTests.test_da_abbinare_filtra_un_solo_stato
 10) CodeTests.test_sospese_filtra_un_solo_stato
@@ -61,7 +58,6 @@ _RIGA = {
 def _repo() -> MagicMock:
     repo = create_autospec(PagamentiRepository, instance=True)
     repo.get_riga.return_value = dict(_RIGA)
-    repo.abbina_riga.return_value = 1
     repo.list_righe_coda.return_value = ([], 0)
     # ⭐ La coda porta catalogo e matrice di riga accanto alle righe (FE-4):
     #    il finto risponde la forma, vuota.
@@ -86,11 +82,6 @@ def _repo() -> MagicMock:
         "has_movimenti": True,
     }
     repo.list_rate_con_saldo.return_value = []
-    # Il cliente della fattura, per quando il chiamante non lo passa.
-    repo.get_riferimenti_fattura.return_value = {
-        "fattura_id": 2263, "billing_account_id": 41,
-        "emittente_soggetto_ruolo_id": 32, "cliente_soggetto_ruolo_id": 9,
-    }
     return repo
 
 
@@ -107,27 +98,15 @@ class _Base(TestCase):
 
 
 class AbbinamentoTests(_Base):
-    _OK = {"fattura_id": 2263, "billing_account_id": 41}
+    _OK = {"fattura_id": 2263}
 
-    # Scopo: Senza fattura non c'e' abbinamento — e lo stesso lo pretende il
-    #        guard sui dati, che parla dopo di noi. ⭐ Il cliente invece si puo'
-    #        omettere (dal 14/09, stessa regola della nascita della riga): e'
-    #        quello della fattura, LETTO dal documento e passato al database —
-    #        il guard lo pretende comunque su ABBINATA.
-    def test_fattura_obbligatoria_cliente_derivato(self):
-        with self.assertRaises(ServiceError):
-            pagamenti_service.abbina_riga(11, {"billing_account_id": 41})
+    # Scopo: Senza fattura non c'e' abbinamento. ⛔ Il cliente non si manda
+    #        (R-G3-1): e' quello della fattura, e lo legge il verbo.
+    def test_fattura_obbligatoria_cliente_fuori_dal_contratto(self):
+        for payload in ({}, {**self._OK, "billing_account_id": 41}):
+            with self.subTest(payload=payload), self.assertRaises(ServiceError):
+                pagamenti_service.abbina_riga(11, payload)
         self.repo.abbina_riga.assert_not_called()
-        pagamenti_service.abbina_riga(11, {"fattura_id": 2263})
-        self.repo.get_riferimenti_fattura.assert_called_once_with(2263)
-        self.assertEqual(self.repo.abbina_riga.call_args.kwargs["billing_account_id"], 41)
-
-    # Scopo: Se il cliente arriva dal chiamante, non si rilegge dalla fattura:
-    #        e' un dato dichiarato, e il database lo verifichera'.
-    def test_cliente_dichiarato_non_si_rilegge(self):
-        pagamenti_service.abbina_riga(11, dict(self._OK))
-        self.repo.get_riferimenti_fattura.assert_not_called()
-        self.assertEqual(self.repo.abbina_riga.call_args.kwargs["billing_account_id"], 41)
 
     # Scopo: ⚠️ La rata resta FACOLTATIVA anche su una riga abbinata: la riga
     #        del fondo fattura ha fattura si' e rata no, ed e' un caso normale.
@@ -135,12 +114,14 @@ class AbbinamentoTests(_Base):
         pagamenti_service.abbina_riga(11, dict(self._OK))
         self.assertIsNone(self.repo.abbina_riga.call_args.kwargs["scadenza_id"])
 
-    # Scopo: ⭐ Dati e stato viaggiano insieme: e' lo stesso gesto.
-    def test_porta_la_riga_ad_abbinata(self):
+    # Scopo: ⭐ Al verbo arriva la destinazione e nient'altro: lo stato lo scrive
+    #        lui, nella stessa istruzione.
+    def test_al_verbo_va_la_sola_destinazione(self):
         pagamenti_service.abbina_riga(11, {**self._OK, "scadenza_id": 900})
-        kwargs = self.repo.abbina_riga.call_args.kwargs
-        self.assertEqual(kwargs["codice_stato_interno"], "ABBINATA")
-        self.assertEqual(kwargs["scadenza_id"], 900)
+        self.repo.abbina_riga.assert_called_once_with(
+            riga_id=11, fattura_id=2263, scadenza_id=900,
+            forzata=False, motivo_forzatura=None,
+        )
 
     # Scopo: 🔴 Il SECONDO TEMPO della capienza: la conferma dell'operatore
     #        arriva come `forzata = true` e resta SCRITTA sulla riga — e' cio'
@@ -159,23 +140,6 @@ class AbbinamentoTests(_Base):
     def test_primo_tentativo_non_e_forzato(self):
         pagamenti_service.abbina_riga(11, dict(self._OK))
         self.assertFalse(self.repo.abbina_riga.call_args.kwargs["forzata"])
-
-    # Scopo: ⚠️ Un motivo senza forzatura e' una spiegazione di un gesto mai
-    #        fatto, che resta a registro a confondere chi legge.
-    def test_motivo_senza_forzatura_rifiutato(self):
-        with self.assertRaises(ServiceError):
-            pagamenti_service.abbina_riga(
-                11, {**self._OK, "motivo_forzatura": "perche' si'"}
-            )
-        self.repo.abbina_riga.assert_not_called()
-
-    # Scopo: Zero righe toccate = lo stato non risolve a catalogo, e non e' un
-    #        successo silenzioso.
-    def test_stato_non_a_catalogo(self):
-        self.repo.abbina_riga.return_value = 0
-        with self.assertRaises(ServiceError) as ctx:
-            pagamenti_service.abbina_riga(11, dict(self._OK))
-        self.assertEqual(ctx.exception.code, pagamenti_service.E_STATO_NON_CONFIGURATO)
 
     # Scopo: 🔴 Il backend NON sa che cosa sia forzabile e non deve saperlo: la
     #        capienza la giudica il guard del database, e una seconda sede della

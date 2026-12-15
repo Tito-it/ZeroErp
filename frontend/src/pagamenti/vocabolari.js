@@ -158,6 +158,15 @@ export const AZIONE_REGISTRA_DISTINTA = 'registra_distinta'
 export const AZIONE_RIGA_RIPENSA = 'RIPENSA_RIGA_CONTABILE'
 export const AZIONE_RIGA_CHIUDI_SCARTO = 'CHIUDI_SCARTO_RIGA_CONTABILE'
 
+// ⭐ E le tre azioni sulla riga NON ancora registrata (giro 3), dallo stesso
+//    registro e dalla stessa superficie. Abbinare e cambiare stato hanno lo
+//    stesso motivo (`lavorazione_blocco_*`); correggere i fatti ne ha uno suo
+//    (`modifica_blocco_*`), piu' stretto: sotto una distinta validata si
+//    abbina ancora e non si corregge piu'.
+export const AZIONE_RIGA_ABBINA = 'ABBINA_RIGA_CONTABILE'
+export const AZIONE_RIGA_CAMBIA_STATO = 'CAMBIA_STATO_RIGA_CONTABILE'
+export const AZIONE_RIGA_MODIFICA = 'MODIFICA_RIGA_CONTABILE'
+
 // ⭐ Le destinazioni di un RIPENSAMENTO — vocabolario chiuso del verbo
 //    (`pagamenti.fn_ripensa_righe`), senza tabella di catalogo: la fattura
 //    (con rata facoltativa e forzatura), l'incasso da attribuire (col motivo),

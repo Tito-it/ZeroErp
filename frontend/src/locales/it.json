@@ -5035,7 +5035,6 @@
       "creata": "Riga aggiunta.",
       "aggiornata": "Riga aggiornata.",
       "stato_cambiato": "Stato della riga aggiornato.",
-      "gia_registrata": "La riga e' gia' registrata: non si tocca piu'.",
       "porta_a": "Porta a {stato}",
       "verbo_sospendi": "Sospendi",
       "verbo_scarta": "Scarta",
@@ -5053,9 +5052,18 @@
       "eliminata": "Riga eliminata.",
       "non_identificata": "Non riesco ad associarlo",
       "non_identificata_aiuto": "La riga nasce senza documento e compare in «Da abbinare»: è l'eccezione, non la regola.",
-      "distinta_registrata": "La distinta è registrata: la riga non si modifica, si ripensa.",
       "azioni_reason": {
-        "non_visibile": "La distinta di questa riga non è nel tuo perimetro: da qui non si ripensa e lo scarto non si chiude."
+        "non_visibile": "La distinta di questa riga non è nel tuo perimetro: da qui la riga si legge soltanto."
+      },
+      "lavora_reason": {
+        "distinta_registrata": "La distinta è registrata: la riga non si modifica più, si ripensa.",
+        "distinta_annullata": "La distinta è annullata: le sue righe si leggono soltanto.",
+        "non_attiva": "La riga è stata eliminata.",
+        "distinta_generata": "La distinta è prodotta dal sistema: le sue righe non si lavorano da qui. Si agisce sull'atto che l'ha generata (fondo fattura o sistemazione)."
+      },
+      "modifica_reason": {
+        "distinta_non_manuale": "La distinta non è compilata a mano: gli importi e le date restano quelli del file. Se il file è sbagliato si annulla la distinta e si reimporta.",
+        "distinta_validata": "La distinta è validata: riportala in bozza con «Riapri», correggi la riga, poi validala di nuovo."
       },
       "ripensa_reason": {
         "distinta_non_registrata": "Si ripensa solo una riga di una distinta registrata.",
@@ -5355,7 +5363,7 @@
       "campo_motivo": "Perché si ripensa",
       "campo_data_contabile": "Data contabile",
       "data_aiuto": "Vuota: la data di oggi.",
-      "senza_spazio": "Queste destinazioni non trovano spazio sulla loro rata, e si forzano solo loro:",
+      "senza_spazio": "Queste destinazioni non trovano spazio sulla loro rata o sul documento, e si forzano solo loro:",
       "senza_spazio_voce": "{fattura} · {rata} · da imputare {importo}",
       "fatto": "Ripensata: distinta {codice}.",
       "tipo": {

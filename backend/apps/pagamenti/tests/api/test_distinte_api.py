@@ -441,7 +441,7 @@ class Slice3ApiTests(JwtMockedApiTest):
     def test_abbina_senza_idempotency_key_rifiutato(self, mocked, _auth):
         response = self.client.post(
             "/api/v1/pagamenti/righe/11/abbina/",
-            data={"fattura_id": 2263, "billing_account_id": 41},
+            data={"fattura_id": 2263},
             content_type="application/json",
         )
         self.assertEqual(response.json()["error"]["code"], "E_IDEMPOTENCY_KEY_REQUIRED")
@@ -453,7 +453,7 @@ class Slice3ApiTests(JwtMockedApiTest):
         mocked.return_value = {"riga": {"id": 11, "stato_codice": "ABBINATA"}}
         response = self.client.post(
             "/api/v1/pagamenti/righe/11/abbina/",
-            data={"fattura_id": 2263, "billing_account_id": 41, "forzata": True},
+            data={"fattura_id": 2263, "forzata": True},
             content_type="application/json",
             HTTP_IDEMPOTENCY_KEY="test-key-0003",
         )
@@ -484,7 +484,7 @@ class Slice3ApiTests(JwtMockedApiTest):
         mocked.assert_called_once_with(11)
 
     # Scopo: ⭐ D16 — la destinazione viaggia col POST della riga, e arriva al
-    #        service INTATTA: e' lui a decidere lo stato di nascita.
+    #        service INTATTA: lo stato di nascita lo decide il verbo del database.
     @_AUTH
     @patch("apps.pagamenti.api.views.pagamenti_service.crea_riga")
     def test_crea_riga_con_destinazione_passa_al_service(self, mocked, _auth):
