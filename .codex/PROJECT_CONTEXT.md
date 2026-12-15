@@ -4,6 +4,8 @@
 > su qualsiasi server (DB o backend). Integra AGENTS.md con lo stato corrente del progetto.
 >
 > Ultima revisione: 2026-12-15 (revisione di `pagamenti`: R-DB-3, la sede unica della capienza e R-V-2 chiusi; deciso Q28 (a), il giro 3 è chiuso e applicato).
+> Ultima revisione: 2026-12-15 (`anagrafiche`: il brief dei difetti emersi scrivendo le pagine è chiuso e archiviato in `work-done/2026/brief-db-revisione-anagrafiche-fix.md`, senza residui).
+> Ultima revisione: 2026-12-15 (revisione di `pagamenti`: R-DB-3, la sede unica della capienza e R-V-2 chiusi; riparte la sessione DB col giro 3).
 > Ultima revisione: 2026-12-14 (revisione di `pagamenti`: giri 1, 2a e 2b chiusi; riparte il team BE/FE con R-G2b, aperta Q27).
 > Ultima revisione: 2026-12-14 (gli accessi e l'area clienti: il brief dei residui è chiuso e archiviato; della voce resta D-M6).
 > Ultima revisione: 2026-12-13 (piano PrimeVue: ridotto al vivo, il chiuso nell'archivio `work-done/2026/piano-migrazione-primevue-5-storia.md`).

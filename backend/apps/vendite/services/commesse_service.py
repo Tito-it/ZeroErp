@@ -366,8 +366,8 @@ def pr_run_commesse_push_one(
 
     # Atomic esterna: il raise sotto rolla TUTTE le scritture del run
     # (commesse, attivita, link sorgente, push_log).
-    # L'advisory lock dell'orchestrator e' session-level e viene rilasciato
-    # dal finally interno indipendentemente dal rollback della transazione.
+    # Qui dentro il lucchetto dell'orchestrator e' di transazione: cade col
+    # COMMIT o col ROLLBACK, anche quando un errore SQL annulla la transazione.
     # Dry-run e' esente: in simulazione l'utente vuole il report diagnostico
     # (es. "3 OK + 1 fallirebbe"), non un errore generico — niente scritture
     # da proteggere, niente raise.
