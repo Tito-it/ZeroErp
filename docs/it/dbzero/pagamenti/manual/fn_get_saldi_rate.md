@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `pagamenti.fn_get_saldi_rate`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -18,6 +18,7 @@
 >
 > Approfondimento funzioni:
 >
+> * [pagamenti.fn_get_saldi_rate_con_ipotesi](/dbzero/pagamenti/funzioni/fn_get_saldi_rate_con_ipotesi) — il nucleo: la stessa formula, con in più le righe che chi chiede sta per scrivere
 > * [pagamenti.fn_get_saldo_rata](/dbzero/pagamenti/funzioni/fn_get_saldo_rata) — la porta a un elemento: controllo del parametro ed `E_RATA_NON_TROVATA`
 > * [pagamenti.trgfn_vendite_contabili_righe_guard_rata](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_rata) — il guard di capienza, che ci arriva dalla porta a un elemento
 > * [pagamenti.fn_get_saldo_fattura](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura) — il saldo del documento, con una formula sua scritta in parallelo a questa
@@ -30,9 +31,12 @@
 
 ### 🎯 Scopo Principale
 
-La funzione **`pagamenti.fn_get_saldi_rate`** è il **nucleo** dei saldi delle rate: la formula
-scritta una volta, in forma set-based, che per un insieme di rate restituisce saldo, dichiarato,
-incassato e presenza di movimenti, imputando alle rate anche i movimenti e le righe senza rata.
+La funzione **`pagamenti.fn_get_saldi_rate`** restituisce, per un insieme di rate, saldo,
+dichiarato, incassato e presenza di movimenti, imputando alle rate anche i movimenti e le righe
+senza rata. La formula è scritta una volta, in forma set-based, in
+[`fn_get_saldi_rate_con_ipotesi`](/dbzero/pagamenti/funzioni/fn_get_saldi_rate_con_ipotesi), che
+questa chiama senza ipotesi: sono i saldi sui fatti che ci sono. Questa pagina descrive la
+formula, e «il nucleo» qui sotto è lei.
 
 | Colonna | Domanda |
 | --- | --- |
@@ -169,6 +173,8 @@ annullano fra loro danno `has_movimenti` vero sul documento e falso sulle sue ra
 * 2026-09-17 — lo stesso giorno arriva l'imputazione derivata dei movimenti e delle righe senza
   rata. Prima la rata contava solo i movimenti che la
   nominavano, e la rata di una nota di credito avrebbe contato due volte il credito riportato.
+* 2026-12-15 — la formula passa in `fn_get_saldi_rate_con_ipotesi`, e questa la chiama senza
+  ipotesi. Firma e risultati non cambiano.
 
 ---
 

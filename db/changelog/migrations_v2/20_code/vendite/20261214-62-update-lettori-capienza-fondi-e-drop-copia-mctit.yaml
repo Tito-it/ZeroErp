@@ -1,0 +1,636 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I FONDI LEGGONO LA CAPIENZA DALLA SEDE COMUNE, e la copia si ritira
+#   Brief: brief-db-revisione-pagamenti §14.23 (D-R3-3 (a)).
+#
+#   vendite.fn_applica_fondi_fattura e vendite.vw_fondi_fattura_da_decidere
+#   chiamano script.fn_check_importo_in_capienza. ⚠️ L'ordine degli argomenti e'
+#   diverso: prima l'importo, poi il residuo. ⚠️ La sede risponde NULL se manca
+#   un valore, la copia rispondeva falso: i due lettori scrivono COALESCE(...,
+#   false), altrimenti nella vista, che la usa negata, il caso senza residuo
+#   sparirebbe dall'elenco.
+#   Corpi dalla doc auto-generata, uguali al catalogo: cambia la sola chiamata.
+#   I due COMMENT passano al presente. security_invoker si ripete.
+#   Il DROP e' senza CASCADE: un lettore sfuggito ferma il changeSet.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261214-62-update-lettori-capienza-fondi-e-drop-copia-mctit.yaml
+
+  - changeSet:
+      id: 20261214-62-update-lettori-capienza-fondi-e-drop-copia
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        L'applicazione dei fondi e l'elenco dei fondi da decidere chiamano la sede comune della regola della
+        capienza; fn_check_fondo_fattura_capiente si ritira. Comportamento invariato.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_applica_fondi_fattura(
+                      p_billing_account_id          anagrafiche.billing_account.id%TYPE,
+                      p_utility_id                  config.utilities.id%TYPE,
+                      p_tipo_doc_fiscale_id         config.tipi_doc_fiscale.id%TYPE,
+                      p_emittente_soggetto_ruolo_id anagrafiche.soggetti_ruoli.id%TYPE,
+                      p_valuta_id                   config.valute.id%TYPE,
+                      p_fattura_figlia_id           vendite.fatture.id%TYPE,
+                      p_tipo_fondo_fattura_id       vendite.tipi_fondi_fattura.id%TYPE DEFAULT NULL)
+               RETURNS INTEGER
+               LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  v_inserted INTEGER := 0;
+              BEGIN
+                  -- Guard: parametri obbligatori
+                  IF p_billing_account_id IS NULL OR p_billing_account_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_applica_fondi_fattura', 'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('parametro', 'p_billing_account_id', 'valore', p_billing_account_id),
+                          NULL::uuid, 'p_billing_account_id obbligatorio e > 0');
+                  END IF;
+
+                  IF p_utility_id IS NULL OR p_utility_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_applica_fondi_fattura', 'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('parametro', 'p_utility_id', 'valore', p_utility_id),
+                          NULL::uuid, 'p_utility_id obbligatorio e > 0');
+                  END IF;
+
+                  IF p_tipo_doc_fiscale_id IS NULL OR p_tipo_doc_fiscale_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_applica_fondi_fattura', 'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('parametro', 'p_tipo_doc_fiscale_id', 'valore', p_tipo_doc_fiscale_id),
+                          NULL::uuid, 'p_tipo_doc_fiscale_id obbligatorio e > 0');
+                  END IF;
+
+                  IF p_emittente_soggetto_ruolo_id IS NULL OR p_emittente_soggetto_ruolo_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_applica_fondi_fattura', 'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('parametro', 'p_emittente_soggetto_ruolo_id', 'valore', p_emittente_soggetto_ruolo_id),
+                          NULL::uuid, 'p_emittente_soggetto_ruolo_id obbligatorio e > 0');
+                  END IF;
+
+                  IF p_valuta_id IS NULL OR p_valuta_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_applica_fondi_fattura', 'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('parametro', 'p_valuta_id', 'valore', p_valuta_id),
+                          NULL::uuid, 'p_valuta_id obbligatorio e > 0');
+                  END IF;
+
+                  IF p_fattura_figlia_id IS NULL OR p_fattura_figlia_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_applica_fondi_fattura', 'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('parametro', 'p_fattura_figlia_id', 'valore', p_fattura_figlia_id),
+                          NULL::uuid, 'p_fattura_figlia_id obbligatorio e > 0');
+                  END IF;
+
+                  IF p_tipo_fondo_fattura_id IS NOT NULL AND p_tipo_fondo_fattura_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_applica_fondi_fattura', 'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('parametro', 'p_tipo_fondo_fattura_id', 'valore', p_tipo_fondo_fattura_id),
+                          NULL::uuid, 'p_tipo_fondo_fattura_id se fornito deve essere > 0');
+                  END IF;
+
+                  -- =========================================================
+                  -- Applica i fondi: lock delle sole source, update, insert righe.
+                  -- =========================================================
+                  WITH src AS (
+                      SELECT s.*
+                        FROM vendite.fatture_fondi_fattura_source s
+                        JOIN vendite.fatture fs ON fs.id = s.fattura_sorgente_id
+                        JOIN vendite.fatture g  ON g.id  = p_fattura_figlia_id
+                        -- CAPIENZA, letta UNA volta sola. Prima erano due
+                        -- chiamate alla stessa funzione VOLATILE sulla stessa
+                        -- riga (una per il segno, una per il valore assoluto):
+                        -- due giri su `pagamenti`, e in teoria due numeri
+                        -- diversi che avrebbero potuto accettare meta'
+                        -- condizione e rifiutare l'altra.
+                        CROSS JOIN LATERAL (
+                            SELECT vendite.fn_saldo_sorgente_fondo(s.fattura_sorgente_id, s.id) AS capienza
+                        ) cap
+                       WHERE s.stato = 'DISPONIBILE'
+                         AND s.fattura_figlia_id IS NULL
+                         AND s.attivo IS TRUE
+                         AND (p_tipo_fondo_fattura_id IS NULL OR s.tipo_fondo_fattura_id = p_tipo_fondo_fattura_id)
+
+                         -- Sanity check del chiamante: i cinque parametri di
+                         -- scope descrivono la FIGLIA, e qui si verifica che
+                         -- sia cosi'. ⚠️ Applicati alla source (com'era prima)
+                         -- erano ridondanti e potevano far saltare in silenzio
+                         -- un fondo la cui colonna denormalizzata fosse
+                         -- rimasta indietro.
+                         AND g.billing_account_id = p_billing_account_id
+                         AND g.utility_id IS NOT DISTINCT FROM p_utility_id
+                         AND g.tipo_doc_fiscale_id = p_tipo_doc_fiscale_id
+                         AND g.emittente_soggetto_ruolo_id = p_emittente_soggetto_ruolo_id
+                         AND g.valuta_id = p_valuta_id
+
+                         -- LA CHIAVE DI GENERAZIONE, tutti e nove gli elementi.
+                         -- Forma copiata da fn_get_or_create_fattura_header per
+                         -- non creare una seconda definizione della stessa
+                         -- chiave: `=` sui cinque non nullable, IS NOT DISTINCT
+                         -- FROM sui quattro nullable.
+                         AND fs.id <> g.id
+                         AND fs.billing_account_id          = g.billing_account_id
+                         AND fs.tipo_doc_fiscale_id         = g.tipo_doc_fiscale_id
+                         AND fs.valuta_id                   = g.valuta_id
+                         AND fs.emittente_soggetto_ruolo_id = g.emittente_soggetto_ruolo_id
+                         AND fs.registro_id                 = g.registro_id
+                         AND fs.reseller_soggetto_ruolo_id  IS NOT DISTINCT FROM g.reseller_soggetto_ruolo_id
+                         AND fs.utility_id                  IS NOT DISTINCT FROM g.utility_id
+                         AND fs.termine_pagamento_id        IS NOT DISTINCT FROM g.termine_pagamento_id
+                         AND fs.modalita_pagamento_id       IS NOT DISTINCT FROM g.modalita_pagamento_id
+
+                         -- CAPIENZA. Non e' un ricalcolo del fondo (vietato):
+                         -- e' il controllo che la sorgente non sia stata pagata
+                         -- nel frattempo. Se non regge, il fondo NON si applica
+                         -- e resta dov'e' — e vw_fondi_fattura_da_decidere lo
+                         -- mostra come NON_PIU_CAPIENTE, con la STESSA regola.
+                         AND COALESCE(script.fn_check_importo_in_capienza(s.importo, cap.capienza), false)
+                         FOR UPDATE OF s SKIP LOCKED
+                  ), upd AS (
+                      UPDATE vendite.fatture_fondi_fattura_source s
+                         SET fattura_figlia_id = p_fattura_figlia_id,
+                             data_assegnazione = now(),
+                             user_assegnazione = current_user,
+                             stato = 'ASSEGNATO',
+                             data_update = now(),
+                             user_update = current_user
+                        FROM src
+                       WHERE s.id = src.id
+                      RETURNING s.*
+                  )
+                  INSERT INTO vendite.fatture_fondi_fattura (
+                      fattura_id, tipo_fondo_fattura_id, importo,
+                      riferimento_fattura_id, meta, attivo,
+                      data_insert, user_insert, data_update, user_update
+                  )
+                  SELECT
+                      p_fattura_figlia_id, u.tipo_fondo_fattura_id, u.importo,
+                      u.fattura_sorgente_id, u.meta, TRUE,
+                      now(), current_user, now(), current_user
+                    FROM upd u;
+
+                  GET DIAGNOSTICS v_inserted = ROW_COUNT;
+
+                  RETURN v_inserted;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION vendite.fn_applica_fondi_fattura(BIGINT, INTEGER, BIGINT, BIGINT, INTEGER, BIGINT, BIGINT) IS
+                  'Applica i fondi DISPONIBILE alla fattura figlia: crea le righe fondi e marca le source come ASSEGNATO. E'' l''unico punto in cui il fondo MUOVE DENARO, e porta due presidi. (1) CHIAVE: sorgente e figlia si confrontano sui NOVE elementi di vendite.fn_build_fattura_key, nella forma di fn_get_or_create_fattura_header: due documenti che la chiave tiene separati, per esempio per termine di pagamento, non si passano un fondo. I cinque parametri di scope descrivono la FIGLIA, e qui si verifica che sia cosi''; non filtrano la source. (2) CAPIENZA: prima di assegnare si rilegge il residuo della sorgente al netto del contributo del fondo stesso (fn_saldo_sorgente_fondo), una volta per source, e script.fn_check_importo_in_capienza dice se regge ancora l''importo. Se non regge, o se il residuo manca, il fondo non si applica e resta DISPONIBILE: vw_fondi_fattura_da_decidere lo mostra come NON_PIU_CAPIENTE con la stessa regola. Non e'' un ricalcolo del fondo: e'' una lettura nell''istante in cui il denaro si muove. Ritorna quante righe ha creato.';
+
+              CREATE OR REPLACE VIEW vendite.vw_fondi_fattura_da_decidere
+              WITH (security_invoker=on) AS
+              WITH tipo AS (
+                       SELECT t.id AS tipo_fondo_fattura_id,
+                          t.codice_interno AS tipo_fondo_codice_interno
+                         FROM vendite.tipi_fondi_fattura t
+                        WHERE (((t.codice_interno)::text = 'F_F_ADD_ACC'::text) AND (t.attivo IS TRUE))
+                      ), candidate AS (
+                       SELECT f.id AS fattura_sorgente_id,
+                          f.anno,
+                          f.serie,
+                          f.numero,
+                          f.data,
+                          f.totale_a_pagare,
+                          f.billing_account_id,
+                          f.utility_id,
+                          f.tipo_doc_fiscale_id,
+                          f.emittente_soggetto_ruolo_id,
+                          f.valuta_id
+                         FROM (vendite.fatture f
+                           JOIN config.stati_doc_fiscale sd ON (((sd.id = f.stato_doc_fiscale_id) AND ((sd.codice_interno)::text = 'DEFINITIVA'::text))))
+                        WHERE ((f.minimo IS TRUE) AND (f.totale_a_pagare IS NOT NULL))
+                      ), senza_atto AS (
+                       SELECT c.fattura_sorgente_id,
+                          c.anno,
+                          c.serie,
+                          c.numero,
+                          c.data,
+                          c.totale_a_pagare,
+                          c.billing_account_id,
+                          c.utility_id,
+                          c.tipo_doc_fiscale_id,
+                          c.emittente_soggetto_ruolo_id,
+                          c.valuta_id,
+                          t.tipo_fondo_fattura_id,
+                          t.tipo_fondo_codice_interno
+                         FROM (candidate c
+                           CROSS JOIN tipo t)
+                        WHERE (NOT (EXISTS ( SELECT 1
+                                 FROM vendite.fatture_fondi_fattura_source s
+                                WHERE ((s.fattura_sorgente_id = c.fattura_sorgente_id) AND (s.tipo_fondo_fattura_id = t.tipo_fondo_fattura_id)))))
+                      )
+               SELECT
+                      CASE
+                          WHEN (x.proposta IS NOT NULL) THEN 'PROPOSTA_SENZA_ATTO'::text
+                          ELSE 'IMPORTO_NON_CORRISPONDENTE'::text
+                      END AS motivo,
+                  sa.fattura_sorgente_id,
+                  sa.anno,
+                  sa.serie,
+                  sa.numero,
+                  sa.data,
+                  sa.totale_a_pagare,
+                  sa.billing_account_id,
+                  sa.utility_id,
+                  sa.tipo_doc_fiscale_id,
+                  sa.emittente_soggetto_ruolo_id,
+                  sa.valuta_id,
+                  sa.tipo_fondo_fattura_id,
+                  sa.tipo_fondo_codice_interno,
+                  NULL::bigint AS fondo_source_id,
+                  NULL::character varying AS origine,
+                  NULL::character varying AS stato_atto,
+                  NULL::numeric AS importo_atto,
+                  NULL::text AS atto_motivo,
+                  NULL::timestamp with time zone AS atto_data,
+                  x.proposta AS importo_proposto,
+                  x.capienza AS capienza_attuale
+                 FROM (senza_atto sa
+                   CROSS JOIN LATERAL ( SELECT vendite.fn_fondo_fattura_proponibile(sa.fattura_sorgente_id, sa.tipo_fondo_fattura_id) AS proposta,
+                          vendite.fn_saldo_sorgente_fondo(sa.fattura_sorgente_id, NULL::bigint) AS capienza) x)
+                WHERE ((sa.utility_id IS NOT NULL) AND ((x.proposta IS NOT NULL) OR (x.capienza <> (0)::numeric)))
+              UNION ALL
+               SELECT 'NON_PIU_CAPIENTE'::text AS motivo,
+                  f.id AS fattura_sorgente_id,
+                  f.anno,
+                  f.serie,
+                  f.numero,
+                  f.data,
+                  f.totale_a_pagare,
+                  f.billing_account_id,
+                  f.utility_id,
+                  f.tipo_doc_fiscale_id,
+                  f.emittente_soggetto_ruolo_id,
+                  f.valuta_id,
+                  s.tipo_fondo_fattura_id,
+                  tf.codice_interno AS tipo_fondo_codice_interno,
+                  s.id AS fondo_source_id,
+                  s.origine,
+                  s.stato AS stato_atto,
+                  s.importo AS importo_atto,
+                  s.motivo AS atto_motivo,
+                  s.data_insert AS atto_data,
+                  NULL::numeric AS importo_proposto,
+                  x.capienza AS capienza_attuale
+                 FROM (((vendite.fatture_fondi_fattura_source s
+                   JOIN vendite.fatture f ON ((f.id = s.fattura_sorgente_id)))
+                   JOIN vendite.tipi_fondi_fattura tf ON ((tf.id = s.tipo_fondo_fattura_id)))
+                   CROSS JOIN LATERAL ( SELECT vendite.fn_saldo_sorgente_fondo(s.fattura_sorgente_id, s.id) AS capienza) x)
+                WHERE (((s.stato)::text = 'DISPONIBILE'::text) AND (s.attivo IS TRUE) AND (NOT COALESCE(script.fn_check_importo_in_capienza(s.importo, x.capienza), false)))
+              UNION ALL
+               SELECT 'UTILITY_NON_ATTRIBUIBILE'::text AS motivo,
+                  sa.fattura_sorgente_id,
+                  sa.anno,
+                  sa.serie,
+                  sa.numero,
+                  sa.data,
+                  sa.totale_a_pagare,
+                  sa.billing_account_id,
+                  sa.utility_id,
+                  sa.tipo_doc_fiscale_id,
+                  sa.emittente_soggetto_ruolo_id,
+                  sa.valuta_id,
+                  sa.tipo_fondo_fattura_id,
+                  sa.tipo_fondo_codice_interno,
+                  NULL::bigint AS fondo_source_id,
+                  NULL::character varying AS origine,
+                  NULL::character varying AS stato_atto,
+                  NULL::numeric AS importo_atto,
+                  NULL::text AS atto_motivo,
+                  NULL::timestamp with time zone AS atto_data,
+                  NULL::numeric AS importo_proposto,
+                  x.capienza AS capienza_attuale
+                 FROM (senza_atto sa
+                   CROSS JOIN LATERAL ( SELECT vendite.fn_saldo_sorgente_fondo(sa.fattura_sorgente_id, NULL::bigint) AS capienza) x)
+                WHERE ((sa.utility_id IS NULL) AND (x.capienza <> (0)::numeric));
+
+              COMMENT ON VIEW vendite.vw_fondi_fattura_da_decidere IS
+                  'I casi di fondo fattura che chiedono una PERSONA. Quattro motivi, vocabolario chiuso per costruzione (letterali nei rami della UNION): PROPOSTA_SENZA_ATTO = la fattura merita un fondo e non ce l''ha; UTILITY_NON_ATTRIBUIBILE = e'' nella banda ma senza utility_id, quindi irraggiungibile da qualunque giro (il filtro e'' un uguale, e NULL non e'' uguale a niente); IMPORTO_NON_CORRISPONDENTE = il residuo esiste ma non assomiglia al documento (segno diverso dal totale o piu'' grande in valore assoluto) e l''automatismo tace; NON_PIU_CAPIENTE = l''atto esiste ma la sorgente non lo regge piu'', e il giro lo scarta a ogni corsa. ⭐ LA VISTA PRESENTA, NON SANA: nessuna di queste righe ha un gemello automatico che la corregge, perche'' sanarle vorrebbe dire muovere denaro senza che nessuno l''abbia deciso. ⭐ Non riscrive nessuna regola: la proposta la da'' fn_fondo_fattura_proponibile (la stessa di fn_genera_fondi_fattura_source) e la capienza script.fn_check_importo_in_capienza (la stessa di fn_applica_fondi_fattura), cosi'' l''elenco non puo'' raccontare una cosa diversa da quello che il giro fa. La check risponde NULL se manca un valore: qui vale «non capiente», perche'' il caso piu'' anomalo deve restare visibile. Una configurazione delle soglie a meta'' non e'' un motivo dell''elenco: il CHECK chk_emittenti_fiscali_utilities_soglie_coppia non la lascia salvare. ⚠️ security_invoker=on: da ri-specificare a ogni CREATE OR REPLACE, non e'' visibile in pg_get_viewdef. ⚠️ Il ramo NON_PIU_CAPIENTE parte da fatture_fondi_fattura_source, che NON ha RLS: e'' protetto dal JOIN INNER con vendite.fatture, e un LEFT JOIN aprirebbe l''elenco a tutti gli emittenti. ⚠️ Il pre-filtro DEFINITIVA + minimo e'' un pezzo di inviluppo scritto in un secondo posto: e'' obbligatorio (la vista non ha scope e la proposta e'' VOLATILE) e restringe, non decide. Le etichette dei motivi le mette il frontend.';
+
+              DROP FUNCTION vendite.fn_check_fondo_fattura_capiente(numeric, numeric);
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_check_fondo_fattura_capiente(
+                      p_capienza vendite.fatture.totale_a_pagare%TYPE,
+                      p_importo  vendite.fatture_fondi_fattura_source.importo%TYPE)
+               RETURNS BOOLEAN
+               LANGUAGE sql
+               IMMUTABLE
+              AS $function$
+                  -- ⚠️ Segno + valore assoluto, e non `p_capienza >= p_importo`:
+                  --    su una sorgente a credito la capienza e' negativa e un
+                  --    `>=` nudo direbbe sempre di no, spegnendo meta' del
+                  --    meccanismo (il capo a credito della banda delle soglie).
+                  --
+                  -- ⚠️ I due IS NOT NULL non sono difensivi: senza di loro il
+                  --    risultato sarebbe NULL, e un NULL fa sparire la riga
+                  --    dall'elenco che usa questa funzione NEGATA. Il caso piu'
+                  --    anomalo sarebbe l'unico invisibile.
+                  SELECT p_capienza IS NOT NULL
+                     AND p_importo  IS NOT NULL
+                     AND sign(p_capienza) = sign(p_importo)
+                     AND abs(p_capienza) >= abs(p_importo);
+              $function$;
+
+              COMMENT ON FUNCTION vendite.fn_check_fondo_fattura_capiente(NUMERIC, NUMERIC)
+              IS 'La sorgente regge ancora questo fondo? Predicato PURO sulla capienza: stesso segno dell''importo dell''atto e non inferiore in valore assoluto. ⚠️ Segno + valore assoluto e non un `>=` nudo: su una sorgente a credito la capienza e'' negativa e il confronto diretto direbbe sempre di no, spegnendo il capo a credito della banda. ⚠️ Con un argomento NULL ritorna FALSE e non NULL, ed e'' il dettaglio piu'' delicato: i due chiamanti la usano in versi opposti — fn_applica_fondi_fattura come `AND` (FALSE = non applico, fail-closed) e vw_fondi_fattura_da_decidere come `AND NOT` (FALSE = la mostro, fail-visible). Un ritorno NULL avrebbe fatto sparire dall''elenco proprio il caso piu'' anomalo. Estratta il 2026-08-15 dal WHERE di fn_applica_fondi_fattura al secondo uso (regola del 2): due copie della regola di capienza direbbero, senza nessun errore e nessun log, due verita'' diverse — l''elenco che dichiara inapplicabile cio'' che il giro applica. IMMUTABLE e in LANGUAGE sql di proposito: cosi'' il planner la inlinea dentro il WHERE. Serve a D-10 di brief-db-fondo-fattura-ricalcolo-e-governo §8.2.';
+
+              CREATE OR REPLACE FUNCTION vendite.fn_applica_fondi_fattura(
+                      p_billing_account_id          anagrafiche.billing_account.id%TYPE,
+                      p_utility_id                  config.utilities.id%TYPE,
+                      p_tipo_doc_fiscale_id         config.tipi_doc_fiscale.id%TYPE,
+                      p_emittente_soggetto_ruolo_id anagrafiche.soggetti_ruoli.id%TYPE,
+                      p_valuta_id                   config.valute.id%TYPE,
+                      p_fattura_figlia_id           vendite.fatture.id%TYPE,
+                      p_tipo_fondo_fattura_id       vendite.tipi_fondi_fattura.id%TYPE DEFAULT NULL)
+               RETURNS INTEGER
+               LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  v_inserted INTEGER := 0;
+              BEGIN
+                  -- Guard: parametri obbligatori
+                  IF p_billing_account_id IS NULL OR p_billing_account_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_applica_fondi_fattura', 'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('parametro', 'p_billing_account_id', 'valore', p_billing_account_id),
+                          NULL::uuid, 'p_billing_account_id obbligatorio e > 0');
+                  END IF;
+
+                  IF p_utility_id IS NULL OR p_utility_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_applica_fondi_fattura', 'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('parametro', 'p_utility_id', 'valore', p_utility_id),
+                          NULL::uuid, 'p_utility_id obbligatorio e > 0');
+                  END IF;
+
+                  IF p_tipo_doc_fiscale_id IS NULL OR p_tipo_doc_fiscale_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_applica_fondi_fattura', 'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('parametro', 'p_tipo_doc_fiscale_id', 'valore', p_tipo_doc_fiscale_id),
+                          NULL::uuid, 'p_tipo_doc_fiscale_id obbligatorio e > 0');
+                  END IF;
+
+                  IF p_emittente_soggetto_ruolo_id IS NULL OR p_emittente_soggetto_ruolo_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_applica_fondi_fattura', 'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('parametro', 'p_emittente_soggetto_ruolo_id', 'valore', p_emittente_soggetto_ruolo_id),
+                          NULL::uuid, 'p_emittente_soggetto_ruolo_id obbligatorio e > 0');
+                  END IF;
+
+                  IF p_valuta_id IS NULL OR p_valuta_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_applica_fondi_fattura', 'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('parametro', 'p_valuta_id', 'valore', p_valuta_id),
+                          NULL::uuid, 'p_valuta_id obbligatorio e > 0');
+                  END IF;
+
+                  IF p_fattura_figlia_id IS NULL OR p_fattura_figlia_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_applica_fondi_fattura', 'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('parametro', 'p_fattura_figlia_id', 'valore', p_fattura_figlia_id),
+                          NULL::uuid, 'p_fattura_figlia_id obbligatorio e > 0');
+                  END IF;
+
+                  IF p_tipo_fondo_fattura_id IS NOT NULL AND p_tipo_fondo_fattura_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_applica_fondi_fattura', 'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('parametro', 'p_tipo_fondo_fattura_id', 'valore', p_tipo_fondo_fattura_id),
+                          NULL::uuid, 'p_tipo_fondo_fattura_id se fornito deve essere > 0');
+                  END IF;
+
+                  -- =========================================================
+                  -- Applica i fondi: lock delle sole source, update, insert righe.
+                  -- =========================================================
+                  WITH src AS (
+                      SELECT s.*
+                        FROM vendite.fatture_fondi_fattura_source s
+                        JOIN vendite.fatture fs ON fs.id = s.fattura_sorgente_id
+                        JOIN vendite.fatture g  ON g.id  = p_fattura_figlia_id
+                        -- CAPIENZA, letta UNA volta sola. Prima erano due
+                        -- chiamate alla stessa funzione VOLATILE sulla stessa
+                        -- riga (una per il segno, una per il valore assoluto):
+                        -- due giri su `pagamenti`, e in teoria due numeri
+                        -- diversi che avrebbero potuto accettare meta'
+                        -- condizione e rifiutare l'altra.
+                        CROSS JOIN LATERAL (
+                            SELECT vendite.fn_saldo_sorgente_fondo(s.fattura_sorgente_id, s.id) AS capienza
+                        ) cap
+                       WHERE s.stato = 'DISPONIBILE'
+                         AND s.fattura_figlia_id IS NULL
+                         AND s.attivo IS TRUE
+                         AND (p_tipo_fondo_fattura_id IS NULL OR s.tipo_fondo_fattura_id = p_tipo_fondo_fattura_id)
+
+                         -- Sanity check del chiamante: i cinque parametri di
+                         -- scope descrivono la FIGLIA, e qui si verifica che
+                         -- sia cosi'. ⚠️ Applicati alla source (com'era prima)
+                         -- erano ridondanti e potevano far saltare in silenzio
+                         -- un fondo la cui colonna denormalizzata fosse
+                         -- rimasta indietro.
+                         AND g.billing_account_id = p_billing_account_id
+                         AND g.utility_id IS NOT DISTINCT FROM p_utility_id
+                         AND g.tipo_doc_fiscale_id = p_tipo_doc_fiscale_id
+                         AND g.emittente_soggetto_ruolo_id = p_emittente_soggetto_ruolo_id
+                         AND g.valuta_id = p_valuta_id
+
+                         -- LA CHIAVE DI GENERAZIONE, tutti e nove gli elementi.
+                         -- Forma copiata da fn_get_or_create_fattura_header per
+                         -- non creare una seconda definizione della stessa
+                         -- chiave: `=` sui cinque non nullable, IS NOT DISTINCT
+                         -- FROM sui quattro nullable.
+                         AND fs.id <> g.id
+                         AND fs.billing_account_id          = g.billing_account_id
+                         AND fs.tipo_doc_fiscale_id         = g.tipo_doc_fiscale_id
+                         AND fs.valuta_id                   = g.valuta_id
+                         AND fs.emittente_soggetto_ruolo_id = g.emittente_soggetto_ruolo_id
+                         AND fs.registro_id                 = g.registro_id
+                         AND fs.reseller_soggetto_ruolo_id  IS NOT DISTINCT FROM g.reseller_soggetto_ruolo_id
+                         AND fs.utility_id                  IS NOT DISTINCT FROM g.utility_id
+                         AND fs.termine_pagamento_id        IS NOT DISTINCT FROM g.termine_pagamento_id
+                         AND fs.modalita_pagamento_id       IS NOT DISTINCT FROM g.modalita_pagamento_id
+
+                         -- CAPIENZA. Non e' un ricalcolo del fondo (vietato):
+                         -- e' il controllo che la sorgente non sia stata pagata
+                         -- nel frattempo. Se non regge, il fondo NON si applica
+                         -- e resta dov'e' — e vw_fondi_fattura_da_decidere lo
+                         -- mostra come NON_PIU_CAPIENTE, con la STESSA regola.
+                         AND vendite.fn_check_fondo_fattura_capiente(cap.capienza, s.importo)
+                         FOR UPDATE OF s SKIP LOCKED
+                  ), upd AS (
+                      UPDATE vendite.fatture_fondi_fattura_source s
+                         SET fattura_figlia_id = p_fattura_figlia_id,
+                             data_assegnazione = now(),
+                             user_assegnazione = current_user,
+                             stato = 'ASSEGNATO',
+                             data_update = now(),
+                             user_update = current_user
+                        FROM src
+                       WHERE s.id = src.id
+                      RETURNING s.*
+                  )
+                  INSERT INTO vendite.fatture_fondi_fattura (
+                      fattura_id, tipo_fondo_fattura_id, importo,
+                      riferimento_fattura_id, meta, attivo,
+                      data_insert, user_insert, data_update, user_update
+                  )
+                  SELECT
+                      p_fattura_figlia_id, u.tipo_fondo_fattura_id, u.importo,
+                      u.fattura_sorgente_id, u.meta, TRUE,
+                      now(), current_user, now(), current_user
+                    FROM upd u;
+
+                  GET DIAGNOSTICS v_inserted = ROW_COUNT;
+
+                  RETURN v_inserted;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION vendite.fn_applica_fondi_fattura(BIGINT, INTEGER, BIGINT, BIGINT, INTEGER, BIGINT, BIGINT)
+              IS 'Applica i fondi DISPONIBILE alla fattura figlia, crea le righe fondi e marca le source come ASSEGNATO. E'' l''unico punto in cui il fondo MUOVE DENARO, e dal 2026-08-15 porta i due presidi che ne discendono. (1) CHIAVE: sorgente e figlia si confrontano sui NOVE elementi di vendite.fn_build_fattura_key (ne confrontava cinque, sulle colonne denormalizzate della source: mancavano reseller, registro, TERMINE e MODALITA'' di pagamento, quindi un fondo nato da una fattura a 30 giorni poteva finire su una figlia a 60 — due documenti che la chiave tiene separati apposta). Forma copiata da fn_get_or_create_fattura_header per non duplicare la definizione della chiave. I cinque parametri di scope restano ma cambiano mestiere: da filtro sulla source a sanity check sulla FIGLIA, perche'' sulla source potevano far saltare in silenzio un fondo con la colonna denormalizzata rimasta indietro. (2) CAPIENZA: prima di assegnare si RILEGGE il residuo della sorgente al netto del contributo del fondo stesso (fn_saldo_sorgente_fondo) e si verifica con vendite.fn_check_fondo_fattura_capiente che regga ancora l''importo — segno e valore assoluto, non `>=`, perche'' su una sorgente a credito il residuo e'' negativo. E'' la contropartita dell''ANNULLATO automatico rimosso da fn_genera_fondi_fattura_source: non un altro automatismo che scrive, ma una lettura nell''istante in cui il denaro si muove. ⭐ Rev 2026-08-15 (sera): la regola di capienza non e'' piu'' scritta qui ma nel predicato condiviso con vw_fondi_fattura_da_decidere, cosi'' l''elenco non puo'' dichiarare inapplicabile un fondo che il giro applica; e la capienza si calcola UNA volta in LATERAL invece di due volte nel WHERE — erano due giri su `pagamenti` per ogni source, con due valutazioni indipendenti di una funzione VOLATILE che in teoria potevano rispondere in modo diverso al segno e al valore assoluto. D-3(b) + D-4 + coda D-10 di brief-db-fondo-fattura-ricalcolo-e-governo §8.2.';
+
+              CREATE OR REPLACE VIEW vendite.vw_fondi_fattura_da_decidere
+              WITH (security_invoker=on) AS
+              WITH tipo AS (
+                       SELECT t.id AS tipo_fondo_fattura_id,
+                          t.codice_interno AS tipo_fondo_codice_interno
+                         FROM vendite.tipi_fondi_fattura t
+                        WHERE (((t.codice_interno)::text = 'F_F_ADD_ACC'::text) AND (t.attivo IS TRUE))
+                      ), candidate AS (
+                       SELECT f.id AS fattura_sorgente_id,
+                          f.anno,
+                          f.serie,
+                          f.numero,
+                          f.data,
+                          f.totale_a_pagare,
+                          f.billing_account_id,
+                          f.utility_id,
+                          f.tipo_doc_fiscale_id,
+                          f.emittente_soggetto_ruolo_id,
+                          f.valuta_id
+                         FROM (vendite.fatture f
+                           JOIN config.stati_doc_fiscale sd ON (((sd.id = f.stato_doc_fiscale_id) AND ((sd.codice_interno)::text = 'DEFINITIVA'::text))))
+                        WHERE ((f.minimo IS TRUE) AND (f.totale_a_pagare IS NOT NULL))
+                      ), senza_atto AS (
+                       SELECT c.fattura_sorgente_id,
+                          c.anno,
+                          c.serie,
+                          c.numero,
+                          c.data,
+                          c.totale_a_pagare,
+                          c.billing_account_id,
+                          c.utility_id,
+                          c.tipo_doc_fiscale_id,
+                          c.emittente_soggetto_ruolo_id,
+                          c.valuta_id,
+                          t.tipo_fondo_fattura_id,
+                          t.tipo_fondo_codice_interno
+                         FROM (candidate c
+                           CROSS JOIN tipo t)
+                        WHERE (NOT (EXISTS ( SELECT 1
+                                 FROM vendite.fatture_fondi_fattura_source s
+                                WHERE ((s.fattura_sorgente_id = c.fattura_sorgente_id) AND (s.tipo_fondo_fattura_id = t.tipo_fondo_fattura_id)))))
+                      )
+               SELECT
+                      CASE
+                          WHEN (x.proposta IS NOT NULL) THEN 'PROPOSTA_SENZA_ATTO'::text
+                          ELSE 'IMPORTO_NON_CORRISPONDENTE'::text
+                      END AS motivo,
+                  sa.fattura_sorgente_id,
+                  sa.anno,
+                  sa.serie,
+                  sa.numero,
+                  sa.data,
+                  sa.totale_a_pagare,
+                  sa.billing_account_id,
+                  sa.utility_id,
+                  sa.tipo_doc_fiscale_id,
+                  sa.emittente_soggetto_ruolo_id,
+                  sa.valuta_id,
+                  sa.tipo_fondo_fattura_id,
+                  sa.tipo_fondo_codice_interno,
+                  NULL::bigint AS fondo_source_id,
+                  NULL::character varying AS origine,
+                  NULL::character varying AS stato_atto,
+                  NULL::numeric AS importo_atto,
+                  NULL::text AS atto_motivo,
+                  NULL::timestamp with time zone AS atto_data,
+                  x.proposta AS importo_proposto,
+                  x.capienza AS capienza_attuale
+                 FROM (senza_atto sa
+                   CROSS JOIN LATERAL ( SELECT vendite.fn_fondo_fattura_proponibile(sa.fattura_sorgente_id, sa.tipo_fondo_fattura_id) AS proposta,
+                          vendite.fn_saldo_sorgente_fondo(sa.fattura_sorgente_id, NULL::bigint) AS capienza) x)
+                WHERE ((sa.utility_id IS NOT NULL) AND ((x.proposta IS NOT NULL) OR (x.capienza <> (0)::numeric)))
+              UNION ALL
+               SELECT 'NON_PIU_CAPIENTE'::text AS motivo,
+                  f.id AS fattura_sorgente_id,
+                  f.anno,
+                  f.serie,
+                  f.numero,
+                  f.data,
+                  f.totale_a_pagare,
+                  f.billing_account_id,
+                  f.utility_id,
+                  f.tipo_doc_fiscale_id,
+                  f.emittente_soggetto_ruolo_id,
+                  f.valuta_id,
+                  s.tipo_fondo_fattura_id,
+                  tf.codice_interno AS tipo_fondo_codice_interno,
+                  s.id AS fondo_source_id,
+                  s.origine,
+                  s.stato AS stato_atto,
+                  s.importo AS importo_atto,
+                  s.motivo AS atto_motivo,
+                  s.data_insert AS atto_data,
+                  NULL::numeric AS importo_proposto,
+                  x.capienza AS capienza_attuale
+                 FROM (((vendite.fatture_fondi_fattura_source s
+                   JOIN vendite.fatture f ON ((f.id = s.fattura_sorgente_id)))
+                   JOIN vendite.tipi_fondi_fattura tf ON ((tf.id = s.tipo_fondo_fattura_id)))
+                   CROSS JOIN LATERAL ( SELECT vendite.fn_saldo_sorgente_fondo(s.fattura_sorgente_id, s.id) AS capienza) x)
+                WHERE (((s.stato)::text = 'DISPONIBILE'::text) AND (s.attivo IS TRUE) AND (NOT vendite.fn_check_fondo_fattura_capiente(x.capienza, s.importo)))
+              UNION ALL
+               SELECT 'UTILITY_NON_ATTRIBUIBILE'::text AS motivo,
+                  sa.fattura_sorgente_id,
+                  sa.anno,
+                  sa.serie,
+                  sa.numero,
+                  sa.data,
+                  sa.totale_a_pagare,
+                  sa.billing_account_id,
+                  sa.utility_id,
+                  sa.tipo_doc_fiscale_id,
+                  sa.emittente_soggetto_ruolo_id,
+                  sa.valuta_id,
+                  sa.tipo_fondo_fattura_id,
+                  sa.tipo_fondo_codice_interno,
+                  NULL::bigint AS fondo_source_id,
+                  NULL::character varying AS origine,
+                  NULL::character varying AS stato_atto,
+                  NULL::numeric AS importo_atto,
+                  NULL::text AS atto_motivo,
+                  NULL::timestamp with time zone AS atto_data,
+                  NULL::numeric AS importo_proposto,
+                  x.capienza AS capienza_attuale
+                 FROM (senza_atto sa
+                   CROSS JOIN LATERAL ( SELECT vendite.fn_saldo_sorgente_fondo(sa.fattura_sorgente_id, NULL::bigint) AS capienza) x)
+                WHERE ((sa.utility_id IS NULL) AND (x.capienza <> (0)::numeric));
+
+              COMMENT ON VIEW vendite.vw_fondi_fattura_da_decidere IS
+                  'I casi di fondo fattura che chiedono una PERSONA. Quattro motivi, vocabolario chiuso per costruzione (letterali nei rami della UNION, nessun dato li produce): PROPOSTA_SENZA_ATTO = la fattura merita un fondo e non ce l''ha; UTILITY_NON_ATTRIBUIBILE = e'' nella banda ma senza utility_id, quindi irraggiungibile da qualunque giro (il filtro e'' `=` e NULL non e'' uguale a niente); IMPORTO_NON_CORRISPONDENTE = il residuo esiste ma non assomiglia al documento (segno diverso dal totale o piu'' grande in valore assoluto) e l''automatismo tace; NON_PIU_CAPIENTE = l''atto esiste ma la sorgente non lo regge piu'', e il giro lo scarta a ogni corsa. ⭐ LA VISTA PRESENTA, NON SANA: nessuna di queste righe ha un gemello automatico che la corregge da solo — sanarle significherebbe muovere denaro senza che nessuno l''abbia deciso. ⭐ Non riscrive nessuna regola: la proposta la da'' fn_fondo_fattura_proponibile (la stessa che usa fn_genera_fondi_fattura_source) e la capienza fn_check_fondo_fattura_capiente (la stessa che usa fn_applica_fondi_fattura), cosi'' l''elenco non puo'' raccontare una cosa diversa da quello che il giro notturno fa. 🔴 CONFIGURAZIONE_INCOMPLETA, quinto motivo previsto dal piano, NON esiste: dopo il CHECK chk_emittenti_fiscali_utilities_soglie_coppia (D-0, 2026-08-15) una configurazione a meta'' non e'' piu'' salvabile, e una riga di elenco che non puo'' accadere insegna una cosa falsa. ⚠️ security_invoker=on: da ri-specificare a ogni CREATE OR REPLACE, non e'' visibile in pg_get_viewdef. ⚠️ E il ramo NON_PIU_CAPIENTE parte da fatture_fondi_fattura_source, che NON ha RLS: e'' protetto dal JOIN INNER con vendite.fatture, non da un filtro proprio — trasformarlo in LEFT JOIN aprirebbe l''elenco a tutti gli emittenti. ⚠️ Il pre-filtro DEFINITIVA + minimo e'' un pezzo di inviluppo scritto in un secondo posto: e'' obbligatorio (la vista non ha scope e la proposta e'' VOLATILE) e restringe, non decide. Le etichette dei motivi le mette il frontend con labelOrCode. D-10 di brief-db-fondo-fattura-ricalcolo-e-governo §8.2.';

@@ -151,9 +151,12 @@ BEGIN
 
     -- ⭐ LA REGOLA: va nel verso di ciò che resta, e non lo
     --    scavalca. Nessun estremo fisso da invertire su un
-    --    documento a credito.
-    IF sign(NEW.importo) <> sign(v_residuo)
-       OR abs(NEW.importo) > abs(v_residuo) THEN
+    --    documento a credito. La dice una check sola, la stessa
+    --    che legge chi annuncia il rifiuto prima di scrivere.
+    --    ⚠️ IS FALSE e non NOT: un importo mancante da' NULL, e a
+    --    dirlo e' il NOT NULL della colonna, non una capienza che
+    --    si potrebbe forzare.
+    IF script.fn_check_importo_in_capienza(NEW.importo, v_residuo) IS FALSE THEN
 
         SELECT format('%s del %s', s.numero_rata,
                       to_char(s.data_scadenza, 'DD/MM/YYYY'))

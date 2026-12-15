@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_porta_reset_lotto_aperta`
 
-> **Ultimo aggiornamento**: 25 novembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -78,7 +78,8 @@ risponderebbe sempre «è il proprietario».
 ### Test
 
 * `db/pgtap/vendite/test-porta-reset-lotto-e-fondo-v1.sql` — gira come l'applicazione: la GUC la
-  legge solo questa funzione e la accende solo la pulizia; con la GUC accesa dall'app la porta
+  legge solo questa funzione (a parte chi la salva, la spegne e la rimette com'era, senza
+  deciderci niente) e la accende solo la pulizia; con la GUC accesa dall'app la porta
   risponde no, e una riga viva del log del lotto non si cancella; dopo il verbo la GUC è vuota.
 
 ---

@@ -114,7 +114,7 @@ search:
 - [fn_annulla_preventivo](funzioni/fn_annulla_preventivo.md)
 - [fn_annulla_reso](funzioni/fn_annulla_reso.md) — (rev 2026-07-13)
 - [fn_applica_cancellazione_fondo_fattura](funzioni/fn_applica_cancellazione_fondo_fattura.md) — La **primitiva** del gesto «cancella il fondo»: cancella un atto di fondo fattura **che non è ancora diventato un fatto**, oppure **rifiuta, dicendo perché**. Non chiede permessi: lo fa chi la chiama.
-- [fn_applica_fondi_fattura](funzioni/fn_applica_fondi_fattura.md) — (latest review 15-08-2026)
+- [fn_applica_fondi_fattura](funzioni/fn_applica_fondi_fattura.md) — (latest review 15-12-2026)
 - [fn_applica_fondi_lotto](funzioni/fn_applica_fondi_lotto.md) — (latest review 15-08-2026)
 - [fn_approva_commessa_attivita](funzioni/fn_approva_commessa_attivita.md) — `vendite.fn_approva_commessa_attivita(p_commessa_id, p_righe_ids)` porta le righe `commesse_attivita` da `stato_approvazione = 'BOZZA'` a `'APPROVATA'`.
 - [fn_articolo_erogazioni](funzioni/fn_articolo_erogazioni.md)
@@ -142,7 +142,6 @@ search:
 - [fn_check_contratto_provenienza](funzioni/fn_check_contratto_provenienza.md) — (rev 2026-10-21, richiesta del backend sullo smoke del raggruppamento per contratto, decisione di Tid D-1)
 - [fn_check_ddt_riga_richiede_prezzo](funzioni/fn_check_ddt_riga_richiede_prezzo.md) — (creata 2026-08-19 — brief-ddt-righe-senza-prezzo §9 slice C)
 - [fn_check_fondo_cancellabile](funzioni/fn_check_fondo_cancellabile.md) — Risponde a una domanda sola: **«perché questo atto di fondo non si può cancellare?»** — oppure `NULL`, che vuol dire *si può*.
-- [fn_check_fondo_fattura_capiente](funzioni/fn_check_fondo_fattura_capiente.md) — (latest review 15-08-2026)
 - [fn_check_listino_provenienza](funzioni/fn_check_listino_provenienza.md) — (rev 2026-10-16, brief `brief-db-coerenza-listino-della-riga-di-commessa`, decisioni di Tid)
 - [fn_check_listino_provenienza_emittente](funzioni/fn_check_listino_provenienza_emittente.md)
 - [fn_check_rollback_step_automatico](funzioni/fn_check_rollback_step_automatico.md)
@@ -556,7 +555,7 @@ search:
 - [vw_fattura_righe_lista](views/vw_fattura_righe_lista.md) — (vista nata il 2026-09-28, `20260928-28`)
 - [vw_fatture_lista](views/vw_fatture_lista.md)
 - [vw_fatture_scadenze_lista](views/vw_fatture_scadenze_lista.md) — (rev 2026-09-17)
-- [vw_fondi_fattura_da_decidere](views/vw_fondi_fattura_da_decidere.md) — (latest review 15-08-2026)
+- [vw_fondi_fattura_da_decidere](views/vw_fondi_fattura_da_decidere.md) — (latest review 15-12-2026)
 - [vw_listini_righe_azioni](views/vw_listini_righe_azioni.md)
 - [vw_listini_versioni_azioni](views/vw_listini_versioni_azioni.md)
 - [vw_lotti_congelati_con_gruppi_in_errore](views/vw_lotti_congelati_con_gruppi_in_errore.md)

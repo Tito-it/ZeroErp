@@ -319,7 +319,10 @@ BEGIN
     RETURNING id, codice INTO v_nuova_id, v_nuova_codice;
 
     -- =========================================================
-    -- 6) SECONDA PASSATA: storno e destinazioni
+    -- 6) SECONDA PASSATA: prima gli storni di TUTTE le righe, poi le
+    --    destinazioni. ⚠️ Riga per riga, lo scambio di due incassi
+    --    si fermerebbe sulla capienza: la prima destinazione
+    --    troverebbe la rata dell'altra ancora piena.
     -- =========================================================
     FOR v_elem IN SELECT e FROM jsonb_array_elements(p_ripensamenti) e
     LOOP
@@ -367,8 +370,15 @@ BEGIN
                 v_riga.id, 'STORNO');
             v_create := v_create + 1;
         END IF;
+    END LOOP;
 
-        -- Le DESTINAZIONI.
+    -- Le DESTINAZIONI, a spazio liberato.
+    FOR v_elem IN SELECT e FROM jsonb_array_elements(p_ripensamenti) e
+    LOOP
+        SELECT cr.* INTO v_riga
+          FROM pagamenti.vendite_contabili_righe cr
+         WHERE cr.id = (v_elem ->> 'contabile_riga_id')::bigint;
+
         FOR v_dest IN SELECT d FROM jsonb_array_elements(v_elem -> 'destinazioni') d
         LOOP
             v_tipo := v_dest ->> 'tipo';

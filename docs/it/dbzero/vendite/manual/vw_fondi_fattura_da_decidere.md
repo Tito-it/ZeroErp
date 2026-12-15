@@ -5,7 +5,7 @@
 > **Le due regole che la vista NON riscrive:**
 >
 > • [vendite.fn_fondo_fattura_proponibile](/dbzero/vendite/funzioni/fn_fondo_fattura_proponibile) — la proposta, la stessa che usa il giro di fatturazione
-> • [vendite.fn_check_fondo_fattura_capiente](/dbzero/vendite/funzioni/fn_check_fondo_fattura_capiente) — la capienza, la stessa che usa l'applicazione
+> • [script.fn_check_importo_in_capienza](/dbzero/script/funzioni/fn_check_importo_in_capienza) — la capienza, la stessa che usa l'applicazione
 >
 > **Tabelle:**
 >
@@ -17,7 +17,7 @@
 ---
 
 ### 🎯 Scopo Principale
-(latest review 15-08-2026)
+(latest review 15-12-2026)
 
 **I casi di fondo fattura che chiedono una persona.**
 
@@ -42,7 +42,7 @@ aggiungono, i saldi si leggono, le decisioni le prende una persona.*
 
 Ed è anche il motivo per cui la vista **non riscrive nessuna regola**: la
 proposta la dà `fn_fondo_fattura_proponibile` — la stessa funzione da cui il giro
-notturno prende l'importo che scrive — e la capienza `fn_check_fondo_fattura_capiente`,
+notturno prende l'importo che scrive — e la capienza `script.fn_check_importo_in_capienza`,
 la stessa che decide se un fondo si applica. Così l'elenco non può raccontare una
 cosa diversa da quello che il sistema fa.
 

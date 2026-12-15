@@ -61,7 +61,7 @@ dallo stesso criterio cose opposte**:
 | `fn_applica_cancellazione_fondo_fattura`, la primitiva del gesto (la chiamano `fn_cancella_fondo_fattura` e l'annullo di una sistemazione) | **rifiuta e lo dice** (`E_…`) | è il gesto di **una persona** su **un** atto, e lì il silenzio è il difetto |
 
 > ℹ️ È la «regola del 2», già applicata due volte in questo cantiere
-> (`fn_saldo_sorgente_fondo`, `fn_check_fondo_fattura_capiente`).
+> (`fn_saldo_sorgente_fondo`, `script.fn_check_importo_in_capienza`).
 
 ---
 

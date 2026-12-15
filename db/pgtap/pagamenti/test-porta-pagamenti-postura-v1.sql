@@ -36,7 +36,7 @@
 --    2) l'app non inserisce, non aggiorna e non cancella nessuna delle dieci, nemmeno una colonna
 --    3) i tre building block riservati (la nascita della distinta, il nucleo della
 --       registrazione): non eseguibili dall'app ne' da PUBLIC
---    4) i nove verbi: eseguibili dall'app, non da PUBLIC
+--    4) i nove verbi e la lettura della capienza: eseguibili dall'app, non da PUBLIC
 --    5) un INSERT diretto di un movimento: permesso negato (42501)
 --    6) un UPDATE diretto di un atto di sistemazione: permesso negato (42501)
 --    7) un DELETE diretto di una riga della matrice: permesso negato (42501)
@@ -111,6 +111,7 @@ SELECT is(
                       'pagamenti.fn_modifica_distinta'::regproc,
                       'pagamenti.fn_cambia_stato_distinta'::regproc,
                       'pagamenti.fn_ripensa_righe'::regproc,
+                      'pagamenti.fn_get_ripensamento_fuori_capienza'::regproc,
                       'pagamenti.fn_chiudi_scartata'::regproc,
                       'vendite.fn_sync_contabili_fondo_fattura'::regproc)
         AND (NOT has_function_privilege('zeroerp_app', p.oid, 'EXECUTE')
@@ -118,7 +119,7 @@ SELECT is(
              OR EXISTS (SELECT 1 FROM aclexplode(p.proacl) a
                          WHERE a.grantee = 0 AND a.privilege_type = 'EXECUTE'))),
     NULL,
-    '4) i nove verbi: eseguibili dall''app, non da PUBLIC');
+    '4) i nove verbi e la lettura della capienza: eseguibili dall''app, non da PUBLIC');
 
 SELECT is(
     pg_temp.sqlstate('INSERT INTO pagamenti.vendite_movimenti (contabile_riga_id) SELECT 1 WHERE false'),

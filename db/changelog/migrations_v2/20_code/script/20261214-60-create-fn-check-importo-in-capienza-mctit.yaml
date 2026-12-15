@@ -1,0 +1,59 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA REGOLA DELLA CAPIENZA HA UNA SEDE SOLA: script.fn_check_importo_in_capienza
+#   Brief: brief-db-revisione-pagamenti §14.22, §14.23 (D-R3-3 (a)).
+#
+#   La regola era scritta due volte: vendite.fn_check_fondo_fattura_capiente per
+#   i fondi e pagamenti.fn_check_importo_in_capienza per le rate. Qui nasce la
+#   sede comune; i lettori vi passano, e le due copie si ritirano, in
+#   20261214-61 (pagamenti) e 20261214-62 (vendite).
+#   EXECUTE all'app: dai privilegi di default su dev, dal loop ci_apply da zero.
+#   pgTAP: test-fn-check-importo-in-capienza-v1.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261214-60-create-fn-check-importo-in-capienza-mctit.yaml
+
+  - changeSet:
+      id: 20261214-60-create-fn-check-importo-in-capienza
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        La regola della capienza (stesso verso del residuo, e non oltre) nasce in script, per rate e fondi.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_check_importo_in_capienza(
+                  -- NUDI di proposito: due importi di domini diversi (la riga di una distinta e la
+                  -- sua rata, l'atto di un fondo e la sua sorgente), non il riflesso di una colonna.
+                  p_importo numeric,
+                  p_residuo numeric)
+              RETURNS boolean
+              LANGUAGE sql
+              IMMUTABLE
+              AS $function$
+              -- Scopo: la regola della capienza, in un posto solo: un importo va nel verso di cio'
+              --        che resta e non lo scavalca. Segno e valore assoluto, mai un confronto nudo:
+              --        su un documento a credito il residuo e' negativo. Residuo zero = nessuno spazio.
+              SELECT sign(p_importo) = sign(p_residuo) AND abs(p_importo) <= abs(p_residuo);
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_check_importo_in_capienza(numeric, numeric) IS
+                  'La regola della capienza: vero se l''importo va nel verso di cio'' che resta e non lo scavalca. Segno e valore assoluto, quindi vale per fatture e note di credito senza nominarle; con residuo zero nessun importo diverso da zero ci sta. Risponde NULL se manca un argomento, e chi la chiama decide che cosa vuol dire: il guard della rata tace, perche'' un importo mancante lo rifiuta il NOT NULL della colonna; la lettura del ripensamento e i due lettori dei fondi lo prendono come «non ci sta». Predicato puro: riceve due numeri, non legge tabelle. La leggono pagamenti.trgfn_vendite_contabili_righe_guard_rata, pagamenti.fn_get_ripensamento_fuori_capienza, vendite.fn_applica_fondi_fattura e vendite.vw_fondi_fattura_da_decidere.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_check_importo_in_capienza(numeric, numeric);
