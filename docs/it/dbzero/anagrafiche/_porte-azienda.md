@@ -1,6 +1,6 @@
 ### 🚪 Le porte delle aziende
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 
 Un cliente non sceglie l'azienda di cui è cliente: la dice l'indirizzo da cui entra. Ogni azienda ha le sue
 **porte** (`anagrafiche.emittenti_fiscali_porte`), uno o più indirizzi: un nome a sé, oppure un nome condiviso
@@ -53,16 +53,19 @@ Senza porta principale l'invito di un cliente non parte (`E_AZIENDA_SENZA_PORTA`
 
 Le porte le scrivono due verbi `SECURITY DEFINER` del super admin, che controllano il permesso prima di ogni altra
 cosa: `anagrafiche.fn_crea_porta_emittente` apre una porta accesa, `anagrafiche.fn_modifica_porta_emittente` ne
-corregge l'indirizzo, la accende o la spegne e ne decide il titolo di principale. Tutti e due prendono un lucchetto
-sull'azienda, così la principale la sceglie una scrittura alla volta. All'applicazione resta la lettura.
+corregge l'indirizzo, la accende o la spegne e ne decide il titolo di principale. All'applicazione resta la
+lettura.
+
+I due verbi prendono i lucchetti nello stesso ordine: l'azienda, poi (in modifica) la porta, poi l'indirizzo.
+
+* Il lucchetto sull'**azienda** fa scegliere la principale a una scrittura alla volta.
+* Il lucchetto di transazione sull'**indirizzo**, nella forma della chiave del confronto
+  (`anagrafiche.fn_chiave_lucchetto_porta_indirizzo`), si prende prima del controllo dell'occupato. Due aziende che
+  aprono insieme lo stesso indirizzo, o due modifiche che ci portano due porte di aziende diverse, si mettono in
+  fila: la seconda aspetta il COMMIT della prima, vede la sua porta e riceve `E_PORTA_INDIRIZZO_OCCUPATO`.
+
+⚠️ Una modifica che lascia un indirizzo lo tiene fino al suo COMMIT: un'apertura concorrente di quell'indirizzo lo
+vede ancora occupato, e riceve `E_PORTA_INDIRIZZO_OCCUPATO`. Il rifiuto è prudente: riprovata dopo, passa.
 
 La tabella non ha row level security: un indirizzo non è un dato del cliente. Ha lo storico, che legge chi legge
 le porte.
-
-#### ⚠️ Che cosa oggi non copre
-
-Il lucchetto dei verbi è sull'azienda, non sull'indirizzo. Due aperture concorrenti dello stesso indirizzo per due
-aziende diverse passano tutte e due il controllo dell'occupato; la seconda si ferma sull'indice unico, e riceve
-l'errore del database (`23505`) invece di `E_PORTA_INDIRIZZO_OCCUPATO`. Lo stesso vale per due modifiche, o per una
-modifica e un'apertura, che portano due porte di aziende diverse sullo stesso indirizzo. Due porte con lo stesso
-indirizzo non nascono mai.

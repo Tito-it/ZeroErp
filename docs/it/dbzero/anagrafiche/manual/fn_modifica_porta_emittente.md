@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_modifica_porta_emittente`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -14,6 +14,7 @@
 > * [script.fn_guard_super_admin](/dbzero/script/funzioni/fn_guard_super_admin) — il permesso
 > * [script.fn_porta_url_canonico](/dbzero/script/funzioni/fn_porta_url_canonico) · [script.fn_porta_indirizzo_canonico](/dbzero/script/funzioni/fn_porta_indirizzo_canonico) — le due forme dell'indirizzo
 > * [script.fn_url_porta_principale](/dbzero/script/funzioni/fn_url_porta_principale) — il link dell'azienda, che segue la principale
+> * [anagrafiche.fn_chiave_lucchetto_porta_indirizzo](/dbzero/anagrafiche/funzioni/fn_chiave_lucchetto_porta_indirizzo) — il lucchetto dell'indirizzo, in comune coi due verbi
 > * [anagrafiche.fn_crea_porta_emittente](/dbzero/anagrafiche/funzioni/fn_crea_porta_emittente) — l'altro verbo delle porte
 >
 > Guide:
@@ -44,8 +45,14 @@ Senza differenze il verbo non scrive: niente riga nuova nello storico per un sal
 
 ### I lucchetti nell'ordine dell'apertura
 
-Il verbo legge l'azienda della porta, che non cambia, e blocca prima l'azienda e poi la porta: lo stesso ordine del
-verbo che apre, così i due non si aspettano a vicenda.
+Il verbo legge l'azienda della porta, che non cambia, e blocca prima l'azienda, poi la porta, poi l'indirizzo
+nuovo con un lucchetto di transazione nella forma della chiave del confronto
+(`anagrafiche.fn_chiave_lucchetto_porta_indirizzo`), prima del controllo dell'occupato. È l'ordine del verbo che
+apre, così i due non si aspettano a vicenda; e due porte di aziende diverse portate insieme sullo stesso indirizzo
+si mettono in fila: la seconda riceve `E_PORTA_INDIRIZZO_OCCUPATO`.
+
+⚠️ Una modifica che lascia un indirizzo lo tiene fino al suo COMMIT: un'apertura concorrente di quell'indirizzo lo
+vede ancora occupato, e riceve `E_PORTA_INDIRIZZO_OCCUPATO`. Il rifiuto è prudente: riprovata dopo, passa.
 
 ---
 
@@ -67,11 +74,14 @@ verbo che apre, così i due non si aspettano a vicenda.
 * `db/pgtap/anagrafiche/test-porte-url-principale-v1.sql` (5, 8, 9, 11-13) — una sola firma del verbo; il titolo
   che si sposta e il link che lo segue; spegnere la principale le toglie il titolo; riaccendere non lo ridà, e falso
   lo toglie; spenta e principale insieme; uno schema non web.
+* `db/pgtap/anagrafiche/test-porte-lucchetto-indirizzo-v1.sql` (3) — il lucchetto dell'indirizzo viene dopo quello
+  della porta e prima del controllo dell'occupato.
 
 ---
 
 ### Note di migrazione
 
+* 2026-12-15 — prende il lucchetto dell'indirizzo dopo quello della porta e prima del controllo dell'occupato.
 * 2026-12-04 — scrive l'url pubblico e decide il titolo di principale; una sola firma.
 * 2026-12-03 — nasce.
 

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_clienti_sync_pdp`
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -14,6 +14,7 @@
 >
 > * [anagrafiche.trgfn_clienti_sync_utility_from_ba](/dbzero/anagrafiche/funzioni/trgfn_clienti_sync_utility_from_ba) — il PDP obbligatorio e della stessa utility
 > * [anagrafiche.trgfn_clienti_guard_pdp_in_servizio](/dbzero/anagrafiche/funzioni/trgfn_clienti_guard_pdp_in_servizio) — il PDP copiato non è staccato né dismesso; legge la copia, quindi viene dopo
+> * [anagrafiche.trgfn_istanze_utilities_ricalcola_catena](/dbzero/anagrafiche/funzioni/trgfn_istanze_utilities_ricalcola_catena) — porta ai clienti il primo PDP dell'istanza
 
 ---
 
@@ -40,10 +41,11 @@ dell'istanza, non un'istanza diversa.
 
 ---
 
-### ⚠️ Che cosa oggi non copre
+### Il PDP dell'istanza che cambia
 
-* **Un cambio di PDP dell'istanza arriva al cliente solo alla sua prossima scrittura.** Fino ad allora il
-  cliente tiene il PDP di prima, e con lui il vincolo di esclusione e la catena delle istanze.
+Un'istanza con un cliente riceve solo il suo primo PDP (`E_ISTANZA_PDP_CON_CLIENTE`). Quando succede, il trigger delle
+istanze (`anagrafiche.trgfn_istanze_utilities_ricalcola_catena`) scrive subito i suoi clienti: la copia non aspetta la
+loro prossima scrittura. È l'unico momento in cui il PDP di un cliente cambia, e la catena la ricalcola quel trigger.
 
 ---
 

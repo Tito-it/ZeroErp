@@ -1,6 +1,6 @@
 # Guida — Generazione di un Cliente
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -540,7 +540,7 @@ Dei trigger del collegamento, quello che tocca i clienti:
 | [`trgfn_clienti_sync_pdp`](/dbzero/anagrafiche/funzioni/trgfn_clienti_sync_pdp) | BEFORE INSERT/UPDATE | Copia `pdp_id` dall'istanza |
 | [`trgfn_clienti_sync_utility_from_ba`](/dbzero/anagrafiche/funzioni/trgfn_clienti_sync_utility_from_ba) | BEFORE INSERT/UPDATE | Ruolo e utility dal BA (via [`script.fn_cliente_dal_billing_account`](/dbzero/script/funzioni/fn_cliente_dal_billing_account)); PDP obbligatorio se la utility lo richiede, e della stessa utility |
 | [`trgfn_clienti_guard_pdp_in_servizio`](/dbzero/anagrafiche/funzioni/trgfn_clienti_guard_pdp_in_servizio) | BEFORE INSERT/UPDATE (fase z20, dopo `sync_pdp`) | Il cliente non nasce, non cambia PDP e non si attiva su un PDP staccato o dismesso (`E_PDP_FUORI_SERVIZIO`) |
-| [`trgfn_clienti_ricalcola_catena_istanze`](/dbzero/anagrafiche/funzioni/trgfn_clienti_ricalcola_catena_istanze) | AFTER INSERT; AFTER UPDATE se cambiano data di attivazione, stato o PDP; AFTER DELETE | Ricalcola la catena dei subentri a cui il cliente appartiene (sotto, «Catena trigger del subentro») |
+| [`trgfn_clienti_ricalcola_catena_istanze`](/dbzero/anagrafiche/funzioni/trgfn_clienti_ricalcola_catena_istanze) | AFTER INSERT; AFTER UPDATE se cambiano data di attivazione o stato; AFTER DELETE | Ricalcola la catena dei subentri a cui il cliente appartiene (sotto, «Catena trigger del subentro»). Non scatta sul PDP: è la copia di quello dell'istanza, e lo ricalcola il trigger dell'istanza |
 | `dbops.trgfn_child_requires_active_parent` | AFTER INSERT/UPDATE, alla conferma | Il PDP e il termine di pagamento del cliente sono attivi |
 | [`trgfn_clienti_guard_chiave_unica`](/dbzero/anagrafiche/funzioni/trgfn_clienti_guard_chiave_unica) | AFTER INSERT/UPDATE, alla conferma | Un cliente manuale per soggetto, servizio e azienda (`E_CLIENTE_STESSA_CHIAVE`) |
 
@@ -598,7 +598,7 @@ Quando si crea un nuovo cliente sullo stesso PDP dopo la chiusura del precedente
 
 **Passo 1** — `trgfn_clienti_ricalcola_catena_istanze` (AFTER su clienti)
 Ricalcola la catena **intera**, non il solo anello del cliente toccato. Un anello è un'istanza con un cliente che è o è stato una fornitura (attivo, sospeso, chiuso: non il pre-contrattuale né l'annullato); in ordine di attivazione, ogni istanza ha per precedente quella attivata subito prima, e le altre istanze del perimetro restano senza precedente. Il perimetro è il PDP; su un'istanza fittizia, senza PDP, è la chiave soggetto + servizio + azienda. Il calcolo vede anche i clienti di altre aziende sullo stesso PDP, che chi lavora non vede: il PDP è un luogo fisico.
-Si ricalcola quando un cliente nasce, cambia data di attivazione o stato (anche quando si annulla), cambia PDP o viene cancellato; quando un'istanza entra o esce dalle fittizie o riceve il suo primo PDP; quando il billing account di un cliente manuale cambia azienda. Un'istanza che ha un cliente non cambia PDP ([`E_ISTANZA_PDP_CON_CLIENTE`](/dbzero/anagrafiche/funzioni/fn_guard_istanza_pdp_con_cliente)): la fornitura su un altro punto è un'istanza nuova.
+Si ricalcola quando un cliente nasce, cambia data di attivazione o stato (anche quando si annulla) o viene cancellato; quando un'istanza entra o esce dalle fittizie o riceve il suo primo PDP (il PDP del cliente è la copia di quello dell'istanza, e la catena la ricalcola il trigger dell'istanza, non quello del cliente); quando il billing account di un cliente manuale cambia azienda. Un'istanza che ha un cliente non cambia PDP ([`E_ISTANZA_PDP_CON_CLIENTE`](/dbzero/anagrafiche/funzioni/fn_guard_istanza_pdp_con_cliente)): la fornitura su un altro punto è un'istanza nuova.
 
 **Passo 2** — `trgfn_iu_clone_catasto_from_parent` (AFTER INSERT con la precedente, o UPDATE che cambia `parent_istanza_id`, su istanze)
 Quando nasce il legame con l'istanza precedente, la nuova istanza ha un indirizzo e non ha ancora un catasto, clona i dati catastali dall'istanza precedente. Il catasto non e mai condiviso: viene sempre duplicato.

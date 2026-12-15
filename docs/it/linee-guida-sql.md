@@ -1,6 +1,6 @@
 **Best Practice e Convenzioni**
 
-> **Ultimo aggiornamento**: 11 dicembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 >
 > 👀 **Vedi anche:**   
 > Per come applicare queste best practice nelle migrazioni, consulta il documento  
@@ -472,13 +472,28 @@ dei padri cancellati.
 **Serializzare con un lock advisory.** Quando due chiamate concorrenti non devono leggere lo stesso
 valore (un progressivo, un «trova o crea»), la madre prende un lock di transazione:
 
-* **Sempre la forma a due argomenti**:
-  `pg_advisory_xact_lock(hashtext('<schema.funzione o risorsa>'), hashtext(<chiave>::text))`. Il
-  primo è lo spazio dei nomi, il secondo il perimetro serializzato. La forma a un argomento
-  condivide un solo spazio fra tutte le funzionalità che la usano, e una collisione di hash ne
-  bloccherebbe due senza relazione. `hashtext` va su **entrambi**: la firma è
-  `(integer, integer)`, una chiave `bigint` passata nuda dà `42883` alla prima chiamata e un cast
-  `::int` fallisce oltre il dominio.
+* **La chiave separa sempre lo spazio dei nomi dal perimetro**, in una di due forme:
+  * **due argomenti**, quando la chiave la scrive una funzione sola:
+    `pg_advisory_xact_lock(hashtext('<schema.funzione o risorsa>'), hashtext(<chiave>::text))`. Il primo è
+    lo spazio dei nomi, il secondo il perimetro serializzato. `hashtext` va su **entrambi**: la firma è
+    `(integer, integer)`, una chiave `bigint` passata nuda dà `42883` alla prima chiamata e un cast
+    `::int` fallisce oltre il dominio;
+  * **un argomento a 64 bit**, quando la stessa chiave serve a più funzioni o si prendono più lucchetti in
+    ordine: una funzione `IMMUTABLE` che rende `hashtextextended('<schema.risorsa>:' || <chiave>::text, 0)`
+    (per esempio `anagrafiche.fn_chiave_lucchetto_catena_pdp`). Il prefisso è lo spazio dei nomi, e ogni
+    risorsa ha il suo. ⛔ La chiave non si ricopia nei corpi: due copie che divergono non si incontrano
+    più, senza errore.
+
+  ⛔ Vietato un argomento senza prefisso (un id nudo, `hashtext(<chiave>)`): tutte le funzionalità
+  condividono quello spazio, e due senza relazione si bloccano a vicenda.
+* **Chi serializza su una riga che esiste blocca la riga**, non una chiave: `FOR KEY SHARE` o
+  `FOR NO KEY UPDATE` sul padre. Un `UPDATE` blocca la sua riga **prima** dei trigger `BEFORE`, e la FK
+  blocca il padre a fine istruzione: un lucchetto consultivo preso in mezzo si incrocia con quello di
+  riga (`40P01`). ⚠️ Un lucchetto di riga chiede il privilegio di `UPDATE` e passa dalle policy di
+  modifica: su una tabella in RLS, dentro una funzione `INVOKER`, la riga che chi scrive non può
+  modificare non si trova.
+* **Più lucchetti in un'istruzione si prendono tutti nello stesso ordine**, calcolato dalla chiave e non
+  dall'id di chi li chiede.
 * ⛔ **Ciò che il controllo legge sta tutto dentro la chiave del lock.** Un lock più stretto della
   lettura non serializza niente: due transazioni prendono lock diversi, leggono lo stesso valore e
   passano entrambe (una chiave per anno, con un controllo di monotonia che legge attraverso gli

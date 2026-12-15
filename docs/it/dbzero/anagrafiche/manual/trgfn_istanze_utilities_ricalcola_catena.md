@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_istanze_utilities_ricalcola_catena`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -12,6 +12,7 @@
 > Approfondimento funzioni:
 >
 > * [anagrafiche.fn_prendi_lucchetti_catena](/dbzero/anagrafiche/funzioni/fn_prendi_lucchetti_catena) — prende più lucchetti in ordine
+> * [anagrafiche.fn_lucchetti_catena_clienti_istanza](/dbzero/anagrafiche/funzioni/fn_lucchetti_catena_clienti_istanza) — le chiavi dei lucchetti dei clienti di un'istanza
 > * [anagrafiche.fn_ricalcola_catena_dell_istanza](/dbzero/anagrafiche/funzioni/fn_ricalcola_catena_dell_istanza) — sceglie il perimetro dall'istanza
 > * [anagrafiche.fn_ricalcola_catena_istanze_pdp](/dbzero/anagrafiche/funzioni/fn_ricalcola_catena_istanze_pdp) — la catena di un PDP
 > * [anagrafiche.fn_ricalcola_catena_istanze_chiave](/dbzero/anagrafiche/funzioni/fn_ricalcola_catena_istanze_chiave) — la catena di una chiave del cliente manuale
@@ -34,16 +35,17 @@ PDP o entra o esce dalle fittizie, che riallinea i clienti dell'istanza e le cat
 ### Che cosa fa, in ordine
 
 1. Prende **tutti** i lucchetti che userà, in ordine (`anagrafiche.fn_prendi_lucchetti_catena`): il PDP
-   lasciato, il PDP nuovo e, se l'istanza era o è fittizia, la chiave dei suoi clienti. Due istanze che si
-   scambiano il PDP non si aspettano a vicenda.
+   lasciato, il PDP nuovo e, se l'istanza era o è fittizia, le chiavi dei suoi clienti, lette da
+   `anagrafiche.fn_lucchetti_catena_clienti_istanza`. Due istanze che si scambiano il PDP non si aspettano a
+   vicenda.
 2. Se il PDP cambia, lo copia sui clienti dell'istanza. Con un cliente, il guard dell'istanza lascia passare
    solo il primo PDP: la copia riallinea il cliente di un'istanza nata senza.
 3. Se l'istanza esce dalle fittizie, ricalcola la chiave che lascia.
 4. Se l'istanza lascia un PDP, ricalcola la catena di quel PDP.
 5. Ricalcola la catena in cui l'istanza sta adesso (`anagrafiche.fn_ricalcola_catena_dell_istanza`).
 
-I clienti aggiornati al passo 2 fanno scattare il loro trigger della catena, che ricalcola gli stessi
-perimetri sotto gli stessi lucchetti e non trova niente da cambiare.
+La copia del passo 2 non fa scattare il trigger della catena dei clienti, che non guarda il PDP: i passi 4 e 5
+coprono i due perimetri, il PDP lasciato e la catena nuova. È l'unico punto in cui il PDP di un cliente cambia.
 
 ---
 
@@ -67,11 +69,15 @@ Nessuno suo: quelli delle funzioni del ricalcolo.
 * `db/pgtap/anagrafiche/test-catena-istanze-v1.sql` (27, 29-30) — l'istanza che esce dalle fittizie perde il precedente; quella che entra si
   aggancia alla chiave.
 * `db/pgtap/anagrafiche/test-catena-istanze-v1.sql` (33) — l'istanza che passa da un PDP a un altro tiene i lucchetti dei due PDP.
+* `db/pgtap/anagrafiche/test-catena-lucchetti-prima-v1.sql` (2, 5) — il trigger del cliente non ricalcola più il PDP lasciato, perché lo fa questo;
+  le chiavi dei clienti si leggono dalla funzione condivisa, prima di scrivere.
 
 ---
 
 ### Note di migrazione
 
+* 2026-12-15 — le chiavi dei clienti per i lucchetti le legge `anagrafiche.fn_lucchetti_catena_clienti_istanza`, al
+  posto della lettura nel corpo; la copia del PDP sui clienti non fa più scattare il loro trigger della catena.
 * 2026-12-01 — la catena si ricalcola intera, da tutte le righe del perimetro, e prende il posto del
   calcolo del solo anello toccato (`trgfn_clienti_set_parent_istanza`, ritirata).
 

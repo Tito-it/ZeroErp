@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.istanze_utilities`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -116,7 +116,7 @@ database dai clienti che sono o sono stati una fornitura, in fila per prima atti
 dell'istanza. Un'istanza vera senza PDP, o senza clienti, resta senza precedente, e un'istanza non può essere
 la precedente di sé stessa (`chk_istanze_utilities_parent_non_se_stessa`).
 
-Il ricalcolo scatta dai clienti (nascita, data di attivazione, stato, PDP, cancellazione), dall'istanza
+Il ricalcolo scatta dai clienti (nascita, data di attivazione, stato, cancellazione), dall'istanza
 (cambio di PDP, ingresso o uscita dalle fittizie) e dal collegamento del billing account all'azienda. Il
 racconto intero, coi perimetri, i trigger e i lucchetti, sta nella scheda di
 [anagrafiche.fn_ricalcola_catena_dell_istanza](/dbzero/anagrafiche/funzioni/fn_ricalcola_catena_dell_istanza).

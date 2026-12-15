@@ -75,8 +75,9 @@ un''istanza del PDP con almeno un cliente con periodo in uno stato di fornitura
 per id, ognuno ha per padre l''istanza che lo precede. Le altre istanze del PDP restano senza
 padre. Scrive solo dove il padre cambia. SECURITY DEFINER: il PDP e'' fisico, e il cliente di
 un''altra azienda e'' un anello anche se chi scrive non lo vede. Un lucchetto di transazione per
-PDP serializza i ricalcoli. Il PDP mancante risponde E_SCRIPT_CHIAMATA_NON_VALIDA. La chiama
-anagrafiche.fn_ricalcola_catena_dell_istanza.';
+PDP serializza i ricalcoli. Il PDP mancante risponde E_SCRIPT_CHIAMATA_NON_VALIDA. La chiamano
+anagrafiche.fn_ricalcola_catena_dell_istanza e il trigger dell''istanza
+(anagrafiche.trgfn_istanze_utilities_ricalcola_catena), per il PDP che l''istanza lascia.';
 ```
 
 </div>

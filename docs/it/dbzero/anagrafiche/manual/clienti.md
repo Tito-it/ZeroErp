@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.clienti`
 
-> **Ultimo aggiornamento**: 3 dicembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -89,7 +89,8 @@ di «cliente presente» per tutto il modello:
   `anagrafiche.fn_cliente_del_pdp` (quale cliente), letti dal periodo, il giorno che si chiede;
 * **la catena delle istanze**: l'istanza di un cliente punta a quella del cliente che l'ha preceduto
   (`anagrafiche.trgfn_clienti_ricalcola_catena_istanze`, che la ricalcola intera a ogni nascita, cambio di
-  data di attivazione, stato o PDP, e cancellazione).
+  data di attivazione o stato, e cancellazione). Il PDP del cliente è la copia di quello dell'istanza: quando
+  cambia, la catena la ricalcola il trigger dell'istanza.
 
 ---
 
@@ -194,6 +195,8 @@ passano da funzioni `SECURITY DEFINER`.
 * 2026-11-30 — il periodo comprende il giorno di chiusura (prima lo escludeva, e il subentro lasciava un
   giorno senza cliente): i periodi dei clienti chiusi sono stati ricalcolati. Un cliente non nasce più
   annullato; il trigger del ruolo cliente è ritirato.
+* 2026-12-15 — il trigger della catena non scatta più sul cambio di PDP del cliente, che è la copia di quello
+  dell'istanza.
 
 ---
 

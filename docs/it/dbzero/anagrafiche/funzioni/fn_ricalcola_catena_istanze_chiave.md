@@ -78,8 +78,11 @@ anagrafiche.fn_clienti_stessa_chiave, dalla prima attivazione; ordinate per quel
 ognuna ha per padre l''istanza che la precede. Le altre istanze fittizie dei clienti della chiave
 restano senza padre. Scrive solo dove il padre cambia. SECURITY DEFINER: clienti e billing account
 sono in RLS. Un lucchetto di transazione per chiave serializza i ricalcoli. Una chiave incompleta
-risponde E_SCRIPT_CHIAMATA_NON_VALIDA. La chiamano anagrafiche.fn_ricalcola_catena_dell_istanza e
-il trigger del collegamento all''azienda del billing account.';
+risponde E_SCRIPT_CHIAMATA_NON_VALIDA. La chiamano anagrafiche.fn_ricalcola_catena_dell_istanza, il
+trigger dell''istanza che esce dalle fittizie (anagrafiche.trgfn_istanze_utilities_ricalcola_catena),
+quello del collegamento all''azienda del billing account
+(anagrafiche.trgfn_efba_ricalcola_catena_istanze) e quello del cliente tolto da un''istanza senza PDP
+(anagrafiche.trgfn_clienti_ricalcola_catena_istanze).';
 ```
 
 </div>
