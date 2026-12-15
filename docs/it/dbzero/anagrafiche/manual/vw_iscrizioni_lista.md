@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `anagrafiche.vw_iscrizioni_lista`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -38,8 +38,8 @@ l'esito.
   soggetto da cui leggerli.
 * `stato_key` e `motivo_key` sono le chiavi di traduzione dei due codici; `motivo_key` c'è solo dove c'è il codice.
   Accanto, `motivo_rifiuto` è il testo che l'operatore ha scritto rifiutando.
-* `soggetto_id` e `cliente_id` sono l'esito: il soggetto creato o agganciato, e il cliente quando la conferma ne ha
-  creato uno.
+* `soggetto_id` e `cliente_id` sono l'esito: il soggetto creato o agganciato, e il cliente solo quando la conferma
+  lo ha creato. Un cliente che c'era già non si scrive, e `cliente_id` resta vuoto.
 
 Le colonne delle azioni non stanno qui: le dice `anagrafiche.vw_iscrizioni_azioni`, per chiave di riga.
 
@@ -64,6 +64,8 @@ una di quelle righe, con la colonna vuota.
 
 ### Note di migrazione
 
+* 2026-12-15 — la descrizione nel catalogo dice che il cliente c'è solo quando la conferma l'ha creato, non quando
+  ne aggancia uno che c'era già. Il comportamento non cambia.
 * 2026-12-08 — nasce, come sorgente della lista configurabile delle domande.
 
 ---

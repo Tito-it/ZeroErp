@@ -1,6 +1,6 @@
 # Guida — Il catasto delle istanze
 
-> **Ultimo aggiornamento**: 1 dicembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -110,7 +110,7 @@ cliente uscente, poi l'applicazione crea l'istanza nuova, col PDP e il civico, e
 database fa il resto da sé.
 
 ```text
-scrittura del cliente nuovo (INSERT, o UPDATE di stato, data di attivazione o PDP)
+scrittura del cliente nuovo (INSERT, o UPDATE di stato o data di attivazione)
   │
   ▼
 trgfn_clienti_ricalcola_catena_istanze    AFTER, su clienti

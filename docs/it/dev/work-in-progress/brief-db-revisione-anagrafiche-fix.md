@@ -1,8 +1,9 @@
 # Brief DB — `anagrafiche`: i difetti emersi scrivendo le pagine mancanti
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-14
+## ⏭️ Chi riparte — aggiornato al 2026-12-15
 
-**Riparte: la sessione DB col lotto 6 (D5, D6: F3, F4, F5, F12, F13 e il resto di F7). In parallelo il team BE/FE con le richieste del §7.5 e del §7.6 (righe 6-sexies e 6-decies).
+**Riparte: il team BE/FE con le richieste del §7.5 e del §7.6 (righe 6-sexies e 6-decies); lato DB il debito residuo sulle chiavi dei lucchetti (riga 6-terdecies, §7.8), in una sessione nuova e col via di Tid, e la corsa a due sessioni per F4 e F5 (riga 6-duodecies).
+Il lotto 6 (D5, D6: F3, F4, F5, F12, F13 e il resto di F7: `20261214-50` … `-55`, §7.7) è scritto, provato, verificato con `/verifica-db`, applicato su dbdev coi pgTAP verdi e la doc rigenerata, e committato il 2026-12-15.
 Il lotto 5 (D1, D8, D9: `20261214-47` e `-48`, §7.6) è scritto, provato, verificato con `/verifica-db`, applicato su dbdev coi pgTAP verdi come app e la doc rigenerata, e committato il 2026-12-14; con lui `test-funzioni-interne-riservate-v1` diventa verde.
 Il lotto 4 (D3, D4, D7: `20261214-39` … `-43` e `-46`, §7.5) è scritto, provato, verificato con `/verifica-db`,
 applicato su dbdev coi pgTAP verdi come app e la doc rigenerata, e committato il 2026-12-14. I lotti 1 … 3 sono
@@ -27,7 +28,10 @@ punti del §3 sono verificati.
 | 4-quater | ~~team BE/FE~~ | ~~La richiesta del §6.4: l'elenco generato dei codici e chi aspetta `E_CODICE_NON_MODIFICABILE` su quelle colonne~~ ✅ 2026-12-14, committata in `fba74400a` | §6.4 | — |
 | 4 | ~~sessione DB~~ | ~~I non verificati del §3: verificarli sul catalogo e correggere la documentazione dove regge~~ ✅ 2026-12-14, da committare | §3 | — |
 | 5 | ~~sessione DB~~ | ~~Ogni difetto del §2 riprodotto con un caso costruito in un pgTAP, prima di scriverne la correzione~~ ✅ 2026-12-14: F1, F2, F8, F9, F10, F11 riprodotti, F7 verificato sul catalogo; F3, F4, F5, F12, F13 si provano col giro (D5, D6) | §2.1 | — |
-| 6 | sessione DB | Il giro di codice, a lotti (§7): lotti 1 (F1), 2 (D2: F9, F10) e 3 (F2, F11) scritti, provati, applicati e verificati il 2026-12-14; lotti 4 (D3, D4, D7) e 5 (D1, D8, D9) scritti, provati, applicati, verificati e committati il 2026-12-14; poi il lotto 6 | §7 | — |
+| 6 | sessione DB | Il giro di codice, a lotti (§7): lotti 1 (F1), 2 (D2: F9, F10) e 3 (F2, F11) scritti, provati, applicati e verificati il 2026-12-14; lotti 4 (D3, D4, D7) e 5 (D1, D8, D9) scritti, provati, applicati, verificati e committati il 2026-12-14; lotto 6 scritto, provato, applicato, verificato e committato il 2026-12-15 | §7 | — |
+| 6-undecies | ~~`/verifica-db`~~ | ~~Il lotto 6, in una sessione nuova~~ ✅ 2026-12-15 | §7.7 | — |
+| 6-duodecies | Tid | Lotto 6: ~~apply, i pgTAP del §7.7 su dbdev, doc rigenerata, commit~~ ✅ 2026-12-15. Resta la corsa a due sessioni per F4 e F5 (dove: dbdev o un cluster usa e getta) | §7.7 | — |
+| 6-terdecies | sessione DB, nuova | Il debito residuo sulle chiavi dei lucchetti: la copia in `vendite` e le forme fuori regola (Tid, 2026-12-15: «a breve lo facciamo») | §7.8 | il via di Tid (il lotto 6 è committato) |
 | 6-quinquies | ~~`/verifica-db`~~ | ~~Il lotto 4, in una sessione nuova~~ ✅ 2026-12-14 | §7.5 | — |
 | 6-bis | Tid | L'apply di ogni lotto, i suoi pgTAP su dbdev come app, la doc rigenerata: ✅ lotti 1 … 3 il 2026-12-14, committati in `73c0a7223`; ✅ lotto 4 il 2026-12-14 (apply, i pgTAP del §7.5 verdi come app, doc rigenerata, commit) | §7 | — |
 | 6-ter | team BE | La richiesta del §7.3: il catalogo delle policy rigenerato, il suggerimento allineato | §7.3 | — (i lotti 1 … 3 sono committati) |
@@ -37,7 +41,7 @@ punti del §3 sono verificati.
 | 6-decies | team BE/FE | La richiesta del §7.6: chi chiama per nome le undici funzioni chiuse | §7.6 | — (il lotto 5 è applicato e committato il 2026-12-14) |
 | 6-sexies | team BE/FE | La richiesta del §7.5: il codice nuovo, la colonna nel pannello, i lettori degli stati di fornitura, `fn_cliente_del_pdp` | §7.5 | — (il lotto 4 è applicato e committato il 2026-12-14) |
 
-**Decisioni aperte di Tid**: nessuna. (D8 e D9 decise il 2026-12-14, §7.6; D1 … D4, F1 e F6 decise il 2026-12-13; D5, D6 e D7 il 2026-12-14; le forme di F2 e F11 il 2026-12-14, §7.3.) **Da committare**: niente. Sono committati: il lotto 5 (§7.6) il 2026-12-14; il lotto 4 (§7.5) il 2026-12-14; la documentazione del §1 in `d3edf8b0b`, il giro di F6 in `6e7b42776`, la metà BE del §6.4 in `fba74400a`, i lotti 1 … 3 con i pgTAP del §2.1 e le correzioni del §3 in `73c0a7223`.
+**Decisioni aperte di Tid**: nessuna. (D10 e D11 decise il 2026-12-15, §7.7; D8 e D9 decise il 2026-12-14, §7.6; D1 … D4, F1 e F6 decise il 2026-12-13; D5, D6 e D7 il 2026-12-14; le forme di F2 e F11 il 2026-12-14, §7.3.) **Da committare**: niente. Sono committati: il lotto 6 (§7.7) il 2026-12-15; il lotto 5 (§7.6) il 2026-12-14; il lotto 4 (§7.5) il 2026-12-14; la documentazione del §1 in `d3edf8b0b`, il giro di F6 in `6e7b42776`, la metà BE del §6.4 in `fba74400a`, i lotti 1 … 3 con i pgTAP del §2.1 e le correzioni del §3 in `73c0a7223`.
 
 **Brief vicini verificati**:
 * `work-done/2026/brief-db-accessi-area-clienti` possedeva vesti, iscrizione e porte: è archiviato dal 2026-12-12,
@@ -108,6 +112,20 @@ punti del §3 sono verificati.
     - [x] Lotto 5: commit — 2026-12-14
     - [ ] Lotto 5: la richiesta al team BE/FE (§7.6)
   - [ ] Lotto 6, i lucchetti (F3, F4, F5, F12, F13) e gli altri COMMENT di F7
+    - [x] Scritto e provato sullo scratch, coi tre pgTAP di forma e le pagine — 2026-12-15 (§7.7)
+    - [x] Le pagine `manual/`: 4 nuove, 20 aggiornate, tre note, due guide e `linee-guida-sql` §5b — 2026-12-15
+    - [x] `/verifica-db`, in una sessione nuova — 2026-12-15 (§7.7, «La verifica»)
+    - [x] D10 (b) e D11 (a) (Tid), costruite e provate — 2026-12-15 (§7.7)
+    - [x] Apply, pgTAP su dbdev, doc rigenerata — 2026-12-15 (Tid)
+    - [x] La corsa a due sessioni (D5) per F3 — 2026-12-15 (§7.7)
+    - [ ] La corsa a due sessioni (D5) per F4 e F5, una volta, con l'esito qui
+    - [x] Commit — 2026-12-15
+  - [ ] Debito residuo, le chiavi dei lucchetti (§7.8; fuori dal lotto 6)
+    - [x] Il censimento in sola lettura: il catalogo di dbdev e `backend/` — 2026-12-15
+    - [ ] K1: la chiave della coppia registro in una funzione sola
+    - [ ] K2: la coppia prendi/rilascia dei job
+    - [ ] K3, K4: le due funzioni DB con la chiave a un argomento
+    - [ ] K5: la richiesta al team BE
   - [x] F6: i lock delle sei colonne col codice del loro significato — 2026-12-14, scritto e provato sullo scratch (§6)
   - [x] F6: apply, pgTAP su dbdev come app, doc rigenerata — 2026-12-14 (Tid); su dbdev i sei lucchetti portano i
     codici nuovi (`dbops.vw_non_editable_fields`)
@@ -377,6 +395,7 @@ verdi.
 | 4 | D3, D4 | `fn_check_verifica_soggetto`; `config.stati_cliente`, `fn_stati_cliente_fornitura` |
 | 5 | D1: F8 | il censimento delle funzioni interne di `anagrafiche`, le quattro sedi di §11.8 |
 | 6 | D5, D6: F3, F4, F5, F12, F13; il resto di F7 | i lucchetti di filiali, porte e catena; i COMMENT |
+| residuo | K1 … K5 (§7.8) | le chiavi dei lucchetti fuori da `anagrafiche` |
 
 ### 7.1 Lotto 1 — il gestore nasce su un soggetto acceso (2026-12-14)
 
@@ -869,3 +888,145 @@ le chiama passa dal verbo o dalla check pubblica:
 * le utility aperte e il cliente proposto da `anagrafiche.fn_registra_iscrizione` e dai verbi della conferma.
 
 Se una lettura non ha un verbo che la porti, la richiesta torna al DB.
+
+### 7.7 Lotto 6 — i lucchetti di filiali, porte e catena; gli altri COMMENT (D5, D6: F3, F4, F5, F12, F13; F7; dal 2026-12-15)
+
+**Guide e note** (`scripts/guide_coinvolte.py` sui 13 oggetti, 2026-12-15): `gestione-conti-bancari`,
+`emittenti-fiscali`, `generazione-cliente`, `gestione-delle-istanze-utility`, `architettura-multi-face-auth` e le
+note `_filiale-e-iban`, `_porte-azienda`, `_catena-delle-istanze`, `_chiave-unica-cliente`, `_iscrizione`,
+`_pdp-in-servizio`. Esito (2026-12-15): `gestione-conti-bancari`, `emittenti-fiscali`,
+`gestione-delle-istanze-utility`, `architettura-multi-face-auth`, `_chiave-unica-cliente`, `_iscrizione`,
+`_pdp-in-servizio` e `_emittente-del-billing-account` **coerenti**; **indietro, corrette nel giro**: `generazione-cliente` (il trigger del cliente
+scattava «sul PDP»), `_filiale-e-iban` e `_porte-azienda` (i limiti di concorrenza tolti, i lucchetti scritti),
+`_catena-delle-istanze` (F12, F13) e, dalla verifica, `catasto-delle-istanze` (lo schema diceva che il trigger del
+cliente scatta sul PDP). Corrette anche `manual/clienti.md` e `manual/istanze_utilities.md`, che dicevano lo stesso del
+trigger, e `manual/trgfn_clienti_sync_pdp.md`, che dava il PDP dell'istanza in ritardo sul cliente.
+
+**Le cure** (corpi letti dal catalogo di dbdev, 2026-12-15). Tranne F3 (D10), tutti i lucchetti sono di transazione
+(`pg_advisory_xact_lock`), come quelli che ci sono già: un guard INVOKER che prendesse un lucchetto di riga
+(`FOR SHARE`) avrebbe bisogno del privilegio di `UPDATE` e passerebbe dalle policy di modifica, e su una riga che
+non vede tacerebbe. Ogni chiave ha la sua funzione, come quelle della catena (D8: non leggono tabelle, restano
+dell'app); una chiave scritta in due corpi è una copia (regola del 2).
+
+* **F3, il conto e i codici della filiale** (forma di D10). I due lati si incontrano sulla riga della filiale: il guard
+  del conto ne legge i codici con `FOR KEY SHARE`; l'`UPDATE` dei codici la blocca da sé, prima del suo guard, il cui
+  corpo non cambia. Chi arriva secondo aspetta il COMMIT del primo, poi legge: il conto i codici nuovi, la filiale il
+  conto confermato.
+* **F4, la filiale nuova e lo stato della banca.** Un lucchetto per soggetto della banca: lo prende il guard della
+  filiale **prima** di leggere il paese, e il guard del soggetto prima di cercare le filiali. Chi arriva secondo
+  legge il paese nuovo, o vede la filiale nuova. Il lucchetto della terna resta: mette in fila lo stesso
+  sportello sotto due banche. La sua chiave, scritta oggi uguale nei due guard, passa a una funzione sua.
+* **F5, le porte.** Dopo il lucchetto dell'azienda (e della porta, in modifica) i due verbi prendono quello
+  dell'indirizzo canonico. Il secondo dei due vede la porta del primo e risponde `E_PORTA_INDIRIZZO_OCCUPATO`.
+* **F13, il trigger del cliente sul PDP copiato.** `clienti.pdp_id` è sempre la copia di quello dell'istanza
+  (`trgfn_clienti_sync_pdp`, `BEFORE`), e l'istanza del cliente non cambia (`E_CLIENTE_FORNITURA_IMMUTABILE`).
+  Quindi un `UPDATE` del cliente cambia il PDP solo quando lo copia `trgfn_istanze_utilities_ricalcola_catena`,
+  che ricalcola già il PDP lasciato (passo 3) e la catena nuova (passo 4). Il `WHEN` di
+  `trg_clienti_z10_ricalcola_catena_istanze_upd` perde `pdp_id`, e il corpo perde il ramo «il PDP che il
+  cliente lascia».
+* **F12 si chiude con F13, ed è più largo** (letto scrivendo la cura). Il ramo del PDP sparisce, ma restano due
+  punti che prendono più lucchetti uno alla volta: la cancellazione del cliente di un'istanza senza PDP (la catena
+  dell'istanza, poi la chiave del cliente tolto) e `fn_ricalcola_catena_dell_istanza` su un'istanza fittizia coi
+  clienti di più chiavi (un lucchetto per giro del ciclo). Tutti e due li prendono prima, con
+  `fn_prendi_lucchetti_catena`. Le chiavi dei clienti di un'istanza le legge una funzione nuova, `DEFINER`
+  (i clienti sono in RLS, e il trigger del cliente è INVOKER: linee-guida-trigger, «Un guard che decide su una
+  riga correlata»), che usa anche il trigger dell'istanza al posto della sua lettura nel corpo.
+* **F7, gli altri COMMENT.** `fn_ricalcola_catena_istanze_pdp` e `_chiave` nominano tutti i chiamanti;
+  `fn_utilities_emittente` dice che `gestita` legge l'azienda accesa (la riga della utility non ha uno stato);
+  `vw_iscrizioni_lista` dice che il cliente c'è solo quando la conferma l'ha creato.
+
+**La prova** (D5): un pgTAP per famiglia asserisce che l'istruzione **tiene** il lucchetto giusto, letto da
+`pg_locks` nella stessa transazione, e il `WHEN` del trigger; la corsa si prova una volta a mano con due sessioni.
+
+**Scritto e provato (sessione DB, 2026-12-15).**
+
+| File | Che cosa |
+| --- | --- |
+| `20_code/anagrafiche/20261214-50-create-fn-chiavi-lucchetto-filiali` | le chiavi dello sportello e delle filiali di una banca: IMMUTABLE, eseguibili dall'app (D8) |
+| `20_code/anagrafiche/20261214-51-update-guard-filiali-conti-lucchetti` | F3, F4: tre guard e quattro COMMENT (il guard dei codici della filiale non cambia corpo). L'ordine dei lucchetti è lo stesso per tutti: la riga che si scrive, banca, sportello, e gli sportelli di una banca in ordine di codici |
+| `20_code/anagrafiche/20261214-52-update-porte-lucchetto-indirizzo` | F5: la chiave dell'indirizzo e i due verbi, coi COMMENT |
+| `20_code/anagrafiche/20261214-53-create-fn-lucchetti-catena-clienti-istanza` | F12: le chiavi dei clienti di un'istanza, `DEFINER`, eseguibile dall'app e non da PUBLIC |
+| `20_code/anagrafiche/20261214-54-update-catena-istanze-lucchetti-prima` | F13 e F12: il `WHEN` e il corpo del trigger del cliente, il ricalcolo dell'istanza, i trigger dell'istanza e del collegamento; F7 per i chiamanti dei due ricalcoli e di `fn_prendi_lucchetti_catena` |
+| `20_code/anagrafiche/20261214-55-comment-utilities-emittente-iscrizioni-lista` | F7: i due COMMENT |
+| `anagrafiche/test-filiali-conti-lucchetti-v1` (plan 8) | la forma dei guard; i codici in un indice unico intero, da cui dipende F3; la filiale che nasce tiene banca e sportello (`pg_locks`) |
+| `anagrafiche/test-porte-lucchetto-indirizzo-v1` (plan 5) | la forma dei due verbi; l'apertura tiene il lucchetto del suo indirizzo |
+| `anagrafiche/test-catena-lucchetti-prima-v1` (plan 8) | il montaggio senza `pdp_id`, l'ordine dei lucchetti nei quattro corpi, la postura della funzione delle chiavi |
+
+⚠️ **F12 era più largo del §2**, e la cura lo copre tutto: oltre al ramo del PDP (sparito con F13) prendevano più
+lucchetti uno alla volta la cancellazione del cliente da un'istanza senza PDP e il ricalcolo di un'istanza fittizia
+coi clienti di più chiavi. Il trigger del collegamento prendeva in anticipo le sole chiavi dei clienti del suo BA, e
+il ricalcolo dell'istanza poi chiedeva anche quelle degli altri clienti: ora le prende tutte prima. Sulla
+cancellazione da un'istanza **vera** senza PDP il trigger del cliente prende anche le chiavi dei clienti rimasti, che
+il ricalcolo non chiede: un lucchetto in più, non un errore (il trigger è INVOKER e non legge l'istanza).
+
+**Prova (scratch, 2026-12-15)**: i sei changeSet in ordine, come proprietario.
+
+| pgTAP | Senza | Con |
+| --- | --- | --- |
+| `anagrafiche/test-filiali-conti-lucchetti-v1` | rosso (si ferma: le chiavi non esistono) | 8/8 |
+| `anagrafiche/test-porte-lucchetto-indirizzo-v1` | rosso (idem) | 5/5 |
+| `anagrafiche/test-catena-lucchetti-prima-v1` | rosso (idem) | 8/8 |
+| `anagrafiche/test-conti-bancari-forma-e-legami-v1` | 26/26 | 26/26 |
+| `anagrafiche/test-porte-emittente-v1` | 22/22 | 22/22 |
+| `anagrafiche/test-porte-url-principale-v1` | 22/22 | 22/22 |
+| `anagrafiche/test-catena-istanze-v1` | 34/35 | 34/35 (16: rosso da proprietario per costruzione, noto dal lotto 4) |
+| `anagrafiche/test-catena-istanze-cancellazione-v1` | 4/4 | 4/4 |
+| `anagrafiche/test-funzioni-interne-riservate-v1` | 13/13 | 13/13 |
+| `dbops/test-definer-senza-public-v1` | 5/5 | 5/5 |
+
+Catalogo identico prima e dopo. Cancelli statici verdi: COMMENT al presente, DDL su trigger di automazione, forme,
+GRANT batch, preCondition/seed, runOnChange, letterali, timestamp, preambolo e testo di catalogo dei pgTAP.
+
+**La corsa a due sessioni (D5) è fatta per F3** (2026-12-15, cluster usa e getta su PostgreSQL 19, tabelle minime coi
+corpi veri: il guard del conto dallo YAML, quello della filiale da dbdev; la regola dell'IBAN e il logger finti).
+
+| Ordine | Corpo di prima | Corpo nuovo |
+| --- | --- | --- |
+| la filiale cambia codici, poi il conto | passano tutti e due, conto incoerente | il conto aspetta, `E_CONTO_IBAN_FILIALE_INCOERENTE` |
+| il conto, poi la filiale cambia codici (il conto fermo fra guard e FK) | passano tutti e due, conto incoerente | la filiale aspetta, `E_FILIALE_CODICI_CONTI_INCOERENTI`; nessuno stallo |
+
+**Per F4 e F5 non è ancora fatta.** Vuole la cura **confermata** su un database e i dati di prova
+confermati e poi cancellati: sullo scratch la prova gira in `ROLLBACK`. Si fa dopo l'apply su dbdev, oppure su un
+cluster usa e getta; decide Tid dove. (D5 diceva «sullo scratch»: anche lì la cura va prima applicata.)
+
+**La verifica (`/verifica-db`, 2026-12-15).** Corretti nei file non applicati:
+
+* il guard del soggetto prendeva gli sportelli in ordine di **id**: due banche che passano insieme allo stesso paese,
+  con le stesse filiali nate in ordine opposto, si aspettavano a vicenda. Ora scorre in ordine di codici;
+* quattro documenti che il censimento non aveva preso (sopra, «Guide e note»).
+
+**F3 lasciava uno stallo possibile fra un conto e un cambio di codici**, provato su un cluster usa e getta con due
+tabelle minime e la finestra allargata da una pausa (`40P01`). La prima forma della cura era un lucchetto di
+transazione per filiale. L'`UPDATE` dei codici blocca la riga della filiale prima dei trigger `BEFORE` (`FOR UPDATE`,
+perché i codici stanno nell'indice unico `uq_bank_branches_soggetto_ruolo_bank_branch_code`), poi chiedeva il lucchetto;
+il conto prendeva il lucchetto, e la riga la blocca la FK a fine istruzione. Ritirata con D10.
+
+| # | Decisione | Strade |
+| --- | --- | --- |
+| D10 | Lo stallo di F3 | (a) si accetta, com'è ora: dura il tempo di un'istruzione e non lascia dati incoerenti. (b) il guard del conto legge i codici della filiale con `FOR KEY SHARE`, lo stesso lucchetto di riga che la FK prende poco dopo: da solo mette in fila i due lati, senza stallo (provato sullo stesso cluster), e la chiave della filiale non serve più. Le due ragioni contrarie scritte sopra qui non pesano: `bank_branches` non è in RLS, e l'app ha già l'`UPDATE` sulla tabella. ✅ **(b)** (Tid, 2026-12-15): `-50` e `-51` riscritti |
+| D11 | La forma delle chiavi dei lucchetti | `linee-guida-sql.md` §5b pretende la forma a **due** argomenti (`hashtext`, `hashtext`). Le chiavi della catena (dal 2026-12-01) e le tre di questo lotto usano quella a **un** argomento, `hashtextextended` con un prefisso per famiglia; lo sportello era nella forma della regola, e il lotto lo sposta. Il prefisso separa gli spazi, e 64 bit rendono trascurabile la collisione. (a) la linea guida ammette anche questa forma, quando la chiave sta in una funzione sola. (b) le chiavi nuove tornano a due argomenti. ✅ **(a)** (Tid, 2026-12-15): §5b aggiornato, con la regola del lucchetto di riga |
+
+**Garanzie ritirate**: nessuna. Il trigger del cliente smette di ricalcolare sul PDP copiato, ma la proprietà «la
+catena è giusta dopo un cambio di PDP» la tiene il trigger dell'istanza (passi 3 e 4), l'unico che cambia il PDP.
+
+### 7.8 Debito residuo — le chiavi dei lucchetti fuori da `anagrafiche` (2026-12-15)
+
+Nasce da D11. Con la regola di `linee-guida-sql.md` §5b aggiornata, il 2026-12-15 sono state lette tutte le funzioni di
+dbdev che nominano un lucchetto consultivo, e `backend/`. **Nessun difetto attivo**: le chiavi scritte due volte oggi
+coincidono. Si fa in una sessione nuova, fuori dal lotto 6 (Tid, 2026-12-15).
+
+| # | Dove | Che cosa non va | Cura proposta |
+| --- | --- | --- | --- |
+| K1 | `vendite.trgfn_registri_fatturazione_guard_coppia_unica` e `vendite.trgfn_tipi_doc_fiscale_registri_guard_coppia_unica` | La stessa chiave, `hashtext('vendite.coppia_registro_fattura')` con l'emittente, è scritta nei due corpi. Se cambia in uno solo, i due guard non si aspettano più, senza errore, e possono passare due registri per la stessa coppia | Una `vendite.fn_chiave_lucchetto_…` `IMMUTABLE`, letta dai due guard, come `anagrafiche.fn_chiave_lucchetto_sportello` |
+| K2 | `script.fn_job_run_start` e `script.fn_job_run_end` | Una prende e l'altra rilascia: `c_lock_class`, `hashtext('zeroerp:job_run_log')`, e la chiave sono ripetute nei due corpi. Se divergono, il lucchetto di sessione non si rilascia | Da valutare insieme a K1: una sede sola per la chiave |
+| K3 | `vendite.fn_push_offerta_a_contratto` | Un argomento solo a 32 bit: `hashtext('vendite.contratti.overlap:' …)`. Il prefisso c'è, ma lo spazio è quello comune a tutto il database | Una delle due forme di §5b |
+| K4 | `maintenance.fn_run_and_log` | `p_lock_key` è un `bigint` nudo, scelto dal chiamante, senza prefisso | Prima si censiscono i chiamanti e i valori che passano, poi si decide la forma |
+| K5 | `backend/apps/vendite/services/commesse_push_orchestrator.py`, righe 81 e 91 (**team BE**) | `pg_try_advisory_lock(hashtext(%s))` e il suo `pg_advisory_unlock`: un argomento solo a 32 bit | Richiesta al team BE: le due chiamate passano alla forma a due argomenti **insieme**, altrimenti il rilascio manca il lucchetto |
+
+Per K3, K4 e K5 una collisione farebbe aspettare o saltare un turno senza motivo, e non rovinerebbe dati.
+
+**Guardati e a posto**: gli accrediti dei resi (il lucchetto lo prende solo `vendite.fn_accredita_riga_reso`;
+`fn_annulla_accredito_riga_reso` e `trgfn_resi_accrediti_guard` lo nominano in un commento). Le altre funzioni hanno
+ciascuna la propria chiave, scritta in un corpo solo.
+
+⚠️ Chi riparte rifà il censimento sul catalogo prima di scrivere: questo è datato.

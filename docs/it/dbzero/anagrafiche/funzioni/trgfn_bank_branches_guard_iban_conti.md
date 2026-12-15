@@ -51,7 +51,13 @@ END
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_bank_branches_guard_iban_conti()
-IS 'BEFORE UPDATE su anagrafiche.bank_branches, fase a12: un cambio del codice della banca o di quello della filiale lascia coerenti i conti che ci stanno (anagrafiche.fn_iban_coerente_con_filiale). Rifiuto: E_FILIALE_CODICI_CONTI_INCOERENTI, campo bank_code. Il verso del conto lo tiene anagrafiche.trgfn_conti_bancari_guard_iban_filiale.';
+IS 'BEFORE UPDATE su anagrafiche.bank_branches, fase a12: un cambio del codice della banca o di quello
+della filiale lascia coerenti i conti che ci stanno (anagrafiche.fn_iban_coerente_con_filiale). Non prende
+lucchetti suoi: la modifica dei codici, che stanno in un indice unico, blocca gia'' la riga della filiale
+prima del trigger, e il guard del conto la blocca leggendola. Un conto in corso di scrittura finisce
+prima, e si vede. Rifiuto:
+E_FILIALE_CODICI_CONTI_INCOERENTI, campo bank_code. Il verso del conto lo tiene
+anagrafiche.trgfn_conti_bancari_guard_iban_filiale.';
 ```
 
 </div>

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_ricalcola_catena_istanze_chiave`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -49,7 +49,8 @@ cui cliente è pre-contrattuale o annullato non è anello, e resta senza precede
 ### Chi la chiama
 
 * `anagrafiche.fn_ricalcola_catena_dell_istanza`, per la chiave in cui un'istanza fittizia sta adesso;
-* il trigger dei clienti, sulla cancellazione, per la chiave del cliente tolto;
+* il trigger dei clienti, sulla cancellazione da un'istanza senza PDP, per la chiave del cliente tolto, dopo aver
+  preso tutti i lucchetti dell'istruzione;
 * il trigger delle istanze, per la chiave che un'istanza lascia uscendo dalle fittizie;
 * il trigger del collegamento all'azienda, per la chiave con l'azienda di prima.
 
@@ -75,6 +76,8 @@ Gira coi privilegi del proprietario: clienti e billing account sono in RLS. Pren
 
 ### Note di migrazione
 
+* 2026-12-15 — la descrizione nel catalogo nomina tutti i chiamanti; il trigger dei clienti, sulla cancellazione,
+  prende tutti i lucchetti prima di chiamarla.
 * 2026-12-01 — la catena si ricalcola intera, da tutte le righe del perimetro, e prende il posto del
   calcolo del solo anello toccato (`trgfn_clienti_set_parent_istanza`, ritirata).
 

@@ -25,22 +25,22 @@ DECLARE
 BEGIN
     -- 0) Tutti i lucchetti che l'istruzione prendera', prima e in ordine
     --    (anagrafiche.fn_prendi_lucchetti_catena): il PDP lasciato, il PDP
-    --    nuovo e, se l'istanza era o e' fittizia, la chiave dei suoi
-    --    clienti. Due istanze che si scambiano il PDP non si aspettano a
-    --    vicenda. I passi sotto riprendono gli stessi lucchetti: sono di
+    --    nuovo e, se l'istanza era o e' fittizia, le chiavi dei suoi
+    --    clienti (anagrafiche.fn_lucchetti_catena_clienti_istanza). Due
+    --    istanze che si scambiano il PDP non si aspettano a vicenda. I
+    --    passi sotto riprendono gli stessi lucchetti: sono di
     --    transazione, e chi li tiene gia' passa.
     PERFORM anagrafiche.fn_prendi_lucchetti_catena(
         ARRAY[anagrafiche.fn_chiave_lucchetto_catena_pdp(OLD.pdp_id),
               anagrafiche.fn_chiave_lucchetto_catena_pdp(NEW.pdp_id)]
-        || ARRAY(SELECT anagrafiche.fn_chiave_lucchetto_catena_chiave(
-                            c.soggetto_ruolo_id, c.utility_id,
-                            script.fn_get_ba_emittente_sr_id_installazione(c.billing_account_id))
-                   FROM anagrafiche.clienti c
-                  WHERE c.istanza_utility_id = NEW.id
-                    AND (OLD.fittizia OR NEW.fittizia)));
+        || CASE WHEN OLD.fittizia OR NEW.fittizia
+                THEN anagrafiche.fn_lucchetti_catena_clienti_istanza(NEW.id)
+           END);
 
     -- 1) La copia del PDP sul cliente (D-8). Con un cliente il
-    --    guard a05 lascia passare solo il primo PDP.
+    --    guard a05 lascia passare solo il primo PDP. Il trigger del
+    --    cliente non scatta sulla copia: i passi 3 e 4 coprono i
+    --    due perimetri.
     IF OLD.pdp_id IS DISTINCT FROM NEW.pdp_id THEN
         UPDATE anagrafiche.clienti c
            SET pdp_id = NEW.pdp_id

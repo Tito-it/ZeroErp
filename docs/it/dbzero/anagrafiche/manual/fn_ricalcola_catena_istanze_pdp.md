@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_ricalcola_catena_istanze_pdp`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -16,7 +16,6 @@
 > * [anagrafiche.fn_ricalcola_catena_dell_istanza](/dbzero/anagrafiche/funzioni/fn_ricalcola_catena_dell_istanza) — sceglie il perimetro dall'istanza
 > * [anagrafiche.fn_stati_cliente_fornitura](/dbzero/anagrafiche/funzioni/fn_stati_cliente_fornitura) — gli stati che fanno anello
 > * [anagrafiche.fn_chiave_lucchetto_catena_pdp](/dbzero/anagrafiche/funzioni/fn_chiave_lucchetto_catena_pdp) — la chiave del lucchetto di un PDP
-> * [anagrafiche.trgfn_clienti_ricalcola_catena_istanze](/dbzero/anagrafiche/funzioni/trgfn_clienti_ricalcola_catena_istanze) — il trigger dei clienti
 > * [anagrafiche.trgfn_istanze_utilities_ricalcola_catena](/dbzero/anagrafiche/funzioni/trgfn_istanze_utilities_ricalcola_catena) — il trigger delle istanze
 >
 > Guide:
@@ -54,7 +53,8 @@ scrive non lo vede, e la catena non salta.
 ### Chi la chiama
 
 `anagrafiche.fn_ricalcola_catena_dell_istanza`, per l'istanza con un PDP; e, per il PDP che si lascia, il
-trigger dei clienti (il cliente che cambia PDP) e quello delle istanze (l'istanza che cambia PDP). Prende il
+trigger delle istanze (l'istanza che cambia PDP). Il trigger dei clienti non la chiama direttamente: il PDP di un
+cliente è la copia di quello dell'istanza, e il PDP lasciato lo ricalcola il trigger delle istanze. Prende il
 lucchetto del PDP (`anagrafiche.fn_chiave_lucchetto_catena_pdp`) prima di leggere.
 
 ---
@@ -77,6 +77,8 @@ lucchetto del PDP (`anagrafiche.fn_chiave_lucchetto_catena_pdp`) prima di legger
 
 ### Note di migrazione
 
+* 2026-12-15 — il trigger dei clienti smette di chiamarla per il PDP lasciato: lo fa solo il trigger delle istanze.
+  La descrizione nel catalogo nomina tutti i chiamanti.
 * 2026-12-01 — la catena si ricalcola intera, da tutte le righe del perimetro, e prende il posto del
   calcolo del solo anello toccato (`trgfn_clienti_set_parent_istanza`, ritirata).
 

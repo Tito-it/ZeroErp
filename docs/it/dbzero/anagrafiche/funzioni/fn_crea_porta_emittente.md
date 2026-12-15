@@ -53,6 +53,11 @@ BEGIN
       WHERE ef.soggetto_ruolo_id = p_emittente_soggetto_ruolo_id
         FOR NO KEY UPDATE;
 
+    -- Il lucchetto sull'indirizzo: due aziende che aprono lo stesso
+    -- indirizzo si mettono in fila, e la seconda vede la porta della prima.
+    PERFORM pg_catalog.pg_advisory_xact_lock(
+        anagrafiche.fn_chiave_lucchetto_porta_indirizzo(v_canonico));
+
     -- Un indirizzo, una sola azienda: anche una porta spenta lo tiene.
     IF EXISTS (SELECT 1 FROM anagrafiche.emittenti_fiscali_porte p
                 WHERE p.indirizzo::text = v_canonico) THEN
@@ -76,7 +81,16 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_crea_porta_emittente(p_emittente_soggetto_ruolo_id bigint, p_indirizzo text)
-IS 'Il super admin (script.fn_guard_super_admin) apre una porta di un''azienda: una riga accesa in anagrafiche.emittenti_fiscali_porte. L''indirizzo che scrive diventa l''url pubblico nella forma di script.fn_porta_url_canonico (senza schema, https), e la chiave del confronto ne deriva (script.fn_porta_indirizzo_canonico). La porta nasce principale se l''azienda non ne ha una. Rende l''id. Rifiuta l''indirizzo senza una forma valida (E_PORTA_INDIRIZZO_NON_VALIDO) e quello gia'' di una porta, accesa o spenta (E_PORTA_INDIRIZZO_OCCUPATO); azienda spenta o inesistente le dicono il framework e la FK. SECURITY DEFINER: la tabella e'' in sola lettura per l''applicazione.';
+IS 'Il super admin (script.fn_guard_super_admin) apre una porta di un''azienda: una riga accesa in
+anagrafiche.emittenti_fiscali_porte. L''indirizzo che scrive diventa l''url pubblico nella forma di
+script.fn_porta_url_canonico (senza schema, https), e la chiave del confronto ne deriva
+(script.fn_porta_indirizzo_canonico). La porta nasce principale se l''azienda non ne ha una. Rende l''id.
+Rifiuta l''indirizzo senza una forma valida (E_PORTA_INDIRIZZO_NON_VALIDO) e quello gia'' di una porta,
+accesa o spenta (E_PORTA_INDIRIZZO_OCCUPATO); azienda spenta o inesistente le dicono il framework e la FK.
+Due lucchetti, prima di guardare: la riga dell''azienda, e l''indirizzo
+(anagrafiche.fn_chiave_lucchetto_porta_indirizzo), cosi'' due aperture concorrenti dello stesso indirizzo
+si mettono in fila e la seconda riceve il codice dell''occupato. SECURITY DEFINER: la tabella e'' in sola
+lettura per l''applicazione.';
 ```
 
 </div>

@@ -35,10 +35,15 @@ BEGIN
         RETURN NEW;
     END IF;
 
+    -- La riga si blocca leggendola: chi ne sta cambiando i codici
+    -- finisce prima, e qui si leggono quelli nuovi; chi arriva dopo
+    -- aspetta questo conto, e lo vede
+    -- (anagrafiche.trgfn_bank_branches_guard_iban_conti).
     SELECT b.bank_code, b.branch_code
       INTO v_banca, v_filiale
       FROM anagrafiche.bank_branches b
-     WHERE b.id = NEW.bank_branch_id;
+     WHERE b.id = NEW.bank_branch_id
+       FOR KEY SHARE;
 
     -- Una filiale che non c'e' la rifiuta la FK: qui si tace.
     IF FOUND
@@ -57,7 +62,13 @@ END
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_conti_bancari_guard_iban_filiale()
-IS 'BEFORE INSERT OR UPDATE su anagrafiche.conti_bancari, fase a12: l''IBAN porta il codice della banca e quello della filiale del conto, dove lo stato dell''IBAN dichiara dove stanno (anagrafiche.fn_iban_coerente_con_filiale). In modifica giudica solo un cambio di IBAN o di filiale. Rifiuto: E_CONTO_IBAN_FILIALE_INCOERENTE, campo bank_branch_id. Il verso della filiale lo tiene anagrafiche.trgfn_bank_branches_guard_iban_conti.';
+IS 'BEFORE INSERT OR UPDATE su anagrafiche.conti_bancari, fase a12: l''IBAN porta il codice della banca e
+quello della filiale del conto, dove lo stato dell''IBAN dichiara dove stanno
+(anagrafiche.fn_iban_coerente_con_filiale). In modifica giudica solo un cambio di IBAN o di filiale.
+Legge i codici bloccando la riga della filiale (FOR KEY SHARE): un cambio di codici in corso finisce
+prima, e il conto si giudica sui codici nuovi; uno che arriva dopo aspetta il conto. Rifiuto:
+E_CONTO_IBAN_FILIALE_INCOERENTE, campo bank_branch_id. Il verso della filiale lo tiene
+anagrafiche.trgfn_bank_branches_guard_iban_conti.';
 ```
 
 </div>

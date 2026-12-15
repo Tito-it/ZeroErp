@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_lookup_utilities_per_ba`
 
-> **Ultimo aggiornamento**: 1 dicembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -33,8 +33,8 @@ le righe gestite.
 
 Una utility esce se:
 
-* l'azienda del billing account la **gestisce**: ha la sua riga in `anagrafiche.emittenti_fiscali_utilities` ed
-  è accesa. Un'utility che l'azienda non gestisce non si propone, perché il billing account non nascerebbe;
+* l'azienda del billing account la **gestisce**: ha la sua riga in `anagrafiche.emittenti_fiscali_utilities`, e
+  l'**azienda** è accesa (la riga dell'utility non ha uno stato suo). Un'utility che l'azienda non gestisce non si propone, perché il billing account non nascerebbe;
 * in `config.utilities_tipi_ruolo` è ammessa, con una riga attiva e valida nel giorno operativo, per il **tipo di
   ruolo** del billing account (`p_ruolo_codice_soggetto`, un codice interno come `CL`, `FO`, `GE`) e per il tipo
   di ruolo **emittente** (`EF`).
@@ -108,6 +108,8 @@ Una utility gestita senza parametri resta nell'elenco, coi valori di sistema.
 * 2026-10-21 — i parametri d'importo sono quelli effettivi: prima, senza la riga dell'azienda, uscivano vuoti.
 * 2026-11-26 — legge il billing account: prima un id che non era un billing account ricadeva sulla predefinita,
   e un tipo di ruolo diverso dava l'elenco di un altro ruolo, senza errore.
+* 2026-12-15 — la pagina dice che «gestita» legge se è accesa l'azienda, non la riga dell'utility. Il comportamento
+  non cambia.
 
 ---
 

@@ -53,8 +53,13 @@ BEGIN
     END IF;
 
     -- 2) Fittizia: la catena della chiave di ciascun suo cliente
-    --    (una sola, con una utility per istanza fittizia).
+    --    (una sola, con una utility per istanza fittizia). I clienti
+    --    possono essere di piu' chiavi: tutti i lucchetti prima, in
+    --    ordine (anagrafiche.fn_prendi_lucchetti_catena).
     IF v_fittizia THEN
+        PERFORM anagrafiche.fn_prendi_lucchetti_catena(
+            anagrafiche.fn_lucchetti_catena_clienti_istanza(p_istanza_utility_id));
+
         FOR v_sr_id, v_utility_id, v_emittente_id IN
             SELECT DISTINCT c.soggetto_ruolo_id,
                    c.utility_id,
@@ -87,11 +92,12 @@ $function$
 COMMENT ON FUNCTION anagrafiche.fn_ricalcola_catena_dell_istanza(p_istanza_utility_id bigint)
 IS 'Ricalcola la catena a cui appartiene un''istanza, scegliendo il perimetro dall''istanza: con un
 punto di prelievo la catena del PDP (anagrafiche.fn_ricalcola_catena_istanze_pdp); fittizia, la
-catena della chiave dei suoi clienti (anagrafiche.fn_ricalcola_catena_istanze_chiave); senza
-perimetro (un''istanza vera senza PDP, un''istanza senza cliente) l''istanza resta senza padre.
-Un''istanza che non esiste non fa niente. SECURITY DEFINER, come le due funzioni che chiama. La
-chiamano i trigger di anagrafiche.clienti, anagrafiche.istanze_utilities e
-anagrafiche.emittenti_fiscali_billing_account.';
+catena della chiave di ciascun suo cliente (anagrafiche.fn_ricalcola_catena_istanze_chiave), con tutti i
+lucchetti delle chiavi presi prima, in ordine (anagrafiche.fn_lucchetti_catena_clienti_istanza,
+anagrafiche.fn_prendi_lucchetti_catena); senza perimetro (un''istanza vera senza PDP, un''istanza senza
+cliente) l''istanza resta senza padre. Un''istanza che non esiste non fa niente. SECURITY DEFINER, come
+le due funzioni che chiama. La chiamano i trigger di anagrafiche.clienti,
+anagrafiche.istanze_utilities e anagrafiche.emittenti_fiscali_billing_account.';
 ```
 
 </div>
