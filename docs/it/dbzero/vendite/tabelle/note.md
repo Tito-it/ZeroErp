@@ -1,6 +1,10 @@
 {% include-markdown "it/dbzero/vendite/manual/note.md" %}
 # 📚 Tabella `note`
 
+> 📝 **Descrizione**
+>
+> Note testuali ancorabili al documento o alla riga; tabella padre partizionata per target_tipo. Rev 2026-10-25 (20261025-54, brief-db-grammatica-unica-documenti lotto 3, G-3/G-7): ricostruita per portare target_tipo a varchar(50) col codice di config.tipi_entita (ATTIVITA, CONTRATTO, DDT_VENDITA, FATTURA, OFFERTA_COMMERCIALE, ORDINE_VENDITA, PREVENTIVO); le partizioni sono le stesse, staccate e riattaccate.
+
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |
 |---------|------|----------|---------|
