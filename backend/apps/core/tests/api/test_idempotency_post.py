@@ -110,12 +110,14 @@ class IdempotencyPostTests(TestCase):
         from apps.amm_software.api.email_views import EmailTemplatePreviewView
         from apps.anagrafiche.api.views_indirizzi import IndirizziCheckDuplicatoView
         from apps.anagrafiche.api.views_soggetti import GeneraCFView, ValidaCFPIVAView
+        from apps.pagamenti.api.views import ApiDistintaRipensaFuoriCapienza
         from apps.vendite.api.views_iva import IvaResolveView
         from apps.vendite.api.views_pricing import PricingDiagnoseView, PricingResolveView
 
         for view in (
             EmailTemplatePreviewView, IndirizziCheckDuplicatoView, GeneraCFView,
             ValidaCFPIVAView, IvaResolveView, PricingDiagnoseView, PricingResolveView,
+            ApiDistintaRipensaFuoriCapienza,
         ):
             with self.subTest(view=view.__name__):
                 self.assertEqual(getattr(view, "post_accesso", None), "view")

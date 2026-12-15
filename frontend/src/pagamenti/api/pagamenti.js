@@ -193,9 +193,19 @@ export function registraDistinta(contabileId, dichiarazione, config = {}) {
 // 'DA_ATTRIBUIRE', importo, motivo? }` o `{ tipo: 'NON_NOSTRA', importo }`.
 // ⛔ Che le destinazioni tornino con l'importo della riga lo giudica il
 // database (`E_RIGA_CONTABILE_RIPENSAMENTO_NON_QUADRA`). Una destinazione
-// FATTURA ha il doppio tempo della capienza, come `abbinaRiga`.
+// FATTURA ha il doppio tempo della capienza, come `abbinaRiga`: quali forzare
+// lo dice `listRipensamentoFuoriCapienza`.
 export function ripensaRighe(contabileId, payload, config = {}) {
   return api.post(`${BASE}/distinte/${contabileId}/ripensa/`, payload, config)
+}
+
+// QUALI destinazioni di un ripensamento non trovano spazio sulla loro rata
+// (R-V-2): una lettura, da chiedere dopo il 409 confermabile di `ripensaRighe`
+// con lo STESSO elenco. Torna `{ count, results }`, ogni voce con
+// `contabile_riga_id`, `posizione` (da 1, nell'elenco delle destinazioni della
+// riga), rata, `residuo` e `importo`. La forzatura va SOLO su quelle.
+export function listRipensamentoFuoriCapienza(contabileId, ripensamenti) {
+  return api.post(`${BASE}/distinte/${contabileId}/ripensa/fuori-capienza/`, { ripensamenti })
 }
 
 // ⭐ CHIUDE LO SCARTO di una riga scartata sotto una distinta registrata (giro

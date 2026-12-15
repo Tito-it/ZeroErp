@@ -280,6 +280,22 @@ class RicevutaRipensamento(TypedDict):
     esito: str
 
 
+# ⭐ Una destinazione del ripensamento che non trova spazio sulla sua rata
+#   (R-V-2). La nominano la riga ripensata e la POSIZIONE nel suo elenco di
+#   destinazioni, da 1: fattura e rata non bastano, due destinazioni possono
+#   stare sulla stessa rata. `residuo` e' lo spazio che trova al suo turno, e
+#   puo' essere zero o di segno opposto.
+class DestinazioneFuoriCapienzaRow(TypedDict):
+    contabile_riga_id: int
+    posizione: int
+    fattura_id: int
+    scadenza_id: int
+    numero_rata: int
+    data_scadenza: date
+    residuo: Decimal
+    importo: Decimal
+
+
 # ══════════════════════════════════════════════════════════════════
 #  I saldi — la forma UNICA dei tre livelli (documento, rata, cliente)
 # ══════════════════════════════════════════════════════════════════

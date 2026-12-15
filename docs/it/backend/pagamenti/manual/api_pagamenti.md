@@ -67,6 +67,7 @@ Tutte sotto `/api/v1/pagamenti/`. ✅ = `Idempotency-Key` obbligatoria.
 | `GET` | `distinte/{contabile_id}/anteprima-registrazione/` | la fotografia di ciò che succede se si registra adesso | — | area |
 | `POST` | `distinte/{contabile_id}/registra/` | ⭐ **la madre**: registra, una sola `SELECT` | ✅ | `registra_distinta` |
 | `POST` | `distinte/{contabile_id}/ripensa/` | ⭐ **il ripensamento** (giro 2b): righe registrate verso le destinazioni vere, in una distinta nuova già chiusa | ✅ | `registra_distinta` |
+| `POST` | `distinte/{contabile_id}/ripensa/fuori-capienza/` | quali destinazioni di un ripensamento non trovano spazio sulla loro rata: una **lettura** che viaggia in POST | — | `registra_distinta` |
 | `PATCH`/`DELETE` | `righe/{riga_id}/` | i **fatti** della riga (come è arrivato il denaro) · **elimina** la riga (D17, `attivo = false`) | ✅ su DELETE | area |
 | `POST` | `righe/{riga_id}/stato/` | il percorso della riga | ✅ | area |
 | `POST` | `righe/{riga_id}/abbina/` | fattura + cliente + rata, e la **forzatura a due tempi** | ✅ | area |
@@ -700,10 +701,9 @@ Ogni riga ha almeno una destinazione; ogni destinazione porta le **sole** chiavi
 del suo tipo (`400` altrimenti). ⚠️ L'importo arriva al verbo come **numero**
 JSON, non come testo: il repository scrive il jsonb con `_json_con_numeri`
 (il verbo rifiuta un importo testo). Una `FATTURA` ha il **doppio tempo della
-capienza** come `abbina/` (`confirm_and_retry`, poi `forzata = true`). ⚠️ Oggi
-il secondo tempo mette la forzatura su **tutte** le destinazioni `FATTURA`, perché
-il 409 non dice quale abbia rifiutato: decisa la forzatura sulla sola rifiutata
-(D-V-2, 2026-12-14), aspetta il DB (R-DB-3 del brief revisione pagamenti).
+capienza** come `abbina/` (`confirm_and_retry`, poi `forzata = true`). Il 409
+non dice quale destinazione abbia rifiutato: lo dice `ripensa/fuori-capienza/`
+(sotto), e la forzatura va **solo** su quelle che nomina.
 
 Il verbo apre una distinta **nuova** `GENERATA`, con lo storno del movimento di
 ogni riga e una riga per destinazione, e la registra: esce `CHIUSA`. Risponde:
@@ -718,6 +718,34 @@ ogni riga e una riga per destinazione, e la registra: esce `CHIUSA`. Risponde:
 Rifiuti dal verbo: riga non ripensabile (`E_RIGA_CONTABILE_NON_RIPENSABILE`, 409,
 col motivo), destinazioni che non tornano con l'importo della riga
 (`E_RIGA_CONTABILE_RIPENSAMENTO_NON_QUADRA`, 400).
+
+### `POST /api/v1/pagamenti/distinte/{contabile_id}/ripensa/fuori-capienza/`
+
+**Quali destinazioni non trovano spazio** sulla loro rata. Si chiama dopo il 409
+confermabile di `ripensa/`, con lo **stesso elenco** e **senza forzature**; non
+scrive niente e non vuole l'`Idempotency-Key`. Stesso cancello,
+`registra_distinta`. La sola chiave ammessa è `ripensamenti`: `motivo` e
+`data_contabile` non spostano la capienza (`400`).
+
+```json
+{ "data": { "count": 1, "results": [
+  { "contabile_riga_id": 93, "posizione": 1, "fattura_id": 820,
+    "scadenza_id": 1301, "numero_rata": 1, "data_scadenza": "2026-12-31",
+    "residuo": "150.00", "importo": "200.00" } ] } }
+```
+
+La destinazione la nominano `contabile_riga_id` e `posizione`, il suo posto
+nell'elenco `destinazioni` di quella riga, **da 1**: due destinazioni possono stare
+sulla stessa rata. `residuo` è lo spazio che trova al suo turno, dopo gli storni e
+dopo le destinazioni che la precedono; può essere zero o di segno opposto.
+
+⚠️ `count = 0` vuol dire «nessuna è senza spazio», non «il ripensamento passa»: ciò
+che è sbagliato per un'altra ragione lo rifiuta `ripensa/`. Dopo un 409 vuol dire che
+lo spazio si è liberato nel frattempo: si ripete senza forzare.
+
+Rifiuta: elenco malformato o vuoto (`E_PAGAMENTI_VALIDATION`, 400, le stesse regole di
+`ripensa/`), distinta inesistente o fuori perimetro (`E_CONTABILE_NON_TROVATA`, 404),
+azione mancante (403).
 
 ### `POST /api/v1/pagamenti/righe/{riga_id}/chiudi-scarto/`
 
@@ -1444,6 +1472,7 @@ li solleva più nessuno.
 | `pagamenti.fn_get_emittente_distinta` · `trgfn_vendite_contabili_emittente` · `trgfn_vendite_contabili_gen_codice` | la sede unica dei quattro livelli di risoluzione dell'emittente, il trigger che la applica a ogni scrittura e il numeratore sul registro `DISTINTA` (dal 2026-09-17) |
 | `pagamenti.fn_posta_contabile(p_contabile_id, p_righe_abbinate, p_totale_abbinate, p_righe_sospese, p_totale_sospese)` | ⭐ **la madre della registrazione**: atomica, non solleva su `NULLA_DA_POSTARE`, chiude **sempre** |
 | `pagamenti.fn_ripensa_righe(p_contabile_id, p_ripensamenti, p_motivo, p_data_contabile)` · `fn_chiudi_scartata(p_contabile_riga_id, p_esito, p_nota)` | il ripensamento e la chiusura dello scarto (giro 2b) |
+| `pagamenti.fn_get_ripensamento_fuori_capienza(p_contabile_id, p_ripensamenti)` | la lettura di `ripensa/fuori-capienza/`: lo stesso elenco del verbo, letto dallo stesso lettore, e le destinazioni senza spazio. Non scrive |
 | `pagamenti.vw_vendite_contabili_righe_azioni` | i motivi per cui «ripensa» e «chiudi lo scarto» sono spenti, per riga |
 | `pagamenti.vw_incassi_da_risolvere` | la sorgente di `incassi-da-risolvere/` (lista 127): il denaro rimasto aperto dopo la registrazione — `security_invoker` |
 | `pagamenti.fn_get_saldo_rata(p_scadenza_id, p_escludi_contabile_riga_id)` · `fn_get_saldo_fattura(p_fattura_id, p_escludi_contabile_riga_id)` · `fn_get_saldo_fattura_contabili(idem)` | i tre numeri, letti **solo** da `saldi_service`. Il secondo parametro sul documento dal 18/09 (P-6, `20260918-01/-02`) |

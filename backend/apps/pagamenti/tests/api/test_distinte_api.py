@@ -44,6 +44,7 @@ Indice test eseguiti:
 27) RipensamentoApiTests.test_senza_idempotency_key_rifiutata
 28) RipensamentoApiTests.test_il_payload_arriva_al_service_e_la_distinta_nuova_risale
 29) RipensamentoApiTests.test_le_rotte_ritirate_non_esistono
+29a) RipensamentoApiTests.test_la_lettura_della_capienza_non_chiede_la_chiave
 30) ChiudiScartoApiTests.test_la_rotta_esiste_e_non_e_intercettata
 31) ChiudiScartoApiTests.test_senza_idempotency_key_rifiutata
 32) ChiudiScartoApiTests.test_il_payload_arriva_al_service
@@ -370,6 +371,22 @@ class RipensamentoApiTests(JwtMockedApiTest):
         mocked.assert_called_once_with(7, self._PAYLOAD)
         self.assertEqual(response.json()["data"]["distinta"]["id"], 42)
 
+    # Scopo: R-V-2 — `ripensa/fuori-capienza/` e' una LETTURA che viaggia in
+    #        POST: risponde senza `Idempotency-Key`, e l'elenco risale intero.
+    @_AUTH
+    @patch("apps.pagamenti.api.views.pagamenti_service.list_ripensamento_fuori_capienza")
+    def test_la_lettura_della_capienza_non_chiede_la_chiave(self, mocked, _auth):
+        mocked.return_value = {"count": 1, "results": [{"contabile_riga_id": 11, "posizione": 1}]}
+        corpo = {"ripensamenti": self._PAYLOAD["ripensamenti"]}
+        response = self.client.post(
+            "/api/v1/pagamenti/distinte/7/ripensa/fuori-capienza/",
+            data=corpo,
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        mocked.assert_called_once_with(7, corpo)
+        self.assertEqual(response.json()["data"]["results"][0]["posizione"], 1)
+
     # ⛔ Correzione guidata e registrazione tardiva sono uscite col giro 2b:
     #    le loro rotte non esistono piu'.
     def test_le_rotte_ritirate_non_esistono(self):
@@ -680,9 +697,10 @@ class ChiudiScartoApiTests(JwtMockedApiTest):
     #        registrazione — non una porta piu' larga.
     def test_lo_stesso_cancello_della_registrazione(self):
         from apps.pagamenti.api.views import (
-            ApiDistintaRegistra, ApiDistintaRipensa, ApiRigaChiudiScarto,
+            ApiDistintaRegistra, ApiDistintaRipensa, ApiDistintaRipensaFuoriCapienza,
+            ApiRigaChiudiScarto,
         )
-        for vista in (ApiDistintaRipensa, ApiRigaChiudiScarto):
+        for vista in (ApiDistintaRipensa, ApiDistintaRipensaFuoriCapienza, ApiRigaChiudiScarto):
             with self.subTest(vista.__name__):
                 self.assertEqual(vista.post_permission, ApiDistintaRegistra.post_permission)
         self.assertEqual(ApiDistintaRegistra.post_permission, "registra_distinta")

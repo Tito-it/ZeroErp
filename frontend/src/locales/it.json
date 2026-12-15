@@ -5355,6 +5355,8 @@
       "campo_motivo": "Perché si ripensa",
       "campo_data_contabile": "Data contabile",
       "data_aiuto": "Vuota: la data di oggi.",
+      "senza_spazio": "Queste destinazioni non trovano spazio sulla loro rata, e si forzano solo loro:",
+      "senza_spazio_voce": "{fattura} · {rata} · da imputare {importo}",
       "fatto": "Ripensata: distinta {codice}.",
       "tipo": {
         "FATTURA": "A una fattura",

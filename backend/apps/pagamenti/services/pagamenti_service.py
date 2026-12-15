@@ -35,6 +35,7 @@ from apps.core.services.error_translator import ErrorTranslator
 from apps.core.services.fan_out import run_fan_out
 from apps.core.db._helpers import richiedi_codice_a_vocabolario
 from apps.core.services.list_helpers import (
+    collezione_completa,
     pagina_con_totale,
     validate_enum_param,
     validate_order_params,
@@ -1494,6 +1495,29 @@ def ripensa_righe(contabile_id: int, payload: dict[str, Any]) -> dict[str, Any]:
         "esito": ricevuta,
         "distinta": _distinta_o_404(repository, int(ricevuta["distinta_id"])),
     }
+
+
+# Scopo: Quali destinazioni di un ripensamento non trovano spazio sulla loro
+#        rata (R-V-2, D-V-2 (b)): fra il 409 della capienza e il secondo
+#        tentativo, il client chiede QUALI forzare.
+# ⭐ L'elenco si legge con lo STESSO lettore di `ripensa_righe`: se le due forme
+#    divergessero, la `posizione` nominata qui non sarebbe quella del verbo.
+# ⛔ Nessun `motivo` ne' `data_contabile`: non spostano la capienza, e una
+#    chiave accettata e ignorata direbbe il contrario.
+def list_ripensamento_fuori_capienza(
+    contabile_id: int, payload: dict[str, Any]
+) -> dict[str, Any]:
+    fn = f"{_FN}.list_ripensamento_fuori_capienza"
+    _PAYLOAD.validate_allowed_keys(payload, allowed=frozenset({"ripensamenti"}))
+    ripensamenti = _ripensamenti_da_payload(payload.get("ripensamenti"), fn=fn)
+
+    repository = PagamentiRepository()
+    _distinta_o_404(repository, contabile_id)
+    with _db_errors("list_ripensamento_fuori_capienza"):
+        righe = repository.list_ripensamento_fuori_capienza(
+            contabile_id=contabile_id, ripensamenti=ripensamenti
+        )
+    return collezione_completa([dict(r) for r in righe])
 
 
 # Scopo: CHIUDE LO SCARTO di una riga scartata sotto una distinta registrata

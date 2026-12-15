@@ -503,6 +503,40 @@ class RipensamentoTests(_ServiceTestCase):
         )
         self.repo.ripensa_righe.assert_called_once()
 
+    # Scopo: ⭐ R-V-2 — la lettura delle destinazioni senza spazio riceve lo
+    #        STESSO elenco del verbo, nella stessa forma: la `posizione` che
+    #        nomina e' quella in cui il verbo le scrive.
+    def test_la_lettura_della_capienza_legge_come_il_verbo(self):
+        self.repo.ripensa_righe.return_value = dict(self._RICEVUTA)
+        riga = {"contabile_riga_id": 11, "posizione": 2}
+        self.repo.list_ripensamento_fuori_capienza.return_value = [riga]
+        payload = self._payload(
+            {"tipo": "DA_ATTRIBUIRE", "importo": "40.00"},
+            {"tipo": "FATTURA", "importo": "60.00", "fattura_id": 2263, "scadenza_id": 5},
+        )
+        pagamenti_service.ripensa_righe(7, payload)
+        esito = pagamenti_service.list_ripensamento_fuori_capienza(
+            7, {"ripensamenti": payload["ripensamenti"]}
+        )
+        self.assertEqual(esito, {"count": 1, "results": [riga]})
+        self.assertEqual(
+            self.repo.list_ripensamento_fuori_capienza.call_args.kwargs["ripensamenti"],
+            self.repo.ripensa_righe.call_args.kwargs["ripensamenti"],
+        )
+
+    # Scopo: ⛔ Motivo e data non spostano la capienza: accettarli e ignorarli
+    #        direbbe il contrario. E un elenco vuoto non e' una domanda.
+    def test_la_lettura_della_capienza_rifiuta_cio_che_non_usa(self):
+        dest = {"tipo": "NON_NOSTRA", "importo": "1"}
+        casi = {
+            "motivo": self._payload(dest),
+            "elenco_vuoto": {"ripensamenti": []},
+        }
+        for nome, payload in casi.items():
+            with self.subTest(nome), self.assertRaises(ServiceError):
+                pagamenti_service.list_ripensamento_fuori_capienza(7, payload)
+        self.repo.list_ripensamento_fuori_capienza.assert_not_called()
+
 
 class ChiudiScartataTests(_ServiceTestCase):
     # Scopo: L'esito e la nota arrivano al verbo; la risposta e' la riga.
