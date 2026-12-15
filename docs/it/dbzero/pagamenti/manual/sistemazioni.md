@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pagamenti.sistemazioni`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -16,6 +16,7 @@
 >
 > Approfondimento funzioni:
 >
+> * [pagamenti.fn_crea_sistemazione](/dbzero/pagamenti/funzioni/fn_crea_sistemazione) — il verbo che fa nascere l'atto in bozza
 > * [pagamenti.fn_conferma_sistemazione](/dbzero/pagamenti/funzioni/fn_conferma_sistemazione) — il verbo che trasforma l'atto in un fatto
 > * [pagamenti.fn_annulla_sistemazione](/dbzero/pagamenti/funzioni/fn_annulla_sistemazione) — il verbo che scarta l'atto lasciandolo a registro
 > * [pagamenti.trgfn_sistemazioni_guard_atto_terminale](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_atto_terminale) — l'atto terminale non si modifica, salvo il varco del riporto
@@ -62,8 +63,8 @@ BOZZA ──► CONFERMATA    (l'atto diventa un FATTO: genera il documento)
 ```
 
 Un atto nasce sempre in `BOZZA`. ⚠️ Entrambi gli esiti sono **terminali**: da `CONFERMATA` non
-si torna perché **il denaro si è già mosso**, e la correzione è una sistemazione nuova, o la
-correzione guidata sulla distinta. È la stessa regola della distinta contabile chiusa.
+si torna perché **il denaro si è già mosso**, e il rimedio è una sistemazione nuova, o il
+ripensamento delle righe della sua distinta. È la stessa regola della distinta contabile chiusa.
 L'unico varco è `CONFERMATA → ANNULLATA` sul solo `RIPORTO`, che fa cadere il fondo insieme
 all'atto: lo descrive
 [trgfn_sistemazioni_guard_atto_terminale](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_atto_terminale), che parla prima dei
@@ -154,17 +155,18 @@ emittente, montato su entrambe le colonne.
 
 ---
 
-### ⚠️ Che cosa oggi non copre
+### 🔐 Chi la scrive
 
-* **Un atto si cancella.** L'applicazione ha `DELETE` sulla tabella, la policy vale per ogni
-  comando e nessun trigger guarda la cancellazione: anche un atto `CONFERMATA` sparisce dal
-  registro, e la distinta o il fondo che aveva generato restano senza l'atto.
-* **La conferma si scrive anche senza il verbo.** Un aggiornamento diretto porta una `BOZZA` a
-  `CONFERMATA` puntando una distinta o un fondo esistenti: i guard e i `CHECK` lo accettano, e
-  non passano né la verifica dell'eccedenza né la generazione del documento.
-* **Il varco del riporto si apre anche senza il verbo.** Un aggiornamento diretto che porta un
-  riporto confermato ad `ANNULLATA` e azzera il puntatore al fondo passa il guard, e il fondo
-  resta vivo.
+L'applicazione la **legge soltanto**: niente inserimento, modifica o cancellazione diretti.
+L'atto nasce in bozza da [fn_crea_sistemazione](/dbzero/pagamenti/funzioni/fn_crea_sistemazione),
+si esegue con [fn_conferma_sistemazione](/dbzero/pagamenti/funzioni/fn_conferma_sistemazione)
+e si scarta con [fn_annulla_sistemazione](/dbzero/pagamenti/funzioni/fn_annulla_sistemazione):
+tutti e tre chiedono il livello `TUTTO` sull'area `pagamenti` e rimettono da sé il perimetro.
+Un atto quindi non si cancella, non si porta a confermato senza la verifica dell'eccedenza e
+senza il suo documento, e il varco del riporto si apre solo dall'annullo.
+
+⚠️ I guard e i `CHECK` della tabella restano la difesa di ogni scrittore, compresi i verbi:
+chi scrive da proprietario (una migrazione, una fixture dei test) passa da loro e da nient'altro.
 
 ---
 
@@ -177,6 +179,8 @@ emittente, montato su entrambe le colonne.
   per rimborso e compensazione.
 * `db/pgtap/pagamenti/test-sistemazione-annullo-riporto.sql` — il varco dell'annullamento sul
   riporto confermato.
+* `db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql` — l'applicazione legge il registro
+  e non lo scrive.
 
 ---
 
@@ -189,6 +193,11 @@ emittente, montato su entrambe le colonne.
   distinta per atto» passa a `uq_sistemazioni_contabile`. Il costo era nullo: zero righe, e
   nessun riferimento in `backend/` o `frontend/`.
 * 2026-08-31 — si apre il varco `CONFERMATA → ANNULLATA` sul solo `RIPORTO`.
+* 2026-12-14 — l'applicazione perde la scrittura diretta: l'atto nasce da
+  `fn_crea_sistemazione`, che prende azienda e cliente dalla fattura di partenza.
+* 2026-12-14 — revisione pagamenti, giro 2b: il rimedio per un rimborso o una compensazione
+  sbagliati passa dalla correzione guidata della distinta (ritirata) al ripensamento delle sue
+  righe, e il messaggio di `E_SISTEMAZIONE_ANNULLO_NON_AMMESSO` lo nomina.
 
 ---
 

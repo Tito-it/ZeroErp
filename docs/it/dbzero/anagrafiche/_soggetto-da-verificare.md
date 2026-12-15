@@ -1,6 +1,6 @@
 ### 🔎 Il soggetto da verificare
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 
 Un soggetto nato da una **domanda d'iscrizione** ha dati che nessun operatore ha ancora guardato: lo dice il segno
 `anagrafiche.soggetti.da_verificare`. Finché è acceso, il soggetto **non riceve documenti fiscali**. Il segno
@@ -15,7 +15,8 @@ allo stesso modo.
   esistente non lo accende: il soggetto resta com'era.
 * **Lo spegne** solo la verifica, `anagrafiche.fn_verifica_soggetto`: un operatore col livello `TUTTO` sul
   cliente, e solo se la sua azienda ha un billing account del soggetto (la regola la dice
-  `anagrafiche.fn_check_verifica_soggetto`). Lo verifica l'azienda che lo serve.
+  `anagrafiche.fn_check_verifica_soggetto`). Lo verifica l'azienda che lo serve; il soggetto che nessuna
+  azienda serve (nessun billing account con un'azienda) lo verifica il SUPER_ADMIN.
 * **Nessun altro lo scrive.** Il guard `anagrafiche.trgfn_soggetti_guard_da_verificare` rifiuta un soggetto che
   nasce col segno acceso, e un segno che cambia, a chiunque non sia il proprietario della tabella
   (`script.fn_is_proprietario_tabella`). I due verbi sono `SECURITY DEFINER`, e girano da proprietario: sono le

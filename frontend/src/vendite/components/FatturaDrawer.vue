@@ -584,8 +584,8 @@ const drawerActions = computed(() => [
               <span>{{ c.value || '—' }}</span>
             </div>
             <!-- Scadenza: la prossima rata PER DATA, col chip che apre il
-                 piano completo. Non è uno stato di pagamento — il modello non
-                 sa quale rata sia stata incassata (vedi useScadenzeSintesi). -->
+                 piano completo. Non è uno stato di pagamento: quello lo dà il
+                 nucleo dei saldi del database (vedi useScadenzeSintesi). -->
             <div class="app-doc-campo">
               <span class="app-doc-campo-label">
                 {{ t('vendite.fatture.prossima_rata') }}

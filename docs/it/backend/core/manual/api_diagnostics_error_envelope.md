@@ -22,7 +22,7 @@ View in `apps/core/api/views.py`:
 ## Regole
 - `kind=generic` -> errore generico (`E_GENERICO`).
 - `kind=retryable` -> errore retryable (`E_DATABASE_RETRYABLE`).
-- `kind=not_found` -> errore not-found di dominio (`E_PIPELINE_LOTTO_NOT_FOUND`).
+- `kind=not_found` -> errore not-found di dominio (`E_LOTTO_NON_TROVATO`).
 - Endpoint v1 richiede JWT.
 
 ## Dipendenze DB

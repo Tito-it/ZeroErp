@@ -138,7 +138,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION magazzino.trgfn_ubicazioni_guard_parent()
-IS 'Guard R-1 sulle ubicazioni: il padre (parent_id) sta nello stesso magazzino della figlia — altrimenti E_MAG_UBICAZIONE_PADRE_DI_ALTRO_MAGAZZINO (DATO_ERRATO, campo parent_id; fail-closed: un padre fuori dal perimetro dell''operatore in sessione non risolve e si rifiuta lo stesso, chiesto col predicato esplicito script.fn_scope_ef_whitelist_via_magazzino, cosi'' la risposta e'' la stessa da applicazione e dentro un verbo SECURITY DEFINER) — e la gerarchia non ha cicli di nessuna lunghezza: E_MAG_UBICAZIONE_PADRE_CICLICO (stessa classe, stesso campo). Il cambio di magazzino_id non passa di qui: colonna immutabile via automation_lock_columns.';
+IS 'Guard delle ubicazioni: il padre (parent_id) sta nello stesso magazzino della figlia, altrimenti E_MAG_UBICAZIONE_PADRE_DI_ALTRO_MAGAZZINO (DATO_ERRATO, campo parent_id); e la gerarchia non ha cicli di nessuna lunghezza: E_MAG_UBICAZIONE_PADRE_CICLICO (stessa classe, stesso campo). Fail-closed: un padre fuori dal perimetro dell''operatore in sessione non risolve e si rifiuta lo stesso; lo chiede col predicato esplicito script.fn_scope_ef_whitelist_via_magazzino, così la risposta è la stessa dall''applicazione e dentro un verbo SECURITY DEFINER. Il cambio di magazzino_id non passa di qui: è una colonna immutabile (automation_lock_columns).';
 ```
 
 </div>

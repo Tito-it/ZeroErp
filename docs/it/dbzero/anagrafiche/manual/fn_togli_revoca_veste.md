@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_togli_revoca_veste`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -44,6 +44,11 @@ L'applicazione non la esegue: ci arriva dal nuovo invito, che emette anche il li
 `anagrafiche.fn_emetti_invito_veste` e la riattivazione di un utente tecnico. Il permesso lo chiede comunque, a ogni
 chiamata, anche quando non c'è un segno da togliere; e per una veste con l'azienda vuole la porta principale, da cui
 partirà il link. Chiamarla due volte non cambia niente: la seconda risponde falso.
+
+Non prende un lucchetto sulla veste. Il nuovo invito lo prende prima di chiamarla; la riattivazione dell'utente
+tecnico no. Non serve alla sua correttezza: la quaterna letta è quella su cui chiede il permesso e quella che la
+modifica cerca, e la modifica rilegge ogni riga quando la scrive. Una veste spostata nel frattempo su un'altra
+credenziale esce dalla quaterna e tiene il suo segno.
 
 ---
 

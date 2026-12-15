@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pagamenti.trgfn_sistemazioni_guard_transizione`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -14,7 +14,7 @@
 > * [pagamenti.trgfn_sistemazioni_guard_atto_terminale](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_atto_terminale) — la metà dell'atto terminale e del varco, che parla prima
 > * [pagamenti.fn_conferma_sistemazione](/dbzero/pagamenti/funzioni/fn_conferma_sistemazione) — il verbo che porta l'atto a `CONFERMATA`
 > * [pagamenti.fn_annulla_sistemazione](/dbzero/pagamenti/funzioni/fn_annulla_sistemazione) — il verbo che porta l'atto ad `ANNULLATA`, e che si affida ai due guard per lo stato
-> * [pagamenti.fn_crea_distinta_correzione](/dbzero/pagamenti/funzioni/fn_crea_distinta_correzione) — la correzione guidata, il rimedio per un rimborso o una compensazione sbagliati
+> * [pagamenti.fn_ripensa_righe](/dbzero/pagamenti/funzioni/fn_ripensa_righe) — il ripensamento delle righe della distinta, il rimedio per un rimborso o una compensazione sbagliati
 
 ---
 
@@ -37,8 +37,8 @@ BOZZA ──► CONFERMATA    (l'atto diventa un fatto: genera distinta o fondo)
   └────► ANNULLATA      (la decisione si scarta)
 ```
 
-Non c'è ritorno da `CONFERMATA` perché a quel punto **il denaro si è già mosso**: la
-correzione è una sistemazione **nuova**, o la correzione guidata sulla distinta. È la stessa
+Non c'è ritorno da `CONFERMATA` perché a quel punto **il denaro si è già mosso**: il
+rimedio è una sistemazione **nuova**, o il ripensamento delle righe della sua distinta. È la stessa
 regola della distinta contabile chiusa.
 
 ---
@@ -123,6 +123,9 @@ Della metà a05 (`pagamenti.trgfn_sistemazioni_guard_atto_terminale`), che parla
   entrambi terminali senza eccezioni.
 * 2026-08-31 — si apre il varco `CONFERMATA → ANNULLATA` sul solo `RIPORTO`, con il nuovo codice
   `E_SISTEMAZIONE_ANNULLO_NON_AMMESSO` per gli altri due rami.
+* 2026-12-14 — revisione pagamenti, giro 2b: il rimedio per un rimborso o una compensazione
+  sbagliati passa dalla correzione guidata della distinta (ritirata) al ripensamento delle sue
+  righe, e il messaggio di `E_SISTEMAZIONE_ANNULLO_NON_AMMESSO` lo nomina.
 
 ---
 

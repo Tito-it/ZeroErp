@@ -63,7 +63,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION magazzino.trgfn_trasferimenti_guard_stesso_emittente()
-IS 'Guard M-6 sui trasferimenti: i due magazzini devono appartenere allo stesso emittente fiscale, altrimenti E_MAG_TRASFERIMENTO_EMITTENTI_DIVERSI (DATO_ERRATO, campo magazzino_id_to: la destinazione la sceglie una persona). Legge magazzini sotto RLS: un magazzino fuori perimetro non risolve e si rifiuta lo stesso (fail-closed). La policy RLS di trasferimenti poggia su magazzino_id_from; questo guard copre la destinazione. Brief: brief-db-magazzino-lotto-1-terreno-vuoto, sezione 4.7.';
+IS 'Guard dei trasferimenti: i due magazzini appartengono allo stesso emittente fiscale, altrimenti E_MAG_TRASFERIMENTO_EMITTENTI_DIVERSI (DATO_ERRATO, campo magazzino_id_to: la destinazione la sceglie una persona). INVOKER: legge i magazzini con i diritti di chi scrive. Dall''applicazione è la RLS, e un magazzino fuori perimetro non risolve e si rifiuta lo stesso; dai verbi, che sono SECURITY DEFINER, li legge tutti, e il perimetro di partenza e arrivo l''ha già chiesto il verbo (magazzino.fn_guard_magazzino_nel_perimetro). La policy di trasferimenti poggia su magazzino_id_from; questo guard copre la destinazione.';
 ```
 
 </div>

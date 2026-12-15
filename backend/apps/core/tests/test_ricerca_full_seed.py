@@ -161,6 +161,9 @@ _RICERCHE: tuple[tuple[str, object], ...] = (
     ("pagamenti.rate_fuori_capienza", _da_costante(_P, "_RICERCA_RATE_FUORI_CAPIENZA")),
     ("pagamenti.eccedenze", _da_costante(_P, "_RICERCA_ECCEDENZE")),
     ("pagamenti.rate", _da_costante(_P, "_RICERCA_RATE")),
+    # L'elenco degli incassi da risolvere (2026-12-15, R-G2b-6 di
+    # brief-db-revisione-pagamenti): lista 127 sulla vista.
+    ("pagamenti.incassi_da_risolvere", _da_costante(_P, "_RICERCA_INCASSI_DA_RISOLVERE")),
     ("catalogo.articoli", _da_costante("apps.catalogo.db.catalogo_repository", "_RICERCA_ARTICOLI")),
     ("documenti.template_documenti", _da_costante("apps.documenti.db.documenti_repository", "_RICERCA_TEMPLATE_DOCUMENTI")),
     ("documenti.template_asset", _da_costante("apps.documenti.db.documenti_repository", "_RICERCA_TEMPLATE_ASSET")),
@@ -193,6 +196,15 @@ _RICERCHE: tuple[tuple[str, object], ...] = (
     ("catalogo.articolo_uom", _da_costante("apps.catalogo.db.catalogo_uom_repository", "_RICERCA_ARTICOLO_UOM")),
     ("config.parametri_impostazioni", _da_costante("apps.core.db.parameter_repository", "_RICERCA_IMPOSTAZIONI")),
     ("pratiche.definizioni_workflow", _da_costante("apps.pratiche.db.definizioni_repository", "_RICERCA_DEFINIZIONI")),
+    # I figli di un'edizione (2026-12-14, R-C1 di piano-migrazione-primevue-5):
+    # liste 120-126 dell'editor di workflow.
+    ("pratiche.definizione_step", _da_costante("apps.pratiche.db.definizioni_repository", "_RICERCA_STEP")),
+    ("pratiche.step_canali", _da_costante("apps.pratiche.db.definizioni_repository", "_RICERCA_CANALI")),
+    ("pratiche.step_handler_eventi", _da_costante("apps.pratiche.db.definizioni_repository", "_RICERCA_HANDLER_EVENTI")),
+    ("pratiche.step_competenze", _da_costante("apps.pratiche.db.definizioni_repository", "_RICERCA_COMPETENZE")),
+    ("pratiche.step_prerequisiti", _da_costante("apps.pratiche.db.definizioni_repository", "_RICERCA_PREREQUISITI")),
+    ("pratiche.definizione_formule_tempo", _da_costante("apps.pratiche.db.definizioni_repository", "_RICERCA_FORMULE_TEMPO")),
+    ("pratiche.definizione_regole_generazione", _da_costante("apps.pratiche.db.definizioni_repository", "_RICERCA_REGOLE_GENERAZIONE")),
     ("pratiche.pratiche", _da_costante("apps.pratiche.db.pratiche_repository", "_RICERCA_PRATICHE")),
     ("anagrafiche.emittenti_fiscali", _da_costante("apps.anagrafiche.db.emittenti_fiscali_repository", "_RICERCA_EMITTENTI")),
     ("anagrafiche.emittente_billing_account", _da_costante("apps.anagrafiche.db.emittenti_fiscali_repository", "_RICERCA_EMITTENTE_BA")),

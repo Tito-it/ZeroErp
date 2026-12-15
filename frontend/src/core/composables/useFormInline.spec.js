@@ -211,9 +211,11 @@ describe('useFormInline', () => {
     //    fuori vista, senza nessun errore: lo trova solo chi lo guarda.
     // ⭐ Le macchine NON si elencano a mano: si ricavano dai sorgenti. E'
     //    macchina `useFormInline` e ogni composable `.js` che ne importa una
-    //    (anche di seconda mano: `useStepFigliCollection` → `useEditableCollection`
-    //    → `useFormInline`). Un BB nuovo costruito sopra entra da solo; con un
-    //    elenco scritto qui, i suoi contenitori restavano fuori senza errore.
+    //    (anche di seconda mano). Un BB nuovo costruito sopra entra da solo; con
+    //    un elenco scritto qui, i suoi contenitori restavano fuori senza errore.
+    //    ⚠️ Dal 2026-12-14 (R-C2) `useEditableCollection` non e' piu' una
+    //    macchina: il form dei sei tab dell'editor dei workflow e' della shell
+    //    `ListaConFormInline`, che lega lei l'ancora.
     const vue = import.meta.glob(['../../**/*.vue'], {
       query: '?raw', import: 'default', eager: true,
     })
@@ -234,21 +236,22 @@ describe('useFormInline', () => {
     }
     // Controllo di sanita': se la ricerca si rompe, l'elenco si svuota e il
     // test passerebbe a vuoto.
-    for (const attesa of ['useEditableCollection', 'useSoggettoRuoloCollection', 'useStepFigliCollection']) {
+    for (const attesa of ['useSoggettoRuoloCollection']) {
       expect(macchine).toContain(attesa)
     }
     const USO = new RegExp(`\\b(${[...macchine].join('|')})\\(`)
     const contenitori = Object.entries(vue).filter(([, testo]) => USO.test(testo))
-    expect(contenitori.length).toBeGreaterThan(15)
-    // Legata = `:ref` sull'ancora (anche `x.ancoraForm`), chiamata da un `watch`
-    // sul ref del form, o delegata a `CollectionEditorPanel`, che la lega lui.
-    const LEGATA = /:ref="(\w+\.)?ancoraForm"|\bancoraForm\(|<CollectionEditorPanel\b/
+    // Soglia di sanita' (la ricerca non deve tornare vuota): dal 2026-12-14 i
+    // sei tab e la vista dell'editor dei workflow passano dalla shell
+    // `ListaConFormInline`, e i contenitori diretti sono 10.
+    expect(contenitori.length).toBeGreaterThan(5)
+    // Legata = `:ref` sull'ancora (anche `x.ancoraForm`), o chiamata da un
+    // `watch` sul ref del form.
+    const LEGATA = /:ref="(\w+\.)?ancoraForm"|\bancoraForm\(/
     const senzaAncora = contenitori
       .filter(([, testo]) => !LEGATA.test(testo))
       .map(([file]) => file)
     expect(senzaAncora).toEqual([])
-    const pannello = Object.entries(vue).find(([f]) => f.endsWith('/CollectionEditorPanel.vue'))
-    expect(pannello?.[1]).toContain(':ref="coll.ancoraForm"')
   })
 
   it('13. un form multi-radice scorre al suo primo elemento vero', async () => {

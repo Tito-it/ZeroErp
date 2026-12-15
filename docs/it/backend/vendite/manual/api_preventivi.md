@@ -198,7 +198,7 @@ tutti ritirati
 - **Lo stato di emissione non si raggiunge da questo endpoint** (refactor 2026-05-28, M-2 del modello del documento): 400 `E_PREV_VALIDAZIONE` col campo `nuovo_stato`; si emette dall'endpoint dedicato `POST /<id>/emetti/` (§5b). Quale stato sia l'emissione lo dice il vocabolario (colonna `emissione` di `config.stati_doc_preventivi`), non il backend. Motivo: l'emissione deve orchestrare atomicamente cambio stato + generazione documento + allegati per garantire l'invariante "stato EMESSO ⇒ esiste un documento PDF persistito".
 - **Prezzi non autorizzati verso ACCETTATO**: la Regola 3 di `vendite.trgfn_preventivi_guard_transizione` rifiuta la transizione se una riga o un componente BoM attivo ha il prezzo `PENDING` o `REJECTED` (building block `script.fn_check_prezzi_autorizzati`, vedi `api_approvazioni_prezzo.md`): si attende l'esito, si corregge il prezzo o si toglie la riga. Annulla resta sempre ammesso.
 - **Verso ANNULLATO** passa sempre dal verbo `vendite.fn_annulla_preventivo`: con righe di commessa da emettere risponde `E_DOC_ANNULLO_CON_LEGAMI` (409, `confirm_and_retry`) finché il body non dichiara `legami_confermati` (intero, letto da `GET /{id}/legami/`). Risposta con la stessa forma di `fn_cambia_stato_preventivo` (`preventivo_id`, `stato_precedente`, `stato_nuovo`).
-- Errori: `E_PREV_STATO_TRANSIZIONE` (409), `E_PREV_NESSUNA_RIGA` (400), `E_DOC_PREZZO_PENDENTE` (409), `E_DOC_PREZZO_RIFIUTATO` (409), `E_PREV_VALIDAZIONE` (400: lo stato di emissione, modalità di fatturazione mancante verso ACCETTATO), `E_DOC_ANNULLO_CON_LEGAMI` (409, conferma), `E_DOC_PASSAGGIO_DI_PROCESSO` (un passaggio che non si chiede a mano: ACCETTATO → EVASO, EMESSO → SCADUTO), `E_PREV_NOT_FOUND` (404, anche un preventivo fuori perimetro), 403 senza l'azione del passaggio
+- Errori: `E_PREV_TRANSIZIONE_NON_AMMESSA` (409, il passaggio non è nella matrice; dal guard della tabella), `E_DOC_PREZZO_PENDENTE` (409), `E_DOC_PREZZO_RIFIUTATO` (409), `E_PREV_VALIDAZIONE` (400: lo stato di emissione, modalità di fatturazione mancante verso ACCETTATO), `E_DOC_ANNULLO_CON_LEGAMI` (409, conferma), `E_DOC_PASSAGGIO_DI_PROCESSO` (un passaggio che non si chiede a mano: ACCETTATO → EVASO, EMESSO → SCADUTO), `E_PREV_NOT_FOUND` (404, anche un preventivo fuori perimetro), 403 senza l'azione del passaggio
 
 ### 5-bis. Cambio stato dalla pratica `POST /api/v1/vendite/preventivi/da-pratica/{pratica_id}/stato/`
 
@@ -258,8 +258,8 @@ Nuovo endpoint multipart 2026-05-28. Mirror del flusso offerta `POST /api/v1/ven
   - Template documento applicabile (`PUBBLICATA` valido alla data)
 - Errori:
   - `E_PREV_NOT_FOUND` (404) — preventivo inesistente
-  - `E_PREV_STATO_TRANSIZIONE` (409) — preventivo non in BOZZA
-  - `E_PREV_NESSUNA_RIGA` (400) — nessuna riga attiva
+  - `E_PREV_TRANSIZIONE_NON_AMMESSA` (409) — preventivo non in BOZZA (la matrice dei passaggi, dal guard della tabella)
+  - `E_PREV_NESSUNA_RIGA_ATTIVA` (409) — nessuna riga attiva (dal guard della tabella, sul passaggio verso l'emissione)
   - `E_DOC_PREZZO_PENDENTE` / `E_DOC_PREZZO_RIFIUTATO` (409) — prezzi in attesa di approvazione o rifiutati
   - `E_DOCUMENTI_VALIDATION` (400) — emittente non risolto / sorgente PREVENTIVO non attiva / template non trovato / MIME allegato non ammesso / size oltre limite
   - `E_DOCUMENTI_NOT_FOUND` (404) — entity attesa non trovata dal resolver di contesto
@@ -270,8 +270,8 @@ Nuovo endpoint multipart 2026-05-28. Mirror del flusso offerta `POST /api/v1/ven
 
 - Metodo: `POST`
 - Path: `/api/v1/vendite/preventivi/{id}/revisione/`
-- Regole: delega a `vendite.fn_crea_revisione_preventivo()` — copia testata+righe, rev+1, nuova rev in BOZZA, disattiva precedente
-- Errori: `E_PREV_REVISIONE_ATTIVA` (409)
+- Regole: delega a `vendite.fn_crea_revisione_preventivo()` — copia testata e righe, rev+1, la nuova revisione nasce nello stato iniziale; lo stato della revisione precedente non cambia
+- Errori: `E_PREV_REVISIONE_STATO_NON_AMMESSO` (409, il preventivo non è in uno stato che ammette una revisione), `E_PREV_REVISIONE_BOZZA_ESISTENTE` (409, c'è già una revisione in bozza): li solleva `vendite.fn_crea_revisione_preventivo`
 
 ---
 
@@ -482,7 +482,7 @@ Alimenta il dialog di smistamento riga-per-riga (§6c): ritorna **solo** le righ
 - Scopo: lista i componenti BoM persistiti su `preventivi_righe_componenti` per la riga padre composita, con denormalizzazioni catalogo/uom/iva + flag `obbligatorio` e modo `esposizione_in_fattura` (JOIN runtime su `articoli_componenti` — BoM immutabile per design)
 - Output `200`: `{ "data": [ { "id": 1, "riga_preventivo_id": 10, "articolo_componente_id": "...", "componente_id": "...", "componente_codice": "...", "componente_descrizione": "...", "coeff_qta_snapshot": "1.5", "quantita": "3.0", "uom_operativa_id": 1, "uom_codice": "PZ", "factor_to_base": "1.0", "qta_operativa": "3.0", "prezzo_unitario": "10.00", "iva_id": 1, "iva_codice": "22", "iva_aliquota": "22.00", "origine_prezzo": "LISTINO_BUNDLE", "prezzo_resolver_context": {...}, "stato_approvazione_prezzo": null, "pratica_approvazione_prezzo_id": null, "meta": {}, "ordine": 1, "attivo": true, "obbligatorio": true, "esposizione_in_fattura": "DESCRITTIVO" } ] }`
 - Area: `vendite` livello LETTURA sufficiente (`GET`)
-- Errori: `E_PREV_RIGA_NOT_FOUND` (404 — riga inesistente o non appartenente al preventivo)
+- Errori: `E_PREVENTIVO_RIGA_NON_TROVATA` (404 — riga inesistente o non appartenente al preventivo)
 
 ---
 
@@ -526,12 +526,12 @@ Alimenta il dialog di smistamento riga-per-riga (§6c): ritorna **solo** le righ
 - Path: `/api/v1/vendite/preventivi/{id}/righe/{rid}/`
 - Body JSON: campi modificabili (`qta_operativa`, `prezzo_unitario`, `sconto_percentuale`, `descrizione`, `uom_operativa_id`, `factor_to_base`, `meta`, `data_consegna_richiesta_cliente`, `richiesta_approvazione`). `ordine` non c'è più dal 2026-12-08 (400 come ogni chiave ignota): la posizione si cambia con la rotta dedicata ([api_righe_documento.md](api_righe_documento.md) §«Spostare una riga»). `quantita` (base) è derivata dal trigger e **non aggiornabile dal client**: la sorgente è `qta_operativa`. `iva_id` non c'è: come ogni chiave ignota è un 400 `E_PREV_VALIDAZIONE` (2026-10-20: prima scartata)
 - `descrizione`: in modifica vuota o `null` è un 400 sul campo; [api_righe_documento.md](api_righe_documento.md) §«La descrizione di una riga»
-- Regole: ammesso solo in stato BOZZA, ricalcolo totali dopo update. La riga deve essere del preventivo dell'URL, altrimenti 404 `E_PREV_RIGA_NOT_FOUND` (2026-10-20: prima si modificava una riga di un altro preventivo)
+- Regole: ammesso solo in stato BOZZA, ricalcolo totali dopo update. La riga deve essere del preventivo dell'URL, altrimenti 404 `E_PREVENTIVO_RIGA_NON_TROVATA` (2026-10-20: prima si modificava una riga di un altro preventivo)
 - Output `200`: `{ "data": { "status": "ok", "riga_id": 10 } }`
 - **L1+L2+L3 su PATCH**: se il payload tocca `prezzo_unitario`, scattano gli stessi check dell'insert (autorizzazione + audit meta + L2 limite + L3 workflow opzionale via flag `richiesta_approvazione=true`). L'articolo/UoM della riga esistente sono usati come contesto resolver
 - **Trigger DB guard riga PENDING**: se la riga ha `stato_approvazione_prezzo='PENDING'`, il trigger `trg_preventivi_righe_a10_guard_pending_upd` (Sprint E) blocca modifica di campi struttura (prezzo, qta, articolo, sconto, ecc.) con `E_RIGA_PREZZO_PENDENTE` (409). Solo `stato_approvazione_prezzo`, `pratica_approvazione_prezzo_id` e `meta` sono ammessi. Per modificare prezzo: prima chiudere il workflow (approva/rifiuta) o annullare la pratica.
 - **Guard componenti via PATCH riga**: payload con `componenti_overrides` o `componenti_attivazioni` viene rifiutato con `E_PREV_VALIDAZIONE` (400). La PATCH riga e' solo testata; per modificare i componenti BoM usare gli endpoint dedicati §8e (PATCH componente) / §8f (DELETE componente).
-- Errori: `E_PREV_RIGA_NOT_FOUND` (404), `E_RIGA_DOC_NON_BOZZA` (409), `E_PRICING_OVERRIDE_NON_AUTORIZZATO` (403), `E_PRICING_SCONTO_ECCESSIVO` (403), `E_PRICING_MAGGIORAZIONE_ECCESSIVA` (403), `E_RIGA_PREZZO_PENDENTE` (409), `E_PREV_VALIDAZIONE` (400 — chiave ignota o campi componenti)
+- Errori: `E_PREVENTIVO_RIGA_NON_TROVATA` (404), `E_RIGA_DOC_NON_BOZZA` (409), `E_PRICING_OVERRIDE_NON_AUTORIZZATO` (403), `E_PRICING_SCONTO_ECCESSIVO` (403), `E_PRICING_MAGGIORAZIONE_ECCESSIVA` (403), `E_RIGA_PREZZO_PENDENTE` (409), `E_PREV_VALIDAZIONE` (400 — chiave ignota o campi componenti)
 
 ---
 
@@ -539,9 +539,9 @@ Alimenta il dialog di smistamento riga-per-riga (§6c): ritorna **solo** le righ
 
 - Metodo: `DELETE`
 - Path: `/api/v1/vendite/preventivi/{id}/righe/{rid}/`
-- Regole: **hard delete** (i componenti BoM vanno via per `ON DELETE CASCADE`), ammesso solo in stato BOZZA, ricalcolo totali da trigger. La riga deve essere del preventivo dell'URL, altrimenti 404 `E_PREV_RIGA_NOT_FOUND`
+- Regole: **hard delete** (i componenti BoM vanno via per `ON DELETE CASCADE`), ammesso solo in stato BOZZA, ricalcolo totali da trigger. La riga deve essere del preventivo dell'URL, altrimenti 404 `E_PREVENTIVO_RIGA_NON_TROVATA`
 - Output `200`: `{ "data": { "status": "ok", "riga_id": 10 } }`
-- Errori: `E_PREV_RIGA_NOT_FOUND` (404), `E_RIGA_DOC_NON_BOZZA` (409)
+- Errori: `E_PREVENTIVO_RIGA_NON_TROVATA` (404), `E_RIGA_DOC_NON_BOZZA` (409)
 
 ---
 
@@ -615,7 +615,7 @@ inesistente o fuori perimetro → 404 `E_PREV_NOT_FOUND`. Usato dal pannello
   idempotente/ri-eseguibile (advisory lock + dedup `segment_key`) → retry sicuro.
 - Output `200`: report orchestrator `{ stato, push_log_id, durata_ms, handlers,
   commesse_ids, righe_pushable, fatturazione_immediata }`
-- Errori: `E_PREV_STATO_TRANSIZIONE` (409), `E_PREV_NESSUNA_RIGA` (400)
+- Errori: `E_VENDITA_PREVENTIVO_PUSH_STATO_NON_AMMESSO` (409, il preventivo non è ACCETTATO: lo stesso codice dello smistamento a ordine), `E_PREV_NESSUNA_RIGA` (400)
 
 ---
 
@@ -885,12 +885,14 @@ righe di preventivo.
 |---|---|---|
 | `E_PREV_NOT_FOUND` | 404 | Preventivo non trovato |
 | `E_PREV_VALIDAZIONE` | 400 | Validazione input fallita (incluse chiavi fuori contratto, filtro di stato fuori vocabolario, booleani non JSON) |
-| `E_PREV_STATO_TRANSIZIONE` | 409 | Transizione stato non ammessa |
+| `E_PREV_TRANSIZIONE_NON_AMMESSA` | 409 | Transizione di stato fuori dalla matrice (dal guard della tabella) |
+| `E_PREV_NESSUNA_RIGA_ATTIVA` | 409 | Emissione senza righe attive (dal guard della tabella) |
+| `E_VENDITA_PREVENTIVO_PUSH_STATO_NON_AMMESSO` | 409 | Invio in commessa (o smistamento a ordine) di un preventivo non ACCETTATO |
 | `E_DELETE_DOC_NON_BOZZA` / `E_DELETE_DOC_CON_RIGHE` | 409 | DELETE di un preventivo non in bozza o con righe: dal DB (§4b). `E_PREV_STATO_NON_MODIFICABILE` non lo solleva più nessuno dal 2026-11-08 |
-| `E_PREV_RIGA_NOT_FOUND` | 404 | Riga non trovata, o non del preventivo dell'URL |
+| `E_PREVENTIVO_RIGA_NON_TROVATA` | 404 | Riga non trovata, o non del preventivo dell'URL |
 | `E_PREV_COMPONENTE_NOT_FOUND` | 404 | Componente inesistente o non della riga/preventivo dell'URL |
 | `E_PREV_NESSUNA_RIGA` | 400 | Nessuna riga attiva/eleggibile |
-| `E_PREV_REVISIONE_ATTIVA` | 409 | Revisione attiva esistente |
+| `E_PREV_REVISIONE_STATO_NON_AMMESSO` / `E_PREV_REVISIONE_BOZZA_ESISTENTE` | 409 | Nuova revisione su uno stato che non la ammette, o con una revisione già in bozza (dal DB, §6) |
 | `E_PREV_PRATICA_STATO` | 409 | Stato non ammette generazione pratica |
 | `E_PRICING_OVERRIDE_NON_AUTORIZZATO` | 403 | Modifica manuale del prezzo riga non autorizzata (serve azione `prezzo_override_manuale`). L1 del sistema autorizzazioni prezzi. **`retryable=False`**: senza permesso non c'e' nulla da ritentare. Vedi [sviluppo-autorizzazioni-prezzi](../../../dev/work-in-progress/sviluppo-autorizzazioni-prezzi) |
 | `E_PRICING_SCONTO_ECCESSIVO` | 403 | Sconto > `VENDITE_MAX_SCONTO_PCT`. **`retryable=True`** (Fase 5.B2): il FE puo' offrire CTA "richiedi approvazione" e ritentare con `richiesta_approvazione=true` (workflow L3) |

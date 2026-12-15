@@ -73,6 +73,18 @@ class ApiListaConfigView(DomainAPIView):
                     "anche su una lista non certificata multi-emittente."
                 ),
             ),
+            OpenApiParameter(
+                name=perimetro_emittente.PARAM_PADRE_SENZA_EMITTENTE,
+                type=int,
+                location=OpenApiParameter.QUERY,
+                required=False,
+                description=(
+                    "`1` quando la lista e' figlia di un padre senza emittente "
+                    "suo (il preset di un workflow, il modello standard): le "
+                    "righe non hanno emittente, e `richiede_scelta_emittente` "
+                    "resta falsa. Ogni altro valore vale come assente."
+                ),
+            ),
         ],
         responses={200: _DATA_RESPONSE},
     )
@@ -88,6 +100,9 @@ class ApiListaConfigView(DomainAPIView):
             emittente_esplicito=perimetro_emittente.emittente_esplicito_da_query(
                 request.query_params,
                 nome=perimetro_emittente.PARAM_EMITTENTE_ESPLICITO,
+            ),
+            padre_senza_emittente=perimetro_emittente.padre_senza_emittente_da_query(
+                request.query_params,
             ),
         )
         return success_response(config)

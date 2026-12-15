@@ -10,7 +10,7 @@
 -- Elenco test (plan 10):
 --  1) fixture: due aziende, un super admin, cinque righe miste
 --  2) ⭐ A vede le righe miste e NON le loro distinte: e' il caso
---  3) 🔴 sotto la CHIUSA di B, A non porta la riga a pronta da registrare
+--  3) 🔴 sotto la CHIUSA di B, A non tocca la riga registrata
 --  4) ...e il messaggio non mostra il numero di una distinta che A non vede
 --  5) 🔴 sotto l'ANNULLATA di B, A non ritocca la riga
 --  6) 🔴 sotto la MANUALE VALIDATA di B, A non cambia l'importo
@@ -42,6 +42,11 @@
 --    admin non ha un'azienda sua, e la chiave di riuso di
 --    fn_get_or_create_vendite_contabile potrebbe restituire una distinta gia'
 --    esistente della stessa giornata.
+--  - Rev 2026-12-14 (giro 2b della revisione pagamenti): DC si chiude
+--    registrandola, la sola strada. Le sue righe miste nascono ABBINATE e
+--    diventano POSTATE, sulla fattura di A: una sospesa diventerebbe da
+--    attribuire, senza fattura, e A non la vedrebbe piu'. Sotto la CHIUSA
+--    ogni ritocco e' E_RIGA_CONTABILE_DISTINTA_REGISTRATA (3, 8).
 --  - ⚠️ MUTAZIONE: con i corpi precedenti 3, 5 e 6 rispondono NESSUN_RIFIUTO,
 --    ma SOLO come app: il caso esiste perche' la row security nasconde la
 --    distinta. Visto come app sullo scratch il 2026-11-03, prima dell'apply:
@@ -173,23 +178,28 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
 -- Quattro distinte MANUALI di B, in BOZZA, con l'emittente DATO:
 --   DC sara' CHIUSA · DA sara' ANNULLATA · DV sara' VALIDATA · DB resta in BOZZA
 CREATE TEMP TABLE tmp_distinte AS
-WITH ins AS (
-    INSERT INTO pagamenti.vendite_contabili
-        (centro_riscossione_id, data_contabile, data_registrazione,
-         stato_id, origine, emittente_soggetto_ruolo_id, meta)
-    SELECT r.centro_banca_id, script.fn_data_operativa(), script.fn_data_operativa(),
-           r.d_bozza, 'MANUALE', r.b_sr,
-           jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti), 'et', v.et)
-      FROM tmp_refs r
-      CROSS JOIN (VALUES ('DC'), ('DA'), ('DV'), ('DB')) AS v(et)
-    RETURNING id, codice, meta ->> 'et' AS et
+WITH ins0 AS (
+  SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+           jsonb_build_object(
+             'centro_riscossione_id', r.centro_banca_id,
+             'data_contabile', script.fn_data_operativa(),
+             'data_registrazione', script.fn_data_operativa(),
+             'stato_id', r.d_bozza,
+             'origine', 'MANUALE',
+             'emittente_soggetto_ruolo_id', r.b_sr,
+             'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti), 'et', v.et))) AS riga
+    FROM tmp_refs r CROSS JOIN (VALUES ('DC'), ('DA'), ('DV'), ('DB')) AS v(et)
+), ins AS (
+  SELECT id, codice, meta ->> 'et' AS et
+    FROM (SELECT r.* FROM ins0, jsonb_populate_record(NULL::pagamenti.vendite_contabili, ins0.riga) r) x
 )
 SELECT * FROM ins;
 
 -- Le righe MISTE: sulla distinta di B, con la fattura e il cliente di A.
---   RC SOSPESA sotto DC · RA SOSPESA sotto DA · RV ABBINATA sotto DV · RB ABBINATA sotto DB
---   RK SOSPESA sotto DC: e' la riga del test 8, separata da RC perche' un 3
---   rosso (la riga passata ad ABBINATA) non trascini l'8
+--   RC ABBINATA sotto DC · RA SOSPESA sotto DA · RV ABBINATA sotto DV · RB ABBINATA sotto DB
+--   RK ABBINATA sotto DC: e' la riga del test 8, separata da RC perche' un 3
+--   rosso (la riga ritoccata) non trascini l'8. Registrando DC, RC e RK
+--   diventano POSTATE e restano sulla fattura di A.
 CREATE TEMP TABLE tmp_righe AS
 WITH ins AS (
     INSERT INTO pagamenti.vendite_contabili_righe
@@ -201,23 +211,30 @@ WITH ins AS (
            CASE WHEN v.stato = 'SOS' THEN 'da capire di chi e''' END,
            jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti), 'et', v.et)
       FROM tmp_refs r
-      CROSS JOIN (VALUES ('RC', 'DC', 'SOS', 30.00::numeric),
+      CROSS JOIN (VALUES ('RC', 'DC', 'ABB', 30.00::numeric),
                          ('RA', 'DA', 'SOS', 20.00::numeric),
                          ('RV', 'DV', 'ABB', 40.00::numeric),
                          ('RB', 'DB', 'ABB', 10.00::numeric),
-                         ('RK', 'DC', 'SOS', 15.00::numeric)) AS v(et, dist, stato, importo)
+                         ('RK', 'DC', 'ABB', 15.00::numeric)) AS v(et, dist, stato, importo)
       JOIN tmp_distinte d ON d.et = v.dist
     RETURNING id, meta ->> 'et' AS et
 )
 SELECT * FROM ins;
 
 -- Le distinte di B arrivano dove servono.
-UPDATE pagamenti.vendite_contabili SET stato_id = (SELECT d_validata FROM tmp_refs)
- WHERE id IN (SELECT id FROM tmp_distinte WHERE et IN ('DC', 'DV'));
-UPDATE pagamenti.vendite_contabili SET stato_id = (SELECT d_chiusa FROM tmp_refs)
- WHERE id = (SELECT id FROM tmp_distinte WHERE et = 'DC');
-UPDATE pagamenti.vendite_contabili SET stato_id = (SELECT d_annullata FROM tmp_refs)
- WHERE id = (SELECT id FROM tmp_distinte WHERE et = 'DA');
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+    jsonb_build_object('stato_id', (SELECT d_validata FROM tmp_refs)),
+    jsonb_build_object('id', (SELECT id FROM tmp_distinte WHERE et = 'DC'))); END $fx$;
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+    jsonb_build_object('stato_id', (SELECT d_validata FROM tmp_refs)),
+    jsonb_build_object('id', (SELECT id FROM tmp_distinte WHERE et = 'DV'))); END $fx$;
+-- ⭐ Rev 2026-12-14 (giro 2b della revisione pagamenti): DC si chiude
+--   registrandola, la sola strada: RC e RK diventano POSTATE.
+CREATE TEMP TABLE tmp_registrazione_dc AS
+SELECT * FROM dbops.fn_pgtap_registra_distinta((SELECT id FROM tmp_distinte WHERE et = 'DC'));
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+    jsonb_build_object('stato_id', (SELECT d_annullata FROM tmp_refs)),
+    jsonb_build_object('id', (SELECT id FROM tmp_distinte WHERE et = 'DA'))); END $fx$;
 
 SELECT ok(
     (SELECT a_ef <> b_ef FROM tmp_refs)
@@ -249,8 +266,8 @@ SELECT is(
     pg_temp.codice_rifiuto(format(
         $q$UPDATE pagamenti.vendite_contabili_righe SET stato_id = %s, motivo_sospeso = NULL WHERE id = %s$q$,
         (SELECT st_abbinata FROM tmp_refs), (SELECT id FROM tmp_righe WHERE et = 'RC'))),
-    'E_RIGA_CONTABILE_DISTINTA_FINALE',
-    '3) sotto la CHIUSA di B, A non porta la riga a pronta: il guard legge lo stato fuori dalla RLS');
+    'E_RIGA_CONTABILE_DISTINTA_REGISTRATA',
+    '3) sotto la CHIUSA di B, A non tocca la riga registrata: il guard legge lo stato fuori dalla RLS');
 
 SELECT ok(
     pg_temp.messaggio_rifiuto(format(
@@ -290,7 +307,7 @@ SELECT is(
     pg_temp.codice_rifiuto(format(
         $q$UPDATE pagamenti.vendite_contabili_righe SET stato_id = %s, motivo_sospeso = NULL WHERE id = %s$q$,
         (SELECT st_abbinata FROM tmp_refs), (SELECT id FROM tmp_righe WHERE et = 'RK'))),
-    'E_RIGA_CONTABILE_DISTINTA_FINALE',
+    'E_RIGA_CONTABILE_DISTINTA_REGISTRATA',
     '8) B, che la distinta la vede, riceve lo stesso rifiuto');
 
 -- ============================================================

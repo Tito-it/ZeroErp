@@ -330,6 +330,60 @@
 #   `script.fn_azzera_tentativi_credenziale`, che l'app raggiunge solo dai verbi.
 #   Forward su dev `90_end/20261210-60`; terza sede i blocchi del provisioning;
 #   pgTAP `db/pgtap/config/test-token-postura-app-v1.sql`.
+#
+# ── ⭐ PAGAMENTI, FATTI E VOCABOLARIO DAI VERBI (dal 2026-12-14) ─────────────
+#   Brief: brief-db-revisione-pagamenti §13 (giro 1, Q1 (a))
+#   Entrano in `v_tabelle_sola_lettura_app` i movimenti, le sistemazioni, le due
+#   matrici delle transizioni, i due cataloghi degli stati, i centri e i mandati
+#   SEPA: li scrivono i verbi DEFINER della registrazione e delle sistemazioni, il
+#   pannello e il seed. `pagamenti.vendite_contabili` entra in
+#   `v_tabelle_senza_delete`: una distinta si annulla, non si cancella. Forward su
+#   dev `90_end/20261212-16`; terza sede il blocco del provisioning; pgTAP
+#   `db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql`.
+#
+# ── ⭐ PAGAMENTI, LA DISTINTA DAI VERBI (dal 2026-12-14) ─────────────────────
+#   Brief: brief-db-revisione-pagamenti §14.2 (giro 2a)
+#   `pagamenti.vendite_contabili` passa da `v_tabelle_senza_delete` a
+#   `v_tabelle_sola_lettura_app`, e ci entra `pagamenti.vendite_contabili_lotti`:
+#   la testata la scrivono i verbi della distinta (fn_apri_distinta,
+#   fn_modifica_distinta, fn_cambia_stato_distinta), la registrazione e la
+#   correzione; i legami coi lotti il get-or-create e il sync del fondo, DEFINER.
+#   `v_tabelle_senza_delete` torna vuoto. In `v_fn_riservate` i due building block
+#   della nascita, `pagamenti.fn_get_or_create_vendite_contabile` e
+#   `pagamenti.fn_get_emittente_distinta`: l'app ci arriva dai verbi. Forward su
+#   dev `90_end/20261213-18`; terza sede il blocco del provisioning; pgTAP
+#   `db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql`.
+#
+# ── ⭐ PAGAMENTI, LA REGISTRAZIONE E IL RIPENSAMENTO (dal 2026-12-14) ────────
+#   Brief: brief-db-revisione-pagamenti §14.9 (giro 2b)
+#   In `v_fn_riservate` il nucleo della registrazione,
+#   `pagamenti.fn_registra_distinta_interna`: l'app ci arriva da
+#   `fn_posta_contabile` e `fn_ripensa_righe`, DEFINER. I verbi nuovi
+#   (`fn_ripensa_righe`, `fn_chiudi_scartata`) prendono l'EXECUTE del giro
+#   generale; le viste `vw_incassi_da_risolvere` e
+#   `vw_vendite_contabili_righe_azioni` il solo SELECT delle viste.
+#   Escono `fn_posta_riga_tardiva` e `fn_crea_distinta_correzione`. Forward su
+#   dev `90_end/20261214-23`; terza sede il blocco del provisioning; pgTAP
+#   `db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql`.
+#
+# ── ⭐ I TIPI DI TOKEN MONOUSO (dal 2026-12-14) ──────────────────────────────
+#   Brief: brief-db-revisione-anagrafiche-fix, D2 (F9, F10)
+#   `config.tipi_token_monouso` entra in `v_tabelle_sola_lettura_app`: lo
+#   possiede il CSV, un tipo nasce col codice che lo scrive. Forward su dev
+#   `90_end/20261214-35`; terza sede il blocco del provisioning; pgTAP
+#   `db/pgtap/config/test-token-postura-app-v1.sql`.
+#
+# ── ⭐ LE FUNZIONI INTERNE DI ANAGRAFICHE (dal 2026-12-14) ───────────────────
+#   Brief: brief-db-revisione-anagrafiche-fix §7.6 (lotto 5, D1: F8)
+#   Entrano in `v_fn_riservate` dieci funzioni che l'app raggiunge solo dai
+#   verbi DEFINER o da madri gia' riservate: i guard della credenziale e della
+#   veste, il cliente proposto all'iscrizione, gli indirizzi dell'operatore, la
+#   check dell'albero dei conti, e tre DEFINER che leggono oltre la RLS (le
+#   aziende dei conti del soggetto, la storia del conto, il documento fiscale
+#   del soggetto). Forward su dev `90_end/20261214-47`; terza sede il blocco del
+#   provisioning; pgTAP `db/pgtap/anagrafiche/test-funzioni-interne-riservate-v1.sql`.
+#   `anagrafiche.fn_utility_aperte_iscrizione`, chiusa da quel forward, ne e' uscita
+#   (D12, `90_end/20261214-64`): la legge per nome il modulo d'iscrizione.
 # ------------------------------------------------------------
 
 databaseChangeLog:
@@ -474,7 +528,30 @@ databaseChangeLog:
                   --   dall'invito, dal login e dalla conferma del reset.
                   --   Brief: brief-db-accessi-area-clienti §5.15.16, F (90_end/20261210-60).
                   'anagrafiche.fn_togli_revoca_veste',
-                  'script.fn_azzera_tentativi_credenziale'
+                  'script.fn_azzera_tentativi_credenziale',
+                  -- ⭐ Dal 2026-12-14 i due building block della nascita della distinta:
+                  --   l'app ci arriva da pagamenti.fn_apri_distinta e dai processi DEFINER.
+                  --   Brief: brief-db-revisione-pagamenti §14.2 (90_end/20261213-18).
+                  'pagamenti.fn_get_or_create_vendite_contabile',
+                  'pagamenti.fn_get_emittente_distinta',
+                  -- ⭐ Dal 2026-12-14 il nucleo della registrazione: l'app ci arriva da
+                  --   pagamenti.fn_posta_contabile e pagamenti.fn_ripensa_righe.
+                  --   Brief: brief-db-revisione-pagamenti §14.9.3 (90_end/20261214-23).
+                  'pagamenti.fn_registra_distinta_interna',
+                  -- ⭐ Dal 2026-12-14 le funzioni interne di anagrafiche: l'app ci arriva solo
+                  --   dai verbi DEFINER e dalle madri riservate. Le INVOKER, chiamate dall'app,
+                  --   risponderebbero sotto la RLS; le DEFINER leggono oltre la RLS.
+                  --   Brief: brief-db-revisione-anagrafiche-fix §7.6 (90_end/20261214-47).
+                  'anagrafiche.fn_credenziale_di_altra_persona',
+                  'anagrafiche.fn_guard_credenziale_stessa_persona',
+                  'anagrafiche.fn_guard_riuso_credenziale_confermato',
+                  'anagrafiche.fn_guard_gestione_veste',
+                  'anagrafiche.fn_iscrizione_cliente_proposto',
+                  'anagrafiche.fn_crea_indirizzi_operatore',
+                  'anagrafiche.fn_check_ba_coppia_emittente_omogenea',
+                  'anagrafiche.fn_aziende_dei_conti_del_soggetto',
+                  'anagrafiche.fn_get_storia_emittente_ba',
+                  'anagrafiche.fn_soggetto_ha_documento_fiscale'
                 ];
                 -- ⭐ Tabelle CHIUSE all'applicazione: nessun privilegio, nemmeno la lettura.
                 --   Ci arrivano solo i verbi DEFINER. Dal 2026-12-11 il token monouso: scritto
@@ -659,12 +736,35 @@ databaseChangeLog:
                   -- ⭐ Dal 2026-12-10 le vesti: nascono, si accendono, si revocano e si
                   --   cancellano dai verbi DEFINER; fixture dbops.fn_pgtap_imposta_veste.
                   --   Brief: brief-db-accessi-area-clienti §5.15.16, F (90_end/20261210-16).
-                  'anagrafiche.identita_digitali'
+                  'anagrafiche.identita_digitali',
+                  -- ⭐ Dal 2026-12-14 PAGAMENTI, FATTI E VOCABOLARIO: i movimenti, gli atti
+                  --   di sistemazione, le matrici, i cataloghi degli stati, i centri e i
+                  --   mandati li scrivono i verbi DEFINER, il pannello e il seed
+                  --   (brief-db-revisione-pagamenti §13). Forward 90_end/20261212-16.
+                  'pagamenti.vendite_movimenti',
+                  'pagamenti.sistemazioni',
+                  'pagamenti.transizioni_stati_contabile',
+                  'pagamenti.transizioni_stati_contabile_riga',
+                  'pagamenti.vendite_contabili_stati',
+                  'pagamenti.vendite_contabili_righe_stati',
+                  'pagamenti.centri_riscossione',
+                  'pagamenti.sepa_mandati',
+                  -- ⭐ Dal 2026-12-14 la DISTINTA e i suoi legami coi lotti: li scrivono i
+                  --   verbi della distinta e i processi DEFINER (brief-db-revisione-pagamenti
+                  --   §14.2). Forward 90_end/20261213-18.
+                  'pagamenti.vendite_contabili',
+                  'pagamenti.vendite_contabili_lotti',
+                  -- ⭐ Dal 2026-12-14 i TIPI DI TOKEN MONOUSO: li possiede il CSV
+                  --   (brief-db-revisione-anagrafiche-fix, D2). Forward 90_end/20261214-35.
+                  'config.tipi_token_monouso'
                 ];
                 -- ⭐ Tabelle SENZA DELETE per l'applicazione: un blocco di magazzino si chiude
                 --   (APERTA -> CHIUSA, D-L1-b), non si cancella.
                 --   ⚠️ Dal 2026-09-28 l'elenco e' VUOTO: movimenti_attesi e' passata in
                 --   sola lettura (Lotto 3, D-L3-j). La lista resta, per la prossima.
+                --   ⚠️ Dal 2026-12-14 di nuovo VUOTO: la distinta di pagamenti, che ci era
+                --   entrata col giro 1 della revisione pagamenti, e' passata in sola
+                --   lettura (giro 2a). La lista resta, per la prossima.
                 v_tabelle_senza_delete text[] := ARRAY[]::text[];
                 v_schemas text[] := ARRAY[
                   'acquisti',

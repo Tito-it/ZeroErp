@@ -38,7 +38,7 @@ Indice test eseguiti:
 15) ColonneTests.test_anche_la_coda_porta_la_destinazione_leggibile
 16) ColonneTests.test_il_numero_documento_viene_dalla_sede_unica
 17) ColonneTests.test_la_testata_porta_l_emittente_e_il_registro
-18) ColonneTests.test_la_madre_accetta_l_emittente
+18) ColonneTests.test_il_verbo_accetta_l_emittente
 19) NumerazioneSulRegistroTests.test_senza_emittente_la_distinta_e_della_sessione_e_numerata
 20) NumerazioneSulRegistroTests.test_con_emittente_esplicito_arriva_com_e_e_riusa
 21) SaldoPrimaDiSeTests.test_il_documento_esclude_la_riga_come_la_rata
@@ -134,11 +134,11 @@ class _DbTestCase(unittest.TestCase):
 
 class ColonneTests(_DbTestCase):
     # Scopo: BE-4 — la terna + il flag sulla riga «nuda» (dettaglio e righe di
-    #        una distinta). Dal 2026-10-21 le aggiunge `_sql_con_elimina` SOPRA
+    #        una distinta). Dal 2026-10-21 le aggiunge `_sql_con_azioni` SOPRA
     #        la lettura: si prova la composizione che le letture eseguono.
     def test_la_riga_porta_le_quattro_colonne_del_blocco_elimina(self):
         colonne = self._colonne(
-            repo_mod._sql_con_elimina(f"{repo_mod._RIGA_SELECT} WHERE r.id = %s"), [-1]
+            repo_mod._sql_con_azioni(f"{repo_mod._RIGA_SELECT} WHERE r.id = %s"), [-1]
         )
         for nome in _COLONNE_ELIMINA:
             self.assertIn(nome, colonne)
@@ -146,7 +146,7 @@ class ColonneTests(_DbTestCase):
     # Scopo: ...e sulla coda, con lo stesso frammento.
     def test_anche_la_coda_le_porta(self):
         colonne = self._colonne(
-            repo_mod._sql_con_elimina(f"{repo_mod._RIGA_CODA_SELECT} WHERE r.id = %s"), [-1]
+            repo_mod._sql_con_azioni(f"{repo_mod._RIGA_CODA_SELECT} WHERE r.id = %s"), [-1]
         )
         for nome in _COLONNE_ELIMINA:
             self.assertIn(nome, colonne)
@@ -201,27 +201,23 @@ class ColonneTests(_DbTestCase):
         for nome in _COLONNE_EMITTENTE_TESTATA:
             self.assertIn(nome, colonne, f"manca {nome} nella testata")
 
-    # Scopo: La madre accetta `p_emittente_fiscale_id` (L6 del brief): la
-    #        chiamata NOMINATA del repository si pianifica con la firma viva.
+    # Scopo: Il verbo `fn_apri_distinta` accetta i parametri NOMINATI con cui
+    #        lo chiama il repository (R-G2a-1), emittente compreso: la chiamata
+    #        si pianifica con la firma viva.
     #        ⚠️ EXPLAIN pianifica senza eseguire: nessuna distinta nasce.
-    def test_la_madre_accetta_l_emittente(self):
+    def test_il_verbo_accetta_l_emittente(self):
         def _pianifica(cur):
             cur.execute(
                 """
-                EXPLAIN SELECT pagamenti.fn_get_or_create_vendite_contabile(
+                EXPLAIN SELECT pagamenti.fn_apri_distinta(
                     p_centro_riscossione_id := %s,
                     p_data_contabile        := %s,
                     p_ente_incasso_id       := %s,
-                    p_emittente_fiscale_id  := %s,
-                    p_codice_stato_interno  := %s,
-                    p_meta                  := %s::jsonb,
-                    p_origine               := %s)
+                    p_importo_dichiarato    := %s,
+                    p_data_registrazione    := %s,
+                    p_emittente_fiscale_id  := %s)
                 """,
-                [
-                    1, oggi_aziendale(), None, None,
-                    pagamenti_service.STATO_DISTINTA_INIZIALE, "{}",
-                    pagamenti_service.ORIGINE_MANUALE,
-                ],
+                [1, oggi_aziendale(), None, None, None, None],
             )
             return cur.fetchall()
         self.assertTrue(self._con_operatore(_pianifica))
@@ -321,7 +317,7 @@ class LettureTests(_DbTestCase):
 
     # Scopo: ⭐ La meta' sulla testata e la firma per id (quella del guard)
     #        danno lo STESSO primo motivo nel percorso reale del frammento
-    #        (`_sql_con_elimina`, lo stesso delle quattro letture), su OGNI ramo
+    #        (`_sql_con_azioni`, lo stesso delle quattro letture), su OGNI ramo
     #        del predicato: una riga per ramo, sotto una distinta costruita in
     #        quello stato (`_monta_righe_per_ramo`). Il cestino spento e il 409
     #        non devono divergere: e' la promessa della check, e cambiare la
@@ -334,7 +330,7 @@ class LettureTests(_DbTestCase):
     def test_la_lista_dice_lo_stesso_motivo_della_firma_per_id(self):
         def _leggi(cur):
             righe = _monta_righe_per_ramo(cur)
-            lista = repo_mod._sql_con_elimina(f"{repo_mod._RIGA_SELECT} WHERE r.id = ANY(%s)")
+            lista = repo_mod._sql_con_azioni(f"{repo_mod._RIGA_SELECT} WHERE r.id = ANY(%s)")
             cur.execute(
                 f"""
                 SELECT l.id, l.elimina_blocco_reason,
@@ -459,6 +455,12 @@ _FIXTURE_MONDO: tuple[str | ContestoSu, ...] = (
     SELECT m.* FROM dbops.fn_pgtap_crea_emittente_operatore() m
     """,
     ContestoSu("_mondo"),
+    # I verbi della testata (`fn_apri_distinta`, `fn_cambia_stato_distinta`)
+    # chiedono il livello TUTTO sull'area pagamenti (R-G2a-4): il test lo da'
+    # al suo operatore, che di suo non ha aree.
+    """
+    SELECT dbops.fn_pgtap_concedi_livello_area((SELECT auth_user_id FROM _mondo), 'pagamenti', 'TUTTO')
+    """,
 )
 
 _FIXTURE_PASSI: tuple[str | ContestoSu, ...] = _FIXTURE_MONDO + (
@@ -487,20 +489,17 @@ _FIXTURE_PASSI: tuple[str | ContestoSu, ...] = _FIXTURE_MONDO + (
     )
     SELECT id AS scadenza_id FROM ins
     """,
+    # ⭐ La distinta MANUALE in bozza dal verbo dell'operatore (R-G2a-6): la
+    #    testata non si scrive da fuori.
     """
     CREATE TEMP TABLE _dist_bst AS
-    WITH ins AS (
-        INSERT INTO pagamenti.vendite_contabili
-            (centro_riscossione_id, data_contabile, data_registrazione, stato_id, origine, meta)
-        SELECT (SELECT c.id FROM pagamenti.centri_riscossione c
-                 WHERE c.attivo IS TRUE AND c.codice_interno = 'BANCA' ORDER BY c.id LIMIT 1),
-               script.fn_data_operativa(), script.fn_data_operativa(),
-               (SELECT s.id FROM pagamenti.vendite_contabili_stati s
-                 WHERE s.codice_interno = 'BOZZA' ORDER BY s.id LIMIT 1),
-               'MANUALE', '{"test_scope": "be_secondo_tempo"}'::jsonb
-        RETURNING id
-    )
-    SELECT id AS contabile_id FROM ins
+    SELECT pagamenti.fn_apri_distinta(
+        p_centro_riscossione_id => (SELECT c.id FROM pagamenti.centri_riscossione c
+                                     WHERE c.attivo IS TRUE AND c.codice_interno = 'BANCA'
+                                     ORDER BY c.id LIMIT 1),
+        p_data_contabile        => script.fn_data_operativa(),
+        p_data_registrazione    => script.fn_data_operativa()
+    ) AS contabile_id
     """,
     """
     INSERT INTO pagamenti.vendite_contabili_righe
@@ -550,15 +549,18 @@ _RAMI_ELIMINA: tuple[tuple[str, str, tuple[str, ...], str | None], ...] = (
     ("annullata", "MANUALE", ("ANNULLATA",), "DISTINTA_ANNULLATA"),
 )
 
+# ⭐ Dalla fixture di lato (R-G2a-6): la GENERATA l'operatore non la apre.
+# ⚠️ Una DATA per ramo: la fixture apre O RIUSA la bozza del giorno, e due
+#    rami sulla stessa data finirebbero sulla stessa distinta.
 _DISTINTA_IN_BOZZA = """
-    INSERT INTO pagamenti.vendite_contabili
-        (centro_riscossione_id, data_contabile, data_registrazione, stato_id, origine, meta)
-    SELECT (SELECT c.id FROM pagamenti.centri_riscossione c
-             WHERE c.attivo IS TRUE AND c.codice_interno = 'BANCA' ORDER BY c.id LIMIT 1),
-           script.fn_data_operativa(), script.fn_data_operativa(),
-           (SELECT s.id FROM pagamenti.vendite_contabili_stati s WHERE s.codice_interno = 'BOZZA'),
-           %s, '{"test_scope": "be_rami_elimina"}'::jsonb
-    RETURNING id
+    SELECT dbops.fn_pgtap_apri_distinta(
+        p_centro_riscossione_id => (SELECT c.id FROM pagamenti.centri_riscossione c
+                                     WHERE c.attivo IS TRUE AND c.codice_interno = 'BANCA'
+                                     ORDER BY c.id LIMIT 1),
+        p_data_contabile        => script.fn_data_operativa() - %s,
+        p_meta                  => '{"test_scope": "be_rami_elimina"}'::jsonb,
+        p_origine               => %s
+    )
 """
 
 _RIGA_SCARTATA = """
@@ -570,11 +572,14 @@ _RIGA_SCARTATA = """
     RETURNING id
 """
 
+# ⭐ Gli stati si raggiungono dai VERBI, come in esercizio (R-G2a-6,
+#    R-G2b-9): la persona chiede VALIDATA e ANNULLATA, la CHIUSA e' la
+#    registrazione (dalla fixture di lato, senza dichiarazione).
 _DISTINTA_IN_STATO = """
-    UPDATE pagamenti.vendite_contabili
-       SET stato_id = (SELECT s.id FROM pagamenti.vendite_contabili_stati s
-                        WHERE s.codice_interno = %s)
-     WHERE id = %s
+    SELECT pagamenti.fn_cambia_stato_distinta(%s, %s)
+"""
+_DISTINTA_REGISTRATA = """
+    SELECT esito FROM dbops.fn_pgtap_registra_distinta(%s)
 """
 
 
@@ -584,14 +589,21 @@ _DISTINTA_IN_STATO = """
 #        `{(ramo, motivo atteso): riga_id}`. Tutto muore col rollback.
 def _monta_righe_per_ramo(cur) -> dict[tuple[str, str | None], int]:
     esegui_fixture(cur, _FIXTURE_MONDO)
+    # La registrazione chiede l'azione `registra_distinta`.
+    cur.execute(
+        "SELECT dbops.fn_pgtap_concedi_azione((SELECT auth_user_id FROM _mondo), 'registra_distinta')"
+    )
     righe: dict[tuple[str, str | None], int] = {}
-    for ramo, origine, percorso, atteso in _RAMI_ELIMINA:
-        cur.execute(_DISTINTA_IN_BOZZA, [origine])
+    for giorno, (ramo, origine, percorso, atteso) in enumerate(_RAMI_ELIMINA):
+        cur.execute(_DISTINTA_IN_BOZZA, [giorno, origine])
         contabile_id = int(cur.fetchone()[0])
         cur.execute(_RIGA_SCARTATA, [contabile_id])
         righe[(ramo, atteso)] = int(cur.fetchone()[0])
         for stato in percorso:
-            cur.execute(_DISTINTA_IN_STATO, [stato, contabile_id])
+            if stato == "CHIUSA":
+                cur.execute(_DISTINTA_REGISTRATA, [contabile_id])
+            else:
+                cur.execute(_DISTINTA_IN_STATO, [contabile_id, stato])
     return righe
 
 
@@ -690,7 +702,6 @@ class NumerazioneSulRegistroTests(_DbTestCase):
             esito = pagamenti_service.crea_distinta({
                 "centro_riscossione_id": self._centro_cassa(cur),
                 "data_contabile": oggi.isoformat(),
-                "meta": {"test_scope": "be_numerazione"},
             })
             return sigla, ef_id, esito["distinta"]
         sigla, ef_id, d = self._con_operatore(_prova)
@@ -711,7 +722,6 @@ class NumerazioneSulRegistroTests(_DbTestCase):
             base = {
                 "centro_riscossione_id": self._centro_cassa(cur),
                 "data_contabile": oggi_aziendale().isoformat(),
-                "meta": {"test_scope": "be_numerazione"},
             }
             prima = pagamenti_service.crea_distinta({**base, "emittente_fiscale_id": ef_id})
             seconda = pagamenti_service.crea_distinta(dict(base))

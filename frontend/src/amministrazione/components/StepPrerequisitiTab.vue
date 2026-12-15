@@ -4,25 +4,21 @@
 // stepId; prerequisito_id sceglie un altro step. Insert-only: niente attivo.
 import { computed, reactive, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import Column from 'primevue/column'
 import Select from 'primevue/select'
-import { useInjectReadonly } from '../../core/composables/useReadonlyMode'
 import { ESITO_RICHIESTO } from '../../core/constants'
 import { useArchiCollection } from '../composables/useArchiCollection'
-import { useStepOptions } from '../composables/useStepOptions'
+import { useStepPrerequisitiListaStore } from '../stores/definizioneListeFiglie'
 import CollectionEditorPanel from './CollectionEditorPanel.vue'
 
 const props = defineProps({
   definizioneId: { type: Number, required: true },
   stepId: { type: Number, required: true },
-  rows: { type: Array, default: () => [] },
   steps: { type: Array, default: () => [] },
 })
-const emit = defineEmits(['changed'])
 
 const { t } = useI18n()
-const readonly = useInjectReadonly()
-const { stepCodice } = useStepOptions(() => props.steps)
+// La lista configurabile del tab (R-C2): uno store per istanza.
+const store = useStepPrerequisitiListaStore()
 
 const coll = useArchiCollection({
   definizioneId: () => props.definizioneId,
@@ -33,8 +29,7 @@ const coll = useArchiCollection({
     deleted: t('amministrazione.definizioni_workflow.ed_msg_figlio_eliminato'),
   },
   confirmDelete: (row) =>
-    t('amministrazione.definizioni_workflow.ed_conferma_elimina_figlio', { nome: stepCodice(row.prerequisito_id) }),
-  onChanged: () => emit('changed'),
+    t('amministrazione.definizioni_workflow.ed_conferma_elimina_figlio', { nome: row.prerequisito_codice }),
 })
 // I campi che il rifiuto dell'ultimo salvataggio di QUESTO tab nomina
 // (`error.fields`): vengono dall'`execute` della collezione, che e' quello
@@ -80,21 +75,13 @@ function onSave() {
 <template>
   <CollectionEditorPanel
     :coll="coll"
-    :rows="rows"
-    :readonly="readonly"
-    :add-label="t('amministrazione.definizioni_workflow.ed_aggiungi')"
-    :empty-label="t('amministrazione.definizioni_workflow.ed_prerequisiti_vuoto')"
+    codice="pratiche.step_prerequisiti"
+    :store="store"
+    :parent-id="{ definizioneId, stepId }"
     :can-save="canSave"
     @save="onSave"
   >
-    <template #columns>
-      <Column :header="t('amministrazione.definizioni_workflow.ed_col_prerequisito')" style="min-width: 180px;">
-        <template #body="{ data }">{{ stepCodice(data.prerequisito_id) }}</template>
-      </Column>
-      <Column :header="t('amministrazione.definizioni_workflow.ed_col_esito_richiesto')" style="min-width: 150px;">
-        <template #body="{ data }">{{ esitoLabel(data.esito_richiesto) }}</template>
-      </Column>
-    </template>
+    <template #cell-esito_richiesto="{ data }">{{ esitoLabel(data.esito_richiesto) }}</template>
     <template #form>
       <div class="form-field">
         <label>{{ t('amministrazione.definizioni_workflow.ed_col_prerequisito') }} *</label>

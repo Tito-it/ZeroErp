@@ -47,6 +47,18 @@
 #    l'export segue la lista a video per costruzione. Nel file finiscono fra
 #    i `filtri_applicati`.
 #
+# ⭐ `base` e padre COMPOSTO (2026-12-14, R-C1 del piano-migrazione-primevue-5,
+#    ok Tid): la factory nasce sulla porta di dominio (`DomainAPIView`, area e
+#    oggetto del padre), ma una lista figlia vive anche dentro un drawer di
+#    amministrazione — i figli di un'edizione di workflow, porta
+#    `AdminAPIView`. `base` sceglie la porta (default `DomainAPIView`, quindi
+#    nessun cambio per chi c'era); `area_funzionale` e `model_permission`
+#    restano OBBLIGATORI su una base di dominio (`TypeError` all'import), e
+#    su un'altra porta non si scrivono: non direbbero niente. `url_kwarg`
+#    accetta una tupla quando il padre e' fatto di piu' pezzi del percorso
+#    (definizione + step): i valori arrivano al service POSIZIONALI,
+#    nell'ordine della tupla.
+#
 #    Testabilita' (stesso contratto di `riepilogo_iva_views`): il service
 #    arriva come CLOSURE del modulo del dominio, che legge il global a
 #    call-time, cosi' i patch dei test sul service continuano a funzionare.
@@ -62,7 +74,7 @@ from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serial
 from rest_framework import serializers
 from rest_framework.request import Request
 
-from apps.core.api.base_views import DomainAPIView
+from apps.core.api.base_views import DomainAPIView, _ApiViewBase
 from apps.core.api.endpoint_helpers import get_scope_user_id
 from apps.core.api.openapi_params import param_ricerca_full, parametri_ordinamento
 from apps.core.api.payload_validators import parse_list_params
@@ -71,8 +83,9 @@ from apps.ui.api.export_helpers import build_export_response, parse_export_forma
 from apps.ui.services.lista_export_service import EXPORT_MAX_ROWS
 from apps.core.services.list_helpers import pagina_con_totale
 
-# La lettura della pagina: (padre_id, search=, order_by=, order_dir=, limit=,
-# offset=, max_limit=, **filtri[, auth_user_id=]) -> (righe, totale).
+# La lettura della pagina: (*padre, search=, order_by=, order_dir=, limit=,
+# offset=, max_limit=, **filtri[, auth_user_id=]) -> (righe, totale). `padre` e'
+# uno o piu' valori del percorso, nell'ordine di `url_kwarg`.
 PaginaFiglia = Callable[..., tuple[list[dict[str, Any]], int]]
 # I filtri propri della lista, dalla query: {nome: valore} (None = assente).
 LeggiFiltri = Callable[[Mapping[str, Any]], dict[str, Any]]
@@ -126,11 +139,15 @@ def _filtri_applicati(filtri: Mapping[str, Any]) -> dict[str, Any] | None:
 #                           ("PreventivoRighe" -> "ApiPreventivoRigheListaBase",
 #                           "PreventivoRigheListaResponse")
 #         - operation_id:   operationId della pagina; l'export aggiunge `_export`
-#         - area_funzionale: l'area del padre (ne chiede il livello)
+#         - area_funzionale: l'area del padre (ne chiede il livello); solo su
+#                           una base di dominio
 #         - url_kwarg:      kwarg URL del padre ("preventivo_id", "articolo_id"),
-#                           passato al service cosi' come lo converte l'URL
+#                           o una tupla per un padre composto; passato al
+#                           service cosi' come lo converte l'URL
 #         - model_permission: oggetto dei permessi del padre: la lista ne e'
-#                           una parte e ne chiede il livello
+#                           una parte e ne chiede il livello; solo su una base
+#                           di dominio
+#         - base:           la porta delle due view (default `DomainAPIView`)
 #         - pagina_call:    closure del dominio sul service di pagina
 #         - colonne_ordinabili: la whitelist del repository, per la doc OpenAPI
 #         - ordine_assente: la frase OpenAPI dell'ordine senza richiesta
@@ -142,17 +159,39 @@ def build_lista_figlia_views(
     *,
     schema_prefix: str,
     operation_id: str,
-    area_funzionale: str,
-    url_kwarg: str,
-    model_permission: tuple[str, str],
+    url_kwarg: str | tuple[str, ...],
     pagina_call: PaginaFiglia,
+    area_funzionale: str | None = None,
+    model_permission: tuple[str, str] | None = None,
+    base: type[_ApiViewBase] = DomainAPIView,
     colonne_ordinabili: Iterable[str],
     ordine_assente: str = "l'ordine del documento.",
     lista_emittente_param: str | None = None,
     con_scope: bool = False,
     filtri: LeggiFiltri | None = None,
     parametri_filtri: Sequence[OpenApiParameter] = (),
-) -> tuple[type[DomainAPIView], type[DomainAPIView]]:
+) -> tuple[type[_ApiViewBase], type[_ApiViewBase]]:
+    di_dominio = issubclass(base, DomainAPIView)
+    if di_dominio and (area_funzionale is None or model_permission is None):
+        raise TypeError(
+            f"build_lista_figlia_views({schema_prefix}): su una porta di dominio "
+            "`area_funzionale` e `model_permission` sono obbligatori."
+        )
+    # ⛔ `lista_emittente_param` accende il cancello d'emittente, che vive solo
+    #    su `DomainAPIView`: su un'altra porta sarebbe un parametro dichiarato
+    #    nell'OpenAPI e ignorato.
+    if not di_dominio and (
+        area_funzionale is not None or model_permission is not None
+        or lista_emittente_param is not None
+    ):
+        raise TypeError(
+            f"build_lista_figlia_views({schema_prefix}): `area_funzionale`, "
+            "`model_permission` e `lista_emittente_param` valgono solo su una "
+            "porta di dominio."
+        )
+    chiavi_padre = (url_kwarg,) if isinstance(url_kwarg, str) else tuple(url_kwarg)
+    if not chiavi_padre:
+        raise TypeError(f"build_lista_figlia_views({schema_prefix}): `url_kwarg` vuoto.")
     parametri = _parametri(
         sorted(colonne_ordinabili),
         ordine_assente=ordine_assente,
@@ -169,7 +208,11 @@ def build_lista_figlia_views(
     def _scope(request: Request) -> dict[str, Any]:
         return {"auth_user_id": get_scope_user_id(request)} if con_scope else {}
 
-    class _Lista(DomainAPIView):
+    # Scopo: i valori del padre dal percorso, nell'ordine di `url_kwarg`.
+    def _padre(kwargs: Mapping[str, Any]) -> tuple[Any, ...]:
+        return tuple(kwargs[k] for k in chiavi_padre)
+
+    class _Lista(base):  # type: ignore[valid-type, misc]  # base scelta dal chiamante
         is_search_endpoint = True
 
         @extend_schema(
@@ -190,7 +233,7 @@ def build_lista_figlia_views(
             #    (l'ordine del padre), non una colonna scelta qui.
             p = parse_list_params(request.query_params, default_order="")
             results, total = pagina_call(
-                kwargs[url_kwarg],
+                *_padre(kwargs),
                 search=p["search"],
                 order_by=p["order_by"],
                 order_dir=p["order_dir"],
@@ -201,7 +244,7 @@ def build_lista_figlia_views(
             )
             return success_response(pagina_con_totale(results, total))
 
-    class _Export(DomainAPIView):
+    class _Export(base):  # type: ignore[valid-type, misc]  # base scelta dal chiamante
         is_search_endpoint = True
         # Lo scrive il dominio nella sottoclasse, come letterale (⭐ in testa).
         lista_codice: str
@@ -226,7 +269,7 @@ def build_lista_figlia_views(
             p = parse_list_params(request.query_params, default_order="")
             propri = _filtri(request)
             results, total = pagina_call(
-                kwargs[url_kwarg],
+                *_padre(kwargs),
                 search=p["search"],
                 order_by=p["order_by"],
                 order_dir=p["order_dir"],
@@ -243,14 +286,15 @@ def build_lista_figlia_views(
             )
 
     for classe, suffisso in ((_Lista, "ListaBase"), (_Export, "ListaExportBase")):
-        classe.area_funzionale = area_funzionale
-        classe.model_permission = model_permission
+        if di_dominio:
+            classe.area_funzionale = area_funzionale
+            classe.model_permission = model_permission
         if lista_emittente_param is not None:
             classe.lista_emittente_param = lista_emittente_param
         classe.__name__ = f"Api{schema_prefix}{suffisso}"
         classe.__qualname__ = classe.__name__
         classe.__doc__ = (
-            f"GET …/{{{url_kwarg}}}/…/lista/{'export/' if classe is _Export else ''} — "
+            f"GET …/{{{chiavi_padre[-1]}}}/…/lista/{'export/' if classe is _Export else ''} — "
             "lista configurabile figlia del padre."
         )
     return _Lista, _Export

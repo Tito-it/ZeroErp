@@ -12,8 +12,10 @@
 #       transizione e' ammessa, se una distinta quadra, se una rata ha
 #       capienza: chiede, e traduce la risposta.
 #
-#       ⛔ E in particolare NON compone piu' scritture: il posting e' UNA SOLA
-#       `SELECT pagamenti.fn_posta_contabile(...)`, atomica per costruzione.
+#       ⛔ E in particolare NON compone piu' scritture: la registrazione e'
+#       UNA SOLA `SELECT pagamenti.fn_posta_contabile(...)`, il ripensamento
+#       UNA SOLA `SELECT pagamenti.fn_ripensa_righe(...)`: atomiche per
+#       costruzione.
 #       Un guardrail AST in CI vede il livello repository e boccerebbe la
 #       build, ma la regola non e' la rete: e' che quelle due scritture non
 #       devono esistere.
@@ -33,6 +35,7 @@ from apps.core.services.error_translator import ErrorTranslator
 from apps.core.services.fan_out import run_fan_out
 from apps.core.db._helpers import richiedi_codice_a_vocabolario
 from apps.core.services.list_helpers import (
+    collezione_completa,
     pagina_con_totale,
     validate_enum_param,
     validate_order_params,
@@ -49,6 +52,7 @@ from apps.pagamenti.services._helpers import (
 from apps.pagamenti.db.pagamenti_repository import (
     DISTINTA_RIGHE_SORT_COLUMNS,
     DISTINTE_SORT_COLUMNS,
+    INCASSI_DA_RISOLVERE_SORT_COLUMNS,
     RATE_FUORI_CAPIENZA_SORT_COLUMNS,
     RIGHE_SORT_COLUMNS,
     PagamentiRepository,
@@ -56,7 +60,7 @@ from apps.pagamenti.db.pagamenti_repository import (
 from apps.pagamenti.types import (
     DistintaDettaglioRow,
     RicevutaPosting,
-    RicevutaTardiva,
+    RicevutaRipensamento,
     RigaContabileRow,
 )
 
@@ -166,13 +170,19 @@ CODE_RIGHE: dict[str, tuple[str, ...]] = {
 # I due motivi per cui una rata esce dalla banda di capienza.
 MOTIVI_FUORI_CAPIENZA: tuple[str, ...] = ("SOVRA_INCASSATA", "MOVIMENTO_CONTRARIO")
 
+# Le due situazioni di un incasso da risolvere (R-G2b-6), specchio del `CASE`
+# di `pagamenti.vw_incassi_da_risolvere`: DA_ATTRIBUIRE (denaro nostro, cliente
+# ignoto) e NON_NOSTRO (scartata con lo scarto ancora aperto).
+SITUAZIONI_INCASSO_DA_RISOLVERE: tuple[str, ...] = ("DA_ATTRIBUIRE", "NON_NOSTRO")
+
 # Campi della testata che una persona compila. ⛔ Lo stato non e' qui: quello e'
 # un'azione, e ha il suo endpoint.
+# ⚠️ `meta` ne e' uscito col giro 2a: il verbo `fn_modifica_distinta` non lo
+#    riceve (R-G2a-2).
 _CAMPI_DISTINTA_PATCH: tuple[str, ...] = (
     "data_contabile",
     "ente_incasso_id",
     "importo_dichiarato",
-    "meta",
 )
 
 # I FATTI di una riga (come sono arrivati i soldi) e le decisioni che non sono
@@ -537,7 +547,8 @@ def _transizione_verso_validata(
 #  Distinte — scrittura
 # ══════════════════════════════════════════════════════════════════
 
-# Scopo: Apre la distinta manuale di lavoro dell'operatore.
+# Scopo: Apre la distinta manuale di lavoro dell'operatore, dal verbo
+#        `pagamenti.fn_apri_distinta` (R-G2a-1).
 # ⭐ E' un *get or create*: se l'operatore riapre con gli stessi dati (stessa
 #    giornata, stesso canale, stessa persona) il database NON ne crea una
 #    seconda — gli ridà la sua. E' cio' che rende inutile qualunque lock.
@@ -545,12 +556,16 @@ def _transizione_verso_validata(
 #    gia' delle righe, e serve al frontend per annunciarlo. ⛔ NON significa
 #    «riaperta»: una distinta esistente e vuota e' indistinguibile da una
 #    appena creata, e il caso e' innocuo.
+# ⭐ Il totale dichiarato viaggia nella STESSA chiamata del verbo: la seconda
+#    scrittura e il `transaction.atomic` che la teneva insieme alla prima sono
+#    ritirati. ⛔ Specie, stato e `meta` non si passano: la distinta di una
+#    persona e' `MANUALE` e nasce in `BOZZA` per costruzione.
 def crea_distinta(payload: dict[str, Any]) -> dict[str, Any]:
     _PAYLOAD.validate_allowed_keys(
         payload,
         allowed=frozenset(
             {"centro_riscossione_id", "data_contabile", "ente_incasso_id",
-             "emittente_fiscale_id", "importo_dichiarato", "meta"}
+             "emittente_fiscale_id", "importo_dichiarato"}
         ),
     )
     centro_riscossione_id = _PAYLOAD.require_positive_int(
@@ -565,51 +580,34 @@ def crea_distinta(payload: dict[str, Any]) -> dict[str, Any]:
     )
     ente_incasso_id = _PAYLOAD.optional_positive_int(payload, "ente_incasso_id")
     # ⭐ L'EMITTENTE E' FACOLTATIVO QUI, E OBBLIGATORIO A DATABASE (D4, brief
-    #    distinta-numerata-sul-registro, 2026-09-17). Il backend lo TRASPORTA e
-    #    non lo deduce: se manca, lo risolve `fn_get_emittente_distinta` dal
-    #    canale o dall'operatore in sessione — la stessa `fn_resolve_emittente_
-    #    for_user` che legge l'emittente attivo scelto in topbar. E se non lo
-    #    trova rifiuta con `E_CONTABILE_EMITTENTE_OBBLIGATORIO` (400, campo
-    #    `emittente_fiscale_id`): e' il super admin in «tutti gli emittenti» su
-    #    CASSA, che deve scegliere. ⛔ Un default dal profilo scritto qui
-    #    sarebbe un secondo risolutore, e attribuirebbe denaro a un emittente
-    #    che nessuno ha scelto.
+    #    distinta-numerata-sul-registro): il backend lo TRASPORTA e non lo
+    #    deduce; se manca lo risolve il DB dal canale o dall'operatore in
+    #    sessione, e se non lo trova rifiuta con
+    #    `E_CONTABILE_EMITTENTE_OBBLIGATORIO` (campo `emittente_fiscale_id`).
     emittente_fiscale_id = _PAYLOAD.optional_positive_int(payload, "emittente_fiscale_id")
     importo_dichiarato = _PAYLOAD.optional_decimal(payload, "importo_dichiarato")
 
     repository = PagamentiRepository()
-    # 🔴 DUE scritture, e devono essere UNA unita'. Il totale dichiarato non e'
-    # un parametro della funzione madre, quindi si scrive subito dopo — ma una
-    # distinta che nascesse SENZA il suo dichiarato sarebbe una distinta la cui
-    # quadratura non scatta mai: il controllo esisterebbe e non direbbe niente,
-    # che e' il modo peggiore in cui puo' mancare.
-    # ⚠️ `ATOMIC_REQUESTS` non e' attivo in questo progetto: senza questo blocco
-    # le due scritture sarebbero due transazioni separate.
-    with transaction.atomic(), _db_errors("crea_distinta"):
-        contabile_id = repository.get_or_create_distinta(
+    with _db_errors("crea_distinta"):
+        contabile_id = repository.apri_distinta(
             centro_riscossione_id=centro_riscossione_id,
             data_contabile=data_contabile,
             ente_incasso_id=ente_incasso_id,
+            importo_dichiarato=importo_dichiarato,
             emittente_fiscale_id=emittente_fiscale_id,
-            origine=ORIGINE_MANUALE,
-            codice_stato_interno=STATO_DISTINTA_INIZIALE,
-            meta=_meta_json(payload),
         )
-        if importo_dichiarato is not None:
-            repository.update_distinta(
-                contabile_id, {"importo_dichiarato": importo_dichiarato}
-            )
 
     dettaglio = get_distinta(contabile_id)
     dettaglio["gia_popolata"] = bool(dettaglio["distinta"]["righe_totali"])
     return dettaglio
 
 
-# Scopo: Aggiorna i campi compilabili della testata.
+# Scopo: Modifica i campi compilabili della testata, dal verbo
+#        `pagamenti.fn_modifica_distinta` (R-G2a-2).
+# ⚠️ La distinta fuori perimetro la dice il verbo (`E_CONTABILE_NON_TROVATA`),
+#    quella non in bozza o non manuale anche (`E_CONTABILE_NON_MODIFICABILE`):
+#    il service non rilegge la testata prima di scrivere.
 def aggiorna_distinta(contabile_id: int, payload: dict[str, Any]) -> dict[str, Any]:
-    repository = PagamentiRepository()
-    _distinta_o_404(repository, contabile_id)
-
     campi = _campi_presenti(
         payload,
         _CAMPI_DISTINTA_PATCH,
@@ -621,24 +619,24 @@ def aggiorna_distinta(contabile_id: int, payload: dict[str, Any]) -> dict[str, A
             "importo_dichiarato": lambda p: _PAYLOAD.optional_decimal(
                 p, "importo_dichiarato"
             ),
-            "meta": lambda p: _meta_json(p),
         },
     )
     # ⛔ Un PATCH senza campi e' un 400, non un 200 che non scrive (Tid,
     #    2026-10-20, brief-be-verifica-documentazione-api §A2).
     _PAYLOAD.require_campi_da_aggiornare(campi)
+    repository = PagamentiRepository()
     with _db_errors("aggiorna_distinta"):
-        repository.update_distinta(contabile_id, campi)
+        repository.modifica_distinta(contabile_id, campi)
     return get_distinta(contabile_id)
 
 
-# Scopo: Chiede un cambio di stato sulla testata.
+# Scopo: Chiede un cambio di stato sulla testata, dal verbo
+#        `pagamenti.fn_cambia_stato_distinta` (R-G2a-3).
 # ⚠️ Il backend verifica solo che lo stato chiesto sia uno di quelli che una
 #    PERSONA puo' chiedere. Se il passaggio sia ammesso da dove la distinta si
-#    trova adesso lo dice la matrice delle transizioni, e le altre tre
-#    condizioni (quadratura col dichiarato, riapertura solo se manuale,
-#    chiusura con righe ancora pronte) le dicono i loro guard: ⛔ riscriverle
-#    qui vorrebbe dire tenerle allineate a mano per sempre.
+#    trova adesso lo dicono la matrice e i guard della tabella, coi loro
+#    codici: ⛔ riscriverli qui vorrebbe dire tenerli allineati a mano.
+# ⭐ Il verbo o scrive o solleva: il controllo «zero righe toccate» e' ritirato.
 def cambia_stato_distinta(contabile_id: int, payload: dict[str, Any]) -> dict[str, Any]:
     _PAYLOAD.validate_allowed_keys(payload, allowed=frozenset({"nuovo_stato"}))
     nuovo_stato = _PAYLOAD.require_string(payload, "nuovo_stato").upper()
@@ -655,20 +653,8 @@ def cambia_stato_distinta(contabile_id: int, payload: dict[str, Any]) -> dict[st
     )
 
     repository = PagamentiRepository()
-    _distinta_o_404(repository, contabile_id)
     with _db_errors("cambia_stato_distinta"):
-        toccate = repository.set_stato_distinta(contabile_id, nuovo_stato)
-    # 🔴 Zero righe toccate NON e' un successo silenzioso: la distinta esiste
-    # (l'abbiamo appena letta), quindi a non risolvere e' il CODICE DI STATO.
-    # Senza questo controllo la risposta sarebbe un 200 con lo stato invariato
-    # — l'operatore vedrebbe «fatto» su un gesto che non e' avvenuto.
-    ErrorManager.require(
-        toccate > 0,
-        code=E_STATO_NON_CONFIGURATO,
-        message="Stato distinta contabile non configurato.",
-        detail=f"codice_interno={nuovo_stato} assente o non attivo a catalogo.",
-        function_name=f"{_FN}.cambia_stato_distinta",
-    )
+        repository.cambia_stato_distinta(contabile_id, nuovo_stato)
     return get_distinta(contabile_id)
 
 
@@ -1146,44 +1132,6 @@ def abbina_riga(riga_id: int, payload: dict[str, Any]) -> dict[str, Any]:
     return {"riga": _riga_o_404(repository, riga_id)}
 
 
-# Scopo: La registrazione TARDIVA (D20-b): una riga `SOSPESA` sotto una
-#        distinta gia' registrata si abbina E si registra nello stesso gesto.
-# ⭐ Il payload e' quello di `abbina` (`_CAMPI_DESTINAZIONE`), letto dalla
-#    stessa funzione e con le stesse regole — il cliente, se manca, e' quello
-#    della fattura. E' un verbo suo e non un `abbina` + `stato`: sotto una
-#    CHIUSA il secondo verrebbe rifiutato dalla quarta mossa, e il primo
-#    resterebbe scritto. La madre passa da ABBINATA (girano tutti i guard
-#    dell'abbinamento) e alla quarta mossa si presenta con la GUC.
-# 🔴 Il doppio tempo della capienza passa INTATTO: primo tentativo senza
-#    `forzata`, 409 `confirm_and_retry`, secondo con `forzata = true`. Il
-#    backend non decide che cosa sia forzabile.
-# ⛔ Nessuna verifica di stato qui («e' SOSPESA?», «la distinta e' registrata?»):
-#    sono i guard della madre (`E_RIGA_CONTABILE_TARDIVA_*`), e riscriverli
-#    sarebbe la seconda sede. Il 404 di dominio PRIMA della madre, come per
-#    tutti i verbi: «non esiste» e «non la vedi» restano indistinguibili.
-def registra_riga_tardiva(riga_id: int, payload: dict[str, Any]) -> dict[str, Any]:
-    _PAYLOAD.validate_allowed_keys(payload, allowed=frozenset(_CAMPI_DESTINAZIONE))
-    destinazione = _destinazione_da_payload(
-        payload, obbligatoria=True, function_name=f"{_FN}.registra_riga_tardiva"
-    )
-    fattura_id = destinazione["fattura_id"]
-    assert fattura_id is not None
-
-    repository = PagamentiRepository()
-    _riga_o_404(repository, riga_id)
-    if destinazione["billing_account_id"] is None:
-        destinazione["billing_account_id"] = _billing_account_della_fattura(
-            repository, fattura_id, function_name=f"{_FN}.registra_riga_tardiva"
-        )
-    with _db_errors("registra_riga_tardiva"):
-        ricevuta: RicevutaTardiva = repository.posta_riga_tardiva(
-            riga_id=riga_id, **destinazione
-        )
-    # La riga com'e' adesso — POSTATA, col movimento scritto — accanto alla
-    # ricevuta: chi ha premuto vede il fatto, non solo un id.
-    return {**ricevuta, "riga": _riga_o_404(repository, riga_id)}
-
-
 # ══════════════════════════════════════════════════════════════════
 #  Le due code, e l'elenco che rende onesta la forzatura
 # ══════════════════════════════════════════════════════════════════
@@ -1249,6 +1197,46 @@ def list_coda_righe(
     }
 
 
+# Scopo: Gli incassi rimasti aperti dopo la registrazione (R-G2b-6): il
+#        denaro da attribuire e gli scarti non chiusi, di tutte le distinte
+#        registrate del perimetro.
+# ⭐ E' una coda di lavoro: niente data di partenza (le code non hanno il
+#    pavimento delle liste), ogni riga resta finche' qualcuno non la risolve.
+def list_incassi_da_risolvere(
+    *,
+    situazione: str | None = None,
+    search: str | None = None,
+    order_by: str | None = None,
+    order_dir: str | None = None,
+    limit: int = DEFAULT_LIMIT,
+    offset: int = 0,
+) -> dict[str, Any]:
+    # Fail-fast sul vocabolario chiuso: una situazione inventata darebbe una
+    # lista vuota, indistinguibile da «non c'e' niente da risolvere».
+    validate_enum_param(
+        situazione, allowed=SITUAZIONI_INCASSO_DA_RISOLVERE, param_name="situazione",
+        error_code=E_VALIDAZIONE, function_name=f"{_FN}.list_incassi_da_risolvere",
+    )
+    order_by, order_dir = validate_order_params(
+        order_by or "data_contabile",
+        order_dir or "desc",
+        allowed_columns=frozenset(INCASSI_DA_RISOLVERE_SORT_COLUMNS),
+        error_code=E_VALIDAZIONE,
+        function_name=f"{_FN}.list_incassi_da_risolvere",
+    )
+
+    repository = PagamentiRepository()
+    results, total = repository.list_incassi_da_risolvere(
+        situazione=situazione,
+        search=search,
+        order_by=order_by,
+        order_dir=order_dir,
+        limit=limit,
+        offset=offset,
+    )
+    return pagina_con_totale(results, total)
+
+
 # Scopo: Le rate uscite dalla banda di capienza.
 # 🔴 Senza questo elenco la forzatura sarebbe «un modo per nascondere, non per
 #    registrare»: e' la ragione per cui la vista e il guard che permette di
@@ -1299,129 +1287,251 @@ def list_rate_fuori_capienza(
 #  Registrazione (posting)
 # ══════════════════════════════════════════════════════════════════
 
+# Le quattro voci della DICHIARAZIONE (Q26 (a), R-G2b-1): righe e totale delle
+# abbinate, righe e totale delle sospese. Sono anche le chiavi dell'anteprima,
+# e non e' un caso: chi registra rimanda indietro cio' che ha visto.
+_CAMPI_DICHIARAZIONE: tuple[str, ...] = (
+    "righe_abbinate",
+    "totale_abbinate",
+    "righe_sospese",
+    "totale_sospese",
+)
+
+
 # Scopo: L'anteprima della registrazione — la fotografia di che cosa succede
 #        se si preme adesso.
 # ⭐ E' cio' che l'operatore vede PRIMA di premere, ed e' cio' che poi
-#    DICHIARA: i due numeri di questa risposta sono quelli da rimandare
-#    indietro nella registrazione.
+#    DICHIARA: le quattro voci di `_CAMPI_DICHIARAZIONE` sono quelle da
+#    rimandare indietro nella registrazione. Le legge il repository sulle
+#    stesse bandiere del catalogo che il verbo confronta.
+# ⭐ Accanto, le righe che NON diventano movimento, col loro stato: la
+#    scartata resta com'e' (e non ferma niente), una riga senza destinazione
+#    (`DA_ABBINARE`) ferma la registrazione — lo dice il verbo, non questo
+#    elenco. «Due righe restano fuori» senza dire quali obbliga a cercarle.
 def anteprima_registrazione(contabile_id: int) -> dict[str, Any]:
     repository = PagamentiRepository()
     distinta = _distinta_o_404(repository, contabile_id)
-    righe = repository.list_righe(contabile_id)
-    # Le righe che restano indietro, con il loro stato: non un numero solo, ma
-    # il motivo per cui non partono — «due righe non registrabili» senza dire
-    # quali obbliga l'operatore a cercarle a mano.
-    non_registrabili = [
+    dichiarazione = repository.get_dichiarazione_registrazione(contabile_id)
+    senza_movimento = [
         {
             "id": riga["id"],
             "importo": riga["importo"],
             "stato_codice": riga["stato_codice"],
             "stato_descrizione": riga["stato_descrizione"],
         }
-        for riga in righe
-        if not riga["stato_is_postabile"]
+        for riga in repository.list_righe(contabile_id)
+        if riga["stato_alla_registrazione"] is None
     ]
     return {
         "contabile_id": contabile_id,
         "stato_codice": distinta["stato_codice"],
-        "righe_registrabili": distinta["righe_registrabili"],
-        "totale_registrabile": distinta["totale_registrabile"],
-        "righe_non_registrabili": non_registrabili,
+        **{campo: dichiarazione[campo] for campo in _CAMPI_DICHIARAZIONE},
+        "righe_senza_movimento": senza_movimento,
         "importo_dichiarato": distinta["importo_dichiarato"],
         "scarto_dichiarato": distinta["scarto_dichiarato"],
     }
 
 
 # Scopo: Registra la distinta — il gesto che trasforma il denaro dichiarato in
-#        denaro registrato, e da cui i saldi smettono di mentire.
+#        denaro registrato, e la CHIUDE SEMPRE (giro 2b): le abbinate vanno
+#        alla fattura, le sospese diventano incasso da attribuire, le scartate
+#        restano senza movimento.
 # ⭐ Una sola `SELECT` sulla funzione madre. ⛔ Nessun `transaction.atomic()`,
 #    nessun ciclo, nessuna lettura-poi-scrittura.
-# ⚠️ La dichiarazione (`righe_attese` + `totale_atteso`) e' facoltativa ma
-#    LEGATA: o tutti e due o nessuno. Mezza dichiarazione non si puo'
-#    verificare, e accettarla significherebbe registrare senza controllo
-#    credendo di averlo fatto.
+# ⚠️ La dichiarazione e' OBBLIGATORIA e intera (R-G2b-1): le quattro voci,
+#    nessuna facoltativa. Il verbo le confronta con cio' che trova e rifiuta
+#    prima di scrivere se qualcosa e' cambiato sotto.
+# ⚠️ NON `require_positive_int` sulle righe: **zero e' una dichiarazione
+#    legittima** (una distinta senza sospese, o senza niente da registrare).
+#    Il tetto e' quello dello smallint: un errore parlante, non un troncamento.
 # ⛔ E l'esito risale INTATTO: `NULLA_DA_POSTARE` non e' un errore e non si
-#    trasforma in uno. Se il backend lo facesse, il database scriverebbe nel
-#    registro degli errori un errore che non e' un errore — ed e' la ragione
-#    esatta per cui la funzione madre e' stata scritta cosi'.
+#    trasforma in uno — la distinta e' chiusa lo stesso.
 def registra_distinta(contabile_id: int, payload: dict[str, Any]) -> RicevutaPosting:
-    _PAYLOAD.validate_allowed_keys(
-        payload, allowed=frozenset({"righe_attese", "totale_atteso"})
-    )
-    # ⚠️ NON `optional_positive_int`: **zero e' una dichiarazione legittima**.
-    # L'anteprima puo' mostrare zero righe registrabili, e in quel caso la
-    # coppia (0, 0) e' esattamente cio' che l'operatore ha davanti — il
-    # database risponde `NULLA_DA_POSTARE`, che e' un esito e non un errore.
-    # Rifiutarla qui avrebbe trasformato una risposta vera in un 400 con una
-    # frase falsa («deve essere un intero positivo»).
-    # ℹ️ Il tetto e' quello dello smallint: una distinta con piu' di 32.767
-    #    righe non e' un caso reale, e se lo diventasse con l'import si allarga
-    #    qui — un errore parlante, non un troncamento silenzioso.
-    righe_attese = _PAYLOAD.optional_smallint(payload, "righe_attese", min_val=0)
-    totale_atteso = _PAYLOAD.optional_decimal(payload, "totale_atteso")
-    ErrorManager.require(
-        (righe_attese is None) == (totale_atteso is None),
-        code=E_VALIDAZIONE,
-        message="La dichiarazione va passata intera: righe attese e totale atteso.",
-        detail=(
-            "Mezza dichiarazione non e' verificabile: o si passano entrambi i "
-            "valori, o nessuno dei due."
-        ),
-        context={"field": "righe_attese"},
-        function_name=f"{_FN}.registra_distinta",
-    )
+    fn = f"{_FN}.registra_distinta"
+    _PAYLOAD.validate_allowed_keys(payload, allowed=frozenset(_CAMPI_DICHIARAZIONE))
+    for campo in _CAMPI_DICHIARAZIONE:
+        ErrorManager.require(
+            payload.get(campo) is not None,
+            code=E_VALIDAZIONE,
+            message="La dichiarazione va passata intera: righe e totale di abbinate e sospese.",
+            detail=f"{campo} obbligatorio.",
+            context={"field": campo},
+            function_name=fn,
+        )
+    righe_abbinate = _PAYLOAD.optional_smallint(payload, "righe_abbinate", min_val=0)
+    righe_sospese = _PAYLOAD.optional_smallint(payload, "righe_sospese", min_val=0)
+    totale_abbinate = _PAYLOAD.require_decimal(payload, "totale_abbinate")
+    totale_sospese = _PAYLOAD.require_decimal(payload, "totale_sospese")
+    assert righe_abbinate is not None and righe_sospese is not None
 
     repository = PagamentiRepository()
     _distinta_o_404(repository, contabile_id)
     with _db_errors("registra_distinta"):
         return repository.posta_contabile(
             contabile_id=contabile_id,
-            righe_attese=righe_attese,
-            totale_atteso=totale_atteso,
+            righe_abbinate=righe_abbinate,
+            totale_abbinate=totale_abbinate,
+            righe_sospese=righe_sospese,
+            totale_sospese=totale_sospese,
         )
 
 
-# Scopo: La CORREZIONE GUIDATA (Q-7) — da una distinta registrata nasce una
-#        distinta nuova con le righe di segno opposto gia' compilate.
-# ⭐ Il backend qui fa quasi niente, ed e' voluto: legge il payload e chiama la
-#    madre. Le tre regole (si corregge solo il registrato, una correzione per
-#    documento, le righe non postate si saltano e si contano) stanno tutte nella
-#    funzione, che e' l'unica sede.
-# ⛔ Non si chiama «storno»: `STORNATA` e' stata ritirata dal catalogo il 21/08.
-# ⚠️ `NULLA_DA_CORREGGERE` NON e' un errore: si passa intatto, come
-#    `NULLA_DA_POSTARE`. Chi legge decide la frase; qui non si interpreta.
-def correggi_distinta(contabile_id: int, payload: dict[str, Any]) -> dict[str, Any]:
-    _PAYLOAD.validate_allowed_keys(
-        payload, allowed=frozenset({"data_contabile", "motivo"})
+# ══════════════════════════════════════════════════════════════════
+#  Il ripensamento e la chiusura dello scarto (giro 2b)
+# ══════════════════════════════════════════════════════════════════
+
+# ⭐ Dove puo' andare il denaro di una riga ripensata, e che cosa porta ogni
+#    destinazione (R-G2b-4). ⛔ Le REGOLE (segno, somma uguale all'importo
+#    della riga, fattura nel perimetro, riga ripensabile) stanno nel verbo:
+#    qui si legge la FORMA, perche' un payload rotto riceva un 400 col campo
+#    e non un rifiuto generico dal database.
+_CAMPI_DESTINAZIONE_RIPENSAMENTO: dict[str, tuple[str, ...]] = {
+    "FATTURA": ("tipo", "importo", "fattura_id", "scadenza_id", *_CAMPI_FORZATURA),
+    "DA_ATTRIBUIRE": ("tipo", "importo", "motivo"),
+    "NON_NOSTRA": ("tipo", "importo"),
+}
+
+# Come si chiude uno scarto (R-G2b-5): il denaro non nostro e' stato
+# restituito, oppure si e' spiegato che cos'era.
+ESITI_SCARTO: tuple[str, ...] = ("RESTITUITA", "SPIEGATA")
+
+
+# Scopo: Legge UNA destinazione del ripensamento e la rende nella forma che
+#        il verbo riceve: chiavi del suo tipo, importo `Decimal`.
+# ⚠️ L'importo resta `Decimal` fino al repository, che lo scrive nel jsonb come
+#    NUMERO con le sue cifre: il verbo rifiuta un importo testo.
+def _destinazione_ripensamento(voce: dict[str, Any], *, fn: str) -> dict[str, Any]:
+    tipo = _PAYLOAD.require_enum(
+        voce, "tipo", allowed=tuple(_CAMPI_DESTINAZIONE_RIPENSAMENTO), function_name=fn
     )
-    # ⚠️ Facoltativa: se non arriva, la madre usa l'oggi dell'azienda (`fn_data_operativa()`). Il default sta
-    #    LA' e non qui — due default sulla stessa cosa divergono al primo cambio.
+    _PAYLOAD.validate_allowed_keys(
+        voce, allowed=frozenset(_CAMPI_DESTINAZIONE_RIPENSAMENTO[tipo])
+    )
+    letta: dict[str, Any] = {
+        "tipo": tipo,
+        "importo": _PAYLOAD.require_decimal(voce, "importo", function_name=fn),
+    }
+    if tipo == "FATTURA":
+        destinazione = _destinazione_da_payload(voce, obbligatoria=True, function_name=fn)
+        letta.update(
+            fattura_id=destinazione["fattura_id"],
+            scadenza_id=destinazione["scadenza_id"],
+            forzata=destinazione["forzata"],
+            motivo_forzatura=destinazione["motivo_forzatura"],
+        )
+    elif tipo == "DA_ATTRIBUIRE":
+        letta["motivo"] = _PAYLOAD.optional_string(voce, "motivo")
+    return letta
+
+
+# Scopo: Legge l'elenco dei ripensamenti: `[{contabile_riga_id, destinazioni}]`.
+def _ripensamenti_da_payload(valori: Any, *, fn: str) -> list[dict[str, Any]]:
+    def leggi_riga(voce: dict[str, Any], _indice: int) -> dict[str, Any]:
+        _PAYLOAD.validate_allowed_keys(
+            voce, allowed=frozenset({"contabile_riga_id", "destinazioni"})
+        )
+        destinazioni = _PAYLOAD.voci(
+            voce.get("destinazioni"),
+            lambda d, _i: _destinazione_ripensamento(d, fn=fn),
+            campo="destinazioni",
+            function_name=fn,
+        )
+        ErrorManager.require(
+            bool(destinazioni),
+            code=E_VALIDAZIONE,
+            message="Ogni riga ripensata dice dove va il suo denaro.",
+            detail="destinazioni vuoto.",
+            context={"field": "destinazioni"},
+            function_name=fn,
+        )
+        return {
+            "contabile_riga_id": _PAYLOAD.require_positive_int(voce, "contabile_riga_id"),
+            "destinazioni": destinazioni,
+        }
+
+    ripensamenti = _PAYLOAD.voci(valori, leggi_riga, campo="ripensamenti", function_name=fn)
+    ErrorManager.require(
+        bool(ripensamenti),
+        code=E_VALIDAZIONE,
+        message="Indicare almeno una riga da ripensare.",
+        detail="ripensamenti vuoto.",
+        context={"field": "ripensamenti"},
+        function_name=fn,
+    )
+    return ripensamenti
+
+
+# Scopo: RIPENSA righe di una distinta registrata (R-G2b-4): una riga
+#        registrata non si modifica, si ripensa. Il verbo apre una distinta
+#        nuova con lo storno e le destinazioni vere, e la registra.
+# ⭐ Il backend legge la forma e chiama il verbo, UNA volta: storni,
+#    destinazioni, movimenti e chiusura sono una sola transazione nel
+#    database. Il 404 di dominio PRIMA del verbo, come per tutti i gesti.
+# 🔴 Il doppio tempo della capienza passa INTATTO su una destinazione
+#    FATTURA: primo tentativo senza `forzata`, 409, secondo con la conferma.
+def ripensa_righe(contabile_id: int, payload: dict[str, Any]) -> dict[str, Any]:
+    fn = f"{_FN}.ripensa_righe"
+    _PAYLOAD.validate_allowed_keys(
+        payload, allowed=frozenset({"ripensamenti", "motivo", "data_contabile"})
+    )
+    ripensamenti = _ripensamenti_da_payload(payload.get("ripensamenti"), fn=fn)
+    motivo = _PAYLOAD.require_string(payload, "motivo")
+    # Facoltativa: se manca, il verbo usa il giorno operativo. Il default sta
+    # la' e non qui — due default sulla stessa cosa divergono.
     data_contabile = _PAYLOAD.optional_date(payload, "data_contabile")
-    motivo = _PAYLOAD.optional_string(payload, "motivo")
 
     repository = PagamentiRepository()
-    # ⚠️ Il 404 di dominio PRIMA della madre: sotto RLS «non esiste» e «non la
-    #    vedi» sono indistinguibili di proposito, e la madre risponderebbe con
-    #    il proprio codice — ma il giro dei quattro gesti sulla distinta risponde
-    #    gia' cosi', e due frasi diverse per lo stesso caso confondono.
     _distinta_o_404(repository, contabile_id)
-    with _db_errors("correggi_distinta"):
-        esito = repository.crea_distinta_correzione(
+    with _db_errors("ripensa_righe"):
+        ricevuta: RicevutaRipensamento = repository.ripensa_righe(
             contabile_id=contabile_id,
-            data_contabile=data_contabile,
+            ripensamenti=ripensamenti,
             motivo=motivo,
+            data_contabile=data_contabile,
         )
-
-    # ⭐ Sul nulla da correggere `contabile_id` e' NULL: non si legge nessun
-    #    dettaglio, e la risposta dice l'esito e basta. Cercare una distinta che
-    #    non e' stata creata sarebbe un 404 su un esito legittimo.
-    # ⛔ `is None` e non un test di verita': e' la regola di tutto il cantiere —
-    #    uno zero legittimo non deve leggersi come «assente». Qui un id a zero
-    #    non esiste, ma la forma dev'essere la stessa ovunque: e' quando cambia
-    #    da un punto all'altro che qualcuno la sbaglia dove conta.
-    if esito.get("contabile_id") is None:
-        return {"esito": esito, "distinta": None}
+    # La distinta NUOVA accanto alla ricevuta: chi ha ripensato vede dove sono
+    # finiti i soldi, non solo un id.
     return {
-        "esito": esito,
-        "distinta": _distinta_o_404(repository, int(esito["contabile_id"])),
+        "esito": ricevuta,
+        "distinta": _distinta_o_404(repository, int(ricevuta["distinta_id"])),
     }
+
+
+# Scopo: Quali destinazioni di un ripensamento non trovano spazio sulla loro
+#        rata (R-V-2, D-V-2 (b)): fra il 409 della capienza e il secondo
+#        tentativo, il client chiede QUALI forzare.
+# ⭐ L'elenco si legge con lo STESSO lettore di `ripensa_righe`: se le due forme
+#    divergessero, la `posizione` nominata qui non sarebbe quella del verbo.
+# ⛔ Nessun `motivo` ne' `data_contabile`: non spostano la capienza, e una
+#    chiave accettata e ignorata direbbe il contrario.
+def list_ripensamento_fuori_capienza(
+    contabile_id: int, payload: dict[str, Any]
+) -> dict[str, Any]:
+    fn = f"{_FN}.list_ripensamento_fuori_capienza"
+    _PAYLOAD.validate_allowed_keys(payload, allowed=frozenset({"ripensamenti"}))
+    ripensamenti = _ripensamenti_da_payload(payload.get("ripensamenti"), fn=fn)
+
+    repository = PagamentiRepository()
+    _distinta_o_404(repository, contabile_id)
+    with _db_errors("list_ripensamento_fuori_capienza"):
+        righe = repository.list_ripensamento_fuori_capienza(
+            contabile_id=contabile_id, ripensamenti=ripensamenti
+        )
+    return collezione_completa([dict(r) for r in righe])
+
+
+# Scopo: CHIUDE LO SCARTO di una riga scartata sotto una distinta registrata
+#        (R-G2b-5): il denaro non nostro e' stato restituito, o spiegato.
+# ⛔ Se lo scarto si puo' chiudere lo dice il verbo
+#    (`E_RIGA_CONTABILE_SCARTO_NON_CHIUDIBILE`): qui solo il vocabolario.
+def chiudi_scartata(riga_id: int, payload: dict[str, Any]) -> dict[str, Any]:
+    fn = f"{_FN}.chiudi_scartata"
+    _PAYLOAD.validate_allowed_keys(payload, allowed=frozenset({"esito", "nota"}))
+    esito = _PAYLOAD.require_enum(payload, "esito", allowed=ESITI_SCARTO, function_name=fn)
+    nota = _PAYLOAD.optional_string(payload, "nota")
+
+    repository = PagamentiRepository()
+    _riga_o_404(repository, riga_id)
+    with _db_errors("chiudi_scartata"):
+        repository.chiudi_scartata(contabile_riga_id=riga_id, esito=esito, nota=nota)
+    return {"riga": _riga_o_404(repository, riga_id)}

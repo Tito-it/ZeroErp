@@ -47,6 +47,9 @@
 BEGIN;
 
 -- ⚠️ 2. CONTESTO APPLICATIVO: si gira come gira l'applicazione.
+--   L'app legge soltanto sistemazioni: le righe a mano, che nessun verbo crea
+--   (un emittente diverso, un atto gia' CONFERMATO), le scrive la fixture
+--   dbops.fn_pgtap_scrivi_pagamenti, e i guard giudicano come per ogni scrittore.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
 -- ⚠️ 3. VINCOLI DIFFERITI.
@@ -157,10 +160,14 @@ SELECT is(
 --    rete e non il presidio.
 SELECT throws_ok(
   format(
-    $sql$INSERT INTO pagamenti.sistemazioni
-            (destinazione, importo, cliente_soggetto_ruolo_id,
-             emittente_soggetto_ruolo_id, fattura_origine_id, fattura_destinazione_id)
-         VALUES ('RIMBORSO', 50, %s, %s, %s, %s)$sql$,
+    $sql$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.sistemazioni',
+             jsonb_build_object(
+               'destinazione', 'RIMBORSO',
+               'importo', 50,
+               'cliente_soggetto_ruolo_id', %s,
+               'emittente_soggetto_ruolo_id', %s,
+               'fattura_origine_id', %s,
+               'fattura_destinazione_id', %s))$sql$,
     r.cliente_sr, r.emittente_sr, r.fattura_a, r.fattura_b),
   'P0001', NULL,
   '5) Un RIMBORSO che indica una fattura di destinazione e'' rifiutato: il denaro esce, un secondo documento non c''e'''
@@ -168,10 +175,13 @@ SELECT throws_ok(
 
 SELECT throws_ok(
   format(
-    $sql$INSERT INTO pagamenti.sistemazioni
-            (destinazione, importo, cliente_soggetto_ruolo_id,
-             emittente_soggetto_ruolo_id, fattura_origine_id)
-         VALUES ('COMPENSAZIONE', 50, %s, %s, %s)$sql$,
+    $sql$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.sistemazioni',
+             jsonb_build_object(
+               'destinazione', 'COMPENSAZIONE',
+               'importo', 50,
+               'cliente_soggetto_ruolo_id', %s,
+               'emittente_soggetto_ruolo_id', %s,
+               'fattura_origine_id', %s))$sql$,
     r.cliente_sr, r.emittente_sr, r.fattura_a),
   'P0001', NULL,
   '6) Una COMPENSAZIONE senza fattura di destinazione e'' rifiutata'
@@ -179,11 +189,15 @@ SELECT throws_ok(
 
 SELECT throws_ok(
   format(
-    $sql$INSERT INTO pagamenti.sistemazioni
-            (destinazione, importo, cliente_soggetto_ruolo_id,
-             emittente_soggetto_ruolo_id, fattura_origine_id, fattura_destinazione_id,
-             motivo)
-         VALUES ('RIPORTO', 50, %s, %s, %s, %s, 'motivo')$sql$,
+    $sql$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.sistemazioni',
+             jsonb_build_object(
+               'destinazione', 'RIPORTO',
+               'importo', 50,
+               'cliente_soggetto_ruolo_id', %s,
+               'emittente_soggetto_ruolo_id', %s,
+               'fattura_origine_id', %s,
+               'fattura_destinazione_id', %s,
+               'motivo', 'motivo'))$sql$,
     r.cliente_sr, r.emittente_sr, r.fattura_a, r.fattura_a),
   'P0001', NULL,
   '7) Spostare denaro da un documento a se stesso non e'' una sistemazione'
@@ -195,10 +209,14 @@ SELECT throws_ok(
 --    poteva sistemare mentre l'operatore era ancora nel flusso.
 SELECT throws_ok(
   format(
-    $sql$INSERT INTO pagamenti.sistemazioni
-            (destinazione, importo, cliente_soggetto_ruolo_id,
-             emittente_soggetto_ruolo_id, fattura_origine_id, fattura_destinazione_id)
-         VALUES ('RIPORTO', 50, %s, %s, %s, %s)$sql$,
+    $sql$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.sistemazioni',
+             jsonb_build_object(
+               'destinazione', 'RIPORTO',
+               'importo', 50,
+               'cliente_soggetto_ruolo_id', %s,
+               'emittente_soggetto_ruolo_id', %s,
+               'fattura_origine_id', %s,
+               'fattura_destinazione_id', %s))$sql$,
     r.cliente_sr, r.emittente_sr, r.fattura_a, r.fattura_b),
   'P0001', NULL,
   '8) Un RIPORTO senza motivo e'' rifiutato: il fondo che genera lo pretende'
@@ -214,11 +232,15 @@ SELECT throws_ok(
 --   stesso — una frase falsa con lo SQLSTATE giusto.
 SELECT throws_like(
   format(
-    $sql$INSERT INTO pagamenti.sistemazioni
-            (destinazione, importo, cliente_soggetto_ruolo_id,
-             emittente_soggetto_ruolo_id, fattura_origine_id, fattura_destinazione_id,
-             motivo)
-         VALUES ('COMPENSAZIONE', 50, %s, %s, %s, %s, 'motivo')$sql$,
+    $sql$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.sistemazioni',
+             jsonb_build_object(
+               'destinazione', 'COMPENSAZIONE',
+               'importo', 50,
+               'cliente_soggetto_ruolo_id', %s,
+               'emittente_soggetto_ruolo_id', %s,
+               'fattura_origine_id', %s,
+               'fattura_destinazione_id', %s,
+               'motivo', 'motivo'))$sql$,
     r.cliente_sr, r.emittente_sr, r.fattura_a, r.fattura_altro_cliente),
   '%non si puo%abbinare%',
   '9) Due documenti di clienti diversi sono rifiutati, e il messaggio lo dice'
@@ -231,10 +253,13 @@ SELECT throws_like(
 --   deriva chi costruisce l'atto. Il lettore del messaggio e' dbops.error_log.
 SELECT throws_ok(
   format(
-    $sql$INSERT INTO pagamenti.sistemazioni
-            (destinazione, importo, cliente_soggetto_ruolo_id,
-             emittente_soggetto_ruolo_id, fattura_origine_id)
-         VALUES ('RIMBORSO', 50, %s, %s, %s)$sql$,
+    $sql$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.sistemazioni',
+             jsonb_build_object(
+               'destinazione', 'RIMBORSO',
+               'importo', 50,
+               'cliente_soggetto_ruolo_id', %s,
+               'emittente_soggetto_ruolo_id', %s,
+               'fattura_origine_id', %s))$sql$,
     r.cliente_sr,
     (SELECT sr.id FROM anagrafiche.soggetti_ruoli sr
       WHERE sr.id <> r.emittente_sr ORDER BY sr.id LIMIT 1),
@@ -245,10 +270,14 @@ SELECT throws_ok(
 
 SELECT throws_ok(
   format(
-    $sql$INSERT INTO pagamenti.sistemazioni
-            (destinazione, stato, importo, cliente_soggetto_ruolo_id,
-             emittente_soggetto_ruolo_id, fattura_origine_id)
-         VALUES ('RIMBORSO', 'CONFERMATA', 50, %s, %s, %s)$sql$,
+    $sql$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.sistemazioni',
+             jsonb_build_object(
+               'destinazione', 'RIMBORSO',
+               'stato', 'CONFERMATA',
+               'importo', 50,
+               'cliente_soggetto_ruolo_id', %s,
+               'emittente_soggetto_ruolo_id', %s,
+               'fattura_origine_id', %s))$sql$,
     r.cliente_sr, r.emittente_sr, r.fattura_a),
   'P0001', NULL,
   '11) Un atto non nasce gia'' CONFERMATO: nasce come decisione'
@@ -275,40 +304,41 @@ END;
 $fn$;
 
 CREATE TEMP TABLE tmp_atto_comp AS
-WITH ins AS (
-  INSERT INTO pagamenti.sistemazioni
-      (destinazione, importo, cliente_soggetto_ruolo_id, emittente_soggetto_ruolo_id,
-       fattura_origine_id, fattura_destinazione_id, motivo, meta)
-  SELECT 'COMPENSAZIONE', 20, r.cliente_sr, r.emittente_sr, r.fattura_a, r.fattura_b,
-         'test centro compensazione',
-         jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
-    FROM tmp_ref r
-  RETURNING id
-)
-SELECT id AS atto FROM ins;
+SELECT (dbops.fn_pgtap_scrivi_pagamenti('pagamenti.sistemazioni',
+            jsonb_build_object(
+              'destinazione', 'COMPENSAZIONE', 'importo', 20,
+              'cliente_soggetto_ruolo_id', r.cliente_sr, 'emittente_soggetto_ruolo_id', r.emittente_sr,
+              'fattura_origine_id', r.fattura_a, 'fattura_destinazione_id', r.fattura_b,
+              'motivo', 'test centro compensazione',
+              'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))))
+        ->> 'id')::bigint AS atto
+  FROM tmp_ref r;
 
 -- Una distinta sul centro BANCA: quello di un incasso, non di una compensazione.
 CREATE TEMP TABLE tmp_distinta_banca AS
-WITH ins AS (
-  INSERT INTO pagamenti.vendite_contabili
-      (centro_riscossione_id, data_contabile, data_registrazione, stato_id, origine, meta)
-  SELECT (SELECT c.id FROM pagamenti.centri_riscossione c
+WITH ins0 AS (
+  SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+           jsonb_build_object(
+             'centro_riscossione_id', (SELECT c.id FROM pagamenti.centri_riscossione c
            WHERE c.attivo IS TRUE AND c.codice_interno = 'BANCA' ORDER BY c.id LIMIT 1),
-         script.fn_data_operativa(), script.fn_data_operativa(),
-         (SELECT s.id FROM pagamenti.vendite_contabili_stati s
+             'data_contabile', script.fn_data_operativa(),
+             'data_registrazione', script.fn_data_operativa(),
+             'stato_id', (SELECT s.id FROM pagamenti.vendite_contabili_stati s
            WHERE s.codice_interno = 'BOZZA' ORDER BY s.id LIMIT 1),
-         'GENERATA',
-         jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
-  RETURNING id
+             'origine', 'GENERATA',
+             'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti)))) AS riga
+), ins AS (
+  SELECT id
+    FROM (SELECT r.* FROM ins0, jsonb_populate_record(NULL::pagamenti.vendite_contabili, ins0.riga) r) x
 )
 SELECT id FROM ins;
 
 SELECT is(
   pg_temp.codice_rifiuto(format(
-    $sql$UPDATE pagamenti.sistemazioni
-            SET stato = 'CONFERMATA', contabile_id = %s,
-                data_esecuzione = now(), user_esecuzione = current_user
-          WHERE id = %s$sql$,
+    $sql$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.sistemazioni',
+              jsonb_build_object('stato', 'CONFERMATA', 'contabile_id', %s,
+                                 'data_esecuzione', now(), 'user_esecuzione', current_user),
+              jsonb_build_object('id', %s))$sql$,
     (SELECT id FROM tmp_distinta_banca), (SELECT atto FROM tmp_atto_comp))),
   'E_CENTRO_NON_ABILITATO_COMPENSAZIONE',
   '12) Una COMPENSAZIONE che registra su una distinta del centro BANCA e'' rifiutata dal guard'

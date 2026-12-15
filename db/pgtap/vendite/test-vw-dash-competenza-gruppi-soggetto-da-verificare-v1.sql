@@ -5,11 +5,13 @@
 --       il cliente da verificare (emissione_blocco_reason SOGGETTO_DA_VERIFICARE,
 --       emissione_blocco_soggetto_id).
 -- Brief: brief-db-accessi-area-clienti §5.15.16, R-F-2 (Q-F-1 (b), Q-F-2 (a), Q-RF-1).
+--        brief-db-accessi-area-clienti-residui, R-RS-1 (i test 8 con due soggetti).
 -- ChangeSet: 20261208-18-update-vw-dash-competenza-conto-fatturazione-e-soggetto-da-verificare,
 --            20261208-52-update-vw-dash-competenza-gruppi-soggetto-da-verificare-dal-nucleo,
 --            20261209-36-update-vw-dash-competenza-gruppi-soggetto-una-volta
+--            20261212-06-update-fn-pgtap-crea-soggetto-pg-stato-estero (il padre estero dei test 8)
 -- ------------------------------------------------------------
--- Indice test (plan 12):
+-- Indice test (plan 13):
 --  1) la colonna emissione_blocco_soggetto_id esiste
 --  2) gruppo DA_EMETTERE di un cliente verificato: nessun motivo, nessun bersaglio
 --  3) ⭐ il cliente segnato: SOGGETTO_DA_VERIFICARE, la chiave, il soggetto
@@ -18,7 +20,11 @@
 --  6) ⭐ trattenuto da un lotto vivo e da verificare: vince TRATTENUTO_DA_LOTTO,
 --     il bersaglio del soggetto resta
 --  7) il lotto del 6 e' quello che trattiene
---  8) conto figlio: il motivo si legge attraverso il padre (ba_fatturazione_id)
+--  8) ⭐ conto figlio su un soggetto, padre su un altro (lo stesso identificativo
+--     fiscale in due stati): il padre da verificare ferma il gruppo del figlio,
+--     col soggetto del PADRE come bersaglio
+--  8-bis) ⭐ il solo figlio da verificare non lo ferma: il cancello della fattura
+--     legge il soggetto del conto di fatturazione, che e' il padre
 --  9) ⭐ il gruppo fatturato prende il conto della FATTURA VERA, anche dopo che il
 --     padre del conto e' cambiato; fatturato su due conti, esce su due righe
 -- 10) ⭐ il gruppo non fatturato prende il conto del risolutore: tolto il padre, il
@@ -29,19 +35,19 @@
 --     calcola solo lui. Appiattita, la LATERAL ricopia la funzione nelle tre
 --     colonne che la leggono, con le stesse risposte: solo il piano lo dice
 -- ------------------------------------------------------------
--- ⚠️ LIMITE DICHIARATO, IL TEST 8. Il cancello della fattura
+-- ⭐ I TEST 8 e 8-bis distinguono il padre dal figlio. Il cancello della fattura
 --   (script.fn_check_fattura_emettibile) legge il soggetto di
 --   vendite.fatture.billing_account_id, cioe' il PADRE del conto della riga
 --   quando c'e' (vendite.fn_resolve_registro_documento), e la vista lo legge
---   sullo stesso conto. Il caso che distingue padre e figlio vuole due
---   soggetti diversi, e il modello lo ammette solo con lo stesso identificativo
---   fiscale in due stati (anagrafiche.trgfn_billing_account_guard_normalize).
---   I builder di oggi non lo costruiscono: dbops.fn_pgtap_crea_soggetto_pg
---   fuori dall'Italia si ferma sulla forma giuridica, e
---   dbops.fn_pgtap_crea_soggetto_pf non ha un privato per gli altri stati
---   (provati il 2026-12-08). Il test 8 attraversa il ramo del padre sullo
---   stesso soggetto: prova che la vista legge il conto di fatturazione senza
---   perdere il segno, non che sceglie il padre invece del figlio.
+--   sullo stesso conto. Due soggetti diversi su padre e figlio il modello li
+--   ammette con lo stesso identificativo fiscale in due stati
+--   (anagrafiche.trgfn_billing_account_guard_normalize; la chiave
+--   uq_soggetto_idstato_id_fiscale_univoco e' su stato e identificativo): il
+--   figlio e' una persona giuridica italiana, il padre una di San Marino con la
+--   sua stessa partita IVA (dbops.fn_pgtap_crea_soggetto_pg con lo stato, dal
+--   20261212-06). ⚠️ Fino al 2026-12-12 il padre stava sullo stesso soggetto,
+--   perche' i builder non costruivano un soggetto estero, e il test provava solo
+--   che la vista legge il conto di fatturazione senza perdere il segno.
 -- ⭐ I TEST 9 e 10 sono il conto di fatturazione letto e non ricalcolato
 --   (vendite.vw_dash_competenza_attivita.ba_fatturazione_id). Il gruppo
 --   fatturato nomina il conto della fattura che c'e'; quello da emettere il
@@ -68,7 +74,7 @@ SELECT * FROM dbops.fn_pgtap_crea_mondo_cliente('pgTAP cruscotto soggetto da ver
 --   riga lo dichiara). La vista base e' fail-closed senza contesto.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT auth_user_id FROM t_mondo)); END $ctx$;
 
-SELECT plan(12);
+SELECT plan(13);
 
 -- ============================================================
 -- Fixture
@@ -86,40 +92,31 @@ SELECT * FROM dbops.fn_pgtap_crea_commessa_attivita(
     p_commessa_id        => (SELECT commessa_id FROM t_cm),
     p_stato_approvazione => 'BOZZA');
 
--- Il conto figlio: un cliente nuovo X, e un padre sulla sua stessa istanza con
---   un'altra utility (stesso soggetto: e' cio' che il guard dei conti ammette
---   senza due stati). Il padre si scrive in un'istruzione sua: la policy STABLE
---   non vede il padre scritto nella stessa istruzione del figlio.
+-- Il conto figlio: un cliente nuovo X (persona giuridica italiana). Il padre e'
+--   il conto di un altro soggetto, di San Marino, con la stessa partita IVA di X:
+--   natura 4, che ammette i dati societari facoltativi (San Marino non ha forme
+--   giuridiche per le nature della configurazione). Il padre si scrive in
+--   un'istruzione sua: la policy STABLE non vede il padre scritto nella stessa
+--   istruzione del figlio.
 CREATE TEMP TABLE t_x AS
 SELECT * FROM dbops.fn_pgtap_crea_cliente_ba('cruscotto figlio');
 
-CREATE TEMP TABLE t_p (id bigint);
+CREATE TEMP TABLE t_ps AS
+SELECT dbops.fn_pgtap_crea_soggetto_pg(
+           'cruscotto padre estero', 4,
+           (SELECT st.id FROM config.stati st WHERE st.codice_iso2 = 'SM'),
+           (SELECT s.partita_iva FROM anagrafiche.soggetti s WHERE s.id = (SELECT soggetto_id FROM t_x)))
+       AS soggetto_id;
 
-DO $padre$
-DECLARE
-  v_utility config.utilities.id%TYPE;
-BEGIN
-  SELECT u.utility_id INTO v_utility
-    FROM anagrafiche.fn_utilities_emittente(
-           script.fn_get_ba_emittente_sr_id((SELECT billing_account_id FROM t_x))) u
-   WHERE u.gestita
-     AND u.utility_id <> (SELECT utility_id FROM t_x)
-   ORDER BY u.utility_id
-   LIMIT 1;
-  IF v_utility IS NULL THEN
-    RETURN;                       -- nessuna seconda utility: il test 8 skippa
-  END IF;
+CREATE TEMP TABLE t_p AS
+SELECT b.billing_account_id AS id
+  FROM dbops.fn_pgtap_crea_cliente_ba(
+           'cruscotto padre', NULL, NULL,
+           dbops.fn_pgtap_crea_soggetto_ruolo((SELECT soggetto_id FROM t_ps), 'CL')) b;
 
-  INSERT INTO t_p (id)
-  SELECT b.billing_account_id
-    FROM dbops.fn_pgtap_crea_cliente_ba('cruscotto padre', v_utility, NULL,
-                                        (SELECT soggetto_ruolo_id FROM t_x)) b;
-
-  UPDATE anagrafiche.billing_account
-     SET parent_account_id = (SELECT id FROM t_p)
-   WHERE id = (SELECT billing_account_id FROM t_x);
-END
-$padre$;
+UPDATE anagrafiche.billing_account
+   SET parent_account_id = (SELECT id FROM t_p)
+ WHERE id = (SELECT billing_account_id FROM t_x);
 
 CREATE TEMP TABLE t_cmx AS
 SELECT * FROM dbops.fn_pgtap_crea_commessa('cruscotto soggetto X', NULL,
@@ -226,21 +223,33 @@ SELECT is(
   '7) il lotto che trattiene e'' quello costruito');
 
 -- ============================================================
--- 8) Il conto figlio: il motivo attraverso il padre
+-- 8) Il conto figlio: il motivo e' quello del soggetto del padre
 -- ============================================================
+SELECT dbops.fn_pgtap_segna_da_verificare((SELECT soggetto_id FROM t_ps));
+
+SELECT results_eq(
+  $$ SELECT g.ba_fatturazione_id, g.emissione_blocco_reason, g.emissione_blocco_soggetto_id
+       FROM vendite.vw_dash_competenza_gruppi g
+      WHERE g.commessa_id = (SELECT commessa_id FROM t_cmx)
+        AND g.stadio = 'DA_EMETTERE' $$,
+  $$ SELECT (SELECT id FROM t_p), 'SOGGETTO_DA_VERIFICARE'::text, (SELECT soggetto_id FROM t_ps) $$,
+  '8) padre da verificare: il gruppo del figlio si ferma, col soggetto del padre come bersaglio');
+
+-- 8-bis) Rovesciato: il padre verificato col verbo, il figlio da verificare.
+--   Il verbo vuole il livello TUTTO sul cliente, concesso al test 5.
+CREATE TEMP TABLE t_v8 AS
+SELECT anagrafiche.fn_verifica_soggetto((SELECT soggetto_id FROM t_ps)) AS era;
 SELECT dbops.fn_pgtap_segna_da_verificare((SELECT soggetto_id FROM t_x));
 
-SELECT CASE
-  WHEN NOT EXISTS (SELECT 1 FROM t_p)
-  THEN skip('nessuna seconda utility per l''azienda: il padre non si costruisce', 1)
-  ELSE results_eq(
-    $$ SELECT g.ba_fatturazione_id, g.emissione_blocco_reason, g.emissione_blocco_soggetto_id
-         FROM vendite.vw_dash_competenza_gruppi g
-        WHERE g.commessa_id = (SELECT commessa_id FROM t_cmx)
-          AND g.stadio = 'DA_EMETTERE' $$,
-    $$ SELECT (SELECT id FROM t_p), 'SOGGETTO_DA_VERIFICARE'::text, (SELECT soggetto_id FROM t_x) $$,
-    '8) conto figlio: il conto di fatturazione e'' il padre, e il motivo e il bersaglio ci sono')
-END;
+SELECT results_eq(
+  $$ SELECT (SELECT era FROM t_v8), g.ba_fatturazione_id,
+            count(g.emissione_blocco_reason)::int, count(g.emissione_blocco_soggetto_id)::int
+       FROM vendite.vw_dash_competenza_gruppi g
+      WHERE g.commessa_id = (SELECT commessa_id FROM t_cmx)
+        AND g.stadio = 'DA_EMETTERE'
+      GROUP BY g.ba_fatturazione_id $$,
+  $$ SELECT true, (SELECT id FROM t_p), 0, 0 $$,
+  '8-bis) il solo figlio da verificare non ferma il gruppo: conta il soggetto del conto di fatturazione');
 
 -- ============================================================
 -- 9-10) Il conto della fattura: quella che c'e', o quella che nascera'
@@ -303,44 +312,31 @@ SELECT * FROM dbops.fn_pgtap_crea_commessa_attivita(
 --   toglie e la seconda va al conto X.
 CREATE TEMP TABLE t_fatt AS
 SELECT 'f1'::text AS chi,
-       CASE WHEN EXISTS (SELECT 1 FROM t_p)
-            THEN pg_temp.fattura_su((SELECT attivita_id FROM t_f1), (SELECT id FROM t_p), 'cruscotto f1')
-       END AS fattura_id;
+       pg_temp.fattura_su((SELECT attivita_id FROM t_f1), (SELECT id FROM t_p), 'cruscotto f1') AS fattura_id;
 
 UPDATE anagrafiche.billing_account
    SET parent_account_id = NULL
- WHERE id = (SELECT billing_account_id FROM t_x)
-   AND EXISTS (SELECT 1 FROM t_p);
+ WHERE id = (SELECT billing_account_id FROM t_x);
 
 INSERT INTO t_fatt
-SELECT 'f2', CASE WHEN EXISTS (SELECT 1 FROM t_p)
-                  THEN pg_temp.fattura_su((SELECT attivita_id FROM t_f2), (SELECT billing_account_id FROM t_x), 'cruscotto f2')
-             END;
+SELECT 'f2', pg_temp.fattura_su((SELECT attivita_id FROM t_f2), (SELECT billing_account_id FROM t_x), 'cruscotto f2');
 
-SELECT CASE
-  WHEN NOT EXISTS (SELECT 1 FROM t_p)
-  THEN skip('nessuna seconda utility per l''azienda: il padre non si costruisce', 1)
-  ELSE results_eq(
-    $$ SELECT g.ba_fatturazione_id, g.n_attivita::int
-         FROM vendite.vw_dash_competenza_gruppi g
-        WHERE g.commessa_id = (SELECT commessa_id FROM t_cmx)
-          AND g.stadio = 'FATTURATA'
-        ORDER BY g.ba_fatturazione_id $$,
-    $$ SELECT b, 1 FROM unnest(ARRAY[(SELECT id FROM t_p), (SELECT billing_account_id FROM t_x)]) b ORDER BY b $$,
-    '9) gruppo fatturato: il conto della fattura vera (il padre di allora per la prima), due conti su due righe')
-END;
-
-SELECT CASE
-  WHEN NOT EXISTS (SELECT 1 FROM t_p)
-  THEN skip('nessuna seconda utility per l''azienda: il padre non si costruisce', 1)
-  ELSE is(
-    (SELECT g.ba_fatturazione_id
+SELECT results_eq(
+  $$ SELECT g.ba_fatturazione_id, g.n_attivita::int
        FROM vendite.vw_dash_competenza_gruppi g
       WHERE g.commessa_id = (SELECT commessa_id FROM t_cmx)
-        AND g.stadio = 'DA_EMETTERE'),
-    (SELECT billing_account_id FROM t_x),
-    '10) gruppo da emettere: il conto del risolutore, che senza padre e'' il conto della riga')
-END;
+        AND g.stadio = 'FATTURATA'
+      ORDER BY g.ba_fatturazione_id $$,
+  $$ SELECT b, 1 FROM unnest(ARRAY[(SELECT id FROM t_p), (SELECT billing_account_id FROM t_x)]) b ORDER BY b $$,
+  '9) gruppo fatturato: il conto della fattura vera (il padre di allora per la prima), due conti su due righe');
+
+SELECT is(
+  (SELECT g.ba_fatturazione_id
+     FROM vendite.vw_dash_competenza_gruppi g
+    WHERE g.commessa_id = (SELECT commessa_id FROM t_cmx)
+      AND g.stadio = 'DA_EMETTERE'),
+  (SELECT billing_account_id FROM t_x),
+  '10) gruppo da emettere: il conto del risolutore, che senza padre e'' il conto della riga');
 
 -- ============================================================
 -- La forma

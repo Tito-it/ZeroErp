@@ -88,6 +88,13 @@ SELECT m.* FROM dbops.fn_pgtap_crea_emittente_operatore() m;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
     (SELECT auth_user_id FROM _mondo)); END $ctx$;
 
+-- La registrazione (pagamenti.fn_posta_contabile) e' un verbo SECURITY DEFINER che chiede
+-- registra_distinta all'utente di sessione (brief-db-revisione-pagamenti §13): l'operatore
+-- costruito non ha azioni, gliela da' la fixture.
+DO $az$ BEGIN
+  PERFORM dbops.fn_pgtap_concedi_azione((SELECT auth_user_id FROM _mondo), 'registra_distinta');
+END $az$;
+
 -- ⚠️ 3. VINCOLI DIFFERITI.
 SET CONSTRAINTS ALL IMMEDIATE;
 
@@ -139,19 +146,20 @@ SELECT id AS fattura_id FROM f;
 --   D2  GENERATA in VALIDATA              — com'e' quella del sync dei fondi
 --   D3  MANUALE  in BOZZA                 — destinata a essere REGISTRATA (CHIUSA)
 CREATE TEMP TABLE tmp_distinte AS
-WITH ins AS (
-    INSERT INTO pagamenti.vendite_contabili
-        (centro_riscossione_id, data_contabile, data_registrazione,
-         stato_id, origine, importo_dichiarato, meta)
-    SELECT r.centro_banca_id, script.fn_data_operativa(), script.fn_data_operativa(),
-           CASE v.et WHEN 'D2' THEN r.d_validata ELSE r.d_bozza END,
-           v.origine, v.dichiarato,
-           jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti), 'et', v.et)
-      FROM tmp_refs r
-      CROSS JOIN (VALUES ('D1', 'MANUALE',  400.00::numeric),
-                         ('D2', 'GENERATA', NULL::numeric),
-                         ('D3', 'MANUALE',  NULL::numeric)) AS v(et, origine, dichiarato)
-    RETURNING id, meta ->> 'et' AS et
+WITH ins0 AS (
+  SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+           jsonb_build_object(
+             'centro_riscossione_id', r.centro_banca_id,
+             'data_contabile', script.fn_data_operativa(),
+             'data_registrazione', script.fn_data_operativa(),
+             'stato_id', CASE v.et WHEN 'D2' THEN r.d_validata ELSE r.d_bozza END,
+             'origine', v.origine,
+             'importo_dichiarato', v.dichiarato,
+             'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti), 'et', v.et))) AS riga
+    FROM tmp_refs r CROSS JOIN (VALUES ('D1', 'MANUALE', 400.00::numeric), ('D2', 'GENERATA', NULL::numeric), ('D3', 'MANUALE', NULL::numeric)) AS v(et, origine, dichiarato)
+), ins AS (
+  SELECT id, meta ->> 'et' AS et
+    FROM (SELECT r.* FROM ins0, jsonb_populate_record(NULL::pagamenti.vendite_contabili, ins0.riga) r) x
 )
 SELECT * FROM ins;
 
@@ -234,7 +242,7 @@ SELECT throws_like(
 -- 6-8) La validata: motivo 3, porta 1
 -- ============================================================
 SELECT lives_ok(
-    format($q$UPDATE pagamenti.vendite_contabili SET stato_id = %s WHERE id = %s$q$,
+    format($q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass, jsonb_build_object('stato_id', %s), jsonb_build_object('id', %s))$q$,
            (SELECT d_validata FROM tmp_refs),
            (SELECT id FROM tmp_distinte WHERE et = 'D1')),
     '6) la manuale si valida: 400 dichiarati, 400 di righe');
@@ -311,7 +319,7 @@ SELECT lives_ok(
 -- 14-22) ⭐ Lo scenario di §2.2 — «scarta» non e' «elimina»
 -- ============================================================
 SELECT lives_ok(
-    format($q$UPDATE pagamenti.vendite_contabili SET stato_id = %s WHERE id = %s$q$,
+    format($q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass, jsonb_build_object('stato_id', %s), jsonb_build_object('id', %s))$q$,
            (SELECT d_bozza FROM tmp_refs),
            (SELECT id FROM tmp_distinte WHERE et = 'D1')),
     '14) la manuale si riapre in BOZZA');
@@ -358,7 +366,7 @@ UPDATE pagamenti.vendite_contabili_righe SET stato_id = (SELECT st_scartata FROM
 
 -- ⚠️ La quadratura conta ANCHE le scartate (D12-e): 800 <> 400.
 SELECT throws_like(
-    format($q$UPDATE pagamenti.vendite_contabili SET stato_id = %s WHERE id = %s$q$,
+    format($q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass, jsonb_build_object('stato_id', %s), jsonb_build_object('id', %s))$q$,
            (SELECT d_validata FROM tmp_refs),
            (SELECT id FROM tmp_distinte WHERE et = 'D1')),
     '%dichiara%',
@@ -376,13 +384,14 @@ SELECT is(
     '19) la riga eliminata esce dal saldo «in lavorazione»: torna al valore di prima');
 
 SELECT lives_ok(
-    format($q$UPDATE pagamenti.vendite_contabili SET stato_id = %s WHERE id = %s$q$,
+    format($q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass, jsonb_build_object('stato_id', %s), jsonb_build_object('id', %s))$q$,
            (SELECT d_validata FROM tmp_refs),
            (SELECT id FROM tmp_distinte WHERE et = 'D1')),
     '20) eliminata la sbagliata, la distinta si valida: 400 = 400');
 
-UPDATE pagamenti.vendite_contabili SET stato_id = (SELECT d_bozza FROM tmp_refs)
- WHERE id = (SELECT id FROM tmp_distinte WHERE et = 'D1');
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+    jsonb_build_object('stato_id', (SELECT d_bozza FROM tmp_refs)),
+    jsonb_build_object('id', (SELECT id FROM tmp_distinte WHERE et = 'D1'))); END $fx$;
 
 SELECT lives_ok(
     format($q$UPDATE pagamenti.vendite_contabili_righe SET attivo = true WHERE id = %s$q$,
@@ -397,11 +406,12 @@ SELECT lives_ok(
 -- ============================================================
 -- 23-25) Sotto una CHIUSA: il codice riusato, e la riga registrata
 -- ============================================================
-UPDATE pagamenti.vendite_contabili SET stato_id = (SELECT d_validata FROM tmp_refs)
- WHERE id = (SELECT id FROM tmp_distinte WHERE et = 'D3');
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+    jsonb_build_object('stato_id', (SELECT d_validata FROM tmp_refs)),
+    jsonb_build_object('id', (SELECT id FROM tmp_distinte WHERE et = 'D3'))); END $fx$;
 
 CREATE TEMP TABLE tmp_esito AS
-SELECT * FROM pagamenti.fn_posta_contabile((SELECT id FROM tmp_distinte WHERE et = 'D3'));
+SELECT * FROM dbops.fn_pgtap_registra_distinta((SELECT id FROM tmp_distinte WHERE et = 'D3'));
 
 SELECT ok(
     (SELECT m -> 0 ->> 'reason' = 'DISTINTA_FINALE'

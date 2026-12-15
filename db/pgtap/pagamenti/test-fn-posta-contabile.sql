@@ -3,39 +3,51 @@
 -- pgTAP test per Zero ERP
 -- Test: la MADRE DEL POSTING — pagamenti.fn_posta_contabile
 --
--- Elenco test (plan 20):
+-- Elenco test (plan 24):
 --  1) Riferimenti costruiti (azienda, operatore, cliente) e a catalogo
---  2) La distinta nasce in BOZZA con le sue tre righe
---  3) Una distinta non VALIDATA non si registra
---  4) Una dichiarazione che non corrisponde viene RIFIUTATA
---  5) ...e non ha registrato NIENTE: zero movimenti
---  6) Il posting crea un movimento per ogni riga pronta
---  7) ...e porta quelle righe a POSTATA
---  8) Le righe non pronte restano indietro, e la funzione lo dice
---  9) Il totale registrato e' quello delle righe pronte
--- 10) L'esito e' dichiarato, non dedotto
--- 11) QUADRATURA: somma movimenti = somma righe registrate
--- 12) La riga SOSPESA non ha generato nessun movimento
--- 13) ⭐ Dopo il posting il saldo della fattura CAMBIA
--- 14) La distinta e' CHIUSA: la chiusura e' una conseguenza
--- 15) La conferma e' scritta sul documento (data_conferma / user_conferma)
--- 16) Registrare una seconda volta e' rifiutato, e lo dice
--- 17) ⭐ QUARTA MOSSA: sotto una distinta chiusa una riga non diventa pronta
--- 18) «Niente da registrare» NON e' un errore: e' un esito
--- 19) Una distinta che non esiste e' rifiutata
--- 20) Assert finale cleanup — ⚠️ ritirato il 2026-11-18: niente pulizia, il ROLLBACK basta
+--  2) La distinta nasce in BOZZA con le sue quattro righe
+--  3) Una distinta non VALIDATA non si registra: E_CONTABILE_NON_REGISTRABILE
+--  4) ⭐ Senza dichiarazione non si registra (Q13 (a)): E_PAGAMENTI_CHIAMATA_NON_VALIDA
+--  5) Una dichiarazione delle ABBINATE che non corrisponde viene rifiutata
+--  6) ...e cosi' una delle SOSPESE (Q26 (a))
+--  7) ...e non ha registrato NIENTE: zero movimenti
+--  8) ⭐ La registrazione crea un movimento per OGNI riga abbinata o sospesa
+--  9) ...porta le abbinate a POSTATA
+-- 10) ...e le sospese a DA_ATTRIBUIRE, e la funzione lo dice
+-- 11) ...nessuna riga scartata
+-- 12) Il totale postato e' quello delle abbinate
+-- 13) ...e quello da attribuire quello delle sospese
+-- 14) L'esito e' dichiarato, non dedotto
+-- 15) QUADRATURA: somma movimenti = somma delle righe con un movimento
+-- 16) ⭐ Il movimento della sospesa non porta fattura ne' cliente, e la riga li perde
+-- 17) ⭐ Dopo la registrazione il saldo della fattura cala delle sole ABBINATE
+-- 18) La distinta e' CHIUSA: la chiusura e' una conseguenza
+-- 19) La conferma e' scritta sul documento (data_conferma / user_conferma)
+-- 20) Registrare una seconda volta e' rifiutato, e lo dice
+-- 21) ⭐ Sotto una distinta registrata una riga non cambia stato
+-- 22) «Niente da registrare» NON e' un errore: e' un esito (solo scartate)
+-- 23) ...e la distinta si chiude lo stesso, con la sua riga scartata contata
+-- 24) Una distinta che non esiste e' rifiutata
 --
 -- Scopo:
 --  - collaudare il changeSet in cui NASCE IL PRIMO MOVIMENTO del progetto:
 --    fino a qui `pagamenti.fn_get_saldo_fattura` rispondeva «residuo = totale»
 --    per costruzione, perche' nessuna funzione scriveva vendite_movimenti. Il
---    test 13 e' la prova che la slice serve;
+--    test 17 e' la prova che la slice serve;
 --  - presidiare le tre decisioni prese scrivendo la madre: la chiusura come
---    CONSEGUENZA del registrare (test 14), la dichiarazione di chi conferma
---    che rifiuta PRIMA di scrivere (test 4 e 5), e «niente da postare» come
---    esito e non come errore (test 18);
---  - presidiare la quarta mossa del guard sulla distinta finale (test 17), che
---    e' il prezzo della chiusura automatica.
+--    CONSEGUENZA del registrare (test 18, 23), la dichiarazione di chi conferma
+--    che rifiuta PRIMA di scrivere (test 4-7), e «niente da postare» come
+--    esito e non come errore (test 22);
+--  - presidiare la quinta mossa del guard sulla distinta finale (test 21):
+--    cio' che e' registrato si ripensa (pagamenti.fn_ripensa_righe), non si
+--    lavora.
+--
+-- rev 2026-12-14 (brief-db-revisione-pagamenti, giro 2b): la dichiarazione e'
+--   obbligatoria e di due coppie, abbinate e sospese (Q13 (a), Q26 (a)); la
+--   sospesa registrata diventa DA_ATTRIBUIRE col suo movimento senza fattura;
+--   la registrazione chiude sempre, e «niente da postare» resta solo a una
+--   distinta di scartate. I rifiuti si asseriscono sul CODICE
+--   (dbops.fn_pgtap_codice_errore), non sullo SQLSTATE.
 --
 -- Piano: brief-db-posting-e-abbinamento-rata.md
 --        §2.1 S1-10, §2.4 casi 1, 2, 3, 5, 13 · lotto 4
@@ -66,11 +78,18 @@ SELECT m.* FROM dbops.fn_pgtap_crea_emittente_operatore() m;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
     (SELECT auth_user_id FROM _mondo)); END $ctx$;
 
+-- La registrazione (pagamenti.fn_posta_contabile) e' un verbo SECURITY DEFINER che chiede
+-- registra_distinta all'utente di sessione (brief-db-revisione-pagamenti §13): l'operatore
+-- costruito non ha azioni, gliela da' la fixture.
+DO $az$ BEGIN
+  PERFORM dbops.fn_pgtap_concedi_azione((SELECT auth_user_id FROM _mondo), 'registra_distinta');
+END $az$;
+
 -- ⚠️ 3. VINCOLI DIFFERITI: senza, non verrebbero mai esercitati (si chiude in
 --   ROLLBACK) e il file sarebbe verde per sottrazione.
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(19);
+SELECT plan(24);
 
 -- ============================================================
 -- Fixture
@@ -103,6 +122,8 @@ SELECT script.fn_pgtap_registro_fattura(m.soggetto_ruolo_id)                    
          WHERE s.codice_interno = 'SOSPESA' ORDER BY s.id LIMIT 1)                  AS stato_sospesa_id,
        (SELECT s.id FROM pagamenti.vendite_contabili_righe_stati s
          WHERE s.codice_interno = 'DA_ABBINARE' ORDER BY s.id LIMIT 1)              AS stato_da_abbinare_id,
+       (SELECT s.id FROM pagamenti.vendite_contabili_righe_stati s
+         WHERE s.codice_interno = 'SCARTATA' ORDER BY s.id LIMIT 1)                 AS stato_scartata_id,
        (SELECT s.id FROM pagamenti.vendite_contabili_stati s
          WHERE s.codice_interno = 'VALIDATA' ORDER BY s.id LIMIT 1)                 AS stato_validata_id
   FROM _mondo m;
@@ -117,6 +138,7 @@ SELECT ok(
       AND stato_abbinata_id IS NOT NULL
       AND stato_sospesa_id IS NOT NULL
       AND stato_da_abbinare_id IS NOT NULL
+      AND stato_scartata_id IS NOT NULL
       AND stato_validata_id IS NOT NULL
      FROM tmp_refs),
   '1) Riferimenti costruiti (azienda, operatore, cliente, registro) e a catalogo (centro BANCA, stati)'
@@ -138,7 +160,7 @@ SELECT * FROM ins;
 
 -- La distinta: manuale, come il lotto di lavoro di un operatore.
 CREATE TEMP TABLE tmp_contabile AS
-SELECT pagamenti.fn_get_or_create_vendite_contabile(
+SELECT dbops.fn_pgtap_apri_distinta(
     p_centro_riscossione_id => (SELECT centro_banca_id FROM tmp_refs),
     p_data_contabile        => script.fn_data_operativa(),
     p_data_registrazione    => script.fn_data_operativa(),
@@ -147,11 +169,10 @@ SELECT pagamenti.fn_get_or_create_vendite_contabile(
     p_origine               => 'MANUALE'
   ) AS contabile_id;
 
--- Quattro righe: due pronte (100 + 50) e due sospese (30 + 20).
--- ⚠️ La riga D porta comunque fattura e cliente: serve al test 17, dove
---   l'unico guard che deve poter rifiutare e' quello sulla distinta finale.
---   Senza, rifiuterebbe prima il guard sull'abbinamento e il test direbbe
---   verde per la ragione sbagliata.
+-- Quattro righe: due abbinate (100 + 50) e due sospese (30 + 20).
+-- ⚠️ Le sospese portano comunque fattura e cliente: il test 16 prova che la
+--   registrazione li toglie, perche' lo stato d'arrivo (DA_ATTRIBUIRE) non li
+--   pretende e il movimento nasce senza.
 -- ⭐ Rev 2026-09-18 (D20-a): D era DA_ABBINARE ed e' SOSPESA. Da quel giorno
 --   una distinta con righe non lavorate non entra in VALIDATA — e' la regola
 --   che entra, non una regressione — e la quarta mossa (test 17) si prova
@@ -185,73 +206,93 @@ SELECT is(
 -- ============================================================
 -- 3) Da BOZZA non si registra
 -- ============================================================
--- ⚠️ Lo SQLSTATE si dichiara: senza, throws_ok accetterebbe qualunque errore,
---   compreso il crash del guard. P0001 = errore di dominio.
-SELECT throws_ok(
-  format('SELECT * FROM pagamenti.fn_posta_contabile(%s)',
-         (SELECT contabile_id FROM tmp_contabile)),
-  'P0001',
-  NULL,
+SELECT is(
+  dbops.fn_pgtap_codice_errore(format(
+      'SELECT * FROM pagamenti.fn_posta_contabile(%s, 2, 150.00, 2, 50.00)',
+      (SELECT contabile_id FROM tmp_contabile))),
+  'E_CONTABILE_NON_REGISTRABILE',
   '3) Una distinta non VALIDATA non si registra'
 );
 
 -- L'operatore dichiara di aver finito di inserire.
-UPDATE pagamenti.vendite_contabili c
-   SET importo_dichiarato = 200.00,
-       stato_id = (SELECT stato_validata_id FROM tmp_refs)
- WHERE c.id = (SELECT contabile_id FROM tmp_contabile);
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+    jsonb_build_object('importo_dichiarato', 200.00, 'stato_id', (SELECT stato_validata_id FROM tmp_refs)),
+    jsonb_build_object('id', (SELECT contabile_id FROM tmp_contabile))); END $fx$;
 
 -- ============================================================
--- 4) La dichiarazione di chi conferma (D13)
+-- 4-7) La dichiarazione di chi conferma (D13, Q13 (a), Q26 (a))
 -- ============================================================
--- Chi conferma dice di aver visto 3 righe pronte per 200: ce ne sono 2 per 150.
-SELECT throws_ok(
-  format('SELECT * FROM pagamenti.fn_posta_contabile(%s, 3, 200.00)',
-         (SELECT contabile_id FROM tmp_contabile)),
-  'P0001',
-  NULL,
-  '4) Una dichiarazione che non corrisponde viene rifiutata'
+SELECT is(
+  dbops.fn_pgtap_codice_errore(format(
+      'SELECT * FROM pagamenti.fn_posta_contabile(%s, NULL, NULL, NULL, NULL)',
+      (SELECT contabile_id FROM tmp_contabile))),
+  'E_PAGAMENTI_CHIAMATA_NON_VALIDA',
+  '4) Senza dichiarazione non si registra: e'' obbligatoria'
+);
+
+-- Chi conferma dice di aver visto 3 abbinate per 200: ce ne sono 2 per 150.
+SELECT is(
+  dbops.fn_pgtap_codice_errore(format(
+      'SELECT * FROM pagamenti.fn_posta_contabile(%s, 3, 200.00, 2, 50.00)',
+      (SELECT contabile_id FROM tmp_contabile))),
+  'E_CONTABILE_DICHIARAZIONE_NON_CORRISPONDE',
+  '5) Una dichiarazione delle abbinate che non corrisponde viene rifiutata'
+);
+
+-- Le abbinate giuste, le sospese no: 1 per 30, e sono 2 per 50.
+SELECT is(
+  dbops.fn_pgtap_codice_errore(format(
+      'SELECT * FROM pagamenti.fn_posta_contabile(%s, 2, 150.00, 1, 30.00)',
+      (SELECT contabile_id FROM tmp_contabile))),
+  'E_CONTABILE_DICHIARAZIONE_NON_CORRISPONDE',
+  '6) ...e cosi'' una delle sospese: anche quelle diventano movimento'
 );
 
 -- ⭐ E il punto non e' che rifiuta: e' che rifiuta PRIMA di scrivere. La
 --   registrazione non si torna indietro, e un avviso dopo non ripara niente.
 SELECT is(
   (SELECT COUNT(*)::int FROM pagamenti.vendite_movimenti m
-    WHERE m.fattura_id = (SELECT id FROM tmp_fattura)),
+    WHERE m.contabile_id = (SELECT contabile_id FROM tmp_contabile)),
   0,
-  '5) ...e non ha registrato niente: zero movimenti'
+  '7) ...e non ha registrato niente: zero movimenti'
 );
 
--- Il saldo PRIMA, per il test 13: si legge una volta sola e si tiene.
+-- Il saldo PRIMA, per il test 17: si legge una volta sola e si tiene.
 CREATE TEMP TABLE tmp_saldo_prima AS
 SELECT sf.saldo FROM pagamenti.fn_get_saldo_fattura((SELECT id FROM tmp_fattura)) sf;
 
 -- ============================================================
--- Il posting — il verbo in un'istruzione SEPARATA dalle asserzioni
+-- La registrazione — il verbo in un'istruzione SEPARATA dalle asserzioni
 -- ============================================================
 -- ⚠️ La snapshot di statement legge PRIMA delle scritture: un'asserzione nella
 --   stessa istruzione accuserebbe la funzione invece del test.
 CREATE TEMP TABLE tmp_esito AS
 SELECT * FROM pagamenti.fn_posta_contabile(
-    (SELECT contabile_id FROM tmp_contabile), 2, 150.00);
+    (SELECT contabile_id FROM tmp_contabile), 2, 150.00, 2, 50.00);
 
-SELECT is((SELECT movimenti_creati FROM tmp_esito), 2,
-  '6) Il posting crea un movimento per ogni riga pronta');
+SELECT is((SELECT movimenti_creati FROM tmp_esito), 4,
+  '8) La registrazione crea un movimento per ogni riga abbinata o sospesa');
 
 SELECT is((SELECT righe_postate FROM tmp_esito), 2,
-  '7) ...e porta quelle righe a POSTATA');
+  '9) ...porta le abbinate a POSTATA');
 
-SELECT is((SELECT righe_saltate FROM tmp_esito), 2,
-  '8) Le righe non pronte restano indietro, e la funzione lo dice');
+SELECT is((SELECT righe_da_attribuire FROM tmp_esito), 2,
+  '10) ...e le sospese a DA_ATTRIBUIRE, e la funzione lo dice');
+
+SELECT is((SELECT righe_scartate FROM tmp_esito), 0,
+  '11) ...nessuna riga scartata');
 
 SELECT is((SELECT totale_postato FROM tmp_esito), 150.00::numeric,
-  '9) Il totale registrato e'' quello delle righe pronte');
+  '12) Il totale postato e'' quello delle abbinate');
+
+SELECT is((SELECT totale_da_attribuire FROM tmp_esito), 50.00::numeric,
+  '13) ...e quello da attribuire quello delle sospese');
 
 SELECT is((SELECT esito FROM tmp_esito), 'POSTATA'::text,
-  '10) L''esito e'' dichiarato, non dedotto');
+  '14) L''esito e'' dichiarato, non dedotto');
 
 -- ============================================================
--- 11) La quadratura: si asserisce il FATTO, non i singoli valori
+-- 15) La quadratura: si asserisce il FATTO, non i singoli valori
 -- ============================================================
 SELECT is(
   (SELECT COALESCE(SUM(m.importo), 0)
@@ -261,32 +302,39 @@ SELECT is(
      FROM pagamenti.vendite_contabili_righe cr
      JOIN pagamenti.vendite_contabili_righe_stati st ON st.id = cr.stato_id
     WHERE cr.contabile_id = (SELECT contabile_id FROM tmp_contabile)
-      AND st.codice_interno = 'POSTATA'),
-  '11) Somma dei movimenti = somma delle righe registrate'
+      AND st.ha_movimento IS TRUE),
+  '15) Somma dei movimenti = somma delle righe che hanno un movimento'
 );
 
+-- ============================================================
+-- 16) ⭐ Il denaro da attribuire: movimento senza fattura
+-- ============================================================
 SELECT is(
-  (SELECT COUNT(*)::int
-     FROM pagamenti.vendite_movimenti m
-     JOIN pagamenti.vendite_contabili_righe cr ON cr.id = m.contabile_riga_id
-    WHERE cr.riferimento_ente = 'PGTAP_C'),
-  0,
-  '12) La riga SOSPESA non ha generato nessun movimento'
+  (SELECT format('%s|%s|%s', st.codice_interno,
+                 num_nulls(m.fattura_id, m.billing_account_id),
+                 num_nulls(cr.fattura_id, cr.billing_account_id))
+     FROM pagamenti.vendite_contabili_righe cr
+     JOIN pagamenti.vendite_contabili_righe_stati st ON st.id = cr.stato_id
+     JOIN pagamenti.vendite_movimenti m ON m.contabile_riga_id = cr.id
+    WHERE cr.contabile_id = (SELECT contabile_id FROM tmp_contabile)
+      AND cr.riferimento_ente = 'PGTAP_C'),
+  'DA_ATTRIBUIRE|2|2',
+  '16) Il movimento della sospesa non porta fattura ne'' cliente, e la riga li perde'
 );
 
 -- ============================================================
--- 13) ⭐ La prova che questa slice serve
+-- 17) ⭐ La prova che questa slice serve
 -- ============================================================
--- Fino a qui nessuna funzione del database scriveva vendite_movimenti, quindi
--- il residuo coincideva col totale PER COSTRUZIONE. Adesso no.
+-- Il denaro da attribuire e' registrato ma non e' della fattura: il saldo cala
+-- delle sole abbinate.
 SELECT is(
   (SELECT sf.saldo FROM pagamenti.fn_get_saldo_fattura((SELECT id FROM tmp_fattura)) sf),
   (SELECT saldo - 150.00 FROM tmp_saldo_prima),
-  '13) Dopo il posting il saldo della fattura cambia, e cala di quanto e'' stato registrato'
+  '17) Dopo la registrazione il saldo della fattura cala delle sole abbinate'
 );
 
 -- ============================================================
--- 14-15) La chiusura e la conferma
+-- 18-19) La chiusura e la conferma
 -- ============================================================
 SELECT is(
   (SELECT s.codice_interno
@@ -294,53 +342,50 @@ SELECT is(
      JOIN pagamenti.vendite_contabili_stati s ON s.id = c.stato_id
     WHERE c.id = (SELECT contabile_id FROM tmp_contabile)),
   'CHIUSA'::text,
-  '14) La distinta e'' chiusa: la chiusura e'' una conseguenza del registrare'
+  '18) La distinta e'' chiusa: la chiusura e'' una conseguenza del registrare'
 );
 
 SELECT ok(
   (SELECT c.data_conferma IS NOT NULL AND c.user_conferma IS NOT NULL
      FROM pagamenti.vendite_contabili c
     WHERE c.id = (SELECT contabile_id FROM tmp_contabile)),
-  '15) La conferma e'' scritta sul documento, non solo avvenuta'
+  '19) La conferma e'' scritta sul documento, non solo avvenuta'
 );
 
 -- ============================================================
--- 16) Registrare due volte
+-- 20) Registrare due volte
 -- ============================================================
 -- ⭐ Non serve nessun meccanismo anti-replay: la distinta e' chiusa, e da li'
 --   non si registra. Il doppio movimento resta impossibile anche per l'indice
 --   unico su contabile_riga_id.
-SELECT throws_ok(
-  format('SELECT * FROM pagamenti.fn_posta_contabile(%s)',
-         (SELECT contabile_id FROM tmp_contabile)),
-  'P0001',
-  NULL,
-  '16) Registrare una seconda volta e'' rifiutato, e lo dice'
+SELECT is(
+  dbops.fn_pgtap_codice_errore(format(
+      'SELECT * FROM pagamenti.fn_posta_contabile(%s, 0, 0, 0, 0)',
+      (SELECT contabile_id FROM tmp_contabile))),
+  'E_CONTABILE_NON_REGISTRABILE',
+  '20) Registrare una seconda volta e'' rifiutato, e lo dice'
 );
 
 -- ============================================================
--- 17) ⭐ La quarta mossa del guard sulla distinta finale
+-- 21) ⭐ La quinta mossa del guard sulla distinta finale
 -- ============================================================
--- E' il prezzo della chiusura automatica: sotto una distinta chiusa una riga
--- rimasta indietro non deve poter diventare PRONTA, o sarebbe denaro
--- dichiarato che non si registrera' mai.
--- ⚠️ `throws_like` e non `throws_ok`: qui il discriminante e' la frase — P0001
---   direbbe solo «errore di dominio», non QUALE.
--- ⭐ Dal 2026-09-18 la porta esiste, ma la apre solo pagamenti.fn_posta_riga_tardiva
---   (D20-b): un UPDATE a mano resta rifiutato. La tardiva e' collaudata in
---   test-posta-riga-tardiva-v1.
-SELECT throws_like(
-  format('UPDATE pagamenti.vendite_contabili_righe SET stato_id = %s WHERE riferimento_ente = ''PGTAP_D''',
-         (SELECT stato_abbinata_id FROM tmp_refs)),
-  '%non si lavorano piu%',
-  '17) Sotto una distinta chiusa una riga non diventa pronta'
+-- Sotto una distinta registrata le righe non si lavorano: si ripensano. Il
+-- codice e' quello della registrata, non quello generico della finale.
+SELECT is(
+  dbops.fn_pgtap_codice_errore(format(
+      'UPDATE pagamenti.vendite_contabili_righe SET stato_id = %s WHERE contabile_id = %s AND riferimento_ente = ''PGTAP_D''',
+      (SELECT stato_abbinata_id FROM tmp_refs), (SELECT contabile_id FROM tmp_contabile))),
+  'E_RIGA_CONTABILE_DISTINTA_REGISTRATA',
+  '21) Sotto una distinta registrata una riga non cambia stato'
 );
 
 -- ============================================================
--- 18) «Niente da registrare» non e' un errore (Q-7, opzione B)
+-- 22-23) «Niente da registrare» non e' un errore (Q-7, opzione B)
 -- ============================================================
+-- Dal giro 2b anche la sospesa diventa movimento: «niente» e' una distinta di
+-- sole scartate.
 CREATE TEMP TABLE tmp_contabile_vuota AS
-SELECT pagamenti.fn_get_or_create_vendite_contabile(
+SELECT dbops.fn_pgtap_apri_distinta(
     p_centro_riscossione_id => (SELECT centro_banca_id FROM tmp_refs),
     p_data_contabile        => script.fn_data_operativa() - 1,
     p_data_registrazione    => script.fn_data_operativa(),
@@ -350,34 +395,42 @@ SELECT pagamenti.fn_get_or_create_vendite_contabile(
   ) AS contabile_id;
 
 INSERT INTO pagamenti.vendite_contabili_righe
-    (contabile_id, riferimento_ente, data_pagamento, importo, fattura_id,
-     billing_account_id, stato_id, meta)
+    (contabile_id, riferimento_ente, data_pagamento, importo,
+     stato_id, motivo_sospeso, meta)
 SELECT (SELECT contabile_id FROM tmp_contabile_vuota), 'PGTAP_E', script.fn_data_operativa(), 10.00,
-       (SELECT id FROM tmp_fattura), r.billing_account_id, r.stato_sospesa_id,
+       r.stato_scartata_id, 'non e'' nostro',
        jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
   FROM tmp_refs r;
 
-UPDATE pagamenti.vendite_contabili c
-   SET stato_id = (SELECT stato_validata_id FROM tmp_refs)
- WHERE c.id = (SELECT contabile_id FROM tmp_contabile_vuota);
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+    jsonb_build_object('stato_id', (SELECT stato_validata_id FROM tmp_refs)),
+    jsonb_build_object('id', (SELECT contabile_id FROM tmp_contabile_vuota))); END $fx$;
 
 CREATE TEMP TABLE tmp_esito_vuota AS
-SELECT * FROM pagamenti.fn_posta_contabile((SELECT contabile_id FROM tmp_contabile_vuota));
+SELECT * FROM pagamenti.fn_posta_contabile((SELECT contabile_id FROM tmp_contabile_vuota), 0, 0, 0, 0);
 
 SELECT is(
   (SELECT esito FROM tmp_esito_vuota),
   'NULLA_DA_POSTARE'::text,
-  '18) «Niente da registrare» e'' un esito, non un errore'
+  '22) «Niente da registrare» e'' un esito, non un errore'
+);
+
+SELECT is(
+  (SELECT format('%s|%s', s.codice_interno, (SELECT righe_scartate FROM tmp_esito_vuota))
+     FROM pagamenti.vendite_contabili c
+     JOIN pagamenti.vendite_contabili_stati s ON s.id = c.stato_id
+    WHERE c.id = (SELECT contabile_id FROM tmp_contabile_vuota)),
+  'CHIUSA|1',
+  '23) ...e la distinta si chiude lo stesso, con la sua riga scartata contata'
 );
 
 -- ============================================================
--- 19) Una distinta che non esiste
+-- 24) Una distinta che non esiste
 -- ============================================================
-SELECT throws_ok(
-  'SELECT * FROM pagamenti.fn_posta_contabile(999999999)',
-  'P0001',
-  NULL,
-  '19) Una distinta che non esiste e'' rifiutata'
+SELECT is(
+  dbops.fn_pgtap_codice_errore('SELECT * FROM pagamenti.fn_posta_contabile(999999999, 0, 0, 0, 0)'),
+  'E_CONTABILE_NON_TROVATA',
+  '24) Una distinta che non esiste e'' rifiutata'
 );
 
 -- ============================================================

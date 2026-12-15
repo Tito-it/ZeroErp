@@ -91,7 +91,7 @@ search:
 - [resi_righe_rientri](manual/resi_righe_rientri.md) — **Che cosa torna, fisicamente, con una riga di reso.** Un rientro dice: *di questa riga di reso, questa quantità, di quel prelievo della bolla d'origine, in questa ubicazione*.
 - [resi_righe_rinunce](manual/resi_righe_rinunce.md) — (rev 2026-07-26)
 - [stati_commessa](manual/stati_commessa.md) — (latest review 26-10-2026)   `vendite.stati_commessa` e` la lookup centrale degli stati lifecycle della commessa.
-- [tipi_doc_fiscale_registri](manual/tipi_doc_fiscale_registri.md) — (latest review 27-01-2026) La tabella **`vendite.tipi_doc_fiscale_registri`** definisce il mapping **tipo documento fiscale → registro di fatturazione**, necessario per la numerazione e la contabilizzazione dei documenti.
+- [tipi_doc_fiscale_registri](manual/tipi_doc_fiscale_registri.md) — (latest review 15-12-2026) La tabella **`vendite.tipi_doc_fiscale_registri`** definisce il mapping **tipo documento fiscale → registro di fatturazione**, necessario per la numerazione e la contabilizzazione dei documenti.
 - [tipi_fondi_fattura](manual/tipi_fondi_fattura.md) — (latest review 10-02-2026)   `vendite.tipi_fondi_fattura` definisce il **catalogo delle tipologie di fondo fattura** (addebiti/accrediti fatture precedenti, canone RAI, ecc.). Serve a normalizzare i motivi di addebito/accredito extra rispetto alle righe standard.
 - [transizioni_stati_commessa](manual/transizioni_stati_commessa.md) — (rev 2026-06-07; ultima revisione 2026-10-26) `vendite.transizioni_stati_commessa` definisce la **matrice delle transizioni ammesse** tra gli stati della commessa. Pattern identico a `config.transizioni_stati_ordini` / `config.transizioni_stati_preventivi`, ma collocato in schema `vendite` perché lì vive la tabella stati di riferimento `vendite.stati_commessa` (a differenza di preventivi/ordini, i cui stati sono in `config.stati_doc_*`).
 
@@ -108,7 +108,7 @@ search:
 - [fn_annulla_offerta](manual/fn_annulla_offerta.md)
 - [fn_annulla_reso](manual/fn_annulla_reso.md) — (rev 2026-07-13)
 - [fn_applica_cancellazione_fondo_fattura](manual/fn_applica_cancellazione_fondo_fattura.md) — La **primitiva** del gesto «cancella il fondo»: cancella un atto di fondo fattura **che non è ancora diventato un fatto**, oppure **rifiuta, dicendo perché**. Non chiede permessi: lo fa chi la chiama.
-- [fn_applica_fondi_fattura](manual/fn_applica_fondi_fattura.md) — (latest review 15-08-2026)
+- [fn_applica_fondi_fattura](manual/fn_applica_fondi_fattura.md) — (latest review 15-12-2026)
 - [fn_applica_fondi_lotto](manual/fn_applica_fondi_lotto.md) — (latest review 15-08-2026)
 - [fn_approva_commessa_attivita](manual/fn_approva_commessa_attivita.md) — `vendite.fn_approva_commessa_attivita(p_commessa_id, p_righe_ids)` porta le righe `commesse_attivita` da `stato_approvazione = 'BOZZA'` a `'APPROVATA'`.
 - [fn_articolo_quota_fissa_a_canone](manual/fn_articolo_quota_fissa_a_canone.md)
@@ -132,8 +132,8 @@ search:
 - [fn_check_contratto_provenienza](manual/fn_check_contratto_provenienza.md) — (rev 2026-10-21, richiesta del backend sullo smoke del raggruppamento per contratto, decisione di Tid D-1)
 - [fn_check_ddt_riga_richiede_prezzo](manual/fn_check_ddt_riga_richiede_prezzo.md) — (creata 2026-08-19 — brief-ddt-righe-senza-prezzo §9 slice C)
 - [fn_check_fondo_cancellabile](manual/fn_check_fondo_cancellabile.md) — Risponde a una domanda sola: **«perché questo atto di fondo non si può cancellare?»** — oppure `NULL`, che vuol dire *si può*.
-- [fn_check_fondo_fattura_capiente](manual/fn_check_fondo_fattura_capiente.md) — (latest review 15-08-2026)
 - [fn_check_listino_provenienza](manual/fn_check_listino_provenienza.md) — (rev 2026-10-16, brief `brief-db-coerenza-listino-della-riga-di-commessa`, decisioni di Tid)
+- [fn_chiave_lucchetto_coppia_registro](manual/fn_chiave_lucchetto_coppia_registro.md) — `vendite.fn_chiave_lucchetto_coppia_registro` calcola il numero del lucchetto di transazione dei registri di un'azienda. Un'azienda numera ogni coppia (tipo documento, natura) su un registro solo, e chi cambia quali coppie coprono i suoi registri si mette in fila con questo lucchetto.
 - [fn_chiudi_contratto_per_successione](manual/fn_chiudi_contratto_per_successione.md) — `vendite.fn_chiudi_contratto_per_successione(...)` è la **seconda metà** del meccanismo di successione: dopo che [`fn_contratto_sovrapposto`](/dbzero/vendite/funzioni/fn_contratto_sovrapposto) ha individuato un contratto in conflitto, questa funzione lo **accorcia** per fare spazio al nuovo, impostando:
 - [fn_chiudi_preventivi_scaduti](manual/fn_chiudi_preventivi_scaduti.md)
 - [fn_chiudi_riconsegna_reso](manual/fn_chiudi_riconsegna_reso.md) — (rev 2026-07-26)
@@ -465,7 +465,7 @@ search:
 - [vw_fattura_righe_esposte](manual/vw_fattura_righe_esposte.md) — Produce **come il documento va rappresentato**, a partire dalle righe che lo compongono.
 - [vw_fattura_righe_lista](manual/vw_fattura_righe_lista.md) — (vista nata il 2026-09-28, `20260928-28`)
 - [vw_fatture_scadenze_lista](manual/vw_fatture_scadenze_lista.md) — (rev 2026-09-17)
-- [vw_fondi_fattura_da_decidere](manual/vw_fondi_fattura_da_decidere.md) — (latest review 15-08-2026)
+- [vw_fondi_fattura_da_decidere](manual/vw_fondi_fattura_da_decidere.md) — (latest review 15-12-2026)
 - [vw_listini_righe_azioni](manual/vw_listini_righe_azioni.md)
 - [vw_listini_versioni_azioni](manual/vw_listini_versioni_azioni.md)
 - [vw_lotti_fase](manual/vw_lotti_fase.md) — **In che fase è questo lotto**, e in un posto solo.

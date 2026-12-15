@@ -55,8 +55,11 @@ SELECT plan(10);
 --   non interpolabile) e un residuo li farebbe fallire con l'errore sbagliato —
 --   un 23505 sul codice invece che sul ruolo.
 -- ============================================================
-DELETE FROM pagamenti.centri_riscossione
- WHERE meta ->> 'test_scope' = 'pgtap_centri_riscossione_ruoli';
+--   Le righe di prova le cancella e le scrive la fixture
+--   (dbops.fn_pgtap_cancella_pagamenti, dbops.fn_pgtap_scrivi_pagamenti):
+--   l'app legge soltanto centri_riscossione, e i vincoli giudicano come sempre.
+SELECT dbops.fn_pgtap_cancella_pagamenti('pagamenti.centri_riscossione',
+           '{"meta": {"test_scope": "pgtap_centri_riscossione_ruoli"}}'::jsonb);
 
 -- ============================================================
 -- 1) Il centro interno dei fondi fattura
@@ -140,12 +143,11 @@ SELECT is(
 -- ============================================================
 SELECT lives_ok(
   $$
-  INSERT INTO pagamenti.centri_riscossione
-    (codice, codice_interno, descrizione, is_compensazione, is_fondo_fattura, attivo, meta)
-  VALUES
-    ('CRVR_NEUTRO', 'CRVR_NEUTRO', 'Centro di prova senza ruoli interni',
-     false, false, true,
-     '{"test_scope":"pgtap_centri_riscossione_ruoli"}'::jsonb);
+  SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.centri_riscossione',
+    jsonb_build_object('codice', 'CRVR_NEUTRO', 'codice_interno', 'CRVR_NEUTRO',
+                       'descrizione', 'Centro di prova senza ruoli interni',
+                       'is_compensazione', false, 'is_fondo_fattura', false, 'attivo', true,
+                       'meta', '{"test_scope":"pgtap_centri_riscossione_ruoli"}'::jsonb));
   $$,
   'Un centro senza ruoli interni si aggiunge anche quando ce ne sono gia'' altri'
 );
@@ -155,12 +157,11 @@ SELECT lives_ok(
 -- ============================================================
 SELECT throws_ok(
   $$
-  INSERT INTO pagamenti.centri_riscossione
-    (codice, codice_interno, descrizione, is_compensazione, is_fondo_fattura, attivo, meta)
-  VALUES
-    ('CRVR_COMP2', 'CRVR_COMP2', 'Secondo centro di compensazione',
-     true, false, true,
-     '{"test_scope":"pgtap_centri_riscossione_ruoli"}'::jsonb);
+  SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.centri_riscossione',
+    jsonb_build_object('codice', 'CRVR_COMP2', 'codice_interno', 'CRVR_COMP2',
+                       'descrizione', 'Secondo centro di compensazione',
+                       'is_compensazione', true, 'is_fondo_fattura', false, 'attivo', true,
+                       'meta', '{"test_scope":"pgtap_centri_riscossione_ruoli"}'::jsonb));
   $$,
   '23505',
   NULL,
@@ -172,12 +173,11 @@ SELECT throws_ok(
 -- ============================================================
 SELECT throws_ok(
   $$
-  INSERT INTO pagamenti.centri_riscossione
-    (codice, codice_interno, descrizione, is_compensazione, is_fondo_fattura, attivo, meta)
-  VALUES
-    ('CRVR_FONDO2', 'CRVR_FONDO2', 'Secondo centro fondo fattura',
-     false, true, true,
-     '{"test_scope":"pgtap_centri_riscossione_ruoli"}'::jsonb);
+  SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.centri_riscossione',
+    jsonb_build_object('codice', 'CRVR_FONDO2', 'codice_interno', 'CRVR_FONDO2',
+                       'descrizione', 'Secondo centro fondo fattura',
+                       'is_compensazione', false, 'is_fondo_fattura', true, 'attivo', true,
+                       'meta', '{"test_scope":"pgtap_centri_riscossione_ruoli"}'::jsonb));
   $$,
   '23505',
   NULL,
@@ -193,12 +193,11 @@ SELECT throws_ok(
 -- ============================================================
 SELECT throws_ok(
   $$
-  INSERT INTO pagamenti.centri_riscossione
-    (codice, codice_interno, descrizione, is_compensazione, is_fondo_fattura, attivo, meta)
-  VALUES
-    ('CRVR_DOPPIO', 'CRVR_DOPPIO', 'Centro che dice si a entrambi i ruoli',
-     true, true, true,
-     '{"test_scope":"pgtap_centri_riscossione_ruoli"}'::jsonb);
+  SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.centri_riscossione',
+    jsonb_build_object('codice', 'CRVR_DOPPIO', 'codice_interno', 'CRVR_DOPPIO',
+                       'descrizione', 'Centro che dice si a entrambi i ruoli',
+                       'is_compensazione', true, 'is_fondo_fattura', true, 'attivo', true,
+                       'meta', '{"test_scope":"pgtap_centri_riscossione_ruoli"}'::jsonb));
   $$,
   '23514',
   NULL,

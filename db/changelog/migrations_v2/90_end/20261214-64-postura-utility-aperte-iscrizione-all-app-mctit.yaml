@@ -1,0 +1,65 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE UTILITY APERTE ALL'ISCRIZIONE SI LEGGONO DALL'APP
+#   Brief: brief-db-revisione-anagrafiche-fix §5 D12, §7.6 (R-DB-ISCR).
+#
+# CHE COSA
+#   anagrafiche.fn_utility_aperte_iscrizione torna eseguibile da zeroerp_app:
+#   il modulo della porta la legge per nome, prima che la domanda esista. E'
+#   una delle undici di 20261214-47; le altre dieci restano riservate.
+#   PUBLIC resta fuori: la chiama solo l'app.
+#
+# LE SEDI (linee-guida-sql §11.8)
+#     1. questo forward;
+#     2. il loop 90_end/ci_apply/20260205-41: esce da v_fn_riservate;
+#     3. scripts/sql/provision_zeroerp.sql: esce da «LA PORTA SULLE FUNZIONI».
+#   Presidio: db/pgtap/anagrafiche/test-funzioni-interne-riservate-v1.sql (11).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261214-64-postura-utility-aperte-iscrizione-all-app-mctit.yaml
+
+  - changeSet:
+      id: 20261214-64-postura-utility-aperte-iscrizione-all-app
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_utility_aperte_iscrizione torna eseguibile dall'app: la legge il modulo
+        d'iscrizione della porta. Brief: brief-db-revisione-anagrafiche-fix §5 D12.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $porta$
+              BEGIN
+                  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      RAISE NOTICE 'Ruolo zeroerp_app non presente: il GRANT lo da'' il loop ci_apply.';
+                      RETURN;
+                  END IF;
+                  GRANT EXECUTE ON FUNCTION anagrafiche.fn_utility_aperte_iscrizione(anagrafiche.emittenti_fiscali_utilities.emittente_soggetto_ruolo_id%TYPE) TO zeroerp_app;
+              END
+              $porta$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Richiude all'app. Senza rimettere la voce nel loop 20260205-41 e nel provisioning, la
+              -- passata ci_apply successiva riapre.
+              DO $richiudi$
+              BEGIN
+                  IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      REVOKE EXECUTE ON FUNCTION anagrafiche.fn_utility_aperte_iscrizione(anagrafiche.emittenti_fiscali_utilities.emittente_soggetto_ruolo_id%TYPE) FROM zeroerp_app;
+                  END IF;
+              END
+              $richiudi$;

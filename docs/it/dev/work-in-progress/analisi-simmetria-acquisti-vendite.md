@@ -235,7 +235,7 @@ solo che le sue policy **si armano** invece di restare dichiarate e spente.
 | **RLS sui CINQUE satelliti** di ordini (`righe`, `indirizzi`, `righe_componenti`, `righe_fulfillment`, `note_ordini`) e sui satelliti del DDT | `20260909-34/-35` (ordini), `-37/-38` (DDT) | 🔴 **SÌ, ed è un BUCO di questa analisi**: il §4.1-bis armava solo le **due testate** | una testata protetta con le righe leggibili è un perimetro a metà — la lezione che vendite ha imparato il 09-09. ⚠️ Si riporta il **meccanismo**, non l'elenco: vendite ha tre famiglie (`ef_whitelist`, `cliente_ownership`, `shop`), acquisti ne avrà **due** (`ef_whitelist`, `fornitore_ownership`) — lo shop non compra |
 | Guard di transizione riscritto sull'helper unico `script.fn_raise_primo_motivo_se_presente` | `20260909-14` | ⭐ **non si riporta: si NASCE così**. Il guard degli acquisti non esiste ancora (D-4, Lotto 2) e va scritto **sull'helper dal primo giorno** | non c'è niente da retrofit-are; la sede unica del «primo motivo bloccante» è già decisa |
 | `vw_ordini_lista` espone `data_consegna_richiesta_cliente_min` | `20260913-17` | ⏳ **sì, quando nascerà la lista** (oggi acquisti ha **zero** viste): `vw_acq_ordini_lista` porterà `min(data_consegna_richiesta)` — **senza** suffisso, perché lì la richiesta è **nostra** | stessa regola D-16 applicata alla derivata |
-| `vw_situazione_merce_ordine` con `giorni_ritardo` | `20260913-18` | ⏳ **sì, nel Lotto 3** (partita di acquisto, §8) — e il verso **si inverte**: su vendite il ritardo è *nostro* verso il cliente, su acquisti è *del fornitore* verso di noi. Stessa regola («promessa, poi richiesta»): `data_consegna_confermata_fornitore`, in ripiego `data_consegna_richiesta` | ⭐ è esattamente la «merce in arrivo **con una data**» che chiede [carico e scarico §7-bis](analisi-db-magazzino-carico-e-scarico.md) |
+| `vw_situazione_merce_ordine` con `giorni_ritardo` | `20260913-18` | ⏳ **sì, nel Lotto 3** (partita di acquisto, §8) — e il verso **si inverte**: su vendite il ritardo è *nostro* verso il cliente, su acquisti è *del fornitore* verso di noi. Stessa regola («promessa, poi richiesta»): `data_consegna_confermata_fornitore`, in ripiego `data_consegna_richiesta` | ⭐ è esattamente la «merce in arrivo **con una data**» che chiede [carico e scarico §7-bis](../work-done/2026/analisi-db-magazzino-carico-e-scarico.md) |
 | `vw_preventivi_righe_smistabili_ordine` con la data | `20260913-16` | ⛔ **no** | è lo smistamento **preventivo → ordine**, e il preventivo di acquisto (RFQ) è un cantiere che non esiste ancora |
 | `fn_push_preventivo_a_ordine` porta avanti la data + firma ancorata | `20260913-20`, `20260914-12` | ⛔ **no, non ora** — 📌 nota per l'RFQ (§9-ter): il futuro push RFQ → ordine dovrà portare avanti `data_consegna_richiesta` | stesso motivo della riga sopra |
 
@@ -722,7 +722,7 @@ nessuna delle quattro colonne esiste ancora.
 ⚠️ **Perché la prima volta l'ho lasciato passare, e perché era sbagliato.** Avevo
 ragionato che «confermata» è neutro e che *quale* attore conferma si deduce dalla
 tabella. ⭐ **Il contesto che smonta l'argomento è arrivato dopo**: la vista di
-[§7-bis del carico/scarico](analisi-db-magazzino-carico-e-scarico.md) legge
+[§7-bis del carico/scarico](../work-done/2026/analisi-db-magazzino-carico-e-scarico.md) legge
 **entrambe** — l'impegnato dalle righe di vendita, l'in-arrivo da quelle di
 acquisto — e le mette accanto. ⛔ **Dentro una `UNION` o una `JOIN` il nome della
 tabella è esattamente ciò che sparisce**: restano due colonne omonime che
@@ -901,7 +901,7 @@ lotto «solo DB» rompe il dominio che funziona.
 ### 🔴 D-17 — e c'è un consumatore che il satellite non sapeva di avere (2026-09-02)
 
 **Emerso dalla revisione incrociata.** La formula di «disponibile» decisa in
-[carico e scarico §7-bis, M-3](analisi-db-magazzino-carico-e-scarico.md) dice — e fa
+[carico e scarico §7-bis, M-3](../work-done/2026/analisi-db-magazzino-carico-e-scarico.md) dice — e fa
 bene — che *«la soglia non va inventata: è già dato, viene da
 `config.stati_doc_*.codice_interno`»*.
 
@@ -1064,7 +1064,7 @@ Sono quelle che hai descritto, con il nome del gemello di vendita accanto:
    ⛔ La causale di scarico per reso a fornitore **non esiste** nel seed.
 
 📌 **Il vocabolario delle causali, e le due che mancano, non stanno più qui**: dal 2026-09-02
-sono in [analisi-db-magazzino-carico-e-scarico §2 e §3](analisi-db-magazzino-carico-e-scarico.md). Di questa sezione resta il
+sono in [analisi-db-magazzino-carico-e-scarico §2 e §3](../work-done/2026/analisi-db-magazzino-carico-e-scarico.md). Di questa sezione resta il
 **ciclo del documento** — le quattro destinazioni di una riga ricevuta; il *movimento* che ne
 consegue è di là.
 3. **RESO AL FORNITORE, per ri-consegna** — torna indietro e deve tornare. ⭐ Il residuo
@@ -1091,7 +1091,7 @@ movimento, e il DDT di acquisto **non è una sorgente registrata** — sono D-1 
 [analisi-db-magazzino-aggancio-documento-e-produzione.md](../work-done/2026/analisi-db-magazzino-aggancio-documento-e-produzione.md),
 e sono **aperte**. Il **meccanismo** del carico — verso della quantità, chi scrive, e come non
 caricare due volte lo stesso ricevimento parziale — è in
-[analisi-db-magazzino-carico-e-scarico.md](analisi-db-magazzino-carico-e-scarico.md).
+[analisi-db-magazzino-carico-e-scarico.md](../work-done/2026/analisi-db-magazzino-carico-e-scarico.md).
 ⭐ Da lì viene un fatto che questa sezione deve sapere: **il ricevimento parziale è il caso che
 smaschera l'identità sbagliata** di un movimento (là §6), ed è nato proprio guardando gli
 acquisti. ⇒ La ricezione si può progettare, ma il momento in cui il carico tocca il ledger va

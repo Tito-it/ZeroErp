@@ -1,0 +1,140 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL VERBO CHE MODIFICA LA TESTATA DELLA DISTINTA: pagamenti.fn_modifica_distinta
+#   Brief: brief-db-revisione-pagamenti §14.2 (giro 2a), Q1 (a), Q9 (a), S-B4.
+#
+#   Il backend scriveva la testata con un UPDATE su una whitelist di cinque
+#   colonne, meta compresa (§10.2): meta porta meta.sistemazione_id, una delle due
+#   strade dall'atto alla sua distinta, e non si riceve piu' (§10.3). Restano le
+#   quattro che l'operatore compila: data contabile, data di lavoro
+#   (data_registrazione, Q9 (a)), canale, totale dichiarato.
+#
+#   La forma e' quella dei verbi di modifica di magazzino: il delta in p_dati,
+#   giudicato da script.fn_guard_campi_ammessi, scritto da
+#   script.fn_scrivi_riga_da_jsonb (le colonne assenti restano). Si modifica solo
+#   una distinta MANUALE il cui stato non e' ne' finale ne' registrabile (la
+#   bozza): validare e' «ho finito», e dopo la testata la cambia solo chi la
+#   riporta in bozza. Le colonne d'identita' le fermano i lucchetti, la data fuori
+#   dal suo anno il guard dell'anno, il canale di un'altra azienda il guard di
+#   scope.
+#   I trigger di testata non leggono GUC di porta: niente da spegnere.
+#   Rollback: forward-only.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pagamenti/20261213-11-create-fn-modifica-distinta-mctit.yaml
+
+  - changeSet:
+      id: 20261213-11-create-fn-modifica-distinta
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        pagamenti.fn_modifica_distinta: il verbo DEFINER che modifica la testata di una distinta
+        manuale in bozza (data contabile, data di lavoro, canale, totale dichiarato).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pagamenti.fn_modifica_distinta(
+                  p_contabile_id pagamenti.vendite_contabili.id%TYPE,
+                  p_dati         jsonb
+              )
+              RETURNS jsonb
+              LANGUAGE plpgsql
+              VOLATILE
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              -- Scopo: il gesto «modifica la testata» dell'operatore, dentro il suo
+              --   perimetro: il delta p_dati sulle colonne che compila. Ritorna la riga
+              --   (l'id e le colonne modificabili).
+              DECLARE
+                  v_utente       config.user_override_aree.auth_user_id%TYPE;
+                  -- NUDO di proposito: nomi di colonna, nessuna colonna di cui sia il riflesso.
+                  v_ammesse      text[] := ARRAY['data_contabile', 'data_registrazione',
+                                                 'ente_incasso_id', 'importo_dichiarato'];
+                  v_codice       pagamenti.vendite_contabili.codice%TYPE;
+                  v_origine      pagamenti.vendite_contabili.origine%TYPE;
+                  v_stato        pagamenti.vendite_contabili_stati.descrizione%TYPE;
+                  v_finale       pagamenti.vendite_contabili_stati.is_final%TYPE;
+                  v_registrabile pagamenti.vendite_contabili_stati.is_registrabile%TYPE;
+                  v_trovata      boolean;
+                  v_riga         jsonb;
+              BEGIN
+                  -- 0) Il permesso, lo stesso degli altri verbi della distinta.
+                  v_utente := script.fn_utente_di_sessione('pagamenti.fn_modifica_distinta');
+                  PERFORM script.fn_guard_livello_area(v_utente, 'pagamenti', 'TUTTO');
+
+                  -- 1) Le colonne: solo quelle che l'operatore compila.
+                  PERFORM script.fn_guard_campi_ammessi(
+                      p_dati, v_ammesse,
+                      'database', 'pagamenti.fn_modifica_distinta',
+                      jsonb_build_object('contabile_id', p_contabile_id));
+
+                  -- 2) La distinta, bloccata, nel perimetro di chi agisce: «non esiste»
+                  --    e «non e' tua» rispondono uguale.
+                  SELECT c.codice, c.origine, s.descrizione, s.is_final, s.is_registrabile
+                    INTO v_codice, v_origine, v_stato, v_finale, v_registrabile
+                    FROM pagamenti.vendite_contabili c
+                    JOIN pagamenti.vendite_contabili_stati s ON s.id = c.stato_id
+                   WHERE c.id = p_contabile_id
+                     FOR UPDATE OF c;
+                  v_trovata := FOUND;
+
+                  IF NOT v_trovata
+                     OR NOT COALESCE(script.fn_check_user_emittente_scope(
+                            v_utente,
+                            script.fn_resolve_emittente_fiscale_id('contabile', p_contabile_id)),
+                            false) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', 'pagamenti.fn_modifica_distinta',
+                          'E_CONTABILE_NON_TROVATA',
+                          jsonb_build_object('contabile_id', p_contabile_id),
+                          NULL::uuid,
+                          COALESCE(p_contabile_id::text, '(nessuna)'));
+                  END IF;
+
+                  -- 3) Si modifica la bozza di una distinta manuale: ne' finale ne'
+                  --    registrabile. Lo dice il catalogo, non il letterale dello stato.
+                  IF v_origine IS DISTINCT FROM 'MANUALE'
+                     OR v_finale IS TRUE
+                     OR v_registrabile IS TRUE THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', 'pagamenti.fn_modifica_distinta',
+                          'E_CONTABILE_NON_MODIFICABILE',
+                          jsonb_build_object(
+                              'contabile_id', p_contabile_id,
+                              'codice',       v_codice,
+                              'origine',      v_origine,
+                              'stato',        v_stato),
+                          NULL::uuid,
+                          v_codice,
+                          CASE WHEN v_origine IS DISTINCT FROM 'MANUALE'
+                               THEN 'non e'' compilata a mano'
+                               ELSE 'e'' ' || lower(v_stato)
+                          END);
+                  END IF;
+
+                  -- 4) Il delta. Lucchetti, anno, canale e perimetro li giudicano i
+                  --    trigger della tabella.
+                  v_riga := script.fn_scrivi_riga_da_jsonb(
+                                'pagamenti.vendite_contabili'::regclass, p_dati,
+                                jsonb_build_object('id', p_contabile_id));
+
+                  RETURN (SELECT jsonb_object_agg(e.key, e.value)
+                            FROM jsonb_each(v_riga) AS e
+                           WHERE e.key = 'id' OR e.key = ANY (v_ammesse));
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pagamenti.fn_modifica_distinta(pagamenti.vendite_contabili.id%TYPE, jsonb) IS
+                  'VERBO: il gesto «modifica la testata della distinta». Prima riga script.fn_guard_livello_area(utente, pagamenti, TUTTO): sotto il livello, o senza utente, E_PERMESSO_NEGATO. In p_dati il delta sulle colonne che l''operatore compila: data_contabile, data_registrazione (la data di lavoro), ente_incasso_id, importo_dichiarato; una colonna diversa e'' E_CAMPO_NON_AMMESSO (script.fn_guard_campi_ammessi), le assenti restano. La distinta inesistente o fuori perimetro risponde E_CONTABILE_NON_TROVATA. Si modifica solo una distinta MANUALE in uno stato ne'' finale ne'' registrabile (la bozza), altrimenti E_CONTABILE_NON_MODIFICABILE. La data contabile resta nell''anno del registro (E_CONTABILE_ANNO_IMMUTABILE), il canale deve appartenere al centro e all''azienda della distinta: lo dicono i trigger della tabella. Ritorna l''id e le colonne modificabili della riga scritta. SECURITY DEFINER del proprietario, search_path bloccato.';

@@ -11,14 +11,14 @@
 
 """
 Indice test eseguiti:
-1)  CreaSistemazioneTests.test_cliente_ed_emittente_sono_derivati_non_dichiarati
+1)  CreaSistemazioneTests.test_il_verbo_riceve_solo_la_decisione
 2)  CreaSistemazioneTests.test_il_payload_non_accetta_cliente_ne_emittente
 3)  CreaSistemazioneTests.test_riporto_pretende_il_documento_di_destinazione
 4)  CreaSistemazioneTests.test_compensazione_pretende_il_documento_di_destinazione
 5)  CreaSistemazioneTests.test_rimborso_vieta_il_documento_di_destinazione
 6)  CreaSistemazioneTests.test_destinazione_inventata_rifiutata
 7)  CreaSistemazioneTests.test_destinazione_normalizzata_maiuscola
-8)  CreaSistemazioneTests.test_fattura_inesistente_404
+8)  CreaSistemazioneTests.test_la_fattura_la_cerca_il_verbo
 9)  CreaSistemazioneTests.test_importo_obbligatorio
 10) CreaSistemazioneTests.test_il_backend_non_verifica_l_eccedenza
 11) VerbiTests.test_conferma_passa_il_canale_al_database
@@ -55,13 +55,7 @@ _ATTO = {
 
 def _repo() -> MagicMock:
     repo = create_autospec(PagamentiRepository, instance=True)
-    repo.get_riferimenti_fattura.return_value = {
-        "fattura_id": 2263,
-        "emittente_soggetto_ruolo_id": 72,
-        "billing_account_id": 41,
-        "cliente_soggetto_ruolo_id": 900,
-    }
-    repo.create_sistemazione.return_value = 3
+    repo.crea_sistemazione.return_value = 3
     repo.get_sistemazione.return_value = dict(_ATTO)
     repo.list_sistemazioni_fattura.return_value = ([], 0)
     repo.list_eccedenze.return_value = ([], 0)
@@ -88,23 +82,27 @@ class _Base(TestCase):
 class CreaSistemazioneTests(_Base):
     _OK = {"fattura_origine_id": 2263, "destinazione": "RIMBORSO", "importo": "200.00"}
 
-    # Scopo: 🔴 Cliente ed emittente si DERIVANO dalla fattura di origine. Il
-    #        guard del database li verifica con un codice TECNICO apposta,
-    #        perche' «non li sceglie una persona in un modulo, li deriva chi
-    #        costruisce l'atto» — e chi legge quel messaggio non e' l'operatore.
-    def test_cliente_ed_emittente_sono_derivati_non_dichiarati(self):
+    # Scopo: 🔴 Il verbo `fn_crea_sistemazione` riceve la sola DECISIONE
+    #        (R-G1-1): cliente ed emittente li deriva lui dalla fattura di
+    #        origine. ⛔ Il backend non li legge e non li passa: sarebbe una
+    #        seconda sede della stessa derivazione.
+    def test_il_verbo_riceve_solo_la_decisione(self):
         sistemazioni_service.crea_sistemazione(dict(self._OK))
-        kwargs = self.repo.create_sistemazione.call_args.kwargs
-        self.assertEqual(kwargs["cliente_soggetto_ruolo_id"], 900)
-        self.assertEqual(kwargs["emittente_soggetto_ruolo_id"], 72)
-        self.repo.get_riferimenti_fattura.assert_called_once_with(2263)
+        self.repo.crea_sistemazione.assert_called_once_with(
+            fattura_origine_id=2263,
+            destinazione="RIMBORSO",
+            importo=Decimal("200.00"),
+            fattura_destinazione_id=None,
+            motivo=None,
+        )
+        self.repo.get_riferimenti_fattura.assert_not_called()
 
     # Scopo: E non si possono nemmeno dichiarare: il payload li rifiuta.
     def test_il_payload_non_accetta_cliente_ne_emittente(self):
         for chiave in ("cliente_soggetto_ruolo_id", "emittente_soggetto_ruolo_id"):
             with self.assertRaises(ServiceError):
                 sistemazioni_service.crea_sistemazione({**self._OK, chiave: 1})
-        self.repo.create_sistemazione.assert_not_called()
+        self.repo.crea_sistemazione.assert_not_called()
 
     # Scopo: Il credito va **da qualche parte**: riporto e compensazione
     #        vogliono il secondo documento.
@@ -133,21 +131,20 @@ class CreaSistemazioneTests(_Base):
             sistemazioni_service.crea_sistemazione(
                 {**self._OK, "destinazione": "SCONTO"}
             )
-        self.repo.create_sistemazione.assert_not_called()
+        self.repo.crea_sistemazione.assert_not_called()
 
     def test_destinazione_normalizzata_maiuscola(self):
         sistemazioni_service.crea_sistemazione({**self._OK, "destinazione": "rimborso"})
         self.assertEqual(
-            self.repo.create_sistemazione.call_args.kwargs["destinazione"], "RIMBORSO"
+            self.repo.crea_sistemazione.call_args.kwargs["destinazione"], "RIMBORSO"
         )
 
-    # Scopo: Documento inesistente (o fuori perimetro) -> 404, e i due casi
-    #        restano indistinguibili.
-    def test_fattura_inesistente_404(self):
-        self.repo.get_riferimenti_fattura.return_value = None
-        with self.assertRaises(ServiceError) as ctx:
-            sistemazioni_service.crea_sistemazione(dict(self._OK))
-        self.assertEqual(ctx.exception.code, sistemazioni_service.E_FATTURA_NON_TROVATA)
+    # Scopo: Documento inesistente (o fuori perimetro): lo dice il VERBO
+    #        (`E_FATTURA_NON_TROVATA`), e il backend non lo cerca prima.
+    def test_la_fattura_la_cerca_il_verbo(self):
+        sistemazioni_service.crea_sistemazione(dict(self._OK))
+        self.repo.get_riferimenti_fattura.assert_not_called()
+        self.repo.crea_sistemazione.assert_called_once()
 
     def test_importo_obbligatorio(self):
         payload = {k: v for k, v in self._OK.items() if k != "importo"}

@@ -1,0 +1,85 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# anagrafiche.fn_stati_cliente_fornitura legge la colonna del catalogo
+#   Brief: brief-db-revisione-anagrafiche-fix §4 M2, §5 D4 (Tid, 2026-12-13).
+#
+# CHE COSA CAMBIA
+#   La funzione resta la sede unica della domanda «in quali stati un cliente
+#   e' o e' stato una fornitura»: la chiave del cliente manuale, la catena
+#   delle istanze e il guard degli stati del cliente la chiamano come prima,
+#   con la stessa firma. Cambia da dove risponde: dalla colonna
+#   config.stati_cliente.fornitura (20261214-39), non da un elenco scritto
+#   nel corpo. Uno stato nuovo del catalogo entra nelle tre regole da se',
+#   col valore che il suo CSV (o il pannello, alla nascita) gli da'.
+#
+# LA FORMA
+#   - STABLE, non piu' IMMUTABLE: legge una tabella. Nessun indice, vincolo,
+#     policy o vista la usa (pg_depend e corpi letti su dbdev il 2026-12-14),
+#     quindi nessuno chiedeva l'IMMUTABLE. I chiamanti di insieme la
+#     prendono come sottoquery non correlata, IN (SELECT unnest(...)),
+#     calcolata una volta per istruzione
+#     (20261214-41, -42; linee-guida-sql §13.2).
+#   - BEGIN ATOMIC (linee-guida-sql §5c): la colonna letta e' una dipendenza
+#     in pg_depend, e un DROP o una rinomina a monte vengono rifiutati.
+#     La funzione sta da sola nel suo sql:, il COMMENT nel secondo.
+#   - Il risultato resta varchar[]: %TYPE[] non e' sintassi nella firma di
+#     una funzione (vale solo nel DECLARE del plpgsql); la ragione e' scritta
+#     accanto.
+#   - Ordine per codice interno: la risposta non dipende dagli id.
+#   - Nessuno stato di fornitura: un array vuoto, non NULL. I chiamanti
+#     usano = ANY, che col vuoto risponde falso.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261214-40-update-fn-stati-cliente-fornitura-dalla-colonna-mctit.yaml
+
+  - changeSet:
+      id: 20261214-40-update-fn-stati-cliente-fornitura-dalla-colonna
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_stati_cliente_fornitura risponde dalla colonna config.stati_cliente.fornitura,
+        non da un elenco nel corpo; STABLE e BEGIN ATOMIC. Brief: brief-db-revisione-anagrafiche-fix D4.
+      preConditions:
+        - onFail: HALT
+        - columnExists: { schemaName: config, tableName: stati_cliente, columnName: fornitura }
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_stati_cliente_fornitura()
+              -- Tipo esplicito: %TYPE[] non e' sintassi nella firma; e' un elenco di
+              --   config.stati_cliente.codice_interno, come prima.
+              RETURNS varchar[]
+              LANGUAGE sql
+              STABLE PARALLEL SAFE
+              BEGIN ATOMIC
+                  -- '{}' prende il tipo di array_agg: nessun tipo scritto a mano.
+                  SELECT coalesce(array_agg(sc.codice_interno ORDER BY sc.codice_interno), '{}')
+                    FROM config.stati_cliente sc
+                   WHERE sc.fornitura;
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION anagrafiche.fn_stati_cliente_fornitura() IS
+                  'I codici interni degli stati del cliente in cui un cliente e'' o e'' stato una fornitura: quelli con config.stati_cliente.fornitura, in ordine di codice interno; nessuno, un array vuoto. La colonna dice attivo, in richiesta di sospensione, sospeso, chiuso in ogni sua forma; non l''annullato, il pre-contrattuale, l''aggregante. Lo leggono la chiave del cliente manuale (anagrafiche.fn_clienti_stessa_chiave), la catena delle istanze (anagrafiche.fn_ricalcola_catena_istanze_pdp, anagrafiche.fn_ricalcola_catena_istanze_chiave) e il guard degli stati del cliente (anagrafiche.trgfn_clienti_guard_stato_date: ogni stato di fornitura pretende la data di attivazione). STABLE: chi la usa in una query la prende come sottoquery non correlata, IN (SELECT unnest(anagrafiche.fn_stati_cliente_fornitura())), calcolata una volta.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Il corpo di prima era un elenco scritto qui: forward-only, si
+              -- torna indietro con un changeSet nuovo.
+              SELECT 1;

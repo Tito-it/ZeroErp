@@ -1,15 +1,23 @@
 # Analisi del modello — L'area clienti: una porta sola, l'iscrizione da sé, il documento scelto all'ordine
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-12
+## ⏭️ Chi riparte — aggiornato al 2026-12-14
 
-**Riparte: il team BE/FE con la guida multi-face (riga 4); Tid col collaudo a video (riga 5).** Il
+**Riparte: la sessione DB col [brief DB del secondo fattore](brief-db-secondo-fattore-vesti-aziendali.md) (riga 6, D-M5;
+D-SF-1 … D-SF-4 decise da Tid il 2026-12-14, come proposto); il team BE/FE con la guida multi-face (riga 4); Tid col collaudo a video (riga 5).** La verifica dello
+stato reale del 2026-12-14 ha trovato **D-M5 non costruita**: `script.fn_totp_obbligatorio` conosce i soli motivi
+`CREDENZIALE` e `PROFILO`, e un cliente che entra per un'azienda senza telefono configurato entra con la sola password.
+I due brief DB archiviati non la nominano. Il §0 è riallineato al costruito lo stesso giorno. Il
 [brief DB unico](../work-done/2026/brief-db-accessi-area-clienti.md) è **chiuso e archiviato** il 2026-12-12, con la
 suite pgTAP intera verde: i giri del modello sono tutti fatti e committati. Questa analisi **resta aperta** (Tid,
 2026-12-12) per due cose: D-M6, che aspetta il cantiere del negozio,
 e la riscrittura della guida multi-face (riga 4). È il **modello**: le decisioni sono prese (§2, §7) e non si
 riaprono qui. Il lavoro chiuso del brief sta nel suo archivio,
 [brief-db-accessi-area-clienti-storia](../work-done/2026/brief-db-accessi-area-clienti-storia.md); i residui, nel brief
-[brief-db-accessi-area-clienti-residui](brief-db-accessi-area-clienti-residui.md) (aperto, non iniziato).
+[brief-db-accessi-area-clienti-residui](../work-done/2026/brief-db-accessi-area-clienti-residui.md) (chiuso e
+archiviato il 2026-12-14).
+
+⚠️ Fino al 2026-12-14 qui c'era «Riparte: il team BE/FE con la guida multi-face (riga 4); Tid col collaudo a video
+(riga 5)»: restano, e si aggiunge D-M5 (riga 6).
 
 ⚠️ Fino al 2026-12-12 qui c'era «Riparte: il brief DB unico, con la chiusura: … aspetta il controllo di Tid sulle
 pagine dell'iscrizione e la suite pgTAP intera»: la suite è verde, il brief è archiviato, e le pagine sono passate al
@@ -24,10 +32,13 @@ con le richieste R-A e R-B6-2, il team BE/FE con la parte A dell'iscrizione»: f
 | 2 | sessione DB | Il **brief DB unico**: ~~R-4, la veste cliente unica per azienda, l'iscrizione da sé, le richieste R-A, R-B6-2, l'8-bis, il punto 26 e i ritiri dei rami shop~~ (fatti; ✅ 2026-12-12 tutti committati). ✅ 2026-12-12 chiuso e archiviato in `work-done/2026/` | brief DB | — |
 | 3 | team BE/FE | Una porta clienti, la scelta «per chi», l'iscrizione, il ritiro della porta shop: le porte e le policy dell'iscrizione sono fatte; il form di login segue la porta (2026-12-11); ~~il profilo del cliente (R-PROFILO-1), la parte A (le pagine anonime), i ritiri~~ (✅ 2026-12-12, committati) | §5.2, §5.3; brief DB | — |
 | 4 | team BE/FE + doc | La guida multi-face riscritta sul modello nuovo (aggiornata a pezzi col lavoro; la riscrittura resta) | §6 | 2, 3 |
-| 5 | Tid | Il collaudo a video dell'iscrizione e dell'area clienti ([copione della porta e dell'invito](collaudo-in-app-accessi-clienti-invito-e-porta.md), §5-bis per l'iscrizione da sé, col link «Iscriviti» dal login della porta) | — | — |
+| 5 | Tid | Il collaudo a video dell'iscrizione e dell'area clienti ([copione della porta e dell'invito](collaudo-in-app-accessi-clienti-invito-e-porta.md), §5-bis per l'iscrizione da sé, col link «Iscriviti» dal login della porta). Al 2026-12-14 il copione è **da eseguire** | — | — |
+| 6 | sessione DB, poi team BE/FE | **D-M5**, il secondo fattore obbligatorio per chi entra per un'azienda: il [brief DB](brief-db-secondo-fattore-vesti-aziendali.md) (2026-12-14); D-SF-1 … D-SF-4 decise da Tid lo stesso giorno, come proposto | §7; brief | — |
+| 7 | team BE/FE | **D-M9 (b)**, il secondo fattore *proposto con forza* al privato che entra con email e password: non costruito e non ancora in un brief | §7 | — |
+| 8 | sessione DB | La doc manuale ancora ferma a `SHOP_CUSTOMER`: `vendite/manual/ordini.md` (la policy `rls_ordini_shop`, ritirata), `shop/manual/ricevute.md`, `shop/manual/trgfn_ricevute_guard_ba_canale.md`, `script/manual/fn_get_profili_accesso_applicabili.md`. Quella della ricevuta si riscrive con D-M6 | §5.1 | — |
 
-**Decisioni aperte di Tid:** D-M6 (§7), che aspetta il cantiere del negozio. Il brief DB è chiuso: le sue decisioni sono tutte prese.
-**Da committare:** questa testata, aggiornata il 2026-12-12.
+**Decisioni aperte di Tid:** D-M6 (§7), che aspetta il cantiere del negozio. Il brief DB unico è chiuso: le sue decisioni sono tutte prese.
+**Da committare:** questa testata e il §0, aggiornati il 2026-12-14; il brief nuovo di D-M5.
 
 ## 0. Il piano da percorrere
 
@@ -42,12 +53,13 @@ con le richieste R-A e R-B6-2, il team BE/FE con la parte A dell'iscrizione»: f
   - [x] Censimento completo degli oggetti che leggono la veste shop o il canale come confine (§5.1 è il punto di partenza, non il confine) — 2026-11-25, poi per giro (archivio del brief DB)
   - [x] La veste cliente unica e l'indice «una veste accesa per credenziale e soggetto» — 2026-12-04 (la veste cliente per azienda)
   - [x] L'iscrizione da sé come verbo DB, sopra `fn_crea_cliente` — 2026-12-07 (lotti L1 … L9)
-  - [ ] Il ritiro dei rami `SHOP_CUSTOMER` (perimetro, policy, guard), con la sezione «Garanzie ritirate» — la veste è ritirata (`E_RUOLO_APPLICATIVO_RITIRATO`); restano i ritiri del brief DB
+  - [x] Il ritiro dei rami `SHOP_CUSTOMER` (perimetro, policy, guard), con la sezione «Garanzie ritirate» — verificato il 2026-12-14: nella doc generata non resta nessuna policy shop, `fn_scope_note_shop_perimetro` non c'è più. Resta, voluto, il guard della ricevuta (`shop.trgfn_ricevute_guard_ba_canale`), che aspetta D-M6; la doc manuale è indietro (riga 8)
   - [x] R-4, la veste revocata, sulla veste cliente — giro 1 del brief DB (archivio, §1-§2)
 - **Fase 2 — BE/FE**
-  - [ ] Una porta clienti, il login con la scelta «per chi»
-  - [ ] L'iscrizione e la conferma dell'email; il pulsante «Attiva shop» ritirato
-  - [ ] Il secondo fattore obbligatorio secondo D-M5
+  - [x] Una porta clienti, il login con la scelta «per chi» — committato il 2026-12-12 (D-BE4-1 nell'archivio del brief DB). La porta `/api/v1/shop/token/` resta montata ma non apre a nessuna veste: che cosa diventa è D-M6
+  - [x] L'iscrizione e la conferma dell'email; il pulsante «Attiva shop» ritirato — committati il 2026-12-12 (`iscrizione_service`, `IscrizioneView`, la coda delle domande; `AttivaAccessoShopButton` e `activate-shop` non esistono più)
+  - [ ] Il secondo fattore obbligatorio secondo D-M5 — **non costruito** (verifica del 2026-12-14): è lavoro DB prima, [brief-db-secondo-fattore-vesti-aziendali](brief-db-secondo-fattore-vesti-aziendali.md)
+  - [ ] Il secondo fattore proposto con forza al privato, secondo D-M9 (b) — non costruito, senza brief
   - [ ] Il negozio come funzione dell'area clienti (quando si costruisce)
 - **Fase 3 — Doc e collaudo**
   - [ ] La guida multi-face riscritta; le altre guide del §6 coi loro esiti
@@ -290,7 +302,7 @@ dei tentativi, che sono della credenziale; la porta dei fornitori; la porta degl
 | # | Domanda | Esito |
 | --- | --- | --- |
 | D-M4 | Il nome della veste cliente unica: si tiene `CLIENTE_PORTALE` o si rinomina? | ✅ **Tid, 2026-11-25: si rinomina, `CLIENTE`** |
-| D-M5 | Il secondo fattore è obbligatorio per chi entra per un'azienda? | ✅ **Tid, 2026-11-25: sì.** Il secondo fattore è della credenziale: chi ha anche una veste aziendale lo usa sempre. Per i privati: D-M9 |
+| D-M5 | Il secondo fattore è obbligatorio per chi entra per un'azienda? | ✅ **Tid, 2026-11-25: sì.** Il secondo fattore è della credenziale: chi ha anche una veste aziendale lo usa sempre. Per i privati: D-M9. ⚠️ Al 2026-12-14 **non costruita**: si costruisce col [brief DB](brief-db-secondo-fattore-vesti-aziendali.md), sul soggetto della veste e non sul profilo (la veste `CLIENTE` è una sola per privati e aziende) |
 | D-M6 | Il negozio lo vedono tutti i clienti dell'area, o solo quelli abilitati? E la ricevuta a che cosa si lega, se non a un conto del canale shop? | da decidere col cantiere del negozio. Il modello qui non lo blocca |
 | D-M7 | Un'azienda può avere più referenti con accesso (più vesti accese sullo stesso cliente)? | ✅ **Tid, 2026-11-25: sì.** Oggi l'indice lo vieta |
 | D-M8 | La stessa generalizzazione (un referente per più soggetti) vale per la porta dei fornitori? | ✅ **Tid, 2026-11-25: sì**, con lo stesso indice; la porta resta separata |

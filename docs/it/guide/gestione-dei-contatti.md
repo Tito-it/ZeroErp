@@ -1,6 +1,6 @@
 # Guida — Gestione dei Contatti
 
-> **Ultimo aggiornamento**: 11 dicembre 2026
+> **Ultimo aggiornamento**: 13 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, integratori e analisti funzionali
 >
@@ -193,7 +193,8 @@ trova il primo, ed entra senza segno.
 Un soggetto ha sempre almeno un contatto, di **qualunque** contesto: del soggetto, di un suo ruolo o di una sua
 istanza. Basta un contatto, anche senza recapiti: la regola chiede un riferimento, non che il soggetto si possa
 raggiungere (il processo automatico nasce con un contatto senza canali). Senza, il rifiuto è
-`E_SOGGETTO_NO_CONTATTI`.
+`E_SOGGETTO_NO_CONTATTI`, col **bersaglio** sul soggetto: chi vede il rifiuto apre il soggetto e ne corregge i
+contatti.
 
 La regola si controlla in due punti, tutti e due al COMMIT:
 

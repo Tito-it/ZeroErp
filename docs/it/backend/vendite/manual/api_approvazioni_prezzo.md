@@ -87,7 +87,7 @@ offerta sono speculari (cambiano tabella riga e codice not-found,
   - INSERT nota INTERNA: `"Approvato override prezzo. {nota}"` (oppure default)
 - Errori:
   - `E_PERMISSION_DENIED` (403) — utente senza azione `approva_prezzo_override`: lo rifiuta il cancello della view (`post_permission`), prima di qualunque lookup riga (no leak su esistenza). Il service ripete il controllo come difesa interna (`E_PRICING_OVERRIDE_NON_AUTORIZZATO`, 403), non raggiungibile dall'endpoint
-  - `E_PREV_RIGA_NOT_FOUND` (404) — riga inesistente
+  - `E_PREVENTIVO_RIGA_NON_TROVATA` (404) — riga inesistente
   - `E_APPROVAZIONE_PREZZO_NON_AMMESSA` (409) — riga non in stato `PENDING` o senza pratica collegata (stato inconsistente)
 
 ---

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_sync_contabili_fondo_fattura`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -16,7 +16,8 @@
 > Approfondimento funzioni:
 >
 > * [vendite.fn_ricalcola_totali_fattura](/dbzero/vendite/funzioni/fn_ricalcola_totali_fattura) — il chiamante, che la esegue a ogni ricalcolo
-> * [pagamenti.fn_get_or_create_vendite_contabile](/dbzero/pagamenti/funzioni/fn_get_or_create_vendite_contabile) — la madre che trova o crea la distinta
+> * [pagamenti.fn_get_or_create_vendite_contabile](/dbzero/pagamenti/funzioni/fn_get_or_create_vendite_contabile) — il building block che trova o crea la distinta
+> * [script.fn_resolve_emittente_fiscale_id](/dbzero/script/funzioni/fn_resolve_emittente_fiscale_id) — l'azienda della fattura figlia
 > * [vendite.fn_saldo_sorgente_fondo](/dbzero/vendite/funzioni/fn_saldo_sorgente_fondo) — la formula del saldo effettivo della sorgente
 > * [pagamenti.fn_get_saldo_fattura](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura) — il saldo della fattura
 > * [vendite.fn_reset_fondi_fattura](/dbzero/vendite/funzioni/fn_reset_fondi_fattura) — il reset dei fondi, che toglie ciò che questa funzione scrive
@@ -28,6 +29,34 @@
 Porta i fondi fattura assegnati a una fattura figlia nella distinta contabile dei fondi: una riga
 per fondo, pronta da registrare. Non scrive movimenti: i movimenti nascono quando la distinta si
 registra.
+
+È una conseguenza del ricalcolo della fattura: la chiama
+[vendite.fn_ricalcola_totali_fattura](/dbzero/vendite/funzioni/fn_ricalcola_totali_fattura). Rende
+i contatori delle righe inserite, di quelle aggiornate e dei fondi annullati.
+
+---
+
+### 🔐 Una funzione del proprietario senza guard di permesso
+
+Scrive la distinta del fondo, le sue righe e il legame col lotto, che l'applicazione legge
+soltanto: per questo gira come proprietario (`SECURITY DEFINER`, `search_path` fissato). Non è
+eseguibile da `PUBLIC`.
+
+* **Il permesso non lo chiede**: il gesto è il ricalcolo, che ha la sua porta. L'applicazione
+  la può eseguire perché il ricalcolo gira coi diritti di chi lo chiama, e la chiama. Una
+  chiamata diretta non decide niente di nuovo: porta nella distinta i fondi già assegnati alla
+  fattura, lo stesso esito del ricalcolo.
+* **Il perimetro lo rimette lei**, una volta, sulla fattura figlia, perché il proprietario non
+  è filtrato dalla row security: una fattura figlia che non esiste, o fuori dal perimetro di
+  chi ricalcola, risponde `E_FATTURA_NON_TROVATA`, come la row security.
+* **Le GUC delle porte** «GUC + proprietario» sono spente per la durata della chiamata
+  (`zeroerp.allow_contabile_riga_delete_override`, `zeroerp.maintenance_reset_lotto_draft`):
+  dentro una funzione del proprietario una GUC accesa prima aprirebbe una porta che il
+  ricalcolo non chiede. Il sync è un passaggio interno del ricalcolo, non il gesto:
+  all'ingresso salva le due GUC e le spegne, prima di ritornare le
+  rimette, e il chiamante le ritrova come le aveva lasciate. In errore le rimette PostgreSQL,
+  annullando la sottotransazione di chi prende l'errore, o la transazione. Un `SET` nella
+  dichiarazione farebbe lo stesso, ma su una GUC personalizzata lo concede solo il superuser.
 
 ---
 
@@ -59,7 +88,12 @@ La distinta la trova o la crea
 sul centro dei fondi fattura, senza canale, `GENERATA`, in stato **`VALIDATA`**, perché non c'è
 digitazione e nasce già finita. Data contabile e data di registrazione sono la data della fattura
 sorgente. Se la fattura figlia sta in un lotto di fatturazione, la distinta è quella del lotto,
-legata al lotto, e il suo emittente è quello del lotto.
+legata al lotto.
+
+⭐ **L'azienda della distinta è quella della fattura figlia**, non quella della sessione: la
+funzione la passa al building block. Così la distinta dei fondi è dell'azienda della fattura
+anche fuori da un lotto. Il legame col lotto lo giudica il guard
+[trgfn_vendite_contabili_lotti_guard_emittente](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_lotti_guard_emittente).
 
 Quando aggiorna una riga che c'è già, la riga passa alla distinta trovata con le chiavi di oggi:
 se lotto o data sono cambiati, la riga si sposta di distinta.
@@ -71,8 +105,9 @@ se lotto o data sono cambiati, la riga si sposta di distinta.
 Se la riga del fondo sta in uno stato **dal quale la matrice non ammette il ritorno ad
 `ABBINATA`**, non la si aggiorna: si salta e si scrive un avviso,
 `W_FONDO_RIGA_CONTABILE_NON_AGGIORNABILE`, nel diario della fattura. La domanda si fa alla
-matrice, non a un elenco di stati, e copre due casi: la riga **registrata**, che vorrebbe dire
-l'atto non ancora `ESEGUITO`, e la riga **scartata**, da cui non si torna ad `ABBINATA`.
+matrice, non a un elenco di stati, e copre i casi della riga **registrata** (`POSTATA`,
+`DA_ATTRIBUIRE`), che vorrebbe dire l'atto non ancora `ESEGUITO`, e della riga **scartata**, da
+cui non si torna ad `ABBINATA`. Il sync non tocca le righe sotto una distinta registrata.
 
 Questo caso si registra e non si solleva, perché la funzione sta sul percorso del ricalcolo
 della fattura. ⚠️ È la rete, non il rimedio: un fondo il cui trasferimento è registrato passa a
@@ -88,21 +123,14 @@ resta, e dichiara la propria ragione.
 
 ---
 
-### ⚠️ Che cosa oggi non copre
-
-* **Fuori da un lotto l'emittente lo decide la sessione.** La funzione non passa l'emittente
-  alla madre: senza lotto la distinta dei fondi diventa dell'emittente di chi ha lanciato il
-  ricalcolo, anche se la fattura è di un'altra azienda. Con un amministratore che lavora su
-  tutti gli emittenti, l'emittente non si risolve e il ricalcolo della fattura fallisce.
-
----
-
 ### Codici errore
 
 * `E_PARAMETRO_INVALIDO` — la fattura figlia è nulla o non positiva.
+* `E_FATTURA_NON_TROVATA` — la fattura figlia non esiste o è fuori dal perimetro di chi
+  ricalcola.
 * `E_CONFIG_MANCANTE` — manca il centro dei fondi fattura, o lo stato `ABBINATA` delle righe.
-* i codici della madre e della sede dell'emittente, quando crea la distinta:
-  `E_CONTABILE_EMITTENTE_OBBLIGATORIO`, `E_CONFIG_MANCANTE`, `E_PAGAMENTI_CHIAMATA_NON_VALIDA`.
+* i codici del building block, della sede dell'emittente e dei trigger della distinta e del
+  legame, quando crea la distinta.
 
 ---
 
@@ -115,6 +143,9 @@ resta, e dichiara la propria ragione.
   inserisce una seconda.
 * `db/pgtap/pagamenti/test-centri-riscossione-vincoli-ruolo.sql` — il centro dei fondi fattura è
   al più uno, quello che il sync cerca.
+* `db/pgtap/pagamenti/test-distinta-giro-2a-v1.sql` — la funzione è `SECURITY DEFINER`; un
+  operatore sulla fattura di un'altra azienda riceve `E_FATTURA_NON_TROVATA`; il chiamante
+  ritrova le GUC di porta com'erano, dopo una chiamata riuscita e dopo un errore preso.
 
 ---
 
@@ -125,6 +156,12 @@ resta, e dichiara la propria ragione.
 * 2026-08-21 — il legame con l'atto passa dal `meta` alla colonna `fondo_source_id`; nasce la
   rete sulle righe che non tornano ad `ABBINATA`; uno stato `ABBINATA` mancante diventa un errore
   invece di ripiegare su uno stato qualunque.
+* 2026-12-14 — diventa una funzione del proprietario senza guard di permesso, col perimetro
+  sulla fattura figlia e le GUC di porta spente per la durata della chiamata; l'azienda della distinta dei
+  fondi diventa quella della fattura figlia. Fino ad allora, fuori da un lotto, la decideva la
+  sessione.
+* 2026-12-14 — revisione pagamenti, giro 2b: delle tre GUC di porta ne restano due, perché
+  `app.registrazione_tardiva_riga_id` esce con la registrazione tardiva.
 
 ---
 

@@ -60,6 +60,13 @@ SELECT m.* FROM dbops.fn_pgtap_crea_emittente_operatore() m;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
     (SELECT auth_user_id FROM _mondo)); END $ctx$;
 
+-- La registrazione (pagamenti.fn_posta_contabile) e' un verbo SECURITY DEFINER che chiede
+-- registra_distinta all'utente di sessione (brief-db-revisione-pagamenti §13): l'operatore
+-- costruito non ha azioni, gliela da' la fixture.
+DO $az$ BEGIN
+  PERFORM dbops.fn_pgtap_concedi_azione((SELECT auth_user_id FROM _mondo), 'registra_distinta');
+END $az$;
+
 -- ⚠️ 3. VINCOLI DIFFERITI.
 SET CONSTRAINTS ALL IMMEDIATE;
 
@@ -138,7 +145,7 @@ SELECT * FROM ins;
 -- Una distinta da REGISTRARE (bozza → validata → posting) e una che resta in
 -- lavorazione: cosi' i due stadi dell'imputazione si provano separati.
 CREATE TEMP TABLE tmp_contabile AS
-SELECT pagamenti.fn_get_or_create_vendite_contabile(
+SELECT dbops.fn_pgtap_apri_distinta(
     p_centro_riscossione_id => (SELECT centro_banca_id FROM tmp_refs),
     p_data_contabile        => script.fn_data_operativa(),
     p_data_registrazione    => script.fn_data_operativa(),
@@ -148,7 +155,7 @@ SELECT pagamenti.fn_get_or_create_vendite_contabile(
   ) AS contabile_id;
 
 CREATE TEMP TABLE tmp_contabile_bozza AS
-SELECT pagamenti.fn_get_or_create_vendite_contabile(
+SELECT dbops.fn_pgtap_apri_distinta(
     p_centro_riscossione_id => (SELECT centro_banca_id FROM tmp_refs),
     p_data_contabile        => script.fn_data_operativa() - 1,
     p_data_registrazione    => script.fn_data_operativa(),
@@ -202,12 +209,12 @@ SELECT (SELECT contabile_id FROM tmp_contabile), 'PGTAP_F_ACCONTO', script.fn_da
        jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
   FROM tmp_refs r;
 
-UPDATE pagamenti.vendite_contabili c
-   SET stato_id = (SELECT stato_validata_id FROM tmp_refs)
- WHERE c.id = (SELECT contabile_id FROM tmp_contabile);
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+    jsonb_build_object('stato_id', (SELECT stato_validata_id FROM tmp_refs)),
+    jsonb_build_object('id', (SELECT contabile_id FROM tmp_contabile))); END $fx$;
 
 CREATE TEMP TABLE tmp_esito AS
-SELECT * FROM pagamenti.fn_posta_contabile((SELECT contabile_id FROM tmp_contabile));
+SELECT * FROM dbops.fn_pgtap_registra_distinta((SELECT contabile_id FROM tmp_contabile));
 
 -- La riga che RESTA in lavorazione, senza rata, su C.
 INSERT INTO pagamenti.vendite_contabili_righe

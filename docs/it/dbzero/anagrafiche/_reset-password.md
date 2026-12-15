@@ -1,6 +1,6 @@
 ### 🧩 Il reset della password
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 
 Chi ha dimenticato la password se ne sceglie una nuova da solo, con un link che riceve per email. Il flusso è uno
 per tutte le vesti, perché la password è della credenziale e non della porta. Nel database sono tre verbi, uno
@@ -22,8 +22,10 @@ La richiesta non dice se l'email esiste. Per una credenziale **accesa** il verbo
 per una credenziale spenta, o che non c'è, non scrive niente e risponde no, e chi chiama dà alla persona la
 stessa risposta di sempre. Una credenziale spenta non si resetta: non entrerebbe da nessuna porta.
 
-Un link nuovo **spegne i link di reset ancora pendenti** della stessa credenziale: vale l'ultimo. Non tocca gli
-inviti delle sue vesti, e un invito nuovo non tocca il reset. Il lucchetto sulla credenziale viene prima dei
+Un link nuovo **spegne i link di reset ancora pendenti** della stessa credenziale: vale l'ultimo. Spegne i token
+dei tipi che `config.tipi_token_monouso` dice spenti dal reset (`spento_dal_reset`), e fra quelli del seed lo è solo
+il reset. Non tocca gli inviti delle sue vesti, né il token di un tipo che non lo dice, e un invito nuovo non tocca
+il reset. Il lucchetto sulla credenziale viene prima dei
 token: due richieste insieme lasciano un link solo.
 
 #### Il link si legge prima di consumarlo

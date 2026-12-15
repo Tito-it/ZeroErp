@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_iscrizione_cliente_proposto`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -25,6 +25,8 @@
 `anagrafiche.fn_iscrizione_cliente_proposto` rende le condizioni commerciali con cui nasce il cliente che si
 iscrive da sé su un'azienda: la categoria del conto, la fatturazione degli ordini, la valuta, la modalità e il
 termine di pagamento.
+
+È **riservata al proprietario**: l'applicazione non la esegue per nome, e ci arriva solo attraverso la conferma dell'iscrizione.
 
 ---
 
@@ -58,12 +60,14 @@ valore della fatturazione lo giudica il `CHECK` del conto; che la categoria sia 
 * `db/pgtap/anagrafiche/test-iscrizione-v1.sql` (16, 19, 20, 42) — il conto nasce con la categoria e la
   fatturazione dei parametri; un override con una categoria che non c'è è rifiutato alla scrittura; l'aggancio
   prende la categoria dell'override dell'azienda; i parametri, col valore di sistema e l'override.
+* `db/pgtap/anagrafiche/test-funzioni-interne-riservate-v1.sql` — né l'applicazione né `PUBLIC` la eseguono.
 
 ---
 
 ### Note di migrazione
 
 * 2026-12-07 — nasce.
+* 2026-12-14 — riservata al proprietario: l'applicazione non la esegue (`brief-db-revisione-anagrafiche-fix`).
 
 ---
 

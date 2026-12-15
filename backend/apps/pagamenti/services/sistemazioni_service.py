@@ -9,12 +9,11 @@
 #       il rimborso, una distinta sul centro dedicato con due righe che sommano
 #       a zero per la compensazione. Mancavano **l'elenco e il registro**.
 #
-#       🔴 E il backend qui fa **meno** di quanto sembri: registra una decisione
-#       (un `INSERT`) e chiama due funzioni madri. Non sceglie la strada, non
+#       🔴 E il backend qui fa **meno** di quanto sembri: chiama tre verbi del
+#       DB (crea, conferma, annulla). Non sceglie la strada, non
 #       verifica l'eccedenza, non muove denaro.
 # ------------------------------------------------------------
 
-import json
 import logging
 from typing import Any
 
@@ -29,10 +28,7 @@ from apps.pagamenti.db.pagamenti_repository import (
     ECCEDENZE_SORT_COLUMNS,
     PagamentiRepository,
 )
-from apps.pagamenti.services._helpers import (
-    E_FATTURA_NON_TROVATA,
-    E_VALIDAZIONE,
-)
+from apps.pagamenti.services._helpers import E_VALIDAZIONE
 
 logger = logging.getLogger(__name__)
 
@@ -142,17 +138,17 @@ def _sistemazione_o_404(repository: PagamentiRepository, sistemazione_id: int) -
 #    solo alla conferma. Fra i due momenti puo' arrivare un altro incasso — ed e'
 #    la ragione per cui il controllo dell'eccedenza sta LA' e non qui: verificarla
 #    adesso darebbe una garanzia che scade.
-# 🔴 Cliente ed emittente NON arrivano dal payload: si **derivano** dalla fattura
-#    di origine. Il guard del database li verifica con un codice TECNICO apposta,
-#    perche' «non li sceglie una persona in un modulo, li deriva chi costruisce
-#    l'atto» — e un dato dichiarato male da un modulo non lo sa correggere chi
-#    legge il messaggio.
+# 🔴 Cliente ed emittente NON arrivano dal payload, e dal giro 1 della revisione
+#    pagamenti (R-G1-1) non li ricava piu' nemmeno il backend: li legge il verbo
+#    `pagamenti.fn_crea_sistemazione` dall'intestazione della fattura d'origine.
+#    La fattura fuori perimetro risponde come inesistente (`E_FATTURA_NON_TROVATA`,
+#    dal verbo). Niente `meta`: il verbo non lo riceve.
 def crea_sistemazione(payload: dict[str, Any]) -> dict[str, Any]:
     _PAYLOAD.validate_allowed_keys(
         payload,
         allowed=frozenset(
             {"fattura_origine_id", "destinazione", "importo",
-             "fattura_destinazione_id", "motivo", "meta"}
+             "fattura_destinazione_id", "motivo"}
         ),
     )
     fattura_origine_id = _PAYLOAD.require_positive_int(
@@ -200,26 +196,13 @@ def crea_sistemazione(payload: dict[str, Any]) -> dict[str, Any]:
         )
 
     repository = PagamentiRepository()
-    riferimenti = repository.get_riferimenti_fattura(fattura_origine_id)
-    ErrorManager.require(
-        riferimenti is not None,
-        code=E_FATTURA_NON_TROVATA,
-        message="Documento con l'eccedenza non trovato.",
-        detail=f"fattura_origine_id={fattura_origine_id}",
-        function_name=f"{_FN}.crea_sistemazione",
-    )
-    assert riferimenti is not None
-
     with _db_errors("crea_sistemazione"):
-        sistemazione_id = repository.create_sistemazione(
+        sistemazione_id = repository.crea_sistemazione(
+            fattura_origine_id=fattura_origine_id,
             destinazione=destinazione,
             importo=importo,
-            fattura_origine_id=fattura_origine_id,
             fattura_destinazione_id=fattura_destinazione_id,
-            cliente_soggetto_ruolo_id=riferimenti["cliente_soggetto_ruolo_id"],
-            emittente_soggetto_ruolo_id=riferimenti["emittente_soggetto_ruolo_id"],
             motivo=motivo,
-            meta=json.dumps(_PAYLOAD.optional_meta(payload, "meta") or {}),
         )
     return {"sistemazione": _sistemazione_o_404(repository, sistemazione_id)}
 

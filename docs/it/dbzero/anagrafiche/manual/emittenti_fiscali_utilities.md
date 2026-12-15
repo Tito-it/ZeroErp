@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.emittenti_fiscali_utilities`
 
-> **Ultimo aggiornamento**: 1 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -91,7 +91,7 @@ gestisce l'utility, la sua riga `EF` della matrice non esce (`E_UTILITY_EF_GESTI
 * `E_UTILITY_RUOLO_NON_AMMESSO` — il ruolo di emittente fiscale non è ammesso per l'utility.
 * `E_ATTIVO_PADRE_NON_ATTIVO` — una riga nuova su un'azienda spenta.
 * `E_ATTIVO_BLOCK_CHILDREN_ACTIVE` — un'azienda con righe non si spegne.
-* `E_CODICE_NON_MODIFICABILE` — azienda o utility della riga cambiate.
+* `E_UTILITY_GESTITA_IMMUTABILE` — azienda o utility della riga cambiate.
 * `23503` su `fk_…_utility_gestita` — un billing account o un documento su un'utility che l'azienda non gestisce, o la cancellazione di una riga ancora usata.
 
 ---

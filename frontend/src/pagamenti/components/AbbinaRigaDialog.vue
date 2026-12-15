@@ -34,14 +34,10 @@
 //    verbo resta spento e lo dice: un «Abbina» che riscrive lo stesso legame
 //    non e' un gesto, e' un pulsante che non fa niente.
 //
-// ⭐ DUE MODI, UN DIALOGO (FE-4, D20-b — 2026-09-19). In modo `registra` e' la
-//    TARDIVA: una riga SOSPESA sotto una distinta gia' registrata si abbina E
-//    si registra nello stesso gesto — movimento scritto, riga POSTATA, la
-//    distinta resta CHIUSA. Cambiano il titolo, il verbo del pulsante (rosso:
-//    non si torna indietro) e l'endpoint (`registraRigaTardiva`); restano la
-//    stessa domanda «quale documento, quale rata» e lo stesso doppio tempo
-//    della capienza. ⚠️ «Invariata» non spegne niente qui: registrare E'
-//    sempre un gesto, anche sulla destinazione che la riga porta gia'.
+// ⛔ La TARDIVA («Abbina e registra», FE-4, D20-b) e' uscita col giro 2b della
+//    revisione pagamenti: sotto una distinta registrata le righe non si
+//    abbinano piu', si RIPENSANO (`RipensaRigaDialog`). Questo dialogo e' il
+//    solo abbinamento di una riga ancora lavorabile.
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Button from 'primevue/button'
@@ -54,18 +50,15 @@ import FatturaLookup from '../../vendite/components/FatturaLookup.vue'
 import { useForzaturaConfermata } from '../../core/composables/useForzaturaConfermata'
 import { displayDate } from '../../core/utils/date'
 import { MANAGE_ICONS } from '../../core/constants'
-import { abbinaRiga, forzaturaConMotivo, registraRigaTardiva } from '../api/pagamenti'
+import { abbinaRiga, forzaturaConMotivo } from '../api/pagamenti'
 import { useChiaveGesto } from '../../core/composables/useChiaveGesto'
 import { formatCurrency } from '../../core/utils/format'
-import { MODO_ABBINA } from '../composables/useAzioniRigaContabile'
 import RataSelect from './RataSelect.vue'
 import { useFotografiaDialog } from '../../core/composables/useFotografiaDialog'
 
 const props = defineProps({
   visible: { type: Boolean, default: false },
   riga: { type: [Object, null], default: null },
-  // `MODO_ABBINA.ABBINA` (default) | `MODO_ABBINA.REGISTRA` (la tardiva).
-  modo: { type: String, default: MODO_ABBINA.ABBINA },
 })
 const emit = defineEmits(['update:visible', 'abbinata'])
 
@@ -73,8 +66,6 @@ const { t } = useI18n()
 const { esegui, conferma, annulla, richiestaConferma, loading } = useForzaturaConfermata()
 // La key del gesto: vive finche' il dialog resta aperto (`reset` la azzera).
 const gesto = useChiaveGesto()
-
-const registra = computed(() => props.modo === MODO_ABBINA.REGISTRA)
 
 const fattura = ref(null)
 const scadenzaId = ref(null)
@@ -123,7 +114,7 @@ const invariata = computed(() => {
 })
 
 const canSave = computed(
-  () => fattura.value?.id != null && (registra.value || !invariata.value),
+  () => fattura.value?.id != null && !invariata.value,
 )
 
 // Scopo: all'apertura si riparte dalla riga — con la sua destinazione se ce
@@ -150,27 +141,17 @@ async function onAbbina() {
       : {}),
     ...(scadenzaId.value != null ? { scadenza_id: scadenzaId.value } : {}),
   }
-  // ⭐ Il verbo lo sceglie il MODO: stesso payload, due endpoint. La tardiva
-  //    dice nel toast QUANTO ha registrato: «fatto» senza il numero non dice
-  //    se il movimento e' di sessanta o di seicento.
-  // ⭐ La key del GESTO (`useChiaveGesto`): la tardiva e' irreversibile, e un
-  //    reinvio dopo un timeout deve ricevere l'esito del primo, non scrivere
-  //    un secondo movimento. ⚠️ Il secondo tempo (`forzata` + motivo) e' un
-  //    payload diverso, quindi una key nuova: il primo era stato rifiutato.
-  const modo = registra.value ? 'registra' : 'abbina'
-  const verbo = registra.value ? registraRigaTardiva : abbinaRiga
+  // ⭐ La key del GESTO (`useChiaveGesto`): un reinvio dopo un timeout deve
+  //    ricevere l'esito del primo. ⚠️ Il secondo tempo (`forzata` + motivo) e'
+  //    un payload diverso, quindi una key nuova: il primo era stato rifiutato.
   const chiamata = (extra) => {
     const payload = { ...base, ...extra }
     return gesto.invia(
-      { modo, rigaId: props.riga.id, ...payload },
-      (config) => verbo(props.riga.id, payload, config),
+      { rigaId: props.riga.id, ...payload },
+      (config) => abbinaRiga(props.riga.id, payload, config),
     )
   }
-  const esito = await esegui(chiamata, {
-    successMessage: registra.value
-      ? t('pagamenti.abbina.registrata', { importo: formatCurrency(props.riga.importo) })
-      : t('pagamenti.abbina.fatto'),
-  })
+  const esito = await esegui(chiamata, { successMessage: t('pagamenti.abbina.fatto') })
   if (esito !== null) chiudiConEsito()
 }
 
@@ -193,24 +174,16 @@ const fotografia = useFotografiaDialog(() => ({ fattura: fattura.value?.id ?? nu
   <AppDialog
     :conferma-uscita="fotografia.chiudiConConferma"
     :visible="visible"
-    :header="registra ? t('pagamenti.abbina.titolo_registra') : t('pagamenti.abbina.titolo')"
+    :header="t('pagamenti.abbina.titolo')"
     width="md"
     :loading="loading || caricamento"
     :save-disabled="!canSave || richiestaConferma !== null"
-    :save-label="registra ? t('pagamenti.abbina.conferma_registra') : t('pagamenti.abbina.conferma')"
-    :save-severity="registra ? 'danger' : null"
+    :save-label="t('pagamenti.abbina.conferma')"
     @update:visible="(v) => emit('update:visible', v)"
     @save="onAbbina"
     @cancel="emit('update:visible', false)"
   >
     <div class="form-grid">
-      <!-- ⛔ Nella tardiva si dice che non si torna indietro, e si dice PRIMA:
-           e' la stessa frase della registrazione della distinta, perche' e'
-           lo stesso fatto — un movimento che nasce. -->
-      <Message v-if="registra" severity="warn" :closable="false">
-        {{ t('pagamenti.abbina.registra_irreversibile') }}
-      </Message>
-
       <!-- Che cosa si sta abbinando: senza, si sceglie una fattura al buio. -->
       <Message v-if="riga" severity="secondary" :closable="false" size="small">
         {{ t('pagamenti.abbina.contesto', {
@@ -231,13 +204,16 @@ const fotografia = useFotografiaDialog(() => ({ fattura: fattura.value?.id ?? nu
 
       <!-- Le rate col saldo, facoltative: il BB di dominio. `v-model` porta
            lo `scadenza_id`, ed e' tutto cio' che il verbo deve mandare. -->
-      <RataSelect ref="rataSelect" v-model="scadenzaId" :fattura-id="fattura?.id ?? null" />
+      <RataSelect
+        ref="rataSelect"
+        v-model="scadenzaId"
+        :fattura-id="fattura?.id ?? null"
+        :natura-doc-codice="fattura?.natura_doc_codice_interno ?? null"
+      />
 
       <!-- Perche' «Abbina» e' spento: la riga e' gia' cosi'. Senza questa riga
-           un pulsante grigio su un form compilato si legge come un guasto.
-           ⚠️ Non nella tardiva: li' il verbo e' acceso anche sulla stessa
-           destinazione, perche' registrare e' comunque un gesto. -->
-      <Message v-if="invariata && !registra" severity="info" :closable="false" size="small">
+           un pulsante grigio su un form compilato si legge come un guasto. -->
+      <Message v-if="invariata" severity="info" :closable="false" size="small">
         {{ t('pagamenti.abbina.gia_cosi') }}
       </Message>
 

@@ -7,7 +7,7 @@
 --
 -- Elenco test (plan 8):
 -- 1) Il vocabolario di origine è a TRE valori
--- 2) Una AUTOMATICA senza totale dichiarato è rifiutata
+-- 2) Una AUTOMATICA senza totale dichiarato è rifiutata (il vincolo, dal catalogo: oggi una AUTOMATICA non nasce)
 -- 3) Una GENERATA con un totale dichiarato è rifiutata
 -- 4) 🔴 S1-22: validare con un dichiarato che non quadra è rifiutato
 -- 5) ⚠️ La quadratura conta anche le righe SCARTATE
@@ -65,17 +65,16 @@ SELECT is(
 -- ============================================================
 -- 2) AUTOMATICA senza dichiarato
 -- ============================================================
-SELECT throws_ok(
-  $$
-  INSERT INTO pagamenti.vendite_contabili
-    (codice, centro_riscossione_id, data_contabile, data_registrazione, origine, meta)
-  SELECT 'COQ_AUTO_' || to_char(clock_timestamp(), 'YYMMDDHH24MISSMS'),
-         c.centro_id, script.fn_data_operativa(), script.fn_data_operativa(), 'AUTOMATICA',
-         '{"test_scope":"pgtap_contabili_origine"}'::jsonb
-    FROM tmp_coq c;
-  $$,
-  '23514',
-  NULL,
+-- ⚠️ Una AUTOMATICA oggi non nasce (guard di nascita, finche' non c'e' l'import:
+--   lo prova pagamenti/test-distinta-giro-2a-v1): il vincolo resta come regola per
+--   l'import, e si legge dal catalogo.
+SELECT is(
+  (SELECT count(*)::int FROM pg_constraint
+    WHERE conrelid = 'pagamenti.vendite_contabili'::regclass
+      AND contype = 'c'
+      AND pg_get_constraintdef(oid) LIKE '%AUTOMATICA%'
+      AND pg_get_constraintdef(oid) LIKE '%importo_dichiarato IS NOT NULL%'),
+  1,
   'Una distinta AUTOMATICA deve dichiarare il totale: e'' l''autocontrollo dell''import'
 );
 
@@ -84,11 +83,13 @@ SELECT throws_ok(
 -- ============================================================
 SELECT throws_ok(
   $$
-  INSERT INTO pagamenti.vendite_contabili
-    (codice, centro_riscossione_id, data_contabile, data_registrazione, origine, importo_dichiarato, meta)
-  SELECT 'COQ_GEN_' || to_char(clock_timestamp(), 'YYMMDDHH24MISSMS'),
-         c.centro_id, script.fn_data_operativa(), script.fn_data_operativa(), 'GENERATA', 100.00,
-         '{"test_scope":"pgtap_contabili_origine"}'::jsonb
+  SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+           jsonb_build_object(
+             'centro_riscossione_id', c.centro_id,
+             'data_contabile', script.fn_data_operativa(),
+             'data_registrazione', script.fn_data_operativa(),
+             'origine', 'GENERATA', 'importo_dichiarato', 100.00,
+             'meta', '{"test_scope":"pgtap_contabili_origine"}'::jsonb))
     FROM tmp_coq c;
   $$,
   '23514',
@@ -101,16 +102,16 @@ SELECT throws_ok(
 -- ============================================================
 CREATE TEMP TABLE tmp_coq_dist AS
 WITH ins AS (
-  INSERT INTO pagamenti.vendite_contabili
-    (codice, centro_riscossione_id, data_contabile, data_registrazione,
-     origine, importo_dichiarato, meta)
-  SELECT 'COQ_MAN_' || to_char(clock_timestamp(), 'YYMMDDHH24MISSMS'),
-         c.centro_id, script.fn_data_operativa(), script.fn_data_operativa(), 'MANUALE', 100.00,
-         '{"test_scope":"pgtap_contabili_origine"}'::jsonb
+  SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+           jsonb_build_object(
+             'centro_riscossione_id', c.centro_id,
+             'data_contabile', script.fn_data_operativa(),
+             'data_registrazione', script.fn_data_operativa(),
+             'origine', 'MANUALE', 'importo_dichiarato', 100.00,
+             'meta', '{"test_scope":"pgtap_contabili_origine"}'::jsonb)) AS riga
     FROM tmp_coq c
-  RETURNING id
 )
-SELECT id AS contabile_id FROM ins;
+SELECT (riga ->> 'id')::bigint AS contabile_id FROM ins;
 
 INSERT INTO pagamenti.vendite_contabili_righe (contabile_id, importo, stato_id, motivo_sospeso, meta)
 SELECT d.contabile_id, 60.00, c.st_sospesa, 'in attesa', '{"test_scope":"pgtap_contabili_origine"}'::jsonb
@@ -120,9 +121,9 @@ SELECT d.contabile_id, 60.00, c.st_sospesa, 'in attesa', '{"test_scope":"pgtap_c
 -- 4) 🔴 60 dichiarati 100: non quadra
 -- ============================================================
 SELECT throws_ok(
-  $$ UPDATE pagamenti.vendite_contabili
-        SET stato_id = (SELECT st_validata FROM tmp_coq)
-      WHERE id = (SELECT contabile_id FROM tmp_coq_dist) $$,
+  $$ SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+           jsonb_build_object('stato_id', (SELECT st_validata FROM tmp_coq)),
+           jsonb_build_object('id', (SELECT contabile_id FROM tmp_coq_dist))) $$,
   'P0001',
   NULL,
   'Validare con un totale dichiarato che non quadra e'' rifiutato'
@@ -138,9 +139,9 @@ SELECT d.contabile_id, 40.00, c.st_scartata, '{"test_scope":"pgtap_contabili_ori
   FROM tmp_coq_dist d, tmp_coq c;
 
 SELECT lives_ok(
-  $$ UPDATE pagamenti.vendite_contabili
-        SET stato_id = (SELECT st_validata FROM tmp_coq)
-      WHERE id = (SELECT contabile_id FROM tmp_coq_dist) $$,
+  $$ SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+           jsonb_build_object('stato_id', (SELECT st_validata FROM tmp_coq)),
+           jsonb_build_object('id', (SELECT contabile_id FROM tmp_coq_dist))) $$,
   'La quadratura conta anche le righe SCARTATE: quel denaro e'' arrivato comunque'
 );
 
@@ -149,24 +150,25 @@ SELECT lives_ok(
 -- ============================================================
 CREATE TEMP TABLE tmp_coq_libera AS
 WITH ins AS (
-  INSERT INTO pagamenti.vendite_contabili
-    (codice, centro_riscossione_id, data_contabile, data_registrazione, origine, meta)
-  SELECT 'COQ_LIB_' || to_char(clock_timestamp(), 'YYMMDDHH24MISSMS'),
-         c.centro_id, script.fn_data_operativa() + 2, script.fn_data_operativa(), 'MANUALE',
-         '{"test_scope":"pgtap_contabili_origine"}'::jsonb
+  SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+           jsonb_build_object(
+             'centro_riscossione_id', c.centro_id,
+             'data_contabile', script.fn_data_operativa() + 2,
+             'data_registrazione', script.fn_data_operativa(),
+             'origine', 'MANUALE',
+             'meta', '{"test_scope":"pgtap_contabili_origine"}'::jsonb)) AS riga
     FROM tmp_coq c
-  RETURNING id
 )
-SELECT id AS contabile_id FROM ins;
+SELECT (riga ->> 'id')::bigint AS contabile_id FROM ins;
 
 INSERT INTO pagamenti.vendite_contabili_righe (contabile_id, importo, stato_id, motivo_sospeso, meta)
 SELECT d.contabile_id, 7.00, c.st_sospesa, 'in attesa', '{"test_scope":"pgtap_contabili_origine"}'::jsonb
   FROM tmp_coq_libera d, tmp_coq c;
 
 SELECT lives_ok(
-  $$ UPDATE pagamenti.vendite_contabili
-        SET stato_id = (SELECT st_validata FROM tmp_coq)
-      WHERE id = (SELECT contabile_id FROM tmp_coq_libera) $$,
+  $$ SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+           jsonb_build_object('stato_id', (SELECT st_validata FROM tmp_coq)),
+           jsonb_build_object('id', (SELECT contabile_id FROM tmp_coq_libera))) $$,
   'Senza totale dichiarato non si controlla niente: sul manuale e'' facoltativo'
 );
 
@@ -179,7 +181,7 @@ CREATE TEMP TABLE tmp_coq_op AS
 SELECT set_config('app.jwt_user', 'pgtap_operatore_anna', true) AS ignora;
 
 CREATE TEMP TABLE tmp_coq_anna AS
-SELECT pagamenti.fn_get_or_create_vendite_contabile(
+SELECT dbops.fn_pgtap_apri_distinta(
            p_centro_riscossione_id => (SELECT centro_id FROM tmp_coq),
            p_data_contabile        => script.fn_data_operativa() + 3,
            p_origine               => 'MANUALE') AS id;
@@ -187,7 +189,7 @@ SELECT pagamenti.fn_get_or_create_vendite_contabile(
 SELECT set_config('app.jwt_user', 'pgtap_operatore_marco', true);
 
 CREATE TEMP TABLE tmp_coq_marco AS
-SELECT pagamenti.fn_get_or_create_vendite_contabile(
+SELECT dbops.fn_pgtap_apri_distinta(
            p_centro_riscossione_id => (SELECT centro_id FROM tmp_coq),
            p_data_contabile        => script.fn_data_operativa() + 3,
            p_origine               => 'MANUALE') AS id;
@@ -204,20 +206,21 @@ SELECT isnt(
 -- ============================================================
 CREATE TEMP TABLE tmp_coq_gen AS
 WITH ins AS (
-  INSERT INTO pagamenti.vendite_contabili
-    (codice, centro_riscossione_id, data_contabile, data_registrazione, stato_id, origine, meta)
-  SELECT 'COQ_GEN2_' || to_char(clock_timestamp(), 'YYMMDDHH24MISSMS'),
-         c.centro_id, script.fn_data_operativa() + 4, script.fn_data_operativa(), c.st_validata, 'GENERATA',
-         '{"test_scope":"pgtap_contabili_origine"}'::jsonb
+  SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+           jsonb_build_object(
+             'centro_riscossione_id', c.centro_id,
+             'data_contabile', script.fn_data_operativa() + 4,
+             'data_registrazione', script.fn_data_operativa(),
+             'stato_id', c.st_validata, 'origine', 'GENERATA',
+             'meta', '{"test_scope":"pgtap_contabili_origine"}'::jsonb)) AS riga
     FROM tmp_coq c
-  RETURNING id
 )
-SELECT id AS contabile_id FROM ins;
+SELECT (riga ->> 'id')::bigint AS contabile_id FROM ins;
 
 SELECT throws_ok(
-  $$ UPDATE pagamenti.vendite_contabili
-        SET stato_id = (SELECT st_bozza FROM tmp_coq)
-      WHERE id = (SELECT contabile_id FROM tmp_coq_gen) $$,
+  $$ SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+           jsonb_build_object('stato_id', (SELECT st_bozza FROM tmp_coq)),
+           jsonb_build_object('id', (SELECT contabile_id FROM tmp_coq_gen))) $$,
   'P0001',
   NULL,
   'Una distinta non manuale non si riapre: la matrice lo ammette, il guard no'

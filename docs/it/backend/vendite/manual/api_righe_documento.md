@@ -194,7 +194,7 @@ portava la posizione, con un verbo che il database ha ritirato il 2026-12-10
   numeri: le altre righe non si muovono e i buchi della numerazione restano;
 - **Header** `Idempotency-Key` come ogni `POST` (`handle_post_json`);
 - **Errori**: documento inesistente o fuori perimetro → 404 del documento; riga
-  di un altro documento → 404 (`E_PREV_RIGA_NOT_FOUND` sul preventivo; sugli
+  di un altro documento → 404 (`E_PREVENTIVO_RIGA_NON_TROVATA` sul preventivo; sugli
   altri tre il codice del documento, `E_ORD_NOT_FOUND`, `E_DDT_NOT_FOUND`,
   `E_RESO_NOT_FOUND`, come in ogni scrittura di riga);
   prima riga della sezione verso l'alto, o ultima verso il basso → 409

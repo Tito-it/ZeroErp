@@ -1,0 +1,55 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE UTILITY APERTE ALL'ISCRIZIONE TORNANO DELL'APP: IL COMMENT LO DICE
+#   anagrafiche.fn_utility_aperte_iscrizione: solo il COMMENT.
+#   Brief: brief-db-revisione-anagrafiche-fix §5 D12, §7.6 (R-DB-ISCR).
+#
+# -- PERCHE' --------------------------------------------------------------
+#   20261214-47 l'ha chiusa all'app: nel catalogo la chiama solo il verbo
+#   della domanda. Il modulo della porta pero' la legge per nome dal backend,
+#   prima che la domanda esista, e la domanda e' una scrittura: non la
+#   sostituisce. Il GRANT sta in 90_end/20261214-64. Il COMMENT dice il
+#   motivo, perche' chi rifa' il censimento sul solo catalogo non la
+#   richiuda. Il corpo non cambia.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261214-63-comment-utility-aperte-iscrizione-resta-dell-app-mctit.yaml
+
+  - changeSet:
+      id: 20261214-63-comment-utility-aperte-iscrizione-resta-dell-app
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        COMMENT di anagrafiche.fn_utility_aperte_iscrizione: resta eseguibile dall'app, e il perche'.
+        Brief: brief-db-revisione-anagrafiche-fix §5 D12.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION anagrafiche.fn_utility_aperte_iscrizione(anagrafiche.emittenti_fiscali_utilities.emittente_soggetto_ruolo_id%TYPE) IS
+                'Le utility che un''azienda apre a chi si iscrive da se'' dalle sue porte
+              (anagrafiche.emittenti_fiscali_utilities.aperta_iscrizione), in ordine di descrizione: nessuna riga vuol
+              dire iscrizione chiusa, una sola e'' l''utility del conto senza scelta. Nessuna chiede il PDP, per i guard
+              della riga e dell''utility. Azienda NULL o non positiva: E_SCRIPT_CHIAMATA_NON_VALIDA. Si chiama anche da
+              una sessione senza utente, dopo script.fn_porta_dell_indirizzo. Resta eseguibile dall''app: la legge il
+              modulo d''iscrizione della porta per proporre le utility prima che la domanda esista, e la legge
+              anagrafiche.fn_registra_iscrizione per giudicare la scelta. Gira coi diritti di chi la chiama e non da''
+              dati di clienti.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION anagrafiche.fn_utility_aperte_iscrizione(anagrafiche.emittenti_fiscali_utilities.emittente_soggetto_ruolo_id%TYPE) IS
+                'Le utility che un''azienda apre a chi si iscrive da se'' dalle sue porte (anagrafiche.emittenti_fiscali_utilities.aperta_iscrizione), in ordine di descrizione: nessuna riga vuol dire iscrizione chiusa, una sola e'' l''utility del conto senza scelta. Nessuna chiede il PDP, per i guard della riga e dell''utility. Azienda NULL o non positiva: E_SCRIPT_CHIAMATA_NON_VALIDA. Si chiama anche da una sessione senza utente, come il modulo d''iscrizione, dopo script.fn_porta_dell_indirizzo.';

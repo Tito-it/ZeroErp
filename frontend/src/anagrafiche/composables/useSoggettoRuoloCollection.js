@@ -74,6 +74,10 @@ export function useSoggettoRuoloCollection(config) {
     messages,
     onSaved,
     formDaConfrontare = () => null,
+    // Getter della cosa che chi ospita il drawer ha GIA' aperta, `{tipo, id}`
+    // o null: il gesto del toast verso di lei non compare (`useApiHandler`,
+    // opzione `bersaglioAperto`; D-RS-4, 2026-12-13).
+    bersaglioAperto = () => null,
   } = config
 
   // `campiErrati`: i campi che il backend (o il DB) indica da correggere
@@ -182,7 +186,7 @@ export function useSoggettoRuoloCollection(config) {
     if (formMode.value === 'edit' && editId) {
       const result = await execute(
         () => apiFor('update')(ownerId(), editId, buildUpdatePayload()),
-        { successMessage: messages.saved },
+        { successMessage: messages.saved, bersaglioAperto: bersaglioAperto() },
       )
       if (result === null) return
     } else {
@@ -193,7 +197,7 @@ export function useSoggettoRuoloCollection(config) {
       }
       const result = await execute(
         () => apiFor('create')(ownerId(), payload),
-        { successMessage: messages.created },
+        { successMessage: messages.created, bersaglioAperto: bersaglioAperto() },
       )
       if (result === null) return
     }
@@ -210,7 +214,10 @@ export function useSoggettoRuoloCollection(config) {
   //        ricaricata e `onSaved`. Ritorna il risultato di `execute` (null se
   //        fallita). La sede unica dei due gesti (regola del 2).
   async function eseguiSuRiga(action, item, successMessage) {
-    const result = await execute(() => apiFor(action)(ownerId(), item.id), { successMessage })
+    const result = await execute(
+      () => apiFor(action)(ownerId(), item.id),
+      { successMessage, bersaglioAperto: bersaglioAperto() },
+    )
     if (result !== null) {
       await loadList()
       onSaved?.()

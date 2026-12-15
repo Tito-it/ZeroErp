@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Tid (Michele Carlo Titini)
 // Doc: JavaScript
-// Scopo: Fissa la RICERCA LIBERA dei quattro store di pagamenti scritti a mano
-//        (distinte, coda righe, rate fuori capienza, eccedenze — brief-be-
-//        ricerca-full-liste-residue §5.3): la `search` viaggia con la regola di
+// Scopo: Fissa la RICERCA LIBERA delle liste di pagamenti: i quattro store
+//        scritti a mano (distinte, coda righe, rate fuori capienza, eccedenze
+//        — brief-be-ricerca-full-liste-residue §5.3) e quello degli incassi da
+//        risolvere, che nasce da `createListaStore`: la `search` viaggia con la regola di
 //        `useListaStoreCore.paramsFiltro` (termine `trim`, da 3 caratteri), e
 //        lo store dichiara `ricercaFull` (`null` alla nascita), la chiave che
 //        `FiltriLista` legge per rendere o no la casella.
@@ -12,7 +13,7 @@
 //       casella a video avrebbe cercato senza che la lista cambiasse, e nessun
 //       test l'avrebbe visto. Le api sono spie che rispondono l'envelope vuoto.
 //
-// Indice test (per ciascuno dei quattro store):
+// Indice test (per ciascuno dei cinque store):
 //  1. `ricercaFull` nasce `null`
 //  2. 1-2 caratteri: la fetch parte, senza `search`
 //  3. da 3 caratteri: `search` viaggia, trimmata
@@ -32,6 +33,7 @@ vi.mock('../api/pagamenti', () => {
     listCodaRighe: vuota(),
     listRateFuoriCapienza: vuota(),
     listEccedenze: vuota(),
+    listIncassiDaRisolvere: vuota(),
   }
 })
 
@@ -40,12 +42,14 @@ import { useDistinteStore } from './distinte'
 import { useCodaRigheStore } from './codaRighe'
 import { useRateFuoriCapienzaStore } from './rateFuoriCapienza'
 import { useEccedenzeStore } from './eccedenze'
+import { useIncassiDaRisolvereStore } from './incassiDaRisolvere'
 
 const CASI = [
   ['distinte', useDistinteStore, 'listDistinte'],
   ['codaRighe', useCodaRigheStore, 'listCodaRighe'],
   ['rateFuoriCapienza', useRateFuoriCapienzaStore, 'listRateFuoriCapienza'],
   ['eccedenze', useEccedenzeStore, 'listEccedenze'],
+  ['incassiDaRisolvere', useIncassiDaRisolvereStore, 'listIncassiDaRisolvere'],
 ]
 
 // Gli store sono per scheda (`storeDellaScheda`, giro 5 di

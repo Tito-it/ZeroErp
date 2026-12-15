@@ -30,6 +30,7 @@
 | CHECK | chk_token_monouso_veste_con_credenziale |  |
 | FOREIGN KEY | fk_config_token_monouso_auth_user | auth_user_id |
 | FOREIGN KEY | fk_token_monouso_iscrizione | iscrizione_id |
+| FOREIGN KEY | fk_token_monouso_tipi_token_monouso | tipo |
 | FOREIGN KEY | fk_token_monouso_veste_della_credenziale | identita_id, auth_user_id |
 | PRIMARY KEY | token_monouso_pkey | id |
 | UNIQUE | uq_token_monouso_token_hash | token_hash |

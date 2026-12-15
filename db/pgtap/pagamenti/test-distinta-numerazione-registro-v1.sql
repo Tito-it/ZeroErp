@@ -22,7 +22,7 @@
 -- 14) La composizione si prova sui VALORI: DIS-ACME-2026-0000001
 -- 15) ⛔ UPDATE che sposta una distinta di B sul canale di A -> rifiuto (livello 1)
 -- 16) ⛔ La colonna e' NOT NULL: e' il vincolo che parla su un UPDATE a NULL
--- 17) ⛔ UPDATE … SET emittente = NULL -> rifiutato, il trigger NON ri-riempie dalla sessione
+-- 17) ⛔ UPDATE … SET emittente = NULL -> rifiutato dal lucchetto, il trigger NON ri-riempie dalla sessione
 -- 18) ⭐ D3: l'operatore di A NON vede la distinta senza canale di B
 -- 19) ⭐ ...e nemmeno le sue righe: il ramo «senza canale = di tutti» non esiste piu'
 --
@@ -39,8 +39,11 @@
 --    l'elenco delle tre madri per nome, e il 13 e' il suo gemello «esiste»:
 --    un quarto scrittore fa rosso, e si dichiara aggiungendolo all'elenco;
 --  - i test 18/19 sono il verso di §3.3 del brief: cio' che oggi si vede
---    diversamente, ed e' voluto. Correzione e sistemazione NON stanno qui:
+--    diversamente, ed e' voluto. Ripensamento e sistemazione NON stanno qui:
 --    le loro fixture esistono gia' nei file delle madri e si asseriscono li'.
+--
+-- rev 2026-12-14 (brief-db-revisione-pagamenti, giro 2b): la distinta di
+--   correzione esce; la terza madre e' il ripensamento, pagamenti.fn_ripensa_righe.
 --
 -- ⚠️ Nessun test sui trigger GENERATI dall'automazione (require_attivo sul
 --    registro): nome hashato, e su dev arrivano coi job pgAgent. Sono
@@ -229,7 +232,7 @@ SELECT is(
 -- 4) ⭐ Manuale CON canale di B: la forma, e le tre colonne insieme
 -- ============================================================
 CREATE TEMP TABLE tmp_dist_b1 AS
-SELECT pagamenti.fn_get_or_create_vendite_contabile(
+SELECT dbops.fn_pgtap_apri_distinta(
            p_centro_riscossione_id => (SELECT centro_banca FROM tmp_ab),
            p_data_contabile        => script.fn_data_operativa(),
            p_data_registrazione    => script.fn_data_operativa(),
@@ -257,7 +260,7 @@ SELECT is(
 -- ⚠️ data_contabile DIVERSA nello stesso anno: cosi' la chiave di riuso non
 --   ridà la testata di prima, e nasce davvero una seconda distinta.
 CREATE TEMP TABLE tmp_dist_b2 AS
-SELECT pagamenti.fn_get_or_create_vendite_contabile(
+SELECT dbops.fn_pgtap_apri_distinta(
            p_centro_riscossione_id => (SELECT centro_banca FROM tmp_ab),
            p_data_contabile        => script.fn_data_operativa() - 1,
            p_data_registrazione    => script.fn_data_operativa(),
@@ -280,7 +283,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
     (SELECT a_user FROM tmp_ab)); END $ctx$;
 
 CREATE TEMP TABLE tmp_dist_a1 AS
-SELECT pagamenti.fn_get_or_create_vendite_contabile(
+SELECT dbops.fn_pgtap_apri_distinta(
            p_centro_riscossione_id => (SELECT centro_banca FROM tmp_ab),
            p_data_contabile        => script.fn_data_operativa(),
            p_data_registrazione    => script.fn_data_operativa(),
@@ -309,7 +312,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
     (SELECT b_user FROM tmp_ab)); END $ctx$;
 
 CREATE TEMP TABLE tmp_dist_anni AS
-SELECT pagamenti.fn_get_or_create_vendite_contabile(
+SELECT dbops.fn_pgtap_apri_distinta(
            p_centro_riscossione_id => (SELECT centro_banca FROM tmp_ab),
            p_data_contabile        => make_date((SELECT anno_corrente FROM tmp_costanti) - 1, 12, 31),
            p_data_registrazione    => script.fn_data_operativa(),
@@ -317,7 +320,7 @@ SELECT pagamenti.fn_get_or_create_vendite_contabile(
            p_codice_stato_interno  => 'BOZZA',
            p_meta                  => jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti)),
            p_origine               => 'MANUALE') AS id_dicembre,
-       pagamenti.fn_get_or_create_vendite_contabile(
+       dbops.fn_pgtap_apri_distinta(
            p_centro_riscossione_id => (SELECT centro_banca FROM tmp_ab),
            p_data_contabile        => make_date((SELECT anno_corrente FROM tmp_costanti), 1, 2),
            p_data_registrazione    => script.fn_data_operativa(),
@@ -341,13 +344,16 @@ SELECT is(
 -- ============================================================
 CREATE TEMP TABLE tmp_dist_b_cassa AS
 WITH ins AS (
-  INSERT INTO pagamenti.vendite_contabili
-      (centro_riscossione_id, data_contabile, data_registrazione, stato_id, origine, meta)
-  SELECT ab.centro_cassa, script.fn_data_operativa(), script.fn_data_operativa(), ab.stato_bozza, 'MANUALE',
-         jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
+  SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+           jsonb_build_object(
+             'centro_riscossione_id', ab.centro_cassa,
+             'data_contabile', script.fn_data_operativa(),
+             'data_registrazione', script.fn_data_operativa(),
+             'stato_id', ab.stato_bozza, 'origine', 'MANUALE',
+             'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti)))) AS riga
     FROM tmp_ab ab
-  RETURNING id, emittente_soggetto_ruolo_id, codice
-) SELECT * FROM ins;
+) SELECT r.id, r.emittente_soggetto_ruolo_id, r.codice
+    FROM ins, jsonb_populate_record(NULL::pagamenti.vendite_contabili, ins.riga) r;
 
 SELECT is(
   (SELECT emittente_soggetto_ruolo_id FROM tmp_dist_b_cassa),
@@ -366,9 +372,11 @@ SELECT set_config('app.current_user_id', '', true);
 
 SELECT throws_like(
   format(
-    $sql$INSERT INTO pagamenti.vendite_contabili
-            (centro_riscossione_id, data_contabile, data_registrazione, stato_id, origine)
-         VALUES (%s, script.fn_data_operativa(), script.fn_data_operativa(), %s, 'MANUALE')$sql$,
+    $sql$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+            jsonb_build_object('centro_riscossione_id', %s,
+                               'data_contabile', script.fn_data_operativa(),
+                               'data_registrazione', script.fn_data_operativa(),
+                               'stato_id', %s, 'origine', 'MANUALE'))$sql$,
     (SELECT centro_cassa FROM tmp_ab), (SELECT stato_bozza FROM tmp_ab)),
   '%indicare l''emittente%',
   '9) Senza canale e senza emittente in sessione: E_CONTABILE_EMITTENTE_OBBLIGATORIO, con la frase per il form'
@@ -382,10 +390,13 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
 -- ============================================================
 SELECT throws_like(
   format(
-    $sql$INSERT INTO pagamenti.vendite_contabili
-            (centro_riscossione_id, emittente_soggetto_ruolo_id, ente_incasso_id,
-             data_contabile, data_registrazione, stato_id, origine)
-         VALUES (%s, %s, %s, script.fn_data_operativa(), script.fn_data_operativa(), %s, 'MANUALE')$sql$,
+    $sql$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+            jsonb_build_object('centro_riscossione_id', %s,
+                               'emittente_soggetto_ruolo_id', %s,
+                               'ente_incasso_id', %s,
+                               'data_contabile', script.fn_data_operativa(),
+                               'data_registrazione', script.fn_data_operativa(),
+                               'stato_id', %s, 'origine', 'MANUALE'))$sql$,
     (SELECT centro_banca FROM tmp_ab), (SELECT a_sr FROM tmp_ab),
     (SELECT ente_b FROM tmp_enti), (SELECT stato_bozza FROM tmp_ab)),
   '%non di %',
@@ -397,13 +408,17 @@ SELECT throws_like(
 -- ============================================================
 CREATE TEMP TABLE tmp_dist_ko AS
 WITH ins AS (
-  INSERT INTO pagamenti.vendite_contabili
-      (codice, centro_riscossione_id, data_contabile, data_registrazione, stato_id, origine, meta)
-  SELECT 'PGTAP-DIS-KO', ab.centro_cassa, script.fn_data_operativa(), script.fn_data_operativa(), ab.stato_bozza, 'MANUALE',
-         jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
+  SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+           jsonb_build_object(
+             'codice', 'PGTAP-DIS-KO',
+             'centro_riscossione_id', ab.centro_cassa,
+             'data_contabile', script.fn_data_operativa(),
+             'data_registrazione', script.fn_data_operativa(),
+             'stato_id', ab.stato_bozza, 'origine', 'MANUALE',
+             'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti)))) AS riga
     FROM tmp_ab ab
-  RETURNING id, codice, registro_id, anno, emittente_soggetto_ruolo_id
-) SELECT * FROM ins;
+) SELECT r.id, r.codice, r.registro_id, r.anno, r.emittente_soggetto_ruolo_id
+    FROM ins, jsonb_populate_record(NULL::pagamenti.vendite_contabili, ins.riga) r;
 
 SELECT is(
   (SELECT concat_ws('|', codice, registro_id IS NULL, anno IS NULL,
@@ -432,7 +447,7 @@ SELECT is(
      FROM tmp_madri
     WHERE fn IN ('pagamenti.fn_get_or_create_vendite_contabile',
                  'pagamenti.fn_conferma_sistemazione',
-                 'pagamenti.fn_crea_distinta_correzione')
+                 'pagamenti.fn_ripensa_righe')
       AND passa_codice),
   '',
   '12) Nessuna delle tre madri passa `codice` nell''INSERT: il numero ha una sede sola (D5)'
@@ -440,7 +455,7 @@ SELECT is(
 
 SELECT is(
   (SELECT string_agg(fn, ', ' ORDER BY fn) FROM tmp_madri WHERE inserisce),
-  'pagamenti.fn_conferma_sistemazione, pagamenti.fn_crea_distinta_correzione, pagamenti.fn_get_or_create_vendite_contabile',
+  'pagamenti.fn_conferma_sistemazione, pagamenti.fn_get_or_create_vendite_contabile, pagamenti.fn_ripensa_righe',
   '13) Le tre madri sono le UNICHE funzioni che inseriscono distinte: un quarto scrittore fa rosso e si dichiara qui'
 );
 
@@ -458,7 +473,8 @@ SELECT is(
 -- ============================================================
 SELECT throws_like(
   format(
-    $sql$UPDATE pagamenti.vendite_contabili SET ente_incasso_id = %s WHERE id = %s$sql$,
+    $sql$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+            jsonb_build_object('ente_incasso_id', %s), jsonb_build_object('id', %s))$sql$,
     (SELECT ente_a FROM tmp_enti), (SELECT id FROM tmp_dist_b1)),
   '%non di %',
   '15) Un UPDATE che sposta la distinta di B sul canale di A e'' rifiutato: il canale deve essere dell''emittente della riga'
@@ -467,31 +483,32 @@ SELECT throws_like(
 -- ============================================================
 -- 16/17) ⛔ L'emittente a NULL: il trigger NON ri-riempie, e qualcuno rifiuta
 -- ============================================================
--- ⚠️ Chi rifiuta dipende da chi scrive: come applicazione la WITH CHECK della
---   policy scatta PRIMA del NOT NULL (fn_scope_ef_whitelist_via_sr con NULL e'
---   false: 42501), come proprietario parla il NOT NULL (23502). Un
---   throws_ok su un solo SQLSTATE sarebbe verde per un runner e rosso per
---   l'altro. ⇒ Il vincolo si asserisce sulla STRUTTURA (16), e la sostanza —
---   l'UPDATE non passa e la colonna non viene ri-riempita in silenzio dalla
---   sessione — si misura catturando i due soli esiti leciti (17).
+-- ⚠️ L'azienda e' dell'identita' della distinta: il lucchetto di colonna (a03)
+--   parla prima del NOT NULL e prima della policy, per qualunque runner, e
+--   l'app la testata non la scrive (la fixture si). ⇒ Il vincolo si asserisce
+--   sulla STRUTTURA (16), e la sostanza — l'UPDATE non passa e la colonna non
+--   viene ri-riempita in silenzio dalla sessione — dal codice del rifiuto (17).
 SELECT col_not_null('pagamenti', 'vendite_contabili', 'emittente_soggetto_ruolo_id',
   '16) emittente_soggetto_ruolo_id e'' NOT NULL: e'' il vincolo che parla su un UPDATE a NULL');
 
 DO $$
+DECLARE
+    v_codice text;
 BEGIN
-    UPDATE pagamenti.vendite_contabili
-       SET emittente_soggetto_ruolo_id = NULL
-     WHERE id = (SELECT id FROM tmp_dist_b1);
+    PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+        jsonb_build_object('emittente_soggetto_ruolo_id', NULL),
+        jsonb_build_object('id', (SELECT id FROM tmp_dist_b1)));
     PERFORM set_config('pgtap.emittente_null', 'PASSATO', true);
 EXCEPTION
-    WHEN not_null_violation OR insufficient_privilege THEN
-        PERFORM set_config('pgtap.emittente_null', 'RIFIUTATO:' || SQLSTATE, true);
+    WHEN OTHERS THEN
+        GET STACKED DIAGNOSTICS v_codice = CONSTRAINT_NAME;
+        PERFORM set_config('pgtap.emittente_null', 'RIFIUTATO:' || COALESCE(NULLIF(v_codice, ''), SQLSTATE), true);
 END $$;
 
-SELECT matches(
+SELECT is(
   current_setting('pgtap.emittente_null', true),
-  '^RIFIUTATO:(23502|42501)$',
-  '17) UPDATE … SET emittente = NULL e'' rifiutato (NOT NULL o WITH CHECK): il trigger non ri-riempie dalla sessione'
+  'RIFIUTATO:E_CONTABILE_IDENTITA_IMMUTABILE',
+  '17) UPDATE … SET emittente = NULL e'' rifiutato dal lucchetto dell''identita'': il trigger non ri-riempie dalla sessione'
 );
 
 -- ============================================================

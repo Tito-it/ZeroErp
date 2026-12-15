@@ -5,12 +5,15 @@
 # Scopo: Presidi sul DATABASE PROVVISTO per il seguito del terzo collaudo
 #        in-app (D20, brief-db-validata-e-registrazione-tardiva §5): la terna
 #        del verbo «valida» e le righe per stato nel dettaglio, i fatti della
-#        testata nella coda, le scartate fuori di default e contate, e la
-#        registrazione TARDIVA provata PER INTERO — service → madre → guard →
-#        ricevuta — contro il database vero.
+#        testata nella coda, le scartate fuori di default e contate, e — dal
+#        giro 2b della revisione pagamenti — la REGISTRAZIONE che chiude
+#        sempre, il RIPENSAMENTO e la CHIUSURA DELLO SCARTO provati PER
+#        INTERO — service → verbo → guard → ricevuta — contro il database vero.
+#        ⛔ La registrazione TARDIVA e' uscita col giro 2b: il nome del file
+#        e' rimasto.
 # Note: ⚠️ I mock non vedono l'SQL: un nome di colonna sbagliato nella
-#       LATERAL della check o un parametro rinominato sulla madre e' un 500
-#       sul primo «Abbina e registra», non un test rosso. Qui si parla col
+#       LATERAL della check o un parametro rinominato su un verbo e' un 500
+#       sul primo «Ripensa», non un test rosso. Qui si parla col
 #       database vero, in transazione ANNULLATA e col contesto dell'operatore
 #       dell'azienda COSTRUITA dalla fixture (regola zero: il mondo si
 #       costruisce, non si cerca — la stessa forma del pgTAP della madre).
@@ -24,9 +27,18 @@ Indice test eseguiti:
 4)  DettaglioTests.test_il_catalogo_marca_registrabile_lo_stato_in_cui_si_entra_validando
 5)  CodaTests.test_la_coda_porta_i_fatti_della_testata
 6)  ScartateTests.test_le_scartate_sono_fuori_di_default_e_contate
-7)  TardivaTests.test_la_madre_si_pianifica
-8)  TardivaTests.test_la_tardiva_per_intero_sotto_una_distinta_registrata
-9)  TardivaTests.test_sotto_una_validata_e_un_rifiuto_409_non_un_esito
+7)  RegistrazioneTests.test_l_anteprima_dichiara_cio_che_il_verbo_registra
+8)  RegistrazioneTests.test_una_dichiarazione_superata_e_un_rifiuto_409
+9)  RegistrazioneTests.test_sotto_una_registrata_le_righe_non_si_toccano
+9a) RipensamentoTests.test_il_ripensamento_per_intero
+9a-bis) RipensamentoTests.test_si_forza_la_sola_destinazione_senza_spazio
+9b) RipensamentoTests.test_la_superficie_delle_azioni
+9b-bis) RipensamentoTests.test_una_riga_assente_dalla_superficie_esce_spenta
+9c) RipensamentoTests.test_lo_scarto_si_chiude_una_volta
+9d) TestataTests.test_la_modifica_della_testata_passa_dal_verbo
+9e) IncassiDaRisolvereTests.test_dopo_la_registrazione_restano_la_sospesa_e_la_scartata
+9f) IncassiDaRisolvereTests.test_il_filtro_e_la_ricerca
+9g) IncassiDaRisolvereTests.test_la_scartata_chiusa_e_la_sospesa_ripensata_escono
 10) AnnullataTests.test_le_righe_di_un_annullata_escono_dalla_coda
 11) AnnullataTests.test_nel_drawer_restano_e_si_leggono_soltanto
 12) AnnullataTests.test_una_distinta_non_manuale_non_si_annulla
@@ -61,9 +73,9 @@ _FIXTURE_MONDO: tuple[str | ContestoSu, ...] = (
     SELECT m.* FROM dbops.fn_pgtap_crea_emittente_operatore() m
     """,
     ContestoSu("_mondo"),
-    # Dal giro 9 (brief-db-porte-aperte-dalla-sola-guc §11) la registrazione
-    # tardiva chiede l'azione dell'endpoint, `registra_distinta`: il test la
-    # da' al suo operatore, come la darebbe il pannello dei permessi.
+    # Registrare, ripensare e chiudere lo scarto chiedono l'azione
+    # dell'endpoint, `registra_distinta`: il test la da' al suo operatore,
+    # come la darebbe il pannello dei permessi.
     """
     SELECT dbops.fn_pgtap_concedi_azione((SELECT auth_user_id FROM _mondo), 'registra_distinta')
     """,
@@ -72,7 +84,7 @@ _FIXTURE_MONDO: tuple[str | ContestoSu, ...] = (
     SELECT c.* FROM dbops.fn_pgtap_crea_cliente_ba('validata e tardiva') c
     """,
     # Una fattura F con DUE rate: R1 da 100 (la riga abbinata la riempie), R2
-    # da 200 (lo spazio per la tardiva).
+    # da 200 (lo spazio dove il ripensamento porta la sospesa).
     """
     CREATE TEMP TABLE _fat_vt AS
     WITH ins AS (
@@ -96,17 +108,16 @@ _FIXTURE_MONDO: tuple[str | ContestoSu, ...] = (
     )
     SELECT * FROM ins
     """,
+    # ⭐ La distinta MANUALE in bozza si apre dal VERBO dell'operatore
+    #    (R-G2a-6): e' la stessa porta del service, non una scrittura di lato.
     """
     CREATE TEMP TABLE _dist_vt AS
-    SELECT pagamenti.fn_get_or_create_vendite_contabile(
+    SELECT pagamenti.fn_apri_distinta(
         p_centro_riscossione_id => (SELECT c.id FROM pagamenti.centri_riscossione c
                                      WHERE c.attivo IS TRUE AND c.codice_interno = 'BANCA'
                                      ORDER BY c.id LIMIT 1),
         p_data_contabile        => script.fn_data_operativa(),
-        p_data_registrazione    => script.fn_data_operativa(),
-        p_codice_stato_interno  => 'BOZZA',
-        p_meta                  => '{"test_scope": "be_validata_tardiva"}'::jsonb,
-        p_origine               => 'MANUALE'
+        p_data_registrazione    => script.fn_data_operativa()
     ) AS contabile_id
     """,
 )
@@ -262,8 +273,8 @@ class DettaglioTests(_DbTestCase):
 
 class CodaTests(_DbTestCase):
     # Scopo: BE-4 — la riga della coda porta stato, finalita' e «registrata»
-    #        della sua distinta: e' da qui che il frontend sceglie fra «Abbina»
-    #        e «Abbina e registra».
+    #        della sua distinta: e' da qui che il frontend sa se la riga si
+    #        lavora ancora o e' gia' registrata.
     def test_la_coda_porta_i_fatti_della_testata(self):
         colonne = self._colonne(f"{repo_mod._RIGA_CODA_SELECT} WHERE r.id = %s", [-1])
         for nome in _COLONNE_TESTATA_CODA:
@@ -290,84 +301,386 @@ class ScartateTests(_DbTestCase):
         self.assertEqual(mostrate["scartate_count"], 0)
 
 
-class TardivaTests(_DbTestCase):
-    # Scopo: la chiamata alla madre si PIANIFICA — parametri nominati e arita'
-    #        come li dichiara la funzione. Un nome rinominato qui e' un 500 sul
-    #        primo «Abbina e registra», e i mock non lo vedono.
-    def test_la_madre_si_pianifica(self):
-        def _prova(cur):
-            cur.execute(f"EXPLAIN {repo_mod._POSTA_RIGA_TARDIVA}", [-1, -1, -1, None, False, None])
-            return cur.fetchall()
-        piano = self._con_operatore(_prova)
-        self.assertTrue(piano)
+# Scopo: valida la distinta e la registra con la dichiarazione che
+#        l'anteprima ha appena mostrato. Consegna `(anteprima, ricevuta)`.
+def _valida_e_registra(contabile_id: int) -> tuple[dict, dict]:
+    pagamenti_service.cambia_stato_distinta(contabile_id, {"nuovo_stato": "VALIDATA"})
+    anteprima = pagamenti_service.anteprima_registrazione(contabile_id)
+    dichiarazione = {
+        campo: anteprima[campo]
+        for campo in ("righe_abbinate", "totale_abbinate", "righe_sospese", "totale_sospese")
+    }
+    return anteprima, dict(pagamenti_service.registra_distinta(contabile_id, dichiarazione))
 
-    # Scopo: ⭐ D20-b PER INTERO dal backend: validata, registrata, poi la
-    #        sospesa si «abbina e registra» dal service — movimento nato, riga
-    #        POSTATA, distinta ancora CHIUSA con la conferma INVARIATA, somma
-    #        delle righe invariata, e nel dettaglio di una CHIUSA la terna del
-    #        verbo «valida» e' azzerata (VALIDATA non e' fra le uscite).
-    def test_la_tardiva_per_intero_sotto_una_distinta_registrata(self):
+
+# Scopo: lo stato di una riga, dal catalogo.
+def _stato_riga(cur, riga_id: int) -> str:
+    cur.execute(
+        "SELECT rs.codice_interno FROM pagamenti.vendite_contabili_righe r "
+        "JOIN pagamenti.vendite_contabili_righe_stati rs ON rs.id = r.stato_id "
+        "WHERE r.id = %s",
+        [riga_id],
+    )
+    return cur.fetchone()[0]  # type: ignore[index]
+
+
+class RegistrazioneTests(_DbTestCase):
+    # Scopo: ⭐ R-G2b-1 PER INTERO: la dichiarazione dell'anteprima e' quella
+    #        che il verbo verifica — se le due letture divergessero, la
+    #        registrazione verrebbe rifiutata su numeri che l'operatore ha
+    #        visto. E la registrazione CHIUDE SEMPRE: l'abbinata e' POSTATA,
+    #        la sospesa diventa DA_ATTRIBUIRE, la scartata resta.
+    def test_l_anteprima_dichiara_cio_che_il_verbo_registra(self):
+        def _prova(cur):
+            m = _monta(cur, con_riga_da_lavorare=False)
+            anteprima, ricevuta = _valida_e_registra(m["contabile_id"])
+            dopo = pagamenti_service.get_distinta(m["contabile_id"])["distinta"]
+            stati = {et: _stato_riga(cur, rid) for et, rid in m["righe"].items()}
+            return m, anteprima, ricevuta, dopo, stati
+        m, anteprima, ricevuta, dopo, stati = self._con_operatore(_prova)
+        self.assertEqual(
+            (anteprima["righe_abbinate"], Decimal(str(anteprima["totale_abbinate"]))),
+            (1, Decimal("100.00")),
+        )
+        self.assertEqual(
+            (anteprima["righe_sospese"], Decimal(str(anteprima["totale_sospese"]))),
+            (1, Decimal("60.00")),
+        )
+        self.assertEqual([r["id"] for r in anteprima["righe_senza_movimento"]], [m["righe"]["K"]])
+        self.assertEqual(ricevuta["esito"], "POSTATA")
+        self.assertEqual(
+            (ricevuta["righe_postate"], ricevuta["righe_da_attribuire"], ricevuta["righe_scartate"]),
+            (1, 1, 1),
+        )
+        self.assertEqual(dopo["stato_codice"], "CHIUSA")
+        self.assertIsNotNone(dopo["data_conferma"])
+        self.assertIs(dopo["stato_is_registrata"], True)
+        self.assertIs(dopo["stato_righe_lavorabili"], False)
+        self.assertEqual(stati, {"A": "POSTATA", "S1": "DA_ATTRIBUIRE", "K": "SCARTATA"})
+        # Su una CHIUSA il verbo «valida» non si propone: la terna e' azzerata.
+        self.assertIsNone(dopo["can_validare"])
+
+    # Scopo: ⛔ Una dichiarazione che non corrisponde piu' e' un RIFIUTO 409
+    #        prima di scrivere: la distinta resta VALIDATA.
+    def test_una_dichiarazione_superata_e_un_rifiuto_409(self):
         def _prova(cur):
             m = _monta(cur, con_riga_da_lavorare=False)
             cid = m["contabile_id"]
             pagamenti_service.cambia_stato_distinta(cid, {"nuovo_stato": "VALIDATA"})
-            ricevuta = pagamenti_service.registra_distinta(cid, {})
-            prima = pagamenti_service.get_distinta(cid)["distinta"]
-            esito = pagamenti_service.registra_riga_tardiva(
-                m["righe"]["S1"], {"fattura_id": m["fattura_id"], "scadenza_id": m["r2"]}
-            )
-            dopo = pagamenti_service.get_distinta(cid)["distinta"]
-            cur.execute(
-                "SELECT meta ->> 'origine', scadenza_id FROM pagamenti.vendite_movimenti WHERE id = %s",
-                [esito["movimento_id"]],
-            )
-            movimento = cur.fetchone()
-            return ricevuta, prima, esito, dopo, movimento
-        ricevuta, prima, esito, dopo, movimento = self._con_operatore(_prova)
-        # La registrazione ha postato la sola ABBINATA e lasciato indietro le
-        # altre due (la sospesa e la scartata).
-        self.assertEqual(ricevuta["esito"], "POSTATA")
-        self.assertEqual((ricevuta["righe_postate"], ricevuta["righe_saltate"]), (1, 2))
-        self.assertEqual(prima["stato_codice"], "CHIUSA")
-        self.assertIsNotNone(prima["data_conferma"])
-        # La tardiva: movimento nato con la sua origine e la rata, riga POSTATA.
-        self.assertEqual(esito["esito"], "POSTATA")
-        self.assertEqual(Decimal(str(esito["importo"])), Decimal("60.00"))
-        self.assertEqual(esito["riga"]["stato_codice"], "POSTATA")
-        self.assertIsNotNone(movimento)
-        self.assertEqual(movimento[0], "POSTING_TARDIVO")
-        # La distinta NON e' cambiata: stato, conferma, somma delle righe.
-        self.assertEqual(dopo["stato_codice"], "CHIUSA")
-        self.assertEqual(dopo["data_conferma"], prima["data_conferma"])
-        self.assertEqual(dopo["totale_righe"], prima["totale_righe"])
-        # Su una CHIUSA il verbo «valida» non si propone: la terna e' azzerata.
-        self.assertIsNone(dopo["can_validare"])
-        self.assertIsNone(dopo["validazione_blocco_reason_key"])
+            with self.assertRaises(ServiceError) as ctx, transaction.atomic():
+                pagamenti_service.registra_distinta(cid, {
+                    "righe_abbinate": 1, "totale_abbinate": "100.00",
+                    "righe_sospese": 0, "totale_sospese": "0",
+                })
+            return ctx.exception.code, pagamenti_service.get_distinta(cid)["distinta"]
+        codice, distinta = self._con_operatore(_prova)
+        self.assertEqual(codice, "E_CONTABILE_DICHIARAZIONE_NON_CORRISPONDE")
+        self.assertEqual(ErrorPolicyRegistry.resolve(codice).http_status, 409)
+        self.assertEqual(distinta["stato_codice"], "VALIDATA")
 
-    # Scopo: ⛔ Sotto una VALIDATA (non registrata) la tardiva e' un RIFIUTO
-    #        della madre — 409 col suo codice — non un esito «nulla da
-    #        postare»: c'e' il giro normale, e la frase lo dice. Il rifiuto
-    #        arriva intatto dal traduttore del service.
-    def test_sotto_una_validata_e_un_rifiuto_409_non_un_esito(self):
+    # Scopo: R-G2b-7 — sotto una registrata le righe non si toccano: un cambio
+    #        di stato e' un 409 col codice proprio, e la riga resta com'e'.
+    def test_sotto_una_registrata_le_righe_non_si_toccano(self):
         def _prova(cur):
             m = _monta(cur, con_riga_da_lavorare=False)
-            pagamenti_service.cambia_stato_distinta(m["contabile_id"], {"nuovo_stato": "VALIDATA"})
+            _valida_e_registra(m["contabile_id"])
             with self.assertRaises(ServiceError) as ctx, transaction.atomic():
-                pagamenti_service.registra_riga_tardiva(
-                    m["righe"]["S1"], {"fattura_id": m["fattura_id"], "scadenza_id": m["r2"]}
-                )
-            cur.execute(
-                "SELECT rs.codice_interno FROM pagamenti.vendite_contabili_righe r "
-                "JOIN pagamenti.vendite_contabili_righe_stati rs ON rs.id = r.stato_id "
-                "WHERE r.id = %s",
-                [m["righe"]["S1"]],
-            )
-            return ctx.exception.code, cur.fetchone()[0]  # type: ignore[index]
+                pagamenti_service.cambia_stato_riga(m["righe"]["K"], {"nuovo_stato": "SOSPESA"})
+            return ctx.exception.code, _stato_riga(cur, m["righe"]["K"])
         codice, stato = self._con_operatore(_prova)
-        self.assertEqual(codice, "E_RIGA_CONTABILE_TARDIVA_DISTINTA_NON_REGISTRATA")
+        self.assertEqual(codice, "E_RIGA_CONTABILE_DISTINTA_REGISTRATA")
         self.assertEqual(ErrorPolicyRegistry.resolve(codice).http_status, 409)
-        # E non ha scritto niente: la riga e' ancora sospesa.
-        self.assertEqual(stato, "SOSPESA")
+        self.assertEqual(stato, "SCARTATA")
+
+
+class RipensamentoTests(_DbTestCase):
+    # Scopo: ⭐ R-G2b-4 PER INTERO dal backend: la sospesa, diventata incasso
+    #        da attribuire, si ripensa verso la rata R2. Nasce una distinta
+    #        NUOVA, gia' registrata; la distinta di partenza non cambia.
+    def test_il_ripensamento_per_intero(self):
+        def _prova(cur):
+            m = _monta(cur, con_riga_da_lavorare=False)
+            cid = m["contabile_id"]
+            _valida_e_registra(cid)
+            prima = pagamenti_service.get_distinta(cid)["distinta"]
+            esito = pagamenti_service.ripensa_righe(cid, {
+                "ripensamenti": [{
+                    "contabile_riga_id": m["righe"]["S1"],
+                    "destinazioni": [{
+                        "tipo": "FATTURA", "importo": "60.00",
+                        "fattura_id": m["fattura_id"], "scadenza_id": m["r2"],
+                    }],
+                }],
+                "motivo": "trovato il cliente",
+            })
+            dopo = pagamenti_service.get_distinta(cid)["distinta"]
+            return m, prima, esito, dopo
+        m, prima, esito, dopo = self._con_operatore(_prova)
+        ricevuta, nuova = esito["esito"], esito["distinta"]
+        self.assertEqual(ricevuta["righe_ripensate"], 1)
+        self.assertNotEqual(nuova["id"], m["contabile_id"])
+        self.assertEqual(nuova["stato_codice"], "CHIUSA")
+        # Storno + destinazione: due righe, due movimenti.
+        self.assertEqual(ricevuta["righe_create"], 2)
+        self.assertEqual(ricevuta["movimenti_creati"], 2)
+        # La distinta di partenza non e' cambiata.
+        self.assertEqual(dopo["data_conferma"], prima["data_conferma"])
+        self.assertEqual(dopo["totale_righe"], prima["totale_righe"])
+
+    # Scopo: ⭐ R-V-2 PER INTERO: 20 sulla rata libera R2 e 40 sulla rata piena
+    #        R1. Il verbo rifiuta (409), la lettura nomina la SOLA seconda
+    #        destinazione, e forzando quella il verbo passa: la forzatura
+    #        resta scritta su lei e non sull'altra.
+    def test_si_forza_la_sola_destinazione_senza_spazio(self):
+        def _prova(cur):
+            m = _monta(cur, con_riga_da_lavorare=False)
+            cid = m["contabile_id"]
+            _valida_e_registra(cid)
+            def elenco(**seconda):
+                fattura = {"tipo": "FATTURA", "fattura_id": m["fattura_id"]}
+                return [{
+                    "contabile_riga_id": m["righe"]["S1"],
+                    "destinazioni": [
+                        {**fattura, "importo": "20.00", "scadenza_id": m["r2"]},
+                        {**fattura, "importo": "40.00", "scadenza_id": m["r1"], **seconda},
+                    ],
+                }]
+            with self.assertRaises(ServiceError) as ctx, transaction.atomic():
+                pagamenti_service.ripensa_righe(cid, {"ripensamenti": elenco(), "motivo": "x"})
+            senza_spazio = pagamenti_service.list_ripensamento_fuori_capienza(
+                cid, {"ripensamenti": elenco()}
+            )
+            forzato = elenco(forzata=True, motivo_forzatura="pagata due volte")
+            dopo = pagamenti_service.list_ripensamento_fuori_capienza(
+                cid, {"ripensamenti": forzato}
+            )
+            esito = pagamenti_service.ripensa_righe(cid, {"ripensamenti": forzato, "motivo": "x"})
+            cur.execute(
+                "SELECT scadenza_id, forzata FROM pagamenti.vendite_contabili_righe "
+                "WHERE contabile_id = %s AND scadenza_id IS NOT NULL",
+                [esito["distinta"]["id"]],
+            )
+            return m, ctx.exception.code, senza_spazio, dopo, dict(cur.fetchall())
+        m, codice, senza_spazio, dopo, forzate = self._con_operatore(_prova)
+        self.assertEqual(codice, "E_RIGA_CONTABILE_CAPIENZA_SUPERATA")
+        self.assertEqual(ErrorPolicyRegistry.resolve(codice).ui_action, "confirm_and_retry")
+        self.assertEqual(senza_spazio["count"], 1)
+        riga = senza_spazio["results"][0]
+        self.assertEqual(
+            (riga["contabile_riga_id"], riga["posizione"], riga["scadenza_id"]),
+            (m["righe"]["S1"], 2, m["r1"]),
+        )
+        self.assertEqual((riga["residuo"], riga["importo"]), (Decimal("0.00"), Decimal("40.00")))
+        self.assertEqual(dopo["count"], 0)
+        self.assertEqual(forzate, {m["r2"]: False, m["r1"]: True})
+
+    # Scopo: R-G2b-12 — la superficie delle azioni arriva sulla riga: prima
+    #        della registrazione «ripensa» e' spento col motivo, dopo e' acceso
+    #        sulla postata; una riga ripensata non si ripensa due volte; lo
+    #        scarto si chiude sulla sola scartata.
+    def test_la_superficie_delle_azioni(self):
+        def _prova(cur):
+            m = _monta(cur, con_riga_da_lavorare=False)
+            cid = m["contabile_id"]
+            def per_id():
+                righe = pagamenti_service.list_righe(cid, limit=50, scartate=True)["results"]
+                return {r["id"]: r for r in righe}
+            prima = per_id()
+            _valida_e_registra(cid)
+            dopo = per_id()
+            pagamenti_service.ripensa_righe(cid, {
+                "ripensamenti": [{
+                    "contabile_riga_id": m["righe"]["A"],
+                    "destinazioni": [{"tipo": "DA_ATTRIBUIRE", "importo": "100.00"}],
+                }],
+                "motivo": "abbinata alla fattura sbagliata",
+            })
+            return m["righe"], prima, dopo, per_id()
+        righe, prima, dopo, ripensata = self._con_operatore(_prova)
+        a, k = righe["A"], righe["K"]
+        self.assertEqual(
+            prima[a]["ripensamento_blocco_reason_key"],
+            "pagamenti.righe.ripensa_reason.distinta_non_registrata",
+        )
+        self.assertIsNone(dopo[a]["ripensamento_blocco_reason"])
+        self.assertIsNone(dopo[k]["chiusura_scarto_blocco_reason"])
+        self.assertIsNotNone(dopo[a]["chiusura_scarto_blocco_reason"])
+        self.assertEqual(
+            ripensata[a]["ripensamento_blocco_reason_key"],
+            "pagamenti.righe.ripensa_reason.gia_ripensata",
+        )
+
+    # Scopo: 🔴 Il RIPIEGO fail-closed della superficie: una riga che la vista
+    #        delle azioni non restituisce (chi la vede solo dall'emittente
+    #        della fattura) esce coi due gesti SPENTI, col codice macchina
+    #        `NON_VISIBILE` e la sua chiave i18n — non con due motivi `NULL`,
+    #        che a video sarebbero due pulsanti accesi diretti a un 404.
+    # ⚠️ L'assenza si costruisce con un id che la vista non puo' avere: il
+    #    caso RLS vero chiede due aziende, e il ramo da provare e' la `LEFT
+    #    JOIN` del repository, non la policy.
+    def test_una_riga_assente_dalla_superficie_esce_spenta(self):
+        def _prova(cur):
+            _monta(cur, con_riga_da_lavorare=False)
+            cur.execute(
+                repo_mod._sql_con_azioni(
+                    "SELECT d.contabile_id, -1::bigint AS id FROM _dist_vt d"
+                )
+            )
+            colonne = [c[0] for c in cur.description]
+            return dict(zip(colonne, cur.fetchone(), strict=True))
+        riga = self._con_operatore(_prova)
+        for gesto in ("ripensamento", "chiusura_scarto"):
+            self.assertEqual(riga[f"{gesto}_blocco_reason"], "NON_VISIBILE")
+            self.assertEqual(
+                riga[f"{gesto}_blocco_reason_key"],
+                "pagamenti.righe.azioni_reason.non_visibile",
+            )
+
+    # Scopo: R-G2b-5 — lo scarto si chiude UNA volta: la seconda e' un 409.
+    def test_lo_scarto_si_chiude_una_volta(self):
+        def _prova(cur):
+            m = _monta(cur, con_riga_da_lavorare=False)
+            _valida_e_registra(m["contabile_id"])
+            k = m["righe"]["K"]
+            riga = pagamenti_service.chiudi_scartata(k, {"esito": "RESTITUITA", "nota": "bonifico"})["riga"]
+            with self.assertRaises(ServiceError) as ctx, transaction.atomic():
+                pagamenti_service.chiudi_scartata(k, {"esito": "SPIEGATA"})
+            return riga, ctx.exception.code
+        riga, codice = self._con_operatore(_prova)
+        self.assertEqual(riga["esito_scarto"], "RESTITUITA")
+        self.assertEqual(riga["nota_esito_scarto"], "bonifico")
+        self.assertEqual(riga["stato_codice"], "SCARTATA")
+        self.assertEqual(codice, "E_RIGA_CONTABILE_SCARTO_NON_CHIUDIBILE")
+        self.assertEqual(ErrorPolicyRegistry.resolve(codice).http_status, 409)
+
+
+class TestataTests(_DbTestCase):
+    # Scopo: R-G2a-2 dal service al verbo, sul DB vero: il PATCH della testata
+    #        arriva a `pagamenti.fn_modifica_distinta` come jsonb (l'importo
+    #        `Decimal` viaggia come testo, `campi_jsonb`) e torna scritto; una
+    #        distinta che non c'e' e' il 404 di dominio che solleva il VERBO —
+    #        il service non rilegge piu' la testata prima di scrivere.
+    # ⚠️ I test del service lo provano coi mock, che non vedono ne' il nome
+    #    del verbo ne' la forma del jsonb.
+    def test_la_modifica_della_testata_passa_dal_verbo(self):
+        def _prova(cur):
+            m = _monta(cur, con_riga_da_lavorare=False)
+            cid = m["contabile_id"]
+            distinta = pagamenti_service.aggiorna_distinta(
+                cid, {"importo_dichiarato": "165.10"}
+            )["distinta"]
+            with self.assertRaises(ServiceError) as ctx, transaction.atomic():
+                pagamenti_service.aggiorna_distinta(cid + 1_000_000_000, {"importo_dichiarato": "1"})
+            return distinta, ctx.exception.code
+        distinta, codice = self._con_operatore(_prova)
+        self.assertEqual(Decimal(str(distinta["importo_dichiarato"])), Decimal("165.10"))
+        self.assertEqual(codice, "E_CONTABILE_NON_TROVATA")
+        self.assertEqual(ErrorPolicyRegistry.resolve(codice).http_status, 404)
+
+
+class IncassiDaRisolvereTests(_DbTestCase):
+    """
+    L'elenco degli incassi da risolvere (R-G2b-6) dal service al database:
+    la registrazione fa della sospesa denaro DA_ATTRIBUIRE e lascia aperta la
+    scartata (NON_NOSTRO); il ripensamento e la chiusura dello scarto le
+    tolgono. ⭐ Chi entra lo decide la vista: qui si prova che il backend la
+    legge per intero (filtro, ricerca, colonne del registro delle azioni).
+    ⚠️ Ogni «esce» ha il suo «prima c'era».
+    """
+
+    # Scopo: le righe dell'elenco della distinta della fixture, per id, lette
+    #        pagina per pagina (il perimetro e' l'azienda costruita, ma una
+    #        pagina sola farebbe dipendere l'esito dalla misura).
+    def _elenco(self, contabile_id: int, **filtri) -> dict[int, dict]:
+        righe: dict[int, dict] = {}
+        offset, pagina = 0, 200
+        while True:
+            dati = pagamenti_service.list_incassi_da_risolvere(
+                limit=pagina, offset=offset, **filtri,
+            )
+            righe.update(
+                {r["contabile_riga_id"]: r for r in dati["results"]
+                 if r["contabile_id"] == contabile_id}
+            )
+            offset += pagina
+            if not dati["results"] or offset >= dati["count"]:
+                return righe
+
+    # Scopo: 🔴 Il cuore: prima della registrazione l'elenco e' vuoto (le
+    #        righe si lavorano ancora nella coda), dopo ci sono la sospesa e la
+    #        scartata con la loro situazione; l'abbinata, diventata movimento
+    #        sulla fattura, no. Le colonne della chiusura dello scarto sono
+    #        quelle che il registro delle azioni di riga nomina.
+    def test_dopo_la_registrazione_restano_la_sospesa_e_la_scartata(self):
+        def _prova(cur):
+            m = _monta(cur, con_riga_da_lavorare=False)
+            prima = self._elenco(m["contabile_id"])
+            _valida_e_registra(m["contabile_id"])
+            cur.execute(
+                "SELECT colonna_motivo, colonna_motivo_chiave FROM config.azioni_riga "
+                "WHERE codice_interno = 'CHIUDI_SCARTO_RIGA_CONTABILE'"
+            )
+            registro = cur.fetchone()
+            return m["righe"], prima, self._elenco(m["contabile_id"]), registro
+        righe, prima, dopo, registro = self._con_operatore(_prova)
+        self.assertEqual(prima, {})
+        self.assertEqual(set(dopo), {righe["S1"], righe["K"]})
+        sospesa, scartata = dopo[righe["S1"]], dopo[righe["K"]]
+        self.assertEqual(sospesa["situazione"], "DA_ATTRIBUIRE")
+        self.assertEqual(scartata["situazione"], "NON_NOSTRO")
+        self.assertEqual(Decimal(str(sospesa["importo"])), Decimal("60.00"))
+        self.assertEqual(sospesa["motivo_sospeso"], "da capire di chi e'")
+        # «Chiudi lo scarto»: acceso sulla scartata, spento sul denaro nostro.
+        colonna_motivo, colonna_chiave = registro
+        self.assertIsNone(scartata[colonna_motivo])
+        self.assertEqual(sospesa[colonna_motivo], "NON_SCARTATA")
+        self.assertIsNotNone(sospesa[colonna_chiave])
+
+    # Scopo: il filtro per situazione separa le due popolazioni, la ricerca
+    #        trova per riferimento; una situazione fuori vocabolario e' un 400,
+    #        non una lista vuota.
+    def test_il_filtro_e_la_ricerca(self):
+        def _prova(cur):
+            m = _monta(cur, con_riga_da_lavorare=False)
+            _valida_e_registra(m["contabile_id"])
+            cid = m["contabile_id"]
+            esiti = (
+                self._elenco(cid, situazione="NON_NOSTRO"),
+                self._elenco(cid, situazione="DA_ATTRIBUIRE"),
+                self._elenco(cid, search="BE_VT_S1"),
+            )
+            with self.assertRaises(ServiceError) as ctx:
+                pagamenti_service.list_incassi_da_risolvere(situazione="SOSPESA")
+            return m["righe"], esiti, ctx.exception.code
+        righe, (non_nostro, da_attribuire, cercata), codice = self._con_operatore(_prova)
+        self.assertEqual(set(non_nostro), {righe["K"]})
+        self.assertEqual(set(da_attribuire), {righe["S1"]})
+        self.assertEqual(set(cercata), {righe["S1"]})
+        self.assertEqual(ErrorPolicyRegistry.resolve(codice).http_status, 400)
+
+    # Scopo: i due gesti dell'elenco lo svuotano: la scartata chiusa e la
+    #        sospesa ripensata non sono piu' da risolvere.
+    def test_la_scartata_chiusa_e_la_sospesa_ripensata_escono(self):
+        def _prova(cur):
+            m = _monta(cur, con_riga_da_lavorare=False)
+            cid = m["contabile_id"]
+            _valida_e_registra(cid)
+            prima = self._elenco(cid)
+            pagamenti_service.chiudi_scartata(m["righe"]["K"], {"esito": "SPIEGATA"})
+            pagamenti_service.ripensa_righe(cid, {
+                "ripensamenti": [{
+                    "contabile_riga_id": m["righe"]["S1"],
+                    "destinazioni": [{
+                        "tipo": "FATTURA", "importo": "60.00",
+                        "fattura_id": m["fattura_id"], "scadenza_id": m["r2"],
+                    }],
+                }],
+                "motivo": "trovato il cliente",
+            })
+            return m["righe"], prima, self._elenco(cid)
+        righe, prima, dopo = self._con_operatore(_prova)
+        self.assertEqual(set(prima), {righe["S1"], righe["K"]})
+        self.assertEqual(dopo, {})
 
 
 class AnnullataTests(_DbTestCase):
@@ -418,7 +731,10 @@ class AnnullataTests(_DbTestCase):
         self.assertEqual(mie & dopo_coda, set())
         self.assertIs(prima["stato_righe_lavorabili"], True)
         self.assertEqual(dopo["stato_codice"], "ANNULLATA")
+        # ⚠️ Annullata = righe ferme E non registrata (R-G2b-11): dal giro 2b
+        #    anche la CHIUSA ha le righe ferme, e le separa `is_registrata`.
         self.assertIs(dopo["stato_righe_lavorabili"], False)
+        self.assertIs(dopo["stato_is_registrata"], False)
 
     # Scopo: nel DRAWER le righe restano (e' il documento, non una coda), ma
     #        sono congelate (D-3): il cestino e' spento col motivo nuovo della
@@ -452,13 +768,23 @@ class AnnullataTests(_DbTestCase):
     #        come 409, non come 500.
     def test_una_distinta_non_manuale_non_si_annulla(self):
         def _prova(cur):
-            m = _monta(cur, con_riga_da_lavorare=False)
-            cid = m["contabile_id"]
-            pagamenti_service.cambia_stato_distinta(cid, {"nuovo_stato": "VALIDATA"})
+            esegui_fixture(cur, _FIXTURE_MONDO)
+            # ⭐ La GENERATA nasce tale dalla fixture di lato (R-G2a-6):
+            #    l'origine di una distinta non si cambia dopo la nascita, e
+            #    l'operatore apre solo manuali.
             cur.execute(
-                "UPDATE pagamenti.vendite_contabili SET origine = 'GENERATA' WHERE id = %s",
-                [cid],
+                """
+                SELECT dbops.fn_pgtap_apri_distinta(
+                    p_centro_riscossione_id => (SELECT c.id FROM pagamenti.centri_riscossione c
+                                                 WHERE c.attivo IS TRUE AND c.codice_interno = 'BANCA'
+                                                 ORDER BY c.id LIMIT 1),
+                    p_data_contabile        => script.fn_data_operativa(),
+                    p_codice_stato_interno  => 'VALIDATA',
+                    p_origine               => 'GENERATA'
+                )
+                """
             )
+            cid = int(cur.fetchone()[0])  # type: ignore[index]
             with self.assertRaises(ServiceError) as ctx, transaction.atomic():
                 pagamenti_service.cambia_stato_distinta(cid, {"nuovo_stato": "ANNULLATA"})
             return ctx.exception.code

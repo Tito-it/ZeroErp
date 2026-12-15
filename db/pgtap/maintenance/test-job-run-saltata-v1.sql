@@ -232,8 +232,12 @@ BEGIN
         --   connessione vive, cioe' fino alla dblink_disconnect in fondo.
         PERFORM dblink_exec('pgtap_saltata',
             'DO $l$ BEGIN '
-            || 'PERFORM pg_advisory_lock(hashtext(''zeroerp:job_run_log''), hashtext(''PGTAP-SALTATA-CORSIA'')); '
-            || 'PERFORM pg_advisory_lock(hashtextextended(''PGTAP-SALTATA-RAL'', 0)); '
+            || format('PERFORM pg_advisory_lock(%s); ',
+                      script.fn_chiave_lucchetto_job_run('PGTAP-SALTATA-CORSIA'))
+            -- maintenance.fn_run_and_log: il suo spazio di nomi, poi la chiave del chiamante.
+            || format('PERFORM pg_advisory_lock(%s, %s); ',
+                      hashtext('maintenance.fn_run_and_log'),
+                      hashtext(hashtextextended('PGTAP-SALTATA-RAL', 0)::text))
             || 'END $l$');
     EXCEPTION WHEN OTHERS THEN
         UPDATE _t_altra SET motivo = 'seconda sessione non costruibile (' || SQLSTATE || '): '

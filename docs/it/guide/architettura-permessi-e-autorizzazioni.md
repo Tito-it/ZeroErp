@@ -1,6 +1,6 @@
 # Guida — Architettura Permessi e Autorizzazioni
 
-> **Ultimo aggiornamento**: 11 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -34,12 +34,14 @@
 > * [config.fn_scrivi_profilo_accesso](/dbzero/config/funzioni/fn_scrivi_profilo_accesso) — il verbo che scrive un profilo con le sue aree e azioni, riservato al SUPER_ADMIN
 > * [config.fn_imposta_override_aree](/dbzero/config/funzioni/fn_imposta_override_aree) / [config.fn_imposta_override_azioni](/dbzero/config/funzioni/fn_imposta_override_azioni) / [config.fn_imposta_override_oggetti](/dbzero/config/funzioni/fn_imposta_override_oggetti) — i verbi che assegnano le eccezioni di un utente (aree, azioni, oggetti), riservati al SUPER_ADMIN
 > * [dbops.fn_pgtap_fixture_crea_operatore](/dbzero/dbops/funzioni/fn_pgtap_fixture_crea_operatore) / [dbops.fn_pgtap_fixture_crea_utente_tecnico](/dbzero/dbops/funzioni/fn_pgtap_fixture_crea_utente_tecnico) — le fixture dei pgTAP senza permesso, chiuse dall'ambiente
+> * [dbops.fn_pgtap_apri_distinta](/dbzero/dbops/funzioni/fn_pgtap_apri_distinta) — la fixture che apre la distinta contabile di un test dal building block della nascita, chiusa dall'ambiente
 > * [anagrafiche.fn_crea_primo_amministratore](/dbzero/anagrafiche/funzioni/fn_crea_primo_amministratore) — il solo verbo senza guard: il primo SUPER_ADMIN, chiuso dalla sua condizione
 > * [config.trgfn_user_emittenti_fiscali_guard_delete](/dbzero/config/funzioni/trgfn_user_emittenti_fiscali_guard_delete) — il guard del `DELETE` della riga di scope, e la porta del verbo
 > * [script.fn_guard_azione](/dbzero/script/funzioni/fn_guard_azione) / [script.fn_guard_livello](/dbzero/script/funzioni/fn_guard_livello) / [script.fn_guard_livello_area](/dbzero/script/funzioni/fn_guard_livello_area) / [script.fn_guard_super_admin](/dbzero/script/funzioni/fn_guard_super_admin) / [script.fn_guard_utente_stesso](/dbzero/script/funzioni/fn_guard_utente_stesso) — il permesso nella prima riga di un verbo di scrittura
 > * [script.fn_area_di_oggetto](/dbzero/script/funzioni/fn_area_di_oggetto) — l'area a cui appartiene un oggetto, sede unica per DB e backend
 > * [vendite.fn_porta_reset_lotto_aperta](/dbzero/vendite/funzioni/fn_porta_reset_lotto_aperta) — la porta del reset del lotto: l'interruttore che apre solo al proprietario
 > * [vendite.fn_applica_cancellazione_fondo_fattura](/dbzero/vendite/funzioni/fn_applica_cancellazione_fondo_fattura) — una primitiva riservata dietro tre verbi, ognuno col suo permesso; apre la porta delle righe contabili sulla riga
+> * [vendite.fn_sync_contabili_fondo_fattura](/dbzero/vendite/funzioni/fn_sync_contabili_fondo_fattura) — una funzione del proprietario senza guard: conseguenza del ricalcolo della fattura, col perimetro sulla fattura figlia
 > * [magazzino.trgfn_documento_interno_guard_stato_strada](/dbzero/magazzino/funzioni/trgfn_documento_interno_guard_stato_strada) / [magazzino.fn_documento_interno_blocca](/dbzero/magazzino/funzioni/fn_documento_interno_blocca) — la porta della registrazione dei documenti interni di magazzino, e la presa della testata che la spegne in ogni altro verbo
 > * [script.fn_notify_permessi_catalogo](/dbzero/script/funzioni/fn_notify_permessi_catalogo) / [script.trgfn_notify_permessi_catalogo](/dbzero/script/funzioni/trgfn_notify_permessi_catalogo) — l'avviso al backend che il catalogo dei permessi è cambiato
 > * [config.fn_pannello_scrivi](/dbzero/config/funzioni/fn_pannello_scrivi) / [config.fn_pannello_colonne_scrivibili](/dbzero/config/funzioni/fn_pannello_colonne_scrivibili) — il verbo del pannello di configurazione e le colonne che scrive
@@ -1100,6 +1102,18 @@ L'emissione di un **invito** invece ha il suo guard:
 [`anagrafiche.fn_emetti_invito_veste`](/dbzero/anagrafiche/funzioni/fn_emetti_invito_veste)
 chiede il permesso sulla veste, come la revoca.
 
+⚠️ **Una funzione del proprietario senza guard, dichiarata: il sync del fondo fattura.**
+[`vendite.fn_sync_contabili_fondo_fattura`](/dbzero/vendite/funzioni/fn_sync_contabili_fondo_fattura)
+scrive la distinta contabile dei fondi, le sue righe e il legame col lotto, che
+l'applicazione legge soltanto, e per questo gira come proprietario. Non chiede un
+permesso, perche' non e' un gesto: e' la **conseguenza del ricalcolo** della fattura
+figlia (`vendite.fn_ricalcola_totali_fattura`), e il gesto, il ricalcolo, ha la sua
+porta. L'applicazione la esegue perche' il ricalcolo gira coi diritti di chi lo chiama;
+una chiamata diretta non decide niente di nuovo, porta nella distinta i fondi gia' assegnati
+alla fattura, lo stesso esito del ricalcolo. Il perimetro invece lo rimette lei, sulla fattura figlia: una fattura fuori dal
+perimetro di chi ricalcola risponde `E_FATTURA_NON_TROVATA`, come la row security. E
+all'ingresso spegne le GUC delle porte «GUC + proprietario» (sotto, «Le porte»).
+
 ⚠️ **Funzioni senza guard per i test, dichiarate: le fixture dei pgTAP.**
 [`dbops.fn_pgtap_fixture_crea_operatore`](/dbzero/dbops/funzioni/fn_pgtap_fixture_crea_operatore)
 e [`dbops.fn_pgtap_fixture_crea_utente_tecnico`](/dbzero/dbops/funzioni/fn_pgtap_fixture_crea_utente_tecnico)
@@ -1112,7 +1126,17 @@ e [`dbops.fn_pgtap_cancella_veste`](/dbzero/dbops/funzioni/fn_pgtap_cancella_ves
 mettono una veste nello stato del caso, o la tolgono;
 [`dbops.fn_pgtap_inserisci_veste`](/dbzero/dbops/funzioni/fn_pgtap_inserisci_veste)
 inserisce la riga nuda che prova i controlli della tabella. Servono perche' l'applicazione
-non scrive le vesti; una veste revocata non la toccano. Girano come proprietario e l'applicazione le esegue. Al posto del guard
+non scrive le vesti; una veste revocata non la toccano.
+[`dbops.fn_pgtap_scrivi_pagamenti`](/dbzero/dbops/funzioni/fn_pgtap_scrivi_pagamenti) e
+[`dbops.fn_pgtap_cancella_pagamenti`](/dbzero/dbops/funzioni/fn_pgtap_cancella_pagamenti)
+scrivono e tolgono le righe delle tabelle di `pagamenti` che l'applicazione legge soltanto
+(movimenti, sistemazioni, matrici e cataloghi degli stati, centri, mandati, la testata
+della distinta e i suoi legami coi lotti), per provare i trigger della tabella; il guard
+di perimetro le giudica come ogni scrittura.
+[`dbops.fn_pgtap_apri_distinta`](/dbzero/dbops/funzioni/fn_pgtap_apri_distinta) apre la
+distinta di cui un test ha bisogno chiamando il building block della nascita, che
+l'applicazione non esegue: la nascita la giudicano comunque i trigger della tabella.
+Girano come proprietario e l'applicazione le esegue. Al posto del guard
 le chiude l'**ambiente**: partono solo dove sono ammessi i dati di sviluppo, come il
 provisioning, e in PRODUZIONE rifiutano (`E_DATI_DI_SVILUPPO_IN_PRODUZIONE`).
 L'ambiente l'applicazione non lo cambia. Il limite e' quello del provisioning: su
@@ -1180,14 +1204,13 @@ insieme**: una GUC che dice **quale operazione su quale riga**, e
 che a scrivere sia il **proprietario** della tabella
 (`script.fn_is_proprietario_tabella`). La sola GUC non chiude niente, perche'
 l'applicazione la puo' accendere da se', con un `set_config`, e poi scrivere
-la tabella direttamente. Le GUC delle porte stanno di solito in `zeroerp.*`
-(la registrazione tardiva usa `app.registrazione_tardiva_riga_id`), e non sono
+la tabella direttamente. Le GUC delle porte stanno di solito in `zeroerp.*`, e non sono
 quelle d'identita' ([Contratto GUC](/guide/contratto-guc-app)): non dicono chi
 e' l'utente.
 
 | Porta | Chi la apre | Come la riconosce il guard | Dove |
 | --- | --- | --- | --- |
-| **Del flusso, sulla riga** | un verbo `SECURITY DEFINER`, dopo il suo permesso e il suo perimetro | la GUC porta la **chiave della riga** e il guard la confronta con la riga che giudica; e chi scrive e' il proprietario | la pubblicazione dei template, lo scope emittenti, la riconsegna di un reso, le righe contabili del fondo, la registrazione tardiva, la registrazione dei documenti interni di magazzino |
+| **Del flusso, sulla riga** | un verbo `SECURITY DEFINER`, dopo il suo permesso e il suo perimetro | la GUC porta la **chiave della riga** e il guard la confronta con la riga che giudica; e chi scrive e' il proprietario | la pubblicazione dei template, lo scope emittenti, la riconsegna di un reso, le righe contabili del fondo, la registrazione dei documenti interni di magazzino |
 | **Interruttore del proprietario** (eccezione dichiarata) | una primitiva riservata, che la spegne prima di uscire | la GUC accesa, e chi scrive e' il proprietario | il reset dei lotti |
 | **Di manutenzione**, dagli strumenti DBA | uno strumento lanciato come `zeroerp_owner`; l'applicazione non lo esegue | la GUC, e il proprietario | la toponomastica e gli indirizzi di una via ([Riclassificazione vie](/guide/riclassificazione-vie)) |
 | **Di manutenzione del framework** | la sessione del migratore | `script.fn_porta_manutenzione_aperta`, che lascia una riga in `dbops.porte_manutenzione_passaggi` | il lucchetto di colonna, il blocco `DELETE`, il seed di primo impianto, l'append-only dei log di vendita ([Automazione DB](/guide/automazione-db), «Le porte di manutenzione») |

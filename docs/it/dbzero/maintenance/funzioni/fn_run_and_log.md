@@ -19,7 +19,14 @@ AS $function$
   DECLARE
     v_id         maintenance.job_run_log.id%TYPE;
     v_rows       maintenance.job_run_log.rows_affected%TYPE := 0;
+    -- boolean: se questa corsa tiene il lucchetto, nessuna
+    -- colonna lo porta.
     v_locked     boolean := false;
+    -- Il lucchetto in due argomenti: lo spazio di nomi di questa
+    -- funzione, poi la chiave del chiamante. int e' il tipo degli
+    -- argomenti di pg_advisory_lock, nessuna colonna li porta.
+    c_lock_spazio CONSTANT int := hashtext('maintenance.fn_run_and_log');
+    v_lock_chiave CONSTANT int := hashtext(p_lock_key::text);
     -- Attore risolto: passato dal chiamante, oppure derivato dal
     -- jobname (vedi intestazione: qui la derivazione e' completa).
     v_processo   maintenance.job_run_log.processo_codice%TYPE;
@@ -38,12 +45,15 @@ AS $function$
 
     -- diagnosi errori
     v_errmsg     maintenance.job_run_log.message%TYPE;
-    v_errdetail  text;
+    v_errdetail  maintenance.job_run_log.error_detail%TYPE;
+    -- text: due voci di GET STACKED DIAGNOSTICS, nessuna colonna
+    -- le porta da sole (si accodano a error_detail).
     v_errhint    text;
     v_errcontext text;
     v_sqlstate   maintenance.job_run_log.sqlstate%TYPE;
     -- Il codice di dominio viaggia nel canale CONSTRAINT
-    -- dell'eccezione (script.fn_log_and_raise_error).
+    -- dell'eccezione (script.fn_log_and_raise_error): text, e'
+    -- un nome di vincolo e nessuna colonna lo porta.
     v_vincolo    text;
     v_codice     maintenance.job_run_log.error_code%TYPE;
   BEGIN
@@ -57,12 +67,10 @@ AS $function$
     );
 
     -- lock opzionale per evitare overlap
-    -- ⚠️ Forma a UN argomento, invariata di proposito: e' uno
-    --   spazio di lock distinto da quello di
-    --   script.fn_job_run_start, e i due canali restano
-    --   indipendenti.
+    -- ⚠️ Lo spazio di nomi e' distinto da quello di
+    --   script.fn_job_run_start: i due canali sono indipendenti.
     IF p_lock_key IS NOT NULL THEN
-      v_locked := pg_try_advisory_lock(p_lock_key);
+      v_locked := pg_try_advisory_lock(c_lock_spazio, v_lock_chiave);
       IF NOT v_locked THEN
         -- La corsa SALTATA: chiusa e senza esito (ok NULL),
         -- con l'attore, cosi' una sovrapposizione non lascia
@@ -93,9 +101,9 @@ AS $function$
       VALUES (p_jobname, p_stepname, v_processo, p_auth_user_id, session_user)
       RETURNING id, run_uuid, started_at, origine
            INTO v_id, v_run_uuid, v_started_at, v_origine;
-    EXCEPTION WHEN OTHERS THEN
+    EXCEPTION WHEN OTHERS OR query_canceled OR assert_failure THEN
       IF v_locked THEN
-        PERFORM pg_advisory_unlock(p_lock_key);
+        PERFORM pg_advisory_unlock(c_lock_spazio, v_lock_chiave);
       END IF;
       RAISE;
     END;
@@ -164,10 +172,13 @@ AS $function$
       END IF;
 
       IF v_locked THEN
-        PERFORM pg_advisory_unlock(p_lock_key);
+        PERFORM pg_advisory_unlock(c_lock_spazio, v_lock_chiave);
       END IF;
 
-    EXCEPTION WHEN OTHERS THEN
+    -- OTHERS non comprende l'annullamento dell'istruzione
+    -- (statement_timeout, pg_cancel_backend) ne' un ASSERT: si
+    -- nominano, e lasciano il verbale come ogni altro errore.
+    EXCEPTION WHEN OTHERS OR query_canceled OR assert_failure THEN
       -- cattura dettagli dal frame eccezione
       GET STACKED DIAGNOSTICS
         v_errmsg     = MESSAGE_TEXT,
@@ -176,6 +187,13 @@ AS $function$
         v_errcontext = PG_EXCEPTION_CONTEXT,
         v_sqlstate   = RETURNED_SQLSTATE,
         v_vincolo    = CONSTRAINT_NAME;
+
+      -- ⚠️ Prima di scrivere: il lavoro e' gia' annullato, e un
+      --   secondo annullamento durante il verbale lascerebbe il
+      --   lucchetto, che e' di sessione, preso.
+      IF v_locked THEN
+        PERFORM pg_advisory_unlock(c_lock_spazio, v_lock_chiave);
+      END IF;
 
       -- error_code e' «il codice piu' preciso che si ha», lo
       -- SQLSTATE va nella sua colonna. Il codice di dominio lo
@@ -224,10 +242,6 @@ AS $function$
                             CASE WHEN v_errcontext IS NOT NULL THEN E'\nCONTEXT: '||v_errcontext ELSE '' END,
           p_sqlstate        => v_sqlstate);
 
-      IF v_locked THEN
-        PERFORM pg_advisory_unlock(p_lock_key);
-      END IF;
-
       -- ⚠️ Si continua a propagare, ed e' voluto: smettere
       --   farebbe risultare RIUSCITO a chi l'ha chiesto un lavoro
       --   che non lo e'. Il lavoro si annulla, il verbale no.
@@ -237,7 +251,24 @@ AS $function$
 $function$
 
 COMMENT ON FUNCTION maintenance.fn_run_and_log(p_jobname text, p_stepname text, p_sql text, p_lock_key bigint, p_processo_codice text, p_auth_user_id integer)
-IS 'Esegue il lavoro di un job (p_sql) e ne registra la corsa in maintenance.job_run_log: una riga aperta all''inizio, chiusa con l''esito alla fine. Il processo (processo_codice) e'' quello passato o, se manca, il jobname quando corrisponde a un codice di dbops.processi; una riga senza processo e'' respinta dal CHECK chk_job_run_log_processo_dichiarato. ruolo_sessione e'' session_user, il ruolo che si e'' collegato. Con p_lock_key prende un advisory lock di sessione: se e'' occupato registra una corsa SALTATA (chiusa, ok NULL) ed esce; il lock si rilascia su ogni uscita, anche quando fallisce l''apertura della corsa. Quando p_sql e'' una SELECT sola, il suo risultato si legge: la prima riga va in meta.esito (non quando e'' vuota, come per una funzione void), rows_affected e'' il numero di righe, e un esito con _falliti maggiore di zero rende la corsa rossa con E_JOB_ESITO_CON_SCARTI senza annullare il lavoro fatto (contratto «riuscita con scarti»). In errore: error_code e'' il codice di dominio quando c''e'' (script.fn_codice_dominio, il contratto «P0001 + CONSTRAINT» di script.fn_log_and_raise_error), altrimenti lo SQLSTATE, che va comunque in sqlstate; il verbale del fallimento lo scrive maintenance.fn_job_run_log_failure su una connessione separata, perche'' il RAISE annulla la transazione, e l''errore si rilancia: smettere di propagarlo farebbe risultare riuscito un lavoro che non lo e''. Se il chiamante cattura l''eccezione restano due righe rosse con lo stesso run_uuid: chi conta i fallimenti conta i run_uuid distinti.';
+IS 'Esegue il lavoro di un job (p_sql) e ne registra la corsa in maintenance.job_run_log: una riga aperta
+all''inizio, chiusa con l''esito alla fine. Il processo (processo_codice) e'' quello passato o, se manca, il
+jobname quando corrisponde a un codice di dbops.processi; una riga senza processo e'' respinta dal CHECK
+chk_job_run_log_processo_dichiarato. ruolo_sessione e'' session_user, il ruolo che si e'' collegato. Con
+p_lock_key prende un lucchetto di sessione, in uno spazio di nomi della funzione (la chiave del chiamante non si
+incontra con quella di altri lucchetti): se e'' occupato registra una corsa SALTATA (chiusa, ok NULL) ed esce; il
+lock si rilascia su ogni uscita, anche quando fallisce l''apertura della corsa o l''istruzione
+viene annullata (statement_timeout, pg_cancel_backend). Quando p_sql e'' una SELECT sola,
+il suo risultato si legge: la prima riga va in meta.esito (non quando e'' vuota, come per una funzione void),
+rows_affected e'' il numero di righe, e un esito con _falliti maggiore di zero rende la corsa rossa con
+E_JOB_ESITO_CON_SCARTI senza annullare il lavoro fatto (contratto «riuscita con scarti»). In errore: error_code
+e'' il codice di dominio quando c''e'' (script.fn_codice_dominio, il contratto «P0001 + CONSTRAINT» di
+script.fn_log_and_raise_error), altrimenti lo SQLSTATE (57014 per un lavoro
+annullato), che va comunque in sqlstate; il verbale del fallimento
+lo scrive maintenance.fn_job_run_log_failure su una connessione separata, perche'' il RAISE annulla la
+transazione, e l''errore si rilancia: smettere di propagarlo farebbe risultare riuscito un lavoro che non lo e''.
+Se il chiamante cattura l''eccezione restano due righe rosse con lo stesso run_uuid: chi conta i fallimenti conta
+i run_uuid distinti.';
 ```
 
 </div>

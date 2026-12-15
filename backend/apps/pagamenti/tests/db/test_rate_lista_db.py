@@ -60,6 +60,11 @@ _FIXTURE: tuple[str | ContestoSu, ...] = (
     SELECT m.* FROM dbops.fn_pgtap_crea_emittente_operatore() m
     """,
     ContestoSu("_mondo"),
+    # La registrazione chiede l'azione `registra_distinta` (R-G1-5): il test
+    # la da' al suo operatore, come la darebbe il pannello dei permessi.
+    """
+    SELECT dbops.fn_pgtap_concedi_azione((SELECT auth_user_id FROM _mondo), 'registra_distinta')
+    """,
     """
     CREATE TEMP TABLE _cli AS
     SELECT c.* FROM dbops.fn_pgtap_crea_cliente_ba('lista rate') c
@@ -77,9 +82,7 @@ _FIXTURE: tuple[str | ContestoSu, ...] = (
              WHERE c.attivo IS TRUE AND c.codice_interno = 'BANCA' ORDER BY c.id LIMIT 1)
                                                                   AS centro_banca_id,
            (SELECT s.id FROM pagamenti.vendite_contabili_righe_stati s
-             WHERE s.codice_interno = 'ABBINATA' ORDER BY s.id LIMIT 1) AS stato_abbinata_id,
-           (SELECT s.id FROM pagamenti.vendite_contabili_stati s
-             WHERE s.codice_interno = 'VALIDATA' ORDER BY s.id LIMIT 1) AS stato_validata_id
+             WHERE s.codice_interno = 'ABBINATA' ORDER BY s.id LIMIT 1) AS stato_abbinata_id
       FROM _mondo m
     """,
     # Due fatture nella stessa serie — 101 e 1010 — col totale che il posting
@@ -115,17 +118,14 @@ _FIXTURE: tuple[str | ContestoSu, ...] = (
     SELECT i.id AS scadenza_id, i.fattura_id, x.n FROM ins i JOIN _fat x USING (fattura_id)
     """,
     # La rata della 1010 si SALDA per intero registrando una distinta: riga
-    # ABBINATA sulla rata, testata validata, posting — il movimento lo scrive
-    # la madre, non la fixture.
+    # ABBINATA sulla rata, testata validata, registrazione — il movimento lo
+    # scrive il verbo, non la fixture.
     """
     CREATE TEMP TABLE _dist AS
-    SELECT pagamenti.fn_get_or_create_vendite_contabile(
+    SELECT pagamenti.fn_apri_distinta(
         p_centro_riscossione_id => (SELECT centro_banca_id FROM _refs),
         p_data_contabile        => script.fn_data_operativa(),
-        p_data_registrazione    => script.fn_data_operativa(),
-        p_codice_stato_interno  => 'BOZZA',
-        p_meta                  => '{"test_scope": "be_lista_rate"}'::jsonb,
-        p_origine               => 'MANUALE'
+        p_data_registrazione    => script.fn_data_operativa()
       ) AS contabile_id
     """,
     """
@@ -138,13 +138,14 @@ _FIXTURE: tuple[str | ContestoSu, ...] = (
       FROM _dist d, _refs x, _rate r
      WHERE r.n = 2
     """,
+    # ⭐ Validata dal verbo dell'operatore e registrata dalla fixture di lato
+    #    (R-G2a-6, R-G2b-9): la testata non si scrive da fuori, e la
+    #    registrazione con la sua dichiarazione la prova il pgTAP del verbo.
     """
-    UPDATE pagamenti.vendite_contabili c
-       SET stato_id = (SELECT stato_validata_id FROM _refs)
-     WHERE c.id = (SELECT contabile_id FROM _dist)
+    SELECT pagamenti.fn_cambia_stato_distinta((SELECT contabile_id FROM _dist), 'VALIDATA')
     """,
     """
-    SELECT * FROM pagamenti.fn_posta_contabile((SELECT contabile_id FROM _dist))
+    SELECT * FROM dbops.fn_pgtap_registra_distinta((SELECT contabile_id FROM _dist))
     """,
 )
 
@@ -382,13 +383,10 @@ class RigheDaRateDbTests(_MondoRateDbTests):
     def _distinta_nuova(self, cur) -> int:
         cur.execute(
             """
-            SELECT pagamenti.fn_get_or_create_vendite_contabile(
+            SELECT pagamenti.fn_apri_distinta(
                 p_centro_riscossione_id => (SELECT centro_banca_id FROM _refs),
                 p_data_contabile        => script.fn_data_operativa() - 1,
-                p_data_registrazione    => script.fn_data_operativa(),
-                p_codice_stato_interno  => 'BOZZA',
-                p_meta                  => '{"test_scope": "be_righe_da_rate"}'::jsonb,
-                p_origine               => 'MANUALE'
+                p_data_registrazione    => script.fn_data_operativa()
             )
             """
         )
@@ -466,13 +464,10 @@ class RigheDaRateDbTests(_MondoRateDbTests):
 _FIXTURE_RICERCA: tuple[str | ContestoSu, ...] = (
     """
     CREATE TEMP TABLE _dist_extra AS
-    SELECT pagamenti.fn_get_or_create_vendite_contabile(
+    SELECT pagamenti.fn_apri_distinta(
         p_centro_riscossione_id => (SELECT centro_banca_id FROM _refs),
         p_data_contabile        => script.fn_data_operativa(),
-        p_data_registrazione    => script.fn_data_operativa(),
-        p_codice_stato_interno  => 'BOZZA',
-        p_meta                  => '{"test_scope": "be_ricerca_rate"}'::jsonb,
-        p_origine               => 'MANUALE'
+        p_data_registrazione    => script.fn_data_operativa()
       ) AS contabile_id
     """,
     """
@@ -485,23 +480,21 @@ _FIXTURE_RICERCA: tuple[str | ContestoSu, ...] = (
       FROM _dist_extra d, _refs x, _rate r
      WHERE r.n = 1
     """,
+    # ⭐ Validata dal verbo dell'operatore e registrata dalla fixture di lato
+    #    (R-G2a-6, R-G2b-9): la testata non si scrive da fuori, e la
+    #    registrazione con la sua dichiarazione la prova il pgTAP del verbo.
     """
-    UPDATE pagamenti.vendite_contabili c
-       SET stato_id = (SELECT stato_validata_id FROM _refs)
-     WHERE c.id = (SELECT contabile_id FROM _dist_extra)
+    SELECT pagamenti.fn_cambia_stato_distinta((SELECT contabile_id FROM _dist_extra), 'VALIDATA')
     """,
     """
-    SELECT * FROM pagamenti.fn_posta_contabile((SELECT contabile_id FROM _dist_extra))
+    SELECT * FROM dbops.fn_pgtap_registra_distinta((SELECT contabile_id FROM _dist_extra))
     """,
     """
     CREATE TEMP TABLE _dist_coda AS
-    SELECT pagamenti.fn_get_or_create_vendite_contabile(
+    SELECT pagamenti.fn_apri_distinta(
         p_centro_riscossione_id => (SELECT centro_banca_id FROM _refs),
         p_data_contabile        => script.fn_data_operativa(),
-        p_data_registrazione    => script.fn_data_operativa(),
-        p_codice_stato_interno  => 'BOZZA',
-        p_meta                  => '{"test_scope": "be_ricerca_coda"}'::jsonb,
-        p_origine               => 'MANUALE'
+        p_data_registrazione    => script.fn_data_operativa()
       ) AS contabile_id
     """,
     """

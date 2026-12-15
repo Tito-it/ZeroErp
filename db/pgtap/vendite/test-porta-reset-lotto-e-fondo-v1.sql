@@ -22,7 +22,8 @@
 --     porta, i due guard e le sette funzioni di trigger restano INVOKER;
 --   - le tre primitive (la pulizia, il reset dei fondi, la cancellazione del
 --     fondo) non sono eseguibili dall'app; i sei verbi si';
---   - la porta del reset la legge solo vendite.fn_porta_reset_lotto_aperta e la
+--   - la porta del reset la legge solo vendite.fn_porta_reset_lotto_aperta (chi la
+--     salva per spegnerla e rimetterla all'uscita non ci decide niente) e la
 --     accende solo vendite.fn_cleanup_fatture_by_ids; accesa dall'app non apre:
 --     il BB risponde false e una riga viva del log non si cancella;
 --   - ogni verbo chiede il permesso dell'endpoint: reset_lotto_fattura_draft
@@ -48,7 +49,7 @@
 --    2) il BB della porta, i due guard, le sette funzioni di trigger: INVOKER
 --    3) l'app non esegue le tre primitive
 --    4) l'app esegue i sei verbi
---    5) la GUC del reset la legge solo il BB
+--    5) la GUC del reset la legge solo il BB, a parte chi la salva e la rimette
 --    6) la GUC del reset la accende solo la pulizia
 --    7) ⭐ GUC accesa dall'app: il BB risponde false
 --    8) ⭐ GUC accesa dall'app: la riga viva del log del lotto non si cancella
@@ -144,14 +145,17 @@ WITH atto AS (
    WHERE m.lato = 'B'
   RETURNING id
 ), sist AS (
-  INSERT INTO pagamenti.sistemazioni
-      (destinazione, importo, cliente_soggetto_ruolo_id, emittente_soggetto_ruolo_id,
-       fattura_origine_id, motivo)
-  SELECT 'RIMBORSO', 10, m.cliente_soggetto_ruolo_id, m.emittente_soggetto_ruolo_id,
-         (SELECT sorgente FROM _fatt_b), 'pgTAP porta reset: sistemazione di B'
+  -- La sistemazione di B la scrive la fixture: l'app legge soltanto
+  -- sistemazioni, e il verbo chiederebbe a B un permesso che il caso non prova.
+  SELECT (dbops.fn_pgtap_scrivi_pagamenti('pagamenti.sistemazioni',
+            jsonb_build_object('destinazione', 'RIMBORSO', 'importo', 10,
+                               'cliente_soggetto_ruolo_id', m.cliente_soggetto_ruolo_id,
+                               'emittente_soggetto_ruolo_id', m.emittente_soggetto_ruolo_id,
+                               'fattura_origine_id', (SELECT sorgente FROM _fatt_b),
+                               'motivo', 'pgTAP porta reset: sistemazione di B'))
+          ->> 'id')::bigint AS id
     FROM _mondi m
    WHERE m.lato = 'B'
-  RETURNING id
 )
 INSERT INTO _fondi SELECT 'B', (SELECT id FROM atto), (SELECT id FROM sist);
 
@@ -228,6 +232,11 @@ SELECT is(
 -- Il codice senza i commenti: chi LEGGE la GUC e chi la ACCENDE. Una funzione
 -- di trigger nuova che leggesse la GUC da se', senza il BB, tornerebbe la porta
 -- della sola GUC.
+-- ⚠️ SALVARLA non e' leggerla: vendite.fn_sync_contabili_fondo_fattura la spegne
+-- per la durata della chiamata e la rimette com'era. La forma si riconosce
+-- stretta: la variabile che la salva compare due volte in tutto, nel DECLARE e
+-- nel set_config che la rimette. Una terza occorrenza, cioe' un uso per
+-- decidere, riporta la funzione fra i lettori.
 CREATE TEMP TABLE _codice AS
 SELECT p.oid::regprocedure::text AS fn,
        regexp_replace(p.prosrc, '--[^\n]*', '', 'g') AS src
@@ -236,11 +245,21 @@ SELECT p.oid::regprocedure::text AS fn,
  WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
    AND p.prosrc LIKE '%maintenance_reset_lotto_draft%';
 
+CREATE TEMP TABLE _salva_e_rimette AS
+SELECT c.fn
+  FROM _codice c
+ CROSS JOIN LATERAL (
+       SELECT substring(c.src FROM '(\w+)\s+text\s*:=\s*current_setting\(''zeroerp\.maintenance_reset_lotto_draft'', true\);') AS nome) v
+ WHERE regexp_count(c.src, 'current_setting\(''zeroerp\.maintenance_reset_lotto_draft''') = 1
+   AND regexp_count(c.src, '\m' || v.nome || '\M') = 2
+   AND strpos(c.src, format('set_config(''zeroerp.maintenance_reset_lotto_draft'', COALESCE(%s, ''''), true)', v.nome)) > 0;
+
 SELECT is(
   (SELECT string_agg(fn, ', ' ORDER BY fn) FROM _codice
-    WHERE src LIKE '%current\_setting(''zeroerp.maintenance\_reset\_lotto\_draft''%'),
+    WHERE fn NOT IN (SELECT x.fn FROM _salva_e_rimette x)
+      AND src LIKE '%current\_setting(''zeroerp.maintenance\_reset\_lotto\_draft''%'),
   'vendite.fn_porta_reset_lotto_aperta(regclass)',
-  '5) la GUC del reset la legge solo il BB della porta');
+  '5) la GUC del reset la legge solo il BB della porta, a parte chi la salva e la rimette');
 
 SELECT is(
   (SELECT string_agg(fn, ', ' ORDER BY fn) FROM _codice

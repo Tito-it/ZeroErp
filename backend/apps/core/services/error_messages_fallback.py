@@ -49,7 +49,6 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_ACCREDITO_SENZA_SPEDIZIONE": "Accredito senza spedizione a monte: anomalia tecnica.",
     "E_ADMIN_CF_DUPLICATO": "Codice fiscale gia' presente in anagrafica.",
     "E_ADMIN_EMAIL_DUPLICATA": "Email gia' in uso.",
-    "E_ADMIN_ULTIMO": "Impossibile disabilitare l'ultimo amministratore.",
     "E_ADMIN_UO_NON_TROVATA": "Unita' organizzativa non valida o non attiva.",
     "E_ADMIN_USERNAME_DUPLICATO": "Username gia' in uso.",
     "E_ADMIN_VALIDAZIONE": "Parametri non validi.",
@@ -97,7 +96,6 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_ATTIVAZIONE": "Errore attivazione account.",
     "E_ATTIVAZIONE_PORTALE": "Errore attivazione account portale.",
     "E_ATTIVAZIONE_SHOP": "Errore attivazione account shop.",
-    "E_ATTIVAZIONE_SHOP_CROSS": "Errore attivazione veste shop dal profilo portale.",
     "E_ATTIVITA_ANCORA_IN_FATTURA": "Il lavoro selezionato e' gia' dentro una fattura: non si riporta da emettere. Se la fattura va rifatta si agisce sulla fattura — «Elimina dal lotto» per quel documento, oppure «Riporta in lavorazione» sull'intero lotto.",
     "E_ATTIVITA_CONTRATTO_INCOERENTE": "Il contratto indicato come provenienza del prezzo non e' del cliente della commessa: segnalalo, non e' una situazione che dipende dai tuoi dati.",
     "E_ATTIVITA_FATTURABILE_NON_TROVATA": "Attivita' selezionate non piu' disponibili: l'elenco che stai guardando e' cambiato. Aggiornalo e riprova.",
@@ -108,8 +106,6 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_ATTIVITA_LISTINO_EMITTENTE_DIVERSO": "Il prezzo della riga cita un listino di un'altra azienda: una riga usa solo i listini dell'azienda della sua commessa.",
     "E_ATTIVITA_LISTINO_RIGA_INCOERENTE": "La riga di listino citata per il prezzo non corrisponde alla riga: articolo, unita' di misura o versione del listino sono diversi.",
     "E_ATTIVITA_LISTINO_VERSIONE_BOZZA": "Il prezzo della riga cita una versione di listino ancora in bozza: i prezzi di una bozza non si usano.",
-    "E_ATTIVITA_LOTTO_NOT_FOUND": "Lotto attivita non trovato.",
-    "E_ATTIVITA_PIPELINE": "Errore nella pipeline attivita fatturabili.",
     "E_ATTIVITA_RIPORTO_SELEZIONE_VUOTA": "Nessuna attivita' selezionata: la richiesta di riporto e' arrivata vuota. Riselezionare le righe e riprovare.",
     "E_ATTIVITA_VALIDATION": "Parametri pipeline attivita non validi.",
     "E_ATTIVO_BLOCK": "Generazione della regola di automazione ATTIVO_block fallita.",
@@ -149,6 +145,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     #    dice la regola e non l'elenco.
     "E_BA_COLLEGAMENTO_NON_SI_SPOSTA": "Il collegamento di un cliente alla sua azienda non passa a un altro cliente: si modifica soltanto l'azienda.",
     "E_BA_COLLEGAMENTO_NON_SI_TOGLIE": "Il collegamento di un cliente alla sua azienda non si cancella: per cambiare azienda si modifica il collegamento, per chiudere il cliente lo si annulla.",
+    "E_BA_COLLEGAMENTO_UTILITY_IMMUTABILE": "L'utility del collegamento di un cliente alla sua azienda non si cambia: è quella del suo billing account.",
     "E_BA_EMITTENTE_CON_STORIA": "Il cliente ha gia' documenti numerati con l'emittente attuale: non si puo' spostare su un altro emittente. Se il cliente e' passato davvero all'altro emittente, si apre presso di lui una fornitura nuova; i documenti gia' emessi restano con chi li ha emessi.",
     "E_BA_ISTANZA_IMMUTABILE": "Un billing account appartiene per sempre alla sua fornitura e al suo cliente: per un'altra istanza, utility o cliente se ne crea uno nuovo.",
     "E_BA_NON_SI_CANCELLA": "Un billing account non si cancella: per chiudere il cliente lo si annulla (stato «annulla servizio»).",
@@ -185,7 +182,6 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_CANALE_ORIGINE_IMMUTABILE": "Il canale origine non e' modificabile dopo l'inserimento.",
     "E_CAPITALE_SOCIALE_NON_AMMESSO": "Per questa forma giuridica il capitale sociale non si indica.",
     "E_CAPITALE_SOCIALE_OBBLIGATORIO": "Per questa forma giuridica il capitale sociale e' obbligatorio.",
-    "E_CATALOGO_ARTICOLO_NOT_FOUND": "Articolo non trovato.",
     "E_CATALOGO_COMPONENTE_NOT_FOUND": "Componente non trovato.",
     "E_CATALOGO_CONV_NOT_FOUND": "Conversione unita' di misura non trovata.",
     "E_CATALOGO_OBSOLETO_NUOVA_ISTANZA": "Voce di catalogo obsoleta: non selezionabile per nuove istanze.",
@@ -263,12 +259,10 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_COMMESSA_NESSUNA_RIGA_APPROVATA": "Nessuna riga approvata: impossibile passare a PRONTA_FATTURAZIONE.",
     "E_COMMESSA_NON_MODIFICABILE": "La commessa non e' in uno stato modificabile.",
     "E_COMMESSA_NON_TROVATA": "Commessa non trovata.",
-    "E_COMMESSA_NOT_FOUND": "Commessa non trovata.",
     "E_COMMESSA_PUSH_LOG_NOT_FOUND": "Push log commesse non trovato.",
     "E_COMMESSA_PUSH_PARZIALE_VIETATO": "Push fallito: nessuna riga inviata.",
     "E_COMMESSA_PUSH_RUN_NON_APERTO": "Il giro di push non e' aperto: non esiste, oppure e' gia' stato chiuso.",
     "E_COMMESSA_PUSH_RUN_STATO_NON_FINALE": "Un giro di push si chiude con un esito: completato, parziale o errore.",
-    "E_COMMESSA_ROOT_CONFLITTO": "Conflitto: commessa root gia' esistente per questa sorgente.",
     "E_COMMESSA_SORGENTE_ALTRA_COMMESSA": "Il documento e' gia' in un'altra commessa aperta: un documento puo' stare in una sola commessa aperta alla volta.",
     "E_COMMESSA_SORGENTE_EMITTENTE_MISTO": "Una commessa non puo' aggregare documenti di emittenti fiscali diversi: anomalia tecnica.",
     "E_COMMESSA_SORGENTE_SCONOSCIUTA": "Sorgente commessa sconosciuta.",
@@ -283,17 +277,24 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     # ⚠️ SENZA `%s`: il ripiego serve proprio quando il messaggio del
     #    catalogo (che porta i suoi argomenti) non e' disponibile — un
     #    segnaposto qui resterebbe a video come tale.
-    "E_CONTABILE_CORREZIONE_NON_REGISTRATA": "La distinta non e' registrata: finche' non ha prodotto movimenti non c'e' niente da correggere.",
-    "E_CONTABILE_GIA_CORRETTA": "Questa distinta ha gia' la sua correzione: aprila e lavora li'.",
+    # Giro 2a della revisione pagamenti (2026-12-14, R-G2a-5): la testata
+    # della distinta dai verbi, coi suoi guard e lucchetti.
+    "E_CONTABILE_ANNO_IMMUTABILE": "La data contabile della distinta deve restare nell'anno del suo numero.",
+    "E_CONTABILE_FINALE_IMMUTABILE": "La distinta e' chiusa o annullata: non si modifica piu'.",
+    "E_CONTABILE_IDENTITA_IMMUTABILE": "Il registro, l'anno, l'azienda, la provenienza, il centro di riscossione e la distinta corretta di una distinta contabile non si cambiano.",
+    "E_CONTABILE_LOTTO_ALTRA_AZIENDA": "La distinta e il lotto sono di due aziende diverse: non si legano.",
+    "E_CONTABILE_NASCITA_NON_AMMESSA": "La distinta contabile non puo' nascere in questo stato o da questa provenienza.",
+    "E_CONTABILE_NON_MODIFICABILE": "La testata della distinta non si modifica: si modifica solo una distinta compilata a mano, in bozza.",
     # Distinta numerata sul registro (2026-09-17): il catalogo nomina canale e
     # sigle con tre `%s`; qui la frase senza argomenti.
     "E_CONTABILE_CANALE_DI_ALTRO_EMITTENTE": "Il canale di incasso scelto e' di un altro emittente: scegliere un canale dell'emittente indicato, oppure cambiare emittente.",
     "E_CONTABILE_EMITTENTE_OBBLIGATORIO": "Per aprire una distinta senza canale bisogna indicare l'emittente.",
     "E_CONTABILE_ANNULLO_NON_MANUALE": "La distinta contabile non si annulla da qui: non e' stata compilata a mano.",
     "E_CONTABILE_CENTRO_ENTE_INCOERENTE": "Il centro di riscossione della testata non e' quello dell'ente di incasso indicato.",
-    "E_CONTABILE_CHIUSURA_CON_RIGHE_PRONTE": "La distinta contabile ha ancora righe pronte da registrare: non si puo' chiudere.",
+    "E_CONTABILE_CHIUSURA_CON_RIGHE_PRONTE": "La distinta contabile ha ancora righe da registrare, abbinate o sospese: si chiude solo registrandola.",
+    "E_CONTABILE_CHIUSURA_SENZA_CONFERMA": "La distinta contabile non si registra senza la conferma.",
     "E_CONTABILE_DATI_OBBLIGATORI": "Per aprire una distinta contabile mancano dei dati obbligatori.",
-    "E_CONTABILE_DICHIARAZIONE_NON_CORRISPONDE": "La distinta contabile e' cambiata da quando e' stata dichiarata: righe o totale non corrispondono piu'.",
+    "E_CONTABILE_DICHIARAZIONE_NON_CORRISPONDE": "La distinta contabile e' cambiata da quando e' stata dichiarata: righe o totale delle abbinate o delle sospese non corrispondono piu'.",
     "E_CONTABILE_NON_REGISTRABILE": "La distinta contabile non e' registrabile: si registra solo una distinta validata.",
     "E_CONTABILE_NON_TROVATA": "Distinta contabile non trovata.",
     "E_CONTABILE_RIAPERTURA_NON_MANUALE": "La distinta contabile non si riapre: non e' stata compilata a mano.",
@@ -478,7 +479,6 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_DOCUMENTI_ASSET_EMITTENTE_IMMUTABILE": "Una risorsa grafica resta dell'azienda per cui e' stata caricata, e non si sposta in un'altra.",
     "E_DOCUMENTI_ASSET_FILE_IMMUTABILE": "Il file di una risorsa non si cambia dopo il caricamento.",
     "E_DOCUMENTI_COPIA_DOCUMENTO_DIVERSO": "La versione non si copia in questo template: e' di un documento diverso.",
-    "E_DOCUMENTI_DENIED": "Operazione documentale non consentita.",
     "E_DOCUMENTI_FORMATO_NON_AMMESSO": "Il file non si carica: il suo formato non e' ammesso per il tipo scelto.",
     "E_DOCUMENTI_GENERATO_COERENZA": "La stampa non si registra: il modello o la versione indicati non vanno bene per questo documento, oppure oggi non stampano.",
     "E_DOCUMENTI_GENERATO_DELETE_BLOCKED": "Una stampa non si cancella: e' la storia di un documento emesso.",
@@ -1145,11 +1145,11 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     # scrive nel diario (`fn_log_error_only`) e non si solleva mai. La regola di
     # naming e' `^[EW]_` proprio per questo, e il cantiere precedente aveva gia'
     # rifiutato la rinomina una volta.
+    "E_MOVIMENTO_IMMUTABILE": "Il movimento non si modifica e non si cancella.",
     "E_MOVIMENTO_RIFERIMENTO_INCOERENTE": "Il movimento non e' coerente con la riga contabile a cui fa riferimento.",
     "E_NAZIONE_NON_TROVATA": "Nazione non indicata e nessun default configurato.",
     "E_NOTA_CHECK_VIOLATION": "Valore non ammesso per anchor_tipo, posizione, seq o testo.",
     "E_NOTA_DOC_NON_BOZZA": "Il documento non e' piu' in bozza: le note da stampare non si aggiungono, non si modificano e non si tolgono, e una nota interna non diventa da stampare.",
-    "E_NOTA_DUPLICATO": "Nota gia' esistente (violato vincolo di univocita').",
     "E_NOTA_INSERT": "Errore durante l'inserimento della nota.",
     "E_NOTA_NOT_FOUND": "Nota non trovata.",
     "E_NOTA_PARENT_NOT_FOUND": "Documento di riferimento non trovato.",
@@ -1246,7 +1246,6 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_PIPELINE_DRIVER_MAX_ITER": "Pipeline interrotta: superato il numero massimo di iterazioni.",
     "E_PIPELINE_LOTTO_CRITICAL": "Lotto bloccato per segnalazioni critiche o documenti in errore.",
     "E_PIPELINE_LOTTO_IN_ESECUZIONE": "Lotto gia' in esecuzione.",
-    "E_PIPELINE_LOTTO_NOT_FOUND": "Lotto non trovato.",
     "E_PIPELINE_MARK_ERROR": "Errore marcatura pipeline.",
     "E_PIPELINE_NOT_FOUND": "Configurazione pipeline non trovata.",
     "E_PIPELINE_SCOPE_INCOMPLETE": "Scope pipeline incompleto.",
@@ -1256,6 +1255,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_PIPELINE_VALIDATION": "Parametri pipeline non validi.",
     "E_PIVA_NON_VALIDA": "Partita IVA non valida.",
     "E_PIVA_OBBLIGATORIA": "Partita IVA obbligatoria.",
+    "E_PORTA_AZIENDA_IMMUTABILE": "L'azienda di una porta non si cambia.",
     "E_PORTA_INDIRIZZO_NON_VALIDO": "Questo non e' l'indirizzo di una porta: si scrive come un indirizzo web, con un percorso se serve.",
     "E_PORTA_INDIRIZZO_OCCUPATO": "L'indirizzo e' gia' la porta di un'azienda.",
     "E_PORTA_NON_TROVATA": "Questo indirizzo non e' la porta di nessuna azienda.",
@@ -1299,20 +1299,16 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_PREV_NOT_FOUND": "Preventivo non trovato.",
     "E_PREV_ORDINE_GIA_GENERATO": "Il preventivo ha gia' generato un ordine: annulla prima l'ordine collegato.",
     "E_PREV_PRATICA_STATO": "Stato preventivo non ammette generazione pratica.",
-    "E_PREV_REVISIONE_ATTIVA": "Esiste gia' una revisione attiva per questo preventivo.",
     "E_PREV_REVISIONE_BOZZA_ESISTENTE": "Esiste gia' una revisione in BOZZA per questo preventivo. Completa o annulla la BOZZA esistente prima di crearne una nuova.",
     "E_PREV_REVISIONE_STATO_NON_AMMESSO": "Revisione ammessa solo da un preventivo emesso o scaduto.",
     "E_PREV_RIGA_IVA_MANCANTE": "Una riga del preventivo ha un prezzo ma nessuna aliquota IVA: sceglila, oppure togli il prezzo se la merce non si valorizza.",
     "E_PREV_RIGA_NATURA_IMMUTABILE": "La natura di vendita della riga non e' modificabile: e' ereditata dall'articolo.",
-    "E_PREV_RIGA_NOT_FOUND": "Riga preventivo non trovata.",
     "E_PREV_STATO_CORRENTE_NON_TROVATO": "Stato corrente del preventivo non trovato.",
     "E_PREV_STATO_NON_MODIFICABILE": "Preventivo non modificabile nello stato corrente.",
-    "E_PREV_STATO_TRANSIZIONE": "Transizione di stato preventivo non ammessa.",
     "E_PREV_TRANSIZIONE_NON_AMMESSA": "Transizione non ammessa dallo stato corrente del preventivo: ricarica il documento e usa una delle azioni proposte.",
     "E_PREV_UTILITY_ISTANZA_INCOERENTE": "Utility non coerente con l'istanza selezionata.",
     "E_PREV_VALIDAZIONE": "Parametri preventivo non validi.",
     "E_PREV_VALIDITA_SCADUTA": "La validita' del preventivo e' finita: non si puo' piu' accettare. Crea una revisione con una nuova data di validita'.",
-    "E_PREZZO_LISTINO_AMBIGUO": "Piu' prezzi trovati per lo stesso articolo/listino.",
     "E_PREZZO_LISTINO_NON_TROVATO": "Nessun prezzo listino risolto per l'articolo richiesto.",
     "E_PREZZO_LISTINO_RIGA_NON_TROVATA": "Riga listino non trovata per articolo/uom alla data.",
     "E_PREZZO_LISTINO_VERSIONE_BOZZA": "La versione del listino e' ancora in bozza: i suoi prezzi non si usano finche' non e' attiva.",
@@ -1440,15 +1436,19 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_RIGA_COMMESSA_NON_MANUALE": "La riga nasce da un documento e non si annulla qui: il rimedio e` sul documento sorgente.",
     "E_RIGA_CONTABILE_ABBINAMENTO_INCOMPLETO": "L'abbinamento della riga contabile e' incompleto: mancano dei dati per portarla a quello stato.",
     "E_RIGA_CONTABILE_CAPIENZA_SUPERATA": "L'importo non rientra in quanto resta da regolare sulla rata.",
+    "E_RIGA_CONTABILE_COLONNA_DEL_VERBO": "Questa colonna della riga contabile la scrive solo il suo verbo.",
     "E_RIGA_CONTABILE_DISTINTA_ANNULLATA": "La distinta contabile e' annullata: le sue righe si leggono soltanto.",
     "E_RIGA_CONTABILE_DISTINTA_FINALE": "La distinta contabile e' in uno stato finale: non accetta altre righe, e quelle che ha non si lavorano piu'.",
     "E_RIGA_CONTABILE_DISTINTA_NON_MANUALE": "La distinta contabile non e' compilata a mano: le sue righe non si eliminano da qui.",
     "E_RIGA_CONTABILE_DISTINTA_VALIDATA": "La distinta contabile e' validata: le sue righe non si aggiungono, non si modificano e non si eliminano finche' non torna in bozza.",
+    "E_RIGA_CONTABILE_DISTINTA_REGISTRATA": "La distinta contabile e' registrata: le sue righe non si modificano, si ripensano.",
+    "E_RIGA_CONTABILE_NON_RIPENSABILE": "La riga contabile non si puo' ripensare.",
     "E_RIGA_CONTABILE_NON_TROVATA": "Riga contabile non trovata.",
     "E_RIGA_CONTABILE_RATA_INCOERENTE": "La rata non appartiene alla fattura di questa riga contabile.",
+    "E_RIGA_CONTABILE_RIPENSAMENTO_NON_QUADRA": "Le destinazioni della riga contabile non tornano: la loro somma deve essere l'importo della riga.",
+    "E_RIGA_CONTABILE_SCARTO_NON_CHIUDIBILE": "Lo scarto della riga contabile non si puo' chiudere.",
     "E_RIGA_CONTABILE_SENZA_ABBINAMENTO": "La riga contabile non e' registrabile: manca l'abbinamento a una fattura e a un billing account.",
-    "E_RIGA_CONTABILE_TARDIVA_DISTINTA_NON_REGISTRATA": "La distinta contabile non e' registrata: una riga si registra in ritardo solo sotto una distinta gia' registrata.",
-    "E_RIGA_CONTABILE_TARDIVA_STATO": "La riga contabile non e' sospesa: in ritardo si registra solo una riga sospesa.",
+    "E_RIGA_CONTABILE_SENZA_MOVIMENTO": "La riga contabile non puo' passare a questo stato senza il suo movimento.",
     "E_RIGA_CONTABILE_TRANSIZIONE_NON_AMMESSA": "La riga contabile non puo' passare a quello stato.",
     "E_RIGA_DOC_NON_BOZZA": "Il documento non e' piu' in bozza: le sue righe si possono aggiungere, modificare o togliere solo finche' e' in bozza.",
     "E_RIGA_ECCEZIONE_FUORI_LISTINO": "L'articolo non e' nel listino del documento: un prezzo diverso o un'esclusione si applicano solo a un articolo del listino.",
@@ -1513,11 +1513,11 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_SHOP_RICEVUTA_BA_CANALE_INVALIDO": "Il billing account collegato alla ricevuta non e' di canale SHOP.",
     # ⭐ Anche qui il rifiuto nomina l'alternativa. Il varco CONFERMATA ->
     # ANNULLATA e' aperto per il solo RIPORTO, perche' e' l'unica destinazione
-    # che lascia dietro un fondo: le altre due lasciano una distinta, e quella
-    # si corregge con la correzione guidata.
+    # che lascia dietro un fondo: le altre due lasciano una distinta, e le sue
+    # righe si ripensano (giro 2b: la correzione guidata non c'e' piu').
     "E_SISTEMAZIONE_ANNULLO_NON_AMMESSO": (
-        "Un rimborso o una compensazione gia' confermati non si annullano: "
-        "si correggono con la correzione guidata sulla loro distinta."
+        "Un rimborso o una compensazione gia' eseguiti non si annullano: "
+        "si ripensano le righe della loro distinta contabile."
     ),
     "E_SISTEMAZIONE_DOCUMENTI_INCOERENTI": "La sistemazione non ha i documenti che le servono per il suo tipo.",
     "E_SISTEMAZIONE_DOCUMENTI_NON_ABBINABILI": "Il documento non si puo' abbinare a questa sistemazione: e' di un altro cliente o di un'altra azienda.",
@@ -1554,7 +1554,6 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_SORG_DETTAGLIO_NON_DELLA_RIGA": "Il dettaglio indicato non appartiene alla riga del documento di origine.",
     "E_SORG_EMITTENTE_NON_RISOLTO": "Impossibile stabilire chi emette il documento di origine: anomalia tecnica.",
     "E_SORG_FORMATO": "Chiave sorgente in formato non valido per il tipo indicato.",
-    "E_SORG_KEYSEL": "Selettore di chiave sorgente non supportato.",
     "E_SORG_KEY_MISSING": "Chiave sorgente mancante.",
     "E_SORG_LIVELLO_MANCANTE": "La provenienza non arriva fino al livello che la tabella richiede.",
     "E_SORG_LIVELLO_NON_PREVISTO": "La provenienza indica un livello che il suo tipo non prevede.",
@@ -1573,6 +1572,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_SQL_READ_TABLE": "Errore in lettura sulla tabella indicata.",
     "E_STAMPA_JOB_STANTIO": "Render interrotto (worker morto o kill): recuperato dal reaper.",
     "E_STATISTICHE_MANCANTI": "Dopo l'aggiornamento delle statistiche restano tabelle senza statistiche.",
+    "E_STATO_CLIENTE_FORNITURA_IN_USO": "Lo stato del cliente ha già dei clienti: non si può più cambiare se è una fornitura.",
     "E_STATO_DDT_TRANSIZIONE_NON_VALIDA": "Transizione di stato non ammessa per il DDT.",
     "E_STATO_DOC_ESITO_NON_VERDETTO": "L'esito indicato non e' un verdetto: non ammesso come proiezione.",
     "E_STATO_ISO2_AMBIGUO": "Il codice dello stato indica piu' stati dell'elenco: il sistema non puo' scegliere da solo.",
@@ -1741,26 +1741,19 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_UTILITY_EF_SENZA_SCADENZA": (
         "Per l'emittente fiscale un'utility non ha una data di fine."
     ),
+    "E_UTILITY_GESTITA_IMMUTABILE": "L'azienda e l'utility di una utility gestita non si cambiano.",
     # Lo solleva il BACKEND (BB `utility_gestita`), traducendo il 23503 delle
     # FK `*_utility_gestita` per nome: frase chiusa, nessun segnaposto.
     "E_UTILITY_NON_GESTITA": "L'azienda non gestisce questa utility.",
     "E_UTILITY_PDP_NON_APRIBILE": "L'utility chiede il PDP: non si puo' aprire a chi si iscrive da se'.",
     "E_UTILITY_RUOLO_NON_AMMESSO": "Tipo ruolo non ammesso per questa utility.",
+    "E_UTILITY_TIPO_RUOLO_IMMUTABILE": "L'utility e il tipo di ruolo di una riga della matrice non si cambiano.",
     "E_VALIDATION_INPUT": "Parametro di input non valido.",
     "E_VALIDAZIONE": "Validazione fallita.",
     "E_VALORE_MANCANTE": "Valore obbligatorio mancante.",
-    # ── I tre «progettati mai cablati» del push preventivo, arrivati col
-    # catalogo alla prima generazione. Nessuna funzione li solleva ancora
-    # (`push_preventivo_handler.md` è un documento di disegno): il messaggio è la
-    # variante senza segnaposto di quello a catalogo, scritta ora perché il
-    # giorno in cui qualcuno li caglierà non sia anche il giorno in cui si scopre
-    # che non hanno una frase.
-    "E_VENDITA_COMPETENZA_RICHIESTA": "Competenza di fatturazione richiesta per la modalita' DIFFERITA.",
-    "E_VENDITA_PARAM_MODALITA_FATTURAZIONE_INVALIDA": "Modalita' di fatturazione non valida.",
-    "E_VENDITA_PREVENTIVO_GIA_PUSHATO": "Preventivo gia' pushato a commessa.",
     "E_VENDITA_PREVENTIVO_NESSUNA_RIGA_ORDINE": "Nessuna riga merce da portare a ordine.",
     "E_VENDITA_PREVENTIVO_NON_COLLEGATO": "Il preventivo non e' collegato a una pratica: azione non disponibile.",
-    "E_VENDITA_PREVENTIVO_PUSH_STATO_NON_AMMESSO": "Il preventivo non e' in stato ACCETTATO: impossibile generare un ordine.",
+    "E_VENDITA_PREVENTIVO_PUSH_STATO_NON_AMMESSO": "Il preventivo non e' ACCETTATO: le sue righe non vanno ne' a un ordine ne' in commessa.",
     "E_VENDITA_RIGA_RICORRENTE_USA_OFFERTA": "Articolo a servizio ricorrente: usare l'offerta commerciale, non il preventivo.",
     "E_VENDITA_SMISTAMENTO_NON_ESEGUITO": "Esegui lo smistamento della merce (genera ordine) prima di completare lo step.",
     "E_VENDITE_CHIAMATA_NON_VALIDA": "Chiamata non valida a una funzione di vendite: parametro obbligatorio mancante o fuori intervallo.",
@@ -1768,7 +1761,6 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_VENDITE_DASH_PREVISIONE_FATTURE_FALLITA": "Impossibile calcolare la previsione delle fatture da emettere.",
     "E_VENDITE_DUPLICATO": "Record gia' esistente (violato vincolo di univocita').",
     "E_VENDITE_FK": "Riferimento non valido: l'entita' indicata non esiste.",
-    "E_VENDITE_LISTINO_ASSOCIAZIONE_NOT_FOUND": "Associazione listino non trovata.",
     "E_VENDITE_LISTINO_NOT_FOUND": "Listino non trovato.",
     "E_VENDITE_LISTINO_RIGA_COMP_OVERLAP": "Esiste gia' un prezzo bundle attivo sovrapposto per questo componente nel periodo indicato. Disattiva o chiudi quello esistente prima di salvare il nuovo prezzo.",
     "E_VENDITE_LISTINO_RIGA_NOT_FOUND": "Riga listino non trovata.",
@@ -1778,7 +1770,6 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_VENDITE_PRICING_ESITO_ASSENTE": "Errore interno del calcolo prezzi: il resolver non ha restituito un esito. Segnalare all'assistenza.",
     "E_VENDITE_PRICING_FAILED": "Impossibile risolvere il prezzo listino.",
     "E_VENDITE_PROMO_OVERLAP": "Esiste gia' una promo attiva per questo (articolo, unita' di misura) nel periodo indicato.",
-    "E_VENDITE_RIALLINEAMENTO_VERSIONE_CAMBIATA": "Riallineamento richiede conferma: la versione listino e` cambiata.",
     "E_VENDITE_RIGA_GIA_PROPAGATA": "Riga gia` propagata in commessa o fatturabile. Usare clone versione.",
     "E_VENDITE_SBLOCCO_PREZZO_NON_AMMESSO": "Sblocco prezzo non ammesso: il prezzo non e` bloccato.",
     "E_VENDITE_VALIDATION": "Parametri non validi.",

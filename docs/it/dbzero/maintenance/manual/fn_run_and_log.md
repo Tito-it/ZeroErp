@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `maintenance.fn_run_and_log`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -90,9 +90,14 @@ alla chiusura della connessione. Per questo si rilascia anche quando a fallire �
 della corsa — la riga nuova respinta dal CHECK sul processo dichiarato o dalla FK verso
 `dbops.processi` — prima che l'errore torni al chiamante.
 
-⚠️ Il lock è nella forma a **un** argomento, e di proposito: è uno spazio distinto da quello
-di `script.fn_job_run_start`, che usa la forma a due. Le corsie dei job del database e
-quelle dei lavori del backend non si bloccano a vicenda.
+Vale anche per la corsa **annullata**, da un limite di tempo o da chi ferma l'istruzione: il lock si
+rilascia e l'annullamento torna al chiamante. Un lavoro annullato è una corsa fallita, e lascia il
+suo verbale (sotto). Un'apertura annullata no: la corsa non è mai partita.
+
+Il lock sta nello **spazio di nomi della funzione**: la chiave del chiamante non può incontrare
+per caso quella di un altro lucchetto del database. Lo spazio è distinto anche da quello di
+`script.fn_job_run_start`: le corsie dei job del database e quelle dei lavori del backend non si
+bloccano a vicenda.
 
 ---
 
@@ -152,6 +157,10 @@ contesto e SQLSTATE dell'errore, e ne fa due cose:
   solo non basta: per una violazione di unicità porta il nome del vincolo, non un codice
   d'errore.
 
+Un lavoro **annullato**, perché supera il tempo massimo o perché qualcuno lo ferma, segue la stessa
+strada: `sqlstate` ed `error_code` valgono `57014`. Senza, un job che supera ogni volta il tempo
+massimo sembrerebbe un job mai partito.
+
 Poi la funzione **rilancia** l'errore, ed è voluto: smettere di propagarlo farebbe risultare
 riuscito a chi l'ha chiesto un lavoro che non lo è. Il RAISE non si toglie.
 
@@ -171,7 +180,8 @@ la riga in transazione non è ancora confermata, e la seconda connessione aspett
 transazione che la sta chiamando. La corsa si bloccherebbe invece di fallire.
 
 Il verbale fuori transazione non solleva mai: se il canale manca emette un avviso nel log del
-server, e il fallimento resta senza riga. Il lock, se preso, si rilascia anche qui.
+server, e il fallimento resta senza riga. Il lock, se preso, si rilascia **prima** di scrivere: un secondo
+annullamento durante il verbale lo lascerebbe preso.
 
 ---
 
@@ -208,7 +218,9 @@ dice il processo, perché ogni scarto ha la sua.
   rossa con `E_JOB_ESITO_CON_SCARTI`, il riepilogo in `meta.esito` e il lavoro non annullato; un
   esito con `_falliti` a zero è verde; `rows_affected` di una `SELECT` è il numero di righe, zero
   per un risultato vuoto; più istruzioni nella stessa stringa non hanno esito, né ce l'ha una
-  funzione `void`.
+  funzione `void`; durante il lavoro il lock sta nello spazio di nomi della funzione, e alla fine
+  non resta preso, nemmeno quando la corsa viene annullata, nel lavoro o all'apertura; il lavoro annullato si chiude
+  rosso col `57014`, dallo stesso gestore che scrive il verbale.
 * `db/pgtap/dbops/test-processi-jobname-wrapper.sql` — ogni nome passato da un wrapper esiste
   in `dbops.processi`.
 
@@ -245,6 +257,14 @@ dice il processo, perché ogni scarto ha la sua.
 * 2026-11-03 — il commento della funzione non dice più «mai due righe»: con il chiamante che
   cattura l'eccezione le righe rosse sono due, e le viste contano le corse distinte
   (`brief-db-revisione-maintenance` D10).
+* 2026-12-15 — il lock passa in uno spazio di nomi della funzione. Prima la chiave del chiamante
+  si usava così com'era, nello spazio comune a tutto il database; firma e chiamanti non cambiano
+  (`brief-db-revisione-anagrafiche-fix`).
+* 2026-12-15 — il lock si rilascia anche quando la corsa viene annullata. Prima il gestore d'errore
+  non vedeva l'annullamento, e il lock restava preso fino alla fine della connessione
+  (`brief-db-revisione-anagrafiche-fix`).
+* 2026-12-15 — un lavoro annullato lascia il verbale. Prima la sua riga cadeva con la transazione, e il
+  giornale non diceva che la corsa era partita (`brief-db-revisione-anagrafiche-fix`).
 
 ---
 

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_contatti_guard_soggetto_senza_contatti`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 13 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -13,6 +13,7 @@
 >
 > * [anagrafiche.trgfn_soggetti_guard_soggetto_contatti](/dbzero/anagrafiche/funzioni/trgfn_soggetti_guard_soggetto_contatti) — la stessa regola alla nascita del soggetto
 > * [anagrafiche.trgfn_contatti_guard_predefinito](/dbzero/anagrafiche/funzioni/trgfn_contatti_guard_predefinito) — chi giudica il predefinito che se ne va
+> * [script.fn_bersaglio_di_riga](/dbzero/script/funzioni/fn_bersaglio_di_riga) — il bersaglio del rifiuto, dal vocabolario dei tipi
 >
 > Guide:
 >
@@ -53,7 +54,9 @@ prende chi fa nascere il predefinito di un contesto.
 
 ### Codici errore
 
-* `E_SOGGETTO_NO_CONTATTI` — il soggetto che il contatto lascia resta senza contatti.
+* `E_SOGGETTO_NO_CONTATTI` — il soggetto che il contatto lascia resta senza contatti. Bersaglio: quel soggetto
+  (`SOGGETTO`, da [script.fn_bersaglio_di_riga](/dbzero/script/funzioni/fn_bersaglio_di_riga)), perché chi vede
+  il rifiuto apre il soggetto e ne corregge i contatti.
 
 ---
 
@@ -62,6 +65,8 @@ prende chi fa nascere il predefinito di un contesto.
 * `db/pgtap/anagrafiche/test-spegnimento-soggetto-v1.sql` (5, 11, 14-17) — il lucchetto sul soggetto; il contatto
   del soggetto spento resta modificabile; l'ultimo contatto del contesto del soggetto si cancella se il soggetto
   ne ha altrove; l'ultimo contatto del soggetto non si cancella; si sostituisce nella stessa transazione.
+* `db/pgtap/anagrafiche/test-soggetto-no-contatti-bersaglio-v1.sql` (3-5) — l'ultimo contatto cancellato, col
+  bersaglio del soggetto che lascia.
 
 ---
 
@@ -69,6 +74,7 @@ prende chi fa nascere il predefinito di un contesto.
 
 * 2026-12-01 — nasce con le regole dello spegnimento del soggetto, quando il soggetto smette di puntare il suo
   contatto predefinito (`default_contatto_id`).
+* 2026-12-13 — il rifiuto porta il bersaglio `SOGGETTO` (`brief-db-accessi-area-clienti-residui`, D-RS-3).
 
 ---
 

@@ -1,0 +1,59 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# DUE COMMENT CHE DICEVANO PIU' DEL CORPO
+#   anagrafiche.fn_utilities_emittente, anagrafiche.vw_iscrizioni_lista:
+#   solo il COMMENT.
+#   Brief: brief-db-revisione-anagrafiche-fix §2 F7; §7.7.
+#
+# -- PERCHE' --------------------------------------------------------------
+#   . fn_utilities_emittente: «gestita = l'azienda ha la sua riga ... ed e'
+#     accesa» si legge come «la riga e' accesa». Il corpo legge se e' accesa
+#     l'AZIENDA (emittenti_fiscali.attivo): la riga di
+#     emittenti_fiscali_utilities non ha uno stato;
+#   . vw_iscrizioni_lista: «il cliente che la conferma ha creato o
+#     agganciato». anagrafiche.fn_applica_conferma_iscrizione scrive
+#     iscrizioni.cliente_id solo quando il cliente nasce; se c'era gia', resta
+#     vuoto (lo dice gia' il COMMENT della colonna).
+#   I corpi non cambiano. Nessuna fase tardiva riscrive questi COMMENT.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261214-55-comment-utilities-emittente-iscrizioni-lista-mctit.yaml
+
+  - changeSet:
+      id: 20261214-55-comment-utilities-emittente-iscrizioni-lista
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il COMMENT di fn_utilities_emittente (gestita legge l'azienda accesa) e di vw_iscrizioni_lista (il
+        cliente solo se la conferma l'ha creato). Brief: brief-db-revisione-anagrafiche-fix §2 F7.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION anagrafiche.fn_utilities_emittente(
+                  anagrafiche.emittenti_fiscali_utilities.emittente_soggetto_ruolo_id%TYPE,
+                  config.tipi_ruoli.codice_interno%TYPE) IS
+                'Le utility di un''azienda (emittente fiscale): una riga per ogni utility che la matrice config.utilities_tipi_ruolo ammette oggi (giorno operativo) per l''emittente fiscale e, se p_ruolo_codice_soggetto e'' dato (codice_interno: CL, FO, GE), anche per quel ruolo. gestita = l''azienda ha la sua riga in anagrafiche.emittenti_fiscali_utilities, e l''azienda e'' accesa (anagrafiche.emittenti_fiscali.attivo: la riga della utility non ha uno stato); riga_id e'' quella riga, NULL se non c''e''; i parametri d''importo e personalizzata vengono da anagrafiche.fn_parametri_importo_utility. Un ruolo che non e'' un emittente, o NULL, solleva E_PARAMETRO_INVALIDO. Sede unica della regola delle utility ammesse: la leggono anagrafiche.fn_lookup_utilities_per_ba (le sole gestite) e il drawer dell''azienda (tutte, per attivarle). STABLE, SECURITY INVOKER.';
+
+              COMMENT ON VIEW anagrafiche.vw_iscrizioni_lista IS
+                'Una riga per domanda d''iscrizione (anagrafiche.iscrizioni), sorgente della lista configurabile anagrafiche.iscrizioni: la data, lo stato, la porta (porta_url) e la sua azienda (emittente_ragione_sociale), l''utility scelta, l''email, la natura dichiarata, il nominativo (script.fn_ragione_sociale_completa) e l''identificativo dichiarati (id_fiscale_univoco_cf_piva), il codice del motivo, il testo del rifiuto dell''operatore (motivo_rifiuto), l''esito: il soggetto che la conferma ha creato o agganciato, e il cliente solo se la conferma l''ha creato (un cliente che c''era gia'' non si scrive, e cliente_id resta vuoto). stato_key e motivo_key sono le chiavi i18n dei due codici (motivo_key c''e'' solo dove c''e'' il codice). Porta, azienda, utility e natura in LEFT JOIN: la domanda resta anche quando il lettore non vede quella riga. security_invoker: l''operatore vede le domande delle aziende del suo perimetro.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              COMMENT ON FUNCTION anagrafiche.fn_utilities_emittente(bigint, character varying) IS
+                'Le utility di un''azienda (emittente fiscale): una riga per ogni utility che la matrice config.utilities_tipi_ruolo ammette oggi (giorno operativo) per l''emittente fiscale e, se p_ruolo_codice_soggetto e'' dato (codice_interno: CL, FO, GE), anche per quel ruolo. gestita = l''azienda ha la sua riga in anagrafiche.emittenti_fiscali_utilities ed e'' accesa; riga_id e'' quella riga, NULL se non c''e''; i parametri d''importo e personalizzata vengono da anagrafiche.fn_parametri_importo_utility. Un ruolo che non e'' un emittente, o NULL, solleva E_PARAMETRO_INVALIDO. Sede unica della regola delle utility ammesse: la leggono anagrafiche.fn_lookup_utilities_per_ba (le sole gestite) e il drawer dell''azienda (tutte, per attivarle). STABLE, SECURITY INVOKER.';
+
+              COMMENT ON VIEW anagrafiche.vw_iscrizioni_lista IS
+                'Una riga per domanda d''iscrizione (anagrafiche.iscrizioni), sorgente della lista configurabile anagrafiche.iscrizioni: la data, lo stato, la porta (porta_url) e la sua azienda (emittente_ragione_sociale), l''utility scelta, l''email, la natura dichiarata, il nominativo (script.fn_ragione_sociale_completa) e l''identificativo dichiarati (id_fiscale_univoco_cf_piva), il codice del motivo, il testo del rifiuto dell''operatore (motivo_rifiuto), l''esito e il soggetto e il cliente che la conferma ha creato o agganciato. stato_key e motivo_key sono le chiavi i18n dei due codici (motivo_key c''e'' solo dove c''e'' il codice). Porta, azienda, utility e natura in LEFT JOIN: la domanda resta anche quando il lettore non vede quella riga. security_invoker: l''operatore vede le domande delle aziende del suo perimetro.';

@@ -35,7 +35,8 @@ BEGIN
 
     WITH anelli AS (
         -- Un anello per istanza, dalla prima attivazione dei
-        -- suoi clienti di fornitura.
+        -- suoi clienti di fornitura. Gli stati di fornitura
+        -- dalla sede unica, calcolati una volta.
         SELECT c.istanza_utility_id AS istanza_id,
                min(lower(c.periodo)) AS inizio
           FROM anagrafiche.clienti c
@@ -45,7 +46,7 @@ BEGIN
             ON sc.id = c.stato_cliente_id
          WHERE iu.pdp_id = p_pdp_id
            AND c.periodo IS NOT NULL
-           AND sc.codice_interno = ANY (anagrafiche.fn_stati_cliente_fornitura())
+           AND sc.codice_interno IN (SELECT unnest(anagrafiche.fn_stati_cliente_fornitura()))
          GROUP BY c.istanza_utility_id),
     catena AS (
         SELECT a.istanza_id,
@@ -74,8 +75,9 @@ un''istanza del PDP con almeno un cliente con periodo in uno stato di fornitura
 per id, ognuno ha per padre l''istanza che lo precede. Le altre istanze del PDP restano senza
 padre. Scrive solo dove il padre cambia. SECURITY DEFINER: il PDP e'' fisico, e il cliente di
 un''altra azienda e'' un anello anche se chi scrive non lo vede. Un lucchetto di transazione per
-PDP serializza i ricalcoli. Il PDP mancante risponde E_SCRIPT_CHIAMATA_NON_VALIDA. La chiama
-anagrafiche.fn_ricalcola_catena_dell_istanza.';
+PDP serializza i ricalcoli. Il PDP mancante risponde E_SCRIPT_CHIAMATA_NON_VALIDA. La chiamano
+anagrafiche.fn_ricalcola_catena_dell_istanza e il trigger dell''istanza
+(anagrafiche.trgfn_istanze_utilities_ricalcola_catena), per il PDP che l''istanza lascia.';
 ```
 
 </div>

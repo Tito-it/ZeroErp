@@ -14,9 +14,9 @@
 --
 -- Elenco test (plan 15):
 --  1) Precondizioni: mondo costruito + secondo emittente distinto
---  2) BA appena nato: nessuna storia -> nessuna riga
+--  2) BA appena nato: nessuna storia (fn_ba_ha_storia_emittente)
 --  3) BA appena nato: il cambio di emittente PASSA        [la finestra di correzione]
---  4) Dopo una commessa: la storia conta 1 documento SOTTO LA FAMIGLIA COMMESSA
+--  4) Dopo una commessa: la storia conta 1 documento SOTTO LA FAMIGLIA COMMESSA (dalla check)
 --  5) Con storia: il cambio di emittente -> P0001         [il cancello]
 --  6) ... e la frase nomina la SPECIE del documento che blocca
 --  7) Emittente che non cambia davvero: PASSA             [manutenzione ordinaria]
@@ -103,12 +103,17 @@ SELECT m.billing_account_id FROM tmp_mondo_ba_storia m;
 --   FAMIGLIA con almeno un documento numerato. «Nessuna storia» e' quindi
 --   «nessuna riga», e non «(0,0)»: gli zeri non escono, cosi' chi compone la
 --   frase del rifiuto non deve filtrarli.
+-- ⭐ Dal 2026-12-14 anagrafiche.fn_get_storia_emittente_ba e' riservata al
+--   proprietario (90_end/20261214-47, brief-db-revisione-anagrafiche-fix §7.6,
+--   D9): il conteggio per famiglia si legge dalla check che compone la frase,
+--   script.fn_check_ba_cambio_emittente (dettaglio.storia), come app.
+--   Senza storia la check esce prima di contare: «nessuna storia» la dice il
+--   predicato pubblico anagrafiche.fn_ba_ha_storia_emittente.
 SELECT is(
-    (SELECT count(*)
-       FROM tmp_ids_ba_storia t,
-            LATERAL anagrafiche.fn_get_storia_emittente_ba(t.billing_account_id) s),
-    0::bigint,
-    'Un billing account appena nato non ha nessuna storia: nessuna famiglia risponde'
+    (SELECT anagrafiche.fn_ba_ha_storia_emittente(t.billing_account_id)
+       FROM tmp_ids_ba_storia t),
+    false,
+    'Un billing account appena nato non ha nessuna storia'
 );
 
 -- =========================================================
@@ -145,16 +150,19 @@ INSERT INTO vendite.commesse (codice, billing_account_id, utility_id)
 SELECT 'TST-BA-STORIA-CMM-01', t.billing_account_id, r.utility_id
   FROM tmp_ids_ba_storia t, tmp_refs_ba_storia r;
 
--- ⚠️ La riga si cerca per FAMIGLIA e non per posizione: l'ordine e' quello del
---   catalogo, e un test che pescasse «la prima riga» misurerebbe l'ordinamento
---   invece del conteggio.
+-- ⚠️ La storia si legge come insieme di «famiglia:n», e non per posizione:
+--   l'ordine e' quello del catalogo, e un test che pescasse «la prima riga»
+--   misurerebbe l'ordinamento invece del conteggio. L'insieme dice anche che
+--   le famiglie a zero non escono (prima lo diceva il 2 con la chiamata diretta).
 SELECT is(
-    (SELECT s.n_documenti
-       FROM tmp_ids_ba_storia t,
-            LATERAL anagrafiche.fn_get_storia_emittente_ba(t.billing_account_id) s
-      WHERE s.famiglia_documento = 'COMMESSA'),
-    1::bigint,
-    'La commessa appena creata entra nella storia, sotto la sua famiglia'
+    (SELECT array_agg((f ->> 'famiglia') || ':' || (f ->> 'n') ORDER BY f ->> 'famiglia')
+       FROM tmp_ids_ba_storia t, tmp_refs_ba_storia r,
+            LATERAL jsonb_array_elements(
+                script.fn_check_ba_cambio_emittente(
+                    t.billing_account_id, r.emittente_sr_ok, r.emittente_sr_altro)
+                -> 0 -> 'dettaglio' -> 'storia') f),
+    ARRAY['COMMESSA:1'],
+    'La commessa appena creata entra nella storia, sotto la sua famiglia, e sola: le famiglie a zero non escono'
 );
 
 -- =========================================================

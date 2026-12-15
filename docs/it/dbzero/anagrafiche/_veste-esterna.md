@@ -1,6 +1,6 @@
 ### 🧩 La veste esterna: nascita, invito, revoca
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 
 Una **veste esterna** è la veste con cui una persona entra nel software da fuori: `CLIENTE`, nell'area clienti
 di un'azienda, e `FORNITORE_PORTALE`, nel portale dei fornitori. La veste del cliente è **per azienda**: porta
@@ -45,8 +45,10 @@ dell'email (con le regole della credenziale, il consenso al riuso e la stessa pe
 spenta. Rende la veste, la credenziale e se la credenziale c'era già: da qui il backend sceglie il link, la
 scelta della password o l'attivazione con un clic.
 
-L'invito fa nascere **sempre una veste nuova**. Il reinvio di una veste che c'è già non passa di qui: passa
-dall'emissione del link, che non chiede il consenso al riuso.
+Se la quaterna (credenziale, ruolo, tipo, azienda) ha già la sua veste, l'invito **la rende così com'è**,
+spenta, accesa o revocata, e non ne crea un'altra: l'invito di un referente già invitato è un reinvio. Il link lo
+emette l'emissione, che rifiuta la veste accesa e toglie il segno della revoca. Il reinvio di una veste che c'è
+già può anche passare direttamente dall'emissione del link, che non chiede il consenso al riuso.
 
 #### Chi può gestire una veste
 
@@ -86,8 +88,8 @@ mai il token in chiaro.
   di una veste non spegne quello di un'altra della stessa credenziale, né il suo reset. Una veste già accesa non
   si invita, perché l'accesso c'è già: per l'operatore decide `script.fn_check_operatore_invitabile`, la stessa
   regola che spegne il pulsante (`E_INVITO_OPERATORE`, col motivo); per le altre vesti `E_INVITO_PORTALE`. Il
-  tipo del token lo sceglie la porta; il database esclude soltanto i tipi degli altri due flussi, il reset e la
-  domanda d'iscrizione.
+  tipo del token lo sceglie la porta, fra quelli che `config.tipi_token_monouso` dice invito: il reset, la
+  domanda d'iscrizione e un tipo che l'elenco non ha rispondono `E_SCRIPT_CHIAMATA_NON_VALIDA`.
 * **Leggerlo senza consumarlo.** `anagrafiche.fn_invito_del_token` dice alla pagina del link di chi è e quale
   veste porta. È un suggerimento: l'accettazione rilegge tutto sotto il suo lucchetto.
 * **Accettarlo.** `anagrafiche.fn_accetta_invito_veste` consuma il token e accende la sua veste
@@ -134,16 +136,18 @@ toglie: lo dice la scheda della tabella.
 
 Una veste `CLIENTE` apre al cliente i conti del suo ruolo con l'azienda della veste: una veste su un'azienda con
 cui il cliente non ha conti non aprirebbe niente. Per questo, alla fine della transazione in cui la veste nasce
-o cambia ruolo, tipo o azienda, il cliente deve avere almeno un billing account con quell'azienda
+o cambia ruolo, tipo o azienda, e in quella in cui si accende, il cliente deve avere almeno un billing account con quell'azienda
 (`anagrafiche.trgfn_identita_digitali_guard_conto_azienda`, `E_VESTE_AZIENDA_SENZA_CONTO`). Il controllo è
 **differito**, perché il conto e la veste possono nascere nella stessa transazione, in qualunque ordine.
 
-#### ⚠️ Che cosa oggi non copre
+#### Il conto che cambia azienda dopo
 
-* **Il conto che cambia dopo.** Il guard del conto scatta sulla veste, non sul conto: un billing account che
-  passa a un'altra azienda, o che sparisce, dopo la nascita della veste, lascia la veste su un'azienda senza conti
-  senza che nessuno lo dica.
-* **Due inviti sulla stessa quaterna.** L'invito crea sempre una riga nuova, e l'unicità vale solo fra le vesti
-  accese: due inviti dello stesso referente sullo stesso ruolo e sulla stessa azienda lasciano due vesti spente.
-  Il secondo link che si apre trova la prima già accesa, e lo ferma l'indice unico. Che l'invito di un referente
-  già invitato sia un reinvio lo decide oggi il backend, che cerca la veste prima di chiamare l'invito.
+L'azienda di un conto cambia in un modo solo: modificando l'azienda sul suo collegamento, finché il conto non ha
+documenti (il collegamento non si cancella, non passa a un altro conto, e il billing account non si cancella né
+cambia ruolo). Se il conto che se ne va era l'ultimo del ruolo con quell'azienda, e lì il cliente ha una veste
+**accesa**, lo spostamento si rifiuta alla fine della transazione con lo stesso codice
+(`anagrafiche.trgfn_efba_guard_vesti_accese_conto`, `E_VESTE_AZIENDA_SENZA_CONTO`): prima si revoca l'accesso, o
+si apre un altro conto con quell'azienda. Una veste spenta o revocata non ferma lo spostamento: resta
+sull'azienda di prima, e la ferma il guard della veste quando si riaccende, perché il guard controlla anche
+l'**accensione** (il link dell'invito, la conferma di un'iscrizione). La revoca e lo spegnimento passano
+sempre.

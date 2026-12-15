@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pagamenti.trgfn_vendite_contabili_righe_guard_contenuto`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -13,7 +13,7 @@
 >
 > * [script.fn_check_riga_contabile_eliminabile](/dbzero/script/funzioni/fn_check_riga_contabile_eliminabile) — il predicato dell'eliminazione, che il guard chiama
 > * [script.fn_raise_primo_motivo_se_presente](/dbzero/script/funzioni/fn_raise_primo_motivo_se_presente) — solleva il primo motivo della check
-> * [pagamenti.trgfn_vendite_contabili_righe_guard_distinta_finale](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_distinta_finale) — il guard vicino: ingresso sotto una distinta finale, sola lettura sotto un'annullata
+> * [pagamenti.trgfn_vendite_contabili_righe_guard_distinta_finale](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_distinta_finale) — il guard vicino: ingresso sotto una distinta finale, righe ferme sotto una registrata o un'annullata
 > * [pagamenti.trgfn_vendite_contabili_guard_validazione](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_validazione) — la quadratura, e la riapertura della sola manuale
 > * [vendite.fn_applica_cancellazione_fondo_fattura](/dbzero/vendite/funzioni/fn_applica_cancellazione_fondo_fattura) — la primitiva del fondo, che apre la porta del `DELETE` sulle righe del suo atto
 > * [script.fn_is_proprietario_tabella](/dbzero/script/funzioni/fn_is_proprietario_tabella) — la seconda condizione della porta: chi scrive è il proprietario
@@ -112,9 +112,8 @@ sui corpi, non c'è conflitto:
 
 * `attivo` verso falso: il guard della rata non guarda la capienza di una riga non attiva, il
   guard della distinta finale non lo tratta come una riattivazione, e il blocco sulla
-  disattivazione con movimenti arriverebbe dopo; la riga con movimento sta di norma sotto una
-  `CHIUSA`, e qui parla il motivo «distinta finale» col messaggio giusto. Una riga registrata
-  spostata sotto una bozza manuale (vedi sotto) la ferma invece il blocco sulla disattivazione;
+  disattivazione con movimenti arriverebbe dopo; la riga con movimento sta sotto una `CHIUSA`,
+  da cui non si sposta, e qui parla il motivo «distinta finale» col messaggio giusto;
 * `INSERT` o riattivazione sotto una **finale**: la porta 2 tace (esclude le distinte finali) e
   lascia il messaggio al guard della distinta finale, che è la sua sede;
 * il posting cambia solo lo stato: il trigger non scatta.
@@ -139,18 +138,11 @@ sotto).
 
 ### ⚠️ Che cosa oggi non copre
 
-Sotto una distinta **annullata** nessuna scrittura passa: ogni aggiornamento lo rifiuta il guard
-della distinta finale, e su disattivazione e `DELETE` parla qui la check, col motivo
-`DISTINTA_ANNULLATA`.
+Sotto una distinta **annullata** o **chiusa** nessuna scrittura passa: ogni aggiornamento lo
+rifiuta il guard della distinta finale (fuori dalla sola porta dell'esito di una scartata
+registrata), e su disattivazione e `DELETE` parla qui la check, col motivo `DISTINTA_ANNULLATA`
+o `DISTINTA_FINALE`. Resta un buco:
 
-Sotto una **chiusa**, invece, la porta 2 tace e il guard della distinta finale lascia di
-proposito le altre scritture su una riga già lì, perché le righe si lavorano ancora (la
-registrazione tardiva, «Riprendi»). Ne seguono due buchi:
-
-* **Una riga sotto una `CHIUSA`, anche `POSTATA` col suo movimento, resta modificabile.** Si
-  cambiano l'importo e le date, la fattura, la rata e il cliente; e la riga si **sposta** verso
-  una distinta non finale, perché qui si guarda la distinta di partenza solo se è manuale e non
-  finale. Il movimento non si riallinea.
 * **Chi vede la riga solo dalla fattura riceve «riga non trovata».** Su disattivazione e
   `DELETE` la check legge la distinta sotto la row security e, non vedendola, risponde
   `E_RIGA_CONTABILE_NON_TROVATA` per una riga che quell'operatore vede.
@@ -162,7 +154,8 @@ registrazione tardiva, «Riprendi»). Ne seguono due buchi:
 * Porta 1, il primo motivo della check:
   * `E_RIGA_CONTABILE_DISTINTA_ANNULLATA` — la distinta è annullata: le sue righe si leggono
     soltanto;
-  * `E_RIGA_CONTABILE_DISTINTA_FINALE` — la distinta è chiusa;
+  * `E_RIGA_CONTABILE_DISTINTA_FINALE` — la distinta è chiusa, cioè registrata: il rimedio è il
+    ripensamento;
   * `E_RIGA_CONTABILE_DISTINTA_NON_MANUALE` — la distinta non è compilata a mano;
   * `E_RIGA_CONTABILE_DISTINTA_VALIDATA` — la manuale non è più in bozza;
   * i codici della check stessa, se la riga non si legge.
@@ -203,6 +196,8 @@ registrazione tardiva, «Riprendi»). Ne seguono due buchi:
   l'id dell'atto, non più `on`. Prima l'applicazione la accendeva da sé e cancellava qualunque riga
   sotto una distinta generata o chiusa. La apre la primitiva `fn_applica_cancellazione_fondo_fattura`
   (brief-db-porte-aperte-dalla-sola-guc, giro 8).
+* 2026-12-14 — revisione pagamenti, giro 2b: anche sotto una chiusa le righe smettono di
+  lavorarsi, e il residuo sull'importo e sullo spostamento di una riga registrata si chiude.
 
 ---
 

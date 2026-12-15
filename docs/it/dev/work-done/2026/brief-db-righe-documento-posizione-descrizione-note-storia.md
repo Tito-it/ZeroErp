@@ -65,7 +65,7 @@ Decisioni aperte di Tid: la guida delle righe del documento (§4, fase 5). Lavor
   sovrapposto**. Lavora sui lucchetti `a05` delle righe (`trgfn_doc_righe_lock_fuori_bozza`), e lo
   spostamento di una riga ci passa sotto (D-RD-7). Il suo giro 4 è ancora da fare: il verbo di
   spostamento si scrive dopo e rilegge quel lucchetto dal catalogo, non dal brief.
-* [brief-db-revisione-magazzino](../../work-in-progress/brief-db-revisione-magazzino.md) S-A10: «una nota di riga può stare
+* [brief-db-revisione-magazzino](brief-db-revisione-magazzino.md) S-A10: «una nota di riga può stare
   sotto la testata di un altro documento», sulle note del **magazzino**. È lo stesso difetto sulle
   note di vendita (§3.4): il controllo si scrive una volta sola, come building block (regola del 2).
 * [analisi-simmetria-acquisti-vendite](../../work-in-progress/analisi-simmetria-acquisti-vendite.md): il documento unico
@@ -1024,7 +1024,7 @@ dice.
   che il modello ammette (proposta: `in_stampa = visibile`).
 * **La testata è stantia**: «Questo brief tocca solo le vendite» e «acquisti fuori perimetro» non
   sono più veri dopo la D-RD-21, che cambia `acquisti.note`, `magazzino.note` e `catalogo.note`.
-  [brief-db-revisione-magazzino](../../work-in-progress/brief-db-revisione-magazzino.md) sta riscrivendo le pagine del
+  [brief-db-revisione-magazzino](brief-db-revisione-magazzino.md) sta riscrivendo le pagine del
   magazzino: è vicino anche per questo, non solo per S-A10.
 * **`.codex/PROJECT_CONTEXT.md` non ha la riga di questo cantiere** fra quelli aperti.
 * I difetti di forma elencati al §8.3 (la tabella spezzata prima di D-RD-10, la «D-RD-9-bis» che

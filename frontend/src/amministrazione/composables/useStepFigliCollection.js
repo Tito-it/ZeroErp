@@ -16,7 +16,6 @@ export function useStepFigliCollection({
   kind,
   messages,
   confirmDelete,
-  onChanged,
 }) {
   return useEditableCollection({
     create: (payload) => createStepFiglio(definizioneId(), stepId(), kind, payload),
@@ -24,6 +23,5 @@ export function useStepFigliCollection({
     del: (id) => deleteStepFiglio(definizioneId(), stepId(), kind, id),
     messages,
     confirmDelete,
-    onChanged,
   })
 }

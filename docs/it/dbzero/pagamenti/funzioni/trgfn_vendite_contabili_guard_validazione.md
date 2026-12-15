@@ -19,7 +19,8 @@ AS $function$
 DECLARE
     v_stato_da              pagamenti.vendite_contabili_stati.codice_interno%TYPE;
     v_stato_a               pagamenti.vendite_contabili_stati.codice_interno%TYPE;
-    v_a_righe_lavorabili    pagamenti.vendite_contabili_stati.righe_lavorabili%TYPE;
+    v_a_finale              pagamenti.vendite_contabili_stati.is_final%TYPE;
+    v_a_registrata          pagamenti.vendite_contabili_stati.is_registrata%TYPE;
 BEGIN
     -- =========================================================
     -- Scopo:
@@ -37,9 +38,13 @@ BEGIN
     --      check la legge il dettaglio della distinta, e cosi'
     --      il pulsante spento e il rifiuto non possono divergere;
     --   2) uscendo da VALIDATA verso BOZZA — solo se e' MANUALE;
-    --   3) ⭐ Rev 2026-09-30 (D-4): entrando in uno stato che
-    --      CONGELA le righe (righe_lavorabili = false, oggi
-    --      ANNULLATA) — solo se e' MANUALE.
+    --   3) ⭐ Rev 2026-09-30 (D-4): ANNULLARE — entrare in uno
+    --      stato finale NON registrato (is_final e non
+    --      is_registrata, oggi ANNULLATA) — solo se e' MANUALE.
+    --      Rev 2026-12-14 (giro 2b): prima la domanda era
+    --      righe_lavorabili = false, che dal giro 2b vale anche per
+    --      CHIUSA (Q20 (a)): ogni registrazione di una generata
+    --      sarebbe stata un annullo.
     --
     -- ⚠️ La quadratura NON puo' stare in un trigger di riga: la
     --    somma torna solo alla fine del caricamento. Qui il
@@ -53,8 +58,9 @@ BEGIN
     SELECT
         max(CASE WHEN s.id = OLD.stato_id THEN s.codice_interno END),
         max(CASE WHEN s.id = NEW.stato_id THEN s.codice_interno END),
-        bool_or(s.righe_lavorabili) FILTER (WHERE s.id = NEW.stato_id)
-      INTO v_stato_da, v_stato_a, v_a_righe_lavorabili
+        bool_or(s.is_final)      FILTER (WHERE s.id = NEW.stato_id),
+        bool_or(s.is_registrata) FILTER (WHERE s.id = NEW.stato_id)
+      INTO v_stato_da, v_stato_a, v_a_finale, v_a_registrata
       FROM pagamenti.vendite_contabili_stati s
      WHERE s.id IN (OLD.stato_id, NEW.stato_id);
 
@@ -100,15 +106,13 @@ BEGIN
     END IF;
 
     -- ── 3) L'annullo e' solo della MANUALE (D-4, 2026-09-30)
-    -- ⭐ Sulla BANDIERA e non sul letterale 'ANNULLATA': la
-    --    collisione col giro dei fondi nasce dal congelamento
-    --    delle righe (sync che le sposta, cancellazione che le
-    --    toglie), non dal nome dello stato.
-    -- ⚠️ IS FALSE: uno stato d'arrivo che non si legge non e'
-    --    «congelante» — lo decide la matrice, che ha gia' parlato.
+    -- ⭐ Sulle BANDIERE e non sul letterale 'ANNULLATA': annullare e'
+    --    entrare in uno stato finale che non e' una registrazione.
+    -- ⚠️ IS TRUE / IS FALSE: uno stato d'arrivo che non si legge non
+    --    e' un annullo — lo decide la matrice, che ha gia' parlato.
     -- ⚠️ Whitelist sull'origine: l'AUTOMATICA cade nel rifiuto
     --    finche' il cantiere dell'import non decide.
-    IF v_a_righe_lavorabili IS FALSE
+    IF v_a_finale IS TRUE AND v_a_registrata IS FALSE
        AND NEW.origine IS DISTINCT FROM 'MANUALE' THEN
         PERFORM script.fn_log_and_raise_error(
             'database',
@@ -136,7 +140,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION pagamenti.trgfn_vendite_contabili_guard_validazione()
-IS 'Le condizioni su una transizione che la MATRICE non sa esprimere, perche'' dipendono da colonne della riga o dalle righe figlie. (1) Entrando in VALIDATA — «ho finito di inserire» (D14-a-bis) — chiama script.fn_check_contabile_validabile(NEW.id, NEW.importo_dichiarato) e solleva il codice del PRIMO motivo con fn_raise_primo_motivo_se_presente: prima le righe attive NON LAVORATE (lavorata = false sul catalogo: IMPORTATA, DA_ABBINARE — E_CONTABILE_VALIDAZIONE_RIGHE_NON_LAVORATE, D20-a), poi la quadratura col dichiarato quando c''e'' (E_CONTABILE_TOTALE_DICHIARATO_NON_QUADRA, SCARTATA compresa: quel denaro e'' arrivato). ⭐ Rev 2026-09-18: il guard non calcola piu'' la quadratura in proprio — la check e'' la sede unica, letta anche dal dettaglio della distinta (can_validare), cosi'' pulsante spento e rifiuto non possono divergere. NEW.importo_dichiarato e non una rilettura: BEFORE ROW, il valore che entra non e'' ancora nella tabella. ⚠️ Non puo'' stare in un trigger di riga, dove la somma torna solo alla fine. (2) VALIDATA -> BOZZA solo se origine = MANUALE: l''automatica e'' la copia di un file ed e'' immutabile, la generata si rifa''. (3) ⭐ Rev 2026-09-30 (D-4, D-5): si entra in uno stato che CONGELA le righe — righe_lavorabili = false, oggi ANNULLATA — solo se origine = MANUALE, E_CONTABILE_ANNULLO_NON_MANUALE. La generata la governa il giro che l''ha prodotta (per togliere un fondo si cancella l''atto, per togliere una sistemazione la si annulla): annullarne la testata a mano faceva spostare la riga dal sync dei fondi in una distinta nuova, e col congelamento delle righe sotto un''annullata (quinta mossa di trgfn_vendite_contabili_righe_guard_distinta_finale) sarebbe diventato un 500 sulla pipeline o un atto non piu'' cancellabile. Sulla bandiera e non sul letterale: la collisione nasce dal congelamento. Whitelist: l''AUTOMATICA cade nel rifiuto finche'' il cantiere dell''import non decide. Codice proprio e non E_CONTABILE_RIAPERTURA_NON_MANUALE, che dice «non si riapre». ⚠️ Chi legge la sola matrice non vede queste tre regole. Brief: brief-db-validata-e-registrazione-tardiva §4 P-4; brief-db-righe-distinta-annullata-fuori-dalle-code §8.';
+IS 'Le condizioni su una transizione della distinta contabile che la matrice non sa esprimere, perche'' dipendono da colonne della riga o dalle righe figlie (BEFORE UPDATE OF stato_id, fase a10). (1) Entrando in VALIDATA, il gesto «ho finito di inserire», chiama script.fn_check_contabile_validabile(NEW.id, NEW.importo_dichiarato) e solleva il codice del primo motivo (script.fn_raise_primo_motivo_se_presente): prima le righe attive non lavorate (E_CONTABILE_VALIDAZIONE_RIGHE_NON_LAVORATE), poi la quadratura col dichiarato quando c''e'' (E_CONTABILE_TOTALE_DICHIARATO_NON_QUADRA, scartate comprese). La check e'' la sede unica, letta anche dal dettaglio della distinta: pulsante spento e rifiuto non divergono. NEW.importo_dichiarato e non una rilettura: BEFORE ROW, il valore che entra non e'' ancora nella tabella. (2) VALIDATA -> BOZZA solo se origine = MANUALE (E_CONTABILE_RIAPERTURA_NON_MANUALE): l''automatica e'' la copia di un file, la generata si rifa''. (3) Annullare, cioe'' entrare in uno stato finale che non e'' una registrazione (is_final e non is_registrata: ANNULLATA), solo se origine = MANUALE (E_CONTABILE_ANNULLO_NON_MANUALE): la generata la governa il giro che l''ha prodotta. Entrare in CHIUSA non e'' un annullo: lo fa la registrazione, anche di una generata. Sulle bandiere e non sul letterale.';
 ```
 
 </div>

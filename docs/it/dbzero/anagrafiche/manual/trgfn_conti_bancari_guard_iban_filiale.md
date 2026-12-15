@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_conti_bancari_guard_iban_filiale`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -36,7 +36,10 @@ Scatta prima di ogni nascita e di ogni modifica del conto, in fase `a12`, quando
 modifica giudica solo se cambia l'IBAN o la filiale; in pratica la filiale, perché l'IBAN ha il suo lucchetto. Un
 conto che si spegne, si ritira o cambia intestatario non la riguarda.
 
-Legge i codici della filiale nominata e chiede alla regola. Se la filiale non esiste tace: la rifiuta la chiave
+Legge i codici della filiale nominata bloccandone la riga (`FOR KEY SHARE`, lo stesso lucchetto che la chiave esterna
+prende alla fine dell'istruzione), e chiede alla regola. Un cambio di codici in corso finisce prima, e il conto si
+giudica sui codici nuovi; un cambio che arriva dopo aspetta il conto, e lo vede. Il blocco chiede il privilegio di
+modifica sulla filiale, che chi scrive i conti ha. Se la filiale non esiste tace: la rifiuta la chiave
 esterna. Il campo dell'errore è `bank_branch_id`: con un IBAN che non si cambia, a sbagliare è la filiale scelta.
 
 ---
@@ -56,6 +59,15 @@ esterna. Il campo dell'errore è `bank_branch_id`: con un IBAN che non si cambia
   `test-conti-bancari-istanza-cascata.sql`, `test_vw_conti_bancari_per_ruolo_gestore.sql` e
   `test_fn_get_conto_bancario_predefinito.sql` costruiscono i loro conti coerenti con la filiale, e citano il codice
   per questo.
+* `db/pgtap/anagrafiche/test-filiali-conti-lucchetti-v1.sql` (1) — il guard legge i codici bloccando la riga della
+  filiale.
+
+---
+
+### Note di migrazione
+
+* 2026-12-15 — legge i codici bloccando la riga della filiale: un conto e un cambio dei codici della sua filiale in
+  contemporanea non passano più tutti e due sui codici vecchi.
 
 ---
 

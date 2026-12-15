@@ -141,7 +141,7 @@ class RigaPosizioneDbTests(unittest.TestCase):
             apri_super_admin_costruito(cur, etichetta="BE riga scambio altro")
             self.assertEqual(
                 self._codice(lambda: preventivi_service.sposta_riga(preventivo_id, altra, _SU)),
-                "E_PREV_RIGA_NOT_FOUND",
+                "E_PREVENTIVO_RIGA_NON_TROVATA",
             )
         self._in_transazione_annullata(corpo)
 

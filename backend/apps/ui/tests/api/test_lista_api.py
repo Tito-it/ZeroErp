@@ -18,6 +18,8 @@
 #   8. post_ignore_preset_update_richiede_idempotency_key (DEF-2)
 #   9. get_misure_pagina_envelope_corretto
 #  10. get_misure_pagina_richiede_jwt
+#  11. get_config_passa_i_due_segnali_del_cancello (emittente esplicito, padre
+#      senza emittente: 2026-12-14)
 # ------------------------------------------------------------
 
 from __future__ import annotations
@@ -78,6 +80,26 @@ class UiListaApiTests(JwtMockedApiTest):
         self.assertIn("data", body)
         self.assertEqual(body["data"]["pagina_dimensione"], 25)
         mock_svc.assert_called_once()
+
+    @patch(
+        "rest_framework_simplejwt.authentication.JWTAuthentication.authenticate",
+        return_value=(_UserStub(), None),
+    )
+    @patch("apps.ui.api.views.UiService.get_lista_config_per_video", return_value={})
+    def test_get_config_passa_i_due_segnali_del_cancello(self, mock_svc, _mock_auth) -> None:
+        self.client.get(
+            "/api/v1/ui/liste/pratiche.step_canali/config/?padre_senza_emittente=1"
+        )
+        kwargs = mock_svc.call_args.kwargs
+        self.assertTrue(kwargs["padre_senza_emittente"])
+        self.assertIsNone(kwargs["emittente_esplicito"])
+
+        self.client.get(
+            "/api/v1/ui/liste/pratiche.step_canali/config/?emittente_esplicito=4"
+        )
+        kwargs = mock_svc.call_args.kwargs
+        self.assertFalse(kwargs["padre_senza_emittente"])
+        self.assertEqual(kwargs["emittente_esplicito"], 4)
 
     def test_get_config_richiede_jwt(self) -> None:
         # Senza Authorization header: 401 (DRF default per SimpleJWT).

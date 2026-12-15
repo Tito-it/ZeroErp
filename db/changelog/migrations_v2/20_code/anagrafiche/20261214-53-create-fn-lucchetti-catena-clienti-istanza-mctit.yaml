@@ -1,0 +1,96 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE CHIAVI DEI CLIENTI DI UN'ISTANZA, IN UNA LETTURA SOLA
+#   NASCE anagrafiche.fn_lucchetti_catena_clienti_istanza
+#   Brief: brief-db-revisione-anagrafiche-fix §2 F12; §7.7.
+#
+# -- PERCHE' --------------------------------------------------------------
+#   Chi ricalcola piu' di un perimetro della catena in un'istruzione prende
+#   tutti i lucchetti prima di cominciare (anagrafiche.fn_prendi_lucchetti_catena).
+#   I lucchetti delle chiavi dei clienti di un'istanza li legge oggi il
+#   trigger dell'istanza, nel suo corpo; con la cura di F12 li leggono anche
+#   il trigger del cliente (la cancellazione su un'istanza senza PDP) e
+#   anagrafiche.fn_ricalcola_catena_dell_istanza (l'istanza fittizia coi
+#   clienti di piu' chiavi). Tre letture della stessa cosa: una funzione
+#   sola (regola del 2), che il -54 fa usare a tutti e tre.
+#
+# -- LA FORMA -------------------------------------------------------------
+#   SECURITY DEFINER, search_path fissato: anagrafiche.clienti e' in RLS, e il
+#   trigger del cliente e' INVOKER (gira come chi scrive). Un cliente di
+#   un'altra azienda sulla stessa istanza e' un perimetro anche se chi scrive
+#   non lo vede (linee-guida-trigger, «Un guard che decide su una riga
+#   correlata non la legge sotto la row level security di chi scrive»).
+#   Risponde il minimo: le chiavi dei lucchetti, numeri che non dicono di chi
+#   sono. Eseguibile dall'app, che la chiama dal trigger del cliente.
+#   BEGIN ATOMIC (linee-guida-sql §5c): legge tabelle; COMMENT e GRANT in un
+#   secondo sql.
+#   Le chiavi incomplete (un conto senza azienda) danno NULL, e
+#   anagrafiche.fn_prendi_lucchetti_catena le salta.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261214-53-create-fn-lucchetti-catena-clienti-istanza-mctit.yaml
+
+  - changeSet:
+      id: 20261214-53-create-fn-lucchetti-catena-clienti-istanza
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Le chiavi dei lucchetti della catena delle chiavi dei clienti di un'istanza, lette oltre la RLS.
+        Brief: brief-db-revisione-anagrafiche-fix §7.7.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_lucchetti_catena_clienti_istanza(
+                  p_istanza_utility_id anagrafiche.istanze_utilities.id%TYPE)
+              RETURNS bigint[]  -- chiavi di pg_advisory_xact_lock, nessuna colonna le porta
+              LANGUAGE sql
+              STABLE
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'pg_temp'
+              BEGIN ATOMIC
+                  SELECT ARRAY(
+                      SELECT DISTINCT anagrafiche.fn_chiave_lucchetto_catena_chiave(
+                                 c.soggetto_ruolo_id, c.utility_id,
+                                 script.fn_get_ba_emittente_sr_id_installazione(c.billing_account_id))
+                        FROM anagrafiche.clienti c
+                       WHERE c.istanza_utility_id = p_istanza_utility_id);
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              REVOKE EXECUTE ON FUNCTION anagrafiche.fn_lucchetti_catena_clienti_istanza(
+                  anagrafiche.istanze_utilities.id%TYPE) FROM PUBLIC;
+              GRANT EXECUTE ON FUNCTION anagrafiche.fn_lucchetti_catena_clienti_istanza(
+                  anagrafiche.istanze_utilities.id%TYPE) TO zeroerp_app;
+
+              COMMENT ON FUNCTION anagrafiche.fn_lucchetti_catena_clienti_istanza(anagrafiche.istanze_utilities.id%TYPE) IS
+                'Le chiavi dei lucchetti di transazione delle catene delle chiavi dei clienti di un''istanza
+              (anagrafiche.fn_chiave_lucchetto_catena_chiave: soggetto, utility, azienda dell''installazione), una
+              volta ciascuna; una chiave incompleta da'' NULL. Chi ricalcola piu'' di un perimetro in un''istruzione le
+              passa ad anagrafiche.fn_prendi_lucchetti_catena prima di cominciare: il trigger dell''istanza
+              (anagrafiche.trgfn_istanze_utilities_ricalcola_catena), quello del cliente
+              (anagrafiche.trgfn_clienti_ricalcola_catena_istanze), quello del collegamento all''azienda del billing
+              account (anagrafiche.trgfn_efba_ricalcola_catena_istanze, per le istanze fittizie del BA) e
+              anagrafiche.fn_ricalcola_catena_dell_istanza.
+              SECURITY DEFINER: i clienti sono in RLS, e il cliente di un''altra azienda sulla stessa istanza e'' un
+              perimetro anche se chi scrive non lo vede. Risponde solo le chiavi; resta eseguibile dall''app, che la
+              chiama dal trigger del cliente.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS anagrafiche.fn_lucchetti_catena_clienti_istanza(bigint);

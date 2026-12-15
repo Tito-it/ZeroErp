@@ -21,6 +21,9 @@ DECLARE
   v_fattura_id_riga pagamenti.vendite_contabili_righe.fattura_id%TYPE;
   v_billing_account_id_riga pagamenti.vendite_contabili_righe.billing_account_id%TYPE;
   v_scadenza_id_riga pagamenti.vendite_contabili_righe.scadenza_id%TYPE;
+  v_importo_riga pagamenti.vendite_contabili_righe.importo%TYPE;
+  v_stato_riga_id pagamenti.vendite_contabili_righe.stato_id%TYPE;
+  v_chiede_abbinamento pagamenti.vendite_contabili_righe_stati.richiede_abbinamento%TYPE;
 BEGIN
   -- =========================================================
   -- Scopo:
@@ -42,11 +45,17 @@ BEGIN
   -- codici registrati. Nessun predicato e' cambiato.
   -- Rev 2026-08-22 (S2-2): si copia anche scadenza_id. Da tre
   -- riferimenti a quattro, stesso meccanismo e stesso rifiuto.
+  -- Rev 2026-12-14 (giro 2b): il denaro DA ATTRIBUIRE (fattura e
+  -- conto entrambi vuoti) e l'importo come quinto riferimento.
+  -- ⚠️ L'UPDATE non arriva fin qui: il movimento e' immutabile, e
+  --    lo ferma prima trgfn_vendite_movimenti_guard_immutabile (a05).
   -- =========================================================
 
   IF NEW.contabile_riga_id IS NOT NULL THEN
-    SELECT r.contabile_id, r.fattura_id, r.billing_account_id, r.scadenza_id
-      INTO v_contabile_id_riga, v_fattura_id_riga, v_billing_account_id_riga, v_scadenza_id_riga
+    SELECT r.contabile_id, r.fattura_id, r.billing_account_id, r.scadenza_id,
+           r.importo, r.stato_id
+      INTO v_contabile_id_riga, v_fattura_id_riga, v_billing_account_id_riga, v_scadenza_id_riga,
+           v_importo_riga, v_stato_riga_id
       FROM pagamenti.vendite_contabili_righe r
      WHERE r.id = NEW.contabile_riga_id;
 
@@ -66,8 +75,29 @@ BEGIN
     END IF;
 
     -- ⭐ Il rifiuto centrale del posting: da una riga non abbinata
-    --    non si deriva un movimento.
-    IF v_fattura_id_riga IS NULL OR v_billing_account_id_riga IS NULL THEN
+    --    non si deriva un movimento — salvo il denaro DA ATTRIBUIRE.
+    -- ⭐ Rev 2026-12-14 (giro 2b): fattura e conto ENTRAMBI vuoti si
+    --    accettano se lo stato della riga si registra in uno stato
+    --    che non chiede l'abbinamento (catalogo:
+    --    codice_interno_alla_registrazione, poi richiede_abbinamento;
+    --    oggi SOSPESA -> DA_ATTRIBUIRE). Lo stato d'arrivo e non
+    --    quello di partenza: e' l'arrivo che il movimento registra.
+    -- ⚠️ IS FALSE: uno stato senza esito alla registrazione (una
+    --    SCARTATA, una riga non lavorata) lascia NULL e cade nel
+    --    rifiuto. Uno solo dei due vuoto e' sempre un rifiuto.
+    IF num_nulls(v_fattura_id_riga, v_billing_account_id_riga) = 2 THEN
+      SELECT arrivo.richiede_abbinamento
+        INTO v_chiede_abbinamento
+        FROM pagamenti.vendite_contabili_righe_stati partenza
+        JOIN pagamenti.vendite_contabili_righe_stati arrivo
+          ON arrivo.codice_interno = partenza.codice_interno_alla_registrazione
+       WHERE partenza.id = v_stato_riga_id;
+    END IF;
+
+    IF num_nulls(v_fattura_id_riga, v_billing_account_id_riga) = 1
+       OR (num_nulls(v_fattura_id_riga, v_billing_account_id_riga) = 2
+           AND v_chiede_abbinamento IS NOT FALSE)
+    THEN
       PERFORM script.fn_log_and_raise_error(
         'database', 'pagamenti.trgfn_vendite_movimenti_sync_contabile_from_riga', 'E_RIGA_CONTABILE_SENZA_ABBINAMENTO',
         jsonb_build_object(
@@ -132,6 +162,25 @@ BEGIN
       );
     END IF;
 
+    -- ⭐ Rev 2026-12-14 (giro 2b): l'importo. Il movimento registra
+    --    il denaro della riga, non un altro: NOT NULL sul movimento,
+    --    quindi il chiamante lo passa sempre, e deve essere quello.
+    IF NEW.importo IS DISTINCT FROM v_importo_riga THEN
+      PERFORM script.fn_log_and_raise_error(
+        'database', 'pagamenti.trgfn_vendite_movimenti_sync_contabile_from_riga', 'E_MOVIMENTO_RIFERIMENTO_INCOERENTE',
+        jsonb_build_object(
+          'detail', 'importo incoerente con contabile_riga_id',
+          'campo', 'importo',
+          'importo', NEW.importo,
+          'contabile_riga_id', NEW.contabile_riga_id,
+          'importo_riga', v_importo_riga
+        ),
+        NULL::uuid,
+        NEW.contabile_riga_id::text, 'importo',
+        COALESCE(NEW.importo::text, 'nessuno'), v_importo_riga::text
+      );
+    END IF;
+
     -- ⭐ S2-2: la rata. Stesso meccanismo dei tre sopra — se il
     --    chiamante ne passa una diversa da quella della riga, il
     --    movimento racconterebbe un'altra storia.
@@ -163,7 +212,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION pagamenti.trgfn_vendite_movimenti_sync_contabile_from_riga()
-IS 'Deriva dalla riga contabile i riferimenti del movimento e rifiuta chi ne passa uno diverso. ⭐ rev 2026-08-22 (S2-2): i riferimenti copiati passano da TRE a QUATTRO — si aggiunge scadenza_id, la rata. E'' cio'' che impedisce alla colonna nuova sul movimento di diventare una SECONDA SORGENTE DI VERITA'': non la scrive il chiamante, la deriva il mirror, ed e'' una copia buona per leggere senza passare dalla riga (che puo'' essere disattivata o vivere sotto una distinta annullata). ⚠️ Il guard vale SOLO quando il movimento porta contabile_riga_id: un movimento inserito senza riga non lo incontra e sbatte sulla NOT NULL — non e'' il percorso del posting, e'' il percorso di chi scrive a mano. Era vero prima e resta vero. rev 2026-08-21 (P-7): i cinque E_GENERICO sono passati ai codici registrati, nessun predicato cambiato.';
+IS 'Deriva dalla riga contabile i riferimenti del movimento (distinta, fattura, conto, rata) e rifiuta chi ne passa uno diverso, o un importo diverso da quello della riga (E_MOVIMENTO_RIFERIMENTO_INCOERENTE). La rata copiata non e'' una seconda sorgente di verita'': non la scrive il chiamante, la deriva il mirror, ed e'' una copia buona per leggere senza passare dalla riga. ⭐ Da una riga senza abbinamento non si deriva un movimento (E_RIGA_CONTABILE_SENZA_ABBINAMENTO), salvo il denaro DA ATTRIBUIRE: fattura e conto entrambi vuoti si accettano se lo stato della riga si registra in uno stato che non chiede l''abbinamento (vendite_contabili_righe_stati.codice_interno_alla_registrazione, poi richiede_abbinamento dello stato d''arrivo: SOSPESA -> DA_ATTRIBUIRE). Uno solo dei due vuoto, o uno stato senza esito alla registrazione, resta un rifiuto. ⚠️ Vale SOLO quando il movimento porta contabile_riga_id: un movimento senza riga deve portare la fattura (vincolo chk_vendite_movimenti_da_attribuire_da_riga). L''UPDATE non arriva fin qui: il movimento e'' immutabile, e lo ferma prima pagamenti.trgfn_vendite_movimenti_guard_immutabile.';
 ```
 
 </div>

@@ -19,9 +19,10 @@ CREATE OR REPLACE FUNCTION anagrafiche.fn_check_verifica_soggetto(p_soggetto_id 
  SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
 DECLARE
-    v_utente  anagrafiche.identita_digitali.auth_user_id%TYPE;
-    v_cliente anagrafiche.soggetti.ragione_sociale_completa%TYPE;
-    v_ha_conto boolean;  -- esito di EXISTS, nessuna colonna
+    v_utente   anagrafiche.identita_digitali.auth_user_id%TYPE;
+    v_cliente  anagrafiche.soggetti.ragione_sociale_completa%TYPE;
+    v_ha_conto boolean;  -- esito di bool_or, nessuna colonna
+    v_servito  boolean;  -- esito di bool_or, nessuna colonna
 BEGIN
     IF p_soggetto_id IS NULL THEN
         PERFORM script.fn_log_and_raise_error(
@@ -43,17 +44,21 @@ BEGIN
 
     v_utente := script.fn_utente_di_sessione('anagrafiche.fn_check_verifica_soggetto');
 
-    -- Un conto del soggetto, di qualunque suo ruolo, il cui
-    --   emittente sta nel perimetro dell'utente. NULL vale no.
-    --   Il percorso dei conti ha una sede sola.
-    SELECT EXISTS (
-        SELECT 1
-          FROM anagrafiche.fn_aziende_dei_conti_del_soggetto(p_soggetto_id) a
-         WHERE coalesce(script.fn_scope_ef_whitelist_via_sr(
-                            v_utente, a.emittente_soggetto_ruolo_id), false))
-      INTO v_ha_conto;
+    -- I conti del soggetto, di qualunque suo ruolo, dalla sede
+    --   unica del percorso: uno nel perimetro dell'utente
+    --   (NULL vale no), e uno con un'azienda qualunque.
+    SELECT coalesce(bool_or(coalesce(script.fn_scope_ef_whitelist_via_sr(
+                                         v_utente, a.emittente_soggetto_ruolo_id), false)), false),
+           coalesce(bool_or(a.emittente_soggetto_ruolo_id IS NOT NULL), false)
+      INTO v_ha_conto, v_servito
+      FROM anagrafiche.fn_aziende_dei_conti_del_soggetto(p_soggetto_id) a;
 
     IF v_ha_conto THEN
+        RETURN '[]'::jsonb;
+    END IF;
+
+    -- Nessuna azienda lo serve: lo verifica il SUPER_ADMIN.
+    IF NOT v_servito AND coalesce(script.fn_is_super_admin(v_utente), false) THEN
         RETURN '[]'::jsonb;
     END IF;
 
@@ -67,7 +72,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_check_verifica_soggetto(p_soggetto_id uuid)
-IS 'Check PURA: i motivi per cui l''utente di sessione (script.fn_utente_di_sessione) non puo'' verificare il soggetto; [] = puo''. Motivo: E_SOGGETTO_VERIFICA_FUORI_AZIENDA (reason SENZA_CONTO_DELL_AZIENDA), nessun conto del soggetto ha l''emittente nel perimetro dell''utente (anagrafiche.emittenti_fiscali_billing_account, script.fn_scope_ef_whitelist_via_sr): lo verifica l''azienda che lo serve. Valori: il nome del soggetto. Il livello TUTTO sul cliente lo giudica il verbo, anagrafiche.fn_verifica_soggetto, che solleva il primo motivo; il backend la legge per proporre o nascondere la verifica. Soggetto inesistente: []. Id NULL: E_SCRIPT_CHIAMATA_NON_VALIDA. SECURITY DEFINER: vede tutti i conti del soggetto, risponde solo sull''azienda di chi chiama.';
+IS 'Check PURA: i motivi per cui l''utente di sessione (script.fn_utente_di_sessione) non puo'' verificare il soggetto; [] = puo''. Lo verifica l''azienda che lo serve: basta un billing account del soggetto, di qualunque suo ruolo, con l''azienda nel perimetro dell''utente (anagrafiche.fn_aziende_dei_conti_del_soggetto, script.fn_scope_ef_whitelist_via_sr). Quando nessuna azienda lo serve (nessun billing account con un''azienda) lo verifica il SUPER_ADMIN (script.fn_is_super_admin); quando un''azienda lo serve, anche per il SUPER_ADMIN risponde il perimetro. Motivo: E_SOGGETTO_VERIFICA_FUORI_AZIENDA (reason SENZA_CONTO_DELL_AZIENDA), valori: il nome del soggetto. Il livello TUTTO sul cliente lo giudica il verbo, anagrafiche.fn_verifica_soggetto, che solleva il primo motivo; il backend la legge per proporre o nascondere la verifica. Soggetto inesistente: []. Id NULL: E_SCRIPT_CHIAMATA_NON_VALIDA. SECURITY DEFINER: vede tutti i conti del soggetto, risponde solo sull''azienda di chi chiama.';
 ```
 
 </div>

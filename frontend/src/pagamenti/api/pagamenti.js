@@ -133,8 +133,8 @@ export function cambiaStatoRiga(rigaId, nuovoStato, motivoSospeso = null) {
 
 // Scopo: Il SECONDO TEMPO della capienza, cioe' cio' che si aggiunge al
 //        payload quando l'operatore conferma: `forzata` + il suo motivo (vuoto =
-//        null). Una sede per la forma che `abbinaRiga`, `registraRigaTardiva` e
-//        `aggiornaRiga`/`creaRiga` ricevono; la passano a
+//        null). Una sede per la forma che `abbinaRiga`, `aggiornaRiga`/`creaRiga`
+//        e le destinazioni FATTURA di `ripensaRighe` ricevono; la passano a
 //        `useForzaturaConfermata().conferma(...)`, che non conosce le parole
 //        dei pagamenti.
 export function forzaturaConMotivo(motivo) {
@@ -154,17 +154,6 @@ export function abbinaRiga(rigaId, payload, config = {}) {
   return api.post(`${BASE}/righe/${rigaId}/abbina/`, payload, config)
 }
 
-// ⭐ LA REGISTRAZIONE TARDIVA (D20-b): una riga SOSPESA sotto una distinta
-// già REGISTRATA si abbina E si registra nello stesso gesto — movimento
-// scritto, riga POSTATA, distinta che resta CHIUSA. Il payload è quello di
-// `abbinaRiga`, col suo stesso doppio tempo della capienza (`confirm_and_retry`
-// → `forzata: true` + motivo). Stesso cancello di `registraDistinta`.
-// ⛔ Non è un esito «nulla da postare»: una tardiva che non si può fare è un
-// 409 con la sua frase (`E_RIGA_CONTABILE_TARDIVA_*`).
-export function registraRigaTardiva(rigaId, payload, config = {}) {
-  return api.post(`${BASE}/righe/${rigaId}/registra/`, payload, config)
-}
-
 // ══════════════════════════════════════════════════════════════
 //  La registrazione — l'unico gesto irreversibile del cantiere
 // ══════════════════════════════════════════════════════════════
@@ -176,34 +165,54 @@ export function anteprimaRegistrazione(contabileId) {
   return api.get(`${BASE}/distinte/${contabileId}/anteprima-registrazione/`)
 }
 
-// ⛔ IRREVERSIBILE. `righe_attese`/`totale_atteso` sono la dichiarazione di ciò
-// che l'operatore ha davanti: se il database trova numeri diversi si ferma.
-// ⚠️ Lo ZERO è legittimo (una distinta senza righe registrabili): non si
-// filtrano i valori a 0, o si trasforma un esito vero in un errore falso.
-export function registraDistinta(contabileId, { righeAttese, totaleAtteso } = {}, config = {}) {
-  const payload = {}
-  if (righeAttese != null) payload.righe_attese = righeAttese
-  if (totaleAtteso != null) payload.totale_atteso = totaleAtteso
+// ⛔ IRREVERSIBILE, e CHIUDE SEMPRE (giro 2b): le abbinate vanno alla fattura,
+// le sospese diventano incasso da attribuire, le scartate restano senza
+// movimento. La DICHIARAZIONE è obbligatoria e intera — le quattro voci
+// dell'anteprima appena mostrata (`righe_abbinate`, `totale_abbinate`,
+// `righe_sospese`, `totale_sospese`): se il database trova numeri diversi si
+// ferma prima di scrivere.
+// ⚠️ Lo ZERO è legittimo (una distinta senza sospese, o senza niente da
+// registrare): le voci si mandano sempre, anche a 0.
+export function registraDistinta(contabileId, dichiarazione, config = {}) {
+  const payload = {
+    righe_abbinate: dichiarazione.righe_abbinate,
+    totale_abbinate: dichiarazione.totale_abbinate,
+    righe_sospese: dichiarazione.righe_sospese,
+    totale_sospese: dichiarazione.totale_sospese,
+  }
   return api.post(`${BASE}/distinte/${contabileId}/registra/`, payload, config)
 }
 
-// ⭐ LA CORREZIONE GUIDATA (Q-7): da una distinta REGISTRATA nasce una distinta
-// nuova, in bozza, con le righe di **segno opposto** già compilate — fattura e
-// rata comprese. ⛔ Non ricopiatura a mano: su venti righe è lì che nasce il
-// secondo errore.
-// ⭐ Le righe nascono in `DA_ABBINARE`, non `ABBINATA`, ed è una decisione
-// misurata (C-1): su una rata saldata dal movimento che si sta correggendo non
-// c'è capienza in nessuna direzione, quindi «già abbinata» avrebbe richiesto di
-// scrivere `forzata = true` **al posto dell'operatore**. La correzione guida
-// tutto tranne l'ultimo clic.
-// ⛔ NON si chiama «storno»: `STORNATA` è fuori dal catalogo dal 21/08.
-// ⚠️ `esito = NULLA_DA_CORREGGERE` **non è un errore**: è la risposta vera di
-// una distinta senza righe postate, e arriva con `distinta: null`.
-export function correggiDistinta(contabileId, { dataContabile, motivo } = {}) {
-  const payload = {}
-  if (dataContabile) payload.data_contabile = dataContabile
-  if (motivo) payload.motivo = motivo
-  return api.post(`${BASE}/distinte/${contabileId}/correggi/`, payload)
+// ⭐ IL RIPENSAMENTO (giro 2b): una riga di una distinta registrata non si
+// modifica, si RIPENSA. Il verbo apre una distinta nuova con lo storno della
+// riga e le sue destinazioni vere, e la registra: torna `{ esito, distinta }`,
+// con la distinta NUOVA.
+// `payload`: `{ ripensamenti: [{ contabile_riga_id, destinazioni: [...] }],
+// motivo, data_contabile? }`; ogni destinazione è `{ tipo: 'FATTURA', importo,
+// fattura_id, scadenza_id?, forzata?, motivo_forzatura? }`, `{ tipo:
+// 'DA_ATTRIBUIRE', importo, motivo? }` o `{ tipo: 'NON_NOSTRA', importo }`.
+// ⛔ Che le destinazioni tornino con l'importo della riga lo giudica il
+// database (`E_RIGA_CONTABILE_RIPENSAMENTO_NON_QUADRA`). Una destinazione
+// FATTURA ha il doppio tempo della capienza, come `abbinaRiga`: quali forzare
+// lo dice `listRipensamentoFuoriCapienza`.
+export function ripensaRighe(contabileId, payload, config = {}) {
+  return api.post(`${BASE}/distinte/${contabileId}/ripensa/`, payload, config)
+}
+
+// QUALI destinazioni di un ripensamento non trovano spazio sulla loro rata
+// (R-V-2): una lettura, da chiedere dopo il 409 confermabile di `ripensaRighe`
+// con lo STESSO elenco. Torna `{ count, results }`, ogni voce con
+// `contabile_riga_id`, `posizione` (da 1, nell'elenco delle destinazioni della
+// riga), rata, `residuo` e `importo`. La forzatura va SOLO su quelle.
+export function listRipensamentoFuoriCapienza(contabileId, ripensamenti) {
+  return api.post(`${BASE}/distinte/${contabileId}/ripensa/fuori-capienza/`, { ripensamenti })
+}
+
+// ⭐ CHIUDE LO SCARTO di una riga scartata sotto una distinta registrata (giro
+// 2b): il denaro non nostro è stato `RESTITUITA` o `SPIEGATA`. Si scrive una
+// volta sola. `payload`: `{ esito, nota? }`.
+export function chiudiScartoRiga(rigaId, payload, config = {}) {
+  return api.post(`${BASE}/righe/${rigaId}/chiudi-scarto/`, payload, config)
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -289,6 +298,13 @@ export function listRateFattura(fatturaId) {
 // livello, e un elenco per documento nasconde la decisione.
 export function listEccedenze(params = {}) {
   return api.get(`${BASE}/eccedenze/`, { params })
+}
+
+// Gli incassi registrati DA RISOLVERE: denaro nostro senza fattura, e denaro
+// non nostro non ancora chiuso. Di sola lettura: li risolvono `ripensaRighe` e
+// la chiusura dello scarto, sulla riga.
+export function listIncassiDaRisolvere(params = {}) {
+  return api.get(`${BASE}/incassi-da-risolvere/`, { params })
 }
 
 // Registra la DECISIONE, non la esegue: l'atto nasce in bozza.

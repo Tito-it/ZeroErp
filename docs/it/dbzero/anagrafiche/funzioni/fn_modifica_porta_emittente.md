@@ -84,6 +84,11 @@ BEGIN
     END IF;
     v_canonico := script.fn_porta_indirizzo_canonico(v_url);
 
+    -- Poi l'indirizzo, come l'apertura: due porte di aziende diverse
+    -- portate sullo stesso indirizzo si mettono in fila.
+    PERFORM pg_catalog.pg_advisory_xact_lock(
+        anagrafiche.fn_chiave_lucchetto_porta_indirizzo(v_canonico));
+
     -- Un indirizzo, una sola azienda: anche una porta spenta lo tiene.
     IF EXISTS (SELECT 1 FROM anagrafiche.emittenti_fiscali_porte p
                 WHERE p.indirizzo::text = v_canonico
@@ -121,7 +126,17 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_modifica_porta_emittente(p_porta_id bigint, p_indirizzo text, p_attivo boolean, p_principale boolean)
-IS 'Il super admin (script.fn_guard_super_admin) corregge l''indirizzo di una porta di anagrafiche.emittenti_fiscali_porte, la accende o la spegne, e ne decide il titolo di principale. Indirizzo e stato si passano tutti e due; p_principale NULL lascia il titolo com''e'', true lo da'' alla porta e lo toglie alla principale di prima dell''azienda, false lo toglie. Spegnere la porta le toglie il titolo; spenta e principale insieme: E_SCRIPT_CHIAMATA_NON_VALIDA. L''indirizzo diventa l''url pubblico (script.fn_porta_url_canonico) e la chiave ne deriva; rifiuta quello senza una forma valida (E_PORTA_INDIRIZZO_NON_VALIDO) e quello di un''altra porta, accesa o spenta (E_PORTA_INDIRIZZO_OCCUPATO). L''azienda non cambia, e una porta non si cancella: si spegne. Senza differenze non scrive. SECURITY DEFINER: la tabella e'' in sola lettura per l''applicazione.';
+IS 'Il super admin (script.fn_guard_super_admin) corregge l''indirizzo di una porta di
+anagrafiche.emittenti_fiscali_porte, la accende o la spegne, e ne decide il titolo di principale.
+Indirizzo e stato si passano tutti e due; p_principale NULL lascia il titolo com''e'', true lo da'' alla
+porta e lo toglie alla principale di prima dell''azienda, false lo toglie. Spegnere la porta le toglie il
+titolo; spenta e principale insieme: E_SCRIPT_CHIAMATA_NON_VALIDA. L''indirizzo diventa l''url pubblico
+(script.fn_porta_url_canonico) e la chiave ne deriva; rifiuta quello senza una forma valida
+(E_PORTA_INDIRIZZO_NON_VALIDO) e quello di un''altra porta, accesa o spenta (E_PORTA_INDIRIZZO_OCCUPATO).
+I lucchetti, in quest''ordine: la riga dell''azienda, la porta, l''indirizzo
+(anagrafiche.fn_chiave_lucchetto_porta_indirizzo), lo stesso dell''apertura. L''azienda non cambia, e una
+porta non si cancella: si spegne. Senza differenze non scrive. SECURITY DEFINER: la tabella e'' in sola
+lettura per l''applicazione.';
 ```
 
 </div>

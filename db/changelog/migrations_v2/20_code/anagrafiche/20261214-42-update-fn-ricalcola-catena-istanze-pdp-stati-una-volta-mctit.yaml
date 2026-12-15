@@ -1,0 +1,102 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# anagrafiche.fn_ricalcola_catena_istanze_pdp: gli stati di fornitura una
+#   volta per istruzione
+#   Brief: brief-db-revisione-anagrafiche-fix §5 D4 (Tid, 2026-12-13).
+#
+# CHE COSA CAMBIA
+#   Come in 20261214-41: anagrafiche.fn_stati_cliente_fornitura e' STABLE
+#   (20261214-40), e nel filtro degli anelli diventa una sottoquery non
+#   correlata (IN (SELECT unnest(...))), calcolata una volta (linee-guida-sql §13.2). Nient'altro:
+#   corpo dal catalogo di dbdev (pg_get_functiondef, 2026-12-14), testata
+#   ri-ancorata come in 20261129-48, COMMENT e GRANT conservati dal
+#   CREATE OR REPLACE. SECURITY DEFINER e search_path si ripetono (§13.7).
+#   Il COMMENT (chiamanti incompleti, F7) resta al lotto 6.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261214-42-update-fn-ricalcola-catena-istanze-pdp-stati-una-volta-mctit.yaml
+
+  - changeSet:
+      id: 20261214-42-update-fn-ricalcola-catena-istanze-pdp-stati-una-volta
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_ricalcola_catena_istanze_pdp: gli stati di fornitura come sottoquery non correlata,
+        una volta per istruzione. Brief: brief-db-revisione-anagrafiche-fix D4.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_ricalcola_catena_istanze_pdp(
+                  p_pdp_id anagrafiche.istanze_utilities.pdp_id%TYPE)
+              RETURNS void
+              LANGUAGE plpgsql
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              BEGIN
+                  IF p_pdp_id IS NULL OR p_pdp_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', 'anagrafiche.fn_ricalcola_catena_istanze_pdp',
+                          'E_SCRIPT_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('pdp_id', p_pdp_id),
+                          NULL::uuid,
+                          'anagrafiche.fn_ricalcola_catena_istanze_pdp',
+                          'il punto di prelievo manca');
+                  END IF;
+
+                  -- Una catena per volta su questo PDP. La chiave ha una sede sola:
+                  -- chi prende piu' lucchetti in un'istruzione la legge da li'.
+                  PERFORM pg_advisory_xact_lock(anagrafiche.fn_chiave_lucchetto_catena_pdp(p_pdp_id));
+
+                  WITH anelli AS (
+                      -- Un anello per istanza, dalla prima attivazione dei
+                      -- suoi clienti di fornitura. Gli stati di fornitura
+                      -- dalla sede unica, calcolati una volta.
+                      SELECT c.istanza_utility_id AS istanza_id,
+                             min(lower(c.periodo)) AS inizio
+                        FROM anagrafiche.clienti c
+                        JOIN anagrafiche.istanze_utilities iu
+                          ON iu.id = c.istanza_utility_id
+                        JOIN config.stati_cliente sc
+                          ON sc.id = c.stato_cliente_id
+                       WHERE iu.pdp_id = p_pdp_id
+                         AND c.periodo IS NOT NULL
+                         AND sc.codice_interno IN (SELECT unnest(anagrafiche.fn_stati_cliente_fornitura()))
+                       GROUP BY c.istanza_utility_id),
+                  catena AS (
+                      SELECT a.istanza_id,
+                             lag(a.istanza_id) OVER (ORDER BY a.inizio, a.istanza_id) AS parent_id
+                        FROM anelli a),
+                  voluto AS (
+                      -- Tutte le istanze del PDP: chi non e' anello resta
+                      -- senza padre.
+                      SELECT iu.id, ca.parent_id
+                        FROM anagrafiche.istanze_utilities iu
+                        LEFT JOIN catena ca
+                          ON ca.istanza_id = iu.id
+                       WHERE iu.pdp_id = p_pdp_id)
+                  UPDATE anagrafiche.istanze_utilities iu
+                     SET parent_istanza_id = v.parent_id
+                    FROM voluto v
+                   WHERE iu.id = v.id
+                     AND iu.parent_istanza_id IS DISTINCT FROM v.parent_id;
+              END
+              $function$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Forward-only: si torna indietro con un changeSet nuovo.
+              SELECT 1;

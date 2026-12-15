@@ -1,6 +1,6 @@
 # Gestione Pratiche — Come procedere (stato attuale + roadmap)
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-08
+## ⏭️ Chi riparte — aggiornato al 2026-12-14
 
 **Riparte: nessuno.** Il cantiere pratiche è fermo; alla ripresa Tid sceglie la direzione (§5.4) e fa il collaudo a
 video (§2).
@@ -13,6 +13,7 @@ video (§2).
 | 4 | team BE | generalizzare gli handler accetta/push | §5.3 | la scelta del secondo dominio |
 | 5 | doc | portare nella guida Gestione Pratiche le regole ancora valide di anello3 | §4.3 | la ripresa del cantiere |
 | 6 | team BE | il perimetro emittente letto anche lato Python: tre anomalie di forma, nessun buco (le RLS reggono), mezza giornata | [brief-be-pratiche-perimetro-emittente-lato-python](brief-be-pratiche-perimetro-emittente-lato-python.md) §4 | la ripresa del cantiere (Tid, 2026-09-21) |
+| 7 | Tid | collaudo a video dell'editor delle definizioni: i sei tab e il rientro nell'editor (punti 3 e 4 del C-4 di PrimeVue) | §2 | la ripresa del cantiere (Tid, 2026-12-14) |
 
 **Decisioni aperte di Tid:** chi scrive `flussi.data_fine`; il significato di `QUALSIASI`; la scelta C sulla bozza
 abbandonata (§3); se le convenzioni «immutabili» degli allegati diventano regole (§3); profondità o ampiezza (§5.4);
@@ -84,6 +85,7 @@ smoke-verificata** moltiplica il rischio. Da chiudere per primi:
 | Pri | Item | Dettaglio | Fonte |
 |---|---|---|---|
 | 🔴 | **Smoke UI E2E pratiche MAI eseguito** | esiste lo smoke BE contro DB+API reali (anello3 §8.5, Fase E, 2026-06-12); il giro UI reale (crea pratica → avanza flussi → accetta → conferma → commessa/fattura, su app+DB seedato+auth) non è mai stato fatto. È anche il residuo «collaudo a video delle pratiche» di `brief-db-istanza-nasce-col-ba` nel [registro dei residui](registro-residui-aperti.md), rimandato da Tid alla ripresa del cantiere | handoff 0609, 0615, 0618 (ricorrente) |
+| 🟠 | **Editor delle definizioni: i sei tab e il rientro, mai visti a video** | Dal 2026-12-14 i figli di un'edizione sono liste configurabili (liste 121-126, R-C2 di PrimeVue). Il collaudo C-4 ha provato il cancello dell'azienda, la lista degli step e la sola lettura; il resto si prova qui, alla ripresa (Tid). **Dove**: nell'editor di un'edizione, sotto «Step del workflow», il gruppo «Dettaglio step «…»» (Canali, Handler eventi, Competenze, Prerequisiti, dello step cliccato) e il gruppo «Archi del grafo» (Formule tempo, Regole generazione, dell'edizione). **I sei tab**: le colonne mostrano codici e descrizioni, non `#id` né celle vuote; «Nuovo», modifica dal kebab, Annulla; l'interruttore «attivo» cambia stato senza aprire il form; l'eliminazione chiede conferma nominando la riga; cambiare step chiude il form aperto del tab; un rifiuto colora il campo giusto; una regola di generazione senza step di destinazione resta in lista. **Il rientro**: scelto il secondo step, si esce dall'editor e si torna: c'è «Dettaglio step «…»» con i quattro tab (scelto il primo step), non «Seleziona uno step…»; uno step aggiunto da un'altra scheda compare | [piano-migrazione-primevue-5](piano-migrazione-primevue-5.md) §«C-3 · FE» |
 | ✅ | **Push→commessa→fatturazione (prev/ord/contratto)** | **CHIUSO 2026-06-29** → doc in `work-done`. Smoke verdi: §1 preventivo, §2 ordine (super admin + operatore reale), §3b contratto addebito standard. §3a contratto ricorrente rinviato (utilities). 4 bug reali risolti (DB gate EVASO commessa; BE `priorita_operativa`, `codice_interno` PDF contratto, `emittente_fiscale_id` in `create_contratto`). Resta fuori: ultimo miglio lotto→fattura (blocco DB `1→8`, handoff 0619), UX FE | [a-test-push-commesse-fatturazione.md](../work-done/2026/a-test-push-commesse-fatturazione.md) |
 | ✅ | **Part B audit giornale** (append-only) | **CHIUSO 2026-06-19**: audit utente reale su `pratiche.*`, giornale e tabelle append-only col solo `user_insert` (marcato il 2026-12-08) | [brief-db-audit-user-pratiche.md](../work-done/2026/brief-db-audit-user-pratiche.md) |
 

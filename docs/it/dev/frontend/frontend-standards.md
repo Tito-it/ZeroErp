@@ -3,7 +3,7 @@
 > Questo documento definisce le regole di progettazione e sviluppo dell'interfaccia utente di ZeroERP.
 > È vincolante per qualsiasi contributo al frontend. Le deroghe devono essere documentate e motivate.
 >
-> Ultimo aggiornamento: 26 settembre 2026
+> Ultimo aggiornamento: 13 dicembre 2026
 >
 > Vedi anche:
 >
@@ -361,7 +361,7 @@ le manca il paginator, non la natura. Si monta con
 `useDrawerTabLista` + `<DrawerTabLista>` (2026-09-01), che sono
 `useListaConfigurabilePage` + `<ListaConfigurabile>` più il legame col padre.
 ⭐ Il criterio in tre domande sta nel
-[piano PrimeVue 5 §Gruppo B](../work-in-progress/piano-migrazione-primevue-5.md),
+[piano PrimeVue 5 §Gruppo B](../work-done/2026/piano-migrazione-primevue-5-storia.md), oggi nel suo archivio,
 riscritto il giorno in cui il secondo caso è emerso.
 
 ⭐ **La matrice slot/override ha il suo building block: `MatriceOverride`**
@@ -1811,7 +1811,7 @@ Quando una pagina contiene piu' sezioni correlate (es. Gestione Geografica con 6
 > vecchio.
 > ⚠️ La versione di PrimeVue in uso si legge in `frontend/package.json`, non qui:
 > ciò che questa sezione fissa è **quale API si usa**, e quella non cambia con la
-> patch. Il salto alla generazione successiva ha un piano suo
+> patch. La generazione successiva non si adotta, per la licenza, e l'uscita da PrimeVue ha un piano suo
 > ([piano-migrazione-primevue-5.md](../work-in-progress/piano-migrazione-primevue-5.md)).
 
 - Usare `Tabs` con `lazy` (carica il contenuto solo quando il tab è attivo)
@@ -3771,6 +3771,7 @@ const { execute, bersagli } = useApiHandler()
 | il toast con un gesto è **persistente** | un pulsante che sparisce dopo cinque secondi non è un gesto. `life: 0`, come `systemError` |
 | bersaglio irraggiungibile → **nessun pulsante** | è un'**offerta**, non una promessa: permessi, area bloccata, tipo senza destinazione. Il messaggio si mostra lo stesso. ⛔ Mai un pulsante che porta in un vicolo cieco |
 | mai su un errore **tecnico** | su un 500 l'operatore non ha niente da fare. Lo toglie il backend, in `_apply_policy` |
+| mai verso ciò che è **già aperto** | un gesto che riapre la pagina in cui si è già non porta da nessuna parte. Lo dichiara il chiamante: `execute(fn, { bersaglioAperto: { tipo, id } })` (dal 2026-12-13). Non si deduce dalla rotta |
 | al massimo **cinque** | oltre, non è più un gesto ma un elenco — e *quanti* sono lo dice già la frase |
 
 **Le tre superfici, e il resolver è uno solo:**
@@ -3828,7 +3829,7 @@ const { execute, soluzione } = useApiHandler()
 |---|---|
 | va nel **`detail`** del toast, mai concatenata al messaggio | sono due frasi con due ruoli — cosa è successo, cosa fare — e il tema le rende una sotto l'altra con pesi diversi. Unirle produce un periodo unico in cui l'istruzione si perde dentro la diagnosi |
 | il toast che la porta dura **di più** (`TOAST_DURATION.ERROR_CON_SOLUZIONE`) | la durata si calibra su **quanto c'è da leggere**, e qui il testo è il doppio. ⛔ Non è persistente come quello col gesto: la soluzione è a catalogo per ogni codice, e `life: 0` farebbe di **ogni** errore di dominio un toast da chiudere a mano |
-| su un errore **tecnico** non arriva, e non è il frontend a deciderlo | lo toglie `_apply_policy` sui tre codici in cui il canale `HINT` non porta una soluzione a catalogo ma il testo che PostgreSQL scrive per lo sviluppatore. ⛔ Ri-deciderlo qui sarebbe una **seconda sede** della stessa regola |
+| sui ripieghi **generici** non arriva, e non è il frontend a deciderlo | lo toglie `_apply_policy` su `E_DATABASE`, `E_DATABASE_RETRYABLE` ed `E_GENERICO`, dove il canale `HINT` non porta una soluzione a catalogo ma il testo che PostgreSQL scrive per lo sviluppatore. Su un codice `TECNICO` di catalogo invece arriva. ⛔ Ri-deciderlo qui sarebbe una **seconda sede** della stessa regola |
 | il **rifiuto confermabile** non la mostra, ed è voluto | lì la frase «cosa fare adesso» **è il dialog che sta comparendo** (`useForzaturaConfermata`): ripeterla sotto sarebbe dire due volte la stessa cosa |
 
 ⛔ **Chi chiama `notify.error(...)` a mano non ce l'ha**, ed è la stessa

@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Catalogo delle causali di movimento: il VERSO (segno), se e' una rettifica, se ammette stock negativo. Dal 2026-09-15 non porta piu' ne' regole di valorizzazione (la valorizzazione e' una, M-4) ne' gli obblighi di lotto/seriale (li dice l'articolo, M-5) ne' un ambito (D-8): la primitiva di scrittura e' guidata da due cataloghi, la causale e l'articolo. Vocabolario, uguale per tutti gli emittenti: fuori dal perimetro RLS. Brief: brief-db-magazzino-lotto-1-terreno-vuoto, sezione 4.1.
+> Il catalogo delle causali di movimento: il verso (segno), se la causale è una rettifica (is_rettifica), se ammette la giacenza negativa (consente_stock_negativo). La valorizzazione è una sola per tutte le causali e gli obblighi di lotto e seriale li dice l'articolo: la primitiva magazzino.fn_scrivi_movimento è guidata da due cataloghi, la causale e l'articolo. Uguale per tutti gli emittenti: fuori dal perimetro RLS.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |

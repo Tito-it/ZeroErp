@@ -88,25 +88,16 @@ WITH existing AS (
   ORDER BY c.id
   LIMIT 1
 ), ins AS (
-  INSERT INTO pagamenti.centri_riscossione (
-    codice,
-    codice_interno,
-    descrizione,
-    is_compensazione,
-    is_fondo_fattura,
-    attivo,
-    meta
-  )
-  SELECT
-    'GOC_CENTRO_' || to_char(clock_timestamp(), 'YYMMDDHH24MISSMS'),
-    'GOC_TEST',
-    'Centro riscossione test fn_get_or_create',
-    false,
-    false,
-    true,
-    jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_goc))
-  WHERE NOT EXISTS (SELECT 1 FROM existing)
-  RETURNING id
+  SELECT (dbops.fn_pgtap_scrivi_pagamenti('pagamenti.centri_riscossione',
+      jsonb_build_object(
+        'codice', 'GOC_CENTRO_' || to_char(clock_timestamp(), 'YYMMDDHH24MISSMS'),
+        'codice_interno', 'GOC_TEST',
+        'descrizione', 'Centro riscossione test fn_get_or_create',
+        'is_compensazione', false,
+        'is_fondo_fattura', false,
+        'attivo', true,
+        'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_goc)))) ->> 'id')::bigint AS id
+    WHERE NOT EXISTS (SELECT 1 FROM existing)
 )
 SELECT id FROM existing
 UNION ALL
@@ -120,25 +111,16 @@ WITH existing AS (
   ORDER BY s.id
   LIMIT 1
 ), ins AS (
-  INSERT INTO pagamenti.vendite_contabili_stati (
-    codice,
-    codice_interno,
-    descrizione,
-    is_final,
-    ordine,
-    attivo,
-    meta
-  )
-  SELECT
-    'GOC_STATO_' || to_char(clock_timestamp(), 'YYMMDDHH24MISSMS'),
-    'GOC_STATO',
-    'Stato contabile test fn_get_or_create',
-    false,
-    10,
-    true,
-    jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_goc))
-  WHERE NOT EXISTS (SELECT 1 FROM existing)
-  RETURNING codice_interno
+  SELECT (dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_stati',
+      jsonb_build_object(
+        'codice', 'GOC_STATO_' || to_char(clock_timestamp(), 'YYMMDDHH24MISSMS'),
+        'codice_interno', 'GOC_STATO',
+        'descrizione', 'Stato contabile test fn_get_or_create',
+        'is_final', false,
+        'ordine', 10,
+        'attivo', true,
+        'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_goc)))) ->> 'codice_interno') AS codice_interno
+    WHERE NOT EXISTS (SELECT 1 FROM existing)
 )
 SELECT codice_interno FROM existing
 UNION ALL
@@ -186,7 +168,7 @@ SELECT ok(
 -- 3) Create contabile senza lotto
 -- ============================================================
 CREATE TEMP TABLE tmp_contabile_no_lotto AS
-SELECT pagamenti.fn_get_or_create_vendite_contabile(
+SELECT dbops.fn_pgtap_apri_distinta(
   p_centro_riscossione_id => (SELECT id FROM tmp_centro_ref),
   p_data_contabile => (SELECT data_contabile FROM tmp_costanti_goc),
   p_data_registrazione => (SELECT data_registrazione FROM tmp_costanti_goc),
@@ -205,7 +187,7 @@ SELECT ok(
 -- 4) Reuse contabile senza lotto
 -- ============================================================
 SELECT is(
-  pagamenti.fn_get_or_create_vendite_contabile(
+  dbops.fn_pgtap_apri_distinta(
     p_centro_riscossione_id => (SELECT id FROM tmp_centro_ref),
     p_data_contabile => (SELECT data_contabile FROM tmp_costanti_goc),
     p_data_registrazione => (SELECT data_registrazione FROM tmp_costanti_goc),
@@ -222,7 +204,7 @@ SELECT is(
 -- 5) Create contabile con lotto e link
 -- ============================================================
 CREATE TEMP TABLE tmp_contabile_lotto AS
-SELECT pagamenti.fn_get_or_create_vendite_contabile(
+SELECT dbops.fn_pgtap_apri_distinta(
   p_centro_riscossione_id => (SELECT id FROM tmp_centro_ref),
   p_data_contabile => (SELECT data_contabile FROM tmp_costanti_goc),
   p_data_registrazione => (SELECT data_registrazione FROM tmp_costanti_goc),
@@ -246,7 +228,7 @@ SELECT ok(
 -- 6) Reuse contabile con stesso lotto
 -- ============================================================
 SELECT is(
-  pagamenti.fn_get_or_create_vendite_contabile(
+  dbops.fn_pgtap_apri_distinta(
     p_centro_riscossione_id => (SELECT id FROM tmp_centro_ref),
     p_data_contabile => (SELECT data_contabile FROM tmp_costanti_goc),
     p_data_registrazione => (SELECT data_registrazione FROM tmp_costanti_goc),
@@ -278,7 +260,7 @@ SELECT is(
 -- ============================================================
 SELECT throws_ok(
   $$
-  SELECT pagamenti.fn_get_or_create_vendite_contabile(
+  SELECT dbops.fn_pgtap_apri_distinta(
     p_centro_riscossione_id => 0,
     p_data_contabile => script.fn_data_operativa(),
     p_data_registrazione => script.fn_data_operativa(),
@@ -307,7 +289,7 @@ SELECT throws_ok(
 -- ============================================================
 SELECT throws_like(
   $$
-  SELECT pagamenti.fn_get_or_create_vendite_contabile(
+  SELECT dbops.fn_pgtap_apri_distinta(
     p_centro_riscossione_id => 0,
     p_data_contabile => script.fn_data_operativa(),
     p_data_registrazione => script.fn_data_operativa(),

@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Righe del trasferimento
+> Le righe del trasferimento: un articolo, se serve il lotto o il seriale, la quantità (positiva) e le due ubicazioni, di partenza e di arrivo, ognuna obbligatoria o vietata secondo il suo magazzino. Nello stesso magazzino le due ubicazioni sono diverse. Si scrivono solo con la testata in bozza.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |

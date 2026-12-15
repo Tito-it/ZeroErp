@@ -459,12 +459,18 @@ SELECT is(
 
 -- 11) e 12) origine MANUALE: governata, non vincolata
 -- ------------------------------------------------------------
--- ⚠️ Senza motivo non si salva (CHECK), ma il guard di corrispondenza NON la
+-- ⚠️ Senza motivo non si salva, ma il guard di corrispondenza NON la
 --    tocca: l'eccedenza di un sovra-incasso e' un credito su una fattura
 --    POSITIVA — segno opposto per costruzione — ed e' l'atto per cui la
 --    strada manuale esiste. I due test vanno letti insieme: da soli
 --    direbbero mezza verita'.
-SELECT throws_ok(
+-- 🔴 RISCRITTO IL 2026-12-14 (brief-db-codici-errore-doppioni-e-orfani, giro
+--   C): a rifiutare non e' piu' il CHECK ma vendite.trgfn_fondi_source_guard_motivo,
+--   BEFORE ROW, che parla prima dei vincoli: P0001 con E_FONDO_MOTIVO_OBBLIGATORIO
+--   e il campo motivo, non 23514. Si asserisce la FRASE, perche' su questa
+--   tabella altri guard BEFORE possono rifiutare la stessa riga. Il CHECK resta
+--   come rete: la sua esistenza la asserisce vendite/test-fondi-source-guard-motivo-v1.
+SELECT throws_like(
     format($$
       INSERT INTO vendite.fatture_fondi_fattura_source (
           fattura_sorgente_id, tipo_fondo_fattura_id, importo, stato, origine,
@@ -475,9 +481,8 @@ SELECT throws_ok(
              r.emittente_soggetto_ruolo_id, r.valuta_id
         FROM tmp_refs_ffg r;
     $$, (SELECT id FROM tmp_src_pos)),
-    '23514',
-    NULL,
-    'D-5: atto MANUALE senza motivo rifiutato dal CHECK'
+    '%motivo e'' obbligatorio su questo fondo fattura%',
+    'D-5: atto MANUALE senza motivo rifiutato dal guard del motivo (E_FONDO_MOTIVO_OBBLIGATORIO)'
   );
 
 SELECT lives_ok(
@@ -523,15 +528,16 @@ SELECT throws_like(
 
 -- 14) e 15) D-5 e D-7 — annullamento e terminalita'
 -- ------------------------------------------------------------
-SELECT throws_ok(
+-- 🔴 RISCRITTO IL 2026-12-14 (giro C, come il test 12): parla il guard del
+--   motivo, con la sua frase, non il CHECK.
+SELECT throws_like(
     format($$
       UPDATE vendite.fatture_fondi_fattura_source
          SET stato = 'ANNULLATO'
        WHERE fattura_sorgente_id = %s AND origine = 'AUTOMATICA';
     $$, (SELECT id FROM tmp_src_term)),
-    '23514',
-    NULL,
-    'D-5: annullamento senza motivo rifiutato dal CHECK'
+    '%motivo e'' obbligatorio su questo fondo fattura%',
+    'D-5: annullamento senza motivo rifiutato dal guard del motivo (E_FONDO_MOTIVO_OBBLIGATORIO)'
   );
 
 -- Annullamento fatto come si deve, per poter provare la terminalita'.
@@ -656,7 +662,7 @@ SELECT (SELECT id FROM tmp_src_c_ctrl), r.tipo_fondo_id, 70.00, 'DISPONIBILE',
 --    testata non finale.
 -- ------------------------------------------------------------
 CREATE TEMP TABLE tmp_contabile_ffg AS
-SELECT pagamenti.fn_get_or_create_vendite_contabile(
+SELECT dbops.fn_pgtap_apri_distinta(
          p_centro_riscossione_id => (
            SELECT c.id FROM pagamenti.centri_riscossione c
             WHERE c.attivo IS TRUE ORDER BY c.id LIMIT 1),

@@ -69,6 +69,13 @@ SELECT m.* FROM dbops.fn_pgtap_crea_emittente_operatore() m;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
     (SELECT auth_user_id FROM _mondo)); END $ctx$;
 
+-- La registrazione (pagamenti.fn_posta_contabile) e' un verbo SECURITY DEFINER che chiede
+-- registra_distinta all'utente di sessione (brief-db-revisione-pagamenti §13): l'operatore
+-- costruito non ha azioni, gliela da' la fixture.
+DO $az$ BEGIN
+  PERFORM dbops.fn_pgtap_concedi_azione((SELECT auth_user_id FROM _mondo), 'registra_distinta');
+END $az$;
+
 -- ⚠️ 3. VINCOLI DIFFERITI.
 SET CONSTRAINTS ALL IMMEDIATE;
 
@@ -148,7 +155,7 @@ SELECT * FROM ins;
 
 -- La distinta di lavoro, manuale come il lotto di un operatore.
 CREATE TEMP TABLE tmp_contabile AS
-SELECT pagamenti.fn_get_or_create_vendite_contabile(
+SELECT dbops.fn_pgtap_apri_distinta(
     p_centro_riscossione_id => (SELECT centro_banca_id FROM tmp_refs),
     p_data_contabile        => script.fn_data_operativa(),
     p_data_registrazione    => script.fn_data_operativa(),
@@ -270,12 +277,12 @@ SELECT ok(
 -- ============================================================
 -- 9-10) Il posting, e il mirror che copia la rata
 -- ============================================================
-UPDATE pagamenti.vendite_contabili c
-   SET stato_id = (SELECT stato_validata_id FROM tmp_refs)
- WHERE c.id = (SELECT contabile_id FROM tmp_contabile);
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+    jsonb_build_object('stato_id', (SELECT stato_validata_id FROM tmp_refs)),
+    jsonb_build_object('id', (SELECT contabile_id FROM tmp_contabile))); END $fx$;
 
 CREATE TEMP TABLE tmp_esito AS
-SELECT * FROM pagamenti.fn_posta_contabile((SELECT contabile_id FROM tmp_contabile));
+SELECT * FROM dbops.fn_pgtap_registra_distinta((SELECT contabile_id FROM tmp_contabile));
 
 SELECT is(
   (SELECT COUNT(*)::int
@@ -286,11 +293,14 @@ SELECT is(
 );
 
 -- ⚠️ Un movimento che nomina una rata diversa da quella della sua riga
---   racconterebbe un'altra storia.
+--   racconterebbe un'altra storia. Il movimento a mano lo scrive la fixture:
+--   l'app legge soltanto vendite_movimenti, e il mirror giudica come sempre.
 SELECT throws_ok(
-  format($q$INSERT INTO pagamenti.vendite_movimenti
-             (contabile_riga_id, data_effettiva, data_registrazione, importo, scadenza_id)
-           SELECT cr.id, script.fn_data_operativa(), script.fn_data_operativa(), 1.00, %s
+  format($q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_movimenti',
+                     jsonb_build_object('contabile_riga_id', cr.id,
+                                        'data_effettiva', script.fn_data_operativa(),
+                                        'data_registrazione', script.fn_data_operativa(),
+                                        'importo', 1.00, 'scadenza_id', %s))
              FROM pagamenti.vendite_contabili_righe cr
             WHERE cr.riferimento_ente = 'PGTAP_R1_PIENA'$q$,
          (SELECT id FROM tmp_rate WHERE etichetta = 'R2')),
@@ -311,7 +321,7 @@ SELECT ok(
 -- Una distinta sul centro interno dei fondi: salda il documento, ma in banca
 -- non e' entrato niente.
 CREATE TEMP TABLE tmp_contabile_fondo AS
-SELECT pagamenti.fn_get_or_create_vendite_contabile(
+SELECT dbops.fn_pgtap_apri_distinta(
     p_centro_riscossione_id => (SELECT centro_fondo_id FROM tmp_refs),
     p_data_contabile        => script.fn_data_operativa() - 1,
     p_data_registrazione    => script.fn_data_operativa(),
@@ -329,11 +339,11 @@ SELECT (SELECT contabile_id FROM tmp_contabile_fondo), 'PGTAP_R3_FONDO', script.
        jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
   FROM tmp_refs r;
 
-UPDATE pagamenti.vendite_contabili c
-   SET stato_id = (SELECT stato_validata_id FROM tmp_refs)
- WHERE c.id = (SELECT contabile_id FROM tmp_contabile_fondo);
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+    jsonb_build_object('stato_id', (SELECT stato_validata_id FROM tmp_refs)),
+    jsonb_build_object('id', (SELECT contabile_id FROM tmp_contabile_fondo))); END $fx$;
 
-SELECT pagamenti.fn_posta_contabile((SELECT contabile_id FROM tmp_contabile_fondo));
+SELECT dbops.fn_pgtap_registra_distinta((SELECT contabile_id FROM tmp_contabile_fondo));
 
 SELECT ok(
   (SELECT saldo = 0.00 AND incassato = 0.00 AND has_movimenti IS TRUE
@@ -353,7 +363,7 @@ SELECT is(
 
 -- Un rimborso dove non era entrato niente: il residuo SUPERA l'importo.
 CREATE TEMP TABLE tmp_contabile_contraria AS
-SELECT pagamenti.fn_get_or_create_vendite_contabile(
+SELECT dbops.fn_pgtap_apri_distinta(
     p_centro_riscossione_id => (SELECT centro_banca_id FROM tmp_refs),
     p_data_contabile        => script.fn_data_operativa() - 2,
     p_data_registrazione    => script.fn_data_operativa(),
@@ -372,11 +382,11 @@ SELECT (SELECT contabile_id FROM tmp_contabile_contraria), 'PGTAP_R2_CONTRARIA',
        jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
   FROM tmp_refs r;
 
-UPDATE pagamenti.vendite_contabili c
-   SET stato_id = (SELECT stato_validata_id FROM tmp_refs)
- WHERE c.id = (SELECT contabile_id FROM tmp_contabile_contraria);
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+    jsonb_build_object('stato_id', (SELECT stato_validata_id FROM tmp_refs)),
+    jsonb_build_object('id', (SELECT contabile_id FROM tmp_contabile_contraria))); END $fx$;
 
-SELECT pagamenti.fn_posta_contabile((SELECT contabile_id FROM tmp_contabile_contraria));
+SELECT dbops.fn_pgtap_registra_distinta((SELECT contabile_id FROM tmp_contabile_contraria));
 
 SELECT is(
   (SELECT v.motivo FROM pagamenti.vw_rate_fuori_capienza v
@@ -389,7 +399,7 @@ SELECT is(
 -- 15-16) Le righe sospese: non occupano, e si possono togliere
 -- ============================================================
 CREATE TEMP TABLE tmp_contabile_sospesa AS
-SELECT pagamenti.fn_get_or_create_vendite_contabile(
+SELECT dbops.fn_pgtap_apri_distinta(
     p_centro_riscossione_id => (SELECT centro_banca_id FROM tmp_refs),
     p_data_contabile        => script.fn_data_operativa() - 3,
     p_data_registrazione    => script.fn_data_operativa(),

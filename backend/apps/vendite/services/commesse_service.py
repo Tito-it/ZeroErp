@@ -366,8 +366,8 @@ def pr_run_commesse_push_one(
 
     # Atomic esterna: il raise sotto rolla TUTTE le scritture del run
     # (commesse, attivita, link sorgente, push_log).
-    # L'advisory lock dell'orchestrator e' session-level e viene rilasciato
-    # dal finally interno indipendentemente dal rollback della transazione.
+    # Qui dentro il lucchetto dell'orchestrator e' di transazione: cade col
+    # COMMIT o col ROLLBACK, anche quando un errore SQL annulla la transazione.
     # Dry-run e' esente: in simulazione l'utente vuole il report diagnostico
     # (es. "3 OK + 1 fallirebbe"), non un errore generico — niente scritture
     # da proteggere, niente raise.
@@ -460,7 +460,7 @@ def fn_get_commesse_push_log(*, push_log_id: int) -> dict:
 def _commessa_o_not_found(getter: Callable[[int], Any], commessa_id: int, *, function_name: str) -> Any:
     return testata_o_not_found(
         getter, commessa_id,
-        code="E_COMMESSA_NOT_FOUND", message="Commessa non trovata.",
+        code="E_COMMESSA_NON_TROVATA", message="Commessa non trovata.",
         id_name="commessa_id", function_name=function_name,
     )
 
@@ -566,7 +566,7 @@ def aggiorna_commessa_testata(commessa_id: int, payload: dict[str, Any]) -> dict
     # ogni dettaglio by-id (api.md §Enforcement RLS).
     ErrorManager.require(
         toccata,
-        code="E_COMMESSA_NOT_FOUND",
+        code="E_COMMESSA_NON_TROVATA",
         message="Commessa non trovata.",
         detail=f"Nessuna commessa con id={commessa_id}",
         context={"commessa_id": commessa_id},

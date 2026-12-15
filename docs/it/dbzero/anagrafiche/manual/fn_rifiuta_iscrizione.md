@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_rifiuta_iscrizione`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -66,8 +66,8 @@ arrivata all'operatore. La domanda riceve la scadenza della pulizia, contata dal
 
 ### Note di migrazione
 
-* 2026-12-08 — il testo dell'operatore va in `motivo_rifiuto`, e il codice resta in `motivo`; chiede chi può
-  decidere alla check della decisione.
+* 2026-12-09 — chiede chi può decidere alla check della decisione.
+* 2026-12-08 — il testo dell'operatore va in `motivo_rifiuto`, e il codice resta in `motivo`.
 * 2026-12-06 — nasce.
 
 ---

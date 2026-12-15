@@ -39,7 +39,10 @@ crescente, una volta ciascuno, saltando i NULL. Chi in un''istruzione ricalcola 
 prende tutti qui, prima di cominciare: due istruzioni con gli stessi perimetri in ordine opposto non si
 aspettano a vicenda. Non toglie il deadlock fra un lucchetto preso da un''istruzione precedente della stessa
 transazione e uno di un''altra: PostgreSQL lo risolve annullandone una (40P01). La chiamano i trigger
-anagrafiche.trgfn_istanze_utilities_ricalcola_catena e anagrafiche.trgfn_efba_ricalcola_catena_istanze.';
+anagrafiche.trgfn_istanze_utilities_ricalcola_catena, anagrafiche.trgfn_efba_ricalcola_catena_istanze e
+anagrafiche.trgfn_clienti_ricalcola_catena_istanze (sulla cancellazione), e
+anagrafiche.fn_ricalcola_catena_dell_istanza su un''istanza fittizia. Resta eseguibile dall''app: non legge
+tabelle, e la RLS non cambia che cosa fa; la chiama il trigger del cliente, che gira come chi scrive.';
 ```
 
 </div>

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `magazzino.fn_aggiungi_riga_rettifica`
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 13 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -32,12 +32,6 @@ Il gesto «aggiungi una riga» di una rettifica: la riga nasce dentro la sua tes
 L'articolo e la quantità di correzione, col segno, sono argomenti; motivo, ubicazione, lotto, seriale e costo unitario si passano insieme.
 
 Che la testata sia in bozza, le quantità e che lotto e seriale siano dell'azienda del documento li dicono i controlli della riga, alla scrittura. La posizione no: che l'ubicazione sia del magazzino del documento, e che lotto e seriale siano quelli che l'articolo pretende o vieta, lo giudica la registrazione, con la stessa verifica che usa la primitiva del registro. Una riga in bozza può quindi nominare una posizione che non regge: lo dice il pulsante «Registra» spento, con il suo motivo.
-
----
-
-### ⚠️ Che cosa oggi non copre
-
-Lotto e seriale hanno il guard dello stesso emittente, l'ubicazione no: una riga in bozza può nominare l'ubicazione di un'altra azienda, che solo la registrazione rifiuta. È prevista la correzione: il guard dello stesso emittente anche sull'ubicazione.
 
 ---
 

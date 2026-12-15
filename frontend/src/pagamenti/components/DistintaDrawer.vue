@@ -65,15 +65,16 @@ import { displayDate, displayTimestamp } from '../../core/utils/date'
 import { statoDistintaSeverity, statoRigaContabileSeverity } from '../../core/utils/severity'
 import { cambiaStatoDistinta, exportRigheDistinta, getDistinta } from '../api/pagamenti'
 import { formatCurrency } from '../../core/utils/format'
-import { MODO_ABBINA, useAzioniRigaContabile } from '../composables/useAzioniRigaContabile'
+import { useAzioniRigaContabile } from '../composables/useAzioniRigaContabile'
 import { useDistintaRigheStore } from '../stores/distintaRighe'
 import { AZIONE_REGISTRA_DISTINTA } from '../vocabolari'
 import AbbinaRigaDialog from './AbbinaRigaDialog.vue'
-import CorreggiDistintaDialog from './CorreggiDistintaDialog.vue'
+import ChiudiScartoDialog from './ChiudiScartoDialog.vue'
 import DistintaRigaForm from './DistintaRigaForm.vue'
 import QuadraturaDistinta from './QuadraturaDistinta.vue'
 import RatePickerDialog from './RatePickerDialog.vue'
 import RegistraDistintaDialog from './RegistraDistintaDialog.vue'
+import RipensaRigaDialog from './RipensaRigaDialog.vue'
 import ValidaDistintaDialog from './ValidaDistintaDialog.vue'
 
 const props = defineProps({
@@ -81,9 +82,11 @@ const props = defineProps({
   distintaId: { type: [Number, null], default: null },
   readonly: { type: Boolean, default: false },
 })
-// ⭐ `apri-distinta` e non un secondo drawer annidato: la correzione produce un
-//    DOCUMENTO NUOVO, e lo si apre al posto di questo — chi corregge deve
-//    lavorare la correzione, non guardarla da dietro il documento sbagliato.
+// ⭐ `apri-distinta` e non un secondo drawer annidato: il legame di una
+//    correzione storica (le distinte corrette prima del giro 2b portano ancora
+//    `contabile_corretta_id`) porta a un DOCUMENTO NUOVO, e lo si apre al posto
+//    di questo. ⚠️ La correzione come gesto e' uscita: resta il solo legame da
+//    leggere, finche' la colonna esiste.
 const emit = defineEmits(['update:visible', 'cambiata', 'apri-distinta'])
 
 const { t, te } = useI18n()
@@ -139,16 +142,17 @@ const {
 })
 const abbinaVisible = ref(false)
 const rigaDaAbbinare = ref(null)
-// Il MODO del dialogo di abbinamento: «abbina» o «abbina e registra» (la
-// tardiva, sotto una distinta registrata) — lo decide il composable delle
-// azioni di riga dai fatti della testata.
-const modoAbbina = ref(MODO_ABBINA.ABBINA)
+// I due gesti sulla riga di una distinta REGISTRATA (giro 2b): il
+// ripensamento e la chiusura dello scarto.
+const ripensaVisible = ref(false)
+const rigaDaRipensare = ref(null)
+const chiudiScartoVisible = ref(false)
+const scartoDaChiudere = ref(null)
 const registraVisible = ref(false)
 // Il dialog di validazione (FE-1): la transizione verso lo stato
 // `is_registrabile`, coi numeri davanti e spenta col motivo.
 const validaVisible = ref(false)
 const statoDiValidazione = ref(null)
-const correggiVisible = ref(false)
 // Il picker delle rate in modalita' MULTIPLA (D19-d): N rate → N righe.
 const righeDaRateVisible = ref(false)
 
@@ -179,24 +183,12 @@ const modificabile = computed(
   () => !isReadonly.value && distinta.value?.contenuto_modificabile === true,
 )
 
-// ── quadratura e correzione ───────────────────────────────────────
+// ── quadratura ────────────────────────────────────────────────────
 // La quadratura a tre esiti e' il BB di dominio `QuadraturaDistinta` (una
 // sede col dialog di validazione); qui restano i campi PROPRI del drawer.
-// ⭐ Si corregge cio' che e' REGISTRATO, e lo stato si legge dal CATALOGO:
-//    `CHIUSA` e' il nome di oggi, `stato_is_postabile`/`is_final` sono i fatti.
-//    ⚠️ Qui serve proprio «registrata», che fra gli stati finali e' l'unico —
-//    `ANNULLATA` e' finale ma non ha prodotto movimenti, e correggerla non
-//    vuol dire niente. Il dato che li distingue e' `data_conferma`: la scrive
-//    il posting, quindi c'e' se e solo se dei movimenti sono nati.
-// ⚠️ Il readonly NON sta qui: lo toglie `hideWhenReadonly` sulla barra, come
-//    per la registrazione. Ripeterlo in due punti significa che il giorno in cui
-//    uno dei due cambia l'altro resta indietro — e questo predicato risponde a
-//    una domanda sola: «questo documento e' correggibile?».
-const correggibile = computed(
-  () => distinta.value != null
-    && distinta.value.stato_is_final
-    && distinta.value.data_conferma != null,
-)
+// ⛔ La CORREZIONE GUIDATA (Q-7) e' uscita col giro 2b: dopo la registrazione
+//    non si rovescia il documento intero, si RIPENSANO le righe, una per una,
+//    dal loro kebab (`useAzioniRigaContabile`).
 
 // ⭐ «Di cui non nostre» (D20-c): le SCARTATA contano nel totale delle righe —
 //    quel denaro e' arrivato — ma non sono nostre, e la quadratura lo dice.
@@ -253,35 +245,6 @@ const drawerActions = computed(() => {
           : () => onCambiaStato(codice, stato?.descrizione || codice, stato?.is_final),
       }
     })
-
-  // ⭐ LA CORREZIONE GUIDATA (Q-7), e vive sull'ALTRA meta' della vita del
-  //    documento: si propone solo su una distinta gia' REGISTRATA, dove la
-  //    registrazione non ha piu' senso. Le due non compaiono mai insieme.
-  // ⛔ Non si chiama «storno»: `STORNATA` e' fuori dal catalogo dal 21/08.
-  // ⚠️ Il cancello e' lo stesso della registrazione (`registra_distinta`): un
-  //    gesto che rovescia del denaro non puo' avere una porta piu' larga di
-  //    quello che lo ha scritto.
-  if (correggibile.value) {
-    azioni.push({
-      key: 'correggi',
-      kind: 'secondary',
-      label: t('pagamenti.correggi.azione'),
-      icon: MANAGE_ICONS.CORREZIONE,
-      severity: 'warn',
-      hideWhenReadonly: true,
-      action: AZIONE_REGISTRA_DISTINTA,
-      // ⚠️ Gia' corretta: si DISABILITA col motivo invece di sparire — e il
-      //    motivo nomina la correzione che c'e', che e' il documento su cui
-      //    andare a lavorare.
-      disabled: distinta.value.correzione_id != null,
-      tooltip: distinta.value.correzione_id != null
-        ? t('pagamenti.correggi.gia_corretta', {
-            codice: distinta.value.correzione_codice || '',
-          })
-        : undefined,
-      command: () => { correggiVisible.value = true },
-    })
-  }
 
   // ⛔ La registrazione e' l'unico gesto irreversibile: sta in fondo, e non e'
   //    una transizione di stato come le altre — apre l'anteprima.
@@ -383,26 +346,35 @@ const interruttoreScartate = computed(
 // ── azioni di riga ────────────────────────────────────────────────
 // ⭐ Vengono dal composable di dominio `useAzioniRigaContabile` (una sede per
 //    il drawer e per la coda): la matrice dice quali voci, il catalogo come si
-//    chiamano, i fatti della testata cambiano il verbo («Abbina e registra»
-//    sotto una distinta registrata), il database spegne il cestino col suo
-//    motivo. Qui restano solo i fatti che il drawer conosce.
+//    chiamano, i fatti della testata cambiano le voci (sotto una distinta
+//    registrata «Ripensa» e «Chiudi lo scarto», dal registro delle azioni di
+//    riga), il database spegne il cestino col suo motivo. Qui restano solo i
+//    fatti che il drawer conosce.
 //
 const { buildRowActions } = useAzioniRigaContabile({
   statiRiga: () => statiRiga.value,
   transizioniRiga: () => dettaglio.value?.transizioni?.riga || {},
   // I fatti della testata, dal dettaglio: se le righe si lavorano ancora
-  // (`stato_righe_lavorabili`, bandiera del catalogo) e registrata
-  // (`data_conferma`, scritta dal posting). ⚠️ «registrata» e' la stessa
-  // lettura di `correggibile`: registrata = finale con la conferma.
+  // (`stato_righe_lavorabili`) e se la distinta e' registrata
+  // (`stato_is_registrata`): tutte e due bandiere del CATALOGO degli stati
+  // (R-G2b-11). ⛔ Fino al giro 2b «registrata» era `data_conferma != null`:
+  //    un fatto della testata letto al posto della bandiera dello stato.
   testataDi: () => ({
     righeLavorabili: distinta.value?.stato_righe_lavorabili,
-    registrata: distinta.value?.data_conferma != null,
+    registrata: distinta.value?.stato_is_registrata === true,
   }),
   readonly: () => readonlyPermessi.value,
-  onAbbina: (riga, modo) => {
+  onAbbina: (riga) => {
     rigaDaAbbinare.value = riga
-    modoAbbina.value = modo
     abbinaVisible.value = true
+  },
+  onRipensa: (riga) => {
+    rigaDaRipensare.value = riga
+    ripensaVisible.value = true
+  },
+  onChiudiScarto: (riga) => {
+    scartoDaChiudere.value = riga
+    chiudiScartoVisible.value = true
   },
   ricarica: () => ricarica(),
   // «Elimina» c'e': il drawer e' la superficie dove il contenuto si lavora
@@ -536,7 +508,8 @@ watch(
         :info-key="distinta?.stato_info_key || ''"
       />
 
-      <!-- ⭐ IL LEGAME DELLA CORREZIONE, nei due versi. Senza, due documenti
+      <!-- ⭐ IL LEGAME DELLA CORREZIONE (storica: il gesto e' uscito col giro
+           2b, i documenti gia' corretti restano), nei due versi. Senza, due documenti
            gemelli di segno opposto stanno nell'elenco senza niente che dica
            che uno rovescia l'altro — e chi li trova fra sei mesi non ha modo
            di saperlo. Sono cliccabili perche' il gesto ovvio, letta la riga,
@@ -576,9 +549,9 @@ watch(
            propri del drawer nello slot. -->
       <QuadraturaDistinta :distinta="distinta">
         <div class="form-field">
-          <label>{{ t('pagamenti.distinte.col_righe_registrabili') }}</label>
+          <label>{{ t('pagamenti.distinte.col_righe_abbinate') }}</label>
           <span>
-            {{ distinta.righe_registrabili ?? 0 }} / {{ distinta.righe_totali ?? 0 }}
+            {{ distinta.righe_abbinate ?? 0 }} / {{ distinta.righe_totali ?? 0 }}
           </span>
         </div>
         <!-- ⭐ «Di cui non nostre» (D20-c): le scartate contano nel totale —
@@ -618,21 +591,20 @@ watch(
         <h4>{{ t('pagamenti.distinte.sezione_righe') }}</h4>
       </div>
 
-      <!-- ⚠️ Il foglio chiuso lo si DICE: senza, l'assenza dei verbi si legge
+      <!-- ⚠️ Il foglio fermo lo si DICE: senza, l'assenza dei verbi si legge
            come un'interfaccia rotta invece che come uno stato. E lo stesso
            vale per il foglio VALIDATO (D18): niente righe nuove ne' fatti,
            ma abbinare e sospendere si puo' — e va detto, o il pulsante
            «Nuova riga» che manca sembra un difetto.
-           ⭐ Due finali, due frasi (D-1, 30/09): sotto l'ANNULLATA le righe
-           si leggono soltanto (`stato_righe_lavorabili = false`, la bandiera
-           del catalogo); sotto la CHIUSA non entra niente di nuovo, ma
-           sospese e scartate si lavorano ancora. Una frase sola diceva
-           «non si modificano piu'» anche dove la tardiva e' aperta.
+           ⭐ Due finali, due frasi, dalle due bandiere del catalogo
+           (R-G2b-11): sotto l'ANNULLATA le righe si leggono soltanto
+           (`righe_lavorabili` falsa e `is_registrata` falsa); sotto la
+           REGISTRATA non si modificano, si RIPENSANO (giro 2b, Q20 (a)).
            ⚠️ La seconda frase NOMINA lo stato dal catalogo e non scrive
-           «chiusa»: la condizione e' «finale con righe lavorabili», e uno
-           stato nuovo con la stessa forma non deve farla mentire. -->
+           «chiusa»: uno stato nuovo con la stessa forma non deve farla
+           mentire. -->
       <Message
-        v-if="distinta.stato_righe_lavorabili === false"
+        v-if="distinta.stato_righe_lavorabili === false && !distinta.stato_is_registrata"
         severity="info"
         :closable="false"
         size="small"
@@ -640,12 +612,12 @@ watch(
         {{ t('pagamenti.distinte.foglio_annullato') }}
       </Message>
       <Message
-        v-else-if="distinta.stato_is_final"
+        v-else-if="distinta.stato_is_registrata"
         severity="info"
         :closable="false"
         size="small"
       >
-        {{ t('pagamenti.distinte.foglio_chiuso', { stato: distinta.stato_descrizione || distinta.stato_codice }) }}
+        {{ t('pagamenti.distinte.foglio_registrato', { stato: distinta.stato_descrizione || distinta.stato_codice }) }}
       </Message>
       <Message
         v-else-if="!distinta.contenuto_modificabile && !isReadonly"
@@ -778,14 +750,26 @@ watch(
     </template>
 
 
-    <!-- ⭐ Un dialogo, due modi: «abbina» sotto una distinta aperta, «abbina e
-         registra» (la tardiva) sotto una registrata. Il modo lo decide il
-         composable delle azioni di riga dai fatti della testata. -->
     <AbbinaRigaDialog
       v-model:visible="abbinaVisible"
       :riga="rigaDaAbbinare"
-      :modo="modoAbbina"
       @abbinata="ricarica"
+    />
+
+    <!-- ⭐ I due gesti sulla riga di una distinta registrata (giro 2b). Il
+         ripensamento apre una distinta NUOVA, gia' chiusa: qui si ricarica
+         quella di partenza (la riga ora dice di essere ripensata), e il toast
+         nomina la nuova. -->
+    <RipensaRigaDialog
+      v-model:visible="ripensaVisible"
+      :riga="rigaDaRipensare"
+      :contabile-id="distintaId"
+      @ripensata="ricarica"
+    />
+    <ChiudiScartoDialog
+      v-model:visible="chiudiScartoVisible"
+      :riga="scartoDaChiudere"
+      @chiuso="ricarica"
     />
 
     <!-- ⭐ La validazione coi numeri davanti (FE-1): quadratura e righe per
@@ -805,16 +789,6 @@ watch(
       :loading="exportLoading"
       @export="onExportConfirm"
     />
-    <!-- ⛔ SOLO `apri-distinta`, non anche `cambiata`: chi lo riceve porta il
-         drawer sulla distinta nuova E ricarica gia' l'elenco. Emetterli
-         entrambi manderebbe DUE richieste identiche, e due risposte possono
-         tornare in ordine inverso. -->
-    <CorreggiDistintaDialog
-      v-model:visible="correggiVisible"
-      :distinta="distinta"
-      @corretta="(id) => emit('apri-distinta', id)"
-    />
-
     <RegistraDistintaDialog
       v-model:visible="registraVisible"
       :distinta-id="distintaId"

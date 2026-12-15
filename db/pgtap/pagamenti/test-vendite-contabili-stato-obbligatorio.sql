@@ -102,18 +102,19 @@ SELECT
 --   il file. L'origine non e' il soggetto di questo test: lo e' il filtro su
 --   is_final. brief-db-righe-distinta-annullata-fuori-dalle-code §8.3.
 CREATE TEMP TABLE tmp_vcso_contabile AS
-WITH ins AS (
-  INSERT INTO pagamenti.vendite_contabili
-    (codice, centro_riscossione_id, data_contabile, data_registrazione, origine, meta)
-  SELECT
-    'VCSO_' || to_char(clock_timestamp(), 'YYMMDDHH24MISSMS'),
-    r.centro_id,
-    script.fn_data_operativa(),
-    script.fn_data_operativa(),
-    'MANUALE',
-    jsonb_build_object('test_scope', 'pgtap_vendite_contabili_stato_obbligatorio')
-  FROM tmp_vcso_ref r
-  RETURNING id, stato_id
+WITH ins0 AS (
+  SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+           jsonb_build_object(
+             'codice', 'VCSO_' || to_char(clock_timestamp(), 'YYMMDDHH24MISSMS'),
+             'centro_riscossione_id', r.centro_id,
+             'data_contabile', script.fn_data_operativa(),
+             'data_registrazione', script.fn_data_operativa(),
+             'origine', 'MANUALE',
+             'meta', jsonb_build_object('test_scope', 'pgtap_vendite_contabili_stato_obbligatorio'))) AS riga
+    FROM tmp_vcso_ref r
+), ins AS (
+  SELECT id, stato_id
+    FROM (SELECT r.* FROM ins0, jsonb_populate_record(NULL::pagamenti.vendite_contabili, ins0.riga) r) x
 )
 SELECT id, stato_id FROM ins;
 
@@ -130,12 +131,15 @@ SELECT is(
 -- ============================================================
 SELECT throws_ok(
   $$
-  INSERT INTO pagamenti.vendite_contabili
-    (codice, centro_riscossione_id, data_contabile, data_registrazione, stato_id, meta)
-  SELECT
-    'VCSO_NULL_' || to_char(clock_timestamp(), 'YYMMDDHH24MISSMS'),
-    r.centro_id, script.fn_data_operativa(), script.fn_data_operativa(), NULL, '{}'::jsonb
-  FROM tmp_vcso_ref r;
+  SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+           jsonb_build_object(
+             'codice', 'VCSO_NULL_' || to_char(clock_timestamp(), 'YYMMDDHH24MISSMS'),
+             'centro_riscossione_id', r.centro_id,
+             'data_contabile', script.fn_data_operativa(),
+             'data_registrazione', script.fn_data_operativa(),
+             'stato_id', NULL,
+             'meta', '{}'::jsonb))
+    FROM tmp_vcso_ref r
   $$,
   '23502',
   NULL,
@@ -210,9 +214,9 @@ SELECT is(
 --   Su CHIUSA non protegge niente - le righe registrate sarebbero escluse
 --   comunque, perche' non piu' postabili.
 -- ============================================================
-UPDATE pagamenti.vendite_contabili vc
-   SET stato_id = (SELECT stato_testata_finale_id FROM tmp_vcso_ref)
- WHERE vc.id = (SELECT id FROM tmp_vcso_contabile);
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+    jsonb_build_object('stato_id', (SELECT stato_testata_finale_id FROM tmp_vcso_ref)),
+    jsonb_build_object('id', (SELECT id FROM tmp_vcso_contabile))); END $fx$;
 
 CREATE TEMP TABLE tmp_vcso_saldo_finale AS
 SELECT s.saldo_contabile, s.has_righe_postabili

@@ -28,6 +28,7 @@ import {
   MOTIVI_FUORI_CAPIENZA,
   ORIGINI_DISTINTA,
   ROTTA_PER_CODA,
+  SITUAZIONI_INCASSO,
   STATI_SISTEMAZIONE,
   TIPI_CANALE,
 } from './vocabolari'
@@ -84,6 +85,10 @@ function ogniValoreRisolve(nome, valori, fn) {
 describe('useEtichettePagamenti — ogni vocabolario ha la sua etichetta in it e en', () => {
   it('chi e\' in credito', () => {
     ogniValoreRisolve('credito', CHI_E_IN_CREDITO, (e, v) => e.credito(v))
+  })
+
+  it('situazione di un incasso da risolvere', () => {
+    ogniValoreRisolve('situazioneIncasso', SITUAZIONI_INCASSO, (e, v) => e.situazioneIncasso(v))
   })
 
   it('tipo di canale', () => {

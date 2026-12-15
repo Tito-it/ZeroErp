@@ -1,6 +1,10 @@
 {% include-markdown "it/dbzero/magazzino/manual/note_inventario_riga.md" %}
 # 📚 Tabella `note_inventario_riga`
 
+> 📝 **Descrizione**
+>
+> Partizione di magazzino.note per le righe di magazzino.inventari_righe (target_tipo INVENTARIO_RIGA): target_id è la testata (magazzino.inventari), target_riga_id la riga, ognuna con la sua FK. Cancellata la testata o la riga, la nota va con lei.
+
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |
 |---------|------|----------|---------|

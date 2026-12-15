@@ -12,9 +12,10 @@ from django.urls import path
 from apps.pagamenti.api.views import (
     ApiDistintaAnteprimaRegistrazione,
     ApiDistintaDetail,
-    ApiDistintaCorreggi,
     ApiDistintaRegistra,
     ApiDistintaRighe,
+    ApiDistintaRipensa,
+    ApiDistintaRipensaFuoriCapienza,
     ApiDistintaRigheDaRate,
     ApiDistintaRigheExport,
     ApiDistintaStato,
@@ -27,12 +28,13 @@ from apps.pagamenti.api.views import (
     ApiFatturaSistemazioni,
     ApiFatturaSistemazioniExport,
     ApiFatturaSaldo,
+    ApiIncassiDaRisolvere,
     ApiRataSaldo,
     ApiRateFuoriCapienza,
     ApiRateList,
     ApiRigaAbbina,
     ApiRigaDetail,
-    ApiRigaRegistra,
+    ApiRigaChiudiScarto,
     ApiRigaStato,
     ApiRigheCoda,
     ApiSistemazioneAnnulla,
@@ -81,13 +83,19 @@ urlpatterns = [
         ApiDistintaRegistra.as_view(),
         name="pagamenti-distinta-registra",
     ),
-    # ⭐ La CORREZIONE GUIDATA (Q-7): apre una distinta nuova con le righe di
-    #    segno opposto gia' compilate. ⛔ Va PRIMA della rotta di dettaglio, come
-    #    tutte le sue sorelle: `distinte/<id>/` la intercetterebbe.
+    # ⭐ Il RIPENSAMENTO (giro 2b): righe registrate che si ripensano, in una
+    #    distinta nuova che nasce gia' registrata. ⛔ Va PRIMA della rotta di
+    #    dettaglio, come tutte le sue sorelle: `distinte/<id>/` la intercetterebbe.
     path(
-        "distinte/<int:contabile_id>/correggi/",
-        ApiDistintaCorreggi.as_view(),
-        name="pagamenti-distinta-correggi",
+        "distinte/<int:contabile_id>/ripensa/",
+        ApiDistintaRipensa.as_view(),
+        name="pagamenti-distinta-ripensa",
+    ),
+    # La lettura che lo prepara: quali destinazioni non hanno spazio (R-V-2).
+    path(
+        "distinte/<int:contabile_id>/ripensa/fuori-capienza/",
+        ApiDistintaRipensaFuoriCapienza.as_view(),
+        name="pagamenti-distinta-ripensa-fuori-capienza",
     ),
     path(
         "distinte/<int:contabile_id>/",
@@ -108,15 +116,24 @@ urlpatterns = [
         ApiRigaStato.as_view(),
         name="pagamenti-riga-stato",
     ),
-    # ⭐ La registrazione TARDIVA (D20-b): «abbina e registra» una sospesa sotto
-    #    una distinta gia' registrata. Verbo di dominio, ultimo segmento, stesso
+    # ⭐ La CHIUSURA DELLO SCARTO (giro 2b): il denaro non nostro e' stato
+    #    restituito o spiegato. Verbo di dominio, ultimo segmento, stesso
     #    cancello della registrazione.
     path(
-        "righe/<int:riga_id>/registra/",
-        ApiRigaRegistra.as_view(),
-        name="pagamenti-riga-registra",
+        "righe/<int:riga_id>/chiudi-scarto/",
+        ApiRigaChiudiScarto.as_view(),
+        name="pagamenti-riga-chiudi-scarto",
     ),
     path("righe/<int:riga_id>/", ApiRigaDetail.as_view(), name="pagamenti-riga-detail"),
+    # ⭐ GLI INCASSI DA RISOLVERE (giro 2b, R-G2b-6): il denaro rimasto aperto
+    #    dopo la registrazione — da attribuire, o scartato e non ancora chiuso.
+    #    Risorsa a se': non e' la coda delle righe (quella e' prima della
+    #    registrazione), e da qui si ripensa e si chiude lo scarto.
+    path(
+        "incassi-da-risolvere/",
+        ApiIncassiDaRisolvere.as_view(),
+        name="pagamenti-incassi-da-risolvere",
+    ),
     # --- Rate ---
     # ⭐ `rate/` e' l'ELENCO delle rate col saldo (lista `pagamenti.rate`, D19-c):
     #    la sorgente del picker della distinta e dello scadenzario.

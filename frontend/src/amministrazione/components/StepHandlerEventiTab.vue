@@ -3,7 +3,6 @@
 // per evento (IN_CORSO/COMPLETATO), esito-aware. Scaffold nello shell.
 import { computed, reactive, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import Column from 'primevue/column'
 import Select from 'primevue/select'
 import InputNumber from 'primevue/inputnumber'
 import ToggleSwitch from 'primevue/toggleswitch'
@@ -11,17 +10,18 @@ import LookupSelect from '../../core/components/LookupSelect.vue'
 import { useInjectReadonly } from '../../core/composables/useReadonlyMode'
 import { STEP_HANDLER_EVENTO, ESITO_RICHIESTO } from '../../core/constants'
 import { useStepFigliCollection } from '../composables/useStepFigliCollection'
+import { useStepHandlerEventiListaStore } from '../stores/definizioneListeFiglie'
 import CollectionEditorPanel from './CollectionEditorPanel.vue'
 
 const props = defineProps({
   definizioneId: { type: Number, required: true },
   stepId: { type: Number, required: true },
-  rows: { type: Array, default: () => [] },
 })
-const emit = defineEmits(['changed'])
 
 const { t } = useI18n()
 const readonly = useInjectReadonly()
+// La lista configurabile del tab (R-C2): uno store per istanza.
+const store = useStepHandlerEventiListaStore()
 
 const coll = useStepFigliCollection({
   definizioneId: () => props.definizioneId,
@@ -34,7 +34,6 @@ const coll = useStepFigliCollection({
   },
   confirmDelete: (row) =>
     t('amministrazione.definizioni_workflow.ed_conferma_elimina_figlio', { nome: row.handler_key || row.evento }),
-  onChanged: () => emit('changed'),
 })
 // I campi che il rifiuto dell'ultimo salvataggio di QUESTO tab nomina
 // (`error.fields`): vengono dall'`execute` della collezione, che e' quello
@@ -85,27 +84,19 @@ function onSave() {
 <template>
   <CollectionEditorPanel
     :coll="coll"
-    :rows="rows"
-    :readonly="readonly"
-    :add-label="t('amministrazione.definizioni_workflow.ed_aggiungi')"
-    :empty-label="t('amministrazione.definizioni_workflow.ed_handler_eventi_vuoto')"
+    codice="pratiche.step_handler_eventi"
+    :store="store"
+    :parent-id="{ definizioneId, stepId }"
     :can-save="canSave"
     @save="onSave"
   >
-    <template #columns>
-      <Column :header="t('amministrazione.definizioni_workflow.ed_col_evento')" style="width: 140px;">
-        <template #body="{ data }">{{ t(`amministrazione.definizioni_workflow.ed_evento_${data.evento}`) }}</template>
-      </Column>
-      <Column field="handler_key" :header="t('amministrazione.definizioni_workflow.ed_col_handler')" style="min-width: 180px;" />
-      <Column :header="t('amministrazione.definizioni_workflow.ed_col_esito_richiesto')" style="width: 150px;">
-        <template #body="{ data }">{{ esitoLabel(data.esito_richiesto) }}</template>
-      </Column>
-      <Column field="sequenza" :header="t('amministrazione.definizioni_workflow.ed_col_sequenza')" style="width: 80px;" />
-      <Column :header="t('amministrazione.definizioni_workflow.ed_col_attivo')" style="width: 80px;">
-        <template #body="{ data }">
-          <ToggleSwitch :model-value="data.attivo" :disabled="readonly" @update:model-value="coll.toggleAttivo(data)" />
-        </template>
-      </Column>
+    <template #cell-evento="{ data }">{{ t(`amministrazione.definizioni_workflow.ed_evento_${data.evento}`) }}</template>
+    <template #cell-esito_richiesto="{ data }">{{ esitoLabel(data.esito_richiesto) }}</template>
+    <template #cell-attivo="{ data }">
+      <!-- @click.stop: il clic sull'interruttore non apre la voce. -->
+      <span @click.stop>
+        <ToggleSwitch :model-value="data.attivo" :disabled="readonly" @update:model-value="coll.toggleAttivo(data)" />
+      </span>
     </template>
     <template #form>
       <div class="form-field">

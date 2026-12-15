@@ -531,7 +531,8 @@ class EmittentiFiscaliUtilitiesRepository:
     l'azienda GESTISCE l'utility e tratta solo quelle; i parametri d'importo
     sulla stessa riga sono facoltativi. Vincoli, tutti del DB:
       - UNIQUE (emittente_soggetto_ruolo_id, utility_id); le due colonne sono
-        ferme (`E_CODICE_NON_MODIFICABILE`)
+        ferme (`E_UTILITY_GESTITA_IMMUTABILE`, dal 2026-12-14; prima
+        `E_CODICE_NON_MODIFICABILE`)
       - la riga nasce solo sotto un emittente acceso e non ritirato
         (`E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`, giro T12) e su un'utility che la
         matrice `config.utilities_tipi_ruolo` ammette per `EF` (fail-closed)

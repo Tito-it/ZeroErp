@@ -70,6 +70,7 @@ search:
 - [fn_check_fattura_emettibile](funzioni/fn_check_fattura_emettibile.md) — Elenca i **motivi per cui una fattura non si può emettere**. Non solleva e non scrive: risponde `[]` se la fattura è emettibile, altrimenti l'elenco ordinato dei motivi. Il guard della fattura, entrando in EMESSA, solleva il **primo**.
 - [fn_check_fatture_con_plafond_consumato](funzioni/fn_check_fatture_con_plafond_consumato.md) — (funzione nata il 2026-10-04, `20261004-07`)
 - [fn_check_fatture_con_rettifiche](funzioni/fn_check_fatture_con_rettifiche.md)
+- [fn_check_importo_in_capienza](funzioni/fn_check_importo_in_capienza.md) — È la regola della capienza, in un posto solo: un importo ci sta se **riduce** ciò che resta e **non lo scavalca**. Riceve l'importo e il residuo, e risponde vero o falso.
 - [fn_check_indirizzi_documento_cliente](funzioni/fn_check_indirizzi_documento_cliente.md)
 - [fn_check_indirizzo_duplicato](funzioni/fn_check_indirizzo_duplicato.md)
 - [fn_check_legame_distinta_chiudibile](funzioni/fn_check_legame_distinta_chiudibile.md) — Dice **perché un legame di distinta non si chiude a una data**, per via dei suoi prezzi bundle. Restituisce un array di motivi; vuoto vuol dire che, per i prezzi, il legame si chiude (con la conferma, se ce ne sono da chiudere o da togliere). Non solleva: il primo motivo lo sollevano il guard della distinta e il verbo di chiusura, sul campo `valido_al`.
@@ -108,10 +109,12 @@ search:
 - [fn_check_riga_documento_su_contesto](funzioni/fn_check_riga_documento_su_contesto.md)
 - [fn_check_riga_erogazione](funzioni/fn_check_riga_erogazione.md)
 - [fn_check_riga_magazzino](funzioni/fn_check_riga_magazzino.md) — (rev 2026-11-22 — il lotto dell'azienda; nasce il 2026-09-18 col Lotto 2 del magazzino)
+- [fn_check_riga_ripensabile](funzioni/fn_check_riga_ripensabile.md) — Dice se una riga contabile si può **ripensare**: `[]` se sì, altrimenti il motivo. È la regola del ripensamento scritta in un posto solo: il verbo [fn_ripensa_righe](/dbzero/pagamenti/funzioni/fn_ripensa_righe) ne solleva il primo motivo, la superficie [vw_vendite_contabili_righe_azioni](/dbzero/pagamenti/views/vw_vendite_contabili_righe_azioni) lo mostra sul pulsante spento, e l'elenco [vw_incassi_da_risolvere](/dbzero/pagamenti/views/vw_incassi_da_risolvere) tiene solo le righe che si ripensano.
 - [fn_check_righe_documento](funzioni/fn_check_righe_documento.md)
 - [fn_check_righe_offerta_in_ordine](funzioni/fn_check_righe_offerta_in_ordine.md)
 - [fn_check_rinuncia_reversibile](funzioni/fn_check_rinuncia_reversibile.md) — (creata 2026-07-26 — brief-db-chiusura-riconsegna-reso-definitivo §5.1; rev 2026-12-12)
 - [fn_check_scadenza_di_fattura](funzioni/fn_check_scadenza_di_fattura.md) — Risponde a **una** domanda di fatto — *«questa rata appartiene a questa fattura?»* — **fuori dalla row security**.
+- [fn_check_scarto_chiudibile](funzioni/fn_check_scarto_chiudibile.md) — Dice se lo **scarto** di una riga contabile si può chiudere, cioè dire com'è finito il denaro che non era nostro (restituito o spiegato): `[]` se sì, altrimenti il motivo. È la regola scritta in un posto solo: la leggono il verbo [fn_chiudi_scartata](/dbzero/pagamenti/funzioni/fn_chiudi_scartata), che ne solleva il primo motivo, il guard delle colonne, che lascia scrivere l'esito solo dove la check risponde `[]`, la superficie [vw_vendite_contabili_righe_azioni](/dbzero/pagamenti/views/vw_vendite_contabili_righe_azioni) e l'elenco [vw_incassi_da_risolvere](/dbzero/pagamenti/views/vw_incassi_da_risolvere).
 - [fn_check_sorgente_chiudibile](funzioni/fn_check_sorgente_chiudibile.md) — Elenca i **motivi che impediscono di chiudere** (annullare) un documento che ha spinto righe in commessa. Funzione **pura**: non scrive e non solleva errori di dominio; ritorna un elenco vuoto quando il documento si può chiudere.
 - [fn_check_totp_recovery_hash](funzioni/fn_check_totp_recovery_hash.md) — (scritta il 29-09-2026)
 - [fn_check_ultimo_super_admin_attivo](funzioni/fn_check_ultimo_super_admin_attivo.md)
@@ -122,6 +125,7 @@ search:
 - [fn_check_versione_listino_chiudibile](funzioni/fn_check_versione_listino_chiudibile.md)
 - [fn_check_versione_listino_clonabile](funzioni/fn_check_versione_listino_clonabile.md)
 - [fn_check_versione_listino_eliminabile](funzioni/fn_check_versione_listino_eliminabile.md)
+- [fn_chiave_lucchetto_job_run](funzioni/fn_chiave_lucchetto_job_run.md) — `script.fn_chiave_lucchetto_job_run` calcola il numero del lucchetto di sessione di una **corsia**: il nome che il backend sceglie per un lavoro che non deve girare due volte insieme, per esempio `run_fatturazione_batch:immediata`.
 - [fn_cliente_dal_billing_account](funzioni/fn_cliente_dal_billing_account.md) — **Il cliente e la utility di un documento sono quelli del suo billing account.**
 - [fn_clone_catasto_from_parent_by_istanza](funzioni/fn_clone_catasto_from_parent_by_istanza.md) — (latest review 25-11-26) La funzione **`script.fn_clone_catasto_from_parent_by_istanza(p_istanza_utilities_id)`** gestisce la **clonazione** di un record catastale (`anagrafiche.catasto_unita_immobiliari`) dalla **parent_istanza** verso l’istanza corrente, tipicamente nel flusso di **subentro**.
 - [fn_codice_dominio](funzioni/fn_codice_dominio.md) — Dice se un errore **catturato** è un errore di dominio, e qual è il suo codice. Riceve lo SQLSTATE e il canale `CONSTRAINT` della diagnostica (`GET STACKED DIAGNOSTICS … RETURNED_SQLSTATE, CONSTRAINT_NAME`) e risponde:
@@ -258,8 +262,8 @@ search:
 - [fn_is_super_admin](funzioni/fn_is_super_admin.md) — (latest review 20-04-2026 — filtro OPERATORE)
 - [fn_is_super_admin_account](funzioni/fn_is_super_admin_account.md) — (scritta il 29-09-2026)
 - [fn_iscrizione_parametri](funzioni/fn_iscrizione_parametri.md)
-- [fn_job_run_end](funzioni/fn_job_run_end.md) — (latest review 18-06-2026 — registrazione run job headless)
-- [fn_job_run_start](funzioni/fn_job_run_start.md) — (latest review 18-06-2026 — registrazione run job headless)
+- [fn_job_run_end](funzioni/fn_job_run_end.md) — (latest review 15-12-2026 — registrazione run job headless)
+- [fn_job_run_start](funzioni/fn_job_run_start.md) — (latest review 15-12-2026 — registrazione run job headless)
 - [fn_list_parameters_for_user](funzioni/fn_list_parameters_for_user.md)
 - [fn_livello_con_tetto_area](funzioni/fn_livello_con_tetto_area.md) — (scritta il 04-10-2026)
 - [fn_log](funzioni/fn_log.md) — (rev 2026-08-21)
@@ -321,7 +325,6 @@ search:
 - [fn_scope_ef_whitelist_via_attivita_fatturabile](funzioni/fn_scope_ef_whitelist_via_attivita_fatturabile.md)
 - [fn_scope_ef_whitelist_via_commessa](funzioni/fn_scope_ef_whitelist_via_commessa.md) — (rev 2026-07-20)
 - [fn_scope_ef_whitelist_via_commessa_attivita](funzioni/fn_scope_ef_whitelist_via_commessa_attivita.md)
-- [fn_scope_ef_whitelist_via_contabile](funzioni/fn_scope_ef_whitelist_via_contabile.md) — Dice se un operatore ha in perimetro una distinta contabile: risolve l'emittente della distinta e lo chiede alla domanda canonica sul perimetro dell'utente. Oggi non la chiama nessuna policy, vista o funzione.
 - [fn_scope_ef_whitelist_via_contratto](funzioni/fn_scope_ef_whitelist_via_contratto.md)
 - [fn_scope_ef_whitelist_via_contratto_riga](funzioni/fn_scope_ef_whitelist_via_contratto_riga.md)
 - [fn_scope_ef_whitelist_via_ddt](funzioni/fn_scope_ef_whitelist_via_ddt.md)

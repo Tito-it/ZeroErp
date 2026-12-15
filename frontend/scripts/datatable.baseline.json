@@ -6,8 +6,6 @@
     "core/components/details/SearchDetailTable.vue": "Eccezione NOMINATA dalla regola zero: l'altra meta' del master-detail (dettaglio espandibile)."
   },
   "grezze": [
-    "amministrazione/components/CollectionEditorPanel.vue",
-    "amministrazione/views/DefinizioneEditorView.vue",
     "core/components/ConfigTablePanel.vue",
     "core/components/MatriceCatalogo.vue",
     "core/components/RiepilogoIvaTable.vue",

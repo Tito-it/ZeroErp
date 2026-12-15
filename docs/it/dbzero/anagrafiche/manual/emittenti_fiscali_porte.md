@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.emittenti_fiscali_porte`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -42,7 +42,7 @@ d'iscrizione, che così porta l'azienda della sua porta e non un'altra.
 
 ### Codici errore
 
-Nessuno suo: i vincoli rispondono col loro nome, l'azienda che non cambia con `E_CODICE_NON_MODIFICABILE`. I codici
+Nessuno suo: i vincoli rispondono col loro nome, l'azienda che non cambia con `E_PORTA_AZIENDA_IMMUTABILE`. I codici
 del dominio li sollevano i verbi.
 
 ---

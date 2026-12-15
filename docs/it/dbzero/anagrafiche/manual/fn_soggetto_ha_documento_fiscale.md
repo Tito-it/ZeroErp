@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_soggetto_ha_documento_fiscale`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -26,6 +26,8 @@
 
 `anagrafiche.fn_soggetto_ha_documento_fiscale` dice se un soggetto ha già un documento fiscale che porta la sua
 identità. È il primo motivo che chiude la finestra di correzione dell'identificativo fiscale.
+
+È **riservata al proprietario**: l'applicazione non la esegue per nome, e ci arriva solo attraverso la check della correzione dell'identificativo fiscale.
 
 ---
 
@@ -74,6 +76,7 @@ Nessuno: un soggetto `NULL` o inesistente dà falso.
   `FATTURA`; la bozza senza istantanea non conta; la bozza che prende l'istantanea dà un documento al cliente e
   all'azienda; un soggetto inesistente non ne ha. La fattura numerata e la ricevuta non sono provate: il test lo
   dichiara.
+* `db/pgtap/anagrafiche/test-funzioni-interne-riservate-v1.sql` — né l'applicazione né `PUBLIC` la eseguono.
 
 ---
 

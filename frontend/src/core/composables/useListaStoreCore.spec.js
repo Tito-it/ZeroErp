@@ -55,7 +55,7 @@
 // 31. pagina piena: nessuna rilettura
 // 32. prima pagina vuota: e' la lista vuota, nessuna rilettura
 // 33. una rilettura sola, anche se la seconda risposta e' ancora vuota
-// 34. `PADRE_SENZA_EMITTENTE`: la lista legge, e l'emittente non viaggia
+// 34. `PADRE_SENZA_EMITTENTE`: la lista legge, e al posto dell'emittente viaggia il segnale
 // ------------------------------------------------------------
 
 import { describe, it, expect, vi } from 'vitest'
@@ -355,7 +355,9 @@ describe('useListaStoreCore — il padre composto', () => {
 
   // ⭐ Il padre che un emittente suo non ce l'ha (il modello standard): con
   //    `null` resterebbe in attesa per sempre (il difetto del 2026-10-20).
-  it('`PADRE_SENZA_EMITTENTE`: la lista legge, e l\'emittente non viaggia', async () => {
+  // ⭐ Dal 2026-12-14 viaggia il segnale `padre_senza_emittente=1`: il cancello
+  //    non chiede una scelta che le righe del padre non filtrerebbe.
+  it('`PADRE_SENZA_EMITTENTE`: la lista legge, e al posto dell\'emittente viaggia il segnale', async () => {
     const fetchPage = spiaFetch()
     const s = useListaStoreCore({
       fetchPage, startsEmpty: false, parentField: 'templateId',
@@ -364,11 +366,12 @@ describe('useListaStoreCore — il padre composto', () => {
     s.templateId.value = 2728
     s.emittenteId.value = PADRE_SENZA_EMITTENTE
     expect(s.attesaPadre.value).toBe(false)
-    expect(s.paramsEmittente()).toEqual({})
+    expect(s.paramsEmittente()).toEqual({ padre_senza_emittente: 1 })
     await s.fetchList()
     const [templateId, params] = fetchPage.mock.calls[0]
     expect(templateId).toBe(2728)
     expect(params).not.toHaveProperty('emittente_fiscale_id')
+    expect(params.padre_senza_emittente).toBe(1)
   })
 
   it('l\'emittente viaggia in query col nome del backend, non nel path', async () => {

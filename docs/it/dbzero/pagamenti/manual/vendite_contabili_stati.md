@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pagamenti.vendite_contabili_stati`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -13,10 +13,15 @@
 >
 > Approfondimento funzioni:
 >
-> * [pagamenti.fn_posta_contabile](/dbzero/pagamenti/funzioni/fn_posta_contabile) — legge `is_registrabile`
-> * [pagamenti.trgfn_vendite_contabili_guard_validazione](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_validazione) — legge `righe_lavorabili` per l'annullo
-> * [pagamenti.trgfn_vendite_contabili_righe_guard_distinta_finale](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_distinta_finale) — congela le righe sotto `righe_lavorabili = false`
-> * [script.fn_check_riga_contabile_eliminabile_su_distinta](/dbzero/script/funzioni/fn_check_riga_contabile_eliminabile_su_distinta) — legge `righe_lavorabili` per l'eliminazione di una riga
+> * [pagamenti.fn_registra_distinta_interna](/dbzero/pagamenti/funzioni/fn_registra_distinta_interna) — legge `is_registrabile`, e chiude in `CHIUSA`
+> * [pagamenti.trgfn_vendite_contabili_guard_chiusura](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_chiusura) — legge `is_registrata`: si entra in una registrata solo registrando
+> * [pagamenti.trgfn_vendite_contabili_guard_nascita](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_nascita) — legge `nascita_ammessa` e `is_registrabile` alla nascita della distinta
+> * [pagamenti.trgfn_vendite_contabili_guard_finale](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_finale) — legge `is_final` per fermare la distinta
+> * [pagamenti.fn_modifica_distinta](/dbzero/pagamenti/funzioni/fn_modifica_distinta) — legge `is_final` e `is_registrabile` per dire se la testata si modifica
+> * [pagamenti.fn_cambia_stato_distinta](/dbzero/pagamenti/funzioni/fn_cambia_stato_distinta) — cerca lo stato voluto per `codice_interno`
+> * [pagamenti.trgfn_vendite_contabili_guard_validazione](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_validazione) — legge `is_final` e `is_registrata` per l'annullo
+> * [pagamenti.trgfn_vendite_contabili_righe_guard_distinta_finale](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_distinta_finale) — ferma le righe sotto `righe_lavorabili = false`, e sceglie il codice con `is_registrata`
+> * [script.fn_check_riga_contabile_eliminabile_su_distinta](/dbzero/script/funzioni/fn_check_riga_contabile_eliminabile_su_distinta) — legge `righe_lavorabili` e `is_registrata` per l'eliminazione di una riga
 > * [pagamenti.trgfn_vendite_contabili_guard_transizione](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_transizione) — i passaggi fra questi stati, dalla matrice
 > * [config.fn_pannello_scrivi](/dbzero/config/funzioni/fn_pannello_scrivi) — il verbo del pannello, che scrive anche questo catalogo
 >
@@ -30,43 +35,64 @@
 
 Il catalogo degli stati della distinta contabile: `BOZZA`, `IMPORTATA`, `VALIDATA`,
 `CHIUSA`, `ANNULLATA`. Oltre al codice, ogni stato dichiara se è finale, se da lì si può
-registrare e se le righe sotto di lui si lavorano ancora.
+registrare, se la distinta in quello stato è registrata, se le righe sotto di lui si lavorano
+ancora e se una distinta può nascere in quello stato.
 
 ---
 
 ### ⭐ Le domande si fanno al catalogo, non al nome dello stato
 
-Due bandiere rispondono alle domande che il codice altrimenti scriverebbe come letterali:
+Quattro bandiere rispondono alle domande che il codice altrimenti scriverebbe come letterali:
 
 * **`is_registrabile`** — «da questo stato si può registrare?». Vera **solo** su
-  `VALIDATA`. La legge [fn_posta_contabile](/dbzero/pagamenti/funzioni/fn_posta_contabile)
-  per rifiutare la registrazione (`E_CONTABILE_NON_REGISTRABILE`), e il dettaglio della
+  `VALIDATA`. La legge il nucleo della registrazione
+  ([fn_registra_distinta_interna](/dbzero/pagamenti/funzioni/fn_registra_distinta_interna))
+  per rifiutarla (`E_CONTABILE_NON_REGISTRABILE`), e il dettaglio della
   distinta la espone per spegnere «Registra» col motivo invece di finire in un rifiuto. Una
   bandiera e non una funzione di check: il motivo è uno e statico, lo stato.
+* **`is_registrata`** — «la distinta in questo stato è registrata?». Vera **solo** su
+  `CHIUSA`. Entrarci pretende la conferma e nessuna riga ancora da registrare
+  ([guard della chiusura](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_chiusura)):
+  si entra in una registrata solo registrando.
 * **`righe_lavorabili`** — «sotto questo stato le righe della distinta si lavorano
-  ancora?». Falsa **solo** su `ANNULLATA`.
+  ancora?». Falsa sulle due finali, `CHIUSA` e `ANNULLATA`.
+* **`nascita_ammessa`** — «una distinta può nascere in questo stato?». Vera su `BOZZA` (la
+  distinta che l'operatore digita) e su `VALIDATA` (la distinta prodotta dal sistema, che
+  nasce già completa); gli altri stati si raggiungono solo con un passaggio. La nascita ha più
+  di uno stato legittimo, quindi non basta uno stato iniziale unico: è una risposta per stato.
+  La legge [trgfn_vendite_contabili_guard_nascita](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_nascita),
+  che rifiuta la nascita in uno stato senza la bandiera (`E_CONTABILE_NASCITA_NON_AMMESSA`).
 
-Entrambe valgono `false` per default: uno stato nuovo è fail-closed finché qualcuno non
+Tutte valgono `false` per default: uno stato nuovo è fail-closed finché qualcuno non
 dichiara il contrario.
+
+`is_final` lo leggono anche il guard che ferma la distinta in uno stato finale
+([trgfn_vendite_contabili_guard_finale](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_finale))
+e il verbo che modifica la testata, che con `is_registrabile` riconosce la bozza.
 
 ---
 
-### ⚠️ `is_final` non basta: le due finali sono opposte per le righe
+### ⚠️ Le due finali: uguali per le righe, opposte per il registro
 
-`CHIUSA` e `ANNULLATA` sono entrambe finali, ma per le righe dicono cose opposte. Sotto una
-chiusa una sospesa ha ancora la registrazione tardiva e una scartata si riprende; sotto
-un'annullata non c'è niente da dire, perché quel denaro per il registro non è mai arrivato.
+`CHIUSA` e `ANNULLATA` sono entrambe finali, e per le righe dicono la stessa cosa: sotto
+nessuna delle due una riga si modifica (`righe_lavorabili` falsa). Per il registro dicono
+l'opposto: la chiusa ha prodotto i movimenti, e un errore si rimedia ripensando la riga;
+l'annullata non è mai successa, e quel denaro per il registro non è mai arrivato. A
+distinguerle è `is_registrata`, non `is_final`.
 
-Per questo esiste `righe_lavorabili`, e la leggono:
+`righe_lavorabili` la leggono:
 
 * il guard delle righe ([trgfn_vendite_contabili_righe_guard_distinta_finale](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_distinta_finale)):
-  sotto `false` ogni scrittura su una riga è rifiutata;
-* la check di eliminabilità della riga;
+  sotto `false` ogni scrittura su una riga è rifiutata, con un codice per la registrata e uno
+  per l'annullata (lo sceglie `is_registrata`);
+* la check di eliminabilità della riga, che con `is_registrata` distingue i due motivi;
 * la coda del riconciliatore: le righe escono dalla lista di lavoro;
-* il frontend, che spegne le azioni di riga;
-* il guard di validazione della testata
-  ([trgfn_vendite_contabili_guard_validazione](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_validazione)):
-  in uno stato con `righe_lavorabili = false` entra solo una distinta `MANUALE`.
+* il frontend, che spegne le azioni di riga.
+
+Il guard di validazione della testata
+([trgfn_vendite_contabili_guard_validazione](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_validazione))
+riconosce l'annullo come «entrare in uno stato finale non registrato» (`is_final` e non
+`is_registrata`), e lo ammette solo su una distinta `MANUALE`.
 
 ---
 
@@ -96,8 +122,8 @@ non si modifica dopo la creazione; il codice si scrive in maiuscolo.
 
 Il seme non è l'unico scrittore. Il catalogo è nel **pannello di configurazione**, con la nascita
 di righe nuove ammessa: il verbo del pannello crea stati e ne modifica codice, descrizione,
-bandiere, ordine, `attivo`, `meta` e `obsoleto_dal`. E l'applicazione ha `INSERT`, `UPDATE` e
-`DELETE` diretti sulla tabella. Una modifica sulle colonne del CSV dura fino al prossimo
+bandiere, ordine, `attivo`, `meta` e `obsoleto_dal`. Fuori dal pannello l'applicazione la
+**legge soltanto**. Una modifica sulle colonne del CSV dura fino al prossimo
 caricamento del seme.
 
 Uno stato non si spegne finché lo nomina una distinta o una transizione accesa della matrice:
@@ -107,11 +133,13 @@ il rifiuto chiede di ritirarlo con `obsoleto_dal`.
 
 ### ⚠️ Che cosa oggi non copre
 
-* **Le bandiere si cambiano dal pannello e dall'applicazione.** Nessuna colonna è riservata al
+* **Le bandiere si cambiano dal pannello.** Nessuna colonna è riservata al
   seme, e ogni bandiera la legge il codice: `is_registrabile` acceso su `BOZZA` fa registrare una
   distinta che non è passata dalla validazione, con righe che nessuno ha guardato (la quadratura
-  la rifà la registrazione); `righe_lavorabili` spento su `CHIUSA` congela le righe
-  che aspettano la registrazione tardiva; uno stato nuovo nato dal pannello non ha transizioni.
+  la rifà la registrazione); `righe_lavorabili` acceso su `CHIUSA` lascia lavorare le righe
+  registrate; `is_registrata` spento su `CHIUSA` fa della chiusura un annullo, e lascia chiudere
+  senza registrare; `nascita_ammessa` acceso su `CHIUSA` fa nascere una distinta già chiusa,
+  senza registrazione; uno stato nuovo nato dal pannello non ha transizioni.
 
 ---
 
@@ -128,12 +156,16 @@ il rifiuto chiede di ritirarlo con `obsoleto_dal`.
 * `db/pgtap/pagamenti/test-vendite-contabili-stato-obbligatorio.sql` — l'id 1 è `BOZZA`,
   contratto del default della testata.
 * `db/pgtap/pagamenti/test-stati-contabili-vocabolario.sql` — `is_registrabile` vero solo su
-  `VALIDATA`, `righe_lavorabili` falso solo su `ANNULLATA` e non derivabile da `is_final`,
-  `codice_interno` obbligatorio.
+  `VALIDATA`, `codice_interno` obbligatorio.
 * `db/pgtap/pagamenti/test-righe-distinta-annullata-congelate-v1.sql` — `righe_lavorabili`:
-  la bandiera c'è, fail-closed, e sotto un'annullata le righe si leggono soltanto.
+  la bandiera c'è, fail-closed; sotto un'annullata e sotto una chiusa le righe non si toccano,
+  ciascuna col suo codice.
 * `db/pgtap/pagamenti/test-fn-posta-contabile.sql` — una distinta non registrabile non si
-  registra.
+  registra; la registrazione la porta a `CHIUSA`.
+* `db/pgtap/pagamenti/test-registrazione-presidi-v1.sql` — una distinta portata a `CHIUSA`
+  senza registrarla è rifiutata.
+* `db/pgtap/pagamenti/test-distinta-giro-2a-v1.sql` — `nascita_ammessa`: nessuna distinta
+  nasce `CHIUSA`, una generata nasce `VALIDATA`.
 
 ---
 
@@ -144,6 +176,12 @@ il rifiuto chiede di ritirarlo con `obsoleto_dal`.
 * 2026-09-18 — nasce `is_registrabile`: la registrazione smette di confrontare il
   letterale `'VALIDATA'`.
 * 2026-09-30 — nasce `righe_lavorabili`.
+* 2026-12-14 — l'applicazione perde la scrittura diretta. Lo stesso giorno nasce
+  `nascita_ammessa`, vera su `BOZZA` e `VALIDATA`.
+* 2026-12-14 — revisione pagamenti, giro 2b: nasce `is_registrata`, vera su `CHIUSA`, e
+  `CHIUSA` perde `righe_lavorabili`. Prima sotto una chiusa le righe si lavoravano ancora (una
+  sospesa aveva la registrazione tardiva, una scartata si riprendeva), e `righe_lavorabili`
+  bastava a riconoscere l'annullata.
 
 ---
 

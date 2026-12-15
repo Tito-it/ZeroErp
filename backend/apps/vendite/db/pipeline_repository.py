@@ -1128,7 +1128,7 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
             row = cursor.fetchone()
             if not row:
                 ErrorManager.raise_error(
-                    code="E_PIPELINE_LOTTO_NOT_FOUND",
+                    code="E_LOTTO_NON_TROVATO",
                     message="Lotto pipeline non trovato.",
                     detail=f"Lotto non trovato: {lotto_id}",
                     context={"lotto_id": lotto_id},

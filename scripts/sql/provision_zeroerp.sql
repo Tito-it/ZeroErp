@@ -766,6 +766,37 @@ FROM (VALUES ('config.token_monouso')) AS t(nome)
 WHERE to_regclass(t.nome) IS NOT NULL
 \gexec
 
+-- ⭐ PAGAMENTI, FATTI E VOCABOLARIO DAI VERBI (dal 2026-12-14): brief
+--   brief-db-revisione-pagamenti §13 (giro 1). Movimenti, atti di sistemazione,
+--   le due matrici, i due cataloghi degli stati, centri e mandati in SOLA LETTURA
+--   per l'applicazione: li scrivono i verbi DEFINER della registrazione e delle
+--   sistemazioni, il pannello e il seed.
+--   Dal giro 2a (brief §14.2) anche la DISTINTA e i suoi legami coi lotti: la
+--   testata la scrivono i verbi della distinta, la registrazione e la correzione, i
+--   legami il get-or-create e il sync del fondo, tutti DEFINER.
+--   Stesso elenco di `v_tabelle_sola_lettura_app` nel loop 20260205-41 e dei forward
+--   90_end/20261212-16 e 90_end/20261213-18;
+--   `db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql` lo dice se non lo fa.
+SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
+FROM (VALUES ('pagamenti.vendite_movimenti'), ('pagamenti.sistemazioni'),
+             ('pagamenti.transizioni_stati_contabile'), ('pagamenti.transizioni_stati_contabile_riga'),
+             ('pagamenti.vendite_contabili_stati'), ('pagamenti.vendite_contabili_righe_stati'),
+             ('pagamenti.centri_riscossione'), ('pagamenti.sepa_mandati'),
+             ('pagamenti.vendite_contabili'), ('pagamenti.vendite_contabili_lotti')) AS t(nome)
+WHERE to_regclass(t.nome) IS NOT NULL
+\gexec
+
+-- ⭐ I TIPI DI TOKEN MONOUSO (dal 2026-12-14): brief
+--   brief-db-revisione-anagrafiche-fix, D2. Il vocabolario dei tipi del token lo
+--   possiede il CSV: l'applicazione lo legge soltanto. Stesso elenco di
+--   `v_tabelle_sola_lettura_app` nel loop 20260205-41 e del forward
+--   90_end/20261214-35; `db/pgtap/config/test-token-postura-app-v1.sql` lo dice se
+--   non lo fa.
+SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
+FROM (VALUES ('config.tipi_token_monouso')) AS t(nome)
+WHERE to_regclass(t.nome) IS NOT NULL
+\gexec
+
 -- ⭐ LA PORTA DEL PANNELLO DI CONFIGURAZIONE (dal 2026-09-25): brief
 --   brief-db-pannello-config-verbo-generico, sezione 3.5. `magazzino.causali` la
 --   scrive solo il verbo config.fn_pannello_scrivi; `config.tabelle_gestibili` e'
@@ -892,7 +923,29 @@ WHERE (n.nspname, p.proname) IN (
         --   conferma del reset). Forward 90_end/20261210-60; presidio
         --   config/test-token-postura-app-v1.
         ('anagrafiche', 'fn_togli_revoca_veste'),
-        ('script', 'fn_azzera_tentativi_credenziale'))
+        ('script', 'fn_azzera_tentativi_credenziale'),
+        -- ⭐ Dal 2026-12-14 i due building block della nascita della distinta: ci si
+        --   arriva da pagamenti.fn_apri_distinta e dai processi DEFINER. Forward
+        --   90_end/20261213-18; presidio pagamenti/test-porta-pagamenti-postura-v1.
+        ('pagamenti', 'fn_get_or_create_vendite_contabile'),
+        ('pagamenti', 'fn_get_emittente_distinta'),
+        -- ⭐ Dal 2026-12-14 il nucleo della registrazione: ci si arriva da
+        --   pagamenti.fn_posta_contabile e pagamenti.fn_ripensa_righe. Forward
+        --   90_end/20261214-23; presidio pagamenti/test-porta-pagamenti-postura-v1.
+        ('pagamenti', 'fn_registra_distinta_interna'),
+        -- ⭐ Dal 2026-12-14 le funzioni interne di anagrafiche: ci si arriva solo dai verbi
+        --   DEFINER e dalle madri riservate. Forward 90_end/20261214-47; presidio
+        --   anagrafiche/test-funzioni-interne-riservate-v1.
+        ('anagrafiche', 'fn_credenziale_di_altra_persona'),
+        ('anagrafiche', 'fn_guard_credenziale_stessa_persona'),
+        ('anagrafiche', 'fn_guard_riuso_credenziale_confermato'),
+        ('anagrafiche', 'fn_guard_gestione_veste'),
+        ('anagrafiche', 'fn_iscrizione_cliente_proposto'),
+        ('anagrafiche', 'fn_crea_indirizzi_operatore'),
+        ('anagrafiche', 'fn_check_ba_coppia_emittente_omogenea'),
+        ('anagrafiche', 'fn_aziende_dei_conti_del_soggetto'),
+        ('anagrafiche', 'fn_get_storia_emittente_ba'),
+        ('anagrafiche', 'fn_soggetto_ha_documento_fiscale'))
   AND p.prokind = 'f'
 \gexec
 

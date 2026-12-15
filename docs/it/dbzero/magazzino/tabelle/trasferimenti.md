@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Il trasferimento INTERNO di merce (D-L2-g): dentro lo stesso magazzino, fra due ubicazioni, oppure fra due magazzini dello stesso emittente, senza trasporto. Il trasferimento con trasporto e' la bolla con causale TRASFERIMENTO (vendite.ddt). Stessa famiglia di inventari e rettifiche: DRAFT -&gt; CONFIRM -&gt; POSTED, CANCEL; POSTED lo scrive solo magazzino.fn_posta_trasferimento. Dal 2026-09-28 lo stesso magazzino in partenza e in arrivo e' ammesso (via chk_mag_trasferimenti_da_a_distinti): allora ogni riga deve andare da un'ubicazione a un'altra, motivo della check di registrazione.
+> Il trasferimento interno di merce, senza trasporto: fra due magazzini dello stesso emittente, oppure dentro un magazzino che lavora per ubicazioni, da uno scaffale a un altro (magazzino.trgfn_trasferimenti_guard_stesso_magazzino). Il trasferimento con trasporto è la bolla con causale TRASFERIMENTO (vendite.ddt). La registrazione (magazzino.fn_posta_trasferimento) scrive per ogni riga l'uscita dalla partenza e l'entrata nell'arrivo. Stessa famiglia di inventari e rettifiche: DRAFT -&gt; CONFIRM -&gt; POSTED, oppure DRAFT -&gt; CANCEL; un documento confermato si riporta in bozza, e da lì si corregge o si annulla (magazzino.fn_documento_interno_transizioni). Partenza, arrivo e provenienza non cambiano dopo la nascita. Storicizzato. Perimetro: l'emittente del magazzino di partenza; l'arrivo lo garantisce magazzino.trgfn_trasferimenti_guard_stesso_emittente.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |

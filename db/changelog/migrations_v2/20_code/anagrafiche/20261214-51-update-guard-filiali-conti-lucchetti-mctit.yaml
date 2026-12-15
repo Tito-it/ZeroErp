@@ -1,0 +1,422 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I GUARD DI FILIALI E CONTI SI METTONO IN FILA ANCHE FRA LORO
+#   anagrafiche.trgfn_conti_bancari_guard_iban_filiale
+#   anagrafiche.trgfn_bank_branches_guard_iban_conti (solo il COMMENT)
+#   anagrafiche.trgfn_bank_branches_guard_unica_per_paese
+#   anagrafiche.trgfn_soggetti_guard_filiali_unica_per_paese
+#   Brief: brief-db-revisione-anagrafiche-fix §2 F3, F4; §5 D5; §7.7.
+#
+# -- PERCHE' --------------------------------------------------------------
+#   Ognuna delle due regole si rompe da due lati, e ogni lato ha il suo guard.
+#   Due transazioni concorrenti, una per lato, non si vedevano:
+#   . F3: un conto scritto su una filiale mentre un'altra transazione ne
+#     cambia i codici legge i codici vecchi, e il guard della filiale non
+#     vede il conto non confermato. Passano tutte e due, e l'IBAN del conto non
+#     porta i codici nuovi;
+#   . F4: la filiale che nasce prende il lucchetto dello sportello nel paese
+#     che legge (lo stato vecchio della banca), il soggetto che cambia stato
+#     quelli del paese nuovo per le sole filiali confermate. Non si incontrano,
+#     e nel paese nuovo puo' nascere un doppione dello sportello.
+#
+# -- LA CURA --------------------------------------------------------------
+#   I due lati di ogni regola si incontrano su un lucchetto in comune, preso
+#   PRIMA della lettura che decide. Chi arriva secondo aspetta il COMMIT del
+#   primo e poi legge (in READ COMMITTED ogni istruzione di una funzione
+#   VOLATILE ha la sua fotografia):
+#   . F3, la RIGA della filiale. Il guard del conto ne legge i codici con FOR
+#     KEY SHARE, il lucchetto che la FK prende comunque a fine istruzione.
+#     L'UPDATE dei codici la blocca FOR UPDATE da se', prima dei trigger
+#     BEFORE, perche' i codici stanno in un indice unico intero
+#     (uq_bank_branches_soggetto_ruolo_bank_branch_code): il guard della
+#     filiale non cambia corpo. Un lucchetto consultivo in piu' si
+#     incrocerebbe con quello di riga (40P01): il conto lo prenderebbe prima
+#     della riga, la filiale dopo. FOR KEY SHARE chiede l'UPDATE sulla
+#     filiale, che chi scrive i conti ha; la filiale non e' in RLS. Le altre
+#     modifiche della filiale (nome, BIC) non aspettano;
+#   . F4, le filiali della banca (anagrafiche.fn_chiave_lucchetto_filiali_banca),
+#     lucchetto di transazione: il guard della filiale prima di leggere il
+#     paese del soggetto, quello del soggetto prima di cercare le filiali. Per
+#     questo il guard della filiale legge prima il soggetto (dal ruolo), poi
+#     il paese;
+#   . lo sportello resta: mette in fila lo stesso sportello sotto due banche.
+#     La chiave passa ad anagrafiche.fn_chiave_lucchetto_sportello.
+#   L'ordine e' lo stesso per tutti: la riga che si scrive, la banca, lo
+#   sportello; e il soggetto prende gli sportelli delle sue filiali in ordine
+#   di codici, non di id: due banche che passano insieme allo stesso paese non
+#   li prendono in ordine opposto. Nessun ciclo.
+#
+# -- COSA CAMBIA, COSA NO -------------------------------------------------
+#   . corpi dal vivo (pg_get_functiondef su dbdev, 2026-12-15): codici,
+#     frasi, contesto e rami restano; cambiano i lucchetti e, nel guard della
+#     filiale, l'ordine delle due letture (soggetto, lucchetto, paese); nel
+#     guard del soggetto, l'ordine in cui scorre le filiali;
+#   . CREATE OR REPLACE: firma, volatilita', sicurezza (INVOKER), proprietario
+#     e GRANT invariati; i COMMENT dicono il lucchetto;
+#   . il rollback riporta corpi e COMMENT di prima.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261214-51-update-guard-filiali-conti-lucchetti-mctit.yaml
+
+  - changeSet:
+      id: 20261214-51-update-guard-filiali-conti-lucchetti
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        I guard di filiali e conti si incontrano su un lucchetto in comune, prima di leggere: la riga della
+        filiale (conto contro codici) e la banca (filiale nuova contro cambio di stato).
+        Brief: brief-db-revisione-anagrafiche-fix §7.7.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_conti_bancari_guard_iban_filiale()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $fn$
+              DECLARE
+                  v_chi     CONSTANT dbops.error_log.function_name%TYPE := 'anagrafiche.trgfn_conti_bancari_guard_iban_filiale';
+                  v_banca   anagrafiche.bank_branches.bank_code%TYPE;
+                  v_filiale anagrafiche.bank_branches.branch_code%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo: l'IBAN del conto porta banca e filiale della sua
+                  --   filiale, dove lo stato dell'IBAN dichiara dove stanno
+                  --   (anagrafiche.fn_iban_coerente_con_filiale).
+                  --   Montata BEFORE INSERT OR UPDATE, fase a12: IBAN e filiale
+                  --   nella forma della normalizzazione a01. In modifica giudica
+                  --   solo se cambia l'IBAN o la filiale.
+                  -- =========================================================
+                  IF TG_OP = 'UPDATE'
+                     AND NEW.iban IS NOT DISTINCT FROM OLD.iban
+                     AND NEW.bank_branch_id IS NOT DISTINCT FROM OLD.bank_branch_id THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- La riga si blocca leggendola: chi ne sta cambiando i codici
+                  -- finisce prima, e qui si leggono quelli nuovi; chi arriva dopo
+                  -- aspetta questo conto, e lo vede
+                  -- (anagrafiche.trgfn_bank_branches_guard_iban_conti).
+                  SELECT b.bank_code, b.branch_code
+                    INTO v_banca, v_filiale
+                    FROM anagrafiche.bank_branches b
+                   WHERE b.id = NEW.bank_branch_id
+                     FOR KEY SHARE;
+
+                  -- Una filiale che non c'e' la rifiuta la FK: qui si tace.
+                  IF FOUND
+                     AND NOT anagrafiche.fn_iban_coerente_con_filiale(NEW.iban, v_banca, v_filiale) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', v_chi, 'E_CONTO_IBAN_FILIALE_INCOERENTE',
+                          jsonb_build_object('campo', 'bank_branch_id',
+                                             'tabella', 'anagrafiche.conti_bancari',
+                                             'conto_bancario_id', NEW.id,
+                                             'bank_branch_id', NEW.bank_branch_id),
+                          NULL::uuid,
+                          v_banca::text, v_filiale::text);
+                  END IF;
+                  RETURN NEW;
+              END
+              $fn$;
+
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_bank_branches_guard_unica_per_paese()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $fn$
+              DECLARE
+                  v_chi      CONSTANT dbops.error_log.function_name%TYPE := 'anagrafiche.trgfn_bank_branches_guard_unica_per_paese';
+                  v_soggetto anagrafiche.soggetti_ruoli.soggetto_id%TYPE;
+                  v_stato    anagrafiche.soggetti.stato_id%TYPE;
+                  v_altra    anagrafiche.bank_branches.id%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo: lo sportello (codice della banca, codice della
+                  --   filiale) esiste una volta nel paese del soggetto della
+                  --   banca. Montata BEFORE INSERT OR UPDATE, fase a12: i codici
+                  --   nella forma della normalizzazione a01. In modifica giudica
+                  --   solo se cambiano i codici o il ruolo della banca.
+                  --   Due lucchetti di transazione, prima di leggere: quello
+                  --   delle filiali della banca mette in fila questa scrittura
+                  --   e il cambio di stato del soggetto; quello dello sportello
+                  --   due scritture della stessa terna sotto due banche.
+                  -- =========================================================
+                  IF TG_OP = 'UPDATE'
+                     AND NEW.bank_code IS NOT DISTINCT FROM OLD.bank_code
+                     AND NEW.branch_code IS NOT DISTINCT FROM OLD.branch_code
+                     AND NEW.soggetto_ruolo_id IS NOT DISTINCT FROM OLD.soggetto_ruolo_id THEN
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT r.soggetto_id INTO v_soggetto
+                    FROM anagrafiche.soggetti_ruoli r
+                   WHERE r.id = NEW.soggetto_ruolo_id;
+                  -- Un ruolo che non c'e' lo rifiutano la FK e il guard del ruolo.
+                  IF NOT FOUND THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- Il paese si legge DOPO il lucchetto della banca: chi lo sta
+                  -- cambiando finisce prima, e qui si legge quello nuovo
+                  -- (anagrafiche.trgfn_soggetti_guard_filiali_unica_per_paese lo prende anche lui).
+                  PERFORM pg_catalog.pg_advisory_xact_lock(
+                      anagrafiche.fn_chiave_lucchetto_filiali_banca(v_soggetto));
+
+                  SELECT s.stato_id INTO v_stato
+                    FROM anagrafiche.soggetti s
+                   WHERE s.id = v_soggetto;
+                  IF NOT FOUND THEN
+                      RETURN NEW;
+                  END IF;
+
+                  PERFORM pg_catalog.pg_advisory_xact_lock(
+                      anagrafiche.fn_chiave_lucchetto_sportello(v_stato, NEW.bank_code, NEW.branch_code));
+
+                  v_altra := anagrafiche.fn_filiale_stessi_codici(
+                                 NEW.id, NEW.bank_code, NEW.branch_code, v_stato);
+                  IF v_altra IS NOT NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', v_chi, 'E_FILIALE_DUPLICATA',
+                          jsonb_build_object('campo', 'branch_code',
+                                             'tabella', 'anagrafiche.bank_branches',
+                                             'bank_branch_id', NEW.id,
+                                             'altra_filiale_id', v_altra,
+                                             'stato_id', v_stato),
+                          NULL::uuid,
+                          NEW.bank_code::text, NEW.branch_code::text);
+                  END IF;
+                  RETURN NEW;
+              END
+              $fn$;
+
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_soggetti_guard_filiali_unica_per_paese()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $fn$
+              DECLARE
+                  v_chi CONSTANT dbops.error_log.function_name%TYPE := 'anagrafiche.trgfn_soggetti_guard_filiali_unica_per_paese';
+                  r     record;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo: il verso del soggetto dell'unicita' per paese delle
+                  --   filiali. Cambiato lo stato di un soggetto, ogni filiale
+                  --   dei suoi ruoli banca resta unica nel paese nuovo.
+                  --   Montata BEFORE UPDATE OF stato_id, fase a12.
+                  -- =========================================================
+                  IF NEW.stato_id IS NOT DISTINCT FROM OLD.stato_id THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- Le filiali si cercano DOPO il lucchetto della banca: una filiale
+                  -- che sta nascendo finisce prima, e qui si vede
+                  -- (anagrafiche.trgfn_bank_branches_guard_unica_per_paese lo prende anche lui).
+                  -- Poi in ordine di codici: due banche che passano insieme allo
+                  -- stesso paese prendono gli stessi sportelli nello stesso ordine.
+                  PERFORM pg_catalog.pg_advisory_xact_lock(
+                      anagrafiche.fn_chiave_lucchetto_filiali_banca(NEW.id));
+
+                  FOR r IN
+                      SELECT b.id, b.bank_code, b.branch_code
+                        FROM anagrafiche.bank_branches b
+                        JOIN anagrafiche.soggetti_ruoli sr ON sr.id = b.soggetto_ruolo_id
+                       WHERE sr.soggetto_id = NEW.id
+                       ORDER BY b.bank_code, b.branch_code, b.id
+                  LOOP
+                      PERFORM pg_catalog.pg_advisory_xact_lock(
+                          anagrafiche.fn_chiave_lucchetto_sportello(NEW.stato_id, r.bank_code, r.branch_code));
+                      IF anagrafiche.fn_filiale_stessi_codici(
+                             r.id, r.bank_code, r.branch_code, NEW.stato_id) IS NOT NULL THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'database', v_chi, 'E_FILIALE_DUPLICATA',
+                              jsonb_build_object('campo', 'stato_id',
+                                                 'tabella', 'anagrafiche.soggetti',
+                                                 'soggetto_id', NEW.id,
+                                                 'bank_branch_id', r.id),
+                              NULL::uuid,
+                              r.bank_code::text, r.branch_code::text);
+                      END IF;
+                  END LOOP;
+                  RETURN NEW;
+              END
+              $fn$;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_conti_bancari_guard_iban_filiale() IS
+                'BEFORE INSERT OR UPDATE su anagrafiche.conti_bancari, fase a12: l''IBAN porta il codice della banca e
+              quello della filiale del conto, dove lo stato dell''IBAN dichiara dove stanno
+              (anagrafiche.fn_iban_coerente_con_filiale). In modifica giudica solo un cambio di IBAN o di filiale.
+              Legge i codici bloccando la riga della filiale (FOR KEY SHARE): un cambio di codici in corso finisce
+              prima, e il conto si giudica sui codici nuovi; uno che arriva dopo aspetta il conto. Rifiuto:
+              E_CONTO_IBAN_FILIALE_INCOERENTE, campo bank_branch_id. Il verso della filiale lo tiene
+              anagrafiche.trgfn_bank_branches_guard_iban_conti.';
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_bank_branches_guard_iban_conti() IS
+                'BEFORE UPDATE su anagrafiche.bank_branches, fase a12: un cambio del codice della banca o di quello
+              della filiale lascia coerenti i conti che ci stanno (anagrafiche.fn_iban_coerente_con_filiale). Non prende
+              lucchetti suoi: la modifica dei codici, che stanno in un indice unico, blocca gia'' la riga della filiale
+              prima del trigger, e il guard del conto la blocca leggendola. Un conto in corso di scrittura finisce
+              prima, e si vede. Rifiuto:
+              E_FILIALE_CODICI_CONTI_INCOERENTI, campo bank_code. Il verso del conto lo tiene
+              anagrafiche.trgfn_conti_bancari_guard_iban_filiale.';
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_bank_branches_guard_unica_per_paese() IS
+                'BEFORE INSERT OR UPDATE su anagrafiche.bank_branches, fase a12: lo sportello (codice della banca, codice
+              della filiale) esiste una volta nel paese del soggetto della banca (soggetti.stato_id). In modifica giudica
+              solo un cambio dei codici o del ruolo. Due lucchetti di transazione, presi prima di leggere: quello delle
+              filiali della banca (anagrafiche.fn_chiave_lucchetto_filiali_banca), che prende anche il cambio di stato
+              del soggetto, cosi'' il paese si legge dopo che il cambio e'' finito; quello dello sportello
+              (anagrafiche.fn_chiave_lucchetto_sportello), che mette in fila la stessa terna paese-banca-filiale sotto
+              due banche. Rifiuto: E_FILIALE_DUPLICATA, campo branch_code. Il verso del soggetto lo tiene
+              anagrafiche.trgfn_soggetti_guard_filiali_unica_per_paese.';
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_guard_filiali_unica_per_paese() IS
+                'BEFORE UPDATE OF stato_id su anagrafiche.soggetti, fase a12: cambiato lo stato di un soggetto, ogni
+              filiale dei suoi ruoli banca resta unica nel paese nuovo (codice della banca, codice della filiale). Prima
+              di cercare le filiali prende il lucchetto di transazione delle filiali della banca
+              (anagrafiche.fn_chiave_lucchetto_filiali_banca), che prende anche la filiale che nasce: una filiale in
+              corso di scrittura finisce prima, e si vede; poi, per ogni filiale in ordine di codici, quello dello
+              sportello nel paese nuovo (anagrafiche.fn_chiave_lucchetto_sportello). Rifiuto: E_FILIALE_DUPLICATA, campo stato_id. Il verso
+              della filiale lo tiene anagrafiche.trgfn_bank_branches_guard_unica_per_paese.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_conti_bancari_guard_iban_filiale()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $fn$
+              DECLARE
+                  v_chi     CONSTANT dbops.error_log.function_name%TYPE := 'anagrafiche.trgfn_conti_bancari_guard_iban_filiale';
+                  v_banca   anagrafiche.bank_branches.bank_code%TYPE;
+                  v_filiale anagrafiche.bank_branches.branch_code%TYPE;
+              BEGIN
+                  IF TG_OP = 'UPDATE'
+                     AND NEW.iban IS NOT DISTINCT FROM OLD.iban
+                     AND NEW.bank_branch_id IS NOT DISTINCT FROM OLD.bank_branch_id THEN
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT b.bank_code, b.branch_code
+                    INTO v_banca, v_filiale
+                    FROM anagrafiche.bank_branches b
+                   WHERE b.id = NEW.bank_branch_id;
+
+                  -- Una filiale che non c'e' la rifiuta la FK: qui si tace.
+                  IF FOUND
+                     AND NOT anagrafiche.fn_iban_coerente_con_filiale(NEW.iban, v_banca, v_filiale) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', v_chi, 'E_CONTO_IBAN_FILIALE_INCOERENTE',
+                          jsonb_build_object('campo', 'bank_branch_id',
+                                             'tabella', 'anagrafiche.conti_bancari',
+                                             'conto_bancario_id', NEW.id,
+                                             'bank_branch_id', NEW.bank_branch_id),
+                          NULL::uuid,
+                          v_banca::text, v_filiale::text);
+                  END IF;
+                  RETURN NEW;
+              END
+              $fn$;
+
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_bank_branches_guard_unica_per_paese()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $fn$
+              DECLARE
+                  v_chi    CONSTANT dbops.error_log.function_name%TYPE := 'anagrafiche.trgfn_bank_branches_guard_unica_per_paese';
+                  v_stato  anagrafiche.soggetti.stato_id%TYPE;
+                  v_altra  anagrafiche.bank_branches.id%TYPE;
+              BEGIN
+                  IF TG_OP = 'UPDATE'
+                     AND NEW.bank_code IS NOT DISTINCT FROM OLD.bank_code
+                     AND NEW.branch_code IS NOT DISTINCT FROM OLD.branch_code
+                     AND NEW.soggetto_ruolo_id IS NOT DISTINCT FROM OLD.soggetto_ruolo_id THEN
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT s.stato_id INTO v_stato
+                    FROM anagrafiche.soggetti_ruoli r
+                    JOIN anagrafiche.soggetti s ON s.id = r.soggetto_id
+                   WHERE r.id = NEW.soggetto_ruolo_id;
+                  IF NOT FOUND THEN
+                      RETURN NEW;
+                  END IF;
+
+                  PERFORM pg_catalog.pg_advisory_xact_lock(
+                      pg_catalog.hashtext('anagrafiche.bank_branches'),
+                      pg_catalog.hashtext(concat_ws('|', v_stato, NEW.bank_code, NEW.branch_code)));
+
+                  v_altra := anagrafiche.fn_filiale_stessi_codici(
+                                 NEW.id, NEW.bank_code, NEW.branch_code, v_stato);
+                  IF v_altra IS NOT NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', v_chi, 'E_FILIALE_DUPLICATA',
+                          jsonb_build_object('campo', 'branch_code',
+                                             'tabella', 'anagrafiche.bank_branches',
+                                             'bank_branch_id', NEW.id,
+                                             'altra_filiale_id', v_altra,
+                                             'stato_id', v_stato),
+                          NULL::uuid,
+                          NEW.bank_code::text, NEW.branch_code::text);
+                  END IF;
+                  RETURN NEW;
+              END
+              $fn$;
+
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_soggetti_guard_filiali_unica_per_paese()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $fn$
+              DECLARE
+                  v_chi CONSTANT dbops.error_log.function_name%TYPE := 'anagrafiche.trgfn_soggetti_guard_filiali_unica_per_paese';
+                  r     record;
+              BEGIN
+                  IF NEW.stato_id IS NOT DISTINCT FROM OLD.stato_id THEN
+                      RETURN NEW;
+                  END IF;
+
+                  FOR r IN
+                      SELECT b.id, b.bank_code, b.branch_code
+                        FROM anagrafiche.bank_branches b
+                        JOIN anagrafiche.soggetti_ruoli sr ON sr.id = b.soggetto_ruolo_id
+                       WHERE sr.soggetto_id = NEW.id
+                       ORDER BY b.id
+                  LOOP
+                      PERFORM pg_catalog.pg_advisory_xact_lock(
+                          pg_catalog.hashtext('anagrafiche.bank_branches'),
+                          pg_catalog.hashtext(concat_ws('|', NEW.stato_id, r.bank_code, r.branch_code)));
+                      IF anagrafiche.fn_filiale_stessi_codici(
+                             r.id, r.bank_code, r.branch_code, NEW.stato_id) IS NOT NULL THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'database', v_chi, 'E_FILIALE_DUPLICATA',
+                              jsonb_build_object('campo', 'stato_id',
+                                                 'tabella', 'anagrafiche.soggetti',
+                                                 'soggetto_id', NEW.id,
+                                                 'bank_branch_id', r.id),
+                              NULL::uuid,
+                              r.bank_code::text, r.branch_code::text);
+                      END IF;
+                  END LOOP;
+                  RETURN NEW;
+              END
+              $fn$;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_conti_bancari_guard_iban_filiale() IS
+                'BEFORE INSERT OR UPDATE su anagrafiche.conti_bancari, fase a12: l''IBAN porta il codice della banca e quello della filiale del conto, dove lo stato dell''IBAN dichiara dove stanno (anagrafiche.fn_iban_coerente_con_filiale). In modifica giudica solo un cambio di IBAN o di filiale. Rifiuto: E_CONTO_IBAN_FILIALE_INCOERENTE, campo bank_branch_id. Il verso della filiale lo tiene anagrafiche.trgfn_bank_branches_guard_iban_conti.';
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_bank_branches_guard_iban_conti() IS
+                'BEFORE UPDATE su anagrafiche.bank_branches, fase a12: un cambio del codice della banca o di quello della filiale lascia coerenti i conti che ci stanno (anagrafiche.fn_iban_coerente_con_filiale). Rifiuto: E_FILIALE_CODICI_CONTI_INCOERENTI, campo bank_code. Il verso del conto lo tiene anagrafiche.trgfn_conti_bancari_guard_iban_filiale.';
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_bank_branches_guard_unica_per_paese() IS
+                'BEFORE INSERT OR UPDATE su anagrafiche.bank_branches, fase a12: lo sportello (codice della banca, codice della filiale) esiste una volta nel paese del soggetto della banca (soggetti.stato_id). In modifica giudica solo un cambio dei codici o del ruolo. Due scritture della stessa terna paese-banca-filiale si mettono in fila con un lock consultivo di transazione. Rifiuto: E_FILIALE_DUPLICATA, campo branch_code. Il verso del soggetto lo tiene anagrafiche.trgfn_soggetti_guard_filiali_unica_per_paese.';
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_guard_filiali_unica_per_paese() IS
+                'BEFORE UPDATE OF stato_id su anagrafiche.soggetti, fase a12: cambiato lo stato di un soggetto, ogni filiale dei suoi ruoli banca resta unica nel paese nuovo (codice della banca, codice della filiale). Rifiuto: E_FILIALE_DUPLICATA, campo stato_id. Il verso della filiale lo tiene anagrafiche.trgfn_bank_branches_guard_unica_per_paese.';

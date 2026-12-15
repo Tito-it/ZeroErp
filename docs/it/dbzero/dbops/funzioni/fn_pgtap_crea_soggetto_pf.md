@@ -18,8 +18,8 @@ CREATE OR REPLACE FUNCTION dbops.fn_pgtap_crea_soggetto_pf(p_cognome text, p_nom
 AS $function$
 -- Scopo: creare per una fixture pgTAP un soggetto PERSONA FISICA
 --   gia' valido — testata, contatto, indirizzi obbligatori — in un
---   colpo solo, dalle madri del dominio. Gemello di
---   dbops.fn_pgtap_crea_soggetto_pg.
+--   colpo solo, dalle madri del dominio, in Italia o in un altro
+--   stato. Gemello di dbops.fn_pgtap_crea_soggetto_pg.
 -- Uso:
 --   CREATE TEMP TABLE tmp_s AS
 --   SELECT dbops.fn_pgtap_crea_soggetto_pf('Rossi') AS id;
@@ -47,12 +47,19 @@ BEGIN
         RAISE EXCEPTION 'fn_pgtap_crea_soggetto_pf: nessuno stato con id = %', p_stato_id;
     END IF;
 
+    -- La natura e' quella del test o il privato (PR). Natura e stato del
+    --   soggetto sono indipendenti nel modello (la madre e l'iscrizione li
+    --   ricevono separati, nessun guard li lega): fra i privati vince
+    --   quello dello stato del soggetto, e uno stato che non ne ha uno
+    --   suo prende quello della configurazione, come l'applicazione.
     v_natura_id := COALESCE(
         p_tipo_soggetto_dettaglio_id,
         (SELECT d.id FROM config.tipi_soggetto_dettaglio d
-          WHERE d.codice_interno = 'PR' AND d.stato_id = p_stato_id));
+          WHERE d.codice_interno = 'PR'
+          ORDER BY (d.stato_id = p_stato_id) DESC, d.id
+          LIMIT 1));
     IF v_natura_id IS NULL THEN
-        RAISE EXCEPTION 'fn_pgtap_crea_soggetto_pf: nessun privato (PR) per lo stato id = %', p_stato_id;
+        RAISE EXCEPTION 'fn_pgtap_crea_soggetto_pf: nessuna natura privato (PR) nella configurazione';
     END IF;
 
     -- I valori li decide la natura, non la fixture. Una natura che non
@@ -150,7 +157,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION dbops.fn_pgtap_crea_soggetto_pf(p_cognome text, p_nome text, p_tipo_soggetto_dettaglio_id bigint, p_stato_id integer, p_piva text)
-IS 'Fixture pgTAP: crea un soggetto PERSONA FISICA gia'' valido, dalle madri del dominio: testata e contatto di default da anagrafiche.fn_crea_soggetto_pf, indirizzi da anagrafiche.fn_crea_indirizzi_soggetto. Gemello di dbops.fn_pgtap_crea_soggetto_pg. La natura e'' quella del test o, se NULL, il privato (PR) dello stato. I valori li decide la natura: codice fiscale libero (dbops.fn_pgtap_cf_libero); sesso solo se la natura lo prevede (sesso_policy); partita IVA quella del test o, se la natura la pretende, una libera (dbops.fn_pgtap_piva_libera); dati societari solo se la natura li pretende (REQUIRED), con la prima forma giuridica ammessa e REA e capitale se la forma li prevede. Lo stato per id, passato alla madre col suo codice ISO2 (un codice ambiguo lo rifiuta la madre). Indirizzi: uno del primo tipo obbligatorio della matrice della natura (config.tipi_soggetto_dettaglio_tipi_indirizzo), nella forma dello stato (dbops.fn_pgtap_indirizzo_libero_forma), copiato dalla madre sugli altri obbligatori; una natura senza tipi obbligatori nasce senza indirizzi. ⭐ Apre e RICHIUDE la finestra dei tre guard DEFERRABLE INITIALLY DEFERRED di anagrafiche.soggetti: al ritorno i vincoli sono IMMEDIATE, e un chiamante che dopo costruisce a mano un''altra saga deve aprirsi la sua finestra. Una natura PG la rifiuta la madre (E_SOGGETTO_CREAZIONE_NATURA_ERRATA). Ritorna l''id del soggetto.';
+IS 'Fixture pgTAP: crea un soggetto PERSONA FISICA gia'' valido, dalle madri del dominio: testata e contatto di default da anagrafiche.fn_crea_soggetto_pf, indirizzi da anagrafiche.fn_crea_indirizzi_soggetto. Gemello di dbops.fn_pgtap_crea_soggetto_pg. In Italia o in un altro stato. La natura e'' quella del test o, se NULL, il privato (PR): quello dello stato del soggetto, o quello della configurazione se lo stato non ne ha uno suo (natura e stato sono indipendenti nel modello). I valori li decide la natura: codice fiscale libero (dbops.fn_pgtap_cf_libero); sesso solo se la natura lo prevede (sesso_policy); partita IVA quella del test o, se la natura la pretende, una libera (dbops.fn_pgtap_piva_libera); dati societari solo se la natura li pretende (REQUIRED), con la prima forma giuridica ammessa e REA e capitale se la forma li prevede. Lo stato per id, passato alla madre col suo codice ISO2 (un codice ambiguo lo rifiuta la madre). Indirizzi: uno del primo tipo obbligatorio della matrice della natura (config.tipi_soggetto_dettaglio_tipi_indirizzo), nella forma dello stato (dbops.fn_pgtap_indirizzo_libero_forma), copiato dalla madre sugli altri obbligatori; una natura senza tipi obbligatori nasce senza indirizzi. ⭐ Apre e RICHIUDE la finestra dei tre guard DEFERRABLE INITIALLY DEFERRED di anagrafiche.soggetti: al ritorno i vincoli sono IMMEDIATE, e un chiamante che dopo costruisce a mano un''altra saga deve aprirsi la sua finestra. Una natura PG la rifiuta la madre (E_SOGGETTO_CREAZIONE_NATURA_ERRATA). Ritorna l''id del soggetto.';
 ```
 
 </div>

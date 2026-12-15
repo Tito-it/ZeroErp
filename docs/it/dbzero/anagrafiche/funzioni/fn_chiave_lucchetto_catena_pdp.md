@@ -24,7 +24,8 @@ COMMENT ON FUNCTION anagrafiche.fn_chiave_lucchetto_catena_pdp(p_pdp_id bigint)
 IS 'La chiave del lucchetto di transazione (pg_advisory_xact_lock) della catena delle istanze di un
 punto di prelievo. Sede unica: la legge anagrafiche.fn_ricalcola_catena_istanze_pdp, e chi prende piu''
 lucchetti di catena in un''istruzione la passa ad anagrafiche.fn_prendi_lucchetti_catena. Un PDP NULL da''
-NULL (nessun lucchetto).';
+NULL (nessun lucchetto). Resta eseguibile dall''app: e'' un calcolo che non legge tabelle, e la RLS non ne
+cambia la risposta.';
 ```
 
 </div>

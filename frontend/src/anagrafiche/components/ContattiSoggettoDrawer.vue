@@ -14,6 +14,7 @@ import {
   updateRuoloContatto, deleteRuoloContatto, rendiPredefinitoRuoloContatto
 } from '../api/anagrafiche'
 import { DRAWER_WIDTH, MANAGE_ICONS, READONLY_DOMAINS, READONLY_MODELS, RECAPITO_ICONS, STATUS_ICONS } from '../../core/constants'
+import { BERSAGLIO_TIPI } from '../../core/bersagli'
 import ContattoForm from './ContattoForm.vue'
 import AppDrawer from '../../core/components/AppDrawer.vue'
 import PredefinitoSegno from '../../core/components/PredefinitoSegno.vue'
@@ -36,7 +37,13 @@ const props = defineProps({
   visible: { type: Boolean, default: false },
   soggettoId: { type: [String, Number], default: null },
   context: { type: String, default: 'soggetto' },
-  istanzaUtilityId: { type: Number, default: null }
+  istanzaUtilityId: { type: Number, default: null },
+  // Il drawer si apre DALLA SCHEDA del soggetto, che resta aperta sotto: il
+  // gesto «Apri soggetto» di un rifiuto (`E_SOGGETTO_NO_CONTATTI`) riaprirebbe
+  // la pagina in cui si e' gia', e non compare. Lo dichiara chi ospita: dal
+  // kebab di una lista o da un ruolo il soggetto non e' aperto, e il gesto
+  // serve (D-RS-4 di brief-db-accessi-area-clienti-residui, 2026-12-13).
+  soggettoAperto: { type: Boolean, default: false }
 })
 
 const emit = defineEmits(['update:visible', 'saved'])
@@ -97,6 +104,10 @@ const {
   },
   onSaved: () => emit('saved'),
   formDaConfrontare: () => ({ ...contatto.form }),
+  bersaglioAperto: () =>
+    (props.soggettoAperto && props.context === 'soggetto'
+      ? { tipo: BERSAGLIO_TIPI.SOGGETTO, id: props.soggettoId }
+      : null),
 })
 
 // «Rendi predefinito» (brief-db-revisione-anagrafiche §22.6): l'unico modo di

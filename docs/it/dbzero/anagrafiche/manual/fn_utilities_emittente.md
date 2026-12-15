@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_utilities_emittente`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -39,7 +39,8 @@ Le due parole dicono due cose diverse.
   giorno operativo per il ruolo emittente (`EF`). Solo le utility ammesse escono. Se si passa anche il tipo di
   ruolo di un soggetto (il codice interno, come `CL`, `FO`, `GE`), l'utility deve essere ammessa anche per lui.
 * **Gestita**: l'azienda ha la sua riga in `anagrafiche.emittenti_fiscali_utilities` per quell'utility, e
-  l'azienda è accesa. `riga_id` è quella riga, vuoto se non c'è.
+  l'**azienda** è accesa (`anagrafiche.emittenti_fiscali.attivo`): la riga dell'utility non ha uno stato suo.
+  `riga_id` è quella riga, vuoto se non c'è.
 
 Un'utility ammessa e non gestita esce lo stesso, senza riga: è quella che il super admin può attivare. Un'azienda
 spenta esce con tutte le sue utility non gestite.
@@ -78,6 +79,8 @@ La funzione è `SECURITY INVOKER`, e l'elenco esce in ordine di codice.
 
 ### Note di migrazione
 
+* 2026-12-15 — la descrizione nel catalogo dice che `gestita` legge se è accesa l'azienda, non la riga
+  dell'utility, che non ha uno stato. Il comportamento non cambia.
 * 2026-11-27 — nasce con le utility gestite dall'azienda.
 
 ---

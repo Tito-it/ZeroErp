@@ -1,0 +1,90 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA DATA CONTABILE NON CAMBIA ANNO: pagamenti.trgfn_vendite_contabili_guard_anno
+#   Brief: brief-db-revisione-pagamenti §14.2 (giro 2a), S-B4.
+#
+#   Il codice della distinta (DIS-<sigla>-<anno>-<numero>) lo assegna alla nascita
+#   il registro dell'azienda sull'anno della data contabile
+#   (vendite.fn_get_anno_registro), e anno e registro sono fermi (lucchetti). In
+#   bozza la data contabile si corregge, ma non fuori dal suo anno: un codice del
+#   2026 su una distinta del 2027 starebbe nel registro sbagliato. Chi ha sbagliato
+#   anno annulla la bozza e ne apre una nuova.
+#
+#   Fase a10, UPDATE OF data_contabile: nessun altro trigger BEFORE scrive la
+#   colonna. Su una distinta senza anno (codice fornito a mano prima del registro)
+#   non c'e' niente da confrontare.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pagamenti/20261213-07-create-trgfn-vendite-contabili-guard-anno-mctit.yaml
+
+  - changeSet:
+      id: 20261213-07-create-trgfn-vendite-contabili-guard-anno
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il guard che tiene la data contabile della distinta nell'anno del suo numero di registro.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pagamenti.trgfn_vendite_contabili_guard_anno()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $function$
+              -- Scopo: la data contabile resta nell'anno del numero di registro della
+              --   distinta. La sede dell'anno e' vendite.fn_get_anno_registro, la stessa
+              --   che il registro usa alla nascita.
+              -- Uso: BEFORE UPDATE OF data_contabile FOR EACH ROW, fase a10.
+              BEGIN
+                  IF NEW.anno IS NULL
+                     OR NEW.data_contabile IS NOT DISTINCT FROM OLD.data_contabile THEN
+                      RETURN NEW;
+                  END IF;
+
+                  IF vendite.fn_get_anno_registro(NEW.data_contabile) IS DISTINCT FROM NEW.anno THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          'pagamenti.trgfn_vendite_contabili_guard_anno',
+                          'E_CONTABILE_ANNO_IMMUTABILE',
+                          jsonb_build_object(
+                              'campo',          'data_contabile',
+                              'contabile_id',   NEW.id,
+                              'codice',         NEW.codice,
+                              'anno',           NEW.anno,
+                              'data_contabile', NEW.data_contabile),
+                          NULL::uuid,
+                          NEW.codice,
+                          NEW.anno::text);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pagamenti.trgfn_vendite_contabili_guard_anno() IS
+                  'Guard della data contabile della distinta (BEFORE UPDATE OF data_contabile, fase a10). Il codice della distinta e'' del registro dell''azienda e dell''anno della data contabile, assegnati alla nascita e fermi: la data si puo'' correggere solo dentro quell''anno (vendite.fn_get_anno_registro, la stessa sede del registro). Fuori solleva E_CONTABILE_ANNO_IMMUTABILE, col campo data_contabile. Una distinta senza anno non si giudica.';
+
+              DROP TRIGGER IF EXISTS trg_vendite_contabili_a10_guard_anno_upd ON pagamenti.vendite_contabili;
+              CREATE TRIGGER trg_vendite_contabili_a10_guard_anno_upd
+                  BEFORE UPDATE OF data_contabile ON pagamenti.vendite_contabili
+                  FOR EACH ROW EXECUTE FUNCTION pagamenti.trgfn_vendite_contabili_guard_anno();
+
+              COMMENT ON TRIGGER trg_vendite_contabili_a10_guard_anno_upd ON pagamenti.vendite_contabili IS
+                  'La data contabile resta nell''anno del numero di registro: pagamenti.trgfn_vendite_contabili_guard_anno.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_vendite_contabili_a10_guard_anno_upd ON pagamenti.vendite_contabili;
+              DROP FUNCTION IF EXISTS pagamenti.trgfn_vendite_contabili_guard_anno();

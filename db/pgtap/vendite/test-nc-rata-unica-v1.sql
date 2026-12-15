@@ -59,6 +59,13 @@ SELECT m.* FROM dbops.fn_pgtap_crea_emittente_operatore() m;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
     (SELECT auth_user_id FROM _mondo)); END $ctx$;
 
+-- La registrazione (pagamenti.fn_posta_contabile) e' un verbo SECURITY DEFINER che chiede
+-- registra_distinta all'utente di sessione (brief-db-revisione-pagamenti §13): l'operatore
+-- costruito non ha azioni, gliela da' la fixture.
+DO $az$ BEGIN
+  PERFORM dbops.fn_pgtap_concedi_azione((SELECT auth_user_id FROM _mondo), 'registra_distinta');
+END $az$;
+
 -- ⚠️ 3. VINCOLI DIFFERITI.
 SET CONSTRAINTS ALL IMMEDIATE;
 
@@ -247,7 +254,7 @@ SELECT s.id AS scadenza_id, s.fattura_id, s.importo, f.billing_account_id
  WHERE s.fattura_id = (SELECT id FROM tmp_nc WHERE ruolo = 'A');
 
 CREATE TEMP TABLE tmp_contabile AS
-SELECT pagamenti.fn_get_or_create_vendite_contabile(
+SELECT dbops.fn_pgtap_apri_distinta(
     p_centro_riscossione_id => (SELECT centro_banca_id FROM tmp_refs_nc),
     p_data_contabile        => script.fn_data_operativa(),
     p_data_registrazione    => script.fn_data_operativa(),
@@ -297,12 +304,12 @@ SELECT (SELECT contabile_id FROM tmp_contabile), 'PGTAP_NC_PAGATA', script.fn_da
        true, 'Il cliente ha pagato la nota di credito'
   FROM tmp_rata_nc r;
 
-UPDATE pagamenti.vendite_contabili c
-   SET stato_id = (SELECT stato_validata_id FROM tmp_refs_nc)
- WHERE c.id = (SELECT contabile_id FROM tmp_contabile);
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+    jsonb_build_object('stato_id', (SELECT stato_validata_id FROM tmp_refs_nc)),
+    jsonb_build_object('id', (SELECT contabile_id FROM tmp_contabile))); END $fx$;
 
 CREATE TEMP TABLE tmp_esito AS
-SELECT * FROM pagamenti.fn_posta_contabile((SELECT contabile_id FROM tmp_contabile));
+SELECT * FROM dbops.fn_pgtap_registra_distinta((SELECT contabile_id FROM tmp_contabile));
 
 -- Residuo atteso: importo (negativo) - (-10 + 15) = importo - 5 → piu' negativo
 -- dell'importo: |saldo| > |importo|, stesso segno → MOVIMENTO_CONTRARIO.
@@ -323,7 +330,7 @@ SELECT s.id AS scadenza_id, s.fattura_id, s.importo, f.billing_account_id
  WHERE s.fattura_id = (SELECT id FROM tmp_nc WHERE ruolo = 'C');
 
 CREATE TEMP TABLE tmp_contabile_c AS
-SELECT pagamenti.fn_get_or_create_vendite_contabile(
+SELECT dbops.fn_pgtap_apri_distinta(
     p_centro_riscossione_id => (SELECT centro_banca_id FROM tmp_refs_nc),
     p_data_contabile        => script.fn_data_operativa() - 1,
     p_data_registrazione    => script.fn_data_operativa(),
@@ -342,11 +349,11 @@ SELECT (SELECT contabile_id FROM tmp_contabile_c), 'PGTAP_NC_SOVRA', script.fn_d
        true, 'Rimborso calcolato su un dato vecchio'
   FROM tmp_rata_nc_c r;
 
-UPDATE pagamenti.vendite_contabili c
-   SET stato_id = (SELECT stato_validata_id FROM tmp_refs_nc)
- WHERE c.id = (SELECT contabile_id FROM tmp_contabile_c);
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+    jsonb_build_object('stato_id', (SELECT stato_validata_id FROM tmp_refs_nc)),
+    jsonb_build_object('id', (SELECT contabile_id FROM tmp_contabile_c))); END $fx$;
 
-SELECT pagamenti.fn_posta_contabile((SELECT contabile_id FROM tmp_contabile_c));
+SELECT dbops.fn_pgtap_registra_distinta((SELECT contabile_id FROM tmp_contabile_c));
 
 -- Residuo atteso: importo - (importo - 20) = +20 → segno diverso → SOVRA_INCASSATA.
 SELECT ok(

@@ -163,7 +163,8 @@ const props = defineProps({
   // l'emittente che l'operatore ha gia' aperto davanti.
   // ⚠️ I dati della lista li fetcha il CALLER: sta a lui filtrare per lo stesso
   //    emittente. Qui la prop non tocca le righe.
-  emittenteEsplicito: { type: [String, Number], default: null },
+  // `PADRE_SENZA_EMITTENTE` (simbolo): il padre non ha un emittente suo.
+  emittenteEsplicito: { type: [String, Number, Symbol], default: null },
   // Dati riga forniti dal caller (no fetch interno).
   // ⚠️ Con `paginata: false` sono TUTTE le righe, non una pagina.
   rows: { type: Array, default: () => [] },

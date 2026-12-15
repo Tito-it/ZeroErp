@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Documento conteggio fisico inventario
+> L'inventario: il conteggio fisico della merce di un magazzino in un giorno (data). Le righe dicono che cosa si è contato, posizione per posizione; la registrazione (magazzino.fn_posta_inventario) scrive a registro la differenza fra il contato e la giacenza alla chiusura di quel giorno, e da lì gli articoli contati non accettano più, in quel magazzino, movimenti con quella data o una precedente (script.fn_check_registro_chiuso). Stessa famiglia di rettifiche e trasferimenti: DRAFT -&gt; CONFIRM -&gt; POSTED, oppure DRAFT -&gt; CANCEL; un documento confermato si riporta in bozza, e da lì si corregge o si annulla (magazzino.fn_documento_interno_transizioni). Magazzino e provenienza non cambiano dopo la nascita. Storicizzato. Perimetro: l'emittente del magazzino.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |

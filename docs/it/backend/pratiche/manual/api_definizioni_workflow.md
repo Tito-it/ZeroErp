@@ -30,6 +30,11 @@ POST   /api/v1/pratiche/definizioni/<id>/pubblica/               (ApiDefinizione
 POST   /api/v1/pratiche/definizioni/<id>/steps/                   (ApiDefinizioneSteps)
 PATCH  /api/v1/pratiche/definizioni/<id>/steps/<step_id>/         (ApiDefinizioneStepDetail)
 DELETE /api/v1/pratiche/definizioni/<id>/steps/<step_id>/         (ApiDefinizioneStepDetail)
+
+# Liste figlie configurabili (liste 120-126): pagina + export, vedi §«Liste figlie»
+GET    /api/v1/pratiche/definizioni/<id>/steps/lista/[export/]
+GET    /api/v1/pratiche/definizioni/<id>/steps/<step_id>/{canali,handler-eventi,competenze,prerequisiti}/lista/[export/]
+GET    /api/v1/pratiche/definizioni/<id>/archi/{formule-tempo,regole-generazione}/lista/[export/]
 ```
 
 Catena: `views_definizioni.py` → `definizioni_service` → `DefinizioniRepository`
@@ -90,16 +95,22 @@ Alimenta la UI di editing. **Output** `data`:
   ],
   "archi": {
     "prerequisiti": [ { "id": …, "template_flusso_id": 9667,
-                        "prerequisito_id": 9666, "esito_richiesto": "POSITIVO" } ],
+                        "prerequisito_id": 9666, "prerequisito_codice": "…",
+                        "esito_richiesto": "POSITIVO" } ],
     "formule_tempo": [ { "id": …, "template_flusso_da_id": …,
                          "template_flusso_a_id": …, "giorni_esecuzione": …,
                          "giorni_warning": …, "giorni_critico": …,
-                         "attivo": true, "descrizione": "…" } ],
+                         "attivo": true, "descrizione": "…",
+                         "template_flusso_da_codice": "…",
+                         "template_flusso_a_codice": "…" } ],
     "regole_generazione": [ { "id": …, "template_flusso_origine_id": …,
                               "template_flusso_dest_id": …,
                               "tipo_prestazione_dest_id": …,
                               "esito_richiesto": null, "auto": …,
-                              "attivo": true, "descrizione": "…" } ]
+                              "attivo": true, "descrizione": "…",
+                              "template_flusso_origine_codice": "…",
+                              "tipo_prestazione_dest_descrizione": "…",
+                              "template_flusso_dest_codice": null } ]
   }
 }
 ```
@@ -107,12 +118,15 @@ Alimenta la UI di editing. **Output** `data`:
 Note contratto:
 
 - I figli per-nodo (`canali`, `handler_eventi`, `competenze`) sono **annidati sotto lo
-  step**; gli archi sono al livello edizione e referenziano gli step **per id** (il FE
-  mappa a `codice` via l'array `steps` dello stesso payload).
+  step**; gli archi sono al livello edizione e referenziano gli step **per id**, e dal
+  2026-12-14 portano anche i **codici** degli step (`prerequisito_codice`,
+  `template_flusso_da/a_codice`, `template_flusso_origine/dest_codice`) e la descrizione
+  del tipo di destinazione: la SELECT e' la stessa delle liste figlie (§«Liste figlie»).
 - `handler_params` (jsonb) e `meta` sono esclusi da questo contratto (config di dettaglio,
   anello di editing dedicato).
 - `regole_generazione`: il `template_flusso_dest_id` può appartenere a un'altra edizione
-  (generazione cross-pratica) → id grezzo, non risolto qui.
+  (generazione cross-pratica) ed è nullable: il codice si risolve per id (LEFT JOIN), e
+  senza destinazione `template_flusso_dest_codice` è `null`.
 - **404** `E_DEFINIZIONE_NOT_FOUND` se l'id non esiste.
 
 ## `POST /definizioni/<id>/fork/` — crea l'edizione BOZZA di un emittente
@@ -214,6 +228,39 @@ della definizione (non dal client).
 `formule-tempo`: `giorni_critico < giorni_warning < giorni_esecuzione`, tutti > 0) sono
 enforce dal DB; una violazione torna oggi `E_DATABASE` generico — il form FE dovrebbe
 mirrorare la regola d'ordine per un feedback immediato.
+
+---
+
+## Liste figlie configurabili (liste 120-126, R-C1, 2026-12-14)
+
+I figli di un'edizione come **liste configurabili** dell'editor: pagina e export dal BB
+`build_lista_figlia_views` (porta `AdminAPIView`, padre dal path), su un percorso suo
+`…/lista/` + `…/lista/export/`. I percorsi della risorsa restano quelli di creazione e
+modifica, e il dettaglio strutturale annidato (`GET /definizioni/<id>/`) resta finché
+l'editor non passa alle liste (R-C2 di `piano-migrazione-primevue-5`).
+
+| Percorso (sotto `/definizioni/<id>/`) | `lista_codice` | Padre | Ordine di partenza |
+|---|---|---|---|
+| `steps/lista/` | `pratiche.definizione_step` | definizione | `sequenza` |
+| `steps/<step_id>/canali/lista/` | `pratiche.step_canali` | step | `canale_codice` |
+| `steps/<step_id>/handler-eventi/lista/` | `pratiche.step_handler_eventi` | step | `sequenza` |
+| `steps/<step_id>/competenze/lista/` | `pratiche.step_competenze` | step | `unita_organizzativa_descrizione` |
+| `steps/<step_id>/prerequisiti/lista/` | `pratiche.step_prerequisiti` | step (quello che **richiede**) | `prerequisito_codice` |
+| `archi/formule-tempo/lista/` | `pratiche.definizione_formule_tempo` | definizione | `template_flusso_da_codice` |
+| `archi/regole-generazione/lista/` | `pratiche.definizione_regole_generazione` | definizione | `template_flusso_origine_codice` |
+
+- **Query** (`limit`, `offset`, `search`, `order_by`, `order_dir`): ricerca sulle colonne
+  accese a catalogo (`RicercaFull`), ordinamento sulla whitelist `*_ORDER_COLUMNS` di
+  `definizioni_repository` (fuori whitelist → **400** `E_VALIDATION_INPUT`). Le righe
+  sono quelle del dettaglio strutturale, con i codici degli step.
+- **Padre**: si legge prima la testata (`pagina_dopo_testata`): definizione inesistente,
+  o step che non è della definizione → **404** `E_DEFINIZIONE_NOT_FOUND`, mai una pagina
+  vuota.
+- **Export**: `…/lista/export/?formato=csv|xlsx`, tetto `EXPORT_MAX_ROWS`.
+- ⚠️ A catalogo le sette liste sono `perimetro_emittente = t`, `multi_emittente = f`.
+  Sull'edizione preset (emittente NULL) un super-admin su «Tutti» riceve dalla config
+  `richiede_scelta_emittente = true` senza un emittente da scegliere: richiesta al team
+  DB in `piano-migrazione-primevue-5` §R-C1, tocca il montaggio nel FE (R-C2).
 
 ---
 

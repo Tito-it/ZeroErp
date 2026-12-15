@@ -5,7 +5,7 @@
 CREATE FUNCTION fn_conferma_sistemazione(p_sistemazione_id bigint, p_ente_incasso_id bigint)
 ```
 
-> 🔓 **Sicurezza**: `SECURITY INVOKER` (default) — gira con i privilegi di chi la chiama; owner `zeroerp_owner`.
+> 🔐 **Sicurezza**: `SECURITY DEFINER` — gira con i privilegi dell'owner `zeroerp_owner`: GRANT e RLS sono i suoi, non quelli di chi la chiama.
 
 **Definizione completa:**
 
@@ -15,6 +15,8 @@ CREATE FUNCTION fn_conferma_sistemazione(p_sistemazione_id bigint, p_ente_incass
 CREATE OR REPLACE FUNCTION pagamenti.fn_conferma_sistemazione(p_sistemazione_id bigint, p_ente_incasso_id bigint DEFAULT NULL::bigint)
  RETURNS TABLE(contabile_id bigint, fondo_source_id bigint, esito text)
  LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
 DECLARE
     v_atto            pagamenti.sistemazioni%ROWTYPE;
@@ -30,7 +32,22 @@ DECLARE
     v_fondo_id        vendite.fatture_fondi_fattura_source.id%TYPE;
     v_mancante        text;
     v_operatore       pagamenti.sistemazioni.user_esecuzione%TYPE;
+    v_utente          config.user_override_aree.auth_user_id%TYPE;
+    v_trovato         boolean;
 BEGIN
+    -- ── 0. Il permesso, prima di ogni altra cosa ─────────────
+    -- Lo stesso della gemella fn_annulla_sistemazione: il livello
+    -- TUTTO sull'AREA pagamenti, senza oggetto. Il verbo gira come
+    -- proprietario: il perimetro lo rimette lui, sull'atto.
+    v_utente := script.fn_utente_di_sessione('pagamenti.fn_conferma_sistemazione');
+    PERFORM script.fn_guard_livello_area(v_utente, 'pagamenti', 'TUTTO');
+
+    -- Le GUC che dentro un verbo DEFINER aprirebbero una porta «GUC +
+    -- proprietario» si spengono all'ingresso: il DELETE delle righe
+    -- contabili, il reset del lotto.
+    PERFORM set_config('zeroerp.allow_contabile_riga_delete_override', '', true);
+    PERFORM set_config('zeroerp.maintenance_reset_lotto_draft', '', true);
+
     -- =========================================================
     -- Scopo:
     --   Eseguire un atto di sistemazione: sceglie la strada e ci
@@ -55,12 +72,20 @@ BEGIN
       FROM pagamenti.sistemazioni
      WHERE id = p_sistemazione_id
        FOR UPDATE;
+    v_trovato := FOUND;
 
     -- ⚠️ «Non esiste» e «non e' tuo» danno lo stesso messaggio di
     --   proposito: distinguerli direbbe a chi e' fuori perimetro
     --   che quell'atto c'e'. Stessa scelta di E_FATTURA_NON_TROVATA
-    --   e di E_RATA_NON_TROVATA.
-    IF NOT FOUND THEN
+    --   e di E_RATA_NON_TROVATA. Il perimetro e' la regola della
+    --   policy di pagamenti.sistemazioni (l'emittente del suo
+    --   emittente_soggetto_ruolo_id), rimessa qui perche' il verbo
+    --   legge da proprietario.
+    IF NOT v_trovato
+       OR NOT COALESCE(script.fn_check_user_emittente_scope(
+              v_utente,
+              script.fn_resolve_emittente_fiscale_id('soggetto_ruolo', v_atto.emittente_soggetto_ruolo_id)),
+              false) THEN
         PERFORM script.fn_log_and_raise_error(
             'database', 'pagamenti.fn_conferma_sistemazione',
             'E_SISTEMAZIONE_NON_TROVATA',
@@ -333,7 +358,7 @@ END
 $function$
 
 COMMENT ON FUNCTION pagamenti.fn_conferma_sistemazione(p_sistemazione_id bigint, p_ente_incasso_id bigint)
-IS 'La MADRE che esegue un atto di sistemazione: sceglie la strada e ci mette sopra il denaro. ⭐ Non inventa nessuna macchina — le tre esistevano gia'' tutte (D15-a): il RIPORTO e'' un fondo fattura con origine MANUALE, il RIMBORSO una distinta a importi negativi (D3-d, «il denaro non ha versi, ha segni»), la COMPENSAZIONE una distinta sul centro dedicato con due righe che sommano a zero. ⭐ Il segno della riga lo da'' il SALDO — sign(saldo) x |importo| — e non un IF sul tipo di documento: la formula non nomina ne'' fatture ne'' note di credito, ed e'' la stessa famiglia della regola di capienza del lotto 5. 🔴 Il controllo dell''eccedenza sta alla CONFERMA e non alla registrazione: fra decidere e confermare puo'' arrivare un altro incasso, e una garanzia data prima e'' una garanzia che scade (stessa forma di D13). ⭐ Ogni atto ha la SUA distinta e non passa da fn_get_or_create_vendite_contabile, che e'' costruita per condividere: due rimborsi lo stesso giorno sbatterebbero su uq_sistemazioni_contabile con un 23505 muto. ⭐ Rev 2026-09-15 (brief distinta-numerata-sul-registro, L7): la distinta di una sistemazione prende il numero dal registro DISTINTA dell''emittente dell''ATTO (DIS-<sigla>-<anno>-<progressivo>, assegnato dal trigger a10_gen_codice) e non porta piu'' un codice composto qui (SIS_<atto>_<ts>): l''atto si ritrova da meta.sistemazione_id e da sistemazioni.contabile_id. L''emittente entra nell''INSERT dall''atto — NOT NULL, ed e'' lo stesso valore scritto sul fondo nel ramo RIPORTO. ⚠️ Il canale del rimborso e'' un PARAMETRO e non una colonna dell''atto: da quale conto esce il bonifico si decide quando si paga. ⚠️ Distinta e righe si scrivono in due istruzioni separate: padre e figlio nella stessa CTE non passano sotto la row security.';
+IS 'VERBO che esegue un atto di sistemazione: sceglie la strada e ci mette sopra il denaro. Prima riga script.fn_guard_livello_area(utente, pagamenti, TUTTO), lo stesso di fn_annulla_sistemazione: sotto il livello, o senza utente, E_PERMESSO_NEGATO. Poi le GUC delle porte spente, il lucchetto sull''atto e il perimetro (l''emittente dell''atto): inesistente o fuori perimetro, E_SISTEMAZIONE_NON_TROVATA. Si conferma solo una BOZZA (E_SISTEMAZIONE_NON_CONFERMABILE). L''eccedenza si misura adesso, sul saldo della fattura d''origine: «il residuo ha cambiato segno»; un importo oltre l''eccedenza e'' E_SISTEMAZIONE_ECCEDENZA_INSUFFICIENTE. Il segno delle righe lo da'' il saldo, sign(saldo) x |importo|. RIPORTO: un fondo fattura MANUALE in ASSEGNATO sulla fattura di destinazione (E_SISTEMAZIONE_RIPORTO_NON_POSSIBILE se la fattura d''origine non ha servizio, tipo documento o valuta). RIMBORSO: una distinta GENERATA in BOZZA sul canale p_ente_incasso_id, obbligatorio (E_CONTABILE_DATI_OBBLIGATORI), con una riga ABBINATA sulla fattura d''origine. COMPENSAZIONE: una distinta sul centro di compensazione con due righe opposte, origine e destinazione. Ogni atto ha la sua distinta, creata qui e non da fn_get_or_create_vendite_contabile; il codice lo assegna il registro DISTINTA dell''emittente dell''atto. Configurazione mancante: E_CONFIG_MANCANTE. L''atto va a CONFERMATA con data, operatore ed esito. Ritorna la distinta o il fondo e l''esito (FONDO_CREATO, DISTINTA_RIMBORSO_CREATA, DISTINTA_COMPENSAZIONE_CREATA). SECURITY DEFINER del proprietario, search_path bloccato.';
 ```
 
 </div>

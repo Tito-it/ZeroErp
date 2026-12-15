@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_risorse_umane_guard_ultimo_super_admin`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -24,9 +24,9 @@
 
 ### 🎯 Scopo Principale
 
-`anagrafiche.trgfn_risorse_umane_guard_ultimo_super_admin` rifiuta la modifica del rapporto di lavoro di un
+`anagrafiche.trgfn_risorse_umane_guard_ultimo_super_admin` rifiuta la modifica o la cancellazione del rapporto di lavoro di un
 amministratore che lascerebbe il sistema senza nessun SUPER_ADMIN senza scadenza: spegnerlo, dargli una data di
-fine, spostarne l'inizio oltre oggi, spostarlo su un altro ruolo.
+fine, spostarne l'inizio oltre oggi, spostarlo su un altro ruolo, cancellarlo.
 
 Un operatore entra solo finché vale anche il suo rapporto di lavoro: una data di fine sul rapporto toglie la
 garanzia quanto una sulla veste. La regola intera e le sue quattro sedi stanno nel blocco comune in fondo alla
@@ -36,13 +36,16 @@ pagina.
 
 ### Quando scatta
 
-Dopo la modifica di un rapporto in cui cambia `attivo`, `valido_dal`, `valido_al` o `soggetto_ruolo_id`. Il corpo
-lavora solo su quattro transizioni:
+Dopo la modifica di un rapporto in cui cambia `attivo`, `valido_dal`, `valido_al` o `soggetto_ruolo_id`, e dopo la
+sua cancellazione. Sulla modifica il corpo lavora solo su quattro transizioni:
 
 * il rapporto passa da acceso a spento;
 * il rapporto riceve una data di fine che prima non aveva;
 * l'inizio del rapporto passa da un giorno già arrivato a un giorno oltre oggi (il giorno operativo);
 * il rapporto si sposta su un altro `soggetto_ruolo_id`: la veste dell'amministratore resterebbe senza rapporto.
+
+La cancellazione la guarda sempre. Di norma non arriva qui: la rifiuta prima `script.trgfn_delete_block_by_guc`,
+tranne a chi accende la porta di manutenzione `zeroerp.maintenance_ruoli_delete`.
 
 Poi cerca, sul ruolo **di prima**, una veste `OPERATORE` con un legame attivo verso un profilo `SUPER_ADMIN`
 attivo, accesa o spenta. Se non c'è, tace. Se c'è, chiede a `script.fn_check_almeno_un_super_admin_attivo` com'è il
@@ -76,8 +79,11 @@ resta anche per lo spegnimento, perché non dipende da quell'ordine: le date e l
 * `db/pgtap/anagrafiche/test-super-admin-senza-scadenza-v1.sql` — la data di fine e l'inizio spostato a domani sul
   rapporto dell'ultimo amministratore sono rifiutati.
 
-Nessun test prova lo spostamento del rapporto su un altro ruolo, né lo spegnimento che arriva qui (lo ferma prima
-l'altro guard).
+* `db/pgtap/anagrafiche/test-vesti-sync-e-guard-v1.sql` (caso 11) — il trigger scatta anche sulla cancellazione.
+  È una prova della forma, letta dal catalogo.
+
+Nessun test prova lo spostamento del rapporto su un altro ruolo, la cancellazione dalla porta di manutenzione, né
+lo spegnimento che arriva qui (lo ferma prima l'altro guard).
 
 ---
 

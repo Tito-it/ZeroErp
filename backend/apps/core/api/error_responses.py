@@ -24,7 +24,8 @@ if TYPE_CHECKING:
 # Prima di mascherare i dettagli tecnici per il client, registra l'eccezione
 # sul logger "api.exception" cosi' il dev puo' risalire dal request_id mostrato
 # all'utente al problema reale. Differenzia due livelli per non inquinare il log:
-# - errori tecnici (E_DATABASE/E_PIPELINE/E_GENERICO) -> ERROR con stack trace
+# - errori tecnici (classe `TECNICO` del catalogo, `is_technical_code`) -> ERROR
+#   con stack trace; la causa (`__cause__`) entra nel traceback della catena
 # - errori business (E_*_NOT_FOUND, E_*_VALIDAZIONE, ...) -> warning senza stack
 # ⚠️ `logger.error(..., exc_info=exc)` e non `logger.exception(...)`: sono la
 #    stessa riga di log, ma `.exception()` e' pensato per stare DENTRO un

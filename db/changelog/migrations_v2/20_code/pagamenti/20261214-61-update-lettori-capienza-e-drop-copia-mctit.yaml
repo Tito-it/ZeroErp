@@ -1,0 +1,735 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA RATA LEGGE LA CAPIENZA DALLA SEDE COMUNE, e la copia si ritira
+#   Brief: brief-db-revisione-pagamenti §14.23 (D-R3-3 (a)).
+#
+#   Il guard della rata e la lettura del ripensamento chiamano
+#   script.fn_check_importo_in_capienza: cambia il solo nome chiamato.
+#   pagamenti.fn_check_importo_in_capienza (20261214-57) non ha altri lettori,
+#   ne' nel database ne' nel backend. Il DROP e' senza CASCADE: un lettore
+#   sfuggito ferma il changeSet.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pagamenti/20261214-61-update-lettori-capienza-e-drop-copia-mctit.yaml
+
+  - changeSet:
+      id: 20261214-61-update-lettori-capienza-e-drop-copia
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il guard della rata e la lettura del ripensamento chiamano la sede comune della regola della
+        capienza; la copia in pagamenti si ritira. Comportamento invariato.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pagamenti.trgfn_vendite_contabili_righe_guard_rata()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  v_coerente       boolean;
+                  v_postabile      pagamenti.vendite_contabili_righe_stati.is_postabile%TYPE;
+                  v_saldo          vendite.fatture_scadenze.importo%TYPE;
+                  v_in_lavorazione pagamenti.vendite_contabili_righe.importo%TYPE;
+                  v_residuo        vendite.fatture_scadenze.importo%TYPE;
+                  v_rata_label     text;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Due domande sulla rata indicata dalla riga, con due
+                  --   esiti opposti:
+                  --     COERENZA  — «è una rata di questa fattura?» → RIFIUTA
+                  --     CAPIENZA  — «c'è ancora spazio?»            → SEGNALA
+                  --
+                  -- ⭐ Un guard solo e non due: la seconda domanda ha senso
+                  --    solo se la prima è passata, e due BEFORE ROW separati
+                  --    girerebbero in ordine ALFABETICO — che qui non è
+                  --    l'ordine giusto.
+                  --
+                  -- Uso: BEFORE INSERT OR UPDATE FOR EACH ROW
+                  -- =========================================================
+
+                  -- Nessuna rata: non c'è niente da verificare. È il caso
+                  -- della riga del fondo fattura, che salda per trasferimento.
+                  IF NEW.scadenza_id IS NULL THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- Su UPDATE si guarda solo se è cambiato qualcosa che conta.
+                  IF TG_OP = 'UPDATE'
+                     AND NEW.scadenza_id IS NOT DISTINCT FROM OLD.scadenza_id
+                     AND NEW.fattura_id  IS NOT DISTINCT FROM OLD.fattura_id
+                     AND NEW.importo     IS NOT DISTINCT FROM OLD.importo
+                     AND NEW.stato_id    IS NOT DISTINCT FROM OLD.stato_id
+                     AND NEW.attivo      IS NOT DISTINCT FROM OLD.attivo
+                     AND NEW.forzata     IS NOT DISTINCT FROM OLD.forzata
+                  THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- =====================================================
+                  -- 1) COERENZA — e si RIFIUTA
+                  --
+                  -- ⚠️ La domanda si fa FUORI dalla row security: un guard che
+                  --    leggesse le scadenze sotto RLS non distinguerebbe «non
+                  --    appartiene» da «non la vedo», e rifiuterebbe una cosa
+                  --    vera dicendone una falsa.
+                  --
+                  -- ⭐ Una rata SENZA fattura non è incoerente: è INCOMPLETA, e
+                  --    a dirlo è il guard sui dati quando lo stato lo pretende
+                  --    («per portare la riga in ABBINATA servono la fattura e
+                  --    il cliente»). Parlare qui vorrebbe dire rispondere
+                  --    «la rata non è di quella fattura» a chi la fattura non
+                  --    l'ha ancora messa: vero, e inutile.
+                  --    ⚠️ I BEFORE ROW girano in ordine ALFABETICO, quindi
+                  --    questo guard parla PRIMA di quello sui dati: tacere qui
+                  --    è ciò che lascia parlare il messaggio giusto.
+                  -- =====================================================
+                  IF NEW.fattura_id IS NULL THEN
+                      RETURN NEW;
+                  END IF;
+
+                  v_coerente := script.fn_check_scadenza_di_fattura(NEW.scadenza_id, NEW.fattura_id);
+
+                  IF COALESCE(v_coerente, false) IS FALSE THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          'pagamenti.trgfn_vendite_contabili_righe_guard_rata',
+                          'E_RIGA_CONTABILE_RATA_INCOERENTE',
+                          jsonb_build_object(
+                              'campo',             'scadenza_id',
+                              'contabile_riga_id', NEW.id,
+                              'contabile_id',      NEW.contabile_id,
+                              'scadenza_id',       NEW.scadenza_id,
+                              'fattura_id',        NEW.fattura_id),
+                          NULL::uuid,
+                          -- ⚠️ Si passa l'ID e non «la rata 3 del 30/09 della
+                          --    fattura 2026/118»: quella rata è di un ALTRO
+                          --    documento, che può non essere di questo
+                          --    operatore. La coerenza si chiede fuori dalla row
+                          --    security proprio per non far uscire niente:
+                          --    raccontarne i dati nel messaggio disferebbe la
+                          --    ragione per cui è fatta così.
+                          NEW.scadenza_id::text);
+                  END IF;
+
+                  -- =====================================================
+                  -- 2) CAPIENZA — solo se la riga occupa spazio davvero
+                  --
+                  -- 🔴 Se si guardasse a ogni cambio di stato, portare a
+                  --    SCARTATA una riga sospesa — cioè TOGLIERLA di mezzo —
+                  --    verrebbe rifiutata perché nel frattempo un'altra riga ha
+                  --    occupato lo spazio: si rifiuterebbe un gesto che libera.
+                  -- =====================================================
+                  IF NEW.attivo IS NOT TRUE THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- ⭐ Rev 2026-12-14 (giro 2b): lo STORNO del ripensamento toglie
+                  --    dalla rata cio' che la riga ripensata ci aveva messo, con
+                  --    l'importo di segno opposto. Per la regola sarebbe «il verso
+                  --    sbagliato» su una rata saldata: si rifiuterebbe un gesto che
+                  --    LIBERA, come per lo scarto qui sopra. La coerenza l'ha gia'
+                  --    chiesta. Il valore e' del vincolo CHECK della colonna.
+                  IF NEW.ruolo_ripensamento = 'STORNO' THEN
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT s.is_postabile
+                    INTO v_postabile
+                    FROM pagamenti.vendite_contabili_righe_stati s
+                   WHERE s.id = NEW.stato_id;
+
+                  IF COALESCE(v_postabile, false) IS FALSE THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- ⭐ Chi ha già dichiarato di sapere che non ci rientra è
+                  --    passato di qui una volta: non glielo si richiede.
+                  IF NEW.forzata IS TRUE THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- Lo spazio che c'era PRIMA di questa riga. La formula sta
+                  -- in una funzione sola: due copie della regola darebbero
+                  -- prima o poi due risposte diverse alla stessa domanda.
+                  SELECT r.saldo, r.in_lavorazione
+                    INTO v_saldo, v_in_lavorazione
+                    FROM pagamenti.fn_get_saldo_rata(NEW.scadenza_id, NEW.id) r;
+
+                  v_residuo := COALESCE(v_saldo, 0) - COALESCE(v_in_lavorazione, 0);
+
+                  -- ⭐ LA REGOLA: va nel verso di ciò che resta, e non lo
+                  --    scavalca. Nessun estremo fisso da invertire su un
+                  --    documento a credito. La dice una check sola, la stessa
+                  --    che legge chi annuncia il rifiuto prima di scrivere.
+                  --    ⚠️ IS FALSE e non NOT: un importo mancante da' NULL, e a
+                  --    dirlo e' il NOT NULL della colonna, non una capienza che
+                  --    si potrebbe forzare.
+                  IF script.fn_check_importo_in_capienza(NEW.importo, v_residuo) IS FALSE THEN
+
+                      SELECT format('%s del %s', s.numero_rata,
+                                    to_char(s.data_scadenza, 'DD/MM/YYYY'))
+                        INTO v_rata_label
+                        FROM vendite.fatture_scadenze s
+                       WHERE s.id = NEW.scadenza_id;
+
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          'pagamenti.trgfn_vendite_contabili_righe_guard_rata',
+                          'E_RIGA_CONTABILE_CAPIENZA_SUPERATA',
+                          -- Il context tiene i valori GREZZI: è diagnosi per
+                          -- dbops.error_log, non la frase.
+                          jsonb_build_object(
+                              'contabile_riga_id', NEW.id,
+                              'contabile_id',      NEW.contabile_id,
+                              'scadenza_id',       NEW.scadenza_id,
+                              'fattura_id',        NEW.fattura_id,
+                              'residuo',           v_residuo,
+                              'importo',           NEW.importo),
+                          NULL::uuid,
+                          COALESCE(v_rata_label, NEW.scadenza_id::text),
+                          -- ⭐ 2026-09-18: due decimali, e la STESSA forma per i
+                          --    due numeri della frase. v_residuo è
+                          --    fatture_scadenze.importo%TYPE = numeric(18,6) e
+                          --    con ::text usciva «500.000000» accanto a un
+                          --    «600.00»: la scala di stoccaggio non è un dato
+                          --    per chi legge. Stessa maschera di
+                          --    fn_conferma_sistemazione; il segno resta.
+                          to_char(v_residuo,   'FM999999990.00'),
+                          to_char(NEW.importo, 'FM999999990.00'));
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              CREATE OR REPLACE FUNCTION pagamenti.fn_get_ripensamento_fuori_capienza(
+                  p_contabile_id pagamenti.vendite_contabili.id%TYPE,
+                  -- NUDO di proposito: l'elenco dei ripensamenti, non una colonna.
+                  p_ripensamenti jsonb)
+              RETURNS TABLE(
+                  contabile_riga_id pagamenti.vendite_contabili_righe.id%TYPE,
+                  -- NUDO di proposito: il posto nell'elenco ricevuto, non una colonna.
+                  posizione         integer,
+                  fattura_id        vendite.fatture.id%TYPE,
+                  scadenza_id       vendite.fatture_scadenze.id%TYPE,
+                  numero_rata       vendite.fatture_scadenze.numero_rata%TYPE,
+                  data_scadenza     vendite.fatture_scadenze.data_scadenza%TYPE,
+                  residuo           vendite.fatture_scadenze.importo%TYPE,
+                  importo           pagamenti.vendite_contabili_righe.importo%TYPE)
+              LANGUAGE plpgsql
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              -- Scopo: quali destinazioni di un ripensamento non troveranno spazio sulla
+              --        loro rata. Riceve lo stesso elenco di pagamenti.fn_ripensa_righe e
+              --        non scrive niente.
+              -- ⭐ Rifa' l'ordine del verbo: prima gli storni di TUTTE le righe, poi le
+              --    destinazioni una alla volta, ognuna sullo spazio lasciato dalle altre.
+              -- ⭐ Una destinazione senza spazio occupa la rata lo stesso: al secondo
+              --    tentativo entrera' forzata. Cosi' basta una conferma sola.
+              -- ⚠️ Non giudica il resto: una riga di un'altra distinta, una fattura fuori
+              --    perimetro, una rata di un'altra fattura qui si saltano, e a
+              --    rifiutarle e' il verbo. Vuoto = nessuna destinazione senza spazio.
+              DECLARE
+                  v_utente         config.user_emittenti_fiscali.auth_user_id%TYPE;
+                  v_dest           record;
+                  v_importo        pagamenti.vendite_contabili_righe.importo%TYPE;
+                  v_saldo          vendite.fatture_scadenze.importo%TYPE;
+                  v_in_lavorazione pagamenti.vendite_contabili_righe.importo%TYPE;
+                  v_residuo        vendite.fatture_scadenze.importo%TYPE;
+                  -- NUDO di proposito: le righe ipotetiche del nucleo dei saldi.
+                  v_ipotesi        jsonb;
+              BEGIN
+                  -- 0) IL PERMESSO: lo stesso del gesto che prepara.
+                  v_utente := script.fn_utente_di_sessione('pagamenti.fn_get_ripensamento_fuori_capienza');
+                  PERFORM script.fn_guard_azione(v_utente, 'registra_distinta');
+
+                  -- 1) GUARD DI PARAMETRO (TECNICO).
+                  IF p_contabile_id IS NULL OR p_contabile_id <= 0
+                     OR p_ripensamenti IS NULL
+                     OR jsonb_typeof(p_ripensamenti) IS DISTINCT FROM 'array'
+                  THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', 'pagamenti.fn_get_ripensamento_fuori_capienza',
+                          'E_PAGAMENTI_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object(
+                              'p_contabile_id', p_contabile_id,
+                              'p_ripensamenti', p_ripensamenti),
+                          NULL::uuid,
+                          'pagamenti.fn_get_ripensamento_fuori_capienza',
+                          'servono la distinta e un elenco di righe da ripensare');
+                  END IF;
+
+                  -- 2) IL PERIMETRO, sulla distinta di partenza.
+                  IF NOT EXISTS (SELECT 1 FROM pagamenti.vendite_contabili c WHERE c.id = p_contabile_id)
+                     OR NOT COALESCE(script.fn_check_user_emittente_scope(
+                            v_utente,
+                            script.fn_resolve_emittente_fiscale_id('contabile', p_contabile_id)),
+                            false) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', 'pagamenti.fn_get_ripensamento_fuori_capienza',
+                          'E_CONTABILE_NON_TROVATA',
+                          jsonb_build_object('contabile_id', p_contabile_id),
+                          NULL::uuid,
+                          p_contabile_id::text);
+                  END IF;
+
+                  -- 3) GLI STORNI: ogni riga col movimento libera cio' che occupava.
+                  SELECT COALESCE(jsonb_agg(jsonb_build_object(
+                             'fattura_id',  cr.fattura_id,
+                             'scadenza_id', cr.scadenza_id,
+                             'importo',     -cr.importo)), '[]'::jsonb)
+                    INTO v_ipotesi
+                    FROM pagamenti.vendite_contabili_righe cr
+                    JOIN pagamenti.vendite_contabili_righe_stati st ON st.id = cr.stato_id
+                   WHERE cr.contabile_id = p_contabile_id
+                     AND cr.fattura_id IS NOT NULL
+                     AND st.ha_movimento IS TRUE
+                     AND cr.id IN (SELECT (e.v ->> 'contabile_riga_id')::bigint
+                                     FROM jsonb_array_elements(p_ripensamenti) AS e(v)
+                                    WHERE jsonb_typeof(e.v -> 'contabile_riga_id') = 'number');
+
+                  -- 4) LE DESTINAZIONI sulle fatture, nell'ordine in cui il verbo le scrive.
+                  FOR v_dest IN
+                      SELECT cr.id                                         AS riga_id,
+                             d.ord::integer                                AS posizione,
+                             f.id                                          AS fattura_id,
+                             s.id                                          AS scadenza_id,
+                             s.numero_rata,
+                             s.data_scadenza,
+                             (d.v ->> 'importo')::numeric                  AS importo,
+                             COALESCE((d.v ->> 'forzata')::boolean, false) AS forzata
+                        FROM jsonb_array_elements(p_ripensamenti) WITH ORDINALITY AS e(v, ord)
+                        JOIN pagamenti.vendite_contabili_righe cr
+                          ON cr.contabile_id = p_contabile_id
+                         AND cr.id = CASE WHEN jsonb_typeof(e.v -> 'contabile_riga_id') = 'number'
+                                          THEN (e.v ->> 'contabile_riga_id')::bigint END
+                       CROSS JOIN LATERAL jsonb_array_elements(
+                                      CASE WHEN jsonb_typeof(e.v -> 'destinazioni') = 'array'
+                                           THEN e.v -> 'destinazioni' ELSE '[]'::jsonb END)
+                                  WITH ORDINALITY AS d(v, ord)
+                        JOIN vendite.fatture f
+                          ON f.id = CASE WHEN jsonb_typeof(d.v -> 'fattura_id') = 'number'
+                                         THEN (d.v ->> 'fattura_id')::bigint END
+                        LEFT JOIN vendite.fatture_scadenze s
+                          ON s.id = (d.v ->> 'scadenza_id')::bigint
+                         AND s.fattura_id = f.id
+                       WHERE d.v ->> 'tipo' = 'FATTURA'
+                         AND jsonb_typeof(d.v -> 'importo') = 'number'
+                         -- Una rata di un'altra fattura si salta, non diventa «senza rata».
+                         AND (d.v ->> 'scadenza_id' IS NULL OR s.id IS NOT NULL)
+                         AND COALESCE(script.fn_check_user_emittente_scope(
+                                 v_utente,
+                                 script.fn_resolve_emittente_fiscale_id('fattura', f.id)), false)
+                       ORDER BY e.ord, d.ord
+                  LOOP
+                      v_importo := v_dest.importo;
+
+                      -- Senza rata la capienza non si chiede, come nel guard; e chi e'
+                      -- gia' forzato l'ha gia' dichiarata.
+                      IF v_dest.scadenza_id IS NOT NULL AND v_dest.forzata IS FALSE THEN
+                          SELECT r.saldo, r.in_lavorazione
+                            INTO v_saldo, v_in_lavorazione
+                            FROM pagamenti.fn_get_saldi_rate_con_ipotesi(
+                                     ARRAY[v_dest.scadenza_id], NULL, v_ipotesi) r;
+
+                          v_residuo := COALESCE(v_saldo, 0) - COALESCE(v_in_lavorazione, 0);
+
+                          IF NOT COALESCE(script.fn_check_importo_in_capienza(v_importo, v_residuo), false) THEN
+                              contabile_riga_id := v_dest.riga_id;
+                              posizione         := v_dest.posizione;
+                              fattura_id        := v_dest.fattura_id;
+                              scadenza_id       := v_dest.scadenza_id;
+                              numero_rata       := v_dest.numero_rata;
+                              data_scadenza     := v_dest.data_scadenza;
+                              residuo           := v_residuo;
+                              importo           := v_importo;
+                              RETURN NEXT;
+                          END IF;
+                      END IF;
+
+                      v_ipotesi := v_ipotesi || jsonb_build_array(jsonb_build_object(
+                          'fattura_id',  v_dest.fattura_id,
+                          'scadenza_id', v_dest.scadenza_id,
+                          'importo',     v_importo));
+                  END LOOP;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pagamenti.fn_get_ripensamento_fuori_capienza(pagamenti.vendite_contabili.id%TYPE, jsonb) IS
+                  'Quali destinazioni di un ripensamento non troveranno spazio sulla loro rata: riceve lo stesso elenco di pagamenti.fn_ripensa_righe, non scrive niente, e restituisce una riga per destinazione, nominata dalla riga ripensata e dalla posizione nel suo elenco (da 1), con fattura, rata, residuo e importo. Serve dopo un E_RIGA_CONTABILE_CAPIENZA_SUPERATA del verbo, per forzare solo le destinazioni che lo chiedono. Segue l''ordine del verbo: prima gli storni di tutte le righe, poi le destinazioni una alla volta. Una destinazione senza spazio si conta come se occupasse la rata, perche'' al secondo tentativo entra forzata: cosi'' basta una conferma. Senza rata, o con la forzatura gia'' dichiarata, la capienza non si chiede. Non giudica il resto: una riga di un''altra distinta, una fattura fuori perimetro o una rata di un''altra fattura si saltano, e a rifiutarle e'' il verbo; un elenco vuoto dice solo che nessuna destinazione e'' senza spazio. La regola e'' script.fn_check_importo_in_capienza, lo spazio viene da pagamenti.fn_get_saldi_rate_con_ipotesi: le stesse del guard della rata, che resta il solo a fermare. DEFINER, con l''azione registra_distinta e il perimetro della distinta.';
+
+              DROP FUNCTION pagamenti.fn_check_importo_in_capienza(pagamenti.vendite_contabili_righe.importo%TYPE, vendite.fatture_scadenze.importo%TYPE);
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION pagamenti.fn_check_importo_in_capienza(
+                  p_importo pagamenti.vendite_contabili_righe.importo%TYPE,
+                  p_residuo vendite.fatture_scadenze.importo%TYPE)
+              RETURNS boolean
+              LANGUAGE sql
+              IMMUTABLE
+              AS $function$
+              -- Scopo: la regola della capienza, in un posto solo: un movimento normale va
+              --        nel verso di cio' che resta e non lo scavalca. Vale identica per
+              --        fatture e note di credito; residuo zero = nessuno spazio.
+              SELECT sign(p_importo) = sign(p_residuo) AND abs(p_importo) <= abs(p_residuo);
+              $function$;
+
+              COMMENT ON FUNCTION pagamenti.fn_check_importo_in_capienza(pagamenti.vendite_contabili_righe.importo%TYPE, vendite.fatture_scadenze.importo%TYPE) IS
+                  'La regola della capienza di una rata: vero se l''importo va nel verso di cio'' che resta e non lo scavalca. Vale per fatture e note di credito senza nominarle; con residuo zero e'' sempre falso. Risponde NULL se manca un argomento, e chi la chiama decide: il guard tace, perche'' un importo mancante lo rifiuta il NOT NULL della colonna. La leggono il guard della rata (pagamenti.trgfn_vendite_contabili_righe_guard_rata) e la lettura che annuncia il rifiuto (pagamenti.fn_get_ripensamento_fuori_capienza).';
+
+              CREATE OR REPLACE FUNCTION pagamenti.trgfn_vendite_contabili_righe_guard_rata()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  v_coerente       boolean;
+                  v_postabile      pagamenti.vendite_contabili_righe_stati.is_postabile%TYPE;
+                  v_saldo          vendite.fatture_scadenze.importo%TYPE;
+                  v_in_lavorazione pagamenti.vendite_contabili_righe.importo%TYPE;
+                  v_residuo        vendite.fatture_scadenze.importo%TYPE;
+                  v_rata_label     text;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Due domande sulla rata indicata dalla riga, con due
+                  --   esiti opposti:
+                  --     COERENZA  — «è una rata di questa fattura?» → RIFIUTA
+                  --     CAPIENZA  — «c'è ancora spazio?»            → SEGNALA
+                  --
+                  -- ⭐ Un guard solo e non due: la seconda domanda ha senso
+                  --    solo se la prima è passata, e due BEFORE ROW separati
+                  --    girerebbero in ordine ALFABETICO — che qui non è
+                  --    l'ordine giusto.
+                  --
+                  -- Uso: BEFORE INSERT OR UPDATE FOR EACH ROW
+                  -- =========================================================
+
+                  -- Nessuna rata: non c'è niente da verificare. È il caso
+                  -- della riga del fondo fattura, che salda per trasferimento.
+                  IF NEW.scadenza_id IS NULL THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- Su UPDATE si guarda solo se è cambiato qualcosa che conta.
+                  IF TG_OP = 'UPDATE'
+                     AND NEW.scadenza_id IS NOT DISTINCT FROM OLD.scadenza_id
+                     AND NEW.fattura_id  IS NOT DISTINCT FROM OLD.fattura_id
+                     AND NEW.importo     IS NOT DISTINCT FROM OLD.importo
+                     AND NEW.stato_id    IS NOT DISTINCT FROM OLD.stato_id
+                     AND NEW.attivo      IS NOT DISTINCT FROM OLD.attivo
+                     AND NEW.forzata     IS NOT DISTINCT FROM OLD.forzata
+                  THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- =====================================================
+                  -- 1) COERENZA — e si RIFIUTA
+                  --
+                  -- ⚠️ La domanda si fa FUORI dalla row security: un guard che
+                  --    leggesse le scadenze sotto RLS non distinguerebbe «non
+                  --    appartiene» da «non la vedo», e rifiuterebbe una cosa
+                  --    vera dicendone una falsa.
+                  --
+                  -- ⭐ Una rata SENZA fattura non è incoerente: è INCOMPLETA, e
+                  --    a dirlo è il guard sui dati quando lo stato lo pretende
+                  --    («per portare la riga in ABBINATA servono la fattura e
+                  --    il cliente»). Parlare qui vorrebbe dire rispondere
+                  --    «la rata non è di quella fattura» a chi la fattura non
+                  --    l'ha ancora messa: vero, e inutile.
+                  --    ⚠️ I BEFORE ROW girano in ordine ALFABETICO, quindi
+                  --    questo guard parla PRIMA di quello sui dati: tacere qui
+                  --    è ciò che lascia parlare il messaggio giusto.
+                  -- =====================================================
+                  IF NEW.fattura_id IS NULL THEN
+                      RETURN NEW;
+                  END IF;
+
+                  v_coerente := script.fn_check_scadenza_di_fattura(NEW.scadenza_id, NEW.fattura_id);
+
+                  IF COALESCE(v_coerente, false) IS FALSE THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          'pagamenti.trgfn_vendite_contabili_righe_guard_rata',
+                          'E_RIGA_CONTABILE_RATA_INCOERENTE',
+                          jsonb_build_object(
+                              'campo',             'scadenza_id',
+                              'contabile_riga_id', NEW.id,
+                              'contabile_id',      NEW.contabile_id,
+                              'scadenza_id',       NEW.scadenza_id,
+                              'fattura_id',        NEW.fattura_id),
+                          NULL::uuid,
+                          -- ⚠️ Si passa l'ID e non «la rata 3 del 30/09 della
+                          --    fattura 2026/118»: quella rata è di un ALTRO
+                          --    documento, che può non essere di questo
+                          --    operatore. La coerenza si chiede fuori dalla row
+                          --    security proprio per non far uscire niente:
+                          --    raccontarne i dati nel messaggio disferebbe la
+                          --    ragione per cui è fatta così.
+                          NEW.scadenza_id::text);
+                  END IF;
+
+                  -- =====================================================
+                  -- 2) CAPIENZA — solo se la riga occupa spazio davvero
+                  --
+                  -- 🔴 Se si guardasse a ogni cambio di stato, portare a
+                  --    SCARTATA una riga sospesa — cioè TOGLIERLA di mezzo —
+                  --    verrebbe rifiutata perché nel frattempo un'altra riga ha
+                  --    occupato lo spazio: si rifiuterebbe un gesto che libera.
+                  -- =====================================================
+                  IF NEW.attivo IS NOT TRUE THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- ⭐ Rev 2026-12-14 (giro 2b): lo STORNO del ripensamento toglie
+                  --    dalla rata cio' che la riga ripensata ci aveva messo, con
+                  --    l'importo di segno opposto. Per la regola sarebbe «il verso
+                  --    sbagliato» su una rata saldata: si rifiuterebbe un gesto che
+                  --    LIBERA, come per lo scarto qui sopra. La coerenza l'ha gia'
+                  --    chiesta. Il valore e' del vincolo CHECK della colonna.
+                  IF NEW.ruolo_ripensamento = 'STORNO' THEN
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT s.is_postabile
+                    INTO v_postabile
+                    FROM pagamenti.vendite_contabili_righe_stati s
+                   WHERE s.id = NEW.stato_id;
+
+                  IF COALESCE(v_postabile, false) IS FALSE THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- ⭐ Chi ha già dichiarato di sapere che non ci rientra è
+                  --    passato di qui una volta: non glielo si richiede.
+                  IF NEW.forzata IS TRUE THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- Lo spazio che c'era PRIMA di questa riga. La formula sta
+                  -- in una funzione sola: due copie della regola darebbero
+                  -- prima o poi due risposte diverse alla stessa domanda.
+                  SELECT r.saldo, r.in_lavorazione
+                    INTO v_saldo, v_in_lavorazione
+                    FROM pagamenti.fn_get_saldo_rata(NEW.scadenza_id, NEW.id) r;
+
+                  v_residuo := COALESCE(v_saldo, 0) - COALESCE(v_in_lavorazione, 0);
+
+                  -- ⭐ LA REGOLA: va nel verso di ciò che resta, e non lo
+                  --    scavalca. Nessun estremo fisso da invertire su un
+                  --    documento a credito. La dice una check sola, la stessa
+                  --    che legge chi annuncia il rifiuto prima di scrivere.
+                  --    ⚠️ IS FALSE e non NOT: un importo mancante da' NULL, e a
+                  --    dirlo e' il NOT NULL della colonna, non una capienza che
+                  --    si potrebbe forzare.
+                  IF pagamenti.fn_check_importo_in_capienza(NEW.importo, v_residuo) IS FALSE THEN
+
+                      SELECT format('%s del %s', s.numero_rata,
+                                    to_char(s.data_scadenza, 'DD/MM/YYYY'))
+                        INTO v_rata_label
+                        FROM vendite.fatture_scadenze s
+                       WHERE s.id = NEW.scadenza_id;
+
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          'pagamenti.trgfn_vendite_contabili_righe_guard_rata',
+                          'E_RIGA_CONTABILE_CAPIENZA_SUPERATA',
+                          -- Il context tiene i valori GREZZI: è diagnosi per
+                          -- dbops.error_log, non la frase.
+                          jsonb_build_object(
+                              'contabile_riga_id', NEW.id,
+                              'contabile_id',      NEW.contabile_id,
+                              'scadenza_id',       NEW.scadenza_id,
+                              'fattura_id',        NEW.fattura_id,
+                              'residuo',           v_residuo,
+                              'importo',           NEW.importo),
+                          NULL::uuid,
+                          COALESCE(v_rata_label, NEW.scadenza_id::text),
+                          -- ⭐ 2026-09-18: due decimali, e la STESSA forma per i
+                          --    due numeri della frase. v_residuo è
+                          --    fatture_scadenze.importo%TYPE = numeric(18,6) e
+                          --    con ::text usciva «500.000000» accanto a un
+                          --    «600.00»: la scala di stoccaggio non è un dato
+                          --    per chi legge. Stessa maschera di
+                          --    fn_conferma_sistemazione; il segno resta.
+                          to_char(v_residuo,   'FM999999990.00'),
+                          to_char(NEW.importo, 'FM999999990.00'));
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              CREATE OR REPLACE FUNCTION pagamenti.fn_get_ripensamento_fuori_capienza(
+                  p_contabile_id pagamenti.vendite_contabili.id%TYPE,
+                  -- NUDO di proposito: l'elenco dei ripensamenti, non una colonna.
+                  p_ripensamenti jsonb)
+              RETURNS TABLE(
+                  contabile_riga_id pagamenti.vendite_contabili_righe.id%TYPE,
+                  -- NUDO di proposito: il posto nell'elenco ricevuto, non una colonna.
+                  posizione         integer,
+                  fattura_id        vendite.fatture.id%TYPE,
+                  scadenza_id       vendite.fatture_scadenze.id%TYPE,
+                  numero_rata       vendite.fatture_scadenze.numero_rata%TYPE,
+                  data_scadenza     vendite.fatture_scadenze.data_scadenza%TYPE,
+                  residuo           vendite.fatture_scadenze.importo%TYPE,
+                  importo           pagamenti.vendite_contabili_righe.importo%TYPE)
+              LANGUAGE plpgsql
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              -- Scopo: quali destinazioni di un ripensamento non troveranno spazio sulla
+              --        loro rata. Riceve lo stesso elenco di pagamenti.fn_ripensa_righe e
+              --        non scrive niente.
+              -- ⭐ Rifa' l'ordine del verbo: prima gli storni di TUTTE le righe, poi le
+              --    destinazioni una alla volta, ognuna sullo spazio lasciato dalle altre.
+              -- ⭐ Una destinazione senza spazio occupa la rata lo stesso: al secondo
+              --    tentativo entrera' forzata. Cosi' basta una conferma sola.
+              -- ⚠️ Non giudica il resto: una riga di un'altra distinta, una fattura fuori
+              --    perimetro, una rata di un'altra fattura qui si saltano, e a
+              --    rifiutarle e' il verbo. Vuoto = nessuna destinazione senza spazio.
+              DECLARE
+                  v_utente         config.user_emittenti_fiscali.auth_user_id%TYPE;
+                  v_dest           record;
+                  v_importo        pagamenti.vendite_contabili_righe.importo%TYPE;
+                  v_saldo          vendite.fatture_scadenze.importo%TYPE;
+                  v_in_lavorazione pagamenti.vendite_contabili_righe.importo%TYPE;
+                  v_residuo        vendite.fatture_scadenze.importo%TYPE;
+                  -- NUDO di proposito: le righe ipotetiche del nucleo dei saldi.
+                  v_ipotesi        jsonb;
+              BEGIN
+                  -- 0) IL PERMESSO: lo stesso del gesto che prepara.
+                  v_utente := script.fn_utente_di_sessione('pagamenti.fn_get_ripensamento_fuori_capienza');
+                  PERFORM script.fn_guard_azione(v_utente, 'registra_distinta');
+
+                  -- 1) GUARD DI PARAMETRO (TECNICO).
+                  IF p_contabile_id IS NULL OR p_contabile_id <= 0
+                     OR p_ripensamenti IS NULL
+                     OR jsonb_typeof(p_ripensamenti) IS DISTINCT FROM 'array'
+                  THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', 'pagamenti.fn_get_ripensamento_fuori_capienza',
+                          'E_PAGAMENTI_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object(
+                              'p_contabile_id', p_contabile_id,
+                              'p_ripensamenti', p_ripensamenti),
+                          NULL::uuid,
+                          'pagamenti.fn_get_ripensamento_fuori_capienza',
+                          'servono la distinta e un elenco di righe da ripensare');
+                  END IF;
+
+                  -- 2) IL PERIMETRO, sulla distinta di partenza.
+                  IF NOT EXISTS (SELECT 1 FROM pagamenti.vendite_contabili c WHERE c.id = p_contabile_id)
+                     OR NOT COALESCE(script.fn_check_user_emittente_scope(
+                            v_utente,
+                            script.fn_resolve_emittente_fiscale_id('contabile', p_contabile_id)),
+                            false) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', 'pagamenti.fn_get_ripensamento_fuori_capienza',
+                          'E_CONTABILE_NON_TROVATA',
+                          jsonb_build_object('contabile_id', p_contabile_id),
+                          NULL::uuid,
+                          p_contabile_id::text);
+                  END IF;
+
+                  -- 3) GLI STORNI: ogni riga col movimento libera cio' che occupava.
+                  SELECT COALESCE(jsonb_agg(jsonb_build_object(
+                             'fattura_id',  cr.fattura_id,
+                             'scadenza_id', cr.scadenza_id,
+                             'importo',     -cr.importo)), '[]'::jsonb)
+                    INTO v_ipotesi
+                    FROM pagamenti.vendite_contabili_righe cr
+                    JOIN pagamenti.vendite_contabili_righe_stati st ON st.id = cr.stato_id
+                   WHERE cr.contabile_id = p_contabile_id
+                     AND cr.fattura_id IS NOT NULL
+                     AND st.ha_movimento IS TRUE
+                     AND cr.id IN (SELECT (e.v ->> 'contabile_riga_id')::bigint
+                                     FROM jsonb_array_elements(p_ripensamenti) AS e(v)
+                                    WHERE jsonb_typeof(e.v -> 'contabile_riga_id') = 'number');
+
+                  -- 4) LE DESTINAZIONI sulle fatture, nell'ordine in cui il verbo le scrive.
+                  FOR v_dest IN
+                      SELECT cr.id                                         AS riga_id,
+                             d.ord::integer                                AS posizione,
+                             f.id                                          AS fattura_id,
+                             s.id                                          AS scadenza_id,
+                             s.numero_rata,
+                             s.data_scadenza,
+                             (d.v ->> 'importo')::numeric                  AS importo,
+                             COALESCE((d.v ->> 'forzata')::boolean, false) AS forzata
+                        FROM jsonb_array_elements(p_ripensamenti) WITH ORDINALITY AS e(v, ord)
+                        JOIN pagamenti.vendite_contabili_righe cr
+                          ON cr.contabile_id = p_contabile_id
+                         AND cr.id = CASE WHEN jsonb_typeof(e.v -> 'contabile_riga_id') = 'number'
+                                          THEN (e.v ->> 'contabile_riga_id')::bigint END
+                       CROSS JOIN LATERAL jsonb_array_elements(
+                                      CASE WHEN jsonb_typeof(e.v -> 'destinazioni') = 'array'
+                                           THEN e.v -> 'destinazioni' ELSE '[]'::jsonb END)
+                                  WITH ORDINALITY AS d(v, ord)
+                        JOIN vendite.fatture f
+                          ON f.id = CASE WHEN jsonb_typeof(d.v -> 'fattura_id') = 'number'
+                                         THEN (d.v ->> 'fattura_id')::bigint END
+                        LEFT JOIN vendite.fatture_scadenze s
+                          ON s.id = (d.v ->> 'scadenza_id')::bigint
+                         AND s.fattura_id = f.id
+                       WHERE d.v ->> 'tipo' = 'FATTURA'
+                         AND jsonb_typeof(d.v -> 'importo') = 'number'
+                         -- Una rata di un'altra fattura si salta, non diventa «senza rata».
+                         AND (d.v ->> 'scadenza_id' IS NULL OR s.id IS NOT NULL)
+                         AND COALESCE(script.fn_check_user_emittente_scope(
+                                 v_utente,
+                                 script.fn_resolve_emittente_fiscale_id('fattura', f.id)), false)
+                       ORDER BY e.ord, d.ord
+                  LOOP
+                      v_importo := v_dest.importo;
+
+                      -- Senza rata la capienza non si chiede, come nel guard; e chi e'
+                      -- gia' forzato l'ha gia' dichiarata.
+                      IF v_dest.scadenza_id IS NOT NULL AND v_dest.forzata IS FALSE THEN
+                          SELECT r.saldo, r.in_lavorazione
+                            INTO v_saldo, v_in_lavorazione
+                            FROM pagamenti.fn_get_saldi_rate_con_ipotesi(
+                                     ARRAY[v_dest.scadenza_id], NULL, v_ipotesi) r;
+
+                          v_residuo := COALESCE(v_saldo, 0) - COALESCE(v_in_lavorazione, 0);
+
+                          IF NOT COALESCE(pagamenti.fn_check_importo_in_capienza(v_importo, v_residuo), false) THEN
+                              contabile_riga_id := v_dest.riga_id;
+                              posizione         := v_dest.posizione;
+                              fattura_id        := v_dest.fattura_id;
+                              scadenza_id       := v_dest.scadenza_id;
+                              numero_rata       := v_dest.numero_rata;
+                              data_scadenza     := v_dest.data_scadenza;
+                              residuo           := v_residuo;
+                              importo           := v_importo;
+                              RETURN NEXT;
+                          END IF;
+                      END IF;
+
+                      v_ipotesi := v_ipotesi || jsonb_build_array(jsonb_build_object(
+                          'fattura_id',  v_dest.fattura_id,
+                          'scadenza_id', v_dest.scadenza_id,
+                          'importo',     v_importo));
+                  END LOOP;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pagamenti.fn_get_ripensamento_fuori_capienza(pagamenti.vendite_contabili.id%TYPE, jsonb) IS
+                  'Quali destinazioni di un ripensamento non troveranno spazio sulla loro rata: riceve lo stesso elenco di pagamenti.fn_ripensa_righe, non scrive niente, e restituisce una riga per destinazione, nominata dalla riga ripensata e dalla posizione nel suo elenco (da 1), con fattura, rata, residuo e importo. Serve dopo un E_RIGA_CONTABILE_CAPIENZA_SUPERATA del verbo, per forzare solo le destinazioni che lo chiedono. Segue l''ordine del verbo: prima gli storni di tutte le righe, poi le destinazioni una alla volta. Una destinazione senza spazio si conta come se occupasse la rata, perche'' al secondo tentativo entra forzata: cosi'' basta una conferma. Senza rata, o con la forzatura gia'' dichiarata, la capienza non si chiede. Non giudica il resto: una riga di un''altra distinta, una fattura fuori perimetro o una rata di un''altra fattura si saltano, e a rifiutarle e'' il verbo; un elenco vuoto dice solo che nessuna destinazione e'' senza spazio. La regola e'' pagamenti.fn_check_importo_in_capienza, lo spazio viene da pagamenti.fn_get_saldi_rate_con_ipotesi: le stesse del guard della rata, che resta il solo a fermare. DEFINER, con l''azione registra_distinta e il perimetro della distinta.';

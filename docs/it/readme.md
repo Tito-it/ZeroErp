@@ -1,6 +1,6 @@
 # ZeroERP
 
-> **Ultimo aggiornamento**: 10 dicembre 2026
+> **Ultimo aggiornamento**: 13 dicembre 2026
 
 **ERP open-source per aziende italiane, progettato con approccio DB-first e sviluppo concentrico.**
 
@@ -277,7 +277,8 @@ sono le sue trappole. Le guide, raggruppate per area:
   [conti bancari](guide/gestione-conti-bancari.md) ·
   [istanze utility](guide/gestione-delle-istanze-utility.md) ·
   [catasto delle istanze](guide/catasto-delle-istanze.md) ·
-  [unità di misura](guide/unita-di-misura.md) · [distinta dei kit](guide/distinta-dei-kit.md)
+  [unità di misura](guide/unita-di-misura.md) · [distinta dei kit](guide/distinta-dei-kit.md) ·
+  [magazzino](guide/gestione-magazzino.md)
 - **Incassi e pagamenti** — [modello contabile dei pagamenti](guide/gestione-dei-pagamenti.md)
   (centri di riscossione, contabili, movimenti, compensazioni, fondi fattura)
 - **Processi e orchestrazione** — [pratiche](guide/gestione-pratiche.md) e la sua

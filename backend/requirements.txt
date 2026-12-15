@@ -6,7 +6,7 @@
 #
 annotated-types==0.8.0
     # via pydantic
-anthropic==2.17.0
+anthropic==2.20.0
     # via -r ../requirements.in
 anyio==4.16.0
     # via
@@ -60,11 +60,11 @@ gunicorn==27.0.1
     # via -r ../requirements.in
 h11==0.16.0
     # via httpcore2
-httpcore2==2.18.0
+httpcore2==2.18.1
     # via httpx2
-httpx2==2.18.0
+httpx2==2.18.1
     # via anthropic
-idna==3.21
+idna==3.22
     # via
     #   anyio
     #   httpx2
@@ -92,9 +92,9 @@ pillow==13.0.0
     # via
     #   -r ../requirements.in
     #   weasyprint
-psycopg==3.3.9
+psycopg==3.3.10
     # via -r ../requirements.in
-psycopg-binary==3.3.9
+psycopg-binary==3.3.10
     # via -r ../requirements.in
 pycparser==3.12
     # via cffi
@@ -110,7 +110,7 @@ pyjwt==2.15.1
     # via
     #   -r ../requirements.in
     #   djangorestframework-simplejwt
-pyotp==2.12.4
+pyotp==2.12.5
     # via -r ../requirements.in
 pyphen==0.19.0
     # via weasyprint

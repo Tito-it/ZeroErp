@@ -1,0 +1,96 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL LOTTO E LA DISTINTA SONO DELLA STESSA AZIENDA:
+#   pagamenti.trgfn_vendite_contabili_lotti_guard_emittente
+#   Brief: brief-db-revisione-pagamenti §14.2 (giro 2a), S-B9.
+#
+#   Nessun controllo legava l'azienda del lotto a quella della distinta: la
+#   distinta di A si legava al lotto di B, anche invisibile. Dal giro 2a i legami
+#   li scrivono solo funzioni del proprietario (la tabella e' in sola lettura per
+#   l'app), dove nessuna policy nasconde il lotto: il guard e' l'unico presidio.
+#
+#   Legge lotto e distinta per id, fuori dalla riga che cambia. Chi scrive e' il
+#   proprietario, quindi la lettura non e' sotto la row security di nessuno.
+#   Fase a10, INSERT e UPDATE delle due chiavi.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pagamenti/20261213-08-create-trgfn-vendite-contabili-lotti-guard-emittente-mctit.yaml
+
+  - changeSet:
+      id: 20261213-08-create-trgfn-vendite-contabili-lotti-guard-emittente
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il guard che lega una distinta solo a un lotto della sua stessa azienda.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pagamenti.trgfn_vendite_contabili_lotti_guard_emittente()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $function$
+              -- Scopo: un legame fra distinta e lotto di fatturazione unisce due
+              --   oggetti della stessa azienda. Un lotto o una distinta che non
+              --   esistono li rifiuta prima il trigger generato dei padri (a09).
+              -- Uso: BEFORE INSERT OR UPDATE OF lotto_id, contabile_id FOR EACH ROW, fase a10.
+              DECLARE
+                  v_azienda_lotto     vendite.fatturazione_lotti.emittente_soggetto_ruolo_id%TYPE;
+                  v_azienda_distinta  pagamenti.vendite_contabili.emittente_soggetto_ruolo_id%TYPE;
+              BEGIN
+                  SELECT l.emittente_soggetto_ruolo_id
+                    INTO v_azienda_lotto
+                    FROM vendite.fatturazione_lotti l
+                   WHERE l.id = NEW.lotto_id;
+
+                  SELECT c.emittente_soggetto_ruolo_id
+                    INTO v_azienda_distinta
+                    FROM pagamenti.vendite_contabili c
+                   WHERE c.id = NEW.contabile_id;
+
+                  IF v_azienda_lotto IS DISTINCT FROM v_azienda_distinta THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          'pagamenti.trgfn_vendite_contabili_lotti_guard_emittente',
+                          'E_CONTABILE_LOTTO_ALTRA_AZIENDA',
+                          jsonb_build_object(
+                              'contabile_id',          NEW.contabile_id,
+                              'lotto_id',              NEW.lotto_id,
+                              'emittente_lotto',       v_azienda_lotto,
+                              'emittente_distinta',    v_azienda_distinta),
+                          NULL::uuid,
+                          NEW.contabile_id::text,
+                          NEW.lotto_id::text);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pagamenti.trgfn_vendite_contabili_lotti_guard_emittente() IS
+                  'Guard del legame fra distinta contabile e lotto di fatturazione (BEFORE INSERT OR UPDATE OF lotto_id, contabile_id, fase a10): il lotto e la distinta devono avere la stessa azienda emittente, altrimenti E_CONTABILE_LOTTO_ALTRA_AZIENDA, classe TECNICO (nessun gesto dell''operatore scrive un legame: lo scrivono le funzioni del proprietario). Il legame lo scrivono solo funzioni del proprietario, dove nessuna policy nasconde il lotto: questo guard e'' l''unico presidio dell''azienda del legame.';
+
+              DROP TRIGGER IF EXISTS trg_vendite_contabili_lotti_a10_guard_emittente_ins_upd ON pagamenti.vendite_contabili_lotti;
+              CREATE TRIGGER trg_vendite_contabili_lotti_a10_guard_emittente_ins_upd
+                  BEFORE INSERT OR UPDATE OF lotto_id, contabile_id ON pagamenti.vendite_contabili_lotti
+                  FOR EACH ROW EXECUTE FUNCTION pagamenti.trgfn_vendite_contabili_lotti_guard_emittente();
+
+              COMMENT ON TRIGGER trg_vendite_contabili_lotti_a10_guard_emittente_ins_upd ON pagamenti.vendite_contabili_lotti IS
+                  'La distinta si lega solo a un lotto della sua azienda: pagamenti.trgfn_vendite_contabili_lotti_guard_emittente.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_vendite_contabili_lotti_a10_guard_emittente_ins_upd ON pagamenti.vendite_contabili_lotti;
+              DROP FUNCTION IF EXISTS pagamenti.trgfn_vendite_contabili_lotti_guard_emittente();

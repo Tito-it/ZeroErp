@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_available_actions_trasferimento()`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 13 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -23,13 +23,6 @@ chiave in più si sdoppia l'involucro, non la regola.
 
 `NULL` se il documento non si legge: il 404 lo dà il backend sulla testata. `STABLE` e
 `SECURITY INVOKER`, eseguibile dall'applicazione come le gemelle.
-
----
-
-### ⚠️ Che cosa oggi non copre
-
-Il backend non conosce ancora la famiglia del trasferimento: oggi questa capability non la legge
-nessuno.
 
 ---
 

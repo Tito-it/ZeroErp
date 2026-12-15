@@ -22,6 +22,21 @@
 //    di perimetro, e finche' non arriva la lista aspetta (`useListaStoreCore`).
 //    ⚠️ Lo store lo chiama `padreId`: `createListaStore(id, { fetchPage,
 //    parentField: 'padreId' })`, con `emittenteParam` se il padre e' composto.
+// ⭐ PADRE A PIU' PARTI NEL PATH (2026-12-14, R-C2 di piano-migrazione-
+//    primevue-5, ok Tid). `parentId` puo' essere un OGGETTO, una parte per
+//    chiave — `{ definizioneId, stepId }` —, e le chiavi sono i nomi delle
+//    parti nello store (`parentField: ['definizioneId', 'stepId']`). La forma
+//    (valore o oggetto) si decide alla nascita della shell.
+// ⭐ IL PADRE SENZA EMITTENTE (stessa data). Con `conEmittente`, un padre che
+//    un emittente suo non ce l'ha (l'edizione preset di un workflow) passa
+//    `PADRE_SENZA_EMITTENTE` (`useListaStoreCore`): al posto dell'emittente
+//    viaggia il segnale del padre senza emittente, sui dati e sulla config, e
+//    il cancello di perimetro non chiede una scelta che non filtrerebbe niente.
+// ⭐ LA SELEZIONE (stessa data). Con `selezionabile` il clic su una voce la
+//    SELEZIONA (`v-model:selezionata`) invece di aprirne il form, anche in sola
+//    lettura: e' la lista che guida un dettaglio sotto (gli step di
+//    un'edizione, i cui figli seguono lo step scelto). La modifica passa allora
+//    dalle azioni di riga, con `apriRiga` dell'expose.
 //
 // Slot:
 //   #form="{ riga, mode, onSaved, onCancel, registra }" → il form della voce
@@ -38,6 +53,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import InputText from 'primevue/inputtext'
 import { useDrawerTabLista } from '../composables/useDrawerTabLista'
+import { PADRE_SENZA_EMITTENTE } from '../composables/useListaStoreCore'
 import { useFormInline } from '../composables/useFormInline'
 import { unisciFotografie } from '../composables/useDrawerFormPreserve'
 import DrawerTabLista from './DrawerTabLista.vue'
@@ -53,11 +69,13 @@ const props = defineProps({
   // Lo store-lista della voce, con `parentField` (uno per istanza o per sede).
   store: { type: Object, required: true },
   // L'id del padre nel path. `null` = nessun padre (la lista si azzera).
-  parentId: { type: [Number, String], default: null },
+  // Un oggetto = padre a piu' parti nel path (vedi la testata).
+  parentId: { type: [Number, String, Object], default: null },
   // Il padre e' composto (lista col perimetro dell'emittente).
   conEmittente: { type: Boolean, default: false },
   // L'emittente del padre (PK): lasciapassare del cancello di perimetro.
-  emittenteFiscaleId: { type: Number, default: null },
+  // `PADRE_SENZA_EMITTENTE` = il padre un emittente suo non ce l'ha.
+  emittenteFiscaleId: { type: [Number, Symbol], default: null },
   // Le voci si scrivono: governa «Nuovo» e il clic che apre la modifica.
   isModificabile: { type: Boolean, default: true },
   // (riga) => boolean: QUESTA voce si scrive? Su una lista che si modifica puo'
@@ -71,8 +89,37 @@ const props = defineProps({
   dataKey: { type: String, default: 'id' },
   // (riga) => actions[]: le azioni di riga del dominio (kebab).
   rowActions: { type: Function, default: () => [] },
+  // Il clic seleziona la voce (`v-model:selezionata`) invece di aprirla.
+  selezionabile: { type: Boolean, default: false },
+  selezionata: { type: Object, default: null },
 })
-const emit = defineEmits(['changed', 'form-aperto'])
+const emit = defineEmits(['changed', 'form-aperto', 'update:selezionata'])
+
+// Il padre a piu' parti: la forma si legge alla nascita (vedi la testata).
+const padreAPezzi = props.parentId !== null && typeof props.parentId === 'object'
+// La chiave del padre per la macchina del form: un primitivo, perche' un
+// oggetto nuovo a ogni render chiuderebbe il form a ogni render.
+function chiavePadre() {
+  if (!padreAPezzi) return props.parentId
+  const parti = Object.values(props.parentId ?? {})
+  return parti.every((v) => v != null) ? parti.join('/') : null
+}
+// Le parti del padre per lo scaffolding: una per chiave, piu' l'emittente.
+function partiDelPadre() {
+  const parti = padreAPezzi
+    ? Object.fromEntries(Object.keys(props.parentId).map((k) => [k, () => props.parentId?.[k] ?? null]))
+    : { padreId: () => props.parentId }
+  if (props.conEmittente) parti.emittenteId = () => props.emittenteFiscaleId
+  return parti
+}
+// Il lasciapassare della configurazione: un emittente vero, oppure
+// `PADRE_SENZA_EMITTENTE`, che la config traduce nel segnale del padre senza
+// emittente (`getListaConfig`). Ogni altro valore (l'attesa) non passa niente.
+const emittenteEsplicito = computed(() => {
+  if (!props.conEmittente) return null
+  const e = props.emittenteFiscaleId
+  return typeof e === 'number' || e === PADRE_SENZA_EMITTENTE ? e : null
+})
 
 // La fotografia del form della voce: il form si registra con `:ref`.
 const formVoce = ref(null)
@@ -85,17 +132,30 @@ const {
   formMode, rigaInModifica, formAperto,
   apriRiga, chiudiForm, ancoraForm, azioneNuovaRiga,
 } = useFormInline({
-  padre: () => props.parentId,
+  padre: chiavePadre,
   puoModificare: () => props.isModificabile,
   confermaCambio: (procedi) => fotografia.chiudiConConferma(procedi),
 })
 // Le voci che il clic apre: nessuna in sola lettura, altrimenti quelle non
-// ferme. Una voce ferma non deve nemmeno sembrare cliccabile.
-const righeCliccabili = computed(() => (props.isModificabile ? props.rigaModificabile : false))
-// Scopo: il clic su una voce: apre il form, se quella voce si scrive.
+// ferme. Una voce ferma non deve nemmeno sembrare cliccabile. Con la selezione
+// il clic vale su ogni voce, anche in sola lettura.
+const righeCliccabili = computed(() => {
+  if (props.selezionabile) return true
+  return props.isModificabile ? props.rigaModificabile : false
+})
+// Scopo: il clic su una voce: la seleziona, oppure apre il form se si scrive.
 function onRowClick(riga) {
+  if (props.selezionabile) {
+    emit('update:selezionata', riga)
+    return
+  }
   if (props.rigaModificabile(riga)) apriRiga(riga)
 }
+// La voce evidenziata: quella nel form, altrimenti quella selezionata.
+const rigaAttiva = computed(
+  () => rigaInModifica.value?.[props.dataKey]
+    ?? (props.selezionabile ? props.selezionata?.[props.dataKey] ?? null : null),
+)
 watch(formAperto, (aperto) => emit('form-aperto', aperto))
 // ⚠️ Smontata a form aperto il watch non scatta piu': il drawer resterebbe
 //    col suo footer nascosto alla riapertura.
@@ -107,10 +167,7 @@ const {
   searchText, onPage, onSort, paginatorProps, tablePage,
   listaRef, dirty, onConfigLoaded, pageActions, perimetroBloccato, reloadAll,
 } = useDrawerTabLista(props.store, {
-  parentId: props.conEmittente
-    ? { padreId: () => props.parentId, emittenteId: () => props.emittenteFiscaleId }
-    : () => props.parentId,
-  parentField: 'padreId',
+  parentId: partiDelPadre(),
   // «Nuovo» fra le azioni della lista: sparisce a form aperto (BB).
   extraActions: () => [
     azioneNuovaRiga({
@@ -154,6 +211,12 @@ defineExpose({
   cambiata,
   chiudiForm,
   formAperto,
+  // Per chi apre una voce da fuori (le azioni di riga di una lista con la
+  // selezione) e per chi lega il suo form alla macchina della shell
+  // (`useEditableCollection`, attraverso `CollectionEditorPanel`).
+  apriRiga,
+  formMode,
+  rigaInModifica,
   // D-13: le modifiche della voce aperta, per l'uscita dal drawer.
   modificato: fotografia.modificato,
   chiudiConConferma: fotografia.chiudiConConferma,
@@ -167,7 +230,7 @@ defineExpose({
       :codice="codice"
       :store="store"
       :data-key="dataKey"
-      :emittente-esplicito="conEmittente ? emittenteFiscaleId : null"
+      :emittente-esplicito="emittenteEsplicito"
       :rows="store.items"
       :total="store.totalRecords"
       :loading="store.loading"
@@ -178,7 +241,7 @@ defineExpose({
       :page-actions="pageActions"
       :dirty="dirty"
       :perimetro-bloccato="perimetroBloccato"
-      :riga-attiva="rigaInModifica?.[dataKey] ?? null"
+      :riga-attiva="rigaAttiva"
       :righe-cliccabili="righeCliccabili"
       @page="onPage"
       @sort="onSort"

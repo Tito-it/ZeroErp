@@ -25,8 +25,13 @@ from rest_framework.request import Request
 #    sostituisce anche qui.
 from apps.core.db import _helpers as db_helpers
 from apps.core.services.error_manager import ErrorManager
+from apps.core.services.service_errors import ServiceError
 from apps.ui.db.ui_repository import UiRepository
-from apps.ui.services.lista_export_service import EXPORT_MAX_ROWS, ListaExportService
+from apps.ui.services.lista_export_service import (
+    E_EXPORT_FAILED,
+    EXPORT_MAX_ROWS,
+    ListaExportService,
+)
 from apps.ui.services.ui_service import UiService
 
 _FORMATI_AMMESSI = ("csv", "xlsx")
@@ -116,15 +121,40 @@ def build_export_response(
     metadata = UiRepository().list_colonne_by_codice(lista_codice)
     colonne = ListaExportService.select_colonne_visibili_da_config(config, metadata)
 
-    body, content_type, filename = ListaExportService().render(
-        lista_codice=lista_codice,
-        colonne=colonne,
-        righe=results,
-        filtri_applicati=filtri_export_con_ricerca(
-            request, lista_codice=lista_codice, filtri_applicati=filtri_applicati,
-        ),
-        formato=fmt,
+    filtri_file = filtri_export_con_ricerca(
+        request, lista_codice=lista_codice, filtri_applicati=filtri_applicati,
     )
+    # ⭐ Il render che fallisce esce col codice dell'export (`E_UI_EXPORT_FAILED`,
+    #    500, classe TECNICO), non col 500 generico del middleware: e' cio' che
+    #    `api.md` §Export liste promette (R-C di
+    #    brief-db-codici-errore-doppioni-e-orfani, 2026-12-14). La forma e'
+    #    quella del render documentale (`render_service`, E_DOCUMENTI_RENDER_FAILED).
+    # ⚠️ Solo il render: config e colonne hanno i loro codici, e un
+    #    `ServiceError` del renderer (formato, limite) esce col suo.
+    try:
+        body, content_type, filename = ListaExportService().render(
+            lista_codice=lista_codice,
+            colonne=colonne,
+            righe=results,
+            filtri_applicati=filtri_file,
+            formato=fmt,
+        )
+    except ServiceError:
+        raise
+    except Exception as exc:
+        # ⭐ Il traceback lo scrive il middleware (`exception_to_error_response`):
+        #    E_UI_EXPORT_FAILED e' di classe TECNICO, quindi ERROR con lo stack,
+        #    e `cause=exc` porta il guasto del render nella catena. Fino a R-D-3
+        #    (2026-12-14) qui c'era una riga ERROR scritta a mano, perche' il
+        #    middleware trattava da tecnici solo tre codici.
+        ErrorManager.raise_error(
+            code=E_EXPORT_FAILED,
+            message="Generazione export non riuscita.",
+            detail=f"{type(exc).__name__}: {exc}",
+            context={"lista_codice": lista_codice, "formato": fmt},
+            function_name="ui.export_helpers.build_export_response",
+            cause=exc,
+        )
 
     response = HttpResponse(body, content_type=content_type)
     response["Content-Disposition"] = f'attachment; filename="{filename}"'

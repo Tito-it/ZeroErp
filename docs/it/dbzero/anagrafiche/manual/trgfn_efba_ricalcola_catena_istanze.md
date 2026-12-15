@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_efba_ricalcola_catena_istanze`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -14,6 +14,7 @@
 >
 > * [anagrafiche.fn_prendi_lucchetti_catena](/dbzero/anagrafiche/funzioni/fn_prendi_lucchetti_catena) — prende più lucchetti in ordine
 > * [anagrafiche.fn_chiave_lucchetto_catena_chiave](/dbzero/anagrafiche/funzioni/fn_chiave_lucchetto_catena_chiave) — la chiave del lucchetto di una chiave del cliente manuale
+> * [anagrafiche.fn_lucchetti_catena_clienti_istanza](/dbzero/anagrafiche/funzioni/fn_lucchetti_catena_clienti_istanza) — le chiavi dei lucchetti dei clienti di un'istanza
 > * [anagrafiche.fn_ricalcola_catena_istanze_chiave](/dbzero/anagrafiche/funzioni/fn_ricalcola_catena_istanze_chiave) — la catena di una chiave del cliente manuale
 > * [anagrafiche.fn_ricalcola_catena_dell_istanza](/dbzero/anagrafiche/funzioni/fn_ricalcola_catena_dell_istanza) — sceglie il perimetro dall'istanza
 > * [script.fn_get_ba_emittente_sr_id_installazione](/dbzero/script/funzioni/fn_get_ba_emittente_sr_id_installazione) — l'azienda del billing account per l'installazione
@@ -45,8 +46,10 @@ ricalcolata senza di loro, e quella in cui entrano con loro.
 * Per ogni cliente del billing account su un'istanza fittizia ricalcola la chiave con l'azienda di prima e
   la catena della sua istanza, che sta ora nella chiave nuova.
 
-Prende prima, e in ordine, i lucchetti delle due chiavi di ogni cliente: due billing account che si
-scambiano l'azienda non si aspettano a vicenda.
+Prende prima, e in ordine, tutti i lucchetti dell'istruzione: le due chiavi di ogni cliente (quella che lascia e
+quella in cui entra) e le chiavi di tutti i clienti delle sue istanze fittizie
+(`anagrafiche.fn_lucchetti_catena_clienti_istanza`), che il ricalcolo dell'istanza riprende anche quando sono di un
+altro billing account. Due billing account che si scambiano l'azienda non si aspettano a vicenda.
 
 ---
 
@@ -66,11 +69,15 @@ Nessuno suo: quelli delle funzioni del ricalcolo.
 ### Test
 
 * `db/pgtap/anagrafiche/test-catena-istanze-v1.sql` (25) — il billing account di un cliente manuale passa all'altra azienda: la sua istanza esce dalla catena di prima.
+* `db/pgtap/anagrafiche/test-catena-lucchetti-prima-v1.sql` (6) — fra i suoi lucchetti ci sono le chiavi dei clienti
+  delle sue istanze.
 
 ---
 
 ### Note di migrazione
 
+* 2026-12-15 — fra i lucchetti presi prima entrano le chiavi di tutti i clienti delle istanze fittizie del billing
+  account, non solo quelle dei suoi clienti.
 * 2026-12-01 — la catena si ricalcola intera, da tutte le righe del perimetro, e prende il posto del
   calcolo del solo anello toccato (`trgfn_clienti_set_parent_istanza`, ritirata).
 

@@ -38,7 +38,14 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_utility_aperte_iscrizione(p_emittente_soggetto_ruolo_id bigint)
-IS 'Le utility che un''azienda apre a chi si iscrive da se'' dalle sue porte (anagrafiche.emittenti_fiscali_utilities.aperta_iscrizione), in ordine di descrizione: nessuna riga vuol dire iscrizione chiusa, una sola e'' l''utility del conto senza scelta. Nessuna chiede il PDP, per i guard della riga e dell''utility. Azienda NULL o non positiva: E_SCRIPT_CHIAMATA_NON_VALIDA. Si chiama anche da una sessione senza utente, come il modulo d''iscrizione, dopo script.fn_porta_dell_indirizzo.';
+IS 'Le utility che un''azienda apre a chi si iscrive da se'' dalle sue porte
+(anagrafiche.emittenti_fiscali_utilities.aperta_iscrizione), in ordine di descrizione: nessuna riga vuol
+dire iscrizione chiusa, una sola e'' l''utility del conto senza scelta. Nessuna chiede il PDP, per i guard
+della riga e dell''utility. Azienda NULL o non positiva: E_SCRIPT_CHIAMATA_NON_VALIDA. Si chiama anche da
+una sessione senza utente, dopo script.fn_porta_dell_indirizzo. Resta eseguibile dall''app: la legge il
+modulo d''iscrizione della porta per proporre le utility prima che la domanda esista, e la legge
+anagrafiche.fn_registra_iscrizione per giudicare la scelta. Gira coi diritti di chi la chiama e non da''
+dati di clienti.';
 ```
 
 </div>

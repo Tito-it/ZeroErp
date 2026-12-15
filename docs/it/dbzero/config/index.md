@@ -123,6 +123,7 @@ search:
 - [tipi_tariffe_ee](tabelle/tipi_tariffe_ee.md) — (rev 2026-08-21)
 - [tipi_titolo_iva](tabelle/tipi_titolo_iva.md) — (rev 2026-08-29 — tabella nata il 2026-08-29)
 - [tipi_titolo_iva_tipi_soggetto_dettaglio](tabelle/tipi_titolo_iva_tipi_soggetto_dettaglio.md)
+- [tipi_token_monouso](tabelle/tipi_token_monouso.md) — La tabella **`config.tipi_token_monouso`** elenca i **tipi di token monouso**: ogni token di `config.token_monouso` ha un tipo di questo elenco. Per ogni tipo dice le due cose che i verbi gli chiedono: se è il link dell'invito di una veste, e se la richiesta di reset della password lo spegne.
 - [tipi_ubicazione](tabelle/tipi_ubicazione.md) — (rev 2026-08-21)
 - [tipi_utenze](tabelle/tipi_utenze.md) — (rev 2026-08-21)
 - [titoli_cortesia](tabelle/titoli_cortesia.md) — * **Uniformare i titoli**     Gestire centralmente i titoli di cortesia per tutti i soggetti/contatti, evitando discrepanze tra form, report e stampe.
@@ -197,6 +198,7 @@ search:
 - [trgfn_regioni_guard_sigla_province](funzioni/trgfn_regioni_guard_sigla_province.md)
 - [trgfn_regioni_normalize](funzioni/trgfn_regioni_normalize.md) — (latest review 15-01-26) * **Impostare valori di default** per campi mancanti in `config.regioni` (ad esempio, assegnare `stato_id` da `config.stati` se `NEW.stato_id` è `NULL`). * **Pulire e normalizzare** ulteriori campi (es. trimming, uppercasing) seguendo le regole di business.
 - [trgfn_sorgenti_normalize](funzioni/trgfn_sorgenti_normalize.md) — (latest review 29-03-2026) La trigger function `config.trgfn_sorgenti_normalize()` normalizza il campo `codice_interno` delle sorgenti applicative, portandolo in formato uniforme prima del salvataggio.
+- [trgfn_stati_cliente_guard_fornitura_in_uso](funzioni/trgfn_stati_cliente_guard_fornitura_in_uso.md) — Guard `BEFORE UPDATE OF fornitura` (fase `a05`, solo quando il valore cambia) di `config.stati_cliente`. La colonna `fornitura` dice se un cliente nello stato è o è stato una fornitura, e da lei dipendono la chiave del cliente manuale e la catena delle istanze. Si corregge finché nessun cliente è nello stato; dopo, cambiarla rifarebbe quelle regole anche per i clienti già lì, senza che nessuno le rigiudichi.
 - [trgfn_stati_doc_fiscale_chiude_lotto_guard](funzioni/trgfn_stati_doc_fiscale_chiude_lotto_guard.md) — (latest review 29-03-2026) La trigger function `config.trgfn_stati_doc_fiscale_chiude_lotto_guard()` garantisce che il flag `chiude_lotto` in `config.stati_doc_fiscale` abbia cardinalita` **esattamente uno**: nel catalogo deve esistere sempre e solo una riga con `chiude_lotto = true`.
 - [trgfn_stati_doc_guard_esito_verdetto](funzioni/trgfn_stati_doc_guard_esito_verdetto.md) — (rev 2026-08-21)
 - [trgfn_stradario_generale_normalize](funzioni/trgfn_stradario_generale_normalize.md) — (latest review 30-12-25) Normalizzare automaticamente l'indirizzo dello stradario generale, combinando il prefisso toponomastico con la descrizione della via.

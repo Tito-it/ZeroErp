@@ -1,0 +1,54 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# «UNA DISTINTA PUO' NASCERE IN QUESTO STATO?» sta nel catalogo
+#   pagamenti.vendite_contabili_stati.nascita_ammessa boolean NOT NULL DEFAULT false
+#   Brief: brief-db-revisione-pagamenti §14.2 (giro 2a), Q6 (a), S-A11, S-B10.
+#
+#   Una distinta oggi nasce in qualunque stato: CHIUSA senza registrazione,
+#   ANNULLATA senza essere mai esistita. La nascita ha piu' di uno stato legittimo
+#   (BOZZA per chi digita, VALIDATA per la distinta prodotta dal sistema), quindi
+#   non basta lo stato iniziale unico degli altri domini: e' una proprieta' dello
+#   stato, una risposta per stato, come is_registrabile e righe_lavorabili.
+#
+#   Il valore sta nel CSV vendite_contabili_stati.csv (mirror 20260821-30): true su
+#   BOZZA e VALIDATA. Lo legge il guard di nascita (20_code, numero successivo).
+#   Default false, fail-closed: uno stato nuovo non accoglie nascite finche' il
+#   CSV non lo dice.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/pagamenti/20261213-04-alter-vendite-contabili-stati-add-nascita-ammessa-mctit.yaml
+
+  - changeSet:
+      id: 20261213-04-alter-vendite-contabili-stati-add-nascita-ammessa
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        La bandiera nascita_ammessa sul catalogo degli stati della distinta: in quali stati una
+        distinta puo' nascere. Default false, fail-closed; il valore dal CSV del catalogo.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE pagamenti.vendite_contabili_stati
+                ADD COLUMN IF NOT EXISTS nascita_ammessa boolean NOT NULL DEFAULT false;
+
+              COMMENT ON COLUMN pagamenti.vendite_contabili_stati.nascita_ammessa IS
+                'Una distinta puo'' nascere in questo stato? Vero su BOZZA (la distinta che l''operatore digita) e su VALIDATA (la distinta prodotta dal sistema, che nasce gia'' completa); falso sugli altri, che si raggiungono solo con una transizione. Lo legge pagamenti.trgfn_vendite_contabili_guard_nascita, che rifiuta la nascita in uno stato senza la bandiera con E_CONTABILE_NASCITA_NON_AMMESSA. Default false: uno stato nuovo non accoglie nascite finche'' il catalogo non lo dice.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Il guard di nascita la legge: si torna indietro dopo di lui.
+              ALTER TABLE pagamenti.vendite_contabili_stati
+                DROP COLUMN IF EXISTS nascita_ammessa;

@@ -3,7 +3,7 @@
 -- pgTAP test per Zero ERP
 -- Test: annullare un RIPORTO confermato fa cadere il fondo che aveva creato
 --
--- Elenco test (plan 14):
+-- Elenco test (plan 13):
 --  1) Riferimenti minimi presenti, e la fattura di partenza e' sovra-incassata
 --  2) Il RIPORTO confermato ha creato il suo fondo, e nasce ASSEGNATO
 --  3) Il predicato dice SISTEMAZIONE_ATTIVA: la FK detta PRIMA che scatti
@@ -18,7 +18,8 @@
 -- 10) ⭐ Il composito dell'esito cade INTERO
 -- 11) ⭐ ...ma la memoria di quando era stato eseguito resta nel meta
 -- 12) Una COMPENSAZIONE confermata non si annulla, e il rifiuto e' UN ALTRO
--- 13) Assert finale cleanup
+-- 13) Assert finale cleanup — ⚠️ ritirato il 2026-12-14: il movimento e' immutabile e il
+--     ROLLBACK basta
 --
 -- Scopo:
 --  - ⭐ i test 5, 6 e 7 presidiano la parola «chirurgico»: il varco di G-4 apre
@@ -49,6 +50,12 @@
 BEGIN;
 
 -- ⚠️ 2. CONTESTO APPLICATIVO: si gira come gira l'applicazione.
+--   Gli atti nascono dal verbo pagamenti.fn_crea_sistemazione; il movimento a
+--   mano e le modifiche dirette che il guard deve rifiutare (5, 6, 7, 7b)
+--   passano dalla fixture dbops.fn_pgtap_scrivi_pagamenti: l'app legge
+--   soltanto quelle tabelle. Niente pulizia: il ROLLBACK basta (rev
+--   2026-12-14, giro 2b di brief-db-revisione-pagamenti: il movimento e'
+--   immutabile, anche per il proprietario).
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
 -- ⭐ rev 2026-11-25 (brief-db-porte-aperte-dalla-sola-guc, giro 8 + 1-7): l'annullo della sistemazione e il gesto sul fondo sono
@@ -63,7 +70,7 @@ END $perm$;
 -- ⚠️ 3. VINCOLI DIFFERITI.
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(14);
+SELECT plan(13);
 
 -- ============================================================
 -- Fixture — due fatture dello stesso cliente, la prima sovra-incassata
@@ -132,10 +139,14 @@ SELECT fattura_id AS id FROM tmp_dest_bb;
 
 -- ⭐ Il sovra-incasso: duecento su una fattura da cento. Da qui l'eccedenza e'
 --   di cento, e le sistemazioni hanno di che confermarsi.
-INSERT INTO pagamenti.vendite_movimenti
-    (fattura_id, billing_account_id, data_effettiva, data_registrazione, importo, meta)
-SELECT (SELECT id FROM tmp_origine), r.billing_account_id, script.fn_data_operativa(), script.fn_data_operativa(), 200.00,
-       jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
+--   Il movimento a mano lo scrive la fixture: l'app legge soltanto vendite_movimenti.
+SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_movimenti',
+           jsonb_build_object('fattura_id', (SELECT id FROM tmp_origine),
+                              'billing_account_id', r.billing_account_id,
+                              'data_effettiva', script.fn_data_operativa(),
+                              'data_registrazione', script.fn_data_operativa(),
+                              'importo', 200.00,
+                              'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))))
   FROM tmp_refs r;
 
 SELECT ok(
@@ -151,18 +162,8 @@ SELECT ok(
 -- Il RIPORTO: si decide, si conferma, e nasce il fondo
 -- ============================================================
 CREATE TEMP TABLE tmp_riporto AS
-WITH ins AS (
-  INSERT INTO pagamenti.sistemazioni
-      (destinazione, importo, cliente_soggetto_ruolo_id, emittente_soggetto_ruolo_id,
-       fattura_origine_id, fattura_destinazione_id, motivo, meta)
-  SELECT 'RIPORTO', 30, r.cliente_sr, r.emittente_sr,
-         (SELECT id FROM tmp_origine), (SELECT id FROM tmp_destinazione),
-         'riporto di prova',
-         jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
-    FROM tmp_refs r
-  RETURNING id
-)
-SELECT id AS atto_id FROM ins;
+SELECT pagamenti.fn_crea_sistemazione((SELECT id FROM tmp_origine), 'RIPORTO', 30,
+                                      (SELECT id FROM tmp_destinazione), 'riporto di prova') AS atto_id;
 
 -- ⚠️ Il VERBO in un'istruzione SEPARATA dall'asserzione.
 SELECT * FROM pagamenti.fn_conferma_sistemazione((SELECT atto_id FROM tmp_riporto));
@@ -203,7 +204,8 @@ SELECT throws_like(
 -- ============================================================
 -- L'asse dello STATO: senza annullamento non c'e' varco, e ogni modifica cade.
 SELECT throws_ok(
-  format($sql$UPDATE pagamenti.sistemazioni SET importo = 40 WHERE id = %s$sql$,
+  format($sql$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.sistemazioni',
+                 '{"importo": 40}'::jsonb, jsonb_build_object('id', %s))$sql$,
          (SELECT atto_id FROM tmp_riporto)),
   'P0001', NULL,
   '5) ⚠️ Il varco non e'' un''apertura: da solo, l''importo resta immutabile'
@@ -218,18 +220,18 @@ SELECT throws_ok(
 --   rifiutarlo basta l'asse dello stato). Lo ha detto la prova di mutazione, non
 --   il ragionamento.
 SELECT throws_ok(
-  format($sql$UPDATE pagamenti.sistemazioni
-                 SET stato = 'ANNULLATA', importo = 40,
-                     data_esecuzione = NULL, user_esecuzione = NULL,
-                     fondo_source_id = NULL
-               WHERE id = %s$sql$,
+  format($sql$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.sistemazioni',
+                 '{"stato": "ANNULLATA", "importo": 40, "data_esecuzione": null,
+                   "user_esecuzione": null, "fondo_source_id": null}'::jsonb,
+                 jsonb_build_object('id', %s))$sql$,
          (SELECT atto_id FROM tmp_riporto)),
   'P0001', NULL,
   '6) ⭐ ...e nemmeno INSIEME all''annullamento: e'' l''asse delle COLONNE'
 );
 
 SELECT throws_ok(
-  format($sql$UPDATE pagamenti.sistemazioni SET stato = 'BOZZA' WHERE id = %s$sql$,
+  format($sql$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.sistemazioni',
+                 '{"stato": "BOZZA"}'::jsonb, jsonb_build_object('id', %s))$sql$,
          (SELECT atto_id FROM tmp_riporto)),
   'P0001', NULL,
   '7) ⚠️ ...e da CONFERMATA non si torna in BOZZA'
@@ -240,7 +242,8 @@ SELECT throws_ok(
 --   inesistente in a09: risponde l'atto, col suo codice.
 SELECT is(
   dbops.fn_pgtap_codice_errore(format(
-    $sql$UPDATE pagamenti.sistemazioni SET fattura_destinazione_id = -1 WHERE id = %s$sql$,
+    $sql$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.sistemazioni',
+             '{"fattura_destinazione_id": -1}'::jsonb, jsonb_build_object('id', %s))$sql$,
     (SELECT atto_id FROM tmp_riporto))),
   'E_SISTEMAZIONE_IMMUTABILE',
   '7b) un atto CONFERMATO con una chiave inesistente: parla l''atto terminale (a05), prima della chiave'
@@ -293,18 +296,8 @@ SELECT ok(
 --   il suo conto: la regola in prova e' la stessa (G-5 li tratta insieme) e la
 --   fixture piu' leggera e' quella che ha meno modi di rompersi per altro.
 CREATE TEMP TABLE tmp_compensazione AS
-WITH ins AS (
-  INSERT INTO pagamenti.sistemazioni
-      (destinazione, importo, cliente_soggetto_ruolo_id, emittente_soggetto_ruolo_id,
-       fattura_origine_id, fattura_destinazione_id, motivo, meta)
-  SELECT 'COMPENSAZIONE', 20, r.cliente_sr, r.emittente_sr,
-         (SELECT id FROM tmp_origine), (SELECT id FROM tmp_destinazione),
-         'compensazione di prova',
-         jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
-    FROM tmp_refs r
-  RETURNING id
-)
-SELECT id AS atto_id FROM ins;
+SELECT pagamenti.fn_crea_sistemazione((SELECT id FROM tmp_origine), 'COMPENSAZIONE', 20,
+                                      (SELECT id FROM tmp_destinazione), 'compensazione di prova') AS atto_id;
 
 SELECT * FROM pagamenti.fn_conferma_sistemazione((SELECT atto_id FROM tmp_compensazione));
 
@@ -315,18 +308,6 @@ SELECT throws_like(
          (SELECT atto_id FROM tmp_compensazione)),
   '%distinta contabile%',
   '12) Una COMPENSAZIONE confermata non si annulla, e il rifiuto nomina la distinta'
-);
-
--- ============================================================
--- Cleanup
--- ============================================================
-DELETE FROM pagamenti.vendite_movimenti m
- WHERE m.fattura_id = (SELECT id FROM tmp_origine);
-
-SELECT ok(
-  NOT EXISTS (SELECT 1 FROM pagamenti.vendite_movimenti m
-               WHERE m.fattura_id = (SELECT id FROM tmp_origine)),
-  '13) Cleanup completato'
 );
 
 SELECT * FROM finish();

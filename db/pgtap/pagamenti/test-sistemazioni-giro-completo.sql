@@ -42,6 +42,9 @@
 BEGIN;
 
 -- ⚠️ 2. CONTESTO APPLICATIVO: si gira come gira l'applicazione.
+--   Gli atti nascono dal verbo pagamenti.fn_crea_sistemazione, come dalla
+--   maschera; il movimento a mano e la modifica dell'atto terminale (8), che
+--   nessun verbo scrive, passano dalla fixture dbops.fn_pgtap_scrivi_pagamenti.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
 -- ⭐ rev 2026-11-25 (brief-db-porte-aperte-dalla-sola-guc, giro 8 + 1-7): l'annullo della sistemazione e'
@@ -100,10 +103,13 @@ SELECT a.fattura_id                  AS fattura_a,
 
 -- ⭐ Il sovra-incasso: cento euro piu' del totale. Da qui in poi la fattura
 --   compare nell'elenco delle eccedenze.
-INSERT INTO pagamenti.vendite_movimenti
-    (fattura_id, billing_account_id, data_effettiva, data_registrazione, importo, meta)
-SELECT r.fattura_a, r.ba_a, script.fn_data_operativa(), script.fn_data_operativa(), r.totale_a + 100,
-       jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
+--   Il movimento a mano lo scrive la fixture: l'app legge soltanto vendite_movimenti.
+SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_movimenti',
+           jsonb_build_object('fattura_id', r.fattura_a, 'billing_account_id', r.ba_a,
+                              'data_effettiva', script.fn_data_operativa(),
+                              'data_registrazione', script.fn_data_operativa(),
+                              'importo', r.totale_a + 100,
+                              'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))))
   FROM tmp_ref r;
 
 SELECT ok(
@@ -133,16 +139,9 @@ SELECT is(
 -- 3. Un atto in bozza si conta, e la riga NON sparisce
 -- ============================================================
 CREATE TEMP TABLE tmp_atto AS
-WITH ins AS (
-  INSERT INTO pagamenti.sistemazioni
-      (destinazione, importo, cliente_soggetto_ruolo_id, emittente_soggetto_ruolo_id,
-       fattura_origine_id, motivo, meta)
-  SELECT 'RIMBORSO', 60, r.cliente_sr, r.emittente_sr, r.fattura_a, 'test giro completo',
-         jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
-    FROM tmp_ref r
-  RETURNING id
-)
-SELECT id AS atto_rimborso FROM ins;
+SELECT pagamenti.fn_crea_sistemazione(r.fattura_a, 'RIMBORSO', 60, NULL, 'test giro completo')
+         AS atto_rimborso
+  FROM tmp_ref r;
 
 -- ⛔ Segnala, non filtra: la decisione e' presa ma il denaro non si e' mosso,
 --   quindi l'eccedenza c'e' ancora. Toglierla sarebbe nascondere.
@@ -254,7 +253,8 @@ SELECT throws_ok(
 --   DATO. Un atto confermato ha generato un documento, e se il registro potesse
 --   cambiare sotto racconterebbe una cosa e il documento un'altra.
 SELECT throws_ok(
-  format($sql$UPDATE pagamenti.sistemazioni SET importo = 99 WHERE id = %s$sql$,
+  format($sql$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.sistemazioni',
+                 '{"importo": 99}'::jsonb, jsonb_build_object('id', %s))$sql$,
          (SELECT atto_rimborso FROM tmp_atto)),
   'P0001', NULL,
   '8) Modificare un atto terminale e'' rifiutato: un fatto non si riscrive'
@@ -262,8 +262,9 @@ SELECT throws_ok(
 
 SELECT throws_ok(
   format(
-    $sql$INSERT INTO pagamenti.vendite_contabili_lotti (lotto_id, contabile_id)
-         SELECT (SELECT id FROM vendite.fatturazione_lotti ORDER BY id DESC LIMIT 1), %s$sql$,
+    $sql$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_lotti'::regclass,
+            jsonb_build_object('lotto_id', (SELECT id FROM vendite.fatturazione_lotti ORDER BY id DESC LIMIT 1),
+                               'contabile_id', %s))$sql$,
     (SELECT contabile_id FROM tmp_esito)),
   'P0001', NULL,
   '9) La distinta di una sistemazione non si aggancia a un lotto di fatturazione'
@@ -273,17 +274,9 @@ SELECT throws_ok(
 -- 10. ⭐ La COMPENSAZIONE: due righe che sommano a ZERO
 -- ============================================================
 CREATE TEMP TABLE tmp_atto_comp AS
-WITH ins AS (
-  INSERT INTO pagamenti.sistemazioni
-      (destinazione, importo, cliente_soggetto_ruolo_id, emittente_soggetto_ruolo_id,
-       fattura_origine_id, fattura_destinazione_id, motivo, meta)
-  SELECT 'COMPENSAZIONE', 20, r.cliente_sr, r.emittente_sr, r.fattura_a, r.fattura_b,
-         'test compensazione',
-         jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
-    FROM tmp_ref r
-  RETURNING id
-)
-SELECT id AS atto FROM ins;
+SELECT pagamenti.fn_crea_sistemazione(r.fattura_a, 'COMPENSAZIONE', 20, r.fattura_b, 'test compensazione')
+         AS atto
+  FROM tmp_ref r;
 
 CREATE TEMP TABLE tmp_esito_comp AS
 SELECT * FROM pagamenti.fn_conferma_sistemazione((SELECT atto FROM tmp_atto_comp));
@@ -310,16 +303,9 @@ SELECT is(
 --    conferma: una CTE che modifica dati deve stare al livello superiore
 --    (0A000), e annidarla in una chiamata di funzione non e' ammesso.
 CREATE TEMP TABLE tmp_atto_troppo AS
-WITH ins AS (
-  INSERT INTO pagamenti.sistemazioni
-      (destinazione, importo, cliente_soggetto_ruolo_id, emittente_soggetto_ruolo_id,
-       fattura_origine_id, motivo, meta)
-  SELECT 'RIMBORSO', 999999, r.cliente_sr, r.emittente_sr, r.fattura_a, 'troppo grande',
-         jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
-    FROM tmp_ref r
-  RETURNING id
-)
-SELECT id AS atto FROM ins;
+SELECT pagamenti.fn_crea_sistemazione(r.fattura_a, 'RIMBORSO', 999999, NULL, 'troppo grande')
+         AS atto
+  FROM tmp_ref r;
 
 SELECT throws_ok(
   format($sql$SELECT * FROM pagamenti.fn_conferma_sistemazione(%s, %s)$sql$,
@@ -334,16 +320,9 @@ SELECT throws_ok(
 -- ⚠️ Annullare non e' cancellare: l'atto resta a registro con la sua ragione,
 --   e l'eccedenza continua a comparire nell'elenco — e' vera, non se n'e' andata.
 CREATE TEMP TABLE tmp_atto_ann AS
-WITH ins AS (
-  INSERT INTO pagamenti.sistemazioni
-      (destinazione, importo, cliente_soggetto_ruolo_id, emittente_soggetto_ruolo_id,
-       fattura_origine_id, meta)
-  SELECT 'RIMBORSO', 10, r.cliente_sr, r.emittente_sr, r.fattura_a,
-         jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
-    FROM tmp_ref r
-  RETURNING id
-)
-SELECT id AS atto FROM ins;
+SELECT pagamenti.fn_crea_sistemazione(r.fattura_a, 'RIMBORSO', 10, NULL, NULL)
+         AS atto
+  FROM tmp_ref r;
 
 SELECT is(
   (SELECT pagamenti.fn_annulla_sistemazione((SELECT atto FROM tmp_atto_ann), 'non serve piu')),

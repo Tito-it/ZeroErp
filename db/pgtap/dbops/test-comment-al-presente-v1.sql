@@ -31,8 +31,8 @@
 --  5) nessun COMMENT del perimetro porta l'hash di un commit
 --  6) le due colonne generate su ogni shadow di storico non portano nessuna delle
 --     quattro marche (il testo sta in dbops.fn_storico_arma_scope)
---  7) i COMMENT dei trigger di anagrafiche, dbops, documenti e ui sono nel perimetro
---  8) i COMMENT delle policy di anagrafiche e documenti sono nel perimetro
+--  7) i COMMENT dei trigger di anagrafiche, dbops, documenti, magazzino e ui sono nel perimetro
+--  8) i COMMENT delle policy di anagrafiche, documenti e magazzino sono nel perimetro
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -46,17 +46,21 @@ SELECT plan(8);
 
 -- Gli schemi la cui famiglia di COMMENT e' riscritta.
 CREATE TEMP TABLE _schemi ON COMMIT DROP AS
-SELECT unnest(ARRAY['anagrafiche', 'dbops', 'maintenance', 'catalogo', 'documenti', 'ui']) AS nome;
+SELECT unnest(ARRAY['anagrafiche', 'dbops', 'maintenance', 'catalogo', 'documenti', 'ui', 'magazzino']) AS nome;
 
 -- Gli oggetti fuori da quegli schemi riscritti con una famiglia: i cinque nati col
--- ritiro degli articoli (obsoleto_dal), riscritti con catalogo.
+-- ritiro degli articoli (obsoleto_dal), riscritti con catalogo; le tre funzioni di
+-- script del perimetro di magazzino, riscritte con magazzino.
 CREATE TEMP TABLE _fuori ON COMMIT DROP AS
 SELECT unnest(ARRAY[
     'acquisti.ddt_righe.sorgente_tipo_id',
     'script.trgfn_righe_guard_articolo_ammesso()',
     'vendite.fn_clona_versione_listino(bigint,character varying,pg_catalog.date,pg_catalog.date)',
     'trg_commesse_attivita_a10_onere_articolo_non_obsoleto_ins_upd on vendite.commesse_attivita',
-    'trg_listini_kit_a10_articoli_require_non_obsoleto_ins_upd on vendite.listini_kit'
+    'trg_listini_kit_a10_articoli_require_non_obsoleto_ins_upd on vendite.listini_kit',
+    'script.fn_scope_ef_whitelist_via_magazzino(integer,bigint)',
+    'script.fn_scope_note_magazzino_ef_perimetro(bigint[],character varying,bigint)',
+    'script.fn_magazzino_dell_emittente(bigint,bigint)'
 ]) AS identity;
 
 -- Ogni COMMENT, con lo schema dell'oggetto: quello di trigger e policy dalla loro
@@ -127,22 +131,22 @@ SELECT is(
     ARRAY[]::text[],
     '6) le colonne di scope generate sulle shadow di storico non portano marche');
 
--- 7) I trigger sono nel perimetro: anagrafiche, dbops, documenti e ui scrivono COMMENT sui loro trigger
+-- 7) I trigger sono nel perimetro: anagrafiche, dbops, documenti, ui e magazzino scrivono COMMENT sui loro trigger
 --    a mano. Con lo schema letto da pg_identify_object (NULL per un trigger) qui non
 --    ce ne sarebbe nessuno, e 2-5 passerebbero senza guardarli.
 SELECT is(
     (SELECT COALESCE(array_agg(DISTINCT schema ORDER BY schema), ARRAY[]::text[])
-       FROM tmp_cmt WHERE type = 'trigger' AND schema IN ('anagrafiche', 'dbops', 'documenti', 'ui')),
-    ARRAY['anagrafiche', 'dbops', 'documenti', 'ui']::text[],
-    '7) i COMMENT dei trigger di anagrafiche, dbops, documenti e ui sono nel perimetro');
+       FROM tmp_cmt WHERE type = 'trigger' AND schema IN ('anagrafiche', 'dbops', 'documenti', 'magazzino', 'ui')),
+    ARRAY['anagrafiche', 'dbops', 'documenti', 'magazzino', 'ui']::text[],
+    '7) i COMMENT dei trigger di anagrafiche, dbops, documenti, magazzino e ui sono nel perimetro');
 
 -- 8) Le policy, come i trigger: pg_identify_object da' schema NULL anche a loro, e
---    anagrafiche e documenti scrivono COMMENT sulle policy delle loro tabelle.
+--    anagrafiche, documenti e magazzino scrivono COMMENT sulle policy delle loro tabelle.
 SELECT is(
     (SELECT COALESCE(array_agg(DISTINCT schema ORDER BY schema), ARRAY[]::text[])
-       FROM tmp_cmt WHERE type = 'policy' AND schema IN ('anagrafiche', 'documenti')),
-    ARRAY['anagrafiche', 'documenti']::text[],
-    '8) i COMMENT delle policy di anagrafiche e documenti sono nel perimetro');
+       FROM tmp_cmt WHERE type = 'policy' AND schema IN ('anagrafiche', 'documenti', 'magazzino')),
+    ARRAY['anagrafiche', 'documenti', 'magazzino']::text[],
+    '8) i COMMENT delle policy di anagrafiche, documenti e magazzino sono nel perimetro');
 
 SELECT * FROM finish();
 ROLLBACK;

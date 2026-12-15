@@ -363,9 +363,12 @@ SELECT throws_like(
 -- ============================================================
 -- 26. Lo snapshot del mandato
 -- ============================================================
-INSERT INTO pagamenti.sepa_mandati
-    (soggetto_ruolo_conto_id, billing_account_id, umr, schema, stato, iban_snapshot)
-SELECT s.id, r.ba_a, 'PGTAP-T8A-UMR-1', 'CORE', 'IN_VALIDAZIONE', 'DE89370400440532013000'
+-- Il mandato lo scrive la fixture: dal giro 1 della porta dei pagamenti l'app
+-- legge soltanto sepa_mandati.
+SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.sepa_mandati',
+           jsonb_build_object('soggetto_ruolo_conto_id', s.id, 'billing_account_id', r.ba_a,
+                              'umr', 'PGTAP-T8A-UMR-1', 'schema', 'CORE', 'stato', 'IN_VALIDAZIONE',
+                              'iban_snapshot', 'DE89370400440532013000'))
   FROM _src s, _r r;
 
 SELECT is(

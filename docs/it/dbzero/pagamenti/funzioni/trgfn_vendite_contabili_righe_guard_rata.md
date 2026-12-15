@@ -115,6 +115,16 @@ BEGIN
         RETURN NEW;
     END IF;
 
+    -- ⭐ Rev 2026-12-14 (giro 2b): lo STORNO del ripensamento toglie
+    --    dalla rata cio' che la riga ripensata ci aveva messo, con
+    --    l'importo di segno opposto. Per la regola sarebbe «il verso
+    --    sbagliato» su una rata saldata: si rifiuterebbe un gesto che
+    --    LIBERA, come per lo scarto qui sopra. La coerenza l'ha gia'
+    --    chiesta. Il valore e' del vincolo CHECK della colonna.
+    IF NEW.ruolo_ripensamento = 'STORNO' THEN
+        RETURN NEW;
+    END IF;
+
     SELECT s.is_postabile
       INTO v_postabile
       FROM pagamenti.vendite_contabili_righe_stati s
@@ -141,9 +151,12 @@ BEGIN
 
     -- ⭐ LA REGOLA: va nel verso di ciò che resta, e non lo
     --    scavalca. Nessun estremo fisso da invertire su un
-    --    documento a credito.
-    IF sign(NEW.importo) <> sign(v_residuo)
-       OR abs(NEW.importo) > abs(v_residuo) THEN
+    --    documento a credito. La dice una check sola, la stessa
+    --    che legge chi annuncia il rifiuto prima di scrivere.
+    --    ⚠️ IS FALSE e non NOT: un importo mancante da' NULL, e a
+    --    dirlo e' il NOT NULL della colonna, non una capienza che
+    --    si potrebbe forzare.
+    IF script.fn_check_importo_in_capienza(NEW.importo, v_residuo) IS FALSE THEN
 
         SELECT format('%s del %s', s.numero_rata,
                       to_char(s.data_scadenza, 'DD/MM/YYYY'))
@@ -182,7 +195,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION pagamenti.trgfn_vendite_contabili_righe_guard_rata()
-IS 'Il guard della RATA: due domande sullo stesso dato, con due esiti opposti (D14-b). COERENZA — «questa rata appartiene alla fattura di questa riga?» — si RIFIUTA, perche'' e'' un''incoerenza logica che nessun cliente puo'' provocare. CAPIENZA — «c''e'' ancora spazio su questa rata?» — si SEGNALA, perche'' che un cliente paghi piu'' del dovuto o paghi due volte e'' un FATTO DEL MONDO, e il database non lo dichiara impossibile. ⭐ La regola della capienza e'' UNA SOLA per fatture e note di credito, e non nomina nessuna delle due: «un movimento normale riduce cio'' che manca e non lo supera» (D14-c). Non ha estremi fissi, quindi non ricade nella trappola di `0 ≤ Σ ≤ importo`, che su un documento a credito diventa un intervallo VUOTO — una porta chiusa travestita da controllo. R = 0 non e'' un caso a parte: e'' «nessuno spazio in nessuna direzione», cioe'' il documento gia'' saldato. ⭐ FORZATURA a due tempi (D14-d): primo tentativo rifiutato coi numeri, secondo accettato se la riga porta forzata = true, e resta scritto. ⛔ Nessuna azione di processo e nessun permesso, e la regola e'' SIMMETRICA nei due versi — cade l''asimmetria di D1-bis (D14-e), perche'' un rimborso piu'' grande del credito e'' un calcolo fatto su un dato vecchio e capita: vietarlo sposterebbe il problema fuori dal sistema invece di registrarlo. ⚠️ La coerenza si verifica ogni volta che ci sono rata E fattura; la capienza SOLO se la riga occupa spazio davvero (attiva e in uno stato postabile). 🔴 Altrimenti portare a SCARTATA una riga sospesa — cioe'' toglierla di mezzo — verrebbe rifiutato perche'' un''altra riga ha nel frattempo occupato lo spazio: si rifiuterebbe un gesto che LIBERA. ⭐ Una rata SENZA fattura non e'' incoerente ma INCOMPLETA, e a dirlo e'' il guard sui dati: questo tace apposta, perche'' girando prima (ordine alfabetico) coprirebbe il messaggio utile con uno vero e inutile. ℹ️ Il posting non lo incontra: quando la riga passa a POSTATA il suo movimento e'' gia'' scritto ed e'' escluso dal conto, che torna identico a quando era ABBINATA. 🔴 Un guard solo e non due perche'' la seconda domanda ha senso solo se la prima e'' passata, e due BEFORE ROW separati girerebbero in ordine alfabetico — che qui non e'' l''ordine giusto. ⚠️ La coerenza passa da script.fn_check_scadenza_di_fattura (fuori dalla row security), la capienza da pagamenti.fn_get_saldo_rata (invoker): li'' «non la vedi» diventa E_RATA_NON_TROVATA, ed e'' corretto — chi non vede quella rata non ci deve imputare denaro. ⭐ rev 2026-09-18: i due importi della frase di E_RIGA_CONTABILE_CAPIENZA_SUPERATA escono con to_char(x, ''FM999999990.00'') — v_residuo e'' fatture_scadenze.importo%TYPE, cioe'' numeric(18,6), e con ::text a video usciva «restano 500.000000» accanto a «un importo di 600.00»; la scala di stoccaggio non e'' un dato per chi legge (rilievo BE/FE del 17-09, collaudo del pezzo B di D19). Stessa maschera di fn_conferma_sistemazione, non la forma G/D che dipende da lc_numeric; il context per error_log tiene i valori grezzi. ⭐ rev 2026-08-22 (20260822-12): il ramo della coerenza passava ZERO valori a fn_log_and_raise_error, ma il VARIADIC non ha default e la chiamata non risolveva — il guard falliva proprio nel caso che esiste per gestire. Adesso passa l''ID della rata, non i suoi dati: quella rata e'' di un altro documento e potrebbe non essere di questo operatore. S2-3/S2-4/S2-5 del cantiere incassi.';
+IS 'Il guard della RATA: due domande sullo stesso dato, con due esiti opposti (D14-b). COERENZA — «questa rata appartiene alla fattura di questa riga?» — si RIFIUTA, perche'' e'' un''incoerenza logica che nessun cliente puo'' provocare. CAPIENZA — «c''e'' ancora spazio su questa rata?» — si SEGNALA, perche'' che un cliente paghi piu'' del dovuto o paghi due volte e'' un FATTO DEL MONDO, e il database non lo dichiara impossibile. ⭐ La regola della capienza e'' UNA SOLA per fatture e note di credito, e non nomina nessuna delle due: «un movimento normale riduce cio'' che manca e non lo supera» (D14-c). Non ha estremi fissi, quindi non ricade nella trappola di `0 ≤ Σ ≤ importo`, che su un documento a credito diventa un intervallo VUOTO — una porta chiusa travestita da controllo. R = 0 non e'' un caso a parte: e'' «nessuno spazio in nessuna direzione», cioe'' il documento gia'' saldato. ⭐ FORZATURA a due tempi (D14-d): primo tentativo rifiutato coi numeri, secondo accettato se la riga porta forzata = true, e resta scritto. ⛔ Nessuna azione di processo e nessun permesso, e la regola e'' SIMMETRICA nei due versi (D14-e), perche'' un rimborso piu'' grande del credito e'' un calcolo fatto su un dato vecchio e capita: vietarlo sposterebbe il problema fuori dal sistema invece di registrarlo. ⚠️ La coerenza si verifica ogni volta che ci sono rata E fattura; la capienza SOLO se la riga occupa spazio davvero (attiva e in uno stato postabile) e non e'' lo STORNO di un ripensamento (ruolo_ripensamento = STORNO): lo storno toglie dalla rata cio'' che la riga ripensata ci aveva messo, con l''importo di segno opposto. 🔴 Altrimenti portare a SCARTATA una riga sospesa, o stornare una riga registrata, verrebbe rifiutato perche'' lo spazio non c''e'': si rifiuterebbe un gesto che LIBERA. ⭐ Una rata SENZA fattura non e'' incoerente ma INCOMPLETA, e a dirlo e'' il guard sui dati: questo tace apposta, perche'' girando prima (ordine alfabetico) coprirebbe il messaggio utile con uno vero e inutile. ℹ️ Il posting non lo incontra: quando la riga passa a POSTATA il suo movimento e'' gia'' scritto ed e'' escluso dal conto, che torna identico a quando era ABBINATA. 🔴 Un guard solo e non due perche'' la seconda domanda ha senso solo se la prima e'' passata, e due BEFORE ROW separati girerebbero in ordine alfabetico — che qui non e'' l''ordine giusto. ⚠️ La coerenza passa da script.fn_check_scadenza_di_fattura (fuori dalla row security), la capienza da pagamenti.fn_get_saldo_rata (invoker): li'' «non la vedi» diventa E_RATA_NON_TROVATA, ed e'' corretto — chi non vede quella rata non ci deve imputare denaro. Il ramo della coerenza passa l''ID della rata, non i suoi dati: quella rata e'' di un altro documento e potrebbe non essere di questo operatore. I due importi della frase di E_RIGA_CONTABILE_CAPIENZA_SUPERATA escono con to_char(x, ''FM999999990.00''): la scala di stoccaggio non e'' un dato per chi legge; il context per error_log tiene i valori grezzi.';
 ```
 
 </div>

@@ -30,16 +30,23 @@ BEGIN
         RETURN NEW;
     END IF;
 
+    -- Le filiali si cercano DOPO il lucchetto della banca: una filiale
+    -- che sta nascendo finisce prima, e qui si vede
+    -- (anagrafiche.trgfn_bank_branches_guard_unica_per_paese lo prende anche lui).
+    -- Poi in ordine di codici: due banche che passano insieme allo
+    -- stesso paese prendono gli stessi sportelli nello stesso ordine.
+    PERFORM pg_catalog.pg_advisory_xact_lock(
+        anagrafiche.fn_chiave_lucchetto_filiali_banca(NEW.id));
+
     FOR r IN
         SELECT b.id, b.bank_code, b.branch_code
           FROM anagrafiche.bank_branches b
           JOIN anagrafiche.soggetti_ruoli sr ON sr.id = b.soggetto_ruolo_id
          WHERE sr.soggetto_id = NEW.id
-         ORDER BY b.id
+         ORDER BY b.bank_code, b.branch_code, b.id
     LOOP
         PERFORM pg_catalog.pg_advisory_xact_lock(
-            pg_catalog.hashtext('anagrafiche.bank_branches'),
-            pg_catalog.hashtext(concat_ws('|', NEW.stato_id, r.bank_code, r.branch_code)));
+            anagrafiche.fn_chiave_lucchetto_sportello(NEW.stato_id, r.bank_code, r.branch_code));
         IF anagrafiche.fn_filiale_stessi_codici(
                r.id, r.bank_code, r.branch_code, NEW.stato_id) IS NOT NULL THEN
             PERFORM script.fn_log_and_raise_error(
@@ -57,7 +64,13 @@ END
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_guard_filiali_unica_per_paese()
-IS 'BEFORE UPDATE OF stato_id su anagrafiche.soggetti, fase a12: cambiato lo stato di un soggetto, ogni filiale dei suoi ruoli banca resta unica nel paese nuovo (codice della banca, codice della filiale). Rifiuto: E_FILIALE_DUPLICATA, campo stato_id. Il verso della filiale lo tiene anagrafiche.trgfn_bank_branches_guard_unica_per_paese.';
+IS 'BEFORE UPDATE OF stato_id su anagrafiche.soggetti, fase a12: cambiato lo stato di un soggetto, ogni
+filiale dei suoi ruoli banca resta unica nel paese nuovo (codice della banca, codice della filiale). Prima
+di cercare le filiali prende il lucchetto di transazione delle filiali della banca
+(anagrafiche.fn_chiave_lucchetto_filiali_banca), che prende anche la filiale che nasce: una filiale in
+corso di scrittura finisce prima, e si vede; poi, per ogni filiale in ordine di codici, quello dello
+sportello nel paese nuovo (anagrafiche.fn_chiave_lucchetto_sportello). Rifiuto: E_FILIALE_DUPLICATA, campo stato_id. Il verso
+della filiale lo tiene anagrafiche.trgfn_bank_branches_guard_unica_per_paese.';
 ```
 
 </div>

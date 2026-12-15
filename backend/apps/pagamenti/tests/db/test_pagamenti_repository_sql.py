@@ -17,7 +17,7 @@ Indice test eseguiti:
 2) LottiNonDuplicanoTests.test_l_aggregazione_e_una_lateral
 3) UpdateWhitelistTests.test_colonna_fuori_whitelist_rifiutata
 4) UpdateWhitelistTests.test_colonna_in_whitelist_ammessa
-5) UpdateWhitelistTests.test_meta_esce_castata_a_jsonb
+5) UpdateWhitelistTests.test_meta_della_testata_non_si_modifica
 6) UpdateWhitelistTests.test_la_riga_non_aggiorna_le_colonne_della_testata
 7) CataloghiTests.test_gli_stati_richiedibili_esistono_a_catalogo
 8) CataloghiTests.test_gli_stati_iniziali_esistono_a_catalogo
@@ -29,6 +29,7 @@ Indice test eseguiti:
 14) CataloghiTests.test_gli_stati_delle_code_esistono_a_catalogo
 15) CataloghiTests.test_lo_stato_dell_abbinamento_esiste_a_catalogo
 16) CataloghiTests.test_i_motivi_fuori_capienza_sono_quelli_della_vista
+16-bis) CataloghiTests.test_le_situazioni_degli_incassi_sono_quelle_della_vista
 17) CataloghiTests.test_i_codici_errore_del_service_esistono_a_catalogo
 18) EnteIncassoScrittureTests.test_regole_match_esce_castata_a_jsonb
 19) EnteIncassoScrittureTests.test_regole_match_si_legge_come_oggetto
@@ -105,7 +106,7 @@ class UpdateWhitelistTests(TestCase):
             PagamentiRepository._set_clause(
                 {"stato_id = 4, codice": "x"},
                 _COLONNE_DISTINTA_AGGIORNABILI,
-                "update_distinta",
+                "modifica_distinta",
             )
 
     def test_colonna_in_whitelist_ammessa(self):
@@ -115,12 +116,13 @@ class UpdateWhitelistTests(TestCase):
         self.assertEqual(clause, "importo_dichiarato = %s")
         self.assertEqual(params, [10])
 
-    # Scopo: `meta` e' jsonb e va castata, o l'UPDATE fallisce sul tipo.
-    def test_meta_esce_castata_a_jsonb(self):
-        clause, _ = PagamentiRepository._set_clause(
-            {"meta": "{}"}, _COLONNE_DISTINTA_AGGIORNABILI, "x"
-        )
-        self.assertEqual(clause, "meta = %s::jsonb")
+    # Scopo: ⛔ `meta` della testata e' fuori dalla whitelist dal giro 2a:
+    #        il verbo `fn_modifica_distinta` non la riceve (R-G2a-2).
+    def test_meta_della_testata_non_si_modifica(self):
+        with self.assertRaises(ServiceError):
+            PagamentiRepository._set_clause(
+                {"meta": "{}"}, _COLONNE_DISTINTA_AGGIORNABILI, "x"
+            )
 
     # Scopo: Le due whitelist sono DUE: la testata non ha `importo`, la riga
     #        non ha `importo_dichiarato`. Confonderle scriverebbe su una
@@ -245,6 +247,17 @@ class CataloghiTests(TestCase):
         ).read_text(encoding="utf-8")
         for motivo in pagamenti_service.MOTIVI_FUORI_CAPIENZA:
             self.assertIn(motivo, vista, f"motivo {motivo} assente dalla vista")
+
+    # Scopo: Le due situazioni di un incasso da risolvere: scritte nel service
+    #        (il vocabolario del filtro) e prodotte dal `CASE` della vista.
+    #        Stesso rischio dei motivi: un refuso e' una lista vuota.
+    def test_le_situazioni_degli_incassi_sono_quelle_della_vista(self):
+        vista = (
+            repo_root()
+            / "docs/it/dbzero/pagamenti/views/vw_incassi_da_risolvere.md"
+        ).read_text(encoding="utf-8")
+        for situazione in pagamenti_service.SITUAZIONI_INCASSO_DA_RISOLVERE:
+            self.assertIn(f"'{situazione}'", vista, f"situazione {situazione} assente dalla vista")
 
     # Scopo: I codici errore che il service solleva DA SE' devono esistere a
     #        catalogo. ⚠️ Un codice non registrato non fallisce: `resolve()` lo

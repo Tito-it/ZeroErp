@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `dbops.fn_pgtap_crea_soggetto_pg`
 
-> **Ultimo aggiornamento**: 24 novembre 2026
+> **Ultimo aggiornamento**: 13 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -30,8 +30,9 @@
 ### 🎯 Scopo Principale
 
 Crea per un test un **soggetto persona giuridica già valido** — testata, dati societari,
-indirizzi obbligatori, contatto — dalle madri del dominio, e ne restituisce l'id. Al test
-basta passare la ragione sociale: natura, stato e partita IVA hanno un default.
+indirizzi obbligatori, contatto — dalle madri del dominio, in Italia o in un altro stato, e ne
+restituisce l'id. Al test basta passare la ragione sociale: natura, stato e partita IVA hanno
+un default.
 
 ---
 
@@ -52,14 +53,21 @@ immediati: un chiamante che poi costruisce a mano un'altra saga deve aprirsi la 
 
 ### Che cosa sceglie la configurazione, non la fixture
 
-* **Codice fiscale**: coincide con la partita IVA, come per una persona giuridica italiana.
-  Il sesso non si scrive: per società ed enti non si indica.
+* **Codice fiscale**: coincide con la partita IVA, come per una persona giuridica italiana;
+  fuori dall'Italia nessuno dei due si valida. Due soggetti di due stati possono avere lo
+  stesso identificativo, perché la chiave è stato più identificativo: è il caso del conto
+  padre e del conto figlio su due soggetti diversi. Il sesso non si scrive: per società ed
+  enti non si indica.
 * **Stato**: il test lo dà per id; la madre lo riceve col suo codice ISO2, e un codice che
   indica più stati lo rifiuta lei (`E_STATO_ISO2_AMBIGUO`), come per l'applicazione.
 * **Dati societari**: li scrive la madre, che decide quando scriverli. La forma giuridica è la
-  prima ammessa dalla natura per lo stato; numero REA e capitale ci sono solo se la forma li
-  prevede (il numero REA si ricava dalla partita IVA, già unica). Nessun canale di
-  fatturazione elettronica. Se la natura vieta i dati societari, non si scrivono.
+  prima ammessa dalla natura fra quelle **dello stato del soggetto** (una forma di un altro
+  stato la rifiuta `E_FORMA_GIURIDICA_PAESE`); numero REA e capitale ci sono solo se la forma
+  li prevede (il numero REA si ricava dalla partita IVA, già unica). Nessun canale di
+  fatturazione elettronica. Si scrivono se la natura li ammette **e** lo stato ha una forma
+  per lei, perché una riga di dati societari ha sempre la sua forma. Dove lo stato non ne ha,
+  una natura che li ammette facoltativi nasce senza, e una che li pretende non si costruisce:
+  la fixture lo dice con un errore suo.
 * **Indirizzi**: un indirizzo del primo tipo obbligatorio della matrice della natura, nella
   forma che lo stato pretende (comune e CAP del catalogo, oppure località); la madre degli
   indirizzi lo copia sugli altri tipi obbligatori. Una natura senza tipi obbligatori nasce
@@ -95,7 +103,9 @@ un'istruzione **separata**.
 
 ### Codici errore
 
-La fixture solleva da sé solo per uno stato che non esiste. Valgono i codici delle due madri e
+La fixture solleva da sé, con un'eccezione senza codice, per uno stato che non esiste e per
+una natura che pretende i dati societari in uno stato che non ha una forma giuridica per lei
+(all'estero si passa una natura che li ammette facoltativi). Valgono i codici delle due madri e
 i guard del soggetto, dei dati societari, degli indirizzi e del contatto, che scattano alla
 richiusura della finestra.
 
@@ -105,7 +115,10 @@ richiusura della finestra.
 
 * `db/pgtap/anagrafiche/test-fn-pgtap-crea-soggetto-pg-v1.sql` — il contatto della madre,
   gli indirizzi obbligatori, i dati societari, e una natura senza tipi obbligatori (costruita
-  nella transazione) che nasce senza indirizzi.
+  nella transazione) che nasce senza indirizzi; in San Marino (5, 6) la natura coi dati societari
+  facoltativi che nasce senza, e quella che li pretende, fermata dall'errore della fixture.
+* `db/pgtap/vendite/test-vw-dash-competenza-gruppi-soggetto-da-verificare-v1.sql` (8, 8-bis) —
+  un soggetto di San Marino con la partita IVA di un soggetto italiano, padre del suo conto.
 * La esercitano i test che costruiscono clienti, fornitori, banche e aziende, e quelli dei dati
   societari in `db/pgtap/anagrafiche/`.
 
@@ -121,6 +134,7 @@ richiusura della finestra.
 * 2026-10-19 — gli indirizzi nella forma che lo stato pretende; prima avevano la forma estera anche per l'Italia.
 * 2026-11-08 — testata e indirizzi dalle madri del dominio; il contatto prende il nominativo della madre; il ripiego «almeno un indirizzo» per una natura senza obbligatori è ritirato (decisione di Tid del 2026-11-07).
 * 2026-11-24 — la fixture non sceglie più il tipo di contatto (prima il primo per id): lo propone la madre.
+* 2026-12-13 — la persona giuridica fuori dall'Italia è dichiarata: i dati societari solo se lo stato ha una forma per la natura, e una natura che li pretende dove lo stato non ne ha una si rifiuta con un errore della fixture (prima, con la natura di default, `E_DATI_SOCIETARI_FORMA_GIURIDICA_OBBLIGATORIA`; con una natura che li ammette facoltativi il soggetto estero nasceva già) (`brief-db-accessi-area-clienti-residui`, R-RS-1).
 
 ---
 

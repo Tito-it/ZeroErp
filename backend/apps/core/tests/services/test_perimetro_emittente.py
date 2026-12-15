@@ -29,6 +29,9 @@ Indice test eseguiti:
 13-bis) la lista SENZA perimetro non chiede niente — e per un'altra ragione
 14-18) emittente_esplicito_da_query: uno / nessuno / due / vuoto / non numerico
 18-bis) cifre non ASCII, segno e negativi non valgono (SIGNED_INT_RE, 2026-11-24)
+19) padre senza emittente: non chiede, e non interroga lo scope (2026-12-14)
+20) padre senza emittente nel guard per codice: la lista non certificata passa
+21) padre_senza_emittente_da_query: solo un `1`, uno solo
 """
 
 from unittest import TestCase
@@ -271,3 +274,42 @@ class EmittenteEsplicitoDaQueryTests(TestCase):
         self.assertTrue(
             pe.richiede_scelta_emittente(user=_user(), multi_emittente=False),
         )
+
+
+class PadreSenzaEmittenteTests(TestCase):
+    """⭐ Il quarto modo di non dover scegliere (2026-12-14,
+    brief-db-liste-figlie-padre-senza-emittente): le righe di una lista figlia
+    sono del padre, e un padre senza emittente non ha righe da filtrare."""
+
+    @patch(_SCOPE, return_value=None)
+    def test_padre_senza_emittente_non_chiede_e_non_interroga_lo_scope(self, m_scope) -> None:
+        self.assertFalse(
+            pe.richiede_scelta_emittente(
+                user=_user(), multi_emittente=False, padre_senza_emittente=True,
+            ),
+        )
+        m_scope.assert_not_called()
+
+    @patch(_CATALOGO, return_value=_flag(multi=False))
+    @patch(_SCOPE, return_value=None)
+    def test_guard_per_codice_lascia_passare_il_padre_senza_emittente(
+        self, _m_scope, _m_cat,
+    ) -> None:
+        pe.guard_lista_per_codice(
+            user=_user(), lista_codice="documenti.template_versioni",
+            padre_senza_emittente=True,
+        )
+        with self.assertRaises(ServiceError):
+            pe.guard_lista_per_codice(
+                user=_user(), lista_codice="documenti.template_versioni",
+            )
+
+    def test_da_query_solo_un_uno(self) -> None:
+        from django.http import QueryDict
+
+        nome = pe.PARAM_PADRE_SENZA_EMITTENTE
+        self.assertTrue(pe.padre_senza_emittente_da_query(QueryDict(f"{nome}=1")))
+        for query in ("", f"{nome}=", f"{nome}=0", f"{nome}=true", f"{nome}=1&{nome}=1", "altro=1"):
+            with self.subTest(query=query):
+                self.assertFalse(pe.padre_senza_emittente_da_query(QueryDict(query)))
+        self.assertFalse(pe.padre_senza_emittente_da_query(None))

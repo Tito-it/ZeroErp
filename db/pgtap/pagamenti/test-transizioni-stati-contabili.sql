@@ -65,11 +65,13 @@ SELECT is(
   --   fra le ATTIVE — su una abbinata si ri-abbina, non si «sgancia».
   --   ABBINATA->SOSPESA resta. Il comportamento e' provato in
   --   test-contabile-validabile-v1 (test 14-15); qui si pinna il seed.
+  -- ⭐ Rev 2026-12-14 (giro 2b della revisione pagamenti): SOSPESA->DA_ATTRIBUIRE,
+  --   la registrazione della sospesa, col suo movimento senza fattura.
   ARRAY['ABBINATA->POSTATA','ABBINATA->SOSPESA',
         'DA_ABBINARE->ABBINATA','DA_ABBINARE->SCARTATA','DA_ABBINARE->SOSPESA',
         'SCARTATA->SOSPESA',
-        'SOSPESA->ABBINATA','SOSPESA->DA_ABBINARE','SOSPESA->SCARTATA']::text[],
-  'La matrice della riga e'' quella di D14-a, giro manuale, meno lo «sgancia» di D20-e'
+        'SOSPESA->ABBINATA','SOSPESA->DA_ABBINARE','SOSPESA->DA_ATTRIBUIRE','SOSPESA->SCARTATA']::text[],
+  'La matrice della riga e'' quella di D14-a, giro manuale, meno lo «sgancia» di D20-e, piu'' la registrazione della sospesa'
 );
 
 -- ============================================================
@@ -137,15 +139,18 @@ SELECT is(
 -- Fixture: una distinta su cui provare i passaggi
 -- ============================================================
 CREATE TEMP TABLE tmp_tsc AS
-WITH ins AS (
-  INSERT INTO pagamenti.vendite_contabili
-    (codice, centro_riscossione_id, data_contabile, data_registrazione, meta)
-  SELECT 'TSC_' || to_char(clock_timestamp(), 'YYMMDDHH24MISSMS'),
-         c.id, script.fn_data_operativa(), script.fn_data_operativa(),
-         jsonb_build_object('test_scope', 'pgtap_transizioni_stati_contabili')
-    FROM pagamenti.centri_riscossione c
-   WHERE c.codice_interno = 'BANCA'
-  RETURNING id
+WITH ins0 AS (
+  SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+           jsonb_build_object(
+             'codice', 'TSC_' || to_char(clock_timestamp(), 'YYMMDDHH24MISSMS'),
+             'centro_riscossione_id', c.id,
+             'data_contabile', script.fn_data_operativa(),
+             'data_registrazione', script.fn_data_operativa(),
+             'meta', jsonb_build_object('test_scope', 'pgtap_transizioni_stati_contabili'))) AS riga
+    FROM pagamenti.centri_riscossione c WHERE c.codice_interno = 'BANCA'
+), ins AS (
+  SELECT id
+    FROM (SELECT r.* FROM ins0, jsonb_populate_record(NULL::pagamenti.vendite_contabili, ins0.riga) r) x
 )
 SELECT id AS contabile_id,
        (SELECT id FROM pagamenti.vendite_contabili_stati WHERE codice_interno = 'VALIDATA')  AS validata_id,
@@ -157,9 +162,9 @@ SELECT id AS contabile_id,
 -- 6) BOZZA -> VALIDATA passa
 -- ============================================================
 SELECT lives_ok(
-  $$ UPDATE pagamenti.vendite_contabili
-        SET stato_id = (SELECT validata_id FROM tmp_tsc)
-      WHERE id = (SELECT contabile_id FROM tmp_tsc) $$,
+  $$ SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+           jsonb_build_object('stato_id', (SELECT validata_id FROM tmp_tsc)),
+           jsonb_build_object('id', (SELECT contabile_id FROM tmp_tsc))) $$,
   'Una transizione ammessa sulla distinta passa (BOZZA -> VALIDATA)'
 );
 
@@ -167,9 +172,9 @@ SELECT lives_ok(
 -- 7) VALIDATA -> IMPORTATA non è in matrice
 -- ============================================================
 SELECT throws_ok(
-  $$ UPDATE pagamenti.vendite_contabili
-        SET stato_id = (SELECT id FROM pagamenti.vendite_contabili_stati WHERE codice_interno = 'IMPORTATA')
-      WHERE id = (SELECT contabile_id FROM tmp_tsc) $$,
+  $$ SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+           jsonb_build_object('stato_id', (SELECT id FROM pagamenti.vendite_contabili_stati WHERE codice_interno = 'IMPORTATA')),
+           jsonb_build_object('id', (SELECT contabile_id FROM tmp_tsc))) $$,
   'P0001',
   NULL,
   'Una transizione che non e'' in matrice viene rifiutata'
@@ -178,15 +183,20 @@ SELECT throws_ok(
 -- ============================================================
 -- 8) Da uno stato finale non si esce
 --   ⚠️ Il verbo sta in un'istruzione SEPARATA dall'asserzione.
+--   ⭐ Rev 2026-12-14 (giro 2b della revisione pagamenti): la chiusura porta
+--   la conferma nello stesso UPDATE, come la scrive la registrazione; senza,
+--   E_CONTABILE_CHIUSURA_SENZA_CONFERMA. La distinta e' vuota: niente da
+--   registrare.
 -- ============================================================
-UPDATE pagamenti.vendite_contabili
-   SET stato_id = (SELECT chiusa_id FROM tmp_tsc)
- WHERE id = (SELECT contabile_id FROM tmp_tsc);
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+           jsonb_build_object('stato_id', (SELECT chiusa_id FROM tmp_tsc),
+                              'data_conferma', script.fn_data_operativa()),
+           jsonb_build_object('id', (SELECT contabile_id FROM tmp_tsc))); END $fx$;
 
 SELECT throws_ok(
-  $$ UPDATE pagamenti.vendite_contabili
-        SET stato_id = (SELECT bozza_id FROM tmp_tsc)
-      WHERE id = (SELECT contabile_id FROM tmp_tsc) $$,
+  $$ SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+           jsonb_build_object('stato_id', (SELECT bozza_id FROM tmp_tsc)),
+           jsonb_build_object('id', (SELECT contabile_id FROM tmp_tsc))) $$,
   'P0001',
   NULL,
   'Da uno stato finale non si esce: CHIUSA non ha uscite'
@@ -210,14 +220,15 @@ SELECT is(
 -- ============================================================
 SELECT lives_ok(
   $$
-  INSERT INTO pagamenti.vendite_contabili
-    (codice, centro_riscossione_id, data_contabile, data_registrazione, stato_id, meta)
-  SELECT 'TSC_NASCITA_' || to_char(clock_timestamp(), 'YYMMDDHH24MISSMS'),
-         c.id, script.fn_data_operativa(), script.fn_data_operativa(),
-         (SELECT id FROM pagamenti.vendite_contabili_stati WHERE codice_interno = 'VALIDATA'),
-         '{"test_scope":"pgtap_transizioni_stati_contabili"}'::jsonb
-    FROM pagamenti.centri_riscossione c
-   WHERE c.codice_interno = 'BANCA';
+  SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+           jsonb_build_object(
+             'codice', 'TSC_NASCITA_' || to_char(clock_timestamp(), 'YYMMDDHH24MISSMS'),
+             'centro_riscossione_id', c.id,
+             'data_contabile', script.fn_data_operativa(),
+             'data_registrazione', script.fn_data_operativa(),
+             'stato_id', (SELECT id FROM pagamenti.vendite_contabili_stati WHERE codice_interno = 'VALIDATA'),
+             'meta', '{"test_scope":"pgtap_transizioni_stati_contabili"}'::jsonb))
+    FROM pagamenti.centri_riscossione c WHERE c.codice_interno = 'BANCA'
   $$,
   'Una distinta puo'' NASCERE in VALIDATA: la matrice vincola solo il cambio di stato'
 );

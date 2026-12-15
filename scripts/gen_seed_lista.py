@@ -9,7 +9,7 @@
 #        la alimenta.
 #
 #        Nasce dalla migrazione delle 34 liste del Gruppo A
-#        (docs/it/dev/work-in-progress/piano-migrazione-primevue-5.md §8-bis):
+#        (docs/it/dev/work-done/2026/piano-migrazione-primevue-5-storia.md §8-bis):
 #        269 colonne da configurare a mano sono un lavoro meccanico, e il
 #        meccanico si genera.
 #
@@ -389,6 +389,8 @@ WHITELIST_BE: dict[str, tuple] = {
                                       "RATE_FUORI_CAPIENZA_SORT_COLUMNS"),
     "pagamenti.rate": ("apps/pagamenti/db/pagamenti_repository.py", "RATE_SORT_COLUMNS"),
     "pagamenti.eccedenze": ("apps/pagamenti/db/pagamenti_repository.py", "ECCEDENZE_SORT_COLUMNS"),
+    "pagamenti.incassi_da_risolvere": ("apps/pagamenti/db/pagamenti_repository.py",
+                                       "INCASSI_DA_RISOLVERE_SORT_COLUMNS"),
     "pagamenti.sistemazioni_fattura": ("apps/pagamenti/db/pagamenti_repository.py",
                                        "SISTEMAZIONI_SORT_COLUMNS"),
     "pagamenti.canali_incasso": ("apps/pagamenti/db/pagamenti_repository.py",

@@ -45,17 +45,28 @@ BEGIN
 
     -- Tutti i lucchetti dell'istruzione, prima e in ordine
     -- (anagrafiche.fn_prendi_lucchetti_catena): la chiave che i clienti
-    -- fittizi del BA lasciano e quella in cui entrano. Due BA che si
-    -- scambiano l'azienda non si aspettano a vicenda.
-    PERFORM anagrafiche.fn_prendi_lucchetti_catena(ARRAY(
-        SELECT anagrafiche.fn_chiave_lucchetto_catena_chiave(
-                   c.soggetto_ruolo_id, c.utility_id, e.emittente_id)
-          FROM anagrafiche.clienti c
-          JOIN anagrafiche.istanze_utilities iu
-            ON iu.id = c.istanza_utility_id
-           AND iu.fittizia
-         CROSS JOIN (VALUES (v_prima_id), (NEW.emittente_soggetto_ruolo_id)) e(emittente_id)
-         WHERE c.billing_account_id = NEW.billing_account_id));
+    -- fittizi del BA lasciano e quella in cui entrano, e le chiavi di
+    -- tutti i clienti delle loro istanze, che il ricalcolo dell'istanza
+    -- riprende (anagrafiche.fn_lucchetti_catena_clienti_istanza). Due
+    -- BA che si scambiano l'azienda non si aspettano a vicenda.
+    PERFORM anagrafiche.fn_prendi_lucchetti_catena(
+        ARRAY(
+            SELECT anagrafiche.fn_chiave_lucchetto_catena_chiave(
+                       c.soggetto_ruolo_id, c.utility_id, e.emittente_id)
+              FROM anagrafiche.clienti c
+              JOIN anagrafiche.istanze_utilities iu
+                ON iu.id = c.istanza_utility_id
+               AND iu.fittizia
+             CROSS JOIN (VALUES (v_prima_id), (NEW.emittente_soggetto_ruolo_id)) e(emittente_id)
+             WHERE c.billing_account_id = NEW.billing_account_id)
+        || ARRAY(
+            SELECT pg_catalog.unnest(
+                       anagrafiche.fn_lucchetti_catena_clienti_istanza(c.istanza_utility_id))
+              FROM anagrafiche.clienti c
+              JOIN anagrafiche.istanze_utilities iu
+                ON iu.id = c.istanza_utility_id
+               AND iu.fittizia
+             WHERE c.billing_account_id = NEW.billing_account_id));
 
     FOR v_sr_id, v_utility_id, v_istanza_id IN
         SELECT c.soggetto_ruolo_id, c.utility_id, c.istanza_utility_id

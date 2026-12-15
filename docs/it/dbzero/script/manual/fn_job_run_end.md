@@ -13,7 +13,7 @@
 
 ---
 ### 🎯 Scopo Principale
-(latest review 18-06-2026 — registrazione run job headless)
+(latest review 15-12-2026 — registrazione run job headless)
 
 La funzione **`script.fn_job_run_end`** chiude un **run** aperto da
 [`script.fn_job_run_start`](/dbzero/script/funzioni/fn_job_run_start): valorizza esito,
@@ -60,8 +60,9 @@ e rilascia l'advisory lock di sessione.
   riga era già chiusa (una seconda chiusura, o una *skip* scritta prima del 2026-10-10
   con `saltata = false`), l'unlock viene saltato → niente warning `pg_advisory_unlock` su
   lock non posseduto.
-* Lo sblocco usa lo **stesso** `classid` + `hashtext(p_lock_key)` di `fn_job_run_start`
-  (unlock simmetrico), sulla **stessa** connessione (vincolo lock di sessione).
+* Lo sblocco usa la **stessa** chiave di `fn_job_run_start`, da
+  [`script.fn_chiave_lucchetto_job_run`](/dbzero/script/funzioni/fn_chiave_lucchetto_job_run), sulla
+  **stessa** connessione (vincolo lock di sessione).
 
 ---
 

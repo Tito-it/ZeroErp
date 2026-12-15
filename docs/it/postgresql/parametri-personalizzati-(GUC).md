@@ -1,6 +1,6 @@
 # Parametri personalizzati (GUC) in PostgreSQL
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > **Destinatari**: chi scrive funzioni, trigger o verbi del database, e chi configura un'installazione
 >
@@ -83,10 +83,10 @@ diventa rosso se una funzione, una vista o una policy nuova legge la GUC a mano.
 Tutto il resto — da dove viene ogni valore, l'invariante «tutto o niente», che cosa succede quando
 mancano, come si diagnostica — sta in un posto solo: [Contratto GUC `app.*`](/guide/contratto-guc-app).
 
-Nello stesso prefisso vive anche una **porta** (`app.registrazione_tardiva_riga_id`): funziona come
-quelle `zeroerp.*` qui sotto, non è identità e non fa parte del contratto. Una porta nuova si chiama
-`zeroerp.*`. (`app.cessazione_automatica`, la seconda, è ritirata dal 2026-10-26: la poteva accendere
-chiunque, e la cessazione del contratto passa dai suoi verbi.)
+Nello stesso prefisso **non vive più nessuna porta**. Le due che c'erano sono ritirate:
+`app.cessazione_automatica` dal 2026-10-26 (la poteva accendere chiunque, e la cessazione del
+contratto passa dai suoi verbi) e `app.registrazione_tardiva_riga_id` dal 2026-12-14 (una riga di
+una distinta registrata non si modifica più: si ripensa). Una porta nuova si chiama `zeroerp.*`.
 
 ### `zeroerp.*` — le porte
 
@@ -164,13 +164,6 @@ successiva. Significato, provenienza e regole in [Contratto GUC `app.*`](/guide/
 `app.current_emittente_id` · `app.current_user_id` · `app.jwt_user`
 
 `app.current_user_id` si legge solo con `script.fn_utente_di_sessione` (sopra).
-
-**Porte con il prefisso `app.*`** — non sono identità: sono porte, con lo stesso meccanismo delle
-`zeroerp.*` (le apre una funzione per la sola transazione, un guard le legge):
-
-| GUC                                  | Chi la apre                                   | Che cosa lascia passare                                                    |
-| ------------------------------------ | --------------------------------------------- | -------------------------------------------------------------------------- |
-| `app.registrazione_tardiva_riga_id`  | `pagamenti.fn_posta_riga_tardiva`             | quella sola riga, sul guard della distinta finale                           |
 
 ⚠️ **Residuo**: `app.session_key` lo legge `script.fn_get_parameter_di_sessione` (livello «sessione»
 degli override dei parametri), ma nessuna funzione lo scrive più: l'unica che lo faceva, insieme ad

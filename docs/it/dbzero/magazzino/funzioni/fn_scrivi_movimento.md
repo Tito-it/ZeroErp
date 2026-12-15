@@ -492,9 +492,9 @@ BEGIN
     END;
 
     -- ============================================================
-    -- 13. Il movimento. I trigger del Lotto 1 (scope, sorgente
-    --     unico della provenienza, verso, tx_id, audit, storico) restano
-    --     la rete.
+    -- 13. Il movimento. I trigger della tabella (padri esistenti e attivi,
+    --     perimetro, provenienza, verso, tx_id, audit) restano la rete. Il
+    --     registro non ha storico: non si corregge, si storna.
     -- ============================================================
     INSERT INTO magazzino.movimenti
         (articolo_id, magazzino_id, qta, costo_unitario, valore, data_mov, causale_id, meta,

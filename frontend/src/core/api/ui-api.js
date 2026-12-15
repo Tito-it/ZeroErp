@@ -7,6 +7,7 @@
 // `useListaConfig`).
 
 import api from '../api'
+import { PADRE_SENZA_EMITTENTE, PARAM_PADRE_SENZA_EMITTENTE } from '../composables/useListaStoreCore'
 
 const BASE = '/ui'
 
@@ -23,9 +24,15 @@ const BASE = '/ui'
 //    passa un valore, non un parametro di query. E «assente» si decide in un
 //    posto solo — null, undefined o stringa vuota non sono una scelta, e
 //    mandarli varrebbe come non mandare niente.
+// ⭐ `PADRE_SENZA_EMITTENTE` al posto di un id: la lista e' figlia di un padre
+//    che un emittente suo non ce l'ha (il preset di un workflow, il modello
+//    standard). Non viaggia un emittente ma il segnale, e il backend risponde
+//    `richiede_scelta_emittente: false` (2026-12-14).
 export function getListaConfig(codice, { emittenteEsplicito = null } = {}) {
   const params = {}
-  if (emittenteEsplicito !== null && emittenteEsplicito !== undefined && emittenteEsplicito !== '') {
+  if (emittenteEsplicito === PADRE_SENZA_EMITTENTE) {
+    params[PARAM_PADRE_SENZA_EMITTENTE] = 1
+  } else if (emittenteEsplicito !== null && emittenteEsplicito !== undefined && emittenteEsplicito !== '') {
     params.emittente_esplicito = emittenteEsplicito
   }
   return api.get(`${BASE}/liste/${encodeURIComponent(codice)}/config/`, { params })

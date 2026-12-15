@@ -1,0 +1,261 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I COMMENT DELLE NOTE E DEL PERIMETRO DI magazzino, AL PRESENTE
+#   Brief: brief-db-revisione-magazzino (§7 e §17, il giro dei metadati: giro 6).
+#
+# Oggetti: magazzino.note e le nove partizioni, le 24 policy dello schema, e tre funzioni di script
+#   del perimetro di magazzino.
+# Che cosa si riscrive (linee-guida-sql §5d):
+#   - i COMMENT con le marche del presidio dbops/test-comment-al-presente-v1 (nomi di brief,
+#     rev, id di changeSet) e quelli con date, sigle di decisione o di cantiere che il presidio
+#     non conta e che §5d esclude lo stesso;
+#   - i COMMENT falsi, letti sul catalogo dello scratch il 2026-12-13 (le voci M del §7 ancora
+#     aperte e quelle nuove dopo la Q27: elenco nel §17 del brief);
+#   - le colonne senza COMMENT (audit, id, meta compresi), coi testi delle famiglie gia'
+#     riscritte.
+# Nessun comportamento cambia. Rollback: i COMMENT di prima (NULL dove non c'erano), letti dal
+#   catalogo dello scratch il 2026-12-13.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/magazzino/20261212-04-comment-magazzino-note-e-perimetro-al-presente-mctit.yaml
+
+  - changeSet:
+      id: 20261212-04-comment-magazzino-note-e-perimetro-al-presente
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        magazzino, note e perimetro: i COMMENT al presente (52 oggetti); nessun comportamento cambia. Brief: brief-db-revisione-magazzino (§17, giro 6).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: 52
+            sql: >
+              SELECT (SELECT count(*) FROM pg_class WHERE oid = to_regclass('magazzino.note')) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.note') AND attname = 'target_tipo' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.note') AND attname = 'id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.note') AND attname = 'target_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.note') AND attname = 'target_riga_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.note') AND attname = 'anchor_tipo' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.note') AND attname = 'posizione' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.note') AND attname = 'seq' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.note') AND attname = 'testo' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.note') AND attname = 'testo_md' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.note') AND attname = 'meta' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.note') AND attname = 'data_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.note') AND attname = 'user_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.note') AND attname = 'data_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('magazzino.note') AND attname = 'user_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_constraint WHERE conname = 'fk_mag_note_target_tipo' AND conrelid = to_regclass('magazzino.note')) + (SELECT count(*) FROM pg_class WHERE oid = to_regclass('magazzino.note_asset')) + (SELECT count(*) FROM pg_class WHERE oid = to_regclass('magazzino.note_evento_asset')) + (SELECT count(*) FROM pg_class WHERE oid = to_regclass('magazzino.note_inventario')) + (SELECT count(*) FROM pg_class WHERE oid = to_regclass('magazzino.note_inventario_riga')) + (SELECT count(*) FROM pg_class WHERE oid = to_regclass('magazzino.note_movimento')) + (SELECT count(*) FROM pg_class WHERE oid = to_regclass('magazzino.note_rettifica')) + (SELECT count(*) FROM pg_class WHERE oid = to_regclass('magazzino.note_rettifica_riga')) + (SELECT count(*) FROM pg_class WHERE oid = to_regclass('magazzino.note_trasferimento')) + (SELECT count(*) FROM pg_class WHERE oid = to_regclass('magazzino.note_trasferimento_riga')) + (SELECT count(*) FROM pg_policy WHERE polname = 'rls_magazzini_ef_whitelist' AND polrelid = to_regclass('magazzino.magazzini')) + (SELECT count(*) FROM pg_policy WHERE polname = 'rls_assets_ef_whitelist' AND polrelid = to_regclass('magazzino.assets')) + (SELECT count(*) FROM pg_policy WHERE polname = 'rls_lotti_ef_whitelist' AND polrelid = to_regclass('magazzino.lotti')) + (SELECT count(*) FROM pg_policy WHERE polname = 'rls_eventi_assets_ef_whitelist' AND polrelid = to_regclass('magazzino.eventi_assets')) + (SELECT count(*) FROM pg_policy WHERE polname = 'rls_ubicazioni_ef_whitelist' AND polrelid = to_regclass('magazzino.ubicazioni')) + (SELECT count(*) FROM pg_policy WHERE polname = 'rls_movimenti_ef_whitelist' AND polrelid = to_regclass('magazzino.movimenti')) + (SELECT count(*) FROM pg_policy WHERE polname = 'rls_movimenti_attesi_ef_whitelist' AND polrelid = to_regclass('magazzino.movimenti_attesi')) + (SELECT count(*) FROM pg_policy WHERE polname = 'rls_valore_giacenza_ef_whitelist' AND polrelid = to_regclass('magazzino.valore_giacenza')) + (SELECT count(*) FROM pg_policy WHERE polname = 'rls_inventari_ef_whitelist' AND polrelid = to_regclass('magazzino.inventari')) + (SELECT count(*) FROM pg_policy WHERE polname = 'rls_rettifiche_ef_whitelist' AND polrelid = to_regclass('magazzino.rettifiche')) + (SELECT count(*) FROM pg_policy WHERE polname = 'rls_trasferimenti_ef_whitelist' AND polrelid = to_regclass('magazzino.trasferimenti')) + (SELECT count(*) FROM pg_policy WHERE polname = 'rls_inventari_righe_ef_whitelist' AND polrelid = to_regclass('magazzino.inventari_righe')) + (SELECT count(*) FROM pg_policy WHERE polname = 'rls_rettifiche_righe_ef_whitelist' AND polrelid = to_regclass('magazzino.rettifiche_righe')) + (SELECT count(*) FROM pg_policy WHERE polname = 'rls_trasferimenti_righe_ef_whitelist' AND polrelid = to_regclass('magazzino.trasferimenti_righe')) + (SELECT count(*) FROM pg_policy WHERE polname = 'rls_note_ef_whitelist' AND polrelid = to_regclass('magazzino.note')) + (SELECT count(*) FROM pg_policy WHERE polname = 'rls_note_asset_ef_whitelist' AND polrelid = to_regclass('magazzino.note_asset')) + (SELECT count(*) FROM pg_policy WHERE polname = 'rls_note_evento_asset_ef_whitelist' AND polrelid = to_regclass('magazzino.note_evento_asset')) + (SELECT count(*) FROM pg_policy WHERE polname = 'rls_note_inventario_ef_whitelist' AND polrelid = to_regclass('magazzino.note_inventario')) + (SELECT count(*) FROM pg_policy WHERE polname = 'rls_note_inventario_riga_ef_whitelist' AND polrelid = to_regclass('magazzino.note_inventario_riga')) + (SELECT count(*) FROM pg_policy WHERE polname = 'rls_note_movimento_ef_whitelist' AND polrelid = to_regclass('magazzino.note_movimento')) + (SELECT count(*) FROM pg_policy WHERE polname = 'rls_note_rettifica_ef_whitelist' AND polrelid = to_regclass('magazzino.note_rettifica')) + (SELECT count(*) FROM pg_policy WHERE polname = 'rls_note_rettifica_riga_ef_whitelist' AND polrelid = to_regclass('magazzino.note_rettifica_riga')) + (SELECT count(*) FROM pg_policy WHERE polname = 'rls_note_trasferimento_ef_whitelist' AND polrelid = to_regclass('magazzino.note_trasferimento')) + (SELECT count(*) FROM pg_policy WHERE polname = 'rls_note_trasferimento_riga_ef_whitelist' AND polrelid = to_regclass('magazzino.note_trasferimento_riga')) + (SELECT count(*) FROM pg_proc WHERE oid = to_regprocedure('script.fn_scope_ef_whitelist_via_magazzino(integer,bigint)')) + (SELECT count(*) FROM pg_proc WHERE oid = to_regprocedure('script.fn_scope_note_magazzino_ef_perimetro(bigint[],character varying,bigint)')) + (SELECT count(*) FROM pg_proc WHERE oid = to_regprocedure('script.fn_magazzino_dell_emittente(bigint,bigint)'))
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON TABLE magazzino.note IS
+                  'Note testuali di magazzino, ancorate a un documento interno, a una sua riga, a un movimento, a un seriale o a un suo evento. Tabella padre partizionata per target_tipo, col codice di config.tipi_entita: una partizione per tipo, ognuna con la FK verso la sua tabella. Ha la forma delle note di vendite, acquisti e catalogo: stile e lingua sono riferimenti ai vocabolari (id_stile, id_lingua). Si legge da magazzino.vw_note. Perimetro: l''emittente della cosa annotata (script.fn_scope_note_magazzino_ef_perimetro).';
+              COMMENT ON COLUMN magazzino.note.target_tipo IS
+                  'Il tipo della cosa a cui la nota è ancorata: il codice di config.tipi_entita, che per un documento è il codice_interno della sua sorgente. È la chiave di partizione: ogni valore ha la sua partizione, con la FK verso la tabella della cosa. L''elenco dei tipi lo dice la FK fk_mag_note_target_tipo: un tipo nuovo è una riga di config.tipi_entita più la sua partizione.';
+              COMMENT ON COLUMN magazzino.note.id IS
+                  'Identificativo della nota.';
+              COMMENT ON COLUMN magazzino.note.target_id IS
+                  'L''id della cosa annotata, nella tabella che il target_tipo della partizione indica (FK della partizione). Nelle partizioni delle righe è la testata del documento.';
+              COMMENT ON COLUMN magazzino.note.target_riga_id IS
+                  'La riga annotata, nelle partizioni delle righe (INVENTARIO_RIGA, RETTIFICA_RIGA, TRASFERIMENTO_RIGA), con la FK verso la tabella delle righe; vuota nelle altre.';
+              COMMENT ON COLUMN magazzino.note.anchor_tipo IS
+                  'A che cosa si àncora la nota: DOCUMENTO (la cosa intera) o RIGA (chk_note_anchor_tipo, comune alle note di tutti gli schemi).';
+              COMMENT ON COLUMN magazzino.note.posizione IS
+                  'Dove va la nota: HEADER | FOOTER | SEZIONE | BEFORE | AFTER (chk_note_posizione).';
+              COMMENT ON COLUMN magazzino.note.seq IS
+                  'L''ordine di resa fra le note della stessa cosa e della stessa posizione (>= 0, chk_note_seq_pos).';
+              COMMENT ON COLUMN magazzino.note.testo IS
+                  'Il testo della nota, in chiaro.';
+              COMMENT ON COLUMN magazzino.note.testo_md IS
+                  'Il testo della nota in Markdown.';
+              COMMENT ON COLUMN magazzino.note.meta IS
+                  'Dati liberi della nota (jsonb); mai NULL.';
+              COMMENT ON COLUMN magazzino.note.data_insert IS
+                  'Momento dell''inserimento della nota (DEFAULT now()).';
+              COMMENT ON COLUMN magazzino.note.user_insert IS
+                  'Chi ha scritto la nota: lo scrive script.trgfn_audit_data_user_generic, montato sulle partizioni.';
+              COMMENT ON COLUMN magazzino.note.data_update IS
+                  'Momento dell''ultima scrittura della nota: lo scrive script.trgfn_audit_data_user_generic, montato sulle partizioni.';
+              COMMENT ON COLUMN magazzino.note.user_update IS
+                  'Chi ha toccato la nota per ultimo, con la regola di user_insert: lo scrive script.trgfn_audit_data_user_generic, montato sulle partizioni.';
+              COMMENT ON CONSTRAINT fk_mag_note_target_tipo ON magazzino.note IS
+                  'Il tipo della nota è un''entità di config.tipi_entita: l''elenco dei tipi sta lì, non in un CHECK. Non sostituisce la partizione: un codice senza partizione è rifiutato prima, dal routing.';
+              COMMENT ON TABLE magazzino.note_asset IS
+                  'Partizione di magazzino.note per magazzino.assets (target_tipo ASSET): target_id è la riga di magazzino.assets, con la FK verso di lei. Cancellata la cosa annotata, la nota va con lei.';
+              COMMENT ON TABLE magazzino.note_evento_asset IS
+                  'Partizione di magazzino.note per magazzino.eventi_assets (target_tipo EVENTO_ASSET): target_id è la riga di magazzino.eventi_assets, con la FK verso di lei. Cancellata la cosa annotata, la nota va con lei.';
+              COMMENT ON TABLE magazzino.note_inventario IS
+                  'Partizione di magazzino.note per magazzino.inventari (target_tipo INVENTARIO): target_id è la riga di magazzino.inventari, con la FK verso di lei. Cancellata la cosa annotata, la nota va con lei.';
+              COMMENT ON TABLE magazzino.note_inventario_riga IS
+                  'Partizione di magazzino.note per le righe di magazzino.inventari_righe (target_tipo INVENTARIO_RIGA): target_id è la testata (magazzino.inventari), target_riga_id la riga, ognuna con la sua FK. Cancellata la testata o la riga, la nota va con lei.';
+              COMMENT ON TABLE magazzino.note_movimento IS
+                  'Partizione di magazzino.note per magazzino.movimenti (target_tipo MOVIMENTO): target_id è la riga di magazzino.movimenti, con la FK verso di lei. Cancellata la cosa annotata, la nota va con lei.';
+              COMMENT ON TABLE magazzino.note_rettifica IS
+                  'Partizione di magazzino.note per magazzino.rettifiche (target_tipo RETTIFICA): target_id è la riga di magazzino.rettifiche, con la FK verso di lei. Cancellata la cosa annotata, la nota va con lei.';
+              COMMENT ON TABLE magazzino.note_rettifica_riga IS
+                  'Partizione di magazzino.note per le righe di magazzino.rettifiche_righe (target_tipo RETTIFICA_RIGA): target_id è la testata (magazzino.rettifiche), target_riga_id la riga, ognuna con la sua FK. Cancellata la testata o la riga, la nota va con lei.';
+              COMMENT ON TABLE magazzino.note_trasferimento IS
+                  'Partizione di magazzino.note per magazzino.trasferimenti (target_tipo TRASFERIMENTO): target_id è la riga di magazzino.trasferimenti, con la FK verso di lei. Cancellata la cosa annotata, la nota va con lei.';
+              COMMENT ON TABLE magazzino.note_trasferimento_riga IS
+                  'Partizione di magazzino.note per le righe di magazzino.trasferimenti_righe (target_tipo TRASFERIMENTO_RIGA): target_id è la testata (magazzino.trasferimenti), target_riga_id la riga, ognuna con la sua FK. Cancellata la testata o la riga, la nota va con lei.';
+              COMMENT ON POLICY rls_magazzini_ef_whitelist ON magazzino.magazzini IS
+                  'Perimetro dell''emittente, veste OPERATORE, fail-closed: il perimetro dell''utente si calcola una volta per istruzione (script.fn_get_emittenti_scope_pk_ids) e si confronta per riga con script.fn_scope_ef_perimetro. Diretta, sull''ancora emittente_fiscale_id.';
+              COMMENT ON POLICY rls_assets_ef_whitelist ON magazzino.assets IS
+                  'Perimetro dell''emittente, veste OPERATORE, fail-closed: il perimetro dell''utente si calcola una volta per istruzione (script.fn_get_emittenti_scope_pk_ids) e si confronta per riga con script.fn_scope_ef_perimetro. Diretta: l''asset porta l''emittente in proprio.';
+              COMMENT ON POLICY rls_lotti_ef_whitelist ON magazzino.lotti IS
+                  'Perimetro dell''emittente, veste OPERATORE, fail-closed: il perimetro dell''utente si calcola una volta per istruzione (script.fn_get_emittenti_scope_pk_ids) e si confronta per riga con script.fn_scope_ef_perimetro. Diretta: il lotto porta l''emittente in proprio, come l''asset.';
+              COMMENT ON POLICY rls_eventi_assets_ef_whitelist ON magazzino.eventi_assets IS
+                  'Perimetro dell''emittente, veste OPERATORE, fail-closed: il perimetro dell''utente si calcola una volta per istruzione (script.fn_get_emittenti_scope_pk_ids) e si confronta per riga con script.fn_scope_ef_perimetro. Via l''asset (un evento può non avere magazzino).';
+              COMMENT ON POLICY rls_ubicazioni_ef_whitelist ON magazzino.ubicazioni IS
+                  'Perimetro dell''emittente, veste OPERATORE, fail-closed: il perimetro dell''utente si calcola una volta per istruzione (script.fn_get_emittenti_scope_pk_ids) e si confronta per riga con script.fn_scope_ef_perimetro. Via il magazzino.';
+              COMMENT ON POLICY rls_movimenti_ef_whitelist ON magazzino.movimenti IS
+                  'Perimetro dell''emittente, veste OPERATORE, fail-closed: il perimetro dell''utente si calcola una volta per istruzione (script.fn_get_emittenti_scope_pk_ids) e si confronta per riga con script.fn_scope_ef_perimetro. Via il magazzino.';
+              COMMENT ON POLICY rls_movimenti_attesi_ef_whitelist ON magazzino.movimenti_attesi IS
+                  'Perimetro dell''emittente, veste OPERATORE, fail-closed: il perimetro dell''utente si calcola una volta per istruzione (script.fn_get_emittenti_scope_pk_ids) e si confronta per riga con script.fn_scope_ef_perimetro. Via il magazzino.';
+              COMMENT ON POLICY rls_valore_giacenza_ef_whitelist ON magazzino.valore_giacenza IS
+                  'Perimetro dell''emittente, veste OPERATORE, fail-closed: il perimetro dell''utente si calcola una volta per istruzione (script.fn_get_emittenti_scope_pk_ids) e si confronta per riga con script.fn_scope_ef_perimetro. Via il magazzino.';
+              COMMENT ON POLICY rls_inventari_ef_whitelist ON magazzino.inventari IS
+                  'Perimetro dell''emittente, veste OPERATORE, fail-closed: il perimetro dell''utente si calcola una volta per istruzione (script.fn_get_emittenti_scope_pk_ids) e si confronta per riga con script.fn_scope_ef_perimetro. Via il magazzino.';
+              COMMENT ON POLICY rls_rettifiche_ef_whitelist ON magazzino.rettifiche IS
+                  'Perimetro dell''emittente, veste OPERATORE, fail-closed: il perimetro dell''utente si calcola una volta per istruzione (script.fn_get_emittenti_scope_pk_ids) e si confronta per riga con script.fn_scope_ef_perimetro. Via il magazzino.';
+              COMMENT ON POLICY rls_trasferimenti_ef_whitelist ON magazzino.trasferimenti IS
+                  'Perimetro dell''emittente, veste OPERATORE, fail-closed: il perimetro dell''utente si calcola una volta per istruzione (script.fn_get_emittenti_scope_pk_ids) e si confronta per riga con script.fn_scope_ef_perimetro. Via il magazzino di partenza; l''arrivo lo garantisce magazzino.trgfn_trasferimenti_guard_stesso_emittente.';
+              COMMENT ON POLICY rls_inventari_righe_ef_whitelist ON magazzino.inventari_righe IS
+                  'Perimetro dell''emittente, veste OPERATORE, fail-closed: il perimetro dell''utente si calcola una volta per istruzione (script.fn_get_emittenti_scope_pk_ids) e si confronta per riga con script.fn_scope_ef_perimetro. Via la testata.';
+              COMMENT ON POLICY rls_rettifiche_righe_ef_whitelist ON magazzino.rettifiche_righe IS
+                  'Perimetro dell''emittente, veste OPERATORE, fail-closed: il perimetro dell''utente si calcola una volta per istruzione (script.fn_get_emittenti_scope_pk_ids) e si confronta per riga con script.fn_scope_ef_perimetro. Via la testata.';
+              COMMENT ON POLICY rls_trasferimenti_righe_ef_whitelist ON magazzino.trasferimenti_righe IS
+                  'Perimetro dell''emittente, veste OPERATORE, fail-closed: il perimetro dell''utente si calcola una volta per istruzione (script.fn_get_emittenti_scope_pk_ids) e si confronta per riga con script.fn_scope_ef_perimetro. Via la testata.';
+              COMMENT ON POLICY rls_note_ef_whitelist ON magazzino.note IS
+                  'Perimetro dell''emittente, veste OPERATORE, fail-closed: il perimetro dell''utente si calcola una volta per istruzione (script.fn_get_emittenti_scope_pk_ids) e si confronta per riga con script.fn_scope_ef_perimetro. Sul padre partizionato, per chi legge da magazzino.note: smista su target_tipo con script.fn_scope_note_magazzino_ef_perimetro, perché le policy delle partizioni non valgono per chi interroga il padre.';
+              COMMENT ON POLICY rls_note_asset_ef_whitelist ON magazzino.note_asset IS
+                  'Perimetro dell''emittente, veste OPERATORE, fail-closed: il perimetro dell''utente si calcola una volta per istruzione (script.fn_get_emittenti_scope_pk_ids) e si confronta per riga con script.fn_scope_ef_perimetro. Partizione ASSET: via magazzino.assets.';
+              COMMENT ON POLICY rls_note_evento_asset_ef_whitelist ON magazzino.note_evento_asset IS
+                  'Perimetro dell''emittente, veste OPERATORE, fail-closed: il perimetro dell''utente si calcola una volta per istruzione (script.fn_get_emittenti_scope_pk_ids) e si confronta per riga con script.fn_scope_ef_perimetro. Partizione EVENTO_ASSET: via magazzino.eventi_assets.';
+              COMMENT ON POLICY rls_note_inventario_ef_whitelist ON magazzino.note_inventario IS
+                  'Perimetro dell''emittente, veste OPERATORE, fail-closed: il perimetro dell''utente si calcola una volta per istruzione (script.fn_get_emittenti_scope_pk_ids) e si confronta per riga con script.fn_scope_ef_perimetro. Partizione INVENTARIO: via magazzino.inventari.';
+              COMMENT ON POLICY rls_note_inventario_riga_ef_whitelist ON magazzino.note_inventario_riga IS
+                  'Perimetro dell''emittente, veste OPERATORE, fail-closed: il perimetro dell''utente si calcola una volta per istruzione (script.fn_get_emittenti_scope_pk_ids) e si confronta per riga con script.fn_scope_ef_perimetro. Partizione INVENTARIO_RIGA: via magazzino.inventari, la testata in target_id.';
+              COMMENT ON POLICY rls_note_movimento_ef_whitelist ON magazzino.note_movimento IS
+                  'Perimetro dell''emittente, veste OPERATORE, fail-closed: il perimetro dell''utente si calcola una volta per istruzione (script.fn_get_emittenti_scope_pk_ids) e si confronta per riga con script.fn_scope_ef_perimetro. Partizione MOVIMENTO: via magazzino.movimenti.';
+              COMMENT ON POLICY rls_note_rettifica_ef_whitelist ON magazzino.note_rettifica IS
+                  'Perimetro dell''emittente, veste OPERATORE, fail-closed: il perimetro dell''utente si calcola una volta per istruzione (script.fn_get_emittenti_scope_pk_ids) e si confronta per riga con script.fn_scope_ef_perimetro. Partizione RETTIFICA: via magazzino.rettifiche.';
+              COMMENT ON POLICY rls_note_rettifica_riga_ef_whitelist ON magazzino.note_rettifica_riga IS
+                  'Perimetro dell''emittente, veste OPERATORE, fail-closed: il perimetro dell''utente si calcola una volta per istruzione (script.fn_get_emittenti_scope_pk_ids) e si confronta per riga con script.fn_scope_ef_perimetro. Partizione RETTIFICA_RIGA: via magazzino.rettifiche, la testata in target_id.';
+              COMMENT ON POLICY rls_note_trasferimento_ef_whitelist ON magazzino.note_trasferimento IS
+                  'Perimetro dell''emittente, veste OPERATORE, fail-closed: il perimetro dell''utente si calcola una volta per istruzione (script.fn_get_emittenti_scope_pk_ids) e si confronta per riga con script.fn_scope_ef_perimetro. Partizione TRASFERIMENTO: via magazzino.trasferimenti.';
+              COMMENT ON POLICY rls_note_trasferimento_riga_ef_whitelist ON magazzino.note_trasferimento_riga IS
+                  'Perimetro dell''emittente, veste OPERATORE, fail-closed: il perimetro dell''utente si calcola una volta per istruzione (script.fn_get_emittenti_scope_pk_ids) e si confronta per riga con script.fn_scope_ef_perimetro. Partizione TRASFERIMENTO_RIGA: via magazzino.trasferimenti, la testata in target_id.';
+              COMMENT ON FUNCTION script.fn_scope_ef_whitelist_via_magazzino(integer,bigint) IS
+                  'Il perimetro di un magazzino, per chi non sta in una policy (verbi, guard, backend): l''utente p_auth_user_id vede l''emittente del magazzino p_magazzino_id? L''emittente lo dà script.fn_resolve_emittente_fiscale_id (''magazzino'', ...), DEFINER, la stessa strada delle policy del dominio; la regola è script.fn_check_user_emittente_scope. Magazzino inesistente: emittente NULL, quindi false a perimetro valorizzato (fail-closed). STABLE, non SECURITY DEFINER. La usano i verbi e i guard di magazzino: magazzino.fn_guard_magazzino_nel_perimetro, magazzino.fn_documento_interno_blocca, i tre verbi di registrazione, i blocchi, magazzino.fn_modifica_ubicazione, magazzino.trgfn_ubicazioni_guard_parent.';
+              COMMENT ON FUNCTION script.fn_scope_note_magazzino_ef_perimetro(bigint[],character varying,bigint) IS
+                  'Smistatore di scope per il padre partizionato magazzino.note, veste OPERATORE: la nota sta nel perimetro? Il perimetro lo passa la policy, calcolato una volta per istruzione da script.fn_get_emittenti_scope_pk_ids in una sottoquery non correlata (InitPlan); per riga resta l''emittente, da script.fn_resolve_emittente_fiscale_id con lo stesso modo della partizione (nelle partizioni delle righe target_id è la testata), confrontato da script.fn_scope_ef_perimetro (linee-guida-sql §10.3). ELSE false: un target_tipo non gestito rende quelle note invisibili, non pubbliche, anche al super admin; che ogni confine di partizione abbia il suo ramo lo presidia rls/test-rls-magazzino-perimetro-v1. Stampo: script.fn_scope_note_ef_perimetro (vendite).';
+              COMMENT ON FUNCTION script.fn_magazzino_dell_emittente(bigint,bigint) IS
+                  'Building block: true se il magazzino è visibile ed è dell''emittente passato, la regola di un documento che nomina un magazzino. INVOKER: letto sotto RLS, un magazzino di un altro emittente risponde come uno inesistente (false), così il rifiuto non rivela niente fuori dal perimetro. Magazzino NULL -> NULL (il chiamante salta). Consumatori: vendite.trgfn_ddt_guard_magazzino, vendite.trgfn_resi_guard_magazzino.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON TABLE magazzino.note IS
+                  'Note testuali ancorabili a documenti/righe di magazzino; tabella padre partizionata per target_tipo, col codice di config.tipi_entita (ASSET, EVENTO_ASSET, INVENTARIO, INVENTARIO_RIGA, MOVIMENTO, RETTIFICA, RETTIFICA_RIGA, TRASFERIMENTO, TRASFERIMENTO_RIGA). Stessa forma delle note di vendite, acquisti e catalogo: stile e lingua sono riferimenti ai vocabolari (id_stile, id_lingua), e le legge il lettore comune script.fn_get_note.';
+              COMMENT ON COLUMN magazzino.note.target_tipo IS
+                  'Il tipo della cosa a cui la nota e'' ancorata: il codice di config.tipi_entita (G-7 di brief-db-grammatica-unica-documenti), che per un documento e'' il codice_interno della sua sorgente. E'' la chiave di partizione: ogni valore ha la sua partizione, con la FK verso la tabella della cosa. ⛔ Non c''e'' piu'' un CHECK con l''elenco: lo dice la FK fk_mag_note_target_tipo, e un tipo nuovo e'' una riga di tipi_entita.csv piu'' la sua partizione.';
+              COMMENT ON COLUMN magazzino.note.id IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.note.target_id IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.note.target_riga_id IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.note.anchor_tipo IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.note.posizione IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.note.seq IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.note.testo IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.note.testo_md IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.note.meta IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.note.data_insert IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.note.user_insert IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.note.data_update IS
+                  NULL;
+              COMMENT ON COLUMN magazzino.note.user_update IS
+                  NULL;
+              COMMENT ON CONSTRAINT fk_mag_note_target_tipo ON magazzino.note IS
+                  'Il tipo della nota e'' un''entita'' indicabile (G-7 di brief-db-grammatica-unica-documenti): toglie l''elenco scritto a mano. ⚠️ Non sostituisce la partizione: un codice senza partizione e'' rifiutato prima, dal routing.';
+              COMMENT ON TABLE magazzino.note_asset IS
+                  NULL;
+              COMMENT ON TABLE magazzino.note_evento_asset IS
+                  NULL;
+              COMMENT ON TABLE magazzino.note_inventario IS
+                  NULL;
+              COMMENT ON TABLE magazzino.note_inventario_riga IS
+                  NULL;
+              COMMENT ON TABLE magazzino.note_movimento IS
+                  NULL;
+              COMMENT ON TABLE magazzino.note_rettifica IS
+                  NULL;
+              COMMENT ON TABLE magazzino.note_rettifica_riga IS
+                  NULL;
+              COMMENT ON TABLE magazzino.note_trasferimento IS
+                  NULL;
+              COMMENT ON TABLE magazzino.note_trasferimento_riga IS
+                  NULL;
+              COMMENT ON POLICY rls_magazzini_ef_whitelist ON magazzino.magazzini IS
+                  'Perimetro emittente (M-6), veste OPERATORE, fail-closed: diretta sull''ancora emittente_fiscale_id. Brief: brief-db-magazzino-lotto-1-terreno-vuoto, sezione 4.10 (P-10).';
+              COMMENT ON POLICY rls_assets_ef_whitelist ON magazzino.assets IS
+                  'Perimetro emittente (M-6), veste OPERATORE, fail-closed: diretta: l''asset porta l''emittente in proprio (chiude il debito RLS riga 65). Brief: brief-db-magazzino-lotto-1-terreno-vuoto, sezione 4.10 (P-10).';
+              COMMENT ON POLICY rls_lotti_ef_whitelist ON magazzino.lotti IS
+                  'Perimetro emittente, veste OPERATORE, fail-closed: diretta, il lotto porta l''emittente in proprio come l''asset. Brief: brief-db-magazzino-lotto-dell-azienda (D-L1).';
+              COMMENT ON POLICY rls_eventi_assets_ef_whitelist ON magazzino.eventi_assets IS
+                  'Perimetro emittente (M-6), veste OPERATORE, fail-closed: via l''asset (un evento puo'' non avere magazzino). Brief: brief-db-magazzino-lotto-1-terreno-vuoto, sezione 4.10 (P-10).';
+              COMMENT ON POLICY rls_ubicazioni_ef_whitelist ON magazzino.ubicazioni IS
+                  'Perimetro emittente (M-6), veste OPERATORE, fail-closed: via il magazzino. Brief: brief-db-magazzino-lotto-1-terreno-vuoto, sezione 4.10 (P-10).';
+              COMMENT ON POLICY rls_movimenti_ef_whitelist ON magazzino.movimenti IS
+                  'Perimetro emittente (M-6), veste OPERATORE, fail-closed: via il magazzino (il registro). Brief: brief-db-magazzino-lotto-1-terreno-vuoto, sezione 4.10 (P-10).';
+              COMMENT ON POLICY rls_movimenti_attesi_ef_whitelist ON magazzino.movimenti_attesi IS
+                  'Perimetro emittente (M-6), veste OPERATORE, fail-closed: via il magazzino (magazzino_id NOT NULL da 20260915-07). Brief: brief-db-magazzino-lotto-1-terreno-vuoto, sezione 4.10 (P-10).';
+              COMMENT ON POLICY rls_valore_giacenza_ef_whitelist ON magazzino.valore_giacenza IS
+                  'Perimetro emittente (M-6), veste OPERATORE, fail-closed: via il magazzino (la copia del valore). Brief: brief-db-magazzino-lotto-1-terreno-vuoto, sezione 4.10 (P-10).';
+              COMMENT ON POLICY rls_inventari_ef_whitelist ON magazzino.inventari IS
+                  'Perimetro emittente (M-6), veste OPERATORE, fail-closed: via il magazzino. Brief: brief-db-magazzino-lotto-1-terreno-vuoto, sezione 4.10 (P-10).';
+              COMMENT ON POLICY rls_rettifiche_ef_whitelist ON magazzino.rettifiche IS
+                  'Perimetro emittente (M-6), veste OPERATORE, fail-closed: via il magazzino. Brief: brief-db-magazzino-lotto-1-terreno-vuoto, sezione 4.10 (P-10).';
+              COMMENT ON POLICY rls_trasferimenti_ef_whitelist ON magazzino.trasferimenti IS
+                  'Perimetro emittente (M-6), veste OPERATORE, fail-closed: via il magazzino di ORIGINE; la destinazione la garantisce trgfn_trasferimenti_guard_stesso_emittente. Brief: brief-db-magazzino-lotto-1-terreno-vuoto, sezione 4.10 (P-10).';
+              COMMENT ON POLICY rls_inventari_righe_ef_whitelist ON magazzino.inventari_righe IS
+                  'Perimetro emittente (M-6), veste OPERATORE, fail-closed: via la testata. Brief: brief-db-magazzino-lotto-1-terreno-vuoto, sezione 4.10 (P-10).';
+              COMMENT ON POLICY rls_rettifiche_righe_ef_whitelist ON magazzino.rettifiche_righe IS
+                  'Perimetro emittente (M-6), veste OPERATORE, fail-closed: via la testata. Brief: brief-db-magazzino-lotto-1-terreno-vuoto, sezione 4.10 (P-10).';
+              COMMENT ON POLICY rls_trasferimenti_righe_ef_whitelist ON magazzino.trasferimenti_righe IS
+                  'Perimetro emittente (M-6), veste OPERATORE, fail-closed: via la testata. Brief: brief-db-magazzino-lotto-1-terreno-vuoto, sezione 4.10 (P-10).';
+              COMMENT ON POLICY rls_note_ef_whitelist ON magazzino.note IS
+                  'Perimetro emittente (M-6), veste OPERATORE, fail-closed: il PADRE partizionato: smista su target_tipo (le policy delle partizioni non risalgono al padre, provato il 09-09). Brief: brief-db-magazzino-lotto-1-terreno-vuoto, sezione 4.10 (P-10).';
+              COMMENT ON POLICY rls_note_asset_ef_whitelist ON magazzino.note_asset IS
+                  'Perimetro emittente (M-6), veste OPERATORE, fail-closed: partizione ASSET. Brief: brief-db-magazzino-lotto-1-terreno-vuoto, sezione 4.10 (P-10).';
+              COMMENT ON POLICY rls_note_evento_asset_ef_whitelist ON magazzino.note_evento_asset IS
+                  'Perimetro emittente (M-6), veste OPERATORE, fail-closed: partizione EVENTO_ASSET. Brief: brief-db-magazzino-lotto-1-terreno-vuoto, sezione 4.10 (P-10).';
+              COMMENT ON POLICY rls_note_inventario_ef_whitelist ON magazzino.note_inventario IS
+                  'Perimetro emittente (M-6), veste OPERATORE, fail-closed: partizione INVENTARIO. Brief: brief-db-magazzino-lotto-1-terreno-vuoto, sezione 4.10 (P-10).';
+              COMMENT ON POLICY rls_note_inventario_riga_ef_whitelist ON magazzino.note_inventario_riga IS
+                  'Perimetro emittente (M-6), veste OPERATORE, fail-closed: partizione INVENTARIO_RIGA: target_id e'' la testata. Brief: brief-db-magazzino-lotto-1-terreno-vuoto, sezione 4.10 (P-10).';
+              COMMENT ON POLICY rls_note_movimento_ef_whitelist ON magazzino.note_movimento IS
+                  'Perimetro emittente (M-6), veste OPERATORE, fail-closed: partizione MOVIMENTO. Brief: brief-db-magazzino-lotto-1-terreno-vuoto, sezione 4.10 (P-10).';
+              COMMENT ON POLICY rls_note_rettifica_ef_whitelist ON magazzino.note_rettifica IS
+                  'Perimetro emittente (M-6), veste OPERATORE, fail-closed: partizione RETTIFICA. Brief: brief-db-magazzino-lotto-1-terreno-vuoto, sezione 4.10 (P-10).';
+              COMMENT ON POLICY rls_note_rettifica_riga_ef_whitelist ON magazzino.note_rettifica_riga IS
+                  'Perimetro emittente (M-6), veste OPERATORE, fail-closed: partizione RETTIFICA_RIGA: target_id e'' la testata. Brief: brief-db-magazzino-lotto-1-terreno-vuoto, sezione 4.10 (P-10).';
+              COMMENT ON POLICY rls_note_trasferimento_ef_whitelist ON magazzino.note_trasferimento IS
+                  'Perimetro emittente (M-6), veste OPERATORE, fail-closed: partizione TRASFERIMENTO. Brief: brief-db-magazzino-lotto-1-terreno-vuoto, sezione 4.10 (P-10).';
+              COMMENT ON POLICY rls_note_trasferimento_riga_ef_whitelist ON magazzino.note_trasferimento_riga IS
+                  'Perimetro emittente (M-6), veste OPERATORE, fail-closed: partizione TRASFERIMENTO_RIGA: target_id e'' la testata. Brief: brief-db-magazzino-lotto-1-terreno-vuoto, sezione 4.10 (P-10).';
+              COMMENT ON FUNCTION script.fn_scope_ef_whitelist_via_magazzino(integer,bigint) IS
+                  '⭐ rev 2026-10-18 (20261018-49, D-3b-2 ondata 2): l''emittente dal risolutore DEFINER (via_efba: dalla composizione delle policy, in convenzione soggetto_ruolo); una strada sola, nessuna policy del padre per chiamata. Stesse risposte. Adattatore di scope della famiglia magazzino, L''ANCORA: risale da magazzini.id a emittente_fiscale_id e delega a script.fn_scope_ef_whitelist. STABLE e NON security definer come le sorelle via_*. Magazzino inesistente o fuori perimetro (sotto RLS non si vede) -> emittente NULL -> false a whitelist valorizzata (fail-closed). Lo usano le policy di ubicazioni, movimenti, movimenti_attesi, valore_giacenza, inventari, rettifiche, trasferimenti e, per delega, le derivate. Brief: brief-db-magazzino-lotto-1-terreno-vuoto, sezione 4.10.';
+              COMMENT ON FUNCTION script.fn_scope_note_magazzino_ef_perimetro(bigint[],character varying,bigint) IS
+                  'Smistatore di scope per il PADRE partizionato magazzino.note, veste OPERATORE: la nota sta nel perimetro? Il perimetro lo passa la policy, calcolato UNA volta per istruzione da script.fn_get_emittenti_scope_pk_ids in una sottoquery non correlata (InitPlan); per riga resta l''emittente, da script.fn_resolve_emittente_fiscale_id con lo stesso modo della partizione (nelle _riga target_id e'' la testata), confrontato da script.fn_scope_ef_perimetro (linee-guida-sql §10.3). ⛔ ELSE false: un target_tipo non gestito rende quelle note invisibili, non pubbliche, anche al super admin; che ogni confine di partizione abbia il suo ramo lo presidia P-12 di rls/test-rls-magazzino-perimetro-v1. Stampo: script.fn_scope_note_ef_perimetro (vendite). Rev 2026-10-21 (20261021-25, P-1 di brief-db-perimetro-una-volta-famiglie-residue): prende il posto di fn_scope_note_magazzino_ef_whitelist, che calcolava il perimetro per riga. Rev 2026-10-25 (20261025-65, brief-db-grammatica-unica-documenti lotto 3): stessi rami; il presidio si confronta coi confini delle partizioni, perche'' il CHECK chk_note_target_tipo e'' ritirato (20261025-56).';
+              COMMENT ON FUNCTION script.fn_magazzino_dell_emittente(bigint,bigint) IS
+                  'Building block (regola del 2, 2026-09-28): true se il magazzino e'' visibile ed e'' dell''emittente passato — la regola M-6 di un documento che nomina un magazzino. INVOKER: letto sotto RLS, un magazzino di un altro emittente risponde come uno inesistente (false), cosi'' il rifiuto non rivela niente fuori dal perimetro. Magazzino NULL -> NULL (il chiamante salta). Consumatori: vendite.trgfn_ddt_guard_magazzino, vendite.trgfn_resi_guard_magazzino. Brief: brief-db-magazzino-lotto-3-bis-carico-da-reso (D-3b-a).';

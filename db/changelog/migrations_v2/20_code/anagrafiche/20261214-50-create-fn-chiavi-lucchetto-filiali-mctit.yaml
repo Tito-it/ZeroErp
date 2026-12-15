@@ -1,0 +1,94 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE CHIAVI DEI LUCCHETTI DELLE FILIALI
+#   NASCONO anagrafiche.fn_chiave_lucchetto_sportello
+#           anagrafiche.fn_chiave_lucchetto_filiali_banca
+#   Brief: brief-db-revisione-anagrafiche-fix §2 F4; §7.7.
+#
+# -- PERCHE' --------------------------------------------------------------
+#   I due guard dell'unicita' per paese mettono in fila le scritture
+#   concorrenti con lucchetti di transazione (pg_advisory_xact_lock). Ogni
+#   lucchetto lo prendono due guard, uno per lato della regola: la chiave
+#   scritta in due corpi e' una copia (regola del 2), e due copie che
+#   divergono non si incontrano piu', senza errore. Una funzione per chiave,
+#   come quelle della catena delle istanze:
+#   . lo sportello (paese, codice della banca, codice della filiale): c'e'
+#     gia', scritto uguale nei due guard dell'unicita' per paese (-51 li porta
+#     qui). Cambia la forma della chiave (da due int a un bigint): la cambiano
+#     insieme tutti quelli che la prendono, nello stesso migrate;
+#   . le filiali di una banca (F4): il guard della filiale e quello del
+#     cambio di stato del soggetto.
+#   La regola fra il conto e i codici della filiale (F3) non ha una chiave: i
+#   suoi due lati si incontrano sulla riga della filiale (-51).
+#   Non leggono tabelle: IMMUTABLE, e restano eseguibili dall'app, perche' le
+#   chiamano guard INVOKER che girano come chi scrive. La RLS non ne cambia
+#   la risposta.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261214-50-create-fn-chiavi-lucchetto-filiali-mctit.yaml
+
+  - changeSet:
+      id: 20261214-50-create-fn-chiavi-lucchetto-filiali
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Le chiavi dei lucchetti di transazione delle filiali: lo sportello nel paese, le filiali di una banca. Brief: brief-db-revisione-anagrafiche-fix §7.7.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_chiave_lucchetto_sportello(
+                  p_stato_id    anagrafiche.soggetti.stato_id%TYPE,
+                  p_bank_code   anagrafiche.bank_branches.bank_code%TYPE,
+                  p_branch_code anagrafiche.bank_branches.branch_code%TYPE)
+              RETURNS bigint  -- chiave di pg_advisory_xact_lock, nessuna colonna la porta
+              LANGUAGE sql
+              IMMUTABLE PARALLEL SAFE
+              AS $fn$
+                  -- Non concat_ws, che e' STABLE: i cast a testo e || sono IMMUTABLE.
+                  SELECT pg_catalog.hashtextextended(
+                             'anagrafiche.sportello:' || coalesce(p_stato_id::text, '')
+                             || '|' || coalesce(p_bank_code, '') || '|' || coalesce(p_branch_code, ''), 0);
+              $fn$;
+
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_chiave_lucchetto_filiali_banca(
+                  p_soggetto_id anagrafiche.soggetti.id%TYPE)
+              RETURNS bigint  -- chiave di pg_advisory_xact_lock, nessuna colonna la porta
+              LANGUAGE sql
+              IMMUTABLE PARALLEL SAFE
+              AS $fn$
+                  SELECT pg_catalog.hashtextextended('anagrafiche.filiali_banca:' || p_soggetto_id::text, 0);
+              $fn$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_chiave_lucchetto_sportello(anagrafiche.soggetti.stato_id%TYPE, anagrafiche.bank_branches.bank_code%TYPE, anagrafiche.bank_branches.branch_code%TYPE) IS
+                'La chiave del lucchetto di transazione (pg_advisory_xact_lock) di uno sportello nel paese: paese,
+              codice della banca e codice della filiale, nella forma della normalizzazione. Lo prendono
+              anagrafiche.trgfn_bank_branches_guard_unica_per_paese e
+              anagrafiche.trgfn_soggetti_guard_filiali_unica_per_paese prima di cercare lo stesso sportello
+              (anagrafiche.fn_filiale_stessi_codici): due scritture dello stesso sportello si mettono in fila. Resta
+              eseguibile dall''app: e'' un calcolo che non legge tabelle, e la RLS non ne cambia la risposta.';
+
+              COMMENT ON FUNCTION anagrafiche.fn_chiave_lucchetto_filiali_banca(anagrafiche.soggetti.id%TYPE) IS
+                'La chiave del lucchetto di transazione (pg_advisory_xact_lock) delle filiali di una banca (il
+              soggetto, che ne dice il paese). Lo prendono anagrafiche.trgfn_bank_branches_guard_unica_per_paese prima
+              di leggere il paese del soggetto, e anagrafiche.trgfn_soggetti_guard_filiali_unica_per_paese prima di
+              cercare le filiali, quando lo stato cambia: una filiale che nasce mentre la sua banca cambia paese si
+              giudica nel paese nuovo, oppure il soggetto la vede. Un id NULL da'' NULL. Resta eseguibile dall''app:
+              e'' un calcolo che non legge tabelle, e la RLS non ne cambia la risposta.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS anagrafiche.fn_chiave_lucchetto_filiali_banca(uuid);
+              DROP FUNCTION IF EXISTS anagrafiche.fn_chiave_lucchetto_sportello(integer, text, text);

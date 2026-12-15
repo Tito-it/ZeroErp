@@ -1,0 +1,119 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE FUNZIONI INTERNE DI ANAGRAFICHE SONO RISERVATE
+#   Brief: brief-db-revisione-anagrafiche-fix §2 F8, §5 D1 e D8, §7.6 (lotto 5).
+#
+# CHE COSA
+#   Undici funzioni che l'app raggiunge solo dai verbi DEFINER o da madri gia'
+#   riservate perdono l'EXECUTE di PUBLIC e di zeroerp_app (censimento sul
+#   catalogo, §7.6):
+#   - otto INVOKER: chiamate dall'app risponderebbero sotto la RLS, cioe' una
+#     risposta sbagliata a chi non e' un verbo. Sono le sei di F8, piu'
+#     fn_crea_indirizzi_operatore e fn_check_ba_coppia_emittente_omogenea;
+#   - tre DEFINER, che leggono oltre la RLS e oggi l'app esegue per nome:
+#     fn_aziende_dei_conti_del_soggetto, fn_get_storia_emittente_ba,
+#     fn_soggetto_ha_documento_fiscale.
+#   Restano dell'app fn_check_decisione_iscrizione (la legge una vista
+#   security_invoker) e le tre funzioni dei lucchetti della catena (D8: non
+#   leggono tabelle, e le chiama anche un trigger INVOKER).
+#
+# LE SEDI (linee-guida-sql §11.8)
+#     1. questo forward, per dbdev;
+#     2. il loop 90_end/ci_apply/20260205-41: v_fn_riservate;
+#     3. scripts/sql/provision_zeroerp.sql: «LA PORTA SULLE FUNZIONI».
+#   Presidio: db/pgtap/anagrafiche/test-funzioni-interne-riservate-v1.sql.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261214-47-postura-funzioni-interne-anagrafiche-mctit.yaml
+
+  - changeSet:
+      id: 20261214-47-postura-funzioni-interne-anagrafiche
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Undici funzioni interne di anagrafiche riservate al proprietario: le raggiungono solo i verbi
+        DEFINER e le madri riservate. Brief: brief-db-revisione-anagrafiche-fix §7.6.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "11"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche'
+                 AND p.proname IN ('fn_credenziale_di_altra_persona',
+                                   'fn_guard_credenziale_stessa_persona',
+                                   'fn_guard_riuso_credenziale_confermato',
+                                   'fn_guard_gestione_veste',
+                                   'fn_iscrizione_cliente_proposto',
+                                   'fn_utility_aperte_iscrizione',
+                                   'fn_crea_indirizzi_operatore',
+                                   'fn_check_ba_coppia_emittente_omogenea',
+                                   'fn_aziende_dei_conti_del_soggetto',
+                                   'fn_get_storia_emittente_ba',
+                                   'fn_soggetto_ha_documento_fiscale');
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $porta$
+              DECLARE
+                  v_destinatari text := 'PUBLIC';
+              BEGIN
+                  IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      v_destinatari := 'PUBLIC, zeroerp_app';
+                  ELSE
+                      RAISE NOTICE 'Ruolo zeroerp_app non presente: la revoca va solo a PUBLIC.';
+                  END IF;
+
+                  EXECUTE format('REVOKE EXECUTE ON FUNCTION anagrafiche.fn_credenziale_di_altra_persona(anagrafiche.identita_digitali.auth_user_id%%TYPE, anagrafiche.soggetti.id%%TYPE, anagrafiche.soggetti.codice_fiscale%%TYPE) FROM %s', v_destinatari);
+                  EXECUTE format('REVOKE EXECUTE ON FUNCTION anagrafiche.fn_guard_credenziale_stessa_persona(anagrafiche.identita_digitali.auth_user_id%%TYPE, anagrafiche.soggetti.id%%TYPE, anagrafiche.soggetti.codice_fiscale%%TYPE, text, text) FROM %s', v_destinatari);
+                  EXECUTE format('REVOKE EXECUTE ON FUNCTION anagrafiche.fn_guard_riuso_credenziale_confermato(text, anagrafiche.identita_digitali.auth_user_id%%TYPE, anagrafiche.identita_digitali.auth_user_id%%TYPE, text) FROM %s', v_destinatari);
+                  EXECUTE format('REVOKE EXECUTE ON FUNCTION anagrafiche.fn_guard_gestione_veste(anagrafiche.identita_digitali.auth_user_id%%TYPE, anagrafiche.identita_digitali.ruolo_applicativo%%TYPE, anagrafiche.identita_digitali.emittente_soggetto_ruolo_id%%TYPE) FROM %s', v_destinatari);
+                  EXECUTE format('REVOKE EXECUTE ON FUNCTION anagrafiche.fn_iscrizione_cliente_proposto(anagrafiche.emittenti_fiscali.soggetto_ruolo_id%%TYPE) FROM %s', v_destinatari);
+                  EXECUTE format('REVOKE EXECUTE ON FUNCTION anagrafiche.fn_utility_aperte_iscrizione(anagrafiche.emittenti_fiscali_utilities.emittente_soggetto_ruolo_id%%TYPE) FROM %s', v_destinatari);
+                  -- I due jsonb sono indirizzi nella forma di fn_crea_indirizzo_soggetto: nessuna colonna.
+                  EXECUTE format('REVOKE EXECUTE ON FUNCTION anagrafiche.fn_crea_indirizzi_operatore(anagrafiche.soggetti.id%%TYPE, jsonb, jsonb) FROM %s', v_destinatari);
+                  EXECUTE format('REVOKE EXECUTE ON FUNCTION anagrafiche.fn_check_ba_coppia_emittente_omogenea(anagrafiche.billing_account.id%%TYPE, anagrafiche.billing_account.id%%TYPE) FROM %s', v_destinatari);
+                  EXECUTE format('REVOKE EXECUTE ON FUNCTION anagrafiche.fn_aziende_dei_conti_del_soggetto(anagrafiche.soggetti.id%%TYPE) FROM %s', v_destinatari);
+                  EXECUTE format('REVOKE EXECUTE ON FUNCTION anagrafiche.fn_get_storia_emittente_ba(anagrafiche.billing_account.id%%TYPE) FROM %s', v_destinatari);
+                  EXECUTE format('REVOKE EXECUTE ON FUNCTION anagrafiche.fn_soggetto_ha_documento_fiscale(anagrafiche.soggetti.id%%TYPE) FROM %s', v_destinatari);
+              END
+              $porta$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Riapre all'app. Senza togliere le voci dal loop 20260205-41 e dal provisioning, la
+              -- passata ci_apply successiva richiude.
+              DO $riapri$
+              BEGIN
+                  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      RETURN;
+                  END IF;
+                  GRANT EXECUTE ON FUNCTION anagrafiche.fn_credenziale_di_altra_persona(anagrafiche.identita_digitali.auth_user_id%TYPE, anagrafiche.soggetti.id%TYPE, anagrafiche.soggetti.codice_fiscale%TYPE) TO zeroerp_app;
+                  GRANT EXECUTE ON FUNCTION anagrafiche.fn_guard_credenziale_stessa_persona(anagrafiche.identita_digitali.auth_user_id%TYPE, anagrafiche.soggetti.id%TYPE, anagrafiche.soggetti.codice_fiscale%TYPE, text, text) TO zeroerp_app;
+                  GRANT EXECUTE ON FUNCTION anagrafiche.fn_guard_riuso_credenziale_confermato(text, anagrafiche.identita_digitali.auth_user_id%TYPE, anagrafiche.identita_digitali.auth_user_id%TYPE, text) TO zeroerp_app;
+                  GRANT EXECUTE ON FUNCTION anagrafiche.fn_guard_gestione_veste(anagrafiche.identita_digitali.auth_user_id%TYPE, anagrafiche.identita_digitali.ruolo_applicativo%TYPE, anagrafiche.identita_digitali.emittente_soggetto_ruolo_id%TYPE) TO zeroerp_app;
+                  GRANT EXECUTE ON FUNCTION anagrafiche.fn_iscrizione_cliente_proposto(anagrafiche.emittenti_fiscali.soggetto_ruolo_id%TYPE) TO zeroerp_app;
+                  GRANT EXECUTE ON FUNCTION anagrafiche.fn_utility_aperte_iscrizione(anagrafiche.emittenti_fiscali_utilities.emittente_soggetto_ruolo_id%TYPE) TO zeroerp_app;
+                  GRANT EXECUTE ON FUNCTION anagrafiche.fn_crea_indirizzi_operatore(anagrafiche.soggetti.id%TYPE, jsonb, jsonb) TO zeroerp_app;
+                  GRANT EXECUTE ON FUNCTION anagrafiche.fn_check_ba_coppia_emittente_omogenea(anagrafiche.billing_account.id%TYPE, anagrafiche.billing_account.id%TYPE) TO zeroerp_app;
+                  GRANT EXECUTE ON FUNCTION anagrafiche.fn_aziende_dei_conti_del_soggetto(anagrafiche.soggetti.id%TYPE) TO zeroerp_app;
+                  GRANT EXECUTE ON FUNCTION anagrafiche.fn_get_storia_emittente_ba(anagrafiche.billing_account.id%TYPE) TO zeroerp_app;
+                  GRANT EXECUTE ON FUNCTION anagrafiche.fn_soggetto_ha_documento_fiscale(anagrafiche.soggetti.id%TYPE) TO zeroerp_app;
+              END
+              $riapri$;

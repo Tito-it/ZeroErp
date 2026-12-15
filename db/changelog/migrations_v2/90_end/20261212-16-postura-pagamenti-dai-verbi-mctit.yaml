@@ -1,0 +1,136 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# PAGAMENTI, LA PRIMA META' DELLA PORTA: FATTI E VOCABOLARIO IN SOLA LETTURA
+#   Brief: brief-db-revisione-pagamenti §13 (giro 1, Q1 (a)).
+#
+# CHE COSA
+#   - In sola lettura per l'app: vendite_movimenti, sistemazioni, le due matrici
+#     delle transizioni, i due cataloghi degli stati, centri_riscossione,
+#     sepa_mandati. Li scrivono i verbi DEFINER (fn_posta_contabile,
+#     fn_posta_riga_tardiva, fn_crea_sistemazione, fn_conferma_sistemazione,
+#     fn_annulla_sistemazione), il pannello (config.fn_pannello_scrivi, DEFINER) e
+#     il seed. Il backend non ha scritture dirette su queste tabelle tranne
+#     sistemazioni, che passa al verbo fn_crea_sistemazione (censimento del
+#     2026-12-13).
+#   - vendite_contabili senza DELETE: una distinta si annulla, non si cancella.
+#   - I tre verbi senza PUBLIC, per nome all'app.
+#
+# LE SEDI (linee-guida-sql §11.8)
+#     1. questo forward, per dbdev;
+#     2. il loop 90_end/ci_apply/20260205-41: v_tabelle_sola_lettura_app e
+#        v_tabelle_senza_delete;
+#     3. scripts/sql/provision_zeroerp.sql: «PAGAMENTI, FATTI E VOCABOLARIO DAI VERBI».
+#   Presidio: pagamenti/test-porta-pagamenti-postura-v1.
+#
+# ⚠️ CORRETTO IL 2026-12-14, DOPO L'APPLY SU DBDEV (linee-guida-sql §11.14).
+#   Da zero questo 90_end gira dopo tutto 20_code, quindi dopo
+#   20_code/20261214-15, che sostituisce fn_posta_contabile a tre argomenti con
+#   quella a cinque (giro 2b): la firma che qui si nomina non c'e' piu', e la CI
+#   si fermava su «function ... does not exist». REVOKE e GRANT sulla firma a tre
+#   argomenti girano solo se la firma esiste (su dbdev il 2026-12-12 esisteva).
+#   La firma a cinque riceve i suoi privilegi nel changeSet che la crea.
+#   validCheckSums porta il checksum applicato su dbdev, che non lo riesegue.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261212-16-postura-pagamenti-dai-verbi-mctit.yaml
+
+  - changeSet:
+      id: 20261212-16-postura-pagamenti-dai-verbi
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      # Il checksum del corpo applicato su dbdev il 2026-12-14, prima della
+      # correzione per il database costruito da zero (testata).
+      validCheckSums:
+        - 9:0adb405576ef5bec75842b9caa3f6c6d
+      comment: >
+        Pagamenti: movimenti, sistemazioni, matrici, cataloghi degli stati, centri e mandati in sola
+        lettura per l'app; la distinta senza DELETE; i tre verbi senza PUBLIC. Brief:
+        brief-db-revisione-pagamenti §13.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'pagamenti'
+                 AND p.proname = 'fn_crea_sistemazione'
+                 AND p.prosecdef;
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $porta$
+              BEGIN
+                  -- La firma a tre argomenti, finche' c'e' (da zero la sostituisce prima 20_code/20261214-15).
+                  IF to_regprocedure('pagamenti.fn_posta_contabile(bigint, integer, numeric)') IS NOT NULL THEN
+                      REVOKE EXECUTE ON FUNCTION pagamenti.fn_posta_contabile(pagamenti.vendite_contabili.id%TYPE, integer, pagamenti.vendite_contabili_righe.importo%TYPE) FROM PUBLIC;
+                  END IF;
+                  REVOKE EXECUTE ON FUNCTION pagamenti.fn_conferma_sistemazione(pagamenti.sistemazioni.id%TYPE, pagamenti.enti_incasso.id%TYPE) FROM PUBLIC;
+                  REVOKE EXECUTE ON FUNCTION pagamenti.fn_crea_sistemazione(pagamenti.sistemazioni.fattura_origine_id%TYPE, pagamenti.sistemazioni.destinazione%TYPE, pagamenti.sistemazioni.importo%TYPE, pagamenti.sistemazioni.fattura_destinazione_id%TYPE, pagamenti.sistemazioni.motivo%TYPE) FROM PUBLIC;
+
+                  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      RAISE NOTICE 'Ruolo zeroerp_app non presente: skip della postura di pagamenti.';
+                      RETURN;
+                  END IF;
+
+                  GRANT  SELECT                 ON TABLE pagamenti.vendite_movimenti,
+                                                         pagamenti.sistemazioni,
+                                                         pagamenti.transizioni_stati_contabile,
+                                                         pagamenti.transizioni_stati_contabile_riga,
+                                                         pagamenti.vendite_contabili_stati,
+                                                         pagamenti.vendite_contabili_righe_stati,
+                                                         pagamenti.centri_riscossione,
+                                                         pagamenti.sepa_mandati TO zeroerp_app;
+                  REVOKE INSERT, UPDATE, DELETE ON TABLE pagamenti.vendite_movimenti,
+                                                         pagamenti.sistemazioni,
+                                                         pagamenti.transizioni_stati_contabile,
+                                                         pagamenti.transizioni_stati_contabile_riga,
+                                                         pagamenti.vendite_contabili_stati,
+                                                         pagamenti.vendite_contabili_righe_stati,
+                                                         pagamenti.centri_riscossione,
+                                                         pagamenti.sepa_mandati FROM zeroerp_app;
+                  REVOKE DELETE ON TABLE pagamenti.vendite_contabili FROM zeroerp_app;
+
+                  IF to_regprocedure('pagamenti.fn_posta_contabile(bigint, integer, numeric)') IS NOT NULL THEN
+                      GRANT EXECUTE ON FUNCTION pagamenti.fn_posta_contabile(pagamenti.vendite_contabili.id%TYPE, integer, pagamenti.vendite_contabili_righe.importo%TYPE) TO zeroerp_app;
+                  END IF;
+                  GRANT EXECUTE ON FUNCTION pagamenti.fn_conferma_sistemazione(pagamenti.sistemazioni.id%TYPE, pagamenti.enti_incasso.id%TYPE) TO zeroerp_app;
+                  GRANT EXECUTE ON FUNCTION pagamenti.fn_crea_sistemazione(pagamenti.sistemazioni.fattura_origine_id%TYPE, pagamenti.sistemazioni.destinazione%TYPE, pagamenti.sistemazioni.importo%TYPE, pagamenti.sistemazioni.fattura_destinazione_id%TYPE, pagamenti.sistemazioni.motivo%TYPE) TO zeroerp_app;
+              END
+              $porta$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Riapre all'app. Senza togliere le voci dal loop 20260205-41 e dal provisioning, la
+              -- passata ci_apply successiva richiude.
+              DO $riapri$
+              BEGIN
+                  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      RETURN;
+                  END IF;
+                  GRANT INSERT, UPDATE, DELETE ON TABLE pagamenti.vendite_movimenti,
+                                                        pagamenti.sistemazioni,
+                                                        pagamenti.transizioni_stati_contabile,
+                                                        pagamenti.transizioni_stati_contabile_riga,
+                                                        pagamenti.vendite_contabili_stati,
+                                                        pagamenti.vendite_contabili_righe_stati,
+                                                        pagamenti.centri_riscossione,
+                                                        pagamenti.sepa_mandati TO zeroerp_app;
+                  GRANT DELETE ON TABLE pagamenti.vendite_contabili TO zeroerp_app;
+              END
+              $riapri$;

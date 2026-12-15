@@ -5,7 +5,7 @@
 CREATE FUNCTION fn_sync_contabili_fondo_fattura(p_fattura_figlia_id bigint)
 ```
 
-> 🔓 **Sicurezza**: `SECURITY INVOKER` (default) — gira con i privilegi di chi la chiama; owner `zeroerp_owner`.
+> 🔐 **Sicurezza**: `SECURITY DEFINER` — gira con i privilegi dell'owner `zeroerp_owner`: GRANT e RLS sono i suoi, non quelli di chi la chiama.
 
 **Definizione completa:**
 
@@ -15,6 +15,8 @@ CREATE FUNCTION fn_sync_contabili_fondo_fattura(p_fattura_figlia_id bigint)
 CREATE OR REPLACE FUNCTION vendite.fn_sync_contabili_fondo_fattura(p_fattura_figlia_id bigint)
  RETURNS TABLE(inserted_righe integer, updated_righe integer, annullati_source integer)
  LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
 DECLARE
     v_centro_fondo_id  pagamenti.centri_riscossione.id%TYPE;
@@ -31,10 +33,49 @@ DECLARE
     v_data_valuta  pagamenti.vendite_contabili_righe.data_valuta%TYPE;
     v_saldo_effettivo vendite.fatture.totale_a_pagare%TYPE;
     r RECORD;
+    v_utente          config.user_override_aree.auth_user_id%TYPE;
+    v_emittente_fiscale_id anagrafiche.emittenti_fiscali.id%TYPE;
+    -- Le GUC di porta del chiamante, da rimettere all'uscita: testo,
+    -- non il riflesso di una colonna.
+    v_guc_delete_riga text := current_setting('zeroerp.allow_contabile_riga_delete_override', true);
+    v_guc_reset_lotto text := current_setting('zeroerp.maintenance_reset_lotto_draft', true);
 BEGIN
+    -- =========================================================
+    -- La conseguenza del ricalcolo della fattura figlia: scrive la
+    -- distinta del fondo, le sue righe e il legame col lotto, che
+    -- l'app non scrive. Gira come proprietario e non chiede un
+    -- permesso: il gesto e' il ricalcolo, che ha la sua porta.
+    -- Fuori dalla row security, il perimetro lo rimette qui, una
+    -- volta, sulla fattura figlia (passo 0-bis).
+    -- =========================================================
+    v_utente := script.fn_utente_di_sessione('vendite.fn_sync_contabili_fondo_fattura');
+
+    -- Le GUC che dentro una funzione del proprietario aprirebbero una
+    -- porta «GUC + proprietario» (il DELETE delle righe contabili, il
+    -- reset del lotto) si spengono per
+    -- la durata della chiamata: i valori del chiamante sono salvati nel
+    -- DECLARE e tornano prima del RETURN, l'unica uscita.
+    PERFORM set_config('zeroerp.allow_contabile_riga_delete_override', '', true);
+    PERFORM set_config('zeroerp.maintenance_reset_lotto_draft', '', true);
+
     IF p_fattura_figlia_id IS NULL OR p_fattura_figlia_id <= 0 THEN
         PERFORM script.fn_log_and_raise_error('vendite', 'fn_sync_contabili_fondo_fattura', 'E_PARAMETRO_INVALIDO',
             jsonb_build_object('parametro', 'p_fattura_figlia_id', 'valore', p_fattura_figlia_id), NULL::uuid, 'p_fattura_figlia_id obbligatorio e > 0');
+    END IF;
+
+    -- 0-bis) La fattura figlia, nel perimetro di chi ricalcola: la stessa
+    --    regola che la row security applicava, la stessa risposta
+    --    («non esiste» e «non e' tua» uguali). La sua azienda e' quella
+    --    della distinta del fondo, non quella della sessione.
+    v_emittente_fiscale_id := script.fn_resolve_emittente_fiscale_id('fattura', p_fattura_figlia_id);
+
+    IF v_emittente_fiscale_id IS NULL
+       OR NOT COALESCE(script.fn_check_user_emittente_scope(v_utente, v_emittente_fiscale_id), false) THEN
+        PERFORM script.fn_log_and_raise_error('vendite', 'fn_sync_contabili_fondo_fattura', 'E_FATTURA_NON_TROVATA',
+            jsonb_build_object('detail', 'fattura inesistente o fuori perimetro',
+                               'campo', 'fattura_figlia_id',
+                               'fattura_id', p_fattura_figlia_id),
+            NULL::uuid, p_fattura_figlia_id::text);
     END IF;
 
     -- Centro riscossione fondo fattura
@@ -162,7 +203,8 @@ BEGIN
             p_centro_riscossione_id => v_centro_fondo_id, p_data_contabile => r.data_fattura_sorgente,
             p_data_registrazione => r.data_fattura_sorgente, p_ente_incasso_id => NULL, p_lotto_id => v_lotto_id,
             p_codice_stato_interno => v_stato_contabile_codice,
-            p_meta => jsonb_build_object('origine', 'FONDO_FATTURA', 'fattura_figlia_id', p_fattura_figlia_id));
+            p_meta => jsonb_build_object('origine', 'FONDO_FATTURA', 'fattura_figlia_id', p_fattura_figlia_id),
+            p_emittente_fiscale_id => v_emittente_fiscale_id);
 
         IF v_riga_id IS NULL THEN
             INSERT INTO pagamenti.vendite_contabili_righe (contabile_id, riferimento_ente, data_pagamento, data_valuta, data_operazione, importo, fattura_id, billing_account_id, stato_id, motivo_sospeso, fondo_source_id, meta, attivo, data_insert, user_insert, data_update, user_update)
@@ -178,12 +220,16 @@ BEGIN
         END IF;
     END LOOP;
 
+    -- Le GUC di porta tornano come il chiamante le aveva.
+    PERFORM set_config('zeroerp.allow_contabile_riga_delete_override', COALESCE(v_guc_delete_riga, ''), true);
+    PERFORM set_config('zeroerp.maintenance_reset_lotto_draft', COALESCE(v_guc_reset_lotto, ''), true);
+
     RETURN QUERY SELECT v_inserted, v_updated, v_annullati;
 END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_sync_contabili_fondo_fattura(p_fattura_figlia_id bigint)
-IS 'Sync righe contabili dei fondi fattura assegnati. Annulla le source a saldo effettivo zero e ne SCRIVE LA RAGIONE nella colonna `motivo`. Il saldo effettivo si legge da vendite.fn_saldo_sorgente_fondo: la stessa formula serve al guard di capienza di fn_applica_fondi_fattura, e due copie della regola che decide se un fondo e'' ancora dovuto darebbero prima o poi due risposte diverse. ⭐ rev 2026-08-21 (cantiere incassi, lotto 3), tre modifiche. (1) S1-14: il legame con l''atto si legge e si scrive sulla COLONNA pagamenti.vendite_contabili_righe.fondo_source_id, non piu'' su meta->>''fondo_source_id'', che nell''UPDATE viene tolta dal meta — `meta->>''origine''` resta perche'' risponde a un''altra domanda. (2) S1-8, la RETE: se un fondo ASSEGNATO ha una riga contabile dalla quale la matrice non ammette il ritorno ad ABBINATA, la riga NON si aggiorna — si salta e si logga W_FONDO_RIGA_CONTABILE_NON_AGGIORNABILE su vendite.fatture_log. ⛔ Si logga e non si solleva: questa funzione e'' chiamata incondizionatamente da fn_ricalcola_totali_fattura, cioe'' sta sul percorso vivo della pipeline, e un W_ sollevato sarebbe un HTTP 500. ⭐ La domanda si fa alla matrice e non a un elenco scritto dentro il guard, quindi copre anche una riga SCARTATA, da cui non esiste passaggio verso ABBINATA. ⚠️ Non e'' piu'' il rimedio di C-2/C-3: quelli li chiude il quarto stato del fondo (ESEGUITO), che porta l''atto fuori dal filtro ASSEGNATO di questo ciclo. Questa e'' la rete sull''invariante. (3) tipi ancorati con %TYPE anche in FIRMA e nei due DECLARE che ancora non lo usavano (le tre colonne del RETURNS TABLE restano integer: sono contatori, non il riflesso di una colonna). (4) C-6: spento il fallback fail-open sul lookup dello stato ABBINATA — ripiegare su «uno stato qualunque» dopo il lotto 2 significava atterrare su IMPORTATA, che ha richiede_abbinamento = false e quindi sfugge anche al guard nuovo. ⚠️ Le righe contabili che crea sono ABBINATA, cioe'' POSTABILI: il giorno del posting diventeranno movimenti veri, ed e'' corretto (la sorgente e'' saldata per TRASFERIMENTO), ma ogni misura di «incassato» deve escludere i centri non-cassa. Coda del D-3 di brief-db-fondo-fattura-ricalcolo-e-governo §8.2.';
+IS 'Sync delle righe contabili dei fondi fattura ASSEGNATI di una fattura figlia: conseguenza del ricalcolo, chiamata da vendite.fn_ricalcola_totali_fattura. Funzione del proprietario (SECURITY DEFINER, search_path bloccato) senza guard di permesso: il gesto e'' il ricalcolo, che ha la sua porta. Il perimetro lo rimette lei, sulla fattura figlia: inesistente o fuori perimetro di chi ricalcola risponde E_FATTURA_NON_TROVATA, come la row security. Le GUC delle porte «GUC + proprietario» (zeroerp.allow_contabile_riga_delete_override, zeroerp.maintenance_reset_lotto_draft) sono spente per la durata della chiamata: all''uscita tornano come il chiamante le aveva, e in errore le rimette l''annullamento della sottotransazione o della transazione. La distinta del fondo nasce GENERATA e VALIDATA sul centro di riscossione dei fondi fattura, legata al lotto della fattura figlia quando c''e'', e la sua azienda e'' l''emittente della fattura figlia, non quello della sessione. Per ogni fondo: la riga contabile dell''atto si legge dalla colonna pagamenti.vendite_contabili_righe.fondo_source_id. Se la riga c''e'' e la matrice non ammette il suo ritorno ad ABBINATA (POSTATA, DA_ATTRIBUIRE, SCARTATA) non la si tocca: si logga W_FONDO_RIGA_CONTABILE_NON_AGGIORNABILE su vendite.fatture_log e si passa al fondo successivo, senza sollevare. Il saldo effettivo della sorgente si legge da vendite.fn_saldo_sorgente_fondo, la stessa formula del guard di capienza di fn_applica_fondi_fattura: a saldo zero il fondo va ad ANNULLATO e la ragione si scrive nella colonna motivo. Altrimenti la riga si crea o si aggiorna in stato ABBINATA, e l''UPDATE puo'' spostarla nella distinta del giorno. Uno stato ABBINATA o un centro dei fondi mancanti sono configurazione rotta: E_CONFIG_MANCANTE. Le righe ABBINATA sono postabili: registrate, diventano movimenti di trasferimento, e ogni misura di «incassato» esclude i centri non-cassa. Ritorna i contatori di righe inserite, aggiornate e fondi annullati.';
 ```
 
 </div>

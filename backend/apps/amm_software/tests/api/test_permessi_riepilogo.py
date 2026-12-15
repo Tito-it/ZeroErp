@@ -134,7 +134,10 @@ class TestFormaDellaQueryRiepilogo(TestCase):
         """
         sql, params = self._sql_riepilogo()
         self.assertIn("script.fn_get_permessi_riepilogo_aree(", sql)
-        self.assertIn("script.fn_categoria_accesso(x.id)", sql)
+        # La categoria per insieme (R-BE-1, 2026-12-13), non una chiamata per id.
+        self.assertIn("script.fn_categorie_accesso() k", sql)
+        self.assertIn("k.auth_user_id = x.id", sql)
+        self.assertNotIn("script.fn_categoria_accesso(", sql)
         self.assertEqual(params, [[7, 3]])
 
     def test_query_non_ricalcola(self):

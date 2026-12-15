@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_bank_branches_guard_iban_conti`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -35,8 +35,12 @@ Scatta prima di ogni modifica della filiale, in fase `a12`, quando i codici sono
 il codice della banca né quello della filiale cambiano, tace: il nome, il BIC, lo spegnimento non la riguardano. Una
 filiale che nasce non ha conti, e il guard non è montato sull'inserimento.
 
-Quando i codici cambiano, guarda tutti i conti della filiale, anche spenti o ritirati, e basta un conto incoerente
-per rifiutare. Il campo dell'errore è `bank_code`.
+Quando i codici cambiano guarda tutti i conti della filiale, anche spenti o ritirati, e basta un conto incoerente per
+rifiutare. Il campo dell'errore è `bank_code`.
+
+Non prende lucchetti suoi. La modifica dei codici, che stanno in un indice unico, ha già bloccato la riga della filiale
+quando il guard parte, e il guard del conto blocca la stessa riga leggendola: un conto che si sta scrivendo su questa
+filiale finisce prima, e si vede.
 
 ---
 
@@ -51,6 +55,15 @@ per rifiutare. Il campo dell'errore è `bank_code`.
 
 * `db/pgtap/anagrafiche/test-conti-bancari-forma-e-legami-v1.sql` — una filiale con un conto italiano non cambia
   codice della filiale.
+* `db/pgtap/anagrafiche/test-filiali-conti-lucchetti-v1.sql` (2) — i codici stanno in un indice unico intero, quindi
+  cambiarli blocca la riga della filiale contro un conto in corso di scrittura.
+
+---
+
+### Note di migrazione
+
+* 2026-12-15 — il corpo non cambia; il guard del conto ora blocca la riga della filiale, e un conto in corso di
+  scrittura si vede.
 
 ---
 

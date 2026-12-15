@@ -1,0 +1,383 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I GUARD DELLA COPPIA DEL REGISTRO: IL REGISTRO SI LEGGE IN FILA
+#   NASCE    vendite.fn_chiave_lucchetto_coppia_registro
+#   CAMBIANO vendite.trgfn_tipi_doc_fiscale_registri_guard_coppia_unica
+#            vendite.trgfn_registri_fatturazione_guard_coppia_unica
+#   Brief: brief-db-revisione-anagrafiche-fix §7.9 K1.
+#
+# -- PERCHE' --------------------------------------------------------------
+#   Il guard del collegamento leggeva emittente e utility del registro prima
+#   del lucchetto, senza bloccare la riga. Se intanto il registro cambiava, li
+#   giudicava coi valori vecchi, e se cambiava l'emittente i due guard
+#   prendevano chiavi diverse: passavano tutti e due, con due registri sulla
+#   stessa coppia (corsa riprodotta, §7.9).
+#
+# -- CHE COSA -------------------------------------------------------------
+#   . il registro si legge FOR SHARE: aspetta l'UPDATE in corso e legge i
+#     valori nuovi. Chiede il privilegio di UPDATE sul registro, che l'app ha;
+#     le due tabelle non hanno RLS;
+#   . la chiave, scritta uguale nei due corpi, passa in una funzione sola
+#     (linee-guida-sql §5b): due copie che divergono non si incontrano piu',
+#     senza errore. I due guard cambiano insieme, nello stesso changeSet;
+#   . SECURITY INVOKER esplicito, COMMENT al presente.
+#   I trigger non cambiano. Corpi di partenza verificati identici al vivo il
+#   2026-12-15. Rollback: quelli.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261214-66-update-guard-coppia-registro-legge-il-registro-in-fila-mctit.yaml
+
+  - changeSet:
+      id: 20261214-66-update-guard-coppia-registro-legge-il-registro-in-fila
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il guard del collegamento legge il registro FOR SHARE prima del lucchetto, e i due guard prendono la
+        chiave da vendite.fn_chiave_lucchetto_coppia_registro. Brief: brief-db-revisione-anagrafiche-fix §7.9 K1.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_chiave_lucchetto_coppia_registro(
+                  p_emittente_soggetto_ruolo_id vendite.registri_fatturazione.emittente_soggetto_ruolo_id%TYPE)
+              RETURNS bigint  -- chiave di pg_advisory_xact_lock, nessuna colonna la porta
+              LANGUAGE sql
+              IMMUTABLE PARALLEL SAFE
+              SECURITY INVOKER
+              AS $fn$
+                  SELECT pg_catalog.hashtextextended(
+                             'vendite.coppia_registro_fattura:' || p_emittente_soggetto_ruolo_id::text, 0);
+              $fn$;
+
+              COMMENT ON FUNCTION vendite.fn_chiave_lucchetto_coppia_registro(vendite.registri_fatturazione.emittente_soggetto_ruolo_id%TYPE) IS
+                'La chiave del lucchetto di transazione (pg_advisory_xact_lock) dei registri di un emittente: chi cambia quali
+              coppie (tipo documento, natura) coprono i suoi registri si mette in fila. Sede unica: lo prendono
+              vendite.trgfn_tipi_doc_fiscale_registri_guard_coppia_unica e
+              vendite.trgfn_registri_fatturazione_guard_coppia_unica prima di cercare l''occupante con
+              vendite.fn_registro_che_copre_coppia. Un emittente NULL da'' NULL (nessun lucchetto). Resta eseguibile dall''app:
+              e'' un calcolo che non legge tabelle, e lo chiamano guard che girano come chi scrive.';
+
+              CREATE OR REPLACE FUNCTION vendite.trgfn_tipi_doc_fiscale_registri_guard_coppia_unica()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  v_emittente  vendite.registri_fatturazione.emittente_soggetto_ruolo_id%TYPE;
+                  v_utility    vendite.registri_fatturazione.utility_id%TYPE;
+                  v_occupante  vendite.registri_fatturazione.id%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Un collegamento (tipo, natura) → registro non puo'
+                  --   affiancare un altro registro dello stesso emittente e
+                  --   della stessa utility sulla stessa coppia.
+                  --
+                  -- Regole:
+                  --   - uscita sul no-op: un UPDATE che non cambia tipo,
+                  --     natura ne' registro non e' un collegamento nuovo;
+                  --   - il registro si legge FOR SHARE: se qualcuno ne sta
+                  --     cambiando emittente o utility lo si aspetta, e si giudica
+                  --     sui valori nuovi. FOR KEY SHARE non basta: le due colonne
+                  --     non stanno in un indice unico intero, e cambiarle non lo
+                  --     ferma;
+                  --   - lucchetto per emittente, lo stesso del guard sul
+                  --     registro, prima di cercare l'occupante;
+                  --   - sull'UPDATE la riga stessa non conta: la tabella la
+                  --     mostra ancora com'era (OLD), sul registro di partenza.
+                  -- =========================================================
+                  IF TG_OP = 'UPDATE'
+                     AND NEW.tipo_doc_fiscale_id = OLD.tipo_doc_fiscale_id
+                     AND NEW.natura_doc_id       = OLD.natura_doc_id
+                     AND NEW.registro_id         = OLD.registro_id THEN
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT r.emittente_soggetto_ruolo_id, r.utility_id
+                    INTO v_emittente, v_utility
+                    FROM vendite.registri_fatturazione r
+                   WHERE r.id = NEW.registro_id
+                     FOR SHARE;
+
+                  -- Registro inesistente: lo ferma la FK, non questo guard.
+                  IF NOT FOUND THEN
+                      RETURN NEW;
+                  END IF;
+
+                  PERFORM pg_advisory_xact_lock(
+                      vendite.fn_chiave_lucchetto_coppia_registro(v_emittente));
+
+                  v_occupante := vendite.fn_registro_che_copre_coppia(
+                      NEW.tipo_doc_fiscale_id, NEW.natura_doc_id,
+                      v_emittente, v_utility, NEW.registro_id,
+                      CASE WHEN TG_OP = 'UPDATE' THEN OLD.id END);
+
+                  IF v_occupante IS NOT NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.trgfn_tipi_doc_fiscale_registri_guard_coppia_unica',
+                          'E_REGISTRO_COPPIA_GIA_COPERTA',
+                          jsonb_build_object(
+                              'campo', 'registro_id',
+                              'tipo_doc_fiscale_id', NEW.tipo_doc_fiscale_id,
+                              'natura_doc_id', NEW.natura_doc_id,
+                              'registro_id', NEW.registro_id,
+                              'registro_occupante_id', v_occupante,
+                              'emittente_soggetto_ruolo_id', v_emittente,
+                              'utility_id', v_utility),
+                          NULL::uuid,
+                          (SELECT n.descrizione FROM config.nature_doc_fiscale n WHERE n.id = NEW.natura_doc_id),
+                          (SELECT t.descrizione FROM config.tipi_doc_fiscale t WHERE t.id = NEW.tipo_doc_fiscale_id),
+                          (SELECT r.codice FROM vendite.registri_fatturazione r WHERE r.id = v_occupante));
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION vendite.trgfn_tipi_doc_fiscale_registri_guard_coppia_unica() IS
+                'Guard BEFORE INSERT OR UPDATE OF tipo_doc_fiscale_id, natura_doc_id, registro_id su
+              vendite.tipi_doc_fiscale_registri: rifiuta un collegamento che affianca, sulla stessa coppia (tipo documento,
+              natura), un altro registro dello stesso emittente e della stessa utility (E_REGISTRO_COPPIA_GIA_COPERTA, campo
+              registro_id): fra due registri cosi'' vendite.fn_lookup_registro_id sceglierebbe il primo per id. Chi occupa la
+              coppia lo dice vendite.fn_registro_che_copre_coppia; sull''UPDATE le passa OLD.id, perche'' la riga che si sposta
+              non conta come occupante. Legge il registro FOR SHARE, cosi'' un cambio di emittente o utility in corso si
+              aspetta e si giudica sui valori nuovi, poi prende il lucchetto dell''emittente
+              (vendite.fn_chiave_lucchetto_coppia_registro). Il gemello sul registro e''
+              vendite.trgfn_registri_fatturazione_guard_coppia_unica. Esce sul no-op.';
+
+              CREATE OR REPLACE FUNCTION vendite.trgfn_registri_fatturazione_guard_coppia_unica()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  v_coppia     record;
+                  v_occupante  vendite.registri_fatturazione.id%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Spostare un registro su un altro emittente o un'altra
+                  --   utility sposta tutti i suoi collegamenti: nessuno di
+                  --   loro puo' finire accanto a un registro che copre gia'
+                  --   la stessa coppia.
+                  --
+                  -- Regole:
+                  --   - uscita sul no-op: emittente e utility invariati;
+                  --   - lucchetto sul NUOVO emittente, lo stesso del guard sul
+                  --     collegamento. La riga del registro la blocca gia' l'UPDATE
+                  --     prima di questo guard: un collegamento che nasce intanto
+                  --     la legge FOR SHARE, e i due si aspettano.
+                  -- =========================================================
+                  IF NEW.emittente_soggetto_ruolo_id IS NOT DISTINCT FROM OLD.emittente_soggetto_ruolo_id
+                     AND NEW.utility_id IS NOT DISTINCT FROM OLD.utility_id THEN
+                      RETURN NEW;
+                  END IF;
+
+                  PERFORM pg_advisory_xact_lock(
+                      vendite.fn_chiave_lucchetto_coppia_registro(NEW.emittente_soggetto_ruolo_id));
+
+                  FOR v_coppia IN
+                      SELECT m.tipo_doc_fiscale_id, m.natura_doc_id
+                        FROM vendite.tipi_doc_fiscale_registri m
+                       WHERE m.registro_id = NEW.id
+                       ORDER BY m.tipo_doc_fiscale_id, m.natura_doc_id
+                  LOOP
+                      v_occupante := vendite.fn_registro_che_copre_coppia(
+                          v_coppia.tipo_doc_fiscale_id, v_coppia.natura_doc_id,
+                          NEW.emittente_soggetto_ruolo_id, NEW.utility_id, NEW.id);
+
+                      IF v_occupante IS NOT NULL THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'vendite', 'vendite.trgfn_registri_fatturazione_guard_coppia_unica',
+                              'E_REGISTRO_COPPIA_GIA_COPERTA',
+                              jsonb_build_object(
+                                  'campo', CASE
+                                               WHEN NEW.utility_id IS DISTINCT FROM OLD.utility_id
+                                               THEN 'utility_id'
+                                               ELSE 'emittente_soggetto_ruolo_id'
+                                           END,
+                                  'tipo_doc_fiscale_id', v_coppia.tipo_doc_fiscale_id,
+                                  'natura_doc_id', v_coppia.natura_doc_id,
+                                  'registro_id', NEW.id,
+                                  'registro_occupante_id', v_occupante,
+                                  'emittente_soggetto_ruolo_id', NEW.emittente_soggetto_ruolo_id,
+                                  'utility_id', NEW.utility_id),
+                              NULL::uuid,
+                              (SELECT n.descrizione FROM config.nature_doc_fiscale n WHERE n.id = v_coppia.natura_doc_id),
+                              (SELECT t.descrizione FROM config.tipi_doc_fiscale t WHERE t.id = v_coppia.tipo_doc_fiscale_id),
+                              (SELECT r.codice FROM vendite.registri_fatturazione r WHERE r.id = v_occupante));
+                      END IF;
+                  END LOOP;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION vendite.trgfn_registri_fatturazione_guard_coppia_unica() IS
+                'Guard BEFORE UPDATE OF emittente_soggetto_ruolo_id, utility_id su vendite.registri_fatturazione: spostare un
+              registro sposta tutti i suoi collegamenti (tipo documento, natura), e nessuno puo'' finire accanto a un registro
+              dello stesso emittente e utility che copre gia'' la stessa coppia (E_REGISTRO_COPPIA_GIA_COPERTA, campo
+              utility_id o emittente_soggetto_ruolo_id). Gemello di
+              vendite.trgfn_tipi_doc_fiscale_registri_guard_coppia_unica: stesso lettore
+              (vendite.fn_registro_che_copre_coppia) e stesso lucchetto, qui sul nuovo emittente
+              (vendite.fn_chiave_lucchetto_coppia_registro). Esce sul no-op.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_tipi_doc_fiscale_registri_guard_coppia_unica()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  v_emittente  vendite.registri_fatturazione.emittente_soggetto_ruolo_id%TYPE;
+                  v_utility    vendite.registri_fatturazione.utility_id%TYPE;
+                  v_occupante  vendite.registri_fatturazione.id%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Un collegamento (tipo, natura) → registro non puo'
+                  --   affiancare un altro registro dello stesso emittente e
+                  --   della stessa utility sulla stessa coppia.
+                  --
+                  -- Regole:
+                  --   - uscita sul no-op: un UPDATE che non cambia tipo,
+                  --     natura ne' registro non e' un collegamento nuovo;
+                  --   - lock consultivo per emittente, lo stesso del guard
+                  --     sul registro, prima di guardare;
+                  --   - sull'UPDATE la riga stessa non conta: la tabella la
+                  --     mostra ancora com'era (OLD), sul registro di partenza.
+                  -- =========================================================
+                  IF TG_OP = 'UPDATE'
+                     AND NEW.tipo_doc_fiscale_id = OLD.tipo_doc_fiscale_id
+                     AND NEW.natura_doc_id       = OLD.natura_doc_id
+                     AND NEW.registro_id         = OLD.registro_id THEN
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT r.emittente_soggetto_ruolo_id, r.utility_id
+                    INTO v_emittente, v_utility
+                    FROM vendite.registri_fatturazione r
+                   WHERE r.id = NEW.registro_id;
+
+                  -- Registro inesistente: lo ferma la FK, non questo guard.
+                  IF NOT FOUND THEN
+                      RETURN NEW;
+                  END IF;
+
+                  PERFORM pg_advisory_xact_lock(
+                      hashtext('vendite.coppia_registro_fattura'),
+                      hashtext(v_emittente::text));
+
+                  v_occupante := vendite.fn_registro_che_copre_coppia(
+                      NEW.tipo_doc_fiscale_id, NEW.natura_doc_id,
+                      v_emittente, v_utility, NEW.registro_id,
+                      CASE WHEN TG_OP = 'UPDATE' THEN OLD.id END);
+
+                  IF v_occupante IS NOT NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.trgfn_tipi_doc_fiscale_registri_guard_coppia_unica',
+                          'E_REGISTRO_COPPIA_GIA_COPERTA',
+                          jsonb_build_object(
+                              'campo', 'registro_id',
+                              'tipo_doc_fiscale_id', NEW.tipo_doc_fiscale_id,
+                              'natura_doc_id', NEW.natura_doc_id,
+                              'registro_id', NEW.registro_id,
+                              'registro_occupante_id', v_occupante,
+                              'emittente_soggetto_ruolo_id', v_emittente,
+                              'utility_id', v_utility),
+                          NULL::uuid,
+                          (SELECT n.descrizione FROM config.nature_doc_fiscale n WHERE n.id = NEW.natura_doc_id),
+                          (SELECT t.descrizione FROM config.tipi_doc_fiscale t WHERE t.id = NEW.tipo_doc_fiscale_id),
+                          (SELECT r.codice FROM vendite.registri_fatturazione r WHERE r.id = v_occupante));
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION vendite.trgfn_tipi_doc_fiscale_registri_guard_coppia_unica() IS
+                'Guard BEFORE INSERT OR UPDATE OF tipo_doc_fiscale_id, natura_doc_id, registro_id su vendite.tipi_doc_fiscale_registri (2026-10-18, rev 2026-10-28): rifiuta un collegamento che affianca, sulla stessa coppia (tipo documento, natura), un altro registro dello stesso emittente e della stessa utility (E_REGISTRO_COPPIA_GIA_COPERTA, campo registro_id). Senza, vendite.fn_lookup_registro_id sceglieva il primo per id. Sull''UPDATE passa OLD.id al lettore: la riga che si sposta non conta come occupante (rev 2026-10-28; prima lo spostamento fra due registri dello stesso emittente e utility era rifiutato sempre). Il gemello sul registro e'' vendite.trgfn_registri_fatturazione_guard_coppia_unica; la chiave la dice vendite.fn_registro_che_copre_coppia. Lock consultivo per emittente (namespace vendite.coppia_registro_fattura) prima di guardare. Uscita sul no-op. R-BE-14, D-14d di Tid, brief-db-processi-accensione-per-ambiente §6.14.';
+
+              CREATE OR REPLACE FUNCTION vendite.trgfn_registri_fatturazione_guard_coppia_unica()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  v_coppia     record;
+                  v_occupante  vendite.registri_fatturazione.id%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Spostare un registro su un altro emittente o un'altra
+                  --   utility sposta tutti i suoi collegamenti: nessuno di
+                  --   loro puo' finire accanto a un registro che copre gia'
+                  --   la stessa coppia.
+                  --
+                  -- Regole:
+                  --   - uscita sul no-op: emittente e utility invariati;
+                  --   - lock consultivo sul NUOVO emittente, lo stesso del
+                  --     guard sul collegamento.
+                  -- =========================================================
+                  IF NEW.emittente_soggetto_ruolo_id IS NOT DISTINCT FROM OLD.emittente_soggetto_ruolo_id
+                     AND NEW.utility_id IS NOT DISTINCT FROM OLD.utility_id THEN
+                      RETURN NEW;
+                  END IF;
+
+                  PERFORM pg_advisory_xact_lock(
+                      hashtext('vendite.coppia_registro_fattura'),
+                      hashtext(NEW.emittente_soggetto_ruolo_id::text));
+
+                  FOR v_coppia IN
+                      SELECT m.tipo_doc_fiscale_id, m.natura_doc_id
+                        FROM vendite.tipi_doc_fiscale_registri m
+                       WHERE m.registro_id = NEW.id
+                       ORDER BY m.tipo_doc_fiscale_id, m.natura_doc_id
+                  LOOP
+                      v_occupante := vendite.fn_registro_che_copre_coppia(
+                          v_coppia.tipo_doc_fiscale_id, v_coppia.natura_doc_id,
+                          NEW.emittente_soggetto_ruolo_id, NEW.utility_id, NEW.id);
+
+                      IF v_occupante IS NOT NULL THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'vendite', 'vendite.trgfn_registri_fatturazione_guard_coppia_unica',
+                              'E_REGISTRO_COPPIA_GIA_COPERTA',
+                              jsonb_build_object(
+                                  'campo', CASE
+                                               WHEN NEW.utility_id IS DISTINCT FROM OLD.utility_id
+                                               THEN 'utility_id'
+                                               ELSE 'emittente_soggetto_ruolo_id'
+                                           END,
+                                  'tipo_doc_fiscale_id', v_coppia.tipo_doc_fiscale_id,
+                                  'natura_doc_id', v_coppia.natura_doc_id,
+                                  'registro_id', NEW.id,
+                                  'registro_occupante_id', v_occupante,
+                                  'emittente_soggetto_ruolo_id', NEW.emittente_soggetto_ruolo_id,
+                                  'utility_id', NEW.utility_id),
+                              NULL::uuid,
+                              (SELECT n.descrizione FROM config.nature_doc_fiscale n WHERE n.id = v_coppia.natura_doc_id),
+                              (SELECT t.descrizione FROM config.tipi_doc_fiscale t WHERE t.id = v_coppia.tipo_doc_fiscale_id),
+                              (SELECT r.codice FROM vendite.registri_fatturazione r WHERE r.id = v_occupante));
+                      END IF;
+                  END LOOP;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION vendite.trgfn_registri_fatturazione_guard_coppia_unica() IS
+                'Guard BEFORE UPDATE OF emittente_soggetto_ruolo_id, utility_id su vendite.registri_fatturazione (2026-10-18): spostare un registro sposta tutti i suoi collegamenti (tipo documento, natura), e nessuno puo'' finire accanto a un registro dello stesso emittente e utility che copre gia'' la stessa coppia (E_REGISTRO_COPPIA_GIA_COPERTA, campo utility_id o emittente_soggetto_ruolo_id). Gemello di vendite.trgfn_tipi_doc_fiscale_registri_guard_coppia_unica, stessa chiave (vendite.fn_registro_che_copre_coppia), stesso lock consultivo per emittente. Uscita sul no-op. R-BE-14, D-14d di Tid, brief-db-processi-accensione-per-ambiente §6.14.';
+
+              DROP FUNCTION IF EXISTS vendite.fn_chiave_lucchetto_coppia_registro(vendite.registri_fatturazione.emittente_soggetto_ruolo_id%TYPE);

@@ -135,7 +135,7 @@ _SORGENTE_CONFIG: dict[str, dict[str, Any]] = {
         "doc_fk_column": "preventivo_id",
         "meta_key_riga": META_KEY_RIGA_PREVENTIVO_ID,
         "meta_key_doc": "preventivo_id",
-        "error_code_not_found": "E_PREV_RIGA_NOT_FOUND",
+        "error_code_not_found": "E_PREVENTIVO_RIGA_NON_TROVATA",
         "error_message_not_found": "Riga preventivo non trovata.",
         "label_doc": "preventivo",
         "update_riga": _update_riga_preventivo,

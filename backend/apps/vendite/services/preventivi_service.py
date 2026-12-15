@@ -1234,7 +1234,7 @@ def aggiorna_riga(
     #    di stato fatto sul documento sbagliato.
     riga_esistente = riga_del_padre_o_not_found(
         repo.get_riga, riga_id, padre_id=preventivo_id, chiave_padre="preventivo_id",
-        code="E_PREV_RIGA_NOT_FOUND", message="Riga preventivo non trovata.",
+        code="E_PREVENTIVO_RIGA_NON_TROVATA", message="Riga preventivo non trovata.",
         function_name=f"{_FN}.aggiorna_riga",
     )
 
@@ -1369,7 +1369,7 @@ def aggiorna_riga(
         updated = repo.update_riga(riga_id, **update_fields)
         ErrorManager.require(
             updated,
-            code="E_PREV_RIGA_NOT_FOUND",
+            code="E_PREVENTIVO_RIGA_NON_TROVATA",
             message="Riga preventivo non trovata.",
             detail=f"riga_id={riga_id}",
             function_name=f"{_FN}.aggiorna_riga",
@@ -1707,14 +1707,14 @@ def elimina_riga(preventivo_id: int, riga_id: int) -> dict[str, Any]:
     #    DELETE va per il solo `riga_id`.
     riga_del_padre_o_not_found(
         repo.get_riga, riga_id, padre_id=preventivo_id, chiave_padre="preventivo_id",
-        code="E_PREV_RIGA_NOT_FOUND", message="Riga preventivo non trovata.",
+        code="E_PREVENTIVO_RIGA_NON_TROVATA", message="Riga preventivo non trovata.",
         function_name=f"{_FN}.elimina_riga",
     )
 
     deleted = repo.delete_riga(riga_id)
     ErrorManager.require(
         deleted,
-        code="E_PREV_RIGA_NOT_FOUND",
+        code="E_PREVENTIVO_RIGA_NON_TROVATA",
         message="Riga preventivo non trovata.",
         function_name=f"{_FN}.elimina_riga",
     )
@@ -1826,7 +1826,7 @@ def list_componenti_riga(
     repo = PreventiviRepository()
     riga_del_padre_o_not_found(
         repo.get_riga, riga_id, padre_id=preventivo_id, chiave_padre="preventivo_id",
-        code="E_PREV_RIGA_NOT_FOUND", message="Riga preventivo non trovata.",
+        code="E_PREVENTIVO_RIGA_NON_TROVATA", message="Riga preventivo non trovata.",
         function_name=f"{_FN}.list_componenti_riga",
     )
     return repo.list_componenti_riga(riga_id, solo_attivi=solo_attivi)
@@ -1970,10 +1970,16 @@ def push_a_commessa(
 ) -> dict[str, Any]:
     repo = PreventiviRepository()
     testata = _get_testata_or_raise(repo, preventivo_id, op="push_a_commessa")
+    # Il codice e' quello di `vendite.fn_push_preventivo_a_ordine`: la condizione
+    # e' la stessa, cambia solo la destinazione (D-2 (a) di
+    # brief-db-codici-errore-doppioni-e-orfani, 2026-12-14).
     ErrorManager.require(
         e_stato_di_accettazione(TESTATA_PREVENTIVI, testata["stato_codice_interno"]),
-        code="E_PREV_STATO_TRANSIZIONE",
-        message="Solo preventivi ACCETTATI possono essere inviati a fatturazione.",
+        code="E_VENDITA_PREVENTIVO_PUSH_STATO_NON_AMMESSO",
+        message=(
+            f"Il preventivo {preventivo_id} non e' ACCETTATO: le sue righe non "
+            "vanno ne' a un ordine ne' in commessa."
+        ),
         detail=f"stato={testata['stato_codice_interno']}",
         function_name=f"{_FN}.push_a_commessa",
     )
@@ -2243,7 +2249,7 @@ def sposta_riga(preventivo_id: int, riga_id: int, payload: dict[str, Any]) -> di
     _get_testata_or_raise(repo, preventivo_id, op="sposta_riga")
     riga_del_padre_o_not_found(
         repo.get_riga, riga_id, padre_id=preventivo_id, chiave_padre="preventivo_id",
-        code="E_PREV_RIGA_NOT_FOUND", message="Riga preventivo non trovata.",
+        code="E_PREVENTIVO_RIGA_NON_TROVATA", message="Riga preventivo non trovata.",
         function_name=fn,
     )
     return _riga_posizione.sposta_riga(

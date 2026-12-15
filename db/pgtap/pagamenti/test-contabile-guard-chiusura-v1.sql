@@ -6,22 +6,28 @@
 --       pagamenti.trgfn_vendite_contabili_guard_chiusura
 --       (trigger trg_vendite_contabili_a10_guard_verifica_chiusura_upd)
 --
--- Elenco test (plan 8):
+-- Elenco test (plan 11):
 --  1) fixture: una distinta MANUALE in BOZZA con una riga ABBINATA
 --  2) ⭐ BOZZA -> CHIUSA con una riga pronta: parla la MATRICE, non la chiusura
 --  3) BOZZA -> VALIDATA passa
---  4) 🔴 VALIDATA -> CHIUSA con una riga pronta: E_CONTABILE_CHIUSURA_CON_RIGHE_PRONTE
---  5) ...e la distinta e' rimasta VALIDATA
---  6) con la riga sospesa (non piu' pronta) la chiusura passa
---  7) l'ordine dei guard di stato e' quello dei nomi: transizione, validazione, verifica_chiusura
---  8) Cleanup
+--  4) 🔴 VALIDATA -> CHIUSA senza conferma: E_CONTABILE_CHIUSURA_SENZA_CONFERMA
+--  5) 🔴 VALIDATA -> CHIUSA con la conferma e una riga ABBINATA: E_CONTABILE_CHIUSURA_CON_RIGHE_PRONTE
+--  6) ...e la distinta e' rimasta VALIDATA, senza conferma
+--  7) 🔴 con la riga SOSPESA la chiusura e' ancora rifiutata: la sospesa diventa movimento
+--  8) con la riga SCARTATA la chiusura con la conferma passa: la scartata resta
+--  9) ...e la distinta e' CHIUSA
+-- 10) l'ordine dei guard di stato e' quello dei nomi: transizione, validazione, verifica_chiusura
+-- 11) Cleanup
 --
 -- Scopo:
---  - la regola della chiusura (4-6): una distinta CHIUSA non viene piu'
---    registrata, quindi una riga pronta (stato is_postabile) lasciata sotto
---    sparirebbe da tutti i conti. Le righe NON pronte non la fermano (6): con
---    loro la distinta non si chiuderebbe mai;
---  - ⭐ l'ordine (2, 7): i BEFORE ROW scattano in ordine alfabetico di nome.
+--  - la regola della chiusura (4-9): una distinta entra in uno stato
+--    registrato (is_registrata, CHIUSA) solo come conseguenza della
+--    registrazione, che scrive la conferma nello stesso UPDATE (4) e porta
+--    altrove ogni riga con codice_interno_alla_registrazione: l'abbinata
+--    diventa POSTATA (5), la sospesa DA_ATTRIBUIRE (7). Una riga cosi'
+--    lasciata sotto una CHIUSA sparirebbe da tutti i conti. La SCARTATA non
+--    diventa movimento e non ferma la chiusura (8);
+--  - ⭐ l'ordine (2, 10): i BEFORE ROW scattano in ordine alfabetico di nome.
 --    Il trigger della chiusura si chiamava `…_a10_guard_chiusura_upd` e
 --    parlava prima della matrice: un passaggio non ammesso verso CHIUSA
 --    riceveva «ci sono righe pronte» invece di «passaggio non ammesso». Dal
@@ -32,7 +38,10 @@
 --    test-righe-distinta-annullata-congelate-v1: la chiave di riuso di
 --    fn_get_or_create_vendite_contabile potrebbe restituirne una esistente.
 --  - ⚠️ MUTAZIONE: col nome vecchio del trigger il test 2 risponde
---    E_CONTABILE_CHIUSURA_CON_RIGHE_PRONTE e il 7 e' rosso.
+--    E_CONTABILE_CHIUSURA_CON_RIGHE_PRONTE e il 10 e' rosso.
+--  - Rev 2026-12-14 (giro 2b della revisione pagamenti): la chiusura pretende
+--    la conferma (4) e la sospesa la ferma come l'abbinata (7); prima la
+--    sospesa «non pronta» lasciava chiudere.
 -- ------------------------------------------------------------
 
 -- ⚠️ 1. TRANSAZIONE.
@@ -49,7 +58,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
 -- ⚠️ 3. VINCOLI DIFFERITI.
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(8);
+SELECT plan(11);
 
 -- ============================================================
 -- Il codice del rifiuto (campo CONSTRAINT dell'eccezione)
@@ -93,6 +102,8 @@ SELECT script.fn_pgtap_registro_fattura(m.soggetto_ruolo_id)                    
          WHERE s.codice_interno = 'ABBINATA' ORDER BY s.id LIMIT 1)                AS st_abbinata,
        (SELECT s.id FROM pagamenti.vendite_contabili_righe_stati s
          WHERE s.codice_interno = 'SOSPESA'  ORDER BY s.id LIMIT 1)                AS st_sospesa,
+       (SELECT s.id FROM pagamenti.vendite_contabili_righe_stati s
+         WHERE s.codice_interno = 'SCARTATA' ORDER BY s.id LIMIT 1)                AS st_scartata,
        (SELECT s.id FROM pagamenti.vendite_contabili_stati s
          WHERE s.codice_interno = 'BOZZA'    ORDER BY s.id LIMIT 1)                AS d_bozza,
        (SELECT s.id FROM pagamenti.vendite_contabili_stati s
@@ -115,18 +126,23 @@ WITH ins AS (
 SELECT id AS fattura_id FROM ins;
 
 CREATE TEMP TABLE tmp_distinta AS
-WITH ins AS (
-    INSERT INTO pagamenti.vendite_contabili
-        (centro_riscossione_id, data_contabile, data_registrazione, stato_id, origine, meta)
-    SELECT r.centro_banca_id, script.fn_data_operativa(), script.fn_data_operativa(),
-           r.d_bozza, 'MANUALE',
-           jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
-      FROM tmp_refs r
-    RETURNING id
+WITH ins0 AS (
+  SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+           jsonb_build_object(
+             'centro_riscossione_id', r.centro_banca_id,
+             'data_contabile', script.fn_data_operativa(),
+             'data_registrazione', script.fn_data_operativa(),
+             'stato_id', r.d_bozza,
+             'origine', 'MANUALE',
+             'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti)))) AS riga
+    FROM tmp_refs r
+), ins AS (
+  SELECT id
+    FROM (SELECT r.* FROM ins0, jsonb_populate_record(NULL::pagamenti.vendite_contabili, ins0.riga) r) x
 )
 SELECT id FROM ins;
 
--- Una riga ABBINATA: is_postabile, cioe' pronta da registrare.
+-- Una riga ABBINATA: la registrazione la porta a POSTATA.
 CREATE TEMP TABLE tmp_riga AS
 WITH ins AS (
     INSERT INTO pagamenti.vendite_contabili_righe
@@ -149,48 +165,74 @@ SELECT ok(
 -- ============================================================
 SELECT is(
     pg_temp.codice_rifiuto(format(
-        $q$UPDATE pagamenti.vendite_contabili SET stato_id = %s WHERE id = %s$q$,
+        $q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass, jsonb_build_object('stato_id', %s), jsonb_build_object('id', %s))$q$,
         (SELECT d_chiusa FROM tmp_refs), (SELECT id FROM tmp_distinta))),
     'E_CONTABILE_TRANSIZIONE_NON_AMMESSA',
     '2) BOZZA -> CHIUSA con una riga pronta: parla la matrice, non la chiusura');
 
 -- ============================================================
--- 3-6. La regola della chiusura
+-- 3-9. La regola della chiusura
 -- ============================================================
+-- Il passaggio a CHIUSA, senza e con la conferma che la registrazione
+-- scrive nello stesso UPDATE.
+CREATE FUNCTION pg_temp.chiudi(p_conferma boolean)
+RETURNS text
+LANGUAGE sql
+AS $fn$
+    SELECT pg_temp.codice_rifiuto(format(
+        $q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass, jsonb_build_object('stato_id', %s, 'data_conferma', %L), jsonb_build_object('id', %s))$q$,
+        (SELECT d_chiusa FROM tmp_refs),
+        CASE WHEN p_conferma THEN script.fn_data_operativa()::text END,
+        (SELECT id FROM tmp_distinta)));
+$fn$;
+
 SELECT is(
     pg_temp.codice_rifiuto(format(
-        $q$UPDATE pagamenti.vendite_contabili SET stato_id = %s WHERE id = %s$q$,
+        $q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass, jsonb_build_object('stato_id', %s), jsonb_build_object('id', %s))$q$,
         (SELECT d_validata FROM tmp_refs), (SELECT id FROM tmp_distinta))),
     'NESSUN_RIFIUTO',
     '3) BOZZA -> VALIDATA passa: la riga e'' lavorata');
 
-SELECT is(
-    pg_temp.codice_rifiuto(format(
-        $q$UPDATE pagamenti.vendite_contabili SET stato_id = %s WHERE id = %s$q$,
-        (SELECT d_chiusa FROM tmp_refs), (SELECT id FROM tmp_distinta))),
+SELECT is(pg_temp.chiudi(false),
+    'E_CONTABILE_CHIUSURA_SENZA_CONFERMA',
+    '4) VALIDATA -> CHIUSA senza conferma: a chiudere non e'' la registrazione');
+
+SELECT is(pg_temp.chiudi(true),
     'E_CONTABILE_CHIUSURA_CON_RIGHE_PRONTE',
-    '4) VALIDATA -> CHIUSA con una riga pronta da registrare: rifiutata');
+    '5) VALIDATA -> CHIUSA con una riga abbinata ancora da registrare: rifiutata');
 
-SELECT is(
-    (SELECT c.stato_id FROM pagamenti.vendite_contabili c WHERE c.id = (SELECT id FROM tmp_distinta)),
-    (SELECT d_validata FROM tmp_refs),
-    '5) ...e la distinta e'' rimasta VALIDATA');
+SELECT ok(
+    (SELECT c.stato_id = (SELECT d_validata FROM tmp_refs) AND c.data_conferma IS NULL
+       FROM pagamenti.vendite_contabili c WHERE c.id = (SELECT id FROM tmp_distinta)),
+    '6) ...e la distinta e'' rimasta VALIDATA, senza conferma');
 
--- La riga si sospende (una decisione: sotto una validata e' ammessa) e non
--- e' piu' pronta.
+-- La riga si sospende (una decisione: sotto una validata e' ammessa). Alla
+-- registrazione diventerebbe incasso da attribuire: ferma la chiusura.
 UPDATE pagamenti.vendite_contabili_righe
    SET stato_id = (SELECT st_sospesa FROM tmp_refs), motivo_sospeso = 'da verificare'
  WHERE id = (SELECT id FROM tmp_riga);
 
-SELECT is(
-    pg_temp.codice_rifiuto(format(
-        $q$UPDATE pagamenti.vendite_contabili SET stato_id = %s WHERE id = %s$q$,
-        (SELECT d_chiusa FROM tmp_refs), (SELECT id FROM tmp_distinta))),
+SELECT is(pg_temp.chiudi(true),
+    'E_CONTABILE_CHIUSURA_CON_RIGHE_PRONTE',
+    '7) con la riga sospesa la chiusura e'' ancora rifiutata: la sospesa diventa movimento');
+
+-- La riga si scarta: non e' nostra, alla registrazione resta com'e'.
+UPDATE pagamenti.vendite_contabili_righe
+   SET stato_id = (SELECT st_scartata FROM tmp_refs), fattura_id = NULL, billing_account_id = NULL,
+       motivo_sospeso = 'non nostro'
+ WHERE id = (SELECT id FROM tmp_riga);
+
+SELECT is(pg_temp.chiudi(true),
     'NESSUN_RIFIUTO',
-    '6) con la riga sospesa, cioe'' non pronta, la chiusura passa');
+    '8) con la sola riga scartata la chiusura con la conferma passa');
+
+SELECT is(
+    (SELECT c.stato_id FROM pagamenti.vendite_contabili c WHERE c.id = (SELECT id FROM tmp_distinta)),
+    (SELECT d_chiusa FROM tmp_refs),
+    '9) ...e la distinta e'' CHIUSA');
 
 -- ============================================================
--- 7. L'ordine dei guard di stato, scritto nei nomi
+-- 10. L'ordine dei guard di stato, scritto nei nomi
 -- ============================================================
 SELECT is(
     (SELECT array_agg(t.tgname::text ORDER BY t.tgname)
@@ -204,12 +246,12 @@ SELECT is(
     ARRAY['trg_vendite_contabili_a10_guard_transizione_upd',
           'trg_vendite_contabili_a10_guard_validazione_upd',
           'trg_vendite_contabili_a10_guard_verifica_chiusura_upd']::text[],
-    '7) i guard di stato scattano nell''ordine dei nomi: transizione, validazione, verifica_chiusura');
+    '10) i guard di stato scattano nell''ordine dei nomi: transizione, validazione, verifica_chiusura');
 
 -- ============================================================
 -- Cleanup
 -- ============================================================
-SELECT ok(true, '8) Cleanup: la transazione viene annullata, nessun residuo');
+SELECT ok(true, '11) Cleanup: la transazione viene annullata, nessun residuo');
 
 SELECT * FROM finish();
 ROLLBACK;

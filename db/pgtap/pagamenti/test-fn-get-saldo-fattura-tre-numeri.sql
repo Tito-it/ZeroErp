@@ -70,6 +70,13 @@ SELECT m.* FROM dbops.fn_pgtap_crea_emittente_operatore() m;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
     (SELECT auth_user_id FROM _mondo)); END $ctx$;
 
+-- La registrazione (pagamenti.fn_posta_contabile) e' un verbo SECURITY DEFINER che chiede
+-- registra_distinta all'utente di sessione (brief-db-revisione-pagamenti §13): l'operatore
+-- costruito non ha azioni, gliela da' la fixture.
+DO $az$ BEGIN
+  PERFORM dbops.fn_pgtap_concedi_azione((SELECT auth_user_id FROM _mondo), 'registra_distinta');
+END $az$;
+
 -- ⚠️ 3. VINCOLI DIFFERITI: senza, non verrebbero mai esercitati (si chiude in
 --   ROLLBACK) e il file sarebbe verde per sottrazione.
 SET CONSTRAINTS ALL IMMEDIATE;
@@ -154,7 +161,7 @@ SELECT is(
 -- La distinta di cassa, con una riga pronta da 100 (la riga A)
 -- ============================================================
 CREATE TEMP TABLE tmp_contabile_banca AS
-SELECT pagamenti.fn_get_or_create_vendite_contabile(
+SELECT dbops.fn_pgtap_apri_distinta(
     p_centro_riscossione_id => (SELECT centro_banca_id FROM tmp_refs),
     p_data_contabile        => script.fn_data_operativa(),
     p_data_registrazione    => script.fn_data_operativa(),
@@ -178,10 +185,9 @@ WITH ins AS (
 )
 SELECT id AS riga_id FROM ins;
 
-UPDATE pagamenti.vendite_contabili c
-   SET importo_dichiarato = 100.00,
-       stato_id = (SELECT stato_validata_id FROM tmp_refs)
- WHERE c.id = (SELECT contabile_id FROM tmp_contabile_banca);
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+    jsonb_build_object('importo_dichiarato', 100.00, 'stato_id', (SELECT stato_validata_id FROM tmp_refs)),
+    jsonb_build_object('id', (SELECT contabile_id FROM tmp_contabile_banca))); END $fx$;
 
 -- ============================================================
 -- 3-4-5) Il dichiarato: c'e', si vede, e NON e' il registrato
@@ -241,7 +247,7 @@ SELECT is(
 --   stessa istruzione accuserebbe la funzione invece del test.
 CREATE TEMP TABLE tmp_esito_banca AS
 SELECT * FROM pagamenti.fn_posta_contabile(
-    (SELECT contabile_id FROM tmp_contabile_banca), 1, 100.00);
+    (SELECT contabile_id FROM tmp_contabile_banca), 1, 100.00, 0, 0);
 
 CREATE TEMP TABLE tmp_saldo_dopo_banca AS
 SELECT * FROM pagamenti.fn_get_saldo_fattura((SELECT id FROM tmp_fattura));
@@ -275,7 +281,7 @@ SELECT is(
 -- Una seconda distinta, sul centro dei fondi fattura: e' il giro interno, il
 -- denaro si sposta ma in banca non entra niente.
 CREATE TEMP TABLE tmp_contabile_fondo AS
-SELECT pagamenti.fn_get_or_create_vendite_contabile(
+SELECT dbops.fn_pgtap_apri_distinta(
     p_centro_riscossione_id => (SELECT centro_fondo_id FROM tmp_refs),
     p_data_contabile        => script.fn_data_operativa(),
     p_data_registrazione    => script.fn_data_operativa(),
@@ -293,13 +299,13 @@ SELECT (SELECT contabile_id FROM tmp_contabile_fondo), 'PGTAP_SALDO_B',
        jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
   FROM tmp_refs r;
 
-UPDATE pagamenti.vendite_contabili c
-   SET stato_id = (SELECT stato_validata_id FROM tmp_refs)
- WHERE c.id = (SELECT contabile_id FROM tmp_contabile_fondo);
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+    jsonb_build_object('stato_id', (SELECT stato_validata_id FROM tmp_refs)),
+    jsonb_build_object('id', (SELECT contabile_id FROM tmp_contabile_fondo))); END $fx$;
 
 CREATE TEMP TABLE tmp_esito_fondo AS
 SELECT * FROM pagamenti.fn_posta_contabile(
-    (SELECT contabile_id FROM tmp_contabile_fondo), 1, 50.00);
+    (SELECT contabile_id FROM tmp_contabile_fondo), 1, 50.00, 0, 0);
 
 CREATE TEMP TABLE tmp_saldo_dopo_fondo AS
 SELECT * FROM pagamenti.fn_get_saldo_fattura((SELECT id FROM tmp_fattura));

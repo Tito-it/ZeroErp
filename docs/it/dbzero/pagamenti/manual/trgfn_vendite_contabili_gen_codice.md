@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pagamenti.trgfn_vendite_contabili_gen_codice`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -85,8 +85,6 @@ e anno vuoti: hanno una forma diversa e non collidono.
   composizione sui valori, il progressivo per emittente senza collisioni fra emittenti, i due
   anni da `data_contabile`, il codice fornito rispettato con registro e anno vuoti, e il
   presidio che le funzioni che creano distinte non passino il codice.
-* `db/pgtap/pagamenti/test-fn-crea-distinta-correzione.sql` — la correzione numerata sullo stesso
-  registro dell'originale, col progressivo successivo.
 
 ---
 

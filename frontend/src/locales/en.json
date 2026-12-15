@@ -512,6 +512,7 @@
       "distinte": "Collection sheets",
       "coda-abbinare": "To match",
       "coda-sospese": "On hold",
+      "incassi-da-risolvere": "Receipts to resolve",
       "rate-fuori-capienza": "Beyond capacity",
       "eccedenze": "Excess amounts",
       "canali-incasso": "Collection channels",
@@ -651,6 +652,7 @@
       "cliente_pa_ammesso": "Public administration allowed",
       "codice": "Code",
       "codice_interno": "Internal code",
+      "codice_interno_alla_registrazione": "Line state after posting",
       "codice_iso": "ISO code",
       "congela_fiscale": "Freezes fiscal data",
       "consente_stock_negativo": "Allows negative stock",
@@ -681,6 +683,8 @@
       "formato_cf": "Tax code format",
       "formato_flusso": "Flow format",
       "formato_piva": "VAT number format",
+      "fornitura": "Is a supply (current or past)",
+      "ha_movimento": "The line has a movement",
       "handler_id": "Handler",
       "handler_key": "Handler key",
       "handler_params": "Handler parameters (JSON)",
@@ -694,6 +698,7 @@
       "is_fondo_fattura": "Invoice fund",
       "is_postabile": "Postable",
       "is_registrabile": "Recordable",
+      "is_registrata": "Collection sheet posted",
       "is_rettifica": "Adjustment",
       "is_reverse_charge": "Reverse charge",
       "iso_code": "ISO code",
@@ -706,6 +711,7 @@
       "meta": "Metadata (JSON)",
       "modalita_esito": "Outcome mode",
       "modificabile": "Editable",
+      "nascita_ammessa": "A collection sheet can be created in this state",
       "natura_iva_id": "VAT nature",
       "nome_colonna": "Column name",
       "nome_tabella": "Table name",
@@ -1635,7 +1641,6 @@
       "ed_col_direzione": "Direction",
       "ed_col_modalita_esito": "Outcome mode",
       "ed_col_attivo": "Active",
-      "ed_steps_vuoto": "No steps in this edition.",
       "ed_step_seleziona": "Select a step to see its channels, event handlers, competences and prerequisites.",
       "ed_step_dettaglio": "Step detail «{codice}»",
       "ed_tab_canali": "Channels",
@@ -1644,17 +1649,12 @@
       "ed_tab_prerequisiti": "Prerequisites",
       "ed_col_canale": "Channel",
       "ed_col_canale_interno": "Internal code",
-      "ed_canali_vuoto": "No channel linked.",
       "ed_col_evento": "Event",
       "ed_col_esito_richiesto": "Required outcome",
       "ed_col_handler": "Handler",
-      "ed_handler_eventi_vuoto": "No event handler linked.",
       "ed_col_unita": "Org unit",
       "ed_col_risorsa": "Human resource",
-      "ed_competenze_vuoto": "No competence linked.",
-      "ed_prereq_riga": "Requires «{codice}» with outcome {esito}",
       "ed_prereq_qualsiasi_esito": "any",
-      "ed_prerequisiti_vuoto": "This step has no prerequisites.",
       "ed_sez_archi": "Graph edges (edition level)",
       "ed_tab_formule_tempo": "Time formulas",
       "ed_tab_regole_generazione": "Generation rules",
@@ -1663,17 +1663,15 @@
       "ed_col_giorni_esecuzione": "Exec days",
       "ed_col_giorni_warning": "Warning days",
       "ed_col_giorni_critico": "Critical days",
-      "ed_formule_tempo_vuoto": "No time formula.",
       "ed_col_origine": "Origin step",
       "ed_col_dest": "Dest. step",
       "ed_col_tipo_dest": "Dest. type",
       "ed_col_auto": "Auto",
-      "ed_regole_generazione_vuoto": "No generation rule.",
       "ed_nuovo_step": "New step",
       "ed_step_su": "Move up",
       "ed_step_giu": "Move down",
       "ed_step_form_new": "New step",
-      "ed_step_form_edit": "Edit step «{codice}»",
+      "ed_step_form_modifica": "Edit step",
       "ed_col_obbligatorio_full": "Required",
       "ed_codice_immutabile": "The code cannot be changed after creation.",
       "ed_esito_default": "Default outcome",
@@ -1690,6 +1688,8 @@
       "ed_msg_step_eliminato": "Step deleted.",
       "ed_conferma_elimina_step": "Delete step «{codice}»? This cannot be undone.",
       "ed_aggiungi": "Add",
+      "ed_voce_nuova": "New item",
+      "ed_voce_modifica": "Edit item",
       "ed_ph_seleziona": "Select…",
       "ed_msg_figlio_creato": "Item added.",
       "ed_msg_figlio_salvato": "Item updated.",
@@ -4935,7 +4935,7 @@
       "col_totale_righe": "Rows total",
       "col_scarto_dichiarato": "Declared gap",
       "col_importo_dichiarato": "Declared",
-      "col_righe_registrabili": "Postable rows",
+      "col_righe_abbinate": "Matched rows",
       "col_righe_totali": "Rows",
       "col_centro": "Collection centre",
       "col_ente_descrizione": "Collection channel",
@@ -4980,7 +4980,6 @@
       "conferma_stato": "Move the sheet to «{stato}»?",
       "stato_cambiato": "Sheet status updated.",
       "foglio_annullato": "This batch is cancelled: its lines are read-only.",
-      "foglio_chiuso": "This batch is in state «{stato}»: it accepts no new lines. Suspended and discarded lines can still be worked.",
       "contenuto_fermo": "Batch validated: its content is frozen. A line can still be matched or suspended; to add, correct or delete, reopen the batch to draft.",
       "mostra_scartate": "Show discarded",
       "mostra_scartate_hint": "Discarded lines (“not ours”) stay in the batch and in the reconciliation, but leave the work queue: hidden by default.",
@@ -4996,7 +4995,8 @@
       "validazione_reason": {
         "righe_non_lavorate": "The batch has {quante} lines nobody has worked yet: it is validated only once every line has been reviewed — matched, suspended with a reason or discarded.",
         "totale_non_quadra": "Declared {importo_dichiarato}, but the lines add up to {somma_righe}: either a line is missing, an amount was mistyped, or the declared total was wrong. If not needed, the declared total can be left empty."
-      }
+      },
+      "foglio_registrato": "This batch is in state «{stato}»: its lines are no longer edited. They are reconsidered, and discarded lines are closed with their outcome."
     },
     "righe": {
       "col_data_pagamento": "Payment date",
@@ -5052,7 +5052,26 @@
       "conferma_elimina": "Delete the line of {importo} ({riferimento})? It disappears from the list and from the balancing: it is not money received, it is a mistyped line.",
       "eliminata": "Line deleted.",
       "non_identificata": "I can't match it",
-      "non_identificata_aiuto": "The line is created without a document and shows up in “To match”: it is the exception, not the rule."
+      "non_identificata_aiuto": "The line is created without a document and shows up in “To match”: it is the exception, not the rule.",
+      "distinta_registrata": "The batch is posted: the line is not edited, it is reconsidered.",
+      "azioni_reason": {
+        "non_visibile": "This line's batch is outside your scope: it cannot be reconsidered or its discard closed from here."
+      },
+      "ripensa_reason": {
+        "distinta_non_registrata": "Only a line of a posted batch can be reconsidered.",
+        "non_attiva": "The line has been deleted.",
+        "storno": "The line is the reversal of a reconsideration: it cannot be reconsidered.",
+        "gia_ripensata": "The line has already been reconsidered: work on the reconsideration batch.",
+        "scarto_chiuso": "The discard is already closed with its outcome.",
+        "stato": "In this status the line cannot be reconsidered."
+      },
+      "chiudi_scarto_reason": {
+        "distinta_non_registrata": "A discard is closed only under a posted batch.",
+        "non_attiva": "The line has been deleted.",
+        "non_scartata": "Only a discarded line can be closed.",
+        "gia_chiusa": "The discard is already closed.",
+        "ripensata": "The line has been reconsidered: the discard can no longer be closed."
+      }
     },
     "rate_fuori_capienza": {
       "col_motivo": "Reason",
@@ -5076,6 +5095,13 @@
       "motivo_nota_credito_sovra_incassata": "Over-refunded",
       "motivo_nota_credito_movimento_contrario": "Came in instead of going out",
       "nessuna_rata": "No instalments beyond capacity"
+    },
+    "incassi_da_risolvere": {
+      "col_situazione": "Situation",
+      "filtro_situazione": "Situation",
+      "situazione_da_attribuire": "To allocate",
+      "situazione_non_nostro": "Not ours",
+      "vuoto": "No receipts to resolve"
     },
     "eccedenze": {
       "col_cliente": "Customer",
@@ -5108,11 +5134,6 @@
       "forza": "Force anyway",
       "forzatura_resta_scritta": "The forcing stays recorded on the line",
       "gia_cosi": "The line is already matched like this: change the document or the instalment to re-match it.",
-      "e_registra": "Match and post",
-      "titolo_registra": "Match and post late",
-      "conferma_registra": "Match and post",
-      "registra_irreversibile": "The batch is already posted: this line is matched and posted now, with a movement of its own. There is no way back.",
-      "registrata": "Line posted late: movement of {importo} written, the batch stays closed.",
       "non_da_questo_stato": "The line cannot be matched from this status: take it back first (“Resume”)."
     },
     "rata": {
@@ -5171,22 +5192,24 @@
       "titolo": "Post the collection sheet",
       "conferma": "Post",
       "irreversibile": "Posting creates the movements and cannot be undone.",
-      "righe_registrabili": "Postable lines",
-      "totale_registrabile": "Postable total",
-      "niente_da_registrare": "No line is ready: they must be matched to an invoice first.",
+      "niente_da_registrare": "No line becomes a movement: posting closes the batch anyway.",
       "scarto_aperto": "Reconciliation does not add up: {importo} off. You can still post, but it is worth a look.",
-      "restano_indietro": "{n} lines stay behind",
       "anteprima_non_letta": "The preview could not be read: you cannot post from here, because posting without seeing what you post is the leap in the dark this window exists to prevent.",
-      "fatto_con_numeri": "Posted: {righe} lines for {totale}.",
-      "nulla_da_postare": "Nothing was posted: this sheet had no ready lines.",
+      "fatto_con_numeri": "Posted: {righe} lines for {totale}, {righe_da_attribuire} unallocated for {totale_da_attribuire}.",
+      "nulla_da_postare": "No movement was created: the batch is closed with no lines to post.",
       "blocco": {
         "stato": "Only a validated batch can be posted: move it to Validated first (“I have finished entering”)."
-      }
+      },
+      "abbinate": "Matched (go to the invoice)",
+      "sospese": "Suspended (become unallocated receipts)",
+      "righe_e_totale": "{n} lines · {totale}",
+      "sospese_da_attribuire": "On posting, suspended lines become unallocated receipts: our money from a customer not yet known, reconsidered once it is known.",
+      "senza_movimento": "{n} lines without a movement"
     },
     "valida": {
       "titolo": "Move to {stato}",
       "conferma": "Validate",
-      "spiegazione": "Validating means “I have finished entering”: every line has been reviewed — matched, suspended with a reason or discarded — and the batch is ready to be posted. The money is not posted yet.",
+      "spiegazione": "Validating means “I have finished entering”: every line has been reviewed — matched, suspended with a reason or discarded — and the batch is ready to be posted. The money is not posted yet: on posting, suspended lines will become unallocated receipts.",
       "righe_per_stato": "Lines by status",
       "righe_e_importo": "{n} lines · {importo}"
     },
@@ -5302,18 +5325,6 @@
       "stato_annullata": "Discarded"
     },
     "correggi": {
-      "azione": "Correct",
-      "titolo": "Correct the sheet",
-      "conferma": "Create the correction",
-      "che_cosa_fa": "A new sheet is created, as a draft, with the lines of {codice} reversed in sign — invoice and instalment included. No money moves until you post it.",
-      "data_aiuto": "It is the date of the new sheet, not of the one you are correcting.",
-      "campo_motivo": "Why you are correcting it",
-      "motivo_aiuto": "It stays written on the new sheet: whoever finds two twin documents of opposite sign will read it.",
-      "solo_le_registrate": "Only posted lines are reversed: the others produced no movements, so there is nothing to correct.",
-      "creata": "Correction created, with {righe} lines to match.",
-      "creata_con_saltate": "Correction created with {righe} lines. {saltate} lines were not reversed: they were not posted.",
-      "nulla_da_correggere": "This sheet has no posted lines: there is nothing to correct.",
-      "gia_corretta": "Already corrected by sheet {codice}: open that one and work there.",
       "e_la_correzione_di": "This sheet corrects {codice}",
       "e_stata_corretta_da": "This sheet has already been corrected by {codice}"
     },
@@ -5328,6 +5339,43 @@
       "livello_non_pronto": "The balance for this level is not available yet.",
       "include_riga_corrente": "The amount in progress also includes this line: at this level the balance cannot exclude it.",
       "sezione": "Balance"
+    },
+    "ripensa": {
+      "azione": "Reconsider",
+      "titolo": "Reconsider the line",
+      "conferma": "Reconsider",
+      "spiegazione": "Reconsidering opens a new, already posted batch: it reverses this line's movement and writes the true destinations. There is no going back: you reconsider again.",
+      "destinazioni": "Where the money goes",
+      "campo_tipo": "Destination",
+      "campo_importo": "Amount",
+      "campo_motivo_da_attribuire": "Reason (optional)",
+      "togli": "Remove",
+      "aggiungi": "Add a destination",
+      "residuo": "{importo} still to allocate: the destinations must add up to the line amount.",
+      "campo_motivo": "Why it is reconsidered",
+      "campo_data_contabile": "Accounting date",
+      "data_aiuto": "Empty: today's date.",
+      "senza_spazio": "These destinations do not fit their instalment, and only they are forced:",
+      "senza_spazio_voce": "{fattura} · {rata} · to allocate {importo}",
+      "fatto": "Reconsidered: batch {codice}.",
+      "tipo": {
+        "FATTURA": "To an invoice",
+        "DA_ATTRIBUIRE": "Unallocated",
+        "NON_NOSTRA": "Not ours"
+      }
+    },
+    "chiudi_scarto": {
+      "azione": "Close the discard",
+      "titolo": "Close the discard",
+      "conferma": "Close",
+      "spiegazione": "A discard is money that arrived and is not ours: it is closed by saying what became of it. It is written once. If it was ours after all, reconsider it instead.",
+      "campo_esito": "Outcome",
+      "campo_nota": "Note",
+      "fatto": "Discard closed.",
+      "esito": {
+        "RESTITUITA": "Returned",
+        "SPIEGATA": "Explained"
+      }
     }
   },
   "magazzino": {

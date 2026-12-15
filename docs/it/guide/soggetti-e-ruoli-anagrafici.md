@@ -1,6 +1,6 @@
 # Guida — Soggetti e Ruoli Anagrafici
 
-> **Ultimo aggiornamento**: 11 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -310,7 +310,9 @@ del form; un salvataggio che lo riscrive com'era passa. I soggetti che crea l'op
 verificati.
 
 La verifica la fa un operatore col livello `TUTTO` sul cliente, e solo se la sua azienda ha un conto
-del soggetto: lo verifica l'azienda che lo serve (`E_SOGGETTO_VERIFICA_FUORI_AZIENDA`). La stessa
+del soggetto: lo verifica l'azienda che lo serve (`E_SOGGETTO_VERIFICA_FUORI_AZIENDA`). Un soggetto che
+nessuna azienda serve, perché non ha ancora un conto, lo verifica il SUPER_ADMIN; quando un'azienda lo
+serve, la regola vale anche per lui. La stessa
 regola la legge il gestionale da
 [anagrafiche.fn_check_verifica_soggetto](/dbzero/anagrafiche/funzioni/fn_check_verifica_soggetto),
 per proporre o nascondere il gesto. Quando un operatore crea un cliente su un soggetto da

@@ -40,9 +40,14 @@ class DistintaRow(TypedDict):
     #   motivo quando e' falsa, invece di lasciarlo finire in 409.
     stato_is_registrabile: bool | None
     # ⭐ «Le righe si lavorano ancora?» sta nel catalogo (D-1, brief-db-righe-
-    #   distinta-annullata-fuori-dalle-code): false sull'ANNULLATA, che congela
-    #   le righe; true sulla CHIUSA, dove sospese e scartate hanno un futuro.
+    #   distinta-annullata-fuori-dalle-code). ⚠️ Dal giro 2b (Q20 (a)) e' false
+    #   sia sull'ANNULLATA sia sulla CHIUSA: sotto una registrata nessuna riga
+    #   si tocca, si ripensa. «False» non vuol piu' dire «annullata».
     stato_righe_lavorabili: bool | None
+    # ⭐ «Registrata» sta nel catalogo (giro 2b): vera solo sullo stato in cui la
+    #   registrazione chiude. L'annullata e' `righe_lavorabili` falsa E questa
+    #   falsa (R-G2b-11).
+    stato_is_registrata: bool
     # La chiave i18n della riga «dove sono» del drawer, dal `meta` dello stato
     # (`nessuna_azione_key`, lo stesso campo degli otto domini con
     # `DrawerActionsBar :info-key`). NULL finche' il seed non c'e'.
@@ -75,9 +80,9 @@ class DistintaRow(TypedDict):
     # c'era», non «tutto e' nostro». E' la stessa somma che il guard di
     # validazione confronta con `importo_dichiarato`.
     righe_totali: int
-    righe_registrabili: int
+    righe_abbinate: int
     totale_righe: Decimal
-    totale_registrabile: Decimal
+    totale_abbinate: Decimal
     scarto_dichiarato: Decimal | None
 
 
@@ -159,8 +164,15 @@ class RigaContabileRow(TypedDict):
     stato_descrizione: str | None
     stato_is_postabile: bool | None
     stato_richiede_abbinamento: bool | None
+    stato_alla_registrazione: str | None
     motivo_sospeso: str | None
     fondo_source_id: int | None
+    # ── Ripensamento ed esito dello scarto (giro 2b, scritti dai soli verbi) ─
+    ripensa_riga_id: int | None
+    ruolo_ripensamento: str | None
+    esito_scarto: str | None
+    nota_esito_scarto: str | None
+    data_esito_scarto: datetime | None
     attivo: bool
     meta: Any
     # ── Il verbo «elimina» e il suo motivo (D17, linee-guida-sql §12.5) ──────
@@ -173,6 +185,13 @@ class RigaContabileRow(TypedDict):
     elimina_blocco_reason_key: str | None
     elimina_blocco_dettaglio: Any
     can_eliminare: bool
+    # ── «Ripensa» e «chiudi lo scarto» (R-G2b-12) ────────────────────────────
+    # Dalla superficie `pagamenti.vw_vendite_contabili_righe_azioni`: `NULL` =
+    # acceso. Una riga assente dalla vista esce spenta (`non_visibile`).
+    ripensamento_blocco_reason: str | None
+    ripensamento_blocco_reason_key: str | None
+    chiusura_scarto_blocco_reason: str | None
+    chiusura_scarto_blocco_reason_key: str | None
 
 
 # ⭐ La riga vista dalla CODA porta anche la sua distinta: una riga
@@ -183,11 +202,10 @@ class RigaCodaRow(RigaContabileRow):
     contabile_codice: str
     contabile_data: date
     contabile_origine: str
-    # ── I fatti della testata che decidono il verbo (BE-4, D20-b) ───────────
+    # ── I fatti della testata che decidono le azioni ─────────────────────────
     # Lo stato in cui la distinta si trova, se e' finale, e se e' REGISTRATA
-    # (`data_conferma IS NOT NULL`, scritta dal posting). Da una «Sospesa» sotto
-    # una distinta registrata si «abbina e registra» (la tardiva); sotto una
-    # aperta si abbina e basta. Il frontend sceglie da un fatto, non ricalcola.
+    # (la bandiera `is_registrata` del catalogo, dal giro 2b). Il frontend
+    # sceglie da un fatto, non ricalcola.
     contabile_stato_codice_interno: str | None
     contabile_is_final: bool | None
     # La bandiera del catalogo (D-1): la coda filtra su di lei, e il frontend
@@ -237,23 +255,45 @@ class StatoRigaCatalogoRow(_StatoCatalogoBase):
 # ⭐ `esito` e' a vocabolario chiuso: POSTATA | NULLA_DA_POSTARE. Il secondo NON
 #   e' un errore — la funzione non solleva — ed e' il frontend a decidere la
 #   frase (il database dice il fatto, chi parla con la persona lo racconta).
+# ⭐ Dal giro 2b la registrazione CHIUDE SEMPRE: le abbinate diventano
+#   `POSTATA`, le sospese incasso da attribuire, le scartate restano senza
+#   movimento. `righe_saltate` e' uscita: dopo la registrazione non resta
+#   niente «indietro».
 class RicevutaPosting(TypedDict):
     movimenti_creati: int
     righe_postate: int
-    righe_saltate: int
+    righe_da_attribuire: int
+    righe_scartate: int
     totale_postato: Decimal
+    totale_da_attribuire: Decimal
     esito: str
 
 
-# ⭐ La ricevuta della registrazione TARDIVA di una riga (D20-b): il movimento
-#   nato, la riga registrata e il suo importo. `esito` e' sempre `POSTATA`:
-#   una tardiva che non si puo' fare e' un RIFIUTO della madre, non un esito
-#   (niente `NULLA_DA_POSTARE` qui, ed e' una differenza voluta).
-class RicevutaTardiva(TypedDict):
-    movimento_id: int
-    riga_id: int
+# ⭐ La ricevuta del RIPENSAMENTO (R-G2b-4): la distinta nuova — gia' `CHIUSA` —
+#   con le righe ripensate, quelle nate (storni e destinazioni) e i movimenti.
+class RicevutaRipensamento(TypedDict):
+    distinta_id: int
+    distinta_codice: str
+    righe_ripensate: int
+    righe_create: int
+    movimenti_creati: int
+    esito: str
+
+
+# ⭐ Una destinazione del ripensamento che non trova spazio sulla sua rata
+#   (R-V-2). La nominano la riga ripensata e la POSIZIONE nel suo elenco di
+#   destinazioni, da 1: fattura e rata non bastano, due destinazioni possono
+#   stare sulla stessa rata. `residuo` e' lo spazio che trova al suo turno, e
+#   puo' essere zero o di segno opposto.
+class DestinazioneFuoriCapienzaRow(TypedDict):
+    contabile_riga_id: int
+    posizione: int
+    fattura_id: int
+    scadenza_id: int
+    numero_rata: int
+    data_scadenza: date
+    residuo: Decimal
     importo: Decimal
-    esito: str
 
 
 # ══════════════════════════════════════════════════════════════════

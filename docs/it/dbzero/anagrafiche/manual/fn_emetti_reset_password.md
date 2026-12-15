@@ -1,12 +1,13 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_emetti_reset_password`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
 > Approfondimento tabelle:
 >
 > * [config.token_monouso](/dbzero/config/tabelle/token_monouso) — il link di reset
+> * [config.tipi_token_monouso](/dbzero/config/tabelle/tipi_token_monouso) — quali tipi il reset spegne
 >
 > Approfondimento funzioni:
 >
@@ -35,8 +36,9 @@ Il backend trova la credenziale dell'email, genera il token, e qui passa solo l'
 che non c'è, il verbo non scrive niente e risponde no; la persona riceve comunque la risposta di sempre. Gli errori
 sono solo della chiamata, non della persona: nessuno impara da qui se un'email ha un accesso.
 
-I link spenti sono quelli ancora pendenti della credenziale che non portano una veste, cioè i reset di prima: gli
-inviti delle sue vesti restano validi.
+I token spenti sono quelli ancora pendenti della credenziale di un tipo che `config.tipi_token_monouso` dice spento
+dal reset (`spento_dal_reset`): fra i tipi del seed, solo i reset di prima. Gli inviti delle sue vesti restano
+validi, e così il token di ogni tipo che non lo dice.
 
 ---
 
@@ -52,6 +54,8 @@ inviti delle sue vesti restano validi.
   primo; la credenziale spenta o inesistente non lo riceve; gli argomenti; il reset non spegne gli inviti.
 * `db/pgtap/config/test-credenziale-login-v1.sql` (13) — un reset completo, dalla richiesta alla conferma, azzera
   tutti i tentativi della credenziale.
+* `db/pgtap/anagrafiche/test-reset-spegne-solo-i-suoi-token-v1.sql` — il token di un tipo che il reset non spegne
+  resta valido.
 
 ---
 

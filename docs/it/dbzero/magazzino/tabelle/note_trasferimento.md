@@ -1,6 +1,10 @@
 {% include-markdown "it/dbzero/magazzino/manual/note_trasferimento.md" %}
 # 📚 Tabella `note_trasferimento`
 
+> 📝 **Descrizione**
+>
+> Partizione di magazzino.note per magazzino.trasferimenti (target_tipo TRASFERIMENTO): target_id è la riga di magazzino.trasferimenti, con la FK verso di lei. Cancellata la cosa annotata, la nota va con lei.
+
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |
 |---------|------|----------|---------|

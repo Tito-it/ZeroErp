@@ -512,6 +512,7 @@
       "distinte": "Distinte",
       "coda-abbinare": "Da abbinare",
       "coda-sospese": "Sospese",
+      "incassi-da-risolvere": "Incassi da risolvere",
       "rate-fuori-capienza": "Rate fuori capienza",
       "eccedenze": "Eccedenze",
       "canali-incasso": "Canali di incasso",
@@ -651,6 +652,7 @@
       "cliente_pa_ammesso": "Cliente PA ammesso",
       "codice": "Codice",
       "codice_interno": "Codice interno",
+      "codice_interno_alla_registrazione": "Stato della riga dopo la registrazione",
       "codice_iso": "Codice ISO",
       "congela_fiscale": "Congela i dati fiscali",
       "consente_stock_negativo": "Consente giacenza negativa",
@@ -681,6 +683,8 @@
       "formato_cf": "Formato codice fiscale",
       "formato_flusso": "Formato flusso",
       "formato_piva": "Formato partita IVA",
+      "fornitura": "È una fornitura (in corso o passata)",
+      "ha_movimento": "La riga ha un movimento",
       "handler_id": "Handler",
       "handler_key": "Chiave handler",
       "handler_params": "Parametri handler (JSON)",
@@ -694,6 +698,7 @@
       "is_fondo_fattura": "Fondo fattura",
       "is_postabile": "Postabile",
       "is_registrabile": "Registrabile",
+      "is_registrata": "Distinta registrata",
       "is_rettifica": "Rettifica",
       "is_reverse_charge": "Reverse charge",
       "iso_code": "Codice ISO",
@@ -706,6 +711,7 @@
       "meta": "Metadati (JSON)",
       "modalita_esito": "Modalità esito",
       "modificabile": "Modificabile",
+      "nascita_ammessa": "Una distinta può nascere in questo stato",
       "natura_iva_id": "Natura IVA",
       "nome_colonna": "Nome colonna",
       "nome_tabella": "Nome tabella",
@@ -1635,7 +1641,6 @@
       "ed_col_direzione": "Direzione",
       "ed_col_modalita_esito": "Modalità esito",
       "ed_col_attivo": "Attivo",
-      "ed_steps_vuoto": "Nessuno step in questa edizione.",
       "ed_step_seleziona": "Seleziona uno step per vederne canali, handler-eventi, competenze e prerequisiti.",
       "ed_step_dettaglio": "Dettaglio step «{codice}»",
       "ed_tab_canali": "Canali",
@@ -1644,17 +1649,12 @@
       "ed_tab_prerequisiti": "Prerequisiti",
       "ed_col_canale": "Canale",
       "ed_col_canale_interno": "Codice interno",
-      "ed_canali_vuoto": "Nessun canale associato.",
       "ed_col_evento": "Evento",
       "ed_col_esito_richiesto": "Esito richiesto",
       "ed_col_handler": "Handler",
-      "ed_handler_eventi_vuoto": "Nessun handler-evento associato.",
       "ed_col_unita": "Unità organizzativa",
       "ed_col_risorsa": "Risorsa umana",
-      "ed_competenze_vuoto": "Nessuna competenza associata.",
-      "ed_prereq_riga": "Richiede «{codice}» con esito {esito}",
       "ed_prereq_qualsiasi_esito": "qualsiasi",
-      "ed_prerequisiti_vuoto": "Questo step non ha prerequisiti.",
       "ed_sez_archi": "Archi del grafo (livello edizione)",
       "ed_tab_formule_tempo": "Formule tempo",
       "ed_tab_regole_generazione": "Regole generazione",
@@ -1663,17 +1663,15 @@
       "ed_col_giorni_esecuzione": "Gg esecuzione",
       "ed_col_giorni_warning": "Gg warning",
       "ed_col_giorni_critico": "Gg critico",
-      "ed_formule_tempo_vuoto": "Nessuna formula tempo.",
       "ed_col_origine": "Step origine",
       "ed_col_dest": "Step dest.",
       "ed_col_tipo_dest": "Tipo dest.",
       "ed_col_auto": "Auto",
-      "ed_regole_generazione_vuoto": "Nessuna regola di generazione.",
       "ed_nuovo_step": "Nuovo step",
       "ed_step_su": "Sposta su",
       "ed_step_giu": "Sposta giù",
       "ed_step_form_new": "Nuovo step",
-      "ed_step_form_edit": "Modifica step «{codice}»",
+      "ed_step_form_modifica": "Modifica step",
       "ed_col_obbligatorio_full": "Obbligatorio",
       "ed_codice_immutabile": "Il codice non è modificabile dopo la creazione.",
       "ed_esito_default": "Esito di default",
@@ -1690,6 +1688,8 @@
       "ed_msg_step_eliminato": "Step eliminato.",
       "ed_conferma_elimina_step": "Eliminare lo step «{codice}»? L'operazione è irreversibile.",
       "ed_aggiungi": "Aggiungi",
+      "ed_voce_nuova": "Nuova voce",
+      "ed_voce_modifica": "Modifica voce",
       "ed_ph_seleziona": "Seleziona…",
       "ed_msg_figlio_creato": "Voce aggiunta.",
       "ed_msg_figlio_salvato": "Voce aggiornata.",
@@ -4935,7 +4935,7 @@
       "col_totale_righe": "Totale righe",
       "col_scarto_dichiarato": "Scarto",
       "col_importo_dichiarato": "Dichiarato",
-      "col_righe_registrabili": "Registrabili",
+      "col_righe_abbinate": "Abbinate",
       "col_righe_totali": "Righe",
       "col_centro": "Centro",
       "col_ente_descrizione": "Canale",
@@ -4980,7 +4980,6 @@
       "conferma_stato": "Portare la distinta allo stato «{stato}»?",
       "stato_cambiato": "Stato della distinta aggiornato.",
       "foglio_annullato": "Questa distinta è annullata: le sue righe si leggono soltanto.",
-      "foglio_chiuso": "Questa distinta è in stato «{stato}»: non accetta righe nuove. Le sospese e le scartate si lavorano ancora.",
       "contenuto_fermo": "Distinta validata: il contenuto è fermo. Si può ancora abbinare o sospendere una riga; per aggiungere, correggere o eliminare, riportala in bozza.",
       "mostra_scartate": "Mostra scartate",
       "mostra_scartate_hint": "Le righe scartate («non è nostra») restano nella distinta e nella quadratura, ma escono dal lavoro: di default sono nascoste.",
@@ -4996,7 +4995,8 @@
       "validazione_reason": {
         "righe_non_lavorate": "La distinta ha {quante} righe che nessuno ha ancora lavorato: si valida solo quando ogni riga è stata guardata — abbinata, sospesa con un motivo o scartata.",
         "totale_non_quadra": "Dichiarato {importo_dichiarato}, ma le righe sommano {somma_righe}: o manca una riga, o un importo è digitato male, o il totale dichiarato era sbagliato. Se non serve, il dichiarato si può lasciare vuoto."
-      }
+      },
+      "foglio_registrato": "Questa distinta è in stato «{stato}»: le righe non si modificano più. Si ripensano, e le scartate si chiudono col loro esito."
     },
     "righe": {
       "col_data_pagamento": "Data pagamento",
@@ -5052,7 +5052,26 @@
       "conferma_elimina": "Vuoi eliminare la riga da {importo} ({riferimento})? Sparisce dall'elenco e dalla quadratura: non è denaro arrivato, è una riga digitata male.",
       "eliminata": "Riga eliminata.",
       "non_identificata": "Non riesco ad associarlo",
-      "non_identificata_aiuto": "La riga nasce senza documento e compare in «Da abbinare»: è l'eccezione, non la regola."
+      "non_identificata_aiuto": "La riga nasce senza documento e compare in «Da abbinare»: è l'eccezione, non la regola.",
+      "distinta_registrata": "La distinta è registrata: la riga non si modifica, si ripensa.",
+      "azioni_reason": {
+        "non_visibile": "La distinta di questa riga non è nel tuo perimetro: da qui non si ripensa e lo scarto non si chiude."
+      },
+      "ripensa_reason": {
+        "distinta_non_registrata": "Si ripensa solo una riga di una distinta registrata.",
+        "non_attiva": "La riga è stata eliminata.",
+        "storno": "La riga è lo storno di un ripensamento: non si ripensa.",
+        "gia_ripensata": "La riga è già stata ripensata: si lavora sulla distinta del ripensamento.",
+        "scarto_chiuso": "Lo scarto è già chiuso con il suo esito.",
+        "stato": "In questo stato la riga non si ripensa."
+      },
+      "chiudi_scarto_reason": {
+        "distinta_non_registrata": "Lo scarto si chiude solo sotto una distinta registrata.",
+        "non_attiva": "La riga è stata eliminata.",
+        "non_scartata": "Si chiude solo una riga scartata.",
+        "gia_chiusa": "Lo scarto è già chiuso.",
+        "ripensata": "La riga è stata ripensata: lo scarto non si chiude più."
+      }
     },
     "rate_fuori_capienza": {
       "col_motivo": "Motivo",
@@ -5076,6 +5095,13 @@
       "motivo_nota_credito_sovra_incassata": "Sovra-rimborsata",
       "motivo_nota_credito_movimento_contrario": "Entrato invece di uscire",
       "nessuna_rata": "Nessuna rata fuori capienza"
+    },
+    "incassi_da_risolvere": {
+      "col_situazione": "Situazione",
+      "filtro_situazione": "Situazione",
+      "situazione_da_attribuire": "Da attribuire",
+      "situazione_non_nostro": "Non nostro",
+      "vuoto": "Nessun incasso da risolvere"
     },
     "eccedenze": {
       "col_cliente": "Cliente",
@@ -5108,11 +5134,6 @@
       "forza": "Forza comunque",
       "forzatura_resta_scritta": "La forzatura resta scritta sulla riga",
       "gia_cosi": "La riga e' gia' abbinata cosi': per ri-abbinarla cambia documento o rata.",
-      "e_registra": "Abbina e registra",
-      "titolo_registra": "Abbina e registra in ritardo",
-      "conferma_registra": "Abbina e registra",
-      "registra_irreversibile": "La distinta è già registrata: questa riga si abbina e si registra adesso, con un movimento suo. Da qui non si torna indietro.",
-      "registrata": "Riga registrata in ritardo: movimento da {importo} scritto, la distinta resta chiusa.",
       "non_da_questo_stato": "Da questo stato la riga non si abbina: prima riprendila in mano («Riprendi»)."
     },
     "rata": {
@@ -5171,22 +5192,24 @@
       "titolo": "Registra la distinta",
       "conferma": "Registra",
       "irreversibile": "La registrazione genera i movimenti e non si torna indietro.",
-      "righe_registrabili": "Righe registrabili",
-      "totale_registrabile": "Totale registrabile",
-      "niente_da_registrare": "Nessuna riga e' pronta: prima vanno abbinate a una fattura.",
+      "niente_da_registrare": "Nessuna riga diventa movimento: registrando, la distinta si chiude comunque.",
       "scarto_aperto": "La quadratura non torna: scarto di {importo}. Si puo' registrare lo stesso, ma vale la pena guardarlo.",
-      "restano_indietro": "Restano indietro {n} righe",
       "anteprima_non_letta": "Non è stato possibile leggere l'anteprima: da qui non si registra, perché registrare senza vedere che cosa si registra è il salto nel buio che questa finestra esiste per evitare.",
-      "fatto_con_numeri": "Registrata: {righe} righe per {totale}.",
-      "nulla_da_postare": "Non è stato registrato niente: questa distinta non aveva righe pronte.",
+      "fatto_con_numeri": "Registrata: {righe} righe per {totale}, {righe_da_attribuire} da attribuire per {totale_da_attribuire}.",
+      "nulla_da_postare": "Non è nato nessun movimento: la distinta è chiusa senza righe da registrare.",
       "blocco": {
         "stato": "Si registra solo una distinta validata: prima portala a Validata («ho finito di inserire»)."
-      }
+      },
+      "abbinate": "Abbinate (vanno alla fattura)",
+      "sospese": "Sospese (diventano incasso da attribuire)",
+      "righe_e_totale": "{n} righe · {totale}",
+      "sospese_da_attribuire": "Registrando, le sospese diventano incasso da attribuire: denaro nostro di cliente ancora ignoto, che si ripensa quando si sa di chi è.",
+      "senza_movimento": "{n} righe senza movimento"
     },
     "valida": {
       "titolo": "Porta a {stato}",
       "conferma": "Valida",
-      "spiegazione": "Validare vuol dire «ho finito di inserire»: ogni riga è stata guardata — abbinata, sospesa con un motivo o scartata — e la distinta è pronta da registrare. Il denaro non è ancora registrato.",
+      "spiegazione": "Validare vuol dire «ho finito di inserire»: ogni riga è stata guardata — abbinata, sospesa con un motivo o scartata — e la distinta è pronta da registrare. Il denaro non è ancora registrato: registrando, le sospese diventeranno incasso da attribuire.",
       "righe_per_stato": "Righe per stato",
       "righe_e_importo": "{n} righe · {importo}"
     },
@@ -5302,18 +5325,6 @@
       "stato_annullata": "Scartata"
     },
     "correggi": {
-      "azione": "Correggi",
-      "titolo": "Correggi la distinta",
-      "conferma": "Crea la correzione",
-      "che_cosa_fa": "Nasce una distinta nuova, in bozza, con le righe di {codice} rovesciate di segno — fattura e rata comprese. Il denaro non si muove finché non la registri tu.",
-      "data_aiuto": "È la data della distinta nuova, non di quella che stai correggendo.",
-      "campo_motivo": "Perché la correggi",
-      "motivo_aiuto": "Resta scritto sulla distinta nuova: lo leggerà chi si troverà davanti due documenti gemelli di segno opposto.",
-      "solo_le_registrate": "Si rovesciano solo le righe già registrate: le altre non hanno prodotto movimenti, quindi non c'è niente da correggere.",
-      "creata": "Correzione creata, con {righe} righe da abbinare.",
-      "creata_con_saltate": "Correzione creata con {righe} righe. {saltate} righe non sono state rovesciate: non erano registrate.",
-      "nulla_da_correggere": "Questa distinta non ha righe registrate: non c'è niente da correggere.",
-      "gia_corretta": "Già corretta dalla distinta {codice}: apri quella e lavora lì.",
       "e_la_correzione_di": "Questa distinta corregge la {codice}",
       "e_stata_corretta_da": "Questa distinta è già stata corretta dalla {codice}"
     },
@@ -5328,6 +5339,43 @@
       "livello_non_pronto": "Il saldo di questo livello non è ancora disponibile.",
       "include_riga_corrente": "L'importo in lavorazione comprende anche questa riga: a questo livello il saldo non sa escluderla.",
       "sezione": "Saldo"
+    },
+    "ripensa": {
+      "azione": "Ripensa",
+      "titolo": "Ripensa la riga",
+      "conferma": "Ripensa",
+      "spiegazione": "Il ripensamento apre una distinta nuova, già registrata: storna il movimento di questa riga e scrive le destinazioni vere. Non si torna indietro: si ripensa di nuovo.",
+      "destinazioni": "Dove va il denaro",
+      "campo_tipo": "Destinazione",
+      "campo_importo": "Importo",
+      "campo_motivo_da_attribuire": "Motivo (facoltativo)",
+      "togli": "Togli",
+      "aggiungi": "Aggiungi una destinazione",
+      "residuo": "Restano da destinare {importo}: la somma delle destinazioni deve tornare con l'importo della riga.",
+      "campo_motivo": "Perché si ripensa",
+      "campo_data_contabile": "Data contabile",
+      "data_aiuto": "Vuota: la data di oggi.",
+      "senza_spazio": "Queste destinazioni non trovano spazio sulla loro rata, e si forzano solo loro:",
+      "senza_spazio_voce": "{fattura} · {rata} · da imputare {importo}",
+      "fatto": "Ripensata: distinta {codice}.",
+      "tipo": {
+        "FATTURA": "A una fattura",
+        "DA_ATTRIBUIRE": "Da attribuire",
+        "NON_NOSTRA": "Non nostra"
+      }
+    },
+    "chiudi_scarto": {
+      "azione": "Chiudi lo scarto",
+      "titolo": "Chiudi lo scarto",
+      "conferma": "Chiudi",
+      "spiegazione": "Lo scarto è denaro arrivato e non nostro: si chiude dicendo che cosa ne è stato. Si scrive una volta sola. Se invece era nostro, va ripensato.",
+      "campo_esito": "Esito",
+      "campo_nota": "Nota",
+      "fatto": "Scarto chiuso.",
+      "esito": {
+        "RESTITUITA": "Restituito",
+        "SPIEGATA": "Spiegato"
+      }
     }
   },
   "magazzino": {

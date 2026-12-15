@@ -1,6 +1,6 @@
 # Guida — Configurazione, Personalizzazione e Responsività delle Liste
 
-> **Ultimo aggiornamento**: 7 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > **Destinatari**: amministratori del sistema (SUPER_ADMIN), tenant admin
 > con azioni `ui_preset_manage` / `ui_permesso_manage`, operatori finali
@@ -1001,6 +1001,17 @@ una colonna attiva legge un campo dell'emittente, la lista ha un perimetro. Le r
 «di sistema» con l'emittente vuoto (preset, modelli standard) non la rendono
 globale. Una lista senza perimetro non può avere il bollino acceso (vincolo del
 database).
+
+#### La lista figlia di un padre senza emittente
+
+Una lista figlia mostra le righe di un padre: gli step di un'edizione di workflow,
+le versioni di un modello di documento. Quando il padre è «di sistema» e non ha
+emittente (il preset di un workflow, il modello standard), nemmeno le sue righe ne
+hanno, e la scelta di un'azienda non le filtrerebbe. La schermata lo dice al
+backend, che allora non chiede l'emittente nemmeno a chi ne vede più d'uno. La
+lista resta con il suo perimetro: aperta da un padre che un emittente ce l'ha, la
+scelta torna a valere (dal 14 dicembre 2026; prima si sceglieva un'azienda
+qualsiasi).
 
 ---
 

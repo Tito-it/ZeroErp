@@ -150,7 +150,7 @@ class CatalogoServiceTests(TestCase):
 
         with self.assertRaises(ServiceError) as ctx:
             fn_get_articolo(999)
-        self.assertEqual(ctx.exception.code, "E_CATALOGO_ARTICOLO_NOT_FOUND")
+        self.assertEqual(ctx.exception.code, "E_ARTICOLO_NOT_FOUND")
 
     # Scopo: «Leggi prima la testata» sulla PAGINA della distinta (§9.6 del
     #        brief-db-liste-righe-documento, 2026-10-04): un articolo che non
@@ -163,7 +163,7 @@ class CatalogoServiceTests(TestCase):
         mock_repo_cls.return_value.get_articolo.return_value = None
         with self.assertRaises(ServiceError) as ctx:
             fn_list_componenti_pagina("a-1", limit=10, valido_al=None)
-        self.assertEqual(ctx.exception.code, "E_CATALOGO_ARTICOLO_NOT_FOUND")
+        self.assertEqual(ctx.exception.code, "E_ARTICOLO_NOT_FOUND")
         mock_bom_cls.return_value.list_righe_pagina.assert_not_called()
 
         mock_repo_cls.return_value.get_articolo.return_value = {"id": "a-1"}
@@ -529,7 +529,7 @@ class CatalogoServiceTests(TestCase):
 
         with self.assertRaises(ServiceError) as ctx:
             fn_riattiva_articolo("019bbee2-5f6a-704f-bbd0-34ed84db252d")
-        self.assertEqual(ctx.exception.code, "E_CATALOGO_ARTICOLO_NOT_FOUND")
+        self.assertEqual(ctx.exception.code, "E_ARTICOLO_NOT_FOUND")
         mock_repo_cls.return_value.reactivate_articolo.assert_not_called()
 
     # Scopo: PATCH articolo con `attivo` -> rifiutato (Fase 7: solo endpoint dedicati).

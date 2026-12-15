@@ -1,0 +1,85 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# config.stati_cliente.fornitura: «e' o e' stato una fornitura» diventa una
+#   colonna del catalogo
+#   Brief: brief-db-revisione-anagrafiche-fix §4 M2, §5 D4 (Tid, 2026-12-13) e D7 (Tid, 2026-12-14).
+#
+# IL CASO
+#   Gli stati in cui un cliente e' o e' stato una fornitura erano un elenco
+#   scritto nel corpo di anagrafiche.fn_stati_cliente_fornitura. Uno stato
+#   che si aggiunge al catalogo non entrava da se' nelle tre regole che lo
+#   leggono (la chiave del cliente manuale, la catena delle istanze, il
+#   guard degli stati del cliente): lo decideva chi si ricordava della
+#   funzione.
+#
+# LA FORMA
+#   fornitura BOOLEAN NOT NULL DEFAULT false. Il valore sta nel CSV del
+#   catalogo (80_data/sql/config/stati_cliente.csv, colonna in coda, e il suo
+#   mirror 20250813-04), che da zero lo carica come le altre colonne.
+#   La legge solo anagrafiche.fn_stati_cliente_fornitura (20261214-40), che
+#   resta la sede della domanda.
+#
+# IL BACKFILL (precedente: 20261024-07)
+#   Sui database gia' popolati l'UPDATE qui sotto scrive il valore del CSV,
+#   per codice_interno, prima che nasca il guard di 20261214-46: il mirror
+#   che passa dopo riscrive lo stesso valore e il guard non scatta. Senza,
+#   il mirror cambierebbe la colonna su stati che hanno gia' clienti, e il
+#   guard lo rifiuterebbe. Da zero la tabella e' vuota a questo punto: e'
+#   un no-op, e il valore arriva dal CSV.
+#
+# SI CAMBIA FINCHE' NESSUN CLIENTE E' NELLO STATO (D7, Tid, 2026-12-14)
+#   La tabella e' scrivibile dal pannello di configurazione
+#   (config.tabelle_gestibili). Cambiare la colonna su uno stato che ha
+#   clienti cambierebbe chi fa anello e chi occupa una chiave anche per
+#   loro: lo rifiuta config.trgfn_stati_cliente_guard_fornitura_in_uso
+#   (20261214-46), con E_STATO_CLIENTE_FORNITURA_IN_USO. Su uno stato
+#   ancora vuoto si corregge liberamente.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/config/20261214-39-alter-stati-cliente-add-fornitura-mctit.yaml
+
+  - changeSet:
+      id: 20261214-39-alter-stati-cliente-add-fornitura
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Colonna fornitura (NOT NULL DEFAULT false) su config.stati_cliente: lo stato dice che il
+        cliente e' o e' stato una fornitura. Il valore sta nel CSV del catalogo, con un backfill
+        per codice_interno sui database gia' popolati; la legge anagrafiche.fn_stati_cliente_fornitura.
+        Brief: brief-db-revisione-anagrafiche-fix D4, D7.
+      preConditions:
+        - onFail: HALT
+        - tableExists: { schemaName: config, tableName: stati_cliente }
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE config.stati_cliente
+                  ADD COLUMN IF NOT EXISTS fornitura BOOLEAN NOT NULL DEFAULT false;
+
+              COMMENT ON COLUMN config.stati_cliente.fornitura IS
+                  'true = un cliente in questo stato e'' o e'' stato una fornitura: attivo, in richiesta di sospensione, sospeso, chiuso in ogni sua forma. Falso per l''annullato, che non e'' mai stato una fornitura, per il pre-contrattuale, che si sta preparando, e per l''aggregante. La legge solo anagrafiche.fn_stati_cliente_fornitura, la sede che chiedono la chiave del cliente manuale, la catena delle istanze e il guard degli stati del cliente (ogni stato di fornitura pretende la data di attivazione). Si cambia finche'' nessun cliente e'' nello stato: dopo, cambiarla cambierebbe chi fa anello e chi occupa una chiave anche per i clienti gia'' li'', e la rifiuta config.trgfn_stati_cliente_guard_fornitura_in_uso (E_STATO_CLIENTE_FORNITURA_IN_USO). Il valore del catalogo sta nel suo CSV.';
+
+              -- Backfill sui database gia' popolati, per codice_interno (chiave
+              -- naturale stabile), prima che nasca il guard: il mirror che passa
+              -- dopo riscrive lo stesso valore. No-op su un database da zero.
+              UPDATE config.stati_cliente
+                 SET fornitura = true
+               WHERE codice_interno IN ('AT', 'RS', 'SF', 'SC', 'CH', 'CM', 'CW', 'CF')
+                 AND NOT fornitura;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              ALTER TABLE config.stati_cliente DROP COLUMN IF EXISTS fornitura;

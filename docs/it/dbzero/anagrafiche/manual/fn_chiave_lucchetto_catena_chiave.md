@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_chiave_lucchetto_catena_chiave`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -13,6 +13,8 @@
 > * [anagrafiche.fn_ricalcola_catena_istanze_chiave](/dbzero/anagrafiche/funzioni/fn_ricalcola_catena_istanze_chiave) — la catena di una chiave del cliente manuale
 > * [anagrafiche.fn_prendi_lucchetti_catena](/dbzero/anagrafiche/funzioni/fn_prendi_lucchetti_catena) — prende più lucchetti in ordine
 > * [anagrafiche.fn_chiave_lucchetto_catena_pdp](/dbzero/anagrafiche/funzioni/fn_chiave_lucchetto_catena_pdp) — la chiave del lucchetto di un PDP
+> * [anagrafiche.fn_lucchetti_catena_clienti_istanza](/dbzero/anagrafiche/funzioni/fn_lucchetti_catena_clienti_istanza) — le chiavi dei lucchetti dei clienti di un'istanza
+> * [anagrafiche.trgfn_clienti_ricalcola_catena_istanze](/dbzero/anagrafiche/funzioni/trgfn_clienti_ricalcola_catena_istanze) — il trigger dei clienti
 > * [anagrafiche.trgfn_efba_ricalcola_catena_istanze](/dbzero/anagrafiche/funzioni/trgfn_efba_ricalcola_catena_istanze) — il trigger del collegamento all'azienda
 > * [anagrafiche.trgfn_istanze_utilities_ricalcola_catena](/dbzero/anagrafiche/funzioni/trgfn_istanze_utilities_ricalcola_catena) — il trigger delle istanze
 >
@@ -28,12 +30,18 @@
 i ricalcoli della catena delle istanze fittizie di una chiave del cliente manuale: soggetto, servizio e
 azienda.
 
+Resta **eseguibile dall'applicazione**: la chiama anche il trigger dei clienti
+(`anagrafiche.trgfn_clienti_ricalcola_catena_istanze`), che gira come chi scrive. Non legge tabelle, e le regole di
+visibilità non ne cambiano la risposta.
+
 ---
 
 ### ⭐ Una sede sola per il numero
 
-Il ricalcolo della chiave prende il lucchetto con questo numero, e i trigger che prendono più lucchetti in
-un'istruzione lo calcolano qui per passarlo ad `anagrafiche.fn_prendi_lucchetti_catena`. Se i due lo
+Il ricalcolo della chiave prende il lucchetto con questo numero, e chi prende più lucchetti in un'istruzione lo
+calcola qui per passarlo ad `anagrafiche.fn_prendi_lucchetti_catena`: il trigger del collegamento all'azienda, il
+trigger dei clienti sulla cancellazione (per la chiave del cliente tolto) e
+`anagrafiche.fn_lucchetti_catena_clienti_istanza` (per le chiavi dei clienti di un'istanza). Se i due lo
 calcolassero ciascuno a modo suo, il trigger prenderebbe in anticipo un lucchetto diverso da quello che il
 ricalcolo chiede dopo, e l'ordine non servirebbe più a niente.
 
@@ -60,11 +68,14 @@ Nessuno.
 ### Test
 
 * `db/pgtap/anagrafiche/test-catena-istanze-v1.sql` (35) — il lucchetto di una chiave preso una volta sola, anche passato due volte, e i valori vuoti saltati.
+* `db/pgtap/anagrafiche/test-funzioni-interne-riservate-v1.sql` — l'applicazione la esegue (13).
 
 ---
 
 ### Note di migrazione
 
+* 2026-12-15 — la chiama anche il trigger dei clienti, che gira come chi scrive, e la funzione delle chiavi dei
+  clienti di un'istanza.
 * 2026-12-01 — nasce con i lucchetti della catena, per dare una sede sola alla loro chiave.
 
 ---

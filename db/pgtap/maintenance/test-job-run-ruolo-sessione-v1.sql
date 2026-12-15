@@ -102,7 +102,11 @@ SELECT is(
 CREATE TEMP TABLE _t_saltata ON COMMIT DROP AS SELECT false AS costruita, ''::text AS motivo;
 DO $saltata$
 DECLARE
-    v_dsn text := nullif(current_setting('myapp.dblink_log_connection', true), '');
+    v_dsn  text := nullif(current_setting('myapp.dblink_log_connection', true), '');
+    -- maintenance.fn_run_and_log: il suo spazio di nomi, poi la chiave del chiamante.
+    -- In un DO: dblink_exec rifiuta un'istruzione che restituisce righe.
+    v_lock text := format('DO $l$ BEGIN PERFORM pg_advisory_lock(%s, %s); END $l$',
+                          hashtext('maintenance.fn_run_and_log'), hashtext('987654321'));
 BEGIN
     -- ⚠️ to_regprocedure con la firma: dblink_connect ha due firme, e to_regproc
     --   su un nome con piu' firme restituisce NULL (il test era in skip per questo).
@@ -112,9 +116,8 @@ BEGIN
     END IF;
     BEGIN
         PERFORM public.dblink_connect('pgtap_lock_ruolo', v_dsn);
-        PERFORM public.dblink_exec('pgtap_lock_ruolo', 'SELECT pg_advisory_lock(987654321)');
+        PERFORM public.dblink_exec('pgtap_lock_ruolo', v_lock);
         PERFORM maintenance.fn_run_and_log('PGTAP-RUOLO-SALTATA', 'passo', 'SELECT 1', 987654321::bigint);
-        PERFORM public.dblink_exec('pgtap_lock_ruolo', 'SELECT pg_advisory_unlock(987654321)');
         PERFORM public.dblink_disconnect('pgtap_lock_ruolo');
         UPDATE _t_saltata SET costruita = true;
     EXCEPTION WHEN OTHERS THEN
@@ -192,14 +195,14 @@ SELECT is(
     'CRON/' || session_user::text,
     '9. una corsa headless (fn_job_run_start, CRON) porta ruolo_sessione = session_user');
 
--- Il lock della corsia lo tiene un'altra sessione, come al test 3; la classe
--- e' quella di fn_job_run_start (hashtext('zeroerp:job_run_log')).
+-- Il lock della corsia lo tiene un'altra sessione, come al test 3; la chiave
+-- e' quella di fn_job_run_start (script.fn_chiave_lucchetto_job_run).
 CREATE TEMP TABLE _t_cron_saltata ON COMMIT DROP AS SELECT false AS costruita, ''::text AS motivo;
 DO $cron_saltata$
 DECLARE
     v_dsn  text := nullif(current_setting('myapp.dblink_log_connection', true), '');
-    v_lock text := format('SELECT pg_advisory_lock(%s, %s)',
-                          hashtext('zeroerp:job_run_log'), hashtext('pgtap-ruolo-cron'));
+    v_lock text := format('DO $l$ BEGIN PERFORM pg_advisory_lock(%s); END $l$',
+                          script.fn_chiave_lucchetto_job_run('pgtap-ruolo-cron'));
 BEGIN
     IF to_regprocedure('public.dblink_connect(text,text)') IS NULL OR v_dsn IS NULL THEN
         UPDATE _t_cron_saltata SET motivo = 'nessun canale dblink su questo database per tenere il lock da un''altra sessione';

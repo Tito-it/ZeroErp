@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pagamenti.centri_riscossione`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -100,7 +100,7 @@ La tabella però non ha solo il seme come scrittore:
   con la nascita di righe nuove ammessa: il verbo del pannello crea centri e ne modifica
   `codice`, `descrizione`, `attivo`, `meta` e i due flag; `codice_interno` lo scrive alla
   nascita;
-* l'applicazione ha `INSERT`, `UPDATE` e `DELETE` diretti sulla tabella.
+* l'applicazione la **legge soltanto**: niente inserimento, modifica o cancellazione diretti.
 
 Una modifica fatta dal pannello sulle colonne che il CSV porta dura fino al prossimo
 caricamento del seme.
@@ -118,7 +118,7 @@ centro non si ritira.
 
 ### ⚠️ Che cosa oggi non copre
 
-* **I flag e il codice interno si cambiano dal pannello e dall'applicazione.** Nessuna colonna è
+* **I flag e il codice interno si cambiano dal pannello.** Nessuna colonna è
   riservata al seme: spostare `is_fondo_fattura` o `is_compensazione` su un altro centro cambia
   all'indietro l'`incassato` di ogni fattura e il centro che sistemazioni e fondi cercano, e una
   riga nuova nata dal pannello entra in tutte le tendine.
@@ -159,6 +159,7 @@ centro non si ritira.
   colonne. Entrambi vengono rimessi in piedi, e nasce l'unicità del centro fondo fattura, mai
   dichiarata prima: fino ad allora chi sceglieva quel centro prendeva il primo per id.
 * 2026-08-21 — la sede delle righe diventa il CSV, che porta anche `BANCA`, `POSTE` e `CASSA`.
+* 2026-12-14 — l'applicazione perde la scrittura diretta: restano il seme e il pannello.
 
 ---
 

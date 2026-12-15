@@ -154,7 +154,7 @@ WITH ins AS (
 SELECT * FROM ins;
 
 CREATE TEMP TABLE tmp_contabile AS
-SELECT pagamenti.fn_get_or_create_vendite_contabile(
+SELECT dbops.fn_pgtap_apri_distinta(
     p_centro_riscossione_id => (SELECT centro_banca_id FROM tmp_refs),
     p_data_contabile        => script.fn_data_operativa(),
     p_data_registrazione    => script.fn_data_operativa(),
@@ -213,7 +213,7 @@ SELECT is(
 -- ⚠️ throws_like e non throws_ok: qui la posta e' PROPRIO quale frase esce —
 --   e' la prova che il guard chiama la check e non fa i conti da se'.
 SELECT throws_like(
-  format($q$UPDATE pagamenti.vendite_contabili SET stato_id = %s WHERE id = %s$q$,
+  format($q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass, jsonb_build_object('stato_id', %s), jsonb_build_object('id', %s))$q$,
          (SELECT d_validata FROM tmp_refs), (SELECT contabile_id FROM tmp_contabile)),
   '%nessuno ha ancora lavorato%',
   '7) Il guard rifiuta VALIDATA con la frase del motivo 1: la check e'' la sede unica'
@@ -271,8 +271,9 @@ SELECT ok(
 -- per id, vedrebbe NULL, non applicherebbe la quadratura e questo UPDATE
 -- passerebbe scrivendo 199 su 200 righe senza nessun errore.
 SELECT throws_like(
-  format($q$UPDATE pagamenti.vendite_contabili
-             SET importo_dichiarato = 199.00, stato_id = %s WHERE id = %s$q$,
+  format($q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+             jsonb_build_object('importo_dichiarato', 199.00, 'stato_id', %s),
+             jsonb_build_object('id', %s))$q$,
          (SELECT d_validata FROM tmp_refs), (SELECT contabile_id FROM tmp_contabile)),
   '%dichiara 199.00 ma le sue righe sommano 200.00%',
   '11) Dichiarato e VALIDATA nello stesso UPDATE: il guard giudica il valore che entra, non quello di ieri'
@@ -282,8 +283,9 @@ SELECT throws_like(
 -- 12) Dichiarato giusto: si valida, e la SCARTATA e' nella somma
 -- ============================================================
 SELECT lives_ok(
-  format($q$UPDATE pagamenti.vendite_contabili
-             SET importo_dichiarato = 200.00, stato_id = %s WHERE id = %s$q$,
+  format($q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
+             jsonb_build_object('importo_dichiarato', 200.00, 'stato_id', %s),
+             jsonb_build_object('id', %s))$q$,
          (SELECT d_validata FROM tmp_refs), (SELECT contabile_id FROM tmp_contabile)),
   '12) Dichiarato 200 = 100 + 30 + 20 (scartati) + 50: la distinta si valida'
 );
@@ -292,7 +294,7 @@ SELECT lives_ok(
 -- 13) La riapertura resta com'era (blocco 2 del guard)
 -- ============================================================
 SELECT lives_ok(
-  format($q$UPDATE pagamenti.vendite_contabili SET stato_id = %s WHERE id = %s$q$,
+  format($q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass, jsonb_build_object('stato_id', %s), jsonb_build_object('id', %s))$q$,
          (SELECT d_bozza FROM tmp_refs), (SELECT contabile_id FROM tmp_contabile)),
   '13) La MANUALE torna in BOZZA: la riapertura non e'' cambiata'
 );

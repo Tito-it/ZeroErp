@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_guard_riuso_credenziale_confermato`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -22,6 +22,8 @@
 
 `anagrafiche.fn_guard_riuso_credenziale_confermato` è il guard del consenso al riuso: la credenziale dichiarata da
 chi crea deve essere quella trovata per l'email, oppure nessuna se l'email è nuova.
+
+È **riservata al proprietario**: l'applicazione non la esegue per nome, e ci arriva solo attraverso la creazione dell'operatore e il verbo dell'invito della veste.
 
 ---
 
@@ -50,6 +52,7 @@ consenso mancante su una che ce l'ha.
 * `db/pgtap/anagrafiche/test-crea-operatore-riusa-credenziale-v1.sql` (14-16) — il riuso senza consenso, lo
   username nel messaggio, il consenso che dichiara un'altra credenziale.
 * `db/pgtap/anagrafiche/test-credenziale-dell-email-v1.sql` (5, 6, 10) — l'invito senza e col consenso.
+* `db/pgtap/anagrafiche/test-funzioni-interne-riservate-v1.sql` — né l'applicazione né `PUBLIC` la eseguono.
 
 ---
 

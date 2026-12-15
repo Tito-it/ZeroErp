@@ -1,0 +1,42 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL COMMENT DEL GUARD DEI RUOLI ACCESI DICE IL GESTORE E I TITOLI IVA
+#   anagrafiche.trgfn_soggetti_guard_ruoli_accesi: solo il COMMENT.
+#   Brief: brief-db-revisione-anagrafiche-fix §2 F7, §2.1.
+#
+# -- PERCHE' --------------------------------------------------------------
+#   Il COMMENT metteva il gestore fra i ruoli senza interruttore «accesi
+#   finche' esistono»; anagrafiche.vw_soggetti_ruoli_stato lo dice acceso solo
+#   quando la sua riga in anagrafiche.gestori c'e' (un ruolo GE senza riga non
+#   ferma lo spegnimento). E fra i blocchi dell'automazione ATTIVO non nominava
+#   i titoli IVA attivi (trg_soggetti_a10_soggetti_titoli_iva_block_deact_upd).
+#   Il corpo non cambia.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261214-28-comment-trgfn-soggetti-guard-ruoli-accesi-mctit.yaml
+
+  - changeSet:
+      id: 20261214-28-comment-trgfn-soggetti-guard-ruoli-accesi
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        COMMENT di anagrafiche.trgfn_soggetti_guard_ruoli_accesi: il gestore e' acceso quando la sua riga c'e', e
+        lo spegnimento lo fermano anche i titoli IVA attivi. Brief: brief-db-revisione-anagrafiche-fix §2 F7.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_guard_ruoli_accesi() IS
+                'Un soggetto si spegne solo quando i suoi ruoli sono spenti: un ruolo acceso ha sempre il soggetto acceso. Acceso lo dice anagrafiche.vw_soggetti_ruoli_stato: il ruolo con la specializzazione accesa; il gestore quando la sua riga in anagrafiche.gestori c''e''; il ruolo senza specializzazione (cliente, istituto di credito, venditore, distributore, processo automatico) finche'' esiste, e il soggetto che ne ha uno non si spegne. Solleva E_SOGGETTO_RUOLI_ACCESI, campo attivo, con quanti e quali ruoli. Le parti del soggetto (contatti, dati societari, indirizzi, conti) non lo fermano; le risorse umane attive, i titoli IVA attivi, le istanze e le pratiche lo fermano coi blocchi dell''automazione ATTIVO.';
+      rollback:
+        - empty

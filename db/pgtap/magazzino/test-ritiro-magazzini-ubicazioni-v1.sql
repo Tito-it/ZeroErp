@@ -45,7 +45,8 @@
 --   28) la rete sulla tabella esiste (chk_magazzini_predefinito_in_uso)
 --   il reso confermato, su R
 --   29) un reso confermato non tiene aperto il magazzino
---   30) annullarlo dopo il ritiro: E_MAG_MAGAZZINO_RITIRATO, dalla primitiva
+--   30) annullarlo dopo il ritiro: E_RESO_ANNULLO_MERCE_USCITA, dalla check (il ritiro non e'
+--       il motivo: la merce del reso e' uscita, ed e' per questo che il magazzino si e' ritirato)
 --   31) un reso nuovo da quella bolla nasce senza magazzino
 --   le ubicazioni, in U (SCAFFALE contiene RIPIANO)
 --   32) RIPIANO con giacenza: E_MAG_RITIRO_CON_GIACENZA
@@ -258,8 +259,10 @@ END $e$;
 CREATE TEMP TABLE _rs AS SELECT * FROM dbops.fn_pgtap_crea_reso('RITM', (SELECT ddt FROM _rd), 2);
 DO $v$ BEGIN PERFORM pg_temp.scarica(r, art, 3) FROM _fix; END $v$;
 SELECT is(pg_temp.ritira(r), NULL, '29) un reso confermato non tiene aperto il magazzino') FROM _fix;
+-- Un ritirato ha saldo zero: la merce del reso e' gia' uscita, e il primo motivo e' quello
+--   (script.fn_check_reso_annullabile, letta da vendite.fn_annulla_reso).
 SELECT is(dbops.fn_pgtap_codice_errore(format('SELECT vendite.fn_annulla_reso(%s)', reso_id)),
-          'E_MAG_MAGAZZINO_RITIRATO', '30) annullarlo dopo il ritiro lo rifiuta la primitiva') FROM _rs;
+          'E_RESO_ANNULLO_MERCE_USCITA', '30) annullarlo dopo il ritiro: lo dice la merce uscita') FROM _rs;
 CREATE TEMP TABLE _rn AS SELECT * FROM dbops.fn_pgtap_crea_reso('RITM', (SELECT ddt FROM _rd), 1, p_stato_codice_interno => 'DRAFT');
 SELECT is((SELECT x.magazzino_id FROM vendite.resi x JOIN _rn ON _rn.reso_id = x.id), NULL,
           '31) un reso nuovo da quella bolla nasce senza magazzino');

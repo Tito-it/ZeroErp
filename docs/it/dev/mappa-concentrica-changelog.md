@@ -133,7 +133,7 @@ movimento e non si ricalcola; uno storno non porta via più valore di quanto ce 
 legge per scaffale; il blocco di merce è per articolo, lo consuma il suo beneficiario e l'annullo lo
 riapre. L'inventario fotografa la **chiusura** del suo giorno: si registra a giorno finito, e il giorno
 contato non si riapre per gli articoli contati. Vedi
-[brief-db-revisione-magazzino.md](work-in-progress/brief-db-revisione-magazzino.md).
+[brief-db-revisione-magazzino.md](work-done/2026/brief-db-revisione-magazzino.md).
 
 **Permessi e accessi — L'area clienti: una veste, la porta dell'azienda, l'iscrizione da sé.** Il
 cliente ha una veste sola per azienda (`CLIENTE`; `SHOP_CUSTOMER` è ritirata) ed entra dalla **porta**

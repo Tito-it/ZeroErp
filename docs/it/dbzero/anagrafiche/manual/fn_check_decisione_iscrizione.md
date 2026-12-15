@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_check_decisione_iscrizione`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 14 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -71,7 +71,7 @@ Ogni motivo porta la sua chiave di traduzione e nessun valore da comporre nella 
 
 ### Note di migrazione
 
-* 2026-12-08 — nasce; i due verbi lasciano il loro confronto e la chiamano.
+* 2026-12-09 — nasce; i due verbi lasciano il loro confronto e la chiamano.
 
 ---
 

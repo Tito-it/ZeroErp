@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_crea_porta_emittente`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -13,6 +13,7 @@
 >
 > * [script.fn_guard_super_admin](/dbzero/script/funzioni/fn_guard_super_admin) — il permesso
 > * [script.fn_porta_url_canonico](/dbzero/script/funzioni/fn_porta_url_canonico) · [script.fn_porta_indirizzo_canonico](/dbzero/script/funzioni/fn_porta_indirizzo_canonico) — le due forme dell'indirizzo
+> * [anagrafiche.fn_chiave_lucchetto_porta_indirizzo](/dbzero/anagrafiche/funzioni/fn_chiave_lucchetto_porta_indirizzo) — il lucchetto dell'indirizzo, in comune coi due verbi
 > * [anagrafiche.fn_modifica_porta_emittente](/dbzero/anagrafiche/funzioni/fn_modifica_porta_emittente) — l'altro verbo delle porte
 >
 > Guide:
@@ -32,6 +33,16 @@ accesa, con l'indirizzo pubblico nella sua forma e la chiave del confronto che n
 
 La porta nasce principale quando l'azienda non ha una principale: la prima porta, o una porta nuova di un'azienda
 che ha spento la sua. Il lucchetto sull'azienda fa sì che due aperture insieme non diano il titolo a tutte e due.
+
+---
+
+### Due lucchetti prima di guardare
+
+Prima del controllo dell'occupato il verbo prende il lucchetto sulla riga dell'azienda e, dopo, un lucchetto di
+transazione sull'indirizzo nella forma della chiave del confronto
+(`anagrafiche.fn_chiave_lucchetto_porta_indirizzo`), lo stesso che prende la modifica. Due aziende che aprono insieme
+lo stesso indirizzo si mettono in fila: la seconda aspetta il COMMIT della prima, ne vede la porta e riceve
+`E_PORTA_INDIRIZZO_OCCUPATO`.
 
 ---
 
@@ -59,11 +70,15 @@ li ripete.
   tiene il suo indirizzo.
 * `db/pgtap/anagrafiche/test-porte-url-principale-v1.sql` (6, 7, 10) — la prima porta nasce principale, la seconda
   no; una porta nuova su un'azienda senza principale nasce principale.
+* `db/pgtap/anagrafiche/test-porte-lucchetto-indirizzo-v1.sql` (1, 2, 4, 5) — il lucchetto dell'indirizzo viene dopo
+  quello dell'azienda e prima del controllo dell'occupato; prima dell'apertura non è preso, l'apertura lo tiene.
 
 ---
 
 ### Note di migrazione
 
+* 2026-12-15 — prende il lucchetto dell'indirizzo prima del controllo dell'occupato: due aperture concorrenti dello
+  stesso indirizzo ricevono `E_PORTA_INDIRIZZO_OCCUPATO`, non più l'errore dell'indice unico (`23505`).
 * 2026-12-04 — scrive l'url pubblico e decide la principale.
 * 2026-12-03 — nasce.
 
