@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `pagamenti.fn_get_saldo_fattura_contabili`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -36,6 +36,10 @@ Entrano nella somma solo le righe che hanno insieme queste tre cose:
 * la riga è attiva;
 * il suo stato è postabile (`vendite_contabili_righe_stati.is_postabile`);
 * la sua testata contabile è in uno stato **non finale** (`vendite_contabili_stati.is_final`).
+
+Lo stato della testata si legge fuori dalla row security, con
+[script.fn_get_contabile_stato_origine](/dbzero/script/funzioni/fn_get_contabile_stato_origine): chi
+vede una riga solo dalla fattura non vede la distinta, e la riga deve contare lo stesso.
 
 Una riga sotto una distinta chiusa non è in lavorazione: è ferma. Lo stato della testata è
 sempre valorizzato, quindi non c'è un caso «testata senza stato» da trattare.
@@ -85,6 +89,8 @@ stesso parametro, con lo stesso mestiere, di `fn_get_saldo_rata` e del nucleo
 * `db/pgtap/pagamenti/test-fn-get-saldo-fattura-tre-numeri.sql` — coincide con
   `in_lavorazione` della funzione del documento, riceve l'esclusione, rifiuta un'esclusione non
   positiva.
+* `db/pgtap/pagamenti/test-righe-guard-distinta-vista-dalla-fattura-v1.sql` — la riga vista dalla
+  sola fattura conta nel dichiarato.
 * `db/pgtap/pagamenti/test-righe-contabili-eliminazione-v1.sql` — una riga nuova in bozza entra
   nel dichiarato, una riga eliminata ne esce.
 
@@ -98,6 +104,7 @@ stesso parametro, con lo stesso mestiere, di `fn_get_saldo_rata` e del nucleo
 * 2026-09-18 — nasce `p_escludi_contabile_riga_id`.
   Cambiando la firma la funzione è stata ricreata, perché un secondo overload accanto alla
   vecchia versione a un argomento sarebbe stato ambiguo per ogni chiamata.
+* 2026-12-15 — revisione pagamenti, giro 3: lo stato della testata si legge fuori dalla row security.
 
 ---
 

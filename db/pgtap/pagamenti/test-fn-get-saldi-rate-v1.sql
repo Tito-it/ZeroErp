@@ -164,16 +164,19 @@ SELECT dbops.fn_pgtap_apri_distinta(
     p_origine               => 'MANUALE'
   ) AS contabile_id;
 
--- Le righe da registrare. ⚠️ Quelle SENZA rata non incontrano il guard di
--- capienza (esce su scadenza_id IS NULL): e' esattamente il buco per cui
--- esiste l'imputazione.
-INSERT INTO pagamenti.vendite_contabili_righe
-    (contabile_id, riferimento_ente, data_pagamento, importo, fattura_id,
-     billing_account_id, scadenza_id, stato_id, meta)
-SELECT (SELECT contabile_id FROM tmp_contabile), v.rif, script.fn_data_operativa(), v.importo,
-       f.id, r.billing_account_id,
-       (SELECT id FROM tmp_rate WHERE etichetta = v.rata), r.stato_abbinata_id,
-       jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
+-- Le righe da registrare. Quelle SENZA rata si misurano sul documento: D (verso
+-- contrario) e G (oltre il totale) non ci rientrano, ed entrano forzate.
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+    'contabile_id', (SELECT contabile_id FROM tmp_contabile),
+    'riferimento_ente', v.rif,
+    'data_pagamento', script.fn_data_operativa(),
+    'importo', v.importo,
+    'fattura_id', f.id,
+    'billing_account_id', r.billing_account_id,
+    'scadenza_id', (SELECT id FROM tmp_rate WHERE etichetta = v.rata),
+    'stato_id', r.stato_abbinata_id,
+    'forzata', v.ruolo IN ('D', 'G'),
+    'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))))
   FROM tmp_refs r,
        (VALUES ('A', NULL, 'PGTAP_A_SENZA_RATA', 100.00),   -- rata unica pagata senza rata
                ('B', NULL, 'PGTAP_B_ACCONTO',     50.00),   -- acconto su tre rate
@@ -181,7 +184,7 @@ SELECT (SELECT contabile_id FROM tmp_contabile), v.rif, script.fn_data_operativa
                ('E', 'E1', 'PGTAP_E_DIRETTA',     60.00),   -- movimento DIRETTO sulla rata
                ('G', NULL, 'PGTAP_G_ECCEDENZA',  130.00)    -- oltre il totale del documento
        ) AS v(ruolo, rata, rif, importo)
-  JOIN tmp_fatture f ON f.ruolo = v.ruolo;
+  JOIN tmp_fatture f ON f.ruolo = v.ruolo; END $fx$;
 
 -- ⚠️ F in DUE istruzioni, nell'ordine dei fatti: prima la riga DIRETTA sulla
 --   rata 1 (30, la riempie), poi l'acconto senza rata (20). L'imputazione
@@ -191,23 +194,29 @@ SELECT (SELECT contabile_id FROM tmp_contabile), v.rif, script.fn_data_operativa
 --   lo spazio che il picker mostrerebbe in quel momento, e il guard, che
 --   legge lo stesso nucleo, la respingerebbe. Non e' un difetto: e' «cio' che
 --   vedi e' cio' che vale» (changeSet 20260917-10, «l'ordine dei fatti»).
-INSERT INTO pagamenti.vendite_contabili_righe
-    (contabile_id, riferimento_ente, data_pagamento, importo, fattura_id,
-     billing_account_id, scadenza_id, stato_id, meta)
-SELECT (SELECT contabile_id FROM tmp_contabile), 'PGTAP_F1_PIENA', script.fn_data_operativa(), 30.00,
-       (SELECT id FROM tmp_fatture WHERE ruolo = 'F'), r.billing_account_id,
-       (SELECT id FROM tmp_rate WHERE etichetta = 'F1'), r.stato_abbinata_id,
-       jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
-  FROM tmp_refs r;
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+    'contabile_id', (SELECT contabile_id FROM tmp_contabile),
+    'riferimento_ente', 'PGTAP_F1_PIENA',
+    'data_pagamento', script.fn_data_operativa(),
+    'importo', 30.00,
+    'fattura_id', (SELECT id FROM tmp_fatture WHERE ruolo = 'F'),
+    'billing_account_id', r.billing_account_id,
+    'scadenza_id', (SELECT id FROM tmp_rate WHERE etichetta = 'F1'),
+    'stato_id', r.stato_abbinata_id,
+    'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))))
+  FROM tmp_refs r; END $fx$;
 
-INSERT INTO pagamenti.vendite_contabili_righe
-    (contabile_id, riferimento_ente, data_pagamento, importo, fattura_id,
-     billing_account_id, scadenza_id, stato_id, meta)
-SELECT (SELECT contabile_id FROM tmp_contabile), 'PGTAP_F_ACCONTO', script.fn_data_operativa(), 20.00,
-       (SELECT id FROM tmp_fatture WHERE ruolo = 'F'), r.billing_account_id,
-       NULL, r.stato_abbinata_id,
-       jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
-  FROM tmp_refs r;
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+    'contabile_id', (SELECT contabile_id FROM tmp_contabile),
+    'riferimento_ente', 'PGTAP_F_ACCONTO',
+    'data_pagamento', script.fn_data_operativa(),
+    'importo', 20.00,
+    'fattura_id', (SELECT id FROM tmp_fatture WHERE ruolo = 'F'),
+    'billing_account_id', r.billing_account_id,
+    'scadenza_id', NULL,
+    'stato_id', r.stato_abbinata_id,
+    'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))))
+  FROM tmp_refs r; END $fx$;
 
 DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
     jsonb_build_object('stato_id', (SELECT stato_validata_id FROM tmp_refs)),
@@ -217,14 +226,17 @@ CREATE TEMP TABLE tmp_esito AS
 SELECT * FROM dbops.fn_pgtap_registra_distinta((SELECT contabile_id FROM tmp_contabile));
 
 -- La riga che RESTA in lavorazione, senza rata, su C.
-INSERT INTO pagamenti.vendite_contabili_righe
-    (contabile_id, riferimento_ente, data_pagamento, importo, fattura_id,
-     billing_account_id, scadenza_id, stato_id, meta)
-SELECT (SELECT contabile_id FROM tmp_contabile_bozza), 'PGTAP_C_IN_LAVORAZIONE', script.fn_data_operativa(), 100.00,
-       (SELECT id FROM tmp_fatture WHERE ruolo = 'C'), r.billing_account_id,
-       NULL, r.stato_abbinata_id,
-       jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
-  FROM tmp_refs r;
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+    'contabile_id', (SELECT contabile_id FROM tmp_contabile_bozza),
+    'riferimento_ente', 'PGTAP_C_IN_LAVORAZIONE',
+    'data_pagamento', script.fn_data_operativa(),
+    'importo', 100.00,
+    'fattura_id', (SELECT id FROM tmp_fatture WHERE ruolo = 'C'),
+    'billing_account_id', r.billing_account_id,
+    'scadenza_id', NULL,
+    'stato_id', r.stato_abbinata_id,
+    'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))))
+  FROM tmp_refs r; END $fx$;
 
 -- Un aiuto di lettura: il nucleo per etichetta.
 CREATE OR REPLACE FUNCTION pg_temp.nucleo(p_et text)
@@ -319,9 +331,13 @@ SELECT ok(
 -- ⭐ Il presidio che conta: il guard legge il nucleo, quindi vede lo spazio
 --   che il documento sa. Senza imputazione questa riga sarebbe entrata.
 SELECT throws_like(
-  format($q$INSERT INTO pagamenti.vendite_contabili_righe
-             (contabile_id, importo, fattura_id, billing_account_id, scadenza_id, stato_id)
-           VALUES (%s, 10.00, %s, %s, %s, %s)$q$,
+  format($q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object(
+      'contabile_id', %s,
+      'importo', 10.00,
+      'fattura_id', %s,
+      'billing_account_id', %s,
+      'scadenza_id', %s,
+      'stato_id', %s))$q$,
          (SELECT contabile_id FROM tmp_contabile_bozza),
          (SELECT id FROM tmp_fatture WHERE ruolo = 'C'),
          (SELECT billing_account_id FROM tmp_refs),

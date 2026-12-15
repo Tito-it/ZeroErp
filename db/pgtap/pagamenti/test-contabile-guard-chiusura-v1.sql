@@ -145,14 +145,19 @@ SELECT id FROM ins;
 -- Una riga ABBINATA: la registrazione la porta a POSTATA.
 CREATE TEMP TABLE tmp_riga AS
 WITH ins AS (
-    INSERT INTO pagamenti.vendite_contabili_righe
-        (contabile_id, riferimento_ente, data_pagamento, importo,
-         fattura_id, billing_account_id, stato_id, meta)
-    SELECT (SELECT id FROM tmp_distinta), 'PGTAP_CHIUSURA_PRONTA', script.fn_data_operativa(), 50.00,
-           (SELECT fattura_id FROM tmp_fattura), r.billing_account_id, r.st_abbinata,
-           jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
+    SELECT nata.id
       FROM tmp_refs r
-    RETURNING id
+     CROSS JOIN LATERAL jsonb_populate_record(
+            NULL::pagamenti.vendite_contabili_righe,
+            dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+        'contabile_id', (SELECT id FROM tmp_distinta),
+        'riferimento_ente', 'PGTAP_CHIUSURA_PRONTA',
+        'data_pagamento', script.fn_data_operativa(),
+        'importo', 50.00,
+        'fattura_id', (SELECT fattura_id FROM tmp_fattura),
+        'billing_account_id', r.billing_account_id,
+        'stato_id', r.st_abbinata,
+        'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))))) nata
 )
 SELECT id FROM ins;
 
@@ -208,19 +213,20 @@ SELECT ok(
 
 -- La riga si sospende (una decisione: sotto una validata e' ammessa). Alla
 -- registrazione diventerebbe incasso da attribuire: ferma la chiusura.
-UPDATE pagamenti.vendite_contabili_righe
-   SET stato_id = (SELECT st_sospesa FROM tmp_refs), motivo_sospeso = 'da verificare'
- WHERE id = (SELECT id FROM tmp_riga);
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object(
+    'stato_id', (SELECT st_sospesa FROM tmp_refs),
+    'motivo_sospeso', 'da verificare'), jsonb_build_object('id', (SELECT id FROM tmp_riga))); END $fx$;
 
 SELECT is(pg_temp.chiudi(true),
     'E_CONTABILE_CHIUSURA_CON_RIGHE_PRONTE',
     '7) con la riga sospesa la chiusura e'' ancora rifiutata: la sospesa diventa movimento');
 
 -- La riga si scarta: non e' nostra, alla registrazione resta com'e'.
-UPDATE pagamenti.vendite_contabili_righe
-   SET stato_id = (SELECT st_scartata FROM tmp_refs), fattura_id = NULL, billing_account_id = NULL,
-       motivo_sospeso = 'non nostro'
- WHERE id = (SELECT id FROM tmp_riga);
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object(
+    'stato_id', (SELECT st_scartata FROM tmp_refs),
+    'fattura_id', NULL,
+    'billing_account_id', NULL,
+    'motivo_sospeso', 'non nostro'), jsonb_build_object('id', (SELECT id FROM tmp_riga))); END $fx$;
 
 SELECT is(pg_temp.chiudi(true),
     'NESSUN_RIFIUTO',

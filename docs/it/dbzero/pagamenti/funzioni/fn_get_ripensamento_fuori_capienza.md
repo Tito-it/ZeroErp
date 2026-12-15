@@ -19,8 +19,8 @@ CREATE OR REPLACE FUNCTION pagamenti.fn_get_ripensamento_fuori_capienza(p_contab
  SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
 -- Scopo: quali destinazioni di un ripensamento non troveranno spazio sulla
---        loro rata. Riceve lo stesso elenco di pagamenti.fn_ripensa_righe e
---        non scrive niente.
+--        loro rata, o sul documento se la rata manca. Riceve lo stesso
+--        elenco di pagamenti.fn_ripensa_righe e non scrive niente.
 -- ⭐ Rifa' l'ordine del verbo: prima gli storni di TUTTE le righe, poi le
 --    destinazioni una alla volta, ognuna sullo spazio lasciato dalle altre.
 -- ⭐ Una destinazione senza spazio occupa la rata lo stesso: al secondo
@@ -123,13 +123,25 @@ BEGIN
     LOOP
         v_importo := v_dest.importo;
 
-        -- Senza rata la capienza non si chiede, come nel guard; e chi e'
-        -- gia' forzato l'ha gia' dichiarata.
-        IF v_dest.scadenza_id IS NOT NULL AND v_dest.forzata IS FALSE THEN
-            SELECT r.saldo, r.in_lavorazione
-              INTO v_saldo, v_in_lavorazione
-              FROM pagamenti.fn_get_saldi_rate_con_ipotesi(
-                       ARRAY[v_dest.scadenza_id], NULL, v_ipotesi) r;
+        -- Chi e' gia' forzato l'ha gia' dichiarata.
+        IF v_dest.forzata IS FALSE THEN
+            IF v_dest.scadenza_id IS NOT NULL THEN
+                SELECT r.saldo, r.in_lavorazione
+                  INTO v_saldo, v_in_lavorazione
+                  FROM pagamenti.fn_get_saldi_rate_con_ipotesi(
+                           ARRAY[v_dest.scadenza_id], NULL, v_ipotesi) r;
+            ELSE
+                -- Senza rata, come nel guard: il residuo del documento, meno
+                -- cio' che questo elenco ci avra' gia' scritto.
+                SELECT r.saldo,
+                       r.in_lavorazione
+                       + COALESCE((SELECT sum(h.importo)
+                                     FROM jsonb_to_recordset(v_ipotesi)
+                                          AS h(fattura_id bigint, importo numeric)
+                                    WHERE h.fattura_id = v_dest.fattura_id), 0)
+                  INTO v_saldo, v_in_lavorazione
+                  FROM pagamenti.fn_get_saldo_fattura(v_dest.fattura_id) r;
+            END IF;
 
             v_residuo := COALESCE(v_saldo, 0) - COALESCE(v_in_lavorazione, 0);
 
@@ -155,7 +167,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION pagamenti.fn_get_ripensamento_fuori_capienza(p_contabile_id bigint, p_ripensamenti jsonb)
-IS 'Quali destinazioni di un ripensamento non troveranno spazio sulla loro rata: riceve lo stesso elenco di pagamenti.fn_ripensa_righe, non scrive niente, e restituisce una riga per destinazione, nominata dalla riga ripensata e dalla posizione nel suo elenco (da 1), con fattura, rata, residuo e importo. Serve dopo un E_RIGA_CONTABILE_CAPIENZA_SUPERATA del verbo, per forzare solo le destinazioni che lo chiedono. Segue l''ordine del verbo: prima gli storni di tutte le righe, poi le destinazioni una alla volta. Una destinazione senza spazio si conta come se occupasse la rata, perche'' al secondo tentativo entra forzata: cosi'' basta una conferma. Senza rata, o con la forzatura gia'' dichiarata, la capienza non si chiede. Non giudica il resto: una riga di un''altra distinta, una fattura fuori perimetro o una rata di un''altra fattura si saltano, e a rifiutarle e'' il verbo; un elenco vuoto dice solo che nessuna destinazione e'' senza spazio. La regola e'' script.fn_check_importo_in_capienza, lo spazio viene da pagamenti.fn_get_saldi_rate_con_ipotesi: le stesse del guard della rata, che resta il solo a fermare. DEFINER, con l''azione registra_distinta e il perimetro della distinta.';
+IS 'Quali destinazioni di un ripensamento non troveranno spazio sulla loro rata, o sul residuo del documento se non la indicano: riceve lo stesso elenco di pagamenti.fn_ripensa_righe, non scrive niente, e restituisce una riga per destinazione, nominata dalla riga ripensata e dalla posizione nel suo elenco (da 1), con fattura, rata, residuo e importo (senza rata le tre colonne della rata sono vuote). Serve dopo un E_RIGA_CONTABILE_CAPIENZA_SUPERATA del verbo, per forzare solo le destinazioni che lo chiedono. Segue l''ordine del verbo: prima gli storni di tutte le righe, poi le destinazioni una alla volta. Una destinazione senza spazio si conta come se occupasse la rata, perche'' al secondo tentativo entra forzata: cosi'' basta una conferma. Con la forzatura gia'' dichiarata la capienza non si chiede. Non giudica il resto: una riga di un''altra distinta, una fattura fuori perimetro o una rata di un''altra fattura si saltano, e a rifiutarle e'' il verbo; un elenco vuoto dice solo che nessuna destinazione e'' senza spazio. La regola e'' script.fn_check_importo_in_capienza, lo spazio viene da pagamenti.fn_get_saldi_rate_con_ipotesi per la rata e da pagamenti.fn_get_saldo_fattura per il documento: le stesse del guard della rata, che resta il solo a fermare. DEFINER, con l''azione registra_distinta e il perimetro della distinta.';
 ```
 
 </div>

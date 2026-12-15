@@ -2,8 +2,11 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-15
 
-**Riparte: la sessione DB** col giro 3. Il team BE/FE ha fatto **R-V-2** il 2026-12-15 (§14.19-bis): non
-gli resta niente fino alle ricadute del giro 3. **R-DB-3** e la sede unica della
+**Riparte: il team BE/FE** con R-G3-1 … R-G3-10 (§15.6). Il giro 3, le righe sui verbi (`20261214-70 … -90`), è **chiuso
+il 2026-12-15**: deciso Q28 (a), costruito, `/verifica-db` eseguita con **D-G3-1 (a)** e **D-G3-2 (a)** costruite (§15.9),
+applicato su dbdev e scratch, pgTAP verdi come app, doc rigenerata (Tid, §15.8). ⚠️ Le scritture dirette del BE sulle righe
+ricevono già «permesso negato», finché non passano ai verbi. **La sessione DB** riparte col giro 4. Il team BE/FE ha
+fatto **R-V-2** il 2026-12-15 (§14.19-bis). **R-DB-3** e la sede unica della
 regola della capienza (`20261214-56 … -62`, §14.20 … §14.23) sono chiusi il 2026-12-15: applicati su dbdev e scratch,
 pgTAP verdi come app, doc rigenerata. Il team
 BE/FE ha fatto **R-V-1** (il contatore «Abbinate») e **R-G2b-6** (l'elenco degli incassi da risolvere) il 2026-12-15,
@@ -13,8 +16,7 @@ committati in `f0189516b` (§14.19): le due chiavi i18n che tenevano rosso `chec
 Prima, il giro 2b è **chiuso**:
 costruito e provato sullo scratch, applicato su dbdev (`20261214-01 … -26`, con D-G2b-1 (a), §14.13), pgTAP come
 app come previsto, compreso il caso 14a di `test-fondi-fattura`, `/verifica-db` eseguita, doc rigenerata (Tid,
-2026-12-14, §14.11 … §14.13). Per la sessione DB il prossimo è il giro 3; resta aperta Q27 (§14.9.10), che va al
-giro 4. Il giro 2a (la
+2026-12-14, §14.11 … §14.13). Q27 (§14.9.10) è chiusa da Q28 (a). Il giro 2a (la
 testata della distinta sui verbi) è chiuso: applicato, pgTAP verdi come app, `/verifica-db` eseguita con D-G2a-1 (a)
 costruita, doc rigenerata (Tid, 2026-12-14, §14.7, §14.8).
 
@@ -64,13 +66,19 @@ Le segnalazioni di codice sono 59 (§6): 58 del censimento, una ritirata nel gir
 | 7-m-quater | ✅ Tid | `/verifica-db` (§14.22), l'apply di `20261214-56 … -62`, i pgTAP verdi come app, la doc rigenerata (2026-12-15) | §14.21 … §14.23 | 7-m-ter |
 | 7-n | ✅ team BE/FE | R-V-1: il rename del contatore e la chiave i18n (2026-12-15) | §14.15, §14.16, §14.19 | 7-m-bis |
 | 7-n-bis | ✅ team BE/FE | R-V-2: la forzatura sulla sola destinazione rifiutata, con l'endpoint sulla lettura (2026-12-15) | §14.15, §14.19-bis, §14.21 | 7-m-quater |
-| 7 | sessione DB ⏭️ | Giri 3-5 di codice, uno per tema: il prossimo è il giro 3 | §9, §12.3 | 7-g |
+| 7-o | ✅ sessione DB | Disegno del giro 3, le righe sui verbi; Q28 (2026-12-15) | §15 | 7-g |
+| 7-p | ✅ Tid | Q28 (a) e il via alla costruzione (2026-12-15) | §15.5 | 7-o |
+| 7-q | ✅ sessione DB | Giro 3: costruito e provato sullo scratch (2026-12-15) | §15.7, §15.8 | 7-p |
+| 7-q-bis | ✅ sessione DB | `/verifica-db` del giro 3: corretto il codice di tre verbi, tre casi pgTAP nuovi e due rafforzati (2026-12-15) | §15.9 | 7-q |
+| 7-q-ter | ✅ Tid, sessione DB | D-G3-1 (a) e D-G3-2 (a) decise, costruite e provate sullo scratch: la check di «correggi» (2026-12-15) | §15.9 | 7-q-bis |
+| 7-r | ✅ Tid | L'apply di `20261214-70 … -90` coi CSV, i pgTAP verdi come app, la doc rigenerata (2026-12-15) | §15.8, §15.9 | 7-q-ter |
+| 7-s | team BE/FE ⏭️ | Le righe sui verbi, R-G3-1 … R-G3-10 | §15.6 | 7-r |
+| 7 | sessione DB | Giri 4-5 di codice, uno per tema: il prossimo è il giro 4 | §9, §12.3 | 7-r |
 | 8 | sessione DB | Il giro dei metadati (COMMENT) | §7, §9 | 7 |
 | 9 | team BE/FE | Le ricadute dei giri di codice | §10 | 7 |
 
-**Decisioni aperte di Tid:** Q27, l'atto del fondo
-quando la sua riga si registra come da attribuire (§14.9.10, raccomandata (a), per il giro 4). Decise: D-R3-3 (a), una sede sola per la regola della capienza, il 2026-12-15 (§14.23), D-R3-1 (a) e D-R3-2 (a), la forma di R-DB-3, il 2026-12-15 (§14.20), D-V-1 (c) «Abbinate» e D-V-2 (b) la sola destinazione rifiutata, il 2026-12-14 (§14.15, R-DB-2, R-DB-3), il caso 14a di `test-fondi-fattura` (confermato coi pgTAP come app, 2026-12-14), D-G2b-1 (a) il 2026-12-14 (§14.12, costruita al §14.13), Q25, Q26 il 2026-12-14 (§14.9.8), Q21 … Q24 (§14.4), D-G2a-1 (§14.8).
-**Da committare:** niente. R-V-2 (§14.19-bis) è nel commit «Revisione pagamenti, R-V-2: si forza la sola destinazione senza spazio» del 2026-12-15 (`dev/backend-tid`). R-DB-3, D-R3-3 e la correzione di `test-porta-reset-lotto-e-fondo-v1` (§14.20 … §14.24) sono nel commit «Revisione pagamenti, R-DB-3: la capienza del ripensamento e la sua regola in una sede sola» del 2026-12-15 (`dev/db-tid`). R-V-1 e R-G2b-6 sono in `f0189516b` (2026-12-15). R-DB-1, R-DB-2, R-DB-4 e la correzione della CI da zero (§14.16 … §14.18) sono nel commit «Revisione pagamenti: R-DB-1, R-DB-2, R-DB-4 e la CI da zero» del 2026-12-14 (`dev/db-tid`). Il giro 2b è nel commit `4295838f0`, il lavoro BE/FE dei giri 1, 2a e 2b in `e45938e6d` (merge #464). Il disegno del giro 2 e il giro 2a sono nel commit «Revisione pagamenti, giro 2a» del
+**Decisioni aperte di Tid:** nessuna. Decise: D-G3-1 (a), «Correggi» ha la sua check e le sue colonne, e D-G3-2 (a), i fatti di una riga arrivata da un file non si correggono, il 2026-12-15 (§15.9), Q28 (a), le righe di una distinta generata non si lavorano a mano, che chiude anche Q27, il 2026-12-15 (§15.5), D-R3-3 (a), una sede sola per la regola della capienza, il 2026-12-15 (§14.23), D-R3-1 (a) e D-R3-2 (a), la forma di R-DB-3, il 2026-12-15 (§14.20), D-V-1 (c) «Abbinate» e D-V-2 (b) la sola destinazione rifiutata, il 2026-12-14 (§14.15, R-DB-2, R-DB-3), il caso 14a di `test-fondi-fattura` (confermato coi pgTAP come app, 2026-12-14), D-G2b-1 (a) il 2026-12-14 (§14.12, costruita al §14.13), Q25, Q26 il 2026-12-14 (§14.9.8), Q21 … Q24 (§14.4), D-G2a-1 (§14.8).
+**Da committare:** niente. Il giro 3 (§15) è nel commit «Revisione pagamenti, giro 3: le righe contabili si scrivono dai verbi» del 2026-12-15 (`dev/db-tid`). R-V-2 (§14.19-bis) è nel commit «Revisione pagamenti, R-V-2: si forza la sola destinazione senza spazio» del 2026-12-15 (`dev/backend-tid`). R-DB-3, D-R3-3 e la correzione di `test-porta-reset-lotto-e-fondo-v1` (§14.20 … §14.24) sono nel commit «Revisione pagamenti, R-DB-3: la capienza del ripensamento e la sua regola in una sede sola» del 2026-12-15 (`dev/db-tid`). R-V-1 e R-G2b-6 sono in `f0189516b` (2026-12-15). R-DB-1, R-DB-2, R-DB-4 e la correzione della CI da zero (§14.16 … §14.18) sono nel commit «Revisione pagamenti: R-DB-1, R-DB-2, R-DB-4 e la CI da zero» del 2026-12-14 (`dev/db-tid`). Il giro 2b è nel commit `4295838f0`, il lavoro BE/FE dei giri 1, 2a e 2b in `e45938e6d` (merge #464). Il disegno del giro 2 e il giro 2a sono nel commit «Revisione pagamenti, giro 2a» del
 2026-12-14 (`dev/db-tid`). Il giro 1 col §10.3 e il §13 è nel commit «Revisione pagamenti, giro 1» del
 2026-12-14 (`dev/db-tid`). Il giro 0 è nel commit `654ebda46`, la rilettura e le decisioni in `d39b954bf`, la
 risposta del team BE/FE in `3e6e50486`.
@@ -152,7 +160,13 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettagli
   * [x] pgTAP come app come previsto, caso 14a di `test-fondi-fattura` confermato, `/verifica-db` eseguita, doc
     rigenerata (Tid, 2026-12-14, §14.11)
   * [ ] Le ricadute BE/FE del giro 2b, R-G2b-1 … R-G2b-12 (team BE/FE, §14.10)
-  * [ ] Giri 3 … 5
+  * [x] Giro 3, il disegno delle righe sui verbi, con Q28 (sessione DB, 2026-12-15, §15)
+  * [x] Q28 (a) e il via al giro 3 (Tid, 2026-12-15, §15.5)
+  * [x] Giro 3, la costruzione: 21 changeSet, CSV, pgTAP, guide e pagine, provati sullo scratch (sessione DB,
+    2026-12-15, §15.7, §15.8)
+  * [x] Giro 3: `/verifica-db`, apply, pgTAP verdi come app, doc rigenerata (Tid, 2026-12-15, §15.8, §15.9)
+  * [ ] Le ricadute BE/FE del giro 3, R-G3-1 … R-G3-10 (team BE/FE, §15.6)
+  * [ ] Giri 4 e 5
 * **Fase 5 — Il giro dei metadati** (§7)
 * **Fase 6 — Le ricadute BE/FE** (§10)
 * **Fase 7 — Chiusura**: suite pgTAP intera, residui nel registro, archiviazione
@@ -542,6 +556,8 @@ colonne), `sistemazioni` (4) e `vendite_contabili_righe` (4). L'elenco si rigene
 | M13 | `fn_get_saldi_rate`, `fn_get_saldo_rata`, `fn_get_saldo_fattura` | «Σ rate = documento SEMPRE», «non solleva mai» (S-D8, S-D12); «due funzioni a livello di fattura», stantio; «sede del dichiarato» (S-D9) |
 | M14 | `transizioni_stati_contabile_riga`, `transizioni_stati_contabile` e i loro `meta` | `ABBINATA → DA_ABBINARE` è spenta; le uscite da `IMPORTATA` non ci sono; «il frontend di pagamenti non esiste» |
 | M15 | `sepa_mandati.iban_snapshot`, `anagrafiche.trgfn_sepa_mandati_guard` | «Resta quello con cui il mandato è nato» (S-A12) |
+| M16 | `trgfn_vendite_contabili_righe_guard_contenuto` | «Sotto una CHIUSA l'importo resta modificabile»: sotto una registrata ogni `UPDATE` di riga si rifiuta |
+| M17 | `vendite.fn_genera_scadenze_fattura` | «Una riga contabile senza rata non incontra nessuna capienza (il guard esce su `scadenza_id IS NULL`)»: dalla `20261214-76` si misura sul documento |
 
 ## 8. Le decisioni di Tid
 
@@ -1760,7 +1776,9 @@ porta è quella di Q24: il proprietario che scrive l'esito su una `SCARTATA` che
   si spegne, né uno stato che un altro stato nomina alla registrazione.
   `dbops/test-automazione-attivo-senza-filtro-nome-v1` è verde con la passata simulata nel lotto.
 
-#### 14.9.10 Q27 — l'atto del fondo, quando la sua riga si registra come da attribuire (aperta, 2026-12-14)
+#### 14.9.10 Q27 — l'atto del fondo, quando la sua riga si registra come da attribuire (chiusa, 2026-12-15)
+
+✅ Chiusa da Q28 (a) (Tid, 2026-12-15, §15.5): nessun gesto sospende più la riga di un fondo.
 
 **Il fatto, sul codice del giro.** Due pezzi mettono a posto l'atto del fondo:
 
@@ -2571,3 +2589,249 @@ brief avevano lasciato indietro. Corrette a mano, senza rigenerare il file (ok d
   produce (il backend ferma `CHIUSA` prima, con `E_VALIDAZIONE`), cioè la definizione del codice nel catalogo; la classe
   `TECNICO` è giusta, perché a sbagliare è il chiamante.
 * `E_CONTABILE_CORREZIONE_NON_REGISTRATA` esce: il codice è ritirato dal giro 2b e nessuna funzione lo solleva.
+
+## 15. Il giro 3 — le righe sui verbi: disegno e costruzione (2026-12-15)
+
+Letto sulla doc auto-generata (rigenerata il 2026-12-15) e sul catalogo di dbdev in sola lettura, dopo i giri 2a e 2b e
+R-DB-3. Deciso Q28 (a) e dato il via da Tid il 2026-12-15, è costruito: §15.7 e §15.8. Da §15.1 a §15.4 resta il disegno.
+
+**Guide verificate** (`guide_coinvolte.py --oggetti` su 11 oggetti delle righe, nessun orfano):
+
+| Guida | Esito |
+| --- | --- |
+| `gestione-dei-pagamenti` (11 oggetti) | **guida indietro**, si aggiorna in questo giro: i «non copre» di §«Il percorso della riga» (nascita, cliente) e di §«La coerenza si rifiuta…» (senza rata, riga già forzata, abbinamenti contemporanei), e §«Un dominio a metà» (le righe escono dall'elenco delle tabelle aperte). Nessuna contraddizione |
+| `architettura-permessi-e-autorizzazioni` (il sync del fondo) | coerente sul sync, che non cambia porta; **indietro** sulle fixture, aggiornata |
+| `pgtap-come-si-scrive-un-test` (le fixture di pagamenti) | **guida indietro**, aggiornata: le righe fra le tabelle in sola lettura, la fixture della riga nello stato del caso |
+| `modello-documento-di-vendita`, `righe-del-documento`, nota `anagrafiche/_copia-indirizzo` (il registro `config.azioni_riga`) | coerenti: ne dicono la regola o nominano un'altra azione |
+
+### 15.1 Che cosa il 2b ha già chiuso
+
+| Segnalazione | Esito |
+| --- | --- |
+| S-C1, la `POSTATA` senza movimento | ✅ chiusa: `trgfn_vendite_contabili_righe_guard_movimento` |
+| S-C2 (Q11 (a), estesa da Q20 (a)) | ✅ chiusa: sotto una registrata ogni `UPDATE` di riga si rifiuta, spostamento compreso |
+| S-C9, il fondo fuori perimetro | ✅ chiusa per costruzione: in `POSTATA` si entra solo col movimento, e i movimenti li scrivono solo verbi del proprietario. Resta il COMMENT falso (M6), al giro dei metadati |
+| S-C11, la riga vista dalla sola fattura | ✅ chiusa a video: quella riga manca dalla superficie delle azioni e il BE la mostra spenta con `NON_VISIBILE`. I verbi rispondono `E_RIGA_CONTABILE_NON_TROVATA`, come `fn_chiudi_scartata` |
+| S-C12, la rata di una bozza | non si riapre (Q-4, si aspetta SDI) |
+
+### 15.2 I verbi
+
+Cinque gesti, gli stessi che il BE fa oggi con scritture dirette (§10.2). Tutti DEFINER, con
+`fn_guard_livello_area(utente, 'pagamenti', 'TUTTO')` in prima riga come i verbi della distinta, le GUC delle porte
+spente, il perimetro sulla distinta. Prendono il lucchetto prima sulla testata e poi sulla riga, nell'ordine del nucleo
+della registrazione.
+
+| Verbo | Che cosa fa |
+| --- | --- |
+| `fn_crea_riga_contabile(p_contabile_id, p_dati jsonb)` | Una riga nuova su una distinta manuale in bozza. Con la fattura nasce `ABBINATA`, senza nasce `DA_ABBINARE`: lo stato lo decide il verbo, non chi chiama (Q6) |
+| `fn_modifica_riga_contabile(p_contabile_riga_id, p_dati jsonb)` | I soli **fatti**, più la forzatura di questa scrittura. La destinazione no: abbinare è un altro gesto (R-6) |
+| `fn_abbina_riga_contabile(p_contabile_riga_id, p_fattura_id, p_scadenza_id, p_forzata, p_motivo_forzatura)` | Destinazione e stato `ABBINATA` insieme |
+| `fn_cambia_stato_riga_contabile(p_contabile_riga_id, p_stato, p_motivo)` | Sospendi (col motivo, in una scrittura sola), scarta, riprendi, riporta da abbinare. `ABBINATA` non si chiede qui: è il verbo sopra |
+| `fn_elimina_riga_contabile(p_contabile_riga_id)` | `attivo = false`; la regola resta `fn_check_riga_contabile_eliminabile` |
+
+* **Il cliente non si riceve** (Q12 (a)): lo ricava il verbo dalla fattura, come `fn_crea_sistemazione` e il ripensamento.
+* **`meta` non si riceve** (§10.3).
+* **La forzatura vale per la scrittura che la dichiara** (S-C3): se cambiano importo o destinazione e non la si ridichiara,
+  cade; cade anche uscendo da `ABBINATA`.
+* **Una check per le decisioni** (abbina e cambia stato; «correggi» ha la sua, `fn_check_riga_contabile_modificabile`, D-G3-1), `script.fn_check_riga_contabile_lavorabile`: la chiamano i verbi e la mostra spenta
+  `vw_vendite_contabili_righe_azioni`, con due colonne in più (linee-guida-sql §12.5). Il suo contenuto dipende da Q28.
+* Poi `vendite_contabili_righe` passa in **sola lettura** per l'app. Gli altri scrittori sono già del proprietario:
+  conferma della sistemazione, sync e cancellazione del fondo, ripensamento, chiusura dello scarto, nucleo.
+
+### 15.3 Le regole della tabella
+
+| Segnalazione | Regola |
+| --- | --- |
+| Q6 (a) | Bandiera `nascita_ammessa` sul catalogo (`DA_ABBINARE`, `ABBINATA`) e guard `BEFORE INSERT`. Le righe di un ripensamento nascono anche `SOSPESA` o `SCARTATA`: le riconosce `ruolo_ripensamento`, che scrive solo il proprietario |
+| S-C7, Q12 (a) | Il cliente di una riga attiva con fattura è quello della fattura, a ogni scrittura. Così, se la fattura ancora in bozza cambia cliente, la registrazione si ferma invece di scrivere un movimento sul cliente vecchio. Esente lo storno, che copia ciò che fu registrato |
+| S-C6, completa D14-c | Senza rata la capienza si chiede sul residuo del documento, con la stessa regola e la stessa forzatura. Con la rata resta la domanda sulla rata. Esenti le righe scritte dal sistema (fondo, atto): la destinazione di una compensazione la controlla il giro 4 (S-D5). Le destinazioni di un ripensamento invece la ricevono, e `fn_get_ripensamento_fuori_capienza` le nomina |
+| S-C5 | Lucchetto di transazione per fattura prima di leggere lo spazio. Il ripensamento, che tocca più fatture, li prende tutti all'inizio in ordine di id |
+| S-C4 | I due lettori del dichiarato (`fn_get_saldi_rate_con_ipotesi`, `fn_get_saldo_fattura_contabili`) leggono lo stato della distinta con `fn_get_contabile_stato_origine`. ⚠️ Per questo l'app ne conserva l'`EXECUTE`: S-B14 su quella funzione si chiude accettandola |
+| S-C8 (P-8) | `CHECK (importo = round(importo, 2))` |
+| S-C3 | `CHECK (motivo_forzatura IS NULL OR forzata)` |
+| S-C10 | `fondo_source_id` entra in `guard_colonne_verbo`: lo scrive solo il proprietario, e dopo la nascita non cambia |
+
+**Fatto datato** (dbdev, 2026-12-15): nessuna riga viola i due `CHECK` né la regola del cliente. Dice solo che il changeSet
+passa su quella macchina; sulle altre lo dicono le preCondition.
+
+### 15.4 Garanzie, fixture, test
+
+* **Garanzie ritirate:** nessuna. **Spostate:** il perimetro sulle scritture, dalla policy ai verbi, come nei giri 1 e 2a.
+* **Fixture:** `dbops.fn_pgtap_scrivi_pagamenti` e `fn_pgtap_cancella_pagamenti` ammettono anche le righe.
+* **pgTAP:** 22 file scrivono le righe direttamente, quasi tutti come app. Passano ai verbi se provano un gesto, alla
+  fixture se costruiscono uno stato.
+
+### 15.5 Q28 — l'operatore lavora le righe di una distinta generata? (decisa: (a), 2026-12-15)
+
+✅ **Decisa da Tid il 2026-12-15: (a)**, e con lei si chiude Q27. Tid ha chiesto prima se, quando il cliente non si
+riconosce da solo, l'operatore può abbinarlo: sì, sulle righe di una distinta **compilata a mano** e su quelle di una
+**automatica**, arrivate da un file. Il divieto riguarda solo le generate, dove la fattura la dice l'atto.
+
+**Il fatto.** Il congelamento del contenuto vale solo per la manuale. Sotto una `GENERATA` (fondo, rimborso,
+compensazione) l'app oggi può aggiungere righe, cambiarne l'importo, sospenderle, abbinarle a un'altra fattura. La riga
+allora non dice più ciò che dice l'atto da cui nasce.
+
+| Strada | Che cosa | Costo |
+| --- | --- | --- |
+| **(a)** | Le righe di una generata le scrive solo il sistema: si registra com'è, e un ripensamento si fa dopo la registrazione. **Chiude anche Q27** con la sua (a), estesa agli atti | Un rimborso o una compensazione confermati per errore non si annullano già oggi: si registrano e poi si ripensano, senza la scorciatoia di toccare la riga prima |
+| (b) | Solo la riga del fondo è ferma (Q27 (a) alla lettera); rimborso e compensazione restano lavorabili | Due regole per la stessa specie di distinta, e l'atto può ancora divergere dalla sua riga |
+| (c) | Importo e righe nuove fermi, le decisioni libere su tutte | Q27 resta aperta, e va risolta nel ripensamento |
+
+**Raccomandazione: (a).** Il brief incassi definisce la generata come quella in cui «non c'è nessuno a cui chiedere conto
+del contenuto»: chi la cambia a mano diventa qualcuno. `AUTOMATICA` resta fuori dal divieto, perché le righe di un file
+importato andranno abbinate (D6). Su Q27: nessuna funzione DB sospende una riga del fondo, lo può fare solo il gesto
+generico dell'app. Il caso 14a di `test-fondi-fattura` (Tid, 2026-08-22) la sospende come **fixture**, e resta possibile:
+il divieto sta nella check dei verbi, non in un guard della tabella.
+
+### 15.6 La richiesta al team BE/FE, dopo l'apply
+
+⚠️ **Chi cambia per primo.** Il DB. Dall'apply l'app legge soltanto `pagamenti.vendite_contabili_righe`: le scritture
+dirette di oggi falliscono con «permesso negato» (42501) finché il BE non usa i verbi. I due passi vanno vicini.
+
+* **R-G3-1** Le scritture dirette sulle righe passano ai cinque verbi. Si **tolgono** dal service lo stato di nascita, il
+  cliente ricavato dalla fattura e «motivo solo con forzatura»; `meta` e `billing_account_id` non si mandano più. Le righe
+  dalle rate chiamano il verbo una volta per riga, col savepoint di oggi.
+* **R-G3-2** `stato/` non accetta più `ABBINATA`: si passa da `abbina/`. Da censire chi la chiede oggi.
+* **R-G3-3** I pulsanti si spengono dalla superficie delle azioni, con le chiavi i18n dei motivi nuovi. Abbina e cambia
+  stato leggono `lavorazione_blocco_reason(_key)`, **«Correggi» legge `modifica_blocco_reason(_key)`**: sotto una validata
+  si abbina e non si corregge. Le colonne le dice `config.azioni_riga`.
+* **R-G3-4** Il 409 della capienza arriva anche **senza rata**: il messaggio e il dialogo del ripensamento mostrano il
+  residuo del documento, e `numero_rata` può mancare.
+* **R-G3-5** Correggere l'importo di una riga già forzata chiede di nuovo la conferma.
+* **R-G3-6** I livelli degli endpoint delle righe sono `TUTTO`; i test Django che scrivono righe passano dai verbi o dalle
+  fixture; `api_pagamenti.md`, che dice ancora ammesso il ritorno da abbinata a `DA_ABBINARE` (la matrice lo tiene spento).
+* **R-G3-7** Le chiavi i18n dei motivi: `pagamenti.righe.lavora_reason.distinta_registrata`, `.distinta_annullata`,
+  `.non_attiva`, `.distinta_generata`; e `pagamenti.righe.modifica_reason.distinta_non_manuale`, `.distinta_validata`. Senza, il pulsante spento ha il tooltip vuoto.
+* **R-G3-8** I verbi rendono **solo l'id**: la riga per la risposta si rilegge. La rigenerazione delle policy d'errore e
+  dei messaggi di ripiego comprende tre codici nuovi (`E_RIGA_CONTABILE_NASCITA_NON_AMMESSA`,
+  `E_RIGA_CONTABILE_CLIENTE_DIVERSO`, `E_RIGA_CONTABILE_DISTINTA_GENERATA`) e due frasi cambiate
+  (`E_RIGA_CONTABILE_CAPIENZA_SUPERATA`, `E_RIGA_CONTABILE_DISTINTA_NON_MANUALE`).
+* **R-G3-9** Chi crea più righe in una transazione sola le manda **ordinate per fattura**: ogni verbo prende il lucchetto
+  della sua fattura, e due elenchi in ordine opposto si fermerebbero a vicenda.
+
+* **R-G3-10** Il PATCH della riga manda solo i fatti (importo, date, riferimento). Sotto una validata, o su una riga arrivata
+  da un file, `fn_modifica_riga_contabile` rifiuta anche il solo `motivo_sospeso`: il motivo di una sospesa o di una
+  scartata si cambia con `fn_cambia_stato_riga_contabile`, chiedendo lo stato che ha già.
+
+### 15.7 La costruzione (2026-12-15)
+
+| ChangeSet | Che cosa |
+| --- | --- |
+| `20261214-70`, `-71` | `nascita_ammessa` sul catalogo; i due `CHECK` (due decimali, motivo solo con la forzatura), con la preCondition che ferma dove una riga li viola |
+| `-72`, `-73` | I guard della nascita e del cliente |
+| `-74` | `fn_prendi_lucchetti_fatture` |
+| `-75` | I due lettori del dichiarato leggono lo stato della distinta fuori dalla row security |
+| `-76`, `-77`, `-78` | Guard della rata (capienza sul documento, lucchetto), guard delle colonne del verbo (`fondo_source_id`), annuncio del ripensamento senza rata |
+| `-79`, `-80` | I building block dei verbi; `script.fn_check_riga_contabile_lavorabile` e `script.fn_check_riga_contabile_modificabile` |
+| `-81` | `fn_ripensa_righe` prende tutti i lucchetti prima di scrivere, e chiede la fattura al building block |
+| `-82 … -86` | I cinque verbi |
+| `-87` | `vw_vendite_contabili_righe_azioni`, con le due colonne della lavorazione e le due della correzione |
+| `-88` (`90_end`) | La postura: righe in sola lettura per l'app, building block riservati. Stesse voci nel loop `20260205-41` e nel provisioning |
+| `-89`, `-90` | Le fixture ammettono le righe; `dbops.fn_pgtap_crea_riga_contabile`, per una riga in uno stato in cui non si nasce |
+
+**CSV:** `vendite_contabili_righe_stati` (mirror `20260821-30`), `codici_errore`, `messaggi_errore`, `azioni_riga`.
+**pgTAP:** nuovo `test-righe-contabili-verbi-v1` (46 casi, tre da `/verifica-db` e tre da D-G3-1 e D-G3-2); 20 file passano dalle scritture dirette alle fixture;
+`test-porta-pagamenti-postura-v1` e `test-rubinetto-primo-motivo-v1` aggiornati.
+**Guide:** `gestione-dei-pagamenti`, `architettura-permessi-e-autorizzazioni`, `pgtap-come-si-scrive-un-test` aggiornate.
+**Pagine `manual/`:** 13 nuove, 17 aggiornate. In `linee-guida-sql` corretta la regola sugli array: `colonna%TYPE[]` è
+ammesso nel `DECLARE`, non nelle firme (provato su PostgreSQL 19).
+
+**Oltre il disegno:** la sola `-90`. L'ha chiesta il guard della nascita: un test non può più far nascere una riga sospesa.
+
+### 15.8 La prova sullo scratch, e l'apply (2026-12-15)
+
+* I 21 changeSet coi CSV simulati: eseguiti per intero, in `ROLLBACK`, catalogo identico dopo. La preCondition della `-88`
+  risulta «attesa 5, avuto 0»: lì si legge il database prima che i verbi esistano; all'apply ci sono già.
+* `test-righe-contabili-verbi-v1` 46 su 46. Verdi ripensamento (30 e 18), abbinamento alla rata (17), saldi (17 e 18),
+  fondo eseguito (14), nota di credito (13), registro delle azioni (8).
+* **Prova larga**, 701 pgTAP su catalogo, errori e pagamenti, con e senza il giro. Un rosso vero:
+  `script/test-rubinetto-primo-motivo-v1`, che conta le funzioni sull'helper del primo motivo: 75 → **78**, per i tre verbi
+  che sollevano la check della lavorazione. Aggiornato, 7 su 7.
+* Rossi per costruzione, perché la prova gira da proprietario (permessi e perimetro): `test-porta-pagamenti-postura-v1`
+  (5–9, 11, 12, 15), `test-distinta-numerazione-registro-v1` (18, 19), `test-registrazione-presidi-v1` (14),
+  `test-righe-guard-distinta-vista-dalla-fattura-v1` (2, 4), `rls/test-rls-pagamenti-perimetro` (9 casi).
+* **Dopo l'apply, come app** (2026-12-15): rosso il caso 4 di `test-righe-guard-distinta-vista-dalla-fattura-v1`, per un
+  difetto del test. Scriveva dalla fixture, che gira da proprietario, e il guard leggeva il numero della distinta.
+  Dalla porta vera il numero non esce: i verbi rispondono `E_RIGA_CONTABILE_NON_TROVATA`. Il caso 4 ora prova i
+  quattro verbi sulle cinque righe miste; da proprietario resta rosso il solo 2.
+* **Controllo B-7** (famiglie di condizione per codice): nessun codice esistente cambia famiglia; nasce
+  `E_RIGA_CONTABILE_DISTINTA_GENERATA`. La baseline non si tocca.
+
+**Chiuso il 2026-12-15:** Tid ha applicato il giro, i pgTAP sono verdi come app e la doc è rigenerata.
+
+⚠️ **Rosso atteso fino a R-G3-7:** `check_i18n_keys.py` trova quattro chiavi emesse dal DB e assenti dai locales,
+`pagamenti.righe.lavora_reason.` + `distinta_annullata`, `distinta_generata`, `distinta_registrata`, `non_attiva`. Le
+`pagamenti.righe.modifica_reason.*` sono composte dalla funzione e il controllo non le vede: vanno aggiunte lo stesso.
+
+**Non provato sullo scratch:**
+
+* **I permessi come app e la row security.** La prova gira da proprietario: lì i casi «permesso negato» e «B non vede» sono
+  rossi per costruzione. Li ha confermati il runner, dopo l'apply.
+* **Due sessioni che si aspettano.** Il pgTAP guarda che il lucchetto ci sia, non l'attesa fra due sessioni.
+
+**Al giro 4:** lo spazio sulla fattura di destinazione di una compensazione (S-D5), e il lucchetto nella conferma della
+sistemazione, che tocca due fatture. Anche
+`vendite.fn_sync_contabili_fondo_fattura` prende i lucchetti delle fatture sorgenti uno alla volta, nell'ordine degli
+atti e non della chiave: con un ripensamento contemporaneo sulle stesse fatture i due possono fermarsi a vicenda. Il
+rimedio è lo stesso, `fn_prendi_lucchetti_fatture` su tutte prima di scrivere.
+
+### 15.9 `/verifica-db` del giro 3 (2026-12-15)
+
+Sessione di revisione separata, sul lavoro non committato. Nessuno dei 21 changeSet era ancora applicato, né su dbdev né
+sullo scratch: le correzioni sono sul posto.
+
+**Corretto:**
+
+* [x] `fn_ripensa_righe` (`-81`): una destinazione con `motivo_forzatura` e senza `forzata` arrivava all'`INSERT` e
+  violava il `CHECK` nuovo della `-71`, con un errore di vincolo grezzo. Si rifiuta nella prima passata con
+  `E_PAGAMENTI_CHIAMATA_NON_VALIDA`, come nei verbi delle righe. Presidio: `test-ripensamento-righe-v1` caso 7, rosso
+  prima della correzione.
+* [x] `fn_crea_riga_contabile` (`-82`) e `fn_modifica_riga_contabile` (`-83`): un motivo di forzatura vuoto o di soli
+  spazi chiedeva la forzatura, mentre `fn_abbina_riga_contabile` lo leggeva come non mandato. Ora i tre fanno lo stesso.
+  Caso 41 di `test-righe-contabili-verbi-v1`, rosso prima.
+* [x] Casi che mancavano in `test-righe-contabili-verbi-v1`: la rata dai verbi (42) e la forzatura che cade riabbinando
+  (43), che la pagina di `fn_abbina_riga_contabile` dichiarava già provata. L'intestazione del caso 32 nominava
+  `POSTATA` dove il test prova `IMPORTATA`.
+* [x] `COMMENT` di `nascita_ammessa` (`-70`): nascono in uno stato lavorato tutte le righe di un ripensamento, storno
+  compreso, non le sole destinazioni.
+* [x] Pagine indietro: `vw_eccedenze_da_sistemare` e `vendite/fatture_scadenze` dicevano ancora che una riga senza rata
+  non incontra la capienza. Lo dice anche il `COMMENT` di `vendite.fn_genera_scadenze_fattura`: M17, al giro dei metadati.
+* [x] «Guide verificate» del §15: mancavano tre guide e una nota.
+
+**Decise da Tid il 2026-12-15, tutte e due (a), e costruite:**
+
+* [x] **D-G3-1, il pulsante «Correggi» sotto una validata.** `MODIFICA_RIGA_CONTABILE` mostra le stesse due colonne di
+  abbina e cambia stato (`lavorazione_blocco_reason`, `_key`). Sotto una `VALIDATA` compilata a mano quelle colonne sono
+  vuote, perché abbinare si può; ma correggere i fatti è rifiutato dal guard del contenuto
+  (`E_RIGA_CONTABILE_DISTINTA_VALIDATA`, casi 27 e 31). Il pulsante resta acceso e il clic dà errore, contro
+  linee-guida-sql §12.5.4 («Un verbo, le sue colonne»).
+  * ✅ **(a), decisa.** Una check sua, `script.fn_check_riga_contabile_modificabile`: i motivi della lavorazione più
+    `DISTINTA_VALIDATA`. Il verbo la solleva, la vista la mostra con due colonne sue, il registro la nomina. È un
+    building block nuovo, e tocca `-80`, `-83`, `-87`, `azioni_riga.csv`, e R-G3-3 e R-G3-7 (una famiglia di chiavi in più).
+  * (b) Resta com'è: il BE spegne «Correggi» leggendo lo stato della distinta, cioè riscrive la regola a video.
+* [x] **D-G3-2, i fatti di una riga arrivata da un file.** `fn_modifica_riga_contabile` corregge importo e date anche
+  sotto una distinta `AUTOMATICA`, pure validata, perché il congelamento vale solo per la manuale. Il messaggio di
+  `E_RIGA_CONTABILE_DISTINTA_NON_MANUALE` dice invece che quella distinta è la copia di un file e non si modifica. Q28 ha
+  deciso che le righe di un'automatica **si abbinano**; sui fatti non si è espressa.
+  * ✅ **(a), decisa.** Su un'automatica si decide (abbina, sospendi, scarta) e non si correggono i fatti: un importo
+    diverso da quello del file non quadra più col file. Con D-G3-1 (a) è un motivo in più nella stessa check.
+  * (b) I fatti si correggono anche lì, e cambia la frase del messaggio.
+
+**La costruzione di D-G3-1 e D-G3-2 (2026-12-15):**
+
+* [x] `script.fn_check_riga_contabile_modificabile` (`-80`, file rinominato): prima i motivi della lavorazione, poi quelli di
+  `fn_check_riga_contabile_eliminabile_su_distinta`. Le due regole nuove erano già scritte lì («il contenuto si tocca solo
+  su una manuale in bozza»), quindi nessuna terza copia: cambia la sola chiave i18n. Il suo `COMMENT` e la sua pagina
+  dicono i due gesti.
+* [x] `fn_modifica_riga_contabile` (`-83`) ne solleva il primo motivo; `vw_vendite_contabili_righe_azioni` (`-87`) ha
+  `modifica_blocco_reason(_key)`; `azioni_riga.csv` e i registri degli errori allineati. La frase di
+  `E_RIGA_CONTABILE_DISTINTA_NON_MANUALE` dice anche «non si correggono».
+* [x] Casi 44 … 46 di `test-righe-contabili-verbi-v1`. Una `AUTOMATICA` oggi non nasce da nessuna porta: il 46 è un
+  **presidio** sulla testata composta. Il ramo vero (verbo che rifiuta, abbinamento che passa, superficie) è provato sullo
+  scratch, in `ROLLBACK`, col guard di nascita sostituito nella sola transazione di prova.
+* **Conseguenza:** sotto una validata il verbo dei fatti non cambia più nemmeno il motivo di una sospesa. Lo fa il verbo
+  dello stato, chiedendo lo stato che la riga ha già (caso 45, R-G3-10).
+
+**Limite che resta:** il messaggio di `E_RIGA_CONTABILE_CLIENTE_DIVERSO` propone di riabbinare la riga. Sotto una
+`GENERATA` non si può: se la fattura ancora in bozza cambia cliente fra l'atto e la registrazione, la distinta resta ferma
+finché il cliente non torna quello di prima.

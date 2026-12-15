@@ -17,6 +17,8 @@
 >
 > * [script.fn_check_scadenza_di_fattura](/dbzero/script/funzioni/fn_check_scadenza_di_fattura) — la domanda di coerenza, fuori dalla row security
 > * [pagamenti.fn_get_saldo_rata](/dbzero/pagamenti/funzioni/fn_get_saldo_rata) — quanto resta sulla rata, con i diritti di chi scrive
+> * [pagamenti.fn_get_saldo_fattura](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura) — quanto resta sul documento, quando la riga non indica la rata
+> * [pagamenti.fn_prendi_lucchetti_fatture](/dbzero/pagamenti/funzioni/fn_prendi_lucchetti_fatture) — la fila sulla fattura, prima di leggere lo spazio
 > * [pagamenti.fn_get_saldi_rate](/dbzero/pagamenti/funzioni/fn_get_saldi_rate) — il nucleo che calcola il residuo e ciò che è in lavorazione
 > * [pagamenti.trgfn_vendite_contabili_righe_guard_stato_dati](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_stato_dati) — chi parla quando la rata non ha fattura
 > * [pagamenti.fn_ripensa_righe](/dbzero/pagamenti/funzioni/fn_ripensa_righe) — lo storno del ripensamento, che non chiede capienza
@@ -31,13 +33,14 @@
 
 ### 🎯 Scopo Principale
 
-Fa due domande sulla **rata** indicata da una riga contabile, con **due esiti opposti**: rifiuta
-una rata che non appartiene alla fattura della riga, e segnala un importo che non ci sta.
+Fa due domande sulla **destinazione** di una riga contabile, con **due esiti opposti**: rifiuta
+una rata che non appartiene alla fattura della riga, e segnala un importo che non ci sta, sulla
+rata se la riga la indica, altrimenti sul documento.
 
 | | Domanda | Che cosa fa il database |
 | --- | --- | --- |
 | **Coerenza** | «questa rata appartiene davvero a questa fattura?» | 🔒 **RIFIUTA**: è un'incoerenza logica, non un fatto del mondo |
-| **Capienza** | «c'è ancora spazio su questa rata?» | ⚠️ **SEGNALA**: che il cliente paghi di più, o paghi due volte, **è un fatto del mondo** |
+| **Capienza** | «c'è ancora spazio?» | ⚠️ **SEGNALA**: che il cliente paghi di più, o paghi due volte, **è un fatto del mondo** |
 
 > *«I pagamenti anche di una fattura completamente saldata devono essere accettati; segnaliamo
 > che il documento risulta già saldato, ma se l'operatore conferma è sua la responsabilità.»*
@@ -49,7 +52,7 @@ una rata che non appartiene alla fattura della riga, e segnala un importo che no
 > **Un movimento normale RIDUCE ciò che manca, e NON lo supera.**
 > Tutto il resto si segnala.
 
-Due condizioni, con **R** = quanto resta da regolare sulla rata:
+Due condizioni, con **R** = quanto resta da regolare sulla rata, o sul documento:
 
 1. **va nel verso giusto**: riduce ciò che manca, non lo aumenta;
 2. **non lo scavalca**: al massimo lo azzera.
@@ -84,7 +87,7 @@ Vietarlo sposterebbe il problema **fuori** dal sistema invece di registrarlo.
 ### Quando si guarda, e quando no
 
 * la **coerenza** ogni volta che ci sono **rata e fattura**;
-* la **capienza** solo quando c'è una rata con la sua fattura e la riga **occupa spazio
+* la **capienza** solo quando c'è la fattura e la riga **occupa spazio
   davvero**: attiva, in uno stato `is_postabile`, non forzata, e non è lo **storno** di un
   ripensamento (`ruolo_ripensamento` = `STORNO`).
 
@@ -104,6 +107,28 @@ ed esce prima della capienza.
 ℹ️ E il posting non lo incontra: la riga passa a `POSTATA`, che non è uno stato `is_postabile`,
 e il guard esce prima della capienza. Lo spazio si chiede *prima di sé*: la riga è esclusa da ciò
 che è in lavorazione, il suo movimento, una volta scritto, no.
+
+---
+
+### Senza rata, lo spazio è quello del documento
+
+Una riga sulla sola fattura si misura sul residuo del documento
+([fn_get_saldo_fattura](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura)), con la stessa regola e la
+stessa forzatura: un pagamento su una fattura già saldata si segnala anche così.
+
+Ne sono esenti le righe senza rata che il sistema scrive sotto una distinta `GENERATA` (il fondo
+fattura, l'atto di sistemazione): portano l'importo del loro atto, e non c'è nessuno che possa
+confermare una forzatura. Le destinazioni di un ripensamento invece le sceglie una persona, e la
+domanda la ricevono.
+
+---
+
+### ⭐ In fila sulla fattura
+
+Prima di leggere lo spazio il guard prende il lucchetto della fattura
+([fn_prendi_lucchetti_fatture](/dbzero/pagamenti/funzioni/fn_prendi_lucchetti_fatture)): di due
+abbinamenti contemporanei il secondo aspetta, e legge lo spazio che il primo ha lasciato. Lo prende
+anche una riga forzata, perché occupa spazio e chi arriva insieme la deve vedere.
 
 ---
 
@@ -143,7 +168,7 @@ quello dei **nomi**, non quello del ragionamento.
   row security *proprio per non far uscire niente*, e raccontarne numero e scadenza nel
   messaggio disferebbe la ragione per cui è fatta così.
 * ⭐ **Il messaggio della capienza scrive gli importi a due decimali, col segno**, e nomina la
-  rata col suo numero e la sua data di scadenza. Gli importi di documento si conservano con sei
+  rata col suo numero e la sua data di scadenza, o la fattura col suo numero quando la rata non c'è. Gli importi di documento si conservano con sei
   decimali, ma la scala di stoccaggio non è un dato per chi legge: i due numeri escono con la
   stessa maschera di [fn_conferma_sistemazione](/dbzero/pagamenti/funzioni/fn_conferma_sistemazione),
   mentre il contesto per il registro degli errori tiene i valori grezzi.
@@ -161,19 +186,12 @@ insieme al guard che permette la forzatura.
 
 ### ⚠️ Che cosa oggi non copre
 
-* **Una riga forzata non si ricontrolla più.** Su una riga con `forzata` vera la capienza non
-  si guarda, anche quando l'aggiornamento cambia rata, fattura o importo: la conferma data per
-  una rata copre in silenzio anche un'altra. Che `motivo_forzatura` stia solo con `forzata` non
-  lo pretende il database.
-* **Senza rata non c'è capienza.** Una riga sulla sola fattura esce prima di ogni domanda: un
-  pagamento su un documento già saldato entra senza segnalazione, e compare fra le rate fuori
-  capienza solo dopo la registrazione, imputato dal nucleo dei saldi.
-* **Ciò che è in lavorazione si legge con i diritti di chi scrive.** Il nucleo legge la distinta
-  delle righe sotto la row security: una riga sulla stessa fattura ma su una distinta di
-  un'altra azienda non entra in ciò che è in lavorazione, e la capienza concede uno spazio che
-  non c'è.
-* **Nessun lucchetto.** Fra la lettura dello spazio e la scrittura nessuno trattiene la rata:
-  due abbinamenti concorrenti sulla stessa rata passano entrambi, senza forzatura.
+* **Una riga forzata qui non si ricontrolla.** Che la conferma non copra un altro importo o
+  un'altra fattura lo tengono i verbi: se cambiano e la forzatura non si ridichiara, cade
+  ([fn_modifica_riga_contabile](/dbzero/pagamenti/funzioni/fn_modifica_riga_contabile),
+  [fn_abbina_riga_contabile](/dbzero/pagamenti/funzioni/fn_abbina_riga_contabile)).
+* **La compensazione fra due fatture** scrive sotto una distinta generata, senza rata: lo spazio
+  sulla fattura di destinazione qui non si chiede.
 * **Lo stato del documento non si guarda.** La rata di una fattura ancora in bozza si abbina
   come quella di una fattura emessa; è un buco dichiarato, in attesa dell'esito SDI.
 
@@ -195,6 +213,8 @@ insieme al guard che permette la forzatura.
 * `db/pgtap/pagamenti/test-abbinamento-rata.sql` — coerenza, rata senza fattura che tace,
   capienza coi numeri, forzatura che entra e resta scritta, la sospesa che non occupa spazio, la
   scartata che non viene rifiutata, la rata invisibile a chi non deve vederla.
+* `db/pgtap/pagamenti/test-righe-contabili-verbi-v1.sql` — la capienza sul documento, la forzatura
+  che cade, il lucchetto.
 * `db/pgtap/vendite/test-nc-rata-unica-v1.sql` — la stessa regola su una nota di credito: il
   rimborso nel verso giusto entra, «il cliente paga la NC» viene segnalato (test 9), la forzatura
   entra.
@@ -212,6 +232,8 @@ insieme al guard che permette la forzatura.
 * 2026-12-14 — revisione pagamenti, giro 2b: lo storno del ripensamento non chiede capienza.
 * 2026-12-15 — la regola della capienza passa in `script.fn_check_importo_in_capienza`; comportamento
   invariato.
+* 2026-12-15 — revisione pagamenti, giro 3: la capienza si chiede anche senza rata, sul residuo del
+  documento, e prima di leggerla si prende il lucchetto della fattura.
 
 ---
 

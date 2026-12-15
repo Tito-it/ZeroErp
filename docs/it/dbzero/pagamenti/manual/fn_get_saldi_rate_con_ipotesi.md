@@ -60,11 +60,18 @@ che non li riguarda.
 È `STABLE` e `LANGUAGE sql`, non solleva errori e gira con i privilegi di chi la chiama: somma ciò
 che chi legge vede.
 
+⭐ Lo stato della distinta di ogni riga lo chiede a
+[script.fn_get_contabile_stato_origine](/dbzero/script/funzioni/fn_get_contabile_stato_origine), fuori
+dalla row security. Una riga si vede anche dall'azienda della sua fattura, la distinta no: letta sotto
+la row security, quella riga sparirebbe dal dichiarato e la rata sembrerebbe libera.
+
 ---
 
 ### Test
 
 * `db/pgtap/pagamenti/test-fn-get-saldi-rate-v1.sql` — la formula, attraverso le sue porte.
+* `db/pgtap/pagamenti/test-righe-guard-distinta-vista-dalla-fattura-v1.sql` — la riga vista dalla
+  sola fattura conta nel dichiarato.
 * `db/pgtap/pagamenti/test-ripensamento-capienza-v1.sql` — le ipotesi: gli storni che liberano, le
   destinazioni che occupano, la riga senza rata che si imputa.
 
@@ -73,6 +80,7 @@ che chi legge vede.
 ### Note di migrazione
 
 * 2026-12-15 — nasce dalla formula di `fn_get_saldi_rate`, con le righe ipotetiche in più.
+* 2026-12-15 — revisione pagamenti, giro 3: lo stato della distinta si legge fuori dalla row security.
 
 ---
 

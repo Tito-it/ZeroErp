@@ -21,7 +21,7 @@
 --   10) ...e la lettura nomina quella che manca
 --   11) ⭐ forzate tutte quelle nominate la lettura e' vuota, e il verbo passa
 --   12) ⭐ la forzatura e' scritta solo sulle destinazioni nominate
---   13) una destinazione senza rata non si nomina, ma occupa lo spazio che le si imputa
+--   13) una destinazione senza rata si misura sul documento, e occupa lo spazio che le si imputa
 --   14) ⛔ una fattura di un'altra azienda non si racconta
 --   15) ⛔ un elenco che non e' un elenco: E_PAGAMENTI_CHIAMATA_NON_VALIDA
 --   16) ⛔ B chiede della distinta di A: E_CONTABILE_NON_TROVATA
@@ -125,20 +125,25 @@ SELECT dbops.fn_pgtap_apri_distinta(
 
 CREATE TEMP TABLE tmp_righe AS
 WITH ins AS (
-  INSERT INTO pagamenti.vendite_contabili_righe
-      (contabile_id, riferimento_ente, data_pagamento, data_valuta, importo,
-       fattura_id, billing_account_id, scadenza_id, stato_id, motivo_sospeso, meta)
-  SELECT (SELECT id FROM tmp_d), 'PGTAP_CAP_' || v.et,
-         script.fn_data_operativa(), script.fn_data_operativa(), v.importo,
-         s.fattura_id, CASE WHEN s.id IS NOT NULL THEN r.billing_account_id END, s.id,
-         CASE WHEN s.id IS NOT NULL THEN r.stato_abbinata_id ELSE r.stato_sospesa_id END,
-         CASE WHEN s.id IS NULL THEN 'da capire' END,
-         jsonb_build_object('test_scope', 'pgtap_ripensamento_capienza', 'et', v.et)
+  SELECT nata.id, nata.meta ->> 'et' AS et
     FROM tmp_refs r
    CROSS JOIN (VALUES ('RA', 'R1', 100.00), ('RB', 'Q1', 200.00),
                       ('RC', NULL, 150.00), ('RD', NULL, 120.00)) v(et, rata, importo)
     LEFT JOIN tmp_rate s ON s.et = v.rata
-  RETURNING id, meta ->> 'et' AS et
+   CROSS JOIN LATERAL jsonb_populate_record(
+          NULL::pagamenti.vendite_contabili_righe,
+          dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+      'contabile_id', (SELECT id FROM tmp_d),
+      'riferimento_ente', 'PGTAP_CAP_' || v.et,
+      'data_pagamento', script.fn_data_operativa(),
+      'data_valuta', script.fn_data_operativa(),
+      'importo', v.importo,
+      'fattura_id', s.fattura_id,
+      'billing_account_id', CASE WHEN s.id IS NOT NULL THEN r.billing_account_id END,
+      'scadenza_id', s.id,
+      'stato_id', CASE WHEN s.id IS NOT NULL THEN r.stato_abbinata_id ELSE r.stato_sospesa_id END,
+      'motivo_sospeso', CASE WHEN s.id IS NULL THEN 'da capire' END,
+      'meta', jsonb_build_object('test_scope', 'pgtap_ripensamento_capienza', 'et', v.et)))) nata
 )
 SELECT * FROM ins;
 
@@ -302,8 +307,8 @@ SELECT id, fattura_id, 'S1' FROM ins;
 
 SELECT is(pg_temp.fuori(jsonb_build_array(pg_temp.riga('RC',
     pg_temp.dest('S1', 60.00) - 'scadenza_id', pg_temp.dest('S1', 10.00)))),
-  'RC/2',
-  '13) una destinazione senza rata non si nomina, ma occupa lo spazio che le si imputa');
+  'RC/1,RC/2',
+  '13) una destinazione senza rata si misura sul documento, e occupa lo spazio che le si imputa');
 
 -- B e' un'azienda diversa: la sua rata da 1, chiesta per 100, sarebbe senza spazio.
 DO $ctxb$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
@@ -380,12 +385,17 @@ SELECT dbops.fn_pgtap_apri_distinta(
 
 SELECT is(
   left(pg_temp.codice(format(
-    'INSERT INTO pagamenti.vendite_contabili_righe
-       (contabile_id, riferimento_ente, data_pagamento, data_valuta, importo,
-        fattura_id, billing_account_id, scadenza_id, stato_id)
-     SELECT %s, %L, script.fn_data_operativa(), script.fn_data_operativa(), NULL,
-            s.fattura_id, r.billing_account_id, s.id, r.stato_abbinata_id
-       FROM tmp_refs r, tmp_rate s WHERE s.et = %L',
+    $q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object(
+        'contabile_id', %s,
+        'riferimento_ente', %L,
+        'data_pagamento', script.fn_data_operativa(),
+        'data_valuta', script.fn_data_operativa(),
+        'importo', NULL,
+        'fattura_id', s.fattura_id,
+        'billing_account_id', r.billing_account_id,
+        'scadenza_id', s.id,
+        'stato_id', r.stato_abbinata_id))
+      FROM tmp_refs r, tmp_rate s WHERE s.et = %L$q$,
     (SELECT id FROM tmp_d2), 'PGTAP_CAP_NULL', 'S1')), 5),
   '23502',
   '18) un importo mancante lo rifiuta il NOT NULL, non la capienza forzabile');

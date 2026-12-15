@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `pagamenti.vw_eccedenze_da_sistemare`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -116,8 +116,9 @@ guardato.
   di 50 su una fattura e in debito di 30 su una nota di credito risulta con 80, mentre la sua
   posizione netta è 20 a suo favore.
 * **Un documento a totale zero non entra mai.** Un documento coperto per intero da acconti può
-  ricevere denaro con una riga senza rata, che nessun guard ferma; la vista lo esclude, e
-  quell'eccedenza non compare in nessun elenco.
+  ricevere denaro con una riga forzata, o con una che il sistema scrive sotto una distinta
+  `GENERATA`, che la capienza non ferma; la vista lo esclude, e quell'eccedenza non compare in
+  nessun elenco.
 
 ---
 

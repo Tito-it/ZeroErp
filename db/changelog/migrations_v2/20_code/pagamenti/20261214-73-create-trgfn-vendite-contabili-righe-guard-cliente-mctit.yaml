@@ -1,0 +1,109 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL CLIENTE DELLA RIGA CONTABILE E' QUELLO DELLA FATTURA: pagamenti.trgfn_vendite_contabili_righe_guard_cliente
+#   Brief: brief-db-revisione-pagamenti §15.3 (giro 3), S-C7, Q12 (a).
+#
+#   Il movimento copia il cliente dalla riga. Una riga con la fattura di un cliente e
+#   il cliente di un altro scriveva un incasso su un conto che non e' del documento.
+#   Si guarda alla nascita e quando cambiano fattura, cliente, stato o attivo: cosi'
+#   la registrazione si ferma anche se la fattura, ancora in bozza, ha cambiato
+#   cliente dopo l'abbinamento. I verbi rileggono il cliente a ogni decisione, quindi
+#   abbinare di nuovo rimette a posto la riga.
+#   Esenti: lo STORNO, che toglie il movimento cosi' com'e' stato registrato; la riga
+#   senza cliente, che e' incompleta e la ferma il guard dei dati.
+#   Codice nuovo E_RIGA_CONTABILE_CLIENTE_DIVERSO, CONFLITTO_STATO.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pagamenti/20261214-73-create-trgfn-vendite-contabili-righe-guard-cliente-mctit.yaml
+
+  - changeSet:
+      id: 20261214-73-create-trgfn-vendite-contabili-righe-guard-cliente
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il guard del cliente della riga contabile: il cliente di una riga attiva con fattura e' quello
+        della fattura.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pagamenti.trgfn_vendite_contabili_righe_guard_cliente()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $function$
+              -- Scopo: il cliente di una riga attiva con fattura e' quello della fattura.
+              -- Uso: BEFORE INSERT OR UPDATE OF fattura_id, billing_account_id, stato_id,
+              --   attivo FOR EACH ROW, fase a10.
+              -- ⚠️ Una fattura che chi scrive non vede da' un cliente vuoto, quindi un
+              --    rifiuto: le righe le scrivono i verbi del proprietario, che la vedono.
+              DECLARE
+                  v_cliente vendite.fatture.billing_account_id%TYPE;
+                  v_numero  vendite.fatture.numero%TYPE;
+              BEGIN
+                  -- Senza fattura non c'e' un cliente da confrontare; senza cliente la riga
+                  -- e' incompleta, e lo dice il guard dei dati dove lo stato lo pretende.
+                  IF NEW.attivo IS NOT TRUE
+                     OR num_nulls(NEW.fattura_id, NEW.billing_account_id) > 0 THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- Lo storno toglie un movimento cosi' com'e' stato registrato, cliente
+                  -- compreso (il valore e' del CHECK della colonna).
+                  IF NEW.ruolo_ripensamento = 'STORNO' THEN
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT f.billing_account_id, f.numero
+                    INTO v_cliente, v_numero
+                    FROM vendite.fatture f
+                   WHERE f.id = NEW.fattura_id;
+
+                  IF NEW.billing_account_id IS DISTINCT FROM v_cliente THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          'pagamenti.trgfn_vendite_contabili_righe_guard_cliente',
+                          'E_RIGA_CONTABILE_CLIENTE_DIVERSO',
+                          jsonb_build_object(
+                              'contabile_riga_id',  NEW.id,
+                              'contabile_id',       NEW.contabile_id,
+                              'fattura_id',         NEW.fattura_id,
+                              'billing_account_id', NEW.billing_account_id,
+                              'cliente_fattura',    v_cliente),
+                          NULL::uuid,
+                          NEW.id::text,
+                          COALESCE(v_numero::text, 'in bozza, id ' || NEW.fattura_id::text));
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pagamenti.trgfn_vendite_contabili_righe_guard_cliente() IS
+                  'Guard del cliente della riga contabile (BEFORE INSERT OR UPDATE OF fattura_id, billing_account_id, stato_id, attivo; fase a10): il cliente di una riga attiva con fattura e'' il billing account della fattura. Giudica anche i cambi di stato, quindi la registrazione di una riga la cui fattura, ancora in bozza, ha cambiato cliente si ferma invece di scrivere il movimento sul cliente di prima. Esenti lo STORNO di un ripensamento, che copia cio'' che fu registrato, e la riga senza fattura o senza cliente, che e'' incompleta e la ferma pagamenti.trgfn_vendite_contabili_righe_guard_stato_dati dove lo stato lo pretende. La violazione solleva E_RIGA_CONTABILE_CLIENTE_DIVERSO (CONFLITTO_STATO): il rimedio e'' abbinare di nuovo la riga, e il verbo rilegge il cliente dalla fattura.';
+
+              DROP TRIGGER IF EXISTS trg_vendite_contabili_righe_a10_guard_cliente_ins_upd ON pagamenti.vendite_contabili_righe;
+              CREATE TRIGGER trg_vendite_contabili_righe_a10_guard_cliente_ins_upd
+                  BEFORE INSERT OR UPDATE OF fattura_id, billing_account_id, stato_id, attivo
+                  ON pagamenti.vendite_contabili_righe
+                  FOR EACH ROW EXECUTE FUNCTION pagamenti.trgfn_vendite_contabili_righe_guard_cliente();
+
+              COMMENT ON TRIGGER trg_vendite_contabili_righe_a10_guard_cliente_ins_upd ON pagamenti.vendite_contabili_righe IS
+                  'Il cliente di una riga contabile e'' quello della sua fattura: pagamenti.trgfn_vendite_contabili_righe_guard_cliente.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_vendite_contabili_righe_a10_guard_cliente_ins_upd ON pagamenti.vendite_contabili_righe;
+              DROP FUNCTION IF EXISTS pagamenti.trgfn_vendite_contabili_righe_guard_cliente();

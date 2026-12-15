@@ -1,0 +1,148 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I DUE BUILDING BLOCK DEI VERBI DELLE RIGHE
+#   pagamenti.fn_prendi_riga_contabile, pagamenti.fn_get_cliente_fattura_da_abbinare
+#   Brief: brief-db-revisione-pagamenti §15.2 (giro 3), Q12 (a).
+#
+#   I quattro verbi su una riga che c'e' aprono tutti allo stesso modo: lucchetto
+#   sulla testata, poi sulla riga (l'ordine del nucleo della registrazione),
+#   perimetro sulla distinta. E i tre gesti che danno una fattura a una riga (crea,
+#   abbina, ripensa) chiedono la stessa cosa: la fattura c'e', e' nel perimetro, e il
+#   cliente e' il suo. Una sede sola per ciascuna.
+#   INVOKER e riservate al proprietario: girano coi diritti del verbo
+#   (postura: 90_end 20261214-88).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pagamenti/20261214-79-create-building-block-verbi-righe-contabili-mctit.yaml
+
+  - changeSet:
+      id: 20261214-79-create-building-block-verbi-righe-contabili
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        I building block dei verbi delle righe contabili: la riga bloccata e nel perimetro, e il cliente
+        della fattura che una riga prende.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pagamenti.fn_prendi_riga_contabile(
+                  p_utente            config.user_emittenti_fiscali.auth_user_id%TYPE,
+                  p_contabile_riga_id pagamenti.vendite_contabili_righe.id%TYPE,
+                  -- NUDO di proposito: il nome del verbo che chiama, per il log.
+                  p_chi               text
+              )
+              RETURNS pagamenti.vendite_contabili_righe
+              LANGUAGE plpgsql
+              VOLATILE
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              -- Scopo: la riga contabile su cui un verbo sta per scrivere, bloccata con la
+              --   sua distinta e nel perimetro di chi agisce.
+              -- ⚠️ Prima la testata, poi la riga: l'ordine del nucleo della registrazione
+              --    (pagamenti.fn_registra_distinta_interna). L'inverso si incrocerebbe con
+              --    chi sta registrando.
+              -- ⭐ «Non esiste», «e' stata eliminata» e «non e' tua» rispondono uguale.
+              DECLARE
+                  v_contabile_id pagamenti.vendite_contabili_righe.contabile_id%TYPE;
+                  v_riga         pagamenti.vendite_contabili_righe%ROWTYPE;
+              BEGIN
+                  SELECT cr.contabile_id
+                    INTO v_contabile_id
+                    FROM pagamenti.vendite_contabili_righe cr
+                   WHERE cr.id = p_contabile_riga_id;
+
+                  PERFORM 1
+                     FROM pagamenti.vendite_contabili c
+                    WHERE c.id = v_contabile_id
+                      FOR UPDATE;
+
+                  SELECT cr.*
+                    INTO v_riga
+                    FROM pagamenti.vendite_contabili_righe cr
+                   WHERE cr.id = p_contabile_riga_id
+                     AND cr.contabile_id = v_contabile_id
+                     AND cr.attivo IS TRUE
+                     FOR UPDATE;
+
+                  IF v_riga.id IS NULL
+                     OR NOT COALESCE(script.fn_check_user_emittente_scope(
+                            p_utente,
+                            script.fn_resolve_emittente_fiscale_id('contabile', v_contabile_id)),
+                            false) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', p_chi,
+                          'E_RIGA_CONTABILE_NON_TROVATA',
+                          jsonb_build_object('contabile_riga_id', p_contabile_riga_id),
+                          NULL::uuid,
+                          COALESCE(p_contabile_riga_id::text, '(nessuna)'));
+                  END IF;
+
+                  RETURN v_riga;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pagamenti.fn_prendi_riga_contabile(config.user_emittenti_fiscali.auth_user_id%TYPE, pagamenti.vendite_contabili_righe.id%TYPE, text) IS
+                  'Building block dei verbi che scrivono una riga contabile esistente: la rende bloccata fino alla fine della transazione, dopo aver bloccato la sua distinta (testata, poi riga: l''ordine della registrazione), se e'' attiva e se la distinta e'' nel perimetro di p_utente. Altrimenti E_RIGA_CONTABILE_NON_TROVATA, uguale per la riga inesistente, eliminata o di un''altra azienda; p_chi e'' il verbo che chiama, per il log. La usano pagamenti.fn_modifica_riga_contabile, pagamenti.fn_abbina_riga_contabile, pagamenti.fn_cambia_stato_riga_contabile, pagamenti.fn_elimina_riga_contabile. Se la riga si lavora lo dice script.fn_check_riga_contabile_lavorabile, che il verbo chiama dopo. INVOKER, riservata al proprietario: gira coi diritti del verbo.';
+
+              CREATE OR REPLACE FUNCTION pagamenti.fn_get_cliente_fattura_da_abbinare(
+                  p_utente     config.user_emittenti_fiscali.auth_user_id%TYPE,
+                  p_fattura_id vendite.fatture.id%TYPE,
+                  -- NUDO di proposito: il nome del verbo che chiama, per il log.
+                  p_chi        text
+              )
+              RETURNS vendite.fatture.billing_account_id%TYPE
+              LANGUAGE plpgsql
+              STABLE
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              -- Scopo: il cliente che una riga contabile prende dalla fattura a cui si
+              --   abbina, se la fattura c'e' ed e' nel perimetro di chi agisce.
+              -- ⭐ «Non esiste» e «non e' tua» rispondono uguale.
+              DECLARE
+                  v_cliente vendite.fatture.billing_account_id%TYPE;
+              BEGIN
+                  SELECT f.billing_account_id
+                    INTO v_cliente
+                    FROM vendite.fatture f
+                   WHERE f.id = p_fattura_id;
+
+                  IF NOT FOUND
+                     OR NOT COALESCE(script.fn_check_user_emittente_scope(
+                            p_utente,
+                            script.fn_resolve_emittente_fiscale_id('fattura', p_fattura_id)),
+                            false) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', p_chi,
+                          'E_FATTURA_NON_TROVATA',
+                          jsonb_build_object('detail', 'fattura inesistente o fuori perimetro',
+                                             'campo', 'fattura_id',
+                                             'fattura_id', p_fattura_id),
+                          NULL::uuid,
+                          COALESCE(p_fattura_id::text, '(nessuna)'));
+                  END IF;
+
+                  RETURN v_cliente;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pagamenti.fn_get_cliente_fattura_da_abbinare(config.user_emittenti_fiscali.auth_user_id%TYPE, vendite.fatture.id%TYPE, text) IS
+                  'Il cliente (billing account) della fattura a cui si sta per abbinare una riga contabile, se la fattura esiste ed e'' nel perimetro di p_utente; altrimenti E_FATTURA_NON_TROVATA, uguale nei due casi. p_chi e'' il verbo che chiama, per il log. La usano i gesti che danno una fattura a una riga: pagamenti.fn_crea_riga_contabile, pagamenti.fn_abbina_riga_contabile, pagamenti.fn_ripensa_righe. Il cliente di una riga non si riceve mai da chi chiama: e'' quello della fattura, e lo pretende pagamenti.trgfn_vendite_contabili_righe_guard_cliente. INVOKER, riservata al proprietario: gira coi diritti del verbo.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS pagamenti.fn_get_cliente_fattura_da_abbinare(config.user_emittenti_fiscali.auth_user_id%TYPE, vendite.fatture.id%TYPE, text);
+              DROP FUNCTION IF EXISTS pagamenti.fn_prendi_riga_contabile(config.user_emittenti_fiscali.auth_user_id%TYPE, pagamenti.vendite_contabili_righe.id%TYPE, text);

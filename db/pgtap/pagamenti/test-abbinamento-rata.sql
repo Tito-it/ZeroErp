@@ -171,9 +171,13 @@ SELECT dbops.fn_pgtap_apri_distinta(
 --   Qui il discriminante e' la frase, perche' il punto e' PROPRIO quale delle
 --   due domande ha risposto.
 SELECT throws_like(
-  format($q$INSERT INTO pagamenti.vendite_contabili_righe
-             (contabile_id, importo, fattura_id, billing_account_id, scadenza_id, stato_id)
-           VALUES (%s, 10.00, %s, %s, %s, %s)$q$,
+  format($q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object(
+      'contabile_id', %s,
+      'importo', 10.00,
+      'fattura_id', %s,
+      'billing_account_id', %s,
+      'scadenza_id', %s,
+      'stato_id', %s))$q$,
          (SELECT contabile_id FROM tmp_contabile),
          (SELECT id FROM tmp_fatture WHERE ruolo = 'F'),
          (SELECT billing_account_id FROM tmp_refs),
@@ -190,9 +194,11 @@ SELECT throws_like(
 --   ordine alfabetico) coprirebbe il messaggio utile — «serve la fattura» —
 --   con uno vero e inutile: «la rata non e' di quella fattura».
 SELECT throws_like(
-  format($q$INSERT INTO pagamenti.vendite_contabili_righe
-             (contabile_id, importo, scadenza_id, stato_id)
-           VALUES (%s, 10.00, %s, %s)$q$,
+  format($q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object(
+      'contabile_id', %s,
+      'importo', 10.00,
+      'scadenza_id', %s,
+      'stato_id', %s))$q$,
          (SELECT contabile_id FROM tmp_contabile),
          (SELECT id FROM tmp_rate WHERE etichetta = 'R1'),
          (SELECT stato_abbinata_id FROM tmp_refs)),
@@ -203,14 +209,17 @@ SELECT throws_like(
 -- ============================================================
 -- 4-7) Capienza e forzatura
 -- ============================================================
-INSERT INTO pagamenti.vendite_contabili_righe
-    (contabile_id, riferimento_ente, data_pagamento, importo, fattura_id,
-     billing_account_id, scadenza_id, stato_id, meta)
-SELECT (SELECT contabile_id FROM tmp_contabile), 'PGTAP_R1_PIENA', script.fn_data_operativa(), 100.00,
-       (SELECT id FROM tmp_fatture WHERE ruolo = 'F'), r.billing_account_id,
-       (SELECT id FROM tmp_rate WHERE etichetta = 'R1'), r.stato_abbinata_id,
-       jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
-  FROM tmp_refs r;
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+    'contabile_id', (SELECT contabile_id FROM tmp_contabile),
+    'riferimento_ente', 'PGTAP_R1_PIENA',
+    'data_pagamento', script.fn_data_operativa(),
+    'importo', 100.00,
+    'fattura_id', (SELECT id FROM tmp_fatture WHERE ruolo = 'F'),
+    'billing_account_id', r.billing_account_id,
+    'scadenza_id', (SELECT id FROM tmp_rate WHERE etichetta = 'R1'),
+    'stato_id', r.stato_abbinata_id,
+    'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))))
+  FROM tmp_refs r; END $fx$;
 
 SELECT is(
   (SELECT COUNT(*)::int FROM pagamenti.vendite_contabili_righe
@@ -221,9 +230,13 @@ SELECT is(
 
 -- La rata da 100 e' gia' impegnata per intero: questi 50 non ci rientrano.
 SELECT throws_like(
-  format($q$INSERT INTO pagamenti.vendite_contabili_righe
-             (contabile_id, importo, fattura_id, billing_account_id, scadenza_id, stato_id)
-           VALUES (%s, 50.00, %s, %s, %s, %s)$q$,
+  format($q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object(
+      'contabile_id', %s,
+      'importo', 50.00,
+      'fattura_id', %s,
+      'billing_account_id', %s,
+      'scadenza_id', %s,
+      'stato_id', %s))$q$,
          (SELECT contabile_id FROM tmp_contabile),
          (SELECT id FROM tmp_fatture WHERE ruolo = 'F'),
          (SELECT billing_account_id FROM tmp_refs),
@@ -238,15 +251,19 @@ SELECT throws_like(
 );
 
 -- ⭐ Ma il cliente ha pagato due volte, e questo e' un fatto del mondo.
-INSERT INTO pagamenti.vendite_contabili_righe
-    (contabile_id, riferimento_ente, data_pagamento, importo, fattura_id,
-     billing_account_id, scadenza_id, stato_id, forzata, motivo_forzatura, meta)
-SELECT (SELECT contabile_id FROM tmp_contabile), 'PGTAP_R1_FORZATA', script.fn_data_operativa(), 50.00,
-       (SELECT id FROM tmp_fatture WHERE ruolo = 'F'), r.billing_account_id,
-       (SELECT id FROM tmp_rate WHERE etichetta = 'R1'), r.stato_abbinata_id,
-       true, 'Il cliente ha pagato due volte lo stesso avviso',
-       jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
-  FROM tmp_refs r;
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+    'contabile_id', (SELECT contabile_id FROM tmp_contabile),
+    'riferimento_ente', 'PGTAP_R1_FORZATA',
+    'data_pagamento', script.fn_data_operativa(),
+    'importo', 50.00,
+    'fattura_id', (SELECT id FROM tmp_fatture WHERE ruolo = 'F'),
+    'billing_account_id', r.billing_account_id,
+    'scadenza_id', (SELECT id FROM tmp_rate WHERE etichetta = 'R1'),
+    'stato_id', r.stato_abbinata_id,
+    'forzata', true,
+    'motivo_forzatura', 'Il cliente ha pagato due volte lo stesso avviso',
+    'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))))
+  FROM tmp_refs r; END $fx$;
 
 SELECT is(
   (SELECT COUNT(*)::int FROM pagamenti.vendite_contabili_righe
@@ -330,14 +347,17 @@ SELECT dbops.fn_pgtap_apri_distinta(
     p_origine               => 'MANUALE'
   ) AS contabile_id;
 
-INSERT INTO pagamenti.vendite_contabili_righe
-    (contabile_id, riferimento_ente, data_pagamento, importo, fattura_id,
-     billing_account_id, scadenza_id, stato_id, meta)
-SELECT (SELECT contabile_id FROM tmp_contabile_fondo), 'PGTAP_R3_FONDO', script.fn_data_operativa(), 50.00,
-       (SELECT id FROM tmp_fatture WHERE ruolo = 'F'), r.billing_account_id,
-       (SELECT id FROM tmp_rate WHERE etichetta = 'R3'), r.stato_abbinata_id,
-       jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
-  FROM tmp_refs r;
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+    'contabile_id', (SELECT contabile_id FROM tmp_contabile_fondo),
+    'riferimento_ente', 'PGTAP_R3_FONDO',
+    'data_pagamento', script.fn_data_operativa(),
+    'importo', 50.00,
+    'fattura_id', (SELECT id FROM tmp_fatture WHERE ruolo = 'F'),
+    'billing_account_id', r.billing_account_id,
+    'scadenza_id', (SELECT id FROM tmp_rate WHERE etichetta = 'R3'),
+    'stato_id', r.stato_abbinata_id,
+    'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))))
+  FROM tmp_refs r; END $fx$;
 
 DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
     jsonb_build_object('stato_id', (SELECT stato_validata_id FROM tmp_refs)),
@@ -372,15 +392,19 @@ SELECT dbops.fn_pgtap_apri_distinta(
     p_origine               => 'MANUALE'
   ) AS contabile_id;
 
-INSERT INTO pagamenti.vendite_contabili_righe
-    (contabile_id, riferimento_ente, data_pagamento, importo, fattura_id,
-     billing_account_id, scadenza_id, stato_id, forzata, motivo_forzatura, meta)
-SELECT (SELECT contabile_id FROM tmp_contabile_contraria), 'PGTAP_R2_CONTRARIA', script.fn_data_operativa(), -30.00,
-       (SELECT id FROM tmp_fatture WHERE ruolo = 'F'), r.billing_account_id,
-       (SELECT id FROM tmp_rate WHERE etichetta = 'R2'), r.stato_abbinata_id,
-       true, 'Rimborso calcolato su un dato vecchio',
-       jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
-  FROM tmp_refs r;
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+    'contabile_id', (SELECT contabile_id FROM tmp_contabile_contraria),
+    'riferimento_ente', 'PGTAP_R2_CONTRARIA',
+    'data_pagamento', script.fn_data_operativa(),
+    'importo', -30.00,
+    'fattura_id', (SELECT id FROM tmp_fatture WHERE ruolo = 'F'),
+    'billing_account_id', r.billing_account_id,
+    'scadenza_id', (SELECT id FROM tmp_rate WHERE etichetta = 'R2'),
+    'stato_id', r.stato_abbinata_id,
+    'forzata', true,
+    'motivo_forzatura', 'Rimborso calcolato su un dato vecchio',
+    'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))))
+  FROM tmp_refs r; END $fx$;
 
 DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
     jsonb_build_object('stato_id', (SELECT stato_validata_id FROM tmp_refs)),
@@ -408,15 +432,18 @@ SELECT dbops.fn_pgtap_apri_distinta(
     p_origine               => 'MANUALE'
   ) AS contabile_id;
 
-INSERT INTO pagamenti.vendite_contabili_righe
-    (contabile_id, riferimento_ente, data_pagamento, importo, fattura_id,
-     billing_account_id, scadenza_id, stato_id, motivo_sospeso, meta)
-SELECT (SELECT contabile_id FROM tmp_contabile_sospesa), 'PGTAP_R3_SOSPESA', script.fn_data_operativa(), 999.00,
-       (SELECT id FROM tmp_fatture WHERE ruolo = 'F'), r.billing_account_id,
-       (SELECT id FROM tmp_rate WHERE etichetta = 'R3'), r.stato_sospesa_id,
-       'in attesa di capire di chi e''',
-       jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
-  FROM tmp_refs r;
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+    'contabile_id', (SELECT contabile_id FROM tmp_contabile_sospesa),
+    'riferimento_ente', 'PGTAP_R3_SOSPESA',
+    'data_pagamento', script.fn_data_operativa(),
+    'importo', 999.00,
+    'fattura_id', (SELECT id FROM tmp_fatture WHERE ruolo = 'F'),
+    'billing_account_id', r.billing_account_id,
+    'scadenza_id', (SELECT id FROM tmp_rate WHERE etichetta = 'R3'),
+    'stato_id', r.stato_sospesa_id,
+    'motivo_sospeso', 'in attesa di capire di chi e''',
+    'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))))
+  FROM tmp_refs r; END $fx$;
 
 SELECT is(
   (SELECT in_lavorazione FROM pagamenti.fn_get_saldo_rata(
@@ -428,8 +455,7 @@ SELECT is(
 -- ⭐ Il caso che si sbaglia facile: togliere di mezzo una riga sospesa e' un
 --   gesto che LIBERA, e non deve incontrare il guard della capienza.
 SELECT lives_ok(
-  format($q$UPDATE pagamenti.vendite_contabili_righe SET stato_id = %s
-             WHERE riferimento_ente = 'PGTAP_R3_SOSPESA'$q$,
+  format($q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object('stato_id', %s), jsonb_build_object('riferimento_ente', 'PGTAP_R3_SOSPESA'))$q$,
          (SELECT stato_scartata_id FROM tmp_refs)),
   '16) Portare a SCARTATA una riga sospesa non e'' rifiutato'
 );

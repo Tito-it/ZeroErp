@@ -7,17 +7,19 @@
 --       pagamenti.trgfn_vendite_contabili_righe_guard_contenuto (porta 2),
 --       script.fn_get_contabile_stato_origine
 --
--- Elenco test (plan 10):
+-- Elenco test (plan 11):
 --  1) fixture: due aziende, un super admin, cinque righe miste
 --  2) ⭐ A vede le righe miste e NON le loro distinte: e' il caso
 --  3) 🔴 sotto la CHIUSA di B, A non tocca la riga registrata
---  4) ...e il messaggio non mostra il numero di una distinta che A non vede
+--  4) ⭐ dai quattro verbi la riga mista, per A, non esiste: nessun messaggio mostra il
+--     numero di una distinta che A non vede
 --  5) 🔴 sotto l'ANNULLATA di B, A non ritocca la riga
 --  6) 🔴 sotto la MANUALE VALIDATA di B, A non cambia l'importo
 --  7) il rifiuto non si allarga: sotto la BOZZA di B, A cambia l'importo
 --  8) chi vede la distinta (B) riceve lo stesso rifiuto di 3, su una riga sua (RK)
 --  9) il lettore e' SECURITY DEFINER, con il search_path fissato
 -- 10) Cleanup
+-- 11) ⭐ S-C4: il dichiarato sulla fattura di A conta le righe sotto le distinte di B
 --
 -- Scopo:
 --  - una riga contabile si vede per DUE strade (policy
@@ -31,8 +33,9 @@
 --    security, non la trovavano e TACEVANO: 3, 5 e 6 passavano. Dal
 --    2026-11-03 stato e origine si leggono con
 --    script.fn_get_contabile_stato_origine, fuori dalla RLS;
---  - il numero della distinta resta letto sotto la RLS (4): chi non la vede
---    ne legge l'id, non il codice;
+--  - il numero della distinta non arriva a chi non la vede (4): i verbi
+--    cercano la riga nel perimetro della DISTINTA e rispondono «non trovata»
+--    prima di ogni altro controllo;
 --  - 7 e 8 sono i controlli: la lettura nuova non rifiuta dove la regola non
 --    rifiuta, e non cambia il rifiuto di chi la distinta la vede.
 --  - ⚠️ si asserisce il CODICE (campo CONSTRAINT dell'eccezione), come in
@@ -47,14 +50,14 @@
 --    diventano POSTATE, sulla fattura di A: una sospesa diventerebbe da
 --    attribuire, senza fattura, e A non la vedrebbe piu'. Sotto la CHIUSA
 --    ogni ritocco e' E_RIGA_CONTABILE_DISTINTA_REGISTRATA (3, 8).
---  - ⚠️ MUTAZIONE: con i corpi precedenti 3, 5 e 6 rispondono NESSUN_RIFIUTO,
---    ma SOLO come app: il caso esiste perche' la row security nasconde la
---    distinta. Visto come app sullo scratch il 2026-11-03, prima dell'apply:
---    rossi 3, 5, 6 e 9 (la funzione non c'era), verdi gli altri.
---  - ⚠️ Da OWNER (prova pre-apply sullo scratch, 2026-11-03) 2 e 4 sono rossi
---    per costruzione e 3, 5, 6 verdi anche senza la correzione: l'owner salta
---    la row security e la distinta la vede. Il file prova la regola solo sul
---    runner applicativo, per cui e' scritto.
+--  - ⚠️ Rev 2026-12-15 (giro 3): l'app non scrive piu' sulla tabella. 3, 5,
+--    6, 7 e 8 passano da dbops.fn_pgtap_scrivi_pagamenti, che gira da
+--    proprietario: provano che i guard rifiutano, NON che leggono la distinta
+--    fuori dalla row security (quella proprieta' la tiene il 9). Il 4 passa
+--    dalla porta vera, i verbi: dalla fixture il guard leggerebbe il numero
+--    coi diritti del proprietario.
+--  - ⚠️ Da OWNER il 2 e' rosso per costruzione: l'owner salta la row security
+--    e la distinta la vede.
 -- ------------------------------------------------------------
 
 -- ⚠️ 1. TRANSAZIONE.
@@ -79,7 +82,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
 -- ⚠️ 3. VINCOLI DIFFERITI.
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(10);
+SELECT plan(11);
 
 -- ============================================================
 -- Il codice e il messaggio del rifiuto
@@ -202,14 +205,7 @@ SELECT * FROM ins;
 --   diventano POSTATE e restano sulla fattura di A.
 CREATE TEMP TABLE tmp_righe AS
 WITH ins AS (
-    INSERT INTO pagamenti.vendite_contabili_righe
-        (contabile_id, riferimento_ente, data_pagamento, importo,
-         fattura_id, billing_account_id, stato_id, motivo_sospeso, meta)
-    SELECT d.id, 'PGTAP_MISTA_' || v.et, script.fn_data_operativa(), v.importo,
-           (SELECT fattura_id FROM tmp_fattura), r.billing_account_id,
-           CASE v.stato WHEN 'ABB' THEN r.st_abbinata ELSE r.st_sospesa END,
-           CASE WHEN v.stato = 'SOS' THEN 'da capire di chi e''' END,
-           jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti), 'et', v.et)
+    SELECT nata.id, nata.meta ->> 'et' AS et
       FROM tmp_refs r
       CROSS JOIN (VALUES ('RC', 'DC', 'ABB', 30.00::numeric),
                          ('RA', 'DA', 'SOS', 20.00::numeric),
@@ -217,7 +213,18 @@ WITH ins AS (
                          ('RB', 'DB', 'ABB', 10.00::numeric),
                          ('RK', 'DC', 'ABB', 15.00::numeric)) AS v(et, dist, stato, importo)
       JOIN tmp_distinte d ON d.et = v.dist
-    RETURNING id, meta ->> 'et' AS et
+     CROSS JOIN LATERAL jsonb_populate_record(
+            NULL::pagamenti.vendite_contabili_righe,
+            dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+        'contabile_id', d.id,
+        'riferimento_ente', 'PGTAP_MISTA_' || v.et,
+        'data_pagamento', script.fn_data_operativa(),
+        'importo', v.importo,
+        'fattura_id', (SELECT fattura_id FROM tmp_fattura),
+        'billing_account_id', r.billing_account_id,
+        'stato_id', CASE v.stato WHEN 'ABB' THEN r.st_abbinata ELSE r.st_sospesa END,
+        'motivo_sospeso', CASE WHEN v.stato = 'SOS' THEN 'da capire di chi e''' END,
+        'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti), 'et', v.et)))) nata
 )
 SELECT * FROM ins;
 
@@ -252,8 +259,11 @@ SELECT ok(
 -- ============================================================
 -- Da qui nei panni di A
 -- ============================================================
-DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
-    (SELECT a_user FROM tmp_refs)); END $ctx$;
+DO $ctx$ BEGIN
+    PERFORM script.fn_pgtap_set_contesto_operatore((SELECT a_user FROM tmp_refs));
+    -- Il livello che i verbi chiedono: il rifiuto del 4 e' il perimetro, non il permesso.
+    PERFORM dbops.fn_pgtap_concedi_livello_area((SELECT a_user FROM tmp_refs), 'pagamenti', 'TUTTO');
+END $ctx$;
 
 SELECT ok(
     (SELECT count(*) = 5 FROM pagamenti.vendite_contabili_righe
@@ -264,38 +274,61 @@ SELECT ok(
 
 SELECT is(
     pg_temp.codice_rifiuto(format(
-        $q$UPDATE pagamenti.vendite_contabili_righe SET stato_id = %s, motivo_sospeso = NULL WHERE id = %s$q$,
+        $q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object(
+            'stato_id', %s,
+            'motivo_sospeso', NULL), jsonb_build_object('id', %s))$q$,
         (SELECT st_abbinata FROM tmp_refs), (SELECT id FROM tmp_righe WHERE et = 'RC'))),
     'E_RIGA_CONTABILE_DISTINTA_REGISTRATA',
-    '3) sotto la CHIUSA di B, A non tocca la riga registrata: il guard legge lo stato fuori dalla RLS');
+    '3) sotto la CHIUSA di B, A non tocca la riga registrata');
+
+-- Ogni verbo su ogni riga mista: sotto la chiusa, l'annullata, la validata e la bozza.
+CREATE TEMP TABLE tmp_verbi AS
+SELECT d.codice AS distinta, g.verbo, g.chiamata
+  FROM tmp_righe t
+  JOIN pagamenti.vendite_contabili_righe cr ON cr.id = t.id
+  JOIN tmp_distinte d ON d.id = cr.contabile_id
+ CROSS JOIN LATERAL (VALUES
+       ('modifica', format('SELECT pagamenti.fn_modifica_riga_contabile(%s, %L::jsonb)', t.id, '{"importo": 1.00}')),
+       ('abbina',   format('SELECT pagamenti.fn_abbina_riga_contabile(%s, %s)', t.id,
+                           (SELECT fattura_id FROM tmp_fattura))),
+       ('stato',    format('SELECT pagamenti.fn_cambia_stato_riga_contabile(%s, %L, %L)', t.id, 'SOSPESA', 'nota di A')),
+       ('elimina',  format('SELECT pagamenti.fn_elimina_riga_contabile(%s)', t.id))) AS g(verbo, chiamata);
 
 SELECT ok(
-    pg_temp.messaggio_rifiuto(format(
-        $q$UPDATE pagamenti.vendite_contabili_righe SET stato_id = %s, motivo_sospeso = NULL WHERE id = %s$q$,
-        (SELECT st_abbinata FROM tmp_refs), (SELECT id FROM tmp_righe WHERE et = 'RC')))
-      NOT LIKE '%' || (SELECT codice FROM tmp_distinte WHERE et = 'DC') || '%',
-    '4) ...e il messaggio non mostra il numero di una distinta che A non vede');
+    (SELECT count(*) = 20
+            AND bool_and(pg_temp.codice_rifiuto(v.chiamata) = 'E_RIGA_CONTABILE_NON_TROVATA')
+            AND bool_and(strpos(pg_temp.messaggio_rifiuto(v.chiamata), v.distinta) = 0)
+       FROM tmp_verbi v),
+    '4) dai quattro verbi la riga mista, per A, non esiste, e nessun messaggio mostra il numero della distinta');
 
 SELECT is(
     pg_temp.codice_rifiuto(format(
-        $q$UPDATE pagamenti.vendite_contabili_righe SET motivo_sospeso = 'nota di A' WHERE id = %s$q$,
+        $q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object('motivo_sospeso', 'nota di A'), jsonb_build_object('id', %s))$q$,
         (SELECT id FROM tmp_righe WHERE et = 'RA'))),
     'E_RIGA_CONTABILE_DISTINTA_ANNULLATA',
     '5) sotto l''ANNULLATA di B, A non ritocca la riga: si legge soltanto');
 
 SELECT is(
     pg_temp.codice_rifiuto(format(
-        $q$UPDATE pagamenti.vendite_contabili_righe SET importo = 41.00 WHERE id = %s$q$,
+        $q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object('importo', 41.00), jsonb_build_object('id', %s))$q$,
         (SELECT id FROM tmp_righe WHERE et = 'RV'))),
     'E_RIGA_CONTABILE_DISTINTA_VALIDATA',
-    '6) sotto la MANUALE VALIDATA di B, A non cambia l''importo: la porta 2 legge l''origine fuori dalla RLS');
+    '6) sotto la MANUALE VALIDATA di B, A non cambia l''importo');
 
 SELECT is(
     pg_temp.codice_rifiuto(format(
-        $q$UPDATE pagamenti.vendite_contabili_righe SET importo = 11.00 WHERE id = %s$q$,
+        $q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object('importo', 11.00), jsonb_build_object('id', %s))$q$,
         (SELECT id FROM tmp_righe WHERE et = 'RB'))),
     'NESSUN_RIFIUTO',
     '7) il rifiuto non si allarga: sotto la BOZZA di B, A cambia l''importo');
+
+-- Per A la distinta non c'e', ma il denaro dichiarato sulla sua fattura si': RV (40) e
+-- RB (portata a 11 dal 7). RC e RK sono registrate, RA sta sotto un'annullata.
+SELECT is(
+    (SELECT s.saldo_contabile::numeric(18,2)
+       FROM pagamenti.fn_get_saldo_fattura_contabili((SELECT fattura_id FROM tmp_fattura)) s),
+    51.00,
+    '11) il dichiarato conta anche la riga che A vede solo dalla fattura');
 
 -- ============================================================
 -- Il controllo: chi vede la distinta
@@ -305,7 +338,9 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
 
 SELECT is(
     pg_temp.codice_rifiuto(format(
-        $q$UPDATE pagamenti.vendite_contabili_righe SET stato_id = %s, motivo_sospeso = NULL WHERE id = %s$q$,
+        $q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object(
+            'stato_id', %s,
+            'motivo_sospeso', NULL), jsonb_build_object('id', %s))$q$,
         (SELECT st_abbinata FROM tmp_refs), (SELECT id FROM tmp_righe WHERE et = 'RK'))),
     'E_RIGA_CONTABILE_DISTINTA_REGISTRATA',
     '8) B, che la distinta la vede, riceve lo stesso rifiuto');

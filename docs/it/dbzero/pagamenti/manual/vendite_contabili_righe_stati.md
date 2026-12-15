@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pagamenti.vendite_contabili_righe_stati`
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -15,6 +15,7 @@
 > Approfondimento funzioni:
 >
 > * [pagamenti.trgfn_vendite_contabili_righe_guard_stato_dati](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_stato_dati) — legge `richiede_abbinamento`
+> * [pagamenti.trgfn_vendite_contabili_righe_guard_nascita](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_nascita) — legge `nascita_ammessa`
 > * [pagamenti.trgfn_vendite_contabili_righe_guard_rata](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_rata) — legge `is_postabile` per la capienza
 > * [pagamenti.fn_registra_distinta_interna](/dbzero/pagamenti/funzioni/fn_registra_distinta_interna) — porta ogni riga nel suo stato alla registrazione
 > * [pagamenti.trgfn_vendite_contabili_righe_guard_movimento](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_movimento) — legge `ha_movimento`
@@ -53,6 +54,7 @@ Gli stati a catalogo sono `IMPORTATA`, `DA_ABBINARE`, `ABBINATA`, `SOSPESA`, `SC
 | `richiede_abbinamento` | «questo stato pretende di sapere **a chi** appartiene la riga?» (vera su `ABBINATA` e `POSTATA`) |
 | `lavorata` | «qualcuno ha **guardato** questa riga?» (falsa su `IMPORTATA` e `DA_ABBINARE`, vera sugli altri) |
 | `ha_movimento` | «una riga in questo stato ha il suo **movimento**?» (vera su `POSTATA` e `DA_ATTRIBUIRE`) |
+| `nascita_ammessa` | «una riga può **nascere** qui?» (vera su `DA_ABBINARE` e `ABBINATA`; il default è falso) |
 | `codice_interno_alla_registrazione` | «in quale stato la **registrazione** porta una riga che sta qui?» (`ABBINATA` → `POSTATA`, `SOSPESA` → `DA_ATTRIBUIRE`; vuoto vuol dire che la registrazione la lascia com'è, come la `SCARTATA`) |
 
 ⭐ Le regole stanno nel catalogo e non dentro i guard che le applicano per la stessa ragione per
@@ -151,12 +153,11 @@ rifiuto chiede di ritirarlo con `obsoleto_dal`.
   seme, e ogni bandiera la legge il codice: `lavorata` accesa su `DA_ABBINARE` lascia validare una
   distinta con righe che nessuno ha guardato; `is_postabile` o `richiede_abbinamento` spostati
   cambiano che cosa si registra e che cosa si pretende da una riga; così `ha_movimento` e
-  `codice_interno_alla_registrazione`, che decidono dove la registrazione porta il denaro.
+  `codice_interno_alla_registrazione`, che decidono dove la registrazione porta il denaro, e
+  `nascita_ammessa`, che apre le nascite in uno stato.
 * **Un `codice` cambiato dal pannello si scontra col seme.** Al caricamento successivo del CSV
   il seme proverebbe a far nascere una seconda riga col codice del seme e lo stesso codice
   interno, che l'unicità di `codice_interno` rifiuta.
-* **Lo stato ritirato si usa ancora per una riga nuova.** Nessun controllo impedisce di far
-  nascere una riga in `STORNATA`.
 
 ---
 
@@ -196,6 +197,8 @@ rifiuto chiede di ritirarlo con `obsoleto_dal`.
 * 2026-12-14 — revisione pagamenti, giro 2b: nasce lo stato `DA_ATTRIBUIRE`, con la transizione
   `SOSPESA → DA_ATTRIBUIRE`; arrivano `ha_movimento` e `codice_interno_alla_registrazione`, e
   `codice_interno` diventa unico (lo pretende il riferimento della nuova colonna).
+* 2026-12-15 — revisione pagamenti, giro 3: arriva `nascita_ammessa`. Fino ad allora una riga
+  nasceva in qualunque stato senza movimento, anche in quello ritirato.
 
 ---
 

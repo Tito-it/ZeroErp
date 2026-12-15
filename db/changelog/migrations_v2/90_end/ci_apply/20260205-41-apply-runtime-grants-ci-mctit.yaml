@@ -366,6 +366,18 @@
 #   dev `90_end/20261214-23`; terza sede il blocco del provisioning; pgTAP
 #   `db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql`.
 #
+# ── ⭐ PAGAMENTI, LE RIGHE DAI VERBI (dal 2026-12-15) ────────────────────────
+#   Brief: brief-db-revisione-pagamenti §15 (giro 3)
+#   `pagamenti.vendite_contabili_righe` entra in `v_tabelle_sola_lettura_app`: le
+#   righe le scrivono i cinque verbi (fn_crea_riga_contabile,
+#   fn_modifica_riga_contabile, fn_abbina_riga_contabile,
+#   fn_cambia_stato_riga_contabile, fn_elimina_riga_contabile), il ripensamento, la
+#   chiusura dello scarto, la registrazione, il sync dei fondi e la conferma delle
+#   sistemazioni. In `v_fn_riservate` i tre building block dei verbi:
+#   `fn_prendi_riga_contabile`, `fn_get_cliente_fattura_da_abbinare`,
+#   `fn_prendi_lucchetti_fatture`. Forward su dev `90_end/20261214-88`; terza sede il
+#   blocco del provisioning; pgTAP `db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql`.
+#
 # ── ⭐ I TIPI DI TOKEN MONOUSO (dal 2026-12-14) ──────────────────────────────
 #   Brief: brief-db-revisione-anagrafiche-fix, D2 (F9, F10)
 #   `config.tipi_token_monouso` entra in `v_tabelle_sola_lettura_app`: lo
@@ -538,6 +550,12 @@ databaseChangeLog:
                   --   pagamenti.fn_posta_contabile e pagamenti.fn_ripensa_righe.
                   --   Brief: brief-db-revisione-pagamenti §14.9.3 (90_end/20261214-23).
                   'pagamenti.fn_registra_distinta_interna',
+                  -- ⭐ Dal 2026-12-15 i building block dei verbi delle righe contabili: l'app ci
+                  --   arriva dai verbi e dal ripensamento.
+                  --   Brief: brief-db-revisione-pagamenti §15.2 (90_end/20261214-88).
+                  'pagamenti.fn_prendi_riga_contabile',
+                  'pagamenti.fn_get_cliente_fattura_da_abbinare',
+                  'pagamenti.fn_prendi_lucchetti_fatture',
                   -- ⭐ Dal 2026-12-14 le funzioni interne di anagrafiche: l'app ci arriva solo
                   --   dai verbi DEFINER e dalle madri riservate. Le INVOKER, chiamate dall'app,
                   --   risponderebbero sotto la RLS; le DEFINER leggono oltre la RLS.
@@ -754,6 +772,10 @@ databaseChangeLog:
                   --   §14.2). Forward 90_end/20261213-18.
                   'pagamenti.vendite_contabili',
                   'pagamenti.vendite_contabili_lotti',
+                  -- ⭐ Dal 2026-12-15 le RIGHE della distinta: le scrivono i cinque verbi e i
+                  --   processi DEFINER (brief-db-revisione-pagamenti §15). Forward
+                  --   90_end/20261214-88.
+                  'pagamenti.vendite_contabili_righe',
                   -- ⭐ Dal 2026-12-14 i TIPI DI TOKEN MONOUSO: li possiede il CSV
                   --   (brief-db-revisione-anagrafiche-fix, D2). Forward 90_end/20261214-35.
                   'config.tipi_token_monouso'

@@ -165,22 +165,25 @@ SELECT dbops.fn_pgtap_apri_distinta(
 
 CREATE TEMP TABLE tmp_righe AS
 WITH ins AS (
-  INSERT INTO pagamenti.vendite_contabili_righe
-      (contabile_id, riferimento_ente, data_pagamento, importo,
-       fattura_id, billing_account_id, stato_id, motivo_sospeso, meta)
-  SELECT (SELECT contabile_id FROM tmp_contabile), 'PGTAP_CV_' || v.et, script.fn_data_operativa(), v.importo,
-         CASE WHEN v.et IN ('A', 'B') THEN (SELECT id FROM tmp_fattura) END,
-         CASE WHEN v.et IN ('A', 'B') THEN r.billing_account_id END,
-         CASE v.et WHEN 'A' THEN r.st_abbinata
-                   WHEN 'B' THEN r.st_sospesa
-                   WHEN 'C' THEN r.st_scartata
-                   ELSE          r.st_da_abbinare END,
-         CASE WHEN v.et = 'B' THEN 'in attesa di conferma' END,
-         jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti), 'et', v.et)
+  SELECT nata.id, nata.meta ->> 'et' AS et
     FROM tmp_refs r
     CROSS JOIN (VALUES ('A', 100.00::numeric), ('B', 30.00::numeric),
                        ('C',  20.00::numeric), ('D', 50.00::numeric)) AS v(et, importo)
-  RETURNING id, meta ->> 'et' AS et
+   CROSS JOIN LATERAL jsonb_populate_record(
+          NULL::pagamenti.vendite_contabili_righe,
+          dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+      'contabile_id', (SELECT contabile_id FROM tmp_contabile),
+      'riferimento_ente', 'PGTAP_CV_' || v.et,
+      'data_pagamento', script.fn_data_operativa(),
+      'importo', v.importo,
+      'fattura_id', CASE WHEN v.et IN ('A', 'B') THEN (SELECT id FROM tmp_fattura) END,
+      'billing_account_id', CASE WHEN v.et IN ('A', 'B') THEN r.billing_account_id END,
+      'stato_id', CASE v.et WHEN 'A' THEN r.st_abbinata
+      WHEN 'B' THEN r.st_sospesa
+      WHEN 'C' THEN r.st_scartata
+      ELSE          r.st_da_abbinare END,
+      'motivo_sospeso', CASE WHEN v.et = 'B' THEN 'in attesa di conferma' END,
+      'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti), 'et', v.et)))) nata
 )
 SELECT * FROM ins;
 
@@ -234,10 +237,9 @@ SELECT is(
 -- ============================================================
 -- 9) La sospesa E' stata guardata
 -- ============================================================
-UPDATE pagamenti.vendite_contabili_righe
-   SET stato_id = (SELECT st_sospesa FROM tmp_refs),
-       motivo_sospeso = 'da capire di chi e'''
- WHERE id = (SELECT id FROM tmp_righe WHERE et = 'D');
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object(
+    'stato_id', (SELECT st_sospesa FROM tmp_refs),
+    'motivo_sospeso', 'da capire di chi e'''), jsonb_build_object('id', (SELECT id FROM tmp_righe WHERE et = 'D'))); END $fx$;
 
 SELECT is(
   script.fn_check_contabile_validabile((SELECT contabile_id FROM tmp_contabile), NULL),
@@ -305,15 +307,16 @@ SELECT lives_ok(
 -- ⚠️ La frase della matrice, con i codici interni: e' il guard delle
 --   transizioni a parlare, non un altro.
 SELECT throws_like(
-  format($q$UPDATE pagamenti.vendite_contabili_righe SET stato_id = %s WHERE id = %s$q$,
+  format($q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object('stato_id', %s), jsonb_build_object('id', %s))$q$,
          (SELECT st_da_abbinare FROM tmp_refs), (SELECT id FROM tmp_righe WHERE et = 'A')),
   '%non puo'' passare da ABBINATA a DA_ABBINARE%',
   '14) D20-e: ABBINATA -> DA_ABBINARE e'' spenta — su una abbinata si ri-abbina, non si sgancia'
 );
 
 SELECT lives_ok(
-  format($q$UPDATE pagamenti.vendite_contabili_righe
-             SET stato_id = %s, motivo_sospeso = 'un dubbio prima di registrare' WHERE id = %s$q$,
+  format($q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object(
+      'stato_id', %s,
+      'motivo_sospeso', 'un dubbio prima di registrare'), jsonb_build_object('id', %s))$q$,
          (SELECT st_sospesa FROM tmp_refs), (SELECT id FROM tmp_righe WHERE et = 'A')),
   '15) D20-e: ABBINATA -> SOSPESA resta — una abbinata con un dubbio si parcheggia con un motivo'
 );

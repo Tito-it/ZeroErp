@@ -127,24 +127,27 @@ SELECT v.et, dbops.fn_pgtap_apri_distinta(
 
 CREATE TEMP TABLE tmp_righe AS
 WITH ins AS (
-  INSERT INTO pagamenti.vendite_contabili_righe
-      (contabile_id, riferimento_ente, data_pagamento, data_valuta, importo,
-       fattura_id, billing_account_id, stato_id, motivo_sospeso, meta)
-  SELECT (SELECT id FROM tmp_distinte WHERE et = v.dist), 'PGTAP_PRE_' || v.et,
-         script.fn_data_operativa(), script.fn_data_operativa(), v.importo,
-         CASE WHEN v.stato = 'ABB' THEN (SELECT id FROM tmp_fattura) END,
-         CASE WHEN v.stato = 'ABB' THEN r.billing_account_id END,
-         CASE v.stato WHEN 'ABB' THEN r.stato_abbinata_id
-                      WHEN 'SOS' THEN r.stato_sospesa_id
-                      ELSE r.stato_scartata_id END,
-         CASE WHEN v.stato <> 'ABB' THEN 'da capire' END,
-         jsonb_build_object('test_scope', 'pgtap_registrazione_presidi', 'et', v.et)
+  SELECT nata.id, nata.meta ->> 'et' AS et
     FROM tmp_refs r,
          (VALUES ('RA', 'R', 'ABB', 100.00),
                  ('RS', 'R', 'SOS',  30.00),
                  ('VA', 'V', 'ABB',  40.00),
                  ('VX', 'V', 'SCA',   5.00)) v(et, dist, stato, importo)
-  RETURNING id, meta ->> 'et' AS et
+   CROSS JOIN LATERAL jsonb_populate_record(
+          NULL::pagamenti.vendite_contabili_righe,
+          dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+      'contabile_id', (SELECT id FROM tmp_distinte WHERE et = v.dist),
+      'riferimento_ente', 'PGTAP_PRE_' || v.et,
+      'data_pagamento', script.fn_data_operativa(),
+      'data_valuta', script.fn_data_operativa(),
+      'importo', v.importo,
+      'fattura_id', CASE WHEN v.stato = 'ABB' THEN (SELECT id FROM tmp_fattura) END,
+      'billing_account_id', CASE WHEN v.stato = 'ABB' THEN r.billing_account_id END,
+      'stato_id', CASE v.stato WHEN 'ABB' THEN r.stato_abbinata_id
+      WHEN 'SOS' THEN r.stato_sospesa_id
+      ELSE r.stato_scartata_id END,
+      'motivo_sospeso', CASE WHEN v.stato <> 'ABB' THEN 'da capire' END,
+      'meta', jsonb_build_object('test_scope', 'pgtap_registrazione_presidi', 'et', v.et)))) nata
 )
 SELECT * FROM ins;
 
@@ -168,17 +171,21 @@ SELECT is((SELECT string_agg(et, ',' ORDER BY et) FROM tmp_movimenti), 'RA,RS',
   '1) la distinta registrata: un movimento per la abbinata e uno per la sospesa');
 
 SELECT is(dbops.fn_pgtap_codice_errore(format(
-          'UPDATE pagamenti.vendite_contabili_righe SET stato_id = %s WHERE id = %s',
+          $q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object('stato_id', %s), jsonb_build_object('id', %s))$q$,
           (SELECT stato_postata_id FROM tmp_refs), (SELECT id FROM tmp_righe WHERE et = 'VA'))),
   'E_RIGA_CONTABILE_SENZA_MOVIMENTO',
   '2) una riga che entra in POSTATA senza il suo movimento');
 
 SELECT is(dbops.fn_pgtap_codice_errore(format(
-          $q$INSERT INTO pagamenti.vendite_contabili_righe
-               (contabile_id, riferimento_ente, data_pagamento, importo, fattura_id,
-                billing_account_id, stato_id, meta)
-             VALUES (%s, 'PGTAP_PRE_NUOVA', script.fn_data_operativa(), 1.00, %s, %s, %s,
-                     jsonb_build_object('test_scope', 'pgtap_registrazione_presidi'))$q$,
+          $q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object(
+              'contabile_id', %s,
+              'riferimento_ente', 'PGTAP_PRE_NUOVA',
+              'data_pagamento', script.fn_data_operativa(),
+              'importo', 1.00,
+              'fattura_id', %s,
+              'billing_account_id', %s,
+              'stato_id', %s,
+              'meta', jsonb_build_object('test_scope', 'pgtap_registrazione_presidi')))$q$,
           (SELECT id FROM tmp_distinte WHERE et = 'Z'), (SELECT id FROM tmp_fattura),
           (SELECT billing_account_id FROM tmp_refs), (SELECT stato_postata_id FROM tmp_refs))),
   'E_RIGA_CONTABILE_SENZA_MOVIMENTO',
@@ -244,24 +251,27 @@ SELECT is(dbops.fn_pgtap_codice_errore(format(
 -- 10-12 Le colonne del verbo
 -- ============================================================
 SELECT is(dbops.fn_pgtap_codice_errore(format(
-          'UPDATE pagamenti.vendite_contabili_righe SET ripensa_riga_id = %s WHERE id = %s',
+          $q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object('ripensa_riga_id', %s), jsonb_build_object('id', %s))$q$,
           (SELECT id FROM tmp_righe WHERE et = 'VX'), (SELECT id FROM tmp_righe WHERE et = 'VA'))),
   'E_RIGA_CONTABILE_COLONNA_DEL_VERBO',
   '10) la colonna del ripensamento su una riga che c''e'': la scrive solo il ripensamento, alla nascita');
 
 SELECT is(dbops.fn_pgtap_codice_errore(format(
-          $q$INSERT INTO pagamenti.vendite_contabili_righe
-               (contabile_id, riferimento_ente, data_pagamento, importo, stato_id,
-                motivo_sospeso, esito_scarto, meta)
-             VALUES (%s, 'PGTAP_PRE_ESITO', script.fn_data_operativa(), 2.00, %s,
-                     'non nostro', 'RESTITUITA',
-                     jsonb_build_object('test_scope', 'pgtap_registrazione_presidi'))$q$,
+          $q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object(
+              'contabile_id', %s,
+              'riferimento_ente', 'PGTAP_PRE_ESITO',
+              'data_pagamento', script.fn_data_operativa(),
+              'importo', 2.00,
+              'stato_id', %s,
+              'motivo_sospeso', 'non nostro',
+              'esito_scarto', 'RESTITUITA',
+              'meta', jsonb_build_object('test_scope', 'pgtap_registrazione_presidi')))$q$,
           (SELECT id FROM tmp_distinte WHERE et = 'V'), (SELECT stato_scartata_id FROM tmp_refs))),
   'E_RIGA_CONTABILE_COLONNA_DEL_VERBO',
   '11) l''esito dello scarto non nasce con la riga');
 
 SELECT is(dbops.fn_pgtap_codice_errore(format(
-          $q$UPDATE pagamenti.vendite_contabili_righe SET esito_scarto = 'SPIEGATA' WHERE id = %s$q$,
+          $q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object('esito_scarto', 'SPIEGATA'), jsonb_build_object('id', %s))$q$,
           (SELECT id FROM tmp_righe WHERE et = 'VA'))),
   'E_RIGA_CONTABILE_COLONNA_DEL_VERBO',
   '12) l''esito dello scarto su una riga che non e'' scartata');

@@ -88,10 +88,11 @@ SELECT id AS aperta FROM ins;
 -- ============================================================
 SELECT lives_ok(
   $$
-  INSERT INTO pagamenti.vendite_contabili_righe
-    (contabile_id, importo, stato_id, meta)
-  SELECT d.aperta, 10.00, r.st_da_abbinare,
-         '{"test_scope":"pgtap_righe_contabili_guard_dati"}'::jsonb
+  SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object(
+      'contabile_id', d.aperta,
+      'importo', 10.00,
+      'stato_id', r.st_da_abbinare,
+      'meta', '{"test_scope":"pgtap_righe_contabili_guard_dati"}'::jsonb))
     FROM tmp_rcgd_dist d, tmp_rcgd r;
   $$,
   'Una riga DA_ABBINARE entra senza fattura: quello stato non pretende l''abbinamento'
@@ -102,10 +103,12 @@ SELECT lives_ok(
 -- ============================================================
 SELECT throws_ok(
   $$
-  INSERT INTO pagamenti.vendite_contabili_righe
-    (contabile_id, importo, billing_account_id, stato_id, meta)
-  SELECT d.aperta, 20.00, r.ba_id, r.st_abbinata,
-         '{"test_scope":"pgtap_righe_contabili_guard_dati"}'::jsonb
+  SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object(
+      'contabile_id', d.aperta,
+      'importo', 20.00,
+      'billing_account_id', r.ba_id,
+      'stato_id', r.st_abbinata,
+      'meta', '{"test_scope":"pgtap_righe_contabili_guard_dati"}'::jsonb))
     FROM tmp_rcgd_dist d, tmp_rcgd r;
   $$,
   'P0001',
@@ -118,10 +121,12 @@ SELECT throws_ok(
 -- ============================================================
 SELECT throws_ok(
   $$
-  INSERT INTO pagamenti.vendite_contabili_righe
-    (contabile_id, importo, fattura_id, stato_id, meta)
-  SELECT d.aperta, 30.00, r.fattura_id, r.st_abbinata,
-         '{"test_scope":"pgtap_righe_contabili_guard_dati"}'::jsonb
+  SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object(
+      'contabile_id', d.aperta,
+      'importo', 30.00,
+      'fattura_id', r.fattura_id,
+      'stato_id', r.st_abbinata,
+      'meta', '{"test_scope":"pgtap_righe_contabili_guard_dati"}'::jsonb))
     FROM tmp_rcgd_dist d, tmp_rcgd r;
   $$,
   'P0001',
@@ -135,10 +140,13 @@ SELECT throws_ok(
 -- ============================================================
 SELECT lives_ok(
   $$
-  INSERT INTO pagamenti.vendite_contabili_righe
-    (contabile_id, importo, fattura_id, billing_account_id, stato_id, meta)
-  SELECT d.aperta, 40.00, r.fattura_id, r.ba_id, r.st_abbinata,
-         '{"test_scope":"pgtap_righe_contabili_guard_dati"}'::jsonb
+  SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object(
+      'contabile_id', d.aperta,
+      'importo', 40.00,
+      'fattura_id', r.fattura_id,
+      'billing_account_id', r.ba_id,
+      'stato_id', r.st_abbinata,
+      'meta', '{"test_scope":"pgtap_righe_contabili_guard_dati"}'::jsonb))
     FROM tmp_rcgd_dist d, tmp_rcgd r;
   $$,
   'Una riga ABBINATA con fattura e cliente entra: la rata NON e'' richiesta'
@@ -153,12 +161,10 @@ SELECT lives_ok(
 --   di validare — una riga non lavorata non entra in VALIDATA. Si sospende:
 --   il test 1 resta sull'INSERT, la regola nuova ha il suo presidio in
 --   test-contabile-validabile-v1.
-UPDATE pagamenti.vendite_contabili_righe
-   SET stato_id = (SELECT id FROM pagamenti.vendite_contabili_righe_stati
-                    WHERE codice_interno = 'SOSPESA'),
-       motivo_sospeso = 'guardata, in attesa'
- WHERE contabile_id = (SELECT aperta FROM tmp_rcgd_dist)
-   AND stato_id = (SELECT st_da_abbinare FROM tmp_rcgd);
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object(
+    'stato_id', (SELECT id FROM pagamenti.vendite_contabili_righe_stati
+    WHERE codice_interno = 'SOSPESA'),
+    'motivo_sospeso', 'guardata, in attesa'), jsonb_build_object('contabile_id', (SELECT aperta FROM tmp_rcgd_dist), 'stato_id', (SELECT st_da_abbinare FROM tmp_rcgd))); END $fx$;
 
 DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
            jsonb_build_object('stato_id', (SELECT st_validata FROM tmp_rcgd)),
@@ -195,10 +201,11 @@ SELECT * FROM dbops.fn_pgtap_registra_distinta((SELECT aperta FROM tmp_rcgd_dist
 -- ============================================================
 SELECT throws_ok(
   $$
-  INSERT INTO pagamenti.vendite_contabili_righe
-    (contabile_id, importo, stato_id, meta)
-  SELECT d.aperta, 50.00, r.st_da_abbinare,
-         '{"test_scope":"pgtap_righe_contabili_guard_dati"}'::jsonb
+  SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object(
+      'contabile_id', d.aperta,
+      'importo', 50.00,
+      'stato_id', r.st_da_abbinare,
+      'meta', '{"test_scope":"pgtap_righe_contabili_guard_dati"}'::jsonb))
     FROM tmp_rcgd_dist d, tmp_rcgd r;
   $$,
   'P0001',
@@ -226,16 +233,17 @@ WITH ins0 AS (
 )
 SELECT id AS aperta2 FROM ins;
 
-INSERT INTO pagamenti.vendite_contabili_righe
-  (contabile_id, importo, stato_id, meta)
-SELECT d.aperta2, 60.00, r.st_da_abbinare,
-       '{"test_scope":"pgtap_righe_contabili_guard_dati","case":"da_spostare"}'::jsonb
-  FROM tmp_rcgd_dist2 d, tmp_rcgd r;
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+    'contabile_id', d.aperta2,
+    'importo', 60.00,
+    'stato_id', r.st_da_abbinare,
+    'meta', '{"test_scope":"pgtap_righe_contabili_guard_dati","case":"da_spostare"}'::jsonb))
+  FROM tmp_rcgd_dist2 d, tmp_rcgd r; END $fx$;
 
 SELECT throws_ok(
-  $$ UPDATE pagamenti.vendite_contabili_righe
-        SET contabile_id = (SELECT aperta FROM tmp_rcgd_dist)
-      WHERE meta ->> 'case' = 'da_spostare' $$,
+  $$ SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object('contabile_id', (SELECT aperta FROM tmp_rcgd_dist)),
+          (SELECT jsonb_build_object('id', cr.id) FROM pagamenti.vendite_contabili_righe cr
+            WHERE cr.meta ->> 'case' = 'da_spostare')) $$,
   'P0001',
   NULL,
   'Una riga non si sposta sotto una distinta chiusa'
