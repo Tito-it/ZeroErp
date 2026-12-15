@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_push_offerta_a_contratto`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -66,10 +66,14 @@ sicurezza.
 * **La rete strutturale**: gli indici unici `uq_contratti_sorgente_offerta` (su
   `vendite.contratti`) e `uq_ordini_v_sorgente_offerta` (su `vendite.ordini`) rendono
   impossibile un secondo documento vivo dello **stesso** tipo dalla stessa offerta. Non esiste
-  un vincolo strutturale incrociato fra contratti e ordini: la gara fra i due tipi la chiude il
-  controllo dei verbi, non un indice. Il controllo speculare lato ordine vive nel verbo gemello
+  un vincolo strutturale incrociato fra contratti e ordini: la gara fra i due tipi la chiudono i
+  verbi, non un indice. Il controllo speculare lato ordine vive nel verbo gemello
   `vendite.fn_genera_ordine_da_offerta`, ed è lo specchio, in scrittura, delle azioni
   disponibili sull'offerta (`script.fn_available_actions_offerta`).
+* ⭐ **I due verbi si mettono in fila sull'offerta**: tutti e due la bloccano prima di cercarne i
+  documenti vivi. Se due operatori generano insieme un contratto e un ordine (o due contratti)
+  dalla stessa offerta, il secondo aspetta il primo, vede il documento già nato e riceve l'errore
+  di dominio. Anche un cambio di stato dell'offerta aspetta che il push finisca.
 
 ---
 
@@ -113,7 +117,7 @@ sicurezza.
 Dopo i controlli e prima di inserire il contratto, il push:
 
 1. **Serializza sulla combinazione** — un lock transazionale su una chiave derivata da billing
-   account, istanza utility, utility e ambito: due operatori non possono creare contratti
+   account, istanza utility, utility e ambito, nello spazio di nomi di questo lock: due operatori non possono creare contratti
    sovrapposti nello stesso istante, senza bloccare l'intera tabella.
 2. **Rileva** la sovrapposizione con `fn_contratto_sovrapposto`, sull'ambito `COMMODITY`.
    ⚠️ Il push non valorizza l'ambito, quindi il nuovo contratto prende il default
@@ -161,6 +165,18 @@ fn_push_offerta_a_contratto
 
 ---
 
+### Test
+
+* `db/pgtap/vendite/offerte_commerciali/test_fn_push_offerta_a_contratto.sql` — il contratto in bozza, la doppia
+  invocazione, gli stati non ammessi, l'offerta che ha già un ordine.
+* `db/pgtap/vendite/offerte_commerciali/test_fn_push_offerta_successione.sql` — la sovrapposizione, con e senza
+  conferma.
+* `db/pgtap/vendite/offerte_commerciali/test-push-offerta-lucchetti-v1.sql` — il push e il verbo gemello bloccano
+  l'offerta prima di cercarne i documenti; il lock della combinazione si prende prima di cercare il contratto
+  sovrapposto.
+
+---
+
 ### Note di migrazione
 
 * 2026-05-26 — la copia include i componenti delle eccezioni e l'emittente fiscale 1:1.
@@ -173,6 +189,9 @@ fn_push_offerta_a_contratto
   `script.fn_sorgente_provenienza`), l'unicità è `uq_contratti_sorgente_offerta` sui soli
   contratti vivi, e le righe del contratto dichiarano l'eccezione d'origine
   (brief-db-sorgente-documento-e-riga).
+* 2026-12-15 — il push blocca l'offerta, come il verbo gemello. Prima la leggeva senza bloccarla: un push e una
+  generazione d'ordine insieme lasciavano un contratto e un ordine vivi dalla stessa offerta
+  (`brief-db-revisione-anagrafiche-fix`).
 
 ---
 

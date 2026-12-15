@@ -103,6 +103,7 @@ search:
 - [fn_check_versione_listino_chiudibile](manual/fn_check_versione_listino_chiudibile.md)
 - [fn_check_versione_listino_clonabile](manual/fn_check_versione_listino_clonabile.md)
 - [fn_check_versione_listino_eliminabile](manual/fn_check_versione_listino_eliminabile.md)
+- [fn_chiave_lucchetto_job_run](manual/fn_chiave_lucchetto_job_run.md) — `script.fn_chiave_lucchetto_job_run` calcola il numero del lucchetto di sessione di una **corsia**: il nome che il backend sceglie per un lavoro che non deve girare due volte insieme, per esempio `run_fatturazione_batch:immediata`.
 - [fn_cliente_dal_billing_account](manual/fn_cliente_dal_billing_account.md) — **Il cliente e la utility di un documento sono quelli del suo billing account.**
 - [fn_clone_catasto_from_parent_by_istanza](manual/fn_clone_catasto_from_parent_by_istanza.md) — (latest review 25-11-26) La funzione **`script.fn_clone_catasto_from_parent_by_istanza(p_istanza_utilities_id)`** gestisce la **clonazione** di un record catastale (`anagrafiche.catasto_unita_immobiliari`) dalla **parent_istanza** verso l’istanza corrente, tipicamente nel flusso di **subentro**.
 - [fn_codice_dominio](manual/fn_codice_dominio.md) — Dice se un errore **catturato** è un errore di dominio, e qual è il suo codice. Riceve lo SQLSTATE e il canale `CONSTRAINT` della diagnostica (`GET STACKED DIAGNOSTICS … RETURNED_SQLSTATE, CONSTRAINT_NAME`) e risponde:
@@ -211,8 +212,8 @@ search:
 - [fn_is_proprietario_tabella](manual/fn_is_proprietario_tabella.md) — (scritta il 25-09-2026)
 - [fn_is_super_admin](manual/fn_is_super_admin.md) — (latest review 20-04-2026 — filtro OPERATORE)
 - [fn_is_super_admin_account](manual/fn_is_super_admin_account.md) — (scritta il 29-09-2026)
-- [fn_job_run_end](manual/fn_job_run_end.md) — (latest review 18-06-2026 — registrazione run job headless)
-- [fn_job_run_start](manual/fn_job_run_start.md) — (latest review 18-06-2026 — registrazione run job headless)
+- [fn_job_run_end](manual/fn_job_run_end.md) — (latest review 15-12-2026 — registrazione run job headless)
+- [fn_job_run_start](manual/fn_job_run_start.md) — (latest review 15-12-2026 — registrazione run job headless)
 - [fn_list_parameters_for_user](manual/fn_list_parameters_for_user.md)
 - [fn_livello_con_tetto_area](manual/fn_livello_con_tetto_area.md) — (scritta il 04-10-2026)
 - [fn_log](manual/fn_log.md) — (rev 2026-08-21)

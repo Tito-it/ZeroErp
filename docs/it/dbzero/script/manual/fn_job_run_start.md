@@ -13,7 +13,7 @@
 
 ---
 ### 🎯 Scopo Principale
-(latest review 18-06-2026 — registrazione run job headless)
+(latest review 15-12-2026 — registrazione run job headless)
 
 La funzione **`script.fn_job_run_start`** apre un **run** nel registro generico
 [`maintenance.job_run_log`](/dbzero/maintenance/tabelle/job_run_log) per i **job
@@ -65,8 +65,9 @@ changeSet**.
 
 ### Anti-overlap (advisory lock di sessione)
 
-* Se `p_lock_key` è valorizzato, prova `pg_try_advisory_lock(classid, hashtext(p_lock_key))`
-  con `classid` fisso per i job headless (namespace separato dai lock di `fn_run_and_log`).
+* Se `p_lock_key` è valorizzato, prova `pg_try_advisory_lock` con la chiave che dà
+  [`script.fn_chiave_lucchetto_job_run`](/dbzero/script/funzioni/fn_chiave_lucchetto_job_run), la
+  stessa che usa `fn_job_run_end` per rilasciare (spazio separato dai lock di `fn_run_and_log`).
 * Lock occupato → **non aspetta**: inserisce una riga **saltata** (`saltata=true`,
   `ok` NULL, `ended_at` valorizzato, `message='skip: another run in progress'`) e ritorna
   `acquired=false`. Il chiamante salta il lavoro e **non** chiude la corsa:
@@ -78,6 +79,11 @@ changeSet**.
   **stessa** connessione) e rilasciato da `fn_job_run_end` o alla chiusura connessione
   (nessun lock orfano su crash). L'anti-overlap protegge fra **connessioni diverse** (due
   run cron); nella stessa sessione il lock è re-entrant.
+* ⛔ **Se l'apertura fallisce, il lock si rilascia subito.** Un processo che non esiste o
+  un'origine non ammessa fanno fallire la riga nuova, e un limite di tempo può annullarla: il `ROLLBACK` non toglie un lock di sessione,
+  e nessuno chiamerebbe `fn_job_run_end`. Fino al 2026-12-15 il lock restava preso per tutta la
+  vita della connessione, e le corse dalle altre connessioni risultavano saltate. Lo prova
+  `db/pgtap/maintenance/test-job-run-lucchetto-corsia-v1.sql`.
 
 ---
 

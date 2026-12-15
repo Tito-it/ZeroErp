@@ -1,6 +1,6 @@
 # Guida — Gestione Offerte commerciali
 
-> **Ultimo aggiornamento**: 9 dicembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend/frontend, DBA.
 >
@@ -540,7 +540,9 @@ l'offerta in un **ordine di vendita** one-shot (vendita puntuale).
    vincolo di unicità sulla provenienza degli ordini vivi, `uq_ordini_v_sorgente_offerta`);
 4. se l'offerta ha già generato un contratto, la generazione ordine è bloccata con
    `E_OFFERTA_CONTRATTO_GIA_GENERATO` (e, specularmente, il push a contratto su
-   un'offerta che ha già un ordine è bloccato con `E_OFFERTA_ORDINE_GIA_GENERATO`);
+   un'offerta che ha già un ordine è bloccato con `E_OFFERTA_ORDINE_GIA_GENERATO`).
+   Vale anche se due operatori partono insieme: le due generazioni si mettono in fila
+   sull'offerta, e la seconda trova il documento della prima;
 5. ogni riga dell'offerta deve poter stare in un ordine — un ordine contiene **solo
    merce** — altrimenti il pulsante è spento e la generazione è rifiutata con
    `E_DOC_RIGA_NON_AMMESSA`, che nomina l'articolo. Un'offerta di servizi si

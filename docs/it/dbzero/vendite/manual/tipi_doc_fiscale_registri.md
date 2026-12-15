@@ -12,7 +12,7 @@
 • [`vendite.fn_get_registro_id`](/dbzero/vendite/funzioni/fn_get_registro_id)
 >
 ### 🎯 Scopo Principale
-(latest review 27-01-2026)
+(latest review 15-12-2026)
 La tabella **`vendite.tipi_doc_fiscale_registri`** definisce il mapping
 **tipo documento fiscale → registro di fatturazione**, necessario per la
 numerazione e la contabilizzazione dei documenti.
@@ -107,6 +107,13 @@ sul registro, non su questa riga, quindi un indice unico non basta: lo controlla
 due guard, qui (all'inserimento o al cambio di tipo, natura o registro) e sul
 registro (al cambio di emittente o utility). Un registro di **una** utility
 accanto a quello di tutte resta ammesso: il lookup preferisce il più specifico.
+
+I due guard si mettono in fila. Quello del collegamento legge il registro
+bloccandolo: se qualcuno ne sta cambiando emittente o utility, aspetta e giudica
+sui valori nuovi. Poi tutti e due prendono lo stesso lucchetto, uno per emittente
+(`vendite.fn_chiave_lucchetto_coppia_registro`), prima di cercare chi occupa la
+coppia. Prima del 15-12-2026 il collegamento leggeva il registro senza bloccarlo,
+e due scritture insieme lasciavano due registri sulla stessa coppia.
 
 ---
 

@@ -941,7 +941,6 @@ WHERE (n.nspname, p.proname) IN (
         ('anagrafiche', 'fn_guard_riuso_credenziale_confermato'),
         ('anagrafiche', 'fn_guard_gestione_veste'),
         ('anagrafiche', 'fn_iscrizione_cliente_proposto'),
-        ('anagrafiche', 'fn_utility_aperte_iscrizione'),
         ('anagrafiche', 'fn_crea_indirizzi_operatore'),
         ('anagrafiche', 'fn_check_ba_coppia_emittente_omogenea'),
         ('anagrafiche', 'fn_aziende_dei_conti_del_soggetto'),
