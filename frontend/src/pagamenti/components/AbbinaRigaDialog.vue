@@ -204,7 +204,12 @@ const fotografia = useFotografiaDialog(() => ({ fattura: fattura.value?.id ?? nu
 
       <!-- Le rate col saldo, facoltative: il BB di dominio. `v-model` porta
            lo `scadenza_id`, ed e' tutto cio' che il verbo deve mandare. -->
-      <RataSelect ref="rataSelect" v-model="scadenzaId" :fattura-id="fattura?.id ?? null" />
+      <RataSelect
+        ref="rataSelect"
+        v-model="scadenzaId"
+        :fattura-id="fattura?.id ?? null"
+        :natura-doc-codice="fattura?.natura_doc_codice_interno ?? null"
+      />
 
       <!-- Perche' «Abbina» e' spento: la riga e' gia' cosi'. Senza questa riga
            un pulsante grigio su un form compilato si legge come un guasto. -->

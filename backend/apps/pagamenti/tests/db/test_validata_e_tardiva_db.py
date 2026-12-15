@@ -31,6 +31,7 @@ Indice test eseguiti:
 8)  RegistrazioneTests.test_una_dichiarazione_superata_e_un_rifiuto_409
 9)  RegistrazioneTests.test_sotto_una_registrata_le_righe_non_si_toccano
 9a) RipensamentoTests.test_il_ripensamento_per_intero
+9a-bis) RipensamentoTests.test_si_forza_la_sola_destinazione_senza_spazio
 9b) RipensamentoTests.test_la_superficie_delle_azioni
 9b-bis) RipensamentoTests.test_una_riga_assente_dalla_superficie_esce_spenta
 9c) RipensamentoTests.test_lo_scarto_si_chiude_una_volta
@@ -425,6 +426,53 @@ class RipensamentoTests(_DbTestCase):
         # La distinta di partenza non e' cambiata.
         self.assertEqual(dopo["data_conferma"], prima["data_conferma"])
         self.assertEqual(dopo["totale_righe"], prima["totale_righe"])
+
+    # Scopo: ⭐ R-V-2 PER INTERO: 20 sulla rata libera R2 e 40 sulla rata piena
+    #        R1. Il verbo rifiuta (409), la lettura nomina la SOLA seconda
+    #        destinazione, e forzando quella il verbo passa: la forzatura
+    #        resta scritta su lei e non sull'altra.
+    def test_si_forza_la_sola_destinazione_senza_spazio(self):
+        def _prova(cur):
+            m = _monta(cur, con_riga_da_lavorare=False)
+            cid = m["contabile_id"]
+            _valida_e_registra(cid)
+            def elenco(**seconda):
+                fattura = {"tipo": "FATTURA", "fattura_id": m["fattura_id"]}
+                return [{
+                    "contabile_riga_id": m["righe"]["S1"],
+                    "destinazioni": [
+                        {**fattura, "importo": "20.00", "scadenza_id": m["r2"]},
+                        {**fattura, "importo": "40.00", "scadenza_id": m["r1"], **seconda},
+                    ],
+                }]
+            with self.assertRaises(ServiceError) as ctx, transaction.atomic():
+                pagamenti_service.ripensa_righe(cid, {"ripensamenti": elenco(), "motivo": "x"})
+            senza_spazio = pagamenti_service.list_ripensamento_fuori_capienza(
+                cid, {"ripensamenti": elenco()}
+            )
+            forzato = elenco(forzata=True, motivo_forzatura="pagata due volte")
+            dopo = pagamenti_service.list_ripensamento_fuori_capienza(
+                cid, {"ripensamenti": forzato}
+            )
+            esito = pagamenti_service.ripensa_righe(cid, {"ripensamenti": forzato, "motivo": "x"})
+            cur.execute(
+                "SELECT scadenza_id, forzata FROM pagamenti.vendite_contabili_righe "
+                "WHERE contabile_id = %s AND scadenza_id IS NOT NULL",
+                [esito["distinta"]["id"]],
+            )
+            return m, ctx.exception.code, senza_spazio, dopo, dict(cur.fetchall())
+        m, codice, senza_spazio, dopo, forzate = self._con_operatore(_prova)
+        self.assertEqual(codice, "E_RIGA_CONTABILE_CAPIENZA_SUPERATA")
+        self.assertEqual(ErrorPolicyRegistry.resolve(codice).ui_action, "confirm_and_retry")
+        self.assertEqual(senza_spazio["count"], 1)
+        riga = senza_spazio["results"][0]
+        self.assertEqual(
+            (riga["contabile_riga_id"], riga["posizione"], riga["scadenza_id"]),
+            (m["righe"]["S1"], 2, m["r1"]),
+        )
+        self.assertEqual((riga["residuo"], riga["importo"]), (Decimal("0.00"), Decimal("40.00")))
+        self.assertEqual(dopo["count"], 0)
+        self.assertEqual(forzate, {m["r2"]: False, m["r1"]: True})
 
     # Scopo: R-G2b-12 — la superficie delle azioni arriva sulla riga: prima
     #        della registrazione «ripensa» e' spento col motivo, dopo e' acceso

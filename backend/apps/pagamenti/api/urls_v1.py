@@ -15,6 +15,7 @@ from apps.pagamenti.api.views import (
     ApiDistintaRegistra,
     ApiDistintaRighe,
     ApiDistintaRipensa,
+    ApiDistintaRipensaFuoriCapienza,
     ApiDistintaRigheDaRate,
     ApiDistintaRigheExport,
     ApiDistintaStato,
@@ -89,6 +90,12 @@ urlpatterns = [
         "distinte/<int:contabile_id>/ripensa/",
         ApiDistintaRipensa.as_view(),
         name="pagamenti-distinta-ripensa",
+    ),
+    # La lettura che lo prepara: quali destinazioni non hanno spazio (R-V-2).
+    path(
+        "distinte/<int:contabile_id>/ripensa/fuori-capienza/",
+        ApiDistintaRipensaFuoriCapienza.as_view(),
+        name="pagamenti-distinta-ripensa-fuori-capienza",
     ),
     path(
         "distinte/<int:contabile_id>/",

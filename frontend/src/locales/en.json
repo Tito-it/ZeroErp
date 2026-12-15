@@ -5355,6 +5355,8 @@
       "campo_motivo": "Why it is reconsidered",
       "campo_data_contabile": "Accounting date",
       "data_aiuto": "Empty: today's date.",
+      "senza_spazio": "These destinations do not fit their instalment, and only they are forced:",
+      "senza_spazio_voce": "{fattura} · {rata} · to allocate {importo}",
       "fatto": "Reconsidered: batch {codice}.",
       "tipo": {
         "FATTURA": "To an invoice",

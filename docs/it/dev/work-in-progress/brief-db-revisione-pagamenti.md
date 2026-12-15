@@ -2,12 +2,12 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-15
 
-**Riparte: il team BE/FE** con **R-V-2** (§14.21), e la **sessione DB** col giro 3. **R-DB-3** e la sede unica della
+**Riparte: la sessione DB** col giro 3. Il team BE/FE ha fatto **R-V-2** il 2026-12-15 (§14.19-bis): non
+gli resta niente fino alle ricadute del giro 3. **R-DB-3** e la sede unica della
 regola della capienza (`20261214-56 … -62`, §14.20 … §14.23) sono chiusi il 2026-12-15: applicati su dbdev e scratch,
 pgTAP verdi come app, doc rigenerata. Il team
 BE/FE ha fatto **R-V-1** (il contatore «Abbinate») e **R-G2b-6** (l'elenco degli incassi da risolvere) il 2026-12-15,
-committati in `f0189516b` (§14.19): le due chiavi i18n che tenevano rosso `check_i18n_keys.py` ci sono. Al team BE/FE resta
-**R-V-2**, sbloccata. I contatori delle distinte sul filo si chiamano ora `righe_abbinate` e
+committati in `f0189516b` (§14.19): le due chiavi i18n che tenevano rosso `check_i18n_keys.py` ci sono. I contatori delle distinte sul filo si chiamano ora `righe_abbinate` e
 `totale_abbinate`.
 
 Prima, il giro 2b è **chiuso**:
@@ -63,14 +63,14 @@ Le segnalazioni di codice sono 59 (§6): 58 del censimento, una ritirata nel gir
 | 7-m-ter | ✅ sessione DB | R-DB-3: la lettura che nomina le destinazioni senza spazio, e gli storni prima delle destinazioni; costruito e provato sullo scratch (2026-12-15) | §14.20, §14.21 | — |
 | 7-m-quater | ✅ Tid | `/verifica-db` (§14.22), l'apply di `20261214-56 … -62`, i pgTAP verdi come app, la doc rigenerata (2026-12-15) | §14.21 … §14.23 | 7-m-ter |
 | 7-n | ✅ team BE/FE | R-V-1: il rename del contatore e la chiave i18n (2026-12-15) | §14.15, §14.16, §14.19 | 7-m-bis |
-| 7-n-bis | team BE/FE ⏭️ | R-V-2: la forzatura sulla sola destinazione rifiutata, con l'endpoint sulla lettura | §14.15, §14.21 | 7-m-quater |
+| 7-n-bis | ✅ team BE/FE | R-V-2: la forzatura sulla sola destinazione rifiutata, con l'endpoint sulla lettura (2026-12-15) | §14.15, §14.19-bis, §14.21 | 7-m-quater |
 | 7 | sessione DB ⏭️ | Giri 3-5 di codice, uno per tema: il prossimo è il giro 3 | §9, §12.3 | 7-g |
 | 8 | sessione DB | Il giro dei metadati (COMMENT) | §7, §9 | 7 |
 | 9 | team BE/FE | Le ricadute dei giri di codice | §10 | 7 |
 
 **Decisioni aperte di Tid:** Q27, l'atto del fondo
 quando la sua riga si registra come da attribuire (§14.9.10, raccomandata (a), per il giro 4). Decise: D-R3-3 (a), una sede sola per la regola della capienza, il 2026-12-15 (§14.23), D-R3-1 (a) e D-R3-2 (a), la forma di R-DB-3, il 2026-12-15 (§14.20), D-V-1 (c) «Abbinate» e D-V-2 (b) la sola destinazione rifiutata, il 2026-12-14 (§14.15, R-DB-2, R-DB-3), il caso 14a di `test-fondi-fattura` (confermato coi pgTAP come app, 2026-12-14), D-G2b-1 (a) il 2026-12-14 (§14.12, costruita al §14.13), Q25, Q26 il 2026-12-14 (§14.9.8), Q21 … Q24 (§14.4), D-G2a-1 (§14.8).
-**Da committare:** niente. R-DB-3, D-R3-3 e la correzione di `test-porta-reset-lotto-e-fondo-v1` (§14.20 … §14.24) sono nel commit «Revisione pagamenti, R-DB-3: la capienza del ripensamento e la sua regola in una sede sola» del 2026-12-15 (`dev/db-tid`). R-V-1 e R-G2b-6 sono in `f0189516b` (2026-12-15). R-DB-1, R-DB-2, R-DB-4 e la correzione della CI da zero (§14.16 … §14.18) sono nel commit «Revisione pagamenti: R-DB-1, R-DB-2, R-DB-4 e la CI da zero» del 2026-12-14 (`dev/db-tid`). Il giro 2b è nel commit `4295838f0`, il lavoro BE/FE dei giri 1, 2a e 2b in `e45938e6d` (merge #464). Il disegno del giro 2 e il giro 2a sono nel commit «Revisione pagamenti, giro 2a» del
+**Da committare:** niente. R-V-2 (§14.19-bis) è nel commit «Revisione pagamenti, R-V-2: si forza la sola destinazione senza spazio» del 2026-12-15 (`dev/backend-tid`). R-DB-3, D-R3-3 e la correzione di `test-porta-reset-lotto-e-fondo-v1` (§14.20 … §14.24) sono nel commit «Revisione pagamenti, R-DB-3: la capienza del ripensamento e la sua regola in una sede sola» del 2026-12-15 (`dev/db-tid`). R-V-1 e R-G2b-6 sono in `f0189516b` (2026-12-15). R-DB-1, R-DB-2, R-DB-4 e la correzione della CI da zero (§14.16 … §14.18) sono nel commit «Revisione pagamenti: R-DB-1, R-DB-2, R-DB-4 e la CI da zero» del 2026-12-14 (`dev/db-tid`). Il giro 2b è nel commit `4295838f0`, il lavoro BE/FE dei giri 1, 2a e 2b in `e45938e6d` (merge #464). Il disegno del giro 2 e il giro 2a sono nel commit «Revisione pagamenti, giro 2a» del
 2026-12-14 (`dev/db-tid`). Il giro 1 col §10.3 e il §13 è nel commit «Revisione pagamenti, giro 1» del
 2026-12-14 (`dev/db-tid`). Il giro 0 è nel commit `654ebda46`, la rilettura e le decisioni in `d39b954bf`, la
 risposta del team BE/FE in `3e6e50486`.
@@ -2351,6 +2351,41 @@ in it/en.
 `gen_seed_lista.py --verifica-ordinamento` a posto. Frontend: vitest di pagamenti, rotte e menu, eslint, oxlint,
 `check_i18n_keys.py` e la build. Spec nuovo `IncassiDaRisolvereSearchTable.spec.js` sulla giuntura fra la riga
 dell'elenco e i dialoghi. **Non fatta:** la prova a video con un operatore.
+
+### 14.19-bis La risposta del team BE/FE: R-V-2 (2026-12-15)
+
+**Guide verificate** (`guide_coinvolte.py`): `gestione-dei-pagamenti` **coerente** («si forzano solo quelle che non ci
+stanno»).
+
+**Backend.** `POST /api/v1/pagamenti/distinte/{id}/ripensa/fuori-capienza/` su `fn_get_ripensamento_fuori_capienza`: una
+lettura che viaggia in POST, senza `Idempotency-Key`, con `registra_distinta`. L'elenco passa dallo stesso lettore di
+`ripensa/`, così la `posizione` è quella del verbo. Risposta `{count, results}`; `motivo` e `data_contabile` si rifiutano.
+
+**Frontend** (`RipensaRigaDialog.vue`). Sul 409 confermabile si chiede l'elenco, si mostrano le destinazioni senza spazio
+(documento, rata col residuo, importo) e `forzata` e `motivo_forzatura` vanno solo su quelle. Inoltre:
+
+* elenco vuoto: si ripete **una** volta senza forzare; se il verbo rifiuta ancora, si mostra il messaggio e ci si ferma;
+* elenco non letto: non si offre di forzare;
+* un 409 nuovo alla conferma rilegge l'elenco, sempre da quello senza forzature;
+* toccare le destinazioni fa decadere la domanda: sono nominate per posizione, e togliendone una la forzatura finirebbe
+  sulla vicina. Se succede a chiamata in volo, il rifiuto si mostra lo stesso.
+
+**Revisione** (`/verifica`, 2026-12-15). Corretti nel dialogo, coi loro test:
+
+* elenco vuoto e ripetizione fallita per un'altra ragione (rete, 400): il pulsante restava spento senza una domanda a
+  video;
+* destinazioni cambiate a chiamata in volo: il 409 spariva senza un messaggio;
+* la voce nominava la fattura con un numero composto dal frontend: ora `numero_documento`, come il campo sopra;
+* la tendina delle rate non riceveva la natura del documento: su una nota di credito il residuo si leggeva «di troppo»
+  invece di «da rimborsare». Corretto anche in `AbbinaRigaDialog`, che
+  aveva lo stesso difetto (ok Tid; spec nuovo `AbbinaRigaDialog.spec.js`, 2 casi).
+
+Trovato da Tid nella suite: la lista `pagamenti.incassi_da_risolvere` (R-G2b-6) cercava già col building block, ma non era
+registrata in `test_ricerca_full_seed._RICERCHE`. Aggiunta.
+
+**Prova.** `apps.pagamenti` col DB vero, 298 verdi. Il caso nuovo costruisce 20 sulla rata libera e 40 su quella piena: 409,
+la lettura nomina la sola seconda, e in tabella `forzata` è vera solo su quella. Vitest di `pagamenti` verde, con lo spec
+nuovo `RipensaRigaDialog.spec.js` (11 casi). **Non fatta:** la prova a video con un operatore.
 
 ### 14.20 R-DB-3: il disegno, e un difetto nell'ordine degli storni (2026-12-15)
 

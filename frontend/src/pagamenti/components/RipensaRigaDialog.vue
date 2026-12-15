@@ -22,7 +22,12 @@
 // 🔴 IL DOPPIO TEMPO DELLA CAPIENZA, come nell'abbinamento: il primo
 //    tentativo parte SENZA forzatura. Se una rata non ha spazio il database
 //    rifiuta con i numeri; solo allora si chiede il motivo e si ripete con
-//    `forzata` sulle destinazioni FATTURA (`useForzaturaConfermata`).
+//    `forzata` (`useForzaturaConfermata`).
+// ⭐ SI FORZA LA SOLA DESTINAZIONE SENZA SPAZIO (R-V-2, D-V-2 (b)): la
+//    forzatura resta scritta come dichiarazione su un'imputazione precisa, e
+//    dove non e' servita direbbe il falso. Il 409 non dice quale abbia
+//    rifiutato: lo si CHIEDE (`listRipensamentoFuoriCapienza`), si mostra, e
+//    si forza quella. ⛔ Elenco non letto = non si forza niente.
 //
 // ⭐ La key del GESTO (`useChiaveGesto`): il ripensamento scrive movimenti, e
 //    un reinvio dopo un timeout deve ricevere l'esito del primo.
@@ -40,12 +45,14 @@ import AppDialog from '../../core/components/AppDialog.vue'
 import FatturaLookup from '../../vendite/components/FatturaLookup.vue'
 import { useChiaveGesto } from '../../core/composables/useChiaveGesto'
 import { useFotografiaDialog } from '../../core/composables/useFotografiaDialog'
+import { useApiHandler } from '../../core/composables/useApiHandler'
 import { useForzaturaConfermata } from '../../core/composables/useForzaturaConfermata'
 import { useNotify } from '../../core/composables/useNotify'
 import { DATE_FORMAT, MANAGE_ICONS } from '../../core/constants'
 import { displayDate, toDateStringOrNull } from '../../core/utils/date'
 import { formatCurrency } from '../../core/utils/format'
-import { forzaturaConMotivo, ripensaRighe } from '../api/pagamenti'
+import { forzaturaConMotivo, listRipensamentoFuoriCapienza, ripensaRighe } from '../api/pagamenti'
+import { useEtichettePagamenti } from '../etichette'
 import { DESTINAZIONE_RIPENSAMENTO, TIPI_DESTINAZIONE_RIPENSAMENTO } from '../vocabolari'
 import RataSelect from './RataSelect.vue'
 
@@ -60,12 +67,17 @@ const emit = defineEmits(['update:visible', 'ripensata'])
 const { t } = useI18n()
 const notify = useNotify()
 const { esegui, conferma, annulla, richiestaConferma, loading, campiErrati } = useForzaturaConfermata()
+const { execute: leggi, loading: lettura } = useApiHandler()
+const { rata: etichettaRata } = useEtichettePagamenti()
 const gesto = useChiaveGesto()
 
 const motivo = ref('')
 const dataContabile = ref(null)
 const motivoForzatura = ref('')
 const destinazioni = ref([])
+// Le destinazioni che il database ha nominato senza spazio, per l'ultima
+// domanda. Vuoto = niente da forzare.
+const fuoriCapienza = ref([])
 // Un contatore per le chiavi del `v-for`: l'indice non basta, togliere una
 // destinazione in mezzo sposterebbe lo stato delle `RataSelect` sulla vicina.
 let prossimaChiave = 0
@@ -115,15 +127,55 @@ function reset() {
   dataContabile.value = null
   motivoForzatura.value = ''
   destinazioni.value = [nuovaDestinazione(DESTINAZIONE_RIPENSAMENTO.FATTURA, importoRiga.value)]
-  annulla()
+  rinuncia()
   gesto.azzera()
 }
 watch(() => props.visible, (v) => { if (v) reset() })
 
+// Scopo: la domanda in sospeso decade, con le destinazioni che nominava.
+function rinuncia() {
+  fuoriCapienza.value = []
+  annulla()
+}
+
+// Che cosa va dove, per VALORE (della fattura l'id: il lookup la riemette come
+// oggetto nuovo). La `chiave` distingue due aperture del dialogo.
+const improntaDestinazioni = computed(() => JSON.stringify(
+  destinazioni.value.map((d) => [d.chiave, d.tipo, d.importo, d.fattura?.id ?? null, d.scadenzaId]),
+))
+// 🔴 Toccare le destinazioni fa DECADERE la domanda: il database le ha nominate
+//    per POSIZIONE, e togliendone una la forzatura finirebbe sulla vicina.
+watch(improntaDestinazioni, () => { if (richiestaConferma.value) rinuncia() })
+
+// La domanda si mostra quando si sa QUALI destinazioni riguarda.
+const domanda = computed(() => (fuoriCapienza.value.length ? richiestaConferma.value : null))
+
+// Scopo: la destinazione nominata dal database, a parole: documento, rata col
+//        residuo, importo che non ci sta.
+// ⭐ Il documento si chiama come nel campo sopra (`numero_documento`, composto
+//    dal DB, e lo stesso ripiego di `FatturaLookup`): due nomi per la stessa
+//    fattura nello stesso dialogo farebbero cercare quale sia.
+const righeFuoriCapienza = computed(() => fuoriCapienza.value.map((v) => {
+  const f = destinazioni.value[v.posizione - 1]?.fattura
+  return {
+    posizione: v.posizione,
+    testo: t('pagamenti.ripensa.senza_spazio_voce', {
+      fattura: f?.numero_documento || t('fattura_lookup.senza_numero'),
+      rata: etichettaRata({
+        numero_rata: v.numero_rata,
+        data_scadenza: v.data_scadenza,
+        residuo: v.residuo,
+        natura_doc_codice_interno: f?.natura_doc_codice_interno,
+      }),
+      importo: formatCurrency(v.importo),
+    }),
+  }
+}))
+
 // Scopo: una destinazione nella forma del verbo, con le sole chiavi del tipo.
 // ⚠️ `extra` (la forzatura del secondo tempo) va SOLO sulle FATTURA: le altre
 //    destinazioni non la conoscono e il backend la rifiuterebbe come chiave.
-function destinazionePerIlVerbo(d, extra) {
+function destinazionePerIlVerbo(d, extra = {}) {
   const base = { tipo: d.tipo, importo: d.importo }
   if (d.tipo === DESTINAZIONE_RIPENSAMENTO.FATTURA) {
     return {
@@ -139,13 +191,22 @@ function destinazionePerIlVerbo(d, extra) {
   return base
 }
 
+// Scopo: l'elenco che ricevono il verbo e la lettura della capienza. La
+//        forzatura va sulle sole posizioni nominate (`fuoriCapienza`, da 1).
+function ripensamenti(forzatura = {}) {
+  const senzaSpazio = new Set(fuoriCapienza.value.map((v) => v.posizione))
+  return [{
+    contabile_riga_id: props.riga.id,
+    destinazioni: destinazioni.value.map(
+      (d, i) => destinazionePerIlVerbo(d, senzaSpazio.has(i + 1) ? forzatura : {}),
+    ),
+  }]
+}
+
 async function onRipensa() {
-  const chiamata = (extra) => {
+  const chiamata = (forzatura) => {
     const payload = {
-      ripensamenti: [{
-        contabile_riga_id: props.riga.id,
-        destinazioni: destinazioni.value.map((d) => destinazionePerIlVerbo(d, extra)),
-      }],
+      ripensamenti: ripensamenti(forzatura),
       motivo: motivo.value.trim(),
       ...(dataContabile.value ? { data_contabile: toDateStringOrNull(dataContabile.value) } : {}),
     }
@@ -154,18 +215,73 @@ async function onRipensa() {
       (config) => ripensaRighe(props.contabileId, payload, config),
     )
   }
-  chiudiConEsito(await esegui(chiamata))
+  await tenta(() => esegui(chiamata))
 }
 
 // Scopo: secondo tempo — con la forzatura e il suo motivo.
 async function onConferma() {
-  chiudiConEsito(await conferma(forzaturaConMotivo(motivoForzatura.value.trim() || null)))
+  await tenta(() => conferma(forzaturaConMotivo(motivoForzatura.value.trim() || null)))
+}
+
+// Scopo: un tentativo del verbo e, se il database fa una domanda NUOVA, la
+//        lettura delle destinazioni che riguarda.
+// ⭐ La lettura parte SEMPRE dall'elenco senza forzature: se i dati sono
+//    cambiati fra un tempo e l'altro, chi non ne ha piu' bisogno ne esce.
+// ⭐ Elenco vuoto = lo spazio si e' liberato nel frattempo: si ripete UNA volta
+//    senza forzare. Se il database rifiuta ancora, lo si dice e ci si ferma.
+// ⚠️ Dopo ogni attesa si ricontrolla che il dialogo sia aperto sulle stesse
+//    destinazioni e sulla stessa domanda: altrimenti la risposta parla di un
+//    altro elenco, e la ripetizione scriverebbe dopo che l'operatore e' uscito.
+//    Il rifiuto pero' si dice: la domanda che lo mostrava non c'e' piu'.
+async function tenta(tentativo, ripetuto = false) {
+  const domandaDiPrima = richiestaConferma.value
+  const impronta = improntaDestinazioni.value
+  const risposta = await tentativo()
+  if (risposta !== null) {
+    chiudiConEsito(risposta)
+    return
+  }
+  const nuova = richiestaConferma.value
+  if (nuova === null || nuova === domandaDiPrima) {
+    // Un rifiuto vero: il toast l'ha gia' mostrato. La domanda di prima resta
+    // se e' a video; senza destinazioni nominate (la ripetizione senza forzare)
+    // non si vede, e terrebbe spento il pulsante.
+    if (!fuoriCapienza.value.length) rinuncia()
+    return
+  }
+
+  fuoriCapienza.value = []
+  const ancoraQuelle = () => props.visible
+    && richiestaConferma.value === nuova
+    && improntaDestinazioni.value === impronta
+  const elenco = ancoraQuelle()
+    ? await leggi(() => listRipensamentoFuoriCapienza(props.contabileId, ripensamenti()))
+    : null
+  if (!ancoraQuelle()) {
+    if (props.visible) notify.error(nuova.messaggio)
+    rinuncia()
+    return
+  }
+  // Non letto: l'errore della lettura e' gia' a video.
+  if (elenco === null) {
+    rinuncia()
+    return
+  }
+  if (elenco.results.length) {
+    fuoriCapienza.value = elenco.results
+    return
+  }
+  if (ripetuto) {
+    notify.error(nuova.messaggio)
+    rinuncia()
+    return
+  }
+  await tenta(() => conferma({}), true)
 }
 
 // ⭐ Il toast NOMINA la distinta nuova: e' li' che il ripensamento e' scritto,
 //    e senza il codice nessuno la ritrova.
 function chiudiConEsito(risposta) {
-  if (risposta === null || risposta === undefined) return
   notify.success(t('pagamenti.ripensa.fatto', {
     codice: risposta.esito?.distinta_codice ?? risposta.distinta?.codice ?? '',
   }))
@@ -187,7 +303,7 @@ const fotografia = useFotografiaDialog(() => ({
     :visible="visible"
     :header="t('pagamenti.ripensa.titolo')"
     width="lg"
-    :loading="loading"
+    :loading="loading || lettura"
     :save-disabled="!canSave || richiestaConferma !== null"
     :save-label="t('pagamenti.ripensa.conferma')"
     save-severity="danger"
@@ -247,7 +363,11 @@ const fotografia = useFotografiaDialog(() => ({
             <label>{{ t('pagamenti.abbina.campo_fattura') }}</label>
             <FatturaLookup v-model="d.fattura" />
           </div>
-          <RataSelect v-model="d.scadenzaId" :fattura-id="d.fattura?.id ?? null" />
+          <RataSelect
+            v-model="d.scadenzaId"
+            :fattura-id="d.fattura?.id ?? null"
+            :natura-doc-codice="d.fattura?.natura_doc_codice_interno ?? null"
+          />
         </template>
         <div v-else-if="d.tipo === DESTINAZIONE_RIPENSAMENTO.DA_ATTRIBUIRE" class="form-field">
           <label>{{ t('pagamenti.ripensa.campo_motivo_da_attribuire') }}</label>
@@ -304,11 +424,18 @@ const fotografia = useFotografiaDialog(() => ({
       </div>
 
       <!-- ══ Il secondo tempo: la capienza non basta ══ — il messaggio arriva
-           dal DATABASE coi suoi numeri. -->
-      <template v-if="richiestaConferma">
+           dal DATABASE coi suoi numeri, e le destinazioni che si forzano
+           sono quelle che ha nominato lui. -->
+      <template v-if="domanda">
         <Message severity="warn" :closable="false">
-          {{ richiestaConferma.messaggio }}
+          {{ domanda.messaggio }}
         </Message>
+        <div>
+          <span>{{ t('pagamenti.ripensa.senza_spazio') }}</span>
+          <ul>
+            <li v-for="r in righeFuoriCapienza" :key="r.posizione">{{ r.testo }}</li>
+          </ul>
+        </div>
         <div class="form-field">
           <label>{{ t('pagamenti.abbina.campo_motivo') }}</label>
           <Textarea v-model="motivoForzatura" rows="2" auto-resize />
@@ -317,7 +444,7 @@ const fotografia = useFotografiaDialog(() => ({
       </template>
     </div>
 
-    <template v-if="richiestaConferma" #footer>
+    <template v-if="domanda" #footer>
       <div class="app-form-footer">
         <Tag severity="warn" :value="t('pagamenti.abbina.forzatura_resta_scritta')" />
         <Button
@@ -325,7 +452,7 @@ const fotografia = useFotografiaDialog(() => ({
           size="small"
           :label="t('common.cancel')"
           :icon="MANAGE_ICONS.BACK"
-          @click="annulla"
+          @click="rinuncia"
         />
         <Button
           size="small"

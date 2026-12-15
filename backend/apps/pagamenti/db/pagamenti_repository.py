@@ -55,6 +55,7 @@ from apps.core.db.sql_write_helpers import (
 from apps.core.services.error_manager import ErrorManager
 from apps.core.services.system_context import connection_role_bypasses_rls
 from apps.pagamenti.types import (
+    DestinazioneFuoriCapienzaRow,
     DistintaDettaglioRow,
     DistintaRow,
     RicevutaPosting,
@@ -897,8 +898,10 @@ _COLONNE_RIGA_AGGIORNABILI = frozenset(
 #    cifre oltre la quindicesima. ⭐ Il modulo `json` non sa emettere un numero
 #    da un tipo suo, quindi la forma si compone qui: le stringhe passano da
 #    `json.dumps`, che le quota e le scappa.
-# ⚠️ Il solo `pagamenti.fn_ripensa_righe` lo chiede oggi: al secondo verbo che
-#    vuole numeri in un jsonb diventa un building block di `sql_write_helpers`.
+# ⚠️ Lo chiedono `pagamenti.fn_ripensa_righe` e la lettura che lo prepara
+#    (`fn_get_ripensamento_fuori_capienza`), con lo STESSO elenco: al primo
+#    chiamante fuori da questo modulo diventa un building block di
+#    `sql_write_helpers`.
 def _json_con_numeri(valore: Any) -> str:
     if isinstance(valore, dict):
         return "{" + ", ".join(
@@ -2580,6 +2583,34 @@ class PagamentiRepository:
             function_name=f"{_FN}.ripensa_righe",
         )
         return rows[0]  # type: ignore[return-value]
+
+    # Scopo: Quali destinazioni di un ripensamento NON trovano spazio sulla loro
+    #        rata (R-V-2): riceve lo stesso elenco di `ripensa_righe` e non
+    #        scrive niente. Serve dopo il 409 della capienza, che dice i numeri
+    #        ma non quale destinazione: si forzano solo quelle nominate qui.
+    # ⭐ L'ordine e' quello del database (riga, posizione): e' l'ordine in cui
+    #    il verbo le scrive, e ogni residuo conta le precedenti.
+    # ⚠️ Vuoto = nessuna destinazione senza spazio, NON «il ripensamento passa»:
+    #    cio' che non torna per un'altra ragione la funzione lo salta, e a
+    #    rifiutarlo e' il verbo.
+    def list_ripensamento_fuori_capienza(
+        self,
+        *,
+        contabile_id: int,
+        ripensamenti: list[dict[str, Any]],
+    ) -> list[DestinazioneFuoriCapienzaRow]:
+        self._guard_canale_sistema("list_ripensamento_fuori_capienza")
+        sql = """
+            SELECT contabile_riga_id, posizione, fattura_id, scadenza_id,
+                   numero_rata, data_scadenza, residuo, importo
+              FROM pagamenti.fn_get_ripensamento_fuori_capienza(
+                   p_contabile_id := %s,
+                   p_ripensamenti := %s::jsonb
+              )
+        """
+        with connection.cursor() as cursor:
+            cursor.execute(sql, [int(contabile_id), _json_con_numeri(ripensamenti)])
+            return rows_to_list(cursor)  # type: ignore[return-value]
 
     # Scopo: CHIUDE LO SCARTO di una riga scartata sotto una distinta
     #        registrata (R-G2b-5): il denaro che non era nostro e' stato

@@ -649,6 +649,18 @@ class ApiDistintaRegistra(DomainAPIView):
         return handle_post_json(request, handler=_handler, require_idempotency_key=True)
 
 
+# La riga dell'elenco dei ripensamenti, una per il verbo e per la lettura che
+# lo prepara: ricevono lo stesso elenco. ⚠️ Una classe e non un
+# `inline_serializer` per endpoint: due con lo stesso nome sono due componenti
+# che si scontrano nello schema OpenAPI.
+class PagamentiRipensamentoRiga(serializers.Serializer):
+    contabile_riga_id = serializers.IntegerField()
+    # Ogni destinazione: `tipo` FATTURA (importo, fattura_id, scadenza_id,
+    # forzata, motivo_forzatura) | DA_ATTRIBUIRE (importo, motivo) |
+    # NON_NOSTRA (importo). La somma e' l'importo della riga.
+    destinazioni = serializers.ListField(child=serializers.DictField())
+
+
 class ApiDistintaRipensa(DomainAPIView):
     """POST /api/v1/pagamenti/distinte/<id>/ripensa/ — righe registrate che si ripensano."""
 
@@ -665,22 +677,7 @@ class ApiDistintaRipensa(DomainAPIView):
         request=inline_serializer(
             name="PagamentiDistintaRipensa",
             fields={
-                "ripensamenti": serializers.ListField(
-                    child=inline_serializer(
-                        name="PagamentiRipensamentoRiga",
-                        fields={
-                            "contabile_riga_id": serializers.IntegerField(),
-                            # Ogni destinazione: `tipo` FATTURA (importo,
-                            # fattura_id, scadenza_id, forzata,
-                            # motivo_forzatura) | DA_ATTRIBUIRE (importo,
-                            # motivo) | NON_NOSTRA (importo). La somma e'
-                            # l'importo della riga.
-                            "destinazioni": serializers.ListField(
-                                child=serializers.DictField()
-                            ),
-                        },
-                    ),
-                ),
+                "ripensamenti": serializers.ListField(child=PagamentiRipensamentoRiga()),
                 "motivo": serializers.CharField(),
                 "data_contabile": serializers.DateField(required=False),
             },
@@ -692,12 +689,44 @@ class ApiDistintaRipensa(DomainAPIView):
     #        nuova con lo storno e le destinazioni vere e la registra.
     # ⚠️ La risposta porta l'esito e la distinta NUOVA (`CHIUSA`).
     # 🔴 Il doppio tempo della capienza passa intatto su una destinazione
-    #    FATTURA: 409 `confirm_and_retry`, poi `forzata = true`.
+    #    FATTURA: 409 `confirm_and_retry`, poi `forzata = true` sulle sole
+    #    destinazioni che `ripensa/fuori-capienza/` nomina.
     def post(self, request: Request, contabile_id: int) -> JsonResponse:
         def _handler(payload: dict[str, Any]) -> dict[str, Any]:
             return pagamenti_service.ripensa_righe(contabile_id, dict(payload))
 
         return handle_post_json(request, handler=_handler, require_idempotency_key=True)
+
+
+class ApiDistintaRipensaFuoriCapienza(DomainAPIView):
+    """POST /api/v1/pagamenti/distinte/<id>/ripensa/fuori-capienza/ — quali destinazioni non hanno spazio."""
+
+    area_funzionale = AREA
+    # Lo stesso cancello del gesto che prepara, ed e' anche quello che la
+    # funzione del database chiede.
+    post_permission = "registra_distinta"
+    # Una LETTURA che viaggia in POST (l'elenco non sta in una query string):
+    # niente `Idempotency-Key`.
+    post_accesso = "view"
+
+    @extend_schema(
+        operation_id="pagamenti_distinta_ripensa_fuori_capienza",
+        request=inline_serializer(
+            name="PagamentiDistintaRipensaFuoriCapienza",
+            fields={"ripensamenti": serializers.ListField(child=PagamentiRipensamentoRiga())},
+        ),
+        responses={200: _RISPOSTA_GENERICA},
+    )
+    # Scopo: Le destinazioni di un ripensamento che non trovano spazio sulla
+    #        loro rata (R-V-2). Si chiama dopo il 409 `confirm_and_retry` di
+    #        `ripensa/`, e si forzano SOLO quelle nominate.
+    def post(self, request: Request, contabile_id: int) -> JsonResponse:
+        def _handler(payload: dict[str, Any]) -> dict[str, Any]:
+            return pagamenti_service.list_ripensamento_fuori_capienza(
+                contabile_id, dict(payload)
+            )
+
+        return handle_post_json(request, handler=_handler)
 
 
 # ══════════════════════════════════════════════════════════════════
