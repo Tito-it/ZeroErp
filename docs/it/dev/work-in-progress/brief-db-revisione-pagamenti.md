@@ -5,7 +5,8 @@
 **Riparte: il team BE/FE** con R-G3-1 … R-G3-10 (§15.6). Il giro 3, le righe sui verbi (`20261214-70 … -90`), è **chiuso
 il 2026-12-15**: deciso Q28 (a), costruito, `/verifica-db` eseguita con **D-G3-1 (a)** e **D-G3-2 (a)** costruite (§15.9),
 applicato su dbdev e scratch, pgTAP verdi come app, doc rigenerata (Tid, §15.8). ⚠️ Le scritture dirette del BE sulle righe
-ricevono già «permesso negato», finché non passano ai verbi. **La sessione DB** riparte col giro 4. Il team BE/FE ha
+ricevono già «permesso negato», finché non passano ai verbi. **La sessione DB** riparte col giro 4: la rilettura critica è
+fatta (§16), D-G4-1 (a) e D-G4-2 (a) sono decise; lo sviluppo aspetta il via di Tid. Il team BE/FE ha
 fatto **R-V-2** il 2026-12-15 (§14.19-bis). **R-DB-3** e la sede unica della
 regola della capienza (`20261214-56 … -62`, §14.20 … §14.23) sono chiusi il 2026-12-15: applicati su dbdev e scratch,
 pgTAP verdi come app, doc rigenerata. Il team
@@ -73,12 +74,14 @@ Le segnalazioni di codice sono 59 (§6): 58 del censimento, una ritirata nel gir
 | 7-q-ter | ✅ Tid, sessione DB | D-G3-1 (a) e D-G3-2 (a) decise, costruite e provate sullo scratch: la check di «correggi» (2026-12-15) | §15.9 | 7-q-bis |
 | 7-r | ✅ Tid | L'apply di `20261214-70 … -90` coi CSV, i pgTAP verdi come app, la doc rigenerata (2026-12-15) | §15.8, §15.9 | 7-q-ter |
 | 7-s | team BE/FE ⏭️ | Le righe sui verbi, R-G3-1 … R-G3-10 | §15.6 | 7-r |
-| 7 | sessione DB | Giri 4-5 di codice, uno per tema: il prossimo è il giro 4 | §9, §12.3 | 7-r |
+| 7-t | ✅ sessione DB | Rilettura critica del giro 4 sul codice di oggi: tre correzioni proposte al §6.4 non bastano (2026-12-15) | §16 | 7-r |
+| 7-u | **Tid** ⏭️ | Il via al giro 4, con la divisione in 4a e 4b (D-G4-1 (a) e D-G4-2 (a) decise il 2026-12-15) | §16.3, §16.4 | 7-t |
+| 7 | sessione DB | Giri 4-5 di codice, uno per tema: il prossimo è il giro 4 | §9, §12.3, §16 | 7-u |
 | 8 | sessione DB | Il giro dei metadati (COMMENT) | §7, §9 | 7 |
 | 9 | team BE/FE | Le ricadute dei giri di codice | §10 | 7 |
 
-**Decisioni aperte di Tid:** nessuna. Decise: D-G3-1 (a), «Correggi» ha la sua check e le sue colonne, e D-G3-2 (a), i fatti di una riga arrivata da un file non si correggono, il 2026-12-15 (§15.9), Q28 (a), le righe di una distinta generata non si lavorano a mano, che chiude anche Q27, il 2026-12-15 (§15.5), D-R3-3 (a), una sede sola per la regola della capienza, il 2026-12-15 (§14.23), D-R3-1 (a) e D-R3-2 (a), la forma di R-DB-3, il 2026-12-15 (§14.20), D-V-1 (c) «Abbinate» e D-V-2 (b) la sola destinazione rifiutata, il 2026-12-14 (§14.15, R-DB-2, R-DB-3), il caso 14a di `test-fondi-fattura` (confermato coi pgTAP come app, 2026-12-14), D-G2b-1 (a) il 2026-12-14 (§14.12, costruita al §14.13), Q25, Q26 il 2026-12-14 (§14.9.8), Q21 … Q24 (§14.4), D-G2a-1 (§14.8).
-**Da committare:** niente. Il giro 3 (§15) è nel commit «Revisione pagamenti, giro 3: le righe contabili si scrivono dai verbi» del 2026-12-15 (`dev/db-tid`). R-V-2 (§14.19-bis) è nel commit «Revisione pagamenti, R-V-2: si forza la sola destinazione senza spazio» del 2026-12-15 (`dev/backend-tid`). R-DB-3, D-R3-3 e la correzione di `test-porta-reset-lotto-e-fondo-v1` (§14.20 … §14.24) sono nel commit «Revisione pagamenti, R-DB-3: la capienza del ripensamento e la sua regola in una sede sola» del 2026-12-15 (`dev/db-tid`). R-V-1 e R-G2b-6 sono in `f0189516b` (2026-12-15). R-DB-1, R-DB-2, R-DB-4 e la correzione della CI da zero (§14.16 … §14.18) sono nel commit «Revisione pagamenti: R-DB-1, R-DB-2, R-DB-4 e la CI da zero» del 2026-12-14 (`dev/db-tid`). Il giro 2b è nel commit `4295838f0`, il lavoro BE/FE dei giri 1, 2a e 2b in `e45938e6d` (merge #464). Il disegno del giro 2 e il giro 2a sono nel commit «Revisione pagamenti, giro 2a» del
+**Decisioni aperte di Tid:** nessuna; manca il via al giro 4 (§16.4). Decise: D-G4-2 (a), il credito riportato può superare il totale della destinazione e la numerazione confronta la natura con `totale_doc`, il 2026-12-15 (§16.3), D-G4-1 (a), si riporta solo su una fattura ancora modificabile, il 2026-12-15 (§16.3), D-G3-1 (a), «Correggi» ha la sua check e le sue colonne, e D-G3-2 (a), i fatti di una riga arrivata da un file non si correggono, il 2026-12-15 (§15.9), Q28 (a), le righe di una distinta generata non si lavorano a mano, che chiude anche Q27, il 2026-12-15 (§15.5), D-R3-3 (a), una sede sola per la regola della capienza, il 2026-12-15 (§14.23), D-R3-1 (a) e D-R3-2 (a), la forma di R-DB-3, il 2026-12-15 (§14.20), D-V-1 (c) «Abbinate» e D-V-2 (b) la sola destinazione rifiutata, il 2026-12-14 (§14.15, R-DB-2, R-DB-3), il caso 14a di `test-fondi-fattura` (confermato coi pgTAP come app, 2026-12-14), D-G2b-1 (a) il 2026-12-14 (§14.12, costruita al §14.13), Q25, Q26 il 2026-12-14 (§14.9.8), Q21 … Q24 (§14.4), D-G2a-1 (§14.8).
+**Da committare:** la rilettura del giro 4 (§16, solo questo brief). Il giro 3 (§15) è nel commit «Revisione pagamenti, giro 3: le righe contabili si scrivono dai verbi» del 2026-12-15 (`dev/db-tid`). R-V-2 (§14.19-bis) è nel commit «Revisione pagamenti, R-V-2: si forza la sola destinazione senza spazio» del 2026-12-15 (`dev/backend-tid`). R-DB-3, D-R3-3 e la correzione di `test-porta-reset-lotto-e-fondo-v1` (§14.20 … §14.24) sono nel commit «Revisione pagamenti, R-DB-3: la capienza del ripensamento e la sua regola in una sede sola» del 2026-12-15 (`dev/db-tid`). R-V-1 e R-G2b-6 sono in `f0189516b` (2026-12-15). R-DB-1, R-DB-2, R-DB-4 e la correzione della CI da zero (§14.16 … §14.18) sono nel commit «Revisione pagamenti: R-DB-1, R-DB-2, R-DB-4 e la CI da zero» del 2026-12-14 (`dev/db-tid`). Il giro 2b è nel commit `4295838f0`, il lavoro BE/FE dei giri 1, 2a e 2b in `e45938e6d` (merge #464). Il disegno del giro 2 e il giro 2a sono nel commit «Revisione pagamenti, giro 2a» del
 2026-12-14 (`dev/db-tid`). Il giro 1 col §10.3 e il §13 è nel commit «Revisione pagamenti, giro 1» del
 2026-12-14 (`dev/db-tid`). Il giro 0 è nel commit `654ebda46`, la rilettura e le decisioni in `d39b954bf`, la
 risposta del team BE/FE in `3e6e50486`.
@@ -143,12 +146,12 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettagli
   * [x] Giro 1, la porta: tre verbi, otto tabelle in sola lettura, `vendite_contabili` senza cancellazione, S-B13
     ritirata, due fixture pgTAP, 19 pgTAP adeguati, guide e pagine (sessione DB, 2026-12-14, §13)
   * [x] Giro 1 applicato, pgTAP verdi come app, `/verifica-db` eseguita, doc rigenerata (Tid, 2026-12-14, §13.5)
-  * [ ] Le ricadute BE/FE del giro 1, R-G1-1 … R-G1-5 (team BE/FE, §13.4)
+  * [x] Le ricadute BE/FE del giro 1, R-G1-1 … R-G1-5 (team BE/FE, 2026-12-14, §13.4, §14.14)
   * [x] Disegno del giro 2, con la proposta di dividerlo in 2a e 2b e le domande Q21 … Q24 (sessione DB, 2026-12-14, §14)
   * [x] Q21 … Q24, tutte (a) (Tid, 2026-12-14, §14.4)
   * [x] Giro 2a, la testata sui verbi: costruito e provato sullo scratch (sessione DB, 2026-12-14, §14.5 … §14.7)
   * [x] Giro 2a applicato, pgTAP verdi come app, `/verifica-db` eseguita, doc rigenerata (Tid, 2026-12-14, §14.7)
-  * [ ] Le ricadute BE/FE del giro 2a, R-G2a-1 … R-G2a-7 (team BE/FE, §14.6)
+  * [x] Le ricadute BE/FE del giro 2a, R-G2a-1 … R-G2a-7 (team BE/FE, 2026-12-14, §14.6, §14.14)
   * [x] Giro 2b, il disegno di dettaglio sul catalogo, con Q25 e Q26 (sessione DB, 2026-12-14, §14.9)
   * [x] Q25 (a), Q26 (a), il range `20261214-01 … -26` (Tid, 2026-12-14, §14.9.8)
   * [x] Giro 2b, la costruzione: registrazione, movimento, ripensamento, scartata chiusa, elenco; provato sullo
@@ -159,14 +162,20 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettagli
   * [x] Giro 2b applicato su dbdev, `20261214-01 … -26` (Tid, 2026-12-14, §14.13)
   * [x] pgTAP come app come previsto, caso 14a di `test-fondi-fattura` confermato, `/verifica-db` eseguita, doc
     rigenerata (Tid, 2026-12-14, §14.11)
-  * [ ] Le ricadute BE/FE del giro 2b, R-G2b-1 … R-G2b-12 (team BE/FE, §14.10)
+  * [x] Le ricadute BE/FE del giro 2b, R-G2b-1 … R-G2b-12 (team BE/FE, 2026-12-15, §14.10, §14.14, §14.19)
   * [x] Giro 3, il disegno delle righe sui verbi, con Q28 (sessione DB, 2026-12-15, §15)
   * [x] Q28 (a) e il via al giro 3 (Tid, 2026-12-15, §15.5)
   * [x] Giro 3, la costruzione: 21 changeSet, CSV, pgTAP, guide e pagine, provati sullo scratch (sessione DB,
     2026-12-15, §15.7, §15.8)
   * [x] Giro 3: `/verifica-db`, apply, pgTAP verdi come app, doc rigenerata (Tid, 2026-12-15, §15.8, §15.9)
   * [ ] Le ricadute BE/FE del giro 3, R-G3-1 … R-G3-10 (team BE/FE, §15.6)
-  * [ ] Giri 4 e 5
+  * [x] Giro 4, la rilettura critica sul codice di oggi (sessione DB, 2026-12-15, §16)
+  * [x] D-G4-1 (a) (Tid, 2026-12-15, §16.3)
+  * [x] D-G4-2 (a) (Tid, 2026-12-15, §16.3)
+  * [ ] Il via al giro 4, con la divisione in 4a e 4b (Tid, §16.4)
+  * [ ] Giro 4a, i saldi e l'eccedenza (§16.4)
+  * [ ] Giro 4b, gli atti di sistemazione (§16.4)
+  * [ ] Giro 5
 * **Fase 5 — Il giro dei metadati** (§7)
 * **Fase 6 — Le ricadute BE/FE** (§10)
 * **Fase 7 — Chiusura**: suite pgTAP intera, residui nel registro, archiviazione
@@ -467,6 +476,8 @@ un oggetto diverso: si curano insieme con **Q1**.
 | S-C12 | `guard_rata` non chiede lo stato del documento: la rata di una bozza si abbina | Buco dichiarato, Q-4 decisa il 2026-09-18 (si aspetta SDI) | **Doc**: si cita nella pagina del guard. Non si riapre |
 
 ### 6.4 Area D — i saldi e le sistemazioni
+
+⚠️ Le correzioni di S-D1, S-D2 e S-D5 sono superate: valgono quelle del §16.
 
 | # | Fatto | Perché non regge | Chi sbaglia · correzione |
 | --- | --- | --- | --- |
@@ -2835,3 +2846,115 @@ sullo scratch: le correzioni sono sul posto.
 **Limite che resta:** il messaggio di `E_RIGA_CONTABILE_CLIENTE_DIVERSO` propone di riabbinare la riga. Sotto una
 `GENERATA` non si può: se la fattura ancora in bozza cambia cliente fra l'atto e la registrazione, la distinta resta ferma
 finché il cliente non torna quello di prima.
+
+## 16. Il giro 4 — rilettura critica prima del disegno (2026-12-15)
+
+Riletto sulla doc rigenerata dopo il giro 3. I fatti marcati 🧪 sono provati sullo scratch, in `ROLLBACK`, con la fixture di
+`test-sistemazione-annullo-riporto` (fattura da 100 con 200 registrati, eccedenza 100). Girava da proprietario: la prova dice
+che cosa calcolano le funzioni, non i permessi.
+
+**Guide verificate** (`guide_coinvolte.py --oggetti` su 11 oggetti, nessun orfano):
+
+| Guida | Esito |
+| --- | --- |
+| `gestione-dei-pagamenti` | **guida indietro**: dei quattro «non copre» delle eccedenze, quello sul riporto dice solo del segno, mentre il credito non arriva affatto. Si aggiorna col giro |
+| `termini-di-pagamento`, `architettura-permessi-e-autorizzazioni`, `pgtap-come-si-scrive-un-test` | nominano un oggetto ciascuna: da rileggere al disegno |
+
+### 16.1 Che cosa regge
+
+* **S-D1** 🧪 due compensazioni da 100 sulla stessa eccedenza di 100 si confermano tutte e due.
+* **S-D5** 🧪 100 si compensano su un documento che ne deve 10, senza segnale.
+* **S-D8** 🧪 un documento a totale zero con 50 registrati ha saldo -50 e non compare nell'elenco. Dopo il giro 3 una riga ci
+  arriva solo forzata, ma ci arriva.
+* **S-D6, S-D7, S-D9 … S-D13**: i corpi sono ancora quelli del censimento. Le decisioni Q14 … Q18 restano.
+
+### 16.2 Che cosa non regge nelle correzioni proposte
+
+**S-D2: cambiare il segno non basta, il riporto non arriva al cliente.** 🧪 Il totale della fattura di destinazione somma
+`vendite.fatture_fondi_fattura`. Quella riga la scrive solo `fn_applica_fondi_fattura`, per i fondi `DISPONIBILE`; la
+conferma del riporto crea il fondo già `ASSEGNATO` e la riga non la scrive. Dopo conferma e ricalcolo:
+
+| Caso | Fondi sulla destinazione | Riga sull'origine | Esito |
+| --- | --- | --- | --- |
+| Oggi | 0 | +30 | Il cliente non riceve il credito, e registrando la distinta l'eccedenza **cresce** da 100 a 130 |
+| Col solo segno (§6.4) | 0 | -30 | L'eccedenza scende e il credito **sparisce** |
+| Segno e riga sulla destinazione | -30 | -30 | Giusto |
+
+Quindi la frase del §6.4 «addebita 50 al cliente sulla destinazione» è falsa. La conferma deve scrivere fondo, riga sulla
+destinazione e ricalcolo, nella stessa transazione; l'annullo deve ricalcolare dopo aver tolto la riga.
+
+**Conseguenza: la riga sulla destinazione deve nominare il suo fondo.** 🧪 `fn_applica_cancellazione_fondo_fattura` la toglie per
+coppia destinazione e origine, perché la tabella non ha `fondo_source_id`. Con due riporti dalla stessa origine alla stessa
+destinazione, annullarne uno toglie tutte e due le righe. Serve la colonna, scritta da tutti e due gli scrittori, e la
+primitiva che cancella per quella.
+
+**Il riporto accetta una destinazione già definitiva.** 🧪 Si conferma, ma quel totale non può più cambiare. → D-G4-1.
+
+**S-D1: «saldo meno in lavorazione meno i fondi manuali» sbaglia in due modi.**
+
+* 🧪 `in_lavorazione` è una somma algebrica. Compensazione confermata (-100) più un incasso nuovo dichiarato (+100) danno
+  zero: l'eccedenza torna disponibile e si rimborsa due volte.
+* 🧪 Dopo il ricalcolo della destinazione il fondo ha anche la sua riga in lavorazione: toglierli tutti e due conta il
+  riporto due volte e rifiuta atti giusti.
+
+La formula: **eccedenza disponibile = |saldo| meno ciò che è già impegnato nello stesso verso del saldo**, cioè le righe in
+lavorazione di quel verso più i fondi `ASSEGNATO` che non hanno ancora una riga viva, mai sotto zero. Un incasso dichiarato
+e non registrato non la aumenta.
+
+**Il lucchetto.** Il §6.4 chiede `FOR UPDATE` sulla fattura d'origine. Dal giro 3 la fila è `fn_prendi_lucchetti_fatture`, e un
+`FOR UPDATE` non aspetterebbe chi usa quella: si prendono lì, insieme, origine e destinazione.
+
+**S-D8: cambia anche `chi_e_in_credito`.** Oggi lo dice il segno del totale, che a zero risponde `AZIENDA`. Lo dice il segno
+del saldo: negativo, il cliente. Sui documenti a totale diverso da zero la risposta non cambia.
+
+**Q14 vale nei due stadi del nucleo**, movimenti e righe in lavorazione: nel secondo c'è la stessa regola «verso contrario,
+tutto sulla prima». Corretto solo il primo, la rata cambierebbe risposta al momento della registrazione.
+
+**Q17 ha un limite da scrivere.** Con la policy `CLIENTE` sui soli movimenti, `saldo` e `incassato` diventano veri, ma
+`in_lavorazione` per il cliente è sempre zero, perché le righe restano interne. È ciò che Q17 ha deciso: la pagina dei saldi
+lo dichiara, e il portale non mostra quella colonna.
+
+### 16.3 Le decisioni
+
+**D-G4-1 — su quale fattura si riporta un credito?** ✅ Decisa da Tid, 2026-12-15: **(a)**.
+
+* **(a), raccomandata: solo su una fattura ancora modificabile** (lo stato non congela il fiscale). Su una già emessa la
+  conferma rifiuta e indica la compensazione, che è lo strumento per due documenti fermi.
+* (b) anche su una emessa, trasformando il riporto in compensazione: due nomi per lo stesso atto.
+
+**D-G4-2 — il credito può superare il totale della destinazione?** ✅ Decisa da Tid, 2026-12-15: **(a)**, con la
+condizione 7 della numerazione su `totale_doc`.
+
+⚠️ La prima stesura raccomandava di no, perché «una fattura col totale negativo non si numera». Tid: si numerano anche le
+fatture negative. Verificato:
+
+* Un documento di **righe** negative si numera, come nota di credito: la natura la dà `fn_lotto_natura_dal_segno`, dalla somma
+  delle attività. Su dbdev ce n'è una (2026-12-15).
+* Il **credito riportato** non passa di lì: il fondo entra dopo, nel totale a pagare, e la natura resta `FATTURA`. 🧪 Righe per
+  10 e credito di 30: totale documento 10, a pagare -20, rata unica da -20, e la numerazione **rifiuta**
+  (`E_FATTURA_NON_NUMERABILE_INCOERENTE`, condizione 7).
+
+A sbagliare è la condizione 7: confronta la natura con `totale_a_pagare`, che comprende i fondi. La natura è fiscale e riguarda
+`totale_doc`: quella fattura vende per 10, e il credito riguarda solo come si salda. `brief-design-note-credito-resi` scriveva
+già l'invariante così (`TD04 ⟺ totale_doc < 0`); la condizione del 2026-08-18 l'ha spostato sul totale a pagare.
+
+* **(a), raccomandata: sì, il credito può superarlo**, e la condizione 7 guarda `totale_doc`. **Rivede** la condizione del
+  2026-08-18. Vale nei due versi: anche una nota di credito con un debito riportato più grande si numera. Ciò che avanza resta un
+  credito del documento, come su una nota di credito.
+* (b) no, la conferma rifiuta: l'operatore deve spezzare il credito.
+
+Da chiedere al team BE/FE, nella richiesta del giro 4b: che cosa scrivono l'XML e la stampa per una fattura con `totale_doc` positivo e
+`totale_a_pagare` negativo. Il design delle note di credito prevedeva `abs()` sull'importo: qui farebbe risultare un debito.
+
+### 16.4 La divisione proposta
+
+| Giro | Contenuto | Perché |
+| --- | --- | --- |
+| **4a**, i saldi | Nucleo unico per documento e rate (Q16, S-D9, S-D10), Q14 nei due stadi, eccedenza e eccedenza disponibile in una sede sola, S-D8, Q15, `STABLE` (Q18), policy `CLIENTE` (Q17) | Solo letture. Gli atti del 4b leggono da qui |
+| **4b**, gli atti | Conferma: eccedenza disponibile, lucchetti su due fatture, spazio della destinazione con `script.fn_check_importo_in_capienza` (S-D5). Riporto intero: segno, riga, `fondo_source_id`, ricalcolo, annullo, D-G4-1, D-G4-2 (la condizione 7 di `fn_assign_numero_fattura` su `totale_doc`, con la guida `fatturazione` e la pagina `manual/` della funzione). S-D13. I lucchetti ordinati in `fn_sync_contabili_fondo_fattura` | Tocca anche `vendite`: i fondi automatici passano dagli stessi oggetti |
+
+**pgTAP da costruire:** i casi 🧪 di questa sezione, e il riporto fino alla registrazione della distinta del fondo. Quello di
+oggi si ferma alla nascita del fondo, e per questo era verde.
+
+**Col team BE/FE:** il giro 4 non aspetta R-G3 e non cambia firme. Cambiano il segno di `eccedenza_cliente` (Q15), i documenti
+a totale zero in elenco, e i rifiuti nuovi della conferma: la richiesta si scrive al disegno.
