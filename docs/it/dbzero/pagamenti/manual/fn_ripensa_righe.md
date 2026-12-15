@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `pagamenti.fn_ripensa_righe`
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -24,6 +24,7 @@
 > * [pagamenti.fn_chiudi_scartata](/dbzero/pagamenti/funzioni/fn_chiudi_scartata) — l'altro gesto sulla scartata registrata
 > * [pagamenti.trgfn_vendite_contabili_righe_guard_colonne_verbo](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_colonne_verbo) — le colonne del ripensamento le scrive solo questo verbo
 > * [pagamenti.trgfn_vendite_contabili_righe_guard_rata](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_rata) — lo storno non chiede capienza
+> * [pagamenti.fn_get_ripensamento_fuori_capienza](/dbzero/pagamenti/funzioni/fn_get_ripensamento_fuori_capienza) — quali destinazioni non troveranno spazio, per forzare solo quelle
 >
 > Guide:
 >
@@ -111,6 +112,16 @@ riga; la fattura di una destinazione deve esistere ed essere nel perimetro di ch
 cliente è quello della fattura. Solo dopo il controllo di tutte le righe il verbo scrive: un
 rifiuto a metà lascerebbe una distinta orfana.
 
+Fa eccezione la **capienza** della rata, che il guard chiede a ogni destinazione mentre la si
+scrive: se una non ci sta, tutto si annulla con `E_RIGA_CONTABILE_CAPIENZA_SUPERATA`. Quali siano lo
+dice [fn_get_ripensamento_fuori_capienza](/dbzero/pagamenti/funzioni/fn_get_ripensamento_fuori_capienza),
+con lo stesso elenco; il secondo tentativo porta la forzatura su quelle.
+
+⭐ **Prima tutti gli storni, poi tutte le destinazioni.** Lo scambio di due incassi fra due rate
+saldate è un ripensamento giusto: ogni rata torna saldata dall'incasso dell'altra. Se storno e
+destinazioni si scrivessero riga per riga, la prima destinazione troverebbe l'altra rata ancora
+piena.
+
 ---
 
 ### 🔐 Chi la esegue
@@ -145,6 +156,8 @@ sono nate, quanti movimenti, e l'esito della registrazione.
 * `E_FATTURA_NON_TROVATA` — la fattura di una destinazione non c'è o è fuori perimetro.
 * `E_CONTABILE_STATO_NON_CONFIGURATO` — il catalogo non dice in modo univoco lo stato dello
   storno (tecnico).
+* `E_RIGA_CONTABILE_CAPIENZA_SUPERATA` — dal guard della rata: una destinazione non ci sta, e non è
+  forzata.
 * Dal nucleo, i codici della registrazione.
 
 ---
@@ -157,6 +170,8 @@ sono nate, quanti movimenti, e l'esito della registrazione.
   della abbinata e della sospesa; la scartata senza storno; la quadratura del denaro; i saldi
   delle due fatture; l'elenco degli incassi da risolvere prima e dopo; una riga già ripensata,
   uno storno e una scartata chiusa non si ripensano.
+* `db/pgtap/pagamenti/test-ripensamento-capienza-v1.sql` — lo scambio di due incassi, e la
+  capienza con e senza forzatura.
 * `db/pgtap/pagamenti/test-distinta-giro-2a-v1.sql` — la forma del verbo e il perimetro: un
   operatore sulla distinta di un'altra azienda riceve `E_CONTABILE_NON_TROVATA`.
 * `db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql` — eseguibile dall'applicazione, non
@@ -174,6 +189,8 @@ sono nate, quanti movimenti, e l'esito della registrazione.
   stessa.
 * 2026-12-14 — D-G2b-1 (a): la regola passa in `script.fn_check_riga_ripensabile`, e il verbo ne
   solleva il primo motivo invece di riscriverla.
+* 2026-12-15 — gli storni di tutte le righe si scrivono prima delle destinazioni: fino ad allora lo
+  scambio di due incassi fra due rate saldate si fermava sulla capienza.
 
 ---
 

@@ -14,7 +14,7 @@
 • [vendite.fn_genera_fondi_fattura_source](/dbzero/vendite/funzioni/fn_genera_fondi_fattura_source)  
 >
 ### 🎯 Scopo Principale
-(latest review 15-08-2026)
+(latest review 15-12-2026)
 
 La funzione **`vendite.fn_applica_fondi_fattura()`** applica i fondi fattura
 in stato `DISPONIBILE` ad una **fattura figlia**, creando le righe in
@@ -71,7 +71,7 @@ Prima la funzione assegnava qualunque riga `DISPONIBILE` che combaciasse con lo
 scope, **senza guardare se la fattura sorgente fosse stata pagata nel frattempo**.
 Adesso rilegge il residuo — al netto del contributo già dato dal fondo stesso —
 e verifica con
-[fn_check_fondo_fattura_capiente](/dbzero/vendite/funzioni/fn_check_fondo_fattura_capiente)
+[script.fn_check_importo_in_capienza](/dbzero/script/funzioni/fn_check_importo_in_capienza)
 che regga ancora l'importo. Se non regge, **il fondo non si applica e resta
 dov'è**.
 

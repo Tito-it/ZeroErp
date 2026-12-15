@@ -99,7 +99,7 @@ secondo elenco da riconciliare a mano.
   DB-first, ed è anche l'unico modo di tenere la promessa dell'atto — un secondo
   posto che scrive un importo la annulla.
 - **L'elenco non riscrive nessuna regola.** La proposta la dà
-  `fn_fondo_fattura_proponibile` e la capienza `fn_check_fondo_fattura_capiente`
+  `fn_fondo_fattura_proponibile` e la capienza `script.fn_check_importo_in_capienza`
   — le **stesse** funzioni che usano generazione e applicazione — così l'elenco
   non può raccontare una cosa diversa da quello che il giro notturno fa.
 - **Nessuna capability per riga**: le liste non chiamano
@@ -185,7 +185,7 @@ perché un canale di sistema non è l'operatore della richiesta: il gesto è suo
 | --- | --- |
 | `vendite.vw_fondi_fattura_da_decidere` | la vista letta (D-10) |
 | `vendite.fn_fondo_fattura_proponibile` | la proposta, condivisa col giro |
-| `vendite.fn_check_fondo_fattura_capiente` | la capienza, condivisa col giro |
+| `script.fn_check_importo_in_capienza` | la capienza, condivisa col giro |
 | `vendite.fn_saldo_sorgente_fondo` | il residuo della sorgente |
 
 🔴 **La vista è `security_invoker=on`**: il perimetro emittente lo applica la RLS

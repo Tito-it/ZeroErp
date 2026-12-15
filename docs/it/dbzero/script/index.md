@@ -70,6 +70,7 @@ search:
 - [fn_check_fattura_emettibile](funzioni/fn_check_fattura_emettibile.md) — Elenca i **motivi per cui una fattura non si può emettere**. Non solleva e non scrive: risponde `[]` se la fattura è emettibile, altrimenti l'elenco ordinato dei motivi. Il guard della fattura, entrando in EMESSA, solleva il **primo**.
 - [fn_check_fatture_con_plafond_consumato](funzioni/fn_check_fatture_con_plafond_consumato.md) — (funzione nata il 2026-10-04, `20261004-07`)
 - [fn_check_fatture_con_rettifiche](funzioni/fn_check_fatture_con_rettifiche.md)
+- [fn_check_importo_in_capienza](funzioni/fn_check_importo_in_capienza.md) — È la regola della capienza, in un posto solo: un importo ci sta se **riduce** ciò che resta e **non lo scavalca**. Riceve l'importo e il residuo, e risponde vero o falso.
 - [fn_check_indirizzi_documento_cliente](funzioni/fn_check_indirizzi_documento_cliente.md)
 - [fn_check_indirizzo_duplicato](funzioni/fn_check_indirizzo_duplicato.md)
 - [fn_check_legame_distinta_chiudibile](funzioni/fn_check_legame_distinta_chiudibile.md) — Dice **perché un legame di distinta non si chiude a una data**, per via dei suoi prezzi bundle. Restituisce un array di motivi; vuoto vuol dire che, per i prezzi, il legame si chiude (con la conferma, se ce ne sono da chiudere o da togliere). Non solleva: il primo motivo lo sollevano il guard della distinta e il verbo di chiusura, sul campo `valido_al`.

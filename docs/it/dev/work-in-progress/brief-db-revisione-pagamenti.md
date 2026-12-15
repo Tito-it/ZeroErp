@@ -2,10 +2,12 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-15
 
-**Riparte: la sessione DB** con **R-DB-3** (§14.15, aspetta le due scelte di forma di Tid), poi il giro 3. Il team
+**Riparte: il team BE/FE** con **R-V-2** (§14.21), e la **sessione DB** col giro 3. **R-DB-3** e la sede unica della
+regola della capienza (`20261214-56 … -62`, §14.20 … §14.23) sono chiusi il 2026-12-15: applicati su dbdev e scratch,
+pgTAP verdi come app, doc rigenerata. Il team
 BE/FE ha fatto **R-V-1** (il contatore «Abbinate») e **R-G2b-6** (l'elenco degli incassi da risolvere) il 2026-12-15,
-da committare (§14.19): le due chiavi i18n che tenevano rosso `check_i18n_keys.py` ci sono. Al team BE/FE resta
-**R-V-2**, che aspetta R-DB-3. I contatori delle distinte sul filo si chiamano ora `righe_abbinate` e
+committati in `f0189516b` (§14.19): le due chiavi i18n che tenevano rosso `check_i18n_keys.py` ci sono. Al team BE/FE resta
+**R-V-2**, sbloccata. I contatori delle distinte sul filo si chiamano ora `righe_abbinate` e
 `totale_abbinate`.
 
 Prima, il giro 2b è **chiuso**:
@@ -58,16 +60,17 @@ Le segnalazioni di codice sono 59 (§6): 58 del censimento, una ritirata nel gir
 | 7-l | ✅ team BE/FE | R-G2b-6: l'endpoint, la pagina e la voce di menu dell'elenco degli incassi da risolvere (2026-12-15) | §14.14, §14.17, §14.19 | 7-m-bis |
 | 7-m | ✅ sessione DB | R-DB-2 (la colonna «Abbinate») e R-DB-4 (la descrizione di `E_SISTEMAZIONE_ANNULLO_NON_AMMESSO`): costruiti e provati sullo scratch (2026-12-14) | §14.16 | — |
 | 7-m-bis | ✅ Tid | L'apply di `20261214-49` e dei CSV di R-DB-2, R-DB-4 e R-DB-1, con la correzione della CI da zero (§14.18); `/verifica-db` eseguita (per R-DB-1 l'esito è al §14.17), pgTAP verdi, doc rigenerata (2026-12-14) | §14.16 … §14.18 | 7-m, 7-i |
-| 7-m-ter | sessione DB ⏭️ | R-DB-3 (la capienza del ripensamento nomina le destinazioni senza spazio): prima le due scelte di forma | §14.15 | — |
+| 7-m-ter | ✅ sessione DB | R-DB-3: la lettura che nomina le destinazioni senza spazio, e gli storni prima delle destinazioni; costruito e provato sullo scratch (2026-12-15) | §14.20, §14.21 | — |
+| 7-m-quater | ✅ Tid | `/verifica-db` (§14.22), l'apply di `20261214-56 … -62`, i pgTAP verdi come app, la doc rigenerata (2026-12-15) | §14.21 … §14.23 | 7-m-ter |
 | 7-n | ✅ team BE/FE | R-V-1: il rename del contatore e la chiave i18n (2026-12-15) | §14.15, §14.16, §14.19 | 7-m-bis |
-| 7-n-bis | team BE/FE | R-V-2: la forzatura sulla sola destinazione rifiutata | §14.15 | 7-m-ter |
+| 7-n-bis | team BE/FE ⏭️ | R-V-2: la forzatura sulla sola destinazione rifiutata, con l'endpoint sulla lettura | §14.15, §14.21 | 7-m-quater |
 | 7 | sessione DB ⏭️ | Giri 3-5 di codice, uno per tema: il prossimo è il giro 3 | §9, §12.3 | 7-g |
 | 8 | sessione DB | Il giro dei metadati (COMMENT) | §7, §9 | 7 |
 | 9 | team BE/FE | Le ricadute dei giri di codice | §10 | 7 |
 
 **Decisioni aperte di Tid:** Q27, l'atto del fondo
-quando la sua riga si registra come da attribuire (§14.9.10, raccomandata (a), per il giro 4). Decise: D-V-1 (c) «Abbinate» e D-V-2 (b) la sola destinazione rifiutata, il 2026-12-14 (§14.15, R-DB-2, R-DB-3), il caso 14a di `test-fondi-fattura` (confermato coi pgTAP come app, 2026-12-14), D-G2b-1 (a) il 2026-12-14 (§14.12, costruita al §14.13), Q25, Q26 il 2026-12-14 (§14.9.8), Q21 … Q24 (§14.4), D-G2a-1 (§14.8).
-**Da committare:** R-V-1 e R-G2b-6 (§14.19, `dev/backend-tid`, 2026-12-15). R-DB-1, R-DB-2, R-DB-4 e la correzione della CI da zero (§14.16 … §14.18) sono nel commit «Revisione pagamenti: R-DB-1, R-DB-2, R-DB-4 e la CI da zero» del 2026-12-14 (`dev/db-tid`). Il giro 2b è nel commit `4295838f0`, il lavoro BE/FE dei giri 1, 2a e 2b in `e45938e6d` (merge #464). Il disegno del giro 2 e il giro 2a sono nel commit «Revisione pagamenti, giro 2a» del
+quando la sua riga si registra come da attribuire (§14.9.10, raccomandata (a), per il giro 4). Decise: D-R3-3 (a), una sede sola per la regola della capienza, il 2026-12-15 (§14.23), D-R3-1 (a) e D-R3-2 (a), la forma di R-DB-3, il 2026-12-15 (§14.20), D-V-1 (c) «Abbinate» e D-V-2 (b) la sola destinazione rifiutata, il 2026-12-14 (§14.15, R-DB-2, R-DB-3), il caso 14a di `test-fondi-fattura` (confermato coi pgTAP come app, 2026-12-14), D-G2b-1 (a) il 2026-12-14 (§14.12, costruita al §14.13), Q25, Q26 il 2026-12-14 (§14.9.8), Q21 … Q24 (§14.4), D-G2a-1 (§14.8).
+**Da committare:** niente. R-DB-3, D-R3-3 e la correzione di `test-porta-reset-lotto-e-fondo-v1` (§14.20 … §14.24) sono nel commit «Revisione pagamenti, R-DB-3: la capienza del ripensamento e la sua regola in una sede sola» del 2026-12-15 (`dev/db-tid`). R-V-1 e R-G2b-6 sono in `f0189516b` (2026-12-15). R-DB-1, R-DB-2, R-DB-4 e la correzione della CI da zero (§14.16 … §14.18) sono nel commit «Revisione pagamenti: R-DB-1, R-DB-2, R-DB-4 e la CI da zero» del 2026-12-14 (`dev/db-tid`). Il giro 2b è nel commit `4295838f0`, il lavoro BE/FE dei giri 1, 2a e 2b in `e45938e6d` (merge #464). Il disegno del giro 2 e il giro 2a sono nel commit «Revisione pagamenti, giro 2a» del
 2026-12-14 (`dev/db-tid`). Il giro 1 col §10.3 e il §13 è nel commit «Revisione pagamenti, giro 1» del
 2026-12-14 (`dev/db-tid`). Il giro 0 è nel commit `654ebda46`, la rilettura e le decisioni in `d39b954bf`, la
 risposta del team BE/FE in `3e6e50486`.
@@ -2348,3 +2351,177 @@ in it/en.
 `gen_seed_lista.py --verifica-ordinamento` a posto. Frontend: vitest di pagamenti, rotte e menu, eslint, oxlint,
 `check_i18n_keys.py` e la build. Spec nuovo `IncassiDaRisolvereSearchTable.spec.js` sulla giuntura fra la riga
 dell'elenco e i dialoghi. **Non fatta:** la prova a video con un operatore.
+
+### 14.20 R-DB-3: il disegno, e un difetto nell'ordine degli storni (2026-12-15)
+
+**Decise (Tid, 2026-12-15): D-R3-1 (a) e D-R3-2 (a).** La costruzione, con due scostamenti, è al §14.21.
+
+**Guide verificate** (`guide_coinvolte.py --oggetti` su verbo, guard della rata e righe): `gestione-dei-pagamenti`
+**coerente** (la capienza si segnala e si forza); alla costruzione vi entra la lettura nuova.
+
+**Che cosa c'è oggi.** Il verbo non guarda la capienza: la guarda il guard della rata, a ogni destinazione inserita, e
+il primo rifiuto annulla tutto. I tre canali dell'errore che arrivano al client non portano un elenco di destinazioni:
+il codice, un solo nome di campo, e i bersagli.
+
+**⚠️ Un difetto trovato leggendo il verbo: lo scambio di due incassi si rifiuta.** La seconda passata scrive, riga per
+riga, lo storno e subito le sue destinazioni. Se RA va sulla rata di RB e RB su quella di RA, la prima destinazione
+arriva quando la rata dell'altra è ancora piena: il suo storno non è ancora scritto. Prova sullo scratch, in `ROLLBACK`
+(RA 100 sulla rata R1, RB 200 sulla rata Q1, tutte e due saldate, 100 scambiati):
+`E_RIGA_CONTABILE_CAPIENZA_SUPERATA` in tutti e due gli ordini dell'elenco, mentre a conti fatti ogni rata torna
+saldata giusta. Forzando, passerebbe con una forzatura falsa. Il dialogo di oggi manda una riga sola e non ci arriva;
+il contratto del verbo invece ammette più righe. **Correzione, qualunque sia la scelta sotto:** la seconda passata
+scrive prima **tutti** gli storni, poi tutte le destinazioni.
+
+**D-R3-1, come il client sa quali destinazioni non hanno spazio.**
+
+* **(a), raccomandata: una lettura a parte**, `pagamenti.fn_check_ripensamento_capienza(p_contabile_id,
+  p_ripensamenti)`, con lo stesso elenco del verbo: una riga per ogni destinazione senza spazio, col residuo e
+  l'importo. Il 409 resta quello di oggi (stesso codice, stessa frase, nessuna finestra fra DB e BE); il client, quando
+  lo riceve, chiede l'elenco. È la strada di `E_CREDENZIALE_DA_CONFERMARE`, dove il pannello mostra la credenziale
+  trovata e poi conferma, e dell'anteprima della registrazione. Per non riscrivere la formula, il nucleo
+  `fn_get_saldi_rate` riceve le righe ipotetiche (storni e destinazioni) e le conta fra quelle in lavorazione. Il
+  guard resta la sola regola che ferma; un pgTAP prova che lettura e guard rispondono uguale.
+* **(b) i bersagli dell'errore** (la proposta del BE/FE). Sconsigliata: il bersaglio è una cosa da aprire («vai lì»), il
+  canale ne tiene cinque, la rata non è un tipo di `config.tipi_entita`, e due destinazioni sulla stessa rata sarebbero
+  lo stesso bersaglio.
+
+**D-R3-2, come si nomina una destinazione.**
+
+* **(a), raccomandata: la riga ripensata e la posizione** della destinazione nel suo elenco (da 1). È l'unica forma
+  sempre univoca. Fattura e rata escono accanto, per mostrarle.
+* **(b) la coppia fattura e rata.** Non distingue due destinazioni sulla stessa rata, e la rata è facoltativa.
+
+**Due regole della lettura.** Una destinazione senza spazio si conta comunque come se occupasse la rata, perché al
+secondo tentativo entra forzata: così basta una conferma sola. Senza rata la capienza non si chiede, come nel guard.
+
+**Al team BE/FE, dopo l'apply (R-V-2 aggiornata, se (a) e (a)):** un endpoint di sola lettura sulla check; nel dialogo,
+sul 409, la si chiama, si mostrano le destinazioni trovate e si mettono `forzata` e motivo solo su quelle. Se l'elenco
+torna vuoto (lo spazio si è liberato nel frattempo) si ripete senza forzare.
+
+### 14.21 R-DB-3: la costruzione (2026-12-15)
+
+| changeSet (`20_code/pagamenti`) | Che cosa fa |
+| --- | --- |
+| `20261214-56` | `fn_get_saldi_rate_con_ipotesi`: la formula dei saldi delle rate, che conta anche le righe ipotetiche; `fn_get_saldi_rate` la chiama senza ipotesi |
+| `20261214-57` | `fn_check_importo_in_capienza`: la regola della capienza esce dal guard della rata, che la chiama (regola del 2) |
+| `20261214-58` | `fn_get_ripensamento_fuori_capienza`: le destinazioni senza spazio, con riga e posizione |
+| `20261214-59` | `fn_ripensa_righe` scrive gli storni di tutte le righe prima delle destinazioni |
+
+**Scostamenti dal disegno.**
+
+* **Il nome della lettura** è `fn_get_ripensamento_fuori_capienza` e non `fn_check_…`: le check di questa casa
+  rispondono con un elenco di motivi, questa con delle righe.
+* **Il nucleo non cambia firma.** Un parametro in più su `fn_get_saldi_rate` voleva il `DROP` di `vw_saldi_rate`,
+  `vw_rate_fuori_capienza` e di ciò che ne dipende. La formula passa in una funzione accanto, e la porta resta.
+
+**Garanzie ritirate:** nessuna. Firme, codici, frasi e privilegi di ciò che esisteva restano quelli. Nessuna voce nuova nei
+cataloghi degli errori, nel loop dei grant o nel provisioning: la lettura toglie `PUBLIC` da sé, e l'app la esegue per i
+privilegi generali.
+
+**Prova sullo scratch** (`prova_changeset.py`, in `ROLLBACK`, catalogo identico prima e dopo):
+
+* `test-ripensamento-capienza-v1` (nuovo, 18 casi dopo la verifica del §14.22) tutto verde: la lettura e il guard rispondono uguale, la forzatura resta
+  scritta solo sulle destinazioni nominate, lo scambio di due incassi passa. **Controprova:** senza il `-59` è rosso il solo
+  caso 3, lo scambio;
+* i pgTAP di `pagamenti`, i tre dei fondi fattura, `test-nc-rata-unica-v1`, `test-vw-fatture-scadenze-lista-v1`,
+  `test-rubinetto-primo-motivo-v1` e `test-costanti-catalogo-citate-dal-codice-v1`: stesso esito con e senza i changeSet.
+  `test-porta-pagamenti-postura-v1` nomina la lettura nuova nel caso 4, verde; i suoi 7 rossi vogliono il runner come app;
+* il piano di `fn_get_saldi_rate` ha lo stesso costo stimato prima e dopo, quindi il passaggio in più si scioglie;
+* guardrail delle forme, dei `COMMENT`, dei letterali, di `runOnChange`, delle preCondition e dei pgTAP verdi.
+
+**Non provato:** la corsa come `zeroerp_app`, che arriva con l'apply.
+
+**Guide verificate** (`guide_coinvolte.py` sui changeSet): `gestione-dei-pagamenti` era **indietro**, aggiornata in questo
+giro (la forzatura solo dove serve, lo scambio di due incassi). Tre pagine `manual/` nuove, tre aggiornate.
+Le altre guide trovate condividono solo strumenti comuni (guard dei permessi, log degli errori, fixture pgTAP) o tabelle che
+il giro legge e non cambia: gli esiti sono al §14.22.
+
+**Al team BE/FE, dopo l'apply (R-V-2):**
+
+* un endpoint di sola lettura su `pagamenti.fn_get_ripensamento_fuori_capienza(contabile_id, ripensamenti)`, col permesso
+  `registra_distinta`. Riceve lo stesso elenco di `ripensa/` e restituisce `contabile_riga_id`, `posizione` (da 1),
+  `fattura_id`, `scadenza_id`, `numero_rata`, `data_scadenza`, `residuo`, `importo`;
+* in `RipensaRigaDialog.vue`, sul 409 confermabile: si chiama l'endpoint, si mostrano le destinazioni trovate, e
+  `destinazionePerIlVerbo` mette `forzata` e `motivo_forzatura` solo su quelle. Se l'elenco torna vuoto si ripete senza
+  forzare;
+* i test di R-V-2 (§14.15), e `api_pagamenti.md`.
+
+### 14.22 R-DB-3: la verifica (`/verifica-db`, 2026-12-15)
+
+**Corretto, nei file non ancora applicati:**
+
+* **`-57`, il guard e l'importo mancante.** Il confronto di prima, con un importo nullo, dava nullo e taceva: rispondeva
+  il `NOT NULL` della colonna (`23502`). Con `NOT COALESCE(…, false)` il guard rispondeva
+  `E_RIGA_CONTABILE_CAPIENZA_SUPERATA`, cioè un rifiuto che il client offre di forzare. Ora la condizione è `IS FALSE`, e
+  il comportamento è davvero invariato. `COMMENT` e pagina `manual/` riallineati.
+* **`-58`, la rata di un'altra fattura.** La lettura dichiara di saltarla; invece la contava come destinazione senza
+  rata, e occupava le rate della fattura indicata: una destinazione giusta usciva senza spazio. Ora si salta.
+* **`test-ripensamento-capienza-v1`**: i casi 17 e 18, uno per difetto. Tutti e due rossi sui corpi di prima.
+
+**Prova:** i quattro changeSet con tutti i pgTAP di `pagamenti`, quelli dei fondi fattura e `test-nc-rata-unica-v1`, da
+owner e in `ROLLBACK`: nessun rosso nuovo, tranne i 7 di postura che vogliono il runner come app. I corpi del `-57`,
+del `-59` e dei rollback coincidono con la doc auto-generata, salvo la modifica dichiarata.
+
+**D-R3-3, decisa (a) il 2026-12-15 (costruita al §14.23): la regola della capienza esisteva già.** `vendite.fn_check_fondo_fattura_capiente(p_capienza,
+p_importo)` dice la stessa cosa di `fn_check_importo_in_capienza`: stesso segno, e non oltre in valore assoluto. Cambiano
+l'ordine dei parametri e la risposta sul nullo (falso contro nullo). Il censimento della regola del 2 non l'aveva trovata.
+
+* **(a), raccomandata: una sede sola, nello schema `script`**, creata nel `-57` al posto di quella in `pagamenti`. I due
+  lettori della regola dei fondi (`vendite.fn_applica_fondi_fattura`, `vendite.vw_fondi_fattura_da_decidere`) vi passano e
+  `fn_check_fondo_fattura_capiente` si ritira, nello stesso giro. La sede risponde nullo se manca un valore, e i due
+  lettori dei fondi scrivono `COALESCE(…, false)`: il caso senza capienza deve restare visibile nell'elenco.
+* **(b) due funzioni**, ognuna con la sua pagina che nomina l'altra e il motivo della differenza sul nullo.
+
+**Non sono copie della regola:** `vendite.fn_fondo_fattura_proponibile` e `vendite.trgfn_fondi_source_guard_importo`
+confrontano l'importo col **totale** del documento e non con ciò che resta; `vw_rate_fuori_capienza` guarda il residuo.
+
+**Per il giro dei metadati (passo 8):** i `COMMENT` di `fn_get_saldo_rata`, `vw_saldi_rate` e `vw_rate_fuori_capienza`
+chiamano ancora «nucleo» `fn_get_saldi_rate`, che ora è la porta senza ipotesi.
+
+**Guide verificate:** `gestione-dei-pagamenti` **coerente** dopo l'aggiornamento del §14.21; `termini-di-pagamento`
+**coerente** (legge le porte `fn_get_saldo_rata` e `vw_saldi_rate`, che non cambiano). Le altre 22 guide e le cinque note
+di dominio condividono coi changeSet solo strumenti comuni (permessi, perimetro, log degli errori, giorno operativo) o
+tabelle lette e non cambiate: il giro non tocca ciò che descrivono.
+
+### 14.23 D-R3-3 (a): una sede sola per la regola della capienza (2026-12-15)
+
+Decisa da Tid **dopo** l'apply di `-56 … -59`, quindi in changeSet nuovi: il `-57` non si tocca.
+
+| changeSet (`20_code`) | Che cosa fa |
+| --- | --- |
+| `script/20261214-60` | `script.fn_check_importo_in_capienza(p_importo, p_residuo)`: la sede comune |
+| `pagamenti/20261214-61` | il guard della rata e la lettura del ripensamento la chiamano; `pagamenti.fn_check_importo_in_capienza` si ritira |
+| `vendite/20261214-62` | `fn_applica_fondi_fattura` e `vw_fondi_fattura_da_decidere` la chiamano; `fn_check_fondo_fattura_capiente` si ritira. I due `COMMENT` passano al presente |
+
+**Che cosa cambia per chi legge:** niente. Due differenze fra le copie andavano pareggiate: l'ordine degli argomenti (ora
+prima l'importo, poi il residuo) e il valore mancante (nullo invece di falso), che i due lettori dei fondi prendono come
+«non ci sta» con `COALESCE(…, false)`.
+
+**Censimento dei lettori** (corpi, dipendenze, `COMMENT`, pgTAP, `backend/`, su dbdev e scratch): i quattro qui sopra, e
+nessun altro. Il backend non chiama nessuna delle due copie: le nominava in un commento di `vendite_repository.py` e in
+`api_fondi_fattura.md`, già allineati (solo testo). I `DROP` sono senza `CASCADE`.
+
+**Garanzie ritirate:** una. `fn_check_fondo_fattura_capiente` non rispondeva mai nullo; i suoi due lettori ora se lo
+garantiscono da sé, e il caso 8 del pgTAP nuovo lo presidia sulla forma (oggi nessuna riga produce un residuo mancante).
+
+**Prova sullo scratch** (da owner, in `ROLLBACK`): `test-fn-check-importo-in-capienza-v1` (nuovo, 9 casi) verde; i pgTAP di
+`pagamenti`, dei fondi fattura, `test-nc-rata-unica-v1` e `test-rls-fondi-fattura-source-functional` hanno lo stesso esito
+con e senza i changeSet. I tre rollback riportano corpi, vista, opzioni e `COMMENT` com'erano.
+
+**Chiuso il 2026-12-15:** Tid ha applicato `-60 … -62` su dbdev e scratch, i pgTAP sono verdi come app e la doc è
+rigenerata. Non provata resta la ricostruzione da zero, che fa la CI.
+
+**Guide verificate:** `gestione-dei-pagamenti` era **indietro** (nominava la copia ritirata), aggiornata. Nessun'altra guida
+nomina le due funzioni. La pagina `manual/` della regola passa in `script`, quella di `fn_check_fondo_fattura_capiente` si
+toglie; indici e pagine generate si allineano con la doc rigenerata.
+
+### 14.24 Un pgTAP che il giro 2a ha lasciato rosso: `vendite/test-porta-reset-lotto-e-fondo-v1` (2026-12-15)
+
+Il caso 5 («la GUC del reset la legge solo il BB della porta») era rosso come app dal giro 2a, e il suo censimento non
+l'aveva visto: da allora `vendite.fn_sync_contabili_fondo_fattura` salva `zeroerp.maintenance_reset_lotto_draft`, la spegne e la
+rimette all'uscita. La funzione è giusta, perché non ci decide niente; era indietro il test, che contava ogni lettura.
+
+Il caso ora toglie dai lettori chi ha la forma «salva e rimette», riconosciuta stretta: la variabile compare solo nel
+`DECLARE` e nel `set_config` che la rimette. Nessun elenco di eccezioni per nome. **Prova:** 23 su 23 come app
+(`testpgtap.sh`, 2026-12-15). **Controprova** sullo scratch, in `ROLLBACK`: se la variabile serve anche a decidere, il caso 5
+torna rosso. Riallineata la pagina `fn_porta_reset_lotto_aperta`.

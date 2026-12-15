@@ -3515,7 +3515,7 @@ class VenditeRepository:
     #        muovere denaro senza che nessuno l'abbia deciso.
     # Perimetro: nessun side-effect, nessun ricalcolo in Python. La proposta la
     #        da' `fn_fondo_fattura_proponibile` e la capienza
-    #        `fn_check_fondo_fattura_capiente` — le STESSE che usano il giro
+    #        `script.fn_check_importo_in_capienza` — le STESSE che usano il giro
     #        notturno — quindi l'elenco non puo' raccontare una cosa diversa da
     #        quello che la pipeline fa davvero.
     # Risultato: tuple (lista FondoFatturaDaDecidereRow, conteggio totale).

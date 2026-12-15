@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pagamenti.trgfn_vendite_contabili_righe_guard_rata`
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -20,6 +20,8 @@
 > * [pagamenti.fn_get_saldi_rate](/dbzero/pagamenti/funzioni/fn_get_saldi_rate) — il nucleo che calcola il residuo e ciò che è in lavorazione
 > * [pagamenti.trgfn_vendite_contabili_righe_guard_stato_dati](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_stato_dati) — chi parla quando la rata non ha fattura
 > * [pagamenti.fn_ripensa_righe](/dbzero/pagamenti/funzioni/fn_ripensa_righe) — lo storno del ripensamento, che non chiede capienza
+> * [script.fn_check_importo_in_capienza](/dbzero/script/funzioni/fn_check_importo_in_capienza) — la regola della capienza
+> * [pagamenti.fn_get_ripensamento_fuori_capienza](/dbzero/pagamenti/funzioni/fn_get_ripensamento_fuori_capienza) — la lettura che annuncia il rifiuto nel ripensamento
 >
 > Guide:
 >
@@ -51,6 +53,9 @@ Due condizioni, con **R** = quanto resta da regolare sulla rata:
 
 1. **va nel verso giusto**: riduce ciò che manca, non lo aumenta;
 2. **non lo scavalca**: al massimo lo azzera.
+
+La regola sta in [fn_check_importo_in_capienza](/dbzero/script/funzioni/fn_check_importo_in_capienza),
+che il guard chiama: la legge anche chi annuncia il rifiuto prima di scrivere.
 
 ⭐ **Non ha estremi fissi, ed è ciò che la salva.** Un controllo «fra zero e l'importo della
 rata», su un documento a credito, diventa un intervallo **vuoto**: una porta chiusa travestita da
@@ -205,6 +210,8 @@ insieme al guard che permette la forzatura.
   il residuo usciva con la scala di stoccaggio (`500.000000`). I test che guardano i numeri della
   frase sono `test-abbinamento-rata` (5) e `test-nc-rata-unica-v1` (9).
 * 2026-12-14 — revisione pagamenti, giro 2b: lo storno del ripensamento non chiede capienza.
+* 2026-12-15 — la regola della capienza passa in `script.fn_check_importo_in_capienza`; comportamento
+  invariato.
 
 ---
 
